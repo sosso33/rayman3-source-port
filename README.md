@@ -215,6 +215,9 @@ Capture dans rppc (ajout local au clone de rosetta-ppc, `darwin-user/process.c`,
 0x40000 + k) qui prend l'instantané puis exécute l'instruction d'origine dans un relais (0x60000000, retour par `ba`) :
 aucun ralentissement en dehors des appels visés (les crochets d'Unicorn ralentissaient tout le jeu). Les pages
 vidées portent les instructions d'origine.
+**Touches par script : « Entrée » et « Échap » doivent porter leur caractère** (`keydown 36 13`, `keydown 53 27`) :
+sans lui, le jeu ignore la touche (cause probable des « claviers morts » ci-dessous, à vérifier). Elles sont traitées
+avec ~10 s de retard pendant une capture.
 Mode fenêtre (`start --visible`) : après un long gel (vague d'instantanés), le jeu peut cesser de lire son flot
 d'événements CGS (touches reçues par le serveur, plus traitées) ; cause non trouvée (relance des avis après lecture
 partielle et plafond de 1080 octets par réponse ajoutés dans `cgs.c`, sans effet dans ce cas). Hors écran, les touches
@@ -306,3 +309,10 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   lots (objet moteur, structure moteur, esprit/variables de conception, données 3D : marqués « à déplacer ») ;
   restent de gros morceaux (`fn_p_stAffectOperator`, `fn_vEngine`, calcul des images d'animation, menu 2D,
   collisions de l'IA, caméras Mario/Back) et les fonctions qui appellent du code sans nom ou des méthodes C++.
+- 2026-12-07, captures en jeu de la vague 3 (`snap_r4` : lancement, menus ; `snap_r5` : sauvegarde D, chargement,
+  mort de Rayman, ~10 min de déplacements par script) : **522 fonctions de plus capturées, 495 identiques sur état
+  réel**, 3 écarts propres au banc (code d'origine non recompilé qui lit une zone de pile jamais remplie :
+  `SND_fn_lCreateMicroSound` via `fn_vAddMicro`/`fn_vMicroInit`, et le débit d'affichage demandé au pilote par un
+  appel natif non exécuté dans `GLI_DRV_vFlipDeviceWithSyncro` via `fn_v_EngMain_GlobalInitAfterCreateFrame`),
+  14 non vérifiées. Capture arrêtée faute de place : le disque Crucial_X8 est plein (l'image `r3env` ne peut plus
+  grossir). Restent ~890 cibles jamais atteintes (`build/snap_targets_ai2.txt` moins `snap_r5`).
