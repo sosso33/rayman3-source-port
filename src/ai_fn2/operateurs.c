@@ -71,8 +71,6 @@ void *fn_p_fn_pGetFieldTypeSetFunctionPtr(ubiS32 eFieldTypeId)
 #define AI_C_eOpScalarNeg 4                   /* 0 - argument */
 #define AI_C_eOpScalarMod 5
 #define AI_C_eOpDot 26                        /* « . » imbriqué : non évalué */
-#define AI_C_ucNodeTypeField 9                /* champ du moteur (supposé) */
-#define AI_C_ucNodeTypeDsgVarRef 11           /* variable du concepteur (supposé) */
 #define AI_C_uwErmFieldNotFound 34            /* erreur de l'IA : champ illisible (supposé) */
 #define AI_C_xMinDivisor 1.1754950514715197e-38f /* plus petit réel normalisé */
 
@@ -129,7 +127,7 @@ tdstNodeInterpret *fn_p_stDotOperator(HIE_tdstSuperObject *hSO, tdstNodeInterpre
     switch (p_stNode->ucType) {
     case AI_C_ucNodeTypeDsgVarRef:
         p_stNext = p_stNode + 1;
-        fn_ucGetDsgVar((ubiU8)p_stNode->lParam, 0, AI_M_hEngineObject(hActor)->h_Brain->p_stMind, p_stParam);
+        fn_ucGetDsgVar((ubiU8)p_stNode->lParam, 0, M_hEngineObject(hActor)->h_Brain->p_stMind, p_stParam);
         break;
     case AI_C_ucNodeTypeField:
         p_stNext = p_stNode + 1;
@@ -158,7 +156,7 @@ tdstNodeInterpret *fn_p_stArrayOperator(HIE_tdstSuperObject *hSO, tdstNodeInterp
     }
     ucDsgVar = (ubiU8)p_stNode->lParam;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode + 1, p_stParam);
-    fn_ucGetDsgVar(ucDsgVar, (ubiU8)p_stParam->uParam.lValue, AI_M_hEngineObject(hPerso)->h_Brain->p_stMind,
+    fn_ucGetDsgVar(ucDsgVar, (ubiU8)p_stParam->uParam.lValue, M_hEngineObject(hPerso)->h_Brain->p_stMind,
                    p_stParam);
     return p_stNode;
 }

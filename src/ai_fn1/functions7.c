@@ -6,8 +6,6 @@
 
 #define M_FuncId(p_stNode) ((p_stNode)[-1].lParam)
 
-#define AI_C_eGetSetTypeFrequency 3          /* supposé */
-#define AI_C_eGetSetTypeSuperObject 30       /* supposé */
 
 static void fn_vSetInteger(tdstGetSetParam *p_stParam, ubiS32 lValue)
 {
@@ -40,7 +38,7 @@ tdstNodeInterpret *fn_p_GetBooleanInArray(HIE_tdstSuperObject *hSO, tdstNodeInte
     if (!bOtherPerso)
         hPerso = hSO;
     ucVar = (ubiU8)p_stNode->lParam;
-    p_stMind = M_EngineObject(hPerso)->h_Brain->p_stMind;
+    p_stMind = M_hEngineObject(hPerso)->h_Brain->p_stMind;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode + 1, p_stParam);
     ulFirst = p_stParam->uParam.lValue - 1;
     p_stParam->uParam.lValue = 0;
@@ -115,20 +113,20 @@ tdstNodeInterpret *fn_p_GetComputationFrequency(HIE_tdstSuperObject *hSO, tdstNo
 {
     ubiS32 eFuncId = M_FuncId(p_stNode);
     HIE_tdstSuperObject *hPerso;
-    AI_tdst3dData *p_st3dData;
+    tdst3dData *p_st3dData;
 
     fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(eFuncId), hSO, &hPerso);
     switch (eFuncId) {
     case 337:
-        fn_vSetFrequency(p_stParam, fn_ucCollSetGetCollComputeFrequency(M_EngineObject(hPerso)->h_CollSet));
+        fn_vSetFrequency(p_stParam, fn_ucCollSetGetCollComputeFrequency(M_hEngineObject(hPerso)->h_CollSet));
         return p_stNode;
     case 338:
-        p_st3dData = M_EngineObject(hPerso)->h_3dData;
-        fn_vSetFrequency(p_stParam, p_st3dData != NULL ? p_st3dData->ucFrequency156 : 1);
+        p_st3dData = M_hEngineObject(hPerso)->h_3dData;
+        fn_vSetFrequency(p_stParam, p_st3dData != NULL ? p_st3dData->ucBrainComputationFrequency : 1);
         return p_stNode;
     case 339:
-        p_st3dData = M_EngineObject(hPerso)->h_3dData;
-        fn_vSetFrequency(p_stParam, p_st3dData != NULL ? p_st3dData->ucFrequency16a : 1);
+        p_st3dData = M_hEngineObject(hPerso)->h_3dData;
+        fn_vSetFrequency(p_stParam, p_st3dData != NULL ? p_st3dData->ucLightComputationFrequency : 1);
         return p_stNode;
     }
     fn_vOnAIErm_M_UpdateLastError(AI_C_uwErrorUnknownFunctionId, NULL);
@@ -146,7 +144,7 @@ tdstNodeInterpret *fn_p_GetPriviligedActivationZdx(HIE_tdstSuperObject *hSO, tds
     ubiS16 wIndex;
 
     fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(eFuncId), hSO, &hPerso);
-    p_stCollSet = M_EngineObject(hPerso)->h_CollSet;
+    p_stCollSet = M_hEngineObject(hPerso)->h_CollSet;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stIndex);
     wIndex = (ubiS16)(stIndex.uParam.lValue - 1);
     if (eFuncId >= 333 && eFuncId <= 336) {
@@ -167,7 +165,7 @@ tdstNodeInterpret *fn_p_GetHierarchyLink(HIE_tdstSuperObject *hSO, tdstNodeInter
     void *p_stDynam;
 
     fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(eFuncId), hSO, &hPerso);
-    p_stDynam = M_EngineObject(hPerso)->h_Dynam;
+    p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
     if (p_stDynam == NULL || fn_p_stDynamGetDynamics(p_stDynam) == NULL)
         return p_stNode;
     fn_p_stDynamGetDynamics(p_stDynam);
@@ -194,29 +192,29 @@ tdstNodeInterpret *fn_p_GetCollidedSPO(HIE_tdstSuperObject *hSO, tdstNodeInterpr
 {
     HIE_tdstSuperObject *hPerso;
     HIE_tdstSuperObject *hCollided = NULL;
-    AI_tdstDNMReport *p_stReport;
+    DNM_tdstReport *p_stReport;
     ubiU32 ulState;
 
     fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(63), hSO, &hPerso);
-    if (M_EngineObject(hPerso)->h_Dynam == NULL)
+    if (M_hEngineObject(hPerso)->h_Dynam == NULL)
         return p_stNode;
     p_stReport = fn_pstGetDNMReport(hPerso);
     if (p_stReport != NULL) {
         switch (M_FuncId(p_stNode)) {
         case 63:
-            ulState = p_stReport->ulCurrSurfaceState;
+            ulState = p_stReport->m_ulCurrSurfaceState;
             if ((ulState & AI_C_ulSurfaceGround) == AI_C_ulSurfaceGround)
-                hCollided = p_stReport->stGround.hSupObj;
+                hCollided = p_stReport->m_stGround.mp_stSupObj;
             break;
         case 64:
-            ulState = p_stReport->ulCurrSurfaceState;
+            ulState = p_stReport->m_ulCurrSurfaceState;
             if ((ulState & AI_C_ulSurfaceWall) == AI_C_ulSurfaceWall)
-                hCollided = p_stReport->stWall.hSupObj;
+                hCollided = p_stReport->m_stWall.mp_stSupObj;
             break;
         case 65:
-            ulState = p_stReport->ulCurrSurfaceState;
+            ulState = p_stReport->m_ulCurrSurfaceState;
             if ((ulState & AI_C_ulSurfaceCeiling) == AI_C_ulSurfaceCeiling)
-                hCollided = p_stReport->stCeil.hSupObj;
+                hCollided = p_stReport->m_stCeil.mp_stSupObj;
             break;
         }
     }

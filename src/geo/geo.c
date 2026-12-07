@@ -844,28 +844,28 @@ void GEO_vGetGeometricObjectsFromSector(HIE_tdstSuperObject *hSector, GEO_tdstGe
     }
 }
 
-/* Genres d'objets des tables d'une famille qui ont un objet visuel (supposé) */
+/* Types (wTypeOfTarget) des éléments des tables d'objets d'une famille qui ont un objet visuel (supposé) */
 #define GEO_C_uwKindVisual0 0
 #define GEO_C_uwKindVisual4 4
 
 /* 0xea2c0 : collecte des objets géométriques des tables d'objets d'une famille */
-void GEO_vGetGeometricObjectsFromFamily(GEO_tdstFamilyList *p_stFamily, char *szUnused,
+void GEO_vGetGeometricObjectsFromFamily(tdstFamilyList *p_stFamily, char *szUnused,
                                         GEO_tdstGeometricObject **a_hObjects, ubiS32 *a_bInTransition,
                                         ubiS32 *p_lNbObjects, ubiS32 lUnused)
 {
-    GEO_tdstObjectsTable *hTable;
+    tdstObjectsTablesList *hTable;
     ubiS32 i;
     (void)szUnused;
 
     if (p_stFamily == NULL)
         return;
-    for (hTable = p_stFamily->hFirstObjectsTable; hTable != NULL; hTable = hTable->hNext) {
-        for (i = 0; i < hTable->uwNbElements; i++) {
-            GEO_tdstObjectsTableElement *p_stElem = &hTable->d_stElements[i];
+    for (hTable = p_stFamily->hFirstObjectsTable; hTable != NULL; hTable = hTable->hNextBrother) {
+        for (i = 0; i < hTable->wNumberOfElement; i++) {
+            tdstObjectsTableElement *p_stElem = &hTable->d_stObjectsTable[i];
 
-            if (p_stElem->uwKind == GEO_C_uwKindVisual0 || p_stElem->uwKind == GEO_C_uwKindVisual4)
+            if (p_stElem->wTypeOfTarget == GEO_C_uwKindVisual0 || p_stElem->wTypeOfTarget == GEO_C_uwKindVisual4)
                 GEO_vAddObjectToArray(GLI_hGetVisualSetGeometricForADistance(
-                                          PO_fn_hGetVisualSet(p_stElem->hPhysicalObject), 0.0f),
+                                          PO_fn_hGetVisualSet(p_stElem->h_Target), 0.0f),
                                       NULL, a_hObjects, a_bInTransition, p_lNbObjects, lUnused);
         }
     }

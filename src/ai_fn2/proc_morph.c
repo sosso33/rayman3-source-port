@@ -21,7 +21,7 @@ static void fn_vMorphError(char *szMessage)
 }
 
 /* Nombre d'éléments de la variable tableau n° ucDsgVar (octet +4 de la variable), au plus 10 */
-static ubiU8 fn_ucGetArraySize(AI_tdstMind_ *p_stMind, ubiU8 ucDsgVar)
+static ubiU8 fn_ucGetArraySize(AI_tdstMind *p_stMind, ubiU8 ucDsgVar)
 {
     ubiU8 ucNb = ((ubiU8 *)p_stMind->p_stDsgMem->p_cDsgMemBuffer +
                   AI_fn_p_stGetDsgVarInfo(p_stMind->p_stDsgMem, ucDsgVar)->ulOffsetInDsgMem)[4];
@@ -37,7 +37,7 @@ tdstNodeInterpret *fn_p_stMorphingMT(HIE_tdstSuperObject *hSO, tdstNodeInterpret
     tdstGetSetParam stDuration = {{0}, 0};
     tdstGetSetParam stValue = {{0}, 0};
     HIE_tdstSuperObject *hPersoA, *hPersoB;
-    AI_tdstMind_ *p_stMindA, *p_stMindB;
+    AI_tdstMind *p_stMindA, *p_stMindB;
     ubiU8 ucDsgVarA, ucDsgVarB, ucNb, k;
     ubiS16 a_wTargets[AI_C_lMaxMorphTargets] = {0};
     MTH_tdxReal a_xRates[AI_C_lMaxMorphTargets] = {0};
@@ -47,10 +47,10 @@ tdstNodeInterpret *fn_p_stMorphingMT(HIE_tdstSuperObject *hSO, tdstNodeInterpret
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stChannel);
     p_stNode = AI_fn_p_stGetDsgVarRefPerso(hSO, p_stNode, &hPersoA);
     ucDsgVarA = (ubiU8)p_stNode->lParam;
-    p_stMindA = AI_M_hEngineObject(hPersoA)->h_Brain->p_stMind;
+    p_stMindA = M_hEngineObject(hPersoA)->h_Brain->p_stMind;
     p_stNode = AI_fn_p_stGetDsgVarRefPerso(hSO, p_stNode + 1, &hPersoB);
     ucDsgVarB = (ubiU8)p_stNode->lParam;
-    p_stMindB = AI_M_hEngineObject(hPersoB)->h_Brain->p_stMind;
+    p_stMindB = M_hEngineObject(hPersoB)->h_Brain->p_stMind;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode + 1, &stDuration);
     wChannel = (ubiS16)(stChannel.uParam.lValue - 1);
     wDuration = (ubiS16)stDuration.uParam.lValue;
@@ -107,7 +107,7 @@ tdstNodeInterpret *fn_p_stStopMorph(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
 {
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
-    AI_tdstMorphChannel_ *p_stChannel, *p_stNext;
+    tdstMorphElement *p_stChannel, *p_stNext;
 
     (void)AI_fn_hGetProcedurePerso(hSO, eProcId);
     if (eProcId == AI_C_eProcStopMorph) {
@@ -115,12 +115,12 @@ tdstNodeInterpret *fn_p_stStopMorph(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
         MOR_fn_xStopMorph(hSO, (ubiS16)stParam.uParam.lValue);
     } else if (eProcId == AI_C_eProcStopAllMorphs) {
         /* le suivant est lu avant l'arrêt (qui peut retirer l'élément de la liste) */
-        p_stChannel = *(AI_tdstMorphChannel_ **)AI_M_hEngineObject(hSO)->h_3dData->hMorphChannelList;
-        p_stNext = p_stChannel != NULL ? p_stChannel->p_stNext : NULL;
+        p_stChannel = M_hEngineObject(hSO)->h_3dData->hMorphChannelList->hFirstElement;
+        p_stNext = p_stChannel != NULL ? p_stChannel->hNextBrother : NULL;
         while (p_stChannel != NULL) {
             MOR_fn_xStopMorph(hSO, (ubiS16)p_stChannel->uwChannel);
             p_stChannel = p_stNext;
-            p_stNext = p_stNext != NULL ? p_stNext->p_stNext : NULL;
+            p_stNext = p_stNext != NULL ? p_stNext->hNextBrother : NULL;
         }
     }
     return p_stNode;
@@ -133,7 +133,7 @@ tdstNodeInterpret *fn_p_stPrepareMorphMT(HIE_tdstSuperObject *hSO, tdstNodeInter
     tdstGetSetParam stChannel = {{0}, 0}, stB = {{0}, 0}, stC = {{0}, 0}, stD = {{0}, 0};
     tdstGetSetParam stValue = {{0}, 0};
     HIE_tdstSuperObject *hPersoA, *hPersoB;
-    AI_tdstMind_ *p_stMind;
+    AI_tdstMind *p_stMind;
     ubiU8 ucDsgVarA, ucDsgVarB, ucNb;
     ubiS16 a_wTargets[AI_C_lMaxMorphTargets] = {0};
     MTH_tdxReal a_xStart[AI_C_lMaxMorphTargets] = {0};
@@ -146,7 +146,7 @@ tdstNodeInterpret *fn_p_stPrepareMorphMT(HIE_tdstSuperObject *hSO, tdstNodeInter
     ucDsgVarA = (ubiU8)p_stNode->lParam;
     p_stNode = AI_fn_p_stGetDsgVarRefPerso(hSO, p_stNode + 1, &hPersoB);
     ucDsgVarB = (ubiU8)p_stNode->lParam;
-    p_stMind = AI_M_hEngineObject(hPersoB)->h_Brain->p_stMind;
+    p_stMind = M_hEngineObject(hPersoB)->h_Brain->p_stMind;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode + 1, &stB);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stC);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stD);

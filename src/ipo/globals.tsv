@@ -1,5 +1,4 @@
 # Globales du module IPO (même format que src/platform/r3_globals.tsv)
-IPO_g_stEngineStructure	0x275558	112	IPO_tdstEngineStructure_ : g_stEngineStructure, vue partielle (temps courant à +0x6c) ; alias de GAM_g_stEngineStructure
 IPO_g_hRootSuperObject	0x278d34	4	HIE_tdstSuperObject * : racine parcourue pour mettre à jour les IPO (monde courant, supposé)
 IPO_g_stNullRLIColor	0x1eecf8	8	ISI_tdstColor : couleur utilisée quand une IPO n'a pas de table (supposé)
 IPO_g_ucNbRLITables	0x1eed70	1	ubiU8 : nombre de tables RLI du niveau

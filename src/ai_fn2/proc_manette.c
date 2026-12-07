@@ -141,13 +141,13 @@ tdstNodeInterpret *fn_p_stSetBooleanInArray(HIE_tdstSuperObject *hSO, tdstNodeIn
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso;
-    AI_tdstMind_ *p_stMind;
+    AI_tdstMind *p_stMind;
     ubiU8 ucDsgVar, bValue;
     ubiU32 ulIndex, ulBit;
 
     p_stNode = AI_fn_p_stGetDsgVarRefPerso(hSO, p_stNode, &hPerso);
     ucDsgVar = (ubiU8)p_stNode->lParam;
-    p_stMind = AI_M_hEngineObject(hPerso)->h_Brain->p_stMind;
+    p_stMind = M_hEngineObject(hPerso)->h_Brain->p_stMind;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode + 1, &stParam);
     ulIndex = stParam.uParam.lValue - 1;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -337,7 +337,7 @@ static tdstNodeInterpret *fn_p_stSetIntegerDsgVar(HIE_tdstSuperObject *hSO, tdst
     ucDsgVar = (ubiU8)p_stNode->lParam;
     stParam.uParam.lValue = lValue;
     stParam.eType = AI_C_eGetSetTypeInteger;
-    fn_ucSetDsgVar(ucDsgVar, 0, AI_M_hEngineObject(hPerso)->h_Brain->p_stMind, &stParam);
+    fn_ucSetDsgVar(ucDsgVar, 0, M_hEngineObject(hPerso)->h_Brain->p_stMind, &stParam);
     return p_stNode + 1;
 }
 
@@ -429,7 +429,7 @@ tdstNodeInterpret *fn_p_LinkControl(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     bOn = (ubiU8)stParam.uParam.lValue;
-    p_stDynam = AI_M_hEngineObject(hPerso)->h_Dynam;
+    p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
     if (p_stDynam == NULL)
         return p_stNode;
     p_ulDynamics = (ubiU32 *)fn_p_stDynamGetDynamics(p_stDynam);

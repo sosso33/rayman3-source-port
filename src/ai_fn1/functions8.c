@@ -6,11 +6,9 @@
 
 #define M_FuncId(p_stNode) ((p_stNode)[-1].lParam)
 #define M_SuperObjectOfPerso(lValue) \
-    fn_h_StandardGameGetSuperObject(((AI_tdstEngineObject *)(lValue))->h_StandardGame)
+    fn_h_StandardGameGetSuperObject(((tdstEngineObject *)(lValue))->h_StandardGame)
 #define M_GlobalMatrix(hSO) ((MAT_tdstTransformation *)(hSO)->hGlobalMatrix)
 
-#define AI_C_eGetSetTypeCapability 44        /* supposé */
-#define AI_C_eGetSetTypeGraph 45             /* supposé */
 #define AI_C_xMaxSquareDistance 3.4028220466166163e+38f
 #define AI_C_xDistanceActEpsilon 0.0010000000474974513f
 /* Types d'élément de collision (premier mot court de l'élément) */
@@ -105,7 +103,7 @@ HIE_tdstSuperObject *fn_hGetNearestActorInSectorWithAnyCustombit(HIE_tdstSuperOb
     HIE_tdstSuperObject *hNearest = NULL;
     HIE_tdstSuperObject *hCharacter;
     AI_tdstCharacterListNode *p_stNode;
-    AI_tdstStandardGame *p_stStdGame;
+    tdstStandardGame *p_stStdGame;
     volatile MTH3D_tdstVector stOrigin;   /* lue avant la boucle, comme l'original (même faute éventuelle) */
     MTH3D_tdstVector stPosition;
     MTH_tdxReal xBest = AI_C_xMaxSquareDistance;
@@ -120,7 +118,7 @@ HIE_tdstSuperObject *fn_hGetNearestActorInSectorWithAnyCustombit(HIE_tdstSuperOb
         hCharacter = p_stNode->hCharacter;
         if (hCharacter == hSO || AI_g_hCharacterMaskedForResearch == hCharacter)
             continue;
-        p_stStdGame = M_EngineObject(hCharacter)->h_StandardGame;
+        p_stStdGame = M_hEngineObject(hCharacter)->h_StandardGame;
         ulBits = eFuncId == 157 ? p_stStdGame->ulAICustomBits : p_stStdGame->ulCustomBits;
         if ((ulBits & ulMask) == 0)
             continue;
@@ -157,7 +155,7 @@ tdstNodeInterpret *fn_p_stGetNearestActorInCurrentSector(HIE_tdstSuperObject *hS
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stMask);
     ulMask = stMask.eType == AI_C_eGetSetTypeReal ? (ubiU32)R3_FloatToS32(stMask.uParam.xValue) : (ubiU32)stMask.uParam.lValue;
     hNearest = fn_hGetNearestActorInSectorWithAnyCustombit(
-        hPerso, fn_h_SectInfoGetCurrentSector(M_EngineObject(hPerso)->h_SectInfo), ulMask, eFuncId);
+        hPerso, fn_h_SectInfoGetCurrentSector(M_hEngineObject(hPerso)->h_SectInfo), ulMask, eFuncId);
     if (hNearest == NULL)
         p_stParam->uParam.lValue = 0;
     else
@@ -212,7 +210,7 @@ void fn_vInternGetZDxCenter(HIE_tdstSuperObject *hSO, ubiU16 uwType, ubiU8 ucZdx
     MAT_tdstTransformation stInverse;
     MAT_tdstTransformation *p_stMatrix;
     MTH3D_tdstVector stScale;
-    AI_tdstChildObjectNode *p_stChild;
+    tdstAChannel *p_stChild;
     HIE_tdstSuperObject *hChild;
     void *p_stZone;
     ubiU32 ulMatrixType;
@@ -248,9 +246,9 @@ void fn_vInternGetZDxCenter(HIE_tdstSuperObject *hSO, ubiU16 uwType, ubiU8 ucZdx
     }
     if (bFound != 0)
         return;
-    for (p_stChild = M_EngineObject(hSO)->h_3dData->p_stFirstChildObject; p_stChild != NULL;
-         p_stChild = p_stChild->p_stNext) {
-        hChild = p_stChild->hChild;
+    for (p_stChild = M_hEngineObject(hSO)->h_3dData->hFirstActiveChannel; p_stChild != NULL;
+         p_stChild = p_stChild->hNextActiveChannel) {
+        hChild = p_stChild->hSuperObject;
         if (hChild == NULL || (hChild->ulTypeOfLinkedObject & HIE_C_ulPhysicalObjectTypes) == 0
             || (hChild->ulFlags & HIE_C_Flag_Hidden))
             continue;
@@ -302,11 +300,11 @@ tdstNodeInterpret *fn_p_stTractionFactorFunction(HIE_tdstSuperObject *hSO, tdstN
 {
     ubiS32 eFuncId = M_FuncId(p_stNode);
     HIE_tdstSuperObject *hPerso;
-    AI_tdstEngineObject *p_stPerso;
+    tdstEngineObject *p_stPerso;
     ubiU8 ucFactor = 0;
 
     fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(eFuncId), hSO, &hPerso);
-    p_stPerso = hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? M_EngineObject(hPerso) : NULL;
+    p_stPerso = hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? M_hEngineObject(hPerso) : NULL;
     if (eFuncId == 226)
         ucFactor = p_stPerso->h_StandardGame->ucTractionFactor;
     p_stParam->uParam.lValue = ucFactor;
@@ -480,7 +478,7 @@ tdstNodeInterpret *fn_p_stPersoCapabilityFunction(HIE_tdstSuperObject *hSO, tdst
 
     fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(M_FuncId(p_stNode)), hSO, &hPerso);
     p_stParam->uParam.lValue =
-        fn_ulGetCapabilities(hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? M_EngineObject(hPerso) : NULL);
+        fn_ulGetCapabilities(hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? M_hEngineObject(hPerso) : NULL);
     p_stParam->eType = AI_C_eGetSetTypeCapability;
     return p_stNode;
 }
@@ -489,22 +487,22 @@ tdstNodeInterpret *fn_p_stPersoCapabilityFunction(HIE_tdstSuperObject *hSO, tdst
 tdstNodeInterpret *fn_p_stMiscFuncOnTypeOfWP(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                              tdstGetSetParam *p_stParam)
 {
-    AI_tdstTypeOfWPList *p_stList;
-    AI_tdstTypeOfWP *p_stElement;
-    AI_tdstTypeOfWP *p_stFound = NULL;
+    WP_tdstTypeOfWP **p_hList;
+    WP_tdstTypeOfWP *p_stElement;
+    WP_tdstTypeOfWP *p_stFound = NULL;
     ubiU32 ulKey;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-    p_stList = (AI_tdstTypeOfWPList *)p_stParam->uParam.lValue;
+    p_hList = (WP_tdstTypeOfWP **)p_stParam->uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
     ulKey = p_stParam->uParam.lValue;
-    for (p_stElement = p_stList->p_stFirst; p_stElement != NULL; p_stElement = p_stElement->p_stNext) {
-        if (p_stElement->ulKey == ulKey) {
+    for (p_stElement = *p_hList; p_stElement != NULL; p_stElement = p_stElement->p_stNext) {
+        if (p_stElement->ulType == ulKey) {
             p_stFound = p_stElement;
             break;
         }
     }
-    p_stParam->uParam.lValue = p_stFound != NULL ? p_stFound->lValue : 0;
+    p_stParam->uParam.lValue = p_stFound != NULL ? p_stFound->ulCapabilities : 0;
     p_stParam->eType = AI_C_eGetSetTypeCapability;
     return p_stNode;
 }

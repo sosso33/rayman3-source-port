@@ -807,8 +807,8 @@ ubiU8 INT_fn_bIntersectSegmentWithCylinder(MTH3D_tdstVector *p_stStart, MTH3D_td
 /* Masque d'identifiants de collision des faces triangulaires retenues (0 : toutes) */
 extern ubiU32 INT_g_ulFaceIdentifierMask;
 /* Marqueurs « déjà testée » par face de l'octree (index : base de l'élément + face) et marqueur courant */
-extern ubiU32 *INT_g_d_ulOctreeFaceTestTags;
-extern ubiU32 INT_g_ulOctreeFaceTestTag;
+extern ubiS32 *COL_g_d_lOctreeFaceStamp;           /* src/col/globals.tsv */
+extern ubiS32 COL_g_lOctreeFaceStamp;
 /* Les douze arêtes d'une boîte : paires d'index dans les huit sommets de COL_fn_vMinMaxBox2VerticesBox */
 extern INT_tdstBoxEdge INT_g_a12_stBoxEdges[12];
 
@@ -854,11 +854,11 @@ static ubiS16 INT_fn_xReadOctreeIndex(ubiU8 **p_p_ucList)
 }
 
 /* Case du marqueur « déjà testée » d'une face de l'octree */
-static ubiU32 *INT_fn_p_ulOctreeFaceTag(COL_tdstCollideObject *p_stObj, ubiS16 xElement, ubiS16 xFace)
+static ubiS32 *INT_fn_p_lOctreeFaceStamp(COL_tdstCollideObject *p_stObj, ubiS16 xElement, ubiS16 xFace)
 {
     ubiU16 *d_uwElementBases = (ubiU16 *)((COL_tdstOctree *)p_stObj->p_stOctree)->d_xElementBasesTable;
 
-    return &INT_g_d_ulOctreeFaceTestTags[xFace + d_uwElementBases[xElement]];
+    return &COL_g_d_lOctreeFaceStamp[xFace + d_uwElementBases[xElement]];
 }
 
 /* Faut-il ignorer ce matériau dans les tests de segment ? (identifiant de collision à bits exclus) */
@@ -1045,7 +1045,7 @@ ubiU8 INT_fn_bDetectIntersectSegmentWithFaceOfCollideObject(MTH3D_tdstVector *p_
 
     COL_fn_vExploreOctreeWithSegment(p_stObj->p_stOctree, p_stStart, p_stVector, a_p_stNodes, a_xDistances,
                                      &xNbNodes);
-    INT_g_ulOctreeFaceTestTag++;
+    COL_g_lOctreeFaceStamp++;
     for (xNode = 0; xNode < xNbNodes; xNode++) {
         ubiU8 *p_ucList = a_p_stNodes[xNode]->d_xFaceIndexList;
         ubiS16 xNbFaces = (ubiS16)*(ubiU16 *)p_ucList;
@@ -1057,11 +1057,11 @@ ubiU8 INT_fn_bDetectIntersectSegmentWithFaceOfCollideObject(MTH3D_tdstVector *p_
 
             xElement = INT_fn_xReadOctreeIndex(&p_ucList);
             xFace = INT_fn_xReadOctreeIndex(&p_ucList);
-            if (INT_g_ulOctreeFaceTestTag == *INT_fn_p_ulOctreeFaceTag(p_stObj, xElement, xFace))
+            if (COL_g_lOctreeFaceStamp == *INT_fn_p_lOctreeFaceStamp(p_stObj, xElement, xFace))
                 continue;
             if (INT_fn_bDetectSegmentWithColFace(p_stStart, p_stVector, p_stObj, xElement, xFace))
                 return 1;
-            *INT_fn_p_ulOctreeFaceTag(p_stObj, xElement, xFace) = INT_g_ulOctreeFaceTestTag;
+            *INT_fn_p_lOctreeFaceStamp(p_stObj, xElement, xFace) = COL_g_lOctreeFaceStamp;
         }
     }
     return 0;
@@ -1192,7 +1192,7 @@ ubiU8 INT_fn_bIntersectSegmentWithFaceOfCollideObject(MTH3D_tdstVector *p_stStar
 
     COL_fn_vExploreOctreeWithSegment(p_stObj->p_stOctree, p_stStart, p_stVector, a_p_stNodes, a_xDistances,
                                      &xNbNodes);
-    INT_g_ulOctreeFaceTestTag++;
+    COL_g_lOctreeFaceStamp++;
     for (xNode = 0; xNode < xNbNodes; xNode++) {
         ubiU8 *p_ucList = a_p_stNodes[xNode]->d_xFaceIndexList;
         ubiS16 xNbFaces = (ubiS16)*(ubiU16 *)p_ucList;
@@ -1203,11 +1203,11 @@ ubiU8 INT_fn_bIntersectSegmentWithFaceOfCollideObject(MTH3D_tdstVector *p_stStar
 
             xElement = INT_fn_xReadOctreeIndex(&p_ucList);
             xFace = INT_fn_xReadOctreeIndex(&p_ucList);
-            if (INT_g_ulOctreeFaceTestTag == *INT_fn_p_ulOctreeFaceTag(p_stObj, xElement, xFace))
+            if (COL_g_lOctreeFaceStamp == *INT_fn_p_lOctreeFaceStamp(p_stObj, xElement, xFace))
                 continue;
             INT_fn_vIntersectSegmentWithColFace(p_stStart, p_stEnd, p_stVector, p_stObj, xElement, xFace, &hMaterial,
                                                 xMaxNb, p_xNb, p_stData);
-            *INT_fn_p_ulOctreeFaceTag(p_stObj, xElement, xFace) = INT_g_ulOctreeFaceTestTag;
+            *INT_fn_p_lOctreeFaceStamp(p_stObj, xElement, xFace) = COL_g_lOctreeFaceStamp;
         }
     }
     return *p_xNb > 0;

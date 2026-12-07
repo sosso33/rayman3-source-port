@@ -8,7 +8,6 @@
 #include "../platform/r3_base.h"
 #include "../gam/gam.h"
 
-typedef GAM_tdstViewportAttributes TXT_tdstViewportAttributes;   /* GLD_tdstViewportAttributes_ */
 
 /* Fonctions sans préfixe de type (TXT_GetBoundingBox…, TXT_ChangeDefaultColor, TXT_Pause…) : le banc compare
  * r3 en entier ; elles renvoient donc ce que l'original y laisse, bien que leur résultat ne serve pas. */
@@ -43,13 +42,13 @@ _Static_assert(sizeof(_JFFTXT) == 40, "_JFFTXT");
 #define TXT_C_ucModeFadeOut 2
 #define TXT_C_ucModeFrame 0x08
 
-void TXT_vAfficheSimpleWithShadow(TXT_tdstViewportAttributes *p_stVpt, char *p_szText, MTH_tdxReal xX,
+void TXT_vAfficheSimpleWithShadow(GLD_tdstViewportAttributes *p_stVpt, char *p_szText, MTH_tdxReal xX,
                                   MTH_tdxReal xY, MTH_tdxReal xSize, ubiU32 ulColor);
 ACP_tdxBool TXT_vAfficheSimple2(char *p_szText, MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xSize, ubiU32 ulColor);
-void TXT_vAfficheSimple(TXT_tdstViewportAttributes *p_stVpt, char *p_szText, MTH_tdxReal xX, MTH_tdxReal xY,
+void TXT_vAfficheSimple(GLD_tdstViewportAttributes *p_stVpt, char *p_szText, MTH_tdxReal xX, MTH_tdxReal xY,
                         MTH_tdxReal xSize);
 void TXT_vReinitStates(void);
-ubiS32 TXT_GetBoundingBox2(TXT_tdstViewportAttributes *p_stVpt, ubiU8 *p_szText, ubiS32 *p_lLeft, ubiS32 *p_lTop,
+ubiS32 TXT_GetBoundingBox2(GLD_tdstViewportAttributes *p_stVpt, ubiU8 *p_szText, ubiS32 *p_lLeft, ubiS32 *p_lTop,
                          ubiS32 *p_lRight, ubiS32 *p_lBottom, ubiS32 lX, ubiS32 lY);
 ubiS32 TXT_GetBoundingBox(ubiS32 lString, ubiS32 *p_lLeft, ubiS32 *p_lTop, ubiS32 *p_lRight, ubiS32 *p_lBottom);
 MTH_tdxReal TXT_fn_fComputePixelLengthOfString(char *p_szText, MTH_tdxReal *p_xWidth, MTH_tdxReal *p_xHeight);
@@ -65,9 +64,9 @@ ubiS32 TXT_PauseGameIWantToDrawThisStringNumber(ubiS32 lString);
 void TXT_fn_vLoadInit(void);
 
 /* Fonctions du module pas encore recompilées */
-void TXT_vAfficheSimpleWithColor(TXT_tdstViewportAttributes *p_stVpt, char *p_szText, MTH_tdxReal xX,
+void TXT_vAfficheSimpleWithColor(GLD_tdstViewportAttributes *p_stVpt, char *p_szText, MTH_tdxReal xX,
                                  MTH_tdxReal xY, MTH_tdxReal xSize, ubiU32 ulColor);
-void TXT_vDrawString(TXT_tdstViewportAttributes *p_stVpt, _JFFTXT *p_stString);
+void TXT_vDrawString(GLD_tdstViewportAttributes *p_stVpt, _JFFTXT *p_stString);
 MTH_tdxReal ComputePixelWidthAndHeightOfString(ubiU8 *p_szText, MTH_tdxReal *p_xWidth, MTH_tdxReal *p_xHeight);
 void fn_vInitFont(void);
 

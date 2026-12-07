@@ -1,4 +1,3 @@
-PLA_g_stEngineStructure	0x275558	188	PLA_tdstEngineStructure_ : vue partielle de g_stEngineStructure (GAM) : horloge +0x6c, horloge de pause +0xb8 (taille partielle)
 PLA_g_a_stMatrixHeap	0x4550	4	MAT_tdstTransformation * (zone du TOC) : tas de 1 025 matrices des modules d'acteurs
 PLA_g_ulNbSupObjUsed	0x4554	4	ubiU32 (zone du TOC) : nombre de super-objets du tas en service
 PLA_g_ulNextFreeSupObj	0x4558	4	ubiU32 (zone du TOC) : index où reprendre la recherche d'un super-objet libre

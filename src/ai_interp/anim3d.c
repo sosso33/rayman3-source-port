@@ -18,42 +18,42 @@ ubiU8 SAI_fn_bInsertArrayInTable(void *p_vData, ubiU32 ulSize, ubiU16 uwFlags);
 #define AI_C_xMillisecondsPerSecond 1000.0f
 #define AI_C_uwSAIFlagsObjectMatrix 50       /* drapeaux de sauvegarde de la matrice de l'objet (supposé) */
 
-#define AI_M_p_st3dData(hSO) (AI_M_p_stEngineObject(hSO)->h_3dData)
+#define AI_M_p_st3dData(hSO) (M_hEngineObject(hSO)->h_3dData)
 
 /* Animation secondaire numéro ulIndex de la famille du perso (comptage signé, comme l'original) */
-static AI_tdstSubAnim *fn_p_stGetFamilySubAnim(tdst3dData *p_st3dData, ubiU32 ulIndex)
+static tdstSubAnim *fn_p_stGetFamilySubAnim(tdst3dData *p_st3dData, ubiU32 ulIndex)
 {
-    AI_tdstSubAnim *p_stSubAnim = p_st3dData->h_Family->hFirstSubAnim;
+    tdstSubAnim *p_stSubAnim = p_st3dData->h_Family->hFirstSubAnim;
     ubiS32 i;
 
     for (i = 0; i < (ubiS32)ulIndex; i++)
-        p_stSubAnim = p_stSubAnim->hNext;
+        p_stSubAnim = p_stSubAnim->hNextBrother;
     return p_stSubAnim;
 }
 
 /* Retire l'élément de sa liste (LST2) */
 static void fn_vIsolateSubAnimInUse(tdstSubAnimInUse *p_stNode)
 {
-    if (p_stNode->hNext != NULL)
-        p_stNode->hNext->hPrev = p_stNode->hPrev;
-    if (p_stNode->hPrev != NULL)
-        p_stNode->hPrev->hNext = p_stNode->hNext;
+    if (p_stNode->hNextBrother != NULL)
+        p_stNode->hNextBrother->hPrevBrother = p_stNode->hPrevBrother;
+    if (p_stNode->hPrevBrother != NULL)
+        p_stNode->hPrevBrother->hNextBrother = p_stNode->hNextBrother;
     if (p_stNode->hFather != NULL) {
-        p_stNode->hFather->lNbElements--;
-        if (p_stNode->hFather->hFirst == p_stNode)
-            p_stNode->hFather->hFirst = p_stNode->hNext;
-        if (p_stNode->hFather->hLast == p_stNode)
-            p_stNode->hFather->hLast = p_stNode->hPrev;
+        p_stNode->hFather->lNumberOfElements--;
+        if (p_stNode->hFather->hFirstElement == p_stNode)
+            p_stNode->hFather->hFirstElement = p_stNode->hNextBrother;
+        if (p_stNode->hFather->hLastElement == p_stNode)
+            p_stNode->hFather->hLastElement = p_stNode->hPrevBrother;
     }
-    p_stNode->hNext = NULL;
-    p_stNode->hPrev = NULL;
+    p_stNode->hNextBrother = NULL;
+    p_stNode->hPrevBrother = NULL;
     p_stNode->hFather = NULL;
 }
 
 /* Image de départ ramenée dans l'animation : au plus la dernière image (fsel : NaN → dernière), au moins 0 */
-static MTH_tdxReal fn_xClampStartFrame(AI_tdstSubAnim *p_stSubAnim, MTH_tdxReal xFrame)
+static MTH_tdxReal fn_xClampStartFrame(tdstSubAnim *p_stSubAnim, MTH_tdxReal xFrame)
 {
-    ubiU16 uwNbFrames = p_stSubAnim->p_stAnim->uwNbFrames;
+    ubiU16 uwNbFrames = p_stSubAnim->p_stAnim->uwNumberOfFrames;
     MTH_tdxReal xLastFrame = (MTH_tdxReal)(ubiS32)(uwNbFrames - 1);
 
     xFrame = ((MTH_tdxReal)uwNbFrames - xFrame >= 0.0f) ? xFrame : xLastFrame;
@@ -66,10 +66,10 @@ static MTH_tdxReal fn_xClampStartFrame(AI_tdstSubAnim *p_stSubAnim, MTH_tdxReal 
 ubiU8 fn_bTestSubAnim(HIE_tdstSuperObject *hSO, ubiU32 ulIndex)
 {
     tdst3dData *p_st3dData = AI_M_p_st3dData(hSO);
-    AI_tdstSubAnim *p_stSubAnim = fn_p_stGetFamilySubAnim(p_st3dData, ulIndex);
+    tdstSubAnim *p_stSubAnim = fn_p_stGetFamilySubAnim(p_st3dData, ulIndex);
     tdstSubAnimInUse *p_stNode;
 
-    for (p_stNode = p_st3dData->stSubAnimInUse.hFirst; p_stNode != NULL; p_stNode = p_stNode->hNext)
+    for (p_stNode = p_st3dData->stSubAnimInUse.hFirstElement; p_stNode != NULL; p_stNode = p_stNode->hNextBrother)
         if (p_stNode->hSubAnim == p_stSubAnim)
             return 1;
     return 0;
@@ -80,10 +80,10 @@ ubiU8 fn_bTestSubAnim(HIE_tdstSuperObject *hSO, ubiU32 ulIndex)
 ubiU8 fn_bTestCustomBitSubAnim(HIE_tdstSuperObject *hSO, ubiU32 ulIndex, ubiU32 ulBit)
 {
     tdst3dData *p_st3dData = AI_M_p_st3dData(hSO);
-    AI_tdstSubAnim *p_stSubAnim = fn_p_stGetFamilySubAnim(p_st3dData, ulIndex);
+    tdstSubAnim *p_stSubAnim = fn_p_stGetFamilySubAnim(p_st3dData, ulIndex);
     tdstSubAnimInUse *p_stNode;
 
-    for (p_stNode = p_st3dData->stSubAnimInUse.hFirst; p_stNode != NULL; p_stNode = p_stNode->hNext)
+    for (p_stNode = p_st3dData->stSubAnimInUse.hFirstElement; p_stNode != NULL; p_stNode = p_stNode->hNextBrother)
         if (p_stNode->hSubAnim == p_stSubAnim)
             return (p_stNode->ulCustomBits & AI_M_ulBit(ulBit)) != 0;
     return 0;
@@ -93,17 +93,17 @@ ubiU8 fn_bTestCustomBitSubAnim(HIE_tdstSuperObject *hSO, ubiU32 ulIndex, ubiU32 
 ubiU8 fn_bTestSubAnimNearEnd(HIE_tdstSuperObject *hSO, ubiU32 ulIndex)
 {
     tdst3dData *p_st3dData = AI_M_p_st3dData(hSO);
-    AI_tdstSubAnim *p_stSubAnim = fn_p_stGetFamilySubAnim(p_st3dData, ulIndex);
+    tdstSubAnim *p_stSubAnim = fn_p_stGetFamilySubAnim(p_st3dData, ulIndex);
     tdstSubAnimInUse *p_stNode;
 
-    for (p_stNode = p_st3dData->stSubAnimInUse.hFirst; p_stNode != NULL; p_stNode = p_stNode->hNext) {
+    for (p_stNode = p_st3dData->stSubAnimInUse.hFirstElement; p_stNode != NULL; p_stNode = p_stNode->hNextBrother) {
         if (p_stNode->hSubAnim == p_stSubAnim) {
-            ubiU32 ulElapsed = AI_g_stEngineStructure.ulCurrentTimerCount + AI_g_stEngineStructure.ulTimerDelta
+            ubiU32 ulElapsed = GAM_g_stEngineStructure.ulCurrentTimerCount + GAM_g_stEngineStructure.ulDeltaTimerCount
                                - p_stNode->ulStartTime;
-            AI_tdstAnim *p_stAnim = p_stSubAnim->p_stAnim;
+            tdstAnim3d *p_stAnim = p_stSubAnim->p_stAnim;
             MTH_tdxReal xSeconds = (MTH_tdxReal)ulElapsed / AI_C_xMillisecondsPerSecond;
             MTH_tdxReal xFrames = xSeconds * ((MTH_tdxReal)p_stAnim->ucFrameRate * AI_g_xGlobalAccelerationFactor);
-            return xFrames > (MTH_tdxReal)p_stAnim->uwNbFrames;
+            return xFrames > (MTH_tdxReal)p_stAnim->uwNumberOfFrames;
         }
     }
     return 0;
@@ -113,10 +113,10 @@ ubiU8 fn_bTestSubAnimNearEnd(HIE_tdstSuperObject *hSO, ubiU32 ulIndex)
 void fn_vStopSubAnimationAtEnd(HIE_tdstSuperObject *hSO, ubiU32 ulIndex)
 {
     tdst3dData *p_st3dData = AI_M_p_st3dData(hSO);
-    AI_tdstSubAnim *p_stSubAnim = fn_p_stGetFamilySubAnim(p_st3dData, ulIndex);
+    tdstSubAnim *p_stSubAnim = fn_p_stGetFamilySubAnim(p_st3dData, ulIndex);
     tdstSubAnimInUse *p_stNode;
 
-    for (p_stNode = p_st3dData->stSubAnimInUse.hFirst; p_stNode != NULL; p_stNode = p_stNode->hNext) {
+    for (p_stNode = p_st3dData->stSubAnimInUse.hFirstElement; p_stNode != NULL; p_stNode = p_stNode->hNextBrother) {
         if (p_stNode->hSubAnim == p_stSubAnim) {
             p_stNode->ulStopAtEnd = 1;
             return;
@@ -129,9 +129,9 @@ void fn_vStopSubAnimationAtEnd(HIE_tdstSuperObject *hSO, ubiU32 ulIndex)
 void fn_vSetCustombitSubAnim(HIE_tdstSuperObject *hSO, ubiU32 ulIndex, ubiU32 ulBit, int bClear)
 {
     tdst3dData *p_st3dData = AI_M_p_st3dData(hSO);
-    AI_tdstSubAnim *p_stSubAnim = fn_p_stGetFamilySubAnim(p_st3dData, ulIndex);
-    tdstSubAnimInUse *p_stNode = p_st3dData->stSubAnimInUse.hFirst;
-    tdstSubAnimInUse *p_stNext = p_stNode != NULL ? p_stNode->hNext : NULL;
+    tdstSubAnim *p_stSubAnim = fn_p_stGetFamilySubAnim(p_st3dData, ulIndex);
+    tdstSubAnimInUse *p_stNode = p_st3dData->stSubAnimInUse.hFirstElement;
+    tdstSubAnimInUse *p_stNext = p_stNode != NULL ? p_stNode->hNextBrother : NULL;
     ubiU32 ulMask = AI_M_ulBit(ulBit);
 
     while (p_stNode != NULL) {
@@ -142,7 +142,7 @@ void fn_vSetCustombitSubAnim(HIE_tdstSuperObject *hSO, ubiU32 ulIndex, ubiU32 ul
                 p_stNode->ulCustomBits |= ulMask;
         }
         p_stNode = p_stNext;
-        p_stNext = p_stNext != NULL ? p_stNext->hNext : NULL;
+        p_stNext = p_stNext != NULL ? p_stNext->hNextBrother : NULL;
     }
 }
 
@@ -152,7 +152,7 @@ void fn_vAddSubAnimation(HIE_tdstSuperObject *hSO, ubiU32 ulIndex, ubiU8 ucMode,
                          ubiU8 ucPriority, MTH_tdxReal xFrame)
 {
     tdst3dData *p_st3dData = AI_M_p_st3dData(hSO);
-    AI_tdstSubAnim *p_stSubAnim;
+    tdstSubAnim *p_stSubAnim;
     tdstSubAnimInUse *p_stNode;
     ubiU8 bRunning;
 
@@ -160,12 +160,12 @@ void fn_vAddSubAnimation(HIE_tdstSuperObject *hSO, ubiU32 ulIndex, ubiU8 ucMode,
     bRunning = fn_bTestSubAnim(hSO, ulIndex);
     if (bRunning == 1) {
         p_stSubAnim = fn_p_stGetFamilySubAnim(p_st3dData, ulIndex);
-        for (p_stNode = p_st3dData->stSubAnimInUse.hFirst; p_stNode != NULL; p_stNode = p_stNode->hNext) {
+        for (p_stNode = p_st3dData->stSubAnimInUse.hFirstElement; p_stNode != NULL; p_stNode = p_stNode->hNextBrother) {
             if (p_stNode->hSubAnim == p_stSubAnim) {
-                p_stNode->xFrame = fn_xClampStartFrame(p_stNode->hSubAnim, xFrame);
+                p_stNode->xCurrentFrame = fn_xClampStartFrame(p_stNode->hSubAnim, xFrame);
                 p_stNode->ucMode = ucMode;
                 p_stNode->ulStopAtEnd = ulStopAtEnd;
-                p_stNode->ulStartTime = AI_g_stEngineStructure.ulCurrentTimerCount;
+                p_stNode->ulStartTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
                 fn_vInitAllSubEvents(hSO, p_stNode);
                 break;
             }
@@ -173,30 +173,30 @@ void fn_vAddSubAnimation(HIE_tdstSuperObject *hSO, ubiU32 ulIndex, ubiU8 ucMode,
     } else {
         p_stSubAnim = fn_p_stGetFamilySubAnim(p_st3dData, ulIndex);
         if (p_stSubAnim != NULL) {
-            AI_tdstSubAnimAnchor *p_stAnchor = &p_st3dData->stSubAnimInUse;
+            tdstSubAnimInUseList *p_stAnchor = &p_st3dData->stSubAnimInUse;
 
             p_stNode = HMU_fn_p_vMalloc(sizeof(tdstSubAnimInUse), 1);
             p_stNode->hSubAnim = p_stSubAnim;
             p_stNode->ulCustomBits = 0;
-            p_stNode->xFrame = fn_xClampStartFrame(p_stSubAnim, xFrame);
+            p_stNode->xCurrentFrame = fn_xClampStartFrame(p_stSubAnim, xFrame);
             p_stNode->ucMode = ucMode;
             p_stNode->ulStopAtEnd = ulStopAtEnd;
             p_stNode->ucPriority = ucPriority;
-            p_stNode->ulStartTime = AI_g_stEngineStructure.ulCurrentTimerCount;
+            p_stNode->ulStartTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
             fn_vInitAllSubEvents(hSO, p_stNode);
-            p_stNode->hNext = NULL;
-            p_stNode->hPrev = NULL;
+            p_stNode->hNextBrother = NULL;
+            p_stNode->hPrevBrother = NULL;
             p_stNode->hFather = NULL;
             fn_vIsolateSubAnimInUse(p_stNode);  /* (sans effet : déjà isolé) */
             /* ajout en fin de liste */
-            p_stNode->hPrev = p_stAnchor->hLast;
+            p_stNode->hPrevBrother = p_stAnchor->hLastElement;
             p_stNode->hFather = p_stAnchor;
-            if (p_stAnchor->hFirst == NULL)
-                p_stAnchor->hFirst = p_stNode;
+            if (p_stAnchor->hFirstElement == NULL)
+                p_stAnchor->hFirstElement = p_stNode;
             else
-                p_stAnchor->hLast->hNext = p_stNode;
-            p_stAnchor->hLast = p_stNode;
-            p_stAnchor->lNbElements++;
+                p_stAnchor->hLastElement->hNextBrother = p_stNode;
+            p_stAnchor->hLastElement = p_stNode;
+            p_stAnchor->lNumberOfElements++;
         }
     }
     GAM_fn_vPopAllocMode();
@@ -206,15 +206,15 @@ void fn_vAddSubAnimation(HIE_tdstSuperObject *hSO, ubiU32 ulIndex, ubiU8 ucMode,
 void fn_vRemoveSubAnimation(HIE_tdstSuperObject *hSO, ubiU32 ulIndex)
 {
     tdst3dData *p_st3dData = AI_M_p_st3dData(hSO);
-    AI_tdstSubAnim *p_stSubAnim;
+    tdstSubAnim *p_stSubAnim;
     tdstSubAnimInUse *p_stNode, *p_stNext;
 
     if (!(ulIndex < p_st3dData->h_Family->ulNbSubAnim))
         return;
     fn_vPushAllocModeAccordingToObject(hSO);
     p_stSubAnim = fn_p_stGetFamilySubAnim(p_st3dData, ulIndex);
-    p_stNode = p_st3dData->stSubAnimInUse.hFirst;
-    p_stNext = p_stNode != NULL ? p_stNode->hNext : NULL;
+    p_stNode = p_st3dData->stSubAnimInUse.hFirstElement;
+    p_stNext = p_stNode != NULL ? p_stNode->hNextBrother : NULL;
     while (p_stNode != NULL) {
         if (p_stNode->hSubAnim == p_stSubAnim) {
             fn_vIsolateSubAnimInUse(p_stNode);
@@ -223,7 +223,7 @@ void fn_vRemoveSubAnimation(HIE_tdstSuperObject *hSO, ubiU32 ulIndex)
             break;
         }
         p_stNode = p_stNext;
-        p_stNext = p_stNext != NULL ? p_stNext->hNext : NULL;
+        p_stNext = p_stNext != NULL ? p_stNext->hNextBrother : NULL;
     }
     GAM_fn_vPopAllocMode();
 }
@@ -231,22 +231,22 @@ void fn_vRemoveSubAnimation(HIE_tdstSuperObject *hSO, ubiU32 ulIndex)
 /* 0x17c4c0 — arrête toutes les animations secondaires du perso */
 void fn_vRemoveAllSubAnimations(HIE_tdstSuperObject *hSO)
 {
-    tdstSubAnimInUse *p_stNode = AI_M_p_st3dData(hSO)->stSubAnimInUse.hFirst;
-    tdstSubAnimInUse *p_stNext = p_stNode != NULL ? p_stNode->hNext : NULL;
+    tdstSubAnimInUse *p_stNode = AI_M_p_st3dData(hSO)->stSubAnimInUse.hFirstElement;
+    tdstSubAnimInUse *p_stNext = p_stNode != NULL ? p_stNode->hNextBrother : NULL;
 
     while (p_stNode != NULL) {
         fn_vIsolateSubAnimInUse(p_stNode);
         fn_vDesInitAllSubEvents(hSO, p_stNode);
         HMU_fn_vFree((void **)&p_stNode, 1);
         p_stNode = p_stNext;
-        p_stNext = p_stNext != NULL ? p_stNext->hNext : NULL;
+        p_stNext = p_stNext != NULL ? p_stNext->hNextBrother : NULL;
     }
 }
 
 /* 0x17c380 — au moins une animation secondaire en cours ? */
 ubiU8 fn_bSubAnimRunning(HIE_tdstSuperObject *hSO)
 {
-    return AI_M_p_st3dData(hSO)->stSubAnimInUse.lNbElements > 0;
+    return AI_M_p_st3dData(hSO)->stSubAnimInUse.lNumberOfElements > 0;
 }
 
 /* ---- Événements utilisateur ---- */
@@ -366,7 +366,7 @@ void fn_v3dDataSetGlobalAccelerationFactor(MTH_tdxReal xFactor)
  * (division non signée, par zéro comprise : instruction divwu) */
 static ubiU32 fn_ulRescaleStartTime(tdst3dData *p_st3dData, ubiU32 ulNewRate)
 {
-    ubiU32 ulNow = AI_g_stEngineStructure.ulCurrentTimerCount;
+    ubiU32 ulNow = GAM_g_stEngineStructure.ulCurrentTimerCount;
 
     return ulNow - (p_st3dData->ucFrameRate * (ulNow - p_st3dData->ulStartTime)) / ulNewRate;
 }
@@ -419,7 +419,7 @@ void fn_vAllocArrayOfElts3d(tdst3dData *p_st3dData, ubiU16 uwSize)
     if (!(uwSize > p_st3dData->wSizeOfArrayOfElts3d))
         return;
     if (p_st3dData->p_stArrayOfElts3d != NULL)
-        HMU_fn_vFree(&p_st3dData->p_stArrayOfElts3d, 1);
+        HMU_fn_vFree((void **)&p_st3dData->p_stArrayOfElts3d, 1);
     p_st3dData->p_stArrayOfElts3d = HMU_fn_p_vMalloc(uwSize * 6, 1);
     p_st3dData->wSizeOfArrayOfElts3d = uwSize;
 }

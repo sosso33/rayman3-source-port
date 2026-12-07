@@ -103,7 +103,7 @@ ubiS32 fn_bHadToCorrectActivationList(tdstCsaList *hList, ubiS32 lNbStates)
     }
 
     if (hList->lNumberOfElements > lNbStates) {
-        Erm_fn_v_UpdateLastError(C_uwErmCallerEngineObject, CAM_g_ucErmModuleId, 0, C_uwErmErrorActivationList, -1,
+        Erm_fn_v_UpdateLastError(C_uwErmCallerEngineObject, GAM_g_ucModuleId, 0, C_uwErmErrorActivationList, -1,
                                  255, 255, NULL);
         Erm_fn_ClearLastError(0);
     }
@@ -132,7 +132,7 @@ void fn_vCorrectAllActivationLists(tdstEngineObject *p_stObject)
     if (p_stCollSet->hZdrActivationList != NULL)
         bZdr = fn_bHadToCorrectActivationList((tdstCsaList *)p_stCollSet->hZdrActivationList, lNbStates);
     if (bZde != 0 || bZdd != 0 || bZdm != 0 || bZdr != 0) {
-        Erm_fn_v_UpdateLastError(C_uwErmCallerEngineObject, CAM_g_ucErmModuleId, 0, C_uwErmErrorActivationList, -1,
+        Erm_fn_v_UpdateLastError(C_uwErmCallerEngineObject, GAM_g_ucModuleId, 0, C_uwErmErrorActivationList, -1,
                                  255, 255, NULL);
         Erm_fn_ClearLastError(0);
     }

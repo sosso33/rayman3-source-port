@@ -50,19 +50,6 @@ typedef struct tdstObjectType {
     tdstObjectTypeList stPersonalType;        /* +0x18 */
 } tdstObjectType;
 
-/* Élément d'une table d'objets (20 octets, template tdstObjectsTableElement) */
-typedef struct tdstObjectsTableElement {
-    MTH3D_tdstVector *p_stCustomZoom;         /* +0x00 */
-    void *h_Target;                           /* +0x04 */
-    ubiU32 ulChannelNumber;                   /* +0x08 */
-    ubiU16 wTypeOfTarget;                     /* +0x0c */
-    ubiU8 ucPhoneme;                          /* +0x0e */
-    ubiU8 ucIntensity;                        /* +0x0f */
-    ubiU8 ucExpression;                       /* +0x10 */
-    ubiU8 aPad11[3];
-} tdstObjectsTableElement;
-_Static_assert(sizeof(tdstObjectsTableElement) == 20, "tdstObjectsTableElement");
-
 /* Maillon des listes d'états interdits et de transitions d'un état */
 typedef struct tdstStateLink {
     struct tdstStateLink *hNextBrother;       /* +0x00 */
@@ -175,7 +162,7 @@ static void fn_vCheckEngineObjectForInit(tdstEngineObject *p_stObject)
     if (p_stObject->h_3dData == NULL || p_stObject->h_StandardGame == NULL)
         fn_vEngineObjectError(C_uwErmErrorNoMandatoryBlock);
     if (p_stObject->h_StandardGame->otObjectFamilyType == C_lFamilyTypeNone) {
-        Erm_fn_v_UpdateLastError(C_uwErmCallerEngineObject, CAM_g_ucErmModuleId, 0, C_uwErmErrorNoFamily, -1, 0, 0,
+        Erm_fn_v_UpdateLastError(C_uwErmCallerEngineObject, GAM_g_ucModuleId, 0, C_uwErmErrorNoFamily, -1, 0, 0,
                                  NULL);
         Erm_fn_ClearLastError(0);
     }
@@ -214,7 +201,7 @@ void fn_vKillEngineObjectOrAlwaysByPointer(tdstEngineObject *p_stObject)
     tdstStandardGame *p_stStdGame = p_stObject->h_StandardGame;
 
     if (p_stStdGame->otObjectFamilyType == C_lFamilyTypeNone) {
-        Erm_fn_v_UpdateLastError(C_uwErmCallerEngineObject, CAM_g_ucErmModuleId, 0, C_uwErmErrorKillNoFamily, -1,
+        Erm_fn_v_UpdateLastError(C_uwErmCallerEngineObject, GAM_g_ucModuleId, 0, C_uwErmErrorKillNoFamily, -1,
                                  255, 255, NULL);
         return;
     }
@@ -255,7 +242,7 @@ HIE_tdstSuperObject *fn_p_stFreeEngineSuperObject(HIE_tdstSuperObject *hSO)
     ubiS32 lI;
 
     if (hSO->ulTypeOfLinkedObject != HIE_C_ulActor) {
-        Erm_fn_v_UpdateLastError(C_uwErmCallerEngineObject, CAM_g_ucErmModuleId, 0, C_uwErmErrorFreeNotActor, -1, 255,
+        Erm_fn_v_UpdateLastError(C_uwErmCallerEngineObject, GAM_g_ucModuleId, 0, C_uwErmErrorFreeNotActor, -1, 255,
                                  255, NULL);
         return hSO;
     }
@@ -487,7 +474,7 @@ static void fn_vActivateOneChannel(tdstAChannel *p_stChannel, ubiU8 bActive)
 {
     p_stChannel->bActive = bActive;
     fn_vUpdateSPOFlagsOfChannelForActivation(
-        p_stChannel->hSuperObject != NULL ? p_stChannel->hSuperObject : p_stChannel->hSuperObjectInit, bActive);
+        p_stChannel->hZoomSuperObject != NULL ? p_stChannel->hZoomSuperObject : p_stChannel->hSuperObject, bActive);
 }
 
 /* 0x1a8cc0 — active ou désactive un canal du personnage (ou tous : 0xFFFF) */
@@ -527,10 +514,10 @@ void fn_vInitCSOList(tdstAChannel **p_hList, ubiU32 ulNb)
 
     *p_hList = (tdstAChannel *)HMU_fn_p_vMalloc(ulNb * sizeof(tdstAChannel), 1);
     for (ulI = 0; ulI < ulNb; ulI++) {
-        (*p_hList)[ulI].hSuperObjectInit = NULL;
         (*p_hList)[ulI].hSuperObject = NULL;
+        (*p_hList)[ulI].hZoomSuperObject = NULL;
         (*p_hList)[ulI].hNextActiveChannel = NULL;
-        (*p_hList)[ulI].ulUnknown0c = 0;
+        (*p_hList)[ulI].hFatherChannel = NULL;
         (*p_hList)[ulI].bActive = 1;
         (*p_hList)[ulI].bControlled = 0;
         (*p_hList)[ulI].bLipControlled = 0;

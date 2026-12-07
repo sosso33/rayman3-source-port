@@ -58,10 +58,10 @@
 #define AI_C_xPerThousand 1000.0f
 
 /* Objet moteur d'un super-objet acteur, NULL sinon */
-static tdstEngineObject_ *fn_p_stGetActorObject(HIE_tdstSuperObject *hPerso)
+static tdstEngineObject *fn_p_stGetActorObject(HIE_tdstSuperObject *hPerso)
 {
     if (hPerso->ulTypeOfLinkedObject == HIE_C_ulActor)
-        return AI_M_hEngineObject(hPerso);
+        return M_hEngineObject(hPerso);
     return NULL;
 }
 
@@ -86,7 +86,7 @@ static ubiS32 fn_lScreenCoord(ubiU32 ulSize, ubiU32 ulOrigin, ubiS32 lValue)
 tdstNodeInterpret *fn_p_stSetTooFarLimit(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
-    tdstEngineObject_ *p_stObject = fn_p_stGetActorObject(AI_fn_hGetProcedurePerso(hSO, p_stNode[-1].lParam));
+    tdstEngineObject *p_stObject = fn_p_stGetActorObject(AI_fn_hGetProcedurePerso(hSO, p_stNode[-1].lParam));
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     if (p_stObject != NULL && p_stObject->h_StandardGame != NULL)
@@ -173,7 +173,7 @@ tdstNodeInterpret *fn_p_stActiveJoystickAnal(HIE_tdstSuperObject *hSO, tdstNodeI
 tdstNodeInterpret *fn_p_stFixePositionFade(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
-    AIFN2_tdstEngineStructure_ *p_stEngine = &LNK_g_stEngineStructure;
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
     HIE_tdstSuperObject *hFixed;
     MAT_tdstTransformation *p_stMatrix;
     MTH3D_tdstVector stPos, stScale;
@@ -190,12 +190,12 @@ tdstNodeInterpret *fn_p_stFixePositionFade(HIE_tdstSuperObject *hSO, tdstNodeInt
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     lY = stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    GLI_vGet3DVertexFromScreenPos(&p_stEngine->a_stViewports[0], &stPos, (MTH_tdxReal)lX / AI_C_xScreenPosScaleXY,
-                                  (MTH_tdxReal)lY / AI_C_xScreenPosScaleXY,
+    GLI_vGet3DVertexFromScreenPos(&p_stEngine->a_stFixViewportAttributes[0], &stPos,
+                                  (MTH_tdxReal)lX / AI_C_xScreenPosScaleXY, (MTH_tdxReal)lY / AI_C_xScreenPosScaleXY,
                                   (MTH_tdxReal)stParam.uParam.lValue / AI_C_xScreenPosScaleZ);
     fn_vSetMatrixTranslation(p_stMatrix, &stPos);
     stScale.xY = 1.0f;
-    xScale = (MTH_tdxReal)p_stEngine->a_stViewports[0].ulWidth / AI_C_xFixScaleWidth;
+    xScale = (MTH_tdxReal)p_stEngine->a_stFixViewportAttributes[0].ulWidth / AI_C_xFixScaleWidth;
     stScale.xX = xScale;
     stScale.xZ = xScale;
     MAT_fn_vScale(p_stMatrix, &stScale);
@@ -227,7 +227,7 @@ tdstNodeInterpret *fn_p_stTractionFactorProcedure(HIE_tdstSuperObject *hSO, tdst
 {
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
-    tdstEngineObject_ *p_stObject = fn_p_stGetActorObject(AI_fn_hGetProcedurePerso(hSO, eProcId));
+    tdstEngineObject *p_stObject = fn_p_stGetActorObject(AI_fn_hGetProcedurePerso(hSO, eProcId));
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     if (eProcId == AI_C_eProcTractionFactor)
@@ -241,12 +241,12 @@ tdstNodeInterpret *fn_p_stTractionFactorProcedure(HIE_tdstSuperObject *hSO, tdst
 tdstNodeInterpret *fn_p_stMiscProcOnTypeOfWP(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
-    AI_tdstTypeOfWP_ **p_hList, *p_stItem, *p_stFound = NULL;
+    WP_tdstTypeOfWP **p_hList, *p_stItem, *p_stFound = NULL;
     ubiU32 ulType, ulMask;
     ubiU8 ucMode;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_hList = (AI_tdstTypeOfWP_ **)stParam.uParam.lValue;
+    p_hList = (WP_tdstTypeOfWP **)stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     ulType = stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -261,26 +261,26 @@ tdstNodeInterpret *fn_p_stMiscProcOnTypeOfWP(HIE_tdstSuperObject *hSO, tdstNodeI
     }
     if (ucMode == 2)
         for (p_stItem = *p_hList; p_stItem != NULL; p_stItem = p_stItem->p_stNext)
-            p_stItem->ulFlags &= ~ulMask;
+            p_stItem->ulCapabilities &= ~ulMask;
     if (ucMode == 3)
         for (p_stItem = *p_hList; p_stItem != NULL; p_stItem = p_stItem->p_stNext)
-            p_stItem->ulFlags = 0;
+            p_stItem->ulCapabilities = 0;
     if (p_stFound == NULL)
         return p_stNode;
     switch (ucMode) {
     case 0:
     case 2:
-        p_stFound->ulFlags |= ulMask;
+        p_stFound->ulCapabilities |= ulMask;
         break;
     case 1:
     case 3:
-        p_stFound->ulFlags = ulMask;
+        p_stFound->ulCapabilities = ulMask;
         break;
     case 4:
-        p_stFound->ulFlags &= ~ulMask;
+        p_stFound->ulCapabilities &= ~ulMask;
         break;
     case 5:
-        p_stFound->ulFlags = 0;
+        p_stFound->ulCapabilities = 0;
         break;
     }
     return p_stNode;
@@ -317,14 +317,14 @@ tdstNodeInterpret *fn_p_stSetCoordWP(HIE_tdstSuperObject *hSO, tdstNodeInterpret
 {
     tdstGetSetParam stWayPointParam = {{0}, 0};
     tdstGetSetParam stParam = {{0}, 0};
-    AI_tdstWayPoint_ *hWayPoint;
+    WP_tdstWayPoint *hWayPoint;
     MTH3D_tdstVector stPos;
     MAT_tdstTransformation *p_stMatrix;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stWayPointParam);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     stPos = stParam.uParam.stVector;
-    hWayPoint = (AI_tdstWayPoint_ *)stWayPointParam.uParam.lValue;
+    hWayPoint = (WP_tdstWayPoint *)stWayPointParam.uParam.lValue;
     if ((ubiU8)WP_fnb_WayPoint_IsDynamic(hWayPoint) == 0) {
         WP_fnv_WayPoint_SetVertex(hWayPoint, &stPos);
         return p_stNode;
@@ -334,12 +334,12 @@ tdstNodeInterpret *fn_p_stSetCoordWP(HIE_tdstSuperObject *hSO, tdstNodeInterpret
         WP_fnv_WayPoint_SetVertex(hWayPoint, &stPos);
         break;
     case AI_C_eProcWPSetVertexLocal:
-        p_stMatrix = AI_M_hGlobalMatrix(hWayPoint->hSuperObject);
+        p_stMatrix = AI_M_hGlobalMatrix(hWayPoint->m_hSuperObject);
         MAT_fn_vInvert(p_stMatrix, p_stMatrix);
         MAT_fn_vApplyOnVertex(&stPos, p_stMatrix, &stPos);
-        hWayPoint->stVertex.xX = stPos.xX;
-        hWayPoint->stVertex.xY = stPos.xY;
-        hWayPoint->stVertex.xZ = stPos.xZ;
+        hWayPoint->m_stVertex.xX = stPos.xX;
+        hWayPoint->m_stVertex.xY = stPos.xY;
+        hWayPoint->m_stVertex.xZ = stPos.xZ;
         break;
     }
     return p_stNode;
@@ -353,7 +353,7 @@ tdstNodeInterpret *fn_p_stSetRadiusWP(HIE_tdstSuperObject *hSO, tdstNodeInterpre
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stWayPointParam);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    WP_fnv_WayPoint_SetRadius((AI_tdstWayPoint_ *)stWayPointParam.uParam.lValue, stParam.uParam.xValue);
+    WP_fnv_WayPoint_SetRadius((WP_tdstWayPoint *)stWayPointParam.uParam.lValue, stParam.uParam.xValue);
     return p_stNode;
 }
 
@@ -378,7 +378,7 @@ static void fn_vSetSuperImposedPosition(HIE_tdstSuperObject *hPerso, void *p_stD
 tdstNodeInterpret *fn_p_stSPOSuperimpoed(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
-    AIFN2_tdstEngineStructure_ *p_stEngine = &LNK_g_stEngineStructure;
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
     ubiU8 ucViewportFlag = 0xff;             /* valeur rangée dans le super-objet (0xff : par défaut) */
@@ -403,9 +403,9 @@ tdstNodeInterpret *fn_p_stSPOSuperimpoed(HIE_tdstSuperObject *hSO, tdstNodeInter
         }
         /* fall through */
     case AI_C_eProcSuperImposedViewport: {
-        AIFN2_tdstViewportAttributes_ *p_stViewport;
+        GLD_tdstViewportAttributes *p_stViewport;
 
-        p_stDynam = AI_M_hEngineObject(hPerso)->h_Dynam;
+        p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
         HIE_fn_SO_vSetSuperimposedFlag(hPerso);
         hSO->ucSuperImposedOnWhichViewport = ucViewportFlag;
         hPerso->ucSuperImposedOnWhichViewport = ucViewportFlag;
@@ -416,7 +416,7 @@ tdstNodeInterpret *fn_p_stSPOSuperimpoed(HIE_tdstSuperObject *hSO, tdstNodeInter
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         lB = stParam.uParam.lValue;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        p_stViewport = &p_stEngine->a_stViewports[ucViewport];
+        p_stViewport = &p_stEngine->a_stFixViewportAttributes[ucViewport];
         GLI_vGet3DVertexFromScreenPos(p_stViewport, &stPos, (MTH_tdxReal)lA / AI_C_xPerThousand,
                                       (MTH_tdxReal)lB / AI_C_xPerThousand,
                                       (MTH_tdxReal)stParam.uParam.lValue / AI_C_xPerThousand);
@@ -424,7 +424,7 @@ tdstNodeInterpret *fn_p_stSPOSuperimpoed(HIE_tdstSuperObject *hSO, tdstNodeInter
         break;
     }
     case AI_C_eProcSuperImposedPos3D:
-        p_stDynam = AI_M_hEngineObject(hPerso)->h_Dynam;
+        p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
         HIE_fn_SO_vSetSuperimposedFlag(hPerso);
         fn_vRemoveObjectInSectorList(hPerso);
         p_stMatrix = AI_M_hGlobalMatrix(hPerso);
@@ -438,18 +438,18 @@ tdstNodeInterpret *fn_p_stSPOSuperimpoed(HIE_tdstSuperObject *hSO, tdstNodeInter
         break;
     case AI_C_eProcSuperImposedClear: {
         HIE_tdstSuperObject *hMainChar, *hSector;
-        tdstEngineObject_ *p_stObject;
+        tdstEngineObject *p_stObject;
 
         HIE_fn_SO_vClearSuperimposedFlag(hPerso);
         hMainChar = MC_fn_hGetCharacterInMainCharacterNode(MC_fn_hGetFirstMainCharNode());
-        p_stObject = AI_M_hEngineObject(hPerso);
-        hSector = fn_h_SectInfoGetCurrentSector(AI_M_hEngineObject(hMainChar)->h_SectInfo);
+        p_stObject = M_hEngineObject(hPerso);
+        hSector = fn_h_SectInfoGetCurrentSector(M_hEngineObject(hMainChar)->h_SectInfo);
         fn_vSectInfoSetCurrentSector(p_stObject->h_SectInfo, hSector);
-        fn_vInsertObjectInSectorList(fn_h_SectInfoGetCurrentSector(AI_M_hEngineObject(hPerso)->h_SectInfo), hPerso);
+        fn_vInsertObjectInSectorList(fn_h_SectInfoGetCurrentSector(M_hEngineObject(hPerso)->h_SectInfo), hPerso);
         break;
     }
     case AI_C_eProcSuperImposedClipping: {
-        AIFN2_tdstViewportAttributes_ *p_stViewport = &p_stEngine->a_stViewports[AI_C_lViewportSuperImposed];
+        GLD_tdstViewportAttributes *p_stViewport = &p_stEngine->a_stFixViewportAttributes[AI_C_lViewportSuperImposed];
 
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         lA = stParam.uParam.lValue;
@@ -512,7 +512,7 @@ tdstNodeInterpret *fn_p_stRLIProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
-    void *p_stMSLight = AI_fn_p_vReadNow(&AI_M_hEngineObject(hPerso)->h_MSLight);
+    void *p_stMSLight = AI_fn_p_vReadNow((void *const *)&M_hEngineObject(hPerso)->h_MSLight);
     ubiS32 lMode = -1, lA = -1, lB = -1, lC = -1;
 
     switch (eProcId) {
@@ -588,7 +588,7 @@ tdstNodeInterpret *fn_p_stCapabilityProcedure(HIE_tdstSuperObject *hSO, tdstNode
 {
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
-    tdstEngineObject_ *p_stObject = fn_p_stGetActorObject(AI_fn_hGetProcedurePerso(hSO, eProcId));
+    tdstEngineObject *p_stObject = fn_p_stGetActorObject(AI_fn_hGetProcedurePerso(hSO, eProcId));
     ubiU32 ulCapabilities;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -670,7 +670,7 @@ tdstNodeInterpret *fn_p_stSetLocalLightOnOff(HIE_tdstSuperObject *hSO, tdstNodeI
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     hActor = AI_fn_hGetParamSuperObject(&stParam);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stMSLight = AI_M_hEngineObject(hActor)->h_MSLight;
+    p_stMSLight = M_hEngineObject(hActor)->h_MSLight;
     if (p_stMSLight != NULL)
         fn_vMSLightSetOnOff(p_stMSLight, (ubiU8)stParam.uParam.lValue);
     return p_stNode;
@@ -692,7 +692,7 @@ tdstNodeInterpret *fn_p_stSetLocalLight(HIE_tdstSuperObject *hSO, tdstNodeInterp
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     bLocal = (ubiU8)stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stMSLight = AI_M_hEngineObject(hActor)->h_MSLight;
+    p_stMSLight = M_hEngineObject(hActor)->h_MSLight;
     bOnlyLocal = (ubiU8)stParam.uParam.lValue;
     if (p_stMSLight == NULL)
         return p_stNode;

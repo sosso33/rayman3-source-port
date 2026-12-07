@@ -1,8 +1,9 @@
 /*
  * link.c — liens entre deux persos (« Link », module LNK) appelés par l'IA : affichage, collision du lien droit,
- * suppression des boucles, changements d'état. Inclut src/lnk/lnk.h (LNK_tdstLinkActor) et non ai_interp.h
- * (les deux déclarent fn_p_stEvalTree avec des types différents). Globales : src/ai_interp/globals.tsv.
+ * suppression des boucles, changements d'état (LNK_tdstLinkActor : src/lnk/lnk.h).
+ * Globales : src/ai_interp/globals.tsv.
  */
+#include "ai_interp.h"
 #include "../lnk/lnk.h"
 
 /* Point de coupure vu comme trois vecteurs (+0 position, +0x0c vitesse, +0x18 direction ; noms supposés) */
@@ -39,7 +40,6 @@ typedef struct LNK_tdstSegmentDistance {
 
 extern ubiS32 LNK_g_a_lInitParams[];
 extern MTH3D_tdstVector LNK_g_stDefaultCutPoint;
-extern LNK_tdstEngineStructure LNK_g_stEngineStructure;
 extern MTH3D_tdstVector LNK_g_stLoopDirA;
 extern MTH3D_tdstVector LNK_g_stLoopDirB;
 /* Lancer de rayon (voir perso.c) */
@@ -93,8 +93,8 @@ void fn_StateConstructor(LNK_tdstLinkActor *p_stActor)
 
     switch (p_stActor->lState) {
     case LNK_C_lStateInit:
-        p_stActor->ulTime14a0 = LNK_g_stEngineStructure.ulCurrentTime;
-        p_stActor->ulTime149c = LNK_g_stEngineStructure.ulCurrentTime;
+        p_stActor->ulTime14a0 = GAM_g_stEngineStructure.ulCurrentTimerCount;
+        p_stActor->ulTime149c = GAM_g_stEngineStructure.ulCurrentTimerCount;
         fn_vCopyVector(&LNK_M_p_stCut(p_stActor, 2)->stPosition, &LNK_M_p_stCut(p_stActor, 0)->stPosition);
         break;
     case LNK_C_lStateLaunch:
@@ -102,11 +102,11 @@ void fn_StateConstructor(LNK_tdstLinkActor *p_stActor)
         fn_vAddLinkParticle(p_stActor, &LNK_M_p_stCut(p_stActor, 1)->stPosition);
         break;
     case LNK_C_lStateWait:
-        p_stActor->ulTime149c = LNK_g_stEngineStructure.ulCurrentTime;
+        p_stActor->ulTime149c = GAM_g_stEngineStructure.ulCurrentTimerCount;
         break;
     case LNK_C_lStateReverse:
         /* les points de coupure sont pris dans l'ordre inverse */
-        p_stActor->ulTime149c = LNK_g_stEngineStructure.ulCurrentTime;
+        p_stActor->ulTime149c = GAM_g_stEngineStructure.ulCurrentTimerCount;
         ucHalf = p_stActor->ucNbCutPoints >> 1;
         for (i = 0; i < ucHalf; i++) {
             ubiU32 *p_ulA = (ubiU32 *)&LNK_M_p_stCut(p_stActor, i)->stPosition;
@@ -145,7 +145,7 @@ void fn_CheckStraightCollision(LNK_tdstLinkActor *p_stActor)
     AI_g_stCollideRayDirection.xY = xDY;
     AI_g_stCollideRayDirection.xZ = xDZ;
     AI_g_ulCollideRayFlags = 0;
-    AI_g_ulCollideRayTime = LNK_g_stEngineStructure.ulCurrentTime;
+    AI_g_ulCollideRayTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
     AI_g_ulCollideRayResultB = 0;
     fn_vComputeCollideResult(p_stActor->hPerso);
     if ((R3_FloatBits(p_stNormal->xX) & 0x7fffffffu) == 0 && (R3_FloatBits(p_stNormal->xY) & 0x7fffffffu) == 0

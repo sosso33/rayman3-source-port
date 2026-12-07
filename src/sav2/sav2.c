@@ -14,9 +14,9 @@ extern tdstBlockInfoPriv_ *MMG_g_a_p_stBlockInfoPriv[];
 void SAV2_fn_vUpdateVibrations(void)
 {
     if (SAV2_g_bVibrationsEnabled != 0)
-        IPT_fn_vResumeAllConstantFFBEffectForAllDevices(GAM_g_stEngineStructure.ulFFBDevices);
+        IPT_fn_vResumeAllConstantFFBEffectForAllDevices(GAM_g_stEngineStructure.ulCurrentTimerCount);
     else
-        IPT_fn_vPauseAllConstantFFBEffectForAllDevices(GAM_g_stEngineStructure.ulFFBDevices);
+        IPT_fn_vPauseAllConstantFFBEffectForAllDevices(GAM_g_stEngineStructure.ulCurrentTimerCount);
 }
 
 /* 0x19e6b0 : vrai si la dernière opération n'a pas signalé d'erreur */

@@ -18,25 +18,14 @@
 #include "../tex/tex.h"
 #include "../gld/gld.h"
 #include "../sai/sai.h"
+#include "../mat/mat.h"
+#include "../gam/gam_engine_struct.h"
 
 /* ---- Structures d'autres modules (seulement ce qu'utilise GLI) ------------------------------------- */
 
-/* Couleur RVBA en flottants. À déplacer dans src/geo. */
-typedef struct GEO_tdstColor {
-    MTH_tdxReal xR;                          /* +0x00 */
-    MTH_tdxReal xG;                          /* +0x04 */
-    MTH_tdxReal xB;                          /* +0x08 */
-    MTH_tdxReal xA;                          /* +0x0c */
-} GEO_tdstColor;
+/* GEO_tdstColor : src/geo/geo.h */
 
-/* Transformation : type puis matrice homogène (par colonnes, translation dans stCol_3) et échelle.
- * À déplacer dans src/mat. Taille 0x54 (le template dit 0x50, voir en tête). */
-typedef struct MAT_tdstTransformation_ {
-    ubiU32 eType;                            /* +0x00 */
-    MTH4D_tdstMatrix stTransformMatrix;      /* +0x04 */
-    MTH4D_tdstVector stScaleVector;          /* +0x44 */
-} MAT_tdstTransformation;
-R3_CHECK_OFFSET(MAT_tdstTransformation, stScaleVector, 0x44);
+/* MAT_tdstTransformation : src/mat/mat.h */
 
 /* Jeu de niveaux de détail d'un objet visuel. À déplacer dans src/geo. */
 typedef struct GEO_tdstVisualSet_ {
@@ -472,18 +461,6 @@ typedef struct GLI_tdstGeometricObjectOutlineView {
 } GLI_tdstGeometricObjectOutlineView;
 R3_CHECK_OFFSET(GLI_tdstGeometricObjectOutlineView, bOutlineOn, 0x42);
 
-/* Champs de GLD_tdstViewportAttributes lus par GLI (dans le bourrage de gld.h ; à y ajouter, noms supposés) */
-typedef struct GLI_tdstViewportSizeView {
-    ubiU32 ulUnknown0;                       /* +0x00 */
-    ubiU8 aUnknown4[4];
-    ubiU32 ulHeight;                         /* +0x08 */
-    ubiU32 ulWidth;                          /* +0x0c */
-    ubiU8 aUnknown10[0x3c - 0x10];
-    ubiU32 ulBound3c;                        /* +0x3c bornes de la fenêtre (rôles supposés) */
-    ubiU32 ulBound40;                        /* +0x40 */
-    ubiU32 ulBound44;                        /* +0x44 */
-} GLI_tdstViewportSizeView;
-
 /* Sprite transparent du monde en attente de dessin (noms supposés) */
 typedef struct GLI_tdstTransparentWorldSprite_ {
     ubiS8 cType;                             /* +0x00 GLI_C_cSprite… */
@@ -548,14 +525,6 @@ typedef struct GLI_tdstPicture_ {
 } GLI_tdstPicture;
 R3_CHECK_OFFSET(GLI_tdstPicture, ulUnknown10, 0x10);
 
-/* Vue de g_stEngineStructure (GAM) : seulement les champs lus par GLI. À déplacer dans src/gam. */
-typedef struct GLI_tdstEngineStructureView {
-    ubiU8 aUnknown0[0xe8];
-    ubiS16 hDrawSem;                         /* +0xe8 périphérique d'affichage (supposé) */
-    ubiU8 aUnknownEA[0xf2 - 0xea];
-    ubiS16 hGLDViewport;                     /* +0xf2 fenêtre de rendu principale (supposé) */
-} GLI_tdstEngineStructureView;
-R3_CHECK_OFFSET(GLI_tdstEngineStructureView, hGLDViewport, 0xf2);
 
 #define GLI_C_lMaxTextures 1024
 #define GLI_C_ulNoTextureChannel 0xC0DE0005u    /* canal d'une case de texture libre */
@@ -712,7 +681,6 @@ extern MTH_tdxReal GLI_g_xFadeStartTime;
 extern ubiU32 GLI_g_ulFadeColor;
 extern MTH_tdxReal GLI_g_xCurrentTime;
 extern GLI_tdstMaterial *GLI_g_p_stDefaultMaterial;
-extern GLI_tdstEngineStructureView GLI_g_stEngineStructure;
 extern ubiU32 GLI_g_ulNbAGOLights;
 extern GLI_tdstLight GLI_g_a_stAGOLights[];
 extern ubiS32 GLI_g_lNbTransitionObjects;

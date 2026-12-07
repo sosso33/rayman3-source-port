@@ -24,7 +24,7 @@
 
 /* Ajoute une instance active à la position donnée. Chaque champ est écrit via l'indice relu, et chaque
  * coordonnée lue juste avant son écriture, comme l'original (une instance hors bornes recouvre le compteur). */
-static void fn_vAddInstance(AI_tdstCheapCharacterList_ *p_stList, const MTH3D_tdstVector *p_stPosition)
+static void fn_vAddInstance(tdstCheapCharacterList *p_stList, const MTH3D_tdstVector *p_stPosition)
 {
     p_stList->a_stInstances[p_stList->ulNbInstances].stPosition.xX = p_stPosition->xX;
     p_stList->a_stInstances[p_stList->ulNbInstances].stPosition.xY = p_stPosition->xY;
@@ -42,7 +42,7 @@ static void fn_vAddInstance(AI_tdstCheapCharacterList_ *p_stList, const MTH3D_td
 void AddCheapCharacterListAura(ubiU32 ulList, GLI_tdstMaterial *hMaterial, MTH3D_tdstVector *p_stColor,
                                MTH_tdxReal xA, MTH_tdxReal xB)
 {
-    AI_tdstCheapCharacterList_ *p_stList = &HIE_g_a_stCheapCharacterLists[ulList];
+    tdstCheapCharacterList *p_stList = &HIE_g_a_stCheapCharacterLists[ulList];
     MTH_tdxReal xValue, xMin;
 
     xValue = p_stColor->xX;
@@ -68,17 +68,17 @@ void AddCheapCharacterListAura(ubiU32 ulList, GLI_tdstMaterial *hMaterial, MTH3D
  * Rend 2 si une instance a été désactivée, 0 sinon. */
 ubiU32 TestPositionOfCheapCharacter(ubiU32 ulList, HIE_tdstSuperObject *hReference)
 {
-    AI_tdstCheapCharacterList_ *p_stList = &HIE_g_a_stCheapCharacterLists[ulList];
-    AIFN2_tdstEngineStructure_ *p_stEngine = &LNK_g_stEngineStructure;
+    tdstCheapCharacterList *p_stList = &HIE_g_a_stCheapCharacterLists[ulList];
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
     MTH3D_tdstVector *p_stRef;
     MTH_tdxReal xMin = AI_C_xFarInit, xMax = 0.0f, xDX, xDY, xDZ, xSqDist;
     ubiU32 i, ulTime;
 
-    p_stList->ulFarthest = AI_C_ulMaxCheapCharacters;
-    p_stList->ulNearest = AI_C_ulMaxCheapCharacters;
+    p_stList->ulFarthest = HIE_C_lMaxCheapCharacters;
+    p_stList->ulNearest = HIE_C_lMaxCheapCharacters;
     p_stRef = AI_M_pstTranslation(AI_M_hGlobalMatrix(hReference));
     for (i = 0; i < p_stList->ulNbInstances; i++) {
-        AI_tdstCheapCharacter_ *p_stInst = &p_stList->a_stInstances[i];
+        HIE_tdstCheapCharacter *p_stInst = &p_stList->a_stInstances[i];
 
         if (p_stInst->cActive == 0)
             continue;
@@ -96,7 +96,7 @@ ubiU32 TestPositionOfCheapCharacter(ubiU32 ulList, HIE_tdstSuperObject *hReferen
         }
     }
     if ((p_stList->ucMode & AI_C_ucCheapModeRemoveNearest) && !(xMin > p_stList->xSqNearDistance)) {
-        ulTime = p_stEngine->ulCurrentTime;
+        ulTime = p_stEngine->ulCurrentTimerCount;
         p_stList->a_stInstances[p_stList->ulNearest].cActive = 0;
         p_stList->a_stInstances[p_stList->ulNearest].ulDeactivationTime = ulTime;
         return AI_C_lCheapTestRemoved;
@@ -106,7 +106,7 @@ ubiU32 TestPositionOfCheapCharacter(ubiU32 ulList, HIE_tdstSuperObject *hReferen
         if (p_stList->ucMode == AI_C_ucCheapModeFarthestForever)
             p_stList->a_stInstances[p_stList->ulFarthest].ulDeactivationTime = 0;
         else
-            p_stList->a_stInstances[p_stList->ulFarthest].ulDeactivationTime = p_stEngine->ulCurrentTime;
+            p_stList->a_stInstances[p_stList->ulFarthest].ulDeactivationTime = p_stEngine->ulCurrentTimerCount;
         return AI_C_lCheapTestRemoved;
     }
     return 0;
@@ -115,11 +115,11 @@ ubiU32 TestPositionOfCheapCharacter(ubiU32 ulList, HIE_tdstSuperObject *hReferen
 /* 0x54f60 — initialise une liste (au plus 40 instances) */
 void InitCheapCharacterList(ubiU32 ulList, ubiU32 ulMaxInstances, HIE_tdstSuperObject *hCharacter)
 {
-    AI_tdstCheapCharacterList_ *p_stList = &HIE_g_a_stCheapCharacterLists[ulList];
+    tdstCheapCharacterList *p_stList = &HIE_g_a_stCheapCharacterLists[ulList];
 
     p_stList->ulNbInstances = 0;
-    if (ulMaxInstances > AI_C_ulMaxCheapCharacters)
-        ulMaxInstances = AI_C_ulMaxCheapCharacters;
+    if (ulMaxInstances > HIE_C_lMaxCheapCharacters)
+        ulMaxInstances = HIE_C_lMaxCheapCharacters;
     p_stList->ulMaxInstances = ulMaxInstances;
     p_stList->hCharacter = hCharacter;
     p_stList->xSqNearDistance = AI_C_xDefaultSqNear;
@@ -142,7 +142,7 @@ void ActivateCheapCharacter(ubiU32 ulList, ubiU32 ulInstance, ubiU8 bActive)
 /* 0x54da0 — ajoute une instance (rien si la liste est pleine) */
 void AddCheapCharacter(ubiU32 ulList, MTH3D_tdstVector *p_stPosition)
 {
-    AI_tdstCheapCharacterList_ *p_stList = &HIE_g_a_stCheapCharacterLists[ulList];
+    tdstCheapCharacterList *p_stList = &HIE_g_a_stCheapCharacterLists[ulList];
 
     if (!(p_stList->ulNbInstances < p_stList->ulMaxInstances))
         return;
@@ -154,7 +154,7 @@ ubiS32 lCreateCheapCharacterList(ubiU32 ulMaxInstances, HIE_tdstSuperObject *hCh
 {
     ubiS32 lList = (ubiS32)HIE_g_ulNbCheapCharacterLists;
 
-    if ((ubiU32)lList < AI_C_ulMaxCheapCharacterLists)
+    if ((ubiU32)lList < HIE_C_lMaxCheapCharacterLists)
         HIE_g_ulNbCheapCharacterLists = lList + 1;
     else
         lList = -1;
@@ -175,7 +175,7 @@ tdstNodeInterpret *fn_p_stSetCheapCharacterOptions(HIE_tdstSuperObject *hSO, tds
 {
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
-    AI_tdstCheapCharacterList_ *p_stList;
+    tdstCheapCharacterList *p_stList;
     ubiS32 lBit;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -219,7 +219,7 @@ tdstNodeInterpret *fn_p_stActivateCheapCharacter(HIE_tdstSuperObject *hSO, tdstN
 {
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
-    AI_tdstCheapCharacterList_ *p_stList;
+    tdstCheapCharacterList *p_stList;
     ubiU32 ulInstance;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -232,7 +232,7 @@ tdstNodeInterpret *fn_p_stActivateCheapCharacter(HIE_tdstSuperObject *hSO, tdstN
 }
 
 /* Vide une liste et désactive toutes ses places */
-static void fn_vResetList(AI_tdstCheapCharacterList_ *p_stList)
+static void fn_vResetList(tdstCheapCharacterList *p_stList)
 {
     ubiU32 i;
 
@@ -259,7 +259,7 @@ tdstNodeInterpret *fn_p_stResetCheapCharacterList(HIE_tdstSuperObject *hSO, tdst
 tdstNodeInterpret *fn_p_stAddCheapCharacter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
-    AI_tdstCheapCharacterList_ *p_stList;
+    tdstCheapCharacterList *p_stList;
     ubiU32 ulList;
     MTH3D_tdstVector stPosition;
 
@@ -296,7 +296,7 @@ tdstNodeInterpret *fn_p_stSetCheapCharacterRefObj(HIE_tdstSuperObject *hSO, tdst
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     ulList = stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hCharacter = fn_h_StandardGameGetSuperObject(((tdstEngineObject_ *)stParam.uParam.hSuperObject)->h_StandardGame);
+    hCharacter = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.hSuperObject)->h_StandardGame);
     HIE_g_a_stCheapCharacterLists[ulList].hCharacter = hCharacter;
     return p_stNode;
 }
@@ -339,7 +339,7 @@ tdstNodeInterpret *fn_p_stGetCheapCharacter(HIE_tdstSuperObject *hSO, tdstNodeIn
 {
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eFuncId = p_stNode[-1].lParam;
-    AI_tdstCheapCharacterList_ *p_stList;
+    tdstCheapCharacterList *p_stList;
     ubiU32 ulResult;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -363,21 +363,21 @@ tdstNodeInterpret *fn_p_stTestCheapCharacterList(HIE_tdstSuperObject *hSO, tdstN
     tdstGetSetParam stParam = {{0}, 0};
     ubiU32 ulList, ulDelay, ulNb, ulTime, i;
     HIE_tdstSuperObject *hReference;
-    AI_tdstCheapCharacterList_ *p_stList;
+    tdstCheapCharacterList *p_stList;
     ubiU32 ulReactivated = 0;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     ulList = stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hReference = fn_h_StandardGameGetSuperObject(((tdstEngineObject_ *)stParam.uParam.hSuperObject)->h_StandardGame);
+    hReference = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.hSuperObject)->h_StandardGame);
     p_stList = &HIE_g_a_stCheapCharacterLists[ulList];
     p_stList->ulReactivated = 0;
     ulDelay = p_stList->ulReactivationDelay;
     if (ulDelay != 0) {
-        ulTime = LNK_g_stEngineStructure.ulCurrentTime;
+        ulTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
         ulNb = p_stList->ulNbInstances;
         for (i = 0; i < ulNb; i++) {
-            AI_tdstCheapCharacter_ *p_stInst = &p_stList->a_stInstances[i];
+            HIE_tdstCheapCharacter *p_stInst = &p_stList->a_stInstances[i];
 
             if (p_stInst->cActive != 0 || p_stInst->ulDeactivationTime == 0)
                 continue;
@@ -407,7 +407,7 @@ tdstNodeInterpret *fn_p_stCreateCheapCharacterList(HIE_tdstSuperObject *hSO, tds
     fn_vGetUltraOperatorPerso((ubiU8)fn_ucGetFunctionUltraOperator(p_stNode[-1].lParam), hSO, &hPerso);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     lList = (ubiS32)HIE_g_ulNbCheapCharacterLists;
-    if ((ubiU32)lList < AI_C_ulMaxCheapCharacterLists)
+    if ((ubiU32)lList < HIE_C_lMaxCheapCharacterLists)
         HIE_g_ulNbCheapCharacterLists = lList + 1;
     else
         lList = -1;
@@ -427,19 +427,19 @@ tdstNodeInterpret *fn_p_stCreateCheapCharacterList(HIE_tdstSuperObject *hSO, tds
 #define AI_C_ucProcedureReturnKilledSelf 3
 
 /* Objet moteur d'un super-objet acteur, NULL sinon */
-static tdstEngineObject_ *fn_p_stActorObject(HIE_tdstSuperObject *hSO)
+static tdstEngineObject *fn_p_stActorObject(HIE_tdstSuperObject *hSO)
 {
-    return hSO->ulTypeOfLinkedObject == HIE_C_ulActor ? AI_M_hEngineObject(hSO) : NULL;
+    return hSO->ulTypeOfLinkedObject == HIE_C_ulActor ? M_hEngineObject(hSO) : NULL;
 }
 
 /* Tue un acteur : les listes de faux personnages qui le dessinent sont vidées ; s'il s'agit du super-objet
  * courant, la procédure le signale */
-static void fn_vKillActor(HIE_tdstSuperObject *hSO, tdstEngineObject_ *p_stObject)
+static void fn_vKillActor(HIE_tdstSuperObject *hSO, tdstEngineObject *p_stObject)
 {
     ubiU32 i;
 
     for (i = 0; i < HIE_g_ulNbCheapCharacterLists; i++) {
-        AI_tdstCheapCharacterList_ *p_stList = &HIE_g_a_stCheapCharacterLists[i];
+        tdstCheapCharacterList *p_stList = &HIE_g_a_stCheapCharacterLists[i];
 
         if (p_stList->ulNbInstances != 0 && fn_p_stActorObject(p_stList->hCharacter) == p_stObject)
             fn_vResetList(p_stList);
@@ -455,15 +455,15 @@ tdstNodeInterpret *fn_p_stKillPersoAndClearVariableProcedure(HIE_tdstSuperObject
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso;
-    AI_tdstMind_ *p_stMind;
+    AI_tdstMind *p_stMind;
     ubiU8 ucDsgVar;
 
     if (eProcId == AI_C_eProcKillPersoAndClearVariable) {
         p_stNode = AI_fn_p_stGetDsgVarRefPerso(hSO, p_stNode, &hPerso);
         ucDsgVar = (ubiU8)p_stNode->lParam;
-        p_stMind = AI_M_hEngineObject(hPerso)->h_Brain->p_stMind;
+        p_stMind = M_hEngineObject(hPerso)->h_Brain->p_stMind;
         if ((ubiU8)fn_ucGetDsgVar(ucDsgVar, 0, p_stMind, &stParam) == 1) {
-            fn_vKillActor(hSO, (tdstEngineObject_ *)stParam.uParam.hSuperObject);
+            fn_vKillActor(hSO, (tdstEngineObject *)stParam.uParam.hSuperObject);
             stParam.uParam.lValue = 0;
             fn_ucSetDsgVar(ucDsgVar, 0, p_stMind, &stParam);
         }
@@ -471,7 +471,7 @@ tdstNodeInterpret *fn_p_stKillPersoAndClearVariableProcedure(HIE_tdstSuperObject
     }
     if (eProcId == AI_C_eProcKillPerso) {
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        fn_vKillActor(hSO, (tdstEngineObject_ *)stParam.uParam.hSuperObject);
+        fn_vKillActor(hSO, (tdstEngineObject *)stParam.uParam.hSuperObject);
     }
     return p_stNode;
 }

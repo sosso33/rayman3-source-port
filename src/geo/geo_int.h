@@ -8,6 +8,7 @@
 #include "geo.h"
 #include "../mat/mat.h"
 #include "../hie/hie.h"
+#include "../gam/gam_object.h"
 
 /* ---- Vues partielles d'autres modules ---- */
 
@@ -44,28 +45,6 @@ typedef struct GEO_tdstViewportView {
 } GEO_tdstViewportView;
 #define GEO_M_Camera(p_stVpt) (((GEO_tdstViewportView *)(p_stVpt))->p_vSpecificToXD->p_stCam)
 
-/* Liste de familles (tdstFamilyList, vue partielle) : à déplacer dans src/gam */
-typedef struct GEO_tdstObjectsTableElement {
-    ubiU8 aPad00[4];
-    void *hPhysicalObject;                           /* +0x04 PO_tdstPhysicalObject */
-    ubiU8 aPad08[4];
-    ubiU16 uwKind;                                   /* +0x0c 0 ou 4 : objet visuel (supposé) */
-    ubiU8 aPad0e[6];
-} GEO_tdstObjectsTableElement;
-_Static_assert(sizeof(GEO_tdstObjectsTableElement) == 20, "GEO_tdstObjectsTableElement");
-
-typedef struct GEO_tdstObjectsTable GEO_tdstObjectsTable;
-struct GEO_tdstObjectsTable {
-    GEO_tdstObjectsTable *hNext;                     /* +0x00 */
-    GEO_tdstObjectsTableElement *d_stElements;       /* +0x04 */
-    ubiU8 aPad08[4];
-    ubiU16 uwNbElements;                             /* +0x0c */
-};
-
-typedef struct GEO_tdstFamilyList {
-    ubiU8 aPad00[0x2c];
-    GEO_tdstObjectsTable *hFirstObjectsTable;        /* +0x2c */
-} GEO_tdstFamilyList;
 
 /* Face d'un élément « face maps » (12 octets) : le descripteur en +0x08 */
 typedef struct GEO_tdstFaceMapFace {
@@ -129,7 +108,7 @@ void GEO_vAddObjectToArray(GEO_tdstGeometricObject *p_stObj, char *szUnused, GEO
 void GEO_vGetGeometricObjectsFromSector(HIE_tdstSuperObject *hSector, GEO_tdstGeometricObject **a_hObjects,
                                         void **a_hRLI, ubiS32 *a_bInTransition, ubiS32 *p_lNbObjects,
                                         ubiS32 lUnused);
-void GEO_vGetGeometricObjectsFromFamily(GEO_tdstFamilyList *p_stFamily, char *szUnused,
+void GEO_vGetGeometricObjectsFromFamily(tdstFamilyList *p_stFamily, char *szUnused,
                                         GEO_tdstGeometricObject **a_hObjects, ubiS32 *a_bInTransition,
                                         ubiS32 *p_lNbObjects, ubiS32 lUnused);
 void GEO_fn_vInitBoundingVolumeMaterial(void);

@@ -76,8 +76,8 @@ ubiU16 fn_uwGetFrameInNextAnimForIntermAnim(tdstAnim3d *p_stAnim)
 void fn_vDeleteIntermediateAnimation(tdstAnim3d *p_stAnim)
 {
     fn_vReleaseMergeA3dGeneral(p_stAnim->uwA3dIndex);
-    if (p_stAnim->p_vEvents != NULL)
-        HMU_fn_vFree(&p_stAnim->p_vEvents, 1);
+    if (p_stAnim->p_stMorphData != NULL)
+        HMU_fn_vFree(&p_stAnim->p_stMorphData, 1);
     HMU_fn_vFree((void **)&p_stAnim, 1);
 }
 

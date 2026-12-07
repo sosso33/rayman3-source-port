@@ -6,7 +6,7 @@
 
 #define M_FuncId(p_stNode) ((p_stNode)[-1].lParam)
 #define M_SuperObjectOfPerso(lValue) \
-    fn_h_StandardGameGetSuperObject(((AI_tdstEngineObject *)(lValue))->h_StandardGame)
+    fn_h_StandardGameGetSuperObject(((tdstEngineObject *)(lValue))->h_StandardGame)
 
 #define AI_C_lNbMaxActiveMainActors 4
 #define AI_C_lColorComponentMax 100
@@ -21,9 +21,9 @@ static void fn_vSetInteger(tdstGetSetParam *p_stParam, ubiS32 lValue)
 }
 
 /* Objet moteur d'un super-objet acteur, sinon NULL */
-static AI_tdstEngineObject *fn_p_stActorOf(HIE_tdstSuperObject *hSO)
+static tdstEngineObject *fn_p_stActorOf(HIE_tdstSuperObject *hSO)
 {
-    return hSO->ulTypeOfLinkedObject == HIE_C_ulActor ? M_EngineObject(hSO) : NULL;
+    return hSO->ulTypeOfLinkedObject == HIE_C_ulActor ? M_hEngineObject(hSO) : NULL;
 }
 
 /* 0x39de0 — range dans a4_hActors (4 places, remises à zéro) les personnages principaux actifs (bit 2 de l'octet
@@ -34,7 +34,7 @@ ubiS32 fn_iGetActiveMainActors(HIE_tdstSuperObject **a4_hActors)
     ubiS32 lCount = 0;
     void *hNode;
     HIE_tdstSuperObject *hCharacter;
-    AI_tdstEngineObject *p_stPerso;
+    tdstEngineObject *p_stPerso;
 
     a4_hActors[0] = NULL;
     a4_hActors[1] = NULL;
@@ -79,7 +79,7 @@ tdstNodeInterpret *fn_p_st_GetActiveMainActors(HIE_tdstSuperObject *hSO, tdstNod
             hPerso = hSO;
         ucVar = (ubiU8)p_stNode->lParam;
         p_stNode++;
-        p_stMind = M_EngineObject(hPerso)->h_Brain->p_stMind;
+        p_stMind = M_hEngineObject(hPerso)->h_Brain->p_stMind;
         if (fn_ucGetDsgVar(ucVar, 0, p_stMind, &stValue) == 1) {
             if (a4_hActors[i] == NULL)
                 stValue.uParam.lValue = 0;
@@ -119,10 +119,10 @@ void fn_vReinitActors(HIE_tdstSuperObject *hSO)
 {
     HIE_tdstSuperObject *hChild;
     HIE_tdstSuperObject *hNext;
-    AI_tdstBrain *p_stBrain;
+    tdstBrain *p_stBrain;
 
     if (hSO->ulTypeOfLinkedObject == HIE_C_ulActor) {
-        p_stBrain = M_EngineObject(hSO)->h_Brain;
+        p_stBrain = M_hEngineObject(hSO)->h_Brain;
         if (p_stBrain != NULL)
             fn_vReinitAIWithFlags(p_stBrain->p_stMind, 0);
         return;

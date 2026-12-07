@@ -46,23 +46,6 @@ typedef struct MOR_tdstGeometricObject_ {
     ubiS16 xNbPoints;                     /* +0x24 */
 } MOR_tdstGeometricObject_;
 
-/* Table d'objets d'un acteur (h_CurrentObjectsTable de tdst3dData) — à déplacer avec PLA/A3D */
-typedef struct MOR_tdstObjectsTableElement_ {
-    void *p_stCustomZoom;                 /* +0x00 */
-    MOR_tdstPhysicalObject_ *h_Target;      /* +0x04 */
-    ubiU32 uwChannelNumber;               /* +0x08 */
-    ubiU16 wTypeOfTarget;                 /* +0x0c */
-    ubiU8 ucPhoneme;                      /* +0x0e */
-    ubiU8 ucIntensity;                    /* +0x0f */
-    ubiU8 ucExpression;                   /* +0x10 */
-} MOR_tdstObjectsTableElement_;
-_Static_assert(sizeof(MOR_tdstObjectsTableElement_) == 20, "MOR_tdstObjectsTableElement_");
-
-typedef struct MOR_tdstObjectsTable_ {
-    void *hNextBrother;                   /* +0x00 */
-    MOR_tdstObjectsTableElement_ *d_stObjectsTable; /* +0x04 */
-} MOR_tdstObjectsTable_;
-
 /* Tâche de morphing */
 typedef struct MOR_stMorphStruct {
     ubiU8 bUsed;                          /* +0x00 tâche en cours */

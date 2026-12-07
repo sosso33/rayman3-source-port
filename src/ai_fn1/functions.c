@@ -185,7 +185,7 @@ tdstNodeInterpret *fn_p_stMonitoringSetVariable(HIE_tdstSuperObject *hSO, tdstNo
 {
     HIE_tdstSuperObject *hPerso;
     tdstGetSetParam stName;
-    AI_tdstDsgMem *p_stDsgMem;
+    tdstDsgMem *p_stDsgMem;
     ubiU8 bOtherPerso;
     ubiU8 ucVar;
     char *szName;
@@ -198,10 +198,10 @@ tdstNodeInterpret *fn_p_stMonitoringSetVariable(HIE_tdstSuperObject *hSO, tdstNo
     if (!bOtherPerso)
         hPerso = hSO;
     ucVar = (ubiU8)p_stNode->lParam;
-    p_stDsgMem = M_EngineObject(hPerso)->h_Brain->p_stMind->p_stDsgMem;
+    p_stDsgMem = M_hEngineObject(hPerso)->h_Brain->p_stMind->p_stDsgMem;
     fn_vSetInteger(p_stParam,
                    fn_wBbDeclareVariable2Monitor(p_stDsgMem->p_cDsgMemBuffer
-                                                     + (*p_stDsgMem->pp_stDsgVar)->a_stDsgVarInfo[ucVar].ulOffsetInDsgMem,
+                                                     + (*p_stDsgMem->p_p_stDsgVar)->p_stDsgVarInfo[ucVar].ulOffsetInDsgMem,
                                                  4, szName, 1));
     return p_stNode + 1;
 }
@@ -210,7 +210,7 @@ tdstNodeInterpret *fn_p_stMonitoringSetVariable(HIE_tdstSuperObject *hSO, tdstNo
 tdstNodeInterpret *fn_p_stGetTransitionSectorIDFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                         tdstGetSetParam *p_stParam)
 {
-    HIE_tdstSuperObject *hSector = GAM_fn_hGetCurrentSector(LNK_g_stEngineStructure.hProtectedCamera);
+    HIE_tdstSuperObject *hSector = GAM_fn_hGetCurrentSector(GAM_g_stEngineStructure.hDebugCamera);
 
     (void)hSO;
     fn_vSetInteger(p_stParam, ((AI_tdstSector *)hSector->hLinkedObject)->lTransitionSectorId);

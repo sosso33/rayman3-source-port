@@ -77,7 +77,7 @@ void fn_vChangeDynamicAlwaysActiveState(HIE_tdstSuperObject *hCharacter, ubiU8 b
         }
     }
     if (!bFound) {
-        Erm_fn_v_UpdateLastError(C_uwErmCallerAlways, CAM_g_ucErmModuleId, 0, C_uwErmErrorNotInAlwaysActiveList,
+        Erm_fn_v_UpdateLastError(C_uwErmCallerAlways, GAM_g_ucModuleId, 0, C_uwErmErrorNotInAlwaysActiveList,
                                  -1, 0, 0, NULL);
         Erm_fn_ClearLastError(0);
     }
@@ -236,7 +236,7 @@ void fn_vKillAlwaysByPersonalType(ubiS32 lPersonalType)
     SND_fn_vKillObjectSound2((ubiS32)hSO, SND_g_lObjectTypeVoice);
     p_stObject = M_hEngineObject(hSO);
     if (p_stObject->h_StandardGame->otObjectModelType == C_lFamilyTypeNone) {
-        Erm_fn_v_UpdateLastError(C_uwErmCallerAlways, CAM_g_ucErmModuleId, 0, C_uwErmErrorKillNoModel, -1, 0, 0, NULL);
+        Erm_fn_v_UpdateLastError(C_uwErmCallerAlways, GAM_g_ucModuleId, 0, C_uwErmErrorKillNoModel, -1, 0, 0, NULL);
         Erm_fn_ClearLastError(0);
     }
     GAM_g_stAlways.d_hAlwaysGenerator[lSlot] = NULL;

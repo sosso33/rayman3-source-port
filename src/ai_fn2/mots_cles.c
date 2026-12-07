@@ -5,6 +5,7 @@
  */
 #include "ai_fn2.h"
 
+/* Les « mots-clés » de boucle sont des procédures (nœuds de type AI_C_ucNodeTypeProcedure) */
 #define AI_C_lKeyWordLoop 89                  /* début de boucle */
 #define AI_C_lKeyWordEndLoop 90               /* fin de boucle */
 
@@ -15,10 +16,10 @@ tdstNodeInterpret *fn_p_stSkipLoop(tdstNodeInterpret *p_stLoop)
     tdstNodeInterpret *p_stNode = p_stLoop;
     ubiS32 lNested = 0;
 
-    if (AI_M_pstNodeView(p_stLoop)->uwSkip != 0)
-        return p_stLoop + AI_M_pstNodeView(p_stLoop)->uwSkip;
-    while (p_stNode->ucType != AI_C_ucNodeTypeEndOfTree) {
-        if (p_stNode->ucType == AI_C_ucNodeTypeKeyWord) {
+    if (p_stLoop->uwNodeToSkip != 0)
+        return p_stLoop + p_stLoop->uwNodeToSkip;
+    while (p_stNode->ucType != AI_C_ucNodeTypeEndTree) {
+        if (p_stNode->ucType == AI_C_ucNodeTypeProcedure) {
             if (p_stNode->lParam == AI_C_lKeyWordLoop) {
                 lNested++;
             } else if (p_stNode->lParam == AI_C_lKeyWordEndLoop) {
@@ -30,7 +31,7 @@ tdstNodeInterpret *fn_p_stSkipLoop(tdstNodeInterpret *p_stLoop)
         }
         p_stNode++;
     }
-    AI_M_pstNodeView(p_stLoop)->uwSkip = (ubiU16)(p_stNode - p_stLoop);
+    p_stLoop->uwNodeToSkip = (ubiU16)(p_stNode - p_stLoop);
     return p_stNode;
 }
 

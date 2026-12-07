@@ -47,7 +47,7 @@ ubiS32 CINE_SendRequestsBeginSounds(CINE_tdstCineActor_ *p_stActor)
     HIE_tdstSuperObject *hActor;
 
     SND_fn_vSetPan(CINE_C_lPanBegin);
-    hActor = fn_h_StandardGameGetSuperObject((tdstStandardGame_ *)p_stActor->p_stEngineObject->h_StandardGame);
+    hActor = fn_h_StandardGameGetSuperObject(p_stActor->p_stEngineObject->h_StandardGame);
     return CINE_fn_lSendSounds(hActor, p_stActor->a_bBeginSound, p_stActor->a_lBeginSoundEvent, (ubiS32)hActor);
 }
 
@@ -57,7 +57,7 @@ ubiS32 CINE_SendRequestsEndSounds(CINE_tdstCineActor_ *p_stActor)
     HIE_tdstSuperObject *hActor;
     ubiS32 lValue;
 
-    hActor = fn_h_StandardGameGetSuperObject((tdstStandardGame_ *)p_stActor->p_stEngineObject->h_StandardGame);
+    hActor = fn_h_StandardGameGetSuperObject(p_stActor->p_stEngineObject->h_StandardGame);
     lValue = SND_fn_vSetPan(CINE_C_lPanEnd);
     return CINE_fn_lSendSounds(hActor, p_stActor->a_bEndSound, p_stActor->a_lEndSoundEvent, lValue);
 }
@@ -91,21 +91,21 @@ ACP_tdxBool CINE_fn_bIsCinePlaying(CINE_tdstCine_ *p_stCine)
     for (p_stActor = p_stCine->p_stFirstActor; p_stActor != NULL && bFinished; p_stActor = p_stActor->p_stNext) {
         HIE_tdstSuperObject *hSO;
         tdst3dData *h3dData;
-        PLA_tdstAnim_ *p_stAnim;
+        tdstAnim3d *p_stAnim;
         MTH_tdxReal xFrame;
 
         if (p_stActor->bPlaying == 0)
             continue;
-        hSO = fn_h_StandardGameGetSuperObject((tdstStandardGame_ *)p_stActor->p_stEngineObject->h_StandardGame);
-        h3dData = ((tdstEngineObject *)hSO->hLinkedObject)->h_3dData;
-        if (PLA_g_stEngineStructure.ulCurrentTimerCount == h3dData->ulTimePreviousFrame)
+        hSO = fn_h_StandardGameGetSuperObject(p_stActor->p_stEngineObject->h_StandardGame);
+        h3dData = M_hEngineObject(hSO)->h_3dData;
+        if (GAM_g_stEngineStructure.ulCurrentTimerCount == h3dData->ulTimePreviousFrame)
             continue;                       /* animation déjà calculée à cette trame */
         p_stAnim = h3dData->h_CurrentState->p_stAnim;
         if (PLA_g_lFrameByFrame != 0)
             xFrame = 1.0f + h3dData->xCurrentFrame;
         else
             xFrame = (MTH_tdxReal)h3dData->ucFrameRate *
-                     (MTH_tdxReal)(PLA_g_stEngineStructure.ulCurrentTimerCount - h3dData->ulStartTime) / 1000.0f;
+                     (MTH_tdxReal)(GAM_g_stEngineStructure.ulCurrentTimerCount - h3dData->ulStartTime) / 1000.0f;
         if (xFrame < (MTH_tdxReal)p_stAnim->uwNumberOfFrames) {
             bFinished = 0;                  /* acteur encore en cours : la cinématique continue */
         } else {

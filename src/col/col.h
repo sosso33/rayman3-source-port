@@ -14,6 +14,7 @@
 #include "../int/int.h"
 #include "../mat/mat.h"
 #include "../hie/hie.h"
+#include "../gam/gam_object.h"
 
 /* à déplacer dans src/gmt */
 typedef struct GMT_tdstGameMaterial GMT_tdstGameMaterial;
@@ -289,13 +290,6 @@ ACP_tdxBool COL_fn_bDetectCollisionStaticGeomObjWithStaticGeomObj(COL_tdstBoundi
                                                                   ubiU8 bTranslationOnly2, ubiU8 ucUnused,
                                                                   ubiU8 bIsBox2);
 
-/* Objet moteur d'un acteur : vue partielle (à déplacer dans src/gam, tdstEngineObject) */
-typedef struct COL_tdstEngineObject_ {
-    ubiU8 aUnknown00[0x14];
-    void *hCollSet;                                  /* +0x14 */
-    ubiU8 aUnknown18[0x08];
-    void *hSectInfo;                                 /* +0x20 */
-} COL_tdstEngineObject_;
 
 #define COL_C_ulSOFlagNotPickable 0x00000001u          /* HIE ulFlags : pas de collision (supposé) */
 #define COL_C_ulSOFlagTranslationOnly 0x00000004u      /* volume englobant sans rotation (supposé) */

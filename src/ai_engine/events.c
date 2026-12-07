@@ -42,23 +42,23 @@ ubiS32 SND_fn_s32SendRequestSemaphoreSound(ubiS32 lParam, HIE_tdstSuperObject *h
                                            void (*p_fnCallback)(ubiS32));
 void PLA_fn_vRefreshGlobalMatrixUnderCharacter(HIE_tdstSuperObject *hSO);
 void fn_v3dDataSetUserEventFlag(tdst3dData *p_st3dData, ubiU8 ucEvent, int iValue, MAT_tdstTransformation *p_stMatrix);
-tdstAnimEvent *fn_p_GetEventsAddress(tdstAnim3d *p_stAnim, ubiU32 ulFrame, tdstObjectsTablesList *p_stTable);
+tdstEvent *fn_p_GetEventsAddress(tdstAnim3d *p_stAnim, ubiU32 ulFrame, tdstObjectsTablesList *p_stTable);
 tdstAnim3d *fn_p_stGetAnimInState(tdstState *h_State);
 
 /* Objet du canal de l'événement (nul si le personnage n'a pas de canaux) */
-static HIE_tdstSuperObject *fn_hEventChannelObject(HIE_tdstSuperObject *hSO, tdstAnimEvent *p_stEvent)
+static HIE_tdstSuperObject *fn_hEventChannelObject(HIE_tdstSuperObject *hSO, tdstEvent *p_stEvent)
 {
     tdstAChannel *a_stChannels = M_hEngineObject(hSO)->h_3dData->hArrayOfChannels;
 
     if (a_stChannels == NULL)
         return NULL;
-    return a_stChannels[p_stEvent->uwChannel].hSuperObjectInit;
+    return a_stChannels[p_stEvent->uwChannel].hSuperObject;
 }
 
 /* 0x195320 — joue un événement d'animation du personnage */
-void fn_vPlayEvent(tdstAnimEvent *p_stEvent, ubiU8 ucMode, HIE_tdstSuperObject *hSO)
+void fn_vPlayEvent(tdstEvent *p_stEvent, ubiU8 ucMode, HIE_tdstSuperObject *hSO)
 {
-    tdstEventDesc *p_stDesc = p_stEvent->p_stDescription;
+    tdstEventDescription *p_stDesc = p_stEvent->p_stDescription;
 
     switch (p_stDesc->ucTypeOfEvent) {
     case C_ucEventSound: {
@@ -96,7 +96,7 @@ void fn_vPlayEvent(tdstAnimEvent *p_stEvent, ubiU8 ucMode, HIE_tdstSuperObject *
         break;
     }
     case C_ucEventCine: {
-        struct tdstCineView *p_stCine = M_hEngineObject(hSO)->h_3dData->h_CineView;
+        struct tdstCineView *p_stCine = (struct tdstCineView *)M_hEngineObject(hSO)->h_3dData->h_CurrentCineActor;
 
         if (p_stCine == NULL || p_stCine->p_stEventTarget == NULL)
             return;
@@ -130,13 +130,13 @@ void fn_vPlayEvent(tdstAnimEvent *p_stEvent, ubiU8 ucMode, HIE_tdstSuperObject *
 void fn_vDesInitAllSubEvents(HIE_tdstSuperObject *hSO, tdstSubAnimInUse *p_stSubAnim)
 {
     ubiU8 ucNbEvents;
-    tdstAnimEvent *p_stEvent;
+    tdstEvent *p_stEvent;
     ubiU8 ucI;
 
     if (p_stSubAnim->d_ucEventCounters == NULL)
         return;
-    ucNbEvents = p_stSubAnim->p_stSubAnim->p_stAnim->ucNbEvents;
-    p_stEvent = fn_p_GetEventsAddress(p_stSubAnim->p_stSubAnim->p_stAnim, 0, NULL);
+    ucNbEvents = p_stSubAnim->hSubAnim->p_stAnim->ucNbEvents;
+    p_stEvent = fn_p_GetEventsAddress(p_stSubAnim->hSubAnim->p_stAnim, 0, NULL);
     for (ucI = 0; ucI < ucNbEvents; ucI++, p_stEvent++)
         if (p_stEvent->p_stDescription->ucFirstCall == 0xFF)
             fn_vPlayEvent(p_stEvent, 2, hSO);
@@ -148,14 +148,14 @@ void fn_vDesInitAllSubEvents(HIE_tdstSuperObject *hSO, tdstSubAnimInUse *p_stSub
 /* 0x194c00 — avant de reboucler : les événements restants de la sous-animation sont joués (ou décomptés) */
 void fn_vPlayLastSubEventsBeforeRestart(HIE_tdstSuperObject *hSO, tdstSubAnimInUse *p_stSubAnim)
 {
-    tdstAnimEvent *a_stEvents = fn_p_GetEventsAddress(p_stSubAnim->p_stSubAnim->p_stAnim, 0, NULL);
+    tdstEvent *a_stEvents = fn_p_GetEventsAddress(p_stSubAnim->hSubAnim->p_stAnim, 0, NULL);
     ubiU8 ucNbEvents;
     ubiU8 ucI;
 
     if (a_stEvents == NULL)
         return;
     ucI = p_stSubAnim->ucNextEvent;
-    ucNbEvents = p_stSubAnim->p_stSubAnim->p_stAnim->ucNbEvents;
+    ucNbEvents = p_stSubAnim->hSubAnim->p_stAnim->ucNbEvents;
     for (; ucI < ucNbEvents; ucI++) {
         ubiU8 *d_ucCounters = p_stSubAnim->d_ucEventCounters;
 
@@ -172,15 +172,15 @@ void fn_vPlayLastSubEventsBeforeRestart(HIE_tdstSuperObject *hSO, tdstSubAnimInU
 /* 0x194d30 — joue les événements de la sous-animation jusqu'à sa trame courante (sans boucler) */
 void fn_vPlaySubEventsSinceLastOneNoLoop(HIE_tdstSuperObject *hSO, tdstSubAnimInUse *p_stSubAnim)
 {
-    tdstAnimEvent *a_stEvents = fn_p_GetEventsAddress(p_stSubAnim->p_stSubAnim->p_stAnim, 0, NULL);
+    tdstEvent *a_stEvents = fn_p_GetEventsAddress(p_stSubAnim->hSubAnim->p_stAnim, 0, NULL);
     ubiU8 ucNbEvents;
 
     if (a_stEvents == NULL)
         return;
-    ucNbEvents = p_stSubAnim->p_stSubAnim->p_stAnim->ucNbEvents;
+    ucNbEvents = p_stSubAnim->hSubAnim->p_stAnim->ucNbEvents;
     for (;;) {
         ubiU8 ucI = p_stSubAnim->ucNextEvent;
-        tdstAnimEvent *p_stEvent;
+        tdstEvent *p_stEvent;
         ubiU8 *d_ucCounters;
         ubiU8 ucCounter;
 
@@ -217,7 +217,7 @@ void fn_vPlayLastEventsBeforeRestart(HIE_tdstSuperObject *hSO)
     tdst3dData *p_st3dData = M_hEngineObject(hSO)->h_3dData;
     tdstState *h_State = p_st3dData->h_CurrentState;
     tdstAnim3d *p_stAnim;
-    tdstAnimEvent *a_stEvents;
+    tdstEvent *a_stEvents;
 
     if (h_State == NULL)
         return;
@@ -228,7 +228,7 @@ void fn_vPlayLastEventsBeforeRestart(HIE_tdstSuperObject *hSO)
         return;
     if ((signed char)fn_scGetSpeedInState(h_State) > 0) {
         signed char cI = (signed char)p_st3dData->ucNextEvent;
-        tdstAnimEvent *p_stEvent = &a_stEvents[cI];
+        tdstEvent *p_stEvent = &a_stEvents[cI];
 
         for (; cI < p_stAnim->ucNbEvents; cI++, p_stEvent++) {
             ubiU8 *d_ucCounters = p_st3dData->d_ucEventActivation;
@@ -244,7 +244,7 @@ void fn_vPlayLastEventsBeforeRestart(HIE_tdstSuperObject *hSO)
     } else {
         if (p_st3dData->ucNextEvent != C_ucEventCounterNever) {
             signed char cI = (signed char)p_st3dData->ucNextEvent;
-            tdstAnimEvent *p_stEvent = &a_stEvents[cI];
+            tdstEvent *p_stEvent = &a_stEvents[cI];
 
             for (; cI >= 0; cI--, p_stEvent--) {
                 ubiU8 *d_ucCounters = p_st3dData->d_ucEventActivation;
@@ -268,7 +268,7 @@ void fn_vPlayEventsSinceLastOneNoLoop(HIE_tdstSuperObject *hSO)
     tdst3dData *p_st3dData = M_hEngineObject(hSO)->h_3dData;
     tdstState *h_State = p_st3dData->h_CurrentState;
     tdstAnim3d *p_stAnim;
-    tdstAnimEvent *a_stEvents;
+    tdstEvent *a_stEvents;
     ubiU8 ucMode;
 
     if (h_State == NULL)
@@ -280,7 +280,7 @@ void fn_vPlayEventsSinceLastOneNoLoop(HIE_tdstSuperObject *hSO)
     ucMode = (signed char)fn_scGetSpeedInState(h_State) > 0 ? 0 : 1;
     for (;;) {
         ubiU8 ucI = p_st3dData->ucNextEvent;
-        tdstAnimEvent *p_stEvent;
+        tdstEvent *p_stEvent;
         ubiU8 ucCounter;
 
         if (ucMode == 0) {

@@ -39,11 +39,11 @@ tdstNodeInterpret *fn_p_stHitPointsAndHitPointsMaxFunction(HIE_tdstSuperObject *
                                                            tdstGetSetParam *p_stParam)
 {
     ubiS32 eFuncId = M_FuncId(p_stNode);
-    AI_tdstEngineObject *p_stPerso;
+    tdstEngineObject *p_stPerso;
     ubiU8 ucValue;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-    p_stPerso = (AI_tdstEngineObject *)p_stParam->uParam.lValue;
+    p_stPerso = (tdstEngineObject *)p_stParam->uParam.lValue;
     switch (eFuncId) {
     case 46:
         ucValue = fn_ucGetHitPoints(p_stPerso);
@@ -91,8 +91,8 @@ tdstNodeInterpret *fn_p_stRealFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
     xC = fn_xGetParamAsReal(p_stParam);
     /* fdivs d'un entier non signé (en double) par un réel : une seule division, arrondie en simple */
-    lExponent = R3_FloatToS32(0.5f + (MTH_tdxReal)((double)LNK_g_stEngineStructure.ulFrameLength
-                                                    / (double)(1000.0f * LNK_g_stEngineStructure.xTimeScale)));
+    lExponent = R3_FloatToS32(0.5f + (MTH_tdxReal)((double)GAM_g_stEngineStructure.ulUsefulDeltaTime
+                                                    / (double)(1000.0f * GAM_g_stEngineStructure.xFrameLength)));
     switch (lExponent) {
     case 1: xPower = xB; break;
     case 2: xPower = xB * xB; break;

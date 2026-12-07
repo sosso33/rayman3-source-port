@@ -7,33 +7,12 @@
 #include "../mat/mat.h"
 #include "../sect/sect.h"
 
-/* Partie « jeu standard » d'un acteur (vue partielle de tdstStandardGame — à déplacer avec STD) */
-typedef struct GAM_tdstStandardGame {
-    ubiU8 aUnknown00[0x28];
-    ubiU8 bInsertAtHead;                      /* +0x28 l'acteur est inséré en tête des listes (supposé) */
-    ubiU8 ucMiscFlags;                        /* +0x29 GAM_C_ucFlag… */
-    ubiU8 aUnknown2a[0x37 - 0x2a];
-    ubiU8 ucTooFarLimit;                      /* +0x37 distance au-delà de laquelle l'acteur est trop loin */
-} GAM_tdstStandardGame;
-R3_CHECK_OFFSET(GAM_tdstStandardGame, ucMiscFlags, 0x29);
-R3_CHECK_OFFSET(GAM_tdstStandardGame, ucTooFarLimit, 0x37);
-
-/* ucMiscFlags (noms supposés) */
+/* tdstStandardGame.ucMiscFlags (noms supposés) */
 #define GAM_C_ucFlagDesactivated 0x01
 #define GAM_C_ucFlagActive 0x02
 #define GAM_C_ucFlagInActiveWorld 0x04
 #define GAM_C_ucFlagTooFar 0x80
 
-/* Table des acteurs « toujours là » (vue partielle) */
-typedef struct GAM_tdstAlways {
-    ubiU32 ulNumberOfAlways;                  /* +0x00 */
-    ubiU8 aUnknown04[0x0c];
-    HIE_tdstSuperObject *d_stAlwaysSuperObject; /* +0x10 tableau de super-objets (0x80 octets chacun) */
-    ubiU8 aUnknown14[4];
-    void **d_hAlwaysEngineObject;             /* +0x18 tableau parallèle (seule sa fin est utilisée) */
-} GAM_tdstAlways;
-R3_CHECK_OFFSET(GAM_tdstAlways, d_stAlwaysSuperObject, 0x10);
-R3_CHECK_OFFSET(GAM_tdstAlways, d_hAlwaysEngineObject, 0x18);
 _Static_assert(sizeof(HIE_tdstSuperObject) == 0x80, "HIE_tdstSuperObject");
 
 /* Nœud de liste de secteurs (interaction d'activité) */
@@ -56,8 +35,7 @@ typedef struct GAM_tdstAnchor {
     ubiS32 lNumber;
 } GAM_tdstAnchor;
 
-#define GAM_M_StdGame(hSO) ((GAM_tdstStandardGame *)((tdstEngineObject *)(hSO)->hLinkedObject)->h_StandardGame)
-#define GAM_M_SectInfo(hSO) (((tdstEngineObject *)(hSO)->hLinkedObject)->h_SectInfo)
+#define GAM_M_SectInfo(hSO) (M_hEngineObject(hSO)->h_SectInfo)
 #define GAM_M_Anchor(p_stSector, lOffset) ((GAM_tdstAnchor *)((ubiU8 *)(p_stSector) + (lOffset)))
 #define GAM_M_ActivityList(p_stSector) ((GAM_tdstAnchor *)(p_stSector)->stListOfSectorsInActivityInteraction)
 #define GAM_M_SoundEventList(p_stSector) ((GAM_tdstAnchor *)(p_stSector)->stListOfSoundEvent)
@@ -66,12 +44,10 @@ typedef struct GAM_tdstAnchor {
 #define GAM_C_xLookAheadFactor 0.2f   /* anticipation de la position pour le test de changement de secteur */
 #define GAM_C_cSectorActive 1
 
-typedef struct tdstMSLight_ tdstMSLight_;
-typedef struct tdstAlwaysActiveCharacter_ tdstAlwaysActiveCharacter_;
 typedef struct tdstNodeMainCharacter_ tdstNodeMainCharacter_;
 
-extern GAM_tdstAlways GAM_g_stAlways;
-extern ubiS16 HIE_g_wNbElementsInFixViewport;
+extern tdstAlways GAM_g_stAlways;
+extern ubiS16 HIE_g_wNbSuperImposedObjects;
 extern HIE_tdstSuperObject *GAM_g_hInactiveDynamicWorld;
 extern HIE_tdstSuperObject *GAM_g_hSectorWorld;
 extern HIE_tdstSuperObject *GAM_g_hDynamicWorld;
@@ -79,11 +55,11 @@ extern HIE_tdstSuperObject *GAM_g_a_hMainCharOldSector[];
 extern HIE_tdstSuperObject *GAM_g_hMainCharacter;
 extern ubiS32 SND_g_lObjectTypeAmbiance;
 
-HIE_tdstSuperObject *fn_h_SectInfoGetCurrentSector(GAM_tdstSectInfo *p_stSectInfo);
+HIE_tdstSuperObject *fn_h_SectInfoGetCurrentSector(tdstSectInfo *p_stSectInfo);
 void fn_vInsertActorInDynamicHierarchy(HIE_tdstSuperObject *hSO, ubiU8 bActive);
-tdstAlwaysActiveCharacter_ *fn_hGetFirstAlwaysActiveCharNode(void);
-tdstAlwaysActiveCharacter_ *fn_hGetNextAlwaysActiveCharNode(tdstAlwaysActiveCharacter_ *hNode, ubiU8 ucMode);
-HIE_tdstSuperObject *fn_hGetCharacterInAlwaysActiveCharacterNode(tdstAlwaysActiveCharacter_ *hNode);
+tdstAlwaysActiveCharacter *fn_hGetFirstAlwaysActiveCharNode(void);
+tdstAlwaysActiveCharacter *fn_hGetNextAlwaysActiveCharNode(tdstAlwaysActiveCharacter *hNode, ubiU8 ucMode);
+HIE_tdstSuperObject *fn_hGetCharacterInAlwaysActiveCharacterNode(tdstAlwaysActiveCharacter *hNode);
 void fn_vDesinitInactivePerso(void);
 void fn_vClearDynamicHierarchy(HIE_tdstSuperObject *hSO);
 tdstNodeMainCharacter_ *MC_fn_hGetFirstMainCharNode(void);
@@ -96,10 +72,10 @@ void SECT_fn_vSetCharacterPointerInCharacterList(SECT_tdstListOfSOCharacters *hN
 HIE_tdstSuperObject *SECT_fn_hResearchInWhatSectorIAm(HIE_tdstSuperObject *hFatherSector, MTH3D_tdstVector *p_stPoint);
 void SCT_fn_vTestChangeSectorWithHistory(MTH3D_tdstVector *p_stOld, MTH3D_tdstVector *p_stNew,
                                          HIE_tdstSuperObject **p_hSector);
-GLI_tdstLight *fn_p_stMSLightGetLight(tdstMSLight_ *p_stMSLight);
-SECT_tdstListOfDNMLights *fn_hMSLightGetLightNodeInSector(tdstMSLight_ *p_stMSLight);
-ubiU8 fn_bMSLightGetLocalLight(tdstMSLight_ *p_stMSLight);
-ubiU8 fn_bMSLightGetOnlyLocalLight(tdstMSLight_ *p_stMSLight);
+GLI_tdstLight *fn_p_stMSLightGetLight(tdstMSLight *p_stMSLight);
+SECT_tdstListOfDNMLights *fn_hMSLightGetLightNodeInSector(tdstMSLight *p_stMSLight);
+ubiU8 fn_bMSLightGetLocalLight(tdstMSLight *p_stMSLight);
+ubiU8 fn_bMSLightGetOnlyLocalLight(tdstMSLight *p_stMSLight);
 ubiU8 fn_ucIsAnAlwaysObject(tdstEngineObject *p_stObject);
 ubiU8 fn_bGetIfCharacterIsInAlwaysActiveCharacterListAndDynamicallyActived(HIE_tdstSuperObject *hSO);
 void fn_vInitObjectsWhenPlayerChangeSector(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hNewSector,
@@ -136,7 +112,7 @@ static void GAM_fn_vMoveToInactiveWorld(HIE_tdstSuperObject *hSO)
     ubiU8 bInsertAtHead;
 
     HIE_fn_vIsolate(hSO);
-    bInsertAtHead = GAM_M_StdGame(hSO)->bInsertAtHead;
+    bInsertAtHead = M_hStdGame(hSO)->ucPlatFormType;
     hWorld = GAM_g_hInactiveDynamicWorld;
     GAM_fn_vIsolateInline(hSO);
     if (bInsertAtHead != 0) {
@@ -157,16 +133,16 @@ static void GAM_fn_vMoveToInactiveWorld(HIE_tdstSuperObject *hSO)
         hWorld->hLastElement = hSO;
     }
     hWorld->lNumberOfElements++;
-    GAM_M_StdGame(hSO)->ucMiscFlags &= (ubiU8)~GAM_C_ucFlagInActiveWorld;
+    M_hStdGame(hSO)->ucMiscFlags &= (ubiU8)~GAM_C_ucFlagInActiveWorld;
 }
 
 /* Place le nœud de l'acteur dans la liste des personnages de son secteur */
 static void GAM_fn_vPutInSectorCharList(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hSector)
 {
-    GAM_tdstSectInfo *p_stSectInfo = GAM_M_SectInfo(hSO);
+    tdstSectInfo *p_stSectInfo = GAM_M_SectInfo(hSO);
 
     SECT_fn_vIsolateCharListNode((SECT_tdstListOfSOCharacters *)p_stSectInfo->hNodeInSector);
-    if (GAM_M_StdGame(hSO)->bInsertAtHead != 0)
+    if (M_hStdGame(hSO)->ucPlatFormType != 0)
         SECT_fn_vAddHeadCharListNode(hSector, (SECT_tdstListOfSOCharacters *)p_stSectInfo->hNodeInSector);
     else
         SECT_fn_vAddTailCharListNode(hSector, (SECT_tdstListOfSOCharacters *)p_stSectInfo->hNodeInSector);
@@ -175,7 +151,7 @@ static void GAM_fn_vPutInSectorCharList(HIE_tdstSuperObject *hSO, HIE_tdstSuperO
 /* Lumière portée par l'acteur : drapeau « lumière seulement locale », ou nœud déplacé dans le secteur */
 static void GAM_fn_vUpdateActorLight(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hSector)
 {
-    tdstMSLight_ *p_stMSLight = (tdstMSLight_ *)((tdstEngineObject *)hSO->hLinkedObject)->h_MSLight;
+    tdstMSLight *p_stMSLight = M_hEngineObject(hSO)->h_MSLight;
 
     if (p_stMSLight == NULL)
         return;
@@ -221,7 +197,7 @@ static ubiS32 GAM_fn_lCountActiveChars(SECT_tdstSector *p_stSector)
     ubiS32 lCount = 0;
 
     for (p_stNode = p_stSector->stListOfCharacters.hFirstElement; p_stNode != NULL; p_stNode = p_stNode->hNextBrother) {
-        if (((GAM_M_StdGame(p_stNode->hPointerOfCharacter)->ucMiscFlags >> 1) & 1) == 1)
+        if (((M_hStdGame(p_stNode->hPointerOfCharacter)->ucMiscFlags >> 1) & 1) == 1)
             lCount++;
     }
     return lCount;
@@ -234,8 +210,8 @@ static ubiS32 GAM_fn_lCountActiveChars(SECT_tdstSector *p_stSector)
  * objets de la fenêtre fixe */
 void GAM_fn_vAddAlwaysActiveActors(ubiU8 bCheckSector)
 {
-    ubiS8 cCounter = (ubiS8)GAM_g_stEngineStructure.lActivityCounter;
-    tdstAlwaysActiveCharacter_ *hNode;
+    ubiS8 cCounter = (ubiS8)GAM_g_stEngineStructure.ulTrameNumber;
+    tdstAlwaysActiveCharacter *hNode;
     HIE_tdstSuperObject *hAlways;
     ubiU32 ulEntry, ulEnd;
     ubiS16 wNbFix, w;
@@ -244,9 +220,9 @@ void GAM_fn_vAddAlwaysActiveActors(ubiU8 bCheckSector)
         fn_vInsertActorInDynamicHierarchy(fn_hGetCharacterInAlwaysActiveCharacterNode(hNode), bCheckSector);
 
     /* parcours borné par la fin du tableau parallèle (comparaison d'adresses, comme l'original) */
-    ulEntry = (ubiU32)GAM_g_stAlways.d_hAlwaysEngineObject;
+    ulEntry = (ubiU32)GAM_g_stAlways.d_hAlwaysGenerator;
     hAlways = GAM_g_stAlways.d_stAlwaysSuperObject;
-    ulEnd = ulEntry + GAM_g_stAlways.ulNumberOfAlways * 4;
+    ulEnd = ulEntry + GAM_g_stAlways.ulMaxNumberOfAlways * 4;
     for (; ulEntry < ulEnd; ulEntry += 4, hAlways++) {
         tdstEngineObject *p_stObject = (tdstEngineObject *)hAlways->hLinkedObject;
         ubiU8 bActive = 1;
@@ -272,7 +248,7 @@ void GAM_fn_vAddAlwaysActiveActors(ubiU8 bCheckSector)
         fn_vInsertActorInDynamicHierarchy(hAlways, bActive);
     }
 
-    wNbFix = HIE_g_wNbElementsInFixViewport;
+    wNbFix = HIE_g_wNbSuperImposedObjects;
     for (w = 0; w < wNbFix; w++)
         fn_vInsertActorInDynamicHierarchy(HIE_fn_hGetElementFormFixViewport(w), bCheckSector);
 }
@@ -359,7 +335,7 @@ void GAM_fn_vUpdateDynamicHierarchy_New(void)
     for (i = 0, hNode = MC_fn_hGetFirstMainCharNode(); hNode != NULL; hNode = MC_fn_hGetNextMainCharNode(hNode), i++) {
         HIE_tdstSuperObject *hChar = MC_fn_hGetCharacterInMainCharacterNode(hNode);
 
-        if (GAM_M_StdGame(hChar)->ucMiscFlags & GAM_C_ucFlagDesactivated)
+        if (M_hStdGame(hChar)->ucMiscFlags & GAM_C_ucFlagDesactivated)
             continue;
         GAM_fn_vSetWantedActivityAround(GAM_g_a_hMainCharOldSector[i & 0xff], GAM_C_cSectorActive);
     }
@@ -378,7 +354,7 @@ ACP_tdxBool GAM_fn_bIsCharacterActive(HIE_tdstSuperObject *hSO)
     if (hSO->hFather != hDynamicWorld && hSO->hFather->hFather != hDynamicWorld)
         return 0;
     p_stObject = hSO->ulTypeOfLinkedObject == HIE_C_ulActor ? (tdstEngineObject *)hSO->hLinkedObject : NULL;
-    return ((((GAM_tdstStandardGame *)p_stObject->h_StandardGame)->ucMiscFlags >> 2) & 1) == 1;
+    return ((p_stObject->h_StandardGame->ucMiscFlags >> 2) & 1) == 1;
 }
 
 /* 0x1acd70 : acteurs actifs dans le secteur du premier personnage principal et dans son voisinage d'activité */
@@ -402,7 +378,7 @@ ubiS32 GAM_fn_lGetNbPersoActive(void)
  * principal actif ; jamais pour un personnage principal lui-même */
 void GAM_fn_vUpdateTooFarFlag(HIE_tdstSuperObject *hSO)
 {
-    GAM_tdstStandardGame *p_stStdGame = GAM_M_StdGame(hSO);
+    tdstStandardGame *p_stStdGame = M_hStdGame(hSO);
     tdstNodeMainCharacter_ *hNode;
 
     if (p_stStdGame == NULL)
@@ -413,7 +389,7 @@ void GAM_fn_vUpdateTooFarFlag(HIE_tdstSuperObject *hSO)
         MTH3D_tdstVector *p_stMain, *p_stPos;
         MTH_tdxReal xDx, xDy, xDz;
 
-        if (GAM_M_StdGame(hMain)->ucMiscFlags & GAM_C_ucFlagDesactivated)
+        if (M_hStdGame(hMain)->ucMiscFlags & GAM_C_ucFlagDesactivated)
             continue;
         if (hSO == hMain) {
             p_stStdGame->ucMiscFlags &= (ubiU8)~GAM_C_ucFlagTooFar;
@@ -437,10 +413,10 @@ void GAM_fn_vUpdateTooFarFlag(HIE_tdstSuperObject *hSO)
 void GAM_fn_vSetObjectSectorSynchro(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hSynchro)
 {
     tdstEngineObject *p_stObject;
-    GAM_tdstSectInfo *p_stSectInfo;
+    tdstSectInfo *p_stSectInfo;
     MTH3D_tdstVector *p_stPosition;
     HIE_tdstSuperObject *hSector;
-    tdstMSLight_ *p_stMSLight;
+    tdstMSLight *p_stMSLight;
 
     GAM_M_SectInfo(hSO)->hSectorSynchroCharacter = hSynchro;
     if (hSynchro != NULL)
@@ -448,14 +424,14 @@ void GAM_fn_vSetObjectSectorSynchro(HIE_tdstSuperObject *hSO, HIE_tdstSuperObjec
     p_stObject = (tdstEngineObject *)hSO->hLinkedObject;
     p_stSectInfo = p_stObject->h_SectInfo;
     /* position : translation de la matrice de l'objet 3D (tdst3dData.stGLIObjectMatrix, +0x18) */
-    p_stPosition = (MTH3D_tdstVector *)((ubiU8 *)p_stObject->h_3dData + 0x18 + 0x34);
+    p_stPosition = (MTH3D_tdstVector *)&p_stObject->h_3dData->stGLIObjectMatrix.stTransformMatrix.stCol_3;
     hSector = SECT_fn_hResearchInWhatSectorIAm(GAM_g_hSectorWorld, p_stPosition);
     if (hSector == NULL)
         hSector = HIE_fn_hGetChildNumber(GAM_g_hSectorWorld, GAM_g_hSectorWorld->lNumberOfElements - 1);
     p_stSectInfo->hCurrentSector = hSector;
     SECT_fn_vSetCharacterPointerInCharacterList((SECT_tdstListOfSOCharacters *)p_stSectInfo->hNodeInSector, hSO);
 
-    p_stMSLight = (tdstMSLight_ *)((tdstEngineObject *)hSO->hLinkedObject)->h_MSLight;
+    p_stMSLight = M_hEngineObject(hSO)->h_MSLight;
     if (p_stMSLight != NULL) {
         GLI_tdstLight *p_stLight = fn_p_stMSLightGetLight(p_stMSLight);
 
@@ -474,7 +450,7 @@ void GAM_fn_vSetObjectSectorSynchro(HIE_tdstSuperObject *hSO, HIE_tdstSuperObjec
  * si le nouveau secteur l'est, listes de personnages et lumières du secteur. Mémorise la position. */
 void GAM_fn_vSectInfoTestChangeSectorForCharacter(HIE_tdstSuperObject *hSO)
 {
-    GAM_tdstSectInfo *p_stSectInfo = GAM_M_SectInfo(hSO);
+    tdstSectInfo *p_stSectInfo = GAM_M_SectInfo(hSO);
     HIE_tdstSuperObject *hNewSector, *hOldSector, *hPrevious;
     MTH3D_tdstVector stPosition;
     MTH3D_tdstVector *p_stTranslation;

@@ -18,13 +18,37 @@ typedef struct GLD_tdstSpecificAttributes {
     GLD_tdstCamera_ *p_stCam;                           /* +0x00 caméra de la fenêtre */
 } GLD_tdstSpecificAttributes;
 
-/* Attributs d'une fenêtre de rendu (vue partielle) */
+/* Attributs d'une fenêtre de rendu (112 octets ; vue partielle d'après le code de GAM, GLI, AGO et de l'IA).
+ * Hauteur en +0x08 et largeur en +0x0c : la hauteur multiplie les ordonnées (AGO, IA), comme dans GLD de Rayman 2. */
 typedef struct GLD_tdstViewportAttributes_ {
-    ubiU8 aUnknown00[0x68];
+    ubiU32 ulUnknown00;                                 /* +0x00 (lu comme une hauteur par GLI, supposé) */
+    ubiU8 aUnknown04[4];
+    ubiU32 ulHeight;                                    /* +0x08 hauteur en pixels */
+    ubiU32 ulWidth;                                     /* +0x0c largeur en pixels */
+    ubiU32 ulTopInPix;                                  /* +0x10 */
+    ubiU32 ulBottomInPix;                               /* +0x14 */
+    ubiU32 ulLeftInPix;                                 /* +0x18 */
+    ubiU8 aUnknown1c[0x38 - 0x1c];
+    ubiU32 ulClipLeftInPix;                             /* +0x38 rectangle de découpe (supposé) */
+    ubiU32 ulClipTopInPix;                              /* +0x3c */
+    ubiU32 ulClipRightInPix;                            /* +0x40 */
+    ubiU32 ulClipBottomInPix;                           /* +0x44 */
+    ubiU8 aUnknown48[0x58 - 0x48];
+    ubiS32 lLeft;                                       /* +0x58 décalage horizontal (supposé) */
+    ubiS32 lTop;                                        /* +0x5c décalage vertical (supposé) */
+    ubiU8 aUnknown60[0x68 - 0x60];
     GLD_tdstSpecificAttributes *p_vSpecificToXD;        /* +0x68 */
+    ubiU8 aUnknown6c[0x70 - 0x6c];
 } GLD_tdstViewportAttributes_;
 typedef struct GLD_tdstViewportAttributes_ GLD_tdstViewportAttributes;
+R3_CHECK_OFFSET(GLD_tdstViewportAttributes_, ulHeight, 0x08);
+R3_CHECK_OFFSET(GLD_tdstViewportAttributes_, ulLeftInPix, 0x18);
+R3_CHECK_OFFSET(GLD_tdstViewportAttributes_, ulClipBottomInPix, 0x44);
+R3_CHECK_OFFSET(GLD_tdstViewportAttributes_, lTop, 0x5c);
 R3_CHECK_OFFSET(GLD_tdstViewportAttributes_, p_vSpecificToXD, 0x68);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
+_Static_assert(sizeof(GLD_tdstViewportAttributes) == 0x70, "GLD_tdstViewportAttributes");
+#endif
 
 /* Périphérique d'affichage (vue partielle) */
 typedef struct GLD_tdstDevice {

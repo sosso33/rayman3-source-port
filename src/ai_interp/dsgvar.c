@@ -10,11 +10,6 @@
 #define AI_C_eDsgVarTypeLast 34
 
 /* Types de valeurs propres à ce fichier */
-#define AI_C_eGetSetTypeString 9
-#define AI_C_eGetSetTypeComport 34
-#define AI_C_eGetSetTypeText 36
-#define AI_C_eGetSetTypeGameMaterial 38
-#define AI_C_eGetSetTypeColor 40
 
 /* Lecture / écriture d'une variable de conception d'un type donné (p_vData : son emplacement) */
 typedef ubiU8 (*AI_tdfnDsgVarAccess)(void *p_vData, ubiU8 ucIndex, tdstGetSetParam *p_stParam);
@@ -29,10 +24,6 @@ typedef struct AI_tdstDsgVarArray {
     ubiU32 a_ulData[];                    /* +0x08 éléments (3 mots pour un vecteur) */
 } AI_tdstDsgVarArray;
 
-/* Couleur (4 réels entre 0 et 1) — à déplacer */
-typedef struct GEO_tdstColor {
-    MTH_tdxReal xR, xG, xB, xA;
-} GEO_tdstColor;
 
 /* Valeur d'une couleur dans l'interprète : 4 octets entre 0 et 100 */
 typedef struct AI_tdstColorParam {
@@ -47,7 +38,7 @@ AI_tdfnFieldTypeSet fn_p_fn_pGetFieldTypeSetFunctionPtr(ubiU32 eFieldTypeId);
 HIE_tdstSuperObject *fn_h_StandardGameGetSuperObject(void *p_stStdGame);
 ubiU32 GMT_fn_b_ulIsValid(void *hGameMaterial);
 char *FON_fn_szGetTextPointerForHandle(ubiS32 lTextHandle);
-void *fn_p_stDynamGetDynamics(void *p_stDynam);
+DNM_stDynamics *fn_p_stDynamGetDynamics(tdstDynam *p_stDynam);
 void MEC_vTurnAroundZAxis(void *p_stDynamics, MTH_tdxReal xAngle);
 
 #define AI_C_xMaxS32AsReal 2147483648.0f
@@ -240,7 +231,7 @@ ubiU8 fn_ucSetDsgVar0To255(void *p_vData, ubiU8 ucIndex, tdstGetSetParam *p_stPa
 /* 0x1759e0 — écrit un perso : la valeur est un objet moteur, la variable reçoit son super-objet */
 ubiU8 fn_ucSetDsgVarPerso(void *p_vData, ubiU8 ucIndex, tdstGetSetParam *p_stParam)
 {
-    AI_tdstEngineObject *p_stEngineObject = (AI_tdstEngineObject *)p_stParam->uParam.lValue;
+    tdstEngineObject *p_stEngineObject = (tdstEngineObject *)p_stParam->uParam.lValue;
 
     if (p_stEngineObject != NULL && p_stEngineObject->h_StandardGame != NULL)
         *(HIE_tdstSuperObject **)p_vData = fn_h_StandardGameGetSuperObject(p_stEngineObject->h_StandardGame);
@@ -303,26 +294,26 @@ ubiU8 fn_bIsValidObject(HIE_tdstSuperObject *hSO)
 }
 
 /* 0x73990 — compte rendu de la mécanique (dynamique) du perso, NULL s'il n'en a pas */
-void *fn_pstGetDNMReport(HIE_tdstSuperObject *hSO)
+DNM_tdstReport *fn_pstGetDNMReport(HIE_tdstSuperObject *hSO)
 {
-    void *p_stDynamics;
+    DNM_stDynamics *p_stDynamics;
 
-    if (AI_M_p_stEngineObject(hSO)->h_Dynam == NULL)
+    if (M_hEngineObject(hSO)->h_Dynam == NULL)
         return NULL;
-    p_stDynamics = fn_p_stDynamGetDynamics(AI_M_p_stEngineObject(hSO)->h_Dynam);
+    p_stDynamics = fn_p_stDynamGetDynamics(M_hEngineObject(hSO)->h_Dynam);
     if (p_stDynamics == NULL)
         return NULL;
-    return *(void **)((char *)p_stDynamics + 0x148); /* DNM_stDynamics.p_stReport (supposé) */
+    return p_stDynamics->m_pstReport;
 }
 
 /* 0x736c0 — tourne le perso autour de Z par sa mécanique ; 0 s'il n'en a pas */
 ubiU8 fn_ucInternalTurn(HIE_tdstSuperObject *hSO, MTH_tdxReal xAngle)
 {
-    void *p_stDynamics;
+    DNM_stDynamics *p_stDynamics;
 
-    if (AI_M_p_stEngineObject(hSO)->h_Dynam == NULL)
+    if (M_hEngineObject(hSO)->h_Dynam == NULL)
         return 0;
-    p_stDynamics = fn_p_stDynamGetDynamics(AI_M_p_stEngineObject(hSO)->h_Dynam);
+    p_stDynamics = fn_p_stDynamGetDynamics(M_hEngineObject(hSO)->h_Dynam);
     if (p_stDynamics == NULL)
         return 0;
     MEC_vTurnAroundZAxis(p_stDynamics, xAngle);

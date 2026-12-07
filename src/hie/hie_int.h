@@ -10,6 +10,8 @@
 #include "../mat/mat.h"
 #include "../geo/geo.h"
 #include "../gld/gld.h"
+#include "../gam/gam_object.h"
+#include "../gam/gam_engine_struct.h"
 
 #define HIE_C_lMatrixStackSize 50
 #define HIE_C_lCameraMatrixStackSize 50
@@ -23,7 +25,7 @@ extern MAT_tdstTransformation HIE_g_a_stCameraMatrixStack[];
 extern ubiS32 HIE_g_lNbMatrixInStack;
 extern MAT_tdstTransformation *HIE_g_a_p_stMatrixStack[HIE_C_lMatrixStackSize];
 extern MAT_tdstTransformation *HIE_g_p_stCurrentMatrix;
-extern MAT_tdstTransformation *HIE_g_p_stCurrentMatrixCopy;
+extern MAT_tdstTransformation *GLI_g_p_stCurrentStackMatrix;
 extern MAT_tdstTransformation *HIE_g_p_stUpdateCurrentMatrix;
 
 #define HIE_C_lMaxSuperImposedObjects 32
@@ -43,35 +45,9 @@ extern MTH_tdxReal HIE_g_xCharacterRLIFactor;
 extern GEO_tdstGeometricObject *HIE_g_hMirrorGeometricObject;
 extern MTH_tdxReal HIE_g_xMirrorLODThreshold;
 
-/* Liste de « faux » personnages : un même personnage dessiné à plusieurs positions (vue d'après le code) */
-#define HIE_C_lMaxCheapCharacters 40
+/* tdstCheapCharacterList.ulFlags (types : hie.h) */
 #define HIE_C_ulCheapListOrient 0x4            /* orienter chaque instance selon sa direction (supposé) */
 
-typedef struct HIE_tdstCheapCharacter_ {
-    MTH3D_tdstVector stPosition;               /* +0x00 */
-    ubiU8 aUnknown0c[4];
-    MTH_tdxReal xDirY;                         /* +0x10 (supposé) */
-    MTH_tdxReal xDirX;                         /* +0x14 (supposé) */
-    ubiU8 aUnknown18[4];
-    ubiS8 cActive;                             /* +0x1c */
-    ubiU8 aUnknown1d[3];
-} HIE_tdstCheapCharacter_;
-
-typedef struct _tdstCheapCharacterList {
-    HIE_tdstSuperObject *hCharacter;           /* +0x000 */
-    HIE_tdstCheapCharacter_ a_stInstances[HIE_C_lMaxCheapCharacters]; /* +0x004 */
-    ubiU32 ulNbInstances;                      /* +0x504 */
-    ubiU8 aUnknown508[0x1c];
-    ubiU32 ulFlags;                            /* +0x524 */
-    ubiU32 ulUnknown528;                       /* +0x528 */
-    ubiU8 aUnknown52c[0x14];
-    ubiU32 ulUnknown540;                       /* +0x540 posé à 1 si +0x528 est non nul et HIE_g_ulFakeInstanceCondition nul */
-    ubiU32 ulUnknown544;                       /* +0x544 posé à 1 au début de l'envoi */
-    ubiU8 aUnknown548[0x0c];
-} tdstCheapCharacterList;
-_Static_assert(sizeof(tdstCheapCharacterList) == 0x554, "tdstCheapCharacterList");
-R3_CHECK_OFFSET(tdstCheapCharacterList, ulNbInstances, 0x504);
-R3_CHECK_OFFSET(tdstCheapCharacterList, ulUnknown544, 0x544);
 
 extern HIE_tdstSuperObject *HIE_g_hCurrentFakeInstance;
 extern tdstCheapCharacterList HIE_g_a_stCheapCharacterLists[];
@@ -109,61 +85,9 @@ extern ubiU8 GLI_g_ucSinusEffectState;
 
 #define HIE_C_lNoCulling 127                  /* code de découpage : ne plus tester la visibilité */
 
-/* Objet « jeu standard » d'un acteur (vue partielle, à déplacer dans src/gam) */
-typedef struct HIE_tdstStandardGame_ {
-    ubiU8 aUnknown00[0x20];
-    ubiU32 ulCustomBits;                      /* +0x20 */
-    ubiU8 aUnknown24[4];
-    ubiU8 ucUnknown28;                        /* +0x28 père à empiler avant le personnage s'il est non nul (supposé) */
-    ubiU8 ucMiscFlags;                        /* +0x29 (0x04 : à afficher ; 0x20 : affiché, supposés) */
-} HIE_tdstStandardGame_;
-
-/* Données 3D d'un acteur (vue partielle, à déplacer dans src/gam) */
-typedef struct HIE_tds3dData_ {
-    ubiU8 aUnknown000[0xec];
-    ubiS16 wShadowType;                       /* +0x0ec (3 : ombre dynamique, supposé) */
-    ubiU8 aUnknown0ee[0x15c - 0xee];
-    MTH3D_tdstVector stShadowDirection;       /* +0x15c (supposé) */
-    ubiU8 ucShadowParam2;                     /* +0x168 */
-    ubiU8 ucShadowParam1;                     /* +0x169 */
-    ubiU8 aUnknown16a[0x178 - 0x16a];
-    MTH_tdxReal xShadowSize;                  /* +0x178 (supposé) */
-    ubiU8 aUnknown17c[0x194 - 0x17c];
-    ubiU32 ulUnknown194;                      /* +0x194 non nul : forcer l'envoi (supposé) */
-    void *a_hAnimatedTextureMaterials[4];     /* +0x198 (taille supposée) */
-    ubiU32 ulNbAnimatedTextures;              /* +0x1a8 */
-    ubiS16 a_wAnimatedTextureFrames[4];       /* +0x1ac (taille supposée) */
-} HIE_tds3dData_;
-R3_CHECK_OFFSET(HIE_tds3dData_, wShadowType, 0xec);
-R3_CHECK_OFFSET(HIE_tds3dData_, stShadowDirection, 0x15c);
-R3_CHECK_OFFSET(HIE_tds3dData_, xShadowSize, 0x178);
-R3_CHECK_OFFSET(HIE_tds3dData_, a_hAnimatedTextureMaterials, 0x198);
-R3_CHECK_OFFSET(HIE_tds3dData_, a_wAnimatedTextureFrames, 0x1ac);
-
-/* Structure moteur (vue partielle, à déplacer dans src/gam) */
-typedef struct HIE_tdstEngineStructure_ {
-    ubiU8 aUnknown00[0x64];
-    ubiU32 ulUnknown64;                       /* +0x64 bit 0 lu par HIE_fn_vSendCharacterToViewport */
-} HIE_tdstEngineStructure_;
-extern HIE_tdstEngineStructure_ HIE_g_stEngineStructure;
 extern ubiS32 GLI_g_lNbLightsInViewport;
 extern void *GLI_g_a_p_stLightsInViewport[50];
 extern ubiU32 HIE_g_ulNbCheapCharacterLists;
-
-/* « Mini-structure » lumière d'un acteur (vue partielle, à déplacer dans src/gam) */
-typedef struct HIE_tdstMSLight_ {
-    ubiU8 bLightOn;                           /* +0x00 */
-    ubiU8 aPad[0x2b];
-    void *hLight;                             /* +0x2c */
-} HIE_tdstMSLight_;
-
-/* Objet moteur d'un acteur (vue partielle, à déplacer dans src/gam) */
-typedef struct HIE_tdstEngineObject_ {
-    struct HIE_tds3dData_ *h3dData;           /* +0x00 */
-    HIE_tdstStandardGame_ *hStandardGame;     /* +0x04 */
-    void *aReserved[5];                       /* +0x08 … +0x18 */
-    HIE_tdstMSLight_ *hMSLight;               /* +0x1c */
-} HIE_tdstEngineObject_;
 
 #define HIE_C_ulCustomBitNotInFixViewport 0x800  /* supposé */
 #define HIE_C_ucMiscFlagInFixViewport 0x20       /* supposé */

@@ -48,12 +48,12 @@ tdstNodeInterpret *fn_p_stSkipWhile(tdstNodeInterpret *p_stWhile)
 {
     tdstNodeInterpret *p_stNode = p_stWhile;
     ubiS32 lDepth = 0;
-    ubiU16 uwSkip = M_NodeFull(p_stWhile)->uwNodeToSkip;
+    ubiU16 uwSkip = p_stWhile->uwNodeToSkip;
 
     if (uwSkip != 0)
         return p_stWhile + uwSkip;
-    for (; p_stNode->ucType != AI_C_ucNodeEndTree; p_stNode++) {
-        if (p_stNode->ucType != AI_C_ucNodeKeyWord)
+    for (; p_stNode->ucType != AI_C_ucNodeTypeEndTree; p_stNode++) {
+        if (p_stNode->ucType != AI_C_ucNodeTypeKeyWord)
             continue;
         if (p_stNode->lParam == AI_C_lKeyWordWhile) {
             lDepth++;
@@ -64,7 +64,7 @@ tdstNodeInterpret *fn_p_stSkipWhile(tdstNodeInterpret *p_stWhile)
             }
         }
     }
-    M_NodeFull(p_stWhile)->uwNodeToSkip = (ubiU16)fn_lNodeDistance(p_stNode, p_stWhile);
+    p_stWhile->uwNodeToSkip = (ubiU16)fn_lNodeDistance(p_stNode, p_stWhile);
     return p_stNode;
 }
 
@@ -130,9 +130,9 @@ L_Result:
     if (p_stParam->uParam.lValue != 0) {
         p_stNext++;
     } else {
-        if (p_stNext->ucType != AI_C_ucNodeEndTree)
+        if (p_stNext->ucType != AI_C_ucNodeTypeEndTree)
             p_stNext = fn_p_stSkipArgumentCached(p_stIf, p_stNext + 1);
-        if (M_NodeFull(p_stNext)->ucDepth == M_NodeFull(p_stIf)->ucDepth && p_stNext->ucType == AI_C_ucNodeKeyWord
+        if (p_stNext->ucDepth == p_stIf->ucDepth && p_stNext->ucType == AI_C_ucNodeTypeKeyWord
             && p_stNext->lParam == AI_C_lKeyWordThen)
             p_stNext++;
     }

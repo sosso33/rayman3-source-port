@@ -271,13 +271,13 @@ void fn_vSetHitPointsToMaxValue(tdstEngineObject *p_stObject)
  * 0x242730 0x247100 0x247230 0x248820 0x248920 0x24e9e0 0x24f060 0x255870 0x255a30 0x25af10 0x25b050 0x25d530
  * 0x25d700 0x264c00 0x264d00 0x26acd0 0x26adc0 0x280300 0x283fc0 0x284c20 0x289f60 0x28a070 — premier mot de la
  * structure (code partagé par de nombreuses fonctions d'accès) */
-void *fn_p_stDynamGetDynamics(tdstDynam *p_stDynam)
+DNM_stDynamics *fn_p_stDynamGetDynamics(tdstDynam *p_stDynam)
 {
     return p_stDynam->p_stDynamics;
 }
 
 /* 0x182640 — dynamique du personnage (nul sans objet moteur ou sans bloc de dynamique) */
-void *fn_p_stDynamGetDynamicsSO(HIE_tdstSuperObject *hSO)
+DNM_stDynamics *fn_p_stDynamGetDynamicsSO(HIE_tdstSuperObject *hSO)
 {
     tdstEngineObject *p_stObject = M_hEngineObject(hSO);
 
@@ -461,23 +461,6 @@ void fn_vPushAllocModeAccordingToObject(void *hObject)
 #define C_lCapsModeSub 4
 #define C_lCapsModeClear 5
 
-/* Vue de la dynamique et de son compte rendu (DNM_stDynamics, voir src/mec et src/dnm) */
-typedef struct tdstDynReportView {
-    ubiU32 m_ulPrevSurfaceState;              /* +0x00 */
-    ubiU32 m_ulCurrSurfaceState;              /* +0x04 */
-    ubiU8 aUnknown08[0xa4 - 0x08];
-    HIE_tdstSuperObject *hCollidedCharacter;  /* +0xa4 m_stCharacter.mp_stSupObj */
-} tdstDynReportView;
-
-typedef struct tdstDynView {
-    ubiS32 m_lObjectType;                     /* +0x000 */
-    void *m_pCurrentIdCard;                   /* +0x004 */
-    ubiU32 ulFlags;                           /* +0x008 */
-    ubiU32 ulEndFlags;                        /* +0x00c */
-    ubiU8 aUnknown010[0x148 - 0x10];
-    tdstDynReportView *m_pstReport;           /* +0x148 */
-} tdstDynView;
-R3_CHECK_OFFSET(tdstDynView, m_pstReport, 0x148);
 
 #define C_ulDynEndFlag_OwnsDynamics 0x00040000u /* la dynamique a été allouée ici (supposé) */
 #define C_ulDynEndFlag_OwnsReport 0x00004000u /* le compte rendu aussi (supposé) */
@@ -524,7 +507,7 @@ void fn_vStandardGameSetCustomVectorSO(HIE_tdstSuperObject *hSO, ubiS32 lIndex, 
 /* 0x182d30 — libère la dynamique (et son compte rendu) si elle a été allouée ici */
 void fn_v_DynamicFree(tdstDynam *p_stDynam)
 {
-    tdstDynView *p_stDynamics = (tdstDynView *)p_stDynam->p_stDynamics;
+    DNM_stDynamics *p_stDynamics = p_stDynam->p_stDynamics;
 
     if (p_stDynamics == NULL)
         return;
@@ -547,14 +530,14 @@ void *fn_h_GetCurrentDNMIdCard(HIE_tdstSuperObject *hSO)
 }
 
 /* Compte rendu de la mécanique du personnage (nul s'il n'en a pas) */
-static tdstDynReportView *fn_p_stGetDynReport(HIE_tdstSuperObject *hSO)
+static DNM_tdstReport *fn_p_stGetDynReport(HIE_tdstSuperObject *hSO)
 {
     tdstDynam *p_stDynam = M_hEngineObject(hSO)->h_Dynam;
-    tdstDynView *p_stDynamics;
+    DNM_stDynamics *p_stDynamics;
 
     if (p_stDynam == NULL)
         return NULL;
-    p_stDynamics = (tdstDynView *)fn_p_stDynamGetDynamics(p_stDynam);
+    p_stDynamics = fn_p_stDynamGetDynamics(p_stDynam);
     if (p_stDynamics == NULL)
         return NULL;
     return p_stDynamics->m_pstReport;
@@ -563,11 +546,11 @@ static tdstDynReportView *fn_p_stGetDynReport(HIE_tdstSuperObject *hSO)
 /* 0x1aecc0 — personnage touché ; sans personnage, l'état « contact avec un personnage » est retiré */
 void fn_vSuperObjectSetLastCollidedCharacter(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hCharacter)
 {
-    tdstDynReportView *p_stReport = fn_p_stGetDynReport(hSO);
+    DNM_tdstReport *p_stReport = fn_p_stGetDynReport(hSO);
 
     if (p_stReport == NULL)
         return;
-    p_stReport->hCollidedCharacter = hCharacter;
+    p_stReport->m_stCharacter.mp_stSupObj = hCharacter;
     if (hCharacter == NULL)
         p_stReport->m_ulCurrSurfaceState &= ~C_ulSurfaceStateCharacter;
 }
@@ -576,18 +559,18 @@ void fn_vSuperObjectSetLastCollidedCharacter(HIE_tdstSuperObject *hSO, HIE_tdstS
  * acteur sans jeu standard est oublié */
 HIE_tdstSuperObject *fn_hSuperObjectGetLastCollidedCharacter(HIE_tdstSuperObject *hSO)
 {
-    tdstDynReportView *p_stReport = fn_p_stGetDynReport(hSO);
+    DNM_tdstReport *p_stReport = fn_p_stGetDynReport(hSO);
     HIE_tdstSuperObject *hCharacter;
 
     if (p_stReport == NULL)
         return NULL;
-    hCharacter = p_stReport->hCollidedCharacter;
+    hCharacter = p_stReport->m_stCharacter.mp_stSupObj;
     while (hCharacter != NULL && hCharacter->ulTypeOfLinkedObject != HIE_C_ulActor)
         hCharacter = hCharacter->hFather;
     if (hCharacter == NULL)
         return NULL;
     if (M_hStdGame(hCharacter) == NULL) {
-        p_stReport->hCollidedCharacter = NULL;
+        p_stReport->m_stCharacter.mp_stSupObj = NULL;
         return NULL;
     }
     return hCharacter;

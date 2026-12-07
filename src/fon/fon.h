@@ -5,6 +5,7 @@
 #define R3_FON_H
 
 #include "../platform/r3_base.h"
+#include "../gam/gam_engine_struct.h"
 
 /* Premier descripteur des textes « divers » (hors langue) */
 #define FON_C_lFirstMiscTextHandle 20000
@@ -32,12 +33,6 @@ typedef struct FON_tdstGeneral {
 R3_CHECK_OFFSET(FON_tdstGeneral, d_stLanguages, 0x0c);
 R3_CHECK_OFFSET(FON_tdstGeneral, p_stMiscTexts, 0x10);
 
-/* Vue partielle de la structure moteur qui porte la langue courante (à déplacer dans src/gam) */
-#define FON_C_ulCurrentLanguageOffset 0x1b3a
-typedef struct FON_tdstEngineStructure_ {
-    ubiU8 aUnknown0000[FON_C_ulCurrentLanguageOffset];
-    ubiU8 ucCurrentLanguage;                  /* +0x1b3a */
-} FON_tdstEngineStructure_;
 
 /* --- fonctions d'autres modules pas encore recompilées --- */
 ubiS32 RND_fn_hReserveANewHandleIndex(void);

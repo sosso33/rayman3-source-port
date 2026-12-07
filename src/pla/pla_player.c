@@ -7,7 +7,7 @@
 #include "../mor/mor.h"
 
 /* Données 3D de l'acteur porté par le super-objet */
-#define PLA_M_3dData(hSO) (((PLA_tdstEngineObject_ *)(hSO)->hLinkedObject)->h3dData)
+#define PLA_M_3dData(hSO) (M_hEngineObject(hSO)->h_3dData)
 
 /* Valeur « pas d'événement mécanique depuis longtemps » du compteur d'images (saturé) */
 #define PLA_C_uwNoMechEvent 0xFFFF
@@ -42,7 +42,7 @@ ACP_tdxBool PLA_fn_vInitNewState(HIE_tdstSuperObject *hSO, tdstState *hState)
     tdst3dData *h3dData = PLA_M_3dData(hSO);
     ACP_tdxBool bForcedFixMode;
 
-    if (((PLA_tdstFamily_ *)h3dData->h_Family)->hFirstState == NULL)
+    if (h3dData->h_Family->hFirstState == NULL)
         return 0;
     h3dData->ucFlagEndState = 0;
     h3dData->ucFlagModifState = 1;
@@ -99,11 +99,11 @@ void PLA_fn_vSetCurrFrame(HIE_tdstSuperObject *hSO, ubiS16 wFrame)
         fn_v3dDataSetFrameRate(h3dData, ucFrameRate);
     }
     /* départ de l'animation reculé de la durée des images déjà jouées (en ms), au plus tôt 0 */
-    lStartTime = (ubiS32)PLA_g_stEngineStructure.ulCurrentTimerCount - wFrame * 1000 / (ubiS32)ucFrameRate;
+    lStartTime = (ubiS32)GAM_g_stEngineStructure.ulCurrentTimerCount - wFrame * 1000 / (ubiS32)ucFrameRate;
     if (lStartTime < 0)
         lStartTime = 0;
     h3dData->ulStartTime = (ubiU32)lStartTime;
-    h3dData->ulTimePreviousFrame = PLA_g_stEngineStructure.ulCurrentTimerCount - 1000 / (ubiS32)ucFrameRate;
+    h3dData->ulTimePreviousFrame = GAM_g_stEngineStructure.ulCurrentTimerCount - 1000 / (ubiS32)ucFrameRate;
     PLA_fn_bDoAnimPlayerForCharacter(hSO, 0, 0);
     fn_v3dDataSetFrameRate(h3dData, ucSavedFrameRate);
 }
@@ -126,7 +126,7 @@ ACP_tdxBool PLA_fn_bSetNewStateWithRandom(HIE_tdstSuperObject *hSO, tdstState *h
     h3dData->uwNbEngineFrameSinceLastMechEvent = PLA_C_uwNoMechEvent;
     h3dData->ulStartTime = 0;
     h3dData->h_StateInLastFrame = h3dData->h_CurrentState;
-    hState->p_stAnim->bSmoothAnim = 0;
+    hState->p_stAnim->bIsInterAnim = 0;
     h3dData->h_WantedState = hState;
     h3dData->h_FirstStateOfAction = hState;
     h3dData->ucFlagModifState = 1;
@@ -135,7 +135,7 @@ ACP_tdxBool PLA_fn_bSetNewStateWithRandom(HIE_tdstSuperObject *hSO, tdstState *h
     h3dData->xForcedFrame = (MTH_tdxReal)ucFrame;
     h3dData->xLastFrame = (MTH_tdxReal)(ucFrame - 1);
     h3dData->ulTimeDelay = 0;
-    h3dData->ulTimePreviousFrame = PLA_g_stEngineStructure.ulCurrentTimerCount;
+    h3dData->ulTimePreviousFrame = GAM_g_stEngineStructure.ulCurrentTimerCount;
     PLA_fn_bDoAnimPlayerForCharacter(hSO, 0, 0);
     return 1;
 }
@@ -143,7 +143,7 @@ ACP_tdxBool PLA_fn_bSetNewStateWithRandom(HIE_tdstSuperObject *hSO, tdstState *h
 /* Fin de l'image courante (commune à PLA_fn_vRefreshFrameNumber et PLA_fn_vComputeNextFrame) : une
  * animation d'une image dans un état qui boucle sur lui-même est sautée (image 0) ; sinon l'image calculée
  * est retenue. */
-static void PLA_fn_vStoreCurrentFrame(tdst3dData *h3dData, tdstState *hState, PLA_tdstAnim_ *p_stAnim,
+static void PLA_fn_vStoreCurrentFrame(tdst3dData *h3dData, tdstState *hState, tdstAnim3d *p_stAnim,
                                       MTH_tdxReal xFrame)
 {
     if (p_stAnim->uwNumberOfFrames == 1 && h3dData->bStateJustModified == 0 &&
@@ -156,7 +156,7 @@ static void PLA_fn_vStoreCurrentFrame(tdst3dData *h3dData, tdstState *hState, PL
 }
 
 /* Fin d'état : animation non répétée, arrivée à sa dernière image, et sans état suivant */
-static void PLA_fn_vTestEndOfState(tdst3dData *h3dData, tdstState *hState, PLA_tdstAnim_ *p_stAnim)
+static void PLA_fn_vTestEndOfState(tdst3dData *h3dData, tdstState *hState, tdstAnim3d *p_stAnim)
 {
     if (h3dData->ucRepeatAnimation != 0)
         return;
@@ -172,7 +172,7 @@ void PLA_fn_vRefreshFrameNumber(HIE_tdstSuperObject *hSO)
 {
     tdst3dData *h3dData = PLA_M_3dData(hSO);
     tdstState *hState = h3dData->h_CurrentState;
-    PLA_tdstAnim_ *p_stAnim;
+    tdstAnim3d *p_stAnim;
     ubiU8 ucFrameRate;
     MTH_tdxReal xFrame;
 
@@ -189,14 +189,14 @@ void PLA_fn_vRefreshFrameNumber(HIE_tdstSuperObject *hSO)
         xFrame = 1.0f + h3dData->xCurrentFrame;
     else
         xFrame = (MTH_tdxReal)ucFrameRate *
-                 (MTH_tdxReal)(PLA_g_stEngineStructure.ulCurrentTimerCount - h3dData->ulStartTime) / 1000.0f;
+                 (MTH_tdxReal)(GAM_g_stEngineStructure.ulCurrentTimerCount - h3dData->ulStartTime) / 1000.0f;
 
     if (xFrame < (MTH_tdxReal)p_stAnim->uwNumberOfFrames) {
         h3dData->ulTimeDelay = 0;
     } else {
         MTH_tdxReal xDuration = (MTH_tdxReal)p_stAnim->uwNumberOfFrames / (MTH_tdxReal)ucFrameRate;
         /* horloge - 1000 × durée, en une seule opération (fnmsubs) */
-        MTH_tdxReal xEnd = -R3_FMS(1000.0f, xDuration, (MTH_tdxReal)PLA_g_stEngineStructure.ulCurrentTimerCount);
+        MTH_tdxReal xEnd = -R3_FMS(1000.0f, xDuration, (MTH_tdxReal)GAM_g_stEngineStructure.ulCurrentTimerCount);
 
         h3dData->ulTimeDelay = R3_FloatToS32(xEnd - (MTH_tdxReal)h3dData->ulStartTime);
         xFrame = (MTH_tdxReal)(ubiS32)(p_stAnim->uwNumberOfFrames - 1);
@@ -213,7 +213,7 @@ void PLA_fn_vComputeNextFrame(HIE_tdstSuperObject *hSO)
 {
     tdst3dData *h3dData = PLA_M_3dData(hSO);
     tdstState *hState = h3dData->h_CurrentState;
-    PLA_tdstAnim_ *p_stAnim;
+    tdstAnim3d *p_stAnim;
     MTH_tdxReal xFrame;
 
     if (hState == NULL)
@@ -226,7 +226,7 @@ void PLA_fn_vComputeNextFrame(HIE_tdstSuperObject *hSO)
     if (PLA_g_lFrameByFrame != 0)
         xFrame = 1.0f + h3dData->xCurrentFrame;
     else
-        xFrame = 0.001f * (MTH_tdxReal)(ubiU32)(h3dData->ucFrameRate * (PLA_g_stEngineStructure.ulCurrentTimerCount -
+        xFrame = 0.001f * (MTH_tdxReal)(ubiU32)(h3dData->ucFrameRate * (GAM_g_stEngineStructure.ulCurrentTimerCount -
                                                                         h3dData->ulStartTime));
 
     if (xFrame < (MTH_tdxReal)p_stAnim->uwNumberOfFrames) {
@@ -234,10 +234,10 @@ void PLA_fn_vComputeNextFrame(HIE_tdstSuperObject *hSO)
     } else if (h3dData->ucFlagEndOfAnim != 0) {
         xFrame = 0.0f;
         h3dData->ulTimeDelay = 0;
-        h3dData->ulStartTime = PLA_g_stEngineStructure.ulCurrentTimerCount;
+        h3dData->ulStartTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
     } else {
         MTH_tdxReal xDuration = 1000.0f * (MTH_tdxReal)p_stAnim->uwNumberOfFrames / (MTH_tdxReal)h3dData->ucFrameRate;
-        MTH_tdxReal xElapsed = (MTH_tdxReal)PLA_g_stEngineStructure.ulCurrentTimerCount -
+        MTH_tdxReal xElapsed = (MTH_tdxReal)GAM_g_stEngineStructure.ulCurrentTimerCount -
                                (MTH_tdxReal)h3dData->ulStartTime;
 
         h3dData->ulTimeDelay = R3_FloatToS32(xElapsed - xDuration);
@@ -248,7 +248,7 @@ void PLA_fn_vComputeNextFrame(HIE_tdstSuperObject *hSO)
     h3dData->ucFlagEndOfAnim = !(xFrame < (MTH_tdxReal)p_stAnim->uwNumberOfFrames);
     PLA_fn_vTestEndOfState(h3dData, hState, p_stAnim);
     h3dData->bStateJustModified = 0;
-    h3dData->ulTimePreviousFrame = PLA_g_stEngineStructure.ulCurrentTimerCount;
+    h3dData->ulTimePreviousFrame = GAM_g_stEngineStructure.ulCurrentTimerCount;
 }
 
 /* 0x193480 : prépare l'image (banque de stockage, horloge de départ décalée de la pause si l'acteur n'a pas
@@ -257,7 +257,7 @@ void PLA_fn_vComputeNextFrame(HIE_tdstSuperObject *hSO)
 ACP_tdxBool PLA_fn_bSkipCurrentFrame(HIE_tdstSuperObject *hSO)
 {
     tdst3dData *h3dData = PLA_M_3dData(hSO);
-    PLA_tdstAnim_ *p_stAnim;
+    tdstAnim3d *p_stAnim;
     ubiS32 lStartTime;
 
     if (h3dData->h_CurrentState == NULL)
@@ -267,15 +267,15 @@ ACP_tdxBool PLA_fn_bSkipCurrentFrame(HIE_tdstSuperObject *hSO)
         return 0;
     if (h3dData->ucFrameRate == 0)
         return 1;
-    fn_vChangeStorageBank(((PLA_tdstFamily_ *)h3dData->h_Family)->ucStorageBank);
+    fn_vChangeStorageBank(h3dData->h_Family->ucStorageBank);
     h3dData->ucUserEventFlags = 0;
     if (h3dData->lLastComputeFrame == 0) {
-        lStartTime = (ubiS32)(PLA_g_stEngineStructure.ulCurrentTimerCount - PLA_g_stEngineStructure.ulPauseTimerCount +
+        lStartTime = (ubiS32)(GAM_g_stEngineStructure.ulCurrentTimerCount - GAM_g_stEngineStructure.ulPauseTime +
                               h3dData->ulStartTime);
         if (lStartTime < 0)
             lStartTime = 1;
         h3dData->ulStartTime = (ubiU32)lStartTime;
-        h3dData->ulTimePreviousFrame = PLA_g_stEngineStructure.ulCurrentTimerCount;
+        h3dData->ulTimePreviousFrame = GAM_g_stEngineStructure.ulCurrentTimerCount;
     }
     h3dData->lLastComputeFrame = HIE_g_lGlobalMatrixFrameCounter;
     if (h3dData->uwNbEngineFrameSinceLastMechEvent != PLA_C_uwNoMechEvent)
@@ -417,7 +417,7 @@ MTH3D_tdstVector *PLA_fn_stGetLinearSpeedVector(HIE_tdstSuperObject *hSO, MTH_td
     MTH3D_tdstVector *p_stSum = &PLA_g_stLinearSpeedVector;
     ubiS32 lLastFrame = R3_FloatToS32(xLastFrame);
     tdst3dData *h3dData = PLA_M_3dData(hSO);
-    PLA_tdstAnim_ *p_stAnim = h3dData->h_CurrentState->p_stAnim;
+    tdstAnim3d *p_stAnim = h3dData->h_CurrentState->p_stAnim;
     MTH3D_tdstVector *p_stSpeed;
     ubiS32 lFrame;
 
@@ -447,7 +447,7 @@ MTH3D_tdstVector *PLA_fn_stGetLinearSpeedVector(HIE_tdstSuperObject *hSO, MTH_td
         xPart = h3dData->xCurrentFrame - (MTH_tdxReal)(ubiU16)R3_FloatToS32(h3dData->xCurrentFrame);
         if (p_stSpeed != NULL && xPart > 0.0f)
             PLA_fn_vAddScaledSpeed(p_stSum, p_stSpeed, xPart);
-        xInvDuration = 1.0f / ((MTH_tdxReal)PLA_g_stEngineStructure.ulUsefulDeltaTime / 1000.0f);
+        xInvDuration = 1.0f / ((MTH_tdxReal)GAM_g_stEngineStructure.ulUsefulDeltaTime / 1000.0f);
         p_stSum->xX = p_stSum->xX * xInvDuration;
         p_stSum->xY = xInvDuration * p_stSum->xY;
         p_stSum->xZ = xInvDuration * p_stSum->xZ;

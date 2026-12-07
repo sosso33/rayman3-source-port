@@ -32,7 +32,8 @@ ubiU8 fn_ucFrozenWait(HIE_tdstSuperObject *hSO)
 {
     ubiS32 lEnd = fn_lGetActionParamlValue(0, hSO);
 
-    return LNK_g_stEngineStructure.ulCurrentTime < (ubiU32)lEnd ? AI_C_ucMetaActionContinue : AI_C_ucMetaActionEnd;
+    return GAM_g_stEngineStructure.ulCurrentTimerCount < (ubiU32)lEnd ? AI_C_ucMetaActionContinue
+                                                                       : AI_C_ucMetaActionEnd;
 }
 
 /* 0x4b970 — début de l'attente figée : le paramètre 0 (durée) devient l'instant de fin */
@@ -41,7 +42,7 @@ tdstNodeInterpret *fn_p_stFrozenWaitInit(HIE_tdstSuperObject *hSO, tdstNodeInter
     tdstNodeInterpret *p_stNext = fn_p_stDefaultActionInit(hSO, p_stNode);
     ubiS32 lDuration = fn_lGetActionParamlValue(0, hSO);
 
-    fn_vSetActionParamlValue(0, hSO, LNK_g_stEngineStructure.ulCurrentTime + lDuration);
+    fn_vSetActionParamlValue(0, hSO, GAM_g_stEngineStructure.ulCurrentTimerCount + lDuration);
     return p_stNext;
 }
 
@@ -79,7 +80,7 @@ tdstNodeInterpret *fn_p_stExecuteActionInit(HIE_tdstSuperObject *hSO, tdstNodeIn
     void *hState = fn_xGetActionParamStateValue(0, hSO);
     ubiU8 bSet;
 
-    M_EngineObject(hSO)->h_3dData->ulUnknown08 = 0;
+    M_hEngineObject(hSO)->h_3dData->h_FirstStateOfAction = NULL;
     if (eMetaActionId == 1) {
         bSet = PLA_fn_bSetNewState(hSO, hState, 0, 0, 0, 0, 0.0f, 0);
         fn_vSetActionParamlValue(0, hSO, bSet);
@@ -154,12 +155,12 @@ tdstNodeInterpret *fn_p_stLipsChannelControl(HIE_tdstSuperObject *hSO, tdstNodeI
     switch (eProcId) {
     case 777:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        fn_vLooseControlOfLipChannel(M_EngineObject(hPerso), (ubiU16)stParam.uParam.lValue);
+        fn_vLooseControlOfLipChannel(M_hEngineObject(hPerso), (ubiU16)stParam.uParam.lValue);
         break;
     case 778:
-        lChannel = ((AI_tdstFamily *)M_EngineObject(hPerso)->h_3dData->h_Family)->lLipsChannel;
+        lChannel = M_hEngineObject(hPerso)->h_3dData->h_Family->lLipsChannel;
         if (lChannel != -1)
-            fn_vLooseControlOfLipChannel(M_EngineObject(hPerso), (ubiU16)lChannel);
+            fn_vLooseControlOfLipChannel(M_hEngineObject(hPerso), (ubiU16)lChannel);
         break;
     default:
         fn_vOnAIErm_M_UpdateLastError(AI_C_uwErrorUnknownFunctionId, NULL);
@@ -213,7 +214,7 @@ tdstNodeInterpret *fn_p_stSetRollOffDistances(HIE_tdstSuperObject *hSO, tdstNode
     switch (eProcId) {
     case 808:
         fn_vGetUltraOperatorPerso(fn_ucGetProcedureUltraOperator(eProcId), hSO, &hPerso);
-        p_stMSSound = M_EngineObject(hPerso)->h_MSSound;
+        p_stMSSound = M_hEngineObject(hPerso)->h_MSSound;
         if (p_stMSSound != NULL) {
             fn_vMSSoundSetSaturationDistance(p_stMSSound, stRollOff.lSaturationDistance);
             fn_vMSSoundSetBackGroundDistance(p_stMSSound, stRollOff.lBackGroundDistance);

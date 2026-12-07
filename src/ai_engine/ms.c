@@ -31,25 +31,7 @@ struct tdstMicroNode {
     tdstEngineObject *p_stObject;             /* +0x10 personnage qui porte le micro */
 };
 
-/* Vue de la dynamique (DNM_stDynamics, voir src/mec) */
-typedef struct tdstDynamicsReportView {
-    ubiU8 aUnknown000[0xf8];
-    MTH3D_tdstVector stAbsolutePrevSpeed;     /* +0xf8 m_stAbsolutePrevSpeed.m_stLinear */
-} tdstDynamicsReportView;
 
-typedef struct tdstDynamicsView {
-    ubiS32 m_lObjectType;                     /* +0x000 0 : vitesse tirée du compte rendu (supposé) */
-    ubiU8 aUnknown004[0x3c - 0x04];
-    MTH3D_tdstVector m_stPreviousSpeed;       /* +0x03c */
-    ubiU8 aUnknown048[0x148 - 0x48];
-    tdstDynamicsReportView *m_pstReport;      /* +0x148 */
-} tdstDynamicsView;
-R3_CHECK_OFFSET(tdstDynamicsView, m_pstReport, 0x148);
-
-typedef struct GEO_tdstColor GEO_tdstColor;
-typedef struct tdstRGBAColor {
-    MTH_tdxReal xR, xG, xB, xA;
-} tdstRGBAColor;
 
 extern tdstMicroList GAM_g_stMicroList;
 
@@ -442,13 +424,13 @@ void fn_vMSLightSetTypeOfLight(tdstMSLight *p_stMSLight, ubiS32 lType)
 void fn_vMSLightSetColorRGBA(tdstMSLight *p_stMSLight, MTH_tdxReal xR, MTH_tdxReal xG, MTH_tdxReal xB,
                              MTH_tdxReal xA)
 {
-    tdstRGBAColor stColor;
+    GEO_tdstColor stColor;
 
     stColor.xR = xR;
     stColor.xG = xG;
     stColor.xB = xB;
     stColor.xA = xA;
-    GLI_xSetLightColor(p_stMSLight->p_stLight, (GEO_tdstColor *)&stColor);
+    GLI_xSetLightColor(p_stMSLight->p_stLight, &stColor);
 }
 
 /* 0x185950 — change le petit angle du cône (le grand est conservé) */
@@ -868,7 +850,7 @@ ubiU8 fn_bGetMicroVelocity(ubiS32 lMicro, MTH3D_tdstVector *p_stVelocity)
 {
     tdstEngineObject *p_stObject;
     HIE_tdstSuperObject *hSO;
-    tdstDynamicsView *p_stDynamics;
+    DNM_stDynamics *p_stDynamics;
     MTH3D_tdstVector stSpeed;
     MTH3D_tdstVector stCopy;
 
@@ -882,12 +864,12 @@ ubiU8 fn_bGetMicroVelocity(ubiS32 lMicro, MTH3D_tdstVector *p_stVelocity)
         return 0;
     if (M_hEngineObject(hSO)->h_Dynam == NULL)
         return 0;
-    p_stDynamics = (tdstDynamicsView *)fn_p_stDynamGetDynamics(M_hEngineObject(hSO)->h_Dynam);
+    p_stDynamics = fn_p_stDynamGetDynamics(M_hEngineObject(hSO)->h_Dynam);
     if (p_stDynamics == NULL)
         return 0;
     if (p_stDynamics->m_lObjectType == 0) {
-        MTH3D_tdstVector *p_stPrev = &p_stDynamics->m_pstReport->stAbsolutePrevSpeed;
-        MTH_tdxReal xFactor = 1000.0f / (MTH_tdxReal)GAM_g_stEngineStructure.ulUsefulDT;
+        MTH3D_tdstVector *p_stPrev = &p_stDynamics->m_pstReport->m_stAbsolutePrevSpeed.m_stLinear;
+        MTH_tdxReal xFactor = 1000.0f / (MTH_tdxReal)GAM_g_stEngineStructure.ulUsefulDeltaTime;
 
         stSpeed.xX = p_stPrev->xX * xFactor;
         stSpeed.xY = p_stPrev->xY * xFactor;

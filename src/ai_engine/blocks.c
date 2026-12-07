@@ -27,13 +27,6 @@
 #define C_ulDynEndFlag_Always 0x00040000u      /* allouée pour un objet « always » (canal 1) */
 
 /* Vue de la dynamique (DNM_stDynamics) */
-typedef struct tdstDynamicsBlockView {
-    ubiU8 aUnknown000[0x0c];
-    ubiU32 ulEndFlags;                        /* +0x00c */
-    ubiU8 aUnknown010[0x148 - 0x10];
-    void *m_pstReport;                        /* +0x148 */
-} tdstDynamicsBlockView;
-R3_CHECK_OFFSET(tdstDynamicsBlockView, m_pstReport, 0x148);
 
 ubiU8 SAI_fn_bInsertCharInTable(void *p_vData, ubiU16 uwFlags);
 ubiU8 SAI_fn_bRemoveValueFromTable(void *p_vData, ubiU16 uwFlags);
@@ -164,21 +157,21 @@ void fn_vCollSetFree(tdstEngineObject *p_stObject)
  * objets « always » si bAlways, avec un compte rendu si bReport */
 void fn_v_DynamicAlloc(tdstDynam *p_stDynam, ubiS32 eDynamicSize, ubiU8 bReport, ubiU8 bAlways)
 {
-    tdstDynamicsBlockView *p_stDynamics = NULL;
+    DNM_stDynamics *p_stDynamics = NULL;
     ubiU8 ucChannel = bAlways ? 1 : 0;
     ubiU32 ulFlags;
 
     switch (eDynamicSize) {
     case 0:
-        p_stDynamics = (tdstDynamicsBlockView *)HMU_fn_p_vMalloc(C_ulDynamicsBaseSize, ucChannel);
+        p_stDynamics = (DNM_stDynamics *)HMU_fn_p_vMalloc(C_ulDynamicsBaseSize, ucChannel);
         p_stDynamics->ulEndFlags = (p_stDynamics->ulEndFlags & ~C_ulDynEndFlag_SizeMask) | C_ulDynEndFlag_Base;
         break;
     case 1:
-        p_stDynamics = (tdstDynamicsBlockView *)HMU_fn_p_vMalloc(C_ulDynamicsAdvancedSize, ucChannel);
+        p_stDynamics = (DNM_stDynamics *)HMU_fn_p_vMalloc(C_ulDynamicsAdvancedSize, ucChannel);
         p_stDynamics->ulEndFlags = (p_stDynamics->ulEndFlags & ~C_ulDynEndFlag_SizeMask) | C_ulDynEndFlag_Advanced;
         break;
     case 2:
-        p_stDynamics = (tdstDynamicsBlockView *)HMU_fn_p_vMalloc(C_ulDynamicsComplexSize, ucChannel);
+        p_stDynamics = (DNM_stDynamics *)HMU_fn_p_vMalloc(C_ulDynamicsComplexSize, ucChannel);
         p_stDynamics->ulEndFlags |= C_ulDynEndFlag_Complex;
         break;
     }
@@ -213,12 +206,12 @@ void fn_vDynamAlloc(tdstEngineObject *p_stObject)
 /* 0x1829c0 — à la désinitialisation 1, libère la dynamique d'un objet « always » */
 void fn_vDynamDesinit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
 {
-    tdstDynamicsBlockView *p_stDynamics;
+    DNM_stDynamics *p_stDynamics;
 
     fn_vCheckBlock(p_stObject, (void *const *)&p_stObject->h_Dynam);
     if ((ubiS32)eObjectInit != 1)
         return;
-    p_stDynamics = (tdstDynamicsBlockView *)p_stObject->h_Dynam->p_stDynamics;
+    p_stDynamics = p_stObject->h_Dynam->p_stDynamics;
     if (p_stDynamics == NULL || !(p_stDynamics->ulEndFlags & C_ulDynEndFlag_Always))
         return;
     fn_v_DynamicFree(p_stObject->h_Dynam);

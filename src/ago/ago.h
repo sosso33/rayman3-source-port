@@ -12,6 +12,7 @@
 #include "../mat/mat.h"
 #include "../hie/hie.h"
 #include "../gld/gld.h"
+#include "../gam/gam_engine_struct.h"
 
 typedef struct GLI_tdstMaterial_ AGO_tdstMaterial_;    /* GLI_tdstMaterial (src/gli/gli.h), opaque ici */
 
@@ -128,22 +129,7 @@ typedef struct AGO_tdstGauge {
 } AGO_tdstGauge;
 _Static_assert(sizeof(AGO_tdstGauge) == 36, "AGO_tdstGauge");
 
-/* Vue partielle des attributs d'une fenêtre de rendu (à déplacer dans src/gld) : taille et origine en pixels */
-typedef struct AGO_tdstViewportView {
-    ubiU8 aUnknown00[8];
-    ubiU32 ulHeight;                          /* +0x08 (supposé : multiplie les ordonnées) */
-    ubiU32 ulWidth;                           /* +0x0c (supposé : multiplie les abscisses) */
-    ubiU8 aUnknown10[0x48];
-    ubiS32 lLeft;                             /* +0x58 */
-    ubiS32 lTop;                              /* +0x5c */
-} AGO_tdstViewportView;
-R3_CHECK_OFFSET(AGO_tdstViewportView, lLeft, 0x58);
 
-/* Vue partielle de la structure moteur g_stEngineStructure (à déplacer dans src/gam) */
-typedef struct AGO_tdstEngineStructureView {
-    ubiU8 aUnknown0000[0x1b3c];
-    ubiU8 ucUnknown1b3c;                      /* +0x1b3c tant qu'il est non nul, la pause masque les jauges */
-} AGO_tdstEngineStructureView;
 
 /* ======================================================================================================
  * AGO2 : particules à fonctions de rappel (208 octets)

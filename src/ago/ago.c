@@ -17,7 +17,6 @@ extern MTH_tdxReal AGO_g_a2_xIconUV2[2];
 extern ubiU8 AGO_g_ucCurrentViewportId;
 extern ubiU32 AGO_g_bDisplaying2D;
 extern MTH_tdxReal AGO_g_xFrameParam;
-extern AGO_tdstEngineStructureView AGO_g_stEngineStructure;
 extern ubiU8 AGO_g_ucUnknown28c7c;
 extern MTH_tdxReal AGO_g_xUnknown28c80;
 extern MTH_tdxReal AGO_g_xUnknown28c8c;
@@ -93,7 +92,7 @@ static ubiU32 AGO_fn_ulPercentToPixel(float xSize, float xPercent, float xOrigin
 /* 0x176a0 : copie dans le tampon arrière les images de la fenêtre courante (de la 20e à la 1re) */
 void AGO_fn_vDisplayBitmaps(GLD_tdstViewportAttributes *p_stVpt)
 {
-    AGO_tdstViewportView *p_stView = (AGO_tdstViewportView *)p_stVpt;
+    GLD_tdstViewportAttributes *p_stView = p_stVpt;
     int i;
 
     for (i = AGO_C_ulNbBitmaps - 1; i >= 0; i--) {
@@ -121,7 +120,7 @@ void AGO_vDisplayGAUGES(GLD_tdstViewportAttributes *p_stVpt)
 {
     AGO_g_bDisplaying2D = 1;
     GLI_vPrepareDisplayingAGOs(p_stVpt);
-    if (!fn_bIsEngineInPause() || AGO_g_stEngineStructure.ucUnknown1b3c == 0) {
+    if (!fn_bIsEngineInPause() || GAM_g_stEngineStructure.bEngineFrozen == 0) {
         AGO_tdstGauge *p_stGauge = AGO_g_a_stGauges;
         int i;
 

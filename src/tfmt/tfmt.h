@@ -33,26 +33,6 @@ typedef struct TFMT_tdstDefaultCharacter {
     MTH_tdxReal xSizeY;                       /* +0x08 supposé */
 } TFMT_tdstDefaultCharacter;
 
-/* Élément d'une table d'objets (20 octets ; seul l'objet est utilisé ici) — à déplacer dans src/gam */
-typedef struct TFMT_tdstObjectsTableElement_ {
-    ubiU32 ulUnknown00;                       /* +0x00 */
-    void *hPhysicalObject;                    /* +0x04 objet physique (peut être nul) */
-    ubiU8 aUnknown08[12];                     /* +0x08 */
-} TFMT_tdstObjectsTableElement_;
-
-/* Table d'objets d'un acteur, vue du code (le template tdstObjectsTablesList place la table en +0x0c ;
- * le code la lit en +0x04) — à déplacer dans src/gam */
-typedef struct TFMT_tdstObjectsTable_ {
-    void *hUnknown00;                         /* +0x00 */
-    TFMT_tdstObjectsTableElement_ *d_stElements; /* +0x04 */
-} TFMT_tdstObjectsTable_;
-
-/* Canal d'animation (template tdstAChannel, 0x8c octets) — à déplacer avec les canaux (CHN) */
-typedef struct TFMT_tdstChannel_ {
-    HIE_tdstSuperObject *hSupObject;          /* +0x00 */
-    ubiU8 aUnknown04[0x88];                   /* +0x04 */
-} TFMT_tdstChannel_;
-
 /* --- fonctions d'autres modules pas encore recompilées --- */
 void *fn_hGetObjectsTableOfFamilyByIndex(void *hFamily, ubiS16 wIndex);
 ubiU16 fn_uwGetObjectTableNumberOfelements(void *hObjectsTable);

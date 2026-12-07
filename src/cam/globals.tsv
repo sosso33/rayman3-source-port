@@ -1,11 +1,9 @@
 # Globales du module CAM (même format que src/platform/r3_globals.tsv)
-CAM_g_stEngineStructure	0x275558	6976	CAM_tdstEngineStructure_ : structure moteur (g_stEngineStructure ; vue partielle, taille couvrant les champs lus : à vérifier)
 CAM_g_stSavedCameraConstants	0x20af40	128	CAM_tdstCameraConstants : copie de sauvegarde des constantes des caméras
 CAM_g_stCameraConstants	0x20afc0	128	CAM_tdstCameraConstants : constantes des caméras
 CAM_g_bNoDynChangeTheta	0x170151	1	ubiS8 : pas de changement dynamique de theta (copie du bit CAM_C_uwIAFlag_NoDynChangeTheta)
 CAM_g_bForceAxis	0x170152	1	ubiS8 : axes imposés (copie du bit CAM_C_uwIAFlag_ForceAxis de la caméra en cours)
 CAM_g_bTestStaticWorld	0xf894	1	ubiS8 : tester aussi le décor statique (et remettre à zéro les objets transparents) dans les tests de visibilité (supposé ; zone du TOC)
-CAM_g_ucErmModuleId	0x133c2	1	ubiU8 : identifiant du module CAM pour le gestionnaire d'erreurs
 CAM_g_uwEngineMode	0x24c388	2	ubiU16 : mode du moteur (2 : caméras non traitées par CAM_fn_vCameraManagement ; rôle supposé)
 CAM_g_bVisFailureBeforeBetterPos	0x170150	1	ubiU8 : la caméra était en contrainte d'échec de visibilité avant la meilleure position trouvée (supposé)
 CAM_g_stWantedInternal	0x170d30	124	tdstInternalStructurCineinfo : paramètres de caméra voulus, référence de la pondération des positions (supposé)

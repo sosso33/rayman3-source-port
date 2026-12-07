@@ -64,23 +64,23 @@ static ubiS16 TFMT_fn_wLetterIndex(ubiU8 ucLetter)
 /* 0x1b87a0 : la lettre numéro ucCharIndex de l'acteur texte hSO devient l'objet de la lettre ucLetter */
 void TFMT_vChangeLetter(HIE_tdstSuperObject *hSO, ubiU8 ucCharIndex, ubiU8 ucLetter)
 {
-    tdst3dData *p_st3dData = ((PLA_tdstEngineObject_ *)hSO->hLinkedObject)->h3dData;
-    TFMT_tdstObjectsTable_ *p_stTable = p_st3dData->h_CurrentObjectsTable;
-    TFMT_tdstChannel_ *d_stChannels = p_st3dData->hArrayOfChannels;
-    TFMT_tdstObjectsTableElement_ *d_stElements;
+    tdst3dData *p_st3dData = M_hEngineObject(hSO)->h_3dData;
+    tdstObjectsTablesList *p_stTable = p_st3dData->h_CurrentObjectsTable;
+    tdstAChannel *d_stChannels = p_st3dData->hArrayOfChannels;
+    tdstObjectsTableElement *d_stElements;
     ubiS16 wNbElements, wIndex;
     HIE_tdstSuperObject *hLetterSO;
     void *hFamily = p_st3dData->h_Family;
 
-    d_stElements = p_stTable->d_stElements;
+    d_stElements = p_stTable->d_stObjectsTable;
     wNbElements = (ubiS16)fn_uwGetObjectTableNumberOfelements(fn_hGetObjectsTableOfFamilyByIndex(hFamily, 0));
     wIndex = TFMT_fn_wLetterIndex(ucLetter);
     if (wIndex < 0 || wIndex >= wNbElements)
         return;
-    hLetterSO = d_stChannels[ucCharIndex].hSupObject;
+    hLetterSO = d_stChannels[ucCharIndex].hSuperObject;
     hLetterSO->ulTypeOfLinkedObject =
-        d_stElements[wIndex].hPhysicalObject != NULL ? TFMT_C_ulTypePhysicalObject : TFMT_C_ulTypeEmpty;
-    d_stChannels[ucCharIndex].hSupObject->hLinkedObject = d_stElements[wIndex].hPhysicalObject;
+        d_stElements[wIndex].h_Target != NULL ? TFMT_C_ulTypePhysicalObject : TFMT_C_ulTypeEmpty;
+    d_stChannels[ucCharIndex].hSuperObject->hLinkedObject = d_stElements[wIndex].h_Target;
 }
 
 /* Copie champ par champ d'un état de lecture (sans memcpy, absent du banc) */

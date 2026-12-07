@@ -898,8 +898,8 @@ void MEC_fn_vReportCollideActor(HIE_tdstSuperObject *hSO, DNM_stMecObstacle *p_s
     p_stOther = fn_p_stDynamGetDynamicsSO(MEC_fn_hGetFatherActor(p_stObs->m_hSupObj));
     if (p_stOther == NULL || !(p_stOther->ulEndFlags & DNM_C_ulEndFlagReportCharacter))
         return;
-    ((DNM_tdstReport *)p_stOther->m_pstReport)->m_ulCurrSurfaceState |= DNM_C_ulSurfaceStateCharacter;
-    p_stReport = (DNM_tdstReport *)p_stOther->m_pstReport;
+    (p_stOther->m_pstReport)->m_ulCurrSurfaceState |= DNM_C_ulSurfaceStateCharacter;
+    p_stReport = p_stOther->m_pstReport;
     p_stChar = &p_stReport->m_stCharacter;
     p_stChar->m_xRate = MEC_C_xZero;
     p_stChar->m_stNorm.xX = MEC_M_xNeg(p_stObs->m_stNorm.xX);

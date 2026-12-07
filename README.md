@@ -135,8 +135,30 @@ Format et sémantique : en-tête de `tools/templates.py` (lu dans `CByteSwap::Ap
   fait 0x54 octets, et toutes les structures qui en contiennent une étaient décalées ;
 - signes : `SECT` `cCurrentActivity`/`cWantedActivity` et `IPT_tdstEntryElement.lState` sont signés dans le code.
 Les en-têtes des modules (`src/*/*.h`) donnent la disposition vérifiée, avec des `R3_CHECK_OFFSET`.
-À faire : réunir les définitions partielles dupliquées entre modules (`MAT_tdstTransformation`, `GEO_tdstColor`,
-objets moteur `tdstEngineObject`…), marquées « à déplacer ».
+**Une seule définition par structure**, dans l'en-tête du module qui la possède ; les types partagés par beaucoup
+de modules sont dans des en-têtes de types seuls (`*_types.h`, aucun prototype : les modules redéclarent encore
+les fonctions des autres avec leurs propres types de paramètres, ce qui empêche d'inclure n'importe quel `.h`) :
+- `src/gam/gam_object.h` : objet moteur `tdstEngineObject` et ses blocs (`tdstStandardGame`, `tdst3dData`,
+  `tdstDynam`, `tdstMSWay`, `tdstMSLight`, `tdstMSSound`, `tdstMicro`, `tdstSectInfo`), états, familles, tables
+  d'objets, canaux (`tdstAChannel`), animations et animations secondaires, objets « always », liens de
+  plates-formes (`tdstSuperObjectLinks`), événements ; macros `M_hEngineObject`/`M_hStdGame` ;
+- `src/gam/gam_engine_struct.h` : structure moteur `tdstEngineStructure` (`GAM_g_stEngineStructure`, seul nom de
+  données+0x275558), liste des caméras (`tdstNodeCamera`), `tdstViewportManagement`, langues ;
+- `src/ai/ai.h` : nœuds (`tdstNodeInterpret` avec `uwNodeToSkip`, `ucDepth`), valeurs (`tdstGetSetParam`, types
+  `AI_C_eGetSetType…`, types de nœud `AI_C_ucNodeType…` vérifiés sur la table `AI_g_a_fnEvalNode`), arbres, macros,
+  comportements, table d'actions, intelligence, variables de conception, `AI_tdstAIModel`, `AI_tdstMind`,
+  `tdstBrain`, listes de persos ;
+- `src/cs/cs_types.h` (ensemble de collision, zones, listes d'activation), `src/cam/cam_types.h`
+  (`tdstCineinfo`, `tdstInternalStructurCineinfo`), `src/dnm/dnm_types.h` (`DNM_stDynamics`, compte rendu
+  `DNM_tdstReport`, obstacles), `src/wp/wp_types.h` (points de passage, graphes) ;
+- `GLD_tdstViewportAttributes` (`src/gld/gld.h`), `GEO_tdstColor` (`src/geo/geo.h`), `MAT_tdstTransformation`
+  (`src/mat/mat.h`), `tdstCheapCharacterList` (`src/hie/hie.h`).
+Restent en double (vues partielles d'une même structure sous des noms différents) : secteurs (`SECT_tdstSector`
+contre `GAM_tdstSectorView`, `AI_tdstSector`, `AI_tdstSectorView`, `RAY_tdstSector`, listes de `sct.h` et `cam.c`),
+caméra GLI (`GEO_tdstCullingCamera`, `GLD_tdstCamera_`, étiquettes `GLI_tdstCamera`/`GLI_tdstCamera_` et
+`GLI_tdstLight`/`GLI_tdstLight_`), objets de collision (`AI_tdstCollideObject`, `AI_tdstCollideObject_` contre
+`COL_tdstCollideObject`), cinématiques (`tdstCineView`, `AI_tdstCine` contre `CINE_tdstCineActor_`), blocs de
+mémoire (`Mmg_tdstBlockInfo`, `tdstBlockInfoPriv`), micros (`tdstMicroList` contre `GAM_tdstMicroInfo`).
 
 ## Code recompilé (`src/`) et banc différentiel
 
@@ -266,8 +288,7 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   Résultat (avec `-fwrapv` et le banc corrigé) : **979 fonctions d’origine identiques au bit près, 0 en échec,
   142 non vérifiées** (aucun tirage sans faute dans l’original : état global réaliste à fournir).
 - À ranger : code regroupé dans un seul .c par les agents pour contourner un défaut du banc corrigé depuis
-  (col.c, cam.c, gli.c, hie.c, mec.c, geo.c, fil_list.h) ; vues partielles « à déplacer » à réunir
-  (`g_stEngineStructure` à 0x275558 a cinq noms : CAM_, FON_, GAM_, PLA_, WPG_/LNK_ g_stEngineStructure).
+  (col.c, cam.c, gli.c, hie.c, mec.c, geo.c, fil_list.h).
 - 2026-12-04 : banc sur états réels (captures dans le niveau de la sauvegarde) : **65 fonctions capturées, 65
   identiques sur état réel**. Deux vraies erreurs de traduction trouvées et corrigées, que le banc aléatoire laissait
   passer : deux conditions inversées (lecture de `bf eq` à l'envers) dans `HIE_fn_vSendCharacterToViewport` (ombre
@@ -305,10 +326,9 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   états, pause, scores, menu 2D, téléportations) : ~980 fonctions de plus. Suite complète : **1 879 fonctions
   d'origine identiques au bit près, 0 en échec, 265 non vérifiées** (à capturer en jeu). Banc : r3 non comparé pour
   une fonction sans préfixe hongrois déclarée void en C ; tables de sauts et de pointeurs de code jamais tirées au
-  hasard ; adresse de pile recopiée des deux côtés tolérée. À faire : réunir les types définis en double par les
-  lots (objet moteur, structure moteur, esprit/variables de conception, données 3D : marqués « à déplacer ») ;
-  restent de gros morceaux (`fn_p_stAffectOperator`, `fn_vEngine`, calcul des images d'animation, menu 2D,
-  collisions de l'IA, caméras Mario/Back) et les fonctions qui appellent du code sans nom ou des méthodes C++.
+  hasard ; adresse de pile recopiée des deux côtés tolérée. Restent de gros morceaux (`fn_p_stAffectOperator`,
+  `fn_vEngine`, calcul des images d'animation, menu 2D, collisions de l'IA, caméras Mario/Back) et les fonctions
+  qui appellent du code sans nom ou des méthodes C++.
 - 2026-12-07, captures en jeu de la vague 3 (`snap_r4` : lancement, menus ; `snap_r5` : sauvegarde D, chargement,
   mort de Rayman, ~10 min de déplacements par script) : **522 fonctions de plus capturées, 495 identiques sur état
   réel**, 3 écarts propres au banc (code d'origine non recompilé qui lit une zone de pile jamais remplie :
@@ -316,3 +336,11 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   appel natif non exécuté dans `GLI_DRV_vFlipDeviceWithSyncro` via `fn_v_EngMain_GlobalInitAfterCreateFrame`),
   14 non vérifiées. Capture arrêtée faute de place : le disque Crucial_X8 est plein (l'image `r3env` ne peut plus
   grossir). Restent ~890 cibles jamais atteintes (`build/snap_targets_ai2.txt` moins `snap_r5`).
+- 2026-12-07 : types définis en double réunis (une définition par structure, voir « Structures » : `gam_object.h`,
+  `gam_engine_struct.h`, `ai.h`, `*_types.h` de CS, CAM, DNM, WP ; `GLD_tdstViewportAttributes`, `GEO_tdstColor`,
+  `tdstCheapCharacterList`) ; un seul nom pour g_stEngineStructure (`GAM_g_stEngineStructure`) et pour quelques
+  autres adresses à deux noms. Aucun changement de code machine (désassemblage de tous les objets comparé avant et
+  après). Suite : 1 879 identiques, 0 en échec, 265 non vérifiées ; captures inchangées (snap 645/2/18, snap_r2
+  74/3/3, snap_r3 19/0/3, snap_r4 361/3/12, snap_r5 134/0/2). Alias restants : `GAM_g_ulDetailsValue` (premier
+  champ de `GAM_g_stOptions`), `Mmg_`/`MMG_g_a_p_stBlockInfo…` et `GAM_g_stMicroList`/`GAM_g_p_stMicroInfo`
+  (interprétations différentes, non tranchées).

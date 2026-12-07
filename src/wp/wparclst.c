@@ -103,7 +103,6 @@ ubiS32 WPARCLST_fn_lChangeCapabilities(WP_tdstListOfArc *hList, WP_tdstGraphNode
  * Rangé dans ce fichier parce que ces fonctions appellent les WPARCLST_fn_… ci-dessus (le banc ne relie
  * pas entre eux deux fichiers d'un même dossier). ==== */
 
-extern WPG_tdstEngineStructure WPG_g_stEngineStructure;
 
 /* Mode d'allocation des graphes (GAM_eLoadingMode, supposé : mémoire du niveau) */
 #define WPG_C_eAllocModeLevel 2
@@ -332,7 +331,7 @@ WP_tdstGraph *WPG_fn_hBuildOrderedPathFromAtoB(WP_tdstGraph *hGraph, WP_tdstGrap
  * mise à jour, chaque graphe est comparé à la distance du premier (le dernier plus proche que lui gagne). */
 WP_tdstGraph *WPG_fn_hGetNearestGraph(MTH3D_tdstVector *p_stPosition)
 {
-    WPG_tdstListOfGraphs *hList = WPG_g_stEngineStructure.hListOfGraphs;
+    WPG_tdstListOfGraphs *hList = GAM_g_stEngineStructure.hListOfGraphs;
     WP_tdstGraph *hBest;
     MTH_tdxReal xFirstDist;
 
@@ -355,7 +354,7 @@ void WPG_fn_vReinitAllGraphs(void)
     WP_tdstWayArc *hArc;
 
     /* même parcours que WPG_fn_vReinitGraph (wpg.c), copié ici comme dans l'original */
-    for (hList = WPG_g_stEngineStructure.hListOfGraphs; hList != NULL; hList = hList->hNext) {
+    for (hList = GAM_g_stEngineStructure.hListOfGraphs; hList != NULL; hList = hList->hNext) {
         if (hList->hGraph == NULL)
             continue;
         for (hNode = hList->hGraph->hFirstElement; hNode != NULL; hNode = hNode->hNextBrother) {

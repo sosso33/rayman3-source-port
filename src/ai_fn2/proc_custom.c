@@ -31,7 +31,7 @@ tdstNodeInterpret *fn_p_stCollideReinitCommunicationProc(HIE_tdstSuperObject *hS
     ubiS16 i;
 
     fn_vGetUltraOperatorPerso((ubiU8)fn_ucGetProcedureUltraOperator(p_stNode[-1].lParam), hSO, &hPerso);
-    p_stCollSet = AI_M_hEngineObject(hPerso)->h_CollSet;
+    p_stCollSet = M_hEngineObject(hPerso)->h_CollSet;
     fn_vCollSetSetColliderType(p_stCollSet, 0);
     fn_vCollSetSetColliderPriority(p_stCollSet, 0);
     for (i = 0; i < AI_C_lNbColliderSlots; i++)
@@ -59,7 +59,7 @@ tdstNodeInterpret *fn_p_stCollideCommunicationProc(HIE_tdstSuperObject *hSO, tds
     ubiS16 wSlot = -1;
 
     fn_vGetUltraOperatorPerso((ubiU8)fn_ucGetProcedureUltraOperator(eProcId), hSO, &hPerso);
-    p_stCollSet = AI_M_hEngineObject(hPerso)->h_CollSet;
+    p_stCollSet = M_hEngineObject(hPerso)->h_CollSet;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     ucPriority = (ubiU8)stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -145,7 +145,7 @@ tdstNodeInterpret *fn_p_stCustomBitsProc(HIE_tdstSuperObject *hSO, tdstNodeInter
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
-    tdstStandardGame_ *p_stStdGame = AI_fn_p_vReadNow((void *const *)&AI_M_hEngineObject(hPerso)->h_StandardGame);
+    tdstStandardGame *p_stStdGame = AI_fn_p_vReadNow((void *const *)&M_hEngineObject(hPerso)->h_StandardGame);
     ubiS32 lBit;
     ubiU32 ulMask, ulBits, *p_ulBits;
     ubiU8 bValue;
@@ -184,7 +184,7 @@ tdstNodeInterpret *fn_p_stTurnProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterp
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     xAngle = AI_fn_xGetRealParam(&stParam);
-    p_stDynam = AI_M_hEngineObject(hPerso)->h_Dynam;
+    p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
     if (p_stDynam == NULL)
         return p_stNode;
     p_stDynamics = fn_p_stDynamGetDynamics(p_stDynam);
@@ -192,7 +192,7 @@ tdstNodeInterpret *fn_p_stTurnProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterp
         return p_stNode;
     if (eProcId == AI_C_eProcTurnPerSecond) {
         xAngle = xAngle * AI_C_xDegToRad;
-        xAngle = xAngle * (AI_C_xMilli * (MTH_tdxReal)LNK_g_stEngineStructure.ulFrameDuration);
+        xAngle = xAngle * (AI_C_xMilli * (MTH_tdxReal)GAM_g_stEngineStructure.ulUsefulDeltaTime);
         MEC_vTurnAroundZAxis(p_stDynamics, xAngle);
     } else if (eProcId == AI_C_eProcTurn) {
         MEC_vTurnAroundZAxis(p_stDynamics, xAngle * AI_C_xDegToRad);

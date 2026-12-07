@@ -6,7 +6,7 @@
 
 #define M_FuncId(p_stNode) ((p_stNode)[-1].lParam)
 #define M_SuperObjectOfPerso(lValue) \
-    fn_h_StandardGameGetSuperObject(((AI_tdstEngineObject *)(lValue))->h_StandardGame)
+    fn_h_StandardGameGetSuperObject(((tdstEngineObject *)(lValue))->h_StandardGame)
 
 /* Valeur de remplissage de la mémoire non initialisée (rangée telle quelle par l'original) */
 #define AI_C_ulUninitializedFill 0xCDCDCDCDu
@@ -46,13 +46,13 @@ tdstNodeInterpret *fn_p_stGameMaterialFunction(HIE_tdstSuperObject *hSO, tdstNod
     HIE_tdstSuperObject *hPerso;
     GMT_tdstGameMaterial *hMaterial = (GMT_tdstGameMaterial *)AI_C_ulUninitializedFill;
     GMT_tdstCollideMaterial *hCollideMaterial;
-    AI_tdstDNMReport *p_stReport;
-    AI_tdstBrain *p_stBrain;
+    DNM_tdstReport *p_stReport;
+    tdstBrain *p_stBrain;
     GMT_tdxMask uwIdentifier;
 
     fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(eFuncId), hSO, &hPerso);
     if (eFuncId == 290 || eFuncId == 291) {
-        p_stBrain = M_EngineObject(hPerso)->h_Brain;
+        p_stBrain = M_hEngineObject(hPerso)->h_Brain;
         if (p_stBrain == NULL)
             return p_stNode;
         hMaterial = p_stBrain->hLastCollidedGoThroughMaterial;
@@ -72,7 +72,7 @@ tdstNodeInterpret *fn_p_stGameMaterialFunction(HIE_tdstSuperObject *hSO, tdstNod
     if (eFuncId == 292) {
         p_stReport = fn_pstGetDNMReport(hPerso);
         if (p_stReport != NULL)
-            hMaterial = p_stReport->stGround.hCollidedMaterial;
+            hMaterial = p_stReport->m_stGround.hCollidedMaterial;
     }
     p_stParam->uParam.lValue = (ubiS32)hMaterial;
     p_stParam->eType = AI_C_eGetSetTypeGameMaterial;
@@ -85,7 +85,7 @@ tdstNodeInterpret *fn_p_stGameMaterialFunction(HIE_tdstSuperObject *hSO, tdstNod
 tdstNodeInterpret *fn_p_stMiscFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                        tdstGetSetParam *p_stParam)
 {
-    AI_tdstEngineObject *p_stModel;
+    tdstEngineObject *p_stModel;
     HIE_tdstSuperObject *hAlways;
     MAT_tdstTransformation stMatrix;
     ubiS32 lModelType;
@@ -95,7 +95,7 @@ tdstNodeInterpret *fn_p_stMiscFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpr
         fn_vSetInteger(p_stParam, (ubiU32)fn_lGetSubMapNumber() >> 16);
         return p_stNode;
     case 80:
-        fn_vSetInteger(p_stParam, LNK_g_stEngineStructure.ucUnknown1b38);
+        fn_vSetInteger(p_stParam, GAM_g_stEngineStructure.ucWorldMapFlag);
         return p_stNode;
     case 79:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
@@ -109,10 +109,10 @@ tdstNodeInterpret *fn_p_stMiscFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     case 78:
         hAlways = NULL;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-        p_stModel = (AI_tdstEngineObject *)p_stParam->uParam.lValue;
+        p_stModel = (tdstEngineObject *)p_stParam->uParam.lValue;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
         if (p_stModel != NULL && fn_ucIsAnAlwaysModel(p_stModel)) {
-            lModelType = p_stModel->h_StandardGame->lModelType;
+            lModelType = p_stModel->h_StandardGame->otObjectModelType;
             MAT_fn_vSetIdentity(&stMatrix);
             if (stMatrix.eType == 1)
                 stMatrix.eType = 2;
@@ -251,7 +251,7 @@ tdstNodeInterpret *fn_p_stListFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpr
 tdstNodeInterpret *fn_p_stTimeFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                        tdstGetSetParam *p_stParam)
 {
-    ubiU32 ulTime = LNK_g_stEngineStructure.ulCurrentTime;
+    ubiU32 ulTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
     ubiU32 ulStart;
 
     if (M_FuncId(p_stNode) == 67) {

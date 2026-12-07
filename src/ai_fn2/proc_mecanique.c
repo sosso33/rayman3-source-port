@@ -29,47 +29,15 @@
 #define AI_C_eProcResetDNMReport 260
 #define AI_C_eProcMechanicListAddVector 307
 
-/* Mécanique (DNM_stDynamics) : vue partielle d'après les procédures */
-typedef struct AI_tdstDynamics_ {
-    ubiU8 aUnknown00[0x04];
-    void *p_stIdCard;                         /* +0x004 carte d'identité de la mécanique */
-    ubiU32 ulFlags;                           /* +0x008 */
-    ubiU32 ulEndFlags;                        /* +0x00c seconds drapeaux (supposé) */
-    ubiU8 aUnknown10[0x24 - 0x10];
-    MTH3D_tdstVector stSpeedA;                /* +0x024 vitesse (procédures 194..205, 227..231) */
-    MTH3D_tdstVector stSpeedB;                /* +0x030 (206..217) */
-    ubiU8 aUnknown3c[0x48 - 0x3c];
-    MTH3D_tdstVector stVector48;              /* +0x048 (procédure 319) */
-    ubiU8 aUnknown54[0x100 - 0x54];
-    MTH3D_tdstVector stVector100;             /* +0x100 (recopié en +0x1a0 par l'option 273) */
-    ubiU8 aUnknown10c[0x14c - 0x10c];
-    MTH3D_tdstVector stVector14c;             /* +0x14c (procédure 298) */
-    ubiU8 aUnknown158[0x160 - 0x158];
-    MTH3D_tdstVector stVector160;             /* +0x160 (procédure 320) */
-    ubiU8 aUnknown16c[0x170 - 0x16c];
-    MTH3D_tdstVector stVector170;             /* +0x170 (procédure 302 : composantes positives) */
-    MTH3D_tdstVector stVector17c;             /* +0x17c (procédure 307 : ajout d'un vecteur) */
-    MTH3D_tdstVector stSpeedC;                /* +0x188 (220..225, 226) */
-    MTH3D_tdstVector stSpeedD;                /* +0x194 (308..312) */
-    MTH3D_tdstVector stVector1a0;             /* +0x1a0 */
-} AI_tdstDynamics_;
-R3_CHECK_OFFSET(AI_tdstDynamics_, stSpeedA, 0x24);
-R3_CHECK_OFFSET(AI_tdstDynamics_, stVector160, 0x160);
-R3_CHECK_OFFSET(AI_tdstDynamics_, stSpeedC, 0x188);
-R3_CHECK_OFFSET(AI_tdstDynamics_, stSpeedD, 0x194);
-R3_CHECK_OFFSET(AI_tdstDynamics_, stVector100, 0x100);
-R3_CHECK_OFFSET(AI_tdstDynamics_, stVector14c, 0x14c);
-R3_CHECK_OFFSET(AI_tdstDynamics_, stVector170, 0x170);
-R3_CHECK_OFFSET(AI_tdstDynamics_, stVector1a0, 0x1a0);
 
 /* Mécanique du personnage, NULL s'il n'en a pas */
-static AI_tdstDynamics_ *fn_p_stGetPersoDynamics(HIE_tdstSuperObject *hPerso)
+static DNM_stDynamics *fn_p_stGetPersoDynamics(HIE_tdstSuperObject *hPerso)
 {
-    void *p_stDynam = AI_M_hEngineObject(hPerso)->h_Dynam;
+    void *p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
 
     if (p_stDynam == NULL)
         return NULL;
-    return (AI_tdstDynamics_ *)fn_p_stDynamGetDynamics(p_stDynam);
+    return fn_p_stDynamGetDynamics(p_stDynam);
 }
 
 /* 0x5e740 — zones ZDR actives (argument non nul) ou non */
@@ -98,13 +66,13 @@ tdstNodeInterpret *fn_p_stSetComputationFrequency(HIE_tdstSuperObject *hSO, tdst
     ucFrequency = (ubiU8)stParam.uParam.lValue;
     switch (eProcId) {
     case AI_C_eProcBrainFrequency:
-        fn_v3dDataSetBrainComputationFrequency(AI_M_hEngineObject(hPerso)->h_3dData, ucFrequency);
+        fn_v3dDataSetBrainComputationFrequency(M_hEngineObject(hPerso)->h_3dData, ucFrequency);
         break;
     case AI_C_eProcCollFrequency:
-        fn_vCollSetSetCollComputeFrequency(AI_M_hEngineObject(hPerso)->h_CollSet, ucFrequency);
+        fn_vCollSetSetCollComputeFrequency(M_hEngineObject(hPerso)->h_CollSet, ucFrequency);
         break;
     case AI_C_eProcLightFrequency:
-        fn_v3dDataSetLightComputationFrequency(AI_M_hEngineObject(hPerso)->h_3dData, ucFrequency);
+        fn_v3dDataSetLightComputationFrequency(M_hEngineObject(hPerso)->h_3dData, ucFrequency);
         break;
     default:
         fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmProcedureNotFound2, NULL);
@@ -119,7 +87,7 @@ tdstNodeInterpret *fn_p_stSetCollSetCollisionFlag(HIE_tdstSuperObject *hSO, tdst
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
-    void *p_stCollSet = AI_fn_p_vReadNow(&AI_M_hEngineObject(hPerso)->h_CollSet);   /* lu avant le test */
+    void *p_stCollSet = AI_fn_p_vReadNow((void *const *)&M_hEngineObject(hPerso)->h_CollSet);   /* lu avant le test */
     ubiU8 ucValue;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -158,7 +126,7 @@ tdstNodeInterpret *fn_p_stSetPrivilegeActivationZDx(HIE_tdstSuperObject *hSO, td
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
-    void *p_stCollSet = AI_fn_p_vReadNow(&AI_M_hEngineObject(hPerso)->h_CollSet);   /* lu avant le test */
+    void *p_stCollSet = AI_fn_p_vReadNow((void *const *)&M_hEngineObject(hPerso)->h_CollSet);   /* lu avant le test */
     ubiU32 ulCase;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -178,14 +146,14 @@ tdstNodeInterpret *fn_p_stShadow(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
-    tdstStandardGame_ *p_stStdGame;
-    tdst3dData_ *p_st3dData;
+    tdstStandardGame *p_stStdGame;
+    tdst3dData *p_st3dData;
     ubiU32 ulCustomBits;
 
     switch (eProcId) {
     case AI_C_eProcShadowCustomBit:
         /* « custom bits » lus avant l'évaluation */
-        p_stStdGame = AI_M_hEngineObject(hPerso)->h_StandardGame;
+        p_stStdGame = M_hEngineObject(hPerso)->h_StandardGame;
         ulCustomBits = p_stStdGame->ulCustomBits;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         if (stParam.uParam.lValue != 0)
@@ -195,15 +163,15 @@ tdstNodeInterpret *fn_p_stShadow(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_
         break;
     case AI_C_eProcShadowHeight:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        AI_M_hEngineObject(hPerso)->h_3dData->xSHWHeight = stParam.uParam.xValue;
+        M_hEngineObject(hPerso)->h_3dData->xSHWHeight = stParam.uParam.xValue;
         break;
     case AI_C_eProcShadowDeformation:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        p_st3dData = AI_M_hEngineObject(hPerso)->h_3dData;
+        p_st3dData = M_hEngineObject(hPerso)->h_3dData;
         R3_CopyWord(&p_st3dData->stSHWDeformationVector.xX, &stParam.uParam.stVector.xX);
-        p_st3dData = AI_M_hEngineObject(hPerso)->h_3dData;
+        p_st3dData = M_hEngineObject(hPerso)->h_3dData;
         R3_CopyWord(&p_st3dData->stSHWDeformationVector.xY, &stParam.uParam.stVector.xY);
-        p_st3dData = AI_M_hEngineObject(hPerso)->h_3dData;
+        p_st3dData = M_hEngineObject(hPerso)->h_3dData;
         R3_CopyWord(&p_st3dData->stSHWDeformationVector.xZ, &stParam.uParam.stVector.xZ);
         break;
     }
@@ -226,7 +194,7 @@ tdstNodeInterpret *fn_p_SetMechanic3Real(HIE_tdstSuperObject *hSO, tdstNodeInter
 {
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
-    AI_tdstDynamics_ *p_stDynamics = fn_p_stGetPersoDynamics(AI_fn_hGetProcedurePerso(hSO, eProcId));
+    DNM_stDynamics *p_stDynamics = fn_p_stGetPersoDynamics(AI_fn_hGetProcedurePerso(hSO, eProcId));
     MTH_tdxReal xA, xB;
 
     if (p_stDynamics == NULL)
@@ -237,14 +205,14 @@ tdstNodeInterpret *fn_p_SetMechanic3Real(HIE_tdstSuperObject *hSO, tdstNodeInter
     xB = stParam.uParam.xValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     if (eProcId == AI_C_eProcMechanic3RealA) {
-        p_stDynamics->stVector48.xX = xA;
-        p_stDynamics->stVector48.xY = xB;
-        p_stDynamics->stVector48.xZ = stParam.uParam.xValue;
+        p_stDynamics->m_stScale.xX = xA;
+        p_stDynamics->m_stScale.xY = xB;
+        p_stDynamics->m_stScale.xZ = stParam.uParam.xValue;
         p_stDynamics->ulEndFlags |= AI_C_ulDynamicsFlag3RealA;
     } else if (eProcId == AI_C_eProcMechanic3RealB) {
-        p_stDynamics->stVector160.xX = xA;
-        p_stDynamics->stVector160.xY = xB;
-        p_stDynamics->stVector160.xZ = stParam.uParam.xValue;
+        p_stDynamics->m_xSlideFactorX = xA;
+        p_stDynamics->m_xSlideFactorY = xB;
+        p_stDynamics->m_xSlideFactorZ = stParam.uParam.xValue;
     }
     return p_stNode;
 }
@@ -257,7 +225,7 @@ tdstNodeInterpret *fn_p_stResetLastCollisionActor(HIE_tdstSuperObject *hSO, tdst
     ubiU32 *p_ulReport;
 
     if (eProcId == AI_C_eProcResetLastCollided) {
-        if (AI_M_hEngineObject(hPerso)->h_StandardGame != NULL)
+        if (M_hEngineObject(hPerso)->h_StandardGame != NULL)
             fn_vSuperObjectSetLastCollidedCharacter(hPerso, NULL);
     } else if (eProcId == AI_C_eProcResetDNMReport) {
         p_ulReport = (ubiU32 *)fn_pstGetDNMReport(hPerso);
@@ -273,31 +241,31 @@ tdstNodeInterpret *fn_p_SetMechanicListParameter(HIE_tdstSuperObject *hSO, tdstN
 {
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
-    tdstList_ *p_stList;
+    tdstList *p_stList;
     ubiU32 i, ulNb;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stList = (tdstList_ *)stParam.uParam.lValue;
+    p_stList = (tdstList *)stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     if (eProcId != AI_C_eProcMechanicListAddVector)
         return p_stNode;
     ulNb = p_stList->ucNbElements;
     for (i = 0; i < ulNb; i++) {
         HIE_tdstSuperObject *hPerso = fn_p_stGetPersoInList(p_stList, (ubiU8)i);
-        void *p_stDynam = AI_M_hEngineObject(hPerso)->h_Dynam;
+        void *p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
         void *p_stTest = fn_p_stDynamGetDynamics(p_stDynam);
-        AI_tdstDynamics_ *p_stDynamics;
+        DNM_stDynamics *p_stDynamics;
         MTH3D_tdstVector stSum;
 
         if (p_stDynam == NULL || p_stTest == NULL)
             return p_stNode;
-        p_stDynamics = (AI_tdstDynamics_ *)fn_p_stDynamGetDynamics(p_stDynam);
-        stSum.xX = p_stDynamics->stVector17c.xX + stParam.uParam.stVector.xX;
-        stSum.xY = p_stDynamics->stVector17c.xY + stParam.uParam.stVector.xY;
-        stSum.xZ = p_stDynamics->stVector17c.xZ + stParam.uParam.stVector.xZ;
-        R3_CopyWord(&p_stDynamics->stVector17c.xX, &stSum.xX);
-        R3_CopyWord(&p_stDynamics->stVector17c.xY, &stSum.xY);
-        R3_CopyWord(&p_stDynamics->stVector17c.xZ, &stSum.xZ);
+        p_stDynamics = fn_p_stDynamGetDynamics(p_stDynam);
+        stSum.xX = p_stDynamics->m_stStreamSpeed.xX + stParam.uParam.stVector.xX;
+        stSum.xY = p_stDynamics->m_stStreamSpeed.xY + stParam.uParam.stVector.xY;
+        stSum.xZ = p_stDynamics->m_stStreamSpeed.xZ + stParam.uParam.stVector.xZ;
+        R3_CopyWord(&p_stDynamics->m_stStreamSpeed.xX, &stSum.xX);
+        R3_CopyWord(&p_stDynamics->m_stStreamSpeed.xY, &stSum.xY);
+        R3_CopyWord(&p_stDynamics->m_stStreamSpeed.xZ, &stSum.xZ);
     }
     return p_stNode;
 }
@@ -308,7 +276,7 @@ typedef struct AI_tdstSpeedProc_ {
     ubiU8 bValid;
     ubiU8 ucNbValues;
     ubiU8 ucFirst;                            /* 0 : x, 1 : y, 2 : z */
-    ubiU16 uwOffset;                          /* vecteur visé dans AI_tdstDynamics_ */
+    ubiU16 uwOffset;                          /* vecteur visé dans DNM_stDynamics */
     ubiU32 ulClear;
     ubiU32 ulSet;
 } AI_tdstSpeedProc_;
@@ -318,7 +286,8 @@ typedef struct AI_tdstSpeedProc_ {
 #define AI_C_eProcSpeedEndFlag 326            /* efface le drapeau 0x400000 des seconds drapeaux */
 #define AI_C_ulDynamicsEndFlagSpeed 0x400000u
 
-#define M_SPEED(nb, first, field, clear, set) {1, nb, first, (ubiU16)__builtin_offsetof(AI_tdstDynamics_, field), clear, set}
+#define M_SPEED(nb, first, field, clear, set) \
+    {1, nb, first, (ubiU16)__builtin_offsetof(DNM_stDynamics, field), clear, set}
 /* série de cinq : x, y, z, x et y, x y et z */
 #define M_SPEED5(first, field, clear, set, x, y, z) \
     [first - AI_C_eProcSpeedRealFirst] = M_SPEED(1, 0, field, clear, (set) | (x)), \
@@ -328,20 +297,20 @@ typedef struct AI_tdstSpeedProc_ {
     [first + 4 - AI_C_eProcSpeedRealFirst] = M_SPEED(3, 0, field, clear, (set) | (x) | (y) | (z))
 
 static const AI_tdstSpeedProc_ AI_a_stSpeedRealProcs[AI_C_lSpeedRealNbProcs] = {
-    M_SPEED5(195, stSpeedA, 0x4000u, 0, 0x20000u, 0x40000u, 0x80000u),
-    M_SPEED5(201, stSpeedA, 0, 0x4000u, 0x20000u, 0x40000u, 0x80000u),
-    M_SPEED5(207, stSpeedB, 0x8000u, 0, 0x100000u, 0x200000u, 0x400000u),
-    M_SPEED5(213, stSpeedB, 0, 0x8000u, 0x100000u, 0x200000u, 0x400000u),
-    M_SPEED5(221, stSpeedC, 0x10000u, 0, 0x800000u, 0x1000000u, 0x2000000u),
-    M_SPEED5(227, stSpeedA, 0, 0x10000u, 0x800000u, 0x1000000u, 0x2000000u),   /* (sic : vecteur +0x24) */
-    [309 - AI_C_eProcSpeedRealFirst] = M_SPEED(1, 0, stSpeedD, 0, 0x4000000u),
-    [310 - AI_C_eProcSpeedRealFirst] = M_SPEED(1, 1, stSpeedD, 0, 0x8000000u),
-    [311 - AI_C_eProcSpeedRealFirst] = M_SPEED(1, 2, stSpeedD, 0, 0x10000000u),
-    [312 - AI_C_eProcSpeedRealFirst] = M_SPEED(3, 0, stSpeedD, 0, 0x1c000000u),
-    [313 - AI_C_eProcSpeedRealFirst] = M_SPEED(0, 0, stSpeedD, 0x4000000u, 0),
-    [314 - AI_C_eProcSpeedRealFirst] = M_SPEED(0, 0, stSpeedD, 0x8000000u, 0),
-    [315 - AI_C_eProcSpeedRealFirst] = M_SPEED(0, 0, stSpeedD, 0x10000000u, 0),
-    [316 - AI_C_eProcSpeedRealFirst] = M_SPEED(0, 0, stSpeedD, 0x1c000000u, 0),
+    M_SPEED5(195, m_stImposeSpeed, 0x4000u, 0, 0x20000u, 0x40000u, 0x80000u),
+    M_SPEED5(201, m_stImposeSpeed, 0, 0x4000u, 0x20000u, 0x40000u, 0x80000u),
+    M_SPEED5(207, m_stProposeSpeed, 0x8000u, 0, 0x100000u, 0x200000u, 0x400000u),
+    M_SPEED5(213, m_stProposeSpeed, 0, 0x8000u, 0x100000u, 0x200000u, 0x400000u),
+    M_SPEED5(221, m_stAddSpeed, 0x10000u, 0, 0x800000u, 0x1000000u, 0x2000000u),
+    M_SPEED5(227, m_stImposeSpeed, 0, 0x10000u, 0x800000u, 0x1000000u, 0x2000000u),   /* (sic : vecteur +0x24) */
+    [309 - AI_C_eProcSpeedRealFirst] = M_SPEED(1, 0, m_stLimit, 0, 0x4000000u),
+    [310 - AI_C_eProcSpeedRealFirst] = M_SPEED(1, 1, m_stLimit, 0, 0x8000000u),
+    [311 - AI_C_eProcSpeedRealFirst] = M_SPEED(1, 2, m_stLimit, 0, 0x10000000u),
+    [312 - AI_C_eProcSpeedRealFirst] = M_SPEED(3, 0, m_stLimit, 0, 0x1c000000u),
+    [313 - AI_C_eProcSpeedRealFirst] = M_SPEED(0, 0, m_stLimit, 0x4000000u, 0),
+    [314 - AI_C_eProcSpeedRealFirst] = M_SPEED(0, 0, m_stLimit, 0x8000000u, 0),
+    [315 - AI_C_eProcSpeedRealFirst] = M_SPEED(0, 0, m_stLimit, 0x10000000u, 0),
+    [316 - AI_C_eProcSpeedRealFirst] = M_SPEED(0, 0, m_stLimit, 0x1c000000u, 0),
 };
 
 /* Procédures de vitesse par vecteur (194, 200, 206, 212, 220, 226, 308) */
@@ -349,13 +318,13 @@ static const struct {
     ubiS32 eProcId;
     AI_tdstSpeedProc_ stProc;
 } AI_a_stSpeedVectorProcs[] = {
-    {194, M_SPEED(3, 0, stSpeedA, 0x4000u, 0xe0000u)},
-    {200, M_SPEED(3, 0, stSpeedA, 0, 0x4000u | 0xe0000u)},
-    {206, M_SPEED(3, 0, stSpeedB, 0x8000u, 0x700000u)},
-    {212, M_SPEED(3, 0, stSpeedB, 0, 0x8000u | 0x700000u)},
-    {220, M_SPEED(3, 0, stSpeedC, 0x10000u, 0x3800000u)},
-    {226, M_SPEED(3, 0, stSpeedC, 0, 0x10000u | 0x3800000u)},
-    {308, M_SPEED(3, 0, stSpeedD, 0, 0x1c000000u)},
+    {194, M_SPEED(3, 0, m_stImposeSpeed, 0x4000u, 0xe0000u)},
+    {200, M_SPEED(3, 0, m_stImposeSpeed, 0, 0x4000u | 0xe0000u)},
+    {206, M_SPEED(3, 0, m_stProposeSpeed, 0x8000u, 0x700000u)},
+    {212, M_SPEED(3, 0, m_stProposeSpeed, 0, 0x8000u | 0x700000u)},
+    {220, M_SPEED(3, 0, m_stAddSpeed, 0x10000u, 0x3800000u)},
+    {226, M_SPEED(3, 0, m_stAddSpeed, 0, 0x10000u | 0x3800000u)},
+    {308, M_SPEED(3, 0, m_stLimit, 0, 0x1c000000u)},
 };
 
 /* 0x5fa10 — vitesses de la mécanique : un à trois réels rangés dans un vecteur, drapeaux associés ;
@@ -364,7 +333,7 @@ tdstNodeInterpret *fn_p_SetMechanicSpeedReal(HIE_tdstSuperObject *hSO, tdstNodeI
 {
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
-    AI_tdstDynamics_ *p_stDynamics = fn_p_stGetPersoDynamics(AI_fn_hGetProcedurePerso(hSO, eProcId));
+    DNM_stDynamics *p_stDynamics = fn_p_stGetPersoDynamics(AI_fn_hGetProcedurePerso(hSO, eProcId));
     const AI_tdstSpeedProc_ *p_stProc;
     MTH_tdxReal a_xValues[3], *p_xDest;
     ubiU32 ulCase = (ubiU32)(eProcId - AI_C_eProcSpeedRealFirst);
@@ -396,7 +365,7 @@ tdstNodeInterpret *fn_p_SetMechanicSpeedVector(HIE_tdstSuperObject *hSO, tdstNod
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
-    AI_tdstDynamics_ *p_stDynamics;
+    DNM_stDynamics *p_stDynamics;
     MTH3D_tdstVector *p_stDest;
     ubiU32 i;
 
@@ -429,9 +398,9 @@ tdstNodeInterpret *fn_p_SetMechanicSpeedVector(HIE_tdstSuperObject *hSO, tdstNod
 #define AI_C_lIdCardTypePlatform 1            /* type de carte d'identité de la mécanique : plate-forme (supposé) */
 
 /* La mécanique a-t-elle une carte d'identité de type plate-forme ? */
-static ubiU8 fn_bIsPlatformMechanics(AI_tdstDynamics_ *p_stDynamics)
+static ubiU8 fn_bIsPlatformMechanics(DNM_stDynamics *p_stDynamics)
 {
-    void *p_stIdCard = p_stDynamics->p_stIdCard;
+    void *p_stIdCard = p_stDynamics->m_pCurrentIdCard;
 
     return p_stIdCard != NULL && DNM_fn_eIdentityCardGetType(p_stIdCard) == AI_C_lIdCardTypePlatform;
 }
@@ -443,9 +412,9 @@ tdstNodeInterpret *fn_p_HierFatherLink(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
-    AI_tdstDynamics_ *p_stDynamics = fn_p_stGetPersoDynamics(hPerso);
+    DNM_stDynamics *p_stDynamics = fn_p_stGetPersoDynamics(hPerso);
     HIE_tdstSuperObject *hFather, *hChild;
-    tdstList_ *p_stList;
+    tdstList *p_stList;
 
     switch (eProcId) {
     case AI_C_eProcFatherLink:
@@ -470,7 +439,7 @@ tdstNodeInterpret *fn_p_HierFatherLink(HIE_tdstSuperObject *hSO, tdstNodeInterpr
         break;
     case AI_C_eProcListChildActors:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        p_stList = (tdstList_ *)stParam.uParam.lValue;
+        p_stList = (tdstList *)stParam.uParam.lValue;
         p_stList->ucNbElements = 0;
         if (p_stList->ucMaxElements == 0)
             break;
@@ -492,7 +461,7 @@ tdstNodeInterpret *fn_p_PlatformLink(HIE_tdstSuperObject *hSO, tdstNodeInterpret
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
-    AI_tdstDynamics_ *p_stDynamics = fn_p_stGetPersoDynamics(hPerso);
+    DNM_stDynamics *p_stDynamics = fn_p_stGetPersoDynamics(hPerso);
 
     if (p_stDynamics == NULL)
         return p_stNode;
@@ -572,7 +541,7 @@ tdstNodeInterpret *fn_p_SetMechanicVectorParameter(HIE_tdstSuperObject *hSO, tds
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
-    AI_tdstDynamics_ *p_stDynamics;
+    DNM_stDynamics *p_stDynamics;
     MTH3D_tdstVector stValue;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -581,29 +550,29 @@ tdstNodeInterpret *fn_p_SetMechanicVectorParameter(HIE_tdstSuperObject *hSO, tds
         return p_stNode;
     switch (eProcId) {
     case AI_C_eProcMechVectorPositive:
-        stValue = p_stDynamics->stVector170;
+        stValue = p_stDynamics->m_stMaxSpeed;
         if (stParam.uParam.stVector.xX > 0.0f)
             stValue.xX = stParam.uParam.stVector.xX;
         if (stParam.uParam.stVector.xY > 0.0f)
             stValue.xY = stParam.uParam.stVector.xY;
         if (stParam.uParam.stVector.xZ > 0.0f)
             stValue.xZ = stParam.uParam.stVector.xZ;
-        R3_CopyWord(&p_stDynamics->stVector170.xX, &stValue.xX);
-        R3_CopyWord(&p_stDynamics->stVector170.xY, &stValue.xY);
-        R3_CopyWord(&p_stDynamics->stVector170.xZ, &stValue.xZ);
+        R3_CopyWord(&p_stDynamics->m_stMaxSpeed.xX, &stValue.xX);
+        R3_CopyWord(&p_stDynamics->m_stMaxSpeed.xY, &stValue.xY);
+        R3_CopyWord(&p_stDynamics->m_stMaxSpeed.xZ, &stValue.xZ);
         break;
     case AI_C_eProcMechVectorSet:
-        R3_CopyWord(&p_stDynamics->stVector17c.xX, &stParam.uParam.stVector.xX);
-        R3_CopyWord(&p_stDynamics->stVector17c.xY, &stParam.uParam.stVector.xY);
-        R3_CopyWord(&p_stDynamics->stVector17c.xZ, &stParam.uParam.stVector.xZ);
+        R3_CopyWord(&p_stDynamics->m_stStreamSpeed.xX, &stParam.uParam.stVector.xX);
+        R3_CopyWord(&p_stDynamics->m_stStreamSpeed.xY, &stParam.uParam.stVector.xY);
+        R3_CopyWord(&p_stDynamics->m_stStreamSpeed.xZ, &stParam.uParam.stVector.xZ);
         break;
     case AI_C_eProcMechVectorAdd:
-        stValue.xX = p_stDynamics->stVector17c.xX + stParam.uParam.stVector.xX;
-        stValue.xY = p_stDynamics->stVector17c.xY + stParam.uParam.stVector.xY;
-        stValue.xZ = p_stDynamics->stVector17c.xZ + stParam.uParam.stVector.xZ;
-        R3_CopyWord(&p_stDynamics->stVector17c.xX, &stValue.xX);
-        R3_CopyWord(&p_stDynamics->stVector17c.xY, &stValue.xY);
-        R3_CopyWord(&p_stDynamics->stVector17c.xZ, &stValue.xZ);
+        stValue.xX = p_stDynamics->m_stStreamSpeed.xX + stParam.uParam.stVector.xX;
+        stValue.xY = p_stDynamics->m_stStreamSpeed.xY + stParam.uParam.stVector.xY;
+        stValue.xZ = p_stDynamics->m_stStreamSpeed.xZ + stParam.uParam.stVector.xZ;
+        R3_CopyWord(&p_stDynamics->m_stStreamSpeed.xX, &stValue.xX);
+        R3_CopyWord(&p_stDynamics->m_stStreamSpeed.xY, &stValue.xY);
+        R3_CopyWord(&p_stDynamics->m_stStreamSpeed.xZ, &stValue.xZ);
         break;
     }
     return p_stNode;
@@ -615,7 +584,7 @@ tdstNodeInterpret *fn_p_SetMechanic3RealParameter(HIE_tdstSuperObject *hSO, tdst
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
-    AI_tdstDynamics_ *p_stDynamics;
+    DNM_stDynamics *p_stDynamics;
     MTH_tdxReal xA, xB;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -627,9 +596,9 @@ tdstNodeInterpret *fn_p_SetMechanic3RealParameter(HIE_tdstSuperObject *hSO, tdst
     if (p_stDynamics == NULL)
         return p_stNode;
     if (eProcId == AI_C_eProcMech3RealParam) {
-        p_stDynamics->stVector14c.xX = xA;
-        p_stDynamics->stVector14c.xY = xB;
-        p_stDynamics->stVector14c.xZ = stParam.uParam.xValue;
+        p_stDynamics->m_xInertiaX = xA;
+        p_stDynamics->m_xInertiaY = xB;
+        p_stDynamics->m_xInertiaZ = stParam.uParam.xValue;
     }
     return p_stNode;
 }
@@ -643,7 +612,7 @@ tdstNodeInterpret *fn_p_stChangeLigthIntensity(HIE_tdstSuperObject *hSO, tdstNod
     MTH_tdxReal xR, xG, xB;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stMSLight = ((tdstEngineObject_ *)stParam.uParam.hSuperObject)->h_MSLight;
+    p_stMSLight = ((tdstEngineObject *)stParam.uParam.hSuperObject)->h_MSLight;
     if (p_stMSLight == NULL || eProcId != AI_C_eProcLightIntensity)
         return p_stNode;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -675,7 +644,7 @@ tdstNodeInterpret *fn_p_SetMechanicOption(HIE_tdstSuperObject *hSO, tdstNodeInte
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
-    AI_tdstDynamics_ *p_stDynamics;
+    DNM_stDynamics *p_stDynamics;
     ubiU32 ulCase = (ubiU32)(eProcId - AI_C_eProcMechOptionFirst);
     ubiU32 *p_ulFlags;
 
@@ -689,9 +658,12 @@ tdstNodeInterpret *fn_p_SetMechanicOption(HIE_tdstSuperObject *hSO, tdstNodeInte
     else
         *p_ulFlags &= ~AI_a_stMechanicOptions[ulCase].ulBit;
     if (eProcId == AI_C_eProcMechOptionCopy && stParam.uParam.lValue != 0) {
-        R3_CopyWord(&p_stDynamics->stVector1a0.xX, &p_stDynamics->stVector100.xX);
-        R3_CopyWord(&p_stDynamics->stVector1a0.xY, &p_stDynamics->stVector100.xY);
-        R3_CopyWord(&p_stDynamics->stVector1a0.xZ, &p_stDynamics->stVector100.xZ);
+        R3_CopyWord(&p_stDynamics->m_stCollisionTranslation.xX,
+                    &p_stDynamics->m_stCurrentMatrix.stTransformMatrix.stCol_3.xX);
+        R3_CopyWord(&p_stDynamics->m_stCollisionTranslation.xY,
+                    &p_stDynamics->m_stCurrentMatrix.stTransformMatrix.stCol_3.xY);
+        R3_CopyWord(&p_stDynamics->m_stCollisionTranslation.xZ,
+                    &p_stDynamics->m_stCurrentMatrix.stTransformMatrix.stCol_3.xZ);
     }
     return p_stNode;
 }

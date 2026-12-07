@@ -3,4 +3,3 @@ LNK_g_stDefaultCutPoint	0x18313c	12	MTH3D_tdstVector : point de coupure rendu ho
 LNK_g_a_lInitParams	0x183130	12	int[3] : trois derniers arguments de LNK_fn_p_Init (rôle inconnu)
 LNK_g_xAgo	0x171e00	4	float : second argument de LNK_fn_p_SetAgo
 LNK_g_lAgo	0x171e04	4	int : premier argument de LNK_fn_p_SetAgo (>= 0)
-LNK_g_stEngineStructure	0x275558	112	LNK_tdstEngineStructure : structure moteur (g_stEngineStructure ; vue partielle : temps courant supposé à +0x6c)

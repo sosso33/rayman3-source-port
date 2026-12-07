@@ -8,8 +8,6 @@
 #include "../platform/r3_base.h"
 #include "../gam/gam.h"
 
-typedef struct tdstStandardGame_ tdstStandardGame_;
-
 /* Sons d'un acteur de cinématique : quatre canaux (supposés : voix, bruitage, ambiance, musique) */
 #define CINE_C_lNbSoundChannels 4
 
@@ -54,7 +52,7 @@ void CINE_CheckEndCineActor(CINE_tdstCineActor_ *p_stActor);
 
 /* Fonctions d'autres modules pas encore recompilées */
 ubiS32 SND_fn_vSetPan(ubiS32 lPan);   /* ne renvoie rien : r3 laissé par la fonction */
-HIE_tdstSuperObject *fn_h_StandardGameGetSuperObject(tdstStandardGame_ *p_stStandardGame);
+HIE_tdstSuperObject *fn_h_StandardGameGetSuperObject(tdstStandardGame *p_stStandardGame);
 ubiS32 SND_fn_s32SendRequestSound(ubiS32 lObject, ubiS32 lVoice, ubiS32 lType, ubiS32 uEvent, ubiS32 lPriority,
                                   void (*p_fnCallback)(ubiS32));
 

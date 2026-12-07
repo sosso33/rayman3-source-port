@@ -8,19 +8,6 @@
 #define C_ulDynEndFlag_NoTeleportMatrices 0x00000080u /* matrices de la dynamique non suivies (supposé) */
 #define C_ulDynEndFlag_HasComplexBlock 0x00000004u    /* bloc complexe présent (matrices +0x280 et +0x2d4) */
 
-/* Vue des matrices de la dynamique (DNM_stDynamics) */
-typedef struct tdstDynamicsMatrices {
-    ubiU8 aUnknown000[0x0c];
-    ubiU32 ulEndFlags;                        /* +0x00c */
-    ubiU8 aUnknown010[0x78 - 0x10];
-    MAT_tdstTransformation stPreviousMatrix;  /* +0x078 */
-    MAT_tdstTransformation stCurrentMatrix;   /* +0x0cc */
-    ubiU8 aUnknown120[0x280 - 0x120];
-    MAT_tdstTransformation stComplexMatrix1;  /* +0x280 (bloc complexe) */
-    MAT_tdstTransformation stComplexMatrix2;  /* +0x2d4 */
-} tdstDynamicsMatrices;
-R3_CHECK_OFFSET(tdstDynamicsMatrices, stCurrentMatrix, 0xcc);
-R3_CHECK_OFFSET(tdstDynamicsMatrices, stComplexMatrix2, 0x2d4);
 
 extern ubiS32 HIE_g_lGlobalMatrixFrameCounter;
 
@@ -69,16 +56,16 @@ static void fn_vRotateMatrix(MAT_tdstTransformation *p_stMatrix, MAT_tdstTransfo
 /* 0x1b6a00 — déplace les matrices de la dynamique (sauf si elle ne les suit pas) */
 void fn_v_TranslateMechanicsImmediateTeleportation(void *p_stDynamics, MTH3D_tdstVector *p_stDelta)
 {
-    tdstDynamicsMatrices *p_stDyn = (tdstDynamicsMatrices *)p_stDynamics;
+    DNM_stDynamics *p_stDyn = p_stDynamics;
 
     if (p_stDyn->ulEndFlags & C_ulDynEndFlag_NoTeleportMatrices)
         return;
-    fn_vTranslateMatrix(&p_stDyn->stCurrentMatrix, p_stDelta);
-    fn_vTranslateMatrix(&p_stDyn->stPreviousMatrix, p_stDelta);
+    fn_vTranslateMatrix(&p_stDyn->m_stCurrentMatrix, p_stDelta);
+    fn_vTranslateMatrix(&p_stDyn->m_stPreviousMatrix, p_stDelta);
     if (!(p_stDyn->ulEndFlags & C_ulDynEndFlag_HasComplexBlock))
         return;
-    fn_vTranslateMatrix(&p_stDyn->stComplexMatrix1, p_stDelta);
-    fn_vTranslateMatrix(&p_stDyn->stComplexMatrix2, p_stDelta);
+    fn_vTranslateMatrix(&p_stDyn->m_stComplexMatrix1, p_stDelta);
+    fn_vTranslateMatrix(&p_stDyn->m_stComplexMatrix2, p_stDelta);
 }
 
 /* 0x1b7010 */
@@ -154,24 +141,24 @@ void fn_v_RotateOneSpoLinkedToOneSPO(HIE_tdstSuperObject *hSO, MAT_tdstTransform
 /* 0x1b65b0 — tourne le personnage et les matrices de sa dynamique */
 void fn_v_RotateOneCharacterLinkedToOneSPO(HIE_tdstSuperObject *hSO, MAT_tdstTransformation *p_stRotation)
 {
-    tdstDynamicsMatrices *p_stDyn;
+    DNM_stDynamics *p_stDyn;
 
     if (M_hEngineObject(hSO)->h_Dynam == NULL) {
         fn_vRotateMatrix((MAT_tdstTransformation *)hSO->hGlobalMatrix, p_stRotation);
         fn_vGlobalMatrixChanged(hSO);
         return;
     }
-    p_stDyn = (tdstDynamicsMatrices *)fn_p_stDynamGetDynamics(M_hEngineObject(hSO)->h_Dynam);
+    p_stDyn = fn_p_stDynamGetDynamics(M_hEngineObject(hSO)->h_Dynam);
     fn_vRotateMatrix((MAT_tdstTransformation *)hSO->hGlobalMatrix, p_stRotation);
     fn_vGlobalMatrixChanged(hSO);
     if (p_stDyn->ulEndFlags & C_ulDynEndFlag_NoTeleportMatrices)
         return;
-    fn_vRotateMatrix(&p_stDyn->stCurrentMatrix, p_stRotation);
-    fn_vRotateMatrix(&p_stDyn->stPreviousMatrix, p_stRotation);
+    fn_vRotateMatrix(&p_stDyn->m_stCurrentMatrix, p_stRotation);
+    fn_vRotateMatrix(&p_stDyn->m_stPreviousMatrix, p_stRotation);
     if (!(p_stDyn->ulEndFlags & C_ulDynEndFlag_HasComplexBlock))
         return;
-    fn_vRotateMatrix(&p_stDyn->stComplexMatrix1, p_stRotation);
-    fn_vRotateMatrix(&p_stDyn->stComplexMatrix2, p_stRotation);
+    fn_vRotateMatrix(&p_stDyn->m_stComplexMatrix1, p_stRotation);
+    fn_vRotateMatrix(&p_stDyn->m_stComplexMatrix2, p_stRotation);
 }
 
 /* 0x1b6ca0 — fait tourner la position d'un point de passage */
@@ -209,16 +196,16 @@ void fn_v_SetRotationMechanicsImmediateTeleportation(void *p_stDynamics, HIE_tds
                                                      MTH3D_tdstVector *p_stI, MTH3D_tdstVector *p_stJ,
                                                      MTH3D_tdstVector *p_stK)
 {
-    tdstDynamicsMatrices *p_stDyn = (tdstDynamicsMatrices *)p_stDynamics;
+    DNM_stDynamics *p_stDyn = p_stDynamics;
 
     if (p_stDyn->ulEndFlags & C_ulDynEndFlag_NoTeleportMatrices)
         return;
-    MAT_fn_vSetRotationVectors(&p_stDyn->stCurrentMatrix, p_stI, p_stJ, p_stK);
-    MAT_fn_vSetRotationVectors(&p_stDyn->stPreviousMatrix, p_stI, p_stJ, p_stK);
+    MAT_fn_vSetRotationVectors(&p_stDyn->m_stCurrentMatrix, p_stI, p_stJ, p_stK);
+    MAT_fn_vSetRotationVectors(&p_stDyn->m_stPreviousMatrix, p_stI, p_stJ, p_stK);
     if (!(p_stDyn->ulEndFlags & C_ulDynEndFlag_HasComplexBlock))
         return;
-    MAT_fn_vSetRotationVectors(&p_stDyn->stComplexMatrix1, p_stI, p_stJ, p_stK);
-    MAT_fn_vSetRotationVectors(&p_stDyn->stComplexMatrix2, p_stI, p_stJ, p_stK);
+    MAT_fn_vSetRotationVectors(&p_stDyn->m_stComplexMatrix1, p_stI, p_stJ, p_stK);
+    MAT_fn_vSetRotationVectors(&p_stDyn->m_stComplexMatrix2, p_stI, p_stJ, p_stK);
 }
 
 /* 0x1b7130 — oriente le personnage (axes I, J, K) et les matrices de sa dynamique */
@@ -269,7 +256,7 @@ static void fn_vGetInitTranslation(MAT_tdstTransformation *p_stMatrix, MTH3D_tds
 }
 
 /* 0x1b5ee0 — replace la plate-forme et ses objets liés à leurs positions initiales */
-void fn_vReinitSOLTranslation(tdstSOLinks *p_stLinks)
+void fn_vReinitSOLTranslation(tdstSuperObjectLinks *p_stLinks)
 {
     MTH3D_tdstVector stPosition;
     HIE_tdstSuperObject *hSPO;
@@ -299,14 +286,14 @@ void fn_vReinitSOLTranslation(tdstSOLinks *p_stLinks)
                 break;
             fn_vGetInitTranslation(&p_stLinks->d_stPOS_InitOfLinkedObj[ulI], &stPosition);
             if (M_hEngineObject(hSO)->h_Dynam != NULL) {
-                tdstDynamicsMatrices *p_stDyn =
-                    (tdstDynamicsMatrices *)fn_p_stDynamGetDynamics(M_hEngineObject(hSO)->h_Dynam);
+                DNM_stDynamics *p_stDyn =
+                    fn_p_stDynamGetDynamics(M_hEngineObject(hSO)->h_Dynam);
                 MTH3D_tdstVector stCurrent;
                 MTH3D_tdstVector stDelta;
 
                 fn_vSetMatrixTranslation((MAT_tdstTransformation *)hSO->hGlobalMatrix, &stPosition);
                 HIE_fn_vComputeNewRelativeMatrix(hSO);
-                fn_vGetInitTranslation(&p_stDyn->stCurrentMatrix, &stCurrent);
+                fn_vGetInitTranslation(&p_stDyn->m_stCurrentMatrix, &stCurrent);
                 stDelta.xX = stPosition.xX - stCurrent.xX;
                 stDelta.xY = stPosition.xY - stCurrent.xY;
                 stDelta.xZ = stPosition.xZ - stCurrent.xZ;
@@ -328,7 +315,7 @@ void fn_vReinitSOLTranslation(tdstSOLinks *p_stLinks)
 }
 
 /* 0x1b5cd0 — rend à la plate-forme (matrice locale) et à ses objets liés leurs orientations initiales */
-void fn_vReinitSOLRotation(tdstSOLinks *p_stLinks)
+void fn_vReinitSOLRotation(tdstSuperObjectLinks *p_stLinks)
 {
     MTH3D_tdstVector stI;
     MTH3D_tdstVector stJ;
@@ -362,14 +349,14 @@ void fn_vReinitSOLRotation(tdstSOLinks *p_stLinks)
 }
 
 /* 0x1b5c60 */
-void fn_vReinitSOL(tdstSOLinks *p_stLinks)
+void fn_vReinitSOL(tdstSuperObjectLinks *p_stLinks)
 {
     fn_vReinitSOLTranslation(p_stLinks);
     fn_vReinitSOLRotation(p_stLinks);
 }
 
 /* 0x1b6240 — déplace la plate-forme et ses objets liés de p_stDelta */
-void fn_v_TranslateSOL(tdstSOLinks *p_stLinks, MTH3D_tdstVector *p_stDelta)
+void fn_v_TranslateSOL(tdstSuperObjectLinks *p_stLinks, MTH3D_tdstVector *p_stDelta)
 {
     ubiU32 ulI;
 

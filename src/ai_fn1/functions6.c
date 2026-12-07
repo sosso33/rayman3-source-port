@@ -37,16 +37,16 @@ static ubiS32 fn_lGetParamAsInteger(tdstGetSetParam *p_stParam)
 static void *fn_p_vGetDsgVarAddressPlus8(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p_p_stNode,
                                          HIE_tdstSuperObject **p_hPerso)
 {
-    AI_tdstDsgMem *p_stDsgMem;
+    tdstDsgMem *p_stDsgMem;
     ubiU8 bOtherPerso = (*p_p_stNode)->ucType == 2;
 
     if (bOtherPerso)
         *p_p_stNode = fn_p_stOperatorGetPerso(hSO, *p_p_stNode + 1, p_hPerso);
     if (!bOtherPerso)
         *p_hPerso = hSO;
-    p_stDsgMem = M_EngineObject(*p_hPerso)->h_Brain->p_stMind->p_stDsgMem;
+    p_stDsgMem = M_hEngineObject(*p_hPerso)->h_Brain->p_stMind->p_stDsgMem;
     return p_stDsgMem->p_cDsgMemBuffer
-           + ((*p_stDsgMem->pp_stDsgVar)->a_stDsgVarInfo[(ubiU8)(*p_p_stNode)->lParam].ulOffsetInDsgMem + 8);
+           + ((*p_stDsgMem->p_p_stDsgVar)->p_stDsgVarInfo[(ubiU8)(*p_p_stNode)->lParam].ulOffsetInDsgMem + 8);
 }
 
 /* 0x3f8a0 — complément binaire */
@@ -111,11 +111,11 @@ tdstNodeInterpret *fn_p_stGetCurrentFrame(HIE_tdstSuperObject *hSO, tdstNodeInte
 {
     ubiS32 eFuncId = M_FuncId(p_stNode);
     HIE_tdstSuperObject *hPerso;
-    AI_tdst3dData *p_st3dData;
+    tdst3dData *p_st3dData;
     ubiS32 lFrame = 0;
 
     fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(eFuncId), hSO, &hPerso);
-    p_st3dData = M_EngineObject(hPerso)->h_3dData;
+    p_st3dData = M_hEngineObject(hPerso)->h_3dData;
     if (p_st3dData != NULL) {
         if (eFuncId == 364)
             lFrame = (ubiU16)R3_FloatToS32(p_st3dData->xCurrentFrame);
@@ -132,16 +132,16 @@ tdstNodeInterpret *fn_p_stGetStdGameLimit(HIE_tdstSuperObject *hSO, tdstNodeInte
 {
     ubiS32 eFuncId = M_FuncId(p_stNode);
     HIE_tdstSuperObject *hPerso;
-    AI_tdstStandardGame *p_stStdGame;
+    tdstStandardGame *p_stStdGame;
     ubiS32 lValue = 0;
 
     fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(eFuncId), hSO, &hPerso);
-    p_stStdGame = M_EngineObject(hPerso)->h_StandardGame;
+    p_stStdGame = M_hEngineObject(hPerso)->h_StandardGame;
     if (p_stStdGame != NULL) {
         switch (eFuncId) {
-        case 361: lValue = p_stStdGame->ucLimit37; break;
-        case 362: lValue = p_stStdGame->ucLimit2a; break;
-        case 363: lValue = p_stStdGame->ucLimit2b; break;
+        case 361: lValue = p_stStdGame->ucTooFarLimit; break;
+        case 362: lValue = p_stStdGame->ucTransparencyZoneMin; break;
+        case 363: lValue = p_stStdGame->ucTransparencyZoneMax; break;
         default: fn_vOnAIErm_M_UpdateLastError(AI_C_uwErrorUnknownFunctionId, NULL); break;
         }
     }
@@ -160,7 +160,7 @@ tdstNodeInterpret *fn_p_stGetMSSoundValues(HIE_tdstSuperObject *hSO, tdstNodeInt
     ubiS32 lValue = 0;
 
     fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(eFuncId), hSO, &hPerso);
-    p_stMSSound = M_EngineObject(hPerso)->h_MSSound;
+    p_stMSSound = M_hEngineObject(hPerso)->h_MSSound;
     if (p_stMSSound != NULL) {
         if (eFuncId == 359)
             lValue = fn_xMSSoundGetSaturationDistance(p_stMSSound) >> 16;
@@ -235,7 +235,7 @@ tdstNodeInterpret *fn_p_stGetLanguageText(HIE_tdstSuperObject *hSO, tdstNodeInte
     tdstGetSetParam stIndex;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stIndex);
-    fn_vSetString(p_stParam, LNK_g_stEngineStructure.d_stLanguages[stIndex.uParam.lValue].szName);
+    fn_vSetString(p_stParam, GAM_g_stEngineStructure.d_stLanguages[stIndex.uParam.lValue].szName);
     return p_stNode;
 }
 

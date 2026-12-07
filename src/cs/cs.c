@@ -95,7 +95,7 @@ void *CS_fn_hGetActivationList(ubiU8 ucType, HIE_tdstSuperObject *hCharacter)
     tdstCollSet *p_stCollSet = NULL;
 
     if (hCharacter != NULL)
-        p_stCollSet = ((tdstEngineObject *)hCharacter->hLinkedObject)->h_CollSet;
+        p_stCollSet = M_hEngineObject(hCharacter)->h_CollSet;
     if (p_stCollSet == NULL)
         return NULL;
     switch (ucType) {
@@ -110,7 +110,7 @@ void *CS_fn_hGetActivationList(ubiU8 ucType, HIE_tdstSuperObject *hCharacter)
 /* 0x181ad0 : liste des zones d'un type pour un acteur (l'acteur doit exister ; NULL s'il n'a pas de collision) */
 void *CS_fn_hGetZdxList(ubiU8 ucType, HIE_tdstSuperObject *hCharacter)
 {
-    tdstCollSet *p_stCollSet = ((tdstEngineObject *)hCharacter->hLinkedObject)->h_CollSet;
+    tdstCollSet *p_stCollSet = M_hEngineObject(hCharacter)->h_CollSet;
 
     if (p_stCollSet == NULL)
         return NULL;

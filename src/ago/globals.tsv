@@ -13,7 +13,6 @@ AGO_g_a2_xIconUV1	0x28cc8	8	float[2] : (U1, V1) de la prochaine icône
 AGO_g_ucCurrentViewportId	0x1f0965	1	ubiU8 : fenêtre de rendu en cours d'affichage (comparée à ucViewport ; globale d'un autre module, supposé GAM)
 AGO_g_bDisplaying2D	0x28c9c	4	ubiU32 : 1 pendant AGO_vDisplayGAUGES (supposé)
 AGO_g_xFrameParam	0x28c88	4	float : réel passé à TXT_vAffiche et lu par de nombreux AGO2 (supposé : durée de trame)
-AGO_g_stEngineStructure	0x275558	4	g_stEngineStructure (vue partielle AGO_tdstEngineStructureView ; alias de FON_g_stEngineStructure) : seul l'octet +0x1b3c est lu ici
 AGO_g_ucUnknown28c7c	0x28c7c	1	ubiU8 : remis à 0 par AGO_vInit (lu par AGO_vProcessAllParts)
 AGO_g_xUnknown28c80	0x28c80	4	float : remis à 0 par AGO_vInit (AGO_vAddParticle…)
 AGO_g_xUnknown28c8c	0x28c8c	4	float : remis à 0 par AGO_vInit (AGO_vProcessAllParts)

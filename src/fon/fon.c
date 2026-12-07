@@ -8,7 +8,6 @@
 
 extern FON_tdstGeneral FON_g_stGeneral;
 extern ubiU8 FON_g_ucModuleId;
-extern FON_tdstEngineStructure_ FON_g_stEngineStructure;
 
 /* 0x195e70 */
 void FON_fn_vInitFonts(void)
@@ -35,6 +34,6 @@ char *FON_fn_szGetTextPointerForHandle(ubiS32 hText)
     if (hText == -1)
         return NULL;
     if (hText < FON_C_lFirstMiscTextHandle)
-        return FON_g_stGeneral.d_stLanguages[FON_g_stEngineStructure.ucCurrentLanguage].d_szTexts[hText];
+        return FON_g_stGeneral.d_stLanguages[GAM_g_stEngineStructure.ucCurrentLanguage].d_szTexts[hText];
     return FON_g_stGeneral.p_stMiscTexts->d_szTexts[hText - FON_C_lFirstMiscTextHandle];
 }

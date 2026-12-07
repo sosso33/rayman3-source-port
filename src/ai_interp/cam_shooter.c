@@ -103,7 +103,7 @@ static CAM_Shooter *fn_p_stShooterOfCineInfo(tdstCineinfo *p_stCineInfo)
 /* La caméra du perso devient la caméra en cours */
 static CAM_Shooter *fn_p_stSelectShooter(HIE_tdstSuperObject *hSO)
 {
-    CSH_g_p_stCurrentCineInfo = (tdstCineinfo *)AI_M_p_stEngineObject(hSO)->h_Cineinfo;
+    CSH_g_p_stCurrentCineInfo = M_hEngineObject(hSO)->h_Cineinfo;
     return fn_p_stShooterOfCineInfo(CSH_g_p_stCurrentCineInfo);
 }
 
@@ -510,7 +510,7 @@ ubiU8 fn_bIsValidObject(HIE_tdstSuperObject *hSO);
 static HIE_tdstSuperObject *fn_hPersoOfParam(tdstGetSetParam *p_stParam)
 {
     return fn_h_StandardGameGetSuperObject(
-        (CAM_tdstStandardGame_ *)((AI_tdstEngineObject *)p_stParam->uParam.lValue)->h_StandardGame);
+        ((tdstEngineObject *)p_stParam->uParam.lValue)->h_StandardGame);
 }
 
 /* 0x88d70 — procédure : apparence (perso) de l'acteur principal numéro n */
@@ -608,7 +608,6 @@ tdstNodeInterpret *fn_p_stOperatorGetPerso(HIE_tdstSuperObject *hSO, tdstNodeInt
 #define CSH_C_eProcRegisterDsgVar4 632
 #define CSH_C_eProcRegisterDsgVar2 633
 #define CSH_C_eProcRegisterDsgVar3 634
-#define AI_C_ucNodeTypeOperator 2            /* nœud opérateur (perso.variable) */
 
 /* 0x890d0 — procédure : la caméra de l'ultra-opérateur retient l'adresse d'une variable de conception d'un perso
  * (le perso du nœud opérateur s'il y en a un, sinon hSO) à la place n de la rangée propre à la procédure */

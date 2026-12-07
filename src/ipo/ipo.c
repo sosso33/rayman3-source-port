@@ -279,7 +279,7 @@ void IPO_fn_vFrameInitForRLITables(void)
 
     if (IPO_g_cTransitionInProgress == 0)
         return;
-    ulNow = IPO_g_stEngineStructure.ulCurrentTime;
+    ulNow = GAM_g_stEngineStructure.ulCurrentTimerCount;
     xStep = IPO_g_xSpeed * (MTH_tdxReal)(ubiU32)(ulNow - IPO_g_ulLastFrameTime);
     cType = IPO_g_cTransitionType;
     xRatio = IPO_g_xCurrentRatio;
@@ -341,7 +341,7 @@ void IPO_fn_vSetAddRLITable(ubiS8 cTable, ubiU32 ulDuration, MTH_tdxReal xTarget
         IPO_g_xCurrentRatio = xTarget;
         IPO_g_xSpeed = 0.0f;
     } else {
-        ubiU32 ulNow = IPO_g_stEngineStructure.ulCurrentTime;
+        ubiU32 ulNow = GAM_g_stEngineStructure.ulCurrentTimerCount;
         IPO_g_ulTransitionDuration = ulDuration;
         IPO_g_xRatioStep = 0.0f;
         IPO_g_ulLastFrameTime = ulNow - 1;
@@ -372,7 +372,7 @@ void IPO_fn_vSetChangeOfRLITable(ubiS8 cTable, ubiU32 ulDuration, ubiS8 cAbsolut
         IPO_g_xRatioStep = 0.0f;
         IPO_g_xCurrentRatio = 1.0f;
     } else {
-        ubiU32 ulNow = IPO_g_stEngineStructure.ulCurrentTime;
+        ubiU32 ulNow = GAM_g_stEngineStructure.ulCurrentTimerCount;
         ucCurrent = IPO_g_ucCurrentTable;
         IPO_g_ulTransitionDuration = ulDuration;
         IPO_g_xRatioStep = 0.0f;

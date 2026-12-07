@@ -9,6 +9,10 @@
 #include "../platform/r3_base.h"
 #include "../mth/mth.h"
 #include "../hie/hie.h"
+#include "../mat/mat.h"
+#include "../ai/ai.h"
+#include "../gam/gam_object.h"
+#include "../gam/gam_engine_struct.h"
 
 #define LNK_C_ucNbLinkActors 8
 #define LNK_C_ucNbCutPoints 50
@@ -61,71 +65,28 @@ R3_CHECK_OFFSET(LNK_tdstLinkActor, lSendDataRate, 0x1488);
 R3_CHECK_OFFSET(LNK_tdstLinkActor, lValue14b4, 0x14b4);
 _Static_assert(sizeof(LNK_tdstLinkActor) == 5304, "LNK_tdstLinkActor");
 
-/* ---- Vues partielles d'autres modules (à déplacer dans src/ai, src/gam) ---- */
-
-/* Nœud de l'arbre interprété (8 octets) : le nœud précédent porte l'identifiant de la procédure */
-typedef struct LNK_tdstNodeInterpret {
-    ubiU32 ulParam;                                  /* +0x00 */
-    ubiU8 aPad04[4];
-} LNK_tdstNodeInterpret;
-
-/* Valeur rendue par l'évaluation d'un nœud */
-typedef struct LNK_tdstGetSetParam {
-    union {
-        ubiS32 lValue;
-        MTH_tdxReal xValue;
-        void *pValue;
-        MTH3D_tdstVector stVector;
-    } u;                                             /* +0x00 */
-    ubiS32 eType;                                    /* +0x0c */
-} LNK_tdstGetSetParam;
-
-#define LNK_C_eParamTypeInteger 6
-#define LNK_C_eParamTypeReal 8
-#define LNK_C_eParamTypeVector 21
-
-/* Objet moteur (tdstEngineObject) : seul le jeu standard sert ici */
-typedef struct LNK_tdstEngineObject {
-    void *pReserved;                                 /* +0x00 */
-    void *p_stStdGame;                               /* +0x04 */
-} LNK_tdstEngineObject;
-
-/* Matrice globale d'un super-objet : translation en +0x34 */
-typedef struct LNK_tdstTransformation {
-    ubiU8 aPad[0x34];
-    MTH3D_tdstVector stTranslation;                  /* +0x34 */
-} LNK_tdstTransformation;
-
-/* g_stEngineStructure (vue partielle) */
-typedef struct LNK_tdstEngineStructure {
-    ubiU8 aPad00[0x6c];
-    ubiU32 ulCurrentTime;                            /* +0x6c (supposé) */
-} LNK_tdstEngineStructure;
-
 /* ---- Fonctions d'autres modules pas encore recompilées ---- */
 ubiU8 fn_ucGetProcedureUltraOperator(ubiS32 eProcedureId);
 ubiU8 fn_ucGetFunctionUltraOperator(ubiS32 eFuncId);
 void fn_vGetUltraOperatorPerso(ubiU8 ucOperator, HIE_tdstSuperObject *hSO, HIE_tdstSuperObject **p_hPerso);
-LNK_tdstNodeInterpret *fn_p_stEvalTree(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode,
-                                       LNK_tdstGetSetParam *p_stParam);
 void fn_StateConstructor(LNK_tdstLinkActor *p_stActor);
 HIE_tdstSuperObject *fn_h_StandardGameGetSuperObject(void *p_stStdGame);
 
 /* ---- LNK ---- */
-LNK_tdstNodeInterpret *LNK_fn_SetSendStatusPeriod(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode);
-LNK_tdstNodeInterpret *LNK_fn_SetSendDataRate(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode);
-LNK_tdstNodeInterpret *LNK_fn_SetUnlaunch(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode);
-LNK_tdstNodeInterpret *LNK_fn_SetFlagStraight(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode);
-LNK_tdstNodeInterpret *LNK_fn_SetLaunchSpeed(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode);
-LNK_tdstNodeInterpret *LNK_fn_p_SetGaugeSpeed(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode);
-LNK_tdstNodeInterpret *LNK_fn_p_GetCutPoint(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode,
-                                            LNK_tdstGetSetParam *p_stParam);
-LNK_tdstNodeInterpret *LNK_fn_p_GetNoCutPoints(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode,
-                                               LNK_tdstGetSetParam *p_stParam);
-LNK_tdstNodeInterpret *LNK_fn_p_Kill(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode,
-                                     LNK_tdstGetSetParam *p_stParam);
-LNK_tdstNodeInterpret *LNK_fn_p_SetAgo(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode);
-LNK_tdstNodeInterpret *LNK_fn_p_Init(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode,
-                                     LNK_tdstGetSetParam *p_stParam);
+tdstNodeInterpret *LNK_fn_SetSendStatusPeriod(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode);
+tdstNodeInterpret *LNK_fn_SetSendDataRate(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode);
+tdstNodeInterpret *LNK_fn_SetUnlaunch(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode);
+tdstNodeInterpret *LNK_fn_SetFlagStraight(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode);
+tdstNodeInterpret *LNK_fn_SetLaunchSpeed(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode);
+tdstNodeInterpret *LNK_fn_p_SetGaugeSpeed(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode);
+tdstNodeInterpret *LNK_fn_p_GetCutPoint(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                            tdstGetSetParam *p_stParam);
+tdstNodeInterpret *LNK_fn_p_GetNoCutPoints(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                               tdstGetSetParam *p_stParam);
+tdstNodeInterpret *LNK_fn_p_Kill(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                     tdstGetSetParam *p_stParam);
+tdstNodeInterpret *LNK_fn_p_SetAgo(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode);
+tdstNodeInterpret *LNK_fn_p_Init(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                     tdstGetSetParam *p_stParam);
 
 #endif

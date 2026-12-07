@@ -21,7 +21,6 @@ extern MTH3D_tdstVector LNK_g_stDefaultCutPoint;
 extern ubiS32 LNK_g_a_lInitParams[3];
 extern ubiS32 LNK_g_lAgo;
 extern MTH_tdxReal LNK_g_xAgo;
-extern LNK_tdstEngineStructure LNK_g_stEngineStructure;
 
 /* Acteur lié d'un personnage (NULL s'il n'en a pas) */
 static LNK_tdstLinkActor *LNK_fn_p_stFindActor(HIE_tdstSuperObject *hPerso)
@@ -35,40 +34,40 @@ static LNK_tdstLinkActor *LNK_fn_p_stFindActor(HIE_tdstSuperObject *hPerso)
 }
 
 /* Acteur du personnage visé par l'ultra-opérateur de la procédure (identifiant dans le nœud précédent) */
-static LNK_tdstLinkActor *LNK_fn_p_stProcedureActor(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode)
+static LNK_tdstLinkActor *LNK_fn_p_stProcedureActor(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     HIE_tdstSuperObject *hPerso;
 
-    fn_vGetUltraOperatorPerso(fn_ucGetProcedureUltraOperator((ubiS32)p_stNode[-1].ulParam), hSO, &hPerso);
+    fn_vGetUltraOperatorPerso(fn_ucGetProcedureUltraOperator(p_stNode[-1].lParam), hSO, &hPerso);
     return LNK_fn_p_stFindActor(hPerso);
 }
 
 /* Même chose pour une fonction d'IA */
-static LNK_tdstLinkActor *LNK_fn_p_stFunctionActor(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode)
+static LNK_tdstLinkActor *LNK_fn_p_stFunctionActor(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     HIE_tdstSuperObject *hPerso;
 
-    fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator((ubiS32)p_stNode[-1].ulParam), hSO, &hPerso);
+    fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(p_stNode[-1].lParam), hSO, &hPerso);
     return LNK_fn_p_stFindActor(hPerso);
 }
 
 /* Valeur entière rendue à l'IA */
-static void LNK_fn_vReturnInteger(LNK_tdstGetSetParam *p_stParam, ubiS32 lValue)
+static void LNK_fn_vReturnInteger(tdstGetSetParam *p_stParam, ubiS32 lValue)
 {
-    p_stParam->u.lValue = lValue;
-    p_stParam->eType = LNK_C_eParamTypeInteger;
+    p_stParam->uParam.lValue = lValue;
+    p_stParam->eType = AI_C_eGetSetTypeInteger;
 }
 
 /* 0x8fd50 : période d'envoi de l'état (0 : valeur par défaut) */
-LNK_tdstNodeInterpret *LNK_fn_SetSendStatusPeriod(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode)
+tdstNodeInterpret *LNK_fn_SetSendStatusPeriod(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     LNK_tdstLinkActor *p_stActor = LNK_fn_p_stProcedureActor(hSO, p_stNode);
-    LNK_tdstGetSetParam stParam;
+    tdstGetSetParam stParam;
 
     if (p_stActor != NULL) {
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        if (stParam.u.lValue != 0)
-            p_stActor->lSendStatusPeriod = stParam.u.lValue;
+        if (stParam.uParam.lValue != 0)
+            p_stActor->lSendStatusPeriod = stParam.uParam.lValue;
         else
             p_stActor->lSendStatusPeriod = LNK_C_lDefaultSendStatusPeriod;
     }
@@ -76,16 +75,16 @@ LNK_tdstNodeInterpret *LNK_fn_SetSendStatusPeriod(HIE_tdstSuperObject *hSO, LNK_
 }
 
 /* 0x8fe90 : débit d'envoi en envois par seconde (octet ; 0 : valeur par défaut), rangé en délai (ms) */
-LNK_tdstNodeInterpret *LNK_fn_SetSendDataRate(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode)
+tdstNodeInterpret *LNK_fn_SetSendDataRate(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     LNK_tdstLinkActor *p_stActor = LNK_fn_p_stProcedureActor(hSO, p_stNode);
-    LNK_tdstGetSetParam stParam;
+    tdstGetSetParam stParam;
 
     if (p_stActor != NULL) {
         ubiU8 ucRate;
 
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        ucRate = (ubiU8)stParam.u.lValue;
+        ucRate = (ubiU8)stParam.uParam.lValue;
         if (ucRate != 0)
             p_stActor->lSendDataRate = 1000 / (ubiS32)ucRate;
         else
@@ -95,7 +94,7 @@ LNK_tdstNodeInterpret *LNK_fn_SetSendDataRate(HIE_tdstSuperObject *hSO, LNK_tdst
 }
 
 /* 0x92620 : passe l'acteur à l'état « non lancé » */
-LNK_tdstNodeInterpret *LNK_fn_SetUnlaunch(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode)
+tdstNodeInterpret *LNK_fn_SetUnlaunch(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     LNK_tdstLinkActor *p_stActor = LNK_fn_p_stProcedureActor(hSO, p_stNode);
 
@@ -107,16 +106,16 @@ LNK_tdstNodeInterpret *LNK_fn_SetUnlaunch(HIE_tdstSuperObject *hSO, LNK_tdstNode
 }
 
 /* 0x92730 : drapeau « tout droit » ; la valeur associée vaut 30 sans le drapeau, 0 avec */
-LNK_tdstNodeInterpret *LNK_fn_SetFlagStraight(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode)
+tdstNodeInterpret *LNK_fn_SetFlagStraight(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     LNK_tdstLinkActor *p_stActor = LNK_fn_p_stProcedureActor(hSO, p_stNode);
-    LNK_tdstGetSetParam stParam;
+    tdstGetSetParam stParam;
 
     if (p_stActor != NULL) {
         ubiS32 lFlag;
 
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        lFlag = stParam.u.lValue;
+        lFlag = stParam.uParam.lValue;
         p_stActor->lFlagStraight = lFlag;
         p_stActor->xStraightValue = (MTH_tdxReal)(lFlag != 0 ? 0 : 30);
     }
@@ -124,16 +123,16 @@ LNK_tdstNodeInterpret *LNK_fn_SetFlagStraight(HIE_tdstSuperObject *hSO, LNK_tdst
 }
 
 /* 0x92890 : vitesse de lancement (entier non signé) ; 5 si elle n'est pas positive */
-LNK_tdstNodeInterpret *LNK_fn_SetLaunchSpeed(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode)
+tdstNodeInterpret *LNK_fn_SetLaunchSpeed(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     LNK_tdstLinkActor *p_stActor = LNK_fn_p_stProcedureActor(hSO, p_stNode);
-    LNK_tdstGetSetParam stParam;
+    tdstGetSetParam stParam;
 
     if (p_stActor != NULL) {
         MTH_tdxReal xSpeed;
 
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        xSpeed = (MTH_tdxReal)(ubiU32)stParam.u.lValue;
+        xSpeed = (MTH_tdxReal)(ubiU32)stParam.uParam.lValue;
         p_stActor->xLaunchSpeed = xSpeed;
         if (!(xSpeed > 0.0f))
             p_stActor->xLaunchSpeed = LNK_C_xDefaultLaunchSpeed;
@@ -142,52 +141,52 @@ LNK_tdstNodeInterpret *LNK_fn_SetLaunchSpeed(HIE_tdstSuperObject *hSO, LNK_tdstN
 }
 
 /* 0x929d0 : vitesse de la jauge (réel, ou entier converti) */
-LNK_tdstNodeInterpret *LNK_fn_p_SetGaugeSpeed(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode)
+tdstNodeInterpret *LNK_fn_p_SetGaugeSpeed(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     LNK_tdstLinkActor *p_stActor = LNK_fn_p_stProcedureActor(hSO, p_stNode);
-    LNK_tdstGetSetParam stParam;
+    tdstGetSetParam stParam;
 
     if (p_stActor != NULL) {
         MTH_tdxReal xSpeed;
 
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        if (stParam.eType == LNK_C_eParamTypeReal)
-            xSpeed = stParam.u.xValue;
+        if (stParam.eType == AI_C_eGetSetTypeReal)
+            xSpeed = stParam.uParam.xValue;
         else
-            xSpeed = (MTH_tdxReal)stParam.u.lValue;
+            xSpeed = (MTH_tdxReal)stParam.uParam.lValue;
         p_stActor->xGaugeSpeed = xSpeed;
     }
     return p_stNode;
 }
 
 /* 0x92b20 : position du point de coupure demandé (point par défaut hors limites ou sans acteur) */
-LNK_tdstNodeInterpret *LNK_fn_p_GetCutPoint(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode,
-                                            LNK_tdstGetSetParam *p_stParam)
+tdstNodeInterpret *LNK_fn_p_GetCutPoint(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                            tdstGetSetParam *p_stParam)
 {
     HIE_tdstSuperObject *hPerso;
-    LNK_tdstGetSetParam stIndex;
+    tdstGetSetParam stIndex;
     LNK_tdstLinkActor *p_stActor;
     const MTH3D_tdstVector *p_stPoint;
     ubiU16 uwIndex;
 
-    fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator((ubiS32)p_stNode[-1].ulParam), hSO, &hPerso);
+    fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(p_stNode[-1].lParam), hSO, &hPerso);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stIndex);
-    uwIndex = (ubiU16)stIndex.u.lValue;
+    uwIndex = (ubiU16)stIndex.uParam.lValue;
     p_stActor = LNK_fn_p_stFindActor(hPerso);
     if (p_stActor != NULL && uwIndex < p_stActor->ucNbCutPoints)
         p_stPoint = &p_stActor->a_stCutPoints[uwIndex].stPosition;
     else
         p_stPoint = &LNK_g_stDefaultCutPoint;
-    R3_CopyWord(&p_stParam->u.stVector.xX, &p_stPoint->xX);
-    R3_CopyWord(&p_stParam->u.stVector.xY, &p_stPoint->xY);
-    R3_CopyWord(&p_stParam->u.stVector.xZ, &p_stPoint->xZ);
-    p_stParam->eType = LNK_C_eParamTypeVector;
+    R3_CopyWord(&p_stParam->uParam.stVector.xX, &p_stPoint->xX);
+    R3_CopyWord(&p_stParam->uParam.stVector.xY, &p_stPoint->xY);
+    R3_CopyWord(&p_stParam->uParam.stVector.xZ, &p_stPoint->xZ);
+    p_stParam->eType = AI_C_eGetSetTypeVector;
     return p_stNode;
 }
 
 /* 0x92cd0 : nombre de points de coupure */
-LNK_tdstNodeInterpret *LNK_fn_p_GetNoCutPoints(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode,
-                                               LNK_tdstGetSetParam *p_stParam)
+tdstNodeInterpret *LNK_fn_p_GetNoCutPoints(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                               tdstGetSetParam *p_stParam)
 {
     LNK_tdstLinkActor *p_stActor = LNK_fn_p_stFunctionActor(hSO, p_stNode);
 
@@ -196,8 +195,8 @@ LNK_tdstNodeInterpret *LNK_fn_p_GetNoCutPoints(HIE_tdstSuperObject *hSO, LNK_tds
 }
 
 /* 0x92e10 : tue le lien ; rend 1 si l'acteur existe */
-LNK_tdstNodeInterpret *LNK_fn_p_Kill(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode,
-                                     LNK_tdstGetSetParam *p_stParam)
+tdstNodeInterpret *LNK_fn_p_Kill(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                     tdstGetSetParam *p_stParam)
 {
     LNK_tdstLinkActor *p_stActor = LNK_fn_p_stFunctionActor(hSO, p_stNode);
 
@@ -212,34 +211,34 @@ LNK_tdstNodeInterpret *LNK_fn_p_Kill(HIE_tdstSuperObject *hSO, LNK_tdstNodeInter
 }
 
 /* 0x93860 : deux arguments globaux (entier ramené à 0 s'il est négatif, réel) */
-LNK_tdstNodeInterpret *LNK_fn_p_SetAgo(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode)
+tdstNodeInterpret *LNK_fn_p_SetAgo(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
-    LNK_tdstGetSetParam stParam;
+    tdstGetSetParam stParam;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    LNK_g_lAgo = stParam.u.lValue;
-    if (stParam.u.lValue < 0)
+    LNK_g_lAgo = stParam.uParam.lValue;
+    if (stParam.uParam.lValue < 0)
         LNK_g_lAgo = 0;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    LNK_g_xAgo = stParam.u.xValue;
+    LNK_g_xAgo = stParam.uParam.xValue;
     return p_stNode;
 }
 
 /* Position (translation de la matrice globale) du super-objet, copiée mot à mot */
 static void LNK_fn_vCopyPosition(MTH3D_tdstVector *p_stDst, HIE_tdstSuperObject *const *p_hSO)
 {
-    R3_CopyWord(&p_stDst->xX, &((LNK_tdstTransformation *)(*p_hSO)->hGlobalMatrix)->stTranslation.xX);
-    R3_CopyWord(&p_stDst->xY, &((LNK_tdstTransformation *)(*p_hSO)->hGlobalMatrix)->stTranslation.xY);
-    R3_CopyWord(&p_stDst->xZ, &((LNK_tdstTransformation *)(*p_hSO)->hGlobalMatrix)->stTranslation.xZ);
+    R3_CopyWord(&p_stDst->xX, &((MAT_tdstTransformation *)(*p_hSO)->hGlobalMatrix)->stTransformMatrix.stCol_3.xX);
+    R3_CopyWord(&p_stDst->xY, &((MAT_tdstTransformation *)(*p_hSO)->hGlobalMatrix)->stTransformMatrix.stCol_3.xY);
+    R3_CopyWord(&p_stDst->xZ, &((MAT_tdstTransformation *)(*p_hSO)->hGlobalMatrix)->stTransformMatrix.stCol_3.xZ);
 }
 
 /* 0x93930 : crée le lien du personnage dans le premier emplacement libre (rend 1, 0 s'il n'y en a pas).
  * Arguments : objet de départ, objet d'arrivée, partenaire, trois entiers. */
-LNK_tdstNodeInterpret *LNK_fn_p_Init(HIE_tdstSuperObject *hSO, LNK_tdstNodeInterpret *p_stNode,
-                                     LNK_tdstGetSetParam *p_stParam)
+tdstNodeInterpret *LNK_fn_p_Init(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                     tdstGetSetParam *p_stParam)
 {
     LNK_tdstLinkActor *p_stActor = NULL;
-    LNK_tdstGetSetParam stParam;
+    tdstGetSetParam stParam;
     HIE_tdstSuperObject *hPartner;
     ubiU8 i;
 
@@ -257,12 +256,12 @@ LNK_tdstNodeInterpret *LNK_fn_p_Init(HIE_tdstSuperObject *hSO, LNK_tdstNodeInter
     }
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     p_stActor->hStartObject =
-        fn_h_StandardGameGetSuperObject(((LNK_tdstEngineObject *)stParam.u.pValue)->p_stStdGame);
+        fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.pValue)->h_StandardGame);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     p_stActor->hEndObject =
-        fn_h_StandardGameGetSuperObject(((LNK_tdstEngineObject *)stParam.u.pValue)->p_stStdGame);
+        fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.pValue)->h_StandardGame);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hPartner = fn_h_StandardGameGetSuperObject(((LNK_tdstEngineObject *)stParam.u.pValue)->p_stStdGame);
+    hPartner = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.pValue)->h_StandardGame);
     if (hPartner != NULL && hPartner != hSO) {
         LNK_tdstLinkActor *p_stOther;
 
@@ -277,7 +276,7 @@ LNK_tdstNodeInterpret *LNK_fn_p_Init(HIE_tdstSuperObject *hSO, LNK_tdstNodeInter
     }
     for (i = 0; i < 3; i++) {
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        LNK_g_a_lInitParams[i] = stParam.u.lValue;
+        LNK_g_a_lInitParams[i] = stParam.uParam.lValue;
     }
 
     p_stActor->xValue2c = 0.7f;
@@ -296,7 +295,7 @@ LNK_tdstNodeInterpret *LNK_fn_p_Init(HIE_tdstSuperObject *hSO, LNK_tdstNodeInter
     p_stActor->lValue14ac = 0;
     p_stActor->uwCounter1490 = 0;
     {
-        ubiU32 ulTime = LNK_g_stEngineStructure.ulCurrentTime;
+        ubiU32 ulTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
 
         p_stActor->ulTime14a0 = ulTime;
         p_stActor->ulTime149c = ulTime;

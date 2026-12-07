@@ -108,13 +108,13 @@ void HIE_fn_SO_vSetOutLineMode(HIE_tdstSuperObject *hSO, ubiU8 bOn, ubiU32 ulCol
 /* 0x184c60 : lumière associée à un acteur, si elle est allumée */
 void *HIE_fn_hGetSuperObjectLight(HIE_tdstSuperObject *hSO)
 {
-    HIE_tdstMSLight_ *hMSLight;
+    tdstMSLight *hMSLight;
 
     if (hSO->ulTypeOfLinkedObject != HIE_C_ulActor)
         return NULL;
-    hMSLight = ((HIE_tdstEngineObject_ *)hSO->hLinkedObject)->hMSLight;
-    if (hMSLight != NULL && hMSLight->bLightOn != 0)
-        return hMSLight->hLight;
+    hMSLight = M_hEngineObject(hSO)->h_MSLight;
+    if (hMSLight != NULL && hMSLight->bLocalLight != 0)
+        return hMSLight->p_stLight;
     return NULL;
 }
 
@@ -213,7 +213,7 @@ static void HIE_fn_vSetStackCount(ubiS32 lNb)
     HIE_g_lNbMatrixInStack = lNb;
     p_stTop = HIE_g_a_p_stMatrixStack[lNb - 1];
     HIE_g_p_stCurrentMatrix = p_stTop;
-    HIE_g_p_stCurrentMatrixCopy = p_stTop;
+    GLI_g_p_stCurrentStackMatrix = p_stTop;
 }
 
 /* 0x1cfec0 : empile une matrice (déjà calculée) */
@@ -735,7 +735,7 @@ void HIE_fn_vSendSPOToFixViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstS
     if (hSO->ulTypeOfLinkedObject == HIE_C_ulActor) {
         if (hSO->lNumberOfElements > 0) {
             void *p_stSphere = hSO->hVisualBoundingVolume;
-            HIE_tdstStandardGame_ *p_stStdGame = ((HIE_tdstEngineObject_ *)hSO->hLinkedObject)->hStandardGame;
+            tdstStandardGame *p_stStdGame = M_hEngineObject(hSO)->h_StandardGame;
             MTH3D_tdstVector stCenter;
             MTH_tdxReal xRadius = 0.0f;
             ubiU32 ulCustomBits;
@@ -1053,10 +1053,10 @@ void HIE_fn_SendListOfFakeInstanceToViewport(GLD_tdstViewportAttributes *p_stVpt
         R3_CopyWord(&stSavedPosition.xY, &p_stLocal->stTransformMatrix.stCol_3.xY);
         R3_CopyWord(&stSavedPosition.xZ, &p_stLocal->stTransformMatrix.stCol_3.xZ);
     }
-    if (p_stList->ulUnknown528 != 0 && HIE_g_ulFakeInstanceCondition == 0)
+    if (p_stList->hAuraMaterial != NULL && HIE_g_ulFakeInstanceCondition == 0)
         p_stList->ulUnknown540 = 1;
     for (i = 0; i < p_stList->ulNbInstances; i++) {
-        HIE_tdstCheapCharacter_ *p_stInst = &p_stList->a_stInstances[i];
+        HIE_tdstCheapCharacter *p_stInst = &p_stList->a_stInstances[i];
         HIE_tdstSuperObject *hChild;
         HIE_tdstSuperObject *hSO;
 
@@ -1313,8 +1313,8 @@ void HIE_fn_vSendCharacterToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_td
     ubiU32 i;
     HIE_tdstSuperObject *hFather;
     HIE_tdstSuperObject *hChild;
-    HIE_tds3dData_ *p_st3dData;
-    HIE_tdstStandardGame_ *p_stStdGame;
+    tdst3dData *p_st3dData;
+    tdstStandardGame *p_stStdGame;
 
     /* fausses instances de ce personnage */
     for (i = 0; i < HIE_g_ulNbCheapCharacterLists; i++) {
@@ -1327,12 +1327,12 @@ void HIE_fn_vSendCharacterToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_td
     HIE_fn_vRefreshHierarchy(hSO);
     if (hSO->ulFlags & HIE_C_Flag_SuperImposed)
         return;
-    if (!(((HIE_tdstEngineObject_ *)hSO->hLinkedObject)->hStandardGame->ucMiscFlags & HIE_C_ucMiscFlagToDisplay))
+    if (!(M_hEngineObject(hSO)->h_StandardGame->ucMiscFlags & HIE_C_ucMiscFlagToDisplay))
         return;
     ulCustomBits = fn_ulStandardGameGetCustomBitsSO(hSO);
     if ((hSO->ulFlags & HIE_C_Flag_Hidden)
-        || (hSO->lIL_Status == HIE_C_lILStatusHidden && !(HIE_g_stEngineStructure.ulUnknown64 & 1))) {
-        p_stStdGame = ((HIE_tdstEngineObject_ *)hSO->hLinkedObject)->hStandardGame;
+        || (hSO->lIL_Status == HIE_C_lILStatusHidden && !(GAM_g_stEngineStructure.ulTrameNumber & 1))) {
+        p_stStdGame = M_hEngineObject(hSO)->h_StandardGame;
         p_stStdGame->ulCustomBits = ulCustomBits | HIE_C_ulCustomBitNotInFixViewport;
         p_stStdGame->ucMiscFlags &= ~HIE_C_ucMiscFlagInFixViewport;
         return;
@@ -1342,7 +1342,7 @@ void HIE_fn_vSendCharacterToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_td
     hFather = hSO->hFather;
     bFatherPushed = 0;
     if (hFather != NULL && hFather->ulTypeOfLinkedObject == HIE_C_ulActor
-        && ((HIE_tdstEngineObject_ *)hFather->hLinkedObject)->hStandardGame->ucUnknown28 != 0) {
+        && M_hEngineObject(hFather)->h_StandardGame->ucPlatFormType != 0) {
         bFatherPushed = 1;
         HIE_fn_vPushMatrix(hFather);
         HIE_fn_vPushOnCameraMatrixStack(hFather);
@@ -1351,19 +1351,19 @@ void HIE_fn_vSendCharacterToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_td
     HIE_fn_vPushOnCameraMatrixStack(hSO);
 
     /* textures animées propres au personnage */
-    p_st3dData = ((HIE_tdstEngineObject_ *)hSO->hLinkedObject)->h3dData;
+    p_st3dData = M_hEngineObject(hSO)->h_3dData;
     {
-        ubiU32 ulForced = p_st3dData->ulUnknown194;
+        ubiU32 ulForced = (ubiU32)p_st3dData->h_CurrentCineActor;
 
         HIE_g_lFakeInstanceUnknown2 = -1;
         HIE_g_lFakeInstanceUnknown1 = 0;
         bDrawn = ulForced != 0;
     }
-    if (p_st3dData->ulNbAnimatedTextures != 0) {
-        for (i = 0; i < p_st3dData->ulNbAnimatedTextures; i++) {
-            GLI_vSetCurrentAnimatedTextureNumber(p_st3dData->a_hAnimatedTextureMaterials[i],
-                                                 p_st3dData->a_wAnimatedTextureFrames[i]);
-            GLI_vLockAnimatedTexture(p_st3dData->a_hAnimatedTextureMaterials[i]);
+    if (p_st3dData->ulNbSkinMaterials != 0) {
+        for (i = 0; i < p_st3dData->ulNbSkinMaterials; i++) {
+            GLI_vSetCurrentAnimatedTextureNumber(p_st3dData->a_hSkinMaterial[i],
+                                                 p_st3dData->a_wSkinIndex[i]);
+            GLI_vLockAnimatedTexture(p_st3dData->a_hSkinMaterial[i]);
         }
     }
 
@@ -1393,22 +1393,22 @@ void HIE_fn_vSendCharacterToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_td
     if (HIE_fn_bModuleIsDrawn(hSO, lDrawMask) && (lCulling != 0 || bDrawn)) {
         ulCustomBits &= ~HIE_C_ulCustomBitNotInFixViewport;
         bDrawn = 1;
-        ((HIE_tdstEngineObject_ *)hSO->hLinkedObject)->hStandardGame->ucMiscFlags |= HIE_C_ucMiscFlagInFixViewport;
+        M_hEngineObject(hSO)->h_StandardGame->ucMiscFlags |= HIE_C_ucMiscFlagInFixViewport;
     } else {
         if (AGO_g_ucCurrentViewportId != 0)
             ulCustomBits |= HIE_C_ulCustomBitNotInFixViewport;
         bDrawn = 0;
-        ((HIE_tdstEngineObject_ *)hSO->hLinkedObject)->hStandardGame->ucMiscFlags &= ~HIE_C_ucMiscFlagInFixViewport;
+        M_hEngineObject(hSO)->h_StandardGame->ucMiscFlags &= ~HIE_C_ucMiscFlagInFixViewport;
     }
-    ((HIE_tdstEngineObject_ *)hSO->hLinkedObject)->hStandardGame->ulCustomBits = ulCustomBits;
+    M_hEngineObject(hSO)->h_StandardGame->ulCustomBits = ulCustomBits;
 
     /* ombre dynamique */
-    p_st3dData = ((HIE_tdstEngineObject_ *)hSO->hLinkedObject)->h3dData;
-    if (p_st3dData->wShadowType == HIE_C_wShadowDynamic && (lDrawMask & HIE_C_lDrawMaskVisible)
+    p_st3dData = M_hEngineObject(hSO)->h_3dData;
+    if (p_st3dData->xShadowQuality == HIE_C_wShadowDynamic && (lDrawMask & HIE_C_lDrawMaskVisible)
         && (lDrawMask & (HIE_C_lDrawMaskModeA | HIE_C_lDrawMaskModeB)) && (ulCustomBits & HIE_C_ulCustomBitDynShadow)
         && !(hSO->ulFlags & HIE_C_Flag_Hidden)) {
-        MTH_tdxReal xSize = p_st3dData->xShadowSize;
-        MTH3D_tdstVector *p_stDir = &p_st3dData->stShadowDirection;
+        MTH_tdxReal xSize = p_st3dData->xSHWHeight;
+        MTH3D_tdstVector *p_stDir = &p_st3dData->stLightDirForDynamicShadow;
 
         /* découpage déjà conclu (résultat non nul) : l'ombre est envoyée telle quelle ; sinon on découpe
          * d'abord la sphère de l'ombre */
@@ -1423,13 +1423,13 @@ void HIE_fn_vSendCharacterToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_td
             stShadowCenter.xZ = p_stCenter->xZ + stShadowCenter.xZ;
             stShadowCenter.xX = stShadowCenter.xX + p_stCenter->xX;
             if (GEO_lCullingSphereNoMMM(p_stVpt, &stShadowCenter, xHalf + xRadius, hSO->hGlobalMatrix, 0) != 0) {
-                GLI_vSetDynShadowParam(0, p_stDir, p_st3dData->ucShadowParam1, xSize, p_st3dData->ucShadowParam2);
+                GLI_vSetDynShadowParam(0, p_stDir, p_st3dData->ucShadowRecLevel, xSize, p_st3dData->ucIsShadowClosed);
                 for (hChild = hSO->hFirstElement; hChild != NULL; hChild = hChild->hNextBrother)
                     if (hChild->ulTypeOfLinkedObject != HIE_C_ulActor)
                         HIE_fn_vSendCharacterDynShadowToViewPort(p_stVpt, hChild, lDrawMask);
             }
         } else {
-            GLI_vSetDynShadowParam(1, p_stDir, p_st3dData->ucShadowParam1, xSize, p_st3dData->ucShadowParam2);
+            GLI_vSetDynShadowParam(1, p_stDir, p_st3dData->ucShadowRecLevel, xSize, p_st3dData->ucIsShadowClosed);
             bDynShadowOn = 1;
         }
     }

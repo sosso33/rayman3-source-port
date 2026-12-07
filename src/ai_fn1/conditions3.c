@@ -6,7 +6,7 @@
 
 #define M_CondId(p_stNode) ((p_stNode)[-1].lParam)
 #define M_SuperObjectOfPerso(lValue) \
-    fn_h_StandardGameGetSuperObject(((AI_tdstEngineObject *)(lValue))->h_StandardGame)
+    fn_h_StandardGameGetSuperObject(((tdstEngineObject *)(lValue))->h_StandardGame)
 
 /* Opérateurs de comparaison (identifiants de condition) */
 #define AI_C_lCondEqual 4

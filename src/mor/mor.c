@@ -5,9 +5,9 @@
 #include "mor.h"
 
 /* Données 3D et table d'objets courante de l'acteur porté par le super-objet */
-#define MOR_M_3dData(hSO) (((PLA_tdstEngineObject_ *)(hSO)->hLinkedObject)->h3dData)
+#define MOR_M_3dData(hSO) (M_hEngineObject(hSO)->h_3dData)
 #define MOR_M_hObjectOfTable(hSO, xIndex) \
-    (((MOR_tdstObjectsTable_ *)MOR_M_3dData(hSO)->h_CurrentObjectsTable)->d_stObjectsTable[xIndex].h_Target)
+    (MOR_M_3dData(hSO)->h_CurrentObjectsTable->d_stObjectsTable[xIndex].h_Target)
 
 /* 0x15f1a0 : libère les objets géométriques de chaque niveau de détail, les tables, puis l'objet physique */
 void MOR_fn_vDeletePhysicalObject(MOR_tdstPhysicalObject_ *hPO)
@@ -279,7 +279,7 @@ ubiS32 MOR_fn_xPrepareMorph(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject
 void PLA_fn_vStopCurrentMorphAnim(HIE_tdstSuperObject *hSO)
 {
     tdst3dData *h3dData = MOR_M_3dData(hSO);
-    PLA_tdstAnim_ *p_stAnim = h3dData->h_CurrentState->p_stAnim;
+    tdstAnim3d *p_stAnim = h3dData->h_CurrentState->p_stAnim;
     ubiS32 iElt;
 
     if (p_stAnim == NULL || p_stAnim->p_stMorphData == NULL || h3dData->p_stArrayOfElts3d == NULL)
@@ -293,16 +293,16 @@ void PLA_fn_vStopCurrentMorphAnim(HIE_tdstSuperObject *hSO)
 
 /* 0x191140 : défait les canaux de l'acteur (morphing arrêté, super-objets rendus au tas), ses événements,
  * son tableau d'éléments 3D et ses sous-animations */
-void PLA_fn_vDesInitAllChildOfCharacter(HIE_tdstSuperObject *hSO, PLA_tdstEngineObject_ *p_stEngineObject)
+void PLA_fn_vDesInitAllChildOfCharacter(HIE_tdstSuperObject *hSO, tdstEngineObject *p_stEngineObject)
 {
     tdst3dData *h3dData;
-    PLA_tdstAnim_ *p_stAnim = NULL;
-    PLA_tdstChannel_ *hChannel;
-    void *hArrayOfChannels;
+    tdstAnim3d *p_stAnim = NULL;
+    tdstAChannel *hChannel;
+    tdstAChannel *hArrayOfChannels;
 
     if (p_stEngineObject == NULL)
         return;
-    h3dData = p_stEngineObject->h3dData;
+    h3dData = p_stEngineObject->h_3dData;
     if (h3dData->h_CurrentState != NULL)
         p_stAnim = h3dData->h_CurrentState->p_stAnim;
     hArrayOfChannels = h3dData->hArrayOfChannels;
@@ -312,8 +312,8 @@ void PLA_fn_vDesInitAllChildOfCharacter(HIE_tdstSuperObject *hSO, PLA_tdstEngine
             if (hSO != NULL && p_stAnim != NULL && p_stAnim->p_stMorphData != NULL)
                 MOR_fn_xStopMorph(hSO, (ubiS16)((ubiS32)((ubiU8 *)hChannel - (ubiU8 *)hArrayOfChannels) /
                                                 PLA_C_lSizeOfChannel));
-            if (hChannel->hReserved != NULL)
-                PLA_fn_vFreeChannelSupObj((HIE_tdstSuperObject **)&hChannel->hReserved);
+            if (hChannel->hZoomSuperObject != NULL)
+                PLA_fn_vFreeChannelSupObj(&hChannel->hZoomSuperObject);
             if (hChannel->hSuperObject != NULL)
                 PLA_fn_vFreeChannelSupObj(&hChannel->hSuperObject);
         }

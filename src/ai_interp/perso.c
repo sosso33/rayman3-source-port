@@ -13,28 +13,20 @@ extern ubiU32 AI_g_ulCollideRayResultA;
 extern ubiU32 AI_g_ulCollideRayResultB;
 
 void fn_vComputeCollideResult(HIE_tdstSuperObject *hSO);
-void *fn_pstGetDNMReport(HIE_tdstSuperObject *hSO);
-void *fn_p_stDynamGetDynamics(void *p_stDynam);
+DNM_tdstReport *fn_pstGetDNMReport(HIE_tdstSuperObject *hSO);
+DNM_stDynamics *fn_p_stDynamGetDynamics(tdstDynam *p_stDynam);
 
-/* Mécanique d'un perso (vue partielle de DNM_stDynamics) */
-typedef struct AI_tdstDynamicsView {
-    ubiU8 aUnknown00[8];
-    ubiU32 ulFlags;                        /* +0x08 */
-} AI_tdstDynamicsView;
+/* DNM_stDynamics.ulFlags */
 #define AI_C_ulDynamicsBanking 0x8           /* inclinaison dans les virages (supposé) */
 
-/* Compte rendu de la mécanique (vue partielle) */
-typedef struct AI_tdstReportView {
-    ubiU32 ulPrevSurfaceState;             /* +0x00 */
-    ubiU32 ulCurrSurfaceState;             /* +0x04 bit 0 : au sol (supposé) */
-} AI_tdstReportView;
+/* DNM_tdstReport.m_ulCurrSurfaceState */
 #define AI_C_ulSurfaceStateGround 0x1
 
 /* 0x72640 — lance un rayon depuis p_stOrigin dans la direction p_stDirection pour le perso */
 void fn_CollisionRayCast(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stOrigin, MTH3D_tdstVector *p_stDirection,
                          ubiU32 ulFlags)
 {
-    ubiU32 ulTime = AI_g_stEngineStructure.ulCurrentTimerCount;
+    ubiU32 ulTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
 
     R3_CopyWord(&AI_g_stCollideRayOrigin.xX, &p_stOrigin->xX);
     R3_CopyWord(&AI_g_stCollideRayOrigin.xY, &p_stOrigin->xY);
@@ -52,11 +44,11 @@ void fn_CollisionRayCast(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stOrigin,
 /* 0x72ff0 — le perso touche-t-il le sol (d'après sa mécanique) ? */
 ubiU8 fn_bCollideWithGround(HIE_tdstSuperObject *hSO)
 {
-    AI_tdstReportView *p_stReport = fn_pstGetDNMReport(hSO);
+    DNM_tdstReport *p_stReport = fn_pstGetDNMReport(hSO);
 
     if (p_stReport == NULL)
         return 0;
-    return (p_stReport->ulCurrSurfaceState & AI_C_ulSurfaceStateGround) != 0;
+    return (p_stReport->m_ulCurrSurfaceState & AI_C_ulSurfaceStateGround) != 0;
 }
 
 /* 0x73080 — axe vertical du perso (troisième axe de sa matrice globale) ; le vecteur reçoit d'abord (0, 0, 1) ou
@@ -64,14 +56,14 @@ ubiU8 fn_bCollideWithGround(HIE_tdstSuperObject *hSO)
 void fn_GetPersoBanking(MTH3D_tdstVector *p_stBanking, HIE_tdstSuperObject *hSO)
 {
     MAT_tdstTransformation *p_stGlobal;
-    void *p_stDynam;
+    tdstDynam *p_stDynam;
     MTH3D_tdstVector stI, stJ;
 
     HIE_fn_vUpdateGlobalMatrix(hSO);
-    p_stDynam = AI_M_p_stEngineObject(hSO)->h_Dynam;
+    p_stDynam = M_hEngineObject(hSO)->h_Dynam;
     p_stGlobal = hSO->hGlobalMatrix;
     if (p_stDynam != NULL) {
-        AI_tdstDynamicsView *p_stDynamics = fn_p_stDynamGetDynamics(p_stDynam);
+        DNM_stDynamics *p_stDynamics = fn_p_stDynamGetDynamics(p_stDynam);
         if (p_stDynamics != NULL && (p_stDynamics->ulFlags & AI_C_ulDynamicsBanking)) {
             p_stBanking->xX = 0.0f;
             p_stBanking->xY = 0.0f;

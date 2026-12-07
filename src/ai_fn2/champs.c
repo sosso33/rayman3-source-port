@@ -148,7 +148,7 @@ ubiU8 fn_ucGetFieldAbsoluteAxisZ(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_st
 /* 0x6be80 — vitesse de la mécanique (vecteur nul sans mécanique) */
 ubiU8 fn_ucGetFieldSpeed(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
 {
-    void *p_stDynam = AI_M_hEngineObject(hSO)->h_Dynam;
+    void *p_stDynam = M_hEngineObject(hSO)->h_Dynam;
     MTH_tdxReal *p_xSpeed;
 
     p_stParam->eType = AI_C_eGetSetTypeVector;

@@ -38,7 +38,6 @@ CSH_g_a_stShooter	0x170250	2736	CAM_Shooter[] : caméras shooter, par type de fe
 CSH_g_a_xSquareDistances	0xf838	16	MTH_tdxReal[4] : distances au carré (160000, 90000, 50000, 30000 ; zone du TOC ; rôle supposé)
 CSH_g_xGCubeDistance	0xf848	4	MTH_tdxReal : distance (500 en version GameCube, 2000 sinon ; zone du TOC)
 CSH_g_stObstacleNormal	0x16ba78	12	MTH3D_tdstVector : normale du dernier obstacle de la caméra (supposé)
-AI_g_stEngineStructure	0x275558	6972	AI_tdstEngineStructure (src/ai_interp) : vue partielle de g_stEngineStructure (alias de GAM_g_stEngineStructure ; nom distinct pour un type distinct)
 AI_g_stCollideRayNormal	0x16ba84	12	MTH3D_tdstVector : normale du point de collision trouvé par fn_vComputeCollideResult (nulle : pas de collision ; supposé)
 LNK_g_stLoopDirA	0x171dd8	12	MTH3D_tdstVector : direction du premier segment de la boucle supprimée (fn_DeleteLoops)
 LNK_g_stLoopDirB	0x171dcc	12	MTH3D_tdstVector : direction (inversée) du second segment de la boucle supprimée

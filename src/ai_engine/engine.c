@@ -58,7 +58,7 @@ void fn_vAnalyse3DOSSpecialInputActions(void);
 ubiS16 TMR_fn_wInitLibrary(void);
 ubiU32 fn_ulTimerTickPerSecond(ubiS16 wType);
 ubiU32 fn_ulDetermineUsefulDT(void);
-typedef struct GLI_tdstCamera GLI_tdstCamera;
+typedef struct GLI_tdstCamera_ GLI_tdstCamera;
 ubiS16 GLI_xSetViewportCamera(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera *p_stCam);
 
 /* ---- Mode du moteur, pause ---- */
@@ -73,11 +73,11 @@ ubiU8 fn_eGetEngineMode(void)
 void fn_vChangeEngineMode(ubiU8 eMode)
 {
     if (GAM_g_stEngineStructure.eEngineMode == 0)
-        Erm_fn_v_UpdateLastError(C_uwErmCallerEngine, CAM_g_ucErmModuleId, 0, C_uwErmErrorEngineModeNotInit, -1,
+        Erm_fn_v_UpdateLastError(C_uwErmCallerEngine, GAM_g_ucModuleId, 0, C_uwErmErrorEngineModeNotInit, -1,
                                  255, 255, NULL);
     if (eMode == 0 || eMode >= C_ucEngineModeMax) {
         Erm_fn_ClearLastError(0);
-        Erm_fn_v_UpdateLastError(C_uwErmCallerEngine, CAM_g_ucErmModuleId, 0, C_uwErmErrorBadEngineMode, -1,
+        Erm_fn_v_UpdateLastError(C_uwErmCallerEngine, GAM_g_ucModuleId, 0, C_uwErmErrorBadEngineMode, -1,
                                  255, 255, NULL);
     }
     GAM_g_stEngineStructure.eEngineMode = eMode;
@@ -140,18 +140,18 @@ void fn_vInitEngineStruct(void)
     p_stEngine->hDrawSemaphore = fn_hGetDrawSemaphore();
     p_stEngine->bNoInputRead = 0;
     p_stEngine->ucUnknown05c = 255;
-    p_stEngine->hFirstCameraNode = NULL;
-    p_stEngine->hLastCameraNode = NULL;
-    p_stEngine->lNbCameraNodes = 0;
+    p_stEngine->stCameraList.hFirstElement = NULL;
+    p_stEngine->stCameraList.hLastElement = NULL;
+    p_stEngine->stCameraList.lNumberOfElements = 0;
     p_stEngine->a_pvList604[0] = NULL;
     p_stEngine->a_pvList604[1] = NULL;
     p_stEngine->a_pvList604[2] = NULL;
     p_stEngine->hFirstAlwaysActiveCharacter = NULL;
     p_stEngine->hLastAlwaysActiveCharacter = NULL;
     p_stEngine->lNbAlwaysActiveCharacters = 0;
-    p_stEngine->a_ucUnknown1b36[0] = 0;
-    p_stEngine->a_ucUnknown1b36[1] = 0;
-    p_stEngine->a_ucUnknown1b36[2] = 0;
+    p_stEngine->ucWorldMapValueA = 0;
+    p_stEngine->ucWorldMapValueB = 0;
+    p_stEngine->ucWorldMapFlag = 0;
     p_stEngine->ucNumberOfPlayers = 1;
     p_stEngine->ucNumberOfColumns = 1;
     p_stEngine->ucUnknown0d6 = 0;
@@ -194,9 +194,9 @@ void fn_vStartEngineClock(void)
     TMR_fn_wStartTimer(p_stEngine->wEngineTimer);
     TMR_fn_wReadTimer(p_stEngine->wEngineTimer, &stCount);
     p_stEngine->stLastCount = stCount;
-    p_stEngine->ulCurrentTime = stCount.ulLowPart / p_stEngine->ulTicksPerMilliSecond;
-    p_stEngine->ulUsefulDT = fn_ulDetermineUsefulDT();
-    p_stEngine->lUnknown064 = 1;
+    p_stEngine->ulCurrentTimerCount = stCount.ulLowPart / p_stEngine->ulTicksPerMilliSecond;
+    p_stEngine->ulUsefulDeltaTime = fn_ulDetermineUsefulDT();
+    p_stEngine->ulTrameNumber = 1;
     p_stEngine->lUnknown074 = 1;
     for (lI = 0; lI < C_lNbEngineClockCounters; lI++)
         p_stEngine->a_ulClockCounters[lI] = 0;
@@ -214,7 +214,7 @@ void fn_vSaveEngineClock(void)
     ulElapsed = stCount.ulLowPart - p_stEngine->stLastCount.ulLowPart;
     p_stEngine->stSavedCount = stCount;
     GAM_g_stSavedClockCount = GAM_g_stClockCount;
-    p_stEngine->ulSavedTime = p_stEngine->ulCurrentTime + ulElapsed / p_stEngine->ulTicksPerMilliSecond;
+    p_stEngine->ulPauseTime = p_stEngine->ulCurrentTimerCount + ulElapsed / p_stEngine->ulTicksPerMilliSecond;
 }
 
 /* 0x1aa4c0 — reprend l'heure mise de côté et redémarre le chronomètre */
@@ -224,7 +224,7 @@ void fn_vLoadEngineClock(void)
 
     p_stEngine->stLastCount.ulLowPart = p_stEngine->stSavedCount.ulLowPart;
     p_stEngine->stLastCount.ulHighPart = p_stEngine->stSavedCount.ulHighPart;
-    p_stEngine->ulCurrentTime = p_stEngine->ulSavedTime;
+    p_stEngine->ulCurrentTimerCount = p_stEngine->ulPauseTime;
     TMR_fn_wSetTimerValue(p_stEngine->wEngineTimer, &p_stEngine->stLastCount);
     TMR_fn_wStartTimer(p_stEngine->wEngineTimer);
 }
@@ -234,7 +234,7 @@ void fn_vEngineReadInput(void)
 {
     if (GAM_g_stEngineStructure.bNoInputRead != 0)
         return;
-    IPT_fn_vReadInput(GAM_g_stEngineStructure.ulCurrentTime);
+    IPT_fn_vReadInput(GAM_g_stEngineStructure.ulCurrentTimerCount);
     fn_vAnalyse3DOSSpecialInputActions();
 }
 
@@ -259,26 +259,17 @@ void fnIncDeltaTime(void)
     }
 }
 
-/* Maillon de la liste des caméras du niveau */
-typedef struct tdstCameraNode {
-    HIE_tdstSuperObject *hCamera;             /* +0x00 */
-    struct tdstCameraNode *hNext;             /* +0x04 */
-} tdstCameraNode;
-
-ACP_tdxBool CAM_fn_bCineInfoGetIsDebugCamera(void *p_stInternal);
+ACP_tdxBool CAM_fn_bCineInfoGetIsDebugCamera(tdstInternalStructurCineinfo *p_stInternal);
 
 /* 0x1ba620 — caméra de la liste au rang où l'on a compté iNb caméras de mise au point (le comptage est testé
  * après chaque caméra, de mise au point ou non) */
 HIE_tdstSuperObject *fn_hGetDebugCamera(int iNb)
 {
-    tdstCameraNode *hNode;
+    tdstNodeCamera *hNode;
     int iCount = 0;
 
-    for (hNode = GAM_g_stEngineStructure.hFirstCameraNode; hNode != NULL; hNode = hNode->hNext) {
-        /* informations de caméra : la structure interne est pointée à +4 */
-        void **p_hCineInfo = (void **)M_hEngineObject(hNode->hCamera)->h_Cineinfo;
-
-        if (CAM_fn_bCineInfoGetIsDebugCamera(p_hCineInfo[1]))
+    for (hNode = GAM_g_stEngineStructure.stCameraList.hFirstElement; hNode != NULL; hNode = hNode->hNextBrother) {
+        if (CAM_fn_bCineInfoGetIsDebugCamera(M_hEngineObject(hNode->hCamera)->h_Cineinfo->hCurrent))
             iCount++;
         if (iCount == iNb)
             return hNode->hCamera;

@@ -22,18 +22,18 @@ void DEMO_fn_vDesInitGame(void)
 }
 
 /* 0x19b2c0 : état de rang lIndex dans la famille de l'acteur (NULL hors de la liste ; rang <= 0 : premier) */
-DEMO_tdstState_ *DEMO_fn_hGetSOStateFromIndex(HIE_tdstSuperObject *hSO, ubiS32 lIndex)
+tdstState *DEMO_fn_hGetSOStateFromIndex(HIE_tdstSuperObject *hSO, ubiS32 lIndex)
 {
     tdstEngineObject *p_stEngine = (tdstEngineObject *)hSO->hLinkedObject;
-    DEMO_tdstFamily_ *p_stFamily = ((DEMO_tdst3dData_ *)p_stEngine->h_3dData)->h_Family;
-    DEMO_tdstState_ *hState;
+    tdstFamilyList *p_stFamily = p_stEngine->h_3dData->h_Family;
+    tdstState *hState;
     ubiS32 i;
 
-    if (lIndex >= p_stFamily->lNumberOfStates)
+    if (lIndex >= p_stFamily->lNbStates)
         return NULL;
     hState = p_stFamily->hFirstState;
     for (i = 0; i < lIndex; i++)
-        hState = hState->hNextState;
+        hState = hState->hNextBrother;
     return hState;
 }
 

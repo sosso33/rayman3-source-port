@@ -22,9 +22,9 @@
  * début (94), drapeau remis à zéro (95) */
 tdstNodeInterpret *fn_p_stMiscNoProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
-    AI_tdstMind_ *p_stMind;
-    tdstIntelligence_ *p_stIntell;
-    tdstComport_ *p_stComport;
+    AI_tdstMind *p_stMind;
+    tdstIntelligence *p_stIntell;
+    tdstComport *p_stComport;
     void *p_stDynam, *p_stDynamics, *p_stIdCard;
 
     switch (p_stNode[-1].lParam) {
@@ -32,19 +32,19 @@ tdstNodeInterpret *fn_p_stMiscNoProcedure(HIE_tdstSuperObject *hSO, tdstNodeInte
         AI_g_lMiscNo95 = 0;
         break;
     case AI_C_eProcRestartComport:
-        p_stMind = AI_M_hEngineObject(hSO)->h_Brain->p_stMind;
+        p_stMind = M_hEngineObject(hSO)->h_Brain->p_stMind;
         p_stIntell = p_stMind->bDoingIntel != 0 ? p_stMind->p_stIntelligence : p_stMind->p_stReflex;
         p_stComport = p_stIntell->p_stCurrentComport;
         fn_vInitActionTable(p_stIntell);
-        if (p_stComport->p_p_stScripts != NULL)
-            p_stIntell->p_stCurrentSchedule = *p_stComport->p_p_stScripts;
+        if (p_stComport->p_stSchedule != NULL)
+            p_stIntell->p_stCurrentSchedule = p_stComport->p_stSchedule->p_stNodeInterpret;
         else
             p_stIntell->p_stCurrentSchedule = NULL;
         AI_g_lLoopDepth = 0;
         fn_vSetProcedureActionReturn(AI_C_ucProcedureReturnRestart);
         break;
     case AI_C_eProcResetIdCard:
-        p_stDynam = AI_M_hEngineObject(hSO)->h_Dynam;
+        p_stDynam = M_hEngineObject(hSO)->h_Dynam;
         if (p_stDynam == NULL)
             break;
         p_stDynamics = fn_p_stDynamGetDynamics(p_stDynam);
@@ -72,18 +72,18 @@ tdstNodeInterpret *fn_p_stMiscUltraProcedure(HIE_tdstSuperObject *hSO, tdstNodeI
     switch (eProcId) {
     case AI_C_eProcCharacterPriority:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        CS_fn_vSetCharacterPriority(AI_M_hEngineObject(hPerso)->h_CollSet, (ubiU8)AI_fn_lGetIntegerParam(&stParam));
+        CS_fn_vSetCharacterPriority(M_hEngineObject(hPerso)->h_CollSet, (ubiU8)AI_fn_lGetIntegerParam(&stParam));
         break;
     case AI_C_eProcResetGoThroughMaterial:
-        AI_M_hEngineObject(hPerso)->h_Brain->hLastCollidedGoThroughMaterial = (void *)AI_C_ulInvalidPointer;
+        M_hEngineObject(hPerso)->h_Brain->hLastCollidedGoThroughMaterial = (void *)AI_C_ulInvalidPointer;
         break;
     case AI_C_eProcFrameRate:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        fn_v3dDataFactorFrameRate(AI_M_hEngineObject(hPerso)->h_3dData, (ubiU32)AI_fn_lGetIntegerParam(&stParam));
+        fn_v3dDataFactorFrameRate(M_hEngineObject(hPerso)->h_3dData, (ubiU32)AI_fn_lGetIntegerParam(&stParam));
         break;
     case AI_C_eProcWarnMechanics:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        AI_M_hEngineObject(hPerso)->h_Brain->bWarnMechanicsFlag = (ubiU8)stParam.uParam.lValue;
+        M_hEngineObject(hPerso)->h_Brain->bWarnMechanicsFlag = (ubiU8)stParam.uParam.lValue;
         break;
     case AI_C_eProcAlwaysActive:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);

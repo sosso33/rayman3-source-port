@@ -10,8 +10,8 @@ void Erm_fn_ClearLastError(ubiU32 ulChannel);
 void MAT_fn_vSetIdentity(MAT_tdstTransformation *p_stT);
 ubiS32 RND_fn_lGetLongRandomValue(ubiU32 ulChannel, ubiS32 lMin, ubiS32 lMax);
 ubiU8 SAI_fn_bRemoveValueFromTable(void *p_vData, ubiU16 uwFlags);
-void PLA_fn_vDesInitAllChildOfCharacter(HIE_tdstSuperObject *hSO, AI_tdstEngineObject *p_stEngineObject);
-void fn_vFreeMorphList(void **p_hMorphList);
+void PLA_fn_vDesInitAllChildOfCharacter(HIE_tdstSuperObject *hSO, tdstEngineObject *p_stEngineObject);
+void fn_vFreeMorphList(tdstMorphList **p_hMorphList);
 HIE_tdstSuperObject *fn_h_StandardGameGetSuperObject(void *p_stStdGame);
 void fn_vSimulateMindAllocationFromAnotherMind(AI_tdstMind *p_stMind1, AI_tdstMind *p_stMind2);
 void fn_v3dDataSetBrainComputationFrequency(tdst3dData *p_st3dData, ubiU8 ucFrequency);
@@ -43,29 +43,29 @@ static void fn_vGameError(ubiU16 uwError)
 }
 
 /* Libère toutes les animations secondaires en cours (sans désinitialiser leurs événements) */
-static void fn_vFreeAllSubAnimInUse(AI_tdstEngineObject *p_stEngineObject)
+static void fn_vFreeAllSubAnimInUse(tdstEngineObject *p_stEngineObject)
 {
-    tdstSubAnimInUse *p_stNode = p_stEngineObject->h_3dData->stSubAnimInUse.hFirst;
-    tdstSubAnimInUse *p_stNext = p_stNode != NULL ? p_stNode->hNext : NULL;
+    tdstSubAnimInUse *p_stNode = p_stEngineObject->h_3dData->stSubAnimInUse.hFirstElement;
+    tdstSubAnimInUse *p_stNext = p_stNode != NULL ? p_stNode->hNextBrother : NULL;
 
     while (p_stNode != NULL) {
-        if (p_stNode->hNext != NULL)
-            p_stNode->hNext->hPrev = p_stNode->hPrev;
-        if (p_stNode->hPrev != NULL)
-            p_stNode->hPrev->hNext = p_stNode->hNext;
+        if (p_stNode->hNextBrother != NULL)
+            p_stNode->hNextBrother->hPrevBrother = p_stNode->hPrevBrother;
+        if (p_stNode->hPrevBrother != NULL)
+            p_stNode->hPrevBrother->hNextBrother = p_stNode->hNextBrother;
         if (p_stNode->hFather != NULL) {
-            p_stNode->hFather->lNbElements--;
-            if (p_stNode->hFather->hFirst == p_stNode)
-                p_stNode->hFather->hFirst = p_stNode->hNext;
-            if (p_stNode->hFather->hLast == p_stNode)
-                p_stNode->hFather->hLast = p_stNode->hPrev;
+            p_stNode->hFather->lNumberOfElements--;
+            if (p_stNode->hFather->hFirstElement == p_stNode)
+                p_stNode->hFather->hFirstElement = p_stNode->hNextBrother;
+            if (p_stNode->hFather->hLastElement == p_stNode)
+                p_stNode->hFather->hLastElement = p_stNode->hPrevBrother;
         }
-        p_stNode->hNext = NULL;
-        p_stNode->hPrev = NULL;
+        p_stNode->hNextBrother = NULL;
+        p_stNode->hPrevBrother = NULL;
         p_stNode->hFather = NULL;
         HMU_fn_vFree((void **)&p_stNode, 1);
         p_stNode = p_stNext;
-        p_stNext = p_stNext != NULL ? p_stNext->hNext : NULL;
+        p_stNext = p_stNext != NULL ? p_stNext->hNextBrother : NULL;
     }
 }
 
@@ -89,7 +89,7 @@ tdst3dData *fn_h_3dDataRealAlloc(void)
     p_st3dData->h_CurrentState = NULL;
     p_st3dData->h_CurrentObjectsTable = NULL;
     p_st3dData->h_InitialObjectsTable = NULL;
-    p_st3dData->ulStartTime = AI_g_stEngineStructure.ulCurrentTimerCount;
+    p_st3dData->ulStartTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
     p_st3dData->bSkipCurrentFrame = 0;
     p_st3dData->ulTimeDelay = 0;
     p_st3dData->xLastFrame = -1.0f;
@@ -122,16 +122,16 @@ tdst3dData *fn_h_3dDataRealAlloc(void)
     p_st3dData->xDistNoInterpol = AI_C_xDefaultDistNoInterpol;
     p_st3dData->xDistNoDEnv = AI_C_xDefaultDistNoDEnv;
     p_st3dData->xDistNoMorphing = AI_C_xDefaultDistNoMorphing;
-    p_st3dData->stSubAnimInUse.hFirst = NULL;
-    p_st3dData->stSubAnimInUse.hLast = NULL;
-    p_st3dData->stSubAnimInUse.lNbElements = 0;
-    p_st3dData->NbSkinMaterials = 0;
+    p_st3dData->stSubAnimInUse.hFirstElement = NULL;
+    p_st3dData->stSubAnimInUse.hLastElement = NULL;
+    p_st3dData->stSubAnimInUse.lNumberOfElements = 0;
+    p_st3dData->ulNbSkinMaterials = 0;
     p_st3dData->d_ucEventActivation = NULL;
     return p_st3dData;
 }
 
 /* 0x17e350 — alloue les données 3D de l'objet (erreurs si l'objet est nul ou les a déjà) */
-void fn_v3dDataAlloc(AI_tdstEngineObject *p_stEngineObject)
+void fn_v3dDataAlloc(tdstEngineObject *p_stEngineObject)
 {
     if (p_stEngineObject == NULL)
         fn_vGameError(GAM_C_uwErmNullEngineObject);
@@ -142,7 +142,7 @@ void fn_v3dDataAlloc(AI_tdstEngineObject *p_stEngineObject)
 
 /* 0x17d8c0 — désinitialise les données 3D (enfants et morphing pour une réinitialisation de la carte) et libère
  * les animations secondaires en cours */
-void fn_v3dDataDesinit(AI_tdstEngineObject *p_stEngineObject, ubiU32 eObjectInit)
+void fn_v3dDataDesinit(tdstEngineObject *p_stEngineObject, ubiU32 eObjectInit)
 {
     if (p_stEngineObject == NULL)
         fn_vGameError(GAM_C_uwErmNullEngineObject);
@@ -157,7 +157,7 @@ void fn_v3dDataDesinit(AI_tdstEngineObject *p_stEngineObject, ubiU32 eObjectInit
 }
 
 /* 0x17df90 — libère le contenu des données 3D */
-void fn_v3dDataFree(AI_tdstEngineObject *p_stEngineObject)
+void fn_v3dDataFree(tdstEngineObject *p_stEngineObject)
 {
     if (p_stEngineObject == NULL)
         fn_vGameError(GAM_C_uwErmNullEngineObject);
@@ -172,7 +172,7 @@ void fn_v3dDataFree(AI_tdstEngineObject *p_stEngineObject)
 /* ---- Cerveau ---- */
 
 /* 0x17e860 — alloue le cerveau de l'objet et son esprit vide */
-void fn_vBrainAlloc(AI_tdstEngineObject *p_stEngineObject)
+void fn_vBrainAlloc(tdstEngineObject *p_stEngineObject)
 {
     tdstBrain *p_stBrain;
 
@@ -188,7 +188,7 @@ void fn_vBrainAlloc(AI_tdstEngineObject *p_stEngineObject)
 }
 
 /* 0x17e530 — ne fait que vérifier l'objet et son cerveau */
-void fn_vBrainDesinit(AI_tdstEngineObject *p_stEngineObject, ubiU32 eObjectInit)
+void fn_vBrainDesinit(tdstEngineObject *p_stEngineObject, ubiU32 eObjectInit)
 {
     if (p_stEngineObject == NULL)
         fn_vGameError(GAM_C_uwErmNullEngineObject);
@@ -198,7 +198,7 @@ void fn_vBrainDesinit(AI_tdstEngineObject *p_stEngineObject, ubiU32 eObjectInit)
 
 /* 0x17e4b0 — esprits de deux objets (clone) : fn_vSimulateMindAllocationFromAnotherMind(esprit du second,
  * esprit du premier) */
-void fn_vBrainCopyClone(AI_tdstEngineObject *p_stEngineObject1, AI_tdstEngineObject *p_stEngineObject2)
+void fn_vBrainCopyClone(tdstEngineObject *p_stEngineObject1, tdstEngineObject *p_stEngineObject2)
 {
     fn_vSimulateMindAllocationFromAnotherMind(p_stEngineObject2->h_Brain->p_stMind,
                                               p_stEngineObject1->h_Brain->p_stMind);

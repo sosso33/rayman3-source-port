@@ -43,7 +43,6 @@ GLI_g_p_stIndexBufferForShadowVol	0x19a684	4	IDirect3DIndexBuffer8* : tampon d'i
 GLI_g_xCyclingTexturesLastDT	0x20a800	4	float : dernier pas de temps des textures cycliques (borné à 167)
 GLI_g_xCyclingTexturesTime	0x20a7fc	4	float : temps cumulé des textures cycliques
 GLI_g_ulCyclingTexturesFrame	0x20a7f8	4	ubiU32 : nombre de rafraîchissements des textures cycliques
-GLI_g_stEngineStructure	0x275558	244	GLI_tdstEngineStructureView : g_stEngineStructure (GAM), vue partielle jusqu'à +0xf4
 GLI_g_ulNbAGOLights	0x18a260	4	ubiU32 : nombre de lumières des AGO
 GLI_g_a_stAGOLights	0x18a268	2176	GLI_tdstLight[8] : lumières des AGO (écart 2200 avec la globale suivante)
 GLI_g_lNbTransitionObjects	0x19b66c	4	ubiS32 : nombre d'objets du bloc de transition
@@ -59,7 +58,7 @@ GLI_g_a_ulTextureChannel	0x1deb38	4096	ubiU32[1024] : canal mémoire de chaque t
 GLI_g_a_p_stTextures	0x1dfb38	4096	GLI_tdstTexture*[1024] : textures chargées
 GLI_g_lMatrixStackIndex	0x1fd58	4	ubiS32 : nombre de matrices de la pile GLI
 GLI_g_a_stMatrixStack	0x1dc88	8400	MAT_tdstTransformation[100] : pile de matrices GLI
-GLI_g_p_stCurrentStackMatrix	0x1fd5c	4	MAT_tdstTransformation* : sommet de la pile GLI
+GLI_g_p_stCurrentStackMatrix	0x1fd5c	4	MAT_tdstTransformation* : sommet de la pile GLI (aussi écrit par HIE : copie du sommet de la pile de dessin)
 GLI_g_stInvertedCameraMatrix	0x18ab90	84	MAT_tdstTransformation : inverse de la matrice caméra (AGO) (écart 108)
 GLI_g_stAGOCameraAxisX	0x18ab80	16	MTH4D_tdstVector : première colonne de l'inverse de la caméra (W = 0)
 GLI_g_stAGOCameraAxisY	0x18ab70	16	MTH4D_tdstVector : deuxième colonne (W = 0)

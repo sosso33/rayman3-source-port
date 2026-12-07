@@ -50,10 +50,10 @@ static MTH_tdxReal fn_xInvSqrt(MTH_tdxReal xSq)
 /* 0x562a0 — déplace un lien de super-objets : vers la position donnée (477, 482), vers sa position
  * initiale décalée (478, 483), d'un vecteur (479, 484), vers sa position initiale (480, 485), ou le
  * réinitialise (481, 486) */
-void fn_v_TranslateSOL_FromWhere(tdstSuperObjectLinks_ *p_stSOL, MTH3D_tdstVector *p_stVector, ubiS32 eProcId)
+void fn_v_TranslateSOL_FromWhere(tdstSuperObjectLinks *p_stSOL, MTH3D_tdstVector *p_stVector, ubiS32 eProcId)
 {
     ubiU32 ulCase = (ubiU32)(eProcId - AI_C_eProcSOLFirst);
-    HIE_tdstSuperObject *hSO = AI_fn_p_vReadNow((void *const *)&p_stSOL->hSuperObject);
+    HIE_tdstSuperObject *hSO = AI_fn_p_vReadNow((void *const *)&p_stSOL->h_SPORef);
     MAT_tdstTransformation *p_stMatrix = AI_fn_p_vReadNow(&hSO->hGlobalMatrix);
     MTH3D_tdstVector stPos, stDelta;
 
@@ -67,9 +67,9 @@ void fn_v_TranslateSOL_FromWhere(tdstSuperObjectLinks_ *p_stSOL, MTH3D_tdstVecto
         stDelta.xX = p_stVector->xX - stPos.xX;
         break;
     case 1:   /* vers la position initiale + vecteur */
-        stDelta.xY = (p_stSOL->stInitialPosition.xY + p_stVector->xY) - stPos.xY;
-        stDelta.xX = (p_stSOL->stInitialPosition.xX + p_stVector->xX) - stPos.xX;
-        stDelta.xZ = (p_stSOL->stInitialPosition.xZ + p_stVector->xZ) - stPos.xZ;
+        stDelta.xY = (p_stSOL->stPOS_SPO_Init.stTransformMatrix.stCol_3.xY + p_stVector->xY) - stPos.xY;
+        stDelta.xX = (p_stSOL->stPOS_SPO_Init.stTransformMatrix.stCol_3.xX + p_stVector->xX) - stPos.xX;
+        stDelta.xZ = (p_stSOL->stPOS_SPO_Init.stTransformMatrix.stCol_3.xZ + p_stVector->xZ) - stPos.xZ;
         break;
     case 2:   /* déplacement relatif */
         R3_CopyWord(&stDelta.xX, &p_stVector->xX);
@@ -77,9 +77,9 @@ void fn_v_TranslateSOL_FromWhere(tdstSuperObjectLinks_ *p_stSOL, MTH3D_tdstVecto
         R3_CopyWord(&stDelta.xZ, &p_stVector->xZ);
         break;
     case 3:   /* vers la position initiale */
-        stDelta.xX = p_stSOL->stInitialPosition.xX - stPos.xX;
-        stDelta.xY = p_stSOL->stInitialPosition.xY - stPos.xY;
-        stDelta.xZ = p_stSOL->stInitialPosition.xZ - stPos.xZ;
+        stDelta.xX = p_stSOL->stPOS_SPO_Init.stTransformMatrix.stCol_3.xX - stPos.xX;
+        stDelta.xY = p_stSOL->stPOS_SPO_Init.stTransformMatrix.stCol_3.xY - stPos.xY;
+        stDelta.xZ = p_stSOL->stPOS_SPO_Init.stTransformMatrix.stCol_3.xZ - stPos.xZ;
         break;
     default:
         fn_vReinitSOL(p_stSOL);
@@ -93,10 +93,10 @@ tdstNodeInterpret *fn_p_stSetSOLCoordinates_SOLParam(HIE_tdstSuperObject *hSO, t
 {
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
-    tdstSuperObjectLinks_ *p_stSOL;
+    tdstSuperObjectLinks *p_stSOL;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stSOL = (tdstSuperObjectLinks_ *)stParam.uParam.lValue;
+    p_stSOL = (tdstSuperObjectLinks *)stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     if (p_stSOL != NULL)
         fn_v_TranslateSOL_FromWhere(p_stSOL, &stParam.uParam.stVector, eProcId);
@@ -109,7 +109,7 @@ tdstNodeInterpret *fn_p_stSetSOLCoordinates_SPOParam(HIE_tdstSuperObject *hSO, t
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hSPO;
-    tdstSuperObjectLinks_ *p_stSOL;
+    tdstSuperObjectLinks *p_stSOL;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     hSPO = stParam.uParam.hSuperObject;
@@ -186,7 +186,7 @@ static tdstNodeInterpret *fn_p_stTreatObjectsLinkedToSpo(HIE_tdstSuperObject *hS
         for (j = 0; j < ucNbElements; j++) {
             void *p_vObject;
 
-            if ((ubiU8)fn_ucGetDsgVar((ubiU8)lParam, (ubiU8)j, AI_M_hEngineObject(hSO)->h_Brain->p_stMind,
+            if ((ubiU8)fn_ucGetDsgVar((ubiU8)lParam, (ubiU8)j, M_hEngineObject(hSO)->h_Brain->p_stMind,
                                       p_stParam) != 1)
                 continue;
             switch (ulType) {
@@ -381,7 +381,7 @@ tdstNodeInterpret *fn_p_stSetTransparencyZone(HIE_tdstSuperObject *hSO, tdstNode
 {
     tdstGetSetParam stParam = {{0}, 0};
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, p_stNode[-1].lParam);
-    tdstEngineObject_ *p_stObject = hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? AI_M_hEngineObject(hPerso) : NULL;
+    tdstEngineObject *p_stObject = hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? M_hEngineObject(hPerso) : NULL;
     ubiU8 ucMin;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);

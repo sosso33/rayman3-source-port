@@ -43,12 +43,12 @@
 /* Famille d'un acteur (données 3D) */
 static void *fn_hGetActorFamily(HIE_tdstSuperObject *hSO)
 {
-    return AI_M_hEngineObject(hSO)->h_3dData->h_Family;
+    return M_hEngineObject(hSO)->h_3dData->h_Family;
 }
 
 /* 0x67b70 — ajoute à la liste (tant qu'elle n'est pas pleine) les acteurs de la famille donnée parmi hSO et
  * ses descendants (parcours en profondeur ; l'original déroule cinq niveaux avant de s'appeler lui-même) */
-void fn_vFillListWithAllPersoOfAFamilly(tdstList_ *p_stList, HIE_tdstSuperObject *hSO, void *hFamily)
+void fn_vFillListWithAllPersoOfAFamilly(tdstList *p_stList, HIE_tdstSuperObject *hSO, void *hFamily)
 {
     HIE_tdstSuperObject *hChild;
 
@@ -63,14 +63,14 @@ void fn_vFillListWithAllPersoOfAFamilly(tdstList_ *p_stList, HIE_tdstSuperObject
 /* Modèle d'IA d'un acteur, NULL s'il n'a pas de cerveau */
 static void *fn_p_stGetActorModel(HIE_tdstSuperObject *hSO, ubiU8 *p_bHasBrain)
 {
-    tdstBrain_ *p_stBrain = AI_M_hEngineObject(hSO)->h_Brain;
+    tdstBrain *p_stBrain = M_hEngineObject(hSO)->h_Brain;
 
     *p_bHasBrain = p_stBrain != NULL;
     return p_stBrain != NULL ? p_stBrain->p_stMind->p_stAIModel : NULL;
 }
 
 /* 0x677a0 — même chose pour les acteurs du modèle d'IA donné */
-void fn_vFillListWithAllPersoOfAModel(tdstList_ *p_stList, HIE_tdstSuperObject *hSO, void *p_stModel)
+void fn_vFillListWithAllPersoOfAModel(tdstList *p_stList, HIE_tdstSuperObject *hSO, void *p_stModel)
 {
     HIE_tdstSuperObject *hChild;
     ubiU8 bHasBrain;
@@ -95,14 +95,14 @@ tdstNodeInterpret *fn_p_stListProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterp
     tdstGetSetParam stParam2 = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject **p_hDynamicWorld = &GAM_g_hDynamicWorld;
-    tdstList_ *p_stList;
+    tdstList *p_stList;
     HIE_tdstSuperObject *hPerso;
     ubiU32 ulIndex;
     void *p_vValue;
     ubiU8 bHasBrain;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stList = (tdstList_ *)stParam.uParam.lValue;
+    p_stList = (tdstList *)stParam.uParam.lValue;
     switch (eProcId) {
     case AI_C_eProcListPut:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -184,12 +184,12 @@ tdstNodeInterpret *fn_p_stListZDDZDEProcedure(HIE_tdstSuperObject *hSO, tdstNode
 {
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
-    tdstList_ *p_stList;
+    tdstList *p_stList;
     ubiU16 uwType, uwMask = 0;
     ubiS16 wZone;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stList = (tdstList_ *)stParam.uParam.lValue;
+    p_stList = (tdstList *)stParam.uParam.lValue;
     if (eProcId == AI_C_eProcZdeTypeToType) {
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         uwType = (ubiU16)stParam.uParam.lValue;
@@ -227,10 +227,10 @@ tdstNodeInterpret *fn_p_stHitPointsMaxProcedure(HIE_tdstSuperObject *hSO, tdstNo
     tdstGetSetParam stParam = {{0}, 0};
     tdstGetSetParam stValue = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
-    tdstEngineObject_ *p_stObject;
+    tdstEngineObject *p_stObject;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stObject = (tdstEngineObject_ *)stParam.uParam.hSuperObject;
+    p_stObject = (tdstEngineObject *)stParam.uParam.hSuperObject;
     switch (eProcId) {
     case AI_C_eProcHitPointsMaxSet:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stValue);
@@ -261,10 +261,10 @@ tdstNodeInterpret *fn_p_stHitPointsProcedure(HIE_tdstSuperObject *hSO, tdstNodeI
     tdstGetSetParam stParam = {{0}, 0};
     tdstGetSetParam stValue = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
-    tdstEngineObject_ *p_stObject;
+    tdstEngineObject *p_stObject;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stObject = (tdstEngineObject_ *)stParam.uParam.hSuperObject;
+    p_stObject = (tdstEngineObject *)stParam.uParam.hSuperObject;
     switch (eProcId) {
     case AI_C_eProcHitPointsSet:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stValue);
@@ -299,27 +299,27 @@ tdstNodeInterpret *fn_p_stDynamProcedure(HIE_tdstSuperObject *hSO, tdstNodeInter
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
     HIE_tdstSuperObject *hCamera;
-    AI_tdstCineinfo_ *p_stCineinfo;
+    tdstCineinfo *p_stCineinfo;
     MAT_tdstTransformation *p_stMatrix;
     ubiS32 i;
 
     if (eProcId != AI_C_eProcCameraResetOnPerso)
         return p_stNode;
-    hCamera = LNK_g_stEngineStructure.hMainCamera;
+    hCamera = GAM_g_stEngineStructure.hDebugCamera;
     if (hCamera == NULL)
         return p_stNode;
-    p_stCineinfo = (AI_tdstCineinfo_ *)AI_M_hEngineObject(hCamera)->h_Cineinfo;
-    if (CAM_fn_hCineInfoGetSuperObjectTargeted(p_stCineinfo->p_stInternal) != hPerso)
+    p_stCineinfo = M_hEngineObject(hCamera)->h_Cineinfo;
+    if (CAM_fn_hCineInfoGetSuperObjectTargeted(p_stCineinfo->hCurrent) != hPerso)
         return p_stNode;
     p_stMatrix = AI_M_hGlobalMatrix(hPerso);
     for (i = 0; i < AI_C_lNbCameraPositions; i++) {
-        p_stCineinfo->a_xCoef[i] = AI_C_xCameraDefaultCoef;
-        p_stCineinfo->a_stSpeed[i].xX = 0.0f;
-        p_stCineinfo->a_stSpeed[i].xY = 0.0f;
-        p_stCineinfo->a_stSpeed[i].xZ = 0.0f;
-        R3_CopyWord(&p_stCineinfo->a_stPosition[i].xX, &p_stMatrix->stTransformMatrix.stCol_3.xX);
-        R3_CopyWord(&p_stCineinfo->a_stPosition[i].xY, &p_stMatrix->stTransformMatrix.stCol_3.xY);
-        R3_CopyWord(&p_stCineinfo->a_stPosition[i].xZ, &p_stMatrix->stTransformMatrix.stCol_3.xZ);
+        p_stCineinfo->AveragePosition.a_CheckedTime[i] = AI_C_xCameraDefaultCoef;
+        p_stCineinfo->AveragePosition.a_CheckedSpeed[i].xX = 0.0f;
+        p_stCineinfo->AveragePosition.a_CheckedSpeed[i].xY = 0.0f;
+        p_stCineinfo->AveragePosition.a_CheckedSpeed[i].xZ = 0.0f;
+        R3_CopyWord(&p_stCineinfo->AveragePosition.a_CheckedPos[i].xX, &p_stMatrix->stTransformMatrix.stCol_3.xX);
+        R3_CopyWord(&p_stCineinfo->AveragePosition.a_CheckedPos[i].xY, &p_stMatrix->stTransformMatrix.stCol_3.xY);
+        R3_CopyWord(&p_stCineinfo->AveragePosition.a_CheckedPos[i].xZ, &p_stMatrix->stTransformMatrix.stCol_3.xZ);
     }
     return p_stNode;
 }

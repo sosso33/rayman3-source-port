@@ -45,7 +45,7 @@ ACP_tdxBool CAM_fn_bSuperObjectIsACamera(HIE_tdstSuperObject *hSO)
 {
     if (hSO->ulTypeOfLinkedObject != HIE_C_ulActor)
         return 0;
-    return ((CAM_tdstEngineObject_ *)hSO->hLinkedObject)->hCineInfo != NULL;
+    return M_hEngineObject(hSO)->h_Cineinfo != NULL;
 }
 
 /* 0x17fb50 */
@@ -213,7 +213,7 @@ static HIE_tdstSuperObject *CAM_fn_hGetProcedurePerso(HIE_tdstSuperObject *hSO, 
 static void CAM_fn_vSetIntegerResult(tdstGetSetParam *p_stParam, ubiS32 lValue)
 {
     p_stParam->uParam.lValue = lValue;
-    p_stParam->eType = CAM_C_lGetSetTypeInteger;
+    p_stParam->eType = AI_C_eGetSetTypeInteger;
 }
 
 /* Copie d'un vecteur mot à mot */
@@ -230,7 +230,7 @@ tdstNodeInterpret *CAM_fn_p_stCameraMode(HIE_tdstSuperObject *hSO, tdstNodeInter
     tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas */
     tdstNodeInterpret *p_stNext = fn_p_stEvalTree(hSO, p_stNode, &stParam);
 
-    CAM_g_stEngineStructure.ucCameraMode = (ubiU8)stParam.uParam.lValue;
+    GAM_g_stEngineStructure.ucCameraMode = (ubiU8)stParam.uParam.lValue;
     return p_stNext;
 }
 
@@ -270,7 +270,7 @@ tdstNodeInterpret *CAM_fn_p_stGetSectorCameraType(HIE_tdstSuperObject *hSO, tdst
                                                   tdstGetSetParam *p_stParam)
 {
     HIE_tdstSuperObject *hPerso = CAM_fn_hGetFunctionPerso(hSO, p_stNode);
-    HIE_tdstSuperObject *hSector = fn_h_SectInfoGetCurrentSector(CAM_M_hEngineObject(hPerso)->h_SectInfo);
+    HIE_tdstSuperObject *hSector = fn_h_SectInfoGetCurrentSector(M_hEngineObject(hPerso)->h_SectInfo);
 
     CAM_fn_vSetIntegerResult(p_stParam, (ubiS8)fn_cGetSectorCameraType(hSector));
     return p_stNode;
@@ -318,8 +318,8 @@ tdstNodeInterpret *CAM_fn_p_stComputeCurrentTarget(HIE_tdstSuperObject *hSO, tds
                                                    tdstGetSetParam *p_stParam)
 {
     HIE_tdstSuperObject *hCamera = CAM_fn_hGetFunctionPerso(hSO, p_stNode);
-    CAM_tdstDynam_ *p_stDynam = CAM_M_hEngineObject(hCamera)->h_Dynam;
-    DNM_tdstParsingDatas_ *p_stParsing;
+    tdstDynam *p_stDynam = M_hEngineObject(hCamera)->h_Dynam;
+    DNM_tdstParsingDatas *p_stParsing;
 
     if (p_stDynam == NULL)
         return p_stNode;
@@ -327,7 +327,7 @@ tdstNodeInterpret *CAM_fn_p_stComputeCurrentTarget(HIE_tdstSuperObject *hSO, tds
     if (p_stParsing == NULL)
         return p_stNode;
     CAM_fn_vCopyVectorBits(&p_stParam->uParam.stVector, &p_stParsing->stVector);
-    p_stParam->eType = CAM_C_lGetSetTypeVector;
+    p_stParam->eType = AI_C_eGetSetTypeVector;
     return p_stNode;
 }
 
@@ -359,7 +359,7 @@ tdstNodeInterpret *CAM_fn_p_stGetSetMirrorFlag(HIE_tdstSuperObject *hSO, tdstNod
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
         bMirror = (ubiU8)p_stParam->uParam.lValue;
         CAM_fn_vSetMirrorFlag(p_stCineinfo, bMirror);
-        p_stParam->eType = CAM_C_lGetSetTypeInteger;
+        p_stParam->eType = AI_C_eGetSetTypeInteger;
         p_stParam->uParam.lValue = bMirror;
     }
     return p_stNode;
@@ -376,7 +376,7 @@ static tdstViewportManagement *CAM_fn_p_stGetViewport(ubiS32 lViewport)
 {
     if (lViewport > CAM_C_lMaxViewport || lViewport < 0)
         return NULL;
-    return &CAM_g_stEngineStructure.d_stViewportManagement[lViewport];
+    return &GAM_g_stEngineStructure.d_stViewportManagement[lViewport];
 }
 
 /* 0x1bad90 */
@@ -402,11 +402,11 @@ void CAM_fn_vInvalidateViewports(void)
     for (lViewport = 3; lViewport >= 0; lViewport--) {
         tdstViewportManagement *p_stViewport = CAM_fn_p_stGetViewport(lViewport);
         HIE_tdstSuperObject *hCamera = p_stViewport->hCamera;
-        CAM_tdstEngineObject_ *p_stObject;
+        tdstEngineObject *p_stObject;
 
         if (hCamera == NULL)
             continue;
-        p_stObject = hCamera->ulTypeOfLinkedObject == HIE_C_ulActor ? CAM_M_hEngineObject(hCamera) : NULL;
+        p_stObject = hCamera->ulTypeOfLinkedObject == HIE_C_ulActor ? M_hEngineObject(hCamera) : NULL;
         if (!(ubiU8)fn_bIsInFix(p_stObject))
             p_stViewport->bValid = 0;
     }
@@ -429,8 +429,8 @@ void CAM_fn_vInitCameras(void)
 
         GLI_xCreateCamera(&p_stViewport->p_stCamera, CAM_C_lGLICameraMode);
         GLI_xSetCameraAspectAndRatio(p_stViewport->p_stCamera, CAM_C_xViewportAspect, CAM_C_xViewportRatio);
-        CAM_g_stEngineStructure.a_hViewportCamera[lViewport] = p_stViewport->p_stCamera;
-        GLI_xSetViewportCamera(CAM_g_stEngineStructure.swDisplayDevice, CAM_g_stEngineStructure.a_swViewport[lViewport],
+        GAM_g_stEngineStructure.a_hViewportCamera[lViewport] = p_stViewport->p_stCamera;
+        GLI_xSetViewportCamera(GAM_g_stEngineStructure.swDisplayDevice, GAM_g_stEngineStructure.a_swViewport[lViewport],
                                p_stViewport->p_stCamera);
     }
     HMU_fn_vSetMemoriesInLevelMode();
@@ -445,7 +445,7 @@ void CAM_fn_vInitCameras(void)
 /* Mécanique d'un acteur (NULL s'il n'en a pas) */
 static DNM_stDynamics *CAM_fn_p_stGetDynamics(HIE_tdstSuperObject *hSO)
 {
-    CAM_tdstDynam_ *p_stDynam = CAM_M_hEngineObject(hSO)->h_Dynam;
+    tdstDynam *p_stDynam = M_hEngineObject(hSO)->h_Dynam;
 
     if (p_stDynam == NULL)
         return NULL;
@@ -453,13 +453,13 @@ static DNM_stDynamics *CAM_fn_p_stGetDynamics(HIE_tdstSuperObject *hSO)
 }
 
 /* Compte rendu de la mécanique d'un acteur (NULL s'il n'en a pas) */
-static DNM_tdstReport_ *CAM_fn_p_stGetReport(HIE_tdstSuperObject *hSO)
+static DNM_tdstReport *CAM_fn_p_stGetReport(HIE_tdstSuperObject *hSO)
 {
     DNM_stDynamics *p_stDynamics = CAM_fn_p_stGetDynamics(hSO);
 
     if (p_stDynamics == NULL)
         return NULL;
-    return (DNM_tdstReport_ *)p_stDynamics->m_pstReport;
+    return p_stDynamics->m_pstReport;
 }
 
 /* 0x8bfa0 : plate-forme qui porte l'acteur, s'il est sur une plate-forme */
@@ -480,7 +480,7 @@ HIE_tdstSuperObject *CAM_fn_hGetFather(HIE_tdstSuperObject *hSO)
 /* 0x8c050 : l'acteur est-il au sol ? Si oui, rend la normale du sol */
 ACP_tdxBool CAM_fn_bPersoOnFace(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stNormal)
 {
-    DNM_tdstReport_ *p_stReport = CAM_fn_p_stGetReport(hSO);
+    DNM_tdstReport *p_stReport = CAM_fn_p_stGetReport(hSO);
 
     if (p_stReport == NULL)
         return 0;
@@ -493,7 +493,7 @@ ACP_tdxBool CAM_fn_bPersoOnFace(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_st
 /* 0x8c140 : l'acteur tourne-t-il (vitesse angulaire au-delà du seuil) ? Rend la vitesse si oui, 0 sinon */
 ACP_tdxBool CAM_fn_bPersoIsTurning(HIE_tdstSuperObject *hSO, MTH_tdxReal *p_xSpeed)
 {
-    DNM_tdstReport_ *p_stReport;
+    DNM_tdstReport *p_stReport;
     MTH_tdxReal xSpeed;
 
     if (p_xSpeed != NULL)
@@ -524,7 +524,7 @@ static void CAM_fn_vSetMatrixPosition(MAT_tdstTransformation *p_stMatrix, MTH3D_
  * son secteur */
 void CAM_fn_vForceCameraPos(HIE_tdstSuperObject *hCamera, MTH3D_tdstVector *p_stPos)
 {
-    DNM_tdstReport_ *p_stReport = fn_pstGetDNMReport(hCamera);
+    DNM_tdstReport *p_stReport = fn_pstGetDNMReport(hCamera);
 
     CAM_fn_vSetMatrixPosition((MAT_tdstTransformation *)hCamera->hGlobalMatrix, p_stPos);
     CAM_fn_vSetMatrixPosition((MAT_tdstTransformation *)hCamera->hLocalMatrix, p_stPos);
@@ -538,9 +538,9 @@ void CAM_fn_vForceCameraPos(HIE_tdstSuperObject *hCamera, MTH3D_tdstVector *p_st
 /* 0x8c360 : oriente la caméra vers la cible (axes recalculés, matrices locale et globale) */
 void CAM_fn_vForceCameraTgt(HIE_tdstSuperObject *hCamera, MTH3D_tdstVector *p_stTarget, MTH3D_tdstVector *p_stRefAxisZ)
 {
-    CAM_tdstDynam_ *p_stDynam = CAM_M_hEngineObject(hCamera)->h_Dynam;
-    DNM_tdstReport_ *p_stReport = fn_pstGetDNMReport(hCamera);
-    DNM_tdstParsingDatas_ *p_stParsing = fn_p_stDynamGetParsingDatas(p_stDynam);
+    tdstDynam *p_stDynam = M_hEngineObject(hCamera)->h_Dynam;
+    DNM_tdstReport *p_stReport = fn_pstGetDNMReport(hCamera);
+    DNM_tdstParsingDatas *p_stParsing = fn_p_stDynamGetParsingDatas(p_stDynam);
     MAT_tdstTransformation *p_stGlobal = (MAT_tdstTransformation *)hCamera->hGlobalMatrix;
     MTH3D_tdstVector stX, stY, stZ, stPos;
 
@@ -567,16 +567,16 @@ void CAM_fn_vForceCameraTgt(HIE_tdstSuperObject *hCamera, MTH3D_tdstVector *p_st
 static void CAM_fn_vReportError(ubiU16 uwError)
 {
     Erm_fn_ClearLastError(0);
-    Erm_fn_v_UpdateLastError(CAM_C_uwErmModule, CAM_g_ucErmModuleId, 0, uwError, -1, 255, 255, NULL);
+    Erm_fn_v_UpdateLastError(CAM_C_uwErmModule, GAM_g_ucModuleId, 0, uwError, -1, 255, 255, NULL);
 }
 
 /* 0x17fcb0 : désinitialisation : ne fait que signaler un objet ou des informations de caméra absents */
-void CAM_fn_vCineinfoDesinit(CAM_tdstEngineObject_ *p_stObject, ubiS32 eInit)
+void CAM_fn_vCineinfoDesinit(tdstEngineObject *p_stObject, ubiS32 eInit)
 {
     (void)eInit;
     if (p_stObject == NULL)
         CAM_fn_vReportError(CAM_C_uwErrNoEngineObject);
-    if (p_stObject->hCineInfo == NULL)
+    if (p_stObject->h_Cineinfo == NULL)
         CAM_fn_vReportError(CAM_C_uwErrNoCineinfo);
 }
 
@@ -858,9 +858,9 @@ void CAM_fn_vTestOppositeCollision(CAM_tdstUpdateCamera *p_stUpdate)
 /* Super-objet d'un canal d'animation de l'acteur (NULL s'il n'a pas de canaux) */
 static HIE_tdstSuperObject *CAM_fn_hGetChannelSuperObject(HIE_tdstSuperObject *hPerso, ubiU8 ucChannel)
 {
-    CAM_tdstAChannel_ *d_stChannels = CAM_M_hEngineObject(hPerso)->h_3dData->hArrayOfChannels;
+    tdstAChannel *d_stChannels = M_hEngineObject(hPerso)->h_3dData->hArrayOfChannels;
 
-    return d_stChannels != NULL ? d_stChannels[ucChannel].hSupObject : NULL;
+    return d_stChannels != NULL ? d_stChannels[ucChannel].hSuperObject : NULL;
 }
 
 /* 0x8b6c0 : axes de l'acteur visé (ou de son canal) : p_stSight = -(axe Y de sa matrice globale),
@@ -886,7 +886,7 @@ void CAM_fn_vGetPersoSightAxis(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVecto
 ubiS8 CAM_fn_cSendSegmentInDynamicWorld(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, HIE_tdstSuperObject *hSector,
                                         HIE_tdstSuperObject *hCamera, tdstCineinfo *p_stCineinfo)
 {
-    ubiU8 ucPriority = CS_fn_ucGetCharacterPriority(CAM_M_hEngineObject(hCamera)->h_CollSet);
+    ubiU8 ucPriority = CS_fn_ucGetCharacterPriority(M_hEngineObject(hCamera)->h_CollSet);
     MTH3D_tdstVector stVector;
     SECT_tdstListOfSOCharacters *p_stNode;
 
@@ -897,9 +897,9 @@ ubiS8 CAM_fn_cSendSegmentInDynamicWorld(MTH3D_tdstVector *p_stA, MTH3D_tdstVecto
     for (p_stNode = SECT_M_Sector(hSector)->stListOfCharacters.hFirstElement; p_stNode != NULL;
          p_stNode = p_stNode->hNextBrother) {
         HIE_tdstSuperObject *hCharacter = p_stNode->hPointerOfCharacter;
-        CAM_tdstEngineObject_ *p_stObject = CAM_M_hEngineObject(hCharacter);
+        tdstEngineObject *p_stObject = M_hEngineObject(hCharacter);
         tdstCollSet *p_stCollSet = p_stObject->h_CollSet;
-        CAM_tdstStandardGame_ *p_stStdGame = p_stObject->h_StandardGame;
+        tdstStandardGame *p_stStdGame = p_stObject->h_StandardGame;
         ACP_tdxBool bObstacle = 0;
 
         if (p_stCollSet != NULL && CS_fn_ucGetCharacterPriority(p_stCollSet) == ucPriority)
@@ -926,9 +926,9 @@ tdstNodeInterpret *CAM_fn_p_GetViewportCoordinates(HIE_tdstSuperObject *hSO, tds
 
     stPoint = stParam.uParam.stVector;
     fn_vGetViewportCoordinates(&stResult, &stPoint,
-                               &CAM_g_stEngineStructure.a_stViewportAttributes[p_stCineinfo->hCurrent->eTypeOfViewport]);
+                               &GAM_g_stEngineStructure.a_stViewportAttributes[p_stCineinfo->hCurrent->eTypeOfViewport]);
     CAM_fn_vCopyVectorBits(&p_stParam->uParam.stVector, &stResult);
-    p_stParam->eType = CAM_C_lGetSetTypeVector;
+    p_stParam->eType = AI_C_eGetSetTypeVector;
     return p_stNext;
 }
 
@@ -957,11 +957,11 @@ tdstNodeInterpret *CAM_fn_p_stGetTypeOfViewport(HIE_tdstSuperObject *hSO, tdstNo
 }
 
 /* Objet moteur d'un super-objet acteur (NULL sinon) */
-static CAM_tdstEngineObject_ *CAM_fn_p_stGetActorObject(HIE_tdstSuperObject *hSO)
+static tdstEngineObject *CAM_fn_p_stGetActorObject(HIE_tdstSuperObject *hSO)
 {
     if (hSO == NULL || hSO->ulTypeOfLinkedObject != HIE_C_ulActor)
         return NULL;
-    return CAM_M_hEngineObject(hSO);
+    return M_hEngineObject(hSO);
 }
 
 /* 0x7e350 : acteur visé par la caméra (paramètre : jeu de paramètres) */
@@ -973,7 +973,7 @@ tdstNodeInterpret *CAM_fn_p_stGetTargetedSuperObject(HIE_tdstSuperObject *hSO, t
     tdstInternalStructurCineinfo *p_stInternal = CAM_fn_p_stSelectInternal(p_stCineinfo, p_stParam->uParam.lValue);
 
     p_stParam->uParam.lValue = (ubiS32)CAM_fn_p_stGetActorObject(p_stInternal->hSuperObjectTargeted);
-    p_stParam->eType = CAM_C_lGetSetTypePerso;
+    p_stParam->eType = AI_C_eGetSetTypePerso;
     return p_stNext;
 }
 
@@ -1025,7 +1025,7 @@ tdstNodeInterpret *CAM_fn_p_stComputeTargetWithTgtPerso(HIE_tdstSuperObject *hSO
     CAM_fn_vInitCameraStructure(hCamera, &stUpdate);
     if (stUpdate.hCurrent->hSuperObjectTargeted == NULL) {
         CAM_fn_vCopyVectorBits(&p_stParam->uParam.stVector, (MTH3D_tdstVector *)stUpdate.hCurrent->hSuperObjectTargeted);
-        p_stParam->eType = CAM_C_lGetSetTypeVector;
+        p_stParam->eType = AI_C_eGetSetTypeVector;
         return p_stNode;
     }
     uwSavedFlags = stUpdate.hWork->uwIAFlags;
@@ -1035,7 +1035,7 @@ tdstNodeInterpret *CAM_fn_p_stComputeTargetWithTgtPerso(HIE_tdstSuperObject *hSO
     CAM_fn_vComputeTarget(&stUpdate);
     stUpdate.hWork->uwIAFlags = uwSavedFlags;
     CAM_fn_vCopyVectorBits(&p_stParam->uParam.stVector, &stUpdate.stTarget);
-    p_stParam->eType = CAM_C_lGetSetTypeVector;
+    p_stParam->eType = AI_C_eGetSetTypeVector;
     return p_stNode;
 }
 
@@ -1045,13 +1045,13 @@ tdstNodeInterpret *CAM_fn_p_stComputeTargetWithTgtPerso(HIE_tdstSuperObject *hSO
 #define CAM_C_uwAIErrUnknownFunction 39
 
 /* Acteur caméra d'un viewport (NULL si pas de caméra, ou si ce n'est pas un acteur) */
-static CAM_tdstEngineObject_ *CAM_fn_p_stGetViewportCameraObject(ubiS32 lViewport)
+static tdstEngineObject *CAM_fn_p_stGetViewportCameraObject(ubiS32 lViewport)
 {
     if (CAM_fn_hGetActiveCamera(lViewport) == NULL)
         return NULL;
     if (CAM_fn_hGetActiveCamera(lViewport)->ulTypeOfLinkedObject != HIE_C_ulActor)
         return NULL;
-    return CAM_M_hEngineObject(CAM_fn_hGetActiveCamera(lViewport));
+    return M_hEngineObject(CAM_fn_hGetActiveCamera(lViewport));
 }
 
 /* 0x7df70 : caméra d'un viewport (404 : viewport en paramètre ; 405 : viewport 0) */
@@ -1069,7 +1069,7 @@ tdstNodeInterpret *CAM_fn_p_stGetCameraOfViewport(HIE_tdstSuperObject *hSO, tdst
         fn_vOnAIErm_M_UpdateLastError(CAM_C_uwAIErrUnknownFunction, NULL);
         return p_stNode;
     }
-    p_stParam->eType = CAM_C_lGetSetTypePerso;
+    p_stParam->eType = AI_C_eGetSetTypePerso;
     return p_stNode;
 }
 
@@ -1116,7 +1116,7 @@ tdstNodeInterpret *CAM_fn_p_stChangeTgtPerso(HIE_tdstSuperObject *hSO, tdstNodeI
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     lHow = stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hTargeted = fn_h_StandardGameGetSuperObject(((CAM_tdstEngineObject_ *)stParam.uParam.lValue)->h_StandardGame);
+    hTargeted = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame);
     if (lMode == 1) {
         CAM_fn_vSetCineinfoWorkFromCurrent(p_stCineinfo);
         p_stTarget = p_stCineinfo->hWork;
@@ -1142,8 +1142,8 @@ tdstNodeInterpret *CAM_fn_p_stChangeTgtPerso(HIE_tdstSuperObject *hSO, tdstNodeI
  * qu'il vient de remettre à zéro : sans effet, omis.) */
 void CAM_fn_vSetCameraInList(HIE_tdstSuperObject *hCamera)
 {
-    CAM_tdstCameraList *p_stList = &CAM_g_stEngineStructure.stCameraList;
-    CAM_tdstCameraNode *p_stNode = HMU_fn_p_vMalloc(sizeof(CAM_tdstCameraNode), 0);
+    tdstNodeCameraList *p_stList = &GAM_g_stEngineStructure.stCameraList;
+    tdstNodeCamera *p_stNode = HMU_fn_p_vMalloc(sizeof(tdstNodeCamera), 0);
 
     p_stNode->hCamera = hCamera;
     p_stNode->hNextBrother = NULL;
@@ -1165,11 +1165,11 @@ void CAM_fn_vSetCameraInList(HIE_tdstSuperObject *hCamera)
  * viewports valides 3 … 0 */
 void CAM_fn_vCameraManagement(void)
 {
-    CAM_tdstCameraNode *p_stNode;
+    tdstNodeCamera *p_stNode;
     ubiS32 lViewport;
 
     if (CAM_g_uwEngineMode != CAM_C_uwEngineModeNoCameras) {
-        for (p_stNode = CAM_g_stEngineStructure.stCameraList.hFirstElement; p_stNode != NULL;
+        for (p_stNode = GAM_g_stEngineStructure.stCameraList.hFirstElement; p_stNode != NULL;
              p_stNode = p_stNode->hNextBrother) {
             HIE_tdstSuperObject *hCamera = p_stNode->hCamera;
             tdstCineinfo *p_stCineinfo = CAM_M_hCineinfo(hCamera);
@@ -1198,7 +1198,7 @@ void CAM_fn_vApplyTransparencyOnSuperObject(tdstCineinfo *p_stCineinfo)
 {
     tdstTransparentSuperObjectForCamera *p_stItem = p_stCineinfo->a10_stTransparentSuperObjectForCamera;
     tdstTransparentSuperObjectForCamera *p_stEnd = p_stItem + p_stCineinfo->xNumberOfTransparentSuperObjectForCamera;
-    MTH_tdxReal xStep = (MTH_tdxReal)CAM_g_stEngineStructure.ulDeltaTime * p_stCineinfo->fTransparencySpeed;
+    MTH_tdxReal xStep = (MTH_tdxReal)GAM_g_stEngineStructure.ulUsefulDeltaTime * p_stCineinfo->fTransparencySpeed;
 
     for (; p_stItem < p_stEnd; p_stItem++) {
         HIE_tdstSuperObject *hSO;
@@ -1433,13 +1433,13 @@ void CAM_fn_vChangeAVectorParameter(tdstCineinfo *p_stCineinfo, MTH3D_tdstVector
 
 /* 0x17fdb0 : initialisation des informations de caméra d'un acteur. Premier chargement : la caméra entre dans
  * la liste des caméras. Puis, pour les modes 1 … 5, elle vise le personnage principal et est réinitialisée. */
-void CAM_fn_vCineinfoInit(CAM_tdstEngineObject_ *p_stObject, ubiS32 eInit)
+void CAM_fn_vCineinfoInit(tdstEngineObject *p_stObject, ubiS32 eInit)
 {
     tdstCineinfo *p_stCineinfo;
 
     if (p_stObject == NULL)
         CAM_fn_vReportError(CAM_C_uwErrNoEngineObject);
-    p_stCineinfo = p_stObject->hCineInfo;
+    p_stCineinfo = p_stObject->h_Cineinfo;
     if (p_stCineinfo == NULL)
         CAM_fn_vReportError(CAM_C_uwErrNoCineinfo);
     if (eInit == CAM_C_eObjectTreeInitFirstLoad) {
@@ -1473,7 +1473,7 @@ tdstNodeInterpret *CAM_fn_p_stChangeSecondTgtPerso(HIE_tdstSuperObject *hSO, tds
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     lHow = stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hTargeted = fn_h_StandardGameGetSuperObject(((CAM_tdstEngineObject_ *)stParam.uParam.lValue)->h_StandardGame);
+    hTargeted = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     R3_CopyWord(&ulApexRatio, &stParam.uParam.xValue);
     if (p_stCineinfo->ucPerIAFlags & CAM_C_ucPerIAFlag_Visibility) {
@@ -1515,7 +1515,7 @@ tdstNodeInterpret *CAM_fn_p_stAssociateViewport(HIE_tdstSuperObject *hSO, tdstNo
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     lMode = stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hNewCamera = fn_h_StandardGameGetSuperObject(((CAM_tdstEngineObject_ *)stParam.uParam.lValue)->h_StandardGame);
+    hNewCamera = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame);
     hOldCamera = CAM_fn_hGetActiveCamera(lViewport);
     if (hNewCamera == hOldCamera)
         return p_stNode;
@@ -1533,7 +1533,7 @@ tdstNodeInterpret *CAM_fn_p_stAssociateViewport(HIE_tdstSuperObject *hSO, tdstNo
         p_stNewCineinfo->hVisibility->eTypeOfViewport = lViewport;
         GAM_fn_vChangeCharacterForMicro(hNewCamera);
     }
-    if (hOldCamera != NULL && CAM_g_stEngineStructure.hProtectedCamera != hOldCamera) {
+    if (hOldCamera != NULL && GAM_g_stEngineStructure.hDebugCamera != hOldCamera) {
         if (lMode == 1)
             CAM_fn_vActivateCamera(p_stOldCineinfo, 0, 0);
         p_stOldCineinfo->hCurrent->eTypeOfViewport = CAM_C_lTypeOfViewportInvalid;
@@ -1556,8 +1556,8 @@ void CAM_fn_vCheckForABetterPos(CAM_tdstUpdateCamera *p_stUpdate)
     ubiS8 cFound;
 
     p_stUpdate->p_stCineinfo->xCounter1 =
-        p_stUpdate->p_stCineinfo->xCounter1 + (MTH_tdxReal)CAM_g_stEngineStructure.ulDeltaTime;
-    xDelay = 1000.0f * (MTH_tdxReal)CAM_g_stCameraConstants.swBetterPosDelay * CAM_g_stEngineStructure.xTimeFactor;
+        p_stUpdate->p_stCineinfo->xCounter1 + (MTH_tdxReal)GAM_g_stEngineStructure.ulUsefulDeltaTime;
+    xDelay = 1000.0f * (MTH_tdxReal)CAM_g_stCameraConstants.swBetterPosDelay * GAM_g_stEngineStructure.xFrameLength;
     if (p_stUpdate->p_stCineinfo->xCounter1 < xDelay)
         return;
     if (CAM_g_stCameraConstants.swFlags & CAM_C_swConstFlag_NoBetterPos)
@@ -1656,7 +1656,7 @@ tdstNodeInterpret *CAM_fn_p_stForceBestPos(HIE_tdstSuperObject *hSO, tdstNodeInt
 /* 0x1bab50 : vide les viewports, puis y replace les caméras actives d'après leurs paramètres initiaux */
 void CAM_fn_vReInitCameras(void)
 {
-    CAM_tdstCameraNode *p_stNode, *p_stNext;
+    tdstNodeCamera *p_stNode, *p_stNext;
     ubiS32 lViewport;
 
     for (lViewport = 0; lViewport <= CAM_C_lMaxViewport; lViewport++) {
@@ -1666,7 +1666,7 @@ void CAM_fn_vReInitCameras(void)
         p_stViewport->bValid = 0;
     }
     /* le maillon suivant est lu avant de traiter le maillon courant */
-    p_stNode = CAM_g_stEngineStructure.stCameraList.hFirstElement;
+    p_stNode = GAM_g_stEngineStructure.stCameraList.hFirstElement;
     p_stNext = p_stNode != NULL ? p_stNode->hNextBrother : NULL;
     while (p_stNode != NULL) {
         HIE_tdstSuperObject *hCamera = p_stNode->hCamera;
@@ -1685,19 +1685,19 @@ void CAM_fn_vReInitCameras(void)
 
 /* 0x180340 : libération : ne fait que signaler un objet, des informations de caméra ou des jeux de paramètres
  * absents */
-void CAM_fn_vCineinfoFree(CAM_tdstEngineObject_ *p_stObject)
+void CAM_fn_vCineinfoFree(tdstEngineObject *p_stObject)
 {
     if (p_stObject == NULL)
         CAM_fn_vReportError(CAM_C_uwErrNoEngineObject);
-    if (p_stObject->hCineInfo == NULL)
+    if (p_stObject->h_Cineinfo == NULL)
         CAM_fn_vReportError(CAM_C_uwErrNoCineinfo);
-    if (p_stObject->hCineInfo->hInit == NULL)
+    if (p_stObject->h_Cineinfo->hInit == NULL)
         CAM_fn_vReportError(CAM_C_uwErrNoCineinfo);
-    if (p_stObject->hCineInfo->hCurrent == NULL)
+    if (p_stObject->h_Cineinfo->hCurrent == NULL)
         CAM_fn_vReportError(CAM_C_uwErrNoCineinfo);
-    if (p_stObject->hCineInfo->hVisibility == NULL)
+    if (p_stObject->h_Cineinfo->hVisibility == NULL)
         CAM_fn_vReportError(CAM_C_uwErrNoCineinfo);
-    if (p_stObject->hCineInfo->hWork == NULL)
+    if (p_stObject->h_Cineinfo->hWork == NULL)
         CAM_fn_vReportError(CAM_C_uwErrNoCineinfo);
 }
 
@@ -1761,7 +1761,7 @@ tdstNodeInterpret *CAM_fn_p_stUpdatePosition(HIE_tdstSuperObject *hSO, tdstNodeI
     tdstCineinfo *p_stCineinfo = CAM_M_hCineinfo(hCamera);
     CAM_tdstUpdateCamera stUpdate;
     DNM_stDynamics *p_stDynamics;
-    DNM_tdstReport_ *p_stReport;
+    DNM_tdstReport *p_stReport;
     MTH3D_tdstVector *p_stPos;
 
     CAM_fn_vSetLightComputation(p_stCineinfo, 0);
@@ -1775,13 +1775,13 @@ tdstNodeInterpret *CAM_fn_p_stUpdatePosition(HIE_tdstSuperObject *hSO, tdstNodeI
         MEC_fn_vUpdateSpeed(stUpdate.hWork->hSuperObjectTargeted);
     if (!p_stCineinfo->bCanDoBestPos && (p_stDynamics->ulEndFlags & CAM_C_ulEndFlagCanDoBestPos))
         p_stCineinfo->bCanDoBestPos = 1;
-    p_stReport = (DNM_tdstReport_ *)p_stDynamics->m_pstReport;
+    p_stReport = p_stDynamics->m_pstReport;
     p_stPos = &p_stReport->m_stAbsoluteCurrPosition.m_stLinear;
     if ((R3_FloatBits(p_stPos->xX) & 0x7FFFFFFFu) != 0 || (R3_FloatBits(p_stPos->xY) & 0x7FFFFFFFu) != 0
         || (R3_FloatBits(p_stPos->xZ) & 0x7FFFFFFFu) != 0) {
-        CAM_fn_vRemindSpeed(p_stCineinfo, &((DNM_tdstReport_ *)p_stDynamics->m_pstReport)->m_stAbsoluteCurrSpeed);
-        CAM_fn_vRemindPos(stUpdate.p_stCineinfo, &((DNM_tdstReport_ *)p_stDynamics->m_pstReport)->m_stAbsoluteCurrPosition);
-        CAM_fn_vRemindTime(stUpdate.p_stCineinfo, (MTH_tdxReal)CAM_g_stEngineStructure.ulDeltaTime / 1000.0f);
+        CAM_fn_vRemindSpeed(p_stCineinfo, &(p_stDynamics->m_pstReport)->m_stAbsoluteCurrSpeed);
+        CAM_fn_vRemindPos(stUpdate.p_stCineinfo, &(p_stDynamics->m_pstReport)->m_stAbsoluteCurrPosition);
+        CAM_fn_vRemindTime(stUpdate.p_stCineinfo, (MTH_tdxReal)GAM_g_stEngineStructure.ulUsefulDeltaTime / 1000.0f);
     }
     CAM_fn_vUpdateGeneralCamera(&stUpdate);
     CAM_fn_vSendParametersToParsing(&stUpdate);
@@ -1859,7 +1859,7 @@ void CAM_fn_vComputeTargetedPersoPos(CAM_tdstUpdateCamera *p_stUpdate, HIE_tdstS
     R3_CopyWord(&p_stRealPos->xZ, &p_stMatrix->stTransformMatrix.stCol_3.xZ);
     if (!(p_stUpdate->p_stCineinfo->ucVolIAFlags & CAM_C_ucVolIAFlag_02)
         && !(p_stUpdate->hWork->uwIAFlags & CAM_C_uwIAFlag_NoAverageMoveTgtPerso)
-        && ucChannel == CAM_C_ucNoChannel && CAM_M_hEngineObject(hPerso)->h_Dynam != NULL)
+        && ucChannel == CAM_C_ucNoChannel && M_hEngineObject(hPerso)->h_Dynam != NULL)
         CAM_fn_vAveragePosition(p_stUpdate->p_stCineinfo, CAM_g_stCameraConstants.xAveragePosTime, p_stPos);
     else
         CAM_fn_vCopyVectorBits(p_stPos, p_stRealPos);
@@ -1890,7 +1890,7 @@ tdstNodeInterpret *CAM_fn_p_stGetBestPos(HIE_tdstSuperObject *hSO, tdstNodeInter
                     &((MAT_tdstTransformation *)hCamera->hGlobalMatrix)->stTransformMatrix.stCol_3.xY);
         R3_CopyWord(&p_stParam->uParam.stVector.xZ,
                     &((MAT_tdstTransformation *)hCamera->hGlobalMatrix)->stTransformMatrix.stCol_3.xZ);
-        p_stParam->eType = CAM_C_lGetSetTypeVector;
+        p_stParam->eType = AI_C_eGetSetTypeVector;
         return p_stNode;
     }
     CAM_fn_vComputeBestPosition(hCamera, &stUpdate);
@@ -1905,7 +1905,7 @@ tdstNodeInterpret *CAM_fn_p_stGetBestPos(HIE_tdstSuperObject *hSO, tdstNodeInter
     }
     stUpdate.p_stCineinfo->eState = CAM_C_lStateNormal;
     CAM_fn_vCopyVectorBits(&p_stParam->uParam.stVector, &stPos);
-    p_stParam->eType = CAM_C_lGetSetTypeVector;
+    p_stParam->eType = AI_C_eGetSetTypeVector;
     return p_stNode;
 }
 
@@ -1984,7 +1984,7 @@ tdstNodeInterpret *CAM_fn_p_stGetVectorParameter(HIE_tdstSuperObject *hSO, tdstN
                 &CAM_fn_p_stGetVectorOf(CAM_fn_p_stSelectInternal(p_stCineinfo, lWhich), eFuncId)->xY);
     R3_CopyWord(&p_stParam->uParam.stVector.xZ,
                 &CAM_fn_p_stGetVectorOf(CAM_fn_p_stSelectInternal(p_stCineinfo, lWhich), eFuncId)->xZ);
-    p_stParam->eType = CAM_C_lGetSetTypeVector;
+    p_stParam->eType = AI_C_eGetSetTypeVector;
     return p_stNext;
 }
 
@@ -2166,8 +2166,8 @@ void CAM_fn_vSendParametersToParsing(CAM_tdstUpdateCamera *p_stUpdate)
     p_stWork = p_stUpdate->hWork;
     hTargeted = p_stWork->hSuperObjectTargeted;
     if (hTargeted != NULL && (p_stWork->uwDNMFlags & CAM_C_uwDNMFlag_TargetSector)) {
-        CAM_tdstEngineObject_ *p_stCameraObject = CAM_M_hEngineObject(p_stUpdate->hCamera);
-        HIE_tdstSuperObject *hSector = fn_h_SectInfoGetCurrentSector(CAM_M_hEngineObject(hTargeted)->h_SectInfo);
+        tdstEngineObject *p_stCameraObject = M_hEngineObject(p_stUpdate->hCamera);
+        HIE_tdstSuperObject *hSector = fn_h_SectInfoGetCurrentSector(M_hEngineObject(hTargeted)->h_SectInfo);
 
         fn_vSectInfoSetCurrentSector(p_stCameraObject->h_SectInfo, hSector);
     }
@@ -2271,21 +2271,21 @@ ubiS32 CAM_lHaveITakeSThgIntoTheMug(DNM_stMecObstacle *p_stObstacle, HIE_tdstSup
 
 /* 0x180510 : alloue les informations de caméra de l'acteur et ses quatre jeux de paramètres ; le jeu initial
  * reçoit les valeurs par défaut (chaque écriture repasse par l'objet, comme l'original) */
-void CAM_fn_vCineinfoAlloc(CAM_tdstEngineObject_ *p_stObject)
+void CAM_fn_vCineinfoAlloc(tdstEngineObject *p_stObject)
 {
-#define CAM_M_Init (p_stObject->hCineInfo->hInit)
+#define CAM_M_Init (p_stObject->h_Cineinfo->hInit)
     tdstCineinfo *p_stCineinfo;
     ubiS32 i;
 
     if (p_stObject == NULL)
         CAM_fn_vReportError(CAM_C_uwErrNoEngineObject);
-    if (p_stObject->hCineInfo != NULL)
+    if (p_stObject->h_Cineinfo != NULL)
         CAM_fn_vReportError(CAM_C_uwErrCineinfoAlreadyAllocated);
-    p_stObject->hCineInfo = HMU_fn_p_vMalloc(sizeof(tdstCineinfo), 0);
-    p_stObject->hCineInfo->hInit = HMU_fn_p_vMalloc(sizeof(tdstInternalStructurCineinfo), 0);
-    p_stObject->hCineInfo->hCurrent = HMU_fn_p_vMalloc(sizeof(tdstInternalStructurCineinfo), 0);
-    p_stObject->hCineInfo->hVisibility = HMU_fn_p_vMalloc(sizeof(tdstInternalStructurCineinfo), 0);
-    p_stObject->hCineInfo->hWork = HMU_fn_p_vMalloc(sizeof(tdstInternalStructurCineinfo), 0);
+    p_stObject->h_Cineinfo = HMU_fn_p_vMalloc(sizeof(tdstCineinfo), 0);
+    p_stObject->h_Cineinfo->hInit = HMU_fn_p_vMalloc(sizeof(tdstInternalStructurCineinfo), 0);
+    p_stObject->h_Cineinfo->hCurrent = HMU_fn_p_vMalloc(sizeof(tdstInternalStructurCineinfo), 0);
+    p_stObject->h_Cineinfo->hVisibility = HMU_fn_p_vMalloc(sizeof(tdstInternalStructurCineinfo), 0);
+    p_stObject->h_Cineinfo->hWork = HMU_fn_p_vMalloc(sizeof(tdstInternalStructurCineinfo), 0);
     CAM_M_Init->stShiftTarget.xX = 0.0f;
     CAM_M_Init->stShiftTarget.xY = 0.0f;
     CAM_M_Init->stShiftTarget.xZ = 0.0f;
@@ -2320,7 +2320,7 @@ void CAM_fn_vCineinfoAlloc(CAM_tdstEngineObject_ *p_stObject)
     CAM_M_Init->cChannel = (char)CAM_C_ucNoChannel;
     CAM_M_Init->bIsActive = 0;
 #undef CAM_M_Init
-    p_stCineinfo = p_stObject->hCineInfo;
+    p_stCineinfo = p_stObject->h_Cineinfo;
     for (i = 0; i < CAM_C_xMaxTransparentSuperObject; i++) {
         tdstTransparentSuperObjectForCamera *p_stItem = &p_stCineinfo->a10_stTransparentSuperObjectForCamera[i];
 
@@ -2331,9 +2331,9 @@ void CAM_fn_vCineinfoAlloc(CAM_tdstEngineObject_ *p_stObject)
         p_stItem->bIncrease = 0;
     }
     p_stCineinfo->xNumberOfTransparentSuperObjectForCamera = 0;
-    p_stObject->hCineInfo->fTransparency = CAM_C_xDefaultTransparency;
-    p_stObject->hCineInfo->fTransparencySpeed = 1.0f;
-    p_stObject->hCineInfo->bLightComputation = 0;
+    p_stObject->h_Cineinfo->fTransparency = CAM_C_xDefaultTransparency;
+    p_stObject->h_Cineinfo->fTransparencySpeed = 1.0f;
+    p_stObject->h_Cineinfo->bLightComputation = 0;
 }
 
 /* Maillon d'une liste de secteurs en interaction (SECT_tdstSector.stListOfSectorsIn…Interaction) — à déplacer
@@ -2410,11 +2410,11 @@ ubiS8 CAM_fn_cSendSegment(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_
     stB.xY = CAM_fn_xQuantize(p_stB->xY);
     stB.xZ = CAM_fn_xQuantize(p_stB->xZ);
     hCamera = p_stUpdate->hCamera;
-    hCameraSector = fn_h_SectInfoGetCurrentSector(CAM_M_hEngineObject(hCamera)->h_SectInfo);
+    hCameraSector = fn_h_SectInfoGetCurrentSector(M_hEngineObject(hCamera)->h_SectInfo);
     hSector = hCameraSector;
     hTargeted = p_stUpdate->hWork->hSuperObjectTargeted;
     if (hTargeted != NULL)
-        hSector = fn_h_SectInfoGetCurrentSector(CAM_M_hEngineObject(hTargeted)->h_SectInfo);
+        hSector = fn_h_SectInfoGetCurrentSector(M_hEngineObject(hTargeted)->h_SectInfo);
     stAB.xX = stB.xX - stA.xX;
     stAB.xY = stB.xY - stA.xY;
     stAB.xZ = stB.xZ - stA.xZ;

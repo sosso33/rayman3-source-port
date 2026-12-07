@@ -6,7 +6,7 @@
 
 #define M_ProcId(p_stNode) ((p_stNode)[-1].lParam)
 #define M_SuperObjectOfPerso(lValue) \
-    fn_h_StandardGameGetSuperObject(((AI_tdstEngineObject *)(lValue))->h_StandardGame)
+    fn_h_StandardGameGetSuperObject(((tdstEngineObject *)(lValue))->h_StandardGame)
 
 #define AI_C_ulCinematicErrorBoxStyle 0x40030u
 
@@ -234,7 +234,7 @@ tdstNodeInterpret *fn_p_stHandleFamilyDynamicLoad(HIE_tdstSuperObject *hSO, tdst
  * procédures qui valent pour toutes les manettes (743, 744, 745, 748) */
 tdstNodeInterpret *fn_p_stFFBProcedures(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
-    ubiU32 ulTime = LNK_g_stEngineStructure.ulCurrentTime;
+    ubiU32 ulTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
     ubiS32 eProcId = M_ProcId(p_stNode);
     tdstGetSetParam stParam;
     ubiU8 ucPad = 0;
@@ -403,14 +403,14 @@ tdstNodeInterpret *fn_p_stDisplaySegment(HIE_tdstSuperObject *hSO, tdstNodeInter
 tdstNodeInterpret *fn_p_stBrainActivationProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);
-    AI_tdstBrain *p_stBrain = M_EngineObject(hSO)->h_Brain;
+    tdstBrain *p_stBrain = M_hEngineObject(hSO)->h_Brain;
     tdstGetSetParam stParam;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     if (eProcId == 706)
-        p_stBrain->ucActive = 1;
+        p_stBrain->bActiveDuringTransition = 1;
     else if (eProcId == 707)
-        p_stBrain->ucActive = 0;
+        p_stBrain->bActiveDuringTransition = 0;
     return p_stNode;
 }
 

@@ -14,27 +14,15 @@
 #include "../hie/hie.h"
 #include "../ai/ai.h"
 #include "../mec/mec.h"
+#include "../gam/gam_object.h"
+#include "../gam/gam_engine_struct.h"
+#include "../wp/wp_types.h"
 
 /* ---------------------------------------------------------------------------------------------------------
- * Vues partielles (à déplacer : fusion avec les définitions des autres modules)
+ * Types propres à ce lot (les types partagés sont dans src/ai/ai.h, src/gam, src/dnm, src/wp…)
  * --------------------------------------------------------------------------------------------------------- */
 
-/* Nœud de l'arbre vu en entier (à déplacer : à fusionner dans tdstNodeInterpret de ai.h, dont aUnknown04 cache
- * ces deux champs) */
-typedef struct AI_tdstNodeInterpretFull {
-    ubiS32 lParam;                        /* +0x00 */
-    ubiU16 uwNodeToSkip;                  /* +0x04 nombre de nœuds à sauter, mémorisé au premier saut (0 : inconnu) */
-    ubiU8 ucDepth;                        /* +0x06 profondeur du nœud dans l'arbre */
-    ubiU8 ucType;                         /* +0x07 */
-} AI_tdstNodeInterpretFull;
-R3_CHECK_OFFSET(AI_tdstNodeInterpretFull, ucDepth, 6);
-#define M_NodeFull(p) ((AI_tdstNodeInterpretFull *)(p))
-
-/* Types de nœud (ucType, supposés d'après l'usage) */
-#define AI_C_ucNodeKeyWord 0
-#define AI_C_ucNodeEndTree 8
-
-/* Mots-clés (lParam d'un nœud de type AI_C_ucNodeKeyWord) */
+/* Mots-clés (lParam d'un nœud de type AI_C_ucNodeTypeKeyWord) */
 #define AI_C_lKeyWordIf 0
 #define AI_C_lKeyWordIfNot 1
 #define AI_C_lKeyWordIfDebug 14
@@ -43,117 +31,15 @@ R3_CHECK_OFFSET(AI_tdstNodeInterpretFull, ucDepth, 6);
 #define AI_C_lKeyWordWhile 34
 #define AI_C_lKeyWordEndWhile 36
 
-/* Types de valeur (tdstGetSetParam.eType, supposés) */
-#define AI_C_eGetSetTypePerso 11
-#define AI_C_eGetSetTypeReal 8
-#define AI_C_eGetSetTypeString 9      /* chaîne (ou marqueur de musique : même type, supposé) */
-#define AI_C_eGetSetTypeVector 21
-#define AI_C_eGetSetTypeColor 40
-#define AI_C_eGetSetTypeTime 7
-#define AI_C_eGetSetTypeCollideMask 26
-#define AI_C_eGetSetTypeGameMaterial 38
-
 /* Erreur signalée pour un identifiant inattendu (supposé) */
 #define AI_C_uwErrorUnknownId 43
 #define AI_C_uwErrorUnknownFunctionId 39
 #define AI_C_uwErrorUnknownProcedureId 40
 
-/* Objet moteur d'un acteur (template tdstEngineObject) — à déplacer (même disposition que gam.h) */
-typedef struct AI_tdstEngineObject {
-    struct AI_tdst3dData *h_3dData;                /* +0x00 */
-    struct AI_tdstStandardGame *h_StandardGame;    /* +0x04 */
-    void *h_Dynam;                                 /* +0x08 tdstDynam * */
-    struct AI_tdstBrain *h_Brain;                  /* +0x0c */
-    void *h_Cineinfo;                              /* +0x10 */
-    void *h_CollSet;                               /* +0x14 tdstCollSet * */
-    void *h_MSWay;                                 /* +0x18 */
-    void *h_MSLight;                               /* +0x1c */
-    void *h_SectInfo;                              /* +0x20 */
-    void *h_Micro;                                 /* +0x24 */
-    void *h_MSSound;                               /* +0x28 */
-} AI_tdstEngineObject;
-R3_CHECK_OFFSET(AI_tdstEngineObject, h_MSSound, 0x28);
-
-/* Données 3D (template tdst3dData) — à déplacer (voir pla.h) */
-typedef struct AI_tdst3dData {
-    ubiU8 aUnknown00[4];
-    void *h_CurrentState;                          /* +0x04 tdstState * (état courant) */
-    ubiU32 ulUnknown08;                            /* +0x08 remis à 0 au début d'une action */
-    ubiU8 aUnknown0c[8];
-    void *h_Family;                                /* +0x14 */
-    ubiU8 aUnknown18[0x70 - 0x18];
-    MTH_tdxReal xCurrentFrame;                     /* +0x70 trame courante de l'animation (supposé) */
-    ubiU8 aUnknown74[0x9c - 0x74];
-    struct AI_tdstChildObjectNode *p_stFirstChildObject; /* +0x9c objets attachés (supposé) */
-    ubiU8 aUnknowna0[0x156 - 0xa0];
-    ubiU8 ucFrequency156;                          /* +0x156 fréquence de calcul (fonction 338) */
-    ubiU8 aUnknown157[0x16a - 0x157];
-    ubiU8 ucFrequency16a;                          /* +0x16a fréquence de calcul (fonction 339) */
-} AI_tdst3dData;
-R3_CHECK_OFFSET(AI_tdst3dData, ucFrequency16a, 0x16a);
-R3_CHECK_OFFSET(AI_tdst3dData, xCurrentFrame, 0x70);
-R3_CHECK_OFFSET(AI_tdst3dData, h_Family, 0x14);
-
-/* Données de jeu standard (template tdstStandardGame) — à déplacer */
-typedef struct AI_tdstStandardGame {
-    ubiS32 lObjectFamilyType;                      /* +0x00 (-1 : perso non valide ; supposé) */
-    ubiS32 lModelType;                             /* +0x04 (modèle d'un perso « toujours » ; supposé) */
-    ubiU8 aUnknown08[0xc];
-    void *hHandled;                                /* +0x14 comparé à LNK_g_stEngineStructure.hStandardGameHandled */
-    ubiU8 aUnknown18[4];
-    ubiU8 ucTractionFactor;                        /* +0x1c (supposé) */
-    ubiU8 aUnknown1d[3];
-    ubiU32 ulCustomBits;                           /* +0x20 */
-    ubiU32 ulAICustomBits;                         /* +0x24 bits 32 à 63 (supposé) */
-    ubiU8 aUnknown28[1];
-    ubiU8 ucMiscFlags;                             /* +0x29 bit 7 : trop loin (supposé) */
-    ubiU8 ucLimit2a;                               /* +0x2a limite rendue par la fonction 362 */
-    ubiU8 ucLimit2b;                               /* +0x2b limite rendue par la fonction 363 */
-    ubiU8 aUnknown2c[0xb];
-    ubiU8 ucLimit37;                               /* +0x37 limite rendue par la fonction 361 */
-} AI_tdstStandardGame;
-R3_CHECK_OFFSET(AI_tdstStandardGame, ucLimit37, 0x37);
-R3_CHECK_OFFSET(AI_tdstStandardGame, ulCustomBits, 0x20);
-R3_CHECK_OFFSET(AI_tdstStandardGame, ucMiscFlags, 0x29);
 #define AI_C_ulCustomBitsTooFarMask 0x004c0000u    /* bits des données standard qui autorisent le test « trop loin » */
 #define AI_C_ucMiscFlagTooFar 0x80u
 
-/* Cerveau et esprit (templates tdstBrain, AI_tdstMind) — à déplacer */
-typedef struct AI_tdstMind {
-    void *p_stAIModel;                             /* +0x00 */
-    struct AI_tdstIntelligence *p_stIntelligence;  /* +0x04 */
-    struct AI_tdstIntelligence *p_stReflex;        /* +0x08 */
-    struct AI_tdstDsgMem *p_stDsgMem;              /* +0x0c */
-} AI_tdstMind;
-typedef struct AI_tdstBrain {
-    AI_tdstMind *p_stMind;                         /* +0x00 */
-    GMT_tdstGameMaterial *hLastCollidedGoThroughMaterial; /* +0x04 */
-    ubiU8 ucUnknown08;
-    ubiU8 ucActive;                                /* +0x09 cerveau actif (supposé) */
-} AI_tdstBrain;
 
-
-/* Compte rendu de collision de la mécanique (DNM_tdstReport) — à déplacer dans src/dnm */
-typedef struct AI_tdstReportObstacle {
-    MTH_tdxReal xRate;                             /* +0x00 */
-    MTH3D_tdstVector stNorm;                       /* +0x04 */
-    MTH3D_tdstVector stContact;                    /* +0x10 */
-    GMT_tdstGameMaterial *hMyMaterial;             /* +0x1c */
-    GMT_tdstGameMaterial *hCollidedMaterial;       /* +0x20 */
-    HIE_tdstSuperObject *hSupObj;                  /* +0x24 */
-} AI_tdstReportObstacle;
-typedef struct AI_tdstDNMReport {
-    ubiU32 ulPrevSurfaceState;                     /* +0x00 */
-    ubiU32 ulCurrSurfaceState;                     /* +0x04 AI_C_ulSurface… */
-    AI_tdstReportObstacle stObstacle;              /* +0x08 */
-    AI_tdstReportObstacle stGround;                /* +0x30 */
-    AI_tdstReportObstacle stWall;                  /* +0x58 */
-    AI_tdstReportObstacle stCharacter;             /* +0x80 */
-    AI_tdstReportObstacle stWater;                 /* +0xa8 */
-    AI_tdstReportObstacle stCeil;                  /* +0xd0 */
-} AI_tdstDNMReport;
-R3_CHECK_OFFSET(AI_tdstDNMReport, stCharacter.hSupObj, 0xa4);
-R3_CHECK_OFFSET(AI_tdstDNMReport, stCeil.hCollidedMaterial, 0xf0);
 /* ulCurrSurfaceState (noms supposés) */
 #define AI_C_ulSurfaceGround 0x00000001u
 #define AI_C_ulSurfaceWall 0x00000004u
@@ -161,42 +47,9 @@ R3_CHECK_OFFSET(AI_tdstDNMReport, stCeil.hCollidedMaterial, 0xf0);
 #define AI_C_ulSurfaceWater 0x00000040u
 #define AI_C_ulSurfaceCharacter 0x00010000u
 
-/* Point de passage (WP_tdstWayPoint, vue partielle) */
-typedef struct AI_tdstWayPoint {
-    MTH3D_tdstVector stVertex;                     /* +0x00 */
-    MTH_tdxReal xRadius;                           /* +0x0c */
-    HIE_tdstSuperObject *hSuperObject;             /* +0x10 point attaché à un super-objet : position calculée */
-} AI_tdstWayPoint;
-
 /* Valeur absolue par les bits (l'original efface le bit de signe en mémoire) */
 #define M_Abs(x) R3_BitsFloat(R3_FloatBits(x) & 0x7FFFFFFFu)
 #define AI_C_xNullEpsilon 9.999999747378752e-06f
-
-/* Esprit : modèle, intelligence et réflexe (la vue AI_tdstMind ci-dessus en est le début) */
-typedef struct AI_tdstIntelligence {
-    ubiU8 aUnknown00[8];
-    void *p_stCurrentComport;                      /* +0x08 comportement en cours (supposé) */
-} AI_tdstIntelligence;
-
-/* Couleur des scripts : 4 composantes d'un octet (0 à 100), dans l'ordre de la mémoire */
-typedef struct AI_tdstColor {
-    ubiU8 a4_ucComponent[4];
-} AI_tdstColor;
-
-/* Variables de conception (« designer variables ») : description et mémoire */
-typedef struct AI_tdstDsgVarInfo {
-    ubiU32 ulOffsetInDsgMem;                       /* +0x00 */
-    ubiU8 aUnknown04[0xc];
-} AI_tdstDsgVarInfo;
-typedef struct AI_tdstDsgVar {
-    void *p_cDsgMemDefaultInit;                    /* +0x00 (supposé) */
-    AI_tdstDsgVarInfo *a_stDsgVarInfo;             /* +0x04 */
-} AI_tdstDsgVar;
-typedef struct AI_tdstDsgMem {
-    AI_tdstDsgVar **pp_stDsgVar;                   /* +0x00 */
-    void *p_cDsgMemInit;                           /* +0x04 (supposé) */
-    char *p_cDsgMemBuffer;                         /* +0x08 */
-} AI_tdstDsgMem;
 
 /* Emplacement de marqueur de musique (40 octets) */
 typedef struct AI_tdstMusicMarkerSlot {
@@ -204,13 +57,6 @@ typedef struct AI_tdstMusicMarkerSlot {
     ubiS32 lMarker;                                /* +0x20 */
     ubiU8 aUnknown24[4];
 } AI_tdstMusicMarkerSlot;
-
-/* Objet attaché aux données 3D (supposé) */
-typedef struct AI_tdstChildObjectNode {
-    HIE_tdstSuperObject *hChild;                   /* +0x00 */
-    ubiU8 aUnknown04[4];
-    struct AI_tdstChildObjectNode *p_stNext;       /* +0x08 */
-} AI_tdstChildObjectNode;
 
 /* Objet de collision (COL_tdstCollideObject, vue partielle) */
 typedef struct AI_tdstCollideObject {
@@ -225,17 +71,6 @@ typedef struct AI_tdstCine {
     ubiS32 lGeneratedEvent;                        /* +0x1c événement généré (supposé) */
 } AI_tdstCine;
 
-/* Liste de types de points de passage (clé, valeur) */
-typedef struct AI_tdstTypeOfWP {
-    struct AI_tdstTypeOfWP *p_stNext;              /* +0x00 */
-    ubiU8 aUnknown04[8];
-    ubiU32 ulKey;                                  /* +0x0c */
-    ubiS32 lValue;                                 /* +0x10 */
-} AI_tdstTypeOfWP;
-typedef struct AI_tdstTypeOfWPList {
-    AI_tdstTypeOfWP *p_stFirst;                    /* +0x00 */
-} AI_tdstTypeOfWPList;
-
 /* Méta-action (20 octets) */
 typedef struct AI_tdstMetaActionEntry {
     void *p_fnInit;                                /* +0x00 */
@@ -243,51 +78,17 @@ typedef struct AI_tdstMetaActionEntry {
     char szTypeInParam[12];                        /* +0x08 */
 } AI_tdstMetaActionEntry;
 
-/* Famille (vue partielle) */
-typedef struct AI_tdstFamily {
-    ubiU8 aUnknown00[0x44];
-    ubiS32 lLipsChannel;                           /* +0x44 canal des lèvres (-1 : aucun ; supposé) */
-} AI_tdstFamily;
-
 /* Distances d'atténuation d'un son (virgule fixe 16.16) */
 typedef struct AI_tdstRollOffParam {
     ubiS32 lSaturationDistance;
     ubiS32 lBackGroundDistance;
 } AI_tdstRollOffParam;
 
-/* Langue (40 octets ; nom à +20) */
-typedef struct AI_tdstLanguage {
-    ubiU8 aUnknown00[20];
-    char szName[20];                               /* +0x14 */
-} AI_tdstLanguage;
-
 /* Gestionnaire de chargement (tdstLoaderHandler, contenu inconnu : 64 octets réservés comme dans l'original) */
 typedef struct AI_tdstLoaderHandler {
     ubiU8 aUnknown[64];
 } AI_tdstLoaderHandler;
 
-/* Structure du moteur (g_stEngineStructure, vue partielle) — à déplacer (cinq noms pour la même adresse) */
-typedef struct AI_tdstEngineStructure {
-    ubiU8 ucEngineMode;                            /* +0x00 (9 : supposé « changement de niveau ») */
-    ubiU8 aUnknown01[0x63];
-    void *hStandardGameHandled;                    /* +0x64 comparé à +0x14 des données standard (supposé) */
-    ubiU8 aUnknown68[4];
-    ubiU32 ulCurrentTime;                          /* +0x6c */
-    ubiU8 aUnknown70[0xb4 - 0x70];
-    ubiU32 ulFrameLength;                          /* +0xb4 durée de la trame (supposé) */
-    ubiU8 aUnknownb8[4];
-    MTH_tdxReal xTimeScale;                        /* +0xbc (supposé) */
-    ubiU8 aUnknownc0[0x610 - 0xc0];
-    HIE_tdstSuperObject *hProtectedCamera;         /* +0x610 (voir cam.h) */
-    ubiU8 aUnknown614[4];
-    struct AI_tdstLanguage *d_stLanguages;         /* +0x618 langues (40 octets chacune) */
-    ubiU8 aUnknown61c[0x1b38 - 0x61c];
-    ubiU8 ucUnknown1b38;                           /* +0x1b38 rendu par la fonction 80 (rôle inconnu) */
-} AI_tdstEngineStructure;
-R3_CHECK_OFFSET(AI_tdstEngineStructure, hProtectedCamera, 0x610);
-R3_CHECK_OFFSET(AI_tdstEngineStructure, xTimeScale, 0xbc);
-R3_CHECK_OFFSET(AI_tdstEngineStructure, ulCurrentTime, 0x6c);
-extern AI_tdstEngineStructure LNK_g_stEngineStructure;
 
 /* Secteur (SECT_tdstSector, vue partielle) — voir sect.h */
 typedef struct AI_tdstSectorListNode {
@@ -310,7 +111,6 @@ typedef struct AI_tdstSector {
 } AI_tdstSector;
 R3_CHECK_OFFSET(AI_tdstSector, lTransitionSectorId, 0x9c);
 
-#define M_EngineObject(hSO) ((AI_tdstEngineObject *)(hSO)->hLinkedObject)
 
 /* Toby : rubans de segments (5 au plus), tracés avec un matériau commun */
 typedef struct AI_tdstTobySegment {
@@ -350,9 +150,9 @@ ubiU8 fn_ucSetDsgVar(ubiU8 ucVar, ubiU8 ucIndex, AI_tdstMind *p_stMind, tdstGetS
 
 void *MC_fn_hGetFirstMainCharNode(void);
 HIE_tdstSuperObject *MC_fn_hGetCharacterInMainCharacterNode(void *hNode);
-HIE_tdstSuperObject *fn_h_StandardGameGetSuperObject(AI_tdstStandardGame *p_stStdGame);
+HIE_tdstSuperObject *fn_h_StandardGameGetSuperObject(tdstStandardGame *p_stStdGame);
 ACP_tdxBool GAM_fn_bIsCharacterActive(HIE_tdstSuperObject *hSO);
-ubiU32 fn_ulGetCapabilities(AI_tdstEngineObject *p_stEngineObject);
+ubiU32 fn_ulGetCapabilities(tdstEngineObject *p_stEngineObject);
 DNM_stDynamics *fn_p_stDynamGetDynamics(void *p_stDynam);
 
 /* Le résultat de ces fonctions est rangé tel quel (mot entier) par l'original : rendu ici sur 32 bits */
@@ -368,7 +168,7 @@ ubiU32 PLA_fn_bTestIfEndOfAction(HIE_tdstSuperObject *hSO);
 ubiU32 PLA_fn_bTestCurrentAction(HIE_tdstSuperObject *hSO, void *hAction);
 ubiU8 fn_ucGetStateCustomBits(void *hState);
 ubiU32 PLA_fn_bTestNewState(HIE_tdstSuperObject *hSO, void *hState);
-AI_tdstDNMReport *fn_pstGetDNMReport(HIE_tdstSuperObject *hSO);
+DNM_tdstReport *fn_pstGetDNMReport(HIE_tdstSuperObject *hSO);
 char *fn_szGetStringFromTextOrStringParam(tdstGetSetParam *p_stParam);
 void *CINE_fn_pFindCine(char *szName);
 ubiU8 CINE_fn_bIsCinePlaying(void *p_stCine);
@@ -378,7 +178,7 @@ ubiU8 fn_bGetIfCharacterIsInAlwaysActiveCharacterList(HIE_tdstSuperObject *hSO);
 ubiU8 fn_bGetIfCharacterIsInAlwaysActiveCharacterListAndDynamicallyActived(HIE_tdstSuperObject *hSO);
 ubiS8 IPO_fn_bRLITransitionInProgress(void);
 ubiU8 fn_ucIsAlwaysGeneratedByMe(HIE_tdstSuperObject *hAlways, HIE_tdstSuperObject *hGenerator);
-ubiU32 fn_b3dDataGetUserEventFlag(AI_tdst3dData *p_st3dData, ubiU8 ucEvent, MAT_tdstTransformation *p_stMatrix);
+ubiU32 fn_b3dDataGetUserEventFlag(tdst3dData *p_st3dData, ubiU8 ucEvent, MAT_tdstTransformation *p_stMatrix);
 ubiU8 fn_ucMSLightGetOnOff(void *p_stMSLight);
 ubiU8 fn_bMSLightGetPulse(void *p_stMSLight);
 ubiU8 fn_bMSLightGetGiroPhare(void *p_stMSLight);
@@ -440,7 +240,7 @@ ubiU8 GAM_MultiVP_fn_vGetViewPortFromPlayer(HIE_tdstSuperObject *hSO);
 void fn_vReinitAIWithFlags(AI_tdstMind *p_stMind, ubiS32 eInitFlags);
 ubiS32 fn_lGetSubMapNumber(void);
 ubiU32 fn_ulGetNumberOfAlwaysBelongingToMe(HIE_tdstSuperObject *hSO);
-ubiU8 fn_ucIsAnAlwaysModel(AI_tdstEngineObject *p_stModel);
+ubiU8 fn_ucIsAnAlwaysModel(tdstEngineObject *p_stModel);
 HIE_tdstSuperObject *fn_p_stAllocateAlways(ubiS32 lModelType, HIE_tdstSuperObject *hFather,
                                            HIE_tdstSuperObject *hGenerator, ubiU16 uwAction,
                                            MAT_tdstTransformation *p_stMatrix);
@@ -451,16 +251,17 @@ void IPT_fn_vGetJoystickAxesForPadNumber(ubiS32 lPad, void **p_p_stAxisH, void *
 MTH_tdxReal IPT_fn_xGetAnalogicValue(void *p_stEntry);
 ubiU8 IPT_fn_ucGetFirstValidJoystick(void);
 HIE_tdstSuperObject *fn_p_stGetPersoInList(void *p_stList, ubiU8 ucIndex);
-ubiU8 fn_ucGetHitPoints(AI_tdstEngineObject *p_stPerso);
-void fn_vAddHitPoints(AI_tdstEngineObject *p_stPerso, ubiU8 ucValue);
-ubiU8 fn_ucSubHitPoints(AI_tdstEngineObject *p_stPerso, ubiU8 ucValue);
-ubiU8 fn_ucGetHitPointsMax(AI_tdstEngineObject *p_stPerso);
-void fn_vAddHitPointsMax(AI_tdstEngineObject *p_stPerso, ubiU8 ucValue);
-ubiU8 fn_ucSubHitPointsMax(AI_tdstEngineObject *p_stPerso, ubiU8 ucValue);
+ubiU8 fn_ucGetHitPoints(tdstEngineObject *p_stPerso);
+void fn_vAddHitPoints(tdstEngineObject *p_stPerso, ubiU8 ucValue);
+ubiU8 fn_ucSubHitPoints(tdstEngineObject *p_stPerso, ubiU8 ucValue);
+ubiU8 fn_ucGetHitPointsMax(tdstEngineObject *p_stPerso);
+void fn_vAddHitPointsMax(tdstEngineObject *p_stPerso, ubiU8 ucValue);
+ubiU8 fn_ucSubHitPointsMax(tdstEngineObject *p_stPerso, ubiU8 ucValue);
 ubiS32 RND_fn_lGetLongRandomValue(ubiU32 ulChannel, ubiS32 lMin, ubiS32 lMax);
 void MAT_fn_vInvertRotation(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc);
-void WP_fnv_WayPoint_ComputeLocation(AI_tdstWayPoint *p_stWayPoint, MTH3D_tdstVector *p_stLocation);
-MTH_tdxReal WP_fnx_WayPoint_GetRadius(void *p_stWayPoint);
+void WP_fnv_WayPoint_ComputeLocation(WP_tdstWayPoint *p_stWayPoint, MTH3D_tdstVector *p_stLocation);
+MTH_tdxReal WP_fnx_WayPoint_GetRadius(WP_tdstWayPoint *hWP);
+WP_tdstGraph *WPG_fn_hGetNearestGraph(MTH3D_tdstVector *p_stPosition);
 MTH_tdxReal fn_xComputeDirectionAngle(MTH3D_tdstVector *p_stVector);
 MTH_tdxReal fn_xRealModuloAround(MTH_tdxReal xMin, MTH_tdxReal xMax, MTH_tdxReal xValue);
 MTH_tdxReal fn_xComputeBestEcartDirectionAngle(MTH_tdxReal xAngle1, MTH_tdxReal xAngle2);
@@ -490,7 +291,7 @@ void fn_vSetActionParamStateValue(ubiU8 ucParam, HIE_tdstSuperObject *hSO, void 
 tdstNodeInterpret *fn_p_stDefaultActionInit(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode);
 ubiU8 PLA_fn_bSetNewState(HIE_tdstSuperObject *hSO, void *hState, ubiU8 ucA, ubiU8 ucB, ubiU8 ucC, ubiU32 ulD,
                           MTH_tdxReal xE, ubiU8 ucF);
-void fn_vLooseControlOfLipChannel(AI_tdstEngineObject *p_stPerso, ubiU16 uwChannel);
+void fn_vLooseControlOfLipChannel(tdstEngineObject *p_stPerso, ubiU16 uwChannel);
 void *SND_fn_pstGetLastEventForObjectTypeSound(ubiS32 lType);
 void GAM_fn_vSaveBlockEventSlotMemory(void *p_stBlockEvent, ubiS32 lSlot);
 void *GAM_p_stGetBlockEventSlotMemory(ubiS32 lSlot);
@@ -507,7 +308,7 @@ void GAM_fn_vSetVolumeAmbiance(ubiS32 lVolume);
 void GAM_fn_vSetVolumeMenu(ubiS32 lVolume);
 void SND_fn_vSetVolumeLineSound(ubiS32 lLine, ubiS32 lVolume);
 void fn_vMSSoundSetMechaCharacter(void *p_stMSSound, HIE_tdstSuperObject *hSO);
-void fn_vMicroSetActivationFlag(AI_tdstEngineObject *p_stPerso, void *p_stMicro, ubiU8 ucFlag);
+void fn_vMicroSetActivationFlag(tdstEngineObject *p_stPerso, void *p_stMicro, ubiU8 ucFlag);
 void SND_fn_vSaveLastTheme(void);
 ubiS32 SND_fn_bGetLastTheme(void **p_uRefEvt);
 ubiS32 SND_fn_s32SendRequestSound(ubiS32 lIndice, ubiS32 lA, ubiS32 lType, void *uRefEvt, ubiS32 lB,
@@ -572,7 +373,6 @@ void *PO_fn_hGetCollideSet(void *p_stPhysicalObject);
 ubiS32 GAM_fn_lGetNbPersoActive(void);
 ubiU16 PLA_fn_uwGetNbFrameInCurrAnim(HIE_tdstSuperObject *hSO);
 void fn_vGetScrollSpeedMatCollided(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stSpeed, ubiU32 ulA, ubiS32 lB);
-void *WPG_fn_hGetNearestGraph(MTH3D_tdstVector *p_stPosition);
 HIE_tdstSuperObject *fn_hSuperObjectGetLastCollidedCharacter(HIE_tdstSuperObject *hSO);
 ubiU8 fn_ucAtLeastOnePersoInZde(HIE_tdstSuperObject *hSO, ubiU8 ucType, ubiS16 wZde, ubiU16 uwMask);
 
@@ -597,12 +397,12 @@ static inline ubiS32 fn_lNodeDistance(tdstNodeInterpret *p_stTo, tdstNodeInterpr
 static inline tdstNodeInterpret *fn_p_stSkipArgumentCached(tdstNodeInterpret *p_stOwner, tdstNodeInterpret *p_stArgument)
 {
     tdstNodeInterpret *p_stNext;
-    ubiU16 uwSkip = M_NodeFull(p_stOwner)->uwNodeToSkip;
+    ubiU16 uwSkip = p_stOwner->uwNodeToSkip;
 
     if (uwSkip != 0)
         return p_stOwner + uwSkip;
     p_stNext = fn_p_stSwapNextParameter(p_stArgument);
-    M_NodeFull(p_stOwner)->uwNodeToSkip = (ubiU16)fn_lNodeDistance(p_stNext, p_stOwner);
+    p_stOwner->uwNodeToSkip = (ubiU16)fn_lNodeDistance(p_stNext, p_stOwner);
     return p_stNext;
 }
 

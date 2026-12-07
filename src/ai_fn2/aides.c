@@ -37,7 +37,7 @@ tdstNodeInterpret *fn_p_stOperatorGetPerso(HIE_tdstSuperObject *hSO, tdstNodeInt
 {
     tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas */
     tdstNodeInterpret *p_stNext = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    tdstEngineObject_ *p_stObject = (tdstEngineObject_ *)stParam.uParam.hSuperObject;
+    tdstEngineObject *p_stObject = (tdstEngineObject *)stParam.uParam.hSuperObject;
 
     *p_hPerso = fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame);
     return p_stNext;
@@ -58,7 +58,7 @@ void *fn_p_fn_pGetDsgVarGetFunctionPtr(ubiS32 eDsgVarTypeId)
 /* 0x66080 — change le comportement de l'intelligence s'il diffère du comportement courant ; si le changement a
  * eu lieu et que bKeepGoing est nul, la procédure en cours rend « comportement changé » (supposé : arrêt du
  * script courant) */
-void fn_vInternalChangeComportProcedure(tdstIntelligence_ *p_stIntell, tdstComport_ *p_stComport, ubiU8 bKeepGoing)
+void fn_vInternalChangeComportProcedure(tdstIntelligence *p_stIntell, tdstComport *p_stComport, ubiU8 bKeepGoing)
 {
     if (p_stIntell->p_stCurrentComport == p_stComport)
         return;

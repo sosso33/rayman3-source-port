@@ -4,6 +4,8 @@
  * Globales : src/gam/globals.tsv.
  */
 #include "gam.h"
+#include "../geo/geo.h"
+#include "../cam/cam_types.h"
 
 /* Liste d'identifiants (types d'acteurs ou familles) à charger */
 #define GAM_C_lMaxIdsToLoad 16
@@ -23,19 +25,6 @@ typedef struct GAM_tdstSubMapPosition {
 #define GAM_C_ucMaxMovedOnes 150
 
 typedef struct GLI_tdstCamera_ GLI_tdstCamera_;
-typedef struct tdstFamilyList_ {
-    ubiU8 aUnknown00[0x0c];
-    ubiS32 lFamilyType;                       /* +0x0c */
-} tdstFamilyList_;
-typedef struct GAM_tdstStandardGameView {
-    ubiU8 aUnknown00[8];
-    ubiS32 lPersonalType;                     /* +0x08 */
-} GAM_tdstStandardGameView;
-typedef struct tdstInternalStructurCineinfo_ tdstInternalStructurCineinfo_;
-typedef struct GAM_tdstCineinfoView {
-    ubiU8 aUnknown00[4];
-    tdstInternalStructurCineinfo_ *p_stCurrent; /* +0x04 */
-} GAM_tdstCineinfoView;
 typedef struct tdstNodeMainCharacter_ tdstNodeMainCharacter_;
 
 extern GAM_tdstIdsToLoad GAM_g_stActorsToLoad;
@@ -51,7 +40,7 @@ ACP_tdxBool GLI_xAdjustCameraToViewport(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera
 ACP_tdxBool GLD_bDeleteViewport(ubiS16 hDev, ubiS16 hVpt);
 void fn_vCreateViewPort(ubiU8 ucViewport);
 HIE_tdstSuperObject *CAM_fn_hGetActiveCamera(ubiS32 lViewport);
-void CAM_fn_vCineInfoSetSuperObjectTargeted(tdstInternalStructurCineinfo_ *p_stCineinfo, HIE_tdstSuperObject *hTarget);
+void CAM_fn_vCineInfoSetSuperObjectTargeted(tdstInternalStructurCineinfo *p_stCineinfo, HIE_tdstSuperObject *hTarget);
 tdstNodeMainCharacter_ *MC_fn_hGetFirstMainCharNode(void);
 tdstNodeMainCharacter_ *MC_fn_hGetNextMainCharNode(tdstNodeMainCharacter_ *hNode);
 HIE_tdstSuperObject *MC_fn_hGetCharacterInMainCharacterNode(tdstNodeMainCharacter_ *hNode);
@@ -61,7 +50,7 @@ ubiU8 fn_ucFindFamilyIdOfFamilyType(ubiS32 lFamilyType);
 /* 0x1b1800 : recale les caméras de toutes les fenêtres de jeu sur leur taille */
 void GAM_fn_vActualizeAllGameViewportSize(void)
 {
-    GAM_tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
     GLI_tdstCamera_ *p_stCamera = NULL;   /* même emplacement d'une fenêtre à l'autre, comme l'original */
     ubiU8 i;
 
@@ -69,9 +58,9 @@ void GAM_fn_vActualizeAllGameViewportSize(void)
         GLI_xGetViewportCamera(p_stEngine->swDisplayDevice, p_stEngine->a_swViewport[i], &p_stCamera);
         if (p_stCamera != NULL)
             GLI_xAdjustCameraToViewport(p_stEngine->swDisplayDevice, p_stEngine->a_swViewport[i], p_stCamera);
-        GLI_xGetViewportCamera(p_stEngine->swDisplayDevice, p_stEngine->a_swSecondViewport[i], &p_stCamera);
+        GLI_xGetViewportCamera(p_stEngine->swDisplayDevice, p_stEngine->a_swFixViewport[i], &p_stCamera);
         if (p_stCamera != NULL)
-            GLI_xAdjustCameraToViewport(p_stEngine->swDisplayDevice, p_stEngine->a_swSecondViewport[i],
+            GLI_xAdjustCameraToViewport(p_stEngine->swDisplayDevice, p_stEngine->a_swFixViewport[i],
                                         p_stCamera);
     }
 }
@@ -82,7 +71,7 @@ void GAM_fn_vDestroyGameDeviceAndViewPorts(void)
     ubiU8 i;
 
     for (i = 0; i < GAM_C_ucMaxNumberOfPlayers; i++)
-        GLD_bDeleteViewport(GAM_g_stEngineStructure.swDisplayDevice, GAM_g_stEngineStructure.a_swSecondViewport[i]);
+        GLD_bDeleteViewport(GAM_g_stEngineStructure.swDisplayDevice, GAM_g_stEngineStructure.a_swFixViewport[i]);
 }
 
 /* 0x1b21e0 */
@@ -101,7 +90,7 @@ void GAM_fn_vCreateGameDeviceAndViewPorts(void)
 /* 0x1b2b30 : associe un joueur principal à chaque fenêtre (et le donne pour cible à sa caméra) */
 void GAM_MultiVP_fn_vAutoAssociateMainPlayersForViewPorts(void)
 {
-    GAM_tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
     tdstNodeMainCharacter_ *hNode = MC_fn_hGetFirstMainCharNode();
     ubiU8 i;
 
@@ -116,7 +105,7 @@ void GAM_MultiVP_fn_vAutoAssociateMainPlayersForViewPorts(void)
             if (hCamera != NULL) {
                 tdstEngineObject *p_stCamObject = (tdstEngineObject *)hCamera->hLinkedObject;
 
-                CAM_fn_vCineInfoSetSuperObjectTargeted(((GAM_tdstCineinfoView *)p_stCamObject->h_Cineinfo)->p_stCurrent,
+                CAM_fn_vCineInfoSetSuperObjectTargeted(p_stCamObject->h_Cineinfo->hCurrent,
                                                        hPlayer);
             }
             p_stEngine->a_hMainPlayer[i] = hPlayer;
@@ -193,9 +182,9 @@ ACP_tdxBool GAM_fn_bIsActorToLoad(ubiU8 ucPersonalId)
 /* 0x1b31c0 */
 void GAM_fn_vSetActorToLoad(tdstEngineObject *p_stObject)
 {
-    GAM_tdstStandardGameView *p_stStdGame = (GAM_tdstStandardGameView *)p_stObject->h_StandardGame;
+    tdstStandardGame *p_stStdGame = p_stObject->h_StandardGame;
 
-    GAM_fn_vAddIdToList(&GAM_g_stActorsToLoad, fn_ucFindPersonalIdOfPersonalType(p_stStdGame->lPersonalType));
+    GAM_fn_vAddIdToList(&GAM_g_stActorsToLoad, fn_ucFindPersonalIdOfPersonalType(p_stStdGame->otObjectPersonalType));
 }
 
 /* 0x1b3280 */
@@ -211,9 +200,9 @@ ACP_tdxBool GAM_fn_bIsFamilyToLoad(ubiU8 ucFamilyId)
 }
 
 /* 0x1b3340 */
-void GAM_fn_vSetFamilyToLoad(tdstFamilyList_ *p_stFamily)
+void GAM_fn_vSetFamilyToLoad(tdstFamilyList *p_stFamily)
 {
-    GAM_fn_vAddIdToList(&GAM_g_stFamiliesToLoad, fn_ucFindFamilyIdOfFamilyType(p_stFamily->lFamilyType));
+    GAM_fn_vAddIdToList(&GAM_g_stFamiliesToLoad, fn_ucFindFamilyIdOfFamilyType(p_stFamily->otObjectFamilyType));
 }
 
 /* 0x1b33f0 */
@@ -299,47 +288,43 @@ typedef struct GAM_tdstSectorView {
     ubiU8 aUnknown00[0x0c];
     GAM_tdstLightNode *p_stFirstStaticLight;  /* +0x0c */
 } GAM_tdstSectorView;
-typedef struct GAM_tdstColor {
-    MTH_tdxReal xR, xG, xB, xA;
-} GAM_tdstColor;
 typedef struct GLI_tdstLight_ GLI_tdstLight_;
 typedef struct GLD_tdstDevice_ GLD_tdstDevice_;
-typedef struct tdstCineinfo_ tdstCineinfo_;
 
 #define GAM_C_lLightTypeBackground 6       /* lumière qui donne la couleur de fond (supposé) */
 #define GAM_C_ucErrWriteToViewport 42      /* code d'erreur (supposé) */
 
 extern ubiU8 GAM_g_ucModuleId;
-extern ubiU8 GAM_g_bSkipSkyDisplay;
+extern ubiU8 SCT_g_bOnlySpecialCharacters;   /* non nul (menus) : ciel non affiché */
 
 ACP_tdxBool GLD_bBeginWriteToDevice(ubiS16 hDev);
-ACP_tdxBool GLD_bEndWriteToDevice(ubiS16 hDev, GAM_tdstViewportAttributes *p_stVpt);
-ACP_tdxBool GLD_bRequestWriteToViewport(ubiS16 hDev, ubiS16 hVpt, GAM_tdstViewportAttributes *p_stVpt,
+ACP_tdxBool GLD_bEndWriteToDevice(ubiS16 hDev, GLD_tdstViewportAttributes *p_stVpt);
+ACP_tdxBool GLD_bRequestWriteToViewport(ubiS16 hDev, ubiS16 hVpt, GLD_tdstViewportAttributes *p_stVpt,
                                         ubiS32 *p_lCanWrite);
 ACP_tdxBool GLD_bSetBackgroundColorForDevice(ubiS16 hDev, ubiU32 ulColor);
 void GLI_fn_vReInitDynamicShadows(void);
 void GLI_xClearViewingList(void);
-void GLI_xSendListToViewport(GAM_tdstViewportAttributes *p_stVpt);
-void GLI_fn_vDisplayShadowVolume(GAM_tdstViewportAttributes *p_stVpt);
-void CHEAP_DisplayAllAuras(GAM_tdstViewportAttributes *p_stVpt);
+void GLI_xSendListToViewport(GLD_tdstViewportAttributes *p_stVpt);
+void GLI_fn_vDisplayShadowVolume(GLD_tdstViewportAttributes *p_stVpt);
+void CHEAP_DisplayAllAuras(GLD_tdstViewportAttributes *p_stVpt);
 ubiS32 GLI_lGetLightType(GLI_tdstLight_ *p_stLight);
-void GLI_xGetLightBackgroundColor(GLI_tdstLight_ *p_stLight, GAM_tdstColor *p_stColor);
+void GLI_xGetLightBackgroundColor(GLI_tdstLight_ *p_stLight, GEO_tdstColor *p_stColor);
 ubiS16 fn_hGetGLDDevice(ubiU32 ulIndex);
 void Erm_fn_ClearLastError(ubiU32 ulChannel);
 void Erm_fn_v_UpdateLastError(ubiU16 uwErrType, ubiU8 ucModuleId, ubiU32 ulErrNumber, ubiU16 uwMessage,
                               ubiS32 lDebugInfo, ubiU8 ucChannel, ubiU8 ucMessageType, char *p_szText);
 void GEO_fn_vMorphAddInMainLoop(void);
-HIE_tdstSuperObject *fn_h_SectInfoGetCurrentSector(GAM_tdstSectInfo *p_stSectInfo);
-void CAM_fn_vApplyTransparencyOnSuperObject(tdstCineinfo_ *p_stCineinfo);
-void CAM_fn_vRestoreTransparencyOnSuperObject(tdstCineinfo_ *p_stCineinfo);
+HIE_tdstSuperObject *fn_h_SectInfoGetCurrentSector(tdstSectInfo *p_stSectInfo);
+void CAM_fn_vApplyTransparencyOnSuperObject(tdstCineinfo *p_stCineinfo);
+void CAM_fn_vRestoreTransparencyOnSuperObject(tdstCineinfo *p_stCineinfo);
 void IPO_fn_vFrameInitForRLITables(void);
 void IPO_fn_vFrameEndForRLITables(void);
 void SHW_fn_vInitShadowCounter(void);
 void SCT_fn_vSendSectorWhereIAmToViewportWithMirror(MTH3D_tdstVector *p_stCameraPos, ubiS16 hDev, ubiS16 hVpt,
-                                                    GAM_tdstViewportAttributes *p_stVpt, HIE_tdstSuperObject *hSector,
+                                                    GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSuperObject *hSector,
                                                     ubiS32 lParam);
 ACP_tdxBool fn_bDisplaySky(HIE_tdstSuperObject *hSector, HIE_tdstSuperObject *hCamera,
-                           GAM_tdstViewportAttributes *p_stVpt);
+                           GLD_tdstViewportAttributes *p_stVpt);
 void HIE_fn_vInitMatrixStack(void);
 
 /* Couleur de fond du périphérique d'après la première lumière « de fond » du secteur */
@@ -349,7 +334,7 @@ static void GAM_fn_vSetBackgroundFromSector(HIE_tdstSuperObject *hSector)
 
     for (p_stNode = ((GAM_tdstSectorView *)hSector->hLinkedObject)->p_stFirstStaticLight; p_stNode != NULL;
          p_stNode = p_stNode->p_stNext) {
-        GAM_tdstColor stColor;
+        GEO_tdstColor stColor;
         ubiS16 hDev;
         ubiU32 ulRed, ulGreen, ulBlue;
 
@@ -370,8 +355,8 @@ static void GAM_fn_vSetBackgroundFromSector(HIE_tdstSuperObject *hSector)
  * 0xffd80 : blr seul) sont omises. */
 ubiS8 GAM_MultiVP_fn_bWriteFrameToViewPort(ubiU8 ucViewport)
 {
-    GAM_tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
-    GAM_tdstViewportAttributes *p_stVpt = &p_stEngine->a_stViewportAttributes[ucViewport];
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
+    GLD_tdstViewportAttributes *p_stVpt = &p_stEngine->a_stViewportAttributes[ucViewport];
     HIE_tdstSuperObject *hCamera, *hSector;
     tdstEngineObject *p_stCamObject;
     MTH3D_tdstVector stCameraPos, *p_stTranslation;
@@ -398,17 +383,17 @@ ubiS8 GAM_MultiVP_fn_bWriteFrameToViewPort(ubiU8 ucViewport)
     R3_CopyWord(&stCameraPos.xZ, &p_stTranslation->xZ);
     p_stCamObject = (tdstEngineObject *)hCamera->hLinkedObject;
     hSector = fn_h_SectInfoGetCurrentSector(p_stCamObject->h_SectInfo);
-    CAM_fn_vApplyTransparencyOnSuperObject((tdstCineinfo_ *)((tdstEngineObject *)hCamera->hLinkedObject)->h_Cineinfo);
+    CAM_fn_vApplyTransparencyOnSuperObject(M_hEngineObject(hCamera)->h_Cineinfo);
     GAM_fn_vSetBackgroundFromSector(hSector);
 
     IPO_fn_vFrameInitForRLITables();
     SHW_fn_vInitShadowCounter();
     SCT_fn_vSendSectorWhereIAmToViewportWithMirror(&stCameraPos, p_stEngine->swDisplayDevice,
                                                    p_stEngine->a_swViewport[ucViewport], p_stVpt, hSector,
-                                                   p_stEngine->lMirrorParam);
+                                                   p_stEngine->ulDisplayFlags);
     IPO_fn_vFrameEndForRLITables();
-    CAM_fn_vRestoreTransparencyOnSuperObject((tdstCineinfo_ *)((tdstEngineObject *)hCamera->hLinkedObject)->h_Cineinfo);
-    if (GAM_g_bSkipSkyDisplay == 0)
+    CAM_fn_vRestoreTransparencyOnSuperObject(M_hEngineObject(hCamera)->h_Cineinfo);
+    if (SCT_g_bOnlySpecialCharacters == 0)
         fn_bDisplaySky(hSector, hCamera, p_stVpt);
     GLI_xSendListToViewport(p_stVpt);
     GLI_xClearViewingList();

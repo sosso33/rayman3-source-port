@@ -3,9 +3,9 @@
  * ensembles de collision et zones (ZDx), persos toujours actifs (« always »), capacités, points de vie, états,
  * micros, lumières et sons des personnages, chemins (MSWay), indicateurs du moteur, scores de Rayman 3.
  *
- * Les structures ci-dessous sont des vues d'après les accès du code (templates de include/r3_templates.h quand ils
- * concordent). Plusieurs doublonnent des vues partielles d'autres modules : marquées « à déplacer » (fusion avec
- * src/gam, src/cs…). Ce module n'inclut ni gam.h ni cs.h pour pouvoir les donner complètes.
+ * Types partagés : objet moteur et blocs (src/gam/gam_object.h), structure moteur (src/gam/gam_engine_struct.h),
+ * ensemble de collision et zones (src/cs/cs_types.h), mécanique (src/dnm/dnm_types.h). Ci-dessous, les types
+ * propres à ce lot (tables d'animation A3D…), d'après les accès du code.
  */
 #ifndef R3_AI_ENGINE_H
 #define R3_AI_ENGINE_H
@@ -15,15 +15,18 @@
 #include "../hie/hie.h"
 #include "../mat/mat.h"
 #include "../col/col.h"
+#include "../mec/mec.h"
 #include "../wp/wp.h"
 #include "../tmr/tmr.h"
 #include "../sect/sect.h"
-
-typedef struct tdstState tdstState;
-typedef struct tdstEngineObject tdstEngineObject;
+#include "../geo/geo.h"
+#include "../gam/gam_object.h"
+#include "../cam/cam_types.h"
+#include "../cs/cs_types.h"
+#include "../gam/gam_engine_struct.h"
 
 /* ======================================================================================================
- * Objet moteur d'un personnage et ses blocs — à déplacer dans src/gam (tdstEngineObject y est partiel)
+ * Objet moteur d'un personnage et ses blocs : types dans src/gam/gam_object.h
  * ====================================================================================================== */
 
 /* Bits de tdstStandardGame.ucMiscFlags */
@@ -31,343 +34,11 @@ typedef struct tdstEngineObject tdstEngineObject;
 #define C_ucMiscFlag_AlwaysObject 0x10         /* objet « always » (généré) */
 #define C_ucMiscFlag_AlwaysActive 0x40         /* dans la liste des persos toujours actifs */
 
-/* Bloc de jeu standard (template struct_tdstStandardGame_, confirmé par le code) */
-typedef struct tdstStandardGame {
-    ubiS32 otObjectFamilyType;                /* +0x00 */
-    ubiS32 otObjectModelType;                 /* +0x04 */
-    ubiS32 otObjectPersonalType;              /* +0x08 >= 0x10000 : perso « always » (indice + 0x10000) */
-    HIE_tdstSuperObject *h_SuperObject;       /* +0x0c */
-    ubiU8 eInitFlagWhenOutOfZone;             /* +0x10 */
-    ubiU8 eInitFlagWhenDeadOrTaken;           /* +0x11 */
-    ubiU8 aPad12[2];
-    ubiU32 ulLastTrame;                       /* +0x14 */
-    ubiU32 ulCapabilities;                    /* +0x18 */
-    ubiU8 ucTractionFactor;                   /* +0x1c */
-    ubiU8 ucHitPoints;                        /* +0x1d */
-    ubiU8 ucHitPointsMax;                     /* +0x1e */
-    ubiU8 ucHitPointsMaxMax;                  /* +0x1f */
-    ubiU32 ulCustomBits;                      /* +0x20 */
-    ubiU32 ulAICustomBits;                    /* +0x24 */
-    ubiU8 ucPlatFormType;                     /* +0x28 */
-    ubiU8 ucMiscFlags;                        /* +0x29 C_ucMiscFlag_… */
-    ubiU8 ucTransparencyZoneMin;              /* +0x2a */
-    ubiU8 ucTransparencyZoneMax;              /* +0x2b */
-    ubiU32 ulSaveCustomBits;                  /* +0x2c */
-    ubiU32 ulSaveAICustomBits;                /* +0x30 */
-    ubiU8 ucSaveHitPoints;                    /* +0x34 points de vie initiaux */
-    ubiU8 ucSaveHitPointsMax;                 /* +0x35 */
-    ubiU8 ucSaveMiscFlags;                    /* +0x36 */
-    ubiU8 ucTooFarLimit;                      /* +0x37 */
-    ubiU8 ucImportance;                       /* +0x38 */
-    ubiU8 ucOptional;                         /* +0x39 */
-    ubiU8 aPad3a[2];
-    MTH_tdxReal a_xCustomFloats[2];           /* +0x3c */
-    ubiS32 a_lCustomLongs[2];                 /* +0x44 */
-    MTH3D_tdstVector a_stCustomVectors[2];    /* +0x4c */
-} tdstStandardGame;
-R3_CHECK_OFFSET(tdstStandardGame, ulCapabilities, 0x18);
-R3_CHECK_OFFSET(tdstStandardGame, ucMiscFlags, 0x29);
-R3_CHECK_OFFSET(tdstStandardGame, a_stCustomVectors, 0x4c);
-
 #define C_lNbCustomValues 2
-
-/* Bloc de dynamique (template struct_tdstDynam_) */
-typedef struct tdstDynam {
-    void *p_stDynamics;                       /* +0x00 DNM_stDynamics* */
-    void *p_stParsingDatas;                   /* +0x04 */
-    ubiU32 eUsedMechanics;                    /* +0x08 DNM_tdeMechanicsID */
-} tdstDynam;
-
-/* Liste des tables d'objets (template tdstObjectsTablesList : décalée de 8 d'après le code) */
-typedef struct tdstObjectsTablesList {
-    void *hNextBrother;                       /* +0x00 (supposé) */
-    void *d_stObjectsTable;                   /* +0x04 (supposé) */
-    void *d_stInitObjectsTable;               /* +0x08 */
-    ubiU16 wNumberOfElement;                  /* +0x0c */
-    ubiU16 wZDxUsed;                          /* +0x0e bit 1 : la table contient des zones ZDE */
-} tdstObjectsTablesList;
-R3_CHECK_OFFSET(tdstObjectsTablesList, wZDxUsed, 0x0e);
-
-#define C_wZDxUsed_Zde 0x0002
-
-/* Canal d'animation (140 octets ; vue partielle) */
-typedef struct tdstAChannel {
-    HIE_tdstSuperObject *hSuperObjectInit;    /* +0x00 objet du canal (supposé : objet initial) */
-    HIE_tdstSuperObject *hSuperObject;        /* +0x04 objet courant, nul si aucun (supposé) */
-    struct tdstAChannel *hNextActiveChannel;  /* +0x08 */
-    ubiU32 ulUnknown0c;                       /* +0x0c */
-    ubiU8 aUnknown10[0x89 - 0x10];
-    ubiU8 bControlled;                        /* +0x89 canal piloté par l'IA (fn_vTakeControlOfChannel) */
-    ubiU8 bLipControlled;                     /* +0x8a canal piloté pour la synchronisation labiale */
-    ubiU8 bActive;                            /* +0x8b canal actif (1 à la création) */
-} tdstAChannel;
-R3_CHECK_OFFSET(tdstAChannel, bLipControlled, 0x8a);
-_Static_assert(sizeof(tdstAChannel) == 140, "tdstAChannel");
-
-/* Listes de zones (ZDx) d'un ensemble de collision et ensembles de zones actives (vues d'après le code) */
-typedef struct tdstZdxListNode {
-    struct tdstZdxListNode *hNextBrother;     /* +0x00 */
-    COL_tdstCollideObject *hGeoObj;           /* +0x04 */
-} tdstZdxListNode;
-
-typedef struct tdstZdxList {
-    tdstZdxListNode *hFirstElement;           /* +0x00 */
-    tdstZdxListNode *hLastElement;            /* +0x04 */
-    ubiS32 lNumberOfElements;                 /* +0x08 */
-} tdstZdxList;
-
-typedef struct tdstZoneSetNode {
-    struct tdstZoneSetNode *hNextBrother;     /* +0x00 */
-    ubiU16 uwZdxIndex;                        /* +0x04 indice de la zone active dans la liste du type */
-} tdstZoneSetNode;
-
-typedef struct tdstZoneSet {
-    tdstZoneSetNode *hFirstElement;           /* +0x00 zones actives, par indice croissant */
-    tdstZoneSetNode *hLastElement;            /* +0x04 */
-    ubiS32 lNumberOfElements;                 /* +0x08 */
-} tdstZoneSet;
-
-/* Données 3D d'un personnage (template tdst3dData, vue partielle) */
-typedef struct tdst3dData {
-    tdstState *h_InitialState;                /* +0x00 */
-    tdstState *h_CurrentState;                /* +0x04 */
-    void *h_FirstStateOfAction;               /* +0x08 */
-    tdstObjectsTablesList *h_InitialObjectsTable; /* +0x0c */
-    tdstObjectsTablesList *h_CurrentObjectsTable; /* +0x10 */
-    struct tdstFamilyList *h_Family;          /* +0x14 */
-    ubiU8 aUnknown18[0x6c - 0x18];            /* +0x18 MAT_tdstTransformation stGLIObjectMatrix */
-    void *p_stGLIObjectAbsoluteMatrix;        /* +0x6c matrice globale du super-objet */
-    MTH_tdxReal xCurrentFrame;                /* +0x70 */
-    ubiU8 ucRepeatAnimation;                  /* +0x74 */
-    ubiU8 ucNextEvent;                        /* +0x75 prochain événement de l'animation (0xFF : aucun) */
-    ubiU8 aUnknown76[2];
-    ubiU8 *d_ucEventActivation;               /* +0x78 compteur de chaque événement (0 : à jouer, 0xFF : jamais) */
-    ubiU8 aUnknown7c[0x94 - 0x7c];
-    tdstAChannel *hArrayOfChannels;           /* +0x94 */
-    ubiU32 ulNumberOfChannels;                /* +0x98 */
-    tdstAChannel *hFirstActiveChannel;        /* +0x9c */
-    ubiU8 aUnknownA0[0xee - 0xa0];
-    ubiU16 uwNbEngineFrameSinceLastMechEvent; /* +0xee */
-    ubiU8 aUnknownF0[0x194 - 0xf0];
-    struct tdstCineView *h_CineView;          /* +0x194 (vue : +0x174 → bloc dont +0x1c reçoit les événements 2) */
-} tdst3dData;
-R3_CHECK_OFFSET(tdst3dData, hArrayOfChannels, 0x94);
-R3_CHECK_OFFSET(tdst3dData, hFirstActiveChannel, 0x9c);
-R3_CHECK_OFFSET(tdst3dData, uwNbEngineFrameSinceLastMechEvent, 0xee);
-
-/* Ensemble de collision d'un personnage (template tdstCollSet complet ; src/cs/cs.h n'en a que le début) —
- * à déplacer dans src/cs */
-typedef struct tdstCollSet {
-    void *hZddList;                           /* +0x00 tdstZdxList* */
-    void *hZdeList;                           /* +0x04 */
-    void *hZdmList;                           /* +0x08 */
-    void *hZdrList;                           /* +0x0c */
-    void *hZddActivationList;                 /* +0x10 */
-    void *hZdeActivationList;                 /* +0x14 */
-    void *hZdmActivationList;                 /* +0x18 */
-    void *hZdrActivationList;                 /* +0x1c */
-    tdstZoneSet *hZddCurrentActivation;              /* +0x20 */
-    tdstZoneSet *hZdeCurrentActivation;              /* +0x24 */
-    tdstZoneSet *hZdrCurrentActivation;              /* +0x28 */
-    tdstZoneSet *hZdmCurrentActivation;              /* +0x2c */
-    ubiU32 ulFBZddPriviligedZones;            /* +0x30 */
-    ubiU32 ulFBZdePriviligedZones;            /* +0x34 */
-    ubiU32 ulFBZdmPriviligedZones;            /* +0x38 */
-    ubiU32 ulFBZdrPriviligedZones;            /* +0x3c */
-    ubiU8 ucCollComputeFrequency;             /* +0x40 */
-    ubiU8 ucCharacterPriority;                /* +0x41 */
-    ubiU8 ucCollisionFlag;                    /* +0x42 C_ucNoCollision… */
-    ubiU8 ucPad43;
-    HIE_tdstSuperObject *a_hColliderActors[2]; /* +0x44 */
-    MTH3D_tdstVector a_stColliderVectors[2];  /* +0x4c */
-    MTH_tdxReal a_xColliderReals[2];          /* +0x64 */
-    ubiU8 ucColliderType;                     /* +0x6c */
-    ubiU8 ucColliderPriority;                 /* +0x6d */
-    ubiU8 a2_ucUnused[2];                     /* +0x6e */
-} tdstCollSet;
-R3_CHECK_OFFSET(tdstCollSet, ucCollisionFlag, 0x42);
-R3_CHECK_OFFSET(tdstCollSet, a_stColliderVectors, 0x4c);
-R3_CHECK_OFFSET(tdstCollSet, ucColliderPriority, 0x6d);
-
-#define C_lNbColliders 2
-
-/* Bits de tdstCollSet.ucCollisionFlag : le personnage ne collisionne pas avec… */
-#define C_ucNoCollisionWithMap 0x01
-#define C_ucNoCollisionWithProjectile 0x02
-#define C_ucNoCollisionWithSecondaryCharacter 0x04
-#define C_ucNoCollisionWithMainCharacter 0x08
-#define C_ucForceCollisionWhenNotMoving 0x10   /* (supposé, d'après fn_bGetCharacterForceCollisionWhenNotMoving) */
-#define C_ucNoCollisionWithOtherSectors 0x20
-#define C_ucNoCollisionZdeWithProjectile 0x40
-
-/* Types de zone (paramètre ucType, comme C_ucType_Zdd… de src/cs/cs.h) */
-#define C_ucType_Zdd 0
-#define C_ucType_Zdm 1
-#define C_ucType_Zde 2
-#define C_ucType_Zdr 3
-
-/* Chemin d'un personnage (template struct_tdstMSWay_) */
-typedef struct tdstMSWay {
-    WP_tdstGraph *m_hPath;                    /* +0x00 */
-    ubiS32 m_lIndex;                          /* +0x04 point courant */
-    char m_bIsCircular;                       /* +0x08 */
-} tdstMSWay;
-
-/* Lumière d'un personnage (template struct_tdstMSLight_) */
-typedef struct tdstMSLight {
-    ubiU8 bLocalLight;                        /* +0x00 */
-    ubiU8 bOnlyLocalLight;                    /* +0x01 */
-    ubiU8 bGiroPhare;                         /* +0x02 gyrophare */
-    ubiU8 bPulsing;                           /* +0x03 */
-    MTH3D_tdstVector stOffsetVect;            /* +0x04 */
-    MTH3D_tdstVector stAngle;                 /* +0x10 */
-    MTH_tdxReal xStepGiro;                    /* +0x1c */
-    MTH_tdxReal xStepPulse;                   /* +0x20 */
-    MTH_tdxReal xMaxRangePulse;               /* +0x24 */
-    MTH_tdxReal xGiroAngle;                   /* +0x28 */
-    GLI_tdstLight *p_stLight;                 /* +0x2c */
-    void *p_stVisuLight;                      /* +0x30 */
-    SECT_tdstListOfDNMLights *hLightInSector; /* +0x34 maillon dans la liste des lumières du secteur */
-    ubiU8 ucNbRLIUse;                         /* +0x38 */
-    ubiU8 ucFirstRLI;                         /* +0x39 */
-    ubiU8 ucSecondRLI;                        /* +0x3a */
-    ubiU8 ucPad3b;
-    MTH_tdxReal xBlendPercent;                /* +0x3c */
-} tdstMSLight;
-R3_CHECK_OFFSET(tdstMSLight, p_stLight, 0x2c);
-R3_CHECK_OFFSET(tdstMSLight, xBlendPercent, 0x3c);
-
-/* Son d'un personnage (template struct_tdstMSSound_) */
-typedef struct tdstMSSound {
-    ubiS32 lSaturationDistance;               /* +0x00 (RollOffParam) */
-    ubiS32 lBackGroundDistance;               /* +0x04 */
-    ubiS32 lUnknown08;                        /* +0x08 */
-    HIE_tdstSuperObject *hMechaCharacter;     /* +0x0c */
-} tdstMSSound;
-
-/* Micro d'un personnage (template struct_tdstMicro_) */
-typedef struct tdstMicro {
-    MAT_tdstTransformation *hMicroMatrix;     /* +0x00 */
-    ubiU8 bIsActive;                          /* +0x04 */
-} tdstMicro;
-
-/* Informations de secteur (template struct_tdstSectInfo_ ; doublon de GAM_tdstSectInfo de src/gam) */
-typedef struct tdstSectInfo {
-    HIE_tdstSuperObject *hCurrentSector;      /* +0x00 */
-    SECT_tdstListOfSOCharacters *hNodeInSector; /* +0x04 maillon dans la liste des personnages du secteur */
-    MTH3D_tdstVector stPreviousPosition;      /* +0x08 */
-    HIE_tdstSuperObject *hSectorSynchroCharacter; /* +0x14 */
-} tdstSectInfo;
-
-struct tdstEngineObject {
-    tdst3dData *h_3dData;                     /* +0x00 */
-    tdstStandardGame *h_StandardGame;         /* +0x04 */
-    tdstDynam *h_Dynam;                       /* +0x08 */
-    void *h_Brain;                            /* +0x0c */
-    void *h_Cineinfo;                         /* +0x10 */
-    tdstCollSet *h_CollSet;                   /* +0x14 */
-    tdstMSWay *h_MSWay;                       /* +0x18 */
-    tdstMSLight *h_MSLight;                   /* +0x1c */
-    tdstSectInfo *h_SectInfo;                 /* +0x20 */
-    tdstMicro *h_Micro;                       /* +0x24 */
-    tdstMSSound *h_MSSound;                   /* +0x28 */
-};
-R3_CHECK_OFFSET(tdstEngineObject, h_MSSound, 0x28);
-
-/* Objet moteur d'un super-objet personnage */
-#define M_hEngineObject(hSO) ((tdstEngineObject *)(hSO)->hLinkedObject)
-#define M_hStdGame(hSO) (M_hEngineObject(hSO)->h_StandardGame)
-
-/* État d'animation (template tdstState décalé de 8 d'après le code ; vue partielle) */
-struct tdstState {
-    tdstState *hNextBrother;                  /* +0x00 */
-    struct tdstAnim3d *p_stAnim;              /* +0x04 */
-    void *hFirstTransition;                   /* +0x08 transitions (maillon : suivant, état cible…) */
-    ubiU8 aUnknown0c[0x14 - 0x0c];
-    void *hFirstProhibited;                   /* +0x14 états interdits (maillon : suivant, état) */
-    ubiU8 aUnknown18[0x1c - 0x18];
-    ubiS32 lNbProhibited;                     /* +0x1c */
-    tdstState *h_NextState;                   /* +0x20 */
-    void *h_LinkedMechanicsIdCard;            /* +0x24 */
-    ubiU8 aUnknown28[0x30 - 0x28];
-    ubiU8 ucRepeatAnimation;                  /* +0x30 */
-    signed char scSpeedAnim;                  /* +0x31 */
-    ubiU8 ucTransitionStatusFlag;             /* +0x32 */
-    ubiU8 ucCustomBits;                       /* +0x33 */
-};
-R3_CHECK_OFFSET(tdstState, h_NextState, 0x20);
-R3_CHECK_OFFSET(tdstState, ucCustomBits, 0x33);
-
-/* Transition d'un état (vue partielle) */
-typedef struct tdstTransition {
-    ubiU8 aUnknown00[0x0c];
-    ubiU8 ucLinkingType;                      /* +0x0c */
-} tdstTransition;
-
-/* Famille (template tdstFamily décalé, vue partielle) */
-typedef struct tdstFamilyList {
-    ubiU8 aUnknown00[0x10];
-    tdstState *hFirstState;                   /* +0x10 états de la famille */
-    void *hLastState;                         /* +0x14 */
-    ubiS32 lNbStates;                         /* +0x18 */
-    ubiU8 aUnknown1c[0x2c - 0x1c];
-    void *hFirstObjectsTable;                 /* +0x2c liste des tables d'objets (chaînage à +0) */
-    ubiU8 aUnknown30[0x38 - 0x30];
-    void *hBoundingVolume;                    /* +0x38 */
-    ubiU8 aUnknown3c[0x4f - 0x3c];
-    ubiU8 ucProperties;                       /* +0x4f */
-} tdstFamilyList;
-R3_CHECK_OFFSET(tdstFamilyList, ucProperties, 0x4f);
-
-/* ======================================================================================================
- * Persos « toujours actifs » et objets « always » — à déplacer dans src/gam
- * ====================================================================================================== */
-
-/* Maillon de la liste des persos toujours actifs (template tdstAlwaysActiveCharacter) */
-typedef struct tdstAlwaysActiveCharacter {
-    struct tdstAlwaysActiveCharacter *hNextBrother; /* +0x00 */
-    void *hPrevBrother;                       /* +0x04 */
-    void *hFather;                            /* +0x08 */
-    HIE_tdstSuperObject *hAlwActSuperObject;  /* +0x0c */
-    ubiU8 bDynamicAlwaysActive;               /* +0x10 */
-} tdstAlwaysActiveCharacter;
-
-/* Maillon de la liste des modèles « always » (template tdstAlwaysModelList) */
-typedef struct tdstAlwaysModelList {
-    struct tdstAlwaysModelList *hNextBrother; /* +0x00 */
-    void *hPrevBrother;                       /* +0x04 */
-    void *hFather;                            /* +0x08 */
-    ubiS32 otObjectModelType;                 /* +0x0c */
-    tdstEngineObject *p_stAlwaysObject;       /* +0x10 objet moteur du modèle */
-} tdstAlwaysModelList;
-
-/* Table des objets « always » (template tdstAlways) — doublon de GAM_tdstAlways (src/gam) */
-typedef struct tdstAlways {
-    ubiU32 ulMaxNumberOfAlways;               /* +0x00 nombre d'emplacements */
-    tdstAlwaysModelList *hFirstElement;       /* +0x04 modèles */
-    void *hLastElement;                       /* +0x08 */
-    ubiS32 lNumberOfElements;                 /* +0x0c */
-    HIE_tdstSuperObject *d_stAlwaysSuperObject; /* +0x10 super-objets des emplacements (hLinkedObject nul : libre) */
-    void *d_stAlwaysEngineObjectInit;         /* +0x14 */
-    HIE_tdstSuperObject **d_hAlwaysGenerator; /* +0x18 générateur de chaque emplacement (nul : libre) */
-} tdstAlways;
-
-#define C_lAlwaysPersonalTypeBase 0x10000     /* otObjectPersonalType d'un objet « always » : base + indice */
 
 /* ======================================================================================================
  * Animations 3D (tables chargées par PLA/PLD ; vues d'après le code)
  * ====================================================================================================== */
-
-/* Animation 3D (vue partielle) */
-typedef struct tdstAnim3d {
-    ubiU16 uwNumberOfFrames;                  /* +0x00 */
-    ubiU8 aUnknown02[0x08 - 0x02];
-    void *p_vEvents;                          /* +0x08 libéré avec une animation intermédiaire (supposé) */
-    ubiU16 uwA3dIndex;                        /* +0x0c indice dans la table A3D (ou des transitions) */
-    ubiU8 ucNbEvents;                         /* +0x0e */
-    ubiU8 bIsInterAnim;                       /* +0x0f animation intermédiaire */
-} tdstAnim3d;
-R3_CHECK_OFFSET(tdstAnim3d, bIsInterAnim, 0x0f);
 
 /* Entrée de la table A3D (60 octets ; vue partielle) */
 typedef struct tdstA3dGeneral {
@@ -411,165 +82,10 @@ typedef struct tdstA3dQuaternion {
  * Divers
  * ====================================================================================================== */
 
-/* Liste des éléments de morphing d'un canal (ancre LST2 ; maillons vus partiellement) */
-typedef struct tdstMorphElement {
-    struct tdstMorphElement *hNextBrother;    /* +0x00 */
-    ubiU8 aUnknown04[0x0c - 0x04];
-    ubiU16 uwChannel;                         /* +0x0c canal (liste triée par canal croissant) */
-    ubiS16 wIndex;                            /* +0x0e */
-} tdstMorphElement;
-
-typedef struct tdstMorphList {
-    tdstMorphElement *hFirstElement;
-    tdstMorphElement *hLastElement;
-    ubiS32 lNumberOfElements;
-} tdstMorphList;
-
 typedef void *(*tdfnDynamicFunction)(void *p_stDynamics, HIE_tdstSuperObject *hSO, void *p_stParsingDatas,
                                      void *p_vParam, MTH_tdxReal xParam);
 
-/* Entrée d'une liste d'activation (12 octets) */
-typedef struct tdstCsaNode {
-    struct tdstCsaNode *hNextBrother;         /* +0x00 */
-    tdstZoneSet *hZoneSet;                    /* +0x04 zones actives dans cet état */
-    ubiU16 uwState;                           /* +0x08 numéro de l'état */
-} tdstCsaNode;
-
-/* Liste d'activation (tdstCsaList) */
-typedef struct tdstCsaList {
-    tdstCsaNode *hFirstElement;               /* +0x00 */
-    tdstCsaNode *hLastElement;                /* +0x04 */
-    ubiS32 lNumberOfElements;                 /* +0x08 */
-} tdstCsaList;
-
-/* Liens d'un super-objet plate-forme (tdstSuperObjectLinks, voir src/gam/gam.h) */
-typedef struct tdstSOLinks {
-    HIE_tdstSuperObject *h_SPORef;            /* +0x00 */
-    MAT_tdstTransformation stPOS_SPO_Init;    /* +0x04 position initiale de la plate-forme */
-    ubiU32 ulNbLinkedObjects;                 /* +0x58 */
-    ubiU32 ulNbLinksAllocated;                /* +0x5c */
-    void **d_hLinkedObj;                      /* +0x60 */
-    ubiS32 *d_eTypeOfLinkedObj;               /* +0x64 */
-    MAT_tdstTransformation *d_stPOS_InitOfLinkedObj; /* +0x68 */
-} tdstSOLinks;
-R3_CHECK_OFFSET(tdstSOLinks, ulNbLinkedObjects, 0x58);
-R3_CHECK_OFFSET(tdstSOLinks, d_stPOS_InitOfLinkedObj, 0x68);
-
-/* Description d'un événement (vue d'après le code ; voir aussi GAM_tdstEventDescription de src/gam) */
-typedef struct tdstEventDesc {
-    ubiS32 lValue;                            /* +0x00 référence du son / numéro d'événement utilisateur */
-    ubiU8 ucTypeOfEvent;                      /* +0x04 */
-    ubiU8 ucSoundType;                        /* +0x05 */
-    ubiU8 ucFirstCall;                        /* +0x06 0xFF : joué aussi à la désinitialisation (supposé) */
-    ubiU8 ucPeriod;                           /* +0x07 valeur rechargée dans le compteur après lecture */
-    ubiS32 lSoundParam;                       /* +0x08 */
-} tdstEventDesc;
-
-/* Événement d'une animation (12 octets) */
-typedef struct tdstAnimEvent {
-    tdstEventDesc *p_stDescription;           /* +0x00 */
-    ubiU8 aUnknown04[2];
-    ubiU16 uwFrame;                           /* +0x06 trame de l'événement */
-    ubiU16 uwChannel;                         /* +0x08 */
-    ubiU16 bHasChannel;                       /* +0x0a */
-} tdstAnimEvent;
-_Static_assert(sizeof(tdstAnimEvent) == 12, "tdstAnimEvent");
-
-/* Sous-animation en cours (vue partielle) */
-typedef struct tdstSubAnimView {
-    ubiU8 aUnknown00[4];
-    tdstAnim3d *p_stAnim;                     /* +0x04 */
-} tdstSubAnimView;
-
-typedef struct tdstSubAnimInUse {
-    ubiU8 aUnknown00[0x0c];
-    tdstSubAnimView *p_stSubAnim;             /* +0x0c */
-    ubiU8 *d_ucEventCounters;                 /* +0x10 */
-    ubiU8 aUnknown14[0x20 - 0x14];
-    MTH_tdxReal xCurrentFrame;                /* +0x20 */
-    ubiU8 ucNextEvent;                        /* +0x24 */
-} tdstSubAnimInUse;
-R3_CHECK_OFFSET(tdstSubAnimInUse, ucNextEvent, 0x24);
-
-/* ======================================================================================================
- * Structure moteur (g_stEngineStructure) : vue des champs lus ici — à déplacer dans src/gam
- * ====================================================================================================== */
-#define C_lLevelNameLength 30
-
-#define C_lNbEngineClockCounters 15
-
-typedef struct tdstEngineStructure {
-    ubiU8 eEngineMode;                        /* +0x000 */
-    char szLevelName[C_lLevelNameLength];     /* +0x001 */
-    char szNextLevelName[C_lLevelNameLength]; /* +0x01f */
-    char szFirstLevelName[C_lLevelNameLength]; /* +0x03d */
-    ubiU8 bNoInputRead;                       /* +0x05b non nul : fn_vEngineReadInput ne lit rien (supposé) */
-    ubiU8 ucUnknown05c;                       /* +0x05c 255 à l'initialisation */
-    ubiU8 aUnknown05d[0x60 - 0x5d];
-    ubiU32 ulDisplayFlags;                    /* +0x060 drapeaux d'affichage (fn_vSetDisplayFlag) */
-    ubiS32 lUnknown064;                       /* +0x064 mis à 1 au démarrage de l'horloge */
-    ubiS16 wEngineTimer;                      /* +0x068 chronomètre du moteur (TMR) */
-    ubiU8 aUnknown06a[2];
-    ubiU32 ulCurrentTime;                     /* +0x06c heure du moteur en ms (supposé) */
-    ubiU8 aUnknown070[4];
-    ubiS32 lUnknown074;                       /* +0x074 mis à 1 au démarrage de l'horloge */
-    ubiU32 a_ulClockCounters[C_lNbEngineClockCounters]; /* +0x078 remis à zéro au démarrage de l'horloge */
-    ubiU32 ulUsefulDT;                        /* +0x0b4 */
-    ubiU32 ulSavedTime;                       /* +0x0b8 heure mise de côté pendant la pause */
-    MTH_tdxReal xFrameLength;                 /* +0x0bc durée d'une trame en s (supposé) */
-    _stTimerCount stLastCount;                /* +0x0c0 compteur au dernier démarrage */
-    _stTimerCount stSavedCount;               /* +0x0c8 compteur mis de côté pendant la pause */
-    ubiU32 ulTicksPerMilliSecond;             /* +0x0d0 */
-    ubiU8 ucNumberOfPlayers;                  /* +0x0d4 joueurs en multi-écran */
-    ubiU8 ucNumberOfColumns;                  /* +0x0d5 */
-    ubiU8 ucUnknown0d6;                       /* +0x0d6 */
-    ubiU8 ucPad0d7;
-    HIE_tdstSuperObject *a_hMainPlayer[4];    /* +0x0d8 joueur de chaque fenêtre */
-    ubiS16 swDisplayDevice;                   /* +0x0e8 périphérique d'affichage */
-    ubiS16 a_swViewport[5];                   /* +0x0ea fenêtres de rendu du jeu */
-    ubiU8 aUnknown0f4[0x324 - 0xf4];          /* +0x0f4 attributs des fenêtres (GAM_tdstViewportAttributes[5]) */
-    struct GLI_tdstCamera *a_hViewportCamera[4]; /* +0x324 caméra de chaque fenêtre (supposé) */
-    ubiU8 aUnknown334[0x5dc - 0x334];
-    struct tdstCameraNode *hFirstCameraNode;  /* +0x5dc caméras du niveau (ancre : premier, dernier, nombre) */
-    void *hLastCameraNode;                    /* +0x5e0 */
-    ubiS32 lNbCameraNodes;                    /* +0x5e4 */
-    void *hDrawSemaphore;                     /* +0x5e8 */
-    struct tdstFamilyList *hFirstFamily;      /* +0x5ec familles chargées */
-    ubiU8 aUnknown5f0[0x5f8 - 0x5f0];
-    tdstAlwaysActiveCharacter *hFirstAlwaysActiveCharacter; /* +0x5f8 persos toujours actifs (ancre) */
-    void *hLastAlwaysActiveCharacter;         /* +0x5fc */
-    ubiS32 lNbAlwaysActiveCharacters;         /* +0x600 */
-    void *a_pvList604[3];                     /* +0x604 ancre d'une liste (rôle inconnu) */
-    ubiU8 aUnknown610[0x620 - 0x610];
-    MAT_tdstTransformation stMatrix620;       /* +0x620 remise à l'identité à la mort du joueur */
-    MAT_tdstTransformation stMatrix674;       /* +0x674 idem */
-    ubiS32 lSubMapNumber;                     /* +0x6c8 */
-    ubiU8 bEngineIsInPaused;                  /* +0x6cc */
-    ubiU8 aUnknown6cd[0x1b36 - 0x6cd];
-    ubiU8 a_ucUnknown1b36[3];                 /* +0x1b36 remis à 0 à l'initialisation */
-    ubiU8 aUnknown1b39[0x1b3c - 0x1b39];
-    ubiU8 bEngineFrozen;                      /* +0x1b3c */
-    ubiU8 ucUnknown1b3d;                      /* +0x1b3d remis à 0 à la mort du joueur */
-} tdstEngineStructure;
-R3_CHECK_OFFSET(tdstEngineStructure, szNextLevelName, 0x1f);
-R3_CHECK_OFFSET(tdstEngineStructure, szFirstLevelName, 0x3d);
-R3_CHECK_OFFSET(tdstEngineStructure, ulDisplayFlags, 0x60);
-R3_CHECK_OFFSET(tdstEngineStructure, wEngineTimer, 0x68);
-R3_CHECK_OFFSET(tdstEngineStructure, a_ulClockCounters, 0x78);
-R3_CHECK_OFFSET(tdstEngineStructure, ulUsefulDT, 0xb4);
-R3_CHECK_OFFSET(tdstEngineStructure, ulTicksPerMilliSecond, 0xd0);
-R3_CHECK_OFFSET(tdstEngineStructure, a_hMainPlayer, 0xd8);
-R3_CHECK_OFFSET(tdstEngineStructure, swDisplayDevice, 0xe8);
-R3_CHECK_OFFSET(tdstEngineStructure, a_hViewportCamera, 0x324);
-R3_CHECK_OFFSET(tdstEngineStructure, hFirstCameraNode, 0x5dc);
-R3_CHECK_OFFSET(tdstEngineStructure, a_pvList604, 0x604);
-R3_CHECK_OFFSET(tdstEngineStructure, stMatrix620, 0x620);
-R3_CHECK_OFFSET(tdstEngineStructure, a_ucUnknown1b36, 0x1b36);
-R3_CHECK_OFFSET(tdstEngineStructure, hFirstAlwaysActiveCharacter, 0x5f8);
-R3_CHECK_OFFSET(tdstEngineStructure, lSubMapNumber, 0x6c8);
-R3_CHECK_OFFSET(tdstEngineStructure, bEngineFrozen, 0x1b3c);
-
-extern tdstEngineStructure GAM_g_stEngineStructure;
+/* Structure moteur (GAM_g_stEngineStructure) : src/gam/gam_engine_struct.h */
 extern tdstAlways GAM_g_stAlways;
 
 /* ======================================================================================================
@@ -581,7 +97,7 @@ void GLI_vSetLightType(GLI_tdstLight *p_stLight, ubiU16 uwType);
 void GLI_vSetLightNearFar(GLI_tdstLight *p_stLight, MTH_tdxReal xNear, MTH_tdxReal xFar);
 void SND_fn_vResetLastMarker(void);
 void Erm_fn_ClearLastError(ubiU32 ulChannel);
-extern ubiU8 CAM_g_ucErmModuleId;
+extern ubiU8 GAM_g_ucModuleId;
 void VIG_fn_vFreeVignette(void);
 void VIG_fn_vLoadVignetteInStructure(char *p_szName);
 void TXT_fn_vLoadInit(void);
@@ -630,7 +146,7 @@ void fn_vDeleteMicro(tdstEngineObject *p_stObject);
 static inline void fn_vEngineObjectError(ubiU16 uwError)
 {
     Erm_fn_ClearLastError(0);
-    Erm_fn_v_UpdateLastError(C_uwErmCallerEngineObject, CAM_g_ucErmModuleId, 0, uwError, -1, 255, 255, NULL);
+    Erm_fn_v_UpdateLastError(C_uwErmCallerEngineObject, GAM_g_ucModuleId, 0, uwError, -1, 255, 255, NULL);
 }
 
 /* Contrôles communs : objet moteur présent, bloc présent (ou absent pour une allocation) */
@@ -815,8 +331,8 @@ void fn_vSetHitPoints(tdstEngineObject *p_stObject, ubiU8 ucHitPoints);
 void fn_vSetHitPointsInit(tdstEngineObject *p_stObject, ubiU8 ucHitPoints);
 void fn_vSetHitPointsToInitValue(tdstEngineObject *p_stObject);
 void fn_vSetHitPointsToMaxValue(tdstEngineObject *p_stObject);
-void *fn_p_stDynamGetDynamics(tdstDynam *p_stDynam);
-void *fn_p_stDynamGetDynamicsSO(HIE_tdstSuperObject *hSO);
+DNM_stDynamics *fn_p_stDynamGetDynamics(tdstDynam *p_stDynam);
+DNM_stDynamics *fn_p_stDynamGetDynamicsSO(HIE_tdstSuperObject *hSO);
 void fn_vDynamSetUsedMechanics(tdstDynam *p_stDynam, ubiU32 eMechanics);
 ubiU16 fn_uwGetNbEngineFrameSinceLastMechEvent(HIE_tdstSuperObject *hSO);
 ubiU8 fn_ucGetStateCustomBits(tdstState *h_State);
@@ -843,7 +359,7 @@ void *fn_h_GetCurrentDNMIdCard(HIE_tdstSuperObject *hSO);
 void fn_vSuperObjectSetLastCollidedCharacter(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hCharacter);
 HIE_tdstSuperObject *fn_hSuperObjectGetLastCollidedCharacter(HIE_tdstSuperObject *hSO);
 void fn_vReputCharacterSuperObjectAtTheWorld(HIE_tdstSuperObject *hSO);
-void fn_vPlayEvent(tdstAnimEvent *p_stEvent, ubiU8 ucMode, HIE_tdstSuperObject *hSO);
+void fn_vPlayEvent(tdstEvent *p_stEvent, ubiU8 ucMode, HIE_tdstSuperObject *hSO);
 void fn_vDesInitAllSubEvents(HIE_tdstSuperObject *hSO, tdstSubAnimInUse *p_stSubAnim);
 void fn_vPlayLastSubEventsBeforeRestart(HIE_tdstSuperObject *hSO, tdstSubAnimInUse *p_stSubAnim);
 void fn_vPlaySubEventsSinceLastOneNoLoop(HIE_tdstSuperObject *hSO, tdstSubAnimInUse *p_stSubAnim);
@@ -999,10 +515,10 @@ void fn_v_RotateOneCharacterLinkedToOneSPO(HIE_tdstSuperObject *hSO, MAT_tdstTra
 void fn_v_RotateOneWayPointLinkedToOneSPO(WP_tdstWayPoint *hWP, MAT_tdstTransformation *p_stRotation);
 void fn_v_SetRotationMechanicsImmediateTeleportation(void *p_stDynamics, HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stI, MTH3D_tdstVector *p_stJ, MTH3D_tdstVector *p_stK);
 void fn_v_SetRotationOneCharacterImmediateTeleportation(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stI, MTH3D_tdstVector *p_stJ, MTH3D_tdstVector *p_stK);
-void fn_vReinitSOLTranslation(tdstSOLinks *p_stLinks);
-void fn_vReinitSOLRotation(tdstSOLinks *p_stLinks);
-void fn_vReinitSOL(tdstSOLinks *p_stLinks);
-void fn_v_TranslateSOL(tdstSOLinks *p_stLinks, MTH3D_tdstVector *p_stDelta);
+void fn_vReinitSOLTranslation(tdstSuperObjectLinks *p_stLinks);
+void fn_vReinitSOLRotation(tdstSuperObjectLinks *p_stLinks);
+void fn_vReinitSOL(tdstSuperObjectLinks *p_stLinks);
+void fn_v_TranslateSOL(tdstSuperObjectLinks *p_stLinks, MTH3D_tdstVector *p_stDelta);
 ubiS32 fn_lGetZdxListNumberOfElements(ubiU8 ucType, HIE_tdstSuperObject *hCharacter);
 COL_tdstCollideObject *fn_hGetCollideZdxOfTypeAtIndex(ubiU8 ucType, ubiU16 uwIndex, HIE_tdstSuperObject *hCharacter);
 COL_tdstCollideObject *fn_hIsThisZoneActive(HIE_tdstSuperObject *hCharacter, ubiU8 ucType, ubiU8 ucIndex);

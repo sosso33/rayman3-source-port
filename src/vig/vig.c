@@ -69,7 +69,7 @@ static ubiS32 VIG_fn_lBlend32(ubiU8 ucPixel, MTH_tdxReal xColor, MTH_tdxReal xAl
 }
 
 /* Composante 16 bits ramenée sur 8 bits */
-static ubiU32 VIG_fn_ulExtract16(ubiU32 uwPixel, VIG_tdstPixelComponent *p_stComp)
+static ubiU32 VIG_fn_ulExtract16(ubiU32 uwPixel, GLD_tdstPixelComponent *p_stComp)
 {
     ubiU32 ulValue = (ubiU32)VIG_fn_lShiftRight((ubiS32)(uwPixel & (p_stComp->ulMask & 0xffff)), p_stComp->lShift);
 
@@ -86,7 +86,7 @@ static ubiS32 VIG_fn_lBlend16(ubiU32 ulPixel8, MTH_tdxReal xColor, MTH_tdxReal x
 }
 
 /* Composante 8 bits remise au format 16 bits */
-static ubiU32 VIG_fn_ulPack16(ubiS32 lValue, VIG_tdstPixelComponent *p_stComp)
+static ubiU32 VIG_fn_ulPack16(ubiS32 lValue, GLD_tdstPixelComponent *p_stComp)
 {
     ubiU32 ulValue = (ubiU32)VIG_fn_lShiftRight(lValue & 0xff, 8 - p_stComp->lNbBits) & 0xffff;
 
@@ -223,12 +223,12 @@ void VIG_fn_vAddBarToVignette(void)
 void VIG_fn_vCopyVignetteToBackBuffer(void)
 {
     VIG_tdstVignetteStructure *p_stVig = &VIG_g_stVignetteStructure;
-    GAM_tdstViewportAttributes stViewport;   /* rempli par GLD_bGetViewportAttributes */
+    GLD_tdstViewportAttributes stViewport;   /* rempli par GLD_bGetViewportAttributes */
 
     GLD_bGetViewportAttributes(VIG_g_hDevice, VIG_g_hViewport, &stViewport);
     GLI_fn_vBlitSurfaceForBlitInBackBuffer(p_stVig->p_vSurface, (ubiU32)p_stVig->lWidth, (ubiU32)p_stVig->lHeight,
-                                           stViewport.ulRightInPix, stViewport.ulLeftInPix,
-                                           stViewport.ulBottomInPix, stViewport.ulTopInPix, 0);
+                                           stViewport.ulClipRightInPix, stViewport.ulClipLeftInPix,
+                                           stViewport.ulClipBottomInPix, stViewport.ulClipTopInPix, 0);
 }
 
 /* 0x1734c0 */

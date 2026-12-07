@@ -146,13 +146,13 @@ tdstNodeInterpret *fn_p_stTooFarCondition(HIE_tdstSuperObject *hSO, tdstNodeInte
 {
     HIE_tdstSuperObject *hPerso;
     M_GetConditionPerso(M_CondId(p_stNode), hSO, hPerso);
-    AI_tdstStandardGame *p_stStdGame;
+    tdstStandardGame *p_stStdGame;
 
     if (hPerso == MC_fn_hGetCharacterInMainCharacterNode(MC_fn_hGetFirstMainCharNode())) {
         *p_lResult = 0;
         return p_stNode;
     }
-    p_stStdGame = M_EngineObject(hPerso)->h_StandardGame;
+    p_stStdGame = M_hEngineObject(hPerso)->h_StandardGame;
     if (p_stStdGame == NULL)
         return p_stNode;
     if (p_stStdGame->ulCustomBits & AI_C_ulCustomBitsTooFarMask)
@@ -198,16 +198,16 @@ tdstNodeInterpret *fn_p_stIsOf(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_st
     M_GetConditionPerso(eCondId, hSO, hPerso);
     tdstGetSetParam stParam;
     tdstNodeInterpret *p_stNext = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    AI_tdstBrain *p_stBrain;
+    tdstBrain *p_stBrain;
     ubiU8 bResult;
 
     switch (eCondId) {
     case 132:
-        *p_lResult = (void *)stParam.uParam.lValue == M_EngineObject(hPerso)->h_3dData->h_Family;
+        *p_lResult = (void *)stParam.uParam.lValue == M_hEngineObject(hPerso)->h_3dData->h_Family;
         return p_stNext;
     case 133:
         bResult = 0;
-        p_stBrain = M_EngineObject(hPerso)->h_Brain;
+        p_stBrain = M_hEngineObject(hPerso)->h_Brain;
         if (p_stBrain != NULL && p_stBrain->p_stMind->p_stAIModel == (void *)stParam.uParam.lValue)
             bResult = 1;
         *p_lResult = bResult;
@@ -223,7 +223,7 @@ tdstNodeInterpret *fn_p_stIsCollisionFlag(HIE_tdstSuperObject *hSO, tdstNodeInte
     ubiS32 eCondId = M_CondId(p_stNode);
     HIE_tdstSuperObject *hPerso;
     M_GetConditionPerso(eCondId, hSO, hPerso);
-    void *p_stCollSet = M_EngineObject(hPerso)->h_CollSet;
+    void *p_stCollSet = M_hEngineObject(hPerso)->h_CollSet;
 
     switch (eCondId) {
     case 127:
@@ -250,7 +250,7 @@ tdstNodeInterpret *fn_p_stIsPersoActive(HIE_tdstSuperObject *hSO, tdstNodeInterp
 {
     tdstGetSetParam stParam;
     tdstNodeInterpret *p_stNext = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    AI_tdstStandardGame *p_stStdGame = ((AI_tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame;
+    tdstStandardGame *p_stStdGame = ((tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame;
 
     if (p_stStdGame != NULL)
         *p_lResult = GAM_fn_bIsCharacterActive(fn_h_StandardGameGetSuperObject(p_stStdGame));
@@ -293,13 +293,13 @@ tdstNodeInterpret *fn_p_stCheckCapabilities(HIE_tdstSuperObject *hSO, tdstNodeIn
         break;
     case 123:
     case 124:
-        ulCapabilities = fn_ulGetCapabilities(hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? M_EngineObject(hPerso)
+        ulCapabilities = fn_ulGetCapabilities(hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? M_hEngineObject(hPerso)
                                                                                              : NULL);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         ulMask = stParam.uParam.lValue;
         break;
     case 125:
-        ulCapabilities = fn_ulGetCapabilities(hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? M_EngineObject(hPerso)
+        ulCapabilities = fn_ulGetCapabilities(hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? M_hEngineObject(hPerso)
                                                                                              : NULL);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         ulBit = (ubiU8)stParam.uParam.lValue;
@@ -329,8 +329,8 @@ tdstNodeInterpret *fn_p_stHierarchySon(HIE_tdstSuperObject *hSO, tdstNodeInterpr
 
     *p_lResult = 0;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hFather = fn_h_StandardGameGetSuperObject(((AI_tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame);
-    p_stDynam = M_EngineObject(hPerso)->h_Dynam;
+    hFather = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame);
+    p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
     if (p_stDynam != NULL && (p_stDynamics = fn_p_stDynamGetDynamics(p_stDynam)) != NULL
         && (p_stDynamics->ulEndFlags & DNM_C_ulEndFlagOnPlatform)) {
         if (p_stDynamics->m_hPlatform == hFather)
@@ -393,7 +393,7 @@ tdstNodeInterpret *fn_p_stMechanicOption(HIE_tdstSuperObject *hSO, tdstNodeInter
     ubiS32 eCondId = M_CondId(p_stNode);
     HIE_tdstSuperObject *hPerso;
     M_GetConditionPerso(eCondId, hSO, hPerso);
-    void *p_stDynam = M_EngineObject(hPerso)->h_Dynam;
+    void *p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
     DNM_stDynamics *p_stDyn;
     ubiU32 ulBit;
     ubiU32 ulFlags;
@@ -450,7 +450,7 @@ tdstNodeInterpret *fn_p_stMechanicOption(HIE_tdstSuperObject *hSO, tdstNodeInter
             stValue.eType = AI_C_eGetSetTypeVector;
             ucVar = (ubiU8)p_stNode->lParam;
             p_stNode++;
-            fn_ucSetDsgVar(ucVar, 0, M_EngineObject(hTarget)->h_Brain->p_stMind, &stValue);
+            fn_ucSetDsgVar(ucVar, 0, M_hEngineObject(hTarget)->h_Brain->p_stMind, &stValue);
         } else {
             p_stNode = fn_p_stSkipThisArgument(p_stNode);
         }
@@ -484,20 +484,20 @@ tdstNodeInterpret *fn_p_stCollisionWP(HIE_tdstSuperObject *hSO, tdstNodeInterpre
 {
     tdstGetSetParam stParam;
     HIE_tdstSuperObject *hPerso;
-    AI_tdstWayPoint *p_stWayPoint;
+    WP_tdstWayPoint *p_stWayPoint;
     MTH3D_tdstVector stPosition;
     MTH3D_tdstVector *p_stPersoPos;
     MTH_tdxReal xDX, xDY, xDZ;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hPerso = fn_h_StandardGameGetSuperObject(((AI_tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame);
+    hPerso = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stWayPoint = (AI_tdstWayPoint *)stParam.uParam.lValue;
+    p_stWayPoint = (WP_tdstWayPoint *)stParam.uParam.lValue;
     if (hPerso == NULL || p_stWayPoint == NULL) {
         *p_lResult = 0;
         return p_stNode;
     }
-    if (p_stWayPoint->hSuperObject != NULL) {
+    if (p_stWayPoint->m_hSuperObject != NULL) {
         WP_fnv_WayPoint_ComputeLocation(p_stWayPoint, &stPosition);
         p_stPersoPos = (MTH3D_tdstVector *)&((MAT_tdstTransformation *)hPerso->hGlobalMatrix)->stTransformMatrix.stCol_3;
         xDX = stPosition.xX - p_stPersoPos->xX;
@@ -505,11 +505,11 @@ tdstNodeInterpret *fn_p_stCollisionWP(HIE_tdstSuperObject *hSO, tdstNodeInterpre
         xDZ = stPosition.xZ - p_stPersoPos->xZ;
     } else {
         p_stPersoPos = (MTH3D_tdstVector *)&((MAT_tdstTransformation *)hPerso->hGlobalMatrix)->stTransformMatrix.stCol_3;
-        xDX = p_stWayPoint->stVertex.xX - p_stPersoPos->xX;
-        xDY = p_stWayPoint->stVertex.xY - p_stPersoPos->xY;
-        xDZ = p_stWayPoint->stVertex.xZ - p_stPersoPos->xZ;
+        xDX = p_stWayPoint->m_stVertex.xX - p_stPersoPos->xX;
+        xDY = p_stWayPoint->m_stVertex.xY - p_stPersoPos->xY;
+        xDZ = p_stWayPoint->m_stVertex.xZ - p_stPersoPos->xZ;
     }
-    if (xDZ * xDZ + (xDX * xDX + xDY * xDY) - p_stWayPoint->xRadius * p_stWayPoint->xRadius > 0.0f)
+    if (xDZ * xDZ + (xDX * xDX + xDY * xDY) - p_stWayPoint->m_xRadius * p_stWayPoint->m_xRadius > 0.0f)
         *p_lResult = 1;
     else
         *p_lResult = 0;
@@ -531,7 +531,7 @@ tdstNodeInterpret *fn_p_stCustomBitsCond(HIE_tdstSuperObject *hSO, tdstNodeInter
     HIE_tdstSuperObject *hPerso;
     M_GetConditionPerso(eCondId, hSO, hPerso);
     tdstGetSetParam stParam;
-    AI_tdstStandardGame *p_stStdGame;
+    tdstStandardGame *p_stStdGame;
     void *hState;
     ubiS32 lBit;
     ubiU32 ulMask;
@@ -541,7 +541,7 @@ tdstNodeInterpret *fn_p_stCustomBitsCond(HIE_tdstSuperObject *hSO, tdstNodeInter
     switch (eCondId) {
     case 87:
         lBit = (ubiS16)(stParam.uParam.lValue - 1);
-        p_stStdGame = M_EngineObject(hPerso)->h_StandardGame;
+        p_stStdGame = M_hEngineObject(hPerso)->h_StandardGame;
         if (lBit < 32)
             *p_lResult = (fn_ulShiftLeftWord(1, lBit) & p_stStdGame->ulCustomBits) != 0;
         else
@@ -550,7 +550,7 @@ tdstNodeInterpret *fn_p_stCustomBitsCond(HIE_tdstSuperObject *hSO, tdstNodeInter
     case 90:
         bResult = 0;
         ulMask = stParam.uParam.lValue;
-        hState = M_EngineObject(hPerso)->h_3dData->h_CurrentState;
+        hState = M_hEngineObject(hPerso)->h_3dData->h_CurrentState;
         if (hState != NULL && (ulMask & fn_ucGetStateCustomBits(hState)))
             bResult = 1;
         *p_lResult = bResult;

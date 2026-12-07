@@ -5,7 +5,7 @@
 
 #define M_FuncId(p_stNode) ((p_stNode)[-1].lParam)
 #define M_SuperObjectOfPerso(lValue) \
-    fn_h_StandardGameGetSuperObject(((AI_tdstEngineObject *)(lValue))->h_StandardGame)
+    fn_h_StandardGameGetSuperObject(((tdstEngineObject *)(lValue))->h_StandardGame)
 #define M_GlobalMatrix(hSO) ((MAT_tdstTransformation *)(hSO)->hGlobalMatrix)
 #define M_GlobalPosition(hSO) ((MTH3D_tdstVector *)&M_GlobalMatrix(hSO)->stTransformMatrix.stCol_3)
 
@@ -116,20 +116,20 @@ tdstNodeInterpret *fn_p_stDistanceFunction(HIE_tdstSuperObject *hSO, tdstNodeInt
 tdstNodeInterpret *fn_p_stGetWpAbsolutePosition(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                 tdstGetSetParam *p_stParam)
 {
-    AI_tdstWayPoint *p_stWayPoint;
+    WP_tdstWayPoint *p_stWayPoint;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-    p_stWayPoint = (AI_tdstWayPoint *)p_stParam->uParam.lValue;
+    p_stWayPoint = (WP_tdstWayPoint *)p_stParam->uParam.lValue;
     if (p_stWayPoint == NULL) {
         p_stParam->uParam.stVector.xX = 0.0f;
         p_stParam->uParam.stVector.xY = 0.0f;
         p_stParam->uParam.stVector.xZ = 0.0f;
-    } else if (p_stWayPoint->hSuperObject != NULL) {
+    } else if (p_stWayPoint->m_hSuperObject != NULL) {
         WP_fnv_WayPoint_ComputeLocation(p_stWayPoint, &p_stParam->uParam.stVector);
     } else {
-        R3_CopyWord(&p_stParam->uParam.stVector.xX, &p_stWayPoint->stVertex.xX);
-        R3_CopyWord(&p_stParam->uParam.stVector.xY, &p_stWayPoint->stVertex.xY);
-        R3_CopyWord(&p_stParam->uParam.stVector.xZ, &p_stWayPoint->stVertex.xZ);
+        R3_CopyWord(&p_stParam->uParam.stVector.xX, &p_stWayPoint->m_stVertex.xX);
+        R3_CopyWord(&p_stParam->uParam.stVector.xY, &p_stWayPoint->m_stVertex.xY);
+        R3_CopyWord(&p_stParam->uParam.stVector.xZ, &p_stWayPoint->m_stVertex.xZ);
     }
     p_stParam->eType = AI_C_eGetSetTypeVector;
     return p_stNode;

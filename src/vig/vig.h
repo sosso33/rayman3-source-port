@@ -7,29 +7,8 @@
 
 #include "../platform/r3_base.h"
 #include "../gam/gam.h"
+#include "../geo/geo.h"
 
-/* Couleur RVBA flottante (à déplacer dans src/geo) */
-typedef struct GEO_tdstColor {
-    MTH_tdxReal xR;                           /* +0x00 */
-    MTH_tdxReal xG;                           /* +0x04 */
-    MTH_tdxReal xB;                           /* +0x08 */
-    MTH_tdxReal xA;                           /* +0x0c */
-} GEO_tdstColor;
-
-/* Format de pixel d'une surface (vue de GLD_stPixelFormat — à déplacer dans src/gld) */
-typedef struct VIG_tdstPixelComponent {
-    ubiS32 lNbBits;                           /* +0x00 */
-    ubiS32 lShift;                            /* +0x04 */
-    ubiU32 ulMask;                            /* +0x08 */
-} VIG_tdstPixelComponent;
-
-typedef struct GLD_stPixelFormat {
-    ubiU8 aUnknown00[0x10];
-    VIG_tdstPixelComponent stRed;             /* +0x10 */
-    VIG_tdstPixelComponent stGreen;           /* +0x1c */
-    VIG_tdstPixelComponent stBlue;            /* +0x28 */
-} GLD_stPixelFormat;
-R3_CHECK_OFFSET(GLD_stPixelFormat, stBlue, 0x28);
 
 /* Coins de la barre de progression (dégradé bilinéaire) */
 #define VIG_C_lCornerTopLeft 0
@@ -95,7 +74,7 @@ void GLI_fn_vUnLockSurfaceForBlit(void *p_vSurface, void **p_p_vBuffer);
 void GLI_fn_vGetSurfacePixelFormat(void *p_vSurface, GLD_stPixelFormat *p_stFormat);
 void GLI_fn_vBlitSurfaceForBlitInBackBuffer(void *p_vSurface, ubiU32 ulWidth, ubiU32 ulHeight, ubiU32 ulDstRight,
                                             ubiU32 ulDstLeft, ubiU32 ulDstBottom, ubiU32 ulDstTop, ubiU8 bFlag);
-ACP_tdxBool GLD_bGetViewportAttributes(ubiS16 hDev, ubiS16 hVpt, GAM_tdstViewportAttributes *p_stVpt);
+ACP_tdxBool GLD_bGetViewportAttributes(ubiS16 hDev, ubiS16 hVpt, GLD_tdstViewportAttributes *p_stVpt);
 void FIL_fn_vCloseConcatFile(FIL_tdstConcatFile_ **p_p_stFile);
 ubiU8 Erm_fn_ucInitErrMsg(void);
 

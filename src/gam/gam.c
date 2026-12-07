@@ -27,11 +27,11 @@ ubiU8 GAM_MultiVP_fn_ucGetMaxNumberOfPlayers(void)
  * secteur */
 HIE_tdstSuperObject *GAM_fn_hGetCurrentSector(HIE_tdstSuperObject *hCharacter)
 {
-    GAM_tdstSectInfo *p_stSectInfo;
+    tdstSectInfo *p_stSectInfo;
 
     if (hCharacter->ulTypeOfLinkedObject != HIE_C_ulActor)
         return NULL;
-    p_stSectInfo = ((tdstEngineObject *)hCharacter->hLinkedObject)->h_SectInfo;
+    p_stSectInfo = M_hEngineObject(hCharacter)->h_SectInfo;
     if (p_stSectInfo == NULL)
         return NULL;
     return p_stSectInfo->hCurrentSector;

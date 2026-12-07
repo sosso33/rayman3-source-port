@@ -5,6 +5,8 @@
  */
 #include "ai_interp.h"
 #include "../geo/geo.h"
+#include "../sai/sai.h"
+#include "../ipo/ipo.h"
 
 /* ---- Chemins de données (module DPT) ---- */
 
@@ -288,14 +290,6 @@ void fn_vInitSoundStruct(void *p_vSoundStruct)
 #define AI_C_ucEngineModeDeadLoop 7
 #define AI_C_ucEngineModeEndDeadLoop 8
 
-/* Structure moteur : mode et langue (vue partielle) */
-typedef struct AI_tdstEngineModeView {
-    ubiU8 eEngineMode;                     /* +0x0000 */
-    ubiU8 aUnknown0001[0x1b3a - 1];
-    ubiU8 ucCurrentLanguage;               /* +0x1b3a */
-} AI_tdstEngineModeView;
-R3_CHECK_OFFSET(AI_tdstEngineModeView, ucCurrentLanguage, 0x1b3a);
-#define AI_g_stEngineMode (*(AI_tdstEngineModeView *)&AI_g_stEngineStructure)
 
 extern ubiU8 GAM_g_ucModuleId;
 
@@ -311,7 +305,7 @@ void Erm_fn_ClearLastError(ubiU32 ulChannel);
 /* 0x15ec80 — désinitialisation adaptée au mode du moteur (fin du programme, fin du niveau, fin de la mort) */
 void fn_vChooseTheGoodDesInit(void)
 {
-    switch (AI_g_stEngineMode.eEngineMode) {
+    switch (GAM_g_stEngineStructure.eEngineMode) {
     case AI_C_ucEngineModeStopProgram:
         fn_vDesInitLevelLoop();
         PLD_fn_vUnLoadFix();
@@ -336,13 +330,13 @@ void fn_vChooseTheGoodDesInit(void)
 /* 0x15efe0 */
 ubiU32 fn_dwGetCurrentLanguage(void)
 {
-    return AI_g_stEngineMode.ucCurrentLanguage;
+    return GAM_g_stEngineStructure.ucCurrentLanguage;
 }
 
 /* 0x15f020 — fin d'une étape (programme, niveau ou mort) ? */
 ubiU8 fn_bEndOfOneStep(void)
 {
-    ubiU8 eMode = AI_g_stEngineMode.eEngineMode;
+    ubiU8 eMode = GAM_g_stEngineStructure.eEngineMode;
 
     return eMode == AI_C_ucEngineModeStopProgram || eMode == AI_C_ucEngineModeEndLevel
            || eMode == AI_C_ucEngineModeEndDeadLoop;
@@ -351,29 +345,19 @@ ubiU8 fn_bEndOfOneStep(void)
 /* 0x15f080 */
 ubiU8 fn_bEndOfGame(void)
 {
-    return AI_g_stEngineMode.eEngineMode == AI_C_ucEngineModeStopProgram;
+    return GAM_g_stEngineStructure.eEngineMode == AI_C_ucEngineModeStopProgram;
 }
 
 /* ---- Divers ---- */
 
-/* Élément de la table de sauvegarde SAI (vue partielle) */
-typedef struct SAI_tdstElement {
-    struct SAI_tdstElement *hNext;         /* +0x00 */
-    void *p_vData;                         /* +0x04 */
-    ubiU8 aUnknown08[8];
-    ubiU16 uwFlags;                        /* +0x10 (10 bits bas : type) */
-} SAI_tdstElement;
-
-typedef struct SAI_tdstInternalStructure {
-    SAI_tdstElement *hFirst;               /* +0x00 */
-} SAI_tdstInternalStructure;
+/* Table de sauvegarde SAI : src/sai/sai.h */
 
 /* 0x165450 — élément de la table SAI pour cette donnée et ce type */
-SAI_tdstElement *fn_hSearchAnElementInList(SAI_tdstInternalStructure *p_stTable, void *p_vData, ubiU16 uwType)
+SAI_tdstListEntry *fn_hSearchAnElementInList(SAI_tdstInternalStructure *p_stTable, void *p_vData, ubiU16 uwType)
 {
-    SAI_tdstElement *hElement;
+    SAI_tdstListEntry *hElement;
 
-    for (hElement = p_stTable->hFirst; hElement != NULL; hElement = hElement->hNext)
+    for (hElement = p_stTable->p_stFirst; hElement != NULL; hElement = hElement->p_stNext)
         if (hElement->p_vData == p_vData && (hElement->uwFlags & 0x3ff) == uwType)
             return hElement;
     return NULL;
@@ -399,11 +383,7 @@ void fn_vInitFont(void)
     TXT_vInit();
 }
 
-/* Objet physique instancié (vue partielle) */
-typedef struct IPO_tdstInstanciatedPhysicalObject {
-    ubiU8 aUnknown00[0x0c];
-    void *hPortalCamera;                   /* +0x0c */
-} IPO_tdstInstanciatedPhysicalObject;
+/* Objet physique instancié : src/ipo/ipo.h */
 
 /* 0x176860 0x186760 0x1a6ed0 */
 void *fn_hGetPortalCamera(IPO_tdstInstanciatedPhysicalObject *hIPO)
@@ -518,7 +498,7 @@ typedef struct AI_tdstElementHead {
 } AI_tdstElementHead;
 
 /* 0x176d10 — libère les textures des matériaux de l'objet affiché par le perso (premier niveau de détail) */
-void fn_vSetUnusedTextures(AI_tdstEngineObject *p_stEngineObject)
+void fn_vSetUnusedTextures(tdstEngineObject *p_stEngineObject)
 {
     /* table d'objets courante (+0x10 des données 3D) → ses entrées (+4) → objet physique de la première
      * entrée (+4) → jeu de visuels (+0) (supposé) */

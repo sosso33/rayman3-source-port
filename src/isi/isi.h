@@ -6,14 +6,8 @@
 #define R3_ISI_H
 
 #include "../platform/r3_base.h"
+#include "../geo/geo.h"
 
-/* Couleur flottante RGBA (template GEO_tdstColor, confirmé par le code). À déplacer dans src/geo. */
-typedef struct GEO_tdstColor {
-    float xR;                         /* +0x00 */
-    float xG;                         /* +0x04 */
-    float xB;                         /* +0x08 */
-    float xA;                         /* +0x0c */
-} GEO_tdstColor;
 
 /* Couleur de sommet compacte : composantes entières sur 16 bits signés (255 = intensité 1) */
 typedef struct ISI_tdstColor {

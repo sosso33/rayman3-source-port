@@ -13,6 +13,14 @@
 
 typedef struct GLI_tdstMaterial_ *GLI_tdhMaterial;
 
+/* Couleur RVBA en flottants (template GEO_tdstColor, confirmé par le code) */
+typedef struct GEO_tdstColor {
+    MTH_tdxReal xR;                          /* +0x00 */
+    MTH_tdxReal xG;                          /* +0x04 */
+    MTH_tdxReal xB;                          /* +0x08 */
+    MTH_tdxReal xA;                          /* +0x0c */
+} GEO_tdstColor;
+
 typedef struct ACP_tdst2DUVValues {
     float xU;
     float xV;

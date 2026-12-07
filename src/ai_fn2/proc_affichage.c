@@ -96,17 +96,17 @@ tdstNodeInterpret *fn_p_st_ACT_SetDrawFlag(HIE_tdstSuperObject *hSO, tdstNodeInt
     tdstGetSetParam stParam = {{0}, 0};
     HIE_tdstSuperObject *hActor;
     ubiS32 lBit;
-    tdst3dData_ *p_st3dData;
+    tdst3dData *p_st3dData;
     ubiU32 ulMask;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hActor = fn_h_StandardGameGetSuperObject(((tdstEngineObject_ *)stParam.uParam.hSuperObject)->h_StandardGame);
+    hActor = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.hSuperObject)->h_StandardGame);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     lBit = stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     if (hActor == NULL || lBit < 0 || lBit > AI_C_lMaxFlagBit)
         return p_stNode;
-    p_st3dData = AI_M_hEngineObject(hActor)->h_3dData;
+    p_st3dData = M_hEngineObject(hActor)->h_3dData;
     ulMask = fn_ulApplyFlagMode(p_st3dData->lDrawMask, 1u << lBit, stParam.uParam.lValue);
     hActor->lDrawModeMask = ulMask;
     p_st3dData->lDrawMask = ulMask;
@@ -117,7 +117,7 @@ tdstNodeInterpret *fn_p_st_ACT_SetDrawFlag(HIE_tdstSuperObject *hSO, tdstNodeInt
 tdstNodeInterpret *fn_p_st_SPO_SetEngineDisplayModeFlag(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
-    AIFN2_tdstEngineStructure_ *p_stEngine = &LNK_g_stEngineStructure;
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
     ubiS32 lBit, lMode;
     ubiU32 ulBit;
 
@@ -129,11 +129,11 @@ tdstNodeInterpret *fn_p_st_SPO_SetEngineDisplayModeFlag(HIE_tdstSuperObject *hSO
         return p_stNode;
     ulBit = 1u << lBit;
     if (lMode == AI_C_lFlagToggle)
-        lMode = (p_stEngine->ulEngineDisplayMode & ulBit) == 0;
+        lMode = (p_stEngine->ulDisplayFlags & ulBit) == 0;
     if (lMode == AI_C_lFlagSet)
-        p_stEngine->ulEngineDisplayMode |= ulBit;
+        p_stEngine->ulDisplayFlags |= ulBit;
     else if (lMode == AI_C_lFlagClear)
-        p_stEngine->ulEngineDisplayMode &= ~ulBit;
+        p_stEngine->ulDisplayFlags &= ~ulBit;
     return p_stNode;
 }
 
@@ -351,7 +351,7 @@ tdstNodeInterpret *fn_p_stTransparenceProcedure(HIE_tdstSuperObject *hSO, tdstNo
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
     HIE_tdstSuperObject *hChannelSO = NULL;
     ubiU8 bChannel = 0;
-    tdstAChannel_ *a_stChannels;
+    tdstAChannel *a_stChannels;
     ubiU32 ulChannel, ulMask;
     MTH_tdxReal xLevel;
 
@@ -362,7 +362,7 @@ tdstNodeInterpret *fn_p_stTransparenceProcedure(HIE_tdstSuperObject *hSO, tdstNo
         /* le personnage visé devient le super-objet du canal */
         ulChannel = (ubiU16)stParam.uParam.lValue;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        a_stChannels = AI_M_hEngineObject(hPerso)->h_3dData->hArrayOfChannels;
+        a_stChannels = M_hEngineObject(hPerso)->h_3dData->hArrayOfChannels;
         if (a_stChannels == NULL)
             return p_stNode;
         hPerso = a_stChannels[ulChannel].hSuperObject;
@@ -384,7 +384,7 @@ tdstNodeInterpret *fn_p_stTransparenceProcedure(HIE_tdstSuperObject *hSO, tdstNo
     case AI_C_eProcChannelDisplay + 1:
         ulChannel = (ubiU16)stParam.uParam.lValue;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        a_stChannels = AI_M_hEngineObject(hPerso)->h_3dData->hArrayOfChannels;
+        a_stChannels = M_hEngineObject(hPerso)->h_3dData->hArrayOfChannels;
         if (a_stChannels == NULL)
             return p_stNode;
         hChannelSO = a_stChannels[ulChannel].hSuperObject;
@@ -405,7 +405,7 @@ tdstNodeInterpret *fn_p_stTransparenceProcedure(HIE_tdstSuperObject *hSO, tdstNo
         if (bChannel) {
             hChannelSO->lDrawModeMask = ulMask;
         } else {
-            AI_M_hEngineObject(hPerso)->h_3dData->lDrawMask = ulMask;
+            M_hEngineObject(hPerso)->h_3dData->lDrawMask = ulMask;
             hPerso->lDrawModeMask = ulMask;
         }
         break;
@@ -414,7 +414,7 @@ tdstNodeInterpret *fn_p_stTransparenceProcedure(HIE_tdstSuperObject *hSO, tdstNo
 }
 
 /* 0x53380 — associe l'indice wIndex au matériau de peau (ajouté s'il manque et qu'il reste de la place) */
-void fn_vUpdateCharacterSkinList(tdst3dData_ *p_st3dData, GLI_tdstMaterial *hMaterial, ubiS16 wIndex)
+void fn_vUpdateCharacterSkinList(tdst3dData *p_st3dData, GLI_tdstMaterial *hMaterial, ubiS16 wIndex)
 {
     ubiU32 i;
 
@@ -424,7 +424,7 @@ void fn_vUpdateCharacterSkinList(tdst3dData_ *p_st3dData, GLI_tdstMaterial *hMat
             return;
         }
     }
-    if (i == AI_C_lMaxSkinMaterials)
+    if (i == C_lMaxSkinMaterials)
         return;
     p_st3dData->a_hSkinMaterial[i] = hMaterial;
     p_st3dData->a_wSkinIndex[i] = wIndex;
@@ -444,11 +444,11 @@ tdstNodeInterpret *fn_p_stSkinMaterialProcedure(HIE_tdstSuperObject *hSO, tdstNo
         AI_g_hCurrentSkinMaterial = (GLI_tdstMaterial *)stParam.uParam.lValue;
         if (AI_g_hCurrentSkinMaterial == NULL)
             break;
-        fn_vUpdateCharacterSkinList(AI_M_hEngineObject(hPerso)->h_3dData, AI_g_hCurrentSkinMaterial, 0);
+        fn_vUpdateCharacterSkinList(M_hEngineObject(hPerso)->h_3dData, AI_g_hCurrentSkinMaterial, 0);
         break;
     case AI_C_eProcSkinMaterialIndex:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        fn_vUpdateCharacterSkinList(AI_M_hEngineObject(hPerso)->h_3dData, AI_g_hCurrentSkinMaterial,
+        fn_vUpdateCharacterSkinList(M_hEngineObject(hPerso)->h_3dData, AI_g_hCurrentSkinMaterial,
                                     (ubiS16)stParam.uParam.lValue);
         break;
     }
@@ -464,7 +464,7 @@ tdstNodeInterpret *fn_p_stDisplayProcedure(HIE_tdstSuperObject *hSO, tdstNodeInt
 
     if (eProcId == AI_C_eProcDisplay) {
         ulMask = hPerso->lDrawModeMask | AI_C_ulDrawMaskHidden;
-        AI_M_hEngineObject(hPerso)->h_3dData->lDrawMask = ulMask;
+        M_hEngineObject(hPerso)->h_3dData->lDrawMask = ulMask;
         hPerso->lDrawModeMask = ulMask;
     }
     return p_stNode;

@@ -8,7 +8,7 @@
 #define M_GetConditionPerso(eCondId, hSO, hPerso) \
     fn_vGetUltraOperatorPerso(fn_ucGetConditionUltraOperator(eCondId), (hSO), &(hPerso))
 #define M_SuperObjectOfPerso(lValue) \
-    fn_h_StandardGameGetSuperObject(((AI_tdstEngineObject *)(lValue))->h_StandardGame)
+    fn_h_StandardGameGetSuperObject(((tdstEngineObject *)(lValue))->h_StandardGame)
 
 /* Le matériau de collision du matériau de jeu porte-t-il tous les bits de uwMask (faux si le matériau n'est pas
  * valide ou n'a pas de matériau de collision) */
@@ -30,7 +30,7 @@ tdstNodeInterpret *fn_p_stZDMCollideWithObstacle(HIE_tdstSuperObject *hSO, tdstN
 {
     ubiS32 eCondId = M_CondId(p_stNode);
     HIE_tdstSuperObject *hPerso;
-    AI_tdstDNMReport *p_stReport;
+    DNM_tdstReport *p_stReport;
     tdstGetSetParam stParam;
     GMT_tdxMask uwMask;
     ubiU32 ulState;
@@ -43,24 +43,24 @@ tdstNodeInterpret *fn_p_stZDMCollideWithObstacle(HIE_tdstSuperObject *hSO, tdstN
     }
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     uwMask = (GMT_tdxMask)stParam.uParam.lValue;
-    ulState = p_stReport->ulCurrSurfaceState;
+    ulState = p_stReport->m_ulCurrSurfaceState;
     *p_lResult = 0;
     switch (eCondId) {
     case 73:
         if (ulState != 0)
-            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->stObstacle.hCollidedMaterial, uwMask);
+            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->m_stObstacle.hCollidedMaterial, uwMask);
         break;
     case 74:
         if (ulState & AI_C_ulSurfaceWall)
-            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->stWall.hCollidedMaterial, uwMask);
+            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->m_stWall.hCollidedMaterial, uwMask);
         break;
     case 75:
         if (ulState & AI_C_ulSurfaceGround)
-            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->stGround.hCollidedMaterial, uwMask);
+            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->m_stGround.hCollidedMaterial, uwMask);
         break;
     case 76:
         if (ulState & AI_C_ulSurfaceCeiling)
-            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->stCeil.hCollidedMaterial, uwMask);
+            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->m_stCeil.hCollidedMaterial, uwMask);
         break;
     }
     return p_stNode;
@@ -172,11 +172,11 @@ tdstNodeInterpret *fn_p_stAlw_IsMine(HIE_tdstSuperObject *hSO, tdstNodeInterpret
 {
     HIE_tdstSuperObject *hPerso;
     tdstGetSetParam stParam;
-    AI_tdstEngineObject *p_stAlways;
+    tdstEngineObject *p_stAlways;
 
     M_GetConditionPerso(61, hSO, hPerso);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stAlways = (AI_tdstEngineObject *)stParam.uParam.lValue;
+    p_stAlways = (tdstEngineObject *)stParam.uParam.lValue;
     if (p_stAlways != NULL && p_stAlways->h_StandardGame != NULL)
         *p_lResult = fn_ucIsAlwaysGeneratedByMe(fn_h_StandardGameGetSuperObject(p_stAlways->h_StandardGame), hPerso);
     else
@@ -214,7 +214,7 @@ tdstNodeInterpret *fn_p_st_UserEvent_IsSet(HIE_tdstSuperObject *hSO, tdstNodeInt
         *p_lResult = 0;
         return p_stNode;
     }
-    ulResult = fn_b3dDataGetUserEventFlag(M_EngineObject(hSO)->h_3dData, ucEvent, &stMatrix);
+    ulResult = fn_b3dDataGetUserEventFlag(M_hEngineObject(hSO)->h_3dData, ucEvent, &stMatrix);
     *p_lResult = (ubiS32)ulResult;
     if (ulResult != 0 && (eCondId == 43 || eCondId == 44)) {
         R3_CopyWord(&stPosition.xX, &stMatrix.stTransformMatrix.stCol_3.xX);
@@ -224,7 +224,7 @@ tdstNodeInterpret *fn_p_st_UserEvent_IsSet(HIE_tdstSuperObject *hSO, tdstNodeInt
         R3_CopyWord(&stParam.uParam.stVector.xY, &stPosition.xY);
         R3_CopyWord(&stParam.uParam.stVector.xZ, &stPosition.xZ);
         stParam.eType = AI_C_eGetSetTypeVector;
-        if (fn_ucSetDsgVar(ucPositionVar, 0, M_EngineObject(hSO)->h_Brain->p_stMind, &stParam))
+        if (fn_ucSetDsgVar(ucPositionVar, 0, M_hEngineObject(hSO)->h_Brain->p_stMind, &stParam))
             *p_lResult = 0;
     }
     if (*p_lResult != 0 && eCondId == 44) {
@@ -236,7 +236,7 @@ tdstNodeInterpret *fn_p_st_UserEvent_IsSet(HIE_tdstSuperObject *hSO, tdstNodeInt
         R3_CopyWord(&stParam.uParam.stVector.xY, &stAxis.xY);
         R3_CopyWord(&stParam.uParam.stVector.xZ, &stAxis.xZ);
         stParam.eType = AI_C_eGetSetTypeVector;
-        if (fn_ucSetDsgVar(ucAxisVar, 0, M_EngineObject(hSO)->h_Brain->p_stMind, &stParam))
+        if (fn_ucSetDsgVar(ucAxisVar, 0, M_hEngineObject(hSO)->h_Brain->p_stMind, &stParam))
             *p_lResult = 0;
     }
     return p_stNode;
@@ -249,8 +249,8 @@ tdstNodeInterpret *fn_p_st_HandledCondition(HIE_tdstSuperObject *hSO, tdstNodeIn
     tdstGetSetParam stParam;
     tdstNodeInterpret *p_stNext = fn_p_stEvalTree(hSO, p_stNode, &stParam);
 
-    *p_lResult = ((AI_tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame->hHandled
-                 == LNK_g_stEngineStructure.hStandardGameHandled;
+    *p_lResult = ((tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame->ulLastTrame
+                 == GAM_g_stEngineStructure.ulTrameNumber;
     return p_stNext;
 }
 
@@ -259,10 +259,10 @@ tdstNodeInterpret *fn_p_st_ActivationCondition(HIE_tdstSuperObject *hSO, tdstNod
                                                ubiS32 *p_lResult)
 {
     HIE_tdstSuperObject *hPerso;
-    AI_tdstEngineObject *p_stPerso;
+    tdstEngineObject *p_stPerso;
 
     M_GetConditionPerso(M_CondId(p_stNode), hSO, hPerso);
-    p_stPerso = hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? M_EngineObject(hPerso) : NULL;
+    p_stPerso = hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? M_hEngineObject(hPerso) : NULL;
     *p_lResult = ((p_stPerso->h_StandardGame->ucMiscFlags >> 1) & 1) == 1;
     return p_stNode;
 }
@@ -272,12 +272,12 @@ tdstNodeInterpret *fn_p_stLightCondition(HIE_tdstSuperObject *hSO, tdstNodeInter
 {
     ubiS32 eCondId = M_CondId(p_stNode);
     HIE_tdstSuperObject *hPerso;
-    AI_tdstEngineObject *p_stPerso;
+    tdstEngineObject *p_stPerso;
     void *p_stMSLight;
     ubiU8 bResult = 0;
 
     M_GetConditionPerso(eCondId, hSO, hPerso);
-    p_stPerso = hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? M_EngineObject(hPerso) : NULL;
+    p_stPerso = hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? M_hEngineObject(hPerso) : NULL;
     p_stMSLight = p_stPerso->h_MSLight;
     if (p_stMSLight != NULL) {
         switch (eCondId) {
@@ -359,8 +359,8 @@ tdstNodeInterpret *fn_p_stMiscCondition(HIE_tdstSuperObject *hSO, tdstNodeInterp
 {
     ubiS32 eCondId = M_CondId(p_stNode);
     tdstGetSetParam stParam;
-    AI_tdstDNMReport *p_stReport;
-    AI_tdstIntelligence *p_stIntelligence;
+    DNM_tdstReport *p_stReport;
+    tdstIntelligence *p_stIntelligence;
     HIE_tdstSuperObject *hOther;
     void *p_stCollSet;
     ubiU16 uwMask;
@@ -377,7 +377,7 @@ tdstNodeInterpret *fn_p_stMiscCondition(HIE_tdstSuperObject *hSO, tdstNodeInterp
         return p_stNode;
     case 78: /* priorité de collision posée : lue puis effacée */
         bResult = 0;
-        p_stCollSet = M_EngineObject(hSO)->h_CollSet;
+        p_stCollSet = M_hEngineObject(hSO)->h_CollSet;
         if (p_stCollSet != NULL && fn_ucCollSetGetColliderPriority(p_stCollSet))
             bResult = 1;
         *p_lResult = bResult;
@@ -391,13 +391,13 @@ tdstNodeInterpret *fn_p_stMiscCondition(HIE_tdstSuperObject *hSO, tdstNodeInterp
             *p_lResult = 0;
             return p_stNode;
         }
-        if (p_stReport->ulCurrSurfaceState != 0) {
+        if (p_stReport->m_ulCurrSurfaceState != 0) {
             uwMask = (ubiU16)stParam.uParam.lValue;
             p_stReport = fn_pstGetDNMReport(hSO);
             if (p_stReport == NULL)
                 *p_lResult = 0;
             else
-                *p_lResult = fn_ucGameMaterialHasMask(p_stReport->stGround.hCollidedMaterial, uwMask);
+                *p_lResult = fn_ucGameMaterialHasMask(p_stReport->m_stGround.hCollidedMaterial, uwMask);
         } else {
             *p_lResult = 0;
         }
@@ -408,9 +408,9 @@ tdstNodeInterpret *fn_p_stMiscCondition(HIE_tdstSuperObject *hSO, tdstNodeInterp
         hOther = M_SuperObjectOfPerso(stParam.uParam.lValue);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         if (eCondId == 80)
-            p_stIntelligence = M_EngineObject(hOther)->h_Brain->p_stMind->p_stIntelligence;
+            p_stIntelligence = M_hEngineObject(hOther)->h_Brain->p_stMind->p_stIntelligence;
         else
-            p_stIntelligence = M_EngineObject(hOther)->h_Brain->p_stMind->p_stReflex;
+            p_stIntelligence = M_hEngineObject(hOther)->h_Brain->p_stMind->p_stReflex;
         if (p_stIntelligence != NULL)
             *p_lResult = (void *)stParam.uParam.lValue == p_stIntelligence->p_stCurrentComport;
         else
@@ -421,7 +421,7 @@ tdstNodeInterpret *fn_p_stMiscCondition(HIE_tdstSuperObject *hSO, tdstNodeInterp
         *p_lResult = (ubiS32)PLA_fn_bTestNewState(hSO, (void *)stParam.uParam.lValue);
         return p_stNode;
     case 84: /* le moteur n'est pas dans le mode 9 */
-        *p_lResult = LNK_g_stEngineStructure.ucEngineMode != 9;
+        *p_lResult = GAM_g_stEngineStructure.eEngineMode != 9;
         return p_stNode;
     case 85: /* trames depuis le dernier événement de la mécanique, rangées dans la variable donnée */
         ucVar = (ubiU8)p_stNode->lParam;
@@ -431,7 +431,7 @@ tdstNodeInterpret *fn_p_stMiscCondition(HIE_tdstSuperObject *hSO, tdstNodeInterp
         } else {
             stParam.uParam.lValue = uwNbFrames;
             stParam.eType = AI_C_eGetSetTypeBoolean;
-            if (fn_ucSetDsgVar(ucVar, 0, M_EngineObject(hSO)->h_Brain->p_stMind, &stParam))
+            if (fn_ucSetDsgVar(ucVar, 0, M_hEngineObject(hSO)->h_Brain->p_stMind, &stParam))
                 *p_lResult = 0;
             else
                 *p_lResult = 1;
@@ -450,18 +450,18 @@ tdstNodeInterpret *fn_p_stValidityCondition(HIE_tdstSuperObject *hSO, tdstNodeIn
     ubiS32 eCondId = M_CondId(p_stNode);
     tdstGetSetParam stParam;
     tdstNodeInterpret *p_stNext = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    AI_tdstEngineObject *p_stPerso;
-    AI_tdstStandardGame *p_stStdGame;
+    tdstEngineObject *p_stPerso;
+    tdstStandardGame *p_stStdGame;
     ubiU8 bHasStdGame = 0, bActive = 0, bValid = 0;
 
     switch (eCondId) {
     case 50:
-        p_stPerso = (AI_tdstEngineObject *)stParam.uParam.lValue;
+        p_stPerso = (tdstEngineObject *)stParam.uParam.lValue;
         if (p_stPerso != NULL && (p_stStdGame = p_stPerso->h_StandardGame) != NULL)
             bHasStdGame = 1;
         if (bHasStdGame && (p_stStdGame->ucMiscFlags & 1) == 0)
             bActive = 1;
-        if (bActive && p_stPerso->h_StandardGame->lObjectFamilyType != -1)
+        if (bActive && p_stPerso->h_StandardGame->otObjectFamilyType != -1)
             bValid = 1;
         *p_lResult = bValid;
         return p_stNext;
@@ -479,7 +479,7 @@ tdstNodeInterpret *fn_p_stValidityCondition(HIE_tdstSuperObject *hSO, tdstNodeIn
 /* 0x367d0 — le temps écoulé depuis l'instant donné (écart absolu, non signé) atteint-il la durée donnée */
 tdstNodeInterpret *fn_p_stTimeCondition(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, ubiS32 *p_lResult)
 {
-    ubiU32 ulNow = LNK_g_stEngineStructure.ulCurrentTime;
+    ubiU32 ulNow = GAM_g_stEngineStructure.ulCurrentTimerCount;
     tdstGetSetParam stParam;
     ubiU32 ulStart;
     ubiU32 ulElapsed;
@@ -530,7 +530,7 @@ tdstNodeInterpret *fn_p_stReportOnZDMSurfaceCondition(HIE_tdstSuperObject *hSO, 
 {
     ubiS32 eCondId = M_CondId(p_stNode);
     HIE_tdstSuperObject *hPerso;
-    AI_tdstDNMReport *p_stReport;
+    DNM_tdstReport *p_stReport;
     tdstGetSetParam stParam;
     GMT_tdxMask uwMask;
     ubiU32 ulState;
@@ -541,19 +541,19 @@ tdstNodeInterpret *fn_p_stReportOnZDMSurfaceCondition(HIE_tdstSuperObject *hSO, 
         *p_lResult = 0;
         return p_stNode;
     }
-    ulState = p_stReport->ulCurrSurfaceState;
+    ulState = p_stReport->m_ulCurrSurfaceState;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     uwMask = (GMT_tdxMask)stParam.uParam.lValue;
     switch (eCondId) {
     case 34:
         if ((ulState & AI_C_ulSurfaceGround) == AI_C_ulSurfaceGround)
-            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->stGround.hMyMaterial, uwMask);
+            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->m_stGround.hMyMaterial, uwMask);
         else
             *p_lResult = 0;
         return p_stNode;
     case 35:
         if ((ulState & AI_C_ulSurfaceWall) == AI_C_ulSurfaceWall)
-            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->stWall.hMyMaterial, uwMask);
+            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->m_stWall.hMyMaterial, uwMask);
         else
             *p_lResult = 0;
         return p_stNode;
@@ -561,17 +561,17 @@ tdstNodeInterpret *fn_p_stReportOnZDMSurfaceCondition(HIE_tdstSuperObject *hSO, 
         if (ulState == 0)
             *p_lResult = 1;
         else if ((ulState & AI_C_ulSurfaceGround) == AI_C_ulSurfaceGround)
-            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->stGround.hMyMaterial, uwMask) == 0;
+            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->m_stGround.hMyMaterial, uwMask) == 0;
         else if ((ulState & AI_C_ulSurfaceWall) == AI_C_ulSurfaceWall)
-            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->stWall.hMyMaterial, uwMask) == 0;
+            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->m_stWall.hMyMaterial, uwMask) == 0;
         else if ((ulState & AI_C_ulSurfaceCeiling) == AI_C_ulSurfaceCeiling)
-            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->stCeil.hMyMaterial, uwMask) == 0;
+            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->m_stCeil.hMyMaterial, uwMask) == 0;
         else
             *p_lResult = 1;
         return p_stNode;
     case 37:
         if ((ulState & AI_C_ulSurfaceCeiling) == AI_C_ulSurfaceCeiling)
-            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->stCeil.hMyMaterial, uwMask);
+            *p_lResult = fn_ucGameMaterialHasMask(p_stReport->m_stCeil.hMyMaterial, uwMask);
         else
             *p_lResult = 0;
         return p_stNode;
@@ -585,7 +585,7 @@ tdstNodeInterpret *fn_p_stReportThisPerso(HIE_tdstSuperObject *hSO, tdstNodeInte
 {
     HIE_tdstSuperObject *hPerso;
     HIE_tdstSuperObject *hOther;
-    AI_tdstDNMReport *p_stReport;
+    DNM_tdstReport *p_stReport;
     tdstGetSetParam stParam;
 
     M_GetConditionPerso(M_CondId(p_stNode), hSO, hPerso);
@@ -596,9 +596,9 @@ tdstNodeInterpret *fn_p_stReportThisPerso(HIE_tdstSuperObject *hSO, tdstNodeInte
         *p_lResult = 0;
         return p_stNode;
     }
-    if ((p_stReport->ulCurrSurfaceState & AI_C_ulSurfaceCharacter) == AI_C_ulSurfaceCharacter
-        && p_stReport->stCharacter.hSupObj != NULL)
-        *p_lResult = hOther == MEC_fn_hGetFatherActor(p_stReport->stCharacter.hSupObj);
+    if ((p_stReport->m_ulCurrSurfaceState & AI_C_ulSurfaceCharacter) == AI_C_ulSurfaceCharacter
+        && p_stReport->m_stCharacter.mp_stSupObj != NULL)
+        *p_lResult = hOther == MEC_fn_hGetFatherActor(p_stReport->m_stCharacter.mp_stSupObj);
     else
         *p_lResult = 0;
     return p_stNode;
@@ -610,7 +610,7 @@ tdstNodeInterpret *fn_p_stReportOnSurfaceCondition(HIE_tdstSuperObject *hSO, tds
 {
     ubiS32 eCondId = M_CondId(p_stNode);
     HIE_tdstSuperObject *hPerso;
-    AI_tdstDNMReport *p_stReport;
+    DNM_tdstReport *p_stReport;
     ubiU32 ulState;
 
     M_GetConditionPerso(eCondId, hSO, hPerso);
@@ -619,7 +619,7 @@ tdstNodeInterpret *fn_p_stReportOnSurfaceCondition(HIE_tdstSuperObject *hSO, tds
         *p_lResult = 0;
         return p_stNode;
     }
-    ulState = p_stReport->ulCurrSurfaceState;
+    ulState = p_stReport->m_ulCurrSurfaceState;
     switch (eCondId) {
     case 27: *p_lResult = (ulState & AI_C_ulSurfaceGround) == AI_C_ulSurfaceGround; break;
     case 28: *p_lResult = (ulState & AI_C_ulSurfaceWall) == AI_C_ulSurfaceWall; break;

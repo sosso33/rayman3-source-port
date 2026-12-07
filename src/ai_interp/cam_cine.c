@@ -31,11 +31,7 @@ void fnv_MoveAToB(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stA, MTH3D_tdstV
 #define AI_C_ucMetaActionContinue 1
 #define AI_C_ucMetaActionEnd 4
 
-/* Bits du jeu standard (vue partielle) */
-typedef struct AI_tdstStandardGameView {
-    ubiU8 aUnknown00[0x20];
-    ubiU32 ulCustomBits;                   /* +0x20 */
-} AI_tdstStandardGameView;
+/* Bits de tdstStandardGame.ulCustomBits */
 #define AI_C_ulCustomBitCineCamera 0x8000u   /* caméra pilotée par une action cinématique (supposé) */
 
 /* Indices des paramètres de l'action */
@@ -53,13 +49,13 @@ static ubiU8 fn_bCineActionEnded(HIE_tdstSuperObject *hSO, ubiU8 ucStart, ubiU8 
     ubiS32 lStart = fn_lGetActionParamlValue(ucStart, hSO);
     ubiS32 lEnd = fn_lGetActionParamlValue(ucDuration, hSO) + lStart;
 
-    return !(AI_g_stEngineStructure.ulCurrentTimerCount < (ubiU32)lEnd);
+    return !(GAM_g_stEngineStructure.ulCurrentTimerCount < (ubiU32)lEnd);
 }
 
 /* Fin de l'action : la caméra n'est plus pilotée */
 static ubiU8 fn_ucEndCineAction(HIE_tdstSuperObject *hSO)
 {
-    ((AI_tdstStandardGameView *)AI_M_p_stEngineObject(hSO)->h_StandardGame)->ulCustomBits &=
+    M_hEngineObject(hSO)->h_StandardGame->ulCustomBits &=
         ~AI_C_ulCustomBitCineCamera;
     return AI_C_ucMetaActionEnd;
 }
@@ -254,7 +250,7 @@ void fnv_TurnAWithB(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stA, MTH3D_tds
     CAM_fn_vComputeProjection(&stAB, &stAB, p_stAxis);
     CAM_fn_xComputeRotation(&stAB, &stCB, NULL);
     xSpeed = xAngle / (MTH_tdxReal)lStart;
-    lElapsed = (ubiS32)(AI_g_stEngineStructure.ulCurrentTimerCount - (ubiU32)fn_lGetActionParamlValue(5, hSO));
+    lElapsed = (ubiS32)(GAM_g_stEngineStructure.ulCurrentTimerCount - (ubiU32)fn_lGetActionParamlValue(5, hSO));
     if (lElapsed < lDuration)
         xSpeed = (MTH_tdxReal)lElapsed * (xSpeed / (MTH_tdxReal)lDuration);
     if (lElapsed > lStart - lDuration)

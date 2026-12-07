@@ -175,7 +175,7 @@ tdstNodeInterpret *fn_p_stAGOProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     MTH_tdxReal xA, xB;
     ubiS32 lA, lB, lC, lD;
     char *szName;
-    AIFN2_tdstViewportAttributes_ *p_stViewport = &LNK_g_stEngineStructure.a_stViewports[0];
+    GLD_tdstViewportAttributes *p_stViewport = &GAM_g_stEngineStructure.a_stFixViewportAttributes[0];
 
     if (eProcId == AI_C_eProcAGOSetIcon) {
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);

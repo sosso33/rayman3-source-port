@@ -42,6 +42,55 @@ R3_CHECK_OFFSET(HIE_tdstSuperObject, ulFlags, 0x30);
 R3_CHECK_OFFSET(HIE_tdstSuperObject, ulOutlineColor, 0x4c);
 R3_CHECK_OFFSET(HIE_tdstSuperObject, xTransition, 0x7e);
 
+/* Listes de « faux » personnages (HIE_g_a_stCheapCharacterLists) : un même personnage dessiné à plusieurs positions
+ * (une instance par position) ; disposition d'après le code de HIE et de l'IA */
+#define HIE_C_lMaxCheapCharacterLists 10
+#define HIE_C_lMaxCheapCharacters 40
+
+typedef struct HIE_tdstCheapCharacter {
+    MTH3D_tdstVector stPosition;              /* +0x00 */
+    MTH_tdxReal xUnknown0c;                   /* +0x0c mis à 0 à l'ajout */
+    MTH_tdxReal xDirY;                        /* +0x10 (supposé) */
+    MTH_tdxReal xDirX;                        /* +0x14 (supposé) */
+    ubiU32 ulDeactivationTime;                /* +0x18 instant de la désactivation (0 : définitive) */
+    ubiS8 cActive;                            /* +0x1c */
+    ubiU8 aPad1d[3];
+} HIE_tdstCheapCharacter;
+_Static_assert(sizeof(HIE_tdstCheapCharacter) == 0x20, "HIE_tdstCheapCharacter");
+
+struct GLI_tdstMaterial_;                     /* src/gli/gli.h */
+typedef struct tdstCheapCharacterList {
+    HIE_tdstSuperObject *hCharacter;          /* +0x000 personnage dessiné */
+    HIE_tdstCheapCharacter a_stInstances[HIE_C_lMaxCheapCharacters]; /* +0x004 */
+    ubiU32 ulNbInstances;                     /* +0x504 */
+    ubiU32 ulMaxInstances;                    /* +0x508 */
+    ubiU32 ulFarthest;                        /* +0x50c instance active la plus éloignée de la référence */
+    ubiU32 ulNearest;                         /* +0x510 instance active la plus proche */
+    ubiU32 ulReactivated;                     /* +0x514 instance réactivée par le dernier test */
+    ubiU32 ulReactivationDelay;               /* +0x518 délai de réactivation (0 : jamais) */
+    MTH_tdxReal xSqNearDistance;              /* +0x51c carré de la distance « trop près » */
+    MTH_tdxReal xSqFarDistance;               /* +0x520 carré de la distance « trop loin » */
+    ubiU32 ulFlags;                           /* +0x524 HIE_C_ulCheapList… */
+    struct GLI_tdstMaterial_ *hAuraMaterial;  /* +0x528 */
+    MTH3D_tdstVector stAuraColor;             /* +0x52c (supposé) */
+    MTH_tdxReal xAuraA;                       /* +0x538 premier coefficient / 255 */
+    MTH_tdxReal xAuraB;                       /* +0x53c second coefficient / 255 */
+    ubiU32 ulUnknown540;                      /* +0x540 posé à 1 si hAuraMaterial est non nul et
+                                                 HIE_g_ulFakeInstanceCondition nul */
+    ubiU32 ulUnknown544;                      /* +0x544 posé à 1 au début de l'envoi */
+    ubiU32 ulUnknown548;                      /* +0x548 */
+    ubiU8 aUnknown54c[4];
+    ubiU8 ucMode;                             /* +0x550 bit 0 : enlever la plus proche, bit 1 : la plus éloignée */
+    ubiU8 aPad551[3];
+} tdstCheapCharacterList;
+R3_CHECK_OFFSET(tdstCheapCharacterList, ulNbInstances, 0x504);
+R3_CHECK_OFFSET(tdstCheapCharacterList, hAuraMaterial, 0x528);
+R3_CHECK_OFFSET(tdstCheapCharacterList, ulUnknown544, 0x544);
+R3_CHECK_OFFSET(tdstCheapCharacterList, ucMode, 0x550);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
+_Static_assert(sizeof(tdstCheapCharacterList) == 0x554, "tdstCheapCharacterList");
+#endif
+
 /* Types de super-objet (ulTypeOfLinkedObject) */
 #define HIE_C_ulActor 2
 #define HIE_C_ulTypeUnknown 1                 /* type donné à la création (monde, supposé) */

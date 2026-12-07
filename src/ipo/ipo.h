@@ -15,6 +15,7 @@
 #include "../platform/r3_base.h"
 #include "../hie/hie.h"
 #include "../isi/isi.h"
+#include "../gam/gam_engine_struct.h"
 
 /* Types de transition (IPO_g_cTransitionType) */
 #define IPO_C_cNoTransition 0
@@ -25,22 +26,15 @@ typedef struct IPO_tdstInstanciatedPhysicalObject {
     void *hPhysicalObject;              /* +0x00 */
     void *hRadiosity;                   /* +0x04 ISI courante (couleurs affichées) */
     void **d_hRadiosityTables;          /* +0x08 une ISI par table RLI (NULL : pas de table) */
-    ubiU32 ulUnknown0c;                 /* +0x0c non utilisé ici */
+    void *hPortalCamera;                /* +0x0c caméra de portail (fn_hGetPortalCamera) */
     ubiU32 ulLastChange;                /* +0x10 IPO_g_ulChangeCounter au dernier calcul (-1 : jamais) */
     MTH_tdxReal xLastRatio;             /* +0x14 rapport au dernier calcul */
 } IPO_tdstInstanciatedPhysicalObject;
 R3_CHECK_OFFSET(IPO_tdstInstanciatedPhysicalObject, d_hRadiosityTables, 0x08);
 R3_CHECK_OFFSET(IPO_tdstInstanciatedPhysicalObject, xLastRatio, 0x14);
 
-/* Structure moteur (g_stEngineStructure) : vue partielle — à déplacer dans src/gam */
-typedef struct IPO_tdstEngineStructure_ {
-    ubiU8 aUnknown00[0x6c];
-    ubiU32 ulCurrentTime;               /* +0x6c temps courant en millisecondes (supposé) */
-} IPO_tdstEngineStructure_;
-R3_CHECK_OFFSET(IPO_tdstEngineStructure_, ulCurrentTime, 0x6c);
 
 /* Globales (src/ipo/globals.tsv) */
-extern IPO_tdstEngineStructure_ IPO_g_stEngineStructure;
 extern HIE_tdstSuperObject *IPO_g_hRootSuperObject;
 extern ISI_tdstColor IPO_g_stNullRLIColor;
 extern ubiU8 IPO_g_ucNbRLITables;

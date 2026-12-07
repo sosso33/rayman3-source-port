@@ -1275,7 +1275,7 @@ void COL_fn_vStaticCollisionWithPartOfTreeForSector(HIE_tdstSuperObject *hCharac
 ubiS32 COL_lHaveITakeSThgIntoTheMug(COL_tdstMecObstacle_ *a_stObstacles, HIE_tdstSuperObject *hCharacter,
                                     MAT_tdstTransformation *p_stT1, MAT_tdstTransformation *p_stT0)
 {
-    COL_tdstEngineObject_ *p_stEngine;
+    tdstEngineObject *p_stEngine;
     COL_tdstMecObstacle_ *p_stObstacle;
     ubiS32 lNb = 0;
     ubiS16 xObstacle;
@@ -1285,13 +1285,13 @@ ubiS32 COL_lHaveITakeSThgIntoTheMug(COL_tdstMecObstacle_ *a_stObstacles, HIE_tds
         return 0;
     }
     p_stEngine = hCharacter->hLinkedObject;
-    if (p_stEngine->hCollSet == NULL || CS_fn_hGetZdxList(COL_C_ucZdrList, hCharacter) == NULL)
+    if (p_stEngine->h_CollSet == NULL || CS_fn_hGetZdxList(COL_C_ucZdrList, hCharacter) == NULL)
         return 0;
     COL_g_lNbObstacles = 0;
     COL_g_p_stObstacleTable = a_stObstacles;
     COL_fn_vResetNbCollidedEdges();
     p_stEngine = hCharacter->hLinkedObject;
-    COL_fn_vNewStaticCollisionForCharacter(hCharacter, fn_h_SectInfoGetCurrentSector(p_stEngine->hSectInfo), p_stT1,
+    COL_fn_vNewStaticCollisionForCharacter(hCharacter, fn_h_SectInfoGetCurrentSector(p_stEngine->h_SectInfo), p_stT1,
                                            p_stT0);
     p_stObstacle = a_stObstacles;
     for (xObstacle = 0; xObstacle < COL_g_lNbObstacles; xObstacle++, p_stObstacle++) {

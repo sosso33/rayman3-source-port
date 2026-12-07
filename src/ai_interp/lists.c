@@ -88,7 +88,7 @@ ubiS8 fn_bFindFamilyInList(tdstList *p_stList, tdstFamilyList *hFamily)
     if (ucNb == 0)
         return 0;
     for (i = 0; i < ucNb; i++)
-        if (AI_M_p_stEngineObject(p_stList->d_hElements[i])->h_3dData->h_Family == hFamily)
+        if (M_hEngineObject(p_stList->d_hElements[i])->h_3dData->h_Family == hFamily)
             break;
     return i < ucNb;
 }
@@ -339,7 +339,7 @@ void fn_vSortListByFamily(tdstList *p_stList, tdstFamilyList *hFamily)
 
     for (i = 0; i < p_stList->ucNbElements; i++) {
         HIE_tdstSuperObject *hPerso = p_stList->d_hElements[i];
-        if (AI_M_p_stEngineObject(hPerso)->h_3dData->h_Family == hFamily)
+        if (M_hEngineObject(hPerso)->h_3dData->h_Family == hFamily)
             d_hKept[ucNbKept++] = hPerso;
     }
     p_stList->ucNbElements = 0;
@@ -357,7 +357,7 @@ void fn_vSortListByModel(tdstList *p_stList, AI_tdstAIModel *p_stModel)
 
     for (hPerso = fn_p_stGetPersoInList(p_stList, 0); hPerso != NULL;
          hPerso = fn_p_stGetPersoInList(p_stList, ++ucPos)) {
-        tdstBrain *p_stBrain = AI_M_p_stEngineObject(hPerso)->h_Brain;
+        tdstBrain *p_stBrain = M_hEngineObject(hPerso)->h_Brain;
         if (p_stBrain != NULL && p_stBrain->p_stMind->p_stAIModel == p_stModel)
             d_hKept[ucNbKept++] = hPerso;
     }

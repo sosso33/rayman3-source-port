@@ -4,7 +4,7 @@
 #include "pla.h"
 
 /* Données 3D de l'acteur porté par le super-objet */
-#define PLA_M_3dData(hSO) (((PLA_tdstEngineObject_ *)(hSO)->hLinkedObject)->h3dData)
+#define PLA_M_3dData(hSO) (M_hEngineObject(hSO)->h_3dData)
 
 /* 0x1901c0 : l'acteur joue-t-il l'action qui commence par cet état ? */
 ACP_tdxBool PLA_fn_bTestCurrentAction(HIE_tdstSuperObject *hSO, tdstState *hAction)
@@ -19,7 +19,7 @@ ACP_tdxBool PLA_fn_bTestIfActorIsInSmoothAnim(HIE_tdstSuperObject *hSO)
 
     if (hState == NULL)
         return 0;
-    return hState->p_stAnim->bSmoothAnim;
+    return hState->p_stAnim->bIsInterAnim;
 }
 
 /* 0x18fa90 : fin d'action : fin d'état signalée et l'état voulu est atteint (état courant) */
@@ -47,14 +47,14 @@ ubiU16 PLA_fn_uwGetNbFrameInCurrAnim(HIE_tdstSuperObject *hSO)
  * lus une fois avant la boucle. */
 void PLA_fn_vUpdateTransparencyForModules(HIE_tdstSuperObject *hSO)
 {
-    PLA_tdstEngineObject_ *p_stEngineObject = hSO->hLinkedObject;
+    tdstEngineObject *p_stEngineObject = hSO->hLinkedObject;
     ubiS32 lDrawMask = hSO->lDrawModeMask;
     float fTransparency = hSO->fTransparenceLevel;
     ACP_tdxBool bTransparent = (lDrawMask & HIE_C_lDrawMask_Transparent) == HIE_C_lDrawMask_Transparent;
-    PLA_tdstChannel_ *hChannel;
+    tdstAChannel *hChannel;
     HIE_tdstSuperObject *hModule;
 
-    for (hChannel = p_stEngineObject->h3dData->hFirstActiveChannel; hChannel != NULL;
+    for (hChannel = p_stEngineObject->h_3dData->hFirstActiveChannel; hChannel != NULL;
          hChannel = hChannel->hNextActiveChannel) {
         hModule = hChannel->hSuperObject;
         if ((hModule->ulFlags & HIE_C_Flag_NotAffectedByActorTransparency) == HIE_C_Flag_NotAffectedByActorTransparency)

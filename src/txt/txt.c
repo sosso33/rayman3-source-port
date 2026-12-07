@@ -8,7 +8,7 @@ extern ubiU8 TXT_g_ucDrawState;
 extern MTH_tdxReal TXT_g_xRatioY;
 extern MTH_tdxReal TXT_g_xRatioX;
 extern MTH_tdxReal TXT_g_xScale3;
-extern TXT_tdstViewportAttributes *TXT_g_p_stCurrentViewport;
+extern GLD_tdstViewportAttributes *TXT_g_p_stCurrentViewport;
 extern ubiU32 TXT_g_bFontLoaded;
 extern MTH_tdxReal TXT_g_xScale2;
 extern MTH_tdxReal TXT_g_xScale1;
@@ -26,7 +26,7 @@ extern ubiU8 TXT_g_bNotYetInitialized;
 #define TXT_C_ucDefaultViewport 255
 
 /* 0x169a50 : texte avec ombre portée (ombre décalée de 2, puis texte) */
-void TXT_vAfficheSimpleWithShadow(TXT_tdstViewportAttributes *p_stVpt, char *p_szText, MTH_tdxReal xX,
+void TXT_vAfficheSimpleWithShadow(GLD_tdstViewportAttributes *p_stVpt, char *p_szText, MTH_tdxReal xX,
                                   MTH_tdxReal xY, MTH_tdxReal xSize, ubiU32 ulColor)
 {
     TXT_vAfficheSimpleWithColor(p_stVpt, p_szText, TXT_C_xShadowOffset + xX, TXT_C_xShadowOffset + xY, xSize,
@@ -45,7 +45,7 @@ ACP_tdxBool TXT_vAfficheSimple2(char *p_szText, MTH_tdxReal xX, MTH_tdxReal xY, 
 }
 
 /* 0x169d90 : texte dans la couleur par défaut */
-void TXT_vAfficheSimple(TXT_tdstViewportAttributes *p_stVpt, char *p_szText, MTH_tdxReal xX, MTH_tdxReal xY,
+void TXT_vAfficheSimple(GLD_tdstViewportAttributes *p_stVpt, char *p_szText, MTH_tdxReal xX, MTH_tdxReal xY,
                         MTH_tdxReal xSize)
 {
     _JFFTXT stString;
@@ -88,7 +88,7 @@ static ubiS32 TXT_fn_lAlignedStart(ubiS32 lX, MTH_tdxReal xFactor, MTH_tdxReal x
 
 /* 0x169fb0 : boîte englobante d'un texte affiché en (lX, lY) ; « \jc » / « \jr » en tête : centré / à droite.
  * Renvoie (reste de r3 dans l'original) le bord gauche, ou la fenêtre si le texte est absent. */
-ubiS32 TXT_GetBoundingBox2(TXT_tdstViewportAttributes *p_stVpt, ubiU8 *p_szText, ubiS32 *p_lLeft, ubiS32 *p_lTop,
+ubiS32 TXT_GetBoundingBox2(GLD_tdstViewportAttributes *p_stVpt, ubiU8 *p_szText, ubiS32 *p_lLeft, ubiS32 *p_lTop,
                          ubiS32 *p_lRight, ubiS32 *p_lBottom, ubiS32 lX, ubiS32 lY)
 {
     MTH_tdxReal xWidth, xHeight, xAspect;
@@ -99,7 +99,7 @@ ubiS32 TXT_GetBoundingBox2(TXT_tdstViewportAttributes *p_stVpt, ubiU8 *p_szText,
     TXT_g_xRatioX = 1.0f;
     TXT_g_xRatioY = 1.0f;
     TXT_g_p_stCurrentViewport = p_stVpt;
-    xAspect = (MTH_tdxReal)p_stVpt->ulWidth / (MTH_tdxReal)p_stVpt->ulHeight;
+    xAspect = (MTH_tdxReal)p_stVpt->ulHeight / (MTH_tdxReal)p_stVpt->ulWidth;
     if (xAspect > TXT_C_xReferenceAspect)
         TXT_g_xRatioY = TXT_C_xReferenceAspect / xAspect;
     else if (xAspect < TXT_C_xReferenceAspect)
@@ -111,20 +111,20 @@ ubiS32 TXT_GetBoundingBox2(TXT_tdstViewportAttributes *p_stVpt, ubiU8 *p_szText,
     if (p_szText[0] == '\\' && p_szText[1] == 'j') {
         switch (p_szText[2]) {
         case 'c':
-            *p_lLeft = TXT_fn_lAlignedStart(lX, 50.0f, xWidth, p_stVpt->ulHeight);
+            *p_lLeft = TXT_fn_lAlignedStart(lX, 50.0f, xWidth, p_stVpt->ulWidth);
             break;
         case 'l':
             *p_lLeft = lX;
             break;
         case 'r':
-            *p_lLeft = TXT_fn_lAlignedStart(lX, 100.0f, xWidth, p_stVpt->ulHeight);
+            *p_lLeft = TXT_fn_lAlignedStart(lX, 100.0f, xWidth, p_stVpt->ulWidth);
             break;
         }
     }
     *p_lBottom = lY;
-    *p_lTop = TXT_fn_lAlignedStart(lY, 100.0f, xHeight, p_stVpt->ulWidth);
+    *p_lTop = TXT_fn_lAlignedStart(lY, 100.0f, xHeight, p_stVpt->ulHeight);
     lLeft = *p_lLeft;
-    *p_lRight = R3_FloatToS32((MTH_tdxReal)lLeft + 100.0f * xWidth / (MTH_tdxReal)p_stVpt->ulHeight);
+    *p_lRight = R3_FloatToS32((MTH_tdxReal)lLeft + 100.0f * xWidth / (MTH_tdxReal)p_stVpt->ulWidth);
     return lLeft;
 }
 
@@ -133,14 +133,14 @@ ubiS32 TXT_GetBoundingBox2(TXT_tdstViewportAttributes *p_stVpt, ubiU8 *p_szText,
 ubiS32 TXT_GetBoundingBox(ubiS32 lString, ubiS32 *p_lLeft, ubiS32 *p_lTop, ubiS32 *p_lRight, ubiS32 *p_lBottom)
 {
     _JFFTXT *p_stString = &TXT_g_a_stStrings[lString];
-    TXT_tdstViewportAttributes *p_stVpt;
+    GLD_tdstViewportAttributes *p_stVpt;
 
     if (p_stString->p_szText == NULL)
         return (ubiS32)TXT_g_a_stStrings;
     if (p_stString->ucViewport != TXT_C_ucDefaultViewport)
         p_stVpt = &GAM_g_stEngineStructure.a_stViewportAttributes[0] + p_stString->ucViewport;
     else
-        p_stVpt = &GAM_g_stEngineStructure.stFixViewportAttributes;
+        p_stVpt = &GAM_g_stEngineStructure.a_stFixViewportAttributes[0];
     return TXT_GetBoundingBox2(p_stVpt, (ubiU8 *)p_stString->p_szText, p_lLeft, p_lTop, p_lRight, p_lBottom,
                         R3_FloatToS32(p_stString->xX / TXT_C_xScreenUnitsPerPixel),
                         R3_FloatToS32(p_stString->xY / TXT_C_xScreenUnitsPerPixel));

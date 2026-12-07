@@ -116,7 +116,7 @@ tdstNodeInterpret *fn_p_stFixePositionPerso(HIE_tdstSuperObject *hSO, tdstNodeIn
         fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmProcedureNotFound2, NULL);
         return p_stNode;
     }
-    p_stDynam = AI_M_hEngineObject(hActor)->h_Dynam;
+    p_stDynam = M_hEngineObject(hActor)->h_Dynam;
     if (p_stDynam != NULL && fn_p_stDynamGetDynamics(p_stDynam) != NULL) {
         MEC_vInitTranslation(fn_p_stDynamGetDynamics(p_stDynam), hActor, &stParam.uParam.stVector);
         return p_stNode;
@@ -205,7 +205,7 @@ static void fn_vSetWorldMapDsgVar(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p
         stParam.uParam.lValue = *p_ucValue;
     }
     stParam.eType = AI_C_eGetSetTypeInteger;
-    fn_ucSetDsgVar(ucDsgVar, 0, AI_M_hEngineObject(hSO)->h_Brain->p_stMind, &stParam);
+    fn_ucSetDsgVar(ucDsgVar, 0, M_hEngineObject(hSO)->h_Brain->p_stMind, &stParam);
 }
 
 /* 0x61bf0 — carte du monde : deux valeurs (374, mémorisées si la carte est active), lues dans deux variables
@@ -213,7 +213,7 @@ static void fn_vSetWorldMapDsgVar(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p
 tdstNodeInterpret *fn_p_stWorldMapProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
-    AIFN2_tdstEngineStructure_ *p_stEngine = &LNK_g_stEngineStructure;
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
 
     switch (p_stNode[-1].lParam) {
     case AI_C_eProcWorldMapFlag:
@@ -337,7 +337,7 @@ tdstNodeInterpret *fn_p_st3DProc_ForReorientation(HIE_tdstSuperObject *hSO, tdst
     ubiU8 ucChannel = AI_C_ucBatchNoChannel, bAroundPoint = 0, bLocalAxes = 1, ucMode;
     MTH3D_tdstVector stA, stB, stPoint = {0, 0, 0}, stOld = {0, 0, 0}, stNew, stPos;
     MAT_tdstTransformation *p_stMatrix;
-    tdst3dData_ *p_st3dData;
+    tdst3dData *p_st3dData;
     void *p_stDynam;
 
     fn_vGetUltraOperatorPerso((ubiU8)fn_ucGetProcedureUltraOperator(eProcId), hSO, &hPerso);
@@ -347,7 +347,7 @@ tdstNodeInterpret *fn_p_st3DProc_ForReorientation(HIE_tdstSuperObject *hSO, tdst
         ucChannel = (ubiU8)stParam.uParam.lValue;
         if (ucChannel == AI_C_ucBatchNoChannel)
             return fn_p_stSwapNextParameter(p_stNode);
-        p_st3dData = AI_M_hEngineObject(hPerso)->h_3dData;
+        p_st3dData = M_hEngineObject(hPerso)->h_3dData;
         if (ucChannel > p_st3dData->ulNumberOfChannels)
             hChannelSO = NULL;
         else if (p_st3dData->hArrayOfChannels != NULL)
@@ -407,13 +407,13 @@ tdstNodeInterpret *fn_p_st3DProc_ForReorientation(HIE_tdstSuperObject *hSO, tdst
     }
     HIE_fn_vComputeNewRelativeMatrix(hPerso);
     if (ucChannel == AI_C_ucBatchNoChannel && p_stMatrix != NULL) {
-        p_stDynam = AI_M_hEngineObject(hPerso)->h_Dynam;
+        p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
         if (p_stDynam != NULL && fn_p_stDynamGetDynamics(p_stDynam) != NULL)
-            MEC_vImposeRotationMatrix(fn_p_stDynamGetDynamics(AI_M_hEngineObject(hPerso)->h_Dynam), p_stMatrix);
+            MEC_vImposeRotationMatrix(fn_p_stDynamGetDynamics(M_hEngineObject(hPerso)->h_Dynam), p_stMatrix);
     }
     for (hChild = hPerso->hFirstElement; hChild != NULL; hChild = hChild->hNextBrother)
         HIE_fn_vInvalidateHierarchy(hChild);
     if (ucChannel != AI_C_ucBatchNoChannel)
-        AI_M_hEngineObject(hOriginalPerso)->h_3dData->bAnimMatrixChanged = 1;
+        M_hEngineObject(hOriginalPerso)->h_3dData->bAnimMatrixChanged = 1;
     return p_stNode;
 }

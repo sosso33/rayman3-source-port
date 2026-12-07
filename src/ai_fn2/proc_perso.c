@@ -36,14 +36,13 @@
 #define AI_C_eProcSubAnimCustomBit 555
 #define AI_C_eProcSubAnimStopAtEnd 556
 
-#define AI_C_ucNodeTypeDsgVarRef 11           /* référence à une variable du concepteur (supposé) */
 #define AI_C_ulDsgVarTypeComport 10           /* variable de type comportement / macro (supposé) */
 #define AI_C_ulDrawMaskDynShadow 0x200u       /* bit de lDrawModeMask : ombre dynamique (supposé) */
 
 /* Changement de mécanique après un changement d'état réussi : carte d'identité de l'état, si elle diffère */
 static void fn_vUpdateMechanicsIdCard(HIE_tdstSuperObject *hPerso, tdstState *p_stState)
 {
-    void *p_stDynam = AI_M_hEngineObject(hPerso)->h_Dynam;
+    void *p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
     ubiU32 *p_stDynamics;
     void *p_stIdCard;
 
@@ -134,7 +133,7 @@ tdstNodeInterpret *fn_p_stTurnPersoProcedure(HIE_tdstSuperObject *hSO, tdstNodeI
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     hTarget = AI_fn_hGetParamSuperObject(&stParam);
-    p_stDynam = AI_M_hEngineObject(hPerso)->h_Dynam;
+    p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
     if (p_stDynam == NULL)
         return p_stNode;
     p_stDynamics = fn_p_stDynamGetDynamics(p_stDynam);
@@ -243,25 +242,25 @@ tdstNodeInterpret *fn_p_stCallSubRoutine(HIE_tdstSuperObject *hSO, tdstNodeInter
     tdstGetSetParam stParam = {{0}, 0};
     ubiU8 ucType = p_stNode->ucType;
     HIE_tdstSuperObject *hPerso;
-    AI_tdstMind_ *p_stMind;
-    tdstDsgVarInfo_ *p_stInfo;
+    AI_tdstMind *p_stMind;
+    tdstDsgVarInfo *p_stInfo;
     void *p_vVar;
-    tdstMacro_ *p_stMacro;
-    tdstListOfMacro_ *p_stList;
+    tdstMacro *p_stMacro;
+    tdstListOfMacro *p_stList;
     ubiU8 i, ucNb;
 
     if (ucType != AI_C_ucNodeTypeDsgVarRef)
         return p_stNode + 1;
     /* (la forme « perso.variable », type 2, est prévue par le code mais exclue par le test précédent) */
     hPerso = hSO;
-    p_stMind = AI_M_hEngineObject(hPerso)->h_Brain->p_stMind;
+    p_stMind = M_hEngineObject(hPerso)->h_Brain->p_stMind;
     p_stInfo = AI_fn_p_stGetDsgVarInfo(p_stMind->p_stDsgMem, p_stNode->lParam);
     if (p_stInfo->eDsgVarTypeId != AI_C_ulDsgVarTypeComport)
         return p_stNode + 2;
     p_vVar = p_stMind->p_stDsgMem->p_cDsgMemBuffer + p_stInfo->ulOffsetInDsgMem;
     fn_ucGetDsgVarComport(p_vVar, (ubiU8)p_stNode->lParam, &stParam);
-    p_stMacro = *(tdstMacro_ **)p_vVar;
-    p_stList = ((AI_tdstAIModel_ *)p_stMind->p_stAIModel)->p_stListOfMacro;
+    p_stMacro = *(tdstMacro **)p_vVar;
+    p_stList = p_stMind->p_stAIModel->p_stListOfMacro;
     ucNb = p_stList->ucNbMacro;
     for (i = 0; i < ucNb; i++) {
         if (&p_stList->p_stMacro[i] == p_stMacro)
@@ -275,7 +274,7 @@ tdstNodeInterpret *fn_p_stSetDiscreetSpeed(HIE_tdstSuperObject *hSO, tdstNodeInt
 {
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
-    tdst3dData_ *p_st3dData = AI_fn_p_stRead3dData(AI_fn_hGetProcedurePerso(hSO, eProcId));
+    tdst3dData *p_st3dData = AI_fn_p_stRead3dData(AI_fn_hGetProcedurePerso(hSO, eProcId));
 
     if (eProcId == AI_C_eProcSetDiscreetSpeed) {
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -303,7 +302,7 @@ tdstNodeInterpret *fn_p_stSHWSetDynShadow(HIE_tdstSuperObject *hSO, tdstNodeInte
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
-    tdst3dData_ *p_st3dData = AI_fn_p_stRead3dData(hPerso);
+    tdst3dData *p_st3dData = AI_fn_p_stRead3dData(hPerso);
     ubiU8 ucValue;
 
     switch (eProcId) {

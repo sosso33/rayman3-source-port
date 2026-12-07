@@ -1,3 +1,2 @@
 FON_g_stGeneral	0x278d38	20	FON_tdstGeneral : état du module (langues, textes divers, descripteur RND)
 FON_g_ucModuleId	0x11e8c	1	ubiU8 : identifiant d erreur du module (0xff : pas encore attribué)
-FON_g_stEngineStructure	0x275558	6971	structure moteur (supposé g_stEngineStructure de GAM) : langue courante à +0x1b3a (seul champ connu ici)

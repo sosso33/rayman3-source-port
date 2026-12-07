@@ -5,7 +5,7 @@
 
 #define M_ProcId(p_stNode) ((p_stNode)[-1].lParam)
 #define M_SuperObjectOfPerso(lValue) \
-    fn_h_StandardGameGetSuperObject(((AI_tdstEngineObject *)(lValue))->h_StandardGame)
+    fn_h_StandardGameGetSuperObject(((tdstEngineObject *)(lValue))->h_StandardGame)
 
 /* Type « tous les sons » des procédures de pause, reprise et arrêt (supposé) */
 #define AI_C_lSoundTypeAll (-2)
@@ -70,13 +70,13 @@ tdstNodeInterpret *fn_p_stSoundProcedure(HIE_tdstSuperObject *hSO, tdstNodeInter
     case 750:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         hMecha = M_SuperObjectOfPerso(stParam.uParam.lValue);
-        p_stMSSound = M_EngineObject(hPerso)->h_MSSound;
+        p_stMSSound = M_hEngineObject(hPerso)->h_MSSound;
         if (p_stMSSound != NULL)
             fn_vMSSoundSetMechaCharacter(p_stMSSound, hMecha);
         break;
     case 751:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        fn_vMicroSetActivationFlag(M_EngineObject(hPerso), M_EngineObject(hPerso)->h_Micro,
+        fn_vMicroSetActivationFlag(M_hEngineObject(hPerso), M_hEngineObject(hPerso)->h_Micro,
                                    (ubiU8)stParam.uParam.lValue);
         break;
     case 752:

@@ -32,13 +32,13 @@ tdstNodeInterpret *fn_p_stChangeMyComportIntelligenceAndReflexProcedure(HIE_tdst
 {
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 *p_lLoopDepth = &AI_g_lLoopDepth;
-    AI_tdstMind_ *p_stMind = AI_M_hEngineObject(hSO)->h_Brain->p_stMind;
-    tdstComport_ *p_stIntellComport, *p_stReflexComport;
+    AI_tdstMind *p_stMind = M_hEngineObject(hSO)->h_Brain->p_stMind;
+    tdstComport *p_stIntellComport, *p_stReflexComport;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stIntellComport = (tdstComport_ *)stParam.uParam.lValue;
+    p_stIntellComport = (tdstComport *)stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stReflexComport = (tdstComport_ *)stParam.uParam.lValue;
+    p_stReflexComport = (tdstComport *)stParam.uParam.lValue;
     if (p_stMind->p_stIntelligence->p_stCurrentComport != p_stIntellComport &&
         (ubiU8)fn_ucChangeComportIntell(p_stMind->p_stIntelligence, p_stIntellComport) != 0) {
         *p_lLoopDepth = 0;
@@ -56,10 +56,10 @@ tdstNodeInterpret *fn_p_stChangeMyComportIntelligenceAndReflexProcedure(HIE_tdst
 tdstNodeInterpret *fn_p_stChangeMyComportReflexProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
-    AI_tdstMind_ *p_stMind = AI_M_hEngineObject(hSO)->h_Brain->p_stMind;
+    AI_tdstMind *p_stMind = M_hEngineObject(hSO)->h_Brain->p_stMind;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    fn_vInternalChangeComportProcedure(p_stMind->p_stReflex, (tdstComport_ *)stParam.uParam.lValue,
+    fn_vInternalChangeComportProcedure(p_stMind->p_stReflex, (tdstComport *)stParam.uParam.lValue,
                                        p_stMind->bDoingIntel);
     return p_stNode;
 }
@@ -68,10 +68,10 @@ tdstNodeInterpret *fn_p_stChangeMyComportReflexProcedure(HIE_tdstSuperObject *hS
 tdstNodeInterpret *fn_p_stChangeMyComportIntelligenceProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
-    AI_tdstMind_ *p_stMind = AI_M_hEngineObject(hSO)->h_Brain->p_stMind;
+    AI_tdstMind *p_stMind = M_hEngineObject(hSO)->h_Brain->p_stMind;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    fn_vInternalChangeComportProcedure(p_stMind->p_stIntelligence, (tdstComport_ *)stParam.uParam.lValue,
+    fn_vInternalChangeComportProcedure(p_stMind->p_stIntelligence, (tdstComport *)stParam.uParam.lValue,
                                        p_stMind->bDoingIntel == 0);
     return p_stNode;
 }
@@ -81,15 +81,15 @@ tdstNodeInterpret *fn_p_stChangeComportReflexProcedure(HIE_tdstSuperObject *hSO,
 {
     tdstGetSetParam stParam = {{0}, 0};
     HIE_tdstSuperObject *hActor;
-    AI_tdstMind_ *p_stMind;
+    AI_tdstMind *p_stMind;
     ubiU8 bKeepGoing;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     hActor = AI_fn_hGetParamSuperObject(&stParam);
-    p_stMind = AI_M_hEngineObject(hActor)->h_Brain->p_stMind;
+    p_stMind = M_hEngineObject(hActor)->h_Brain->p_stMind;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     bKeepGoing = hActor != hSO || p_stMind->bDoingIntel != 0;
-    fn_vInternalChangeComportProcedure(p_stMind->p_stReflex, (tdstComport_ *)stParam.uParam.lValue, bKeepGoing);
+    fn_vInternalChangeComportProcedure(p_stMind->p_stReflex, (tdstComport *)stParam.uParam.lValue, bKeepGoing);
     return p_stNode;
 }
 
@@ -99,17 +99,17 @@ tdstNodeInterpret *fn_p_stChangeComportIntelligenceProcedure(HIE_tdstSuperObject
 {
     tdstGetSetParam stParam = {{0}, 0};
     HIE_tdstSuperObject *hActor;
-    AI_tdstMind_ *p_stMind;
+    AI_tdstMind *p_stMind;
     ubiU8 bKeepGoing;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     if (stParam.uParam.hSuperObject == NULL)
         return fn_p_stEvalTree(hSO, p_stNode, &stParam);
     hActor = AI_fn_hGetParamSuperObject(&stParam);
-    p_stMind = AI_M_hEngineObject(hActor)->h_Brain->p_stMind;
+    p_stMind = M_hEngineObject(hActor)->h_Brain->p_stMind;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     bKeepGoing = hActor != hSO || p_stMind->bDoingIntel == 0;
-    fn_vInternalChangeComportProcedure(p_stMind->p_stIntelligence, (tdstComport_ *)stParam.uParam.lValue,
+    fn_vInternalChangeComportProcedure(p_stMind->p_stIntelligence, (tdstComport *)stParam.uParam.lValue,
                                        bKeepGoing);
     return p_stNode;
 }
@@ -135,7 +135,7 @@ tdstNodeInterpret *fn_p_stPersoLightProcedure(HIE_tdstSuperObject *hSO, tdstNode
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
-    tdstEngineObject_ *p_stObject = hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? AI_M_hEngineObject(hPerso) : NULL;
+    tdstEngineObject *p_stObject = hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? M_hEngineObject(hPerso) : NULL;
     void *p_stMSLight = p_stObject->h_MSLight;   /* (objet nul : lu à l'adresse 0x1c, comme l'original) */
     GEO_tdstColor stColor = {0, 0, 0, 0};
     MTH_tdxReal xA;
@@ -230,16 +230,16 @@ tdstNodeInterpret *fn_p_stModuleControlProcedure(HIE_tdstSuperObject *hSO, tdstN
     switch (eProcId) {
     case AI_C_eProcTakeChannels:
         for (i = stParam.uParam.lValue - 1; i >= 0; i--)
-            fn_vTakeControlOfChannel(AI_M_hEngineObject(hSO), (ubiU16)i, 1);
+            fn_vTakeControlOfChannel(M_hEngineObject(hSO), (ubiU16)i, 1);
         break;
     case AI_C_eProcTakeChannel:
-        fn_vTakeControlOfChannel(AI_M_hEngineObject(hSO), (ubiU16)stParam.uParam.lValue, 1);
+        fn_vTakeControlOfChannel(M_hEngineObject(hSO), (ubiU16)stParam.uParam.lValue, 1);
         break;
     case AI_C_eProcReleaseChannel:
-        fn_vTakeControlOfChannel(AI_M_hEngineObject(hSO), (ubiU16)stParam.uParam.lValue, 0);
+        fn_vTakeControlOfChannel(M_hEngineObject(hSO), (ubiU16)stParam.uParam.lValue, 0);
         break;
     case AI_C_eProcReleaseAllChannels:
-        fn_vTakeControlOfChannel(AI_M_hEngineObject(hSO), AI_C_uwAllChannels, 0);
+        fn_vTakeControlOfChannel(M_hEngineObject(hSO), AI_C_uwAllChannels, 0);
         break;
     }
     return p_stNode;
@@ -270,7 +270,7 @@ tdstNodeInterpret *fn_p_stLinkTableProcedure(HIE_tdstSuperObject *hSO, tdstNodeI
         }
         break;
     case AI_C_eProcSetObjectsTable:
-        AI_M_hEngineObject(hSO)->h_3dData->h_CurrentObjectsTable = (void *)stParam.uParam.lValue;
+        M_hEngineObject(hSO)->h_3dData->h_CurrentObjectsTable = (void *)stParam.uParam.lValue;
         break;
     }
     return p_stNode;
@@ -282,18 +282,18 @@ tdstNodeInterpret *fn_p_stListEnsembleProcedure(HIE_tdstSuperObject *hSO, tdstNo
 {
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
-    tdstList_ *p_stA, *p_stB, *p_stC;
+    tdstList *p_stA, *p_stB, *p_stC;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stA = (tdstList_ *)stParam.uParam.lValue;
+    p_stA = (tdstList *)stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stB = (tdstList_ *)stParam.uParam.lValue;
+    p_stB = (tdstList *)stParam.uParam.lValue;
     if (eProcId == AI_C_eProcListAdd) {
         fn_vAddList(p_stA, p_stB);
         return p_stNode;
     }
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stC = (tdstList_ *)stParam.uParam.lValue;
+    p_stC = (tdstList *)stParam.uParam.lValue;
     switch (eProcId) {
     case AI_C_eProcListUnion:
         fn_vUnionList(p_stA, p_stB, p_stC);
@@ -309,7 +309,7 @@ tdstNodeInterpret *fn_p_stListEnsembleProcedure(HIE_tdstSuperObject *hSO, tdstNo
 }
 
 /* 0x67e00 — famille des données 3D */
-void *fn_h3dDataGetFamily(tdst3dData_ *p_st3dData)
+void *fn_h3dDataGetFamily(tdst3dData *p_st3dData)
 {
     return p_st3dData->h_Family;
 }

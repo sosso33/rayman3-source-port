@@ -15,206 +15,16 @@
 #include "../mec/mec.h"
 #include "../cs/cs.h"
 #include "../sect/sect.h"
+#include "../ai/ai.h"
+#include "cam_types.h"
 
-/* ---- Paramètres de caméra (template struct_tdstInternalStructurCineinfo_, confirmé par le code) ---- */
-
-/* uwIAFlags (noms supposés : d'après les drapeaux d'IA des caméras de Rayman 2,
- * sauf 0x1000 … 0x4000, nommés d'après CAM_fn_p_stSetForce) */
-#define CAM_C_uwIAFlag_NoDynamicTarget 0x0001u
-#define CAM_C_uwIAFlag_NoAverageMoveTgtPerso 0x0002u
-#define CAM_C_uwIAFlag_NoParseCutAngle 0x0004u
-#define CAM_C_uwIAFlag_NoVisibility 0x0008u
-#define CAM_C_uwIAFlag_NoVisibilityWithDynHie 0x0010u
-#define CAM_C_uwIAFlag_NoDynChangeTheta 0x0020u
-#define CAM_C_uwIAFlag_NoShiftUntilPosReached 0x0040u
-#define CAM_C_uwIAFlag_NoDynSpeed 0x0080u
-#define CAM_C_uwIAFlag_NoLinearParsing 0x0100u
-#define CAM_C_uwIAFlag_NoLinearInertia 0x0200u
-#define CAM_C_uwIAFlag_NoAngularParsing 0x0400u
-#define CAM_C_uwIAFlag_NoAngularInertia 0x0800u
-#define CAM_C_uwIAFlag_ForceTarget 0x1000u   /* cible imposée (stForceTarget) : posé par CAM_fn_p_stSetForce */
-#define CAM_C_uwIAFlag_ForcePosition 0x2000u /* position imposée (stForcePosition) */
-#define CAM_C_uwIAFlag_ForceAxis 0x4000u     /* axes imposés (stForceRefAxisY/Z) */
-#define CAM_C_uwIAFlag_FixedOrientation 0x8000u
-
-typedef struct tdstInternalStructurCineinfo {
-    MTH3D_tdstVector stShiftTarget;     /* +0x00 */
-    MTH3D_tdstVector stShiftPos;        /* +0x0c */
-    MTH_tdxReal xDistMin;               /* +0x18 */
-    MTH_tdxReal xDistMax;               /* +0x1c */
-    MTH_tdxReal xBoundDistMin;          /* +0x20 */
-    MTH_tdxReal xBoundDistMax;          /* +0x24 */
-    MTH_tdxReal xAngleAlpha;            /* +0x28 */
-    MTH_tdxReal xAngleShiftAlpha;       /* +0x2c */
-    MTH_tdxReal xAngleTheta;            /* +0x30 */
-    MTH_tdxReal xAngleShiftTheta;       /* +0x34 */
-    MTH_tdxReal xLinearSpeed;           /* +0x38 */
-    MTH_tdxReal xLinearIncreaseSpeed;   /* +0x3c */
-    MTH_tdxReal xLinearDecreaseSpeed;   /* +0x40 */
-    MTH_tdxReal xAngularSpeed;          /* +0x44 */
-    MTH_tdxReal xAngularIncreaseSpeed;  /* +0x48 */
-    MTH_tdxReal xAngularDecreaseSpeed;  /* +0x4c */
-    MTH_tdxReal xTargetSpeed;           /* +0x50 */
-    MTH_tdxReal xTargetIncreaseSpeed;   /* +0x54 */
-    MTH_tdxReal xTargetDecreaseSpeed;   /* +0x58 */
-    MTH_tdxReal xFocal;                 /* +0x5c */
-    MTH_tdxReal xZMin;                  /* +0x60 */
-    MTH_tdxReal xZMax;                  /* +0x64 */
-    HIE_tdstSuperObject *hSuperObjectTargeted;       /* +0x68 */
-    HIE_tdstSuperObject *hSecondSuperObjectTargeted; /* +0x6c */
-    ubiU16 uwDNMFlags;                  /* +0x70 */
-    ubiU16 uwIAFlags;                   /* +0x72 CAM_C_uwIAFlag… */
-    ubiS32 eTypeOfViewport;             /* +0x74 */
-    char cChannel;                      /* +0x78 (comparé à 255 non signé) */
-    ubiU8 bIsActive;                    /* +0x79 */
-    ubiU8 bDebugCamera;                 /* +0x7a */
-} tdstInternalStructurCineinfo;
-R3_CHECK_OFFSET(tdstInternalStructurCineinfo, xZMax, 0x64);
-R3_CHECK_OFFSET(tdstInternalStructurCineinfo, hSuperObjectTargeted, 0x68);
-R3_CHECK_OFFSET(tdstInternalStructurCineinfo, eTypeOfViewport, 0x74);
-R3_CHECK_OFFSET(tdstInternalStructurCineinfo, cChannel, 0x78);
-R3_CHECK_OFFSET(tdstInternalStructurCineinfo, bDebugCamera, 0x7a);
-
-#define CAM_C_lTypeOfViewportInvalid (-1)   /* eTypeOfViewport d'une caméra activée sans viewport */
-
-/* ---- Données de travail de la caméra (template struct_tdstCineinfo_, confirmé par le code) ---- */
-
-/* Objet masquant la caméra, rendu transparent (état d'origine à restaurer) */
-typedef struct tdstTransparentSuperObjectForCamera {
-    HIE_tdstSuperObject *hSuperObject;  /* +0x00 */
-    ubiS32 lInitialDrawMask;            /* +0x04 */
-    float fInitialTransparenceLevel;    /* +0x08 */
-    float fCurrentTransparencyLevel;    /* +0x0c */
-    ubiU8 bIncrease;                    /* +0x10 */
-} tdstTransparentSuperObjectForCamera;
-#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
-_Static_assert(sizeof(tdstTransparentSuperObjectForCamera) == 20, "tdstTransparentSuperObjectForCamera");
-#endif
-
-#define CAM_C_xMaxTransparentSuperObject 10
-#define CAM_C_lNbAveragePositions 8
-
-typedef struct tdstAveragePosition {
-    MTH3D_tdstVector a_CheckedSpeed[CAM_C_lNbAveragePositions]; /* +0x00 */
-    MTH3D_tdstVector a_CheckedPos[CAM_C_lNbAveragePositions];   /* +0x60 */
-    MTH_tdxReal a_CheckedTime[CAM_C_lNbAveragePositions];       /* +0xc0 */
-} tdstAveragePosition;
-
-typedef struct tdstSightAxisSystem {
-    MTH3D_tdstVector SightAxis;               /* +0x00 */
-    MTH3D_tdstVector FirstComplementaryAxis;  /* +0x0c */
-    MTH3D_tdstVector SecondComplementaryAxis; /* +0x18 */
-} tdstSightAxisSystem;
-
-/* eState */
-#define CAM_C_lStateNormal 0
-#define CAM_C_lStateNewIdealPos 1           /* nouvelle position idéale retenue (supposé) */
-#define CAM_C_lStateVisFailure 2            /* position idéale imposée après un échec de visibilité (supposé) */
-
-/* ucVolIAFlags (bits volatils) */
-#define CAM_C_ucVolIAFlag_Work 0x01         /* les paramètres de travail (hWork) priment sur hCurrent (supposé) */
-#define CAM_C_ucVolIAFlag_02 0x02
-/* ucPerIAFlags (bits permanents) */
-#define CAM_C_ucPerIAFlag_ShowInfo 0x01
-#define CAM_C_ucPerIAFlag_Visibility 0x02   /* hVisibility en vigueur (supposé) */
-#define CAM_C_ucPerIAFlag_NewIdealPos 0x04  /* position idéale imposée (supposé) */
-#define CAM_C_ucPerIAFlag_VisFailure 0x08   /* contrainte de déplacement après échec de visibilité (supposé) */
-
-/* cLastCutAngleSens */
-#define CAM_C_cCutAngleNone 0
-#define CAM_C_cCutAngleDisabled (-2)
-#define CAM_C_cCutAngleMinus (-1)
-#define CAM_C_cCutAnglePlus 1
-
-typedef struct tdstCineinfo {
-    tdstInternalStructurCineinfo *hInit;       /* +0x000 */
-    tdstInternalStructurCineinfo *hCurrent;    /* +0x004 */
-    tdstInternalStructurCineinfo *hVisibility; /* +0x008 */
-    tdstInternalStructurCineinfo *hWork;       /* +0x00c */
-    MTH3D_tdstVector stLastFailedOrigin;  /* +0x010 */
-    MTH3D_tdstVector stLastFailedWanted;  /* +0x01c */
-    MTH3D_tdstVector stForceTarget;       /* +0x028 */
-    MTH3D_tdstVector stForcePosition;     /* +0x034 */
-    MTH3D_tdstVector stForceRefAxisY;     /* +0x040 */
-    MTH3D_tdstVector stForceRefAxisZ;     /* +0x04c */
-    MTH_tdxReal xApexRatio;               /* +0x058 */
-    MTH_tdxReal xLastDeltaCut;            /* +0x05c */
-    ubiS32 eState;                        /* +0x060 CAM_C_lState… */
-    MTH_tdxReal xCounter1;                /* +0x064 */
-    MTH_tdxReal xCounter2;                /* +0x068 */
-    MTH_tdxReal xCounter3;                /* +0x06c */
-    MTH_tdxReal xCounter4;                /* +0x070 */
-    ubiU8 ucVolIAFlags;                   /* +0x074 */
-    ubiU8 ucPerIAFlags;                   /* +0x075 */
-    ubiS8 cLastCutAngleSens;              /* +0x076 */
-    tdstAveragePosition AveragePosition;  /* +0x078 */
-    tdstSightAxisSystem stSightAxisSystem; /* +0x158 */
-    ubiU8 bCanDoBestPos;                  /* +0x17c */
-    tdstTransparentSuperObjectForCamera a10_stTransparentSuperObjectForCamera[CAM_C_xMaxTransparentSuperObject]; /* +0x180 */
-    ubiS16 xNumberOfTransparentSuperObjectForCamera; /* +0x248 */
-    float fTransparency;                  /* +0x24c */
-    float fTransparencySpeed;             /* +0x250 */
-    ubiU8 ucTransparencyFlag;             /* +0x254 */
-    ubiU8 bCameraIsMirrored;              /* +0x255 */
-    ubiU8 bLightComputation;              /* +0x256 */
-} tdstCineinfo;
-R3_CHECK_OFFSET(tdstCineinfo, eState, 0x60);
-R3_CHECK_OFFSET(tdstCineinfo, cLastCutAngleSens, 0x76);
-R3_CHECK_OFFSET(tdstCineinfo, AveragePosition, 0x78);
-R3_CHECK_OFFSET(tdstCineinfo, stSightAxisSystem, 0x158);
-R3_CHECK_OFFSET(tdstCineinfo, bCanDoBestPos, 0x17c);
-R3_CHECK_OFFSET(tdstCineinfo, a10_stTransparentSuperObjectForCamera, 0x180);
-R3_CHECK_OFFSET(tdstCineinfo, xNumberOfTransparentSuperObjectForCamera, 0x248);
-R3_CHECK_OFFSET(tdstCineinfo, ucTransparencyFlag, 0x254);
-R3_CHECK_OFFSET(tdstCineinfo, bLightComputation, 0x256);
+/* Informations de caméra (tdstCineinfo, tdstInternalStructurCineinfo) : cam_types.h */
 
 /* ---- Vues partielles de structures d'autres modules ---- */
 
-/* Compte rendu de la mécanique (template DNM_tdstReport) — à déplacer dans src/dnm */
-typedef struct DNM_tdstObstacle_ {
-    MTH_tdxReal m_xRate;                  /* +0x00 */
-    MTH3D_tdstVector m_stNorm;            /* +0x04 */
-    MTH3D_tdstVector m_stContact;         /* +0x10 */
-    void *hMyMaterial;                    /* +0x1c */
-    void *hCollidedMaterial;              /* +0x20 */
-    HIE_tdstSuperObject *mp_stSupObj;     /* +0x24 */
-} DNM_tdstObstacle_;
-
-typedef struct DNM_tdstMove_ {
-    MTH3D_tdstVector m_stLinear;          /* +0x00 */
-    MTH_tdxReal m_xAngle;                 /* +0x0c rotation : angle */
-    MTH3D_tdstVector m_stAxis;            /* +0x10 rotation : axe */
-} DNM_tdstMove_;
-
-typedef struct DNM_tdstReport_ {
-    ubiU32 m_ulPrevSurfaceState;          /* +0x000 */
-    ubiU32 m_ulCurrSurfaceState;          /* +0x004 bit 0 : au sol (supposé) */
-    DNM_tdstObstacle_ m_stObstacle;       /* +0x008 */
-    DNM_tdstObstacle_ m_stGround;         /* +0x030 */
-    DNM_tdstObstacle_ m_stWall;           /* +0x058 */
-    DNM_tdstObstacle_ m_stCharacter;      /* +0x080 */
-    DNM_tdstObstacle_ m_stWater;          /* +0x0a8 */
-    DNM_tdstObstacle_ m_stCeil;           /* +0x0d0 */
-    DNM_tdstMove_ m_stAbsolutePrevSpeed;  /* +0x0f8 */
-    DNM_tdstMove_ m_stAbsoluteCurrSpeed;  /* +0x114 */
-    DNM_tdstMove_ m_stAbsolutePrevPosition; /* +0x130 */
-    DNM_tdstMove_ m_stAbsoluteCurrPosition; /* +0x14c */
-    ubiS8 m_cBitField;                    /* +0x168 */
-} DNM_tdstReport_;
-R3_CHECK_OFFSET(DNM_tdstReport_, m_stGround.m_stNorm, 0x34);
-R3_CHECK_OFFSET(DNM_tdstReport_, m_stAbsoluteCurrSpeed.m_xAngle, 0x120);
-R3_CHECK_OFFSET(DNM_tdstReport_, m_stAbsolutePrevPosition, 0x130);
-R3_CHECK_OFFSET(DNM_tdstReport_, m_cBitField, 0x168);
 
 #define DNM_C_ulSurfaceStateOnGround 0x1u  /* (supposé) */
 #define CAM_C_ulEndFlagCanDoBestPos 0x01000000u /* ulEndFlags de l'acteur visé : la caméra peut chercher sa meilleure position (supposé) */
-
-/* Bloc de mécanique d'un acteur (template struct_tdstDynam_) — à déplacer dans src/dnm */
-typedef struct CAM_tdstDynam_ {
-    DNM_stDynamics *p_stDynamics;         /* +0x00 */
-    void *p_stParsingDatas;               /* +0x04 */
-    ubiS32 eUsedMechanics;                /* +0x08 */
-} CAM_tdstDynam_;
 
 /* Données de la mécanique de caméra dans DNM_stDynamics.m_stExternalDatas (+0x200, template tdstMACDPID) —
  * à déplacer dans src/dnm. Rôles d'après CAM_fn_vSendParametersToParsing (supposés). */
@@ -256,118 +66,23 @@ R3_CHECK_OFFSET(CAM_tdstCameraMechanics_, xUnknown74, 0x74);
 #define CAM_C_uwDNMFlag_TargetSector 0x0040u
 #define CAM_C_uwDNMFlag_80 0x0080u
 
-/* Données de pilotage de la mécanique d'une caméra (template DNM_tdstParsingDatas) — à déplacer dans src/dnm */
-typedef struct DNM_tdstParsingDatas_ {
-    MTH3D_tdstVector stPosition;          /* +0x00 */
-    MTH_tdxReal xOutAlpha;                /* +0x0c */
-    MTH3D_tdstVector stVector;            /* +0x10 cible de la caméra */
-} DNM_tdstParsingDatas_;
 
 #define DNM_C_ulEndFlagNoPlatform 0x4u    /* ulEndFlags : pas de père (plate-forme) à suivre (supposé) */
 
-/* Données de jeu standard d'un acteur (template struct_tdstStandardGame_) — à déplacer dans src/gam */
-typedef struct CAM_tdstStandardGame_ {
-    ubiU8 aOtherFields[0x20];             /* +0x00 non utilisés ici */
-    ubiU32 ulCustomBits;                  /* +0x20 */
-} CAM_tdstStandardGame_;
 #define CAM_C_ulCustomBitCameraObstacle 0x02000000u /* (supposé) l'acteur bloque la vue de la caméra */
 
-/* Canal d'animation (template tdstAChannel, 140 octets) — à déplacer dans src/pla */
-typedef struct CAM_tdstAChannel_ {
-    HIE_tdstSuperObject *hSupObject;      /* +0x00 */
-    ubiU8 aOtherFields[136];
-} CAM_tdstAChannel_;
+/* Informations de caméra du super-objet (objet moteur : src/gam/gam_object.h) */
+#define CAM_M_hCineinfo(hSO) (M_hEngineObject(hSO)->h_Cineinfo)
 
-/* Données 3D d'un acteur (template tdst3dData) — à déplacer dans src/pla */
-typedef struct CAM_tdst3dData_ {
-    ubiU8 aOtherFields[0x94];
-    CAM_tdstAChannel_ *hArrayOfChannels;  /* +0x94 */
-} CAM_tdst3dData_;
-
-/* Objet moteur d'un acteur (template tdstEngineObject) — à déplacer dans src/gam */
-typedef struct CAM_tdstEngineObject_ {
-    CAM_tdst3dData_ *h_3dData;            /* +0x00 */
-    CAM_tdstStandardGame_ *h_StandardGame; /* +0x04 */
-    CAM_tdstDynam_ *h_Dynam;              /* +0x08 */
-    void *h_Brain;                        /* +0x0c */
-    tdstCineinfo *hCineInfo;              /* +0x10 non nul pour une caméra */
-    tdstCollSet *h_CollSet;               /* +0x14 */
-    void *h_MSWay;                        /* +0x18 */
-    void *h_MSLight;                      /* +0x1c */
-    void *h_SectInfo;                     /* +0x20 */
-} CAM_tdstEngineObject_;
-
-#define CAM_M_hEngineObject(hSO) ((CAM_tdstEngineObject_ *)(hSO)->hLinkedObject)
-#define CAM_M_hCineinfo(hSO) (CAM_M_hEngineObject(hSO)->hCineInfo)
-
-/* Viewports (template tdstViewportManagement) */
 typedef struct GLI_tdstCamera_ GLI_tdstCamera;
-typedef struct tdstViewportManagement {
-    HIE_tdstSuperObject *hCamera;         /* +0x00 */
-    HIE_tdstSuperObject *hTempCamera;     /* +0x04 */
-    GLI_tdstCamera *p_stCamera;           /* +0x08 */
-    ubiU8 bValid;                         /* +0x0c */
-} tdstViewportManagement;
 #define CAM_C_lMaxViewport 4                /* index de viewport valides : 0 … 4 */
 
-/* Attributs d'un viewport (112 octets) — à déplacer dans src/gld */
-typedef struct GLD_tdstViewportAttributes_ {
-    ubiU8 aData[112];
-} GLD_tdstViewportAttributes_;
-
-/* Structure moteur (g_stEngineStructure), seulement les champs utilisés ici — à déplacer dans src/gam */
-/* Maillon de la liste des caméras (LST2) */
-typedef struct CAM_tdstCameraNode CAM_tdstCameraNode;
-typedef struct CAM_tdstCameraList {
-    CAM_tdstCameraNode *hFirstElement;    /* +0x00 */
-    CAM_tdstCameraNode *hLastElement;     /* +0x04 */
-    ubiS32 lNumberOfElements;             /* +0x08 */
-} CAM_tdstCameraList;
-struct CAM_tdstCameraNode {
-    HIE_tdstSuperObject *hCamera;         /* +0x00 */
-    CAM_tdstCameraNode *hNextBrother;     /* +0x04 */
-    CAM_tdstCameraNode *hPrevBrother;     /* +0x08 */
-    CAM_tdstCameraList *hFather;          /* +0x0c */
-};
-
-typedef struct CAM_tdstEngineStructure_ {
-    ubiU8 aOther000[0xb4];
-    ubiU32 ulDeltaTime;                   /* +0x0b4 durée de la trame (supposé) */
-    ubiU8 aOther0b8[0xbc - 0xb8];
-    MTH_tdxReal xTimeFactor;              /* +0x0bc facteur de durée (supposé) */
-    ubiU8 aOther0c0[0xe8 - 0xc0];
-    ubiS16 swDisplayDevice;               /* +0x0e8 (supposé) */
-    ubiS16 a_swViewport[CAM_C_lMaxViewport + 1]; /* +0x0ea (supposé) */
-    GLD_tdstViewportAttributes_ a_stViewportAttributes[CAM_C_lMaxViewport + 1]; /* +0x0f4 */
-    GLI_tdstCamera *a_hViewportCamera[CAM_C_lMaxViewport + 1]; /* +0x324 */
-    ubiU8 aOther338[0x5d8 - 0x338];
-    tdstViewportManagement *d_stViewportManagement; /* +0x5d8 */
-    CAM_tdstCameraList stCameraList;      /* +0x5dc caméras du niveau */
-    ubiU8 aOther5e8[0x610 - 0x5e8];
-    HIE_tdstSuperObject *hProtectedCamera; /* +0x610 caméra jamais désactivée par un changement de viewport (supposé) */
-    ubiU8 aOther614[0x1b3e - 0x614];
-    ubiU8 ucCameraMode;                   /* +0x1b3e (supposé) */
-} CAM_tdstEngineStructure_;
-R3_CHECK_OFFSET(CAM_tdstEngineStructure_, a_swViewport, 0xea);
-R3_CHECK_OFFSET(CAM_tdstEngineStructure_, a_stViewportAttributes, 0xf4);
-R3_CHECK_OFFSET(CAM_tdstEngineStructure_, a_hViewportCamera, 0x324);
-R3_CHECK_OFFSET(CAM_tdstEngineStructure_, ulDeltaTime, 0xb4);
-R3_CHECK_OFFSET(CAM_tdstEngineStructure_, xTimeFactor, 0xbc);
-R3_CHECK_OFFSET(CAM_tdstEngineStructure_, hProtectedCamera, 0x610);
-R3_CHECK_OFFSET(CAM_tdstEngineStructure_, d_stViewportManagement, 0x5d8);
-R3_CHECK_OFFSET(CAM_tdstEngineStructure_, stCameraList, 0x5dc);
-R3_CHECK_OFFSET(CAM_tdstEngineStructure_, ucCameraMode, 0x1b3e);
-
-/* ---- Interprète de l'IA : types dans src/ai/ai.h ---- */
-#include "../ai/ai.h"
-#define CAM_C_lGetSetTypeInteger 6        /* (supposé) */
-#define CAM_C_lGetSetTypeVector 21        /* (supposé) */
-#define CAM_C_lGetSetTypePerso 11         /* objet moteur d'un acteur (supposé) */
+/* Structure moteur (GAM_g_stEngineStructure, tdstViewportManagement, tdstNodeCamera) : src/gam/gam_engine_struct.h */
 
 /* ---- Structure de mise à jour d'une caméra (208 octets, sur la pile ; remplie par
  * CAM_fn_vInitCameraStructure) ---- */
 typedef struct CAM_tdstUpdateCamera {
-    DNM_tdstReport_ *p_stReport;          /* +0x00 */
+    DNM_tdstReport *p_stReport;          /* +0x00 */
     DNM_stDynamics *p_stDynamics;         /* +0x04 */
     tdstCineinfo *p_stCineinfo;           /* +0x08 */
     tdstInternalStructurCineinfo *hWork;  /* +0x0c */
@@ -439,13 +154,12 @@ _Static_assert(sizeof(CAM_tdstCameraConstants) == 128, "CAM_tdstCameraConstants"
 #define CAM_C_swConstFlag_NoBetterPos 0x0020 /* (supposé) */
 
 /* ---- Globales du module (src/cam/globals.tsv) ---- */
-extern CAM_tdstEngineStructure_ CAM_g_stEngineStructure;
 extern CAM_tdstCameraConstants CAM_g_stCameraConstants;
 extern CAM_tdstCameraConstants CAM_g_stSavedCameraConstants;
 extern ubiS8 CAM_g_bNoDynChangeTheta;
 extern ubiS8 CAM_g_bForceAxis;
 extern ubiS8 CAM_g_bTestStaticWorld;
-extern ubiU8 CAM_g_ucErmModuleId;
+extern ubiU8 GAM_g_ucModuleId;
 extern ubiU16 CAM_g_uwEngineMode;
 extern DNM_stMecObstacle *CAM_g_d_stCollisionObstacles;
 extern tdstInternalStructurCineinfo CAM_g_stWantedInternal;
@@ -478,12 +192,12 @@ ubiU32 fn_ucGetFunctionUltraOperator(ubiS32 eFuncId);
 ubiU32 fn_ucGetProcedureUltraOperator(ubiS32 eProcedureId);
 void fn_vGetUltraOperatorPerso(ubiU8 ucOperator, HIE_tdstSuperObject *hSO, HIE_tdstSuperObject **p_hPerso);
 tdstNodeInterpret *fn_p_stEvalTree(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam);
-DNM_stDynamics *fn_p_stDynamGetDynamics(CAM_tdstDynam_ *p_stDynam);
-DNM_tdstParsingDatas_ *fn_p_stDynamGetParsingDatas(CAM_tdstDynam_ *p_stDynam);
-DNM_tdstReport_ *fn_pstGetDNMReport(HIE_tdstSuperObject *hSO);
+DNM_stDynamics *fn_p_stDynamGetDynamics(tdstDynam *p_stDynam);
+DNM_tdstParsingDatas *fn_p_stDynamGetParsingDatas(tdstDynam *p_stDynam);
+DNM_tdstReport *fn_pstGetDNMReport(HIE_tdstSuperObject *hSO);
 HIE_tdstSuperObject *fn_h_SectInfoGetCurrentSector(void *p_stSectInfo);
 ubiS32 fn_cGetSectorCameraType(HIE_tdstSuperObject *hSector);
-ubiU32 fn_bIsInFix(CAM_tdstEngineObject_ *p_stObject);
+ubiU32 fn_bIsInFix(tdstEngineObject *p_stObject);
 ubiU32 fn_bLevelHasTransitionMemory(void);
 ubiS32 fn_lGetTransitionBloc(void);
 void fn_vSectInfoInitForSingleCharacter(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stPos);
@@ -531,8 +245,8 @@ ubiS32 COL_lHaveITakeSThgIntoTheMug(DNM_stMecObstacle *a_stObstacles, HIE_tdstSu
 void fn_vSectInfoSetCurrentSector(void *p_stSectInfo, HIE_tdstSuperObject *hSector);
 ubiS32 CAM_fn_cConstraintMoveCutTestAngle(CAM_tdstUpdateCamera *p_stUpdate, MTH_tdxReal xAngle);
 void MEC_fn_vUpdateSpeed(HIE_tdstSuperObject *hSO);
-void CAM_fn_vRemindSpeed(tdstCineinfo *p_stCineinfo, DNM_tdstMove_ *p_stMove);
-void CAM_fn_vRemindPos(tdstCineinfo *p_stCineinfo, DNM_tdstMove_ *p_stMove);
+void CAM_fn_vRemindSpeed(tdstCineinfo *p_stCineinfo, DNM_tdstMove *p_stMove);
+void CAM_fn_vRemindPos(tdstCineinfo *p_stCineinfo, DNM_tdstMove *p_stMove);
 void CAM_fn_vRemindTime(tdstCineinfo *p_stCineinfo, MTH_tdxReal xTime);
 void CAM_fn_vUpdateGeneralCamera(CAM_tdstUpdateCamera *p_stUpdate);
 void CAM_fn_vSendParametersToParsing(CAM_tdstUpdateCamera *p_stUpdate);
@@ -557,7 +271,7 @@ void CAM_fn_vBoundAngleWithTolerance(CAM_tdstUpdateCamera *p_stUpdate, MTH_tdxRe
 void CAM_fn_vSetCineinfoVisibilityFromCurrent(tdstCineinfo *p_stCineinfo);
 void CAM_fn_vUpdateTargetPosition(tdstCineinfo *p_stCineinfo);
 void CAM_fn_vActualizeAViewport(ubiS32 lViewport);
-HIE_tdstSuperObject *fn_h_StandardGameGetSuperObject(CAM_tdstStandardGame_ *p_stStdGame);
+HIE_tdstSuperObject *fn_h_StandardGameGetSuperObject(tdstStandardGame *p_stStdGame);
 void fn_vOnAIErm_M_UpdateLastError(ubiU16 uwError, char *szMessage);
 void fn_vTreatCameraHierarchy(HIE_tdstSuperObject *hCamera, ubiU8 bActive);
 void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);

@@ -27,7 +27,7 @@ tdstNodeInterpret *fn_p_stIntelligenceEvalTreeEngine(HIE_tdstSuperObject *hSO, t
     ubiU8 ucResult, ucFlags, ucTableFlags;
 
     for (;;) {
-        ubiU8 ucDepth = AI_M_ucNodeDepth(p_stNode);
+        ubiU8 ucDepth = p_stNode->ucDepth;
 
         p_stNode = AI_g_a_fnEvalNode[p_stNode->ucType](hSO, p_stNode, p_stParam);
         ucTableFlags = AI_g_ucActionResultFlags;
@@ -35,7 +35,7 @@ tdstNodeInterpret *fn_p_stIntelligenceEvalTreeEngine(HIE_tdstSuperObject *hSO, t
         if (!(ucTableFlags & AI_C_ucResultFromTable)) {
             if (AI_g_bActionFromTable == 0) {
                 /* les drapeaux de l'entrée de la table s'ajoutent, sauf pour une libération au même niveau */
-                if (!(ucFlags & AI_C_ucResultUnuseAction) || AI_M_ucNodeDepth(p_stNode) != ucDepth)
+                if (!(ucFlags & AI_C_ucResultUnuseAction) || p_stNode->ucDepth != ucDepth)
                     ucFlags = (ucFlags & AI_C_ucResultTableMask) | ucTableFlags;
                 AI_g_ucActionResultFlags = AI_C_ucResultFromTable;
                 AI_g_bActionFromTable = 1;
@@ -69,9 +69,9 @@ tdstNodeInterpret *fn_p_stIntelligenceEvalTreeEngine(HIE_tdstSuperObject *hSO, t
 /* 0x75290 — nœud qui suit l'argument : premier nœud moins profond que p_stNode, ou fin de l'arbre */
 tdstNodeInterpret *fn_p_stSwapNextParameter(tdstNodeInterpret *p_stNode)
 {
-    ubiU8 ucDepth = AI_M_ucNodeDepth(p_stNode);
+    ubiU8 ucDepth = p_stNode->ucDepth;
 
-    for (p_stNode++; AI_M_ucNodeDepth(p_stNode) >= ucDepth; p_stNode++)
+    for (p_stNode++; p_stNode->ucDepth >= ucDepth; p_stNode++)
         if (p_stNode->ucType == AI_C_ucNodeTypeEndTree)
             break;
     return p_stNode;
@@ -81,9 +81,9 @@ tdstNodeInterpret *fn_p_stSwapNextParameter(tdstNodeInterpret *p_stNode)
  * égale à celle du nœud précédent, ou fin de l'arbre */
 tdstNodeInterpret *fn_p_stSwapNextParameter2(tdstNodeInterpret *p_stNode)
 {
-    ubiU8 ucDepth = AI_M_ucNodeDepth(p_stNode - 1);
+    ubiU8 ucDepth = p_stNode[-1].ucDepth;
 
-    for (; AI_M_ucNodeDepth(p_stNode) > ucDepth; p_stNode++)
+    for (; p_stNode->ucDepth > ucDepth; p_stNode++)
         if (p_stNode->ucType == AI_C_ucNodeTypeEndTree)
             break;
     return p_stNode;
@@ -92,9 +92,9 @@ tdstNodeInterpret *fn_p_stSwapNextParameter2(tdstNodeInterpret *p_stNode)
 /* 0x751a0 — nœud qui suit l'argument p_stNode et tous ses fils */
 tdstNodeInterpret *fn_p_stSkipThisArgument(tdstNodeInterpret *p_stNode)
 {
-    ubiU8 ucDepth = AI_M_ucNodeDepth(p_stNode);
+    ubiU8 ucDepth = p_stNode->ucDepth;
 
-    for (p_stNode++; AI_M_ucNodeDepth(p_stNode) > ucDepth; p_stNode++)
+    for (p_stNode++; p_stNode->ucDepth > ucDepth; p_stNode++)
         if (p_stNode->ucType == AI_C_ucNodeTypeEndTree)
             break;
     return p_stNode;
@@ -103,13 +103,13 @@ tdstNodeInterpret *fn_p_stSkipThisArgument(tdstNodeInterpret *p_stNode)
 /* 0x78710 — nombre d'arguments directs (fils de profondeur +1) du nœud qui précède p_stNode */
 ubiU8 fn_ucGetTreeNbParam(tdstNodeInterpret *p_stNode)
 {
-    ubiU8 ucDepth = AI_M_ucNodeDepth(p_stNode - 1);
+    ubiU8 ucDepth = p_stNode[-1].ucDepth;
     ubiU8 ucNbParam = 0;
 
-    for (; AI_M_ucNodeDepth(p_stNode) > ucDepth; p_stNode++) {
+    for (; p_stNode->ucDepth > ucDepth; p_stNode++) {
         if (p_stNode->ucType == AI_C_ucNodeTypeEndTree)
             break;
-        if (AI_M_ucNodeDepth(p_stNode) == ucDepth + 1)
+        if (p_stNode->ucDepth == ucDepth + 1)
             ucNbParam++;
     }
     return ucNbParam;
@@ -482,13 +482,13 @@ static tdstNodeInterpret *fn_p_stMetaActionEnd(tdstNodeInterpret *p_stNode)
     tdstNodeInterpret *p_stEnd;
     ubiU8 ucDepth;
 
-    if (AI_M_uwNodeLength(p_stNode) != 0)
-        return p_stNode + AI_M_uwNodeLength(p_stNode);
-    ucDepth = AI_M_ucNodeDepth(p_stNode);
-    for (p_stEnd = p_stNode + 1; AI_M_ucNodeDepth(p_stEnd) > ucDepth; p_stEnd++)
+    if (p_stNode->uwNodeToSkip != 0)
+        return p_stNode + p_stNode->uwNodeToSkip;
+    ucDepth = p_stNode->ucDepth;
+    for (p_stEnd = p_stNode + 1; p_stEnd->ucDepth > ucDepth; p_stEnd++)
         if (p_stEnd->ucType == AI_C_ucNodeTypeEndTree)
             break;
-    AI_M_uwNodeLength(p_stNode) = (ubiU16)(p_stEnd - p_stNode);
+    p_stNode->uwNodeToSkip = (ubiU16)(p_stEnd - p_stNode);
     return p_stEnd;
 }
 

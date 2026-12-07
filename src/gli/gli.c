@@ -1595,8 +1595,8 @@ void GLI_vTakePicture(void)
     p_stPicture->ulUnknown10 = GLI_C_ulPictureUnknown10;
     p_stPicture->p_vData = HMU_fn_p_vMalloc(GLI_C_lPictureSize * GLI_C_lPictureSize * GLI_C_ucPictureBytesPerPixel,
                                             1);
-    hDev = GLI_g_stEngineStructure.hDrawSem;
-    hVpt = GLI_g_stEngineStructure.hGLDViewport;
+    hDev = GAM_g_stEngineStructure.swDisplayDevice;
+    hVpt = GAM_g_stEngineStructure.a_swViewport[4];
     GLD_vGetBackBufferInStretched24BitsAA(hDev, hVpt, p_stPicture->ulWidth, p_stPicture->ulHeight,
                                           (ubiU8 *)p_stPicture->p_vData);
 }
@@ -2332,7 +2332,6 @@ void GLI_vUpdateEffectData(ubiU32 ulDT)
 #define GLI_C_xOpaqueAlphaLimit 0.98f
 #define GLI_C_ulShadowColor 0x55000000u          /* noir, alpha 0x55 */
 
-#define GLI_M_ViewportSize(p_stVpt) ((GLI_tdstViewportSizeView *)(p_stVpt))
 
 /* 0x10e370 : dessine tout de suite un sprite du monde avec le matériau donné (blanc opaque) */
 void GLI_vDrawWorldSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
@@ -2464,8 +2463,8 @@ void GLI_fn_vDisplayShadowVolume(GLD_tdstViewportAttributes *p_stVpt)
     GLI_g_p_stRLIForNextObject = (ISI_tdstColor_GLI *)1; /* valeur écrite par l'original */
     GLI_vSetSendingACharacter(0);
     GLI_BIG_GLOBALS->p_stCurrentCamera = (GLI_tdstCamera *)p_stSpecific->p_stCam;
-    GLI_vDraw2DRectangleWithColor(0.0f, (float)GLI_M_ViewportSize(p_stVpt)->ulWidth, 0.0f,
-                                  (float)GLI_M_ViewportSize(p_stVpt)->ulUnknown0, GLI_g_p_stShadowMaterial,
+    GLI_vDraw2DRectangleWithColor(0.0f, (float)p_stVpt->ulWidth, 0.0f,
+                                  (float)p_stVpt->ulUnknown00, GLI_g_p_stShadowMaterial,
                                   GLI_C_ulShadowColor);
     GLI_fn_vDisableStencil(p_stVpt);
 }
@@ -2493,8 +2492,8 @@ void GLI_fn_vDoInstantFadeIn(void)
     GLD_bGetViewportAttributes(0, 0, &uVpt.st);
     ulTotal = GLI_g_ulInstantFadeInParam;
     ulAlpha = (ulTotal - GLI_g_ulInstantFadeInCounter) * 255 / ulTotal;
-    GLI_vDraw2DRectangleWithColor(0.0f, (float)GLI_M_ViewportSize(&uVpt.st)->ulWidth, 0.0f,
-                                  (float)GLI_M_ViewportSize(&uVpt.st)->ulHeight, GLI_g_p_stShadowMaterial,
+    GLI_vDraw2DRectangleWithColor(0.0f, (float)uVpt.st.ulWidth, 0.0f,
+                                  (float)uVpt.st.ulHeight, GLI_g_p_stShadowMaterial,
                                   ulAlpha << 24);
 }
 
@@ -2518,7 +2517,7 @@ void GLI_vGet3DVertexFromScreenPos(GLD_tdstViewportAttributes *p_stVpt, MTH3D_td
     MAT_tdstTransformation stCamMatrix, stInvCamMatrix;
     float fRefX = GLI_C_xReferenceWidth * xX;
     float fRefY = GLI_C_xReferenceHeight * xY;
-    float fWidth = (float)GLI_M_ViewportSize(p_stVpt)->ulWidth;
+    float fWidth = (float)p_stVpt->ulWidth;
     float fRatio = fWidth / GLI_C_xReferenceWidth;
     float fScreen;
     ubiS32 lMode;
@@ -2528,7 +2527,7 @@ void GLI_vGet3DVertexFromScreenPos(GLD_tdstViewportAttributes *p_stVpt, MTH3D_td
     if (lMode == GLI_C_lOrthoCamera || lMode == GLI_C_lOrthoCameraBis) {
         fScreen = GLI_C_xOrthoScreen;
     } else if (lMode == GLI_C_lPerspectiveCamera || lMode == GLI_C_lPerspectiveCameraBis) {
-        fScreen = p_stCam->xScreen * (float)GLI_M_ViewportSize(p_stVpt)->ulWidth / GLI_C_xReferenceWidth;
+        fScreen = p_stCam->xScreen * (float)p_stVpt->ulWidth / GLI_C_xReferenceWidth;
     } else {
         p_stOut->xZ = 0.0f;
         p_stOut->xY = 0.0f;
@@ -3154,9 +3153,9 @@ ACP_tdxBool GLI_vAdjustCameraToMirror(GEO_tdstGeometricObject *p_stObj, MAT_tdst
     MTH4D_tdstVector *d_stClipped = a16_stWork;
     GLI_tdstAligned2DVector *d_stProj = (GLI_tdstAligned2DVector *)&a16_stWork[5];
     MAT_tdstTransformation stCompose;
-    float fBound44 = (float)GLI_M_ViewportSize(p_stVpt)->ulBound44;
-    float fBound40 = (float)GLI_M_ViewportSize(p_stVpt)->ulBound40;
-    float fBound3c = (float)GLI_M_ViewportSize(p_stVpt)->ulBound3c;
+    float fBound44 = (float)p_stVpt->ulClipBottomInPix;
+    float fBound40 = (float)p_stVpt->ulClipRightInPix;
+    float fBound3c = (float)p_stVpt->ulClipTopInPix;
     float fMinZ, fNear, fK;
     ubiS16 xPoint = p_stObj->xNbPoints, i, xNb, xNext;
     ubiU32 ulNegative;

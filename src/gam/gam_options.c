@@ -51,7 +51,7 @@ extern char GAM_g_szGameDataPath[];       /* "Gamedata" */
 
 void SND_fn_vSetVolumeLineSound(ubiS32 lLine, ubiS32 lVolume);
 void VID_fn_vSetVideoSoundVolume(ubiU32 ulVolume);
-void GLI_DRV_fn_vSetClipping(GAM_tdstViewportAttributes *p_stVpt);
+void GLI_DRV_fn_vSetClipping(GLD_tdstViewportAttributes *p_stVpt);
 ubiS32 RND_fn_lGetLongRandomValue(ubiU32 ulChannel, ubiS32 lMin, ubiS32 lMax);
 void GLI_fnv_SetModeByString(char *p_szMode);
 void GLI_fn_vSetAdapter(ubiS32 lAdapter);
@@ -122,25 +122,25 @@ void GAM_fn_vCheckIfDebugCamera(HIE_tdstSuperObject **p_hCamera)
 
 /* 0x19cfd0 : rétablit la découpe sauvegardée par GAM_fn_vClipFixObject. L'original appelle ensuite une
  * fonction vide (0x115a70 : blr seul), omise ici. */
-void GAM_fn_vResetClipFixObject(GAM_tdstViewportAttributes *p_stVpt)
+void GAM_fn_vResetClipFixObject(GLD_tdstViewportAttributes *p_stVpt)
 {
-    p_stVpt->ulLeftInPix = GAM_g_ulFixClipSavedLeft;
-    p_stVpt->ulRightInPix = GAM_g_ulFixClipSavedRight;
-    p_stVpt->ulTopInPix = GAM_g_ulFixClipSavedTop;
-    p_stVpt->ulBottomInPix = GAM_g_ulFixClipSavedBottom;
+    p_stVpt->ulClipLeftInPix = GAM_g_ulFixClipSavedLeft;
+    p_stVpt->ulClipRightInPix = GAM_g_ulFixClipSavedRight;
+    p_stVpt->ulClipTopInPix = GAM_g_ulFixClipSavedTop;
+    p_stVpt->ulClipBottomInPix = GAM_g_ulFixClipSavedBottom;
 }
 
 /* 0x19d070 : sauvegarde la découpe de la fenêtre et impose celle des objets fixes */
-void GAM_fn_vClipFixObject(GAM_tdstViewportAttributes *p_stVpt)
+void GAM_fn_vClipFixObject(GLD_tdstViewportAttributes *p_stVpt)
 {
-    GAM_g_ulFixClipSavedLeft = p_stVpt->ulLeftInPix;
-    GAM_g_ulFixClipSavedRight = p_stVpt->ulRightInPix;
-    GAM_g_ulFixClipSavedTop = p_stVpt->ulTopInPix;
-    GAM_g_ulFixClipSavedBottom = p_stVpt->ulBottomInPix;
-    p_stVpt->ulLeftInPix = GAM_g_ulFixClipLeft;
-    p_stVpt->ulRightInPix = GAM_g_ulFixClipRight;
-    p_stVpt->ulTopInPix = GAM_g_ulFixClipTop;
-    p_stVpt->ulBottomInPix = GAM_g_ulFixClipBottom;
+    GAM_g_ulFixClipSavedLeft = p_stVpt->ulClipLeftInPix;
+    GAM_g_ulFixClipSavedRight = p_stVpt->ulClipRightInPix;
+    GAM_g_ulFixClipSavedTop = p_stVpt->ulClipTopInPix;
+    GAM_g_ulFixClipSavedBottom = p_stVpt->ulClipBottomInPix;
+    p_stVpt->ulClipLeftInPix = GAM_g_ulFixClipLeft;
+    p_stVpt->ulClipRightInPix = GAM_g_ulFixClipRight;
+    p_stVpt->ulClipTopInPix = GAM_g_ulFixClipTop;
+    p_stVpt->ulClipBottomInPix = GAM_g_ulFixClipBottom;
     GLI_DRV_fn_vSetClipping(p_stVpt);
 }
 

@@ -1,4 +1,4 @@
-GAM_g_stEngineStructure	0x275558	6976	GAM_tdstEngineStructure : structure moteur (g_stEngineStructure ; vue partielle, taille reprise de CAM : à vérifier)
+GAM_g_stEngineStructure	0x275558	7000	tdstEngineStructure (src/gam/gam_engine_struct.h) : structure moteur g_stEngineStructure (taille : au moins 0x1b58)
 GAM_g_ulAllocModeStackIndex	0x24b648	4	ubiU32 : nombre de modes de chargement empilés
 GAM_g_a_ulAllocModeStack	0x24b650	76	ubiU32[19] : pile des modes de chargement (taille d'après l'écart avec la globale suivante : à vérifier)
 GAM_g_uwLoadingLevelFlags	0x24b69c	2	ubiU16 : bits du niveau de chargement (supposé)
@@ -35,11 +35,9 @@ GAM_g_a_stMovedOnePosition	0x255e18	1800	MTH3D_tdstVector[150] : position de cha
 GAM_g_a_hMovedOne	0x256520	600	HIE_tdstSuperObject*[150] : acteurs déplacés
 GAM_g_p_stFirstSubMapPosition	0x255784	4	GAM_tdstSubMapPosition* : liste des positions de sous-cartes
 GAM_g_stAlways	0x278bc4	28	GAM_tdstAlways : table des acteurs « toujours là » (vue partielle)
-HIE_g_wNbElementsInFixViewport	0x270962	2	ubiS16 : nombre d'objets de la fenêtre fixe (supposé)
 GAM_g_hInactiveDynamicWorld	0x278d28	4	HIE_tdstSuperObject* : père des acteurs inactifs (supposé)
 GAM_g_hSectorWorld	0x278d2c	4	HIE_tdstSuperObject* : père des secteurs (supposé)
 GAM_g_hDynamicWorld	0x278d30	4	HIE_tdstSuperObject* : père des acteurs actifs (monde dynamique)
 GAM_g_a_hMainCharOldSector	0x278d00	40	HIE_tdstSuperObject*[10] : dernier secteur connu de chaque personnage principal (taille d après l écart avec la globale suivante)
 GAM_g_hMainCharacter	0x20b0e8	4	HIE_tdstSuperObject* : personnage principal (supposé)
-GAM_g_ucModuleId	0x133c2	1	ubiU8 : identifiant du module GAM auprès du gestionnaire d'erreurs
-GAM_g_bSkipSkyDisplay	0x16bb24	1	ubiU8 : non nul : le ciel n'est pas affiché (supposé)
+GAM_g_ucModuleId	0x133c2	1	ubiU8 : identifiant du module GAM auprès du gestionnaire d'erreurs (utilisé aussi par les caméras et les objets moteur)

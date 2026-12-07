@@ -168,16 +168,16 @@ static tdstZoneSet *fn_hGetZoneSetAndNoPrivilege(ubiU8 ucType, HIE_tdstSuperObje
 /* Objet physique d'un canal d'animation : l'objet courant s'il y en a un, sinon l'objet initial */
 static HIE_tdstSuperObject *fn_hChannelObject(tdstAChannel *hChannel)
 {
-    return hChannel->hSuperObject != NULL ? hChannel->hSuperObject : hChannel->hSuperObjectInit;
+    return hChannel->hZoomSuperObject != NULL ? hChannel->hZoomSuperObject : hChannel->hSuperObject;
 }
 
 /* Variante : l'objet initial est pris pour le premier canal, et chaque fois que le canal précédent n'avait pas
  * d'objet (hPrevious nul) */
 static HIE_tdstSuperObject *fn_hChannelObjectAfter(tdstAChannel *hChannel, HIE_tdstSuperObject *hPrevious)
 {
-    if (hPrevious != NULL && hChannel->hSuperObject != NULL)
-        return hChannel->hSuperObject;
-    return hChannel->hSuperObjectInit;
+    if (hPrevious != NULL && hChannel->hZoomSuperObject != NULL)
+        return hChannel->hZoomSuperObject;
+    return hChannel->hSuperObject;
 }
 
 /* ---- Zones ZDE ---- */
@@ -464,10 +464,10 @@ static HIE_tdstSuperObject *fn_hGetChannelPhysicalObject(HIE_tdstSuperObject *hC
     tdstAChannel *a_stChannels = M_hEngineObject(hCharacter)->h_3dData->hArrayOfChannels;
     HIE_tdstSuperObject *hObject;
 
-    hObject = a_stChannels != NULL ? a_stChannels[ucChannel].hSuperObjectInit : NULL;
+    hObject = a_stChannels != NULL ? a_stChannels[ucChannel].hSuperObject : NULL;
     if (hObject != NULL && hObject->ulTypeOfLinkedObject == HIE_C_ulPhysicalObject)
         return hObject;
-    hObject = a_stChannels != NULL ? a_stChannels[ucChannel].hSuperObject : NULL;
+    hObject = a_stChannels != NULL ? a_stChannels[ucChannel].hZoomSuperObject : NULL;
     if (hObject != NULL && hObject->ulTypeOfLinkedObject == HIE_C_ulPhysicalObject)
         return hObject;
     return NULL;
@@ -689,7 +689,7 @@ void fn_vGetAllObjectsInZdd(HIE_tdstSuperObject *hCharacter, ubiU8 bModule, ubiU
 
     if (bModule) {
         tdstAChannel *a_stChannels = M_hEngineObject(hCharacter)->h_3dData->hArrayOfChannels;
-        HIE_tdstSuperObject *hModule = a_stChannels != NULL ? a_stChannels[ucZdd].hSuperObjectInit : NULL;
+        HIE_tdstSuperObject *hModule = a_stChannels != NULL ? a_stChannels[ucZdd].hSuperObject : NULL;
         HIE_tdstSuperObject *hObject = hModule;
         COL_tdstCollideObject *hGeoObj;
 
@@ -697,7 +697,7 @@ void fn_vGetAllObjectsInZdd(HIE_tdstSuperObject *hCharacter, ubiU8 bModule, ubiU
             goto end;
         if (hModule->ulTypeOfLinkedObject != HIE_C_ulPhysicalObject) {
             /* indice 16 bits (ucZdd + 0x8000) tel que l'original le calcule */
-            hObject = a_stChannels != NULL ? a_stChannels[(ubiU16)(ucZdd + 0x8000)].hSuperObjectInit : NULL;
+            hObject = a_stChannels != NULL ? a_stChannels[(ubiU16)(ucZdd + 0x8000)].hSuperObject : NULL;
             if (hObject == NULL)
                 goto end;
         }
