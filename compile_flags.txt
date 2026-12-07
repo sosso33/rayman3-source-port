@@ -1,0 +1,11 @@
+--target=powerpc-unknown-linux-gnu
+-mcpu=7450
+-mno-altivec
+-ffreestanding
+-fno-builtin
+-fwrapv
+-fno-strict-aliasing
+-Wall
+-Wextra
+-Wno-unused-parameter
+-Isrc

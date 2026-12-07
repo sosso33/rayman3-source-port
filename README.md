@@ -296,3 +296,13 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   recompilée et ses appels indirects : identiques). Appel système (`sc`) toujours traité comme une faute : le
   simuler (mach_msg, write) fait boucler les bibliothèques. Restant sans préfixe (IA surtout, hors libpng/libjpeg) :
   1 434 groupes testables (`fundump.py --indirect -`).
+- 2026-12-07, vague 3 (IA, quatre agents en parallèle, un dossier chacun : `src/ai_fn1` conditions/fonctions/
+  procédures, `src/ai_fn2` procédures/opérateurs/champs, `src/ai_interp` moteur de l'interprète, listes,
+  variables de conception, caméra shooter, `src/ai_engine` côté moteur : ensembles de collision, zones, objets,
+  états, pause, scores, menu 2D, téléportations) : ~980 fonctions de plus. Suite complète : **1 879 fonctions
+  d'origine identiques au bit près, 0 en échec, 265 non vérifiées** (à capturer en jeu). Banc : r3 non comparé pour
+  une fonction sans préfixe hongrois déclarée void en C ; tables de sauts et de pointeurs de code jamais tirées au
+  hasard ; adresse de pile recopiée des deux côtés tolérée. À faire : réunir les types définis en double par les
+  lots (objet moteur, structure moteur, esprit/variables de conception, données 3D : marqués « à déplacer ») ;
+  restent de gros morceaux (`fn_p_stAffectOperator`, `fn_vEngine`, calcul des images d'animation, menu 2D,
+  collisions de l'IA, caméras Mario/Back) et les fonctions qui appellent du code sans nom ou des méthodes C++.

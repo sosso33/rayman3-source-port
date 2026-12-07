@@ -1,0 +1,697 @@
+/*
+ * proc_mecanique.c — procédures de l'IA sur les zones de collision, les fréquences de calcul, l'ombre et la
+ * mécanique (dynamique) d'un personnage.
+ */
+#include "ai_fn2.h"
+
+#define AI_C_uwErmProcedureNotFound2 40       /* erreur de l'IA : identifiant de procédure inattendu (supposé) */
+
+#define AI_C_ulSOFlagNoZDR 0x1u               /* drapeau du super-objet : zones ZDR désactivées (supposé) */
+#define AI_C_eProcCollFrequency 371
+#define AI_C_eProcBrainFrequency 372
+#define AI_C_eProcLightFrequency 373
+#define AI_C_eProcNoCollMap 365
+#define AI_C_eProcNoCollProjectile 366
+#define AI_C_eProcNoCollSecondaryChar 367
+#define AI_C_eProcNoCollMainChar 368
+#define AI_C_eProcNoCollOtherSectors 369
+#define AI_C_eProcNoCollZdeProjectile 370
+#define AI_C_eProcPrivilegeFirst 352          /* 352..363 : type de zone (rang modulo 4), mode (1, 2, 0) */
+#define AI_C_lPrivilegeNbProcs 12
+#define AI_C_eProcShadowCustomBit 349
+#define AI_C_eProcShadowHeight 350
+#define AI_C_eProcShadowDeformation 351
+#define AI_C_ulCustomBitShadow 0x100u         /* bit des « custom bits » : ombre (supposé) */
+#define AI_C_eProcMechanic3RealA 319
+#define AI_C_eProcMechanic3RealB 320
+#define AI_C_ulDynamicsFlag3RealA 0x1000u     /* drapeau de la mécanique posé avec les trois réels de 319 (supposé) */
+#define AI_C_eProcResetLastCollided 259
+#define AI_C_eProcResetDNMReport 260
+#define AI_C_eProcMechanicListAddVector 307
+
+/* Mécanique (DNM_stDynamics) : vue partielle d'après les procédures */
+typedef struct AI_tdstDynamics_ {
+    ubiU8 aUnknown00[0x04];
+    void *p_stIdCard;                         /* +0x004 carte d'identité de la mécanique */
+    ubiU32 ulFlags;                           /* +0x008 */
+    ubiU32 ulEndFlags;                        /* +0x00c seconds drapeaux (supposé) */
+    ubiU8 aUnknown10[0x24 - 0x10];
+    MTH3D_tdstVector stSpeedA;                /* +0x024 vitesse (procédures 194..205, 227..231) */
+    MTH3D_tdstVector stSpeedB;                /* +0x030 (206..217) */
+    ubiU8 aUnknown3c[0x48 - 0x3c];
+    MTH3D_tdstVector stVector48;              /* +0x048 (procédure 319) */
+    ubiU8 aUnknown54[0x100 - 0x54];
+    MTH3D_tdstVector stVector100;             /* +0x100 (recopié en +0x1a0 par l'option 273) */
+    ubiU8 aUnknown10c[0x14c - 0x10c];
+    MTH3D_tdstVector stVector14c;             /* +0x14c (procédure 298) */
+    ubiU8 aUnknown158[0x160 - 0x158];
+    MTH3D_tdstVector stVector160;             /* +0x160 (procédure 320) */
+    ubiU8 aUnknown16c[0x170 - 0x16c];
+    MTH3D_tdstVector stVector170;             /* +0x170 (procédure 302 : composantes positives) */
+    MTH3D_tdstVector stVector17c;             /* +0x17c (procédure 307 : ajout d'un vecteur) */
+    MTH3D_tdstVector stSpeedC;                /* +0x188 (220..225, 226) */
+    MTH3D_tdstVector stSpeedD;                /* +0x194 (308..312) */
+    MTH3D_tdstVector stVector1a0;             /* +0x1a0 */
+} AI_tdstDynamics_;
+R3_CHECK_OFFSET(AI_tdstDynamics_, stSpeedA, 0x24);
+R3_CHECK_OFFSET(AI_tdstDynamics_, stVector160, 0x160);
+R3_CHECK_OFFSET(AI_tdstDynamics_, stSpeedC, 0x188);
+R3_CHECK_OFFSET(AI_tdstDynamics_, stSpeedD, 0x194);
+R3_CHECK_OFFSET(AI_tdstDynamics_, stVector100, 0x100);
+R3_CHECK_OFFSET(AI_tdstDynamics_, stVector14c, 0x14c);
+R3_CHECK_OFFSET(AI_tdstDynamics_, stVector170, 0x170);
+R3_CHECK_OFFSET(AI_tdstDynamics_, stVector1a0, 0x1a0);
+
+/* Mécanique du personnage, NULL s'il n'en a pas */
+static AI_tdstDynamics_ *fn_p_stGetPersoDynamics(HIE_tdstSuperObject *hPerso)
+{
+    void *p_stDynam = AI_M_hEngineObject(hPerso)->h_Dynam;
+
+    if (p_stDynam == NULL)
+        return NULL;
+    return (AI_tdstDynamics_ *)fn_p_stDynamGetDynamics(p_stDynam);
+}
+
+/* 0x5e740 — zones ZDR actives (argument non nul) ou non */
+tdstNodeInterpret *fn_p_stActivationZDR(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, p_stNode[-1].lParam);
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    if (stParam.uParam.lValue != 0)
+        hPerso->ulFlags &= ~AI_C_ulSOFlagNoZDR;
+    else
+        hPerso->ulFlags |= AI_C_ulSOFlagNoZDR;
+    return p_stNode;
+}
+
+/* 0x5e830 — fréquences de calcul : collisions (371), intelligence (372), éclairage (373) */
+tdstNodeInterpret *fn_p_stSetComputationFrequency(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
+    ubiU8 ucFrequency;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    ucFrequency = (ubiU8)stParam.uParam.lValue;
+    switch (eProcId) {
+    case AI_C_eProcBrainFrequency:
+        fn_v3dDataSetBrainComputationFrequency(AI_M_hEngineObject(hPerso)->h_3dData, ucFrequency);
+        break;
+    case AI_C_eProcCollFrequency:
+        fn_vCollSetSetCollComputeFrequency(AI_M_hEngineObject(hPerso)->h_CollSet, ucFrequency);
+        break;
+    case AI_C_eProcLightFrequency:
+        fn_v3dDataSetLightComputationFrequency(AI_M_hEngineObject(hPerso)->h_3dData, ucFrequency);
+        break;
+    default:
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmProcedureNotFound2, NULL);
+        break;
+    }
+    return p_stNode;
+}
+
+/* 0x5e980 — absence de collision avec la carte, les projectiles, les personnages… (365..370) */
+tdstNodeInterpret *fn_p_stSetCollSetCollisionFlag(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
+    void *p_stCollSet = AI_fn_p_vReadNow(&AI_M_hEngineObject(hPerso)->h_CollSet);   /* lu avant le test */
+    ubiU8 ucValue;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    ucValue = (ubiU8)stParam.uParam.lValue;
+    switch (eProcId) {
+    case AI_C_eProcNoCollMap:
+        fn_vCollSetSetCharacterNoCollisionWithMap(p_stCollSet, ucValue);
+        break;
+    case AI_C_eProcNoCollSecondaryChar:
+        fn_vCollSetSetCharacterNoCollisionWithSecondaryCharacter(p_stCollSet, ucValue);
+        break;
+    case AI_C_eProcNoCollMainChar:
+        fn_vCollSetSetCharacterNoCollisionWithMainCharacter(p_stCollSet, ucValue);
+        break;
+    case AI_C_eProcNoCollOtherSectors:
+        fn_vCollSetSetCharacterNoCollisionWithOtherSectors(p_stCollSet, ucValue);
+        break;
+    case AI_C_eProcNoCollProjectile:
+        fn_vCollSetSetCharacterNoCollisionWithProjectile(p_stCollSet, ucValue);
+        break;
+    case AI_C_eProcNoCollZdeProjectile:
+        fn_vCollSetSetCharacterNoCollisionZdeWithProjectile(p_stCollSet, ucValue);
+        break;
+    default:
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmProcedureNotFound2, NULL);
+        break;
+    }
+    return p_stNode;
+}
+
+/* 0x5eaf0 — zone d'activation privilégiée (argument : numéro à partir de 1) ; le rang de la procédure dans
+ * 352..363 donne le type de zone (modulo 4) et le mode (1, 2 puis 0 par groupe de quatre) */
+tdstNodeInterpret *fn_p_stSetPrivilegeActivationZDx(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    static const ubiU8 a_ucMode[AI_C_lPrivilegeNbProcs / 4] = {1, 2, 0};
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
+    void *p_stCollSet = AI_fn_p_vReadNow(&AI_M_hEngineObject(hPerso)->h_CollSet);   /* lu avant le test */
+    ubiU32 ulCase;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    ulCase = (ubiU32)(eProcId - AI_C_eProcPrivilegeFirst);
+    if (ulCase >= AI_C_lPrivilegeNbProcs) {
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmProcedureNotFound2, NULL);
+        return p_stNode;
+    }
+    CS_fn_vSetPrivilegedActivationZone((ubiU8)(ulCase & 3), p_stCollSet, (ubiS16)(stParam.uParam.lValue - 1),
+                                       a_ucMode[ulCase / 4]);
+    return p_stNode;
+}
+
+/* 0x5ed60 — ombre : bit des « custom bits » (349), hauteur (350), vecteur de déformation (351) */
+tdstNodeInterpret *fn_p_stShadow(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
+    tdstStandardGame_ *p_stStdGame;
+    tdst3dData_ *p_st3dData;
+    ubiU32 ulCustomBits;
+
+    switch (eProcId) {
+    case AI_C_eProcShadowCustomBit:
+        /* « custom bits » lus avant l'évaluation */
+        p_stStdGame = AI_M_hEngineObject(hPerso)->h_StandardGame;
+        ulCustomBits = p_stStdGame->ulCustomBits;
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        if (stParam.uParam.lValue != 0)
+            p_stStdGame->ulCustomBits = ulCustomBits | AI_C_ulCustomBitShadow;
+        else
+            p_stStdGame->ulCustomBits = ulCustomBits & ~AI_C_ulCustomBitShadow;
+        break;
+    case AI_C_eProcShadowHeight:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        AI_M_hEngineObject(hPerso)->h_3dData->xSHWHeight = stParam.uParam.xValue;
+        break;
+    case AI_C_eProcShadowDeformation:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        p_st3dData = AI_M_hEngineObject(hPerso)->h_3dData;
+        R3_CopyWord(&p_st3dData->stSHWDeformationVector.xX, &stParam.uParam.stVector.xX);
+        p_st3dData = AI_M_hEngineObject(hPerso)->h_3dData;
+        R3_CopyWord(&p_st3dData->stSHWDeformationVector.xY, &stParam.uParam.stVector.xY);
+        p_st3dData = AI_M_hEngineObject(hPerso)->h_3dData;
+        R3_CopyWord(&p_st3dData->stSHWDeformationVector.xZ, &stParam.uParam.stVector.xZ);
+        break;
+    }
+    return p_stNode;
+}
+
+/* 0x5ef00 — limite de vitesse en escalade (réel ; le personnage de l'ultra-opérateur est consommé, sans usage) */
+tdstNodeInterpret *fn_p_SetMechanicClimbSpeedLimit(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+
+    (void)AI_fn_hGetProcedurePerso(hSO, p_stNode[-1].lParam);
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    MEC_g_xClimbSpeedLimit = stParam.uParam.xValue;
+    return p_stNode;
+}
+
+/* 0x5efd0 — trois réels de la mécanique (319 : vecteur +0x48 et drapeau 0x1000 ; 320 : vecteur +0x160) */
+tdstNodeInterpret *fn_p_SetMechanic3Real(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    AI_tdstDynamics_ *p_stDynamics = fn_p_stGetPersoDynamics(AI_fn_hGetProcedurePerso(hSO, eProcId));
+    MTH_tdxReal xA, xB;
+
+    if (p_stDynamics == NULL)
+        return p_stNode;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    xA = stParam.uParam.xValue;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    xB = stParam.uParam.xValue;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    if (eProcId == AI_C_eProcMechanic3RealA) {
+        p_stDynamics->stVector48.xX = xA;
+        p_stDynamics->stVector48.xY = xB;
+        p_stDynamics->stVector48.xZ = stParam.uParam.xValue;
+        p_stDynamics->ulEndFlags |= AI_C_ulDynamicsFlag3RealA;
+    } else if (eProcId == AI_C_eProcMechanic3RealB) {
+        p_stDynamics->stVector160.xX = xA;
+        p_stDynamics->stVector160.xY = xB;
+        p_stDynamics->stVector160.xZ = stParam.uParam.xValue;
+    }
+    return p_stNode;
+}
+
+/* 0x5f150 — oublie le dernier personnage percuté (259, acteurs seulement) ou le rapport de la mécanique (260) */
+tdstNodeInterpret *fn_p_stResetLastCollisionActor(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
+    ubiU32 *p_ulReport;
+
+    if (eProcId == AI_C_eProcResetLastCollided) {
+        if (AI_M_hEngineObject(hPerso)->h_StandardGame != NULL)
+            fn_vSuperObjectSetLastCollidedCharacter(hPerso, NULL);
+    } else if (eProcId == AI_C_eProcResetDNMReport) {
+        p_ulReport = (ubiU32 *)fn_pstGetDNMReport(hPerso);
+        if (p_ulReport != NULL)
+            p_ulReport[1] = 0;               /* +0x04 */
+    }
+    return p_stNode;
+}
+
+/* 0x5f260 — ajoute un vecteur au vecteur +0x17c de la mécanique de chaque personnage d'une liste (307) ; arrêt
+ * au premier personnage sans mécanique */
+tdstNodeInterpret *fn_p_SetMechanicListParameter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    tdstList_ *p_stList;
+    ubiU32 i, ulNb;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    p_stList = (tdstList_ *)stParam.uParam.lValue;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    if (eProcId != AI_C_eProcMechanicListAddVector)
+        return p_stNode;
+    ulNb = p_stList->ucNbElements;
+    for (i = 0; i < ulNb; i++) {
+        HIE_tdstSuperObject *hPerso = fn_p_stGetPersoInList(p_stList, (ubiU8)i);
+        void *p_stDynam = AI_M_hEngineObject(hPerso)->h_Dynam;
+        void *p_stTest = fn_p_stDynamGetDynamics(p_stDynam);
+        AI_tdstDynamics_ *p_stDynamics;
+        MTH3D_tdstVector stSum;
+
+        if (p_stDynam == NULL || p_stTest == NULL)
+            return p_stNode;
+        p_stDynamics = (AI_tdstDynamics_ *)fn_p_stDynamGetDynamics(p_stDynam);
+        stSum.xX = p_stDynamics->stVector17c.xX + stParam.uParam.stVector.xX;
+        stSum.xY = p_stDynamics->stVector17c.xY + stParam.uParam.stVector.xY;
+        stSum.xZ = p_stDynamics->stVector17c.xZ + stParam.uParam.stVector.xZ;
+        R3_CopyWord(&p_stDynamics->stVector17c.xX, &stSum.xX);
+        R3_CopyWord(&p_stDynamics->stVector17c.xY, &stSum.xY);
+        R3_CopyWord(&p_stDynamics->stVector17c.xZ, &stSum.xZ);
+    }
+    return p_stNode;
+}
+
+/* Procédures de vitesse de la mécanique : nombre de réels lus et première composante écrite (x, y, z, x et
+ * y, ou les trois), vecteur visé, drapeaux effacés puis posés */
+typedef struct AI_tdstSpeedProc_ {
+    ubiU8 bValid;
+    ubiU8 ucNbValues;
+    ubiU8 ucFirst;                            /* 0 : x, 1 : y, 2 : z */
+    ubiU16 uwOffset;                          /* vecteur visé dans AI_tdstDynamics_ */
+    ubiU32 ulClear;
+    ubiU32 ulSet;
+} AI_tdstSpeedProc_;
+
+#define AI_C_eProcSpeedRealFirst 195          /* 195..326 */
+#define AI_C_lSpeedRealNbProcs 132
+#define AI_C_eProcSpeedEndFlag 326            /* efface le drapeau 0x400000 des seconds drapeaux */
+#define AI_C_ulDynamicsEndFlagSpeed 0x400000u
+
+#define M_SPEED(nb, first, field, clear, set) {1, nb, first, (ubiU16)__builtin_offsetof(AI_tdstDynamics_, field), clear, set}
+/* série de cinq : x, y, z, x et y, x y et z */
+#define M_SPEED5(first, field, clear, set, x, y, z) \
+    [first - AI_C_eProcSpeedRealFirst] = M_SPEED(1, 0, field, clear, (set) | (x)), \
+    [first + 1 - AI_C_eProcSpeedRealFirst] = M_SPEED(1, 1, field, clear, (set) | (y)), \
+    [first + 2 - AI_C_eProcSpeedRealFirst] = M_SPEED(1, 2, field, clear, (set) | (z)), \
+    [first + 3 - AI_C_eProcSpeedRealFirst] = M_SPEED(2, 0, field, clear, (set) | (x) | (y)), \
+    [first + 4 - AI_C_eProcSpeedRealFirst] = M_SPEED(3, 0, field, clear, (set) | (x) | (y) | (z))
+
+static const AI_tdstSpeedProc_ AI_a_stSpeedRealProcs[AI_C_lSpeedRealNbProcs] = {
+    M_SPEED5(195, stSpeedA, 0x4000u, 0, 0x20000u, 0x40000u, 0x80000u),
+    M_SPEED5(201, stSpeedA, 0, 0x4000u, 0x20000u, 0x40000u, 0x80000u),
+    M_SPEED5(207, stSpeedB, 0x8000u, 0, 0x100000u, 0x200000u, 0x400000u),
+    M_SPEED5(213, stSpeedB, 0, 0x8000u, 0x100000u, 0x200000u, 0x400000u),
+    M_SPEED5(221, stSpeedC, 0x10000u, 0, 0x800000u, 0x1000000u, 0x2000000u),
+    M_SPEED5(227, stSpeedA, 0, 0x10000u, 0x800000u, 0x1000000u, 0x2000000u),   /* (sic : vecteur +0x24) */
+    [309 - AI_C_eProcSpeedRealFirst] = M_SPEED(1, 0, stSpeedD, 0, 0x4000000u),
+    [310 - AI_C_eProcSpeedRealFirst] = M_SPEED(1, 1, stSpeedD, 0, 0x8000000u),
+    [311 - AI_C_eProcSpeedRealFirst] = M_SPEED(1, 2, stSpeedD, 0, 0x10000000u),
+    [312 - AI_C_eProcSpeedRealFirst] = M_SPEED(3, 0, stSpeedD, 0, 0x1c000000u),
+    [313 - AI_C_eProcSpeedRealFirst] = M_SPEED(0, 0, stSpeedD, 0x4000000u, 0),
+    [314 - AI_C_eProcSpeedRealFirst] = M_SPEED(0, 0, stSpeedD, 0x8000000u, 0),
+    [315 - AI_C_eProcSpeedRealFirst] = M_SPEED(0, 0, stSpeedD, 0x10000000u, 0),
+    [316 - AI_C_eProcSpeedRealFirst] = M_SPEED(0, 0, stSpeedD, 0x1c000000u, 0),
+};
+
+/* Procédures de vitesse par vecteur (194, 200, 206, 212, 220, 226, 308) */
+static const struct {
+    ubiS32 eProcId;
+    AI_tdstSpeedProc_ stProc;
+} AI_a_stSpeedVectorProcs[] = {
+    {194, M_SPEED(3, 0, stSpeedA, 0x4000u, 0xe0000u)},
+    {200, M_SPEED(3, 0, stSpeedA, 0, 0x4000u | 0xe0000u)},
+    {206, M_SPEED(3, 0, stSpeedB, 0x8000u, 0x700000u)},
+    {212, M_SPEED(3, 0, stSpeedB, 0, 0x8000u | 0x700000u)},
+    {220, M_SPEED(3, 0, stSpeedC, 0x10000u, 0x3800000u)},
+    {226, M_SPEED(3, 0, stSpeedC, 0, 0x10000u | 0x3800000u)},
+    {308, M_SPEED(3, 0, stSpeedD, 0, 0x1c000000u)},
+};
+
+/* 0x5fa10 — vitesses de la mécanique : un à trois réels rangés dans un vecteur, drapeaux associés ;
+ * 313..316 et 326 effacent des drapeaux */
+tdstNodeInterpret *fn_p_SetMechanicSpeedReal(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    AI_tdstDynamics_ *p_stDynamics = fn_p_stGetPersoDynamics(AI_fn_hGetProcedurePerso(hSO, eProcId));
+    const AI_tdstSpeedProc_ *p_stProc;
+    MTH_tdxReal a_xValues[3], *p_xDest;
+    ubiU32 ulCase = (ubiU32)(eProcId - AI_C_eProcSpeedRealFirst);
+    ubiU8 i;
+
+    if (p_stDynamics == NULL || ulCase >= AI_C_lSpeedRealNbProcs)
+        return p_stNode;
+    if (eProcId == AI_C_eProcSpeedEndFlag) {
+        p_stDynamics->ulEndFlags &= ~AI_C_ulDynamicsEndFlagSpeed;
+        return p_stNode;
+    }
+    p_stProc = &AI_a_stSpeedRealProcs[ulCase];
+    if (!p_stProc->bValid)
+        return p_stNode;
+    for (i = 0; i < p_stProc->ucNbValues; i++) {
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        a_xValues[i] = stParam.uParam.xValue;
+    }
+    p_stDynamics->ulFlags = (p_stDynamics->ulFlags & ~p_stProc->ulClear) | p_stProc->ulSet;
+    p_xDest = (MTH_tdxReal *)((ubiU8 *)p_stDynamics + p_stProc->uwOffset) + p_stProc->ucFirst;
+    for (i = 0; i < p_stProc->ucNbValues; i++)
+        p_xDest[i] = a_xValues[i];
+    return p_stNode;
+}
+
+/* 0x603a0 — vitesse de la mécanique donnée par un vecteur (copié mot à mot), drapeaux associés */
+tdstNodeInterpret *fn_p_SetMechanicSpeedVector(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
+    AI_tdstDynamics_ *p_stDynamics;
+    MTH3D_tdstVector *p_stDest;
+    ubiU32 i;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    p_stDynamics = fn_p_stGetPersoDynamics(hPerso);
+    if (p_stDynamics == NULL)
+        return p_stNode;
+    for (i = 0; i < sizeof(AI_a_stSpeedVectorProcs) / sizeof(AI_a_stSpeedVectorProcs[0]); i++) {
+        const AI_tdstSpeedProc_ *p_stProc = &AI_a_stSpeedVectorProcs[i].stProc;
+
+        if (AI_a_stSpeedVectorProcs[i].eProcId != eProcId)
+            continue;
+        p_stDynamics->ulFlags = (p_stDynamics->ulFlags & ~p_stProc->ulClear) | p_stProc->ulSet;
+        p_stDest = (MTH3D_tdstVector *)((ubiU8 *)p_stDynamics + p_stProc->uwOffset);
+        R3_CopyWord(&p_stDest->xX, &stParam.uParam.stVector.xX);
+        R3_CopyWord(&p_stDest->xY, &stParam.uParam.stVector.xY);
+        R3_CopyWord(&p_stDest->xZ, &stParam.uParam.stVector.xZ);
+        break;
+    }
+    return p_stNode;
+}
+
+#define AI_C_eProcFatherLink 329              /* argument nul : père inchangé ; sinon nouveau père (plate-forme) */
+#define AI_C_eProcFatherUnlink 330
+#define AI_C_eProcListChildActors 331         /* liste des acteurs fils */
+#define AI_C_eProcPlatformLink 317
+#define AI_C_eProcPlatformUnlink 318
+#define AI_C_eProcSPOFlagSelf 340
+#define AI_C_eProcSPOFlagSelfAndChildren 341
+#define AI_C_lIdCardTypePlatform 1            /* type de carte d'identité de la mécanique : plate-forme (supposé) */
+
+/* La mécanique a-t-elle une carte d'identité de type plate-forme ? */
+static ubiU8 fn_bIsPlatformMechanics(AI_tdstDynamics_ *p_stDynamics)
+{
+    void *p_stIdCard = p_stDynamics->p_stIdCard;
+
+    return p_stIdCard != NULL && DNM_fn_eIdentityCardGetType(p_stIdCard) == AI_C_lIdCardTypePlatform;
+}
+
+/* 0x5f3d0 — lien hiérarchique : rattache le personnage à un nouveau père (329, par la mécanique s'il s'agit
+ * d'une plate-forme), le détache (330), ou range ses fils acteurs dans une liste (331) */
+tdstNodeInterpret *fn_p_HierFatherLink(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
+    AI_tdstDynamics_ *p_stDynamics = fn_p_stGetPersoDynamics(hPerso);
+    HIE_tdstSuperObject *hFather, *hChild;
+    tdstList_ *p_stList;
+
+    switch (eProcId) {
+    case AI_C_eProcFatherLink:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        if (stParam.uParam.lValue == 0) {
+            ubiU8 bPlatform = (ubiU8)fn_bStandardGameIsAPlatform(hPerso);
+
+            HIE_fn_vChangeFather(hPerso, hPerso->hFather, bPlatform);
+            break;
+        }
+        hFather = AI_fn_hGetParamSuperObject(&stParam);
+        if (p_stDynamics != NULL && fn_bIsPlatformMechanics(p_stDynamics))
+            MEC_fn_vForcePlatformLink(p_stDynamics, hPerso, hFather);
+        else
+            HIE_fn_vChangeFather(hPerso, hFather, 0);
+        break;
+    case AI_C_eProcFatherUnlink:
+        if (p_stDynamics != NULL && fn_bIsPlatformMechanics(p_stDynamics))
+            MEC_fn_vFreePlatformLink(p_stDynamics, hPerso);
+        else
+            fn_vReputCharacterSuperObjectAtTheWorld(hPerso);
+        break;
+    case AI_C_eProcListChildActors:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        p_stList = (tdstList_ *)stParam.uParam.lValue;
+        p_stList->ucNbElements = 0;
+        if (p_stList->ucMaxElements == 0)
+            break;
+        for (hChild = hPerso->hFirstElement; hChild != NULL; hChild = hChild->hNextBrother) {
+            if (hChild->ulTypeOfLinkedObject != HIE_C_ulActor)
+                continue;
+            fn_vPutInList(p_stList, hChild);
+            if (p_stList->ucNbElements == p_stList->ucMaxElements)
+                break;
+        }
+        break;
+    }
+    return p_stNode;
+}
+
+/* 0x5f640 — lien de plate-forme par la mécanique : avec un acteur (317) ou libéré (318) */
+tdstNodeInterpret *fn_p_PlatformLink(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
+    AI_tdstDynamics_ *p_stDynamics = fn_p_stGetPersoDynamics(hPerso);
+
+    if (p_stDynamics == NULL)
+        return p_stNode;
+    if (eProcId == AI_C_eProcPlatformLink) {
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        MEC_fn_vForcePlatformLink(p_stDynamics, hPerso, AI_fn_hGetParamSuperObject(&stParam));
+    } else if (eProcId == AI_C_eProcPlatformUnlink) {
+        MEC_fn_vFreePlatformLink(p_stDynamics, hPerso);
+    }
+    return p_stNode;
+}
+
+/* 0x5f780 — bit n° des drapeaux du super-objet du personnage (arguments : bit, valeur) ; le personnage est
+ * mémorisé dans AI_g_hLastSpoFlagPerso */
+tdstNodeInterpret *fn_p_stChangeActorSpoFlag(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, p_stNode[-1].lParam);
+    ubiU32 ulBit;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    ulBit = AI_fn_ulShiftLeft(1, stParam.uParam.lValue);
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    AI_g_hLastSpoFlagPerso = hPerso;
+    if (stParam.uParam.lValue != 0)
+        hPerso->ulFlags |= ulBit;
+    else
+        hPerso->ulFlags &= ~ulBit;
+    return p_stNode;
+}
+
+/* 0x5f890 — bit n° des drapeaux d'un super-objet (340) ou de lui et de ses fils directs (341) ; arguments :
+ * super-objet, bit, valeur */
+tdstNodeInterpret *fn_SPO_p_stChangeFlag(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hTarget, *hChild;
+    ubiS32 lBit;
+    ubiU32 ulBit;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    hTarget = stParam.uParam.hSuperObject;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    lBit = stParam.uParam.lValue;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    if (eProcId != AI_C_eProcSPOFlagSelf && eProcId != AI_C_eProcSPOFlagSelfAndChildren)
+        return p_stNode;
+    ulBit = AI_fn_ulShiftLeft(1, lBit);
+    if (eProcId == AI_C_eProcSPOFlagSelfAndChildren) {
+        for (hChild = hTarget->hFirstElement; hChild != NULL; hChild = hChild->hNextBrother) {
+            if (stParam.uParam.lValue != 0)
+                hChild->ulFlags |= ulBit;
+            else
+                hChild->ulFlags &= ~ulBit;
+        }
+    }
+    if (stParam.uParam.lValue != 0)
+        hTarget->ulFlags |= ulBit;
+    else
+        hTarget->ulFlags &= ~ulBit;
+    return p_stNode;
+}
+
+#define AI_C_eProcMechVectorPositive 302      /* composantes strictement positives du vecteur reprises */
+#define AI_C_eProcMechVectorSet 304
+#define AI_C_eProcMechVectorAdd 306
+#define AI_C_eProcMech3RealParam 298
+#define AI_C_eProcLightIntensity 339
+#define AI_C_eProcMechOptionFirst 272         /* 272..290 */
+#define AI_C_lMechOptionNbProcs 19
+#define AI_C_eProcMechOptionCopy 273          /* posée : recopie aussi le vecteur +0x100 en +0x1a0 */
+
+/* 0x60620 — vecteurs de la mécanique : composantes positives (302), valeur (304), ajout (306) */
+tdstNodeInterpret *fn_p_SetMechanicVectorParameter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
+    AI_tdstDynamics_ *p_stDynamics;
+    MTH3D_tdstVector stValue;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    p_stDynamics = fn_p_stGetPersoDynamics(hPerso);
+    if (p_stDynamics == NULL)
+        return p_stNode;
+    switch (eProcId) {
+    case AI_C_eProcMechVectorPositive:
+        stValue = p_stDynamics->stVector170;
+        if (stParam.uParam.stVector.xX > 0.0f)
+            stValue.xX = stParam.uParam.stVector.xX;
+        if (stParam.uParam.stVector.xY > 0.0f)
+            stValue.xY = stParam.uParam.stVector.xY;
+        if (stParam.uParam.stVector.xZ > 0.0f)
+            stValue.xZ = stParam.uParam.stVector.xZ;
+        R3_CopyWord(&p_stDynamics->stVector170.xX, &stValue.xX);
+        R3_CopyWord(&p_stDynamics->stVector170.xY, &stValue.xY);
+        R3_CopyWord(&p_stDynamics->stVector170.xZ, &stValue.xZ);
+        break;
+    case AI_C_eProcMechVectorSet:
+        R3_CopyWord(&p_stDynamics->stVector17c.xX, &stParam.uParam.stVector.xX);
+        R3_CopyWord(&p_stDynamics->stVector17c.xY, &stParam.uParam.stVector.xY);
+        R3_CopyWord(&p_stDynamics->stVector17c.xZ, &stParam.uParam.stVector.xZ);
+        break;
+    case AI_C_eProcMechVectorAdd:
+        stValue.xX = p_stDynamics->stVector17c.xX + stParam.uParam.stVector.xX;
+        stValue.xY = p_stDynamics->stVector17c.xY + stParam.uParam.stVector.xY;
+        stValue.xZ = p_stDynamics->stVector17c.xZ + stParam.uParam.stVector.xZ;
+        R3_CopyWord(&p_stDynamics->stVector17c.xX, &stValue.xX);
+        R3_CopyWord(&p_stDynamics->stVector17c.xY, &stValue.xY);
+        R3_CopyWord(&p_stDynamics->stVector17c.xZ, &stValue.xZ);
+        break;
+    }
+    return p_stNode;
+}
+
+/* 0x60830 — trois réels de la mécanique (298 : vecteur +0x14c) ; les arguments sont évalués d'abord */
+tdstNodeInterpret *fn_p_SetMechanic3RealParameter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
+    AI_tdstDynamics_ *p_stDynamics;
+    MTH_tdxReal xA, xB;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    xA = stParam.uParam.xValue;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    xB = stParam.uParam.xValue;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    p_stDynamics = fn_p_stGetPersoDynamics(hPerso);
+    if (p_stDynamics == NULL)
+        return p_stNode;
+    if (eProcId == AI_C_eProcMech3RealParam) {
+        p_stDynamics->stVector14c.xX = xA;
+        p_stDynamics->stVector14c.xY = xB;
+        p_stDynamics->stVector14c.xZ = stParam.uParam.xValue;
+    }
+    return p_stNode;
+}
+
+/* 0x60bc0 — couleur de la lumière d'un acteur (339 ; arguments : acteur, rouge, vert, bleu, intensité) */
+tdstNodeInterpret *fn_p_stChangeLigthIntensity(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    void *p_stMSLight;
+    MTH_tdxReal xR, xG, xB;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    p_stMSLight = ((tdstEngineObject_ *)stParam.uParam.hSuperObject)->h_MSLight;
+    if (p_stMSLight == NULL || eProcId != AI_C_eProcLightIntensity)
+        return p_stNode;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    xR = stParam.uParam.xValue;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    xG = stParam.uParam.xValue;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    xB = stParam.uParam.xValue;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    fn_vMSLightSetColorRGBA(p_stMSLight, xR * stParam.uParam.xValue, xG * stParam.uParam.xValue,
+                            xB * stParam.uParam.xValue, 0.0f);
+    return p_stNode;
+}
+
+/* Options de la mécanique : drapeau posé (argument non nul) ou effacé, dans les drapeaux ou les seconds */
+static const struct {
+    ubiU8 bEndFlags;
+    ubiU32 ulBit;
+} AI_a_stMechanicOptions[AI_C_lMechOptionNbProcs] = {
+    {0, 0x1u}, {0, 0x2u}, {0, 0x4u}, {0, 0x8u}, {0, 0x10u}, {0, 0x40u}, {0, 0x20u},     /* 272..278 */
+    {1, 0x100u}, {1, 0x200u}, {1, 0x100000u}, {1, 0x200000u}, {1, 0x4000000u},         /* 279..283 */
+    {0, 0x80u}, {0, 0x100u}, {0, 0x200u}, {0, 0x400u}, {0, 0x800u}, {0, 0x1000u},       /* 284..289 */
+    {0, 0x2000u},                                                                       /* 290 */
+};
+
+/* 0x60d20 — options de la mécanique (272..290) */
+tdstNodeInterpret *fn_p_SetMechanicOption(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
+    AI_tdstDynamics_ *p_stDynamics;
+    ubiU32 ulCase = (ubiU32)(eProcId - AI_C_eProcMechOptionFirst);
+    ubiU32 *p_ulFlags;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    p_stDynamics = fn_p_stGetPersoDynamics(hPerso);
+    if (p_stDynamics == NULL || ulCase >= AI_C_lMechOptionNbProcs)
+        return p_stNode;
+    p_ulFlags = AI_a_stMechanicOptions[ulCase].bEndFlags ? &p_stDynamics->ulEndFlags : &p_stDynamics->ulFlags;
+    if (stParam.uParam.lValue != 0)
+        *p_ulFlags |= AI_a_stMechanicOptions[ulCase].ulBit;
+    else
+        *p_ulFlags &= ~AI_a_stMechanicOptions[ulCase].ulBit;
+    if (eProcId == AI_C_eProcMechOptionCopy && stParam.uParam.lValue != 0) {
+        R3_CopyWord(&p_stDynamics->stVector1a0.xX, &p_stDynamics->stVector100.xX);
+        R3_CopyWord(&p_stDynamics->stVector1a0.xY, &p_stDynamics->stVector100.xY);
+        R3_CopyWord(&p_stDynamics->stVector1a0.xZ, &p_stDynamics->stVector100.xZ);
+    }
+    return p_stNode;
+}

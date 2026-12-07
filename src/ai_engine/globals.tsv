@@ -1,0 +1,73 @@
+# Globales du module ai_engine (format de src/platform/r3_globals.tsv)
+GAM_g_bKeepAlwaysModelsInFix	0x24d7b0	4	ubiS32 : non nul, fn_vKillAllAlwaysModel ne désinitialise pas les modèles du fixe (supposé)
+GAM_g_lDemoAlwaysIndex	0x4568	4	ubiS32 : numéro d'objet « always » imposé en démo (zone du TOC ; supposé)
+GAM_g_bLoadInProgress	0x255a41	1	ubiU8 : chargement en cours
+GAM_g_bTransitionInProgress	0x255a3f	1	ubiU8 : transition (entre niveaux) en cours
+GAM_g_bTransitionRunning	0x255a42	1	ubiU8 : transition en marche (remis à 0 par fn_vStopTransition)
+GAM_g_bDoTransition	0x255a43	1	ubiU8 : transition demandée
+GAM_g_bLevelHadTransitionMemory	0x2558e4	1	ubiU8 : le niveau précédent avait une mémoire de transition (supposé)
+GAM_g_lTransitionBloc	0x12110	4	ubiS32 : bloc de transition
+GAM_g_ulCinemascopeRatio	0x11f68	4	ubiU32 : rapport du format cinémascope (1 à 100)
+GAM_g_lCinemascopeState	0x24c460	4	ubiS32 : état du format cinémascope (1 actif, -1 en fermeture, supposé)
+GAM_g_a_lCinemascopeSize	0x24c458	8	ubiS32[2] : mis à 100 à l'ouverture du format cinémascope (supposé)
+GAM_g_a_lCinemascopeOffset	0x24c450	8	ubiS32[2] : mis à 0 à l'ouverture du format cinémascope (supposé)
+GAM_g_bDisplayVignette	0x275154	1	ubiU8 : vignette demandée à l'affichage
+GAM_g_ulDetailsValue	0x24c480	4	ubiU32 : niveau de détail (premier champ de GAM_g_stOptions)
+GAM_g_lPausedGlobalMatrixFrameCounter	0x24ae2c	4	ubiS32 : HIE_g_lGlobalMatrixFrameCounter mis de côté pendant la pause
+GAM_g_stClockCount	0x255af8	8	_stTimerCount : compteur d'horloge (copié dans GAM_g_stSavedClockCount à la pause ; supposé)
+GAM_g_stSavedClockCount	0x255af0	8	_stTimerCount : copie de GAM_g_stClockCount à la pause (supposé)
+GAM_g_ulFrameLengthTicks	0x1e0b68	4	ubiU32 : durée d'une trame en tops d'horloge (supposé)
+GAM_g_stMicroList	0x278bb4	12	tdstMicroList : liste des micros actifs (premier, dernier, nombre ; même adresse que GAM_g_p_stMicroInfo)
+GAM_g_hStaticZdxObject	0x278be0	4	COL_tdstCollideObject* : objet de travail statique de fn_hStaticMakeOneObjectFromManyZdx
+GAM_g_hZdxObject	0x278be4	4	COL_tdstCollideObject* : objet de travail de fn_hMakeOneObjectFromManyZdx
+M2D_g_a_stEnvScore	0x2572f8	80	tdstR3EnvScore[10] : nombre de cages et score de chaque environnement (entrée 0 : total)
+M2D_g_ulTotalScore	0x2572a8	4	ubiU32 : score total (copie de l'entrée 0)
+M2D_g_ulInitTotalScore	0x2572ac	4	ubiU32 : score total au début de l'environnement (supposé)
+M2D_g_ulRevisitScore	0x2572b0	4	ubiU32 : score de la revisite
+M2D_g_ulInitRevisitScore	0x2572b4	4	ubiU32 : score de la revisite au début de l'environnement (supposé)
+M2D_g_lCurrentEnvNumber	0x1247c	4	ubiS32 : environnement courant
+M2D_g_lMaxEnvNumber	0x12480	4	ubiS32 : plus grand environnement atteint
+M2D_g_lLastEnvNumber	0x12484	4	ubiS32 : dernier environnement entré
+M2D_g_ulCurrentEnvScore	0x257298	4	ubiU32 : score de l'environnement courant à son entrée (supposé)
+M2D_g_ucNbCineOpen	0x26fde4	1	ubiU8 : nombre de cinématiques débloquées
+M2D_g_ucNbBonusOpen	0x26fde5	1	ubiU8 : nombre de bonus débloqués
+M2D_g_ulEndOfGame	0x257290	4	ubiU32 : fin du jeu atteinte
+A3D_g_p_stGeneral	0x20f3b0	4	tdstA3dGeneral* : table des animations chargées (60 octets par entrée)
+A3D_g_a_stTransitions	0x20f178	512	tdstA3dTransition[32] : animations intermédiaires
+A3D_g_ulUsedTransitions	0x20f378	4	ubiU32 : entrées utilisées de A3D_g_a_stTransitions (un bit chacune)
+A3D_g_p_stFrames	0x20f39c	4	tdstA3dFrame* : trames (14 octets)
+A3D_g_p_stHierarchies	0x20f3a4	4	tdstA3dHierarchy* : couples père-fils
+A3D_g_p_stQuaternions	0x20f3a8	4	tdstA3dQuaternion* : quaternions compressés
+A3D_g_p_stVectors	0x20f3ac	4	MTH3D_tdstVector* : vecteurs de vitesse
+A3D_g_xQuatZZ	0x451c	4	float : produit intermédiaire de fn_v_QuatToMatrix (zone du TOC)
+A3D_g_xQuatYZ	0x4520	4	float : idem
+A3D_g_xQuatYY	0x4524	4	float : idem
+A3D_g_xQuatXZ	0x4528	4	float : idem
+A3D_g_xQuatXY	0x452c	4	float : idem
+A3D_g_xQuatXX	0x4530	4	float : idem
+A3D_g_xQuatWZ	0x4534	4	float : idem
+A3D_g_xQuatWY	0x4538	4	float : idem
+A3D_g_xQuatWX	0x453c	4	float : idem
+A3D_g_ulPlayanimTempGeo2	0x4540	4	ubiU32 : compteur remis à 0 avec A3D_g_ulNbPlayanimTempGeo (zone du TOC ; rôle inconnu)
+A3D_g_ulNbPlayanimTempGeo	0x4544	4	ubiU32 : nombre d'objets géométriques remplacés pendant une animation (zone du TOC)
+A3D_g_a_stPlayanimTempGeo	0x21adc8	244	tdstPlayanimTempGeo[] : objets géométriques remplacés (244 octets chacun ; taille du tableau inconnue)
+GAM_g_p_stLipChannel	0x456c	4	tdstAChannel* : canal piloté pour la synchronisation labiale (zone du TOC)
+GAM_g_a_stEngineObjectBlockFunctions	0x12b80	264	tdstEngineObjectBlockFunctions[11] : fonctions de gestion des blocs de l'objet moteur (libération à +0x0c)
+GAM_g_stObjectTypes	0x278b90	36	tdstObjectType : listes des types de familles, de modèles et personnels
+GAM_g_hTransitionDynamicWorld	0x278d20	4	HIE_tdstSuperObject* : monde dynamique du niveau de transition (supposé)
+M2D_g_a_hMenuSoundEvents	0x2708f4	44	void*[11] : événements sonores du menu
+M2D_g_ulCurrentGrad	0x2572bc	4	ubiU32 : réglage (ligne de volume) sélectionné
+M2D_g_a_ucGrads	0x12664	8	ubiU8[] : graduations des réglages de volume (0 à 10 ; taille supposée)
+M2D_g_lCurrentPage	0x2572cc	4	ubiS32 : page courante du menu
+M2D_g_a_stPages	0x258c18	2672	tdstMenuPage[] : pages du menu (2672 octets chacune ; nombre inconnu)
+M2D_g_a_stKeyRedef	0x26fe1c	2652	tdstKeyRedef[13] : commandes redéfinissables
+M2D_g_a_hAlbumSnapShots	0x2572d8	8	GLI_tdstMaterial*[2] : textures des photos de l'album
+M2D_g_iAreYouSure	0x12638	4	int : réponse de la boîte de confirmation (0 ou 1)
+M2D_g_xSpriteScale	0x125f8	4	float : échelle des sprites du menu
+GrassFx_g_bEnabled	0x10120	4	ubiS32 : effet d'herbe actif
+GrassFx_g_hList	0x18ae94	4	tdstGrassFxNode* : herbes du niveau
+GrassFx_g_hCurrentGrass	0x18ae80	4	tdstGrassFx* : herbe en cours d'affichage
+GrassFx_g_bInProgress	0x18ae7c	4	ubiU32 : affichage de l'herbe en cours
+GLI_g_d_hVisualMaterials	0x10364	4	void** : matériaux visuels par indice
+GAM_g_uwNoEventSound	0x24c37e	2	ubiU16 : non nul, les événements sonores des animations ne sont pas joués (supposé)
+GAM_g_szWorldFamilyName	code:0x29d268	6	char[] : "World", nom de la famille des acteurs du monde

@@ -1,0 +1,395 @@
+/*
+ * proc_spo.c — procédures de l'IA sur les super-objets (SPO) et leurs liens (SOL) : déplacement, rotation,
+ * et entraînement des objets rangés dans des variables du concepteur (super-objets, points de passage,
+ * graphes, personnages). Aussi : contexte de l'effet sinusoïdal, zone de transparence.
+ */
+#include "ai_fn2.h"
+
+#define AI_C_uwErmProcedureNotFound 39        /* erreur de l'IA : identifiant de procédure inattendu (supposé) */
+
+#define AI_C_eProcSOLFirst 477                /* 477..486 : deux séries de cinq (déplacement du lien) */
+#define AI_C_lSOLNbProcs 10
+#define AI_C_eProcSPOCoordFirst 467           /* 467..476 : position, puis 0 à 4 variables d'objets entraînés */
+#define AI_C_lSPOCoordNbProcs 10
+#define AI_C_eProcSPORotateFirst 494          /* 494..513 : rotation, puis 0 à 4 variables d'objets entraînés */
+#define AI_C_lSPORotateNbProcs 20
+#define AI_C_eProcSPORotateAxisFirst 509      /* 509..513 : axe de rotation en argument */
+#define AI_C_eProcSPORotateAxisLast 513
+#define AI_C_lProcsPerSeries 5                /* rang dans la série : nombre de variables qui suivent */
+#define AI_C_ucMaxLinkedVariables 4
+#define AI_C_eProcSaveSinusContext 547        /* 547 : sauver ; autre : restaurer */
+
+#define AI_C_lMaxTreatedObjects 1000          /* objets déjà traités (tableau de la pile de l'original) */
+
+/* Types des variables du concepteur parcourues (supposés) */
+#define AI_C_ulDsgVarTypePerso 18
+#define AI_C_ulDsgVarTypeWayPoint 19
+#define AI_C_ulDsgVarTypeGraph 20
+#define AI_C_ulDsgVarTypeSuperObject 22
+
+#define AI_C_xDegToRad 0.01745329238474369f
+#define AI_C_xHalf 0.5f
+
+/* Inverse de la racine carrée : estimation (frsqrte) puis deux itérations de Newton, comme l'original.
+ * L'estimation du 7447A n'est pas reproduite : le banc (Unicorn) rend 1 / sqrt exact, arrondi en simple. */
+static MTH_tdxReal fn_xInvSqrt(MTH_tdxReal xSq)
+{
+    MTH_tdxReal xEst = (MTH_tdxReal)(1.0 / sqrt((double)xSq));
+    MTH_tdxReal xT, xHalfEst;
+
+    xT = xSq * xEst;
+    xHalfEst = AI_C_xHalf * xEst;
+    xT = -R3_FMS(xEst, xT, 1.0f);
+    xEst = R3_FMA(xHalfEst, xT, xEst);
+    xT = xSq * xEst;
+    xHalfEst = AI_C_xHalf * xEst;
+    xT = -R3_FMS(xEst, xT, 1.0f);
+    return R3_FMA(xHalfEst, xT, xEst);
+}
+
+/* 0x562a0 — déplace un lien de super-objets : vers la position donnée (477, 482), vers sa position
+ * initiale décalée (478, 483), d'un vecteur (479, 484), vers sa position initiale (480, 485), ou le
+ * réinitialise (481, 486) */
+void fn_v_TranslateSOL_FromWhere(tdstSuperObjectLinks_ *p_stSOL, MTH3D_tdstVector *p_stVector, ubiS32 eProcId)
+{
+    ubiU32 ulCase = (ubiU32)(eProcId - AI_C_eProcSOLFirst);
+    HIE_tdstSuperObject *hSO = AI_fn_p_vReadNow((void *const *)&p_stSOL->hSuperObject);
+    MAT_tdstTransformation *p_stMatrix = AI_fn_p_vReadNow(&hSO->hGlobalMatrix);
+    MTH3D_tdstVector stPos, stDelta;
+
+    AI_fn_vCopyVectorNow(&stPos, AI_M_pstTranslation(p_stMatrix));   /* lue avant le test, comme l'original */
+    if (ulCase >= AI_C_lSOLNbProcs)
+        return;
+    switch (ulCase % AI_C_lProcsPerSeries) {
+    case 0:   /* vers la position donnée */
+        stDelta.xY = p_stVector->xY - stPos.xY;
+        stDelta.xZ = p_stVector->xZ - stPos.xZ;
+        stDelta.xX = p_stVector->xX - stPos.xX;
+        break;
+    case 1:   /* vers la position initiale + vecteur */
+        stDelta.xY = (p_stSOL->stInitialPosition.xY + p_stVector->xY) - stPos.xY;
+        stDelta.xX = (p_stSOL->stInitialPosition.xX + p_stVector->xX) - stPos.xX;
+        stDelta.xZ = (p_stSOL->stInitialPosition.xZ + p_stVector->xZ) - stPos.xZ;
+        break;
+    case 2:   /* déplacement relatif */
+        R3_CopyWord(&stDelta.xX, &p_stVector->xX);
+        R3_CopyWord(&stDelta.xY, &p_stVector->xY);
+        R3_CopyWord(&stDelta.xZ, &p_stVector->xZ);
+        break;
+    case 3:   /* vers la position initiale */
+        stDelta.xX = p_stSOL->stInitialPosition.xX - stPos.xX;
+        stDelta.xY = p_stSOL->stInitialPosition.xY - stPos.xY;
+        stDelta.xZ = p_stSOL->stInitialPosition.xZ - stPos.xZ;
+        break;
+    default:
+        fn_vReinitSOL(p_stSOL);
+        return;
+    }
+    fn_v_TranslateSOL(p_stSOL, &stDelta);
+}
+
+/* 0x560c0 — déplacement d'un lien donné en argument */
+tdstNodeInterpret *fn_p_stSetSOLCoordinates_SOLParam(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    tdstSuperObjectLinks_ *p_stSOL;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    p_stSOL = (tdstSuperObjectLinks_ *)stParam.uParam.lValue;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    if (p_stSOL != NULL)
+        fn_v_TranslateSOL_FromWhere(p_stSOL, &stParam.uParam.stVector, eProcId);
+    return p_stNode;
+}
+
+/* 0x561b0 — déplacement du lien d'un super-objet donné en argument */
+tdstNodeInterpret *fn_p_stSetSOLCoordinates_SPOParam(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hSPO;
+    tdstSuperObjectLinks_ *p_stSOL;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    hSPO = stParam.uParam.hSuperObject;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    p_stSOL = SOL_SearchSOLFromSPO(hSPO);
+    if (p_stSOL != NULL)
+        fn_v_TranslateSOL_FromWhere(p_stSOL, &stParam.uParam.stVector, eProcId);
+    return p_stNode;
+}
+
+/* 0x56d70 — remet la rotation du super-objet à l'identité */
+tdstNodeInterpret *fn_p_stSPORotateToIdentity(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    HIE_tdstSuperObject *hSPO;
+    MTH3D_tdstVector stX = {1.0f, 0.0f, 0.0f}, stY = {0.0f, 1.0f, 0.0f}, stZ = {0.0f, 0.0f, 1.0f};
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    hSPO = stParam.uParam.hSuperObject;
+    if (hSPO != NULL) {
+        MAT_fn_vSetRotationVectors(AI_M_hGlobalMatrix(hSPO), &stX, &stY, &stZ);
+        hSPO->lLastComputeFrame = HIE_g_lGlobalMatrixFrameCounter;
+        HIE_fn_vComputeNewRelativeMatrix(hSPO);
+    }
+    return p_stNode;
+}
+
+/* Objets rangés dans ucNbVariables variables du concepteur (nœuds suivants) : chacun est traité une fois,
+ * tourné (bRotate, p_vMove : transformation) ou déplacé (p_vMove : vecteur). a_pvTreated[0] est le
+ * super-objet qui entraîne les autres. Rend le nœud qui suit les variables. */
+static void fn_vTreatOneSpo(ubiU8 bRotate, HIE_tdstSuperObject *hObject, void *p_vMove)
+{
+    if (bRotate)
+        fn_v_RotateOneSpoLinkedToOneSPO(hObject, (MAT_tdstTransformation *)p_vMove);
+    else
+        fn_v_TranslateOneSpoImmediateTeleportation(hObject, (MTH3D_tdstVector *)p_vMove);
+}
+
+static void fn_vTreatOneWayPoint(ubiU8 bRotate, void *hWayPoint, void *p_vMove)
+{
+    if (bRotate)
+        fn_v_RotateOneWayPointLinkedToOneSPO(hWayPoint, (MAT_tdstTransformation *)p_vMove);
+    else
+        fn_v_TranslateOneWaypointImmediateTeleportation(hWayPoint, (MTH3D_tdstVector *)p_vMove);
+}
+
+static void fn_vTreatOneCharacter(ubiU8 bRotate, HIE_tdstSuperObject *hObject, void *p_vMove)
+{
+    if (bRotate)
+        fn_v_RotateOneCharacterLinkedToOneSPO(hObject, (MAT_tdstTransformation *)p_vMove);
+    else
+        fn_v_TranslateOneCharacterImmediateTeleportation(hObject, (MTH3D_tdstVector *)p_vMove);
+}
+
+static tdstNodeInterpret *fn_p_stTreatObjectsLinkedToSpo(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                                         tdstGetSetParam *p_stParam, HIE_tdstSuperObject *hSPO,
+                                                         ubiU8 ucNbVariables, ubiU8 bRotate, void *p_vMove)
+{
+    void *a_pvTreated[AI_C_lMaxTreatedObjects];
+    ubiS32 lNbTreated = 0;
+    ubiU8 i;
+
+    a_pvTreated[lNbTreated++] = hSPO;
+    for (i = 0; i < ucNbVariables; i++) {
+        ubiS32 lParam = p_stNode->lParam;
+        ubiU8 *p_ucVar;
+        ubiU32 ulType, j;
+        ubiU8 ucNbElements;
+
+        p_stNode++;
+        p_ucVar = (ubiU8 *)AI_fn_p_vGetDsgVarAddress(hSO, lParam);
+        ucNbElements = p_ucVar[4];            /* tableau : type des éléments (+0), nombre (+4) */
+        ulType = *(ubiU32 *)p_ucVar;
+        for (j = 0; j < ucNbElements; j++) {
+            void *p_vObject;
+
+            if ((ubiU8)fn_ucGetDsgVar((ubiU8)lParam, (ubiU8)j, AI_M_hEngineObject(hSO)->h_Brain->p_stMind,
+                                      p_stParam) != 1)
+                continue;
+            switch (ulType) {
+            case AI_C_ulDsgVarTypeSuperObject:
+                p_vObject = (void *)p_stParam->uParam.lValue;
+                if (p_vObject == NULL || fn_b_ObjectAlreadyTreatedWithSPO(lNbTreated, a_pvTreated, p_vObject) != 0)
+                    break;
+                a_pvTreated[lNbTreated++] = p_vObject;
+                fn_vTreatOneSpo(bRotate, p_vObject, p_vMove);
+                break;
+            case AI_C_ulDsgVarTypeWayPoint:
+                p_vObject = (void *)p_stParam->uParam.lValue;
+                if (p_vObject == NULL || fn_b_ObjectAlreadyTreatedWithSPO(lNbTreated, a_pvTreated, p_vObject) != 0)
+                    break;
+                a_pvTreated[lNbTreated++] = p_vObject;
+                fn_vTreatOneWayPoint(bRotate, p_vObject, p_vMove);
+                break;
+            case AI_C_ulDsgVarTypeGraph: {
+                ubiS32 k, lNbWayPoints;
+                ubiS32 lUnused;
+
+                p_vObject = (void *)p_stParam->uParam.lValue;
+                if (p_vObject == NULL || fn_b_ObjectAlreadyTreatedWithSPO(lNbTreated, a_pvTreated, p_vObject) != 0)
+                    break;
+                a_pvTreated[lNbTreated++] = p_vObject;
+                lNbWayPoints = WPG_fn_lNumberOfWaypointOfGraph(p_vObject);
+                for (k = 0; k < lNbWayPoints; k++) {
+                    void *hWayPoint = WPG_fn_hGetWaypointOfGraph(p_vObject, k, &lUnused);
+
+                    if (hWayPoint != NULL)
+                        fn_vTreatOneWayPoint(bRotate, hWayPoint, p_vMove);
+                }
+                break;
+            }
+            case AI_C_ulDsgVarTypePerso:
+                p_vObject = AI_fn_hGetParamSuperObject(p_stParam);
+                if (p_vObject == NULL || fn_b_ObjectAlreadyTreatedWithSPO(lNbTreated, a_pvTreated, p_vObject) != 0)
+                    break;
+                a_pvTreated[lNbTreated++] = p_vObject;
+                fn_vTreatOneCharacter(bRotate, p_vObject, p_vMove);
+                break;
+            }
+        }
+    }
+    return p_stNode;
+}
+
+/* 0x57750 — fait tourner, comme le super-objet hSPO, les objets rangés dans les variables qui suivent : la
+ * rotation p_stRotation (exprimée dans le repère de hSPO) est ramenée dans le repère du monde */
+tdstNodeInterpret *fn_v_RotateObjectsLinkedToSpos(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                                  tdstGetSetParam *p_stParam, MAT_tdstTransformation *p_stRotation,
+                                                  HIE_tdstSuperObject *hSPO, ubiU8 ucNbVariables)
+{
+    MAT_tdstTransformation *p_stSPOMatrix = AI_M_hGlobalMatrix(hSPO);
+    MAT_tdstTransformation stWorldRotation;
+
+    MAT_fn_vNormalize(p_stSPOMatrix);
+    MAT_fn_vInvert(&stWorldRotation, p_stSPOMatrix);
+    MAT_fn_vCompose(&stWorldRotation, p_stRotation, &stWorldRotation);
+    MAT_fn_vCompose(&stWorldRotation, p_stSPOMatrix, &stWorldRotation);
+    MAT_fn_vNormalize(&stWorldRotation);
+    return fn_p_stTreatObjectsLinkedToSpo(hSO, p_stNode, p_stParam, hSPO, ucNbVariables, 1, &stWorldRotation);
+}
+
+/* 0x57aa0 — déplace d'un vecteur (téléportation) les objets rangés dans les variables qui suivent */
+tdstNodeInterpret *fn_v_TranslateObjectsLinkedToSpos(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                                     tdstGetSetParam *p_stParam, MTH3D_tdstVector *p_stMove,
+                                                     HIE_tdstSuperObject *hSPO, ubiU8 ucNbVariables)
+{
+    return fn_p_stTreatObjectsLinkedToSpo(hSO, p_stNode, p_stParam, hSPO, ucNbVariables, 0, p_stMove);
+}
+
+/* 0x56e80 — fait tourner le super-objet d'un angle (en degrés) autour d'un axe fixe ou donné (509..513),
+ * puis entraîne les objets des variables qui suivent (0 à 4 selon le rang dans la série de cinq) */
+tdstNodeInterpret *fn_p_stSPORotate(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hSPO;
+    MAT_tdstTransformation *p_stMatrix;
+    MAT_tdstTransformation stRotation;
+    MTH3D_tdstVector stAxis = {0.0f, 0.0f, 0.0f};
+    MTH_tdxReal xAngle, xSqNorm, xScale;
+    ubiU32 ulCase;
+    ubiU8 ucNbVariables;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    hSPO = stParam.uParam.hSuperObject;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    xAngle = AI_fn_xGetRealParam(&stParam) * AI_C_xDegToRad;
+    HIE_fn_vUpdateGlobalMatrix(hSPO);
+    p_stMatrix = AI_M_hGlobalMatrix(hSPO);
+    if (eProcId >= AI_C_eProcSPORotateAxisFirst && eProcId <= AI_C_eProcSPORotateAxisLast) {
+        /* axe normé (inchangé s'il est déjà unitaire ; nul si sa norme est nulle) */
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        stAxis = stParam.uParam.stVector;
+        xSqNorm = stAxis.xZ * stAxis.xZ + (stAxis.xX * stAxis.xX + stAxis.xY * stAxis.xY);
+        xScale = xSqNorm;
+        if (!(0.0f == xSqNorm) && !(1.0f == xSqNorm))
+            xScale = fn_xInvSqrt(xSqNorm);
+        stAxis.xY = xScale * stAxis.xY;
+        stAxis.xZ = xScale * stAxis.xZ;
+        stAxis.xX = stAxis.xX * xScale;
+    }
+    fn_vComputeRotationMatrix(eProcId, xAngle, &stAxis, &stRotation);
+    MAT_fn_vCompose(p_stMatrix, p_stMatrix, &stRotation);
+    MAT_fn_vNormalize(p_stMatrix);
+    hSPO->lLastComputeFrame = HIE_g_lGlobalMatrixFrameCounter;
+    HIE_fn_vComputeNewRelativeMatrix(hSPO);
+    ulCase = (ubiU32)(eProcId - AI_C_eProcSPORotateFirst);
+    if (ulCase >= AI_C_lSPORotateNbProcs) {
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmProcedureNotFound, NULL);
+        return p_stNode;
+    }
+    ucNbVariables = (ubiU8)(ulCase % AI_C_lProcsPerSeries);
+    if (ucNbVariables == 0)
+        return p_stNode;
+    if (ucNbVariables > AI_C_ucMaxLinkedVariables)
+        ucNbVariables = AI_C_ucMaxLinkedVariables;
+    return fn_v_RotateObjectsLinkedToSpos(hSO, p_stNode, &stParam, &stRotation, hSPO, ucNbVariables);
+}
+
+/* 0x57550 — place le super-objet à la position donnée, puis entraîne les objets des variables qui suivent
+ * (0 à 4 selon le rang dans la série de cinq) */
+tdstNodeInterpret *fn_p_stSetSPOCoordinates(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hSPO;
+    MAT_tdstTransformation *p_stMatrix;
+    MTH3D_tdstVector stOldPos, stMove;
+    ubiU32 ulCase;
+    ubiU8 ucNbVariables;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    hSPO = stParam.uParam.hSuperObject;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    p_stMatrix = AI_M_hGlobalMatrix(hSPO);
+    R3_CopyWord(&stOldPos.xX, &p_stMatrix->stTransformMatrix.stCol_3.xX);
+    R3_CopyWord(&stOldPos.xY, &p_stMatrix->stTransformMatrix.stCol_3.xY);
+    R3_CopyWord(&stOldPos.xZ, &p_stMatrix->stTransformMatrix.stCol_3.xZ);
+    stMove.xX = stParam.uParam.stVector.xX - stOldPos.xX;
+    stMove.xY = stParam.uParam.stVector.xY - stOldPos.xY;
+    stMove.xZ = stParam.uParam.stVector.xZ - stOldPos.xZ;
+    if (p_stMatrix->eType == MAT_C_ucIdentityMatrix)
+        p_stMatrix->eType = MAT_C_ucTranslation;
+    R3_CopyWord(&p_stMatrix->stTransformMatrix.stCol_3.xX, &stParam.uParam.stVector.xX);
+    R3_CopyWord(&p_stMatrix->stTransformMatrix.stCol_3.xY, &stParam.uParam.stVector.xY);
+    R3_CopyWord(&p_stMatrix->stTransformMatrix.stCol_3.xZ, &stParam.uParam.stVector.xZ);
+    p_stMatrix->stTransformMatrix.stCol_3.xW = 1.0f;
+    hSPO->lLastComputeFrame = HIE_g_lGlobalMatrixFrameCounter;
+    HIE_fn_vComputeNewRelativeMatrix(hSPO);
+    GAM_fn_vAddMovedOneToTable(hSPO, &stMove);
+    ulCase = (ubiU32)(eProcId - AI_C_eProcSPOCoordFirst);
+    if (ulCase >= AI_C_lSPOCoordNbProcs) {
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmProcedureNotFound, NULL);
+        return p_stNode;
+    }
+    ucNbVariables = (ubiU8)(ulCase % AI_C_lProcsPerSeries);
+    if (ucNbVariables == 0)
+        return p_stNode;
+    if (ucNbVariables > AI_C_ucMaxLinkedVariables)
+        ucNbVariables = AI_C_ucMaxLinkedVariables;
+    p_stNode = fn_v_TranslateObjectsLinkedToSpos(hSO, p_stNode, &stParam, &stMove, hSPO, ucNbVariables);
+    AI_g_lSPOMoveUnknown = 0;
+    return p_stNode;
+}
+
+/* 0x57da0 — sauve (547) ou restaure le contexte de l'effet sinusoïdal */
+tdstNodeInterpret *fn_p_stSaveSinusEffectContext(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    (void)hSO;
+    if (p_stNode[-1].lParam == AI_C_eProcSaveSinusContext)
+        GLI_vSaveSinusContext();
+    else
+        GLI_vRestoreSinusContext();
+    return p_stNode;
+}
+
+/* 0x57e50 — base de l'effet sinusoïdal des menus (réel) */
+tdstNodeInterpret *fn_p_stBaseFrequenceForMenu(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    GLI_vSetSinEffetBase(stParam.uParam.xValue);
+    return p_stNode;
+}
+
+/* 0x57ef0 — zone de transparence (minimum, maximum) d'un acteur */
+tdstNodeInterpret *fn_p_stSetTransparencyZone(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, p_stNode[-1].lParam);
+    tdstEngineObject_ *p_stObject = hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? AI_M_hEngineObject(hPerso) : NULL;
+    ubiU8 ucMin;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    ucMin = (ubiU8)stParam.uParam.lValue;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    if (p_stObject != NULL && p_stObject->h_StandardGame != NULL) {
+        p_stObject->h_StandardGame->ucTransparencyZoneMin = ucMin;
+        p_stObject->h_StandardGame->ucTransparencyZoneMax = (ubiU8)stParam.uParam.lValue;
+    }
+    return p_stNode;
+}

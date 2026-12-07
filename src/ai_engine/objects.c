@@ -1,0 +1,647 @@
+/*
+ * objects.c — objets moteur : initialisations d'ensemble, désactivation, libération, types d'objets (familles,
+ * types personnels), tables d'objets, états, canaux, mémoire des niveaux.
+ */
+#include "ai_engine.h"
+
+#define C_lNbEngineObjectBlocks 11            /* blocs de tdstEngineObject (h_3dData … h_MSSound) */
+
+/* Valeurs de tdeObjectTreeInit (supposées d'après les appelants) */
+#define C_eObjectInitMapLoaded 1
+#define C_eObjectInitReinit 2
+#define C_eObjectInitPlayerDead 4
+
+#define C_ucMiscFlag_01 0x01                  /* (rôle inconnu) */
+#define C_ucMiscFlag_02 0x02                  /* (rôle inconnu) */
+
+#define C_ulSPOFlagsDesactivated 0x83u        /* drapeaux d'un objet de canal désactivé (supposé) */
+#define C_uwEngineModeNoCamera 2              /* CAM_g_uwEngineMode */
+
+/* Fonctions de gestion d'un bloc de l'objet moteur (24 octets par bloc ; seul p_fnFree est appelé ici) */
+typedef void (*tdfnEngineObjectBlock)(tdstEngineObject *p_stObject);
+typedef void (*tdfnEngineObjectBlockInit)(tdstEngineObject *p_stObject, ubiU32 eObjectInit);
+typedef struct tdstEngineObjectBlockFunctions {
+    void *a_pvUnknown00[3];                   /* +0x00 (allocation… supposé) */
+    tdfnEngineObjectBlock p_fnFree;           /* +0x0c */
+    tdfnEngineObjectBlockInit p_fnInit;       /* +0x10 */
+    tdfnEngineObjectBlockInit p_fnDesinit;    /* +0x14 */
+} tdstEngineObjectBlockFunctions;
+_Static_assert(sizeof(tdstEngineObjectBlockFunctions) == 24, "tdstEngineObjectBlockFunctions");
+
+/* Types d'objets : trois listes (familles, modèles, types personnels) */
+typedef struct tdstObjectTypeElement {
+    struct tdstObjectTypeElement *hNextBrother; /* +0x00 */
+    void *hPrevBrother;                       /* +0x04 */
+    void *hFather;                            /* +0x08 */
+    char *szName;                             /* +0x0c */
+    ubiU8 ucElementPriority;                  /* +0x10 */
+    ubiU8 ucPermanentId;                      /* +0x11 */
+} tdstObjectTypeElement;
+
+typedef struct tdstObjectTypeList {
+    tdstObjectTypeElement *hFirstElement;
+    void *hLastElement;
+    ubiS32 lNumberOfElements;
+} tdstObjectTypeList;
+
+typedef struct tdstObjectType {
+    tdstObjectTypeList stFamilyType;          /* +0x00 */
+    tdstObjectTypeList stModelType;           /* +0x0c */
+    tdstObjectTypeList stPersonalType;        /* +0x18 */
+} tdstObjectType;
+
+/* Élément d'une table d'objets (20 octets, template tdstObjectsTableElement) */
+typedef struct tdstObjectsTableElement {
+    MTH3D_tdstVector *p_stCustomZoom;         /* +0x00 */
+    void *h_Target;                           /* +0x04 */
+    ubiU32 ulChannelNumber;                   /* +0x08 */
+    ubiU16 wTypeOfTarget;                     /* +0x0c */
+    ubiU8 ucPhoneme;                          /* +0x0e */
+    ubiU8 ucIntensity;                        /* +0x0f */
+    ubiU8 ucExpression;                       /* +0x10 */
+    ubiU8 aPad11[3];
+} tdstObjectsTableElement;
+_Static_assert(sizeof(tdstObjectsTableElement) == 20, "tdstObjectsTableElement");
+
+/* Maillon des listes d'états interdits et de transitions d'un état */
+typedef struct tdstStateLink {
+    struct tdstStateLink *hNextBrother;       /* +0x00 */
+    tdstState *h_TargetState;                 /* +0x04 */
+} tdstStateLink;
+
+extern tdstEngineObjectBlockFunctions GAM_g_a_stEngineObjectBlockFunctions[C_lNbEngineObjectBlocks];
+extern tdstObjectType GAM_g_stObjectTypes;
+extern HIE_tdstSuperObject *GAM_g_hDynamicWorld;
+extern HIE_tdstSuperObject *GAM_g_hInactiveDynamicWorld;
+extern HIE_tdstSuperObject *GAM_g_hTransitionDynamicWorld;
+extern ubiS32 SND_g_lObjectTypeVoice;
+extern ubiU16 CAM_g_uwEngineMode;
+
+void HIE_fn_vInitMatrixStack(void);
+void *MOR_fn_hGetMorphedObject(ubiS16 wIndex);
+void CAM_fn_vReInitCameras(void);
+void fn_vInitAllObjectTree(ubiU32 eObjectInit, HIE_tdstSuperObject *hRoot);
+void PLA_fn_vDesInitAllChildOfCharacter(HIE_tdstSuperObject *hSO, tdstEngineObject *p_stObject);
+void SND_fn_vKillObjectSound2(ubiS32 lObject, ubiS32 lType);
+void HMU_fn_vFree(void **p_pvPointer, ubiU8 ucChannel);
+void PLD_fn_vUnLoadTransition(void);
+void PLD_fn_vUnLoadLevel(void);
+void HMU_fn_vSetMemoriesInFixMode(void);
+ubiU8 HMU_fn_ucGetLevelNormalMemoryBlock(void);
+void GLI_TEX_vKillMemoryChannel(ubiU8 ucChannel);
+void SAI_fn_vFreeLevelMemory(void);
+void *DNM_p_stDynamicsCameraMechanics(void *p_stDynamics, HIE_tdstSuperObject *hSO, void *p_stParsingDatas,
+                                      void *p_vParam, MTH_tdxReal xParam);
+void *MEC_p_stDynamicsBaseMechanics(void *p_stDynamics, HIE_tdstSuperObject *hSO, void *p_stParsingDatas,
+                                    void *p_vParam, MTH_tdxReal xParam);
+ubiU8 fn_bObjectTypeAnimationVelocity(ubiS32 lParam1, ubiS32 lParam2, MTH3D_tdstVector *p_stVelocity);
+
+/* ---- Initialisations d'ensemble ---- */
+
+/* 0x1b36d0 */
+void fn_vInitAllObjectsWhenPlayerDead(void)
+{
+    HIE_fn_vInitMatrixStack();
+    fn_vInitAllObjectTree(C_eObjectInitPlayerDead, GAM_g_hDynamicWorld);
+    fn_vInitAllObjectTree(C_eObjectInitPlayerDead, GAM_g_hInactiveDynamicWorld);
+    fn_vInitAlwaysModel(C_eObjectInitPlayerDead);
+}
+
+/* 0x1b3a00 */
+void fn_vForceReinitAllObjects(void)
+{
+    HIE_fn_vInitMatrixStack();
+    fn_vInitAllObjectTree(C_eObjectInitReinit, GAM_g_hDynamicWorld);
+    fn_vInitAllObjectTree(C_eObjectInitReinit, GAM_g_hInactiveDynamicWorld);
+    fn_vInitAlwaysModel(C_eObjectInitReinit);
+    CAM_fn_vReInitCameras();
+}
+
+/* 0x1b3d50 — après le chargement d'une carte : l'arbre initialisé dépend de la mémoire de transition */
+void fn_vInitAllObjectsWhenMapJustLoaded(void)
+{
+    HIE_fn_vInitMatrixStack();
+    if (fn_bLevelHadTransitionMemory())
+        fn_vInitAllObjectTree(C_eObjectInitMapLoaded, GAM_g_hTransitionDynamicWorld);
+    else
+        fn_vInitAllObjectTree(C_eObjectInitMapLoaded, GAM_g_hDynamicWorld);
+    fn_vInitAlwaysModel(C_eObjectInitMapLoaded);
+}
+
+/* ---- Objets moteur ---- */
+
+/* 0x1b3f90 — désactive un personnage : fils désinitialisés, voix coupée ; drapeaux 0x01, 0x02, 0x04 retirés si
+ * seul 0x02 des deux premiers était posé */
+void fn_vDesactiveAnObject(tdstEngineObject *p_stObject)
+{
+    ubiU8 ucFlags;
+
+    PLA_fn_vDesInitAllChildOfCharacter(fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame), p_stObject);
+    SND_fn_vKillObjectSound2((ubiS32)fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame),
+                             SND_g_lObjectTypeVoice);
+    ucFlags = p_stObject->h_StandardGame->ucMiscFlags;
+    if ((ucFlags & C_ucMiscFlag_01) || !(ucFlags & C_ucMiscFlag_02))
+        return;
+    p_stObject->h_StandardGame->ucMiscFlags = ucFlags & (ubiU8)~C_ucMiscFlag_02;
+    p_stObject->h_StandardGame->ucMiscFlags &= (ubiU8)~C_ucMiscFlag_01;
+    p_stObject->h_StandardGame->ucMiscFlags &= (ubiU8)~C_ucMiscFlag_ZdeInClashTest;
+}
+
+/* 0x1b4630 — libère les blocs présents de l'objet moteur (du dernier au premier) ; rend l'objet */
+tdstEngineObject *fn_p_stFreeEngineObject(tdstEngineObject *p_stObject)
+{
+    void **a_hBlocks = (void **)p_stObject;
+    ubiS32 lI;
+
+    for (lI = C_lNbEngineObjectBlocks - 1; lI >= 0; lI--)
+        if (a_hBlocks[lI] != NULL)
+            GAM_g_a_stEngineObjectBlockFunctions[lI].p_fnFree(p_stObject);
+    return p_stObject;
+}
+
+#define C_uwErmErrorNoMandatoryBlock 12        /* objet moteur sans données 3D ou sans jeu standard (supposé) */
+#define C_uwErmErrorNoFamily 71                 /* (supposé) */
+#define C_uwErmErrorKillNoFamily 56             /* (supposé) */
+#define C_lFamilyTypeNone (-1)
+#define C_ucMiscFlag_08 0x08                    /* posé à la première initialisation (rôle inconnu) */
+#define C_ucInitFlagDeadOrTakenKeep 5           /* eInitFlagWhenDeadOrTaken (supposé) */
+#define C_ucInitFlagDeadOrTakenReinit 1         /* eInitFlagWhenDeadOrTaken : réinitialisé à la mort (supposé) */
+
+void fn_vKillAlwaysByPersonalType(ubiS32 lPersonalType);
+
+/* Contrôles communs de l'initialisation et de la désinitialisation d'un objet moteur */
+static void fn_vCheckEngineObjectForInit(tdstEngineObject *p_stObject)
+{
+    if (p_stObject->h_3dData == NULL || p_stObject->h_StandardGame == NULL)
+        fn_vEngineObjectError(C_uwErmErrorNoMandatoryBlock);
+    if (p_stObject->h_StandardGame->otObjectFamilyType == C_lFamilyTypeNone) {
+        Erm_fn_v_UpdateLastError(C_uwErmCallerEngineObject, CAM_g_ucErmModuleId, 0, C_uwErmErrorNoFamily, -1, 0, 0,
+                                 NULL);
+        Erm_fn_ClearLastError(0);
+    }
+}
+
+/* 0x1b44d0 — initialise tous les blocs présents de l'objet moteur */
+void fn_vInitOneObject(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
+{
+    void **a_hBlocks = (void **)p_stObject;
+    ubiU32 ulI;
+
+    fn_vCheckEngineObjectForInit(p_stObject);
+    for (ulI = 0; ulI < C_lNbEngineObjectBlocks; ulI++)
+        if (a_hBlocks[ulI] != NULL)
+            GAM_g_a_stEngineObjectBlockFunctions[ulI].p_fnInit(p_stObject, eObjectInit);
+    if ((ubiS32)eObjectInit == C_eObjectInitMapLoaded)
+        p_stObject->h_StandardGame->ucMiscFlags |= C_ucMiscFlag_08;
+}
+
+/* 0x1b4380 — désinitialise tous les blocs présents de l'objet moteur */
+void fn_vDesinitOneObject(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
+{
+    void **a_hBlocks = (void **)p_stObject;
+    ubiU32 ulI;
+
+    fn_vCheckEngineObjectForInit(p_stObject);
+    for (ulI = 0; ulI < C_lNbEngineObjectBlocks; ulI++)
+        if (a_hBlocks[ulI] != NULL)
+            GAM_g_a_stEngineObjectBlockFunctions[ulI].p_fnDesinit(p_stObject, eObjectInit);
+}
+
+/* 0x1b3e30 — tue un personnage : un objet « always » est détruit ; sinon il est marqué mort (et réinitialisé
+ * s'il doit l'être) */
+void fn_vKillEngineObjectOrAlwaysByPointer(tdstEngineObject *p_stObject)
+{
+    tdstStandardGame *p_stStdGame = p_stObject->h_StandardGame;
+
+    if (p_stStdGame->otObjectFamilyType == C_lFamilyTypeNone) {
+        Erm_fn_v_UpdateLastError(C_uwErmCallerEngineObject, CAM_g_ucErmModuleId, 0, C_uwErmErrorKillNoFamily, -1,
+                                 255, 255, NULL);
+        return;
+    }
+    if (p_stStdGame->otObjectPersonalType >= C_lAlwaysPersonalTypeBase) {
+        fn_vKillAlwaysByPersonalType(p_stStdGame->otObjectPersonalType);
+        return;
+    }
+    PLA_fn_vDesInitAllChildOfCharacter(fn_h_StandardGameGetSuperObject(p_stStdGame), p_stObject);
+    p_stStdGame = p_stObject->h_StandardGame;
+    if (!(p_stStdGame->ucMiscFlags & C_ucMiscFlag_01)) {
+        p_stStdGame->ucMiscFlags |= C_ucMiscFlag_01;
+        p_stStdGame = p_stObject->h_StandardGame;
+        if (p_stStdGame->eInitFlagWhenDeadOrTaken == C_ucInitFlagDeadOrTakenKeep)
+            p_stStdGame->ucMiscFlags &= (ubiU8)~C_ucMiscFlag_02;
+        else
+            p_stStdGame->ucMiscFlags |= C_ucMiscFlag_02;
+        p_stStdGame = p_stObject->h_StandardGame;
+        if (p_stStdGame->eInitFlagWhenDeadOrTaken == C_ucInitFlagDeadOrTakenReinit)
+            fn_vInitOneObject(p_stObject, C_eObjectInitPlayerDead);
+        else
+            p_stStdGame->ucMiscFlags &= (ubiU8)~C_ucMiscFlag_ZdeInClashTest;
+    }
+    SND_fn_vKillObjectSound2((ubiS32)fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame),
+                             SND_g_lObjectTypeVoice);
+}
+
+#define C_uwErmErrorFreeNotActor 57             /* (supposé) */
+
+extern char GAM_g_szWorldFamilyName[];
+ubiS32 fn_otFindFamilyTypeOfFamilyTypeName(char *p_szName);
+
+/* 0x1b4700 — libère les blocs de l'objet moteur d'un acteur (erreur pour un autre super-objet) ; rend le
+ * super-objet */
+HIE_tdstSuperObject *fn_p_stFreeEngineSuperObject(HIE_tdstSuperObject *hSO)
+{
+    tdstEngineObject *p_stObject = M_hEngineObject(hSO);
+    void **a_hBlocks = (void **)p_stObject;
+    ubiS32 lI;
+
+    if (hSO->ulTypeOfLinkedObject != HIE_C_ulActor) {
+        Erm_fn_v_UpdateLastError(C_uwErmCallerEngineObject, CAM_g_ucErmModuleId, 0, C_uwErmErrorFreeNotActor, -1, 255,
+                                 255, NULL);
+        return hSO;
+    }
+    for (lI = C_lNbEngineObjectBlocks - 1; lI >= 0; lI--)
+        if (a_hBlocks[lI] != NULL)
+            GAM_g_a_stEngineObjectBlockFunctions[lI].p_fnFree(p_stObject);
+    return hSO;
+}
+
+/* 0x1b4a90 — retire des listes de leur secteur les acteurs du monde dynamique de la famille « World » */
+void fn_vRemoveWorldSectInfo(void)
+{
+    HIE_tdstSuperObject *hChild = GAM_g_hDynamicWorld->hFirstElement;
+    HIE_tdstSuperObject *hNext = HIE_fn_hForceGetSuperObjectNextBrother(hChild);
+
+    while (hChild != NULL) {
+        if (hChild->ulTypeOfLinkedObject == HIE_C_ulActor) {
+            tdstEngineObject *p_stObject = M_hEngineObject(hChild);
+            ubiS32 lWorldFamily = fn_otFindFamilyTypeOfFamilyTypeName(GAM_g_szWorldFamilyName);
+
+            if (p_stObject->h_StandardGame->otObjectFamilyType == lWorldFamily)
+                fn_vRemoveObjectInSectorList(hChild);
+        }
+        hChild = hNext;
+        hNext = HIE_fn_hForceGetSuperObjectNextBrother(hNext);
+    }
+}
+
+/* 0x1a6310 — rebranche le micro d'un personnage */
+void fn_vPlugMicroOnSO(HIE_tdstSuperObject *hSO)
+{
+    if (hSO->ulTypeOfLinkedObject != HIE_C_ulActor || M_hEngineObject(hSO)->h_Micro == NULL)
+        return;
+    fn_vMicroInit(M_hEngineObject(hSO), C_eObjectInitMapLoaded);
+}
+
+/* 0x1aeb20 — mécaniques appelées par la dynamique : caméra, puis mécanique de base */
+void InitArrayOfDynamicFunction(tdfnDynamicFunction *a_pfnFunctions, void *p_stDynamics)
+{
+    a_pfnFunctions[0] = DNM_p_stDynamicsCameraMechanics;
+    a_pfnFunctions[1] = MEC_p_stDynamicsBaseMechanics;
+}
+
+/* ---- Familles ---- */
+
+/* Maillon d'une liste LST2 (suivant, précédent, ancre : premier, dernier, nombre) */
+typedef struct tdstLst2Node {
+    struct tdstLst2Node *hNextBrother;        /* +0x00 */
+    struct tdstLst2Node *hPrevBrother;        /* +0x04 */
+    struct tdstLst2Anchor *hFather;           /* +0x08 */
+} tdstLst2Node;
+
+typedef struct tdstLst2Anchor {
+    tdstLst2Node *hFirstElement;
+    tdstLst2Node *hLastElement;
+    ubiS32 lNumberOfElements;
+} tdstLst2Anchor;
+
+/* Retire le maillon de sa liste et remet ses liens à zéro */
+static void fn_vLst2Isolate(tdstLst2Node *hNode)
+{
+    if (hNode->hNextBrother != NULL)
+        hNode->hNextBrother->hPrevBrother = hNode->hPrevBrother;
+    if (hNode->hPrevBrother != NULL)
+        hNode->hPrevBrother->hNextBrother = hNode->hNextBrother;
+    if (hNode->hFather != NULL) {
+        hNode->hFather->lNumberOfElements--;
+        if (hNode->hFather->hFirstElement == hNode)
+            hNode->hFather->hFirstElement = hNode->hNextBrother;
+        if (hNode->hFather->hLastElement == hNode)
+            hNode->hFather->hLastElement = hNode->hPrevBrother;
+    }
+    hNode->hNextBrother = NULL;
+    hNode->hPrevBrother = NULL;
+    hNode->hFather = NULL;
+}
+
+/* 0x1abc80 — vide la liste des familles (maillons isolés un à un, sans libération) */
+void fn_vLastDesinitFamilyStructure(void)
+{
+    tdstLst2Node *hNode = (tdstLst2Node *)GAM_g_stEngineStructure.hFirstFamily;
+    tdstLst2Node *hNext = hNode != NULL ? hNode->hNextBrother : NULL;
+
+    while (hNode != NULL) {
+        fn_vLst2Isolate(hNode);
+        hNode = hNext;
+        hNext = hNext != NULL ? hNext->hNextBrother : NULL;
+    }
+}
+
+/* ---- Types d'objets ---- */
+
+/* 0x1b5b70 */
+void fn_vFirstInitObjectTypeStructure(void)
+{
+    GAM_g_stObjectTypes.stFamilyType.hFirstElement = NULL;
+    GAM_g_stObjectTypes.stFamilyType.hLastElement = NULL;
+    GAM_g_stObjectTypes.stFamilyType.lNumberOfElements = 0;
+    GAM_g_stObjectTypes.stModelType.hFirstElement = NULL;
+    GAM_g_stObjectTypes.stModelType.hLastElement = NULL;
+    GAM_g_stObjectTypes.stModelType.lNumberOfElements = 0;
+    GAM_g_stObjectTypes.stPersonalType.hFirstElement = NULL;
+    GAM_g_stObjectTypes.stPersonalType.hLastElement = NULL;
+    GAM_g_stObjectTypes.stPersonalType.lNumberOfElements = 0;
+}
+
+/* Élément d'indice lIndex d'une liste de types (sans contrôle) */
+static tdstObjectTypeElement *fn_hGetObjectTypeElement(tdstObjectTypeElement *hElement, ubiS32 lIndex)
+{
+    ubiU32 ulI;
+
+    for (ulI = 0; ulI < (ubiU32)lIndex; ulI++)
+        hElement = hElement->hNextBrother;
+    return hElement;
+}
+
+/* 0x1b58b0 */
+char *fn_szFindPersonalTypeNameOfPersonalType(ubiS32 lPersonalType)
+{
+    tdstObjectTypeElement *hElement =
+        fn_hGetObjectTypeElement(GAM_g_stObjectTypes.stPersonalType.hFirstElement, lPersonalType);
+
+    if (hElement == NULL)
+        return NULL;
+    return hElement->szName;
+}
+
+/* 0x1b5960 */
+ubiU8 fn_ucFindPersonalIdOfPersonalType(ubiS32 lPersonalType)
+{
+    return fn_hGetObjectTypeElement(GAM_g_stObjectTypes.stPersonalType.hFirstElement, lPersonalType)
+        ->ucPermanentId;
+}
+
+/* 0x1b5ad0 */
+ubiU8 fn_ucFindFamilyIdOfFamilyType(ubiS32 lFamilyType)
+{
+    return fn_hGetObjectTypeElement(GAM_g_stObjectTypes.stFamilyType.hFirstElement, lFamilyType)->ucPermanentId;
+}
+
+/* 0x1b5620 — copie un élément d'une table d'objets dans une autre */
+void fn_vCopyObjectFromObjectTabletoAnother(tdstObjectsTablesList *p_stDst, tdstObjectsTablesList *p_stSrc,
+                                            ubiU16 uwDstIndex, ubiU16 uwSrcIndex)
+{
+    tdstObjectsTableElement *p_stD;
+    tdstObjectsTableElement *p_stS;
+
+    if (p_stDst == NULL || p_stSrc == NULL)
+        return;
+    p_stS = &((tdstObjectsTableElement *)p_stSrc->d_stObjectsTable)[uwSrcIndex];
+    p_stD = &((tdstObjectsTableElement *)p_stDst->d_stObjectsTable)[uwDstIndex];
+    p_stD->p_stCustomZoom = p_stS->p_stCustomZoom;
+    p_stD->h_Target = p_stS->h_Target;
+    p_stD->ulChannelNumber = p_stS->ulChannelNumber;
+    p_stD->wTypeOfTarget = p_stS->wTypeOfTarget;
+    p_stD->ucPhoneme = p_stS->ucPhoneme;
+    p_stD->ucIntensity = p_stS->ucIntensity;
+    p_stD->ucExpression = p_stS->ucExpression;
+}
+
+/* ---- États ---- */
+
+/* 0x1b7ca0 — libère un état temporaire */
+void fn_h_TmpStateFree(tdstState *h_State)
+{
+    HMU_fn_vFree((void **)&h_State, 1);
+}
+
+/* 0x1b7db0 — l'état cible est-il interdit depuis l'état ? */
+ubiU8 fn_hIfExistProhibitedState(tdstState *h_State, tdstState *h_Target)
+{
+    tdstStateLink *hLink = (tdstStateLink *)h_State->hFirstProhibited;
+    ubiS32 lNb = h_State->lNbProhibited;
+    ubiS32 lI;
+
+    for (lI = 0; hLink != NULL && lI < lNb; lI++, hLink = hLink->hNextBrother)
+        if (hLink->h_TargetState == h_Target)
+            return 1;
+    return 0;
+}
+
+/* 0x1b7e50 — transition de l'état vers l'état cible (nulle s'il n'y en a pas) */
+tdstTransition *fn_hIfExistTransitionalWithTargetState(tdstState *h_State, tdstState *h_Target)
+{
+    tdstStateLink *hLink;
+
+    for (hLink = (tdstStateLink *)h_State->hFirstTransition; hLink != NULL; hLink = hLink->hNextBrother)
+        if (hLink->h_TargetState == h_Target)
+            return (tdstTransition *)hLink;
+    return NULL;
+}
+
+/* ---- Canaux ---- */
+
+/* 0x1a8e00 — drapeaux de l'objet d'un canal selon l'activation (hors mode moteur sans caméra) */
+void fn_vUpdateSPOFlagsOfChannelForActivation(HIE_tdstSuperObject *hSO, ubiU8 bActive)
+{
+    if (CAM_g_uwEngineMode == C_uwEngineModeNoCamera || hSO == NULL)
+        return;
+    if (bActive)
+        hSO->ulFlags &= ~C_ulSPOFlagsDesactivated;
+    else
+        hSO->ulFlags |= C_ulSPOFlagsDesactivated;
+}
+
+#define C_uwAllChannels 0xFFFFu
+
+/* 0x1a9010 — pilotage par l'IA d'un canal (ou de tous : 0xFFFF) */
+void fn_vTakeControlOfChannel(tdstEngineObject *p_stObject, ubiU16 uwChannel, ubiU8 bControlled)
+{
+    tdst3dData *p_st3dData = p_stObject->h_3dData;
+    tdstAChannel *a_stChannels = p_st3dData->hArrayOfChannels;
+    ubiU32 ulNb;
+    ubiU32 ulI;
+
+    if (a_stChannels == NULL)
+        return;
+    ulNb = p_st3dData->ulNumberOfChannels;
+    if (uwChannel != C_uwAllChannels) {
+        a_stChannels[uwChannel].bControlled = bControlled;
+        return;
+    }
+    for (ulI = 0; ulI < ulNb; ulI++)
+        a_stChannels[ulI].bControlled = bControlled;
+}
+
+/* Active ou désactive un canal et met à jour les drapeaux de son objet (courant, sinon initial) */
+static void fn_vActivateOneChannel(tdstAChannel *p_stChannel, ubiU8 bActive)
+{
+    p_stChannel->bActive = bActive;
+    fn_vUpdateSPOFlagsOfChannelForActivation(
+        p_stChannel->hSuperObject != NULL ? p_stChannel->hSuperObject : p_stChannel->hSuperObjectInit, bActive);
+}
+
+/* 0x1a8cc0 — active ou désactive un canal du personnage (ou tous : 0xFFFF) */
+void fn_vActivateChannel(HIE_tdstSuperObject *hSO, ubiU16 uwChannel, ubiU8 bActive)
+{
+    tdst3dData *p_st3dData = M_hEngineObject(hSO)->h_3dData;
+    tdstAChannel *a_stChannels = p_st3dData->hArrayOfChannels;
+    ubiU32 ulNb;
+    ubiU32 ulI;
+
+    if (a_stChannels == NULL)
+        return;
+    ulNb = p_st3dData->ulNumberOfChannels;
+    if (uwChannel != C_uwAllChannels) {
+        fn_vActivateOneChannel(&a_stChannels[uwChannel], bActive);
+        return;
+    }
+    for (ulI = 0; ulI < ulNb; ulI++)
+        fn_vActivateOneChannel(&a_stChannels[ulI], bActive);
+}
+
+/* 0x1a9110 — libère la liste (le pointeur de l'appelant n'est pas remis à zéro, comme dans l'original) */
+void fn_vFreeCSOList(tdstAChannel **p_hList)
+{
+    void *p_vList = *p_hList;
+
+    if (p_vList == NULL)
+        return;
+    HMU_fn_vFree(&p_vList, 1);
+}
+
+/* 0x1a9190 — crée la liste de ulNb canaux, initialisés (chaque champ est écrit en relisant *p_hList, comme
+ * l'original) */
+void fn_vInitCSOList(tdstAChannel **p_hList, ubiU32 ulNb)
+{
+    ubiU32 ulI;
+
+    *p_hList = (tdstAChannel *)HMU_fn_p_vMalloc(ulNb * sizeof(tdstAChannel), 1);
+    for (ulI = 0; ulI < ulNb; ulI++) {
+        (*p_hList)[ulI].hSuperObjectInit = NULL;
+        (*p_hList)[ulI].hSuperObject = NULL;
+        (*p_hList)[ulI].hNextActiveChannel = NULL;
+        (*p_hList)[ulI].ulUnknown0c = 0;
+        (*p_hList)[ulI].bActive = 1;
+        (*p_hList)[ulI].bControlled = 0;
+        (*p_hList)[ulI].bLipControlled = 0;
+    }
+}
+
+/* 0x1a85a0 — indice associé au canal uwChannel dans la liste de morphing triée (-1 s'il n'y est pas) */
+ubiS32 fn_hMorphListIndex(tdstMorphList *hList, ubiU16 uwChannel)
+{
+    tdstMorphElement *hElement;
+
+    if (hList == NULL)
+        return -1;
+    for (hElement = hList->hFirstElement; hElement != NULL; hElement = hElement->hNextBrother) {
+        if (hElement->uwChannel == uwChannel)
+            return hElement->wIndex;
+        if (hElement->uwChannel > uwChannel)
+            return -1;
+    }
+    return -1;
+}
+
+/* 0x1a84b0 — objet morphé associé au canal (nul s'il n'y en a pas) */
+void *fn_hGetMorphedObjectInChannel(tdstMorphList *hList, ubiU16 uwChannel)
+{
+    ubiS32 lIndex = fn_hMorphListIndex(hList, uwChannel);
+
+    if ((ubiS16)lIndex == -1)
+        return NULL;
+    return MOR_fn_hGetMorphedObject((ubiS16)lIndex);
+}
+
+/* 0x1a8c00 — crée la liste de morphing si elle n'existe pas */
+void fn_vInitMorphList(tdstMorphList **p_hList)
+{
+    if (*p_hList != NULL)
+        return;
+    *p_hList = (tdstMorphList *)HMU_fn_p_vMalloc(sizeof(tdstMorphList), 1);
+    (*p_hList)->hFirstElement = NULL;
+    (*p_hList)->hLastElement = NULL;
+    (*p_hList)->lNumberOfElements = 0;
+}
+
+/* ---- Vitesse d'animation des types d'objets ---- */
+
+/* 0x1b0850 */
+ubiU8 fn_bObjectTypeAnimationLinkBis(ubiS32 lParam1, ubiS32 lUnused, ubiS32 lParam2)
+{
+    return fn_bObjectTypeAnimationLink(lParam1, lParam2);
+}
+
+/* 0x1b0f00 — composante X de la vitesse d'animation, en 16.16 */
+ubiS32 fn_s32ObjectTypeAnimationVX(ubiS32 lParam)
+{
+    MTH3D_tdstVector stVelocity;
+
+    stVelocity.xX = 0.0f;
+    fn_bObjectTypeAnimationVelocity(lParam, -1, &stVelocity);
+    return R3_FloatToS32(65536.0f * stVelocity.xX);
+}
+
+/* 0x1b0e70 */
+ubiS32 fn_s32ObjectTypeAnimationVY(ubiS32 lParam)
+{
+    MTH3D_tdstVector stVelocity;
+
+    stVelocity.xY = 0.0f;
+    fn_bObjectTypeAnimationVelocity(lParam, -1, &stVelocity);
+    return R3_FloatToS32(65536.0f * stVelocity.xY);
+}
+
+/* 0x1b0de0 */
+ubiS32 fn_s32ObjectTypeAnimationVZ(ubiS32 lParam)
+{
+    MTH3D_tdstVector stVelocity;
+
+    stVelocity.xZ = 0.0f;
+    fn_bObjectTypeAnimationVelocity(lParam, -1, &stVelocity);
+    return R3_FloatToS32(65536.0f * stVelocity.xZ);
+}
+
+/* ---- Mémoire ---- */
+
+/* 0x1bdd60 */
+void fn_vFreeTransitionAllocatedMemory(void)
+{
+    PLD_fn_vUnLoadTransition();
+    fn_vSetLevelHasTransitionMemory(0);
+    HMU_fn_vSetMemoriesInFixMode();
+}
+
+/* 0x1bddd0 */
+void fn_vFreeLevelAllowedMemory(void)
+{
+    GLI_TEX_vKillMemoryChannel(HMU_fn_ucGetLevelNormalMemoryBlock());
+    SAI_fn_vFreeLevelMemory();
+    PLD_fn_vUnLoadLevel();
+    HMU_fn_vSetMemoriesInFixMode();
+}
+
+/* 0x1a8ab0 — libère la liste de morphing et ses éléments */
+void fn_vFreeMorphList(tdstMorphList **p_hList)
+{
+    if (*p_hList == NULL)
+        return;
+    while ((*p_hList)->lNumberOfElements > 0) {
+        void *p_vElement = (*p_hList)->hFirstElement;
+
+        fn_vLst2Isolate((tdstLst2Node *)p_vElement);
+        HMU_fn_vFree(&p_vElement, 1);
+    }
+    HMU_fn_vFree((void **)p_hList, 1);
+    *p_hList = NULL;
+}

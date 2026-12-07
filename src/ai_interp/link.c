@@ -1,0 +1,322 @@
+/*
+ * link.c — liens entre deux persos (« Link », module LNK) appelés par l'IA : affichage, collision du lien droit,
+ * suppression des boucles, changements d'état. Inclut src/lnk/lnk.h (LNK_tdstLinkActor) et non ai_interp.h
+ * (les deux déclarent fn_p_stEvalTree avec des types différents). Globales : src/ai_interp/globals.tsv.
+ */
+#include "../lnk/lnk.h"
+
+/* Point de coupure vu comme trois vecteurs (+0 position, +0x0c vitesse, +0x18 direction ; noms supposés) */
+typedef struct LNK_tdstCutPointView {
+    MTH3D_tdstVector stPosition;           /* +0x00 */
+    MTH3D_tdstVector stSpeed;              /* +0x0c */
+    MTH3D_tdstVector stDirection;          /* +0x18 */
+} LNK_tdstCutPointView;
+#define LNK_M_p_stCut(p_stActor, i) ((LNK_tdstCutPointView *)&(p_stActor)->a_stCutPoints[i])
+
+/* Résultat de fn_stSegmentDistance */
+typedef struct LNK_tdstSegmentDistance {
+    MTH_tdxReal xDistance;                 /* +0x00 */
+    MTH3D_tdstVector stPoint;              /* +0x04 point le plus proche (supposé) */
+} LNK_tdstSegmentDistance;
+
+/* Modes d'affichage (LinkDisplayMode) */
+#define LNK_C_eDisplayFirstSegment 0
+#define LNK_C_eDisplayAllFirst 1
+#define LNK_C_eDisplayAllLast 3
+
+/* États (lState) */
+#define LNK_C_lStateInit 0
+#define LNK_C_lStateLaunch 1
+#define LNK_C_lStateWait 2
+#define LNK_C_lStateReverse 3
+#define LNK_C_lStateKill 4
+
+#define LNK_C_ulParticleType 45
+#define LNK_C_xParticleSize 4.0f
+#define LNK_C_ulNetEventKill 106
+#define LNK_C_xSpeedBlend 0.5f
+#define LNK_C_xSpeedToDirection 0.3f
+
+extern ubiS32 LNK_g_a_lInitParams[];
+extern MTH3D_tdstVector LNK_g_stDefaultCutPoint;
+extern LNK_tdstEngineStructure LNK_g_stEngineStructure;
+extern MTH3D_tdstVector LNK_g_stLoopDirA;
+extern MTH3D_tdstVector LNK_g_stLoopDirB;
+/* Lancer de rayon (voir perso.c) */
+extern MTH3D_tdstVector AI_g_stCollideRayOrigin;
+extern MTH3D_tdstVector AI_g_stCollideRayDirection;
+extern ubiU32 AI_g_ulCollideRayFlags;
+extern ubiU32 AI_g_ulCollideRayTime;
+extern ubiU32 AI_g_ulCollideRayResultB;
+extern MTH3D_tdstVector AI_g_stCollideRayNormal;
+
+void fn_DisplayLinkSegment(LNK_tdstLinkActor *p_stActor, ubiU16 uwFrom, ubiU16 uwTo);
+void fn_vComputeCollideResult(HIE_tdstSuperObject *hSO);
+void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, void *p_vData,
+                      MTH_tdxReal xSize);
+void fn_NetSendEvent(LNK_tdstLinkActor *p_stActor, ubiU32 eEvent, ubiU8 ucParam, MTH3D_tdstVector *p_stPos,
+                     MTH_tdxReal xValue);
+LNK_tdstSegmentDistance *fn_stSegmentDistance(LNK_tdstLinkActor *p_stActor, ubiU16 uwSegA, ubiU16 uwSegB);
+void fn_DeleteCutPoint(LNK_tdstLinkActor *p_stActor, ubiU8 ucFrom, ubiU8 ucTo);
+
+static void fn_vCopyVector(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc)
+{
+    R3_CopyWord(&p_stDst->xX, &p_stSrc->xX);
+    R3_CopyWord(&p_stDst->xY, &p_stSrc->xY);
+    R3_CopyWord(&p_stDst->xZ, &p_stSrc->xZ);
+}
+
+static void fn_vAddLinkParticle(LNK_tdstLinkActor *p_stActor, MTH3D_tdstVector *p_stPos)
+{
+    AGO_vAddParticle(LNK_C_ulParticleType, p_stPos, p_stPos, (void *)LNK_g_a_lInitParams[p_stActor->ucFlag1d],
+                     LNK_C_xParticleSize);
+}
+
+/* 0x8f400 — affiche le lien : premier segment seulement (mode 0) ou tous les segments (modes 1 à 3) */
+void fn_DisplayLink(LNK_tdstLinkActor *p_stActor, ubiU32 eMode)
+{
+    ubiS32 lLast = p_stActor->ucNbCutPoints - 1;
+    ubiU16 i;
+
+    if ((ubiS32)eMode == LNK_C_eDisplayFirstSegment) {
+        fn_DisplayLinkSegment(p_stActor, 0, 2);
+    } else if ((ubiS32)eMode >= LNK_C_eDisplayAllFirst && (ubiS32)eMode <= LNK_C_eDisplayAllLast) {
+        for (i = 0; i < lLast; i++)
+            fn_DisplayLinkSegment(p_stActor, (ubiU8)i, (ubiU8)(i + 1));
+    }
+}
+
+/* 0x92130 — entrée dans l'état courant du lien */
+void fn_StateConstructor(LNK_tdstLinkActor *p_stActor)
+{
+    ubiU8 i, ucHalf;
+
+    switch (p_stActor->lState) {
+    case LNK_C_lStateInit:
+        p_stActor->ulTime14a0 = LNK_g_stEngineStructure.ulCurrentTime;
+        p_stActor->ulTime149c = LNK_g_stEngineStructure.ulCurrentTime;
+        fn_vCopyVector(&LNK_M_p_stCut(p_stActor, 2)->stPosition, &LNK_M_p_stCut(p_stActor, 0)->stPosition);
+        break;
+    case LNK_C_lStateLaunch:
+        fn_vCopyVector(&LNK_M_p_stCut(p_stActor, 1)->stPosition, &LNK_M_p_stCut(p_stActor, 2)->stPosition);
+        fn_vAddLinkParticle(p_stActor, &LNK_M_p_stCut(p_stActor, 1)->stPosition);
+        break;
+    case LNK_C_lStateWait:
+        p_stActor->ulTime149c = LNK_g_stEngineStructure.ulCurrentTime;
+        break;
+    case LNK_C_lStateReverse:
+        /* les points de coupure sont pris dans l'ordre inverse */
+        p_stActor->ulTime149c = LNK_g_stEngineStructure.ulCurrentTime;
+        ucHalf = p_stActor->ucNbCutPoints >> 1;
+        for (i = 0; i < ucHalf; i++) {
+            ubiU32 *p_ulA = (ubiU32 *)&LNK_M_p_stCut(p_stActor, i)->stPosition;
+            ubiU32 *p_ulB = (ubiU32 *)&LNK_M_p_stCut(p_stActor, p_stActor->ucNbCutPoints - 1 - i)->stPosition;
+            int k;
+            for (k = 0; k < 3; k++) {
+                ubiU32 ulA = p_ulA[k], ulB = p_ulB[k];
+                p_ulA[k] = ulB;
+                p_ulB[k] = ulA;
+            }
+        }
+        break;
+    case LNK_C_lStateKill:
+        fn_NetSendEvent(p_stActor, LNK_C_ulNetEventKill, 0, &LNK_g_stDefaultCutPoint, 0.0f);
+        p_stActor->ucIndex = 0xff;
+        p_stActor->hPartner = NULL;
+        p_stActor->hPerso = NULL;
+        break;
+    default:
+        break;
+    }
+}
+
+/* 0x91eb0 — rayon du premier point de coupure vers le second : en cas d'obstacle, particule et passage à l'état
+ * « retour » */
+void fn_CheckStraightCollision(LNK_tdstLinkActor *p_stActor)
+{
+    LNK_tdstCutPointView *p_stCut0 = LNK_M_p_stCut(p_stActor, 0), *p_stCut1 = LNK_M_p_stCut(p_stActor, 1);
+    MTH_tdxReal xDY = p_stCut1->stPosition.xY - p_stCut0->stPosition.xY;
+    MTH_tdxReal xDZ = p_stCut1->stPosition.xZ - p_stCut0->stPosition.xZ;
+    MTH_tdxReal xDX = p_stCut1->stPosition.xX - p_stCut0->stPosition.xX;
+    MTH3D_tdstVector *p_stNormal = &AI_g_stCollideRayNormal;
+
+    fn_vCopyVector(&AI_g_stCollideRayOrigin, &p_stCut0->stPosition);
+    AI_g_stCollideRayDirection.xX = xDX;
+    AI_g_stCollideRayDirection.xY = xDY;
+    AI_g_stCollideRayDirection.xZ = xDZ;
+    AI_g_ulCollideRayFlags = 0;
+    AI_g_ulCollideRayTime = LNK_g_stEngineStructure.ulCurrentTime;
+    AI_g_ulCollideRayResultB = 0;
+    fn_vComputeCollideResult(p_stActor->hPerso);
+    if ((R3_FloatBits(p_stNormal->xX) & 0x7fffffffu) == 0 && (R3_FloatBits(p_stNormal->xY) & 0x7fffffffu) == 0
+        && (R3_FloatBits(p_stNormal->xZ) & 0x7fffffffu) == 0)
+        return;
+    fn_vAddLinkParticle(p_stActor, p_stNormal);
+    p_stActor->lState = LNK_C_lStateReverse;
+    fn_StateConstructor(p_stActor);
+}
+
+/* 0x90520 — cherche deux segments non voisins assez proches (boucle du lien) ; s'il y en a, la boucle est
+ * supprimée (points de coupure retirés, vitesses moyennées) ; rend 1 dans ce cas */
+ubiS32 fn_DeleteLoops(LNK_tdstLinkActor *p_stActor)
+{
+    ubiS32 bFound = 0;
+    LNK_tdstSegmentDistance *p_stDistance = NULL;
+    ubiS32 lNbSegments;
+    ubiS16 wA = -1;
+    ubiU16 uwB = 0;
+
+    if (!(p_stActor->ucNbCutPoints > 3))
+        return 0;
+    lNbSegments = p_stActor->ucNbCutPoints - 2;
+    while (bFound == 0 && wA < lNbSegments) {
+        wA++;
+        for (uwB = 0; uwB < lNbSegments; uwB++) {
+            if (wA == uwB || wA == uwB - 1 || wA == uwB + 1)
+                continue;
+            p_stDistance = fn_stSegmentDistance(p_stActor, (ubiU16)wA, uwB);
+            if (p_stDistance->xDistance < 0.0f || !(p_stDistance->xDistance < p_stActor->xValue2c))
+                continue;
+            bFound = 1;
+            break;
+        }
+    }
+    if (bFound == 0)
+        return 0;
+    if (uwB < wA) {
+        ubiU16 uwTmp = (ubiU16)wA;
+        wA = (ubiS16)uwB;
+        uwB = uwTmp;
+    }
+    {
+        LNK_tdstCutPointView *p_stA = LNK_M_p_stCut(p_stActor, wA), *p_stA1 = LNK_M_p_stCut(p_stActor, wA + 1);
+        LNK_tdstCutPointView *p_stB = LNK_M_p_stCut(p_stActor, uwB), *p_stB1 = LNK_M_p_stCut(p_stActor, uwB + 1);
+        MTH_tdxReal xX, xY, xZ;
+
+        xY = p_stA1->stPosition.xY - p_stA->stPosition.xY;
+        xZ = p_stA1->stPosition.xZ - p_stA->stPosition.xZ;
+        xX = p_stA1->stPosition.xX - p_stA->stPosition.xX;
+        LNK_g_stLoopDirA.xY = xY;
+        LNK_g_stLoopDirA.xZ = xZ;
+        LNK_g_stLoopDirA.xX = xX;
+        xY = p_stB->stPosition.xY - p_stB1->stPosition.xY;
+        xZ = p_stB->stPosition.xZ - p_stB1->stPosition.xZ;
+        xX = p_stB->stPosition.xX - p_stB1->stPosition.xX;
+        LNK_g_stLoopDirB.xY = xY;
+        LNK_g_stLoopDirB.xZ = xZ;
+        LNK_g_stLoopDirB.xX = xX;
+        fn_vCopyVector(&p_stA1->stPosition, &p_stDistance->stPoint);
+        xX = LNK_C_xSpeedBlend * (p_stA1->stDirection.xX + p_stB->stDirection.xX);
+        xY = LNK_C_xSpeedBlend * (p_stA1->stDirection.xY + p_stB->stDirection.xY);
+        xZ = LNK_C_xSpeedBlend * (p_stA1->stDirection.xZ + p_stB->stDirection.xZ);
+        p_stA1->stDirection.xX = xX;
+        p_stA1->stDirection.xY = xY;
+        p_stA1->stDirection.xZ = xZ;
+        p_stA1->stSpeed.xX = LNK_C_xSpeedToDirection * xX;
+        p_stA1->stSpeed.xY = LNK_C_xSpeedToDirection * xY;
+        p_stA1->stSpeed.xZ = LNK_C_xSpeedToDirection * xZ;
+    }
+    fn_DeleteCutPoint(p_stActor, (ubiU8)(wA + 2), (ubiU8)uwB);
+    fn_vAddLinkParticle(p_stActor, &p_stDistance->stPoint);
+    return bFound;
+}
+
+/* ---- Événements réseau ---- */
+
+#define LNK_C_uwNbNetEvents 1000
+#define LNK_C_ulNetEventEndMark 30000000u    /* temps d'un emplacement libre (marque de fin de file) */
+
+/* Types d'événements (LinkNetEventType) */
+#define LNK_C_eNetEventPartnerAllowed1 100
+#define LNK_C_eNetEventCutDirection 101
+#define LNK_C_eNetEventCutSpeed 102
+#define LNK_C_eNetEventPartnerAllowed2 103
+#define LNK_C_eNetEventCutPosition 104
+#define LNK_C_eNetEventValue 105
+#define LNK_C_eNetEventKill 106
+#define LNK_C_eNetEventFullLink 107
+
+/* Événement réseau (28 octets) */
+typedef struct LNK_tdstNetEvent {
+    ubiU8 ucActorIndex;                    /* +0x00 */
+    ubiU8 aPad01[3];
+    ubiS32 eType;                          /* +0x04 */
+    ubiU32 ulTime;                         /* +0x08 */
+    ubiU8 ucParam;                         /* +0x0c */
+    ubiU8 aPad0d[3];
+    union {
+        MTH_tdxReal xValue;
+        MTH3D_tdstVector stVector;
+    } uData;                               /* +0x10 */
+} LNK_tdstNetEvent;
+_Static_assert(sizeof(LNK_tdstNetEvent) == 28, "LNK_tdstNetEvent");
+
+extern LNK_tdstNetEvent LNK_g_a_stNetEvents[LNK_C_uwNbNetEvents];
+extern ubiU16 LNK_g_uwNetEventIndex;
+extern ubiS32 LNK_g_bNetEventSent;
+extern ubiS32 LNK_g_bNetEventAllowed;
+
+/* Nouvel événement à la position courante de la file ; rend-le (la position n'avance pas) */
+static LNK_tdstNetEvent *fn_p_stNewNetEvent(LNK_tdstLinkActor *p_stActor, ubiS32 eType, ubiU8 ucParam)
+{
+    LNK_tdstNetEvent *p_stEvent = &LNK_g_a_stNetEvents[LNK_g_uwNetEventIndex];
+
+    p_stEvent->ucActorIndex = p_stActor->ucIndex;
+    p_stEvent->eType = eType;
+    p_stEvent->ulTime = (ubiU32)p_stActor->lValue1498;
+    p_stEvent->ucParam = ucParam;
+    return p_stEvent;
+}
+
+static void fn_vNextNetEvent(void)
+{
+    LNK_g_uwNetEventIndex = (ubiU16)((LNK_g_uwNetEventIndex + 1) % LNK_C_uwNbNetEvents);
+}
+
+/* 0x8f6b0 — met un événement dans la file réseau (si le lien n'a pas de partenaire local) ; l'événement « lien
+ * complet » envoie aussi tous les points de coupure intermédiaires (position, direction, vitesse) */
+void fn_NetSendEvent(LNK_tdstLinkActor *p_stActor, ubiU32 eEvent, ubiU8 ucParam, MTH3D_tdstVector *p_stPos,
+                     MTH_tdxReal xValue)
+{
+    ubiS32 eType = (ubiS32)eEvent;
+    LNK_tdstNetEvent *p_stEvent;
+    ubiU8 k;
+
+    if (p_stActor->bHasPartner != 0)
+        return;
+    if (LNK_g_bNetEventSent == 0 && LNK_g_bNetEventAllowed == 0 && eType != LNK_C_eNetEventKill
+        && eType != LNK_C_eNetEventPartnerAllowed1 && eType != LNK_C_eNetEventPartnerAllowed2)
+        return;
+    LNK_g_bNetEventSent = 1;
+    if (eType != LNK_C_eNetEventFullLink) {
+        p_stEvent = fn_p_stNewNetEvent(p_stActor, eType, ucParam);
+        if (eType == LNK_C_eNetEventValue) {
+            p_stEvent->uData.xValue = xValue;
+        } else {
+            R3_CopyWord(&p_stEvent->uData.stVector.xX, &p_stPos->xX);
+            R3_CopyWord(&p_stEvent->uData.stVector.xY, &p_stPos->xY);
+            R3_CopyWord(&p_stEvent->uData.stVector.xZ, &p_stPos->xZ);
+        }
+        fn_vNextNetEvent();
+        LNK_g_a_stNetEvents[LNK_g_uwNetEventIndex].ulTime = LNK_C_ulNetEventEndMark;
+        return;
+    }
+
+    p_stEvent = fn_p_stNewNetEvent(p_stActor, LNK_C_eNetEventFullLink, p_stActor->ucNbCutPoints);
+    R3_CopyWord(&p_stEvent->uData.xValue, &p_stActor->xStraightValue);
+    fn_vNextNetEvent();
+    for (k = 1; (ubiS32)k < p_stActor->ucNbCutPoints - 1; k++) {
+        LNK_tdstCutPointView *p_stCut = LNK_M_p_stCut(p_stActor, k);
+
+        p_stEvent = fn_p_stNewNetEvent(p_stActor, LNK_C_eNetEventCutPosition, k);
+        fn_vCopyVector(&p_stEvent->uData.stVector, &p_stCut->stPosition);
+        fn_vNextNetEvent();
+        p_stEvent = fn_p_stNewNetEvent(p_stActor, LNK_C_eNetEventCutDirection, k);
+        fn_vCopyVector(&p_stEvent->uData.stVector, &p_stCut->stDirection);
+        fn_vNextNetEvent();
+        p_stEvent = fn_p_stNewNetEvent(p_stActor, LNK_C_eNetEventCutSpeed, k);
+        fn_vCopyVector(&p_stEvent->uData.stVector, &p_stCut->stSpeed);
+        fn_vNextNetEvent();
+    }
+    LNK_g_a_stNetEvents[LNK_g_uwNetEventIndex].ulTime = LNK_C_ulNetEventEndMark;
+}

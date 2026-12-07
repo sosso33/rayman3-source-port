@@ -1,0 +1,71 @@
+/*
+ * mots_cles.c — mots-clés de boucle de l'IA : « boucle n fois » (89) … « fin de boucle » (90), « sortir ».
+ * Les boucles en cours sont empilées dans trois tables indexées par AI_g_lLoopDepth : nœud du mot-clé,
+ * premier nœud du corps, nombre de tours.
+ */
+#include "ai_fn2.h"
+
+#define AI_C_lKeyWordLoop 89                  /* début de boucle */
+#define AI_C_lKeyWordEndLoop 90               /* fin de boucle */
+
+/* 0x52040 — rend le nœud qui suit la fin de la boucle commencée au mot-clé p_stLoop ; la distance est
+ * mémorisée dans le nœud du mot-clé (+4) au premier passage */
+tdstNodeInterpret *fn_p_stSkipLoop(tdstNodeInterpret *p_stLoop)
+{
+    tdstNodeInterpret *p_stNode = p_stLoop;
+    ubiS32 lNested = 0;
+
+    if (AI_M_pstNodeView(p_stLoop)->uwSkip != 0)
+        return p_stLoop + AI_M_pstNodeView(p_stLoop)->uwSkip;
+    while (p_stNode->ucType != AI_C_ucNodeTypeEndOfTree) {
+        if (p_stNode->ucType == AI_C_ucNodeTypeKeyWord) {
+            if (p_stNode->lParam == AI_C_lKeyWordLoop) {
+                lNested++;
+            } else if (p_stNode->lParam == AI_C_lKeyWordEndLoop) {
+                if (--lNested <= 0) {
+                    p_stNode++;
+                    break;
+                }
+            }
+        }
+        p_stNode++;
+    }
+    AI_M_pstNodeView(p_stLoop)->uwSkip = (ubiU16)(p_stNode - p_stLoop);
+    return p_stNode;
+}
+
+/* 0x51dd0 — sort de n + 1 boucles (n borné au nombre de boucles en cours moins un) */
+tdstNodeInterpret *fn_p_stBreakKeyword(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 lDepth, lNbLevels;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    lDepth = AI_g_lLoopDepth;
+    lNbLevels = stParam.uParam.lValue;
+    if (lDepth < 1)
+        return p_stNode;
+    if (lNbLevels > lDepth - 1)
+        lNbLevels = lDepth - 1;
+    p_stNode = fn_p_stSkipLoop(AI_g_a_p_stLoopStart[lDepth - lNbLevels - 1]);
+    AI_g_lLoopDepth -= lNbLevels + 1;
+    return p_stNode;
+}
+
+/* 0x51f60 — début de boucle : le nombre de tours est évalué ; zéro tour : saut après la fin de boucle */
+tdstNodeInterpret *fn_p_stLoopKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    tdstNodeInterpret *p_stKeyWord = p_stNode - 1;
+    ubiS32 lDepth;
+
+    AI_g_a_p_stLoopStart[AI_g_lLoopDepth] = p_stKeyWord;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    lDepth = AI_g_lLoopDepth;
+    AI_g_a_lLoopCount[lDepth] = stParam.uParam.lValue;
+    if (stParam.uParam.lValue == 0)
+        return fn_p_stSkipLoop(p_stKeyWord);
+    AI_g_lLoopDepth = lDepth + 1;
+    AI_g_a_p_stLoopBody[lDepth] = p_stNode;
+    return p_stNode;
+}

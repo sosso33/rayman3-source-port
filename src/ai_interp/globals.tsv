@@ -1,0 +1,49 @@
+# Globales du module ai_interp (même format que src/platform/r3_globals.tsv)
+AI_g_bActionFromTable	0x16fc0c	1	ubiU8 : l'action en cours vient de la table d'actions (supposé ; recopié de l'entrée +0x66)
+AI_g_ucActionResultFlags	0x16fc0d	1	ubiU8 : drapeaux de résultat de l'entrée de la table d'actions (+0x67 ; 0x20 = déjà repris)
+AI_g_p_stCurrentSubRoutineNode	0x16fce4	4	tdstNodeInterpret* : nœud du sous-programme (macro) en cours
+AI_g_ucSubRoutineDepth	0x16fce8	1	ubiU8 : profondeur d'appel des sous-programmes
+AI_g_bScheduleRunning	0x16fce9	1	ubiU8 : évaluation de l'emploi du temps en cours (le nœud courant y est mémorisé ; supposé)
+AI_g_ucCurrentRule	0x16fceb	1	ubiU8 : numéro de la règle en cours d'évaluation
+AI_g_p_stCurrentIntelligence	0x16fcec	4	tdstIntelligence* : intelligence en cours d'évaluation
+AI_g_a_hPersoBuffer	0x16fd08	1024	HIE_tdstSuperObject*[] : tampon des persos trouvés dans les zones de contact (taille supposée)
+AI_g_ucErmModuleId	0x133c8	1	ubiU8 : identifiant de module de l'IA auprès du gestionnaire d'erreurs Erm
+AI_g_xGlobalAccelerationFactor	0x11df4	4	MTH_tdxReal : facteur global d'accélération des animations (au moins 0,1)
+AI_g_xDistanceWaypointMax	0x16fbec	4	MTH_tdxReal : distance maximale aux points de passage (supposé)
+AI_g_xDistanceWaypointMin	0x16fbf0	4	MTH_tdxReal : distance minimale aux points de passage (supposé)
+DPT_g_a_cDataPaths	0x1861d8	9216	char[] : chemins de données (jeu +0, DLL du moteur +1024, niveaux +4096, vignettes +8192 ; taille supposée)
+Erm_g_hWndHdl4Request	0x189a70	4	HWND : fenêtre des messages d'erreur (Erm)
+Erm_g_p_fnCallBackForExit	0x189a8c	4	void (*)(void) : appelée avant de quitter sur une erreur (Erm)
+Erm_g_a_stLastError	0x275038	24	Erm_tdstLastError[3] : dernières erreurs (numéro +0, module +2, canal +4)
+Erm_g_ucNbModules	0x278d4c	1	ubiU8 : nombre de modules inscrits auprès d'Erm (identifiant du prochain)
+Mmg_g_bAllocationErrorEnabled	0x10e9d	1	ubiU8 : erreurs d'allocation signalées (Mmg)
+Mmg_g_p_stCurrentModeInfo	0x274b38	4	Mmg_tdstModeInfo* : modes d'allocation (8 octets par mode ; +1 : bloc, 255 = dynamique)
+Mmg_g_a_ucNbBlocksOfModule	0x274b3c	256	ubiU8[256] : nombre de blocs de chaque module (Mmg)
+Mmg_g_ucLastBlock	0x44d1	1	ubiU8 : bloc du dernier Mmg_fn_vWhereIs réussi (zone du TOC)
+Mmg_g_ucLastModule	0x44d2	1	ubiU8 : module du dernier Mmg_fn_vWhereIs réussi (zone du TOC)
+EngMain_g_stMainInfo	0x20a9b8	1344	EngMain_tdstMainInfo : informations de l'application (instance +0x420, fenêtre +0x424, fil principal +0x428, périphérique GLD +0x434, ligne de commande +0x440 ; taille supposée)
+TXT_g_ucFontLoaded	0x206bb8	1	ubiU8 : remis à 0 par fn_vInitFont (rôle supposé)
+TXT_g_ucFontState	0x1fb0c0	1	ubiU8 : remis à 0 par fn_vInitFont (rôle supposé)
+AI_g_bMetaActionRunning	0x16fcea	1	ubiU8 : une méta-action a été évaluée pendant l'image (supposé)
+AI_g_stCollideRayOrigin	0x16ba9c	12	MTH3D_tdstVector : origine du rayon de fn_CollisionRayCast (lue par fn_vComputeCollideResult)
+AI_g_stCollideRayDirection	0x16ba90	12	MTH3D_tdstVector : direction du rayon de fn_CollisionRayCast
+AI_g_ulCollideRayFlags	0xcaa8	4	ubiU32 : drapeaux du rayon de fn_CollisionRayCast (zone du TOC)
+AI_g_ulCollideRayTime	0x16ba6c	4	ubiU32 : heure du lancer de rayon (temps courant du moteur)
+AI_g_ulCollideRayResultA	0x16ba70	4	ubiU32 : remis à 0 avant le lancer de rayon (résultat supposé)
+AI_g_ulCollideRayResultB	0x16ba74	4	ubiU32 : remis à 0 avant le lancer de rayon (résultat supposé)
+CSH_g_p_stCurrentCineInfo	0x1701b4	4	tdstCineinfo* : informations de la caméra shooter en cours
+CSH_g_stParams	0x1701dc	96	CSH_tdstParams : paramètres communs des caméras shooter (24 réels)
+CSH_g_lGCubeVersion	0x1701d8	4	ubiS32 : version GameCube (procédure SetGCubeVersion)
+CSH_g_a_stShooter	0x170250	2736	CAM_Shooter[] : caméras shooter, par type de fenêtre de rendu (684 octets chacune ; 4 supposées)
+CSH_g_a_xSquareDistances	0xf838	16	MTH_tdxReal[4] : distances au carré (160000, 90000, 50000, 30000 ; zone du TOC ; rôle supposé)
+CSH_g_xGCubeDistance	0xf848	4	MTH_tdxReal : distance (500 en version GameCube, 2000 sinon ; zone du TOC)
+CSH_g_stObstacleNormal	0x16ba78	12	MTH3D_tdstVector : normale du dernier obstacle de la caméra (supposé)
+AI_g_stEngineStructure	0x275558	6972	AI_tdstEngineStructure (src/ai_interp) : vue partielle de g_stEngineStructure (alias de GAM_g_stEngineStructure ; nom distinct pour un type distinct)
+AI_g_stCollideRayNormal	0x16ba84	12	MTH3D_tdstVector : normale du point de collision trouvé par fn_vComputeCollideResult (nulle : pas de collision ; supposé)
+LNK_g_stLoopDirA	0x171dd8	12	MTH3D_tdstVector : direction du premier segment de la boucle supprimée (fn_DeleteLoops)
+LNK_g_stLoopDirB	0x171dcc	12	MTH3D_tdstVector : direction (inversée) du second segment de la boucle supprimée
+LNK_g_a_stNetEvents	0x171e10	28000	LNK_tdstNetEvent[1000] : file circulaire des événements réseau des liens
+LNK_g_uwNetEventIndex	0x171e08	2	ubiU16 : position courante dans LNK_g_a_stNetEvents
+LNK_g_bNetEventSent	0x171dfc	4	ubiS32 : un événement réseau a été mis en file (supposé)
+LNK_g_bNetEventAllowed	0x171df8	4	ubiS32 : envoi des événements réseau autorisé (supposé)
+CSH_g_stUpAxis	0xf618	12	MTH3D_tdstVector : axe vertical (0, 0, 1) des caméras shooter (zone du TOC)

@@ -1,0 +1,145 @@
+/*
+ * r3score.c — scores des environnements de Rayman 3 (nombre de cages, score de chaque environnement ; l'entrée 0
+ * reçoit le total des entrées 1 à 9), mode revisite, environnement courant, compteurs du menu.
+ */
+#include "ai_engine.h"
+
+#define C_ulR3NbEnvironments 10
+
+typedef struct tdstR3EnvScore {
+    ubiU32 ulNbCage;                          /* +0x00 */
+    ubiU32 ulScore;                           /* +0x04 (entrée 0 : total des autres) */
+} tdstR3EnvScore;
+
+extern tdstR3EnvScore M2D_g_a_stEnvScore[C_ulR3NbEnvironments];
+extern ubiU32 M2D_g_ulTotalScore;
+extern ubiU32 M2D_g_ulInitTotalScore;
+extern ubiU32 M2D_g_ulRevisitScore;
+extern ubiU32 M2D_g_ulInitRevisitScore;
+extern ubiS32 M2D_g_bInRevisitMode;
+extern ubiS32 M2D_g_lCurrentEnvNumber;
+extern ubiS32 M2D_g_lMaxEnvNumber;
+extern ubiS32 M2D_g_lLastEnvNumber;
+extern ubiU32 M2D_g_ulCurrentEnvScore;
+extern ubiU8 M2D_g_ucNbCineOpen;
+extern ubiU8 M2D_g_ucNbBonusOpen;
+extern ubiU32 M2D_g_ulEndOfGame;
+
+/* Recalcule le total (entrée 0) et le range aussi dans M2D_g_ulTotalScore ; rend le total */
+static ubiU32 fn_ulR3ComputeTotalScore(void)
+{
+    ubiU32 ulEnv;
+
+    M2D_g_a_stEnvScore[0].ulScore = 0;
+    for (ulEnv = 1; ulEnv < C_ulR3NbEnvironments; ulEnv++)
+        M2D_g_a_stEnvScore[0].ulScore += M2D_g_a_stEnvScore[ulEnv].ulScore;
+    M2D_g_ulTotalScore = M2D_g_a_stEnvScore[0].ulScore;
+    return M2D_g_ulTotalScore;
+}
+
+/* 0x1c3560 — sans contrôle de l'indice */
+ubiU32 fn_ulR3GetEnvNbCage(ubiU32 ulEnv)
+{
+    return M2D_g_a_stEnvScore[ulEnv].ulNbCage;
+}
+
+/* 0x1c37f0 */
+void fn_vR3SetEnvNbCage(ubiU32 ulEnv, ubiU32 ulNbCage)
+{
+    if (ulEnv >= C_ulR3NbEnvironments)
+        return;
+    M2D_g_a_stEnvScore[ulEnv].ulNbCage = ulNbCage;
+}
+
+/* 0x1c3720 — score de l'environnement (entrée 0 : total recalculé) */
+ubiU32 fn_ulR3GetEnvScore(ubiU32 ulEnv)
+{
+    fn_ulR3ComputeTotalScore();
+    if (ulEnv >= C_ulR3NbEnvironments)
+        return 0;
+    return M2D_g_a_stEnvScore[ulEnv].ulScore;
+}
+
+/* 0x1c35a0 — en revisite : le total pour l'environnement 0, le score de la revisite sinon */
+ubiU32 fn_ulR3GetEnvScoreWithRevisit(ubiU32 ulEnv)
+{
+    ubiU32 ulTotal = fn_ulR3ComputeTotalScore();
+
+    if (M2D_g_bInRevisitMode != 0)
+        return ulEnv == 0 ? ulTotal : M2D_g_ulRevisitScore;
+    fn_ulR3ComputeTotalScore();
+    if (ulEnv >= C_ulR3NbEnvironments)
+        return 0;
+    return M2D_g_a_stEnvScore[ulEnv].ulScore;
+}
+
+/* 0x1c3840 — range le score d'un environnement (en revisite : score de la revisite, et meilleur score de
+ * l'environnement) ; le total est recalculé */
+void fn_vR3SetEnvScoreWithRevisit(ubiU32 ulEnv, ubiU32 ulScore)
+{
+    if (ulEnv < C_ulR3NbEnvironments) {
+        if (M2D_g_bInRevisitMode != 0) {
+            if (ulEnv == 0)
+                M2D_g_ulTotalScore = ulScore;
+            if (ulEnv != 0)
+                M2D_g_ulRevisitScore = ulScore;
+            if (ulScore > M2D_g_a_stEnvScore[ulEnv].ulScore)
+                M2D_g_a_stEnvScore[ulEnv].ulScore = ulScore;
+        } else {
+            M2D_g_a_stEnvScore[ulEnv].ulScore = ulScore;
+            fn_ulR3ComputeTotalScore();
+        }
+    }
+    fn_ulR3ComputeTotalScore();
+}
+
+/* 0x1c2e00 — change d'environnement courant ; en arrivant dans un nouvel environnement, son score courant est
+ * repris de la table */
+void fn_vR3SetCurrentEnvNumber(ubiS32 lEnv)
+{
+    M2D_g_lCurrentEnvNumber = lEnv;
+    if (lEnv > M2D_g_lMaxEnvNumber)
+        M2D_g_lMaxEnvNumber = lEnv;
+    if (lEnv == M2D_g_lLastEnvNumber)
+        return;
+    M2D_g_lLastEnvNumber = M2D_g_lCurrentEnvNumber;
+    M2D_g_ulCurrentEnvScore = M2D_g_a_stEnvScore[M2D_g_lCurrentEnvNumber].ulScore;
+}
+
+/* 0x1c2f20 — revient aux scores du début de l'environnement : score courant remis dans la table, environnement
+ * courant ramené au dernier environnement entré */
+void fn_vR3ReInitScore(void)
+{
+    ubiU32 ulEnv;
+    ubiU32 ulCurrentScore;
+
+    if (M2D_g_bInRevisitMode != 0) {
+        M2D_g_ulRevisitScore = M2D_g_ulInitRevisitScore;
+        M2D_g_ulTotalScore = M2D_g_ulInitTotalScore;
+    }
+    ulEnv = (ubiU32)M2D_g_lCurrentEnvNumber;
+    ulCurrentScore = M2D_g_ulCurrentEnvScore;
+    fn_ulR3ComputeTotalScore();
+    if (ulEnv < C_ulR3NbEnvironments)
+        M2D_g_a_stEnvScore[ulEnv].ulScore = ulCurrentScore;
+    M2D_g_lCurrentEnvNumber = M2D_g_lLastEnvNumber;
+    fn_ulR3ComputeTotalScore();
+}
+
+/* 0x1c2d80 */
+void fn_vR3SetNbCineOpen(ubiU32 ulNb)
+{
+    M2D_g_ucNbCineOpen = (ubiU8)ulNb;
+}
+
+/* 0x1c2dc0 */
+void fn_vR3SetNbBonusOpen(ubiU32 ulNb)
+{
+    M2D_g_ucNbBonusOpen = (ubiU8)ulNb;
+}
+
+/* 0x1c3a70 */
+void fn_vR3SetEndOfGame(ubiU32 ulEndOfGame)
+{
+    M2D_g_ulEndOfGame = ulEndOfGame;
+}

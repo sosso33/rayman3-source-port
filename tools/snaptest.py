@@ -536,9 +536,11 @@ def main():
     for off in sorted(idx):
         by_base.setdefault(dt.base_name(idx[off]), (off, idx[off]))
     funcs = {}
+    files = {}
     for fname, cname, offs in dt.discover():
         for off in offs:
             funcs[off] = cname
+            files[off] = fname
     snaps = {}
     for d in sorted(glob.glob(os.path.join(o.snap, "*_*"))):
         m = re.match(r"([0-9a-f]{8})_(\d+)$", os.path.basename(d))
@@ -557,7 +559,7 @@ def main():
             print(f"SAUTÉ {cname} @ {off:#x} : signature")
             continue
         dt.off_hint[0] = off
-        ret = dt.return_kind(mangled, dt.original_writes_f1(off))
+        ret = dt.return_kind(mangled, dt.original_writes_f1(off), dt.c_declares_void(files[off], cname))
         nwords = sum(1 for k in kinds)
         status, detail, ok_runs = None, None, 0
         for d in snaps[off]:

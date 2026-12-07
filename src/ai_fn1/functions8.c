@@ -1,0 +1,645 @@
+/*
+ * functions8.c — fonctions de l'IA (suite) : visée, produit scalaire, recherche du perso le plus proche, centres
+ * des zones de collision, défilement, capacités, réseaux de points de passage.
+ */
+#include "ai_fn1.h"
+
+#define M_FuncId(p_stNode) ((p_stNode)[-1].lParam)
+#define M_SuperObjectOfPerso(lValue) \
+    fn_h_StandardGameGetSuperObject(((AI_tdstEngineObject *)(lValue))->h_StandardGame)
+#define M_GlobalMatrix(hSO) ((MAT_tdstTransformation *)(hSO)->hGlobalMatrix)
+
+#define AI_C_eGetSetTypeCapability 44        /* supposé */
+#define AI_C_eGetSetTypeGraph 45             /* supposé */
+#define AI_C_xMaxSquareDistance 3.4028220466166163e+38f
+#define AI_C_xDistanceActEpsilon 0.0010000000474974513f
+/* Types d'élément de collision (premier mot court de l'élément) */
+#define AI_C_wCollideElementSpheres 7
+#define AI_C_wCollideElementAlignedBoxes 8
+/* Types de zone (ucZdxType) */
+#define AI_C_ucZdd 0
+#define AI_C_ucZdm 1
+#define AI_C_ucZde 2
+#define AI_C_ucZdr 3
+/* Types de matrice qui portent une échelle : 3, 4, 6, 7, 8 */
+#define AI_C_ulScaledMatrixTypes 0x3Bu
+
+extern MTH_tdxReal AI_g_xDistanceActMax;
+extern MTH_tdxReal AI_g_xDistanceActMin;
+extern HIE_tdstSuperObject *AI_g_hCharacterMaskedForResearch;
+
+static void fn_vSetInteger(tdstGetSetParam *p_stParam, ubiS32 lValue)
+{
+    p_stParam->uParam.lValue = lValue;
+    p_stParam->eType = AI_C_eGetSetTypeBoolean;
+}
+
+static void fn_vSetVectorWords(tdstGetSetParam *p_stParam, MTH3D_tdstVector *p_stVector)
+{
+    R3_CopyWord(&p_stParam->uParam.stVector.xX, &p_stVector->xX);
+    R3_CopyWord(&p_stParam->uParam.stVector.xY, &p_stVector->xY);
+    R3_CopyWord(&p_stParam->uParam.stVector.xZ, &p_stVector->xZ);
+    p_stParam->eType = AI_C_eGetSetTypeVector;
+}
+
+/* Opposé d'un réel par son bit de signe (l'original inverse le bit en mémoire) */
+static void fn_vNegateWord(MTH_tdxReal *p_xDst, const MTH_tdxReal *p_xSrc)
+{
+    ubiU32 ulBits;
+
+    R3_CopyWord(&ulBits, p_xSrc);
+    ulBits ^= 0x80000000u;
+    R3_CopyWord(p_xDst, &ulBits);
+}
+
+/* 0x43c80 — direction de visée du perso : opposé de l'axe J de sa matrice globale */
+tdstNodeInterpret *fn_p_stGetPersoSighting(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                           tdstGetSetParam *p_stParam)
+{
+    HIE_tdstSuperObject *hPerso;
+
+    fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(M_FuncId(p_stNode)), hSO, &hPerso);
+    MAT_fn_vGetRotationVectorBaseJ(M_GlobalMatrix(hPerso), &p_stParam->uParam.stVector);
+    fn_vNegateWord(&p_stParam->uParam.stVector.xX, &p_stParam->uParam.stVector.xX);
+    fn_vNegateWord(&p_stParam->uParam.stVector.xY, &p_stParam->uParam.stVector.xY);
+    fn_vNegateWord(&p_stParam->uParam.stVector.xZ, &p_stParam->uParam.stVector.xZ);
+    p_stParam->eType = AI_C_eGetSetTypeVector;
+    return p_stNode;
+}
+
+/* 0x45220 — produit scalaire de deux vecteurs (fusions de l'original : z.z' + (x.x' + y.y')) */
+tdstNodeInterpret *fn_p_stDotProduct(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                     tdstGetSetParam *p_stParam)
+{
+    MTH_tdxReal xAX, xAY, xAZ;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    xAX = p_stParam->uParam.stVector.xX;
+    xAY = p_stParam->uParam.stVector.xY;
+    xAZ = p_stParam->uParam.stVector.xZ;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    p_stParam->uParam.xValue = R3_FMA(xAZ, p_stParam->uParam.stVector.xZ,
+                                      R3_FMA(xAX, p_stParam->uParam.stVector.xX, xAY * p_stParam->uParam.stVector.xY));
+    p_stParam->eType = AI_C_eGetSetTypeReal;
+    return p_stNode;
+}
+
+/* Le carré de distance passe-t-il la borne : au-delà du minimum (ou minimum nul à 0,001 près) */
+static ubiU8 fn_bAboveMin(MTH_tdxReal xSqDistance, MTH_tdxReal xMin)
+{
+    return xSqDistance > xMin || M_Abs(xMin) < AI_C_xDistanceActEpsilon;
+}
+
+/* … en deçà du maximum (ou maximum nul à 0,001 près) */
+static ubiU8 fn_bBelowMax(MTH_tdxReal xSqDistance, MTH_tdxReal xMax)
+{
+    return xSqDistance < xMax || M_Abs(xMax) < AI_C_xDistanceActEpsilon;
+}
+
+/* 0x454a0 — perso du secteur le plus proche de hSO (carré de la distance, comparé aux bornes
+ * AI_g_xDistanceActMin/Max) dont les bits personnalisés (157 : bits 32 à 63) ont un bit commun avec ulMask ;
+ * hSO et le perso masqué pour la recherche sont exclus */
+HIE_tdstSuperObject *fn_hGetNearestActorInSectorWithAnyCustombit(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hSector,
+                                                                ubiU32 ulMask, ubiS32 eFuncId)
+{
+    HIE_tdstSuperObject *hNearest = NULL;
+    HIE_tdstSuperObject *hCharacter;
+    AI_tdstCharacterListNode *p_stNode;
+    AI_tdstStandardGame *p_stStdGame;
+    volatile MTH3D_tdstVector stOrigin;   /* lue avant la boucle, comme l'original (même faute éventuelle) */
+    MTH3D_tdstVector stPosition;
+    MTH_tdxReal xBest = AI_C_xMaxSquareDistance;
+    MTH_tdxReal xDX, xDY, xDZ, xSqDistance;
+    ubiU32 ulBits;
+
+    stOrigin.xX = M_GlobalMatrix(hSO)->stTransformMatrix.stCol_3.xX;
+    stOrigin.xY = M_GlobalMatrix(hSO)->stTransformMatrix.stCol_3.xY;
+    stOrigin.xZ = M_GlobalMatrix(hSO)->stTransformMatrix.stCol_3.xZ;
+    for (p_stNode = ((AI_tdstSector *)hSector->hLinkedObject)->p_stFirstCharacter; p_stNode != NULL;
+         p_stNode = p_stNode->p_stNext) {
+        hCharacter = p_stNode->hCharacter;
+        if (hCharacter == hSO || AI_g_hCharacterMaskedForResearch == hCharacter)
+            continue;
+        p_stStdGame = M_EngineObject(hCharacter)->h_StandardGame;
+        ulBits = eFuncId == 157 ? p_stStdGame->ulAICustomBits : p_stStdGame->ulCustomBits;
+        if ((ulBits & ulMask) == 0)
+            continue;
+        R3_CopyWord(&stPosition.xX, &M_GlobalMatrix(hCharacter)->stTransformMatrix.stCol_3.xX);
+        R3_CopyWord(&stPosition.xY, &M_GlobalMatrix(hCharacter)->stTransformMatrix.stCol_3.xY);
+        R3_CopyWord(&stPosition.xZ, &M_GlobalMatrix(hCharacter)->stTransformMatrix.stCol_3.xZ);
+        xDX = stPosition.xX - stOrigin.xX;
+        xDY = stPosition.xY - stOrigin.xY;
+        xDZ = stPosition.xZ - stOrigin.xZ;
+        xSqDistance = xDZ * xDZ + (xDX * xDX + xDY * xDY);
+        if (!(xSqDistance < xBest))
+            continue;
+        if (!fn_bAboveMin(xSqDistance, AI_g_xDistanceActMin))
+            continue;
+        if (!fn_bBelowMax(xSqDistance, AI_g_xDistanceActMax))
+            continue;
+        xBest = xSqDistance;
+        hNearest = hCharacter;
+    }
+    return hNearest;
+}
+
+/* 0x45320 — perso le plus proche dans le secteur courant du perso, ayant un des bits donnés (156, 157) */
+tdstNodeInterpret *fn_p_stGetNearestActorInCurrentSector(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                                         tdstGetSetParam *p_stParam)
+{
+    ubiS32 eFuncId = M_FuncId(p_stNode);
+    HIE_tdstSuperObject *hPerso;
+    HIE_tdstSuperObject *hNearest;
+    tdstGetSetParam stMask;
+    ubiU32 ulMask;
+
+    fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(eFuncId), hSO, &hPerso);
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stMask);
+    ulMask = stMask.eType == AI_C_eGetSetTypeReal ? (ubiU32)R3_FloatToS32(stMask.uParam.xValue) : (ubiU32)stMask.uParam.lValue;
+    hNearest = fn_hGetNearestActorInSectorWithAnyCustombit(
+        hPerso, fn_h_SectInfoGetCurrentSector(M_EngineObject(hPerso)->h_SectInfo), ulMask, eFuncId);
+    if (hNearest == NULL)
+        p_stParam->uParam.lValue = 0;
+    else
+        p_stParam->uParam.lValue = hNearest->ulTypeOfLinkedObject == HIE_C_ulActor ? (ubiS32)hNearest->hLinkedObject : 0;
+    p_stParam->eType = AI_C_eGetSetTypePerso;
+    return p_stNode;
+}
+
+/* 0x491c0 — centre de la zone de collision (sphère, ou milieu de la première boîte alignée) ; faux pour les
+ * autres types d'élément */
+ubiU8 fn_vGetZoneCenter(void *p_stCollideObject, MTH3D_tdstVector *p_stCenter)
+{
+    ubiS16 wType = ((AI_tdstCollideObject *)p_stCollideObject)->d_xListOfElementsTypes[0];
+    MTH3D_tdstVector stMin, stMax;
+    MTH_tdxReal xRadius;
+    ubiS16 wMin, wMax;
+
+    if (wType == AI_C_wCollideElementAlignedBoxes) {
+        COL_vGetMinMaxPointOfIndexedAlignedBox(p_stCollideObject, 0, 0, &wMin, &wMax);
+        COL_vGetPointOfObject(p_stCollideObject, &stMin, wMin);
+        COL_vGetPointOfObject(p_stCollideObject, &stMax, wMax);
+        p_stCenter->xX = 0.5f * (stMin.xX + stMax.xX);
+        p_stCenter->xY = 0.5f * (stMin.xY + stMax.xY);
+        p_stCenter->xZ = 0.5f * (stMin.xZ + stMax.xZ);
+        return 1;
+    }
+    if (wType == AI_C_wCollideElementSpheres) {
+        COL_fn_vGetInfoFromGeometricSphere(p_stCenter, &xRadius, p_stCollideObject);
+        return 1;
+    }
+    return 0;
+}
+
+/* Zone de collision d'un type donné du jeu de collision d'un objet physique */
+static void *fn_p_stGetPhysicalZone(void *p_stCollSet, ubiU8 ucZdxType)
+{
+    switch (ucZdxType) {
+    case AI_C_ucZde: return PCS_fn_hGetZdeGeoObjOfPhysicalCollSet(p_stCollSet);
+    case AI_C_ucZdd: return PCS_fn_hGetZddGeoObjOfPhysicalCollSet(p_stCollSet);
+    case AI_C_ucZdr: return PCS_fn_hGetZdrGeoObjOfPhysicalCollSet(p_stCollSet);
+    case AI_C_ucZdm: return PCS_fn_hGetZdmGeoObjOfPhysicalCollSet(p_stCollSet);
+    }
+    return NULL;
+}
+
+/* 0x48ef0 — centre de la première zone active du perso (de type ucZdxType, portant le type uwType) : dans le
+ * repère global si ucGlobal, sinon dans le repère du perso (échelle de sa matrice appliquée). À défaut, zones des
+ * objets physiques du perso (visibles), centre ramené dans le repère du perso si !ucGlobal. */
+void fn_vInternGetZDxCenter(HIE_tdstSuperObject *hSO, ubiU16 uwType, ubiU8 ucZdxType, ubiU8 ucGlobal,
+                            MTH3D_tdstVector *p_stCenter)
+{
+    MAT_tdstTransformation stInverse;
+    MAT_tdstTransformation *p_stMatrix;
+    MTH3D_tdstVector stScale;
+    AI_tdstChildObjectNode *p_stChild;
+    HIE_tdstSuperObject *hChild;
+    void *p_stZone;
+    ubiU32 ulMatrixType;
+    ubiS32 lNbZones, i;
+    ubiU8 bFound = 0;
+    ubiU8 bScaled;
+
+    lNbZones = fn_lGetZdxListNumberOfElements(ucZdxType, hSO);
+    for (i = 0; i < lNbZones; i++) {
+        p_stZone = fn_hGetCollideZdxOfTypeAtIndex(ucZdxType, (ubiU16)i, hSO);
+        if (p_stZone == NULL || fn_hIsTypeExistsInGeoObj(p_stZone, uwType) == NULL
+            || fn_hIsThisZoneActive(hSO, ucZdxType, (ubiU8)i) == 0)
+            continue;
+        bFound = fn_vGetZoneCenter(p_stZone, p_stCenter);
+        if (bFound == 0)
+            continue;
+        if (ucGlobal) {
+            MAT_fn_vApplyOnVertex(p_stCenter, M_GlobalMatrix(hSO), p_stCenter);
+        } else {
+            p_stMatrix = M_GlobalMatrix(hSO);
+            ulMatrixType = (ubiU32)(p_stMatrix->eType - 3);
+            bScaled = 0;
+            if (ulMatrixType <= 5 && ((1u << ulMatrixType) & AI_C_ulScaledMatrixTypes))
+                bScaled = 1;
+            if (bScaled) {
+                MAT_fn_vGetScale(p_stMatrix, &stScale);
+                p_stCenter->xX = stScale.xX * p_stCenter->xX;
+                p_stCenter->xY = stScale.xY * p_stCenter->xY;
+                p_stCenter->xZ = stScale.xZ * p_stCenter->xZ;
+            }
+        }
+        break;
+    }
+    if (bFound != 0)
+        return;
+    for (p_stChild = M_EngineObject(hSO)->h_3dData->p_stFirstChildObject; p_stChild != NULL;
+         p_stChild = p_stChild->p_stNext) {
+        hChild = p_stChild->hChild;
+        if (hChild == NULL || (hChild->ulTypeOfLinkedObject & HIE_C_ulPhysicalObjectTypes) == 0
+            || (hChild->ulFlags & HIE_C_Flag_Hidden))
+            continue;
+        p_stZone = fn_p_stGetPhysicalZone(PO_fn_hGetCollideSet(hChild->hLinkedObject), ucZdxType);
+        if (p_stZone == NULL || fn_hIsTypeExistsInGeoObj(p_stZone, uwType) == NULL
+            || fn_vGetZoneCenter(p_stZone, p_stCenter) == 0)
+            continue;
+        MAT_fn_vApplyOnVertex(p_stCenter, M_GlobalMatrix(hChild), p_stCenter);
+        if (!ucGlobal) {
+            MAT_fn_vInvert(&stInverse, M_GlobalMatrix(hSO));
+            MAT_fn_vApplyOnVertex(p_stCenter, &stInverse, p_stCenter);
+        }
+        return;
+    }
+}
+
+/* 0x45690 — centre (repère du perso) d'une zone du perso donné portant le type donné : ZDE (227), ZDM (228),
+ * ZDR (229), ZDD (230) ; vecteur nul à défaut */
+tdstNodeInterpret *fn_p_stGetZDxCenter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                       tdstGetSetParam *p_stParam)
+{
+    ubiS32 eFuncId = M_FuncId(p_stNode);
+    HIE_tdstSuperObject *hPerso;
+    ubiU16 uwType;
+    ubiU8 ucZdxType;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    hPerso = M_SuperObjectOfPerso(p_stParam->uParam.lValue);
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    uwType = (ubiU16)p_stParam->uParam.lValue;
+    p_stParam->uParam.stVector.xX = 0.0f;
+    p_stParam->uParam.stVector.xY = 0.0f;
+    p_stParam->uParam.stVector.xZ = 0.0f;
+    switch (eFuncId) {
+    case 227: ucZdxType = AI_C_ucZde; break;
+    case 228: ucZdxType = AI_C_ucZdm; break;
+    case 229: ucZdxType = AI_C_ucZdr; break;
+    case 230: ucZdxType = AI_C_ucZdd; break;
+    default: ucZdxType = 255; break;
+    }
+    p_stParam->eType = AI_C_eGetSetTypeVector;
+    fn_vInternGetZDxCenter(hPerso, uwType, ucZdxType, 0, &p_stParam->uParam.stVector);
+    return p_stNode;
+}
+
+/* 0x457e0 — facteur de traction du perso (226 ; octet +0x1c de ses données standard) */
+tdstNodeInterpret *fn_p_stTractionFactorFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                                 tdstGetSetParam *p_stParam)
+{
+    ubiS32 eFuncId = M_FuncId(p_stNode);
+    HIE_tdstSuperObject *hPerso;
+    AI_tdstEngineObject *p_stPerso;
+    ubiU8 ucFactor = 0;
+
+    fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(eFuncId), hSO, &hPerso);
+    p_stPerso = hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? M_EngineObject(hPerso) : NULL;
+    if (eFuncId == 226)
+        ucFactor = p_stPerso->h_StandardGame->ucTractionFactor;
+    p_stParam->uParam.lValue = ucFactor;
+    p_stParam->eType = 3;
+    return p_stNode;
+}
+
+/* 0x458f0 — événement généré par la cinématique nommée (239), lu puis remis à zéro */
+tdstNodeInterpret *fn_p_stCINEGetGenerateEvent(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                               tdstGetSetParam *p_stParam)
+{
+    tdstGetSetParam stName;
+    AI_tdstCine *p_stCine;
+    ubiS32 lEvent;
+
+    if (M_FuncId(p_stNode) != 239) {
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErrorUnknownFunctionId, NULL);
+        return p_stNode;
+    }
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stName);
+    p_stCine = (AI_tdstCine *)CINE_fn_pFindCine(fn_szGetStringFromTextOrStringParam(&stName));
+    if (p_stCine != NULL) {
+        lEvent = p_stCine->lGeneratedEvent;
+        p_stCine->lGeneratedEvent = 0;
+    } else {
+        lEvent = 0;
+    }
+    fn_vSetInteger(p_stParam, lEvent);
+    return p_stNode;
+}
+
+/* 0x45a00 — nombre de persos actifs (166) */
+tdstNodeInterpret *fn_p_stGetNbActivePerso(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                           tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    if (M_FuncId(p_stNode) == 166)
+        fn_vSetInteger(p_stParam, GAM_fn_lGetNbPersoActive());
+    else
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErrorUnknownFunctionId, NULL);
+    return p_stNode;
+}
+
+/* 0x45ae0 — repère local du super-objet donné : position (222), -J (223), I (224), K (225) ; vecteur nul sans
+ * super-objet */
+tdstNodeInterpret *fn_p_stGetSPOCoordinates(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                            tdstGetSetParam *p_stParam)
+{
+    ubiS32 eFuncId = M_FuncId(p_stNode);
+    tdstGetSetParam stSPO;
+    HIE_tdstSuperObject *hSPO;
+    MAT_tdstTransformation *p_stMatrix;
+    MTH3D_tdstVector stVector;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stSPO);
+    hSPO = (HIE_tdstSuperObject *)stSPO.uParam.lValue;
+    stVector.xX = 0.0f;
+    stVector.xY = 0.0f;
+    stVector.xZ = 0.0f;
+    if (hSPO != NULL) {
+        /* la matrice n'est lue que pour un identifiant reconnu, comme dans l'original */
+#define M_LocalMatrix() (p_stMatrix = (MAT_tdstTransformation *)hSPO->hLocalMatrix)
+        switch (eFuncId) {
+        case 222:
+            M_LocalMatrix();
+            R3_CopyWord(&stVector.xX, &p_stMatrix->stTransformMatrix.stCol_3.xX);
+            R3_CopyWord(&stVector.xY, &p_stMatrix->stTransformMatrix.stCol_3.xY);
+            R3_CopyWord(&stVector.xZ, &p_stMatrix->stTransformMatrix.stCol_3.xZ);
+            break;
+        case 223:
+            M_LocalMatrix();
+            fn_vNegateWord(&stVector.xX, &p_stMatrix->stTransformMatrix.stCol_1.xX);
+            fn_vNegateWord(&stVector.xY, &p_stMatrix->stTransformMatrix.stCol_1.xY);
+            fn_vNegateWord(&stVector.xZ, &p_stMatrix->stTransformMatrix.stCol_1.xZ);
+            break;
+        case 224:
+            M_LocalMatrix();
+            R3_CopyWord(&stVector.xX, &p_stMatrix->stTransformMatrix.stCol_0.xX);
+            R3_CopyWord(&stVector.xY, &p_stMatrix->stTransformMatrix.stCol_0.xY);
+            R3_CopyWord(&stVector.xZ, &p_stMatrix->stTransformMatrix.stCol_0.xZ);
+            break;
+        case 225:
+            M_LocalMatrix();
+            R3_CopyWord(&stVector.xX, &p_stMatrix->stTransformMatrix.stCol_2.xX);
+            R3_CopyWord(&stVector.xY, &p_stMatrix->stTransformMatrix.stCol_2.xY);
+            R3_CopyWord(&stVector.xZ, &p_stMatrix->stTransformMatrix.stCol_2.xZ);
+            break;
+        default:
+            fn_vOnAIErm_M_UpdateLastError(AI_C_uwErrorUnknownFunctionId, NULL);
+            break;
+        }
+#undef M_LocalMatrix
+    }
+    fn_vSetVectorWords(p_stParam, &stVector);
+    return p_stNode;
+}
+
+/* 0x45ea0 — nombre de trames de l'animation courante du perso (218) */
+tdstNodeInterpret *fn_p_stGetNbFrame(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                     tdstGetSetParam *p_stParam)
+{
+    ubiS32 eFuncId = M_FuncId(p_stNode);
+    HIE_tdstSuperObject *hPerso;
+
+    fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(eFuncId), hSO, &hPerso);
+    if (eFuncId == 218)
+        fn_vSetInteger(p_stParam, PLA_fn_uwGetNbFrameInCurrAnim(hPerso));
+    else
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErrorUnknownFunctionId, NULL);
+    return p_stNode;
+}
+
+/* 0x45fa0 — vitesse de défilement du matériau heurté par soi-même (217), pour les deux valeurs données */
+tdstNodeInterpret *fn_p_stMTGetScrollSpeed(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                           tdstGetSetParam *p_stParam)
+{
+    tdstGetSetParam stParam;
+    MTH3D_tdstVector stSpeed;
+    ubiU32 ulFirst;
+
+    if (M_FuncId(p_stNode) != 217) {
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErrorUnknownFunctionId, NULL);
+        return p_stNode;
+    }
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    ulFirst = stParam.uParam.lValue;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    fn_vGetScrollSpeedMatCollided(hSO, &stSpeed, ulFirst, stParam.uParam.lValue);
+    fn_vSetVectorWords(p_stParam, &stSpeed);
+    return p_stNode;
+}
+
+/* 0x460e0 — vitesse de défilement du matériau heurté par le perso (216) */
+tdstNodeInterpret *fn_p_stGetScrollSpeed(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                         tdstGetSetParam *p_stParam)
+{
+    ubiS32 eFuncId = M_FuncId(p_stNode);
+    HIE_tdstSuperObject *hPerso;
+    tdstGetSetParam stParam;
+    MTH3D_tdstVector stSpeed;
+
+    fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(eFuncId), hSO, &hPerso);
+    if (eFuncId != 216) {
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErrorUnknownFunctionId, NULL);
+        return p_stNode;
+    }
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    fn_vGetScrollSpeedMatCollided(hPerso, &stSpeed, stParam.uParam.lValue, -1);
+    fn_vSetVectorWords(p_stParam, &stSpeed);
+    return p_stNode;
+}
+
+/* 0x46220 — masque de la capacité n (décalage comme slw : 32 à 63 donnent 0) */
+tdstNodeInterpret *fn_p_stCapabilityFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                             tdstGetSetParam *p_stParam)
+{
+    ubiU32 ulShift;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    ulShift = (ubiU8)p_stParam->uParam.lValue & 63;
+    p_stParam->uParam.lValue = ulShift >= 32 ? 0 : 1u << ulShift;
+    p_stParam->eType = AI_C_eGetSetTypeCapability;
+    return p_stNode;
+}
+
+/* 0x462e0 — capacités du perso */
+tdstNodeInterpret *fn_p_stPersoCapabilityFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                                  tdstGetSetParam *p_stParam)
+{
+    HIE_tdstSuperObject *hPerso;
+
+    fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(M_FuncId(p_stNode)), hSO, &hPerso);
+    p_stParam->uParam.lValue =
+        fn_ulGetCapabilities(hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? M_EngineObject(hPerso) : NULL);
+    p_stParam->eType = AI_C_eGetSetTypeCapability;
+    return p_stNode;
+}
+
+/* 0x46650 — valeur associée à une clé dans une liste chaînée de types de points de passage (0 si absente) */
+tdstNodeInterpret *fn_p_stMiscFuncOnTypeOfWP(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                             tdstGetSetParam *p_stParam)
+{
+    AI_tdstTypeOfWPList *p_stList;
+    AI_tdstTypeOfWP *p_stElement;
+    AI_tdstTypeOfWP *p_stFound = NULL;
+    ubiU32 ulKey;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    p_stList = (AI_tdstTypeOfWPList *)p_stParam->uParam.lValue;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    ulKey = p_stParam->uParam.lValue;
+    for (p_stElement = p_stList->p_stFirst; p_stElement != NULL; p_stElement = p_stElement->p_stNext) {
+        if (p_stElement->ulKey == ulKey) {
+            p_stFound = p_stElement;
+            break;
+        }
+    }
+    p_stParam->uParam.lValue = p_stFound != NULL ? p_stFound->lValue : 0;
+    p_stParam->eType = AI_C_eGetSetTypeCapability;
+    return p_stNode;
+}
+
+/* 0x475f0 — graphe le plus proche de la position donnée (171) */
+tdstNodeInterpret *fn_p_stGetCloserNetwork(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                           tdstGetSetParam *p_stParam)
+{
+    ubiS32 eFuncId = M_FuncId(p_stNode);
+    MTH3D_tdstVector stPosition;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    stPosition.xX = p_stParam->uParam.stVector.xX;
+    stPosition.xY = p_stParam->uParam.stVector.xY;
+    stPosition.xZ = p_stParam->uParam.stVector.xZ;
+    if (eFuncId == 171) {
+        p_stParam->uParam.lValue = (ubiS32)WPG_fn_hGetNearestGraph(&stPosition);
+        p_stParam->eType = AI_C_eGetSetTypeGraph;
+    } else {
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErrorUnknownFunctionId, NULL);
+    }
+    return p_stNode;
+}
+
+/* 0x48e50 — perso exclu de la recherche du plus proche */
+void fn_vSetCharacterMaskedForResearch(HIE_tdstSuperObject *hSO)
+{
+    AI_g_hCharacterMaskedForResearch = hSO;
+}
+
+/* 0x48eb0 */
+void fn_vInitRecherchePerso(void)
+{
+    AI_g_hCharacterMaskedForResearch = NULL;
+}
+
+/* 0x4a140 */
+void fn_vSetDistanceActMax(MTH_tdxReal xDistance)
+{
+    AI_g_xDistanceActMax = xDistance;
+}
+
+/* 0x4a180 */
+void fn_vSetDistanceActMin(MTH_tdxReal xDistance)
+{
+    AI_g_xDistanceActMin = xDistance;
+}
+
+/* 0x4a1c0 */
+void fn_vInitDistanceAct(void)
+{
+    AI_g_xDistanceActMin = 0.0f;
+    AI_g_xDistanceActMax = 0.0f;
+}
+
+/* 0x4a210 — vitesse horizontale du perso (242, 243) : toujours 0 dans cette version, si le perso a un compte
+ * rendu de collision */
+tdstNodeInterpret *fn_p_stCode4VitesseHorizontaleDuPerso(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                                         tdstGetSetParam *p_stParam)
+{
+    ubiS32 eFuncId = M_FuncId(p_stNode);
+    HIE_tdstSuperObject *hPerso;
+
+    fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(eFuncId), hSO, &hPerso);
+    if (fn_pstGetDNMReport(hPerso) == NULL)
+        return p_stNode;
+    if (eFuncId == 242 || eFuncId == 243) {
+        p_stParam->uParam.xValue = 0.0f;
+        p_stParam->eType = AI_C_eGetSetTypeReal;
+    } else {
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErrorUnknownFunctionId, NULL);
+    }
+    return p_stNode;
+}
+
+/* 0x42c20 — dernier perso heurté par le perso donné (297) */
+tdstNodeInterpret *fn_p_stGetLastCollisionActor(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                                tdstGetSetParam *p_stParam)
+{
+    tdstGetSetParam stPerso;
+    HIE_tdstSuperObject *hCollided;
+
+    if (M_FuncId(p_stNode) != 297) {
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErrorUnknownFunctionId, NULL);
+        return p_stNode;
+    }
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stPerso);
+    hCollided = fn_hSuperObjectGetLastCollidedCharacter(M_SuperObjectOfPerso(stPerso.uParam.lValue));
+    if (hCollided == NULL)
+        p_stParam->uParam.lValue = 0;
+    else
+        p_stParam->uParam.lValue = hCollided->ulTypeOfLinkedObject == HIE_C_ulActor ? (ubiS32)hCollided->hLinkedObject : 0;
+    p_stParam->eType = AI_C_eGetSetTypePerso;
+    return p_stNode;
+}
+
+/* 0x4a350 — position de la zone n (n à partir de 1) du perso : ZDM (248), ZDE (249), ZDD (250) ; premier point
+ * pour des sphères, coin minimal de la première boîte pour des boîtes alignées ; rien sinon */
+tdstNodeInterpret *fn_p_stCode4LitPositionZDx(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                              tdstGetSetParam *p_stParam)
+{
+    ubiS32 eFuncId = M_FuncId(p_stNode);
+    HIE_tdstSuperObject *hPerso;
+    tdstGetSetParam stIndex;
+    AI_tdstCollideObject *p_stZone;
+    MTH3D_tdstVector stPoint;
+    ubiS16 wMin, wMax;
+    ubiU8 ucZdxType;
+
+    fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(eFuncId), hSO, &hPerso);
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stIndex);
+    switch (eFuncId) {
+    case 248: ucZdxType = AI_C_ucZdm; break;
+    case 249: ucZdxType = AI_C_ucZde; break;
+    case 250: ucZdxType = AI_C_ucZdd; break;
+    default:
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErrorUnknownFunctionId, NULL);
+        return p_stNode;
+    }
+    p_stZone = (AI_tdstCollideObject *)fn_hGetCollideZdxOfTypeAtIndex(ucZdxType, (ubiU16)(stIndex.uParam.lValue - 1),
+                                                                      hPerso);
+    if (p_stZone == NULL)
+        return p_stNode;
+    switch (p_stZone->d_xListOfElementsTypes[0]) {
+    case AI_C_wCollideElementSpheres:
+        R3_CopyWord(&p_stParam->uParam.stVector.xX, &p_stZone->d_stListOfPoints[0].xX);
+        R3_CopyWord(&p_stParam->uParam.stVector.xY, &p_stZone->d_stListOfPoints[0].xY);
+        R3_CopyWord(&p_stParam->uParam.stVector.xZ, &p_stZone->d_stListOfPoints[0].xZ);
+        p_stParam->eType = AI_C_eGetSetTypeVector;
+        break;
+    case AI_C_wCollideElementAlignedBoxes:
+        COL_vGetMinMaxPointOfIndexedAlignedBox(p_stZone, 0, 0, &wMin, &wMax);
+        COL_vGetPointOfObject(p_stZone, &stPoint, wMin);
+        fn_vSetVectorWords(p_stParam, &stPoint);
+        break;
+    }
+    return p_stNode;
+}

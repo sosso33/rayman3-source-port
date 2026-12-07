@@ -202,7 +202,10 @@ def function_globals(emu, off, size):
             slot = 0x8000 + int(m.group(1), 0)
             r = emu.pef.relocs.get(slot)
             if r and r[0] == "data":
-                out.add(r[1])
+                # table de sauts d'un switch, ou table de pointeurs de code : constante du programme, pas tirée
+                # au hasard (l'original sauterait n'importe où)
+                if emu.pef.relocs.get(r[1], ("",))[0] != "code":
+                    out.add(r[1])
             elif r is None and ins[0].startswith(("lwz", "lhz", "lha", "lbz", "lfs", "stw", "sth", "stb", "stfs")):
                 out.add(slot)            # variable rangée dans la zone du TOC elle-même (pas de relocation)
     return out
@@ -296,7 +299,7 @@ def main():
                 print(f"SAUTÉ {cname} @ {off:#x}")
                 continue
             dt.off_hint[0] = off
-            ret = dt.return_kind(mangled, dt.original_writes_f1(off))
+            ret = dt.return_kind(mangled, dt.original_writes_f1(off), dt.c_declares_void(fname, cname))
             # globales tirées au hasard : celles que lit la fonction d'origine (taille du registre si connue)
             sizes_by_off = {g: sz for g, sz, kind in globs.values() if kind == "data"}
             regions = sorted({(g, max(GLOBAL_WINDOW, sizes_by_off.get(g, 0)) if sizes_by_off.get(g, 0) <= 4096

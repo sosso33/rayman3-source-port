@@ -1,0 +1,23 @@
+# Globales du lot ai_fn1 (même format que src/platform/r3_globals.tsv)
+AI_g_hTobyMaterial	0x16b5b0	4	GLI_tdstMaterial* : matériau commun des rubans Toby
+AI_g_bTobyAllocated	0x16b5b4	1	ubiU8 : tableau des rubans Toby alloué
+AI_g_a_stToby	0x16b5b8	4	AI_tdstToby* : tableau des 5 rubans Toby
+AI_g_a_stWhileStack	0x16b5f0	600	AI_tdstWhileLoop[50] : pile des boucles « tant que » (taille : jusqu’à la globale suivante)
+AI_g_lWhileDepth	0x16b848	4	ubiS32 : nombre de boucles « tant que » en cours
+AI_g_bSkipIfNotU64	0x16b84c	1	ubiS8 : blocs « si pas U64 » sautés (supposé)
+AI_g_bSkipIfDebug	0xb61c	1	ubiS8 : blocs « si debug » sautés (supposé ; zone du TOC)
+AI_g_a_fnKeyWordTable	0xb588	148	void*[] : fonctions des mots-clés par identifiant (zone du TOC ; taille au plus)
+AI_g_ucIfFrameCounter	0x255bac	1	ubiU8 : compteur de trames des « si » cadencés (supposé)
+SND_g_lObjectTypeMenu	0x12138	4	ubiS32 : type d'objet sonore (cinquième ; supposé menus, comme la ligne de volume GAM_g_lSoundLineMenu)
+AI_g_szDisplayModeName	0x16b8e0	88	char[] : nom du mode d'affichage rendu par la fonction GetNameResolution (taille : jusqu'à la globale suivante)
+AI_g_ucExecuteVariableFlag	0x24beb8	1	ubiU8 : recopié dans la variable passée par ExecuteVariable (supposé)
+AI_g_a_stMetaActionTable	0xccf8	200	AI_tdstMetaActionEntry[] : méta-actions (initialisation, fonction, types des paramètres ; 20 octets ; zone du TOC ; taille supposée)
+AI_g_lScreenFrequency	0xcab0	4	ubiS32 : fréquence de l'écran, 50 ou 60 (Hz, supposé ; zone du TOC)
+AI_g_bGameDataPathSet	0x1f0968	4	ubiS32 : chemin des données posé par un script
+AI_g_szLoadingLevelS	code:0x2966bc	2	char[] : "S" (constante de la section de code)
+AI_g_szLoadingLevelM	code:0x2966be	2	char[] : "M"
+AI_g_szUndefinedCinematic	code:0x2966c0	36	char[] : "Try to start an undefined cinematic"
+AI_g_szCinematicError	code:0x2966e4	16	char[] : "Cinematic error"
+AI_g_xDistanceActMax	0x16b938	4	float : borne haute (carré de distance) de la recherche du perso le plus proche (0 : aucune)
+AI_g_xDistanceActMin	0x16b93c	4	float : borne basse (0 : aucune)
+AI_g_hCharacterMaskedForResearch	0x16b940	4	HIE_tdstSuperObject* : perso exclu de la recherche du plus proche

@@ -1,0 +1,189 @@
+/*
+ * keywords.c — mots-clés des scripts : si / sinon / tant que, acteur principal.
+ */
+#include "ai_fn1.h"
+
+extern void *AI_g_a_fnKeyWordTable[];                 /* fonctions des mots-clés, par identifiant (zone du TOC) */
+extern ubiS32 AI_g_lWhileDepth;                       /* nombre de boucles « tant que » en cours */
+extern AI_tdstWhileLoop AI_g_a_stWhileStack[];         /* pile des boucles « tant que » (50 niveaux) */
+extern ubiU8 AI_g_ucIfFrameCounter;                    /* compteur qui cadence les « si » une trame sur 2^n (supposé) */
+extern ubiS8 AI_g_bSkipIfNotU64;                       /* blocs « si pas U64 » sautés (supposé) */
+extern ubiS8 AI_g_bSkipIfDebug;                        /* blocs « si debug » sautés (supposé ; zone du TOC) */
+
+/* 0x31ea0 */
+void *fn_p_fn_pGetKeyWordFunctionPtr(ubiS32 eKeyWordId)
+{
+    return AI_g_a_fnKeyWordTable[eKeyWordId];
+}
+
+/* 0x32210 — fin de boucle : réévalue la condition de la boucle en cours ; vraie, on repart au début du corps,
+ * sinon la boucle est dépilée */
+tdstNodeInterpret *fn_p_stEndWhileKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                          tdstGetSetParam *p_stParam)
+{
+    tdstGetSetParam stCondition;
+    AI_tdstWhileLoop *p_stLoop;
+
+    (void)p_stParam;
+    if (AI_g_lWhileDepth == 0)
+        return p_stNode;
+    p_stLoop = &AI_g_a_stWhileStack[AI_g_lWhileDepth - 1];
+    fn_p_stEvalTree(hSO, p_stLoop->p_stCondition, &stCondition);
+    if (stCondition.uParam.lValue != 0)
+        return p_stLoop->p_stBody;
+    AI_g_lWhileDepth = AI_g_lWhileDepth - 1;
+    return p_stNode;
+}
+
+/* 0x32310 0x32ae0 — début de bloc : évaluation ordinaire */
+tdstNodeInterpret *fn_p_stBeginWhileKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                            tdstGetSetParam *p_stParam)
+{
+    return fn_p_stIntelligenceEvalTreeEngine(hSO, p_stNode, p_stParam);
+}
+
+/* 0x324c0 — nœud qui suit le « fin tant que » correspondant (boucles imbriquées comptées) ; le saut est
+ * mémorisé dans le nœud du « tant que » */
+tdstNodeInterpret *fn_p_stSkipWhile(tdstNodeInterpret *p_stWhile)
+{
+    tdstNodeInterpret *p_stNode = p_stWhile;
+    ubiS32 lDepth = 0;
+    ubiU16 uwSkip = M_NodeFull(p_stWhile)->uwNodeToSkip;
+
+    if (uwSkip != 0)
+        return p_stWhile + uwSkip;
+    for (; p_stNode->ucType != AI_C_ucNodeEndTree; p_stNode++) {
+        if (p_stNode->ucType != AI_C_ucNodeKeyWord)
+            continue;
+        if (p_stNode->lParam == AI_C_lKeyWordWhile) {
+            lDepth++;
+        } else if (p_stNode->lParam == AI_C_lKeyWordEndWhile) {
+            if (--lDepth <= 0) {
+                p_stNode++;
+                break;
+            }
+        }
+    }
+    M_NodeFull(p_stWhile)->uwNodeToSkip = (ubiU16)fn_lNodeDistance(p_stNode, p_stWhile);
+    return p_stNode;
+}
+
+/* 0x323a0 — « tant que » : condition fausse, on saute la boucle ; vraie, la boucle est empilée */
+tdstNodeInterpret *fn_p_stWhileKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                       tdstGetSetParam *p_stParam)
+{
+    tdstGetSetParam stCondition = {0};
+    AI_tdstWhileLoop *p_stLoop = &AI_g_a_stWhileStack[AI_g_lWhileDepth];
+    tdstNodeInterpret *p_stBody;
+
+    p_stLoop->p_stWhile = p_stNode - 1;
+    p_stLoop->p_stCondition = p_stNode;
+    p_stBody = fn_p_stEvalTree(hSO, p_stNode, &stCondition);
+    if (stCondition.uParam.lValue == 0)
+        return fn_p_stSkipWhile(p_stNode - 1);
+    p_stLoop->p_stBody = p_stBody;
+    AI_g_lWhileDepth = AI_g_lWhileDepth + 1;
+    p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypeProcedure;
+    return p_stBody;
+}
+
+/* 0x32580 — « si » et ses variantes : si non (1), si une trame sur 2^n (2 à 7), et leur négation (8 à 13).
+ * Une trame sautée rend faux sans évaluer la condition. Faux : on saute le bloc « alors » (et le mot-clé de
+ * fin de bloc qui le suit à la même profondeur). */
+tdstNodeInterpret *fn_p_stIfKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                    tdstGetSetParam *p_stParam)
+{
+    tdstNodeInterpret *p_stIf = p_stNode - 1;
+    tdstNodeInterpret *p_stNext = p_stNode;
+    ubiS8 bNot = 0;
+    ubiS8 cMasked;
+    ubiS32 lKind = p_stIf->lParam;
+
+    if (lKind == AI_C_lKeyWordIf) {
+        p_stNext = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    } else if ((ubiU32)lKind <= 13) {
+        switch (lKind) {
+        case AI_C_lKeyWordIfNot:
+            p_stNext = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+            p_stParam->uParam.lValue = p_stParam->uParam.lValue == 0;
+            goto L_Result;
+        case 8: case 9: case 10: case 11: case 12: case 13:
+            bNot = 1;
+            lKind -= 6;
+            /* fall through */
+        default:
+            /* lKind de 2 à 7 : une trame sur 2^(lKind - 1) */
+            cMasked = (ubiS8)(AI_g_ucIfFrameCounter & ((1u << (lKind - 1)) - 1));
+            break;
+        }
+        if (cMasked != 0) {
+            p_stParam->uParam.lValue = 0;
+            p_stNext = fn_p_stSkipArgumentCached(p_stNode, p_stNode);
+        } else {
+            p_stNext = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+            if (bNot)
+                p_stParam->uParam.lValue = p_stParam->uParam.lValue == 0;
+        }
+    }
+L_Result:
+    if (p_stParam->uParam.lValue != 0) {
+        p_stNext++;
+    } else {
+        if (p_stNext->ucType != AI_C_ucNodeEndTree)
+            p_stNext = fn_p_stSkipArgumentCached(p_stIf, p_stNext + 1);
+        if (M_NodeFull(p_stNext)->ucDepth == M_NodeFull(p_stIf)->ucDepth && p_stNext->ucType == AI_C_ucNodeKeyWord
+            && p_stNext->lParam == AI_C_lKeyWordThen)
+            p_stNext++;
+    }
+    p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypeProcedure;
+    return p_stNext;
+}
+
+/* 0x327f0 — « si pas U64 » : bloc sauté quand AI_g_bSkipIfNotU64 est posé */
+tdstNodeInterpret *fn_p_stIfNotU64(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                   tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    if (p_stNode[-1].lParam == AI_C_lKeyWordIfNotU64 && AI_g_bSkipIfNotU64 != 0)
+        p_stNode = fn_p_stSkipArgumentCached(p_stNode - 1, p_stNode);
+    p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypeProcedure;
+    return p_stNode;
+}
+
+/* 0x32900 — « si debug » : bloc sauté quand AI_g_bSkipIfDebug est posé */
+tdstNodeInterpret *fn_p_stIfDebug(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                  tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    if (p_stNode[-1].lParam == AI_C_lKeyWordIfDebug && AI_g_bSkipIfDebug != 0)
+        p_stNode = fn_p_stSkipArgumentCached(p_stNode - 1, p_stNode);
+    p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypeProcedure;
+    return p_stNode;
+}
+
+/* 0x32a10 — « sinon » atteint après un bloc « alors » exécuté : on saute le bloc « sinon » */
+tdstNodeInterpret *fn_p_stElseKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                      tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    (void)p_stParam;
+    return fn_p_stSkipArgumentCached(p_stNode - 1, p_stNode);
+}
+
+/* 0x33180 — acteur principal (objet moteur, ou 0 si le premier personnage principal n'est pas un acteur) */
+tdstNodeInterpret *fn_p_stMainActorKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                           tdstGetSetParam *p_stParam)
+{
+    void *hMainActor = NULL;
+
+    (void)hSO;
+    if (MC_fn_hGetCharacterInMainCharacterNode(MC_fn_hGetFirstMainCharNode())->ulTypeOfLinkedObject == HIE_C_ulActor)
+        hMainActor = MC_fn_hGetCharacterInMainCharacterNode(MC_fn_hGetFirstMainCharNode())->hLinkedObject;
+    p_stParam->uParam.lValue = (ubiS32)hMainActor;
+    p_stParam->eType = AI_C_eGetSetTypePerso;
+    return p_stNode;
+}

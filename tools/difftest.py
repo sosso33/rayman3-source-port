@@ -138,9 +138,17 @@ def arg_kinds(mangled):
 off_hint = [None]
 
 
-def return_kind(name, writes_f1=None):
+def c_declares_void(fname, cname):
+    """La définition C de cname dans fname rend-elle void ?"""
+    txt = open(fname).read()
+    return re.search(r"^(?:static\s+)?(?:inline\s+)?void\s+" + re.escape(cname) + r"\s*\(", txt, re.M) is not None
+
+
+def return_kind(name, writes_f1=None, c_void=False):
     """Type de retour d'après la notation hongroise. Préfixe « x » ambigu (réel ou index 16 bits) : tranché
-    par writes_f1 (l'original écrit-il f1 ?) quand on le connaît."""
+    par writes_f1 (l'original écrit-il f1 ?) quand on le connaît. Sans préfixe hongrois, r3 n'est comparé que si
+    l'original semble y écrire un résultat (original_writes_r3) et que le C ne déclare pas la fonction void
+    (c_void) : l'heuristique prend parfois pour un résultat un registre de travail (« li r3,-1 ; stb r3 »)."""
     b = base_name(name)
     m = (re.search(r"(?:^|_)(?:fn|M)_(p_|d_|a_)?([a-z]+)", b)
          or re.match(r"[A-Z][A-Z0-9]*_(?:[A-Z0-9]+_)?(p_|d_|a_)?([a-z]+)", b))
@@ -159,7 +167,7 @@ def return_kind(name, writes_f1=None):
             return k
     if not pre:
         # pas de préfixe hongrois (« MOD_SendList… ») : r3 n'est comparé que si l'original y écrit un résultat
-        return ("r3", 32) if original_writes_r3(off_hint[0]) else None
+        return ("r3", 32) if original_writes_r3(off_hint[0]) and not c_void else None
     return ("r3", 32)
 
 
@@ -337,12 +345,20 @@ def is_nan_bits(x):
     return (x & 0x7F800000) == 0x7F800000 and (x & 0x007FFFFF) != 0
 
 
+def is_stack_addr(x):
+    return pefemu.STACK <= x < pefemu.STACK + 0x100000
+
+
 def zone_diff(a, b):
-    """-> (seulement des NaN ?, description du premier écart)"""
+    """-> (seulement des NaN ?, description du premier écart). Un mot qui contient, des deux côtés, une adresse de
+    la pile n'est pas un écart : les cadres SysV et CFM (et ceux des raccords) n'ont pas la même taille, une adresse
+    de pile recopiée en mémoire (par une fonction d'origine appelée) diffère sans écart de logique."""
     only_nan, first = True, None
     for i in range(0, len(a), 4):
         if a[i:i + 4] != b[i:i + 4]:
             x, y = struct.unpack(">I", a[i:i + 4])[0], struct.unpack(">I", b[i:i + 4])[0]
+            if is_stack_addr(x) and is_stack_addr(y):
+                continue
             if first is None:
                 first = f"zone+{i:#x} : original {x:08x} / recompilé {y:08x}"
             if not (is_nan_bits(x) and is_nan_bits(y)):
