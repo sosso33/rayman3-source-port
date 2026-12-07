@@ -208,14 +208,23 @@ mémoire (`Mmg_tdstBlockInfo`, `tdstBlockInfoPriv`), micros (`tdstMicroList` con
 `tools/difftest.py` : version sans globales ni appels (bibliothèque commune du précédent).
 `tools/suite.py [-n CAS] [-j PROCESSUS]` : toute la recompilation au banc, un processus par module en parallèle
 (appels entre modules vers l'original) → `build/suite/bilan.txt`, journaux par module, `build/difftest.json`.
-`tools/fundump.py [--indirect] MODULES` : fonctions à écrire (appels et globales annotés, appelées d'abord, sans
-import ; appels indirects avec `--indirect` ; module `-` : fonctions sans préfixe, surtout l'IA).
+`tools/fundump.py [--indirect] [--imports] MODULES` : fonctions à écrire (appels et globales annotés, appelées
+d'abord ; appels indirects avec `--indirect`, appels de bibliothèque avec `--imports` ; module `-` : fonctions sans
+préfixe, surtout l'IA).
 **Appels par pointeur de fonction** (`tools/icall.py`, les deux bancs) : le code reste du C ordinaire (`p_fn(…)`) ;
 au banc seulement, son assembleur est retouché : `bctrl` → `bl __r3_icall` (fonction recompilée : saut direct ;
 vecteur de transition CFM du jeu : arguments recalés SysV → CFM d'après le nom décoré de la cible, r2 = TOC du
 vecteur), et l'adresse d'une fonction (`@ha`/`@l`, `.long`) → `__tv_NOM`, vecteur de transition de l'original, pour
 que les pointeurs rangés ou comparés soient ceux du jeu. `__r3_icall` est dans l'image recompilée (un `bl` lointain
-passerait par un relais de l'éditeur de liens qui écrase CTR). `tools/platform_handlers.py` : bibliothèque C (mémoire, chaînes, `rand` de MSL, mathématiques) servie à
+passerait par un relais de l'éditeur de liens qui écrase CTR).
+**Appels aux bibliothèques du système** (`tools/imports.py`, `src/platform/r3_port.h`) : le code appelle la
+bibliothèque C par ses noms standard (prototypes dans `r3_port.h`, compilé sans en-têtes du système), les
+opérateurs C++ par `R3_New`/`R3_Delete`…, les services Win32 du portage par leur nom ; `BlockMoveData(source,
+destination, taille)` s'écrit `R3_MemMove(destination, source, taille)`. Banc sur états réels : appel de la vraie
+fonction de la version Mac présente dans l'instantané ; pour `sprintf`/`printf`/`sscanf`, arguments recalés d'après la
+chaîne de format (sous CFM un double variable occupe aussi deux mots entiers ; vérifié contre le vrai `sprintf`).
+Banc aléatoire : même code d'import que l'original (servi en Python s'il a un gestionnaire, sinon `li r3,0`), et
+**journal des appels sans effet visible comparé** (nom et arguments connus, `imports.ARGS`). `tools/platform_handlers.py` : bibliothèque C (mémoire, chaînes, `rand` de MSL, mathématiques) servie à
 l'identique aux deux versions.
 
 Fiabilité du banc (corrigée au fil de la vague 2) : code d'origine, codes des imports et code recompilé en lecture

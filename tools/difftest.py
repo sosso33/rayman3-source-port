@@ -389,6 +389,9 @@ def compare(a, b, ret):
         if not only_nan:
             return "diff", d
         nan = True
+    if len(a) > 4 and len(b) > 4 and a[4] != b[4]:
+        i = next((i for i, (x, y) in enumerate(zip(a[4], b[4])) if x != y), min(len(a[4]), len(b[4])))
+        return "diff", f"appels de bibliothèque différents (n° {i}) : {a[4][i:i + 1]} / {b[4][i:i + 1]}"
     if ret == "f1" and a[2] != b[2]:
         da, db = (struct.unpack("<d", struct.pack("<Q", x))[0] for x in (a[2], b[2]))
         if da == da or db == db:

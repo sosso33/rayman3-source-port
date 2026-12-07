@@ -35,6 +35,7 @@ import difftest as dt  # noqa: E402  (charge l'Unicorn fidèle au G4)
 import difftest2 as d2  # noqa: E402
 import platform_handlers  # noqa: E402
 import icall  # noqa: E402
+import imports  # noqa: E402
 from pefreloc import Pef  # noqa: E402
 from unicorn import (Uc, UC_ARCH_PPC, UC_MODE_PPC32, UC_MODE_BIG_ENDIAN, UC_PROT_ALL, UC_PROT_READ,  # noqa: E402
                      UC_PROT_EXEC, UC_HOOK_MEM_WRITE, UC_HOOK_INTR, UC_HOOK_MEM_INVALID, UC_HOOK_CODE, UcError,
@@ -393,6 +394,22 @@ def import_tv_slots(pef):
     return out
 
 
+def variadic_handler(name, code, toc):
+    """Gestionnaire d'un appel du code recompilé à une fonction à nombre variable d'arguments de la bibliothèque."""
+    def h(emu):
+        def read_str(i):
+            a = emu.mu.reg_read(getattr(P, f"UC_PPC_REG_{3 + i}"))
+            out = b""
+            while len(out) < 512:
+                c = emu.read(a + len(out), 1)
+                if c == b"\0":
+                    break
+                out += c
+            return out.decode("latin1")
+        emu.icalls.enter(emu, code, toc, imports.cfm_kinds(name, read_str))
+    return h
+
+
 def build(m, pef, idx_by_base, data_base, extra_base):
     os.makedirs(dt.BUILD, exist_ok=True)
     objs = []
@@ -419,10 +436,14 @@ def build(m, pef, idx_by_base, data_base, extra_base):
             off, _sz, kind = globs[sym]
             defsyms[sym] = (CODE_BASE if kind == "code" else data_base) + off
             continue
-        lib = {"R3_MemMove": "memmove"}.get(sym, sym)
-        if lib in slots:
+        lib = next((n for n in imports.import_names(sym) if n in slots), None)
+        if lib is not None:
             tv = m.r32(data_base + slots[lib])
-            thunks.append(d2.thunk_asm(sym, m.r32(tv), m.r32(tv + 4), []))   # bibliothèque : mêmes registres
+            if lib in imports.VARIADIC:
+                # nombre variable d'arguments : recalés d'après la chaîne de format (doubles en mots entiers)
+                defsyms[sym] = m.new_stub(variadic_handler(lib, m.r32(tv), m.r32(tv + 4)))
+            else:
+                thunks.append(d2.thunk_asm(sym, m.r32(tv), m.r32(tv + 4), []))   # bibliothèque : mêmes registres
             continue
         if sym in d2.PLATFORM:
             defsyms[sym] = m.new_stub(d2.PLATFORM[sym])

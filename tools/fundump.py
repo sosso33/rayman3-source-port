@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-fundump.py [--indirect] MODULE [MODULE…] : fonctions du fragment Mac à recompiler (pas encore dans src/), avec
-appels et variables globales, SANS import. Appels indirects (pointeur de fonction par __ptr_glue, bctrl) : exclus
+fundump.py [--indirect] [--imports] MODULE [MODULE…] : fonctions du fragment Mac à recompiler (pas encore dans
+src/), avec appels et variables globales. Imports (bibliothèques du système) : exclus par défaut, inclus avec
+--imports (« -> import NOM », nom C à écrire si différent ; tools/imports.py). Appels indirects (pointeur de fonction par __ptr_glue, bctrl) : exclus
 par défaut, inclus avec --indirect (le banc les suit : tools/icall.py). Module « - » : fonctions sans préfixe de
 module ni classe C++ (interprète et fonctions de l'IA : fn_…).
 
@@ -98,6 +99,10 @@ def analyse(o):
     return body, calls, imports, indirect
 
 
+# nom à écrire dans le code de référence pour un import qui n'est pas appelé par son propre nom (tools/imports.py)
+C_NAME = {"BlockMoveData": "R3_MemMove(destination, source, taille) : ordre inverse", "__nw__FUl": "R3_New",
+          "__nwa__FUl": "R3_NewArray", "__dl__FPv": "R3_Delete", "__dla__FPv": "R3_DeleteArray"}
+
 LIBS = re.compile(r"\.?(png_|jpeg_|jinit_|jcopy_|jdiv_|jround_|jzero_|emit_|start_|finish_|process_|"
                   r"iterator|node_base|__)")
 
@@ -123,7 +128,8 @@ def unnamed_ok(calls):
 def main():
     args = sys.argv[1:]
     with_indirect = "--indirect" in args
-    mods = [a for a in args if a != "--indirect"]
+    with_imports = "--imports" in args
+    mods = [a for a in args if a not in ("--indirect", "--imports")]
     written = written_offsets()
     gnames = known_globals()
     recompiled = {base(name_at[o]).split("__F")[0] for o in written if o in name_at}
@@ -132,7 +138,9 @@ def main():
         if module_of(name_at[o]) not in mods or o in written:
             continue
         body, calls, imports, indirect = analyse(o)
-        if imports or (indirect and not (with_indirect and unnamed_ok(calls))):
+        if (imports and not with_imports) or (indirect and not (with_indirect and unnamed_ok(calls))):
+            continue
+        if not unnamed_ok(calls):
             continue
         sel.append((o, body, calls))
     # ordre : appelées d'abord (tri topologique simple sur les appels internes à la sélection)
@@ -171,7 +179,10 @@ def main():
             print("    (" + ", ".join(cw_demangle.render(t) for t in sig.params) + ")")
         for a, mn, ops in info[o][0]:
             note = ""
-            if mn == "bl" and ops.startswith("0x") and int(ops, 16) == PTR_GLUE:
+            g = glue_target(int(ops, 16)) if mn in ("bl", "b") and ops.startswith("0x") else None
+            if g:
+                note = f"  ; -> import {g[1]}" + (f" (écrire {C_NAME[g[1]]})" if g[1] in C_NAME else "")
+            elif mn == "bl" and ops.startswith("0x") and int(ops, 16) == PTR_GLUE:
                 note = "  ; appel indirect : r12 = pointeur de fonction (vecteur de transition)"
             elif mn in ("bl", "b") and ops.startswith("0x") and int(ops, 16) in name_at and not (
                     o <= int(ops, 16) < o + size_at[o]):

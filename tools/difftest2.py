@@ -32,6 +32,7 @@ from pefemu import EXTRA, SCRATCH  # noqa: E402
 DATA = pefemu.DATA
 import platform_handlers  # noqa: E402
 import icall  # noqa: E402
+import imports  # noqa: E402
 
 PLATFORM = {"R3_MemMove": pefemu.R3_MEMMOVE, **platform_handlers.HANDLERS}
 GLOBAL_WINDOW = 64            # octets tirés au hasard autour d'une globale de taille inconnue
@@ -112,6 +113,31 @@ def thunk_asm(name, target, toc, kinds):
     return "\n".join(lines) + "\n"
 
 
+def log_imports(emu):
+    """Chaque appel d'un import sans effet visible au banc (sans gestionnaire : li r3,0 ; blr, ou gestionnaire
+    vide) est noté dans emu.import_log avec ses arguments connus (imports.ARGS) : sans cela, un appel oublié ou en
+    trop passerait inaperçu. Les autres (memset, strcpy, sqrt…) ont un effet en mémoire ou un résultat déjà
+    comparés."""
+    emu.import_log = []
+    for name, code in emu.import_code.items():
+        h = emu.handlers.get(code)
+        if h is not None and h is not platform_handlers._nop:
+            continue
+
+        def logged(e, name=name, h=h):
+            a = imports.ARGS.get(name)
+            if isinstance(a, int):
+                args = tuple(e.reg(dt.GPR[i]) for i in range(a))
+            elif isinstance(a, str):
+                args = tuple(e.mu.reg_read(dt.FPR[i]) for i in range(int(a[1:])))
+            else:
+                args = ()
+            e.import_log.append((name, tuple("PILE" if dt.is_stack_addr(x) else x for x in args)))
+            if h:
+                h(e)
+        emu.handlers[code] = logged
+
+
 def new_tv(emu, code):
     """Vecteur de transition créé pour le banc (fonction dont l'original n'a pas de vecteur)."""
     from unicorn import UC_PROT_READ, UC_PROT_EXEC
@@ -129,7 +155,8 @@ def build(emu, idx_by_base):
     objs = icall.assemble(dt, icall.compile_sources(dt), set(idx_by_base) - set(globs))
     defsyms = {}
     for k, h in PLATFORM.items():
-        defsyms[k] = emu.new_stub(h)
+        if not any(n in emu.import_code for n in imports.import_names(k)):
+            defsyms[k] = emu.new_stub(h)
     idx = {off: mangled for off, mangled in idx_by_base.values()}
     emu.icalls = icall.IndirectCalls(
         lambda code: dt.arg_kinds(idx[code - pefemu.CODE]) if code - pefemu.CODE in idx else None,
@@ -138,7 +165,14 @@ def build(emu, idx_by_base):
     tvs = icall.original_tvs(emu.pef)
     thunks, called = [icall.IndirectCalls.STUB_ASM], {}
     for sym in sorted(undefined_symbols(objs)):
-        if sym in PLATFORM or sym == "__r3_icall":
+        if sym == "__r3_icall":
+            continue
+        imp = next((n for n in imports.import_names(sym) if n in emu.import_code), None)
+        if imp is not None:
+            # import du fragment : même code que l'original (gestionnaire Python s'il en a un), appel journalisé
+            defsyms[sym] = emu.import_code[imp]
+            continue
+        if sym in PLATFORM:
             continue
         if sym.startswith("__tv_"):
             off = idx_by_base[sym[5:]][0]
@@ -275,6 +309,7 @@ def main():
     for name, h in platform_handlers.HANDLERS.items():
         if name in emu.import_code:
             emu.on_import(name, h)
+    log_imports(emu)
     idx = dt.load_index()
     sizes = {int(l.split("\t")[0], 16): int(l.split("\t")[1]) for l in open(os.path.join(dt.ROOT, "build/functions.tsv"))}
     by_base = {}
@@ -320,9 +355,10 @@ def main():
                     platform_handlers.reset()
                     for g, b in gvals:
                         emu.write(DATA + g, b)
+                    emu.import_log = []
                     r = dt.run_one(emu, addr, vals, zone, cfm)
                     gl = b"".join(emu.read(DATA + g, sz) for g, sz in regions)
-                    outs.append((r[0] + gl, r[1], r[2], r[3]))
+                    outs.append((r[0] + gl, r[1], r[2], r[3], list(emu.import_log)))
                 if outs[0][3] is None:
                     useful += 1
                 st, d = dt.compare(outs[0], outs[1], ret)

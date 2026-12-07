@@ -69,19 +69,33 @@ class IndirectCalls:
         except (UcError, RuntimeError):
             mu.reg_write(P.UC_PPC_REG_PC, 0)     # comme __ptr_glue de l'original : faute à la lecture du vecteur
             return
+        self.enter(emu, code, toc, self.kinds_of(code))
+
+    def enter(self, emu, code, toc, kinds):
+        """Appel CFM de `code` (TOC `toc`) avec les arguments SysV courants, recalés d'après `kinds` : « i » mot
+        entier, « f » flottant (reste dans f1…, réserve un mot), « D » double d'une fonction à nombre variable
+        d'arguments (CFM : ses deux mots aussi dans les registres entiers ou la pile, que lit va_arg). kinds None :
+        8 mots de registres et 8 de pile recopiés tels quels."""
+        mu = emu.mu
         sp = mu.reg_read(P.UC_PPC_REG_1)
         nsp = sp - FRAME
         gpr = [mu.reg_read(getattr(P, f"UC_PPC_REG_{3 + i}")) for i in range(8)]
 
         def sysv(i):
             return gpr[i] if i < 8 else struct.unpack(">I", bytes(emu.read(sp + 8 + 4 * (i - 8), 4)))[0]
-        kinds = self.kinds_of(code)
         if kinds is None:
             kinds = ["i"] * 16
-        out, gs, gc = {}, 0, 0
+        out, gs, gc, fs = {}, 0, 0, 0
         for k in kinds:
+            if k[0] == "D":
+                bits = mu.reg_read(getattr(P, f"UC_PPC_REG_FPR{1 + fs}")) if fs < 8 else 0
+                out[gc], out[gc + 1] = bits >> 32, bits & 0xFFFFFFFF
+                gc += 2
+                fs += 1
+                continue
             if k[0] == "f":                     # un flottant réserve un mot sous CFM (et reste dans f1…)
                 gc += 1
+                fs += 1
                 continue
             out[gc] = sysv(gs)
             gs += 1
