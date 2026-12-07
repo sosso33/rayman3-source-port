@@ -1,0 +1,4 @@
+PLD_g_szSoundBankGame	code:0x29b775	5	char[] : "GAME" (constante de la section de code)
+PLD_g_stLevelObjectList	0x24efb8	64	PLD_tdstLevelObjectList : objets remis à zéro au déchargement du niveau (taille inconnue)
+PLD_g_a_ulAnimBankSlotData	0x20f3b8	5200	ubiU32[13][100] : données parallèles des emplacements de banques d'animations (supposé)
+PLD_g_a_stAnimBank	0x210808	26000	PLD_tdstAnimBank[100] : banques d'animations (nombre supposé)

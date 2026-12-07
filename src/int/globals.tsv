@@ -1,0 +1,6 @@
+# Globales du module INT (même format que src/platform/r3_globals.tsv)
+INT_g_a6_stBoxFaceNormals	0xf8b8	72	MTH3D_tdstVector[6] : normales sortantes des faces d'une boîte (-X, +X, -Y, +Y, -Z, +Z), zone du TOC
+INT_g_a12_stBoxEdges	0xf900	48	INT_tdstBoxEdge[12] : les douze arêtes d'une boîte (paires de sommets), zone du TOC
+INT_g_ulFaceIdentifierMask	0x185d94	4	ubiU32 : masque d'identifiants de collision des faces triangulaires retenues par INT_fn_bIntersectSegmentWithFaceOfCollideObject (0 : toutes ; supposé)
+INT_g_d_ulOctreeFaceTestTags	0x185db0	4	ubiU32 * : marqueur « déjà testée » de chaque face d'octree (index : base de l'élément + face ; module COL)
+INT_g_ulOctreeFaceTestTag	0x185db4	4	ubiU32 : marqueur courant, incrémenté à chaque parcours d'octree (module COL)

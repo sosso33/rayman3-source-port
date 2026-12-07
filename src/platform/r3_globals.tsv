@@ -1,0 +1,17 @@
+# Registre des variables globales du code recompilé : nom<TAB>décalage dans la section de données du fragment
+# Mac<TAB>taille en octets<TAB>type et rôle. Décalage IDA = décalage + 0x2c5350.
+GEO_g_xZFarTransparencyZone	0x1004c	4	float : début de la zone de transparence avant le plan lointain
+GEO_g_xZFarTransparencyInvZone	0x10050	4	float : 1 / GEO_g_xZFarTransparencyZone
+GEO_g_xZFarTransparencyLevel	0x10054	4	float
+GEO_g_xZFar	0x18a150	4	float : distance du plan lointain
+HIE_g_p_stCurrentInCamCoordsMatrix	0x270a68	4	MAT_tdstTransformation* : sommet de la pile des matrices caméra
+HIE_g_ulCameraMatrixStackIndex	0x270a84	4	ubiU32 : nombre de matrices empilées
+HIE_g_a_stCameraMatrixStack	0x270a88	4284	MAT_tdstTransformation[51] (taille d’après l’écart avec la globale suivante : à vérifier)
+HIE_g_lGlobalMatrixFrameCounter	0x27514c	4	ubiS32 : trame courante des matrices globales (jamais -1)
+GAM_g_ulEngineLoadingMode	0x4560	4	ubiU32 : mode de chargement du moteur (0 : partie fixe, 2 : transition) ; rangée dans la zone du TOC
+GAM_g_szVignetteCntName	code:0x29c5c7	13	char[] : "Vignette.cnt" (constante de la section de code)
+GLI_g_lIsGliInit	0x43d4	4	ubiS32 : GLI initialisé (zone du TOC)
+GLI_DX8_g_bLightReflectionCaps	0x4464	4	ubiS32 : résultat mémorisé du test des capacités de réflexion (zone du TOC)
+GLI_DX8_g_bReflectionCapsTested	0x4468	4	ubiS32 : test des capacités déjà fait (zone du TOC)
+GLI_g_lNbTransparentWorldSprites	0x4490	4	ubiS32 : nombre de sprites transparents en attente (zone du TOC)
+GLI_g_xSinEffetBase	0x44b0	4	float : base de l'effet sinusoïdal (zone du TOC)

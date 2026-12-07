@@ -1,0 +1,38 @@
+/*
+ * wp.c — module WP : accès aux points de passage (feuilles).
+ */
+#include "wp.h"
+
+/* 0x6fee0 : un point de passage est dynamique s'il est rattaché à un super-objet */
+ACP_tdxBool WP_fnb_WayPoint_IsDynamic(WP_tdstWayPoint *hWP)
+{
+    return hWP->m_hSuperObject != NULL;
+}
+
+/* 0x70060 : position du point de passage */
+void WP_fnv_WayPoint_GetVertex(WP_tdstWayPoint *hWP, MTH3D_tdstVector *p_stVertex)
+{
+    p_stVertex->xX = hWP->m_stVertex.xX;
+    p_stVertex->xY = hWP->m_stVertex.xY;
+    p_stVertex->xZ = hWP->m_stVertex.xZ;
+}
+
+/* 0x6ffe0 : déplace le point de passage */
+void WP_fnv_WayPoint_SetVertex(WP_tdstWayPoint *hWP, MTH3D_tdstVector *p_stVertex)
+{
+    hWP->m_stVertex.xX = p_stVertex->xX;
+    hWP->m_stVertex.xY = p_stVertex->xY;
+    hWP->m_stVertex.xZ = p_stVertex->xZ;
+}
+
+/* 0x6ff40 : rayon du point de passage */
+void WP_fnv_WayPoint_SetRadius(WP_tdstWayPoint *hWP, MTH_tdxReal xRadius)
+{
+    hWP->m_xRadius = xRadius;
+}
+
+/* 0x6ff90 0x96600 : rayon du point de passage (seconde copie dans le code de COL) */
+MTH_tdxReal WP_fnx_WayPoint_GetRadius(WP_tdstWayPoint *hWP)
+{
+    return hWP->m_xRadius;
+}

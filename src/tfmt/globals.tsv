@@ -1,0 +1,5 @@
+TFMT_g_a_bTextSlotFree	0x256c80	120	ubiS32[30] : emplacements de textes affichés libres (non nul = libre, supposé)
+TFMT_g_a_hTextSuperObject	0x256cf8	120	HIE_tdstSuperObject*[30] : super-objet affichant le texte de chaque emplacement
+TFMT_g_lFirstLetterIndex	0x256c78	4	ubiS32 : index de la première lettre dans la table d objets des acteurs texte
+TFMT_g_stDefaultCharacter	0x12248	12	TFMT_tdstDefaultCharacter : valeurs par défaut d un caractère (3 réels)
+TFMT_g_a_xCharacterWidth	0x256878	1024	float[256] : largeur de chaque caractère (supposé)

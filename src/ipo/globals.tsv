@@ -1,0 +1,20 @@
+# Globales du module IPO (même format que src/platform/r3_globals.tsv)
+IPO_g_stEngineStructure	0x275558	112	IPO_tdstEngineStructure_ : g_stEngineStructure, vue partielle (temps courant à +0x6c) ; alias de GAM_g_stEngineStructure
+IPO_g_hRootSuperObject	0x278d34	4	HIE_tdstSuperObject * : racine parcourue pour mettre à jour les IPO (monde courant, supposé)
+IPO_g_stNullRLIColor	0x1eecf8	8	ISI_tdstColor : couleur utilisée quand une IPO n'a pas de table (supposé)
+IPO_g_ucNbRLITables	0x1eed70	1	ubiU8 : nombre de tables RLI du niveau
+IPO_g_cTransitionBlocked	0x10ba0	1	char : transitions RLI bloquées pendant qu'une autre est en cours
+IPO_g_cTransitionInProgress	0x1eed38	1	char : transition RLI en cours
+IPO_g_cTransitionType	0x1eed40	1	char : type de transition (1 changement de table, 2 ajout)
+IPO_g_ulChangeCounter	0x1eed3c	4	ubiU32 : nombre de transitions lancées (date des calculs des IPO)
+IPO_g_ulTransitionDuration	0x1eed34	4	ubiU32 : durée de la transition (ms)
+IPO_g_ulLastFrameTime	0x1eed30	4	ubiU32 : temps moteur à la trame précédente
+IPO_g_xCurrentRatio	0x1eed28	4	float : rapport courant de la transition
+IPO_g_xRatioStep	0x1eed2c	4	float : avance du rapport à la dernière trame
+IPO_g_xLastRatio	0x1eed24	4	float : rapport à la trame précédente
+IPO_g_xSpeed	0x1eed20	4	float : avance du rapport par milliseconde
+IPO_g_xAddTarget	0x1eed18	4	float : rapport cible d'un ajout de table
+IPO_g_ucAddTable	0x1eed1c	1	ubiU8 : table ajoutée
+IPO_g_ucTargetTable	0x1eed1d	1	ubiU8 : table cible d'un changement
+IPO_g_ucNextTable	0x1eed1e	1	ubiU8 : table vers laquelle on interpole
+IPO_g_ucCurrentTable	0x1eed1f	1	ubiU8 : table de départ de l'interpolation

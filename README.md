@@ -1,0 +1,244 @@
+# recomp — décompilation fonctionnelle de Rayman 3 (Mac 1.0.2), code de référence
+
+But : un code C au comportement équivalent à celui du jeu, vérifié contre l'exécutable Mac PowerPC d'origine
+tournant dans rosetta-ppc (rppc). Base de lecture : la version Mac (symboles, templates de byte-swap).
+Contexte et décisions : `../NOTES.md`, `../FAQ.md`, `../ANALYSIS.md`.
+
+## Environnement
+
+Le disque `Crucial_X8` est en exFAT (ni liens symboliques ni permissions Unix) : la racine invitée et rppc
+vivent dans une image APFS, `r3env.sparsebundle` (40 Go au plus), montée sur `/Volumes/r3env` :
+
+```sh
+hdiutil attach recomp/r3env.sparsebundle -nobrowse -mountpoint /Volumes/r3env
+```
+
+| Chemin | Contenu |
+|---|---|
+| `/Volumes/r3env/guest-root/` | racine Mac OS X 10.4.11 PPC (copie de `~/Downloads/guest-root` + `commpage-10.4.11.bin`) |
+| `/Volumes/r3env/rosetta-ppc/` | clone de `sosso33/rosetta-ppc` (commit e4c329e), construit dans `build/` |
+| `/Volumes/r3env/install/` | installeur Vise du CD 1 (forks extraits), copie partielle CD 1, son du CD 2, vidéos du CD 3 |
+| `/Volumes/r3env/pc/` | version GOG extraite par innoextract : `Rayman3.exe` (SHA-256 `64deefd3…`, celui d'`ANALYSIS.md`), `Gamedatabin/`, `videos/` |
+| `/Volumes/r3env/run/` | journaux et instantanés de la session en cours |
+
+Construire rppc : `cmake -S . -B build -G Ninja && ninja -C build` dans `/Volumes/r3env/rosetta-ppc`.
+Outils installés par Homebrew : `hfsutils` (CD 1 et 3, HFS standard), `innoextract` (installeur GOG).
+Le CD 2 est en HFS+ : `hdiutil attach -readonly` suffit.
+
+## Outils (`tools/`)
+
+| Script | Rôle |
+|---|---|
+| `rsession.py` | session rppc hors écran (serveur CGS + ATSServer) : `start`, `launch CHEMIN [VAR=val] [--trace]`, `snap`, `input`, `stop` |
+| `pefreloc.py` | conteneur PEF : pidata décompressée, relocations de la section de données, imports, exports, vecteurs main/init |
+| `pefemu.py` | charge un PEF relogé dans Unicorn (PPC 32 BE) et exécute une fonction isolée (imports → `li r3,0 ; blr`) |
+| `templates.py` | exécute `__sinit__Rayman3ByteSwap_cpp`, décode les templates → `include/r3_templates.{h,json}` |
+| `hfs_extract.py` | copie récursive d'un dossier d'un volume HFS standard, avec forks et type/créateur |
+| `cmp_data.py` | compare deux dossiers de données (Mac / PC) |
+
+Lancer avec `python3` (pas `-I` : capstone et unicorn sont dans les paquets de l'utilisateur).
+
+## Installation du jeu dans la racine (`/Applications/Rayman 3/`)
+
+- CD 1 : installeur Vise **lancé dans rppc**. Il réclame le CD 2 au bout de 126 éléments ; l'arrêter **efface**
+  tout : la copie partielle sauvegardée (`install/Rayman 3 (CD1 partiel)`) a été restaurée.
+- CD 2 = `World/Sound` (son), copié tel quel dans `Data/GAMEDATABIN/World/Sound`.
+- CD 3 = `Videos` (QuickTime, mp3, smil), copié dans `Data/Videos` (chemin lu par le jeu ; à défaut il cherche le
+  volume `Rayman 3 CD 3/Videos`).
+- `Rayman 3` = exécutable 1.0.2 NoCD (`../mac/Rayman 3.app`, SHA-1 `e37ed046…`) ; `Rayman 3 (1.0 CD)` = celui du CD.
+- Absent et facultatif : `Data/UbiSoft/Ubi.ini`.
+
+## Données Mac et PC : même format, pas les mêmes octets (mesuré le 2026-12-04)
+
+- Les `.lvl/.ptr` Mac sont **déjà en big-endian** sur disque (en-tête `00 00 00 38` contre `38 00 00 00`).
+- **Builds différents** : `fix.lvl` Mac daté « Tue Dec 9 19:09:49 2003 », PC « Thu Feb 20 15:01:58 2003 » ; les
+  niveaux Mac sont un peu plus gros (souvent +700 à +1 000 octets, `tower_30.lvl` +157 Ko).
+- Fichiers de même taille (`transit.lvl`) : après retournement champ par champ, ~94 % des mots coïncident ; le
+  reste = pointeurs internes différents.
+- 126 fichiers identiques (sons) ; textures : `tex16.cnt`/`tex32.cnt` (Mac, un fichier) contre `_1`/`_2` (PC).
+- Conséquence : la référence de comportement est le couple exe Mac 1.0.2 + données Mac. Les structures
+  (templates) valent pour les deux ; des écarts de contenu entre builds restent possibles.
+- **Même disposition des structures** (`tools/cmp_struct.py`, 59 `transit.lvl` de même taille, 464 627 mots) :
+  94,4 % des mots égaux à l'ordre des octets près, 0,5 % pointeurs ; le reste est du contenu au même endroit
+  (flottants à 1 ULP près, quelques valeurs : menus 512 × 384 sur Mac contre 320 × 240 sur PC, compteurs).
+  Les gros niveaux, de tailles différentes, n'ont pas pu être réalignés par `tools/cmp_resync.py` (à reprendre).
+- **Le chargeur ne retourne rien** : `MNC_fn_pcLoadAreaWithAllocator` (Mac) lit `.lvl` et `.ptr` tels quels
+  (premier mot = nombre de pointeurs à résoudre plus tard ; puis relocations `(bloc, décalage)` ; puis entrées
+  « à résoudre » de 16 octets). Essai : exe Mac + `.lvl/.ptr` PC → faute à 0xff97551c pendant le chargement.
+  Données PC gardées dans `install/GAMEDATABIN (essai PC)`.
+- Détection de l'ordre des octets : triviale (premier mot non nul de `fix.lvl` : `0x36c` ou `0x6c030000`).
+  Mais la conversion n'est pas un simple retournement de mots (champs de 8 et 16 bits, chaînes) : elle doit être
+  guidée par les types (templates) — c'est ce que fait `CByteSwap::ApplyTemplate`.
+
+## Structures (`include/r3_templates.h`)
+
+215 structures, 1 425 champs, avec types, tableaux et compteurs (ex. `d_stListOfPoints` compté par `xNbPoints`).
+Format et sémantique : en-tête de `tools/templates.py` (lu dans `CByteSwap::ApplyTemplate`, ZonicLib 0x94130).
+**Indicatif seulement : le code fait foi.** Écarts constatés en recompilant :
+- `GEO_tdstGeometricObject` : `d_stListOfElements` (+0x14) absent, tout ce qui suit décalé de 4 ;
+- `SECT_tdstSector` : les listes ancrées (premier, dernier, nombre : 12 octets) y comptent pour un pointeur ;
+- enums de type `0x23` comptés pour 0 octet jusqu'au 2026-12-04 (corrigé : 4 octets) : `MAT_tdstTransformation`
+  fait 0x54 octets, et toutes les structures qui en contiennent une étaient décalées ;
+- signes : `SECT` `cCurrentActivity`/`cWantedActivity` et `IPT_tdstEntryElement.lState` sont signés dans le code.
+Les en-têtes des modules (`src/*/*.h`) donnent la disposition vérifiée, avec des `R3_CHECK_OFFSET`.
+À faire : réunir les définitions partielles dupliquées entre modules (`MAT_tdstTransformation`, `GEO_tdstColor`,
+objets moteur `tdstEngineObject`…), marquées « à déplacer ».
+
+## Code recompilé (`src/`) et banc différentiel
+
+- Un dossier par module (`src/mth`, `src/hie`, `src/geo`, `src/col`…). Avant chaque fonction, un commentaire qui
+  commence par les décalages de toutes ses copies d'origine (`/* 0x3a3b0 0x67b20 … : rôle */`) : le banc et
+  `tools/status.py` s'en servent.
+- `src/platform/r3_base.h` : types de base, `R3_FMA`/`R3_FMS`, bits des flottants, `R3_CopyWord`,
+  `R3_FloatToS32` (troncature saturée comme `fctiwz`), `R3_MemMove`, `R3_CHECK_OFFSET`.
+- `src/platform/r3_globals.tsv` : registre des variables globales nommées (décalage dans la section de données
+  ou `code:` pour une constante de la section de code).
+- **Lisibilité** : à exactitude égale, du C qu'un humain lit sans l'assembleur à côté — noms explicites
+  (« supposé » quand le rôle est deviné), constantes nommées, structures plutôt qu'arithmétique de pointeurs,
+  une ligne qui dit ce que fait la fonction, un commentaire court quand une tournure n'est là que pour la fidélité.
+- **Règles de compilation** (tous compilateurs) : `-ffp-contract=off -fno-strict-aliasing
+  -fno-delete-null-pointer-checks -fwrapv` (+ `-mno-altivec` pour le banc : le calcul AltiVec n'est pas IEEE).
+  `-fwrapv` : CodeWarrior calcule modulo 2³² ; sans cette option, clang a transformé `--n > 0` en `n > 1`
+  (dépassement signé « indéfini »).
+  - Les fusions `fmadds`/`fmsubs` de CodeWarrior sont écrites explicitement (`R3_FMA`/`R3_FMS`, opérandes dans
+    l'ordre FRA, FRC, FRB) : même résultat au bit près sur PowerPC, ARM64 et x86-64 avec FMA.
+  - Pas de TBAA : CodeWarrior n'en faisait pas, et clang réordonne sinon des accès qui se recouvrent.
+  - Simple précision partout ; conversions flottant → entier par `R3_FloatToS32` (la conversion C hors
+    intervalle est indéfinie, et diffère entre ARM64 et x86).
+  - Pas d'astuce dépendante de l'ordre des octets (lire le champ, pas un octet d'un mot).
+- **Écarts tolérés** par le banc :
+  - charge utile et signe des NaN quand plusieurs opérandes sont NaN (le PowerPC propage le premier opérande,
+    clang commute les additions ; non portable de toute façon) ;
+  - lecture de la page 0 par l'original seul : CodeWarrior avance parfois la lecture d'un champ avant le test du
+    pointeur nul ; le C fait le test d'abord ;
+  - boucles sans fin des deux côtés (listes chaînées circulaires tirées au hasard).
+- **ABI** : sous CFM (type AIX), un argument flottant réserve aussi un registre entier
+  (`MulScalarMatrix(dst, s, src)` : `src` dans r5) ; sous SysV (clang), non (`src` dans r4). Les raccords du banc
+  s'en chargent.
+
+### Bancs
+
+`tools/difftest2.py [-n CAS] [--src mod,…] [--build DIR] [--json FICHIER] [MOTIF…]` (banc principal) :
+- compile `src/` pour PowerPC (clang `--target=powerpc-unknown-linux-gnu -mcpu=7450`, lié à 0x30100000) et le
+  charge dans le même Unicorn que le fragment d'origine ; **Unicorn de rosetta-ppc, fidèle au 7447A**
+  (`tools/build_unicorn_g4.sh` → `build/unicorn-g4/`, chargé automatiquement : `fctiw`, FPSCR, AltiVec…) ;
+- entrées aléatoires : zone de test de 4 Ko (pointeurs vers la zone, petits entiers, flottants avec cas limites),
+  arguments d'après le nom décoré, globales lues par la fonction tirées au hasard ; tirages répétés jusqu'à
+  n cas où l'original s'exécute sans faute ; pile et mémoire de test remises à zéro avant chaque exécution ;
+- compare au bit près zone, globales, r3 (sur la largeur du type de retour) et f1 ; le type de retour vient de
+  la notation hongroise, et pour « x » de ce que l'original écrit réellement (f1, r3 ou rien) ;
+- tout appel du code recompilé vers une fonction pas encore recompilée passe par un raccord SysV → CFM généré,
+  qui appelle l'original : les deux versions exécutent le même code appelé.
+`tools/difftest.py` : version sans globales ni appels (bibliothèque commune du précédent).
+`tools/suite.py [-n CAS] [-j PROCESSUS]` : toute la recompilation au banc, un processus par module en parallèle
+(appels entre modules vers l'original) → `build/suite/bilan.txt`, journaux par module, `build/difftest.json`.
+`tools/fundump.py [--indirect] MODULES` : fonctions à écrire (appels et globales annotés, appelées d'abord, sans
+import ; appels indirects avec `--indirect` ; module `-` : fonctions sans préfixe, surtout l'IA).
+**Appels par pointeur de fonction** (`tools/icall.py`, les deux bancs) : le code reste du C ordinaire (`p_fn(…)`) ;
+au banc seulement, son assembleur est retouché : `bctrl` → `bl __r3_icall` (fonction recompilée : saut direct ;
+vecteur de transition CFM du jeu : arguments recalés SysV → CFM d'après le nom décoré de la cible, r2 = TOC du
+vecteur), et l'adresse d'une fonction (`@ha`/`@l`, `.long`) → `__tv_NOM`, vecteur de transition de l'original, pour
+que les pointeurs rangés ou comparés soient ceux du jeu. `__r3_icall` est dans l'image recompilée (un `bl` lointain
+passerait par un relais de l'éditeur de liens qui écrase CTR). `tools/platform_handlers.py` : bibliothèque C (mémoire, chaînes, `rand` de MSL, mathématiques) servie à
+l'identique aux deux versions.
+
+Fiabilité du banc (corrigée au fil de la vague 2) : code d'origine, codes des imports et code recompilé en lecture
+seule ; pile de l'émulateur à 0x5C000000 (hors des valeurs des flottants tirés au hasard) ; pages de données écrites
+restaurées (y compris par les gestionnaires Python) ; mémoire de test et pile remises à zéro ; arguments au-delà de
+8 mots sur la pile (les deux ABI) et jusqu'à 13 flottants ; seules les globales lues par la fonction tirées au
+hasard. **Une fonction pour laquelle aucun tirage ne s'exécute sans faute dans l'original est « non vérifiée »**
+(rien n'a été comparé) : elle a besoin d'un état global réaliste (captures en jeu, à faire).
+Résultats cumulés dans `build/difftest.json` ; `tools/status.py` : avancement par module.
+
+### Banc sur états de jeu réels (`tools/snaptest.py`)
+
+Capture dans rppc (ajout local au clone de rosetta-ppc, `darwin-user/process.c`, non poussé) :
+`RPPC_SNAPSHOT_PC=adr,…` (adresses invitées = 0x0100e4c0 + décalage dans la section de code ; le conteneur est chargé
+à 0x0100e000, sa section de code 0x4c0 plus loin), `RPPC_SNAPSHOT_DIR`, `RPPC_SNAPSHOT_MAX` (instantanés par adresse),
+`RPPC_SNAPSHOT_ARM=FICHIER` (capture armée seulement quand ce fichier existe : on l'arme une fois dans le niveau voulu),
+`RPPC_SNAPSHOT_EXPECT=adr:mot` (armé dès le lancement : attendre que ce mot du code du jeu soit chargé).
+À l'armement, la première instruction de chaque fonction visée est remplacée par une passerelle native (opcode 1, code
+0x40000 + k) qui prend l'instantané puis exécute l'instruction d'origine dans un relais (0x60000000, retour par `ba`) :
+aucun ralentissement en dehors des appels visés (les crochets d'Unicorn ralentissaient tout le jeu). Les pages
+vidées portent les instructions d'origine.
+Mode fenêtre (`start --visible`) : après un long gel (vague d'instantanés), le jeu peut cesser de lire son flot
+d'événements CGS (touches reçues par le serveur, plus traitées) ; cause non trouvée (relance des avis après lecture
+partielle et plafond de 1080 octets par réponse ajoutés dans `cgs.c`, sans effet dans ce cas). Hors écran, les touches
+par script passent : captures pilotées par script (une touche à la fois, ~4 s d'attente : le jeu les traite en retard).
+Chaque instantané : registres (dont `cthread_self`) et toutes les pages lisibles, stockées par contenu
+(`/Volumes/r3env/snap/pages/`, une page identique n'est écrite qu'une fois).
+Rejeu : mémoire rechargée aux mêmes adresses et droits, page par page au premier accès (une fonction touche quelques
+centaines des ~73 000 pages) ; pages modifiables comparées à l'instantané après chaque exécution (les écritures de
+`stwcx.` échappent au crochet d'Unicorn) ; commpage d'origine de l'iBook à la place de celle de rppc
+(passerelles natives) ; trappes rapides 0x7FF1/0x7FF2 servies ; passerelles natives (OpenGL) enregistrées avec leurs vrais
+arguments (signatures de `thunks/gl_dispatch.inc` de rppc, règles CFM, 64 octets pointés pour un pointeur), renvoient 0 ;
+appels de bibliothèque du code recompilé vers la vraie bibliothèque de l'instantané. Comparaison : valeurs finales des
+adresses écrites hors pile, appels natifs, r3/f1. Équivalences : une adresse de la pile courante recopiée en mémoire ou
+passée à OpenGL (cadres SysV et CFM de tailles différentes).
+Sauvegarde de partie utilisée (niveau où Rayman se contrôle entièrement) : `/Volumes/r3env/install/sauvegardes/`.
+Touches (page Options > Keyboard du jeu) : saut C (8 ; maintenu en l'air : vol plané), frappe Espace (49 ; maintenue :
+coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
+
+Autres outils : `tools/disas.py MOTIF` (désassemblage annoté), `tools/leafdump.py MODULES` (feuilles regroupées
+par code identique), `tools/survey.py` (appels et globales de chaque fonction), `tools/reach.py` (fonctions
+atteignables : 6 234 sur 6 240), `tools/funcindex.py`, `tools/ppcdis.py` (désassemblage llvm-mc mis en cache :
+capstone ignore `fcmpo` et d'autres instructions).
+
+Correspondance d'adresses : section de code IDA = décalage dans la section de code ; données IDA = décalage
++ 0x2c5350 ; TOC (r2) = données + 0x8000 (certaines variables sont rangées dans la zone du TOC elle-même).
+
+## État
+
+- 2026-12-04 : environnement complet. **Rayman 3 1.0.2 tourne dans rppc, avec son et vidéos** : vidéos d'intro,
+  écran titre, menu (« 1.0.2 »), saisie du nom, premier niveau. Captures dans `docs/`.
+  Pilotage : `rsession.py start`, `launch "/Applications/Rayman 3/Rayman 3"`, (premier lancement : clic sur « No »
+  (607, 323) au dialogue de mise à jour), `keydown 53`/`keyup 53` (Échap) à l'écran titre, Entrée (`36 13`),
+  flèches (125 = bas). Les touches doivent être tenues (~250 ms) : le jeu interroge l'état du clavier.
+- 2026-12-04 : banc différentiel sous Unicorn en service ; **MTH : 12 fonctions identiques au bit près**
+  (3 000 cas chacune). Compile aussi pour ARM64 et x86-64. Restent dans MTH : `MTH_fn_vInit`, les deux
+  fonctions de rotation (appellent `sin`/`cos`/`sqrt`/`acos` : il faudra décider de la bibliothèque
+  mathématique pour rester exact d'une plate-forme à l'autre), et trois copies en double (`_0`).
+- 2026-12-04 : feuilles des modules du moteur (MTH, HIE, GEO, COL, SECT, WP, CAM, MAT, MEC, PLA, GMT, GLI, TEX,
+  IPT, INO, INT, ISI, GAM, CS, PCS, MC), quatre agents en parallèle pour une partie ; premières fonctions avec
+  globales et appels (pile de matrices HIE, plan lointain GEO, état de chargement GAM). Suite complète
+  (`difftest2.py -n 500`) : **352 fonctions d'origine identiques au bit près, 0 en échec**, 3 sautées (noms non
+  décorés : `MAT_fn_bHasScale`, `MAT_fn_p_stGetTranslation_Handle`, `MAT_fn_vSetTranslation`).
+  Journal : `build/suite.log` ; avancement : `tools/status.py`.
+- 2026-12-04, vague 2 (fonctions avec appels et globales des modules à préfixe, sans import ni appel indirect ;
+  cinq agents et leurs sous-lots) : suite complète (`tools/suite.py -n 200`), voir `build/suite/bilan.txt`.
+  Résultat (avec `-fwrapv` et le banc corrigé) : **979 fonctions d’origine identiques au bit près, 0 en échec,
+  142 non vérifiées** (aucun tirage sans faute dans l’original : état global réaliste à fournir).
+- À ranger : code regroupé dans un seul .c par les agents pour contourner un défaut du banc corrigé depuis
+  (col.c, cam.c, gli.c, hie.c, mec.c, geo.c, fil_list.h) ; vues partielles « à déplacer » à réunir
+  (`g_stEngineStructure` à 0x275558 a cinq noms : CAM_, FON_, GAM_, PLA_, WPG_/LNK_ g_stEngineStructure).
+- 2026-12-04 : banc sur états réels (captures dans le niveau de la sauvegarde) : **65 fonctions capturées, 65
+  identiques sur état réel**. Deux vraies erreurs de traduction trouvées et corrigées, que le banc aléatoire laissait
+  passer : deux conditions inversées (lecture de `bf eq` à l'envers) dans `HIE_fn_vSendCharacterToViewport` (ombre
+  dynamique : choix selon le résultat du découpage) et `HIE_fn_SendListOfFakeInstanceToViewport` (drapeau +0x540 posé
+  si la globale à 0x1f89e0 est nulle). Les autres écarts venaient du banc (Unicorn appelle le crochet d'interruption
+  avec le PC déjà avancé : passerelle OpenGL lue une entrée trop loin ; tampons de sortie de glGet* ; restes de pile).
+- Prochaines étapes : capturer TOUTES les fonctions recompilées en jeu (les conditions inversées passent le banc
+  aléatoire) ; capturer les fonctions non encore appelées (son, cinématiques…) ; appels indirects
+  (pointeurs de fonction CFM : vecteurs de transition) ; imports restants (sprintf…, Toolbox, IndirectX) ; fonctions
+  sans nom (sub_…) appelées ; module son usnd (C++) ; fonctions sans préfixe (IA : `fn_p_st…`, ~2 900).
+- 2026-12-04, captures en jeu de toutes les fonctions recompilées (1 124 adresses ; `/Volumes/r3env/snap` : partie
+  jouée, premier niveau et changement de niveau ; `snap_r2` : lancement ; `snap_r3` : menus, partie et sortie par
+  script) : **768 fonctions capturées, 738 identiques sur état réel**, 5 écarts propres au banc (octets de pile
+  jamais initialisés recopiés par l'original dans un objet : `SND_fn_lCreateMicroSound`, `SND_fn_vSetRetMicroSound`,
+  `SND_fn_s32AddVolumeLineSound`, `GAM_fn_vReadUbiIniFileForGame` via `sscanf` sur chaîne vide ; f1 non défini de
+  `GLI_xSetMaterialTextureScrollingOnOff`), 24 non vérifiées (original en faute : initialisations et fermetures),
+  1 sautée (`MAT_fn_vSetTranslation`). Six vraies erreurs corrigées : `CINE_fn_bIsCinePlaying` (fin de fonction prise
+  pour du code mort), `CAM_fn_vConstraintMoveCutAngles` et `CAM_lHaveITakeSThgIntoTheMug` (conditions inversées),
+  `GLI_DRV_vComputeFogEffect` et `GLI_vFogOff` (pointeurs de paramètres de brouillard pris pour des versions),
+  `GLI_vDoMaterialSelectionForSpriteGenerator` (bit chroma key inversé). Suite aléatoire inchangée : 979 identiques,
+  0 en échec. Non capturées (356) : manette et retour de force, outils (calcul d'éclairage, caméra de mise au point,
+  écran partagé, démo), commandes appelées par pointeur depuis les scripts, création d'objets du chargement texte
+  (le jeu charge ses niveaux en binaire). Liste : `build/snap_targets_rest2.txt`.
+- 2026-12-04 : appels par pointeur de fonction suivis par les deux bancs (`tools/icall.py`). Premier module de l'IA
+  (`src/ai`) : tables de conditions, fonctions, procédures, opérateurs, et répartition de l'interprète
+  (`fn_p_stEvalTree`, `fn_p_stEvalCondition/Operator/Function/Procedure`) ; types `tdstNodeInterpret` et
+  `tdstGetSetParam` déplacés de cam.h. Suite aléatoire : **988 identiques, 0 en échec, 142 non vérifiées** ; rejeu
+  des captures inchangé (les fonctions CAM qui appellent `fn_p_stEvalTree` passent maintenant par la version
+  recompilée et ses appels indirects : identiques). Appel système (`sc`) toujours traité comme une faute : le
+  simuler (mach_msg, write) fait boucler les bibliothèques. Restant sans préfixe (IA surtout, hors libpng/libjpeg) :
+  1 434 groupes testables (`fundump.py --indirect -`).

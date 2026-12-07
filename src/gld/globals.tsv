@@ -1,0 +1,9 @@
+GLD_g_a_p_stDevices	0x1e0b78	64	GLD_tdstDevice *[16] : périphériques d'affichage (taille d'après GLD_bIsDeviceHandleValid)
+GLD_g_ulBackgroundColor	0x44cc	4	ubiU32 : couleur de fond pour l'effacement (zone du TOC)
+GLD_g_uwSmoothSynchroTimer	0x44bc	2	ubiU16 : minuteur de synchronisation (0xBEEF = pas encore créé) (zone du TOC)
+GLD_g_lSmoothSynchroCount1	0x44c0	4	ubiS32 : compteur de synchronisation remis à 0 (supposé) (zone du TOC)
+GLD_g_lSmoothSynchroCount2	0x44c4	4	ubiS32 : compteur de synchronisation remis à 0 (supposé) (zone du TOC)
+GLD_g_xMillisecondsPerTick	0x44c8	4	float : 1000 / fréquence du minuteur (zone du TOC)
+GLD_g_lNbFlips	0x1e0bb8	4	ubiS32 : nombre d'échanges de tampons
+GLD_g_bDeviceBusy	0x1e0b6c	4	ubiS32 : périphérique en cours d'échange ou d'effacement
+GLD_g_bWaitBeforeDraw	0x1e0b70	4	ubiS32 : attente demandée avant de dessiner (supposé ; non nul : boucle sans fin)

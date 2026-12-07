@@ -1,0 +1,6 @@
+WAT_g_bRandomImpulseGeneration	0x19ae64	4	ubiS32 : génération d impulsions aléatoires (vagues) active
+WAT_g_ulRandomImpulsePeriod	0x19ae60	4	ubiU32 : paramètre des impulsions aléatoires (période, supposé)
+WAT_g_bCapsTested	0x19aef8	4	ubiS32 : capacités du périphérique déjà testées
+WAT_g_bCapsOk	0x19aef4	4	ubiU32 : TextureOpCaps contient ADDSIGNED et SUBTRACT
+WAT_g_ulTextureSize	0x10350	4	ubiU32 : taille de la texture d eau
+WAT_g_ulTextureHalfSizeMinus1	0x10354	4	ubiU32 : taille / 2 - 1

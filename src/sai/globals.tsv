@@ -1,0 +1,2 @@
+SAI_g_ucModuleId	0x133cb	1	ubiU8 : identifiant du module SAI auprès du gestionnaire d'erreurs (255 : pas encore attribué)
+SAI_g_stInternalStructure	0x275068	8	SAI_tdstInternalStructure : liste des valeurs enregistrées

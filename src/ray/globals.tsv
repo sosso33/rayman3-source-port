@@ -1,0 +1,2 @@
+# Globales du module RAY : nom<TAB>décalage (section de données)<TAB>taille<TAB>type : rôle
+RAY_g_a_stVertexColors	0x278d68	64	GEO_tdstColor[] : couleurs de travail par sommet (taille inconnue : fenêtre de 64 octets)

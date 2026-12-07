@@ -1,0 +1,37 @@
+HIE_g_lNbMatrixInStack	0x271b44	4	ubiS32 : nombre de matrices dans la pile de dessin
+HIE_g_p_stCurrentMatrix	0x271b48	4	MAT_tdstTransformation * : sommet de la pile de dessin
+HIE_g_a_p_stMatrixStack	0x271b50	200	MAT_tdstTransformation *[50] : pile des matrices de dessin ([0] = identité)
+HIE_g_p_stCurrentMatrixCopy	0x1fd5c	4	MAT_tdstTransformation * : copie du sommet de la pile de dessin (lue par GLI, supposé)
+HIE_g_p_stUpdateCurrentMatrix	0x271dd0	4	MAT_tdstTransformation * : matrice globale courante pendant HIE_fn_vUpdateGlobalMatrix
+HIE_g_a_hSuperImposedObjects	0x2709e8	128	HIE_tdstSuperObject *[32] : objets superposés affichés dans la fenêtre fixe
+HIE_g_wNbSuperImposedObjects	0x270962	2	ubiS16 : nombre d'objets superposés
+HIE_g_a_hSavedSuperImposedObjects	0x270968	128	HIE_tdstSuperObject *[32] : objets superposés mis de côté (HIE_fn_SO_SwitchSuperImposedTab)
+HIE_g_wNbSavedSuperImposedObjects	0x270960	2	ubiS16 : nombre d'objets superposés mis de côté
+HIE_g_ucSuperImposedLevel	0x271dd4	1	ubiU8 : niveau courant de la table des objets superposés
+HIE_g_a_ucSavedSuperImposedLevels	0x271dd8	32	ubiU8[32] : niveau de chaque objet mis de côté (taille estimée, 56 au plus avant la globale suivante)
+HIE_g_ucCharacterRLIParam1	0x271c3a	1	ubiU8 : paramètre 1 du RLI des personnages (supposé)
+HIE_g_ucCharacterRLIParam2	0x271c39	1	ubiU8 : paramètre 2 du RLI des personnages, base 0 (supposé)
+HIE_g_ucCharacterRLIParam3	0x271c38	1	ubiU8 : paramètre 3 du RLI des personnages, base 0 (supposé)
+HIE_g_xCharacterRLIFactor	0x271c34	4	float : facteur du RLI des personnages (supposé)
+HIE_g_hMirrorGeometricObject	0x27093c	4	GEO_tdstGeometricObject * : objet géométrique d'un miroir trouvé (variable statique de HIE_fn_hFindAllMirrorsInHierarchy)
+HIE_g_xMirrorLODThreshold	0x270940	4	float : seuil de niveau de détail lu avec (variable statique)
+HIE_g_hCurrentFakeInstance	0x27095c	4	HIE_tdstSuperObject * : personnage en cours d'envoi comme fausse instance (NULL sinon)
+HIE_g_lFakeInstanceUnknown1	0x19adac	4	ubiS32 : remis à 0 au début de l'envoi des fausses instances (rôle inconnu)
+HIE_g_lFakeInstanceUnknown2	0x19adb0	4	ubiS32 : mis à -1 au début de l'envoi des fausses instances (rôle inconnu)
+HIE_g_ulFakeInstanceCondition	0x1f89e0	4	ubiU32 : condition lue par HIE_fn_SendListOfFakeInstanceToViewport (rôle inconnu)
+HIE_g_ulDetectType	0x4598	4	ubiU32 : type du super-objet testé (statique de HIE_cDetectObjectIntersectSegmentWithSuperObject, zone du TOC)
+HIE_g_hDetectCollideObject	0x459c	4	COL_tdstCollideObject * : objet de collision testé (statique, zone du TOC)
+HIE_g_hDetectGeometricObject	0x45a0	4	GEO_tdstGeometricObject * : objet géométrique trouvé (statique, zone du TOC)
+HIE_g_bDetectHit	0x45a4	1	ubiU8 : volume de visibilité touché (statique, zone du TOC)
+HIE_g_ucDetectIsBox	0x45a5	1	ubiU8 : drapeau « boîte » (0x10) du super-objet (statique, zone du TOC)
+HIE_g_p_stDetectTranslation	0x45a8	4	MTH3D_tdstVector * : translation de la matrice globale (statique, zone du TOC)
+HIE_g_p_stDetectBox	0x45ac	4	COL_tdstParallelBox * : boîte de visibilité (statique, zone du TOC)
+HIE_g_p_stDetectSphere	0x45b0	4	COL_tdstBoundingSphere * : sphère de visibilité (statique, zone du TOC)
+HIE_g_stDetectInvMatrix	0x271c5c	84	MAT_tdstTransformation : inverse de la matrice globale (statique)
+HIE_g_stDetectLocalDirection	0x271cb0	12	MTH3D_tdstVector : direction du segment dans le repère local (statique)
+HIE_g_stDetectLocalPoint	0x271cbc	12	MTH3D_tdstVector : origine du segment dans le repère local (statique)
+HIE_g_stDetectBoxMax	0x271cc8	12	MTH3D_tdstVector : coin maximal de la boîte dans le repère du monde (statique)
+HIE_g_stDetectBoxMin	0x271cd4	12	MTH3D_tdstVector : coin minimal de la boîte dans le repère du monde (statique)
+HIE_g_stEngineStructure	0x275558	104	HIE_tdstEngineStructure_ : g_stEngineStructure (GAM), vue partielle jusqu'à +0x68 (alias de GAM_g_stEngineStructure)
+HIE_g_ulNbCheapCharacterLists	0x16bd8c	4	ubiU32 : nombre de listes de fausses instances
+HIE_g_a_stCheapCharacterLists	0x16bd90	1364	tdstCheapCharacterList[] : listes de fausses instances (0x554 octets chacune ; nombre inconnu, une seule comptée)

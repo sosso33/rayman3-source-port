@@ -1,0 +1,280 @@
+/*
+ * sct.c — module SCT : envoi des secteurs au viewport, portails, miroirs, changement de secteur.
+ * Globales : src/sct/globals.tsv (GLI_g_ucDynShadowState : src/gli/globals.tsv).
+ */
+#include "sct.h"
+
+extern ubiU8 GLI_g_ucDynShadowState;
+extern ubiU8 SCT_g_bOnlySpecialCharacters;
+extern ubiS32 SCT_g_bInitMaterialForGoThrough;
+extern ubiU8 SCT_g_ucErrorModuleId;
+
+/* Écart (somme des valeurs absolues) en dessous duquel deux boîtes sont confondues */
+#define SCT_C_xSameBoxEpsilon 0.01f
+/* Nombre maximal de miroirs */
+#define SCT_C_wMaxMirrors 6
+/* Identifiant de module d'erreur pas encore attribué */
+#define SCT_C_ucNoErrorModule 255
+
+/* Valeur absolue par effacement du bit de signe (l'original passe par la mémoire) */
+static MTH_tdxReal SCT_fn_xAbs(MTH_tdxReal x)
+{
+    return R3_BitsFloat(R3_FloatBits(x) & 0x7FFFFFFFu);
+}
+
+/* lIfNegative si x < 0, sinon -lIfNegative (NaN : -lIfNegative) */
+static ubiS32 SCT_fn_lSign(MTH_tdxReal x, ubiS32 lIfNegative)
+{
+    return x < 0.0f ? lIfNegative : -lIfNegative;
+}
+
+/* COL_fn_pGetMinPointOfParallelBox (0x967d0, réduite à « blr » et absente de l'index : écrite ici) */
+static MTH3D_tdstVector *SCT_fn_pGetMinPointOfParallelBox(COL_tdstParallelBox *p_stBox)
+{
+    return (MTH3D_tdstVector *)p_stBox;
+}
+
+/* Point dans les bornes d'un secteur (bornes copiées comme l'original, comparaisons fcmpo : NaN = dedans) */
+static ACP_tdxBool SCT_fn_bIsInSectorBox(MTH3D_tdstVector *p_stPoint, SECT_tdstSector *p_stSector)
+{
+    MTH_tdxReal a_xBox[6];
+
+    R3_CopyWord(&a_xBox[0], &p_stSector->stMinPoint.xX);
+    R3_CopyWord(&a_xBox[1], &p_stSector->stMinPoint.xY);
+    R3_CopyWord(&a_xBox[2], &p_stSector->stMinPoint.xZ);
+    R3_CopyWord(&a_xBox[3], &p_stSector->stMaxPoint.xX);
+    R3_CopyWord(&a_xBox[4], &p_stSector->stMaxPoint.xY);
+    R3_CopyWord(&a_xBox[5], &p_stSector->stMaxPoint.xZ);
+    if (p_stPoint->xX < a_xBox[0] || p_stPoint->xX > a_xBox[3])
+        return 0;
+    if (p_stPoint->xY < a_xBox[1] || p_stPoint->xY > a_xBox[4])
+        return 0;
+    if (p_stPoint->xZ < a_xBox[2] || p_stPoint->xZ > a_xBox[5])
+        return 0;
+    return 1;
+}
+
+/* 0x166050 : envoie au viewport la partie dynamique d'un secteur (lumières statiques, brouillard, personnages
+ * et leurs ombres) */
+void SCT_fn_vSendSectorToViewportDynamic(MTH3D_tdstVector *p_stCameraPos, GLD_tdstViewportAttributes *p_stVpt,
+                                         HIE_tdstSuperObject *hSector, ubiS32 lDrawMask, ubiS32 lParam)
+{
+    SECT_tdstSector *p_stSector = SECT_M_Sector(hSector);
+    SECT_tdstListOfDNMLights *p_stLightNode;
+    SECT_tdstListOfSOCharacters *p_stCharNode;
+    ubiU32 ulNbLights = 0;
+    ubiS32 lNbAdded;
+    ubiU8 ucLighted;
+
+    (void)p_stCameraPos;
+    if (fn_bIsTransitionInProgress() && hSector->xTransition == 0)
+        return;
+    if (lParam == 0 && SCT_g_bOnlySpecialCharacters == 0)
+        return;
+    GLI_vResetTableOfActiveLightsForChar(1);
+    SECT_fn_vSendFogToViewport(p_stVpt, hSector);
+    if ((lDrawMask & SCT_C_DrawMask_Lighted) && (hSector->lDrawModeMask & SCT_C_DrawMask_Lighted)) {
+        lNbAdded = 0;
+        for (p_stLightNode = SECT_M_Sector(hSector)->stListOfStaticLights.hFirstElement; p_stLightNode != NULL;
+             p_stLightNode = p_stLightNode->hNextBrother) {
+            GLI_tdstLight *p_stLight = p_stLightNode->hDNMLights;
+
+            ucLighted = GLI_ucGetObjectLighted(p_stLight);
+            if (ucLighted & SCT_C_ucLightLightsObjects) {
+                GLI_vAddLightToViewport(p_stVpt, p_stLight);
+                lNbAdded++;
+            }
+            /* (ucLighted & SCT_C_ucLightIsCartoon) : GLI_vAddCartoonLight(p_stLight), fonction vide (0x1f84e0) */
+        }
+        ulNbLights = lNbAdded;
+    }
+    GEO_vSetZFar(fn_xGetSectorZFar(hSector));
+    GEO_vSetZFarTransparencyZone(0.0f);
+    for (p_stCharNode = p_stSector->stListOfCharacters.hFirstElement; p_stCharNode != NULL;
+         p_stCharNode = p_stCharNode->hNextBrother) {
+        HIE_tdstSuperObject *hChar = p_stCharNode->hPointerOfCharacter;
+        ubiS32 lCharMask = hChar->lDrawModeMask;
+        ubiU32 ulCustomBits = fn_ulStandardGameGetCustomBitsSO(hChar);
+
+        GEO_xReinitZFarTransparencyLevel();
+        if ((SCT_g_bOnlySpecialCharacters == 0 || (ulCustomBits & SCT_C_CustomBit_AlwaysDisplay))
+            && (lCharMask & SCT_C_DrawMask_Visible)) {
+            ubiU8 ucShadowState = GLI_g_ucDynShadowState;
+
+            HIE_fn_vSendCharacterToViewport(p_stVpt, hChar, lCharMask & lDrawMask, lParam);
+            GLI_g_ucDynShadowState = ucShadowState;
+            SHW_fn_vDrawShadow(p_stVpt, hChar, hSector, lDrawMask);
+        }
+    }
+    if ((ubiS16)ulNbLights != 0)
+        GLI_vPopLightsInViewport(p_stVpt, (ubiU32)(ubiS32)(ubiS16)ulNbLights);
+}
+
+/* 0x166270 : envoie au viewport la partie statique d'un secteur ; renvoie le résultat du test de visibilité
+ * de sa boîte (boîte visuelle, ou bornes du secteur quand elles diffèrent) */
+ubiS32 SCT_fn_lSendSectorToViewportStatic(MTH3D_tdstVector *p_stCameraPos, GLD_tdstViewportAttributes *p_stVpt,
+                                          HIE_tdstSuperObject *hSector, ubiS32 lDrawMask)
+{
+    SECT_tdstSector *p_stSector = SECT_M_Sector(hSector);
+    COL_tdstParallelBox *p_stBox;
+    MTH3D_tdstVector *p_stMin, *p_stMax, *p_stBoxMin, *p_stBoxMax;
+    MTH3D_tdstVector stDMin, stDMax;
+    ubiS32 lCulling, lMinSigns, lMaxSigns;
+
+    (void)p_stCameraPos;
+    SECT_fn_vSendFogToViewport(p_stVpt, hSector);
+    p_stBox = (COL_tdstParallelBox *)hSector->hVisualBoundingVolume;
+    p_stMin = SECT_fn_p_stGetMinPointInBorder(p_stSector);
+    p_stMax = SECT_fn_p_stGetMaxPointInBorder(p_stSector);
+    if (p_stBox == NULL)
+        return GEO_lCullingBox(p_stVpt, p_stMin, p_stMax, 0);
+
+    p_stBoxMin = SCT_fn_pGetMinPointOfParallelBox(p_stBox);
+    p_stBoxMax = COL_fn_pGetMaxPointOfParallelBox(p_stBox);
+    lCulling = GEO_lCullingBox(p_stVpt, p_stBoxMin, p_stBoxMax, 0);
+    stDMin.xX = p_stMin->xX - p_stBoxMin->xX;
+    stDMin.xY = p_stMin->xY - p_stBoxMin->xY;
+    stDMin.xZ = p_stMin->xZ - p_stBoxMin->xZ;
+    stDMax.xX = p_stMax->xX - p_stBoxMax->xX;
+    stDMax.xY = p_stMax->xY - p_stBoxMax->xY;
+    stDMax.xZ = p_stMax->xZ - p_stBoxMax->xZ;
+
+    /* boîte visuelle et bornes confondues : le test de la boîte suffit */
+    if (SCT_fn_xAbs(SCT_fn_xAbs(stDMin.xZ) + (SCT_fn_xAbs(stDMin.xX) + SCT_fn_xAbs(stDMin.xY))) < SCT_C_xSameBoxEpsilon
+        && SCT_fn_xAbs(SCT_fn_xAbs(stDMax.xZ) + (SCT_fn_xAbs(stDMax.xX) + SCT_fn_xAbs(stDMax.xY)))
+               < SCT_C_xSameBoxEpsilon) {
+        /* rien */
+    } else {
+        /* +3 / -3 : les bornes du secteur sont toutes en deçà (ou au-delà) du minimum de la boîte */
+        lMinSigns = SCT_fn_lSign(stDMin.xZ, 1) + (SCT_fn_lSign(stDMin.xX, 1) + SCT_fn_lSign(stDMin.xY, 1));
+        if (lMinSigns == -3 || lMinSigns == 3)
+            lMaxSigns = SCT_fn_lSign(stDMax.xZ, -1) + (SCT_fn_lSign(stDMax.xX, -1) + SCT_fn_lSign(stDMax.xY, -1));
+        else
+            lMaxSigns = 0;
+        if (lMinSigns != lMaxSigns) {
+            if (lCulling == 0)
+                lCulling = GEO_lCullingBox(p_stVpt, p_stMin, p_stMax, 0);
+        } else if (lMinSigns > 0) {
+            lCulling = GEO_lCullingBox(p_stVpt, p_stMin, p_stMax, 0);
+        }
+    }
+    if (lCulling != 0 || (hSector->ulFlags & SCT_C_Flag_AlwaysSendStatic))
+        HIE_fn_vSendStaticWorldToViewport(p_stVpt, hSector, lDrawMask, lCulling);
+    return lCulling;
+}
+
+/* 0x1668e0 */
+void SCT_fn_vInitMaterialForGoThrough(void)
+{
+    SCT_g_bInitMaterialForGoThrough = 1;
+}
+
+/* 0x166e70 : pré-découpage de tous les portails de la hiérarchie (l'original déroule 8 niveaux de récursion) */
+void SCT_fn_vDoPreClippingForPortal(HIE_tdstSuperObject *hSO)
+{
+    HIE_tdstSuperObject *hChild;
+
+    for (hChild = hSO->hFirstElement; hChild != NULL; hChild = hChild->hNextBrother) {
+        if (hChild->ulTypeOfLinkedObject & SCT_C_Type_Portal)
+            SCT_fn_vPreClippingForOnePortal(hChild);
+        else
+            SCT_fn_vDoPreClippingForPortal(hChild);
+    }
+}
+
+/* 0x166dc0 : marque les secteurs qui contiennent un miroir et prépare leurs portails */
+void SCT_fn_vInitMirrorFlagForAllSectors(HIE_tdstSuperObject *hFatherSector)
+{
+    HIE_tdstSuperObject *hSector;
+
+    for (hSector = hFatherSector->hFirstElement; hSector != NULL; hSector = hSector->hNextBrother) {
+        if (HIE_fn_bFindMirrorInHierarchy(hSector) != 0) {
+            hSector->lDrawModeMask &= ~SCT_C_DrawMask_NoMirror;
+            SCT_fn_vDoPreClippingForPortal(hSector);
+        }
+    }
+}
+
+/* 0x168310 : miroirs du secteur visible et des secteurs en interaction graphique ; a_hMirrorSector reçoit le
+ * secteur de chaque miroir trouvé */
+void SCT_fn_vFindAllMirrorsInVisibleSector(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSuperObject *hSector,
+                                           HIE_tdstSuperObject **a_hMirrorSO, void **a_hMirrorGeo,
+                                           HIE_tdstSuperObject **a_hMirrorSector, ubiS16 *p_wNbMirrors)
+{
+    SCT_tdstGraphicInteractionNode *p_stNode;
+    ubiS16 wIndex, wPrevNb, wNbSectors;
+
+    *p_wNbMirrors = 0;
+    if (fn_bIsTransitionInProgress())
+        return;
+    if ((hSector->lDrawModeMask & SCT_C_DrawMask_NoMirror) == 0)
+        HIE_fn_hFindAllMirrorsInHierarchy(p_stVpt, hSector, a_hMirrorSO, a_hMirrorGeo, p_wNbMirrors,
+                                          SCT_C_wMaxMirrors);
+    for (wIndex = 0; wIndex < (wPrevNb = *p_wNbMirrors); wIndex++)
+        a_hMirrorSector[wIndex] = hSector;
+
+    p_stNode = ((SCT_tdstSectorInteractions *)hSector->hLinkedObject)->hFirstGraphic;
+    wNbSectors = (ubiS16)((SCT_tdstSectorInteractions *)hSector->hLinkedObject)->lNbGraphic;
+    for (; wNbSectors > 0; wNbSectors--) {
+        if ((p_stNode->hSector->lDrawModeMask & SCT_C_DrawMask_NoMirror) == 0)
+            HIE_fn_hFindAllMirrorsInHierarchy(p_stVpt, p_stNode->hSector, a_hMirrorSO, a_hMirrorGeo, p_wNbMirrors,
+                                              SCT_C_wMaxMirrors);
+        for (wIndex = wPrevNb; wIndex < (wPrevNb = *p_wNbMirrors); wIndex++)
+            a_hMirrorSector[wIndex] = p_stNode->hSector;
+        p_stNode = p_stNode->pNext;
+    }
+}
+
+/* 0x178cb0 */
+void SCT_fn_vFirstInit(void)
+{
+    if (SCT_g_ucErrorModuleId == SCT_C_ucNoErrorModule)
+        SCT_g_ucErrorModuleId = Erm_fn_ucInitErrMsg();
+}
+
+/* 0x1797f0 : met à jour le secteur courant (*p_hSector) d'un point qui a bougé, en essayant d'abord les secteurs
+ * voisins (collision) avant une recherche complète */
+void SCT_fn_vTestChangeSectorWithHistory(MTH3D_tdstVector *p_stOldPos, MTH3D_tdstVector *p_stNewPos,
+                                         HIE_tdstSuperObject **p_hSector)
+{
+    HIE_tdstSuperObject *hSector = *p_hSector;
+    SECT_tdstSector *p_stSector = SECT_M_Sector(hSector);
+    SCT_tdstCollisionInteractionNode *p_stNode;
+    ubiS32 lCount;
+
+    (void)p_stOldPos;
+    if (SCT_fn_bIsInSectorBox(p_stNewPos, p_stSector) && p_stSector->xVirtual == 0) {
+        /* toujours dans le secteur : un voisin plus prioritaire qui contient le point l'emporte */
+        lCount = ((SCT_tdstSectorInteractions *)hSector->hLinkedObject)->lNbCollision;
+        p_stNode = ((SCT_tdstSectorInteractions *)hSector->hLinkedObject)->hFirstCollision;
+        if (lCount <= 0)
+            return;
+        do {
+            HIE_tdstSuperObject *hOther = p_stNode->hSector;
+            SECT_tdstSector *p_stOther = SECT_M_Sector(hOther);
+
+            if (!((ubiS8)p_stOther->cPriority > (ubiS8)p_stSector->cPriority))
+                return;
+            if (p_stOther->xVirtual == 0 && SCT_fn_bIsInSectorBox(p_stNewPos, p_stOther)) {
+                *p_hSector = hOther;
+                return;
+            }
+            p_stNode = p_stNode->pNext;
+        } while (--lCount != 0);
+        return;
+    }
+    lCount = ((SCT_tdstSectorInteractions *)hSector->hLinkedObject)->lNbCollision;
+    p_stNode = ((SCT_tdstSectorInteractions *)hSector->hLinkedObject)->hFirstCollision;
+    if (lCount > 0) {
+        do {
+            HIE_tdstSuperObject *hOther = p_stNode->hSector;
+
+            if (SECT_M_Sector(hOther)->xVirtual == 0 && SCT_fn_bIsInSectorBox(p_stNewPos, SECT_M_Sector(hOther))) {
+                *p_hSector = hOther;
+                return;
+            }
+            p_stNode = p_stNode->pNext;
+        } while (--lCount != 0);
+    }
+    *p_hSector = SECT_fn_hResearchInWhatSectorIAm(hSector->hFather, p_stNewPos);
+}

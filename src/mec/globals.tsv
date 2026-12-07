@@ -1,0 +1,1 @@
+MEC_g_stCollideState	0x1eeee8	420	MEC_tdstCollideState : état de la collision de l acteur courant (supposé ; taille estimée >= 0x1a4, obstacle retenu en +0x13c)

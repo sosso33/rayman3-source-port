@@ -1,0 +1,23 @@
+/*
+ * m2d.c — module M2D (menus 2D) : environnement de « revisite » et blocage de la sortie du menu.
+ * Globales : src/m2d/globals.tsv.
+ */
+#include "../platform/r3_base.h"
+
+extern ubiS32 M2D_g_bInRevisitMode;            /* supposé : non nul en mode « revisite » */
+extern ubiU32 M2D_g_ulRevisitEnvironmentNumber;
+extern ubiU32 M2D_g_bForbidExitFromMenu;
+
+/* 0x1c39c0 : numéro de l'environnement de revisite (0 hors du mode revisite) */
+ubiU32 M2D_fn_ulGetRevisitEnvironmentNumber(void)
+{
+    if (M2D_g_bInRevisitMode == 0)
+        return 0;
+    return M2D_g_ulRevisitEnvironmentNumber;
+}
+
+/* 0x1c3a20 */
+void M2D_fn_vForbidExitFromMenu(void)
+{
+    M2D_g_bForbidExitFromMenu = 1;
+}

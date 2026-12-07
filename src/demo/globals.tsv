@@ -1,0 +1,7 @@
+DEMO_g_szDemoFileName	0x24c350	20	char[] : nom du fichier de démo à charger (taille estimée : écart avec la globale suivante)
+DEMO_g_ucDemoBufferState	0x24c364	1	ubiU8 : remis à 0 à l'allocation du tampon (rôle supposé)
+DEMO_g_lTestInputDuringDemo	0x24c378	4	ubiS32 : tester les entrées pendant une démo (supposé : interrompre la démo)
+DEMO_g_uwLoadDemoRequested	0x24c37c	2	ubiU16 : non nul quand une démo doit être chargée
+DEMO_g_uwFirstInitDone	0x24c380	2	ubiU16 : remis à 0 par DEMO_fn_vCloseFirstInit (supposé)
+DEMO_g_lGameInitialized	0x24c3e0	4	ubiS32 : remis à 0 par DEMO_fn_vDesInitGame (supposé)
+DEMO_g_p_vDemoBuffer	0x24c3f8	4	void* : tampon des démos (0x1f4000 octets)

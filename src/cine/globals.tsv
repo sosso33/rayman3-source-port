@@ -1,0 +1,4 @@
+SND_g_lObjectTypeVoice	0x12130	4	ubiS32 : type d'objet sonore (premier canal des cinématiques ; supposé voix)
+SND_g_lObjectTypeSound	0x12134	4	ubiS32 : type d'objet sonore (troisième canal ; supposé bruitage)
+SND_g_lObjectTypeAmbiance	0x1213c	4	ubiS32 : type d'objet sonore sans acteur (deuxième canal, sons de secteur ; supposé ambiance)
+SND_g_lObjectTypeMusic	0x12140	4	ubiS32 : type d'objet sonore sans acteur (quatrième canal ; supposé musique)

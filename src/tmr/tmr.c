@@ -1,0 +1,251 @@
+/*
+ * tmr.c — module TMR : minuteries de haute résolution (création, marche, arrêt, lecture).
+ * Globales : src/tmr/globals.tsv.
+ */
+#include "tmr.h"
+
+extern ubiU8 TMR_g_ucModuleId;
+extern ubiS16 TMR_g_wInitialized;
+extern ubiS16 TMR_g_wNbTimers;
+extern TMR_tdstTimer TMR_g_a_stTimers[TMR_C_wMaxTimers];
+extern ubiU32 TMR_g_a_ulHighResFrequency[];
+extern ubiU32 TMR_g_a_ulFrequency[];
+
+/* Codes d'erreur transmis au gestionnaire d'erreurs */
+#define TMR_C_ErrNotInitialized 2
+#define TMR_C_ErrBadType 3
+#define TMR_C_ErrUnknownFrequency 4
+#define TMR_C_ErrBadTimer 5
+#define TMR_C_ErrBadTimerType 6
+#define TMR_C_ErrNoMoreTimer 7
+
+/* Valeur renvoyée en cas d'erreur */
+#define TMR_C_wError 0x7fff
+
+#define TMR_C_wLastCounterType 1
+
+/* Signale une erreur du module et renvoie le code d'échec */
+static ubiS16 TMR_fn_wError(ubiU16 uwError)
+{
+    Erm_fn_v_UpdateLastError(1, TMR_g_ucModuleId, 0, uwError, -1, 255, 255, NULL);
+    return TMR_C_wError;
+}
+
+/* Compteur -= départ (sur 64 bits). Si les mots forts sont égaux, le mot fort du résultat est mis à 0 sans
+ * tenir compte de la retenue (comme l'original). */
+static void TMR_fn_vSubtractStart(_stTimerCount *p_stCount, ubiU32 ulStartHigh, ubiU32 ulStartLow)
+{
+    if (p_stCount->ulHighPart == ulStartHigh) {
+        p_stCount->ulLowPart -= ulStartLow;
+        p_stCount->ulHighPart = 0;
+        return;
+    }
+    if (p_stCount->ulLowPart >= ulStartLow) {
+        p_stCount->ulLowPart -= ulStartLow;
+    } else {
+        p_stCount->ulLowPart -= ulStartLow;
+        p_stCount->ulHighPart -= 1;
+    }
+    p_stCount->ulHighPart -= ulStartHigh;
+}
+
+/* 0x9c80 : attente active */
+ubiS16 TMR_fn_wWait(ubiU32 ulDelay)
+{
+    if (TMR_g_wInitialized == 0)
+        return TMR_fn_wError(TMR_C_ErrNotInitialized);
+    fn_vTimerWait(ulDelay);
+    return 0;
+}
+
+/* 0x9d10 : fréquence du compteur d'une minuterie (l'index n'est pas vérifié) */
+ubiS16 TMR_fn_wGetTimerFrequency(ubiS16 wTimer, ubiU32 *p_ulFrequency)
+{
+    TMR_tdstTimer *p_stTimer;
+    ubiS16 wType;
+
+    if (TMR_g_wInitialized == 0)
+        return TMR_fn_wError(TMR_C_ErrNotInitialized);
+    p_stTimer = &TMR_g_a_stTimers[wTimer];
+    if (p_stTimer->wState == TMR_C_wTimerFree)
+        return TMR_fn_wError(TMR_C_ErrBadTimer);
+    wType = p_stTimer->wType;
+    if (wType <= TMR_C_wLastCounterType)
+        *p_ulFrequency = TMR_g_a_ulFrequency[wType];
+    else
+        *p_ulFrequency = TMR_g_a_ulHighResFrequency[wType - 5];
+    return 0;
+}
+
+/* 0x9e60 : remet une minuterie à zéro (état « créée ») */
+ubiS16 TMR_fn_wResetTimer(ubiS16 wTimer)
+{
+    TMR_tdstTimer *p_stTimer;
+
+    if (TMR_g_wInitialized == 0)
+        return TMR_fn_wError(TMR_C_ErrNotInitialized);
+    if (wTimer >= TMR_C_wMaxTimers)
+        return TMR_fn_wError(TMR_C_ErrBadTimer);
+    p_stTimer = &TMR_g_a_stTimers[wTimer];
+    if (p_stTimer->wState == TMR_C_wTimerFree)
+        return TMR_fn_wError(TMR_C_ErrBadTimer);
+    if (p_stTimer->wType > TMR_C_wLastCounterType)
+        return TMR_fn_wError(TMR_C_ErrBadTimerType);
+    p_stTimer->wState = TMR_C_wTimerCreated;
+    p_stTimer->stStartCount.ulLowPart = 0;
+    p_stTimer->stStartCount.ulHighPart = 0;
+    p_stTimer->stStopCount.ulLowPart = 0;
+    p_stTimer->stStopCount.ulHighPart = 0;
+    p_stTimer->stOffset.ulLowPart = 0;
+    p_stTimer->stOffset.ulHighPart = 0;
+    return 0;
+}
+
+/* 0x9fd0 : temps écoulé = (compteur courant ou d'arrêt) - départ + décalage */
+ubiS16 TMR_fn_wReadTimer(ubiS16 wTimer, _stTimerCount *p_stCount)
+{
+    TMR_tdstTimer *p_stTimer;
+    ubiS16 wState;
+    ubiU32 ulLow, ulNewLow;
+
+    if (TMR_g_wInitialized == 0)
+        return TMR_fn_wError(TMR_C_ErrNotInitialized);
+    if (wTimer >= TMR_C_wMaxTimers)
+        return TMR_fn_wError(TMR_C_ErrBadTimer);
+    p_stTimer = &TMR_g_a_stTimers[wTimer];
+    wState = p_stTimer->wState;
+    if (wState == TMR_C_wTimerFree)
+        return TMR_fn_wError(TMR_C_ErrBadTimer);
+    if (p_stTimer->wType > TMR_C_wLastCounterType)
+        return TMR_fn_wError(TMR_C_ErrBadTimerType);
+
+    switch (wState) {
+    case TMR_C_wTimerRunning:
+        fn_vTimerGetCounter(p_stTimer->wType, p_stCount);
+        TMR_fn_vSubtractStart(p_stCount, p_stTimer->stStartCount.ulHighPart, p_stTimer->stStartCount.ulLowPart);
+        break;
+    case TMR_C_wTimerStopped:
+        p_stCount->ulLowPart = p_stTimer->stStopCount.ulLowPart;
+        p_stCount->ulHighPart = p_stTimer->stStopCount.ulHighPart;
+        TMR_fn_vSubtractStart(p_stCount, p_stTimer->stStartCount.ulHighPart, p_stTimer->stStartCount.ulLowPart);
+        break;
+    case TMR_C_wTimerCreated:
+    case TMR_C_wTimerValueSet:
+        p_stCount->ulHighPart = 0;
+        p_stCount->ulLowPart = 0;
+        break;
+    default:
+        break;
+    }
+
+    /* ajout du décalage sur 64 bits */
+    ulLow = p_stCount->ulLowPart;
+    ulNewLow = ulLow + p_stTimer->stOffset.ulLowPart;
+    if (ulNewLow < ulLow)
+        p_stCount->ulHighPart += 1;
+    p_stCount->ulLowPart = ulNewLow;
+    p_stCount->ulHighPart += p_stTimer->stOffset.ulHighPart;
+    return 0;
+}
+
+/* 0xa290 : impose la valeur d'une minuterie (l'état n'est pas vérifié) */
+ubiS16 TMR_fn_wSetTimerValue(ubiS16 wTimer, _stTimerCount *p_stValue)
+{
+    TMR_tdstTimer *p_stTimer;
+
+    if (TMR_g_wInitialized == 0)
+        return TMR_fn_wError(TMR_C_ErrNotInitialized);
+    if (wTimer >= TMR_C_wMaxTimers)
+        return TMR_fn_wError(TMR_C_ErrBadTimer);
+    p_stTimer = &TMR_g_a_stTimers[wTimer];
+    if (p_stTimer->wType > TMR_C_wLastCounterType)
+        return TMR_fn_wError(TMR_C_ErrBadTimerType);
+    p_stTimer->stOffset.ulLowPart = p_stValue->ulLowPart;
+    p_stTimer->stOffset.ulHighPart = p_stValue->ulHighPart;
+    p_stTimer->wState = TMR_C_wTimerValueSet;
+    return 0;
+}
+
+/* 0xa3c0 : arrête une minuterie (mémorise le compteur d'arrêt) */
+ubiS16 TMR_fn_wStopTimer(ubiS16 wTimer)
+{
+    TMR_tdstTimer *p_stTimer;
+    _stTimerCount stNow;
+
+    if (TMR_g_wInitialized == 0)
+        return TMR_fn_wError(TMR_C_ErrNotInitialized);
+    if (wTimer >= TMR_C_wMaxTimers)
+        return TMR_fn_wError(TMR_C_ErrBadTimer);
+    p_stTimer = &TMR_g_a_stTimers[wTimer];
+    if (p_stTimer->wState == TMR_C_wTimerFree)
+        return TMR_fn_wError(TMR_C_ErrBadTimer);
+    if (p_stTimer->wType > TMR_C_wLastCounterType)
+        return TMR_fn_wError(TMR_C_ErrBadTimerType);
+    if (p_stTimer->wState == TMR_C_wTimerRunning) {
+        fn_vTimerGetCounter(p_stTimer->wType, &stNow);
+        p_stTimer->stStopCount.ulLowPart = stNow.ulLowPart;
+        p_stTimer->stStopCount.ulHighPart = stNow.ulHighPart;
+    }
+    if (p_stTimer->wState == TMR_C_wTimerValueSet) {
+        /* la valeur imposée devient le temps d'arrêt, compté depuis 0 */
+        p_stTimer->stStopCount.ulLowPart = p_stTimer->stOffset.ulLowPart;
+        p_stTimer->stStopCount.ulHighPart = p_stTimer->stOffset.ulHighPart;
+        p_stTimer->stOffset.ulLowPart = 0;
+        p_stTimer->stOffset.ulHighPart = 0;
+        p_stTimer->stStartCount.ulLowPart = 0;
+        p_stTimer->stStartCount.ulHighPart = 0;
+    }
+    p_stTimer->wState = TMR_C_wTimerStopped;
+    return 0;
+}
+
+/* 0xa580 : démarre une minuterie (le décalage est gardé si une valeur a été imposée) */
+ubiS16 TMR_fn_wStartTimer(ubiS16 wTimer)
+{
+    TMR_tdstTimer *p_stTimer;
+    _stTimerCount stNow;
+
+    if (TMR_g_wInitialized == 0)
+        return TMR_fn_wError(TMR_C_ErrNotInitialized);
+    if (wTimer >= TMR_C_wMaxTimers)
+        return TMR_fn_wError(TMR_C_ErrBadTimer);
+    p_stTimer = &TMR_g_a_stTimers[wTimer];
+    if (p_stTimer->wState == TMR_C_wTimerFree)
+        return TMR_fn_wError(TMR_C_ErrBadTimer);
+    if (p_stTimer->wType > TMR_C_wLastCounterType)
+        return TMR_fn_wError(TMR_C_ErrBadTimerType);
+    fn_vTimerGetCounter(p_stTimer->wType, &stNow);
+    p_stTimer->stStartCount.ulLowPart = stNow.ulLowPart;
+    p_stTimer->stStartCount.ulHighPart = stNow.ulHighPart;
+    if (p_stTimer->wState != TMR_C_wTimerValueSet) {
+        p_stTimer->stOffset.ulLowPart = 0;
+        p_stTimer->stOffset.ulHighPart = 0;
+    }
+    p_stTimer->wState = TMR_C_wTimerRunning;
+    return 0;
+}
+
+/* 0xa720 : crée une minuterie du type demandé ; renvoie son index */
+ubiS16 TMR_fn_wCreateTimer(ubiS16 wType)
+{
+    ubiS16 wTimer;
+
+    if (TMR_g_wInitialized == 0)
+        return TMR_fn_wError(TMR_C_ErrNotInitialized);
+    if (TMR_g_wNbTimers == TMR_C_wMaxTimers)
+        return TMR_fn_wError(TMR_C_ErrNoMoreTimer);
+    if (wType > TMR_C_wLastCounterType)
+        return TMR_fn_wError(TMR_C_ErrBadType);
+    if (TMR_g_a_ulFrequency[wType] == 0)
+        return TMR_fn_wError(TMR_C_ErrUnknownFrequency);
+    for (wTimer = 0; wTimer < TMR_C_wMaxTimers; wTimer++) {
+        if (TMR_g_a_stTimers[wTimer].wState == TMR_C_wTimerFree)
+            break;
+    }
+    if (wTimer == TMR_C_wMaxTimers)
+        return TMR_fn_wError(TMR_C_ErrNoMoreTimer);
+    TMR_g_a_stTimers[wTimer].wType = wType;
+    TMR_g_wNbTimers++;
+    TMR_g_a_stTimers[wTimer].wState = TMR_C_wTimerCreated;
+    return wTimer;
+}

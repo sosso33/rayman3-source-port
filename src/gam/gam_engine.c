@@ -1,0 +1,122 @@
+/*
+ * gam_engine.c — module GAM : état de chargement du moteur.
+ * Globales : src/platform/r3_globals.tsv.
+ */
+#include "gam.h"
+
+/* Modes de chargement du moteur (GAM_g_ulEngineLoadingMode) */
+#define GAM_C_ulLoadingFix 0          /* chargement de la partie fixe (fix.lvl) */
+#define GAM_C_ulLoadingTransition 2   /* chargement d'un niveau avec transition */
+
+extern ubiU32 GAM_g_ulEngineLoadingMode;
+extern char GAM_g_szVignetteCntName[];   /* "Vignette.cnt" */
+
+/* 0x197340 */
+ACP_tdxBool GAM_fn_bIsEngineInFixMode(void)
+{
+    return GAM_g_ulEngineLoadingMode == GAM_C_ulLoadingFix;
+}
+
+/* 0x1972f0 */
+ACP_tdxBool GAM_fn_bIsEngineInTransitionMode(void)
+{
+    return GAM_g_ulEngineLoadingMode == GAM_C_ulLoadingTransition;
+}
+
+/* 0x197380 */
+ubiU16 GAM_fn_uwGetEngineLoading(void)
+{
+    return (ubiU16)GAM_g_ulEngineLoadingMode;
+}
+
+/* 0x196930 : nom du fichier des vignettes de chargement */
+char *GAM_fn_p_szGetVignettesCntNameUsed(void)
+{
+    return GAM_g_szVignetteCntName;
+}
+
+/* ---- Modes de chargement et canal mémoire courant ---- */
+
+#define GAM_C_ulLoadingLevel 1        /* chargement d'un niveau */
+#define GAM_C_lTransitionBloc2 1      /* fn_lGetTransitionBloc : second bloc de transition */
+
+extern ubiU16 GAM_g_uwLoadingLevelFlags;
+extern ubiU32 GAM_g_ulAllocModeStackIndex;
+extern ubiU32 GAM_g_a_ulAllocModeStack[];
+extern ubiU8 GAM_g_bTransitionMemoryAvailable;
+
+/* 0x196e30 : vrai si un des bits demandés est levé (nommée « v » mais renvoie un booléen) */
+ACP_tdxBool GAM_fn_vGetLoadingLevel(ubiU32 ulMask)
+{
+    return (GAM_g_uwLoadingLevelFlags & ulMask) != 0;
+}
+
+/* 0x197170 : passe en mode transition (si la mémoire de transition existe) */
+void GAM_fn_vSetEngineInTransitionMode(void)
+{
+    if (GAM_g_bTransitionMemoryAvailable == 0)
+        return;
+    GAM_g_ulEngineLoadingMode = GAM_C_ulLoadingTransition;
+    if (fn_lGetTransitionBloc() == GAM_C_lTransitionBloc2) {
+        HMU_fn_vSetMemoriesInTransition2Mode();
+        GLI_vSignalCurrentMemoryChannel(HMU_fn_ucGetTransition2NormalMemoryBlock());
+    } else {
+        HMU_fn_vSetMemoriesInTransition1Mode();
+        GLI_vSignalCurrentMemoryChannel(HMU_fn_ucGetTransition1NormalMemoryBlock());
+    }
+}
+
+/* 0x197210 */
+void GAM_fn_vSetEngineInLevelMode(void)
+{
+    GAM_g_ulEngineLoadingMode = GAM_C_ulLoadingLevel;
+    HMU_fn_vSetMemoriesInLevelMode();
+    GLI_vSignalCurrentMemoryChannel(HMU_fn_ucGetLevelNormalMemoryBlock());
+}
+
+/* 0x197280 */
+void GAM_fn_vSetEngineInFixMode(void)
+{
+    GAM_g_ulEngineLoadingMode = GAM_C_ulLoadingFix;
+    HMU_fn_vSetMemoriesInFixMode();
+    GLI_vSignalCurrentMemoryChannel(HMU_fn_ucGetFixNormalMemoryBlock());
+}
+
+/* Passe dans le mode demandé s'il diffère du mode courant (code recopié en ligne dans l'original) */
+static void GAM_fn_vChangeLoadingMode(ubiU32 ulMode)
+{
+    if (GAM_g_ulEngineLoadingMode == ulMode)
+        return;
+    switch (ulMode) {
+    case GAM_C_ulLoadingFix:
+        GAM_fn_vSetEngineInFixMode();
+        break;
+    case GAM_C_ulLoadingLevel:
+        GAM_fn_vSetEngineInLevelMode();
+        break;
+    case GAM_C_ulLoadingTransition:
+        GAM_fn_vSetEngineInTransitionMode();
+        break;
+    default:
+        break;
+    }
+}
+
+/* 0x196f40 : revient au mode de chargement empilé */
+void GAM_fn_vPopAllocMode(void)
+{
+    ubiU32 ulIndex = GAM_g_ulAllocModeStackIndex - 1;
+
+    GAM_g_ulAllocModeStackIndex = ulIndex;
+    GAM_fn_vChangeLoadingMode(GAM_g_a_ulAllocModeStack[ulIndex] & 0xffff);
+}
+
+/* 0x197050 : empile le mode courant et passe dans le mode demandé */
+void GAM_fn_vPushAllocMode(ubiU32 eMode)
+{
+    ubiU32 ulIndex = GAM_g_ulAllocModeStackIndex;
+
+    GAM_g_ulAllocModeStackIndex = ulIndex + 1;
+    GAM_g_a_ulAllocModeStack[ulIndex] = GAM_g_ulEngineLoadingMode;
+    GAM_fn_vChangeLoadingMode(eMode & 0xffff);
+}

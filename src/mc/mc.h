@@ -1,0 +1,25 @@
+/*
+ * mc.h — module MC (personnages principaux). Disposition : template struct_tdstNodeMainCharacter_, confirmée par
+ * le code.
+ */
+#ifndef R3_MC_H
+#define R3_MC_H
+
+#include "../platform/r3_base.h"
+#include "../hie/hie.h"
+
+typedef struct tdstNodeMainCharacter tdstNodeMainCharacter;
+
+struct tdstNodeMainCharacter {
+    HIE_tdstSuperObject *hNewCharacterForTheNextFrame; /* +0x00 personnage qui prendra la main à la trame suivante */
+    HIE_tdstSuperObject *hCharacter;                   /* +0x04 personnage principal actuel */
+    tdstNodeMainCharacter *hNextBrother;               /* +0x08 */
+    tdstNodeMainCharacter *hPrevBrother;               /* +0x0c */
+    void *hFather;                                     /* +0x10 */
+};
+R3_CHECK_OFFSET(tdstNodeMainCharacter, hFather, 0x10);
+
+void MC_fn_vSetCharacterInMainCharacterNode(tdstNodeMainCharacter *p_stNode, HIE_tdstSuperObject *hCharacter);
+void MC_fn_vSetNewMainCharacter(tdstNodeMainCharacter *p_stNode, HIE_tdstSuperObject *hCharacter);
+
+#endif

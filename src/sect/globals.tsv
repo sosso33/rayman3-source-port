@@ -1,0 +1,4 @@
+SECT_g_uwNbSectorsInActiveList	0x1f89bc	2	ubiU16 : nombre de secteurs dans la liste des secteurs actifs
+SECT_g_hLastActiveSector	0x1f89c0	4	HIE_tdstSuperObject * : dernier secteur de la liste des secteurs actifs
+SECT_g_hFirstActiveSector	0x1f89c4	4	HIE_tdstSuperObject * : premier secteur de la liste des secteurs actifs
+SECT_g_cFogForced	0x19b1e4	1	char : brouillard imposé partout (supposé ; non nul : GLI_vFogOn sans lire les lumières du secteur)

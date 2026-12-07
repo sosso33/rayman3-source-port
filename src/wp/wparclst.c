@@ -1,0 +1,416 @@
+/*
+ * wparclst.c — module WPARCLST : poids et capacités des arcs d'une liste, désignés par leur nœud d'arrivée.
+ * Toutes les fonctions renvoient 0 si l'arc est trouvé, -1 sinon (liste ou nœud nul compris).
+ */
+#include "wp.h"
+
+#define WPARCLST_C_lFound 0
+#define WPARCLST_C_lNotFound (-1)
+
+/* Modes de WPARCLST_fn_lChangeCapabilities (noms supposés d'après l'effet ; 0 et 2, 1 et 3 se confondent) */
+#define WPARCLST_C_lCapaAdd 0
+#define WPARCLST_C_lCapaSet 1
+#define WPARCLST_C_lCapaAdd2 2
+#define WPARCLST_C_lCapaSet2 3
+#define WPARCLST_C_lCapaRemove 4
+#define WPARCLST_C_lCapaClear 5
+
+/* Premier arc de la liste qui mène à hNode, NULL si aucun */
+static inline WP_tdstWayArc *WPARCLST_M_FindArc(WP_tdstListOfArc *hList, WP_tdstGraphNode *hNode)
+{
+    WP_tdstWayArc *hArc;
+
+    for (hArc = hList->hFirstElement; hArc != NULL; hArc = hArc->hNextBrother)
+        if (hArc->m_hNode == hNode)
+            return hArc;
+    return NULL;
+}
+
+/* 0x6d340 : poids de l'arc menant à hNode */
+ubiS32 WPARCLST_fn_lGetWeight(WP_tdstListOfArc *hList, WP_tdstGraphNode *hNode, ubiS32 *p_lWeight)
+{
+    WP_tdstWayArc *hArc;
+
+    if (hList == NULL || hNode == NULL)
+        return WPARCLST_C_lNotFound;
+    hArc = WPARCLST_M_FindArc(hList, hNode);
+    if (hArc == NULL)
+        return WPARCLST_C_lNotFound;
+    *p_lWeight = hArc->m_lWeight;
+    return WPARCLST_C_lFound;
+}
+
+/* 0x6d3f0 : change le poids de l'arc menant à hNode */
+ubiS32 WPARCLST_fn_lChangeWeight(WP_tdstListOfArc *hList, WP_tdstGraphNode *hNode, ubiS32 lWeight)
+{
+    WP_tdstWayArc *hArc;
+
+    if (hList == NULL || hNode == NULL)
+        return WPARCLST_C_lNotFound;
+    hArc = WPARCLST_M_FindArc(hList, hNode);
+    if (hArc == NULL)
+        return WPARCLST_C_lNotFound;
+    hArc->m_lWeight = lWeight;
+    return WPARCLST_C_lFound;
+}
+
+/* 0x6d490 : capacités de l'arc menant à hNode */
+ubiS32 WPARCLST_fn_lGetCapabilities(WP_tdstListOfArc *hList, WP_tdstGraphNode *hNode, ubiU32 *p_ulCapabilities)
+{
+    WP_tdstWayArc *hArc;
+
+    if (hList == NULL || hNode == NULL)
+        return WPARCLST_C_lNotFound;
+    hArc = WPARCLST_M_FindArc(hList, hNode);
+    if (hArc == NULL)
+        return WPARCLST_C_lNotFound;
+    *p_ulCapabilities = hArc->m_ulCapability;
+    return WPARCLST_C_lFound;
+}
+
+/* 0x6d540 : ajoute, impose, retire ou efface les capacités de l'arc menant à hNode selon lMode ;
+ * un mode inconnu ne change rien mais l'arc compte comme trouvé */
+ubiS32 WPARCLST_fn_lChangeCapabilities(WP_tdstListOfArc *hList, WP_tdstGraphNode *hNode, ubiU32 ulCapabilities,
+                                       ubiS32 lMode)
+{
+    WP_tdstWayArc *hArc;
+
+    if (hList == NULL || hNode == NULL)
+        return WPARCLST_C_lNotFound;
+    hArc = WPARCLST_M_FindArc(hList, hNode);
+    if (hArc == NULL)
+        return WPARCLST_C_lNotFound;
+    switch (lMode) {
+    case WPARCLST_C_lCapaAdd:
+    case WPARCLST_C_lCapaAdd2:
+        hArc->m_ulCapability |= ulCapabilities;
+        break;
+    case WPARCLST_C_lCapaSet:
+    case WPARCLST_C_lCapaSet2:
+        hArc->m_ulCapability = ulCapabilities;
+        break;
+    case WPARCLST_C_lCapaRemove:
+        hArc->m_ulCapability &= ~ulCapabilities;
+        break;
+    case WPARCLST_C_lCapaClear:
+        hArc->m_ulCapability = 0;
+        break;
+    }
+    return WPARCLST_C_lFound;
+}
+
+/* ==== WPG (vague 2) : construction, recherche et destruction des graphes.
+ * Rangé dans ce fichier parce que ces fonctions appellent les WPARCLST_fn_… ci-dessus (le banc ne relie
+ * pas entre eux deux fichiers d'un même dossier). ==== */
+
+extern WPG_tdstEngineStructure WPG_g_stEngineStructure;
+
+/* Mode d'allocation des graphes (GAM_eLoadingMode, supposé : mémoire du niveau) */
+#define WPG_C_eAllocModeLevel 2
+/* Canal de mémoire HMU des graphes */
+#define WPG_C_ucMemoryChannel 1
+
+/* 0x6dca0 : chemin aléatoire = chemin ordonné en mode aléatoire */
+ubiS32 WPG_fn_lBuildRandomPath(WP_tdstGraph *hGraph, WP_tdstWayPoint *hWP, ubiS32 iParam)
+{
+    return WPG_fn_lBuildOrderedPath(hGraph, hWP, iParam, 1);
+}
+
+/* Retire le nœud de sa liste (LST2) */
+static void WPG_fn_vUnlinkNode(WP_tdstGraphNode *hNode)
+{
+    if (hNode->hNextBrother != NULL)
+        hNode->hNextBrother->hPrevBrother = hNode->hPrevBrother;
+    if (hNode->hPrevBrother != NULL)
+        hNode->hPrevBrother->hNextBrother = hNode->hNextBrother;
+    if (hNode->hFather != NULL) {
+        hNode->hFather->lNumberOfElements--;
+        if (hNode->hFather->hFirstElement == hNode)
+            hNode->hFather->hFirstElement = hNode->hNextBrother;
+        if (hNode->hFather->hLastElement == hNode)
+            hNode->hFather->hLastElement = hNode->hPrevBrother;
+    }
+}
+
+/* 0x6f9a0 : nouveau nœud (point de passage, type) en queue du graphe ; 0, ou -1 si un argument est nul */
+ubiS32 WPG_fn_lAddWayPoint(WP_tdstGraph *hGraph, WP_tdstWayPoint *hWP, ubiS32 lTypeOfWP)
+{
+    WP_tdstGraphNode *hNode;
+
+    if (hGraph == NULL || hWP == NULL)
+        return -1;
+    hNode = NULL;
+    GAM_fn_vPushAllocMode(WPG_C_eAllocModeLevel);
+    if (hWP != NULL) {
+        hNode = (WP_tdstGraphNode *)HMU_fn_p_vMalloc(sizeof(*hNode), WPG_C_ucMemoryChannel);
+        if (hNode != NULL) {
+            hNode->hNextBrother = NULL;
+            hNode->hPrevBrother = NULL;
+            hNode->hFather = NULL;
+            hNode->m_hWayPoint = hWP;
+            hNode->m_lTypeOfWP = lTypeOfWP;
+            hNode->m_lTypeOfWPInit = lTypeOfWP;
+            hNode->m_hListOfArc = WPARCLST_fn_hInit();
+        }
+    }
+    GAM_fn_vPopAllocMode();
+    /* isolement puis ajout en queue (macros LST2 de l'original ; une allocation ratée fait une faute) */
+    WPG_fn_vUnlinkNode(hNode);
+    hNode->hPrevBrother = NULL;
+    hNode->hFather = NULL;
+    hNode->hNextBrother = NULL;
+    hNode->hPrevBrother = hGraph->hLastElement;
+    hNode->hFather = hGraph;
+    if (hGraph->hFirstElement == NULL)
+        hGraph->hFirstElement = hNode;
+    else
+        hGraph->hLastElement->hNextBrother = hNode;
+    hGraph->hLastElement = hNode;
+    hGraph->lNumberOfElements++;
+    return 0;
+}
+
+/* Nœud du graphe qui porte ce point de passage (NULL si aucun) */
+static WP_tdstGraphNode *WPG_fn_hFindNodeOfWayPoint(WP_tdstGraph *hGraph, WP_tdstWayPoint *hWP)
+{
+    WP_tdstGraphNode *hNode;
+
+    for (hNode = hGraph->hFirstElement; hNode != NULL; hNode = hNode->hNextBrother)
+        if (hNode->m_hWayPoint == hWP)
+            break;
+    return hNode;
+}
+
+/* Les fonctions sur un lien cherchent d'abord le nœud d'arrivée, puis celui de départ ; -1 si un argument
+ * est nul ou si un des nœuds manque. */
+
+/* 0x6f880 : ajoute l'arc hFrom -> hTo */
+ubiS32 WPG_fn_lAddArcToWayPoint(WP_tdstGraph *hGraph, WP_tdstWayPoint *hFrom, WP_tdstWayPoint *hTo,
+                                ubiS32 lWeight, ubiU32 ulCapabilities)
+{
+    WP_tdstGraphNode *hNodeTo, *hNodeFrom;
+
+    if (hGraph == NULL || hFrom == NULL || hTo == NULL)
+        return -1;
+    hNodeTo = WPG_fn_hFindNodeOfWayPoint(hGraph, hTo);
+    if (hNodeTo == NULL)
+        return -1;
+    hNodeFrom = WPG_fn_hFindNodeOfWayPoint(hGraph, hFrom);
+    if (hNodeFrom == NULL)
+        return -1;
+    WPARCLST_fn_vAdd(hNodeFrom->m_hListOfArc, hNodeTo, lWeight, ulCapabilities);
+    return 0;
+}
+
+/* 0x6f3f0 : poids de l'arc hFrom -> hTo */
+ubiS32 WPG_fn_lGetLinkWeight(WP_tdstGraph *hGraph, WP_tdstWayPoint *hFrom, WP_tdstWayPoint *hTo,
+                             ubiS32 *p_lWeight)
+{
+    WP_tdstGraphNode *hNodeTo, *hNodeFrom;
+
+    if (hGraph == NULL || hFrom == NULL || hTo == NULL)
+        return -1;
+    hNodeTo = WPG_fn_hFindNodeOfWayPoint(hGraph, hTo);
+    if (hNodeTo == NULL)
+        return -1;
+    hNodeFrom = WPG_fn_hFindNodeOfWayPoint(hGraph, hFrom);
+    if (hNodeFrom == NULL)
+        return -1;
+    return WPARCLST_fn_lGetWeight(hNodeFrom->m_hListOfArc, hNodeTo, p_lWeight);
+}
+
+/* 0x6f510 : change le poids de l'arc hFrom -> hTo */
+ubiS32 WPG_fn_lChangeLinkWeight(WP_tdstGraph *hGraph, WP_tdstWayPoint *hFrom, WP_tdstWayPoint *hTo,
+                                ubiS32 lWeight)
+{
+    WP_tdstGraphNode *hNodeTo, *hNodeFrom;
+
+    if (hGraph == NULL || hFrom == NULL || hTo == NULL)
+        return -1;
+    hNodeTo = WPG_fn_hFindNodeOfWayPoint(hGraph, hTo);
+    if (hNodeTo == NULL)
+        return -1;
+    hNodeFrom = WPG_fn_hFindNodeOfWayPoint(hGraph, hFrom);
+    if (hNodeFrom == NULL)
+        return -1;
+    return WPARCLST_fn_lChangeWeight(hNodeFrom->m_hListOfArc, hNodeTo, lWeight);
+}
+
+/* 0x6f630 : capacités de l'arc hFrom -> hTo */
+ubiS32 WPG_fn_lGetLinkCapabilities(WP_tdstGraph *hGraph, WP_tdstWayPoint *hFrom, WP_tdstWayPoint *hTo,
+                                   ubiU32 *p_ulCapabilities)
+{
+    WP_tdstGraphNode *hNodeTo, *hNodeFrom;
+
+    if (hGraph == NULL || hFrom == NULL || hTo == NULL)
+        return -1;
+    hNodeTo = WPG_fn_hFindNodeOfWayPoint(hGraph, hTo);
+    if (hNodeTo == NULL)
+        return -1;
+    hNodeFrom = WPG_fn_hFindNodeOfWayPoint(hGraph, hFrom);
+    if (hNodeFrom == NULL)
+        return -1;
+    return WPARCLST_fn_lGetCapabilities(hNodeFrom->m_hListOfArc, hNodeTo, p_ulCapabilities);
+}
+
+/* 0x6f750 : change les capacités de l'arc hFrom -> hTo */
+ubiS32 WPG_fn_lChangeLinkCapabilities(WP_tdstGraph *hGraph, WP_tdstWayPoint *hFrom, WP_tdstWayPoint *hTo,
+                                      ubiU32 ulCapabilities, ubiS32 lMode)
+{
+    WP_tdstGraphNode *hNodeTo, *hNodeFrom;
+
+    if (hGraph == NULL || hFrom == NULL || hTo == NULL)
+        return -1;
+    hNodeTo = WPG_fn_hFindNodeOfWayPoint(hGraph, hTo);
+    if (hNodeTo == NULL)
+        return -1;
+    hNodeFrom = WPG_fn_hFindNodeOfWayPoint(hGraph, hFrom);
+    if (hNodeFrom == NULL)
+        return -1;
+    return WPARCLST_fn_lChangeCapabilities(hNodeFrom->m_hListOfArc, hNodeTo, ulCapabilities, lMode);
+}
+
+/* Ajoute au nouveau graphe l'arc hFrom -> hTo avec le poids et les capacités de l'arc d'origine (lus
+ * seulement si les deux nœuds existent : sinon les valeurs précédentes restent) */
+static void WPG_fn_vCopyArc(WP_tdstGraph *hNewGraph, WP_tdstGraphNode *hFrom, WP_tdstGraphNode *hTo,
+                            ubiS32 *p_lWeight, ubiU32 *p_ulCapabilities)
+{
+    if (hFrom != NULL && hTo != NULL)
+        WPARCLST_fn_lGetCapabilities(hFrom->m_hListOfArc, hTo, p_ulCapabilities);
+    if (hFrom != NULL && hTo != NULL)
+        WPARCLST_fn_lGetWeight(hFrom->m_hListOfArc, hTo, p_lWeight);
+    WPG_fn_lAddArcToWayPoint(hNewGraph, hFrom->m_hWayPoint, hTo->m_hWayPoint, *p_lWeight, *p_ulCapabilities);
+}
+
+/* 0x6e380 : nouveau graphe = meilleur chemin ordonné de A à B (boucle fermée : arcs i -> i-1, puis
+ * premier -> dernier) */
+WP_tdstGraph *WPG_fn_hBuildOrderedPathFromAtoB(WP_tdstGraph *hGraph, WP_tdstGraphNode *hNodeA,
+                                               WP_tdstGraphNode *hNodeB, ubiS32 iParam)
+{
+    ubiS32 lNbNodes = hGraph->lNumberOfElements;
+    WP_tdstGraphNode **a_hNodes, **a_hPath;
+    WP_tdstGraph *hNewGraph;
+    ubiS32 i, lPathLength;
+    ubiS32 lWeight = 0;
+    ubiU32 ulCapabilities = 0;
+
+    a_hNodes = (WP_tdstGraphNode **)HMU_fn_p_vMalloc((ubiU32)lNbNodes * 4, WPG_C_ucMemoryChannel);
+    a_hPath = (WP_tdstGraphNode **)HMU_fn_p_vMalloc((ubiU32)lNbNodes * 4, WPG_C_ucMemoryChannel);
+    for (i = 0; i < lNbNodes; i++) {
+        WP_tdstGraphNode *hNode = hGraph->hFirstElement;
+        ubiS32 j;
+
+        for (j = 0; j < i; j++)
+            hNode = hNode->hNextBrother;
+        a_hNodes[i] = hNode;
+        a_hPath[i] = NULL;
+    }
+    GAM_fn_vPushAllocMode(WPG_C_eAllocModeLevel);
+    hNewGraph = (WP_tdstGraph *)HMU_fn_p_vMalloc(sizeof(*hNewGraph), WPG_C_ucMemoryChannel);
+    if (hNewGraph != NULL) {
+        hNewGraph->hFirstElement = NULL;
+        hNewGraph->hLastElement = NULL;
+        hNewGraph->lNumberOfElements = 0;
+    }
+    GAM_fn_vPopAllocMode();
+    lPathLength = WPG_fn_hRecursiveBuildBestOrderedPathFromAtoB(hNodeA, hNodeB, a_hNodes, lNbNodes, a_hPath,
+                                                                iParam);
+    if (lPathLength != 0) {
+        WPG_fn_lAddWayPoint(hNewGraph, a_hPath[0]->m_hWayPoint, a_hPath[0]->m_lTypeOfWP);
+        for (i = 1; i < lPathLength; i++) {
+            WPG_fn_lAddWayPoint(hNewGraph, a_hPath[i]->m_hWayPoint, a_hPath[i]->m_lTypeOfWP);
+            WPG_fn_vCopyArc(hNewGraph, a_hPath[i], a_hPath[i - 1], &lWeight, &ulCapabilities);
+        }
+        WPG_fn_vCopyArc(hNewGraph, a_hPath[0], a_hPath[lPathLength - 1], &lWeight, &ulCapabilities);
+    }
+    HMU_fn_vFree((void **)&a_hNodes, WPG_C_ucMemoryChannel);
+    HMU_fn_vFree((void **)&a_hPath, WPG_C_ucMemoryChannel);
+    return hNewGraph;
+}
+
+/* 0x6eff0 : graphe du niveau le plus proche de la position. Tel quel : la meilleure distance n'est pas
+ * mise à jour, chaque graphe est comparé à la distance du premier (le dernier plus proche que lui gagne). */
+WP_tdstGraph *WPG_fn_hGetNearestGraph(MTH3D_tdstVector *p_stPosition)
+{
+    WPG_tdstListOfGraphs *hList = WPG_g_stEngineStructure.hListOfGraphs;
+    WP_tdstGraph *hBest;
+    MTH_tdxReal xFirstDist;
+
+    if (hList == NULL)
+        return NULL;
+    xFirstDist = WPG_xGetCloserWPDistInGraph(hList->hGraph, p_stPosition);
+    hBest = hList->hGraph;
+    for (hList = hList->hNext; hList != NULL; hList = hList->hNext)
+        if (WPG_xGetCloserWPDistInGraph(hList->hGraph, p_stPosition) < xFirstDist)
+            hBest = hList->hGraph;
+    return hBest;
+}
+
+/* 0x6f2c0 : remet tous les graphes du niveau dans leur état initial */
+void WPG_fn_vReinitAllGraphs(void)
+{
+    WPG_tdstListOfGraphs *hList;
+
+    WP_tdstGraphNode *hNode;
+    WP_tdstWayArc *hArc;
+
+    /* même parcours que WPG_fn_vReinitGraph (wpg.c), copié ici comme dans l'original */
+    for (hList = WPG_g_stEngineStructure.hListOfGraphs; hList != NULL; hList = hList->hNext) {
+        if (hList->hGraph == NULL)
+            continue;
+        for (hNode = hList->hGraph->hFirstElement; hNode != NULL; hNode = hNode->hNextBrother) {
+            hNode->m_lTypeOfWP = hNode->m_lTypeOfWPInit;
+            for (hArc = hNode->m_hListOfArc->hFirstElement; hArc != NULL; hArc = hArc->hNextBrother) {
+                hArc->m_ulCapability = hArc->m_ulCapabilityInit;
+                hArc->m_lWeight = hArc->m_lWeightInit;
+            }
+        }
+    }
+}
+
+/* 0x6fb60 : détruit le graphe (nœuds, listes d'arcs) si la transition le permet */
+void WPG_fn_vDestroy(WP_tdstGraph *hGraph)
+{
+    WP_tdstGraphNode *hNode, *hNext;
+
+    if (!fn_bScriptTransitionDeallocationCondition())
+        return;
+    GAM_fn_vPushAllocMode(WPG_C_eAllocModeLevel);
+    hNode = hGraph->hFirstElement;
+    hNext = (hNode != NULL) ? hNode->hNextBrother : NULL;
+    while (hNode != NULL) {
+        WP_tdstGraphNode *hToFree;
+
+        WPG_fn_vUnlinkNode(hNode);
+        hNode->hNextBrother = NULL;
+        hNode->hPrevBrother = NULL;
+        hNode->hFather = NULL;
+        hToFree = hNode;
+        if (fn_bScriptTransitionDeallocationCondition()) {
+            GAM_fn_vPushAllocMode(WPG_C_eAllocModeLevel);
+            if (hToFree != NULL) {
+                WPARCLST_fn_vDestroy(hToFree->m_hListOfArc);
+                HMU_fn_vFree((void **)&hToFree, WPG_C_ucMemoryChannel);
+                hToFree = NULL;
+            }
+            GAM_fn_vPopAllocMode();
+        }
+        hNode = hNext;
+        hNext = (hNext != NULL) ? hNext->hNextBrother : NULL;
+    }
+    HMU_fn_vFree((void **)&hGraph, WPG_C_ucMemoryChannel);
+    hGraph = NULL;
+    GAM_fn_vPopAllocMode();
+}
+
+/* 0x6fcf0 */
+void WPG_fn_vClearAllocMode(void)
+{
+    GAM_fn_vPopAllocMode();
+}
+
+/* 0x6fd40 */
+void WPG_fn_vSetAllocMode(void)
+{
+    GAM_fn_vPushAllocMode(WPG_C_eAllocModeLevel);
+}

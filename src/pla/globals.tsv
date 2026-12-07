@@ -1,0 +1,11 @@
+PLA_g_stEngineStructure	0x275558	188	PLA_tdstEngineStructure_ : vue partielle de g_stEngineStructure (GAM) : horloge +0x6c, horloge de pause +0xb8 (taille partielle)
+PLA_g_a_stMatrixHeap	0x4550	4	MAT_tdstTransformation * (zone du TOC) : tas de 1 025 matrices des modules d'acteurs
+PLA_g_ulNbSupObjUsed	0x4554	4	ubiU32 (zone du TOC) : nombre de super-objets du tas en service
+PLA_g_ulNextFreeSupObj	0x4558	4	ubiU32 (zone du TOC) : index où reprendre la recherche d'un super-objet libre
+PLA_g_a_stSupObjHeap	0x455c	4	HIE_tdstSuperObject * (zone du TOC) : tas de 1 025 super-objets (128 octets chacun)
+PLA_g_ulMaxSupObjUsed	0x24adac	4	ubiU32 : nombre maximal de super-objets du tas en service (statistique)
+PLA_g_ulUnknown24ada8	0x24ada8	4	ubiU32 : remis à 0 avec les tas (rôle inconnu)
+PLA_g_a_uwSupObjUsed	0x24a5a8	2048	ubiU16[1024] : super-objet du tas en service (1) ou libre (0) ; taille d'après l'index borné à 1024
+PLA_g_ulRandomIndex	0x24adb0	4	ubiU32 : index passé au générateur aléatoire (RND) pour les images tirées au hasard (supposé)
+PLA_g_lFrameByFrame	0x24a5a0	4	ubiS32 : non nul : les animations avancent d'une image par trame (mode image par image, supposé)
+PLA_g_stLinearSpeedVector	0x24a594	12	MTH3D_tdstVector : vitesse linéaire renvoyée par PLA_fn_stGetLinearSpeedVector

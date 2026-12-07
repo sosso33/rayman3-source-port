@@ -1,0 +1,11 @@
+# Globales du module INO (même format que src/platform/r3_globals.tsv)
+INO_g_ucErmModuleId	0x133c9	1	ubiU8 : identifiant du module INO auprès du gestionnaire d'erreurs
+INO_g_swInitDone	0x1ee958	2	ubiS16 : module initialisé
+INO_g_a_hDevice	0x1ee908	80	stDevice *[20] : périphériques créés
+INO_g_swNbDevices	0x1ee904	2	ubiS16 : nombre de périphériques créés
+INO_g_ulMonkeyValue	0x1ee900	4	ubiU32 : « singe » (lecture simulée des périphériques pour les tests automatiques, supposé)
+INO_g_lMouseAvailable	0x1eecd8	4	ubiS32 : souris utilisable
+INO_g_ulInitError	0x1ee8e0	4	ubiU32 : erreur à l'initialisation (aucun périphérique compté si non nul, supposé)
+INO_g_a_stDeviceDesc	0x1e1c80	52240	INO_tdstDeviceDesc[20] : description des périphériques disponibles (2612 octets chacune)
+INO_g_uwNbKeys	0x1ee9a8	2	ubiU16 : nombre de touches du clavier à examiner
+INO_g_a_uwKeyCodes	0x1ee9b0	512	ubiU16[] : codes des touches à examiner (taille estimée : 256 touches)

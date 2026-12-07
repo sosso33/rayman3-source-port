@@ -1,0 +1,136 @@
+/*
+ * geo.h — module GEO (objets géométriques).
+ *
+ * Disposition d'après le code (accès des fonctions) et raymap. Le template GEO_tdstGeometricObject du portage
+ * Mac omet d_stListOfElements (+0x14) : tous les champs suivants y sont décalés de -4 (vérifié sur
+ * GEO_vInitGeometricObject, qui écrit +0x08, +0x0c, +0x0d, +0x1c, +0x20, +0x2a, +0x48, +0x4c, +0x58).
+ */
+#ifndef R3_GEO_H
+#define R3_GEO_H
+
+#include "../platform/r3_base.h"
+#include "../mth/mth.h"
+
+typedef struct GLI_tdstMaterial_ *GLI_tdhMaterial;
+
+typedef struct ACP_tdst2DUVValues {
+    float xU;
+    float xV;
+} ACP_tdst2DUVValues;
+
+typedef struct GEO_tdstTripledIndex {
+    ubiS16 a3_xIndex[3];
+} GEO_tdstTripledIndex;
+
+/* Types d'éléments (d_xListOfElementsTypes) */
+#define GEO_C_xElementIndexedTriangles 1
+#define GEO_C_xElementFaceMaps 2
+
+typedef struct GEO_tdstElementIndexedTriangles {
+    GLI_tdhMaterial hMaterial;                       /* +0x00 */
+    ubiS16 xNbFaces;                                 /* +0x04 */
+    ubiS16 xNbElementUV;                             /* +0x06 nombre de coordonnées de texture */
+    ubiS16 xNbUVSets;                                /* +0x08 jeux d'index de texture (supposé : multitexture) */
+    ubiU8 aPad0a[2];
+    GEO_tdstTripledIndex *d_stListOfFacesTripled;    /* +0x0c */
+    GEO_tdstTripledIndex *d_stListOfFacesTripledIndexOfUV; /* +0x10 */
+    MTH3D_tdstVector *d_stListOfFacesNormals;        /* +0x14 */
+    ACP_tdst2DUVValues *d_stListOfUV;                /* +0x18 */
+    ubiU8 aPad1c[8];
+    ubiU32 ulValue24;                                /* +0x24 (rôle inconnu, mis à 0) */
+    ubiS16 xValue28;                                 /* +0x28 (rôle inconnu, mis à 0) */
+    ubiS16 xIndexOfParallelBox;                      /* +0x2a (supposé ; -1 à la création) */
+    ubiU8 aPad2c[4];
+    ubiU8 ucVisibleInPortal;                         /* +0x30 */
+    ubiU8 aPad31;
+    ubiS16 xValue32;                                 /* +0x32 (rôle inconnu, mis à 0) */
+    ubiU8 aPad34[0x18];
+    ubiS32 lValue4c;                                 /* +0x4c (rôle inconnu, -1 à la création) */
+} GEO_tdstElementIndexedTriangles;
+_Static_assert(sizeof(GEO_tdstElementIndexedTriangles) == 0x50, "GEO_tdstElementIndexedTriangles");
+R3_CHECK_OFFSET(GEO_tdstElementIndexedTriangles, d_stListOfUV, 0x18);
+R3_CHECK_OFFSET(GEO_tdstElementIndexedTriangles, ucVisibleInPortal, 0x30);
+
+typedef struct GEO_tdstElementFaceMaps {
+    void *aReserved[2];                              /* +0x00 */
+    MTH3D_tdstVector *d_stListOfFacesNormals;        /* +0x08 */
+} GEO_tdstElementFaceMaps;
+
+typedef struct GEO_tdstIndexedSphere {
+    MTH_tdxReal xRadius;                             /* +0x00 */
+    GLI_tdhMaterial hMaterial;                       /* +0x04 */
+    ubiS16 xCenterPoint;                             /* +0x08 */
+} GEO_tdstIndexedSphere;
+
+typedef struct GEO_tdstElementSpheres {
+    GEO_tdstIndexedSphere *d_stListOfSpheres;        /* +0x00 */
+    ubiS16 xNbSpheres;                               /* +0x04 */
+    ubiS16 xIndexOfParallelBox;                      /* +0x06 */
+} GEO_tdstElementSpheres;
+
+typedef struct GEO_tdstIndexedCone {
+    ubiS16 xIndexOfPoint1;                           /* +0x00 */
+    ubiS16 xIndexOfPoint2;                           /* +0x02 */
+    MTH_tdxReal xRadius;                             /* +0x04 */
+    GLI_tdhMaterial hMaterial;                       /* +0x08 */
+} GEO_tdstIndexedCone;
+
+typedef struct GEO_tdstElementCones {
+    GEO_tdstIndexedCone *d_stListOfCones;            /* +0x00 */
+    ubiS16 xNbCones;                                 /* +0x04 */
+    ubiS16 xIndexOfParallelBox;                      /* +0x06 */
+} GEO_tdstElementCones;
+
+typedef struct GEO_tdstIndexedAlignedBox {
+    ubiS16 xMinPoint;                                /* +0x00 */
+    ubiS16 xMaxPoint;                                /* +0x02 */
+    GLI_tdhMaterial hMaterial;                       /* +0x04 */
+} GEO_tdstIndexedAlignedBox;
+
+typedef struct GEO_tdstElementAlignedBoxes {
+    GEO_tdstIndexedAlignedBox *d_stListOfAlignedBoxes; /* +0x00 */
+} GEO_tdstElementAlignedBoxes;
+
+typedef struct GEO_tdstParallelBox {
+    MTH3D_tdstVector stMinPoint;                     /* +0x00 */
+    MTH3D_tdstVector stMaxPoint;                     /* +0x0c */
+} GEO_tdstParallelBox;
+
+typedef struct GEO_tdstGeometricObject {
+    MTH3D_tdstVector *d_stListOfPoints;              /* +0x00 */
+    MTH3D_tdstVector *d_stListOfPointsNormals;       /* +0x04 */
+    void *d_dfVertexTransparency;                    /* +0x08 */
+    ubiU8 bVT_Used_As_Sinus_Percent;                 /* +0x0c */
+    ubiU8 bDeformable;                               /* +0x0d */
+    ubiU8 aPad0e[2];
+    ubiS16 *d_xListOfElementsTypes;                  /* +0x10 */
+    void **d_stListOfElements;                       /* +0x14 */
+    void *d_stListOfEdges;                           /* +0x18 */
+    GEO_tdstParallelBox *d_stListOfParallelBoxes;    /* +0x1c */
+    ubiU32 ulType;                                   /* +0x20 (octet de poids faible : mode « look at »)  */
+    ubiS16 xNbPoints;                                /* +0x24 */
+    ubiS16 xNbElements;                              /* +0x26 */
+    ubiS16 xNbEdges;                                 /* +0x28 */
+    ubiS16 xNbParallelBoxes;                         /* +0x2a */
+    MTH_tdxReal xBoundingSphereRadius;               /* +0x2c */
+    MTH3D_tdstVector stBoundingSphereCenter;         /* +0x30 */
+    ubiU8 aPad3c[0x0c];
+    ubiS32 bUsedForShadowDrawing;                    /* +0x48 */
+    ubiS32 bUsedForShadowCreating;                   /* +0x4c */
+    void *p_stCartoonData;                           /* +0x50 */
+    void *pSDC_Data;                                 /* +0x54 */
+    ubiU32 ulReflectionType;                         /* +0x58 */
+} GEO_tdstGeometricObject;
+_Static_assert(sizeof(GEO_tdstGeometricObject) == 0x5c, "GEO_tdstGeometricObject (taille allouée par GEO_vCreateGeometricObject)");
+R3_CHECK_OFFSET(GEO_tdstGeometricObject, d_stListOfElements, 0x14);
+R3_CHECK_OFFSET(GEO_tdstGeometricObject, xNbParallelBoxes, 0x2a);
+R3_CHECK_OFFSET(GEO_tdstGeometricObject, bUsedForShadowDrawing, 0x48);
+R3_CHECK_OFFSET(GEO_tdstGeometricObject, ulReflectionType, 0x58);
+R3_CHECK_OFFSET(GEO_tdstGeometricObject, stBoundingSphereCenter, 0x30);
+
+typedef struct GEO_tdstFaceMapDescriptor {
+    ubiU8 aPad[0x18];
+    GLI_tdhMaterial hMaterial;                       /* +0x18 */
+} GEO_tdstFaceMapDescriptor;
+
+#endif

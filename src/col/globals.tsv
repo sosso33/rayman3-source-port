@@ -1,0 +1,15 @@
+COL_g_p_stCurrentGVForCollision	0x1831c0	4	COL_tdstGVForCollision * : variables de la collision en cours (arête en cours : +0x00, +0x04)
+COL_g_iNbCollidedEdges	0x1831c4	4	int : nombre d arêtes touchées
+COL_g_a_stCollidedEdges	0x1831c8	1400	COL_tdstCollidedEdge[50] : arêtes touchées
+COL_g_xOctreeSelectedDepth	0x185dbc	2	short : profondeur du dernier nœud d octree retenu (supposé)
+COL_g_xOctreeDepth	0x185dbe	2	short : profondeur courante de l exploration de l octree
+COL_g_stGVForCollision	0x183740	1764	COL_tdstGVForCollision : variables de la collision statique objet/objet (taille réelle inconnue, au moins 0x6e4)
+COL_g_p_stCurrentFaceNormal	0x185d48	4	MTH3D_tdstVector * : normale de la face dont on teste une arête
+COL_g_d_lOctreeFaceStamp	0x185db0	4	long * : par face d'octree, dernier passage où elle a été testée
+COL_g_lOctreeFaceStamp	0x185db4	4	long : numéro du passage courant (incrémenté par sphère)
+COL_g_xCurrentEdgeCoefficient	0x4460	4	float (zone du TOC) : coefficient de l'arête testée (rôle supposé)
+COL_g_p_stObstacleTable	0xf930	4	DNM_stMecObstacle * (zone du TOC) : table des obstacles remplie par la collision du personnage
+COL_g_lNbObstacles	0xf934	4	long (zone du TOC) : nombre d'obstacles dans la table
+COL_g_xObstacleInitValue58	0x457c	4	float (zone du TOC) : valeur donnée au champ +0x58 des obstacles (rôle inconnu)
+COL_g_xObstacleInitValue5c	0x4578	4	float (zone du TOC) : valeur donnée au champ +0x5c des obstacles (rôle inconnu)
+COL_g_bNoCollisionForCameras	0x278d14	1	ubiU8 : les caméras n'entrent pas en collision (supposé)

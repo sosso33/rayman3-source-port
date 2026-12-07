@@ -1,0 +1,111 @@
+# Globales du module GLI (vague 2) : nom<TAB>décalage données<TAB>taille<TAB>type : rôle
+GLI_BIG_GLOBALS	0x1dc84	4	GLI_tdstInternalGlobalValues* : grosses globales de GLI
+GLI_g_stDisplayModeConfig	0x18b238	68	GLI_tdstDisplayModeConfig : réglages du pilote (taille d'après l'écart)
+GLI_g_lNbLightsInViewport	0x18b2e0	4	ubiS32 : nombre de lumières du viewport
+GLI_g_a_p_stLightsInViewport	0x18b2e8	200	GLI_tdstLight*[50] : lumières du viewport
+GLI_g_a_ucLightActivityForChar	0x18b2ac	52	ubiU8[] : lumière active pour le personnage (taille d'après l'écart)
+GLI_g_bSendingACharacter	0x19ada8	1	ubiU8 : un personnage est en cours d'envoi
+GLI_g_p_stRLIForNextObject	0x1de7c8	4	ISI_tdstColor* : éclairage précalculé de l'objet suivant
+GLI_g_ulTEXCurrentMemoryChannel	0x1deb14	4	ubiU32 : canal mémoire courant des textures
+GLI_g_ulInstantFadeInParam	0x19af5c	4	ubiU32 : paramètre du fondu instantané (supposé)
+GLI_g_ulInstantFadeInCounter	0x19af58	4	ubiU32 : compteur du fondu instantané (supposé)
+GLI_g_szPathOfTexture	0x19b678	1072	char[] : chemin des textures (taille d'après l'écart)
+GLI_g_ucDynShadowState	0x1de774	1	ubiU8 : état des ombres dynamiques
+GLI_g_ucOutlineMode	0x1de7fc	1	ubiU8 : mode du contour
+GLI_g_ulOutlineColor	0x10378	4	ubiU32 : couleur du contour
+GLI_g_xOutlineWidth	0x1037c	4	float : épaisseur du contour
+GLI_g_xSinusPreMultiplierX	0x10380	4	float : prémultiplicateur de l'effet sinusoïdal
+GLI_g_xSinusPreMultiplierY	0x10384	4	float
+GLI_g_xSinusPreMultiplierZ	0x10388	4	float
+GLI_g_stSinusAmplitude	0x1de8b0	12	MTH3D_tdstVector : amplitude de l'effet sinusoïdal
+GLI_g_a3_lSinusFreqRLI	0x1de8bc	12	ubiS32[3] : fréquences de l'effet sur les couleurs
+GLI_g_a3_lSinusFreqMesh	0x1de8d4	12	ubiS32[3] : fréquences de l'effet sur les sommets
+GLI_g_ucSinusEffectFlag	0x1de89c	1	ubiU8 : drapeaux de l'effet sinusoïdal (bit 0 : second viewport)
+GLI_g_ucSinusEffectState	0x1de89d	1	ubiU8 : état de l'effet sinusoïdal
+GLI_g_hTextureForRendering	0x18ac08	4	void* : texture cible du rendu
+GLI_g_stPicture	0x18b120	24	GLI_tdstPicture : image capturée de l'écran
+GLI_g_ulBigBossLifeBarsAlpha	0x18b568	4	ubiU32 : alpha (octet de poids fort) des barres de vie de boss, 0 = cachées
+GLI_g_ulLifeBarsAlpha	0x18b588	4	ubiU32 : alpha (octet de poids fort) des barres de vie, 0 = cachées
+GLI_g_p_stBigFileTextures	0x1deb08	4	FIL_tdstConcatFile* : fichier concaténé des textures
+GLI_g_bDriverIsOpen	0x19adcc	4	ubiS32 : pilote ouvert (supposé)
+GLI_g_stBigBossLifeBars	0x18b570	24	GLI_tdstBigBossLifeBars : paramètres des barres de vie de boss
+GLI_g_stLifeBars	0x18b58c	28	GLI_tdstLifeBars : paramètres des barres de vie
+GLI_g_ulNbModifiers	0x4498	4	ubiU32 : nombre de modificateurs mémorisés (zone du TOC)
+GLI_g_a_stModifiers	0x19baa8	3600	GLI_tdstModifier[100]
+GLI_g_ulModifierIntensity	0x10368	4	ubiU32 : intensité des modificateurs
+GLI_g_bStencilAvailable	0x19a668	1	ubiU8 : tampon stencil disponible (supposé ; structure de 28 octets)
+GLI_g_ulDynShadowCounter1	0x44a0	4	ubiU32 : compteur des ombres dynamiques (zone du TOC, rôle supposé)
+GLI_g_ulNbShadowFaces	0x1de778	4	ubiU32 : faces d'ombre dessinées à la trame (au plus 15 000)
+GLI_g_ulDynShadowCounter3	0x19c8b8	4	ubiU32 : idem (début d'une zone de 270 008 octets)
+GLI_g_ulDynShadowCounter4	0x449c	4	ubiU32 : idem (zone du TOC)
+GLI_g_p_stVertexBufferForShadowVol	0x19a688	4	IDirect3DVertexBuffer8* : tampon de sommets des volumes d'ombre
+GLI_g_p_stIndexBufferForShadowVol	0x19a684	4	IDirect3DIndexBuffer8* : tampon d'index des volumes d'ombre
+GLI_g_xCyclingTexturesLastDT	0x20a800	4	float : dernier pas de temps des textures cycliques (borné à 167)
+GLI_g_xCyclingTexturesTime	0x20a7fc	4	float : temps cumulé des textures cycliques
+GLI_g_ulCyclingTexturesFrame	0x20a7f8	4	ubiU32 : nombre de rafraîchissements des textures cycliques
+GLI_g_stEngineStructure	0x275558	244	GLI_tdstEngineStructureView : g_stEngineStructure (GAM), vue partielle jusqu'à +0xf4
+GLI_g_ulNbAGOLights	0x18a260	4	ubiU32 : nombre de lumières des AGO
+GLI_g_a_stAGOLights	0x18a268	2176	GLI_tdstLight[8] : lumières des AGO (écart 2200 avec la globale suivante)
+GLI_g_lNbTransitionObjects	0x19b66c	4	ubiS32 : nombre d'objets du bloc de transition
+GLI_g_d_p_stTransitionObjects	0x19b670	4	GEO_tdstGeometricObject** : objets du bloc de transition
+GLI_g_d_ucTransitionObjectsFlags	0x19b260	4	ubiU8* : drapeau par objet du bloc de transition (zone de 1032 octets : rôle du reste inconnu)
+GLI_g_p_stCurrentIPO	0x271c40	4	IPO_tdstInstanciatedPhysicalObject* : objet physique courant (supposé)
+GLI_g_p_stShadowMaterial	0x1de770	4	GLI_tdstMaterial* : matériau des ombres dynamiques
+GLI_g_lTexelFieldSize	0x1deb0c	4	ubiS32 : taille du tampon de texels
+GLI_g_p_vTexelField	0x1deb10	4	void* : tampon de texels pour le chargement des textures
+GLI_g_lNbLoadedTextures	0x1deb34	4	ubiS32 : textures chargées dans le tampon de texels
+GLI_g_lTextureDownloadParam	0x1038c	4	ubiS32 : paramètre de GLI_DRV_vDownLoadTextures (rôle inconnu)
+GLI_g_a_ulTextureChannel	0x1deb38	4096	ubiU32[1024] : canal mémoire de chaque texture
+GLI_g_a_p_stTextures	0x1dfb38	4096	GLI_tdstTexture*[1024] : textures chargées
+GLI_g_lMatrixStackIndex	0x1fd58	4	ubiS32 : nombre de matrices de la pile GLI
+GLI_g_a_stMatrixStack	0x1dc88	8400	MAT_tdstTransformation[100] : pile de matrices GLI
+GLI_g_p_stCurrentStackMatrix	0x1fd5c	4	MAT_tdstTransformation* : sommet de la pile GLI
+GLI_g_stInvertedCameraMatrix	0x18ab90	84	MAT_tdstTransformation : inverse de la matrice caméra (AGO) (écart 108)
+GLI_g_stAGOCameraAxisX	0x18ab80	16	MTH4D_tdstVector : première colonne de l'inverse de la caméra (W = 0)
+GLI_g_stAGOCameraAxisY	0x18ab70	16	MTH4D_tdstVector : deuxième colonne (W = 0)
+GLI_g_lNbGeometricInArray	0x1f66cc	4	ubiS32 : nombre d'objets du tableau des géométriques
+GLI_g_d_p_stGeometricArray	0x1f66d0	4	GEO_tdstGeometricObject** : tableau des géométriques chargés
+GLI_g_d_ucGeometricArrayFlags	0x1f66d4	4	ubiU8* : drapeau « tampons de sommets créés » par objet (supposé ; zone suivante de 82204 octets)
+GLI_g_xFadeValue	0x18b3d0	4	float : valeur courante du fondu (0 ou 1 au départ)
+GLI_g_xFadeSpeed	0x18b3cc	4	float : pente du fondu (±1 / durée)
+GLI_g_xFadeStartValue	0x18b3d8	4	float : valeur au début du fondu
+GLI_g_xFadeStartTime	0x18b3d4	4	float : instant du début du fondu
+GLI_g_ulFadeColor	0x18b3c8	4	ubiU32 : couleur ARGB du fondu
+GLI_g_xCurrentTime	0x28c90	4	float : temps courant (supposé)
+GLI_g_p_stDefaultMaterial	0x1de7c4	4	GLI_tdstMaterial* : matériau par défaut (cadre, sprites)
+GLI_g_xSinEffetBaseOff	0x44b4	4	float : base de l'effet sinusoïdal quand il est coupé (zone du TOC)
+GLI_g_a64_xSinusTable	0x1de8f0	256	float[64] : table de sinus (zone de 536 octets)
+GLI_g_xSinusTime	0x1de8a0	4	float : temps de l'effet sinusoïdal (supposé)
+GLI_g_stSinusSpeed	0x1de8a4	12	MTH3D_tdstVector : vitesse de l'effet sinusoïdal (supposé)
+GLI_g_stSinusPhaseRLI	0x1de8c8	12	MTH3D_tdstVector : phase de l'effet sinusoïdal sur les couleurs (supposé)
+GLI_g_stSinusPhase	0x1de8e0	12	MTH3D_tdstVector : phase de l'effet sinusoïdal
+GLI_g_xSavedSinusTime	0x1de850	4	float : contexte sinusoïdal sauvé
+GLI_g_ucSavedSinusEffectFlag	0x1de84c	1	ubiU8 : contexte sauvé
+GLI_g_ucSavedSinusEffectState	0x1de84d	1	ubiU8 : contexte sauvé
+GLI_g_stSavedSinusSpeed	0x1de854	12	MTH3D_tdstVector : contexte sauvé
+GLI_g_stSavedSinusAmplitude	0x1de860	12	MTH3D_tdstVector : contexte sauvé
+GLI_g_a3_lSavedSinusFreqRLI	0x1de86c	12	ubiS32[3] : contexte sauvé
+GLI_g_stSavedSinusPhaseRLI	0x1de878	12	MTH3D_tdstVector : contexte sauvé
+GLI_g_a3_lSavedSinusFreqMesh	0x1de884	12	ubiS32[3] : contexte sauvé
+GLI_g_stSavedSinusPhase	0x1de890	12	MTH3D_tdstVector : contexte sauvé
+GLI_g_d_p_vTransitionObjectsParams	0x19b668	4	void** : second paramètre de création des tampons, par objet du bloc de transition
+GLI_g_a_ucDownloadBuffer	0x255a3c	12756	ubiU8[] : tampon passé à GLI_DRV_vDownLoadTexturesInChannel (taille d'après l'écart)
+GLI_g_stInternalAmbientLight	0x29ffa8	272	GLI_tdstLight : lumière ambiante interne (GLI_vAddInternalLightToViewport)
+GLI_g_stInternalParallelLight	0x29fe98	272	GLI_tdstLight : lumière parallèle interne
+GLI_g_bDrawingWorldSprite	0x20a7f0	1	ubiU8 : sprite du monde en cours de dessin (supposé)
+GLI_g_bWorldSpriteFlag	0x20a7f1	1	ubiU8 : idem (rôle inconnu)
+GLI_g_ucWorldSpriteResult	0x20a7f2	1	ubiU8 : remis à 0 puis relu après le dessin d'un sprite du monde
+GLI_g_xWorldSpriteParam	0x20a7f4	4	float : dernier paramètre de sprite du monde, converti en flottant
+GLI_g_bShadowVolumeDisabled	0x1de7a8	1	ubiU8 : volumes d'ombre coupés (supposé ; zone de 28 octets)
+GLI_g_stShadowDirection	0x1036c	12	MTH3D_tdstVector : direction des ombres dynamiques (monde)
+GLI_g_stLocalShadowDirection	0x1de79c	12	MTH3D_tdstVector : direction des ombres dans le repère de l'objet (remise à 0 après usage)
+GLI_g_stLocalShadowDirection4D	0x1de780	16	MTH4D_tdstVector : la même, W = 0
+GLI_g_stLocalShadowExtrusion	0x1de790	12	MTH3D_tdstVector : direction × longueur d'extrusion
+GLI_g_xShadowExtrusionLength	0x4494	4	float : longueur d'extrusion des volumes d'ombre (zone du TOC)
+GLI_g_ulShadowOpaqueFlag	0x44a8	4	ubiU32 : bit 0x400 du type du matériau de l'élément en cours (zone du TOC)
+GLI_g_p_stLastViewportCamera	0x4508	4	GLI_tdstCamera* : dernière caméra donnée à un viewport, reprise quand on passe NULL (zone du TOC)
+GLI_g_xMaterialColorOffset	0x19af60	4	float : ajouté aux couleurs ambiante et diffuse du matériau courant (supposé ; zone de 768 octets)
+GLI_g_d_stVB3D	0x19a5c0	4	GLI_tdstVertex3D* : tampon de sommets 3D verrouillé
+GLI_g_lNbVerticesInVB3D	0x19a5dc	4	ubiS32 : sommets déjà écrits dans ce tampon
+GLI_g_xFrameLengthScale	0x28cd8	4	float : échelle de durée des animations de sprites (supposé ; début d'une zone de 1,3 Mo)
+GLI_g_ulTextReadUnknown	0x1deb30	4	ubiU32 : remis à 0 par GLI_vIniTextRead (rôle inconnu)

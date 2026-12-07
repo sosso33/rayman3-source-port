@@ -1,0 +1,389 @@
+/*
+ * sect.c — module SECT : bornes, activité et listes (personnages, lumières dynamiques) des secteurs.
+ * Les listes sont des listes LST2 doublement chaînées dont chaque nœud pointe vers son ancre (hFather).
+ * Le secteur est toujours relu depuis le super-objet (hLinkedObject) après une écriture, comme l'original :
+ * le nœud peut recouvrir le super-objet ou le secteur.
+ * Vague 2 : liste des secteurs actifs (chaînée par les secteurs eux-mêmes : h_PreviousSectorInList /
+ * h_NextSectorInList), activité voulue, brouillard. Globales : src/sect/globals.tsv.
+ */
+#include "sect.h"
+
+/* États d'activité d'un secteur (cCurrentActivity, cWantedActivity) */
+#define SECT_C_cInactive 0
+#define SECT_C_cActive 1
+#define SECT_C_cNoWish (-1) /* aucune activité demandée / pas encore résolue */
+
+/* Retire un nœud de sa liste : chaînage des voisins, ancre (nombre, premier, dernier). Écrit comme une
+ * macro parce que les deux types de nœuds ont la même disposition et que l'ordre de remise à zéro des
+ * liens diffère d'une fonction à l'autre (il est donné par l'appelant). */
+#define SECT_M_UnlinkNode(hNode)                                              \
+    do {                                                                      \
+        if ((hNode)->hNextBrother != NULL)                                    \
+            (hNode)->hNextBrother->hPrevBrother = (hNode)->hPrevBrother;      \
+        if ((hNode)->hPrevBrother != NULL)                                    \
+            (hNode)->hPrevBrother->hNextBrother = (hNode)->hNextBrother;      \
+        if ((hNode)->hFather != NULL) {                                       \
+            (hNode)->hFather->lNumberOfElements--;                            \
+            if ((hNode)->hFather->hFirstElement == (hNode))                   \
+                (hNode)->hFather->hFirstElement = (hNode)->hNextBrother;      \
+            if ((hNode)->hFather->hLastElement == (hNode))                    \
+                (hNode)->hFather->hLastElement = (hNode)->hPrevBrother;       \
+        }                                                                     \
+    } while (0)
+
+/* Copie un vecteur mot à mot, en entiers et dans l'ordre X, Y, Z (comme l'original : lwz/stw alternés,
+ * ce qui fixe le résultat quand source et destination se recouvrent) */
+static inline void SECT_M_CopyVectorWords(MTH3D_tdstVector *p_stDst, const MTH3D_tdstVector *p_stSrc)
+{
+    R3_CopyWord(&p_stDst->xX, &p_stSrc->xX);
+    R3_CopyWord(&p_stDst->xY, &p_stSrc->xY);
+    R3_CopyWord(&p_stDst->xZ, &p_stSrc->xZ);
+}
+
+/* 0x179dd0 : le point est-il dans la boîte des bornes du secteur (bornes comprises) ? Un NaN compte
+ * comme dedans. */
+ACP_tdxBool SECT_fn_bIsInBorderBox(MTH3D_tdstVector *p_stPoint, SECT_tdstSector *p_stSector)
+{
+    MTH3D_tdstVector stMin = p_stSector->stMinPoint;
+    MTH3D_tdstVector stMax = p_stSector->stMaxPoint;
+
+    if (p_stPoint->xX < stMin.xX || p_stPoint->xX > stMax.xX)
+        return 0;
+    if (p_stPoint->xY < stMin.xY || p_stPoint->xY > stMax.xY)
+        return 0;
+    if (p_stPoint->xZ < stMin.xZ || p_stPoint->xZ > stMax.xZ)
+        return 0;
+    return 1;
+}
+
+/* 0x179060 : le secteur vient-il d'être demandé actif (voulu actif, pas encore actif) ? */
+ACP_tdxBool SECT_fn_bIsSectorNewlyActive(HIE_tdstSuperObject *hSO)
+{
+    SECT_tdstSector *p_stSector = SECT_M_Sector(hSO);
+    ACP_tdxBool bResult = 0;
+
+    if (p_stSector->cWantedActivity == SECT_C_cActive && p_stSector->cCurrentActivity != SECT_C_cActive)
+        bResult = 1;
+    return bResult;
+}
+
+/* 0x178fe0 : le secteur vient-il d'être demandé inactif (voulu inactif, encore actif) ? */
+ACP_tdxBool SECT_fn_bIsSectorNewlyInactive(HIE_tdstSuperObject *hSO)
+{
+    SECT_tdstSector *p_stSector = SECT_M_Sector(hSO);
+    ACP_tdxBool bResult = 0;
+
+    if (p_stSector->cWantedActivity == SECT_C_cInactive && p_stSector->cCurrentActivity != SECT_C_cInactive)
+        bResult = 1;
+    return bResult;
+}
+
+/* 0x179210 : secteur virtuel (sans géométrie propre) ? */
+ACP_tdxBool SECT_fn_bIsThisSectorVirtual(HIE_tdstSuperObject *hSO)
+{
+    return SECT_M_Sector(hSO)->xVirtual;
+}
+
+/* 0x166a00 : secteur suivant dans la liste des secteurs actifs */
+HIE_tdstSuperObject *SECT_fn_hGetActiveSectorListNext(HIE_tdstSuperObject *hSO)
+{
+    return SECT_M_Sector(hSO)->h_NextSectorInList;
+}
+
+/* 0x178d20 : coin maximal de la boîte des bornes */
+MTH3D_tdstVector *SECT_fn_p_stGetMaxPointInBorder(SECT_tdstSector *p_stSector)
+{
+    return &p_stSector->stMaxPoint;
+}
+
+/* 0x178d70 : coin minimal de la boîte des bornes */
+MTH3D_tdstVector *SECT_fn_p_stGetMinPointInBorder(SECT_tdstSector *p_stSector)
+{
+    return &p_stSector->stMinPoint;
+}
+
+/* 0x166c20 : rend le secteur actif (écrit seulement s'il ne l'est pas déjà) */
+void SECT_fn_vActivateSector(HIE_tdstSuperObject *hSO)
+{
+    SECT_tdstSector *p_stSector = SECT_M_Sector(hSO);
+
+    if (p_stSector->cCurrentActivity != SECT_C_cActive)
+        p_stSector->cCurrentActivity = SECT_C_cActive;
+}
+
+/* 0x166ab0 : rend le secteur inactif (écrit seulement s'il ne l'est pas déjà) */
+void SECT_fn_vDesactivateSector(HIE_tdstSuperObject *hSO)
+{
+    SECT_tdstSector *p_stSector = SECT_M_Sector(hSO);
+
+    if (p_stSector->cCurrentActivity != SECT_C_cInactive)
+        p_stSector->cCurrentActivity = SECT_C_cInactive;
+}
+
+/* 0x179490 : retire le nœud de sa liste et l'insère en tête de la liste des personnages du secteur */
+void SECT_fn_vAddHeadCharListNode(HIE_tdstSuperObject *hSO, SECT_tdstListOfSOCharacters *hNode)
+{
+    SECT_M_UnlinkNode(hNode);
+    hNode->hNextBrother = NULL;
+    hNode->hFather = NULL;
+    hNode->hPrevBrother = NULL;
+
+    hNode->hNextBrother = SECT_M_Sector(hSO)->stListOfCharacters.hFirstElement;
+    hNode->hFather = &SECT_M_Sector(hSO)->stListOfCharacters;
+    if (SECT_M_Sector(hSO)->stListOfCharacters.hLastElement == NULL)
+        SECT_M_Sector(hSO)->stListOfCharacters.hLastElement = hNode;
+    else
+        SECT_M_Sector(hSO)->stListOfCharacters.hFirstElement->hPrevBrother = hNode;
+    SECT_M_Sector(hSO)->stListOfCharacters.hFirstElement = hNode;
+    SECT_M_Sector(hSO)->stListOfCharacters.lNumberOfElements++;
+}
+
+/* 0x1795d0 : retire le nœud de sa liste et l'ajoute en queue de la liste des personnages du secteur */
+void SECT_fn_vAddTailCharListNode(HIE_tdstSuperObject *hSO, SECT_tdstListOfSOCharacters *hNode)
+{
+    SECT_M_UnlinkNode(hNode);
+    hNode->hPrevBrother = NULL;
+    hNode->hFather = NULL;
+    hNode->hNextBrother = NULL;
+
+    hNode->hPrevBrother = SECT_M_Sector(hSO)->stListOfCharacters.hLastElement;
+    hNode->hFather = &SECT_M_Sector(hSO)->stListOfCharacters;
+    if (SECT_M_Sector(hSO)->stListOfCharacters.hFirstElement == NULL)
+        SECT_M_Sector(hSO)->stListOfCharacters.hFirstElement = hNode;
+    else
+        SECT_M_Sector(hSO)->stListOfCharacters.hLastElement->hNextBrother = hNode;
+    SECT_M_Sector(hSO)->stListOfCharacters.hLastElement = hNode;
+    SECT_M_Sector(hSO)->stListOfCharacters.lNumberOfElements++;
+}
+
+/* 0x179270 : retire le nœud de sa liste et l'ajoute en queue de la liste des lumières dynamiques du secteur */
+void SECT_fn_vAddTailDNMLightsListNode(HIE_tdstSuperObject *hSO, SECT_tdstListOfDNMLights *hNode)
+{
+    SECT_M_UnlinkNode(hNode);
+    hNode->hPrevBrother = NULL;
+    hNode->hFather = NULL;
+    hNode->hNextBrother = NULL;
+
+    hNode->hPrevBrother = SECT_M_Sector(hSO)->stListOfDNMLights.hLastElement;
+    hNode->hFather = &SECT_M_Sector(hSO)->stListOfDNMLights;
+    if (SECT_M_Sector(hSO)->stListOfDNMLights.hFirstElement == NULL)
+        SECT_M_Sector(hSO)->stListOfDNMLights.hFirstElement = hNode;
+    else
+        SECT_M_Sector(hSO)->stListOfDNMLights.hLastElement->hNextBrother = hNode;
+    SECT_M_Sector(hSO)->stListOfDNMLights.hLastElement = hNode;
+    SECT_M_Sector(hSO)->stListOfDNMLights.lNumberOfElements++;
+}
+
+/* 0x1793b0 0x179710 : retire le nœud de sa liste et remet ses liens à zéro (la seconde copie sert à la
+ * liste des personnages, de même disposition) */
+void SECT_fn_vIsolateDNMLightsListNode(SECT_tdstListOfDNMLights *hNode)
+{
+    SECT_M_UnlinkNode(hNode);
+    hNode->hNextBrother = NULL;
+    hNode->hPrevBrother = NULL;
+    hNode->hFather = NULL;
+}
+
+/* 0x179ed0 0x179fd0 : lumière portée par le nœud */
+void SECT_fn_vSetHandleOfLightsInDNMLightsList(SECT_tdstListOfDNMLights *hNode, GLI_tdstLight *hLight)
+{
+    hNode->hDNMLights = hLight;
+}
+
+/* 0x17a0d0 : centre de la boîte des bornes ; les six bornes sont lues avant d'écrire le résultat */
+void SECT_fn_vGetCenterOfBorder(SECT_tdstSector *p_stSector, MTH3D_tdstVector *p_stCenter)
+{
+    MTH_tdxReal xX = (p_stSector->stMinPoint.xX + p_stSector->stMaxPoint.xX) * 0.5f;
+    MTH_tdxReal xY = (p_stSector->stMinPoint.xY + p_stSector->stMaxPoint.xY) * 0.5f;
+    MTH_tdxReal xZ = (p_stSector->stMinPoint.xZ + p_stSector->stMaxPoint.xZ) * 0.5f;
+
+    p_stCenter->xX = xX;
+    p_stCenter->xY = xY;
+    p_stCenter->xZ = xZ;
+}
+
+/* 0x17a170 : copie du coin maximal */
+void SECT_fn_vGetMaxPointInBorder(SECT_tdstSector *p_stSector, MTH3D_tdstVector *p_stPoint)
+{
+    SECT_M_CopyVectorWords(p_stPoint, &p_stSector->stMaxPoint);
+}
+
+/* 0x17a1f0 : copie du coin minimal */
+void SECT_fn_vGetMinPointInBorder(SECT_tdstSector *p_stSector, MTH3D_tdstVector *p_stPoint)
+{
+    SECT_M_CopyVectorWords(p_stPoint, &p_stSector->stMinPoint);
+}
+
+/* ==== Liste des secteurs actifs et activité voulue ==== */
+
+/* Type de lumière « brouillard » (GLI_lGetLightType) */
+#define SECT_C_uwFogLight 6
+
+extern ubiU16 SECT_g_uwNbSectorsInActiveList;
+extern HIE_tdstSuperObject *SECT_g_hLastActiveSector;
+extern HIE_tdstSuperObject *SECT_g_hFirstActiveSector;
+extern ubiS8 SECT_g_cFogForced; /* supposé : brouillard imposé partout */
+
+/* 0x1669b0 : liste des secteurs actifs vide */
+void SECT_fnvInitGlobalsForActivity(void)
+{
+    SECT_g_hLastActiveSector = NULL;
+    SECT_g_hFirstActiveSector = NULL;
+}
+
+/* 0x166a60 */
+HIE_tdstSuperObject *SECT_fn_hGetActiveSectorListHead(void)
+{
+    return SECT_g_hFirstActiveSector;
+}
+
+/* 0x166b20 : retire le secteur de la liste des secteurs actifs (s'il y est) */
+void SECT_fn_vRemoveSectorFromList(HIE_tdstSuperObject *hSO)
+{
+    SECT_tdstSector *p_stSector = SECT_M_Sector(hSO);
+    HIE_tdstSuperObject *hOther;
+
+    if (!p_stSector->ucInList)
+        return;
+    if (p_stSector->h_PreviousSectorInList != NULL) {
+        SECT_M_Sector(p_stSector->h_PreviousSectorInList)->h_NextSectorInList = p_stSector->h_NextSectorInList;
+    } else {
+        hOther = p_stSector->h_NextSectorInList;
+        SECT_g_hFirstActiveSector = hOther;
+        if (hOther != NULL)
+            SECT_M_Sector(hOther)->h_PreviousSectorInList = NULL;
+    }
+    if (p_stSector->h_NextSectorInList != NULL) {
+        SECT_M_Sector(p_stSector->h_NextSectorInList)->h_PreviousSectorInList = p_stSector->h_PreviousSectorInList;
+    } else {
+        hOther = p_stSector->h_PreviousSectorInList;
+        SECT_g_hLastActiveSector = hOther;
+        if (hOther != NULL)
+            SECT_M_Sector(hOther)->h_NextSectorInList = NULL;
+    }
+    p_stSector->h_NextSectorInList = NULL;
+    p_stSector->h_PreviousSectorInList = NULL;
+    p_stSector->ucInList = 0;
+    SECT_g_uwNbSectorsInActiveList--;
+}
+
+/* 0x166c80 : ajoute le secteur en queue de la liste des secteurs actifs (s'il n'y est pas) */
+void SECT_fn_vAddSectorInList(HIE_tdstSuperObject *hSO)
+{
+    SECT_tdstSector *p_stSector = SECT_M_Sector(hSO);
+
+    if (p_stSector->ucInList)
+        return;
+    if (SECT_g_hLastActiveSector != NULL) {
+        SECT_M_Sector(SECT_g_hLastActiveSector)->h_NextSectorInList = hSO;
+        p_stSector->h_PreviousSectorInList = SECT_g_hLastActiveSector;
+        SECT_g_hLastActiveSector = hSO;
+    } else {
+        SECT_g_hLastActiveSector = hSO;
+        SECT_g_hFirstActiveSector = hSO;
+        p_stSector->h_PreviousSectorInList = NULL;
+    }
+    p_stSector->h_NextSectorInList = NULL;
+    p_stSector->ucInList = 1;
+    SECT_g_uwNbSectorsInActiveList++;
+}
+
+/* 0x178e10 : remet à zéro l'activité de tous les secteurs (fils du super-objet père des secteurs) */
+void SECT_fn_vInitActivationSector(HIE_tdstSuperObject *hFatherSector)
+{
+    HIE_tdstSuperObject *hChild;
+
+    for (hChild = hFatherSector->hFirstElement; hChild != NULL; hChild = hChild->hNextBrother) {
+        SECT_tdstSector *p_stSector = SECT_M_Sector(hChild);
+
+        p_stSector->cCurrentActivity = SECT_C_cNoWish;
+        p_stSector->ucInList = 0;
+        p_stSector->h_PreviousSectorInList = NULL;
+        p_stSector->h_NextSectorInList = NULL;
+    }
+    SECT_fnvInitGlobalsForActivity();
+}
+
+/* 0x178eb0 : applique l'activité voulue d'un secteur de la liste ; renvoie le secteur suivant (lu avant
+ * un éventuel retrait), NULL si le secteur n'est pas dans la liste */
+HIE_tdstSuperObject *SECT_fn_hResolveSectorNextActivity(HIE_tdstSuperObject *hSO)
+{
+    SECT_tdstSector *p_stSector = SECT_M_Sector(hSO);
+    HIE_tdstSuperObject *hNext;
+
+    if (!p_stSector->ucInList)
+        return NULL;
+    hNext = p_stSector->h_NextSectorInList;
+    if (p_stSector->cWantedActivity == SECT_C_cActive && p_stSector->cCurrentActivity != SECT_C_cActive) {
+        SECT_fn_vActivateSector(hSO);
+    } else if (p_stSector->cWantedActivity == SECT_C_cInactive
+               && p_stSector->cCurrentActivity != SECT_C_cInactive) {
+        SECT_fn_vDesactivateSector(hSO);
+        SECT_fn_vRemoveSectorFromList(hSO);
+    }
+    p_stSector->cWantedActivity = SECT_C_cNoWish;
+    return hNext;
+}
+
+/* 0x1790e0 : demande une activité (refusée si -1 ou déjà demandée). Une demande en attente n'est remplacée
+ * que si elle vaut -1, ou 0 par une demande « actif ». Une demande « actif » met le secteur dans la liste. */
+ubiS8 SECT_fn_cSetWantedActivity(HIE_tdstSuperObject *hSO, ubiS8 cActivity)
+{
+    SECT_tdstSector *p_stSector = SECT_M_Sector(hSO);
+    ubiS8 cWanted;
+
+    if (cActivity == SECT_C_cNoWish)
+        return 0;
+    cWanted = p_stSector->cWantedActivity;
+    if (cWanted == cActivity)
+        return 0;
+    if (cWanted == SECT_C_cNoWish || (cWanted == SECT_C_cInactive && cActivity == SECT_C_cActive))
+        p_stSector->cWantedActivity = cActivity;
+    if (cActivity == SECT_C_cActive && !p_stSector->ucInList)
+        SECT_fn_vAddSectorInList(hSO);
+    return 1;
+}
+
+/* 0x179f50 0x17a050 : nouveau nœud de liste de lumières dynamiques (lumière non initialisée) */
+SECT_tdstListOfDNMLights *SECT_fn_hCreateElementLstDNMLights(void)
+{
+    SECT_tdstListOfDNMLights *hNode = (SECT_tdstListOfDNMLights *)HMU_fn_p_vMalloc(sizeof(*hNode), 0);
+
+    hNode->hNextBrother = NULL;
+    hNode->hPrevBrother = NULL;
+    hNode->hFather = NULL;
+    return hNode;
+}
+
+/* 0x1665f0 : brouillard du secteur : la première lumière statique de type brouillard est envoyée ; sans
+ * brouillard, il est coupé (sauf s'il est imposé) */
+void SECT_fn_vSendFogToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSuperObject *hSO)
+{
+    SECT_tdstListOfDNMLights *hNode;
+    (void)p_stVpt;
+
+    if (SECT_g_cFogForced != 0) {
+        GLI_vFogOn();
+        return;
+    }
+    for (hNode = SECT_M_Sector(hSO)->stListOfStaticLights.hFirstElement; hNode != NULL;
+         hNode = hNode->hNextBrother) {
+        GLI_tdstLight *hLight = hNode->hDNMLights;
+
+        if ((ubiU16)GLI_lGetLightType(hLight) == SECT_C_uwFogLight) {
+            SECT_tdstColor stColor;
+            MTH_tdxReal xInfinite, xFar, xBlendFar, xNear, xBlendNear;
+
+            GLI_xGetLightColor(hLight, &stColor);
+            xInfinite = GLI_fn_xFogGetInfinite(hLight);
+            xFar = GLI_fn_xFogGetFar(hLight);
+            xBlendFar = GLI_fn_xFogGetBlendFar(hLight);
+            xNear = GLI_fn_xFogGetNear(hLight);
+            xBlendNear = GLI_fn_xFogGetBlendNear(hLight);
+            GLI_vSetFog2(xBlendNear, xNear, xBlendFar, xFar, xInfinite, &stColor);
+            GLI_vFogOn();
+            return;
+        }
+    }
+    GLI_vFogOff();
+}

@@ -1,0 +1,187 @@
+/*
+ * gam_options.c — module GAM : options du jeu (volumes, Ubi.ini), découpe des objets fixes, démos aléatoires,
+ * caméra de mise au point, acteur suivi par le micro.
+ * Globales : src/gam/globals.tsv.
+ */
+#include "gam.h"
+
+/* Volumes sonores des options (vue partielle de la structure d'options, supposée) */
+typedef struct GAM_tdstOptions {
+    ubiU8 aUnknown00[0x10];
+    ubiS32 lSoundVolume;                      /* +0x10 */
+    ubiS32 lVoiceVolume;                      /* +0x14 */
+    ubiS32 lMusicVolume;                      /* +0x18 */
+    ubiS32 lAmbianceVolume;                   /* +0x1c */
+    ubiS32 lMenuVolume;                       /* +0x20 */
+} GAM_tdstOptions;
+R3_CHECK_OFFSET(GAM_tdstOptions, lMenuVolume, 0x20);
+
+/* Informations du micro (vue partielle, supposée) */
+typedef struct GAM_tdstMicroInfo {
+    ubiU8 aUnknown00[0x10];
+    void *hCharacterObject;                   /* +0x10 objet moteur de l'acteur suivi */
+} GAM_tdstMicroInfo;
+
+extern GAM_tdstOptions GAM_g_stOptions;
+extern ubiS32 GAM_g_lSoundLineSound;
+extern ubiS32 GAM_g_lSoundLineVoice;
+extern ubiS32 GAM_g_lSoundLineMusic;
+extern ubiS32 GAM_g_lSoundLineAmbiance;
+extern ubiS32 GAM_g_lSoundLineMenu;
+extern GAM_tdstMicroInfo *GAM_g_p_stMicroInfo;
+extern ubiU8 GAM_g_bDebugCameraActive;
+extern ubiU32 GAM_g_ulFixClipSavedBottom;
+extern ubiU32 GAM_g_ulFixClipSavedTop;
+extern ubiU32 GAM_g_ulFixClipSavedRight;
+extern ubiU32 GAM_g_ulFixClipSavedLeft;
+extern ubiU32 GAM_g_ulFixClipBottom;
+extern ubiU32 GAM_g_ulFixClipTop;
+extern ubiU32 GAM_g_ulFixClipRight;
+extern ubiU32 GAM_g_ulFixClipLeft;
+extern ubiS32 GAM_g_lIniOption24b6ac;
+extern ubiS32 GAM_g_lIniOption24b6a8;
+extern ubiU8 GAM_g_ucIniOption24b638;
+extern ubiS32 GAM_g_lIniOption10ba4;
+extern ubiS32 GAM_g_lIniOption10ba8;
+extern char GAM_g_szEmptyString[];        /* "" */
+extern char GAM_g_szTextureModeAgp[];     /* "Agp" */
+extern char GAM_g_szGameDataPath[];       /* "Gamedata" */
+
+#define GAM_C_lMaxVolume 127
+
+void SND_fn_vSetVolumeLineSound(ubiS32 lLine, ubiS32 lVolume);
+void VID_fn_vSetVideoSoundVolume(ubiU32 ulVolume);
+void GLI_DRV_fn_vSetClipping(GAM_tdstViewportAttributes *p_stVpt);
+ubiS32 RND_fn_lGetLongRandomValue(ubiU32 ulChannel, ubiS32 lMin, ubiS32 lMax);
+void GLI_fnv_SetModeByString(char *p_szMode);
+void GLI_fn_vSetAdapter(ubiS32 lAdapter);
+void GLI_fn_vSetAdapterIdentifierByName(char *p_szName);
+void GLI_fn_vSetCompressTexture(ubiS32 lCompress);
+void GLI_fn_vSetTnLWanted(ubiU8 bWanted);
+void GLI_fn_vSetTriLinearWanted(ubiU8 bWanted);
+void GLI_vSetTextureMode(char *p_szMode);
+void fn_vSetGameDataPath(char *p_szPath);
+
+/* Volume ramené entre 0 et 127 */
+static ubiS32 GAM_fn_lClampVolume(ubiS32 lVolume)
+{
+    if (lVolume < 0)
+        return 0;
+    return lVolume > GAM_C_lMaxVolume ? GAM_C_lMaxVolume : lVolume;
+}
+
+/* 0x19de50 */
+void GAM_fn_vSetVolumeMenu(ubiS32 lVolume)
+{
+    GAM_g_stOptions.lMenuVolume = GAM_fn_lClampVolume(lVolume);
+    SND_fn_vSetVolumeLineSound(GAM_g_lSoundLineMenu, GAM_g_stOptions.lMenuVolume);
+}
+
+/* 0x19dee0 */
+void GAM_fn_vSetVolumeAmbiance(ubiS32 lVolume)
+{
+    GAM_g_stOptions.lAmbianceVolume = GAM_fn_lClampVolume(lVolume);
+    SND_fn_vSetVolumeLineSound(GAM_g_lSoundLineAmbiance, GAM_g_stOptions.lAmbianceVolume);
+}
+
+/* 0x19df70 */
+void GAM_fn_vSetVolumeVoice(ubiS32 lVolume)
+{
+    GAM_g_stOptions.lVoiceVolume = GAM_fn_lClampVolume(lVolume);
+    SND_fn_vSetVolumeLineSound(GAM_g_lSoundLineVoice, GAM_g_stOptions.lVoiceVolume);
+}
+
+/* 0x19e000 : le volume des bruitages vaut aussi pour le son des vidéos */
+void GAM_fn_vSetVolumeSound(ubiS32 lVolume)
+{
+    GAM_g_stOptions.lSoundVolume = GAM_fn_lClampVolume(lVolume);
+    SND_fn_vSetVolumeLineSound(GAM_g_lSoundLineSound, GAM_g_stOptions.lSoundVolume);
+    VID_fn_vSetVideoSoundVolume((ubiU32)GAM_g_stOptions.lSoundVolume);
+}
+
+/* 0x19e0a0 */
+void GAM_fn_vSetVolumeMusic(ubiS32 lVolume)
+{
+    GAM_g_stOptions.lMusicVolume = GAM_fn_lClampVolume(lVolume);
+    SND_fn_vSetVolumeLineSound(GAM_g_lSoundLineMusic, GAM_g_stOptions.lMusicVolume);
+}
+
+/* 0x183200 : le micro suit désormais cet acteur */
+void GAM_fn_vChangeCharacterForMicro(HIE_tdstSuperObject *hCharacter)
+{
+    GAM_g_p_stMicroInfo->hCharacterObject = hCharacter->hLinkedObject;
+}
+
+/* 0x19db30 : remplace la caméra par celle de mise au point quand elle est active */
+void GAM_fn_vCheckIfDebugCamera(HIE_tdstSuperObject **p_hCamera)
+{
+    if (GAM_g_bDebugCameraActive == 0)
+        return;
+    *p_hCamera = GAM_g_stEngineStructure.hDebugCamera;
+}
+
+/* 0x19cfd0 : rétablit la découpe sauvegardée par GAM_fn_vClipFixObject. L'original appelle ensuite une
+ * fonction vide (0x115a70 : blr seul), omise ici. */
+void GAM_fn_vResetClipFixObject(GAM_tdstViewportAttributes *p_stVpt)
+{
+    p_stVpt->ulLeftInPix = GAM_g_ulFixClipSavedLeft;
+    p_stVpt->ulRightInPix = GAM_g_ulFixClipSavedRight;
+    p_stVpt->ulTopInPix = GAM_g_ulFixClipSavedTop;
+    p_stVpt->ulBottomInPix = GAM_g_ulFixClipSavedBottom;
+}
+
+/* 0x19d070 : sauvegarde la découpe de la fenêtre et impose celle des objets fixes */
+void GAM_fn_vClipFixObject(GAM_tdstViewportAttributes *p_stVpt)
+{
+    GAM_g_ulFixClipSavedLeft = p_stVpt->ulLeftInPix;
+    GAM_g_ulFixClipSavedRight = p_stVpt->ulRightInPix;
+    GAM_g_ulFixClipSavedTop = p_stVpt->ulTopInPix;
+    GAM_g_ulFixClipSavedBottom = p_stVpt->ulBottomInPix;
+    p_stVpt->ulLeftInPix = GAM_g_ulFixClipLeft;
+    p_stVpt->ulRightInPix = GAM_g_ulFixClipRight;
+    p_stVpt->ulTopInPix = GAM_g_ulFixClipTop;
+    p_stVpt->ulBottomInPix = GAM_g_ulFixClipBottom;
+    GLI_DRV_fn_vSetClipping(p_stVpt);
+}
+
+/* 0x19d140 */
+void GAM_fn_vSetFixClippingCoordinates(ubiU32 ulLeft, ubiU32 ulRight, ubiU32 ulTop, ubiU32 ulBottom)
+{
+    GAM_g_ulFixClipLeft = ulLeft;
+    GAM_g_ulFixClipRight = ulRight;
+    GAM_g_ulFixClipTop = ulTop;
+    GAM_g_ulFixClipBottom = ulBottom;
+}
+
+/* 0x196620 : tire une démo au hasard (noms NULL s'il n'y en a pas) */
+void GAM_fn_vGetRandomMapAndDemoName(char **p_szMapName, char **p_szDemoName)
+{
+    ubiS32 lDemo;
+
+    *p_szMapName = NULL;
+    *p_szDemoName = NULL;
+    if (GAM_g_stEngineStructure.ucNumberOfDemos == 0)
+        return;
+    lDemo = RND_fn_lGetLongRandomValue(0, 0, GAM_g_stEngineStructure.ucNumberOfDemos - 1);
+    *p_szMapName = GAM_g_stEngineStructure.a_szDemoLevelName[lDemo];
+    *p_szDemoName = GAM_g_stEngineStructure.a_szDemoName[lDemo];
+}
+
+/* 0x196840 : réglages qui viendraient d'Ubi.ini, imposés sur Mac. Les deux fonctions vides appelées par
+ * l'original (0x129250 et 0x129210 : blr seul) sont omises. */
+void GAM_fn_vReadUbiIniFileForGame(void)
+{
+    GLI_fnv_SetModeByString(GAM_g_szEmptyString);
+    GLI_fn_vSetAdapter(0);
+    GLI_fn_vSetAdapterIdentifierByName(GAM_g_szEmptyString);
+    GLI_fn_vSetCompressTexture(0);
+    GLI_fn_vSetTnLWanted(1);
+    GLI_fn_vSetTriLinearWanted(1);
+    GLI_vSetTextureMode(GAM_g_szTextureModeAgp);
+    GAM_g_lIniOption24b6ac = 0;
+    GAM_g_lIniOption24b6a8 = 1;
+    GAM_g_ucIniOption24b638 = 0;
+    GAM_g_lIniOption10ba4 = 2;
+    GAM_g_lIniOption10ba8 = 5;
+    fn_vSetGameDataPath(GAM_g_szGameDataPath);
+}

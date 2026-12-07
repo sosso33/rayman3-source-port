@@ -1,0 +1,17 @@
+# Globales du module SND : nom<TAB>décalage (section de données)<TAB>taille<TAB>type : rôle
+SND_g_iNearestMicro	0x45e0	4	ubiS32 : micro le plus proche (zone du TOC)
+SND_g_lCurrentSoundHandle	0x45d8	4	ubiS32 : identifiant du dernier son demandé (-2 : aucun) (zone du TOC)
+SND_g_lNextVolumeLine	0x4608	4	ubiS32 : numéro de la prochaine ligne de volume créée (zone du TOC)
+SND_g_bStereoSound	0x127ac	4	ubiS32 : sortie stéréo
+SND_g_iSwitchMaterial	0x127b4	4	ubiS32 : sons de matériaux actifs (supposé)
+SND_g_cLastMarker	0x127b8	1	ubiS8 : dernier marqueur musical reçu (42 : aucun)
+SND_g_stTreeNilNode	0x1b6d0	24	usnd::stree::sTreeLink : sentinelle « nil » des arbres rouge-noir de la bibliothèque usnd
+SND_g_stIdObjLoader	0x271e10	64	usnd::CIdObjLoader : chargeur des données sonores (taille inconnue)
+SND_g_bSoundInitialized	0x271f2c	1	ubiU8 : moteur sonore initialisé
+SND_g_hSavedTheme	0x272018	4	SND_tduRefEvt : thème musical sauvegardé par SND_fn_vSaveLastTheme
+SND_g_hCurrentTheme	0x27201c	4	SND_tduRefEvt : thème musical en cours (SND_fn_vStoreCurrentTheme)
+SND_g_lPauseCount	0x272044	4	ubiS32 : pauses imbriquées du son
+SND_g_iNbMusicMarkerSlots	0x272620	4	ubiS32 : nombre d'emplacements de marqueurs musicaux
+SND_g_p_stMusicMarkerSlots	0x272624	4	stMusicMarkerSlot* : emplacements de marqueurs musicaux
+SND_g_lSynchroLoop	0x272628	4	ubiS32 : compteur de la boucle de synchronisation de SND_fn_vKillAllObjectSound
+SND_g_stDefaultRollOff	0x272820	12	_RollOffParam : atténuation par défaut (statique de CLinkTypeActorCont, supposé)

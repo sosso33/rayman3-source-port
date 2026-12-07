@@ -1,0 +1,8 @@
+GEO_g_stCullingCameraPosition	0x18a108	12	MTH3D_tdstVector : position de la caméra en repère monde (GEO_fn_vComputeCameraParametersForCulling)
+GEO_g_stCullingCameraDirection	0x18a114	12	MTH3D_tdstVector : axe de visée en repère monde
+GEO_g_stCullingPlaneNormal3	0x18a120	12	MTH3D_tdstVector : normale du plan latéral 3 de la caméra en repère monde
+GEO_g_stCullingPlaneNormal2	0x18a12c	12	MTH3D_tdstVector : normale du plan latéral 2
+GEO_g_stCullingPlaneNormal0	0x18a138	12	MTH3D_tdstVector : normale du plan latéral 0
+GEO_g_stCullingPlaneNormal1	0x18a144	12	MTH3D_tdstVector : normale du plan latéral 1
+GEO_g_ucErmModuleId	0x133c3	1	ubiU8 : canal du gestionnaire d erreurs du module (255 : pas encore initialisé)
+GEO_g_hBoundingVolumeMaterial	0x18a22c	4	GLI_tdstMaterial * : matériau des volumes englobants

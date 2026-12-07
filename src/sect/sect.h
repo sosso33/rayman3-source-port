@@ -1,0 +1,151 @@
+/*
+ * sect.h — module SECT (secteurs).
+ *
+ * Disposition de SECT_tdstSector d'après le code. Le template du portage Mac compte chaque liste ancrée
+ * (stListOfStaticLights, stListOfSectorsIn…Interaction, stListOfSoundEvent) pour un seul pointeur, alors
+ * qu'une ancre LST2 (premier, dernier, nombre) fait 12 octets : tout ce qui suit la liste des personnages
+ * y est décalé. Code : liste des lumières dynamiques à +0x18 (template : +0x10), bornes à +0x60 / +0x6c
+ * (template : +0x30), xVirtual +0x7c (+0x4c), h_NextSectorInList +0x8c (+0x5c), cCurrentActivity +0x98
+ * (+0x68), cWantedActivity +0x99 (+0x69). cCurrentActivity et cWantedActivity sont lus signés (extsb) :
+ * ubiS8 (le template dit ubiU8).
+ */
+#ifndef R3_SECT_H
+#define R3_SECT_H
+
+#include "../platform/r3_base.h"
+#include "../mth/mth.h"
+#include "../hie/hie.h"
+
+/* à déplacer dans src/gli */
+typedef struct GLI_tdstLight GLI_tdstLight;
+
+typedef struct SECT_tdstListOfSOCharacters SECT_tdstListOfSOCharacters;
+typedef struct SECT_tdstListOfDNMLights SECT_tdstListOfDNMLights;
+
+/* Ancres LST2 (liste doublement chaînée avec père) */
+typedef struct SECT_tdstAnchorOfSOCharacters {
+    SECT_tdstListOfSOCharacters *hFirstElement;      /* +0x00 */
+    SECT_tdstListOfSOCharacters *hLastElement;       /* +0x04 */
+    ubiS32 lNumberOfElements;                        /* +0x08 */
+} SECT_tdstAnchorOfSOCharacters;
+
+typedef struct SECT_tdstAnchorOfDNMLights {
+    SECT_tdstListOfDNMLights *hFirstElement;         /* +0x00 */
+    SECT_tdstListOfDNMLights *hLastElement;          /* +0x04 */
+    ubiS32 lNumberOfElements;                        /* +0x08 */
+} SECT_tdstAnchorOfDNMLights;
+
+struct SECT_tdstListOfSOCharacters {
+    HIE_tdstSuperObject *hPointerOfCharacter;        /* +0x00 */
+    SECT_tdstListOfSOCharacters *hNextBrother;       /* +0x04 */
+    SECT_tdstListOfSOCharacters *hPrevBrother;       /* +0x08 */
+    SECT_tdstAnchorOfSOCharacters *hFather;          /* +0x0c */
+};
+R3_CHECK_OFFSET(SECT_tdstListOfSOCharacters, hFather, 0x0c);
+
+struct SECT_tdstListOfDNMLights {
+    GLI_tdstLight *hDNMLights;                       /* +0x00 */
+    SECT_tdstListOfDNMLights *hNextBrother;          /* +0x04 */
+    SECT_tdstListOfDNMLights *hPrevBrother;          /* +0x08 */
+    SECT_tdstAnchorOfDNMLights *hFather;             /* +0x0c */
+};
+R3_CHECK_OFFSET(SECT_tdstListOfDNMLights, hFather, 0x0c);
+
+typedef struct SECT_tdstSector {
+    SECT_tdstAnchorOfSOCharacters stListOfCharacters;  /* +0x00 */
+    SECT_tdstAnchorOfDNMLights stListOfStaticLights; /* +0x0c ancre LST2 (nœuds de même disposition) */
+    SECT_tdstAnchorOfDNMLights stListOfDNMLights;    /* +0x18 */
+    ubiU8 stListOfSectorsInGraphicInteraction[12];   /* +0x24 */
+    ubiU8 stListOfSectorsInCollisionInteraction[12]; /* +0x30 */
+    ubiU8 stListOfSectorsInActivityInteraction[12];  /* +0x3c */
+    ubiU8 stListOfSectorsInSoundInteraction[12];     /* +0x48 */
+    ubiU8 stListOfSoundEvent[12];                    /* +0x54 */
+    MTH3D_tdstVector stMinPoint;                     /* +0x60 stMinMaxPoints[0] */
+    MTH3D_tdstVector stMaxPoint;                     /* +0x6c stMinMaxPoints[1] */
+    MTH_tdxReal xZFar;                               /* +0x78 */
+    ubiU8 xVirtual;                                  /* +0x7c */
+    ubiU8 cCameraType;                               /* +0x7d */
+    ubiU8 cCounter;                                  /* +0x7e */
+    ubiU8 cPriority;                                 /* +0x7f */
+    void *pSkyVisualMaterial;                        /* +0x80 */
+    ubiU8 FogIntensity;                              /* +0x84 */
+    ubiU8 aAlign85[3];                               /* alignement */
+    HIE_tdstSuperObject *h_PreviousSectorInList;     /* +0x88 */
+    HIE_tdstSuperObject *h_NextSectorInList;         /* +0x8c */
+    ubiS32 lModifierMulIntensity;                    /* +0x90 */
+    ubiS32 lModifierAddIntensity;                    /* +0x94 */
+    ubiS8 cCurrentActivity;                          /* +0x98 */
+    ubiS8 cWantedActivity;                           /* +0x99 */
+    ubiU8 ucInList;                                  /* +0x9a */
+} SECT_tdstSector;
+R3_CHECK_OFFSET(SECT_tdstSector, stListOfDNMLights, 0x18);
+R3_CHECK_OFFSET(SECT_tdstSector, stMinPoint, 0x60);
+R3_CHECK_OFFSET(SECT_tdstSector, stMaxPoint, 0x6c);
+R3_CHECK_OFFSET(SECT_tdstSector, xVirtual, 0x7c);
+R3_CHECK_OFFSET(SECT_tdstSector, h_NextSectorInList, 0x8c);
+R3_CHECK_OFFSET(SECT_tdstSector, cCurrentActivity, 0x98);
+R3_CHECK_OFFSET(SECT_tdstSector, cWantedActivity, 0x99);
+
+/* Le super-objet d'un secteur pointe vers son SECT_tdstSector (hLinkedObject) */
+#define SECT_M_Sector(hSO) ((SECT_tdstSector *)(hSO)->hLinkedObject)
+
+ACP_tdxBool SECT_fn_bIsInBorderBox(MTH3D_tdstVector *p_stPoint, SECT_tdstSector *p_stSector);
+ACP_tdxBool SECT_fn_bIsSectorNewlyActive(HIE_tdstSuperObject *hSO);
+ACP_tdxBool SECT_fn_bIsSectorNewlyInactive(HIE_tdstSuperObject *hSO);
+ACP_tdxBool SECT_fn_bIsThisSectorVirtual(HIE_tdstSuperObject *hSO);
+HIE_tdstSuperObject *SECT_fn_hGetActiveSectorListNext(HIE_tdstSuperObject *hSO);
+MTH3D_tdstVector *SECT_fn_p_stGetMaxPointInBorder(SECT_tdstSector *p_stSector);
+MTH3D_tdstVector *SECT_fn_p_stGetMinPointInBorder(SECT_tdstSector *p_stSector);
+void SECT_fn_vActivateSector(HIE_tdstSuperObject *hSO);
+void SECT_fn_vDesactivateSector(HIE_tdstSuperObject *hSO);
+void SECT_fn_vAddHeadCharListNode(HIE_tdstSuperObject *hSO, SECT_tdstListOfSOCharacters *hNode);
+void SECT_fn_vAddTailCharListNode(HIE_tdstSuperObject *hSO, SECT_tdstListOfSOCharacters *hNode);
+void SECT_fn_vAddTailDNMLightsListNode(HIE_tdstSuperObject *hSO, SECT_tdstListOfDNMLights *hNode);
+void SECT_fn_vIsolateDNMLightsListNode(SECT_tdstListOfDNMLights *hNode);
+void SECT_fn_vSetHandleOfLightsInDNMLightsList(SECT_tdstListOfDNMLights *hNode, GLI_tdstLight *hLight);
+void SECT_fn_vGetCenterOfBorder(SECT_tdstSector *p_stSector, MTH3D_tdstVector *p_stCenter);
+void SECT_fn_vGetMaxPointInBorder(SECT_tdstSector *p_stSector, MTH3D_tdstVector *p_stPoint);
+void SECT_fn_vGetMinPointInBorder(SECT_tdstSector *p_stSector, MTH3D_tdstVector *p_stPoint);
+
+/* ---- Fonctions d'autres modules pas encore recompilées (ou dont l'en-tête est incompatible) ---- */
+
+/* à déplacer dans src/gld */
+typedef struct GLD_tdstViewportAttributes_ GLD_tdstViewportAttributes;
+
+/* Couleur RVBA (GEO_tdstColor de src/gli/gli.h, qui ne peut pas être inclus avec sect.h : étiquettes
+ * GLI_tdstLight différentes) */
+typedef struct SECT_tdstColor {
+    MTH_tdxReal xR, xG, xB, xA;
+} SECT_tdstColor;
+
+void GLI_vFogOn(void);
+void GLI_vFogOff(void);
+void GLI_vSetFog2(MTH_tdxReal xBlendNear, MTH_tdxReal xNear, MTH_tdxReal xBlendFar, MTH_tdxReal xFar,
+                  MTH_tdxReal xInfinite, SECT_tdstColor *p_stColor);
+ubiS32 GLI_lGetLightType(GLI_tdstLight *p_stLight);
+void GLI_xGetLightColor(GLI_tdstLight *p_stLight, SECT_tdstColor *p_stColor);
+MTH_tdxReal GLI_fn_xFogGetInfinite(GLI_tdstLight *p_stLight);
+MTH_tdxReal GLI_fn_xFogGetFar(GLI_tdstLight *p_stLight);
+MTH_tdxReal GLI_fn_xFogGetBlendFar(GLI_tdstLight *p_stLight);
+MTH_tdxReal GLI_fn_xFogGetNear(GLI_tdstLight *p_stLight);
+MTH_tdxReal GLI_fn_xFogGetBlendNear(GLI_tdstLight *p_stLight);
+ubiU8 GLI_ucGetObjectLighted(GLI_tdstLight *p_stLight);
+void GLI_vAddLightToViewport(GLD_tdstViewportAttributes *p_stVpt, GLI_tdstLight *p_stLight);
+void GLI_vSendAGOLightsToViewport(GLD_tdstViewportAttributes *p_stVpt);
+ACP_tdxBool fn_bIsTransitionInProgress(void);
+void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
+
+/* ---- SECT (vague 2) ---- */
+void SECT_fnvInitGlobalsForActivity(void);
+HIE_tdstSuperObject *SECT_fn_hGetActiveSectorListHead(void);
+void SECT_fn_vRemoveSectorFromList(HIE_tdstSuperObject *hSO);
+void SECT_fn_vAddSectorInList(HIE_tdstSuperObject *hSO);
+void SECT_fn_vInitActivationSector(HIE_tdstSuperObject *hFatherSector);
+HIE_tdstSuperObject *SECT_fn_hResolveSectorNextActivity(HIE_tdstSuperObject *hSO);
+ubiS8 SECT_fn_cSetWantedActivity(HIE_tdstSuperObject *hSO, ubiS8 cActivity);
+SECT_tdstListOfDNMLights *SECT_fn_hCreateElementLstDNMLights(void);
+void SECT_fn_vSendFogToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSuperObject *hSO);
+void SECT_fn_vSendDynamicLightsFromWhereIAmToViewport(GLD_tdstViewportAttributes *p_stVpt,
+                                                      HIE_tdstSuperObject *hSO);
+
+#endif

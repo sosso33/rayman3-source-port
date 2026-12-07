@@ -1,0 +1,8 @@
+# produits de construction et environnement (image APFS de 40 Go, voir README)
+build/
+r3env.sparsebundle/
+# métadonnées macOS (disque exFAT) et Python
+._*
+.DS_Store
+__pycache__/
+*.pyc

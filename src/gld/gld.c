@@ -1,0 +1,242 @@
+/*
+ * gld.c — module GLD : périphériques d'affichage, fenêtres de rendu, synchronisation, conversions de pixels.
+ * Globales : src/gld/globals.tsv.
+ */
+#include "gld.h"
+#include "../tmr/tmr.h"
+
+#define GLD_C_wNoTimer ((ubiU16)0xBEEF)   /* minuteur de synchronisation pas encore créé */
+#define GLD_C_wTimerType 1
+
+extern GLD_tdstDevice *GLD_g_a_p_stDevices[GLD_C_lMaxDevices];
+extern ubiU32 GLD_g_ulBackgroundColor;
+extern ubiU16 GLD_g_uwSmoothSynchroTimer;
+extern ubiS32 GLD_g_lSmoothSynchroCount1;
+extern ubiS32 GLD_g_lSmoothSynchroCount2;
+extern MTH_tdxReal GLD_g_xMillisecondsPerTick;
+extern ubiS32 GLD_g_lNbFlips;
+extern ubiS32 GLD_g_bDeviceBusy;
+extern ubiS32 GLD_g_bWaitBeforeDraw;
+
+/* Attente active de l'original : la valeur n'est lue qu'une fois, la boucle est donc sans fin si elle est
+ * non nulle. */
+static void GLD_fn_vWaitWhile(ubiS32 bFlag)
+{
+    if (bFlag != 0)
+        for (;;) {
+        }
+}
+
+/* 0x12cd70 */
+void GLD_fn_vD3DUpdateViewMatrixFromCamera(GLD_tdstViewportAttributes *p_stVpt)
+{
+    GLI_DRV_fn_vSetClipping(p_stVpt);
+    GLI_DX8_bSetD3DViewMatrixFromCamera(p_stVpt->p_vSpecificToXD->p_stCam);
+}
+
+/* 0x12ce10 */
+ACP_tdxBool GLD_bSetBackgroundColorForDevice(ubiS16 hDev, ubiU32 ulColor)
+{
+    (void)hDev;
+    GLD_g_ulBackgroundColor = ulColor;
+    return 1;
+}
+
+/* 0x12ce60 : la fenêtre est désignée par hVp (périphérique hVp / 16, fenêtre hVp % 16) ; hDev est ignoré */
+ACP_tdxBool GLD_bGiveSpecificAttributesToViewport(ubiS16 hDev, ubiS16 hVp, void *p_vSpecific)
+{
+    (void)hDev;
+    GLD_g_a_p_stDevices[(ubiS16)(hVp / GLD_C_lMaxViewportsPerDevice)]
+        ->a_p_stViewports[(ubiS16)(hVp % GLD_C_lMaxViewportsPerDevice)]
+        ->p_vSpecificToXD = (GLD_tdstSpecificAttributes *)p_vSpecific;
+    return 1;
+}
+
+/* 0x12d180 : échange les tampons, puis relance le minuteur de synchronisation */
+ACP_tdxBool GLD_bFlipDeviceWithSynchro(ubiS16 hDev, GLD_tdeSynchro eSynchro)
+{
+    ubiS32 lNbFlips = GLD_g_lNbFlips;
+
+    (void)hDev;
+    (void)eSynchro;
+    GLD_g_bDeviceBusy = 1;
+    {
+        ubiS32 bWait = GLD_g_bWaitBeforeDraw;
+
+        GLD_g_lNbFlips = lNbFlips + 1;
+        GLD_fn_vWaitWhile(bWait);
+    }
+    GLI_DRV_vFlipDeviceWithSyncro();
+    GLD_g_bDeviceBusy = 0;
+    TMR_fn_wResetTimer((ubiS16)GLD_g_uwSmoothSynchroTimer);
+    TMR_fn_wStartTimer((ubiS16)GLD_g_uwSmoothSynchroTimer);
+    return 1;
+}
+
+/* 0x12d240 : crée le minuteur au premier appel (et mémorise la durée d'un tic en ms), puis le relance */
+void GLD_fn_vInitSmoothSynchro(void)
+{
+    if (GLD_g_uwSmoothSynchroTimer == GLD_C_wNoTimer) {
+        ubiU32 ulFrequency;
+        ubiS16 wTimer = TMR_fn_wCreateTimer(GLD_C_wTimerType);
+
+        GLD_g_uwSmoothSynchroTimer = (ubiU16)wTimer;
+        TMR_fn_wGetTimerFrequency(wTimer, &ulFrequency);
+        GLD_g_xMillisecondsPerTick = 1000.0f / (MTH_tdxReal)ulFrequency;
+    }
+    GLD_g_lSmoothSynchroCount1 = 0;
+    GLD_g_lSmoothSynchroCount2 = 0;
+    TMR_fn_wResetTimer((ubiS16)GLD_g_uwSmoothSynchroTimer);
+    TMR_fn_wStartTimer((ubiS16)GLD_g_uwSmoothSynchroTimer);
+}
+
+/* 0x12d310 : comme GLD_bGiveSpecificAttributesToViewport, le périphérique est hVp / 16 */
+ACP_tdxBool GLD_bWriteToViewportFinished(ubiS16 hDev, ubiS16 hVp)
+{
+    (void)hDev;
+    GLD_g_a_p_stDevices[(ubiS16)(hVp / GLD_C_lMaxViewportsPerDevice)]->bWritingToViewport = 0;
+    return 1;
+}
+
+/* 0x12d4a0 */
+ACP_tdxBool GLD_bEndWriteToDevice(ubiS16 hDev, GLD_tdstViewportAttributes *p_stVpt)
+{
+    (void)hDev;
+    (void)p_stVpt;
+    return GLI_DRV_bEndScene();
+}
+
+/* 0x12d510 */
+ACP_tdxBool GLD_bBeginWriteToDevice(ubiS16 hDev)
+{
+    (void)hDev;
+    return GLI_DRV_bBeginScene();
+}
+
+/* 0x12dc80 : bit 1 du choix = tampon de profondeur (supposé), bit 0 = couleur de fond */
+ACP_tdxBool GLD_bClearViewportWithChoice(ubiS16 hDev, ubiS16 hVp, ubiS16 wChoice)
+{
+    (void)hDev;
+    (void)hVp;
+    GLI_DRV_vClearDevice(wChoice & 2, wChoice & 1, GLD_g_ulBackgroundColor);
+    return 1;
+}
+
+/* 0x12dcf0 */
+ACP_tdxBool GLD_bClearDevice(ubiS16 hDev)
+{
+    (void)hDev;
+    GLD_g_bDeviceBusy = 1;
+    GLD_fn_vWaitWhile(GLD_g_bWaitBeforeDraw);
+    GLI_DRV_vClearDevice(2, 1, 0);
+    GLD_g_bDeviceBusy = 0;
+    return 1;
+}
+
+/* 0x12dd80 */
+ACP_tdxBool GLD_bIsDeviceHandleValid(ubiS16 hDev)
+{
+    if (hDev < 0 || hDev >= GLD_C_lMaxDevices)
+        return 0;
+    return GLD_g_a_p_stDevices[hDev] != NULL;
+}
+
+/* 0x12e200 */
+void GLD_vGetBackBufferInStretched24BitsAA(ubiS16 hDev, ubiS16 hVp, ubiU32 ulWidth, ubiU32 ulHeight,
+                                           ubiU8 *p_ucBuffer)
+{
+    (void)hDev;
+    (void)hVp;
+    GLI_DRV_bGetBackBufferInStretched24BppFormat(ulWidth, ulHeight, p_ucBuffer);
+}
+
+/* 0x12e270 */
+void GLD_vGetFrontBufferIn24BitsAA(ubiS16 hDev, ubiS16 hVp, ubiU32 ulWidth, ubiU32 ulHeight, ubiU8 *p_ucBuffer)
+{
+    (void)hDev;
+    (void)hVp;
+    GLI_DRV_bGetFrontBufferIn24BppFormat(ulWidth, ulHeight, p_ucBuffer);
+}
+
+/* 0x12e2e0 : RVB 8-8-8 -> 5-6-5 */
+void GLD_vBitmapConvert24bTo16bPixelFormat(ubiU16 *p_uwDst, ubiU8 *p_ucSrc, ubiS32 lWidth, ubiS32 lHeight)
+{
+    ubiS32 lRow, lX, lRowStart = 0;
+
+    for (lRow = 0; lRow < lHeight; lRow++) {
+        for (lX = 0; lX < lWidth; lX++) {
+            ubiU32 ulG = p_ucSrc[1], ulR = p_ucSrc[0], ulB = p_ucSrc[2];
+
+            p_uwDst[lRowStart + lX] = (ubiU16)(((ulR << 8) & 0xF800) | ((ulG << 3) & 0x07E0) | (ulB >> 3));
+            p_ucSrc += 3;
+        }
+        lRowStart += lWidth;
+    }
+}
+
+/* 0x12e4f0 : RVB 8-8-8 -> xRVB 8-8-8-8 (l'octet x n'est pas écrit) */
+void GLD_vBitmapConvert24bTo32bPixelFormat(ubiU8 *p_ucDst, ubiU8 *p_ucSrc, ubiS32 lWidth, ubiS32 lHeight)
+{
+    ubiS32 lNb = lHeight * lWidth, i;
+
+    for (i = 0; i < lNb; i++) {
+        p_ucDst[1] = p_ucSrc[0];
+        p_ucDst[2] = p_ucSrc[1];
+        p_ucDst[3] = p_ucSrc[2];
+        p_ucSrc += 3;
+        p_ucDst += 4;
+    }
+}
+
+/* Décalages comme slw / sraw sur des valeurs positives : seuls 6 bits du décalage comptent, 0 au-delà de 31 */
+static ubiU32 GLD_fn_ulShiftLeft(ubiU32 ulValue, ubiS32 lShift)
+{
+    lShift &= 63;
+    return lShift >= 32 ? 0 : ulValue << lShift;
+}
+
+static ubiU32 GLD_fn_ulShiftRight(ubiU32 ulValue, ubiS32 lShift)
+{
+    lShift &= 63;
+    return lShift >= 32 ? 0 : ulValue >> lShift;
+}
+
+/* Une composante : extraite selon le format source, ramenée à 8 bits, puis au format destination. Les
+ * nombres de bits sont lus une fois avant la boucle, masques et décalages à chaque pixel (les pixels peuvent
+ * recouvrir les formats : comme l'original). */
+static ubiU32 GLD_fn_ulConvertComponent(ubiU16 uwPixel, GLD_tdstPixelComponent *p_stDst,
+                                        GLD_tdstPixelComponent *p_stSrc, ubiS32 lSrcTo8, ubiS32 l8ToDst)
+{
+    ubiU16 uwValue = (ubiU16)GLD_fn_ulShiftRight(uwPixel & (ubiU16)p_stSrc->ulMask, p_stSrc->lShift);
+
+    uwValue = (ubiU16)GLD_fn_ulShiftLeft(uwValue, lSrcTo8);
+    uwValue = (ubiU16)GLD_fn_ulShiftRight(uwValue, l8ToDst);
+    return GLD_fn_ulShiftLeft(uwValue, p_stDst->lShift);
+}
+
+/* 0x12e670 : convertit sur place lSize octets de pixels 16 bits du format p_stSrc au format p_stDst */
+void GLD_vBitmapConvert16bPixelFormat(GLD_stPixelFormat *p_stDst, GLD_stPixelFormat *p_stSrc, ubiU16 *p_uwPixels,
+                                      ubiS32 lSize)
+{
+    unsigned long ulEnd;
+    ubiS32 lRSrc, lGSrc, lBSrc, lRDst, lGDst, lBDst;
+
+    if (p_stDst->wFormat == p_stSrc->wFormat)
+        return;
+    lRSrc = 8 - p_stSrc->stRed.lNbBits;
+    lGSrc = 8 - p_stSrc->stGreen.lNbBits;
+    lBSrc = 8 - p_stSrc->stBlue.lNbBits;
+    lRDst = 8 - p_stDst->stRed.lNbBits;
+    lGDst = 8 - p_stDst->stGreen.lNbBits;
+    lBDst = 8 - p_stDst->stBlue.lNbBits;
+    /* fin calculée en adresse non signée (comme l'original : une taille négative peut faire le tour) */
+    ulEnd = (unsigned long)p_uwPixels + (unsigned long)(ubiU32)((lSize / 2) * 2);
+    for (; (unsigned long)p_uwPixels < ulEnd; p_uwPixels++) {
+        ubiU16 uwPixel = *p_uwPixels;
+        ubiU32 ulR = GLD_fn_ulConvertComponent(uwPixel, &p_stDst->stRed, &p_stSrc->stRed, lRSrc, lRDst);
+        ubiU32 ulG = GLD_fn_ulConvertComponent(uwPixel, &p_stDst->stGreen, &p_stSrc->stGreen, lGSrc, lGDst);
+        ubiU32 ulB = GLD_fn_ulConvertComponent(uwPixel, &p_stDst->stBlue, &p_stSrc->stBlue, lBSrc, lBDst);
+
+        *p_uwPixels = (ubiU16)(ulB | ulR | ulG);
+    }
+}

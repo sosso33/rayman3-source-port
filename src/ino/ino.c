@@ -1,0 +1,460 @@
+/*
+ * ino.c — module INO : axes, directions, historique des états, périphériques, retour de force.
+ * Globales : src/ino/globals.tsv (et src/ipt/globals.tsv pour IPT_g_stInput).
+ * Commentaire avant chaque fonction : décalages des copies d'origine dans la section de code du fragment Mac.
+ */
+#include "ino.h"
+#include "../ipt/ipt.h"
+
+/* Opposé d'un entier sur 32 bits avec débordement (neg du PowerPC : -0x80000000 reste 0x80000000) */
+static ubiS32 INO_fn_lNegate(ubiS32 lValue)
+{
+    return (ubiS32)(0u - (ubiU32)lValue);
+}
+
+/* Index dans l'historique de l'état d'il y a swAge lectures (reste de la division signée, comme l'original) */
+static ubiS32 INO_fn_lHistoricIndex(stDevice *p_stDevice, ubiS16 swAge)
+{
+    ubiS32 lSize = p_stDevice->swHistoricSize;
+
+    return (p_stDevice->swHistoricIndex - swAge + lSize) % lSize;
+}
+
+/* 0x135a20 : position de l'axe rapportée à son amplitude (0 si l'amplitude n'est pas positive) */
+float INO_M_fGetJoyPos(stDevice *p_stDevice, ubiS32 lAxis)
+{
+    float fRange = (float)p_stDevice->p_stCaps->a_stAxis[lAxis].lRange;
+
+    if (!(fRange > 0.0f))
+        return 0.0f;
+    return (float)p_stDevice->p_stState->a_lAxis[lAxis] / fRange;
+}
+
+/* 0x135ac0 : boutons d'il y a swAge lectures */
+ubiU32 INO_fn_ulJoyPreviousButtons(stDevice *p_stDevice, ubiS16 swAge)
+{
+    return p_stDevice->d_stHistoric[INO_fn_lHistoricIndex(p_stDevice, swAge)].ulButtons;
+}
+
+/* 0x135b30 : directions d'il y a swAge lectures */
+ubiU16 INO_fn_uwJoyPreviousDirections(stDevice *p_stDevice, ubiS16 swAge)
+{
+    return p_stDevice->d_stHistoric[INO_fn_lHistoricIndex(p_stDevice, swAge)].uwDirections;
+}
+
+/* 0x134a30 : ajoute l'état courant à l'historique circulaire. Les champs de la manette sont relus après chaque
+ * écriture dans l'historique, comme l'original (les zones peuvent se recouvrir). */
+void INO_fn_vActualizeHistoricJoystick(stDevice *p_stDevice)
+{
+    INO_tdstJoyState *p_stState = p_stDevice->p_stState;
+    INO_tdstJoyHistoric *d_stHistoric = p_stDevice->d_stHistoric;
+    ubiS16 swIndex;
+
+    if (p_stDevice->swHistoricCount == 0) {
+        d_stHistoric[0].ulTime = p_stDevice->ulTime;
+        d_stHistoric[0].ulButtons = p_stState->ulButtons;
+        d_stHistoric[0].uwDirections = p_stState->uwDirections;
+        p_stDevice->swHistoricCount = 1;
+        return;
+    }
+    swIndex = p_stDevice->swHistoricIndex + 1;
+    p_stDevice->swHistoricIndex = swIndex;
+    if (swIndex == p_stDevice->swHistoricSize)
+        p_stDevice->swHistoricIndex = 0;
+    if (p_stDevice->swHistoricCount != p_stDevice->swHistoricSize)
+        p_stDevice->swHistoricCount = p_stDevice->swHistoricCount + 1;
+    d_stHistoric[p_stDevice->swHistoricIndex].ulTime = p_stDevice->ulTime;
+    d_stHistoric[p_stDevice->swHistoricIndex].ulButtons = p_stState->ulButtons;
+    d_stHistoric[p_stDevice->swHistoricIndex].uwDirections = p_stState->uwDirections;
+}
+
+/* 0x134b30 : bits de direction d'après la position des trois axes et leur zone morte */
+void INO_fn_vUpDateDirectionJoystick(stDevice *p_stDevice)
+{
+    INO_tdstJoyState *p_stState = p_stDevice->p_stState;
+    INO_tdstJoyCaps *p_stCaps = p_stDevice->p_stCaps;
+    ubiS32 lDeadZone;
+
+    p_stState->uwDirections = 0;
+
+    lDeadZone = p_stCaps->a_stAxis[0].lDeadZone;
+    if (p_stState->a_lAxis[0] < INO_fn_lNegate(lDeadZone))
+        p_stState->uwDirections |= INO_C_uwDirLeft;
+    else if (p_stState->a_lAxis[0] > lDeadZone)
+        p_stState->uwDirections |= INO_C_uwDirRight;
+
+    lDeadZone = p_stCaps->a_stAxis[1].lDeadZone;
+    if (p_stState->a_lAxis[1] > lDeadZone)
+        p_stState->uwDirections |= INO_C_uwDirDown;
+    else if (p_stState->a_lAxis[1] < INO_fn_lNegate(lDeadZone))
+        p_stState->uwDirections |= INO_C_uwDirUp;
+
+    lDeadZone = p_stCaps->a_stAxis[2].lDeadZone;
+    if (p_stState->a_lAxis[2] < INO_fn_lNegate(lDeadZone))
+        p_stState->uwDirections |= INO_C_uwDirAxis3Minus;
+    else if (p_stState->a_lAxis[2] > lDeadZone)
+        p_stState->uwDirections |= INO_C_uwDirAxis3Plus;
+}
+
+/* ==== Périphériques : activation, lecture, historique du clavier et de la souris, retour de force,
+ * raccordement d'une manette à un emplacement d'IPT. */
+/* Gestionnaire d'erreurs : code d'erreur du module INO et erreurs signalées */
+#define INO_C_uwErmModuleError 6
+#define INO_C_uwErrNotInitialized 4
+
+#define INO_C_uwTypeJoystickToCreate 20   /* type demandé par INO_fn_hConnectThisDevice */
+#define INO_C_uwTypeMouse 18
+#define INO_C_swJoystickHistoricSize 2
+#define INO_C_xFFBMagnitudeScale 10000.0f /* force d'un effet : 10000 = 1 */
+#define IPT_C_scDefaultAxisMin (-50)       /* bornes par défaut des axes d'une manette raccordée */
+#define IPT_C_scDefaultAxisMax 50
+
+/* Erreur « module non initialisé » si INO n'est pas initialisé ; 1 s'il l'est */
+static ubiU8 INO_fn_bCheckInit(void)
+{
+    if (INO_g_swInitDone == 0) {
+        Erm_fn_v_UpdateLastError(INO_C_uwErmModuleError, INO_g_ucErmModuleId, 0, INO_C_uwErrNotInitialized, -1, 255,
+                                 255, NULL);
+        return 0;
+    }
+    return 1;
+}
+
+/* Le périphérique est-il l'un de ceux créés par INO ? */
+static ubiU8 INO_fn_bIsCreatedDevice(stDevice *p_stDevice)
+{
+    ubiS32 i;
+
+    for (i = 0; i < INO_C_lMaxDevices; i++) {
+        if (INO_g_a_hDevice[i] == p_stDevice)
+            return 1;
+    }
+    return 0;
+}
+
+/* Ajoute un élément à l'historique circulaire et renvoie son index (champs relus après chaque écriture, comme
+ * l'original) */
+static ubiS16 INO_fn_swNextHistoricIndex(stDevice *p_stDevice)
+{
+    ubiS16 swIndex = p_stDevice->swHistoricIndex + 1;
+
+    p_stDevice->swHistoricIndex = swIndex;
+    if (swIndex == p_stDevice->swHistoricSize)
+        p_stDevice->swHistoricIndex = 0;
+    if (p_stDevice->swHistoricCount != p_stDevice->swHistoricSize)
+        p_stDevice->swHistoricCount = p_stDevice->swHistoricCount + 1;
+    return p_stDevice->swHistoricIndex;
+}
+
+/* 0x1348b0 */
+void INO_fn_vUpdateLastError(ubiU16 uwError)
+{
+    Erm_fn_v_UpdateLastError(INO_C_uwErmModuleError, INO_g_ucErmModuleId, 0, uwError, -1, 255, 255, NULL);
+}
+
+/* 0x133780 : marque actif un périphérique créé par INO (le test d'initialisation est fait deux fois) */
+ubiS16 INO_fn_wActivateDevice(stDevice *p_stDevice)
+{
+    if (!INO_fn_bCheckInit())
+        return 0;
+    if (!INO_fn_bCheckInit() || p_stDevice == NULL || !INO_fn_bIsCreatedDevice(p_stDevice))
+        return 0;
+    p_stDevice->p_stState->ucFlags |= INO_C_ucStateActive;
+    return 1;
+}
+
+/* 0x133540 */
+ubiS16 INO_fn_wDeactivateDevice(stDevice *p_stDevice)
+{
+    if (!INO_fn_bCheckInit())
+        return 0;
+    if (!INO_fn_bCheckInit() || p_stDevice == NULL || !INO_fn_bIsCreatedDevice(p_stDevice))
+        return 0;
+    p_stDevice->p_stState->ucFlags &= (ubiU8)~INO_C_ucStateActive;
+    return 1;
+}
+
+/* 0x133b30 */
+ubiS16 INO_fn_wInvalidateHandle(stDevice **p_hDevice)
+{
+    if (!INO_fn_bCheckInit())
+        return 0;
+    *p_hDevice = NULL;
+    return 1;
+}
+
+/* 0x134930 */
+ubiU32 INO_fn_ulGetMonkeyValue(void)
+{
+    return INO_g_ulMonkeyValue;
+}
+
+/* 0x134970 */
+void INO_fn_vSetMonkeyValue(ubiU32 ulValue)
+{
+    INO_g_ulMonkeyValue = ulValue;
+}
+
+/* 0x137c80 */
+stDevice *INO_fn_hCreateMouseDevice(ubiS16 swHistoricSize)
+{
+    if (INO_g_lMouseAvailable == 0)
+        return NULL;
+    return INO_fn_hCreateDevice(INO_C_uwTypeMouse, swHistoricSize);
+}
+
+/* 0x134680 : libère tous les périphériques */
+void INO_fn_vRelease(void)
+{
+    ubiS32 i;
+
+    if (INO_g_swInitDone != 0) {
+        for (i = 0; i < INO_C_lMaxDevices; i++) {
+            if (INO_g_a_hDevice[i] != NULL)
+                INO_fn_wReleaseDevice(INO_g_a_hDevice[i]);
+        }
+        INO_fn_vReleaseAllDevices();
+    }
+    INO_g_swInitDone = 0;
+}
+
+/* ---- Lecture */
+
+/* 0x1355b0 : lecture (réelle ou simulée) puis directions et historique */
+ubiS16 INO_fn_wReadJoystick(stDevice *p_stDevice)
+{
+    ubiS16 swResult;
+
+    if ((INO_fn_ulGetMonkeyValue() & INO_C_ulMonkeyJoystick) == INO_C_ulMonkeyJoystick)
+        swResult = INO_fn_wReadJoystickMonkey(p_stDevice);
+    else
+        swResult = INO_fn_wRealReadJoystick(p_stDevice);
+    if (swResult != 0) {
+        INO_fn_vUpDateDirectionJoystick(p_stDevice);
+        INO_fn_vActualizeHistoricJoystick(p_stDevice);
+    }
+    return swResult;
+}
+
+/* 0x1362d0 : lecture du clavier ; en lecture simulée, on bascule seulement de tampon */
+ubiS16 INO_fn_wReadKeyboard(stDevice *p_stDevice)
+{
+    ubiS16 swResult;
+
+    if ((INO_fn_ulGetMonkeyValue() & INO_C_ulMonkeyKeyboard) == INO_C_ulMonkeyKeyboard) {
+        INO_tdstKeyboardState *p_stState = INO_M_p_stKeyboardState(p_stDevice);
+        p_stState->ucFlags |= INO_C_ucStateRead;
+        INO_M_p_stKeyboardState(p_stDevice)->ucFlags &= (ubiU8)~INO_C_ucStateError;
+        p_stDevice->ulTime = p_stDevice->ulTime + 1;
+        p_stState->swCurrentBuffer = (ubiS16)(1 - p_stState->swCurrentBuffer);
+        swResult = 1;
+    } else {
+        swResult = INO_fn_wRealReadKeyboard(p_stDevice);
+    }
+    if (swResult != 0)
+        INO_fn_wUpdataDataForKeyBoard(p_stDevice);
+    return swResult;
+}
+
+/* 0x137770 : lecture de la souris (une lecture réelle avec un bouton enfoncé arrête la lecture simulée), puis
+ * historique */
+ubiS16 INO_fn_wReadMouse(stDevice *p_stDevice)
+{
+    ubiS16 swResult;
+
+    if (INO_fn_ulGetMonkeyValue() != 0 && INO_fn_ulGetMonkeyValue() != 1) {
+        INO_fn_wRealReadMouse(p_stDevice);
+        if (p_stDevice->p_stState->ulButtons != 0)
+            INO_fn_vSetMonkeyValue(1);
+    }
+    if ((INO_fn_ulGetMonkeyValue() & INO_C_ulMonkeyMouse) == INO_C_ulMonkeyMouse)
+        swResult = INO_fn_wReadMonkeyMouse(p_stDevice);
+    else
+        swResult = INO_fn_wRealReadMouse(p_stDevice);
+    if (swResult != 0) {
+        INO_tdstJoyState *p_stState;
+        INO_tdstMouseHistoric *d_stHistoric;
+        ubiS16 swCount;
+
+        INO_fn_vActualizeDeviceValueMouse(p_stDevice);
+        swCount = p_stDevice->swHistoricCount;
+        p_stState = p_stDevice->p_stState;
+        d_stHistoric = (INO_tdstMouseHistoric *)(void *)p_stDevice->d_stHistoric;
+        if (swCount == 0) {
+            d_stHistoric[0].ulTime = p_stDevice->ulTime;
+            d_stHistoric[0].ulButtons = p_stState->ulButtons;
+            p_stDevice->swHistoricCount = 1;
+        } else {
+            INO_fn_swNextHistoricIndex(p_stDevice);
+            d_stHistoric[p_stDevice->swHistoricIndex].ulTime = p_stDevice->ulTime;
+            d_stHistoric[p_stDevice->swHistoricIndex].ulButtons = p_stState->ulButtons;
+        }
+    }
+    return swResult;
+}
+
+/* 0x135c30 : après une lecture du clavier : dernière touche enfoncée et son caractère (ajouté aux caractères
+ * tapés), touches enfoncées dans l'historique si l'état d'une touche a changé */
+ubiS16 INO_fn_wUpdataDataForKeyBoard(stDevice *p_stDevice)
+{
+    INO_tdstKeyboardState *p_stState = INO_M_p_stKeyboardState(p_stDevice);
+    INO_tdstKeyboardHistoric *d_stHistoric = (INO_tdstKeyboardHistoric *)(void *)p_stDevice->d_stHistoric;
+    ubiS32 lBuffer = p_stState->swCurrentBuffer;
+    ubiU8 *d_ucNow = p_stState->a2_256_ucKeys[lBuffer];
+    ubiU8 *d_ucBefore = p_stState->a2_256_ucKeys[1 - lBuffer];
+    ubiS16 a8_swPressed[INO_C_lMaxKeysInHistoric];
+    ubiS16 swChanged = 0, swNewKey = 0, swNbPressed = 0;
+    ubiU16 i;
+
+    for (i = 0; i < INO_g_uwNbKeys; i++) {
+        ubiU16 uwKey = INO_g_a_uwKeyCodes[i];
+        ubiU8 ucNow = d_ucNow[uwKey];
+        if (ucNow != d_ucBefore[uwKey]) {
+            swChanged = 1;
+            if (ucNow != 0) {
+                p_stState->swLastKey = (ubiS16)uwKey;
+                swNewKey = 1;
+            }
+        }
+        if (swNbPressed < INO_C_lMaxKeysInHistoric && d_ucNow[uwKey] != 0)
+            a8_swPressed[swNbPressed++] = (ubiS16)uwKey;
+    }
+
+    if (swNewKey != 0) {
+        ubiS16 swAscii = INO_fn_wDikToAscii(p_stState->swLastKey, p_stDevice);
+        p_stState->swAscii = swAscii;
+        if (swAscii != 0) {
+            if (p_stState->swNbTyped == INO_C_lTypedBufferSize) {
+                /* tampon plein : on décale et on met le caractère à la fin */
+                ubiU16 j;
+                for (j = 0; j < INO_C_lTypedBufferSize - 1; j++)
+                    p_stState->a32_cTyped[j] = p_stState->a32_cTyped[j + 1];
+                p_stState->a32_cTyped[INO_C_lTypedBufferSize - 1] = (char)p_stState->swAscii;
+            } else {
+                p_stState->a32_cTyped[p_stState->swNbTyped] = (char)swAscii;
+                p_stState->swNbTyped = p_stState->swNbTyped + 1;
+            }
+        }
+    } else {
+        p_stState->swAscii = 0;
+    }
+
+    if (p_stDevice->swHistoricCount == 0) {
+        d_stHistoric[0].ulTime = p_stDevice->ulTime;
+        d_stHistoric[0].swNbKeys = 0;
+        p_stDevice->swHistoricCount = 1;
+        swChanged = 0;
+    } else if (swChanged != 0) {
+        ubiS16 k;
+        INO_fn_swNextHistoricIndex(p_stDevice);
+        d_stHistoric[p_stDevice->swHistoricIndex].ulTime = p_stDevice->ulTime;
+        d_stHistoric[p_stDevice->swHistoricIndex].swNbKeys = 0;
+        for (k = 0; k < swNbPressed; k++)
+            d_stHistoric[p_stDevice->swHistoricIndex].a8_swKeys[k] = a8_swPressed[k];
+        d_stHistoric[p_stDevice->swHistoricIndex].swNbKeys = swNbPressed;
+    }
+    p_stState->swChanged = swChanged;
+    return 1;
+}
+
+/* ---- Raccordement d'une manette (emplacement lPad d'IPT) */
+
+/* 0x140260 : crée la manette lPad ; si elle est présente, l'emplacement d'IPT est réinitialisé (actions des axes
+ * et des boutons aussi si ulReset), sinon elle est aussitôt libérée */
+stDevice *INO_fn_hConnectThisDevice(ubiS32 lPad, ubiU32 ulReset)
+{
+    stDevice *p_stDevice = INO_fn_hCreateDevice(INO_C_uwTypeJoystickToCreate, INO_C_swJoystickHistoricSize);
+    IPT_tdstDeviceSlot *p_stSlot;
+    ubiS32 i;
+
+    if (p_stDevice == NULL)
+        return NULL;
+    if ((p_stDevice->p_stState->ucFlags & INO_C_ucStateConnected) == 0) {
+        INO_fn_wReleaseDevice(p_stDevice);
+        return p_stDevice;
+    }
+    p_stSlot = &IPT_g_stInput.a_stSlot[IPT_C_lFirstPadSlot + lPad];
+    p_stSlot->hDevice = p_stDevice;
+    p_stSlot->ucState = IPT_C_ucSlotActive;
+    p_stSlot->scMinAxeX = IPT_C_scDefaultAxisMin;
+    p_stSlot->scMaxAxeX = IPT_C_scDefaultAxisMax;
+    p_stSlot->scMinAxeY = IPT_C_scDefaultAxisMin;
+    p_stSlot->scMaxAxeY = IPT_C_scDefaultAxisMax;
+    p_stSlot->scCenterX = 0;
+    p_stSlot->scCenterY = 0;
+    if (ulReset != 0) {
+        p_stSlot->hJoyAxeX = NULL;
+        p_stSlot->hJoyAxeY = NULL;
+    }
+    p_stSlot->hKeyLeft = NULL;
+    p_stSlot->hKeyRight = NULL;
+    p_stSlot->hKeyUp = NULL;
+    p_stSlot->hKeyDown = NULL;
+    p_stSlot->hKeySpeed = NULL;
+    p_stSlot->bKeyboardCancelInertia = 0;
+    if (ulReset != 0) {
+        for (i = 0; i < IPT_C_lNbPadButtons; i++) {
+            p_stSlot->a_hKeyButton[i] = NULL;
+            p_stSlot->a_hPadButton[i] = NULL;
+        }
+    }
+    IPT_g_stInput.ucJoystickState = IPT_C_ucSlotActive;
+    return p_stDevice;
+}
+
+/* ---- Retour de force */
+
+/* 0x131220 : arrête l'effet scEffect en le relançant avec une atténuation (rend le numéro du nouvel effet, -1 si
+ * impossible) */
+char INO_fn_cStopFFBEffectWithFade(ubiU32 ulTime, stDevice *p_stDevice, ubiS8 scEffect, MTH_tdxReal xFadeIn,
+                                   MTH_tdxReal xFadeOut)
+{
+    MTH_tdxReal xMagnitude;
+    char cResult;
+    ubiS16 i;
+
+    if (p_stDevice == NULL || p_stDevice->p_stCaps->bForceFeedback == 0)
+        return -1;
+    if (scEffect == -1 || scEffect >= INO_C_lNbFFBEffects)
+        return -1;
+    for (i = 0; i < INO_C_lMaxDevices; i++) {
+        if (INO_g_a_stDeviceDesc[i].hDevice == p_stDevice)
+            break;
+    }
+    if (i == INO_C_lMaxDevices)
+        return -1;
+    xMagnitude = (MTH_tdxReal)INO_g_a_stDeviceDesc[i].a3_stEffect[scEffect].lMagnitude / INO_C_xFFBMagnitudeScale;
+    cResult = INO_fn_cCreateAndLaunchConstantFFBEffect(ulTime, p_stDevice, xMagnitude, 0.0f, xMagnitude, 0.0f, xFadeIn,
+                                                      xFadeOut);
+    INO_fn_vStopFFBEffect(ulTime, p_stDevice, scEffect);
+    return cResult;
+}
+
+/* Arrête les effets d'un périphérique à retour de force */
+static void INO_fn_vStopAllEffects(ubiU32 ulTime, stDevice *p_stDevice)
+{
+    ubiS8 scEffect;
+
+    for (scEffect = 0; scEffect < INO_C_lNbFFBEffects; scEffect++)
+        INO_fn_vStopFFBEffect(ulTime, p_stDevice, scEffect);
+}
+
+/* 0x1313b0 */
+void INO_fn_vStopAllFFBEffectForAllDevice(ubiU32 ulTime)
+{
+    ubiS8 i;
+
+    for (i = 0; i < INO_C_lMaxDevices; i++) {
+        stDevice *p_stDevice = INO_g_a_stDeviceDesc[i].hDevice;
+        if (p_stDevice != NULL && p_stDevice->p_stCaps->bForceFeedback != 0)
+            INO_fn_vStopAllEffects(ulTime, p_stDevice);
+    }
+}
+
+/* 0x131490 */
+void INO_fn_vStopAllFFBEffectForDevice(ubiU32 ulTime, stDevice *p_stDevice)
+{
+    if (p_stDevice == NULL || p_stDevice->p_stCaps->bForceFeedback == 0)
+        return;
+    INO_fn_vStopAllEffects(ulTime, p_stDevice);
+}

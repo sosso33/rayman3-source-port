@@ -1,0 +1,3 @@
+HEA_g_bCapsTested	0x18aefc	4	ubiS32 : capacités du périphérique déjà testées
+HEA_g_bCapsOk	0x18aef8	4	ubiU32 : résultat du test (bit D3DTEXOPCAPS_DISABLE de TextureOpCaps)
+HEA_g_ulTextureSizeDiv4	0x10124	4	ubiU32 : taille de la texture de chaleur / 4 (côté de la grille de diffusion, supposé)

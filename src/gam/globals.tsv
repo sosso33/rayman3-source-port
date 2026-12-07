@@ -1,0 +1,45 @@
+GAM_g_stEngineStructure	0x275558	6976	GAM_tdstEngineStructure : structure moteur (g_stEngineStructure ; vue partielle, taille reprise de CAM : à vérifier)
+GAM_g_ulAllocModeStackIndex	0x24b648	4	ubiU32 : nombre de modes de chargement empilés
+GAM_g_a_ulAllocModeStack	0x24b650	76	ubiU32[19] : pile des modes de chargement (taille d'après l'écart avec la globale suivante : à vérifier)
+GAM_g_uwLoadingLevelFlags	0x24b69c	2	ubiU16 : bits du niveau de chargement (supposé)
+GAM_g_bTransitionMemoryAvailable	0x2558e5	1	ubiU8 : mémoire de transition disponible (supposé)
+GAM_g_stOptions	0x24c480	36	GAM_tdstOptions : options du jeu (volumes ; vue partielle, supposée)
+GAM_g_lSoundLineSound	0x12148	4	ubiS32 : ligne de volume des bruitages
+GAM_g_lSoundLineMusic	0x1214c	4	ubiS32 : ligne de volume de la musique
+GAM_g_lSoundLineAmbiance	0x12150	4	ubiS32 : ligne de volume de l'ambiance
+GAM_g_lSoundLineMenu	0x12154	4	ubiS32 : ligne de volume du menu
+GAM_g_lSoundLineVoice	0x12144	4	ubiS32 : ligne de volume des voix
+GAM_g_p_stMicroInfo	0x278bb4	4	GAM_tdstMicroInfo* : informations du micro (acteur suivi à +0x10 ; supposé)
+GAM_g_bDebugCameraActive	0x255cda	1	ubiU8 : caméra de mise au point active (supposé)
+GAM_g_ulFixClipSavedBottom	0x24c418	4	ubiU32 : découpe de la fenêtre sauvegardée par GAM_fn_vClipFixObject
+GAM_g_ulFixClipSavedTop	0x24c41c	4	ubiU32
+GAM_g_ulFixClipSavedRight	0x24c420	4	ubiU32
+GAM_g_ulFixClipSavedLeft	0x24c424	4	ubiU32
+GAM_g_ulFixClipBottom	0x24c428	4	ubiU32 : découpe imposée aux objets fixes
+GAM_g_ulFixClipTop	0x24c42c	4	ubiU32
+GAM_g_ulFixClipRight	0x24c430	4	ubiU32
+GAM_g_ulFixClipLeft	0x24c434	4	ubiU32
+GAM_g_lIniOption24b6ac	0x24b6ac	4	ubiS32 : réglage imposé à 0 par GAM_fn_vReadUbiIniFileForGame (rôle inconnu)
+GAM_g_lIniOption24b6a8	0x24b6a8	4	ubiS32 : réglage imposé à 1 (rôle inconnu)
+GAM_g_ucIniOption24b638	0x24b638	1	ubiU8 : réglage imposé à 0 (rôle inconnu)
+GAM_g_lIniOption10ba4	0x10ba4	4	ubiS32 : réglage imposé à 2 (rôle inconnu)
+GAM_g_lIniOption10ba8	0x10ba8	4	ubiS32 : réglage imposé à 5 (rôle inconnu)
+GAM_g_szEmptyString	code:0x29c5b9	1	char[] : "" (constante de la section de code)
+GAM_g_szTextureModeAgp	code:0x29c5ba	4	char[] : "Agp"
+GAM_g_szGameDataPath	code:0x29c5be	9	char[] : "Gamedata"
+GAM_g_a_p_stBlockEventSlot	0x255d48	88	_SND_tdstBlockEvent*[22] : emplacements d'événements sonores (taille d'après l'écart avec la globale suivante)
+GAM_g_stActorsToLoad	0x255da0	20	GAM_tdstIdsToLoad : types d'acteurs à charger
+GAM_g_stFamiliesToLoad	0x255db4	20	GAM_tdstIdsToLoad : familles à charger
+GAM_g_ucNbMovedOnes	0x255e14	1	ubiU8 : nombre d'acteurs déplacés mémorisés
+GAM_g_a_stMovedOnePosition	0x255e18	1800	MTH3D_tdstVector[150] : position de chaque acteur déplacé
+GAM_g_a_hMovedOne	0x256520	600	HIE_tdstSuperObject*[150] : acteurs déplacés
+GAM_g_p_stFirstSubMapPosition	0x255784	4	GAM_tdstSubMapPosition* : liste des positions de sous-cartes
+GAM_g_stAlways	0x278bc4	28	GAM_tdstAlways : table des acteurs « toujours là » (vue partielle)
+HIE_g_wNbElementsInFixViewport	0x270962	2	ubiS16 : nombre d'objets de la fenêtre fixe (supposé)
+GAM_g_hInactiveDynamicWorld	0x278d28	4	HIE_tdstSuperObject* : père des acteurs inactifs (supposé)
+GAM_g_hSectorWorld	0x278d2c	4	HIE_tdstSuperObject* : père des secteurs (supposé)
+GAM_g_hDynamicWorld	0x278d30	4	HIE_tdstSuperObject* : père des acteurs actifs (monde dynamique)
+GAM_g_a_hMainCharOldSector	0x278d00	40	HIE_tdstSuperObject*[10] : dernier secteur connu de chaque personnage principal (taille d après l écart avec la globale suivante)
+GAM_g_hMainCharacter	0x20b0e8	4	HIE_tdstSuperObject* : personnage principal (supposé)
+GAM_g_ucModuleId	0x133c2	1	ubiU8 : identifiant du module GAM auprès du gestionnaire d'erreurs
+GAM_g_bSkipSkyDisplay	0x16bb24	1	ubiU8 : non nul : le ciel n'est pas affiché (supposé)

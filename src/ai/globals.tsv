@@ -1,0 +1,7 @@
+# Globales du module AI (même format que src/platform/r3_globals.tsv)
+AI_g_a_stConditionTable	0xb700	1424	AI_tdstFunctionTableEntry[] : conditions, par identifiant (taille : au plus jusqu'à la table suivante)
+AI_g_a_stFunctionTable	0xbc90	4712	AI_tdstFunctionTableEntry[] : fonctions, par identifiant (taille : au plus jusqu'à la table suivante)
+AI_g_a_stProcedureTable	0xcef8	8900	AI_tdstFunctionTableEntry[] : procédures, par identifiant (taille : au plus jusqu'à la table suivante)
+AI_g_a_fnOperatorTable	0xf1bc	1164	AI_tdfnEvalNode[] : opérateurs, par identifiant (pointeurs seuls, sans drapeau) (taille : au plus jusqu'à la table suivante)
+AI_g_a_fnEvalNode	0xf648	168	AI_tdfnEvalNode[42] : évaluation d'un nœud, par type (zone du TOC)
+AI_g_ucProcedureResult	0x16fce0	1	ubiU8 : drapeaux posés par la procédure en cours (bit 2 retiré du résultat ; supposé)

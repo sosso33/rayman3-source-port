@@ -1,0 +1,9743 @@
+[
+ {
+  "name": "ubiU32",
+  "offset": 78800,
+  "fields": [
+   {
+    "name": null,
+    "type": 5,
+    "offset": 0
+   }
+  ],
+  "end": 78812,
+  "size": 4,
+  "align": 4
+ },
+ {
+  "name": "ubiS32",
+  "offset": 78824,
+  "fields": [
+   {
+    "name": null,
+    "type": 5,
+    "offset": 0
+   }
+  ],
+  "end": 78836,
+  "size": 4,
+  "align": 4
+ },
+ {
+  "name": "MTH_tdxReal",
+  "offset": 78848,
+  "fields": [
+   {
+    "name": null,
+    "type": 11,
+    "offset": 0
+   }
+  ],
+  "end": 78860,
+  "size": 4,
+  "align": 4
+ },
+ {
+  "name": "ACP_tdxBool",
+  "offset": 78872,
+  "fields": [
+   {
+    "name": null,
+    "type": 22,
+    "offset": 0
+   }
+  ],
+  "end": 78884,
+  "size": 1,
+  "align": 1
+ },
+ {
+  "name": "GLI_tdxUVValue",
+  "offset": 78896,
+  "fields": [
+   {
+    "name": "GLI_tdxUVValue",
+    "type": 11,
+    "offset": 0
+   }
+  ],
+  "end": 78916,
+  "size": 4,
+  "align": 4
+ },
+ {
+  "name": "ACP_tdst2DUVValues",
+  "offset": 78924,
+  "fields": [
+   {
+    "name": "xU",
+    "type": 30,
+    "ref": "GLI_tdxUVValue",
+    "offset": 0
+   },
+   {
+    "name": "xV",
+    "type": 30,
+    "ref": "GLI_tdxUVValue",
+    "offset": 4
+   }
+  ],
+  "end": 78964,
+  "size": 8,
+  "align": 4
+ },
+ {
+  "name": "AI_tdstAIModel",
+  "offset": 78976,
+  "fields": [
+   {
+    "name": "p_stScriptAIIntell",
+    "type": 31,
+    "ref": "tdstScriptAI",
+    "offset": 0
+   },
+   {
+    "name": "p_stScriptAIReflex",
+    "type": 31,
+    "ref": "tdstScriptAI",
+    "offset": 4
+   },
+   {
+    "name": "p_stDsgVar",
+    "type": 31,
+    "ref": "tdstDsgVar",
+    "offset": 8
+   },
+   {
+    "name": "p_stListOfMacro",
+    "type": 31,
+    "ref": "tdstListOfMacro",
+    "offset": 12
+   },
+   {
+    "name": "ucSecondPassDone",
+    "type": 22,
+    "offset": 16
+   }
+  ],
+  "end": 79060,
+  "size": 20,
+  "align": 4
+ },
+ {
+  "name": "AI_tdstMind",
+  "offset": 79068,
+  "fields": [
+   {
+    "name": "p_stAIModel",
+    "type": 31,
+    "ref": "AI_tdstAIModel",
+    "offset": 0
+   },
+   {
+    "name": "p_stIntelligence",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "p_stReflex",
+    "type": 31,
+    "ref": "tdstIntelligence",
+    "offset": 8
+   },
+   {
+    "name": "p_stDsgMem",
+    "type": 31,
+    "ref": "tdstDsgMem",
+    "offset": 12
+   },
+   {
+    "name": "bDoingIntel",
+    "type": 22,
+    "offset": 16
+   }
+  ],
+  "end": 79148,
+  "size": 20,
+  "align": 4
+ },
+ {
+  "name": "CINE_Manager",
+  "offset": 79156,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "CINE_Manager",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   },
+   {
+    "name": "gp_stFixedCameraMatrix",
+    "type": 30,
+    "ref": "MAT_tdstTransformation",
+    "offset": 12
+   },
+   {
+    "name": "gp_stSPOHandleCamera",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 96
+   }
+  ],
+  "end": 79236,
+  "size": 100,
+  "align": 4
+ },
+ {
+  "name": "CINE_tdstChannelLink",
+  "offset": 79248,
+  "fields": [
+   {
+    "name": "hSPOLinked",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 0
+   },
+   {
+    "name": "lIndexOfChannel",
+    "type": 5,
+    "offset": 4
+   },
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "CINE_tdstChannelLink",
+    "offset": 8
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 16
+   }
+  ],
+  "end": 79324,
+  "size": 20,
+  "align": 4
+ },
+ {
+  "name": "CINE_tdstCine",
+  "offset": 79332,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "CINE_tdstCineActor",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   },
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "CINE_tdstCine",
+    "offset": 12
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 16
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 20
+   },
+   {
+    "name": "bPlaying",
+    "type": 22,
+    "offset": 24
+   },
+   {
+    "name": "lGenerateEvent",
+    "type": 5,
+    "offset": 28
+   },
+   {
+    "name": "szName",
+    "type": 17,
+    "count": 255,
+    "offset": 32
+   }
+  ],
+  "end": 79460,
+  "size": 288,
+  "align": 4
+ },
+ {
+  "name": "CINE_tdstCineActor",
+  "offset": 79468,
+  "fields": [
+   {
+    "name": "stSubAnim",
+    "type": 30,
+    "ref": "tdstSubAnim",
+    "offset": 0
+   },
+   {
+    "name": "hSubAnimInUse",
+    "type": 31,
+    "ref": "tdstSubAnimInUse",
+    "offset": 16
+   },
+   {
+    "name": "szAnimation",
+    "type": 17,
+    "count": 255,
+    "offset": 20
+   },
+   {
+    "name": "p_stActor",
+    "type": 31,
+    "ref": "tdstEngineObject",
+    "offset": 276
+   },
+   {
+    "name": "p_stStateAfterCine",
+    "type": 31,
+    "ref": "tdstState",
+    "offset": 280
+   },
+   {
+    "name": "p_stStateDuringCine",
+    "type": 31,
+    "ref": "tdstState",
+    "offset": 284
+   },
+   {
+    "name": "p_stTmpStateForActor",
+    "type": 31,
+    "ref": "tdstState",
+    "offset": 288
+   },
+   {
+    "name": "bSkipIA",
+    "type": 22,
+    "offset": 292
+   },
+   {
+    "name": "bSkipMeca",
+    "type": 22,
+    "offset": 293
+   },
+   {
+    "name": "bPreviousIAState",
+    "type": 22,
+    "offset": 294
+   },
+   {
+    "name": "bPreviousMecaState",
+    "type": 22,
+    "offset": 295
+   },
+   {
+    "name": "ucRepeatAnimation",
+    "type": 22,
+    "offset": 296
+   },
+   {
+    "name": "scSpeedAnim",
+    "type": 22,
+    "offset": 297
+   },
+   {
+    "name": "bMoveActorAtTheBegin",
+    "type": 22,
+    "offset": 298
+   },
+   {
+    "name": "hSPORef",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 300
+   },
+   {
+    "name": "bMoveActorAtTheEnd",
+    "type": 22,
+    "offset": 304
+   },
+   {
+    "name": "usChannel",
+    "type": 8,
+    "offset": 306
+   },
+   {
+    "name": "bPlayingAnim",
+    "type": 22,
+    "offset": 308
+   },
+   {
+    "name": "bIsASubAnim",
+    "type": 22,
+    "offset": 309
+   },
+   {
+    "name": "bChangeComportBegin",
+    "type": 22,
+    "offset": 310
+   },
+   {
+    "name": "p_stIntelBegin",
+    "type": 24,
+    "offset": 312
+   },
+   {
+    "name": "bChangeReflexBegin",
+    "type": 22,
+    "offset": 316
+   },
+   {
+    "name": "p_stReflexBegin",
+    "type": 24,
+    "offset": 320
+   },
+   {
+    "name": "bChangeComportEnd",
+    "type": 22,
+    "offset": 324
+   },
+   {
+    "name": "p_stIntelEnd",
+    "type": 24,
+    "offset": 328
+   },
+   {
+    "name": "bChangeReflexEnd",
+    "type": 22,
+    "offset": 332
+   },
+   {
+    "name": "p_stReflexEnd",
+    "type": 24,
+    "offset": 336
+   },
+   {
+    "name": "bUseSoundRequestBegin",
+    "type": 22,
+    "offset": 340
+   },
+   {
+    "name": "bUseVoiceRequestBegin",
+    "type": 22,
+    "offset": 341
+   },
+   {
+    "name": "bUseMusicRequestBegin",
+    "type": 22,
+    "offset": 342
+   },
+   {
+    "name": "bUseAmbianceRequestBegin",
+    "type": 22,
+    "offset": 343
+   },
+   {
+    "name": "pSoundRequestBegin",
+    "type": 24,
+    "offset": 344
+   },
+   {
+    "name": "pVoiceRequestBegin",
+    "type": 24,
+    "offset": 348
+   },
+   {
+    "name": "pMusicRequestBegin",
+    "type": 24,
+    "offset": 352
+   },
+   {
+    "name": "pAmbianceRequestBegin",
+    "type": 24,
+    "offset": 356
+   },
+   {
+    "name": "bUseSoundRequestEnd",
+    "type": 22,
+    "offset": 360
+   },
+   {
+    "name": "bUseVoiceRequestEnd",
+    "type": 22,
+    "offset": 361
+   },
+   {
+    "name": "bUseMusicRequestEnd",
+    "type": 22,
+    "offset": 362
+   },
+   {
+    "name": "bUseAmbianceRequestEnd",
+    "type": 22,
+    "offset": 363
+   },
+   {
+    "name": "pSoundRequestEnd",
+    "type": 24,
+    "offset": 364
+   },
+   {
+    "name": "pVoiceRequestEnd",
+    "type": 24,
+    "offset": 368
+   },
+   {
+    "name": "pMusicRequestEnd",
+    "type": 24,
+    "offset": 372
+   },
+   {
+    "name": "pAmbianceRequestEnd",
+    "type": 24,
+    "offset": 376
+   },
+   {
+    "name": "pCine",
+    "type": 24,
+    "offset": 380
+   },
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "CINE_tdstChannelLink",
+    "offset": 384
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 388
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 392
+   },
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "CINE_tdstCineActor",
+    "offset": 396
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 400
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 404
+   }
+  ],
+  "end": 80116,
+  "size": 408,
+  "align": 4
+ },
+ {
+  "name": "COL_tdstBoundingSphere",
+  "offset": 80124,
+  "fields": [
+   {
+    "name": "stCenterPoint",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 0
+   },
+   {
+    "name": "xRadius",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 12
+   }
+  ],
+  "end": 80164,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "COL_tdstCollideObject",
+  "offset": 80168,
+  "fields": [
+   {
+    "name": "xNbPoints",
+    "type": 4,
+    "offset": 0
+   },
+   {
+    "name": "xNbElements",
+    "type": 4,
+    "offset": 2
+   },
+   {
+    "name": "xNbParallelBoxes",
+    "type": 4,
+    "offset": 4
+   },
+   {
+    "name": "d_stListOfPoints",
+    "type": 33,
+    "count": {
+     "field_offset": 0,
+     "size": 2,
+     "signed": true,
+     "base": "parent"
+    },
+    "ref": "MTH3D_tdstVector",
+    "offset": 8
+   },
+   {
+    "name": "d_xListOfElementsTypes",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "d_stListOfElements",
+    "type": 24,
+    "offset": 16
+   },
+   {
+    "name": "p_stOctree",
+    "type": 31,
+    "ref": "COL_tdstOctree",
+    "offset": 20
+   },
+   {
+    "name": "d_stListOfParallelBoxes",
+    "type": 31,
+    "ref": "COL_tdstParallelBox",
+    "offset": 24
+   },
+   {
+    "name": "xBoudingSphereRadius",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 28
+   },
+   {
+    "name": "xBoudingSphereCenter",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 32
+   }
+  ],
+  "end": 80332,
+  "size": 44,
+  "align": 4
+ },
+ {
+  "name": "COL_tdstIndexedSphere",
+  "offset": 80336,
+  "fields": [
+   {
+    "name": "xRadius",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 0
+   },
+   {
+    "name": "hMaterial",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "xCenterPoint",
+    "type": 4,
+    "offset": 8
+   }
+  ],
+  "end": 80384,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "COL_tdstOctree",
+  "offset": 80392,
+  "fields": [
+   {
+    "name": "p_stOctreeRoot",
+    "type": 31,
+    "ref": "COL_tdstOctreeNode",
+    "offset": 0
+   },
+   {
+    "name": "xNbFaces",
+    "type": 4,
+    "offset": 4
+   },
+   {
+    "name": "d_xElementBasesTable",
+    "type": 31,
+    "ref": "ubiS32",
+    "offset": 8
+   },
+   {
+    "name": "stMinBoundingBox",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 12
+   },
+   {
+    "name": "stMaxBoundingBox",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 24
+   }
+  ],
+  "end": 80476,
+  "size": 36,
+  "align": 4
+ },
+ {
+  "name": "COL_tdstOctreeNode",
+  "offset": 80484,
+  "fields": [
+   {
+    "name": "stMinPart",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 0
+   },
+   {
+    "name": "stMaxPart",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 12
+   },
+   {
+    "name": "p_pstChildList",
+    "type": 24,
+    "offset": 24
+   },
+   {
+    "name": "d_xFaceIndexList",
+    "type": 24,
+    "offset": 28
+   }
+  ],
+  "end": 80548,
+  "size": 32,
+  "align": 4
+ },
+ {
+  "name": "COL_tdstParallelBox",
+  "offset": 80556,
+  "fields": [
+   {
+    "name": "stMinPoint",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 0
+   },
+   {
+    "name": "stMaxPoint",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 12
+   }
+  ],
+  "end": 80596,
+  "size": 24,
+  "align": 4
+ },
+ {
+  "name": "DNM_tdstAdvancedDynamics",
+  "offset": 80604,
+  "fields": [
+   {
+    "name": "m_tdstDynamicsBaseBlock",
+    "type": 30,
+    "ref": "DNM_tdstDynamicsBaseBlock",
+    "offset": 0
+   },
+   {
+    "name": "m_tdstDynamicsAdvancedBlock",
+    "type": 30,
+    "ref": "DNM_tdstDynamicsAdvancedBlock",
+    "offset": 332
+   }
+  ],
+  "end": 80644,
+  "size": 468,
+  "align": 4
+ },
+ {
+  "name": "DNM_tdstBaseDynamics",
+  "offset": 80648,
+  "fields": [
+   {
+    "name": "m_tdstDynamicsBaseBlock",
+    "type": 30,
+    "ref": "DNM_tdstDynamicsBaseBlock",
+    "offset": 0
+   }
+  ],
+  "end": 80672,
+  "size": 332,
+  "align": 4
+ },
+ {
+  "name": "DNM_tdstComplexDynamics",
+  "offset": 80676,
+  "fields": [
+   {
+    "name": "m_tdstDynamicsBaseBlock",
+    "type": 30,
+    "ref": "DNM_tdstDynamicsBaseBlock",
+    "offset": 0
+   },
+   {
+    "name": "m_tdstDynamicsAdvancedBlock",
+    "type": 30,
+    "ref": "DNM_tdstDynamicsAdvancedBlock",
+    "offset": 332
+   },
+   {
+    "name": "m_tdstDynamicsComplexBlock",
+    "type": 30,
+    "ref": "DNM_tdstDynamicsComplexBlock",
+    "offset": 468
+   }
+  ],
+  "end": 80732,
+  "size": 808,
+  "align": 4
+ },
+ {
+  "name": "DNM_tdstDynamicsAdvancedBlock",
+  "offset": 80736,
+  "fields": [
+   {
+    "name": "m_xInertiaX",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 0
+   },
+   {
+    "name": "m_xInertiaY",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 4
+   },
+   {
+    "name": "m_xInertiaZ",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 8
+   },
+   {
+    "name": "m_xStreamPrority",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 12
+   },
+   {
+    "name": "m_xStreamFactor",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 16
+   },
+   {
+    "name": "m_xSlideFactorX",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 20
+   },
+   {
+    "name": "m_xSlideFactorY",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 24
+   },
+   {
+    "name": "m_xSlideFactorZ",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 28
+   },
+   {
+    "name": "m_xPreviousSlide",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 32
+   },
+   {
+    "name": "m_stMaxSpeed",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 36
+   },
+   {
+    "name": "m_stStreamSpeed",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 48
+   },
+   {
+    "name": "m_stAddSpeed",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 60
+   },
+   {
+    "name": "m_stLimit",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 72
+   },
+   {
+    "name": "m_stCollisionTranslation",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 84
+   },
+   {
+    "name": "m_stInertiaTranslation",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 96
+   },
+   {
+    "name": "m_stGroundNormal",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 108
+   },
+   {
+    "name": "m_stWallNormal",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 120
+   },
+   {
+    "name": "m_cCollideCounter",
+    "type": 22,
+    "offset": 132
+   }
+  ],
+  "end": 81028,
+  "size": 136,
+  "align": 4
+ },
+ {
+  "name": "DNM_tdstDynamicsBaseBlock",
+  "offset": 81036,
+  "fields": [
+   {
+    "name": "m_lObjectType",
+    "type": 5,
+    "offset": 0
+   },
+   {
+    "name": "m_pCurrentIdCard",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "ulFlags",
+    "type": 9,
+    "offset": 8
+   },
+   {
+    "name": "ulEndFlags",
+    "type": 9,
+    "offset": 12
+   },
+   {
+    "name": "m_xGravity",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 16
+   },
+   {
+    "name": "m_xSlopeLimit",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 20
+   },
+   {
+    "name": "m_xCosSlope",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 24
+   },
+   {
+    "name": "m_xSlide",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 28
+   },
+   {
+    "name": "m_xRebound",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 32
+   },
+   {
+    "name": "m_stImposeSpeed",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 36
+   },
+   {
+    "name": "m_stProposeSpeed",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 48
+   },
+   {
+    "name": "m_stPreviousSpeed",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 60
+   },
+   {
+    "name": "m_stScale",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 72
+   },
+   {
+    "name": "m_stSpeedAnim",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 84
+   },
+   {
+    "name": "m_stSafeTranslation",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 96
+   },
+   {
+    "name": "m_stAddTranslation",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 108
+   },
+   {
+    "name": "m_stPreviousMatrix",
+    "type": 30,
+    "ref": "MAT_tdstTransformation",
+    "offset": 120
+   },
+   {
+    "name": "m_stCurrentMatrix",
+    "type": 30,
+    "ref": "MAT_tdstTransformation",
+    "offset": 204
+   },
+   {
+    "name": "m_stImposeRotationMatrix",
+    "type": 30,
+    "ref": "MTH3D_tdstMatrix",
+    "offset": 288
+   },
+   {
+    "name": "m_ucNbFrame",
+    "type": 22,
+    "offset": 324
+   },
+   {
+    "name": "m_pstReport",
+    "type": 24,
+    "offset": 328
+   }
+  ],
+  "end": 81356,
+  "size": 332,
+  "align": 4
+ },
+ {
+  "name": "DNM_tdstDynamicsComplexBlock",
+  "offset": 81364,
+  "fields": [
+   {
+    "name": "m_xTiltIntensity",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 0
+   },
+   {
+    "name": "m_xTiltInertia",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 4
+   },
+   {
+    "name": "m_xTiltOrigin",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 8
+   },
+   {
+    "name": "m_xTiltAngle",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 12
+   },
+   {
+    "name": "m_xHangingLimit",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 16
+   },
+   {
+    "name": "m_stContact",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 20
+   },
+   {
+    "name": "m_stFallTranslation",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 32
+   },
+   {
+    "name": "m_stExternalDatas",
+    "type": 30,
+    "ref": "tdstMACDPID",
+    "offset": 44
+   },
+   {
+    "name": "m_hPlatform",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 168
+   },
+   {
+    "name": "m_stAbsolutePreviousMatrix",
+    "type": 30,
+    "ref": "MAT_tdstTransformation",
+    "offset": 172
+   },
+   {
+    "name": "m_stPrevPreviousMatrix",
+    "type": 30,
+    "ref": "MAT_tdstTransformation",
+    "offset": 256
+   }
+  ],
+  "end": 81548,
+  "size": 340,
+  "align": 4
+ },
+ {
+  "name": "DNM_tdstMecBaseIdCard",
+  "offset": 81560,
+  "fields": [
+   {
+    "name": "m_eIdentity",
+    "type": 35,
+    "arg": 1,
+    "offset": 0
+   },
+   {
+    "name": "ulFlags",
+    "type": 9,
+    "offset": 4
+   },
+   {
+    "name": "m_xGravity",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 8
+   },
+   {
+    "name": "m_xSlide",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 12
+   },
+   {
+    "name": "m_xRebound",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 16
+   },
+   {
+    "name": "m_xSlopeLimit",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 20
+   },
+   {
+    "name": "m_xInertiaX",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 24
+   },
+   {
+    "name": "m_xInertiaY",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 28
+   },
+   {
+    "name": "m_xInertiaZ",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 32
+   },
+   {
+    "name": "m_xTiltIntensity",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 36
+   },
+   {
+    "name": "m_xTiltInertia",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 40
+   },
+   {
+    "name": "m_xTiltOrigin",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 44
+   },
+   {
+    "name": "m_stMaxSpeed",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 48
+   }
+  ],
+  "end": 81772,
+  "size": 60,
+  "align": 4
+ },
+ {
+  "name": "DNM_tdstMecCameraIdCard",
+  "offset": 81776,
+  "fields": [
+   {
+    "name": "m_eIdentity",
+    "type": 35,
+    "arg": 1,
+    "offset": 0
+   },
+   {
+    "name": "m_xLinearSpeed",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 4
+   },
+   {
+    "name": "m_xAngularSpeed",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 8
+   },
+   {
+    "name": "m_xSpeedingUp",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 12
+   }
+  ],
+  "end": 81848,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "DNM_tdstMecMatCharacteristics",
+  "offset": 81852,
+  "fields": [
+   {
+    "name": "m_xSlide",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 0
+   },
+   {
+    "name": "m_xRebound",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 4
+   }
+  ],
+  "end": 81892,
+  "size": 8,
+  "align": 4
+ },
+ {
+  "name": "DNM_tdstObstacle",
+  "offset": 81896,
+  "fields": [
+   {
+    "name": "m_xRate",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 0
+   },
+   {
+    "name": "m_stNorm",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 4
+   },
+   {
+    "name": "m_stContact",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 16
+   },
+   {
+    "name": "hMyMaterial",
+    "type": 24,
+    "offset": 28
+   },
+   {
+    "name": "hCollidedMaterial",
+    "type": 24,
+    "offset": 32
+   },
+   {
+    "name": "mp_stSupObj",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 36
+   }
+  ],
+  "end": 81992,
+  "size": 40,
+  "align": 4
+ },
+ {
+  "name": "DNM_tdstParsingDatas",
+  "offset": 82000,
+  "fields": [
+   {
+    "name": "stPosition",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 0
+   },
+   {
+    "name": "xOutAlpha",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 12
+   },
+   {
+    "name": "stVector",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 16
+   }
+  ],
+  "end": 82056,
+  "size": 28,
+  "align": 4
+ },
+ {
+  "name": "DNM_tdstReport",
+  "offset": 82064,
+  "fields": [
+   {
+    "name": "m_ulPrevSurfaceState",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "m_ulCurrSurfaceState",
+    "type": 9,
+    "offset": 4
+   },
+   {
+    "name": "m_stObstacle",
+    "type": 30,
+    "ref": "DNM_tdstObstacle",
+    "offset": 8
+   },
+   {
+    "name": "m_stGround",
+    "type": 30,
+    "ref": "DNM_tdstObstacle",
+    "offset": 48
+   },
+   {
+    "name": "m_stWall",
+    "type": 30,
+    "ref": "DNM_tdstObstacle",
+    "offset": 88
+   },
+   {
+    "name": "m_stCharacter",
+    "type": 30,
+    "ref": "DNM_tdstObstacle",
+    "offset": 128
+   },
+   {
+    "name": "m_stWater",
+    "type": 30,
+    "ref": "DNM_tdstObstacle",
+    "offset": 168
+   },
+   {
+    "name": "m_stCeil",
+    "type": 30,
+    "ref": "DNM_tdstObstacle",
+    "offset": 208
+   },
+   {
+    "name": "m_stAbsolutePrevSpeed",
+    "type": 30,
+    "ref": "MTH_tdstMove",
+    "offset": 248
+   },
+   {
+    "name": "m_stAbsoluteCurrSpeed",
+    "type": 30,
+    "ref": "MTH_tdstMove",
+    "offset": 276
+   },
+   {
+    "name": "m_stAbsolutePrevPosition",
+    "type": 30,
+    "ref": "MTH_tdstMove",
+    "offset": 304
+   },
+   {
+    "name": "m_stAbsoluteCurrPosition",
+    "type": 30,
+    "ref": "MTH_tdstMove",
+    "offset": 332
+   },
+   {
+    "name": "m_cBitField",
+    "type": 22,
+    "offset": 360
+   }
+  ],
+  "end": 82268,
+  "size": 364,
+  "align": 4
+ },
+ {
+  "name": "FON_tdstGeneral",
+  "offset": 82272,
+  "fields": [
+   {
+    "name": "ulElapsedTime",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "hRandomHandle",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "uwNumberOfLanguages",
+    "type": 8,
+    "offset": 8
+   },
+   {
+    "name": "d_sLanguageArray",
+    "type": 33,
+    "count": {
+     "field_offset": -2,
+     "size": 2,
+     "signed": false,
+     "base": "structure"
+    },
+    "ref": "tdstLanguage",
+    "offset": 12
+   },
+   {
+    "name": "p_stCommonLanguage",
+    "type": 24,
+    "offset": 16
+   }
+  ],
+  "end": 82360,
+  "size": 20,
+  "align": 4
+ },
+ {
+  "name": "GEO_tdstBoundingSphere",
+  "offset": 82364,
+  "fields": [
+   {
+    "name": "stCenterPoint",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 0
+   },
+   {
+    "name": "xRadius",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 12
+   }
+  ],
+  "end": 82404,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "GEO_tdstCartoonFace",
+  "offset": 82408,
+  "fields": [
+   {
+    "name": "stNormale",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 0
+   },
+   {
+    "name": "fDist",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 12
+   }
+  ],
+  "end": 82448,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "GEO_tdxColorValue",
+  "offset": 82456,
+  "fields": [
+   {
+    "name": "value",
+    "type": 11,
+    "offset": 0
+   }
+  ],
+  "end": 82476,
+  "size": 4,
+  "align": 4
+ },
+ {
+  "name": "GEO_tdstColor",
+  "offset": 82484,
+  "fields": [
+   {
+    "name": "xR",
+    "type": 30,
+    "ref": "GEO_tdxColorValue",
+    "offset": 0
+   },
+   {
+    "name": "xG",
+    "type": 30,
+    "ref": "GEO_tdxColorValue",
+    "offset": 4
+   },
+   {
+    "name": "xB",
+    "type": 30,
+    "ref": "GEO_tdxColorValue",
+    "offset": 8
+   },
+   {
+    "name": "xA",
+    "type": 30,
+    "ref": "GEO_tdxColorValue",
+    "offset": 12
+   }
+  ],
+  "end": 82556,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "GEO_tdstDeformationBorder",
+  "offset": 82564,
+  "fields": [
+   {
+    "name": "stLinkNeutralPosition",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 0
+   },
+   {
+    "name": "stLinkNeutralOrientation",
+    "type": 30,
+    "ref": "MTH3D_tdstMatrix",
+    "offset": 12
+   },
+   {
+    "name": "p_xVertexTable",
+    "type": 24,
+    "offset": 48
+   },
+   {
+    "name": "uwNumberOfVertices",
+    "type": 8,
+    "offset": 52
+   },
+   {
+    "name": "ucLinkIndex",
+    "type": 22,
+    "offset": 54
+   },
+   {
+    "name": "Align",
+    "type": 22,
+    "offset": 55
+   }
+  ],
+  "end": 82652,
+  "size": 56,
+  "align": 4
+ },
+ {
+  "name": "GEO_tdstEdge",
+  "offset": 82656,
+  "fields": [
+   {
+    "name": "xPoints",
+    "type": 18,
+    "count": 2,
+    "offset": 0
+   },
+   {
+    "name": "st_VectorPoints",
+    "type": 32,
+    "count": 2,
+    "ref": "MTH3D_tdstVector",
+    "offset": 4
+   }
+  ],
+  "end": 82700,
+  "size": 28,
+  "align": 4
+ },
+ {
+  "name": "GEO_tdstGeometricObject",
+  "offset": 82704,
+  "fields": [
+   {
+    "name": "d_stListOfPoints",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "d_stListOfPointsNormals",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "d_dfVertexTransparency",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "bVT_Used_As_Sinus_Percent",
+    "type": 22,
+    "offset": 12
+   },
+   {
+    "name": "bDeformable",
+    "type": 22,
+    "offset": 13
+   },
+   {
+    "name": "d_xListOfElementsTypes",
+    "type": 24,
+    "offset": 16
+   },
+   {
+    "name": "d_stListOfEdges",
+    "type": 24,
+    "offset": 20
+   },
+   {
+    "name": "d_stListOfParallelBoxes",
+    "type": 24,
+    "offset": 24
+   },
+   {
+    "name": "ulType",
+    "type": 9,
+    "offset": 28
+   },
+   {
+    "name": "xNbPoints",
+    "type": 4,
+    "offset": 32
+   },
+   {
+    "name": "xNbElements",
+    "type": 4,
+    "offset": 34
+   },
+   {
+    "name": "xNbEdges",
+    "type": 4,
+    "offset": 36
+   },
+   {
+    "name": "xNbParallelBoxes",
+    "type": 4,
+    "offset": 38
+   },
+   {
+    "name": "xBoudingSphereRadius",
+    "type": 11,
+    "offset": 40
+   },
+   {
+    "name": "xBoudingSphereCenter",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 44
+   },
+   {
+    "name": "d_stListOfEdgesDI",
+    "type": 24,
+    "offset": 56
+   },
+   {
+    "name": "xNbEdgesDI",
+    "type": 4,
+    "offset": 60
+   },
+   {
+    "name": "bOutlined",
+    "type": 22,
+    "offset": 62
+   },
+   {
+    "name": "xNbOctreeEdges",
+    "type": 4,
+    "offset": 64
+   },
+   {
+    "name": "bUsedForShadowDrawing",
+    "type": 5,
+    "offset": 68
+   },
+   {
+    "name": "bUsedForShadowCreating",
+    "type": 5,
+    "offset": 72
+   },
+   {
+    "name": "p_stCartoonData",
+    "type": 24,
+    "offset": 76
+   },
+   {
+    "name": "pSDC_Data",
+    "type": 24,
+    "offset": 80
+   },
+   {
+    "name": "ulReflectionType",
+    "type": 9,
+    "offset": 84
+   }
+  ],
+  "end": 83004,
+  "size": 88,
+  "align": 4
+ },
+ {
+  "name": "GEO_tdstIndexedSphere",
+  "offset": 83012,
+  "fields": [
+   {
+    "name": "xRadius",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 0
+   },
+   {
+    "name": "hVisualMaterial",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "xCenterPoint",
+    "type": 4,
+    "offset": 8
+   }
+  ],
+  "end": 83060,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "GEO_tdstIndexedSprite",
+  "offset": 83064,
+  "fields": [
+   {
+    "name": "hSprite",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "stSize",
+    "type": 30,
+    "ref": "MTH2D_tdstVector",
+    "offset": 4
+   },
+   {
+    "name": "stAxe",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 12
+   },
+   {
+    "name": "stUVpos",
+    "type": 30,
+    "ref": "ACP_tdst2DUVValues",
+    "offset": 24
+   },
+   {
+    "name": "stUVsize",
+    "type": 30,
+    "ref": "ACP_tdst2DUVValues",
+    "offset": 32
+   },
+   {
+    "name": "xCenterPoint",
+    "type": 4,
+    "offset": 40
+   }
+  ],
+  "end": 83160,
+  "size": 44,
+  "align": 4
+ },
+ {
+  "name": "GEO_tdstObjCartoonData",
+  "offset": 83168,
+  "fields": [
+   {
+    "name": "fGlobalWidth",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 0
+   },
+   {
+    "name": "fNearWidth",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 4
+   },
+   {
+    "name": "fFarWidth",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 8
+   },
+   {
+    "name": "bDirExtrusionFast",
+    "type": 22,
+    "offset": 12
+   },
+   {
+    "name": "bEndWidthActivated",
+    "type": 22,
+    "offset": 13
+   },
+   {
+    "name": "fEndWidth",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 16
+   },
+   {
+    "name": "bVariableWidthActivated",
+    "type": 22,
+    "offset": 20
+   },
+   {
+    "name": "fVariableWidth",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 24
+   },
+   {
+    "name": "ulColor",
+    "type": 9,
+    "offset": 28
+   },
+   {
+    "name": "hMaterial",
+    "type": 24,
+    "offset": 32
+   },
+   {
+    "name": "fTextureStretch",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 36
+   },
+   {
+    "name": "uwNbrEdge",
+    "type": 8,
+    "offset": 40
+   },
+   {
+    "name": "uwNbrFace",
+    "type": 8,
+    "offset": 42
+   },
+   {
+    "name": "p_stEdgeList",
+    "type": 24,
+    "offset": 44
+   },
+   {
+    "name": "p_stFaceList",
+    "type": 24,
+    "offset": 48
+   }
+  ],
+  "end": 83380,
+  "size": 52,
+  "align": 4
+ },
+ {
+  "name": "GEO_tdstParallelBox",
+  "offset": 83384,
+  "fields": [
+   {
+    "name": "stMinPoint",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 0
+   },
+   {
+    "name": "stMaxPoint",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 12
+   }
+  ],
+  "end": 83424,
+  "size": 24,
+  "align": 4
+ },
+ {
+  "name": "GEO_tdstVisualSet",
+  "offset": 83428,
+  "fields": [
+   {
+    "name": "xLastDistance",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 0
+   },
+   {
+    "name": "xNbLodDefinitions",
+    "type": 4,
+    "offset": 4
+   },
+   {
+    "name": "xType",
+    "type": 4,
+    "offset": 6
+   },
+   {
+    "name": "d_xThresholdsTable",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "d_p_stLodDefinitions",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "d_hRLI",
+    "type": 24,
+    "offset": 16
+   },
+   {
+    "name": "lNumberOfRLI",
+    "type": 5,
+    "offset": 20
+   }
+  ],
+  "end": 83524,
+  "size": 24,
+  "align": 4
+ },
+ {
+  "name": "GLI_PCConvert_tdstSpecialValueForIndexedTrianglesElement",
+  "offset": 83528,
+  "fields": [
+   {
+    "name": "ulLastModified",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "ulLMStage",
+    "type": 9,
+    "offset": 4
+   },
+   {
+    "name": "ulSizeOfVertexBufferData",
+    "type": 9,
+    "offset": 8
+   },
+   {
+    "name": "p_dwVertexBufferData",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "ulSizeOfColorVertexBufferData",
+    "type": 9,
+    "offset": 16
+   },
+   {
+    "name": "p_dwColorVertexBufferData",
+    "type": 34,
+    "count": 5,
+    "arg": 536949712,
+    "offset": 20
+   },
+   {
+    "name": "wNumberOfVerticesInVB",
+    "type": 9,
+    "offset": 40
+   },
+   {
+    "name": "dwFVFSize",
+    "type": 9,
+    "offset": 44
+   },
+   {
+    "name": "dwFVF",
+    "type": 9,
+    "offset": 48
+   },
+   {
+    "name": "ulSizeOfIndexBufferData",
+    "type": 9,
+    "offset": 52
+   },
+   {
+    "name": "p_dwIndexBufferData",
+    "type": 24,
+    "offset": 56
+   },
+   {
+    "name": "dwStartVertex",
+    "type": 9,
+    "offset": 60
+   },
+   {
+    "name": "wWasOutlinedOrDynamicallyLit",
+    "type": 9,
+    "offset": 64
+   },
+   {
+    "name": "ulSizeOfConversionTable",
+    "type": 9,
+    "offset": 68
+   },
+   {
+    "name": "p_usConversionTable",
+    "type": 24,
+    "offset": 72
+   }
+  ],
+  "end": 83724,
+  "size": 76,
+  "align": 4
+ },
+ {
+  "name": "GLI_tdst2DVertex",
+  "offset": 83728,
+  "fields": [
+   {
+    "name": "xX",
+    "type": 11,
+    "offset": 0
+   },
+   {
+    "name": "xY",
+    "type": 11,
+    "offset": 4
+   },
+   {
+    "name": "xOoZ",
+    "type": 11,
+    "offset": 8
+   }
+  ],
+  "end": 83772,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "GLI_tdstAnimatedTextureNode",
+  "offset": 83780,
+  "fields": [
+   {
+    "name": "p_stTexture",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "xDisplayTime",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 4
+   },
+   {
+    "name": "p_stNextDisplayNode",
+    "type": 24,
+    "offset": 8
+   }
+  ],
+  "end": 83828,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "GLI_tdstCamera",
+  "offset": 83832,
+  "fields": [
+   {
+    "name": "lCameraMode",
+    "type": 5,
+    "offset": 0
+   },
+   {
+    "name": "stMatrix",
+    "type": 30,
+    "ref": "MAT_tdstTransformation",
+    "offset": 4
+   },
+   {
+    "name": "xAlphaX",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 88
+   },
+   {
+    "name": "xAlphaY",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 92
+   },
+   {
+    "name": "xNear",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 96
+   },
+   {
+    "name": "xFar",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 100
+   },
+   {
+    "name": "xScreen",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 104
+   },
+   {
+    "name": "stScale",
+    "type": 30,
+    "ref": "GLI_tdst2DVertex",
+    "offset": 108
+   },
+   {
+    "name": "stTrans",
+    "type": 30,
+    "ref": "GLI_tdst2DVertex",
+    "offset": 120
+   },
+   {
+    "name": "xXProjectionRatio",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 132
+   },
+   {
+    "name": "xYProjectionRatio",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 136
+   },
+   {
+    "name": "stNormPlaneLeft",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 140
+   },
+   {
+    "name": "xDistPlaneLeft",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 152
+   },
+   {
+    "name": "stNormPlaneRight",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 156
+   },
+   {
+    "name": "xDistPlaneRight",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 168
+   },
+   {
+    "name": "stNormPlaneUp",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 172
+   },
+   {
+    "name": "xDistPlaneUp",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 184
+   },
+   {
+    "name": "stNormPlaneDown",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 188
+   },
+   {
+    "name": "xDistPlaneDown",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 200
+   },
+   {
+    "name": "xRatio",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 204
+   },
+   {
+    "name": "ucCameraTransparency",
+    "type": 22,
+    "offset": 208
+   },
+   {
+    "name": "xTranspDist",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 212
+   },
+   {
+    "name": "bCameraIsMirrored",
+    "type": 22,
+    "offset": 216
+   }
+  ],
+  "end": 84196,
+  "size": 220,
+  "align": 4
+ },
+ {
+  "name": "GLI_tdstLight",
+  "offset": 84208,
+  "fields": [
+   {
+    "name": "b_lOnOff",
+    "type": 22,
+    "offset": 0
+   },
+   {
+    "name": "bShwCastShadows",
+    "type": 22,
+    "offset": 1
+   },
+   {
+    "name": "bThisLightIsZBuffered",
+    "type": 5,
+    "offset": 4
+   },
+   {
+    "name": "lTypeOfLight",
+    "type": 8,
+    "offset": 8
+   },
+   {
+    "name": "xFar",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 12
+   },
+   {
+    "name": "xNear",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 16
+   },
+   {
+    "name": "xLittleAlpha",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 20
+   },
+   {
+    "name": "xBigAlpha",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 24
+   },
+   {
+    "name": "xLittleTangent",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 28
+   },
+   {
+    "name": "xBigTangent",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 32
+   },
+   {
+    "name": "xAttenuation0",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 36
+   },
+   {
+    "name": "xAttenuation1",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 40
+   },
+   {
+    "name": "xAttenuation2",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 44
+   },
+   {
+    "name": "stMatrix",
+    "type": 30,
+    "ref": "MAT_tdstTransformation",
+    "offset": 48
+   },
+   {
+    "name": "stZBuffer",
+    "type": 30,
+    "ref": "GLI_tdstZBufferForLight",
+    "offset": 132
+   },
+   {
+    "name": "stColor",
+    "type": 30,
+    "ref": "GEO_tdstColor",
+    "offset": 156
+   },
+   {
+    "name": "fShwMaxIntensity",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 172
+   },
+   {
+    "name": "bValid",
+    "type": 22,
+    "offset": 176
+   },
+   {
+    "name": "ucObjectLighted",
+    "type": 22,
+    "offset": 177
+   },
+   {
+    "name": "bIsPainting",
+    "type": 22,
+    "offset": 178
+   },
+   {
+    "name": "ucIsAlpha",
+    "type": 22,
+    "offset": 179
+   },
+   {
+    "name": "xInter_Min_Pos",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 180
+   },
+   {
+    "name": "xExter_Min_Pos",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 192
+   },
+   {
+    "name": "xInter_Max_Pos",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 204
+   },
+   {
+    "name": "xExter_Max_Pos",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 216
+   },
+   {
+    "name": "xCenterBox",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 228
+   },
+   {
+    "name": "xRadius",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 240
+   },
+   {
+    "name": "xIntensity_Min",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 244
+   },
+   {
+    "name": "xIntensity_Max",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 248
+   },
+   {
+    "name": "stBackgroundColor",
+    "type": 30,
+    "ref": "GEO_tdstColor",
+    "offset": 252
+   },
+   {
+    "name": "bCreatesShadows",
+    "type": 5,
+    "offset": 268
+   }
+  ],
+  "end": 84676,
+  "size": 272,
+  "align": 4
+ },
+ {
+  "name": "GLI_tdstMaterial",
+  "offset": 84688,
+  "fields": [
+   {
+    "name": "xMaterialType",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "stAmbient",
+    "type": 30,
+    "ref": "GEO_tdstColor",
+    "offset": 4
+   },
+   {
+    "name": "stDiffuse",
+    "type": 30,
+    "ref": "GEO_tdstColor",
+    "offset": 20
+   },
+   {
+    "name": "stSpecular",
+    "type": 30,
+    "ref": "GEO_tdstColor",
+    "offset": 36
+   },
+   {
+    "name": "stColor",
+    "type": 30,
+    "ref": "GEO_tdstColor",
+    "offset": 52
+   },
+   {
+    "name": "lActualRefreshNumber",
+    "type": 9,
+    "offset": 68
+   },
+   {
+    "name": "p_stFistAnimatedTExtureNode",
+    "type": 24,
+    "offset": 72
+   },
+   {
+    "name": "p_stActualAnimatedTExtureNode",
+    "type": 24,
+    "offset": 76
+   },
+   {
+    "name": "lNumberOfDisplayNode",
+    "type": 8,
+    "offset": 80
+   },
+   {
+    "name": "xActualDisplayTimeSinceStartOfLastTexture",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 84
+   },
+   {
+    "name": "xIsLocked",
+    "type": 22,
+    "offset": 88
+   },
+   {
+    "name": "uiFlags",
+    "type": 8,
+    "offset": 90
+   },
+   {
+    "name": "ulLastModified",
+    "type": 9,
+    "offset": 92
+   },
+   {
+    "name": "ulMultiTextureType",
+    "type": 9,
+    "offset": 96
+   },
+   {
+    "name": "ulNbTextureStages",
+    "type": 9,
+    "offset": 100
+   },
+   {
+    "name": "a_stMultiMaterial",
+    "type": 32,
+    "count": 4,
+    "ref": "GLI_tdstMultiTextureMaterial",
+    "offset": 104
+   }
+  ],
+  "end": 84916,
+  "size": 392,
+  "align": 4
+ },
+ {
+  "name": "GLI_tdstMultiTextureMaterial",
+  "offset": 84928,
+  "fields": [
+   {
+    "name": "pst_Texture",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "c_Operator",
+    "type": 22,
+    "offset": 4
+   },
+   {
+    "name": "c_ColorOperator",
+    "type": 22,
+    "offset": 5
+   },
+   {
+    "name": "c_UVSource",
+    "type": 22,
+    "offset": 6
+   },
+   {
+    "name": "c_Flags",
+    "type": 22,
+    "offset": 7
+   },
+   {
+    "name": "ulTextureProperties",
+    "type": 9,
+    "offset": 8
+   },
+   {
+    "name": "fDynamicAngle",
+    "type": 11,
+    "offset": 12
+   },
+   {
+    "name": "fStaticAngle",
+    "type": 11,
+    "offset": 16
+   },
+   {
+    "name": "xPosU",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 20
+   },
+   {
+    "name": "xPosV",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 24
+   },
+   {
+    "name": "xCosAngle",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 28
+   },
+   {
+    "name": "xSinAngle",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 32
+   },
+   {
+    "name": "xCosDoubleAngle",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 36
+   },
+   {
+    "name": "xSinDoubleAngle",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 40
+   },
+   {
+    "name": "xCurrentPosU",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 44
+   },
+   {
+    "name": "xCurrentPosV",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 48
+   },
+   {
+    "name": "xCurrentCosAngle",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 52
+   },
+   {
+    "name": "xCurrentSinAngle",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 56
+   },
+   {
+    "name": "xScaleU",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 60
+   },
+   {
+    "name": "xScaleV",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 64
+   },
+   {
+    "name": "ulVTSource",
+    "type": 9,
+    "offset": 68
+   }
+  ],
+  "end": 85236,
+  "size": 72,
+  "align": 4
+ },
+ {
+  "name": "GLI_tdstTexture",
+  "offset": 85248,
+  "fields": [
+   {
+    "name": "ulLoadedTextureFormat",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "bIsAvailable",
+    "type": 22,
+    "offset": 4
+   },
+   {
+    "name": "ucTextureQuality",
+    "type": 22,
+    "offset": 5
+   },
+   {
+    "name": "ucDepthQuality",
+    "type": 22,
+    "offset": 6
+   },
+   {
+    "name": "p_vBitMap",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "p_vColorTable",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "p_stSpecParam",
+    "type": 24,
+    "offset": 16
+   },
+   {
+    "name": "lTextureCaps",
+    "type": 9,
+    "offset": 20
+   },
+   {
+    "name": "lHeight",
+    "type": 8,
+    "offset": 24
+   },
+   {
+    "name": "lWidth",
+    "type": 8,
+    "offset": 26
+   },
+   {
+    "name": "lRealHeight",
+    "type": 8,
+    "offset": 28
+   },
+   {
+    "name": "lRealWidth",
+    "type": 8,
+    "offset": 30
+   },
+   {
+    "name": "fAddU",
+    "type": 11,
+    "offset": 32
+   },
+   {
+    "name": "fAddV",
+    "type": 11,
+    "offset": 36
+   },
+   {
+    "name": "lIncrementIsEnable",
+    "type": 5,
+    "offset": 40
+   },
+   {
+    "name": "lChromakeyColorRGBA",
+    "type": 9,
+    "offset": 44
+   },
+   {
+    "name": "ulBlendColorRGBA",
+    "type": 9,
+    "offset": 48
+   },
+   {
+    "name": "lNumberOfLod",
+    "type": 5,
+    "offset": 52
+   },
+   {
+    "name": "lCompressionCounter",
+    "type": 9,
+    "offset": 56
+   },
+   {
+    "name": "lTypeOfCompression",
+    "type": 9,
+    "offset": 60
+   },
+   {
+    "name": "lTypeOfMipMapping",
+    "type": 9,
+    "offset": 64
+   },
+   {
+    "name": "p_TextureOfSubstitution",
+    "type": 31,
+    "ref": "GLI_tdstTexture",
+    "offset": 68
+   },
+   {
+    "name": "ucBilinearMode",
+    "type": 22,
+    "offset": 72
+   },
+   {
+    "name": "ucCylingMode",
+    "type": 22,
+    "offset": 73
+   },
+   {
+    "name": "a255_cFileName",
+    "type": 17,
+    "count": 128,
+    "offset": 74
+   }
+  ],
+  "end": 85564,
+  "size": 204,
+  "align": 4
+ },
+ {
+  "name": "GLI_tdstZBufferForLight",
+  "offset": 85572,
+  "fields": [
+   {
+    "name": "lSizeX",
+    "type": 5,
+    "offset": 0
+   },
+   {
+    "name": "lSizeY",
+    "type": 5,
+    "offset": 4
+   },
+   {
+    "name": "fCoefX",
+    "type": 11,
+    "offset": 8
+   },
+   {
+    "name": "fCoefY",
+    "type": 11,
+    "offset": 12
+   },
+   {
+    "name": "p_stZBufferMap",
+    "type": 24,
+    "offset": 16
+   },
+   {
+    "name": "p_stMiddleZBufferMap",
+    "type": 24,
+    "offset": 20
+   }
+  ],
+  "end": 85652,
+  "size": 24,
+  "align": 4
+ },
+ {
+  "name": "GMT_tdstCollideMaterial",
+  "offset": 85664,
+  "fields": [
+   {
+    "name": "wTypeOfZone",
+    "type": 4,
+    "offset": 0
+   },
+   {
+    "name": "xIdentifier",
+    "type": 8,
+    "offset": 2
+   },
+   {
+    "name": "stDirection",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 4
+   },
+   {
+    "name": "xCoeff",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 16
+   },
+   {
+    "name": "wTypeForAi",
+    "type": 8,
+    "offset": 20
+   }
+  ],
+  "end": 85740,
+  "size": 24,
+  "align": 4
+ },
+ {
+  "name": "GMT_tdstGameMaterial",
+  "offset": 85744,
+  "fields": [
+   {
+    "name": "hSoundMaterial",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "hCollideMaterial",
+    "type": 24,
+    "offset": 4
+   }
+  ],
+  "end": 85776,
+  "size": 8,
+  "align": 4
+ },
+ {
+  "name": "HIE_tdstSuperObject",
+  "offset": 85784,
+  "fields": [
+   {
+    "name": "ulTypeOfLinkedObject",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "hLinkedObject",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "HIE_tdstSuperObject",
+    "offset": 8
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 16
+   },
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "HIE_tdstSuperObject",
+    "offset": 20
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 24
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 28
+   },
+   {
+    "name": "hLocalMatrix",
+    "type": 31,
+    "ref": "MAT_tdstTransformation",
+    "offset": 32
+   },
+   {
+    "name": "hGlobalMatrix",
+    "type": 31,
+    "ref": "MAT_tdstTransformation",
+    "offset": 36
+   },
+   {
+    "name": "lLastComputeFrame",
+    "type": 5,
+    "offset": 40
+   },
+   {
+    "name": "lDrawModeMask",
+    "type": 5,
+    "offset": 44
+   },
+   {
+    "name": "ulFlags",
+    "type": 9,
+    "offset": 48
+   },
+   {
+    "name": "hVisualBoundingVolume",
+    "type": 24,
+    "offset": 52
+   },
+   {
+    "name": "hCollideBoundingVolume",
+    "type": 24,
+    "offset": 56
+   },
+   {
+    "name": "stSemiLookAtVector",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 60
+   },
+   {
+    "name": "fTransparenceLevel",
+    "type": 11,
+    "offset": 72
+   },
+   {
+    "name": "ulOutlineColor",
+    "type": 9,
+    "offset": 76
+   },
+   {
+    "name": "lDisplayPrioriry",
+    "type": 5,
+    "offset": 80
+   },
+   {
+    "name": "lIL_Status",
+    "type": 5,
+    "offset": 84
+   },
+   {
+    "name": "stIL_AmbientColor",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 88
+   },
+   {
+    "name": "stIL_ParallelDirection",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 100
+   },
+   {
+    "name": "stIL_ParallelColor",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 112
+   },
+   {
+    "name": "ucSuperImposedOnWhichViewport",
+    "type": 22,
+    "offset": 124
+   },
+   {
+    "name": "bIsSPO",
+    "type": 22,
+    "offset": 125
+   },
+   {
+    "name": "xTransition",
+    "type": 22,
+    "offset": 126
+   }
+  ],
+  "end": 86136,
+  "size": 128,
+  "align": 4
+ },
+ {
+  "name": "HIE_tdxHandleToSuperObject",
+  "offset": 86144,
+  "fields": [
+   {
+    "name": "deref",
+    "type": 31,
+    "ref": "HIE_tdstSuperObject",
+    "offset": 0
+   }
+  ],
+  "end": 86168,
+  "size": 4,
+  "align": 4
+ },
+ {
+  "name": "IPO_tdstInstanciatedPhysicalObject",
+  "offset": 86176,
+  "fields": [
+   {
+    "name": "_hPhysicalObject",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "_hCurrentRadiosity",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "a_hRadiosity",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "hPortalCamera",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 12
+   },
+   {
+    "name": "ulLastTransitionID",
+    "type": 9,
+    "offset": 16
+   },
+   {
+    "name": "fLastRatioUsed",
+    "type": 11,
+    "offset": 20
+   }
+  ],
+  "end": 86260,
+  "size": 24,
+  "align": 4
+ },
+ {
+  "name": "IPT_tdstDevice",
+  "offset": 86264,
+  "fields": [
+   {
+    "name": "ucValideAndActiveDevice",
+    "type": 22,
+    "offset": 0
+   },
+   {
+    "name": "hDeviceHandle",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "ucPadAndJoyCounter",
+    "type": 17,
+    "count": 76,
+    "offset": 8
+   },
+   {
+    "name": "cJoystickXmin",
+    "type": 22,
+    "offset": 84
+   },
+   {
+    "name": "cJoystickXmax",
+    "type": 22,
+    "offset": 85
+   },
+   {
+    "name": "cJoystickYmin",
+    "type": 22,
+    "offset": 86
+   },
+   {
+    "name": "cJoystickYmax",
+    "type": 22,
+    "offset": 87
+   },
+   {
+    "name": "cJoystickXcenter",
+    "type": 22,
+    "offset": 88
+   },
+   {
+    "name": "cJoystickYcenter",
+    "type": 22,
+    "offset": 89
+   },
+   {
+    "name": "hJoystickAxeX",
+    "type": 31,
+    "ref": "IPT_tdstEntryElement",
+    "offset": 92
+   },
+   {
+    "name": "hJoystickAxeY",
+    "type": 31,
+    "ref": "IPT_tdstEntryElement",
+    "offset": 96
+   },
+   {
+    "name": "hJoystickAxeZ",
+    "type": 31,
+    "ref": "IPT_tdstEntryElement",
+    "offset": 100
+   },
+   {
+    "name": "hJoystickAxeR",
+    "type": 31,
+    "ref": "IPT_tdstEntryElement",
+    "offset": 104
+   },
+   {
+    "name": "hKeyUp",
+    "type": 31,
+    "ref": "IPT_tdstEntryElement",
+    "offset": 108
+   },
+   {
+    "name": "hKeyDown",
+    "type": 31,
+    "ref": "IPT_tdstEntryElement",
+    "offset": 112
+   },
+   {
+    "name": "hKeyLeft",
+    "type": 31,
+    "ref": "IPT_tdstEntryElement",
+    "offset": 116
+   },
+   {
+    "name": "hKeyRight",
+    "type": 31,
+    "ref": "IPT_tdstEntryElement",
+    "offset": 120
+   },
+   {
+    "name": "hKeySpeedUp",
+    "type": 31,
+    "ref": "IPT_tdstEntryElement",
+    "offset": 124
+   },
+   {
+    "name": "bCancelKeyboardInertia",
+    "type": 22,
+    "offset": 128
+   },
+   {
+    "name": "hJoystickButtons",
+    "type": 34,
+    "count": 16,
+    "arg": 536957520,
+    "offset": 132
+   },
+   {
+    "name": "hKeyButtons",
+    "type": 34,
+    "count": 16,
+    "arg": 536957520,
+    "offset": 196
+   },
+   {
+    "name": "stPadReadingOutput",
+    "type": 30,
+    "ref": "IPT_tdstPadReadingOutput",
+    "offset": 260
+   }
+  ],
+  "end": 86596,
+  "size": 292,
+  "align": 4
+ },
+ {
+  "name": "IPT_tdstEntryElement",
+  "offset": 86608,
+  "fields": [
+   {
+    "name": "ulNumberOfKeyWordElement",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "d_stKeyWordElementArray",
+    "type": 33,
+    "count": {
+     "field_offset": -4,
+     "size": 4,
+     "signed": false,
+     "base": "structure"
+    },
+    "ref": "IPT_tdstKeyWordElement",
+    "offset": 4
+   },
+   {
+    "name": "p_szActionName",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "p_szEntryName",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "lState",
+    "type": 9,
+    "offset": 16
+   },
+   {
+    "name": "xAnalogicValue",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 20
+   },
+   {
+    "name": "bIsActivate",
+    "type": 22,
+    "offset": 24
+   }
+  ],
+  "end": 86724,
+  "size": 28,
+  "align": 4
+ },
+ {
+  "name": "struct_IPT_tdstCommandElement_",
+  "offset": 86732,
+  "fields": [
+   {
+    "name": "p_szCommandName",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "p_szCommand",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "p_szHelpLine",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "ucNumberOfParamMin",
+    "type": 22,
+    "offset": 12
+   },
+   {
+    "name": "ucNumberOfParamMax",
+    "type": 22,
+    "offset": 13
+   },
+   {
+    "name": "ucState",
+    "type": 22,
+    "offset": 14
+   }
+  ],
+  "end": 86812,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "IPT_tdstInput",
+  "offset": 86820,
+  "fields": [
+   {
+    "name": "ucOnePadActivate",
+    "type": 22,
+    "offset": 0
+   },
+   {
+    "name": null,
+    "type": 40,
+    "offset": 4
+   },
+   {
+    "name": "a_stDevice",
+    "type": 32,
+    "count": 19,
+    "ref": "IPT_tdstDevice",
+    "offset": 8
+   },
+   {
+    "name": "p_ucKeyboardCounter",
+    "type": 17,
+    "count": 256,
+    "offset": 5556
+   },
+   {
+    "name": "ucKeyboardType",
+    "type": 22,
+    "offset": 5812
+   },
+   {
+    "name": "p_ucMouseButtonsCounter",
+    "type": 17,
+    "count": 9,
+    "offset": 5813
+   },
+   {
+    "name": null,
+    "type": 40,
+    "offset": 5824
+   },
+   {
+    "name": "ulNumberOfEntryElement",
+    "type": 9,
+    "offset": 5828
+   },
+   {
+    "name": "d_stEntryElementArray",
+    "type": 33,
+    "count": {
+     "field_offset": -4,
+     "size": 4,
+     "signed": false,
+     "base": "structure"
+    },
+    "ref": "IPT_tdstEntryElement",
+    "offset": 5832
+   },
+   {
+    "name": "ulNumberOfCommandElement",
+    "type": 9,
+    "offset": 5836
+   },
+   {
+    "name": "d_stCommandElementArray",
+    "type": 33,
+    "count": {
+     "field_offset": -4,
+     "size": 4,
+     "signed": false,
+     "base": "structure"
+    },
+    "ref": "struct_IPT_tdstCommandElement_",
+    "offset": 5840
+   },
+   {
+    "name": "sEventHistoricSize",
+    "type": 4,
+    "offset": 5844
+   },
+   {
+    "name": "hEventHistoric",
+    "type": 33,
+    "count": {
+     "field_offset": -2,
+     "size": 2,
+     "signed": true,
+     "base": "structure"
+    },
+    "ref": "struct_IPT_tdstHistoricElement_",
+    "offset": 5848
+   },
+   {
+    "name": "bAtLeastOneActionIsValidated",
+    "type": 22,
+    "offset": 5852
+   },
+   {
+    "name": "szLineCommand",
+    "type": 17,
+    "count": 78,
+    "offset": 5853
+   },
+   {
+    "name": "szInternLineCommand",
+    "type": 17,
+    "count": 78,
+    "offset": 5931
+   },
+   {
+    "name": "szSearchedLineCommand",
+    "type": 17,
+    "count": 78,
+    "offset": 6009
+   },
+   {
+    "name": "szLastLineCommand",
+    "type": 17,
+    "count": 780,
+    "offset": 6087
+   },
+   {
+    "name": "lIndexInHistoricCommand",
+    "type": 5,
+    "offset": 6868
+   },
+   {
+    "name": "hSearchedCommand",
+    "type": 31,
+    "ref": "struct_IPT_tdstCommandElement_",
+    "offset": 6872
+   },
+   {
+    "name": "hSwapCommandMode",
+    "type": 31,
+    "ref": "IPT_tdstEntryElement",
+    "offset": 6876
+   },
+   {
+    "name": "hClearCommandMode",
+    "type": 31,
+    "ref": "IPT_tdstEntryElement",
+    "offset": 6880
+   }
+  ],
+  "end": 87180,
+  "size": 6884,
+  "align": 4
+ },
+ {
+  "name": "IPT_tdstKeyWordElement",
+  "offset": 87184,
+  "fields": [
+   {
+    "name": "u_ElementUnion",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "u_ElementUnionDefault",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "ucResult",
+    "type": 22,
+    "offset": 8
+   },
+   {
+    "name": "ucMinCounterInput",
+    "type": 22,
+    "offset": 9
+   },
+   {
+    "name": "ucMaxCounterInput",
+    "type": 22,
+    "offset": 10
+   }
+  ],
+  "end": 87252,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "IPT_tdstPadReadingOutput",
+  "offset": 87264,
+  "fields": [
+   {
+    "name": "stGlobalVector",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 0
+   },
+   {
+    "name": "wHorizontalAxis",
+    "type": 4,
+    "offset": 12
+   },
+   {
+    "name": "wVerticalAxis",
+    "type": 4,
+    "offset": 14
+   },
+   {
+    "name": "xAnalogForce",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 16
+   },
+   {
+    "name": "xTrueAnalogForce",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 20
+   },
+   {
+    "name": "xRotationAngle",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 24
+   },
+   {
+    "name": "lSector",
+    "type": 5,
+    "offset": 28
+   }
+  ],
+  "end": 87372,
+  "size": 32,
+  "align": 4
+ },
+ {
+  "name": "MAT_tdstTransformation",
+  "offset": 87380,
+  "fields": [
+   {
+    "name": "eType",
+    "type": 35,
+    "arg": 9,
+    "offset": 0
+   },
+   {
+    "name": "stTransformMatrix",
+    "type": 30,
+    "ref": "MTH4D_tdstMatrix",
+    "offset": 4
+   },
+   {
+    "name": "stScaleVector",
+    "type": 30,
+    "ref": "MTH4D_tdstVector",
+    "offset": 68
+   }
+  ],
+  "end": 87436,
+  "size": 84,
+  "align": 4
+ },
+ {
+  "name": "MOR_tdstMorphVector",
+  "offset": 87448,
+  "fields": [
+   {
+    "name": "xVertexIndex",
+    "type": 4,
+    "offset": 0
+   },
+   {
+    "name": "stDeformationVector",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 4
+   }
+  ],
+  "end": 87484,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "MTH_tdstMove",
+  "offset": 87488,
+  "fields": [
+   {
+    "name": "m_stLinear",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 0
+   },
+   {
+    "name": "m_stAngular",
+    "type": 30,
+    "ref": "MTH_tdstRotation",
+    "offset": 12
+   }
+  ],
+  "end": 87528,
+  "size": 28,
+  "align": 4
+ },
+ {
+  "name": "MTH_tdstRotation",
+  "offset": 87536,
+  "fields": [
+   {
+    "name": "m_xAngle",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 0
+   },
+   {
+    "name": "m_stAxis",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 4
+   }
+  ],
+  "end": 87576,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "MTH2D_tdstVector",
+  "offset": 87584,
+  "fields": [
+   {
+    "name": "xX",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 0
+   },
+   {
+    "name": "xY",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 4
+   }
+  ],
+  "end": 87624,
+  "size": 8,
+  "align": 4
+ },
+ {
+  "name": "MTH3D_tdstMatrix",
+  "offset": 87632,
+  "fields": [
+   {
+    "name": "stCol_0",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 0
+   },
+   {
+    "name": "stCol_1",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 12
+   },
+   {
+    "name": "stCol_2",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 24
+   }
+  ],
+  "end": 87688,
+  "size": 36,
+  "align": 4
+ },
+ {
+  "name": "MTH3D_tdstVector",
+  "offset": 87696,
+  "fields": [
+   {
+    "name": "xX",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 0
+   },
+   {
+    "name": "xY",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 4
+   },
+   {
+    "name": "xZ",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 8
+   }
+  ],
+  "end": 87752,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "MTH4D_tdstMatrix",
+  "offset": 87760,
+  "fields": [
+   {
+    "name": "stCol_0",
+    "type": 30,
+    "ref": "MTH4D_tdstVector",
+    "offset": 0
+   },
+   {
+    "name": "stCol_1",
+    "type": 30,
+    "ref": "MTH4D_tdstVector",
+    "offset": 16
+   },
+   {
+    "name": "stCol_2",
+    "type": 30,
+    "ref": "MTH4D_tdstVector",
+    "offset": 32
+   },
+   {
+    "name": "stCol_3",
+    "type": 30,
+    "ref": "MTH4D_tdstVector",
+    "offset": 48
+   }
+  ],
+  "end": 87832,
+  "size": 64,
+  "align": 4
+ },
+ {
+  "name": "MTH4D_tdstVector",
+  "offset": 87840,
+  "fields": [
+   {
+    "name": "xX",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 0
+   },
+   {
+    "name": "xY",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 4
+   },
+   {
+    "name": "xZ",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 8
+   },
+   {
+    "name": "xW",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 12
+   }
+  ],
+  "end": 87912,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "SCT_tdstListOfSoundEvent",
+  "offset": 87920,
+  "fields": [
+   {
+    "name": "hPointerOfSectorSO",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 0
+   },
+   {
+    "name": null,
+    "type": 49,
+    "arg": "\"Don't know how to swap this union\"",
+    "offset": 4
+   },
+   {
+    "name": "uSoundEvent",
+    "type": 26,
+    "count": 4,
+    "offset": 4
+   },
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "SCT_tdstListOfSoundEvent",
+    "offset": 8
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 16
+   }
+  ],
+  "end": 88008,
+  "size": 20,
+  "align": 4
+ },
+ {
+  "name": "SECT_tdstListOfDNMLights",
+  "offset": 88016,
+  "fields": [
+   {
+    "name": "hDNMLights",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "SECT_tdstListOfDNMLights",
+    "offset": 4
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 12
+   }
+  ],
+  "end": 88076,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "SECT_tdstListOfSOSectorsInActivityInteraction",
+  "offset": 88084,
+  "fields": [
+   {
+    "name": "hPointerOfSectorSO",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 0
+   },
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "SECT_tdstListOfSOSectorsInActivityInteraction",
+    "offset": 4
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 12
+   }
+  ],
+  "end": 88148,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "SECT_tdstListOfSOSectorsInCollisionInteraction",
+  "offset": 88156,
+  "fields": [
+   {
+    "name": "hPointerOfSectorSO",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 0
+   },
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "SECT_tdstListOfSOSectorsInCollisionInteraction",
+    "offset": 4
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 12
+   }
+  ],
+  "end": 88220,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "SECT_tdstListOfSOSectorsInGraphicInteraction",
+  "offset": 88228,
+  "fields": [
+   {
+    "name": "wLevelOfDetail",
+    "type": 4,
+    "offset": 0
+   },
+   {
+    "name": "cDisplayMode",
+    "type": 22,
+    "offset": 2
+   },
+   {
+    "name": "hPointerOfSectorSO",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 4
+   },
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "SECT_tdstListOfSOSectorsInGraphicInteraction",
+    "offset": 8
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 16
+   }
+  ],
+  "end": 88316,
+  "size": 20,
+  "align": 4
+ },
+ {
+  "name": "SECT_tdstListOfSOSectorsInSoundInteraction",
+  "offset": 88328,
+  "fields": [
+   {
+    "name": "hPointerOfSectorSO",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 0
+   },
+   {
+    "name": "lVolume",
+    "type": 5,
+    "offset": 4
+   },
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "SECT_tdstListOfSOSectorsInSoundInteraction",
+    "offset": 8
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 16
+   }
+  ],
+  "end": 88404,
+  "size": 20,
+  "align": 4
+ },
+ {
+  "name": "SECT_tdstListOfStaticLights",
+  "offset": 88416,
+  "fields": [
+   {
+    "name": "hStaticLights",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "SECT_tdstListOfStaticLights",
+    "offset": 4
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 12
+   }
+  ],
+  "end": 88476,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "SECT_tdstSector",
+  "offset": 88488,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "struct_SECT_tdstListOfSOCharacters_",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   },
+   {
+    "name": "stListOfStaticLights",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "SECT_tdstListOfDNMLights",
+    "offset": 16
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 20
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 24
+   },
+   {
+    "name": "stListOfSectorsInGraphicInteraction",
+    "type": 24,
+    "offset": 28
+   },
+   {
+    "name": "stListOfSectorsInCollisionInteraction",
+    "type": 24,
+    "offset": 32
+   },
+   {
+    "name": "stListOfSectorsInActivityInteraction",
+    "type": 24,
+    "offset": 36
+   },
+   {
+    "name": "stListOfSectorsInSoundInteraction",
+    "type": 24,
+    "offset": 40
+   },
+   {
+    "name": "stListOfSoundEvent",
+    "type": 24,
+    "offset": 44
+   },
+   {
+    "name": "stMinMaxPoints",
+    "type": 32,
+    "count": 2,
+    "ref": "MTH3D_tdstVector",
+    "offset": 48
+   },
+   {
+    "name": "xZFar",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 72
+   },
+   {
+    "name": "xVirtual",
+    "type": 22,
+    "offset": 76
+   },
+   {
+    "name": "cCameraType",
+    "type": 22,
+    "offset": 77
+   },
+   {
+    "name": "cCounter",
+    "type": 22,
+    "offset": 78
+   },
+   {
+    "name": "cPriority",
+    "type": 22,
+    "offset": 79
+   },
+   {
+    "name": "pSkyVisualMaterial",
+    "type": 24,
+    "offset": 80
+   },
+   {
+    "name": "FogIntensity",
+    "type": 22,
+    "offset": 84
+   },
+   {
+    "name": "h_PreviousSectorInList",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 88
+   },
+   {
+    "name": "h_NextSectorInList",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 92
+   },
+   {
+    "name": "lModifierMulIntensity",
+    "type": 5,
+    "offset": 96
+   },
+   {
+    "name": "lModifierAddIntensity",
+    "type": 5,
+    "offset": 100
+   },
+   {
+    "name": "cCurrentActivity",
+    "type": 22,
+    "offset": 104
+   },
+   {
+    "name": "cWantedActivity",
+    "type": 22,
+    "offset": 105
+   },
+   {
+    "name": "ucInList",
+    "type": 22,
+    "offset": 106
+   },
+   {
+    "name": "xTransition",
+    "type": 5,
+    "offset": 108
+   },
+   {
+    "name": null,
+    "type": 49,
+    "arg": "\"Don't know how to swap this union\"",
+    "offset": 112
+   },
+   {
+    "name": "hTransitionSoundEvent",
+    "type": 26,
+    "count": 4,
+    "offset": 112
+   }
+  ],
+  "end": 88884,
+  "size": 116,
+  "align": 4
+ },
+ {
+  "name": "stKerningPair",
+  "offset": 88888,
+  "fields": [
+   {
+    "name": "wFirst",
+    "type": 4,
+    "offset": 0
+   },
+   {
+    "name": "wSecond",
+    "type": 4,
+    "offset": 2
+   },
+   {
+    "name": "wKernAmount",
+    "type": 4,
+    "offset": 4
+   }
+  ],
+  "end": 88932,
+  "size": 6,
+  "align": 2
+ },
+ {
+  "name": "struct_IPT_tdstHistoricElement_",
+  "offset": 88940,
+  "fields": [
+   {
+    "name": "bf2State",
+    "type": 22,
+    "offset": 0
+   },
+   {
+    "name": "bf6DeviceType",
+    "type": 22,
+    "offset": 1
+   },
+   {
+    "name": "ucCounter",
+    "type": 22,
+    "offset": 2
+   },
+   {
+    "name": "swDeviceValue",
+    "type": 4,
+    "offset": 4
+   }
+  ],
+  "end": 88996,
+  "size": 6,
+  "align": 2
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToALW_tdxHandleToModelListDyn",
+  "offset": 89004,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstAlwaysModelList",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89052,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToCINE_tdxHandleToChannelLinkDyn",
+  "offset": 89056,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "CINE_tdstChannelLink",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89104,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToCINE_tdxHandleToCineActorDyn",
+  "offset": 89108,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "CINE_tdstCineActor",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89156,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToCINE_tdxHandleToCineDyn",
+  "offset": 89160,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "CINE_tdstCine",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89208,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToDEMO_tdxHandleToDemoSOElementDyn",
+  "offset": 89212,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstDemoSOList",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89260,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToIPT_tdxHandleToCommandElementDyn",
+  "offset": 89264,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "struct_IPT_tdstCommandElement_",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89312,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToIPT_tdxHandleToEntryElementDyn",
+  "offset": 89316,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "IPT_tdstEntryElement",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89364,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToIPT_tdxHandleToKeyWordElementDyn",
+  "offset": 89368,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "IPT_tdstKeyWordElement",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89416,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToMC_tdxHandleToMainCharacterNodeDyn",
+  "offset": 89420,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "struct_tdstNodeMainCharacter_",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89468,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToSCT_tdxHandleOfLstSoundEventDyn",
+  "offset": 89472,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "SCT_tdstListOfSoundEvent",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89520,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToSECT_tdxHandleOfElementLstActivityInteractionDyn",
+  "offset": 89524,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "SECT_tdstListOfSOSectorsInActivityInteraction",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89572,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToSECT_tdxHandleOfElementLstCharacterDyn",
+  "offset": 89576,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "struct_SECT_tdstListOfSOCharacters_",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89624,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToSECT_tdxHandleOfElementLstCollisionInteractionDyn",
+  "offset": 89628,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "SECT_tdstListOfSOSectorsInCollisionInteraction",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89676,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToSECT_tdxHandleOfElementLstDNMLightsDyn",
+  "offset": 89680,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "SECT_tdstListOfDNMLights",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89728,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToSECT_tdxHandleOfElementLstGraphicInteractionDyn",
+  "offset": 89732,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "SECT_tdstListOfSOSectorsInGraphicInteraction",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89780,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToSECT_tdxHandleOfElementLstSoundInteractionDyn",
+  "offset": 89784,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "SECT_tdstListOfSOSectorsInSoundInteraction",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89832,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToSECT_tdxHandleOfElementLstStaticLightsDyn",
+  "offset": 89836,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "SECT_tdstListOfStaticLights",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89884,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorTotdhHandleToObjectTypeElementDyn",
+  "offset": 89888,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstObjectTypeElement",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89936,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorTotdxHandleToAlwaysActiveCharacterNodeDyn",
+  "offset": 89940,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstAlwaysActiveCharacter",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 89988,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorTotdxHandleToFamilyListDyn",
+  "offset": 89992,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstFamily",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 90040,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorTotdxHandleToNodeCameraDyn",
+  "offset": 90044,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstNodeCamera",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 90092,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorTotdxHandleToObjectsTablesListDyn",
+  "offset": 90096,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstObjectsTablesList",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 90144,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorTotdxHandleToProhibitDyn",
+  "offset": 90148,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstProhibit",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 90196,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorTotdxHandleToStateDyn",
+  "offset": 90200,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstState",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 90248,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorTotdxHandleToSubAnimDyn",
+  "offset": 90256,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstSubAnim",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 90304,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorTotdxHandleToSubAnimInUseDyn",
+  "offset": 90312,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstSubAnimInUse",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 90360,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorTotdxHandleToTransitionDyn",
+  "offset": 90364,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstTransition",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 90412,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToWP_tdHandleOfArcDyn",
+  "offset": 90416,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "WP_tdstWayArc",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 90464,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToWP_tdhGraphNodeDyn",
+  "offset": 90468,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "WP_tdstGraphNode",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 90516,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToZDX_tdxHandleToGeoZdxListDyn",
+  "offset": 90520,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstCollideZdxList",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 90568,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToZDX_tdxHandleToZdxIndexListDyn",
+  "offset": 90576,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstZdxIndexList",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 90624,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_LST2_tdstAnchorToZDX_tdxHandleToZoneSetEncapsulationDyn",
+  "offset": 90632,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstZoneSetEncapsulation",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 90680,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_RND_tdstRandom_",
+  "offset": 90688,
+  "fields": [
+   {
+    "name": "ulSizeOfTable",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "a_ulIndex",
+    "type": 19,
+    "count": 50,
+    "offset": 4
+   },
+   {
+    "name": "hLastUsedIndex",
+    "type": 9,
+    "offset": 204
+   },
+   {
+    "name": "ulMaxValueInTable",
+    "type": 9,
+    "offset": 208
+   },
+   {
+    "name": "xInverseMaxValueInTable",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 212
+   },
+   {
+    "name": "p_ulTable",
+    "type": 33,
+    "count": {
+     "field_offset": 0,
+     "size": 4,
+     "signed": false,
+     "base": "parent"
+    },
+    "ref": "ubiU32",
+    "offset": 216
+   }
+  ],
+  "end": 90796,
+  "size": 220,
+  "align": 4
+ },
+ {
+  "name": "struct_SECT_tdstListOfSOCharacters_",
+  "offset": 90800,
+  "fields": [
+   {
+    "name": "hPointerOfCharacter",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 0
+   },
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "struct_SECT_tdstListOfSOCharacters_",
+    "offset": 4
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 12
+   }
+  ],
+  "end": 90864,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "struct_tdstBrain_",
+  "offset": 90872,
+  "fields": [
+   {
+    "name": "p_stMind",
+    "type": 31,
+    "ref": "AI_tdstMind",
+    "offset": 0
+   },
+   {
+    "name": "hLastCollidedGoThroughMaterial",
+    "type": 31,
+    "ref": "GMT_tdstGameMaterial",
+    "offset": 4
+   },
+   {
+    "name": "bWarnMechanicsFlag",
+    "type": 22,
+    "offset": 8
+   },
+   {
+    "name": "bActiveDuringTransition",
+    "type": 22,
+    "offset": 9
+   }
+  ],
+  "end": 90936,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_tdstCineinfo_",
+  "offset": 90944,
+  "fields": [
+   {
+    "name": "hInit",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "hCurrent",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hVisibility",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "hWork",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "stLastFailedOrigin",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 16
+   },
+   {
+    "name": "stLastFailedWanted",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 28
+   },
+   {
+    "name": "stForceTarget",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 40
+   },
+   {
+    "name": "stForcePosition",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 52
+   },
+   {
+    "name": "stForceRefAxisY",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 64
+   },
+   {
+    "name": "stForceRefAxisZ",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 76
+   },
+   {
+    "name": "xApexRatio",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 88
+   },
+   {
+    "name": "xLastDeltaCut",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 92
+   },
+   {
+    "name": "eState",
+    "type": 35,
+    "arg": 5,
+    "offset": 96
+   },
+   {
+    "name": "xCounter1",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 100
+   },
+   {
+    "name": "xCounter2",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 104
+   },
+   {
+    "name": "xCounter3",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 108
+   },
+   {
+    "name": "xCounter4",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 112
+   },
+   {
+    "name": "ucVolIAFlags",
+    "type": 22,
+    "offset": 116
+   },
+   {
+    "name": "ucPerIAFlags",
+    "type": 22,
+    "offset": 117
+   },
+   {
+    "name": "cLastCutAngleSens",
+    "type": 22,
+    "offset": 118
+   },
+   {
+    "name": "AveragePosition",
+    "type": 30,
+    "ref": "tdstAveragePosition",
+    "offset": 120
+   },
+   {
+    "name": "stSightAxisSystem",
+    "type": 30,
+    "ref": "tdstSightAxisSystem",
+    "offset": 344
+   },
+   {
+    "name": "bCanDoBestPos",
+    "type": 22,
+    "offset": 380
+   },
+   {
+    "name": "a10_stTransparentSuperObjectForCamera",
+    "type": 32,
+    "count": 10,
+    "ref": "tdstTransparentSuperObjectForCamera",
+    "offset": 384
+   },
+   {
+    "name": "xNumberOfTransparentSuperObjectForCamera",
+    "type": 4,
+    "offset": 584
+   },
+   {
+    "name": "fTransparency",
+    "type": 11,
+    "offset": 588
+   },
+   {
+    "name": "fTransparencySpeed",
+    "type": 11,
+    "offset": 592
+   },
+   {
+    "name": "ucTransparencyFlag",
+    "type": 22,
+    "offset": 596
+   },
+   {
+    "name": "bCameraIsMirrored",
+    "type": 22,
+    "offset": 597
+   },
+   {
+    "name": "bLightComputation",
+    "type": 22,
+    "offset": 598
+   }
+  ],
+  "end": 91380,
+  "size": 600,
+  "align": 4
+ },
+ {
+  "name": "struct_tdstDynam_",
+  "offset": 91392,
+  "fields": [
+   {
+    "name": "p_stDynamics",
+    "type": 31,
+    "ref": "DNM_stDynamics",
+    "offset": 0
+   },
+   {
+    "name": "p_stParsingDatas",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "eUsedMechanics",
+    "type": 35,
+    "arg": 1,
+    "offset": 8
+   }
+  ],
+  "end": 91444,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_tdstInternalStructurCineinfo_",
+  "offset": 91448,
+  "fields": [
+   {
+    "name": "stShiftTarget",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 0
+   },
+   {
+    "name": "stShiftPos",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 12
+   },
+   {
+    "name": "xDistMin",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 24
+   },
+   {
+    "name": "xDistMax",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 28
+   },
+   {
+    "name": "xBoundDistMin",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 32
+   },
+   {
+    "name": "xBoundDistMax",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 36
+   },
+   {
+    "name": "xAngleAlpha",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 40
+   },
+   {
+    "name": "xAngleShiftAlpha",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 44
+   },
+   {
+    "name": "xAngleTheta",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 48
+   },
+   {
+    "name": "xAngleShiftTheta",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 52
+   },
+   {
+    "name": "xLinearSpeed",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 56
+   },
+   {
+    "name": "xLinearIncreaseSpeed",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 60
+   },
+   {
+    "name": "xLinearDecreaseSpeed",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 64
+   },
+   {
+    "name": "xAngularSpeed",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 68
+   },
+   {
+    "name": "xAngularIncreaseSpeed",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 72
+   },
+   {
+    "name": "xAngularDecreaseSpeed",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 76
+   },
+   {
+    "name": "xTargetSpeed",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 80
+   },
+   {
+    "name": "xTargetIncreaseSpeed",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 84
+   },
+   {
+    "name": "xTargetDecreaseSpeed",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 88
+   },
+   {
+    "name": "xFocal",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 92
+   },
+   {
+    "name": "xZMin",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 96
+   },
+   {
+    "name": "xZMax",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 100
+   },
+   {
+    "name": "hSuperObjectTargeted",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 104
+   },
+   {
+    "name": "hSecondSuperObjectTargeted",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 108
+   },
+   {
+    "name": "uwDNMFlags",
+    "type": 8,
+    "offset": 112
+   },
+   {
+    "name": "uwIAFlags",
+    "type": 8,
+    "offset": 114
+   },
+   {
+    "name": "eTypeOfViewport",
+    "type": 35,
+    "arg": -1,
+    "offset": 116
+   },
+   {
+    "name": "cChannel",
+    "type": 22,
+    "offset": 120
+   },
+   {
+    "name": "bIsActive",
+    "type": 22,
+    "offset": 121
+   },
+   {
+    "name": "bDebugCamera",
+    "type": 22,
+    "offset": 122
+   }
+  ],
+  "end": 91916,
+  "size": 124,
+  "align": 4
+ },
+ {
+  "name": "struct_tdstMicro_",
+  "offset": 91920,
+  "fields": [
+   {
+    "name": "hMicroMatrix",
+    "type": 31,
+    "ref": "MAT_tdstTransformation",
+    "offset": 0
+   },
+   {
+    "name": "bIsActive",
+    "type": 22,
+    "offset": 4
+   }
+  ],
+  "end": 91956,
+  "size": 8,
+  "align": 4
+ },
+ {
+  "name": "struct_tdstMSLight_",
+  "offset": 91968,
+  "fields": [
+   {
+    "name": "bLocalLight",
+    "type": 22,
+    "offset": 0
+   },
+   {
+    "name": "bOnlyLocalLight",
+    "type": 22,
+    "offset": 1
+   },
+   {
+    "name": "bGiroPhare",
+    "type": 22,
+    "offset": 2
+   },
+   {
+    "name": "bPulsing",
+    "type": 22,
+    "offset": 3
+   },
+   {
+    "name": "stOffsetVect",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 4
+   },
+   {
+    "name": "stAngle",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 16
+   },
+   {
+    "name": "xStepGiro",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 28
+   },
+   {
+    "name": "xStepPulse",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 32
+   },
+   {
+    "name": "xMaxRangePulse",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 36
+   },
+   {
+    "name": "xGiroAngle",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 40
+   },
+   {
+    "name": "p_stLight",
+    "type": 31,
+    "ref": "GLI_tdstLight",
+    "offset": 44
+   },
+   {
+    "name": "p_stVisuLight",
+    "type": 31,
+    "ref": "GEO_tdstGeometricObject",
+    "offset": 48
+   },
+   {
+    "name": "hLightInSector",
+    "type": 31,
+    "ref": "SECT_tdstListOfDNMLights",
+    "offset": 52
+   },
+   {
+    "name": "ucNbRLIUse",
+    "type": 22,
+    "offset": 56
+   },
+   {
+    "name": "ucFirstRLI",
+    "type": 22,
+    "offset": 57
+   },
+   {
+    "name": "ucSecondRLI",
+    "type": 22,
+    "offset": 58
+   },
+   {
+    "name": "ucBlendPercent",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 60
+   }
+  ],
+  "end": 92220,
+  "size": 64,
+  "align": 4
+ },
+ {
+  "name": "struct_tdstMSSound_",
+  "offset": 92228,
+  "fields": [
+   {
+    "name": "stRollOff",
+    "type": 30,
+    "ref": "RollOffParam",
+    "offset": 0
+   },
+   {
+    "name": "hMechaCharacter",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 12
+   }
+  ],
+  "end": 92268,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "struct_tdstMSWay_",
+  "offset": 92276,
+  "fields": [
+   {
+    "name": "m_hPath",
+    "type": 31,
+    "ref": "WP_tdstGraph",
+    "offset": 0
+   },
+   {
+    "name": "m_lIndex",
+    "type": 5,
+    "offset": 4
+   },
+   {
+    "name": "m_bIsCircular",
+    "type": 22,
+    "offset": 8
+   }
+  ],
+  "end": 92324,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "struct_tdstNodeMainCharacter_",
+  "offset": 92332,
+  "fields": [
+   {
+    "name": "hNewCharacterForTheNextFrame",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "hCharacter",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "struct_tdstNodeMainCharacter_",
+    "offset": 8
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 16
+   }
+  ],
+  "end": 92404,
+  "size": 20,
+  "align": 4
+ },
+ {
+  "name": "struct_tdstSectInfo_",
+  "offset": 92412,
+  "fields": [
+   {
+    "name": "hCurrentSector",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 0
+   },
+   {
+    "name": "hNodeInSector",
+    "type": 31,
+    "ref": "struct_SECT_tdstListOfSOCharacters_",
+    "offset": 4
+   },
+   {
+    "name": "stPreviousPosition",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 8
+   },
+   {
+    "name": "hSectorSynchroCharacter",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 20
+   }
+  ],
+  "end": 92484,
+  "size": 24,
+  "align": 4
+ },
+ {
+  "name": "struct_tdstStandardGame_",
+  "offset": 92496,
+  "fields": [
+   {
+    "name": "otObjectFamilyType",
+    "type": 5,
+    "offset": 0
+   },
+   {
+    "name": "otObjectModelType",
+    "type": 5,
+    "offset": 4
+   },
+   {
+    "name": "otObjectPersonalType",
+    "type": 5,
+    "offset": 8
+   },
+   {
+    "name": "h_SuperObject",
+    "type": 31,
+    "ref": "HIE_tdstSuperObject",
+    "offset": 12
+   },
+   {
+    "name": "eInitFlagWhenOutOfZone",
+    "type": 22,
+    "offset": 16
+   },
+   {
+    "name": "eInitFlagWhenDeadOrTaken",
+    "type": 22,
+    "offset": 17
+   },
+   {
+    "name": "ulLastTrame",
+    "type": 9,
+    "offset": 20
+   },
+   {
+    "name": "ubf32Capabilities",
+    "type": 9,
+    "offset": 24
+   },
+   {
+    "name": "ucTractionFactor",
+    "type": 22,
+    "offset": 28
+   },
+   {
+    "name": "ucHitPoints",
+    "type": 22,
+    "offset": 29
+   },
+   {
+    "name": "ucHitPointsMax",
+    "type": 22,
+    "offset": 30
+   },
+   {
+    "name": "ucHitPointsMaxMax",
+    "type": 22,
+    "offset": 31
+   },
+   {
+    "name": "ulCustomBits",
+    "type": 9,
+    "offset": 32
+   },
+   {
+    "name": "ulAICustomBits",
+    "type": 9,
+    "offset": 36
+   },
+   {
+    "name": "ucPlatFormType",
+    "type": 22,
+    "offset": 40
+   },
+   {
+    "name": "ucMiscFlags",
+    "type": 22,
+    "offset": 41
+   },
+   {
+    "name": "ucTransparencyZoneMin",
+    "type": 22,
+    "offset": 42
+   },
+   {
+    "name": "ucTransparencyZoneMax",
+    "type": 22,
+    "offset": 43
+   },
+   {
+    "name": "ulSaveCustomBits",
+    "type": 9,
+    "offset": 44
+   },
+   {
+    "name": "ulSaveAICustomBits",
+    "type": 9,
+    "offset": 48
+   },
+   {
+    "name": "ucSaveHitPoints",
+    "type": 22,
+    "offset": 52
+   },
+   {
+    "name": "ucSaveHitPointsMax",
+    "type": 22,
+    "offset": 53
+   },
+   {
+    "name": "ucSaveMiscFlags",
+    "type": 22,
+    "offset": 54
+   },
+   {
+    "name": "ucTooFarLimit",
+    "type": 22,
+    "offset": 55
+   },
+   {
+    "name": "ucImportance",
+    "type": 22,
+    "offset": 56
+   },
+   {
+    "name": "ucOptional",
+    "type": 22,
+    "offset": 57
+   },
+   {
+    "name": "a_xCustomFloats",
+    "type": 32,
+    "count": 2,
+    "ref": "MTH_tdxReal",
+    "offset": 60
+   },
+   {
+    "name": "a_lCustomLongs",
+    "type": 19,
+    "count": 2,
+    "offset": 68
+   },
+   {
+    "name": "a_stCustomVectors",
+    "type": 32,
+    "count": 2,
+    "ref": "MTH3D_tdstVector",
+    "offset": 76
+   }
+  ],
+  "end": 92876,
+  "size": 100,
+  "align": 4
+ },
+ {
+  "name": "tdstTransparentSuperObjectForCamera",
+  "offset": 92884,
+  "fields": [
+   {
+    "name": "hSuperObject",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 0
+   },
+   {
+    "name": "lInitialDrawMask",
+    "type": 5,
+    "offset": 4
+   },
+   {
+    "name": "fInitialTransparenceLevel",
+    "type": 11,
+    "offset": 8
+   },
+   {
+    "name": "fCurrentTransparencyLevel",
+    "type": 11,
+    "offset": 12
+   },
+   {
+    "name": "bIncrease",
+    "type": 22,
+    "offset": 16
+   }
+  ],
+  "end": 92956,
+  "size": 20,
+  "align": 4
+ },
+ {
+  "name": "tdst3dData",
+  "offset": 92968,
+  "fields": [
+   {
+    "name": "h_InitialState",
+    "type": 31,
+    "ref": "tdstState",
+    "offset": 0
+   },
+   {
+    "name": "h_CurrentState",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "h_FirstStateOfAction",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "h_InitialObjectsTable",
+    "type": 31,
+    "ref": "tdstObjectsTablesList",
+    "offset": 12
+   },
+   {
+    "name": "h_CurrentObjectsTable",
+    "type": 24,
+    "offset": 16
+   },
+   {
+    "name": "h_Family",
+    "type": 24,
+    "offset": 20
+   },
+   {
+    "name": "stGLIObjectMatrix",
+    "type": 30,
+    "ref": "MAT_tdstTransformation",
+    "offset": 24
+   },
+   {
+    "name": "p_stGLIObjectAbsoluteMatrix",
+    "type": 31,
+    "ref": "MAT_tdstTransformation",
+    "offset": 108
+   },
+   {
+    "name": "xCurrentFrame",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 112
+   },
+   {
+    "name": "ucRepeatAnimation",
+    "type": 22,
+    "offset": 116
+   },
+   {
+    "name": "ucNextEvent",
+    "type": 22,
+    "offset": 117
+   },
+   {
+    "name": "d_ucEventActivation",
+    "type": 24,
+    "offset": 120
+   },
+   {
+    "name": "p_stCurrentHieCouples",
+    "type": 31,
+    "ref": "tdstCouple",
+    "offset": 124
+   },
+   {
+    "name": "wCurrentHieNbCouples",
+    "type": 8,
+    "offset": 128
+   },
+   {
+    "name": "wSizeOfArrayOfElts3d",
+    "type": 8,
+    "offset": 130
+   },
+   {
+    "name": "h_StateInLastFrame",
+    "type": 31,
+    "ref": "tdstState",
+    "offset": 132
+   },
+   {
+    "name": "h_WantedState",
+    "type": 31,
+    "ref": "tdstState",
+    "offset": 136
+   },
+   {
+    "name": "xForcedFrame",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 140
+   },
+   {
+    "name": "ucFlagEndState",
+    "type": 22,
+    "offset": 144
+   },
+   {
+    "name": "ucFlagEndOfAnim",
+    "type": 22,
+    "offset": 145
+   },
+   {
+    "name": "hArrayOfChannels",
+    "type": 33,
+    "count": {
+     "field_offset": 4,
+     "size": 4,
+     "signed": false,
+     "base": "structure"
+    },
+    "ref": "tdstAChannel",
+    "offset": 148
+   },
+   {
+    "name": "ulNumberOfChannels",
+    "type": 9,
+    "offset": 152
+   },
+   {
+    "name": "hFirstActiveChannel",
+    "type": 24,
+    "offset": 156
+   },
+   {
+    "name": "stFrame3d",
+    "type": 30,
+    "ref": "tdstFrame3d",
+    "offset": 160
+   },
+   {
+    "name": "hMorphChannelList",
+    "type": 24,
+    "offset": 196
+   },
+   {
+    "name": "ulStartTime",
+    "type": 9,
+    "offset": 200
+   },
+   {
+    "name": "ulTimeDelay",
+    "type": 9,
+    "offset": 204
+   },
+   {
+    "name": "ulTimePreviousFrame",
+    "type": 9,
+    "offset": 208
+   },
+   {
+    "name": "xLastFrame",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 212
+   },
+   {
+    "name": "bStateJustModified",
+    "type": 22,
+    "offset": 216
+   },
+   {
+    "name": "bSkipCurrentFrame",
+    "type": 22,
+    "offset": 217
+   },
+   {
+    "name": "p_stShadowVisualMaterial",
+    "type": 24,
+    "offset": 220
+   },
+   {
+    "name": "p_stShadowTexture",
+    "type": 24,
+    "offset": 224
+   },
+   {
+    "name": "xShadowScaleX",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 228
+   },
+   {
+    "name": "xShadowScaleY",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 232
+   },
+   {
+    "name": "xShadowQuality",
+    "type": 4,
+    "offset": 236
+   },
+   {
+    "name": "uwNbEngineFrameSinceLastMechEvent",
+    "type": 8,
+    "offset": 238
+   },
+   {
+    "name": "ucFrameRate",
+    "type": 22,
+    "offset": 240
+   },
+   {
+    "name": "ucFlagModifState",
+    "type": 22,
+    "offset": 241
+   },
+   {
+    "name": "lDrawMaskInit",
+    "type": 5,
+    "offset": 244
+   },
+   {
+    "name": "lDrawMask",
+    "type": 5,
+    "offset": 248
+   },
+   {
+    "name": "lLastComputeFrame",
+    "type": 5,
+    "offset": 252
+   },
+   {
+    "name": "stLastEventGlobalPosition",
+    "type": 30,
+    "ref": "MAT_tdstTransformation",
+    "offset": 256
+   },
+   {
+    "name": "bAnimMatrixChanged",
+    "type": 22,
+    "offset": 340
+   },
+   {
+    "name": "ucUserEventFlags",
+    "type": 22,
+    "offset": 341
+   },
+   {
+    "name": "ucBrainComputationFrequency",
+    "type": 22,
+    "offset": 342
+   },
+   {
+    "name": "cBrainCounter",
+    "type": 22,
+    "offset": 343
+   },
+   {
+    "name": "uwBrainMainCounter",
+    "type": 8,
+    "offset": 344
+   },
+   {
+    "name": "ucTransparency",
+    "type": 22,
+    "offset": 346
+   },
+   {
+    "name": "bDiscreetSpeed",
+    "type": 22,
+    "offset": 347
+   },
+   {
+    "name": "stLightDirForDynamicShadow",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 348
+   },
+   {
+    "name": "ucIsShadowClosed",
+    "type": 22,
+    "offset": 360
+   },
+   {
+    "name": "ucShadowRecLevel",
+    "type": 22,
+    "offset": 361
+   },
+   {
+    "name": "ucLightComputationFrequency",
+    "type": 22,
+    "offset": 362
+   },
+   {
+    "name": "cLightCounter",
+    "type": 22,
+    "offset": 363
+   },
+   {
+    "name": "stSHWDeformationVector",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 364
+   },
+   {
+    "name": "xSHWHeight",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 376
+   },
+   {
+    "name": "xDistNoInterpol",
+    "type": 11,
+    "offset": 380
+   },
+   {
+    "name": "xDistNoMorphing",
+    "type": 11,
+    "offset": 384
+   },
+   {
+    "name": "xDistNoDEnv",
+    "type": 11,
+    "offset": 388
+   },
+   {
+    "name": "hForSubAnimInUseArray",
+    "type": 24,
+    "offset": 392
+   },
+   {
+    "name": "h_CurrentCineActor",
+    "type": 31,
+    "ref": "CINE_tdstCineActor",
+    "offset": 396
+   },
+   {
+    "name": "hSkinMaterial",
+    "type": 33,
+    "count": 4,
+    "ref": "GLI_tdstMaterial",
+    "offset": 400
+   },
+   {
+    "name": "NbSkinMaterials",
+    "type": 5,
+    "offset": 416
+   },
+   {
+    "name": "xSkinIndex",
+    "type": 18,
+    "count": 4,
+    "offset": 420
+   }
+  ],
+  "end": 93860,
+  "size": 428,
+  "align": 4
+ },
+ {
+  "name": "RGBAStruct",
+  "offset": 93872,
+  "fields": [
+   {
+    "name": "Color",
+    "type": 5,
+    "offset": 0
+   }
+  ],
+  "end": 93892,
+  "size": 4,
+  "align": 4
+ },
+ {
+  "name": "tduGetSetParam",
+  "offset": 93900,
+  "fields": [
+   {
+    "name": "xValue",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 0
+   },
+   {
+    "name": "lValue",
+    "type": 5,
+    "offset": 4
+   },
+   {
+    "name": "ulValue",
+    "type": 9,
+    "offset": 8
+   },
+   {
+    "name": "wValue",
+    "type": 4,
+    "offset": 12
+   },
+   {
+    "name": "uwValue",
+    "type": 8,
+    "offset": 14
+   },
+   {
+    "name": "cValue",
+    "type": 22,
+    "offset": 16
+   },
+   {
+    "name": "ucValue",
+    "type": 22,
+    "offset": 17
+   },
+   {
+    "name": "bf7Value-bf1Value",
+    "type": 22,
+    "offset": 18
+   },
+   {
+    "name": "ColorValue",
+    "type": 30,
+    "ref": "RGBAStruct",
+    "offset": 20
+   },
+   {
+    "name": "szString",
+    "type": 24,
+    "offset": 24
+   },
+   {
+    "name": "p_stEngObjValue",
+    "type": 24,
+    "offset": 28
+   },
+   {
+    "name": "tdxstHandleToState",
+    "type": 24,
+    "offset": 32
+   },
+   {
+    "name": "hSuperObject",
+    "type": 24,
+    "offset": 36
+   },
+   {
+    "name": "hSOLinks",
+    "type": 24,
+    "offset": 40
+   },
+   {
+    "name": "m_hWayPoint",
+    "type": 24,
+    "offset": 44
+   },
+   {
+    "name": "xMask",
+    "type": 8,
+    "offset": 48
+   },
+   {
+    "name": "hLipsSynchro",
+    "type": 24,
+    "offset": 52
+   },
+   {
+    "name": "hObjectTable",
+    "type": 24,
+    "offset": 56
+   },
+   {
+    "name": "hFamily",
+    "type": 24,
+    "offset": 60
+   },
+   {
+    "name": "pSoundEvent",
+    "type": 24,
+    "offset": 64
+   },
+   {
+    "name": "pComport",
+    "type": 24,
+    "offset": 68
+   },
+   {
+    "name": "hText",
+    "type": 24,
+    "offset": 72
+   },
+   {
+    "name": "hParticleGenerator",
+    "type": 24,
+    "offset": 76
+   },
+   {
+    "name": "hGameMaterial",
+    "type": 24,
+    "offset": 80
+   },
+   {
+    "name": "hVisualMaterial",
+    "type": 24,
+    "offset": 84
+   },
+   {
+    "name": "p_stModel",
+    "type": 24,
+    "offset": 88
+   },
+   {
+    "name": "stVectorValue",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 92
+   },
+   {
+    "name": "p_stLight",
+    "type": 24,
+    "offset": 104
+   },
+   {
+    "name": "hGraph",
+    "type": 24,
+    "offset": 108
+   },
+   {
+    "name": "p_stMacro",
+    "type": 24,
+    "offset": 112
+   },
+   {
+    "name": "p_stCine",
+    "type": 24,
+    "offset": 116
+   }
+  ],
+  "end": 94292,
+  "size": 120,
+  "align": 4
+ },
+ {
+  "name": "tdstActionParam",
+  "offset": 94304,
+  "fields": [
+   {
+    "name": "a_uParam",
+    "type": 32,
+    "count": 8,
+    "ref": "tduGetSetParam",
+    "offset": 0
+   }
+  ],
+  "end": 94332,
+  "size": 960,
+  "align": 4
+ },
+ {
+  "name": "tdstActionTableEntry",
+  "offset": 94344,
+  "fields": [
+   {
+    "name": "stActionParam",
+    "type": 30,
+    "ref": "tdstActionParam",
+    "offset": 0
+   },
+   {
+    "name": "p_stNode",
+    "type": 24,
+    "offset": 960
+   },
+   {
+    "name": "bUsed",
+    "type": 22,
+    "offset": 964
+   },
+   {
+    "name": "ucNumRule",
+    "type": 22,
+    "offset": 965
+   },
+   {
+    "name": "bUseDefaultActionReturn",
+    "type": 22,
+    "offset": 966
+   },
+   {
+    "name": "ucNewActionReturn",
+    "type": 22,
+    "offset": 967
+   }
+  ],
+  "end": 94428,
+  "size": 968,
+  "align": 4
+ },
+ {
+  "name": "tdstAlways",
+  "offset": 94432,
+  "fields": [
+   {
+    "name": "ulMaxNumberOfAlways",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstAlwaysModelList",
+    "offset": 4
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 12
+   },
+   {
+    "name": "d_stAlwaysSuperObject",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 16
+   },
+   {
+    "name": "d_stAlwaysEngineObjectInit",
+    "type": 24,
+    "offset": 20
+   },
+   {
+    "name": "d_hAlwaysGenerator",
+    "type": 31,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 24
+   }
+  ],
+  "end": 94536,
+  "size": 28,
+  "align": 4
+ },
+ {
+  "name": "tdstAlwaysActiveCharacter",
+  "offset": 94540,
+  "fields": [
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "tdstAlwaysActiveCharacter",
+    "offset": 0
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "hAlwActSuperObject",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "bDynamicAlwaysActive",
+    "type": 22,
+    "offset": 16
+   }
+  ],
+  "end": 94612,
+  "size": 20,
+  "align": 4
+ },
+ {
+  "name": "tdstAlwaysModelList",
+  "offset": 94620,
+  "fields": [
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "tdstAlwaysModelList",
+    "offset": 0
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "otObjectModelType",
+    "type": 5,
+    "offset": 12
+   },
+   {
+    "name": "p_stAlwaysObject",
+    "type": 24,
+    "offset": 16
+   }
+  ],
+  "end": 94692,
+  "size": 20,
+  "align": 4
+ },
+ {
+  "name": "tdstAveragePosition",
+  "offset": 94704,
+  "fields": [
+   {
+    "name": "a_CheckedSpeed",
+    "type": 32,
+    "count": 8,
+    "ref": "MTH3D_tdstVector",
+    "offset": 0
+   },
+   {
+    "name": "a_CheckedPos",
+    "type": 32,
+    "count": 8,
+    "ref": "MTH3D_tdstVector",
+    "offset": 96
+   },
+   {
+    "name": "a_CheckedTime",
+    "type": 32,
+    "count": 8,
+    "ref": "MTH_tdxReal",
+    "offset": 192
+   }
+  ],
+  "end": 94772,
+  "size": 224,
+  "align": 4
+ },
+ {
+  "name": "FON_tdxHandleOfText",
+  "offset": 94784,
+  "fields": [
+   {
+    "name": "value",
+    "type": 9,
+    "offset": 0
+   }
+  ],
+  "end": 94804,
+  "size": 4,
+  "align": 4
+ },
+ {
+  "name": "tdstBinarizedDataForMenu",
+  "offset": 94812,
+  "fields": [
+   {
+    "name": "hText",
+    "type": 30,
+    "ref": "FON_tdxHandleOfText",
+    "offset": 0
+   }
+  ],
+  "end": 94836,
+  "size": 4,
+  "align": 4
+ },
+ {
+  "name": "tdstCollideZdxList",
+  "offset": 94840,
+  "fields": [
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "tdstCollideZdxList",
+    "offset": 0
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "hGeoObj",
+    "type": 24,
+    "offset": 12
+   }
+  ],
+  "end": 94900,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "tdstCouple",
+  "offset": 94908,
+  "fields": [
+   {
+    "name": "wChild",
+    "type": 8,
+    "offset": 0
+   },
+   {
+    "name": "wFather",
+    "type": 8,
+    "offset": 2
+   }
+  ],
+  "end": 94940,
+  "size": 4,
+  "align": 2
+ },
+ {
+  "name": "tdstDefCharacter",
+  "offset": 94948,
+  "fields": [
+   {
+    "name": "uwX",
+    "type": 8,
+    "offset": 0
+   },
+   {
+    "name": "uwY",
+    "type": 8,
+    "offset": 2
+   },
+   {
+    "name": "uwH",
+    "type": 8,
+    "offset": 4
+   },
+   {
+    "name": "uwW",
+    "type": 8,
+    "offset": 6
+   },
+   {
+    "name": "uwXBlackBox",
+    "type": 8,
+    "offset": 8
+   },
+   {
+    "name": "wYBaseLine",
+    "type": 4,
+    "offset": 10
+   },
+   {
+    "name": "ucRefToFontBitmap",
+    "type": 22,
+    "offset": 12
+   },
+   {
+    "name": "ucDef",
+    "type": 22,
+    "offset": 13
+   }
+  ],
+  "end": 95052,
+  "size": 14,
+  "align": 2
+ },
+ {
+  "name": "tdstDemoCompressedTransform",
+  "offset": 95064,
+  "fields": [
+   {
+    "name": "uwType",
+    "type": 8,
+    "offset": 0
+   },
+   {
+    "name": "a_sCoef",
+    "type": 18,
+    "count": 20,
+    "offset": 2
+   }
+  ],
+  "end": 95100,
+  "size": 42,
+  "align": 2
+ },
+ {
+  "name": "tdstDemoSOList",
+  "offset": 95112,
+  "fields": [
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "tdstDemoSOList",
+    "offset": 0
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "hCharacterSupObject",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "ucReInit",
+    "type": 22,
+    "offset": 16
+   },
+   {
+    "name": "ucDeltaCounter",
+    "type": 22,
+    "offset": 17
+   },
+   {
+    "name": "_stTrs",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 20
+   },
+   {
+    "name": "stCompressedTransform",
+    "type": 30,
+    "ref": "tdstDemoCompressedTransform",
+    "offset": 32
+   },
+   {
+    "name": "wStateNumber",
+    "type": 4,
+    "offset": 74
+   },
+   {
+    "name": "uwCurrentFrame",
+    "type": 8,
+    "offset": 76
+   },
+   {
+    "name": "ucActivate",
+    "type": 22,
+    "offset": 78
+   },
+   {
+    "name": "ucTransparence",
+    "type": 22,
+    "offset": 79
+   }
+  ],
+  "end": 95276,
+  "size": 80,
+  "align": 4
+ },
+ {
+  "name": "tdstDsgMem",
+  "offset": 95288,
+  "fields": [
+   {
+    "name": "p_p_stDsgVar",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "p_cDsgMemBufferInit",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "p_cDsgMemBuffer",
+    "type": 24,
+    "offset": 8
+   }
+  ],
+  "end": 95332,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "tdstDsgVar",
+  "offset": 95344,
+  "fields": [
+   {
+    "name": "p_cDsgMemDefaultInit",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "p_stDsgVarInfo",
+    "type": 33,
+    "count": {
+     "field_offset": 8,
+     "size": 1,
+     "signed": false,
+     "base": "structure"
+    },
+    "ref": "tdstDsgVarInfo",
+    "offset": 4
+   },
+   {
+    "name": "ulSize",
+    "type": 9,
+    "offset": 8
+   },
+   {
+    "name": "ucNbDsgVar",
+    "type": 22,
+    "offset": 12
+   }
+  ],
+  "end": 95420,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "tdstDsgVarInfo",
+  "offset": 95428,
+  "fields": [
+   {
+    "name": "ulOffsetInDsgMem",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "eDsgVarTypeId",
+    "type": 35,
+    "arg": 35,
+    "offset": 4
+   },
+   {
+    "name": "eSaveType",
+    "type": 8,
+    "offset": 8
+   },
+   {
+    "name": "eInitType",
+    "type": 35,
+    "arg": 5,
+    "offset": 12
+   }
+  ],
+  "end": 95492,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "tdstFamily",
+  "offset": 95500,
+  "fields": [
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "tdstFamily",
+    "offset": 0
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "otObjectFamilyType",
+    "type": 5,
+    "offset": 12
+   },
+   {
+    "name": "hForStateArray",
+    "type": 30,
+    "ref": "struct_LST2_tdstAnchorTotdxHandleToStateDyn",
+    "offset": 16
+   },
+   {
+    "name": "hForSubAnimArray",
+    "type": 30,
+    "ref": "struct_LST2_tdstAnchorTotdxHandleToSubAnimDyn",
+    "offset": 28
+   },
+   {
+    "name": "h_DefaultObjectsTable",
+    "type": 24,
+    "offset": 40
+   },
+   {
+    "name": "listStructAlreadySwapped",
+    "type": 28,
+    "count": 3,
+    "offset": 44
+   },
+   {
+    "name": "hBoundingSphere",
+    "type": 24,
+    "offset": 56
+   },
+   {
+    "name": "ax_stLipsSynchValues",
+    "type": 31,
+    "ref": "tdstLipsSynchValue",
+    "offset": 60
+   },
+   {
+    "name": "ulNumberLipSynchValues",
+    "type": 9,
+    "offset": 64
+   },
+   {
+    "name": "ulLipsChannel",
+    "type": 9,
+    "offset": 68
+   },
+   {
+    "name": "ulNumberOfChannels",
+    "type": 9,
+    "offset": 72
+   },
+   {
+    "name": "ucPriority",
+    "type": 22,
+    "offset": 76
+   },
+   {
+    "name": "ucOptimized",
+    "type": 22,
+    "offset": 77
+   },
+   {
+    "name": "ucStorageBank",
+    "type": 22,
+    "offset": 78
+   },
+   {
+    "name": "ucProperties",
+    "type": 22,
+    "offset": 79
+   }
+  ],
+  "end": 95732,
+  "size": 80,
+  "align": 4
+ },
+ {
+  "name": "tdstFont",
+  "offset": 95744,
+  "fields": [
+   {
+    "name": "TabOfCharacter",
+    "type": 32,
+    "count": 256,
+    "ref": "tdstDefCharacter",
+    "offset": 0
+   },
+   {
+    "name": "TabOfKerningPairsNotNull",
+    "type": 32,
+    "count": 200,
+    "ref": "stKerningPair",
+    "offset": 3584
+   },
+   {
+    "name": "uwNbKerning",
+    "type": 8,
+    "offset": 4784
+   }
+  ],
+  "end": 95804,
+  "size": 4786,
+  "align": 2
+ },
+ {
+  "name": "tdstFrame3d",
+  "offset": 95808,
+  "fields": [
+   {
+    "name": "p_stArrayOfElts3d",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "p_stAngularSpeedMatrix",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "p_stLinearSpeedVector",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "stHierarchy",
+    "type": 30,
+    "ref": "tdstPLA_Hierarchy",
+    "offset": 12
+   },
+   {
+    "name": "stDeformation",
+    "type": 30,
+    "ref": "tdstPLA_Deformation",
+    "offset": 20
+   },
+   {
+    "name": "p_stAnim",
+    "type": 24,
+    "offset": 28
+   },
+   {
+    "name": "uwFrameNumber",
+    "type": 8,
+    "offset": 32
+   },
+   {
+    "name": "ucMatrixUpdated",
+    "type": 22,
+    "offset": 34
+   },
+   {
+    "name": "ucCacheEntry",
+    "type": 22,
+    "offset": 35
+   }
+  ],
+  "end": 95932,
+  "size": 36,
+  "align": 4
+ },
+ {
+  "name": "tdstIntelligence",
+  "offset": 95940,
+  "fields": [
+   {
+    "name": "p_p_stScriptAI",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "p_stCurrentSchedule",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "p_stCurrentComport",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "p_stPrevComport",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "p_stActionTable",
+    "type": 24,
+    "offset": 16
+   },
+   {
+    "name": "ulNoComportInit",
+    "type": 24,
+    "offset": 20
+   }
+  ],
+  "end": 96020,
+  "size": 24,
+  "align": 4
+ },
+ {
+  "name": "tdstLanguage",
+  "offset": 96032,
+  "fields": [
+   {
+    "name": "**d_pTextsArray",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "uwMaxNumberOfTexts",
+    "type": 8,
+    "offset": 4
+   },
+   {
+    "name": "uwNumberOfTexts",
+    "type": 8,
+    "offset": 6
+   }
+  ],
+  "end": 96076,
+  "size": 8,
+  "align": 4
+ },
+ {
+  "name": "tdstLipsSynchValue",
+  "offset": 96088,
+  "fields": [
+   {
+    "name": "cCode",
+    "type": 22,
+    "offset": 0
+   },
+   {
+    "name": "xX",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 4
+   },
+   {
+    "name": "xY",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 8
+   },
+   {
+    "name": "xZ",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 12
+   }
+  ],
+  "end": 96156,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "tdstListOfMacro",
+  "offset": 96168,
+  "fields": [
+   {
+    "name": "p_stMacro",
+    "type": 33,
+    "count": {
+     "field_offset": 4,
+     "size": 1,
+     "signed": false,
+     "base": "structure"
+    },
+    "ref": "tdstMacro",
+    "offset": 0
+   },
+   {
+    "name": "ucNbMacro",
+    "type": 22,
+    "offset": 4
+   }
+  ],
+  "end": 96220,
+  "size": 8,
+  "align": 4
+ },
+ {
+  "name": "tdstMACDPID",
+  "offset": 96232,
+  "fields": [
+   {
+    "name": "m_xData0",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 0
+   },
+   {
+    "name": "m_stData1",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 4
+   },
+   {
+    "name": "m_stData2",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 16
+   },
+   {
+    "name": "m_stData3",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 28
+   },
+   {
+    "name": "m_xData3",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 40
+   },
+   {
+    "name": "m_xData4",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 44
+   },
+   {
+    "name": "m_xData5",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 48
+   },
+   {
+    "name": "m_xAngle",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 52
+   },
+   {
+    "name": "m_stAxis",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 56
+   },
+   {
+    "name": "m_xAngle",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 68
+   },
+   {
+    "name": "m_stAxis",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 72
+   },
+   {
+    "name": "m_cData8",
+    "type": 22,
+    "offset": 84
+   },
+   {
+    "name": "m_uwData9",
+    "type": 8,
+    "offset": 86
+   },
+   {
+    "name": "m_stData10",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 88
+   },
+   {
+    "name": "m_xData11",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 100
+   },
+   {
+    "name": "m_stData12",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 104
+   },
+   {
+    "name": "m_xData13",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 116
+   },
+   {
+    "name": "m_bData14",
+    "type": 22,
+    "offset": 120
+   }
+  ],
+  "end": 96516,
+  "size": 124,
+  "align": 4
+ },
+ {
+  "name": "tdstMacro",
+  "offset": 96524,
+  "fields": [
+   {
+    "name": "p_stInitTree",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "p_stCurrentTree",
+    "type": 24,
+    "offset": 4
+   }
+  ],
+  "end": 96556,
+  "size": 8,
+  "align": 4
+ },
+ {
+  "name": "tdstNodeCamera",
+  "offset": 96564,
+  "fields": [
+   {
+    "name": "p_stSuperObjectCamera",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 0
+   },
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "tdstNodeCamera",
+    "offset": 4
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 12
+   }
+  ],
+  "end": 96628,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "tdstObjectsTableElement",
+  "offset": 96636,
+  "fields": [
+   {
+    "name": "p_stCustomZoom",
+    "type": 31,
+    "ref": "MTH3D_tdstVector",
+    "offset": 0
+   },
+   {
+    "name": "h_Target",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "uwChannelNumber",
+    "type": 9,
+    "offset": 8
+   },
+   {
+    "name": "wTypeOfTarget",
+    "type": 8,
+    "offset": 12
+   },
+   {
+    "name": "ucPhoneme",
+    "type": 22,
+    "offset": 14
+   },
+   {
+    "name": "ucIntensity",
+    "type": 22,
+    "offset": 15
+   },
+   {
+    "name": "ucExpression",
+    "type": 22,
+    "offset": 16
+   }
+  ],
+  "end": 96732,
+  "size": 20,
+  "align": 4
+ },
+ {
+  "name": "tdstObjectsTablesList",
+  "offset": 96736,
+  "fields": [
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "tdstObjectsTablesList",
+    "offset": 0
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "d_stObjectsTable",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "d_stInitObjectsTable",
+    "type": 24,
+    "offset": 16
+   },
+   {
+    "name": "wNumberOfElement",
+    "type": 8,
+    "offset": 20
+   },
+   {
+    "name": "wZDxUsed",
+    "type": 8,
+    "offset": 22
+   }
+  ],
+  "end": 96832,
+  "size": 24,
+  "align": 4
+ },
+ {
+  "name": "tdstObjectType",
+  "offset": 96840,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstObjectTypeElement",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   },
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstObjectTypeElement",
+    "offset": 12
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 16
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 20
+   },
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "tdstObjectTypeElement",
+    "offset": 24
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 28
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 32
+   }
+  ],
+  "end": 96968,
+  "size": 36,
+  "align": 4
+ },
+ {
+  "name": "tdstObjectTypeElement",
+  "offset": 96976,
+  "fields": [
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "tdstObjectTypeElement",
+    "offset": 0
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "szName",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "ucElementPriority",
+    "type": 22,
+    "offset": 16
+   },
+   {
+    "name": "ucPermanentId",
+    "type": 22,
+    "offset": 17
+   }
+  ],
+  "end": 97060,
+  "size": 20,
+  "align": 4
+ },
+ {
+  "name": "tdstPLA_Deformation",
+  "offset": 97068,
+  "fields": [
+   {
+    "name": "ulNbOfDeformationLinks",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "d_stDeformationLinks",
+    "type": 24,
+    "offset": 4
+   }
+  ],
+  "end": 97100,
+  "size": 8,
+  "align": 4
+ },
+ {
+  "name": "tdstPLA_Hierarchy",
+  "offset": 97108,
+  "fields": [
+   {
+    "name": "ulNbOfCouples",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "d_stCouples",
+    "type": 24,
+    "offset": 4
+   }
+  ],
+  "end": 97140,
+  "size": 8,
+  "align": 4
+ },
+ {
+  "name": "tdstProhibit",
+  "offset": 97152,
+  "fields": [
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "tdstProhibit",
+    "offset": 0
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "h_ProhibitedState",
+    "type": 24,
+    "offset": 12
+   }
+  ],
+  "end": 97212,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "tdstScriptAI",
+  "offset": 97220,
+  "fields": [
+   {
+    "name": "p_stComport",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "ulNbComport",
+    "type": 9,
+    "offset": 4
+   },
+   {
+    "name": "ulNoComportInitDefault",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "ucActionTableNbEntry",
+    "type": 22,
+    "offset": 12
+   }
+  ],
+  "end": 97276,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "tdstSightAxisSystem",
+  "offset": 97284,
+  "fields": [
+   {
+    "name": "SightAxis",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 0
+   },
+   {
+    "name": "FirstComplementaryAxis",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 12
+   },
+   {
+    "name": "SecondComplementaryAxis",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 24
+   }
+  ],
+  "end": 97340,
+  "size": 36,
+  "align": 4
+ },
+ {
+  "name": "tdstState",
+  "offset": 97352,
+  "fields": [
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "tdstState",
+    "offset": 0
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "p_stAnim",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "listStructAlreadySwapped",
+    "type": 28,
+    "count": 3,
+    "offset": 16
+   },
+   {
+    "name": "listStructAlreadySwapped",
+    "type": 28,
+    "count": 3,
+    "offset": 28
+   },
+   {
+    "name": "h_NextState",
+    "type": 24,
+    "offset": 40
+   },
+   {
+    "name": "h_LinkedMechanicsIdCard",
+    "type": 24,
+    "offset": 44
+   },
+   {
+    "name": "szLevelList",
+    "type": 24,
+    "offset": 48
+   },
+   {
+    "name": "szAnimationSectionName",
+    "type": 24,
+    "offset": 52
+   },
+   {
+    "name": "ucRepeatAnimation",
+    "type": 22,
+    "offset": 56
+   },
+   {
+    "name": "scSpeedAnim",
+    "type": 22,
+    "offset": 57
+   },
+   {
+    "name": "ucTransitionStatusFlag",
+    "type": 22,
+    "offset": 58
+   },
+   {
+    "name": "ucCustomBits",
+    "type": 22,
+    "offset": 59
+   }
+  ],
+  "end": 97540,
+  "size": 60,
+  "align": 4
+ },
+ {
+  "name": "tdstSubAnim",
+  "offset": 97552,
+  "fields": [
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "tdstSubAnim",
+    "offset": 0
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "p_stSubAnim",
+    "type": 24,
+    "offset": 12
+   }
+  ],
+  "end": 97612,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "tdstSubAnimInUse",
+  "offset": 97620,
+  "fields": [
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "tdstSubAnimInUse",
+    "offset": 0
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "p_stTheSubAnim",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "d_ucEventActivation",
+    "type": 24,
+    "offset": 16
+   },
+   {
+    "name": "ulStartFrame",
+    "type": 9,
+    "offset": 20
+   },
+   {
+    "name": "ulCustombit",
+    "type": 9,
+    "offset": 24
+   },
+   {
+    "name": "ulLoop",
+    "type": 9,
+    "offset": 28
+   },
+   {
+    "name": "xFrameNumber",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 32
+   },
+   {
+    "name": "ucNextEvent",
+    "type": 22,
+    "offset": 36
+   },
+   {
+    "name": "bStop",
+    "type": 22,
+    "offset": 37
+   },
+   {
+    "name": "bMerge",
+    "type": 22,
+    "offset": 38
+   }
+  ],
+  "end": 97780,
+  "size": 40,
+  "align": 4
+ },
+ {
+  "name": "tdstSuperObjectLinks",
+  "offset": 97792,
+  "fields": [
+   {
+    "name": "h_SPORef",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "POS_SPO_Init",
+    "type": 30,
+    "ref": "MAT_tdstTransformation",
+    "offset": 4
+   },
+   {
+    "name": "ulNbLinkedObjects",
+    "type": 9,
+    "offset": 88
+   },
+   {
+    "name": "ulNbLinksAllocated",
+    "type": 9,
+    "offset": 92
+   },
+   {
+    "name": "LinkedObj",
+    "type": 24,
+    "offset": 96
+   },
+   {
+    "name": "eTypeOfLinkedObj",
+    "type": 24,
+    "offset": 100
+   },
+   {
+    "name": "POS_InitOfLinkedObj",
+    "type": 24,
+    "offset": 104
+   },
+   {
+    "name": "ePersistenceOfLinkedObj",
+    "type": 24,
+    "offset": 108
+   }
+  ],
+  "end": 97900,
+  "size": 112,
+  "align": 4
+ },
+ {
+  "name": "tdstTransition",
+  "offset": 97904,
+  "fields": [
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "tdstTransition",
+    "offset": 0
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "h_TargetState",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "h_StateToGo",
+    "type": 24,
+    "offset": 16
+   },
+   {
+    "name": "ucLinkingType",
+    "type": 22,
+    "offset": 20
+   }
+  ],
+  "end": 97988,
+  "size": 24,
+  "align": 4
+ },
+ {
+  "name": "tdstViewportManagement",
+  "offset": 98000,
+  "fields": [
+   {
+    "name": "hCamera",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "hTempCamera",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "p_stCamera",
+    "type": 31,
+    "ref": "GLI_tdstCamera",
+    "offset": 8
+   },
+   {
+    "name": "bValid",
+    "type": 22,
+    "offset": 12
+   }
+  ],
+  "end": 98060,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "tdstZdxIndexList",
+  "offset": 98064,
+  "fields": [
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "tdstZdxIndexList",
+    "offset": 0
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "uwZdxIndex",
+    "type": 8,
+    "offset": 12
+   }
+  ],
+  "end": 98124,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "tdstZoneSetEncapsulation",
+  "offset": 98132,
+  "fields": [
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "tdstZoneSetEncapsulation",
+    "offset": 0
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "p_stZoneSetList",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "uwIndex",
+    "type": 8,
+    "offset": 16
+   }
+  ],
+  "end": 98204,
+  "size": 20,
+  "align": 4
+ },
+ {
+  "name": "VID_tdstGeneral",
+  "offset": 98216,
+  "fields": [
+   {
+    "name": "ulTrueNumberOfVideos",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "ulNumberOfVideos",
+    "type": 9,
+    "offset": 4
+   },
+   {
+    "name": "ulNumberOfLanguages",
+    "type": 9,
+    "offset": 8
+   },
+   {
+    "name": "p_stVideos",
+    "type": 33,
+    "count": {
+     "field_offset": -8,
+     "size": 4,
+     "signed": false,
+     "base": "structure"
+    },
+    "ref": "VID_tdstVideoDescription",
+    "offset": 12
+   },
+   {
+    "name": "a_stVideoLanguages",
+    "type": 33,
+    "count": {
+     "field_offset": -8,
+     "size": 4,
+     "signed": false,
+     "base": "structure"
+    },
+    "ref": "VID_tdstVideoLanguageDescription",
+    "offset": 16
+   },
+   {
+    "name": "stNextVideoToPlay",
+    "type": 30,
+    "ref": "VID_tdstNextVideoToPlay",
+    "offset": 20
+   }
+  ],
+  "end": 98340,
+  "size": 24,
+  "align": 4
+ },
+ {
+  "name": "VID_tdstNextVideoToPlay",
+  "offset": 98344,
+  "fields": [
+   {
+    "name": "ucVideoNumber",
+    "type": 22,
+    "offset": 0
+   },
+   {
+    "name": "bCanBeInterrupt",
+    "type": 22,
+    "offset": 1
+   },
+   {
+    "name": "bLoop",
+    "type": 22,
+    "offset": 2
+   },
+   {
+    "name": "bPlayAfterLevel",
+    "type": 22,
+    "offset": 3
+   }
+  ],
+  "end": 98400,
+  "size": 4,
+  "align": 1
+ },
+ {
+  "name": "VID_tdstVideoDescription",
+  "offset": 98408,
+  "fields": [
+   {
+    "name": "p_szVideoName",
+    "type": 24,
+    "offset": 0
+   },
+   {
+    "name": "p_szVideoFileName",
+    "type": 24,
+    "offset": 4
+   }
+  ],
+  "end": 98440,
+  "size": 8,
+  "align": 4
+ },
+ {
+  "name": "VID_tdstVideoLanguageDescription",
+  "offset": 98448,
+  "fields": [
+   {
+    "name": "szAudioFileNameSuffix",
+    "type": 24,
+    "offset": 0
+   }
+  ],
+  "end": 98468,
+  "size": 4,
+  "align": 4
+ },
+ {
+  "name": "WP_tdstGraph",
+  "offset": 98476,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "WP_tdstGraphNode",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 98524,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "WP_tdstGraphNode",
+  "offset": 98532,
+  "fields": [
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "WP_tdstGraphNode",
+    "offset": 0
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "m_hWayPoint",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "m_lTypeOfWP",
+    "type": 5,
+    "offset": 16
+   },
+   {
+    "name": "m_lTypeOfWPInit",
+    "type": 5,
+    "offset": 20
+   },
+   {
+    "name": "m_hListOfArc",
+    "type": 24,
+    "offset": 24
+   }
+  ],
+  "end": 98628,
+  "size": 28,
+  "align": 4
+ },
+ {
+  "name": "WP_tdstListOfArc",
+  "offset": 98636,
+  "fields": [
+   {
+    "name": "hFirstElement",
+    "type": 31,
+    "ref": "WP_tdstWayArc",
+    "offset": 0
+   },
+   {
+    "name": "hLastElement",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "lNumberOfElements",
+    "type": 5,
+    "offset": 8
+   }
+  ],
+  "end": 98684,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "WP_tdstWayArc",
+  "offset": 98688,
+  "fields": [
+   {
+    "name": "hNextBrother",
+    "type": 31,
+    "ref": "WP_tdstWayArc",
+    "offset": 0
+   },
+   {
+    "name": "hPrevBrother",
+    "type": 24,
+    "offset": 4
+   },
+   {
+    "name": "hFather",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "m_hNode",
+    "type": 24,
+    "offset": 12
+   },
+   {
+    "name": "m_ulCapability",
+    "type": 9,
+    "offset": 16
+   },
+   {
+    "name": "m_ulCapabilityInit",
+    "type": 9,
+    "offset": 20
+   },
+   {
+    "name": "m_lWeight",
+    "type": 5,
+    "offset": 24
+   },
+   {
+    "name": "m_lWeightInit",
+    "type": 5,
+    "offset": 28
+   }
+  ],
+  "end": 98796,
+  "size": 32,
+  "align": 4
+ },
+ {
+  "name": "WP_tdstWayPoint",
+  "offset": 98804,
+  "fields": [
+   {
+    "name": "m_stVertex",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 0
+   },
+   {
+    "name": "m_xRadius",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 12
+   },
+   {
+    "name": "m_hSuperObject",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 16
+   }
+  ],
+  "end": 98860,
+  "size": 20,
+  "align": 4
+ },
+ {
+  "name": "tdstPtrRef",
+  "offset": 98864,
+  "fields": [
+   {
+    "name": "u32AreaId",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "u32Offset",
+    "type": 9,
+    "offset": 4
+   }
+  ],
+  "end": 98896,
+  "size": 8,
+  "align": 4
+ },
+ {
+  "name": "PtrTable",
+  "offset": 98904,
+  "fields": [
+   {
+    "name": "u32NbPointers",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": null,
+    "type": 32,
+    "count": {
+     "field_offset": -4,
+     "size": 4,
+     "signed": false,
+     "base": "structure"
+    },
+    "ref": "tdstPtrRef",
+    "offset": 4
+   }
+  ],
+  "end": 98948,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "RollOffParam",
+  "offset": 98952,
+  "fields": [
+   {
+    "name": "rDistSatur",
+    "type": 5,
+    "offset": 0
+   },
+   {
+    "name": "rDistBackGround",
+    "type": 5,
+    "offset": 4
+   },
+   {
+    "name": "ucBackgroundVol",
+    "type": 22,
+    "offset": 8
+   }
+  ],
+  "end": 98996,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "tdxQuater4",
+  "offset": 99004,
+  "fields": [
+   {
+    "name": "value",
+    "type": 19,
+    "count": 4,
+    "offset": 0
+   }
+  ],
+  "end": 99028,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "tdstFixInfo",
+  "offset": 99036,
+  "fields": [
+   {
+    "name": "ulNbObject",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "a20_stObjects",
+    "type": 34,
+    "count": 20,
+    "arg": 536969992,
+    "offset": 4
+   }
+  ],
+  "end": 99076,
+  "size": 84,
+  "align": 4
+ },
+ {
+  "name": "tdstEngineObject",
+  "offset": 99080,
+  "fields": [
+   {
+    "name": "h_3dData",
+    "type": 31,
+    "ref": "tdst3dData",
+    "offset": 0
+   },
+   {
+    "name": "h_StandardGame",
+    "type": 31,
+    "ref": "struct_tdstStandardGame_",
+    "offset": 4
+   },
+   {
+    "name": "h_Dynam",
+    "type": 24,
+    "offset": 8
+   },
+   {
+    "name": "h_Brain",
+    "type": 31,
+    "ref": "struct_tdstBrain_",
+    "offset": 12
+   },
+   {
+    "name": "h_Cineinfo",
+    "type": 31,
+    "ref": "struct_tdstCineinfo_",
+    "offset": 16
+   },
+   {
+    "name": "h_CollSet",
+    "type": 31,
+    "ref": "tdstCollSet",
+    "offset": 20
+   },
+   {
+    "name": "h_MSWay",
+    "type": 31,
+    "ref": "struct_tdstMSWay_",
+    "offset": 24
+   },
+   {
+    "name": "h_MSLight",
+    "type": 31,
+    "ref": "struct_tdstMSLight_",
+    "offset": 28
+   },
+   {
+    "name": "h_SectInfo",
+    "type": 31,
+    "ref": "struct_tdstSectInfo_",
+    "offset": 32
+   },
+   {
+    "name": "h_Micro",
+    "type": 31,
+    "ref": "struct_tdstMicro_",
+    "offset": 36
+   },
+   {
+    "name": "h_MSSound",
+    "type": 31,
+    "ref": "struct_tdstMSSound_",
+    "offset": 40
+   }
+  ],
+  "end": 99260,
+  "size": 44,
+  "align": 4
+ },
+ {
+  "name": "tdstCollSet",
+  "offset": 99268,
+  "fields": [
+   {
+    "name": "hZddList",
+    "type": 31,
+    "ref": "tdstZdxList",
+    "offset": 0
+   },
+   {
+    "name": "hZdeList",
+    "type": 31,
+    "ref": "tdstZdxList",
+    "offset": 4
+   },
+   {
+    "name": "hZdmList",
+    "type": 31,
+    "ref": "tdstZdxList",
+    "offset": 8
+   },
+   {
+    "name": "hZdrList",
+    "type": 31,
+    "ref": "tdstZdxList",
+    "offset": 12
+   },
+   {
+    "name": "hZddActivationList",
+    "type": 31,
+    "ref": "tdstCsaList",
+    "offset": 16
+   },
+   {
+    "name": "hZdeActivationList",
+    "type": 31,
+    "ref": "tdstCsaList",
+    "offset": 20
+   },
+   {
+    "name": "hZdmActivationList",
+    "type": 31,
+    "ref": "tdstCsaList",
+    "offset": 24
+   },
+   {
+    "name": "hZdrActivationList",
+    "type": 31,
+    "ref": "tdstCsaList",
+    "offset": 28
+   },
+   {
+    "name": "hZddCurrentActivation",
+    "type": 24,
+    "offset": 32
+   },
+   {
+    "name": "hZdeCurrentActivation",
+    "type": 24,
+    "offset": 36
+   },
+   {
+    "name": "hZdrCurrentActivation",
+    "type": 24,
+    "offset": 40
+   },
+   {
+    "name": "hZdmCurrentActivation",
+    "type": 24,
+    "offset": 44
+   },
+   {
+    "name": "ulFBZddPriviligedZones",
+    "type": 9,
+    "offset": 48
+   },
+   {
+    "name": "ulFBZdePriviligedZones",
+    "type": 9,
+    "offset": 52
+   },
+   {
+    "name": "ulFBZdmPriviligedZones",
+    "type": 9,
+    "offset": 56
+   },
+   {
+    "name": "ulFBZdrPriviligedZones",
+    "type": 9,
+    "offset": 60
+   },
+   {
+    "name": "ucCollComputeFrequency",
+    "type": 22,
+    "offset": 64
+   },
+   {
+    "name": "ucCharacterPriority",
+    "type": 22,
+    "offset": 65
+   },
+   {
+    "name": "ucCollisionFlag",
+    "type": 22,
+    "offset": 66
+   },
+   {
+    "name": "a_stColliderActors",
+    "type": 32,
+    "count": 2,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 68
+   },
+   {
+    "name": "a_stColliderVectors",
+    "type": 32,
+    "count": 2,
+    "ref": "MTH3D_tdstVector",
+    "offset": 76
+   },
+   {
+    "name": "a_xColliderReals",
+    "type": 32,
+    "count": 2,
+    "ref": "MTH_tdxReal",
+    "offset": 100
+   },
+   {
+    "name": "ucColliderType",
+    "type": 22,
+    "offset": 108
+   },
+   {
+    "name": "ucColliderPriority",
+    "type": 22,
+    "offset": 109
+   },
+   {
+    "name": "a2_ucUnused",
+    "type": 17,
+    "count": 2,
+    "offset": 110
+   }
+  ],
+  "end": 99636,
+  "size": 112,
+  "align": 4
+ },
+ {
+  "name": "tdstZdxList",
+  "offset": 99648,
+  "fields": [
+   {
+    "name": "hGeoZdxList",
+    "type": 30,
+    "ref": "struct_LST2_tdstAnchorToZDX_tdxHandleToGeoZdxListDyn",
+    "offset": 0
+   },
+   {
+    "name": "uwNumberOfZdx",
+    "type": 8,
+    "offset": 12
+   }
+  ],
+  "end": 99684,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "tdstCsaList",
+  "offset": 99692,
+  "fields": [
+   {
+    "name": "hZoneSetEncapsulationList",
+    "type": 30,
+    "ref": "struct_LST2_tdstAnchorToZDX_tdxHandleToZoneSetEncapsulationDyn",
+    "offset": 0
+   }
+  ],
+  "end": 99716,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "tdstZoneSetList",
+  "offset": 99724,
+  "fields": [
+   {
+    "name": "hZdxIndexList",
+    "type": 30,
+    "ref": "struct_LST2_tdstAnchorToZDX_tdxHandleToZdxIndexListDyn",
+    "offset": 0
+   }
+  ],
+  "end": 99748,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "DNM_stDynamics",
+  "offset": 99752,
+  "fields": [
+   {
+    "name": "m_tdstDynamicsBaseBlock",
+    "type": 30,
+    "ref": "DNM_tdstDynamicsBaseBlock",
+    "offset": 0
+   },
+   {
+    "name": "m_tdstDynamicsAdvancedBlock",
+    "type": 30,
+    "ref": "DNM_tdstDynamicsAdvancedBlock",
+    "offset": 332
+   },
+   {
+    "name": "m_tdstDynamicsComplexBlock",
+    "type": 30,
+    "ref": "DNM_tdstDynamicsComplexBlock",
+    "offset": 468
+   }
+  ],
+  "end": 99808,
+  "size": 808,
+  "align": 4
+ },
+ {
+  "name": "tdstAChannel",
+  "offset": 99816,
+  "fields": [
+   {
+    "name": "hSupObject",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 0
+   },
+   {
+    "name": "hZoomSupObject",
+    "type": 30,
+    "ref": "HIE_tdxHandleToSuperObject",
+    "offset": 4
+   },
+   {
+    "name": "p_stNextActiveChannel",
+    "type": 31,
+    "ref": "tdstAChannel",
+    "offset": 8
+   },
+   {
+    "name": "p_stFatherChannel",
+    "type": 31,
+    "ref": "tdstAChannel",
+    "offset": 12
+   },
+   {
+    "name": "ax_InterpolatedPositions",
+    "type": 32,
+    "count": 2,
+    "ref": "tdstInterpolatedPosition",
+    "offset": 16
+   },
+   {
+    "name": "ucNbInterpolatedPositions",
+    "type": 22,
+    "offset": 136
+   },
+   {
+    "name": "bControlledChannel",
+    "type": 30,
+    "ref": "ACP_tdxBool",
+    "offset": 137
+   },
+   {
+    "name": "bLipsChannel",
+    "type": 30,
+    "ref": "ACP_tdxBool",
+    "offset": 138
+   },
+   {
+    "name": "bActiveChannel",
+    "type": 30,
+    "ref": "ACP_tdxBool",
+    "offset": 139
+   }
+  ],
+  "end": 99968,
+  "size": 140,
+  "align": 4
+ },
+ {
+  "name": "tdstInterpolatedPosition",
+  "offset": 99976,
+  "fields": [
+   {
+    "name": "stRot",
+    "type": 30,
+    "ref": "tdxQuater4",
+    "offset": 0
+   },
+   {
+    "name": "stRotSca",
+    "type": 30,
+    "ref": "tdxQuater4",
+    "offset": 16
+   },
+   {
+    "name": "stPos",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 32
+   },
+   {
+    "name": "stVecSca",
+    "type": 30,
+    "ref": "MTH3D_tdstVector",
+    "offset": 44
+   },
+   {
+    "name": "xPercent",
+    "type": 30,
+    "ref": "MTH_tdxReal",
+    "offset": 56
+   }
+  ],
+  "end": 100064,
+  "size": 60,
+  "align": 4
+ },
+ {
+  "name": "FIL_tdstGFFileHeader_",
+  "offset": 100072,
+  "fields": [
+   {
+    "name": "ulFormat",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "ulWidth",
+    "type": 9,
+    "offset": 4
+   },
+   {
+    "name": "ulHeight",
+    "type": 9,
+    "offset": 8
+   },
+   {
+    "name": "ucNumberOfBits",
+    "type": 22,
+    "offset": 12
+   },
+   {
+    "name": "ucNumberOfLod",
+    "type": 22,
+    "offset": 13
+   },
+   {
+    "name": "ucRLECode",
+    "type": 22,
+    "offset": 14
+   }
+  ],
+  "end": 100152,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "FIL_tdstGF",
+  "offset": 100160,
+  "fields": [
+   {
+    "name": "stFileHeader",
+    "type": 30,
+    "ref": "FIL_tdstGFFileHeader_",
+    "offset": 0
+   },
+   {
+    "name": "p_ucBitMap",
+    "type": 24,
+    "offset": 16
+   }
+  ],
+  "end": 100196,
+  "size": 20,
+  "align": 4
+ },
+ {
+  "name": "ACP_tdxHandleOfObject",
+  "offset": 100204,
+  "fields": [
+   {
+    "name": "deref",
+    "type": 31,
+    "ref": "GEO_tdstGeometricObject",
+    "offset": 0
+   }
+  ],
+  "end": 100228,
+  "size": 4,
+  "align": 4
+ },
+ {
+  "name": "ACP_tdxHandleOfMaterial",
+  "offset": 100232,
+  "fields": [
+   {
+    "name": "deref",
+    "type": 31,
+    "ref": "GLI_tdstMaterial",
+    "offset": 0
+   }
+  ],
+  "end": 100256,
+  "size": 4,
+  "align": 4
+ },
+ {
+  "name": "FIL_tdstBmpFileHeader",
+  "offset": 100260,
+  "fields": [
+   {
+    "name": null,
+    "type": 42,
+    "count": 0,
+    "offset": 0
+   },
+   {
+    "name": "uwType",
+    "type": 8,
+    "offset": 0
+   },
+   {
+    "name": "ulSize",
+    "type": 9,
+    "offset": 4
+   },
+   {
+    "name": "ulReserved",
+    "type": 9,
+    "offset": 8
+   },
+   {
+    "name": "ulOffsetBits",
+    "type": 9,
+    "offset": 12
+   }
+  ],
+  "end": 100324,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "FIL_tdstBmpInfoHeader",
+  "offset": 100336,
+  "fields": [
+   {
+    "name": null,
+    "type": 42,
+    "count": 0,
+    "offset": 0
+   },
+   {
+    "name": "ulSize",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "ulWidth",
+    "type": 9,
+    "offset": 4
+   },
+   {
+    "name": "ulHeight",
+    "type": 9,
+    "offset": 8
+   },
+   {
+    "name": "uwPlanes",
+    "type": 8,
+    "offset": 12
+   },
+   {
+    "name": "uwBitCount",
+    "type": 8,
+    "offset": 14
+   },
+   {
+    "name": "ulCompression",
+    "type": 9,
+    "offset": 16
+   },
+   {
+    "name": "ulSizeImage",
+    "type": 9,
+    "offset": 20
+   },
+   {
+    "name": "ulXPelsPerMeter",
+    "type": 9,
+    "offset": 24
+   },
+   {
+    "name": "ulYPelsPerMeter",
+    "type": 9,
+    "offset": 28
+   },
+   {
+    "name": "ulColorsUsed",
+    "type": 9,
+    "offset": 32
+   },
+   {
+    "name": "ulColorsImportant",
+    "type": 9,
+    "offset": 36
+   }
+  ],
+  "end": 100484,
+  "size": 40,
+  "align": 4
+ },
+ {
+  "name": "FIL_tdstTgaFileHeader",
+  "offset": 100492,
+  "fields": [
+   {
+    "name": null,
+    "type": 42,
+    "count": 0,
+    "offset": 0
+   },
+   {
+    "name": "ucNumberOfCharInIdentField",
+    "type": 22,
+    "offset": 0
+   },
+   {
+    "name": "ucColorMapType",
+    "type": 22,
+    "offset": 1
+   },
+   {
+    "name": "ucImageTypeCode",
+    "type": 22,
+    "offset": 2
+   },
+   {
+    "name": "uwOrigin",
+    "type": 8,
+    "offset": 4
+   },
+   {
+    "name": "uwLength",
+    "type": 8,
+    "offset": 6
+   },
+   {
+    "name": "ucEntrySize",
+    "type": 22,
+    "offset": 8
+   },
+   {
+    "name": "uwXOrigin",
+    "type": 8,
+    "offset": 10
+   },
+   {
+    "name": "uwYOrigin",
+    "type": 8,
+    "offset": 12
+   },
+   {
+    "name": "uwWidth",
+    "type": 8,
+    "offset": 14
+   },
+   {
+    "name": "uwHeight",
+    "type": 8,
+    "offset": 16
+   },
+   {
+    "name": "ucPixelSize",
+    "type": 22,
+    "offset": 18
+   },
+   {
+    "name": "ucDescriptorByte",
+    "type": 22,
+    "offset": 19
+   }
+  ],
+  "end": 100652,
+  "size": 20,
+  "align": 2
+ },
+ {
+  "name": "tdstEnvironmentValue",
+  "offset": 100660,
+  "fields": [
+   {
+    "name": "ulNbCage",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "ulScore",
+    "type": 9,
+    "offset": 4
+   }
+  ],
+  "end": 100692,
+  "size": 8,
+  "align": 4
+ },
+ {
+  "name": "SAV2_MenuOptionHeader",
+  "offset": 100700,
+  "fields": [
+   {
+    "name": "fCenteringX",
+    "type": 11,
+    "offset": 0
+   },
+   {
+    "name": "fCenteringY",
+    "type": 11,
+    "offset": 4
+   },
+   {
+    "name": "bWideScreen",
+    "type": 22,
+    "offset": 8
+   },
+   {
+    "name": "bVibration",
+    "type": 22,
+    "offset": 9
+   },
+   {
+    "name": "bInversionHor",
+    "type": 22,
+    "offset": 10
+   },
+   {
+    "name": "bInversionVert",
+    "type": 22,
+    "offset": 11
+   },
+   {
+    "name": "aswRedefinedKey",
+    "type": 18,
+    "count": 13,
+    "offset": 12
+   },
+   {
+    "name": "aswRedefinedPad",
+    "type": 18,
+    "count": 13,
+    "offset": 38
+   }
+  ],
+  "end": 100812,
+  "size": 64,
+  "align": 4
+ },
+ {
+  "name": "SAV2_tdstHeader",
+  "offset": 100824,
+  "fields": [
+   {
+    "name": "aEnvValue",
+    "type": 32,
+    "count": 10,
+    "ref": "tdstEnvironmentValue",
+    "offset": 0
+   },
+   {
+    "name": "aForKeyAlgo",
+    "type": 19,
+    "count": 4,
+    "offset": 80
+   },
+   {
+    "name": "EndOfGameIsDone",
+    "type": 5,
+    "offset": 96
+   },
+   {
+    "name": "MaxIndCurrentEnv",
+    "type": 5,
+    "offset": 100
+   },
+   {
+    "name": "stMenuOptions",
+    "type": 30,
+    "ref": "SAV2_MenuOptionHeader",
+    "offset": 104
+   },
+   {
+    "name": "ulWarnedUserAboutAutoSave",
+    "type": 9,
+    "offset": 168
+   },
+   {
+    "name": "RevisitMode",
+    "type": 5,
+    "offset": 172
+   },
+   {
+    "name": "RevisitEnvScore",
+    "type": 5,
+    "offset": 176
+   },
+   {
+    "name": "RevisitGlobalScore",
+    "type": 5,
+    "offset": 180
+   },
+   {
+    "name": "RevisitEnvironment",
+    "type": 5,
+    "offset": 184
+   },
+   {
+    "name": "RevisitOriginEnvironment",
+    "type": 5,
+    "offset": 188
+   },
+   {
+    "name": "szLevelName",
+    "type": 26,
+    "count": 20,
+    "offset": 192
+   },
+   {
+    "name": "szLevelNameAfterRevisit",
+    "type": 26,
+    "count": 20,
+    "offset": 212
+   }
+  ],
+  "end": 101012,
+  "size": 232,
+  "align": 4
+ },
+ {
+  "name": "tdstGameOptions",
+  "offset": 101024,
+  "fields": [
+   {
+    "name": "ulDetails",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "ulScreenSize",
+    "type": 9,
+    "offset": 4
+   },
+   {
+    "name": "ulPal60",
+    "type": 9,
+    "offset": 8
+   },
+   {
+    "name": "ulScreenSizeLoad",
+    "type": 9,
+    "offset": 12
+   },
+   {
+    "name": "s32VolumeSound",
+    "type": 5,
+    "offset": 16
+   },
+   {
+    "name": "s32VolumeVoice",
+    "type": 5,
+    "offset": 20
+   },
+   {
+    "name": "s32VolumeMusic",
+    "type": 5,
+    "offset": 24
+   },
+   {
+    "name": "s32VolumeAmbiance",
+    "type": 5,
+    "offset": 28
+   },
+   {
+    "name": "s32VolumeMenu",
+    "type": 5,
+    "offset": 32
+   }
+  ],
+  "end": 101140,
+  "size": 36,
+  "align": 4
+ },
+ {
+  "name": "tdstChunkHeader",
+  "offset": 101148,
+  "fields": [
+   {
+    "name": "m_Id",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "m_Size",
+    "type": 9,
+    "offset": 4
+   }
+  ],
+  "end": 101180,
+  "size": 8,
+  "align": 4
+ },
+ {
+  "name": "tdstRIFFHeader",
+  "offset": 101192,
+  "fields": [
+   {
+    "name": "m_ChunkHdr",
+    "type": 30,
+    "ref": "tdstChunkHeader",
+    "offset": 0
+   },
+   {
+    "name": "m_FormatType",
+    "type": 9,
+    "offset": 8
+   }
+  ],
+  "end": 101228,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "tdstCueChunk",
+  "offset": 101240,
+  "fields": [
+   {
+    "name": "m_uiChunkID",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "m_uiPosition",
+    "type": 9,
+    "offset": 4
+   },
+   {
+    "name": "m_fccChunk",
+    "type": 26,
+    "count": 4,
+    "offset": 8
+   },
+   {
+    "name": "m_uiChunkStart",
+    "type": 9,
+    "offset": 12
+   },
+   {
+    "name": "m_uiBlockStart",
+    "type": 9,
+    "offset": 16
+   },
+   {
+    "name": "m_uiSampleOffset",
+    "type": 9,
+    "offset": 20
+   }
+  ],
+  "end": 101324,
+  "size": 24,
+  "align": 4
+ },
+ {
+  "name": "tdstRegionChunk",
+  "offset": 101336,
+  "fields": [
+   {
+    "name": "m_uiChunkID",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "m_uiSampleLength",
+    "type": 9,
+    "offset": 4
+   },
+   {
+    "name": "m_uiPurpose",
+    "type": 9,
+    "offset": 8
+   },
+   {
+    "name": "m_uiCountry",
+    "type": 8,
+    "offset": 12
+   },
+   {
+    "name": "m_uiLanguage",
+    "type": 8,
+    "offset": 14
+   },
+   {
+    "name": "m_uiDialect",
+    "type": 8,
+    "offset": 16
+   },
+   {
+    "name": "m_uiCodePage",
+    "type": 8,
+    "offset": 18
+   }
+  ],
+  "end": 101428,
+  "size": 20,
+  "align": 4
+ },
+ {
+  "name": "WAVEFORMAT",
+  "offset": 101436,
+  "fields": [
+   {
+    "name": "wFormatTag",
+    "type": 8,
+    "offset": 0
+   },
+   {
+    "name": "nChannels",
+    "type": 8,
+    "offset": 2
+   },
+   {
+    "name": "nSamplesPerSec",
+    "type": 9,
+    "offset": 4
+   },
+   {
+    "name": "nAvgBytesPerSec",
+    "type": 9,
+    "offset": 8
+   },
+   {
+    "name": "nBlockAlign",
+    "type": 8,
+    "offset": 12
+   },
+   {
+    "name": "nBitsPerSample",
+    "type": 8,
+    "offset": 14
+   }
+  ],
+  "end": 101516,
+  "size": 16,
+  "align": 4
+ },
+ {
+  "name": "MainHeaderChunk",
+  "offset": 101524,
+  "fields": [
+   {
+    "name": "usVersion",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "Nb_Samples",
+    "type": 9,
+    "offset": 4
+   },
+   {
+    "name": "ulAttackNbChunk",
+    "type": 9,
+    "offset": 8
+   },
+   {
+    "name": "usDimAttackLastChunk",
+    "type": 9,
+    "offset": 12
+   },
+   {
+    "name": "usDimSubChunk",
+    "type": 9,
+    "offset": 16
+   },
+   {
+    "name": "ulFreqSubHeader",
+    "type": 9,
+    "offset": 20
+   },
+   {
+    "name": "SamplingFreq",
+    "type": 9,
+    "offset": 24
+   },
+   {
+    "name": "StereoMode",
+    "type": 9,
+    "offset": 28
+   },
+   {
+    "name": "bLoop",
+    "type": 9,
+    "offset": 32
+   },
+   {
+    "name": "Bps",
+    "type": 9,
+    "offset": 36
+   },
+   {
+    "name": "type_codeur",
+    "type": 9,
+    "offset": 40
+   },
+   {
+    "name": "NbChannels",
+    "type": 9,
+    "offset": 44
+   }
+  ],
+  "end": 101676,
+  "size": 48,
+  "align": 4
+ },
+ {
+  "name": "tdstAviHeader",
+  "offset": 101688,
+  "fields": [
+   {
+    "name": "ucRIFFMark",
+    "type": 26,
+    "count": 4,
+    "offset": 0
+   },
+   {
+    "name": "lLength",
+    "type": 9,
+    "offset": 4
+   },
+   {
+    "name": "ucAVIMark",
+    "type": 26,
+    "count": 4,
+    "offset": 8
+   }
+  ],
+  "end": 101740,
+  "size": 12,
+  "align": 4
+ },
+ {
+  "name": "tdstChunkHeader2",
+  "offset": 101748,
+  "fields": [
+   {
+    "name": "m_Id",
+    "type": 9,
+    "offset": 0
+   },
+   {
+    "name": "m_Size",
+    "type": 9,
+    "offset": 4
+   }
+  ],
+  "end": 101780,
+  "size": 8,
+  "align": 4
+ }
+]

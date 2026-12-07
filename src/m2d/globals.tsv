@@ -1,0 +1,3 @@
+M2D_g_bInRevisitMode	0x2572b8	4	ubiS32 : non nul en mode revisite (supposé) ; sinon M2D_fn_ulGetRevisitEnvironmentNumber renvoie 0
+M2D_g_ulRevisitEnvironmentNumber	0x2572a4	4	ubiU32 : numéro de l environnement de revisite
+M2D_g_bForbidExitFromMenu	0x257294	4	ubiU32 : sortie du menu interdite (mis à 1 par M2D_fn_vForbidExitFromMenu)

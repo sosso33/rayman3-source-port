@@ -1,0 +1,10 @@
+# Globales du module IPT (même format que src/platform/r3_globals.tsv)
+IPT_g_stInput	0x2770b0	0x16d8	IPT_tdstInput : structure des entrées (19 emplacements de périphériques, actions)
+IPT_g_bIsEnabled	0x10d48	1	ubiU8 : lecture des entrées autorisée
+IPT_g_p_stCurrentKeyWord	0x1eedc0	4	IPT_tdstKeyWordElement * : mot-clé en cours d'évaluation
+IPT_g_a_ulJoyButtonMask	0x132a8	128	ubiU32[32] : masque de chaque bouton de manette
+IPT_g_d_stKeyNames	0x278b8c	4	IPT_tdstKeyName * : noms des touches (table terminée par 0xFFFF)
+IPT_g_a_stKeysToTest	0x12cc0	0x338	IPT_tdstKeyToTest[] : touches testées par IPT_fn_bAKeyJustPressed (taille estimée : écart avec la globale suivante)
+IPT_g_a_stAzertyToQwerty	0x12ca0	0x20	IPT_tdstKeyConversion[] : conversion AZERTY -> QWERTY (taille estimée)
+IPT_g_a_stJoyButtonCodes	0x12ff8	0x160	IPT_tdstJoyButtonCode[44] : code associé à chaque bouton de manette (taille estimée)
+IPT_g_ucErmModuleId	0x133ca	1	ubiU8 : identifiant du module auprès du gestionnaire d'erreurs (255 : pas encore initialisé)
