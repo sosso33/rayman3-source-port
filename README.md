@@ -4,6 +4,60 @@ But : un code C au comportement équivalent à celui du jeu, vérifié contre l'
 tournant dans rosetta-ppc (rppc). Base de lecture : la version Mac (symboles, templates de byte-swap).
 Contexte et décisions : `../NOTES.md`, `../FAQ.md`, `../ANALYSIS.md`.
 
+## Pourquoi la version Mac PowerPC plutôt que Windows
+
+Rayman 3 est sorti d'abord sur PC (Windows, x86, 2003). La version Mac est un portage de Zonic (édité par Feral,
+fin 2003) : le même code C du moteur Ubisoft, recompilé pour PowerPC avec CodeWarrior, posé sur des couches de
+compatibilité (`IndirectX` imite DirectX 8, `Macdoze` imite Win32). La logique du jeu est donc la même ; seuls
+l'affichage, le son et les entrées passent par ces couches. Le plan d'origine (`../NOTES.md`, 2026-10-13) faisait
+du Mac un simple dictionnaire de symboles et de Windows la référence. Le 2026-12-04, le Mac 1.0.2 est devenu la base
+complète (lecture **et** référence de comportement), pour quatre raisons :
+
+- **Les noms** : l'exécutable Mac garde ~6 700 noms de fonctions dans le fragment principal, dont ~2 500 du moteur,
+  décorés à la CodeWarrior, donc **avec le type des paramètres** (`fn_p_stEvalTree__FP20HIE_tdstSuperObject_…`).
+  L'exécutable Windows n'en a que ~200, sans types. Les signatures du code C et le recalage des arguments du banc
+  en viennent directement.
+- **Les structures** : le portage contient des « templates de byte-swap » qui décrivent, champ par champ, chaque
+  structure lue sur disque (215 structures, 1 425 champs : `include/r3_templates.h`) : dispositions et noms de
+  champs que Windows ne donne nulle part.
+- **La vérification** : le binaire PowerPC tourne en entier dans rppc (ci-dessous), et chacune de ses fonctions peut
+  être exécutée isolément sous Unicorn, avec un processeur émulé fidèle au G4 et une ABI simple (CFM), puis comparée
+  au bit près à la version recompilée, sur entrées aléatoires ou sur des états capturés en pleine partie. Côté
+  Windows, il aurait fallu injecter le code dans le jeu sous CrossOver, sans moyen de comparer fonction par fonction
+  de façon reproductible.
+- **Le code produit est portable** : c'est du C ordinaire, sans assembleur ni dépendance au PowerPC ; les règles de
+  compilation (README, plus bas) le rendent exact aussi sur ARM64 et x86-64.
+
+Limites connues :
+- la référence de comportement est le couple exe Mac 1.0.2 + données Mac (build de décembre 2003, moteur compilé en
+  avril 2004), pas le PC de février 2003 : des écarts de contenu entre builds restent possibles (voir plus bas) ;
+- les flottants suivent le PowerPC (simple précision, fusions `fmadds`) et non le x87 du PC : un calcul physique peut
+  différer de la version Windows au dernier bit ;
+- le code propre au portage (couches IndirectX, Macdoze, boucle de jeu Mac) n'est pas du moteur : il n'est
+  recompilé que là où le moteur en dépend.
+
+## rppc (rosetta-ppc)
+
+`rppc` est l'émulateur de l'utilisateur, un projet personnel (dépôt privé `sosso33/rosetta-ppc`) : il recrée
+« Rosetta 1 » sur un Mac Apple Silicon, c'est-à-dire qu'il lance une application Mac OS X 10.4/10.5 PowerPC comme une
+application native. Principe :
+- tout le processus PowerPC est émulé (l'application, le dyld PowerPC, libSystem, Carbon, AppKit, QuickTime…),
+  à partir d'une racine Mac OS X 10.4.11 copiée d'un iBook (`/Volumes/r3env/guest-root`) ;
+- le processeur est Unicorn (QEMU), corrigé pour se comporter comme le G4 (PowerPC 7447A) et vérifié par des tests
+  différentiels contre un vrai iBook ;
+- les appels au noyau (appels système, messages Mach) ne sont pas émulés mais convertis vers le noyau macOS de
+  l'hôte (couche « darwin-user », sur le modèle du mode linux-user de QEMU) ;
+- le serveur de fenêtres (CGS) et le serveur de polices (ATSServer) tournent face à une visionneuse de l'hôte ;
+  OpenGL passe en natif par des passerelles (instruction réservée, opcode 1 + numéro).
+
+Ce projet s'en sert de trois façons :
+1. **faire tourner le jeu original** (`tools/rsession.py`), y jouer, et vérifier que tout fonctionne ;
+2. **prendre des instantanés** (registres et toute la mémoire) à l'entrée des fonctions recompilées pendant une
+   partie, pour `tools/snaptest.py`. Cette capture est un ajout **local**, jamais poussé dans le dépôt de rppc :
+   clone dans `/Volumes/r3env/rosetta-ppc` (voir « Banc sur états de jeu réels ») ;
+3. **le processeur des bancs** : `tools/build_unicorn_g4.sh` construit l'Unicorn corrigé de rppc, que les deux bancs
+   chargent à la place de l'Unicorn standard (`fctiw`, FPSCR, AltiVec…).
+
 ## Environnement
 
 Le disque `Crucial_X8` est en exFAT (ni liens symboliques ni permissions Unix) : la racine invitée et rppc
