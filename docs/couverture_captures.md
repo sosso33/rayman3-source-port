@@ -90,3 +90,32 @@ suffit pas forcément.
 3. Le « clavier mort » du mode fenêtre revient après ~700 instantanés : relancer en visant les fonctions restantes.
 
 Les listes complètes, fonction par fonction : `build/uncaptured.json` (catégorie, niveaux).
+
+## Par identifiant de l'IA (et non par fonction)
+
+Une même fonction C traite souvent des dizaines de procédures ou de fonctions de l'IA (gros `switch` sur
+l'identifiant). La capture n'en garde que 2 instantanés par fonction (`RPPC_SNAPSHOT_MAX=2`) : une fonction peut donc
+être « capturée » sans que la plupart de ses cas aient été exécutés. En lisant l'identifiant du nœud en cours dans
+chaque instantané d'une fonction des tables (`build/ai_ids_seen.json`) : **sur 647 identifiants utilisés par les
+niveaux, 253 ont été vus exécutés, 394 jamais** (222 procédures, 110 fonctions, 46 conditions, 16 mots-clés).
+
+Premier monde où chacun de ces 394 identifiants apparaît dans les arbres de comportement :
+
+| Premier monde | Identifiants | Niveaux qui en utilisent le plus |
+|---|---|---|
+| 1 | 182 | intro_15, intro_20, intro_17, sk8_00, menu_00 |
+| 2 | 60 | wood_10, wood_19, wood_11 |
+| 3 | 15 | swamp_83, swamp_81, swamp_60 |
+| 4 | 10 | moor_60, moor_19 |
+| 5 | 13 | knaar_60, knaar_20, knaar_45 |
+| 7 | 13 | mount_4x, sea_10, mount_50 |
+| 8 | 1 | fact_34, fact_55, fact_50 |
+| 9 | 18 | tower_40, lept_15, tower_30 |
+| tout le jeu (`fix.lvl` seul) | 60 | — |
+| bonus et menus seulement | 22 | ten_map, ship_map, crush, commando |
+
+Conclusion : la principale limite vient de la capture (2 instantanés par fonction), pas de la progression : même le
+monde 1, déjà joué, garde 182 identifiants jamais vus. Une capture qui prend un instantané à chaque **nouvel
+identifiant** des fonctions de l'IA en verrait bien davantage dès les premiers niveaux. Ensuite seulement, des
+sauvegardes générées aux mondes 3, 4, 5, 7 et 9 (niveaux ci-dessus : `swamp_83`, `moor_60`, `knaar_60`,
+`mount_4x`, `tower_40`, `lept_15`) couvriraient les identifiants propres à la suite du jeu.
