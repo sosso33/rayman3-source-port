@@ -11,7 +11,7 @@ void MEC_vImposeTranslation(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stTrans
 
 /* Identifiants (rôles déduits des calculs ; noms supposés) */
 #define AI_C_e3DSetPosition 171               /* position (et dynamique) */
-#define AI_C_e3DCopyChannelMatrix 172         /* recopie de la matrice d'un canal (voir le « sic ») */
+#define AI_C_e3DCopyChannelMatrix 172         /* recopie de la matrice d'un canal */
 #define AI_C_e3DNop173 173
 #define AI_C_e3DTranslate 174                 /* translation dans le repère du perso (ou absolu) */
 #define AI_C_e3DSight 175                     /* -J vers une direction */
@@ -211,9 +211,9 @@ static ubiU8 fn_bRead3DArguments(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p
             return 0;
         }
         p_st3D->hChannelSO = fn_hGetChannelSO(hTarget, (ubiU8)p_stParam->uParam.lValue);
-        /* sic : la procédure ne continue que si le canal n'a PAS de super-objet, puis recopie la matrice de ce
-         * super-objet nul (faute de lecture) ; le test était sans doute inversé */
-        if (p_st3D->hChannelSO != NULL) {
+        /* sans super-objet pour ce canal : paramètre suivant, rien d'autre (bf eq après cmplwi 0 : la suite n'est
+         * faite que si le super-objet est NON nul) */
+        if (p_st3D->hChannelSO == NULL) {
             *p_p_stNode = fn_p_stSwapNextParameter(*p_p_stNode);
             return 0;
         }

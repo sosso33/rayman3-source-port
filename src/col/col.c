@@ -1707,11 +1707,10 @@ void COL_fn_vAddInStaticCollisionTable(MTH_tdxReal xRate, MTH3D_tdstVector *p_st
             bInsertHere = xRate < p_stObs->m_xRate;
         if (!bInsertHere)
             continue;
-        /* décalage des obstacles suivants. sic : le nombre déplacé est réduit de un sauf si la table finit juste
-         * avant la fin de COL_g_a_stStaticObstacles (reste d'une table statique ?) : le dernier obstacle est
-         * perdu et la dernière case reste telle quelle */
+        /* décalage des obstacles suivants ; un de moins si le décalage déborderait de la fin de la table statique
+         * (bf eq après cmplw : la réduction n'a lieu que si les adresses sont ÉGALES) */
         lToMove = lNb - lIndex;
-        if (&p_stObs[lToMove + 1] != &COL_g_a_stStaticObstacles[COL_C_lStaticObstaclesEnd])
+        if (&p_stObs[lToMove + 1] == &COL_g_a_stStaticObstacles[COL_C_lStaticObstaclesEnd])
             lToMove--;
         if (lToMove == 0)
             break;

@@ -459,8 +459,11 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   par un `sqrt` de la bibliothèque, transmis par ses appelants : indécidable). Rejeu de toutes les captures : un écart
   nouveau sur état réel, **`COL_fn_vAddInStaticCollisionTable`** (vague 6, vu via `CAM_lHaveITakeSThgIntoTheMug` dans
   `snap`) : quatre obstacles insérés des deux côtés, mais l'original décale la table pour trois d'entre eux et la
-  version recompilée les ajoute à la fin ; constantes, décalages et adresses vérifiés identiques ; l'interprétation du
-  décalage réduit de un (« sic ») est à revoir : ouvert. Bugs de l'original de la vague ajoutés à
+  version recompilée les ajoute à la fin ; constantes, décalages et adresses vérifiés identiques ; tranché ensuite : condition
+  inversée (`bf eq` après `cmplw` : le décalage n'est réduit de un que si les adresses sont ÉGALES, garde-fou contre
+  le débordement de la table statique), prise par l'agent pour un bug de l'original. Même erreur de classement pour
+  `fn_p_st3DProc` (procédure 172 : la suite n'est faite que si le super-objet du canal est NON nul). Les deux entrées
+  sont retirées de `docs/bugs_originaux.md`. Bugs de l'original de la vague ajoutés à
   `docs/bugs_originaux.md` (24 entrées). Restes : modes des caméras shooter (`fn_MarioMode`, `fn_BackMode`,
   `fn_StrafeLockMode`), gros MEC (obstacles sol/escalade, mécanique de base), joystick Mario, `fn_vEngine` (vue
   `CINE_tdstCineList_` à trancher), dessin GLI (sélection des textures, tampons DX8, ombres, sprites du monde), WAT,
