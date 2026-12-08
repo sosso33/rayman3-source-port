@@ -63,9 +63,43 @@ corrigées dans `src/` et listées dans l'État du README.
 | copie des valeurs (lecture et écriture) | — | `src/sav2/sav2.c` | les chaînes de 2 ou 4 octets sont retournées, les vecteurs jamais : sur Mac, noms de 1 ou 3 caractères à l'envers et vecteurs gros-boutiens, fichiers incompatibles avec le PC | même conversion que le PC |
 | `SAV2_fn_bSaveAllOnDisk` | 0x19fae0 | `src/sav2/sav2.c` | tampon perdu (fuite) si le nom fait 10 caractères ou plus ou si `fopen` échoue ; `Reserve` n'agrandit qu'une fois de 1 024 octets ; heure de `GetLocalTime` lue mais inutilisée ; en-tête en mémoire laissé retourné après l'écriture | libérer ; agrandir autant que nécessaire ; rétablir l'en-tête |
 
+| `fn_InsertCutPoint` | 0x91bb0 | `src/cam/lnk_cutpoint.c` | compteur de la boucle de décalage sur 8 bits : avec un rang 0, la boucle ne finit pas (les appelants passent toujours ≥ 1) | compteur entier |
+| `fn_p_stReadAnalogJoystickMario` | 0x5d0e0 | `src/cam/cam_joystick.c` | les deux codes de triche appellent `fnRandomPad` ([3]) ; `fnInvertPad` ([2]) n'est jamais appelé | appeler [2] pour le second |
+| `MAT_fn_vInitTransformationAndType` | 0x5520 | `src/mat/mat.c` | bases par défaut J = (0,0,1), K = (0,1,0) : repère indirect | J = (0,1,0), K = (0,0,1) |
+| `JR_GetABCForInterpolation` | 0x124520 | `src/mth/mth.c` | « norme » = √(x² + y² + 2z) | √(x² + y² + z²) |
+| `fn_xIntersectSegmentWithRepositioningSuperObject` | 0x1d1390 | `src/int/int_pick_v7.c` | `!bits & 0x200` toujours faux : l'acteur n'est jamais écarté | `!(bits & 0x200)` |
+| `fn_hGetClosestPersoInSector` (critères 158 à 165) | 0x48820 | `src/ai_fn1/closest_v7.c` | la direction normée écrase la position, la distance est prise entre la direction et la position | distance entre les deux persos |
+| `MEC_fn_vGiObstacleManagement` | 0x1515d0 | `src/mec/mec_obstacles_v7.c` | bloc « plafond touché en un seul point » inatteignable | — |
+| `MEC_fn_vClimbObstacleManagement` | 0x150330 | `src/mec/mec_obstacles_v7.c` | test « mur d'escalade à une face » et branche « obstacle sans mur » inatteignables ; `sqrt` inutile | — |
+| `SAI_fn_bRestoreAnElementFromList` | 0x164d30 | `src/sai/sai.c` | booléen : `*p &= ~v; *p \|= v` avec la valeur sauvée : un bit sauvé à 0 n'est jamais remis à 0 | effacer le masque puis poser la valeur |
+| `SAI_fn_bInsertAnElementInList` | 0x164f10 | `src/sai/sai.c` | `memset` de l'élément même si l'allocation a échoué | sortir sur échec |
+| `fn_vInitAllEvents` | 0x195c10 | `src/pla/pla_events.c` | sans état courant, sort sans rétablir le mode mémoire forcé en « fixe » | rétablir |
+| `GAM_fn_vAskToChangeLevel` | 0x1973c0 | `src/gam/gam_level.c` | contrôle du numéro de sous-carte `c < '0' && c > '9'` jamais vrai : l'erreur 24 n'est jamais signalée | OU |
+| `fn_vSendOneModuleToViewPort` | 0x1d0260 | `src/hie/send_module_v7.c` | les deux sorties anticipées ne rétablissent pas l'alpha global | rétablir |
+| `GAM_fn_bLoadBitmapForAGO` | 0x196160 | `src/gam/gam_ago.c` | copie à largeur paire jamais libérée quand tout réussit (fuite) | libérer |
+| `FIL_fn_vLoadTGAFromFileWithoutInvertPicture` | 0xa67d0 | `src/fil/fil.c` | format refusé : fichier non fermé ; types 2, 3, 10 : palette sautée en entrées et non en octets ; image en mémoire : message d'erreur avec un nom jamais écrit | fermer ; sauter en octets |
+| `fn_vFirstInitEngine` | 0x1a33f0 | `src/gam/gam_firstinit.c` | date d'enregistrement de 64 caractères sans zéro final passée à `DrawTextA` (longueur −1) | terminer la chaîne |
+| `GLI_DX8_bPrepareDuplicateVertexBufferForIndexedTriangleElement` | 0x11c9b0 | `src/gli/gli_v7.c` | l'attente du bit « occupé » relit le registre et non la mémoire : boucle sans fin si le bit est posé (même motif dans `GLI_DX8_bCreateVertexBufferForIndexedTriangleElement`, 0x11ce80) | relire la mémoire |
+| `GLI_DX8_bCreateVertexBuffersForRealTimeComputedEIT` | 0x11c140 | `src/gli/gli_v7.c` | allocation échouée : tampon d'index non libéré ; création du tampon d'index échouée : tampon de sommets non libéré | libérer les deux |
+| `GLI_ulLoadTextureTGA` | 0x12af30 | `src/gli/gli_tex.c` | `strcpy(strrchr(nom, '.'), ".gf")` sans test d'un nom sans point | tester |
+| `GLI_DX8_vApplyChangesToVerticesOfObject` | 0x11af80 | `src/gli/gli_v7.c` | boucles « faire tant que » : un sommet écrit même pour un élément sans sommet | tester avant |
+| `TFMT_pszReadNextChar2` | 0x1b8f30 | `src/tfmt/tfmt.c` | teste `'/' + 1 == 'E'` au lieu du caractère suivant : la commande E n'est jamais reconnue | `szText[index + 1]` |
+| `TXT_vDrawString` | 0x16a2a0 | `src/txt/txt_draw.c` | ligne recopiée sans borne dans `TXT_g_szLineBuffer[300]` : une ligne plus longue écrase les globales suivantes | borner |
+| `WAT_vSetVertexBuffer` | 0x121610 | `src/wat/wat.c` | tests de format indépendants : les formats à poids de mélange avancent trop (XYZB1 de 8 octets au lieu de 4, XYZB3 de 20 au lieu de 12) | tests exclusifs |
+| `WAT_bInit` | 0x121b20 | `src/wat/wat.c` | échec de la première texture : rend 0 sans `WAT_vClose`, palettes non libérées | libérer |
+| `fn_vDemoReadCompressedTransform` | 0x19b8a0 | `src/demo/demo.c` | flottant trop grand : la mantisse de repli 1023 est décalée de 13 bits et vaut 0 | mantisse 1023 |
+| `CINE_CheckEndCineActor`, `fn_vStopEngineCinematics` | 0x1a9e60 | `src/cine/cine.c`, `src/ai_engine/cine_v7.c` | en fin de cinématique, teste le réflexe **de début** (+0x138, `p_stReflexBegin`) au lieu du réflexe de fin (+0x148) | réflexe de fin |
+| `fn_vTreatDynamicHierarchyOfPlatForms` | 0x1ad660 | `src/hie/hie_dyn_v7.c` | `ulCustomBits == 0x00100000` (égalité stricte) au lieu du seul bit, comme sa fonction sœur | `& 0x100000` |
+| `fn_vTreatDynamicHierarchy` | 0x1ad800 | `src/hie/hie_dyn_v7.c` | boucle des plates-formes : la caméra testée est `hSO` et non le fils | le fils |
+| `fn_vSetDataPathsInBinaryMode` | 0x1a3c20 | `src/ai_engine/paths_v7.c` | compare l'adresse du tableau `DPT_g_a_cDataPaths` à NULL : le chemin « GameData » n'est jamais posé | tester le premier caractère |
+| `fn_vPartiallyDestroyHierarchy` | 0x1b4800 | `src/ai_engine/objects.c` | refait le test « dans le fixe » après la libération : relit un objet libéré, et désinitialise une seconde fois un acteur du fixe | tester avant de libérer |
 Cas douteux, non marqués « sic » : `CAM_fn_vComputeSpeed` (un écart à la distance minimale > 1 divise la vitesse
 angulaire, < −1 la multiplie) ; `COL_fn_vCollideStaticSphereWithStaticAlignedBox` (0x97650 : le point de contact
-passe dans le repère monde par la seule translation) ; `fn_p_stCode4FormateTexte` (0x5acb0, cas 535 : même valeur
+passe dans le repère monde par la seule translation) ; `fn_vAddSubdivisionToAll` (0x1d06e0 : le drapeau 0x400,
+choisi selon le nombre de points, est ensuite posé sans condition) ; `GLI_xSendObjectElement` (0x1194e0 : ligne 1 de
+la matrice des sprites mise à 0 avec une échelle, sans effet car jamais utilisée) ; `GAM_fn_bInitSoundTypes`
+(0x1aff60 : le type menu reprend les rappels du troisième type) ; `WAT_vSpreadImpulse` (0x120b20 : pas d'une ligne
+fixé à 512 quelle que soit la taille de texture) ; `fn_p_stCode4FormateTexte` (0x5acb0, cas 535 : même valeur
 découpée en jours, année = v/372, et en millisecondes, heures sans modulo 24 ; tampon `sprintf` de 8 octets).
 
 ## 2. Lectures de mémoire non initialisée (comportement indéfini)
@@ -85,7 +119,14 @@ cela ne change rien au comportement défini ; sinon le banc les classe comme éc
   `fn_vAddMicro`, `fn_vMicroInit`) et **`fn_v_EngMain_GlobalInitAfterCreateFrame`** : recopient dans un objet des
   octets de pile jamais remplis (dans le code de la bibliothèque système appelée).
 - **`GAM_MultiVP_…`** (`src/gam/gam_viewport.c`) : deux caméras locales non initialisées sur certains chemins.
-- **`MAT_fn_vCompose`** : pour un type de matrice invalide, recopie un tampon local jamais rempli.
+- **`MAT_fn_vCompose`** (0x6f90) : quand la destination est aussi une source, calcule dans un tampon de pile qu'il
+  ne remplit en entier que pour des types valides ; pour un type invalide (0 ou ≥ 9), recopie quand même les
+  84 octets. Sans effet en jeu ; cause des échecs instables au banc de `MEC_fn_vDynamicComputeAbsoluteMatrix` et
+  `MEC_vTurnAroundZAxis` (le banc tire le type au hasard).
+- **`fn_vBinary_LoadLevelFileAndSetEngineFields`** (0x1a3050) : relit la valeur sauvée de la fenêtre 4, écrite
+  seulement s'il y a plus de 4 joueurs. Mise à zéro dans `src/`.
+- **`ComputePixelWidthAndHeightOfString`** (0x16a760) : tampon de paramètre de 8 octets ; un paramètre de `\w`, `\h`
+  ou `\z` de 8 caractères ou plus écrase un temporaire (les textes du jeu en ont 1 à 3).
 
 ## 3. Valeurs rendues qui ne correspondent pas au nom
 

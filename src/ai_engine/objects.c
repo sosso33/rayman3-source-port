@@ -909,9 +909,9 @@ void fn_vPartiallyDestroyHierarchy(HIE_tdstSuperObject *hSO)
         else
             fn_p_stFreeEngineSuperObject(hSO); /* en ligne dans l'original */
     }
-    /* sic : même test refait après la libération des blocs (l'objet libéré est relu) ; sans effet pour un objet du
-     * fixe déjà désinitialisé, sinon lecture d'un objet libéré */
+    /* sic : même test refait après coup (0x1b49b8) : un acteur du fixe est désinitialisé une seconde fois ; pour un
+     * acteur hors du fixe, l'objet moteur dont les blocs viennent d'être libérés est relu (toujours, et en fixe) */
     if (hSO->ulTypeOfLinkedObject == HIE_C_ulActor && !fn_ucIsAnAlwaysObject(fn_p_stActorObject(hSO))
-        && !fn_bIsInFix(fn_p_stActorObject(hSO)))
+        && fn_bIsInFix(fn_p_stActorObject(hSO)))
         fn_vDesinitOneObject(fn_p_stActorObject(hSO), C_eObjectInitDesinitPartial);
 }

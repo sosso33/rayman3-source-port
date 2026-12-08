@@ -192,7 +192,8 @@ void fn_v3dDataInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
         p_stObject->h_3dData->wSizeOfArrayOfElts3d = 0;
         p_stObject->h_3dData->lLastComputeFrame = 0;
         p_stObject->h_3dData->bStateJustModified = 0;
-        /* sic : 0 × facteur d'accélération (vaut toujours 0, sauf facteur infini ou NaN : 0x80 tronqué) */
+        /* 0 × facteur d'accélération : vaut toujours 0 (facteur infini ou NaN : fctiwz rend 0x80000000, dont l'octet
+         * bas est 0 aussi) */
         p_stObject->h_3dData->ucFrameRate = (ubiU8)R3_FloatToS32(0.0f * AI_g_xGlobalAccelerationFactor);
         p_stObject->h_3dData->h_CurrentState = NULL;
         p_stObject->h_3dData->p_stArrayOfElts3d = NULL;
