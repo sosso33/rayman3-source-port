@@ -11,8 +11,6 @@ AI_g_a_p_stLoopStart	0x16bb30	200	tdstNodeInterpret*[50] : nœud du mot-clé de 
 AI_g_a_p_stLoopBody	0x16bbf8	200	tdstNodeInterpret*[50] : premier nœud du corps de chaque boucle
 AI_g_a_lLoopCount	0x16bcc0	200	ubiS32[50] : nombre de tours de chaque boucle
 AI_g_hCurrentSkinMaterial	0x4448	4	GLI_tdstMaterial* : matériau de peau choisi par la procédure 14 (zone du TOC)
-AI_g_szTooManyCheapCharacterLists	code:0x2966f4	31	char[] : "too many cheap character lists" (constante de la section de code)
-AI_g_szError	code:0x296713	6	char[] : "ERROR" (constante de la section de code)
 AI_g_bChangeActionFlag	0x16bd88	1	ubiU8 : posé pendant la procédure de changement d'action 869, remis à zéro après (rôle inconnu)
 AI_g_lSPOMoveUnknown	0x16f2d8	4	ubiU32 : remis à 0 après l'entraînement des objets liés à un SPO déplacé (rôle inconnu)
 AI_g_stMagicAndAirPoints	0x16fca0	16	AI_tdstMagicAndAirPoints_ : points de magie (entiers) et d'air (réels), valeur et maximum
@@ -28,9 +26,4 @@ AI_g_ucR3Value854	0xea58	1	ubiU8 : valeur de la procédure R3 854 (rôle inconnu
 AI_g_a_stFieldTable	0xf280	240	AI_tdstFieldTableEntry_[20] : champs du moteur (type, lecture, écriture) (nombre supposé)
 AI_g_a_stFieldTypeTable	0xf370	60	AI_tdstFieldTableEntry_[5] : types de champs (type, lecture, écriture) (nombre supposé)
 AI_g_ucCurrentPadNumber	0x16faf0	1	ubiU8 : manette dont l'IA lit ou écrit les champs
-AI_g_szMorphSameNbPoints	code:0x296844	57	char[] : "Morphing requires objects with the same number of points" (constante de la section de code)
-AI_g_szMorphTwoObjectsSameNbPoints	code:0x29687d	61	char[] : "Morphing requires two objects with the same number of points" (constante de la section de code)
-AI_g_szMorphMultiTargetFailed	code:0x2968ba	29	char[] : "Multi target Morphing failed" (constante de la section de code)
 AI_g_bTraceOn	0x4450	4	ubiS32 : trace des scripts active (procédure Trace ; supposé)
-AI_g_szTraceFormat	code:0x296777	10	char[] : "trace %d\\n" (format de la procédure Trace)
-AI_g_szPrecisionFormat	code:0x296755	7	char[] : "%%.%uf" (format d'un format de réel à n décimales)

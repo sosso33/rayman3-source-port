@@ -20,11 +20,6 @@ extern ubiU8 GAM_g_bLoadInProgress;
 extern ubiU8 GAM_g_bTransitionEnded;
 extern ubiU8 GAM_g_bTransitionStarted;
 extern MTH_tdxReal SND_g_a_xIntToDecibel[];
-/* Chaînes de la section de code */
-extern char SND_g_szFmtAmbianceInfo[];       /* "Object type ambiance n° %d\n" */
-extern char SND_g_szFmtMusicInfo[];          /* "Object type music n° %d\n" */
-extern char SND_g_szNulString[];             /* "Nul string" */
-
 #define GAM_C_ulDynSpoMatricesSize 26400
 #define GAM_C_lThreadPriorityAboveNormal 1
 #define GAM_C_ulCreateSuspended 4
@@ -48,21 +43,21 @@ void fn_vSetFirstLevelName(char *szName)
 /* 0x1b0390 — description d'un type d'objet sonore « ambiance » (pour l'éditeur) */
 ACP_tdxBool fn_bObjectTypeAmbianceInfo(ubiS32 lObjectType, ubiS32 lUnused, char *szBuffer, ubiS32 lSize)
 {
-    sprintf(szBuffer, SND_g_szFmtAmbianceInfo, lObjectType);
+    sprintf(szBuffer, "Object type ambiance n\xb0 %d\n", lObjectType);
     return 1;
 }
 
 /* 0x1b0400 — idem, « musique » */
 ACP_tdxBool fn_bObjectTypeMusicInfo(ubiS32 lObjectType, ubiS32 lUnused, char *szBuffer, ubiS32 lSize)
 {
-    sprintf(szBuffer, SND_g_szFmtMusicInfo, lObjectType);
+    sprintf(szBuffer, "Object type music n\xb0 %d\n", lObjectType);
     return 1;
 }
 
 /* 0x1edbb0 — objet sonore fantôme : chaîne « Nul string » ; vrai si strncpy rend un pointeur non nul */
 ACP_tdxBool fn_bGhostObjectInfo(ubiS32 lObjectType, ubiS32 lUnused, char *szBuffer, ubiS32 lSize)
 {
-    return strncpy(szBuffer, SND_g_szNulString, (R3_size_t)lSize) != NULL;
+    return strncpy(szBuffer, "Nul string", (R3_size_t)lSize) != NULL;
 }
 
 /* 0x1f41d0 — volume (0 à 127, borné) en décibels */
@@ -122,10 +117,6 @@ typedef struct tdstPLA_Deformation {
 extern char GAM_g_szSoundDataPath[];
 extern char DPT_g_a_cDataPaths[];
 extern tdst3dData *GAM_g_p_stCurrent3dData;
-extern char SND_g_szFmtWorldSound[];         /* "%s%s\\World\\Sound" (section de code) */
-extern char SND_g_szBinDirectory[];          /* "BIN" */
-extern char SND_g_szBackSlash[];             /* "\\" */
-extern char SND_g_szFmtVolumeLineModifier[]; /* "volume line modifier = %d" */
 
 #define SND_C_lMinModifierStringSize 46
 #define GAM_C_ulCwdSize 1024
@@ -144,8 +135,8 @@ void fn_vInitSoundDirectories(void)
         SND_fn_bAddDataDirectory(GAM_g_szSoundDataPath);
     else
         SND_fn_bAddDataDirectory(szCurrentDirectory);
-    sprintf(szPath, SND_g_szFmtWorldSound, DPT_g_a_cDataPaths, SND_g_szBinDirectory);
-    strcat(szPath, SND_g_szBackSlash);
+    sprintf(szPath, "%s%s\\World\\Sound", DPT_g_a_cDataPaths, "BIN");
+    strcat(szPath, "\\");
     SND_fn_bAddDataDirectory(szPath);
 }
 
@@ -158,7 +149,7 @@ ACP_tdxBool fn_bGetVolumeLineModifierString(ubiS32 lModifier, char *szBuffer, ub
     ubiS32 i;
 
     for (i = 0; i < 26; i++)
-        szFormat[i] = SND_g_szFmtVolumeLineModifier[i];
+        szFormat[i] = "volume line modifier = %d"[i];
     if (bLongEnough)
         sprintf(szBuffer, szFormat, lModifier);
     return bLongEnough;
@@ -203,7 +194,6 @@ typedef struct tdstSnapShotName {
 extern ubiS32 GAM_g_lCurrentSnapShot;
 extern ubiS32 GAM_g_lLastSnapShot;
 extern tdstSnapShotName GAM_g_a_stSnapShotNames[];
-extern char GAM_g_szSnapShotDirectory[];     /* "SnapShot\\" (section de code) */
 
 #define GAM_C_lNoSnapShot (-1)
 
@@ -220,7 +210,7 @@ ubiS32 fn_lFindNextSnappedPicture(char *szPath, ubiS32 bStay)
             GAM_g_lCurrentSnapShot = 0;
     }
     lCurrent = GAM_g_lCurrentSnapShot;
-    strcpy(szPath, GAM_g_szSnapShotDirectory);
+    strcpy(szPath, "SnapShot\\");
     strcat(szPath, GAM_g_a_stSnapShotNames[GAM_g_lCurrentSnapShot].szFileName);
     return lCurrent;
 }
@@ -235,7 +225,7 @@ ubiS32 fn_lFindPreviousSnappedPicture(char *szPath, ubiS32 bStay)
         if (GAM_g_lCurrentSnapShot == -1)
             GAM_g_lCurrentSnapShot = GAM_g_lLastSnapShot;
     }
-    strcpy(szPath, GAM_g_szSnapShotDirectory);
+    strcpy(szPath, "SnapShot\\");
     strcat(szPath, GAM_g_a_stSnapShotNames[GAM_g_lCurrentSnapShot].szFileName);
     return GAM_g_lCurrentSnapShot;
 }
@@ -324,10 +314,6 @@ extern char M2D_g_szKeyUp[];                 /* "\\f1:u" */
 extern char M2D_g_szKeyDown[];               /* "\\f1:d" */
 extern char M2D_g_szKeyLeft[];               /* "\\f1:l" */
 extern char M2D_g_szKeyRight[];              /* "\\f1:r" */
-extern char IPT_g_szKeyNameUp[];             /* "Up" (section de code) */
-extern char IPT_g_szKeyNameDown[];           /* "Down" */
-extern char IPT_g_szKeyNameLeft[];           /* "Left" */
-extern char IPT_g_szKeyNameRight[];          /* "Right" */
 extern tdstAnimBankSlotWords PLD_g_a_stAnimBank[];
 
 #define C_cPhonemEndOfText 50
@@ -369,13 +355,13 @@ char *fn_szGetStringOfKey(void *hEntry)
 
     if (szName == NULL)
         return M2D_g_szUnknownKey;
-    if (stricmp(szName, IPT_g_szKeyNameUp) == 0)
+    if (stricmp(szName, "Up") == 0)
         return M2D_g_szKeyUp;
-    if (stricmp(szName, IPT_g_szKeyNameDown) == 0)
+    if (stricmp(szName, "Down") == 0)
         return M2D_g_szKeyDown;
-    if (stricmp(szName, IPT_g_szKeyNameLeft) == 0)
+    if (stricmp(szName, "Left") == 0)
         return M2D_g_szKeyLeft;
-    if (stricmp(szName, IPT_g_szKeyNameRight) == 0)
+    if (stricmp(szName, "Right") == 0)
         return M2D_g_szKeyRight;
     return szName;
 }
@@ -562,8 +548,6 @@ void fn_vChangeViewportRatio(ubiU8 ucViewport, ubiU32 ulMode, MTH_tdxReal xRatio
 extern ubiU8 GAM_g_ucNbBinarizedLevels;
 extern char GAM_g_a_szBinarizedLevelNames[][GAM_C_ulLevelNameSize];
 extern ubiU8 AI_g_ucExecuteVariableFlag;     /* répertoire du jeu (supposé ; nom donné par src/ai_fn1) */
-extern char GAM_g_szFmtBinLevels[];          /* "%s\\GAMEDATAbin\\*.*" (section de code) */
-extern char GAM_g_szWorldDirectory[];        /* "world" */
 
 /* 0x1a2850 — noms des répertoires de niveaux de GAMEDATAbin (sauf « world » et ceux qui commencent par « . ») */
 void fn_vFillLevelNameArrayWithBinarizedLevels(void)
@@ -575,12 +559,12 @@ void fn_vFillLevelNameArrayWithBinarizedLevels(void)
     ubiU8 ucIndex;
 
     GAM_g_ucNbBinarizedLevels = 0;
-    sprintf(szPattern, GAM_g_szFmtBinLevels, (char *)&AI_g_ucExecuteVariableFlag);
+    sprintf(szPattern, "%s\\GAMEDATAbin\\*.*", (char *)&AI_g_ucExecuteVariableFlag);
     hFind = FindFirstFileA(szPattern, &stFound);
     bFound = hFind != GAM_M_hInvalidFind;
     while (bFound != 0) {
         if ((stFound.ulFileAttributes & GAM_C_ulFileAttributeDirectory) && stFound.szFileName[0] != '.'
-            && stricmp(stFound.szFileName, GAM_g_szWorldDirectory) != 0) {
+            && stricmp(stFound.szFileName, "world") != 0) {
             ucIndex = GAM_g_ucNbBinarizedLevels;
             GAM_g_ucNbBinarizedLevels = ucIndex + 1;
             strcpy(GAM_g_a_szBinarizedLevelNames[ucIndex], stFound.szFileName);
@@ -674,10 +658,6 @@ typedef struct tdstRollOffParam {
     ubiU8 ucFlag;                             /* +0x08 */
 } tdstRollOffParam;
 
-extern char SND_g_szVoiceLips[];             /* "Lips:" (section de code) */
-extern char SND_g_szVoiceAlways[];           /* "Always" */
-extern char SND_g_szVoiceEmpty[];            /* "" */
-extern char SND_g_szGhostObject[];           /* "Ghost Object" */
 
 #define SND_C_lNoObject 0
 #define SND_C_lGhostObject (-1)
@@ -725,17 +705,17 @@ ACP_tdxBool fn_bObjectTypeVoiceInfo(ubiS32 lObject, ubiS32 lUnused, char *szBuff
     char *szSuffix;
 
     if (lObject == SND_C_lGhostObject)
-        return strncpy(szBuffer, SND_g_szGhostObject, (R3_size_t)lSize) != NULL;
+        return strncpy(szBuffer, "Ghost Object", (R3_size_t)lSize) != NULL;
     hCharacter = fn_hFindSoundCharacter(lObject);
     if (hCharacter == NULL)
         return 0;
     p_stObject = M_hEngineObject(hCharacter);
-    if (strncpy(szBuffer, SND_g_szVoiceLips, (R3_size_t)lSize) == NULL)
+    if (strncpy(szBuffer, "Lips:", (R3_size_t)lSize) == NULL)
         return 0;
     if (((HIE_tdstSuperObject *)lObject)->ulTypeOfLinkedObject != 2)
         return 0;
-    szSuffix = SND_g_szVoiceAlways;
+    szSuffix = "Always";
     if (!fn_ucIsAnAlwaysObject(p_stObject))
-        szSuffix = SND_g_szVoiceEmpty;
+        szSuffix = "";
     return strncat(szBuffer, szSuffix, (R3_size_t)(lSize - (ubiS32)strlen(szBuffer))) != NULL;
 }

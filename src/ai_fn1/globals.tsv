@@ -14,10 +14,6 @@ AI_g_ucExecuteVariableFlag	0x24beb8	1	ubiU8 : recopié dans la variable passée 
 AI_g_a_stMetaActionTable	0xccf8	200	AI_tdstMetaActionEntry[] : méta-actions (initialisation, fonction, types des paramètres ; 20 octets ; zone du TOC ; taille supposée)
 AI_g_lScreenFrequency	0xcab0	4	ubiS32 : fréquence de l'écran, 50 ou 60 (Hz, supposé ; zone du TOC)
 AI_g_bGameDataPathSet	0x1f0968	4	ubiS32 : chemin des données posé par un script
-AI_g_szLoadingLevelS	code:0x2966bc	2	char[] : "S" (constante de la section de code)
-AI_g_szLoadingLevelM	code:0x2966be	2	char[] : "M"
-AI_g_szUndefinedCinematic	code:0x2966c0	36	char[] : "Try to start an undefined cinematic"
-AI_g_szCinematicError	code:0x2966e4	16	char[] : "Cinematic error"
 AI_g_xDistanceActMax	0x16b938	4	float : borne haute (carré de distance) de la recherche du perso le plus proche (0 : aucune)
 AI_g_xDistanceActMin	0x16b93c	4	float : borne basse (0 : aucune)
 AI_g_hCharacterMaskedForResearch	0x16b940	4	HIE_tdstSuperObject* : perso exclu de la recherche du plus proche

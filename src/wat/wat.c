@@ -54,7 +54,6 @@ extern void *WAT_g_p_vHeightBuffer;
 extern void *WAT_g_p_vHeightBuffer2;
 extern ubiU32 WAT_g_ulUnknown19aef0;
 extern ubiU32 WAT_g_ulUnknown19aefc;
-extern const char WAT_g_szWaterEffect[];
 
 /* 0x1201f0 : un étage de texture du matériau porte-t-il « watereffect » ? Mémorise le dernier étage trouvé. */
 ACP_tdxBool WAT_bIsWaterMaterial(GEO_tdstElementIndexedTriangles *p_stElement)
@@ -68,7 +67,7 @@ ACP_tdxBool WAT_bIsWaterMaterial(GEO_tdstElementIndexedTriangles *p_stElement)
 
         if (p_stTexture == NULL || p_stTexture->a128_cFileName[0] == 0)
             continue;
-        if (strstr(p_stTexture->a128_cFileName, WAT_g_szWaterEffect) != NULL) {
+        if (strstr(p_stTexture->a128_cFileName, "watereffect") != NULL) {
             bFound = 1;
             WAT_g_ulWaterTextureStage = ulStage;
         }

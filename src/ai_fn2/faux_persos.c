@@ -417,7 +417,7 @@ tdstNodeInterpret *fn_p_stCreateCheapCharacterList(HIE_tdstSuperObject *hSO, tds
         p_stParam->uParam.lValue = lList;
         p_stParam->eType = AI_C_eGetSetTypeInteger;
     } else {
-        Erm_fn_iMessageBox(AI_g_szTooManyCheapCharacterLists, AI_g_szError, 16);
+        Erm_fn_iMessageBox("too many cheap character lists", "ERROR", 16);
     }
     return p_stNode;
 }

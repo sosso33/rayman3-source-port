@@ -97,15 +97,6 @@ extern IDirect3DSurface8 *GLI_DX8_g_p_stRenderTextureZBuffer;
 extern GLI_tdstTexture *GLI_g_p_stTextureForBlit;
 extern GLI_tdstMaterial *GLI_g_p_stMaterialForBlit;
 extern tdstEngineStructure GAM_g_stEngineStructure;
-extern const char GLI_g_szBlitTextureName[];
-extern const char GLI_g_szFormatString[];
-extern const char GLI_g_szRenderingTextureName[];
-extern const char GLI_g_szReflect1[];
-extern const char GLI_g_szReflect1Upper[];
-extern const char GLI_g_szReflect2[];
-extern const char GLI_g_szReflect2Upper[];
-extern const char GLI_g_szHeatFx[];
-extern const char GLI_g_szHeatFxUpper[];
 extern GLI_tdstDX8DriverInfo GLI_DX8_g_stDriverInfo;
 extern GLI_tdstDX8TextureStages GLI_DX8_g_stTextureStages;
 extern ubiU32 GLI_g_ulNbRainVertices;
@@ -135,24 +126,8 @@ extern ubiS32 GLI_g_a2_lGeometricArraySize[2];
 extern ubiU32 GLI_g_ulSpriteEngineUnknown5d0;
 extern GLI_tdstD3DMatrix GLI_DX8_g_stIdentityMatrix;
 extern ubiU8 AI_g_ucExecuteVariableFlag;        /* en fait : début du chemin du CD (chaîne) */
-extern const char GLI_g_szFormatCDPath[];
-extern const char GLI_g_szInsertCD[];
 extern char GLI_g_szSnapShotExtension[];
-extern const char GLI_g_szFormatPicturePath[];
-extern const char GLI_g_szSnapShotDirectory[];
-extern const char GLI_g_szFormatAdapterIdentifier[];
-extern const char GLI_g_szTextureModeVram[];
-extern const char GLI_g_szTextureModeVramPlus[];
-extern const char GLI_g_szTextureModeVram4[];
-extern const char GLI_g_szTextureModeVram8[];
-extern const char GLI_g_szTextureModeAgp[];
-extern const char GLI_g_szTextureModeAgp4[];
-extern const char GLI_g_szTextureModeAgp8[];
 extern ubiU8 GLI_g_bSinusTableNotComputed;
-extern const char GLI_g_szExtensionBmp[];
-extern const char GLI_g_szExtensionJpg[];
-extern const char GLI_g_szExtensionPng[];
-extern const char GLI_g_szExtensionGf[];
 
 /* Fonctions d'autres modules (ou de GLI) pas encore recompilées */
 void GLI_vEndWorldSprites(void);
@@ -225,7 +200,7 @@ void GLI_fn_vSetAdapterIdentifierByName(char *szName)
     GLI_tdstGUID *p_stId = &GLI_g_stDisplayModeConfig.stAdapterIdentifier;
     ubiS32 i;
 
-    sscanf(szName, GLI_g_szFormatAdapterIdentifier, &ulData1, &ulData2, &ulData3, &a8_ulData4[0], &a8_ulData4[1],
+    sscanf(szName, "%08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X", &ulData1, &ulData2, &ulData3, &a8_ulData4[0], &a8_ulData4[1],
            &a8_ulData4[2], &a8_ulData4[3], &a8_ulData4[4], &a8_ulData4[5], &a8_ulData4[6], &a8_ulData4[7]);
     p_stId->uwData2 = (ubiU16)ulData2;
     p_stId->uwData3 = (ubiU16)ulData3;
@@ -254,7 +229,7 @@ ubiU8 GLI_IsThisPictureExist(char *szName)
 {
     char szPath[256];
 
-    sprintf(szPath, GLI_g_szFormatPicturePath, GLI_g_szSnapShotDirectory, szName, GLI_g_szSnapShotExtension);
+    sprintf(szPath, "%s%s.%s", "SnapShot\\", szName, GLI_g_szSnapShotExtension);
     return FIL_fn_bIsFileExist(szPath) != 0;
 }
 
@@ -578,10 +553,10 @@ void GLI_fn_vOpenBigFileTextures(char *szName)
     GLI_g_p_stBigFileTextures = FIL_fn_vOpenConcatFile(szName);
     if (GLI_g_p_stBigFileTextures == NULL) {
         strcpy(szSavedName, szName);
-        sprintf(szName, GLI_g_szFormatCDPath, (char *)&AI_g_ucExecuteVariableFlag, szSavedName);
+        sprintf(szName, "%s\\%s", (char *)&AI_g_ucExecuteVariableFlag, szSavedName);
         GLI_g_p_stBigFileTextures = FIL_fn_vOpenConcatFile(szName);
         while (GLI_g_p_stBigFileTextures == NULL) {
-            if (Erm_fn_iMessageBox((char *)GLI_g_szInsertCD, (char *)GLI_g_szInsertCD, GLI_C_ulInsertCDStyle) ==
+            if (Erm_fn_iMessageBox((char *)"Please insert the CD", (char *)"Please insert the CD", GLI_C_ulInsertCDStyle) ==
                 GLI_C_lMessageBoxCancel)
                 exit(-1);
             GLI_g_p_stBigFileTextures = FIL_fn_vOpenConcatFile(szName);
@@ -639,14 +614,14 @@ void GLI_vSavePicture(char *szName)
 {
     char szPath[256];
 
-    sprintf(szPath, GLI_g_szFormatPicturePath, GLI_g_szSnapShotDirectory, szName, GLI_g_szSnapShotExtension);
-    if (stricmp(GLI_g_szSnapShotExtension, GLI_g_szExtensionBmp) == 0)
+    sprintf(szPath, "%s%s.%s", "SnapShot\\", szName, GLI_g_szSnapShotExtension);
+    if (stricmp(GLI_g_szSnapShotExtension, "Bmp") == 0)
         FIL_fn_vSaveBMPInFile(szPath, &GLI_g_stPicture);
-    else if (stricmp(GLI_g_szSnapShotExtension, GLI_g_szExtensionJpg) == 0)
+    else if (stricmp(GLI_g_szSnapShotExtension, "Jpg") == 0)
         FIL_fn_vSaveJPGInFile(szPath, &GLI_g_stPicture);
-    else if (stricmp(GLI_g_szSnapShotExtension, GLI_g_szExtensionPng) == 0)
+    else if (stricmp(GLI_g_szSnapShotExtension, "Png") == 0)
         FIL_fn_vSavePNGInFile(szPath, &GLI_g_stPicture);
-    else if (stricmp(GLI_g_szSnapShotExtension, GLI_g_szExtensionGf) == 0)
+    else if (stricmp(GLI_g_szSnapShotExtension, "Gf") == 0)
         FIL_fn_vSaveGFInFile(szPath, &GLI_g_stPicture);
 }
 
@@ -1025,19 +1000,19 @@ void GLI_DRV_vUnLoadTextures(void)
 /* 0x12b8b0 : paramètre de chargement des textures d'après le nom du mode (mémoire vidéo ou AGP) */
 void GLI_vSetTextureMode(char *szMode)
 {
-    if (stricmp(szMode, GLI_g_szTextureModeVram) == 0)
+    if (stricmp(szMode, "Vram") == 0)
         GLI_g_lTextureDownloadParam = 0;
-    else if (stricmp(szMode, GLI_g_szTextureModeVramPlus) == 0)
+    else if (stricmp(szMode, "Vram+") == 0)
         GLI_g_lTextureDownloadParam = 1;
-    else if (stricmp(szMode, GLI_g_szTextureModeVram4) == 0)
+    else if (stricmp(szMode, "Vram4") == 0)
         GLI_g_lTextureDownloadParam = 2;
-    else if (stricmp(szMode, GLI_g_szTextureModeVram8) == 0)
+    else if (stricmp(szMode, "Vram8") == 0)
         GLI_g_lTextureDownloadParam = 3;
-    else if (stricmp(szMode, GLI_g_szTextureModeAgp) == 0)
+    else if (stricmp(szMode, "Agp") == 0)
         GLI_g_lTextureDownloadParam = 6;
-    else if (stricmp(szMode, GLI_g_szTextureModeAgp4) == 0)
+    else if (stricmp(szMode, "Agp4") == 0)
         GLI_g_lTextureDownloadParam = 4;
-    else if (stricmp(szMode, GLI_g_szTextureModeAgp8) == 0)
+    else if (stricmp(szMode, "Agp8") == 0)
         GLI_g_lTextureDownloadParam = 5;
     else
         GLI_g_lTextureDownloadParam = 6;
@@ -1137,7 +1112,7 @@ void GLI_fn_vCreateTextureForBlit(void)
         TEX_vSetTextureCyclingMode(GLI_g_p_stTextureForBlit, 0);
         TEX_vSetTextureQualityLevel(GLI_g_p_stTextureForBlit, 30);
         TEX_vSetTextureTilingMode(GLI_g_p_stTextureForBlit, 0, 0);
-        strcpy(GLI_g_p_stTextureForBlit->a128_cFileName, GLI_g_szBlitTextureName);
+        strcpy(GLI_g_p_stTextureForBlit->a128_cFileName, "BlitTexture");
         GLI_g_p_stTextureForBlit->lNumberOfLod = 1;
         GLI_g_p_stTextureForBlit->lWidth = GLI_C_ulBlitTextureSize;
         GLI_g_p_stTextureForBlit->lRealWidth = GLI_C_ulBlitTextureSize;
@@ -1294,11 +1269,11 @@ static ubiS32 GLI_fn_lGetReflectionKind(GLI_tdstTexture *p_stTexture)
 
     if (szName[0] == 0)
         return 0;
-    if (strstr(szName, GLI_g_szReflect1) != NULL || strstr(szName, GLI_g_szReflect1Upper) != NULL)
+    if (strstr(szName, "_reflect1") != NULL || strstr(szName, "_REFLECT1") != NULL)
         return 1;
-    if (strstr(szName, GLI_g_szReflect2) != NULL || strstr(szName, GLI_g_szReflect2Upper) != NULL)
+    if (strstr(szName, "_reflect2") != NULL || strstr(szName, "_REFLECT2") != NULL)
         return 2;
-    if (strstr(szName, GLI_g_szHeatFx) != NULL || strstr(szName, GLI_g_szHeatFxUpper) != NULL)
+    if (strstr(szName, "_heatfx") != NULL || strstr(szName, "_HEATFX") != NULL)
         return 3;
     return 0;
 }
@@ -1967,7 +1942,7 @@ void GLI_fn_vCreateTextureForRendering(void)
                 char szError[512];
 
                 D3DXGetErrorStringA(hResult, szError, sizeof(szError));
-                printf(GLI_g_szFormatString, szError);
+                printf("%s\n", szError);
                 return;
             }
         }
@@ -1983,7 +1958,7 @@ void GLI_fn_vCreateTextureForRendering(void)
             TEX_vSetTextureCyclingMode((GLI_tdstTexture *)GLI_g_hTextureForRendering, 0);
             TEX_vSetTextureQualityLevel((GLI_tdstTexture *)GLI_g_hTextureForRendering, 30);
             TEX_vSetTextureTilingMode((GLI_tdstTexture *)GLI_g_hTextureForRendering, 0, 0);
-            strcpy(((GLI_tdstTexture *)GLI_g_hTextureForRendering)->a128_cFileName, GLI_g_szRenderingTextureName);
+            strcpy(((GLI_tdstTexture *)GLI_g_hTextureForRendering)->a128_cFileName, "RenderingTexture");
             ((GLI_tdstTexture *)GLI_g_hTextureForRendering)->lNumberOfLod = 1;
         }
         ((GLI_tdstTexture *)GLI_g_hTextureForRendering)->p_stSpecParam = p_stDX8Texture;

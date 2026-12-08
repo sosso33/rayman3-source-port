@@ -231,7 +231,6 @@ void fn_vKillEngineObjectOrAlwaysByPointer(tdstEngineObject *p_stObject)
 
 #define C_uwErmErrorFreeNotActor 57             /* (supposé) */
 
-extern char GAM_g_szWorldFamilyName[];
 ubiS32 fn_otFindFamilyTypeOfFamilyTypeName(char *p_szName);
 
 /* 0x1b4700 — libère les blocs de l'objet moteur d'un acteur (erreur pour un autre super-objet) ; rend le
@@ -262,7 +261,7 @@ void fn_vRemoveWorldSectInfo(void)
     while (hChild != NULL) {
         if (hChild->ulTypeOfLinkedObject == HIE_C_ulActor) {
             tdstEngineObject *p_stObject = M_hEngineObject(hChild);
-            ubiS32 lWorldFamily = fn_otFindFamilyTypeOfFamilyTypeName(GAM_g_szWorldFamilyName);
+            ubiS32 lWorldFamily = fn_otFindFamilyTypeOfFamilyTypeName("World");
 
             if (p_stObject->h_StandardGame->otObjectFamilyType == lWorldFamily)
                 fn_vRemoveObjectInSectorList(hChild);

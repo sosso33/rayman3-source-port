@@ -22,16 +22,6 @@ extern R3_CRITICAL_SECTION GAM_g_stTransitionCriticalSection;
 extern char GAM_g_szCDLabel[];
 extern char GAM_g_szCDRootPath[];
 extern ubiU8 GAM_g_bFirstLevelFromCommandLine;
-/* Chaînes de la section de code */
-extern char GAM_g_szEmptyString[];          /* "" */
-extern char GAM_g_szLoadingLevelSimple[];   /* "S" */
-extern char GAM_g_szLoadingLevelMulti[];    /* "M" */
-extern char GAM_g_szUbiIniFile[];           /* "/UbiSoft/Ubi.ini" */
-extern char GAM_g_szLevelParameter[];       /* "-level:" */
-extern char GAM_g_szFmtString[];            /* "%s" */
-extern char GAM_g_szNoGraphicsDll[];        /* "Graphics Dll not found, run install" */
-extern char GAM_g_szSetupProblem[];         /* "Setup problem" */
-
 #define GAM_C_lThreadPriorityNormal 0
 #define GAM_C_lThreadPriorityAboveNormal 1
 #define GAM_C_ulSetupErrorStyle 0x40010
@@ -73,15 +63,15 @@ void GAM_fn_vSetLoadingLevel(char *szName)
 void GAM_fn_vInitLoadingLevels(void)
 {
     GAM_g_a_stLoadingLevel[0].uwFlags = 1;
-    strcpy(GAM_g_a_stLoadingLevel[0].szName, GAM_g_szLoadingLevelSimple);
+    strcpy(GAM_g_a_stLoadingLevel[0].szName, "S");
     GAM_g_a_stLoadingLevel[1].uwFlags = 2;
-    strcpy(GAM_g_a_stLoadingLevel[1].szName, GAM_g_szLoadingLevelMulti);
+    strcpy(GAM_g_a_stLoadingLevel[1].szName, "M");
 }
 
 /* 0x196590 — nom du volume du CD (vide si absent) */
 char *GAM_GetCDLabel(void)
 {
-    strcpy(GAM_g_szCDLabel, GAM_g_szEmptyString);
+    strcpy(GAM_g_szCDLabel, "");
     GetVolumeInformationA(GAM_g_szCDRootPath, GAM_g_szCDLabel, GAM_C_ulCDLabelSize, NULL, NULL, NULL, NULL, 0);
     return GAM_g_szCDLabel;
 }
@@ -92,7 +82,7 @@ void GAM_fn_vWriteStringInUbiIniFile(char *szSection, char *szKey, char *szValue
     char szIniFile[GAM_C_ulIniPathSize];
 
     GetWindowsDirectoryA(szIniFile, GAM_C_ulIniPathSize);
-    strcat(szIniFile, GAM_g_szUbiIniFile);
+    strcat(szIniFile, "/UbiSoft/Ubi.ini");
     WritePrivateProfileStringA(szSection, szKey, szValue, szIniFile);
 }
 
@@ -102,7 +92,7 @@ void GAM_fn_vReadStringInUbiIniFile(char *szSection, char *szKey, ubiS32 lSize, 
     char szIniFile[GAM_C_ulIniPathSize];
 
     GetWindowsDirectoryA(szIniFile, GAM_C_ulIniPathSize);
-    strcat(szIniFile, GAM_g_szUbiIniFile);
+    strcat(szIniFile, "/UbiSoft/Ubi.ini");
     GetPrivateProfileStringA(szSection, szKey, szResult, szResult, (ubiU32)lSize, szIniFile);
 }
 
@@ -114,13 +104,13 @@ void GAM_fn_vTreatExeParameters(void)
     char szLevel[40] = " ";
 
     GAM_g_bFirstLevelFromCommandLine = 0;
-    if (strstr(fn_szGetExeCommandLine(), GAM_g_szLevelParameter) != NULL) {
-        sscanf(strstr(fn_szGetExeCommandLine(), GAM_g_szLevelParameter) + 7, GAM_g_szFmtString, szLevel);
+    if (strstr(fn_szGetExeCommandLine(), "-level:") != NULL) {
+        sscanf(strstr(fn_szGetExeCommandLine(), "-level:") + 7, "%s", szLevel);
         strcpy(GAM_g_stEngineStructure.szFirstLevelName, szLevel);
         GAM_g_bFirstLevelFromCommandLine = 1;
     }
     if (GLI_fnl_InitDll() == 0) {
-        Erm_fn_iMessageBox(GAM_g_szNoGraphicsDll, GAM_g_szSetupProblem, GAM_C_ulSetupErrorStyle);
+        Erm_fn_iMessageBox("Graphics Dll not found, run install", "Setup problem", GAM_C_ulSetupErrorStyle);
         exit(-1);
     }
     szGameData[0] = 'G';
@@ -136,9 +126,6 @@ void GAM_fn_vTreatExeParameters(void)
 }
 
 /* ---- photos d'écran ---- */
-extern char GAM_g_szSnapShotDirectory[];     /* "SnapShot\\" (section de code) */
-extern char GAM_g_szFmtSnapShotFile[];       /* "%s%s%02d.bmp" */
-extern char GAM_g_szFmtSnapShotNumber[];     /* "%02d.bmp" */
 
 #define GAM_C_ulMaxSnapShots 100
 
@@ -152,14 +139,14 @@ ACP_tdxBool GAM_fn_bGetSnapShotName(char *szBase, char *szName)
     char *p_cNumber;
     ubiU32 ulNumber = 0;
 
-    sprintf(szPath, GAM_g_szFmtSnapShotFile, GAM_g_szSnapShotDirectory, szBase, 0);
-    p_cNumber = szPath + (strlen(szBase) + strlen(GAM_g_szSnapShotDirectory));
+    sprintf(szPath, "%s%s%02d.bmp", "SnapShot\\", szBase, 0);
+    p_cNumber = szPath + (strlen(szBase) + strlen("SnapShot\\"));
     while (FIL_fn_bIsFileExist(szPath) && ulNumber < GAM_C_ulMaxSnapShots) {
         ulNumber++;
-        sprintf(p_cNumber, GAM_g_szFmtSnapShotNumber, ulNumber);
+        sprintf(p_cNumber, "%02d.bmp", ulNumber);
     }
     if (ulNumber >= GAM_C_ulMaxSnapShots)
         return 0;
-    strncpy(szName, szPath + strlen(GAM_g_szSnapShotDirectory), strlen(szBase) + 2);
+    strncpy(szName, szPath + strlen("SnapShot\\"), strlen(szBase) + 2);
     return 1;
 }

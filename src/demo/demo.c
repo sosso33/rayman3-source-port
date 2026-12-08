@@ -77,7 +77,6 @@ extern ubiU32 DEMO_g_ulReadPosition;
 extern void *DEMO_g_p_vReadPointer;
 extern ubiU32 DEMO_g_ulFrameCounter;
 extern ubiU32 DEMO_g_ulStartTime;
-extern char DEMO_g_szPlayDemo[];             /* "PLAY DEMO\n" (section de code) */
 
 #define DEMO_C_uwModeRead 2
 #define DEMO_C_ulMapNameSize 20
@@ -109,7 +108,7 @@ void DEMO_fn_vPrepareForRead(ubiS32 lMode)
     }
     DEMO_g_ulReadPosition = 0;
     DEMO_g_p_vReadPointer = DEMO_g_p_vDemoBuffer;
-    OutputDebugStringA(DEMO_g_szPlayDemo);
+    OutputDebugStringA("PLAY DEMO\n");
     DEMO_g_ulFrameCounter = 0;
     DEMO_g_ulStartTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
 }

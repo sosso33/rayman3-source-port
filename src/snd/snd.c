@@ -414,11 +414,10 @@ ubiS32 SND_fn_s32AddVolumeLineSound(void)
 /* ---- lot jeu ---- */
 #include "../platform/r3_port.h"
 
-extern char SND_g_szCurrentDirectory[];      /* "." (section de code) */
 
 /* 0x1e1310 — répertoire courant des sons : toujours « . » */
 ACP_tdxBool SND_fn_bGetCurrentDirectory(char *szDirectory, ubiS32 lSize)
 {
-    strncpy(szDirectory, SND_g_szCurrentDirectory, (R3_size_t)lSize);
+    strncpy(szDirectory, ".", (R3_size_t)lSize);
     return 1;
 }

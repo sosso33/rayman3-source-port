@@ -62,7 +62,7 @@ tdstNodeInterpret *fn_p_stMorphingMT(HIE_tdstSuperObject *hSO, tdstNodeInterpret
             a_xRates[k] = AI_C_xPercentToUnit * (MTH_tdxReal)stValue.uParam.lValue;
     }
     if ((ubiS16)MOR_fn_xMorphing(hSO, wChannel, a_wTargets, ucNb, a_xRates, wDuration, 2) == -1)
-        fn_vMorphError(AI_g_szMorphSameNbPoints);
+        fn_vMorphError("Morphing requires objects with the same number of points");
     return p_stNode;
 }
 
@@ -86,7 +86,7 @@ tdstNodeInterpret *fn_p_stMorphing(HIE_tdstSuperObject *hSO, tdstNodeInterpret *
     if ((ubiU8)PLA_bCheckDistForMorph(hSO) == 0)
         MOR_fn_xStopMorph(hSO, wDuration);
     if ((ubiS16)MOR_fn_xMorphing(hSO, (ubiS16)(wChannel - 1), &wTarget, 1, &xRate, wDuration, 2) == -1)
-        fn_vMorphError(AI_g_szMorphTwoObjectsSameNbPoints);
+        fn_vMorphError("Morphing requires two objects with the same number of points");
     return p_stNode;
 }
 
@@ -161,7 +161,7 @@ tdstNodeInterpret *fn_p_stPrepareMorphMT(HIE_tdstSuperObject *hSO, tdstNodeInter
     if ((ubiS16)MOR_fn_xPrepareMorph(hSO, (ubiS16)stChannel.uParam.lValue, a_wTargets, ucNb, stB.uParam.lValue,
                                      a_xStart, a_xRates, (ubiU8)stC.uParam.lValue,
                                      (ubiS16)stD.uParam.lValue) == -1)
-        fn_vMorphError(AI_g_szMorphMultiTargetFailed);
+        fn_vMorphError("Multi target Morphing failed");
     return p_stNode;
 }
 
@@ -181,6 +181,6 @@ tdstNodeInterpret *fn_p_stPrepareMorph(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     wTarget = (ubiS16)stB.uParam.lValue;
     if ((ubiS16)MOR_fn_xPrepareMorph(hSO, (ubiS16)stA.uParam.lValue, &wTarget, 1, stC.uParam.lValue, &xStart, &xRate,
                                      (ubiU8)stD.uParam.lValue, (ubiS16)stE.uParam.lValue) == -1)
-        fn_vMorphError(AI_g_szMorphTwoObjectsSameNbPoints);
+        fn_vMorphError("Morphing requires two objects with the same number of points");
     return p_stNode;
 }

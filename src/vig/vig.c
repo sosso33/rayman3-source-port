@@ -273,8 +273,6 @@ void VIG_fn_vInitVignette(void)
 #define VIG_C_eSynchroDefault 255
 
 extern ubiU8 AI_g_ucExecuteVariableFlag;        /* en fait : début du chemin du CD (chaîne), voir vig.c */
-extern const char VIG_g_szFormatCDPath[];
-extern const char VIG_g_szInsertCD[];
 
 /* Recopie la vignette dans la fenêtre de rendu et échange les tampons, sous la protection du sémaphore */
 static void VIG_fn_vBlitAndFlip(VIG_tdstVignetteStructure *p_stVig)
@@ -386,10 +384,10 @@ void VIG_fn_vOpenBigFileVignette(char *szName)
     VIG_g_p_stBigFileVignette = FIL_fn_vOpenConcatFile(szName);
     if (VIG_g_p_stBigFileVignette == NULL) {
         strcpy(szSavedName, szName);
-        sprintf(szName, VIG_g_szFormatCDPath, (char *)&AI_g_ucExecuteVariableFlag, szSavedName);
+        sprintf(szName, "%s\\%s", (char *)&AI_g_ucExecuteVariableFlag, szSavedName);
         VIG_g_p_stBigFileVignette = FIL_fn_vOpenConcatFile(szName);
         while (VIG_g_p_stBigFileVignette == NULL) {
-            if (Erm_fn_iMessageBox((char *)VIG_g_szInsertCD, (char *)VIG_g_szInsertCD, VIG_C_ulInsertCDStyle) ==
+            if (Erm_fn_iMessageBox((char *)"Please insert the CD", (char *)"Please insert the CD", VIG_C_ulInsertCDStyle) ==
                 VIG_C_lMessageBoxCancel)
                 exit(-1);
             VIG_g_p_stBigFileVignette = FIL_fn_vOpenConcatFile(szName);

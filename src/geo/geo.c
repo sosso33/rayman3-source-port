@@ -1122,8 +1122,6 @@ void GEO_fn_vAddObjectToSphere(GEO_tdstGeometricObject *p_stObj, MTH3D_tdstVecto
 #define GEO_C_lMaxVertexPerObject 5000
 #define GEO_C_lMaxVertexBitsBytes ((GEO_C_lMaxVertexPerObject + 7) / 8)
 
-extern const char GEO_g_szTooMuchPoints[];
-extern const char GEO_g_szInfo[];
 ubiS32 Erm_fn_iMessageBox(char *szText, char *szTitle, ubiU32 ulStyle);
 
 /* 0xe86b0 : pour chaque élément (triangles), liste croissante des points de l'objet qu'il utilise (canal mémoire
@@ -1137,8 +1135,8 @@ ubiS32 GEO_xComputeIndexUsedByElements(GEO_tdstGeometricObject *p_stObj)
     if (p_stObj->xNbPoints > GEO_C_lMaxVertexPerObject) {
         char szMessage[200];
 
-        sprintf(szMessage, GEO_g_szTooMuchPoints, p_stObj->xNbPoints, GEO_C_lMaxVertexPerObject);
-        Erm_fn_iMessageBox(szMessage, (char *)GEO_g_szInfo, 0);
+        sprintf(szMessage, "(GEO_xComputeIndexUsedByElements) Too much points in object : %d (C_lMaxVertexPerObject = %d)\n", p_stObj->xNbPoints, GEO_C_lMaxVertexPerObject);
+        Erm_fn_iMessageBox(szMessage, (char *)"Info", 0);
     }
     for (xElem = 0; xElem < p_stObj->xNbElements; xElem++) {
         GEO_tdstElementIndexedTriangles *p_stTri;

@@ -11,4 +11,3 @@ WAT_g_p_vHeightBuffer	0x19aed4	4	void* : tampon de hauteurs (supposé)
 WAT_g_p_vHeightBuffer2	0x19aed8	4	void* : second tampon de hauteurs (supposé)
 WAT_g_ulUnknown19aef0	0x19aef0	4	ubiU32 : remis à 0 par WAT_vClose (rôle inconnu)
 WAT_g_ulUnknown19aefc	0x19aefc	4	ubiU32 : remis à 0 par WAT_vClose (rôle inconnu)
-WAT_g_szWaterEffect	code:0x29ae78	12	char[] : "watereffect"

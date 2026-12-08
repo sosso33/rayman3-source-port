@@ -131,7 +131,6 @@ void SAV2_fn_vDesInit(void)
  * ===================================================================================================== */
 
 extern SAV2_tdstList SAV2_g_stList;
-extern char SAV2_g_szFmtSearchSaves[];       /* "%s\\*.sav" (section de code) */
 
 /* Types de tdstGetSetParam rendus pour chaque type de champ (valeurs de tdstGetSetParam.eType) */
 #define SAV2_C_eGetSetTypeUnsignedByte 3      /* (AI_C_eGetSetTypeFrequency dans ai.h, supposé) */
@@ -287,7 +286,7 @@ ACP_tdxBool SAV2_fn_bActualizeExistingSave(void)
 
     if (SAV2_g_p_stExistingSaveFiles != NULL)
         FIL_fn_vDestroySearchedFile(SAV2_g_p_stExistingSaveFiles);
-    sprintf(szPattern, SAV2_g_szFmtSearchSaves, fn_szGetSaveGameDataPath());
+    sprintf(szPattern, "%s\\*.sav", fn_szGetSaveGameDataPath());
     SAV2_g_p_stExistingSaveFiles = FIL_fn_hSearchFile(szPattern, 0);
     for (p_stFile = SAV2_g_p_stExistingSaveFiles->p_stFirst; p_stFile != NULL; p_stFile = p_stFile->p_stNext)
         *strrchr(p_stFile->p_szFileName, '.') = '\0';

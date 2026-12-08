@@ -4,7 +4,6 @@
  */
 #include "pld.h"
 
-extern char PLD_g_szSoundBankGame[];   /* "GAME" */
 extern PLD_tdstLevelObjectList PLD_g_stLevelObjectList;
 extern ubiU32 PLD_g_a_ulAnimBankSlotData[];   /* [13][100], parcouru à plat (index de banque non borné) */
 extern PLD_tdstAnimBank PLD_g_a_stAnimBank[];
@@ -17,7 +16,7 @@ void PLD_fn_vUnLoadLevel(void)
 {
     ubiU32 i;
 
-    SND_fn_bUnloadBank(PLD_g_szSoundBankGame);
+    SND_fn_bUnloadBank("GAME");
     HMU_fn_vDeleteLevelMemories();
     MNC_fn_pcUnLoadArea(PLD_C_ulLevelArea);
     for (i = 0; i < PLD_g_stLevelObjectList.ulNumber; i++) {
@@ -58,22 +57,6 @@ extern ubiU32 GLI_g_a_ulTextureChannel[];
 extern void *PLD_g_a_p_stSavedTextures[];
 extern ubiU32 PLD_g_a_ulSavedTextureChannel[];
 extern char PLD_g_szActorSoundBank[];
-extern char PLD_g_szSoundBankFix[];          /* "fixe" (section de code) */
-/* Chaînes de la section de code (passées telles quelles à la bibliothèque : même adresse que l'original) */
-extern char PLD_g_szFmtDecimal[];            /* "%d" */
-extern char PLD_g_szMultiPlayerSuffix[];     /* "MP" */
-extern char PLD_g_szFmtConcat[];             /* "%s%s" */
-extern char PLD_g_szGameData[];              /* "GAMEDATA" */
-extern char PLD_g_szBinDirectory[];          /* "BIN" */
-extern char PLD_g_szFmtPath[];               /* "%s\\%s" */
-extern char PLD_g_szFmtLanguage[];           /* "Texts/%s" */
-extern char PLD_g_szFmtKeyFrames[];          /* "%sKf" */
-extern char PLD_g_szFmtLvlKeyFrames[];       /* "%s/%sKf" */
-extern char PLD_g_szFixKeyFrames[];          /* "FixKf" */
-extern char PLD_g_szFmtString[];             /* "%s" */
-extern char PLD_g_szFmtVertexBuffer[];       /* "%s\\%s_vb" */
-extern char PLD_g_szFmtTransition[];         /* "%s\\transit" */
-extern char PLD_g_szFix[];                   /* "fix" */
 extern PLD_tdstBinaryInfo PLD_g_stBinaryInfo;
 extern PLD_tdfnAreaName PLD_g_a_fnAreaName[];
 extern char PLD_g_szDataDirectory[];
@@ -107,7 +90,7 @@ void PLD_fn_vUnLoadFix(void)
 {
     MNC_fn_pcUnLoadArea(PLD_C_ulFixArea);
     SHW_fn_vDesInitShadow(GAM_g_stEngineStructure.swDisplayDevice);
-    SND_fn_bUnloadBank(PLD_g_szSoundBankFix);
+    SND_fn_bUnloadBank("fixe");
     strcpy(GAM_g_stEngineStructure.szLevelName, GAM_g_stEngineStructure.szNextLevelName);
     if (PLD_g_p_vFixMemory != NULL)
         HMU_fn_vFree(&PLD_g_p_vFixMemory, 1);
@@ -167,7 +150,7 @@ void PLD_fn_vUnLoadLevelFamilies(void)
             continue;
         ucPersonalId = fn_ucFindPersonalIdOfPersonalType(p_stStdGame->otObjectPersonalType);
         if (GAM_fn_bIsActorToLoad(ucPersonalId)) {
-            sprintf(PLD_g_szActorSoundBank + 1, PLD_g_szFmtDecimal, ucPersonalId);
+            sprintf(PLD_g_szActorSoundBank + 1, "%d", ucPersonalId);
             SND_fn_bUnloadBank(PLD_g_szActorSoundBank);
         }
     }
@@ -237,31 +220,31 @@ char *PLD_szLocationFromAreaId(ubiS32 eArea, char *szName)
 
     szAreaName = PLD_g_a_fnAreaName[eArea](szName);
     if (GAM_fn_vGetLoadingLevel(PLD_C_ulLoadingLevelMultiPlayer))
-        strcat(szAreaName, PLD_g_szMultiPlayerSuffix);
+        strcat(szAreaName, "MP");
     strcpy(szLocalName, szAreaName);
-    sprintf(PLD_g_szDataDirectory, PLD_g_szFmtConcat, PLD_g_bUseDataPaths ? DPT_g_a_cDataPaths : PLD_g_szGameData, PLD_g_szBinDirectory);
-    sprintf(PLD_g_szFileName, PLD_g_szFmtPath, PLD_g_szDataDirectory, szLocalName);
+    sprintf(PLD_g_szDataDirectory, "%s%s", PLD_g_bUseDataPaths ? DPT_g_a_cDataPaths : "GAMEDATA", "BIN");
+    sprintf(PLD_g_szFileName, "%s\\%s", PLD_g_szDataDirectory, szLocalName);
     return PLD_g_szFileName;
 }
 
 /* 0x1640c0 */
 char *PLD_szLanguageName(char *szName)
 {
-    sprintf(PLD_g_szFileName, PLD_g_szFmtLanguage, szName);
+    sprintf(PLD_g_szFileName, "Texts/%s", szName);
     return PLD_g_szFileName;
 }
 
 /* 0x164130 */
 char *PLD_szKeyFramesName(char *szName)
 {
-    sprintf(PLD_g_szFileName, PLD_g_szFmtKeyFrames, szName, szName);
+    sprintf(PLD_g_szFileName, "%sKf", szName, szName);
     return PLD_g_szFileName;
 }
 
 /* 0x1641b0 */
 char *PLD_szLvlKeyFramesName(char *szName)
 {
-    sprintf(PLD_g_szFileName, PLD_g_szFmtLvlKeyFrames, szName, szName);
+    sprintf(PLD_g_szFileName, "%s/%sKf", szName, szName);
     return PLD_g_szFileName;
 }
 
@@ -269,34 +252,34 @@ char *PLD_szLvlKeyFramesName(char *szName)
 char *PLD_szFixKeyFramesName(char *szName)
 {
     (void)szName;
-    return strcpy(PLD_g_szFileName, PLD_g_szFixKeyFrames);
+    return strcpy(PLD_g_szFileName, "FixKf");
 }
 
 /* 0x164290 */
 char *PLD_szAnimationName(char *szName)
 {
-    sprintf(PLD_g_szFileName, PLD_g_szFmtString, szName);
+    sprintf(PLD_g_szFileName, "%s", szName);
     return PLD_g_szFileName;
 }
 
 /* 0x164300 */
 char *PLD_szVertexBufferName(char *szName)
 {
-    sprintf(PLD_g_szFileName, PLD_g_szFmtVertexBuffer, szName, szName);
+    sprintf(PLD_g_szFileName, "%s\\%s_vb", szName, szName);
     return PLD_g_szFileName;
 }
 
 /* 0x164380 */
 char *PLD_szTransitionName(char *szName)
 {
-    sprintf(PLD_g_szFileName, PLD_g_szFmtTransition, szName);
+    sprintf(PLD_g_szFileName, "%s\\transit", szName);
     return PLD_g_szFileName;
 }
 
 /* 0x1643f0 */
 char *PLD_szLevelName(char *szName)
 {
-    sprintf(PLD_g_szFileName, PLD_g_szFmtPath, szName, szName);
+    sprintf(PLD_g_szFileName, "%s\\%s", szName, szName);
     return PLD_g_szFileName;
 }
 
@@ -304,5 +287,5 @@ char *PLD_szLevelName(char *szName)
 char *PLD_szFixName(char *szName)
 {
     (void)szName;
-    return strcpy(PLD_g_szFileName, PLD_g_szFix);
+    return strcpy(PLD_g_szFileName, "fix");
 }

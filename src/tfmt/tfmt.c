@@ -151,7 +151,6 @@ void TFMT_vSetDefaultValuesCharacter(MTH_tdxReal xWidth, MTH_tdxReal xSizeX, MTH
 extern MTH_tdxReal TFMT_g_a_xScale[TFMT_C_ulNbCharacters];
 extern ubiS32 TFMT_g_lNbScales;
 extern TFMT_tdstTextAffiche TFMT_g_a_stTextAffiche[TFMT_C_ucNbTextSlots];
-extern char TFMT_g_szValueSeparator[];       /* ":" (section de code) */
 
 #define TFMT_C_xThousand 1000.0f
 
@@ -162,11 +161,11 @@ static ubiS32 TFMT_fn_lReadTable(char *szValues, MTH_tdxReal *a_xTable)
     char *szToken;
     ubiS32 lCount;
 
-    szToken = strtok(szValues, TFMT_g_szValueSeparator);
+    szToken = strtok(szValues, ":");
     a_xTable[0] = (MTH_tdxReal)atol(szToken) / TFMT_C_xThousand;
     lCount = 1;
     while (szToken != NULL && lCount < (ubiS32)TFMT_C_ulNbCharacters) {
-        szToken = strtok(NULL, TFMT_g_szValueSeparator);
+        szToken = strtok(NULL, ":");
         if (szToken == NULL)
             break;
         a_xTable[lCount] = (MTH_tdxReal)atol(szToken) / TFMT_C_xThousand;

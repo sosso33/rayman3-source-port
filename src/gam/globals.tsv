@@ -24,9 +24,6 @@ GAM_g_lIniOption24b6a8	0x24b6a8	4	ubiS32 : réglage imposé à 1 (rôle inconnu)
 GAM_g_ucIniOption24b638	0x24b638	1	ubiU8 : réglage imposé à 0 (rôle inconnu)
 GAM_g_lIniOption10ba4	0x10ba4	4	ubiS32 : réglage imposé à 2 (rôle inconnu)
 GAM_g_lIniOption10ba8	0x10ba8	4	ubiS32 : réglage imposé à 5 (rôle inconnu)
-GAM_g_szEmptyString	code:0x29c5b9	1	char[] : "" (constante de la section de code)
-GAM_g_szTextureModeAgp	code:0x29c5ba	4	char[] : "Agp"
-GAM_g_szGameDataPath	code:0x29c5be	9	char[] : "Gamedata"
 GAM_g_a_p_stBlockEventSlot	0x255d48	88	_SND_tdstBlockEvent*[22] : emplacements d'événements sonores (taille d'après l'écart avec la globale suivante)
 GAM_g_stActorsToLoad	0x255da0	20	GAM_tdstIdsToLoad : types d'acteurs à charger
 GAM_g_stFamiliesToLoad	0x255db4	20	GAM_tdstIdsToLoad : familles à charger
@@ -47,12 +44,3 @@ GAM_g_stTransitionCriticalSection	0x2558a8	24	R3_CRITICAL_SECTION : section crit
 GAM_g_szCDLabel	0x24bab8	128	char[128] : nom du volume du CD (GAM_GetCDLabel)
 GAM_g_szCDRootPath	0x24bab0	8	char[] : racine du CD passée à GetVolumeInformationA (taille supposée)
 GAM_g_bFirstLevelFromCommandLine	0x275555	1	ubiU8 : premier niveau imposé par « -level: »
-GAM_g_szLoadingLevelSimple	code:0x29cf4e	2	char[] : "S" (constante de la section de code)
-GAM_g_szLoadingLevelMulti	code:0x29cf50	2	char[] : "M"
-GAM_g_szUbiIniFile	code:0x29c5f0	17	char[] : "/UbiSoft/Ubi.ini"
-GAM_g_szLevelParameter	code:0x29c8ea	8	char[] : "-level:"
-GAM_g_szFmtString	code:0x29c8f2	3	char[] : "%s"
-GAM_g_szNoGraphicsDll	code:0x29c8f5	36	char[] : "Graphics Dll not found, run install"
-GAM_g_szSetupProblem	code:0x29c919	14	char[] : "Setup problem"
-GAM_g_szFmtSnapShotFile	code:0x29cfe9	13	char[] : "%s%s%02d.bmp"
-GAM_g_szFmtSnapShotNumber	code:0x29cff6	9	char[] : "%02d.bmp"

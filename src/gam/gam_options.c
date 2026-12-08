@@ -43,9 +43,6 @@ extern ubiS32 GAM_g_lIniOption24b6a8;
 extern ubiU8 GAM_g_ucIniOption24b638;
 extern ubiS32 GAM_g_lIniOption10ba4;
 extern ubiS32 GAM_g_lIniOption10ba8;
-extern char GAM_g_szEmptyString[];        /* "" */
-extern char GAM_g_szTextureModeAgp[];     /* "Agp" */
-extern char GAM_g_szGameDataPath[];       /* "Gamedata" */
 
 #define GAM_C_lMaxVolume 127
 
@@ -171,17 +168,17 @@ void GAM_fn_vGetRandomMapAndDemoName(char **p_szMapName, char **p_szDemoName)
  * l'original (0x129250 et 0x129210 : blr seul) sont omises. */
 void GAM_fn_vReadUbiIniFileForGame(void)
 {
-    GLI_fnv_SetModeByString(GAM_g_szEmptyString);
+    GLI_fnv_SetModeByString("");
     GLI_fn_vSetAdapter(0);
-    GLI_fn_vSetAdapterIdentifierByName(GAM_g_szEmptyString);
+    GLI_fn_vSetAdapterIdentifierByName("");
     GLI_fn_vSetCompressTexture(0);
     GLI_fn_vSetTnLWanted(1);
     GLI_fn_vSetTriLinearWanted(1);
-    GLI_vSetTextureMode(GAM_g_szTextureModeAgp);
+    GLI_vSetTextureMode("Agp");
     GAM_g_lIniOption24b6ac = 0;
     GAM_g_lIniOption24b6a8 = 1;
     GAM_g_ucIniOption24b638 = 0;
     GAM_g_lIniOption10ba4 = 2;
     GAM_g_lIniOption10ba8 = 5;
-    fn_vSetGameDataPath(GAM_g_szGameDataPath);
+    fn_vSetGameDataPath("Gamedata");
 }

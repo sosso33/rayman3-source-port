@@ -10,4 +10,3 @@ DEMO_g_ulReadPosition	0x24c3ec	4	ubiU32 : position de lecture dans le tampon (su
 DEMO_g_p_vReadPointer	0x24c3f4	4	void* : pointeur de lecture dans le tampon des démos (supposé)
 DEMO_g_ulFrameCounter	0x24c3e8	4	ubiU32 : trames lues (supposé)
 DEMO_g_ulStartTime	0x24c3e4	4	ubiU32 : heure du moteur au début de la lecture
-DEMO_g_szPlayDemo	code:0x29c97a	11	char[] : "PLAY DEMO\n" (constante de la section de code)

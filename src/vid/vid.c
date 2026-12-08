@@ -8,14 +8,6 @@ extern VIDSPE_tdstPlayer VIDSPE_g_stPlayer;
 extern VIDSPE_tdstQuality VIDSPE_g_stQuality;
 extern VID_tdstVideoList VID_g_stVideoList;
 extern ubiU32 VID_g_bPlayingVideoAfterLevel;
-/* Chaînes de la section de code */
-extern char VIDSPE_g_szUbiIniFile[];         /* "/UbiSoft/Ubi.ini" */
-extern char VIDSPE_g_szIniSection[];         /* "Rayman3" */
-extern char VIDSPE_g_szIniWantedQuality[];   /* "Video_WantedQuality" */
-extern char VIDSPE_g_szIniRealQuality[];     /* "Video_RealQuality" */
-extern char VIDSPE_g_szIniBitsPerPixel[];    /* "Video_BPP" */
-extern char VIDSPE_g_szIniAutoAdjust[];      /* "Video_AutoAdjustQuality" */
-
 #define VIDSPE_C_ulVolumeScale 206
 #define VIDSPE_C_ulIniPathSize 1024
 
@@ -40,15 +32,15 @@ void VIDSPE_fn_vDefaultVideoQuality(void)
     char szIniFile[VIDSPE_C_ulIniPathSize];
 
     GetWindowsDirectoryA(szIniFile, VIDSPE_C_ulIniPathSize);
-    strcat(szIniFile, VIDSPE_g_szUbiIniFile);
+    strcat(szIniFile, "/UbiSoft/Ubi.ini");
     VIDSPE_g_stQuality.ucWantedQuality =
-        (ubiU8)GetPrivateProfileIntA(VIDSPE_g_szIniSection, VIDSPE_g_szIniWantedQuality, 0, szIniFile);
+        (ubiU8)GetPrivateProfileIntA("Rayman3", "Video_WantedQuality", 0, szIniFile);
     VIDSPE_g_stQuality.ucRealQuality =
-        (ubiU8)GetPrivateProfileIntA(VIDSPE_g_szIniSection, VIDSPE_g_szIniRealQuality, 0, szIniFile);
+        (ubiU8)GetPrivateProfileIntA("Rayman3", "Video_RealQuality", 0, szIniFile);
     VIDSPE_g_stQuality.ucBitsPerPixel =
-        (ubiU8)GetPrivateProfileIntA(VIDSPE_g_szIniSection, VIDSPE_g_szIniBitsPerPixel, 32, szIniFile);
+        (ubiU8)GetPrivateProfileIntA("Rayman3", "Video_BPP", 32, szIniFile);
     VIDSPE_g_stQuality.bAutoAdjustQuality =
-        (ubiU8)GetPrivateProfileIntA(VIDSPE_g_szIniSection, VIDSPE_g_szIniAutoAdjust, 1, szIniFile);
+        (ubiU8)GetPrivateProfileIntA("Rayman3", "Video_AutoAdjustQuality", 1, szIniFile);
 }
 
 /* 0x171ac0 — joue la vidéo tout de suite (ucParam1 et ucParam2 ignorés) */

@@ -250,7 +250,6 @@ ubiU32 AGO3_DisplayTransitionMessage(GLD_tdstViewportAttributes *p_stVpt)
 #include "../platform/r3_port.h"
 
 extern GLD_tdstViewportAttributes *AGO2_g_p_stCurrentViewport;
-extern char AGO2_g_szMemError[];             /* "AGO2MEM DECONNE UN MAX !!!\n" (section de code) */
 
 void GLI_vDisplaySerialLeaves(GLD_tdstViewportAttributes *p_stVpt, void *d_stLeaves, ubiS32 lNb, void *p_stMaterial,
                               MTH_tdxReal xSizeX, MTH_tdxReal xSizeY);
@@ -270,7 +269,7 @@ void AGO2_DisplayRainParticleSpriteGroup(AGO2_Part_ *p_stPart);
 void AGO2_DisplayFlowMotionBlur(AGO2_Part_ *p_stPart)
 {
     if (p_stPart->ulMemHandle != 0 && AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle) == NULL)
-        printf(AGO2_g_szMemError);
+        printf("AGO2MEM DECONNE UN MAX !!!\n");
 }
 
 /* 0x1d5e0 */
@@ -282,7 +281,7 @@ void AGO2_DisplayLeaves(AGO2_Part_ *p_stPart)
         return;
     d_vParticles = AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle);
     if (d_vParticles == NULL) {
-        printf(AGO2_g_szMemError);
+        printf("AGO2MEM DECONNE UN MAX !!!\n");
         return;
     }
     GLI_vDisplaySerialLeaves(AGO2_g_p_stCurrentViewport, d_vParticles, p_stPart->lNbParticles, p_stPart->p_stMaterial,
@@ -298,7 +297,7 @@ void AGO2_DisplayFlow(AGO2_Part_ *p_stPart)
         return;
     d_vParticles = AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle);
     if (d_vParticles == NULL) {
-        printf(AGO2_g_szMemError);
+        printf("AGO2MEM DECONNE UN MAX !!!\n");
         return;
     }
     GLI_vDisplaySerialFlow(AGO2_g_p_stCurrentViewport, d_vParticles, p_stPart->lNbParticles, p_stPart->p_stMaterial,
@@ -314,7 +313,7 @@ void AGO2_DisplayBees(AGO2_Part_ *p_stPart)
         return;
     d_vParticles = AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle);
     if (d_vParticles == NULL) {
-        printf(AGO2_g_szMemError);
+        printf("AGO2MEM DECONNE UN MAX !!!\n");
         return;
     }
     GLI_vDisplaySerialBees(AGO2_g_p_stCurrentViewport, d_vParticles, p_stPart->lNbParticles, p_stPart->p_stMaterial,
@@ -330,7 +329,7 @@ void AGO2_DisplayRainParticleSpriteGroup(AGO2_Part_ *p_stPart)
         return;
     d_vParticles = AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle);
     if (d_vParticles == NULL) {
-        printf(AGO2_g_szMemError);
+        printf("AGO2MEM DECONNE UN MAX !!!\n");
         return;
     }
     if (p_stPart->lNbParticles == 0)
@@ -475,7 +474,7 @@ void AGO2_DisplayBalloon(AGO2_Part_ *p_stPart)
 
     p_stBalloon = (AGO2_tdstBalloon *)AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle);
     if (p_stBalloon == NULL) {
-        printf(AGO2_g_szMemError);
+        printf("AGO2MEM DECONNE UN MAX !!!\n");
         p_stPart->ulFlags |= AGO2_C_ulFlagDead;
         return;
     }
@@ -521,7 +520,7 @@ void AGO2_DisplayForceField(AGO2_Part_ *p_stPart)
 
     p_stQuad = (AGO2_tdstBalloon *)AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle);
     if (p_stQuad == NULL) {
-        printf(AGO2_g_szMemError);
+        printf("AGO2MEM DECONNE UN MAX !!!\n");
         p_stPart->ulFlags |= AGO2_C_ulFlagDead;
         return;
     }
@@ -554,7 +553,7 @@ static void AGO2_fn_vFade(AGO2_Part_ *p_stPart)
     }
     p_stParticle = (AGO2_tdstFadingParticle *)AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle);
     if (p_stParticle == NULL) {
-        printf(AGO2_g_szMemError);
+        printf("AGO2MEM DECONNE UN MAX !!!\n");
         return;
     }
     xDecrease = AGO_g_xFrameParam * p_stPart->xFadeSpeed;
@@ -623,7 +622,7 @@ static AGO2_tdstMovingParticle *AGO2_fn_p_stGetMovingParticles(AGO2_Part_ *p_stP
     }
     d_stParticles = (AGO2_tdstMovingParticle *)AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle);
     if (d_stParticles == NULL)
-        printf(AGO2_g_szMemError);
+        printf("AGO2MEM DECONNE UN MAX !!!\n");
     return d_stParticles;
 }
 

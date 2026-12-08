@@ -12,10 +12,6 @@
 
 extern ubiS32 AI_g_lScreenFrequency;        /* 50 ou 60 (Hz, supposé) ; zone du TOC */
 extern ubiS32 AI_g_bGameDataPathSet;
-extern char AI_g_szLoadingLevelS[];         /* "S" (section de code) */
-extern char AI_g_szLoadingLevelM[];         /* "M" */
-extern char AI_g_szUndefinedCinematic[];    /* "Try to start an undefined cinematic" */
-extern char AI_g_szCinematicError[];        /* "Cinematic error" */
 
 /* Valeur entière d'un paramètre : un réel est tronqué */
 static ubiS32 fn_lGetParamAsInteger(tdstGetSetParam *p_stParam)
@@ -349,8 +345,8 @@ tdstNodeInterpret *fn_p_stLoadingLevel(HIE_tdstSuperObject *hSO, tdstNodeInterpr
         return p_stNode;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     switch ((ubiS8)fn_lGetParamAsInteger(&stParam)) {
-    case 1: GAM_fn_vSetLoadingLevel(AI_g_szLoadingLevelS); break;
-    case 2: GAM_fn_vSetLoadingLevel(AI_g_szLoadingLevelM); break;
+    case 1: GAM_fn_vSetLoadingLevel("S"); break;
+    case 2: GAM_fn_vSetLoadingLevel("M"); break;
     default: GAM_fn_vSetLoadingLevel(NULL); break;
     }
     return p_stNode;
@@ -374,7 +370,7 @@ tdstNodeInterpret *fn_p_stStartCine(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
         if (p_stCine != NULL)
             fn_vLaunchEngineCinematics(p_stCine);
         else
-            Erm_fn_iMessageBox(AI_g_szUndefinedCinematic, AI_g_szCinematicError, AI_C_ulCinematicErrorBoxStyle);
+            Erm_fn_iMessageBox("Try to start an undefined cinematic", "Cinematic error", AI_C_ulCinematicErrorBoxStyle);
     }
     return p_stNode;
 }

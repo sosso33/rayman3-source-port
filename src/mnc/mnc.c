@@ -11,12 +11,6 @@ extern char *MNC_g_a_pvAreaBegin[];
 extern ubiU32 MNC_g_ulLastChecksum;
 /* Répertoire du CD (supposé) : l'adresse est enregistrée sous ce nom par src/ai_fn1 (un seul nom par adresse) */
 extern ubiU8 AI_g_ucExecuteVariableFlag;
-/* Chaînes de la section de code */
-extern char MNC_g_szLevelExtension[];        /* ".lvl" */
-extern char MNC_g_szFmtPath[];               /* "%s\\%s" */
-extern char MNC_g_szPointerExtension[];      /* ".ptr" */
-extern char MNC_g_szInsertCd[];              /* "Please insert the CD" */
-
 #define MNC_C_lOpenMode 0x8002              /* mode de _open : binaire, lecture et écriture */
 #define MNC_C_ulInsertCdStyle 0x40035       /* style de la boîte « insérer le CD » */
 #define MNC_C_iMessageBoxCancel 2           /* réponse qui quitte le jeu */
@@ -86,11 +80,11 @@ static ubiS32 MNC_fn_hOpenAreaFile(char *szFile, ACP_tdxBool bAskForCd)
     hFile = _open(szFile, MNC_C_lOpenMode);
     if (hFile == -1) {
         strcpy(szName, szFile);
-        sprintf(szFile, MNC_g_szFmtPath, (char *)&AI_g_ucExecuteVariableFlag, szName);
+        sprintf(szFile, "%s\\%s", (char *)&AI_g_ucExecuteVariableFlag, szName);
         hFile = _open(szFile, MNC_C_lOpenMode);
         while (hFile == -1) {
             if (bAskForCd) {
-                if (Erm_fn_iMessageBox(MNC_g_szInsertCd, MNC_g_szInsertCd, MNC_C_ulInsertCdStyle)
+                if (Erm_fn_iMessageBox("Please insert the CD", "Please insert the CD", MNC_C_ulInsertCdStyle)
                     == MNC_C_iMessageBoxCancel)
                     exit(-1);
             } else {
@@ -126,7 +120,7 @@ char *MNC_fn_pcLoadAreaWithAllocator(char *szName, ubiU32 ulArea, MNC_tdfnAlloca
     fn_TestTheCDLabel();
     MNC_g_a_pvAreaEnd[ulArea] = NULL;
     strcpy(szFile, szName);
-    strcat(szFile, MNC_g_szLevelExtension);
+    strcat(szFile, ".lvl");
     hFile = MNC_fn_hOpenAreaFile(szFile, 0);
     GAM_fn_vLeaveTransitionCriticalSection();
     if (__msl_filelength(hFile) <= 4) {
@@ -160,7 +154,7 @@ char *MNC_fn_pcLoadAreaWithAllocator(char *szName, ubiU32 ulArea, MNC_tdfnAlloca
     MNC_g_ulLastChecksum = ulSum;
 
     strcpy(szFile, szName);
-    strcat(szFile, MNC_g_szPointerExtension);
+    strcat(szFile, ".ptr");
     GAM_fn_vEnterTransitionCriticalSection();
     hFile = MNC_fn_hOpenAreaFile(szFile, 1);
     GAM_fn_vLeaveTransitionCriticalSection();

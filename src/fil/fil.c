@@ -152,8 +152,6 @@ void FIL_fn_vFirstInit(void)
     FIL_g_ucState275150 = 255;
 }
 
-extern char FIL_g_szEmptyPath[];   /* "" */
-extern char FIL_g_szModeWriteBinary[];   /* "wb" */
 
 /* 0xa3300 : enregistre une image RVB en JPEG (les composantes sont inversées le temps de l'écriture) */
 void FIL_fn_vSaveJPGInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
@@ -164,8 +162,8 @@ void FIL_fn_vSaveJPGInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
     ubiU8 *p_ucLine;
     ubiU32 ulStride;
 
-    FIL_fn_bValidatePath(FIL_g_szEmptyPath, p_szName);
-    FIL_fn_vOpenFile(&stFile, p_szName, FIL_g_szModeWriteBinary, 0);
+    FIL_fn_bValidatePath("", p_szName);
+    FIL_fn_vOpenFile(&stFile, p_szName, "wb", 0);
     if (stFile.p_vHandle == NULL)
         return;
     FIL_fn_vInvertRedAndBlue(p_stPicture);
@@ -192,13 +190,6 @@ void FIL_fn_vSaveJPGInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
 /* ===================================================================================================== *
  * Fichiers (bibliothèque C ou tampon en mémoire), fichiers concaténés, listes (lot jeu)
  * ===================================================================================================== */
-
-/* Chaînes de la section de code */
-extern char FIL_g_szDot[];                   /* "." */
-extern char FIL_g_szDotDot[];                /* ".." */
-extern char FIL_g_szFmtPath[];               /* "%s\\%s" */
-extern char FIL_g_szFmtString[];             /* "%s" */
-extern char FIL_g_szModeReadBinary[];        /* "rb" */
 
 #define FIL_C_lOpenMode 0x8002              /* mode de _open : binaire, lecture et écriture */
 #define FIL_C_lOpenRights 2048              /* droits passés à _open (supposé) */
@@ -295,7 +286,7 @@ ACP_tdxBool FIL_fn_bIsFileExist(char *szName)
     ACP_tdxBool bExist = 0;
     R3_FILE *p_stFile;
 
-    p_stFile = fopen(szName, FIL_g_szModeReadBinary);
+    p_stFile = fopen(szName, "rb");
     if (p_stFile != NULL) {
         fclose(p_stFile);
         bExist = 1;
@@ -319,9 +310,9 @@ void FIL_TryToInsertFileNameInList(FIL_tdstFileNameList_ *p_stList, char *szPath
 
     if (ulAttributes != (ulAttributes & p_stFound->ulAttributes))
         return;
-    if (strcmp(p_stFound->szName, FIL_g_szDot) == 0)
+    if (strcmp(p_stFound->szName, ".") == 0)
         return;
-    if (strcmp(p_stFound->szName, FIL_g_szDotDot) == 0)
+    if (strcmp(p_stFound->szName, "..") == 0)
         return;
     p_stElement = HMU_fn_p_vMalloc(sizeof(FIL_tdstFileNameListElement_), FIL_C_ucMemoryChannel);
     p_stElement->p_stNext = NULL;
@@ -330,10 +321,10 @@ void FIL_TryToInsertFileNameInList(FIL_tdstFileNameList_ *p_stList, char *szPath
     if (*szPath != '\0') {
         ulLength = strlen(p_stFound->szName);
         p_stElement->p_szFileName = HMU_fn_p_vMalloc(strlen(szPath) + (ulLength + 2), FIL_C_ucMemoryChannel);
-        sprintf(p_stElement->p_szFileName, FIL_g_szFmtPath, szPath, p_stFound->szName);
+        sprintf(p_stElement->p_szFileName, "%s\\%s", szPath, p_stFound->szName);
     } else {
         p_stElement->p_szFileName = HMU_fn_p_vMalloc(strlen(p_stFound->szName) + 1, FIL_C_ucMemoryChannel);
-        sprintf(p_stElement->p_szFileName, FIL_g_szFmtString, p_stFound->szName);
+        sprintf(p_stElement->p_szFileName, "%s", p_stFound->szName);
     }
     /* retrait d'une liste éventuelle (macro de liste : sans effet sur un élément neuf) */
     if (p_stElement->p_stNext != NULL)

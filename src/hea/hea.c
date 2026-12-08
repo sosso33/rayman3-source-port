@@ -50,8 +50,6 @@ extern ubiU32 HEA_g_ulSpreadPeriod;
 extern ubiU32 HEA_g_ulSpreadCounter;
 extern ubiU32 HEA_g_ulUnknown18aef4;
 extern ubiU32 HEA_g_ulUnknown18af00;
-extern const char HEA_g_szHeatFx[];
-extern const char HEA_g_szHeatFxUpper[];
 
 /* 0xfe0d0 : texture de chaleur (palettisée) sur l'étage 0 */
 void HEA_vSetTexture(void)
@@ -71,11 +69,11 @@ ACP_tdxBool HEA_bIsHeatMaterial(GEO_tdstElementIndexedTriangles *p_stElement)
 
         if (p_stTexture == NULL || p_stTexture->a128_cFileName[0] == 0)
             continue;
-        if (strstr(p_stTexture->a128_cFileName, HEA_g_szHeatFx) != NULL) {
+        if (strstr(p_stTexture->a128_cFileName, "_heatfx") != NULL) {
             HEA_g_ulHeatTextureStage = ulStage;
             return 1;
         }
-        if (strstr(p_stTexture->a128_cFileName, HEA_g_szHeatFxUpper) != NULL) {
+        if (strstr(p_stTexture->a128_cFileName, "_HEATFX") != NULL) {
             HEA_g_ulHeatTextureStage = ulStage;
             return 1;
         }

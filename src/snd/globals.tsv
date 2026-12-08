@@ -15,4 +15,3 @@ SND_g_iNbMusicMarkerSlots	0x272620	4	ubiS32 : nombre d'emplacements de marqueurs
 SND_g_p_stMusicMarkerSlots	0x272624	4	stMusicMarkerSlot* : emplacements de marqueurs musicaux
 SND_g_lSynchroLoop	0x272628	4	ubiS32 : compteur de la boucle de synchronisation de SND_fn_vKillAllObjectSound
 SND_g_stDefaultRollOff	0x272820	12	_RollOffParam : atténuation par défaut (statique de CLinkTypeActorCont, supposé)
-SND_g_szCurrentDirectory	code:0x29db3c	2	char[] : "." (constante de la section de code)

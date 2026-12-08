@@ -11,5 +11,3 @@ HEA_g_ulSpreadPeriod	0x18aedc	4	ubiU32 : période de l'animation (ms)
 HEA_g_ulSpreadCounter	0x4474	4	ubiU32 : nombre de pas d'animation (zone du TOC)
 HEA_g_ulUnknown18aef4	0x18aef4	4	ubiU32 : remis à 0 par HEA_vClose (rôle inconnu)
 HEA_g_ulUnknown18af00	0x18af00	4	ubiU32 : remis à 0 par HEA_vClose (rôle inconnu)
-HEA_g_szHeatFx	code:0x29ab70	8	char[] : "_heatfx"
-HEA_g_szHeatFxUpper	code:0x29ab78	8	char[] : "_HEATFX"

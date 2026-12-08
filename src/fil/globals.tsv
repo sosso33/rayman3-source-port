@@ -1,9 +1,2 @@
 FIL_g_ucModuleId	0x133c1	1	ubiU8 : identifiant du module auprès du gestionnaire d'erreurs (255 : pas encore attribué)
 FIL_g_ucState275150	0x275150	1	ubiU8 : mis à 255 par FIL_fn_vFirstInit (rôle inconnu)
-FIL_g_szEmptyPath	code:0x296f4c	1	char[] : "" (constante de la section de code)
-FIL_g_szModeWriteBinary	code:0x296f4d	3	char[] : "wb"
-FIL_g_szDot	code:0x297015	2	char[] : "." (constante de la section de code)
-FIL_g_szDotDot	code:0x297017	3	char[] : ".."
-FIL_g_szFmtPath	code:0x29701a	6	char[] : "%s\\%s"
-FIL_g_szFmtString	code:0x297020	3	char[] : "%s"
-FIL_g_szModeReadBinary	code:0x297043	3	char[] : "rb"

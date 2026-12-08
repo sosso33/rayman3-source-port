@@ -41,7 +41,6 @@ AGO2_g_ulNbMemBlocks	0x4430	4	ubiU32 : nombre de blocs alloués (zone du TOC)
 AGO3_g_ulTransitionHandle	0x169344	4	ubiU32 : poignée AGO2_MEM de l'AGO3_Transition affichée (0 : aucune)
 AGO3_g_stDigitalScore	0x169350	8	AGO3_tdstDigitalScoreSlot : affichage du score (poignée en +4)
 AGO3_g_ulLastHandle	0x169594	4	ubiU32 : dernière poignée d'AGO3 créée
-AGO2_g_szMemError	code:0x295a68	28	char[] : "AGO2MEM DECONNE UN MAX !!!\n" (constante de la section de code)
 AGO2_g_a_xCosTable	0x523b0	2048	float[512] : cosinus sur un tour en 512 pas
 AGO3_g_a_ulPartHandles	0x169598	8192	ubiU32[2048] : poignées AGO2_MEM des objets AGO3 (0 : libre)
 AGO3_g_ulReInitId	0x16958c	4	ubiU32 : identifiant de l'objet recréé par AGO3_ReInit (supposé)

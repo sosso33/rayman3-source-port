@@ -12,7 +12,6 @@
 #define AI_C_szTextLineBreak "\\l"            /* saut de ligne dans les textes du jeu */
 
 extern ubiS32 AI_g_bTraceOn;
-extern char AI_g_szTraceFormat[];         /* "trace %d\n" */
 
 /* 0x40670 — fonction : entier écrit dans un texte (atoi) */
 tdstNodeInterpret *fn_p_stTextToInt(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
@@ -104,7 +103,7 @@ tdstNodeInterpret *fn_p_stTraceProcedure(HIE_tdstSuperObject *hSO, tdstNodeInter
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stValue);
     if (AI_g_bTraceOn != 0)
-        printf(AI_g_szTraceFormat, stValue.eType == AI_C_eGetSetTypeReal ? R3_FloatToS32(stValue.uParam.xValue)
+        printf("trace %d\n", stValue.eType == AI_C_eGetSetTypeReal ? R3_FloatToS32(stValue.uParam.xValue)
                                                                  : stValue.uParam.lValue);
     return p_stNode;
 }
@@ -113,7 +112,6 @@ tdstNodeInterpret *fn_p_stTraceProcedure(HIE_tdstSuperObject *hSO, tdstNodeInter
 #define AI_C_cTextFormatStart '/'             /* codes de mise en forme en tête de texte : « /…: » */
 #define AI_C_cTextFormatEnd ':'
 
-extern char AI_g_szPrecisionFormat[];          /* "%%.%uf" */
 
 void TFMT_vChangeLetter(HIE_tdstSuperObject *hSO, ubiU8 ucIndex, ubiU8 ucLetter);
 
@@ -150,7 +148,7 @@ tdstNodeInterpret *fn_p_stRealToText(HIE_tdstSuperObject *hSO, tdstNodeInterpret
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     xValue = stParam.eType == AI_C_eGetSetTypeReal ? stParam.uParam.xValue : (MTH_tdxReal)stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    sprintf(szFormat, AI_g_szPrecisionFormat, fn_lParamToInt(&stParam));
+    sprintf(szFormat, "%%.%uf", fn_lParamToInt(&stParam));
     sprintf(szText, szFormat, (double)xValue);
     return p_stNode;
 }
