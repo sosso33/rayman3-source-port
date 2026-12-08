@@ -39,7 +39,7 @@ void WPG_fn_vReinitGraph(WP_tdstGraph *hGraph);
 
 
 
-ubiS32 WPG_fn_lBuildRandomPath(WP_tdstGraph *hGraph, WP_tdstWayPoint *hWP, ubiS32 iParam);
+WP_tdstGraph *WPG_fn_lBuildRandomPath(WP_tdstGraph *hGraph, WP_tdstWayPoint *hWP, ubiS32 bCircular);
 ubiS32 WPG_fn_lAddWayPoint(WP_tdstGraph *hGraph, WP_tdstWayPoint *hWP, ubiS32 lTypeOfWP);
 ubiS32 WPG_fn_lAddArcToWayPoint(WP_tdstGraph *hGraph, WP_tdstWayPoint *hFrom, WP_tdstWayPoint *hTo,
                                 ubiS32 lWeight, ubiU32 ulCapabilities);
@@ -60,7 +60,9 @@ void WPG_fn_vClearAllocMode(void);
 void WPG_fn_vSetAllocMode(void);
 
 /* ---- Fonctions d'autres modules (ou de WP) pas encore recompilées ---- */
-ubiS32 WPG_fn_lBuildOrderedPath(WP_tdstGraph *hGraph, WP_tdstWayPoint *hWP, ubiS32 iParam, ubiS32 bRandom);
+WP_tdstGraph *WPG_fn_lBuildOrderedPath(WP_tdstGraph *hGraph, WP_tdstWayPoint *hWP, ubiS32 bCircular, ubiS32 bRandom);
+WP_tdstGraph *WPG_fn_lShortestPath(WP_tdstGraph *hGraph, WP_tdstWayPoint *hFrom, WP_tdstWayPoint *hTo,
+                                   ubiU32 ulCapabilities);
 ubiS32 WPG_fn_hRecursiveBuildBestOrderedPathFromAtoB(WP_tdstGraphNode *hNodeA, WP_tdstGraphNode *hNodeB,
                                                      WP_tdstGraphNode **a_hNodes, ubiS32 lNbNodes,
                                                      WP_tdstGraphNode **a_hPath, ubiS32 iParam);

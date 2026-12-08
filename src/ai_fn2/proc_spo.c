@@ -477,3 +477,195 @@ tdstNodeInterpret *fn_p_stSOLEdit(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p
     }
     return p_stNode;
 }
+
+/* ---- Changement de visée d'un super-objet ---- */
+
+#define AI_C_eProcSPOSightingFirst 515        /* 515..519 : visée horizontale, puis 0 à 4 variables entraînées */
+#define AI_C_eProcSPOSighting3DFirst 520      /* 520..524 : visée dans l'espace, puis 0 à 4 variables entraînées */
+#define AI_C_lSPOSightingNbProcs 10
+#define AI_C_xSightingVerticalLimit 0.0010000000474974513f /* direction presque verticale (composantes x et y) */
+
+/* Valeur nulle (+0 ou -0) : test sur les bits, comme l'original */
+static ubiU8 fn_bIsNullBits(const MTH_tdxReal *p_xValue)
+{
+    return (*(const ubiU32 *)p_xValue & 0x7FFFFFFFu) == 0;
+}
+
+/* Valeur absolue par les bits (bit de signe effacé en mémoire, comme l'original) */
+static MTH_tdxReal fn_xAbsBits(MTH_tdxReal xValue)
+{
+    return R3_BitsFloat(R3_FloatBits(xValue) & 0x7FFFFFFFu);
+}
+
+/* Copie de l'opposé d'un vecteur (changement du bit de signe, sans calcul) */
+static void fn_vCopyOppositeBits(MTH3D_tdstVector *p_stDst, const MTH3D_tdstVector *p_stSrc)
+{
+    ubiU32 ulX = *(const ubiU32 *)&p_stSrc->xX ^ 0x80000000u;
+    ubiU32 ulY = *(const ubiU32 *)&p_stSrc->xY ^ 0x80000000u;
+    ubiU32 ulZ = *(const ubiU32 *)&p_stSrc->xZ ^ 0x80000000u;
+
+    *(ubiU32 *)&p_stDst->xX = ulX;
+    *(ubiU32 *)&p_stDst->xY = ulY;
+    *(ubiU32 *)&p_stDst->xZ = ulZ;
+}
+
+static void fn_vCopyVectorBits(MTH3D_tdstVector *p_stDst, const MTH3D_tdstVector *p_stSrc)
+{
+    R3_CopyWord(&p_stDst->xX, &p_stSrc->xX);
+    R3_CopyWord(&p_stDst->xY, &p_stSrc->xY);
+    R3_CopyWord(&p_stDst->xZ, &p_stSrc->xZ);
+}
+
+/* Facteur de normalisation : 1 / norme, sauf pour un carré de norme nul ou unitaire (rendu tel quel) */
+static MTH_tdxReal fn_xNormalizeFactor(const MTH3D_tdstVector *p_stV)
+{
+    MTH_tdxReal xSq = p_stV->xZ * p_stV->xZ + (p_stV->xX * p_stV->xX + p_stV->xY * p_stV->xY);
+
+    if (!(0.0f == xSq) && !(1.0f == xSq))
+        return fn_xInvSqrt(xSq);
+    return xSq;
+}
+
+static void fn_vNormalizeVector(MTH3D_tdstVector *p_stV)
+{
+    MTH_tdxReal xScale = fn_xNormalizeFactor(p_stV);
+
+    p_stV->xX = p_stV->xX * xScale;
+    p_stV->xY = xScale * p_stV->xY;
+    p_stV->xZ = xScale * p_stV->xZ;
+}
+
+/* Visée horizontale (515..519) : le super-objet garde son axe K vertical et tourne pour que -J pointe vers la
+ * direction donnée, projetée à l'horizontale (direction nulle : -J actuel, puis K actuel) */
+static void fn_vSightHorizontally(MAT_tdstTransformation *p_stMatrix, MTH3D_tdstVector *p_stDir,
+                                  MTH3D_tdstVector *p_stI, MTH3D_tdstVector *p_stJ, MTH3D_tdstVector *p_stK)
+{
+    MTH_tdxReal xScale, xX, xY;
+
+    p_stDir->xZ = 0.0f;
+    if (fn_bIsNullBits(&p_stDir->xX) && fn_bIsNullBits(&p_stDir->xY) && fn_bIsNullBits(&p_stDir->xZ)) {
+        fn_vCopyOppositeBits(p_stDir, p_stJ);
+        p_stDir->xZ = 0.0f;
+        if (fn_bIsNullBits(&p_stDir->xX) && fn_bIsNullBits(&p_stDir->xY) && fn_bIsNullBits(&p_stDir->xZ))
+            fn_vCopyVectorBits(p_stDir, p_stK);
+    }
+    xScale = fn_xNormalizeFactor(p_stDir);
+    xY = xScale * p_stDir->xY;
+    xX = p_stDir->xX * xScale;
+    p_stDir->xX = xX;
+    p_stDir->xY = xY;
+    p_stDir->xZ = xScale * p_stDir->xZ;
+    p_stI->xX = -xY;                         /* I = K ^ dir */
+    p_stI->xY = xX;
+    p_stI->xZ = 0.0f;
+    p_stJ->xX = -xX;                         /* J = -dir */
+    p_stJ->xY = -xY;
+    p_stJ->xZ = 0.0f;
+    p_stK->xX = 0.0f;
+    p_stK->xY = 0.0f;
+    p_stK->xZ = 1.0f;
+    MAT_fn_vSetRotationVectors(p_stMatrix, p_stI, p_stJ, p_stK);
+}
+
+/* Visée dans l'espace (520..524) : -J vers la direction donnée (nulle : -J actuel), I horizontal ; la
+ * verticale de référence est Z, ou -J puis K actuels si la direction est presque verticale. K = dir ^ I,
+ * retourné (ainsi que I) s'il pointe vers le bas de l'ancien K */
+static void fn_vSightIn3D(MAT_tdstTransformation *p_stMatrix, MTH3D_tdstVector *p_stDir, MTH3D_tdstVector *p_stI,
+                          MTH3D_tdstVector *p_stJ, MTH3D_tdstVector *p_stK)
+{
+    MTH3D_tdstVector stUp, stA, stB;
+    MTH_tdxReal xScale, xZero = 0.0f, xDot;
+
+    if (fn_bIsNullBits(&p_stDir->xX) && fn_bIsNullBits(&p_stDir->xY) && fn_bIsNullBits(&p_stDir->xZ))
+        fn_vCopyOppositeBits(p_stDir, p_stJ);
+    xScale = fn_xNormalizeFactor(p_stDir);
+    p_stDir->xX = p_stDir->xX * xScale;
+    p_stDir->xY = xScale * p_stDir->xY;
+    p_stDir->xZ = xScale * p_stDir->xZ;
+    if (fn_xAbsBits(p_stDir->xX) < AI_C_xSightingVerticalLimit && fn_xAbsBits(p_stDir->xY) < AI_C_xSightingVerticalLimit) {
+        fn_vCopyOppositeBits(&stUp, p_stJ);
+        if (fn_xAbsBits(stUp.xX) < AI_C_xSightingVerticalLimit && fn_xAbsBits(stUp.xY) < AI_C_xSightingVerticalLimit)
+            fn_vCopyVectorBits(&stUp, p_stK);
+    } else {
+        stUp.xX = 0.0f;
+        stUp.xY = 0.0f;
+        stUp.xZ = 1.0f;
+    }
+    /* A = up ^ dir, sans sa composante z (posée à 0) ; B = dir ^ A */
+    stA.xX = R3_FMS(stUp.xY, p_stDir->xZ, stUp.xZ * p_stDir->xY);
+    stA.xY = R3_FMS(stUp.xZ, p_stDir->xX, stUp.xX * p_stDir->xZ);
+    stA.xZ = xZero;
+    stB.xY = R3_FMS(p_stDir->xZ, stA.xX, p_stDir->xX * xZero);
+    stB.xX = R3_FMS(p_stDir->xY, xZero, p_stDir->xZ * stA.xY);
+    stB.xZ = R3_FMS(p_stDir->xX, stA.xY, p_stDir->xY * stA.xX);
+    xDot = R3_FMA(p_stK->xZ, stB.xZ, R3_FMA(p_stK->xX, stB.xX, p_stK->xY * stB.xY));
+    if (xDot < xZero) {
+        fn_vCopyOppositeBits(p_stI, &stA);
+        fn_vCopyOppositeBits(p_stJ, p_stDir);
+        fn_vCopyOppositeBits(p_stK, &stB);
+    } else {
+        fn_vCopyVectorBits(p_stI, &stA);
+        fn_vCopyOppositeBits(p_stJ, p_stDir);
+        fn_vCopyVectorBits(p_stK, &stB);
+    }
+    fn_vNormalizeVector(p_stI);
+    fn_vNormalizeVector(p_stJ);
+    fn_vNormalizeVector(p_stK);
+    MAT_fn_vSetRotationVectors(p_stMatrix, p_stI, p_stJ, p_stK);
+    MAT_fn_vNormalize(p_stMatrix);
+}
+
+/* 0x56480 — oriente un super-objet (argument 1) vers une direction (argument 2), horizontalement (515..519) ou
+ * dans l'espace (520..524), puis entraîne dans la même rotation les objets des variables qui suivent (0 à 4
+ * selon le rang dans la série de cinq). Hors de ces identifiants, la matrice ne change pas mais les objets d'une
+ * liste vide sont « entraînés » quand même. */
+tdstNodeInterpret *fn_p_stSPOChangeSighting(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hSPO;
+    MAT_tdstTransformation *p_stMatrix;
+    MAT_tdstTransformation stOldMatrix, stRotation;
+    MTH3D_tdstVector stDir, stI, stJ, stK;
+    ubiU32 ulCase;
+    ubiU8 ucNbVariables;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    hSPO = stParam.uParam.hSuperObject;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    fn_vCopyVectorBits(&stDir, &stParam.uParam.stVector);
+    p_stMatrix = AI_M_hGlobalMatrix(hSPO);
+    MAT_fn_vGetRotationVectorBaseI(p_stMatrix, &stI);
+    MAT_fn_vGetRotationVectorBaseJ(p_stMatrix, &stJ);
+    MAT_fn_vGetRotationVectorBaseK(p_stMatrix, &stK);
+    R3_MemMove(&stOldMatrix, p_stMatrix, sizeof(MAT_tdstTransformation));
+    if (eProcId >= AI_C_eProcSPOSightingFirst && eProcId < AI_C_eProcSPOSighting3DFirst) {
+        fn_vSightHorizontally(p_stMatrix, &stDir, &stI, &stJ, &stK);
+        hSPO->lLastComputeFrame = HIE_g_lGlobalMatrixFrameCounter;
+        HIE_fn_vComputeNewRelativeMatrix(hSPO);
+    } else if (eProcId >= AI_C_eProcSPOSighting3DFirst
+               && eProcId < AI_C_eProcSPOSightingFirst + AI_C_lSPOSightingNbProcs) {
+        fn_vSightIn3D(p_stMatrix, &stDir, &stI, &stJ, &stK);
+        hSPO->lLastComputeFrame = HIE_g_lGlobalMatrixFrameCounter;
+        HIE_fn_vComputeNewRelativeMatrix(hSPO);
+    }
+    /* rotation appliquée : ancienne matrice inversée composée avec la nouvelle */
+    MAT_fn_vInvert(&stOldMatrix, &stOldMatrix);
+    MAT_fn_vCompose(&stOldMatrix, &stOldMatrix, p_stMatrix);
+    MAT_fn_vNormalize(&stOldMatrix);
+    MAT_fn_vGetRotationVectorBaseI(&stOldMatrix, &stI);
+    MAT_fn_vGetRotationVectorBaseJ(&stOldMatrix, &stJ);
+    MAT_fn_vGetRotationVectorBaseK(&stOldMatrix, &stK);
+    MAT_fn_vSetIdentity(&stRotation);
+    MAT_fn_vSetRotationVectors(&stRotation, &stI, &stJ, &stK);
+    ucNbVariables = 0;
+    ulCase = (ubiU32)(eProcId - AI_C_eProcSPOSightingFirst);
+    if (ulCase < AI_C_lSPOSightingNbProcs) {
+        ucNbVariables = (ubiU8)(ulCase % AI_C_lProcsPerSeries);
+        if (ucNbVariables == 0)
+            return p_stNode;
+    }
+    if (ucNbVariables > AI_C_ucMaxLinkedVariables)
+        ucNbVariables = AI_C_ucMaxLinkedVariables;
+    return fn_v_RotateObjectsLinkedToSpos(hSO, p_stNode, &stParam, &stRotation, hSPO, ucNbVariables);
+}

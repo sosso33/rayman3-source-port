@@ -9,13 +9,9 @@
                                                  A3D_g_ulUsedTransitions) */
 #define C_xQuatScale 0x1.0002p-15f            /* 1 / 32767 : composante de quaternion compressée sur 16 bits */
 
-extern tdstA3dGeneral *A3D_g_p_stGeneral;
+/* Tables A3D de la banque courante : déclarées dans ai_engine.h */
 extern tdstA3dTransition A3D_g_a_stTransitions[C_lA3dNbTransitions];
 extern ubiU32 A3D_g_ulUsedTransitions;
-extern tdstA3dFrame *A3D_g_p_stFrames;
-extern tdstA3dHierarchy *A3D_g_p_stHierarchies;
-extern tdstA3dQuaternion *A3D_g_p_stQuaternions;
-extern MTH3D_tdstVector *A3D_g_p_stVectors;
 /* Produits intermédiaires de fn_v_QuatToMatrix (variables statiques de l'original) */
 extern MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
     A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;
@@ -300,14 +296,8 @@ void fn_vLooseControlOfLipChannel(tdstEngineObject *p_stObject, ubiU16 uwChannel
 
 /* ---- lot jeu : banque d'animations courante ---- */
 extern ubiU32 A3D_g_ulCurrentStorageBank;
-extern void *A3D_g_p_vTable380;
 extern void *A3D_g_p_vTable384;
 extern void *A3D_g_p_vTable388;
-extern void *A3D_g_p_vTable38c;
-extern void *A3D_g_p_vTable390;
-extern void *A3D_g_p_vTable394;
-extern void *A3D_g_p_vTable398;
-extern void *A3D_g_p_vTable3a0;
 extern ubiU32 PLD_g_a_ulAnimBankSlotData[];   /* [13][100] : tables de chaque banque, rangées par table */
 
 #define A3D_M_p_vBankTable(lTable, ucBank) ((void *)PLD_g_a_ulAnimBankSlotData[(lTable) * 100 + (ucBank)])
@@ -328,15 +318,15 @@ void fn_vChangeStorageBank(ubiU8 ucBank)
     A3D_g_p_stVectors = p_v11;
     A3D_g_p_stQuaternions = p_v10;
     A3D_g_p_stHierarchies = p_v9;
-    A3D_g_p_vTable3a0 = p_v8;
+    A3D_g_p_stNTTO = p_v8;
     A3D_g_p_stFrames = p_v7;
-    A3D_g_p_vTable398 = p_v6;
-    A3D_g_p_vTable394 = p_v5;
-    A3D_g_p_vTable390 = p_v4;
-    A3D_g_p_vTable38c = p_v3;
+    A3D_g_p_stChannels = p_v6;
+    A3D_g_p_uwChannelNTTO = p_v5;
+    A3D_g_p_ulChannelKeyFrames = p_v4;
+    A3D_g_p_stKeyFrames = p_v3;
     A3D_g_p_vTable388 = p_v2;
     A3D_g_p_vTable384 = p_v1;
-    A3D_g_p_vTable380 = p_v0;
+    A3D_g_p_stDeformations = p_v0;
 }
 
 #define C_ulNbAnimBanks 100

@@ -110,9 +110,9 @@ ubiS32 WPARCLST_fn_lChangeCapabilities(WP_tdstListOfArc *hList, WP_tdstGraphNode
 #define WPG_C_ucMemoryChannel 1
 
 /* 0x6dca0 : chemin aléatoire = chemin ordonné en mode aléatoire */
-ubiS32 WPG_fn_lBuildRandomPath(WP_tdstGraph *hGraph, WP_tdstWayPoint *hWP, ubiS32 iParam)
+WP_tdstGraph *WPG_fn_lBuildRandomPath(WP_tdstGraph *hGraph, WP_tdstWayPoint *hWP, ubiS32 bCircular)
 {
-    return WPG_fn_lBuildOrderedPath(hGraph, hWP, iParam, 1);
+    return WPG_fn_lBuildOrderedPath(hGraph, hWP, bCircular, 1);
 }
 
 /* Retire le nœud de sa liste (LST2) */

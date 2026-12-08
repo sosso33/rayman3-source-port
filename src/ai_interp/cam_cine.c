@@ -265,3 +265,103 @@ void fnv_TurnAWithB(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stA, MTH3D_tds
         p_stA->xZ = xZ;
     }
 }
+
+/* ---- Procédures d'initialisation des méta-actions de caméra cinématique ---- */
+
+void fn_vSetActionParamlValue(ubiU8 ucParam, HIE_tdstSuperObject *hSO, ubiS32 lValue);
+void fn_vSetActionParamxValue(ubiU8 ucParam, HIE_tdstSuperObject *hSO, MTH_tdxReal xValue);
+
+/* Identifiants des procédures CamCine… (correspondance avec les méta-actions supposée d'après les paramètres) */
+#define CINE_C_eProcMove_5 5                 /* 5, 6 : déplacement de A vers B en visant C (MoveAToBTgtC) */
+#define CINE_C_eProcMove_6 6
+#define CINE_C_eProcPosATgtB 7               /* position A, cible B, durée (PosATgtB) */
+#define CINE_C_eProcMoveTgt 8                /* cible qui va de B vers C (PosAMoveTgtBToC) : B recopiée en vecteur 0 */
+#define CINE_C_eProcTurn_9 9                 /* 9 à 12 : rotations (angle en réel 2) */
+#define CINE_C_eProcTurnTgt_10 10            /* 10, 12 : rotation de la cible, recopiée en vecteur 0 */
+#define CINE_C_eProcTurn_11 11
+#define CINE_C_eProcTurnTgt_12 12
+
+/* Argument évalué, converti en entier s'il est réel (troncature, fctiwz) */
+static ubiS32 fn_lParamToLong(tdstGetSetParam *p_stParam)
+{
+    if (p_stParam->eType == AI_C_eGetSetTypeReal)
+        return R3_FloatToS32(p_stParam->uParam.xValue);
+    return p_stParam->uParam.lValue;
+}
+
+/* Évalue le prochain argument et le range comme vecteur ucParam de l'action */
+static tdstNodeInterpret *fn_p_stEvalVertexParam(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                                 tdstGetSetParam *p_stParam, ubiU8 ucParam)
+{
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    fn_vSetActionParamp_stVertex(ucParam, hSO, &p_stParam->uParam.stVector);
+    return p_stNode;
+}
+
+/* Évalue le prochain argument et le range comme entier ucParam de l'action */
+static tdstNodeInterpret *fn_p_stEvalLongParam(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                               tdstGetSetParam *p_stParam, ubiU8 ucParam)
+{
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    fn_vSetActionParamlValue(ucParam, hSO, fn_lParamToLong(p_stParam));
+    return p_stNode;
+}
+
+/* 0x799e0 — initialise une méta-action de caméra cinématique : la caméra passe sous le contrôle de l'action,
+ * les arguments sont rangés dans les paramètres de l'action (heure de début en dernier), puis la caméra est
+ * placée sur sa position et sa cible de départ */
+tdstNodeInterpret *fn_p_stCamCineInit(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    MTH3D_tdstVector stUp;
+    tdstGetSetParam stParam = {{0}, 0};
+    ubiS32 eProcId = p_stNode[-1].lParam;
+
+    M_hEngineObject(hSO)->h_StandardGame->ulCustomBits |= AI_C_ulCustomBitCineCamera;
+    fn_vSetUp(&stUp);
+    switch (eProcId) {
+    case CINE_C_eProcMove_5:
+    case CINE_C_eProcMove_6:
+    case CINE_C_eProcMoveTgt:
+        p_stNode = fn_p_stEvalVertexParam(hSO, p_stNode, &stParam, CINE_C_ucParamVertex0);
+        p_stNode = fn_p_stEvalVertexParam(hSO, p_stNode, &stParam, CINE_C_ucParamVertex1);
+        p_stNode = fn_p_stEvalVertexParam(hSO, p_stNode, &stParam, CINE_C_ucParamVertex2);
+        p_stNode = fn_p_stEvalLongParam(hSO, p_stNode, &stParam, 3);
+        p_stNode = fn_p_stEvalLongParam(hSO, p_stNode, &stParam, 4);
+        fn_vSetActionParamlValue(5, hSO, (ubiS32)GAM_g_stEngineStructure.ulCurrentTimerCount);
+        CAM_fn_vForceCameraPos(hSO, fn_p_stGetActionParamp_stVertex(CINE_C_ucParamVertex0, hSO));
+        if (eProcId == CINE_C_eProcMoveTgt) {
+            CAM_fn_vForceCameraTgt(hSO, fn_p_stGetActionParamp_stVertex(CINE_C_ucParamVertex1, hSO), &stUp);
+            fn_vSetActionParamp_stVertex(CINE_C_ucParamVertex0, hSO,
+                                         fn_p_stGetActionParamp_stVertex(CINE_C_ucParamVertex1, hSO));
+        } else {
+            CAM_fn_vForceCameraTgt(hSO, fn_p_stGetActionParamp_stVertex(CINE_C_ucParamVertex2, hSO), &stUp);
+        }
+        break;
+    case CINE_C_eProcPosATgtB:
+        p_stNode = fn_p_stEvalVertexParam(hSO, p_stNode, &stParam, CINE_C_ucParamVertex0);
+        p_stNode = fn_p_stEvalVertexParam(hSO, p_stNode, &stParam, CINE_C_ucParamVertex1);
+        p_stNode = fn_p_stEvalLongParam(hSO, p_stNode, &stParam, 2);
+        fn_vSetActionParamlValue(3, hSO, (ubiS32)GAM_g_stEngineStructure.ulCurrentTimerCount);
+        CAM_fn_vForceCameraPos(hSO, fn_p_stGetActionParamp_stVertex(CINE_C_ucParamVertex0, hSO));
+        CAM_fn_vForceCameraTgt(hSO, fn_p_stGetActionParamp_stVertex(CINE_C_ucParamVertex1, hSO), &stUp);
+        break;
+    case CINE_C_eProcTurn_9:
+    case CINE_C_eProcTurnTgt_10:
+    case CINE_C_eProcTurn_11:
+    case CINE_C_eProcTurnTgt_12:
+        p_stNode = fn_p_stEvalVertexParam(hSO, p_stNode, &stParam, CINE_C_ucParamVertex0);
+        p_stNode = fn_p_stEvalVertexParam(hSO, p_stNode, &stParam, CINE_C_ucParamVertex1);
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        fn_vSetActionParamxValue(CINE_C_ucParamAngle, hSO, stParam.uParam.xValue);
+        p_stNode = fn_p_stEvalLongParam(hSO, p_stNode, &stParam, CINE_C_ucParamStart);
+        p_stNode = fn_p_stEvalLongParam(hSO, p_stNode, &stParam, CINE_C_ucParamDuration4);
+        fn_vSetActionParamlValue(CINE_C_ucParamDuration5, hSO, (ubiS32)GAM_g_stEngineStructure.ulCurrentTimerCount);
+        CAM_fn_vForceCameraPos(hSO, fn_p_stGetActionParamp_stVertex(CINE_C_ucParamVertex0, hSO));
+        CAM_fn_vForceCameraTgt(hSO, fn_p_stGetActionParamp_stVertex(CINE_C_ucParamVertex1, hSO), &stUp);
+        if (eProcId == CINE_C_eProcTurnTgt_10 || eProcId == CINE_C_eProcTurnTgt_12)
+            fn_vSetActionParamp_stVertex(CINE_C_ucParamVertex0, hSO,
+                                         fn_p_stGetActionParamp_stVertex(CINE_C_ucParamVertex1, hSO));
+        break;
+    }
+    return p_stNode;
+}

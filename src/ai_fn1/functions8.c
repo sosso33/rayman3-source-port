@@ -641,3 +641,217 @@ tdstNodeInterpret *fn_p_stCode4LitPositionZDx(HIE_tdstSuperObject *hSO, tdstNode
     }
     return p_stNode;
 }
+
+/* ---- Recherche du perso le plus proche selon un critère (154 à 170) ---- */
+
+#include "../platform/r3_port.h"
+
+HIE_tdstSuperObject *fn_hGetClosestPersoInSector(HIE_tdstSuperObject *hBest, MTH_tdxReal *p_xBestValue,
+                                                 MTH_tdxReal *p_xBestValue2, HIE_tdstSuperObject *hPerso,
+                                                 MTH3D_tdstVector *p_stPosition, MTH3D_tdstVector *p_stSight,
+                                                 MAT_tdstTransformation *p_stInvRotation,
+                                                 HIE_tdstSuperObject *hSector, ubiU32 ulParam, MTH_tdxReal xA,
+                                                 MTH_tdxReal xB, MTH_tdxReal xC, ubiU16 uwUseCone,
+                                                 MTH_tdxReal xCosA, MTH_tdxReal xCosB, void *p_stFamilyList,
+                                                 ubiS32 eFuncId);
+void MAT_fn_vApplyOnVector(MTH3D_tdstVector *p_stDst, MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stSrc);
+void MAT_fn_vGetRotationVectorBaseJ(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stJ);
+void MAT_fn_vGetRotationVectors(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stI, MTH3D_tdstVector *p_stJ,
+                                MTH3D_tdstVector *p_stK);
+void MAT_fn_vSetRotationVectors(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stI, MTH3D_tdstVector *p_stJ,
+                                MTH3D_tdstVector *p_stK);
+void MAT_fn_vInvertRotation(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc);
+
+#define AI_C_eFuncClosestFirst 154            /* identifiants traités : 154 à 170 (sauf 156, 157 et 166) */
+#define AI_C_lClosestNbFuncs 17
+#define AI_C_xClosestInitBest 3.4028220466166163e+38f
+#define AI_C_xClosestInitBest2 -1.7014110233083082e+38f
+#define AI_C_xClosestDefaultCos 0.8944000005722046f
+#define AI_C_xDegToRad 0.01745329238474369f
+#define AI_C_xSightAlignedLimit 0.0020000000949949026f
+
+/* Catégories d'identifiants (d'après la table de sauts de l'original ; noms supposés) */
+enum {
+    AI_C_eClosestError,                       /* 156, 157, 166 : erreur 39 */
+    AI_C_eClosestFromPosition,                /* 154, 155 : depuis la position du perso */
+    AI_C_eClosestFromSight,                   /* 158, 159, 162, 163 : position et direction de visée */
+    AI_C_eClosestFamilyFromSight,             /* 160, 161, 164, 165 : idem, liste de familles en argument */
+    AI_C_eClosestInCone                       /* 167 à 170 : dans un repère orienté (cône pour 169, 170) */
+};
+static const ubiU8 AI_g_a_ucClosestCategory[AI_C_lClosestNbFuncs] = {
+    AI_C_eClosestFromPosition, AI_C_eClosestFromPosition, AI_C_eClosestError, AI_C_eClosestError,
+    AI_C_eClosestFromSight, AI_C_eClosestFromSight, AI_C_eClosestFamilyFromSight, AI_C_eClosestFamilyFromSight,
+    AI_C_eClosestFromSight, AI_C_eClosestFromSight, AI_C_eClosestFamilyFromSight, AI_C_eClosestFamilyFromSight,
+    AI_C_eClosestError, AI_C_eClosestInCone, AI_C_eClosestInCone, AI_C_eClosestInCone, AI_C_eClosestInCone
+};
+
+/* Argument réel (un entier est converti) */
+static MTH_tdxReal fn_xParamToReal(tdstGetSetParam *p_stParam)
+{
+    if (p_stParam->eType == AI_C_eGetSetTypeReal)
+        return p_stParam->uParam.xValue;
+    return (MTH_tdxReal)p_stParam->uParam.lValue;
+}
+
+/* Argument entier (un réel est tronqué) */
+static ubiS32 fn_lParamToLong(tdstGetSetParam *p_stParam)
+{
+    if (p_stParam->eType == AI_C_eGetSetTypeReal)
+        return R3_FloatToS32(p_stParam->uParam.xValue);
+    return p_stParam->uParam.lValue;
+}
+
+static ubiU8 fn_bIsNullBits(const MTH_tdxReal *p_xValue)
+{
+    return (*(const ubiU32 *)p_xValue & 0x7FFFFFFFu) == 0;
+}
+
+/* Repère orienté selon la direction : J = -direction normée ; I et K recalculés par produits vectoriels
+ * (K = I ^ J d'abord si J est presque l'ancien K, sinon I = J ^ K d'abord) */
+static void fn_vOrientMatrix(MAT_tdstTransformation *p_stMatrix, MTH3D_tdstVector *p_stDir)
+{
+    MTH3D_tdstVector stI, stJ, stK;
+    MTH_tdxReal xInvNorm, xX, xY, xZ, xDot;
+
+    MAT_fn_vGetRotationVectors(p_stMatrix, &stI, &stJ, &stK);
+    fn_vNegateWord(&p_stDir->xX, &p_stDir->xX);
+    fn_vNegateWord(&p_stDir->xY, &p_stDir->xY);
+    fn_vNegateWord(&p_stDir->xZ, &p_stDir->xZ);
+    xInvNorm = 1.0f / (MTH_tdxReal)sqrt((double)(p_stDir->xZ * p_stDir->xZ
+                                                + (p_stDir->xX * p_stDir->xX + p_stDir->xY * p_stDir->xY)));
+    xY = xInvNorm * p_stDir->xY;
+    xX = xInvNorm * p_stDir->xX;
+    xZ = xInvNorm * p_stDir->xZ;
+    stJ.xX = xX;
+    stJ.xY = xY;
+    stJ.xZ = xZ;
+    xDot = R3_FMA(xZ, stK.xZ, R3_FMA(xX, stK.xX, xY * stK.xY)) - 1.0f;
+    if (R3_BitsFloat(R3_FloatBits(xDot) & 0x7FFFFFFFu) < AI_C_xSightAlignedLimit) {
+        stK.xZ = R3_FMS(stI.xX, xY, stI.xY * xX);
+        stK.xX = R3_FMS(stI.xY, xZ, stI.xZ * xY);
+        stK.xY = R3_FMS(stI.xZ, xX, stI.xX * xZ);
+        stI.xY = R3_FMS(xZ, stK.xX, xX * stK.xZ);
+        stI.xZ = R3_FMS(xX, stK.xY, xY * stK.xX);
+        stI.xX = R3_FMS(xY, stK.xZ, xZ * stK.xY);
+    } else {
+        MTH_tdxReal xIX = R3_FMS(xY, stK.xZ, xZ * stK.xY);
+        MTH_tdxReal xIY = R3_FMS(xZ, stK.xX, xX * stK.xZ);
+        MTH_tdxReal xIZ = R3_FMS(xX, stK.xY, xY * stK.xX);
+
+        stI.xX = xIX;
+        stI.xY = xIY;
+        stI.xZ = xIZ;
+        stK.xY = R3_FMS(xIZ, xX, xIX * xZ);
+        stK.xZ = R3_FMS(xIX, xY, xIY * xX);
+        stK.xX = R3_FMS(xIY, xZ, xIZ * xY);
+    }
+    MAT_fn_vSetRotationVectors(p_stMatrix, &stI, &stJ, &stK);
+}
+
+/* 0x48110 — perso le plus proche selon un critère (154 à 170) : recherche dans le secteur courant du perso puis
+ * dans ses voisins graphiques, par fn_hGetClosestPersoInSector ; rend l'objet moteur trouvé (ou 0). Premier
+ * argument : paramètre entier du critère ; selon l'identifiant, position décalée (162 à 165), liste de familles
+ * (160, 161, 164, 165), ou trois bornes, une direction et deux angles de cône (167 à 170) */
+tdstNodeInterpret *fn_p_stCode4PersoLePlusProche(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                                 tdstGetSetParam *p_stParam)
+{
+    ubiS32 eFuncId = M_FuncId(p_stNode);
+    HIE_tdstSuperObject *hPerso, *hSector, *hBest;
+    tdstGetSetParam stParam = {{0}, 0};
+    MTH_tdxReal xBestValue = AI_C_xClosestInitBest, xBestValue2 = AI_C_xClosestInitBest2;
+    MTH_tdxReal xA = 0.0f, xB = 0.0f, xC = 0.0f;
+    MTH_tdxReal xCosA = AI_C_xClosestDefaultCos, xCosB = AI_C_xClosestDefaultCos;
+    ubiU16 uwUseCone = 0;
+    void *p_stFamilyList = NULL;
+    ubiU32 ulParam;
+    /* position, visée et repère inverse : selon l'identifiant, certains restent non initialisés dans
+     * l'original (et sont passés quand même) : à zéro comme la pile du banc */
+    MTH3D_tdstVector stPosition = {0}, stSight = {0}, stDir, stOffset;
+    MAT_tdstTransformation stInvRotation = {0}, stMatrix;
+    MAT_tdstTransformation *p_stMatrix;
+    AI_tdstSectorListNode *p_stNeighbour;
+    ubiS32 lCount;
+    ubiU32 ulCase;
+
+    fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(eFuncId), hSO, &hPerso);
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    ulParam = (ubiU32)fn_lParamToLong(&stParam);
+    ulCase = (ubiU32)(eFuncId - AI_C_eFuncClosestFirst);
+    switch (ulCase < AI_C_lClosestNbFuncs ? AI_g_a_ucClosestCategory[ulCase] : AI_C_eClosestError) {
+    case AI_C_eClosestFromPosition:
+        p_stMatrix = M_GlobalMatrix(hPerso);
+        R3_CopyWord(&stPosition.xX, &p_stMatrix->stTransformMatrix.stCol_3.xX);
+        R3_CopyWord(&stPosition.xY, &p_stMatrix->stTransformMatrix.stCol_3.xY);
+        R3_CopyWord(&stPosition.xZ, &p_stMatrix->stTransformMatrix.stCol_3.xZ);
+        break;
+    case AI_C_eClosestFamilyFromSight:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        p_stFamilyList = stParam.uParam.pValue;
+        /* puis comme ci-dessous */
+    case AI_C_eClosestFromSight:
+        p_stMatrix = M_GlobalMatrix(hPerso);
+        R3_CopyWord(&stPosition.xX, &p_stMatrix->stTransformMatrix.stCol_3.xX);
+        R3_CopyWord(&stPosition.xY, &p_stMatrix->stTransformMatrix.stCol_3.xY);
+        R3_CopyWord(&stPosition.xZ, &p_stMatrix->stTransformMatrix.stCol_3.xZ);
+        MAT_fn_vGetRotationVectorBaseJ(p_stMatrix, &stSight);
+        if (eFuncId == 164 || eFuncId == 165 || eFuncId == 162 || eFuncId == 163) {
+            /* position décalée d'un vecteur exprimé dans le repère du perso */
+            p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+            stOffset.xX = stParam.uParam.stVector.xX;
+            stOffset.xY = stParam.uParam.stVector.xY;
+            stOffset.xZ = stParam.uParam.stVector.xZ;
+            MAT_fn_vApplyOnVector(&stOffset, p_stMatrix, &stOffset);
+            stPosition.xY = stPosition.xY + stOffset.xY;
+            stPosition.xZ = stPosition.xZ + stOffset.xZ;
+            stPosition.xX = stPosition.xX + stOffset.xX;
+        }
+        break;
+    case AI_C_eClosestInCone:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        xA = fn_xParamToReal(&stParam);
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        xB = fn_xParamToReal(&stParam);
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        xC = fn_xParamToReal(&stParam);
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        stDir.xX = stParam.uParam.stVector.xX;
+        stDir.xY = stParam.uParam.stVector.xY;
+        stDir.xZ = stParam.uParam.stVector.xZ;
+        uwUseCone = 1;
+        if (eFuncId == 169 || eFuncId == 170) {
+            p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+            xCosA = (MTH_tdxReal)cos((double)(AI_C_xDegToRad * fn_xParamToReal(&stParam)));
+            p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+            xCosB = (MTH_tdxReal)cos((double)(AI_C_xDegToRad * fn_xParamToReal(&stParam)));
+        }
+        R3_MemMove(&stMatrix, M_GlobalMatrix(hPerso), sizeof(MAT_tdstTransformation));
+        if (!(fn_bIsNullBits(&stDir.xX) && fn_bIsNullBits(&stDir.xY) && fn_bIsNullBits(&stDir.xZ)))
+            fn_vOrientMatrix(&stMatrix, &stDir);
+        MAT_fn_vInvertRotation(&stInvRotation, &stMatrix);
+        break;
+    default:
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErrorUnknownFunctionId, NULL);
+        return p_stNode;
+    }
+    /* secteur courant, puis ses voisins graphiques */
+    hSector = fn_h_SectInfoGetCurrentSector(M_hEngineObject(hPerso)->h_SectInfo);
+    hBest = fn_hGetClosestPersoInSector(NULL, &xBestValue, &xBestValue2, hPerso, &stPosition, &stSight,
+                                        &stInvRotation, hSector, ulParam, xA, xB, xC, uwUseCone, xCosA, xCosB,
+                                        p_stFamilyList, eFuncId);
+    lCount = ((AI_tdstSector *)hSector->hLinkedObject)->lNbGraphicNeighbours;
+    p_stNeighbour = ((AI_tdstSector *)hSector->hLinkedObject)->p_stFirstGraphicNeighbour;
+    for (; lCount > 0; lCount--) {
+        hBest = fn_hGetClosestPersoInSector(hBest, &xBestValue, &xBestValue2, hPerso, &stPosition, &stSight,
+                                            &stInvRotation, p_stNeighbour->hSector, ulParam, xA, xB, xC,
+                                            uwUseCone, xCosA, xCosB, p_stFamilyList, eFuncId);
+        p_stNeighbour = p_stNeighbour->p_stNext;
+    }
+    if (hBest == NULL)
+        p_stParam->uParam.lValue = 0;
+    else if (hBest->ulTypeOfLinkedObject == HIE_C_ulActor)
+        p_stParam->uParam.pValue = hBest->hLinkedObject;
+    else
+        p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypePerso;
+    return p_stNode;
+}

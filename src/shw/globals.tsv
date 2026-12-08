@@ -3,3 +3,6 @@ SHW_g_a_p_stShadowCharacters	0x1f8a10	40	HIE_tdstSuperObject*[10] : personnages 
 SHW_g_a_xShadowElements	0x1f8a38	20	ubiS16[10] : élément de chaque objet d'ombre
 SHW_g_a_p_stShadowObjects	0x1f8a50	40	GEO_tdstGeometricObject*[10] : objets géométriques des ombres
 SHW_g_p_stShadowMaterial	0x1f8a7c	4	GLI_tdstMaterial* : matériau d'ombre courant
+SHW_g_p_stSavedShadowMaterial	0x44ec	4	GLI_tdstMaterial* : matériau d'ombre créé une fois, repris à chaque réinitialisation (zone du TOC)
+SHW_g_stDeviceAttributes	0x1f8a80	96	GLD_tdstDeviceAttributes : attributs du périphérique d'affichage des ombres
+SHW_g_p_stShadowTexture	0x1f8a08	4	GLI_tdstTexture* : texture des ombres

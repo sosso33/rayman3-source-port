@@ -11,3 +11,4 @@ CAM_g_d_stCollisionObstacles	0x10e98	4	DNM_stMecObstacle* : table des obstacles 
 CAM_g_a_stPositionCandidates	0x170db0	4096	CAM_tdstPositionCandidate[256] : directions candidates d'une nouvelle position idéale, triées par poids (supposé)
 CAM_g_uwNbPositionCandidates	0x171db0	2	ubiU16 : nombre de directions candidates dans CAM_g_a_stPositionCandidates (supposé)
 CAM_g_lRailDirection	0x4458	4	ubiS32 : sens de parcours du rail de la caméra (1 ou -1 ; zone du TOC, supposé)
+CSH_g_xWallDistanceFactor	0x445c	4	MTH_tdxReal : facteur de levée de la caméra shooter contre un mur (1.0 ; zone du TOC ; rôle supposé)

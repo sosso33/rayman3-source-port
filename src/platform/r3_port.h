@@ -35,6 +35,7 @@ char *strncat(char *szDst, const char *szSrc, R3_size_t ulSize);
 int strcmp(const char *szA, const char *szB);
 int strncmp(const char *szA, const char *szB, R3_size_t ulSize);
 int stricmp(const char *szA, const char *szB);             /* comparaison sans casse (MSL) */
+int strcmpi(const char *szA, const char *szB);             /* autre nom de la même comparaison (import distinct) */
 char *strchr(const char *szString, int iChar);
 char *strrchr(const char *szString, int iChar);
 char *strstr(const char *szString, const char *szSearched);
@@ -111,6 +112,14 @@ char *strupr(char *szString);
 char *itoa(int iValue, char *szDst, int iRadix);
 void *ShellExecuteA(void *hWnd, const char *szOperation, const char *szFile, const char *szParameters,
                     const char *szDirectory, ubiS32 lShowCmd);
+/* (lot ia, vague 6) base de registres, chaînes Win32, lancement d'un programme */
+ubiS32 RegOpenKeyExA(void *hKey, const char *szSubKey, ubiU32 ulOptions, ubiU32 ulSamDesired, void **p_hResult);
+ubiS32 RegQueryValueA(void *hKey, const char *szSubKey, char *szValue, ubiS32 *p_lSize);
+ubiS32 RegCloseKey(void *hKey);
+char *lstrcpyA(char *szDst, const char *szSrc);
+char *lstrcatA(char *szDst, const char *szSrc);
+ubiS32 lstrlenA(const char *szString);
+ubiU32 WinExec(const char *szCommandLine, ubiU32 ulShowCmd);
 
 /* Ajouts du lot jeu (messages de fenêtre) */
 typedef struct R3_MSG {
@@ -137,6 +146,8 @@ ubiS32 SetThreadPriority(void *hThread, ubiS32 lPriority);
 void *CreateThread(void *p_stAttributes, ubiU32 ulStackSize, void (*p_fnStart)(void *), void *p_vParameter,
                    ubiU32 ulFlags, ubiU32 *p_ulThreadId);
 ubiU32 ResumeThread(void *hThread);
+ubiU32 GetModuleFileNameA(void *hModule, char *szFileName, ubiU32 ulSize);
+ubiS32 SetCurrentDirectoryA(const char *szPath);
 ubiS32 GetCursorPos(ubiS32 *a2_lPoint);            /* POINT : x, y */
 ubiS32 SetCursorPos(ubiS32 lX, ubiS32 lY);
 typedef struct R3_WIN32_FIND_DATAA {          /* WIN32_FIND_DATAA (320 octets) */

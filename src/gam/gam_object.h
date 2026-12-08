@@ -100,9 +100,13 @@ R3_CHECK_OFFSET(tdstAnim3d, bIsInterAnim, 0x0f);
 
 /* Élément 3D d'une image (6 octets ; seul le canal de morphing est connu) */
 typedef struct tdstElement3d {
-    ubiU8 aUnknown00[2];                      /* +0x00 */
+    ubiU16 uwObjectAndFlag;                   /* +0x00 bits 15-1 : objet de la trame (NTTO, 0x7FFF : aucun) ;
+                                                 bit 0 : mis à 1 par fn_vUpdateFrame (supposé : élément à jour) */
     ubiU8 ucMorphChannel;                     /* +0x02 canal (numéro de tâche de morphing, supposé) */
-    ubiU8 aUnknown03[3];                      /* +0x03 */
+    ubiU8 ucObjectType;                       /* +0x03 type de l'objet (octet bas des drapeaux NTTO ; 2 : aucun) */
+    ubiU8 ucObjectByte4;                      /* +0x04 octet +4 de l'entrée NTTO (rôle inconnu) */
+    ubiU8 ucSubAnimParam;                     /* +0x05 0 (animation), 255 (aucun objet) ou paramètre d'animation
+                                                 secondaire (supposé) */
 } tdstElement3d;
 
 /* Animation secondaire d'une famille (maillon de tdstFamilyList.hFirstSubAnim) */

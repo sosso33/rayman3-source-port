@@ -9,6 +9,7 @@
  */
 #include "col.h"
 #include "../platform/r3_port.h"
+#include "../gmt/gmt.h"
 
 /* Fonctions et globales d'autres modules (déclarées ici et non dans l'en-tête partagé) */
 COL_tdstCollideObject *fn_hMakeOneObjectFromManyZdx(ubiU8 ucType, HIE_tdstSuperObject *hCharacter);
@@ -1234,7 +1235,7 @@ void COL_fn_vResetNbCollidedEdges(void)
 
 /* ======== Collision statique d'un personnage contre le décor ======== */
 
-extern COL_tdstMecObstacle_ *COL_g_p_stObstacleTable;
+extern DNM_stMecObstacle *COL_g_p_stObstacleTable;
 extern ubiS32 COL_g_lNbObstacles;
 extern MTH_tdxReal COL_g_xObstacleInitValue58;
 extern MTH_tdxReal COL_g_xObstacleInitValue5c;
@@ -1285,11 +1286,11 @@ void COL_fn_vStaticCollisionWithPartOfTreeForSector(HIE_tdstSuperObject *hCharac
 
 /* 0x1ab720 : collision du personnage contre le décor de son secteur ; les obstacles trouvés sont rangés dans
  * a_stObstacles, dont les drapeaux sont ensuite convertis. Renvoie le nombre d'obstacles. */
-ubiS32 COL_lHaveITakeSThgIntoTheMug(COL_tdstMecObstacle_ *a_stObstacles, HIE_tdstSuperObject *hCharacter,
+ubiS32 COL_lHaveITakeSThgIntoTheMug(DNM_stMecObstacle *a_stObstacles, HIE_tdstSuperObject *hCharacter,
                                     MAT_tdstTransformation *p_stT1, MAT_tdstTransformation *p_stT0)
 {
     tdstEngineObject *p_stEngine;
-    COL_tdstMecObstacle_ *p_stObstacle;
+    DNM_stMecObstacle *p_stObstacle;
     ubiS32 lNb = 0;
     ubiS16 xObstacle;
 
@@ -1628,4 +1629,622 @@ void COL_fn_vNewStaticCollisionForCharacter(HIE_tdstSuperObject *hCharacter, HIE
         R3_MemMove(hCharacter->hCollideBoundingVolume, &stSavedBox, sizeof(COL_tdstParallelBox));
     else
         ((COL_tdstBoundingSphere *)hCharacter->hCollideBoundingVolume)->xRadius = xSavedRadius;
+}
+
+/* ---- Table des obstacles de la collision statique (vague 6) ---- */
+
+extern ubiS32 MEC_g_lMaxNbObstacles;
+extern DNM_stMecObstacle COL_g_a_stStaticObstacles[];
+
+#define COL_C_lStaticObstaclesEnd 76            /* fin supposée de COL_g_a_stStaticObstacles (seule son adresse sert) */
+#define COL_C_xSameRateEpsilon 0.0010000000474974513f   /* même instant de choc (doublon) */
+#define COL_C_xSameVectorEpsilon 0.004999999888241291f  /* même point de contact, même normale (doublon) */
+#define COL_C_xSortRateEpsilon 9.999999747378752e-05f   /* instants égaux pour le tri */
+#define COL_C_xIdentifierPassThrough 0x0008u    /* identifiant du matériau 1 : obstacle gardé seulement si ... */
+#define COL_C_xIdentifierAccept 0x0004u         /* ... le matériau 2 a cet identifiant (noms supposés) */
+#define COL_C_xObsTypeEdge7 7                /* types d'obstacle d'arête (supposé : ils ajoutent l'arête en cours) */
+#define COL_C_xObsTypeEdge8 8
+#define COL_C_ulObsFlagDuplicate 0x00000002u    /* obstacle d'arête trouvé deux fois (supposé) */
+
+static ACP_tdxBool COL_fn_bNear(MTH_tdxReal xA, MTH_tdxReal xB, MTH_tdxReal xEpsilon)
+{
+    return INT_fn_xAbsBySignBit(xA - xB) < xEpsilon;
+}
+
+/* 0x952b0 : range un obstacle dans la table de la collision en cours (COL_g_p_stObstacleTable), triée par instant
+ * de choc croissant (à instants égaux, par x croissant de la normale). Un obstacle d'arête (types 7 et 8) déjà
+ * présent (même type, même super-objet, même instant, même contact, même normale) n'est pas ajouté : l'existant est
+ * marqué. Les indices d'obstacle des arêtes touchées suivent l'insertion ; un nouvel obstacle d'arête ajoute
+ * l'arête en cours à la liste des arêtes touchées. */
+void COL_fn_vAddInStaticCollisionTable(MTH_tdxReal xRate, MTH3D_tdstVector *p_stTranslation, MTH3D_tdstVector *p_stContact,
+                                       MTH3D_tdstVector *p_stNormal, GMT_tdstGameMaterial *hMat1,
+                                       GMT_tdstGameMaterial *hMat2, ubiS16 xType1, ubiS16 xType2, void *p_vParameter,
+                                       ubiS16 xParameter, MTH3D_tdstVector *p_stMove, MTH_tdxReal xRadius,
+                                       MTH3D_tdstVector *p_stStart)
+{
+    GMT_tdstCollideMaterial *hCollideMat;
+    DNM_stMecObstacle *p_stObs;
+    COL_tdstCollidedEdge *p_stEdge;
+    ubiS32 lIndex, lNb, lToMove, i;
+
+    hCollideMat = GMT_fn_hGetCollideMaterial(hMat1);
+    if (hCollideMat != GMT_C_InvalidCollideMaterial
+        && (GMT_fn_hGetCollideMaterialIdentifier(hCollideMat) & COL_C_xIdentifierPassThrough)) {
+        hCollideMat = GMT_fn_hGetCollideMaterial(hMat2);
+        if (hCollideMat == GMT_C_InvalidCollideMaterial)
+            return;
+        if ((GMT_fn_hGetCollideMaterialIdentifier(hCollideMat) & COL_C_xIdentifierAccept) != COL_C_xIdentifierAccept)
+            return;
+    }
+
+    /* obstacle d'arête déjà rangé ? */
+    if (xType2 == COL_C_xObsTypeEdge7 || xType2 == COL_C_xObsTypeEdge8) {
+        p_stObs = COL_g_p_stObstacleTable;
+        for (i = COL_g_lNbObstacles; i > 0; i--, p_stObs++) {
+            if (p_stObs->m_xType == xType2 && p_stObs->m_hSupObj == p_vParameter
+                && COL_fn_bNear(p_stObs->m_xRate, xRate, COL_C_xSameRateEpsilon)
+                && COL_fn_bNear(p_stObs->m_stContact.xX, p_stContact->xX, COL_C_xSameVectorEpsilon)
+                && COL_fn_bNear(p_stObs->m_stContact.xY, p_stContact->xY, COL_C_xSameVectorEpsilon)
+                && COL_fn_bNear(p_stObs->m_stContact.xZ, p_stContact->xZ, COL_C_xSameVectorEpsilon)
+                && COL_fn_bNear(p_stObs->m_stNorm.xX, p_stNormal->xX, COL_C_xSameVectorEpsilon)
+                && COL_fn_bNear(p_stObs->m_stNorm.xY, p_stNormal->xY, COL_C_xSameVectorEpsilon)
+                && COL_fn_bNear(p_stObs->m_stNorm.xZ, p_stNormal->xZ, COL_C_xSameVectorEpsilon)) {
+                p_stObs->m_ulFlags |= COL_C_ulObsFlagDuplicate;
+                return;
+            }
+        }
+    }
+
+    /* place dans la table triée */
+    p_stObs = COL_g_p_stObstacleTable;
+    lNb = COL_g_lNbObstacles;
+    for (lIndex = 0; lIndex < lNb; lIndex++, p_stObs++) {
+        ACP_tdxBool bInsertHere;
+
+        if (COL_fn_bNear(xRate, p_stObs->m_xRate, COL_C_xSortRateEpsilon))
+            bInsertHere = p_stNormal->xX < p_stObs->m_stNorm.xX;
+        else
+            bInsertHere = xRate < p_stObs->m_xRate;
+        if (!bInsertHere)
+            continue;
+        /* décalage des obstacles suivants. sic : le nombre déplacé est réduit de un sauf si la table finit juste
+         * avant la fin de COL_g_a_stStaticObstacles (reste d'une table statique ?) : le dernier obstacle est
+         * perdu et la dernière case reste telle quelle */
+        lToMove = lNb - lIndex;
+        if (&p_stObs[lToMove + 1] != &COL_g_a_stStaticObstacles[COL_C_lStaticObstaclesEnd])
+            lToMove--;
+        if (lToMove == 0)
+            break;
+        R3_MemMove(p_stObs + 1, p_stObs, (unsigned long)(lToMove * (ubiS32)sizeof(DNM_stMecObstacle)));
+        p_stEdge = COL_g_a_stCollidedEdges;
+        for (i = COL_g_iNbCollidedEdges; i > 0; i--, p_stEdge++)
+            if (p_stEdge->iIndex >= lIndex)
+                p_stEdge->iIndex++;
+        break;
+    }
+    if (lIndex == MEC_g_lMaxNbObstacles)
+        return;
+
+    p_stObs->m_xRate = xRate;
+    R3_CopyWord(&p_stObs->m_stTranslation.xX, &p_stTranslation->xX);
+    R3_CopyWord(&p_stObs->m_stTranslation.xY, &p_stTranslation->xY);
+    R3_CopyWord(&p_stObs->m_stTranslation.xZ, &p_stTranslation->xZ);
+    R3_CopyWord(&p_stObs->m_stContact.xX, &p_stContact->xX);
+    R3_CopyWord(&p_stObs->m_stContact.xY, &p_stContact->xY);
+    R3_CopyWord(&p_stObs->m_stContact.xZ, &p_stContact->xZ);
+    R3_CopyWord(&p_stObs->m_stNorm.xX, &p_stNormal->xX);
+    R3_CopyWord(&p_stObs->m_stNorm.xY, &p_stNormal->xY);
+    R3_CopyWord(&p_stObs->m_stNorm.xZ, &p_stNormal->xZ);
+    R3_CopyWord(&p_stObs->m_stZoneMove.xX, &p_stMove->xX);
+    R3_CopyWord(&p_stObs->m_stZoneMove.xY, &p_stMove->xY);
+    R3_CopyWord(&p_stObs->m_stZoneMove.xZ, &p_stMove->xZ);
+    R3_CopyWord(&p_stObs->m_stZoneCenter.xX, &p_stStart->xX);
+    R3_CopyWord(&p_stObs->m_stZoneCenter.xY, &p_stStart->xY);
+    R3_CopyWord(&p_stObs->m_stZoneCenter.xZ, &p_stStart->xZ);
+    p_stObs->m_hMyMaterial = hMat1;
+    p_stObs->m_hCollidedMaterial = hMat2;
+    p_stObs->m_xOtherType = xType1;
+    p_stObs->m_xType = xType2;
+    p_stObs->m_xZoneRadius = xRadius;
+    p_stObs->m_hSupObj = (HIE_tdstSuperObject *)p_vParameter;
+    p_stObs->m_ulFlags = (ubiU32)(ubiS32)xParameter;
+    if (COL_g_lNbObstacles == MEC_g_lMaxNbObstacles)
+        return;
+    COL_g_lNbObstacles++;
+    if (xType2 == COL_C_xObsTypeEdge7 || xType2 == COL_C_xObsTypeEdge8)
+        COL_fn_vAddCollidedEgde((ubiS32)((ubiU8 *)p_stObs - (ubiU8 *)COL_g_p_stObstacleTable)
+                                / (ubiS32)sizeof(DNM_stMecObstacle));
+}
+
+/* Cache au compilateur l'origine d'une borne de fin : l'original compare les adresses sans signe (cmplw) et
+ * clang supposerait sinon que base + n ne déborde pas */
+#define COL_M_Launder(p) __asm__("" : "+r"(p))
+
+/* Copie mémoire en ligne de CodeWarrior (tailles 1, 2, 4 et 8 copiées directement, sinon BlockMoveData) */
+static void COL_fn_vCopyBlock(void *p_vDst, void *p_vSrc, ubiS32 lSize)
+{
+    switch (lSize) {
+    case 1:
+        *(ubiU8 *)p_vDst = *(ubiU8 *)p_vSrc;
+        break;
+    case 2:
+        *(ubiU16 *)p_vDst = *(ubiU16 *)p_vSrc;
+        break;
+    case 4:
+        R3_CopyWord(p_vDst, p_vSrc);
+        break;
+    case 8:
+        R3_CopyWord(p_vDst, p_vSrc);
+        R3_CopyWord((ubiU32 *)p_vDst + 1, (ubiU32 *)p_vSrc + 1);
+        break;
+    default:
+        R3_MemMove(p_vDst, p_vSrc, (unsigned long)lSize);
+        break;
+    }
+}
+
+/* 0x95bf0 : réunit les objets de collision a_hObjects[0 .. xNbObjects - 1] dans hDst : points mis bout à bout,
+ * sphères de tous les objets dans l'élément 0 de hDst (éléments « sphères »), boîtes alignées dans l'élément 1
+ * (éléments « boîtes »), indices de points décalés ; les autres éléments sont ignorés. Renvoie hDst. */
+COL_tdstCollideObject *COL_fn_hTransformTableOfObjectInOneObjectForGAM(COL_tdstCollideObject *hDst,
+                                                                    COL_tdstCollideObject **a_hObjects,
+                                                                    ubiS16 xNbObjects)
+{
+    COL_tdstCollideObject **p_hEnd = a_hObjects + xNbObjects;
+    COL_tdstElementSpheres *p_stDstSpheres = (COL_tdstElementSpheres *)hDst->d_stListOfElements[0];
+    COL_tdstElementAlignedBoxes *p_stDstBoxes = (COL_tdstElementAlignedBoxes *)hDst->d_stListOfElements[1];
+    COL_tdstIndexedSphere *p_stSphere = p_stDstSpheres->d_stListOfSpheres;
+    COL_tdstIndexedAlignedBox *p_stBox = p_stDstBoxes->d_stListOfAlignedBoxes;
+    ubiS16 xPointOffset = 0; /* nombre de points déjà rangés */
+    ubiS16 xNbPoints, xNb, *p_xType;
+    void **p_hElement, **p_hElementsEnd;
+    ubiS32 lSize;
+
+    COL_M_Launder(p_hEnd);
+    p_stDstSpheres->xNbSpheres = 0;
+    p_stDstBoxes->xNbAlignedBoxes = 0;
+    for (; a_hObjects < p_hEnd; a_hObjects++) {
+        xNbPoints = (*a_hObjects)->xNbPoints;
+        lSize = xNbPoints * (ubiS32)sizeof(MTH3D_tdstVector);
+        if (lSize != 0)
+            COL_fn_vCopyBlock(&hDst->d_stListOfPoints[xPointOffset], (*a_hObjects)->d_stListOfPoints, lSize);
+        p_hElement = (*a_hObjects)->d_stListOfElements;
+        p_xType = (*a_hObjects)->d_xListOfElementsTypes;
+        p_hElementsEnd = p_hElement + (*a_hObjects)->xNbElements;
+        COL_M_Launder(p_hElementsEnd);
+        for (; p_hElement < p_hElementsEnd; p_hElement++, p_xType++) {
+            if (*p_xType == COL_C_xElementSpheres) {
+                COL_tdstElementSpheres *p_stSrc = (COL_tdstElementSpheres *)*p_hElement;
+                COL_tdstIndexedSphere *p_stSphereEnd;
+
+                xNb = p_stSrc->xNbSpheres;
+                COL_fn_vCopyBlock(p_stSphere, p_stSrc->d_stListOfSpheres, xNb * (ubiS32)sizeof(COL_tdstIndexedSphere));
+                if (xPointOffset != 0) {
+                    COL_tdstIndexedSphere *p_stS;
+
+                    p_stSphereEnd = p_stSphere + xNb;
+                    COL_M_Launder(p_stSphereEnd);
+                    for (p_stS = p_stSphere; p_stS < p_stSphereEnd; p_stS++)
+                        p_stS->xCenterPoint += xPointOffset;
+                }
+                p_stDstSpheres->xNbSpheres += xNb;
+                p_stSphere += xNb;
+            } else if (*p_xType == COL_C_xElementAlignedBoxes) {
+                COL_tdstElementAlignedBoxes *p_stSrc = (COL_tdstElementAlignedBoxes *)*p_hElement;
+
+                xNb = p_stSrc->xNbAlignedBoxes;
+                COL_fn_vCopyBlock(p_stBox, p_stSrc->d_stListOfAlignedBoxes,
+                                  xNb * (ubiS32)sizeof(COL_tdstIndexedAlignedBox));
+                if (xPointOffset != 0) {
+                    /* le curseur avance avec le décalage (il reste en place si xNb <= 0) */
+                    COL_tdstIndexedAlignedBox *p_stBoxEnd = p_stBox + xNb;
+
+                    COL_M_Launder(p_stBoxEnd);
+
+                    for (; p_stBox < p_stBoxEnd; p_stBox++) {
+                        p_stBox->xMinPoint += xPointOffset;
+                        p_stBox->xMaxPoint += xPointOffset;
+                    }
+                } else {
+                    p_stBox += xNb;
+                }
+                p_stDstBoxes->xNbAlignedBoxes += xNb;
+            }
+        }
+        xPointOffset += xNbPoints;
+    }
+    hDst->xNbPoints = xPointOffset;
+    return hDst;
+}
+
+/* ======== Vague 6 : collision sphère contre boîte alignée, triangle, arête ======== */
+
+#define COL_C_xHalfBox 0.5f
+#define COL_C_xObstacleTypeAlignedBox 4         /* type d'obstacle d'une boîte alignée (supposé) */
+
+/* Échange le rayon et le centre de départ de la sphère 1 avec leurs copies */
+static void COL_fn_vExchangeSphere(COL_tdstGVForCollision *p_stGV)
+{
+    MTH_tdxReal xSwap;
+    MTH3D_tdstVector stSaved;
+
+    xSwap = p_stGV->xRadius;
+    p_stGV->xRadius = p_stGV->xSwapRadius;
+    p_stGV->xSwapRadius = xSwap;
+    R3_CopyWord(&stSaved.xX, &p_stGV->stT0Center.xX);
+    R3_CopyWord(&stSaved.xY, &p_stGV->stT0Center.xY);
+    R3_CopyWord(&stSaved.xZ, &p_stGV->stT0Center.xZ);
+    R3_CopyWord(&p_stGV->stT0Center.xX, &p_stGV->stSwapCenter.xX);
+    R3_CopyWord(&p_stGV->stT0Center.xY, &p_stGV->stSwapCenter.xY);
+    R3_CopyWord(&p_stGV->stT0Center.xZ, &p_stGV->stSwapCenter.xZ);
+    R3_CopyWord(&p_stGV->stSwapCenter.xX, &stSaved.xX);
+    R3_CopyWord(&p_stGV->stSwapCenter.xY, &stSaved.xY);
+    R3_CopyWord(&p_stGV->stSwapCenter.xZ, &stSaved.xZ);
+}
+
+/* Remet la sphère 1 d'origine si elle était échangée */
+static void COL_fn_vUnswapSphere(COL_tdstGVForCollision *p_stGV)
+{
+    if (!p_stGV->bSwapped)
+        return;
+    COL_fn_vExchangeSphere(p_stGV);
+    p_stGV->bSwapped = 0;
+}
+
+/* Met la sphère de rechange à la place de la sphère 1 si ce n'est déjà fait */
+static void COL_fn_vSwapSphere(COL_tdstGVForCollision *p_stGV)
+{
+    if (p_stGV->bSwapped)
+        return;
+    COL_fn_vExchangeSphere(p_stGV);
+    p_stGV->bSwapped = 1;
+}
+
+/* Opposé d'un vecteur (bit de signe) */
+static void COL_fn_vNegateBits(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc)
+{
+    p_stDst->xX = R3_BitsFloat(R3_FloatBits(p_stSrc->xX) ^ 0x80000000u);
+    p_stDst->xY = R3_BitsFloat(R3_FloatBits(p_stSrc->xY) ^ 0x80000000u);
+    p_stDst->xZ = R3_BitsFloat(R3_FloatBits(p_stSrc->xZ) ^ 0x80000000u);
+}
+
+/* Coordonnée ramenée dans [xMin, xMax] ; compte les coordonnées déjà dedans */
+static MTH_tdxReal COL_fn_xClampInBox(MTH_tdxReal x, MTH_tdxReal xMin, MTH_tdxReal xMax, ubiS16 *p_xNbInside)
+{
+    if (x > xMax)
+        return xMax;
+    if (x < xMin)
+        return xMin;
+    (*p_xNbInside)++;
+    return x;
+}
+
+/* 0x97650 : collision de la sphère courante de l'objet 1 avec la boîte alignée courante de l'objet 2 (boîte
+ * recalculée par son centre et ses demi-côtés). Si la sphère touche la boîte à la fin du mouvement, au départ,
+ * ou si le segment parcouru la traverse (instant dans [0, 1]), un obstacle « déjà en contact » (instant -1) est
+ * signalé : point de la boîte le plus proche du centre de départ, normale de ce point vers le centre (ou, centre
+ * dans la boîte, vers la face la plus proche) et translation qui sort la sphère. */
+void COL_fn_vCollideStaticSphereWithStaticAlignedBox(COL_tdstGVForCollision *p_stGV)
+{
+    MTH3D_tdstVector stCenter, stHalf, stBack, stHit, stHitNormal, stClosest, stContact, stNormal, stTranslation;
+    MTH3D_tdstVector stStart;
+    MTH3D_tdstVector *p_stMin = p_stGV->p_stBoxMinPoint2, *p_stMax = p_stGV->p_stBoxMaxPoint2;
+    MTH_tdxReal a6_xDist[6];
+    MTH_tdxReal xRate = COL_C_xZero, xDX, xDY, xDZ, xInv, xDepth;
+    MTH_tdxReal xMinX, xMaxX, xMinY, xMaxY, xMinZ, xMaxZ;
+    ubiU8 bCollision = 0;
+    ubiS16 xNbInside, xFace;
+    MAT_tdstTransformation *p_stMatrix2;
+
+    stCenter.xX = (p_stMin->xX + p_stMax->xX) * COL_C_xHalfBox;
+    stCenter.xY = (p_stMin->xY + p_stMax->xY) * COL_C_xHalfBox;
+    stCenter.xZ = (p_stMin->xZ + p_stMax->xZ) * COL_C_xHalfBox;
+    stHalf.xX = p_stMax->xX - stCenter.xX;
+    stHalf.xY = p_stMax->xY - stCenter.xY;
+    stHalf.xZ = p_stMax->xZ - stCenter.xZ;
+    p_stGV->stBoxMax2.xX = stCenter.xX + stHalf.xX;
+    p_stGV->stBoxMin2.xX = stCenter.xX - stHalf.xX;
+    p_stGV->stBoxMax2.xY = stCenter.xY + stHalf.xY;
+    p_stGV->stBoxMin2.xY = stCenter.xY - stHalf.xY;
+    p_stGV->stBoxMax2.xZ = stCenter.xZ + stHalf.xZ;
+    p_stGV->stBoxMin2.xZ = stCenter.xZ - stHalf.xZ;
+    COL_fn_vMinMaxBox2VerticesBox(p_stGV->a8_stBoxVertices2, &p_stGV->stBoxMin2, &p_stGV->stBoxMax2);
+    if (!INT_fn_bIntersectSphereWithBox(&p_stGV->stT0Center, p_stGV->xRadius, &p_stGV->stBoxMin2, &p_stGV->stBoxMax2))
+        return;
+    COL_fn_vUnswapSphere(p_stGV);
+    COL_fn_vNegateBits(&stBack, &p_stGV->stMove);
+    if (INT_fn_bIntersectSphereWithBox(&p_stGV->stT1Center, p_stGV->xRadius, &p_stGV->stBoxMin2, &p_stGV->stBoxMax2))
+        bCollision = 255;
+    else if (INT_fn_bIntersectSphereWithBox(&p_stGV->stT0Center, p_stGV->xRadius, &p_stGV->stBoxMin2,
+                                            &p_stGV->stBoxMax2))
+        bCollision = 255;
+    else if (INT_fn_bIntersectSegmentWithBox(&p_stGV->stT1Center, &p_stGV->stT0Center, &stBack, &p_stGV->stBoxMin2,
+                                             &p_stGV->stBoxMax2, &xRate, &stHit, &stHitNormal)
+             && !(xRate < COL_C_xZero) && !(xRate > COL_C_xOne))
+        bCollision = 255;
+    if (!bCollision)
+        return;
+
+    /* point de la boîte le plus proche du centre de départ */
+    xNbInside = 0;
+    stClosest.xX = COL_fn_xClampInBox(p_stGV->stT0Center.xX, p_stGV->stBoxMin2.xX, p_stGV->stBoxMax2.xX, &xNbInside);
+    stClosest.xY = COL_fn_xClampInBox(p_stGV->stT0Center.xY, p_stGV->stBoxMin2.xY, p_stGV->stBoxMax2.xY, &xNbInside);
+    stClosest.xZ = COL_fn_xClampInBox(p_stGV->stT0Center.xZ, p_stGV->stBoxMin2.xZ, p_stGV->stBoxMax2.xZ, &xNbInside);
+    stContact = stClosest;
+    if (xNbInside == 3) {
+        /* centre dans la boîte : point de contact sur la face la plus proche */
+        xMaxX = p_stGV->stBoxMax2.xX;
+        xMinX = p_stGV->stBoxMin2.xX;
+        a6_xDist[0] = xMaxX - p_stGV->stT0Center.xX;
+        a6_xDist[1] = p_stGV->stT0Center.xX - xMinX;
+        xFace = (a6_xDist[1] < a6_xDist[0]) ? 1 : 0;
+        xMaxY = p_stGV->stBoxMax2.xY;
+        a6_xDist[2] = xMaxY - p_stGV->stT0Center.xY;
+        if (a6_xDist[2] < a6_xDist[xFace])
+            xFace = 2;
+        xMinY = p_stGV->stBoxMin2.xY;
+        a6_xDist[3] = p_stGV->stT0Center.xY - xMinY;
+        if (a6_xDist[3] < a6_xDist[xFace])
+            xFace = 3;
+        xMaxZ = p_stGV->stBoxMax2.xZ;
+        a6_xDist[4] = xMaxZ - p_stGV->stT0Center.xZ;
+        if (a6_xDist[4] < a6_xDist[xFace])
+            xFace = 4;
+        xMinZ = p_stGV->stBoxMin2.xZ;
+        a6_xDist[5] = p_stGV->stT0Center.xZ - xMinZ;
+        if (a6_xDist[5] < a6_xDist[xFace])
+            xFace = 5;
+        switch (xFace) {
+        case 0: stContact.xX = xMaxX; break;
+        case 1: stContact.xX = xMinX; break;
+        case 2: stContact.xY = xMaxY; break;
+        case 3: stContact.xY = xMinY; break;
+        case 4: stContact.xZ = xMaxZ; break;
+        case 5: stContact.xZ = xMinZ; break;
+        }
+        xDX = stContact.xX - p_stGV->stT0Center.xX;
+        xDY = stContact.xY - p_stGV->stT0Center.xY;
+        xDZ = stContact.xZ - p_stGV->stT0Center.xZ;
+        xInv = COL_C_xOne / (MTH_tdxReal)sqrt((double)(xDZ * xDZ + (xDX * xDX + xDY * xDY)));
+        stNormal.xY = xInv * xDY;
+        stNormal.xX = xInv * xDX;
+        stNormal.xZ = xInv * xDZ;
+    } else {
+        /* centre hors de la boîte : normale du point le plus proche vers le centre */
+        xDX = stContact.xX - p_stGV->stT0Center.xX;
+        xDY = stContact.xY - p_stGV->stT0Center.xY;
+        xDZ = stContact.xZ - p_stGV->stT0Center.xZ;
+        xInv = COL_C_xOne / (MTH_tdxReal)sqrt((double)(xDZ * xDZ + (xDX * xDX + xDY * xDY)));
+        stNormal.xY = R3_BitsFloat(R3_FloatBits(xInv * xDY) ^ 0x80000000u);
+        stNormal.xX = R3_BitsFloat(R3_FloatBits(xInv * xDX) ^ 0x80000000u);
+        stNormal.xZ = R3_BitsFloat(R3_FloatBits(xInv * xDZ) ^ 0x80000000u);
+    }
+    /* translation qui sort la sphère : (rayon + n·d) n */
+    xDepth = p_stGV->xRadius + R3_FMA(stNormal.xZ, xDZ, R3_FMA(stNormal.xX, xDX, stNormal.xY * xDY));
+    stTranslation.xX = xDepth * stNormal.xX;
+    stTranslation.xY = xDepth * stNormal.xY;
+    stTranslation.xZ = xDepth * stNormal.xZ;
+
+    COL_fn_vNegateBits(&stBack, &p_stGV->stMove);
+    /* sic (supposé) : le point le plus proche est déplacé de la seule translation de la matrice 2 (sans
+     * rotation ni échelle), alors que le départ est transformé entièrement */
+    p_stMatrix2 = p_stGV->p_stMatrix2;
+    stClosest.xY = stClosest.xY + p_stMatrix2->stTransformMatrix.stCol_3.xY;
+    stClosest.xX = stClosest.xX + p_stMatrix2->stTransformMatrix.stCol_3.xX;
+    stClosest.xZ = stClosest.xZ + p_stMatrix2->stTransformMatrix.stCol_3.xZ;
+    MAT_fn_vApplyOnVertex(&stStart, p_stMatrix2, &p_stGV->stT0Center);
+    COL_fn_vAddInStaticCollisionTable(COL_C_xRateInside, &stTranslation, &stClosest, &stNormal, p_stGV->hMaterial1,
+                                      p_stGV->hMaterial2, COL_C_xObstacleTypeSphere, COL_C_xObstacleTypeAlignedBox,
+                                      p_stGV->p_vParameter, p_stGV->xParameter, &stBack, p_stGV->xRadius, &stStart);
+}
+
+#define COL_C_xObstacleTypeTriangle 1           /* type d'obstacle d'un triangle (supposé) */
+#define COL_C_xMinusTwo -2.0f
+
+/* 0x99150 : collision de la sphère courante de l'objet 1 avec la face courante (triangle) de l'objet 2.
+ * D'abord avec la sphère de rechange (bSwapped) : rien si son diamètre le long de la normale ne coupe pas la
+ * face. Puis avec la sphère d'origine à la fin du mouvement : si son diamètre coupe la face, obstacle « déjà en
+ * contact » (instant -1) quand le centre de départ, projeté sur le plan, est dans le triangle et pas au-delà ;
+ * sinon intersection du segment parcouru (point de la sphère le plus avancé contre la face) avec le triangle.
+ * Renvoie 1 si un obstacle est signalé. ucUnused : non lu. */
+ACP_tdxBool COL_fn_bCollideStaticSphereWithStaticIndexedTriangle(COL_tdstGVForCollision *p_stGV, ubiU8 ucUnused)
+{
+    COL_tdstTripledIndex *p_stFace;
+    MTH3D_tdstVector *p_stNormal, *p_stA, *p_stB, *p_stC;
+    MTH3D_tdstVector stStart, stVector, stBack, stTranslation, stProjection, stNormal, stWorldStart, stHit;
+    MTH3D_tdstVector stWorldHit, stZero;
+    MTH_tdxReal xD, xRadius, xDist, xDepth, xNegRadius, xDot, xRate;
+    MTH_tdxReal xRNX, xRNY, xRNZ;
+    ubiS16 xFace = p_stGV->xFace2;
+
+    p_stFace = &((COL_tdstTripledIndex *)p_stGV->p_stTriangles2->d_stListOfFacesTripled)[xFace];
+    p_stNormal = &p_stGV->p_stTriangles2->d_stListOfFacesNormals[xFace];
+    p_stA = &p_stGV->p_stObj2->d_stListOfPoints[p_stFace->a3_xIndex[0]];
+    p_stB = &p_stGV->p_stObj2->d_stListOfPoints[p_stFace->a3_xIndex[1]];
+    p_stC = &p_stGV->p_stObj2->d_stListOfPoints[p_stFace->a3_xIndex[2]];
+    /* plan de la face : N·P + D = 0 */
+    xD = R3_BitsFloat(R3_FloatBits(R3_FMA(p_stNormal->xZ, p_stA->xZ,
+                                          R3_FMA(p_stNormal->xX, p_stA->xX, p_stNormal->xY * p_stA->xY)))
+                      ^ 0x80000000u);
+
+    /* sphère de rechange : son diamètre le long de la normale coupe-t-il la face ? */
+    COL_fn_vSwapSphere(p_stGV);
+    xRadius = p_stGV->xRadius;
+    xRNX = xRadius * p_stNormal->xX;
+    xRNY = xRadius * p_stNormal->xY;
+    xRNZ = xRadius * p_stNormal->xZ;
+    stStart.xX = p_stGV->stT0Center.xX + xRNX;
+    stStart.xY = p_stGV->stT0Center.xY + xRNY;
+    stStart.xZ = p_stGV->stT0Center.xZ + xRNZ;
+    stVector.xX = COL_C_xMinusTwo * xRNX;
+    stVector.xY = COL_C_xMinusTwo * xRNY;
+    stVector.xZ = COL_C_xMinusTwo * xRNZ;
+    if (!INT_fn_bDetectIntersectSegmentWithTriangle(&stStart, &stVector, p_stA, p_stB, p_stC, p_stNormal, xD))
+        return 0;
+
+    /* sphère d'origine à la fin du mouvement */
+    COL_fn_vUnswapSphere(p_stGV);
+    xRadius = p_stGV->xRadius;
+    xRNX = xRadius * p_stNormal->xX;
+    xRNY = xRadius * p_stNormal->xY;
+    xRNZ = xRadius * p_stNormal->xZ;
+    stVector.xX = COL_C_xMinusTwo * xRNX;
+    stVector.xY = COL_C_xMinusTwo * xRNY;
+    stVector.xZ = COL_C_xMinusTwo * xRNZ;
+    COL_fn_vNegateBits(&stBack, &p_stGV->stMove);
+    stStart.xY = p_stGV->stT1Center.xY + xRNY;
+    stStart.xX = p_stGV->stT1Center.xX + xRNX;
+    stStart.xZ = p_stGV->stT1Center.xZ + xRNZ;
+    if (INT_fn_bDetectIntersectSegmentWithTriangle(&stStart, &stVector, p_stA, p_stB, p_stC, p_stNormal, xD)) {
+        /* distance signée du centre de départ au plan */
+        xDist = R3_FMA(p_stA->xZ - p_stGV->stT0Center.xZ, p_stNormal->xZ,
+                       R3_FMA(p_stA->xX - p_stGV->stT0Center.xX, p_stNormal->xX,
+                              (p_stA->xY - p_stGV->stT0Center.xY) * p_stNormal->xY));
+        xDepth = xDist + p_stGV->xRadius;
+        if (!(xDepth > COL_C_xZero))
+            return 0;
+        stTranslation.xX = xDepth * p_stNormal->xX;
+        stTranslation.xY = xDepth * p_stNormal->xY;
+        stTranslation.xZ = xDepth * p_stNormal->xZ;
+        MAT_fn_vApplyOnVector(&stTranslation, p_stGV->p_stMatrix2, &stTranslation);
+        stProjection.xY = p_stGV->stT0Center.xY + xDist * p_stNormal->xY;
+        stProjection.xX = xDist * p_stNormal->xX + p_stGV->stT0Center.xX;
+        stProjection.xZ = p_stGV->stT0Center.xZ + xDist * p_stNormal->xZ;
+        if (!INT_fn_bGetPointInTriangle(&stProjection, p_stA, p_stB, p_stC, p_stNormal))
+            return 0;
+        MAT_fn_vApplyOnVertex(&stProjection, p_stGV->p_stMatrix2, &stProjection);
+        MAT_fn_vRotateVector(&stNormal, p_stGV->p_stMatrix2, p_stNormal);
+        MAT_fn_vApplyOnVector(&stBack, p_stGV->p_stMatrix2, &stBack);
+        MAT_fn_vApplyOnVertex(&stWorldStart, p_stGV->p_stMatrix2, &p_stGV->stT0Center);
+        COL_fn_vAddInStaticCollisionTable(COL_C_xRateInside, &stTranslation, &stProjection, &stNormal,
+                                          p_stGV->hMaterial1, p_stGV->hMaterial2, COL_C_xObstacleTypeSphere,
+                                          COL_C_xObstacleTypeTriangle, p_stGV->p_vParameter, p_stGV->xParameter,
+                                          &stBack, p_stGV->p_stSphere1->xRadius, &stWorldStart);
+        return 1;
+    }
+
+    /* point de la sphère le plus avancé contre la face, le long du mouvement */
+    xNegRadius = R3_BitsFloat(R3_FloatBits(p_stGV->xRadius) ^ 0x80000000u);
+    xDot = R3_FMA(p_stNormal->xZ, stBack.xZ, R3_FMA(p_stNormal->xX, stBack.xX, p_stNormal->xY * stBack.xY));
+    stStart.xX = R3_FMA(p_stNormal->xX, xNegRadius, p_stGV->stT1Center.xX);
+    stStart.xY = R3_FMA(p_stNormal->xY, xNegRadius, p_stGV->stT1Center.xY);
+    stStart.xZ = R3_FMA(p_stNormal->xZ, xNegRadius, p_stGV->stT1Center.xZ);
+    if (!INT_fn_bIntersectSegmentWithTriangle2(&stStart, &stBack, p_stA, p_stB, p_stC, p_stNormal, xD, xDot, &xRate,
+                                               &stHit))
+        return 0;
+    MAT_fn_vApplyOnVertex(&stWorldHit, p_stGV->p_stMatrix2, &stHit);
+    MAT_fn_vRotateVector(&stNormal, p_stGV->p_stMatrix2, p_stNormal);
+    stZero.xX = stZero.xY = stZero.xZ = COL_C_xZero;
+    MAT_fn_vApplyOnVector(&stBack, p_stGV->p_stMatrix2, &stBack);
+    MAT_fn_vApplyOnVertex(&stWorldStart, p_stGV->p_stMatrix2, &p_stGV->stT0Center);
+    COL_fn_vAddInStaticCollisionTable(xRate, &stZero, &stWorldHit, &stNormal, p_stGV->hMaterial1, p_stGV->hMaterial2,
+                                      COL_C_xObstacleTypeSphere, COL_C_xObstacleTypeTriangle, p_stGV->p_vParameter,
+                                      p_stGV->xParameter, &stBack, p_stGV->p_stSphere1->xRadius, &stWorldStart);
+    return 1;
+}
+
+#define COL_C_xEdgeMinParam 0.0020000000949949026f  /* projection sur l'arête bornée à [0.002, 0.998] */
+#define COL_C_xEdgeMaxParam 0.9980000257492065f
+#define COL_C_dFlatFaceNz 0.7                       /* face presque horizontale (z de la normale, en double) */
+#define COL_C_xObstacleTypeEdgeUp 7                 /* arête dont le troisième sommet de la face est au-dessus */
+#define COL_C_xObstacleTypeEdgeDown 8               /* ... en dessous (noms supposés) */
+
+/* Normale d'arête rangée : celle de la face si la face est presque horizontale et que la normale du contact
+ * s'écarte trop de p_stEdgeNormal (produit scalaire sous le coefficient de l'arête), sinon celle du contact */
+static void COL_fn_vEdgeNormal(MTH3D_tdstVector *p_stDst, COL_tdstGVForCollision *p_stGV, MTH3D_tdstVector *p_stUnit,
+                               MTH3D_tdstVector *p_stEdgeNormal)
+{
+    MTH3D_tdstVector *p_stFaceNormal = COL_g_p_stCurrentFaceNormal;
+
+    if ((double)p_stFaceNormal->xZ > COL_C_dFlatFaceNz
+        && !(COL_g_xCurrentEdgeCoefficient
+             > R3_FMA(p_stUnit->xZ, p_stEdgeNormal->xZ,
+                      R3_FMA(p_stUnit->xX, p_stEdgeNormal->xX, p_stUnit->xY * p_stEdgeNormal->xY))))
+        MAT_fn_vRotateVector(p_stDst, p_stGV->p_stMatrix2, p_stUnit);
+    else
+        MAT_fn_vRotateVector(p_stDst, p_stGV->p_stMatrix2, p_stFaceNormal);
+}
+
+/* 0x99750 : collision de la sphère courante de l'objet 1 avec l'arête en cours (p_stEdgeStart, stEdgeVector) de
+ * la face courante de l'objet 2 ; p_stEdgeNormal : direction de comparaison de l'arête (supposé). Rien si la sphère
+ * de rechange ne touche pas l'arête. Sphère d'origine touchant l'arête à la fin du mouvement : obstacle « déjà en
+ * contact » (instant -1) au point de l'arête le plus proche du centre de départ, translation de sortie ; sinon
+ * intersection du segment parcouru avec le cylindre de l'arête. Type d'obstacle 7 ou 8 selon la position du
+ * troisième sommet de la face. */
+void COL_fn_vCollideStaticSphereWithStaticEdge(COL_tdstGVForCollision *p_stGV, MTH3D_tdstVector *p_stEdgeNormal)
+{
+    MTH3D_tdstVector stBack, stClosest, stDelta, stUnit, stNormal, stStart, stHit, stOnAxis, stContact, stZero;
+    MTH3D_tdstVector *p_stP, *p_stV = &p_stGV->stEdgeVector;
+    MTH_tdxReal xT, xInv, xDepth, xClosestZ, xRadius, xRate;
+    ubiS16 xType;
+
+    COL_fn_vSwapSphere(p_stGV);
+    if (COL_M_bIsZero(p_stV->xX) && COL_M_bIsZero(p_stV->xY) && COL_M_bIsZero(p_stV->xZ))
+        return;
+    if (!INT_fn_bDetectIntersectSegmentWithSphere(p_stGV->p_stEdgeStart, p_stV, &p_stGV->stT0Center, p_stGV->xRadius))
+        return;
+    COL_fn_vNegateBits(&stBack, &p_stGV->stMove);
+    COL_fn_vUnswapSphere(p_stGV);
+
+    if (INT_fn_bDetectIntersectSegmentWithSphere(p_stGV->p_stEdgeStart, p_stV, &p_stGV->stT1Center,
+                                                 p_stGV->xRadius)) {
+        /* point de l'arête le plus proche du centre de départ (hors des extrémités) */
+        p_stP = p_stGV->p_stEdgeStart;
+        xT = R3_FMA(p_stGV->stT0Center.xZ - p_stP->xZ, p_stV->xZ,
+                    R3_FMA(p_stGV->stT0Center.xX - p_stP->xX, p_stV->xX,
+                           (p_stGV->stT0Center.xY - p_stP->xY) * p_stV->xY))
+             / (p_stV->xZ * p_stV->xZ + (p_stV->xX * p_stV->xX + p_stV->xY * p_stV->xY));
+        if (xT < COL_C_xEdgeMinParam)
+            xT = COL_C_xEdgeMinParam;
+        else if (xT > COL_C_xEdgeMaxParam)
+            xT = COL_C_xEdgeMaxParam;
+        stClosest.xX = R3_FMA(xT, p_stV->xX, p_stP->xX);
+        stClosest.xY = R3_FMA(xT, p_stV->xY, p_stP->xY);
+        stClosest.xZ = R3_FMA(xT, p_stV->xZ, p_stP->xZ);
+        stDelta.xY = p_stGV->stT0Center.xY - stClosest.xY;
+        stDelta.xX = p_stGV->stT0Center.xX - stClosest.xX;
+        stDelta.xZ = p_stGV->stT0Center.xZ - stClosest.xZ;
+        xInv = COL_C_xOne / (MTH_tdxReal)sqrt((double)(stDelta.xZ * stDelta.xZ
+                                                       + (stDelta.xX * stDelta.xX + stDelta.xY * stDelta.xY)));
+        stUnit.xX = xInv * stDelta.xX;
+        stUnit.xY = xInv * stDelta.xY;
+        stUnit.xZ = xInv * stDelta.xZ;
+        COL_fn_vEdgeNormal(&stNormal, p_stGV, &stUnit, p_stEdgeNormal);
+        MAT_fn_vApplyOnVector(&stDelta, p_stGV->p_stMatrix2, &stDelta);
+        /* translation de sortie : (rayon × échelle - n·d) n */
+        xClosestZ = stClosest.xZ;
+        xDepth = R3_FMS(p_stGV->xRadius, p_stGV->xScale2,
+                        R3_FMA(stDelta.xZ, stNormal.xZ, R3_FMA(stDelta.xX, stNormal.xX, stDelta.xY * stNormal.xY)));
+        stDelta.xX = xDepth * stNormal.xX;
+        stDelta.xY = xDepth * stNormal.xY;
+        stDelta.xZ = xDepth * stNormal.xZ;
+        xType = (p_stGV->p_stEdgeOppositePoint->xZ < xClosestZ) ? COL_C_xObstacleTypeEdgeDown
+                                                                 : COL_C_xObstacleTypeEdgeUp;
+        MAT_fn_vApplyOnVertex(&stClosest, p_stGV->p_stMatrix2, &stClosest);
+        MAT_fn_vApplyOnVector(&stBack, p_stGV->p_stMatrix2, &stBack);
+        MAT_fn_vApplyOnVertex(&stStart, p_stGV->p_stMatrix2, &p_stGV->stT0Center);
+        COL_fn_vAddInStaticCollisionTable(COL_C_xRateInside, &stDelta, &stClosest, &stNormal, p_stGV->hMaterial1,
+                                          p_stGV->hMaterial2, COL_C_xObstacleTypeSphere, xType, p_stGV->p_vParameter,
+                                          p_stGV->xParameter, &stBack, p_stGV->p_stSphere1->xRadius, &stStart);
+        return;
+    }
+
+    /* segment parcouru contre le cylindre de l'arête */
+    if (!INT_fn_bIntersectSegmentWithCylinder(&p_stGV->stT1Center, &stBack, p_stGV->p_stEdgeStart, p_stV,
+                                              p_stGV->xRadius, &xRate, &stHit, &stOnAxis))
+        return;
+    xType = (p_stGV->p_stEdgeOppositePoint->xZ < stOnAxis.xZ) ? COL_C_xObstacleTypeEdgeDown
+                                                               : COL_C_xObstacleTypeEdgeUp;
+    MAT_fn_vApplyOnVertex(&stContact, p_stGV->p_stMatrix2, &stOnAxis);
+    xRadius = p_stGV->xRadius;
+    stUnit.xX = (stHit.xX - stOnAxis.xX) / xRadius;
+    stUnit.xY = (stHit.xY - stOnAxis.xY) / xRadius;
+    stUnit.xZ = (stHit.xZ - stOnAxis.xZ) / xRadius;
+    COL_fn_vEdgeNormal(&stNormal, p_stGV, &stUnit, p_stEdgeNormal);
+    stZero.xX = stZero.xY = stZero.xZ = COL_C_xZero;
+    MAT_fn_vApplyOnVector(&stBack, p_stGV->p_stMatrix2, &stBack);
+    MAT_fn_vApplyOnVertex(&stStart, p_stGV->p_stMatrix2, &p_stGV->stT0Center);
+    COL_fn_vAddInStaticCollisionTable(xRate, &stZero, &stContact, &stNormal, p_stGV->hMaterial1, p_stGV->hMaterial2,
+                                      COL_C_xObstacleTypeSphere, xType, p_stGV->p_vParameter, p_stGV->xParameter,
+                                      &stBack, p_stGV->p_stSphere1->xRadius, &stStart);
 }

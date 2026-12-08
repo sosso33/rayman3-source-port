@@ -7,6 +7,7 @@
  * h_NextSectorInList), activité voulue, brouillard. Globales : src/sect/globals.tsv.
  */
 #include "sect.h"
+#include "../platform/r3_port.h"
 
 /* États d'activité d'un secteur (cCurrentActivity, cWantedActivity) */
 #define SECT_C_cInactive 0
@@ -386,4 +387,108 @@ void SECT_fn_vSendFogToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSup
         }
     }
     GLI_vFogOff();
+}
+
+/* ---- vague 6 ---- */
+
+#define SECT_C_ucLightLightsObjects 0x02 /* bits de GLI_ucGetObjectLighted (supposés) */
+#define SECT_C_ucLightIsCartoon 0x04
+
+/* Envoie au viewport les lumières dynamiques du secteur (une liste qui boucle sur elle-même s'arrête) */
+static void SECT_fn_vSendDNMLightsOfSector(GLD_tdstViewportAttributes *p_stVpt, SECT_tdstSector *p_stSector)
+{
+    SECT_tdstListOfDNMLights *hNode, *hPrevious = NULL;
+    ubiU8 ucLighted;
+
+    for (hNode = p_stSector->stListOfDNMLights.hFirstElement; hNode != NULL && hNode != hPrevious;
+         hPrevious = hNode, hNode = hNode->hNextBrother) {
+        ucLighted = GLI_ucGetObjectLighted(hNode->hDNMLights);
+        if (ucLighted & SECT_C_ucLightLightsObjects)
+            GLI_vAddLightToViewport(p_stVpt, hNode->hDNMLights);
+        if (ucLighted & SECT_C_ucLightIsCartoon)
+            GLI_vAddCartoonLight(hNode->hDNMLights);
+    }
+}
+
+/* 0x166740 : lumières dynamiques du secteur hSO, puis (hors transition) celles des secteurs en interaction
+ * graphique et les lumières des AGO */
+void SECT_fn_vSendDynamicLightsFromWhereIAmToViewport(GLD_tdstViewportAttributes *p_stVpt,
+                                                      HIE_tdstSuperObject *hSO)
+{
+    SECT_tdstSector *p_stSector = SECT_M_Sector(hSO);
+    SCT_tdstGraphicInteractionNode *hNode;
+
+    SECT_fn_vSendDNMLightsOfSector(p_stVpt, p_stSector);
+    if (fn_bIsTransitionInProgress())
+        return;
+    for (hNode = p_stSector->hFirstGraphicInteraction; hNode != NULL; hNode = hNode->pNext)
+        SECT_fn_vSendDNMLightsOfSector(p_stVpt, SECT_M_Sector(hNode->hSector));
+    GLI_vSendAGOLightsToViewport(p_stVpt);
+}
+
+#define SECT_C_xInfiniteDistance 3.4028220466166163e+38f
+
+/* Point dans la boîte du secteur (bornes comprises ; NaN : dedans) */
+static ACP_tdxBool SECT_fn_bPointInBox(MTH3D_tdstVector *p_stPoint, MTH3D_tdstVector *p_stMin,
+                                       MTH3D_tdstVector *p_stMax)
+{
+    if (p_stPoint->xX < p_stMin->xX || p_stPoint->xX > p_stMax->xX)
+        return 0;
+    if (p_stPoint->xY < p_stMin->xY || p_stPoint->xY > p_stMax->xY)
+        return 0;
+    if (p_stPoint->xZ < p_stMin->xZ || p_stPoint->xZ > p_stMax->xZ)
+        return 0;
+    return 1;
+}
+
+/* 0x179b50 : secteur fils de hFatherSector qui contient le point : parmi les secteurs réels qui le contiennent,
+ * celui de plus forte priorité (à priorité égale, celui dont le centre est le plus proche) ; à défaut un secteur
+ * virtuel choisi de même ; à défaut le dernier fils (NULL s'il n'y en a pas). Priorités comptées à partir de 0. */
+HIE_tdstSuperObject *SECT_fn_hResearchInWhatSectorIAm(HIE_tdstSuperObject *hFatherSector, MTH3D_tdstVector *p_stPoint)
+{
+    HIE_tdstSuperObject *hChild, *hLast = NULL, *hBestReal = NULL, *hBestVirtual = NULL;
+    MTH_tdxReal xBestReal = SECT_C_xInfiniteDistance, xBestVirtual = SECT_C_xInfiniteDistance, xDist;
+    ubiS8 cBestReal = 0, cBestVirtual = 0, cPriority;
+    SECT_tdstSector *p_stSector;
+    MTH3D_tdstVector stMin, stMax, stCenter;
+
+    for (hChild = hFatherSector->hFirstElement; hChild != NULL; hChild = hChild->hNextBrother) {
+        p_stSector = SECT_M_Sector(hChild);
+        hLast = hChild;
+        stMin = p_stSector->stMinPoint;
+        stMax = p_stSector->stMaxPoint;
+        if (!SECT_fn_bPointInBox(p_stPoint, &stMin, &stMax))
+            continue;
+        SECT_fn_vGetCenterOfBorder(p_stSector, &stCenter);
+        stCenter.xY = stCenter.xY - p_stPoint->xY;
+        stCenter.xX = stCenter.xX - p_stPoint->xX;
+        stCenter.xZ = stCenter.xZ - p_stPoint->xZ;
+        xDist = (MTH_tdxReal)sqrt((double)(stCenter.xZ * stCenter.xZ
+                                           + (stCenter.xX * stCenter.xX + stCenter.xY * stCenter.xY)));
+        cPriority = (ubiS8)p_stSector->cPriority;
+        if (!p_stSector->xVirtual) {
+            if (cPriority > cBestReal) {
+                xBestReal = xDist;
+                hBestReal = hChild;
+                cBestReal = cPriority;
+            } else if (cPriority == cBestReal && xDist < xBestReal) {
+                xBestReal = xDist;
+                hBestReal = hChild;
+            }
+        } else {
+            if (cPriority > cBestVirtual) {
+                xBestVirtual = xDist;
+                hBestVirtual = hChild;
+                cBestVirtual = cPriority;
+            } else if (cPriority == cBestVirtual && xDist < xBestVirtual) {
+                hBestVirtual = hChild;
+                xBestVirtual = xDist;
+            }
+        }
+    }
+    if (hBestReal == NULL)
+        hBestReal = hBestVirtual;
+    if (hBestReal == NULL)
+        hBestReal = hLast;
+    return hBestReal;
 }

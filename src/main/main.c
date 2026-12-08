@@ -67,3 +67,74 @@ void MAIN_fn_vTreatWindowsMessages(void)
             Sleep(0);
     }
 }
+
+/* ---- Boucle principale ---- */
+
+#include "../gam/gam_engine_struct.h"
+
+#define MAIN_C_ucEngineModeQuit 2           /* fn_vChangeEngineMode quand la sortie est demandée (supposé) */
+#define MAIN_C_ucNoModuleId 255
+#define MAIN_C_ucMmgMaxChannels 10
+#define MAIN_C_ulPathSize 256
+
+extern ubiU8 EngMain_g_ucModuleId;
+extern ubiU8 Mmg_g_ucModuleId;
+
+ubiS16 fn_hGetGLDDevice(ubiU32 ulIndex);
+void *fn_hGetDrawSemaphore(void);
+
+/* 0x17a6a0 — boucle principale : une initialisation (fn_vChooseTheGoodInit), puis des trames jusqu'à la fin de
+ * l'étape (ou la sortie demandée), une désinitialisation ; recommence jusqu'à la fin du jeu */
+void fn_v_EngMain_MainLoop(void)
+{
+    GLI_fn_vNonOptimizedWindowedMode();
+    while (EngMain_g_stMainInfo.bExitRequested == 0 && !fn_bEndOfGame()) {
+        fn_vChooseTheGoodInit();
+        GLI_fn_vOptimizedWindowedMode();
+        for (;;) {
+            ubiU8 bEnd;
+
+            if (EngMain_g_stMainInfo.bExitRequested != 0) {
+                fn_vChangeEngineMode(MAIN_C_ucEngineModeQuit);
+                bEnd = 1;
+            } else {
+                bEnd = fn_bEndOfOneStep();
+            }
+            if (bEnd != 0)
+                break;
+            GAM_g_stEngineStructure.swDisplayDevice = fn_hGetGLDDevice(0);
+            GAM_g_stEngineStructure.hDrawSemaphore = fn_hGetDrawSemaphore();
+            MAIN_fn_vTreatWindowsMessages();
+            MAIN_fn_vCheckForEvent(); /* en ligne dans l'original */
+            if (GAM_g_stEngineStructure.bEngineIsInPaused == 0)
+                fn_vOneTrame();
+        }
+        GLI_fn_vNonOptimizedWindowedMode();
+        fn_vChooseTheGoodDesInit();
+    }
+}
+
+/* 0x17a990 — initialisations d'avant la fenêtre : identifiants Erm, Mmg, répertoire courant = celui de
+ * l'application (chemin jusqu'au dernier « : »), puis initialisation du moteur */
+void fn_v_EngMain_GlobalInitBeforeCreateFrame(void)
+{
+    char szModule[MAIN_C_ulPathSize];
+    char szDirectory[MAIN_C_ulPathSize];
+    char *p_cChar;
+    ubiS32 lLength;
+
+    if (EngMain_g_ucModuleId == MAIN_C_ucNoModuleId)
+        EngMain_g_ucModuleId = Erm_fn_ucInitErrMsg();
+    if (Mmg_g_ucModuleId == MAIN_C_ucNoModuleId)
+        Mmg_g_ucModuleId = Erm_fn_ucInitErrMsg();
+    Mmg_fn_vFirstInitMmgModule(MAIN_C_ucMmgMaxChannels);
+    GetModuleFileNameA(NULL, szModule, MAIN_C_ulPathSize - 1);
+    lLength = (ubiS32)strlen(szModule);
+    for (p_cChar = szModule + lLength; lLength >= 0 && *p_cChar != ':'; p_cChar--)
+        lLength--;
+    strncpy(szDirectory, szModule, (R3_size_t)lLength);
+    szDirectory[lLength] = 0;
+    SetCurrentDirectoryA(szDirectory);
+    GMT_fn_vInitFor3DOS();
+    fn_vInitEngineWhenInitApplication();
+}

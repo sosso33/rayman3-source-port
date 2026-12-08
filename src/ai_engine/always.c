@@ -282,3 +282,281 @@ HIE_tdstSuperObject *fn_p_stDemoAllocateAlways(ubiS32 lModel, HIE_tdstSuperObjec
     GAM_g_lDemoAlwaysIndex = wDemoIndex;
     return fn_p_stAllocateAlways(lModel, hFather, hGenerator, uwAction, p_stMatrix);
 }
+
+/* ---- Création et destruction de tous les objets « always » ---- */
+
+#include "../mc/mc.h"
+#include "../sect/sect.h"
+
+#define C_lNbEngineObjectBlocks 11            /* blocs de tdstEngineObject (h_3dData … h_MSSound) */
+#define C_eObjectInitAlwaysCreated 5          /* tdeObjectTreeInit passé à l'initialisation des blocs (supposé) */
+#define C_uwErmErrorNoAlwaysModel 54          /* (supposé) */
+#define C_ucMiscFlag_02 0x02                  /* (rôle inconnu) */
+#define C_ucMiscFlag_04 0x04                  /* (rôle inconnu) */
+
+/* Fonctions de gestion d'un bloc de l'objet moteur (24 octets par bloc ; même table que src/ai_engine/objects.c) */
+typedef struct tdstAlwaysBlockFunctions {
+    void (*p_fnCopy)(tdstEngineObject *p_stObject, tdstEngineObject *p_stModel); /* +0x00 (supposé) */
+    void *p_vUnknown04;                       /* +0x04 */
+    void (*p_fnAlloc)(tdstEngineObject *p_stObject); /* +0x08 */
+    void *p_vFree;                            /* +0x0c */
+    void (*p_fnInit)(tdstEngineObject *p_stObject, ubiU32 eObjectInit); /* +0x10 */
+    void *p_vDesinit;                         /* +0x14 */
+} tdstAlwaysBlockFunctions;
+_Static_assert(sizeof(tdstAlwaysBlockFunctions) == 24, "tdstAlwaysBlockFunctions");
+
+extern tdstAlwaysBlockFunctions GAM_g_a_stEngineObjectBlockFunctions[C_lNbEngineObjectBlocks];
+extern HIE_tdstSuperObject *GAM_g_hSectorWorld;
+extern ubiS32 HIE_g_lGlobalMatrixFrameCounter;
+
+void PLA_fn_vDesInitAllChildOfCharacter(HIE_tdstSuperObject *hSO, tdstEngineObject *p_stObject);
+void PLA_fn_vCleanMorphTargets(tdstEngineObject *p_stObject);
+void fn_vFreeMorphList(tdstMorphList **p_hMorphList);
+void fn_vSectInfoSetCurrentSector(void *p_stSectInfo, HIE_tdstSuperObject *hSector);
+HIE_tdstSuperObject *MC_fn_hGetCharacterInMainCharacterNode(tdstNodeMainCharacter *hNode);
+HIE_tdstSuperObject *GAM_fn_hGetCurrentSector(HIE_tdstSuperObject *hCharacter);
+HIE_tdstSuperObject *SECT_fn_hResearchInWhatSectorIAm(HIE_tdstSuperObject *hFatherSector, MTH3D_tdstVector *p_stPoint);
+tdstAnim3d *fn_p_stGetAnimInState(tdstState *h_State);
+void fn_vAllocArrayOfElts3d(tdst3dData *h3dData, ubiU16 uwNbElts);
+
+/* Blocs de l'objet moteur vus comme un tableau (11 pointeurs, h_3dData … h_MSSound) */
+#define M_a_pvBlocks(p_stObject) ((void **)(p_stObject))
+
+/* Vide l'objet moteur d'un emplacement réutilisé : fils désinitialisés, morphing libéré, blocs oubliés */
+static void fn_vClearAlwaysEngineObject(HIE_tdstSuperObject *hSO, tdstEngineObject *p_stObject)
+{
+    if (p_stObject->h_3dData != NULL) {
+        PLA_fn_vDesInitAllChildOfCharacter(hSO, p_stObject);
+        fn_vFreeMorphList(&p_stObject->h_3dData->hMorphChannelList);
+        PLA_fn_vCleanMorphTargets(p_stObject);
+    }
+    memset(p_stObject, 0, sizeof(tdstEngineObject));
+}
+
+/* 0x1a72f0 — détruit tous les objets « always » : ceux affichés en surimpression reviennent dans le secteur du
+ * personnage principal ; les emplacements occupés sont vidés */
+void fn_vKillAllAlways(void)
+{
+    ubiU32 ulI;
+
+    for (ulI = 0; ulI < GAM_g_stAlways.ulMaxNumberOfAlways; ulI++) {
+        HIE_tdstSuperObject *hSO = &GAM_g_stAlways.d_stAlwaysSuperObject[ulI];
+        tdstEngineObject *p_stObject;
+
+        if (hSO->ulFlags & HIE_C_Flag_SuperImposed) {
+            HIE_tdstSuperObject *hMain;
+            tdstEngineObject *p_stMainObject;
+
+            HIE_fn_SO_vClearSuperimposedFlag(hSO);
+            hMain = MC_fn_hGetCharacterInMainCharacterNode(MC_fn_hGetFirstMainCharNode());
+            p_stMainObject = M_hEngineObject(hMain);
+            p_stObject = M_hEngineObject(hSO);
+            fn_vSectInfoSetCurrentSector(p_stObject->h_SectInfo, fn_h_SectInfoGetCurrentSector(p_stMainObject->h_SectInfo));
+            fn_vInsertObjectInSectorList(fn_h_SectInfoGetCurrentSector(M_hEngineObject(hSO)->h_SectInfo), hSO);
+        }
+        p_stObject = M_hEngineObject(hSO);
+        if (p_stObject->h_StandardGame != NULL) {
+            HIE_tdstSuperObject *hSlot;
+            tdstEngineObject *p_stSlotObject;
+
+            if (GAM_g_stAlways.d_hAlwaysGenerator[ulI] != NULL || hSO->hNextBrother != NULL)
+                fn_vKillAlwaysByPersonalType(p_stObject->h_StandardGame->otObjectPersonalType);
+            /* emplacement désigné par le type personnel (le même, normalement) */
+            hSlot = &GAM_g_stAlways.d_stAlwaysSuperObject[p_stObject->h_StandardGame->otObjectPersonalType -
+                                                           C_lAlwaysPersonalTypeBase];
+            p_stSlotObject = M_hEngineObject(hSlot);
+            p_stSlotObject->h_StandardGame->otObjectPersonalType = C_lAlwaysPersonalTypeBase;
+            PLA_fn_vDesInitAllChildOfCharacter(hSlot, M_hEngineObject(hSlot));
+            fn_vFreeMorphList(&p_stSlotObject->h_3dData->hMorphChannelList);
+            PLA_fn_vCleanMorphTargets(p_stSlotObject);
+            memset(p_stSlotObject, 0, sizeof(tdstEngineObject));
+        }
+    }
+}
+
+/* 0x1a75f0 — crée un objet « always » du modèle lModel, fils de hFather, généré par hGenerator, à la position
+ * p_stMatrix (relative au père) : emplacement libre (de préférence un emplacement qui a déjà servi pour la même
+ * famille, sinon vidé ; en démo, l'emplacement GAM_g_lDemoAlwaysIndex), blocs copiés du modèle puis initialisés,
+ * secteur, hiérarchie. NULL sans emplacement ni secteur ; erreur si le modèle n'existe pas. uwAction n'est pas lu. */
+HIE_tdstSuperObject *fn_p_stAllocateAlways(ubiS32 lModel, HIE_tdstSuperObject *hFather,
+                                           HIE_tdstSuperObject *hGenerator, ubiU16 uwAction,
+                                           MAT_tdstTransformation *p_stMatrix)
+{
+    tdstAlwaysModelList *hModel;
+    ubiU8 bClearSlot = 1;
+
+    (void)uwAction;
+    for (hModel = GAM_g_stAlways.hFirstElement; hModel != NULL; hModel = hModel->hNextBrother) {
+        HIE_tdstSuperObject *hSO;
+        tdstEngineObject *p_stObject;
+        tdst3dData *p_st3dData;
+        HIE_tdstSuperObject *hSector;
+        MTH3D_tdstVector *p_stPosition;
+        ubiU32 ulSlot;
+        ubiU32 ulK;
+
+        if (hModel->otObjectModelType != lModel)
+            continue;
+
+        if (GAM_g_lDemoAlwaysIndex >= 0) {
+            ulSlot = (ubiU32)GAM_g_lDemoAlwaysIndex;
+            GAM_g_lDemoAlwaysIndex = -1;
+            hSO = &GAM_g_stAlways.d_stAlwaysSuperObject[ulSlot];
+        } else {
+            HIE_tdstSuperObject *a_stSO = GAM_g_stAlways.d_stAlwaysSuperObject;
+            HIE_tdstSuperObject **a_hGenerators = GAM_g_stAlways.d_hAlwaysGenerator;
+            ubiU32 ulMax = GAM_g_stAlways.ulMaxNumberOfAlways;
+            tdst3dData *p_stModel3d;
+
+            /* premier emplacement libre */
+            for (ulSlot = 0, hSO = a_stSO; ulSlot < ulMax; ulSlot++, hSO++)
+                if (a_hGenerators[ulSlot] == NULL && hSO->hNextBrother == NULL)
+                    break;
+            if (ulSlot >= ulMax)
+                return NULL;
+            /* de préférence, un emplacement libre qui a déjà servi pour la même famille (rien à vider) */
+            p_stModel3d = hModel->p_stAlwaysObject->h_3dData;
+            if (p_stModel3d != NULL && ulMax > 0) {
+                ubiU32 ulJ;
+
+                for (ulJ = 0; ulJ < ulMax; ulJ++) {
+                    tdstEngineObject *p_stOld;
+
+                    if (a_hGenerators[ulJ] != NULL || a_stSO[ulJ].hNextBrother != NULL)
+                        continue;
+                    p_stOld = M_hEngineObject(&a_stSO[ulJ]);
+                    if (p_stOld == NULL || p_stOld->h_3dData == NULL)
+                        continue;
+                    if (p_stOld->h_3dData->h_Family != p_stModel3d->h_Family)
+                        continue;
+                    ulSlot = ulJ;
+                    hSO = &a_stSO[ulJ];
+                    bClearSlot = 0;
+                    break;
+                }
+            }
+        }
+
+        GAM_g_stAlways.d_hAlwaysGenerator[ulSlot] = hGenerator;
+        p_stObject = M_hEngineObject(hSO);
+        if (bClearSlot && p_stObject != NULL)
+            fn_vClearAlwaysEngineObject(hSO, p_stObject);
+        hSO->ulFlags = 0;
+        hSO->lDrawModeMask = -1;
+        if (hSO != NULL) {
+            p_st3dData = M_hEngineObject(hSO)->h_3dData;
+            if (p_st3dData != NULL && p_st3dData->d_ucEventActivation != NULL) {
+                HMU_fn_vFree((void **)&p_st3dData->d_ucEventActivation, 1);
+                p_st3dData->d_ucEventActivation = NULL;
+            }
+        }
+
+        /* blocs : ceux du modèle, pris dans l'objet d'initialisation de l'emplacement (alloués à la demande),
+         * puis copiés du modèle */
+        for (ulK = 0; ulK < C_lNbEngineObjectBlocks; ulK++) {
+            tdstEngineObject *p_stInit;
+
+            if (M_a_pvBlocks(hModel->p_stAlwaysObject)[ulK] == NULL)
+                continue;
+            p_stInit = (tdstEngineObject *)GAM_g_stAlways.d_stAlwaysEngineObjectInit + ulSlot;
+            if (M_a_pvBlocks(p_stInit)[ulK] == NULL)
+                GAM_g_a_stEngineObjectBlockFunctions[ulK].p_fnAlloc(p_stInit);
+            p_stInit = (tdstEngineObject *)GAM_g_stAlways.d_stAlwaysEngineObjectInit + ulSlot;
+            M_a_pvBlocks(p_stObject)[ulK] = M_a_pvBlocks(p_stInit)[ulK];
+            GAM_g_a_stEngineObjectBlockFunctions[ulK].p_fnCopy(p_stObject, hModel->p_stAlwaysObject);
+        }
+        p_stObject->h_StandardGame->otObjectPersonalType = (ubiS32)ulSlot + C_lAlwaysPersonalTypeBase;
+        fn_vStandardGameSetSuperObject(p_stObject->h_StandardGame, hSO);
+        if (p_stObject->h_3dData != NULL)
+            R3_MemMove(&p_stObject->h_3dData->stGLIObjectMatrix, p_stMatrix, sizeof(MAT_tdstTransformation));
+        MAT_fn_vCompose((MAT_tdstTransformation *)hSO->hGlobalMatrix, (MAT_tdstTransformation *)hFather->hGlobalMatrix,
+                        (MAT_tdstTransformation *)hSO->hLocalMatrix);
+        hSO->lLastComputeFrame = HIE_g_lGlobalMatrixFrameCounter;
+
+        /* secteur : celui du générateur s'il contient la position, sinon recherché dans le monde */
+        p_stPosition = (MTH3D_tdstVector *)&((MAT_tdstTransformation *)hSO->hGlobalMatrix)->stTransformMatrix.stCol_3;
+        hSector = GAM_fn_hGetCurrentSector(hGenerator);
+        if (!SECT_fn_bIsInBorderBox(p_stPosition, (SECT_tdstSector *)hSector->hLinkedObject))
+            hSector = SECT_fn_hResearchInWhatSectorIAm(GAM_g_hSectorWorld, p_stPosition);
+        if (hSector == NULL) {
+            GAM_g_stAlways.d_hAlwaysGenerator[ulSlot] = NULL;
+            return NULL;
+        }
+        fn_vSectInfoSetCurrentSector(p_stObject->h_SectInfo, hSector);
+        for (ulK = 0; ulK < C_lNbEngineObjectBlocks; ulK++)
+            if (M_a_pvBlocks(p_stObject)[ulK] != NULL)
+                GAM_g_a_stEngineObjectBlockFunctions[ulK].p_fnInit(p_stObject, C_eObjectInitAlwaysCreated);
+
+        /* hiérarchie : isolé (HIE_fn_vIsolate en ligne), puis premier fils du père pour une plate-forme, dernier
+         * sinon */
+        if (M_hStdGame(hSO)->ucPlatFormType != 0) {
+            if (hSO->hNextBrother != NULL)
+                hSO->hNextBrother->hPrevBrother = hSO->hPrevBrother;
+            if (hSO->hPrevBrother != NULL)
+                hSO->hPrevBrother->hNextBrother = hSO->hNextBrother;
+            if (hSO->hFather != NULL) {
+                hSO->hFather->lNumberOfElements--;
+                if (hSO->hFather->hFirstElement == hSO)
+                    hSO->hFather->hFirstElement = hSO->hNextBrother;
+                if (hSO->hFather->hLastElement == hSO)
+                    hSO->hFather->hLastElement = hSO->hPrevBrother;
+            }
+            hSO->hNextBrother = NULL;
+            hSO->hFather = NULL;
+            hSO->hPrevBrother = NULL;
+            hSO->hNextBrother = hFather->hFirstElement;
+            hSO->hFather = hFather;
+            if (hFather->hLastElement == NULL)
+                hFather->hLastElement = hSO;
+            else
+                hFather->hFirstElement->hPrevBrother = hSO;
+            hFather->hFirstElement = hSO;
+        } else {
+            if (hSO->hNextBrother != NULL)
+                hSO->hNextBrother->hPrevBrother = hSO->hPrevBrother;
+            if (hSO->hPrevBrother != NULL)
+                hSO->hPrevBrother->hNextBrother = hSO->hNextBrother;
+            if (hSO->hFather != NULL) {
+                hSO->hFather->lNumberOfElements--;
+                if (hSO->hFather->hFirstElement == hSO)
+                    hSO->hFather->hFirstElement = hSO->hNextBrother;
+                if (hSO->hFather->hLastElement == hSO)
+                    hSO->hFather->hLastElement = hSO->hPrevBrother;
+            }
+            hSO->hPrevBrother = NULL;
+            hSO->hFather = NULL;
+            hSO->hNextBrother = NULL;
+            hSO->hPrevBrother = hFather->hLastElement;
+            hSO->hFather = hFather;
+            if (hFather->hFirstElement == NULL)
+                hFather->hFirstElement = hSO;
+            else
+                hFather->hLastElement->hNextBrother = hSO;
+            hFather->hLastElement = hSO;
+        }
+        hFather->lNumberOfElements++;
+
+        p_stObject->h_StandardGame->ucMiscFlags |= C_ucMiscFlag_02;
+        hSO->hVisualBoundingVolume = fn_vGetBoundingVolumeOfFamily(p_stObject->h_3dData->h_Family);
+        hSO->hCollideBoundingVolume = fn_vGetBoundingVolumeOfFamily(p_stObject->h_3dData->h_Family);
+        p_stObject->h_StandardGame->ucMiscFlags |= C_ucMiscFlag_04;
+        p_stObject->h_3dData->ulStartTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
+        p_stObject->h_3dData->ulTimePreviousFrame = GAM_g_stEngineStructure.ulCurrentTimerCount;
+        if (p_stObject->h_3dData->p_stArrayOfElts3d == NULL) {
+            p_st3dData = p_stObject->h_3dData;
+            if (p_st3dData->h_CurrentState != NULL) {
+                tdstAnim3d *p_stAnim = fn_p_stGetAnimInState(p_st3dData->h_CurrentState);
+
+                if (p_stAnim != NULL) {
+                    fn_vAllocArrayOfElts3d(p_stObject->h_3dData, p_stAnim->ucNumberOfChannels);
+                    p_stObject->h_3dData->p_stFrameAnim = NULL;
+                }
+            }
+            p_stObject->h_3dData->p_stFrameAnim = NULL;
+        }
+        return hSO;
+    }
+    Erm_fn_v_UpdateLastError(C_uwErmCallerAlways, GAM_g_ucModuleId, 0, C_uwErmErrorNoAlwaysModel, -1, 255, 255, NULL);
+    Erm_fn_ClearLastError(0);
+    return NULL;
+}

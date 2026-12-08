@@ -355,3 +355,55 @@ ISI_M_NoAltivec void ISI_ColISIToRGBForLightmapWithoutTexture(ubiU32 *d_ulDst, I
         d_xFactors++;
     }
 }
+
+/* ==== Lot affsys ===================================================================================== */
+
+void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 bTemporary);
+
+/* Composante mélangée (1 - xFactor) × A + xFactor × B, tronquée */
+static ubiS16 ISI_fn_xBlendComponent(ubiS16 xA, ubiS16 xB, MTH_tdxReal xOneMinus, MTH_tdxReal xFactor)
+{
+    return (ubiS16)R3_FloatToS32(R3_FMA(xOneMinus, (MTH_tdxReal)xA, xFactor * (MTH_tdxReal)xB));
+}
+
+/* 0x141b40 : nouvel éclairage précalculé avec autant de niveaux de détail que hISIA (tous vides) sauf le niveau
+ * xLOD : couleurs et coordonnées de lightmap de hISIA et hISIB mélangées, (1 - xFactor) × A + xFactor × B */
+void *ISI_hComputeBlendRLI(void *hISIA, void *hISIB, ubiS16 xLOD, MTH_tdxReal xFactor)
+{
+    ISI_tdstISI *p_stA = (ISI_tdstISI *)hISIA;
+    ISI_tdstISI *p_stB = (ISI_tdstISI *)hISIB;
+    ISI_tdstISI *p_stResult;
+    ISI_tdstColor *d_stColors, *d_stColorsA, *d_stColorsB;
+    MTH_tdxReal *d_xLightMap, *d_xLightMapA, *d_xLightMapB;
+    MTH_tdxReal xOneMinus;
+    ubiS16 xNbLOD = p_stA->xNbLOD;
+    ubiS16 xNbVertex, i;
+
+    p_stResult = (ISI_tdstISI *)HMU_fn_p_vMalloc(sizeof(ISI_tdstISI), 0);
+    p_stResult->xNbLOD = xNbLOD;
+    p_stResult->d_stLOD = (ISI_tdstLOD *)HMU_fn_p_vMalloc(xNbLOD * sizeof(ISI_tdstLOD), 0);
+    for (i = 0; i < xNbLOD; i++) {
+        p_stResult->d_stLOD[i].xNbVertex = 0;
+        p_stResult->d_stLOD[i].d_stVertexRLI = NULL;
+        p_stResult->d_stLOD[i].d_VertexRLILightMapU = NULL;
+    }
+    xNbVertex = p_stA->d_stLOD[xLOD].xNbVertex;
+    p_stResult->d_stLOD[xLOD].xNbVertex = xNbVertex;
+    d_stColors = (ISI_tdstColor *)HMU_fn_p_vMalloc((ubiU32)xNbVertex * sizeof(ISI_tdstColor), 0);
+    p_stResult->d_stLOD[xLOD].d_stVertexRLI = d_stColors;
+    d_stColorsA = p_stA->d_stLOD[xLOD].d_stVertexRLI;
+    d_stColorsB = p_stB->d_stLOD[xLOD].d_stVertexRLI;
+    d_xLightMap = (MTH_tdxReal *)HMU_fn_p_vMalloc((ubiU32)xNbVertex * sizeof(MTH_tdxReal), 0);
+    p_stResult->d_stLOD[xLOD].d_VertexRLILightMapU = d_xLightMap;
+    xOneMinus = 1.0f - xFactor;
+    d_xLightMapB = (MTH_tdxReal *)p_stB->d_stLOD[xLOD].d_VertexRLILightMapU;
+    d_xLightMapA = (MTH_tdxReal *)p_stA->d_stLOD[xLOD].d_VertexRLILightMapU;
+    for (i = 0; i < xNbVertex; i++) {
+        d_stColors[i].xR = ISI_fn_xBlendComponent(d_stColorsA[i].xR, d_stColorsB[i].xR, xOneMinus, xFactor);
+        d_stColors[i].xG = ISI_fn_xBlendComponent(d_stColorsA[i].xG, d_stColorsB[i].xG, xOneMinus, xFactor);
+        d_stColors[i].xB = ISI_fn_xBlendComponent(d_stColorsA[i].xB, d_stColorsB[i].xB, xOneMinus, xFactor);
+        d_stColors[i].xA = ISI_fn_xBlendComponent(d_stColorsA[i].xA, d_stColorsB[i].xA, xOneMinus, xFactor);
+        d_xLightMap[i] = R3_FMA(xOneMinus, d_xLightMapA[i], xFactor * d_xLightMapB[i]);
+    }
+    return p_stResult;
+}

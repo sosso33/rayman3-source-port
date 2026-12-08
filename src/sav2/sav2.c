@@ -153,7 +153,7 @@ void SAV2_fn_vDeleteAllList(void)
     SAV2_tdstElement *p_stElement;
     SAV2_tdstElement *p_stNext;
 
-    memset(&SAV2_g_stList, 0, sizeof(SAV2_g_stList.aUnknown000));
+    memset(&SAV2_g_stList, 0, sizeof(SAV2_g_stList.stFixed));
     p_stElement = SAV2_g_stList.p_stFirstElement;
     p_stNext = (p_stElement != NULL) ? p_stElement->p_stNext : NULL;
     while (p_stElement != NULL) {
@@ -464,4 +464,217 @@ void SAV2_fn_vFirstInit(void)
     SAV2_g_a_ucTypeSize[SAV2_C_eTypeReal] = 4;
     SAV2_g_a_ucTypeSize[SAV2_C_eTypeVector] = 4;
     SAV2_g_a_ucTypeSize[SAV2_C_eTypePointer] = 4;
+}
+
+/* ======================================================================================================
+ * Lot affsys
+ * ====================================================================================================== */
+
+/* Noms de champs dont la chaîne est coupée au premier « \ » (noms de sauvegarde, sans chemin) */
+static ACP_tdxBool SAV2_fn_bIsNameField(char *p_szName)
+{
+    return strstr(p_szName, "sg_names") != NULL || strstr(p_szName, "currentgamename") != NULL;
+}
+
+/* 0x1a1470 — donne la valeur d'indice ulIndex du champ p_szName (tdstGetSetParam) si le champ existe, si son type
+ * correspond au type de la valeur et si l'indice est valide ; vecteurs et chaînes recopiés dans un bloc neuf
+ * (l'ancien libéré ; écrit même si l'allocation a échoué, sic) ; chaînes des noms de sauvegarde coupées au premier
+ * « \ » */
+void SAV2_fn_vSetAValueAtIndex(char *p_szName, ubiU32 ulIndex, void *p_vValue)
+{
+    tdstGetSetParam *p_stValue = (tdstGetSetParam *)p_vValue;
+    SAV2_tdstElement *p_stElement = SAV2_fn_p_stFindElement(p_szName);
+    MTH3D_tdstVector *p_stVector;
+    char *szString;
+    void *p_vOld;
+
+    if (p_stElement == NULL)
+        return;
+    if ((ubiS32)(p_stElement->ucFlags & SAV2_C_ucTypeMask)
+        != SAV2_fn_eGiveElementTypeFromAIType(((SAV2_tdstAIValue *)p_vValue)->eVariableType))
+        return;
+    if (!(ulIndex < p_stElement->ucNumber))
+        return;
+    if (p_stElement->ucNumber == 1) {
+        switch (p_stElement->ucFlags & SAV2_C_ucTypeMask) {
+        case SAV2_C_eTypeByte:
+            p_stElement->uValue.ucValue = (ubiU8)*(ubiU32 *)p_vValue;
+            break;
+        case SAV2_C_eTypeShort:
+            p_stElement->uValue.uwValue = (ubiU16)*(ubiU32 *)p_vValue;
+            break;
+        case SAV2_C_eTypeLong:
+            p_stElement->uValue.ulValue = *(ubiU32 *)p_vValue;
+            break;
+        case SAV2_C_eTypeReal:
+            p_stElement->uValue.xValue = *(MTH_tdxReal *)p_vValue;
+            break;
+        case SAV2_C_eTypeVector:
+            p_vOld = p_stElement->uValue.p_stVector;
+            if (p_vOld != NULL)
+                SAV2_fn_vFreeBlock(p_vOld);
+            p_stVector = (MTH3D_tdstVector *)SAV2_fn_p_vAllocBlock(sizeof(MTH3D_tdstVector));
+            p_stElement->uValue.p_stVector = p_stVector;
+            p_stVector->xX = ((MTH_tdxReal *)p_vValue)[0];
+            p_stVector->xY = ((MTH_tdxReal *)p_vValue)[1];
+            p_stVector->xZ = ((MTH_tdxReal *)p_vValue)[2];
+            break;
+        case SAV2_C_eTypePointer:
+            szString = fn_szGetStringFromTextOrStringParam(p_stValue);
+            p_vOld = p_stElement->uValue.szString;
+            if (p_vOld != NULL)
+                SAV2_fn_vFreeBlock(p_vOld);
+            p_vOld = SAV2_fn_p_vAllocBlock(strlen(szString) + 1);
+            p_stElement->uValue.szString = (char *)p_vOld;
+            strcpy((char *)p_vOld, szString);
+            if (SAV2_fn_bIsNameField(p_szName) && strchr(p_stElement->uValue.szString, '\\') != NULL)
+                *strchr(p_stElement->uValue.szString, '\\') = 0;
+            break;
+        default:
+            break;
+        }
+        return;
+    }
+    switch (p_stElement->ucFlags & SAV2_C_ucTypeMask) {
+    case SAV2_C_eTypeByte:
+        p_stElement->uValue.d_ucValues[ulIndex] = (ubiU8)*(ubiU32 *)p_vValue;
+        break;
+    case SAV2_C_eTypeShort:
+        p_stElement->uValue.d_uwValues[ulIndex] = (ubiU16)*(ubiU32 *)p_vValue;
+        break;
+    case SAV2_C_eTypeLong:
+        p_stElement->uValue.d_ulValues[ulIndex] = *(ubiU32 *)p_vValue;
+        break;
+    case SAV2_C_eTypeReal:
+        p_stElement->uValue.d_xValues[ulIndex] = *(MTH_tdxReal *)p_vValue;
+        break;
+    case SAV2_C_eTypeVector:
+        p_vOld = p_stElement->uValue.d_p_stVectors[ulIndex];
+        if (p_vOld != NULL)
+            SAV2_fn_vFreeBlock(p_vOld);
+        p_stVector = (MTH3D_tdstVector *)SAV2_fn_p_vAllocBlock(sizeof(MTH3D_tdstVector));
+        p_stElement->uValue.d_p_stVectors[ulIndex] = p_stVector;
+        p_stVector = p_stElement->uValue.d_p_stVectors[ulIndex];
+        p_stVector->xX = ((MTH_tdxReal *)p_vValue)[0];
+        p_stVector->xY = ((MTH_tdxReal *)p_vValue)[1];
+        p_stVector->xZ = ((MTH_tdxReal *)p_vValue)[2];
+        break;
+    case SAV2_C_eTypePointer:
+        szString = fn_szGetStringFromTextOrStringParam(p_stValue);
+        p_vOld = p_stElement->uValue.d_szStrings[ulIndex];
+        if (p_vOld != NULL)
+            SAV2_fn_vFreeBlock(p_vOld);
+        p_vOld = SAV2_fn_p_vAllocBlock(strlen(szString) + 1);
+        p_stElement->uValue.d_szStrings[ulIndex] = (char *)p_vOld;
+        strcpy(p_stElement->uValue.d_szStrings[ulIndex], szString);
+        if (SAV2_fn_bIsNameField(p_szName) && strchr(p_stElement->uValue.d_szStrings[ulIndex], '\\') != NULL)
+            *strchr(p_stElement->uValue.d_szStrings[ulIndex], '\\') = 0;
+        break;
+    default:
+        break;
+    }
+}
+
+/* Options de jeu (GAM_g_stOptions, données+0x24c480 ; vue partielle : volumes) */
+typedef struct SAV2_tdstGameOptionsView {
+    ubiU32 ulDetails;                         /* +0x00 GAM_g_ulDetailsValue */
+    ubiU8 aUnknown04[0x10 - 0x04];
+    ubiS32 lSoundVolume;                      /* +0x10 */
+    ubiS32 lVoiceVolume;                      /* +0x14 */
+    ubiS32 lMusicVolume;                      /* +0x18 */
+    ubiS32 lAmbianceVolume;                   /* +0x1c */
+    ubiS32 lMenuVolume;                       /* +0x20 */
+} SAV2_tdstGameOptionsView;
+extern SAV2_tdstGameOptionsView GAM_g_ulDetailsValue;   /* nom du registre : premier champ des options */
+extern ubiS32 IPT_g_lPadInvertAxis0;
+extern ubiS32 IPT_g_lPadInvertAxis1;
+extern ubiU32 M2D_g_a_stEnvScore[20];
+extern ubiU32 M2D_g_a4_ulEndCodeInfo[4];
+extern ubiU32 M2D_g_ulEndOfGame;
+extern ubiS32 M2D_g_lMaxEnvNumber;
+extern ubiU32 M2D_g_ulRevisitEnvironmentNumber;
+extern ubiU32 M2D_g_ulUnknown2572a0;
+extern ubiS32 M2D_g_bInRevisitMode;
+extern ubiU32 M2D_g_ulInitRevisitScore;
+extern ubiU32 M2D_g_ulInitTotalScore;
+extern ubiU32 M2D_g_ulRevisitScore;
+extern ubiU32 M2D_g_ulTotalScore;
+extern ubiS32 M2D_g_lCurrentEnvNumber;
+extern char GAM_g_szPlayerGameName[];
+
+void fn_vSetRedefKeyValue(int iRedef, ubiS16 swValue);
+void fn_vSetRedefPadValue(int iRedef, ubiS16 swValue);
+void GAM_fn_vSetVolumeMenu(ubiS32 lVolume);
+void GAM_fn_vSetVolumeSound(ubiS32 lVolume);
+void GAM_fn_vSetVolumeVoice(ubiS32 lVolume);
+void GAM_fn_vSetVolumeMusic(ubiS32 lVolume);
+void GAM_fn_vSetVolumeAmbiance(ubiS32 lVolume);
+void fn_vUpdatePlayerGameName(void);
+void fn_vR3StoreInitScore(void);
+
+/* 0x19e3c0 — après le chargement d'une sauvegarde : touches et boutons redéfinis, vibrations et inversion des
+ * axes, volumes, nom du joueur, scores et progression repris des données fixes, retour de force relancé ou
+ * suspendu */
+void SAV2_fn_vActualizeMenuOptionsAfterLoad(void)
+{
+    SAV2_tdstFixedData *p_stFixed = &SAV2_g_stList.stFixed;
+    ubiS32 i;
+    ubiS8 cVibrations, cInvert1, cInvert0;
+
+    for (i = 0; i < SAV2_C_lNbRedefKeys; i++) {
+        fn_vSetRedefKeyValue(i, p_stFixed->a13_swRedefKey[i]);
+        fn_vSetRedefPadValue(i, p_stFixed->a13_swRedefPad[i]);
+    }
+    cVibrations = p_stFixed->cVibrations;
+    cInvert1 = p_stFixed->cPadInvertAxis1;
+    cInvert0 = p_stFixed->cPadInvertAxis0;
+    p_stFixed->xUnknown68 = 0.0f;
+    p_stFixed->xUnknown6c = 0.0f;
+    p_stFixed->ucUnknown70 = 0;
+    SAV2_g_bVibrationsEnabled = cVibrations;
+    IPT_g_lPadInvertAxis1 = cInvert1;
+    IPT_g_lPadInvertAxis0 = cInvert0;
+    GAM_fn_vSetVolumeMenu(GAM_g_ulDetailsValue.lMenuVolume);
+    GAM_fn_vSetVolumeSound(GAM_g_ulDetailsValue.lSoundVolume);
+    GAM_fn_vSetVolumeVoice(GAM_g_ulDetailsValue.lVoiceVolume);
+    GAM_fn_vSetVolumeMusic(GAM_g_ulDetailsValue.lMusicVolume);
+    GAM_fn_vSetVolumeAmbiance(GAM_g_ulDetailsValue.lAmbianceVolume);
+    fn_vUpdatePlayerGameName();
+    for (i = 0; i < 20; i++)
+        M2D_g_a_stEnvScore[i] = p_stFixed->a20_ulEnvScore[i];
+    fn_vR3StoreInitScore();
+    {
+        /* tout est lu avant d'être écrit, comme l'original */
+        ubiU32 a4_ulEndCode[4], ulEndOfGame, ulRevisitScore, ulTotalScore, ulUnknownBc;
+        ubiS32 lMaxEnv, lCurrentEnv, bRevisit;
+
+        for (i = 0; i < 4; i++)
+            a4_ulEndCode[i] = p_stFixed->a4_ulEndCodeInfo[i];
+        lCurrentEnv = p_stFixed->lCurrentEnvNumber;
+        ulRevisitScore = p_stFixed->ulRevisitScore;
+        ulTotalScore = p_stFixed->ulTotalScore;
+        ulEndOfGame = p_stFixed->ulEndOfGame;
+        lMaxEnv = p_stFixed->lMaxEnvNumber;
+        ulUnknownBc = p_stFixed->ulUnknownBc;
+        bRevisit = p_stFixed->bInRevisitMode;
+        M2D_g_a4_ulEndCodeInfo[3] = a4_ulEndCode[3];
+        M2D_g_a4_ulEndCodeInfo[2] = a4_ulEndCode[2];
+        M2D_g_a4_ulEndCodeInfo[1] = a4_ulEndCode[1];
+        M2D_g_a4_ulEndCodeInfo[0] = a4_ulEndCode[0];
+        M2D_g_ulEndOfGame = ulEndOfGame;
+        M2D_g_lMaxEnvNumber = lMaxEnv;
+        M2D_g_ulRevisitEnvironmentNumber = (ubiU32)lCurrentEnv;
+        M2D_g_ulUnknown2572a0 = ulUnknownBc;
+        M2D_g_bInRevisitMode = bRevisit;
+        M2D_g_ulInitRevisitScore = ulRevisitScore;
+        M2D_g_ulInitTotalScore = ulTotalScore;
+        M2D_g_ulRevisitScore = ulRevisitScore;
+        M2D_g_ulTotalScore = ulTotalScore;
+        M2D_g_lCurrentEnvNumber = lCurrentEnv;
+    }
+    strcpy(GAM_g_szPlayerGameName, p_stFixed->szGameName);
+    if (SAV2_g_bVibrationsEnabled != 0)
+        IPT_fn_vResumeAllConstantFFBEffectForAllDevices(GAM_g_stEngineStructure.ulCurrentTimerCount);
+    else
+        IPT_fn_vPauseAllConstantFFBEffectForAllDevices(GAM_g_stEngineStructure.ulCurrentTimerCount);
 }

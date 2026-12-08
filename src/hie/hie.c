@@ -5,6 +5,7 @@
  * Commentaire avant chaque fonction : décalages des copies d'origine dans la section de code du fragment Mac.
  */
 #include "hie_int.h"
+#include "../platform/r3_port.h"
 
 /* 0x3a3b0 0x67b20 0xe9f40 0x139180 0x167080 0x1b5300 0x1ce8a0 0x1d0930 */
 ubiU32 HIE_fn_ulGetSuperObjectType(HIE_tdstSuperObject *hSO)
@@ -1549,4 +1550,75 @@ void HIE_fn_vApplyFunctionOnHierarchy(HIE_tdstSuperObject *hSO, void (*p_fnFunct
     p_fnFunction(hSO);
     for (hChild = hSO->hFirstElement; hChild != NULL; hChild = hChild->hNextBrother)
         HIE_fn_vApplyFunctionOnHierarchy(hChild, p_fnFunction);
+}
+
+/* ==== vague 6 ==== */
+
+#define HIE_C_ulTypesPickable 0x0000067Au   /* types d'objets liés rendus par la prise (supposé) */
+#define HIE_C_xElementSpheres 7
+
+/* Normalise le vecteur sur place (composantes relues après sqrt, comme l'original) */
+static void HIE_fn_vNormalizeInPlace(MTH3D_tdstVector *p_stV)
+{
+    MTH_tdxReal xInv = 1.0f / (MTH_tdxReal)sqrt((double)(p_stV->xZ * p_stV->xZ
+                                                         + (p_stV->xX * p_stV->xX + p_stV->xY * p_stV->xY)));
+    MTH_tdxReal xX = xInv * p_stV->xX, xY = xInv * p_stV->xY, xZ = xInv * p_stV->xZ;
+
+    p_stV->xX = xX;
+    p_stV->xY = xY;
+    p_stV->xZ = xZ;
+}
+
+/* 0x1d1060 : premier objet touché par le segment (p_stStart, p_stVector) dans la hiérarchie hSO : objet (NULL si
+ * son type n'est pas retenu), point touché, normale (repère monde ; pour une sphère, du centre vers le point) et
+ * matériau de collision (si p_hMaterial n'est pas nul et que l'élément a un matériau). Renvoie 1 si un objet est
+ * touché. */
+ACP_tdxBool HIE_bIntersectSegmentWithFirstSuperObject(MTH3D_tdstVector *p_stStart, MTH3D_tdstVector *p_stVector,
+                                                      HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stPoint,
+                                                      MTH3D_tdstVector *p_stNormal, HIE_tdstSuperObject **p_hSO,
+                                                      GMT_tdstCollideMaterial **p_hMaterial)
+{
+    HIE_tdstPickInfo stPick;
+    COL_tdstCollideObject *p_stObj;
+    MTH3D_tdstVector stCenter, stLocalNormal;
+    GMT_tdstGameMaterial *hGameMaterial;
+    ubiS16 xNb = 0, xFound;
+
+    HIE_fn_bLoadIdentity();
+    xFound = fn_xIntersectSegmentWithRepositioningSuperObject(p_stStart, p_stVector, hSO, &stPick, &xNb);
+    HIE_fn_bPopMatrix();
+    if (!(xFound > 0))
+        return 0;
+    p_stObj = stPick.hCollideObject;
+    *p_hSO = (stPick.hSuperObject->ulTypeOfLinkedObject & HIE_C_ulTypesPickable) ? stPick.hSuperObject : NULL;
+    R3_CopyWord(&p_stPoint->xX, &stPick.stContact.xX);
+    R3_CopyWord(&p_stPoint->xY, &stPick.stContact.xY);
+    R3_CopyWord(&p_stPoint->xZ, &stPick.stContact.xZ);
+    if (p_hSO != NULL && p_stObj->d_xListOfElementsTypes[stPick.xElement] == HIE_C_xElementSpheres) {
+        COL_tdstElementSpheres *p_stSpheres = (COL_tdstElementSpheres *)p_stObj->d_stListOfElements[stPick.xElement];
+
+        MAT_fn_vApplyOnVertex(
+            &stCenter, (MAT_tdstTransformation *)(*p_hSO)->hGlobalMatrix,
+            &p_stObj->d_stListOfPoints[p_stSpheres->d_stListOfSpheres[stPick.xFace].xCenterPoint]);
+        {
+            MTH_tdxReal xX = p_stPoint->xX - stCenter.xX;
+            MTH_tdxReal xY = p_stPoint->xY - stCenter.xY;
+            MTH_tdxReal xZ = p_stPoint->xZ - stCenter.xZ;
+
+            p_stNormal->xX = xX;
+            p_stNormal->xY = xY;
+            p_stNormal->xZ = xZ;
+        }
+    } else {
+        COL_vGetNormalOfGeometricObjectElement(p_stObj, stPick.xElement, stPick.xFace, &stLocalNormal);
+        MAT_fn_vApplyOnVector(p_stNormal, (MAT_tdstTransformation *)(*p_hSO)->hGlobalMatrix, &stLocalNormal);
+    }
+    HIE_fn_vNormalizeInPlace(p_stNormal);
+    if (p_hMaterial != NULL) {
+        hGameMaterial = NULL;
+        COL_vGetGameMaterialOfIndexedTriangles(p_stObj, stPick.xElement, &hGameMaterial);
+        if (hGameMaterial != NULL)
+            *p_hMaterial = GMT_fn_hGetCollideMaterial(hGameMaterial);
+    }
+    return 1;
 }

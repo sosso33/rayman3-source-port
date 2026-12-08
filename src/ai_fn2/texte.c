@@ -189,6 +189,125 @@ tdstNodeInterpret *fn_p_stCode4ChangeCaractere(HIE_tdstSuperObject *hSO, tdstNod
     return p_stNode;
 }
 
+/* ---- Formatage de textes (534 : concaténation ; 535 : date et heure) ---- */
+
+#define AI_C_eProcConcatTexts 534
+#define AI_C_eProcFormatDate 535
+#define AI_C_szTextEmpty "\\0"                /* texte « vide » des scripts : rien à concaténer */
+#define AI_C_cTextFormatField '%'
+
+/* Champs d'une valeur « date » de l'IA (entier non signé, interprété deux fois : en jours et en millisecondes) */
+typedef struct AI_tdstDateFields {
+    ubiU32 ulYear;                            /* valeur / 372 (12 mois de 31) */
+    ubiU32 ulMonth;                           /* (valeur / 31) % 12 */
+    ubiU32 ulDay;                             /* valeur % 31 */
+    ubiU32 ulHours;                           /* (valeur / 1000) / 3600, sans modulo 24 */
+    ubiU32 ulMinutes;                         /* ((valeur / 1000) % 3600) / 60 */
+    ubiU32 ulSeconds;                         /* (valeur / 1000) % 60 */
+    ubiU32 ulMilliseconds;                    /* valeur % 1000 */
+} AI_tdstDateFields;
+
+static void fn_vSplitDate(ubiU32 ulValue, AI_tdstDateFields *p_stFields)
+{
+    ubiU32 ulSeconds = ulValue / 1000;
+    ubiU32 ulDays = ulValue / 31;
+
+    p_stFields->ulYear = ulValue / 372;
+    p_stFields->ulMonth = ulDays % 12;
+    p_stFields->ulDay = ulValue % 31;
+    p_stFields->ulHours = ulSeconds / 3600;
+    p_stFields->ulMinutes = (ulSeconds - p_stFields->ulHours * 3600) / 60;
+    p_stFields->ulSeconds = ulSeconds % 60;
+    p_stFields->ulMilliseconds = ulValue % 1000;
+}
+
+static ubiU8 fn_bIsLetter(char cChar, char cLower)
+{
+    return cChar == cLower || cChar == cLower - ('a' - 'A');
+}
+
+/* Écrit ulValue avec szFormat et en recopie lNbChars caractères (à partir de lFirst) sur le champ « %… ».
+ * Tampon de 8 octets dans l'original : un nombre plus long y débordait sur l'argument évalué (plus lu ensuite) */
+static void fn_vWriteField(char *szField, const char *szFormat, ubiU32 ulValue, ubiS32 lFirst, ubiS32 lNbChars)
+{
+    char a_cBuffer[16];
+    ubiS32 i;
+
+    sprintf(a_cBuffer, szFormat, ulValue);
+    for (i = 0; i < lNbChars; i++)
+        szField[i] = a_cBuffer[lFirst + i];
+}
+
+/* Remplace sur place les champs « %… » d'un texte : %yyy (année sur 4 chiffres, suivi de 3 lettres y),
+ * %y (année sur 2 chiffres), %n (mois), %d (jour), %h, %m, %s, %ii (millisecondes sur 3 chiffres), %i (sur 2).
+ * Les chiffres écrasent le « % » et les lettres du champ. */
+static void fn_vFormatDateText(char *szText, const AI_tdstDateFields *p_stFields)
+{
+    char cField;
+
+    for (; *szText != '\0'; szText++) {
+        if (*szText != AI_C_cTextFormatField)
+            continue;
+        if (fn_bIsLetter(szText[1], 'y') && fn_bIsLetter(szText[2], 'y') && fn_bIsLetter(szText[3], 'y'))
+            fn_vWriteField(szText, "%04d", p_stFields->ulYear, 0, 4);
+        cField = szText[1];                   /* relu : le champ précédent a pu l'écraser */
+        if (fn_bIsLetter(cField, 'y'))
+            fn_vWriteField(szText, "%04d", p_stFields->ulYear, 2, 2);
+        else if (fn_bIsLetter(cField, 'n'))
+            fn_vWriteField(szText, "%02d", p_stFields->ulMonth, 0, 2);
+        else if (fn_bIsLetter(cField, 'd'))
+            fn_vWriteField(szText, "%02d", p_stFields->ulDay, 0, 2);
+        else if (fn_bIsLetter(cField, 'h'))
+            fn_vWriteField(szText, "%02d", p_stFields->ulHours, 0, 2);
+        else if (fn_bIsLetter(cField, 'm'))
+            fn_vWriteField(szText, "%02d", p_stFields->ulMinutes, 0, 2);
+        else if (fn_bIsLetter(cField, 's'))
+            fn_vWriteField(szText, "%02d", p_stFields->ulSeconds, 0, 2);
+        else if (fn_bIsLetter(cField, 'i') && fn_bIsLetter(szText[2], 'i'))
+            fn_vWriteField(szText, "%03d", p_stFields->ulMilliseconds, 0, 3);
+        else if (fn_bIsLetter(cField, 'i'))
+            fn_vWriteField(szText, "%02d", p_stFields->ulMilliseconds, 0, 2);
+    }
+}
+
+/* 0x5acb0 — formatage de textes : 534 : texte 3 = texte 1 + texte 2 (sauf si le texte 2 est « \0 ») ;
+ * 535 : texte 3 = texte 1 dont les champs « %… » reçoivent la date de l'argument 2 */
+tdstNodeInterpret *fn_p_stCode4FormateTexte(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    tdstGetSetParam stParam = {{0}, 0};
+    AI_tdstDateFields stFields;
+    char a_cBuffer[272];                      /* place disponible dans la pile de l'original */
+    char *szFirst, *szSecond, *szDst;
+    ubiU32 ulDate;
+
+    switch (p_stNode[-1].lParam) {
+    case AI_C_eProcConcatTexts:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        szFirst = fn_szGetStringFromTextOrStringParam(&stParam);
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        szSecond = fn_szGetStringFromTextOrStringParam(&stParam);
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        szDst = fn_szGetStringFromTextOrStringParam(&stParam);
+        strcpy(a_cBuffer, szFirst);
+        if (strcmpi(szSecond, AI_C_szTextEmpty) != 0)
+            strcat(a_cBuffer, szSecond);
+        strcpy(szDst, a_cBuffer);
+        break;
+    case AI_C_eProcFormatDate:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        szFirst = fn_szGetStringFromTextOrStringParam(&stParam);
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        ulDate = (ubiU32)stParam.uParam.lValue;
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        szDst = fn_szGetStringFromTextOrStringParam(&stParam);
+        strcpy(szDst, szFirst);
+        fn_vSplitDate(ulDate, &stFields);
+        fn_vFormatDateText(szDst, &stFields);
+        break;
+    }
+    return p_stNode;
+}
+
 #define AI_C_eProcShellExecute 397
 
 /* 0x5ba70 — procédure 397 : ouvre un document ou lance un programme (ShellExecute) */

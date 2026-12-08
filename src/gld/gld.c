@@ -448,3 +448,81 @@ ACP_tdxBool GLD_bCreateViewport(ubiS16 hDev, GLD_tdstViewportAttributes *p_stVpt
     *p_hVp = (ubiS16)(i + hDev * GLD_C_lMaxViewportsPerDevice);
     return 1;
 }
+
+/* ==== Lot affsys ===================================================================================== */
+
+extern ubiS32 GLD_g_bFirstCreate;
+extern ubiU8 GLD_g_ucErmModuleId;
+
+void GLD_vCloseErr(void);
+void Erm_fn_vSetCallBackForExit(void (*p_fnCallBack)(void));
+ubiU8 Erm_fn_ucInitErrMsg(void);
+void Mmg_fn_v_InitMmg(ubiU8 ucModuleId, ubiU8 ucNbBlocks, ubiU32 ulUnused);
+void Mmg_fn_v_SetModeAlloc(ubiU8 ucModuleId, ubiU8 ucBlockId, ubiU8 ucChannel);
+ubiU8 Mmg_fn_ucGiveChannelId(ubiU32 ulThreadId, ubiU8 ucUnknown);
+void *fn_p_vGenAlloc(ubiU32 ulSize, ubiU8 ucChannel);
+ubiS16 TMR_fn_wInitLibrary(void);
+
+#define GLD_C_ucMmgNbBlocks 4
+#define GLD_C_ulMmgModuleSize 100000
+#define GLD_C_wTimerLibraryError 32767
+#define GLD_C_uwErrTimerLibrary 54
+#define GLD_C_xDefaultPixelRatio 0.0003125f      /* 1 / 3200 */
+
+/* 0x12d960 : crée un périphérique d'affichage (premier appel : gestionnaires d'erreurs et de mémoire, liste des
+ * périphériques, minuteurs et synchronisation) avec les attributs donnés, complétés (taille demandée, rapports des
+ * pixels), et rend son numéro dans *p_hDevice. S'il n'y a plus de place, le numéro est -1 et le périphérique est
+ * rangé avant la liste (sic : GLD_g_a_p_stDevices[-1]) */
+ACP_tdxBool GLD_bCreateDevice(GLD_tdstDeviceAttributes *p_stAttributes, ubiS16 *p_hDevice)
+{
+    GLD_tdstDevice *p_stDevice;
+    ubiS16 i;
+
+    if (p_stAttributes->ulUnknown2c == 0)
+        p_stAttributes->ulUnknown2c = p_stAttributes->ulUnknown28;
+    if (p_stAttributes->ulUnknown28 == 0)
+        p_stAttributes->ulUnknown28 = p_stAttributes->ulUnknown2c;
+    if (GLD_g_bFirstCreate != 0) {
+        Erm_fn_vSetCallBackForExit(GLD_vCloseErr);
+        if (GLD_g_ucErmModuleId == 255)
+            GLD_g_ucErmModuleId = Erm_fn_ucInitErrMsg();
+        Mmg_fn_v_InitMmg(GLD_g_ucErmModuleId, GLD_C_ucMmgNbBlocks, GLD_C_ulMmgModuleSize);
+        Mmg_fn_v_SetModeAlloc(GLD_g_ucErmModuleId, 255, 0);
+        memset(GLD_g_a_p_stDevices, 0, sizeof(GLD_g_a_p_stDevices));
+        if (TMR_fn_wInitLibrary() == GLD_C_wTimerLibraryError) {
+            Erm_fn_v_UpdateLastError(GLD_C_uwErmCaller, GLD_g_ucErmModuleId, 0, GLD_C_uwErrTimerLibrary, -1, 255,
+                                     255, "V5.9.0 - August 11th 1997");
+            return 0;
+        }
+        GLD_fn_vInitSmoothSynchro();      /* en ligne dans l'original */
+        GLD_g_bFirstCreate = 0;
+    }
+    if (p_stAttributes->bExclusive != 0) {
+        for (i = 0; i < GLD_C_lMaxDevices; i++) {
+            if (GLD_g_a_p_stDevices[i] != NULL && GLD_g_a_p_stDevices[i]->stAttributes.bExclusive != 0) {
+                p_stAttributes->bExclusive = 0;
+                break;
+            }
+        }
+    }
+    Mmg_fn_v_SetModeAlloc(GLD_g_ucErmModuleId, 255, Mmg_fn_ucGiveChannelId(GetCurrentThreadId(), 0));
+    p_stDevice = (GLD_tdstDevice *)fn_p_vGenAlloc(sizeof(GLD_tdstDevice),
+                                                  Mmg_fn_ucGiveChannelId(GetCurrentThreadId(), 0));
+    memset(p_stDevice, 0, sizeof(GLD_tdstDevice));
+    p_stAttributes->ulHeight = p_stAttributes->ulRequestedHeight;
+    p_stAttributes->ulWidth = p_stAttributes->ulRequestedWidth;
+    for (i = 0; i < GLD_C_lMaxDevices; i++) {
+        if (GLD_g_a_p_stDevices[i] == NULL)
+            break;
+    }
+    *p_hDevice = i < GLD_C_lMaxDevices ? i : -1;
+    GLD_g_a_p_stDevices[*p_hDevice] = p_stDevice;
+    p_stAttributes->xPixelRatioX = GLD_C_xDefaultPixelRatio;
+    p_stAttributes->xPixelRatioY = GLD_C_xDefaultPixelRatio;
+    p_stAttributes->ulUnknown10 = 0;
+    p_stAttributes->lUnknown14 = -1;
+    R3_MemMove(p_stDevice, p_stAttributes, sizeof(GLD_tdstDeviceAttributes));
+    p_stDevice->bWritingToViewport = 0;
+    p_stDevice->ulUnknownBc = 0;
+    return 1;
+}

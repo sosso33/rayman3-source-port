@@ -593,3 +593,61 @@ void GAM_MultiVP_fn_vSetNumberOfPlayers(ubiU8 ucNbPlayers, ubiU8 ucNbColumns)
 {
     GAM_fn_vSetPlayersAndColumns(ucNbPlayers, ucNbColumns);
 }
+
+/* ==== Lot affsys ===================================================================================== */
+
+extern ubiU32 GLI_g_bDrawTransparentSpritesNow;
+extern ubiS8 GAM_g_cMapNumberToShow;
+extern char GAM_g_a_szBinarizedLevelNames[][30];
+extern ubiU8 GAM_g_ucModuleId;
+
+void GLI_xSendListToViewport(GLD_tdstViewportAttributes *p_stVpt);
+ACP_tdxBool GLD_bWriteToViewportFinished(ubiS16 hDev, ubiS16 hVpt);
+void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt);
+void AGO_vReDisplayAllParts(GLD_tdstViewportAttributes *p_stVpt);
+void CAM_vDisplayInfo(void);
+void TXT_vAfficheSimple(GLD_tdstViewportAttributes *p_stVpt, char *p_szText, MTH_tdxReal xX, MTH_tdxReal xY,
+                        MTH_tdxReal xZ);
+void Erm_fn_ClearLastError(ubiU32 ulChannel);
+void Erm_fn_v_UpdateLastError(ubiU16 uwModuleError, ubiU8 ucModuleId, ubiU32 ulUnknown, ubiU16 uwError,
+                              ubiS32 lUnknown, ubiU8 ucUnknown1, ubiU8 ucUnknown2, char *szMessage);
+
+#define GAM_C_uwErmModuleError 48
+#define GAM_C_uwErrWriteToViewportFinished 43
+#define GAM_C_xMapInfoX 30.0f
+#define GAM_C_xMapInfoY 40.0f
+
+/* 0x19d440 : dessine la fenêtre ucViewport : listes d'affichage (deux fois), fin d'écriture, particules (calculées
+ * pour la première fenêtre, seulement redessinées pour les autres) avec les sprites transparents dessinés tout de
+ * suite, liste restante, informations de caméra et carte demandée par les touches de mise au point */
+void GAM_MultiVP_fn_vDisplayAllInOneViewPort(ubiU8 ucViewport)
+{
+    GLD_tdstViewportAttributes *p_stVpt = &GAM_g_stEngineStructure.a_stViewportAttributes[ucViewport];
+    char szText[128];
+
+    GLI_xSendListToViewport(p_stVpt);
+    GLI_xSendListToViewport(p_stVpt);
+    if (!GLD_bWriteToViewportFinished(GAM_g_stEngineStructure.swDisplayDevice,
+                                      GAM_g_stEngineStructure.a_swViewport[ucViewport])) {
+        Erm_fn_ClearLastError(0);
+        Erm_fn_v_UpdateLastError(GAM_C_uwErmModuleError, GAM_g_ucModuleId, 0, GAM_C_uwErrWriteToViewportFinished, -1,
+                                 255, 255, NULL);
+    }
+    GLI_g_bDrawTransparentSpritesNow = 1;
+    if (ucViewport == 0)
+        AGO_vProcessAllParts(p_stVpt);
+    else
+        AGO_vReDisplayAllParts(p_stVpt);
+    GLI_g_bDrawTransparentSpritesNow = 0;
+    GLI_xSendListToViewport(p_stVpt);
+    CAM_vDisplayInfo();
+    if (GAM_g_cMapNumberToShow > -1) {
+        char *szName = GAM_g_a_szBinarizedLevelNames[GAM_g_cMapNumberToShow];
+
+        if (szName[0] == 0)
+            sprintf(szText, "Map number %i not available", (int)GAM_g_cMapNumberToShow);
+        else
+            sprintf(szText, "Change To Map : %s", szName);
+        TXT_vAfficheSimple(p_stVpt, szText, GAM_C_xMapInfoX, GAM_C_xMapInfoY, 0.0f);
+    }
+}

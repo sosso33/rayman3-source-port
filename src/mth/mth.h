@@ -57,6 +57,8 @@ void MTH4D_fn_vCopy3DTo4DVector(MTH4D_tdstVector *p_stDst, MTH3D_tdstVector *p_s
 void MTH_fn_vVectorPlaneProjection(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stVector,
                                    MTH3D_tdstVector *p_stNormal, MTH3D_tdstVector *p_stDirection);
 
+void MTH_fn_vInit(void);
+
 /* Fonctions recompilées (vague 4) */
 MTH3D_tdstVector *MTH_p_stRotationMulVector(MTH_stRotation *p_stRot, MTH3D_tdstVector *p_stSrc,
                                             MTH3D_tdstVector *p_stDst);

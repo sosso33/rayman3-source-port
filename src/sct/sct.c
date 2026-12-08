@@ -3,6 +3,7 @@
  * Globales : src/sct/globals.tsv (GLI_g_ucDynShadowState : src/gli/globals.tsv).
  */
 #include "sct.h"
+#include "../platform/r3_port.h"
 
 extern ubiU8 GLI_g_ucDynShadowState;
 extern ubiU8 SCT_g_bOnlySpecialCharacters;
@@ -277,4 +278,130 @@ void SCT_fn_vTestChangeSectorWithHistory(MTH3D_tdstVector *p_stOldPos, MTH3D_tds
         } while (--lCount != 0);
     }
     *p_hSector = SECT_fn_hResearchInWhatSectorIAm(hSector->hFather, p_stNewPos);
+}
+
+/* ---- vague 6 ---- */
+
+#define SCT_C_Type_IPO 0x20         /* ulTypeOfLinkedObject : objet physique instancié (supposé) */
+#define SCT_C_xVisualSetLOD 0       /* jeu visuel à niveaux de détail */
+#define SCT_C_xElementIndexedTriangles 1
+
+/* 0x1670d0 : pré-découpage d'un portail : dans le secteur de sa caméra, chaque élément « triangles » des objets
+ * du secteur est marqué visible dans le portail s'il a une face dont le premier sommet est devant la caméra
+ * (dans le sens de son axe J). S'arrête au premier objet dont le jeu visuel n'est pas à niveaux de détail. */
+void SCT_fn_vPreClippingForOnePortal(HIE_tdstSuperObject *hPortal)
+{
+    HIE_tdstSuperObject *hCamera, *hChild;
+    MAT_tdstTransformation stCamMatrix;
+    MTH3D_tdstVector stAxisJ, stCamPos, stPoint, stDelta;
+    GEO_tdstGeometricObject *p_stObj;
+    void *hPO;
+    ubiS16 xElem, xFace, xNbFaces, xA, xB, xC;
+
+    hCamera = (HIE_tdstSuperObject *)fn_hGetPortalCamera(hPortal->hLinkedObject);
+    if (hCamera == NULL)
+        return;
+    R3_MemMove(&stCamMatrix, hCamera->hGlobalMatrix, sizeof(MAT_tdstTransformation));
+    stAxisJ.xX = stCamMatrix.stTransformMatrix.stCol_1.xX;
+    stAxisJ.xY = stCamMatrix.stTransformMatrix.stCol_1.xY;
+    stAxisJ.xZ = stCamMatrix.stTransformMatrix.stCol_1.xZ;
+    stCamPos.xX = stCamMatrix.stTransformMatrix.stCol_3.xX;
+    stCamPos.xY = stCamMatrix.stTransformMatrix.stCol_3.xY;
+    stCamPos.xZ = stCamMatrix.stTransformMatrix.stCol_3.xZ;
+    for (hChild = GAM_fn_hGetCurrentSector(hCamera)->hFirstElement; hChild != NULL; hChild = hChild->hNextBrother) {
+        if (!(hChild->ulTypeOfLinkedObject & SCT_C_Type_IPO))
+            continue;
+        hPO = IPO_fn_hGetPhysicalObject(hChild->hLinkedObject);
+        if (PO_fn_hGetVisualSet(hPO)->xType != SCT_C_xVisualSetLOD)
+            return;
+        p_stObj = PO_fn_hGetVisualSet(hPO)->d_p_stLodDefinitions[0];
+        for (xElem = 0; xElem < p_stObj->xNbElements; xElem++) {
+            if (p_stObj->d_xListOfElementsTypes[xElem] != SCT_C_xElementIndexedTriangles)
+                continue;
+            GEO_vSetElementVisibleInPortalFlag(p_stObj, xElem, 0);
+            xNbFaces = (ubiS16)GEO_lGetIndexedTriangleNbFaces(p_stObj, xElem);
+            for (xFace = 0; xFace < xNbFaces; xFace++) {
+                GEO_vGetFaceOfIndexedTriangles(p_stObj, xElem, xFace, &xA, &xB, &xC);
+                GEO_vGetPointOfObject(p_stObj, &stPoint, xA);
+                stDelta.xY = stCamPos.xY - stPoint.xY;
+                stDelta.xX = stCamPos.xX - stPoint.xX;
+                stDelta.xZ = stCamPos.xZ - stPoint.xZ;
+                if (R3_FMA(stAxisJ.xZ, stDelta.xZ, R3_FMA(stAxisJ.xX, stDelta.xX, stAxisJ.xY * stDelta.xY))
+                    > 0.0f) {
+                    GEO_vSetElementVisibleInPortalFlag(p_stObj, xElem, 1);
+                    break;
+                }
+            }
+        }
+    }
+}
+
+#define SCT_C_xMinusTwo -2.0f
+#define SCT_C_xTwo 2.0f
+#define SCT_C_xOne 1.0f
+
+/* 1 - 2 a² (fnmsubs de l'original : -(2 a² - 1) en une seule opération) */
+static MTH_tdxReal SCT_fn_xOneMinusTwoSquare(MTH_tdxReal xA)
+{
+    return -R3_FMS(SCT_C_xTwo, xA * xA, SCT_C_xOne);
+}
+
+/* 0x1684f0 : matrice de la caméra vue dans le miroir de plan (p_stNormal, p_stPlanePoint) : p_stMatrix est la
+ * matrice de la caméra (repère monde -> caméra, supposé), p_stResult la matrice symétrique, p_stPosition la
+ * position symétrique de la caméra. */
+void SCT_fn_vGetSymMatrixOfCameraInMirror(MAT_tdstTransformation *p_stMatrix, MAT_tdstTransformation *p_stResult,
+                                          MTH3D_tdstVector *p_stPosition, MTH3D_tdstVector *p_stNormal,
+                                          MTH3D_tdstVector *p_stPlanePoint)
+{
+    MAT_tdstTransformation stCamera, stSymmetry, stCopy;
+    MTH3D_tdstVector stI, stJ, stK, stPos, stSymPos;
+    MTH_tdxReal xNX, xNY, xNZ, xXY, xXZ, xYZ, xDist;
+
+    MAT_fn_vSetIdentity(&stCamera);
+    MAT_fn_vInvert(&stCamera, p_stMatrix);
+
+    /* symétrie par rapport au plan : I - 2 N tN */
+    MAT_fn_vSetIdentity(&stSymmetry);
+    xNY = p_stNormal->xY;
+    xNZ = p_stNormal->xZ;
+    xNX = p_stNormal->xX;
+    xYZ = SCT_C_xMinusTwo * (xNY * xNZ);
+    xXY = SCT_C_xMinusTwo * (xNX * xNY);
+    xXZ = SCT_C_xMinusTwo * (xNX * xNZ);
+    stI.xX = SCT_fn_xOneMinusTwoSquare(xNX);
+    stI.xY = xXY;
+    stI.xZ = xXZ;
+    stJ.xX = xXY;
+    stJ.xY = SCT_fn_xOneMinusTwoSquare(xNY);
+    stJ.xZ = xYZ;
+    stK.xX = xXZ;
+    stK.xY = xYZ;
+    stK.xZ = SCT_fn_xOneMinusTwoSquare(xNZ);
+    MAT_fn_vSetRotationVectors(&stSymmetry, &stI, &stJ, &stK);
+
+    /* position symétrique de la caméra */
+    stPos.xX = stCamera.stTransformMatrix.stCol_3.xX;
+    stPos.xY = stCamera.stTransformMatrix.stCol_3.xY;
+    stPos.xZ = stCamera.stTransformMatrix.stCol_3.xZ;
+    xDist = SCT_C_xMinusTwo
+            * R3_FMA(stPos.xZ - p_stPlanePoint->xZ, p_stNormal->xZ,
+                     R3_FMA(stPos.xX - p_stPlanePoint->xX, p_stNormal->xX,
+                            (stPos.xY - p_stPlanePoint->xY) * p_stNormal->xY));
+    stSymPos.xX = xDist * p_stNormal->xX + stPos.xX;
+    stSymPos.xY = xDist * p_stNormal->xY + stPos.xY;
+    stSymPos.xZ = xDist * p_stNormal->xZ + stPos.xZ;
+
+    R3_MemMove(&stCopy, &stCamera, sizeof(MAT_tdstTransformation));
+    MAT_fn_vCompose(&stCamera, &stSymmetry, &stCopy);
+    if (stCamera.eType == MAT_C_ucIdentityMatrix)
+        stCamera.eType = MAT_C_ucTranslation;
+    R3_CopyWord(&stCamera.stTransformMatrix.stCol_3.xX, &stSymPos.xX);
+    R3_CopyWord(&stCamera.stTransformMatrix.stCol_3.xY, &stSymPos.xY);
+    R3_CopyWord(&stCamera.stTransformMatrix.stCol_3.xZ, &stSymPos.xZ);
+    stCamera.stTransformMatrix.stCol_3.xW = SCT_C_xOne;
+    R3_CopyWord(&p_stPosition->xX, &stSymPos.xX);
+    R3_CopyWord(&p_stPosition->xY, &stSymPos.xY);
+    R3_CopyWord(&p_stPosition->xZ, &stSymPos.xZ);
+    MAT_fn_vSetIdentity(p_stResult);
+    MAT_fn_vInvert(p_stResult, &stCamera);
 }

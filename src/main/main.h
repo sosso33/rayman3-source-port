@@ -16,7 +16,7 @@ typedef struct EngMain_tdstMainInfo {
     ubiU8 aUnknown00c[0x10 - 0x0c];
     ubiS32 bAppliActive;                   /* +0x010 fenêtre active pour le système (supposé) */
     ubiS32 bAppliReady;                    /* +0x014 le jeu a le focus (remis à 0 à la perte du focus) */
-    ubiU8 aUnknown018[0x1c - 0x18];
+    ubiS32 bExitRequested;                 /* +0x018 sortie demandée : fin de la boucle principale (supposé) */
     void *hDrawSemaphore;                  /* +0x01c */
     ubiU8 aUnknown020[0x420 - 0x20];
     void *hApplicationInstance;            /* +0x420 */
@@ -48,5 +48,17 @@ void fn_vResetEngineFromPaused(void);
 ubiS32 fn_b_MFCWinCm_LooseFocus(ubiS32 lParam);
 ubiS32 fn_b_MFCWinCm_GainFocus(ubiS32 lParam);
 void GAMITF_fn_vReleaseCursorFromWindow(void);
+void GLI_fn_vNonOptimizedWindowedMode(void);
+void GLI_fn_vOptimizedWindowedMode(void);
+void fn_vChooseTheGoodInit(void);
+void fn_vChooseTheGoodDesInit(void);
+void fn_vOneTrame(void);
+ubiU8 fn_bEndOfOneStep(void);
+ubiU8 fn_bEndOfGame(void);
+void fn_vChangeEngineMode(ubiU8 ucMode);
+ubiU8 Erm_fn_ucInitErrMsg(void);
+void Mmg_fn_vFirstInitMmgModule(ubiU8 ucMaxChannels);
+void GMT_fn_vInitFor3DOS(void);
+void fn_vInitEngineWhenInitApplication(void);
 
 #endif

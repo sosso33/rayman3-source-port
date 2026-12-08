@@ -1,4 +1,4 @@
-TXT_g_ucDrawState	0x1de833	1	ubiU8 : remis à 0 avant un affichage direct (rôle inconnu)
+TXT_g_ucDrawState	0x1de833	1	ubiU8 : non nul : sprites 2D en dégradé, bas de la couleur TXT_g_a3_ucGradientColor (remis à 0 avant un affichage direct)
 TXT_g_xRatioY	0x11b60	4	float : correction d'aspect verticale (1 ou 0,75 / rapport largeur-hauteur ; supposé)
 TXT_g_xRatioX	0x11b64	4	float : correction d'aspect horizontale (1 ou rapport / 0,75 ; supposé)
 TXT_g_xScale3	0x11b68	4	float : échelle remise à 1 par TXT_vReinitStates (rôle inconnu)
@@ -12,3 +12,4 @@ TXT_g_ulDefaultColor	0x1f9080	4	ubiU32 : couleur par défaut des textes (0x00RRG
 TXT_g_a_stStrings	0x1f9088	8000	_JFFTXT[200] : chaînes numérotées
 TXT_g_lDrawState	0x1fafc8	4	ubiS32 : remis à 0 avant un affichage direct (rôle inconnu)
 TXT_g_bNotYetInitialized	0x44f0	1	ubiU8 : premier appel de TXT_vInit (zone du TOC ; supposé)
+TXT_g_a3_ucGradientColor	0x1de830	3	ubiU8[3] : couleur (R, V, B) du bas des sprites 2D quand TXT_g_ucDrawState est non nul (dégradé, supposé)

@@ -578,3 +578,35 @@ MTH3D_tdstMatrix *PLA_fn_stGetAngularSpeedMatrix(HIE_tdstSuperObject *hSO, MTH_t
     }
     return bFound ? p_stResult : NULL;
 }
+
+/* ---- vague 6 ---- */
+
+/* Bloc lu à la fin de PLA_fn_vCreateAndInitHeaps (données+0x11e08 ; disposition et rôle inconnus) */
+typedef struct PLA_tdstHeapsCallback {
+    ubiU32 ulUnknown00;                       /* +0x00 0xd4f70933 au départ */
+    ubiU32 ulEnabled;                         /* +0x04 non nul : appeler p_fnCallback (4 au départ) */
+    ubiU32 ulUnknown08;                       /* +0x08 */
+    void (*p_fnCallback)(void);               /* +0x0c PLA_fn_vCreateAndInitHeaps au départ */
+    ubiU32 aUnknown10[2];
+} PLA_tdstHeapsCallback;
+
+extern PLA_tdstHeapsCallback PLA_g_stHeapsCallback;
+
+#define PLA_C_ucMemoryChannelHeaps 0
+
+/* 0x192110 : alloue les tas des modules d'acteurs (1 025 matrices et 1 025 super-objets), les initialise, remet
+ * les compteurs à zéro, puis appelle le rappel du bloc PLA_g_stHeapsCallback s'il est actif */
+void PLA_fn_vCreateAndInitHeaps(void)
+{
+    PLA_g_a_stMatrixHeap = (MAT_tdstTransformation *)HMU_fn_p_vMalloc(
+        PLA_C_ulNbMatricesInHeap * sizeof(MAT_tdstTransformation), PLA_C_ucMemoryChannelHeaps);
+    PLA_g_a_stSupObjHeap = HIE_fn_p_stCreateSuperObjectTab(PLA_C_ulNbMatricesInHeap);
+    PLA_g_ulRandomIndex = 0;
+    PLA_fn_vResetHeaps();
+    PLA_g_ulNextFreeSupObj = 0;
+    PLA_g_ulNbSupObjUsed = 0;
+    PLA_g_ulMaxSupObjUsed = 0;
+    PLA_g_ulUnknown24ada8 = 0;
+    if (PLA_g_stHeapsCallback.ulEnabled != 0)
+        PLA_g_stHeapsCallback.p_fnCallback();
+}

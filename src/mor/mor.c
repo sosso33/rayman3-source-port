@@ -400,3 +400,474 @@ void MOR_fn_vDeleteGeometricObject(void **p_hGeometricObject)
     HMU_fn_vFree((void **)&hGeo, MOR_C_ucMemoryChannel);
     *p_hGeometricObject = NULL;
 }
+
+/* ---- vague 6 ---- */
+
+#define MOR_C_ucMemoryChannelElements 1
+
+/* Copie mémoire en ligne de CodeWarrior (tailles 1, 2, 4 et 8 copiées directement, sinon BlockMoveData) */
+static void MOR_fn_vCopyBlock(void *p_vDst, void *p_vSrc, ubiS32 lSize)
+{
+    switch (lSize) {
+    case 1:
+        *(ubiU8 *)p_vDst = *(ubiU8 *)p_vSrc;
+        break;
+    case 2:
+        *(ubiU16 *)p_vDst = *(ubiU16 *)p_vSrc;
+        break;
+    case 4:
+        R3_CopyWord(p_vDst, p_vSrc);
+        break;
+    case 8:
+        R3_CopyWord(p_vDst, p_vSrc);
+        R3_CopyWord((ubiU32 *)p_vDst + 1, (ubiU32 *)p_vSrc + 1);
+        break;
+    default:
+        R3_MemMove(p_vDst, p_vSrc, (unsigned long)lSize);
+        break;
+    }
+}
+
+/* Taille des éléments copiés par type (0 : non copié, liste inchangée ; -1 : élément mis à NULL) */
+static ubiS32 MOR_fn_lElementSize(ubiS16 xType)
+{
+    static const ubiS32 a_lSizes[14] = { 0, 80, 16, 16, 28, 16, 20, 8, 8, 12, -1, -1, 28, 12 };
+
+    if ((ubiU16)xType > 13)
+        return -1;
+    return a_lSizes[xType];
+}
+
+/* 0x15f4e0 : copie temporaire d'un objet géométrique pour le morphing : points, normales, types, arêtes et une
+ * copie de chaque élément (types connus ; les triangles indexés perdent leurs tampons DX8, dupliqués à la fin).
+ * NULL si une allocation échoue. */
+GEO_tdstGeometricObject *MOR_fn_xCopyGeometricObjectForMorph(GEO_tdstGeometricObject *hGeometricObject)
+{
+    GEO_tdstGeometricObject *hNew;
+    ubiS16 xNbEdges = hGeometricObject->xNbEdges;
+    ubiS16 xNbPoints = hGeometricObject->xNbPoints;
+    ubiS16 xNbElements = hGeometricObject->xNbElements;
+    ubiS16 xElem;
+    ubiS32 lSize;
+
+    if (xNbEdges == 0)
+        GEO_vCreateTMPGeometricObject(&hNew, xNbPoints, xNbElements);
+    else
+        GEO_vCreateTMPGeometricObjectWithEdges(&hNew, xNbPoints, xNbElements, xNbEdges);
+    if (hNew == NULL)
+        return NULL;
+    R3_CopyWord(&hNew->xBoundingSphereRadius, &hGeometricObject->xBoundingSphereRadius);
+    R3_CopyWord(&hNew->stBoundingSphereCenter.xX, &hGeometricObject->stBoundingSphereCenter.xX);
+    R3_CopyWord(&hNew->stBoundingSphereCenter.xY, &hGeometricObject->stBoundingSphereCenter.xY);
+    R3_CopyWord(&hNew->stBoundingSphereCenter.xZ, &hGeometricObject->stBoundingSphereCenter.xZ);
+    MOR_fn_vCopyBlock(hNew->d_stListOfPoints, hGeometricObject->d_stListOfPoints, xNbPoints * 12);
+    MOR_fn_vCopyBlock(hNew->d_stListOfPointsNormals, hGeometricObject->d_stListOfPointsNormals, xNbPoints * 12);
+    MOR_fn_vCopyBlock(hNew->d_xListOfElementsTypes, hGeometricObject->d_xListOfElementsTypes, xNbElements * 2);
+    hNew->ulUnknown3c = hGeometricObject->ulUnknown3c;
+    hNew->xUnknown40 = hGeometricObject->xUnknown40;
+    if (xNbEdges != 0)
+        MOR_fn_vCopyBlock(hNew->d_stListOfEdges, hGeometricObject->d_stListOfEdges, xNbEdges * 28);
+
+    for (xElem = 0; xElem < xNbElements; xElem++) {
+        lSize = MOR_fn_lElementSize(hGeometricObject->d_xListOfElementsTypes[xElem]);
+        if (lSize < 0) {
+            hNew->d_stListOfElements[xElem] = NULL;
+        } else if (lSize > 0) {
+            hNew->d_stListOfElements[xElem] = HMU_fn_p_vMalloc((ubiU32)lSize, MOR_C_ucMemoryChannelElements);
+            if (hNew->d_stListOfElements[xElem] == NULL)
+                return NULL;
+            hNew->d_xListOfElementsTypes[xElem] = hGeometricObject->d_xListOfElementsTypes[xElem];
+            if (lSize == 8) {
+                /* copie en ligne de 8 octets (lfd / stfd) */
+                ubiU32 *p_ulSrc = (ubiU32 *)hGeometricObject->d_stListOfElements[xElem];
+                ubiU32 *p_ulDst = (ubiU32 *)hNew->d_stListOfElements[xElem];
+
+                R3_CopyWord(&p_ulDst[0], &p_ulSrc[0]);
+                R3_CopyWord(&p_ulDst[1], &p_ulSrc[1]);
+            } else {
+                R3_MemMove(hNew->d_stListOfElements[xElem], hGeometricObject->d_stListOfElements[xElem],
+                           (unsigned long)lSize);
+            }
+        }
+        if (hGeometricObject->d_xListOfElementsTypes[xElem] == GEO_C_xElementIndexedTriangles) {
+            /* tampons DX8 propres à la copie ; deux mots (+0x1c, +0x20) relus dans l'original */
+            ((GEO_tdstElementIndexedTriangles *)hNew->d_stListOfElements[xElem])->p_stDX8Data = NULL;
+            R3_CopyWord(&((GEO_tdstElementIndexedTriangles *)hNew->d_stListOfElements[xElem])->aPad1c[0],
+                        &((GEO_tdstElementIndexedTriangles *)hGeometricObject->d_stListOfElements[xElem])->aPad1c[0]);
+            R3_CopyWord(&((GEO_tdstElementIndexedTriangles *)hNew->d_stListOfElements[xElem])->aPad1c[4],
+                        &((GEO_tdstElementIndexedTriangles *)hGeometricObject->d_stListOfElements[xElem])->aPad1c[4]);
+        }
+    }
+    GLI_DX8_bDuplicateVertexBuffersForElementsInObject(hNew, hGeometricObject);
+    return hNew;
+}
+
+#define MOR_C_xMaxMorphValue 1.0f
+#define MOR_C_lNoTask (-1)
+
+/* Tâche libre pour l'objet de départ hStart : d'abord une tâche libre qui portait déjà cet objet (son objet morphé
+ * est réutilisé), sinon la première tâche libre, vidée (*p_bNewObject = 1 : objet morphé à recréer). -1 si aucune. */
+static ubiS32 MOR_fn_lFindFreeTask(MOR_tdstPhysicalObject_ *hStart, ACP_tdxBool *p_bNewObject)
+{
+    ubiS32 i;
+
+    for (i = 0; (ubiS16)i < MOR_C_lMaxMorphTasks; i++) {
+        if (!MOR_g_a_stMorphTasks[i].bUsed && MOR_g_a_stMorphTasks[i].hStartObject == hStart) {
+            *p_bNewObject = 0;
+            return i;
+        }
+    }
+    for (i = 0; (ubiS16)i < MOR_C_lMaxMorphTasks; i++) {
+        if (!MOR_g_a_stMorphTasks[(ubiS16)i].bUsed) {
+            *p_bNewObject = 1;
+            if (MOR_g_a_stMorphTasks[(ubiS16)i].hMorphedObject != NULL)
+                MOR_fn_vDeletePhysicalObject(MOR_g_a_stMorphTasks[(ubiS16)i].hMorphedObject);
+            memset(&MOR_g_a_stMorphTasks[(ubiS16)i], 0, sizeof(MOR_stMorphStruct));
+            return i;
+        }
+    }
+    return MOR_C_lNoTask;
+}
+
+/* Remplit la tâche lTask (étapes : objets d'arrivée et valeurs bornées à 1, départ = arrivée = courante), crée si
+ * besoin l'objet morphé (copie des niveaux de détail de l'objet de départ ; volumes englobants : le plus grand de
+ * l'objet de départ et de chaque objet d'arrivée, le dernier l'emporte) et met la tâche dans le canal si besoin */
+static void MOR_fn_vFillMorphTask(ubiS32 lTask, HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject,
+                                  ubiS16 *d_xEndObjects, ubiU8 ucNbSteps, MTH_tdxReal *d_xValues, ubiS16 xChannel,
+                                  ubiU8 ucMorphType, MOR_tdstPhysicalObject_ *hStart, ACP_tdxBool bNewObject,
+                                  ACP_tdxBool bPutInChannel)
+{
+    MOR_stMorphStruct *p_stTask = &MOR_g_a_stMorphTasks[(ubiS16)lTask];
+    MOR_tdstPhysicalObject_ *hMorphed, *hEnd;
+    MOR_tdstVisualSet_ *hVisualSet;
+    MTH_tdxReal xValue;
+    ubiU8 ucStep;
+    ubiS16 xLod;
+
+    p_stTask->bUsed = 1;
+    p_stTask->xChannel = xChannel;
+    p_stTask->hCharacter = hCharacter;
+    p_stTask->xStartObjectIndex = xStartObject;
+    p_stTask->lUnknown20 = (ubiS32)GAM_g_stEngineStructure.ulUsefulDeltaTime;
+    p_stTask->ucNbMorphVectors = ucNbSteps;
+    for (ucStep = 0; ucStep < ucNbSteps; ucStep++) {
+        p_stTask->a_xEndObjectIndex[ucStep] = d_xEndObjects[ucStep];
+        xValue = d_xValues[ucStep];
+        if (xValue > MOR_C_xMaxMorphValue)
+            xValue = MOR_C_xMaxMorphValue;
+        p_stTask->a_xEnd[ucStep] = xValue;
+        p_stTask->a_xStart[ucStep] = xValue;
+        p_stTask->a_xCurrent[ucStep] = xValue;
+    }
+    p_stTask->ucMorphType = ucMorphType;
+    p_stTask->hStartObject = hStart;
+
+    if (bNewObject) {
+        fn_vPushAllocModeAccordingToObject(hCharacter);
+        hMorphed = HMU_fn_p_vMalloc(sizeof(MOR_tdstPhysicalObject_), 1);
+        p_stTask->hMorphedObject = hMorphed;
+        hVisualSet = GLI_p_stCreateTMPVisualSet(GLI_lGetVisualSetNumbertOfLOD(hStart->hVisualSet));
+        hMorphed->hVisualSet = hVisualSet;
+        R3_CopyWord(&hVisualSet->xLastDistance, &hStart->hVisualSet->xLastDistance);
+        hMorphed->hVisualSet->xNbLodDefinitions = (ubiS16)GLI_lGetVisualSetNumbertOfLOD(hStart->hVisualSet);
+        GAM_fn_vPopAllocMode();
+        hMorphed->hCollideSet = hStart->hCollideSet;
+        for (ucStep = 0; ucStep < ucNbSteps; ucStep++) {
+            hEnd = MOR_M_hObjectOfTable(hCharacter, d_xEndObjects[ucStep]);
+            if (hEnd->hCollideBoundingVolume != NULL && hStart->hCollideBoundingVolume != NULL)
+                hMorphed->hCollideBoundingVolume =
+                    (hEnd->hCollideBoundingVolume->xRadius < hStart->hCollideBoundingVolume->xRadius)
+                        ? hStart->hCollideBoundingVolume
+                        : hEnd->hCollideBoundingVolume;
+            else
+                hMorphed->hCollideBoundingVolume = hStart->hCollideBoundingVolume;
+            if (hEnd->hVisualBoundingVolume != NULL && hStart->hVisualBoundingVolume != NULL)
+                hMorphed->hVisualBoundingVolume =
+                    (hEnd->hVisualBoundingVolume->xRadius < hStart->hVisualBoundingVolume->xRadius)
+                        ? hStart->hVisualBoundingVolume
+                        : hEnd->hVisualBoundingVolume;
+            else
+                hMorphed->hVisualBoundingVolume = hStart->hVisualBoundingVolume;
+        }
+        fn_vPushAllocModeAccordingToObject(hCharacter);
+        for (xLod = 0; xLod < GLI_lGetVisualSetNumbertOfLOD(hMorphed->hVisualSet); xLod++) {
+            void *hCopy;
+
+            R3_CopyWord(&hMorphed->hVisualSet->d_xThresholdTable[xLod],
+                        &p_stTask->hStartObject->hVisualSet->d_xThresholdTable[xLod]);
+            hCopy = MOR_fn_xCopyGeometricObjectForMorph(p_stTask->hStartObject->hVisualSet->d_p_stLodDefinitions[xLod]);
+            hMorphed->hVisualSet->d_p_stLodDefinitions[xLod] = hCopy;
+        }
+        GAM_fn_vPopAllocMode();
+    }
+    if (bPutInChannel) {
+        fn_vPushAllocModeAccordingToObject(hCharacter);
+        fn_vPutMorphElementInChannel(MOR_M_3dData(hCharacter)->hMorphChannelList, (ubiU16)xChannel, (ubiS16)lTask);
+        GAM_fn_vPopAllocMode();
+    }
+}
+
+/* 0x1f5de0 : morphing de l'objet xStartObject vers les objets d_xEndObjects (index de la table d'objets, sans
+ * décalage) avec les valeurs d_xValues (bornées à 1), sur le canal xChannel. Tous les objets doivent avoir les
+ * mêmes niveaux de détail et le même nombre de points par niveau. La tâche déjà liée au canal est reprise si elle
+ * est en cours, sinon une tâche libre est prise. Renvoie l'index de la tâche, -1 en cas d'échec. */
+ubiS32 MOR_fn_xMorphing(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject, ubiS16 *d_xEndObjects,
+                        ubiU8 ucNbSteps, MTH_tdxReal *d_xValues, ubiS16 xChannel, ubiU8 ucMorphType)
+{
+    MOR_tdstPhysicalObject_ *hStart = MOR_M_hObjectOfTable(hCharacter, xStartObject), *hEnd;
+    ACP_tdxBool bNewObject = 0, bPutInChannel;
+    ubiS32 lTask;
+    ubiU8 ucStep;
+    ubiS16 xLod;
+
+    for (ucStep = 0; ucStep < ucNbSteps; ucStep++) {
+        ubiS32 lNbLod;
+
+        hEnd = MOR_M_hObjectOfTable(hCharacter, d_xEndObjects[ucStep]);
+        lNbLod = GLI_lGetVisualSetNumbertOfLOD(hEnd->hVisualSet);
+        if (GLI_lGetVisualSetNumbertOfLOD(hStart->hVisualSet) != lNbLod)
+            return -1;
+        for (xLod = 0; xLod < GLI_lGetVisualSetNumbertOfLOD(hStart->hVisualSet); xLod++) {
+            if (((MOR_tdstGeometricObject_ *)hStart->hVisualSet->d_p_stLodDefinitions[xLod])->xNbPoints
+                != ((MOR_tdstGeometricObject_ *)hEnd->hVisualSet->d_p_stLodDefinitions[xLod])->xNbPoints)
+                return -1;
+        }
+    }
+    lTask = fn_hMorphListIndex(MOR_M_3dData(hCharacter)->hMorphChannelList, (ubiU16)xChannel);
+    if ((ubiS16)lTask != MOR_C_lNoTask && MOR_g_a_stMorphTasks[(ubiS16)lTask].bUsed) {
+        bPutInChannel = 0;
+    } else {
+        bPutInChannel = 1;
+        lTask = MOR_fn_lFindFreeTask(hStart, &bNewObject);
+        if ((ubiS16)lTask == MOR_C_lNoTask)
+            return -1;
+    }
+    MOR_fn_vFillMorphTask(lTask, hCharacter, xStartObject, d_xEndObjects, ucNbSteps, d_xValues, xChannel,
+                          ucMorphType, hStart, bNewObject, bPutInChannel);
+    return lTask;
+}
+
+/* 0x1f59a0 : comme MOR_fn_xMorphing, sans contrôle des objets ; la tâche du canal n'est reprise que si elle est
+ * en cours sur le même objet de départ */
+ubiS32 MOR_fn_xMorphing2(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject, ubiS16 *d_xEndObjects,
+                         ubiU8 ucNbSteps, MTH_tdxReal *d_xValues, ubiS16 xChannel, ubiU8 ucMorphType)
+{
+    MOR_tdstPhysicalObject_ *hStart = MOR_M_hObjectOfTable(hCharacter, xStartObject);
+    ACP_tdxBool bNewObject = 0, bPutInChannel;
+    ubiS32 lTask;
+
+    lTask = fn_hMorphListIndex(MOR_M_3dData(hCharacter)->hMorphChannelList, (ubiU16)xChannel);
+    if ((ubiS16)lTask != MOR_C_lNoTask && MOR_g_a_stMorphTasks[(ubiS16)lTask].bUsed
+        && MOR_g_a_stMorphTasks[(ubiS16)lTask].hStartObject == hStart) {
+        bPutInChannel = 0;
+    } else {
+        bPutInChannel = 1;
+        lTask = MOR_fn_lFindFreeTask(hStart, &bNewObject);
+        if ((ubiS16)lTask == MOR_C_lNoTask)
+            return -1;
+    }
+    MOR_fn_vFillMorphTask(lTask, hCharacter, xStartObject, d_xEndObjects, ucNbSteps, d_xValues, xChannel,
+                          ucMorphType, hStart, bNewObject, bPutInChannel);
+    return lTask;
+}
+
+/* Objet physique de la table d'objets courante */
+#define MOR_M_hPOOfTable(hSO, xIndex) ((MOR_tdstPhysicalObject_ *)MOR_M_hObjectOfTable(hSO, xIndex))
+/* Objet géométrique du niveau de détail xLod d'un objet physique */
+#define MOR_M_hLodObject(hPO, xLod) ((GEO_tdstGeometricObject *)(hPO)->hVisualSet->d_p_stLodDefinitions[(xLod)])
+
+/* Copie les points de l'objet source dans l'objet morphé (autant de points que celui-ci) */
+static void MOR_fn_vCopyPoints(GEO_tdstGeometricObject *p_stDst, GEO_tdstGeometricObject *p_stSrc)
+{
+    MOR_fn_vCopyBlock(p_stDst->d_stListOfPoints, p_stSrc->d_stListOfPoints, p_stDst->xNbPoints * 12);
+}
+
+/* Sphère englobante de l'objet morphé = celle de l'objet source */
+static void MOR_fn_vCopyBoundingSphere(GEO_tdstGeometricObject *p_stDst, GEO_tdstGeometricObject *p_stSrc)
+{
+    R3_CopyWord(&p_stDst->xBoundingSphereRadius, &p_stSrc->xBoundingSphereRadius);
+    R3_CopyWord(&p_stDst->stBoundingSphereCenter.xX, &p_stSrc->stBoundingSphereCenter.xX);
+    R3_CopyWord(&p_stDst->stBoundingSphereCenter.xY, &p_stSrc->stBoundingSphereCenter.xY);
+    R3_CopyWord(&p_stDst->stBoundingSphereCenter.xZ, &p_stSrc->stBoundingSphereCenter.xZ);
+}
+
+/* 0x1f54c0 : calcule l'objet morphé de la tâche : objet d'arrivée tel quel pour une seule étape à 1, objet de
+ * départ tel quel si toutes les étapes sont à 0, sinon départ + somme des (arrivée - départ) × valeur (points et
+ * sphère englobante), pour chaque niveau de détail */
+void MOR_fn_vMorphTo(MOR_stMorphStruct *p_stTask)
+{
+    MOR_tdstPhysicalObject_ *hStart = MOR_M_hObjectOfTable(p_stTask->hCharacter, p_stTask->xStartObjectIndex);
+    MOR_tdstPhysicalObject_ *hMorphed = p_stTask->hMorphedObject;
+    GEO_tdstGeometricObject *p_stDst, *p_stSrc, *p_stEnd;
+    MTH_tdxReal xValue;
+    ubiS16 xLod, xStep, i;
+
+    if (p_stTask->ucNbMorphVectors == 1 && 1.0f == p_stTask->a_xCurrent[0]) {
+        for (xLod = 0; xLod < GLI_lGetVisualSetNumbertOfLOD(hStart->hVisualSet); xLod++)
+            MOR_fn_vCopyPoints(MOR_M_hLodObject(hMorphed, xLod),
+                               MOR_M_hLodObject(MOR_M_hPOOfTable(p_stTask->hCharacter,
+                                                                     p_stTask->a_xEndObjectIndex[0]),
+                                                xLod));
+        return;
+    }
+    for (xStep = 0; xStep < p_stTask->ucNbMorphVectors; xStep++)
+        if (!(0.0f == p_stTask->a_xCurrent[xStep]))
+            break;
+    if (xStep != 0 && xStep == p_stTask->ucNbMorphVectors) {
+        for (xLod = 0; xLod < GLI_lGetVisualSetNumbertOfLOD(hStart->hVisualSet); xLod++)
+            MOR_fn_vCopyPoints(MOR_M_hLodObject(hMorphed, xLod), MOR_M_hLodObject(hStart, xLod));
+        return;
+    }
+    for (xLod = 0; xLod < GLI_lGetVisualSetNumbertOfLOD(hStart->hVisualSet); xLod++) {
+        p_stDst = MOR_M_hLodObject(hMorphed, xLod);
+        p_stSrc = MOR_M_hLodObject(hStart, xLod);
+        MOR_fn_vCopyPoints(p_stDst, p_stSrc);
+        MOR_fn_vCopyBoundingSphere(p_stDst, p_stSrc);
+        for (xStep = 0; xStep < p_stTask->ucNbMorphVectors; xStep++) {
+            p_stEnd = MOR_M_hLodObject(MOR_M_hPOOfTable(p_stTask->hCharacter, p_stTask->a_xEndObjectIndex[xStep]),
+                                       xLod);
+            xValue = p_stTask->a_xCurrent[xStep];
+            if (0.0f == xValue)
+                continue;
+            p_stDst->xBoundingSphereRadius = R3_FMA(xValue, p_stEnd->xBoundingSphereRadius - p_stSrc->xBoundingSphereRadius,
+                                                    p_stDst->xBoundingSphereRadius);
+            {
+                MTH_tdxReal xDX = (p_stEnd->stBoundingSphereCenter.xX - p_stSrc->stBoundingSphereCenter.xX) * xValue;
+                MTH_tdxReal xDY = (p_stEnd->stBoundingSphereCenter.xY - p_stSrc->stBoundingSphereCenter.xY) * xValue;
+                MTH_tdxReal xDZ = (p_stEnd->stBoundingSphereCenter.xZ - p_stSrc->stBoundingSphereCenter.xZ) * xValue;
+                MTH_tdxReal xX = p_stDst->stBoundingSphereCenter.xX + xDX;
+                MTH_tdxReal xY = p_stDst->stBoundingSphereCenter.xY + xDY;
+                MTH_tdxReal xZ = p_stDst->stBoundingSphereCenter.xZ + xDZ;
+
+                p_stDst->stBoundingSphereCenter.xX = xX;
+                p_stDst->stBoundingSphereCenter.xY = xY;
+                p_stDst->stBoundingSphereCenter.xZ = xZ;
+            }
+            for (i = 0; i < p_stDst->xNbPoints; i++) {
+                p_stDst->d_stListOfPoints[i].xX = R3_FMA(xValue, p_stEnd->d_stListOfPoints[i].xX - p_stSrc->d_stListOfPoints[i].xX,
+                                                         p_stDst->d_stListOfPoints[i].xX);
+                p_stDst->d_stListOfPoints[i].xY = R3_FMA(xValue, p_stEnd->d_stListOfPoints[i].xY - p_stSrc->d_stListOfPoints[i].xY,
+                                                         p_stDst->d_stListOfPoints[i].xY);
+                p_stDst->d_stListOfPoints[i].xZ = R3_FMA(xValue, p_stEnd->d_stListOfPoints[i].xZ - p_stSrc->d_stListOfPoints[i].xZ,
+                                                         p_stDst->d_stListOfPoints[i].xZ);
+            }
+        }
+    }
+}
+
+/* 0x1f5280 : calcule l'objet morphé de la tâche par déplacements : départ (points et sphère englobante), puis
+ * pour chaque étape, chaque point listé par l'objet d'arrivée avance de son déplacement × valeur */
+void MOR_fn_vMorphTo2(MOR_stMorphStruct *p_stTask)
+{
+    MOR_tdstPhysicalObject_ *hMorphed = p_stTask->hMorphedObject;
+    MOR_tdstPhysicalObject_ *hStart = p_stTask->hStartObject;
+    GEO_tdstGeometricObject *p_stDst, *p_stSrc;
+    MOR_tdstDeltaObject *p_stDeltas;
+    MTH_tdxReal xValue;
+    ubiS16 xLod, xStep;
+    ubiU32 j;
+
+    for (xLod = 0; xLod < GLI_lGetVisualSetNumbertOfLOD(hStart->hVisualSet); xLod++) {
+        p_stDst = MOR_M_hLodObject(hMorphed, xLod);
+        p_stSrc = MOR_M_hLodObject(hStart, xLod);
+        MOR_fn_vCopyPoints(p_stDst, p_stSrc);
+        MOR_fn_vCopyBoundingSphere(p_stDst, p_stSrc);
+        for (xStep = 0; xStep < p_stTask->ucNbMorphVectors; xStep++) {
+            xValue = p_stTask->a_xCurrent[xStep];
+            p_stDeltas = (MOR_tdstDeltaObject *)MOR_M_hPOOfTable(p_stTask->hCharacter,
+                                                                      p_stTask->a_xEndObjectIndex[xStep])
+                             ->hVisualSet->d_p_stLodDefinitions[xLod];
+            for (j = 0; j < p_stDeltas->ulNbDeltas; j++) {
+                MOR_tdstPointDelta *p_stDelta = &p_stDeltas->d_stDeltas[j];
+                MTH3D_tdstVector *p_stPoint = &p_stDst->d_stListOfPoints[p_stDelta->xPointIndex];
+                MTH_tdxReal xX = R3_FMA(xValue, p_stDelta->stDelta.xX, p_stPoint->xX);
+                MTH_tdxReal xY = R3_FMA(xValue, p_stDelta->stDelta.xY, p_stPoint->xY);
+                MTH_tdxReal xZ = R3_FMA(xValue, p_stDelta->stDelta.xZ, p_stPoint->xZ);
+
+                p_stPoint->xX = xX;
+                p_stDst->d_stListOfPoints[p_stDeltas->d_stDeltas[j].xPointIndex].xY = xY;
+                p_stDst->d_stListOfPoints[p_stDeltas->d_stDeltas[j].xPointIndex].xZ = xZ;
+            }
+        }
+    }
+}
+
+/* Types de morphing animés par GEO_fn_vMorphAddInMainLoop (noms supposés d'après l'effet) */
+#define MOR_C_ucMorphTypeOnce 1       /* aller simple : la tâche est détruite à l'arrivée */
+#define MOR_C_ucMorphTypeHold 2       /* aller simple : la valeur reste à l'arrivée */
+#define MOR_C_ucMorphTypeBackAndHold 3 /* aller puis retour (devient le type 2 à l'arrivée) */
+#define MOR_C_ucMorphTypeStatic 4     /* pas d'animation */
+
+/* Applique l'objet morphé (MOR_fn_vMorphTo) et signale ses sommets modifiés */
+static void MOR_fn_vMorphAndApply(MOR_stMorphStruct *p_stTask)
+{
+    ubiS32 lLod;
+
+    MOR_fn_vMorphTo(p_stTask);
+    for (lLod = 0; lLod < GLI_lGetVisualSetNumbertOfLOD(p_stTask->hMorphedObject->hVisualSet); lLod++)
+        GLI_vApplyChangesToObjectVertices(MOR_M_hLodObject(p_stTask->hMorphedObject, lLod), 0);
+}
+
+/* 0x1f4d30 : avance d'une trame toutes les tâches de morphing animées (durée lUnknown20 en ms, non nulle) :
+ * chaque valeur courante avance de (arrivée - départ) × durée de trame / durée. À l'arrivée de la première étape,
+ * selon le type : tâche détruite (1), valeurs fixées à l'arrivée et animation arrêtée (2), départ et arrivée
+ * échangés pour le retour (3). */
+void GEO_fn_vMorphAddInMainLoop(void)
+{
+    MOR_stMorphStruct *p_stTask = MOR_g_a_stMorphTasks;
+    MTH_tdxReal a_xSpeed[MOR_C_lMaxMorphVectors] = { 0 }; /* a_xSpeed[0] lu non initialisé si aucune étape */
+    MTH_tdxReal a_xSaved[MOR_C_lMaxMorphVectors];
+    ubiS32 i, lSize;
+    ubiS16 xStep;
+    ubiU8 ucNbSteps;
+
+    for (i = 0; (ubiS16)i < MOR_C_lMaxMorphTasks; i++, p_stTask++) {
+        if (!p_stTask->bUsed || p_stTask->lUnknown20 == 0 || p_stTask->ucMorphType == MOR_C_ucMorphTypeStatic)
+            continue;
+        ucNbSteps = 0;
+        for (xStep = 0; xStep < (ucNbSteps = p_stTask->ucNbMorphVectors); xStep++) {
+            MTH_tdxReal xDuration = (MTH_tdxReal)(double)p_stTask->lUnknown20;
+            MTH_tdxReal xDeltaTime = (MTH_tdxReal)(double)GAM_g_stEngineStructure.ulUsefulDeltaTime;
+
+            a_xSpeed[xStep] = (p_stTask->a_xEnd[xStep] - p_stTask->a_xStart[xStep]) / xDuration;
+            p_stTask->a_xCurrent[xStep] = R3_FMA(xDeltaTime, a_xSpeed[xStep], p_stTask->a_xCurrent[xStep]);
+        }
+        lSize = ucNbSteps * 4;
+        switch (p_stTask->ucMorphType) {
+        case MOR_C_ucMorphTypeOnce:
+            if (p_stTask->a_xCurrent[0] * a_xSpeed[0] > p_stTask->a_xEnd[0] * a_xSpeed[0]) {
+                fn_vPushAllocModeAccordingToObject(p_stTask->hCharacter);
+                fn_vRemoveChannelFromMorphList(MOR_M_3dData(p_stTask->hCharacter)->hMorphChannelList,
+                                               (ubiU16)p_stTask->xChannel);
+                GAM_fn_vPopAllocMode();
+                MOR_fn_vDeletePhysicalObject(p_stTask->hMorphedObject);
+                if (p_stTask->bUsed) {
+                    memset(p_stTask, 0, sizeof(MOR_stMorphStruct));
+                    p_stTask->bUsed = 0;
+                }
+            } else {
+                MOR_fn_vMorphAndApply(p_stTask);
+            }
+            break;
+        case MOR_C_ucMorphTypeHold:
+            if (p_stTask->a_xCurrent[0] * a_xSpeed[0] > p_stTask->a_xEnd[0] * a_xSpeed[0]) {
+                MOR_fn_vCopyBlock(p_stTask->a_xCurrent, p_stTask->a_xEnd, lSize);
+                p_stTask->lUnknown20 = 0;
+            }
+            MOR_fn_vMorphAndApply(p_stTask);
+            break;
+        case MOR_C_ucMorphTypeBackAndHold:
+            if (p_stTask->a_xCurrent[0] * a_xSpeed[0] > p_stTask->a_xEnd[0] * a_xSpeed[0]) {
+                MOR_fn_vCopyBlock(a_xSaved, p_stTask->a_xStart, lSize);
+                MOR_fn_vCopyBlock(p_stTask->a_xStart, p_stTask->a_xEnd, p_stTask->ucNbMorphVectors * 4);
+                MOR_fn_vCopyBlock(p_stTask->a_xCurrent, p_stTask->a_xEnd, p_stTask->ucNbMorphVectors * 4);
+                MOR_fn_vCopyBlock(p_stTask->a_xEnd, a_xSaved, p_stTask->ucNbMorphVectors * 4);
+                p_stTask->ucMorphType = MOR_C_ucMorphTypeHold;
+            }
+            MOR_fn_vMorphAndApply(p_stTask);
+            break;
+        default:
+            break;
+        }
+    }
+}

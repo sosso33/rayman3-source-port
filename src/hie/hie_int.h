@@ -12,6 +12,8 @@
 #include "../gld/gld.h"
 #include "../gam/gam_object.h"
 #include "../gam/gam_engine_struct.h"
+#include "../col/col.h"
+#include "../gmt/gmt.h"
 
 #define HIE_C_lMatrixStackSize 50
 #define HIE_C_lCameraMatrixStackSize 50
@@ -92,6 +94,21 @@ extern ubiU32 HIE_g_ulNbCheapCharacterLists;
 #define HIE_C_ulCustomBitNotInFixViewport 0x800  /* supposé */
 #define HIE_C_ucMiscFlagInFixViewport 0x20       /* supposé */
 
+/* Résultat d'une prise par segment (HIE_tdstPickInfo ; disposition d'après HIE_bIntersectSegmentWithFirstSuperObject,
+ * taille réelle inconnue : la fonction appelée remplit une zone de la pile de l'appelant, 0x120 octets au plus) */
+typedef struct HIE_tdstPickInfo {
+    HIE_tdstSuperObject *hSuperObject;               /* +0x00 objet touché */
+    ubiU8 aUnknown04[4];
+    COL_tdstCollideObject *hCollideObject;           /* +0x08 son objet de collision */
+    ubiU8 aUnknown0c[8];
+    MTH3D_tdstVector stContact;                      /* +0x14 point touché */
+    ubiU8 aUnknown20[4];
+    ubiS16 xElement;                                 /* +0x24 élément touché */
+    ubiS16 xFace;                                    /* +0x26 face (ou sphère) touchée */
+    ubiU8 aUnknown28[0x120 - 0x28];
+} HIE_tdstPickInfo;
+R3_CHECK_OFFSET(HIE_tdstPickInfo, xFace, 0x26);
+
 /* ---- fonctions de HIE à types d'autres modules ---- */
 GEO_tdstGeometricObject *HIE_fn_p_stGetGeometricObjectFromSuperObject(HIE_tdstSuperObject *hSO);
 ubiS8 HIE_cDetectObjectIntersectSegmentWithSuperObject(MTH3D_tdstVector *p_stPoint, MTH3D_tdstVector *p_stVector,
@@ -99,6 +116,9 @@ ubiS8 HIE_cDetectObjectIntersectSegmentWithSuperObject(MTH3D_tdstVector *p_stPoi
                                                        void **a_hFound, ubiS16 *p_wNbFound);
 
 /* ---- fonctions d'autres modules pas encore recompilées ---- */
+ubiS16 fn_xIntersectSegmentWithRepositioningSuperObject(MTH3D_tdstVector *p_stStart, MTH3D_tdstVector *p_stVector,
+                                                        HIE_tdstSuperObject *hSO, HIE_tdstPickInfo *p_stPickInfo,
+                                                        ubiS16 *p_xNb);
 void MAT_fn_vInvert(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc);
 void MAT_fn_vCompose(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stA, MAT_tdstTransformation *p_stB);
 void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
@@ -107,12 +127,10 @@ void *PO_fn_hGetVisualSet(void *hPhysicalObject);
 void *IPO_fn_hGetPhysicalObject(void *hIPO);
 void GLI_vGetVisualSetLOD(void *p_stVisualSet, ubiS32 lLod, MTH_tdxReal *p_xThreshold,
                           GEO_tdstGeometricObject **p_hObject);
-MTH3D_tdstVector *COL_fn_pGetMaxPointOfParallelBox(void *p_stBox);
 ubiS32 GEO_lCullingSphere(GLD_tdstViewportAttributes *p_stVpt, MTH3D_tdstVector *p_stCenter, MTH_tdxReal xRadius,
                           MAT_tdstTransformation *p_stMatrix, ubiS32 lCulling);
 ubiS32 GEO_lCullingBox(GLD_tdstViewportAttributes *p_stVpt, MTH3D_tdstVector *p_stMin, MTH3D_tdstVector *p_stMax,
                        ubiS32 lCulling);
-MTH_tdxReal COL_fn_xGetRadiusOfBoundingSphere(void *p_stSphere);
 ubiS32 GEO_lCullingSphereNoMMM(GLD_tdstViewportAttributes *p_stVpt, MTH3D_tdstVector *p_stCenter, MTH_tdxReal xRadius,
                                MAT_tdstTransformation *p_stMatrix, ubiS32 lCulling);
 ubiU32 fn_ulStandardGameGetCustomBitsSO(HIE_tdstSuperObject *hSO);
@@ -149,13 +167,9 @@ ACP_tdxBool INT_fn_bDetectIntersectSegmentWithBox(MTH3D_tdstVector *p_stA, MTH3D
                                                   MTH3D_tdstVector *p_stMin, MTH3D_tdstVector *p_stMax,
                                                   MTH_tdxReal *p_xRate);
 void *PO_fn_hGetCollideSet(void *hPhysicalObject);
-void *PCS_fn_hGetZdrGeoObjOfPhysicalCollSet(void *hCollSet);
 void *fn_hMakeOneObjectFromManyZdx(ubiU8 ucType, HIE_tdstSuperObject *hSO);
 ubiS32 PIC_bIntersectSegmentWithCollideObject(MTH3D_tdstVector *p_stPoint, MTH3D_tdstVector *p_stDirection,
                                               void *p_stCollideObject, void *p_stPicked);
-ACP_tdxBool INT_fn_bDetectIntersectSegmentWithFaceOfCollideObject(MTH3D_tdstVector *p_stPoint,
-                                                                  MTH3D_tdstVector *p_stDirection,
-                                                                  void *p_stCollideObject);
 void GLI_vSetOutlineMode(ubiU8 ucOn, ubiU32 ulColor, MTH_tdxReal xWidth);
 void MAT_fn_vSetRotationVectors(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stI, MTH3D_tdstVector *p_stJ,
                                 MTH3D_tdstVector *p_stK);

@@ -48,15 +48,30 @@ struct FIL_tdstFileFormat_ {
 };
 R3_CHECK_OFFSET(FIL_tdstFileFormat_, p_ucBegin, 0x08);
 
+/* Fichier contenu dans un fichier concaténé (24 octets, lu par FIL_fn_vOpenConcatFile) */
+typedef struct FIL_tdstConcatFileEntry_ {
+    char *szName;                             /* +0x00 nom du fichier */
+    ubiS32 lPathIndex;                        /* +0x04 rang du chemin dans d_szPaths (-1 : aucun) */
+    ubiU32 ulBeginPos;                        /* +0x08 position dans le fichier concaténé */
+    ubiU32 ulSize;                            /* +0x0c */
+    ubiU32 ulXorKey;                          /* +0x10 clé de chiffrement des mots */
+    ubiU32 ulChecksum;                        /* +0x14 somme de contrôle attendue */
+} FIL_tdstConcatFileEntry_;
+_Static_assert(sizeof(FIL_tdstConcatFileEntry_) == 24, "FIL_tdstConcatFileEntry_");
+
 /* Fichier concaténé (vue partielle ; src/ai_interp/misc.c en a une vue locale) */
 struct FIL_tdstConcatFile_ {
     void *p_stFile;                           /* +0x00 FILE* du fichier concaténé */
     ubiU32 ulNbPaths;                         /* +0x04 */
     ubiU32 ulNbEntries;                       /* +0x08 */
-    ubiU32 ulUnknown0c;
+    ubiU8 bXorEncoded;                        /* +0x0c noms et fichiers chiffrés (supposé) */
+    ubiU8 bChecksum;                          /* +0x0d sommes de contrôle présentes (supposé) */
+    ubiU8 ucXorKey;                           /* +0x0e clé de chiffrement des noms */
+    ubiU8 ucChecksum;                         /* +0x0f somme de contrôle des chemins */
     char **d_szPaths;                         /* +0x10 */
-    void *d_stEntries;                        /* +0x14 */
+    FIL_tdstConcatFileEntry_ *d_stEntries;    /* +0x14 */
 };
+R3_CHECK_OFFSET(FIL_tdstConcatFile_, d_stEntries, 0x14);
 
 /* Fichier ouvert dans un fichier concaténé (positions en octets dans le fichier concaténé) */
 typedef struct FIL_tdstFileInConcatFile_ {
@@ -65,7 +80,7 @@ typedef struct FIL_tdstFileInConcatFile_ {
     ubiU8 bCacheToFill;                       /* +0x02 non nul : tampon à remplir avant de lire (supposé) */
     ubiU8 ucUnknown03;
     void *p_vHandle;                          /* +0x04 FILE* (supposé) */
-    ubiU8 aUnknown08[4];
+    ubiU32 ulSize;                            /* +0x08 taille du fichier (non écrite hors fichier concaténé) */
     ubiU32 ulBeginPos;                        /* +0x0c début du fichier */
     ubiU32 ulCurrentPos;                      /* +0x10 position de lecture (relative ; voir FIL_fn_lReadFileInConcatFile) */
     ubiU32 ulUnknown14;                       /* +0x14 position de la prochaine lecture vers le tampon */
@@ -153,6 +168,50 @@ void fn_vDestroyConcatFileHandle(FIL_tdstConcatFile_ *p_stFile);
 void Erm_fn_ClearLastError(ubiU32 ulChannel);
 void Erm_fn_v_UpdateLastError(ubiU16 uwModuleId, ubiU8 ucChannel, ubiU32 ulErrorNumber, ubiU16 uwSeverity,
                               ubiS32 lDebugLevel, ubiU8 ucTypeOfError, ubiU8 ucMode, char *szMessage);
+
+/* Lot affsys : fichiers dans un fichier concaténé, images GF et PNG */
+FIL_tdstFileInConcatFile_ *FIL_fn_hOpenFileInConcatFile(FIL_tdstConcatFile_ *p_stConcatFile, char *p_szPath,
+                                                        char *p_szName);
+void FIL_fn_vLoadPNGFromFileWithoutInvertPicture(char *p_szPath, char *p_szName, FIL_tdstPictureDesc_ *p_stPicture);
+void FIL_fn_vSavePNGInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture);
+void FIL_fn_vSaveGFInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture);
+
+/* libpng 1.0.9 (liée au jeu, noms décorés en C++) */
+typedef struct png_info_struct png_info_struct;
+typedef void (*FIL_tdfnPngError)(png_struct_def *p_stPng, const char *szMessage);
+typedef void (*FIL_tdfnPngRW)(png_struct_def *p_stPng, ubiU8 *p_ucBuffer, ubiU32 ulSize);
+typedef void (*FIL_tdfnPngFlush)(png_struct_def *p_stPng);
+png_struct_def *png_create_read_struct(const char *szVersion, void *p_vErrorPtr, FIL_tdfnPngError p_fnError,
+                                       FIL_tdfnPngError p_fnWarning);
+png_struct_def *png_create_write_struct(const char *szVersion, void *p_vErrorPtr, FIL_tdfnPngError p_fnError,
+                                        FIL_tdfnPngError p_fnWarning);
+void png_set_read_fn(png_struct_def *p_stPng, void *p_vIo, FIL_tdfnPngRW p_fnRead);
+void png_set_write_fn(png_struct_def *p_stPng, void *p_vIo, FIL_tdfnPngRW p_fnWrite, FIL_tdfnPngFlush p_fnFlush);
+png_info_struct *png_create_info_struct(png_struct_def *p_stPng);
+ubiS32 png_check_sig(ubiU8 *p_ucSig, ubiS32 lNb);
+void png_set_sig_bytes(png_struct_def *p_stPng, ubiS32 lNb);
+void png_read_info(png_struct_def *p_stPng, png_info_struct *p_stInfo);
+ubiU32 png_get_IHDR(png_struct_def *p_stPng, png_info_struct *p_stInfo, ubiU32 *p_ulWidth, ubiU32 *p_ulHeight,
+                    ubiS32 *p_lBitDepth, ubiS32 *p_lColorType, ubiS32 *p_lInterlace, ubiS32 *p_lCompression,
+                    ubiS32 *p_lFilter);
+void png_set_strip_16(png_struct_def *p_stPng);
+ubiU32 png_get_valid(png_struct_def *p_stPng, png_info_struct *p_stInfo, ubiU32 ulFlag);
+void png_set_expand(png_struct_def *p_stPng);
+ubiU32 png_get_gAMA(png_struct_def *p_stPng, png_info_struct *p_stInfo, double *p_dGamma);
+void png_set_gamma(png_struct_def *p_stPng, double dScreenGamma, double dFileGamma);
+void png_read_update_info(png_struct_def *p_stPng, png_info_struct *p_stInfo);
+ubiU32 png_get_rowbytes(png_struct_def *p_stPng, png_info_struct *p_stInfo);
+ubiU8 png_get_channels(png_struct_def *p_stPng, png_info_struct *p_stInfo);
+void png_read_image(png_struct_def *p_stPng, ubiU8 **p_p_ucRows);
+void png_read_end(png_struct_def *p_stPng, png_info_struct *p_stInfo);
+void png_destroy_read_struct(png_struct_def **p_p_stPng, png_info_struct **p_p_stInfo,
+                             png_info_struct **p_p_stEndInfo);
+void png_set_IHDR(png_struct_def *p_stPng, png_info_struct *p_stInfo, ubiU32 ulWidth, ubiU32 ulHeight,
+                  ubiS32 lBitDepth, ubiS32 lColorType, ubiS32 lInterlace, ubiS32 lCompression, ubiS32 lFilter);
+void png_write_info(png_struct_def *p_stPng, png_info_struct *p_stInfo);
+void png_write_image(png_struct_def *p_stPng, ubiU8 **p_p_ucRows);
+void png_write_end(png_struct_def *p_stPng, png_info_struct *p_stInfo);
+void png_destroy_write_struct(png_struct_def **p_p_stPng, png_info_struct **p_p_stInfo);
 
 /* Fonctions d'autres modules pas encore recompilées */
 void HMU_fn_vFree(void **p_p_vBlock, ubiU8 ucChannel);

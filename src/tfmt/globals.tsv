@@ -6,3 +6,4 @@ TFMT_g_a_xCharacterWidth	0x256878	1024	float[256] : largeur de chaque caractère
 TFMT_g_a_xScale	0x2567b0	1024	float[256] : échelle de chaque caractère (TFMT_vUpdateScaleTable, supposé)
 TFMT_g_lNbScales	0x2567a8	4	ubiS32 : nombre de valeurs de TFMT_g_a_xScale
 TFMT_g_a_stTextAffiche	0x256d70	600	TFMT_tdstTextAffiche[30] : textes affichés par emplacement (vue partielle)
+TFMT_g_ulRandomChannel	0x4588	4	ubiU32 : canal de hasard réinitialisé par la commande « R » (zone du TOC)

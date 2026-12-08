@@ -15,6 +15,7 @@
 #include "../mat/mat.h"
 #include "../hie/hie.h"
 #include "../gam/gam_object.h"
+#include "../dnm/dnm_types.h"
 
 /* à déplacer dans src/gmt */
 typedef struct GMT_tdstGameMaterial GMT_tdstGameMaterial;
@@ -195,8 +196,8 @@ typedef struct COL_tdstBoundingSphere {
 #define COL_C_ulFlagsSphereWithAnything 0x001E0000u
 
 /* Variables globales de la collision statique « objet géométrique contre objet géométrique » (une seule
- * instance, COL_g_stGVForCollision). Disposition d'après les accès du code ; l'objet 1 (mobile, ses sphères)
- * est exprimé dans le repère de l'objet 2. Taille réelle inconnue (au moins 0x6e4). */
+ * instance, COL_g_stGVForCollision, 0x75c octets au moins). Disposition d'après les accès du code ; l'objet 1 (mobile, ses sphères)
+ * est exprimé dans le repère de l'objet 2. */
 typedef struct COL_tdstGVForCollision {
     MTH3D_tdstVector *p_stEdgeStart;                 /* +0x000 arête en cours : origine */
     MTH3D_tdstVector stEdgeVector;                   /* +0x004 arête en cours : vecteur */
@@ -247,7 +248,11 @@ typedef struct COL_tdstGVForCollision {
     COL_tdstIndexedAlignedBox *p_stAlignedBox2;      /* +0x6d8 */
     MTH3D_tdstVector *p_stBoxMinPoint2;              /* +0x6dc */
     MTH3D_tdstVector *p_stBoxMaxPoint2;              /* +0x6e0 */
+    MTH3D_tdstVector stBoxMin2;                      /* +0x6e4 boîte alignée courante recalculée (centre - demi-côtés) */
+    MTH3D_tdstVector stBoxMax2;                      /* +0x6f0 */
+    MTH3D_tdstVector a8_stBoxVertices2[8];           /* +0x6fc ses huit sommets */
 } COL_tdstGVForCollision;
+R3_CHECK_OFFSET(COL_tdstGVForCollision, a8_stBoxVertices2, 0x6fc);
 R3_CHECK_OFFSET(COL_tdstGVForCollision, p_stMatrix2, 0x24);
 R3_CHECK_OFFSET(COL_tdstGVForCollision, p_stObj2, 0x50);
 R3_CHECK_OFFSET(COL_tdstGVForCollision, p_stObj1, 0x6c);
@@ -257,16 +262,7 @@ R3_CHECK_OFFSET(COL_tdstGVForCollision, p_stCenterPoint1, 0x23c);
 R3_CHECK_OFFSET(COL_tdstGVForCollision, xNbSelectedNodes, 0x24a);
 R3_CHECK_OFFSET(COL_tdstGVForCollision, p_stAlignedBoxes2, 0x6d4);
 
-/* Obstacle de la mécanique : vue partielle (à déplacer : DNM_stMecObstacle de src/mec/mec.h, taille 0x68) */
-typedef struct COL_tdstMecObstacle_ {
-    ubiU8 aUnknown00[0x28];
-    ubiU32 m_ulFlags;                                /* +0x28 */
-    ubiU8 aUnknown2c[0x58 - 0x2c];
-    MTH_tdxReal xValue58;                            /* +0x58 rôle inconnu */
-    MTH_tdxReal xValue5c;                            /* +0x5c rôle inconnu */
-    ubiU8 aUnknown60[0x68 - 0x60];
-} COL_tdstMecObstacle_;
-_Static_assert(sizeof(COL_tdstMecObstacle_) == 0x68, "COL_tdstMecObstacle_");
+/* Obstacle de la mécanique : DNM_stMecObstacle (src/dnm/dnm_types.h) */
 
 void COL_fn_vInitCollideStaticGeomObjWithStaticGeomObj(COL_tdstGVForCollision *p_stGV);
 ACP_tdxBool COL_fn_bCollideStaticElementSpheresWithStaticBoundingVolumes(COL_tdstGVForCollision *p_stGV,
@@ -301,7 +297,7 @@ ACP_tdxBool COL_fn_bDetectCollisionStaticGeomObjWithStaticGeomObj(COL_tdstBoundi
 void COL_fn_vStaticCollisionWithPartOfTreeForSector(HIE_tdstSuperObject *hCharacter, HIE_tdstSuperObject *hNode,
                                                     COL_tdstCollideObject *p_stObj, MAT_tdstTransformation *p_stT1,
                                                     MAT_tdstTransformation *p_stT0);
-ubiS32 COL_lHaveITakeSThgIntoTheMug(COL_tdstMecObstacle_ *a_stObstacles, HIE_tdstSuperObject *hCharacter,
+ubiS32 COL_lHaveITakeSThgIntoTheMug(DNM_stMecObstacle *a_stObstacles, HIE_tdstSuperObject *hCharacter,
                                     MAT_tdstTransformation *p_stT1, MAT_tdstTransformation *p_stT0);
 
 /* ---- fonctions d'autres modules (ou de COL) pas encore recompilées ---- */
@@ -355,5 +351,10 @@ void COL_fn_vNewStaticCollisionForCharacter(HIE_tdstSuperObject *hCharacter, HIE
 void COL_fn_vStaticCollisionWithPartOfTreeForSector(HIE_tdstSuperObject *hCharacter, HIE_tdstSuperObject *hNode,
                                                     COL_tdstCollideObject *p_stObj, MAT_tdstTransformation *p_stT1,
                                                     MAT_tdstTransformation *p_stT0);
+
+/* Vague 6 */
+COL_tdstCollideObject *COL_fn_hTransformTableOfObjectInOneObjectForGAM(COL_tdstCollideObject *hDst,
+                                                                    COL_tdstCollideObject **a_hObjects,
+                                                                    ubiS16 xNbObjects);
 
 #endif

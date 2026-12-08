@@ -40,6 +40,7 @@ extern ubiU32 PLA_g_ulMaxSupObjUsed;
 extern ubiU32 PLA_g_ulUnknown24ada8;
 extern ubiU16 PLA_g_a_uwSupObjUsed[PLA_C_ulNbSupObjInHeap];
 extern ubiU32 PLA_g_ulRandomIndex;
+void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
 extern ubiS32 PLA_g_lFrameByFrame;
 extern MTH3D_tdstVector PLA_g_stLinearSpeedVector;
 

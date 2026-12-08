@@ -60,7 +60,9 @@ R3_CHECK_OFFSET(GEO_tdstElementIndexedTriangles, d_stListOfUV, 0x18);
 R3_CHECK_OFFSET(GEO_tdstElementIndexedTriangles, ucVisibleInPortal, 0x30);
 
 typedef struct GEO_tdstElementFaceMaps {
-    void *aReserved[2];                              /* +0x00 */
+    ubiS16 xNbFaces;                                 /* +0x00 */
+    ubiU8 aPad02[2];
+    struct GEO_tdstFaceMapFace *d_stListOfFaces;     /* +0x04 faces (GEO_tdstFaceMapFace, src/geo/geo_int.h) */
     MTH3D_tdstVector *d_stListOfFacesNormals;        /* +0x08 */
     ubiS16 xIndexOfParallelBox;                      /* +0x0c */
 } GEO_tdstElementFaceMaps;
@@ -87,14 +89,26 @@ typedef struct GEO_tdstElementTMeshes {
 } GEO_tdstElementTMeshes;
 
 typedef struct GEO_tdstElementPoints {
-    ubiU8 aUnknown00[0x0e];
+    ubiU8 aUnknown00[4];
+    ubiS16 *d_xListOfPoints;                         /* +0x04 index des points */
+    ubiU8 aUnknown08[4];
+    ubiS16 xNbPoints;                                /* +0x0c */
     ubiS16 xIndexOfParallelBox;                      /* +0x0e */
 } GEO_tdstElementPoints;
 
+/* Index des deux extrémités d'une ligne */
+typedef struct GEO_tdstDoubledIndex {
+    ubiS16 a2_xIndex[2];
+} GEO_tdstDoubledIndex;
+
 typedef struct GEO_tdstElementLines {
-    ubiU8 aUnknown00[0x12];
+    ubiU8 aUnknown00[4];
+    GEO_tdstDoubledIndex *d_stListOfLines;           /* +0x04 */
+    ubiU8 aUnknown08[8];
+    ubiS16 xNbLines;                                 /* +0x10 */
     ubiS16 xIndexOfParallelBox;                      /* +0x12 */
 } GEO_tdstElementLines;
+R3_CHECK_OFFSET(GEO_tdstElementLines, xIndexOfParallelBox, 0x12);
 
 typedef struct GEO_tdstIndexedSphere {
     MTH_tdxReal xRadius;                             /* +0x00 */

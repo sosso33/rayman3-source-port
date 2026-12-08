@@ -4,3 +4,5 @@ SAV2_g_p_stExistingSaveFiles	0x24c504	4	FIL_tdstFileNameList* : fichiers de sauv
 SAV2_g_ucLastError	0x24c5fc	1	ubiU8 : erreur de la dernière opération (0 : aucune ; supposé)
 SAV2_g_stList	0x24c508	244	SAV2_tdstList : en-tête de la liste des champs sauvegardés (vue partielle)
 SAV2_g_a_ucTypeSize	0x24c4fc	8	ubiU8[8] : taille d'une valeur de chaque type (SAV2_C_eType…)
+M2D_g_ulUnknown2572a0	0x2572a0	4	ubiU32 : repris de la sauvegarde (SAV2_tdstFixedData.ulUnknownBc, rôle inconnu)
+GAM_g_szPlayerGameName	0x24c4d0	20	char[20] : nom de la partie du joueur (repris de la sauvegarde ; taille supposée)

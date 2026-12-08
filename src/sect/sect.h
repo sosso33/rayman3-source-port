@@ -51,11 +51,21 @@ struct SECT_tdstListOfDNMLights {
 };
 R3_CHECK_OFFSET(SECT_tdstListOfDNMLights, hFather, 0x0c);
 
+/* Nœud des listes d'interaction graphique d'un secteur (stListOfSectorsInGraphicInteraction, +0x24) :
+ * le super-objet du secteur voisin est à +4, le suivant à +8 */
+typedef struct SCT_tdstGraphicInteractionNode {
+    void *pUnknown00;                                 /* +0x00 (octet +0x02 : type d'interaction, supposé) */
+    HIE_tdstSuperObject *hSector;                     /* +0x04 */
+    struct SCT_tdstGraphicInteractionNode *pNext;     /* +0x08 */
+} SCT_tdstGraphicInteractionNode;
+
 typedef struct SECT_tdstSector {
     SECT_tdstAnchorOfSOCharacters stListOfCharacters;  /* +0x00 */
     SECT_tdstAnchorOfDNMLights stListOfStaticLights; /* +0x0c ancre LST2 (nœuds de même disposition) */
     SECT_tdstAnchorOfDNMLights stListOfDNMLights;    /* +0x18 */
-    ubiU8 stListOfSectorsInGraphicInteraction[12];   /* +0x24 */
+    SCT_tdstGraphicInteractionNode *hFirstGraphicInteraction; /* +0x24 ancre stListOfSectorsInGraphicInteraction */
+    SCT_tdstGraphicInteractionNode *hLastGraphicInteraction;  /* +0x28 */
+    ubiS32 lNbGraphicInteraction;                    /* +0x2c */
     ubiU8 stListOfSectorsInCollisionInteraction[12]; /* +0x30 */
     ubiU8 stListOfSectorsInActivityInteraction[12];  /* +0x3c */
     ubiU8 stListOfSectorsInSoundInteraction[12];     /* +0x48 */
@@ -130,6 +140,7 @@ MTH_tdxReal GLI_fn_xFogGetBlendFar(GLI_tdstLight *p_stLight);
 MTH_tdxReal GLI_fn_xFogGetNear(GLI_tdstLight *p_stLight);
 MTH_tdxReal GLI_fn_xFogGetBlendNear(GLI_tdstLight *p_stLight);
 ubiU8 GLI_ucGetObjectLighted(GLI_tdstLight *p_stLight);
+void GLI_vAddCartoonLight(GLI_tdstLight *p_stLight);
 void GLI_vAddLightToViewport(GLD_tdstViewportAttributes *p_stVpt, GLI_tdstLight *p_stLight);
 void GLI_vSendAGOLightsToViewport(GLD_tdstViewportAttributes *p_stVpt);
 ACP_tdxBool fn_bIsTransitionInProgress(void);

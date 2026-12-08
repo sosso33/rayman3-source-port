@@ -207,3 +207,39 @@ void J_GetInterpolPointOnEdge(J_ParticleFace *p_stFace, J_InterpolPoint *p_stOut
     p_stOut->xKey = xKey;
     p_stOut->xValue = R3_FMA(xS, p_stFace->a3_stKey[ulA].xValue, xT * p_stFace->a3_stKey[ulB].xValue);
 }
+
+/* ==== Lot affsys ===================================================================================== */
+
+void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
+
+/* 0xfcd40 : crée l'objet d'herbe de l'élément s'il n'existe pas encore et l'ajoute en fin de liste (l'élément est
+ * écrit même si la création a échoué, sic : écriture à l'adresse 0) */
+void GrassFx_vCreateEffectFromEIT(void *p_vElement)
+{
+    GEO_tdstElementIndexedTriangles *p_stElement = (GEO_tdstElementIndexedTriangles *)p_vElement;
+    FX_tdstGrassFxNode *hNode;
+    FX_tdstGrassFxNode *hLast;
+    FX_tdstGrassFx *hGrass;
+
+    for (hNode = GrassFx_g_hList; hNode != NULL; hNode = hNode->hNext)
+        if (hNode->hGrass->hElement == p_stElement)
+            break;
+    if (hNode != NULL && hNode->hGrass->hElement == p_stElement)
+        return;
+    hGrass = (FX_tdstGrassFx *)R3_New(sizeof(FX_tdstGrassFx));
+    if (hGrass != NULL) {
+        hGrass->hElement = NULL;              /* constructeur en ligne */
+        hGrass->ulLayer = 0;
+    }
+    hGrass->hElement = p_stElement;
+    hNode = (FX_tdstGrassFxNode *)HMU_fn_p_vMalloc(sizeof(FX_tdstGrassFxNode), 1);
+    hNode->hGrass = hGrass;
+    hNode->hNext = NULL;
+    if (GrassFx_g_hList == NULL) {
+        GrassFx_g_hList = hNode;
+        return;
+    }
+    for (hLast = GrassFx_g_hList; hLast->hNext != NULL; hLast = hLast->hNext)
+        ;
+    hLast->hNext = hNode;
+}

@@ -426,3 +426,122 @@ ubiU8 IPO_fn_ucGetRLITableIndex(char *szName)
     }
     return IPO_C_ucNoRLITable;
 }
+
+/* ---- vague 6 ---- */
+
+#define IPO_C_xNoLightMapU 0.5f /* coordonnée U de carte de lumière d'un sommet sans couleur de table (supposé) */
+#define IPO_C_ucMemoryChannelTables 0
+
+/* Copie mémoire en ligne de CodeWarrior (tailles 1, 2, 4 et 8 copiées directement, sinon BlockMoveData) */
+static void IPO_fn_vCopyBlock(void *p_vDst, void *p_vSrc, ubiS32 lSize)
+{
+    switch (lSize) {
+    case 1:
+        *(ubiU8 *)p_vDst = *(ubiU8 *)p_vSrc;
+        break;
+    case 2:
+        *(ubiU16 *)p_vDst = *(ubiU16 *)p_vSrc;
+        break;
+    case 4:
+        R3_CopyWord(p_vDst, p_vSrc);
+        break;
+    case 8:
+        R3_CopyWord(p_vDst, p_vSrc);
+        R3_CopyWord((ubiU32 *)p_vDst + 1, (ubiU32 *)p_vSrc + 1);
+        break;
+    default:
+        R3_MemMove(p_vDst, p_vSrc, (unsigned long)lSize);
+        break;
+    }
+}
+
+/* Sommets [xFirst, xEnd) sans couleur : couleur nulle, U = 0.5 */
+static void IPO_fn_vClearVertices(ISI_tdstColor *d_stColors, MTH_tdxReal *d_xU, ubiS16 xFirst, ubiS16 xEnd)
+{
+    ubiS16 i;
+
+    for (i = xFirst; i < xEnd; i++) {
+        d_stColors[i].xR = 0;
+        d_stColors[i].xG = 0;
+        d_stColors[i].xB = 0;
+        d_stColors[i].xA = 0;
+        d_xU[i] = IPO_C_xNoLightMapU;
+    }
+}
+
+/* 0x137df0 : couleurs courantes de l'IPO = celles de sa table RLI cIndex (niveau de détail 0) ; les sommets
+ * en trop sont mis à zéro. Sans table cIndex, tout est mis à zéro. */
+void IPO_fn_vSetRadiosityFromIndex(IPO_tdstInstanciatedPhysicalObject *hIPO, ubiS8 cIndex)
+{
+    ubiS16 xNbCurrent, xNbTable;
+    ISI_tdstColor *d_stColors;
+    MTH_tdxReal *d_xU;
+
+    if (!(cIndex < IPO_g_ucNbRLITables) || cIndex < 0 || hIPO->d_hRadiosityTables == NULL)
+        return;
+    if (hIPO->d_hRadiosityTables[cIndex] != NULL) {
+        xNbCurrent = ISI_fn_xGetNbVertexRLILOD(hIPO->hRadiosity, 0);
+        xNbTable = ISI_fn_xGetNbVertexRLILOD(hIPO->d_hRadiosityTables[cIndex], 0);
+        if (xNbCurrent <= xNbTable) {
+            ISI_tdstColor *d_stSrc = ISI_fn_dGetVertexRLI(hIPO->d_hRadiosityTables[cIndex]);
+            void *d_vSrcU;
+
+            IPO_fn_vCopyBlock(ISI_fn_dGetVertexRLI(hIPO->hRadiosity), d_stSrc, xNbCurrent * 8);
+            d_vSrcU = ISI_fn_dGetVertexRLILODLightMapU(hIPO->d_hRadiosityTables[cIndex], 0);
+            IPO_fn_vCopyBlock(ISI_fn_dGetVertexRLILODLightMapU(hIPO->hRadiosity, 0), d_vSrcU, xNbCurrent * 4);
+        } else {
+            ISI_tdstColor *d_stSrc;
+            void *d_vSrcU;
+
+            d_stColors = ISI_fn_dGetVertexRLI(hIPO->hRadiosity);
+            d_xU = (MTH_tdxReal *)ISI_fn_dGetVertexRLILODLightMapU(hIPO->hRadiosity, 0);
+            d_stSrc = ISI_fn_dGetVertexRLI(hIPO->d_hRadiosityTables[cIndex]);
+            IPO_fn_vCopyBlock(ISI_fn_dGetVertexRLI(hIPO->hRadiosity), d_stSrc, xNbTable * 8);
+            d_vSrcU = ISI_fn_dGetVertexRLILODLightMapU(hIPO->d_hRadiosityTables[cIndex], 0);
+            IPO_fn_vCopyBlock(ISI_fn_dGetVertexRLILODLightMapU(hIPO->hRadiosity, 0), d_vSrcU, xNbTable * 4);
+            IPO_fn_vClearVertices(d_stColors, d_xU, xNbTable, xNbCurrent);
+        }
+    } else {
+        xNbCurrent = ISI_fn_xGetNbVertexRLILOD(hIPO->hRadiosity, 0);
+        d_xU = (MTH_tdxReal *)ISI_fn_dGetVertexRLILODLightMapU(hIPO->hRadiosity, 0);
+        d_stColors = ISI_fn_dGetVertexRLI(hIPO->hRadiosity);
+        IPO_fn_vClearVertices(d_stColors, d_xU, 0, xNbCurrent);
+    }
+}
+
+/* 0x1768c0 : range les couleurs courantes de l'IPO (niveau de détail 0) dans sa table RLI cIndex, créée si besoin
+ * (le nombre de tables du niveau suit). Seule la table 0 est acceptée (liste de tables d'une entrée allouée à la
+ * demande) : renvoie 1, et 0 sans rien faire pour une autre table, malgré le préfixe v. */
+ubiS32 IPO_fn_vSetRadiosityToArray(IPO_tdstInstanciatedPhysicalObject *hIPO, ubiS8 cIndex)
+{
+    ISI_tdstColor *d_stSrc;
+    void *d_vSrcU;
+    ubiS32 lSize;
+
+    if (cIndex != 0)
+        return 0;
+    if (hIPO->d_hRadiosityTables == NULL)
+        hIPO->d_hRadiosityTables = (void **)HMU_fn_p_vMalloc(4, IPO_C_ucMemoryChannelTables);
+    /* liste relue après l'écriture, comme l'original (lecture volatile : clang reprendrait la valeur écrite) */
+    if ((*(void **volatile *)&hIPO->d_hRadiosityTables)[cIndex] == NULL) {
+        void *hNew = ISI_fn_hCreateISI(1);
+
+        hIPO->d_hRadiosityTables[cIndex] = hNew;
+        {
+            ubiS16 xNb = ISI_fn_xGetNbVertexRLILOD(hIPO->hRadiosity, 0);
+
+            ISI_fn_hCreateISILOD(hIPO->d_hRadiosityTables[cIndex], 0, xNb);
+            xNb = ISI_fn_xGetNbVertexRLILOD(hIPO->hRadiosity, 0);
+            ISI_fn_pCreateISILODLightMapU(hIPO->d_hRadiosityTables[cIndex], 0, xNb);
+        }
+        if (IPO_g_ucNbRLITables < cIndex + 1)
+            IPO_g_ucNbRLITables = (ubiU8)(cIndex + 1);
+    }
+    lSize = ISI_fn_xGetNbVertexRLILOD(hIPO->d_hRadiosityTables[cIndex], 0) * 8;
+    d_stSrc = ISI_fn_dGetVertexRLI(hIPO->hRadiosity);
+    IPO_fn_vCopyBlock(ISI_fn_dGetVertexRLI(hIPO->d_hRadiosityTables[cIndex]), d_stSrc, lSize);
+    lSize = ISI_fn_xGetNbVertexRLILOD(hIPO->d_hRadiosityTables[cIndex], 0) * 4;
+    d_vSrcU = ISI_fn_dGetVertexRLILODLightMapU(hIPO->hRadiosity, 0);
+    IPO_fn_vCopyBlock(ISI_fn_dGetVertexRLILODLightMapU(hIPO->d_hRadiosityTables[cIndex], 0), d_vSrcU, lSize);
+    return 1;
+}

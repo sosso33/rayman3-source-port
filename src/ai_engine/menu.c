@@ -463,3 +463,164 @@ void ChangeWaitForPressAKeyToRedef(void)
     GAM_g_stEngineStructure.ulCurrentTimerCount++;
     IPT_fn_vReadInput(GAM_g_stEngineStructure.ulCurrentTimerCount);
 }
+
+/* ---- Code de fin de partie (page récapitulative) ---- */
+
+#define C_ulKeyMaxCages 60                    /* bornes des valeurs codées */
+#define C_ulKeyMaxScore 3500000
+#define C_ulKeyScoreFactor 61
+#define C_ulKeyMultiplier 0x1234567u          /* brouillage de la clé (20 bits) */
+#define C_ulKeyMask25 0x1ffffffu
+#define C_ulMixPair 0xabcdu                   /* multiplicateurs des passes de fn_vEncrypt */
+#define C_ulMixQuad 0x1b3c5d7u
+#define C_iKeyBufferSize 256                  /* tampon des valeurs sur 5 bits */
+#define C_iAppendSaveSize 288                 /* copie locale de fn_iAppendKey */
+
+/* memcpy de CodeWarrior : tailles 1, 2, 4 et 8 copiées directement, les autres par BlockMoveData */
+static void fn_vKeyCopy(void *p_vDst, const void *p_vSrc, int iSize)
+{
+    switch (iSize) {
+    case 1:
+        *(ubiU8 *)p_vDst = *(const ubiU8 *)p_vSrc;
+        break;
+    case 2:
+        *(ubiU16 *)p_vDst = *(const ubiU16 *)p_vSrc;
+        break;
+    case 4:
+        *(ubiU32 *)p_vDst = *(const ubiU32 *)p_vSrc;
+        break;
+    case 8:
+        *(unsigned long long *)p_vDst = *(const unsigned long long *)p_vSrc;
+        break;
+    default:
+        R3_MemMove(p_vDst, p_vSrc, (ubiU32)iSize);
+        break;
+    }
+}
+
+/* Écrit les ulNb valeurs de 5 bits de poids faible de *p_lBits (consommées) à partir de *p_p_ucDst */
+static void fn_vEmitQuintets(ubiU8 **p_p_ucDst, ubiS32 *p_lBits, ubiU32 ulNb)
+{
+    while (ulNb-- != 0) {
+        *(*p_p_ucDst)++ = (ubiU8)(*p_lBits & 31);
+        *p_lBits >>= 5;
+    }
+}
+
+/* 0x1cd280 — ajoute en tête du tampon (les iLength octets déjà présents sont décalés derrière) les iBits bits de
+ * p_ucKey découpés en valeurs de 5 bits ; rend la nouvelle longueur. L'octet de p_ucKey qui suit le dernier
+ * complet est toujours lu. */
+int fn_iAppendKey(ubiU8 *p_ucBuffer, int iLength, const ubiU8 *p_ucKey, int iBits)
+{
+    ubiU8 a_ucSave[C_iAppendSaveSize];
+    int iResult;
+    ubiS32 lAcc = 0;
+    ubiS32 lNbBits = 0;
+    ubiU32 ulNb;
+
+    fn_vKeyCopy(a_ucSave, p_ucBuffer, iLength);
+    iResult = iLength + (iBits + 4) / 5;
+    while (iBits > 8) {
+        lAcc |= (ubiS32)*p_ucKey << lNbBits;
+        iBits -= 8;
+        p_ucKey++;
+        lNbBits += 8;
+        ulNb = (ubiU32)lNbBits / 5;
+        if (lNbBits >= 5) {
+            fn_vEmitQuintets(&p_ucBuffer, &lAcc, ulNb);
+            lNbBits -= (ubiS32)ulNb * 5;
+        }
+    }
+    lAcc |= (ubiS32)*p_ucKey << lNbBits;
+    lNbBits = iBits + lNbBits + 4;
+    ulNb = (ubiU32)lNbBits / 5;
+    if (lNbBits >= 5)
+        fn_vEmitQuintets(&p_ucBuffer, &lAcc, ulNb);
+    fn_vKeyCopy(p_ucBuffer, a_ucSave, iLength);
+    return iResult;
+}
+
+/* 0x1ccbe0 — brouille le tampon de valeurs sur 5 bits : chiffrements « ou exclusif » alternés avec des mélanges
+ * par paires, triplets et quadruplets (produit par une constante, réparti sur les 5 bits de chaque valeur) */
+void fn_vEncrypt(ubiU8 *p_ucBuffer, int iLength)
+{
+    ubiU8 *p_ucByte;
+    int iI;
+
+    fn_vXorEncrypt(p_ucBuffer, iLength, -1);
+    for (iI = 0, p_ucByte = p_ucBuffer; iI < iLength - 1; iI += 2, p_ucByte += 2) {
+        ubiU32 ulMix = ((ubiU32)p_ucByte[1] + ((ubiU32)p_ucByte[0] << 5)) * C_ulMixPair;
+
+        p_ucByte[1] = (ubiU8)((ulMix >> 5) & 31);
+        p_ucByte[0] = (ubiU8)(ulMix & 31);
+    }
+    fn_vXorEncrypt(p_ucBuffer, iLength, 1);
+    for (iI = 0, p_ucByte = p_ucBuffer; iI < iLength - 2; iI += 3, p_ucByte += 3) {
+        ubiU32 ulMix = ((ubiU32)p_ucByte[2] << 10) + ((ubiU32)p_ucByte[0] + ((ubiU32)p_ucByte[1] << 5));
+
+        ulMix *= C_ulMixPair;
+        p_ucByte[1] = (ubiU8)((ulMix >> 10) & 31);
+        p_ucByte[0] = (ubiU8)((ulMix >> 5) & 31);
+        p_ucByte[2] = (ubiU8)(ulMix & 31);
+    }
+    fn_vXorEncrypt(p_ucBuffer, iLength, -1);
+    if (iLength - 3 > 0) {
+        ubiU32 ulNbQuads = (ubiU32)iLength >> 2;
+
+        for (p_ucByte = p_ucBuffer; ulNbQuads != 0; ulNbQuads--, p_ucByte += 4) {
+            ubiU32 ulMix = ((ubiU32)p_ucByte[3] << 15) +
+                           (((ubiU32)p_ucByte[2] << 10) + ((ubiU32)p_ucByte[0] + ((ubiU32)p_ucByte[1] << 5)));
+
+            ulMix *= C_ulMixQuad;
+            p_ucByte[1] = (ubiU8)((ulMix >> 15) & 31);
+            p_ucByte[3] = (ubiU8)((ulMix >> 10) & 31);
+            p_ucByte[0] = (ubiU8)((ulMix >> 5) & 31);
+            p_ucByte[2] = (ubiU8)(ulMix & 31);
+        }
+    }
+    fn_vXorEncrypt(p_ucBuffer, iLength, 1);
+}
+
+/* 0x1cc990 — code de fin de partie : nombre de cages (60 au plus), score (3 500 000 au plus) et clé (20 bits)
+ * codés sur 5 bits, brouillés, suivis d'une somme de contrôle, écrits avec l'alphabet du code par groupes de 3
+ * séparés d'une espace */
+void fn_vEncodeKey(ubiU8 *p_szCode, ubiU32 ulScore, ubiU32 ulNbCages, ubiU32 ulKey)
+{
+    static const char a_cAlphabet[] = "134M568Q9BC+=DFNG7H-JKPW2RSTLVXZ";
+    ubiU8 a_ucBuffer[C_iKeyBufferSize];
+    ubiU8 a4_ucKey[5];
+    ubiU32 ulScrambled, ulKey25, ulValue;
+    int iLength1, iLength2, iI;
+    ubiU32 ulSum = 0;
+    int iOut = 0;
+
+    if (ulNbCages > C_ulKeyMaxCages)
+        ulNbCages = C_ulKeyMaxCages;
+    if (ulScore > C_ulKeyMaxScore)
+        ulScore = C_ulKeyMaxScore;
+    a4_ucKey[4] = 0;
+    ulScrambled = (ulKey & 0xfffff) * C_ulKeyMultiplier;
+    ulKey25 = ulScrambled & C_ulKeyMask25;
+    ulValue = ((ulNbCages + ulScore * C_ulKeyScoreFactor) * 5 + 1) ^ ulKey25;
+    a4_ucKey[1] = (ubiU8)ulValue;
+    a4_ucKey[0] = (ubiU8)(ulValue >> 8);
+    a4_ucKey[2] = (ubiU8)(ulValue >> 16);
+    a4_ucKey[3] = (ubiU8)(ulValue >> 24);
+    iLength1 = fn_iAppendKey(a_ucBuffer, 0, a4_ucKey, 30);
+    fn_vEncrypt(a_ucBuffer, iLength1);
+    a4_ucKey[0] = (ubiU8)ulScrambled;
+    a4_ucKey[1] = (ubiU8)(ulKey25 >> 8);
+    a4_ucKey[2] = (ubiU8)(ulKey25 >> 16);
+    a4_ucKey[3] = (ubiU8)(ulKey25 >> 24);
+    iLength2 = fn_iAppendKey(a_ucBuffer, iLength1, a4_ucKey, 25);
+    fn_vEncrypt(a_ucBuffer, iLength2);
+    for (iI = 0; iI < iLength2; iI++)
+        ulSum += a_ucBuffer[iI];
+    a_ucBuffer[iLength2] = (ubiU8)(ulSum & 31);
+    for (iI = 0; iI < iLength2 + 1; iI++) {
+        if ((iOut & 3) == 3)
+            p_szCode[iOut++] = ' ';
+        p_szCode[iOut++] = (ubiU8)a_cAlphabet[a_ucBuffer[iI]];
+    }
+    p_szCode[iOut] = 0;
+}

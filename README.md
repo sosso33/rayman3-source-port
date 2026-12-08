@@ -449,3 +449,20 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   que dans des tailles déjà nulles : sans effet, reproduit, « sic ») et `fn_vInitObjectsWhenPlayerChangeSector`
   (réinitialise les secteurs qui ne sont PAS dans la liste d'activité du nouveau secteur). Banc : un import non résolu dans un instantané ne fait plus planter le
   rejeu ; une fonction au préfixe « x » déclarée `void` en C n'a plus son f1 comparé.
+- 2026-12-08, vague 6 (cinq lots : `cameras` — initialisations des caméras shooter et leurs procédures, visibilité,
+  vitesses, obstacle de caméra ; `moteur` — graphes de waypoints, COL statique, GEO, IPO, MTH, SECT/SCT, MOR ; `ia` —
+  `fn_p_st3DProc`, crédits, sauvegarde, textes, visée SPO ; `jeu` — interpolation des animations, allocation statique,
+  persos « always », animations du menu 2D, boucle principale ; `affsys` — périphériques INO, FIL, dessin 2D et
+  brouillard GLI, TFMT, SHW, SAV2, GLD) : ~140 groupes. Avant : structure `CAM_Shooter` déplacée dans
+  `src/ai_interp/cam_shooter.h`. Suite : **2 669 fonctions d'origine identiques, 2 en échec, 448 non vérifiées**
+  (échecs : `MEC_fn_vDynamicComputeAbsoluteMatrix`, ouvert ; `GLI_xAdjustCameraToViewport2`, r3 non défini laissé
+  par un `sqrt` de la bibliothèque, transmis par ses appelants : indécidable). Rejeu de toutes les captures : un écart
+  nouveau sur état réel, **`COL_fn_vAddInStaticCollisionTable`** (vague 6, vu via `CAM_lHaveITakeSThgIntoTheMug` dans
+  `snap`) : quatre obstacles insérés des deux côtés, mais l'original décale la table pour trois d'entre eux et la
+  version recompilée les ajoute à la fin ; constantes, décalages et adresses vérifiés identiques ; l'interprétation du
+  décalage réduit de un (« sic ») est à revoir : ouvert. Bugs de l'original de la vague ajoutés à
+  `docs/bugs_originaux.md` (24 entrées). Restes : modes des caméras shooter (`fn_MarioMode`, `fn_BackMode`,
+  `fn_StrafeLockMode`), gros MEC (obstacles sol/escalade, mécanique de base), joystick Mario, `fn_vEngine` (vue
+  `CINE_tdstCineList_` à trancher), dessin GLI (sélection des textures, tampons DX8, ombres, sprites du monde), WAT,
+  AGO, textes, menu 2D (dessin des pages), démos. À cibler en capture : tout le dessin GLI et les fonctions de la vague
+  (aucune n'a encore d'instantané).

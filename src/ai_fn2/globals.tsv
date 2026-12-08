@@ -40,3 +40,4 @@ SECT_g_xForcedFogNear	0x19b1e0	4	MTH_tdxReal : brouillard imposé, proche (2e ar
 AI_g_bFogSaved	0x19b1e5	1	ubiU8 : paramètres du brouillard imposé sauvés (procédures de l'IA 48, 49)
 AI_g_stSavedFog	0x19b1e8	36	AI_tdstSavedFog : paramètres du brouillard imposé sauvés (procédure de l'IA 49)
 AI_g_cSavedFogForced	0x4454	1	ubiS8 : SECT_g_cFogForced sauvé avec le brouillard (zone du TOC)
+AI_g_stJFFTXTMessages	0x16f688	872	AI_tdstJFFTXTMessages : messages de texte de l'IA (procédures JFFTXT 657 à 660, 665 à 667 ; rôles supposés)

@@ -663,3 +663,487 @@ tdstNodeInterpret *fn_p_GetViewFinderDistance(HIE_tdstSuperObject *hSO, tdstNode
     p_stParam->eType = AI_C_eGetSetTypeReal;
     return p_stNode;
 }
+
+/* =====================================================================================================
+ * Vague 6 : initialisation des modes, aides géométriques des modes
+ * ===================================================================================================== */
+
+void fn_GetPersoNegativeSighting(MTH3D_tdstVector *p_stSighting, HIE_tdstSuperObject *hSO);
+void fn_CollisionRayCast(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stOrigin, MTH3D_tdstVector *p_stDirection,
+                         ubiU32 ulFlags);
+extern MTH3D_tdstVector AI_g_stCollideRayNormal;
+extern MTH_tdxReal CSH_g_xWallDistanceFactor;
+
+/* Paramètres réels des caméras (procédures de l'IA 572 + rang du champ, de xDistMin à xFocal) */
+#define CAM_C_eProcAngleAlpha 576
+#define CAM_C_eProcAngleTheta 578
+#define CAM_C_eProcLinearSpeed 580
+#define CAM_C_eProcLinearIncreaseSpeed 581
+#define CAM_C_eProcLinearDecreaseSpeed 582
+#define CAM_C_eProcAngularSpeed 583
+#define CAM_C_eProcAngularIncreaseSpeed 584
+#define CAM_C_eProcAngularDecreaseSpeed 585
+#define CAM_C_eProcTargetSpeed 586
+
+/* Réglages des modes (table de constantes code+0x296a08 et doubles de code+0x296b10) */
+#define CSH_C_xShiftPosZ 2.5f                   /* décalage vertical de la position (dos, visée) */
+#define CSH_C_xBackAngularSpeed 35.7f
+#define CSH_C_xBackLinearSpeed 56.0f
+#define CSH_C_xMarioAngularIncDecSpeed 0.5f
+#define CSH_C_xMarioLinearIncreaseSpeed 5.0f
+#define CSH_C_xMarioLinearSpeed 24.0f
+#define CSH_C_xMarioShiftPosZ2Players 4.5f
+#define CSH_C_xMarioShiftPosZ 3.0f
+#define CSH_C_dGCubeSpeed 60.0                  /* vitesses de la version GameCube */
+#define CSH_C_dStrafeAngularSpeed 5.7
+#define CSH_C_dStrafeLinearSpeed2Players 26.0
+#define CSH_C_dStrafeLinearSpeed 36.0
+#define CSH_C_xWallMargin 0.6f                  /* marge ajoutée à xSpeed (distance) contre les murs */
+#define CSH_C_xQuarterPiWall 0.7853981852531433f
+#define CSH_C_x3QuarterPiWall 2.356194496154785f
+#define CSH_C_xUnknown0acX (-0.5f)
+#define CSH_C_xUnknown0acZ 1.4f
+#define CSH_C_xFrustum1Player 4.0f              /* xUnknown2a4 (rôle inconnu) à un joueur */
+#define CSH_C_xFrustumNPlayers 6.0f
+#define CSH_C_xAspectRatio 1.3333333730697632f  /* 4/3 */
+
+/* Drapeaux de la caméra shooter en cours (CAM_fn_vSetResetInternalFlag sur ses trois jeux de paramètres) */
+static void fn_vSetDNMFlag(ubiS32 lSet, ubiU16 uwFlag)
+{
+    tdstCineinfo *p_stCI = CSH_g_p_stCurrentCineInfo;
+
+    CAM_fn_vSetResetInternalFlag(p_stCI, &p_stCI->hCurrent->uwDNMFlags, &p_stCI->hVisibility->uwDNMFlags,
+                                 &p_stCI->hWork->uwDNMFlags, 0, lSet, uwFlag);
+}
+
+static void fn_vSetIAFlag(ubiS32 lSet, ubiU16 uwFlag)
+{
+    tdstCineinfo *p_stCI = CSH_g_p_stCurrentCineInfo;
+
+    CAM_fn_vSetResetInternalFlag(p_stCI, &p_stCI->hCurrent->uwIAFlags, &p_stCI->hVisibility->uwIAFlags,
+                                 &p_stCI->hWork->uwIAFlags, 0, lSet, uwFlag);
+}
+
+/* Paramètre réel de la caméra en cours (mode 0, valeur absolue) */
+static void fn_vSetRealParam(ubiU32 eProcedure, MTH_tdxReal xValue)
+{
+    fn_ChangeCameraRealParameter(CSH_g_p_stCurrentCineInfo, eProcedure, 0, 1, xValue);
+}
+
+/* Décalage de position de la caméra en cours */
+static void fn_vSetShiftPos(MTH3D_tdstVector *p_stShift)
+{
+    fn_ChangeCameraVectorParameter(CSH_g_p_stCurrentCineInfo, CAM_C_eProcChangeShiftPos, 0, 1, p_stShift);
+}
+
+/* Translation de la matrice globale d'un super-objet */
+static MTH3D_tdstVector *fn_p_stPositionOf(HIE_tdstSuperObject *hSO)
+{
+    return (MTH3D_tdstVector *)&((MAT_tdstTransformation *)hSO->hGlobalMatrix)->stTransformMatrix.stCol_3;
+}
+
+/* Norme comme l'écrit l'original : z² + (x² + y²), racine en double */
+static MTH_tdxReal fn_xNorm(MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xZ)
+{
+    return (MTH_tdxReal)sqrt(xZ * xZ + (xX * xX + xY * xY));
+}
+
+/* Inverse de la racine carrée en ligne : estimation (frsqrte) puis deux itérations de Newton. L'estimation du
+ * 7447A n'est pas reproduite : le banc (Unicorn) rend 1 / sqrt exact (voir ai_fn2). */
+static MTH_tdxReal fn_xInvSqrt(MTH_tdxReal xSq)
+{
+    MTH_tdxReal xEst = (MTH_tdxReal)(1.0 / sqrt((double)xSq));
+    MTH_tdxReal xT, xHalfEst;
+
+    xT = xSq * xEst;
+    xHalfEst = 0.5f * xEst;
+    xT = -R3_FMS(xEst, xT, 1.0f);
+    xEst = R3_FMA(xHalfEst, xT, xEst);
+    xT = xSq * xEst;
+    xHalfEst = 0.5f * xEst;
+    xT = -R3_FMS(xEst, xT, 1.0f);
+    return R3_FMA(xHalfEst, xT, xEst);
+}
+
+/* Normalisation en ligne (MTH3D_M_vNormalizeVector) : carré de la norme 0 ou 1 gardé tel quel comme facteur */
+static void fn_vNormalize(MTH3D_tdstVector *p_stV)
+{
+    MTH_tdxReal xSq = p_stV->xZ * p_stV->xZ + (p_stV->xX * p_stV->xX + p_stV->xY * p_stV->xY);
+    MTH_tdxReal xScale = xSq;
+
+    if (xSq != 0.0f && xSq != 1.0f)
+        xScale = fn_xInvSqrt(xSq);
+    p_stV->xY = xScale * p_stV->xY;
+    p_stV->xX = p_stV->xX * xScale;
+    p_stV->xZ = xScale * p_stV->xZ;
+}
+
+/* Le réel est-il ±0 (test des bits) ? */
+#define CSH_M_bIsZero(x) fn_bIsZeroBits(x)
+
+/* Réglages communs des modes « de dos » et « visée latérale » : drapeaux de la caméra et vitesse angulaire */
+static void fn_vInitBackFlags(MTH_tdxReal xAngularSpeed)
+{
+    fn_vSetIAFlag(1, CAM_C_uwIAFlag_NoDynSpeed);
+    fn_vSetDNMFlag(0, CAM_C_uwDNMFlag_04);
+    fn_vSetRealParam(CAM_C_eProcAngularSpeed, xAngularSpeed);
+    fn_vSetDNMFlag(0, CAM_C_uwDNMFlag_01);
+    fn_vSetDNMFlag(1, CAM_C_uwDNMFlag_10);
+    fn_vSetDNMFlag(0, CAM_C_uwDNMFlag_08);
+    fn_vSetDNMFlag(1, CAM_C_uwDNMFlag_02);
+    fn_vSetDNMFlag(1, CAM_C_uwDNMFlag_20);
+    fn_vSetDNMFlag(1, CAM_C_uwDNMFlag_TargetSector);
+    fn_vSetIAFlag(1, CAM_C_uwIAFlag_NoVisibility);
+}
+
+/* 0x833c0 — passe la caméra en mode « de dos » */
+void fn_InitBackMode(CAM_Shooter *p_stShooter)
+{
+    MTH3D_tdstVector stShift;
+
+    fn_ResetAllFlags(p_stShooter);
+    stShift.xX = 0.0f;
+    stShift.xY = 0.0f;
+    stShift.xZ = CSH_C_xShiftPosZ;
+    fn_vInitBackFlags(CSH_C_xBackAngularSpeed);
+    fn_vSetShiftPos(&stShift);
+    fn_vSetRealParam(CAM_C_eProcAngleAlpha, 0.0f);
+    fn_vSetRealParam(CAM_C_eProcLinearSpeed, CSH_C_xBackLinearSpeed);
+    fn_SetDefaultValues(p_stShooter);
+    p_stShooter->xUnknown1c8 = p_stShooter->xDistance;
+    p_stShooter->xAngle = p_stShooter->xDistance;
+    p_stShooter->xUnknown1d0 = 0.0f;
+    fn_vSetRealParam(CAM_C_eProcAngleTheta, p_stShooter->xDistance);
+    p_stShooter->lViewFinderVMT = *(ubiS32 *)&CSH_M_xParam(10);
+}
+
+/* Décalage de position du mode Mario (plus haut à deux joueurs) */
+static void fn_vMarioShift(MTH3D_tdstVector *p_stShift)
+{
+    p_stShift->xX = 0.0f;
+    p_stShift->xY = 0.0f;
+    p_stShift->xZ = (ubiU8)GAM_MultiVP_fn_ucGetNumberOfPlayers() == 2 ? CSH_C_xMarioShiftPosZ2Players
+                                                                       : CSH_C_xMarioShiftPosZ;
+}
+
+/* 0x836d0 — passe la caméra en mode « Mario » */
+void fn_InitMarioMode(CAM_Shooter *p_stShooter)
+{
+    MTH3D_tdstVector stShift;
+
+    fn_ResetAllFlags(p_stShooter);
+    fn_vSetIAFlag(0, CAM_C_uwIAFlag_NoDynSpeed);
+    fn_vSetDNMFlag(0, CAM_C_uwDNMFlag_04);
+    fn_vSetDNMFlag(0, CAM_C_uwDNMFlag_01);
+    fn_vSetDNMFlag(0, CAM_C_uwDNMFlag_10);
+    fn_vSetDNMFlag(0, CAM_C_uwDNMFlag_08);
+    fn_vSetDNMFlag(0, CAM_C_uwDNMFlag_02);
+    fn_vSetDNMFlag(0, CAM_C_uwDNMFlag_20);
+    fn_vSetRealParam(CAM_C_eProcAngularIncreaseSpeed, CSH_C_xMarioAngularIncDecSpeed);
+    fn_vSetRealParam(CAM_C_eProcAngularDecreaseSpeed, CSH_C_xMarioAngularIncDecSpeed);
+    fn_vSetRealParam(CAM_C_eProcLinearIncreaseSpeed, CSH_C_xMarioLinearIncreaseSpeed);
+    fn_vSetRealParam(CAM_C_eProcLinearDecreaseSpeed, 0.0f);
+    fn_vSetRealParam(CAM_C_eProcLinearSpeed, CSH_C_xMarioLinearSpeed);
+    fn_vSetRealParam(CAM_C_eProcTargetSpeed, CSH_C_xMarioLinearSpeed);
+    fn_vSetDNMFlag(1, CAM_C_uwDNMFlag_TargetSector);
+    fn_vSetIAFlag(1, CAM_C_uwIAFlag_NoVisibility);
+    fn_vSetRealParam(CAM_C_eProcAngleAlpha, 0.0f);
+    fn_vMarioShift(&stShift);
+    fn_vSetShiftPos(&stShift);
+    fn_SetDefaultValues_mario(p_stShooter);
+    p_stShooter->xUnknown1c8 = p_stShooter->xDistance;
+    p_stShooter->xAngle = p_stShooter->xDistance;
+    fn_vSetRealParam(CAM_C_eProcAngleTheta, p_stShooter->xDistance);
+    p_stShooter->a_ulFlags228[CSH_C_lFlag11] = (ubiS32)*(ubiS8 *)p_stShooter->a_a_pDsgVar[3][4];
+}
+
+/* Direction initiale du mode « visée latérale » : horizontale, du perso visé (variable de conception [2][0], si
+ * la variable [3][1] le demande et qu'il est valide) vers la cible ; sinon arrière de hTarget */
+static void fn_vInitStrafeDirection(CAM_Shooter *p_stShooter)
+{
+    MTH_tdxReal xDX, xDY, xInvNorm;
+    MTH3D_tdstVector *p_stAimed;
+
+    if (*(ubiS8 *)p_stShooter->a_a_pDsgVar[3][1] != 0) {
+        p_stShooter->hAimedPerso = *(HIE_tdstSuperObject **)p_stShooter->a_a_pDsgVar[2][0];
+        if (fn_bIsValidObject(p_stShooter->hAimedPerso) != 0) {
+            p_stAimed = fn_p_stPositionOf(p_stShooter->hAimedPerso);
+            xDX = p_stShooter->p_stTargetPosition->xX - p_stAimed->xX;
+            xDY = p_stShooter->p_stTargetPosition->xY - p_stAimed->xY;
+            if (!(CSH_M_bIsZero(xDX) && CSH_M_bIsZero(xDY) && CSH_M_bIsZero(0.0f))) {
+                xInvNorm = 1.0f / (MTH_tdxReal)sqrt(0.0f + (xDX * xDX + xDY * xDY));
+                p_stShooter->stDirection.xX = xInvNorm * xDX;
+                p_stShooter->stDirection.xY = xInvNorm * xDY;
+                p_stShooter->stDirection.xZ = xInvNorm * 0.0f;
+                return;
+            }
+        }
+    }
+    fn_GetPersoNegativeSighting(&p_stShooter->stDirection, p_stShooter->hTarget);
+}
+
+/* 0x82f80 — passe la caméra en mode « visée latérale bloquée » */
+void fn_InitStrafeLockMode(CAM_Shooter *p_stShooter)
+{
+    MTH3D_tdstVector stShift;
+    ubiS32 bGCube;
+
+    stShift.xX = 0.0f;
+    stShift.xY = 0.0f;
+    stShift.xZ = CSH_C_xShiftPosZ;
+    fn_vInitBackFlags((MTH_tdxReal)(CSH_g_lGCubeVersion != 0 ? CSH_C_dGCubeSpeed : CSH_C_dStrafeAngularSpeed));
+    fn_vSetShiftPos(&stShift);
+    fn_vSetRealParam(CAM_C_eProcAngleAlpha, 0.0f);
+    if ((ubiU8)GAM_MultiVP_fn_ucGetNumberOfPlayers() == 2) {
+        bGCube = CSH_g_lGCubeVersion;
+        fn_vSetRealParam(CAM_C_eProcLinearSpeed,
+                         (MTH_tdxReal)(bGCube != 0 ? CSH_C_dGCubeSpeed : CSH_C_dStrafeLinearSpeed2Players));
+    } else {
+        bGCube = CSH_g_lGCubeVersion;
+        fn_vSetRealParam(CAM_C_eProcLinearSpeed,
+                         (MTH_tdxReal)(bGCube != 0 ? CSH_C_dGCubeSpeed : CSH_C_dStrafeLinearSpeed));
+    }
+    fn_SetDefaultValues(p_stShooter);
+    p_stShooter->xUnknown1c8 = p_stShooter->xDistance;
+    p_stShooter->xAngle = p_stShooter->xDistance;
+    fn_vInitStrafeDirection(p_stShooter);
+    p_stShooter->xUnknown260 = p_stShooter->xSpeed2;
+    p_stShooter->a_ulFlags228[CSH_C_lFlag9] = 1;
+}
+
+/* 0x89d80 — procédure : mode « Mario » pour la caméra du perso (l'original en recopie le code en ligne) */
+tdstNodeInterpret *fn_p_InitMarioMode(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    CAM_Shooter *p_stShooter = fn_p_stSelectShooter(hSO);
+
+    fn_InitMarioMode(p_stShooter);
+    p_stShooter->ucMode = CSH_C_ucModeMario;
+    return p_stNode;
+}
+
+/* 0x8a260 — procédure : mode « de dos » (code de fn_InitBackMode recopié en ligne) */
+tdstNodeInterpret *fn_p_InitBackMode(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    CAM_Shooter *p_stShooter = fn_p_stSelectShooter(hSO);
+
+    fn_InitBackMode(p_stShooter);
+    p_stShooter->ucMode = CSH_C_ucModeBack;
+    return p_stNode;
+}
+
+/* 0x897a0 — procédure : mode « visée latérale bloquée » (code de fn_InitStrafeLockMode recopié en ligne ; les
+ * tests de nullité et carrés y passent par MTH_M_bEqualZeroOpt / MTH_M_xSqrOpt, même résultat) */
+tdstNodeInterpret *fn_p_InitStrafeLockMode(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    CAM_Shooter *p_stShooter = fn_p_stSelectShooter(hSO);
+
+    fn_InitStrafeLockMode(p_stShooter);
+    p_stShooter->ucMode = CSH_C_ucModeStrafeLock;
+    return p_stNode;
+}
+
+/* 0x8a5a0 — procédure : initialise la caméra shooter du perso de l'ultra-opérateur (la caméra) ; arguments :
+ * perso suivi, second perso, trois entiers */
+tdstNodeInterpret *fn_p_InitCamShooter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    HIE_tdstSuperObject *hCamera = NULL;   /* pile à zéro du banc si l'ultra-opérateur ne l'écrit pas */
+    tdstGetSetParam stParam;
+    CAM_Shooter *p_stShooter;
+    tdstCineinfo *p_stCI;
+    tdstDynam *p_stDynam;
+    DNM_stDynamics *p_stDynamics;
+
+    fn_vGetUltraOperatorPerso((ubiU8)fn_ucGetProcedureUltraOperator(p_stNode[-1].lParam), hSO, &hCamera);
+    p_stShooter = fn_p_stSelectShooter(hCamera);
+    p_stShooter->hCamera = hCamera;
+    p_stShooter->p_stCineInfo = CSH_g_p_stCurrentCineInfo;
+    p_stShooter->p_stCameraRealPosition = fn_p_stPositionOf(hCamera);
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    p_stShooter->hTarget = fn_hPersoOfParam(&stParam);
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    p_stShooter->hSecondTarget = fn_hPersoOfParam(&stParam);
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    p_stShooter->lUnknown278 = stParam.uParam.lValue;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    p_stShooter->lUnknown220 = stParam.uParam.lValue;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    p_stShooter->lUnknown25c = stParam.uParam.lValue;
+    p_stShooter->p_stTargetPosition = fn_p_stPositionOf(p_stShooter->hTarget);
+
+    /* vitesse du perso suivi. sic : sans dynamique, l'original écrit trois zéros à travers l'ancien pointeur
+     * p_stTargetSpeed (vitesse de l'ancien perso suivi, ou adresse quelconque) au lieu de le faire pointer sur
+     * un vecteur nul */
+    p_stDynam = M_hEngineObject(p_stShooter->hTarget)->h_Dynam;
+    p_stDynamics = p_stDynam != NULL ? fn_p_stDynamGetDynamics(p_stDynam) : NULL;
+    if (p_stDynamics != NULL) {
+        p_stShooter->p_stTargetSpeed = &p_stDynamics->m_stPreviousSpeed;
+    } else {
+        p_stShooter->p_stTargetSpeed->xX = 0.0f;
+        p_stShooter->p_stTargetSpeed->xY = 0.0f;
+        p_stShooter->p_stTargetSpeed->xZ = 0.0f;
+    }
+
+    p_stShooter->stUnknown0ac.xX = CSH_C_xUnknown0acX;
+    p_stShooter->stUnknown0ac.xY = 0.0f;
+    p_stShooter->stUnknown0ac.xZ = CSH_C_xUnknown0acZ;
+    p_stShooter->lUnknown290 = 0;
+    p_stShooter->lUnknown298 = 0;
+    p_stShooter->xUnknown1d8 = 0.0f;
+    p_stShooter->wNbMainActors = 0;
+    p_stShooter->xUnknown170 = 0.0f;
+    p_stShooter->xUnknown16c = 0.0f;
+    p_stShooter->xUnknown180 = 0.0f;
+    p_stCI = CSH_g_p_stCurrentCineInfo;     /* relu : les évaluations ont pu changer de caméra */
+    p_stShooter->p_stViewport =
+        &GAM_g_stEngineStructure.a_stViewportAttributes[p_stCI->hCurrent->eTypeOfViewport];
+    if ((ubiU8)GAM_MultiVP_fn_ucGetNumberOfPlayers() == 1) {
+        p_stShooter->xUnknown2a4 = CSH_C_xFrustum1Player;
+        p_stShooter->xUnknown2a8 = CSH_C_xAspectRatio * CSH_C_xFrustum1Player;
+        p_stShooter->lUnknown27c = 0;
+    } else {
+        p_stShooter->xUnknown2a4 = CSH_C_xFrustumNPlayers;
+        p_stShooter->xUnknown2a8 = CSH_C_xAspectRatio * CSH_C_xFrustumNPlayers;
+        p_stShooter->lUnknown27c = CSH_g_p_stCurrentCineInfo->hCurrent->eTypeOfViewport + 1;
+    }
+    fn_InitCSH_Common();
+    fn_ResetAllFlags(p_stShooter);
+    return p_stNode;
+}
+
+/* 0x85e20 — direction du rayon de visibilité : p_stSrc allongé de xSpeed + marge (si p_stSrc est nul :
+ * arrière de la caméra à cette longueur). p_stUnused n'est pas lu. */
+void fn_CreateRaycastDirection(CAM_Shooter *p_stShooter, MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc,
+                               MTH3D_tdstVector *p_stUnused)
+{
+    MTH3D_tdstVector stBack;
+    MTH_tdxReal xNorm, xScale;
+
+    (void)p_stUnused;
+    R3_CopyWord(&p_stDst->xX, &p_stSrc->xX);
+    R3_CopyWord(&p_stDst->xY, &p_stSrc->xY);
+    R3_CopyWord(&p_stDst->xZ, &p_stSrc->xZ);
+    xNorm = fn_xNorm(p_stDst->xX, p_stDst->xY, p_stDst->xZ);
+    if (xNorm != 0.0f) {
+        xScale = CSH_C_xWallMargin + p_stShooter->xSpeed / xNorm;
+        p_stDst->xX = xScale * p_stDst->xX;
+        p_stDst->xY = xScale * p_stDst->xY;
+        p_stDst->xZ = xScale * p_stDst->xZ;
+    } else {
+        fn_GetPersoNegativeSighting(&stBack, p_stShooter->hCamera);
+        p_stDst->xX = (CSH_C_xWallMargin + p_stShooter->xSpeed) * stBack.xX;
+        p_stDst->xY = (CSH_C_xWallMargin + p_stShooter->xSpeed) * stBack.xY;
+        p_stDst->xZ = (CSH_C_xWallMargin + p_stShooter->xSpeed) * stBack.xZ;
+    }
+}
+
+/* 0x85fb0 — rapproche la caméra d'un mur : si le dernier obstacle n'est pas un mur vertical, distance xDistance
+ * imposée ; sinon angle de levée d'après la distance au mur, rayon lancé de stRayOrigin et distance
+ * (xSpeed2) ramenée au point touché. p_stUnused n'est pas lu. */
+void fn_PutCameraAgainstWall(CAM_Shooter *p_stShooter, MTH3D_tdstVector *p_stUnused, MTH_tdxReal xDistance)
+{
+    MTH3D_tdstVector stRay, stAxis;
+    MTH_tdxReal xVertical, xRange, xRatio, xFactor, xWallAngle, xX0, xY0, xZ0, xNorm, xHit;
+
+    (void)p_stUnused;
+    xVertical = fn_xAbsBits(fn_xAngleVectorVertical(&p_stShooter->stLastObstacleNormal, &CSH_g_stUpAxis));
+    if (xVertical < CSH_C_xQuarterPiWall || xVertical > CSH_C_x3QuarterPiWall) {
+        p_stShooter->xSpeed2 = xDistance;
+        p_stShooter->xWallAngle = p_stShooter->xAngle;
+        return;
+    }
+    xRange = CSH_C_xWallMargin + p_stShooter->xSpeed;
+    xRatio = (xRange - xDistance) / xRange;
+    if (xRatio < 0.0f)
+        xFactor = 0.0f;
+    else
+        xFactor = xRatio * CSH_g_xWallDistanceFactor;
+    xWallAngle = R3_FMA(1.0f - p_stShooter->xDistance, xFactor, p_stShooter->xDistance);
+    if (xWallAngle > 1.0f)
+        xWallAngle = 1.0f;
+    p_stShooter->xWallAngle = xWallAngle;
+
+    /* direction horizontale du rayon : stUnknown190 sans sa composante verticale (arrière de hTarget si nulle),
+     * ramenée à la longueur xRange coordonnée par coordonnée */
+    R3_CopyWord(&stRay.xX, &p_stShooter->stUnknown190.xX);
+    R3_CopyWord(&stRay.xY, &p_stShooter->stUnknown190.xY);
+    stRay.xZ = 0.0f;
+    if (CSH_M_bIsZero(stRay.xX) && CSH_M_bIsZero(stRay.xY) && CSH_M_bIsZero(stRay.xZ))
+        fn_GetPersoNegativeSighting(&stRay, p_stShooter->hTarget);
+    xX0 = stRay.xX;
+    xY0 = stRay.xY;
+    xZ0 = stRay.xZ;
+    stRay.xX = xX0 * (xRange / fn_xNorm(xX0, xY0, xZ0));
+    stRay.xY = xY0 * (xRange / fn_xNorm(stRay.xX, stRay.xY, stRay.xZ));
+    stRay.xZ = xZ0 * (xRange / fn_xNorm(stRay.xX, stRay.xY, stRay.xZ));
+
+    /* levée de xWallAngle autour de l'horizontale de la direction de la caméra */
+    R3_CopyWord(&stAxis.xX, &p_stShooter->stDirection.xX);
+    R3_CopyWord(&stAxis.xY, &p_stShooter->stDirection.xY);
+    R3_CopyWord(&stAxis.xZ, &p_stShooter->stDirection.xZ);
+    fn_RotateVectorByAngle(&stAxis, CSH_C_xMinusHalfPi, &CSH_g_stUpAxis);
+    fn_RotateVectorByAngle(&stRay, xWallAngle, &stAxis);
+    fn_CollisionRayCast(p_stShooter->hCamera, &p_stShooter->stRayOrigin, &stRay, 0);
+
+    if (CSH_M_bIsZero(AI_g_stCollideRayNormal.xX) && CSH_M_bIsZero(AI_g_stCollideRayNormal.xY)
+        && CSH_M_bIsZero(AI_g_stCollideRayNormal.xZ)) {
+        p_stShooter->xSpeed2 = p_stShooter->xSpeed;
+        return;
+    }
+    /* (la globale est lue ici comme le point touché) */
+    xNorm = fn_xNorm(AI_g_stCollideRayNormal.xX - p_stShooter->stRayOrigin.xX,
+                     AI_g_stCollideRayNormal.xY - p_stShooter->stRayOrigin.xY,
+                     AI_g_stCollideRayNormal.xZ - p_stShooter->stRayOrigin.xZ);
+    xHit = xNorm - CSH_C_xWallMargin;
+    p_stShooter->xSpeed2 = xHit;
+    if (xHit < p_stShooter->xSpeed) {
+        p_stShooter->a_ulFlags228[CSH_C_lFlagAgainstWall] = 1;
+        if (p_stShooter->xSpeed2 < 1.0f)
+            p_stShooter->xSpeed2 = 1.0f;
+    } else {
+        p_stShooter->xSpeed2 = p_stShooter->xSpeed;
+    }
+}
+
+/* 0x864b0 — position théorique de la caméra d'après sa position réelle : cible + décalage de position, puis
+ * vers la caméra (horizontalement) à la distance xSpeed2, levée de l'angle xWallAngle (contre un mur) ou
+ * xAngle ; sur la cible même, position réelle recopiée */
+void fn_GetTheoreticalPosition_UsingRealPosition(MTH3D_tdstVector *p_stPosition, CAM_Shooter *p_stShooter,
+                                                 ubiU32 ulWork)
+{
+    MTH3D_tdstVector *p_stTarget = p_stShooter->p_stTargetPosition;
+    MTH_tdxReal xTargetX = p_stTarget->xX, xTargetY = p_stTarget->xY, xTargetZ = p_stTarget->xZ;
+    tdstInternalStructurCineinfo *p_stParams =
+        ulWork != 0 ? CSH_g_p_stCurrentCineInfo->hWork : CSH_g_p_stCurrentCineInfo->hCurrent;
+    MTH_tdxReal xBaseX = xTargetX + p_stParams->stShiftPos.xX;
+    MTH_tdxReal xBaseY = xTargetY + p_stParams->stShiftPos.xY;
+    MTH_tdxReal xBaseZ = xTargetZ + p_stParams->stShiftPos.xZ;
+    MTH3D_tdstVector *p_stReal = p_stShooter->p_stCameraRealPosition;
+    MTH3D_tdstVector stOffset, stAxis;
+    MTH_tdxReal xNorm, xScale;
+
+    stOffset.xX = p_stReal->xX - xBaseX;
+    stOffset.xY = p_stReal->xY - xBaseY;
+    stOffset.xZ = 0.0f;
+    xNorm = fn_xNorm(stOffset.xX, stOffset.xY, stOffset.xZ);
+    if (xNorm == 0.0f) {
+        R3_CopyWord(&p_stPosition->xX, &p_stShooter->p_stCameraRealPosition->xX);
+        R3_CopyWord(&p_stPosition->xY, &p_stShooter->p_stCameraRealPosition->xY);
+        R3_CopyWord(&p_stPosition->xZ, &p_stShooter->p_stCameraRealPosition->xZ);
+        return;
+    }
+    xScale = p_stShooter->xSpeed2 / xNorm;
+    stOffset.xX = stOffset.xX * xScale;
+    stOffset.xY = stOffset.xY * xScale;
+    stOffset.xZ = stOffset.xZ * xScale;
+    fn_GetPersoNegativeSighting(&stAxis, p_stShooter->hCamera);
+    stAxis.xZ = 0.0f;
+    fn_RotateVectorByAngle(&stAxis, CSH_C_xMinusHalfPi, &CSH_g_stUpAxis);
+    fn_vNormalize(&stAxis);
+    fn_RotateVectorByAngle(&stOffset,
+                           p_stShooter->a_ulFlags228[CSH_C_lFlagAgainstWall] != 0 ? p_stShooter->xWallAngle
+                                                                                   : p_stShooter->xAngle,
+                           &stAxis);
+    p_stPosition->xX = xBaseX + stOffset.xX;
+    p_stPosition->xY = xBaseY + stOffset.xY;
+    p_stPosition->xZ = xBaseZ + stOffset.xZ;
+}

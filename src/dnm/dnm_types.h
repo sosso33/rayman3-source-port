@@ -106,7 +106,9 @@ typedef struct DNM_stMecObstacle {
     MTH3D_tdstVector m_stZoneMove;              /* +0x3c déplacement de la zone de collision (supposé) */
     MTH3D_tdstVector m_stZoneCenter;            /* +0x48 centre de la zone de collision au départ (supposé) */
     MTH_tdxReal m_xZoneRadius;                  /* +0x54 rayon de la zone de collision (nom supposé) */
-    ubiU8 aOtherFields2[0x10];                  /* +0x58 non utilisés ici */
+    MTH_tdxReal xValue58;                       /* +0x58 rôle inconnu (COL_g_xObstacleInitValue58) */
+    MTH_tdxReal xValue5c;                       /* +0x5c rôle inconnu (COL_g_xObstacleInitValue5c) */
+    ubiU8 aUnknown60[8];                        /* +0x60 */
 } DNM_stMecObstacle;
 R3_CHECK_OFFSET(DNM_stMecObstacle, m_hCollidedMaterial, 0x20);
 R3_CHECK_OFFSET(DNM_stMecObstacle, m_ulFlags, 0x28);

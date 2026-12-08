@@ -19,20 +19,26 @@
 
 #define INO_C_lNbAxes 3
 
-/* Caractéristiques d'un axe */
+/* Caractéristiques d'un axe (lues par IDirectInputDevice8::GetProperty(DIPROP_RANGE) : centre et demi-amplitude) */
 typedef struct INO_tdstJoyAxis {
-    ubiS32 lRange;                    /* +0x00 amplitude (diviseur de la position normalisée) */
-    ubiS32 lDeadZone;                 /* +0x04 seuil de détection d'une direction */
-    ubiS32 lReserved;                 /* +0x08 non utilisé ici */
+    ubiS32 lCenter;                   /* +0x00 milieu de l'intervalle (min + max) / 2 */
+    ubiS32 lRange;                    /* +0x04 demi-amplitude (diviseur de la position normalisée) */
+    ubiS32 lDeadZone;                 /* +0x08 seuil de détection d'une direction (manettes : lRange / 2) */
 } INO_tdstJoyAxis;
 
+#define INO_C_lNbCapsAxes 8           /* axes lus pour une manette (3 pour une souris) */
 typedef struct INO_tdstJoyCaps {
-    ubiU8 aUnknown00[8];              /* +0x00 non utilisé ici */
-    ubiU8 bForceFeedback;             /* +0x08 retour de force disponible (supposé) */
-    ubiU8 aUnknown09[7];
-    INO_tdstJoyAxis a_stAxis[INO_C_lNbAxes]; /* +0x10 */
+    ubiU8 ucNbButtons;                /* +0x00 DIDEVCAPS.dwButtons */
+    ubiU8 aPad01[3];
+    ubiU32 ulAxesMask;                /* +0x04 un bit par axe dont l'intervalle a été lu */
+    ubiU8 bForceFeedback;             /* +0x08 retour de force disponible (effets de force constante) */
+    ubiU8 ucNbAxes;                   /* +0x09 DIDEVCAPS.dwAxes */
+    ubiU8 ucNbPOVs;                   /* +0x0a DIDEVCAPS.dwPOVs */
+    ubiU8 aPad0b[1];
+    INO_tdstJoyAxis a_stAxis[INO_C_lNbCapsAxes]; /* +0x0c */
 } INO_tdstJoyCaps;
-R3_CHECK_OFFSET(INO_tdstJoyCaps, a_stAxis, 0x10);
+R3_CHECK_OFFSET(INO_tdstJoyCaps, a_stAxis, 0x0c);
+R3_CHECK_OFFSET(INO_tdstJoyCaps, a_stAxis[0].lRange, 0x10);
 
 /* Caractéristiques du clavier (même champ p_stCaps, vue partielle) */
 typedef struct INO_tdstKeyboardCaps {
@@ -45,7 +51,7 @@ R3_CHECK_OFFSET(INO_tdstKeyboardCaps, swLayout, 0x0a);
 /* État courant de la manette */
 /* Drapeaux d'état d'un périphérique (premier octet de son état, tous types) */
 #define INO_C_ucStateConnected 0x01   /* périphérique présent (supposé) */
-#define INO_C_ucStateRead 0x02        /* lecture faite (supposé) */
+#define INO_C_ucStateRead 0x02        /* périphérique acquis : lecture possible (supposé) */
 #define INO_C_ucStateError 0x04       /* erreur de lecture (supposé) */
 #define INO_C_ucStateActive 0x10      /* périphérique activé */
 
@@ -70,7 +76,7 @@ _Static_assert(sizeof(INO_tdstJoyHistoric) == 12, "INO_tdstJoyHistoric");
 
 typedef struct stDevice {
     ubiU16 uwType;                    /* +0x00 type du périphérique (INO_C_ucType…, supposé) */
-    ubiU16 uwPad02;
+    ubiU16 uwSubType;                 /* +0x02 sous-type DirectInput ramené à une valeur du moteur (supposé) */
     INO_tdstJoyCaps *p_stCaps;        /* +0x04 */
     INO_tdstJoyState *p_stState;      /* +0x08 */
     ubiU32 ulTime;                    /* +0x0c date de la lecture courante (supposé) */
@@ -133,14 +139,50 @@ typedef struct INO_tdstDIEffectObject {
 } INO_tdstDIEffectObject;
 
 typedef struct INO_tdstDIDeviceVtbl {
-    void *a_pUnknown00[6];
+    void *a2_pvHeader[2];                                                    /* en-tête (CodeWarrior) */
+    void *p_fnQueryInterface;                                                /* +0x08 */
+    void *p_fnAddRef;                                                        /* +0x0c */
+    ubiU32 (*p_fnRelease)(void *This);                                       /* +0x10 */
+    void *p_vDestructor;                                                     /* +0x14 propre au portage */
     ubiS32 (*p_fnGetCapabilities)(void *This, void *p_stCaps);              /* +0x18 */
-    void *a_pUnknown1c[18];
+    void *p_fnEnumObjects;                                                   /* +0x1c */
+    ubiS32 (*p_fnGetProperty)(void *This, ubiU32 ulProperty, void *p_stHeader); /* +0x20 */
+    ubiS32 (*p_fnSetProperty)(void *This, ubiU32 ulProperty, void *p_stHeader); /* +0x24 */
+    ubiS32 (*p_fnAcquire)(void *This);                                       /* +0x28 */
+    ubiS32 (*p_fnUnacquire)(void *This);                                     /* +0x2c */
+    ubiS32 (*p_fnGetDeviceState)(void *This, ubiU32 ulSize, void *p_vData);  /* +0x30 */
+    void *a_pUnknown34[9];                                                   /* +0x34 GetDeviceData… CreateEffect */
+    ubiS32 (*p_fnEnumEffects)(void *This, void *p_fnCallback, void *p_vRef, ubiU32 ulEffType); /* +0x58 */
+    void *a_pUnknown5c[2];
     ubiS32 (*p_fnSendForceFeedbackCommand)(void *This, ubiU32 ulCommand);    /* +0x64 */
+    void *p_fnEnumCreatedEffectObjects;                                      /* +0x68 */
+    void *p_fnEscape;                                                        /* +0x6c */
+    ubiS32 (*p_fnPoll)(void *This);                                          /* +0x70 */
 } INO_tdstDIDeviceVtbl;
 typedef struct INO_tdstDIDeviceObject {
     INO_tdstDIDeviceVtbl *p_stVtbl;
 } INO_tdstDIDeviceObject;
+R3_CHECK_OFFSET(INO_tdstDIDeviceVtbl, p_fnGetCapabilities, 0x18);
+R3_CHECK_OFFSET(INO_tdstDIDeviceVtbl, p_fnEnumEffects, 0x58);
+R3_CHECK_OFFSET(INO_tdstDIDeviceVtbl, p_fnSendForceFeedbackCommand, 0x64);
+R3_CHECK_OFFSET(INO_tdstDIDeviceVtbl, p_fnPoll, 0x70);
+
+/* IDirectInput8 du portage (même disposition de table) */
+typedef struct INO_tdstDirectInputVtbl {
+    void *a2_pvHeader[2];
+    void *p_fnQueryInterface;                                                /* +0x08 */
+    void *p_fnAddRef;                                                        /* +0x0c */
+    ubiU32 (*p_fnRelease)(void *This);                                       /* +0x10 */
+    void *p_vDestructor;                                                     /* +0x14 */
+    ubiS32 (*p_fnCreateDevice)(void *This, const void *p_stGUID, INO_tdstDIDeviceObject **p_p_stDevice,
+                               void *p_vOuter);                              /* +0x18 */
+    ubiS32 (*p_fnEnumDevices)(void *This, ubiU32 ulDevType, void *p_fnCallback, void *p_vRef,
+                              ubiU32 ulFlags);                               /* +0x1c */
+} INO_tdstDirectInputVtbl;
+typedef struct INO_tdstDirectInputObject {
+    INO_tdstDirectInputVtbl *p_stVtbl;
+} INO_tdstDirectInputObject;
+R3_CHECK_OFFSET(INO_tdstDirectInputVtbl, p_fnEnumDevices, 0x1c);
 
 #define INO_C_ulDISFFC_PAUSE 0x04
 #define INO_C_ulDISFFC_CONTINUE 0x08
@@ -232,7 +274,7 @@ extern struct stDevice *INO_g_a_hDevice[INO_C_lMaxDevices];
 extern ubiS16 INO_g_swNbDevices;
 extern ubiU32 INO_g_ulMonkeyValue;
 extern ubiS32 INO_g_lMouseAvailable;
-extern ubiU32 INO_g_ulInitError;
+extern INO_tdstDirectInputObject *INO_g_p_stDirectInput;
 extern INO_tdstDeviceDesc INO_g_a_stDeviceDesc[INO_C_lMaxDevices];
 extern ubiU16 INO_g_uwNbKeys;
 extern ubiU16 INO_g_a_uwKeyCodes[];
@@ -264,6 +306,7 @@ ubiS16 INO_fn_wReadAllDevices(ubiU16 uwType, ubiS16 swMode);
 ubiS16 INO_fn_wLinkMouseWithGLD(stDevice *p_stDevice, ubiS16 swGLDDevice);
 
 /* ---- Fonctions d'autres modules (ou de INO) pas encore recompilées */
+
 struct GLD_tdstDeviceAttributes_;
 ubiS16 INO_fn_wIsConnected(stDevice *p_stDevice);
 ubiU16 Erm_fn_uwCheckError(ubiU8 ucModuleId, ubiU32 ulChannel);
@@ -287,5 +330,29 @@ char INO_fn_cCreateAndLaunchConstantFFBEffect(ubiU32 ulTime, stDevice *p_stDevic
 void INO_fn_vStopFFBEffect(ubiU32 ulTime, stDevice *p_stDevice, ubiS8 scEffect);
 char INO_fn_cPreCreateConstantFFBEffect(stDevice *p_stDevice, MTH_tdxReal x1, MTH_tdxReal x2, MTH_tdxReal x3,
                                         MTH_tdxReal x4, MTH_tdxReal x5, MTH_tdxReal x6);
+
+/* Aides communes des fichiers du module (en ligne) : code d'erreur 6 du module, erreur 4 « non initialisé » */
+/* Erreur « module non initialisé » si INO n'est pas initialisé ; 1 s'il l'est */
+static inline ubiU8 INO_fn_bCheckInit(void)
+{
+    if (INO_g_swInitDone == 0) {
+        Erm_fn_v_UpdateLastError(6, INO_g_ucErmModuleId, 0, 4, -1, 255,
+                                 255, NULL);
+        return 0;
+    }
+    return 1;
+}
+
+/* Le périphérique est-il l'un de ceux créés par INO ? */
+static inline ubiU8 INO_fn_bIsCreatedDevice(stDevice *p_stDevice)
+{
+    ubiS32 i;
+
+    for (i = 0; i < INO_C_lMaxDevices; i++) {
+        if (INO_g_a_hDevice[i] == p_stDevice)
+            return 1;
+    }
+    return 0;
+}
 
 #endif

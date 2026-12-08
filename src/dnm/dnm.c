@@ -528,3 +528,283 @@ DNM_stDynamics *DNM_p_stDynamicsCameraMechanics(DNM_stDynamics *p_stDyn, HIE_tds
     DNM_M_CopyVector(&p_stParsing->stVector, &stTarget);
     return p_stDyn;
 }
+
+/* ======== Vague 6 : obstacles de la caméra ======== */
+
+ubiS32 CAM_lHaveITakeSThgIntoTheMug(DNM_stMecObstacle *p_stObstacle, HIE_tdstSuperObject *hCamera,
+                                    MAT_tdstTransformation *p_stStart, MAT_tdstTransformation *p_stEnd);
+
+#define DNM_C_xCamStopDist 0.019999999552965164f  /* écart de position considéré comme nul ; marge aux murs */
+#define DNM_C_xCamFaceWallDot (-0.699999988079071f)
+#define DNM_C_xCamBackRefDot 0.699999988079071f
+#define DNM_C_xCamSlideAngle 0.5235987901687622f  /* 30° */
+#define DNM_C_xCamReverseAngle 2.6179938316345215f /* 150° */
+#define DNM_C_lCamMaxNormals 5                    /* normales (et arêtes) d'obstacles retenues au plus */
+#define DNM_C_ulSurfaceStateCameraObstacle 4u     /* m_ulCurrSurfaceState : obstacle rencontré (supposé) */
+#define DNM_C_cReportBitCollision 0x01            /* m_cBitField : collision pendant la trame (supposé) */
+#define DNM_C_cReportBitFaceWall 0x02             /* m_cBitField : face à un mur / coincée (supposé) */
+#define DNM_C_uwCamFlagNoObstacle 0x0040u         /* uwDNMFlags : pas de collision */
+#define DNM_C_uwCamFlagStopIfNoMove 0x0100u       /* uwDNMFlags : rien à faire si la position ne change pas */
+
+/* Le vecteur est-il presque nul (|x|, |y|, |z| < 0,001, testés dans cet ordre) ? */
+static ACP_tdxBool DNM_fn_bCamNearZero(MTH3D_tdstVector *p_stV)
+{
+    return DNM_M_xAbs(p_stV->xX) < DNM_C_xCamEpsilon && DNM_M_xAbs(p_stV->xY) < DNM_C_xCamEpsilon
+           && DNM_M_xAbs(p_stV->xZ) < DNM_C_xCamEpsilon;
+}
+
+/* p_stV := p_stV / |p_stV| (sans test) */
+static void DNM_fn_vCamNormalize(MTH3D_tdstVector *p_stV)
+{
+    MTH_tdxReal xInv = DNM_C_xOne / DNM_M_xNorm(p_stV);
+
+    p_stV->xX = xInv * p_stV->xX;
+    p_stV->xY = xInv * p_stV->xY;
+    p_stV->xZ = xInv * p_stV->xZ;
+}
+
+/* Écart entre deux positions : | |dx| + (|dy| + |dz|) | < 0,02 ? */
+static ACP_tdxBool DNM_fn_bCamSamePos(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
+{
+    MTH_tdxReal xDX = p_stA->xX - p_stB->xX, xDY = p_stA->xY - p_stB->xY, xDZ = p_stA->xZ - p_stB->xZ;
+
+    return DNM_M_xAbs(DNM_M_xAbs(xDX) + (DNM_M_xAbs(xDY) + DNM_M_xAbs(xDZ))) < DNM_C_xCamStopDist;
+}
+
+/* Le vecteur est-il déjà dans la table (égalité exacte des trois composantes) ? */
+static ACP_tdxBool DNM_fn_bCamInTable(MTH3D_tdstVector *p_stV, MTH3D_tdstVector *a_stTable, ubiU32 ulNb)
+{
+    ubiU32 i;
+
+    for (i = 0; i < ulNb; i++)
+        if (p_stV->xX == a_stTable[i].xX && p_stV->xY == a_stTable[i].xY && p_stV->xZ == a_stTable[i].xZ)
+            return 1;
+    return 0;
+}
+
+/* Place la translation d'une matrice de travail (une identité devient une translation) */
+static void DNM_fn_vCamSetMatrixPos(MAT_tdstTransformation *p_stMatrix, MTH3D_tdstVector *p_stPos)
+{
+    if (p_stMatrix->eType == MAT_C_ucIdentityMatrix)
+        p_stMatrix->eType = MAT_C_ucTranslation;
+    DNM_M_CopyVector((MTH3D_tdstVector *)&p_stMatrix->stTransformMatrix.stCol_3, p_stPos);
+    p_stMatrix->stTransformMatrix.stCol_3.xW = DNM_C_xOne;
+}
+
+/* 0x147b80 : déplace la caméra de sa position (matrice globale de hSO) vers *p_stPos en glissant sur les
+ * obstacles : à chaque choc, la caméra avance jusqu'au point de contact, puis le reste du trajet est projeté
+ * sur le plan de l'obstacle (ou, après deux obstacles différents, sur leur arête) ; cinq normales ou arêtes au
+ * plus. Résultat dans *p_stNewPos ; compte rendu de la mécanique (choc, face au mur, vitesse) et angle entre
+ * point de référence et caméra (p_stParsing->xOutAlpha) mis à jour. xDT n'est pas lu. Rend p_stObstacle. */
+DNM_stMecObstacle *DNM_p_stObstacleCameraObstacle(DNM_stMecObstacle *p_stObstacle, DNM_stDynamics *p_stDyn,
+                                                  DNM_tdstParsingDatas *p_stParsing, HIE_tdstSuperObject *hSO,
+                                                  MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stNewPos,
+                                                  MTH_tdxReal xDT)
+{
+    CAM_tdstCameraMechanics_ *p_stCam = DNM_M_p_stCameraMechanics(p_stDyn);
+    DNM_tdstReport *p_stReport = p_stDyn->m_pstReport;
+    MTH3D_tdstVector *p_stCamPos = (MTH3D_tdstVector *)&((MAT_tdstTransformation *)hSO->hGlobalMatrix)
+                                       ->stTransformMatrix.stCol_3;
+    MTH3D_tdstVector a_stNormals[DNM_C_lCamMaxNormals], a_stEdges[DNM_C_lCamMaxNormals];
+    MTH3D_tdstVector stStart, stCur, stWanted, stDir, stNormal, stSlideNormal, stHit, stTmp, stRest, stOff;
+    MAT_tdstTransformation stCurMatrix, stWantedMatrix;
+    MTH_stRotation stRot;
+    ubiU32 ulNbNormals = 0, ulNbEdges = 0;
+    ACP_tdxBool bReverse = 0, bKnown;
+    MTH_tdxReal xLen, xRate, xDot, xInv, xScale, xAlpha;
+
+    (void)xDT;
+    DNM_M_CopyVector(&stStart, p_stCamPos);
+    DNM_M_CopyVector(&stCur, p_stCamPos);
+    DNM_M_CopyVector(&stWanted, p_stPos);
+    /* direction du dernier déplacement de la caméra (normée sauf si presque nulle) */
+    DNM_M_CopyVector(&stDir, &p_stReport->m_stAbsolutePrevSpeed.m_stLinear);
+    if (!DNM_fn_bCamNearZero(&stDir))
+        DNM_fn_vCamNormalize(&stDir);
+    p_stReport->m_cBitField &= (ubiS8)~DNM_C_cReportBitCollision;
+    p_stReport->m_ulCurrSurfaceState = 0;
+
+    if (p_stCam->uwDNMFlags & DNM_C_uwCamFlagNoObstacle) {
+        DNM_M_CopyVector(&stCur, p_stPos);
+        goto l_End;
+    }
+    MAT_fn_vSetIdentity(&stCurMatrix);
+    MAT_fn_vSetIdentity(&stWantedMatrix);
+    if (DNM_fn_bCamSamePos(&stCur, &stWanted) && (p_stCam->uwDNMFlags & DNM_C_uwCamFlagStopIfNoMove))
+        goto l_End;
+
+    do {
+        DNM_fn_vCamSetMatrixPos(&stCurMatrix, &stCur);
+        DNM_fn_vCamSetMatrixPos(&stWantedMatrix, &stWanted);
+        if (CAM_lHaveITakeSThgIntoTheMug(p_stObstacle, hSO, &stCurMatrix, &stWantedMatrix) <= 0) {
+            DNM_M_CopyVector(&stCur, &stWanted);
+            goto l_End;
+        }
+        DNM_M_CopyVector(&p_stReport->m_stObstacle.m_stNorm, &p_stObstacle->m_stNorm);
+        DNM_M_CopyVector(&stNormal, &p_stObstacle->m_stNorm);
+
+        /* caméra face au mur, le point de référence derrière elle : bit « face au mur » */
+        stTmp.xX = p_stPos->xX - stStart.xX;
+        stTmp.xY = p_stPos->xY - stStart.xY;
+        stTmp.xZ = p_stPos->xZ - stStart.xZ;
+        xLen = DNM_M_xNorm(&stTmp);
+        if (!(p_stReport->m_cBitField & DNM_C_cReportBitCollision) && !DNM_M_bIsZero(xLen)) {
+            p_stReport->m_cBitField &= (ubiS8)~DNM_C_cReportBitFaceWall;
+            xDot = R3_FMA(stTmp.xZ, stNormal.xZ, R3_FMA(stTmp.xX, stNormal.xX, stTmp.xY * stNormal.xY)) / xLen;
+            if (xDot < DNM_C_xCamFaceWallDot) {
+                xInv = DNM_C_xOne / xLen;
+                stOff.xX = p_stCam->stReferencePoint.xX - stStart.xX;
+                stOff.xY = p_stCam->stReferencePoint.xY - stStart.xY;
+                stOff.xZ = p_stCam->stReferencePoint.xZ - stStart.xZ;
+                stTmp.xX = xInv * stTmp.xX;
+                stTmp.xY = xInv * stTmp.xY;
+                stTmp.xZ = xInv * stTmp.xZ;
+                DNM_fn_vCamNormalize(&stOff);
+                if (R3_FMA(stTmp.xZ, stOff.xZ, R3_FMA(stTmp.xX, stOff.xX, stTmp.xY * stOff.xY))
+                    > DNM_C_xCamBackRefDot)
+                    p_stReport->m_cBitField |= DNM_C_cReportBitFaceWall;
+            }
+        }
+        p_stReport->m_cBitField |= DNM_C_cReportBitCollision;
+        p_stReport->m_ulCurrSurfaceState = DNM_C_ulSurfaceStateCameraObstacle;
+
+        /* déjà dans l'obstacle : ressort le long de la translation de dégagement, au-delà de la marge */
+        xRate = p_stObstacle->m_xRate;
+        if (xRate < DNM_C_xZero) {
+            p_stReport->m_cBitField |= DNM_C_cReportBitCollision;
+            xLen = DNM_M_xNorm(&p_stObstacle->m_stTranslation);
+            xInv = DNM_C_xOne / xLen;
+            xScale = xLen + DNM_C_xCamStopDist;
+            stCur.xX = xInv * p_stObstacle->m_stTranslation.xX * xScale + stWanted.xX;
+            stCur.xY = xInv * p_stObstacle->m_stTranslation.xY * xScale + stWanted.xY;
+            stCur.xZ = xInv * p_stObstacle->m_stTranslation.xZ * xScale + stWanted.xZ;
+            goto l_End;
+        }
+
+        /* point du choc */
+        stHit.xX = xRate * (stWanted.xX - stCur.xX) + stCur.xX;
+        stHit.xY = xRate * (stWanted.xY - stCur.xY) + stCur.xY;
+        stHit.xZ = xRate * (stWanted.xZ - stCur.xZ) + stCur.xZ;
+        bKnown = DNM_fn_bCamInTable(&stNormal, a_stNormals, ulNbNormals);
+        if (!bKnown) {
+            if (ulNbNormals == DNM_C_lCamMaxNormals) {
+                DNM_M_CopyVector(&stCur, &stStart);
+                goto l_End;
+            }
+            DNM_M_CopyVector(&a_stNormals[ulNbNormals], &stNormal);
+            ulNbNormals++;
+            /* normale de glissement : du point de contact vers le point du choc, sauf si trop inclinée */
+            stSlideNormal.xX = stHit.xX - p_stObstacle->m_stContact.xX;
+            stSlideNormal.xY = stHit.xY - p_stObstacle->m_stContact.xY;
+            stSlideNormal.xZ = stHit.xZ - p_stObstacle->m_stContact.xZ;
+            DNM_fn_vCamNormalize(&stSlideNormal);
+            MTH_p_stRotationComputeRotationWith2Vectors(&stRot, &stSlideNormal, &stNormal);
+            if (stRot.xAngle < DNM_C_xCamSlideAngle)
+                DNM_M_CopyVector(&stSlideNormal, &stNormal);
+            /* avance jusqu'au point du choc moins la marge */
+            stTmp.xX = stHit.xX - stCur.xX;
+            stTmp.xY = stHit.xY - stCur.xY;
+            stTmp.xZ = stHit.xZ - stCur.xZ;
+            if (!DNM_fn_bCamNearZero(&stTmp)) {
+                xLen = DNM_M_xNorm(&stTmp);
+                xScale = xLen - DNM_C_xCamStopDist;
+                if (xScale < DNM_C_xZero) {
+                    stTmp.xX = DNM_C_xZero;
+                    stTmp.xY = DNM_C_xZero;
+                    stTmp.xZ = DNM_C_xZero;
+                } else {
+                    xScale = xScale / xLen;
+                    stTmp.xX = stTmp.xX * xScale;
+                    stTmp.xY = stTmp.xY * xScale;
+                    stTmp.xZ = stTmp.xZ * xScale;
+                }
+                stCur.xX = stCur.xX + stTmp.xX;
+                stCur.xY = stCur.xY + stTmp.xY;
+                stCur.xZ = stCur.xZ + stTmp.xZ;
+            }
+            /* reste du trajet projeté sur le plan de glissement ; s'il repart à l'opposé du dernier
+             * déplacement (plus de 150°), la caméra est bloquée */
+            stRest.xX = p_stPos->xX - stCur.xX;
+            stRest.xY = p_stPos->xY - stCur.xY;
+            stRest.xZ = p_stPos->xZ - stCur.xZ;
+            MTH_fn_vVectorPlaneProjection(&stRest, &stRest, &stSlideNormal, &stSlideNormal);
+            if (!DNM_fn_bCamNearZero(&stDir) && !DNM_fn_bCamNearZero(&stRest)) {
+                DNM_M_CopyVector(&stTmp, &stRest);
+                DNM_fn_vCamNormalize(&stTmp);
+                MTH_p_stRotationComputeRotationWith2Vectors(&stRot, &stTmp, &stDir);
+                if (stRot.xAngle > DNM_C_xCamReverseAngle)
+                    bReverse = 1;
+            }
+        }
+        if (bReverse || bKnown) {
+            /* deuxième obstacle (ou bloquée) : glissement sur l'arête des deux derniers plans */
+            if (ulNbNormals <= 1
+                || (stNormal.xX == a_stNormals[ulNbNormals - 1].xX && stNormal.xY == a_stNormals[ulNbNormals - 1].xY
+                    && stNormal.xZ == a_stNormals[ulNbNormals - 1].xZ)
+                || ulNbEdges == DNM_C_lCamMaxNormals) {
+                p_stReport->m_cBitField |= DNM_C_cReportBitFaceWall;
+                goto l_End;
+            }
+            stRest.xX = p_stPos->xX - stCur.xX;
+            stRest.xY = p_stPos->xY - stCur.xY;
+            stRest.xZ = p_stPos->xZ - stCur.xZ;
+            /* arête = dernière normale retenue × normale du choc, normée */
+            stTmp.xY = R3_FMS(a_stNormals[ulNbNormals - 1].xZ, stNormal.xX,
+                              a_stNormals[ulNbNormals - 1].xX * stNormal.xZ);
+            stTmp.xZ = R3_FMS(a_stNormals[ulNbNormals - 1].xX, stNormal.xY,
+                              a_stNormals[ulNbNormals - 1].xY * stNormal.xX);
+            stTmp.xX = R3_FMS(a_stNormals[ulNbNormals - 1].xY, stNormal.xZ,
+                              a_stNormals[ulNbNormals - 1].xZ * stNormal.xY);
+            DNM_fn_vCamNormalize(&stTmp);
+            if (DNM_fn_bCamInTable(&stTmp, a_stEdges, ulNbEdges))
+                goto l_End;
+            DNM_M_CopyVector(&a_stEdges[ulNbEdges], &stTmp);
+            ulNbEdges++;
+            /* reste du trajet le long de l'arête : composante sur l'arête */
+            MTH_fn_vVectorPlaneProjection(&stOff, &stRest, &stTmp, &stTmp);
+            stRest.xX = stRest.xX - stOff.xX;
+            stRest.xY = stRest.xY - stOff.xY;
+            stRest.xZ = stRest.xZ - stOff.xZ;
+        }
+
+        /* nouvelle position voulue et nouvelle direction */
+        if (DNM_M_bIsZero(stRest.xX) && DNM_M_bIsZero(stRest.xY) && DNM_M_bIsZero(stRest.xZ)) {
+            stDir.xX = DNM_C_xZero;
+            stDir.xY = DNM_C_xZero;
+            stDir.xZ = DNM_C_xZero;
+        } else {
+            stWanted.xX = stCur.xX + stRest.xX;
+            stWanted.xY = stCur.xY + stRest.xY;
+            stWanted.xZ = stCur.xZ + stRest.xZ;
+            xInv = DNM_C_xOne / DNM_M_xNorm(&stRest);
+            stDir.xX = xInv * stRest.xX;
+            stDir.xY = xInv * stRest.xY;
+            stDir.xZ = xInv * stRest.xZ;
+        }
+    } while (!DNM_fn_bCamSamePos(&stCur, &stWanted));
+
+l_End:
+    /* déplacement de la trame ; angle entre les directions du point de référence vu du départ et de l'arrivée */
+    stTmp.xX = stCur.xX - stStart.xX;
+    stTmp.xY = stCur.xY - stStart.xY;
+    stTmp.xZ = stCur.xZ - stStart.xZ;
+    DNM_M_CopyVector(&p_stReport->m_stAbsolutePrevSpeed.m_stLinear, &stTmp);
+    xAlpha = DNM_C_xZero;
+    stTmp.xX = p_stCam->stReferencePoint.xX - stStart.xX;
+    stTmp.xY = p_stCam->stReferencePoint.xY - stStart.xY;
+    stTmp.xZ = p_stCam->stReferencePoint.xZ - stStart.xZ;
+    if (!DNM_fn_bCamNearZero(&stTmp)) {
+        DNM_fn_vCamNormalize(&stTmp);
+        stOff.xX = p_stCam->stReferencePoint.xX - stCur.xX;
+        stOff.xY = p_stCam->stReferencePoint.xY - stCur.xY;
+        stOff.xZ = p_stCam->stReferencePoint.xZ - stCur.xZ;
+        if (!DNM_fn_bCamNearZero(&stOff)) {
+            DNM_fn_vCamNormalize(&stOff);
+            MTH_p_stRotationComputeRotationWith2Vectors(&stRot, &stTmp, &stOff);
+            xAlpha = stRot.xAngle;
+        }
+    }
+    p_stParsing->xOutAlpha = xAlpha;
+    DNM_M_CopyVector(p_stNewPos, &stCur);
+    return p_stObstacle;
+}

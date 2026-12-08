@@ -196,3 +196,393 @@ void *fn_p_vDynRealloc(void *p_vPointer, ubiU32 ulSize, ubiU8 ucChannel)
     fn_vDynFreeHeader(p_ulHeader);
     return p_vNew;
 }
+
+/* ---- Blocs statiques et réallocation dans un bloc ---- */
+
+#define Mmg_C_uwErrorZoneOutOfBlock 23        /* zone libre hors du bloc (liste abîmée, supposé) */
+#define Mmg_C_uwErrorNotEnoughSpace 35        /* plus de place dans le bloc */
+#define Mmg_C_uwErrorMarkOverwritten 28       /* marque de fin écrasée (débordement d'une zone, supposé) */
+#define Mmg_C_uwErrorBadAlignment 27          /* taille mal alignée (supposé) */
+#define Mmg_C_uwErrorReallocInStaticBlock 44
+#define Mmg_C_ucHeaderAlignment 1             /* octets de l'en-tête d'un bloc statique : +1 alignement, */
+#define Mmg_C_ucHeaderMode 2                  /* +2 mode */
+#define Mmg_C_ucModeCheckAlignment 0x04       /* bits du mode d'un bloc statique (supposés) */
+#define Mmg_C_ucModeCheckMark 0x08
+#define Mmg_C_ucFillByte 0xAA
+#define Mmg_C_ulMinFreeWords 4                /* reste plus petit : laissé dans la zone allouée */
+
+extern ubiU8 Mmg_g_bAllocationErrorEnabled;
+
+/* Marque de fin d'un bloc statique, dans l'ordre de la mémoire du PowerPC (mot 0xE123456E) */
+static const ubiU8 Mmg_a4_ucEndMark[4] = {0xE1, 0x23, 0x45, 0x6E};
+
+/* Arrondit ulSize au multiple de ucAlignment (puissance de 2) supérieur */
+static ubiU32 fn_ulAlignSize(ubiU32 ulSize, ubiU8 ucAlignment)
+{
+    ubiU32 ulMask = (ubiU32)ucAlignment - 1;
+
+    if (ulSize & ulMask)
+        ulSize = ucAlignment + (ulSize & ~ulMask);
+    return ulSize;
+}
+
+/* Met à jour le dernier octet utilisé du bloc si la zone p_stZone (en-tête compris) va plus loin */
+static void fn_vUpdateMaxMem(tdstBlockInfoPriv *p_stBlock, tdstFreeZone *p_stZone, ubiU32 ulNbWords)
+{
+    char *p_cLast = (char *)p_stZone + (ulNbWords << 2) - 1;
+
+    if (!((ubiU32)p_cLast < (ubiU32)p_stBlock->p_cMaxMem))
+        p_stBlock->p_cMaxMem = p_cLast;
+}
+
+/* 0x15cce0 — alloue ulSize octets dans le bloc courant du canal. Bloc à zones libres : première zone assez grande
+ * (taille arrondie au mot plus un mot d'en-tête ; un reste de moins de 4 mots reste dans la zone). Bloc statique :
+ * à la suite du dernier octet utilisé (taille alignée), avec contrôle et repose de la marque de fin selon le mode
+ * du bloc. NULL pour une taille nulle ou sans place. */
+void *fn_p_vStaAlloc(ubiU32 ulSize, ubiU8 ucChannel)
+{
+    tdstBlockInfoPriv *p_stBlock = Mmg_g_p_stCurrentModeInfo[ucChannel].p_stBlock;
+    ubiU8 *p_ucHeader;
+    char *p_cOldMax;
+    ubiU32 ulAvailable;
+
+    if (ulSize == 0)
+        return NULL;
+    EnterCriticalSection(M_p_stCriticalSection());
+
+    if (p_stBlock->p_cFirstFree != Mmg_C_p_cNoBlock) {
+        /* bloc à zones libres */
+        tdstFreeZone *p_stZone, *p_stPrev, *p_stRest;
+        ubiU32 ulNbWords, ulRest;
+        ubiU8 bFound = 0;
+
+        if (ulSize & 3)
+            ulSize = (ulSize & ~3u) + 4;
+        ulNbWords = (ulSize >> 2) + 1;
+        p_stZone = (tdstFreeZone *)p_stBlock->p_cFirstFree;
+        p_stPrev = p_stZone;
+        while (p_stZone != NULL && bFound == 0) {
+            if ((ubiU32)p_stZone < (ubiU32)p_stBlock->p_cBeginBlock || (ubiU32)p_stZone > (ubiU32)p_stBlock->p_cEndBlock)
+                fn_vMmgError(Mmg_C_uwErrorZoneOutOfBlock);
+            if (p_stZone->ulNbWords >= ulNbWords) {
+                bFound = 255;
+            } else {
+                p_stPrev = p_stZone;
+                p_stZone = p_stZone->p_stNext;
+            }
+        }
+        if (bFound == 0) {
+            if (Mmg_g_bAllocationErrorEnabled)
+                fn_vMmgError(Mmg_C_uwErrorNotEnoughSpace);
+            LeaveCriticalSection(M_p_stCriticalSection());
+            return NULL;
+        }
+        ulRest = p_stZone->ulNbWords - ulNbWords;
+        p_stZone->ulNbWords = ulRest;
+        if (ulRest < Mmg_C_ulMinFreeWords) {
+            /* zone prise entière */
+            ulNbWords += ulRest;
+            if (p_stZone == p_stPrev)
+                p_stBlock->p_cFirstFree = (char *)p_stZone->p_stNext;
+            else
+                p_stPrev->p_stNext = p_stZone->p_stNext;
+        } else {
+            /* le reste devient une zone libre */
+            p_stRest = (tdstFreeZone *)((ubiU32 *)p_stZone + ulNbWords);
+            p_stRest->ulNbWords = ulRest;
+            p_stRest->p_stNext = p_stZone->p_stNext;
+            if ((char *)p_stZone == p_stBlock->p_cFirstFree)
+                p_stBlock->p_cFirstFree = (char *)p_stRest;
+            else
+                p_stPrev->p_stNext = p_stRest;
+        }
+        p_stZone->ulNbWords = ulNbWords;
+        fn_vUpdateMaxMem(p_stBlock, p_stZone, ulNbWords);
+        LeaveCriticalSection(M_p_stCriticalSection());
+        return (ubiU32 *)p_stZone + 1;
+    }
+
+    /* bloc statique */
+    p_ucHeader = (ubiU8 *)p_stBlock->p_cBeginBlock;
+    ulSize = fn_ulAlignSize(ulSize, p_ucHeader[Mmg_C_ucHeaderAlignment]);
+    ulAvailable = (ubiU32)(p_stBlock->p_cEndBlock - p_stBlock->p_cMaxMem);
+    if (ulSize > ulAvailable) {
+        if (Mmg_g_bAllocationErrorEnabled)
+            fn_vMmgError(Mmg_C_uwErrorNotEnoughSpace);
+        LeaveCriticalSection(M_p_stCriticalSection());
+        return NULL;
+    }
+    if ((p_ucHeader[Mmg_C_ucHeaderMode] & Mmg_C_ucModeCheckMark) && ulAvailable >= 4) {
+        /* la marque de fin doit être intacte */
+        ubiU8 *p_ucByte = (ubiU8 *)p_stBlock->p_cMaxMem + 1;
+        ubiU8 *p_ucEnd = p_ucByte + 4;
+        const ubiU8 *p_ucMark = Mmg_a4_ucEndMark;
+
+        if ((ubiU32)p_ucByte < (ubiU32)p_ucEnd)
+            while (p_ucByte != p_ucEnd && *p_ucByte == *p_ucMark) {
+                p_ucByte++;
+                p_ucMark++;
+            }
+        if (p_ucByte != p_ucEnd)
+            fn_vMmgError(Mmg_C_uwErrorMarkOverwritten);
+    }
+    if (p_ucHeader[Mmg_C_ucHeaderMode] & Mmg_C_ucBlockModeFill) {
+        /* efface l'ancienne marque (4 octets, sans dépasser le bloc) */
+        ubiU8 *p_ucFill;
+
+        for (p_ucFill = (ubiU8 *)p_stBlock->p_cMaxMem + 1;
+             (ubiU32)p_ucFill <= (ubiU32)p_stBlock->p_cMaxMem + 4 &&
+             !((ubiU32)p_ucFill > (ubiU32)p_stBlock->p_cEndBlock);
+             p_ucFill++)
+            *p_ucFill = Mmg_C_ucFillByte;
+    }
+    if (p_ucHeader[Mmg_C_ucHeaderMode] & Mmg_C_ucModeCheckAlignment) {
+        ubiU32 ulRequested = ulSize;
+
+        ulSize = fn_ulAlignSize(ulSize, p_ucHeader[Mmg_C_ucHeaderAlignment]);
+        if (ulRequested != ulSize)
+            fn_vMmgError(Mmg_C_uwErrorBadAlignment);
+    }
+    p_cOldMax = p_stBlock->p_cMaxMem;
+    p_stBlock->p_cMaxMem = p_cOldMax + ulSize;
+    if ((ubiU32)(p_stBlock->p_cEndBlock - (p_cOldMax + ulSize)) >= 4) {
+        /* nouvelle marque de fin */
+        ubiU8 *p_ucByte = (ubiU8 *)(p_cOldMax + ulSize) + 1;
+        ubiU8 *p_ucEnd = p_ucByte + 4;
+        const ubiU8 *p_ucMark = Mmg_a4_ucEndMark;
+
+        if ((ubiU32)p_ucByte < (ubiU32)p_ucEnd)
+            while (p_ucByte != p_ucEnd)
+                *p_ucByte++ = *p_ucMark++;
+    }
+    LeaveCriticalSection(M_p_stCriticalSection());
+    return p_cOldMax + 1;
+}
+
+/* Lien vers la zone libre p_stNew : depuis p_stLinkOwner, ou depuis le début de la liste si p_stLinkOwner est
+ * p_stCompare (aucune zone libre avant) */
+static void fn_vLinkFreeZone(tdstBlockInfoPriv *p_stBlock, tdstFreeZone *p_stLinkOwner, tdstFreeZone *p_stCompare,
+                             tdstFreeZone *p_stNew)
+{
+    if (p_stLinkOwner != p_stCompare)
+        p_stLinkOwner->p_stNext = p_stNew;
+    else
+        p_stBlock->p_cFirstFree = (char *)p_stNew;
+}
+
+/* Fusionne la zone libre p_stFree avec p_stNext si elles se touchent */
+static void fn_vMergeWithNext(tdstFreeZone *p_stFree, tdstFreeZone *p_stNext)
+{
+    ubiU32 ulNbWords = p_stFree->ulNbWords;
+
+    if ((ubiU32 *)p_stFree + ulNbWords == (ubiU32 *)p_stNext) {
+        p_stFree->ulNbWords = ulNbWords + p_stNext->ulNbWords;
+        p_stFree->p_stNext = p_stNext->p_stNext;
+    }
+}
+
+/* Nouvelle zone (en-tête p_stZone, ulNbWords mots) : taille, dernier octet utilisé, sortie de la section
+ * critique ; rend p_vResult */
+static void *fn_p_vEndRealloc(tdstBlockInfoPriv *p_stBlock, tdstFreeZone *p_stZone, ubiU32 ulNbWords,
+                              void *p_vResult)
+{
+    p_stZone->ulNbWords = ulNbWords;
+    fn_vUpdateMaxMem(p_stBlock, p_stZone, ulNbWords);
+    LeaveCriticalSection(M_p_stCriticalSection());
+    return p_vResult;
+}
+
+/* Réallocation par une nouvelle zone : allocation, copie de ulCopySize octets, libération de l'ancienne */
+static void *fn_p_vReallocElsewhere(tdstBlockInfoPriv *p_stBlock, void *p_vPointer, ubiU32 ulAllocSize,
+                                    ubiU32 ulCopySize, ubiU8 ucChannel, ubiU8 bCheckNull)
+{
+    void *p_vNew = fn_p_vStaAlloc(ulAllocSize, ucChannel);
+
+    if (bCheckNull && p_vNew == NULL) {
+        LeaveCriticalSection(M_p_stCriticalSection());
+        return NULL;
+    }
+    fn_vCopyMemory(p_vNew, p_vPointer, (ubiS32)(bCheckNull ? (((ubiU32 *)p_vPointer)[-1] - 1) << 2 : ulCopySize));
+    fn_vStaFree(p_vPointer, ucChannel);
+    fn_vUpdateMaxMem(p_stBlock, (tdstFreeZone *)((ubiU32 *)p_vNew - 1), ((ubiU32 *)p_vNew)[-1]);
+    LeaveCriticalSection(M_p_stCriticalSection());
+    return p_vNew;
+}
+
+/* 0x15c0c0 — réalloue une zone d'un bloc à zones libres (erreur pour un bloc statique) : taille nulle =
+ * libération ; zone libre plus bas assez grande : déplacement ; sinon la zone glisse dans une zone libre voisine
+ * d'en dessous (même taille ou réduite), rend sa fin (réduite), s'étend sur ses voisines libres (agrandie), ou
+ * déménage dans une nouvelle zone. */
+void *fn_p_vStaRealloc(void *p_vPointer, ubiU32 ulSize, ubiU8 ucChannel)
+{
+    tdstBlockInfoPriv *p_stBlock = Mmg_g_p_stCurrentModeInfo[ucChannel].p_stBlock;
+    tdstFreeZone *p_stHeader = (tdstFreeZone *)((ubiU32 *)p_vPointer - 1);
+    tdstFreeZone *p_stFirst, *p_stSearch, *p_stNext, *p_stPrev, *p_stPrevPrev, *p_stNew;
+    ubiU32 ulNbWords, ulOldWords, ulPrevWords;
+    ubiS32 lDelta;
+    ubiU8 bFound = 0;
+
+    if (p_stBlock->p_cFirstFree == Mmg_C_p_cNoBlock)
+        fn_vMmgError(Mmg_C_uwErrorReallocInStaticBlock);
+    EnterCriticalSection(M_p_stCriticalSection());
+    if (ulSize == 0) {
+        fn_vStaFree(p_vPointer, ucChannel);
+        LeaveCriticalSection(M_p_stCriticalSection());
+        return NULL;
+    }
+    if (ulSize & 3)
+        ulSize = (ulSize & ~3u) + 4;
+    p_stFirst = (tdstFreeZone *)p_stBlock->p_cFirstFree;
+    ulOldWords = p_stHeader->ulNbWords;
+    ulNbWords = (ulSize >> 2) + 1;
+    lDelta = (ubiS32)(ulOldWords - ulNbWords);
+
+    /* zone libre assez grande avant la zone : déplacement (copie de la nouvelle taille, sic) */
+    for (p_stSearch = p_stFirst; p_stSearch != NULL && (ubiU32)p_stSearch < (ubiU32)p_stHeader && bFound == 0;) {
+        if (p_stSearch->ulNbWords >= ulNbWords)
+            bFound = 255;
+        else
+            p_stSearch = p_stSearch->p_stNext;
+    }
+    if (bFound != 0)
+        return fn_p_vReallocElsewhere(p_stBlock, p_vPointer, (ulNbWords - 1) << 2, (ulNbWords - 1) << 2,
+                                      ucChannel, 0);
+
+    /* zones libres qui encadrent la zone */
+    p_stNext = p_stFirst;
+    p_stPrev = p_stFirst;
+    p_stPrevPrev = p_stFirst;
+    while (p_stNext != NULL && (ubiU32)p_stNext < (ubiU32)p_vPointer) {
+        p_stPrevPrev = p_stPrev;
+        p_stPrev = p_stNext;
+        p_stNext = p_stNext->p_stNext;
+    }
+
+    if (lDelta == 0 && p_stPrev != NULL && (ubiU32 *)p_stPrev + p_stPrev->ulNbWords == (ubiU32 *)p_stHeader) {
+        /* même taille, zone libre juste en dessous : la zone y descend, la zone libre passe au-dessus */
+        ubiU32 ulPrevSize = p_stPrev->ulNbWords;
+
+        p_stNew = (tdstFreeZone *)((ubiU32 *)p_stHeader + ulOldWords - ulPrevSize);
+        fn_vCopyMemory(p_stPrev, p_stHeader, (ubiS32)((ulOldWords - lDelta) << 2));
+        p_stNew->p_stNext = p_stNext;
+        p_stNew->ulNbWords = (ubiU32)(((char *)p_vPointer - (char *)p_stPrev) / 4 - 1);
+        fn_vLinkFreeZone(p_stBlock, p_stPrevPrev, p_stPrev, p_stNew);
+        fn_vMergeWithNext(p_stNew, p_stNext);
+        return fn_p_vEndRealloc(p_stBlock, p_stPrev, ulNbWords, (ubiU32 *)p_stPrev + 1);
+    }
+
+    if (lDelta > 0) {
+        /* zone réduite */
+        tdstFreeZone *p_stZone = p_stHeader;
+        tdstFreeZone *p_stEnd;
+
+        if (p_stPrev != NULL && (ubiU32 *)p_stPrev + p_stPrev->ulNbWords == (ubiU32 *)p_stHeader) {
+            /* descend dans la zone libre d'en dessous, qui passe au-dessus (agrandie de lDelta mots) */
+            ubiU32 ulPrevSize = p_stPrev->ulNbWords;
+
+            p_stNew = (tdstFreeZone *)((ubiU32 *)p_stHeader + ulOldWords - lDelta - ulPrevSize);
+            fn_vCopyMemory(p_stPrev, p_stHeader, (ubiS32)((ulOldWords - lDelta) << 2));
+            p_stNew->p_stNext = p_stNext;
+            p_stZone = p_stPrev;
+            p_stNew->ulNbWords = (ubiU32)(((char *)p_vPointer - (char *)p_stPrev) / 4 + lDelta - 1);
+            fn_vLinkFreeZone(p_stBlock, p_stPrevPrev, p_stPrev, p_stNew);
+            fn_vMergeWithNext(p_stNew, p_stNext);
+            return fn_p_vEndRealloc(p_stBlock, p_stZone, ulNbWords, (ubiU32 *)p_stZone + 1);
+        }
+        p_stEnd = (tdstFreeZone *)((ubiU32 *)p_stHeader + ulOldWords);
+        p_stNew = (tdstFreeZone *)((ubiU32 *)p_stEnd - lDelta);
+        if (p_stEnd == p_stNext) {
+            /* la fin rendue rejoint la zone libre d'au-dessus */
+            p_stNew->ulNbWords = (ubiU32)lDelta + p_stNext->ulNbWords;
+            p_stNew->p_stNext = p_stNext->p_stNext;
+            fn_vLinkFreeZone(p_stBlock, p_stPrev, p_stNext, p_stNew);
+        } else {
+            if (lDelta < (ubiS32)Mmg_C_ulMinFreeWords) {
+                LeaveCriticalSection(M_p_stCriticalSection());
+                return p_vPointer;
+            }
+            p_stNew->ulNbWords = (ubiU32)lDelta;
+            p_stNew->p_stNext = p_stNext;
+            fn_vLinkFreeZone(p_stBlock, p_stPrev, p_stNext, p_stNew);
+        }
+        return fn_p_vEndRealloc(p_stBlock, p_stZone, ulNbWords, (ubiU32 *)p_stZone + 1);
+    }
+
+    if (lDelta >= 0) {
+        LeaveCriticalSection(M_p_stCriticalSection());
+        return p_vPointer;
+    }
+
+    /* zone agrandie de ulGrow mots. Si p_stPrev est nul, l'original lit sa taille à l'adresse 0 : la page 0 de
+     * Mac OS ne fait pas de faute, la zone n'est alors (presque sûrement) pas voisine ; le C ne la lit pas. */
+    {
+        ubiU32 ulGrow = (ubiU32)-lDelta;
+        ubiU8 bPrevAdjacent;
+        ubiU32 ulRest;
+
+        ulPrevWords = p_stPrev != NULL ? p_stPrev->ulNbWords : 0;
+        bPrevAdjacent = p_stPrev != NULL && (ubiU32 *)p_stPrev + ulPrevWords == (ubiU32 *)p_stHeader;
+        if (bPrevAdjacent && ulPrevWords >= ulGrow) {
+            /* la zone libre d'en dessous suffit : la zone y descend */
+            ulRest = ulPrevWords - ulGrow;
+            p_stPrev->ulNbWords = ulRest;
+            if (ulRest < Mmg_C_ulMinFreeWords) {
+                ulNbWords += ulRest;
+                fn_vLinkFreeZone(p_stBlock, p_stPrevPrev, p_stPrev, p_stNext);
+                fn_vCopyMemory(p_stPrev, p_stHeader, (ubiS32)(p_stHeader->ulNbWords << 2));
+            } else {
+                ubiU32 ulCopyWords = p_stHeader->ulNbWords;
+
+                p_stNew = (tdstFreeZone *)((ubiU32 *)p_stPrev + ulCopyWords + ulGrow);
+                fn_vCopyMemory(p_stPrev, p_stHeader, (ubiS32)(ulCopyWords << 2));
+                p_stNew->ulNbWords = ulPrevWords - ulGrow;
+                p_stNew->p_stNext = p_stNext;
+                fn_vLinkFreeZone(p_stBlock, p_stPrevPrev, p_stPrev, p_stNew);
+                fn_vMergeWithNext(p_stNew, p_stNext);
+            }
+            return fn_p_vEndRealloc(p_stBlock, p_stPrev, ulNbWords, (ubiU32 *)p_stPrev + 1);
+        }
+        if ((ubiU32 *)p_stHeader + ulOldWords == (ubiU32 *)p_stNext && bPrevAdjacent &&
+            ulPrevWords + p_stNext->ulNbWords >= ulGrow) {
+            /* les deux zones libres voisines ensemble suffisent : la zone descend et s'étend */
+            tdstFreeZone *p_stAfter;
+
+            ulRest = ulPrevWords + p_stNext->ulNbWords - ulGrow;
+            p_stAfter = p_stNext->p_stNext;
+            p_stPrev->ulNbWords = ulRest;
+            if (ulRest < Mmg_C_ulMinFreeWords) {
+                ulNbWords += ulRest;
+                fn_vLinkFreeZone(p_stBlock, p_stPrevPrev, p_stPrev, p_stNext->p_stNext);
+                fn_vCopyMemory(p_stPrev, p_stHeader, (ubiS32)(p_stHeader->ulNbWords << 2));
+            } else {
+                ubiU32 ulCopyWords = p_stHeader->ulNbWords;
+
+                p_stNew = (tdstFreeZone *)((ubiU32 *)p_stPrev + ulCopyWords + ulGrow);
+                fn_vCopyMemory(p_stPrev, p_stHeader, (ubiS32)(ulCopyWords << 2));
+                p_stNew->ulNbWords = ulRest;
+                p_stNew->p_stNext = p_stAfter;
+                fn_vLinkFreeZone(p_stBlock, p_stPrevPrev, p_stPrev, p_stNew);
+            }
+            return fn_p_vEndRealloc(p_stBlock, p_stPrev, ulNbWords, (ubiU32 *)p_stPrev + 1);
+        }
+        if ((ubiU32 *)p_stHeader + ulOldWords == (ubiU32 *)p_stNext && p_stNext->ulNbWords >= ulGrow) {
+            /* la zone libre d'au-dessus suffit : la zone s'étend sur place */
+            ulRest = p_stNext->ulNbWords - ulGrow;
+            p_stNext->ulNbWords = ulRest;
+            if (ulRest < Mmg_C_ulMinFreeWords) {
+                ulNbWords += ulRest;
+                fn_vLinkFreeZone(p_stBlock, p_stPrev, p_stNext, p_stNext->p_stNext);
+            } else {
+                tdstFreeZone *p_stAfter = p_stNext->p_stNext;
+
+                p_stNew = (tdstFreeZone *)((ubiU32 *)p_stNext + ulGrow);
+                p_stNew->ulNbWords = ulRest;
+                p_stNew->p_stNext = p_stAfter;
+                fn_vLinkFreeZone(p_stBlock, p_stPrev, p_stNext, p_stNew);
+            }
+            return fn_p_vEndRealloc(p_stBlock, p_stHeader, ulNbWords, p_vPointer);
+        }
+        /* nouvelle zone (copie de l'ancienne taille) */
+        return fn_p_vReallocElsewhere(p_stBlock, p_vPointer, (ulNbWords - 1) << 2, 0, ucChannel, 1);
+    }
+}

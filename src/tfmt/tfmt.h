@@ -18,11 +18,16 @@
 /* État de lecture d'un texte (pas de template : 0x30 octets d'après le code) */
 typedef struct stTfmtStatus {
     MTH_tdxReal xMaxLineWidth;                /* +0x00 largeur maximale d'une ligne (< 0 : sans limite, 1000) — supposé */
-    MTH_tdxReal a_xUnknown04[4];              /* +0x04 */
-    MTH_tdxReal xCharacterWidth;              /* +0x14 largeur du caractère courant (mise à jour par la lecture) */
-    MTH_tdxReal a_xUnknown18[4];              /* +0x18 */
-    ubiU32 ulUnknown28;                       /* +0x28 */
-    ubiU8 ucUnknown2c;                        /* +0x2c */
+    MTH_tdxReal xX;                           /* +0x04 abscisse du caractère courant (0 en début de ligne) */
+    MTH_tdxReal xY;                           /* +0x08 ordonnée de la ligne (diminuée de xLineHeight à chaque ligne) */
+    MTH_tdxReal xAdvance;                     /* +0x0c largeur du caractère lu (avance de xX au suivant) */
+    MTH_tdxReal xRandom;                      /* +0x10 paramètre « R » (millièmes) */
+    MTH_tdxReal xCharacterWidth;              /* +0x14 largeur imposée « W » (0 : largeur de la table × échelle) */
+    MTH_tdxReal xLineHeight;                  /* +0x18 hauteur de ligne « H » */
+    MTH_tdxReal xSize;                        /* +0x1c taille « Z » (multiplie W et H dans la deuxième version) */
+    MTH_tdxReal a_xUnknown20[2];              /* +0x20 */
+    ubiU32 ulUnknown28;                       /* +0x28 table d'objets de la famille « C » (deuxième version) */
+    ubiU8 ucUnknown2c;                        /* +0x2c casse ou caractère imposé (« C », « J ») */
 } stTfmtStatus;
 R3_CHECK_OFFSET(stTfmtStatus, xCharacterWidth, 0x14);
 R3_CHECK_OFFSET(stTfmtStatus, ucUnknown2c, 0x2c);

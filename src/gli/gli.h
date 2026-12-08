@@ -478,14 +478,17 @@ R3_CHECK_OFFSET(GLI_tdstZListe, p_stCurrentLightSet, 0x32038);
 
 /* Paramètres de brouillard (opaque ; GLI_DRV_vComputeFogEffect passe les grosses globales elles-mêmes) */
 typedef struct tdstFogParams_ tdstFogParams;
-/* Vue partielle (taille inconnue) */
+/* Paramètres de brouillard (36 octets ; GLI_vSetFog2 les range dans une réserve circulaire, GLI_vSetFogParams les
+ * transmet au pilote) */
 struct tdstFogParams_ {
-    MTH_tdxReal xParam00;                    /* +0x00 */
-    MTH_tdxReal xParam04;                    /* +0x04 */
+    MTH_tdxReal xNear;                       /* +0x00 début du brouillard */
+    MTH_tdxReal xFar;                        /* +0x04 fin du brouillard */
     MTH_tdxReal xFarDistance;                /* +0x08 au-delà, les jeux visuels ne sont pas dessinés (supposé) */
-    MTH_tdxReal xParam0c;                    /* +0x0c */
-    MTH_tdxReal xParam10;                    /* +0x10 */
+    MTH_tdxReal xBlendNear;                  /* +0x0c densité proche, de 0 à 255 */
+    MTH_tdxReal xBlendFar;                   /* +0x10 densité lointaine, de 0 à 255 */
+    GEO_tdstColor stColor;                   /* +0x14 */
 };
+_Static_assert(sizeof(struct tdstFogParams_) == 36, "tdstFogParams");
 
 /* Modificateur (volume dynamique) mémorisé pour le dessin (36 octets, noms supposés) */
 #define GLI_C_lMaxModifiers 100
@@ -567,6 +570,16 @@ typedef struct GLI_tdstVertex3D {
 } GLI_tdstVertex3D;
 _Static_assert(sizeof(GLI_tdstVertex3D) == 24, "GLI_tdstVertex3D");
 
+/* Sommet transformé du tampon des sprites 2D (D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1, 28 octets) */
+typedef struct GLI_tdstSpriteVertex_ {
+    float fX, fY, fZ;                        /* +0x00 position à l'écran */
+    float fRHW;                              /* +0x0c */
+    ubiU32 ulColor;                          /* +0x10 ARGB */
+    float fU, fV;                            /* +0x14 */
+} GLI_tdstSpriteVertex;
+_Static_assert(sizeof(GLI_tdstSpriteVertex) == 28, "GLI_tdstSpriteVertex");
+#define GLI_C_ulSpriteVertexFVF 0x144u      /* D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1 */
+#define GLI_C_ulMaxSpriteVertices 1000      /* capacité du tampon des sprites */
 /* Surface de copie (blit) : texture Direct3D et copie en mémoire de son image (noms supposés) */
 typedef struct GLI_tdstSurfaceForBlit_ {
     ubiU32 ulTextureWidth;                   /* +0x00 taille de la texture */
@@ -994,7 +1007,7 @@ void GLI_fn_vDisplayShadowVolumeWithStencil_SetFrontFaces(GLD_tdstViewportAttrib
 void GLI_fn_vDisplayShadowVolumeWithStencil_SetBackFaces(GLD_tdstViewportAttributes *p_stVpt);
 void GLI_fn_vDisplayShadowVolumeWithStencil_SetDrawing(GLD_tdstViewportAttributes *p_stVpt);
 void GLI_fn_vDisableStencil(GLD_tdstViewportAttributes *p_stVpt);
-void GLI_vDraw2DRectangleWithColor(float fX1, float fY1, float fX2, float fY2, GLI_tdstMaterial *p_stMat,
+void GLI_vDraw2DRectangleWithColor(float fX1, float fX2, float fY1, float fY2, GLI_tdstMaterial *p_stMat,
     ubiU32 ulColor);
 ubiU32 fn_bLevelHadTransitionMemory(void);
 ubiU32 fn_bIsEngineInPause(void);

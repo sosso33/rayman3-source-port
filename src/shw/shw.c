@@ -97,3 +97,68 @@ void SHW_fn_vSentToViewPort(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSuperOb
     GLI_vSetGlobalAlpha(xSavedAlpha);
     HIE_fn_bPopMatrix();
 }
+
+/* ==== Lot affsys ===================================================================================== */
+
+extern GLI_tdstMaterial *SHW_g_p_stSavedShadowMaterial;
+extern GLD_tdstDeviceAttributes SHW_g_stDeviceAttributes;
+extern GLI_tdstTexture *SHW_g_p_stShadowTexture;
+
+ubiU8 HMU_fn_ucGetActualNormalMemoryBlockUsed(void);
+ubiU8 HMU_fn_ucGetActualTempMemoryBlockUsed(void);
+void HMU_fn_vSetMemoriesInFixMode(void);
+void HMU_fn_vSetActualNormalMemoryBlock(ubiU8 ucBlock);
+void HMU_fn_vSetActualTempMemoryBlock(ubiU8 ucBlock);
+void GLI_xSetMaterialSpecularCoef(GLI_tdstMaterial *p_stMat, ubiS32 lExponent, GEO_tdstColor *p_stColor);
+void GEO_vCreateGeometricObject(GEO_tdstGeometricObject **p_hObj, ubiS16 xNbPoints, ubiS16 xNbElements);
+void GEO_vCreateElementIndexedTriangles(GEO_tdstGeometricObject *p_stObj, ubiS16 *p_xElem, ubiS16 xNbFaces,
+                                        ubiS16 xNbElementUV, ubiS16 xNbUVSets);
+
+#define SHW_C_xNbShadowPoints 100             /* points d'un objet d'ombre */
+#define SHW_C_xNbShadowFaces 48               /* faces de l'élément d'ombre */
+#define SHW_C_lShadowSpecularExponent 2
+#define SHW_C_ulShadowMaterialType 0xFFFFFFFFu
+
+/* 0x1695d0 : matériau d'ombre (créé une fois, noir, texture des ombres) et objets d'ombre (créés avec bCreate,
+ * en mémoire fixe), tampons de sommets recalculés à chaque trame. Sans bCreate, seulement si le matériau existe
+ * déjà (réinitialisation) */
+void SHW_fn_vInitShadow(ubiS16 hDevice, ubiS32 bCreate)
+{
+    GEO_tdstColor stBlack;
+    ubiU8 ucNormalBlock, ucTempBlock;
+    ubiS16 i;
+
+    if (bCreate == 0 && SHW_g_p_stShadowMaterial == NULL)
+        return;
+    ucNormalBlock = HMU_fn_ucGetActualNormalMemoryBlockUsed();
+    ucTempBlock = HMU_fn_ucGetActualTempMemoryBlockUsed();
+    HMU_fn_vSetMemoriesInFixMode();
+    if (SHW_g_p_stShadowMaterial == NULL) {
+        GLI_xCreateMaterial(&SHW_g_p_stShadowMaterial);
+        SHW_g_p_stSavedShadowMaterial = SHW_g_p_stShadowMaterial;
+    } else {
+        SHW_g_p_stShadowMaterial = SHW_g_p_stSavedShadowMaterial;
+    }
+    stBlack.xR = 0.0f;
+    stBlack.xG = 0.0f;
+    stBlack.xB = 0.0f;
+    stBlack.xA = 0.0f;
+    GLI_xSetMaterialAmbientCoef(SHW_g_p_stShadowMaterial, &stBlack);
+    GLI_xSetMaterialDiffuseCoef(SHW_g_p_stShadowMaterial, &stBlack);
+    GLI_xSetMaterialSpecularCoef(SHW_g_p_stShadowMaterial, SHW_C_lShadowSpecularExponent, &stBlack);
+    GLI_xSetMaterialType(SHW_g_p_stShadowMaterial, SHW_C_ulShadowMaterialType);
+    GLD_bGetDeviceAttributes(hDevice, &SHW_g_stDeviceAttributes);
+    GLI_xSetMaterialTexture(SHW_g_p_stShadowMaterial, SHW_g_p_stShadowTexture);
+    for (i = 0; i < SHW_C_lMaxShadows; i++) {
+        if (bCreate != 0 && SHW_g_a_p_stShadowObjects[i] == NULL) {
+            GEO_vCreateGeometricObject(&SHW_g_a_p_stShadowObjects[i], SHW_C_xNbShadowPoints, 1);
+            GEO_vCreateElementIndexedTriangles(SHW_g_a_p_stShadowObjects[i], &SHW_g_a_xShadowElements[i],
+                                               SHW_C_xNbShadowFaces, SHW_C_xNbShadowPoints, 1);
+        }
+        GEO_vSetVisualMaterialOfIndexedTriangles(SHW_g_a_p_stShadowObjects[i], SHW_g_a_xShadowElements[i],
+                                                 SHW_g_p_stShadowMaterial);
+        GLI_vCreateVertexBufferForRealTimeComputedGeometricObject(SHW_g_a_p_stShadowObjects[i]);
+    }
+    HMU_fn_vSetActualNormalMemoryBlock(ucNormalBlock);
+    HMU_fn_vSetActualTempMemoryBlock(ucTempBlock);
+}

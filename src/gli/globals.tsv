@@ -128,11 +128,11 @@ GLI_g_ulNbRainVertices	0x19a614	4	ubiU32 : sommets de pluie en attente de dessin
 GLI_g_p_stRainVertexBuffer	0x19a610	4	IDirect3DVertexBuffer8* : tampon de sommets de la pluie
 GLI_g_p_stQuadIndexBuffer	0x19a60c	4	IDirect3DIndexBuffer8* : tampon d'index des quads (sprites, pluie)
 GLI_g_p_stSpriteVertexBuffer	0x19a5b4	4	IDirect3DVertexBuffer8* : tampon de sommets des sprites (supposé)
-GLI_g_p_vSpriteVertices	0x19a5ac	4	void* : sommets verrouillés du tampon précédent (supposé)
+GLI_g_p_vSpriteVertices	0x19a5ac	4	GLI_tdstSpriteVertex* : sommets verrouillés du tampon des sprites
 GLI_g_p_stSprite2VertexBuffer	0x19a5b0	4	IDirect3DVertexBuffer8* : second tampon de sommets des sprites (supposé)
 GLI_g_p_vSprite2Vertices	0x19a5a8	4	void* : sommets verrouillés du tampon précédent (supposé)
 GLI_g_p_stVB3DVertexBuffer	0x19a5c8	4	IDirect3DVertexBuffer8* : tampon de GLI_g_d_stVB3D
-GLI_g_ulSpriteEngineUnknown5bc	0x19a5bc	4	ubiU32 : compteur du moteur de sprites (rôle inconnu)
+GLI_g_ulNbSpriteVertices	0x19a5bc	4	ubiU32 : sommets déjà écrits dans le tampon des sprites (4 par sprite)
 GLI_g_lFirstUndrawnVertexInVB3D	0x19a5cc	4	ubiS32 : premier sommet du tampon 3D pas encore dessiné
 GLI_g_p_stWorldSpriteMaterial	0x19a5d4	4	GLI_tdstMaterial* : matériau des sprites du monde en attente de dessin
 GLI_g_ulSpriteEngineUnknown5d0	0x19a5d0	4	ubiU32 : compteur du moteur de sprites (rôle inconnu)
@@ -156,3 +156,10 @@ GLI_g_stSpriteGenUp	0x19a630	12	MTH3D_tdstVector : axe « hauteur » des sprites
 GLI_g_stSpriteGenSide	0x19a63c	12	MTH3D_tdstVector : axe « largeur » (normale ^ visée, normé × taille X ; supposé)
 GLI_g_stCinemascopeMaterial	0x18b3e0	392	GLI_tdstMaterial : matériau (noir) des bandes cinémascope
 GLI_g_bCinemascopeMaterialReady	0x448c	4	ubiS32 : matériau des bandes cinémascope initialisé (zone du TOC)
+GLI_g_bTextureTransformUsed	0x18ae0c	4	ubiU32 : transformation des coordonnées de texture de l'étage 0 posée (à couper avant un sprite 2D, supposé)
+GLI_g_ulFogColor	0x4470	4	ubiU32 : couleur du brouillard (0x00RRVVBB) calculée par GLI_vSetFogParams (zone du TOC)
+GLI_g_bRandomFog	0x28c95	1	ubiS8 : brouillard tiré au hasard par GLI_vSetFog2 (mise au point, supposé)
+GLI_g_p_stNextFogParams	0x1035c	4	tdstFogParams* : case suivante de la réserve des paramètres de brouillard
+GLI_g_p_stFogParamsEnd	0x10360	4	tdstFogParams* : fin de la réserve (GLI_g_a_stFogParams + 16)
+GLI_g_a_stFogParams	0x19af80	576	tdstFogParams[16] : réserve circulaire des paramètres de brouillard
+GLI_g_p_stSpriteGenCamera	0x19a648	4	GLI_tdstCamera* : caméra de la liste de sprites générés en cours

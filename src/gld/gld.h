@@ -65,7 +65,19 @@ _Static_assert(sizeof(GLD_tdstViewportAttributes) == 0x70, "GLD_tdstViewportAttr
 typedef struct GLD_tdstDeviceAttributes_ {
     ubiU32 ulWidth;                                     /* +0x00 (supposé, lu par INO pour la souris) */
     ubiU32 ulHeight;                                    /* +0x04 (supposé) */
-    ubiU8 aUnknown08[0x40 - 0x08];
+    MTH_tdxReal xPixelRatioX;                           /* +0x08 multiplie la largeur pour le rapport de la caméra
+                                                           (supposé : dimension d'un pixel) */
+    MTH_tdxReal xPixelRatioY;                           /* +0x0c idem pour la hauteur (supposé) */
+    ubiU32 ulUnknown10;                                 /* +0x10 mis à 0 à la création */
+    ubiS32 lUnknown14;                                  /* +0x14 mis à -1 à la création */
+    ubiU8 aUnknown18[0x1c - 0x18];
+    ubiU32 ulRequestedHeight;                           /* +0x1c recopié dans ulHeight à la création (supposé) */
+    ubiU32 ulRequestedWidth;                            /* +0x20 recopié dans ulWidth (supposé) */
+    ubiU8 aUnknown24[0x28 - 0x24];
+    ubiU32 ulUnknown28;                                 /* +0x28 } nul : prend la valeur de l'autre */
+    ubiU32 ulUnknown2c;                                 /* +0x2c } */
+    ubiS32 bExclusive;                                  /* +0x30 un seul périphérique peut l'avoir (supposé) */
+    ubiU8 aUnknown34[0x40 - 0x34];
     ubiS32 lWindowLeft;                                 /* +0x40 position de la fenêtre à l'écran (supposé) */
     ubiS32 lWindowTop;                                  /* +0x44 (supposé) */
     ubiU8 aUnknown48[0x60 - 0x48];
@@ -78,8 +90,13 @@ typedef struct GLD_tdstDevice {
     GLD_tdstDeviceAttributes stAttributes;              /* +0x00 */
     GLD_tdstViewportAttributes *a_p_stViewports[GLD_C_lMaxViewportsPerDevice]; /* +0x60 */
     ubiS32 bWritingToViewport;                          /* +0xa0 écriture en cours (supposé) */
+    ubiU8 aUnknownA4[0xbc - 0xa4];
+    ubiU32 ulUnknownBc;                                 /* +0xbc mis à 0 à la création */
 } GLD_tdstDevice;
 R3_CHECK_OFFSET(GLD_tdstDevice, bWritingToViewport, 0xa0);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
+_Static_assert(sizeof(GLD_tdstDevice) == 192, "GLD_tdstDevice (taille allouée par GLD_bCreateDevice)");
+#endif
 
 /* Format de pixel 16 bits : pour chaque composante, nombre de bits, décalage et masque */
 typedef struct GLD_tdstPixelComponent {

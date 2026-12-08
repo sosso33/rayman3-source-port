@@ -5,10 +5,19 @@ INO_g_a_hDevice	0x1ee908	80	stDevice *[20] : périphériques créés
 INO_g_swNbDevices	0x1ee904	2	ubiS16 : nombre de périphériques créés
 INO_g_ulMonkeyValue	0x1ee900	4	ubiU32 : « singe » (lecture simulée des périphériques pour les tests automatiques, supposé)
 INO_g_lMouseAvailable	0x1eecd8	4	ubiS32 : souris utilisable
-INO_g_ulInitError	0x1ee8e0	4	ubiU32 : erreur à l'initialisation (aucun périphérique compté si non nul, supposé)
+INO_g_p_stDirectInput	0x1ee8e0	4	INO_tdstDirectInputObject* : objet IDirectInput8 (NULL : DirectInput non créé)
 INO_g_a_stDeviceDesc	0x1e1c80	52240	INO_tdstDeviceDesc[20] : description des périphériques disponibles (2612 octets chacune)
 INO_g_uwNbKeys	0x1ee9a8	2	ubiU16 : nombre de touches du clavier à examiner
 INO_g_a_uwKeyCodes	0x1ee9b0	512	ubiU16[] : codes des touches à examiner (taille estimée : 256 touches)
 GLD_g_ucErmModuleId	0x133c4	1	ubiU8 : identifiant du module GLD auprès du gestionnaire d'erreurs (supposé)
 INO_g_a2_ulFFBAxes	0x10b98	8	ubiU32[2] : axes des effets de retour de force (DIEFFECT.rgdwAxes)
 INO_g_a2_lFFBDirection	0x1e1c70	8	ubiS32[2] : direction des effets de retour de force (DIEFFECT.rglDirection)
+INO_g_stDIDevCapsDX3	0x1ee890	24	INO_tdstDIDevCaps (DIDEVCAPS_DX3) : caractéristiques lues sous DirectInput 3 et par INO_fn_wIsConnected
+INO_g_stDIDevCaps	0x1ee8a8	44	INO_tdstDIDevCaps (DIDEVCAPS) : caractéristiques lues
+INO_g_ulDirectInputVersion	0x1ee8d4	4	ubiU32 : version de DirectInput demandée (0x800 ; 0x300 : structures DirectInput 3)
+INO_g_swMmgInitDone	0x1ee95a	2	ubiS16 : module inscrit auprès du gestionnaire de mémoire
+INO_g_swErmInitDone	0x1ee95c	2	ubiS16 : module inscrit auprès du gestionnaire d'erreurs
+INO_g_ulUnknown1ee8fc	0x1ee8fc	4	ubiU32 : remis à 0 par INO_fn_wInit (rôle inconnu)
+INO_g_a256_ucKeyState	0x1eebb0	256	ubiU8[256] : état des touches virtuelles passé à ToAsciiEx (Maj, Ctrl, Alt, verrouillage)
+INO_g_hKeyboardLayout	0x1eecb0	4	void* : disposition du clavier (HKL)
+INO_g_a256_ucNumPadVirtualKey	0x1eeab0	256	ubiU8[256] : touche virtuelle de chaque touche du pavé numérique (code DIK), verrouillage numérique actif

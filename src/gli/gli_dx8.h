@@ -413,6 +413,8 @@ typedef struct DX8_tdstLockedRect {
 #define D3DRS_FOGENABLE 28
 #define D3DRS_SPECULARENABLE 29
 #define D3DRS_FOGCOLOR 34
+#define D3DRS_FOGSTART 36
+#define D3DRS_FOGEND 37
 #define D3DRS_STENCILENABLE 52
 #define D3DRS_STENCILFAIL 53
 #define D3DRS_STENCILZFAIL 54
@@ -463,7 +465,14 @@ typedef struct GLI_tdstDX8RenderStates_ {
     ubiU32 ulSrcBlend;                       /* +0x00 D3DRS_SRCBLEND */
     ubiU32 ulDestBlend;                      /* +0x04 D3DRS_DESTBLEND */
     float xCullMode;                         /* +0x08 D3DRS_CULLMODE, rangé en flottant */
-    ubiU8 aUnknown0c[0x34 - 0x0c];
+    ubiU8 aUnknown0c[0x10 - 0x0c];
+    float xFogStart;                         /* +0x10 D3DRS_FOGSTART */
+    float xFogEnd;                           /* +0x14 D3DRS_FOGEND */
+    ubiU32 ulFogColor;                       /* +0x18 D3DRS_FOGCOLOR */
+    ubiU32 ulZFunc;                          /* +0x1c D3DRS_ZFUNC */
+    ubiU8 aUnknown20[0x2c - 0x20];
+    ubiU32 ulFogEnable;                      /* +0x2c D3DRS_FOGENABLE */
+    ubiU32 ulAlphaTestEnable;                /* +0x30 D3DRS_ALPHATESTENABLE */
     ubiU32 ulAlphaBlendEnable;               /* +0x34 D3DRS_ALPHABLENDENABLE */
     ubiU8 aUnknown38[0x3c - 0x38];
     ubiU32 ulZWriteEnable;                   /* +0x3c D3DRS_ZWRITEENABLE */
@@ -472,7 +481,57 @@ typedef struct GLI_tdstDX8RenderStates_ {
     ubiU32 ulColorWriteEnable;               /* +0x48 D3DRS_COLORWRITEENABLE */
 } GLI_tdstDX8RenderStates;
 R3_CHECK_OFFSET(GLI_tdstDX8RenderStates, ulZEnable, 0x40);
+R3_CHECK_OFFSET(GLI_tdstDX8RenderStates, ulFogEnable, 0x2c);
 _Static_assert(sizeof(GLI_tdstDX8RenderStates) == 0x4c, "GLI_tdstDX8RenderStates");
 extern GLI_tdstDX8RenderStates GLI_DX8_g_stRenderStates;
+
+/* ---- Informations sur le pilote (112 octets ; seuls les champs lus ici sont nommés) ---- */
+typedef struct GLI_tdstDX8DriverInfo_ {
+    ubiU8 aUnknown00[0x08];
+    ubiU32 ulCapsFlags;                      /* +0x08 GLI_C_ulDriverCaps… */
+    ubiU8 aUnknown0c[0x38 - 0x0c];
+    float xTimeScale;                        /* +0x38 durée d'affichage des textures animées multipliée par ce
+                                                facteur (supposé) */
+    ubiU32 ulMaxStreams;                     /* +0x3c D3DCAPS8.MaxStreams */
+    ubiU8 aUnknown40[0x70 - 0x40];
+} GLI_tdstDX8DriverInfo;
+R3_CHECK_OFFSET(GLI_tdstDX8DriverInfo, ulMaxStreams, 0x3c);
+_Static_assert(sizeof(GLI_tdstDX8DriverInfo) == 0x70, "GLI_tdstDX8DriverInfo");
+extern GLI_tdstDX8DriverInfo GLI_DX8_g_stDriverInfo;
+
+/* ---- États des étages de texture mémorisés par le pilote (8 étages de 44 octets) ---- */
+typedef struct GLI_tdstDX8StageState_ {
+    ubiU32 ulColorOp;                        /* +0x00 D3DTSS_COLOROP */
+    ubiU32 ulColorArg1;                      /* +0x04 */
+    ubiU32 ulColorArg2;                      /* +0x08 */
+    ubiU32 ulAlphaOp;                        /* +0x0c */
+    ubiU32 ulAlphaArg1;                      /* +0x10 */
+    ubiU32 ulAlphaArg2;                      /* +0x14 */
+    ubiU8 aUnknown18[0x20 - 0x18];
+    float xTextureTransformFlags;            /* +0x20 D3DTSS_TEXTURETRANSFORMFLAGS, rangé en flottant */
+    ubiU8 aUnknown24[0x28 - 0x24];
+    void *p_stTexture;                       /* +0x28 texture posée sur l'étage (NULL : aucune) */
+} GLI_tdstDX8StageState;
+#define GLI_C_lDX8NbStages 8
+typedef struct GLI_tdstDX8TextureStages_ {
+    GLI_tdstDX8StageState a_stStages[GLI_C_lDX8NbStages]; /* +0x00 */
+} GLI_tdstDX8TextureStages;
+R3_CHECK_OFFSET(GLI_tdstDX8TextureStages, a_stStages[1].p_stTexture, 0x54);
+_Static_assert(sizeof(GLI_tdstDX8TextureStages) == 0x160, "GLI_tdstDX8TextureStages");
+extern GLI_tdstDX8TextureStages GLI_DX8_g_stTextureStages;
+
+/* Valeurs de d3d8types.h utilisées par le dessin 2D (mêmes textes que dans gli_dx8.c : redéfinition permise) */
+#define D3DTOP_SELECTARG2 3
+#define D3DTA_DIFFUSE 0
+#define D3DTA_TEXTURE 2
+#define D3DBLEND_ZERO 1
+#define D3DBLEND_ONE 2
+#define D3DBLEND_SRCALPHA 5
+#define D3DBLEND_INVSRCALPHA 6
+#define D3DCMP_LESSEQUAL 4
+#define D3DPT_TRIANGLELIST 4
+#define D3DLOCK_NOSYSLOCK 0x800u
+#define D3DLOCK_NOOVERWRITE 0x1000u
+#define D3DLOCK_DISCARD 0x2000u
 
 #endif

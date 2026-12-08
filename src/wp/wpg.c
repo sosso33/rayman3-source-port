@@ -156,3 +156,293 @@ ubiS32 WPG_fn_hRecursiveBuildBestOrderedPathFromAtoB(WP_tdstGraphNode *hNodeA, W
     HMU_fn_vFree((void **)&a_hSubPath, WPG_C_ucMemoryChannelPath);
     return lResult;
 }
+
+/* ---- vague 6 ---- */
+
+#define WPG_C_lNoIndex (-1)
+
+/* Nouveau graphe vide (mémoire du niveau) */
+static WP_tdstGraph *WPG_fn_hNewEmptyGraph(void)
+{
+    WP_tdstGraph *hGraph;
+
+    GAM_fn_vPushAllocMode(2 /* GAM_eLoadingMode : mémoire du niveau (supposé) */);
+    hGraph = (WP_tdstGraph *)HMU_fn_p_vMalloc(sizeof(*hGraph), WPG_C_ucMemoryChannelPath);
+    if (hGraph != NULL) {
+        hGraph->hFirstElement = NULL;
+        hGraph->hLastElement = NULL;
+        hGraph->lNumberOfElements = 0;
+    }
+    GAM_fn_vPopAllocMode();
+    return hGraph;
+}
+
+/* Valeur de comparaison d'un arc : son poids, ou un tirage aléatoire en mode aléatoire */
+static ubiS32 WPG_fn_lArcValue(ubiS32 bRandom, ubiS32 lWeight)
+{
+    return bRandom ? rand() % WPG_C_lInfiniteWeight : lWeight;
+}
+
+/* Capacités puis poids de l'arc hFrom -> hTo (-1 si un nœud est nul ou si l'arc manque) */
+static ubiS32 WPG_fn_lGetArc(WP_tdstGraphNode *hFrom, WP_tdstGraphNode *hTo, ubiU32 *p_ulCapabilities,
+                             ubiS32 *p_lWeight)
+{
+    if (hFrom == NULL || hTo == NULL || WPARCLST_fn_lGetCapabilities(hFrom->m_hListOfArc, hTo, p_ulCapabilities) == -1)
+        return -1;
+    if (hFrom == NULL || hTo == NULL)
+        return -1;
+    return WPARCLST_fn_lGetWeight(hFrom->m_hListOfArc, hTo, p_lWeight);
+}
+
+/* 0x6dd20 : chemin qui parcourt le graphe en partant du nœud de hWP : à chaque pas, l'arc de plus petit poids (ou
+ * de plus petit tirage si bRandom) vers un nœud pas encore visité. Le nœud de départ n'est pas candidat dans la
+ * boucle ; en mode aléatoire, un dernier tirage sur l'arc de retour vers le départ peut arrêter le parcours. Le
+ * nouveau graphe relie chaque nœud au précédent, et le dernier nœud au départ. Sans arc de retour et si
+ * bCircular, le résultat est celui de WPG_fn_hBuildOrderedPathFromAtoB (départ -> départ). NULL si hWP n'est pas
+ * dans le graphe (0 aussi pour un graphe vide). */
+WP_tdstGraph *WPG_fn_lBuildOrderedPath(WP_tdstGraph *hGraph, WP_tdstWayPoint *hWP, ubiS32 bCircular, ubiS32 bRandom)
+{
+    ubiS32 lNbNodes = hGraph->lNumberOfElements;
+    WP_tdstGraphNode **a_hNodes;     /* nœuds, le départ en tête ; un nœud quitté est effacé */
+    WP_tdstWayPoint **a_hWayPoints;  /* chemin : points de passage */
+    ubiS32 *a_lTypes;                /* chemin : types des nœuds */
+    ubiU32 *a_ulCapabilities;        /* chemin : capacités de l'arc qui mène au nœud */
+    ubiS32 *a_lWeights;              /* chemin : poids de l'arc qui mène au nœud */
+    WP_tdstGraphNode *hNode, *hStart;
+    WP_tdstGraph *hNewGraph = NULL;
+    ubiS32 lStartIndex, lIndex, k, i, lValue;
+    ubiS32 lLast = 0, lCurrent = 0, lBest, lBestIndex;
+    ubiS32 lBestWeight, lWeight;
+    ubiU32 ulBestCapabilities = 0, ulCapabilities;
+
+    if (lNbNodes == 0)
+        return NULL;
+    a_hNodes = (WP_tdstGraphNode **)HMU_fn_p_vMalloc((ubiU32)lNbNodes * 4, WPG_C_ucMemoryChannelPath);
+    a_hWayPoints = (WP_tdstWayPoint **)HMU_fn_p_vMalloc((ubiU32)lNbNodes * 4, WPG_C_ucMemoryChannelPath);
+    a_lTypes = (ubiS32 *)HMU_fn_p_vMalloc((ubiU32)lNbNodes * 4, WPG_C_ucMemoryChannelPath);
+    a_ulCapabilities = (ubiU32 *)HMU_fn_p_vMalloc((ubiU32)lNbNodes * 4, WPG_C_ucMemoryChannelPath);
+    a_lWeights = (ubiS32 *)HMU_fn_p_vMalloc((ubiU32)lNbNodes * 4, WPG_C_ucMemoryChannelPath);
+
+    /* nœud de départ */
+    lStartIndex = WPG_C_lNoIndex;
+    for (hNode = hGraph->hFirstElement, i = 0; hNode != NULL; hNode = hNode->hNextBrother, i++) {
+        if (hNode->m_hWayPoint == hWP) {
+            lStartIndex = i;
+            a_hNodes[0] = hNode;
+            break;
+        }
+    }
+    if (lStartIndex != WPG_C_lNoIndex) {
+        /* les autres nœuds, dans l'ordre du graphe à partir du suivant du départ (liste reparcourue à chaque fois) */
+        k = lStartIndex + 1;
+        while (k != WPG_C_lNoIndex) {
+            lIndex = k % lNbNodes;
+            hNode = hGraph->hFirstElement;
+            for (i = 0; i < lIndex; i++)
+                hNode = hNode->hNextBrother;
+            a_hNodes[(k - lStartIndex) % lNbNodes] = hNode;
+            k++;
+            if (lStartIndex == k % lNbNodes)
+                k = WPG_C_lNoIndex;
+        }
+
+        hStart = a_hNodes[0];
+        a_hWayPoints[0] = hStart->m_hWayPoint;
+        a_lTypes[0] = a_hNodes[0]->m_lTypeOfWP;
+        do {
+            lBest = WPG_C_lInfiniteWeight;
+            lBestWeight = WPG_C_lInfiniteWeight;
+            lBestIndex = WPG_C_lNoIndex;
+            for (i = 1; i < lNbNodes; i++) {
+                if (i == lCurrent)
+                    continue;
+                if (WPG_fn_lGetArc(a_hNodes[lCurrent], a_hNodes[i], &ulCapabilities, &lWeight) == -1)
+                    continue;
+                lValue = WPG_fn_lArcValue(bRandom, lWeight);
+                if (lValue < lBest) {
+                    lBestWeight = lWeight;
+                    lBest = lValue;
+                    lBestIndex = i;
+                    ulBestCapabilities = ulCapabilities;
+                }
+            }
+            /* en mode aléatoire, le retour au départ peut l'emporter : fin du parcours */
+            if (bRandom && WPG_fn_lGetArc(a_hNodes[lCurrent], hStart, &ulCapabilities, &lWeight) != -1
+                && rand() % WPG_C_lInfiniteWeight < lBest)
+                lBestIndex = WPG_C_lNoIndex;
+            if (lBestIndex != WPG_C_lNoIndex) {
+                lLast++;
+                a_hWayPoints[lLast] = a_hNodes[lBestIndex]->m_hWayPoint;
+                a_lTypes[lLast] = a_hNodes[lBestIndex]->m_lTypeOfWP;
+                a_ulCapabilities[lLast] = ulBestCapabilities;
+                a_lWeights[lLast] = lBestWeight;
+                a_hNodes[lCurrent] = NULL;
+                lCurrent = lBestIndex;
+            }
+        } while (lBestIndex != WPG_C_lNoIndex);
+
+        /* arc du dernier nœud vers le départ */
+        a_ulCapabilities[0] = 0;
+        a_lWeights[0] = 0;
+        if (WPG_fn_lGetArc(a_hNodes[lCurrent], hStart, &ulCapabilities, &lWeight) != -1) {
+            a_ulCapabilities[0] = ulCapabilities;
+            a_lWeights[0] = lWeight;
+        } else if (bCircular) {
+            HMU_fn_vFree((void **)&a_hNodes, WPG_C_ucMemoryChannelPath);
+            HMU_fn_vFree((void **)&a_hWayPoints, WPG_C_ucMemoryChannelPath);
+            HMU_fn_vFree((void **)&a_lTypes, WPG_C_ucMemoryChannelPath);
+            HMU_fn_vFree((void **)&a_ulCapabilities, WPG_C_ucMemoryChannelPath);
+            HMU_fn_vFree((void **)&a_lWeights, WPG_C_ucMemoryChannelPath);
+            return WPG_fn_hBuildOrderedPathFromAtoB(hGraph, hStart, hStart, bRandom);
+        }
+
+        /* nouveau graphe, nœuds du dernier au départ ; arcs nœud -> suivant du chemin */
+        hNewGraph = WPG_fn_hNewEmptyGraph();
+        WPG_fn_lAddWayPoint(hNewGraph, a_hWayPoints[lLast], a_lTypes[lLast]);
+        for (i = lLast - 1; i >= 0; i--) {
+            WPG_fn_lAddWayPoint(hNewGraph, a_hWayPoints[i], a_lTypes[i]);
+            WPG_fn_lAddArcToWayPoint(hNewGraph, a_hWayPoints[i], a_hWayPoints[i + 1], a_lWeights[i + 1],
+                                     a_ulCapabilities[i + 1]);
+        }
+        WPG_fn_lAddArcToWayPoint(hNewGraph, a_hNodes[lCurrent]->m_hWayPoint, a_hWayPoints[0], a_lWeights[0],
+                                 a_ulCapabilities[0]);
+    }
+    HMU_fn_vFree((void **)&a_hNodes, WPG_C_ucMemoryChannelPath);
+    HMU_fn_vFree((void **)&a_hWayPoints, WPG_C_ucMemoryChannelPath);
+    HMU_fn_vFree((void **)&a_lTypes, WPG_C_ucMemoryChannelPath);
+    HMU_fn_vFree((void **)&a_ulCapabilities, WPG_C_ucMemoryChannelPath);
+    HMU_fn_vFree((void **)&a_lWeights, WPG_C_ucMemoryChannelPath);
+    return hNewGraph;
+}
+
+/* Copie mémoire en ligne de CodeWarrior (tailles 1, 2, 4 et 8 copiées directement, sinon BlockMoveData) */
+static void WPG_fn_vCopyBlock(void *p_vDst, void *p_vSrc, ubiS32 lSize)
+{
+    switch (lSize) {
+    case 1:
+        *(ubiU8 *)p_vDst = *(ubiU8 *)p_vSrc;
+        break;
+    case 2:
+        *(ubiU16 *)p_vDst = *(ubiU16 *)p_vSrc;
+        break;
+    case 4:
+        R3_CopyWord(p_vDst, p_vSrc);
+        break;
+    case 8:
+        R3_CopyWord(p_vDst, p_vSrc);
+        R3_CopyWord((ubiU32 *)p_vDst + 1, (ubiU32 *)p_vSrc + 1);
+        break;
+    default:
+        R3_MemMove(p_vDst, p_vSrc, (unsigned long)lSize);
+        break;
+    }
+}
+
+/* 0x6e9e0 : plus court chemin (Dijkstra) de hFrom à hTo par les arcs qui ont une des capacités demandées. Nouveau
+ * graphe : nœuds de l'arrivée au départ, arcs parent -> nœud recopiés du graphe d'origine ; NULL si hFrom n'est pas
+ * dans le graphe ou si hTo n'est pas atteint. */
+WP_tdstGraph *WPG_fn_lShortestPath(WP_tdstGraph *hGraph, WP_tdstWayPoint *hFrom, WP_tdstWayPoint *hTo,
+                                   ubiU32 ulCapabilities)
+{
+    ubiS32 lSize = hGraph->lNumberOfElements * 4;
+    WP_tdstGraphNode **a_hClosed;    /* nœuds traités */
+    WP_tdstGraphNode **a_hOpen;      /* nœuds atteints, à traiter */
+    ubiS32 *a_lClosedParent;         /* indice (dans a_hClosed) du parent d'un nœud traité, -1 pour le départ */
+    ubiS32 *a_lClosedCost, *a_lOpenParent, *a_lOpenCost;
+    WP_tdstGraphNode *hNode, *hTarget;
+    WP_tdstWayArc *hArc;
+    WP_tdstGraph *hNewGraph = NULL;
+    ubiS32 lNbClosed = 0, lNbOpen = 1, lBestOpen = 0, lCurrent = 0, lMinCost, lCost, lMove, i;
+    ubiS32 bFound = 0;
+    ubiS32 lWeight = 0; /* non initialisé dans l'original (lu si l'arc manque) */
+
+    a_hClosed = (WP_tdstGraphNode **)HMU_fn_p_vMalloc((ubiU32)lSize, WPG_C_ucMemoryChannelPath);
+    a_hOpen = (WP_tdstGraphNode **)HMU_fn_p_vMalloc((ubiU32)lSize, WPG_C_ucMemoryChannelPath);
+    a_lClosedParent = (ubiS32 *)HMU_fn_p_vMalloc((ubiU32)lSize, WPG_C_ucMemoryChannelPath);
+    a_lClosedCost = (ubiS32 *)HMU_fn_p_vMalloc((ubiU32)lSize, WPG_C_ucMemoryChannelPath);
+    a_lOpenParent = (ubiS32 *)HMU_fn_p_vMalloc((ubiU32)lSize, WPG_C_ucMemoryChannelPath);
+    a_lOpenCost = (ubiS32 *)HMU_fn_p_vMalloc((ubiU32)lSize, WPG_C_ucMemoryChannelPath);
+
+    a_hOpen[0] = NULL;
+    for (hNode = hGraph->hFirstElement; hNode != NULL; hNode = hNode->hNextBrother) {
+        if (hNode->m_hWayPoint == hFrom) {
+            a_hOpen[0] = hNode;
+            a_lOpenParent[0] = WPG_C_lNoIndex;
+            a_lOpenCost[0] = 0;
+            break;
+        }
+    }
+    if (a_hOpen[0] != NULL) {
+        while (lNbOpen != 0 && !bFound) {
+            /* nœud ouvert de plus petit coût (l'indice précédent reste si aucun n'est sous l'infini) */
+            lMinCost = WPG_C_lInfiniteWeight;
+            for (i = 0; i < lNbOpen; i++) {
+                if (lMinCost > a_lOpenCost[i]) {
+                    lMinCost = a_lOpenCost[i];
+                    lBestOpen = i;
+                }
+            }
+            lCurrent = lNbClosed;
+            lNbClosed++;
+            a_hClosed[lCurrent] = a_hOpen[lBestOpen];
+            a_lClosedCost[lCurrent] = a_lOpenCost[lBestOpen];
+            a_lClosedParent[lCurrent] = a_lOpenParent[lBestOpen];
+            /* retrait de la liste ouverte. sic : déplace (lNbOpen - lBestOpen) éléments au lieu de
+             * (lNbOpen - lBestOpen - 1) : lit un élément au-delà des nœuds ouverts (au-delà du bloc si la liste
+             * est pleine) */
+            lMove = (lNbOpen - lBestOpen) * 4;
+            WPG_fn_vCopyBlock(&a_lOpenCost[lBestOpen], &a_lOpenCost[lBestOpen + 1], lMove);
+            WPG_fn_vCopyBlock(&a_lOpenParent[lBestOpen], &a_lOpenParent[lBestOpen + 1], lMove);
+            WPG_fn_vCopyBlock(&a_hOpen[lBestOpen], &a_hOpen[lBestOpen + 1], lMove);
+            lNbOpen--;
+            hNode = a_hClosed[lCurrent];
+            if (hNode->m_hWayPoint == hTo)
+                bFound = 1;
+            for (hArc = hNode->m_hListOfArc->hFirstElement; hArc != NULL; hArc = hArc->hNextBrother) {
+                hTarget = hArc->m_hNode;
+                if ((hArc->m_ulCapability & ulCapabilities) == 0)
+                    continue;
+                for (i = 0; i < lNbClosed; i++)
+                    if (a_hClosed[i] == hTarget)
+                        break;
+                if (i != lNbClosed)
+                    continue;
+                for (i = 0; i < lNbOpen; i++)
+                    if (a_hOpen[i] == hTarget)
+                        break;
+                if (i == lNbOpen) {
+                    a_hOpen[lNbOpen] = hTarget;
+                    a_lOpenCost[lNbOpen] = hArc->m_lWeight + a_lClosedCost[lCurrent];
+                    a_lOpenParent[lNbOpen] = lCurrent;
+                    lNbOpen++;
+                } else {
+                    lCost = hArc->m_lWeight + a_lClosedCost[lCurrent];
+                    if (a_lOpenCost[i] > lCost) {
+                        a_lOpenCost[i] = lCost;
+                        a_lOpenParent[i] = lCurrent;
+                    }
+                }
+            }
+        }
+        if (bFound) {
+            hNewGraph = WPG_fn_hNewEmptyGraph();
+            for (i = lCurrent; i != WPG_C_lNoIndex; i = a_lClosedParent[i])
+                WPG_fn_lAddWayPoint(hNewGraph, a_hClosed[i]->m_hWayPoint, a_hClosed[i]->m_lTypeOfWP);
+            for (i = lCurrent; i != 0; i = a_lClosedParent[i]) {
+                WPG_fn_lGetLinkCapabilities(hGraph, a_hClosed[a_lClosedParent[i]]->m_hWayPoint,
+                                            a_hClosed[i]->m_hWayPoint, &ulCapabilities);
+                WPG_fn_lGetLinkWeight(hGraph, a_hClosed[a_lClosedParent[i]]->m_hWayPoint,
+                                      a_hClosed[i]->m_hWayPoint, &lWeight);
+                WPG_fn_lAddArcToWayPoint(hNewGraph, a_hClosed[a_lClosedParent[i]]->m_hWayPoint,
+                                         a_hClosed[i]->m_hWayPoint, lWeight, ulCapabilities);
+            }
+        }
+    }
+    HMU_fn_vFree((void **)&a_hClosed, WPG_C_ucMemoryChannelPath);
+    HMU_fn_vFree((void **)&a_hOpen, WPG_C_ucMemoryChannelPath);
+    HMU_fn_vFree((void **)&a_lClosedParent, WPG_C_ucMemoryChannelPath);
+    HMU_fn_vFree((void **)&a_lClosedCost, WPG_C_ucMemoryChannelPath);
+    HMU_fn_vFree((void **)&a_lOpenParent, WPG_C_ucMemoryChannelPath);
+    HMU_fn_vFree((void **)&a_lOpenCost, WPG_C_ucMemoryChannelPath);
+    return hNewGraph;
+}

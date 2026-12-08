@@ -1,2 +1,8 @@
 # Globales du module MAIN (format de src/platform/r3_globals.tsv)
 EngMain_g_stMainInfo	0x20a9b8	1344	EngMain_tdstMainInfo : informations de l'application (voir src/main/main.h ; même entrée que src/ai_interp/globals.tsv)
+GAM_g_szLocalizedText1	0x20a8b8	256	char[] : texte localisé n° 1 (fn_vInitTextForLocalization ; titre des messages, supposé)
+GAM_g_szLocalizedText4	0x1ef8c8	200	char[] : texte localisé n° 4 (messages de la protection, supposé)
+GAM_g_szLocalizedText5	0x1ef800	200	char[] : texte localisé n° 5
+GAM_g_szLocalizedText6	0x1ef738	200	char[] : texte localisé n° 6
+GAM_g_szLocalizedText7	0x1ef670	200	char[] : texte localisé n° 7
+EngMain_g_ucModuleId	0x12b78	1	ubiU8 : identifiant d un module auprès d Erm, attribué par fn_v_EngMain_GlobalInitBeforeCreateFrame (255 : non attribué ; module supposé)

@@ -46,11 +46,20 @@ typedef struct GEO_tdstViewportView {
 #define GEO_M_Camera(p_stVpt) (((GEO_tdstViewportView *)(p_stVpt))->p_vSpecificToXD->p_stCam)
 
 
-/* Face d'un élément « face maps » (12 octets) : le descripteur en +0x08 */
+/* Face d'un élément « face maps » (12 octets) : trois index de points, le descripteur en +0x08 */
 typedef struct GEO_tdstFaceMapFace {
-    ubiU8 aPad00[8];
+    GEO_tdstTripledIndex stFaceIndex;                /* +0x00 */
+    ubiU8 aPad06[2];
     GEO_tdstFaceMapDescriptor *hDescriptor;          /* +0x08 */
 } GEO_tdstFaceMapFace;
+
+/* Sprite indexé d'un élément « sprites » (44 octets ; GLI_tdstIndexedSpriteView en est une autre vue) */
+typedef struct GEO_tdstIndexedSprite {
+    ubiU8 aUnknown00[0x28];
+    ubiS16 xCenterPoint;                             /* +0x28 point où le sprite est placé */
+    ubiU8 aPad2a[2];
+} GEO_tdstIndexedSprite;
+_Static_assert(sizeof(GEO_tdstIndexedSprite) == 0x2c, "GEO_tdstIndexedSprite");
 
 /* ---- Fonctions d'autres modules pas encore recompilées (ou d'en-tête incompatible) ---- */
 void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);

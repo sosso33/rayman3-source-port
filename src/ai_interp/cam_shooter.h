@@ -8,34 +8,53 @@
 #include "ai_interp.h"
 #include "../cam/cam.h"
 
-/* Caméra shooter (684 octets ; une par fenêtre de rendu) — vue partielle */
+/* Caméra shooter (684 octets ; une par fenêtre de rendu). Champs nommés d'après les accès ; rôles « supposés »
+ * quand ils sont devinés. */
 #define CSH_C_lMaxMainActors 4
 #define CSH_C_lNbDsgVarKinds 5
 #define CSH_C_lNbDsgVarsPerKind 5
+#define CSH_C_lNbFlags 13
 typedef struct CAM_Shooter {
     char *a_a_pDsgVar[CSH_C_lNbDsgVarKinds][CSH_C_lNbDsgVarsPerKind]; /* +0x000 variables de conception
                                                                          inscrites (fn_p_RegisterDesignVar) */
-    ubiU8 aUnknown064[0x74 - 0x64];
+    HIE_tdstSuperObject *hCamera;          /* +0x064 super-objet de la caméra (perso de l'ultra-opérateur) */
+    HIE_tdstSuperObject *hTarget;          /* +0x068 perso suivi (premier argument de InitCamShooter) */
+    HIE_tdstSuperObject *hSecondTarget;    /* +0x06c second perso (supposé) */
+    ubiU8 aUnknown070[4];
     HIE_tdstSuperObject *a_hMainActor[CSH_C_lMaxMainActors]; /* +0x074 */
     HIE_tdstSuperObject *a_hSkin[CSH_C_lMaxMainActors];      /* +0x084 apparence de chaque acteur */
     ubiS16 wNbMainActors;                  /* +0x094 */
-    ubiU8 aUnknown096[0xa4 - 0x96];
-    MTH3D_tdstVector *p_stTargetPosition;  /* +0x0a4 position suivie (supposé) */
-    ubiU8 aUnknown0a8[0xb8 - 0xa8];
+    ubiU8 aUnknown096[2];
+    GLD_tdstViewportAttributes *p_stViewport; /* +0x098 attributs de la fenêtre de rendu de la caméra */
+    tdstCineinfo *p_stCineInfo;            /* +0x09c informations de caméra */
+    HIE_tdstSuperObject *hAimedPerso;      /* +0x0a0 perso visé en visée latérale (supposé) */
+    MTH3D_tdstVector *p_stTargetPosition;  /* +0x0a4 position suivie (translation de hTarget) */
+    MTH3D_tdstVector *p_stTargetSpeed;     /* +0x0a8 vitesse de hTarget (dynamique), supposé */
+    MTH3D_tdstVector stUnknown0ac;         /* +0x0ac (-0.5, 0, 1.4) à l'initialisation */
     MTH3D_tdstVector stCameraPosition;     /* +0x0b8 position de la caméra (supposé) */
     ubiU8 aUnknown0c4[0xd0 - 0xc4];
     MTH3D_tdstVector stDirection;          /* +0x0d0 direction de la caméra vers la cible (supposé) */
     ubiU8 aUnknown0dc[0xe8 - 0xdc];
     MTH3D_tdstVector stLastObstacleNormal; /* +0x0e8 (supposé) */
-    ubiU8 aUnknown0f4[0x19c - 0xf4];
+    ubiU8 aUnknown0f4[0x16c - 0xf4];
+    MTH_tdxReal xUnknown16c;               /* +0x16c */
+    MTH_tdxReal xUnknown170;               /* +0x170 */
+    ubiU8 aUnknown174[0x180 - 0x174];
+    MTH_tdxReal xUnknown180;               /* +0x180 */
+    MTH3D_tdstVector stRayOrigin;          /* +0x184 origine des rayons contre les murs (supposé) */
+    MTH3D_tdstVector stUnknown190;         /* +0x190 */
     MTH3D_tdstVector stShiftDirection;     /* +0x19c (supposé) */
-    ubiU8 aUnknown1a8[0x1bc - 0x1a8];
+    ubiU8 aUnknown1a8[0x1b4 - 0x1a8];
+    MTH3D_tdstVector *p_stCameraRealPosition; /* +0x1b4 translation de la matrice de hCamera */
+    ubiU8 aUnknown1b8[4];
     MTH_tdxReal xDistance;                 /* +0x1bc */
     MTH_tdxReal xHeight;                   /* +0x1c0 */
     MTH_tdxReal xHeightFactor;             /* +0x1c4 */
-    ubiU8 aUnknown1c8[0x1cc - 0x1c8];
+    MTH_tdxReal xUnknown1c8;               /* +0x1c8 (= xDistance à l'initialisation des modes) */
     MTH_tdxReal xAngle;                    /* +0x1cc angle autour de l'axe horizontal (supposé) */
-    ubiU8 aUnknown1d0[0x1dc - 0x1d0];
+    MTH_tdxReal xUnknown1d0;               /* +0x1d0 */
+    MTH_tdxReal xWallAngle;                /* +0x1d4 angle contre un mur (fn_PutCameraAgainstWall, supposé) */
+    MTH_tdxReal xUnknown1d8;               /* +0x1d8 */
     MTH_tdxReal xSpeed;                    /* +0x1dc */
     MTH_tdxReal xSpeed2;                   /* +0x1e0 */
     ubiU8 aUnknown1e4[0x1fc - 0x1e4];
@@ -48,15 +67,48 @@ typedef struct CAM_Shooter {
     ubiU8 aUnknown214[4];
     tdstComport *hComport218;              /* +0x218 */
     ubiU32 ulFlag21c;                      /* +0x21c */
-    ubiU8 aUnknown220[0x228 - 0x220];
-    ubiU32 a_ulFlags228[13];               /* +0x228 … +0x258 */
-    ubiU8 aUnknown25c[684 - 0x25c];
+    ubiS32 lUnknown220;                    /* +0x220 (quatrième argument de InitCamShooter) */
+    ubiU8 aUnknown224[4];
+    ubiU32 a_ulFlags228[CSH_C_lNbFlags];   /* +0x228 … +0x258 (CSH_C_lFlag…) */
+    ubiS32 lUnknown25c;                    /* +0x25c (cinquième argument de InitCamShooter) */
+    MTH_tdxReal xUnknown260;               /* +0x260 */
+    ubiU8 aUnknown264[0x278 - 0x264];
+    ubiS32 lUnknown278;                    /* +0x278 (troisième argument de InitCamShooter) */
+    ubiS32 lUnknown27c;                    /* +0x27c 0 à un joueur, sinon type de fenêtre + 1 (supposé) */
+    ubiU8 ucMode;                          /* +0x280 CSH_C_ucMode… */
+    ubiU8 aUnknown281[0x290 - 0x281];
+    ubiS32 lUnknown290;                    /* +0x290 */
+    ubiU8 aUnknown294[4];
+    ubiS32 lUnknown298;                    /* +0x298 */
+    ubiU8 aUnknown29c[4];
+    ubiS32 lViewFinderVMT;                 /* +0x2a0 copie du paramètre 10 (fn_p_GetViewFinderVMT) */
+    MTH_tdxReal xUnknown2a4;               /* +0x2a4 */
+    MTH_tdxReal xUnknown2a8;               /* +0x2a8 */
 } CAM_Shooter;
+R3_CHECK_OFFSET(CAM_Shooter, hCamera, 0x64);
 R3_CHECK_OFFSET(CAM_Shooter, wNbMainActors, 0x94);
+R3_CHECK_OFFSET(CAM_Shooter, p_stViewport, 0x98);
+R3_CHECK_OFFSET(CAM_Shooter, stUnknown0ac, 0xac);
 R3_CHECK_OFFSET(CAM_Shooter, stLastObstacleNormal, 0xe8);
+R3_CHECK_OFFSET(CAM_Shooter, xUnknown16c, 0x16c);
+R3_CHECK_OFFSET(CAM_Shooter, stRayOrigin, 0x184);
 R3_CHECK_OFFSET(CAM_Shooter, stShiftDirection, 0x19c);
+R3_CHECK_OFFSET(CAM_Shooter, p_stCameraRealPosition, 0x1b4);
 R3_CHECK_OFFSET(CAM_Shooter, xSpeed2, 0x1e0);
 R3_CHECK_OFFSET(CAM_Shooter, a_ulFlags228, 0x228);
+R3_CHECK_OFFSET(CAM_Shooter, lUnknown25c, 0x25c);
+R3_CHECK_OFFSET(CAM_Shooter, ucMode, 0x280);
+R3_CHECK_OFFSET(CAM_Shooter, lViewFinderVMT, 0x2a0);
+
+/* Indices de a_ulFlags228 (rôles supposés) */
+#define CSH_C_lFlagAgainstWall 7             /* +0x244 la caméra a été rapprochée par un mur */
+#define CSH_C_lFlag9 9                       /* +0x24c */
+#define CSH_C_lFlag11 11                     /* +0x254 */
+
+/* ucMode */
+#define CSH_C_ucModeBack 1
+#define CSH_C_ucModeMario 2
+#define CSH_C_ucModeStrafeLock 3
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(CAM_Shooter) == 684, "CAM_Shooter");
 #endif

@@ -10,19 +10,7 @@
 
 /* États de rendu mémorisés par le pilote : GLI_tdstDX8RenderStates (gli_dx8.h) */
 
-/* ---- États des étages de texture mémorisés par le pilote (352 octets ; vue partielle) ---- */
-typedef struct GLI_tdstDX8StageState_ {
-    ubiU8 aUnknown00[0x10];
-    void *p_stTexture;                       /* +0x10 texture posée sur l'étage (NULL : aucune) */
-    ubiU8 aUnknown14[0x2c - 0x14];
-} GLI_tdstDX8StageState;
-typedef struct GLI_tdstDX8TextureStages_ {
-    ubiU8 aUnknown00[0x18];
-    GLI_tdstDX8StageState a_stStages[7];     /* +0x18 (nombre d'étages d'après la taille de la zone) */
-    ubiU8 aUnknown14c[0x160 - 0x14c];
-} GLI_tdstDX8TextureStages;
-R3_CHECK_OFFSET(GLI_tdstDX8TextureStages, a_stStages[1].p_stTexture, 0x54);
-_Static_assert(sizeof(GLI_tdstDX8TextureStages) == 0x160, "GLI_tdstDX8TextureStages");
+/* États des étages de texture mémorisés par le pilote : GLI_tdstDX8TextureStages (gli_dx8.h) */
 
 /* ---- Tampons Direct3D d'un élément de triangles indexés (vue partielle) ---- */
 #define GLI_C_lNbExtraBuffers 5
@@ -49,16 +37,7 @@ R3_CHECK_OFFSET(GLI_tdstDX8ElementData, a_xVertexIndices, 0x40);
 #define GLI_C_ulDX8VertexTexCountMask 0x00000F00u /* nombre de jeux de coordonnées (1 à 4) << 8, 2 mots chacun */
 R3_CHECK_OFFSET(GLI_tdstDX8ElementData, p_stIndexBuffer, 0x30);
 
-/* ---- Informations sur le pilote (112 octets ; seuls les champs lus ici sont nommés) ---- */
-typedef struct GLI_tdstDX8DriverInfo_ {
-    ubiU8 aUnknown00[0x08];
-    ubiU32 ulCapsFlags;                      /* +0x08 GLI_C_ulDriverCaps… */
-    ubiU8 aUnknown0c[0x3c - 0x0c];
-    ubiU32 ulMaxStreams;                     /* +0x3c D3DCAPS8.MaxStreams */
-    ubiU8 aUnknown40[0x70 - 0x40];
-} GLI_tdstDX8DriverInfo;
-R3_CHECK_OFFSET(GLI_tdstDX8DriverInfo, ulMaxStreams, 0x3c);
-_Static_assert(sizeof(GLI_tdstDX8DriverInfo) == 0x70, "GLI_tdstDX8DriverInfo");
+/* Informations sur le pilote : GLI_tdstDX8DriverInfo (gli_dx8.h) */
 
 #define GLI_C_ulDriverCapsPerspective 0x00000004u /* correction de perspective des textures */
 #define GLI_C_ulSFXLightReflection 1u        /* options d'effets (GLI_vSetSFXOption) */
@@ -83,17 +62,15 @@ extern IDirect3DSurface8 *GLI_DX8_g_p_stRenderTextureZBuffer;
 extern GLI_tdstTexture *GLI_g_p_stTextureForBlit;
 extern GLI_tdstMaterial *GLI_g_p_stMaterialForBlit;
 extern tdstEngineStructure GAM_g_stEngineStructure;
-extern GLI_tdstDX8DriverInfo GLI_DX8_g_stDriverInfo;
-extern GLI_tdstDX8TextureStages GLI_DX8_g_stTextureStages;
 extern ubiU32 GLI_g_ulNbRainVertices;
 extern IDirect3DVertexBuffer8 *GLI_g_p_stRainVertexBuffer;
 extern IDirect3DIndexBuffer8 *GLI_g_p_stQuadIndexBuffer;
 extern IDirect3DVertexBuffer8 *GLI_g_p_stSpriteVertexBuffer;
-extern void *GLI_g_p_vSpriteVertices;
+extern GLI_tdstSpriteVertex *GLI_g_p_vSpriteVertices;
 extern IDirect3DVertexBuffer8 *GLI_g_p_stSprite2VertexBuffer;
 extern void *GLI_g_p_vSprite2Vertices;
 extern IDirect3DVertexBuffer8 *GLI_g_p_stVB3DVertexBuffer;
-extern ubiU32 GLI_g_ulSpriteEngineUnknown5bc;
+extern ubiU32 GLI_g_ulNbSpriteVertices;
 extern ubiS32 GLI_g_lFirstUndrawnVertexInVB3D;
 extern GLI_tdstMaterial *GLI_g_p_stWorldSpriteMaterial;
 extern ubiU8 GLI_g_a_bVB3DLocked[];
@@ -853,7 +830,7 @@ void GLI_DX8_DesInitSpriteEngine(void)
         GLI_g_p_stQuadIndexBuffer = NULL;
     }
     GLI_g_lNbVerticesInVB3D = 0;
-    GLI_g_ulSpriteEngineUnknown5bc = 0;
+    GLI_g_ulNbSpriteVertices = 0;
     GLI_g_lFirstUndrawnVertexInVB3D = 0;
     GLI_g_ulNbRainVertices = 0;
     GLI_g_p_stWorldSpriteMaterial = NULL;
@@ -2022,4 +1999,72 @@ void GLI_fn_vDrawCinemascopeBorders(GLD_tdstViewportAttributes *p_stVpt, ubiU32 
     ulBottom = ulHeight * ulBottomPercent / GLI_C_ulPercent;
     GLI_vDraw2DRectangleWithColor(0.0f, (float)p_stVpt->ulWidth, (float)(ubiS32)(ulTop + ulBottom - 1),
                                   (float)p_stVpt->ulUnknown00, &GLI_g_stCinemascopeMaterial, 0);
+}
+
+/* ==== Lot affsys : listes de sprites générés (feuilles, pluie…) ====================================== */
+
+extern MTH3D_tdstVector GLI_g_stSpriteGenUp;
+extern MTH3D_tdstVector GLI_g_stSpriteGenSide;
+extern GLI_tdstCamera *GLI_g_p_stSpriteGenCamera;
+
+void GLI_vDoTransparentTextureSelectionForSpritegen(void);
+void MAT_fn_vFastInvert(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc);
+
+#define GLI_C_ulMaterialCopySize 392        /* octets du matériau recopiés dans le matériau de la liste */
+
+/* 0x114b10 : début d'une liste de sprites générés : tampon de sommets (pluie), tampon d'index des quads et matériau
+ * de la liste créés au besoin ; matériau courant recopié (défilement remis à 0) et choisi ; axes « largeur » et
+ * « hauteur » des sprites d'après l'inverse de (caméra × matrice courante), multipliés par les tailles ; tampon
+ * verrouillé (vidé) pour l'écriture des sommets */
+void GLI_vStartDrawWorldSpriteList(void *p_vUnused, float xSizeX, float xSizeY, GLD_tdstViewportAttributes *p_stVpt,
+                                   ubiU32 ulUnused)
+{
+    MAT_tdstTransformation stMatrix;
+    GLI_tdstCamera *p_stCam;
+
+    (void)p_vUnused;
+    (void)ulUnused;
+    if (GLI_g_p_stRainVertexBuffer == NULL) {
+        IDirect3DVertexBuffer8 *p_stVertexBuffer;
+        ubiU32 ulUsage = 0x208;                 /* D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC */
+        DX8_HRESULT hResult;
+
+        if (!GLIDX8_fnc_IsTnLHardware())
+            ulUsage |= 0x10;                    /* D3DUSAGE_SOFTWAREPROCESSING */
+        hResult = IDirect3DDevice8_CreateVertexBuffer(GLI_DX8_g_p_stDevice, GLI_C_ulRainBufferSize, ulUsage,
+                                                      GLI_C_ulRainFVF, 0 /* D3DPOOL_DEFAULT */, &p_stVertexBuffer);
+        if (hResult < 0) {
+            GLI_DRV_fn_vDX8Error(hResult);
+            p_stVertexBuffer = NULL;
+        }
+        GLI_g_p_stRainVertexBuffer = p_stVertexBuffer;
+    }
+    if (GLI_g_p_stQuadIndexBuffer == NULL)
+        GLI_g_p_stQuadIndexBuffer = GLI_lpCreateVertexBufferIndexArrayForSpriteGenQuads(GLI_C_ulNbRainQuads);
+    if (GLI_g_p_stRainMaterial == NULL)
+        GLI_xCreateMaterial(&GLI_g_p_stRainMaterial);
+    R3_MemMove(GLI_g_p_stRainMaterial, GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial, GLI_C_ulMaterialCopySize);
+    GLI_g_p_stRainMaterial->a_stMultiMaterial[0].xCurrentPosU = 0.0f;
+    GLI_g_p_stRainMaterial->a_stMultiMaterial[0].xCurrentPosV = 0.0f;
+    GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = GLI_g_p_stRainMaterial;
+    GLI_BIG_GLOBALS->d_xRLILightMapU = NULL;
+    GLI_vDoTransparentTextureSelectionForSpritegen();
+    p_stCam = (GLI_tdstCamera *)p_stVpt->p_vSpecificToXD->p_stCam;
+    GLI_g_p_stSpriteGenCamera = p_stCam;
+    MAT_fn_vCompose(&stMatrix, &p_stCam->stMatrix, GLI_BIG_GLOBALS->p_stCurrentMatrix);
+    MAT_fn_vFastInvert(&stMatrix, &stMatrix);
+    GLI_g_stSpriteGenSide.xX = stMatrix.stTransformMatrix.stCol_0.xX * xSizeX;
+    GLI_g_stSpriteGenSide.xY = stMatrix.stTransformMatrix.stCol_0.xY * xSizeX;
+    GLI_g_stSpriteGenSide.xZ = stMatrix.stTransformMatrix.stCol_0.xZ * xSizeX;
+    GLI_g_stSpriteGenUp.xX = stMatrix.stTransformMatrix.stCol_1.xX * xSizeY;
+    GLI_g_stSpriteGenUp.xY = stMatrix.stTransformMatrix.stCol_1.xY * xSizeY;
+    GLI_g_stSpriteGenUp.xZ = stMatrix.stTransformMatrix.stCol_1.xZ * xSizeY;
+    if (GLI_g_p_stRainVertexBuffer == NULL) {
+        GLI_g_p_ucRainVertices = NULL;
+        return;
+    }
+    if (IDirect3DVertexBuffer8_Lock(GLI_g_p_stRainVertexBuffer, 0, 0, &GLI_g_p_ucRainVertices, D3DLOCK_DISCARD) < 0)
+        GLI_g_p_ucRainVertices = NULL;
+    else
+        GLI_g_p_ucRainCurrentVertex = GLI_g_p_ucRainVertices;
 }

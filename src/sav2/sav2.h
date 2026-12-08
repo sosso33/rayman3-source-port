@@ -55,9 +55,37 @@ R3_CHECK_OFFSET(SAV2_tdstElement, uValue, 0x14);
 #define SAV2_C_ucTypeMask 0x0f
 #define SAV2_C_ucFlagPersistent 0x10            /* champ persistant (sinon : en attente, « pipeline »), supposé */
 
+/* Données fixes de la sauvegarde (options et progression, 232 octets, en tête de SAV2_g_stList) */
+#define SAV2_C_lNbRedefKeys 13
+typedef struct SAV2_tdstFixedData {
+    ubiU32 a20_ulEnvScore[20];                /* +0x00 recopié dans M2D_g_a_stEnvScore */
+    ubiU32 a4_ulEndCodeInfo[4];               /* +0x50 recopié dans M2D_g_a4_ulEndCodeInfo */
+    ubiU32 ulEndOfGame;                       /* +0x60 */
+    ubiS32 lMaxEnvNumber;                     /* +0x64 */
+    MTH_tdxReal xUnknown68;                   /* +0x68 remis à 0 au chargement */
+    MTH_tdxReal xUnknown6c;                   /* +0x6c remis à 0 au chargement */
+    ubiU8 ucUnknown70;                        /* +0x70 remis à 0 au chargement */
+    ubiS8 cVibrations;                        /* +0x71 SAV2_g_bVibrationsEnabled */
+    ubiS8 cPadInvertAxis1;                    /* +0x72 IPT_g_lPadInvertAxis1 */
+    ubiS8 cPadInvertAxis0;                    /* +0x73 IPT_g_lPadInvertAxis0 */
+    ubiS16 a13_swRedefKey[SAV2_C_lNbRedefKeys]; /* +0x74 touches redéfinies */
+    ubiS16 a13_swRedefPad[SAV2_C_lNbRedefKeys]; /* +0x8e boutons de manette redéfinis */
+    ubiU8 aUnknownA8[0xac - 0xa8];
+    ubiS32 bInRevisitMode;                    /* +0xac */
+    ubiU32 ulRevisitScore;                    /* +0xb0 */
+    ubiU32 ulTotalScore;                      /* +0xb4 */
+    ubiS32 lCurrentEnvNumber;                 /* +0xb8 (aussi environnement de revisite) */
+    ubiU32 ulUnknownBc;                       /* +0xbc */
+    ubiU8 aUnknownC0[0xd4 - 0xc0];
+    char szGameName[0xe8 - 0xd4];             /* +0xd4 nom de la partie */
+} SAV2_tdstFixedData;
+R3_CHECK_OFFSET(SAV2_tdstFixedData, a13_swRedefPad, 0x8e);
+R3_CHECK_OFFSET(SAV2_tdstFixedData, szGameName, 0xd4);
+_Static_assert(sizeof(SAV2_tdstFixedData) == 0xe8, "SAV2_tdstFixedData");
+
 /* Liste des champs (SAV2_g_stList, vue partielle) */
 typedef struct SAV2_tdstList {
-    ubiU8 aUnknown000[0xe8];                  /* remis à zéro par SAV2_fn_vDeleteAllList */
+    SAV2_tdstFixedData stFixed;               /* +0x00 remis à zéro par SAV2_fn_vDeleteAllList */
     SAV2_tdstElement *p_stFirstElement;       /* +0xe8 */
     SAV2_tdstElement *p_stLastElement;        /* +0xec */
     ubiU32 ulNbElements;                      /* +0xf0 */

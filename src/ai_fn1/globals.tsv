@@ -21,3 +21,8 @@ SAV2_g_bVarsNeedToBeSet	0x443c	4	ubiS32 : drapeau « variables à fixer » de SA
 IPT_g_lPadInvertAxis0	0x257274	4	ubiS32 : axe 0 de la manette inversé (supposé)
 IPT_g_lPadInvertAxis1	0x257278	4	ubiS32 : axe 1 de la manette inversé (supposé)
 AI_g_ucSoundRequestKind	0x16baf0	1	ubiU8 : genre de la requête sonore de l'IA en cours (1 : canal des lèvres, 2 : ambiance 759 ; supposé), remis à 0 après
+AI_g_szCreditsPath	0x16b948	256	char[256] : chemin du fichier du générique (Credits.txt), rempli à l'initialisation (377)
+AI_g_ulCreditsNbLines	0x16ba48	4	ubiU32 : nombre de lignes allouées pour le générique
+AI_g_stCreditsInfo	0x16ba4c	20	AI_tdstCreditsInfo : nombre de chapitres (« \c ») et valeurs d'en-tête \1 à \4 du fichier du générique
+AI_g_d_szCreditsLines	0x16ba60	4	char** : lignes du générique (AI_g_ulCreditsNbLines, longueur en-tête \3 + 1)
+AI_g_lPS2Value4000	0x4438	4	ubiS32 : valeur rendue puis remise à 0 par la fonction PS2 237 de code 4000 (rôle inconnu ; zone du TOC)

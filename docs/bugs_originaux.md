@@ -38,6 +38,35 @@ corrigées dans `src/` et listées dans l'État du README.
 | `LNK_fn_p_FollowLinkDirection` | 0x922f0 | `src/lnk/lnk.c` | calcule le perso désigné par l'ultra-opérateur, puis cherche l'acteur de `hSO` lui-même (le perso calculé n'est jamais utilisé) | utiliser le perso de l'ultra-opérateur |
 | `DEMO_fn_vLoadFromFile` | 0x19b550 | `src/demo/demo.c` | si le fichier de démo ne s'ouvre pas, redemande le CD **sans fin** (« Please insert the CD ») | abandonner après un refus |
 | `fn_ucSetFieldValue` | 0x744d0 | `src/ai_interp/dsgvar.c` | aucun contrôle de l'identifiant de champ : au-delà des 20 champs, la table des variables de conception est lue à la place, et la fonction appelée reçoit trop peu d'arguments | refuser un identifiant hors table |
+| `CAM_fn_vComputeSpeed` | 0x7b470 | `src/cam/cam.c` | drapeau DNM 0x04 : la vitesse linéaire calculée sert aussi de vitesse angulaire (remise à zéro faite dans l'autre branche seulement) ; un test porte sur `ucPerIAFlags & 0x1000`, bit hors d'un octet, toujours faux | vitesse angulaire nulle ; un bit de l'octet |
+| `fn_p_InitCamShooter` | 0x8a5a0 | `src/ai_interp/cam_shooter.c` | sans dynamique pour le perso suivi, écrit trois zéros à travers l'ancien pointeur `p_stTargetSpeed` | faire pointer le champ sur un vecteur nul |
+| `WPG_fn_lShortestPath` | 0x6e9e0 | `src/wp/wpg.c` | en retirant un nœud de la liste ouverte, déplace un élément de trop : lit après la fin de la liste (et du bloc si elle est pleine) | déplacer (n − i − 1) éléments |
+| `COL_fn_vAddInStaticCollisionTable` | 0x952b0 | `src/col/col.c` | insertion triée : déplace un obstacle de moins sauf si la table finit juste avant une adresse sans rapport (données+0x183ea0) ; le dernier obstacle est perdu | déplacer tous les obstacles suivants |
+| `fn_p_st3DProc` (procédure 172) | 0x61dc0 | `src/ai_fn2/proc_3d.c` | ne continue que si le canal n'a PAS de super-objet, puis recopie sa matrice (lecture à l'adresse 0x24) | test inversé (`!= NULL`) |
+| `fn_p_stCreditsManagementFunctions` (cas 377) | 0x3eef0 | `src/ai_fn1/credits.c` | valeurs d'en-tête \1, \2… rangées par un pointeur sans borne (une cinquième écraserait `AI_g_d_szCreditsLines`) | borner à la table |
+| `fn_p_stCode4TextAffiche` | 0x49770 | `src/ai_fn2/texte_affiche.c` | acteur texte non créé : état final écrit dans l'emplacement 0 ; acteur non trouvé : le numéro 30 indexe hors de la table | ne rien écrire |
+| `fn_vComputeFinalFrameMatrix`, `…ForInterAnim`, `fn_vUpdateFrameMatrix`, `…ForSubAnim`, `…ForInterAnim` | 0x18ad90, 0x18abf0, 0x18d260, 0x18b750, 0x18c780 | `src/ai_engine/interpol.c` | drapeau passé à `fn_v_MergePositions` : `(ubiU8)(drapeaux & 0x800)`, toujours 0 ; la translation de base tournée est donc toujours retirée | `(drapeaux & 0x800) != 0` |
+| `fn_p_stCreateIntermediateAnimation` | 0x18c340 | `src/ai_engine/interpol.c` | tâches de morphing de 38 octets en partie non remplies (pile recopiée dans le tas) ; table des transitions pleine : rend NULL sans libérer l'animation (fuite) | initialiser ; libérer |
+| `fn_v_InterpolBetweenKeys` | 0x18d970 | `src/ai_engine/interpol.c` | la branche t == 0 / 0x40 / 0x2000 reteste le bit 0x40, déjà vrai : le cas « repère d'échelle de la clé » est du code mort | tester un autre bit |
+| `fn_p_vStaRealloc` | 0x15c0c0 | `src/ai_engine/memory.c` | zone libre plus bas : copie la NOUVELLE taille (lecture au-delà de la zone quand elle grandit) ; sans zone libre avant : lit une taille à l'adresse 0 | copier l'ancienne taille |
+| `fn_iAppendKey` | 0x1cd280 | `src/ai_engine/menu.c` | lit toujours un octet de clé de plus que les bits demandés | |
+| `fn_vSetLevelName` | 0x197c60 | `src/ai_engine/game_loop.c` | contrôle des chiffres après « $ » (`< '0' && > '9'`) impossible ; premier nombre lu seulement si `lSubMapNumber` était déjà non nul | `||` ; lecture inconditionnelle |
+| `fn_v_EngMain_GlobalInitBeforeCreateFrame` | 0x17a990 | `src/main/init.c` | sans « : » dans le chemin, `strncpy` de longueur -1 et écriture de `szDirectory[-1]` | gérer l'absence de « : » |
+| `fn_bTestSamePosition` | 0x18bf00 | `src/ai_engine/interpol.c` | déréférence les entrées nulles des canaux sans numéro (page 0) | ignorer ces canaux |
+| `FIL_fn_bValidatePath` | 0xa6120 | `src/fil/fil.c` | chemin commençant par « \ » : la boucle s'arrête après `chdir("\\")`, les niveaux suivants ne sont ni créés ni visités | avancer au niveau suivant |
+| `FIL_fn_vSaveGFInFile` | 0xa2970 | `src/fil/fil.c` | une suite qui atteint la fin de la composante est écrite avec un octet de moins | |
+| `GLI_vSetFog2` | 0x125650 | `src/gli/gli_fog.c` | distance d'affichage inférieure à la fin du brouillard : `xFarDistance` reçoit le 4e paramètre au lieu de la fin | borner à la fin |
+| `GLI_xRefreshAnimatedTexture` | 0x1776b0 | `src/gli/gli_misc.c` | sprite du monde : le facteur 0,75 ne s'applique pas à la première texture | toutes les textures |
+| `GLD_bCreateDevice` | 0x12d960 | `src/gld/gld.c` | plus de place : le périphérique est rangé dans `GLD_g_a_p_stDevices[-1]` | refuser |
+| `INO_fn_vReleaseAllDevices` | 0x132d20 | `src/ino/ino_dev.c` | `Release` avant `Unacquire` | l'ordre inverse |
+| `INO_fn_hCreateDevice` | 0x133e50 | `src/ino/ino_dev.c` | fuite mémoire pour un type inconnu, et de l'historique quand l'association échoue | libérer |
+| `GrassFx_vCreateEffectFromEIT`, `SAV2_fn_vSetAValueAtIndex` | 0xfcd40, 0x1a1470 | `src/fx/fx.c`, `src/sav2/sav2.c` | écriture dans un bloc NULL si l'allocation échoue | tester l'allocation |
+| `TFMT_pszReadNextChar` | 0x1b9f40 | `src/tfmt/tfmt.c` | une commande qui en suit immédiatement une autre est lue avec « / » pour lettre, et sa valeur est sautée | lire la commande suivante |
+
+Cas douteux, non marqués « sic » : `CAM_fn_vComputeSpeed` (un écart à la distance minimale > 1 divise la vitesse
+angulaire, < −1 la multiplie) ; `COL_fn_vCollideStaticSphereWithStaticAlignedBox` (0x97650 : le point de contact
+passe dans le repère monde par la seule translation) ; `fn_p_stCode4FormateTexte` (0x5acb0, cas 535 : même valeur
+découpée en jours, année = v/372, et en millisecondes, heures sans modulo 24 ; tampon `sprintf` de 8 octets).
 
 ## 2. Lectures de mémoire non initialisée (comportement indéfini)
 

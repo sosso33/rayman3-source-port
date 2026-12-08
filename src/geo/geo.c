@@ -886,8 +886,7 @@ GLI_tdhMaterial GEO_hGetVisualMaterialOfGeometricObjectElement(GEO_tdstGeometric
     case GEO_C_xElementIndexedTriangles:
         return GEO_M_Triangles(p_stObj, xElem)->hMaterial;
     case GEO_C_xElementFaceMaps: {
-        GEO_tdstFaceMapFace *a_stFaces =
-            (GEO_tdstFaceMapFace *)((GEO_tdstElementFaceMaps *)GEO_M_Element(p_stObj, xElem))->aReserved[1];
+        GEO_tdstFaceMapFace *a_stFaces = ((GEO_tdstElementFaceMaps *)GEO_M_Element(p_stObj, xElem))->d_stListOfFaces;
 
         GEO_xGetFaceMapDescriptorVisualMaterial(a_stFaces[xIndex].hDescriptor, &hMaterial);
         return hMaterial;
@@ -1170,4 +1169,361 @@ ubiS32 GEO_xComputeIndexUsedByElements(GEO_tdstGeometricObject *p_stObj)
                     p_stTri->d_xIndexUsedByElement[ulNbIndex++] = (ubiS16)(ulByte * 8 + ulBit);
     }
     return xElem;
+}
+
+/* ---- vague 6 ---- */
+
+#define GEO_C_xZeroCoord 0.0f
+#define GEO_C_xOneCoord 1.0f
+#define GEO_C_ucMemoryChannelNormals 0 /* canal HMU des normales des points (supposé) */
+/* Cache au compilateur l'origine d'une borne de fin : l'original compare les adresses sans signe (cmplw) et
+ * clang supposerait sinon que base + n ne déborde pas (boucle déroulée sans test initial) */
+#define GEO_M_Launder(p) __asm__("" : "+r"(p))
+
+static ACP_tdxBool GEO_fn_bIsNullVector(MTH3D_tdstVector *p_stV)
+{
+    return (R3_FloatBits(p_stV->xX) & 0x7FFFFFFFu) == 0 && (R3_FloatBits(p_stV->xY) & 0x7FFFFFFFu) == 0
+           && (R3_FloatBits(p_stV->xZ) & 0x7FFFFFFFu) == 0;
+}
+
+/* Ajoute la normale à celle du point (composantes écrites une à une, point relu à chaque fois) */
+static void GEO_fn_vAddToPointNormal(GEO_tdstGeometricObject *p_stObj, ubiS16 *p_xIndex, MTH3D_tdstVector *p_stN)
+{
+    MTH3D_tdstVector *p_stPoint = &p_stObj->d_stListOfPointsNormals[*p_xIndex];
+    MTH_tdxReal xX = p_stPoint->xX + p_stN->xX;
+    MTH_tdxReal xY = p_stPoint->xY + p_stN->xY;
+    MTH_tdxReal xZ = p_stPoint->xZ + p_stN->xZ;
+
+    p_stPoint->xX = xX;
+    p_stObj->d_stListOfPointsNormals[*p_xIndex].xY = xY;
+    p_stObj->d_stListOfPointsNormals[*p_xIndex].xZ = xZ;
+}
+
+/* Normales des faces d'un élément (index des sommets tous les lStride octets) ; chaque normale non nulle, encore
+ * pondérée par la surface, est ajoutée à celles des trois sommets, puis normalisée. La liste des normales des faces
+ * est relue dans l'élément (*p_d_stFacesNormals) à chaque accès. */
+static void GEO_fn_vComputeFacesNormals(GEO_tdstGeometricObject *p_stObj, ubiU8 *p_ucFace, ubiS32 lStride,
+                                        ubiS16 xNbFaces, MTH3D_tdstVector **p_d_stFacesNormals)
+{
+    ubiU8 *p_ucEnd = p_ucFace + xNbFaces * lStride;
+    MTH3D_tdstVector stNormal, *p_stFaceNormal;
+    MTH_tdxReal xInv;
+    ubiS32 i;
+
+    GEO_M_Launder(p_ucEnd);
+    for (i = 0; p_ucFace < p_ucEnd; p_ucFace += lStride, i++) {
+        GEO_tdstTripledIndex *p_stFace = (GEO_tdstTripledIndex *)p_ucFace;
+
+        GEO_xComputeNormalWeightedBySurf(&stNormal, &p_stObj->d_stListOfPoints[p_stFace->a3_xIndex[0]],
+                                         &p_stObj->d_stListOfPoints[p_stFace->a3_xIndex[1]],
+                                         &p_stObj->d_stListOfPoints[p_stFace->a3_xIndex[2]]);
+        p_stFaceNormal = &(*p_d_stFacesNormals)[i];
+        p_stFaceNormal->xX = stNormal.xX;
+        p_stFaceNormal->xY = stNormal.xY;
+        p_stFaceNormal->xZ = stNormal.xZ;
+        if (GEO_fn_bIsNullVector(&stNormal))
+            continue;
+        GEO_fn_vAddToPointNormal(p_stObj, &p_stFace->a3_xIndex[0], &stNormal);
+        GEO_fn_vAddToPointNormal(p_stObj, &p_stFace->a3_xIndex[1], &stNormal);
+        GEO_fn_vAddToPointNormal(p_stObj, &p_stFace->a3_xIndex[2], &stNormal);
+        p_stFaceNormal = &(*p_d_stFacesNormals)[i];
+        xInv = GEO_C_xOneCoord
+               / (MTH_tdxReal)sqrt((double)(p_stFaceNormal->xZ * p_stFaceNormal->xZ
+                                            + (p_stFaceNormal->xX * p_stFaceNormal->xX
+                                               + p_stFaceNormal->xY * p_stFaceNormal->xY)));
+        p_stFaceNormal = &(*p_d_stFacesNormals)[i];
+        {
+            MTH_tdxReal xX = xInv * p_stFaceNormal->xX;
+            MTH_tdxReal xY = xInv * p_stFaceNormal->xY;
+            MTH_tdxReal xZ = xInv * p_stFaceNormal->xZ;
+
+            p_stFaceNormal->xX = xX;
+            (*p_d_stFacesNormals)[i].xY = xY;
+            (*p_d_stFacesNormals)[i].xZ = xZ;
+        }
+    }
+}
+
+/* 0xe8a60 : normales des faces (triangles indexés et faces « map ») et des points de l'objet : normale d'un point
+ * = somme des normales (pondérées par la surface) des faces qui l'utilisent, normalisée ; (0, 0, 1) si nulle. La
+ * liste des normales des points est allouée si besoin. Ne rend rien (préfixe x). */
+void GEO_xComputeObjectNormals(GEO_tdstGeometricObject *p_stObj)
+{
+    MTH3D_tdstVector *p_stN, *p_stEnd;
+    MTH_tdxReal xInv;
+    ubiS16 xElem, xType;
+
+    if (p_stObj->xNbPoints == 0)
+        return;
+    if (p_stObj->d_stListOfPointsNormals == NULL)
+        p_stObj->d_stListOfPointsNormals = (MTH3D_tdstVector *)HMU_fn_p_vMalloc(
+            (ubiU32)(p_stObj->xNbPoints * (ubiS32)sizeof(MTH3D_tdstVector)), GEO_C_ucMemoryChannelNormals);
+    p_stN = p_stObj->d_stListOfPointsNormals;
+    p_stEnd = p_stN + p_stObj->xNbPoints;
+    GEO_M_Launder(p_stEnd);
+    for (; p_stN < p_stEnd; p_stN++)
+        p_stN->xX = p_stN->xY = p_stN->xZ = GEO_C_xZeroCoord;
+
+    for (xElem = 0; xElem < p_stObj->xNbElements; xElem++) {
+        xType = p_stObj->d_xListOfElementsTypes[xElem];
+        if (xType == GEO_C_xElementIndexedTriangles) {
+            GEO_tdstElementIndexedTriangles *p_stTri = GEO_M_Triangles(p_stObj, xElem);
+
+            GEO_fn_vComputeFacesNormals(p_stObj, (ubiU8 *)p_stTri->d_stListOfFacesTripled,
+                                        (ubiS32)sizeof(GEO_tdstTripledIndex), p_stTri->xNbFaces,
+                                        &p_stTri->d_stListOfFacesNormals);
+        } else if (xType == GEO_C_xElementFaceMaps) {
+            GEO_tdstElementFaceMaps *p_stMaps = (GEO_tdstElementFaceMaps *)GEO_M_Element(p_stObj, xElem);
+
+            GEO_fn_vComputeFacesNormals(p_stObj, (ubiU8 *)p_stMaps->d_stListOfFaces,
+                                        (ubiS32)sizeof(GEO_tdstFaceMapFace), p_stMaps->xNbFaces,
+                                        &p_stMaps->d_stListOfFacesNormals);
+        }
+    }
+
+    p_stN = p_stObj->d_stListOfPointsNormals;
+    p_stEnd = p_stN + p_stObj->xNbPoints;
+    GEO_M_Launder(p_stEnd);
+    for (; p_stN < p_stEnd; p_stN++) {
+        if (GEO_fn_bIsNullVector(p_stN)) {
+            p_stN->xX = GEO_C_xZeroCoord;
+            p_stN->xY = GEO_C_xZeroCoord;
+            p_stN->xZ = GEO_C_xOneCoord;
+        } else {
+            xInv = GEO_C_xOneCoord / (MTH_tdxReal)sqrt((double)(p_stN->xZ * p_stN->xZ
+                                                                + (p_stN->xX * p_stN->xX + p_stN->xY * p_stN->xY)));
+            {
+                MTH_tdxReal xX = xInv * p_stN->xX, xY = xInv * p_stN->xY, xZ = xInv * p_stN->xZ;
+
+                p_stN->xX = xX;
+                p_stN->xY = xY;
+                p_stN->xZ = xZ;
+            }
+        }
+    }
+}
+
+/* Boîte réduite au point (mots copiés un à un, le point relu à chaque fois comme l'original) */
+#define GEO_M_vInitBoxWithPoint(p_stBox, stPoint)                    \
+    do {                                                             \
+        R3_CopyWord(&(p_stBox)->stMinPoint.xX, &(stPoint).xX);       \
+        R3_CopyWord(&(p_stBox)->stMinPoint.xY, &(stPoint).xY);       \
+        R3_CopyWord(&(p_stBox)->stMinPoint.xZ, &(stPoint).xZ);       \
+        R3_CopyWord(&(p_stBox)->stMaxPoint.xX, &(stPoint).xX);       \
+        R3_CopyWord(&(p_stBox)->stMaxPoint.xY, &(stPoint).xY);       \
+        R3_CopyWord(&(p_stBox)->stMaxPoint.xZ, &(stPoint).xZ);       \
+    } while (0)
+
+#define GEO_M_Point(p_stObj, xIndex) ((p_stObj)->d_stListOfPoints[(xIndex)])
+#define GEO_M_vAddPoint(p_stBox, p_stObj, xIndex)                                                         \
+    GEO_fn_vUpdateMinMaxBoxWithPoint(&(p_stBox)->stMinPoint, &(p_stBox)->stMaxPoint,                      \
+                                     &GEO_M_Point(p_stObj, (xIndex)))
+
+/* 0xe9330 : boîte englobante xIndex de l'objet = boîte des points utilisés par les éléments qui s'y rattachent
+ * (faces, sprites, points, lignes, sphères — centre seulement —, boîtes alignées, cônes — extrémités seulement) ;
+ * elle part du premier point du premier élément non vide. */
+void GEO_vComputeObjectParallelBox(GEO_tdstGeometricObject *p_stObj, ubiS16 xIndex)
+{
+    GEO_tdstParallelBox *p_stBox = GEO_hGetParallelBox(p_stObj, xIndex);
+    ACP_tdxBool bStarted = 0;
+    ubiS16 xElem, i;
+
+    if (p_stBox == NULL)
+        return;
+    for (xElem = 0; xElem < p_stObj->xNbElements; xElem++) {
+        if (xIndex != GEO_xGetParallelBoxIndexOfElement(p_stObj, xElem))
+            continue;
+        switch ((ubiU16)p_stObj->d_xListOfElementsTypes[xElem]) {
+        case GEO_C_xElementIndexedTriangles: {
+            GEO_tdstElementIndexedTriangles *p_stEl = GEO_M_Triangles(p_stObj, xElem);
+
+            if (!bStarted && p_stEl->xNbFaces != 0) {
+                bStarted = 1;
+                GEO_M_vInitBoxWithPoint(p_stBox, GEO_M_Point(p_stObj, p_stEl->d_stListOfFacesTripled[0].a3_xIndex[0]));
+            }
+            for (i = 0; i < p_stEl->xNbFaces; i++) {
+                GEO_M_vAddPoint(p_stBox, p_stObj, p_stEl->d_stListOfFacesTripled[i].a3_xIndex[0]);
+                GEO_M_vAddPoint(p_stBox, p_stObj, p_stEl->d_stListOfFacesTripled[i].a3_xIndex[1]);
+                GEO_M_vAddPoint(p_stBox, p_stObj, p_stEl->d_stListOfFacesTripled[i].a3_xIndex[2]);
+            }
+            break;
+        }
+        case GEO_C_xElementFaceMaps: {
+            GEO_tdstElementFaceMaps *p_stEl = (GEO_tdstElementFaceMaps *)GEO_M_Element(p_stObj, xElem);
+
+            if (!bStarted && p_stEl->xNbFaces != 0) {
+                bStarted = 1;
+                GEO_M_vInitBoxWithPoint(p_stBox, GEO_M_Point(p_stObj, p_stEl->d_stListOfFaces[0].stFaceIndex.a3_xIndex[0]));
+            }
+            for (i = 0; i < p_stEl->xNbFaces; i++) {
+                GEO_M_vAddPoint(p_stBox, p_stObj, p_stEl->d_stListOfFaces[i].stFaceIndex.a3_xIndex[0]);
+                GEO_M_vAddPoint(p_stBox, p_stObj, p_stEl->d_stListOfFaces[i].stFaceIndex.a3_xIndex[1]);
+                GEO_M_vAddPoint(p_stBox, p_stObj, p_stEl->d_stListOfFaces[i].stFaceIndex.a3_xIndex[2]);
+            }
+            break;
+        }
+        case GEO_C_xElementSprites: {
+            GEO_tdstElementSprites *p_stEl = (GEO_tdstElementSprites *)GEO_M_Element(p_stObj, xElem);
+
+            if (!bStarted && p_stEl->xNbSprites != 0) {
+                bStarted = 1;
+                GEO_M_vInitBoxWithPoint(
+                    p_stBox, GEO_M_Point(p_stObj, ((GEO_tdstIndexedSprite *)p_stEl->d_stListOfSprites)[0].xCenterPoint));
+            }
+            for (i = 0; i < p_stEl->xNbSprites; i++)
+                GEO_M_vAddPoint(p_stBox, p_stObj, ((GEO_tdstIndexedSprite *)p_stEl->d_stListOfSprites)[i].xCenterPoint);
+            break;
+        }
+        case GEO_C_xElementPoints: {
+            GEO_tdstElementPoints *p_stEl = (GEO_tdstElementPoints *)GEO_M_Element(p_stObj, xElem);
+
+            if (!bStarted && p_stEl->xNbPoints != 0) {
+                bStarted = 1;
+                GEO_M_vInitBoxWithPoint(p_stBox, GEO_M_Point(p_stObj, p_stEl->d_xListOfPoints[0]));
+            }
+            for (i = 0; i < p_stEl->xNbPoints; i++)
+                GEO_M_vAddPoint(p_stBox, p_stObj, p_stEl->d_xListOfPoints[i]);
+            break;
+        }
+        case GEO_C_xElementLines: {
+            GEO_tdstElementLines *p_stEl = (GEO_tdstElementLines *)GEO_M_Element(p_stObj, xElem);
+
+            if (!bStarted && p_stEl->xNbLines != 0) {
+                bStarted = 1;
+                GEO_M_vInitBoxWithPoint(p_stBox, GEO_M_Point(p_stObj, p_stEl->d_stListOfLines[0].a2_xIndex[0]));
+            }
+            for (i = 0; i < p_stEl->xNbLines; i++) {
+                GEO_M_vAddPoint(p_stBox, p_stObj, p_stEl->d_stListOfLines[i].a2_xIndex[0]);
+                GEO_M_vAddPoint(p_stBox, p_stObj, p_stEl->d_stListOfLines[i].a2_xIndex[1]);
+            }
+            break;
+        }
+        case GEO_C_xElementSpheres: {
+            GEO_tdstElementSpheres *p_stEl = GEO_M_Spheres(p_stObj, xElem);
+
+            if (!bStarted && p_stEl->xNbSpheres != 0) {
+                bStarted = 1;
+                GEO_M_vInitBoxWithPoint(p_stBox, GEO_M_Point(p_stObj, p_stEl->d_stListOfSpheres[0].xCenterPoint));
+            }
+            for (i = 0; i < p_stEl->xNbSpheres; i++)
+                GEO_M_vAddPoint(p_stBox, p_stObj, p_stEl->d_stListOfSpheres[i].xCenterPoint);
+            break;
+        }
+        case GEO_C_xElementAlignedBoxes: {
+            GEO_tdstElementAlignedBoxes *p_stEl = (GEO_tdstElementAlignedBoxes *)GEO_M_Element(p_stObj, xElem);
+
+            if (!bStarted && p_stEl->xNbAlignedBoxes != 0) {
+                bStarted = 1;
+                GEO_M_vInitBoxWithPoint(p_stBox, GEO_M_Point(p_stObj, p_stEl->d_stListOfAlignedBoxes[0].xMinPoint));
+            }
+            for (i = 0; i < p_stEl->xNbAlignedBoxes; i++) {
+                GEO_M_vAddPoint(p_stBox, p_stObj, p_stEl->d_stListOfAlignedBoxes[i].xMinPoint);
+                GEO_M_vAddPoint(p_stBox, p_stObj, p_stEl->d_stListOfAlignedBoxes[i].xMaxPoint);
+            }
+            break;
+        }
+        case GEO_C_xElementCones: {
+            GEO_tdstElementCones *p_stEl = GEO_M_Cones(p_stObj, xElem);
+
+            if (!bStarted && p_stEl->xNbCones != 0) {
+                bStarted = 1;
+                GEO_M_vInitBoxWithPoint(p_stBox, GEO_M_Point(p_stObj, p_stEl->d_stListOfCones[0].xIndexOfPoint1));
+            }
+            for (i = 0; i < p_stEl->xNbCones; i++) {
+                GEO_M_vAddPoint(p_stBox, p_stObj, p_stEl->d_stListOfCones[i].xIndexOfPoint1);
+                GEO_M_vAddPoint(p_stBox, p_stObj, p_stEl->d_stListOfCones[i].xIndexOfPoint2);
+            }
+            break;
+        }
+        default:
+            break;
+        }
+    }
+}
+
+/* Modes « look at » (GEO_tdstGeometricObject.ulType) */
+#define GEO_C_ulLookAtKeepAxisJ 3 /* l'axe J de la matrice reste fixe (noms supposés) */
+#define GEO_C_ulLookAtKeepAxisK 2 /* l'axe K de la matrice reste fixe */
+
+/* Norme (z² + (x² + y²)) */
+static MTH_tdxReal GEO_fn_xNorm(MTH3D_tdstVector *p_stV)
+{
+    return (MTH_tdxReal)sqrt((double)(p_stV->xZ * p_stV->xZ + (p_stV->xX * p_stV->xX + p_stV->xY * p_stV->xY)));
+}
+
+/* Normalise le vecteur (norme recalculée, comme l'original) */
+static void GEO_fn_vNormalize(MTH3D_tdstVector *p_stV)
+{
+    MTH_tdxReal xInv = GEO_C_xOneCoord / GEO_fn_xNorm(p_stV);
+
+    p_stV->xX = p_stV->xX * xInv;
+    p_stV->xY = xInv * p_stV->xY;
+    p_stV->xZ = xInv * p_stV->xZ;
+}
+
+/* Produit vectoriel a ^ b (fmsubs de l'original) */
+static void GEO_fn_vCross(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
+{
+    MTH_tdxReal xX = R3_FMS(p_stA->xY, p_stB->xZ, p_stA->xZ * p_stB->xY);
+    MTH_tdxReal xY = R3_FMS(p_stA->xZ, p_stB->xX, p_stA->xX * p_stB->xZ);
+    MTH_tdxReal xZ = R3_FMS(p_stA->xX, p_stB->xY, p_stA->xY * p_stB->xX);
+
+    p_stDst->xX = xX;
+    p_stDst->xY = xY;
+    p_stDst->xZ = xZ;
+}
+
+/* 0xeb3d0 : oriente la matrice p_stMatrix d'un objet « look at » vers la caméra (celle du viewport si p_stCam est
+ * nul) : I = direction objet -> caméra ; selon le mode, J (mode 3) ou K (mode 2) de la matrice est gardé, sinon
+ * J est l'axe J de la caméra (vecteur haut). Rien si la caméra est sur l'objet ou si les axes sont alignés. */
+void GEO_vTurnLookAt(GEO_tdstGeometricObject *p_stObj, GLD_tdstViewportAttributes *p_stVpt, GEO_tdstCullingCamera *p_stCam,
+                     MAT_tdstTransformation *p_stMatrix)
+{
+    MAT_tdstTransformation stInvCam;
+    MTH3D_tdstVector stI, stJ, stK;
+    MTH_tdxReal xInv;
+
+    if (p_stCam == NULL)
+        p_stCam = GEO_M_Camera(p_stVpt);
+    MAT_fn_vInvertRotation(&stInvCam, &p_stCam->stMatrix);
+    stI.xX = stInvCam.stTransformMatrix.stCol_3.xX - p_stMatrix->stTransformMatrix.stCol_3.xX;
+    stI.xY = stInvCam.stTransformMatrix.stCol_3.xY - p_stMatrix->stTransformMatrix.stCol_3.xY;
+    stI.xZ = stInvCam.stTransformMatrix.stCol_3.xZ - p_stMatrix->stTransformMatrix.stCol_3.xZ;
+    if (GEO_fn_bIsNullVector(&stI))
+        return;
+    xInv = GEO_C_xOneCoord / GEO_fn_xNorm(&stI);
+    stI.xX = stI.xX * xInv;
+    stI.xY = xInv * stI.xY;
+    stI.xZ = xInv * stI.xZ;
+
+    if (p_stObj->ulType == GEO_C_ulLookAtKeepAxisJ) {
+        R3_CopyWord(&stJ.xX, &p_stMatrix->stTransformMatrix.stCol_1.xX);
+        R3_CopyWord(&stJ.xY, &p_stMatrix->stTransformMatrix.stCol_1.xY);
+        R3_CopyWord(&stJ.xZ, &p_stMatrix->stTransformMatrix.stCol_1.xZ);
+        GEO_fn_vCross(&stK, &stI, &stJ);
+        if (!(GEO_fn_xNorm(&stK) > GEO_C_xZeroCoord))
+            return;
+        GEO_fn_vNormalize(&stK);
+        GEO_fn_vCross(&stI, &stJ, &stK);
+    } else if (p_stObj->ulType == GEO_C_ulLookAtKeepAxisK) {
+        R3_CopyWord(&stK.xX, &p_stMatrix->stTransformMatrix.stCol_2.xX);
+        R3_CopyWord(&stK.xY, &p_stMatrix->stTransformMatrix.stCol_2.xY);
+        R3_CopyWord(&stK.xZ, &p_stMatrix->stTransformMatrix.stCol_2.xZ);
+        GEO_fn_vCross(&stJ, &stK, &stI);
+        if (!(GEO_fn_xNorm(&stJ) > GEO_C_xZeroCoord))
+            return;
+        GEO_fn_vNormalize(&stJ);
+        GEO_fn_vCross(&stI, &stJ, &stK);
+    } else {
+        R3_CopyWord(&stK.xX, &stInvCam.stTransformMatrix.stCol_1.xX);
+        R3_CopyWord(&stK.xY, &stInvCam.stTransformMatrix.stCol_1.xY);
+        R3_CopyWord(&stK.xZ, &stInvCam.stTransformMatrix.stCol_1.xZ);
+        GEO_fn_vNormalize(&stK);
+        GEO_fn_vCross(&stJ, &stK, &stI);
+        if (!(GEO_fn_xNorm(&stJ) > GEO_C_xZeroCoord))
+            return;
+        GEO_fn_vNormalize(&stJ);
+        GEO_fn_vCross(&stK, &stI, &stJ);
+    }
+    MAT_fn_vSetRotationVectors(p_stMatrix, &stI, &stJ, &stK);
 }

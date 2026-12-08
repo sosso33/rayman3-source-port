@@ -79,5 +79,10 @@ void *IPO_fn_hGetPhysicalObject(IPO_tdstInstanciatedPhysicalObject *hIPO);
 /* ---- Fonctions d'autres modules pas encore recompilées */
 void GLI_vApplyChangesToObjectRLI(IPO_tdstInstanciatedPhysicalObject *hIPO);
 void IPO_fn_vSetRadiosityFromIndex(IPO_tdstInstanciatedPhysicalObject *hIPO, ubiS8 cIndex);
+ubiS32 IPO_fn_vSetRadiosityToArray(IPO_tdstInstanciatedPhysicalObject *hIPO, ubiS8 cIndex);
+void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
+void *ISI_fn_pCreateISILODLightMapU(void *hISI, ubiS16 xLOD, ubiS16 xNb);
+ISI_tdstColor *ISI_fn_hCreateISILOD(void *hISI, ubiS16 xLOD, ubiS16 xNb);
+ISI_tdstISI *ISI_fn_hCreateISI(ubiS16 xNbLOD);
 
 #endif

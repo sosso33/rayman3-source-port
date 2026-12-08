@@ -292,3 +292,60 @@ MTH_stRotation *MTH_p_stRotationComputeRotationWith2Vectors(MTH_stRotation *p_st
     }
     return p_stRot;
 }
+
+/* ---- vague 6 : tables des racines et inverses rapides ---- */
+
+#define MTH_C_lTableSize 1024
+#define MTH_C_ulMantissaMask 0x007FFFFFu
+#define MTH_C_ulOneMantissaExponent 0x00800000u /* +1 à l'exposant (ou mantisse « 1.0 » de la case 0) */
+#define MTH_C_dTwo 2.0
+#define MTH_C_dMagicExponent 51.0
+#define MTH_C_dMagicFactor 3.0
+#define MTH_C_xStep 0.0009765625f /* 1/1024 */
+
+extern ubiU32 MTH_g_a_ulInvSqrtTable[2 * MTH_C_lTableSize];
+extern ubiU32 MTH_g_a_ulInvTable[MTH_C_lTableSize];
+extern ubiU32 MTH_g_a_ulSqrtTable[2 * MTH_C_lTableSize];
+extern double MTH_g_dFloatToIntMagic;
+extern ubiU8 MTH_g_bTablesInitialized;
+
+/* Mantisse d'un réel simple précision */
+static ubiU32 MTH_fn_ulMantissa(double dValue)
+{
+    return R3_FloatBits((MTH_tdxReal)dValue) & MTH_C_ulMantissaMask;
+}
+
+/* 1 + i/1024, en double (le pas est calculé en simple précision) */
+static double MTH_fn_dTableAbscissa(ubiS32 i)
+{
+    return 1.0 + (double)((MTH_tdxReal)i * MTH_C_xStep);
+}
+
+/* 0x15fd90 : constante 3 × 2^51, puis (une seule fois) tables des mantisses de sqrt, 1/x et 1/sqrt pour
+ * x = 1 + i/1024 */
+void MTH_fn_vInit(void)
+{
+    ubiS32 i;
+    double dX, dSqrt;
+
+    MTH_g_dFloatToIntMagic = MTH_C_dMagicFactor * pow(MTH_C_dTwo, MTH_C_dMagicExponent);
+    if (MTH_g_bTablesInitialized)
+        return;
+    for (i = 0; i < MTH_C_lTableSize; i++) {
+        dX = MTH_fn_dTableAbscissa(i);
+        MTH_g_a_ulSqrtTable[MTH_C_lTableSize + i] = MTH_fn_ulMantissa(sqrt(dX));
+        dSqrt = sqrt(dX);
+        MTH_g_a_ulSqrtTable[i] = MTH_fn_ulMantissa(sqrt(MTH_C_dTwo) * dSqrt);
+    }
+    for (i = 0; i < MTH_C_lTableSize; i++)
+        MTH_g_a_ulInvTable[i] = R3_FloatBits(1.0f / R3_FMA((MTH_tdxReal)i, MTH_C_xStep, 1.0f)) & MTH_C_ulMantissaMask;
+    MTH_g_a_ulInvTable[0] = MTH_C_ulOneMantissaExponent;
+    for (i = 0; i < MTH_C_lTableSize; i++) {
+        dX = MTH_fn_dTableAbscissa(i);
+        MTH_g_a_ulInvSqrtTable[MTH_C_lTableSize + i] = MTH_fn_ulMantissa(MTH_C_dTwo / sqrt(dX));
+        dSqrt = sqrt(dX);
+        MTH_g_a_ulInvSqrtTable[i] = MTH_fn_ulMantissa(sqrt(MTH_C_dTwo) / dSqrt) + MTH_C_ulOneMantissaExponent;
+    }
+    MTH_g_a_ulInvSqrtTable[MTH_C_lTableSize] = MTH_C_ulOneMantissaExponent;
+    MTH_g_bTablesInitialized = 1;
+}

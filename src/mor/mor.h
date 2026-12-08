@@ -10,6 +10,7 @@
 #include "../platform/r3_base.h"
 #include "../hie/hie.h"
 #include "../pla/pla.h"
+#include "../geo/geo.h"
 
 #define MOR_C_lMaxMorphTasks 50
 #define MOR_C_lMaxMorphVectors 10
@@ -45,6 +46,19 @@ typedef struct MOR_tdstGeometricObject_ {
     ubiU8 aUnknown00[0x24];
     ubiS16 xNbPoints;                     /* +0x24 */
 } MOR_tdstGeometricObject_;
+
+/* Objet d'arrivée de MOR_fn_vMorphTo2 : liste de déplacements de points (pas de template ; noms supposés) */
+typedef struct MOR_tdstPointDelta {
+    ubiS16 xPointIndex;                   /* +0x00 point déplacé */
+    ubiU8 aPad02[2];
+    MTH3D_tdstVector stDelta;             /* +0x04 déplacement pour une valeur de 1 */
+} MOR_tdstPointDelta;
+
+typedef struct MOR_tdstDeltaObject {
+    ubiU8 aUnknown00[4];
+    ubiU32 ulNbDeltas;                    /* +0x04 */
+    MOR_tdstPointDelta *d_stDeltas;       /* +0x08 */
+} MOR_tdstDeltaObject;
 
 /* Tâche de morphing */
 typedef struct MOR_stMorphStruct {
@@ -106,7 +120,18 @@ ubiS32 GLI_lGetVisualSetNumbertOfLOD(MOR_tdstVisualSet_ *hVisualSet);
 void *GLI_hGetVisualSetGeometricForADistance(MOR_tdstVisualSet_ *hVisualSet, MTH_tdxReal xDistance);
 MOR_tdstVisualSet_ *GLI_p_stCreateTMPVisualSet(ubiS32 lNbLod);
 void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucBlockId);
-void *MOR_fn_xCopyGeometricObjectForMorph(void *hGeometricObject);
+GEO_tdstGeometricObject *MOR_fn_xCopyGeometricObjectForMorph(GEO_tdstGeometricObject *hGeometricObject);
+void GEO_vCreateTMPGeometricObject(GEO_tdstGeometricObject **p_p_stObj, ubiS16 xNbPoints, ubiS16 xNbElements);
+void GEO_vCreateTMPGeometricObjectWithEdges(GEO_tdstGeometricObject **p_p_stObj, ubiS16 xNbPoints,
+                                            ubiS16 xNbElements, ubiS16 xNbEdges);
+ubiU8 GLI_DX8_bDuplicateVertexBuffersForElementsInObject(GEO_tdstGeometricObject *p_stDst,
+                                                         GEO_tdstGeometricObject *p_stSrc);
 void fn_vPutMorphElementInChannel(void *hMorphChannelList, ubiU16 uwChannel, ubiS16 xTask);
+void GLI_vApplyChangesToObjectVertices(GEO_tdstGeometricObject *p_stObj, ubiU8 ucFlags);
+ubiS32 MOR_fn_xMorphing(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject, ubiS16 *d_xEndObjects,
+                        ubiU8 ucNbSteps, MTH_tdxReal *d_xValues, ubiS16 xChannel, ubiU8 ucMorphType);
+ubiS32 MOR_fn_xMorphing2(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject, ubiS16 *d_xEndObjects,
+                         ubiU8 ucNbSteps, MTH_tdxReal *d_xValues, ubiS16 xChannel, ubiU8 ucMorphType);
+void GEO_fn_vMorphAddInMainLoop(void);
 
 #endif

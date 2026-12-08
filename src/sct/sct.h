@@ -10,14 +10,9 @@
 #include "../hie/hie.h"
 #include "../sect/sect.h"
 #include "../col/col.h"
+#include "../geo/geo.h"
 
-/* Nœud des listes d'interaction graphique d'un secteur (stListOfSectorsInGraphicInteraction, +0x24) :
- * le super-objet du secteur voisin est à +4, le suivant à +8 (à déplacer dans src/sect) */
-typedef struct SCT_tdstGraphicInteractionNode {
-    void *pUnknown00;                                 /* +0x00 */
-    HIE_tdstSuperObject *hSector;                     /* +0x04 */
-    struct SCT_tdstGraphicInteractionNode *pNext;     /* +0x08 */
-} SCT_tdstGraphicInteractionNode;
+/* Nœud des listes d'interaction graphique : SCT_tdstGraphicInteractionNode (src/sect/sect.h) */
 
 /* Nœud des listes d'interaction de collision (stListOfSectorsInCollisionInteraction, +0x30) :
  * super-objet à +0, suivant à +4 (à déplacer dans src/sect) */
@@ -77,6 +72,24 @@ void HIE_fn_hFindAllMirrorsInHierarchy(GLD_tdstViewportAttributes *p_stVpt, HIE_
                                        ubiS16 wMax);
 ubiU8 Erm_fn_ucInitErrMsg(void);
 HIE_tdstSuperObject *SECT_fn_hResearchInWhatSectorIAm(HIE_tdstSuperObject *hFatherSector, MTH3D_tdstVector *p_stPoint);
+
+/* Jeu visuel (vue partielle de GEO_tdstVisualSet de src/gli/gli.h, qui ne s'inclut pas avec sect.h) */
+typedef struct SCT_tdstVisualSetView_ {
+    ubiU8 aUnknown00[6];
+    ubiS16 xType;                                     /* +0x06 0 : niveaux de détail */
+    ubiU8 aUnknown08[4];
+    GEO_tdstGeometricObject **d_p_stLodDefinitions;   /* +0x0c */
+} SCT_tdstVisualSetView_;
+
+void *fn_hGetPortalCamera(void *hIPO);
+HIE_tdstSuperObject *GAM_fn_hGetCurrentSector(HIE_tdstSuperObject *hCharacter);
+void *IPO_fn_hGetPhysicalObject(void *hIPO);
+SCT_tdstVisualSetView_ *PO_fn_hGetVisualSet(void *hPO);
+ubiS32 GEO_lGetIndexedTriangleNbFaces(GEO_tdstGeometricObject *p_stObj, ubiS16 xElem);
+void GEO_vGetFaceOfIndexedTriangles(GEO_tdstGeometricObject *p_stObj, ubiS16 xElem, ubiS16 xFace, ubiS16 *p_xA,
+                                    ubiS16 *p_xB, ubiS16 *p_xC);
+void GEO_vSetElementVisibleInPortalFlag(GEO_tdstGeometricObject *p_stObj, ubiS16 xElem, ubiU8 ucFlag);
+void GEO_vGetPointOfObject(GEO_tdstGeometricObject *p_stObj, MTH3D_tdstVector *p_stPoint, ubiS16 xIndex);
 
 /* ---- fonctions du module ---- */
 void SCT_fn_vDoPreClippingForPortal(HIE_tdstSuperObject *hSO);

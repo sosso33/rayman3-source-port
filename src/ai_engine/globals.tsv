@@ -90,14 +90,14 @@ M2D_g_szKeyDown	0x1264c	8	char[] : "\\f1:d"
 M2D_g_szKeyRight	0x12654	8	char[] : "\\f1:r"
 M2D_g_szKeyLeft	0x1265c	8	char[] : "\\f1:l"
 A3D_g_ulCurrentStorageBank	0x20f37c	4	ubiU32 : banque d'animations courante (fn_vChangeStorageBank)
-A3D_g_p_vTable380	0x20f380	4	void* : table 0 de la banque courante (rôle inconnu)
+A3D_g_p_stDeformations	0x20f380	4	tdstA3dDeformation* : déformations (8 octets ; table 0 de la banque courante)
 A3D_g_p_vTable384	0x20f384	4	void* : table 1 de la banque courante (rôle inconnu)
 A3D_g_p_vTable388	0x20f388	4	void* : table 2 de la banque courante (rôle inconnu)
-A3D_g_p_vTable38c	0x20f38c	4	void* : table 3 de la banque courante (rôle inconnu)
-A3D_g_p_vTable390	0x20f390	4	void* : table 4 de la banque courante (rôle inconnu)
-A3D_g_p_vTable394	0x20f394	4	void* : table 5 de la banque courante (rôle inconnu)
-A3D_g_p_vTable398	0x20f398	4	void* : table 6 de la banque courante (rôle inconnu)
-A3D_g_p_vTable3a0	0x20f3a0	4	void* : table 8 de la banque courante (rôle inconnu)
+A3D_g_p_stKeyFrames	0x20f38c	4	tdstA3dKeyFrame* : clés des canaux (14 octets ; table 3)
+A3D_g_p_ulChannelKeyFrames	0x20f390	4	ubiU32* : clé en vigueur de chaque canal à chaque trame (table 4)
+A3D_g_p_uwChannelNTTO	0x20f394	4	ubiU16* : objet (NTTO) de chaque canal à chaque trame (table 5)
+A3D_g_p_stChannels	0x20f398	4	tdstA3dChannel* : canaux des animations (16 octets ; table 6)
+A3D_g_p_stNTTO	0x20f3a0	4	tdstA3dNTTO* : objets des canaux (6 octets ; table 8)
 M2D_g_stAlbum	0x26f9b8	1040	tdstM2DAlbum : album des photos du menu 2D (vue partielle, voir src/ai_engine/game.c)
 GAM_g_ucNbBinarizedLevels	0x24d7ac	1	ubiU8 : nombre de niveaux binarisés trouvés sur le disque
 GAM_g_a_szBinarizedLevelNames	0x24c618	3000	char[][30] : noms des niveaux binarisés (100 au plus, supposé)
@@ -128,3 +128,57 @@ M2D_g_a_ulMenuSoundEventIds	0x12734	44	ubiU32[11] : identifiants des événement
 M2D_g_bWaitForKeyToRedef	0x26fe18	4	ubiU32 : attente d une touche à redéfinir
 M2D_g_hRedefKeyEntry	0x26fe14	4	IPT_tdstEntryElement* : entrée clavier en cours de redéfinition
 M2D_g_hRedefPadEntry	0x26fe10	4	IPT_tdstEntryElement* : entrée manette en cours de redéfinition
+A3D_g_a4_xIdentityQuaternion	0x11df8	16	float[4] : quaternion identité (0, 0, 0, 1)
+A3D_g_stInterAnimLinearSpeed	0x20f150	12	MTH3D_tdstVector : vitesse linéaire rendue par fn_p_stGetLinearSpeedVectorForInterAnim
+M2D_g_a_lTextHandles	0x257060	532	ubiS32[] : identifiants des textes (FON) du menu et des messages localisés (taille supposée)
+M2D_g_lNameCursor	0x26fde8	4	ubiS32 : position du curseur dans le nom en cours de saisie
+M2D_g_lKeyboardRow	0x26fdec	4	ubiS32 : ligne sélectionnée du clavier de saisie du nom
+M2D_g_lKeyboardColumn	0x26fdf0	4	ubiS32 : colonne sélectionnée du clavier de saisie du nom
+M2D_g_szNameInput	0x26fdf4	12	char[] : nom en cours de saisie (taille supposée : jusqu à M2D_g_szPlayerGameName)
+M2D_g_lKeyboardNbColumns	0x12468	4	ubiS32 : colonnes du clavier de saisie du nom
+M2D_g_lKeyboardNbRows	0x1246c	4	ubiS32 : lignes du clavier de saisie du nom
+M2D_g_ucNameMaxLength	0x12470	1	ubiU8 : longueur du nom saisi, zéro final compris (supposé)
+M2D_g_bPageFromRight	0x258c0c	4	ubiS32 : sens de l animation d entrée et de sortie des pages (supposé)
+M2D_g_lNextPage	0x2572c8	4	ubiS32 : page affichée à la fin de l animation de sortie
+M2D_g_lPageAnimState	0x2572c0	4	ubiS32 : état de l animation des pages (0 : fixe, 3 : entrée, 4 : entrée d une page de type 2 finie, 7 et 8 : supposés)
+M2D_g_lAlbumAnimStep	0x26f980	4	ubiS32 : remis à 0 à l entrée d une page de type 2 (album, supposé)
+M2D_g_a3_xAlbumAnim	0x1269c	12	float[3] : (50, 50, 6) à l entrée d une page de type 2 (rôle supposé)
+M2D_g_xBackgroundScrollU	0x27089c	4	float : défilement du fond du menu (+0,3 par unité de temps à l entrée, supposé)
+M2D_g_xBackgroundScrollV	0x270898	4	float : défilement du fond du menu (-0,4 par unité de temps à l entrée, supposé)
+M2D_g_xTitlePos	0x125fc	4	float : position du titre de la page (de -20 à 12, supposé)
+M2D_g_xPageTargetPos	0x12600	4	float : position visée des lignes de la page (18, 27 ou 39 selon le type de page)
+M2D_g_xPagePos	0x12604	4	float : position des lignes de la page (supposé)
+M2D_g_xFramePos	0x12608	4	float : position du cadre de la page (de 95 à 80, supposé)
+M2D_g_stBeginPageLastCount	0x270890	8	_stTimerCount : lecture précédente du chronomètre de fn_vAnimeBeginPage
+M2D_g_stEndPageLastCount	0x270888	8	_stTimerCount : lecture précédente du chronomètre de fn_vAnimeEndPage
+M2D_g_stTextSizeLastCount	0x2708a8	8	_stTimerCount : lecture précédente du chronomètre de fn_vUpdateSelectedTextSize
+M2D_g_wBeginPageTimer	0x4590	2	ubiS16 : chronomètre de fn_vAnimeBeginPage (0 : à créer ; zone du TOC)
+M2D_g_wEndPageTimer	0x458e	2	ubiS16 : chronomètre de fn_vAnimeEndPage (zone du TOC)
+M2D_g_wTextSizeTimer	0x4592	2	ubiS16 : chronomètre de fn_vUpdateSelectedTextSize (zone du TOC)
+M2D_g_bSelectedTextPulse	0x125f4	4	ubiS32 : la taille du texte sélectionné varie (supposé)
+M2D_g_bSelectedTextGrowing	0x125f0	4	ubiS32 : la taille du texte sélectionné augmente (jusqu à 290, puis diminue jusqu à 210)
+M2D_g_lSelectedTextSize	0x125ec	4	ubiS32 : taille du texte sélectionné
+M2D_g_bSpriteScaleGrowing	0x2708a0	4	ubiS32 : l échelle des sprites sélectionnés augmente (jusqu à 1, puis diminue jusqu à 0,7)
+M2D_g_a4_ulEndCodeInfo	0x257050	16	ubiU32[4] : [3] : clé du code de fin de partie (autres mots : rôle inconnu)
+M2D_g_szEndCode	0x26fdd0	20	char[] : code de fin de partie (fn_vEncodeKey ; taille supposée)
+M2D_g_lPageInGame	0x258bf8	4	ubiS32 : page dont la ligne 2 est dégrisée à chaque ouverture du menu (supposé : page du menu en jeu)
+M2D_g_bStartFlag280	0x257280	4	ubiS32 : 1 à l ouverture du menu de démarrage, 0 en jeu et en bonus (rôle inconnu)
+M2D_g_bStartFlag284	0x257284	4	ubiS32 : idem (rôle inconnu)
+M2D_g_bStartFlag288	0x257288	4	ubiS32 : idem (rôle inconnu)
+M2D_g_bStartFlag28c	0x25728c	4	ubiS32 : idem (rôle inconnu)
+M2D_g_lMenuContext2	0x25879c	4	ubiS32 : remis à 0 à l ouverture des menus de démarrage et des bonus (rôle inconnu, voisin de M2D_g_lMenuContext)
+M2D_g_bInGameMenuActive	0x258c10	4	ubiS32 : menu 2D ouvert (remis à 0 à sa fermeture)
+M2D_g_lSubMenuDepth	0x12464	4	ubiS32 : profondeur des sous-menus (indice du sommet de M2D_g_a_lSubMenuStack ; -1 : page de départ)
+M2D_g_lRandomBackground	0x26f9a4	4	ubiS32 : tirage de 0 à 5 à l ouverture du menu (rand() * 5 / 32767 ; fond ou musique, supposé)
+M2D_g_lBonusType	0x12488	4	ubiS32 : paramètre de ActivateInGameMenu2DBonus (0 : la sortie du menu est interdite)
+M2D_g_a_lSubMenuStack	0x2587a8	20	ubiS32[5] : pages d où l on est entré dans les sous-menus (fn_vGotoSubMenu, ReturnFromSubMenu)
+M2D_g_bSpecialPageOpen	0x25727c	4	ubiS32 : une des pages M2D_g_lPageSpecial… est ouverte (supposé)
+M2D_g_lPageSpecial1	0x2587cc	4	ubiS32 : page particulière (M2D_g_bSpecialPageOpen ; rôle supposé)
+M2D_g_lPageSpecial2	0x258be4	4	ubiS32 : idem
+M2D_g_lPageSpecial3	0x258be0	4	ubiS32 : idem
+M2D_g_lPageCinematics	0x258bec	4	ubiS32 : page des cinématiques (particulière quand aucune n est débloquée, supposé)
+M2D_g_lPageEndOfGame	0x258c04	4	ubiS32 : page dont la sortie lance la vidéo de fin et change de niveau (contexte 1, supposé)
+M2D_g_szEndVideo	0x12490	4	char* : vidéo lancée en quittant M2D_g_lPageEndOfGame (supposé)
+M2D_g_a_szMenuLevels	0x12510	8	char*[] : niveaux chargés par le menu ([1] : après M2D_g_lPageEndOfGame, supposé)
+M2D_g_lPageLoad	0x258c08	4	ubiS32 : page de chargement des parties (liste des sauvegardes, fn_vInitLoadPage)
+M2D_g_bLoadRequested	0x2587b8	4	ubiS32 : une partie a été choisie sur M2D_g_lPageLoad (chargée par fn_vSpecificManageMenu2D, supposé)

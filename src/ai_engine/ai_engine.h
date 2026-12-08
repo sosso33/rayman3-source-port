@@ -40,35 +40,6 @@
  * Animations 3D (tables chargées par PLA/PLD ; vues d'après le code)
  * ====================================================================================================== */
 
-/* Entrée de la table A3D (60 octets ; vue partielle) */
-typedef struct tdstA3dGeneral {
-    ubiU8 aUnknown00[0x1c];
-    ubiU16 uwStartFrame;                      /* +0x1c première trame (supposé) */
-    ubiU8 aUnknown1e[0x34 - 0x1e];
-    ubiU16 uwFirstFrame;                      /* +0x34 indice de la première trame dans A3D_g_p_stFrames */
-    ubiU8 aUnknown36[0x3c - 0x36];
-} tdstA3dGeneral;
-R3_CHECK_OFFSET(tdstA3dGeneral, uwFirstFrame, 0x34);
-_Static_assert(sizeof(tdstA3dGeneral) == 60, "tdstA3dGeneral");
-
-/* Entrée de la table des animations intermédiaires (16 octets ; vue partielle) */
-typedef struct tdstA3dTransition {
-    ubiU8 aUnknown00[6];
-    ubiU16 uwFrameInNextAnim;                 /* +0x06 */
-    ubiU8 aUnknown08[8];
-} tdstA3dTransition;
-_Static_assert(sizeof(tdstA3dTransition) == 16, "tdstA3dTransition");
-
-/* Trame d'une animation (14 octets) */
-typedef struct tdstA3dFrame {
-    ubiU16 uwAngularSpeed;                    /* +0x00 quaternion de vitesse angulaire (0xFFFF : aucun) */
-    ubiU16 uwLinearSpeed;                     /* +0x02 vecteur de vitesse linéaire (0xFFFF : aucun) */
-    ubiU16 uwNbHierarchies;                   /* +0x04 couples de la hiérarchie */
-    ubiU16 uwFirstHierarchy;                  /* +0x06 */
-    ubiU8 aUnknown08[6];
-} tdstA3dFrame;
-_Static_assert(sizeof(tdstA3dFrame) == 14, "tdstA3dFrame");
-
 typedef struct tdstA3dHierarchy {
     ubiU16 uwChild;
     ubiU16 uwFather;
@@ -77,6 +48,157 @@ typedef struct tdstA3dHierarchy {
 typedef struct tdstA3dQuaternion {
     ubiS16 a_wValues[4];
 } tdstA3dQuaternion;
+
+/* Entrée de la table A3D (60 octets ; vue partielle) */
+typedef struct tdstA3dGeneral {
+    ubiU8 aUnknown00[0x0e];
+    ubiU16 uwNbChannels;                      /* +0x0e canaux de l'animation */
+    ubiU16 uwNbFramesInLoop;                  /* +0x10 longueur d'un tour (bouclage de la dernière clé sur la
+                                                 première, supposé) */
+    ubiU8 aUnknown12[0x1c - 0x12];
+    ubiU16 uwStartFrame;                      /* +0x1c première trame (supposé) */
+    ubiU8 aUnknown1e[0x34 - 0x1e];
+    ubiU16 uwFirstFrame;                      /* +0x34 indice de la première trame dans A3D_g_p_stFrames */
+    ubiU16 uwFirstChannel;                    /* +0x36 indice du premier canal dans A3D_g_p_stChannels */
+    ubiU8 aUnknown38[0x3c - 0x38];
+} tdstA3dGeneral;
+R3_CHECK_OFFSET(tdstA3dGeneral, uwNbChannels, 0x0e);
+R3_CHECK_OFFSET(tdstA3dGeneral, uwFirstFrame, 0x34);
+_Static_assert(sizeof(tdstA3dGeneral) == 60, "tdstA3dGeneral");
+
+/* Entrée de la table des animations intermédiaires (16 octets) : passage d'une trame de l'animation de départ à
+ * une trame de l'animation d'arrivée */
+typedef struct tdstA3dTransition {
+    ubiU16 uwA3dIndexFrom;                    /* +0x00 animation de départ (table A3D) */
+    ubiU16 uwA3dIndexTo;                      /* +0x02 animation d'arrivée */
+    ubiU16 uwFrameInPrevAnim;                 /* +0x04 trame de départ */
+    ubiU16 uwFrameInNextAnim;                 /* +0x06 trame d'arrivée */
+    ubiU16 uwNbMorphTasks;                    /* +0x08 tâches de morphing de l'animation intermédiaire */
+    ubiU16 uwNoSpeed;                         /* +0x0a AI_g_bChangeActionFlag à la création : vitesses angulaire
+                                                 et linéaire nulles pendant la transition */
+    MTH_tdxReal xCurve;                       /* +0x0c courbure de l'interpolation */
+} tdstA3dTransition;
+R3_CHECK_OFFSET(tdstA3dTransition, xCurve, 0x0c);
+_Static_assert(sizeof(tdstA3dTransition) == 16, "tdstA3dTransition");
+
+/* Trame d'une animation (14 octets) */
+typedef struct tdstA3dFrame {
+    ubiU16 uwAngularSpeed;                    /* +0x00 quaternion de vitesse angulaire (0xFFFF : aucun) */
+    ubiU16 uwLinearSpeed;                     /* +0x02 vecteur de vitesse linéaire (0xFFFF : aucun) */
+    ubiU16 uwNbHierarchies;                   /* +0x04 couples de la hiérarchie */
+    ubiU16 uwFirstHierarchy;                  /* +0x06 */
+    ubiU16 uwNbDeformations;                  /* +0x08 */
+    ubiU16 uwFirstDeformation;                /* +0x0a indice dans A3D_g_p_stDeformations */
+    ubiU16 uwNTTOOffset;                      /* +0x0c décalage de la trame dans les objets des canaux
+                                                 (A3D_g_p_uwChannelNTTO[canal.uwFirstNTTO + uwNTTOOffset]) */
+} tdstA3dFrame;
+R3_CHECK_OFFSET(tdstA3dFrame, uwNTTOOffset, 0x0c);
+_Static_assert(sizeof(tdstA3dFrame) == 14, "tdstA3dFrame");
+
+/* Canal d'une animation (16 octets ; vue partielle) */
+typedef struct tdstA3dChannel {
+    ubiU8 aUnknown00[2];
+    ubiU16 uwChannelId;                       /* +0x02 canal du perso (tdstAChannel ; 0xFFFF : aucun) */
+    ubiU16 uwTranslation;                     /* +0x04 vecteur de translation de base (A3D_g_p_stVectors) */
+    ubiU16 uwFirstNTTO;                       /* +0x06 premier objet du canal dans A3D_g_p_uwChannelNTTO */
+    ubiU32 ulFirstKeyFrame;                   /* +0x08 clé en vigueur à chaque trame : A3D_g_p_ulChannelKeyFrames
+                                                 [ulFirstKeyFrame + trame] */
+    ubiU8 aUnknown0c[4];
+} tdstA3dChannel;
+R3_CHECK_OFFSET(tdstA3dChannel, ulFirstKeyFrame, 0x08);
+_Static_assert(sizeof(tdstA3dChannel) == 16, "tdstA3dChannel");
+
+/* Bits de tdstA3dKeyFrame.uwFlags */
+#define C_uwA3dKeyScaleQuatNoInterpol 0x0002  /* repère d'échelle de la clé pris tel quel (supposé) */
+#define C_uwA3dKeyIdentityQuat 0x0010         /* orientation : quaternion identité */
+#define C_uwA3dKeyIdentityScaleQuat 0x0020    /* repère d'échelle : quaternion identité */
+#define C_uwA3dKeyScaleOnly 0x0040            /* (supposé) avec C_uwA3dKeyNoInterpol : échelle sans repère */
+#define C_uwA3dKeyLast 0x0080                 /* dernière clé du canal */
+#define C_uwA3dKeyLoop 0x0200                 /* dernière clé : interpoler vers la première (bouclage) */
+#define C_uwA3dKeyNoInterpol 0x2000           /* pas d'interpolation vers la clé suivante (supposé) */
+
+/* Clé d'un canal (14 octets) */
+typedef struct tdstA3dKeyFrame {
+    ubiU16 uwFrame;                           /* +0x00 trame de la clé */
+    ubiU16 uwFlags;                           /* +0x02 C_uwA3dKey… */
+    ubiU16 uwQuaternion;                      /* +0x04 orientation (A3D_g_p_stQuaternions) */
+    ubiU16 uwScaleQuaternion;                 /* +0x06 repère de l'échelle quelconque (quaternion) */
+    ubiU16 uwScale;                           /* +0x08 vecteur d'échelle (A3D_g_p_stVectors) */
+    ubiU16 uwTranslation;                     /* +0x0a translation (A3D_g_p_stVectors) */
+    ubiS16 wCurve;                            /* +0x0c courbure de l'interpolation (en 1/8192) */
+} tdstA3dKeyFrame;
+_Static_assert(sizeof(tdstA3dKeyFrame) == 14, "tdstA3dKeyFrame");
+
+/* Objet d'un canal à une trame (« NTTO », 6 octets) */
+#define C_uwA3dNTTOFlag800 0x0800             /* (rôle inconnu ; lu par les appels à fn_v_MergePositions) */
+typedef struct tdstA3dNTTO {
+    ubiU16 uwFlags;                           /* +0x00 octet bas : type de l'objet */
+    ubiU16 uwObjectIndex;                     /* +0x02 objet dans la table d'objets */
+    ubiU8 ucByte4;                            /* +0x04 (rôle inconnu) */
+    ubiU8 ucPad5;
+} tdstA3dNTTO;
+_Static_assert(sizeof(tdstA3dNTTO) == 6, "tdstA3dNTTO");
+
+/* Déformation (8 octets ; contenu non lu ici) */
+typedef struct tdstA3dDeformation {
+    ubiU8 aUnknown00[8];
+} tdstA3dDeformation;
+
+/* Position interpolée d'un canal (60 octets ; tdstAChannel.a_stInterpolatedPositions en contient deux) */
+typedef struct tdstInterpolatedPosition {
+    MTH_tdxReal a4_xQuaternion[4];            /* +0x00 orientation */
+    MTH_tdxReal a4_xScaleQuaternion[4];       /* +0x10 repère de l'échelle quelconque */
+    MTH3D_tdstVector stTranslation;           /* +0x20 */
+    MTH3D_tdstVector stScale;                 /* +0x2c */
+    MTH_tdxReal xWeight;                      /* +0x38 poids dans le mélange des positions */
+} tdstInterpolatedPosition;
+_Static_assert(sizeof(tdstInterpolatedPosition) == 60, "tdstInterpolatedPosition");
+#define M_a_stInterpolatedPositions(p_stChannel) \
+    ((tdstInterpolatedPosition *)(p_stChannel)->a_stInterpolatedPositions)
+
+/* Trame courante calculée (même disposition que tdst3dData.stFrame3d, +0xa0) */
+typedef struct tdstFrame3d {
+    tdstElement3d *p_stArrayOfElts3d;         /* +0x00 */
+    MTH_tdxReal (*p_stAngularSpeedMatrix)[3]; /* +0x04 alloué à la demande (36 octets) */
+    MTH3D_tdstVector *p_stLinearSpeedVector;  /* +0x08 */
+    ubiU32 ulNbHierarchies;                   /* +0x0c */
+    tdstA3dHierarchy *p_stHierarchies;        /* +0x10 */
+    ubiU32 ulNbDeformations;                  /* +0x14 */
+    tdstA3dDeformation *p_stDeformations;     /* +0x18 */
+    tdstAnim3d *p_stAnim;                     /* +0x1c */
+    ubiU16 uwFrameNumber;                     /* +0x20 */
+    ubiU8 ucMatrixUpdated;                    /* +0x22 */
+    ubiU8 ucCacheEntry;                       /* +0x23 */
+} tdstFrame3d;
+R3_CHECK_OFFSET(tdstFrame3d, p_stAnim, 0x1c);
+R3_CHECK_OFFSET(tdstFrame3d, ucMatrixUpdated, 0x22);
+
+/* Tâche de morphing d'une animation intermédiaire (38 octets ; vue partielle) */
+typedef struct tdstInterAnimMorph {
+    ubiU16 uwChannel;                         /* +0x00 canal (indice dans l'animation) */
+    ubiU16 uwFrame;                           /* +0x02 trame de l'animation intermédiaire */
+    ubiU8 ucActive;                           /* +0x04 1 */
+    ubiU8 aUnknown05[3];
+    ubiU16 uwObjectIndex;                     /* +0x08 objet d'arrivée */
+    ubiU8 aUnknown0a[0x1c - 0x0a];
+    ubiU8 ucPercent;                          /* +0x1c avancement (pour cent) */
+    ubiU8 aUnknown1d[38 - 0x1d];
+} tdstInterAnimMorph;
+_Static_assert(sizeof(tdstInterAnimMorph) == 38, "tdstInterAnimMorph");
+
+
+/* Tables A3D de la banque courante (fn_vChangeStorageBank) */
+extern tdstA3dGeneral *A3D_g_p_stGeneral;
+extern tdstA3dFrame *A3D_g_p_stFrames;
+extern tdstA3dHierarchy *A3D_g_p_stHierarchies;
+extern tdstA3dQuaternion *A3D_g_p_stQuaternions;
+extern MTH3D_tdstVector *A3D_g_p_stVectors;
+extern tdstA3dDeformation *A3D_g_p_stDeformations;
+extern tdstA3dKeyFrame *A3D_g_p_stKeyFrames;
+extern ubiU32 *A3D_g_p_ulChannelKeyFrames;
+extern ubiU16 *A3D_g_p_uwChannelNTTO;
+extern tdstA3dChannel *A3D_g_p_stChannels;
+extern tdstA3dNTTO *A3D_g_p_stNTTO;
 
 /* ======================================================================================================
  * Menu 2D (M2D)
@@ -571,6 +693,55 @@ void fn_vGetAllObjectsInZdd(HIE_tdstSuperObject *hCharacter, ubiU8 bModule, ubiU
 COL_tdstCollideObject *fn_hStaticMakeOneObjectFromManyZdx(ubiU8 ucType, HIE_tdstSuperObject *hCharacter);
 COL_tdstCollideObject *fn_hMakeOneObjectFromManyZdx(ubiU8 ucType, HIE_tdstSuperObject *hCharacter);
 void fn_vFirstTimeInitCollisionGeometricObject(void);
+void fn_v_QuatSlerp(MTH_tdxReal *p_xDst, MTH_tdxReal *p_xQ1, MTH_tdxReal *p_xQ2, MTH_tdxReal xT);
+void fn_v_InterpolBetweenKeys(tdstA3dKeyFrame *p_stKey, tdstA3dKeyFrame *p_stNext, tdstA3dChannel *p_stChannel, tdstInterpolatedPosition *p_stPos, ubiU16 uwUnused, MTH_tdxReal xT);
+void fn_v_MergePositions(tdstA3dChannel *p_stChannel, tdstAChannel *p_stAChannel, ubiU8 ucKeepBase);
+void fn_vComputeFinalFrameMatrixForInterAnim(HIE_tdstSuperObject *hSO, tdstAnim3d *p_stAnim, MTH_tdxReal xFrame);
+void fn_vComputeFinalFrameMatrix(HIE_tdstSuperObject *hSO, tdstAnim3d *p_stAnim, MTH_tdxReal xFrame);
+void fn_vUpdateFrameForInterAnim(void *hSO, tdstFrame3d *p_stFrame3d, tdstAnim3d *p_stAnim, ubiU16 uwFrame);
+void fn_vUpdateFrame(void *hSO, tdstFrame3d *p_stFrame3d, tdstAnim3d *p_stAnim, ubiU16 uwFrame);
+void fn_vUpdateFrameForSubAnim(void *hSO, tdstFrame3d *p_stFrame3d, tdstAnim3d *p_stAnim, ubiU16 uwFrame, ubiU8 ucParam);
+void fn_vUpdateFrameMatrix(void *hSO, tdstFrame3d *p_stFrame3d, tdstAnim3d *p_stAnim, MTH_tdxReal xFrame, ubiU8 ucForce, tdstAChannel *a_stAChannels);
+void fn_vUpdateFrameMatrixForSubAnim(void *hSO, tdstFrame3d *p_stFrame3d, tdstAnim3d *p_stAnim, MTH_tdxReal xFrame, tdstAChannel *a_stAChannels, ubiU8 ucUnused, ubiU8 ucFade);
+void fn_vUpdateFrameMatrixForInterAnim(void *hSO, tdstFrame3d *p_stFrame3d, tdstAnim3d *p_stAnim, MTH_tdxReal xFrame, ubiU8 ucForce, tdstAChannel *a_stAChannels);
+MTH3D_tdstVector *fn_p_stGetLinearSpeedVectorForInterAnim(tdstAnim3d *p_stAnim, ubiU16 uwFrame);
+ubiU8 fn_bTestSamePosition(tdstAnim3d *p_stAnim1, tdstAnim3d *p_stAnim2, ubiU16 uwFrame1, ubiU16 uwFrame2);
+tdstAnim3d *fn_p_stCreateIntermediateAnimation(tdstAnim3d *p_stAnim1, tdstAnim3d *p_stAnim2, ubiU16 uwFrame1, ubiU16 uwFrame2, ubiU32 ulNbFrames, MTH_tdxReal xCurve);
+tdstState *fn_hMergeAnimForInterpolation(tdstAnim3d *p_stAnim, ubiU16 uwFrame, tdstState *p_stState, ubiU16 uwFrame2, HIE_tdstSuperObject *hSO, ubiU32 ulNbFrames, MTH_tdxReal xCurve);
+void fn_vInitSoundInGameMenu2D(ubiU32 ulPause);
+void fn_vUpdateVolumeLineGameMenu2D(ubiU32 ulLine, ubiU32 ulValue, ubiU32 ulMax);
+void ChangeWaitForPressAKeyToRedef(void);
+int fn_iAppendKey(ubiU8 *p_ucBuffer, int iLength, const ubiU8 *p_ucKey, int iBits);
+void fn_vEncrypt(ubiU8 *p_ucBuffer, int iLength);
+void fn_vEncodeKey(ubiU8 *p_szCode, ubiU32 ulScore, ubiU32 ulNbCages, ubiU32 ulKey);
+void fn_vPreviousSelection(void);
+void fn_vNextSelection(void);
+void fn_vPreviousSelectionNoWrap(void);
+void fn_vNextSelectionNoWrap(void);
+void fn_vReinitGrayedEntries(int iPage);
+void fn_vChangeCurrentValue(signed char cValue);
+void DesinitGameMenu2D(void);
+void fn_vSetStereoGameMenu2D(ubiU32 ulStereo);
+void fn_vUpdatePlayerGameName(void);
+void fn_vValidateAllOption(void);
+void fnInvertPad(void);
+void fn_vChangeCurrentSelectedChar(void);
+void fn_vGenFree(void *p_vPointer, ubiU8 ucChannel);
+void fn_vStaFree(void *p_vPointer, ubiU8 ucChannel);
+void *fn_p_vDynAlloc(ubiU32 ulSize, ubiU8 ucChannel);
+void *fn_p_vDynRealloc(void *p_vPointer, ubiU32 ulSize, ubiU8 ucChannel);
+void *fn_p_vStaAlloc(ubiU32 ulSize, ubiU8 ucChannel);
+void *fn_p_vStaRealloc(void *p_vPointer, ubiU32 ulSize, ubiU8 ucChannel);
+void fn_vAnimeBeginPage(void);
+void fn_vAnimeEndPage(void);
+void fn_vUpdateSelectedTextSize(void);
+void fn_vDraw2DSelectedSpriteWithPercentAndUVs(GLD_tdstViewportAttributes *p_stVpt, MTH_tdxReal xX1, MTH_tdxReal xY1, MTH_tdxReal xX2, MTH_tdxReal xY2, MTH_tdxReal xU1, MTH_tdxReal xU2, MTH_tdxReal xV1, MTH_tdxReal xV2, struct GLI_tdstMaterial_ *p_stMaterial);
+void fn_vDrawRecapPage(void);
+void ActivateInGameMenu2D(void);
+void ActivateInGameMenu2DStart(void);
+void ActivateInGameMenu2DBonus(int iBonusType);
+void ReturnFromSubMenu(void);
+void fn_vSpecificManageMenu2D(void);
 /* </prototypes> */
 
 #endif

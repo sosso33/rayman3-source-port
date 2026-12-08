@@ -1,0 +1,6 @@
+# Globales du module MTH : nom<TAB>décalage (section de données)<TAB>taille<TAB>type : rôle
+MTH_g_a_ulInvSqrtTable	0x1f09a0	8192	ubiU32[2048] : mantisses de 1/sqrt (0..1023 : sqrt(2)/sqrt(x), exposant +1 ; 1024..2047 : 2/sqrt(x)), x = 1 + i/1024
+MTH_g_a_ulInvTable	0x1f29a0	4096	ubiU32[1024] : mantisses de 1/(1 + i/1024)
+MTH_g_a_ulSqrtTable	0x1f39a0	8192	ubiU32[2048] : mantisses de sqrt (0..1023 : sqrt(2)*sqrt(x) ; 1024..2047 : sqrt(x)), x = 1 + i/1024
+MTH_g_dFloatToIntMagic	0x1f59a0	8	double : 3 × 2^51 (constante de conversion rapide réel -> entier, supposé)
+MTH_g_bTablesInitialized	0x44dc	1	ubiU8 : tables de MTH_fn_vInit déjà calculées (zone du TOC)

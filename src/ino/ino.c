@@ -109,29 +109,6 @@ void INO_fn_vUpDateDirectionJoystick(stDevice *p_stDevice)
 #define IPT_C_scDefaultAxisMin (-50)       /* bornes par défaut des axes d'une manette raccordée */
 #define IPT_C_scDefaultAxisMax 50
 
-/* Erreur « module non initialisé » si INO n'est pas initialisé ; 1 s'il l'est */
-static ubiU8 INO_fn_bCheckInit(void)
-{
-    if (INO_g_swInitDone == 0) {
-        Erm_fn_v_UpdateLastError(INO_C_uwErmModuleError, INO_g_ucErmModuleId, 0, INO_C_uwErrNotInitialized, -1, 255,
-                                 255, NULL);
-        return 0;
-    }
-    return 1;
-}
-
-/* Le périphérique est-il l'un de ceux créés par INO ? */
-static ubiU8 INO_fn_bIsCreatedDevice(stDevice *p_stDevice)
-{
-    ubiS32 i;
-
-    for (i = 0; i < INO_C_lMaxDevices; i++) {
-        if (INO_g_a_hDevice[i] == p_stDevice)
-            return 1;
-    }
-    return 0;
-}
-
 /* Ajoute un élément à l'historique circulaire et renvoie son index (champs relus après chaque écriture, comme
  * l'original) */
 static ubiS16 INO_fn_swNextHistoricIndex(stDevice *p_stDevice)
@@ -473,7 +450,7 @@ extern ubiU8 GLD_g_ucErmModuleId;
 #define INO_C_swReadAndTestConnection 1
 
 /* 0x132c60 — nombre de périphériques disponibles du type demandé (INO_C_uwTypeAnyJoystick : toutes les
- * manettes) ; 0 si INO_g_ulInitError est nul (le nom de cette globale est donc sans doute à revoir) */
+ * manettes) ; 0 si DirectInput n'est pas créé */
 ubiS16 INO_fn_wGetNbDevices(ubiU16 uwType)
 {
     INO_tdstDeviceDesc *p_stDesc = INO_g_a_stDeviceDesc;
@@ -481,7 +458,7 @@ ubiS16 INO_fn_wGetNbDevices(ubiU16 uwType)
     ubiS16 i;
     ubiU8 ucType;
 
-    if (INO_g_ulInitError == 0)
+    if (INO_g_p_stDirectInput == NULL)
         return 0;
     for (i = 0; i < INO_C_lMaxDevices; i++, p_stDesc++) {
         ucType = (ubiU8)p_stDesc->ulType;
