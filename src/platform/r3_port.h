@@ -202,4 +202,23 @@ int mkdir(const char *szPath, ...);
 int chdir(const char *szPath);
 int _access(const char *szPath, int iMode);
 
+/* Ajouts du lot sav (fichiers de sauvegarde). Méthodes STATIQUES de classes C++ des bibliothèques du portage
+ * (noms d'import décorés : voir ALIASES de tools/imports.py), écrites ici comme des fonctions C.
+ * CByteSwap (ZonicLib) convertit entre l'ordre des octets de l'hôte et le PETIT-BOUTISTE des fichiers du PC : sur
+ * Mac (gros-boutiste) elle retourne les octets, sur un hôte petit-boutiste elle ne ferait rien. */
+/* CByteSwap::ByteSwapDataBlock : lCount éléments de lSize octets à partir de p_vData, chacun retourné sur place si
+ * lSize vaut 2, 3, 4 ou 8 (autres tailles, dont 1 : inchangés ; ZonicLib 0x93ee0) */
+void R3_ByteSwapDataBlock(void *p_vData, ubiS32 lSize, ubiS32 lCount);
+/* CByteSwap::ApplyTemplate : retourne les champs de lCount structures consécutives d'après un gabarit (suite de
+ * mots décrivant chaque champ : type, taille, nombre ; voir tools/templates.py) ; lDepth : profondeur d'appel pour
+ * le journal de la bibliothèque (0 ; ZonicLib 0x94130) */
+void R3_ByteSwapApplyTemplate(void *p_vData, const ubiS32 *p_lTemplate, ubiS32 lCount, ubiS32 lDepth);
+/* CByteSwap::fread : fread, puis R3_ByteSwapDataBlock(p_vDst, ulSize, ulCount) ; rend le résultat de fread
+ * (ZonicLib 0x94090) */
+R3_size_t R3_ByteSwapFread(void *p_vDst, R3_size_t ulSize, R3_size_t ulCount, R3_FILE *p_stFile);
+/* MacDoze::_unlink : efface un fichier (chemin à la Windows, converti par le portage) ; 0 si réussi */
+int R3_Unlink(const char *szPath);
+int fileno(R3_FILE *p_stFile);
+int fstat(int iFile, void *p_stStat);       /* struct stat de la MSL (contenu non lu par le jeu) */
+
 #endif

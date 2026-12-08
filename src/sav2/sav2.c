@@ -19,7 +19,7 @@ void SAV2_fn_vUpdateVibrations(void)
         IPT_fn_vPauseAllConstantFFBEffectForAllDevices(GAM_g_stEngineStructure.ulCurrentTimerCount);
 }
 
-/* 0x19e6b0 : vrai si la dernière opération n'a pas signalé d'erreur */
+/* 0x19e6b0 : vrai si la dernière lecture, écriture ou suppression de sauvegarde a échoué (SAV2_g_ucLastError à 0) */
 ACP_tdxBool SAV2_LastError(void)
 {
     return SAV2_g_ucLastError == 0;
@@ -628,9 +628,9 @@ void SAV2_fn_vActualizeMenuOptionsAfterLoad(void)
     cVibrations = p_stFixed->cVibrations;
     cInvert1 = p_stFixed->cPadInvertAxis1;
     cInvert0 = p_stFixed->cPadInvertAxis0;
-    p_stFixed->xUnknown68 = 0.0f;
-    p_stFixed->xUnknown6c = 0.0f;
-    p_stFixed->ucUnknown70 = 0;
+    p_stFixed->xCenteringX = 0.0f;
+    p_stFixed->xCenteringY = 0.0f;
+    p_stFixed->bWideScreen = 0;
     SAV2_g_bVibrationsEnabled = cVibrations;
     IPT_g_lPadInvertAxis1 = cInvert1;
     IPT_g_lPadInvertAxis0 = cInvert0;
@@ -655,7 +655,7 @@ void SAV2_fn_vActualizeMenuOptionsAfterLoad(void)
         ulTotalScore = p_stFixed->ulTotalScore;
         ulEndOfGame = p_stFixed->ulEndOfGame;
         lMaxEnv = p_stFixed->lMaxEnvNumber;
-        ulUnknownBc = p_stFixed->ulUnknownBc;
+        ulUnknownBc = p_stFixed->ulRevisitOriginEnvironment;
         bRevisit = p_stFixed->bInRevisitMode;
         M2D_g_a4_ulEndCodeInfo[3] = a4_ulEndCode[3];
         M2D_g_a4_ulEndCodeInfo[2] = a4_ulEndCode[2];
@@ -677,4 +677,629 @@ void SAV2_fn_vActualizeMenuOptionsAfterLoad(void)
         IPT_fn_vResumeAllConstantFFBEffectForAllDevices(GAM_g_stEngineStructure.ulCurrentTimerCount);
     else
         IPT_fn_vPauseAllConstantFFBEffectForAllDevices(GAM_g_stEngineStructure.ulCurrentTimerCount);
+}
+
+/* ======================================================================================================
+ * Fichiers de sauvegarde sur disque (lot sav) : lecture, écriture, effacement.
+ *
+ * Format (docs/format_sauvegarde.md) : le contenu (en-tête SAV2_tdstHeader, options du jeu, champs déclarés) est
+ * d'abord sérialisé dans un tampon (SAV2_g_p_ucBuffer), en PETIT-BOUTISTE comme sur PC (le portage Mac retourne
+ * les octets par CByteSwap), puis écrit compressé et chiffré :
+ *   - 4 octets : clé ^ 0xA55AA55A (petit-boutiste) ; clé = rand() | 0x80018001 ;
+ *   - paquets : un octet d'en-tête, puis, si son bit 7 est posé, (en-tête & 0x7f) octets du tampon, du DERNIER au
+ *     premier ; sinon l'en-tête est le nombre d'octets nuls à insérer (plages de 127 au plus) ;
+ *   - chaque octet écrit (en-tête compris) est combiné par ou exclusif avec l'octet faible de la clé, tournée de
+ *     29 bits à gauche avant chaque octet.
+ * ====================================================================================================== */
+
+#define SAV2_C_ulBufferStep 1024                /* taille initiale du tampon, et pas d'agrandissement */
+#define SAV2_C_ulKeyMask 0xA55AA55Au            /* masque de la clé écrite en tête du fichier */
+#define SAV2_C_ulKeyForcedBits 0x80018001u      /* bits toujours posés dans la clé */
+#define SAV2_C_ucPacketLiteral 0x80             /* en-tête de paquet : octets recopiés (sinon : octets nuls) */
+#define SAV2_C_ucPacketMaxCount 127
+#define SAV2_C_ulGameOptionsSize 36             /* tdstGameOptions (GAM_g_stOptions) */
+#define SAV2_C_ulVectorSize 12
+#define SAV2_C_lMaxSaveNameLength 10            /* nom de sauvegarde : 9 caractères au plus */
+#define SAV2_C_ulPathSize 1024
+
+extern ubiU32 SAV2_g_ulBufferPos;
+extern ubiU32 SAV2_g_ulBufferSize;
+extern ubiU8 *SAV2_g_p_ucBuffer;
+extern ubiU8 SAV2_g_bKeyReady;
+extern ubiU32 SAV2_g_ulKey;
+extern ubiU32 SAV2_g_ulWarnedUserAboutAutoSave;
+extern const ubiS32 *SAV2_g_p_lHeaderTemplate;
+extern const ubiS32 *SAV2_g_p_lGameOptionsTemplate;
+extern char GAM_g_szSaveLevelName[];
+
+ubiS16 fn_swGetRedefKeyValue(int iRedef);
+ubiS16 fn_swGetRedefPadValue(int iRedef);
+ubiU8 FIL_fn_bValidatePath(char *p_szPath, char *p_szName);
+void fn_vMyFinishWrite(R3_FILE *p_stFile);
+
+/* Clé suivante : tournée de 29 bits à gauche (3 à droite) */
+static ubiU32 SAV2_fn_ulNextKey(ubiU32 ulKey)
+{
+    return (ulKey << 29) | (ulKey >> 3);
+}
+
+/* memcpy de CodeWarrior : tailles 1, 2, 4 et 8 copiées directement, les autres par BlockMoveData */
+static void SAV2_fn_vCopyBytes(void *p_vDst, const void *p_vSrc, ubiS32 lSize)
+{
+    switch (lSize) {
+    case 1:
+        __builtin_memcpy(p_vDst, p_vSrc, 1);
+        break;
+    case 2:
+        __builtin_memcpy(p_vDst, p_vSrc, 2);
+        break;
+    case 4:
+        __builtin_memcpy(p_vDst, p_vSrc, 4);
+        break;
+    case 8:
+        __builtin_memcpy(p_vDst, p_vSrc, 8);
+        break;
+    default:
+        R3_MemMove(p_vDst, p_vSrc, lSize);
+        break;
+    }
+}
+
+/* Retourne une valeur de lSize octets si c'est une taille de scalaire (1, 2 ou 4). Appliqué aussi aux noms et aux
+ * chaînes (sic) : un nom de 1 ou 3 caractères (2 ou 4 octets avec le zéro final) est écrit à l'envers dans le
+ * fichier sur Mac, et relu à l'endroit ; les fichiers du PC ne sont pas retournés. */
+static void SAV2_fn_vSwapValue(void *p_vValue, ubiS32 lSize)
+{
+    if ((ubiU32)(lSize - 1) <= 1 || lSize == 4)
+        R3_ByteSwapDataBlock(p_vValue, lSize, 1);
+}
+
+/* Lecture : la clé, au premier paquet (petit-boutiste, démasquée) */
+static void SAV2_fn_vReadKeyIfNeeded(R3_FILE *p_stFile)
+{
+    if (SAV2_g_bKeyReady != 0)
+        return;
+    R3_ByteSwapFread(&SAV2_g_ulKey, 4, 1, p_stFile);
+    SAV2_g_bKeyReady = 1;
+    SAV2_g_ulKey ^= SAV2_C_ulKeyMask;
+}
+
+/* Lecture de lCount octets déchiffrés, rangés du dernier (p_ucDst[lCount - 1]) au premier ; rend le résultat du
+ * dernier fread (1 : octet lu) */
+static R3_size_t SAV2_fn_ulReadPacket(ubiU8 *p_ucDst, ubiS32 lCount, R3_FILE *p_stFile)
+{
+    R3_size_t ulRead = 0;
+    ubiU8 *p_ucByte = p_ucDst + lCount - 1;
+    ubiS32 i;
+
+    SAV2_fn_vReadKeyIfNeeded(p_stFile);
+    for (i = lCount - 1; i >= 0; i--) {
+        SAV2_g_ulKey = SAV2_fn_ulNextKey(SAV2_g_ulKey);
+        ulRead = fread(p_ucByte, 1, 1, p_stFile);
+        *p_ucByte ^= (ubiU8)SAV2_g_ulKey;
+        p_ucByte--;
+    }
+    return ulRead;
+}
+
+/* Lit tout le fichier dans un tampon neuf (SAV2_g_p_ucBuffer, position 0). Le tampon fait 1024 octets et n'est
+ * jamais agrandi pendant la lecture (sic : un fichier qui se décode en plus de 1024 octets déborde ; ceux du jeu
+ * en font 510) */
+static void SAV2_fn_vDecodeFile(R3_FILE *p_stFile)
+{
+    ubiU32 ulDecoded = 0;
+    ubiU8 ucHeader = 0;
+
+    SAV2_g_bKeyReady = 0;
+    SAV2_g_p_ucBuffer = (ubiU8 *)malloc(SAV2_C_ulBufferStep);
+    SAV2_g_ulBufferSize = SAV2_C_ulBufferStep;
+    SAV2_g_ulBufferPos = 0;
+    while (SAV2_fn_ulReadPacket(&ucHeader, 1, p_stFile) == 1) {
+        if (ucHeader & SAV2_C_ucPacketLiteral) {
+            ucHeader &= ~SAV2_C_ucPacketLiteral;
+            SAV2_fn_ulReadPacket(SAV2_g_p_ucBuffer + ulDecoded, ucHeader, p_stFile);
+        } else {
+            memset(SAV2_g_p_ucBuffer + ulDecoded, 0, ucHeader);
+        }
+        ulDecoded += ucHeader;
+    }
+}
+
+/* Libère le tampon */
+static void SAV2_fn_vFreeBuffer(void)
+{
+    if (SAV2_g_p_ucBuffer == NULL)
+        return;
+    free(SAV2_g_p_ucBuffer);
+    SAV2_g_p_ucBuffer = NULL;
+    SAV2_g_ulBufferSize = 0;
+    SAV2_g_ulBufferPos = 0;
+}
+
+/* Octet suivant du tampon (retourné comme une valeur d'un octet : sans effet) */
+static ubiU8 SAV2_fn_ucReadByte(void)
+{
+    ubiU8 ucValue = SAV2_g_p_ucBuffer[SAV2_g_ulBufferPos];
+
+    R3_ByteSwapDataBlock(&ucValue, 1, 1);
+    SAV2_g_ulBufferPos++;
+    return ucValue;
+}
+
+/* Valeur de lSize octets du tampon (nom ou chaîne : copiée, puis retournée si 1, 2 ou 4 octets) */
+static void SAV2_fn_vReadValue(void *p_vDst, ubiS32 lSize)
+{
+    SAV2_fn_vCopyBytes(p_vDst, SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, lSize);
+    SAV2_fn_vSwapValue(p_vDst, lSize);
+    SAV2_g_ulBufferPos += lSize;
+}
+
+/* Tableau de lCount valeurs de lElementSize octets, retournées une à une */
+static void SAV2_fn_vReadArray(void *p_vDst, ubiS32 lElementSize, ubiS32 lCount)
+{
+    ubiS32 lSize = lElementSize * lCount;
+
+    SAV2_fn_vCopyBytes(p_vDst, SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, lSize);
+    R3_ByteSwapDataBlock(p_vDst, lElementSize, lCount);
+    SAV2_g_ulBufferPos += lSize;
+}
+
+/* Lecture des valeurs d'un champ (déjà déclaré) depuis le tampon */
+static void SAV2_fn_vReadElementValues(SAV2_tdstElement *p_stElement)
+{
+    ubiU8 ucNumber = p_stElement->ucNumber;
+    ubiU8 ucSize, ucI;
+    void *p_vBlock;
+
+    if (ucNumber == 1) {
+        switch (p_stElement->ucFlags & SAV2_C_ucTypeMask) {
+        case SAV2_C_eTypeByte:
+            p_stElement->uValue.ucValue = SAV2_g_p_ucBuffer[SAV2_g_ulBufferPos];
+            R3_ByteSwapDataBlock(&p_stElement->uValue, 1, 1);
+            SAV2_g_ulBufferPos += 1;
+            break;
+        case SAV2_C_eTypeShort:
+            __builtin_memcpy(&p_stElement->uValue.uwValue, SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, 2);
+            R3_ByteSwapDataBlock(&p_stElement->uValue, 2, 1);
+            SAV2_g_ulBufferPos += 2;
+            break;
+        case SAV2_C_eTypeLong:
+        case SAV2_C_eTypeReal:
+            __builtin_memcpy(&p_stElement->uValue.ulValue, SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, 4);
+            R3_ByteSwapDataBlock(&p_stElement->uValue, 4, 1);
+            SAV2_g_ulBufferPos += 4;
+            break;
+        case SAV2_C_eTypeVector:
+            /* trois réels copiés tels quels, SANS retournement (sic : les vecteurs d'un fichier Mac sont
+             * gros-boutistes, ceux d'un fichier PC petit-boutistes) */
+            p_vBlock = SAV2_fn_p_vAllocBlock(SAV2_C_ulVectorSize);
+            p_stElement->uValue.p_stVector = (MTH3D_tdstVector *)p_vBlock;
+            R3_MemMove(p_vBlock, SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, SAV2_C_ulVectorSize);
+            SAV2_g_ulBufferPos += SAV2_C_ulVectorSize;
+            break;
+        case SAV2_C_eTypePointer:
+            ucSize = SAV2_fn_ucReadByte();
+            p_vBlock = SAV2_fn_p_vAllocBlock(ucSize);
+            p_stElement->uValue.szString = (char *)p_vBlock;
+            SAV2_fn_vReadValue(p_vBlock, ucSize);
+            break;
+        default:
+            break;
+        }
+        return;
+    }
+    switch (p_stElement->ucFlags & SAV2_C_ucTypeMask) {
+    case SAV2_C_eTypeByte:
+        SAV2_fn_vReadArray(p_stElement->uValue.d_ucValues, 1, ucNumber);
+        break;
+    case SAV2_C_eTypeShort:
+        SAV2_fn_vReadArray(p_stElement->uValue.d_uwValues, 2, ucNumber);
+        break;
+    case SAV2_C_eTypeLong:
+    case SAV2_C_eTypeReal:
+        SAV2_fn_vReadArray(p_stElement->uValue.d_ulValues, 4, ucNumber);
+        break;
+    case SAV2_C_eTypeVector:
+        /* sic : pour CHAQUE vecteur, ucNumber * 12 octets sont recopiés dans son bloc de 12 octets (débordement)
+         * et sautés dans le tampon ; voulu : 12. L'écriture fait de même : un fichier écrit par le jeu se relit. */
+        for (ucI = 0; ucI < p_stElement->ucNumber; ucI++) {
+            ubiS32 lSize;
+
+            p_stElement->uValue.d_p_stVectors[ucI] = (MTH3D_tdstVector *)SAV2_fn_p_vAllocBlock(SAV2_C_ulVectorSize);
+            lSize = p_stElement->ucNumber * SAV2_C_ulVectorSize;
+            SAV2_fn_vCopyBytes(p_stElement->uValue.d_p_stVectors[ucI], SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos,
+                               lSize);
+            SAV2_g_ulBufferPos += lSize;
+        }
+        break;
+    case SAV2_C_eTypePointer:
+        for (ucI = 0; ucI < p_stElement->ucNumber; ucI++) {
+            ucSize = SAV2_fn_ucReadByte();
+            p_stElement->uValue.d_szStrings[ucI] = (char *)SAV2_fn_p_vAllocBlock(ucSize);
+            SAV2_fn_vReadValue(p_stElement->uValue.d_szStrings[ucI], ucSize);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+/* 0x19ea80 — charge la sauvegarde p_szName : champs écrits sur disque (SAV2_C_ucFlagOnDisk) libérés (les autres
+ * signalés par printf), en-tête dans SAV2_g_stList, options du jeu, puis chaque champ du fichier redéclaré
+ * (sauvegardé, persistant) avec ses valeurs ; options du menu et progression appliquées. Faux si le fichier ne
+ * s'ouvre pas. SAV2_g_ucLastError : 1 si réussi, 0 sinon. */
+ACP_tdxBool SAV2_fn_bReadAllFromDisk(char *p_szName)
+{
+    char szPath[SAV2_C_ulPathSize];
+    char szFieldName[256];
+    R3_FILE *p_stFile;
+    SAV2_tdstElement *p_stElement, *p_stNext;
+    ubiU8 ucNameSize, ucFlags, ucNumber;
+
+    sprintf(szPath, "%s\\%s.sav", fn_szGetSaveGameDataPath(), p_szName);
+    p_stFile = fopen(szPath, "rb");
+    if (p_stFile == NULL) {
+        SAV2_g_ucLastError = 0;
+        return 0;
+    }
+    SAV2_fn_vDecodeFile(p_stFile);
+
+    p_stElement = SAV2_g_stList.p_stFirstElement;
+    p_stNext = (p_stElement != NULL) ? p_stElement->p_stNext : NULL;
+    while (p_stElement != NULL) {
+        if (p_stElement->ucFlags & SAV2_C_ucFlagOnDisk)
+            SAV2_fn_vFreeAnElement(p_stElement);
+        else
+            printf("\nVar name: %s", p_stElement->szName);
+        p_stElement = p_stNext;
+        p_stNext = (p_stNext != NULL) ? p_stNext->p_stNext : NULL;
+    }
+
+    R3_MemMove(&SAV2_g_stList.stFixed, SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, sizeof(SAV2_tdstHeader));
+    SAV2_g_ulBufferPos += sizeof(SAV2_tdstHeader);
+    R3_ByteSwapApplyTemplate(&SAV2_g_stList.stFixed, SAV2_g_p_lHeaderTemplate, 1, 0);
+    SAV2_g_ulWarnedUserAboutAutoSave = SAV2_g_stList.stFixed.ulWarnedUserAboutAutoSave;
+    R3_MemMove(&GAM_g_ulDetailsValue, SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, SAV2_C_ulGameOptionsSize);
+    SAV2_g_ulBufferPos += SAV2_C_ulGameOptionsSize;
+    ucNameSize = SAV2_fn_ucReadByte();
+    R3_ByteSwapApplyTemplate(&GAM_g_ulDetailsValue, SAV2_g_p_lGameOptionsTemplate, 1, 0);
+    SAV2_fn_vActualizeMenuOptionsAfterLoad();
+
+    /* champs : taille du nom (0 : fin), nom, drapeaux, nombre de valeurs, valeurs */
+    while (ucNameSize != 0) {
+        SAV2_fn_vReadValue(szFieldName, ucNameSize);
+        ucFlags = SAV2_fn_ucReadByte();
+        ucNumber = SAV2_fn_ucReadByte();
+        SAV2_fn_vDeclareAField(szFieldName, ucFlags & SAV2_C_ucTypeMask, ucNumber, 1, 1);
+        SAV2_fn_vReadElementValues(SAV2_fn_p_stFindElement(szFieldName));
+        ucNameSize = SAV2_fn_ucReadByte();
+    }
+
+    SAV2_fn_vFreeBuffer();
+    fclose(p_stFile);
+    SAV2_g_ucLastError = 1;
+    return 1;
+}
+
+/* 0x19f7d0 — lit seulement l'en-tête de la sauvegarde p_szName (le fichier entier est décodé) dans *p_stHeader, et
+ * l'état du fichier (fstat) dans p_vStat s'il est donné. SAV2_g_ucLastError n'est pas touché. */
+ACP_tdxBool SAV2_fn_bReadHeaderFromDisk(char *p_szName, SAV2_tdstHeader *p_stHeader, void *p_vStat)
+{
+    char szPath[SAV2_C_ulPathSize];
+    R3_FILE *p_stFile;
+
+    sprintf(szPath, "%s\\%s.sav", fn_szGetSaveGameDataPath(), p_szName);
+    p_stFile = fopen(szPath, "rb");
+    if (p_stFile == NULL)
+        return 0;
+    SAV2_fn_vDecodeFile(p_stFile);
+    R3_MemMove(p_stHeader, SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, sizeof(SAV2_tdstHeader));
+    SAV2_g_ulBufferPos += sizeof(SAV2_tdstHeader);
+    R3_ByteSwapApplyTemplate(p_stHeader, SAV2_g_p_lHeaderTemplate, 1, 0);
+    if (p_vStat != NULL)
+        fstat(fileno(p_stFile), p_vStat);
+    SAV2_fn_vFreeBuffer();
+    fclose(p_stFile);
+    return 1;
+}
+
+/* Écriture : agrandit le tampon de 1024 octets s'il ne peut recevoir ulSize octets de plus (une seule fois : sic,
+ * un ajout de plus de 1024 octets déborderait ; seul un tableau de plus de 85 vecteurs y arrive) */
+static void SAV2_fn_vReserve(ubiU32 ulSize)
+{
+    if (SAV2_g_ulBufferSize < SAV2_g_ulBufferPos + ulSize) {
+        SAV2_g_p_ucBuffer = (ubiU8 *)realloc(SAV2_g_p_ucBuffer, SAV2_g_ulBufferSize + SAV2_C_ulBufferStep);
+        SAV2_g_ulBufferSize += SAV2_C_ulBufferStep;
+    }
+}
+
+/* Écriture d'un octet dans le tampon */
+static void SAV2_fn_vWriteByte(ubiU8 ucValue)
+{
+    SAV2_fn_vReserve(1);
+    SAV2_g_p_ucBuffer[SAV2_g_ulBufferPos] = ucValue;
+    R3_ByteSwapDataBlock(SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, 1, 1);
+    SAV2_g_ulBufferPos += 1;
+}
+
+/* Écriture d'un nom ou d'une chaîne : taille (zéro final compris, sur un octet), puis les octets (retournés si 1,
+ * 2 ou 4 octets, sic) */
+static void SAV2_fn_vWriteString(char *const *p_p_szString)
+{
+    ubiU8 ucSize = (ubiU8)(strlen(*p_p_szString) + 1);
+    char *szString;
+
+    SAV2_fn_vWriteByte(ucSize);
+    szString = *p_p_szString;
+    SAV2_fn_vReserve(ucSize);
+    SAV2_fn_vCopyBytes(SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, szString, ucSize);
+    SAV2_fn_vSwapValue(SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, ucSize);
+    SAV2_g_ulBufferPos += ucSize;
+}
+
+/* Écriture d'une valeur scalaire de lSize octets (2 ou 4), retournée dans le tampon */
+static void SAV2_fn_vWriteScalar(const void *p_vValue, ubiS32 lSize)
+{
+    SAV2_fn_vReserve(lSize);
+    if (lSize == 2)
+        __builtin_memcpy(SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, p_vValue, 2);
+    else
+        __builtin_memcpy(SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, p_vValue, 4);
+    R3_ByteSwapDataBlock(SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, lSize, 1);
+    SAV2_g_ulBufferPos += lSize;
+}
+
+/* Écriture d'un tableau de lCount valeurs de lElementSize octets, retournées une à une */
+static void SAV2_fn_vWriteArray(const void *p_vValues, ubiS32 lElementSize, ubiS32 lCount)
+{
+    ubiS32 lSize = lElementSize * lCount;
+
+    SAV2_fn_vReserve(lSize);
+    SAV2_fn_vCopyBytes(SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, p_vValues, lSize);
+    R3_ByteSwapDataBlock(SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, lElementSize, lCount);
+    SAV2_g_ulBufferPos += lSize;
+}
+
+/* Écriture d'un champ : nom, drapeaux, nombre de valeurs, valeurs */
+static void SAV2_fn_vWriteElement(SAV2_tdstElement *p_stElement)
+{
+    ubiU8 ucNumber, ucI;
+
+    SAV2_fn_vWriteString(&p_stElement->szName);
+    SAV2_fn_vWriteByte(p_stElement->ucFlags);
+    SAV2_fn_vWriteByte(p_stElement->ucNumber);
+    ucNumber = p_stElement->ucNumber;
+    if (ucNumber == 1) {
+        switch (p_stElement->ucFlags & SAV2_C_ucTypeMask) {
+        case SAV2_C_eTypeByte:
+            SAV2_fn_vWriteByte(p_stElement->uValue.ucValue);
+            break;
+        case SAV2_C_eTypeShort:
+            SAV2_fn_vWriteScalar(&p_stElement->uValue.uwValue, 2);
+            break;
+        case SAV2_C_eTypeLong:
+        case SAV2_C_eTypeReal:
+            SAV2_fn_vWriteScalar(&p_stElement->uValue.ulValue, 4);
+            break;
+        case SAV2_C_eTypeVector: {
+            MTH3D_tdstVector *p_stVector = p_stElement->uValue.p_stVector;
+
+            /* tel quel, sans retournement (voir la lecture) */
+            SAV2_fn_vReserve(SAV2_C_ulVectorSize);
+            R3_MemMove(SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, p_stVector, SAV2_C_ulVectorSize);
+            SAV2_g_ulBufferPos += SAV2_C_ulVectorSize;
+            break;
+        }
+        case SAV2_C_eTypePointer:
+            SAV2_fn_vWriteString(&p_stElement->uValue.szString);
+            break;
+        default:
+            break;
+        }
+        return;
+    }
+    switch (p_stElement->ucFlags & SAV2_C_ucTypeMask) {
+    case SAV2_C_eTypeByte:
+        SAV2_fn_vWriteArray(p_stElement->uValue.d_ucValues, 1, ucNumber);
+        break;
+    case SAV2_C_eTypeShort:
+        SAV2_fn_vWriteArray(p_stElement->uValue.d_uwValues, 2, ucNumber);
+        break;
+    case SAV2_C_eTypeLong:
+    case SAV2_C_eTypeReal:
+        SAV2_fn_vWriteArray(p_stElement->uValue.d_ulValues, 4, ucNumber);
+        break;
+    case SAV2_C_eTypeVector:
+        /* sic : ucNumber * 12 octets écrits pour chaque vecteur (voir la lecture) */
+        for (ucI = 0; ucI < p_stElement->ucNumber; ucI++) {
+            ubiS32 lSize = p_stElement->ucNumber * SAV2_C_ulVectorSize;
+            MTH3D_tdstVector *p_stVector = p_stElement->uValue.d_p_stVectors[ucI];
+
+            SAV2_fn_vReserve(lSize);
+            SAV2_fn_vCopyBytes(SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, p_stVector, lSize);
+            SAV2_g_ulBufferPos += lSize;
+        }
+        break;
+    case SAV2_C_eTypePointer:
+        for (ucI = 0; ucI < p_stElement->ucNumber; ucI++)
+            SAV2_fn_vWriteString(&p_stElement->uValue.d_szStrings[ucI]);
+        break;
+    default:
+        break;
+    }
+}
+
+/* 0x19fae0 — écrit la sauvegarde p_szName (« ODI » si le nom est vide : recopié dans p_szName ; 9 caractères au
+ * plus) : en-tête rempli d'après l'état du jeu (touches, options, scores, progression, niveau), options du jeu,
+ * champs SAV2_C_ucFlagOnDisk, octet nul final ; puis compression et chiffrement (fn_vMyFinishWrite).
+ * SAV2_g_ucLastError : 1 si réussi, 0 sinon. Le tampon n'est pas libéré quand le nom est trop long ou le fichier
+ * impossible à créer. L'heure lue (GetLocalTime) n'est pas utilisée. Après l'écriture, l'en-tête de
+ * SAV2_g_stList reste au format du fichier (retourné sur Mac). */
+ACP_tdxBool SAV2_fn_bSaveAllOnDisk(char *p_szName)
+{
+    char szPath[SAV2_C_ulPathSize];
+    R3_SYSTEMTIME stTime;
+    SAV2_tdstGameOptionsView stOptions;
+    SAV2_tdstHeader *p_stHeader = &SAV2_g_stList.stFixed;
+    SAV2_tdstElement *p_stElement;
+    R3_FILE *p_stFile;
+    int i;
+
+    if (strlen(p_szName) == 0)
+        strcpy(p_szName, "ODI");
+    sprintf(szPath, "%s\\%s.sav", fn_szGetSaveGameDataPath(), p_szName);
+    GetLocalTime(&stTime);
+    SAV2_g_ulKey = (ubiU32)rand() | SAV2_C_ulKeyForcedBits;
+    SAV2_g_bKeyReady = 0;
+    SAV2_g_p_ucBuffer = (ubiU8 *)malloc(SAV2_C_ulBufferStep);
+    SAV2_g_ulBufferSize = SAV2_C_ulBufferStep;
+    SAV2_g_ulBufferPos = 0;
+    if (strlen(p_szName) >= SAV2_C_lMaxSaveNameLength) {
+        SAV2_g_ucLastError = 0;
+        return 0;
+    }
+    FIL_fn_bValidatePath(".", szPath);
+    p_stFile = fopen(szPath, "wb");
+    if (p_stFile == NULL) {
+        SAV2_g_ucLastError = 0;
+        return 0;
+    }
+
+    /* en-tête */
+    for (i = 0; i < SAV2_C_lNbRedefKeys; i++) {
+        p_stHeader->a13_swRedefKey[i] = fn_swGetRedefKeyValue(i);
+        p_stHeader->a13_swRedefPad[i] = fn_swGetRedefPadValue(i);
+    }
+    p_stHeader->bWideScreen = 0;
+    p_stHeader->cVibrations = (ubiS8)SAV2_g_bVibrationsEnabled;
+    p_stHeader->cPadInvertAxis1 = (ubiS8)IPT_g_lPadInvertAxis1;
+    p_stHeader->cPadInvertAxis0 = (ubiS8)IPT_g_lPadInvertAxis0;
+    p_stHeader->ulWarnedUserAboutAutoSave = SAV2_g_ulWarnedUserAboutAutoSave;
+    p_stHeader->xCenteringX = 0.0f;
+    p_stHeader->xCenteringY = 0.0f;
+    for (i = 0; i < 2 * SAV2_C_lNbEnvironments; i++)
+        p_stHeader->a20_ulEnvScore[i] = M2D_g_a_stEnvScore[i];
+    strcpy(p_stHeader->szLevelName, GAM_g_szSaveLevelName);
+    strcpy(p_stHeader->szGameName, GAM_g_szPlayerGameName);
+    p_stHeader->a4_ulEndCodeInfo[3] = M2D_g_a4_ulEndCodeInfo[3];
+    p_stHeader->a4_ulEndCodeInfo[2] = M2D_g_a4_ulEndCodeInfo[2];
+    p_stHeader->a4_ulEndCodeInfo[1] = M2D_g_a4_ulEndCodeInfo[1];
+    p_stHeader->a4_ulEndCodeInfo[0] = M2D_g_a4_ulEndCodeInfo[0];
+    p_stHeader->ulEndOfGame = M2D_g_ulEndOfGame;
+    p_stHeader->lMaxEnvNumber = M2D_g_lMaxEnvNumber;
+    p_stHeader->lCurrentEnvNumber = (ubiS32)M2D_g_ulRevisitEnvironmentNumber;
+    p_stHeader->ulRevisitOriginEnvironment = M2D_g_ulUnknown2572a0;
+    p_stHeader->bInRevisitMode = M2D_g_bInRevisitMode;
+    p_stHeader->ulRevisitScore = M2D_g_ulInitRevisitScore;
+    p_stHeader->ulTotalScore = M2D_g_ulInitTotalScore;
+    R3_ByteSwapApplyTemplate(p_stHeader, SAV2_g_p_lHeaderTemplate, 1, 0);
+    R3_MemMove(&stOptions, &GAM_g_ulDetailsValue, SAV2_C_ulGameOptionsSize);
+    R3_ByteSwapApplyTemplate(&stOptions, SAV2_g_p_lGameOptionsTemplate, 1, 0);
+
+    SAV2_fn_vReserve(sizeof(SAV2_tdstHeader));
+    R3_MemMove(SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, p_stHeader, sizeof(SAV2_tdstHeader));
+    SAV2_g_ulBufferPos += sizeof(SAV2_tdstHeader);
+    SAV2_fn_vReserve(SAV2_C_ulGameOptionsSize);
+    R3_MemMove(SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, &stOptions, SAV2_C_ulGameOptionsSize);
+    SAV2_g_ulBufferPos += SAV2_C_ulGameOptionsSize;
+
+    for (p_stElement = SAV2_g_stList.p_stFirstElement; p_stElement != NULL; p_stElement = p_stElement->p_stNext)
+        if (p_stElement->ucFlags & SAV2_C_ucFlagOnDisk)
+            SAV2_fn_vWriteElement(p_stElement);
+    SAV2_fn_vWriteByte(0);
+
+    fn_vMyFinishWrite(p_stFile);
+    fclose(p_stFile);
+    SAV2_g_ucLastError = 1;
+    return 1;
+}
+
+/* Écriture : la clé, au premier paquet (démasquée par 0xA55AA55A, écrite en petit-boutiste octet par octet ;
+ * l'original retourne le mot à la main avant fwrite) */
+static void SAV2_fn_vWriteKeyIfNeeded(R3_FILE *p_stFile)
+{
+    ubiU32 ulMasked;
+    ubiU8 a4_ucKey[4];
+
+    if (SAV2_g_bKeyReady != 0)
+        return;
+    ulMasked = SAV2_g_ulKey ^ SAV2_C_ulKeyMask;
+    a4_ucKey[0] = (ubiU8)ulMasked;
+    a4_ucKey[1] = (ubiU8)(ulMasked >> 8);
+    a4_ucKey[2] = (ubiU8)(ulMasked >> 16);
+    a4_ucKey[3] = (ubiU8)(ulMasked >> 24);
+    fwrite(a4_ucKey, 4, 1, p_stFile);
+    SAV2_g_bKeyReady = 1;
+}
+
+/* Écriture de lCount octets chiffrés, du dernier (p_ucSrc[lCount - 1]) au premier */
+static void SAV2_fn_vWritePacket(const ubiU8 *p_ucSrc, ubiS32 lCount, R3_FILE *p_stFile)
+{
+    const ubiU8 *p_ucByte = p_ucSrc + lCount - 1;
+    ubiU8 ucOut;
+    ubiS32 i;
+
+    SAV2_fn_vWriteKeyIfNeeded(p_stFile);
+    for (i = lCount - 1; i >= 0; i--) {
+        SAV2_g_ulKey = SAV2_fn_ulNextKey(SAV2_g_ulKey);
+        ucOut = (ubiU8)SAV2_g_ulKey ^ *p_ucByte;
+        fwrite(&ucOut, 1, 1, p_stFile);
+        p_ucByte--;
+    }
+}
+
+/* 0x1a0be0 — compresse et chiffre le tampon (SAV2_g_ulBufferPos octets) dans le fichier, puis le libère : plages
+ * d'octets nuls et plages d'octets non nuls alternées, 127 au plus par paquet (une plage plus longue continue
+ * dans un paquet du même genre ; une plage vide donne un paquet vide) */
+void fn_vMyFinishWrite(R3_FILE *p_stFile)
+{
+    ubiU32 ulPos = 0;
+    ubiU32 ulEnd;
+    ubiU8 *p_ucData;
+    ubiU8 ucCount = 0;
+
+    if (SAV2_g_p_ucBuffer == NULL)
+        return;
+    while (ulPos < SAV2_g_ulBufferPos) {
+        do {                                            /* octets nuls : l'en-tête seul */
+            ucCount = 0;
+            ulEnd = SAV2_g_ulBufferPos;
+            p_ucData = SAV2_g_p_ucBuffer + ulPos;
+            while (p_ucData[ucCount] == 0 && ulPos + ucCount < ulEnd && ucCount < SAV2_C_ucPacketMaxCount)
+                ucCount++;
+            SAV2_fn_vWritePacket(&ucCount, 1, p_stFile);
+            ulPos += ucCount;
+        } while (ucCount == SAV2_C_ucPacketMaxCount);
+        do {                                            /* octets non nuls : en-tête, puis les octets */
+            ubiU8 ucHeader;
+
+            ucCount = 0;
+            ulEnd = SAV2_g_ulBufferPos;
+            p_ucData = SAV2_g_p_ucBuffer + ulPos;
+            while (p_ucData[ucCount] != 0 && ulPos + ucCount < ulEnd && ucCount < SAV2_C_ucPacketMaxCount)
+                ucCount++;
+            ucHeader = ucCount | SAV2_C_ucPacketLiteral;
+            SAV2_fn_vWritePacket(&ucHeader, 1, p_stFile);
+            SAV2_fn_vWritePacket(SAV2_g_p_ucBuffer + ulPos, ucCount, p_stFile);
+            ulPos += ucCount;
+        } while (ucCount == SAV2_C_ucPacketMaxCount);
+    }
+    free(SAV2_g_p_ucBuffer);
+    SAV2_g_p_ucBuffer = NULL;
+    SAV2_g_ulBufferPos = 0;
+    SAV2_g_ulBufferSize = 0;
+}
+
+/* 0x19e9c0 — efface le fichier de la sauvegarde p_szName ; SAV2_g_ucLastError : 1 si réussi, 0 sinon */
+ACP_tdxBool SAV2_fn_bRemoveSaveFromDisk(char *p_szName)
+{
+    char szPath[SAV2_C_ulPathSize];
+
+    sprintf(szPath, "%s\\%s.sav", fn_szGetSaveGameDataPath(), p_szName);
+    if (R3_Unlink(szPath) == 0) {
+        SAV2_g_ucLastError = 1;
+        return 1;
+    }
+    SAV2_g_ucLastError = 0;
+    return 0;
 }

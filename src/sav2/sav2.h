@@ -53,33 +53,47 @@ typedef struct SAV2_tdstElement {
 R3_CHECK_OFFSET(SAV2_tdstElement, uValue, 0x14);
 
 #define SAV2_C_ucTypeMask 0x0f
-#define SAV2_C_ucFlagPersistent 0x10            /* champ persistant (sinon : en attente, « pipeline »), supposé */
+#define SAV2_C_ucFlagPersistent 0x10            /* posé par ucSave et par ucPersistent : un champ sans ce bit est
+                                                   libéré par SAV2_fn_vDeleteAllPipeline (« en attente ») */
+#define SAV2_C_ucFlagOnDisk 0x20                /* posé par ucPersistent : champ écrit dans le fichier .sav (et
+                                                   remplacé par celui du fichier au chargement) */
 
-/* Données fixes de la sauvegarde (options et progression, 232 octets, en tête de SAV2_g_stList) */
+/* En-tête de la sauvegarde : options et progression, 232 octets, en tête de SAV2_g_stList et du fichier décodé.
+ * Nom d'origine SAV2_tdstHeader (gabarit de byte-swap du portage Mac, include/r3_templates.json) ; noms du gabarit
+ * entre crochets. Sur disque : petit-boutiste (voir docs/format_sauvegarde.md). */
 #define SAV2_C_lNbRedefKeys 13
+#define SAV2_C_lNbEnvironments 10                /* environnement 0 : total ; 1 à 9 : les mondes */
 typedef struct SAV2_tdstFixedData {
-    ubiU32 a20_ulEnvScore[20];                /* +0x00 recopié dans M2D_g_a_stEnvScore */
-    ubiU32 a4_ulEndCodeInfo[4];               /* +0x50 recopié dans M2D_g_a4_ulEndCodeInfo */
-    ubiU32 ulEndOfGame;                       /* +0x60 */
-    ubiS32 lMaxEnvNumber;                     /* +0x64 */
-    MTH_tdxReal xUnknown68;                   /* +0x68 remis à 0 au chargement */
-    MTH_tdxReal xUnknown6c;                   /* +0x6c remis à 0 au chargement */
-    ubiU8 ucUnknown70;                        /* +0x70 remis à 0 au chargement */
-    ubiS8 cVibrations;                        /* +0x71 SAV2_g_bVibrationsEnabled */
-    ubiS8 cPadInvertAxis1;                    /* +0x72 IPT_g_lPadInvertAxis1 */
-    ubiS8 cPadInvertAxis0;                    /* +0x73 IPT_g_lPadInvertAxis0 */
-    ubiS16 a13_swRedefKey[SAV2_C_lNbRedefKeys]; /* +0x74 touches redéfinies */
-    ubiS16 a13_swRedefPad[SAV2_C_lNbRedefKeys]; /* +0x8e boutons de manette redéfinis */
-    ubiU8 aUnknownA8[0xac - 0xa8];
-    ubiS32 bInRevisitMode;                    /* +0xac */
-    ubiU32 ulRevisitScore;                    /* +0xb0 */
-    ubiU32 ulTotalScore;                      /* +0xb4 */
-    ubiS32 lCurrentEnvNumber;                 /* +0xb8 (aussi environnement de revisite) */
-    ubiU32 ulUnknownBc;                       /* +0xbc */
-    ubiU8 aUnknownC0[0xd4 - 0xc0];
-    char szGameName[0xe8 - 0xd4];             /* +0xd4 nom de la partie */
+    ubiU32 a20_ulEnvScore[20];                /* +0x00 [aEnvValue] tdstEnvironmentValue[10] = {ulNbCage, ulScore} ;
+                                                 recopié dans M2D_g_a_stEnvScore */
+    ubiU32 a4_ulEndCodeInfo[4];               /* +0x50 [aForKeyAlgo] recopié dans M2D_g_a4_ulEndCodeInfo */
+    ubiU32 ulEndOfGame;                       /* +0x60 [EndOfGameIsDone] */
+    ubiS32 lMaxEnvNumber;                     /* +0x64 [MaxIndCurrentEnv] */
+    /* +0x68 [stMenuOptions] SAV2_MenuOptionHeader (64 octets) */
+    MTH_tdxReal xCenteringX;                  /* +0x68 [fCenteringX] écrit 0, remis à 0 au chargement */
+    MTH_tdxReal xCenteringY;                  /* +0x6c [fCenteringY] idem */
+    ubiU8 bWideScreen;                        /* +0x70 [bWideScreen] idem */
+    ubiS8 cVibrations;                        /* +0x71 [bVibration] SAV2_g_bVibrationsEnabled */
+    ubiS8 cPadInvertAxis1;                    /* +0x72 [bInversionHor] IPT_g_lPadInvertAxis1 */
+    ubiS8 cPadInvertAxis0;                    /* +0x73 [bInversionVert] IPT_g_lPadInvertAxis0 */
+    ubiS16 a13_swRedefKey[SAV2_C_lNbRedefKeys]; /* +0x74 [aswRedefinedKey] touches redéfinies */
+    ubiS16 a13_swRedefPad[SAV2_C_lNbRedefKeys]; /* +0x8e [aswRedefinedPad] boutons de manette redéfinis */
+    ubiU32 ulWarnedUserAboutAutoSave;         /* +0xa8 [ulWarnedUserAboutAutoSave] SAV2_g_ulWarnedUserAboutAutoSave */
+    ubiS32 bInRevisitMode;                    /* +0xac [RevisitMode] */
+    ubiU32 ulRevisitScore;                    /* +0xb0 [RevisitEnvScore] */
+    ubiU32 ulTotalScore;                      /* +0xb4 [RevisitGlobalScore] */
+    ubiS32 lCurrentEnvNumber;                 /* +0xb8 [RevisitEnvironment] (aussi environnement courant) */
+    ubiU32 ulRevisitOriginEnvironment;        /* +0xbc [RevisitOriginEnvironment] M2D_g_ulUnknown2572a0 */
+    union {
+        char szLevelName[20];                 /* +0xc0 [szLevelName] niveau chargé à la reprise (GAM_g_szSaveLevelName) */
+        ubiU8 aUnknownC0[20];                 /* (ancien nom, encore employé par src/ai_engine/menu2d.c) */
+    };
+    char szGameName[0xe8 - 0xd4];             /* +0xd4 [szLevelNameAfterRevisit] GAM_g_szPlayerGameName */
 } SAV2_tdstFixedData;
+typedef SAV2_tdstFixedData SAV2_tdstHeader;
 R3_CHECK_OFFSET(SAV2_tdstFixedData, a13_swRedefPad, 0x8e);
+R3_CHECK_OFFSET(SAV2_tdstFixedData, ulWarnedUserAboutAutoSave, 0xa8);
+R3_CHECK_OFFSET(SAV2_tdstFixedData, szLevelName, 0xc0);
 R3_CHECK_OFFSET(SAV2_tdstFixedData, szGameName, 0xd4);
 _Static_assert(sizeof(SAV2_tdstFixedData) == 0xe8, "SAV2_tdstFixedData");
 

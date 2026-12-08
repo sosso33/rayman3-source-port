@@ -58,6 +58,10 @@ corrigées dans `src/` et listées dans l'État du README.
 | `INO_fn_hCreateDevice` | 0x133e50 | `src/ino/ino_dev.c` | fuite mémoire pour un type inconnu, et de l'historique quand l'association échoue | libérer |
 | `GrassFx_vCreateEffectFromEIT`, `SAV2_fn_vSetAValueAtIndex` | 0xfcd40, 0x1a1470 | `src/fx/fx.c`, `src/sav2/sav2.c` | écriture dans un bloc NULL si l'allocation échoue | tester l'allocation |
 | `TFMT_pszReadNextChar` | 0x1b9f40 | `src/tfmt/tfmt.c` | après une commande « /L » (fin de ligne), une commande qui la suit immédiatement est lue avec « / » pour lettre, et sa valeur est sautée sans être traitée (les autres enchaînements de commandes sont lus normalement) | lire la commande suivante |
+| `SAV2_fn_bReadAllFromDisk`, `SAV2_fn_bReadHeaderFromDisk` | 0x19ea80, 0x19f7d0 | `src/sav2/sav2.c` | le tampon de décodage de 1 024 octets n'est jamais agrandi en lecture (il l'est en écriture) : un contenu de plus de 1 024 octets déborde (ceux du jeu font ~510) | agrandir comme en écriture |
+| `SAV2_fn_bReadAllFromDisk`, `SAV2_fn_bSaveAllOnDisk` (tableaux de vecteurs) | 0x19f4fc, 0x1a086c | `src/sav2/sav2.c` | pour chaque vecteur, N × 12 octets copiés au lieu de 12 (débordement ; symétrique, le jeu n'en utilise pas) | 12 octets par vecteur |
+| copie des valeurs (lecture et écriture) | — | `src/sav2/sav2.c` | les chaînes de 2 ou 4 octets sont retournées, les vecteurs jamais : sur Mac, noms de 1 ou 3 caractères à l'envers et vecteurs gros-boutiens, fichiers incompatibles avec le PC | même conversion que le PC |
+| `SAV2_fn_bSaveAllOnDisk` | 0x19fae0 | `src/sav2/sav2.c` | tampon perdu (fuite) si le nom fait 10 caractères ou plus ou si `fopen` échoue ; `Reserve` n'agrandit qu'une fois de 1 024 octets ; heure de `GetLocalTime` lue mais inutilisée ; en-tête en mémoire laissé retourné après l'écriture | libérer ; agrandir autant que nécessaire ; rétablir l'en-tête |
 
 Cas douteux, non marqués « sic » : `CAM_fn_vComputeSpeed` (un écart à la distance minimale > 1 divise la vitesse
 angulaire, < −1 la multiplie) ; `COL_fn_vCollideStaticSphereWithStaticAlignedBox` (0x97650 : le point de contact

@@ -1,8 +1,16 @@
 SAV2_g_bVibrationsEnabled	0x1248c	4	ubiS32 : vibrations activées dans les options (supposé)
 SAV2_g_ucModuleId	0x133c5	1	ubiU8 : identifiant du module auprès des gestionnaires d'erreurs et de mémoire
 SAV2_g_p_stExistingSaveFiles	0x24c504	4	FIL_tdstFileNameList* : fichiers de sauvegarde trouvés
-SAV2_g_ucLastError	0x24c5fc	1	ubiU8 : erreur de la dernière opération (0 : aucune ; supposé)
+SAV2_g_ucLastError	0x24c5fc	1	ubiU8 : résultat de la dernière lecture, écriture ou suppression de sauvegarde (1 : réussie, 0 : échec)
 SAV2_g_stList	0x24c508	244	SAV2_tdstList : en-tête de la liste des champs sauvegardés (vue partielle)
 SAV2_g_a_ucTypeSize	0x24c4fc	8	ubiU8[8] : taille d'une valeur de chaque type (SAV2_C_eType…)
-M2D_g_ulUnknown2572a0	0x2572a0	4	ubiU32 : repris de la sauvegarde (SAV2_tdstFixedData.ulUnknownBc, rôle inconnu)
-GAM_g_szPlayerGameName	0x24c4d0	20	char[20] : nom de la partie du joueur (repris de la sauvegarde ; taille supposée)
+M2D_g_ulUnknown2572a0	0x2572a0	4	ubiU32 : environnement d origine de la revisite (SAV2_tdstHeader.RevisitOriginEnvironment)
+GAM_g_szPlayerGameName	0x24c4d0	20	char[20] : sauvegardé dans SAV2_tdstHeader.szLevelNameAfterRevisit (niveau à reprendre après la revisite, d après le gabarit ; ancien nom supposé)
+SAV2_g_ulBufferPos	0x24c4bc	4	ubiU32 : position dans le tampon de sérialisation (écriture : taille utilisée)
+SAV2_g_ulBufferSize	0x24c4c0	4	ubiU32 : capacité du tampon de sérialisation (1024, +1024 à chaque agrandissement)
+SAV2_g_p_ucBuffer	0x24c4c4	4	ubiU8* : tampon de sérialisation du fichier .sav (malloc)
+SAV2_g_bKeyReady	0x24c4c8	1	ubiU8 : clé de chiffrement déjà lue / écrite en tête du fichier
+SAV2_g_ulKey	0x24c4cc	4	ubiU32 : clé de chiffrement courante (rand() | 0x80018001 à l'écriture, tournée de 29 bits par octet)
+SAV2_g_ulWarnedUserAboutAutoSave	0x24c4f8	4	ubiU32 : SAV2_tdstHeader.ulWarnedUserAboutAutoSave (joueur prévenu de la sauvegarde automatique)
+SAV2_g_p_lHeaderTemplate	0x18a98	4	const ubiS32* : gabarit de byte-swap de SAV2_tdstHeader (Rayman3ByteSwap.cpp)
+SAV2_g_p_lGameOptionsTemplate	0x18b18	4	const ubiS32* : gabarit de byte-swap de tdstGameOptions

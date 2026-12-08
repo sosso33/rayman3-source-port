@@ -89,6 +89,7 @@ Le CD 2 est en HFS+ : `hdiutil attach -readonly` suffit.
 | `templates.py` | exécute `__sinit__Rayman3ByteSwap_cpp`, décode les templates → `include/r3_templates.{h,json}` |
 | `hfs_extract.py` | copie récursive d'un dossier d'un volume HFS standard, avec forks et type/créateur |
 | `cmp_data.py` | compare deux dossiers de données (Mac / PC) |
+| `savetool.py` | sauvegardes `.sav` : `dump F.sav [--json] [--pc]` (contenu en clair : en-tête, scores, niveau de reprise, options, champs de l'IA), `write E.json S.sav` (réencode, clé conservée : sortie identique à l'octet près si rien n'est modifié), `check F.sav…` (aller-retour) ; format : [`docs/format_sauvegarde.md`](docs/format_sauvegarde.md) |
 
 Lancer avec `python3` (pas `-I` : capstone et unicorn sont dans les paquets de l'utilisateur).
 
@@ -264,7 +265,9 @@ passerait par un relais de l'éditeur de liens qui écrase CTR).
 **Appels aux bibliothèques du système** (`tools/imports.py`, `src/platform/r3_port.h`) : le code appelle la
 bibliothèque C par ses noms standard (prototypes dans `r3_port.h`, compilé sans en-têtes du système), les
 opérateurs C++ par `R3_New`/`R3_Delete`…, les services Win32 du portage par leur nom ; `BlockMoveData(source,
-destination, taille)` s'écrit `R3_MemMove(destination, source, taille)`. Banc sur états réels : appel de la vraie
+destination, taille)` s'écrit `R3_MemMove(destination, source, taille)` ; méthodes statiques des classes C++ du portage
+(`CByteSwap::ByteSwapDataBlock`, `ApplyTemplate`, `fread`, `MacDoze::_unlink`) par `R3_ByteSwapDataBlock`,
+`R3_ByteSwapApplyTemplate`, `R3_ByteSwapFread`, `R3_Unlink` (alias dans `imports.ALIASES`). Banc sur états réels : appel de la vraie
 fonction de la version Mac présente dans l'instantané ; pour `sprintf`/`printf`/`sscanf`, arguments recalés d'après la
 chaîne de format (sous CFM un double variable occupe aussi deux mots entiers ; vérifié contre le vrai `sprintf`).
 Banc aléatoire : même code d'import que l'original (servi en Python s'il a un gestionnaire, sinon `li r3,0`), et
@@ -480,3 +483,16 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   (`TFMT_pszReadNextChar`, corrigée ; le banc ne distinguait pas les deux versions), 7 descriptions précisées, les
   autres confirmées par leur branchement. `IPT_g_a_stJoyButtonCodes` : 76 entrées (et non 44). `snaptest.py`
   accepte `--json /dev/null`.
+- 2026-12-08, lot `sav` (un agent) : fonctions de disque du module SAV2 écrites (`SAV2_fn_bReadAllFromDisk`,
+  `SAV2_fn_bReadHeaderFromDisk`, `SAV2_fn_bSaveAllOnDisk`, `SAV2_fn_bRemoveSaveFromDisk`, `fn_vMyFinishWrite`) :
+  identiques au banc (chemins sans fichier seulement : `fopen` rend 0 au banc ; `fn_vMyFinishWrite` vérifiée sur
+  tampons aléatoires), et vérifiées hors banc par une compilation native avec une couche de portage de test :
+  lecture puis réécriture des cinq sauvegardes du joueur et d'un fichier synthétique (tous les types de champs,
+  plages de plus de 127 octets) identiques à l'octet près. `CByteSwap` (ZonicLib) désassemblée : le portage Mac garde
+  le format petit-boutiste du PC, sauf les vecteurs et les noms de 2 ou 4 octets. En-tête `SAV2_tdstHeader` nommé
+  d'après le gabarit du portage. Format : [`docs/format_sauvegarde.md`](docs/format_sauvegarde.md) ; outil
+  `tools/savetool.py` (aller-retour exact sur les cinq sauvegardes).
+- 2026-12-08, essai en jeu d'une sauvegarde générée par `tools/savetool.py` (copie de K avec `szLevelName` =
+  « Moor_00 » et `MaxIndCurrentEnv` = 4, rangée sous un nouveau nom puis retirée) : le jeu la liste, la charge et
+  démarre dans Moor_00 (4e monde). Les bits de `global save` (pouvoirs, événements) restent à identifier pour un état
+  pleinement cohérent. Suite : 2 674 identiques, 2 en échec, 448 non vérifiées.

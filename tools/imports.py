@@ -21,6 +21,11 @@ ALIASES = {
     "R3_NewArray": ("__nwa__FUl",),
     "R3_Delete": ("__dl__FPv",),
     "R3_DeleteArray": ("__dla__FPv",),
+    # méthodes statiques de classes C++ des bibliothèques du portage (src/platform/r3_port.h)
+    "R3_ByteSwapDataBlock": ("ByteSwapDataBlock__9CByteSwapFPvll",),
+    "R3_ByteSwapApplyTemplate": ("ApplyTemplate__9CByteSwapFPvPClll",),
+    "R3_ByteSwapFread": ("fread__9CByteSwapFPvUlUlPQ23std5_FILE",),
+    "R3_Unlink": ("_unlink__7MacDozeFPCc",),
 }
 
 # nombre de paramètres fixes (tous des mots) avant la chaîne de format comprise
@@ -73,6 +78,9 @@ ARGS = {
     "atoi": 1, "atol": 1, "rand": 0, "srand": 1, "sprintf": 2, "printf": 1, "sscanf": 2, "__nw__FUl": 1,
     "__dl__FPv": 1, "__nwa__FUl": 1, "__dla__FPv": 1, "free": 1, "malloc": 1, "Sleep": 1, "OutputDebugStringA": 1,
     "EnterCriticalSection": 1, "LeaveCriticalSection": 1, "qsort": 3, "fopen": 2, "fclose": 1,
+    "fread": 4, "fwrite": 4, "realloc": 2, "fileno": 1, "fstat": 2, "GetLocalTime": 1,
+    "ByteSwapDataBlock__9CByteSwapFPvll": 3, "ApplyTemplate__9CByteSwapFPvPClll": 4,
+    "fread__9CByteSwapFPvUlUlPQ23std5_FILE": 4, "_unlink__7MacDozeFPCc": 1,
     "sqrt": "f1", "sin": "f1", "cos": "f1", "tan": "f1", "acos": "f1", "asin": "f1", "atan": "f1", "exp": "f1",
     "log": "f1", "floor": "f1", "ceil": "f1", "fabs": "f1", "pow": "f2", "atan2": "f2", "fmod": "f2",
 }
