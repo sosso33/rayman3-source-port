@@ -33,6 +33,7 @@ funcs = [l.rstrip("\n").split("\t") for l in open(os.path.join(ROOT, "build/func
 name_at = {int(f[0], 16): f[2] for f in funcs}
 size_at = {int(f[0], 16): int(f[1]) for f in funcs}
 starts = sorted(name_at)
+FPR_SAVE, FPR_RESTORE = 0x28FD70, 0x28FDC0   # __save_fpr / __restore_fpr : stfd / lfd f14…f31, entrée au milieu
 PTR_GLUE = 0x2954F0         # __ptr_glue : appel par vecteur de transition (pointeur de fonction CFM)
 
 
@@ -184,6 +185,12 @@ def main():
                 note = f"  ; -> import {g[1]}" + (f" (écrire {C_NAME[g[1]]})" if g[1] in C_NAME else "")
             elif mn == "bl" and ops.startswith("0x") and int(ops, 16) == PTR_GLUE:
                 note = "  ; appel indirect : r12 = pointeur de fonction (vecteur de transition)"
+            elif mn == "bl" and ops.startswith("0x") and FPR_SAVE <= int(ops, 16) < FPR_SAVE + 0x48:
+                note = (f"  ; sauvegarde des flottants f{14 + (int(ops, 16) - FPR_SAVE) // 4}-f31 (prologue du "
+                        f"compilateur : rien à écrire en C)")
+            elif mn == "bl" and ops.startswith("0x") and FPR_RESTORE <= int(ops, 16) < FPR_RESTORE + 0x48:
+                note = (f"  ; restauration des flottants f{14 + (int(ops, 16) - FPR_RESTORE) // 4}-f31 (épilogue "
+                        f"du compilateur : rien à écrire en C)")
             elif mn in ("bl", "b") and ops.startswith("0x") and int(ops, 16) in name_at and not (
                     o <= int(ops, 16) < o + size_at[o]):
                 callee = base(name_at[int(ops, 16)])

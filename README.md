@@ -237,6 +237,11 @@ mémoire (`Mmg_tdstBlockInfo`, `tdstBlockInfoPriv`), micros (`tdstMicroList` con
 `tools/suite.py [-n CAS] [-j MODULES] [--jt PROCESSUS] [--no-cache]` : toute la recompilation au banc, module par
 module (appels entre modules vers l'original), `-j` modules à la fois (défaut 3), chacun sur `--jt` processus ; fin :
 cache fusionné → `build/suite/bilan.txt`, journaux par module, `build/difftest.json`.
+`tools/tb_names.py --write` : reconstruit `build/functions.tsv` (export d'IDA, gardé en `functions.tsv.ida`) d'après
+les tables de traceback de CodeWarrior (longueur sur 16 bits puis « .nom_décoré » après le code de chaque fonction) :
+IDA avait fusionné 514 fonctions avec leur voisine et laissé des noms vides (« ? », `sub_…`) ou tronqués ; 6 240 →
+6 754 fonctions. À relancer après tout nouvel export d'IDA. Les appels à 0x28FD70/0x28FDC0 (sauvegarde et
+restauration des flottants f14-f31 par le compilateur) sont annotés par `fundump.py` : rien à écrire en C.
 `tools/fundump.py [--indirect] [--imports] MODULES` : fonctions à écrire (appels et globales annotés, appelées
 d'abord ; appels indirects avec `--indirect`, appels de bibliothèque avec `--imports` ; module `-` : fonctions sans
 préfixe, surtout l'IA).
