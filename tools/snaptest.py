@@ -21,6 +21,9 @@ Appel système (sc) ou instruction inconnue : faute. Une fonction est identique 
 qu'au moins un s'exécute sans faute dans l'original.
 """
 import argparse
+# mise au point : R3_TRACE_ADDR=adresse ou début:fin (hexadécimal) : écritures qui touchent cette zone
+_TR = __import__("os").environ.get("R3_TRACE_ADDR", "")
+_TRACE = (int(_TR.split(":")[0], 16), int(_TR.split(":")[-1], 16) + 1) if _TR else None
 import glob
 import json
 import os
@@ -200,6 +203,10 @@ class Machine:
             h(self)
 
     def _on_write(self, mu, access, addr, size, value, user):
+        if _TRACE and addr < _TRACE[1] and _TRACE[0] < addr + size:
+            # mise au point (R3_TRACE_ADDR=adresse) : chaque écriture qui touche cette adresse
+            print(f"    écriture {addr:#x} ({size} o) = {value & ((1 << (8 * size)) - 1):#x} à pc="
+                  f"{mu.reg_read(P.UC_PPC_REG_PC):#x} lr={mu.reg_read(P.UC_PPC_REG_LR):#x}", flush=True)
         self.dirty.add(addr & ~(PAGE - 1))
         self.dirty.add((addr + size - 1) & ~(PAGE - 1))
         for i in range(size):
@@ -620,11 +627,15 @@ def main():
             m.kinds_of = lambda code: dt.arg_kinds(idx[code - CODE_BASE]) if code - CODE_BASE in idx else None
             platform_handlers.reset()
             m.load_regs()
+            if _TRACE:
+                print(f"  [{os.path.basename(d)}] original :", flush=True)
             a = m.run(snap.regs["pc"])
             m.restore()
             platform_handlers.reset()
             m.load_regs()
             sysv_regs_from_cfm(m, kinds)
+            if _TRACE:
+                print(f"  [{os.path.basename(d)}] recompilé :", flush=True)
             b = m.run(syms[cname])
             m.restore()
             st, det = compare(m, a, b, ret, snap.regs["r1"], nwords)

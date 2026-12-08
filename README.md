@@ -437,7 +437,10 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   `fn_v_EngMain_GlobalInitAfterCreateFrame`), f1 non défini de `GLI_xSetMaterialTextureScrollingOnOff`, et
   **appels par la table de méthodes vers la bibliothèque d'émulation Direct3D du portage avec un réel** (le stencil
   de `glClearStencil` mal placé : `GLI_DRV_vClearDevice`, `GLI_ClearZBufferRegion`, `GLI_fn_vClearStencilBuffer` ; le
-  raccord ne connaît pas la signature hors du fragment ; disparaîtra avec la couche d'abstraction du rendu). Ouverts :
-  `fn_vReinitAnimsStackSizes`, `fn_vInitObjectsWhenPlayerChangeSector` (code relu identique à l'original ; il faudra
-  une trace des écritures dans `snaptest.py`). Banc : un import non résolu dans un instantané ne fait plus planter le
+  raccord ne connaît pas la signature hors du fragment ; disparaîtra avec la couche d'abstraction du rendu). Tranchés ensuite par
+  une trace des écritures (`R3_TRACE_ADDR=adresse` ou `début:fin` pour `snaptest.py` : chaque écriture qui touche la
+  zone, avec pc et lr, dans l'exécution d'origine puis la recompilée) : deux conditions inversées de plus (`bf eq`
+  après `clrlwi.` ou `cmplwi 0`), que le banc aléatoire passait : `fn_vReinitAnimsStackSizes` (l'original n'écrit 0
+  que dans des tailles déjà nulles : sans effet, reproduit, « sic ») et `fn_vInitObjectsWhenPlayerChangeSector`
+  (réinitialise les secteurs qui ne sont PAS dans la liste d'activité du nouveau secteur). Banc : un import non résolu dans un instantané ne fait plus planter le
   rejeu ; une fonction au préfixe « x » déclarée `void` en C n'a plus son f1 comparé.

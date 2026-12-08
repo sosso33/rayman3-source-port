@@ -223,7 +223,8 @@ static ubiU8 fn_bIsInActivityList(HIE_tdstSuperObject *hOwner, HIE_tdstSuperObje
 }
 
 /* 0x1b3a80 — changement de secteur du joueur : réinitialise les acteurs des secteurs d'activité de l'ancien
- * secteur qui sont aussi dans ceux du nouveau (ou sont le nouveau), puis l'ancien s'il est dans ceux du nouveau */
+ * secteur qui ne sont ni le nouveau ni dans ses secteurs d'activité, puis l'ancien s'il n'est pas dans ceux du
+ * nouveau */
 void fn_vInitObjectsWhenPlayerChangeSector(HIE_tdstSuperObject *hPlayer, HIE_tdstSuperObject *hOldSector,
                                            HIE_tdstSuperObject *hNewSector)
 {
@@ -240,11 +241,11 @@ void fn_vInitObjectsWhenPlayerChangeSector(HIE_tdstSuperObject *hPlayer, HIE_tds
             bFound = 1;
         else
             bFound = fn_bIsInActivityList(hNewSector, hSector);
-        if (bFound)
+        if (!bFound)                       /* bf eq après clrlwi. : appel quand le secteur n'a PAS été trouvé */
             fn_vReInitActorsWhenSectorBecomesActive(hSector);
         hNode = hNode->hNextBrother;
     }
-    if (fn_bIsInActivityList(hNewSector, hOldSector))
+    if (!fn_bIsInActivityList(hNewSector, hOldSector))
         fn_vReInitActorsWhenSectorBecomesActive(hOldSector);
 }
 

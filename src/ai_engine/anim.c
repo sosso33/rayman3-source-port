@@ -342,7 +342,8 @@ void fn_vChangeStorageBank(ubiU8 ucBank)
 #define C_ulNbAnimBanks 100
 #define C_uwNbAnimSlots 13
 
-/* 0x18df60 — remet à zéro les tailles de pile des banques d'animations 1 à 99, puis rend la banque 0 courante
+/* 0x18df60 — devait remettre à zéro les tailles de pile des banques d'animations 1 à 99 (sans effet, voir
+ * plus bas), puis rend la banque 0 courante
  * (fn_vChangeStorageBank en ligne dans l'original) */
 void fn_vReinitAnimsStackSizes(void)
 {
@@ -351,7 +352,9 @@ void fn_vReinitAnimsStackSizes(void)
 
     for (ulBank = 1; ulBank < C_ulNbAnimBanks; ulBank++) {
         for (uwSlot = 0; uwSlot < C_uwNbAnimSlots; uwSlot++) {
-            if (PLD_g_a_stAnimBank[ulBank][uwSlot].ulStackSize != 0)
+            /* sic : l'original n'écrit 0 que dans une taille qui vaut déjà 0 (bf eq après cmplwi 0) ; la
+             * remise à zéro annoncée n'a donc aucun effet */
+            if (PLD_g_a_stAnimBank[ulBank][uwSlot].ulStackSize == 0)
                 PLD_g_a_stAnimBank[ulBank][uwSlot].ulStackSize = 0;
         }
     }
