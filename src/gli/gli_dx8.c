@@ -724,7 +724,7 @@ IDirect3DIndexBuffer8 *GLI_lpCreateIndexBufferForShadowVol(ubiU32 ulNbTriangles)
     ubiU32 ulUsage = 0x200;                     /* D3DUSAGE_WRITEONLY */
     DX8_HRESULT hResult;
 
-    if (GLIDX8_fnc_IsTnLHardware())
+    if (!GLIDX8_fnc_IsTnLHardware())     /* traitement logiciel des sommets sans T&L matériel */
         ulUsage |= 0x10;                        /* D3DUSAGE_SOFTWAREPROCESSING */
     hResult = IDirect3DDevice8_CreateIndexBuffer(GLI_DX8_g_p_stDevice, ulNbTriangles * sizeof(GEO_tdstTripledIndex),
                                                  ulUsage, 101 /* D3DFMT_INDEX16 */, 2 /* D3DPOOL_SYSTEMMEM */,
@@ -743,7 +743,7 @@ IDirect3DVertexBuffer8 *GLI_lpCreateVertexBufferForShadowVol(ubiU32 ulNbVertices
     ubiU32 ulUsage = 0x208;                     /* D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC */
     DX8_HRESULT hResult;
 
-    if (GLIDX8_fnc_IsTnLHardware())
+    if (!GLIDX8_fnc_IsTnLHardware())     /* traitement logiciel des sommets sans T&L matériel */
         ulUsage |= 0x10;                        /* D3DUSAGE_SOFTWAREPROCESSING */
     hResult = IDirect3DDevice8_CreateVertexBuffer(GLI_DX8_g_p_stDevice, ulNbVertices * sizeof(MTH3D_tdstVector),
                                                   ulUsage, 2 /* D3DFVF_XYZ */, 0 /* D3DPOOL_DEFAULT */,
@@ -1439,7 +1439,7 @@ IDirect3DIndexBuffer8 *GLI_lpCreateVertexBufferIndexArrayForSpriteGenQuads(ubiU3
     ubiU32 ulSize = ulNbQuads * 24, ulNb, ulQuad, ulVertex = 0;
     DX8_HRESULT hResult;
 
-    if (GLIDX8_fnc_IsTnLHardware())
+    if (!GLIDX8_fnc_IsTnLHardware())     /* traitement logiciel des sommets sans T&L matériel */
         ulUsage |= 0x10;                        /* D3DUSAGE_SOFTWAREPROCESSING */
     hResult = IDirect3DDevice8_CreateIndexBuffer(GLI_DX8_g_p_stDevice, (ulSize >> 1) & 0x7FFFFFFEu, ulUsage,
                                                  101 /* D3DFMT_INDEX16 */, 2 /* D3DPOOL_SYSTEMMEM */, &p_stIndexBuffer);
@@ -1487,7 +1487,7 @@ void GLI_v_StartDrawingRain(GLD_tdstViewportAttributes *p_stVpt)
         ubiU32 ulUsage = 0x208;                 /* D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC */
         DX8_HRESULT hResult;
 
-        if (GLIDX8_fnc_IsTnLHardware())
+        if (!GLIDX8_fnc_IsTnLHardware())     /* traitement logiciel des sommets sans T&L matériel */
             ulUsage |= 0x10;                    /* D3DUSAGE_SOFTWAREPROCESSING */
         hResult = IDirect3DDevice8_CreateVertexBuffer(GLI_DX8_g_p_stDevice, GLI_C_ulRainBufferSize, ulUsage,
                                                       GLI_C_ulRainFVF, 0 /* D3DPOOL_DEFAULT */, &p_stVertexBuffer);
@@ -1762,9 +1762,9 @@ void GLI_xCreateMaterial(GLI_tdstMaterial **p_p_stMaterial)
     (*p_p_stMaterial)->stAmbient.xR = 0.0f;
     (*p_p_stMaterial)->stAmbient.xG = 0.1f;
     (*p_p_stMaterial)->stAmbient.xB = 0.1f;
+    (*p_p_stMaterial)->stDiffuse.xR = 0.8f;
     (*p_p_stMaterial)->stDiffuse.xG = 0.8f;
     (*p_p_stMaterial)->stDiffuse.xB = 0.8f;
-    (*p_p_stMaterial)->stDiffuse.xA = 0.8f;
     (*p_p_stMaterial)->xMaterialType = 0xFFFFFFFFu;
     (*p_p_stMaterial)->ulLastModified = 0;
     (*p_p_stMaterial)->ulMultiTextureType = 0;

@@ -232,6 +232,10 @@ def result_kind(mangled, off, fname, cname):
     ck = c_return_kind(fname, cname)
     off_hint[0] = off
     hk = return_kind(mangled, original_writes_f1(off), ck == "void" or c_declares_void(fname, cname))
+    if ck == "void" and hk == "f1" and re.search(r"(?:^|_)(?:fn|M)_x|^[A-Z][A-Z0-9]*_(?:[A-Z0-9]+_)?x[A-Z]",
+                                                 base_name(mangled)):
+        # préfixe « x » ambigu (réel ou statut) et C « void » : rien n'est rendu, f1 n'est qu'un reste
+        return None
     if ck == "f1" and hk != "f1":
         return "f1"
     if isinstance(ck, tuple) and hk == "f1":

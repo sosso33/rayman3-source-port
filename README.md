@@ -426,3 +426,18 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   (la structure `CAM_Shooter` doit passer dans un en-tête), gros morceaux de l'IA (`fn_p_st3DProc`, joystick Mario,
   textes, crédits), boucle de jeu et gros du menu 2D, animations, WAT/SHW, dessin GLI, INO/FIL/TFMT/TXT, tout SND
   (méthodes C++).
+- 2026-12-08, captures en jeu (partie jouée dans la fenêtre, plusieurs niveaux ; cibles : les 1 791 copies jamais
+  vérifiées sur état réel) : `snap_v6` (715 instantanés) puis, après un nouveau « clavier mort » en mode fenêtre,
+  `snap_v6b` (525, cibles restantes) : **670 fonctions capturées, 560 identiques sur état réel**. Vrais écarts
+  trouvés et corrigés : `GLI_xCreateMaterial` (diffuse écrite dans G, B, A au lieu de R, G, B : un champ de trop),
+  quatre créations de tampons DX8 (`GLI_lpCreate…ForShadowVol`, `…ForSpriteGenQuads`, pluie : condition
+  `IsTnLHardware` inversée, `bf eq`). Rejeu de `snap_r2` : `GEO_fn_vInitBoundingVolumeMaterial` réparée par la même
+  correction. Écarts propres au banc : copies de pile jamais initialisée par le code d'origine (micros SND,
+  `GAM_fn_vReadUbiIniFileForGame`, `GLI_fn_vSetAdapterIdentifierByName` après un `sscanf` qui échoue,
+  `fn_v_EngMain_GlobalInitAfterCreateFrame`), f1 non défini de `GLI_xSetMaterialTextureScrollingOnOff`, et
+  **appels par la table de méthodes vers la bibliothèque d'émulation Direct3D du portage avec un réel** (le stencil
+  de `glClearStencil` mal placé : `GLI_DRV_vClearDevice`, `GLI_ClearZBufferRegion`, `GLI_fn_vClearStencilBuffer` ; le
+  raccord ne connaît pas la signature hors du fragment ; disparaîtra avec la couche d'abstraction du rendu). Ouverts :
+  `fn_vReinitAnimsStackSizes`, `fn_vInitObjectsWhenPlayerChangeSector` (code relu identique à l'original ; il faudra
+  une trace des écritures dans `snaptest.py`). Banc : un import non résolu dans un instantané ne fait plus planter le
+  rejeu ; une fonction au préfixe « x » déclarée `void` en C n'a plus son f1 comparé.

@@ -33,6 +33,9 @@ def main():
     ap.add_argument("--no-cache", action="store_true")
     o = ap.parse_args()
     os.makedirs(OUT, exist_ok=True)
+    import shutil   # repères « en cours » laissés par un passage interrompu
+    for d in glob.glob(os.path.join(OUT, "ppc_*", "en_cours")):
+        shutil.rmtree(d, ignore_errors=True)
     mods = sorted(d for d in os.listdir(os.path.join(ROOT, "src"))
                   if d != "platform" and glob.glob(os.path.join(ROOT, "src", d, "*.c")))
     # les gros modules d'abord
