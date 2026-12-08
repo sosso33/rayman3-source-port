@@ -162,6 +162,11 @@ mémoire (`Mmg_tdstBlockInfo`, `tdstBlockInfoPriv`), micros (`tdstMicroList` con
 
 ## Code recompilé (`src/`) et banc différentiel
 
+**Bugs du code original** : le code de référence les reproduit fidèlement (commentaire `sic` ou explication dans le
+source). Ils sont recensés dans [`docs/bugs_originaux.md`](docs/bugs_originaux.md) (erreurs de logique, lectures de
+mémoire non initialisée, valeurs rendues qui ne correspondent pas au nom, restes d'autres versions), à tenir à jour à
+chaque vague.
+
 - Un dossier par module (`src/mth`, `src/hie`, `src/geo`, `src/col`…). Avant chaque fonction, un commentaire qui
   commence par les décalages de toutes ses copies d'origine (`/* 0x3a3b0 0x67b20 … : rôle */`) : le banc et
   `tools/status.py` s'en servent.
