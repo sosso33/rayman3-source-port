@@ -210,9 +210,9 @@ tdstNodeInterpret *fn_p_stEvalConstantVector(HIE_tdstSuperObject *hSO, tdstNodeI
     return p_stNode + 1;
 }
 
-/* 0x75c60 — début de macro : résultat vide de procédure ; nœud suivant */
-tdstNodeInterpret *fn_p_stEvalBeginMacro(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
-                                         tdstGetSetParam *p_stParam)
+/* 0x75c60 — fin de macro : résultat vide de procédure ; nœud suivant (fn_p_stEvalBeginMacro est en 0x75ce0) */
+tdstNodeInterpret *fn_p_stEvalEndMacro(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                       tdstGetSetParam *p_stParam)
 {
     (void)hSO;
     p_stParam->uParam.lValue = 0;

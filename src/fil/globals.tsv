@@ -1,2 +1,7 @@
 FIL_g_ucModuleId	0x133c1	1	ubiU8 : identifiant du module auprès du gestionnaire d'erreurs (255 : pas encore attribué)
 FIL_g_ucState275150	0x275150	1	ubiU8 : mis à 255 par FIL_fn_vFirstInit (rôle inconnu)
+FIL_g_p_lGFHeaderTemplate	0x18768	4	const ubiS32* : gabarit CByteSwap de l'en-tête GF (15 octets)
+FIL_g_p_lBMPFileHeaderTemplate	0x187e8	4	const ubiS32* : gabarit CByteSwap de BITMAPFILEHEADER (14 octets)
+FIL_g_p_lBMPInfoHeaderTemplate	0x18888	4	const ubiS32* : gabarit CByteSwap de BITMAPINFOHEADER (40 octets)
+FIL_g_bReopeningBigFileTextures	0x189aec	1	ubiU8 : 1 pendant la seconde tentative de FIL_fn_vLoadGFFromConcatFileWithoutInvertPicture (fichier des textures rouvert)
+FIL_g_p_lTGAHeaderTemplate	0x18930	4	const ubiS32* : gabarit CByteSwap de l'en-tête TGA (18 octets)

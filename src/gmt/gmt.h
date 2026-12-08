@@ -47,6 +47,8 @@ ACP_tdxBool GMT_fn_xTestCollideIdentifierTypeOfGameMaterial(GMT_tdstGameMaterial
 void GMT_fn_vInitGameMaterialErrorAndMemory(void);
 void GMT_fn_vDestroyFor3DOS(GMT_tdstGameMaterial *hGameMat);
 GMT_tdstGameMaterial *GMT_fn_hCreateFor3DOS(void);
+void GMT_fn_vCopyFor3DOS(GMT_tdstGameMaterial *hDst, GMT_tdstGameMaterial *hSrc);
+void GMT_fn_vInitFor3DOS(void);
 /* fonctions d'autres modules */
 void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
 void HMU_fn_vFree(void **p_p_vBlock, ubiU8 ucChannel);

@@ -6,8 +6,22 @@ WAT_g_ulTextureSize	0x10350	4	ubiU32 : taille de la texture d eau
 WAT_g_ulTextureHalfSizeMinus1	0x10354	4	ubiU32 : taille / 2 - 1
 WAT_g_ulWaterTextureStage	0x19ae5c	4	ubiU32 : étage de texture « watereffect » du dernier matériau testé
 WAT_g_a2_p_stWaveTextures	0x19ae88	8	IDirect3DTexture8*[2] : textures des vagues (supposé)
-WAT_g_p_stWaterTexture	0x19ae80	4	IDirect3DTexture8* : texture de l'eau (supposé)
-WAT_g_p_vHeightBuffer	0x19aed4	4	void* : tampon de hauteurs (supposé)
-WAT_g_p_vHeightBuffer2	0x19aed8	4	void* : second tampon de hauteurs (supposé)
-WAT_g_ulUnknown19aef0	0x19aef0	4	ubiU32 : remis à 0 par WAT_vClose (rôle inconnu)
-WAT_g_ulUnknown19aefc	0x19aefc	4	ubiU32 : remis à 0 par WAT_vClose (rôle inconnu)
+WAT_g_p_stVertexBuffer	0x19ae80	4	IDirect3DVertexBuffer8* : sommets de l eau (WAT_vSetVertexBuffer, posés par WAT_vRenderTextures)
+WAT_g_p_stPalette0	0x19aed4	4	ubiU8* : palette 0 des textures de vagues (256 × 4 octets, alpha croissant puis décroissant)
+WAT_g_p_stPalette1	0x19aed8	4	ubiU8* : palette 1 (256 × 4 octets, gris croissant puis alpha décroissant)
+WAT_g_bInitDone	0x19aef0	4	ubiU32 : WAT_bInit déjà fait (remis à 0 par WAT_vClose)
+WAT_g_bVertexBufferReady	0x19aefc	4	ubiU32 : sommets de l eau prêts (WAT_vSetVertexBuffer) ; remis à 0 par WAT_vClose
+WAT_g_ulCurrentTexture	0x19aed0	4	ubiU32 : indice (0 ou 1) de la texture de vagues source ; l autre est la destination
+WAT_g_ulCurrentHalf	0x19aecc	4	ubiU32 : moitié de la texture traitée par WAT_vSpreadImpulse (0 ou 1)
+WAT_g_a2_p_cInitBits	0x19aee8	8	ubiS8*[2] : pixels des deux textures de vagues verrouillées par WAT_bInit
+WAT_g_p_cSourceBits	0x19aee0	4	ubiS8* : pixels de la texture source verrouillée (NULL : non verrouillée)
+WAT_g_p_cDestBits	0x19aedc	4	ubiS8* : pixels de la texture destination verrouillée
+WAT_g_p_stSourceTexture	0x19ae68	4	IDirect3DTexture8* : texture de vagues source
+WAT_g_p_stDestTexture	0x19ae6c	4	IDirect3DTexture8* : texture de vagues destination
+WAT_g_ulPrimitiveType	0x19ae78	4	ubiU32 : D3DPRIMITIVETYPE des triangles de l eau
+WAT_g_ulNbVertices	0x19ae70	4	ubiU32 : nombre de sommets de l eau
+WAT_g_ulPrimitiveCount	0x19ae74	4	ubiU32 : nombre de primitives de l eau
+WAT_g_p_stIndexBuffer	0x19ae7c	4	IDirect3DIndexBuffer8* : indices de l eau
+WAT_g_ulVertexFVF	0x10358	4	ubiU32 : format (FVF) des sommets de l eau (0x142 : XYZ, DIFFUSE, TEX1)
+WAT_g_stBounds	0x19ae90	32	WAT_tdstBounds : X et Y extrêmes des sommets de l eau
+WAT_g_bSpreadRequested	0x19ae58	4	ubiS32 : WAT_vRenderTextures doit d abord propager les vagues (supposé)

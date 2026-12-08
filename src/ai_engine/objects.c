@@ -722,3 +722,196 @@ void fn_vDesinitFamilyStructureForPriority(ubiU8 ucPriority)
         hNext = (hFamily != NULL) ? hFamily->hNextBrother : NULL;
     }
 }
+
+/* ---- Vague 7 : résurrection, activation forcée, destruction partielle de la hiérarchie ---- */
+
+#define C_uwSaiTableMatrix 50                   /* valeur sauvegardée (SAI) de la matrice d'un objet (supposé) */
+#define C_ucEngineModeResurrection 8            /* mode du moteur après la mort du joueur (supposé) */
+#define C_eObjectInitDesinitPartial 1           /* tdeObjectTreeInit passé à fn_vDesinitOneObject (supposé) */
+#define C_ucMiscFlagActive 0x02
+#define C_ucMiscFlagInActiveWorld 0x04
+
+void *MC_fn_hGetFirstMainCharNode(void);
+HIE_tdstSuperObject *MC_fn_hGetCharacterInMainCharacterNode(void *hNode);
+void *SAI_fn_p_vGetTableValuePointerOf(void *p_vData, ubiU16 uwFlags);
+void SND_fn_vKillAllObjectTypeSound(ubiS32 lTypeId);
+void fn_vAllocArrayOfElts3d(tdst3dData *h3dData, ubiU16 uwNbElts);
+
+/* Matrice sauvegardée (SAI) de l'objet 3D d'un acteur */
+static MAT_tdstTransformation *fn_p_stSavedObjectMatrix(HIE_tdstSuperObject *hSO)
+{
+    return (MAT_tdstTransformation *)SAI_fn_p_vGetTableValuePointerOf(&M_hEngineObject(hSO)->h_3dData->stGLIObjectMatrix,
+                                                                      C_uwSaiTableMatrix);
+}
+
+/* 0x1b3750 — mort du joueur : met de côté la matrice sauvegardée du personnage principal (et de la caméra) dans la
+ * structure moteur ; si un point de résurrection (ou une position de caméra) est donné, sa matrice globale devient
+ * la matrice sauvegardée ; coupe les voix et passe le moteur en mode 8 */
+void fn_vSnifThePlayerIsDeadWithResurrectionAt(HIE_tdstSuperObject *hResurrection, HIE_tdstSuperObject *hCameraPos)
+{
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
+    HIE_tdstSuperObject *hMainChar = MC_fn_hGetCharacterInMainCharacterNode(MC_fn_hGetFirstMainCharNode());
+
+    p_stEngine->ucUnknown1b3d = 0;
+    if (hResurrection != NULL && hMainChar != NULL) {
+        MAT_tdstTransformation *p_stGlobal;
+
+        R3_MemMove(&p_stEngine->stMatrix620, fn_p_stSavedObjectMatrix(hMainChar), sizeof(MAT_tdstTransformation));
+        p_stGlobal = (MAT_tdstTransformation *)hResurrection->hGlobalMatrix;
+        R3_MemMove(fn_p_stSavedObjectMatrix(hMainChar), p_stGlobal, sizeof(MAT_tdstTransformation));
+        p_stEngine->ucUnknown1b3d = 1;
+    } else if (hMainChar != NULL) {
+        R3_MemMove(&p_stEngine->stMatrix620, fn_p_stSavedObjectMatrix(hMainChar), sizeof(MAT_tdstTransformation));
+        p_stEngine->ucUnknown1b3d = 1;
+    }
+    if (hCameraPos != NULL && p_stEngine->hDebugCamera != NULL) {
+        MAT_tdstTransformation *p_stGlobal;
+
+        R3_MemMove(&p_stEngine->stMatrix674, fn_p_stSavedObjectMatrix(p_stEngine->hDebugCamera),
+                   sizeof(MAT_tdstTransformation));
+        p_stGlobal = (MAT_tdstTransformation *)hCameraPos->hGlobalMatrix;
+        R3_MemMove(fn_p_stSavedObjectMatrix(p_stEngine->hDebugCamera), p_stGlobal, sizeof(MAT_tdstTransformation));
+        p_stEngine->ucUnknown1b3d = 1;
+    } else if (p_stEngine->hDebugCamera != NULL) {
+        R3_MemMove(&p_stEngine->stMatrix674, fn_p_stSavedObjectMatrix(p_stEngine->hDebugCamera),
+                   sizeof(MAT_tdstTransformation));
+        p_stEngine->ucUnknown1b3d = 1;
+    }
+    SND_fn_vKillAllObjectTypeSound(SND_g_lObjectTypeVoice);
+    fn_vChangeEngineMode(C_ucEngineModeResurrection);
+}
+
+/* 0x1b4060 — active de force un objet : passé du monde dynamique inactif au monde dynamique (en tête pour une
+ * plate-forme), secteur recalculé d'après sa position, drapeaux « actif », heure de départ de l'animation, tableau
+ * d'éléments 3D alloué s'il manque */
+void fn_vForceActiveAnObject(tdstEngineObject *p_stObject)
+{
+    HIE_tdstSuperObject **p_hDynamicWorld = &GAM_g_hDynamicWorld;
+    HIE_tdstSuperObject *hSO;
+    MAT_tdstTransformation *p_stFatherMatrix;
+    MAT_tdstTransformation *p_stLocal;
+    MTH3D_tdstVector stPosition;
+    tdst3dData *p_st3dData;
+
+    if (fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame)->hFather == GAM_g_hInactiveDynamicWorld) {
+        ubiU8 ucPlatFormType =
+            M_hStdGame(fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame))->ucPlatFormType;
+        HIE_tdstSuperObject *hWorld;
+
+        hSO = fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame);
+        hWorld = *p_hDynamicWorld;
+        /* détachement et ajout en tête ou en queue (macros LST2 en ligne dans l'original) */
+        if (hSO->hNextBrother != NULL)
+            hSO->hNextBrother->hPrevBrother = hSO->hPrevBrother;
+        if (hSO->hPrevBrother != NULL)
+            hSO->hPrevBrother->hNextBrother = hSO->hNextBrother;
+        if (hSO->hFather != NULL) {
+            hSO->hFather->lNumberOfElements--;
+            if (hSO->hFather->hFirstElement == hSO)
+                hSO->hFather->hFirstElement = hSO->hNextBrother;
+            if (hSO->hFather->hLastElement == hSO)
+                hSO->hFather->hLastElement = hSO->hPrevBrother;
+        }
+        if (ucPlatFormType != 0) {
+            hSO->hNextBrother = NULL;
+            hSO->hFather = NULL;
+            hSO->hPrevBrother = NULL;
+            hSO->hNextBrother = hWorld->hFirstElement;
+            hSO->hFather = hWorld;
+            if (hWorld->hLastElement == NULL)
+                hWorld->hLastElement = hSO;
+            else
+                hWorld->hFirstElement->hPrevBrother = hSO;
+            hWorld->hFirstElement = hSO;
+        } else {
+            hSO->hPrevBrother = NULL;
+            hSO->hFather = NULL;
+            hSO->hNextBrother = NULL;
+            hSO->hPrevBrother = hWorld->hLastElement;
+            hSO->hFather = hWorld;
+            if (hWorld->hFirstElement == NULL)
+                hWorld->hFirstElement = hSO;
+            else
+                hWorld->hLastElement->hNextBrother = hSO;
+            hWorld->hLastElement = hSO;
+        }
+        hWorld->lNumberOfElements++;
+    }
+
+    p_stFatherMatrix = (MAT_tdstTransformation *)fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame)
+                           ->hFather->hGlobalMatrix;
+    p_stLocal = (MAT_tdstTransformation *)fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame)->hLocalMatrix;
+    R3_CopyWord(&stPosition.xX, &p_stLocal->stTransformMatrix.stCol_3.xX);
+    R3_CopyWord(&stPosition.xY, &p_stLocal->stTransformMatrix.stCol_3.xY);
+    R3_CopyWord(&stPosition.xZ, &p_stLocal->stTransformMatrix.stCol_3.xZ);
+    MAT_fn_vApplyOnVertex(&stPosition, p_stFatherMatrix, &stPosition);
+    fn_vSectInfoInitForSingleCharacter(fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame), &stPosition);
+
+    p_stObject->h_StandardGame->ucMiscFlags |= C_ucMiscFlagActive;
+    p_stObject->h_StandardGame->ucMiscFlags |= C_ucMiscFlagInActiveWorld;
+    p_stObject->h_3dData->ulStartTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
+    p_stObject->h_3dData->ulTimePreviousFrame = GAM_g_stEngineStructure.ulCurrentTimerCount;
+    p_st3dData = p_stObject->h_3dData;
+    if (p_st3dData->p_stArrayOfElts3d == NULL) {
+        tdstState *hState = p_st3dData->h_CurrentState;
+
+        if (hState != NULL && hState->p_stAnim != NULL) {
+            tdstAnim3d *p_stAnim = hState->p_stAnim;
+
+            p_st3dData->p_stFrameAnim = NULL;
+            fn_vAllocArrayOfElts3d(p_stObject->h_3dData, p_stAnim->ucNumberOfChannels);
+        }
+        p_stObject->h_3dData->p_stFrameAnim = NULL;
+    }
+}
+
+/* Objet moteur d'un super-objet acteur (NULL sinon), comme la macro de l'original */
+static tdstEngineObject *fn_p_stActorObject(HIE_tdstSuperObject *hSO)
+{
+    return hSO->ulTypeOfLinkedObject == HIE_C_ulActor ? (tdstEngineObject *)hSO->hLinkedObject : NULL;
+}
+
+/* 0x1b4800 — détruit récursivement la partie de la hiérarchie qui n'appartient pas au niveau fixe : acteurs de la
+ * famille « World » retirés de leur secteur, fils traités d'abord, super-objet détaché (sauf type 1) ; un acteur
+ * qui n'est pas « always » est désinitialisé s'il est dans le fixe, sinon ses blocs sont libérés */
+void fn_vPartiallyDestroyHierarchy(HIE_tdstSuperObject *hSO)
+{
+    ubiS32 lType = (ubiS32)hSO->ulTypeOfLinkedObject;
+    HIE_tdstSuperObject *hChild;
+    HIE_tdstSuperObject *hNext;
+
+    if (lType == HIE_C_ulActor && fn_bIsInFix(fn_p_stActorObject(hSO)))
+        return;
+    if (hSO->xTransition != 0 && lType != HIE_C_ulTypeUnknown)
+        return;
+    if (lType == HIE_C_ulActor) {
+        tdstEngineObject *p_stObject = M_hEngineObject(hSO);
+        ubiS32 lWorldFamily = fn_otFindFamilyTypeOfFamilyTypeName("World");
+
+        if (p_stObject->h_StandardGame->otObjectFamilyType == lWorldFamily)
+            fn_vRemoveObjectInSectorList(hSO);
+    }
+
+    hChild = hSO->hFirstElement;
+    hNext = HIE_fn_hForceGetSuperObjectNextBrother(hChild);
+    while (hChild != NULL) {
+        fn_vPartiallyDestroyHierarchy(hChild);
+        hChild = hNext;
+        hNext = HIE_fn_hForceGetSuperObjectNextBrother(hNext);
+    }
+    if (lType == HIE_C_ulTypeUnknown)
+        return;
+
+    HIE_fn_vIsolate(hSO);
+    if (hSO->ulTypeOfLinkedObject == HIE_C_ulActor && !fn_ucIsAnAlwaysObject(fn_p_stActorObject(hSO))) {
+        if (fn_bIsInFix(fn_p_stActorObject(hSO)))
+            fn_vDesinitOneObject(fn_p_stActorObject(hSO), C_eObjectInitDesinitPartial);
+        else
+            fn_p_stFreeEngineSuperObject(hSO); /* en ligne dans l'original */
+    }
+    /* sic : même test refait après la libération des blocs (l'objet libéré est relu) ; sans effet pour un objet du
+     * fixe déjà désinitialisé, sinon lecture d'un objet libéré */
+    if (hSO->ulTypeOfLinkedObject == HIE_C_ulActor && !fn_ucIsAnAlwaysObject(fn_p_stActorObject(hSO))
+        && !fn_bIsInFix(fn_p_stActorObject(hSO)))
+        fn_vDesinitOneObject(fn_p_stActorObject(hSO), C_eObjectInitDesinitPartial);
+}

@@ -1,2 +1,5 @@
 # Globales du module GMT (même format que src/platform/r3_globals.tsv)
 GMT_g_ucModuleId	0x10b90	1	ubiU8 : identifiant du module GMT auprès d Erm (0xff tant que non attribué)
+GMT_g_p_fn_vCopyGameMaterial	0x1e0bec	4	void (*)(GMT_tdstGameMaterial *, GMT_tdstGameMaterial *) : copie d un matériau de jeu pour le moteur 3D (GMT_fn_vCopyFor3DOS ; supposé)
+GMT_g_p_fn_vDestroyGameMaterial	0x1e0bf0	4	void (*)(GMT_tdstGameMaterial *) : destruction (GMT_fn_vDestroyFor3DOS ; supposé)
+GMT_g_p_fn_hCreateGameMaterial	0x1e0bf4	4	GMT_tdstGameMaterial *(*)(void) : création (GMT_fn_hCreateFor3DOS ; supposé)

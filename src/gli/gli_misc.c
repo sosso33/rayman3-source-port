@@ -207,7 +207,7 @@ void GLI_xRefreshAnimatedTexture(GLI_tdstMaterial *p_stMat)
             if (GLI_g_bWorldSpriteFlag != 0) {
                 p_stMat->p_stActualAnimatedTextureNode = p_stMat->p_stFirstAnimatedTextureNode;
                 xNodeTime = GLI_g_xFrameLengthScale
-                            * (p_stMat->p_stFirstAnimatedTextureNode->xDisplayTime * GLI_DX8_g_stDriverInfo.xTimeScale);
+                            * (p_stMat->p_stFirstAnimatedTextureNode->xDisplayTime * GLI_DX8_g_stDriverInfo.xRefreshRate);
                 GLI_fn_vSkipWholeCycles(p_stMat, &GLI_g_xWorldSpriteParam, xNodeTime);
                 bDrawing = GLI_g_bDrawingWorldSprite;
                 while (GLI_g_xCyclingTexturesTime - GLI_g_xWorldSpriteParam > xNodeTime) {
@@ -225,10 +225,10 @@ void GLI_xRefreshAnimatedTexture(GLI_tdstMaterial *p_stMat)
                     xNodeTime = GLI_g_xFrameLengthScale
                                 * (GLI_C_xWorldSpriteTimeScale
                                    * (p_stMat->p_stActualAnimatedTextureNode->xDisplayTime
-                                      * GLI_DX8_g_stDriverInfo.xTimeScale));
+                                      * GLI_DX8_g_stDriverInfo.xRefreshRate));
                 }
             } else if (p_stMat->p_stActualAnimatedTextureNode->xDisplayTime > 0.0f) {
-                xNodeTime = p_stMat->p_stActualAnimatedTextureNode->xDisplayTime * GLI_DX8_g_stDriverInfo.xTimeScale;
+                xNodeTime = p_stMat->p_stActualAnimatedTextureNode->xDisplayTime * GLI_DX8_g_stDriverInfo.xRefreshRate;
                 GLI_fn_vSkipWholeCycles(p_stMat, &p_stMat->xActualDisplayTimeSinceStartOfLastTexture, xNodeTime);
                 while (GLI_g_xCyclingTexturesTime - p_stMat->xActualDisplayTimeSinceStartOfLastTexture > xNodeTime) {
                     p_stMat->xActualDisplayTimeSinceStartOfLastTexture =
@@ -239,7 +239,7 @@ void GLI_xRefreshAnimatedTexture(GLI_tdstMaterial *p_stMat)
                     else
                         p_stMat->p_stActualAnimatedTextureNode = p_stMat->p_stFirstAnimatedTextureNode;
                     xNodeTime = p_stMat->p_stActualAnimatedTextureNode->xDisplayTime
-                                * GLI_DX8_g_stDriverInfo.xTimeScale;
+                                * GLI_DX8_g_stDriverInfo.xRefreshRate;
                 }
             }
             ulSavedType = p_stMat->xMaterialType;

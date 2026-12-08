@@ -139,3 +139,38 @@ void HEA_vClose(void)
     HEA_g_ulUnknown18af00 = 0;
     HEA_g_ulNextSpreadTime = 0;
 }
+
+/* ==== Vague 7 ============================================================================================ */
+
+#define HEA_C_xRandMax 32767.0f
+
+/* Valeur tirée dans [xMin, xMin + xRange] : xMin + xRange * rand() / 32767 */
+static MTH_tdxReal HEA_fn_xRandom(MTH_tdxReal xMin, MTH_tdxReal xRange)
+{
+    MTH_tdxReal xRand = (MTH_tdxReal)rand();
+
+    return xMin + (xRange * xRand) / HEA_C_xRandMax;
+}
+
+/* 0xfe4f0 : texels de la texture de chaleur tirés entre -10 et 10, vitesse de chaque texel tirée (+1 ou -1) ;
+ * tout est libéré si la texture ne se verrouille ou ne se déverrouille pas */
+void HEA_vGenerateTexture(void)
+{
+    DX8_tdstLockedRect stLocked;
+    ubiU32 ulI;
+
+    if (IDirect3DTexture8_LockRect(HEA_g_p_stHeatTexture, 0, &stLocked, NULL, 0) < 0) {
+        HEA_vClose();
+        return;
+    }
+    HEA_g_p_ucLockedBits = (ubiU8 *)stLocked.p_vBits;
+    for (ulI = 0; ulI < HEA_g_ulTextureSizeDiv4 * HEA_g_ulTextureSizeDiv4; ulI++)
+        HEA_g_p_ucLockedBits[ulI] = (ubiU8)R3_FloatToS32(HEA_fn_xRandom(-10.0f, 20.0f));
+    if (IDirect3DTexture8_UnlockRect(HEA_g_p_stHeatTexture, 0) < 0) {
+        HEA_vClose();
+        return;
+    }
+    HEA_g_p_ucLockedBits = NULL;
+    for (ulI = 0; ulI < HEA_g_ulTextureSizeDiv4 * HEA_g_ulTextureSizeDiv4; ulI++)
+        HEA_g_d_cHeatSpeeds[ulI] = HEA_fn_xRandom(-1.0f, 2.0f) > 0.0f ? 1 : -1;
+}

@@ -214,5 +214,8 @@ void MEC_fn_vWallObstacleManagement(MTH3D_tdstVector *p_stOut, DNM_stDynamics *p
 extern ubiU8 MEC_g_bStopAtMainActor;
 ACP_tdxBool MEC_fn_vComputeAdjustVector(MTH3D_tdstVector *p_stOut, DNM_stDynamics *p_stDyn, ubiS32 lNbObs,
                                         DNM_stMecObstacle *a_stObs, ubiS32 lFirst);
+/* Vague 7 (mec_obstacles_v7.c) */
+void MEC_fn_vGiObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT);
+void MEC_fn_vClimbObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT);
 
 #endif

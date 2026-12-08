@@ -32,7 +32,7 @@ def check(args):
     tgt, src = args
     r = subprocess.run([f"{LLVM}/clang", f"--target={TARGETS[tgt]}", *COMMON, src],
                        capture_output=True, text=True)
-    out, lines = set(), None
+    out, cache = set(), {}
     for l in r.stderr.splitlines():
         m = DIAG.match(l)
         if not m:
@@ -40,11 +40,12 @@ def check(args):
         f, ln, kind, msg = m.groups()
         if kind == "warning" and tgt == "i386":
             continue
-        if lines is None or f != src:
+        if f not in cache:
             try:
-                lines = open(f, errors="replace").read().splitlines()
+                cache[f] = open(f, errors="replace").read().splitlines()
             except OSError:
-                lines = []
+                cache[f] = []
+        lines = cache[f]
         text = lines[int(ln) - 1].strip() if 0 < int(ln) <= len(lines) else ""
         rel = os.path.relpath(f, ROOT)
         fam = "64" if tgt != "i386" else "i386"

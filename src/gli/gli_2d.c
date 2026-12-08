@@ -488,3 +488,351 @@ void GLI_vDrawWorldQuadNow(float *p_xP1, float *p_xP2, float *p_xP3, float *p_xP
         GLI_g_lFirstUndrawnVertexInVB3D = lFirst;
     }
 }
+
+/* ==== Quads du monde (vague 7) ========================================================================== */
+
+extern ubiU8 GLI_g_bWorldSpritesInDrawing;
+
+/* Verrouille le tampon 3D pour ulNbNew sommets de plus : à la suite s'il reste de la place (compte en quads),
+ * sinon tampon alterné et vidé. Faux (sommets à NULL) si le verrouillage échoue */
+static ACP_tdxBool GLI_fn_bLockWorldVertices(ubiU32 ulNbNew)
+{
+    if ((ubiU32)(GLI_g_lNbVerticesInVB3D + ulNbNew) >> 2 <= GLI_C_ulMaxWorldQuads) {
+        if (IDirect3DVertexBuffer8_Lock(GLI_g_p_stVB3DVertexBuffer, 0, 0, (ubiU8 **)&GLI_g_d_stVB3D,
+                                        D3DLOCK_NOOVERWRITE) < 0) {
+            GLI_g_d_stVB3D = NULL;
+            return 0;
+        }
+        return 1;
+    }
+    GLI_g_ulCurrentVB3D = 1 - GLI_g_ulCurrentVB3D;
+    if (IDirect3DVertexBuffer8_Lock(GLI_g_p_stVB3DVertexBuffer, 0, 0, (ubiU8 **)&GLI_g_d_stVB3D,
+                                    D3DLOCK_DISCARD) < 0) {
+        GLI_g_d_stVB3D = NULL;
+        return 0;
+    }
+    GLI_g_lNbVerticesInVB3D = 0;
+    GLI_g_lFirstUndrawnVertexInVB3D = 0;
+    return 1;
+}
+
+/* Le tampon 3D est-il plein ? Il est alors vidé avant le quad suivant */
+static void GLI_fn_vResetWorldQuadsIfFull(void)
+{
+    if ((ubiU32)(GLI_g_lNbVerticesInVB3D + 4) >> 2 >= GLI_C_ulMaxWorldQuads) {
+        GLI_g_lNbVerticesInVB3D = 0;
+        GLI_g_lFirstUndrawnVertexInVB3D = 0;
+    }
+}
+
+/* Coordonnées de texture du quad en cours : (1,0) (0,0) (0,1) (1,1) */
+static void GLI_fn_vSetWorldQuadUVs(void)
+{
+    GLI_M_stWorldVertex(0).fU = 1.0f;
+    GLI_M_stWorldVertex(1).fU = 0.0f;
+    GLI_M_stWorldVertex(2).fU = 0.0f;
+    GLI_M_stWorldVertex(3).fU = 1.0f;
+    GLI_M_stWorldVertex(0).fV = 0.0f;
+    GLI_M_stWorldVertex(1).fV = 0.0f;
+    GLI_M_stWorldVertex(2).fV = 1.0f;
+    GLI_M_stWorldVertex(3).fV = 1.0f;
+}
+
+/* Couleur des quatre sommets (du dernier au premier) */
+static void GLI_fn_vSetWorldQuadColor(ubiU32 ulColor)
+{
+    GLI_M_stWorldVertex(3).ulColor = ulColor;
+    GLI_M_stWorldVertex(2).ulColor = ulColor;
+    GLI_M_stWorldVertex(1).ulColor = ulColor;
+    GLI_M_stWorldVertex(0).ulColor = ulColor;
+}
+
+/* Déverrouille le tampon 3D et dessine le quad en cours (deux triangles du tampon d'index des quads) */
+static void GLI_fn_vDrawWorldQuad(void)
+{
+    IDirect3DVertexBuffer8_Unlock(GLI_g_p_stVB3DVertexBuffer);
+    GLI_fn_vResetTextureTransform();
+    IDirect3DDevice8_SetIndices(GLI_DX8_g_p_stDevice, GLI_g_p_stQuadIndexBuffer, (ubiU32)GLI_g_lNbVerticesInVB3D);
+    IDirect3DDevice8_SetStreamSource(GLI_DX8_g_p_stDevice, 0, GLI_g_p_stVB3DVertexBuffer, sizeof(GLI_tdstVertex3D));
+    IDirect3DDevice8_SetVertexShader(GLI_DX8_g_p_stDevice, GLI_C_ulVertex3DFVF);
+    IDirect3DDevice8_DrawIndexedPrimitive(GLI_DX8_g_p_stDevice, D3DPT_TRIANGLELIST, 0, 4, 0, 2);
+}
+
+/* Compte le quad dessiné */
+static void GLI_fn_vCountWorldQuad(void)
+{
+    ubiS32 lNb = GLI_g_lNbVerticesInVB3D + 4;
+    ubiS32 lFirst = GLI_g_lFirstUndrawnVertexInVB3D + 4;
+
+    GLI_g_lNbVerticesInVB3D = lNb;
+    GLI_g_lFirstUndrawnVertexInVB3D = lFirst;
+}
+
+/* ==== Sprites indexés des objets (vague 7) =============================================================== */
+
+/* 0x10ea40 : dessine un sprite indexé de p_stObj : p_stMatrix (orientation) reçoit en translation le point du
+ * sprite transformé par la matrice des sprites ; quad de 2 demi-tailles dans le plan XZ, blanc ou de la couleur du
+ * matériau, dans le tampon 3D (vidé et alterné quand il est plein) */
+void GLI_vDrawIndexedSprite(GLD_tdstViewportAttributes *p_stVpt, GEO_tdstGeometricObject *p_stObj,
+                            GLI_tdstIndexedSpriteView *p_stSprite, GLI_tdstD3DMatrix *p_stMatrix)
+{
+    GLI_tdstD3DMatrix *p_stW = &GLI_BIG_GLOBALS->stSpriteMatrix;
+    MTH3D_tdstVector *p_stPoint;
+    float xValue;
+    ubiS32 c;
+
+    (void)p_stVpt;
+    if (p_stSprite->p_stSprite == NULL || (*p_stSprite->p_stSprite->p_xFlags & GLI_C_xSpriteHidden))
+        return;
+    GLI_vEndWorldSprites();
+    GLI_vDoTransparentTextureSelection();
+    GLI_fn_vResetWorldQuadsIfFull();
+    p_stPoint = &p_stObj->d_stListOfPoints[p_stSprite->xCenterPoint];
+    for (c = 0; c < 3; c++) {
+        float xT = p_stPoint->xY * p_stW->m[1][c];
+
+        xT = R3_FMA(p_stPoint->xX, p_stW->m[0][c], xT);
+        xT = R3_FMA(p_stPoint->xZ, p_stW->m[2][c], xT);
+        p_stMatrix->m[3][c] = p_stW->m[3][c] + xT;
+    }
+    IDirect3DDevice8_SetTransform(GLI_DX8_g_p_stDevice, D3DTS_WORLD, p_stMatrix);
+    if (!GLI_fn_bLockWorldVertices(4))
+        return;
+    xValue = p_stSprite->p_stSprite->p_xSize[0];
+    GLI_M_stWorldVertex(2).fX = xValue;
+    GLI_M_stWorldVertex(1).fX = xValue;
+    xValue = -GLI_M_stWorldVertex(1).fX;
+    GLI_M_stWorldVertex(3).fX = xValue;
+    GLI_M_stWorldVertex(0).fX = xValue;
+    xValue = p_stSprite->p_stSprite->p_xSize[1];
+    GLI_M_stWorldVertex(3).fZ = xValue;
+    GLI_M_stWorldVertex(2).fZ = xValue;
+    xValue = -GLI_M_stWorldVertex(2).fZ;
+    GLI_M_stWorldVertex(1).fZ = xValue;
+    GLI_M_stWorldVertex(0).fZ = xValue;
+    GLI_M_stWorldVertex(3).fY = 0.0f;
+    GLI_M_stWorldVertex(2).fY = 0.0f;
+    GLI_M_stWorldVertex(1).fY = 0.0f;
+    GLI_M_stWorldVertex(0).fY = 0.0f;
+    GLI_fn_vSetWorldQuadUVs();
+    if (*p_stSprite->p_stSprite->p_xFlags & GLI_C_xSpriteWhite)
+        GLI_fn_vSetWorldQuadColor(0xFFFFFFFFu);
+    else
+        GLI_fn_vSetWorldQuadColor(GLI_BIG_GLOBALS->ulCurrentMaterialColor);
+    GLI_fn_vDrawWorldQuad();
+    GLI_fn_vCountWorldQuad();
+}
+
+/* ==== Sprites du monde dessinés tout de suite (vague 7) ================================================== */
+
+/* 0x10d260 : sprite du monde dans le plan XY (matrice monde identité) : quad de demi-tailles fSizeX, fSizeY autour
+ * de p_xPoint, d'une couleur ARGB, après les sprites en attente (rendu transparent) */
+void GLI_vDrawWorldPlanarSpriteNow(float *p_xPoint, float fSizeX, float fSizeY, GLD_tdstViewportAttributes *p_stVpt,
+                                   ubiU32 ulColor)
+{
+    float xValue;
+
+    (void)p_stVpt;
+    GLI_BIG_GLOBALS->p_stCurrentObject = NULL;
+    if (IDirect3DDevice8_SetTransform(GLI_DX8_g_p_stDevice, D3DTS_WORLD, &GLI_DX8_g_stIdentityMatrix) < 0)
+        return;
+    GLI_vEndWorldSprites();
+    GLI_fn_vSetRenderParametersBeforeTransparencyFace();
+    GLI_vDoTransparentTextureSelection();
+    GLI_fn_vResetWorldQuadsIfFull();
+    if (!GLI_fn_bLockWorldVertices(4))
+        return;
+    xValue = p_xPoint[0] + fSizeX;
+    GLI_M_stWorldVertex(2).fX = xValue;
+    GLI_M_stWorldVertex(1).fX = xValue;
+    xValue = p_xPoint[0] - fSizeX;
+    GLI_M_stWorldVertex(3).fX = xValue;
+    GLI_M_stWorldVertex(0).fX = xValue;
+    xValue = p_xPoint[1] + fSizeY;
+    GLI_M_stWorldVertex(1).fY = xValue;
+    GLI_M_stWorldVertex(0).fY = xValue;
+    xValue = p_xPoint[1] - fSizeY;
+    GLI_M_stWorldVertex(3).fY = xValue;
+    GLI_M_stWorldVertex(2).fY = xValue;
+    xValue = p_xPoint[2];
+    GLI_M_stWorldVertex(3).fZ = xValue;
+    GLI_M_stWorldVertex(2).fZ = xValue;
+    GLI_M_stWorldVertex(1).fZ = xValue;
+    GLI_M_stWorldVertex(0).fZ = xValue;
+    GLI_fn_vSetWorldQuadColor(ulColor);
+    GLI_fn_vSetWorldQuadUVs();
+    GLI_fn_vDrawWorldQuad();
+    GLI_fn_vCountWorldQuad();
+}
+
+/* 0x10c760 : sprite du monde dans le plan des axes p_stAxis1, p_stAxis2 (matrice des sprites : axes, leur produit
+ * vectoriel, translation p_xPoint) : quad de demi-tailles fSizeX, fSizeY d'une couleur ARGB */
+void GLI_vDrawWorldOrthoPlanarSpriteNow(float *p_xPoint, float fSizeX, float fSizeY,
+                                        GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulColor,
+                                        MTH3D_tdstVector *p_stAxis1, MTH3D_tdstVector *p_stAxis2)
+{
+    GLI_tdstD3DMatrix *p_stM = &GLI_BIG_GLOBALS->stSpriteMatrix;
+    float xAX, xAY, xAZ, xBX, xBY, xBZ, xCX, xCY, xCZ;
+
+    (void)p_stVpt;
+    GLI_BIG_GLOBALS->p_stCurrentObject = NULL;
+    GLI_vEndWorldSprites();
+    GLI_g_bWorldSpritesInDrawing = 1;
+    GLI_vDoTransparentTextureSelection();
+    GLI_fn_vResetWorldQuadsIfFull();
+    GLI_fn_vResetTextureTransform();
+    xAX = p_stAxis1->xX;
+    xBZ = p_stAxis2->xZ;
+    xAY = p_stAxis1->xY;
+    xBX = p_stAxis2->xX;
+    xAZ = p_stAxis1->xZ;
+    xBY = p_stAxis2->xY;
+    xCY = R3_FMS(xAZ, xBX, xAX * xBZ);
+    xCZ = R3_FMS(xAX, xBY, xAY * xBX);
+    xCX = R3_FMS(xAY, xBZ, xAZ * xBY);
+    p_stM->m[0][0] = xAX;
+    p_stM->m[0][1] = p_stAxis1->xY;
+    p_stM->m[0][2] = p_stAxis1->xZ;
+    p_stM->m[1][0] = p_stAxis2->xX;
+    p_stM->m[1][1] = p_stAxis2->xY;
+    p_stM->m[1][2] = p_stAxis2->xZ;
+    p_stM->m[2][0] = xCX;
+    p_stM->m[2][1] = xCY;
+    p_stM->m[2][2] = xCZ;
+    p_stM->m[2][3] = 0.0f;
+    p_stM->m[1][3] = 0.0f;
+    p_stM->m[0][3] = 0.0f;
+    p_stM->m[3][0] = p_xPoint[0];
+    p_stM->m[3][1] = p_xPoint[1];
+    p_stM->m[3][2] = p_xPoint[2];
+    p_stM->m[3][3] = 1.0f;
+    if (IDirect3DDevice8_SetTransform(GLI_DX8_g_p_stDevice, D3DTS_WORLD, p_stM) < 0)
+        return;
+    if (!GLI_fn_bLockWorldVertices(4))
+        return;
+    GLI_M_stWorldVertex(2).fX = -fSizeX;
+    GLI_M_stWorldVertex(1).fX = -fSizeX;
+    GLI_M_stWorldVertex(3).fX = fSizeX;
+    GLI_M_stWorldVertex(0).fX = fSizeX;
+    GLI_M_stWorldVertex(1).fY = -fSizeY;
+    GLI_M_stWorldVertex(0).fY = -fSizeY;
+    GLI_M_stWorldVertex(3).fY = fSizeY;
+    GLI_M_stWorldVertex(2).fY = fSizeY;
+    GLI_M_stWorldVertex(1).fZ = 0.0f;
+    GLI_M_stWorldVertex(0).fZ = 0.0f;
+    GLI_M_stWorldVertex(3).fZ = 0.0f;
+    GLI_M_stWorldVertex(2).fZ = 0.0f;
+    GLI_fn_vSetWorldQuadColor(ulColor);
+    GLI_fn_vSetWorldQuadUVs();
+    GLI_fn_vDrawWorldQuad();
+    GLI_g_bWorldSpritesInDrawing = 0;
+    GLI_fn_vCountWorldQuad();
+}
+
+/* 0x10e670 : triangle du monde (trois points, coordonnées de texture), blanc, matrice monde identité : matériau
+ * choisi avec le masque de dessin des sprites, dessiné tout de suite dans le tampon 3D */
+void GLI_DX8_vDisplayWorldTriangle(GLD_tdstViewportAttributes *p_stVpt, float (*a3_xPoints)[3], float (*a2_xUV)[2],
+                                   void *p_vMaterial)
+{
+    ubiU32 ulSavedMask;
+    ubiS32 k;
+
+    (void)p_stVpt;
+    GLI_vEndWorldSprites();
+    GLI_fn_vResetWorldQuadsIfFull();
+    GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = (GLI_tdstMaterial *)p_vMaterial;
+    ulSavedMask = GLI_BIG_GLOBALS->ulDrawMask;
+    GLI_BIG_GLOBALS->ulDrawMask = ulSavedMask & GLI_C_ulDrawMask2DSprite;
+    GLI_BIG_GLOBALS->ulCurrentDrawMask = GLI_BIG_GLOBALS->ulDrawMask;
+    GLI_vDoMaterialSelection();
+    if (GLI_BIG_GLOBALS->ulRenderFlags & GLI_C_ulRenderFlagTransparent)
+        GLI_vDoTransparentTextureSelection();
+    GLI_BIG_GLOBALS->p_stCurrentObject = NULL;
+    GLI_fn_vResetTextureTransform();
+    IDirect3DDevice8_SetTransform(GLI_DX8_g_p_stDevice, D3DTS_WORLD, &GLI_DX8_g_stIdentityMatrix);
+    if (!GLI_fn_bLockWorldVertices(3))
+        return;
+    for (k = 0; k < 3; k++) {
+        GLI_M_stWorldVertex(k).fX = a3_xPoints[k][0];
+        GLI_M_stWorldVertex(k).fY = a3_xPoints[k][1];
+        GLI_M_stWorldVertex(k).fZ = a3_xPoints[k][2];
+        GLI_M_stWorldVertex(k).ulColor = 0xFFFFFFFFu;
+        GLI_M_stWorldVertex(k).fU = a2_xUV[k][0];
+        GLI_M_stWorldVertex(k).fV = a2_xUV[k][1];
+    }
+    IDirect3DVertexBuffer8_Unlock(GLI_g_p_stVB3DVertexBuffer);
+    IDirect3DDevice8_SetStreamSource(GLI_DX8_g_p_stDevice, 0, GLI_g_p_stVB3DVertexBuffer, sizeof(GLI_tdstVertex3D));
+    IDirect3DDevice8_SetVertexShader(GLI_DX8_g_p_stDevice, GLI_C_ulVertex3DFVF);
+    IDirect3DDevice8_DrawPrimitive(GLI_DX8_g_p_stDevice, D3DPT_TRIANGLELIST, (ubiU32)GLI_g_lNbVerticesInVB3D, 1);
+    GLI_fn_vResetTextureTransform();
+    GLI_BIG_GLOBALS->ulDrawMask = ulSavedMask;
+    {
+        ubiS32 lNb = GLI_g_lNbVerticesInVB3D + 3;
+        ubiS32 lFirst = GLI_g_lFirstUndrawnVertexInVB3D + 3;
+
+        GLI_g_lNbVerticesInVB3D = lNb;
+        GLI_g_lFirstUndrawnVertexInVB3D = lFirst;
+    }
+}
+
+/* ==== Copie d'une surface dans le tampon arrière (vague 7) ============================================== */
+
+#define D3DPT_TRIANGLESTRIP 5
+#define D3DTOP_MODULATE 4
+#define D3DRS_ZFUNC_ALWAYS 8                    /* D3DCMP_ALWAYS */
+
+/* 0xee5c0 : affiche la texture de la surface de copie en un quad écran (abscisses ulLeft..ulRight… en pixels, en
+ * pile de triangles), sans test alpha, mélange, profondeur ni écriture de profondeur ; texture × couleur des sommets
+ * (blancs). ulUnused1, ulUnused2 et bUnused ne sont pas lus. */
+void GLI_fn_vBlitSurfaceForBlitInBackBuffer(void *p_vSurface, ubiU32 ulUnused1, ubiU32 ulUnused2, ubiU32 ulX1,
+                                            ubiU32 ulY1, ubiU32 ulX2, ubiU32 ulY2, ubiU8 bUnused)
+{
+    GLI_tdstSurfaceForBlit *p_stSurface = (GLI_tdstSurfaceForBlit *)p_vSurface;
+    GLI_tdstSpriteVertex a4_stQuad[4];
+    float xX1 = (float)ulX1, xY1 = (float)ulY1, xX2 = (float)ulX2, xY2 = (float)ulY2;
+    GLI_tdstDX8RenderStates *p_stRS = &GLI_DX8_g_stRenderStates;
+    GLI_tdstDX8StageState *p_stStage0 = &GLI_DX8_g_stTextureStages.a_stStages[0];
+    ubiS32 i;
+
+    (void)ulUnused1;
+    (void)ulUnused2;
+    (void)bUnused;
+    a4_stQuad[0].fX = xX2;
+    a4_stQuad[0].fY = xY1;
+    a4_stQuad[1].fX = xX1;
+    a4_stQuad[1].fY = xY1;
+    a4_stQuad[2].fX = xX2;
+    a4_stQuad[2].fY = xY2;
+    a4_stQuad[3].fX = xX1;
+    a4_stQuad[3].fY = xY2;
+    for (i = 0; i < 4; i++) {
+        a4_stQuad[i].fZ = 0.0f;
+        a4_stQuad[i].fRHW = 1.0f;
+        a4_stQuad[i].ulColor = 0xFFFFFFFFu;
+    }
+    a4_stQuad[0].fU = 1.0f;
+    a4_stQuad[0].fV = 0.0f;
+    a4_stQuad[1].fU = 0.0f;
+    a4_stQuad[1].fV = 0.0f;
+    a4_stQuad[2].fU = 1.0f;
+    a4_stQuad[2].fV = 1.0f;
+    a4_stQuad[3].fU = 0.0f;
+    a4_stQuad[3].fV = 1.0f;
+    IDirect3DDevice8_SetTexture(GLI_DX8_g_p_stDevice, 0, p_stSurface->p_stTexture);
+    GLI_fn_vSetRenderState(&p_stRS->ulAlphaTestEnable, D3DRS_ALPHATESTENABLE, 0);
+    GLI_fn_vSetRenderState(&p_stRS->ulAlphaBlendEnable, D3DRS_ALPHABLENDENABLE, 0);
+    GLI_fn_vSetStage0State(&p_stStage0->ulColorOp, D3DTSS_COLOROP, D3DTOP_MODULATE);
+    GLI_fn_vSetStage0State(&p_stStage0->ulColorArg1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+    GLI_fn_vSetStage0State(&p_stStage0->ulColorArg2, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+    GLI_fn_vSetStage0State(&p_stStage0->ulAlphaOp, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+    GLI_fn_vSetStage0State(&p_stStage0->ulAlphaArg1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+    GLI_fn_vSetStage0State(&p_stStage0->ulAlphaArg2, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
+    GLI_fn_vSetRenderState(&p_stRS->ulSrcBlend, D3DRS_SRCBLEND, D3DBLEND_ONE);
+    GLI_fn_vSetRenderState(&p_stRS->ulDestBlend, D3DRS_DESTBLEND, D3DBLEND_ZERO);
+    GLI_fn_vSetRenderState(&p_stRS->ulZWriteEnable, D3DRS_ZWRITEENABLE, 0);
+    GLI_fn_vSetRenderState(&p_stRS->ulZFunc, D3DRS_ZFUNC, D3DRS_ZFUNC_ALWAYS);
+    GLI_fn_vSetRenderState(&p_stRS->ulZEnable, D3DRS_ZENABLE, 0);
+    IDirect3DDevice8_SetVertexShader(GLI_DX8_g_p_stDevice, GLI_C_ulSpriteVertexFVF);
+    IDirect3DDevice8_DrawPrimitiveUP(GLI_DX8_g_p_stDevice, D3DPT_TRIANGLESTRIP, 2, a4_stQuad,
+                                     sizeof(GLI_tdstSpriteVertex));
+}

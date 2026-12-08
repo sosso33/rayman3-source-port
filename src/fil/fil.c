@@ -993,3 +993,387 @@ void FIL_fn_vSavePNGInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
     png_destroy_write_struct(&p_stPng, &p_stInfo);
     FIL_fn_vInvertRedAndBlue(p_stPicture);
 }
+
+/* ---- Vague 7 : GF dans un fichier concaténé, BMP ---- */
+
+extern const ubiS32 *FIL_g_p_lGFHeaderTemplate;
+extern const ubiS32 *FIL_g_p_lBMPFileHeaderTemplate;
+extern const ubiS32 *FIL_g_p_lBMPInfoHeaderTemplate;
+extern ubiU8 FIL_g_bReopeningBigFileTextures;
+extern FIL_tdstConcatFile_ *GLI_g_p_stBigFileTextures;
+
+void GLI_fn_vCloseBigFileTextures(void);
+void GLI_fn_vOpenBigFileTextures(char *szName);
+char *GAM_fn_p_szGetFullPathTexturesCntNameUsed(void);
+
+#define FIL_C_uwBMPType 0x4D42                /* « BM » */
+#define FIL_C_ulBMPFileHeaderSize 14
+#define FIL_C_ulBMPInfoHeaderSize 40
+#define FIL_C_ulFormat8 8                     /* ulUnknown10 d'une image à palette */
+#define FIL_C_ulFormat888 888
+
+/* En-têtes d'un BMP, tels qu'ils sont dans le fichier (champs non alignés) */
+typedef struct __attribute__((packed)) FIL_tdstBMPHeaders_ {
+    /* BITMAPFILEHEADER (14 octets) */
+    ubiU16 uwType;                            /* +0x00 « BM » */
+    ubiU32 ulFileSize;                        /* +0x02 */
+    ubiU16 a_uwReserved[2];                   /* +0x06 */
+    ubiU32 ulOffBits;                         /* +0x0a */
+    /* BITMAPINFOHEADER (40 octets) */
+    ubiU32 ulInfoSize;                        /* +0x0e */
+    ubiU32 ulWidth;                           /* +0x12 */
+    ubiU32 ulHeight;                          /* +0x16 */
+    ubiU16 uwPlanes;                          /* +0x1a */
+    ubiU16 uwBitCount;                        /* +0x1c */
+    ubiU32 ulCompression;                     /* +0x1e */
+    ubiU32 a_ulOther[5];                      /* +0x22 */
+} FIL_tdstBMPHeaders_;
+_Static_assert(sizeof(FIL_tdstBMPHeaders_) == FIL_C_ulBMPFileHeaderSize + FIL_C_ulBMPInfoHeaderSize, "BMP");
+
+/* 0xa2240 : charge une image GF depuis un fichier concaténé (composantes de la dernière à la première) ; si elle
+ * n'y est pas, rouvre une fois le fichier concaténé des textures et recommence dedans */
+void FIL_fn_vLoadGFFromConcatFileWithoutInvertPicture(FIL_tdstConcatFile_ *p_stConcatFile, char *p_szPath,
+                                                      char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
+{
+    FIL_tdstFileInConcatFile_ *hFile;
+    FIL_tdstGFHeader_ stHeader;
+    ubiU8 a3_ucRead[3];                       /* octet lu, valeur répétée, nombre */
+    ubiU8 *p_ucData;
+    ubiU32 ulSize, ulPalette, ulComponent, ulPixel, k;
+
+    FIL_fn_vClearPicture(p_stPicture);
+    hFile = FIL_fn_hOpenFileInConcatFile(p_stConcatFile, p_szPath, p_szName);
+    if (hFile != NULL) {
+        FIL_fn_lReadFileInConcatFile(&stHeader, FIL_C_ulGFHeaderSize, 1, hFile);
+        R3_ByteSwapApplyTemplate(&stHeader, FIL_g_p_lGFHeaderTemplate, 1, 0);
+        p_stPicture->ucNbLevels = stHeader.ucNbLevels;
+        p_stPicture->ucBytesPerPixel = stHeader.ucBytesPerPixel;
+        p_stPicture->ulWidth = stHeader.ulWidth;
+        p_stPicture->ulHeight = stHeader.ulHeight;
+        p_stPicture->ulUnknown10 = stHeader.ulFormat;
+        ulSize = FIL_fn_ulComputeSizeOfData(p_stPicture);
+        ulPalette = FIL_fn_ulPaletteSize(p_stPicture->ucBytesPerPixel);
+        p_ucData = (ubiU8 *)HMU_fn_p_vMalloc(ulPalette + ulSize * p_stPicture->ucBytesPerPixel, FIL_C_ucMemoryChannel);
+        p_stPicture->p_ucData = p_ucData;
+        if (p_stPicture->ucBytesPerPixel == 1) {
+            FIL_fn_lReadFileInConcatFile(p_ucData, 1, (ubiS32)ulPalette, hFile);
+            p_ucData += ulPalette;
+        }
+        for (ulComponent = stHeader.ucBytesPerPixel; ulComponent-- != 0;) {
+            ulPixel = 0;
+            while (ulPixel < ulSize) {
+                FIL_fn_lReadFileInConcatFile(&a3_ucRead[0], 1, 1, hFile);
+                if (a3_ucRead[0] == stHeader.ucRepeatMarker) {
+                    FIL_fn_lReadFileInConcatFile(&a3_ucRead[1], 1, 1, hFile);
+                    FIL_fn_lReadFileInConcatFile(&a3_ucRead[2], 1, 1, hFile);
+                    for (k = 0; k < a3_ucRead[2]; k++)
+                        p_ucData[ulComponent + p_stPicture->ucBytesPerPixel * (ulPixel + k)] = a3_ucRead[1];
+                    ulPixel += a3_ucRead[2];
+                } else {
+                    p_ucData[ulComponent + p_stPicture->ucBytesPerPixel * ulPixel] = a3_ucRead[0];
+                    ulPixel++;
+                }
+            }
+        }
+        FIL_fn_vCloseFileInConcatFile(&hFile);
+    } else if (!FIL_g_bReopeningBigFileTextures) {
+        FIL_g_bReopeningBigFileTextures = 1;
+        GLI_fn_vCloseBigFileTextures();
+        GLI_fn_vOpenBigFileTextures(GAM_fn_p_szGetFullPathTexturesCntNameUsed());
+        FIL_fn_vLoadGFFromConcatFileWithoutInvertPicture(GLI_g_p_stBigFileTextures, p_szPath, p_szName, p_stPicture);
+    }
+    FIL_g_bReopeningBigFileTextures = 0;
+}
+
+/* 0xa0860 : charge un BMP non compressé à 8 (palette de 1024 octets en tête) ou 24 bits par pixel, lignes dans
+ * l'ordre du fichier ; image vide si le fichier manque ou si le format n'est pas pris en charge */
+void FIL_fn_vLoadBMPFromFileWithoutInvertPicture(char *p_szPath, char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
+{
+    FIL_tdstFileFormat_ stFile;
+    FIL_tdstBMPHeaders_ stHeaders;
+    char szFullName[FIL_C_ulPathSize];
+    ubiU32 ulPalette;
+    ubiU8 *p_ucData;
+
+    FIL_fn_vOpenPictureFile(&stFile, p_szPath, p_szName, szFullName);
+    FIL_fn_vClearPicture(p_stPicture);
+    if (stFile.p_vHandle == NULL)
+        return;
+    FIL_fn_xReadFile(&stHeaders.uwType, FIL_C_ulBMPFileHeaderSize, 1, &stFile);
+    FIL_fn_xReadFile(&stHeaders.ulInfoSize, FIL_C_ulBMPInfoHeaderSize, 1, &stFile);
+    R3_ByteSwapApplyTemplate(&stHeaders.uwType, FIL_g_p_lBMPFileHeaderTemplate, 1, 0);
+    R3_ByteSwapApplyTemplate(&stHeaders.ulInfoSize, FIL_g_p_lBMPInfoHeaderTemplate, 1, 0);
+    if (stHeaders.uwType != FIL_C_uwBMPType || stHeaders.uwPlanes != 1 ||
+        (stHeaders.uwBitCount != 24 && stHeaders.uwBitCount != 8) || stHeaders.ulCompression != 0) {
+        FIL_fn_vCloseFile(&stFile);
+        return;
+    }
+    p_stPicture->ucBytesPerPixel = (ubiU8)(stHeaders.uwBitCount >> 3);
+    p_stPicture->ulWidth = stHeaders.ulWidth;
+    p_stPicture->ulHeight = stHeaders.ulHeight;
+    if (stHeaders.uwBitCount == 8)
+        p_stPicture->ulUnknown10 = FIL_C_ulFormat8;
+    else if (stHeaders.uwBitCount == 24)
+        p_stPicture->ulUnknown10 = FIL_C_ulFormat888;
+    ulPalette = stHeaders.uwBitCount == 8 ? FIL_C_ulPaletteSize : 0;
+    p_ucData = (ubiU8 *)HMU_fn_p_vMalloc(ulPalette + p_stPicture->ucBytesPerPixel *
+                                                         (p_stPicture->ulWidth * p_stPicture->ulHeight),
+                                         FIL_C_ucMemoryChannel);
+    p_stPicture->p_ucData = p_ucData;
+    FIL_fn_xReadFile(p_ucData, 1,
+                     ulPalette + p_stPicture->ulHeight * (p_stPicture->ucBytesPerPixel * p_stPicture->ulWidth),
+                     &stFile);
+    FIL_fn_vCloseFile(&stFile);
+}
+
+#define FIL_C_ulErrConcatPathsChecksum 4      /* somme de contrôle des chemins fausse (supposé) */
+#define FIL_C_uwErmCallerFil 6
+
+R3_FILE *fn_p_stExtendedFopenForCNTinAVI(char *szName, ubiS32 *p_lOffset);
+
+/* Nom lu dans le fichier concaténé : longueur, puis octets (terminés ici par un zéro) */
+static ubiU32 FIL_fn_ulReadConcatName(char *szBuffer, R3_FILE *p_stFile)
+{
+    ubiU32 ulLength;
+
+    R3_ByteSwapFread(&ulLength, 4, 1, p_stFile);
+    fread(szBuffer, 1, ulLength, p_stFile);
+    szBuffer[ulLength] = 0;
+    return ulLength;
+}
+
+/* Copie allouée d'une chaîne */
+static char *FIL_fn_szDuplicate(char *szString)
+{
+    char *szCopy = HMU_fn_p_vMalloc(strlen(szString) + 1, FIL_C_ucMemoryChannel);
+
+    strcpy(szCopy, szString);
+    return szCopy;
+}
+
+/* 0xa17a0 : ouvre un fichier concaténé (.cnt, éventuellement dans un AVI) et lit sa table : chemins (chiffrés par
+ * un octet et contrôlés par une somme), puis fichiers (chemin, nom, clé, somme, position, taille) ; NULL si le
+ * fichier ne s'ouvre pas */
+FIL_tdstConcatFile_ *FIL_fn_vOpenConcatFile(char *szName)
+{
+    ubiS32 lOffset = 0;
+    R3_FILE *p_stFile = fn_p_stExtendedFopenForCNTinAVI(szName, &lOffset);
+    FIL_tdstConcatFile_ *p_stConcat;
+    ubiU32 ulNbPaths, ulNbEntries, ulLength, ulI, ulK;
+    char szBuffer[1024];
+    char *p_cChar;
+    ubiU8 ucChecksum = 0;
+
+    if (p_stFile == NULL)
+        return NULL;
+    R3_ByteSwapFread(&ulNbPaths, 4, 1, p_stFile);
+    R3_ByteSwapFread(&ulNbEntries, 4, 1, p_stFile);
+    p_stConcat = HMU_fn_p_vMalloc(sizeof(FIL_tdstConcatFile_), FIL_C_ucMemoryChannel);
+    p_stConcat->ulNbPaths = ulNbPaths;
+    p_stConcat->ulNbEntries = ulNbEntries;
+    p_stConcat->d_szPaths = ulNbPaths != 0 ? HMU_fn_p_vMalloc(ulNbPaths * sizeof(char *), FIL_C_ucMemoryChannel)
+                                           : NULL;
+    p_stConcat->d_stEntries = HMU_fn_p_vMalloc(ulNbEntries * sizeof(FIL_tdstConcatFileEntry_), FIL_C_ucMemoryChannel);
+    fread(&p_stConcat->bXorEncoded, 1, 1, p_stFile);
+    fread(&p_stConcat->bChecksum, 1, 1, p_stFile);
+    p_stConcat->p_stFile = p_stFile;
+    fread(&p_stConcat->ucXorKey, 1, 1, p_stFile);
+
+    for (ulI = 0; ulI < p_stConcat->ulNbPaths; ulI++) {
+        ulLength = FIL_fn_ulReadConcatName(szBuffer, p_stFile);
+        if (p_stConcat->bXorEncoded || p_stConcat->bChecksum) {
+            for (ulK = ulLength, p_cChar = szBuffer; ulK != 0; ulK--, p_cChar++) {
+                if (p_stConcat->bXorEncoded)
+                    *p_cChar ^= p_stConcat->ucXorKey;
+                if (p_stConcat->bChecksum)
+                    ucChecksum = (ubiU8)(ucChecksum + (ubiU8)*p_cChar);
+            }
+        }
+        if (ulI < p_stConcat->ulNbPaths)      /* toujours vrai */
+            p_stConcat->d_szPaths[ulI] = FIL_fn_szDuplicate(szBuffer);
+    }
+    fread(&p_stConcat->ucChecksum, 1, 1, p_stFile);
+    if (p_stConcat->ucChecksum != ucChecksum) {
+        Erm_fn_ClearLastError(0);
+        Erm_fn_v_UpdateLastError(FIL_C_uwErmCallerFil, FIL_g_ucModuleId, 0, FIL_C_ulErrConcatPathsChecksum, -1, 255,
+                                 255, szName);
+    }
+
+    for (ulI = 0; ulI < p_stConcat->ulNbEntries; ulI++) {
+        R3_ByteSwapFread(&p_stConcat->d_stEntries[ulI].lPathIndex, 4, 1, p_stFile);
+        ulLength = FIL_fn_ulReadConcatName(szBuffer, p_stFile);
+        if (p_stConcat->bXorEncoded)
+            for (ulK = 0; ulK < ulLength; ulK++)
+                szBuffer[ulK] ^= p_stConcat->ucXorKey;
+        if (ulI < p_stConcat->ulNbEntries)    /* toujours vrai */
+            p_stConcat->d_stEntries[ulI].szName = FIL_fn_szDuplicate(szBuffer);
+        /* la clé est lue telle quelle (sans retournement des octets), le reste retourné */
+        fread(&p_stConcat->d_stEntries[ulI].ulXorKey, 4, 1, p_stFile);
+        R3_ByteSwapFread(&p_stConcat->d_stEntries[ulI].ulChecksum, 4, 1, p_stFile);
+        R3_ByteSwapFread(&p_stConcat->d_stEntries[ulI].ulBeginPos, 4, 1, p_stFile);
+        R3_ByteSwapFread(&p_stConcat->d_stEntries[ulI].ulSize, 4, 1, p_stFile);
+        p_stConcat->d_stEntries[ulI].ulBeginPos += lOffset;
+    }
+    return p_stConcat;
+}
+
+/* ---- Vague 7 : TGA ---- */
+
+extern const ubiS32 *FIL_g_p_lTGAHeaderTemplate;
+
+#define FIL_C_ulTGAHeaderSize 18
+#define FIL_C_ucTGAColorMapped 1
+#define FIL_C_ucTGATrueColor 2
+#define FIL_C_ucTGAGrey 3
+#define FIL_C_ucTGATrueColorRLE 10
+#define FIL_C_ucTGARLEPacket 0x80
+#define FIL_C_ulFormat8888 8888
+#define FIL_C_ulErrTGAPalette 9               /* palette non prise en charge (supposé) */
+
+/* En-tête d'un TGA, tel qu'il est dans le fichier (18 octets, champs non alignés) */
+typedef struct __attribute__((packed)) FIL_tdstTGAHeader_ {
+    ubiU8 ucIdLength;                         /* +0x00 */
+    ubiU8 ucColorMapType;                     /* +0x01 */
+    ubiU8 ucImageType;                        /* +0x02 */
+    ubiU16 uwColorMapFirst;                   /* +0x03 */
+    ubiU16 uwColorMapLength;                  /* +0x05 */
+    ubiU8 ucColorMapEntrySize;                /* +0x07 bits par entrée */
+    ubiU16 uwXOrigin;                         /* +0x08 */
+    ubiU16 uwYOrigin;                         /* +0x0a */
+    ubiU16 uwWidth;                           /* +0x0c */
+    ubiU16 uwHeight;                          /* +0x0e */
+    ubiU8 ucBitsPerPixel;                     /* +0x10 */
+    ubiU8 ucDescriptor;                       /* +0x11 */
+} FIL_tdstTGAHeader_;
+_Static_assert(sizeof(FIL_tdstTGAHeader_) == FIL_C_ulTGAHeaderSize, "TGA");
+
+/* 0xa67d0 : charge un TGA (palette 8 bits sur 24, couleurs vraies 24 ou 32 bits, gris, couleurs vraies
+ * compressées par répétitions), lignes dans l'ordre du fichier, rouge et bleu échangés */
+void FIL_fn_vLoadTGAFromFileWithoutInvertPicture(char *p_szPath, char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
+{
+    FIL_tdstFileFormat_ stFile;
+    FIL_tdstTGAHeader_ stHeader;
+    char szFullName[FIL_C_ulPathSize];
+    ubiU8 *p_ucData = NULL;
+    ubiU8 *p_ucColorMap;
+    ubiU8 *p_ucPixel;
+    ubiU8 a8_ucPixel[8];                      /* pixel lu (4 octets au plus pour un TGA) */
+    ubiU8 ucPacket;
+    ubiU8 ucTemp;
+    ubiU32 ulI, ulJ, ulPixel, ulK;
+    ubiU8 ucBits, ucDescriptor;
+
+    FIL_fn_vOpenPictureFile(&stFile, p_szPath, p_szName, szFullName);
+    FIL_fn_vClearPicture(p_stPicture);
+    if (stFile.p_vHandle == NULL)
+        return;
+    FIL_fn_xReadFile(&stHeader, FIL_C_ulTGAHeaderSize, 1, &stFile);
+    R3_ByteSwapApplyTemplate(&stHeader, FIL_g_p_lTGAHeaderTemplate, 1, 0);
+    ucBits = stHeader.ucBitsPerPixel;
+    ucDescriptor = stHeader.ucDescriptor;
+    /* sic : en cas de format refusé, le fichier n'est pas refermé */
+    if (!((ucBits == 24 && ucDescriptor == 0) || (ucBits == 32 && (ucDescriptor == 0 || ucDescriptor == 8)) ||
+          (ucBits == 8 && (ucDescriptor == 0 || ucDescriptor == 8))))
+        return;
+    if (stHeader.ucImageType != FIL_C_ucTGAColorMapped && stHeader.ucImageType != FIL_C_ucTGATrueColor &&
+        stHeader.ucImageType != FIL_C_ucTGAGrey && stHeader.ucImageType != FIL_C_ucTGATrueColorRLE)
+        return;
+    p_stPicture->ucBytesPerPixel = (ubiU8)((ucBits >> 3) & 0x1f);
+    p_stPicture->ulWidth = stHeader.uwWidth;
+    p_stPicture->ulHeight = stHeader.uwHeight;
+    if (stHeader.ucBitsPerPixel == 8)
+        p_stPicture->ulUnknown10 = FIL_C_ulFormat8;
+    else if (stHeader.ucBitsPerPixel == 24)
+        p_stPicture->ulUnknown10 = FIL_C_ulFormat888;
+    else if (stHeader.ucBitsPerPixel == 32)
+        p_stPicture->ulUnknown10 = FIL_C_ulFormat8888;
+
+    if (stHeader.ucImageType == FIL_C_ucTGAColorMapped) {
+        if (stHeader.ucBitsPerPixel != 8 || stHeader.ucColorMapEntrySize != 24) {
+            /* sic : pour une image en mémoire, le nom passé au message n'a jamais été écrit */
+            Erm_fn_v_UpdateLastError(FIL_C_uwErmCallerFil, FIL_g_ucModuleId, 0, FIL_C_ulErrTGAPalette, -1,
+                                     FIL_g_ucState275150, 0, szFullName);
+            Erm_fn_ClearLastError(0);
+            FIL_fn_vClearPicture(p_stPicture);
+            p_ucData = NULL;
+        } else {
+            /* palette développée en RVB0 (1024 octets) devant les index */
+            p_ucData = HMU_fn_p_vMalloc(stHeader.uwColorMapLength * 4 +
+                                            p_stPicture->ucBytesPerPixel * (p_stPicture->ulWidth * p_stPicture->ulHeight),
+                                        FIL_C_ucMemoryChannel);
+            FIL_fn_vSeekSet(&stFile, stHeader.ucIdLength + FIL_C_ulTGAHeaderSize);
+            p_ucColorMap = HMU_fn_p_vMalloc((ubiU32)((ubiS32)(stHeader.uwColorMapLength * stHeader.ucColorMapEntrySize) / 8),
+                                            FIL_C_ucMemoryChannel);
+            FIL_fn_xReadFile(p_ucColorMap, stHeader.ucColorMapEntrySize >> 3, stHeader.uwColorMapLength, &stFile);
+            for (ulI = 0, ulJ = 0; ulI < stHeader.uwColorMapLength; ulI++, ulJ += 4) {
+                p_ucData[ulJ] = p_ucColorMap[(ulI * stHeader.ucColorMapEntrySize) >> 3];
+                p_ucData[ulJ + 1] = p_ucColorMap[((ulI * stHeader.ucColorMapEntrySize) >> 3) + 1];
+                p_ucData[ulJ + 2] = p_ucColorMap[((ulI * stHeader.ucColorMapEntrySize) >> 3) + 2];
+                p_ucData[ulJ + 3] = 0;
+            }
+            FIL_fn_xReadFile(p_ucData + stHeader.uwColorMapLength * 4, p_stPicture->ucBytesPerPixel,
+                             p_stPicture->ulWidth * p_stPicture->ulHeight, &stFile);
+            HMU_fn_vFree((void **)&p_ucColorMap, FIL_C_ucMemoryChannel);
+        }
+    } else if (stHeader.ucImageType == FIL_C_ucTGATrueColor) {
+        p_ucData = HMU_fn_p_vMalloc(p_stPicture->ucBytesPerPixel * (p_stPicture->ulWidth * p_stPicture->ulHeight),
+                                    FIL_C_ucMemoryChannel);
+        /* sic : la longueur de la palette est comptée en entrées et non en octets (sans effet sans palette) */
+        FIL_fn_vSeekSet(&stFile, stHeader.ucIdLength + stHeader.uwColorMapLength + FIL_C_ulTGAHeaderSize);
+        FIL_fn_xReadFile(p_ucData, p_stPicture->ucBytesPerPixel, p_stPicture->ulWidth * p_stPicture->ulHeight,
+                         &stFile);
+        if (p_stPicture->ulUnknown10 == FIL_C_ulFormat8888) {
+            /* BGRA → ARGB : octets de chaque pixel retournés */
+            for (ulI = 0, p_ucPixel = p_ucData; ulI < p_stPicture->ulWidth * p_stPicture->ulHeight;
+                 ulI++, p_ucPixel += 4) {
+                ucTemp = p_ucPixel[0];
+                p_ucPixel[0] = p_ucPixel[3];
+                p_ucPixel[3] = ucTemp;
+                ucTemp = p_ucPixel[1];
+                p_ucPixel[1] = p_ucPixel[2];
+                p_ucPixel[2] = ucTemp;
+            }
+        } else if (p_stPicture->ulUnknown10 == FIL_C_ulFormat888) {
+            for (ulI = 0; ulI < p_stPicture->ulWidth * p_stPicture->ulHeight * 3; ulI += 3) {
+                ucTemp = p_ucData[ulI];
+                p_ucData[ulI] = p_ucData[ulI + 2];
+                p_ucData[ulI + 2] = ucTemp;
+            }
+        }
+    } else if (stHeader.ucImageType == FIL_C_ucTGAGrey) {
+        /* niveaux de gris développés sur 3 octets */
+        p_stPicture->ucBytesPerPixel = 3;
+        p_ucData = HMU_fn_p_vMalloc(3 * (p_stPicture->ulWidth * p_stPicture->ulHeight), FIL_C_ucMemoryChannel);
+        FIL_fn_vSeekSet(&stFile, stHeader.ucIdLength + stHeader.uwColorMapLength + FIL_C_ulTGAHeaderSize);
+        for (ulI = 0; ulI < p_stPicture->ulWidth * p_stPicture->ulHeight; ulI++) {
+            FIL_fn_xReadFile(&ucPacket, 1, 1, &stFile);
+            memset(p_ucData + ulI * p_stPicture->ucBytesPerPixel, ucPacket, p_stPicture->ucBytesPerPixel);
+        }
+    } else if (stHeader.ucImageType == FIL_C_ucTGATrueColorRLE) {
+        p_ucData = HMU_fn_p_vMalloc(p_stPicture->ucBytesPerPixel * (p_stPicture->ulWidth * p_stPicture->ulHeight),
+                                    FIL_C_ucMemoryChannel);
+        FIL_fn_vSeekSet(&stFile, stHeader.ucIdLength + stHeader.uwColorMapLength + FIL_C_ulTGAHeaderSize);
+        ulPixel = 0;
+        while (ulPixel < p_stPicture->ulWidth * p_stPicture->ulHeight) {
+            FIL_fn_xReadFile(&ucPacket, 1, 1, &stFile);
+            if (ucPacket & FIL_C_ucTGARLEPacket) {
+                /* répétition : un pixel, (n & 0x7f) + 1 fois */
+                ucPacket = (ubiU8)((ucPacket & 0x7f) + 1);
+                FIL_fn_xReadFile(a8_ucPixel, 1, p_stPicture->ucBytesPerPixel, &stFile);
+                for (ulK = 0; ulK < ucPacket; ulK++, ulPixel++)
+                    FIL_fn_vCopyBlock(p_ucData + ulPixel * p_stPicture->ucBytesPerPixel, a8_ucPixel,
+                                      p_stPicture->ucBytesPerPixel);
+            } else {
+                /* suite de (n & 0x7f) + 1 pixels */
+                ucPacket = (ubiU8)((ucPacket & 0x7f) + 1);
+                for (ulK = 0; ulK < ucPacket; ulK++, ulPixel++) {
+                    FIL_fn_xReadFile(a8_ucPixel, 1, p_stPicture->ucBytesPerPixel, &stFile);
+                    FIL_fn_vCopyBlock(p_ucData + ulPixel * p_stPicture->ucBytesPerPixel, a8_ucPixel,
+                                      p_stPicture->ucBytesPerPixel);
+                }
+            }
+        }
+    }
+    FIL_fn_vCloseFile(&stFile);
+    p_stPicture->p_ucData = p_ucData;
+}

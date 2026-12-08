@@ -3,6 +3,7 @@
  * Globales : src/sai/globals.tsv.
  */
 #include "sai.h"
+#include "../platform/r3_port.h"
 
 extern ubiU8 SAI_g_ucModuleId;
 extern SAI_tdstInternalStructure SAI_g_stInternalStructure;
@@ -145,10 +146,10 @@ void *SAI_fn_p_vGetTableValuePointerOf(void *p_vData, ubiU16 uwFlags)
     case SAI_C_uwTypeLong:
     case SAI_C_uwTypePointer:
     case SAI_C_uwTypeBool:
-        return p_stEntry->a_ulSavedValue;
+        return &p_stEntry->uValue;
     case SAI_C_uwTypeArray:
         /* la copie d'un tableau est allouée à part */
-        return (void *)p_stEntry->a_ulSavedValue[0];
+        return p_stEntry->uValue.stArray.p_vCopy;
     default:
         return NULL;
     }
@@ -188,4 +189,191 @@ ubiU8 SAI_fn_bInsertCharInTable(void *p_vData, ubiU16 uwFlags)
 ubiU8 SAI_fn_bInsertBoolInTable(void *p_vData, ubiU8 bValue, ubiU16 uwFlags)
 {
     return SAI_fn_bInsertAnElementInList(&SAI_g_stInternalStructure, p_vData, bValue, SAI_C_uwTypeBool, uwFlags);
+}
+
+/* ---- Vague 7 : enregistrement et restauration d'une valeur ---- */
+
+#define SAI_C_uwErrNotEnoughMemory 4
+#define SAI_C_uwErrArraySizeChanged 6     /* supposé : un même tableau réenregistré avec une autre taille */
+#define SAI_C_uwNoBlock 0xffff            /* pointeur nul ou hors des blocs du gestionnaire de mémoire */
+#define SAI_C_ucNoBitInMask 10            /* rang « aucun bit » d'un masque de booléen nul */
+
+/* Copie de ulSize octets : 1, 2, 4 et 8 octets copiés directement, le reste par R3_MemMove */
+static void SAI_fn_vCopyValue(void *p_vDst, const void *p_vSrc, ubiU32 ulSize)
+{
+    ubiU32 ulWord0, ulWord1;
+
+    switch (ulSize) {
+    case 1:
+        *(ubiU8 *)p_vDst = *(const ubiU8 *)p_vSrc;
+        break;
+    case 2:
+        *(ubiU16 *)p_vDst = *(const ubiU16 *)p_vSrc;
+        break;
+    case 4:
+        *(ubiU32 *)p_vDst = *(const ubiU32 *)p_vSrc;
+        break;
+    case 8:
+        /* l'original copie les 8 octets par un flottant double (lfd/stfd) : tout lu avant d'écrire */
+        ulWord0 = ((const ubiU32 *)p_vSrc)[0];
+        ulWord1 = ((const ubiU32 *)p_vSrc)[1];
+        ((ubiU32 *)p_vDst)[0] = ulWord0;
+        ((ubiU32 *)p_vDst)[1] = ulWord1;
+        break;
+    default:
+        R3_MemMove(p_vDst, p_vSrc, ulSize);
+        break;
+    }
+}
+
+/* 0x164d30 : remet à l'adresse enregistrée la valeur sauvegardée ; 0 si le type est inconnu */
+ubiU8 SAI_fn_bRestoreAnElementFromList(SAI_tdstListEntry *p_stEntry)
+{
+    ubiU32 ulWord0, ulWord1;
+
+    switch (p_stEntry->uwFlags & SAI_C_uwTypeMask) {
+    case SAI_C_uwTypeBool:
+        /* sic : l'original efface les bits de la valeur enregistrée puis les remet ; un bit enregistré à 0
+         * n'est donc jamais remis à 0 (il fallait sans doute effacer le bit de rang ucBitIndex) */
+        *(ubiU8 *)p_stEntry->p_vData &= (ubiU8)~p_stEntry->uValue.stBool.ucMaskedValue;
+        *(ubiU8 *)p_stEntry->p_vData |= p_stEntry->uValue.stBool.ucMaskedValue;
+        break;
+    case SAI_C_uwTypeChar:
+        *(ubiU8 *)p_stEntry->p_vData = p_stEntry->uValue.ucChar;
+        break;
+    case SAI_C_uwTypeShort:
+        *(ubiU16 *)p_stEntry->p_vData = p_stEntry->uValue.uwShort;
+        break;
+    case SAI_C_uwTypeReal:
+        *(ubiU32 *)p_stEntry->p_vData = p_stEntry->uValue.a_ulSavedValue[0];
+        break;
+    case SAI_C_uwTypeLong:
+        ulWord0 = p_stEntry->uValue.a_ulSavedValue[0];
+        ulWord1 = p_stEntry->uValue.a_ulSavedValue[1];
+        ((ubiU32 *)p_stEntry->p_vData)[1] = ulWord1;
+        ((ubiU32 *)p_stEntry->p_vData)[0] = ulWord0;
+        break;
+    case SAI_C_uwTypePointer:
+        /* remet le mot enregistré tel quel (décalage dans le bloc si le pointeur était dans un bloc) */
+        *(void **)p_stEntry->p_vData = p_stEntry->uValue.stPointer.p_vValue;
+        break;
+    case SAI_C_uwTypeArray:
+        SAI_fn_vCopyValue(p_stEntry->p_vData, p_stEntry->uValue.stArray.p_vCopy, p_stEntry->uValue.stArray.ulSize);
+        break;
+    default:
+        return 0;
+    }
+    return 1;
+}
+
+/* Erreur du module après effacement de la précédente */
+static void SAI_fn_vClearAndError(ubiU16 uwError)
+{
+    Erm_fn_ClearLastError(0);
+    SAI_fn_vError(uwError);
+}
+
+/* 0x164f10 : enregistre la valeur à l'adresse p_vData (crée l'élément s'il n'existe pas pour ces bits « quand ») ;
+ * pour un booléen, ulSize est le masque des bits enregistrés ; 0 si le type est inconnu */
+ubiU8 SAI_fn_bInsertAnElementInList(SAI_tdstInternalStructure *p_stList, void *p_vData, ubiU32 ulSize,
+                                    ubiU16 uwType, ubiU16 uwFlags)
+{
+    ubiU32 ulWhen = SAI_fn_eVerifyFlags(uwFlags);
+    SAI_tdstListEntry *p_stEntry = fn_hSearchAnElementInList(p_stList, p_vData, (ubiU16)ulWhen);
+    ubiU16 uwBlockId;
+    void *p_vBlockBegin;
+    ubiU8 ucMask, ucBit;
+    ubiU32 ulWord0, ulWord1;
+
+    if (p_stEntry == NULL) {
+        p_stEntry = HMU_fn_p_vMalloc(sizeof(SAI_tdstListEntry), 1);
+        if (p_stEntry == NULL)
+            SAI_fn_vClearAndError(SAI_C_uwErrNotEnoughMemory);
+        memset(p_stEntry, 0, sizeof(SAI_tdstListEntry));     /* même si l'allocation a échoué (sic) */
+        p_stEntry->ucMemoryLevel = HMU_fn_ucGetActualNormalMemoryBlockUsed();
+        if (uwType != SAI_C_uwTypeBool) {
+            /* en queue de liste */
+            p_stEntry->p_stNext = NULL;
+            if (p_stList->p_stLast != NULL)
+                p_stList->p_stLast->p_stNext = p_stEntry;
+            else
+                p_stList->p_stFirst = p_stEntry;
+            p_stList->p_stLast = p_stEntry;
+        } else {
+            /* booléens en tête de liste */
+            p_stEntry->p_stNext = p_stList->p_stFirst;
+            p_stList->p_stFirst = p_stEntry;
+            if (p_stList->p_stLast == NULL)
+                p_stList->p_stLast = p_stEntry;
+        }
+    }
+    p_stEntry->p_vData = p_vData;
+
+    switch (uwType) {
+    case SAI_C_uwTypeBool:
+        p_stEntry->uwFlags = (ubiU16)(ulWhen | SAI_C_uwTypeBool);
+        ucMask = (ubiU8)ulSize;
+        for (ucBit = 0; ucBit < 8; ucBit++) {
+            if (ucMask & 1)
+                break;
+            ucMask >>= 1;
+        }
+        if (ucBit >= 8)
+            ucBit = SAI_C_ucNoBitInMask;
+        p_stEntry->uValue.stBool.ucBitIndex = ucBit;
+        p_stEntry->uValue.stBool.ucMaskedValue = *(ubiU8 *)p_vData & (ubiU8)ulSize;
+        break;
+    case SAI_C_uwTypeChar:
+        p_stEntry->uwFlags = (ubiU16)(ulWhen | SAI_C_uwTypeChar);
+        p_stEntry->uValue.ucChar = *(ubiU8 *)p_vData;
+        break;
+    case SAI_C_uwTypeShort:
+        p_stEntry->uwFlags = (ubiU16)(ulWhen | SAI_C_uwTypeShort);
+        p_stEntry->uValue.uwShort = *(ubiU16 *)p_vData;
+        break;
+    case SAI_C_uwTypeReal:
+        p_stEntry->uwFlags = (ubiU16)(ulWhen | SAI_C_uwTypeReal);
+        p_stEntry->uValue.a_ulSavedValue[0] = *(ubiU32 *)p_vData;
+        break;
+    case SAI_C_uwTypeLong:
+        p_stEntry->uwFlags = (ubiU16)(ulWhen | SAI_C_uwTypeLong);
+        ulWord0 = ((ubiU32 *)p_vData)[0];
+        ulWord1 = ((ubiU32 *)p_vData)[1];
+        p_stEntry->uValue.a_ulSavedValue[1] = ulWord1;
+        p_stEntry->uValue.a_ulSavedValue[0] = ulWord0;
+        break;
+    case SAI_C_uwTypePointer:
+        p_stEntry->uwFlags = (ubiU16)(ulWhen | SAI_C_uwTypePointer);
+        if (*(void **)p_vData != NULL) {
+            /* pointeur rangé comme décalage dans son bloc mémoire (adresse brute s'il est hors bloc) */
+            Mmg_fn_vWhereIs(*(void **)p_vData, &uwBlockId, &p_vBlockBegin);
+            p_stEntry->uValue.stPointer.uwBlockId = uwBlockId;
+            if (uwBlockId == SAI_C_uwNoBlock)
+                p_stEntry->uValue.stPointer.p_vValue = *(void **)p_vData;
+            else
+                p_stEntry->uValue.stPointer.p_vValue =
+                    (void *)((ubiU8 *)*(void **)p_vData - (ubiU8 *)p_vBlockBegin);
+        } else {
+            p_stEntry->uValue.stPointer.uwBlockId = SAI_C_uwNoBlock;
+            p_stEntry->uValue.stPointer.p_vValue = NULL;
+        }
+        break;
+    case SAI_C_uwTypeArray:
+        p_stEntry->uwFlags = (ubiU16)(ulWhen | SAI_C_uwTypeArray);
+        if (p_stEntry->uValue.stArray.p_vCopy == NULL) {
+            /* première fois : copie allouée, taille arrondie à 16 octets */
+            p_stEntry->uValue.stArray.p_vCopy = HMU_fn_p_vMalloc((ulSize + 15) & ~15u, 1);
+            if (p_stEntry->uValue.stArray.p_vCopy == NULL)
+                SAI_fn_vClearAndError(SAI_C_uwErrNotEnoughMemory);
+            p_stEntry->uValue.stArray.ulSize = ulSize;
+        }
+        if (p_stEntry->uValue.stArray.ulSize != ulSize)
+            SAI_fn_vClearAndError(SAI_C_uwErrArraySizeChanged);
+        else
+            SAI_fn_vCopyValue(p_stEntry->uValue.stArray.p_vCopy, p_vData, ulSize);
+        break;
+    default:
+        return 0;
+    }
+    return 1;
 }

@@ -82,6 +82,21 @@ typedef struct AGO_tdstTriangle {
 } AGO_tdstTriangle;
 _Static_assert(sizeof(AGO_tdstTriangle) == 80, "AGO_tdstTriangle");
 
+/* Traces de pas (100 au plus, 56 octets, en données+0x20018) : quand le tableau est plein, la plus effacée
+ * (xAlpha le plus petit) est remplacée. */
+#define AGO_C_ulMaxFootSteps 100
+
+typedef struct AGO_tdstFootStep {
+    MTH4D_tdstVector stPosition;              /* +0x00 (W = 1) */
+    MTH4D_tdstVector stNormal;                /* +0x10 normale du sol (W = 0), puis axe orienté (supposé) */
+    MTH4D_tdstVector stSide;                  /* +0x20 normale ^ direction (W = 1) */
+    void *p_vMaterial;                        /* +0x30 (supposé) */
+    MTH_tdxReal xAlpha;                       /* +0x34 1 à la création (supposé : opacité décroissante) */
+} AGO_tdstFootStep;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
+_Static_assert(sizeof(AGO_tdstFootStep) == 56, "AGO_tdstFootStep");
+#endif
+
 /* ======================================================================================================
  * AGO : éléments 2D (images copiées dans le tampon arrière, icônes, jauges)
  * Coordonnées en pourcentage de la fenêtre de rendu (0..100). Champ uc…Viewport : numéro de fenêtre - 1, ou
@@ -222,17 +237,6 @@ typedef struct AGO3_tdstDigitalScoreSlot {
     ubiU32 ulHandle;                          /* +0x04 poignée AGO2_MEM de l'AGO3_DigitalScoreDisplay (0 : aucun) */
 } AGO3_tdstDigitalScoreSlot;
 
-/* Fonctions d'un type AGO2 (28 octets) ; seules celles de l'affichage sont identifiées */
-#define AGO2_C_ulNbTypes 50
-typedef struct AGO2_tdstTypeDesc {
-    void *p_vFunction00;                                           /* +0x00 */
-    void (*p_fnBeginDisplay)(GLD_tdstViewportAttributes *p_stVpt); /* +0x04 avant les particules du type */
-    void *p_vFunction08;                                           /* +0x08 */
-    void (*p_fnEndDisplay)(GLD_tdstViewportAttributes *p_stVpt);   /* +0x0c après les particules du type */
-    void *a_p_vFunctions10[3];                                     /* +0x10 */
-} AGO2_tdstTypeDesc;
-_Static_assert(sizeof(AGO2_tdstTypeDesc) == 28, "AGO2_tdstTypeDesc");
-
 /* Vecteur à quatre composantes des créateurs AGO2 (AGO_V4D) */
 typedef struct AGO_V4D_ {
     MTH_tdxReal xX, xY, xZ, xW;
@@ -244,6 +248,24 @@ typedef AGO_V4D_ AGO_V4D;
     ubiU32 ulType, AGO2_Part_ *p_stPart, AGO_V4D *p_stV1, AGO_V4D *p_stV2, AGO_V4D *p_stV3, AGO_V4D *p_stV4,         \
         AGO_V4D *p_stV5, AGO_V4D *p_stV6, void *p_vParam1, void *p_vParam2, MTH_tdxReal xParam1, MTH_tdxReal xParam2, \
         MTH_tdxReal xParam3, MTH_tdxReal xParam4, HIE_tdstSuperObject *hSO, ubiU32 ulParam
+
+/* Fonctions d'un type AGO2 (28 octets ; table remplie par AGO2_vFirstInitAndRegisterAGO2Types) */
+#define AGO2_C_ulNbTypes 50
+typedef ubiU32 (*AGO2_tdfnCreate)(AGO2_M_CREATE_PARAMS);
+typedef void (*AGO2_tdfnPartFunction)(AGO2_Part_ *p_stPart);
+typedef void (*AGO2_tdfnViewportFunction)(GLD_tdstViewportAttributes *p_stVpt);
+typedef struct AGO2_tdstTypeDesc {
+    AGO2_tdfnCreate p_fnCreate;                                    /* +0x00 création */
+    AGO2_tdfnViewportFunction p_fnBeginDisplay;                    /* +0x04 avant les particules du type */
+    AGO2_tdfnPartFunction p_fnDisplay;                             /* +0x08 */
+    AGO2_tdfnViewportFunction p_fnEndDisplay;                      /* +0x0c après les particules du type */
+    AGO2_tdfnPartFunction p_fnProcess;                             /* +0x10 */
+    AGO2_tdfnPartFunction p_fnFade;                                /* +0x14 extinction */
+    AGO2_tdfnPartFunction p_fnShrink;                              /* +0x18 rétrécissement */
+} AGO2_tdstTypeDesc;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
+_Static_assert(sizeof(AGO2_tdstTypeDesc) == 28, "AGO2_tdstTypeDesc");
+#endif
 
 /* Objet AGO3 (classe C++) : seuls l'indicateur de mort et le pointeur de table virtuelle sont utilisés ici */
 typedef struct AGO3_tdstObject AGO3_tdstObject;

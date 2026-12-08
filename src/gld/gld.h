@@ -16,6 +16,7 @@ typedef struct GLI_tdstCamera_ GLD_tdstCamera_;        /* GLI_tdstCamera, vu de 
 /* Partie propre au pilote d'une fenêtre de rendu (+0x68 des attributs) */
 typedef struct GLD_tdstSpecificAttributes {
     GLD_tdstCamera_ *p_stCam;                           /* +0x00 caméra de la fenêtre */
+    MTH_tdxReal xUnknown04;                             /* +0x04 mis à 0 à la création des fenêtres du jeu */
 } GLD_tdstSpecificAttributes;
 
 /* Attributs d'une fenêtre de rendu (112 octets ; vue partielle d'après le code de GAM, GLI, AGO et de l'IA).
@@ -33,12 +34,18 @@ typedef struct GLD_tdstViewportAttributes_ {
     ubiU32 ulBottomInPixForClip;                        /* +0x24 */
     ubiU32 ulLeftInPixForClip;                          /* +0x28 (D3DVIEWPORT8.X) */
     ubiU32 ulRightInPixForClip;                         /* +0x2c */
-    ubiU8 aUnknown30[0x38 - 0x30];
+    ubiU32 ulWidthPercent;                              /* +0x30 largeur en % du périphérique (100 à la création ;
+                                                           fn_vUpdateViewportSizesInPixels) */
+    ubiU32 ulHeightPercent;                             /* +0x34 hauteur en % */
     ubiU32 ulClipLeftInPix;                             /* +0x38 rectangle de découpe (supposé) */
     ubiU32 ulClipTopInPix;                              /* +0x3c */
     ubiU32 ulClipRightInPix;                            /* +0x40 */
     ubiU32 ulClipBottomInPix;                           /* +0x44 */
-    ubiU8 aUnknown48[0x58 - 0x48];
+    ubiU32 ulTopPerMille;                               /* +0x48 bords du rectangle de découpe en millièmes de la
+                                                           fenêtre (0, 1000, 0, 1000 à la création) */
+    ubiU32 ulBottomPerMille;                            /* +0x4c */
+    ubiU32 ulLeftPerMille;                              /* +0x50 */
+    ubiU32 ulRightPerMille;                             /* +0x54 */
     ubiS32 lLeft;                                       /* +0x58 décalage horizontal (supposé) */
     ubiS32 lTop;                                        /* +0x5c décalage vertical (supposé) */
     void *p_cVirtualScreen;                             /* +0x60 (supposé, d'après Rayman 2 ; remis à NULL) */

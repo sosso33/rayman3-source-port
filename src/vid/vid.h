@@ -56,7 +56,13 @@ void VID_fn_vPlayVideoAfterLevel(void);
 void VID_fn_vNextVideoToPlay(char *szName, ubiU8 ucParam1, ubiU8 ucParam2);
 void VID_fn_vSetVideoSoundVolume(ubiU32 ulVolume);
 
+void VID_fn_vSetVideoQuality(ubiU8 ucQuality, ubiU8 ucAutoAdjust);
+void VID_fn_vFirstInit(void);
+
 /* --- fonctions d'autres modules --- */
+void VIDSPE_fn_vSetVideoQuality(ubiU8 ucQuality, ubiU8 ucAutoAdjust);   /* paramètres supposés */
+void VIDSPE_fn_vFirstInitVideoDriver(void);
+ubiU8 Erm_fn_ucInitErrMsg(void);
 void VIDSPE_fn_vPlayVideoNow(char *szName, ubiU8 ucParam, ubiS32 lParam, ubiS32 iParam);
 void GLI_fn_vFreeTextureForBlit(void **p_p_vTexture);
 

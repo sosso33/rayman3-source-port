@@ -3,3 +3,4 @@ VIDSPE_g_stPlayer	0x206c08	60	VIDSPE_tdstPlayer : lecteur de vidéo du portage (
 VIDSPE_g_stQuality	0x206c60	5	VIDSPE_tdstQuality : qualité des vidéos lue dans Ubi.ini
 VID_g_bPlayingVideoAfterLevel	0x206c90	4	ubiU32 : vidéo de fin de niveau en cours (supposé)
 VID_g_stVideoList	0x275050	24	VID_tdstVideoList : liste des vidéos et vidéo demandée (vue partielle)
+VID_g_ucErmModuleId	0x133cc	1	ubiU8 : canal du gestionnaire d erreurs du module VID (255 : pas encore initialisé)

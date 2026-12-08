@@ -1,45 +1,52 @@
 64	src/ago/ago.h	error: static assertion failed due to requirement 'sizeof(struct AGO2_Part_) == 208': AGO2_Part_	_Static_assert(sizeof(AGO2_Part_) == 208, "AGO2_Part_");
 64	src/ago/ago.h	error: static assertion failed due to requirement 'sizeof(struct AGO2_tdstFreeZone) == 12': AGO2_tdstFreeZone	_Static_assert(sizeof(AGO2_tdstFreeZone) == 12, "AGO2_tdstFreeZone");
 64	src/ago/ago.h	error: static assertion failed due to requirement 'sizeof(struct AGO2_tdstMemBlock) == 16': AGO2_tdstMemBlock	_Static_assert(sizeof(AGO2_tdstMemBlock) == 16, "AGO2_tdstMemBlock");
-64	src/ago/ago.h	error: static assertion failed due to requirement 'sizeof(struct AGO2_tdstTypeDesc) == 28': AGO2_tdstTypeDesc	_Static_assert(sizeof(AGO2_tdstTypeDesc) == 28, "AGO2_tdstTypeDesc");
 64	src/ago/ago.h	error: static assertion failed due to requirement 'sizeof(struct AGO_tdstBitmap) == 32': AGO_tdstBitmap	_Static_assert(sizeof(AGO_tdstBitmap) == 32, "AGO_tdstBitmap");
 64	src/ago/ago.h	error: static assertion failed due to requirement 'sizeof(struct AGO_tdstGauge) == 36': AGO_tdstGauge	_Static_assert(sizeof(AGO_tdstGauge) == 36, "AGO_tdstGauge");
 64	src/ago/ago.h	error: static assertion failed due to requirement 'sizeof(struct AGO_tdstIcon) == 48': AGO_tdstIcon	_Static_assert(sizeof(AGO_tdstIcon) == 48, "AGO_tdstIcon");
 64	src/ago/ago.h	error: static assertion failed due to requirement 'sizeof(struct AGO_tdstPart) == 132': AGO_tdstPart	_Static_assert(sizeof(AGO_tdstPart) == 132, "AGO_tdstPart");
 64	src/ago/ago.h	error: static assertion failed due to requirement 'sizeof(struct AGO_tdstTriangle) == 80': AGO_tdstTriangle	_Static_assert(sizeof(AGO_tdstTriangle) == 80, "AGO_tdstTriangle");
-64	src/ai_engine/always.c	error: static assertion failed due to requirement 'sizeof(struct tdstAlwaysBlockFunctions) == 24': tdstAlwaysBlockFunctions	
-64	src/ai_engine/always.c	warning: cast to 'HIE_tdstSuperObject **' (aka 'struct HIE_tdstSuperObject **') from smaller integer type 'ubiU32' (aka 'unsigned int')	ubiU8 aPad42[0x48 - 0x42];
-64	src/ai_engine/always.c	warning: cast to 'HIE_tdstSuperObject **' (aka 'struct HIE_tdstSuperObject **') from smaller integer type 'ubiU32' (aka 'unsigned int')	void **d_stListOfElements;                       /* +0x14 */
-64	src/ai_engine/always.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *')	
-64	src/ai_engine/always.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'HIE_tdstSuperObject **' (aka 'struct HIE_tdstSuperObject **')	GEO_tdstParallelBox *d_stListOfParallelBoxes;    /* +0x1c */
-64	src/ai_engine/always.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'HIE_tdstSuperObject **' (aka 'struct HIE_tdstSuperObject **')	ubiS32 bUsedForShadowCreating;                   /* +0x4c */
-64	src/ai_engine/always.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'HIE_tdstSuperObject **' (aka 'struct HIE_tdstSuperObject **')	ubiU8 aPad42[0x48 - 0x42];
-64	src/ai_engine/always.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'HIE_tdstSuperObject **' (aka 'struct HIE_tdstSuperObject **')	void **d_stListOfElements;                       /* +0x14 */
-64	src/ai_engine/anim.c	error: static assertion failed due to requirement 'sizeof(struct tdstPlayanimTempGeo) == 244': tdstPlayanimTempGeo	
-64	src/ai_engine/anim.c	warning: cast to 'void *' from smaller integer type 'ubiU32' (aka 'unsigned int')	
-64	src/ai_engine/divers.c	warning: implicit conversion loses integer precision: 'long' to 'ubiS32' (aka 'int')	R3_CHECK_OFFSET(GEO_tdstGeometricObject, bUsedForShadowDrawing, 0x48);
-64	src/ai_engine/events.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *')	* sprites (type 3) : liste des sprites indexés (44 octets) et leur nombre */
-64	src/ai_engine/game.c	warning: cast to 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *') from smaller integer type 'ubiS32' (aka 'int')	
-64	src/ai_engine/game.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'void *'	ubiS16 xNbParallelBoxes;                         /* +0x2a */
-64	src/ai_engine/game.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'void *'	ubiU32 ulType;                                   /* +0x20 (octet de poids faible : mode « look at »)  */
-64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'char *'	
-64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'tdstFreeZone *' (aka 'struct tdstFreeZone *')	
-64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'tdstFreeZone *' (aka 'struct tdstFreeZone *')	typedef struct GEO_tdstElementPoints {
-64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'ubiU32 *' (aka 'unsigned int *')	
-64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'ubiU32 *' (aka 'unsigned int *')	ubiS16 xNbAlignedBoxes;                          /* +0x04 */
-64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'ubiU8 *' (aka 'unsigned char *')	
-64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'void *'	
-64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'void *'	typedef struct GEO_tdstElementPoints {
-64	src/ai_engine/objects.c	error: static assertion failed due to requirement 'sizeof(struct tdstEngineObjectBlockFunctions) == 24': tdstEngineObjectBlockFunctions	ubiS16 a3_xIndex[3];
-64	src/ai_engine/objects.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *')	
-64	src/ai_engine/objects.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *')	MTH_tdxReal xRadius;                             /* +0x04 */
-64	src/ai_engine/soundobj.c	warning: cast to 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *') from smaller integer type 'ubiS32' (aka 'int')	
-64	src/ai_engine/soundobj.c	warning: cast to 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *') from smaller integer type 'ubiS32' (aka 'int')	ubiU8 aUnknown08[8];
-64	src/ai_engine/soundobj.c	warning: cast to 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *') from smaller integer type 'ubiS32' (aka 'int')	ubiU8 ucVisibleInPortal;                         /* +0x30 */
-64	src/ai_engine/soundobj.c	warning: cast to 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *') from smaller integer type 'ubiS32' (aka 'int')	void *d_dfVertexTransparency;                    /* +0x08 */
-64	src/ai_engine/soundobj.c	warning: cast to 'ubiS32 *' (aka 'int *') from smaller integer type 'ubiS32' (aka 'int')	
-64	src/ai_engine/soundobj.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'void *'	R3_CHECK_OFFSET(GEO_tdstGeometricObject, xNbParallelBoxes, 0x2a);
-64	src/ai_engine/think.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *')	
+64	src/ai_engine/always.c	error: static assertion failed due to requirement 'sizeof(struct tdstAlwaysBlockFunctions) == 24': tdstAlwaysBlockFunctions	_Static_assert(sizeof(tdstAlwaysBlockFunctions) == 24, "tdstAlwaysBlockFunctions");
+64	src/ai_engine/always.c	warning: cast to 'HIE_tdstSuperObject **' (aka 'struct HIE_tdstSuperObject **') from smaller integer type 'ubiU32' (aka 'unsigned int')	HIE_tdstSuperObject **p_hEnd = M_p_hAlwaysGeneratorEnd(p_hGenerator);
+64	src/ai_engine/always.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *')	SND_fn_vKillObjectSound2((ubiS32)hSO, SND_g_lObjectTypeVoice);
+64	src/ai_engine/always.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'HIE_tdstSuperObject **' (aka 'struct HIE_tdstSuperObject **')	HIE_tdstSuperObject **p_hEnd = M_p_hAlwaysGeneratorEnd(p_hGenerator);
+64	src/ai_engine/always.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'HIE_tdstSuperObject **' (aka 'struct HIE_tdstSuperObject **')	for (; (ubiU32)p_hGenerator < (ubiU32)p_hEnd; hSO++, p_hGenerator++) {
+64	src/ai_engine/always.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'HIE_tdstSuperObject **' (aka 'struct HIE_tdstSuperObject **')	for (; (ubiU32)p_hGenerator < (ubiU32)p_hEnd; p_hGenerator++, hSO++)
+64	src/ai_engine/anim.c	error: static assertion failed due to requirement 'sizeof(struct tdstPlayanimTempGeo) == 244': tdstPlayanimTempGeo	_Static_assert(sizeof(tdstPlayanimTempGeo) == 244, "tdstPlayanimTempGeo");
+64	src/ai_engine/anim.c	warning: cast to 'void *' from smaller integer type 'ubiU32' (aka 'unsigned int')	void *p_v0 = A3D_M_p_vBankTable(0, ucBank), *p_v1 = A3D_M_p_vBankTable(1, ucBank);
+64	src/ai_engine/anim.c	warning: cast to 'void *' from smaller integer type 'ubiU32' (aka 'unsigned int')	void *p_v10 = A3D_M_p_vBankTable(10, ucBank), *p_v11 = A3D_M_p_vBankTable(11, ucBank);
+64	src/ai_engine/anim.c	warning: cast to 'void *' from smaller integer type 'ubiU32' (aka 'unsigned int')	void *p_v12 = A3D_M_p_vBankTable(12, ucBank);
+64	src/ai_engine/anim.c	warning: cast to 'void *' from smaller integer type 'ubiU32' (aka 'unsigned int')	void *p_v2 = A3D_M_p_vBankTable(2, ucBank), *p_v3 = A3D_M_p_vBankTable(3, ucBank);
+64	src/ai_engine/anim.c	warning: cast to 'void *' from smaller integer type 'ubiU32' (aka 'unsigned int')	void *p_v4 = A3D_M_p_vBankTable(4, ucBank), *p_v5 = A3D_M_p_vBankTable(5, ucBank);
+64	src/ai_engine/anim.c	warning: cast to 'void *' from smaller integer type 'ubiU32' (aka 'unsigned int')	void *p_v6 = A3D_M_p_vBankTable(6, ucBank), *p_v7 = A3D_M_p_vBankTable(7, ucBank);
+64	src/ai_engine/anim.c	warning: cast to 'void *' from smaller integer type 'ubiU32' (aka 'unsigned int')	void *p_v8 = A3D_M_p_vBankTable(8, ucBank), *p_v9 = A3D_M_p_vBankTable(9, ucBank);
+64	src/ai_engine/divers.c	warning: implicit conversion loses integer precision: 'long' to 'ubiS32' (aka 'int')	GAM_g_lProtectionValue = ftell(GAM_g_p_stProtectionFile);
+64	src/ai_engine/events.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *')	lChannelObject = hObject != NULL ? (ubiS32)hObject : -1;
+64	src/ai_engine/game.c	warning: cast to 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *') from smaller integer type 'ubiS32' (aka 'int')	for (hSO = (HIE_tdstSuperObject *)lObject; hSO != NULL; hSO = hSO->hFather)
+64	src/ai_engine/game.c	warning: cast to 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *') from smaller integer type 'ubiS32' (aka 'int')	if (((HIE_tdstSuperObject *)lObject)->ulTypeOfLinkedObject != 2)
+64	src/ai_engine/game.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'void *'	for (; i < (ubiU32)GAM_g_p_stCurrent3dData->a2_stDeformation[0]; i++) {
+64	src/ai_engine/game.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'void *'	for (i = 0; i < (ubiU32)GAM_g_p_stCurrent3dData->a2_stDeformation[0]; i++) {
+64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'char *'	!((ubiU32)p_ucFill > (ubiU32)p_stBlock->p_cEndBlock);
+64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'char *'	(ubiU32)p_ucFill <= (ubiU32)p_stBlock->p_cMaxMem + 4 &&
+64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'char *'	if (!((ubiU32)p_cLast < (ubiU32)p_stBlock->p_cMaxMem))
+64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'char *'	if ((ubiU32)p_stZone < (ubiU32)p_stBlock->p_cBeginBlock || (ubiU32)p_stZone > (ubiU32)p_stBlock->p_cEndBlock)
+64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'tdstFreeZone *' (aka 'struct tdstFreeZone *')	for (p_stSearch = p_stFirst; p_stSearch != NULL && (ubiU32)p_stSearch < (ubiU32)p_stHeader && bFound == 0;) {
+64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'tdstFreeZone *' (aka 'struct tdstFreeZone *')	if ((ubiU32)p_stZone < (ubiU32)p_stBlock->p_cBeginBlock || (ubiU32)p_stZone > (ubiU32)p_stBlock->p_cEndBlock)
+64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'tdstFreeZone *' (aka 'struct tdstFreeZone *')	while (p_stNext != NULL && (ubiU32)p_stNext < (ubiU32)p_vPointer) {
+64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'ubiU32 *' (aka 'unsigned int *')	if ((ubiU32)p_ulZone != ulAligned)
+64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'ubiU32 *' (aka 'unsigned int *')	ulAligned = (ubiU32)p_ulZone;
+64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'ubiU8 *' (aka 'unsigned char *')	!((ubiU32)p_ucFill > (ubiU32)p_stBlock->p_cEndBlock);
+64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'ubiU8 *' (aka 'unsigned char *')	(ubiU32)p_ucFill <= (ubiU32)p_stBlock->p_cMaxMem + 4 &&
+64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'ubiU8 *' (aka 'unsigned char *')	if ((ubiU32)p_ucByte < (ubiU32)p_ucEnd)
+64	src/ai_engine/memory.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'void *'	while (p_stNext != NULL && (ubiU32)p_stNext < (ubiU32)p_vPointer) {
+64	src/ai_engine/objects.c	error: static assertion failed due to requirement 'sizeof(struct tdstEngineObjectBlockFunctions) == 24': tdstEngineObjectBlockFunctions	_Static_assert(sizeof(tdstEngineObjectBlockFunctions) == 24, "tdstEngineObjectBlockFunctions");
+64	src/ai_engine/objects.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *')	SND_fn_vKillObjectSound2((ubiS32)fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame),
+64	src/ai_engine/soundobj.c	warning: cast to 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *') from smaller integer type 'ubiS32' (aka 'int')	HIE_tdstSuperObject *hSO = fn_hGetPersoAbove((HIE_tdstSuperObject *)lObject);
+64	src/ai_engine/soundobj.c	warning: cast to 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *') from smaller integer type 'ubiS32' (aka 'int')	for (hSO = (HIE_tdstSuperObject *)lObject; hSO != NULL; hSO = hSO->hFather) {
+64	src/ai_engine/soundobj.c	warning: cast to 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *') from smaller integer type 'ubiS32' (aka 'int')	hSO = (HIE_tdstSuperObject *)lObject;
+64	src/ai_engine/soundobj.c	warning: cast to 'ubiS32 *' (aka 'int *') from smaller integer type 'ubiS32' (aka 'int')	ubiS32 *p_lLink = (ubiS32 *)lLink;
+64	src/ai_engine/soundobj.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'void *'	lMaterial = (ubiS32)GMT_fn_hGetSoundMaterial(p_stObstacle->hCollidedMaterial);
+64	src/ai_engine/think.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *')	SND_fn_vKillObjectSound2((ubiS32)hSO, SND_g_lObjectTypeVoice);
 64	src/ai_fn1/conditions.c	warning: cast to 'WP_tdstWayPoint *' (aka 'struct WP_tdstWayPoint *') from smaller integer type 'ubiS32' (aka 'int')	p_stWayPoint = (WP_tdstWayPoint *)stParam.uParam.lValue;
 64	src/ai_fn1/conditions.c	warning: cast to 'tdstEngineObject *' (aka 'struct tdstEngineObject *') from smaller integer type 'ubiS32' (aka 'int')	hFather = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame);
 64	src/ai_fn1/conditions.c	warning: cast to 'tdstEngineObject *' (aka 'struct tdstEngineObject *') from smaller integer type 'ubiS32' (aka 'int')	hPerso = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame);
@@ -110,75 +117,73 @@
 64	src/ai_fn1/sons.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *')	lObject = (ubiS32)hPerso;
 64	src/ai_fn1/sons.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *')	ubiS32 lObject = a_stChannels != NULL ? (ubiS32)a_stChannels[uwChannel].hSuperObject : 0;
 64	src/ai_fn2/ai_fn2.h	error: static assertion failed due to requirement 'sizeof(struct AI_tdstBatchEntry_) == 36': AI_tdstBatchEntry_	_Static_assert(sizeof(AI_tdstBatchEntry_) == 36, "AI_tdstBatchEntry_");
-64	src/ai_fn2/collisions.c	warning: cast to 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *') from smaller integer type 'ubiU32' (aka 'unsigned int')	ubiS32 IPT_fn_wGetVAxisForPadNumber(ubiU8 ucPad);
-64	src/ai_fn2/collisions.c	warning: cast to 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *') from smaller integer type 'ubiU32' (aka 'unsigned int')	void GLI_vReleasePicture(void);
-64	src/ai_fn2/collisions.c	warning: cast to 'void *' from smaller integer type 'ubiU32' (aka 'unsigned int')	void *fn_h_GetCurrentDNMIdCard(HIE_tdstSuperObject *hSO);
-64	src/ai_fn2/faux_persos.c	warning: cast to 'GLI_tdstMaterial *' (aka 'struct GLI_tdstMaterial_ *') from smaller integer type 'ubiS32' (aka 'int')	void DNM_fn_vChangeIdCard(void *p_stDynamics, void *p_stIdCard);
-64	src/ai_fn2/graphes.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'WP_tdstWayPoint *' (aka 'struct WP_tdstWayPoint *')	tdstNodeInterpret *fn_p_stSwapNextParameter2(tdstNodeInterpret *p_stNode);
-64	src/ai_fn2/operateurs.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'void *'	#include "../gam/gam_engine_struct.h"
-64	src/ai_fn2/proc_affichage.c	warning: cast to 'GLI_tdstMaterial *' (aka 'struct GLI_tdstMaterial_ *') from smaller integer type 'ubiS32' (aka 'int')	void fn_vR3SetEndOfGame(ubiU32 ulValue);
-64	src/ai_fn2/proc_affichage.c	warning: cast to 'GLI_tdstMaterial *' (aka 'struct GLI_tdstMaterial_ *') from smaller integer type 'ubiS32' (aka 'int')	void fn_vSetDistanceActMax(MTH_tdxReal xDist);
-64	src/ai_fn2/proc_comport.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	extern HIE_tdstSuperObject *AI_g_hLastSpoFlagPerso;
-64	src/ai_fn2/proc_comport.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	extern ubiS32 AI_g_lMiscNo95;
-64	src/ai_fn2/proc_comport.c	warning: cast to 'tdstComport *' (aka 'struct tdstComport *') from smaller integer type 'ubiS32' (aka 'int')	/* Points de magie et d'air (0x16fca0) */
-64	src/ai_fn2/proc_comport.c	warning: cast to 'tdstComport *' (aka 'struct tdstComport *') from smaller integer type 'ubiS32' (aka 'int')	extern tdstCheapCharacterList HIE_g_a_stCheapCharacterLists[];
-64	src/ai_fn2/proc_comport.c	warning: cast to 'tdstComport *' (aka 'struct tdstComport *') from smaller integer type 'ubiS32' (aka 'int')	ubiU8 ucChannel;                  /* +0x08 255 : aucun */
-64	src/ai_fn2/proc_comport.c	warning: cast to 'tdstComport *' (aka 'struct tdstComport *') from smaller integer type 'ubiS32' (aka 'int')	ubiU8 ucType;                             /* +0x20 */
-64	src/ai_fn2/proc_comport.c	warning: cast to 'tdstComport *' (aka 'struct tdstComport *') from smaller integer type 'ubiS32' (aka 'int')	void *p_fnSet;                            /* +0x08 */
-64	src/ai_fn2/proc_comport.c	warning: cast to 'tdstComport *' (aka 'struct tdstComport *') from smaller integer type 'ubiS32' (aka 'int')	} AI_tdstCollideObject_;
-64	src/ai_fn2/proc_comport.c	warning: cast to 'tdstList *' (aka 'struct tdstList *') from smaller integer type 'ubiS32' (aka 'int')	void MEC_vInitTranslation(void *p_stDynamics, HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stPos);
-64	src/ai_fn2/proc_comport.c	warning: cast to 'tdstList *' (aka 'struct tdstList *') from smaller integer type 'ubiS32' (aka 'int')	void WP_fnv_WayPoint_SetVertex(WP_tdstWayPoint *hWayPoint, MTH3D_tdstVector *p_stVertex);
-64	src/ai_fn2/proc_comport.c	warning: cast to 'tdstList *' (aka 'struct tdstList *') from smaller integer type 'ubiS32' (aka 'int')	void fn_vMSLightSetRLIParameter(void *p_stMSLight, ubiS32 lMode, ubiS32 lA, ubiS32 lB, ubiS32 lC);
-64	src/ai_fn2/proc_comport.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	void DEMO_fn_vSetMapToLoadWhenDemoFinished(char *szMap);
-64	src/ai_fn2/proc_comport.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	void IPT_fn_vDesactiveJoystickAndPadControl(void);
-64	src/ai_fn2/proc_divers2.c	warning: implicit conversion loses integer precision: 'long' to 'ubiS32' (aka 'int')	void DEMO_fn_vSetMapToLoadWhenDemoFinished(char *szMap);
-64	src/ai_fn2/proc_divers2.c	warning: implicit conversion loses integer precision: 'long' to 'ubiS32' (aka 'int')	void fn_vRemoveObjectInSectorList(HIE_tdstSuperObject *hSO);
-64	src/ai_fn2/proc_interface.c	warning: cast to 'char *' from smaller integer type 'ubiS32' (aka 'int')	void fn_RemoveTextureFromMaterial(GLI_tdstMaterial *p_stMat);
-64	src/ai_fn2/proc_interface.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	ubiU32 WP_fnb_WayPoint_IsDynamic(WP_tdstWayPoint *hWayPoint);
-64	src/ai_fn2/proc_interface.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	void GAM_MultiVP_fn_vSetNumberOfPlayers(ubiU8 ucPlayers, ubiU8 ucColumns);
-64	src/ai_fn2/proc_interface.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	void GLI_fn_vSetSinusPreMultiplier(MTH_tdxReal xA, MTH_tdxReal xB, MTH_tdxReal xC);
-64	src/ai_fn2/proc_interface.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	void fn_v_TranslateSOL(tdstSuperObjectLinks *p_stSOL, MTH3D_tdstVector *p_stMove);
-64	src/ai_fn2/proc_listes.c	warning: cast to 'tdstList *' (aka 'struct tdstList *') from smaller integer type 'ubiS32' (aka 'int')	extern AI_tdstDsgVarTypeEntry_ AI_g_a_stDsgVarTypeTable[];
-64	src/ai_fn2/proc_listes.c	warning: cast to 'tdstList *' (aka 'struct tdstList *') from smaller integer type 'ubiS32' (aka 'int')	ubiU32 GAM_MultiVP_fn_ucGetNumberOfColumns(void);
-64	src/ai_fn2/proc_listes.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	extern tdstNodeInterpret *AI_g_a_p_stLoopStart[];
-64	src/ai_fn2/proc_listes.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	extern ubiU8 GLI_g_ucSinusEffectState;
-64	src/ai_fn2/proc_listes.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	ubiS32 fn_GetDsgVarType(ubiS32 eDsgVarTypeId);
-64	src/ai_fn2/proc_listes.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	void *fn_h3dDataGetFamily(tdst3dData *p_st3dData);
-64	src/ai_fn2/proc_listes.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	void InitCheapCharacterList(ubiU32 ulList, ubiU32 ulMaxInstances, HIE_tdstSuperObject *hCharacter);
-64	src/ai_fn2/proc_listes.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	void fn_vSetUltraOperatorPerso(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hPerso);
-64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	R3_CHECK_OFFSET(AI_tdstBatchEntry_, ucType, 0x20);
-64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	_Static_assert(sizeof(AI_tdstBatchEntry_) == 36, "AI_tdstBatchEntry_");
-64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	typedef struct AI_tdstFieldTableEntry_ {
-64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	ubiU8 aPad21[3];
-64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	void GLI_vSetMaterialAsChromed(GLI_tdstMaterial *p_stMat, ubiS32 lChromed);
-64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	void IPT_fn_vSetAnalogForceForPadNumber(ubiU8 ucPad, MTH_tdxReal xForce);
-64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	void TFMT_vSetDefaultValuesCharacter(MTH_tdxReal xA, MTH_tdxReal xB, MTH_tdxReal xC);
-64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	void fn_vAffectTypeZdeWithTypeZdeInList(tdstList *p_stList, HIE_tdstSuperObject *hSO, ubiU16 uwA, ubiU16 uwB);
-64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	void fn_vSetCapabilities(tdstEngineObject *p_stObject, ubiU32 ulCapabilities);
-64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	void fn_vSortListByFamily(tdstList *p_stList, void *hFamily);
-64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	void fn_vSubCapabilities(tdstEngineObject *p_stObject, ubiU32 ulCapabilities);
-64	src/ai_fn2/proc_mecanique.c	warning: cast to 'tdstList *' (aka 'struct tdstList *') from smaller integer type 'ubiS32' (aka 'int')	ubiS32 fn_b_ObjectAlreadyTreatedWithSPO(ubiS32 lNb, void **a_pvTreated, void *p_vObject);
-64	src/ai_fn2/proc_mecanique.c	warning: cast to 'tdstList *' (aka 'struct tdstList *') from smaller integer type 'ubiS32' (aka 'int')	void fn_vR3SetNbBonusOpen(ubiU32 ulNb);
-64	src/ai_fn2/proc_monde.c	warning: cast to 'GLI_tdstMaterial *' (aka 'struct GLI_tdstMaterial_ *') from smaller integer type 'ubiS32' (aka 'int')	return *(tdst3dData *volatile *)&M_hEngineObject(hPerso)->h_3dData;
-64	src/ai_fn2/proc_monde.c	warning: cast to 'WP_tdstTypeOfWP **' (aka 'struct WP_tdstTypeOfWP **') from smaller integer type 'ubiS32' (aka 'int')	ubiS32 fn_b_ObjectAlreadyTreatedWithSPO(ubiS32 lNb, void **a_pvTreated, void *p_vObject);
-64	src/ai_fn2/proc_monde.c	warning: cast to 'WP_tdstWayPoint *' (aka 'struct WP_tdstWayPoint *') from smaller integer type 'ubiS32' (aka 'int')	HIE_tdstSuperObject *fn_p_stGetPersoInList(tdstList *p_stList, ubiU8 ucIndex);
-64	src/ai_fn2/proc_monde.c	warning: cast to 'WP_tdstWayPoint *' (aka 'struct WP_tdstWayPoint *') from smaller integer type 'ubiS32' (aka 'int')	void IPT_fn_vSetSectorForPadNumber(ubiU8 ucPad, ubiS32 lSector);
-64	src/ai_fn2/proc_monde.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	
-64	src/ai_fn2/proc_perso.c	warning: cast to 'tdstState *' (aka 'struct tdstState *') from smaller integer type 'ubiS32' (aka 'int')	
-64	src/ai_fn2/proc_perso.c	warning: cast to 'tdstState *' (aka 'struct tdstState *') from smaller integer type 'ubiS32' (aka 'int')	struct {
-64	src/ai_fn2/proc_perso.c	warning: cast to 'void *' from smaller integer type 'ubiU32' (aka 'unsigned int')	#define AI_C_ucBatchOrientation 1
-64	src/ai_fn2/proc_spo.c	warning: cast to 'tdstSuperObjectLinks *' (aka 'struct tdstSuperObjectLinks *') from smaller integer type 'ubiS32' (aka 'int')	ubiU32 bCheat677;                         /* +0x08 */
-64	src/ai_fn2/proc_spo.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, void *p_vData,
-64	src/ai_fn2/proc_spo.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	void GLI_fn_SinusEffect_vSetFreqMesh(ubiS32 lA, ubiS32 lB, ubiS32 lC);
-64	src/ai_fn2/proc_spo.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	void GLI_vTakePicture(void);
-64	src/ai_interp/cam_shooter.c	warning: cast to 'tdstComport *' (aka 'struct tdstComport *') from smaller integer type 'ubiS32' (aka 'int')	
-64	src/ai_interp/cam_shooter.c	warning: cast to 'tdstEngineObject *' (aka 'struct tdstEngineObject *') from smaller integer type 'ubiS32' (aka 'int')	
-64	src/ai_interp/dsgvar.c	warning: cast to 'char *' from smaller integer type 'ubiS32' (aka 'int')	typedef struct GEO_tdstElementSpheres {
-64	src/ai_interp/dsgvar.c	warning: cast to 'tdstEngineObject *' (aka 'struct tdstEngineObject *') from smaller integer type 'ubiS32' (aka 'int')	
-64	src/ai_interp/dsgvar.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'void *'	
-64	src/ai_interp/interp.c	warning: cast to 'tdstMacro *' (aka 'struct tdstMacro *') from smaller integer type 'ubiS32' (aka 'int')	
-64	src/ai_interp/link.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	ubiU8 fn_ucGetFunctionUltraOperator(ubiS32 eFuncId);
-64	src/ai_interp/refs.c	warning: cast to 'MTH3D_tdstVector *' (aka 'struct MTH3D_tdstVector *') from smaller integer type 'ubiS32' (aka 'int')	
+64	src/ai_fn2/collisions.c	warning: cast to 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *') from smaller integer type 'ubiU32' (aka 'unsigned int')	hTouched = (HIE_tdstSuperObject *)AI_g_ulCollideRayResultB;
+64	src/ai_fn2/collisions.c	warning: cast to 'void *' from smaller integer type 'ubiU32' (aka 'unsigned int')	ulMaterialId = (ubiU16)GMT_fn_hGetCollideMaterialIdentifier((void *)ulMaterial);
+64	src/ai_fn2/faux_persos.c	warning: cast to 'GLI_tdstMaterial *' (aka 'struct GLI_tdstMaterial_ *') from smaller integer type 'ubiS32' (aka 'int')	hMaterial = (GLI_tdstMaterial *)stParam.uParam.lValue;
+64	src/ai_fn2/graphes.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'WP_tdstWayPoint *' (aka 'struct WP_tdstWayPoint *')	lValue = (ubiS32)MSWay_fn_hGetWayPointOfPath(p_stMSWay, p_stParam->uParam.lValue);
+64	src/ai_fn2/operateurs.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'void *'	p_stParam->uParam.lValue = (ubiS32)hActor->hLinkedObject;
+64	src/ai_fn2/proc_affichage.c	warning: cast to 'GLI_tdstMaterial *' (aka 'struct GLI_tdstMaterial_ *') from smaller integer type 'ubiS32' (aka 'int')	AI_g_hCurrentSkinMaterial = (GLI_tdstMaterial *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_affichage.c	warning: cast to 'GLI_tdstMaterial *' (aka 'struct GLI_tdstMaterial_ *') from smaller integer type 'ubiS32' (aka 'int')	hMaterial = (GLI_tdstMaterial *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_comport.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	IPT_fn_vActivateEntryElement((IPT_tdstEntryElement_ *)stParam.uParam.lValue);
+64	src/ai_fn2/proc_comport.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	IPT_fn_vDesactivateEntryElement((IPT_tdstEntryElement_ *)stParam.uParam.lValue);
+64	src/ai_fn2/proc_comport.c	warning: cast to 'tdstComport *' (aka 'struct tdstComport *') from smaller integer type 'ubiS32' (aka 'int')	fn_vInternalChangeComportProcedure(p_stMind->p_stIntelligence, (tdstComport *)stParam.uParam.lValue,
+64	src/ai_fn2/proc_comport.c	warning: cast to 'tdstComport *' (aka 'struct tdstComport *') from smaller integer type 'ubiS32' (aka 'int')	fn_vInternalChangeComportProcedure(p_stMind->p_stReflex, (tdstComport *)stParam.uParam.lValue,
+64	src/ai_fn2/proc_comport.c	warning: cast to 'tdstComport *' (aka 'struct tdstComport *') from smaller integer type 'ubiS32' (aka 'int')	fn_vInternalChangeComportProcedure(p_stMind->p_stReflex, (tdstComport *)stParam.uParam.lValue, bKeepGoing);
+64	src/ai_fn2/proc_comport.c	warning: cast to 'tdstComport *' (aka 'struct tdstComport *') from smaller integer type 'ubiS32' (aka 'int')	p_stIntellComport = (tdstComport *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_comport.c	warning: cast to 'tdstComport *' (aka 'struct tdstComport *') from smaller integer type 'ubiS32' (aka 'int')	p_stReflexComport = (tdstComport *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_comport.c	warning: cast to 'tdstList *' (aka 'struct tdstList *') from smaller integer type 'ubiS32' (aka 'int')	p_stA = (tdstList *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_comport.c	warning: cast to 'tdstList *' (aka 'struct tdstList *') from smaller integer type 'ubiS32' (aka 'int')	p_stB = (tdstList *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_comport.c	warning: cast to 'tdstList *' (aka 'struct tdstList *') from smaller integer type 'ubiS32' (aka 'int')	p_stC = (tdstList *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_comport.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	M_hEngineObject(hSO)->h_3dData->h_CurrentObjectsTable = (void *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_comport.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	p_stTable = (void *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_divers2.c	warning: implicit conversion loses integer precision: 'long' to 'ubiS32' (aka 'int')	lMap = atol(p_cMarker + 1);
+64	src/ai_fn2/proc_interface.c	warning: cast to 'char *' from smaller integer type 'ubiS32' (aka 'int')	szName = (char *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_interface.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	AGO3_ReInit(lA, lB, &stA, &stB, (void *)lC, AI_fn_xGetRealParam(&stParam));
+64	src/ai_fn2/proc_interface.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	AGO_vAddParticle(lA, &stA, &stB, (void *)lB, xA);
+64	src/ai_fn2/proc_interface.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	AGO_vSetGauge(lA, lB, &stA.xX, &stB.xX, xA, xB, (void *)lC, (void *)stParam.uParam.lValue);
+64	src/ai_fn2/proc_interface.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	AGO_vSetIcon(lA, lB, &stA.xX, &stB.xX, xA, (void *)stParam.uParam.lValue);
+64	src/ai_fn2/proc_listes.c	warning: cast to 'tdstList *' (aka 'struct tdstList *') from smaller integer type 'ubiS32' (aka 'int')	p_stList = (tdstList *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_listes.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	fn_vFillListWithAllPersoOfAFamilly(p_stList, *p_hDynamicWorld, (void *)stParam2.uParam.lValue);
+64	src/ai_fn2/proc_listes.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	fn_vFillListWithAllPersoOfAModel(p_stList, *p_hDynamicWorld, (void *)stParam2.uParam.lValue);
+64	src/ai_fn2/proc_listes.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	fn_vSortListByFamily(p_stList, (void *)stParam.uParam.lValue);
+64	src/ai_fn2/proc_listes.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	fn_vSortListByModel(p_stList, (void *)stParam.uParam.lValue);
+64	src/ai_fn2/proc_listes.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	p_vValue = (void *)stParam2.uParam.lValue;
+64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	(IPT_tdstEntryElement_ *)stParam.uParam.lValue);
+64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	IPT_fn_vSetJoystickAxesForPadNumber(ucPad, p_stAxisX, (IPT_tdstEntryElement_ *)stParam.uParam.lValue);
+64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	IPT_fn_vSetKeyAndPadButtonForPadNumber(ucPad, ucButton, p_stKey, (IPT_tdstEntryElement_ *)stParam.uParam.lValue);
+64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	a_pstEntries[0] = (IPT_tdstEntryElement_ *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	a_pstEntries[1] = (IPT_tdstEntryElement_ *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	a_pstEntries[2] = (IPT_tdstEntryElement_ *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	a_pstKeys[i] = (IPT_tdstEntryElement_ *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	p_stAxisX = (IPT_tdstEntryElement_ *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	p_stEntry = (IPT_tdstEntryElement_ *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_manette.c	warning: cast to 'IPT_tdstEntryElement_ *' (aka 'struct IPT_tdstEntryElement_ *') from smaller integer type 'ubiS32' (aka 'int')	p_stKey = (IPT_tdstEntryElement_ *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_mecanique.c	warning: cast to 'tdstList *' (aka 'struct tdstList *') from smaller integer type 'ubiS32' (aka 'int')	p_stList = (tdstList *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_monde.c	warning: cast to 'GLI_tdstMaterial *' (aka 'struct GLI_tdstMaterial_ *') from smaller integer type 'ubiS32' (aka 'int')	hMaterial = (GLI_tdstMaterial *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_monde.c	warning: cast to 'WP_tdstTypeOfWP **' (aka 'struct WP_tdstTypeOfWP **') from smaller integer type 'ubiS32' (aka 'int')	p_hList = (WP_tdstTypeOfWP **)stParam.uParam.lValue;
+64	src/ai_fn2/proc_monde.c	warning: cast to 'WP_tdstWayPoint *' (aka 'struct WP_tdstWayPoint *') from smaller integer type 'ubiS32' (aka 'int')	WP_fnv_WayPoint_SetRadius((WP_tdstWayPoint *)stWayPointParam.uParam.lValue, stParam.uParam.xValue);
+64	src/ai_fn2/proc_monde.c	warning: cast to 'WP_tdstWayPoint *' (aka 'struct WP_tdstWayPoint *') from smaller integer type 'ubiS32' (aka 'int')	hWayPoint = (WP_tdstWayPoint *)stWayPointParam.uParam.lValue;
+64	src/ai_fn2/proc_monde.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	WPG_fn_vReinitGraph((void *)stParam.uParam.lValue);
+64	src/ai_fn2/proc_monde.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	hLight = (void *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_perso.c	warning: cast to 'tdstState *' (aka 'struct tdstState *') from smaller integer type 'ubiS32' (aka 'int')	p_stState = (tdstState *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_perso.c	warning: cast to 'void *' from smaller integer type 'ubiU32' (aka 'unsigned int')	if ((void *)p_stDynamics[1] != p_stIdCard)   /* +0x04 : carte d'identité courante */
+64	src/ai_fn2/proc_spo.c	warning: cast to 'tdstSuperObjectLinks *' (aka 'struct tdstSuperObjectLinks *') from smaller integer type 'ubiS32' (aka 'int')	p_stSOL = (tdstSuperObjectLinks *)stParam.uParam.lValue;
+64	src/ai_fn2/proc_spo.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	p_vObject = (void *)p_stParam->uParam.lValue;
+64	src/ai_interp/cam_shooter.c	warning: cast to 'tdstComport *' (aka 'struct tdstComport *') from smaller integer type 'ubiS32' (aka 'int')	p_stShooter->hComport1fc = (tdstComport *)stParam.uParam.lValue;
+64	src/ai_interp/cam_shooter.c	warning: cast to 'tdstComport *' (aka 'struct tdstComport *') from smaller integer type 'ubiS32' (aka 'int')	p_stShooter->hComport200 = (tdstComport *)stParam.uParam.lValue;
+64	src/ai_interp/cam_shooter.c	warning: cast to 'tdstComport *' (aka 'struct tdstComport *') from smaller integer type 'ubiS32' (aka 'int')	p_stShooter->hComport204 = (tdstComport *)stParam.uParam.lValue;
+64	src/ai_interp/cam_shooter.c	warning: cast to 'tdstComport *' (aka 'struct tdstComport *') from smaller integer type 'ubiS32' (aka 'int')	p_stShooter->hComport20c = (tdstComport *)stParam.uParam.lValue;
+64	src/ai_interp/cam_shooter.c	warning: cast to 'tdstComport *' (aka 'struct tdstComport *') from smaller integer type 'ubiS32' (aka 'int')	p_stShooter->hComport210 = (tdstComport *)stParam.uParam.lValue;
+64	src/ai_interp/cam_shooter.c	warning: cast to 'tdstComport *' (aka 'struct tdstComport *') from smaller integer type 'ubiS32' (aka 'int')	p_stShooter->hComport218 = (tdstComport *)stParam.uParam.lValue;
+64	src/ai_interp/cam_shooter.c	warning: cast to 'tdstEngineObject *' (aka 'struct tdstEngineObject *') from smaller integer type 'ubiS32' (aka 'int')	((tdstEngineObject *)p_stParam->uParam.lValue)->h_StandardGame);
+64	src/ai_interp/dsgvar.c	warning: cast to 'char *' from smaller integer type 'ubiS32' (aka 'int')	return (char *)p_stParam->uParam.lValue;
+64	src/ai_interp/dsgvar.c	warning: cast to 'tdstEngineObject *' (aka 'struct tdstEngineObject *') from smaller integer type 'ubiS32' (aka 'int')	tdstEngineObject *p_stEngineObject = (tdstEngineObject *)p_stParam->uParam.lValue;
+64	src/ai_interp/dsgvar.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'void *'	p_stParam->uParam.lValue = (ubiS32)hGameMaterial;
+64	src/ai_interp/interp.c	warning: cast to 'tdstMacro *' (aka 'struct tdstMacro *') from smaller integer type 'ubiS32' (aka 'int')	return fn_p_stEvalSubRoutine(hSO, p_stNode, p_stParam, (tdstMacro *)p_stNode->lParam);
+64	src/ai_interp/link.c	warning: cast to 'void *' from smaller integer type 'ubiS32' (aka 'int')	AGO_vAddParticle(LNK_C_ulParticleType, p_stPos, p_stPos, (void *)LNK_g_a_lInitParams[p_stActor->ucFlag1d],
+64	src/ai_interp/refs.c	warning: cast to 'MTH3D_tdstVector *' (aka 'struct MTH3D_tdstVector *') from smaller integer type 'ubiS32' (aka 'int')	R3_CopyWord(&p_stParam->uParam.stVector.xX, &((MTH3D_tdstVector *)p_stNode->lParam)->xX);
+64	src/ai_interp/refs.c	warning: cast to 'MTH3D_tdstVector *' (aka 'struct MTH3D_tdstVector *') from smaller integer type 'ubiS32' (aka 'int')	R3_CopyWord(&p_stParam->uParam.stVector.xY, &((MTH3D_tdstVector *)p_stNode->lParam)->xY);
+64	src/ai_interp/refs.c	warning: cast to 'MTH3D_tdstVector *' (aka 'struct MTH3D_tdstVector *') from smaller integer type 'ubiS32' (aka 'int')	R3_CopyWord(&p_stParam->uParam.stVector.xZ, &((MTH3D_tdstVector *)p_stNode->lParam)->xZ);
 64	src/cam/cam.c	warning: cast to 'tdstEngineObject *' (aka 'struct tdstEngineObject *') from smaller integer type 'ubiS32' (aka 'int')	hNewCamera = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame);
 64	src/cam/cam.c	warning: cast to 'tdstEngineObject *' (aka 'struct tdstEngineObject *') from smaller integer type 'ubiS32' (aka 'int')	hTargeted = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame);
 64	src/cam/cam.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'tdstEngineObject *' (aka 'struct tdstEngineObject *')	p_stParam->uParam.lValue = (ubiS32)CAM_fn_p_stGetActorObject(p_stInternal->hSuperObjectTargeted);
@@ -187,25 +192,30 @@
 64	src/cine/cine.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *')	lValue = SND_fn_s32SendRequestSound((ubiS32)hActor, -1, SND_g_lObjectTypeSound, a_lEvent[1], 0, NULL);
 64	src/cine/cine.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *')	lValue = SND_fn_s32SendRequestSound((ubiS32)hActor, -1, SND_g_lObjectTypeVoice, a_lEvent[0], 0, NULL);
 64	src/cine/cine.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *')	return CINE_fn_lSendSounds(hActor, p_stActor->a_bBeginSound, p_stActor->a_lBeginSoundEvent, (ubiS32)hActor);
-64	src/fil/fil.c	warning: implicit conversion loses integer precision: 'R3_size_t' (aka 'unsigned long') to 'ubiU32' (aka 'unsigned int')	
+64	src/fil/fil.c	warning: implicit conversion loses integer precision: 'R3_size_t' (aka 'unsigned long') to 'ubiU32' (aka 'unsigned int')	char *szCopy = HMU_fn_p_vMalloc(strlen(szString) + 1, FIL_C_ucMemoryChannel);
+64	src/fil/fil.c	warning: implicit conversion loses integer precision: 'R3_size_t' (aka 'unsigned long') to 'ubiU32' (aka 'unsigned int')	p_stElement->p_szFileName = HMU_fn_p_vMalloc(strlen(p_stFound->szName) + 1, FIL_C_ucMemoryChannel);
+64	src/fil/fil.c	warning: implicit conversion loses integer precision: 'R3_size_t' (aka 'unsigned long') to 'ubiU32' (aka 'unsigned int')	p_stElement->p_szFileName = HMU_fn_p_vMalloc(strlen(szPath) + (ulLength + 2), FIL_C_ucMemoryChannel);
+64	src/fil/fil.c	warning: implicit conversion loses integer precision: 'R3_size_t' (aka 'unsigned long') to 'ubiU32' (aka 'unsigned int')	ulLength = strlen(p_stFound->szName);
+64	src/fil/fil.c	warning: implicit conversion loses integer precision: 'R3_size_t' (aka 'unsigned long') to 'ubiU32' (aka 'unsigned int')	ulRead = fread(p_stFile->p_vCache, 1, p_stFile->ulCacheSize, (R3_FILE *)p_stFile->p_vHandle);
+64	src/fil/fil.c	warning: implicit conversion loses integer precision: 'R3_size_t' (aka 'unsigned long') to 'ubiU32' (aka 'unsigned int')	ulRead = fread(p_stFile->p_vCache, 1, p_stFile->ulUnknown18 - p_stFile->ulUnknown14,
 64	src/fil/fil.h	error: static assertion failed due to requirement 'sizeof(struct FIL_tdstConcatFileEntry_) == 24': FIL_tdstConcatFileEntry_	_Static_assert(sizeof(FIL_tdstConcatFileEntry_) == 24, "FIL_tdstConcatFileEntry_");
 64	src/fil/fil.h	error: static assertion failed due to requirement 'sizeof(struct jpeg_compress_struct) == 356': jpeg_compress_struct	_Static_assert(sizeof(jpeg_compress_struct) == 356, "jpeg_compress_struct");
 64	src/gam/gam_dynhie.c	error: static assertion failed due to requirement 'sizeof(struct HIE_tdstSuperObject) == 128': HIE_tdstSuperObject	_Static_assert(sizeof(HIE_tdstSuperObject) == 0x80, "HIE_tdstSuperObject");
 64	src/gam/gam_dynhie.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'HIE_tdstSuperObject **' (aka 'struct HIE_tdstSuperObject **')	ulEntry = (ubiU32)GAM_g_stAlways.d_hAlwaysGenerator;
-64	src/geo/geo.c	error: static assertion failed due to requirement 'sizeof(struct GEO_tdstIndexedSpriteForBV) == 44': GEO_tdstIndexedSpriteForBV	
+64	src/geo/geo.c	error: static assertion failed due to requirement 'sizeof(struct GEO_tdstIndexedSpriteForBV) == 44': GEO_tdstIndexedSpriteForBV	_Static_assert(sizeof(GEO_tdstIndexedSpriteForBV) == 44, "GEO_tdstIndexedSpriteForBV");
 64	src/geo/geo.h	error: static assertion failed due to requirement 'sizeof(struct GEO_tdstElementIndexedTriangles) == 80': GEO_tdstElementIndexedTriangles	_Static_assert(sizeof(GEO_tdstElementIndexedTriangles) == 0x50, "GEO_tdstElementIndexedTriangles");
 64	src/geo/geo.h	error: static assertion failed due to requirement 'sizeof(struct GEO_tdstGeometricObject) == 92': GEO_tdstGeometricObject (taille allouée par GEO_vCreateGeometricObject)	_Static_assert(sizeof(GEO_tdstGeometricObject) == 0x5c, "GEO_tdstGeometricObject (taille allouée par GEO_vCreateGeometricObject)");
-64	src/gli/gli.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'GLD_tdstSpecificAttributes *' (aka 'struct GLD_tdstSpecificAttributes *')	
+64	src/gli/gli.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'GLD_tdstSpecificAttributes *' (aka 'struct GLD_tdstSpecificAttributes *')	return (ubiS16)(ubiU32)p_stSpecific; /* valeur laissée dans r3 */
 64	src/gli/gli.h	error: static assertion failed due to requirement 'sizeof(struct GLI_tdstD3DMatrixBlock_) == 16388': GLI_tdstD3DMatrixBlock	_Static_assert(sizeof(GLI_tdstD3DMatrixBlock) == 16388, "GLI_tdstD3DMatrixBlock");
-64	src/gli/gli.h	error: static assertion failed due to requirement 'sizeof(struct GLI_tdstIndexedSpriteView) == 44': GLI_tdstIndexedSpriteView	_Static_assert(sizeof(GLI_tdstIndexedSpriteView) == 0x2c, "GLI_tdstIndexedSpriteView");
 64	src/gli/gli.h	error: static assertion failed due to requirement 'sizeof(struct GLI_tdstLightSetBlock_) == 12292': GLI_tdstLightSetBlock	_Static_assert(sizeof(GLI_tdstLightSetBlock) == 12292, "GLI_tdstLightSetBlock");
 64	src/gli/gli.h	error: static assertion failed due to requirement 'sizeof(struct GLI_tdstLightSet_) == 48': GLI_tdstLightSet	_Static_assert(sizeof(GLI_tdstLightSet) == 0x30, "GLI_tdstLightSet");
 64	src/gli/gli.h	error: static assertion failed due to requirement 'sizeof(struct GLI_tdstLight_) == 272': GLI_tdstLight : 272 octets (pas des tableaux de lumières)	_Static_assert(sizeof(GLI_tdstLight) == 0x110, "GLI_tdstLight : 272 octets (pas des tableaux de lumières)");
 64	src/gli/gli.h	error: static assertion failed due to requirement 'sizeof(struct GLI_tdstZNodeBlock_) == 176132': GLI_tdstZNodeBlock	_Static_assert(sizeof(GLI_tdstZNodeBlock) == 0x2b004, "GLI_tdstZNodeBlock");
 64	src/gli/gli.h	error: static assertion failed due to requirement 'sizeof(struct GLI_tdstZNode_) == 172': GLI_tdstZNode	_Static_assert(sizeof(GLI_tdstZNode) == 172, "GLI_tdstZNode");
-64	src/gli/gli_dx8.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'GLI_tdstTexture *' (aka 'struct GLI_tdstTexture_ *')	
+64	src/gli/gli_dx8.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'GLI_tdstTexture *' (aka 'struct GLI_tdstTexture_ *')	(ubiU32)GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->a_stMultiMaterial[0].pst_Texture)
+64	src/gli/gli_dx8.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'GLI_tdstTexture *' (aka 'struct GLI_tdstTexture_ *')	(ubiU32)GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->a_stMultiMaterial[0].pst_Texture;
 64	src/gli/gli_dx8.h	error: static assertion failed due to requirement 'sizeof(struct GLI_tdstDX8TextureStages_) == 352': GLI_tdstDX8TextureStages	_Static_assert(sizeof(GLI_tdstDX8TextureStages) == 0x160, "GLI_tdstDX8TextureStages");
-64	src/hie/hie.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'struct CINE_tdstCineActor_ *'	
+64	src/hie/hie.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'struct CINE_tdstCineActor_ *'	ubiU32 ulForced = (ubiU32)p_st3dData->h_CurrentCineActor;
 64	src/ipt/ipt.h	error: static assertion failed due to requirement 'sizeof(struct IPT_tdstKeyWordElement) == 12': IPT_tdstKeyWordElement	_Static_assert(sizeof(IPT_tdstKeyWordElement) == 12, "IPT_tdstKeyWordElement");
 64	src/isi/isi.h	error: static assertion failed due to requirement 'sizeof(struct ISI_tdstLOD) == 12': ISI_tdstLOD	_Static_assert(sizeof(ISI_tdstLOD) == 12, "ISI_tdstLOD");
 64	src/lnk/lnk.h	error: static assertion failed due to requirement 'sizeof(struct LNK_tdstLinkActor) == 5304': LNK_tdstLinkActor	_Static_assert(sizeof(LNK_tdstLinkActor) == 5304, "LNK_tdstLinkActor");
@@ -218,12 +228,11 @@
 64	src/mor/mor.h	error: static assertion failed due to requirement 'sizeof(struct MOR_stMorphStruct) == 168': MOR_stMorphStruct	_Static_assert(sizeof(MOR_stMorphStruct) == 168, "MOR_stMorphStruct");
 64	src/pld/pld.h	error: static assertion failed due to requirement 'sizeof(struct PLD_tdstAnimBank) == 260': PLD_tdstAnimBank	_Static_assert(sizeof(PLD_tdstAnimBank) == 260, "PLD_tdstAnimBank");
 64	src/pld/pld.h	error: static assertion failed due to requirement 'sizeof(struct PLD_tdstFixCharacterPosition) == 96': PLD_tdstFixCharacterPosition	_Static_assert(sizeof(PLD_tdstFixCharacterPosition) == 96, "PLD_tdstFixCharacterPosition");
-64	src/sai/sai.c	warning: cast to 'void *' from smaller integer type 'ubiU32' (aka 'unsigned int')	return (void *)p_stEntry->a_ulSavedValue[0];
-64	src/sav2/sav2.c	warning: implicit conversion loses integer precision: 'R3_size_t' (aka 'unsigned long') to 'ubiU32' (aka 'unsigned int')	
+64	src/sav2/sav2.c	warning: implicit conversion loses integer precision: 'R3_size_t' (aka 'unsigned long') to 'ubiU32' (aka 'unsigned int')	p_vOld = SAV2_fn_p_vAllocBlock(strlen(szString) + 1);
+64	src/sav2/sav2.c	warning: implicit conversion loses integer precision: 'R3_size_t' (aka 'unsigned long') to 'ubiU32' (aka 'unsigned int')	szName = (char *)SAV2_fn_p_vAllocBlock(strlen(p_szName) + 1);
 64	src/snd/snd.c	warning: cast to 'SND_tdstEventResData *' (aka 'struct SND_tdstEventResData *') from smaller integer type 'SND_tduRefEvt' (aka 'unsigned int')	SND_tdstEventResData *p_stEvent = (SND_tdstEventResData *)hEvent;
 64	src/tfmt/tfmt.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *')	return (ubiU8)(ubiU32)hSuperObject;
-64	src/tfmt/tfmt.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'void *'	p_stStatus->ulUnknown28 = (ubiU32)fn_hGetObjectsTableOfFamilyByIndex(hFamily, (ubiS16)atoi(p_cNext));
 64	src/tfmt/tfmt.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'void *'	return (ubiU8)(ubiU32)p_vResult;
-64	src/txt/txt.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'GLD_tdstViewportAttributes *' (aka 'struct GLD_tdstViewportAttributes_ *')	
-64	src/txt/txt.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from '_JFFTXT *' (aka 'struct _JFFTXT *')	
+64	src/txt/txt.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'GLD_tdstViewportAttributes *' (aka 'struct GLD_tdstViewportAttributes_ *')	return (ubiS32)p_stVpt;
+64	src/txt/txt.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from '_JFFTXT *' (aka 'struct _JFFTXT *')	return (ubiS32)TXT_g_a_stStrings;
 64	src/txt/txt.h	error: static assertion failed due to requirement 'sizeof(struct _JFFTXT) == 40': _JFFTXT	_Static_assert(sizeof(_JFFTXT) == 40, "_JFFTXT");

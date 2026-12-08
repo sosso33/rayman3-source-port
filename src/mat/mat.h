@@ -98,5 +98,13 @@ void MAT_fn_vComposeWithoutTranslation(MAT_tdstTransformation *p_stDst, MAT_tdst
 void MAT_fn_vSetZoom(MAT_tdstTransformation *p_stT, MTH_tdxReal xZoom);
 void MAT_fn_v_MatrixToQuat(MTH4D_tdstMatrix *p_stM, MTH_tdxReal *p_xX, MTH_tdxReal *p_xY, MTH_tdxReal *p_xZ,
                            MTH_tdxReal *p_xW);
+/* Vague 7 */
+void MAT_fn_vInitTransformationAndType(MAT_tdstTransformation *p_stT, ubiS32 eType, MTH3D_tdstVector *p_stI,
+                                       MTH3D_tdstVector *p_stJ, MTH3D_tdstVector *p_stK,
+                                       MTH3D_tdstVector *p_stTranslation);
+void fn_vComputeRotationMatrix(ubiS32 eProcId, MTH_tdxReal xAngle, MTH3D_tdstVector *p_stAxis,
+                               MAT_tdstTransformation *p_stT);
+struct HIE_tdstSuperObject;
+void fn_vSaveOneDynSpoMatrix(struct HIE_tdstSuperObject *hSuperObject);
 
 #endif

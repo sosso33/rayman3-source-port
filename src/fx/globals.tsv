@@ -1,3 +1,11 @@
 # Globales des effets de surface (WaterFx, FireFx, GrassFx, J_) : nom<TAB>décalage données<TAB>taille<TAB>type : rôle
 WaterFx_g_hList	0x19af28	4	FX_tdstWaterFxNode* : objets d'eau du niveau
 GrassFx_g_bLayersDone	0x18ae78	4	ubiU32 : plus de couche d'herbe à dessiner (supposé)
+FX_g_bShowLights	0x278cf0	1	ubiU8 : lumières affichées (objet de visualisation déplacé par fn_vUpdateLight ; supposé)
+FX_g_xLightAngleX	0x4518	4	float : angle X de la lumière en cours, puis sa portée pulsée (fn_vUpdateLight ; zone du TOC)
+FX_g_xLightAngleY	0x4514	4	float : angle Y de la lumière en cours, puis angle du gyrophare (zone du TOC)
+FX_g_xLightAngleZ	0x4510	4	float : angle Z de la lumière en cours (zone du TOC)
+FX_g_xLightPulseStep	0x450c	4	float : pas de pulsation de la lumière en cours (zone du TOC)
+J_g_a_xRandomTable	0x19b22c	4	float* : table de 2052 réels aléatoires de -5 à 5, créée par J_CreateParticlesOnFace
+J_g_xSpriteParam1	0x19b228	4	float : 3e réel de J_CreateParticlesOnFace (lu par J_GetParticleSpriteFromInterpolatedPoints, supposé)
+J_g_xSpriteParam2	0x19b224	4	float : 4e réel de J_CreateParticlesOnFace (idem)

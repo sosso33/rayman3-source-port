@@ -23,7 +23,7 @@ AGO_g_ulUnknown28ca8	0x28ca8	4	ubiU32 : remis à 0 par AGO_vInit (AGO_vAddPartic
 AGO_g_ulUnknown28cb0	0x28cb0	4	ubiU32 : remis à 0 par AGO_vInit (AGO_vAddParticle, AGO_vProcessPart)
 AGO_g_ulUnknown429e8	0x429e8	4	ubiU32 : remis à 0 par AGO_vInit (AGO_vAddParticleContd)
 AGO_g_ulNbFootSteps	0x20010	4	ubiU32 : nombre de traces de pas (supposé ; AGO_vCreateFootStep, éléments de 56 octets en 0x20018)
-AGO_g_ulUnknown215f8	0x215f8	4	ubiU32 : remis à 0 par AGO_vInit (AGO_vAddParticleContd, LUM_TestPosition…)
+AGO_g_p_vLightSpriteMaterial	0x215f8	4	void* : matériau des sprites des lumières (AGO_vReDisplayAllParts) ; remis à 0 par AGO_vInit (AGO_vAddParticleContd, LUM_TestPosition… ; supposé)
 AGO_g_xUnknown215fc	0x215fc	4	float : 4 après AGO_vInit
 AGO_g_ulUnknown21600	0x21600	4	ubiU32 : nombre d'éléments de 16 octets en 0x216a0 (supposé, AGO_vReDisplayAllParts) ; remis à 0
 AGO_g_ulUnknown21604	0x21604	4	ubiU32 : remis à 0 par AGO_vInit
@@ -68,3 +68,9 @@ AGO_g_xNextType1204Time	0x4408	4	float : heure (s) avant laquelle CreateType1204
 AGO_g_xNextType83Time	0x440c	4	float : heure (s) avant laquelle CreateType83AGO ne crée rien (zone du TOC)
 AGO_g_xNextType67Time	0x4410	4	float : heure (s) avant laquelle CreateType67AGO ne crée rien (zone du TOC)
 AGO_g_xNextType28Time	0x4414	4	float : heure (s) avant laquelle CreateType28AGO ne crée rien (zone du TOC)
+AGO_g_a_stFootSteps	0x20018	5600	AGO_tdstFootStep[100] : traces de pas (taille réelle 100 × 56, jusqu à 0x215f8)
+AGO_g_ulUnknown28c98	0x28c98	4	ubiU32 : remis à 0 autour de l affichage des particules (AGO_vReDisplayAllParts ; rôle inconnu)
+AGO_g_stMainCharPosition	0x28c70	12	MTH3D_tdstVector : position du premier perso principal à la trame courante (AGO_vProcessAllParts)
+AGO_g_stMainCharPrevPosition	0x28c64	12	MTH3D_tdstVector : position à la trame précédente
+AGO_g_stMainCharPosition2	0x28c58	12	MTH3D_tdstVector : copie de la position courante (rôle inconnu)
+AGO_g_bSpecialCharactersMode	0x441c	4	ubiS32 : mode « seulement les persos spéciaux » vu à la dernière trame : son changement vide les particules (zone du TOC ; supposé)

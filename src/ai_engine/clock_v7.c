@@ -1,0 +1,67 @@
+/*
+ * clock_v7.c — horloge du moteur (avance d'une trame : heure en millisecondes, compteurs cycliques, heure locale
+ * relue toutes les 60 trames).
+ */
+#include "ai_engine.h"
+#include "../platform/r3_port.h"
+#include "../ai/ai.h"
+
+#define C_lLocalTimeRefreshTrames 60          /* l'heure locale est relue toutes les 60 trames */
+#define C_lFirstCyclicCounter 1               /* a_ulClockCounters[i] compte de 0 à i (i = 1 à 14) */
+#define C_ulClockMixFactor 5
+#define C_lCheatIncDeltaTime 1                /* AI_g_a_p_fnCheatFunctions[1] : fnIncDeltaTime */
+
+typedef void (*tdfnCheatFunction)(void);
+ubiU32 fn_ulDetermineUsefulDT(void);
+
+extern ubiS32 GAM_g_lLocalTimeTrameCounter;
+extern R3_SYSTEMTIME GAM_g_stLocalTime;
+extern ubiU32 GAM_g_ulClockTickRemainder;
+extern ubiU32 GAM_g_ulClockMix;
+extern tdfnCheatFunction AI_g_a_p_fnCheatFunctions[];
+
+
+
+/* 0x1aa620 — avance l'horloge du moteur d'une trame : numéro de trame, heure en ms d'après le chronomètre (reste
+ * des tics gardé pour la trame suivante), durée utile de la trame, compteurs cycliques */
+void fn_vActualizeEngineClock(void)
+{
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
+    ubiU32 *p_ulClockMix = &GAM_g_ulClockMix;
+    _stTimerCount stCount;
+    ubiU32 ulTicks;
+    ubiU32 ulMilliSeconds;
+    ubiU32 bCheat;
+    ubiS32 lI;
+
+    GAM_g_lLocalTimeTrameCounter++;
+    if (GAM_g_lLocalTimeTrameCounter >= C_lLocalTimeRefreshTrames) {
+        GetLocalTime(&GAM_g_stLocalTime);
+        GAM_g_lLocalTimeTrameCounter = 0;
+    }
+
+    bCheat = AI_g_stCheatCodes.bCheat676;
+    p_stEngine->ulTrameNumber++;
+    if (bCheat != 0)
+        AI_g_a_p_fnCheatFunctions[C_lCheatIncDeltaTime]();
+
+    TMR_fn_wReadTimer(p_stEngine->wEngineTimer, &stCount);
+    /* les deux branches de l'original (mot fort égal ou non) calculent la même chose */
+    ulTicks = stCount.ulLowPart - p_stEngine->stLastCount.ulLowPart + GAM_g_ulClockTickRemainder;
+    ulMilliSeconds = ulTicks / p_stEngine->ulTicksPerMilliSecond;
+    p_stEngine->stLastCount.ulHighPart = stCount.ulHighPart;
+    p_stEngine->stLastCount.ulLowPart = stCount.ulLowPart;
+    p_stEngine->ulDeltaTimerCount = ulMilliSeconds;
+    p_stEngine->ulCurrentTimerCount += ulMilliSeconds;
+    GAM_g_ulClockTickRemainder = ulTicks - ulMilliSeconds * p_stEngine->ulTicksPerMilliSecond;
+
+    p_stEngine->ulUsefulDeltaTime = fn_ulDetermineUsefulDT();
+    *p_ulClockMix = (*p_ulClockMix + p_stEngine->ulCurrentTimerCount) * C_ulClockMixFactor;
+
+    for (lI = C_lFirstCyclicCounter; lI < C_lNbEngineClockCounters; lI++) {
+        if (p_stEngine->a_ulClockCounters[lI] == (ubiU32)lI)
+            p_stEngine->a_ulClockCounters[lI] = 0;
+        else
+            p_stEngine->a_ulClockCounters[lI]++;
+    }
+}

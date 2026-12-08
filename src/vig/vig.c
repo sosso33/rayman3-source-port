@@ -396,3 +396,140 @@ void VIG_fn_vOpenBigFileVignette(char *szName)
     }
     GAM_fn_vLeaveTransitionCriticalSection();
 }
+
+/* ==== Vague 7 (lot fx) ================================================================================== */
+#include "../fil/fil.h"
+
+extern VIG_tdstCallback VIG_g_stLoadCallback;
+extern char VIG_g_szVignettePath[];
+
+char *stristr(const char *szString, const char *szSearched);
+char *fn_szGetVignettesDataPath(void);
+void FIL_fn_vLoadJPGFromFileWithoutInvertPicture(char *p_szPath, char *p_szName, FIL_tdstPictureDesc_ *p_stPicture);
+ubiU8 GLI_fn_ucAllocSurfaceForBlit(void **p_p_vSurface, ubiU32 ulWidth, ubiU32 ulHeight, ubiU8 ucBitsPerPixel);
+void GLD_vBitmapConvert24bTo16bPixelFormat(ubiU16 *p_uwDst, ubiU8 *p_ucSrc, ubiS32 lWidth, ubiS32 lHeight);
+void GLD_vBitmapConvert24bTo32bPixelFormat(ubiU8 *p_ucDst, ubiU8 *p_ucSrc, ubiS32 lWidth, ubiS32 lHeight);
+void GLD_vBitmapConvert16bPixelFormat(GLD_stPixelFormat *p_stDst, GLD_stPixelFormat *p_stSrc, ubiU16 *p_uwPixels,
+                                      ubiS32 lSize);
+void GLD_vSetDefinedPixelFormat(GLD_stPixelFormat *p_stFormat, ubiS16 wIndex);
+
+#define VIG_C_ulNameSize 1024
+#define VIG_C_uwErmChannel 10
+#define VIG_C_uwErrNoPicture 4                /* aucune image trouvée sous ce nom */
+#define VIG_C_uwErrBadFormat 5                /* conversion impossible vers le format de la surface */
+#define VIG_C_wPixelFormat565 12              /* format défini des pixels 16 bits convertis (supposé) */
+
+/* Copie de lSize octets : 1, 2, 4 et 8 octets copiés directement (comme l'original), sinon BlockMoveData */
+static void VIG_fn_vCopyPixels(void *p_vDst, void *p_vSrc, ubiS32 lSize)
+{
+    switch (lSize) {
+    case 1:
+        *(ubiU8 *)p_vDst = *(ubiU8 *)p_vSrc;
+        break;
+    case 2:
+        *(ubiU16 *)p_vDst = *(ubiU16 *)p_vSrc;
+        break;
+    case 4:
+        *(ubiU32 *)p_vDst = *(ubiU32 *)p_vSrc;
+        break;
+    case 8:
+        ((ubiU32 *)p_vDst)[0] = ((ubiU32 *)p_vSrc)[0];
+        ((ubiU32 *)p_vDst)[1] = ((ubiU32 *)p_vSrc)[1];
+        break;
+    default:
+        R3_MemMove(p_vDst, p_vSrc, (ubiU32)lSize);
+        break;
+    }
+}
+
+/* Remplace l'extension du nom (à partir du dernier point) */
+static void VIG_fn_vSetExtension(char *szName, const char *szExtension)
+{
+    strcpy(strrchr(szName, '.'), szExtension);
+}
+
+/* 0x171fe0 — charge l'image de la vignette (« Random<nom,min,max> » : nom suivi d'un numéro tiré entre min et max)
+ * dans une surface de blit : GF du fichier concaténé, sinon TGA, JPG, PNG, BMP ; pixels convertis si la surface
+ * n'a pas la profondeur de l'image. */
+void VIG_fn_vLoadBMPVignette(char *p_szName)
+{
+    char szName[VIG_C_ulNameSize];
+    ubiS32 lMin, lMax, lNumber;
+    FIL_tdstPictureDesc_ stPicture;
+    GLD_stPixelFormat stSurfaceFormat, stDefinedFormat;
+    VIG_tdstVignetteStructure *p_stVig = &VIG_g_stVignetteStructure;
+    ubiU8 ucBitsPerPixel;
+
+    if (stristr(p_szName, "Random") != NULL) {
+        sscanf(p_szName, "Random<%[^,],%d,%d>", szName, &lMin, &lMax);
+        if (lMax == lMin) {
+            lNumber = lMax;
+        } else {
+            ubiS32 lBase;
+
+            srand(time(NULL));
+            lBase = lMin;
+            lNumber = lBase + rand() % (lMax - lBase);
+        }
+        sprintf(szName, "%s%02d.gf", szName, lNumber);
+    } else {
+        strcpy(szName, p_szName);
+    }
+    strcpy(VIG_g_szVignettePath, fn_szGetVignettesDataPath());
+    VIG_fn_vSetExtension(szName, ".gf");
+    FIL_fn_vLoadGFFromConcatFileWithInvertPicture(VIG_g_p_stBigFileVignette, VIG_g_szVignettePath, szName,
+                                                  &stPicture);
+    if (stPicture.p_ucData == NULL) {
+        VIG_fn_vSetExtension(szName, ".tga");
+        FIL_fn_vLoadTGAFromFileWithInvertPicture(VIG_g_szVignettePath, szName, &stPicture);
+    }
+    if (stPicture.p_ucData == NULL) {
+        VIG_fn_vSetExtension(szName, ".jpg");
+        FIL_fn_vLoadJPGFromFileWithoutInvertPicture(VIG_g_szVignettePath, szName, &stPicture);
+    }
+    if (stPicture.p_ucData == NULL) {
+        VIG_fn_vSetExtension(szName, ".png");
+        FIL_fn_vLoadPNGFromFileWithoutInvertPicture(VIG_g_szVignettePath, szName, &stPicture);
+    }
+    if (stPicture.p_ucData == NULL) {
+        VIG_fn_vSetExtension(szName, ".bmp");
+        FIL_fn_vLoadBMPFromFileWithInvertPicture(VIG_g_szVignettePath, szName, &stPicture);
+    }
+    if (stPicture.p_ucData == NULL) {
+        Erm_fn_ClearLastError(0);
+        Erm_fn_v_UpdateLastError(VIG_C_uwErmChannel, VIG_g_ucModuleId, 0, VIG_C_uwErrNoPicture, -1, 255, 255, NULL);
+        return;
+    }
+
+    p_stVig->lWidth = (ubiS32)stPicture.ulWidth;
+    p_stVig->lHeight = (ubiS32)stPicture.ulHeight;
+    ucBitsPerPixel = (ubiU8)(stPicture.ucBytesPerPixel << 3);
+    strcpy(p_stVig->szVignetteName, szName);
+    if (p_stVig->p_vSurface != NULL)
+        GLI_fn_vFreeSurfaceForBlit(&p_stVig->p_vSurface);
+    p_stVig->ucBitsPerPixel =
+        GLI_fn_ucAllocSurfaceForBlit(&p_stVig->p_vSurface, p_stVig->lWidth, p_stVig->lHeight, ucBitsPerPixel);
+    p_stVig->p_vBuffer = GLI_fn_p_vLockSurfaceForBlit(p_stVig->p_vSurface);
+    if (p_stVig->ucBitsPerPixel == ucBitsPerPixel) {
+        ubiU32 ulSize = ((ubiU32)p_stVig->ucBitsPerPixel * ((ubiU32)p_stVig->lWidth * (ubiU32)p_stVig->lHeight)) >> 3;
+
+        VIG_fn_vCopyPixels(p_stVig->p_vBuffer, stPicture.p_ucData, (ubiS32)ulSize);
+    } else if (p_stVig->ucBitsPerPixel == 32 && ucBitsPerPixel == 24) {
+        GLD_vBitmapConvert24bTo32bPixelFormat((ubiU8 *)p_stVig->p_vBuffer, stPicture.p_ucData, p_stVig->lWidth,
+                                              p_stVig->lHeight);
+    } else if (p_stVig->ucBitsPerPixel == 16 && ucBitsPerPixel == 24) {
+        GLD_vBitmapConvert24bTo16bPixelFormat((ubiU16 *)p_stVig->p_vBuffer, stPicture.p_ucData, p_stVig->lWidth,
+                                              p_stVig->lHeight);
+        GLD_vSetDefinedPixelFormat(&stDefinedFormat, VIG_C_wPixelFormat565);
+        GLI_fn_vGetSurfacePixelFormat(p_stVig->p_vSurface, &stSurfaceFormat);
+        GLD_vBitmapConvert16bPixelFormat(&stSurfaceFormat, &stDefinedFormat, (ubiU16 *)p_stVig->p_vBuffer,
+                                         p_stVig->lHeight * (p_stVig->lWidth << 1));
+    } else {
+        Erm_fn_ClearLastError(0);
+        Erm_fn_v_UpdateLastError(VIG_C_uwErmChannel, VIG_g_ucModuleId, 0, VIG_C_uwErrBadFormat, -1, 255, 255, NULL);
+    }
+    GLI_fn_vUnLockSurfaceForBlit(p_stVig->p_vSurface, &p_stVig->p_vBuffer);
+    FIL_fn_vFreePicture(&stPicture);
+    if (VIG_g_stLoadCallback.bDisabled == 0)
+        VIG_g_stLoadCallback.p_fnCallback();
+}

@@ -267,8 +267,9 @@ _Static_assert(sizeof(tdstAChannel) == 140, "tdstAChannel");
 /* Élément de la liste de morphing d'un perso (vue partielle) */
 typedef struct tdstMorphElement {
     struct tdstMorphElement *hNextBrother;    /* +0x00 */
-    ubiU8 aUnknown04[0x0c - 0x04];
-    ubiU16 uwChannel;                         /* +0x0c canal (liste triée par canal croissant) */
+    struct tdstMorphElement *hPrevBrother;    /* +0x04 */
+    struct tdstMorphList *hFather;            /* +0x08 */
+    ubiU16 uwChannel;                        /* +0x0c canal (liste triée par canal croissant) */
     ubiS16 wIndex;                            /* +0x0e */
 } tdstMorphElement;
 

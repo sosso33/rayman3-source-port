@@ -948,3 +948,73 @@ ubiS16 INO_fn_wRealReadMouse(stDevice *p_stDevice)
             p_stState->ulButtons |= 1u << b;
     return 1;
 }
+
+/* ==== Vague 7 : caractéristiques du clavier ============================================================== */
+
+#define INO_C_uwMaxKeyCodes 128               /* au-delà de 127 touches, plus d'ajout */
+#define INO_C_swFirstScanKey 1                /* codes DIK 1 à 87 examinés d'office */
+#define INO_C_swLastScanKey 88
+#define INO_C_swDikQ 0x10                     /* touche Q (QWERTY), A en AZERTY */
+#define INO_C_ulLoadLayoutActivate 1          /* KLF_ACTIVATE */
+
+extern char INO_g_szKeyboardLayoutName[];
+
+/* Touches DIK étendues examinées en plus de 1 à 87 (pavé numérique, flèches, Windows…) */
+static const ubiU16 INO_c_a_uwExtraKeys[] = {
+    105, 156, 157, 181, 183, 184, 199, 197, 200, 201, 203, 205, 207, 208, 209, 210, 211, 219, 220, 221,
+};
+
+/* Touches DIK du pavé numérique et touche virtuelle correspondante (VK_NUMPAD0… VK_DECIMAL) */
+static const ubiU8 INO_c_a2_ucNumPad[][2] = {
+    {82, 96}, {79, 97}, {80, 98}, {81, 99}, {75, 100}, {76, 101}, {77, 102}, {71, 103}, {72, 104},
+    {73, 105}, {181, 111}, {55, 106}, {74, 109}, {78, 107}, {83, 110},
+};
+
+/* Ajoute la touche swKey à la liste des touches examinées (si elle n'y est pas et s'il reste de la place) */
+static void INO_fn_vAddKeyCode(ubiS16 swKey)
+{
+    ubiU16 uwNbKeys = INO_g_uwNbKeys;
+    ubiS16 swI;
+
+    if (uwNbKeys >= INO_C_uwMaxKeyCodes)
+        return;
+    for (swI = 0; swI < (ubiS32)uwNbKeys; swI++)
+        if (swKey == (ubiS32)INO_g_a_uwKeyCodes[swI])
+            return;
+    INO_g_a_uwKeyCodes[uwNbKeys] = (ubiU16)swKey;
+    INO_g_uwNbKeys = (ubiU16)(INO_g_uwNbKeys + 1);
+}
+
+/* 0x1363b0 — clavier : touches examinées, disposition du clavier, pavé numérique ; repère un clavier AZERTY
+ * (la touche Q physique donne « a ») ; 0 si le périphérique n'est pas connu ou si ses caractéristiques ne se
+ * lisent pas */
+ubiS16 INO_fn_wInitKeyboardCaps(stDevice *p_stDevice)
+{
+    ubiS16 swI;
+    ubiU32 ulI;
+    ubiU8 ucChar;
+
+    for (swI = 0; swI < INO_C_lMaxDevices; swI++)
+        if (INO_g_a_stDeviceDesc[swI].hDevice == p_stDevice)
+            break;
+    if (swI == INO_C_lMaxDevices)
+        return 0;
+    if (INO_fn_wFillDeviceCaps(p_stDevice) != 0)
+        return 0;
+    memset(INO_g_a_uwKeyCodes, 0, 256);
+    INO_g_uwNbKeys = 0;
+    GetKeyboardLayoutNameA(INO_g_szKeyboardLayoutName);
+    INO_g_hKeyboardLayout = LoadKeyboardLayoutA(INO_g_szKeyboardLayoutName, INO_C_ulLoadLayoutActivate);
+    for (swI = INO_C_swFirstScanKey; swI < INO_C_swLastScanKey; swI++)
+        INO_fn_vAddKeyCode(swI);
+    for (ulI = 0; ulI < sizeof(INO_c_a_uwExtraKeys) / sizeof(INO_c_a_uwExtraKeys[0]); ulI++)
+        INO_fn_vAddKeyCode((ubiS16)INO_c_a_uwExtraKeys[ulI]);
+    for (ulI = 0; ulI < sizeof(INO_c_a2_ucNumPad) / sizeof(INO_c_a2_ucNumPad[0]); ulI++)
+        INO_g_a256_ucNumPadVirtualKey[INO_c_a2_ucNumPad[ulI][0]] = INO_c_a2_ucNumPad[ulI][1];
+    ucChar = (ubiU8)INO_fn_wDikToAscii(INO_C_swDikQ, p_stDevice);
+    if (ucChar == 'a' || ucChar == 'A')
+        ((INO_tdstKeyboardCaps *)p_stDevice->p_stCaps)->swLayout = 1;
+    else
+        ((INO_tdstKeyboardCaps *)p_stDevice->p_stCaps)->swLayout = 0;
+    return 1;
+}

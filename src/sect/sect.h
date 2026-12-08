@@ -54,7 +54,10 @@ R3_CHECK_OFFSET(SECT_tdstListOfDNMLights, hFather, 0x0c);
 /* Nœud des listes d'interaction graphique d'un secteur (stListOfSectorsInGraphicInteraction, +0x24) :
  * le super-objet du secteur voisin est à +4, le suivant à +8 */
 typedef struct SCT_tdstGraphicInteractionNode {
-    void *pUnknown00;                                 /* +0x00 (octet +0x02 : type d'interaction, supposé) */
+    ubiU8 aUnknown00[2];                              /* +0x00 */
+    ubiU8 ucInteractionType;                          /* +0x02 type d'interaction (supposé ; 2 : fin du
+                                                         parcours dans fn_vComputeCollideResult) */
+    ubiU8 ucUnknown03;                                /* +0x03 */
     HIE_tdstSuperObject *hSector;                     /* +0x04 */
     struct SCT_tdstGraphicInteractionNode *pNext;     /* +0x08 */
 } SCT_tdstGraphicInteractionNode;

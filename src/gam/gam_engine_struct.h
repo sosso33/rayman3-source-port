@@ -96,9 +96,15 @@ typedef struct tdstEngineStructure {
     ubiU8 aUnknown340[4];
     GLD_tdstViewportAttributes a_stFixViewportAttributes[GAM_C_lMaxViewport]; /* +0x344 fenêtres des objets fixes
                                                  et superposés ([4] : objets superposés, supposé) */
-    ubiU8 aUnknown574[0x59c - 0x574];
-    ubiU32 a_ulViewportState[GAM_C_lMaxViewport]; /* +0x59c remis à 0 à la création des fenêtres (supposé) */
-    ubiU8 aUnknown5b0[0x5d8 - 0x5b0];
+    GLD_tdstSpecificAttributes a_stFixViewportSpecific[GAM_C_lMaxViewport]; /* +0x574 partie propre au pilote
+                                                 des fenêtres des objets fixes */
+    union {
+        struct GLI_tdstCamera_ *a_hFixViewportCamera[GAM_C_lMaxViewport]; /* +0x59c caméra GLI de chaque fenêtre
+                                                 des objets fixes (créée par fn_vCreateViewPort si nulle) */
+        struct GLI_tdstCamera_ *a_ulViewportState[GAM_C_lMaxViewport]; /* ancien nom (remis à 0 à la création) */
+    };
+    GLD_tdstSpecificAttributes a_stViewportSpecific[GAM_C_lMaxViewport]; /* +0x5b0 partie propre au pilote des
+                                                 fenêtres du jeu */
     tdstViewportManagement *d_stViewportManagement; /* +0x5d8 */
     tdstNodeCameraList stCameraList;          /* +0x5dc caméras du niveau */
     void *hDrawSemaphore;                     /* +0x5e8 */
@@ -111,19 +117,28 @@ typedef struct tdstEngineStructure {
     void *a_pvList604[3];                     /* +0x604 ancre d'une liste (rôle inconnu) */
     HIE_tdstSuperObject *hDebugCamera;        /* +0x610 caméra de mise au point (GAM_fn_vCheckIfDebugCamera) ;
                                                  jamais désactivée par un changement de fenêtre */
-    ubiU32 bSamePlayerInAllViewports;         /* +0x614 non nul : toutes les fenêtres suivent le premier joueur
+    union {
+        ubiU32 bSamePlayerInAllViewports;     /* +0x614 non nul : toutes les fenêtres suivent le premier joueur
                                                  (supposé) */
+        HIE_tdstSuperObject *hMainCamera;     /* +0x614 lu comme une caméra par fn_vReinitTheMap : assignée à la
+                                                 fenêtre 0 et recopiée dans hDebugCamera (vague 7 ; les deux lectures
+                                                 sont à réconcilier) */
+    };
     GAM_tdstLanguage *d_stLanguages;          /* +0x618 langues */
     struct FIL_tdstFileNameList_ *p_stLevelList; /* +0x61c niveaux disponibles (GAM_fn_vCreateListOfLevel) */
     MAT_tdstTransformation stMatrix620;       /* +0x620 remise à l'identité à la mort du joueur */
     MAT_tdstTransformation stMatrix674;       /* +0x674 idem */
     ubiS32 lSubMapNumber;                     /* +0x6c8 */
     ubiU8 bEngineIsInPaused;                  /* +0x6cc */
-    ubiU8 aUnknown6cd[0x1863 - 0x6cd];
+    ubiU8 aUnknown6cd[0x6cf - 0x6cd];
+    char a_szLevelName[150][C_lLevelNameLength]; /* +0x6cf noms des niveaux (vague 7 : premier caractère testé
+                                                 par fn_vAnalyse3DOSSpecialInputActions ; supposé) */
     char a_szDemoName[GAM_C_lMaxDemos][GAM_C_lDemoNameLength];      /* +0x1863 */
     char a_szDemoLevelName[GAM_C_lMaxDemos][GAM_C_lDemoNameLength]; /* +0x19cb */
     ubiU8 ucNumberOfDemos;                    /* +0x1b33 */
-    ubiU8 aUnknown1b34[2];
+    ubiU8 ucNbLevelNames;                     /* +0x1b34 (vague 7 : plus de 1 : la touche de choix de carte part
+                                                 de la carte 0 ; supposé) */
+    ubiU8 aUnknown1b35[1];
     ubiU8 ucWorldMapValueA;                   /* +0x1b36 valeurs de la carte du monde (rôle inconnu ; remises à 0 à
                                                  l'initialisation) */
     ubiU8 ucWorldMapValueB;                   /* +0x1b37 */
@@ -134,7 +149,9 @@ typedef struct tdstEngineStructure {
     ubiU8 bEngineFrozen;                      /* +0x1b3c tant qu'il est non nul, la pause masque les jauges */
     ubiU8 ucUnknown1b3d;                      /* +0x1b3d remis à 0 à la mort du joueur */
     ubiU8 ucCameraMode;                       /* +0x1b3e (supposé) */
-    ubiU8 aUnknown1b3f[0x1b44 - 0x1b3f];
+    ubiU8 ucImportanceLimit;                  /* +0x1b3f un acteur d'importance (tdstStandardGame.ucImportance)
+                                                 supérieure n'entre pas dans la hiérarchie dynamique (supposé) */
+    ubiU8 aUnknown1b40[0x1b44 - 0x1b40];
     ubiU32 ulNbSOL;                           /* +0x1b44 nombre d'entrées de d_p_stSOL (SOL_SearchSOLFromSPO) */
     ubiU8 aUnknown1b48[0x1b4c - 0x1b48];
     struct SOL_tdstSOL_ **d_p_stSOL;          /* +0x1b4c table des SOL (rôle inconnu ; premier champ : leur
@@ -162,6 +179,8 @@ R3_CHECK_OFFSET(tdstEngineStructure, a_swFixViewport, 0x338);
 R3_CHECK_OFFSET(tdstEngineStructure, a_stFixViewportAttributes, 0x344);
 R3_CHECK_OFFSET(tdstEngineStructure, a_stFixViewportAttributes[4].ulHeight, 0x50c);
 R3_CHECK_OFFSET(tdstEngineStructure, a_ulViewportState, 0x59c);
+R3_CHECK_OFFSET(tdstEngineStructure, a_stFixViewportSpecific, 0x574);
+R3_CHECK_OFFSET(tdstEngineStructure, a_stViewportSpecific, 0x5b0);
 R3_CHECK_OFFSET(tdstEngineStructure, d_stViewportManagement, 0x5d8);
 R3_CHECK_OFFSET(tdstEngineStructure, stCameraList, 0x5dc);
 R3_CHECK_OFFSET(tdstEngineStructure, hFirstFamily, 0x5ec);
@@ -172,6 +191,9 @@ R3_CHECK_OFFSET(tdstEngineStructure, d_stLanguages, 0x618);
 R3_CHECK_OFFSET(tdstEngineStructure, stMatrix620, 0x620);
 R3_CHECK_OFFSET(tdstEngineStructure, lSubMapNumber, 0x6c8);
 R3_CHECK_OFFSET(tdstEngineStructure, a_szDemoLevelName, 0x19cb);
+R3_CHECK_OFFSET(tdstEngineStructure, a_szLevelName, 0x6cf);
+R3_CHECK_OFFSET(tdstEngineStructure, a_szDemoName, 0x1863);
+R3_CHECK_OFFSET(tdstEngineStructure, ucNbLevelNames, 0x1b34);
 R3_CHECK_OFFSET(tdstEngineStructure, ucNumberOfDemos, 0x1b33);
 R3_CHECK_OFFSET(tdstEngineStructure, ucWorldMapValueA, 0x1b36);
 R3_CHECK_OFFSET(tdstEngineStructure, bWorldMapActive, 0x1b39);

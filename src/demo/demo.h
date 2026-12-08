@@ -8,12 +8,48 @@
 #include "../platform/r3_base.h"
 #include "../gam/gam.h"
 
+/* Transformation compressée d'une démo (42 octets) : type, puis matrice (4 colonnes) et échelle en demi-flottants
+ * (signe, exposant sur 5 bits biaisé de 15, mantisse sur 10 bits) ; lue dans l'ordre des octets de l'hôte */
+typedef struct tdstDemoCompressedTransform {
+    ubiU16 uwType;                            /* +0x00 type de MAT_tdstTransformation */
+    ubiS16 a4_a4_wMatrix[4][4];               /* +0x02 colonnes 0 à 3 (X, Y, Z, W) */
+    ubiS16 a4_wScale[4];                      /* +0x22 */
+} tdstDemoCompressedTransform;
+_Static_assert(sizeof(tdstDemoCompressedTransform) == 42, "tdstDemoCompressedTransform");
+
+/* Persos de la démo : liste simple, le rang d'un perso est sa position */
+typedef struct DEMO_tdstSONode {
+    struct DEMO_tdstSONode *p_stNext;         /* +0x00 */
+    HIE_tdstSuperObject *hSO;                 /* +0x04 */
+    ubiU32 ulUnknown08;
+    MTH3D_tdstVector stPosition;              /* +0x0c dernière position lue */
+    tdstDemoCompressedTransform stTransform;  /* +0x18 dernière transformation lue */
+    ubiS16 wState;                            /* +0x42 dernier état lu (rang ; 32767 : état courant ; négatif :
+                                                 état intermédiaire) */
+    ubiU16 uwFrame;                           /* +0x44 dernière image lue */
+    ubiU8 ucUnknown46;
+    ubiU8 ucTransparency;                     /* +0x47 dernière transparence lue (255 : opaque) */
+} DEMO_tdstSONode;
+R3_CHECK_OFFSET(DEMO_tdstSONode, stTransform, 0x18);
+R3_CHECK_OFFSET(DEMO_tdstSONode, wState, 0x42);
+R3_CHECK_OFFSET(DEMO_tdstSONode, ucTransparency, 0x47);
+
+typedef struct DEMO_tdstSOList {
+    DEMO_tdstSONode *p_stFirst;               /* +0x00 */
+} DEMO_tdstSOList;
+
 void DEMO_fn_vDesInitGame(void);
 tdstState *DEMO_fn_hGetSOStateFromIndex(HIE_tdstSuperObject *hSO, ubiS32 lIndex);
 void DEMO_fn_vSetTestInputDuringDemo(ubiS32 lTest);
 void DEMO_fn_vLoadDemoIfNeeded(void);
 void DEMO_fn_vCloseFirstInit(void);
 void DEMO_fn_vAllocateMemory(void);
+
+void DEMO_fn_vReadAndChangeActivationDesactivation(HIE_tdstSuperObject *hSO);
+void fn_vDecompressTransform(MAT_tdstTransformation *p_stT, tdstDemoCompressedTransform *p_stCT);
+void fn_vDemoReadCompressedTransform(tdstDemoCompressedTransform *p_stCT);
+ubiU32 DEMO_fn_bUpdateDynamicHierarchy(void);
+void DEMO_fn_vGetACompleteCharacterPosition(HIE_tdstSuperObject *hSO);
 
 /* Fonctions du module pas encore recompilées */
 void DEMO_fn_vLoadFromFile(char *p_szFileName);

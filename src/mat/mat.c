@@ -5,6 +5,7 @@
  */
 #include "mat.h"
 #include "../platform/r3_port.h"
+#include "../hie/hie.h"
 
 #define MAT_C_xOne 1.0f
 #define MAT_C_xZero 0.0f
@@ -2432,4 +2433,197 @@ void MAT_fn_vFastInvert(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation 
 void MAT_fn_vInvert(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc)
 {
     MAT_fn_vInvertByType(p_stDst, p_stSrc, 1);
+}
+
+/* ======================================================================================================
+ * Vague 7
+ * ====================================================================================================== */
+
+/* Norme à partir du carré, comme CodeWarrior la calcule en ligne : x * 1/racine(x), sauf pour 0 et 1 */
+static MTH_tdxReal MAT_fn_xSqrtInline(MTH_tdxReal xSq)
+{
+    if (xSq == MAT_C_xZero || xSq == MAT_C_xOne)
+        return xSq;
+    return xSq * MAT_fn_xInvSqrt(xSq);
+}
+
+/* Colonne de la matrice : recopie du vecteur (mots bruts) s'il est donné, sinon valeur par défaut ; W = 1 puis 0
+ * (l'original écrit 1 puis réécrit 0 : seule la colonne de translation garde W = 1) */
+static inline void MAT_fn_vInitColumn(MTH4D_tdstVector *p_stCol, MTH3D_tdstVector *p_stSrc, MTH_tdxReal xX,
+                                      MTH_tdxReal xY, MTH_tdxReal xZ)
+{
+    if (p_stSrc != NULL) {
+        R3_CopyWord(&p_stCol->xX, &p_stSrc->xX);
+        R3_CopyWord(&p_stCol->xY, &p_stSrc->xY);
+        R3_CopyWord(&p_stCol->xZ, &p_stSrc->xZ);
+    } else {
+        p_stCol->xX = xX;
+        p_stCol->xZ = xZ;
+        p_stCol->xY = xY;
+    }
+    p_stCol->xW = MAT_C_xOne;
+}
+
+/* 0x5520 : initialise une transformation d'un type donné à partir de ses trois vecteurs de base et de sa
+ * translation (vecteur absent : base par défaut, translation nulle), puis le vecteur d'échelle selon le type :
+ * identité, translation, rotation : 1 ; zoom, échelle : diagonale ; rotation + zoom/échelle : normes des
+ * colonnes ; type 8 ou invalide : inchangé. */
+void MAT_fn_vInitTransformationAndType(MAT_tdstTransformation *p_stT, ubiS32 eType, MTH3D_tdstVector *p_stI,
+                                       MTH3D_tdstVector *p_stJ, MTH3D_tdstVector *p_stK,
+                                       MTH3D_tdstVector *p_stTranslation)
+{
+    MTH4D_tdstMatrix *p_stM = &p_stT->stTransformMatrix;
+    MTH_tdxReal xNorm0, xNorm1, xNorm2;
+
+    p_stT->eType = eType;
+    /* sic : bases par défaut J = (0, 0, 1) et K = (0, 1, 0), échangées par rapport au repère direct attendu */
+    MAT_fn_vInitColumn(&p_stM->stCol_0, p_stI, MAT_C_xOne, MAT_C_xZero, MAT_C_xZero);
+    p_stM->stCol_0.xW = MAT_C_xZero;
+    MAT_fn_vInitColumn(&p_stM->stCol_1, p_stJ, MAT_C_xZero, MAT_C_xZero, MAT_C_xOne);
+    p_stM->stCol_1.xW = MAT_C_xZero;
+    MAT_fn_vInitColumn(&p_stM->stCol_2, p_stK, MAT_C_xZero, MAT_C_xOne, MAT_C_xZero);
+    p_stM->stCol_2.xW = MAT_C_xZero;
+    MAT_fn_vInitColumn(&p_stM->stCol_3, p_stTranslation, MAT_C_xZero, MAT_C_xZero, MAT_C_xZero);
+
+    switch (eType) {
+    case MAT_C_ucIdentityMatrix:
+    case MAT_C_ucTranslation:
+    case MAT_C_ucRotation:
+        p_stT->stScaleVector = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xOne, MAT_C_xOne, MAT_C_xOne };
+        break;
+    case MAT_C_ucZoom:
+    case MAT_C_ucScale:
+        p_stT->stScaleVector = (MTH4D_tdstVector){ p_stM->stCol_0.xX, p_stM->stCol_1.xY, p_stM->stCol_2.xZ,
+                                                   MAT_C_xOne };
+        break;
+    case MAT_C_ucRotationZoom:
+    case MAT_C_ucRotationScale:
+        xNorm2 = MAT_fn_xSqrtInline(p_stM->stCol_2.xZ * p_stM->stCol_2.xZ
+                                    + (p_stM->stCol_2.xX * p_stM->stCol_2.xX
+                                       + p_stM->stCol_2.xY * p_stM->stCol_2.xY));
+        xNorm1 = MAT_fn_xSqrtInline(p_stM->stCol_1.xZ * p_stM->stCol_1.xZ
+                                    + (p_stM->stCol_1.xX * p_stM->stCol_1.xX
+                                       + p_stM->stCol_1.xY * p_stM->stCol_1.xY));
+        xNorm0 = MAT_fn_xSqrtInline(p_stM->stCol_0.xZ * p_stM->stCol_0.xZ
+                                    + (p_stM->stCol_0.xX * p_stM->stCol_0.xX
+                                       + p_stM->stCol_0.xY * p_stM->stCol_0.xY));
+        p_stT->stScaleVector = (MTH4D_tdstVector){ xNorm0, xNorm1, xNorm2, MAT_C_xOne };
+        break;
+    default:
+        break;
+    }
+}
+
+/* Procédures IA de rotation d'un objet (identifiants, voir src/ai_fn2/proc_spo.c) */
+#define MAT_C_eProcRotateX 494       /* 494..498 : autour de X */
+#define MAT_C_eProcRotateY 499       /* 499..503 : autour de Y */
+#define MAT_C_eProcRotateZ 504       /* 504..508 : autour de Z */
+#define MAT_C_eProcRotateAxis 509    /* 509..513 : autour d'un axe donné */
+#define MAT_C_eProcRotateEnd 514
+#define MAT_C_xAxisEpsilon 0.0010000000474974513f
+
+/* -x par le bit de signe */
+static inline MTH_tdxReal MAT_M_xNegBits(MTH_tdxReal x)
+{
+    return R3_BitsFloat(R3_FloatBits(x) ^ 0x80000000u);
+}
+
+/* Rotation d'angle (cos, sin) autour de Z, vecteurs de base dans p_stI, p_stJ, p_stK */
+static void MAT_fn_vZRotationVectors(MTH3D_tdstVector *p_stI, MTH3D_tdstVector *p_stJ, MTH3D_tdstVector *p_stK,
+                                     MTH_tdxReal xCos, MTH_tdxReal xSin)
+{
+    *p_stI = (MTH3D_tdstVector){ xCos, xSin, MAT_C_xZero };
+    *p_stJ = (MTH3D_tdstVector){ MAT_M_xNegBits(xSin), xCos, MAT_C_xZero };
+    *p_stK = (MTH3D_tdstVector){ MAT_C_xZero, MAT_C_xZero, MAT_C_xOne };
+}
+
+/* 0x57110 : matrice de rotation d'angle xAngle des procédures IA de rotation d'objet : autour de X, Y ou Z
+ * selon le groupe de la procédure, ou autour de l'axe p_stAxis (normé) pour 509..513 ; un axe presque vertical
+ * est traité comme Z (sens inversé s'il pointe vers le bas). Autre procédure : p_stT inchangée. */
+void fn_vComputeRotationMatrix(ubiS32 eProcId, MTH_tdxReal xAngle, MTH3D_tdstVector *p_stAxis,
+                               MAT_tdstTransformation *p_stT)
+{
+    MTH_tdxReal xCos = (MTH_tdxReal)cos((double)xAngle);
+    MTH_tdxReal xSin = (MTH_tdxReal)sin((double)xAngle);
+    MTH_tdxReal xX, xY, xZ;
+    MTH3D_tdstVector stI, stJ, stK, stU, stV;
+    MAT_tdstTransformation stInvAxisFrame, stAxisFrame, stZRotation;
+
+    if (eProcId >= MAT_C_eProcRotateAxis) {
+        if (eProcId >= MAT_C_eProcRotateEnd)
+            return;
+        xX = p_stAxis->xX;
+        xY = p_stAxis->xY;
+        xZ = p_stAxis->xZ;
+        if (MAT_M_xAbsBits(xX) < MAT_C_xAxisEpsilon && MAT_M_xAbsBits(xY) < MAT_C_xAxisEpsilon) {
+            if (xZ > MAT_C_xZero) {
+                MAT_fn_vZRotationVectors(&stI, &stJ, &stK, xCos, xSin);
+            } else {
+                stI = (MTH3D_tdstVector){ xCos, MAT_M_xNegBits(xSin), MAT_C_xZero };
+                stJ = (MTH3D_tdstVector){ xSin, xCos, MAT_C_xZero };
+                stK = (MTH3D_tdstVector){ MAT_C_xZero, MAT_C_xZero, MAT_C_xOne };
+            }
+        } else {
+            /* repère dont l'axe est le troisième vecteur ; rotation autour de Z exprimée dans ce repère */
+            stU = (MTH3D_tdstVector){ xY, MAT_M_xNegBits(xX), MAT_C_xZero };
+            stV = (MTH3D_tdstVector){ xX * xZ, xY * xZ, MAT_M_xNegBits(R3_FMA(xX, xX, xY * xY)) };
+            MAT_fn_vSetIdentity(&stAxisFrame);
+            MAT_fn_vSetRotationVectors(&stAxisFrame, &stU, &stV, p_stAxis);
+            MAT_fn_vNormalize(&stAxisFrame);
+            MAT_fn_vSetIdentity(&stInvAxisFrame);
+            MAT_fn_vInvert(&stInvAxisFrame, &stAxisFrame);
+            MAT_fn_vZRotationVectors(&stI, &stJ, &stK, xCos, xSin);
+            MAT_fn_vSetIdentity(&stZRotation);
+            MAT_fn_vSetRotationVectors(&stZRotation, &stI, &stJ, &stK);
+            MAT_fn_vSetIdentity(p_stT);
+            MAT_fn_vCompose(p_stT, &stZRotation, &stInvAxisFrame);
+            MAT_fn_vCompose(p_stT, &stAxisFrame, p_stT);
+            MAT_fn_vNormalize(p_stT);
+            return;
+        }
+    } else if (eProcId >= MAT_C_eProcRotateZ) {
+        MAT_fn_vZRotationVectors(&stI, &stJ, &stK, xCos, xSin);
+    } else if (eProcId >= MAT_C_eProcRotateY) {
+        stI = (MTH3D_tdstVector){ xCos, MAT_C_xZero, MAT_M_xNegBits(xSin) };
+        stJ = (MTH3D_tdstVector){ MAT_C_xZero, MAT_C_xOne, MAT_C_xZero };
+        stK = (MTH3D_tdstVector){ xSin, MAT_C_xZero, xCos };
+    } else if (eProcId >= MAT_C_eProcRotateX) {
+        stI = (MTH3D_tdstVector){ MAT_C_xOne, MAT_C_xZero, MAT_C_xZero };
+        stJ = (MTH3D_tdstVector){ MAT_C_xZero, xCos, xSin };
+        stK = (MTH3D_tdstVector){ MAT_C_xZero, MAT_M_xNegBits(xSin), xCos };
+    } else {
+        return;
+    }
+    MAT_fn_vSetIdentity(p_stT);
+    MAT_fn_vSetRotationVectors(p_stT, &stI, &stJ, &stK);
+}
+
+/* Matrices locales des objets dynamiques mises de côté (tableau GAM_g_a_ucDynSpoMatrices, 300 entrées de 0x58
+ * octets ; disposition d'après fn_vSaveOneDynSpoMatrix) */
+typedef struct GAM_tdstDynSpoMatrix {
+    HIE_tdstSuperObject *hSuperObject;        /* +0x00 */
+    MAT_tdstTransformation stLocalMatrix;     /* +0x04 */
+} GAM_tdstDynSpoMatrix;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
+_Static_assert(sizeof(GAM_tdstDynSpoMatrix) == 0x58, "GAM_tdstDynSpoMatrix");
+#endif
+extern ubiU8 GAM_g_a_ucDynSpoMatrices[];
+extern ubiU32 GAM_g_ulNbDynSpoMatrices;
+#define MAT_C_ulSOFlagNotDynamic 0x00000004u /* bit 2 de ulFlags : matrice locale à ne pas sauver (supposé) */
+
+/* 0x1a4dd0 : met de côté la matrice locale de chaque super-objet du sous-arbre (lui compris, parcours en
+ * profondeur, fils dans l'ordre) dont le bit 2 de ulFlags n'est pas posé */
+void fn_vSaveOneDynSpoMatrix(HIE_tdstSuperObject *hSuperObject)
+{
+    GAM_tdstDynSpoMatrix *p_stEntry;
+    HIE_tdstSuperObject *hChild;
+
+    if (!(hSuperObject->ulFlags & MAT_C_ulSOFlagNotDynamic)) {
+        p_stEntry = (GAM_tdstDynSpoMatrix *)GAM_g_a_ucDynSpoMatrices + GAM_g_ulNbDynSpoMatrices;
+        p_stEntry->hSuperObject = hSuperObject;
+        MAT_fn_vCopy(&p_stEntry->stLocalMatrix, (MAT_tdstTransformation *)hSuperObject->hLocalMatrix);
+        GAM_g_ulNbDynSpoMatrices++;
+    }
+    for (hChild = hSuperObject->hFirstElement; hChild != NULL; hChild = hChild->hNextBrother)
+        fn_vSaveOneDynSpoMatrix(hChild);
 }

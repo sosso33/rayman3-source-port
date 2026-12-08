@@ -209,7 +209,8 @@ extern tdstA3dNTTO *A3D_g_p_stNTTO;
 typedef struct tdstMenuPage {
     ubiU8 aUnknown000[4];
     ubiS32 lPageType;                         /* +0x04 */
-    ubiU8 aUnknown008[0x9fe - 0x8];
+    char szTitle[50];                         /* +0x08 titre (vide : pas de titre) */
+    char a_szEntries[M2D_C_lNbEntriesMax][50]; /* +0x3a texte de chaque ligne */
     signed char a_cGrayed[M2D_C_lNbEntriesMax]; /* +0x9fe ligne grisée (non sélectionnable) */
     signed char a_cValues[M2D_C_lNbEntriesMax]; /* +0xa30 valeur de la ligne (choix courant) */
     ubiU8 aPadA62[2];
@@ -641,6 +642,8 @@ void fn_vActivateChannel(HIE_tdstSuperObject *hSO, ubiU16 uwChannel, ubiU8 bActi
 void fn_vFreeCSOList(tdstAChannel **p_hList);
 void fn_vInitCSOList(tdstAChannel **p_hList, ubiU32 ulNb);
 ubiS32 fn_hMorphListIndex(tdstMorphList *hList, ubiU16 uwChannel);
+void fn_vRemoveChannelFromMorphList(tdstMorphList *hList, ubiU16 uwChannel);
+void fn_vPutMorphElementInChannel(tdstMorphList *hList, ubiU16 uwChannel, ubiS16 wIndex);
 void *fn_hGetMorphedObjectInChannel(tdstMorphList *hList, ubiU16 uwChannel);
 void fn_vInitMorphList(tdstMorphList **p_hList);
 ubiU8 fn_bObjectTypeAnimationLinkBis(ubiS32 lParam1, ubiS32 lUnused, ubiS32 lParam2);

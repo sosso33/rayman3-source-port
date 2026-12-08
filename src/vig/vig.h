@@ -65,7 +65,6 @@ void VIG_fn_vInitDeviceVignette(ubiS16 hDevice, ubiS16 hViewport, void *p_vParam
 void VIG_fn_vCloseBigFileVignette(void);
 void VIG_fn_vFirstInit(void);
 
-/* Fonctions du module pas encore recompilées */
 void VIG_fn_vLoadBMPVignette(char *p_szName);
 
 /* Fonctions d'autres modules pas encore recompilées */

@@ -32,7 +32,7 @@ typedef struct CAM_Shooter {
     MTH3D_tdstVector *p_stTargetSpeed;     /* +0x0a8 vitesse de hTarget (dynamique), supposé */
     MTH3D_tdstVector stUnknown0ac;         /* +0x0ac (-0.5, 0, 1.4) à l'initialisation */
     MTH3D_tdstVector stCameraPosition;     /* +0x0b8 position de la caméra (supposé) */
-    ubiU8 aUnknown0c4[0xd0 - 0xc4];
+    MTH3D_tdstVector stViewportCoord;      /* +0x0c4 position de la caméra dans la fenêtre (%, fn_StrafeLockMode) */
     MTH3D_tdstVector stDirection;          /* +0x0d0 direction de la caméra vers la cible (supposé) */
     ubiU8 aUnknown0dc[0xe8 - 0xdc];
     MTH3D_tdstVector stLastObstacleNormal; /* +0x0e8 (supposé) */
@@ -57,7 +57,12 @@ typedef struct CAM_Shooter {
     MTH_tdxReal xUnknown1d8;               /* +0x1d8 */
     MTH_tdxReal xSpeed;                    /* +0x1dc */
     MTH_tdxReal xSpeed2;                   /* +0x1e0 */
-    ubiU8 aUnknown1e4[0x1fc - 0x1e4];
+    ubiU8 aUnknown1e4[4];
+    MTH_tdxReal xShiftAngle;               /* +0x1e8 angle horizontal entre stShiftDirection et la visée de hTarget */
+    ubiU8 aUnknown1ec[4];
+    MTH_tdxReal xAngleOffsetH;             /* +0x1f0 décalage d'angle horizontal (second joystick, supposé) */
+    MTH_tdxReal xAngleOffsetV;             /* +0x1f4 décalage d'angle vertical (supposé) */
+    ubiU8 aUnknown1f8[4];
     tdstComport *hComport1fc;              /* +0x1fc comportements de l'acteur principal (rôles inconnus) */
     tdstComport *hComport200;              /* +0x200 */
     tdstComport *hComport204;              /* +0x204 */
@@ -72,7 +77,9 @@ typedef struct CAM_Shooter {
     ubiU32 a_ulFlags228[CSH_C_lNbFlags];   /* +0x228 … +0x258 (CSH_C_lFlag…) */
     ubiS32 lUnknown25c;                    /* +0x25c (cinquième argument de InitCamShooter) */
     MTH_tdxReal xUnknown260;               /* +0x260 */
-    ubiU8 aUnknown264[0x278 - 0x264];
+    ubiU8 aUnknown264[4];
+    ubiS32 lUnknown268;                    /* +0x268 remis à 0 à la réinitialisation de fn_StrafeLockMode */
+    ubiU8 aUnknown26c[0x278 - 0x26c];
     ubiS32 lUnknown278;                    /* +0x278 (troisième argument de InitCamShooter) */
     ubiS32 lUnknown27c;                    /* +0x27c 0 à un joueur, sinon type de fenêtre + 1 (supposé) */
     ubiU8 ucMode;                          /* +0x280 CSH_C_ucMode… */
@@ -95,6 +102,8 @@ R3_CHECK_OFFSET(CAM_Shooter, stRayOrigin, 0x184);
 R3_CHECK_OFFSET(CAM_Shooter, stShiftDirection, 0x19c);
 R3_CHECK_OFFSET(CAM_Shooter, p_stCameraRealPosition, 0x1b4);
 R3_CHECK_OFFSET(CAM_Shooter, xSpeed2, 0x1e0);
+R3_CHECK_OFFSET(CAM_Shooter, xAngleOffsetV, 0x1f4);
+R3_CHECK_OFFSET(CAM_Shooter, lUnknown268, 0x268);
 R3_CHECK_OFFSET(CAM_Shooter, a_ulFlags228, 0x228);
 R3_CHECK_OFFSET(CAM_Shooter, lUnknown25c, 0x25c);
 R3_CHECK_OFFSET(CAM_Shooter, ucMode, 0x280);

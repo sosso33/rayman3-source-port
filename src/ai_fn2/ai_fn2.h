@@ -92,13 +92,13 @@ typedef struct AI_tdstDsgVarTypeEntry_ {
     void *p_fnSet;                            /* +0x08 */
 } AI_tdstDsgVarTypeEntry_;
 
-/* Commandes de triche (0x255cc8) : vue partielle */
-typedef struct AI_tdstCheatCodes_ {
-    ubiU32 ulUnknown0;
-    ubiU32 bCheat676;                         /* +0x04 */
-    ubiU32 bCheat677;                         /* +0x08 */
-    ubiU32 bCheat678;                         /* +0x0c */
-} AI_tdstCheatCodes_;
+/* Commandes de triche (0x255cc8) : le type AI_tdstCheatCodes_ est maintenant dans src/ai/ai.h (vague 7), pour
+ * que le côté moteur (src/ai_engine/clock_v7.c, horloge du moteur) puisse lire le drapeau bCheat676 sans inclure
+ * cet en-tête-ci (prototypes incompatibles avec ai_engine.h). Commentaire gardé sur autant de lignes que l'ancienne
+ * définition : tools/check64.py identifie les problèmes connus par le texte de la ligne signalée, et un décalage
+ * des lignes de cet en-tête ferait apparaître comme nouveaux des problèmes déjà connus des fichiers qui
+ * l'incluent.
+ */
 
 /* ======== Globales ======== */
 extern HIE_tdstSuperObject *AI_g_hUltraOperatorPerso;

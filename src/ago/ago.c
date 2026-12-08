@@ -27,7 +27,7 @@ extern ubiU32 AGO_g_ulUnknown28ca8;
 extern ubiU32 AGO_g_ulUnknown28cb0;
 extern ubiU32 AGO_g_ulUnknown429e8;
 extern ubiU32 AGO_g_ulNbFootSteps;
-extern ubiU32 AGO_g_ulUnknown215f8;
+extern void *AGO_g_p_vLightSpriteMaterial;
 extern MTH_tdxReal AGO_g_xUnknown215fc;
 extern ubiU32 AGO_g_ulUnknown21600;
 extern ubiU32 AGO_g_ulUnknown21604;
@@ -298,7 +298,7 @@ void AGO_vInit(void)
     AGO_g_ulUnknown21604 = 0;
     AGO_g_ulUnknown21600 = 0;
     AGO_g_xUnknown215fc = 4.0f;
-    AGO_g_ulUnknown215f8 = 0;
+    AGO_g_p_vLightSpriteMaterial = NULL;
     GLI_vDesinitLifeBars();
     GLI_vDesinitBigBossLifeBars();
 }
@@ -1141,4 +1141,412 @@ void CreateType5AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *
     GLI_g_xFrameLengthScale = AGO_fn_xRandomIn(0.699999988f, 1.29999995f);
     AGO_fn_vType5Part(p_stPos->xX, p_stPos->xY - 0.5f, p_stPos->xZ, 1.0f, -0.289999992f, -0.629999995f, xSize,
                       1.0f, 1.0f, p_vMaterial);
+}
+
+/* ==== Vague 7 (lot fx) ================================================================================== */
+
+extern AGO_tdstFootStep AGO_g_a_stFootSteps[AGO_C_ulMaxFootSteps];
+
+/* 0xaa70 : nouvelle trace de pas en p_xPosition, sur un sol de normale p_xNormal, dans la direction stDirection.
+ * Tableau plein : la trace la plus effacée est remplacée (le compte n'est comparé qu'à 100 exactement).
+ * Côté = normale ^ direction ; la normale rangée devient côté ^ direction, orientée du côté de la normale. */
+void AGO_vCreateFootStep(float *p_xPosition, float *p_xNormal, MTH4D_tdstVector stDirection, void *p_vMaterial)
+{
+    AGO_tdstFootStep *p_stStep;
+    MTH3D_tdstVector stAxis;
+    MTH_tdxReal xDot;
+
+    if (AGO_g_ulNbFootSteps == AGO_C_ulMaxFootSteps) {
+        ubiU32 ulBest = 0, i;
+
+        for (i = 1; i < AGO_g_ulNbFootSteps; i++)
+            if (AGO_g_a_stFootSteps[i].xAlpha < AGO_g_a_stFootSteps[ulBest].xAlpha)
+                ulBest = i;
+        p_stStep = &AGO_g_a_stFootSteps[ulBest];
+    } else {
+        p_stStep = &AGO_g_a_stFootSteps[AGO_g_ulNbFootSteps];
+        AGO_g_ulNbFootSteps = AGO_g_ulNbFootSteps + 1;
+    }
+    p_stStep->stPosition.xX = p_xPosition[0];
+    p_stStep->stPosition.xY = p_xPosition[1];
+    p_stStep->stPosition.xZ = p_xPosition[2];
+    p_stStep->stPosition.xW = 1.0f;
+    p_stStep->stNormal.xX = p_xNormal[0];
+    p_stStep->stNormal.xY = p_xNormal[1];
+    p_stStep->stNormal.xZ = p_xNormal[2];
+    p_stStep->stNormal.xW = 0.0f;
+
+    p_stStep->stSide.xX = R3_FMS(p_stStep->stNormal.xY, stDirection.xZ, p_stStep->stNormal.xZ * stDirection.xY);
+    p_stStep->stSide.xY = R3_FMS(p_stStep->stNormal.xZ, stDirection.xX, p_stStep->stNormal.xX * stDirection.xZ);
+    p_stStep->stSide.xZ = R3_FMS(p_stStep->stNormal.xX, stDirection.xY, p_stStep->stNormal.xY * stDirection.xX);
+    p_stStep->stSide.xW = 1.0f;
+
+    stAxis.xX = R3_FMS(p_stStep->stSide.xY, stDirection.xZ, p_stStep->stSide.xZ * stDirection.xY);
+    stAxis.xY = R3_FMS(p_stStep->stSide.xZ, stDirection.xX, p_stStep->stSide.xX * stDirection.xZ);
+    stAxis.xZ = R3_FMS(p_stStep->stSide.xX, stDirection.xY, p_stStep->stSide.xY * stDirection.xX);
+    xDot = R3_FMA(stAxis.xZ, p_stStep->stNormal.xZ,
+                  R3_FMA(stAxis.xX, p_stStep->stNormal.xX, stAxis.xY * p_stStep->stNormal.xY));
+    if (xDot > 0.0f) {
+        p_stStep->stNormal.xX = stAxis.xX;
+        p_stStep->stNormal.xY = stAxis.xY;
+        p_stStep->stNormal.xZ = stAxis.xZ;
+    } else {
+        p_stStep->stNormal.xX = -stAxis.xX;
+        p_stStep->stNormal.xY = -stAxis.xY;
+        p_stStep->stNormal.xZ = -stAxis.xZ;
+    }
+    p_stStep->xAlpha = 1.0f;
+    p_stStep->p_vMaterial = p_vMaterial;
+}
+
+extern ubiU32 AGO_g_ulUnknown28c98;
+extern ubiU8 GLI_g_bWorldSpriteFlag;
+extern ubiU32 HIE_g_ulFakeInstanceCondition;
+extern ubiS8 LUM_g_a_cLightActive[];
+extern MTH4D_tdstVector LUM_g_a_stLightPositions[];   /* LUM_tdstLightPosition (16 octets : position) */
+extern ubiS32 AGO_g_lIconTextureState;
+
+void GLI_vRemoveLights(void);
+ubiU8 EngineIsFrozen(void);
+float GLI_vGetGlobalAlpha(void);
+void GLI_vEndWorldSprites(void);
+void GLI_vDrawWorldOrthoPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
+                                     GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam, MTH3D_tdstVector *p_stAxis1,
+                                     MTH3D_tdstVector *p_stAxis2);
+void GLI_v_DisplayTobies(GLD_tdstViewportAttributes *p_stVpt);
+void AGO2_vDisplayAllParts(GLD_tdstViewportAttributes *p_stVpt);
+void AGO3_vDisplayAll(GLD_tdstViewportAttributes *p_stVpt);
+void AGO_vDisplayTriangles(GLD_tdstViewportAttributes *p_stVpt);
+void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt);
+
+#define AGO_C_xFootStepSize 0.75f
+#define AGO_C_xLightSpriteSize 1.0f
+#define AGO_C_xMaxAlpha 255.0f
+#define AGO_C_ulNoGroup 0xffffffffu
+
+/* 0x16b00 : réaffiche tout sans rien faire avancer : traces de pas, AGO2, AGO3, « tobies », sprites des lumières,
+ * puis les particules groupe par groupe (dans l'ordre de la première particule non affichée de chaque groupe), et les
+ * triangles. */
+void AGO_vReDisplayAllParts(GLD_tdstViewportAttributes *p_stVpt)
+{
+    MTH_tdxReal xSavedAlpha;
+    ubiU32 i;
+
+    GLI_vPrepareDisplayingAGOs(p_stVpt);
+    if (HIE_g_ulFakeInstanceCondition == 0 && fn_bIsEngineInPause() == 0 && EngineIsFrozen() == 0)
+        GLI_vRemoveLights();
+
+    AGO_g_lIconTextureState = 0;
+    for (i = 0; i < AGO_g_ulNbFootSteps; i++) {
+        AGO_tdstFootStep *p_stStep = &AGO_g_a_stFootSteps[i];
+
+        if (p_stStep->xAlpha > 0.0f) {
+            GLI_vSetGlobalAlpha(AGO_C_xMaxAlpha * p_stStep->xAlpha);
+            GLI_vDrawWorldOrthoPlanarSprite(&p_stStep->stPosition.xX, p_stStep->p_vMaterial, AGO_C_xFootStepSize,
+                                            AGO_C_xFootStepSize, p_stVpt, 1, (MTH3D_tdstVector *)&p_stStep->stSide,
+                                            (MTH3D_tdstVector *)&p_stStep->stNormal);
+        }
+    }
+    GLI_vSetGlobalAlpha(AGO_C_xMaxAlpha);
+    AGO_g_lIconTextureState = 0;
+    AGO2_vDisplayAllParts(p_stVpt);
+    AGO3_vDisplayAll(p_stVpt);
+    GLI_v_DisplayTobies(p_stVpt);
+    GLI_vEndWorldSprites();
+
+    if (AGO_g_ulUnknown21600 != 0) {
+        GLI_vSetGlobalAlpha(AGO_C_xMaxAlpha);
+        for (i = 0; i < AGO_g_ulUnknown21600; i++)
+            if (LUM_g_a_cLightActive[i] != 0)
+                GLI_vDrawWorldSprite(&LUM_g_a_stLightPositions[i].xX, AGO_g_p_vLightSpriteMaterial,
+                                     AGO_C_xLightSpriteSize, AGO_C_xLightSpriteSize, p_stVpt, 1);
+        GLI_vEndWorldSprites();
+    }
+
+    if (AGO_g_ulNbParts == 0) {
+        AGO_vDisplayTriangles(p_stVpt);
+        return;
+    }
+
+    xSavedAlpha = GLI_vGetGlobalAlpha();
+    GLI_g_bWorldSpriteFlag = 1;
+    AGO_g_bDisplaying2D = 1;
+    AGO_g_ulUnknown28c98 = 0;
+    if (AGO_g_ulNbParts != 0) {
+        ubiU32 ulFirst = 0;
+        ubiU32 ulNextGroup;
+
+        for (i = 0; i < AGO_g_ulNbParts; i++)
+            AGO_g_a_stParts[i].bDisplayed = 0;
+        do {
+            ubiU32 ulGroup = AGO_g_a_stParts[ulFirst].ulDisplayGroup;
+
+            ulNextGroup = AGO_C_ulNoGroup;
+            GLI_vEndWorldSprites();
+            AGO_g_lIconTextureState = (ubiS32)ulGroup;
+            for (i = ulFirst; i < AGO_g_ulNbParts; i++) {
+                AGO_tdstPart *p_stPart = &AGO_g_a_stParts[i];
+
+                if (p_stPart->ulDisplayGroup == ulGroup) {
+                    AGO_vDisplayPart(i, p_stVpt);
+                    p_stPart->bDisplayed = 1;
+                } else if (ulNextGroup == AGO_C_ulNoGroup && p_stPart->bDisplayed == 0) {
+                    ulNextGroup = p_stPart->ulDisplayGroup;
+                    ulFirst = i;
+                }
+            }
+        } while (ulNextGroup != AGO_C_ulNoGroup);
+    }
+    GLI_vEndWorldSprites();
+    GLI_g_bWorldSpriteFlag = 0;
+    AGO_g_ulUnknown28c98 = 0;
+    AGO_vDisplayTriangles(p_stVpt);
+    AGO_g_bDisplaying2D = 0;
+    AGO_g_ulUnknown28c98 = 0;
+    GLI_vSetGlobalAlpha(xSavedAlpha);
+    AGO_g_bUnknownae38 = 0;
+}
+
+extern MTH3D_tdstVector AGO_g_stMainCharPosition;
+extern ubiU32 AGO_g_ulUnknown28cdc;
+extern MTH3D_tdstVector AGO_g_stMainCharPrevPosition;
+extern MTH3D_tdstVector AGO_g_stMainCharPosition2;
+extern ubiS32 AGO_g_bSpecialCharactersMode;
+extern ubiU8 SCT_g_bOnlySpecialCharacters;
+extern ubiS8 GLI_g_bRandomFog;
+extern ubiU8 GLI_g_ucWorldSpriteResult;
+extern ubiU8 GLI_g_bDrawingWorldSprite;
+extern MTH_tdxReal GLI_g_xWorldSpriteParam;
+extern MTH_tdxReal GLI_g_xFrameLengthScale;
+
+void AGO2_vProcessAllParts(void);
+void AGO3_vBurryDiedParts(void);
+void AGO3_vProcessAll(void);
+void AGO_vProcessPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt);
+void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial,
+                      float xSize);
+
+
+#define AGO_C_xMaxFrameLength 0.0833333358f   /* durée de trame au-delà de laquelle on prend 1/60 s */
+#define AGO_C_xDefaultFrameLength 0.0166666675f
+#define AGO_C_xFootStepFadeSpeed 0.00999999978f
+#define AGO_C_ucRandomFogPeriod 10
+#define AGO_C_ulFlagLifeTime 0x00010000u      /* tuée quand l'âge dépasse xUnknown68 */
+#define AGO_C_ulFlagCountDown 0x00200000u     /* xUnknown68 décrémenté de 1 à chaque trame, tuée sous 0 */
+#define AGO_C_ulFlagKillAboveZ 0x00040000u    /* tuée quand Z initial > xUnknown68 (supposé) */
+#define AGO_C_ulFlagKillBelowZ 0x00100000u    /* tuée quand Z initial < xUnknown68 (supposé) */
+#define AGO_C_ulFlagNoDrawingWorldSprite 0x04000000u
+#define AGO_C_ulFlagNoWorldSpriteFlag 0x00400000u
+#define AGO_C_ulFlagSpawnOnDeath1 0x00020000u /* les deux : une particule 68 peut naître à la mort (supposé) */
+#define AGO_C_ulFlagSpawnOnDeath2 0x00080000u
+#define AGO_C_ulTypeFixedFrameScale 12
+#define AGO_C_ulTypeSpawnedOnDeath 68
+#define AGO_C_xSpawnChanceMin (-6.0f)         /* -6 + 7 × hasard : une chance sur 7 d'être positif */
+#define AGO_C_xSpawnChanceRange 7.0f
+#define AGO_C_xRandMax 32767.0f
+
+/* Position (translation de la matrice globale) du premier perso principal */
+static void AGO_fn_vGetMainCharacterPosition(MTH3D_tdstVector *p_stPos)
+{
+    HIE_tdstSuperObject *hSO = MC_fn_hGetCharacterInMainCharacterNode(MC_fn_hGetFirstMainCharNode());
+    MAT_tdstTransformation *p_stMatrix = (MAT_tdstTransformation *)hSO->hGlobalMatrix;
+
+    p_stPos->xX = p_stMatrix->stTransformMatrix.stCol_3.xX;
+    p_stPos->xY = p_stMatrix->stTransformMatrix.stCol_3.xY;
+    p_stPos->xZ = p_stMatrix->stTransformMatrix.stCol_3.xZ;
+}
+
+/* 0x16e60 : fait avancer et affiche tous les effets de la trame : position du perso principal, heure et durée de
+ * trame, traces de pas (qui s'effacent), AGO2, AGO3, « tobies », sprites des lumières, puis les particules (mort
+ * selon leurs drapeaux, éventuellement remplacées par une particule 68) traitées groupe par groupe, et les
+ * triangles */
+void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
+{
+    MTH3D_tdstVector stPos;
+    MTH_tdxReal xTime, xSavedAlpha, xFade;
+    ubiU8 ucOnlySpecial;
+    ubiU32 i;
+
+    if (AGO_g_ucUnknown28c7c == 0) {
+        AGO_g_ucUnknown28c7c = 1;
+    } else {
+        AGO_g_stMainCharPrevPosition.xX = AGO_g_stMainCharPosition.xX;
+        AGO_g_stMainCharPrevPosition.xY = AGO_g_stMainCharPosition.xY;
+        AGO_g_stMainCharPrevPosition.xZ = AGO_g_stMainCharPosition.xZ;
+    }
+    AGO_fn_vGetMainCharacterPosition(&stPos);
+    AGO_g_stMainCharPosition.xX = stPos.xX;
+    AGO_g_stMainCharPosition.xY = stPos.xY;
+    AGO_g_stMainCharPosition.xZ = stPos.xZ;
+    AGO_g_stMainCharPosition2.xX = stPos.xX;
+    AGO_g_stMainCharPosition2.xY = stPos.xY;
+    AGO_g_stMainCharPosition2.xZ = stPos.xZ;
+
+    GLI_vPrepareDisplayingAGOs(p_stVpt);
+    if (HIE_g_ulFakeInstanceCondition == 0 && fn_bIsEngineInPause() == 0 && EngineIsFrozen() == 0)
+        GLI_vRemoveLights();
+
+    /* heure et durée de trame (nulle en pause, bornée) */
+    xTime = AGO_fn_xUpdateCurrentTime();
+    if (AGO_g_xUnknown28c8c == 0.0f) {
+        AGO_g_xFrameParam = 0.0f;
+        AGO_g_xUnknown28c8c = xTime;
+    } else if (fn_bIsEngineInPause() != 0 || EngineIsFrozen() != 0) {
+        AGO_g_xFrameParam = 0.0f;
+        GLI_g_xCurrentTime = AGO_g_xUnknown28c8c;
+    } else {
+        MTH_tdxReal xNow = GLI_g_xCurrentTime;
+
+        AGO_g_xFrameParam = xNow - AGO_g_xUnknown28c8c;
+        AGO_g_xUnknown28c8c = xNow;
+    }
+    if (AGO_g_xFrameParam > AGO_C_xMaxFrameLength)
+        AGO_g_xFrameParam = AGO_C_xDefaultFrameLength;
+    if (AGO_g_xFrameParam < 0.0f)
+        AGO_g_xFrameParam = 0.0f;
+
+    /* passage au mode « seulement les persos spéciaux » (ou retour) : toutes les particules disparaissent */
+    ucOnlySpecial = SCT_g_bOnlySpecialCharacters;
+    if (ucOnlySpecial != 0 && AGO_g_bSpecialCharactersMode == 0 && AGO_g_ucUnknown28ca0 == 0) {
+        AGO_g_bSpecialCharactersMode = 1;
+        AGO_g_ulNbParts = 0;
+        AGO_g_lNbLimitedParts = 0;
+    } else if (ucOnlySpecial == 0 && AGO_g_bSpecialCharactersMode != 0 && AGO_g_ucUnknown28ca0 == 0) {
+        AGO_g_bSpecialCharactersMode = 0;
+        AGO_g_ulNbParts = 0;
+        AGO_g_lNbLimitedParts = 0;
+    }
+    if (GLI_g_bRandomFog != 0) {
+        GLI_g_bRandomFog = (ubiS8)(GLI_g_bRandomFog + 1);
+        if (GLI_g_bRandomFog == AGO_C_ucRandomFogPeriod)
+            GLI_g_bRandomFog = 0;
+    }
+
+    /* traces de pas */
+    xFade = AGO_C_xFootStepFadeSpeed * AGO_g_xFrameParam;
+    for (i = 0; i < AGO_g_ulNbFootSteps; i++)
+        if (AGO_g_a_stFootSteps[i].xAlpha > 0.0f)
+            AGO_g_a_stFootSteps[i].xAlpha = AGO_g_a_stFootSteps[i].xAlpha - xFade;
+    AGO_g_lIconTextureState = 0;
+    for (i = 0; i < AGO_g_ulNbFootSteps; i++) {
+        AGO_tdstFootStep *p_stStep = &AGO_g_a_stFootSteps[i];
+
+        if (p_stStep->xAlpha > 0.0f) {
+            GLI_vSetGlobalAlpha(AGO_C_xMaxAlpha * p_stStep->xAlpha);
+            GLI_vDrawWorldOrthoPlanarSprite(&p_stStep->stPosition.xX, p_stStep->p_vMaterial, AGO_C_xFootStepSize,
+                                            AGO_C_xFootStepSize, p_stVpt, 1, (MTH3D_tdstVector *)&p_stStep->stSide,
+                                            (MTH3D_tdstVector *)&p_stStep->stNormal);
+        }
+    }
+    GLI_vSetGlobalAlpha(AGO_C_xMaxAlpha);
+    AGO2_vProcessAllParts();
+    AGO_g_lIconTextureState = 0;
+    AGO2_vDisplayAllParts(p_stVpt);
+    AGO3_vBurryDiedParts();
+    AGO3_vProcessAll();
+    AGO_g_lIconTextureState = 0;
+    AGO3_vDisplayAll(p_stVpt);
+    GLI_v_DisplayTobies(p_stVpt);
+    GLI_vEndWorldSprites();
+    if (AGO_g_ulUnknown21600 != 0) {
+        GLI_vSetGlobalAlpha(AGO_C_xMaxAlpha);
+        for (i = 0; i < AGO_g_ulUnknown21600; i++)
+            if (LUM_g_a_cLightActive[i] != 0)
+                GLI_vDrawWorldSprite(&LUM_g_a_stLightPositions[i].xX, AGO_g_p_vLightSpriteMaterial,
+                                     AGO_C_xLightSpriteSize, AGO_C_xLightSpriteSize, p_stVpt, 1);
+        GLI_vEndWorldSprites();
+    }
+    if (AGO_g_ulNbParts == 0) {
+        AGO_vDisplayTriangles(p_stVpt);
+        return;
+    }
+
+    /* mort des particules */
+    AGO_g_ulUnknown28cdc = AGO_g_ulUnknown28cdc == 0;
+    xSavedAlpha = GLI_vGetGlobalAlpha();
+    GLI_g_bWorldSpriteFlag = 1;
+    for (i = 0; i < AGO_g_ulNbParts; i++) {
+        AGO_tdstPart *p_stPart = &AGO_g_a_stParts[i];
+        ubiU32 ulFlags = p_stPart->ulFlags;
+        ubiU8 bKill = 0;
+        ubiU8 ucResult;
+
+        if (ulFlags & AGO_C_ulFlagLifeTime) {
+            if (GLI_g_xCurrentTime - p_stPart->xBirthTime > p_stPart->xUnknown68)
+                bKill = 1;
+        } else if (ulFlags & AGO_C_ulFlagCountDown) {
+            p_stPart->xUnknown68 = p_stPart->xUnknown68 - 1.0f;
+            if (p_stPart->xUnknown68 < 0.0f)
+                bKill = 1;
+        }
+        if (ulFlags & AGO_C_ulFlagKillAboveZ) {
+            if (p_stPart->stInitialPosition.xZ > p_stPart->xUnknown68)
+                bKill = 1;
+        } else if (ulFlags & AGO_C_ulFlagKillBelowZ) {
+            if (p_stPart->stInitialPosition.xZ < p_stPart->xUnknown68)
+                bKill = 1;
+        }
+        if (!(p_stPart->xParam70 > 0.0f))
+            bKill = 1;
+        GLI_g_ucWorldSpriteResult = 0;
+        if ((p_stPart->ulFlags & AGO_C_ulFlagNoDrawingWorldSprite) == 0)
+            GLI_g_bDrawingWorldSprite = 1;
+        GLI_g_xFrameLengthScale =
+            AGO_M_ulType(p_stPart->ulFlags) == AGO_C_ulTypeFixedFrameScale ? 1.0f : p_stPart->xParam58;
+        GLI_g_bWorldSpriteFlag = (p_stPart->ulFlags & AGO_C_ulFlagNoWorldSpriteFlag) == 0;
+        GLI_g_xWorldSpriteParam = (MTH_tdxReal)p_stPart->ulUnknown04;
+        p_stPart->ulDisplayGroup = (ubiU32)GLI_xRefreshAnimatedTextureIfNeeded(p_stPart->p_stMaterial);
+        ucResult = GLI_g_ucWorldSpriteResult;
+        GLI_g_bDrawingWorldSprite = 0;
+        p_stPart->bDisplayed = 0;
+        if (ucResult != 0)
+            bKill = 1;
+        if (!bKill && (p_stPart->ulFlags & AGO_C_ulFlagDead) == 0)
+            continue;
+        ulFlags = p_stPart->ulFlags;
+        if ((ulFlags & AGO_C_ulFlagSpawnOnDeath1) && (ulFlags & AGO_C_ulFlagSpawnOnDeath2)) {
+            MTH_tdxReal xRand = (MTH_tdxReal)rand();
+
+            if (AGO_C_xSpawnChanceMin + AGO_C_xSpawnChanceRange * xRand / AGO_C_xRandMax > 0.0f)
+                AGO_vAddParticle(AGO_C_ulTypeSpawnedOnDeath, &p_stPart->stInitialPosition, &p_stPart->stSpeed,
+                                 p_stPart->p_stMaterial, 1.0f);
+        }
+        p_stPart->ulFlags |= AGO_C_ulFlagDead;
+    }
+    AGO_vDestroyAllParts();
+
+    /* traitement et affichage groupe par groupe */
+    AGO_g_bDisplaying2D = 1;
+    AGO_g_ulUnknown28c98 = 0;
+    if (AGO_g_ulNbParts != 0) {
+        ubiU32 ulFirst = 0;
+        ubiU32 ulNextGroup;
+
+        do {
+            ubiU32 ulGroup = AGO_g_a_stParts[ulFirst].ulDisplayGroup;
+
+            ulNextGroup = AGO_C_ulNoGroup;
+            GLI_vEndWorldSprites();
+            AGO_g_lIconTextureState = (ubiS32)ulGroup;
+            for (i = ulFirst; i < AGO_g_ulNbParts; i++) {
+                AGO_tdstPart *p_stPart = &AGO_g_a_stParts[i];
+
+                if (p_stPart->ulDisplayGroup == ulGroup) {
+                    AGO_vProcessPart(i, p_stVpt);
+                    p_stPart->bDisplayed = 1;
+                } else if (ulNextGroup == AGO_C_ulNoGroup && p_stPart->bDisplayed == 0) {
+                    ulNextGroup = p_stPart->ulDisplayGroup;
+                    ulFirst = i;
+                }
+            }
+        } while (ulNextGroup != AGO_C_ulNoGroup);
+    }
+    GLI_vEndWorldSprites();
+    GLI_g_bWorldSpriteFlag = 0;
+    AGO_g_ulUnknown28c98 = 0;
+    AGO_vDisplayTriangles(p_stVpt);
+    AGO_g_bDisplaying2D = 0;
+    AGO_g_ulUnknown28c98 = 0;
+    GLI_vSetGlobalAlpha(xSavedAlpha);
+    AGO_g_bUnknownae38 = 0;
 }

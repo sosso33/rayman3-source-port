@@ -1833,3 +1833,125 @@ void AGO2_DisplayFFRing(AGO2_Part_ *p_stPart)
     }
     p_stPart->ulFlags |= AGO2_C_ulFlagDead;
 }
+
+/* ===================================================================================================== *
+ * Vague 7 (lot fx) : enregistrement des types AGO2
+ * ===================================================================================================== */
+
+/* Fonctions des types pas encore déclarées (certaines laissent un résultat dans r3 : déclarées comme telles plus
+ * haut, d'où les conversions dans la table) */
+void AGO2_ProcessLightning(AGO2_Part_ *p_stPart);
+ubiU32 AGO2_CreateSerialCameraParticleSnow(AGO2_M_CREATE_PARAMS);
+void AGO2_ProcessSnowParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit(AGO2_Part_ *p_stPart);
+ubiU32 AGO2_CreateSerialCameraParticleLeaves(AGO2_M_CREATE_PARAMS);
+void AGO2_ProcessLeavesParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit(AGO2_Part_ *p_stPart);
+void AGO2_ProcessEmpty(AGO2_Part_ *p_stPart);
+void AGO2_DisplayFireWall(AGO2_Part_ *p_stPart);
+void AGO2_DisplayFireWall2(AGO2_Part_ *p_stPart);
+void AGO2_DisplayFFWhirl(AGO2_Part_ *p_stPart);
+ubiU32 AGO2_CreateBalloon(AGO2_M_CREATE_PARAMS);
+void AGO2_ProcessIce(AGO2_Part_ *p_stPart);
+ubiU32 AGO2_CreateForceField(AGO2_M_CREATE_PARAMS);
+void AGO2_DisplayAuraStorm(AGO2_Part_ *p_stPart);
+void GLI_v_StartDrawingRain(GLD_tdstViewportAttributes *p_stVpt);
+void GLI_v_StopDrawingRain(GLD_tdstViewportAttributes *p_stVpt);
+
+/* Types AGO2 */
+#define AGO2_C_ulTypeOrdinary 1
+#define AGO2_C_ulTypeRain 2
+#define AGO2_C_ulTypeLightning 3
+#define AGO2_C_ulTypeFlow 4
+#define AGO2_C_ulTypeFlowMotionBlur 5
+#define AGO2_C_ulTypeSnow 6
+#define AGO2_C_ulTypeLeaves 7
+#define AGO2_C_ulTypeBees 8
+#define AGO2_C_ulTypeFire 9
+#define AGO2_C_ulTypeFireWall 10
+#define AGO2_C_ulTypeFFRing 11
+#define AGO2_C_ulTypeFFWhirl 12
+#define AGO2_C_ulTypeFireWall2 13
+#define AGO2_C_ulTypeBalloon 14
+#define AGO2_C_ulTypeForceField 15
+#define AGO2_C_ulTypeIce 16
+#define AGO2_C_ulTypeCylinder 17
+#define AGO2_C_ulTypeAuraStorm 18
+#define AGO2_C_ulTypeRainNearCamera 19
+
+/* Remplit une entrée de la table des types */
+static void AGO2_fn_vSetType(ubiU32 ulType, AGO2_tdfnCreate p_fnCreate, AGO2_tdfnViewportFunction p_fnBegin,
+                             AGO2_tdfnPartFunction p_fnDisplay, AGO2_tdfnViewportFunction p_fnEnd,
+                             AGO2_tdfnPartFunction p_fnProcess, AGO2_tdfnPartFunction p_fnFade,
+                             AGO2_tdfnPartFunction p_fnShrink)
+{
+    AGO2_tdstTypeDesc *p_stType = &AGO2_g_a_stTypes[ulType];
+
+    p_stType->p_fnCreate = p_fnCreate;
+    p_stType->p_fnBeginDisplay = p_fnBegin;
+    p_stType->p_fnDisplay = p_fnDisplay;
+    p_stType->p_fnEndDisplay = p_fnEnd;
+    p_stType->p_fnProcess = p_fnProcess;
+    p_stType->p_fnFade = p_fnFade;
+    p_stType->p_fnShrink = p_fnShrink;
+}
+
+/* 0x213d0 — première initialisation : table des types vidée puis remplie (types 0 à 19), aucune particule, tas
+ * vidé, table des cosinus. Les types de pluie (et feu, flots, neige, feuilles) encadrent leur affichage par le début
+ * et la fin du dessin de la pluie. */
+void AGO2_vFirstInitAndRegisterAGO2Types(void)
+{
+    MTH_tdxReal xAngle = 0.0f;
+    ubiS32 i;
+
+    memset(AGO2_g_a_stTypes, 0, sizeof(AGO2_tdstTypeDesc) * AGO2_C_ulNbTypes);
+    AGO2_g_ulNbParts = 0;
+    AGO2_MEM_Init();
+    for (i = 0; i < AGO2_C_lNbCosValues; i++) {
+        AGO2_g_a_xCosTable[i] = (MTH_tdxReal)cos((double)xAngle);
+        xAngle += AGO2_C_xCosStep;
+    }
+
+    AGO2_fn_vSetType(0, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+    AGO2_fn_vSetType(AGO2_C_ulTypeOrdinary, AGO2_CreateOrdinaryParticle, NULL,
+                     (AGO2_tdfnPartFunction)(void *)AGO2_DisplayOrdinarySprite, NULL,
+                     AGO2_ProcessSimpleParticleWithSpeedAndGravity, AGO2_FadeNormal, AGO2_ShrinkNormal);
+    AGO2_fn_vSetType(AGO2_C_ulTypeRain, AGO2_CreateSerialCameraParticleRain, GLI_v_StartDrawingRain,
+                     AGO2_DisplayRainParticleSpriteGroup, GLI_v_StopDrawingRain,
+                     AGO2_ProcessRainParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit, NULL, NULL);
+    AGO2_fn_vSetType(AGO2_C_ulTypeLightning, AGO2_CreateLightning, NULL,
+                     (AGO2_tdfnPartFunction)(void *)AGO2_DisplayLightning, NULL, AGO2_ProcessLightning, NULL, NULL);
+    AGO2_fn_vSetType(AGO2_C_ulTypeFlow, AGO2_CreateFlow, GLI_v_StartDrawingRain, AGO2_DisplayFlow,
+                     GLI_v_StopDrawingRain, AGO2_ProcessFlow, AGO2_FadeFlow, NULL);
+    AGO2_fn_vSetType(AGO2_C_ulTypeFlowMotionBlur, AGO2_CreateFlow, GLI_v_StartDrawingRain,
+                     AGO2_DisplayFlowMotionBlur, GLI_v_StopDrawingRain, AGO2_ProcessFlow, AGO2_FadeFlow, NULL);
+    AGO2_fn_vSetType(AGO2_C_ulTypeSnow, AGO2_CreateSerialCameraParticleSnow, GLI_v_StartDrawingRain,
+                     AGO2_DisplayFlow, GLI_v_StopDrawingRain,
+                     AGO2_ProcessSnowParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit, NULL, NULL);
+    AGO2_fn_vSetType(AGO2_C_ulTypeLeaves, AGO2_CreateSerialCameraParticleLeaves, GLI_v_StartDrawingRain,
+                     AGO2_DisplayLeaves, GLI_v_StopDrawingRain,
+                     AGO2_ProcessLeavesParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit, NULL, NULL);
+    AGO2_fn_vSetType(AGO2_C_ulTypeBees, AGO2_CreateBees, NULL, AGO2_DisplayBees, NULL, AGO2_ProcessBees, NULL,
+                     NULL);
+    AGO2_fn_vSetType(AGO2_C_ulTypeFire, AGO2_CreateFire, GLI_v_StartDrawingRain, AGO2_DisplayFlow,
+                     GLI_v_StopDrawingRain, AGO2_ProcessFire, AGO2_FadeFire, AGO2_ShrinkFire);
+    AGO2_fn_vSetType(AGO2_C_ulTypeFireWall, AGO2_CreateFireWall, NULL, AGO2_DisplayFireWall, NULL,
+                     AGO2_ProcessEmpty, NULL, NULL);
+    AGO2_fn_vSetType(AGO2_C_ulTypeFFRing, AGO2_CreateFFRing, NULL, AGO2_DisplayFFRing, NULL, AGO2_ProcessEmpty,
+                     NULL, NULL);
+    AGO2_fn_vSetType(AGO2_C_ulTypeFFWhirl, AGO2_CreateFFRing, NULL, AGO2_DisplayFFWhirl, NULL, AGO2_ProcessEmpty,
+                     NULL, NULL);
+    AGO2_fn_vSetType(AGO2_C_ulTypeFireWall2, AGO2_CreateFireWall, NULL, AGO2_DisplayFireWall2, NULL,
+                     AGO2_ProcessEmpty, NULL, NULL);
+    AGO2_fn_vSetType(AGO2_C_ulTypeBalloon, AGO2_CreateBalloon, NULL, AGO2_DisplayBalloon, NULL,
+                     AGO2_ProcessBalloon, NULL, NULL);
+    AGO2_fn_vSetType(AGO2_C_ulTypeForceField, AGO2_CreateForceField, NULL, AGO2_DisplayForceField, NULL,
+                     AGO2_ProcessForceField, NULL, NULL);
+    AGO2_fn_vSetType(AGO2_C_ulTypeIce, AGO2_CreateIce, NULL, (AGO2_tdfnPartFunction)(void *)AGO2_DisplayIce, NULL,
+                     AGO2_ProcessIce, NULL, NULL);
+    AGO2_fn_vSetType(AGO2_C_ulTypeCylinder, AGO2_CreateCylinder, NULL, AGO2_DisplayCylinder, NULL,
+                     AGO2_ProcessDieAtOnce, NULL, NULL);
+    AGO2_fn_vSetType(AGO2_C_ulTypeAuraStorm, AGO2_CreateCylinder, NULL, AGO2_DisplayAuraStorm, NULL,
+                     AGO2_ProcessDieAtOnce, NULL, NULL);
+    AGO2_fn_vSetType(AGO2_C_ulTypeRainNearCamera, AGO2_CreateSerialCameraParticleRain, GLI_v_StartDrawingRain,
+                     AGO2_DisplayRainParticleSpriteGroup, GLI_v_StopDrawingRain,
+                     AGO2_ProcessRainNearCameraParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit, NULL, NULL);
+}

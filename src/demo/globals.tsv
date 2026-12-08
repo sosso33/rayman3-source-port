@@ -1,9 +1,9 @@
 DEMO_g_szDemoFileName	0x24c350	20	char[] : nom du fichier de démo à charger (taille estimée : écart avec la globale suivante)
-DEMO_g_ucDemoBufferState	0x24c364	1	ubiU8 : remis à 0 à l'allocation du tampon (rôle supposé)
+DEMO_g_szMapToLoad	0x24c364	20	char[20] : niveau à charger à la fin de la démo (vidé à l allocation du tampon)
 DEMO_g_lTestInputDuringDemo	0x24c378	4	ubiS32 : tester les entrées pendant une démo (supposé : interrompre la démo)
 DEMO_g_uwLoadDemoRequested	0x24c37c	2	ubiU16 : non nul quand une démo doit être chargée
 DEMO_g_uwFirstInitDone	0x24c380	2	ubiU16 : remis à 0 par DEMO_fn_vCloseFirstInit (supposé)
-DEMO_g_lGameInitialized	0x24c3e0	4	ubiS32 : remis à 0 par DEMO_fn_vDesInitGame (supposé)
+DEMO_g_p_stSOList	0x24c3e0	4	DEMO_tdstSOList* : persos de la démo, désignés par leur rang (remis à NULL par DEMO_fn_vDesInitGame)
 DEMO_g_p_vDemoBuffer	0x24c3f8	4	void* : tampon des démos (0x1f4000 octets)
 DEMO_g_lReadMode	0x24c384	4	ubiS32 : mode de lecture demandé à DEMO_fn_vPrepareForRead (supposé)
 DEMO_g_ulReadPosition	0x24c3ec	4	ubiU32 : position de lecture dans le tampon (supposé)
@@ -11,3 +11,7 @@ DEMO_g_p_vReadPointer	0x24c3f4	4	void* : pointeur de lecture dans le tampon des 
 DEMO_g_ulFrameCounter	0x24c3e8	4	ubiU32 : trames lues (supposé)
 DEMO_g_ulStartTime	0x24c3e4	4	ubiU32 : heure du moteur au début de la lecture
 DEMO_g_ulDemoHeader	0x24c3f0	4	ubiU32 : premier mot du fichier de démo (en-tête, supposé)
+DEMO_g_lNbDeferredReads	0x24c38c	4	ubiS32 : nombre de positions de canaux à relire en fin de trame
+DEMO_g_a_p_vDeferredReads	0x24c390	80	void*[20] : positions dans la démo des canaux à relire en fin de trame (taille d après l écart)
+DEMO_g_bNoTimeSync	0x24c3fc	4	ubiU32 : non nul : la lecture ne se cale pas sur l horloge (pas d attente ni de rattrapage ; supposé)
+DEMO_g_a_hIntermStates	0x24c2d0	128	tdstState*[32] : états intermédiaires désignés par un rang négatif dans la démo (taille d après l écart)

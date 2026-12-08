@@ -47,9 +47,13 @@ R3_CHECK_OFFSET(GEO_tdstVisualSet, lNumberOfRLI, 0x14);
  * Champ à ajouter dans src/geo/geo.h. */
 typedef struct GLI_tdstIndexedTrianglesView {
     GLI_tdhMaterial hMaterial;               /* +0x00 */
-    ubiU8 aOtherFields[0x44];                /* +0x04 champs décrits dans geo.h */
+    ubiU8 aOtherFields04[0x1c - 0x04];       /* +0x04 champs décrits dans geo.h */
+    ubiS16 *d_xListOfFacesEdges;             /* +0x1c par face, n° de ses trois arêtes (GLI_vComputeEdges ; aPad1c
+                                                dans geo.h) */
+    ubiU8 aOtherFields20[0x48 - 0x20];       /* +0x20 champs décrits dans geo.h */
     ubiU32 ulMultiTextureMode;               /* +0x48 GLI_C_ulMultiTexture… (nom supposé) */
 } GLI_tdstIndexedTrianglesView;
+R3_CHECK_OFFSET(GLI_tdstIndexedTrianglesView, d_xListOfFacesEdges, 0x1c);
 R3_CHECK_OFFSET(GLI_tdstIndexedTrianglesView, ulMultiTextureMode, 0x48);
 
 /* Capacités du périphérique Direct3D 8 (D3DCAPS8), seulement le champ lu par la version Mac. */
@@ -518,11 +522,12 @@ typedef struct GLI_tdstBigBossLifeBars_ {
 /* Champs de GEO_tdstGeometricObject utilisés par le contour (dans le bourrage de geo.h, à y ajouter) */
 typedef struct GLI_tdstGeometricObjectOutlineView {
     ubiU8 aUnknown0[0x3c];
-    void *p_vOutlineEdges;                   /* +0x3c arêtes du contour (calculées à la demande, supposé) */
-    ubiU8 aUnknown40[2];
+    void *p_vOutlineEdges;                   /* +0x3c arêtes de l'objet (GLI_tdstEdge, calculées à la demande) */
+    ubiS16 xNbOutlineEdges;                  /* +0x40 */
     ubiU8 bOutlineOn;                        /* +0x42 */
 } GLI_tdstGeometricObjectOutlineView;
 R3_CHECK_OFFSET(GLI_tdstGeometricObjectOutlineView, bOutlineOn, 0x42);
+#define GLI_M_OutlineView(p_stObj) ((GLI_tdstGeometricObjectOutlineView *)(p_stObj))
 
 /* Sprite transparent du monde en attente de dessin (noms supposés) */
 typedef struct GLI_tdstTransparentWorldSprite_ {
@@ -541,13 +546,31 @@ R3_CHECK_OFFSET(GLI_tdstTransparentWorldSprite, ulColor, 0x38);
 #define GLI_C_cOrthoPlanarSprite 2
 #define GLI_C_cQuad 3
 
-/* Sprite indexé d'un élément « sprites » (44 octets ; vue partielle, à déplacer dans src/geo) */
-typedef struct GLI_tdstIndexedSpriteView {
-    ubiU8 aUnknown0[0x14];
+/* Description d'un sprite (vue partielle, noms supposés ; champs lus par GLI_vDrawIndexedSprite et l'envoi des
+ * éléments « sprites ») */
+typedef struct GLI_tdstSpriteDescView {
+    ubiU8 aUnknown0[0x04];
+    ubiS16 *p_xFlags;                        /* +0x04 GLI_C_xSprite… */
+    ubiU8 aUnknown8[0x0c - 0x08];
+    float *p_xSize;                          /* +0x0c demi-largeur, demi-hauteur */
+    ubiU8 aUnknown10[0x14 - 0x10];
     GLI_tdstMaterial **p_hVisualMaterial;    /* +0x14 matériau visuel : pointe sur le matériau */
-    ubiU8 aUnknown18[0x2c - 0x18];
+} GLI_tdstSpriteDescView;
+R3_CHECK_OFFSET(GLI_tdstSpriteDescView, p_hVisualMaterial, 0x14);
+#define GLI_C_xSpriteWhite 0x0001            /* *p_xFlags : sommets blancs (sinon couleur du matériau) */
+#define GLI_C_xSpriteHidden 0x0004           /* *p_xFlags : sprite non dessiné */
+
+/* Sprite indexé d'un élément « sprites » (44 octets ; vue partielle, GEO_tdstIndexedSprite dans geo_int.h) */
+typedef struct GLI_tdstIndexedSpriteView {
+    GLI_tdstSpriteDescView *p_stSprite;      /* +0x00 (vague 7 : le matériau est lu à travers ce pointeur, et non
+                                                à +0x14 du sprite indexé) */
+    ubiU8 aUnknown4[0x28 - 0x04];
+    ubiS16 xCenterPoint;                     /* +0x28 point de l'objet où le sprite est placé */
+    ubiU8 aUnknown2a[0x2c - 0x2a];
 } GLI_tdstIndexedSpriteView;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(GLI_tdstIndexedSpriteView) == 0x2c, "GLI_tdstIndexedSpriteView");
+#endif
 
 /* GEO_tdstElementSprite (vue partielle, à déplacer dans src/geo) */
 typedef struct GLI_tdstElementSpriteView {
@@ -609,6 +632,13 @@ R3_CHECK_OFFSET(GLI_tdstPicture, ulUnknown10, 0x10);
 #define GLI_C_ulNoTextureChannel 0xC0DE0005u    /* canal d'une case de texture libre */
 #define GLI_C_ulTexCapsTGA 0x00008000u          /* texture chargée depuis un fichier TGA (supposé) */
 
+/* Arête : ses deux points (GLI_vComputeEdges) */
+typedef struct GLI_tdstEdge_ {
+    ubiS16 xA;                               /* +0x00 */
+    ubiS16 xB;                               /* +0x02 */
+} GLI_tdstEdge;
+#define GLI_C_lMaxTmpEdges 40000            /* place réservée dans les grosses globales (non vérifiée par le code) */
+
 /* « Grosses globales » de GLI : une seule structure allouée, pointée par GLI_BIG_GLOBALS. Seuls les champs
  * utilisés sont nommés ; tout se trouve au-delà de +0x5a000 (le début est un tampon de sommets). */
 typedef struct GLI_tdstInternalGlobalValues_ {
@@ -616,19 +646,30 @@ typedef struct GLI_tdstInternalGlobalValues_ {
     GEO_tdstGeometricObject *p_stCurrentObject; /* +0x04 objet en cours de dessin */
     ubiU32 ulDrawMask;                       /* +0x08 masque de dessin (supposé) */
     ubiU32 ulCurrentDrawMask;                /* +0x0c masque combiné avec le type du matériau (supposé) */
-    ubiU8 aUnknown10[0x14 - 0x10];
+    ubiS32 lUnknown10;                       /* +0x10 -1 à l'initialisation */
     ubiU32 ulRenderFlags;                    /* +0x14 0x8000 : rendu transparent (supposé) ; remis à 0 avant une
                                                 ombre dynamique */
     MTH3D_tdstVector stCurrentObjectCenter;  /* +0x18 centre de l'objet courant (supposé) */
     MTH_tdxReal xCurrentObjectRadius;        /* +0x24 rayon de l'objet courant (0 : pas de volume, supposé) */
-    ubiU8 aUnknown28[0x50918 - 0x28];
+    ubiU8 aUnknown28[0x29818 - 0x28];
+    union {                                  /* +0x29818 zone de travail */
+        GLI_tdstEdge a_stTmpEdges[GLI_C_lMaxTmpEdges]; /* arêtes en cours de calcul (GLI_vComputeEdges) */
+        struct {
+            ubiS16 a_xShadowPointRemap[GLI_C_lMaxTmpEdges]; /* +0x29818 volume d'ombre : par point, 2 × n° de son
+                                                               premier sommet (-1 : pas encore créé) */
+            ubiS16 a_xShadowFaces[GLI_C_lMaxTmpEdges];      /* +0x3d098 faces retenues (objets transparents : n° de
+                                                               face et orientation, par paires) */
+        };
+    };
     GEO_tdstColor stLightsAmbientColor;      /* +0x50918 ambiante des lumières, pondère la diffuse (supposé) */
-    ubiU8 aUnknown50928[0x5a568 - 0x50928];
+    ubiU8 a_ucShadowEdgeUse[GLI_C_lMaxTmpEdges]; /* +0x50928 volume d'ombre : par arête, nombre de faces retenues
+                                                qui la bordent */
     GEO_tdstColor stCurrentAmbient;          /* +0x5a568 couleurs du matériau courant, prêtes pour le pilote */
     GEO_tdstColor stCurrentDiffuse;          /* +0x5a578 */
     MTH_tdxReal *d_xRLILightMapU;            /* +0x5a588 coordonnées U de carte d'éclairage, objet suivant */
     GLI_tdstTexture *p_stLightMap;           /* +0x5a58c */
-    ubiU8 aUnknown5a590[0x5a598 - 0x5a590];
+    ubiU32 ulUnknown5a590;                   /* +0x5a590 remis à 0 au choix du matériau multitexture */
+    ubiU32 ulUnknown5a594;                   /* +0x5a594 */
     MAT_tdstTransformation *p_stCameraMatrix; /* +0x5a598 &p_stCurrentCamera->stMatrix */
     MAT_tdstTransformation *p_stCurrentMatrix; /* +0x5a59c matrice de l'objet en cours (HIE_g_p_stCurrentMatrix) */
     ubiU8 aUnknown5a5a0[0x5a648 - 0x5a5a0];
@@ -641,13 +682,14 @@ typedef struct GLI_tdstInternalGlobalValues_ {
     GLI_tdstZListe *p_stZList;               /* +0x5a668 liste de tri en Z */
     GLI_tdstZListe *p_stZList2;              /* +0x5a66c deuxième liste (supposé) */
     GLI_tdstZListe *p_stZList3;              /* +0x5a670 troisième liste (supposé) */
-    ubiU8 aUnknown5a674[0x5a6b4 - 0x5a674];
+    GLI_tdstD3DMatrix stSpriteMatrix;        /* +0x5a674 matrice des sprites indexés opaques : matrice monde de
+                                                l'objet, puis translation de chaque sprite */
     tdstFogParams *p_stFogParams;            /* +0x5a6b4 paramètres de brouillard demandés */
     tdstFogParams *p_stAppliedFogParams;     /* +0x5a6b8 derniers paramètres transmis au pilote */
     ubiS32 bFogIsOn;                         /* +0x5a6bc */
     ubiS32 bTextureWithAlpha;                /* +0x5a6c0 (supposé) */
     ubiS32 lDrawMirrorMode;                  /* +0x5a6c4 0 ou 3 */
-    ubiU8 aUnknown5a6c8[0x5a6cc - 0x5a6c8];
+    ubiU32 ulUnknown5a6c8;                   /* +0x5a6c8 0 à l'initialisation */
     ubiS32 bSinusEffectOn;                   /* +0x5a6cc choisit la base de l'effet sinusoïdal (supposé) */
     MTH_tdxReal xGlobalAlpha;                /* +0x5a6d0 alpha global, entre 0 et 1 */
     ubiU32 ulModifierIntensity;              /* +0x5a6d4 */
@@ -656,6 +698,12 @@ typedef struct GLI_tdstInternalGlobalValues_ {
     ubiU32 ulSFXOptions;                     /* +0x5a6e0 bits d'options d'effets */
     ubiU32 ulSFXCaps;                        /* +0x5a6e4 effets disponibles (supposé) */
 } GLI_tdstInternalGlobalValues;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
+_Static_assert(sizeof(GLI_tdstInternalGlobalValues) == 0x5a6e8, "GLI_tdstInternalGlobalValues (taille allouée par GLI_xInitGli)");
+#endif
+R3_CHECK_OFFSET(GLI_tdstInternalGlobalValues, a_stTmpEdges, 0x29818);
+R3_CHECK_OFFSET(GLI_tdstInternalGlobalValues, a_xShadowFaces, 0x3d098);
+R3_CHECK_OFFSET(GLI_tdstInternalGlobalValues, a_ucShadowEdgeUse, 0x50928);
 R3_CHECK_OFFSET(GLI_tdstInternalGlobalValues, stLightsAmbientColor, 0x50918);
 R3_CHECK_OFFSET(GLI_tdstInternalGlobalValues, stCurrentAmbient, 0x5a568);
 R3_CHECK_OFFSET(GLI_tdstInternalGlobalValues, d_xRLILightMapU, 0x5a588);
@@ -663,6 +711,7 @@ R3_CHECK_OFFSET(GLI_tdstInternalGlobalValues, ulCurrentMaterialColor, 0x5a664);
 R3_CHECK_OFFSET(GLI_tdstInternalGlobalValues, p_stCurrentCamera, 0x5a64c);
 R3_CHECK_OFFSET(GLI_tdstInternalGlobalValues, bTextureWithAlpha, 0x5a6c0);
 R3_CHECK_OFFSET(GLI_tdstInternalGlobalValues, bFogIsOn, 0x5a6bc);
+R3_CHECK_OFFSET(GLI_tdstInternalGlobalValues, stSpriteMatrix, 0x5a674);
 R3_CHECK_OFFSET(GLI_tdstInternalGlobalValues, xGlobalAlpha, 0x5a6d0);
 R3_CHECK_OFFSET(GLI_tdstInternalGlobalValues, xCurrentElementIndex, 0x5a6dc);
 
@@ -1030,5 +1079,33 @@ void GEO_vGetPointOfObject(GEO_tdstGeometricObject *p_stObj, MTH3D_tdstVector *p
 void MAT_fn_vCompose(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stA, MAT_tdstTransformation *p_stB);
 void GLI_xSendObjectToViewportWithLights(GLD_tdstViewportAttributes *p_stVpt, GEO_tdstGeometricObject *p_stObj,
     ubiS32 lDrawMask);
+
+/* ---- Vague 7 ---------------------------------------------------------------------------------------------- */
+
+/* Copie de lSize octets telle que CodeWarrior développe BlockMoveData : 1, 2, 4 ou 8 octets d'un coup (8 : lfd/stfd,
+ * bits conservés), sinon appel de BlockMoveData */
+static inline void GLI_M_vCopyBySize(void *p_vDst, const void *p_vSrc, ubiS32 lSize)
+{
+    switch (lSize) {
+    case 1:
+        *(ubiU8 *)p_vDst = *(const ubiU8 *)p_vSrc;
+        break;
+    case 2:
+        *(ubiU16 *)p_vDst = *(const ubiU16 *)p_vSrc;
+        break;
+    case 4:
+        *(ubiU32 *)p_vDst = *(const ubiU32 *)p_vSrc;
+        break;
+    case 8:
+        *(unsigned long long *)p_vDst = *(const unsigned long long *)p_vSrc;
+        break;
+    default:
+        R3_MemMove(p_vDst, p_vSrc, (unsigned long)lSize);
+        break;
+    }
+}
+
+void GLI_DX8_vApplyChangesToVerticesOfElementIndexedTrianglesOfObject(ubiS16 xElement, GEO_tdstGeometricObject *p_stObj,
+                                                                      ubiU8 bNormals);
 
 #endif

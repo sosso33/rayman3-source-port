@@ -190,8 +190,9 @@ tdstNodeInterpret *fn_p_stMainActorKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInt
 
 /* ---- Mots-clés de valeur nulle : la valeur typée est rendue, on reste sur le nœud suivant le mot-clé ---- */
 
-/* 0x32b70 — pas de graphe (rendu comme matériau visuel nul, d'après le type écrit) */
-tdstNodeInterpret *fn_p_stNoGraphKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
+/* 0x32b70 — pas de matériau visuel (« NoVMT ») : matériau visuel nul. Nommée à tort NoGraph avant la correction
+ * de la table des fonctions (le vrai fn_p_stNoGraphKeyWord est en 0x32c70) */
+tdstNodeInterpret *fn_p_stNoVMTKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
 {
     (void)hSO;
     p_stParam->uParam.lValue = 0;

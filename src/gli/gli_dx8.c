@@ -12,34 +12,11 @@
 
 /* États des étages de texture mémorisés par le pilote : GLI_tdstDX8TextureStages (gli_dx8.h) */
 
-/* ---- Tampons Direct3D d'un élément de triangles indexés (vue partielle) ---- */
-#define GLI_C_lNbExtraBuffers 5
-typedef struct GLI_tdstDX8ElementData_ {
-    ubiU8 aUnknown00[0x08];
-    IDirect3DVertexBuffer8 *p_stVertexBuffer; /* +0x08 */
-    void *p_vSharedData;                     /* +0x0c données partagées entre objets (supposé) */
-    IDirect3DVertexBuffer8 *a5_p_stExtraBuffers[GLI_C_lNbExtraBuffers]; /* +0x10 (supposé) */
-    ubiU32 ulNbVertices;                     /* +0x24 */
-    ubiU8 aUnknown28[0x2c - 0x28];
-    ubiU32 ulVertexFormat;                   /* +0x2c GLI_C_ulDX8Vertex… */
-    IDirect3DIndexBuffer8 *p_stIndexBuffer;  /* +0x30 (supposé) */
-    ubiU32 ulFirstVertex;                    /* +0x34 premier sommet dans un tampon partagé (non nul : tampon de
-                                                sommets à ne pas libérer) */
-    ubiU8 aUnknown38[0x40 - 0x38];
-    ubiS16 a_xVertexIndices[1];              /* +0x40 par sommet : n° du point, puis un index par jeu de
-                                                coordonnées de texture */
-} GLI_tdstDX8ElementData;
-R3_CHECK_OFFSET(GLI_tdstDX8ElementData, a_xVertexIndices, 0x40);
-
-/* Bits de ulVertexFormat : composantes de chaque sommet (mots de 4 octets ; 6 de base = position et normale) */
-#define GLI_C_ulDX8VertexColor 0x00000040u      /* + 1 mot : couleur */
-#define GLI_C_ulDX8VertexNoNormal 0x00000010u   /* - 3 mots */
-#define GLI_C_ulDX8VertexTexCountMask 0x00000F00u /* nombre de jeux de coordonnées (1 à 4) << 8, 2 mots chacun */
-R3_CHECK_OFFSET(GLI_tdstDX8ElementData, p_stIndexBuffer, 0x30);
+/* Tampons Direct3D d'un élément de triangles indexés : GLI_tdstDX8ElementData (gli_dx8.h) */
 
 /* Informations sur le pilote : GLI_tdstDX8DriverInfo (gli_dx8.h) */
 
-#define GLI_C_ulDriverCapsPerspective 0x00000004u /* correction de perspective des textures */
+/* GLI_C_ulDriverCapsPerspective : gli_dx8.h */
 #define GLI_C_ulSFXLightReflection 1u        /* options d'effets (GLI_vSetSFXOption) */
 #define GLI_C_ulSFXWater 2u
 
@@ -837,6 +814,83 @@ void GLI_DX8_DesInitSpriteEngine(void)
     GLI_g_ulSpriteEngineUnknown5d0 = 0;
 }
 
+#define GLI_C_ulMaxVB3DVertices 4000          /* tampon 3D des sprites du monde */
+#define GLI_C_ulMaxSprite2Vertices 64           /* second tampon de sprites */
+#define GLI_C_ulSprite2DFVF 0x144u              /* D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1 */
+#define GLI_C_ulVertex3DFVFDx8 0x142u           /* D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1 */
+
+#define GLI_C_ulNbSpriteQuads 1000             /* quads du tampon d'index créé ici */
+
+extern ubiU32 GLI_g_ulNbSprite2Vertices;
+
+IDirect3DIndexBuffer8 *GLI_lpCreateVertexBufferIndexArrayForSpriteGenQuads(ubiU32 ulNbQuads);
+
+/* 0x10f380 : crée les tampons du moteur de sprites (sommets 3D, sprites 2D, second tampon de sprites), remet les
+ * compteurs à zéro, initialise profondeur et 1/w des 1000 sommets de sprites 2D ; tampon d'index des quads créé au
+ * besoin. Arrêt à la première erreur. */
+void GLI_DX8_InitSpriteEngine(void)
+{
+    ubiU32 ulUsage = 0x208;                     /* D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC */
+    IDirect3DVertexBuffer8 *p_stSpriteBuffer;
+    DX8_HRESULT hResult;
+    ubiU32 i;
+
+    if (!GLIDX8_fnc_IsTnLHardware())     /* traitement logiciel des sommets sans T&L matériel */
+        ulUsage |= 0x10;                        /* D3DUSAGE_SOFTWAREPROCESSING */
+    hResult = IDirect3DDevice8_CreateVertexBuffer(GLI_DX8_g_p_stDevice,
+                                                  GLI_C_ulMaxVB3DVertices * sizeof(GLI_tdstVertex3D), ulUsage,
+                                                  GLI_C_ulVertex3DFVFDx8, 0, &GLI_g_p_stVB3DVertexBuffer);
+    if (hResult < 0) {
+        GLI_DRV_fn_vDX8Error(hResult);
+        return;
+    }
+    hResult = IDirect3DDevice8_CreateVertexBuffer(GLI_DX8_g_p_stDevice,
+                                                  GLI_C_ulMaxVB3DVertices * sizeof(GLI_tdstSpriteVertex), ulUsage,
+                                                  GLI_C_ulSprite2DFVF, 0, &GLI_g_p_stSpriteVertexBuffer);
+    if (hResult < 0) {
+        GLI_DRV_fn_vDX8Error(hResult);
+        return;
+    }
+    hResult = IDirect3DDevice8_CreateVertexBuffer(GLI_DX8_g_p_stDevice,
+                                                  GLI_C_ulMaxSprite2Vertices * sizeof(GLI_tdstSpriteVertex), ulUsage,
+                                                  GLI_C_ulSprite2DFVF, 0, &GLI_g_p_stSprite2VertexBuffer);
+    if (hResult < 0) {
+        GLI_DRV_fn_vDX8Error(hResult);
+        return;
+    }
+    p_stSpriteBuffer = GLI_g_p_stSpriteVertexBuffer;
+    GLI_g_lNbVerticesInVB3D = 0;
+    GLI_g_ulNbSpriteVertices = 0;
+    GLI_g_ulNbSprite2Vertices = 0;
+    GLI_g_lFirstUndrawnVertexInVB3D = 0;
+    if (p_stSpriteBuffer == NULL) {
+        GLI_g_p_vSpriteVertices = NULL;
+        return;
+    }
+    if (IDirect3DVertexBuffer8_Lock(p_stSpriteBuffer, 0, 0, (ubiU8 **)&GLI_g_p_vSpriteVertices, D3DLOCK_NOOVERWRITE)
+        < 0) {
+        GLI_g_p_vSpriteVertices = NULL;
+        return;
+    }
+    for (i = 0; i < GLI_C_ulMaxSpriteVertices; i++) {
+        GLI_g_p_vSpriteVertices[i].fZ = 0.0f;
+        GLI_g_p_vSpriteVertices[i].fRHW = 0.99999f;
+    }
+    IDirect3DVertexBuffer8_Unlock(GLI_g_p_stSpriteVertexBuffer);
+    if (GLI_g_p_stSprite2VertexBuffer == NULL) {
+        GLI_g_p_vSprite2Vertices = NULL;
+        return;
+    }
+    if (IDirect3DVertexBuffer8_Lock(GLI_g_p_stSprite2VertexBuffer, 0, 0, (ubiU8 **)&GLI_g_p_vSprite2Vertices,
+                                    D3DLOCK_DISCARD) < 0) {
+        GLI_g_p_vSprite2Vertices = NULL;
+        return;
+    }
+    IDirect3DVertexBuffer8_Unlock(GLI_g_p_stSprite2VertexBuffer);
+    if (GLI_g_p_stQuadIndexBuffer == NULL)
+        GLI_g_p_stQuadIndexBuffer = GLI_lpCreateVertexBufferIndexArrayForSpriteGenQuads(GLI_C_ulNbSpriteQuads);
+}
+
 /* ==== Surfaces de copie, mode des textures, effet sinusoïdal ============================================= */
 
 #define D3DLOCK_NOSYSLOCK 0x800u
@@ -845,17 +899,7 @@ void GLI_DX8_DesInitSpriteEngine(void)
 #define GL_UNSIGNED_SHORT 0x1403u
 #define GL_UNPACK_ROW_LENGTH 0x0CF2u
 
-/* D3DSURFACE_DESC */
-typedef struct DX8_tdstSurfaceDesc {
-    ubiU32 eFormat;
-    ubiU32 eType;
-    ubiU32 ulUsage;
-    ubiU32 ePool;
-    ubiU32 ulSize;
-    ubiU32 eMultiSampleType;
-    ubiU32 ulWidth;
-    ubiU32 ulHeight;
-} DX8_tdstSurfaceDesc;
+/* D3DSURFACE_DESC : DX8_tdstSurfaceDesc (gli_dx8.h) */
 
 static void GLI_fn_vSetPixelComponent(GLD_tdstPixelComponent *p_stComponent, ubiS32 lNbBits, ubiS32 lShift,
                                       ubiU32 ulMask)
@@ -1700,7 +1744,7 @@ void GLI_DX8_vApplyChangesToVerticesOfElementIndexedTrianglesOfObject(ubiS16 xEl
     case 0x400: ulNbWords += 8; break;
     default: break;
     }
-    if (ulFormat & GLI_C_ulDX8VertexNoNormal)
+    if (!(ulFormat & GLI_C_ulDX8VertexNormal))   /* vague 7 : condition corrigée (bf eq : -3 si le bit est nul) */
         ulNbWords -= 3;
     if (IDirect3DVertexBuffer8_Lock(p_stVertexBuffer, (ubiU8)ulNbWords * p_stData->ulFirstVertex * 4,
                                     (ubiU8)ulNbWords * p_stData->ulNbVertices * 4, &p_ucVertex, 0) < 0)

@@ -182,3 +182,25 @@ M2D_g_szEndVideo	0x12490	4	char* : vidéo lancée en quittant M2D_g_lPageEndOfGa
 M2D_g_a_szMenuLevels	0x12510	8	char*[] : niveaux chargés par le menu ([1] : après M2D_g_lPageEndOfGame, supposé)
 M2D_g_lPageLoad	0x258c08	4	ubiS32 : page de chargement des parties (liste des sauvegardes, fn_vInitLoadPage)
 M2D_g_bLoadRequested	0x2587b8	4	ubiS32 : une partie a été choisie sur M2D_g_lPageLoad (chargée par fn_vSpecificManageMenu2D, supposé)
+GAM_g_lLocalTimeTrameCounter	0x4570	4	ubiS32 : trames depuis la dernière lecture de l'heure locale (relue toutes les 60 trames ; zone du TOC)
+GAM_g_ulClockTickRemainder	0x4574	4	ubiU32 : tics du chronomètre non encore convertis en millisecondes (zone du TOC)
+GAM_g_stLocalTime	0x24b688	16	R3_SYSTEMTIME : heure locale relue par fn_vActualizeEngineClock (champ +0x10 d'une structure à 0x24b678, supposé)
+GAM_g_ulClockMix	0x2708d8	4	ubiU32 : (valeur + heure du moteur) × 5 à chaque trame (graine de hasard, supposé)
+AI_g_a_p_fnCheatFunctions	0x12120	12	fonctions des codes de triche ([1] fnIncDeltaTime, [2] fnInvertPad ; nombre supposé)
+GAM_g_bFreezeEngineAtReinit	0x255730	1	ubiU8 : non nul : moteur figé (horloge mise de côté) à la réinitialisation de la carte (supposé)
+GAM_g_lTransitionLoaded	0x12114	4	ubiS32 : chargement de la transition fini (attendu par fn_vEndTransition ; supposé)
+GAM_g_hTransitionRootSuperObject	0x278d24	4	HIE_tdstSuperObject* : racine (IPO_g_hRootSuperObject) du niveau de transition (supposé)
+GAM_g_hTransitionInactiveDynamicWorld	0x278d18	4	HIE_tdstSuperObject* : monde dynamique inactif du niveau de transition (supposé)
+GAM_g_hTransitionSectorWorld	0x278d1c	4	HIE_tdstSuperObject* : monde des secteurs du niveau de transition (supposé)
+GAM_g_hTransitionListOfGraphs	0x2558c8	4	WPG_tdstListOfGraphs* : premier graphe du niveau de transition, détaché de la liste du moteur à la fin (supposé)
+GAM_g_a_pvTransitionList604	0x2558d4	12	void*[3] : ancre recopiée dans tdstEngineStructure.a_pvList604 à la fin de la transition (supposé)
+GAM_g_d_stTransitionViewportManagement	0x2558e0	4	tdstViewportManagement* : gestion des fenêtres du niveau de transition (supposé)
+GAM_g_p_stTransitionCineList	0x2558d0	4	CINE_tdstCineList_* : cinématiques du niveau de transition (supposé)
+GAM_g_cLastPhonem	0x4580	1	ubiS8 : dernier phonème joué par la synchronisation labiale ('*' : aucun ; zone du TOC)
+GAM_g_lPhonemStep	0x4584	4	ubiS32 : trame du passage au nouveau phonème (0, 1 : interpolation ; zone du TOC)
+GAM_g_stLastPhonemScale	0x255d0c	12	MTH3D_tdstVector : échelle de la bouche pour le phonème précédent
+FIL_g_stAviRiffHeader	0x189ac8	12	FIL_tdstRiffHeader : en-tête RIFF du dernier conteneur AVI lu (fn_lCheckForFileinAVI)
+FIL_g_stAviChunkHeader	0x189ac0	8	FIL_tdstChunkHeader : en-tête du dernier bloc lu dans un conteneur AVI
+FIL_g_p_lAviRiffTemplate	0x18d70	4	const ubiS32* : gabarit CByteSwap de l'en-tête RIFF
+FIL_g_p_lAviChunkTemplate	0x18d98	4	const ubiS32* : gabarit CByteSwap de l'en-tête de bloc
+GAM_g_ulSnapShotNumber	0x255768	4	ubiU32 : numéro de la dernière copie d écran enregistrée (SnapShot\SnapNNNN)

@@ -123,3 +123,29 @@ GMT_tdstGameMaterial *GMT_fn_hCreateFor3DOS(void)
     hGameMat->hCollideMaterial = GMT_C_InvalidCollideMaterial;
     return hGameMat;
 }
+
+/* ======================================================================================================
+ * Vague 7
+ * ====================================================================================================== */
+
+/* Fonctions de gestion des matériaux de jeu offertes au moteur 3D (noms supposés) */
+extern void (*GMT_g_p_fn_vCopyGameMaterial)(GMT_tdstGameMaterial *hDst, GMT_tdstGameMaterial *hSrc);
+extern void (*GMT_g_p_fn_vDestroyGameMaterial)(GMT_tdstGameMaterial *hGameMat);
+extern GMT_tdstGameMaterial *(*GMT_g_p_fn_hCreateGameMaterial)(void);
+
+/* 0x12ed70 : copie d'un matériau de jeu (poignées de son et de collision, mots bruts) */
+void GMT_fn_vCopyFor3DOS(GMT_tdstGameMaterial *hDst, GMT_tdstGameMaterial *hSrc)
+{
+    hDst->hSoundMaterial = hSrc->hSoundMaterial;
+    hDst->hCollideMaterial = hSrc->hCollideMaterial;
+}
+
+/* 0x12ee50 : branche la création, la copie et la destruction des matériaux de jeu pour le moteur 3D, puis
+ * initialise le module */
+void GMT_fn_vInitFor3DOS(void)
+{
+    GMT_g_p_fn_hCreateGameMaterial = GMT_fn_hCreateFor3DOS;
+    GMT_g_p_fn_vCopyGameMaterial = GMT_fn_vCopyFor3DOS;
+    GMT_g_p_fn_vDestroyGameMaterial = GMT_fn_vDestroyFor3DOS;
+    GMT_fn_vInitGameMaterialErrorAndMemory();
+}

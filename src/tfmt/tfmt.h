@@ -9,6 +9,7 @@
 #include "../platform/r3_port.h"
 #include "../hie/hie.h"
 #include "../pla/pla.h"
+#include "../gam/gam_object.h"
 
 /* Nombre d'emplacements de textes affichés */
 #define TFMT_C_ucNbTextSlots 30
@@ -25,18 +26,21 @@ typedef struct stTfmtStatus {
     MTH_tdxReal xCharacterWidth;              /* +0x14 largeur imposée « W » (0 : largeur de la table × échelle) */
     MTH_tdxReal xLineHeight;                  /* +0x18 hauteur de ligne « H » */
     MTH_tdxReal xSize;                        /* +0x1c taille « Z » (multiplie W et H dans la deuxième version) */
-    MTH_tdxReal a_xUnknown20[2];              /* +0x20 */
-    ubiU32 ulUnknown28;                       /* +0x28 table d'objets de la famille « C » (deuxième version) */
+    MTH_tdxReal xScale;                       /* +0x20 échelle du caractère courant (taille, sinon table) */
+    MTH_tdxReal xScaledAdvance;               /* +0x24 échelle × largeur du dernier caractère */
+    tdstObjectsTablesList *hLetterTable;      /* +0x28 table d'objets des lettres (commande « C ») */
     ubiU8 ucUnknown2c;                        /* +0x2c casse ou caractère imposé (« C », « J ») */
 } stTfmtStatus;
 R3_CHECK_OFFSET(stTfmtStatus, xCharacterWidth, 0x14);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 R3_CHECK_OFFSET(stTfmtStatus, ucUnknown2c, 0x2c);
+#endif
 
 /* Valeurs par défaut d'un caractère (TFMT_g_stDefaultCharacter) */
 typedef struct TFMT_tdstDefaultCharacter {
-    MTH_tdxReal xUnknown00;                   /* +0x00 remis à 0 par TFMT_vSetDefaultValuesCharacter */
-    MTH_tdxReal xSizeX;                       /* +0x04 supposé */
-    MTH_tdxReal xSizeY;                       /* +0x08 supposé */
+    MTH_tdxReal xCharacterWidth;              /* +0x00 largeur imposée (remise à 0 par TFMT_vSetDefaultValuesCharacter) */
+    MTH_tdxReal xLineHeight;                  /* +0x04 hauteur de ligne */
+    MTH_tdxReal xSize;                        /* +0x08 taille */
 } TFMT_tdstDefaultCharacter;
 
 /* Texte affiché par un emplacement (20 octets, vue partielle) */
@@ -51,9 +55,40 @@ void TFMT_vUpdateSpacingTable(char *szValues);
 ubiU8 TFMT_ucClearNumberOfCurrentTextAffiche(HIE_tdstSuperObject *hSuperObject);
 void TFMT_vInitTextAfficheStructure(void);
 
+/* Position d'une ligne mise en forme (16 octets) */
+typedef struct stTfmtLineResults {
+    ubiS16 wStart;                            /* +0x00 début de la ligne (décalage dans le texte) */
+    ubiS16 wEnd;                              /* +0x02 fin de la ligne */
+    MTH_tdxReal xOffsetX;                     /* +0x04 décalage d'alignement */
+    MTH_tdxReal xOffsetY;                     /* +0x08 (toujours 0) */
+    MTH_tdxReal xY;                           /* +0x0c ordonnée de la ligne */
+} stTfmtLineResults;
+_Static_assert(sizeof(stTfmtLineResults) == 16, "stTfmtLineResults");
+
+ubiS16 TFMT_wPositionModulesAccordingToText(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, char *szText,
+                                            ubiS32 lStart, ubiS32 lLength, MTH_tdxReal xMaxLineWidth,
+                                            stTfmtLineResults *d_stLines, ubiS16 wNbLines);
+ubiS32 TFMT_wPositionModulesAccordingToText2(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, char *szText,
+                                             ubiS32 lStart, ubiS32 lLength, ubiU8 *p_bInitChannels,
+                                             ubiS16 *p_wIndex, ubiU32 *p_ulValue);
+char *TFMT_pszReadNextChar2(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, char *szText, ubiU8 *p_ucChar,
+                            ubiU8 *p_bEndOfLine, int bStepByStep, ubiS16 *p_wIndex, ubiU32 *p_ulState,
+                            ubiU32 **pp_ulValue, ubiS16 *p_wCount, ubiU16 *p_uwCharCount);
+void TEXT_vComputeLengthOgString(char *szText, stTfmtStatus *p_stStatus);
+ubiU16 TFMT_uwGetNbCharsFillingALine(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, char *szText,
+                                     MTH_tdxReal *p_xWidth);
+ubiS32 TFMT_lProcessFormater(stTfmtStatus *p_stStatus, char *szCommand, ubiU8 *p_bNewLine, ubiU8 *p_bEndOfLine);
+
 /* --- fonctions d'autres modules pas encore recompilées --- */
-void *fn_hGetObjectsTableOfFamilyByIndex(void *hFamily, ubiS16 wIndex);
+tdstObjectsTablesList *fn_hGetObjectsTableOfFamilyByIndex(void *hFamily, ubiS16 wIndex);
 ubiU16 fn_uwGetObjectTableNumberOfelements(void *hObjectsTable);
+void fn_vCopyObjectFromObjectTabletoAnother(tdstObjectsTablesList *p_stDst, tdstObjectsTablesList *p_stSrc,
+                                            ubiU16 uwDstIndex, ubiU16 uwSrcIndex);
+void fn_vInitCSOList(tdstAChannel **p_hList, ubiU32 ulNb);
+void fn_vImplementChannelUpdate(HIE_tdstSuperObject *hSO, ubiS16 wChannel, ubiS16 wLetter, MTH_tdxReal xX,
+                                MTH_tdxReal xY, MTH_tdxReal xScaledAdvance, MTH_tdxReal xRandom, MTH_tdxReal xScale);
+ubiS32 RND_fn_hReserveANewHandleIndex(void);
+MTH_tdxReal RND_fn_xGetRealRandomValue(ubiU32 ulChannel, MTH_tdxReal xMin, MTH_tdxReal xMax);
 char *TFMT_pszReadNextChar(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, char *szText, ubiU8 *p_ucChar,
                            ubiU8 *p_bEndOfLine);
 

@@ -243,3 +243,166 @@ void GrassFx_vCreateEffectFromEIT(void *p_vElement)
         ;
     hLast->hNext = hNode;
 }
+
+/* ==== Vague 7 (lot fx) : particules semées sur une face ================================================= */
+
+extern MTH_tdxReal *J_g_a_xRandomTable;
+extern MTH_tdxReal J_g_xSpriteParam1;
+extern MTH_tdxReal J_g_xSpriteParam2;
+
+void GAM_fn_vPushAllocMode(ubiS32 eLoadingMode);
+void GAM_fn_vPopAllocMode(void);
+void J_GetParticleSpriteFromInterpolatedPoints(J_ParticleSprite *p_stSprite, J_InterpolPoint *p_stA,
+                                               J_InterpolPoint *p_stB, float xValue);
+
+#define J_C_ulNbRandomValues 2052
+#define J_C_xRandomRange 10.0f                /* table aléatoire : de -5 à 5 */
+#define J_C_xRandomOffset 5.0f
+#define J_C_xRandMax 32767.0f
+#define J_C_lAllocModeFix 0                   /* GAM_eLoadingMode (supposé : allocation fixe) */
+
+/* fsel : a >= 0 (ni NaN) ? b : c */
+static MTH_tdxReal J_fn_xSel(MTH_tdxReal xA, MTH_tdxReal xB, MTH_tdxReal xC)
+{
+    return xA >= 0.0f ? xB : xC;
+}
+
+/* La clé x est-elle sur l'arête de clés xA, xB (bornes comprises, dans un sens ou dans l'autre) ? Une arête dont
+ * les deux clés valent x ne compte pas. */
+static ubiU8 J_fn_bKeyOnEdge(MTH_tdxReal x, MTH_tdxReal xA, MTH_tdxReal xB)
+{
+    if (x == xA && x == xB)
+        return 0;
+    if (!(x < xA) && !(x > xB))
+        return 1;
+    if (!(x < xB) && !(x > xA))
+        return 1;
+    return 0;
+}
+
+/* Premier multiple du pas qui n'est pas sous xMin (calculé depuis la troncature de xMin / pas), et le dernier
+ * multiple suivant tel que le suivant dépasse xMax, plus un demi-pas */
+static MTH_tdxReal J_fn_xFirstStep(MTH_tdxReal xMin, MTH_tdxReal xStep, MTH_tdxReal xInvStep)
+{
+    MTH_tdxReal xValue = xStep * (MTH_tdxReal)R3_FloatToS32(xMin * xInvStep);
+
+    return J_fn_xSel(xValue - xMin, xValue, xValue + xStep);
+}
+
+static MTH_tdxReal J_fn_xLastStep(MTH_tdxReal xFirst, MTH_tdxReal xMax, MTH_tdxReal xStep)
+{
+    MTH_tdxReal xValue = xFirst;
+
+    while (!(xValue + xStep > xMax))
+        xValue = xValue + xStep;
+    return xValue;
+}
+
+/* 0x125960 : sème des sprites sur la face, sur une grille de pas xKeyStep (le long des clés des sommets) et
+ * xValueStep (le long des valeurs) ; au plus ulMax sprites, tous avec la normale de la face ; seul le premier est
+ * marqué « premier ». Rend le nombre de sprites (0 pour une face dégénérée). La première fois, crée la table de
+ * réels aléatoires. */
+ubiU32 J_CreateParticlesOnFace(J_ParticleSprite *d_stSprites, ubiU32 ulMax, J_ParticleFace *p_stFace,
+                               float xKeyStep, float xValueStep, float xParam1, float xParam2)
+{
+    MTH_tdxReal xInvKeyStep = 1.0f / xKeyStep;
+    MTH_tdxReal xInvValueStep = 1.0f / xValueStep;
+    MTH_tdxReal xAX, xAY, xAZ, xBX, xBY, xBZ, xNX, xNY, xNZ, xInvLength, xLength2;
+    MTH_tdxReal xMin, xMax, xKey, xKeyEnd, xHalfValueStep;
+    J_ParticleSprite *p_stSprite = d_stSprites;
+    ubiU32 ulCount = 0;
+    ubiU8 bFirst = 1;
+
+    if (J_g_a_xRandomTable == NULL) {
+        ubiS32 i;
+
+        GAM_fn_vPushAllocMode(J_C_lAllocModeFix);
+        J_g_a_xRandomTable = (MTH_tdxReal *)HMU_fn_p_vMalloc(J_C_ulNbRandomValues * sizeof(MTH_tdxReal), 1);
+        for (i = 0; i < J_C_ulNbRandomValues; i++) {
+            MTH_tdxReal xRatio = (MTH_tdxReal)rand() / J_C_xRandMax;
+
+            J_g_a_xRandomTable[i] = R3_FMS(J_C_xRandomRange, xRatio, J_C_xRandomOffset);
+        }
+        GAM_fn_vPopAllocMode();
+    }
+
+    /* normale de la face : (P1 - P0) ^ (P2 - P1), normée */
+    xAX = p_stFace->a3_a4_xPoint[1][0] - p_stFace->a3_a4_xPoint[0][0];
+    xAY = p_stFace->a3_a4_xPoint[1][1] - p_stFace->a3_a4_xPoint[0][1];
+    xAZ = p_stFace->a3_a4_xPoint[1][2] - p_stFace->a3_a4_xPoint[0][2];
+    xBX = p_stFace->a3_a4_xPoint[2][0] - p_stFace->a3_a4_xPoint[1][0];
+    xBY = p_stFace->a3_a4_xPoint[2][1] - p_stFace->a3_a4_xPoint[1][1];
+    xBZ = p_stFace->a3_a4_xPoint[2][2] - p_stFace->a3_a4_xPoint[1][2];
+    xNY = R3_FMS(xAZ, xBX, xAX * xBZ);
+    xNX = R3_FMS(xAY, xBZ, xAZ * xBY);
+    xNZ = R3_FMS(xAX, xBY, xAY * xBX);
+    xLength2 = R3_FMA(xNZ, xNZ, R3_FMA(xNX, xNX, xNY * xNY));
+    if (xLength2 == 0.0f)
+        return 0;
+    xInvLength = 1.0f / (MTH_tdxReal)sqrt((double)xLength2);
+    J_g_xSpriteParam1 = xParam1;
+    J_g_xSpriteParam2 = xParam2;
+    xNX = xNX * xInvLength;
+    xNY = xNY * xInvLength;
+    xNZ = xNZ * xInvLength;
+
+    /* clés extrêmes de la face */
+    xMin = J_fn_xSel(p_stFace->a3_stKey[1].xKey - p_stFace->a3_stKey[0].xKey, p_stFace->a3_stKey[0].xKey,
+                     p_stFace->a3_stKey[1].xKey);
+    xMax = J_fn_xSel(p_stFace->a3_stKey[0].xKey - p_stFace->a3_stKey[1].xKey, p_stFace->a3_stKey[0].xKey,
+                     p_stFace->a3_stKey[1].xKey);
+    xMin = J_fn_xSel(p_stFace->a3_stKey[2].xKey - xMin, xMin, p_stFace->a3_stKey[2].xKey);
+    xMax = J_fn_xSel(xMax - p_stFace->a3_stKey[2].xKey, xMax, p_stFace->a3_stKey[2].xKey);
+
+    xKey = J_fn_xFirstStep(xMin, xKeyStep, xInvKeyStep);
+    xKeyEnd = R3_FMA(0.5f, xKeyStep, J_fn_xLastStep(xKey, xMax, xKeyStep));
+    if (xKey > xMax || xKeyEnd < xMin)
+        return 0;
+    xHalfValueStep = 0.5f * xValueStep;
+
+    for (; !(xKey > xKeyEnd) && ulCount < ulMax; xKey = xKey + xKeyStep) {
+        ubiS8 a3_cEdges[3];
+        ubiU32 ulNbEdges = 0;
+        J_InterpolPoint stA, stB;
+        J_InterpolPoint *p_stLow, *p_stHigh;
+        MTH_tdxReal xValue, xValueEnd;
+
+        if (J_fn_bKeyOnEdge(xKey, p_stFace->a3_stKey[0].xKey, p_stFace->a3_stKey[1].xKey)) {
+            a3_cEdges[0] = 0;
+            ulNbEdges = 1;
+        }
+        if (J_fn_bKeyOnEdge(xKey, p_stFace->a3_stKey[1].xKey, p_stFace->a3_stKey[2].xKey))
+            a3_cEdges[ulNbEdges++] = 1;
+        if (J_fn_bKeyOnEdge(xKey, p_stFace->a3_stKey[2].xKey, p_stFace->a3_stKey[0].xKey))
+            a3_cEdges[ulNbEdges++] = 2;
+        if (ulNbEdges == 3 || ulNbEdges != 2)
+            continue;
+
+        J_GetInterpolPointOnEdge(p_stFace, &stA, (ubiU32)(ubiS32)a3_cEdges[0], xKey);
+        J_GetInterpolPointOnEdge(p_stFace, &stB, (ubiU32)(ubiS32)a3_cEdges[1], xKey);
+        if (stA.xValue < stB.xValue) {
+            p_stLow = &stA;
+            p_stHigh = &stB;
+        } else {
+            p_stLow = &stB;
+            p_stHigh = &stA;
+        }
+        xValue = J_fn_xFirstStep(p_stLow->xValue, xValueStep, xInvValueStep);
+        xValueEnd = J_fn_xLastStep(xValue, p_stHigh->xValue, xValueStep) + xHalfValueStep;
+        if (xValue > p_stHigh->xValue || xValueEnd < p_stLow->xValue)
+            continue;
+        for (; !(xValue > xValueEnd) && ulCount < ulMax; xValue = xValue + xValueStep) {
+            J_ParticleSprite *p_stNew = &d_stSprites[ulCount];
+
+            p_stSprite->ucFirst = bFirst;
+            bFirst = 0;
+            ulCount++;
+            p_stSprite->stNormal.xX = xNX;
+            p_stSprite->stNormal.xY = xNY;
+            p_stSprite->stNormal.xZ = xNZ;
+            p_stSprite++;
+            J_GetParticleSpriteFromInterpolatedPoints(p_stNew, p_stLow, p_stHigh, xValue);
+        }
+    }
+    return ulCount;
+}

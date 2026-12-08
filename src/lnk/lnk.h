@@ -20,7 +20,8 @@
 /* Point de coupure (52 octets) */
 typedef struct LNK_tdstCutPoint {
     MTH3D_tdstVector stPosition;                     /* +0x00 */
-    ubiU8 aPad0c[0x18];
+    MTH3D_tdstVector stSpeed;                        /* +0x0c vitesse (supposé ; événement 102) */
+    MTH3D_tdstVector stDirection;                    /* +0x18 direction (supposé ; événement 101) */
     MTH3D_tdstVector stOtherPosition;                /* +0x24 (supposé) */
     ubiU8 aPad30[4];
 } LNK_tdstCutPoint;
@@ -43,8 +44,7 @@ typedef struct LNK_tdstLinkActor {
     MTH_tdxReal xStraightValue;                      /* +0x28 (supposé) */
     MTH_tdxReal xValue2c;                            /* +0x2c */
     MTH_tdxReal xGaugeSpeed;                         /* +0x30 */
-    LNK_tdstCutPoint a_stCutPoints[LNK_C_ucNbCutPoints]; /* +0x34 */
-    ubiU8 aPadA5c[0x1484 - 0xa5c];
+    LNK_tdstCutPoint a_stCutPoints[100]; /* +0x34 … +0x1484 (fn_InsertCutPoint : jusqu'à 100 points) */
     ubiU8 ucFlag1484;                                /* +0x1484 */
     ubiU8 aPad1485[3];
     ubiS32 lSendDataRate;                            /* +0x1488 délai entre deux envois (ms, supposé) */

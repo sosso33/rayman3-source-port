@@ -21,3 +21,4 @@ INO_g_ulUnknown1ee8fc	0x1ee8fc	4	ubiU32 : remis à 0 par INO_fn_wInit (rôle inc
 INO_g_a256_ucKeyState	0x1eebb0	256	ubiU8[256] : état des touches virtuelles passé à ToAsciiEx (Maj, Ctrl, Alt, verrouillage)
 INO_g_hKeyboardLayout	0x1eecb0	4	void* : disposition du clavier (HKL)
 INO_g_a256_ucNumPadVirtualKey	0x1eeab0	256	ubiU8[256] : touche virtuelle de chaque touche du pavé numérique (code DIK), verrouillage numérique actif
+INO_g_szKeyboardLayoutName	0x1eecb4	9	char[9] : nom de la disposition du clavier (GetKeyboardLayoutNameA ; KL_NAMELENGTH)

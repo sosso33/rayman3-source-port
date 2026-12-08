@@ -324,8 +324,9 @@ ubiU8 fn_bObjectTypeAnimationPosition(ubiS32 lObject, ubiS32 lOtherObject, MTH3D
     return 1;
 }
 
-/* 0x1b14f0 — lien d'un objet « B » : remis à zéro (deux mots) */
-ubiU8 fn_bRetObjectLinkBisNull(ubiS32 lObject, ubiS32 lMicro, ubiS32 lLink)
+/* 0x1b14f0 — paramètres d'atténuation avec la distance (_RollOffParam) d'un objet sonore : remis à zéro (deux
+ * mots). fn_bRetObjectLinkBisNull, sa voisine, est en 0x1b1550 */
+ubiU8 fn_bRetObjectRollOffNull(ubiS32 lObject, ubiS32 lMicro, ubiS32 lLink)
 {
     ubiS32 *p_lLink = (ubiS32 *)lLink;
 

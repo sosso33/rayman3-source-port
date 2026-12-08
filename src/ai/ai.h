@@ -282,4 +282,13 @@ tdstNodeInterpret *fn_p_stEvalFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpr
 tdstNodeInterpret *fn_p_stEvalProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                         tdstGetSetParam *p_stParam);
 
+/* Commandes de triche (0x255cc8) : vue partielle ; bCheat676 non nul : fnIncDeltaTime appelée à chaque trame */
+typedef struct AI_tdstCheatCodes_ {
+    ubiU32 ulUnknown0;
+    ubiU32 bCheat676;                         /* +0x04 */
+    ubiU32 bCheat677;                         /* +0x08 */
+    ubiU32 bCheat678;                         /* +0x0c */
+} AI_tdstCheatCodes_;
+extern AI_tdstCheatCodes_ AI_g_stCheatCodes;
+
 #endif

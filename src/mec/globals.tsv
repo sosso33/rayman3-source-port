@@ -6,3 +6,4 @@ MEC_g_lCliffAnalysisCounter	0x1ef1d8	4	ubiS32 : compteur d appels de MEC_fn_Edge
 MEC_g_lMaxNbObstacles	0x12118	4	ubiS32 : nombre maximal d obstacles d une collision (au-delà : avertissement ; supposé)
 MEC_g_lWallSlideMode	0x1ef1bc	4	ubiS32 : 1 = glissement le long des murs proportionnel au déplacement (MEC_fn_vWallObstacleManagement ; supposé)
 MEC_g_bStopAtMainActor	0x10e9c	1	ubiU8 : au second passage de MEC_fn_vComputeAdjustVector, s arrêter à l obstacle porté par le personnage principal (supposé)
+MEC_g_stClimbSlideDirection	0x1ef1ac	12	MTH3D_tdstVector : déplacement projeté sur le mur au premier appel de MEC_fn_vClimbObstacleManagement (glissement refusé s il lui est opposé ; supposé)

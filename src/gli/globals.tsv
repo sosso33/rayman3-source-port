@@ -163,3 +163,21 @@ GLI_g_p_stNextFogParams	0x1035c	4	tdstFogParams* : case suivante de la réserve 
 GLI_g_p_stFogParamsEnd	0x10360	4	tdstFogParams* : fin de la réserve (GLI_g_a_stFogParams + 16)
 GLI_g_a_stFogParams	0x19af80	576	tdstFogParams[16] : réserve circulaire des paramètres de brouillard
 GLI_g_p_stSpriteGenCamera	0x19a648	4	GLI_tdstCamera* : caméra de la liste de sprites générés en cours
+GLI_g_bFirstGliInit	0x43d0	4	ubiS32 : première initialisation de GLI à faire (grosses globales, matériau par défaut ; zone du TOC)
+GLI_g_p_stLightMapTexture	0x1dc80	4	GLI_tdstTexture* : texture de la carte d'éclairage du niveau (mise à NULL par GLI_xInitGli)
+GLI_g_p_stElementViewport	0x19a64c	4	GLD_tdstViewportAttributes* : fenêtre de rendu de l'élément de triangles envoyé (GLI_xSendObjectElement)
+GLI_g_a512_xOverLightCoef	0x1d480	2048	float[512] : intensité de la carte d'éclairage des faces transparentes, par ligne (GLI_vUpdateInfoForLMOnTransparentFaces)
+GLI_g_ulNbVisualMaterials	0x19b264	4	ubiU32 : nombre de matériaux visuels de GLI_g_d_hVisualMaterials (supposé)
+GLI_DX8_g_bFullScreen	0x10128	4	ubiS32 : affichage en plein écran (GLI_fn_hInitialize3DEnvironment)
+GLI_DX8_g_lBitsPerPixel	0x18b288	4	ubiS32 : profondeur de l'affichage en bits (16 ou 32)
+GLI_g_bElementsAsModifiers	0x271c30	4	ubiS32 : non nul : les éléments envoyés deviennent des modificateurs (volumes dynamiques) au lieu d'être dessinés (supposé)
+GLI_g_p_stCurrentMultiMaterial	0x18adc0	4	GLI_tdstMultiTextureMaterial* : premier étage du matériau de l'élément en cours d'envoi
+GLI_g_a_stSavedLightAxisZ	0x19a6a0	600	MTH3D_tdstVector[50] : 3e colonne de la matrice des lumières du viewport, sauvée pendant l'envoi d'un objet
+GLI_g_a_ulSavedLightPainting	0x19a8f8	200	ubiU32[50] : bIsPainting des lumières, sauvé pendant l'envoi d'un objet
+GLI_g_a_ulSavedLightType	0x19a9c0	200	ubiU32[50] : type des lumières, sauvé pendant l'envoi d'un objet
+GLI_g_a_stSavedLightColor	0x19aa88	800	GEO_tdstColor[50] : couleur des lumières, sauvée pendant l'envoi d'un objet
+GLI_g_a_stShadowVertexPool	0x19c8c0	180000	MTH3D_tdstVector[15000] : sommets des volumes d'ombre de la trame (GLI_g_ulDynShadowCounter1 utilisés)
+GLI_g_a_stShadowTrianglePool	0x1c87e0	90000	GEO_tdstTripledIndex[15000] : triangles des volumes d'ombre de la trame (GLI_g_ulDynShadowCounter4 utilisés)
+GLI_g_ulNbSprite2Vertices	0x19a5b8	4	ubiU32 : sommets utilisés du second tampon de sprites (supposé ; remis à 0 par GLI_DX8_InitSpriteEngine)
+GLI_DX8_g_stTextureMatrix	0x100a8	64	GLI_tdstD3DMatrix : matrice de texture de l'étage 0 (défilement, rotation, environnement)
+GLI_DX8_g_hWnd	0x18b284	4	void* : fenêtre du jeu (HWND)

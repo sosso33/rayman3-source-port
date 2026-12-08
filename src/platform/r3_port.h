@@ -58,6 +58,7 @@ R3_size_t fread(void *p_vDst, R3_size_t ulSize, R3_size_t ulCount, R3_FILE *p_st
 R3_size_t fwrite(const void *p_vSrc, R3_size_t ulSize, R3_size_t ulCount, R3_FILE *p_stFile);
 int fseek(R3_FILE *p_stFile, long lOffset, int iOrigin);
 long ftell(R3_FILE *p_stFile);
+void rewind(R3_FILE *p_stFile);
 
 /* ---- Hasard (MSL : générateur linéaire, graine initiale 1) ---- */
 int rand(void);
@@ -146,6 +147,10 @@ ubiS32 SetThreadPriority(void *hThread, ubiS32 lPriority);
 void *CreateThread(void *p_stAttributes, ubiU32 ulStackSize, void (*p_fnStart)(void *), void *p_vParameter,
                    ubiU32 ulFlags, ubiU32 *p_ulThreadId);
 ubiU32 ResumeThread(void *hThread);
+ubiU32 SuspendThread(void *hThread);           /* (lot divers, vague 7) */
+ubiS32 CloseHandle(void *hObject);             /* (lot divers, vague 7 : procédure de la fenêtre) */
+void PostQuitMessage(ubiS32 lExitCode);
+ubiS32 DefWindowProcA(void *hWnd, ubiU32 uiMessage, ubiU32 wParam, ubiS32 lParam);
 ubiU32 GetModuleFileNameA(void *hModule, char *szFileName, ubiU32 ulSize);
 ubiS32 SetCurrentDirectoryA(const char *szPath);
 ubiS32 GetCursorPos(ubiS32 *a2_lPoint);            /* POINT : x, y */
@@ -171,6 +176,7 @@ ubiS32 WritePrivateProfileStringA(const char *szSection, const char *szKey, cons
 ubiU32 WaitForSingleObject(void *hHandle, ubiU32 ulMilliseconds);
 ubiS32 ReleaseSemaphore(void *hSemaphore, ubiS32 lReleaseCount, ubiS32 *p_lPreviousCount);
 ubiS32 D3DXGetErrorStringA(ubiS32 hResult, char *szBuffer, ubiU32 ulSize);
+ubiS32 GetWindowRect(void *hWnd, ubiS32 *a4_lRect);     /* RECT : gauche, haut, droite, bas */
 void glPixelStorei(ubiU32 ePName, ubiS32 lParam);
 ubiS32 gluScaleImage(ubiU32 eFormat, ubiS32 lWidthIn, ubiS32 lHeightIn, ubiU32 eTypeIn, const void *p_vDataIn,
                      ubiS32 lWidthOut, ubiS32 lHeightOut, ubiU32 eTypeOut, void *p_vDataOut);
@@ -220,5 +226,14 @@ R3_size_t R3_ByteSwapFread(void *p_vDst, R3_size_t ulSize, R3_size_t ulCount, R3
 int R3_Unlink(const char *szPath);
 int fileno(R3_FILE *p_stFile);
 int fstat(int iFile, void *p_stStat);       /* struct stat de la MSL (contenu non lu par le jeu) */
+
+/* Ajouts du lot moteur, vague 7 (texte dessiné sur la fenêtre par fn_vFirstInitEngine) */
+typedef struct R3_RECT {
+    ubiS32 lLeft, lTop, lRight, lBottom;
+} R3_RECT;
+void *GetDC(void *hWnd);
+ubiS32 ReleaseDC(void *hWnd, void *hDC);
+ubiU32 SetTextColor(void *hDC, ubiU32 ulColor);
+ubiS32 DrawTextA(void *hDC, const char *szText, ubiS32 lCount, R3_RECT *p_stRect, ubiU32 ulFormat);
 
 #endif

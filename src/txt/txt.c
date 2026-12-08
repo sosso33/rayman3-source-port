@@ -7,16 +7,16 @@
 extern ubiU8 TXT_g_ucDrawState;
 extern MTH_tdxReal TXT_g_xRatioY;
 extern MTH_tdxReal TXT_g_xRatioX;
-extern MTH_tdxReal TXT_g_xScale3;
+extern MTH_tdxReal TXT_g_xAdvanceScale;
 extern GLD_tdstViewportAttributes *TXT_g_p_stCurrentViewport;
-extern ubiU32 TXT_g_bFontLoaded;
-extern MTH_tdxReal TXT_g_xScale2;
-extern MTH_tdxReal TXT_g_xScale1;
-extern ubiU8 TXT_g_ucState94;
-extern ubiU8 TXT_g_ucState95;
+extern struct GLI_tdstMaterial_ *TXT_g_p_stFontMaterial;
+extern MTH_tdxReal TXT_g_xScaleY;
+extern MTH_tdxReal TXT_g_xScaleX;
+extern ubiU8 TXT_g_ucCurrentFont;
+extern ubiU8 TXT_g_ucCurrentTexture;
 extern ubiU32 TXT_g_ulDefaultColor;
 extern _JFFTXT TXT_g_a_stStrings[TXT_C_lMaxStrings];
-extern ubiS32 TXT_g_lDrawState;
+extern ubiS32 TXT_g_bMeasureOnly;
 extern ubiU8 TXT_g_bNotYetInitialized;
 
 #define TXT_C_xShadowOffset 2.0f        /* décalage de l'ombre, en unités d'écran */
@@ -37,7 +37,7 @@ void TXT_vAfficheSimpleWithShadow(GLD_tdstViewportAttributes *p_stVpt, char *p_s
 /* 0x169b50 : texte dans la première fenêtre de rendu, si la police est chargée */
 ACP_tdxBool TXT_vAfficheSimple2(char *p_szText, MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xSize, ubiU32 ulColor)
 {
-    if (TXT_g_bFontLoaded == 0)
+    if (TXT_g_p_stFontMaterial == NULL)
         return 0;
     TXT_vAfficheSimpleWithColor(&GAM_g_stEngineStructure.a_stViewportAttributes[0], p_szText, xX, xY, xSize,
                                 ulColor);
@@ -66,18 +66,18 @@ void TXT_vAfficheSimple(GLD_tdstViewportAttributes *p_stVpt, char *p_szText, MTH
     stString.ulColor = TXT_g_ulDefaultColor;
     stString.ucMode = 0;
     TXT_g_ucDrawState = 0;
-    TXT_g_lDrawState = 0;
+    TXT_g_bMeasureOnly = 0;
     TXT_vDrawString(p_stVpt, &stString);
 }
 
 /* 0x169e50 */
 void TXT_vReinitStates(void)
 {
-    TXT_g_ucState95 = 50;
-    TXT_g_xScale1 = 1.0f;
-    TXT_g_xScale2 = 1.0f;
-    TXT_g_xScale3 = 1.0f;
-    TXT_g_ucState94 = 0;
+    TXT_g_ucCurrentTexture = 50;
+    TXT_g_xScaleX = 1.0f;
+    TXT_g_xScaleY = 1.0f;
+    TXT_g_xAdvanceScale = 1.0f;
+    TXT_g_ucCurrentFont = 0;
 }
 
 /* Abscisse de départ d'une chaîne alignée à droite de lX (ou centrée : facteur 50 au lieu de 100) */
@@ -104,7 +104,7 @@ ubiS32 TXT_GetBoundingBox2(GLD_tdstViewportAttributes *p_stVpt, ubiU8 *p_szText,
         TXT_g_xRatioY = TXT_C_xReferenceAspect / xAspect;
     else if (xAspect < TXT_C_xReferenceAspect)
         TXT_g_xRatioX = xAspect / TXT_C_xReferenceAspect;
-    TXT_g_ucState94 = 0;
+    TXT_g_ucCurrentFont = 0;
     ComputePixelWidthAndHeightOfString(p_szText, &xWidth, &xHeight);
 
     *p_lLeft = lX;

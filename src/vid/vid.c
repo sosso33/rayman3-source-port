@@ -85,3 +85,23 @@ void VID_fn_vSetVideoSoundVolume(ubiU32 ulVolume)
 {
     VIDSPE_fn_vSetVideoSoundVolume(ulVolume);
 }
+
+/* ==== Vague 7 (lot fx) ================================================================================== */
+
+extern ubiU8 VID_g_ucErmModuleId;
+#define VID_C_ucErmModuleNotInit 255
+
+/* 0x171d90 */
+void VID_fn_vSetVideoQuality(ubiU8 ucQuality, ubiU8 ucAutoAdjust)
+{
+    VIDSPE_fn_vSetVideoQuality(ucQuality, ucAutoAdjust);
+}
+
+/* 0x171df0 — première initialisation : canal d'erreurs, qualité lue dans Ubi.ini, pilote vidéo */
+void VID_fn_vFirstInit(void)
+{
+    if (VID_g_ucErmModuleId == VID_C_ucErmModuleNotInit)
+        VID_g_ucErmModuleId = Erm_fn_ucInitErrMsg();
+    VIDSPE_fn_vDefaultVideoQuality();
+    VIDSPE_fn_vFirstInitVideoDriver();
+}

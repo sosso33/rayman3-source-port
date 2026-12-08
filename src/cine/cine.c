@@ -132,3 +132,105 @@ CINE_tdstCine_ *CINE_fn_pFindCine(char *szName)
     }
     return NULL;
 }
+
+/* ==== Vague 7 (lot fx) ================================================================================== */
+
+#define CINE_C_ulCustomBit16 0x00010000u
+#define CINE_C_ulCustomBit15 0x00008000u
+#define CINE_C_ulAICustomBitInCine 0x00400000u  /* bit de ulAICustomBits effacé en fin de cinématique (supposé) */
+#define CINE_C_ulMatrixSize 0x54                /* sizeof(MAT_tdstTransformation) */
+
+/* 0x1a9e60 : fin de l'acteur de cinématique en cours du perso de p_stActor. Animation secondaire : finie quand
+ * elle n'est plus dans la liste des animations secondaires en cours du perso. Sinon : finie au bout d'une
+ * animation non répétée ; le perso perd alors ses bits de cinématique, peut être recalé sur un canal, reçoit l'état
+ * et les comportements de fin. Dans les deux cas : sons de fin, et bloc de fin remis à zéro. */
+void CINE_CheckEndCineActor(CINE_tdstCineActor_ *p_stActor)
+{
+    HIE_tdstSuperObject *hSO;
+    tdst3dData *p_st3dData;
+    CINE_tdstCineActor_ *p_stCur;
+    ubiU8 bEnded = 0;
+
+    hSO = fn_h_StandardGameGetSuperObject(p_stActor->p_stEngineObject->h_StandardGame);
+    p_st3dData = M_hEngineObject(hSO)->h_3dData;
+    p_stCur = p_st3dData->h_CurrentCineActor;
+    if (p_stCur == NULL || p_stCur->bPlaying == 0)
+        return;
+
+    if (p_stActor->bSubAnimMode != 0) {
+        tdstSubAnimInUse *p_stSubAnim;
+        ubiU8 bFound = 0;
+
+        for (p_stSubAnim = p_st3dData->stSubAnimInUse.hFirstElement; p_stSubAnim != NULL;
+             p_stSubAnim = p_stSubAnim->hNextBrother)
+            if (p_stSubAnim == p_stCur->hSubAnimInUse)
+                bFound = 1;
+        if (!bFound) {
+            bEnded = 1;
+            p_stCur->bPlaying = 0;
+        }
+    } else if (p_st3dData->ucFlagEndOfAnim != 0 && p_st3dData->ucRepeatAnimation == 0) {
+        tdstStandardGame *p_stStdGame = M_hStdGame(hSO);
+        CINE_tdstCineList_ *p_stList;
+        tdstDynam *p_stDynam;
+        tdstBrain *p_stBrain;
+
+        bEnded = 1;
+        p_stCur->bPlaying = 0;
+        p_stList = GAM_g_stEngineStructure.p_stCineList;
+        if (p_stList->hUnknown60 == hSO)
+            p_stList->hUnknown60 = NULL;
+        p_stCur = p_st3dData->h_CurrentCineActor;
+        if (p_stCur->bKeepCustomBit16 == 0 && p_stCur->bResetCustomBit16 != 0)
+            p_stStdGame->ulCustomBits &= ~CINE_C_ulCustomBit16;
+        p_stCur = p_st3dData->h_CurrentCineActor;
+        if (p_stCur->bKeepCustomBit15 == 0 && p_stCur->bResetCustomBit15 != 0)
+            p_stStdGame->ulCustomBits &= ~CINE_C_ulCustomBit15;
+        p_stStdGame->ulAICustomBits &= ~CINE_C_ulAICustomBitInCine;
+
+        p_stCur = p_st3dData->h_CurrentCineActor;
+        if (p_stCur->bSnapToChannel != 0) {
+            HIE_tdstSuperObject *hChannelSO = p_st3dData->hArrayOfChannels != NULL
+                                                  ? p_st3dData->hArrayOfChannels[p_stCur->uwChannel].hSuperObject
+                                                  : NULL;
+
+            if (hChannelSO != NULL) {
+                p_stDynam = M_hEngineObject(hSO)->h_Dynam;
+                HIE_fn_vUpdateGlobalMatrix(hSO);
+                HIE_fn_vUpdateGlobalMatrix(hChannelSO);
+                R3_MemMove(hSO->hGlobalMatrix, hChannelSO->hGlobalMatrix, CINE_C_ulMatrixSize);
+                HIE_fn_vComputeNewRelativeMatrix(hSO);
+                if (p_stDynam != NULL)
+                    MEC_vImposeRotationMatrix(fn_p_stDynamGetDynamics(p_stDynam),
+                                              (MAT_tdstTransformation *)hSO->hGlobalMatrix);
+            }
+        }
+        PLA_fn_bSetNewState(hSO, p_st3dData->h_CurrentCineActor->hEndState, 1, 0, 0, 0, 0.0f, 0);
+
+        p_stCur = p_st3dData->h_CurrentCineActor;
+        if (p_stCur->bChangeIntelComport != 0 && p_stCur->p_stIntelComport != NULL) {
+            tdstIntelligence *p_stIntell;
+
+            p_stBrain = M_hEngineObject(hSO)->h_Brain;
+            p_stIntell = p_stBrain->p_stMind->p_stIntelligence;
+            if (p_stIntell->p_stCurrentComport != p_stCur->p_stIntelComport)
+                fn_ucChangeComportIntell(p_stIntell, p_stCur->p_stIntelComport);
+        }
+        p_stCur = p_st3dData->h_CurrentCineActor;
+        /* le test porte sur le champ +0x138 et non sur p_stReflexComport (+0x148), à la différence de l'intelligence
+         * (sic ? rôle de +0x138 inconnu) */
+        if (p_stCur->bChangeReflexComport != 0 && p_stCur->p_vUnknown138 != NULL) {
+            tdstIntelligence *p_stReflex;
+
+            p_stBrain = M_hEngineObject(hSO)->h_Brain;
+            p_stReflex = p_stBrain->p_stMind->p_stReflex;
+            if (p_stReflex->p_stCurrentComport != p_stCur->p_stReflexComport)
+                fn_ucChangeComportIntell(p_stReflex, p_stCur->p_stReflexComport);
+        }
+    }
+
+    if (bEnded) {
+        CINE_SendRequestsEndSounds(p_st3dData->h_CurrentCineActor);
+        p_st3dData->h_CurrentCineActor->p_stEndInfo->ulUnknown04 = 0;
+    }
+}

@@ -12,3 +12,13 @@ CAM_g_a_stPositionCandidates	0x170db0	4096	CAM_tdstPositionCandidate[256] : dire
 CAM_g_uwNbPositionCandidates	0x171db0	2	ubiU16 : nombre de directions candidates dans CAM_g_a_stPositionCandidates (supposé)
 CAM_g_lRailDirection	0x4458	4	ubiS32 : sens de parcours du rail de la caméra (1 ou -1 ; zone du TOC, supposé)
 CSH_g_xWallDistanceFactor	0x445c	4	MTH_tdxReal : facteur de levée de la caméra shooter contre un mur (1.0 ; zone du TOC ; rôle supposé)
+AI_g_a_xKeyboardPadY	0x16f330	64	MTH_tdxReal[16] : axe vertical clavier de la trame précédente, par manette (inertie de fn_p_stReadAnalogJoystickMario ; supposé)
+AI_g_a_xKeyboardPadX	0x16f370	64	MTH_tdxReal[16] : axe horizontal clavier de la trame précédente, par manette (supposé)
+CSH_g_lJoy2X	0x1701b8	4	ubiS32 : axe X du second joystick de la caméra shooter (variable de conception [0][2], 0 si drapeau 11 ; supposé)
+CSH_g_lJoy2Y	0x1701bc	4	ubiS32 : axe Y du second joystick (variable de conception [0][3] ; supposé)
+CSH_g_lJoyY	0x1701c0	4	ubiS32 : axe Y du joystick (variable de conception [0][1] ; supposé)
+CSH_g_lJoyX	0x1701c4	4	ubiS32 : axe X du joystick (variable de conception [0][0] ; supposé)
+CSH_g_bJoy2YActive	0x1701c8	4	ubiS32 : CSH_g_lJoy2Y hors de la zone morte (±25 ; non nul si lUnknown220)
+CSH_g_bJoy2XActive	0x1701cc	4	ubiS32 : CSH_g_lJoy2X hors de la zone morte
+CSH_g_bJoyYActive	0x1701d0	4	ubiS32 : CSH_g_lJoyY hors de la zone morte
+CSH_g_bJoyXActive	0x1701d4	4	ubiS32 : CSH_g_lJoyX hors de la zone morte

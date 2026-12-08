@@ -349,3 +349,252 @@ void MTH_fn_vInit(void)
     MTH_g_a_ulInvSqrtTable[MTH_C_lTableSize] = MTH_C_ulOneMantissaExponent;
     MTH_g_bTablesInitialized = 1;
 }
+
+/* ======================================================================================================
+ * Vague 7 : angles entre vecteurs (code+0x72990…, au milieu du module IA)
+ * ====================================================================================================== */
+
+#define MTH_C_HALF 0.5f
+#define MTH_C_MINUS_ONE -1.0f
+
+/* Axe vertical (0, 0, 1) (globale des caméras shooter, zone du TOC) */
+extern MTH3D_tdstVector CSH_g_stUpAxis;
+
+/* Facteur de normalisation en ligne de CodeWarrior : 1/racine(x) par estimation (frsqrte) et deux itérations de
+ * Newton, sauf pour 0 et 1 où le facteur vaut x lui-même. L'estimation du 7447A n'est pas reproduite : le banc
+ * (Unicorn) rend 1/racine exacte (voir mat.c). */
+static MTH_tdxReal MTH_fn_xInvNormFactor(MTH_tdxReal xSq)
+{
+    MTH_tdxReal xEst, xT, xHalfEst;
+
+    if (xSq == MTH_C_ZERO || xSq == MTH_C_ONE)
+        return xSq;
+    xEst = (MTH_tdxReal)(1.0 / sqrt((double)xSq));
+    xT = xSq * xEst;
+    xHalfEst = MTH_C_HALF * xEst;
+    xT = -R3_FMS(xEst, xT, MTH_C_ONE);
+    xEst = R3_FMA(xHalfEst, xT, xEst);
+    xT = xSq * xEst;
+    xHalfEst = MTH_C_HALF * xEst;
+    xT = -R3_FMS(xEst, xT, MTH_C_ONE);
+    return R3_FMA(xHalfEst, xT, xEst);
+}
+
+/* Normalise un vecteur sur place (facteur de MTH_fn_xInvNormFactor) */
+static void MTH_fn_vNormalizeInline(MTH3D_tdstVector *p_stV)
+{
+    MTH_tdxReal xInv = MTH_fn_xInvNormFactor(p_stV->xZ * p_stV->xZ
+                                             + (p_stV->xX * p_stV->xX + p_stV->xY * p_stV->xY));
+
+    p_stV->xX = p_stV->xX * xInv;
+    p_stV->xY = p_stV->xY * xInv;
+    p_stV->xZ = p_stV->xZ * xInv;
+}
+
+/* Arc cosinus d'un cosinus ramené dans [-1, 1] (NaN inchangé) */
+static MTH_tdxReal MTH_fn_xClampedAcos(MTH_tdxReal xCos)
+{
+    if (xCos > MTH_C_ONE)
+        xCos = MTH_C_ONE;
+    else if (xCos < MTH_C_MINUS_ONE)
+        xCos = MTH_C_MINUS_ONE;
+    return (MTH_tdxReal)acos((double)xCos);
+}
+
+/* -x par le bit de signe */
+static inline MTH_tdxReal MTH_fn_xNegBits(MTH_tdxReal x)
+{
+    return R3_BitsFloat(R3_FloatBits(x) ^ 0x80000000u);
+}
+
+/* 0x72990 : angle entre deux vecteurs mesuré dans le plan vertical qui contient le premier (le premier qui
+ * n'est pas vertical ; 0 si les deux le sont) : le second est projeté sur ce plan (normale : premier ^ axe
+ * vertical) avant le calcul de l'angle. Négatif si p_stA est plus bas que p_stB. */
+MTH_tdxReal fn_xAngleVectorVertical(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
+{
+    MTH3D_tdstVector stRef, stOther, stNormal, stProj;
+    MTH_tdxReal xDot, xInv, xAngle;
+
+    if (p_stA->xX == MTH_C_ZERO && p_stA->xY == MTH_C_ZERO) {
+        if (p_stB->xX == MTH_C_ZERO && p_stB->xY == MTH_C_ZERO)
+            return MTH_C_ZERO;
+        R3_CopyWord(&stRef.xX, &p_stB->xX);
+        R3_CopyWord(&stRef.xY, &p_stB->xY);
+        R3_CopyWord(&stRef.xZ, &p_stB->xZ);
+        R3_CopyWord(&stOther.xX, &p_stA->xX);
+        R3_CopyWord(&stOther.xY, &p_stA->xY);
+        R3_CopyWord(&stOther.xZ, &p_stA->xZ);
+    } else {
+        R3_CopyWord(&stRef.xX, &p_stA->xX);
+        R3_CopyWord(&stRef.xY, &p_stA->xY);
+        R3_CopyWord(&stRef.xZ, &p_stA->xZ);
+        R3_CopyWord(&stOther.xX, &p_stB->xX);
+        R3_CopyWord(&stOther.xY, &p_stB->xY);
+        R3_CopyWord(&stOther.xZ, &p_stB->xZ);
+    }
+    MTH_fn_vNormalizeInline(&stRef);
+    MTH_fn_vNormalizeInline(&stOther);
+
+    /* normale du plan vertical : stRef ^ axe vertical */
+    stNormal.xX = R3_FMS(stRef.xY, CSH_g_stUpAxis.xZ, stRef.xZ * CSH_g_stUpAxis.xY);
+    stNormal.xY = R3_FMS(stRef.xZ, CSH_g_stUpAxis.xX, stRef.xX * CSH_g_stUpAxis.xZ);
+    stNormal.xZ = R3_FMS(stRef.xX, CSH_g_stUpAxis.xY, stRef.xY * CSH_g_stUpAxis.xX);
+
+    /* projection de stOther sur le plan, normalisée */
+    xDot = R3_FMA(stOther.xZ, stNormal.xZ, R3_FMA(stOther.xX, stNormal.xX, stOther.xY * stNormal.xY));
+    stProj.xX = stOther.xX - xDot * stNormal.xX;
+    stProj.xY = stOther.xY - xDot * stNormal.xY;
+    stProj.xZ = stOther.xZ - xDot * stNormal.xZ;
+    xInv = MTH_fn_xInvNormFactor(stProj.xZ * stProj.xZ + (stProj.xX * stProj.xX + stProj.xY * stProj.xY));
+    stProj.xY = stProj.xY * xInv;
+    stProj.xX = stProj.xX * xInv;
+    stProj.xZ = stProj.xZ * xInv;
+
+    xAngle = MTH_fn_xClampedAcos(R3_FMA(stRef.xZ, stProj.xZ, R3_FMA(stRef.xX, stProj.xX, stRef.xY * stProj.xY)));
+    if (p_stA->xZ < p_stB->xZ)
+        xAngle = MTH_fn_xNegBits(xAngle);
+    return xAngle;
+}
+
+/* 0x72db0 : angle signé entre les projections horizontales (X, Y) de deux vecteurs ; 0 si l'une est nulle.
+ * Positif dans le sens trigonométrique (de p_stA vers p_stB). Les vecteurs sont traités comme des vecteurs 3D
+ * de Z nul (d'où les termes en 0 conservés). */
+MTH_tdxReal fn_xAngleVectorXOY(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
+{
+    MTH_tdxReal xAX = p_stA->xX, xAY = p_stA->xY, xBX = p_stB->xX, xBY = p_stB->xY;
+    MTH_tdxReal xZero = MTH_C_ZERO;
+    MTH_tdxReal xInvA, xInvB, xAZ, xBZ, xAngle;
+
+    if ((MTH_M_bEqualZeroOpt(xAX) && MTH_M_bEqualZeroOpt(xAY))
+        || (MTH_M_bEqualZeroOpt(xBX) && MTH_M_bEqualZeroOpt(xBY)))
+        return MTH_C_ZERO;
+
+    xInvA = MTH_fn_xInvNormFactor(xZero + (xAX * xAX + xAY * xAY));
+    xAX = xAX * xInvA;
+    xAY = xAY * xInvA;
+    xAZ = xInvA * xZero;
+    xInvB = MTH_fn_xInvNormFactor(xZero + (xBX * xBX + xBY * xBY));
+    xBY = xBY * xInvB;
+    xBX = xBX * xInvB;
+    xBZ = xInvB * xZero;
+
+    xAngle = MTH_fn_xClampedAcos(R3_FMA(xAZ, xBZ, R3_FMA(xAX, xBX, xAY * xBY)));
+    if (R3_FMS(xAX, xBY, xAY * xBX) < MTH_C_ZERO)
+        xAngle = MTH_fn_xNegBits(xAngle);
+    return xAngle;
+}
+
+/* ======================================================================================================
+ * Vague 7 : coefficients d'interpolation (fonction C isolée au milieu de DX8_WaterFx2.cpp, code+0x124520)
+ * ====================================================================================================== */
+
+#define JR_C_xEpsilon 9.999999974752427e-07f /* 1e-6 */
+#define JR_C_xOneThird 0.3333333432674408f
+
+/* |x - 0| < 1e-6 */
+static inline ACP_tdxBool JR_M_bNearZero(MTH_tdxReal x)
+{
+    return __builtin_fabsf(x - MTH_C_ZERO) < JR_C_xEpsilon;
+}
+
+/* « Norme » des écarts utilisée par JR_GetABCForInterpolation : racine de x² + y² + 2z (sic : z est ajouté deux
+ * fois au lieu de z², sans doute une macro mal écrite ; voulu : x² + y² + z²) */
+static MTH_tdxReal JR_fn_xBuggyNorm(const MTH_tdxReal *a3_xV)
+{
+    MTH_tdxReal xSum = a3_xV[2] + R3_FMA(a3_xV[0], a3_xV[0], a3_xV[1] * a3_xV[1]);
+
+    return (MTH_tdxReal)sqrt((double)(a3_xV[2] + xSum));
+}
+
+/* Résout D - A = b (B - A) + c (C - A) sur deux composantes : p (où A - B n'est pas nul) et q (où C - A ne l'est
+ * pas). Faux si le déterminant est presque nul ; sinon écrit (1 - b - c, b, c) dans a3_xABC. */
+static ACP_tdxBool JR_fn_bSolve(MTH_tdxReal *a3_xABC, const MTH_tdxReal *a3_xAB, const MTH_tdxReal *a3_xCA,
+                                const MTH_tdxReal *a3_xAD, ubiS32 p, ubiS32 q)
+{
+    MTH_tdxReal xDet = R3_FMS(a3_xAB[p], a3_xCA[q], a3_xAB[q] * a3_xCA[p]);
+    MTH_tdxReal xB, xC;
+
+    if (JR_M_bNearZero(xDet))
+        return 0;
+    xC = R3_FMS(a3_xAB[q], a3_xAD[p], a3_xAB[p] * a3_xAD[q]) / xDet;
+    a3_xABC[2] = xC;
+    xB = R3_FMA(xC, a3_xCA[p], a3_xAD[p]) / a3_xAB[p];
+    a3_xABC[1] = xB;
+    a3_xABC[0] = (MTH_C_ONE - xB) - xC;
+    return 1;
+}
+
+/* 0x124520 : coefficients (a, b, c) tels que D = a A + b B + c C (points 3D A, B, C, D), pour interpoler une
+ * valeur définie aux trois sommets A, B, C. A, B et C tous distincts : résolution sur deux composantes (en
+ * cherchant d'abord une composante non nulle de A - B, puis de C - A ; à défaut (1, 0, 0)). Tous confondus :
+ * (1/3, 1/3, 1/3). Deux points confondus sur trois : rapport des distances à A (avec la « norme » fautive de
+ * JR_fn_xBuggyNorm). Une seule paire distincte (cas impossible) : a3_xABC inchangé. */
+void JR_GetABCForInterpolation(MTH_tdxReal *a3_xA, MTH_tdxReal *a3_xB, MTH_tdxReal *a3_xC, MTH_tdxReal *a3_xD,
+                               MTH_tdxReal *a3_xABC)
+{
+    MTH_tdxReal a3_xCA[3], a3_xAD[3], a3_xAB[3];
+    ubiS32 bAB = 0, bAC = 0, bCB = 0; /* les points diffèrent-ils (sur au moins une composante) ? */
+    ubiS32 i, j, lNbDistinct;
+    MTH_tdxReal xDist;
+
+    for (i = 0; i < 3; i++) {
+        if (!(__builtin_fabsf(a3_xA[i] - a3_xB[i]) < JR_C_xEpsilon))
+            bAB = 1;
+        if (!(__builtin_fabsf(a3_xA[i] - a3_xC[i]) < JR_C_xEpsilon))
+            bAC = 1;
+        if (!(__builtin_fabsf(a3_xC[i] - a3_xB[i]) < JR_C_xEpsilon))
+            bCB = 1;
+        a3_xCA[i] = a3_xC[i] - a3_xA[i];
+        a3_xAD[i] = a3_xA[i] - a3_xD[i];
+        a3_xAB[i] = a3_xA[i] - a3_xB[i];
+    }
+
+    lNbDistinct = bAC + (bCB + bAB);
+    if (lNbDistinct == 3) {
+        /* composante p où A - B n'est pas nul, puis q (≠ p) où C - A ne l'est pas */
+        for (i = 0; i < 3 && JR_M_bNearZero(a3_xAB[i]); i++)
+            ;
+        if (i != 3) {
+            for (j = 0; j < 3 && (JR_M_bNearZero(a3_xCA[j]) || j == i); j++)
+                ;
+            /* second essai avec la composante suivante (sans tester qu'elle diffère de i ni qu'elle soit non
+             * nulle) */
+            if (j != 3 && (JR_fn_bSolve(a3_xABC, a3_xAB, a3_xCA, a3_xAD, i, j)
+                           || (j + 1 != 3 && JR_fn_bSolve(a3_xABC, a3_xAB, a3_xCA, a3_xAD, i, j + 1))))
+                return;
+        }
+        /* rôles inversés : composante q où C - A n'est pas nul, puis p (≠ q) où A - B ne l'est pas */
+        for (i = 0; i < 3 && JR_M_bNearZero(a3_xCA[i]); i++)
+            ;
+        if (i != 3) {
+            for (j = 0; j < 3 && (JR_M_bNearZero(a3_xAB[j]) || j == i); j++)
+                ;
+            if (j != 3 && (JR_fn_bSolve(a3_xABC, a3_xAB, a3_xCA, a3_xAD, j, i)
+                           || (j + 1 != 3 && JR_fn_bSolve(a3_xABC, a3_xAB, a3_xCA, a3_xAD, j + 1, i))))
+                return;
+        }
+        a3_xABC[0] = MTH_C_ONE;
+        a3_xABC[1] = MTH_C_ZERO;
+        a3_xABC[2] = MTH_C_ZERO;
+    } else if (lNbDistinct == 0) {
+        a3_xABC[2] = JR_C_xOneThird;
+        a3_xABC[1] = JR_C_xOneThird;
+        a3_xABC[0] = JR_C_xOneThird;
+    } else if (lNbDistinct == 2) {
+        if (bAB) {
+            /* C confondu avec A ou B : D sur la droite (A, B) */
+            xDist = JR_fn_xBuggyNorm(a3_xAD);
+            xDist = xDist / JR_fn_xBuggyNorm(a3_xAB);
+            a3_xABC[0] = xDist;
+            a3_xABC[1] = MTH_C_ONE - xDist;
+            a3_xABC[2] = MTH_C_ZERO;
+        } else if (bAC) {
+            /* A et B confondus : D sur la droite (A, C) */
+            xDist = JR_fn_xBuggyNorm(a3_xAD);
+            xDist = xDist / JR_fn_xBuggyNorm(a3_xCA);
+            a3_xABC[0] = xDist;
+            a3_xABC[1] = MTH_C_ZERO;
+            a3_xABC[2] = MTH_C_ONE - xDist;
+        }
+    }
+}

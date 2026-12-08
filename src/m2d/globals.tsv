@@ -1,3 +1,12 @@
 M2D_g_bInRevisitMode	0x2572b8	4	ubiS32 : non nul en mode revisite (supposé) ; sinon M2D_fn_ulGetRevisitEnvironmentNumber renvoie 0
 M2D_g_ulRevisitEnvironmentNumber	0x2572a4	4	ubiU32 : numéro de l environnement de revisite
 M2D_g_bForbidExitFromMenu	0x257294	4	ubiU32 : sortie du menu interdite (mis à 1 par M2D_fn_vForbidExitFromMenu)
+M2D_g_lPagePhoto	0x2587c0	4	ubiS32 : page de saisie du nom de la photo (ActivateInGameMenu2DPhoto)
+M2D_g_lPageEndOfGameRecap	0x2587bc	4	ubiS32 : page du récapitulatif de fin de partie (M2D_fn_vDisplayEndOfGameRecapPage)
+M2D_g_xScrollTextPos	0x2708b8	4	float : décalage du texte défilant (fn_vDisplayScrollTextMenu2D)
+M2D_g_ulScrollTextOffset	0x2708bc	4	ubiU32 : premier caractère affiché du texte défilant
+M2D_g_stScrollTextLastCount	0x2708b0	8	_stTimerCount : lecture précédente du chronomètre du texte défilant
+M2D_g_wScrollTextTimer	0x4594	2	ubiS16 : chronomètre du texte défilant (0 : à créer ; zone du TOC)
+M2D_g_xScrollTextSpeed	0x125e8	4	float : vitesse du texte défilant
+M2D_g_ulStoredTotalScore	0x25729c	4	ubiU32 : score total rangé par fn_vR3StoreInitScore à l entrée d un environnement (rôle supposé)
+M2D_g_p_stSelectionMaterial	0x2572ec	4	GLI_tdstMaterial* : fond de la ligne sélectionnée du menu (sprite)

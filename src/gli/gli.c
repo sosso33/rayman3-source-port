@@ -1456,8 +1456,7 @@ void GLI_vAddInternalLightToViewport(GLD_tdstViewportAttributes *p_stVpt, MTH3D_
 #define GLI_C_ucTexOpShadow 3                /* opérateur du matériau d'ombre (GLI_C_ucTexOpModulateAlpha) */
 #define GLI_C_xShadowAlpha 0.7f
 
-/* Champs du contour d'un objet géométrique */
-#define GLI_M_OutlineView(p_stObj) ((GLI_tdstGeometricObjectOutlineView *)(p_stObj))
+/* Champs du contour d'un objet géométrique : GLI_M_OutlineView (gli.h) */
 
 /* ==== Éléments des objets géométriques ================================================================== */
 
@@ -2577,7 +2576,7 @@ void GLI_fn_vSendTransparentSpriteElement(GLI_tdstElementSpriteView *p_stElement
     p_stSprite = p_stElement->d_stListOfSprites;
     p_stEnd = p_stSprite + p_stElement->xNbSprites;
     for (; p_stSprite != p_stEnd; p_stSprite++) {
-        GLI_tdstMaterial *p_stMat = *p_stSprite->p_hVisualMaterial;
+        GLI_tdstMaterial *p_stMat = *p_stSprite->p_stSprite->p_hVisualMaterial; /* vague 7 : corrigé */
 
         GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = p_stMat;
         GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = p_stMat; /* écrit deux fois par l'original */

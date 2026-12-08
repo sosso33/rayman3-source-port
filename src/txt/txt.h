@@ -71,11 +71,54 @@ void MJ_JFFTXT_vAddText3D(ubiS32 lViewport, ubiS32 lString, MTH3D_tdstVector *p_
 void MJ_JFFTXT_vAddText(ubiS32 lViewport, ubiS32 lString, MTH3D_tdstVector *p_stPosition, ubiU8 *p_szText,
                         ubiU8 ucTransparence);
 
+/* ---- Polices (TXT_g_a_stFonts) ---- */
+#define TXT_C_lNbFonts 10
+#define TXT_C_lNbFontChars 256
+#define TXT_C_lNbKerningPairs 200
+#define TXT_C_lNbFontTextures 50
+#define TXT_C_ucNoTexture 50                  /* TXT_g_ucCurrentTexture : aucune texture posée */
+
+/* Un caractère d'une police (14 octets) : rectangle dans la texture, en pixels */
+typedef struct TXT_tdstFontChar {
+    ubiU16 uwU;                               /* +0x00 abscisse dans la texture */
+    ubiU16 uwV;                               /* +0x02 ordonnée dans la texture */
+    ubiU16 uwHeight;                          /* +0x04 */
+    ubiU16 uwWidth;                           /* +0x06 */
+    ubiU16 uwKerningWidth;                    /* +0x08 largeur de référence du crénage (0 : pas de crénage) */
+    ubiS16 wYOffset;                          /* +0x0a décalage vertical */
+    ubiU8 ucTexture;                          /* +0x0c indice dans TXT_g_a_p_stFontTextures */
+    ubiU8 bDefined;                           /* +0x0d caractère présent dans la police (0 : absent) */
+} TXT_tdstFontChar;
+_Static_assert(sizeof(TXT_tdstFontChar) == 14, "TXT_tdstFontChar");
+
+/* Paire de crénage (6 octets) : décalage de wSecond quand il suit wFirst */
+typedef struct TXT_tdstKerningPair {
+    ubiS16 wFirst;
+    ubiS16 wSecond;
+    ubiS16 wValue;                            /* en pixels de la police, pour uwKerningWidth */
+} TXT_tdstKerningPair;
+
+typedef struct TXT_tdstFont {
+    TXT_tdstFontChar a_stChars[TXT_C_lNbFontChars];           /* +0x000 */
+    TXT_tdstKerningPair a_stKerningPairs[TXT_C_lNbKerningPairs]; /* +0xe00 */
+    ubiU16 uwNbKerningPairs;                                  /* +0x12b0 */
+} TXT_tdstFont;
+R3_CHECK_OFFSET(TXT_tdstFont, a_stKerningPairs, 0xe00);
+R3_CHECK_OFFSET(TXT_tdstFont, uwNbKerningPairs, 0x12b0);
+_Static_assert(sizeof(TXT_tdstFont) == 4786, "TXT_tdstFont");
+
+/* Affichage (txt_draw.c) */
+void TXT_vDrawString(GLD_tdstViewportAttributes *p_stVpt, _JFFTXT *p_stString);
+MTH_tdxReal ComputePixelWidthAndHeightOfString(ubiU8 *p_szText, MTH_tdxReal *p_xWidth, MTH_tdxReal *p_xHeight);
+MTH_tdxReal fn_fDrawAChar(MTH_tdxReal xX, MTH_tdxReal xY, ubiU8 ucChar);
+void TXT_vDrawAStringOnLine(MTH_tdxReal xX, MTH_tdxReal xY, ubiU8 *p_szText, _JFFTXT *p_stString);
+void TXT_vAffiche(GLD_tdstViewportAttributes *p_stVpt, MTH_tdxReal xDeltaTime);
+ubiS32 fn_s32StringHexa2Int(const char *p_szHexa);
+
 /* Fonctions du module pas encore recompilées */
 void TXT_vAfficheSimpleWithColor(GLD_tdstViewportAttributes *p_stVpt, char *p_szText, MTH_tdxReal xX,
                                  MTH_tdxReal xY, MTH_tdxReal xSize, ubiU32 ulColor);
-void TXT_vDrawString(GLD_tdstViewportAttributes *p_stVpt, _JFFTXT *p_stString);
-MTH_tdxReal ComputePixelWidthAndHeightOfString(ubiU8 *p_szText, MTH_tdxReal *p_xWidth, MTH_tdxReal *p_xHeight);
 void fn_vInitFont(void);
+
 
 #endif
