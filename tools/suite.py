@@ -60,7 +60,11 @@ def main():
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import benchcache
     benchcache.compact()
-    open(os.path.join(OUT, "bilan.txt"), "w").write("\n".join(sorted(lines)) + "\n" + tot + "\n")
+    # portage natif : pas de nouveau pointeur rangé en 32 bits, disposition i386 identique (tools/check64.py)
+    r64 = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check64.py")], capture_output=True, text=True)
+    out64 = r64.stdout.strip()
+    print(out64)
+    open(os.path.join(OUT, "bilan.txt"), "w").write("\n".join(sorted(lines)) + "\n" + tot + "\n" + out64 + "\n")
 
 
 if __name__ == "__main__":

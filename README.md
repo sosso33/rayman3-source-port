@@ -322,6 +322,10 @@ Sauvegarde de partie utilisée (niveau où Rayman se contrôle entièrement) : `
 Touches (page Options > Keyboard du jeu) : saut C (8 ; maintenu en l'air : vol plané), frappe Espace (49 ; maintenue :
 coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
 
+- **Vérification 64 bits** (`tools/check64.py`, lancée aussi à la fin de `suite.py`, ~5 s) : compile src/ pour
+  x86_64 et arm64 (conversions pointeur ↔ entier, troncatures, `_Static_assert`) et pour i386 (les `R3_CHECK_OFFSET`
+  doivent tous tenir). Les 229 problèmes 64 bits connus sont dans `tools/check64_base.txt` ; tout NOUVEAU problème est
+  un échec. Après correction, `--update` récrit la liste.
 - **Données Mac et PC** (`docs/donnees_jeu.md`, `docs/portage_natif.md`, outils `tools/donnees/` : lecture
   .lvl/.ptr, alignement Mac/PC, archives .cnt, images GF, recherche des dépendances 64 bits) : une seule différence de
   disposition entre les niveaux Mac et PC (chemin de l'en-tête, 1024 contre 260 octets), le reste est du contenu
