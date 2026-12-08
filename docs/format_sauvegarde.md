@@ -156,3 +156,18 @@ environnements 1 à 3 (`aEnvValue[1..3]`, total dans `aEnvValue[0]`), puis `save
 niveau est chargé tel quel ; mais l'état propre aux niveaux (pouvoirs, événements vus : très probablement les bits de
 `global save`) n'est pas établi : pour un état cohérent, partir d'une sauvegarde faite à cet endroit du jeu, ou
 comparer des sauvegardes successives pour identifier les bits.
+
+## Origine d'un fichier (Mac ou PC) et chargement malgré tout
+
+Les fichiers des deux versions ne diffèrent que par les **vecteurs** (gros-boutiens sur Mac, petit-boutiens sur PC)
+et les **noms et textes de 2 ou 4 octets** (retournés sur Mac). Les sauvegardes réelles du jeu n'ont que trois
+champs entiers (`long`) aux noms plus longs : elles ont **les mêmes octets sur Mac et sur PC** et se chargent de
+part et d'autre sans conversion.
+
+Pour un fichier qui contiendrait ces valeurs, l'origine se détecte sans ambiguïté pratique (`savetool.py origin`) :
+on décode le fichier dans les deux interprétations ; si elles donnent le même contenu, il est « commun » ; sinon, la
+mauvaise interprétation se trahit par des noms ou textes qui ne sont plus des chaînes C (zéro en tête, une fois
+retournés) et des réels de vecteur démesurés, non finis ou dénormalisés. Un chargeur de portage peut donc lire les
+deux formats : détecter, puis lire selon l'origine (`savetool.py dump --auto`), ou convertir le fichier
+(`savetool.py convert ENTREE SORTIE --to mac|pc`, clé conservée). Vérifié sur une sauvegarde de synthèse (vecteur,
+nom d'un caractère, texte de trois caractères) : Mac → PC → Mac redonne exactement les mêmes octets.

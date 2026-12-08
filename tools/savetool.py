@@ -5,6 +5,9 @@ savetool.py — lit et écrit les sauvegardes de Rayman 3 (fichiers .sav ; forma
   savetool.py dump FICHIER.sav [--json] [--pc]      contenu en clair (texte, ou JSON réutilisable par write)
   savetool.py write ENTREE.json SORTIE.sav          réencode un JSON produit par « dump --json » (éventuellement modifié)
   savetool.py check FICHIER.sav…                    décode puis réencode : doit redonner exactement les mêmes octets
+  savetool.py origin FICHIER.sav…                   origine : commun (mêmes octets Mac et PC), mac, pc ou ambigu
+  savetool.py convert ENTREE.sav SORTIE.sav --to mac|pc   réécrit pour l'autre version (origine détectée)
+  savetool.py dump FICHIER.sav --auto [--json]      contenu, interprété selon l'origine détectée
 
 Code de référence : src/sav2/sav2.c (SAV2_fn_bSaveAllOnDisk, fn_vMyFinishWrite, SAV2_fn_bReadAllFromDisk).
 Fichier = 4 octets de clé (petit-boutiste, ^ 0xA55AA55A), puis paquets compressés et chiffrés (octet faible de la
@@ -313,6 +316,40 @@ def save(d):
     return encode(buf, key)
 
 
+def _oddities(d):
+    """Indices d'une mauvaise interprétation : noms ou textes qui ne sont pas des chaînes C (retournés), réels de
+    vecteur non finis ou démesurés (mauvais ordre des octets)."""
+    bad = 0
+    for f in d["fields"]:
+        bad += isinstance(f["name"], dict)
+        for v in f["values"]:
+            if isinstance(v, dict) and "hex" in v and "vecteur" not in v:
+                bad += 1                                   # texte illisible
+            vec = v.get("vecteur") if isinstance(v, dict) else (v if f["type"] == "vecteur" else None)
+            if vec:
+                bad += sum(1 for x in vec if not isinstance(x, (int, float)) or x != x or abs(x) > 1e7
+                           or (x != 0 and abs(x) < 1e-30))
+    return bad
+
+
+def detect(data):
+    """Origine d'une sauvegarde : « commun » (mêmes octets sur Mac et sur PC : seulement des entiers, réels et noms
+    de longueur autre que 1 ou 3, ce qui est le cas des sauvegardes du jeu), « mac », « pc », ou « ambigu ».
+    Les fichiers ne diffèrent que par les vecteurs (gros-boutiens sur Mac) et les noms et textes de 2 ou 4 octets
+    (retournés sur Mac). -> (origine, contenu interprété dans cette origine)"""
+    dm, dp = load(data, True), load(data, False)
+    strip = lambda d: json.dumps(d["fields"], sort_keys=True)
+    if strip(dm) == strip(dp):
+        dm["plateforme"] = "mac"
+        return "commun", dm
+    bm, bp = _oddities(dm), _oddities(dp)
+    if bm < bp:
+        return "mac", dm
+    if bp < bm:
+        return "pc", dp
+    return "ambigu", dm
+
+
 def describe(d):
     h, lines = d["header"], []
     lines.append(f"clé de chiffrement : {d['key']}   (plateforme : {d['plateforme']})")
@@ -349,11 +386,33 @@ def describe(d):
 
 
 def main(argv):
-    if len(argv) < 2 or argv[0] not in ("dump", "write", "check"):
+    if len(argv) < 2 or argv[0] not in ("dump", "write", "check", "origin", "convert"):
         print(__doc__)
         return 2
     cmd, args = argv[0], [a for a in argv[1:] if not a.startswith("--")]
     mac = "--pc" not in argv
+    if cmd == "origin":
+        for p in args:
+            print(f"{detect(open(p, 'rb').read())[0]:7s} {p}")
+        return 0
+    if cmd == "convert":
+        to = argv[argv.index("--to") + 1] if "--to" in argv else None
+        if to not in ("mac", "pc"):
+            print("convert ENTREE.sav SORTIE.sav --to mac|pc")
+            return 2
+        args = [a for a in args if a not in ("mac", "pc")]
+        origin, d = detect(open(args[0], "rb").read())
+        if origin == "ambigu":
+            print("origine ambiguë : indiquer l'interprétation avec dump --json [--pc] puis write")
+            return 1
+        d["plateforme"] = to
+        open(args[1], "wb").write(save(d))
+        print(f"{args[0]} ({origin}) -> {args[1]} ({to})")
+        return 0
+    if cmd == "dump" and "--auto" in argv:
+        d = detect(open(args[0], "rb").read())[1]
+        print(json.dumps(d, indent=1, ensure_ascii=False) if "--json" in argv else describe(d))
+        return 0
     if cmd == "dump":
         d = load(open(args[0], "rb").read(), mac)
         print(json.dumps(d, indent=1, ensure_ascii=False) if "--json" in argv else describe(d))
