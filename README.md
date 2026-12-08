@@ -113,7 +113,7 @@ Lancer avec `python3` (pas `-I` : capstone et unicorn sont dans les paquets de l
 - 126 fichiers identiques (sons) ; textures : `tex16.cnt`/`tex32.cnt` (Mac, un fichier) contre `_1`/`_2` (PC).
 - Conséquence : la référence de comportement est le couple exe Mac 1.0.2 + données Mac. Les structures
   (templates) valent pour les deux ; des écarts de contenu entre builds restent possibles.
-- **Même disposition des structures** (`tools/cmp_struct.py`, 59 `transit.lvl` de même taille, 464 627 mots) :
+- **Même disposition des structures** (`tools/cmp_struct.py` (chiffres approximatifs : il compare des décalages de fichier, +4, à des décalages de zone), 59 `transit.lvl` de même taille, 464 627 mots) :
   94,4 % des mots égaux à l'ordre des octets près, 0,5 % pointeurs ; le reste est du contenu au même endroit
   (flottants à 1 ULP près, quelques valeurs : menus 512 × 384 sur Mac contre 320 × 240 sur PC, compteurs).
   Les gros niveaux, de tailles différentes, n'ont pas pu être réalignés par `tools/cmp_resync.py` (à reprendre).
@@ -322,6 +322,11 @@ Sauvegarde de partie utilisée (niveau où Rayman se contrôle entièrement) : `
 Touches (page Options > Keyboard du jeu) : saut C (8 ; maintenu en l'air : vol plané), frappe Espace (49 ; maintenue :
 coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
 
+- **Données Mac et PC** (`docs/donnees_jeu.md`, `docs/portage_natif.md`, outils `tools/donnees/` : lecture
+  .lvl/.ptr, alignement Mac/PC, archives .cnt, images GF, recherche des dépendances 64 bits) : une seule différence de
+  disposition entre les niveaux Mac et PC (chemin de l'en-tête, 1024 contre 260 octets), le reste est du contenu
+  refabriqué pour le Mac ; .cnt, GF et sons petit-boutistes sur les deux. Le code ne compile pas encore en 64 bits :
+  pointeurs rangés en 32 bits, surtout dans l'IA (nœuds, dsgvar).
 - **Capture moor_60** (`snap_v7`, 546 instantanés, sauvegarde générée `build/sav_samples/M60.sav`, capture par identifiant
   de l'IA) : 138 fonctions et 101 identifiants de l'IA vus pour la première fois ; rejeu 330 identiques, 0 en échec
   après correction de trois conditions inversées : `fn_p_st3DProc` (drapeau r22 = vecteurs ABSOLUS, pas locaux ; et
