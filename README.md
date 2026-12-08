@@ -247,6 +247,11 @@ les tables de traceback de CodeWarrior (longueur sur 16 bits puis « .nom_décor
 IDA avait fusionné 514 fonctions avec leur voisine et laissé des noms vides (« ? », `sub_…`) ou tronqués ; 6 240 →
 6 754 fonctions. À relancer après tout nouvel export d'IDA. Les appels à 0x28FD70/0x28FDC0 (sauvegarde et
 restauration des flottants f14-f31 par le compilateur) sont annotés par `fundump.py` : rien à écrire en C.
+`tools/ai_usage.py [--data DOSSIER] [--le]` : identifiants de l'IA (procédures, fonctions, conditions…) utilisés par
+les arbres de comportement de chaque niveau (`build/ai_usage.json` ; tables lues dans le fragment :
+`build/ai_idmap.json`). `tools/uncaptured.py` : pour chaque fonction écrite sans capture en jeu, par quel chemin le
+jeu peut l'appeler (moteur, IA commune, IA de niveau, IA absente des données) ; synthèse et conseils de capture dans
+[`docs/couverture_captures.md`](docs/couverture_captures.md).
 `tools/fundump.py [--indirect] [--imports] MODULES` : fonctions à écrire (appels et globales annotés, appelées
 d'abord ; appels indirects avec `--indirect`, appels de bibliothèque avec `--imports` ; module `-` : fonctions sans
 préfixe, surtout l'IA).
