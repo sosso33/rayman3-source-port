@@ -157,7 +157,8 @@ void IPT_fn_vActualizeHistoric(void)
             }
             IPT_fn_vIncrementCounter(&a_ucCounter[IPT_C_swJoyDirRight]);
 
-            /* boutons : masques lus au-delà des 32 de la table, codes au-delà des 44 (comme l'original) */
+            /* sic : boutons 12 à 74, masque d'indice code - 12 : lus au-delà des 32 masques de la table (comme
+             * l'original) ; la table des codes a 76 entrées (codes 0 à 75), sa lecture reste dans les bornes */
             p_ulMask = IPT_g_a_ulJoyButtonMask;
             p_stCode = &IPT_g_a_stJoyButtonCodes[IPT_C_lFirstButtonCode];
             for (lIndex = IPT_C_lFirstButtonCode; bNewEvent == 0 && lIndex < IPT_C_lEndButtonCode;

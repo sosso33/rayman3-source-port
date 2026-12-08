@@ -124,7 +124,9 @@ char *fn_szGetStringFromTextOrStringParam(tdstGetSetParam *p_stParam)
 
 /* ---- Champs ---- */
 
-/* 0x744d0 — écrit un champ du moteur : la valeur est d'abord mise au type du champ */
+/* 0x744d0 — écrit un champ du moteur : la valeur est d'abord mise au type du champ. Pas de contrôle de
+ * l'identifiant (sic) : au-delà des 20 champs, les tables suivantes (types de champs, puis types de variables du
+ * concepteur) sont lues comme des champs */
 ubiU8 fn_ucSetFieldValue(ubiU32 eFieldId, HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
 {
     ubiU32 eFieldType = fn_eGetEngineFieldType(eFieldId);

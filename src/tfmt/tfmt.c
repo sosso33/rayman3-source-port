@@ -390,14 +390,16 @@ char *TFMT_pszReadNextChar(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, c
             break;
         }
         /* jusqu'au « : » (cherché à partir du caractère suivant), puis le caractère qui le suit. Sans fin de
-         * ligne, la lecture reprend sur ce caractère : une commande qui suit immédiatement est lue avec « / »
-         * pour lettre (sic : sa valeur est sautée sans être traitée) */
+         * ligne (lbz ; cmplwi 0 ; bf eq : l'incrément est sauté quand la fin de ligne est posée), le pointeur
+         * passe ce caractère : une commande qui suit est lue normalement. Après « /L », il reste sur ce
+         * caractère (rendu de nouveau à l'appel suivant) ; sic : si c'est le « / » d'une autre commande, elle
+         * est lue avec « / » pour lettre et sa valeur est sautée sans être traitée */
         do
             p_cNext++;
         while (*p_cNext != ':');
         p_cNext++;
         ucChar = (ubiU8)*p_cNext;
-        if (*p_bEndOfLine != 0)
+        if (*p_bEndOfLine == 0)
             p_cNext++;
     }
     if (0.0f == p_stStatus->xX && ucChar == ' ') {

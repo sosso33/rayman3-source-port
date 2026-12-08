@@ -469,3 +469,9 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   `CINE_tdstCineList_` à trancher), dessin GLI (sélection des textures, tampons DX8, ombres, sprites du monde), WAT,
   AGO, textes, menu 2D (dessin des pages), démos. À cibler en capture : tout le dessin GLI et les fonctions de la vague
   (aucune n'a encore d'instantané).
+- 2026-12-08, audit indépendant de `docs/bugs_originaux.md` (un agent, chaque entrée relue dans l'assembleur avant
+  sa description) : 46 entrées, 2 fausses (`DEMO_fn_vLoadFromFile` : Annuler quitte le jeu, pas de boucle sans fin ;
+  `fn_iAppendKey` : lit exactement (bits + 7) / 8 octets), 1 condition inversée du C de plus prise pour un bug
+  (`TFMT_pszReadNextChar`, corrigée ; le banc ne distinguait pas les deux versions), 7 descriptions précisées, les
+  autres confirmées par leur branchement. `IPT_g_a_stJoyButtonCodes` : 76 entrées (et non 44). `snaptest.py`
+  accepte `--json /dev/null`.

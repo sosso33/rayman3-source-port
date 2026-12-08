@@ -653,9 +653,13 @@ def main():
             print(f"OK    {tag} ({ok_runs}/{len(snaps[off])} instantanés exécutés)")
         results[f"{off:#x}"] = dict(name=cname, ok=status is None and ok_runs > 0, snapshots=len(snaps[off]),
                                     runs=ok_runs, fail=status == "diff", detail=detail)
-    old = json.load(open(o.json)) if os.path.exists(o.json) else {}
-    old.update(results)
-    json.dump(old, open(o.json, "w"), indent=1, ensure_ascii=False)
+    if not os.path.exists(o.json) or os.path.isfile(o.json):     # --json /dev/null : rien à écrire
+        try:
+            old = json.load(open(o.json)) if os.path.exists(o.json) and os.path.getsize(o.json) else {}
+        except ValueError:
+            old = {}
+        old.update(results)
+        json.dump(old, open(o.json, "w"), indent=1, ensure_ascii=False)
     print(f"{sum(v['ok'] for v in results.values())} identique(s) sur état réel, "
           f"{sum(v['fail'] for v in results.values())} en échec, "
           f"{sum(1 for v in results.values() if not v['ok'] and not v['fail'])} sans exécution utile")

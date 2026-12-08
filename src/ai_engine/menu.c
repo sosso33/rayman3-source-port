@@ -508,8 +508,8 @@ static void fn_vEmitQuintets(ubiU8 **p_p_ucDst, ubiS32 *p_lBits, ubiU32 ulNb)
 }
 
 /* 0x1cd280 — ajoute en tête du tampon (les iLength octets déjà présents sont décalés derrière) les iBits bits de
- * p_ucKey découpés en valeurs de 5 bits ; rend la nouvelle longueur. L'octet de p_ucKey qui suit le dernier
- * complet est toujours lu. */
+ * p_ucKey découpés en valeurs de 5 bits ; rend la nouvelle longueur. Octets lus : un par tour tant qu'il reste
+ * plus de 8 bits (cmpwi 8 ; bt gt), puis le dernier sans condition, soit (iBits + 7) / 8 octets pour iBits >= 1. */
 int fn_iAppendKey(ubiU8 *p_ucBuffer, int iLength, const ubiU8 *p_ucKey, int iBits)
 {
     ubiU8 a_ucSave[C_iAppendSaveSize];

@@ -1004,7 +1004,8 @@ static ACP_tdxBool AGO_fn_bTimeGate(MTH_tdxReal *p_xNext, MTH_tdxReal xTime, MTH
     return 1;
 }
 
-/* 0x11d20 : toutes les 0,5 s, une particule 0x3014 au-dessus de la position (hauteur de 0 à 0,3, sic) */
+/* 0x11d20 : toutes les 0,5 s, une particule 0x3014 en X, Y de la position, mais à un Z absolu tiré entre 0 et
+ * 0,3 (sic : le Z de la position est remplacé, pas décalé) */
 void CreateType1204AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     extern ubiU32 AGO_g_ulUnknown28cac;

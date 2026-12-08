@@ -6,7 +6,7 @@ IPT_g_a_ulJoyButtonMask	0x132a8	128	ubiU32[32] : masque de chaque bouton de mane
 IPT_g_d_stKeyNames	0x278b8c	4	IPT_tdstKeyName * : noms des touches (table terminée par 0xFFFF)
 IPT_g_a_stKeysToTest	0x12cc0	0x338	IPT_tdstKeyToTest[] : touches testées par IPT_fn_bAKeyJustPressed (taille estimée : écart avec la globale suivante)
 IPT_g_a_stAzertyToQwerty	0x12ca0	0x20	IPT_tdstKeyConversion[] : conversion AZERTY -> QWERTY (taille estimée)
-IPT_g_a_stJoyButtonCodes	0x12ff8	0x160	IPT_tdstJoyButtonCode[44] : code associé à chaque bouton de manette (taille estimée)
+IPT_g_a_stJoyButtonCodes	0x12ff8	0x260	IPT_tdstJoyButtonCode[76] : code associé à chaque code de manette 0 à 75 (vérifié dans les données)
 IPT_g_ucErmModuleId	0x133ca	1	ubiU8 : identifiant du module auprès du gestionnaire d'erreurs (255 : pas encore initialisé)
 IPT_g_a_fnKeyWordValid	0x13328	1024	IPT_tdfnKeyWordValid[256] : évaluation de chaque code de mot-clé (octet de poids faible ; taille supposée)
 IPT_g_hCurrentEntry	0x1eedc4	4	IPT_tdstEntryElement* : action en cours d'évaluation
