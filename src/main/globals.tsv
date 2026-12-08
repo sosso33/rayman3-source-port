@@ -1,0 +1,2 @@
+# Globales du module MAIN (format de src/platform/r3_globals.tsv)
+EngMain_g_stMainInfo	0x20a9b8	1344	EngMain_tdstMainInfo : informations de l'application (voir src/main/main.h ; même entrée que src/ai_interp/globals.tsv)

@@ -7,6 +7,7 @@
  * tools/difftest.py (comparaison au bit près avec l'original sous Unicorn).
  */
 #include "mth.h"
+#include "../platform/r3_port.h"
 
 /* Constantes lues par le TOC (code+0x2957a8 : 0.0, 1.0, … ; code+0x29b348 : 1.0, 0.0, … ;
  * code+0x29cc70 : 1.0, …). */
@@ -25,7 +26,7 @@ MTH_tdxReal MTH_M_xSqrOpt(MTH_tdxReal x)
     return x * x;
 }
 
-/* 0x85cc0 */
+/* 0x85cc0 0x4ee0 */
 MTH_tdxReal MTH_M_xAbs(MTH_tdxReal x)
 {
     return R3_BitsFloat(R3_FloatBits(x) & 0x7FFFFFFFu);
@@ -56,7 +57,7 @@ void MTH4D_fn_vMulScalarMatrix(MTH4D_tdstMatrix *p_stDst, MTH_tdxReal xScalar, M
     p_stDst->stCol_2.xW = MTH_C_ONE;
 }
 
-/* 0x6c00 : quatre BlockMoveData de 16 octets, colonne par colonne */
+/* 0x6c00 0x143cc0 : quatre BlockMoveData de 16 octets, colonne par colonne */
 void MTH4D_fn_vCopyMatrix(MTH4D_tdstMatrix *p_stDst, const MTH4D_tdstMatrix *p_stSrc)
 {
     R3_MemMove(&p_stDst->stCol_0, &p_stSrc->stCol_0, sizeof(MTH4D_tdstVector));
@@ -69,7 +70,7 @@ void MTH4D_fn_vCopyMatrix(MTH4D_tdstMatrix *p_stDst, const MTH4D_tdstMatrix *p_s
 #define MTH4D_M_ROW(A, i, B) \
     R3_FMA((&(A)->stCol_2.xX)[i], (B)->xZ, R3_FMA((&(A)->stCol_0.xX)[i], (B)->xX, (&(A)->stCol_1.xX)[i] * (B)->xY))
 
-/* 0x6ce0 : produit de matrices affines (partie 3×3 multipliée, translation de A ajoutée). Pas de tampon :
+/* 0x6ce0 0x143da0 : produit de matrices affines (partie 3×3 multipliée, translation de A ajoutée). Pas de tampon :
  * chaque élément est relu après l'écriture du précédent, comme dans l'original. */
 void MTH4D_fn_vSpecializedMulMatrixMatrixWithoutBuffer(MTH4D_tdstMatrix *p_stDst, MTH4D_tdstMatrix *p_stA,
                                                        MTH4D_tdstMatrix *p_stB)
@@ -187,4 +188,107 @@ void MTH_fn_vVectorPlaneProjection(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *
     p_stDst->xX = p_stDst->xX + stDir.xX;
     p_stDst->xY = p_stDst->xY + stDir.xY;
     p_stDst->xZ = p_stDst->xZ + stDir.xZ;
+}
+
+/* ---- Rotations (vague 4) ---- */
+
+#define MTH_C_xPi 3.1415927410125732f
+#define MTH_C_xMinusOne (-1.0f)
+#define MTH_C_xRotationEpsilon 9.999999747378752e-06f
+
+/* 0x14ae60 : *p_stDst := rotation de *p_stSrc (formule de Rodrigues : cos·v + (1 - cos)(a·v)a + sin·(a ∧ v)) ;
+ * renvoie p_stDst. La source et la destination peuvent être le même vecteur. */
+MTH3D_tdstVector *MTH_p_stRotationMulVector(MTH_stRotation *p_stRot, MTH3D_tdstVector *p_stSrc,
+                                            MTH3D_tdstVector *p_stDst)
+{
+    MTH3D_tdstVector *p_stAxis = &p_stRot->stAxis;
+    MTH3D_tdstVector stCross, stProj;
+    MTH_tdxReal xAngle = p_stRot->xAngle;
+    MTH_tdxReal xCos = (MTH_tdxReal)cos((double)xAngle);
+    MTH_tdxReal xSin = (MTH_tdxReal)sin((double)xAngle);
+    MTH_tdxReal xOneMinusCos, xK, xX, xY, xZ;
+
+    /* sin · (axe ∧ v) */
+    stCross.xX = R3_FMS(p_stAxis->xY, p_stSrc->xZ, p_stAxis->xZ * p_stSrc->xY);
+    stCross.xY = R3_FMS(p_stAxis->xZ, p_stSrc->xX, p_stAxis->xX * p_stSrc->xZ);
+    stCross.xZ = R3_FMS(p_stAxis->xX, p_stSrc->xY, p_stAxis->xY * p_stSrc->xX);
+    stCross.xY = xSin * stCross.xY;
+    stCross.xX = stCross.xX * xSin;
+    stCross.xZ = xSin * stCross.xZ;
+    /* (1 - cos)(axe · v) axe */
+    xOneMinusCos = MTH_C_ONE - xCos;
+    xK = xOneMinusCos * R3_FMA(p_stAxis->xZ, p_stSrc->xZ,
+                               R3_FMA(p_stAxis->xX, p_stSrc->xX, p_stAxis->xY * p_stSrc->xY));
+    R3_CopyWord(&stProj.xX, &p_stAxis->xX);
+    R3_CopyWord(&stProj.xY, &p_stAxis->xY);
+    R3_CopyWord(&stProj.xZ, &p_stAxis->xZ);
+    stProj.xX = stProj.xX * xK;
+    stProj.xY = xK * stProj.xY;
+    stProj.xZ = xK * stProj.xZ;
+    if (p_stSrc != p_stDst) {
+        R3_CopyWord(&p_stDst->xX, &p_stSrc->xX);
+        R3_CopyWord(&p_stDst->xY, &p_stSrc->xY);
+        R3_CopyWord(&p_stDst->xZ, &p_stSrc->xZ);
+    }
+    xX = xCos * p_stDst->xX + stProj.xX;
+    xY = xCos * p_stDst->xY + stProj.xY;
+    xZ = xCos * p_stDst->xZ + stProj.xZ;
+    p_stDst->xX = xX;
+    p_stDst->xY = xY;
+    p_stDst->xZ = xZ;
+    p_stDst->xX = xX + stCross.xX;
+    p_stDst->xY = xY + stCross.xY;
+    p_stDst->xZ = xZ + stCross.xZ;
+    return p_stDst;
+}
+
+/* 0x14b100 : rotation qui amène la direction (normée) de *p_stA sur celle de *p_stB : axe A ∧ B normé, angle
+ * acos(A · B). Vecteurs colinéaires : rotation nulle s'ils sont égaux, sinon angle π (axe laissé quasi nul) ;
+ * produit scalaire hors de ]-1, 1[ : π ou rotation nulle. Renvoie p_stRot. */
+MTH_stRotation *MTH_p_stRotationComputeRotationWith2Vectors(MTH_stRotation *p_stRot, MTH3D_tdstVector *p_stA,
+                                                            MTH3D_tdstVector *p_stB)
+{
+    MTH3D_tdstVector *p_stAxis = &p_stRot->stAxis;
+    MTH_tdxReal xCX, xCY, xCZ, xInv, xDot;
+
+    xCX = R3_FMS(p_stA->xY, p_stB->xZ, p_stA->xZ * p_stB->xY);
+    xCZ = R3_FMS(p_stA->xX, p_stB->xY, p_stA->xY * p_stB->xX);
+    xCY = R3_FMS(p_stA->xZ, p_stB->xX, p_stA->xX * p_stB->xZ);
+    p_stAxis->xX = xCX;
+    p_stAxis->xY = xCY;
+    p_stAxis->xZ = xCZ;
+    if (__builtin_fabsf(xCX) < MTH_C_xRotationEpsilon && __builtin_fabsf(p_stAxis->xY) < MTH_C_xRotationEpsilon
+        && __builtin_fabsf(p_stAxis->xZ) < MTH_C_xRotationEpsilon) {
+        if (__builtin_fabsf(p_stA->xX - p_stB->xX) < MTH_C_xRotationEpsilon
+            && __builtin_fabsf(p_stA->xY - p_stB->xY) < MTH_C_xRotationEpsilon
+            && __builtin_fabsf(p_stA->xZ - p_stB->xZ) < MTH_C_xRotationEpsilon) {
+            p_stRot->xAngle = MTH_C_ZERO;
+            p_stAxis->xX = MTH_C_ZERO;
+            p_stAxis->xY = MTH_C_ZERO;
+            p_stAxis->xZ = MTH_C_ZERO;
+        } else {
+            p_stRot->xAngle = MTH_C_xPi;
+        }
+        return p_stRot;
+    }
+    xInv = MTH_C_ONE / (MTH_tdxReal)sqrt((double)(p_stAxis->xZ * p_stAxis->xZ
+                                                  + (p_stAxis->xX * p_stAxis->xX + p_stAxis->xY * p_stAxis->xY)));
+    xCX = xInv * p_stAxis->xX;
+    xCY = xInv * p_stAxis->xY;
+    xCZ = xInv * p_stAxis->xZ;
+    p_stAxis->xX = xCX;
+    p_stAxis->xY = xCY;
+    p_stAxis->xZ = xCZ;
+    xDot = R3_FMA(p_stA->xZ, p_stB->xZ, R3_FMA(p_stA->xX, p_stB->xX, p_stA->xY * p_stB->xY));
+    if (!(xDot > MTH_C_xMinusOne)) {
+        p_stRot->xAngle = MTH_C_xPi;
+    } else if (!(xDot < MTH_C_ONE)) {
+        p_stRot->xAngle = MTH_C_ZERO;
+        p_stAxis->xX = MTH_C_ZERO;
+        p_stAxis->xY = MTH_C_ZERO;
+        p_stAxis->xZ = MTH_C_ZERO;
+    } else {
+        p_stRot->xAngle = (MTH_tdxReal)acos((double)xDot);
+    }
+    return p_stRot;
 }

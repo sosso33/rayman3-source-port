@@ -108,3 +108,71 @@ GLI_g_d_stVB3D	0x19a5c0	4	GLI_tdstVertex3D* : tampon de sommets 3D verrouillé
 GLI_g_lNbVerticesInVB3D	0x19a5dc	4	ubiS32 : sommets déjà écrits dans ce tampon
 GLI_g_xFrameLengthScale	0x28cd8	4	float : échelle de durée des animations de sprites (supposé ; début d'une zone de 1,3 Mo)
 GLI_g_ulTextReadUnknown	0x1deb30	4	ubiU32 : remis à 0 par GLI_vIniTextRead (rôle inconnu)
+GLI_DX8_g_p_stDevice	0x18b27c	4	IDirect3DDevice8* : périphérique Direct3D (IndirectX)
+GLI_DX8_g_p_stD3D	0x18b280	4	IDirect3D8* : objet Direct3D
+GLI_DX8_g_eAdapterFormat	0x1012c	4	D3DFORMAT : format d'affichage de l'adaptateur
+GLI_DX8_g_stRenderStates	0x18ac14	76	GLI_tdstDX8RenderStates : états de rendu mémorisés par le pilote (taille d'après l'écart)
+GLI_DX8_g_ulSavedZEnable	0x10158	4	ubiU32 : D3DRS_ZENABLE mémorisé par GLI_vDisableDepthTest
+GLI_DX8_g_ucSceneMarker	0x446c	1	ubiU8 : mis à 255 au début de chaque scène (rôle inconnu) (zone du TOC)
+GLI_DX8_g_szErrorString	0x18af20	512	char[512] : texte de la dernière erreur Direct3D
+GLI_DX8_g_p_stBackBuffer	0x18adc4	4	IDirect3DSurface8* : tampon d'image (cible de rendu normale)
+GLI_DX8_g_p_stZBuffer	0x18ac00	4	IDirect3DSurface8* : tampon de profondeur normal
+GLI_DX8_g_p_stRenderTextureZBuffer	0x18abfc	4	IDirect3DSurface8* : tampon de profondeur et stencil du rendu dans une texture
+GLI_DX8_g_p_stRenderTextureSurface	0x18ac04	4	IDirect3DSurface8* : surface (niveau 0) de la texture de rendu
+GLI_g_p_stTextureForBlit	0x18ac10	4	GLI_tdstTexture* : texture des copies (blit)
+GLI_g_szSnapShotExtension	0x10130	4	char[4] : "Bmp", extension des captures d'écran
+GLI_g_szFormatPicturePath	code:0x29aba8	8	char[] : "%s%s.%s"
+GLI_g_szSnapShotDirectory	code:0x29abb0	10	char[] : "SnapShot\\"
+GLI_g_szFormatAdapterIdentifier	code:0x29abc9	48	char[] : "%08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X"
+GLI_DX8_g_stDriverInfo	0x18ab00	112	GLI_tdstDX8DriverInfo : informations sur le pilote (taille d'après l'écart)
+GLI_DX8_g_stIdentityMatrix	0x10310	64	GLI_tdstD3DMatrix : matrice identité
+GLI_g_szFormatCDPath	code:0x29b024	6	char[] : "%s\\%s" (chemin sur le CD)
+GLI_g_szInsertCD	code:0x29b02a	21	char[] : "Please insert the CD"
+GLI_g_szExtensionBmp	code:0x29abba	4	char[] : "Bmp"
+GLI_g_szExtensionJpg	code:0x29abbe	4	char[] : "Jpg"
+GLI_g_szExtensionPng	code:0x29abc2	4	char[] : "Png"
+GLI_g_szExtensionGf	code:0x29abc6	3	char[] : "Gf"
+GLI_DX8_g_stTextureStages	0x18ac60	352	GLI_tdstDX8TextureStages : états des étages de texture mémorisés par le pilote (taille d'après l'écart)
+GLI_g_ulNbRainVertices	0x19a614	4	ubiU32 : sommets de pluie en attente de dessin
+GLI_g_p_stRainVertexBuffer	0x19a610	4	IDirect3DVertexBuffer8* : tampon de sommets de la pluie
+GLI_g_p_stQuadIndexBuffer	0x19a60c	4	IDirect3DIndexBuffer8* : tampon d'index des quads (sprites, pluie)
+GLI_g_p_stSpriteVertexBuffer	0x19a5b4	4	IDirect3DVertexBuffer8* : tampon de sommets des sprites (supposé)
+GLI_g_p_vSpriteVertices	0x19a5ac	4	void* : sommets verrouillés du tampon précédent (supposé)
+GLI_g_p_stSprite2VertexBuffer	0x19a5b0	4	IDirect3DVertexBuffer8* : second tampon de sommets des sprites (supposé)
+GLI_g_p_vSprite2Vertices	0x19a5a8	4	void* : sommets verrouillés du tampon précédent (supposé)
+GLI_g_p_stVB3DVertexBuffer	0x19a5c8	4	IDirect3DVertexBuffer8* : tampon de GLI_g_d_stVB3D
+GLI_g_ulSpriteEngineUnknown5bc	0x19a5bc	4	ubiU32 : compteur du moteur de sprites (rôle inconnu)
+GLI_g_lFirstUndrawnVertexInVB3D	0x19a5cc	4	ubiS32 : premier sommet du tampon 3D pas encore dessiné
+GLI_g_p_stWorldSpriteMaterial	0x19a5d4	4	GLI_tdstMaterial* : matériau des sprites du monde en attente de dessin
+GLI_g_ulSpriteEngineUnknown5d0	0x19a5d0	4	ubiU32 : compteur du moteur de sprites (rôle inconnu)
+GLI_g_szTextureModeVram	code:0x29b03f	5	char[] : "Vram"
+GLI_g_szTextureModeVramPlus	code:0x29b044	6	char[] : "Vram+"
+GLI_g_szTextureModeVram4	code:0x29b04a	6	char[] : "Vram4"
+GLI_g_szTextureModeVram8	code:0x29b050	6	char[] : "Vram8"
+GLI_g_szTextureModeAgp	code:0x29b056	4	char[] : "Agp"
+GLI_g_szTextureModeAgp4	code:0x29b05a	5	char[] : "Agp4"
+GLI_g_szTextureModeAgp8	code:0x29b05f	5	char[] : "Agp8"
+GLI_g_bSinusTableNotComputed	0x44ac	1	ubiU8 : table des cosinus de l'effet sinusoïdal pas encore calculée (zone du TOC)
+GLI_g_p_stMaterialForBlit	0x18ac0c	4	GLI_tdstMaterial* : matériau de la texture de copie
+GLI_g_szBlitTextureName	code:0x29a9fd	12	char[] : "BlitTexture"
+GLI_g_szReflect1	code:0x29abfa	10	char[] : "_reflect1"
+GLI_g_szReflect1Upper	code:0x29ac04	10	char[] : "_REFLECT1"
+GLI_g_szReflect2	code:0x29ac0e	10	char[] : "_reflect2"
+GLI_g_szReflect2Upper	code:0x29ac18	10	char[] : "_REFLECT2"
+GLI_g_szHeatFx	code:0x29ac22	8	char[] : "_heatfx"
+GLI_g_szHeatFxUpper	code:0x29ac2a	8	char[] : "_HEATFX"
+GLI_g_a_bVB3DLocked	0x19a5c4	4	ubiU8[4] : tampon 3D n° i verrouillé (taille d'après l'écart)
+GLI_g_ulCurrentVB3D	0x19a5d8	4	ubiU32 : tampon 3D courant
+GLI_g_bWorldSpritesInDrawing	0x19a62c	1	ubiU8 : dessin des sprites du monde en cours (supposé)
+GLI_g_p_stRainMaterial	0x19a600	4	GLI_tdstMaterial* : matériau de la pluie
+GLI_g_p_ucRainCurrentVertex	0x19a604	4	ubiU8* : prochain sommet de pluie à écrire (supposé)
+GLI_g_p_ucRainVertices	0x19a608	4	ubiU8* : sommets verrouillés du tampon de la pluie
+GLI_g_cCurrentGeometricArray	0x19ade8	1	ubiS8 : tableau de géométrie courant (supposé)
+GLI_g_a2_p_stGeometricArrayVB	0x19ae38	8	IDirect3DVertexBuffer8*[2] : tampons de sommets des tableaux de géométrie
+GLI_g_a2_p_vGeometricArrayCopy	0x19ae30	8	void*[2] : copies en mémoire de ces tampons
+GLI_g_a2_lGeometricArraySize	0x19ae28	8	ubiS32[2] : tailles (octets) de ces tampons
+GLI_g_a_stTransparentWorldSprites	0x18b5a8	61440	GLI_tdstTransparentWorldSprite[1024] : sprites transparents en attente (60 octets chacun)
+GLI_g_bDrawTransparentSpritesNow	0x1f89e8	4	ubiU32 : non nul : sprites transparents dessinés tout de suite au lieu d'être mis en attente (supposé)
+GLI_g_lCurrentSortKey	0x271c3c	4	ubiS32 : clé de tri des éléments mis en attente (supposé)
+GLI_g_szFormatString	code:0x29a9e8	4	char[] : "%s\n"
+GLI_g_szRenderingTextureName	code:0x29a9ec	17	char[] : "RenderingTexture"

@@ -8,6 +8,7 @@
  * Globales : src/col/globals.tsv.
  */
 #include "col.h"
+#include "../platform/r3_port.h"
 
 #define COL_M_Element(p_stObj, xElem) ((p_stObj)->d_stListOfElements[(xElem)])
 #define COL_M_Triangles(p_stObj, xElem) ((COL_tdstElementIndexedTriangles *)COL_M_Element(p_stObj, xElem))
@@ -1306,4 +1307,105 @@ ubiS32 COL_lHaveITakeSThgIntoTheMug(COL_tdstMecObstacle_ *a_stObstacles, HIE_tds
         lNb = xObstacle + 1;
     }
     return lNb;
+}
+
+/* ---- Sphères englobantes (vague 4) ---- */
+
+#define COL_C_xHalf 0.5f
+#define COL_C_xMinSqMove 0.0010000000474974513f /* carré minimal du déplacement pour élargir la sphère */
+
+/* Distance de deux points (z² + (x² + y²)) */
+static MTH_tdxReal COL_fn_xDistance(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
+{
+    MTH_tdxReal xDX = p_stA->xX - p_stB->xX;
+    MTH_tdxReal xDY = p_stA->xY - p_stB->xY;
+    MTH_tdxReal xDZ = p_stA->xZ - p_stB->xZ;
+
+    return (MTH_tdxReal)sqrt((double)(xDZ * xDZ + (xDX * xDX + xDY * xDY)));
+}
+
+/* Centre := c1 + t (c2 - c1) */
+static void COL_fn_vInterpolateCenter(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stC1,
+                                      MTH3D_tdstVector *p_stC2, MTH_tdxReal xT)
+{
+    MTH_tdxReal xX = R3_FMA(xT, p_stC2->xX - p_stC1->xX, p_stC1->xX);
+    MTH_tdxReal xY = R3_FMA(xT, p_stC2->xY - p_stC1->xY, p_stC1->xY);
+    MTH_tdxReal xZ = R3_FMA(xT, p_stC2->xZ - p_stC1->xZ, p_stC1->xZ);
+
+    p_stDst->xX = xX;
+    p_stDst->xY = xY;
+    p_stDst->xZ = xZ;
+}
+
+/* Copie des bits d'un point */
+static void COL_fn_vCopyPoint(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc)
+{
+    R3_CopyWord(&p_stDst->xX, &p_stSrc->xX);
+    R3_CopyWord(&p_stDst->xY, &p_stSrc->xY);
+    R3_CopyWord(&p_stDst->xZ, &p_stSrc->xZ);
+}
+
+/* 0x96290 : plus petite sphère englobant deux sphères (l'une si elle contient l'autre) */
+void COL_fn_vComputeBoundingSphereOfTwoSpheres(MTH3D_tdstVector *p_stCenter, MTH_tdxReal *p_xRadius,
+                                               MTH3D_tdstVector *p_stCenter1, MTH_tdxReal xRadius1,
+                                               MTH3D_tdstVector *p_stCenter2, MTH_tdxReal xRadius2)
+{
+    MTH_tdxReal xDist = COL_fn_xDistance(p_stCenter1, p_stCenter2);
+    MTH_tdxReal xFar1 = xDist + xRadius1;
+    MTH_tdxReal xT, xRadius;
+
+    if (!(xFar1 > xRadius2)) {
+        COL_fn_vCopyPoint(p_stCenter, p_stCenter2);
+        *p_xRadius = xRadius2;
+    } else if (xDist + xRadius2 < xRadius1) {
+        COL_fn_vCopyPoint(p_stCenter, p_stCenter1);
+        *p_xRadius = xRadius1;
+    } else {
+        xT = (1.0f - (xRadius1 - xRadius2) / xDist) * COL_C_xHalf;
+        xRadius = (xRadius2 + xFar1) * COL_C_xHalf;
+        COL_fn_vInterpolateCenter(p_stCenter, p_stCenter1, p_stCenter2, xT);
+        *p_xRadius = xRadius;
+    }
+}
+
+/* 0x96460 : plus petite sphère englobant une sphère et un point */
+void COL_fn_vComputeBoundingSphereOfOneSphereAndOnePoint(MTH3D_tdstVector *p_stCenter, MTH_tdxReal *p_xRadius,
+                                                         MTH3D_tdstVector *p_stCenter1, MTH_tdxReal xRadius1,
+                                                         MTH3D_tdstVector *p_stPoint)
+{
+    MTH_tdxReal xDist = COL_fn_xDistance(p_stCenter1, p_stPoint);
+    MTH_tdxReal xT, xRadius;
+
+    if (!(xDist > xRadius1)) {
+        COL_fn_vCopyPoint(p_stCenter, p_stCenter1);
+        *p_xRadius = xRadius1;
+        return;
+    }
+    xT = (1.0f - xRadius1 / xDist) * COL_C_xHalf;
+    xRadius = (xDist + xRadius1) * COL_C_xHalf;
+    COL_fn_vInterpolateCenter(p_stCenter, p_stCenter1, p_stPoint, xT);
+    *p_xRadius = xRadius;
+}
+
+/* 0x99d40 : sphère 1 élargie pour couvrir tout son déplacement (centre au milieu, rayon + moitié du
+ * déplacement) ; centre et rayon d'origine gardés dans stSwapCenter et xSwapRadius. Déplacement trop court :
+ * rien (bSwapped = 0). */
+void COL_fn_vEnlargeSphereIfNecessary(COL_tdstGVForCollision *p_stGV)
+{
+    MTH3D_tdstVector *p_stMove = &p_stGV->stMove;
+    MTH_tdxReal xSqMove, xMove;
+
+    p_stGV->xSwapRadius = p_stGV->xRadius;
+    COL_fn_vCopyPoint(&p_stGV->stSwapCenter, &p_stGV->stT0Center);
+    xSqMove = p_stMove->xZ * p_stMove->xZ + (p_stMove->xX * p_stMove->xX + p_stMove->xY * p_stMove->xY);
+    if (xSqMove < COL_C_xMinSqMove) {
+        p_stGV->bSwapped = 0;
+        return;
+    }
+    xMove = (MTH_tdxReal)sqrt((double)xSqMove);
+    p_stGV->stT0Center.xX = p_stGV->stT0Center.xX + COL_C_xHalf * p_stMove->xX;
+    p_stGV->stT0Center.xY = p_stGV->stT0Center.xY + COL_C_xHalf * p_stMove->xY;
+    p_stGV->stT0Center.xZ = p_stGV->stT0Center.xZ + COL_C_xHalf * p_stMove->xZ;
+    p_stGV->xRadius = R3_FMA(2.0f, p_stGV->xRadius, xMove) * COL_C_xHalf;
+    p_stGV->bSwapped = 1;
 }

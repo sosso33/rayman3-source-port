@@ -10,6 +10,8 @@
 #include "../hie/hie.h"
 #include "../gam/gam_engine_struct.h"
 #include "wp_types.h"
+#include "../platform/r3_port.h"
+#include "../mat/mat.h"
 
 
 /* WP */
@@ -18,6 +20,7 @@ void WP_fnv_WayPoint_GetVertex(WP_tdstWayPoint *hWP, MTH3D_tdstVector *p_stVerte
 void WP_fnv_WayPoint_SetVertex(WP_tdstWayPoint *hWP, MTH3D_tdstVector *p_stVertex);
 void WP_fnv_WayPoint_SetRadius(WP_tdstWayPoint *hWP, MTH_tdxReal xRadius);
 MTH_tdxReal WP_fnx_WayPoint_GetRadius(WP_tdstWayPoint *hWP);
+void WP_fnv_WayPoint_ComputeLocation(WP_tdstWayPoint *hWP, MTH3D_tdstVector *p_stLocation);
 
 /* WPARCLST */
 ubiS32 WPARCLST_fn_lGetWeight(WP_tdstListOfArc *hList, WP_tdstGraphNode *hNode, ubiS32 *p_lWeight);

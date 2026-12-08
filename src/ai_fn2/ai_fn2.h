@@ -33,7 +33,8 @@ typedef struct GLI_tdstMaterial_ GLI_tdstMaterial;
 /* Objet de collision (zone ZDx) : vue partielle */
 #define AI_C_wZdxTypeSphere 7                 /* type d'élément : sphère indexée (supposé) */
 typedef struct AI_tdstCollideObject_ {
-    ubiU8 aUnknown00[0x0c];
+    ubiU8 aUnknown00[0x08];
+    MTH3D_tdstVector *d_stListOfPoints;       /* +0x08 */
     ubiS16 *p_wType;                          /* +0x0c type du premier élément (supposé) */
 } AI_tdstCollideObject_;
 
@@ -446,7 +447,7 @@ void fn_vR3SetCurrentEnvNumber(ubiU32 ulEnv);
 void fn_vR3SetNbCineOpen(ubiU32 ulNb);
 void fn_vR3SetNbBonusOpen(ubiU32 ulNb);
 void fn_vR3SetEndOfGame(ubiU32 ulValue);
-ubiU32 fn_ucGetFieldValue(ubiS32 eFieldId, HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam);
+ubiU8 fn_ucGetFieldValue(ubiS32 eFieldId, HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam);
 tdstNodeInterpret *fn_p_stSkipThisArgument(tdstNodeInterpret *p_stNode);
 ubiU32 fn_ucAreThereFloatIfYesConvertThem(tdstGetSetParam *p_stA, tdstGetSetParam *p_stB);
 ubiS32 IPT_fn_xGetSectorForPadNumber(ubiU8 ucPad);

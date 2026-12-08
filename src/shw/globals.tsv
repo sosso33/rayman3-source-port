@@ -1,0 +1,5 @@
+SHW_g_wNbShadows	0x1f8a78	2	ubiS16 : ombres de la trame
+SHW_g_a_p_stShadowCharacters	0x1f8a10	40	HIE_tdstSuperObject*[10] : personnages ayant une ombre dans la trame
+SHW_g_a_xShadowElements	0x1f8a38	20	ubiS16[10] : élément de chaque objet d'ombre
+SHW_g_a_p_stShadowObjects	0x1f8a50	40	GEO_tdstGeometricObject*[10] : objets géométriques des ombres
+SHW_g_p_stShadowMaterial	0x1f8a7c	4	GLI_tdstMaterial* : matériau d'ombre courant

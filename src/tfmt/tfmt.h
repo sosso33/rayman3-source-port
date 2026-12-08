@@ -6,6 +6,7 @@
 #define R3_TFMT_H
 
 #include "../platform/r3_base.h"
+#include "../platform/r3_port.h"
 #include "../hie/hie.h"
 #include "../pla/pla.h"
 
@@ -32,6 +33,18 @@ typedef struct TFMT_tdstDefaultCharacter {
     MTH_tdxReal xSizeX;                       /* +0x04 supposé */
     MTH_tdxReal xSizeY;                       /* +0x08 supposé */
 } TFMT_tdstDefaultCharacter;
+
+/* Texte affiché par un emplacement (20 octets, vue partielle) */
+typedef struct TFMT_tdstTextAffiche {
+    ubiU32 bFree;                             /* +0x00 mis à 1 à la libération (supposé) */
+    ubiU8 aUnknown04[16];
+} TFMT_tdstTextAffiche;
+_Static_assert(sizeof(TFMT_tdstTextAffiche) == 20, "TFMT_tdstTextAffiche");
+
+void TFMT_vUpdateScaleTable(char *szValues);
+void TFMT_vUpdateSpacingTable(char *szValues);
+ubiU8 TFMT_ucClearNumberOfCurrentTextAffiche(HIE_tdstSuperObject *hSuperObject);
+void TFMT_vInitTextAfficheStructure(void);
 
 /* --- fonctions d'autres modules pas encore recompilées --- */
 void *fn_hGetObjectsTableOfFamilyByIndex(void *hFamily, ubiS16 wIndex);

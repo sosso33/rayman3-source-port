@@ -34,6 +34,12 @@ typedef struct MTH4D_tdstMatrix {
     MTH4D_tdstVector stCol_3;
 } MTH4D_tdstMatrix;
 
+/* Rotation : angle autour d'un axe (normé) */
+typedef struct MTH_stRotation {
+    MTH_tdxReal xAngle;          /* +0x00 */
+    MTH3D_tdstVector stAxis;     /* +0x04 */
+} MTH_stRotation;
+
 ACP_tdxBool MTH_M_bEqualZeroOpt(MTH_tdxReal x);
 MTH_tdxReal MTH_M_xSqrOpt(MTH_tdxReal x);
 MTH_tdxReal MTH_M_xAbs(MTH_tdxReal x);
@@ -50,5 +56,11 @@ void MTH4D_fn_vMul4DMatrix3DVertexWithoutBuffer(MTH3D_tdstVector *p_stDst, MTH4D
 void MTH4D_fn_vCopy3DTo4DVector(MTH4D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc);
 void MTH_fn_vVectorPlaneProjection(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stVector,
                                    MTH3D_tdstVector *p_stNormal, MTH3D_tdstVector *p_stDirection);
+
+/* Fonctions recompilées (vague 4) */
+MTH3D_tdstVector *MTH_p_stRotationMulVector(MTH_stRotation *p_stRot, MTH3D_tdstVector *p_stSrc,
+                                            MTH3D_tdstVector *p_stDst);
+MTH_stRotation *MTH_p_stRotationComputeRotationWith2Vectors(MTH_stRotation *p_stRot, MTH3D_tdstVector *p_stA,
+                                                            MTH3D_tdstVector *p_stB);
 
 #endif

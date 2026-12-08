@@ -5,6 +5,7 @@
  * Globales : src/cam/globals.tsv.
  */
 #include "cam.h"
+#include "../platform/r3_port.h"
 
 #define CAM_C_xZero 0.0f
 #define CAM_C_xPi 3.1415927410125732f      /* 0x40490fdb */
@@ -2444,4 +2445,580 @@ ubiS8 CAM_fn_cSendSegment(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_
         p_stNode = p_stNode->hNext;
     }
     return 0;
+}
+
+/* ---- Informations de caméra : mémoire des dernières positions, copies des jeux de paramètres (vague 4) ---- */
+
+extern ubiU8 COL_g_bNoCollisionForCameras;
+
+#define CAM_C_xTransparencyOpaque 255.0f   /* niveau de transparence initial d'un objet masquant (opaque) */
+#define CAM_C_xMinusOne (-1.0f)
+
+/* 0x17f2c0 : mémorise un instant : les 8 derniers temps décalés d'un cran, xTime dans le dernier */
+void CAM_fn_vRemindTime(tdstCineinfo *p_stCineinfo, MTH_tdxReal xTime)
+{
+    tdstAveragePosition *p_stAverage = &p_stCineinfo->AveragePosition;
+
+    R3_MemMove(&p_stAverage->a_CheckedTime[0], &p_stAverage->a_CheckedTime[1],
+               (CAM_C_lNbAveragePositions - 1) * sizeof(MTH_tdxReal));
+    p_stAverage->a_CheckedTime[CAM_C_lNbAveragePositions - 1] = xTime;
+}
+
+/* 0x17f350 : mémorise une position (partie linéaire du mouvement), comme CAM_fn_vRemindTime */
+void CAM_fn_vRemindPos(tdstCineinfo *p_stCineinfo, DNM_tdstMove *p_stMove)
+{
+    tdstAveragePosition *p_stAverage = &p_stCineinfo->AveragePosition;
+    MTH3D_tdstVector *p_stLast = &p_stAverage->a_CheckedPos[CAM_C_lNbAveragePositions - 1];
+
+    R3_MemMove(&p_stAverage->a_CheckedPos[0], &p_stAverage->a_CheckedPos[1],
+               (CAM_C_lNbAveragePositions - 1) * sizeof(MTH3D_tdstVector));
+    R3_CopyWord(&p_stLast->xX, &p_stMove->m_stLinear.xX);
+    R3_CopyWord(&p_stLast->xY, &p_stMove->m_stLinear.xY);
+    R3_CopyWord(&p_stLast->xZ, &p_stMove->m_stLinear.xZ);
+}
+
+/* 0x17f400 : mémorise une vitesse (partie linéaire du mouvement), comme CAM_fn_vRemindTime */
+void CAM_fn_vRemindSpeed(tdstCineinfo *p_stCineinfo, DNM_tdstMove *p_stMove)
+{
+    tdstAveragePosition *p_stAverage = &p_stCineinfo->AveragePosition;
+    MTH3D_tdstVector *p_stLast = &p_stAverage->a_CheckedSpeed[CAM_C_lNbAveragePositions - 1];
+
+    R3_MemMove(&p_stAverage->a_CheckedSpeed[0], &p_stAverage->a_CheckedSpeed[1],
+               (CAM_C_lNbAveragePositions - 1) * sizeof(MTH3D_tdstVector));
+    R3_CopyWord(&p_stLast->xX, &p_stMove->m_stLinear.xX);
+    R3_CopyWord(&p_stLast->xY, &p_stMove->m_stLinear.xY);
+    R3_CopyWord(&p_stLast->xZ, &p_stMove->m_stLinear.xZ);
+}
+
+/* 0x17f890 : paramètres de travail := paramètres de visibilité */
+void CAM_fn_vSetCineinfoWorkFromVisibility(tdstCineinfo *p_stCineinfo)
+{
+    R3_MemMove(p_stCineinfo->hWork, p_stCineinfo->hVisibility, sizeof(tdstInternalStructurCineinfo));
+}
+
+/* 0x17f910 : paramètres courants := paramètres de visibilité, qui ne sont plus en vigueur */
+void CAM_fn_vSetCineinfoCurrentFromVisibility(tdstCineinfo *p_stCineinfo)
+{
+    R3_MemMove(p_stCineinfo->hCurrent, p_stCineinfo->hVisibility, sizeof(tdstInternalStructurCineinfo));
+    p_stCineinfo->ucPerIAFlags &= (ubiU8)~CAM_C_ucPerIAFlag_Visibility;
+}
+
+/* 0x17f9b0 : si les paramètres de visibilité ne sont pas en vigueur, les prend des paramètres courants */
+void CAM_fn_vSetCineinfoVisibilityFromCurrent(tdstCineinfo *p_stCineinfo)
+{
+    if (!(p_stCineinfo->ucPerIAFlags & CAM_C_ucPerIAFlag_Visibility)) {
+        R3_MemMove(p_stCineinfo->hVisibility, p_stCineinfo->hCurrent, sizeof(tdstInternalStructurCineinfo));
+        p_stCineinfo->ucPerIAFlags |= CAM_C_ucPerIAFlag_Visibility;
+    }
+}
+
+/* 0x17fa60 : une fois par trame (drapeau volatil), paramètres de travail := paramètres courants */
+void CAM_fn_vSetCineinfoWorkFromCurrent(tdstCineinfo *p_stCineinfo)
+{
+    ubiU8 ucFlags = p_stCineinfo->ucVolIAFlags;
+
+    if (!(ucFlags & CAM_C_ucVolIAFlag_Work)) {
+        p_stCineinfo->ucVolIAFlags = ucFlags | CAM_C_ucVolIAFlag_Work;
+        R3_MemMove(p_stCineinfo->hWork, p_stCineinfo->hCurrent, sizeof(tdstInternalStructurCineinfo));
+    }
+}
+
+/* 0x17fc20 : copie les paramètres initiaux de caméra d'un objet (clone) */
+void CAM_fn_vCineinfoCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
+{
+    R3_MemMove(p_stDst->h_Cineinfo->hInit, p_stSrc->h_Cineinfo->hInit, sizeof(tdstInternalStructurCineinfo));
+}
+
+/* 0x17ff50 : nouvelle cible : oublie les positions mémorisées et remet le repère de visée par défaut */
+void CAM_fn_vUpdateTargetPosition(tdstCineinfo *p_stCineinfo)
+{
+    tdstSightAxisSystem *p_stAxis = &p_stCineinfo->stSightAxisSystem;
+
+    if (p_stCineinfo->hWork->hSuperObjectTargeted == NULL)
+        return;
+    memset(p_stCineinfo->AveragePosition.a_CheckedSpeed, 0, sizeof(p_stCineinfo->AveragePosition.a_CheckedSpeed));
+    memset(p_stCineinfo->AveragePosition.a_CheckedPos, 0, sizeof(p_stCineinfo->AveragePosition.a_CheckedPos));
+    memset(p_stCineinfo->AveragePosition.a_CheckedTime, 0, sizeof(p_stCineinfo->AveragePosition.a_CheckedTime));
+    p_stAxis->SightAxis = (MTH3D_tdstVector){ CAM_C_xZero, CAM_C_xMinusOne, CAM_C_xZero };
+    p_stAxis->FirstComplementaryAxis = (MTH3D_tdstVector){ CAM_C_xMinusOne, CAM_C_xZero, CAM_C_xZero };
+    p_stAxis->SecondComplementaryAxis = (MTH3D_tdstVector){ CAM_C_xZero, CAM_C_xZero, CAM_C_xMinusOne };
+}
+
+/* 0x180080 : réinitialise les données de travail de la caméra et ses paramètres courants (copie des
+ * paramètres initiaux). Rien si COL_g_bNoCollisionForCameras est posé ; les relectures de ce drapeau
+ * (garder la cible courante) sont celles de l'original. */
+void CAM_fn_vInitCompleteCineinfo(tdstCineinfo *p_stCineinfo)
+{
+    HIE_tdstSuperObject *hSavedTarget;
+    ubiS32 i;
+
+    if (COL_g_bNoCollisionForCameras != 0)
+        return;
+    p_stCineinfo->stLastFailedOrigin = (MTH3D_tdstVector){ CAM_C_xZero, CAM_C_xZero, CAM_C_xZero };
+    p_stCineinfo->stLastFailedWanted = (MTH3D_tdstVector){ CAM_C_xZero, CAM_C_xZero, CAM_C_xZero };
+    p_stCineinfo->stForceTarget = (MTH3D_tdstVector){ CAM_C_xZero, CAM_C_xZero, CAM_C_xZero };
+    p_stCineinfo->stForcePosition = (MTH3D_tdstVector){ CAM_C_xZero, CAM_C_xZero, CAM_C_xZero };
+    p_stCineinfo->stForceRefAxisY = (MTH3D_tdstVector){ CAM_C_xZero, CAM_C_xZero, CAM_C_xZero };
+    p_stCineinfo->stForceRefAxisZ = (MTH3D_tdstVector){ CAM_C_xZero, CAM_C_xZero, CAM_C_xZero };
+    p_stCineinfo->xApexRatio = CAM_C_xZero;
+    p_stCineinfo->xLastDeltaCut = CAM_C_xZero;
+    p_stCineinfo->eState = CAM_C_lStateNormal;
+    p_stCineinfo->xCounter1 = CAM_C_xZero;
+    p_stCineinfo->xCounter2 = CAM_C_xZero;
+    p_stCineinfo->xCounter3 = CAM_C_xZero;
+    p_stCineinfo->xCounter4 = CAM_C_xZero;
+    p_stCineinfo->ucVolIAFlags = 0;
+    p_stCineinfo->ucPerIAFlags = 0;
+    p_stCineinfo->cLastCutAngleSens = CAM_C_cCutAngleNone;
+    p_stCineinfo->bCanDoBestPos = 1;
+    CAM_fn_vUpdateTargetPosition(p_stCineinfo);
+    for (i = 0; i < CAM_C_xMaxTransparentSuperObject; i++) {
+        tdstTransparentSuperObjectForCamera *p_stTransp = &p_stCineinfo->a10_stTransparentSuperObjectForCamera[i];
+
+        p_stTransp->hSuperObject = NULL;
+        p_stTransp->lInitialDrawMask = 0;
+        p_stTransp->fInitialTransparenceLevel = CAM_C_xZero;
+        p_stTransp->fCurrentTransparencyLevel = CAM_C_xTransparencyOpaque;
+        p_stTransp->bIncrease = 0;
+    }
+    p_stCineinfo->xNumberOfTransparentSuperObjectForCamera = 0;
+    hSavedTarget = NULL;
+    if (COL_g_bNoCollisionForCameras != 0)
+        hSavedTarget = p_stCineinfo->hCurrent->hSuperObjectTargeted;
+    R3_MemMove(p_stCineinfo->hCurrent, p_stCineinfo->hInit, sizeof(tdstInternalStructurCineinfo));
+    p_stCineinfo->ucVolIAFlags |= CAM_C_ucVolIAFlag_02;
+    if (COL_g_bNoCollisionForCameras != 0)
+        p_stCineinfo->hCurrent->hSuperObjectTargeted = hSavedTarget;
+}
+
+/* ---- Mise à jour des caméras (vague 4) ---- */
+
+extern CAM_tdstCameraConstants CAM_g_stCameraConstants;
+extern tdstInternalStructurCineinfo CAM_g_stWantedInternal;
+extern ubiS8 CAM_g_bNoDynChangeTheta;
+
+/* 0x8c230 : l'acteur visé bouge-t-il (vitesse moyenne au-delà du seuil) ? *p_stSpeed (s'il est donné) reçoit
+ * la vitesse moyenne, ou zéro */
+ACP_tdxBool CAM_fn_bPersoIsMoving(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stSpeed)
+{
+    MTH3D_tdstVector stSpeed;
+    MTH_tdxReal xSpeed;
+
+    CAM_fn_vAverageSpeed(p_stUpdate->p_stCineinfo, CAM_g_stCameraConstants.xAverageSpeedTime, &stSpeed);
+    xSpeed = (MTH_tdxReal)sqrt((double)(stSpeed.xZ * stSpeed.xZ + (stSpeed.xX * stSpeed.xX + stSpeed.xY * stSpeed.xY)));
+    if (xSpeed > CAM_g_stCameraConstants.xMovingSpeedThreshold) {
+        if (p_stSpeed != NULL) {
+            R3_CopyWord(&p_stSpeed->xX, &stSpeed.xX);
+            R3_CopyWord(&p_stSpeed->xY, &stSpeed.xY);
+            R3_CopyWord(&p_stSpeed->xZ, &stSpeed.xZ);
+        }
+        return 1;
+    }
+    if (p_stSpeed != NULL)
+        *p_stSpeed = (MTH3D_tdstVector){ CAM_C_xZero, CAM_C_xZero, CAM_C_xZero };
+    return 0;
+}
+
+/* 0x8cea0 : paramètres de travail (distances, angles) qui placeraient la caméra en *p_stPosition */
+void CAM_fn_vComputeCineinfoWorkForAPosition(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stPosition)
+{
+    MTH3D_tdstVector stRefAxis, stDir;
+    MTH_tdxReal xDist, xAlpha, xTheta;
+
+    CAM_fn_vComputeRefAxis(p_stUpdate, &stRefAxis);
+    stDir.xY = p_stPosition->xY - p_stUpdate->stReferencePoint.xY;
+    stDir.xX = p_stPosition->xX - p_stUpdate->stReferencePoint.xX;
+    stDir.xZ = p_stPosition->xZ - p_stUpdate->stReferencePoint.xZ;
+    xDist = (MTH_tdxReal)sqrt((double)(stDir.xZ * stDir.xZ + (stDir.xX * stDir.xX + stDir.xY * stDir.xY)));
+    CAM_fn_vComputeAnglesBetweenTwoVectors(p_stUpdate->hWork, &stRefAxis, &stDir, &xAlpha, &xTheta,
+                                           &p_stUpdate->stRefAxisZ);
+    p_stUpdate->hWork->xDistMin = xDist;
+    p_stUpdate->hWork->xDistMax = xDist;
+    p_stUpdate->hWork->xAngleAlpha = xAlpha;
+    p_stUpdate->hWork->xAngleTheta = xTheta;
+}
+
+/* 0x7c3c0 : tourne le vecteur *p_stV de xAlpha autour de *p_stAxis, puis de xTheta autour de l'axe
+ * v ∧ axe (normé) */
+void CAM_fn_vRotateCameraAxis(MTH3D_tdstVector *p_stV, MTH_tdxReal xAlpha, MTH_tdxReal xTheta,
+                              MTH3D_tdstVector *p_stAxis)
+{
+    MTH_stRotation stRotation;
+    MTH_tdxReal xCX, xCY, xCZ, xInv;
+
+    stRotation.xAngle = xAlpha;
+    R3_CopyWord(&stRotation.stAxis.xX, &p_stAxis->xX);
+    R3_CopyWord(&stRotation.stAxis.xY, &p_stAxis->xY);
+    R3_CopyWord(&stRotation.stAxis.xZ, &p_stAxis->xZ);
+    MTH_p_stRotationMulVector(&stRotation, p_stV, p_stV);
+    xCY = R3_FMS(p_stV->xZ, p_stAxis->xX, p_stV->xX * p_stAxis->xZ);
+    xCX = R3_FMS(p_stV->xY, p_stAxis->xZ, p_stV->xZ * p_stAxis->xY);
+    xCZ = R3_FMS(p_stV->xX, p_stAxis->xY, p_stV->xY * p_stAxis->xX);
+    xInv = 1.0f / (MTH_tdxReal)sqrt((double)(xCZ * xCZ + (xCX * xCX + xCY * xCY)));
+    stRotation.xAngle = xTheta;
+    stRotation.stAxis.xX = xInv * xCX;
+    stRotation.stAxis.xY = xInv * xCY;
+    stRotation.stAxis.xZ = xInv * xCZ;
+    MTH_p_stRotationMulVector(&stRotation, p_stV, p_stV);
+}
+
+/* 0x7c260 : position voulue « réelle » : calculée sur une copie de la mise à jour dont les paramètres de
+ * travail sont ceux de la visibilité (distances de travail gardées) s'ils sont en vigueur, sinon ceux de
+ * travail ; sans décalage tant que la position n'est pas atteinte ; puis changement dynamique de theta si
+ * permis. Résultat dans stRealWantedPos. */
+void CAM_fn_vComputeRealWantedPos(CAM_tdstUpdateCamera *p_stUpdate)
+{
+    CAM_tdstUpdateCamera stCopy;
+    tdstInternalStructurCineinfo *p_stWanted = &CAM_g_stWantedInternal;
+
+    R3_MemMove(&stCopy, p_stUpdate, sizeof(CAM_tdstUpdateCamera));
+    if (p_stUpdate->p_stCineinfo->ucPerIAFlags & CAM_C_ucPerIAFlag_Visibility) {
+        R3_MemMove(p_stWanted, p_stUpdate->hVisibility, sizeof(tdstInternalStructurCineinfo));
+        p_stWanted->xDistMin = p_stUpdate->hWork->xDistMin;
+        p_stWanted->xDistMax = p_stUpdate->hWork->xDistMax;
+    } else {
+        R3_MemMove(p_stWanted, p_stUpdate->hWork, sizeof(tdstInternalStructurCineinfo));
+    }
+    p_stWanted->uwIAFlags |= CAM_C_uwIAFlag_NoShiftUntilPosReached;
+    stCopy.hWork = p_stWanted;
+    CAM_fn_vComputeMovePos(&stCopy);
+    if (!(stCopy.p_stCineinfo->ucVolIAFlags & CAM_C_ucVolIAFlag_02) && stCopy.hWork->hSuperObjectTargeted != NULL
+        && CAM_g_bNoDynChangeTheta == 0) {
+        if ((char)CAM_fn_cDynChangeTheta(&stCopy, &stCopy.stMovePos) != 0)
+            CAM_fn_vComputeMovePos(&stCopy);
+    }
+    R3_CopyWord(&p_stUpdate->stRealWantedPos.xX, &stCopy.stMovePos.xX);
+    R3_CopyWord(&p_stUpdate->stRealWantedPos.xY, &stCopy.stMovePos.xY);
+    R3_CopyWord(&p_stUpdate->stRealWantedPos.xZ, &stCopy.stMovePos.xZ);
+}
+
+/* Bits de cFlags de CAM_fn_cIsWantedPosIncorrect (noms supposés) */
+#define CAM_C_cWantedTestVisibility 0x01   /* tester la visibilité depuis le point de référence */
+#define CAM_C_cWantedTestCanGo 0x02        /* tester le trajet depuis la position de la caméra */
+#define CAM_C_cWantedVisibilityByGo 0x04   /* visibilité testée par CAM_fn_cCameraCantGoFailure */
+
+#define CAM_C_xCantGoExtension 0.3499999940395355f /* allongement du segment testé (supposé) */
+
+/* 0x8e570 : la position voulue *p_stPos est-elle incorrecte ? Trop près du point de référence, invisible
+ * depuis lui (selon cFlags), ou inaccessible depuis la caméra (faisceau de segments). */
+ubiS32 CAM_fn_cIsWantedPosIncorrect(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stPos, ubiS8 cFlags)
+{
+    MTH3D_tdstVector *p_stRef = &p_stUpdate->stReferenceRealPoint;
+    ubiS8 (*p_fnTest)(CAM_tdstUpdateCamera *, MTH3D_tdstVector *, MTH3D_tdstVector *);
+    MTH_tdxReal xDX = p_stPos->xX - p_stRef->xX;
+    MTH_tdxReal xDY = p_stPos->xY - p_stRef->xY;
+    MTH_tdxReal xDZ = p_stPos->xZ - p_stRef->xZ;
+    MTH_tdxReal xDist = (MTH_tdxReal)sqrt((double)(xDZ * xDZ + (xDX * xDX + xDY * xDY)));
+
+    if (xDist < p_stUpdate->hWork->xBoundDistMin + CAM_g_stCameraConstants.xMinDistMargin)
+        return 1;
+    if (cFlags & CAM_C_cWantedTestVisibility) {
+        p_fnTest = (cFlags & CAM_C_cWantedVisibilityByGo) ? CAM_fn_cCameraCantGoFailure : CAM_fn_cCameraCantSee;
+        if ((char)p_fnTest(p_stUpdate, p_stRef, p_stPos) != 0)
+            return 1;
+    }
+    if (cFlags & CAM_C_cWantedTestCanGo) {
+        if ((char)CAM_fn_cSendMultiSegment(p_stUpdate, &p_stUpdate->stCameraPos, p_stPos,
+                                           CAM_g_stCameraConstants.xSegmentParamA,
+                                           CAM_g_stCameraConstants.xSegmentParamB,
+                                           CAM_g_stCameraConstants.swNbSegmentsA, NULL) != 0)
+            return 1;
+    }
+    return 0;
+}
+
+/* 0x8e7f0 : la caméra ne peut-elle pas aller de *p_stA vers *p_stB ? Faisceau de segments de A jusqu'un
+ * peu au-delà de B (allongé de CAM_C_xCantGoExtension) */
+ubiS8 CAM_fn_cCameraCantGoFailure(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
+{
+    MTH3D_tdstVector stEnd;
+    MTH_tdxReal xLength, xInv, xX, xY, xZ;
+
+    stEnd.xY = p_stB->xY - p_stA->xY;
+    stEnd.xX = p_stB->xX - p_stA->xX;
+    stEnd.xZ = p_stB->xZ - p_stA->xZ;
+    xLength = (MTH_tdxReal)sqrt((double)(stEnd.xZ * stEnd.xZ + (stEnd.xX * stEnd.xX + stEnd.xY * stEnd.xY)));
+    xLength = xLength + CAM_C_xCantGoExtension;
+    xInv = 1.0f / (MTH_tdxReal)sqrt((double)(stEnd.xZ * stEnd.xZ + (stEnd.xX * stEnd.xX + stEnd.xY * stEnd.xY)));
+    xX = (stEnd.xX * xInv) * xLength;
+    xY = xLength * (xInv * stEnd.xY);
+    xZ = xLength * (xInv * stEnd.xZ);
+    stEnd.xX = xX;
+    stEnd.xY = xY;
+    stEnd.xZ = xZ;
+    stEnd.xY = xY + p_stA->xY;
+    stEnd.xX = xX + p_stA->xX;
+    stEnd.xZ = xZ + p_stA->xZ;
+    return (ubiS8)CAM_fn_cSendMultiSegment(p_stUpdate, p_stA, &stEnd, CAM_g_stCameraConstants.xSegmentParamA,
+                                           CAM_g_stCameraConstants.xSegmentParamB,
+                                           CAM_g_stCameraConstants.swNbSegmentsA, NULL);
+}
+
+#define CAM_C_xDelayUnit 1000.0f              /* unité de swVisFailureDelay (supposé) */
+#define CAM_C_xResetMargin 0.5f               /* marge de remise à zéro de la contrainte (supposé) */
+#define CAM_C_xMinAngleRange 0.05000000074505806f /* écart d'angle minimal (supposé) */
+
+/* 0x8caa0 : la contrainte de déplacement après échec de visibilité peut-elle cesser pour la position
+ * *p_stPos ? Oui si la caméra est en état normal, si la contrainte dure depuis assez longtemps, si elle
+ * n'est pas en vigueur, ou si la position est plus loin de l'origine de l'échec que la position voulue alors
+ * (plus une marge). */
+ubiS32 CAM_fn_cCanResetConstraintMoveVisFailure(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stPos)
+{
+    tdstCineinfo *p_stCineinfo = p_stUpdate->p_stCineinfo;
+    MTH3D_tdstVector *p_stOrigin;
+    MTH_tdxReal xDelay, xDX, xDY, xDZ, xDist, xFailedDist;
+
+    if (p_stCineinfo->eState == CAM_C_lStateNormal)
+        return 1;
+    xDelay = (CAM_C_xDelayUnit * (MTH_tdxReal)CAM_g_stCameraConstants.swVisFailureDelay)
+             * GAM_g_stEngineStructure.xFrameLength;
+    if (!(p_stCineinfo->xCounter4 < xDelay))
+        return 1;
+    if (!(p_stCineinfo->ucPerIAFlags & CAM_C_ucPerIAFlag_VisFailure))
+        return 1;
+    p_stOrigin = &p_stCineinfo->stLastFailedOrigin;
+    xDX = p_stPos->xX - p_stOrigin->xX;
+    xDY = p_stPos->xY - p_stOrigin->xY;
+    xDZ = p_stPos->xZ - p_stOrigin->xZ;
+    xDist = (MTH_tdxReal)sqrt((double)(xDZ * xDZ + (xDX * xDX + xDY * xDY)));
+    p_stCineinfo = p_stUpdate->p_stCineinfo;
+    xDX = p_stCineinfo->stLastFailedWanted.xX - p_stCineinfo->stLastFailedOrigin.xX;
+    xDY = p_stCineinfo->stLastFailedWanted.xY - p_stCineinfo->stLastFailedOrigin.xY;
+    xDZ = p_stCineinfo->stLastFailedWanted.xZ - p_stCineinfo->stLastFailedOrigin.xZ;
+    xFailedDist = (MTH_tdxReal)sqrt((double)(xDZ * xDZ + (xDX * xDX + xDY * xDY)));
+    return xDist > CAM_C_xResetMargin + xFailedDist;
+}
+
+/* Bits de cFlags de CAM_fnc_IsDirectionCorrect (noms supposés) */
+#define CAM_C_cDirNoMovePosTest 0x04          /* ne pas comparer à la position calculée (sauf contrainte : seule
+                                                 la position de la caméra est alors comparée) */
+#define CAM_C_cDirTestConstraint 0x08         /* tenir compte de la contrainte après échec de visibilité */
+
+/* 0x8dff0 : la direction *p_stDir (depuis le point de référence) donne-t-elle une position acceptable ?
+ * Selon cFlags : intervalle d'angle [xAngle, xLimit] assez large et contrainte levée ; puis distance
+ * suffisante, position différente de la position calculée et (ou) de la position de la caméra. */
+ubiS32 CAM_fnc_IsDirectionCorrect(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stDir, MTH_tdxReal xAngle,
+                                  MTH_tdxReal xLimit, ubiS8 cFlags)
+{
+    ubiS32 lConstraint = cFlags & CAM_C_cDirTestConstraint;
+    ubiS32 lNoMovePosTest;
+    MTH3D_tdstVector stPos;
+    MTH_tdxReal xLength;
+
+    stPos.xY = p_stDir->xY + p_stUpdate->stReferenceRealPoint.xY;
+    stPos.xZ = p_stDir->xZ + p_stUpdate->stReferenceRealPoint.xZ;
+    stPos.xX = p_stDir->xX + p_stUpdate->stReferenceRealPoint.xX;
+    if (lConstraint != 0) {
+        if (!(xAngle < xLimit))
+            return 0;
+        if (xLimit - xAngle < CAM_C_xMinAngleRange)
+            return 0;
+        if ((char)CAM_fn_cCanResetConstraintMoveVisFailure(p_stUpdate, &stPos) == 0)
+            return 0;
+    }
+    xLength = (MTH_tdxReal)sqrt((double)(p_stDir->xZ * p_stDir->xZ
+                                         + (p_stDir->xX * p_stDir->xX + p_stDir->xY * p_stDir->xY)));
+    if (xLength < p_stUpdate->hWork->xBoundDistMin + CAM_g_stCameraConstants.xMinDistMargin)
+        return 0;
+    lNoMovePosTest = cFlags & CAM_C_cDirNoMovePosTest;
+    if (lNoMovePosTest == 0
+        && CAM_fn_bEqualVectorWithEpsilon(&stPos, &p_stUpdate->stMovePos, CAM_g_stCameraConstants.xEqualPosEpsilon))
+        return 0;
+    if ((lNoMovePosTest == 0 || lConstraint != 0)
+        && CAM_fn_bEqualVectorWithEpsilon(&stPos, &p_stUpdate->stCameraPos, CAM_g_stCameraConstants.xEqualPosEpsilon))
+        return 0;
+    return 1;
+}
+
+/* Bit de DNM_tdstReport.m_cBitField : (rôle supposé) contact */
+#define CAM_C_cReportBitContact 0x01
+#define CAM_C_ucVolIAFlag_04 0x04
+#define CAM_C_cIdealPosTestAll 3              /* tests de CAM_fn_cIsWantedPosIncorrect : visibilité et trajet */
+#define CAM_C_cIdealPosTestVisibility 0x01
+
+/* 0x8d560 : caméra trop près du point de référence (sans position ni cible imposées) : si la position
+ * voulue est incorrecte, cherche une nouvelle position idéale, sinon force l'échec de visibilité */
+void CAM_fn_vTestBadDistance(CAM_tdstUpdateCamera *p_stUpdate)
+{
+    tdstCineinfo *p_stCineinfo = p_stUpdate->p_stCineinfo;
+    ubiU16 uwIAFlags;
+    MTH3D_tdstVector stIdealPos;
+    MTH_tdxReal xDX, xDY, xDZ;
+    ubiS8 cTests;
+
+    if (p_stCineinfo->eState != CAM_C_lStateNormal && p_stCineinfo->eState != CAM_C_lStateNewIdealPos)
+        return;
+    uwIAFlags = p_stUpdate->hWork->uwIAFlags;
+    if ((uwIAFlags & CAM_C_uwIAFlag_ForceTarget) || (uwIAFlags & CAM_C_uwIAFlag_ForcePosition)
+        || (p_stCineinfo->ucVolIAFlags & CAM_C_ucVolIAFlag_02))
+        return;
+    xDX = p_stUpdate->stCameraPos.xX - p_stUpdate->stReferenceRealPoint.xX;
+    xDY = p_stUpdate->stCameraPos.xY - p_stUpdate->stReferenceRealPoint.xY;
+    xDZ = p_stUpdate->stCameraPos.xZ - p_stUpdate->stReferenceRealPoint.xZ;
+    if ((MTH_tdxReal)sqrt((double)(xDZ * xDZ + (xDX * xDX + xDY * xDY))) > p_stUpdate->hWork->xBoundDistMin)
+        return;
+    if (!(p_stUpdate->p_stReport->m_cBitField & CAM_C_cReportBitContact)
+        && !(p_stUpdate->p_stCineinfo->ucVolIAFlags & CAM_C_ucVolIAFlag_04))
+        return;
+    if ((char)CAM_fn_cIsWantedPosIncorrect(p_stUpdate, &p_stUpdate->stMovePos, CAM_C_cIdealPosTestAll) == 0)
+        return;
+    p_stUpdate->p_stCineinfo->xCounter3 = CAM_C_xZero;
+    cTests = CAM_C_cIdealPosTestAll;
+    if (p_stUpdate->hWork->uwIAFlags & CAM_C_uwIAFlag_NoVisibility)
+        cTests = (ubiS8)(cTests & ~CAM_C_cIdealPosTestVisibility);
+    if ((char)CAM_fn_cFindNewGoodIdealPos(p_stUpdate, &stIdealPos, cTests) != 0) {
+        CAM_fn_vMakeAsNewIdealPosition(p_stUpdate, &stIdealPos);
+        p_stUpdate->p_stCineinfo->ucPerIAFlags |= CAM_C_ucPerIAFlag_VisFailure;
+    } else {
+        CAM_fn_vForceFailureVisibility(p_stUpdate);
+    }
+}
+
+#define CAM_C_xCullingZFar 10000.0f            /* plan lointain du découpage (supposé) */
+
+/* 0x1ba6f0 : met à jour la caméra GLI de la fenêtre lViewport d'après sa caméra : matrice (repère caméra :
+ * axes I, K, -J, inversé), mode miroir, focale (celle de travail, sinon la courante) ; si la focale a changé,
+ * caméra réajustée à la fenêtre, sinon paramètres de découpage recalculés. Indice hors de [0, 4] : faute. */
+void CAM_fn_vActualizeAViewport(ubiS32 lViewport)
+{
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
+    tdstViewportManagement *p_stVM;
+    HIE_tdstSuperObject *hCamera;
+    MAT_tdstTransformation *p_stGlobal;
+    MAT_tdstTransformation stCameraMatrix;
+    MTH3D_tdstVector stI, stJ, stK;
+    GLI_tdstCamera *p_stGliCamera;
+    tdstCineinfo *p_stCineinfo;
+    MTH_tdxReal xAspect, xRatio, xFocal;
+
+    p_stVM = (lViewport > 4 || lViewport < 0) ? NULL : &p_stEngine->d_stViewportManagement[lViewport];
+    hCamera = p_stVM->hCamera;
+    if (hCamera == NULL)
+        return;
+    p_stGlobal = (MAT_tdstTransformation *)hCamera->hGlobalMatrix;
+    MAT_fn_vGetRotationVectors(p_stGlobal, &stI, &stJ, &stK);
+    R3_MemMove(&stCameraMatrix, p_stGlobal, sizeof(MAT_tdstTransformation));
+    stJ.xX = -stJ.xX;
+    stJ.xY = -stJ.xY;
+    stJ.xZ = -stJ.xZ;
+    MAT_fn_vSetRotationVectors(&stCameraMatrix, &stI, &stK, &stJ);
+    MAT_fn_vInvertRotation(&stCameraMatrix, &stCameraMatrix);
+    p_stGliCamera = (GLI_tdstCamera *)p_stVM->p_stCamera;
+    GLI_xSetCameraMatrix(p_stGliCamera, &stCameraMatrix);
+    GLI_xGetCameraAspectAndRatio(p_stGliCamera, &xAspect, &xRatio);
+    GLI_fn_vSetCameraMirrorMode(p_stGliCamera, CAM_fn_bGetMirrorFlag(M_hEngineObject(hCamera)->h_Cineinfo));
+    p_stCineinfo = M_hEngineObject(hCamera)->h_Cineinfo;
+    xFocal = p_stCineinfo->hWork->xFocal;
+    if (xFocal == CAM_C_xZero)
+        xFocal = p_stCineinfo->hCurrent->xFocal;
+    if (xFocal == xAspect) {
+        GLI_xSetViewportCamera(p_stEngine->swDisplayDevice, p_stEngine->a_swViewport[lViewport], p_stGliCamera);
+        GEO_fn_vComputeCameraParametersForCulling(&p_stEngine->a_stViewportAttributes[lViewport], CAM_C_xCullingZFar);
+    } else {
+        GLI_xSetCameraAspectAndRatio(p_stGliCamera, xFocal, xRatio);
+        GLI_xSetViewportCamera(p_stEngine->swDisplayDevice, p_stEngine->a_swViewport[lViewport], p_stGliCamera);
+        GLI_xAdjustCameraToViewport(p_stEngine->swDisplayDevice, p_stEngine->a_swViewport[lViewport], p_stGliCamera);
+    }
+}
+
+extern CAM_tdstCameraConstants CAM_g_stSavedCameraConstants;
+
+/* 0x1809d0 : constantes des caméras par défaut, et leur copie de sauvegarde */
+void CAM_fn_vLoadCameraConstants(void)
+{
+    CAM_tdstCameraConstants *p_stConst = &CAM_g_stCameraConstants;
+
+    p_stConst->xSegmentParamA = 0.3499999940395355f;
+    p_stConst->xSegmentParamB = 0.3499999940395355f;
+    p_stConst->xSegmentParam1 = 0.10000000149011612f;
+    p_stConst->xSegmentParam2 = 0.10000000149011612f;
+    p_stConst->xConst5 = 0.7853981852531433f;     /* π/4 */
+    p_stConst->xConst6 = 0.7853981852531433f;
+    p_stConst->xMaxAngleGap = 0.39269909262657166f; /* π/8 */
+    p_stConst->xAveragePosTime = 0.4000000059604645f;
+    p_stConst->xAverageSpeedTime = 0.4000000059604645f;
+    p_stConst->xConst9 = 0.004999999888241291f;
+    p_stConst->xMovingSpeedThreshold = 0.009999999776482582f;
+    p_stConst->xTurningSpeedThreshold = 0.009999999776482582f;
+    p_stConst->xConst12 = 0.7853981852531433f;
+    p_stConst->xConst13 = 0.19634954631328583f;   /* π/16 */
+    p_stConst->xEqualPosEpsilon = 0.5f;
+    p_stConst->xMinDistMargin = 0.05000000074505806f;
+    p_stConst->xConst16 = 5.0f;
+    p_stConst->swNbSegmentsA = 3;
+    p_stConst->swNbSegments = 1;
+    p_stConst->swConst19 = 4;
+    p_stConst->swBetterPosDelay = 20;
+    p_stConst->swVisFailureDelay = 60;
+    p_stConst->swConst22 = 60;
+    p_stConst->a9_xConst30[0] = 3.0f;
+    p_stConst->a9_xConst30[1] = 10.0f;
+    p_stConst->a9_xConst30[2] = 1.5f;
+    p_stConst->a9_xConst30[3] = 3.0f;
+    p_stConst->a9_xConst30[4] = 3.0f;
+    p_stConst->a9_xConst30[5] = 0.0f;
+    p_stConst->a9_xConst30[6] = 4.0f;
+    p_stConst->a9_xConst30[7] = 10.0f;
+    p_stConst->a9_xConst30[8] = 1.0f;
+    p_stConst->xMechanicsUnknown64 = 1.0f;
+    p_stConst->xMechanicsUnknown74 = 1.0f;
+    p_stConst->swFlags = 0;
+    R3_MemMove(&CAM_g_stSavedCameraConstants, p_stConst, sizeof(CAM_tdstCameraConstants));
+}
+
+#define CAM_C_xAxisEpsilon 9.999999747378752e-05f
+
+/* *p_stDst := vecteur normé (1 / norme × v) */
+static void CAM_fn_vNormalizeInto(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc)
+{
+    MTH_tdxReal xInv = 1.0f / (MTH_tdxReal)sqrt((double)(p_stSrc->xZ * p_stSrc->xZ
+                                                          + (p_stSrc->xX * p_stSrc->xX + p_stSrc->xY * p_stSrc->xY)));
+    MTH_tdxReal xX = xInv * p_stSrc->xX, xY = xInv * p_stSrc->xY, xZ = xInv * p_stSrc->xZ;
+
+    p_stDst->xX = xX;
+    p_stDst->xY = xY;
+    p_stDst->xZ = xZ;
+}
+
+/* 0x7ce40 : axe de référence de la caméra (*p_stAxis) et axe vertical de référence (stRefAxisZ). Axes
+ * imposés : ceux des informations de caméra, normés (nuls : remplacés par -Y et Z) ; second acteur visé :
+ * direction du point de référence vers le second point, Z ; sinon opposé de l'axe de visée de l'acteur. */
+void CAM_fn_vComputeRefAxis(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stAxis)
+{
+    MTH3D_tdstVector stZero;
+
+    if (CAM_g_bForceAxis != 0) {
+        stZero = (MTH3D_tdstVector){ CAM_C_xZero, CAM_C_xZero, CAM_C_xZero };
+        if (CAM_fn_bEqualVectorWithEpsilon(&p_stUpdate->p_stCineinfo->stForceRefAxisY, &stZero, CAM_C_xAxisEpsilon)) {
+            p_stUpdate->p_stCineinfo->stForceRefAxisY.xX = CAM_C_xZero;
+            p_stUpdate->p_stCineinfo->stForceRefAxisY.xY = CAM_C_xMinusOne;
+            p_stUpdate->p_stCineinfo->stForceRefAxisY.xZ = CAM_C_xZero;
+            R3_CopyWord(&p_stAxis->xX, &p_stUpdate->p_stCineinfo->stForceRefAxisY.xX);
+            R3_CopyWord(&p_stAxis->xY, &p_stUpdate->p_stCineinfo->stForceRefAxisY.xY);
+            R3_CopyWord(&p_stAxis->xZ, &p_stUpdate->p_stCineinfo->stForceRefAxisY.xZ);
+        } else {
+            CAM_fn_vNormalizeInto(p_stAxis, &p_stUpdate->p_stCineinfo->stForceRefAxisY);
+        }
+        if (CAM_fn_bEqualVectorWithEpsilon(&p_stUpdate->p_stCineinfo->stForceRefAxisZ, &stZero, CAM_C_xAxisEpsilon)) {
+            p_stUpdate->p_stCineinfo->stForceRefAxisZ.xX = CAM_C_xZero;
+            p_stUpdate->p_stCineinfo->stForceRefAxisZ.xY = CAM_C_xZero;
+            p_stUpdate->p_stCineinfo->stForceRefAxisZ.xZ = 1.0f;
+        } else {
+            CAM_fn_vNormalizeInto(&p_stUpdate->stRefAxisZ, &p_stUpdate->p_stCineinfo->stForceRefAxisZ);
+        }
+        return;
+    }
+    if (p_stUpdate->hWork->hSecondSuperObjectTargeted != NULL) {
+        p_stAxis->xX = p_stUpdate->stSecondPoint.xX - p_stUpdate->stReferencePoint.xX;
+        p_stAxis->xY = p_stUpdate->stSecondPoint.xY - p_stUpdate->stReferencePoint.xY;
+        p_stAxis->xZ = p_stUpdate->stSecondPoint.xZ - p_stUpdate->stReferencePoint.xZ;
+        CAM_fn_vNormalizeInto(p_stAxis, p_stAxis);
+        p_stUpdate->stRefAxisZ = (MTH3D_tdstVector){ CAM_C_xZero, CAM_C_xZero, 1.0f };
+        return;
+    }
+    CAM_fn_vGetPersoSightAxis(p_stUpdate, p_stAxis, &p_stUpdate->stRefAxisZ);
+    p_stUpdate->stRefAxisZ = (MTH3D_tdstVector){ CAM_C_xZero, CAM_C_xZero, 1.0f };
+    p_stAxis->xX = -p_stAxis->xX;
+    p_stAxis->xY = -p_stAxis->xY;
+    p_stAxis->xZ = -p_stAxis->xZ;
 }

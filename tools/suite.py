@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-suite.py [-n CAS] [-j PROCESSUS] : passe toute la recompilation au banc différentiel (difftest2.py), un processus
-par module (dossier de src/), en parallèle. Les appels vers un autre module passent par un raccord vers
+suite.py [-n CAS] [-j MODULES] [--jt PROCESSUS] [--no-cache] : passe toute la recompilation au banc différentiel
+(difftest2.py), module par module (dossier de src/) : -j modules à la fois, chacun réparti sur --jt processus de
+test. Seules les fonctions dont l'empreinte a changé sont rejouées (benchcache.py), sauf --no-cache. Les appels vers un autre module passent par un raccord vers
 l'original : chaque fonction est vérifiée contre les fonctions d'origine qu'elle appelle.
 Écrit build/suite/<module>.log et build/suite/<module>.json, puis le bilan build/suite/bilan.txt et la fusion
 build/difftest.json.
@@ -11,13 +12,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "build/suite")
 
 
-def run(mod, n):
+def run(mod, n, jt, no_cache):
     log = os.path.join(OUT, f"{mod}.log")
     t = time.time()
     with open(log, "w") as f:
         subprocess.run([sys.executable, "-u", os.path.join(ROOT, "tools/difftest2.py"), "--src", mod,
                         "--build", os.path.join(OUT, f"ppc_{mod}"), "--json", os.path.join(OUT, f"{mod}.json"),
-                        "-n", str(n)], stdout=f, stderr=subprocess.STDOUT)
+                        "-n", str(n), "-j", str(jt), *(["--no-cache"] if no_cache else [])],
+                       stdout=f, stderr=subprocess.STDOUT)
     last = [l for l in open(log) if "fonction(s) d'origine" in l]
     return mod, (last[-1].split(" ; raccords")[0].strip() if last else "ÉCHEC DE COMPILATION OU D'EXÉCUTION"), time.time() - t
 
@@ -25,7 +27,10 @@ def run(mod, n):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("-n", type=int, default=200)
-    ap.add_argument("-j", type=int, default=8)
+    ap.add_argument("-j", type=int, default=3, help="modules en parallèle")
+    ap.add_argument("--jt", type=int, default=max(1, (os.cpu_count() or 3) // 3 + 1),
+                    help="processus de test par module")
+    ap.add_argument("--no-cache", action="store_true")
     o = ap.parse_args()
     os.makedirs(OUT, exist_ok=True)
     mods = sorted(d for d in os.listdir(os.path.join(ROOT, "src"))
@@ -34,8 +39,10 @@ def main():
     mods.sort(key=lambda d: -sum(os.path.getsize(f) for f in glob.glob(os.path.join(ROOT, "src", d, "*.c"))))
     lines = []
     with cf.ThreadPoolExecutor(o.j) as ex:
-        for mod, res, dt in ex.map(lambda m: run(m, o.n), mods):
-            line = f"{mod:6s} {res}  ({dt / 60:.0f} min)"
+        futs = [ex.submit(run, m, o.n, o.jt, o.no_cache) for m in mods]
+        for fut in cf.as_completed(futs):          # affiché dès qu'un module finit
+            mod, res, dt = fut.result()
+            line = f"{mod:6s} {res}  ({dt:.0f} s)"
             print(line, flush=True)
             lines.append(line)
     merged = {}
@@ -43,10 +50,13 @@ def main():
         merged.update(json.load(open(f)))
     json.dump(merged, open(os.path.join(ROOT, "build/difftest.json"), "w"), indent=1, ensure_ascii=False)
     ok = sum(v.get("ok", False) for v in merged.values())
-    fail = sum(1 for v in merged.values() if v.get("fails"))
+    fail = sum(1 for v in merged.values() if v.get("fails") or v.get("error"))
     unv = sum(1 for v in merged.values() if v.get("unverified"))
     tot = f"TOTAL : {ok} fonctions d'origine identiques, {fail} en échec, {unv} non vérifiées"
     print(tot)
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import benchcache
+    benchcache.compact()
     open(os.path.join(OUT, "bilan.txt"), "w").write("\n".join(sorted(lines)) + "\n" + tot + "\n")
 
 

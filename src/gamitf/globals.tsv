@@ -1,0 +1,2 @@
+# Globales du module GAMITF (format de src/platform/r3_globals.tsv)
+GAMITF_g_bClipCursorAsked	0x20a864	1	ubiU8 : confinement du curseur à la fenêtre demandé

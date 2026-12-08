@@ -74,7 +74,7 @@ void MAT_fn_vInvertRotation(MAT_tdstTransformation *p_stDst, MAT_tdstTransformat
 void MAT_fn_vCompose(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stA, MAT_tdstTransformation *p_stB);
 MTH_tdxReal MAT_fn_xGetMaxScale(MAT_tdstTransformation *p_stT);
 void GEO_xComputeObjectNormals(GEO_tdstGeometricObject *p_stObj);
-void GEO_xComputeIndexUsedByElements(GEO_tdstGeometricObject *p_stObj);
+ubiS32 GEO_xComputeIndexUsedByElements(GEO_tdstGeometricObject *p_stObj);
 void GEO_vComputeObjectParallelBox(GEO_tdstGeometricObject *p_stObj, ubiS16 xIndex);
 void GEO_fn_vAddObjectToSphere(GEO_tdstGeometricObject *p_stObj, MTH3D_tdstVector *p_stCenter,
                                MTH_tdxReal *p_xRadius);

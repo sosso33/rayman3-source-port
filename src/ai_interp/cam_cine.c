@@ -14,11 +14,7 @@ void fnv_TurnAWithB(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stA, MTH3D_tds
                     MTH3D_tdstVector *p_stAxis, MTH3D_tdstVector *p_stC, MTH_tdxReal xAngle, int lStart,
                     int lDuration);
 
-/* Rotation (angle, axe) */
-typedef struct MTH_stRotation {
-    MTH_tdxReal xAngle;                    /* +0x00 */
-    MTH3D_tdstVector stAxis;               /* +0x04 */
-} MTH_stRotation;
+/* Rotation (angle, axe) : MTH_stRotation, src/mth/mth.h */
 
 MTH_tdxReal CAM_fn_xComputeRotation(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, MTH3D_tdstVector *p_stAxis);
 ubiU32 fn_ulDetermineUsefulDT(void);

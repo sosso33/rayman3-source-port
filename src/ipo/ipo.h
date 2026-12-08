@@ -38,6 +38,8 @@ R3_CHECK_OFFSET(IPO_tdstInstanciatedPhysicalObject, xLastRatio, 0x14);
 extern HIE_tdstSuperObject *IPO_g_hRootSuperObject;
 extern ISI_tdstColor IPO_g_stNullRLIColor;
 extern ubiU8 IPO_g_ucNbRLITables;
+extern char *IPO_g_a_szRLITableNames[10];
+ubiU8 IPO_fn_ucGetRLITableIndex(char *szName);
 extern ubiS8 IPO_g_cTransitionBlocked;
 extern ubiS8 IPO_g_cTransitionInProgress;
 extern ubiS8 IPO_g_cTransitionType;

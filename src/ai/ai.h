@@ -172,6 +172,15 @@ typedef struct tdstDsgMem {
     char *p_cDsgMemBuffer;                /* +0x08 valeurs courantes */
 } tdstDsgMem;
 
+/* Script d'intelligence ou de réflexe d'un modèle (template tdstScriptAI) */
+typedef struct tdstScriptAI {
+    tdstComport *d_stComport;             /* +0x00 */
+    ubiU32 ulNbComport;                   /* +0x04 */
+    tdstComport *p_stComportInitDefault;  /* +0x08 comportement initial par défaut */
+    ubiU8 ucActionTableNbEntry;           /* +0x0c */
+} tdstScriptAI;
+R3_CHECK_OFFSET(tdstScriptAI, ucActionTableNbEntry, 0xc);
+
 /* Modèle d'IA (template AI_tdstAIModel) */
 typedef struct AI_tdstAIModel {
     void *p_stScriptAIIntell;             /* +0x00 */

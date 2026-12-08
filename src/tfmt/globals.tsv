@@ -3,3 +3,7 @@ TFMT_g_a_hTextSuperObject	0x256cf8	120	HIE_tdstSuperObject*[30] : super-objet af
 TFMT_g_lFirstLetterIndex	0x256c78	4	ubiS32 : index de la première lettre dans la table d objets des acteurs texte
 TFMT_g_stDefaultCharacter	0x12248	12	TFMT_tdstDefaultCharacter : valeurs par défaut d un caractère (3 réels)
 TFMT_g_a_xCharacterWidth	0x256878	1024	float[256] : largeur de chaque caractère (supposé)
+TFMT_g_a_xScale	0x2567b0	1024	float[256] : échelle de chaque caractère (TFMT_vUpdateScaleTable, supposé)
+TFMT_g_lNbScales	0x2567a8	4	ubiS32 : nombre de valeurs de TFMT_g_a_xScale
+TFMT_g_a_stTextAffiche	0x256d70	600	TFMT_tdstTextAffiche[30] : textes affichés par emplacement (vue partielle)
+TFMT_g_szValueSeparator	code:0x29d274	2	char[] : ":" (constante de la section de code)

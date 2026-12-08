@@ -28,7 +28,12 @@ typedef struct GLD_tdstViewportAttributes_ {
     ubiU32 ulTopInPix;                                  /* +0x10 */
     ubiU32 ulBottomInPix;                               /* +0x14 */
     ubiU32 ulLeftInPix;                                 /* +0x18 */
-    ubiU8 aUnknown1c[0x38 - 0x1c];
+    ubiU32 ulRightInPix;                                /* +0x1c (supposé, d'après Rayman 2) */
+    ubiU32 ulTopInPixForClip;                           /* +0x20 zone de dessin (D3DVIEWPORT8.Y) */
+    ubiU32 ulBottomInPixForClip;                        /* +0x24 */
+    ubiU32 ulLeftInPixForClip;                          /* +0x28 (D3DVIEWPORT8.X) */
+    ubiU32 ulRightInPixForClip;                         /* +0x2c */
+    ubiU8 aUnknown30[0x38 - 0x30];
     ubiU32 ulClipLeftInPix;                             /* +0x38 rectangle de découpe (supposé) */
     ubiU32 ulClipTopInPix;                              /* +0x3c */
     ubiU32 ulClipRightInPix;                            /* +0x40 */
@@ -36,23 +41,41 @@ typedef struct GLD_tdstViewportAttributes_ {
     ubiU8 aUnknown48[0x58 - 0x48];
     ubiS32 lLeft;                                       /* +0x58 décalage horizontal (supposé) */
     ubiS32 lTop;                                        /* +0x5c décalage vertical (supposé) */
-    ubiU8 aUnknown60[0x68 - 0x60];
+    void *p_cVirtualScreen;                             /* +0x60 (supposé, d'après Rayman 2 ; remis à NULL) */
+    ubiS32 lPitch;                                      /* +0x64 (supposé ; remis à -1) */
     GLD_tdstSpecificAttributes *p_vSpecificToXD;        /* +0x68 */
     ubiU8 aUnknown6c[0x70 - 0x6c];
 } GLD_tdstViewportAttributes_;
 typedef struct GLD_tdstViewportAttributes_ GLD_tdstViewportAttributes;
 R3_CHECK_OFFSET(GLD_tdstViewportAttributes_, ulHeight, 0x08);
 R3_CHECK_OFFSET(GLD_tdstViewportAttributes_, ulLeftInPix, 0x18);
+R3_CHECK_OFFSET(GLD_tdstViewportAttributes_, ulRightInPixForClip, 0x2c);
 R3_CHECK_OFFSET(GLD_tdstViewportAttributes_, ulClipBottomInPix, 0x44);
+R3_CHECK_OFFSET(GLD_tdstViewportAttributes_, lPitch, 0x64);
 R3_CHECK_OFFSET(GLD_tdstViewportAttributes_, lTop, 0x5c);
 R3_CHECK_OFFSET(GLD_tdstViewportAttributes_, p_vSpecificToXD, 0x68);
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(GLD_tdstViewportAttributes) == 0x70, "GLD_tdstViewportAttributes");
 #endif
 
+/* Fenêtre de rendu telle que la range le périphérique : attributs suivis d'un mot (116 octets alloués) */
+#define GLD_C_ulViewportAllocSize 116
+
+/* Attributs d'un périphérique d'affichage (96 octets, opaques ici ; copiés par GLD_bGetDeviceAttributes) */
+typedef struct GLD_tdstDeviceAttributes_ {
+    ubiU32 ulWidth;                                     /* +0x00 (supposé, lu par INO pour la souris) */
+    ubiU32 ulHeight;                                    /* +0x04 (supposé) */
+    ubiU8 aUnknown08[0x40 - 0x08];
+    ubiS32 lWindowLeft;                                 /* +0x40 position de la fenêtre à l'écran (supposé) */
+    ubiS32 lWindowTop;                                  /* +0x44 (supposé) */
+    ubiU8 aUnknown48[0x60 - 0x48];
+} GLD_tdstDeviceAttributes;
+R3_CHECK_OFFSET(GLD_tdstDeviceAttributes, lWindowTop, 0x44);
+_Static_assert(sizeof(GLD_tdstDeviceAttributes) == 0x60, "GLD_tdstDeviceAttributes");
+
 /* Périphérique d'affichage (vue partielle) */
 typedef struct GLD_tdstDevice {
-    ubiU8 aUnknown00[0x60];
+    GLD_tdstDeviceAttributes stAttributes;              /* +0x00 */
     GLD_tdstViewportAttributes *a_p_stViewports[GLD_C_lMaxViewportsPerDevice]; /* +0x60 */
     ubiS32 bWritingToViewport;                          /* +0xa0 écriture en cours (supposé) */
 } GLD_tdstDevice;
@@ -67,17 +90,26 @@ typedef struct GLD_tdstPixelComponent {
 
 typedef struct GLD_stPixelFormat {
     ubiS16 wFormat;                                     /* +0x00 identifiant du format */
-    ubiU8 aUnknown02[0x0e];
+    ubiU8 bHasAlpha;                                    /* +0x02 (supposé) */
+    ubiU8 aUnknown03[1];
+    ubiS32 lBitsPerPixel;                               /* +0x04 */
+    ubiU32 ulPixelMask;                                 /* +0x08 (supposé : 0xFFFF en 16 bits, -1 en 32) */
+    ubiS32 lBytesPerPixel;                              /* +0x0c */
     GLD_tdstPixelComponent stRed;                       /* +0x10 */
     GLD_tdstPixelComponent stGreen;                     /* +0x1c */
     GLD_tdstPixelComponent stBlue;                      /* +0x28 */
+    GLD_tdstPixelComponent stAlpha;                     /* +0x34 */
 } GLD_stPixelFormat;
+_Static_assert(sizeof(GLD_stPixelFormat) == 0x40, "GLD_stPixelFormat : 64 octets (table des formats)");
 R3_CHECK_OFFSET(GLD_stPixelFormat, stRed, 0x10);
 R3_CHECK_OFFSET(GLD_stPixelFormat, stBlue, 0x28);
 
 typedef ubiS32 GLD_tdeSynchro;
 
 ACP_tdxBool GLD_bIsDeviceHandleValid(ubiS16 hDev);
+ACP_tdxBool GLD_bGetViewportAttributes(ubiS16 hDev, ubiS16 hVp, GLD_tdstViewportAttributes *p_stVpt);
+ACP_tdxBool GLD_bGetDeviceAttributes(ubiS16 hDev, GLD_tdstDeviceAttributes *p_stAttributes);
+void fn_vUpdateViewportSizesInPixels(GLD_tdstDevice *p_stDevice, GLD_tdstViewportAttributes *p_stViewport);
 
 /* ---- fonctions d'autres modules pas encore recompilées (ou d'autres lots) ---- */
 void GLI_DRV_fn_vSetClipping(GLD_tdstViewportAttributes *p_stVpt);

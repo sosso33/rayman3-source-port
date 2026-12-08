@@ -236,3 +236,139 @@ void HMU_fn_vDeleteLevelMemories(void)
 {
     HMU_fn_vDeleteBlocks(HMU_C_ucBlockLevelNormal, HMU_C_ucBlockLevelTemp);
 }
+
+/* ======================================================================================================
+ * Section critique et blocs du son
+ * ====================================================================================================== */
+
+#define HMU_C_ulErrSndTableFull 9           /* numéro d'erreur Erm : HMU_g_a_p_vSndBlocks plein (supposé) */
+
+extern R3_CRITICAL_SECTION HMU_g_stCriticalSection;
+extern ubiU8 HMU_g_bCriticalSectionCreated;
+extern void *HMU_g_a_p_vSndBlocks[HMU_C_ulNbSndBlocks];
+extern ubiU32 HMU_g_ulSndBlocksMaxIndex;
+extern ubiU8 HMU_g_bSndBlocksToClear;
+
+/* 0x130dd0 — initialise la section critique une seule fois */
+void HMU_fn_vCreateCriticalSection(void)
+{
+    if (HMU_g_bCriticalSectionCreated == 0) {
+        InitializeCriticalSection(&HMU_g_stCriticalSection);
+        HMU_g_bCriticalSectionCreated = 1;
+    }
+}
+
+/* 0x130d30 — entre en section critique (la crée au premier appel) */
+void HMU_fn_vEnterCriticalSection(void)
+{
+    if (HMU_g_bCriticalSectionCreated == 0) {
+        InitializeCriticalSection(&HMU_g_stCriticalSection);
+        HMU_g_bCriticalSectionCreated = 1;
+    }
+    EnterCriticalSection(&HMU_g_stCriticalSection);
+}
+
+/* 0x130cd0 */
+void HMU_fn_vLeaveCriticalSection(void)
+{
+    LeaveCriticalSection(&HMU_g_stCriticalSection);
+}
+
+/* 0x12f4f0 — allocation pour le son : par malloc (rangé dans HMU_g_a_p_vSndBlocks) tant que HMU n'est pas
+ * initialisé, sinon dans le bloc temporaire 1 */
+void *HMU_fn_pvSndMalloc(ubiU32 ulSize)
+{
+    void *p_vBlock;
+    ubiU32 ulIndex;
+    ubiU8 ucSavedBlock;
+
+    HMU_fn_vEnterCriticalSection();
+    if (HMU_g_bSndBlocksToClear != 0) {
+        memset(HMU_g_a_p_vSndBlocks, 0, sizeof(HMU_g_a_p_vSndBlocks));
+        HMU_g_ulSndBlocksMaxIndex = 0;
+        HMU_g_bSndBlocksToClear = 0;
+    }
+    if (!HMU_fn_bIsInitialized()) {
+        p_vBlock = malloc(ulSize);
+        for (ulIndex = 0; ulIndex < HMU_C_ulNbSndBlocks && HMU_g_a_p_vSndBlocks[ulIndex] != NULL; ulIndex++)
+            ;
+        if (ulIndex != HMU_C_ulNbSndBlocks) {
+            HMU_g_a_p_vSndBlocks[ulIndex] = p_vBlock;
+            if (ulIndex > HMU_g_ulSndBlocksMaxIndex)
+                HMU_g_ulSndBlocksMaxIndex = ulIndex;
+        } else {
+            /* table pleine : le bloc reste alloué, mais n'est pas suivi */
+            Erm_fn_ClearLastError(0);
+            Erm_fn_v_UpdateLastError(10, HMU_g_ucModuleId, 0, HMU_C_ulErrSndTableFull, -1, 255, 255, NULL);
+        }
+    } else {
+        ucSavedBlock = HMU_fn_ucGetActualTempMemoryBlockUsed();
+        HMU_fn_vSetActualTempMemoryBlock(HMU_C_ucBlockFixTemp);
+        p_vBlock = HMU_fn_p_vMalloc(ulSize, 1);
+        HMU_fn_vSetActualTempMemoryBlock(ucSavedBlock);
+    }
+    HMU_fn_vLeaveCriticalSection();
+    return p_vBlock;
+}
+
+/* 0x12f2a0 — réallocation pour le son. Un bloc hors de Mmg cherché dans HMU_g_a_p_vSndBlocks est réalloué par
+ * realloc ; dans ce cas, la fonction rend la main SANS quitter la section critique (comme l'original) */
+void *HMU_fn_p_vSndRealloc(void *p_vBlock, ubiU32 ulSize)
+{
+    void *p_vNewBlock = NULL;
+    ubiU16 uwBlockId;
+    void *p_vBegin;
+    ubiU32 ulIndex;
+    ubiU8 ucSavedBlock;
+
+    HMU_fn_vEnterCriticalSection();
+    Mmg_fn_vWhereIs(p_vBlock, &uwBlockId, &p_vBegin);
+    if (!HMU_fn_bIsInitialized() || uwBlockId == 0xFFFF) {
+        for (ulIndex = 0; ulIndex <= HMU_g_ulSndBlocksMaxIndex; ulIndex++) {
+            if (HMU_g_a_p_vSndBlocks[ulIndex] == p_vBlock) {
+                p_vNewBlock = realloc(p_vBlock, ulSize);
+                HMU_g_a_p_vSndBlocks[ulIndex] = p_vNewBlock;
+                return p_vNewBlock;
+            }
+        }
+    }
+    if (HMU_fn_bIsInitialized()) {
+        ucSavedBlock = HMU_fn_ucGetActualTempMemoryBlockUsed();
+        HMU_fn_vSetActualTempMemoryBlock(HMU_C_ucBlockFixTemp);
+        p_vNewBlock = HMU_fn_p_vRealloc(p_vBlock, ulSize, 1);
+        HMU_fn_vSetActualTempMemoryBlock(ucSavedBlock);
+    }
+    HMU_fn_vLeaveCriticalSection();
+    return p_vNewBlock;
+}
+
+/* 0x12f3d0 — libération pour le son : free si le bloc est dans HMU_g_a_p_vSndBlocks, HMU_fn_vFree sinon ;
+ * *p_p_vBlock mis à NULL */
+void HMU_fn_vSndFree(void **p_p_vBlock)
+{
+    ACP_tdxBool bFreed = 0;
+    ubiU16 uwBlockId;
+    void *p_vBegin;
+    ubiU32 ulIndex;
+    ubiU8 ucSavedBlock;
+
+    HMU_fn_vEnterCriticalSection();
+    Mmg_fn_vWhereIs(*p_p_vBlock, &uwBlockId, &p_vBegin);
+    if (!HMU_fn_bIsInitialized() || uwBlockId == 0xFFFF) {
+        for (ulIndex = 0; ulIndex <= HMU_g_ulSndBlocksMaxIndex && !bFreed; ulIndex++) {
+            if (HMU_g_a_p_vSndBlocks[ulIndex] == *p_p_vBlock) {
+                free(*p_p_vBlock);
+                *p_p_vBlock = NULL;
+                bFreed = 1;
+                HMU_g_a_p_vSndBlocks[ulIndex] = NULL;
+            }
+        }
+    }
+    if (HMU_fn_bIsInitialized() && !bFreed) {
+        ucSavedBlock = HMU_fn_ucGetActualTempMemoryBlockUsed();
+        HMU_fn_vSetActualTempMemoryBlock(HMU_C_ucBlockFixTemp);
+        HMU_fn_vFree(p_p_vBlock, 1);
+        HMU_fn_vSetActualTempMemoryBlock(ucSavedBlock);
+    }
+    HMU_fn_vLeaveCriticalSection();
+}

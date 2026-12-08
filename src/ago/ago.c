@@ -315,3 +315,72 @@ MAT_tdstTransformation *AGO_GetMainCharacterPosition(MTH3D_tdstVector *p_stPosit
     R3_CopyWord(&p_stPosition->xZ, &p_stMatrix->stTransformMatrix.stCol_3.xZ);
     return p_stMatrix;
 }
+
+/* ===================================================================================================== *
+ * Repères orthonormés autour d'un vecteur (lot jeu)
+ * ===================================================================================================== */
+#include "../platform/r3_port.h"
+
+void AGO_Define_OrthogonalVectorsV1Flat(MTH3D_tdstVector *p_stV1, MTH3D_tdstVector *p_stV2,
+                                        MTH3D_tdstVector *p_stV3);
+void AGO_Define_OrthogonalVectors(MTH3D_tdstVector *p_stV1, MTH3D_tdstVector *p_stV2, MTH3D_tdstVector *p_stV3);
+
+/* V2 = (xA, xB, xC) normé (norme au carré xNorm2), V3 = V1 ^ V2 (V1 relu à chaque composante, comme
+ * l'original : V3 peut être V1) */
+static void AGO_fn_vFinishOrthogonalVectors(MTH3D_tdstVector *p_stV1, MTH3D_tdstVector *p_stV2,
+                                            MTH3D_tdstVector *p_stV3, MTH_tdxReal xA, MTH_tdxReal xB,
+                                            MTH_tdxReal xC, MTH_tdxReal xNorm2)
+{
+    MTH_tdxReal xInv = 1.0f / (MTH_tdxReal)sqrt((double)xNorm2);
+
+    xB = xB * xInv;
+    xC = xC * xInv;
+    xA = xA * xInv;
+    p_stV3->xX = R3_FMS(p_stV1->xY, xC, p_stV1->xZ * xB);
+    p_stV3->xY = R3_FMS(p_stV1->xZ, xA, p_stV1->xX * xC);
+    p_stV3->xZ = R3_FMS(p_stV1->xX, xB, p_stV1->xY * xA);
+    p_stV2->xX = xA;
+    p_stV2->xY = xB;
+    p_stV2->xZ = xC;
+}
+
+/* 0xb390 — V2 horizontal (perpendiculaire à V1 dans le plan XY), V3 = V1 ^ V2 */
+void AGO_Define_OrthogonalVectorsV1Flat(MTH3D_tdstVector *p_stV1, MTH3D_tdstVector *p_stV2,
+                                        MTH3D_tdstVector *p_stV3)
+{
+    MTH_tdxReal xX = p_stV1->xX;
+    MTH_tdxReal xMinusY = -p_stV1->xY;
+
+    AGO_fn_vFinishOrthogonalVectors(p_stV1, p_stV2, p_stV3, xMinusY, xX, 0.0f,
+                                    0.0f + R3_FMA(xMinusY, xMinusY, xX * xX));
+}
+
+/* 0xb4f0 — V2 perpendiculaire à V1, choisi parmi (-y, x, 0), (0, -z, y), (-z, 0, x) : le plus long */
+void AGO_Define_OrthogonalVectors(MTH3D_tdstVector *p_stV1, MTH3D_tdstVector *p_stV2, MTH3D_tdstVector *p_stV3)
+{
+    MTH_tdxReal xX = p_stV1->xX;
+    MTH_tdxReal xY = p_stV1->xY;
+    MTH_tdxReal xMinusZ = -p_stV1->xZ;
+    MTH_tdxReal xMinusY = -xY;
+    MTH_tdxReal xXX = xX * xX;
+    MTH_tdxReal xZZ = xMinusZ * xMinusZ;
+    MTH_tdxReal xNorm1 = 0.0f + R3_FMA(xMinusY, xMinusY, xXX);
+    MTH_tdxReal xZZ0 = xZZ + 0.0f;
+    MTH_tdxReal xNorm2 = R3_FMA(xY, xY, xZZ0);
+    MTH_tdxReal xNorm3 = xXX + xZZ0;
+    MTH_tdxReal xA = xMinusY, xB = xX, xC = 0.0f, xNorm = xNorm1;
+
+    if (xNorm2 > xNorm) {
+        xA = 0.0f;
+        xB = xMinusZ;
+        xC = xY;
+        xNorm = xNorm2;
+    }
+    if (xNorm3 > xNorm) {
+        xA = xMinusZ;
+        xB = 0.0f;
+        xC = xX;
+        xNorm = xNorm3;
+    }
+    AGO_fn_vFinishOrthogonalVectors(p_stV1, p_stV2, p_stV3, xA, xB, xC, xNorm);
+}

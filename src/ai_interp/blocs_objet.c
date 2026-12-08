@@ -1,0 +1,494 @@
+/*
+ * blocs_objet.c — blocs de l'objet moteur d'un perso (données 3D, jeu standard, mécanique, ensemble de
+ * collision, chemin, lumière, son) : copie d'un perso vers son clone, initialisations.
+ * Les fonctions de copie reçoivent (destination, source).
+ */
+#include "ai_interp.h"
+#include "../platform/r3_port.h"
+
+/* Types d'initialisation de l'arbre des objets (tdeObjectTreeInit ; noms supposés, d'après Rayman 2) */
+#define AI_C_eOTI_WhenGameStart 0
+#define AI_C_eOTI_MapLoaded 1
+#define AI_C_eOTI_ReinitTheMap 2
+#define AI_C_eOTI_LoadSavedGame 3
+#define AI_C_eOTI_AlwaysCreated 4
+#define AI_C_eOTI_PlayerDead 5
+
+#define AI_C_lMSWayNoIndex (-1)               /* chemin : pas de point courant */
+#define AI_C_eObjectInitLast 5                /* types d'initialisation 0 à 4 : mécanique réinitialisée */
+
+extern ubiU8 DNM_g_bNoMechanicInit;
+
+void fn_vPushAllocModeAccordingToEngineObject(tdstEngineObject *p_stObject);
+void GAM_fn_vPopAllocMode(void);
+void DNM_fn_vInitBaseMechanic(DNM_stDynamics *p_stDynamics);
+ubiU8 fn_bScriptTransitionDeallocationCondition(void);
+void WPG_fn_vDestroy(WP_tdstGraph *hGraph);
+void GLI_vCopyLight(struct GLI_tdstLight *p_stDst, struct GLI_tdstLight *p_stSrc);
+void Erm_fn_ClearLastError(ubiU32 ulChannel);
+void GLI_vStoreLightForInit(struct GLI_tdstLight *p_stLight, ubiU16 uwFlags);
+ubiU8 SAI_fn_bInsertMTHVectorInTable(void *p_vData, ubiU16 uwFlags);
+ubiU8 SAI_fn_bInsertCharInTable(void *p_vData, ubiU16 uwFlags);
+ubiU8 SAI_fn_bInsertMTHRealInTable(void *p_vData, ubiU16 uwFlags);
+ubiS32 GLI_lGetLightType(struct GLI_tdstLight *p_stLight);
+void *fn_pCreateSphere(MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xZ, MTH_tdxReal xRadius);
+void *fn_pCreateCone(MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xZ, MTH_tdxReal xSize);
+HIE_tdstSuperObject *fn_h_StandardGameGetSuperObject(tdstStandardGame *p_stStandardGame);
+double GLI_xSetLightMatrix(struct GLI_tdstLight *p_stLight, MAT_tdstTransformation *p_stMatrix);
+
+ubiU8 fn_ucIsAnAlwaysObject(tdstEngineObject *p_stObject);
+void HMU_fn_vFree(void **p_p_vBlock, ubiU8 ucChannel);
+void fn_v_DynamicAlloc(tdstDynam *p_stDynam, ubiS32 eDynamicSize, ubiU8 bReport, ubiU8 bAlways);
+void DNM_fn_vDynamicsCopyClone(DNM_stDynamics *p_stDst, DNM_stDynamics *p_stSrc);
+
+ubiU8 fn_ucIsAnAlwaysModel(tdstEngineObject *p_stObject);
+ubiU8 fn_bIsInFix(tdstEngineObject *p_stObject);
+ubiU8 SAI_fn_bInsertBoolInTable(void *p_vData, ubiU8 bValue, ubiU16 uwFlags);
+void fn_vSectInfoInitForSingleCharacter(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stPosition);
+
+HIE_tdstSuperObject *SECT_fn_hResearchInWhatSectorIAm(HIE_tdstSuperObject *hFatherSector, MTH3D_tdstVector *p_stPoint);
+HIE_tdstSuperObject *HIE_fn_hGetChildNumber(HIE_tdstSuperObject *hSO, ubiS32 lIndex);
+void SECT_fn_vSetCharacterPointerInCharacterList(SECT_tdstListOfSOCharacters *hNode, HIE_tdstSuperObject *hSO);
+void SECT_fn_vIsolateCharListNode(SECT_tdstListOfSOCharacters *hNode);
+void SECT_fn_vAddHeadCharListNode(HIE_tdstSuperObject *hSector, SECT_tdstListOfSOCharacters *hNode);
+void SECT_fn_vAddTailCharListNode(HIE_tdstSuperObject *hSector, SECT_tdstListOfSOCharacters *hNode);
+struct GLI_tdstLight *fn_p_stMSLightGetLight(tdstMSLight *p_stMSLight);
+SECT_tdstListOfDNMLights *fn_hMSLightGetLightNodeInSector(tdstMSLight *p_stMSLight);
+void SECT_fn_vSetHandleOfLightsInDNMLightsList(SECT_tdstListOfDNMLights *hNode, struct GLI_tdstLight *hLight);
+ubiU8 fn_bMSLightGetLocalLight(tdstMSLight *p_stMSLight);
+ubiU8 fn_bMSLightGetOnlyLocalLight(tdstMSLight *p_stMSLight);
+void SECT_fn_vIsolateDNMLightsListNode(SECT_tdstListOfDNMLights *hNode);
+void SECT_fn_vAddTailDNMLightsListNode(HIE_tdstSuperObject *hSector, SECT_tdstListOfDNMLights *hNode);
+
+extern ubiU8 GAM_g_ucModuleId;
+extern HIE_tdstSuperObject *GAM_g_hSectorWorld;
+
+/* Contrôles communs des blocs de l'objet moteur (comme src/ai_engine) : erreur 14 sans objet moteur, 15 sans
+ * bloc ; le bloc est lu même sans objet moteur */
+#define AI_C_uwErmCallerEngineObject 48
+#define AI_C_uwErmErrorNoEngineObject 14
+#define AI_C_uwErmErrorNoBlock 15
+
+static void fn_vEngineObjectError(ubiU16 uwError)
+{
+    Erm_fn_ClearLastError(0);
+    Erm_fn_v_UpdateLastError(AI_C_uwErmCallerEngineObject, GAM_g_ucModuleId, 0, uwError, -1, 255, 255, NULL);
+}
+
+static void fn_vCheckBlock(tdstEngineObject *p_stObject, void *const *p_hBlock)
+{
+    if (p_stObject == NULL)
+        fn_vEngineObjectError(AI_C_uwErmErrorNoEngineObject);
+    if (*p_hBlock == NULL)
+        fn_vEngineObjectError(AI_C_uwErmErrorNoBlock);
+}
+
+/* 0x181fc0 */
+void fn_vCollSetCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
+{
+    R3_MemMove(p_stDst->h_CollSet, p_stSrc->h_CollSet, 68);
+}
+
+/* 0x1868f0 */
+void fn_vMSSoundCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
+{
+    R3_MemMove(p_stDst->h_MSSound, p_stSrc->h_MSSound, 16);
+}
+
+/* 0x189b00 */
+void fn_vStdGameCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
+{
+    R3_MemMove(p_stDst->h_StandardGame, p_stSrc->h_StandardGame, 100);
+}
+
+/* 0x17d750 — copie les données 3D en gardant les tableaux propres au clone (canaux, éléments 3D, morphing) */
+void fn_v3dDataCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
+{
+    tdst3dData *p_stDst3d = p_stDst->h_3dData;
+    tdstAChannel *hArrayOfChannels = p_stDst3d->hArrayOfChannels;
+    tdstElement3d *p_stArrayOfElts3d = p_stDst3d->p_stArrayOfElts3d;
+    tdstAChannel *hFirstActiveChannel = p_stDst3d->hFirstActiveChannel;
+    tdstMorphList *hMorphChannelList = p_stDst3d->hMorphChannelList;
+    ubiU16 wSizeOfArrayOfElts3d = p_stDst3d->wSizeOfArrayOfElts3d;
+
+    R3_MemMove(p_stDst3d, p_stSrc->h_3dData, 436);
+    p_stDst->h_3dData->hArrayOfChannels = hArrayOfChannels;
+    p_stDst->h_3dData->p_stArrayOfElts3d = p_stArrayOfElts3d;
+    p_stDst->h_3dData->hFirstActiveChannel = hFirstActiveChannel;
+    p_stDst->h_3dData->hMorphChannelList = hMorphChannelList;
+    p_stDst->h_3dData->wSizeOfArrayOfElts3d = wSizeOfArrayOfElts3d;
+}
+
+/* 0x185bf0 — copie la lumière en gardant la lumière GLI (recopiée à part) et le maillon de secteur du clone */
+void fn_vLightCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
+{
+    tdstMSLight *p_stDstLight = p_stDst->h_MSLight;
+    struct GLI_tdstLight *p_stLight = p_stDstLight->p_stLight;
+    SECT_tdstListOfDNMLights *hLightInSector = p_stDstLight->hLightInSector;
+
+    R3_MemMove(p_stDstLight, p_stSrc->h_MSLight, sizeof(tdstMSLight));
+    p_stDst->h_MSLight->p_stLight = p_stLight;
+    GLI_vCopyLight(p_stDst->h_MSLight->p_stLight, p_stSrc->h_MSLight->p_stLight);
+    p_stDst->h_MSLight->hLightInSector = hLightInSector;
+}
+
+/* Oublie le chemin (graphe détruit si la désallocation est permise) : MSWay_fn_vDesinitPath développé */
+static void fn_vDesinitPath(tdstMSWay *p_stMSWay)
+{
+    if (p_stMSWay == NULL)
+        return;
+    if (fn_bScriptTransitionDeallocationCondition() && p_stMSWay->m_hPath != NULL)
+        WPG_fn_vDestroy(p_stMSWay->m_hPath);
+    p_stMSWay->m_hPath = NULL;
+    p_stMSWay->m_lIndex = AI_C_lMSWayNoIndex;
+    p_stMSWay->m_bIsCircular = 0;
+}
+
+/* 0x187970 — chemin du clone : oublié, recopié, puis oublié à nouveau (le chemin copié est donc perdu, et son
+ * graphe détruit si la désallocation est permise ; fidèle à l'original) */
+void fn_vMSWayCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
+{
+    fn_vDesinitPath(p_stDst->h_MSWay);
+    R3_MemMove(p_stDst->h_MSWay, p_stSrc->h_MSWay, sizeof(tdstMSWay));
+    fn_vDesinitPath(p_stDst->h_MSWay);
+}
+
+/* 0x182b30 — initialisations 0 à 4 : mécanique de base et données de lecture remises à zéro, sauf si
+ * DNM_g_bNoMechanicInit */
+void fn_vDynamInit(tdstEngineObject *p_stObject, ubiS32 eObjectInit)
+{
+    fn_vPushAllocModeAccordingToEngineObject(p_stObject);
+    if (eObjectInit >= 0 && eObjectInit < AI_C_eObjectInitLast && (ubiS8)DNM_g_bNoMechanicInit == 0) {
+        DNM_fn_vInitBaseMechanic(p_stObject->h_Dynam->p_stDynamics);
+        memset(p_stObject->h_Dynam->p_stParsingDatas, 0, 28);
+    }
+    GAM_fn_vPopAllocMode();
+}
+
+#define AI_C_uwSaiLightFlags 50               /* drapeaux de sauvegarde des valeurs de la lumière */
+#define AI_C_lLightTypeSpot 3                 /* type de lumière GLI « spot » (supposé) : cône */
+#define AI_C_xLightSphereRadius 0.2f
+#define AI_C_xLightConeSize 1.0f
+
+/* 0x185dc0 — initialisation de la lumière du perso : à la première (1), valeurs sauvegardées ; à 0 et 1,
+ * forme visible (cône pour un spot, sphère sinon) ; de 0 à 5, matrice de la lumière = inverse de la rotation
+ * locale du perso */
+void fn_vLightInit(tdstEngineObject *p_stObject, ubiS32 eObjectInit)
+{
+    tdstMSLight *p_stLight;
+    HIE_tdstSuperObject *hSO;
+    MAT_tdstTransformation stMatrix;
+
+    fn_vCheckBlock(p_stObject, (void *const *)&p_stObject->h_MSLight);
+    if (eObjectInit < 0 || eObjectInit >= 6)
+        return;
+    if (eObjectInit <= 1) {
+        if (eObjectInit == 1) {
+            p_stLight = p_stObject->h_MSLight;
+            GLI_vStoreLightForInit(p_stLight->p_stLight, AI_C_uwSaiLightFlags);
+            SAI_fn_bInsertMTHVectorInTable(&p_stLight->stOffsetVect, AI_C_uwSaiLightFlags);
+            SAI_fn_bInsertMTHVectorInTable(&p_stLight->stAngle, AI_C_uwSaiLightFlags);
+            SAI_fn_bInsertCharInTable(&p_stLight->bPulsing, AI_C_uwSaiLightFlags);
+            SAI_fn_bInsertMTHRealInTable(&p_stLight->xStepPulse, AI_C_uwSaiLightFlags);
+            SAI_fn_bInsertMTHRealInTable(&p_stLight->xMaxRangePulse, AI_C_uwSaiLightFlags);
+            SAI_fn_bInsertCharInTable(&p_stLight->bLocalLight, AI_C_uwSaiLightFlags);
+            SAI_fn_bInsertCharInTable(&p_stLight->bOnlyLocalLight, AI_C_uwSaiLightFlags);
+            SAI_fn_bInsertCharInTable(&p_stLight->bGiroPhare, AI_C_uwSaiLightFlags);
+            SAI_fn_bInsertMTHRealInTable(&p_stLight->xStepGiro, AI_C_uwSaiLightFlags);
+            SAI_fn_bInsertMTHRealInTable(&p_stLight->xGiroAngle, AI_C_uwSaiLightFlags);
+        }
+        if ((ubiU16)GLI_lGetLightType(p_stObject->h_MSLight->p_stLight) == AI_C_lLightTypeSpot) {
+            p_stLight = p_stObject->h_MSLight;
+            p_stObject->h_MSLight->p_stVisuLight = fn_pCreateCone(p_stLight->stOffsetVect.xX, p_stLight->stOffsetVect.xY,
+                                                                  p_stLight->stOffsetVect.xZ, AI_C_xLightConeSize);
+        } else {
+            p_stLight = p_stObject->h_MSLight;
+            p_stObject->h_MSLight->p_stVisuLight = fn_pCreateSphere(p_stLight->stOffsetVect.xX, p_stLight->stOffsetVect.xY,
+                                                                    p_stLight->stOffsetVect.xZ, AI_C_xLightSphereRadius);
+        }
+    }
+    hSO = fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame);
+    if (hSO == NULL)
+        return;
+    MAT_fn_vInvertRotation(&stMatrix, (MAT_tdstTransformation *)hSO->hLocalMatrix);
+    MAT_fn_vNormalize(&stMatrix);
+    GLI_xSetLightMatrix(p_stObject->h_MSLight->p_stLight, &stMatrix);
+}
+
+/* Drapeaux de taille et d'allocation de la mécanique (DNM_stDynamics.ulEndFlags ; noms supposés) */
+#define AI_C_ulDynamicsSizeBase 0x00000001u
+#define AI_C_ulDynamicsSizeAdvanced 0x00000002u
+#define AI_C_ulDynamicsSizeComplex 0x00000004u
+#define AI_C_ulDynamicsReport 0x00004000u      /* compte rendu alloué */
+#define AI_C_ulDynamicsOwnMemory 0x00040000u   /* mécanique allouée pour un objet « always » */
+#define AI_C_ucDynamicsReportShift 14
+#define AI_C_eDynamicSizeBase 0
+#define AI_C_eDynamicSizeAdvanced 1
+#define AI_C_eDynamicSizeComplex 2
+
+/* 0x1827b0 — mécanique du clone : réallouée si sa taille ou la présence du compte rendu diffère de la source,
+ * puis copiée (mécanique, données de lecture, mécanique utilisée) */
+void fn_vDynamCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
+{
+    tdstDynam *p_stSrcDynam = p_stSrc->h_Dynam;
+    tdstDynam *p_stDstDynam = p_stDst->h_Dynam;
+    DNM_stDynamics *p_stSrcDynamics = p_stSrcDynam->p_stDynamics;
+    DNM_stDynamics *p_stDstDynamics = p_stDstDynam->p_stDynamics;
+    DNM_stDynamics *p_stOld;
+    ubiU8 bRealloc = 1, bAlways;
+    ubiU32 ulSrcFlags;
+    ubiS32 eSize;
+
+    AI_M_Materialize(p_stDstDynamics);     /* lue par l'original avant le test */
+    if (p_stSrcDynamics == NULL)
+        return;
+    bAlways = fn_ucIsAnAlwaysObject(p_stDst);
+    ulSrcFlags = p_stSrcDynamics->ulEndFlags;
+    if (ulSrcFlags & AI_C_ulDynamicsSizeComplex)
+        eSize = AI_C_eDynamicSizeComplex;
+    else if (ulSrcFlags & AI_C_ulDynamicsSizeAdvanced)
+        eSize = AI_C_eDynamicSizeAdvanced;
+    else
+        eSize = AI_C_eDynamicSizeBase;
+
+    if (p_stDstDynamics != NULL) {
+        if (eSize == AI_C_eDynamicSizeAdvanced)
+            bRealloc = (p_stDstDynamics->ulEndFlags & AI_C_ulDynamicsSizeAdvanced) == 0;
+        else if (eSize == AI_C_eDynamicSizeBase)
+            bRealloc = (p_stDstDynamics->ulEndFlags & AI_C_ulDynamicsSizeBase) == 0;
+        else
+            bRealloc = (p_stDstDynamics->ulEndFlags & AI_C_ulDynamicsSizeComplex) == 0;
+        if (((ulSrcFlags >> AI_C_ucDynamicsReportShift) & 1) !=
+            ((p_stDstDynamics->ulEndFlags >> AI_C_ucDynamicsReportShift) & 1))
+            bRealloc = 1;
+        if (bRealloc) {
+            p_stOld = p_stDstDynam->p_stDynamics;
+            if (p_stOld != NULL) {
+                if (p_stOld->ulEndFlags & AI_C_ulDynamicsOwnMemory) {
+                    if (p_stOld->ulEndFlags & AI_C_ulDynamicsReport)
+                        HMU_fn_vFree((void **)&p_stOld->m_pstReport, 1);
+                    HMU_fn_vFree((void **)&p_stOld, 1);
+                }
+                p_stDstDynam->p_stDynamics = NULL;
+            }
+        }
+    }
+    if (bRealloc)
+        fn_v_DynamicAlloc(p_stDstDynam, eSize,
+                          (ubiU8)((p_stSrcDynamics->ulEndFlags >> AI_C_ucDynamicsReportShift) & 1), bAlways);
+    DNM_fn_vDynamicsCopyClone(p_stDstDynam->p_stDynamics, p_stSrcDynam->p_stDynamics);
+    R3_MemMove(p_stDstDynam->p_stParsingDatas, p_stSrcDynam->p_stParsingDatas, 28);
+    p_stDstDynam->eUsedMechanics = p_stSrcDynam->eUsedMechanics;
+    if (bAlways)
+        p_stDstDynam->p_stDynamics->ulEndFlags |= AI_C_ulDynamicsOwnMemory;
+    else
+        p_stDstDynam->p_stDynamics->ulEndFlags &= ~AI_C_ulDynamicsOwnMemory;
+}
+
+/* Jeu standard : bits de ucMiscFlags et de ulCustomBits utilisés ici (noms supposés) */
+#define AI_C_ucMiscFlagDesactivated 0x01
+#define AI_C_ucMiscFlagOutOfZone 0x02
+#define AI_C_ucMiscFlagNoSaveInit 0x08        /* valeurs initiales déjà figées */
+#define AI_C_ucMiscFlagsSaved 0x07            /* bits repris de ucSaveMiscFlags */
+#define AI_C_ulCustomBitKeepHitPoints 0x80000000u /* points de vie gardés d'une carte à l'autre (supposé) */
+#define AI_C_ucInitFlagAlways 5               /* eInitFlagWhenDeadOrTaken : toujours réinitialisé (supposé) */
+#define AI_C_uwSaiStdGameFlags 512
+#define AI_C_uwSaiHitPointsFlags 128
+
+/* Repositionne le perso dans son secteur d'après sa matrice globale */
+static void fn_vStdGameReinitSector(tdstEngineObject *p_stObject)
+{
+    MTH3D_tdstVector stPosition =
+        *(MTH3D_tdstVector *)&p_stObject->h_3dData->p_stGLIObjectAbsoluteMatrix->stTransformMatrix.stCol_3;
+
+    fn_vSectInfoInitForSingleCharacter(
+        p_stObject->h_StandardGame != NULL ? p_stObject->h_StandardGame->h_SuperObject : NULL, &stPosition);
+}
+
+/* 0x189d70 — initialisation du jeu standard selon le type d'initialisation : bits personnalisés repris,
+ * activation, secteur, valeurs sauvegardées (points de vie, drapeaux) */
+void fn_vStdGameInit(tdstEngineObject *p_stObject, ubiS32 eObjectInit)
+{
+    tdstStandardGame *p_stStdGame;
+    ubiU8 ucMisc;
+
+    fn_vCheckBlock(p_stObject, (void *const *)&p_stObject->h_StandardGame);
+    p_stObject->h_StandardGame->ulLastTrame = 0;
+    fn_ucIsAnAlwaysObject(p_stObject);
+    if (eObjectInit == AI_C_eOTI_ReinitTheMap || eObjectInit == AI_C_eOTI_AlwaysCreated ||
+        (eObjectInit == AI_C_eOTI_MapLoaded && fn_bIsInFix(p_stObject))) {
+        p_stObject->h_StandardGame->ulCustomBits = p_stObject->h_StandardGame->ulSaveCustomBits;
+        p_stObject->h_StandardGame->ulAICustomBits = p_stObject->h_StandardGame->ulSaveAICustomBits;
+    }
+
+    switch (eObjectInit) {
+    case AI_C_eOTI_ReinitTheMap:
+        if (fn_ucIsAnAlwaysModel(p_stObject))
+            break;
+        p_stObject->h_StandardGame->ucMiscFlags &= ~AI_C_ucMiscFlagDesactivated;
+        p_stObject->h_StandardGame->ucMiscFlags |= AI_C_ucMiscFlagOutOfZone;
+        fn_vStdGameReinitSector(p_stObject);
+        break;
+    case AI_C_eOTI_PlayerDead:
+        if (fn_ucIsAnAlwaysModel(p_stObject))
+            break;
+        p_stObject->h_StandardGame->ucMiscFlags |= AI_C_ucMiscFlagOutOfZone;
+        fn_vStdGameReinitSector(p_stObject);
+        break;
+    case AI_C_eOTI_AlwaysCreated:
+        if (fn_ucIsAnAlwaysModel(p_stObject))
+            break;
+        p_stStdGame = p_stObject->h_StandardGame;
+        ucMisc = p_stStdGame->ucMiscFlags;
+        if ((ucMisc & AI_C_ucMiscFlagDesactivated) && !(ucMisc & AI_C_ucMiscFlagOutOfZone))
+            break;
+        p_stStdGame->ucMiscFlags &= ~AI_C_ucMiscFlagDesactivated;
+        p_stObject->h_StandardGame->ucMiscFlags |= AI_C_ucMiscFlagOutOfZone;
+        fn_vStdGameReinitSector(p_stObject);
+        break;
+    case AI_C_eOTI_LoadSavedGame:
+        if (fn_ucIsAnAlwaysModel(p_stObject))
+            break;
+        p_stStdGame = p_stObject->h_StandardGame;
+        if (p_stStdGame->eInitFlagWhenDeadOrTaken == AI_C_ucInitFlagAlways) {
+            ucMisc = p_stStdGame->ucMiscFlags;
+            if (ucMisc & AI_C_ucMiscFlagDesactivated)
+                p_stStdGame->ucMiscFlags = ucMisc | AI_C_ucMiscFlagOutOfZone;
+            else
+                p_stStdGame->ucMiscFlags = ucMisc & ~AI_C_ucMiscFlagOutOfZone;
+        }
+        fn_vStdGameReinitSector(p_stObject);
+        break;
+    case AI_C_eOTI_MapLoaded:
+        if (p_stObject->h_StandardGame->eInitFlagWhenDeadOrTaken == AI_C_ucInitFlagAlways)
+            SAI_fn_bInsertBoolInTable(&p_stObject->h_StandardGame->ucMiscFlags, 1, AI_C_uwSaiStdGameFlags);
+        p_stObject->h_StandardGame->ucMiscFlags |= AI_C_ucMiscFlagOutOfZone;
+        p_stStdGame = p_stObject->h_StandardGame;
+        if (p_stStdGame->ulCustomBits & AI_C_ulCustomBitKeepHitPoints) {
+            SAI_fn_bInsertCharInTable(&p_stStdGame->ucHitPoints, AI_C_uwSaiHitPointsFlags);
+            SAI_fn_bInsertCharInTable(&p_stStdGame->ucHitPointsMax, AI_C_uwSaiHitPointsFlags);
+            SAI_fn_bInsertCharInTable(&p_stStdGame->ucHitPointsMaxMax, AI_C_uwSaiHitPointsFlags);
+        }
+        /* suite commune avec l'initialisation de début de partie */
+    case AI_C_eOTI_WhenGameStart:
+        p_stStdGame = p_stObject->h_StandardGame;
+        if (p_stStdGame->ucMiscFlags & AI_C_ucMiscFlagNoSaveInit)
+            break;
+        p_stStdGame->ucSaveHitPoints = p_stStdGame->ucHitPoints;
+        p_stStdGame->ucSaveHitPointsMax = p_stStdGame->ucHitPointsMax;
+        p_stStdGame->ucSaveMiscFlags = p_stStdGame->ucMiscFlags & AI_C_ucMiscFlagsSaved;
+        p_stStdGame->ulSaveCustomBits = p_stStdGame->ulCustomBits;
+        p_stStdGame->ulSaveAICustomBits = p_stStdGame->ulAICustomBits;
+        break;
+    default:
+        break;
+    }
+
+    /* points de vie initiaux ; drapeaux initiaux */
+    p_stStdGame = p_stObject->h_StandardGame;
+    if (p_stStdGame->ulCustomBits & AI_C_ulCustomBitKeepHitPoints) {
+        if (eObjectInit == AI_C_eOTI_WhenGameStart)
+            p_stStdGame->ucHitPoints = p_stStdGame->ucSaveHitPoints;
+    } else if (eObjectInit == AI_C_eOTI_ReinitTheMap || eObjectInit == AI_C_eOTI_AlwaysCreated ||
+               eObjectInit == AI_C_eOTI_WhenGameStart) {
+        p_stStdGame->ucHitPoints = p_stStdGame->ucSaveHitPoints;
+    }
+    if (eObjectInit == AI_C_eOTI_ReinitTheMap || eObjectInit == AI_C_eOTI_MapLoaded)
+        p_stStdGame->ucMiscFlags = (p_stStdGame->ucMiscFlags & ~AI_C_ucMiscFlagsSaved) | p_stStdGame->ucSaveMiscFlags;
+}
+
+#define AI_C_ulSOFlagOnlyLocalLight 0x00020000u /* drapeau du super-objet : éclairé par sa seule lumière (supposé) */
+
+/* Lumière du perso dans son secteur : drapeau « seulement sa lumière » du super-objet, ou maillon de la liste des
+ * lumières déplacé dans le secteur */
+static void fn_vSectInfoPlaceLight(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hSector)
+{
+    tdstMSLight *p_stMSLight = M_hEngineObject(hSO)->h_MSLight;
+
+    if (p_stMSLight == NULL)
+        return;
+    if (fn_bMSLightGetLocalLight(p_stMSLight)) {
+        if (fn_bMSLightGetOnlyLocalLight(p_stMSLight))
+            hSO->ulFlags |= AI_C_ulSOFlagOnlyLocalLight;
+        else
+            hSO->ulFlags &= ~AI_C_ulSOFlagOnlyLocalLight;
+    } else {
+        SECT_fn_vIsolateDNMLightsListNode(fn_hMSLightGetLightNodeInSector(p_stMSLight));
+        SECT_fn_vAddTailDNMLightsListNode(hSector, fn_hMSLightGetLightNodeInSector(p_stMSLight));
+    }
+}
+
+/* Lumière GLI du perso rangée dans son maillon de liste des lumières */
+static void fn_vSectInfoSetLightHandle(HIE_tdstSuperObject *hSO)
+{
+    tdstMSLight *p_stMSLight = M_hEngineObject(hSO)->h_MSLight;
+    struct GLI_tdstLight *p_stLight;
+
+    if (p_stMSLight == NULL)
+        return;
+    p_stLight = fn_p_stMSLightGetLight(p_stMSLight);
+    SECT_fn_vSetHandleOfLightsInDNMLightsList(fn_hMSLightGetLightNodeInSector(p_stMSLight), p_stLight);
+}
+
+/* Maillon du perso inséré dans la liste des persos du secteur (en tête pour une plate-forme) */
+static void fn_vSectInfoInsertInSector(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hSector)
+{
+    tdstSectInfo *p_stSectInfo = M_hEngineObject(hSO)->h_SectInfo;
+
+    SECT_fn_vIsolateCharListNode(p_stSectInfo->hNodeInSector);
+    if (M_hEngineObject(hSO)->h_StandardGame->ucPlatFormType != 0)
+        SECT_fn_vAddHeadCharListNode(hSector, p_stSectInfo->hNodeInSector);
+    else
+        SECT_fn_vAddTailCharListNode(hSector, p_stSectInfo->hNodeInSector);
+}
+
+/* 0x188da0 — secteur du perso : recherché d'après sa position (dernier secteur à défaut) aux initialisations 1
+ * à 4 (oublié d'abord à la première), gardé à la mort du joueur (5) ; listes de persos et de lumières du secteur,
+ * position précédente */
+void fn_vSectInfoInit(tdstEngineObject *p_stObject, ubiS32 eObjectInit)
+{
+    HIE_tdstSuperObject **p_hSectorWorld = &GAM_g_hSectorWorld;
+    HIE_tdstSuperObject *hSO, *hSector;
+    tdstSectInfo *p_stSectInfo;
+    MTH3D_tdstVector *p_stPos;
+
+    fn_vPushAllocModeAccordingToEngineObject(p_stObject);
+    fn_vCheckBlock(p_stObject, (void *const *)&p_stObject->h_SectInfo);
+    if (eObjectInit == AI_C_eOTI_PlayerDead) {
+        if (fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame) != NULL) {
+            p_stObject->h_SectInfo->hSectorSynchroCharacter = NULL;
+            hSO = fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame);
+            p_stPos = (MTH3D_tdstVector *)&((MAT_tdstTransformation *)hSO->hGlobalMatrix)->stTransformMatrix.stCol_3;
+            hSector = p_stObject->h_SectInfo->hCurrentSector;
+            fn_vSectInfoInsertInSector(hSO, hSector);
+            fn_vSectInfoPlaceLight(hSO, hSector);
+            SECT_fn_vSetCharacterPointerInCharacterList(p_stObject->h_SectInfo->hNodeInSector, hSO);
+            R3_CopyWord(&p_stObject->h_SectInfo->stPreviousPosition.xX, &p_stPos->xX);
+            R3_CopyWord(&p_stObject->h_SectInfo->stPreviousPosition.xY, &p_stPos->xY);
+            R3_CopyWord(&p_stObject->h_SectInfo->stPreviousPosition.xZ, &p_stPos->xZ);
+            fn_vSectInfoSetLightHandle(hSO);
+        }
+    } else if (eObjectInit >= AI_C_eOTI_MapLoaded && eObjectInit < AI_C_eOTI_PlayerDead) {
+        if (eObjectInit == AI_C_eOTI_MapLoaded)
+            p_stObject->h_SectInfo->hCurrentSector = NULL;
+        if (fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame) != NULL) {
+            p_stObject->h_SectInfo->hSectorSynchroCharacter = NULL;
+            p_stPos = (MTH3D_tdstVector *)&p_stObject->h_3dData->stGLIObjectMatrix.stTransformMatrix.stCol_3;
+            hSO = fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame);
+            p_stSectInfo = M_hEngineObject(hSO)->h_SectInfo;
+            hSector = SECT_fn_hResearchInWhatSectorIAm(*p_hSectorWorld, p_stPos);
+            if (hSector == NULL)
+                hSector = HIE_fn_hGetChildNumber(*p_hSectorWorld, (*p_hSectorWorld)->lNumberOfElements - 1);
+            p_stSectInfo->hCurrentSector = hSector;
+            SECT_fn_vSetCharacterPointerInCharacterList(p_stSectInfo->hNodeInSector, hSO);
+            fn_vSectInfoSetLightHandle(hSO);
+            hSector = p_stSectInfo->hCurrentSector;
+            fn_vSectInfoInsertInSector(hSO, hSector);
+            fn_vSectInfoPlaceLight(hSO, hSector);
+            R3_CopyWord(&p_stObject->h_SectInfo->stPreviousPosition.xX, &p_stPos->xX);
+            R3_CopyWord(&p_stObject->h_SectInfo->stPreviousPosition.xY, &p_stPos->xY);
+            R3_CopyWord(&p_stObject->h_SectInfo->stPreviousPosition.xZ, &p_stPos->xZ);
+        }
+    }
+    GAM_fn_vPopAllocMode();
+}

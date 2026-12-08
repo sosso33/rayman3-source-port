@@ -6,3 +6,5 @@ GEO_g_stCullingPlaneNormal0	0x18a138	12	MTH3D_tdstVector : normale du plan laté
 GEO_g_stCullingPlaneNormal1	0x18a144	12	MTH3D_tdstVector : normale du plan latéral 1
 GEO_g_ucErmModuleId	0x133c3	1	ubiU8 : canal du gestionnaire d erreurs du module (255 : pas encore initialisé)
 GEO_g_hBoundingVolumeMaterial	0x18a22c	4	GLI_tdstMaterial * : matériau des volumes englobants
+GEO_g_szTooMuchPoints	code:0x29a8e4	95	char[] : "(GEO_xComputeIndexUsedByElements) Too much points in object : %d (C_lMaxVertexPerObject = %d)\n"
+GEO_g_szInfo	code:0x29a943	5	char[] : "Info"

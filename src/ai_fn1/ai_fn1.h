@@ -153,7 +153,7 @@ HIE_tdstSuperObject *MC_fn_hGetCharacterInMainCharacterNode(void *hNode);
 HIE_tdstSuperObject *fn_h_StandardGameGetSuperObject(tdstStandardGame *p_stStdGame);
 ACP_tdxBool GAM_fn_bIsCharacterActive(HIE_tdstSuperObject *hSO);
 ubiU32 fn_ulGetCapabilities(tdstEngineObject *p_stEngineObject);
-DNM_stDynamics *fn_p_stDynamGetDynamics(void *p_stDynam);
+DNM_stDynamics *fn_p_stDynamGetDynamics(tdstDynam *p_stDynam);
 
 /* Le résultat de ces fonctions est rangé tel quel (mot entier) par l'original : rendu ici sur 32 bits */
 ubiU32 SND_fn_bIsTypePlayingSound(ubiS32 lTypeId);

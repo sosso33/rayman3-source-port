@@ -11,7 +11,7 @@ AI_g_ucErmModuleId	0x133c8	1	ubiU8 : identifiant de module de l'IA auprès du ge
 AI_g_xGlobalAccelerationFactor	0x11df4	4	MTH_tdxReal : facteur global d'accélération des animations (au moins 0,1)
 AI_g_xDistanceWaypointMax	0x16fbec	4	MTH_tdxReal : distance maximale aux points de passage (supposé)
 AI_g_xDistanceWaypointMin	0x16fbf0	4	MTH_tdxReal : distance minimale aux points de passage (supposé)
-DPT_g_a_cDataPaths	0x1861d8	9216	char[] : chemins de données (jeu +0, DLL du moteur +1024, niveaux +4096, vignettes +8192 ; taille supposée)
+DPT_g_a_cDataPaths	0x1861d8	14336	char[] : chemins de données, 1 Ko chacun (jeu +0, DLL +1024, sauvegardes +2048, monde +3072, niveaux +4096, sons +5120, vignettes +8192, options +9216, temporaire +10240, vidéos +13312)
 Erm_g_hWndHdl4Request	0x189a70	4	HWND : fenêtre des messages d'erreur (Erm)
 Erm_g_p_fnCallBackForExit	0x189a8c	4	void (*)(void) : appelée avant de quitter sur une erreur (Erm)
 Erm_g_a_stLastError	0x275038	24	Erm_tdstLastError[3] : dernières erreurs (numéro +0, module +2, canal +4)
@@ -46,3 +46,7 @@ LNK_g_uwNetEventIndex	0x171e08	2	ubiU16 : position courante dans LNK_g_a_stNetEv
 LNK_g_bNetEventSent	0x171dfc	4	ubiS32 : un événement réseau a été mis en file (supposé)
 LNK_g_bNetEventAllowed	0x171df8	4	ubiS32 : envoi des événements réseau autorisé (supposé)
 CSH_g_stUpAxis	0xf618	12	MTH3D_tdstVector : axe vertical (0, 0, 1) des caméras shooter (zone du TOC)
+DPT_g_szSaveGameDataPath	0x185dd8	1024	char[] : dossier des sauvegardes lu dans Ubi.ini
+MSL_g_p_stCurrentLocale	0xa3c	4	MSL_tdstLocale* : entrée du TOC (import _current_locale de la MSL), paramètres régionaux courants
+DNM_g_bNoMechanicInit	0x255dc8	1	ubiU8 : si non nul, fn_vDynamInit ne réinitialise pas la mécanique (rôle supposé)
+AI_g_ulCollideRayDone	0x16ba68	4	ubiU32 : 1 quand le résultat du dernier lancer de rayon (fn_vComputeCollideResult) est en cache (supposé)

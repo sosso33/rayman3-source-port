@@ -3,6 +3,7 @@
  * hiérarchie. Globales : src/mor/globals.tsv.
  */
 #include "mor.h"
+#include "../platform/r3_port.h"
 
 /* Données 3D et table d'objets courante de l'acteur porté par le super-objet */
 #define MOR_M_3dData(hSO) (M_hEngineObject(hSO)->h_3dData)
@@ -336,4 +337,66 @@ void PLA_fn_vDesInitAllChildOfCharacter(HIE_tdstSuperObject *hSO, tdstEngineObje
     h3dData->bSkipCurrentFrame = 0;
     if (hSO != NULL)
         fn_vRemoveAllSubAnimations(hSO);
+}
+
+/* ---- vague 4 ---- */
+
+/* 0x1f4870 : arrête toutes les tâches de morphing : objet interpolé retiré de la hiérarchie (l'objet de
+ * départ y revient) et détruit, canal retiré de la liste de morphing de l'acteur, tâche remise à zéro */
+void MOR_fn_vRemoveAllMorphedObjects(void)
+{
+    MOR_stMorphStruct *p_stTask = MOR_g_a_stMorphTasks;
+    ubiS16 i;
+
+    for (i = 0; i < MOR_C_lMaxMorphTasks; i++, p_stTask++) {
+        if (!p_stTask->bUsed)
+            continue;
+        MOR_fn_bRemoveMorphedObjectFromHierarchy(p_stTask->hCharacter, p_stTask->hMorphedObject,
+                                                 p_stTask->hStartObject);
+        fn_vPushAllocModeAccordingToObject(p_stTask->hCharacter);
+        if (M_hEngineObject(p_stTask->hCharacter)->h_StandardGame != NULL)
+            fn_vRemoveChannelFromMorphList(MOR_M_3dData(p_stTask->hCharacter)->hMorphChannelList,
+                                           (ubiU16)p_stTask->xChannel);
+        GAM_fn_vPopAllocMode();
+        MOR_fn_vDeletePhysicalObject(p_stTask->hMorphedObject);
+        if (p_stTask->bUsed) {
+            memset(p_stTask, 0, sizeof(MOR_stMorphStruct));
+            p_stTask->bUsed = 0;
+        }
+    }
+}
+
+#include "../geo/geo.h"
+
+#define MOR_C_ucMemoryChannel 1
+#define MOR_C_xLastElementTypeToFree 13 /* types d'élément 1 à 9, 12 et 13 : données allouées à libérer */
+
+/* L'élément de ce type a-t-il des données allouées (types 0, 10 et 11 : non) ? */
+static ACP_tdxBool MOR_fn_bElementHasData(ubiS16 xType)
+{
+    return (ubiU32)xType <= MOR_C_xLastElementTypeToFree && xType != 0 && xType != 10 && xType != 11;
+}
+
+/* 0x15f290 : détruit un objet géométrique créé pour le morphing (tampons de sommets, éléments, points,
+ * normales, types, arêtes) ; *p_hGeometricObject := NULL */
+void MOR_fn_vDeleteGeometricObject(void **p_hGeometricObject)
+{
+    GEO_tdstGeometricObject *hGeo = (GEO_tdstGeometricObject *)*p_hGeometricObject;
+    ubiS32 i;
+
+    hGeo->ulUnknown3c = 0;
+    hGeo->xUnknown40 = 0;
+    GLI_DRV_vFreeVertexBuffersForElementsInObject(hGeo, 0);
+    for (i = 0; i < hGeo->xNbElements; i++) {
+        if (MOR_fn_bElementHasData(hGeo->d_xListOfElementsTypes[i]))
+            HMU_fn_vFree(&hGeo->d_stListOfElements[i], MOR_C_ucMemoryChannel);
+    }
+    HMU_fn_vFree((void **)&hGeo->d_stListOfPoints, MOR_C_ucMemoryChannel);
+    HMU_fn_vFree((void **)&hGeo->d_stListOfPointsNormals, MOR_C_ucMemoryChannel);
+    HMU_fn_vFree((void **)&hGeo->d_xListOfElementsTypes, MOR_C_ucMemoryChannel);
+    HMU_fn_vFree((void **)&hGeo->d_stListOfElements, MOR_C_ucMemoryChannel);
+    if (hGeo->xNbEdges != 0)
+        HMU_fn_vFree((void **)&hGeo->d_stListOfEdges, MOR_C_ucMemoryChannel);
+    HMU_fn_vFree((void **)&hGeo, MOR_C_ucMemoryChannel);
+    *p_hGeometricObject = NULL;
 }

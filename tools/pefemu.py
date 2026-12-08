@@ -93,6 +93,10 @@ class PefEmu:
         h = self.handlers.get(addr)
         if h:
             h(self)
+            # le crochet passe AVANT l'instruction : sans ce saut, le « li r3,0 » du code d'import écraserait le
+            # résultat rendu par le gestionnaire (strlen, memset, rand… rendaient 0)
+            if mu.reg_read(UC_PPC_REG_PC) == addr:
+                mu.reg_write(UC_PPC_REG_PC, addr + 4)
 
     def on_import(self, name, fn):
         self.handlers[self.import_code[name]] = fn
@@ -120,7 +124,7 @@ class PefEmu:
     def write(self, addr, b):
         self.mu.mem_write(addr, bytes(b))
 
-    def call(self, addr, toc=None, limit=50_000_000):
+    def call(self, addr, toc=None, limit=50_000_000, timeout_us=0):
         """Appelle le code à l'adresse absolue addr ; registres d'arguments déjà posés par l'appelant."""
         mu = self.mu
         mu.reg_write(UC_PPC_REG_1, STACK + 0xF0000)
@@ -128,7 +132,9 @@ class PefEmu:
         mu.reg_write(UC_PPC_REG_LR, STOP)
         self.fault_addr = None
         try:
-            mu.emu_start(addr, STOP, count=limit)
+            # count : Unicorn compte les instructions par un crochet appelé à chaque instruction (environ 60 fois
+            # plus lent sur une boucle serrée) ; timeout_us (microsecondes) : arrêt par minuterie, sans ce coût
+            mu.emu_start(addr, STOP, timeout=timeout_us, count=0 if timeout_us else limit)
         except UcError as e:
             addr = self.fault_addr
             raise RuntimeError(f"{e} à pc={mu.reg_read(UC_PPC_REG_PC):#x}"
@@ -151,12 +157,39 @@ class PefEmu:
         return addr - CODE if CODE <= addr < CODE + len(self.pef.code) else None
 
 
+CHUNK = 0x10000
+
+
+def copy_mem(e, d, s, n):
+    """memmove par blocs de 64 Ko : une taille aléatoire (jusqu'à 4 Go) n'alloue pas tout d'un coup ; comme la vraie
+    fonction, la copie avance jusqu'à la première adresse non projetée, où elle fait une faute."""
+    if n <= CHUNK:
+        if n:
+            e.write(d, e.read(s, n))
+        return
+    if s < d < s + n:                       # recouvrement, destination après la source : de la fin vers le début
+        k = n
+        while k > 0:
+            c = min(CHUNK, k)
+            k -= c
+            e.write(d + k, e.read(s + k, c))
+    else:
+        for k in range(0, n, CHUNK):
+            c = min(CHUNK, n - k)
+            e.write(d + k, e.read(s + k, c))
+
+
+def fill_mem(e, d, byte, n):
+    """memset par blocs (voir copy_mem)."""
+    block = bytes([byte & 0xFF]) * min(n, CHUNK)
+    for k in range(0, n, CHUNK):
+        e.write(d + k, block[:min(CHUNK, n - k)])
+
+
 def memmove_handler(dst_reg, src_reg, n_reg):
     """Gestionnaire memmove générique (BlockMoveData : src, dst, n ; R3_MemMove : dst, src, n)."""
     def h(e):
-        d, s, n = e.reg(dst_reg), e.reg(src_reg), e.reg(n_reg)
-        if n:
-            e.write(d, e.read(s, n))
+        copy_mem(e, e.reg(dst_reg), e.reg(src_reg), e.reg(n_reg))
     return h
 
 

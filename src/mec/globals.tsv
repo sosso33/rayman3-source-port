@@ -1,1 +1,1 @@
-MEC_g_stCollideState	0x1eeee8	420	MEC_tdstCollideState : état de la collision de l acteur courant (supposé ; taille estimée >= 0x1a4, obstacle retenu en +0x13c)
+MEC_g_stCollideState	0x1eeee8	628	MEC_tdstCollideState : état de la collision de l acteur courant (supposé ; taille 0x274 d après le memset de DNM_fn_vDynamicsInitDefault, obstacle retenu en +0x13c)

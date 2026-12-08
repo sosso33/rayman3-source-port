@@ -8,6 +8,9 @@
  * est obtenu en inversant le bit de signe (l'original passe par la mémoire).
  */
 #include "mec.h"
+#include "../platform/r3_port.h"
+#include "../gam/gam_engine_struct.h"
+#include "../gam/gam_object.h"
 #include "../dnm/dnm.h"
 
 #define MEC_C_xZero 0.0f
@@ -1275,4 +1278,301 @@ ACP_tdxBool MEC_fn_vBasePlatformManagement(DNM_stDynamics *p_stDyn, HIE_tdstSupe
         fn_vReputCharacterSuperObjectAtTheWorld(hSO);
     }
     return 1;
+}
+
+/* ---- vague 4 ---- */
+
+#define MEC_C_xMinScale 0.0f                     /* borne inférieure du coefficient */
+#define MEC_C_xRefFrameLength 0.01666666753590107f /* durée de trame de référence : 1/60 s */
+#define MEC_C_xFrameRate 60.0f
+#define MEC_C_xFrameEpsilon 0.0010000000474974513f
+
+/* 0x1596f0 : coefficient (supposé : d'inertie) ramené dans [borne, 1] par 1 - (1 - x)⁴ s'il est inférieur à 1 ;
+ * avec bFrameRate, et si la durée de trame diffère de 1/60 s, élevé à la puissance 60 × durée */
+MTH_tdxReal MEC_fn_xConvertScale(MTH_tdxReal xValue, ubiU8 bFrameRate)
+{
+    MTH_tdxReal xFrame, xComp;
+
+    if (xValue < MEC_C_xOne) {
+        if (xValue > MEC_C_xMinScale) {
+            xComp = MEC_C_xOne - xValue;
+            xComp = xComp * xComp;
+            xComp = xComp * xComp;
+            xValue = MEC_C_xOne - xComp;
+        } else {
+            xValue = MEC_C_xMinScale;
+        }
+    }
+    if (bFrameRate) {
+        xFrame = GAM_g_stEngineStructure.xFrameLength;
+        if (__builtin_fabsf(xFrame - MEC_C_xRefFrameLength) > MEC_C_xFrameEpsilon)
+            xValue = (MTH_tdxReal)pow((double)xValue, (double)(MEC_C_xFrameRate * xFrame));
+    }
+    return xValue;
+}
+
+/* 0x159de0 : début de trame : la matrice courante devient la précédente (acteur incliné : les deux sont
+ * d'abord sauvegardées dans les matrices du bloc complexe) */
+void MEC_fn_vInitMatrix(DNM_stDynamics *p_stDyn)
+{
+    if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagTilted) {
+        R3_MemMove(&p_stDyn->m_stComplexMatrix2, &p_stDyn->m_stPreviousMatrix, sizeof(MAT_tdstTransformation));
+        R3_MemMove(&p_stDyn->m_stComplexMatrix1, &p_stDyn->m_stCurrentMatrix, sizeof(MAT_tdstTransformation));
+    }
+    R3_MemMove(&p_stDyn->m_stPreviousMatrix, &p_stDyn->m_stCurrentMatrix, sizeof(MAT_tdstTransformation));
+}
+
+#define DNM_C_ulEndFlagActorMatrixImposed 0x01000000u /* matrice de l'acteur imposée (supposé) */
+
+/* 0x14be10 : la matrice globale du super-objet devient la matrice courante et précédente de sa dynamique
+ * (et celles du bloc complexe si l'acteur est incliné) ; vitesse précédente nulle */
+void MEC_fn_vImposeActorMatrix(HIE_tdstSuperObject *hSO)
+{
+    DNM_stDynamics *p_stDyn = fn_p_stDynamGetDynamicsSO(hSO);
+    MAT_tdstTransformation *p_stMatrix;
+
+    if (p_stDyn == NULL)
+        return;
+    p_stMatrix = (MAT_tdstTransformation *)hSO->hGlobalMatrix;
+    R3_MemMove(&p_stDyn->m_stCurrentMatrix, p_stMatrix, sizeof(MAT_tdstTransformation));
+    R3_MemMove(&p_stDyn->m_stPreviousMatrix, p_stMatrix, sizeof(MAT_tdstTransformation));
+    p_stDyn->m_stPreviousSpeed = (MTH3D_tdstVector){ 0.0f, 0.0f, 0.0f };
+    p_stDyn->ulEndFlags |= DNM_C_ulEndFlagActorMatrixImposed;
+    if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagTilted) {
+        R3_MemMove(&p_stDyn->m_stComplexMatrix1, p_stMatrix, sizeof(MAT_tdstTransformation));
+        R3_MemMove(&p_stDyn->m_stComplexMatrix2, p_stMatrix, sizeof(MAT_tdstTransformation));
+    }
+}
+
+#define MEC_C_xCallUnit 0.699999988079071f   /* longueur de référence d'un appel (supposé) */
+#define MEC_C_xCallMinMove 0.5f              /* déplacement à partir duquel un second appel est fait (supposé) */
+#define MEC_C_lCallMaxFrames 4               /* au-delà de 4 trames de durée : second appel possible */
+#define MEC_C_ulCustomBitSubdivide 0x80000000u /* bit personnalisé : découpage selon la longueur (supposé) */
+
+/* 0x14b7b0 : vitesse angulaire absolue du compte rendu (personnage incliné qui a un compte rendu) : angle
+ * signé (autour de Z) entre le vecteur J de la matrice précédente et l'axe mémorisé ; l'axe devient Z */
+void MEC_fn_vUpdateSpeed(HIE_tdstSuperObject *hSO)
+{
+    tdstDynam *p_stDynam = M_hEngineObject(hSO)->h_Dynam;
+    DNM_stDynamics *p_stDyn;
+    DNM_tdstMove *p_stSpeed;
+    MTH3D_tdstVector stJ, stAxis;
+    MTH_tdxReal xCos, xSin, xClamped, xAngle;
+
+    if (p_stDynam == NULL)
+        return;
+    p_stDyn = fn_p_stDynamGetDynamics(p_stDynam);
+    if (!(p_stDyn->ulEndFlags & DNM_C_ulEndFlagTilted) || !(p_stDyn->ulEndFlags & DNM_C_ulEndFlagReportCharacter))
+        return;
+    MAT_fn_vGetRotationVectorBaseJ(&p_stDyn->m_stPreviousMatrix, &stJ);
+    p_stSpeed = &p_stDyn->m_pstReport->m_stAbsoluteCurrSpeed;
+    R3_CopyWord(&stAxis.xX, &p_stSpeed->m_stAxis.xX);
+    R3_CopyWord(&stAxis.xY, &p_stSpeed->m_stAxis.xY);
+    R3_CopyWord(&stAxis.xZ, &p_stSpeed->m_stAxis.xZ);
+    xCos = R3_FMA(stAxis.xZ, stJ.xZ, R3_FMA(stAxis.xX, stJ.xX, stAxis.xY * stJ.xY));
+    xSin = R3_FMS(stAxis.xX, stJ.xY, stAxis.xY * stJ.xX);
+    /* cosinus borné à [-1, 1] */
+    xClamped = (xCos > MEC_C_xMinusOne) ? xCos : MEC_C_xMinusOne;
+    if (!(xClamped < MEC_C_xOne))
+        xCos = MEC_C_xOne;
+    else if (!(xCos > MEC_C_xMinusOne))
+        xCos = MEC_C_xMinusOne;
+    if (xSin > MEC_C_xZero)
+        xAngle = (MTH_tdxReal)acos((double)xCos);
+    else
+        xAngle = -(MTH_tdxReal)acos((double)xCos);
+    p_stSpeed->m_xAngle = xAngle;
+    p_stSpeed->m_stAxis = (MTH3D_tdstVector){ MEC_C_xZero, MEC_C_xZero, MEC_C_xOne };
+}
+
+/* Longueur du déplacement de la trame (translation courante - précédente) */
+static MTH_tdxReal MEC_fn_xFrameMoveLength(MTH_tdxReal xDX, MTH_tdxReal xDY, MTH_tdxReal xDZ)
+{
+    return (MTH_tdxReal)sqrt((double)(xDZ * xDZ + (xDX * xDX + xDY * xDY)));
+}
+
+/* 0x14d8a0 : nombre d'appels de la mécanique pour la trame (supposé). Bit personnalisé posé : 1 + xRate ×
+ * longueur du déplacement / 0,7 (tronqué) ; sinon 1, ou 2 si la durée dépasse 4 trames et que le déplacement
+ * dépasse 0,5. */
+ubiS32 MEC_fn_lComputeCall(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT, MTH_tdxReal xRate)
+{
+    MTH4D_tdstVector *p_stCur = &p_stDyn->m_stCurrentMatrix.stTransformMatrix.stCol_3;
+    MTH4D_tdstVector *p_stPrev = &p_stDyn->m_stPreviousMatrix.stTransformMatrix.stCol_3;
+    MTH_tdxReal xDX = p_stCur->xX - p_stPrev->xX;
+    MTH_tdxReal xDY = p_stCur->xY - p_stPrev->xY;
+    MTH_tdxReal xDZ = p_stCur->xZ - p_stPrev->xZ;
+    ubiS32 lNbCall;
+
+    if ((fn_ulStandardGameGetCustomBitsSO(hSO) & MEC_C_ulCustomBitSubdivide) == MEC_C_ulCustomBitSubdivide) {
+        MTH_tdxReal xRatio = MEC_fn_xFrameMoveLength(xDX, xDY, xDZ) / MEC_C_xCallUnit;
+
+        return R3_FloatToS32(R3_FMA(xRate, xRatio, MEC_C_xOne));
+    }
+    lNbCall = 1;
+    if (R3_FloatToS32((MTH_tdxReal)ceil((double)(xDT / GAM_g_stEngineStructure.xFrameLength))) > MEC_C_lCallMaxFrames
+        && MEC_fn_xFrameMoveLength(xDX, xDY, xDZ) > MEC_C_xCallMinMove)
+        lNbCall = 2;
+    return lNbCall;
+}
+
+/* Translation imposée à une transformation (une identité devient une translation), W = 1 */
+static void MEC_fn_vSetMatrixTranslation(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stTranslation)
+{
+    if (p_stT->eType == MAT_C_ucIdentityMatrix)
+        p_stT->eType = MAT_C_ucTranslation;
+    R3_CopyWord(&p_stT->stTransformMatrix.stCol_3.xX, &p_stTranslation->xX);
+    R3_CopyWord(&p_stT->stTransformMatrix.stCol_3.xY, &p_stTranslation->xY);
+    R3_CopyWord(&p_stT->stTransformMatrix.stCol_3.xZ, &p_stTranslation->xZ);
+    p_stT->stTransformMatrix.stCol_3.xW = MEC_C_xOne;
+}
+
+/* 0x14bf20 : place l'acteur en *p_stTranslation. Mécanique verrouillée : matrice globale seule ; sinon
+ * matrices courante et précédente (et celles du bloc complexe), la courante recopiée dans la globale. Puis
+ * matrice relative recalculée, vitesses et translations additionnelles remises à zéro. */
+void MEC_vInitTranslation(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stTranslation)
+{
+    MAT_tdstTransformation *p_stGlobal;
+
+    if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagMechanicsLocked) {
+        MEC_fn_vSetMatrixTranslation((MAT_tdstTransformation *)hSO->hGlobalMatrix, p_stTranslation);
+    } else {
+        p_stGlobal = (MAT_tdstTransformation *)hSO->hGlobalMatrix;
+        MEC_fn_vSetMatrixTranslation(&p_stDyn->m_stCurrentMatrix, p_stTranslation);
+        MEC_fn_vSetMatrixTranslation(&p_stDyn->m_stPreviousMatrix, p_stTranslation);
+        R3_MemMove(p_stGlobal, &p_stDyn->m_stCurrentMatrix, sizeof(MAT_tdstTransformation));
+        if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagTilted) {
+            MEC_fn_vSetMatrixTranslation(&p_stDyn->m_stComplexMatrix1, p_stTranslation);
+            MEC_fn_vSetMatrixTranslation(&p_stDyn->m_stComplexMatrix2, p_stTranslation);
+        }
+    }
+    HIE_fn_vComputeNewRelativeMatrix(hSO);
+    p_stDyn->m_stPreviousSpeed = (MTH3D_tdstVector){ MEC_C_xZero, MEC_C_xZero, MEC_C_xZero };
+    p_stDyn->m_stAddTranslation = (MTH3D_tdstVector){ MEC_C_xZero, MEC_C_xZero, MEC_C_xZero };
+    if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagOnGround)
+        p_stDyn->m_stInertiaTranslation = (MTH3D_tdstVector){ MEC_C_xZero, MEC_C_xZero, MEC_C_xZero };
+}
+
+#define DNM_C_ulFlagTurnPositive 0x00000008u /* rotation directe autour de Z (sinon autour de -Z) (supposé) */
+
+/* Translation remise (une identité devient une translation), W = 1 */
+static void MEC_fn_vRestoreTranslation(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stSaved)
+{
+    if (p_stT->eType == MAT_C_ucIdentityMatrix)
+        p_stT->eType = MAT_C_ucTranslation;
+    R3_CopyWord(&p_stT->stTransformMatrix.stCol_3.xX, &p_stSaved->xX);
+    R3_CopyWord(&p_stT->stTransformMatrix.stCol_3.xY, &p_stSaved->xY);
+    R3_CopyWord(&p_stT->stTransformMatrix.stCol_3.xZ, &p_stSaved->xZ);
+    p_stT->stTransformMatrix.stCol_3.xW = MEC_C_xOne;
+}
+
+/* 0x14bc20 : fait tourner la matrice courante de l'acteur de xAngle autour de l'axe vertical, sur place
+ * (translation gardée). Rien si la mécanique est verrouillée ou l'angle nul. */
+void MEC_vTurnAroundZAxis(DNM_stDynamics *p_stDyn, MTH_tdxReal xAngle)
+{
+    MAT_tdstTransformation *p_stCurrent = &p_stDyn->m_stCurrentMatrix;
+    MAT_tdstTransformation stRotation;
+    MTH3D_tdstVector stTranslation, stI, stJ, stK, stAxis;
+    MTH_tdxReal xCos, xSin;
+
+    if ((p_stDyn->ulEndFlags & DNM_C_ulEndFlagMechanicsLocked) || xAngle == MEC_C_xZero)
+        return;
+    if (p_stDyn->ulFlags & DNM_C_ulFlagTurnPositive) {
+        xCos = (MTH_tdxReal)cos((double)xAngle);
+        xSin = (MTH_tdxReal)sin((double)xAngle);
+        R3_CopyWord(&stTranslation.xX, &p_stCurrent->stTransformMatrix.stCol_3.xX);
+        R3_CopyWord(&stTranslation.xY, &p_stCurrent->stTransformMatrix.stCol_3.xY);
+        R3_CopyWord(&stTranslation.xZ, &p_stCurrent->stTransformMatrix.stCol_3.xZ);
+        MAT_fn_vSetIdentity(&stRotation);
+        stI = (MTH3D_tdstVector){ xCos, xSin, MEC_C_xZero };
+        stJ = (MTH3D_tdstVector){ -xSin, xCos, MEC_C_xZero };
+        stK = (MTH3D_tdstVector){ MEC_C_xZero, MEC_C_xZero, MEC_C_xOne };
+        MAT_fn_vSetRotationVectors(&stRotation, &stI, &stJ, &stK);
+        MAT_fn_vCompose(p_stCurrent, &stRotation, p_stCurrent);
+    } else {
+        R3_CopyWord(&stTranslation.xX, &p_stCurrent->stTransformMatrix.stCol_3.xX);
+        R3_CopyWord(&stTranslation.xY, &p_stCurrent->stTransformMatrix.stCol_3.xY);
+        R3_CopyWord(&stTranslation.xZ, &p_stCurrent->stTransformMatrix.stCol_3.xZ);
+        stAxis = (MTH3D_tdstVector){ MEC_C_xZero, MEC_C_xZero, MEC_C_xMinusOne };
+        MAT_fn_vRotateAroundAxis(p_stCurrent, &stAxis, xAngle);
+    }
+    MEC_fn_vRestoreTranslation(p_stCurrent, &stTranslation);
+}
+
+/* Bits de MEC_g_stCollideState.ulFlags et de m_ulCurrSurfaceState du compte rendu (noms supposés) */
+#define MEC_C_ulCollideStateGround 0x00000001u
+#define MEC_C_ulCollideStateWall 0x00000004u
+#define MEC_C_ulCollideStateCeil 0x00000010u
+#define MEC_C_ulCollideStateWater 0x00000040u
+
+/* Obstacle du compte rendu := début de l'obstacle de collision (40 octets) */
+static void MEC_fn_vReportObstacle(DNM_tdstObstacle *p_stDst, DNM_stMecObstacle *p_stSrc)
+{
+    R3_MemMove(p_stDst, p_stSrc, sizeof(DNM_tdstObstacle));
+}
+
+/* 0x154f10 : recopie les obstacles trouvés par la collision dans le compte rendu de l'acteur (s'il en a un),
+ * avec les bits d'état de surface correspondants */
+void MEC_fn_vFillCollisionReport(DNM_stDynamics *p_stDyn)
+{
+    MEC_tdstCollideState *p_stState = &MEC_g_stCollideState;
+    DNM_tdstReport *p_stReport;
+
+    if (!(p_stDyn->ulEndFlags & DNM_C_ulEndFlagReportCharacter) || p_stState->ulFlags == 0)
+        return;
+    p_stReport = p_stDyn->m_pstReport;
+    MEC_fn_vReportObstacle(&p_stReport->m_stObstacle, &p_stState->stLastObstacle);
+    if (p_stState->ulFlags & MEC_C_ulCollideStateObstacle) {
+        p_stReport->m_ulCurrSurfaceState |= MEC_C_ulCollideStateObstacle;
+        MEC_fn_vReportObstacle(&p_stReport->m_stCharacter, &p_stState->stObstacle);
+    }
+    if (p_stState->ulFlags & MEC_C_ulCollideStateWater) {
+        p_stReport->m_ulCurrSurfaceState |= MEC_C_ulCollideStateWater;
+        MEC_fn_vReportObstacle(&p_stReport->m_stWater, &p_stState->stWater);
+    }
+    if (p_stState->ulFlags & MEC_C_ulCollideStateGround) {
+        p_stReport->m_ulCurrSurfaceState |= MEC_C_ulCollideStateGround;
+        MEC_fn_vReportObstacle(&p_stReport->m_stGround, &p_stState->stGround);
+    }
+    if (p_stState->ulFlags & MEC_C_ulCollideStateWall) {
+        p_stReport->m_ulCurrSurfaceState |= MEC_C_ulCollideStateWall;
+        MEC_fn_vReportObstacle(&p_stReport->m_stWall, &p_stState->stWall);
+    }
+    if (p_stState->ulFlags & MEC_C_ulCollideStateCeil) {
+        p_stReport->m_ulCurrSurfaceState |= MEC_C_ulCollideStateCeil;
+        MEC_fn_vReportObstacle(&p_stReport->m_stCeil, &p_stState->stCeil);
+    }
+}
+
+#define MEC_C_xMoveEpsilon 0.0010000000474974513f
+
+/* 0x1598a0 : le déplacement de la trame (translation courante - précédente) est ramené, dans sa direction,
+ * à la projection de la vitesse précédente × xDT (direction nulle si le déplacement est quasi nul) */
+void MEC_fn_vAdjustSpeed(DNM_stDynamics *p_stDyn, MTH_tdxReal xDT)
+{
+    MTH4D_tdstVector *p_stCur = &p_stDyn->m_stCurrentMatrix.stTransformMatrix.stCol_3;
+    MTH4D_tdstVector *p_stPrev = &p_stDyn->m_stPreviousMatrix.stTransformMatrix.stCol_3;
+    MTH3D_tdstVector *p_stSpeed = &p_stDyn->m_stPreviousSpeed;
+    MTH_tdxReal xDX = p_stCur->xX - p_stPrev->xX;
+    MTH_tdxReal xDY = p_stCur->xY - p_stPrev->xY;
+    MTH_tdxReal xDZ = p_stCur->xZ - p_stPrev->xZ;
+    MTH_tdxReal xInv, xK;
+    MTH3D_tdstVector stNew;
+
+    if (__builtin_fabsf(xDX) < MEC_C_xMoveEpsilon && __builtin_fabsf(xDY) < MEC_C_xMoveEpsilon
+        && __builtin_fabsf(xDZ) < MEC_C_xMoveEpsilon) {
+        xDX = xDY = xDZ = MEC_C_xZero;
+    } else {
+        xInv = MEC_C_xOne / (MTH_tdxReal)sqrt((double)(xDZ * xDZ + (xDX * xDX + xDY * xDY)));
+        xDX = xDX * xInv;
+        xDY = xDY * xInv;
+        xDZ = xDZ * xInv;
+    }
+    xK = R3_FMA(xDZ, p_stSpeed->xZ, R3_FMA(xDX, p_stSpeed->xX, xDY * p_stSpeed->xY)) * xDT;
+    xDX = xDX * xK;
+    xDY = xDY * xK;
+    xDZ = xDZ * xK;
+    stNew.xX = p_stPrev->xX + xDX;
+    stNew.xY = p_stPrev->xY + xDY;
+    stNew.xZ = p_stPrev->xZ + xDZ;
+    MEC_fn_vRestoreTranslation(&p_stDyn->m_stCurrentMatrix, &stNew);
 }

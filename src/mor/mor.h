@@ -76,6 +76,9 @@ _Static_assert(sizeof(MOR_stMorphStruct) == 168, "MOR_stMorphStruct");
 #define MOR_C_ulTypeEmpty 1       /* supposé : super-objet vide */
 
 extern MOR_stMorphStruct MOR_g_a_stMorphTasks[MOR_C_lMaxMorphTasks];
+void MOR_fn_vRemoveAllMorphedObjects(void);
+struct GEO_tdstGeometricObject;
+void GLI_DRV_vFreeVertexBuffersForElementsInObject(struct GEO_tdstGeometricObject *hGeo, ubiS32 lMode);
 
 void MOR_fn_vDeletePhysicalObject(MOR_tdstPhysicalObject_ *hPO);
 ACP_tdxBool MOR_fn_bRemoveMorphedObjectFromHierarchy(HIE_tdstSuperObject *hSO, MOR_tdstPhysicalObject_ *hOld,
@@ -91,10 +94,10 @@ ubiS32 MOR_fn_xPrepareMorph(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject
                             ubiU8 ucNbSteps, ubiS32 lUnknown, MTH_tdxReal *d_xStart, MTH_tdxReal *d_xEnd,
                             ubiU8 ucMorphType, ubiS16 xChannel);
 
+void MOR_fn_vDeleteGeometricObject(void **p_hGeometricObject);
 /* Fonctions d'autres modules pas encore recompilées */
 void MOR_fn_vMorphTo(MOR_stMorphStruct *p_stTask);
 void MOR_fn_vMorphTo2(MOR_stMorphStruct *p_stTask);
-void MOR_fn_vDeleteGeometricObject(void **p_hGeometricObject);
 ubiS32 fn_hMorphListIndex(void *hMorphChannelList, ubiU16 uwChannel);
 void fn_vRemoveChannelFromMorphList(void *hMorphChannelList, ubiU16 uwChannel);
 void fn_vPushAllocModeAccordingToObject(void *p_vObject);

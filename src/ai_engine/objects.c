@@ -3,6 +3,7 @@
  * types personnels), tables d'objets, états, canaux, mémoire des niveaux.
  */
 #include "ai_engine.h"
+#include "../platform/r3_port.h"
 
 #define C_lNbEngineObjectBlocks 11            /* blocs de tdstEngineObject (h_3dData … h_MSSound) */
 
@@ -631,4 +632,94 @@ void fn_vFreeMorphList(tdstMorphList **p_hList)
     }
     HMU_fn_vFree((void **)p_hList, 1);
     *p_hList = NULL;
+}
+
+/* 0x1b7d00 — nouvel état vide (vitesse d'animation 1), NULL si l'allocation échoue */
+tdstState *fn_h_TmpStateAlloc(void)
+{
+    tdstState *hState;
+
+    hState = (tdstState *)HMU_fn_p_vMalloc(sizeof(tdstState), 1);
+    if (hState == NULL)
+        return NULL;
+    memset(hState, 0, sizeof(tdstState));
+    hState->hFirstTransition = NULL;
+    hState->hLastTransition = NULL;
+    hState->lNbTransitions = 0;
+    hState->hFirstProhibited = NULL;
+    hState->hLastProhibited = NULL;
+    hState->lNbProhibited = 0;
+    hState->ucTransitionStatusFlag = 0;
+    hState->scSpeedAnim = 1;
+    return hState;
+}
+
+/* 0x1b5a00 — rang du type de famille de nom szName (le dernier s'il y en a plusieurs), -1 s'il est inconnu */
+ubiS32 fn_otFindFamilyTypeOfFamilyTypeName(char *szName)
+{
+    tdstObjectTypeElement *hElement;
+    ubiS32 lIndex = 0;
+    ubiS32 lFound = -1;
+
+    for (hElement = GAM_g_stObjectTypes.stFamilyType.hFirstElement; hElement != NULL;
+         hElement = hElement->hNextBrother, lIndex++)
+        if (stricmp(szName, hElement->szName) == 0)
+            lFound = lIndex;
+    return lFound;
+}
+
+/* 0x1b54d0 — remet la table d'objets à son état initial (copie à la façon de CodeWarrior) */
+void fn_vReInitObjectTable(tdstObjectsTablesList *hObjectsTable)
+{
+    ubiS32 lSize = (ubiS32)hObjectsTable->wNumberOfElement * (ubiS32)sizeof(tdstObjectsTableElement);
+    void *p_vDst = hObjectsTable->d_stObjectsTable;
+    void *p_vSrc = hObjectsTable->d_stInitObjectsTable;
+
+    switch (lSize) {
+    case 1: *(ubiU8 *)p_vDst = *(ubiU8 *)p_vSrc; break;
+    case 2: *(ubiU16 *)p_vDst = *(ubiU16 *)p_vSrc; break;
+    case 4: *(ubiU32 *)p_vDst = *(ubiU32 *)p_vSrc; break;
+    case 8:
+        ((ubiU32 *)p_vDst)[0] = ((ubiU32 *)p_vSrc)[0];
+        ((ubiU32 *)p_vDst)[1] = ((ubiU32 *)p_vSrc)[1];
+        break;
+    default: R3_MemMove(p_vDst, p_vSrc, (R3_size_t)lSize); break;
+    }
+}
+
+/* Ancre d'une liste de familles (premier, dernier, nombre) */
+typedef struct tdstFamilyAnchor {
+    tdstFamilyList *hFirst;                   /* +0x00 */
+    tdstFamilyList *hLast;                    /* +0x04 */
+    ubiS32 lNumber;                           /* +0x08 */
+} tdstFamilyAnchor;
+
+/* 0x1abb60 — retire de la liste des familles celles de priorité ucPriority */
+void fn_vDesinitFamilyStructureForPriority(ubiU8 ucPriority)
+{
+    tdstFamilyList *hFamily = GAM_g_stEngineStructure.hFirstFamily;
+    tdstFamilyList *hNext = (hFamily != NULL) ? hFamily->hNextBrother : NULL;
+    tdstFamilyAnchor *p_stAnchor;
+
+    while (hFamily != NULL) {
+        if (hFamily->ucPriority == ucPriority) {
+            if (hFamily->hNextBrother != NULL)
+                hFamily->hNextBrother->hPrevBrother = hFamily->hPrevBrother;
+            if (hFamily->hPrevBrother != NULL)
+                ((tdstFamilyList *)hFamily->hPrevBrother)->hNextBrother = hFamily->hNextBrother;
+            p_stAnchor = (tdstFamilyAnchor *)hFamily->hFather;
+            if (p_stAnchor != NULL) {
+                p_stAnchor->lNumber--;
+                if (((tdstFamilyAnchor *)hFamily->hFather)->hFirst == hFamily)
+                    ((tdstFamilyAnchor *)hFamily->hFather)->hFirst = hFamily->hNextBrother;
+                if (((tdstFamilyAnchor *)hFamily->hFather)->hLast == hFamily)
+                    ((tdstFamilyAnchor *)hFamily->hFather)->hLast = hFamily->hPrevBrother;
+            }
+            hFamily->hNextBrother = NULL;
+            hFamily->hPrevBrother = NULL;
+            hFamily->hFather = NULL;
+        }
+        hFamily = hNext;
+        hNext = (hFamily != NULL) ? hFamily->hNextBrother : NULL;
+    }
 }

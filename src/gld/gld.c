@@ -4,6 +4,7 @@
  */
 #include "gld.h"
 #include "../tmr/tmr.h"
+#include "../platform/r3_port.h"
 
 #define GLD_C_wNoTimer ((ubiU16)0xBEEF)   /* minuteur de synchronisation pas encore créé */
 #define GLD_C_wTimerType 1
@@ -239,4 +240,95 @@ void GLD_vBitmapConvert16bPixelFormat(GLD_stPixelFormat *p_stDst, GLD_stPixelFor
 
         *p_uwPixels = (ubiU16)(ulB | ulR | ulG);
     }
+}
+
+/* ==== Vague 4 (lot affichage) ============================================================================ */
+
+extern GLD_stPixelFormat GLD_g_a_stDefinedPixelFormats[];
+
+/* Fenêtre hVp : périphérique hVp / 16, rang hVp % 16 (division signée, comme l'original) */
+static GLD_tdstViewportAttributes *GLD_fn_p_stGetViewport(ubiS16 hVp)
+{
+    return GLD_g_a_p_stDevices[(ubiS16)(hVp / GLD_C_lMaxViewportsPerDevice)]
+        ->a_p_stViewports[(ubiS16)(hVp % GLD_C_lMaxViewportsPerDevice)];
+}
+
+/* 0x12d020 : nouvelle position (et taille) de la fenêtre hVp : attributs recopiés, tailles en pixels recalculées,
+ * puis rendus à l'appelant */
+ACP_tdxBool GLD_bSetViewportPosition(ubiS16 hDev, ubiS16 hVp, GLD_tdstViewportAttributes *p_stVpt)
+{
+    GLD_tdstDevice *p_stDevice;
+    GLD_tdstViewportAttributes *p_stViewport;
+
+    (void)hDev;
+    GLD_g_bDeviceBusy = 1;
+    GLD_fn_vWaitWhile(GLD_g_bWaitBeforeDraw);
+    p_stDevice = GLD_g_a_p_stDevices[(ubiS16)(hVp / GLD_C_lMaxViewportsPerDevice)];
+    p_stViewport = p_stDevice->a_p_stViewports[(ubiS16)(hVp % GLD_C_lMaxViewportsPerDevice)];
+    memset(p_stViewport, 0, GLD_C_ulViewportAllocSize);
+    R3_MemMove(p_stViewport, p_stVpt, sizeof(GLD_tdstViewportAttributes));
+    fn_vUpdateViewportSizesInPixels(p_stDevice, p_stViewport);
+    p_stViewport->p_cVirtualScreen = NULL;
+    p_stViewport->lPitch = -1;
+    R3_MemMove(p_stVpt, p_stViewport, sizeof(GLD_tdstViewportAttributes));
+    GLD_g_bDeviceBusy = 0;
+    return 1;
+}
+
+/* 0x12d370 : début d'écriture dans la fenêtre hVp : attributs rendus, découpe et matrice de vue du pilote */
+ACP_tdxBool GLD_bRequestWriteToViewport(ubiS16 hDev, ubiS16 hVp, GLD_tdstViewportAttributes *p_stVpt,
+                                        ubiS32 *p_bCanWrite)
+{
+    GLD_tdstDevice *p_stDevice;
+
+    (void)hDev;
+    GLD_g_bDeviceBusy = 1;
+    GLD_fn_vWaitWhile(GLD_g_bWaitBeforeDraw);
+    p_stDevice = GLD_g_a_p_stDevices[(ubiS16)(hVp / GLD_C_lMaxViewportsPerDevice)];
+    *p_bCanWrite = 1;
+    R3_MemMove(p_stVpt, p_stDevice->a_p_stViewports[(ubiS16)(hVp % GLD_C_lMaxViewportsPerDevice)],
+               sizeof(GLD_tdstViewportAttributes));
+    p_stDevice->bWritingToViewport = 1;
+    GLD_g_bDeviceBusy = 0;
+    GLI_DRV_fn_vSetClipping(p_stVpt);
+    GLI_DX8_bSetD3DViewMatrixFromCamera(p_stVpt->p_vSpecificToXD->p_stCam);
+    return 1;
+}
+
+/* 0x12d560 : copie des attributs de la fenêtre hVp */
+ACP_tdxBool GLD_bGetViewportAttributes(ubiS16 hDev, ubiS16 hVp, GLD_tdstViewportAttributes *p_stVpt)
+{
+    GLD_tdstViewportAttributes *p_stViewport;
+
+    (void)hDev;
+    GLD_g_bDeviceBusy = 1;
+    GLD_fn_vWaitWhile(GLD_g_bWaitBeforeDraw);
+    p_stViewport = GLD_fn_p_stGetViewport(hVp);
+    p_stViewport->lPitch = -1;
+    p_stViewport->p_cVirtualScreen = NULL;
+    R3_MemMove(p_stVpt, p_stViewport, sizeof(GLD_tdstViewportAttributes));
+    GLD_g_bDeviceBusy = 0;
+    return 1;
+}
+
+/* 0x12d890 : copie des attributs du périphérique hDev (faux s'il n'existe pas ; le drapeau « occupé » reste
+ * alors levé, comme dans l'original) */
+ACP_tdxBool GLD_bGetDeviceAttributes(ubiS16 hDev, GLD_tdstDeviceAttributes *p_stAttributes)
+{
+    GLD_tdstDevice *p_stDevice;
+
+    GLD_g_bDeviceBusy = 1;
+    GLD_fn_vWaitWhile(GLD_g_bWaitBeforeDraw);
+    p_stDevice = GLD_g_a_p_stDevices[hDev];
+    if (p_stDevice == NULL)
+        return 0;
+    R3_MemMove(p_stAttributes, &p_stDevice->stAttributes, sizeof(GLD_tdstDeviceAttributes));
+    GLD_g_bDeviceBusy = 0;
+    return 1;
+}
+
+/* 0x12e800 : copie du format de pixel prédéfini n° wIndex (malgré le nom, la table n'est pas modifiée) */
+void GLD_vSetDefinedPixelFormat(GLD_stPixelFormat *p_stFormat, ubiS16 wIndex)
+{
+    R3_MemMove(p_stFormat, &GLD_g_a_stDefinedPixelFormats[wIndex], sizeof(GLD_stPixelFormat));
 }

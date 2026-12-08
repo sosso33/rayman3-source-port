@@ -5,6 +5,7 @@
  * objets d'un secteur. Globales : src/geo/globals.tsv et src/platform/r3_globals.tsv.
  */
 #include "geo_int.h"
+#include "../platform/r3_port.h"
 
 #define GEO_M_Element(p_stObj, xElem) ((p_stObj)->d_stListOfElements[(xElem)])
 #define GEO_M_Triangles(p_stObj, xElem) ((GEO_tdstElementIndexedTriangles *)GEO_M_Element(p_stObj, xElem))
@@ -276,10 +277,7 @@ extern GLI_tdhMaterial GEO_g_hBoundingVolumeMaterial;
 #define GEO_C_lCullFar 32
 #define GEO_C_lCullDone 64
 
-/* Types d'éléments créés ici */
-#define GEO_C_xElementSpheres 7
-#define GEO_C_xElementAlignedBoxes 8
-#define GEO_C_xElementCones 9
+/* Types d'éléments : src/geo/geo.h */
 
 #define GEO_C_ucMemoryChannel 0
 #define GEO_C_xMaxReal 0x1.fffff0p+127f /* 3.40282e38 (bits 0x7f7ffff8 : un peu moins que FLT_MAX) */
@@ -639,8 +637,8 @@ GEO_tdstElementIndexedTriangles *GEO_p_stAllocElementIndexedTriangles(ubiS16 xNb
     p_stTri->xNbElementUV = xNbElementUV;
     p_stTri->xNbUVSets = xNbUVSets;
     p_stTri->xNbFaces = xNbFaces;
-    p_stTri->xValue28 = 0;
-    p_stTri->ulValue24 = 0;
+    p_stTri->xNbIndexUsedByElement = 0;
+    p_stTri->d_xIndexUsedByElement = NULL;
     p_stTri->xIndexOfParallelBox = -1;
     p_stTri->ucVisibleInPortal = 1;
     p_stTri->xValue32 = 0;
@@ -911,4 +909,267 @@ MAT_tdstTransformation *GEO_fn_hCreateMatrix(void)
 
     MAT_fn_vSetIdentity(p_stMatrix);
     return p_stMatrix;
+}
+
+/* ==== Vague 4 (lot affichage) : objets temporaires, sphères englobantes, boîtes des éléments ============ */
+
+#define GEO_C_xHalf 0.5f
+
+/* Sprite indexé (44 octets), vu par le calcul de la sphère englobante */
+typedef struct GEO_tdstSpriteShapeView {
+    ubiU8 aUnknown00[0x0c];
+    ACP_tdst2DUVValues *p_stCorner1;                 /* +0x0c */
+    ACP_tdst2DUVValues *p_stCorner2;                 /* +0x10 */
+} GEO_tdstSpriteShapeView;
+
+typedef struct GEO_tdstIndexedSpriteForBV {
+    GEO_tdstSpriteShapeView *p_stShape;              /* +0x00 (supposé) */
+    MTH_tdxReal xSizeX;                              /* +0x04 */
+    MTH_tdxReal xSizeY;                              /* +0x08 */
+    ubiU8 aUnknown0c[0x28 - 0x0c];
+    ubiS16 xCenterPoint;                             /* +0x28 point du centre */
+    ubiU8 aUnknown2a[2];
+} GEO_tdstIndexedSpriteForBV;
+_Static_assert(sizeof(GEO_tdstIndexedSpriteForBV) == 44, "GEO_tdstIndexedSpriteForBV");
+
+/* 0xe7a40 : index de la boîte englobante d'un élément, selon son type (-1 : type inconnu) */
+ubiS16 GEO_xGetParallelBoxIndexOfElement(GEO_tdstGeometricObject *p_stObj, ubiS16 xElem)
+{
+    switch ((ubiU32)p_stObj->d_xListOfElementsTypes[xElem]) {
+    case GEO_C_xElementIndexedTriangles:
+        return GEO_M_Triangles(p_stObj, xElem)->xIndexOfParallelBox;
+    case GEO_C_xElementFaceMaps:
+        return ((GEO_tdstElementFaceMaps *)GEO_M_Element(p_stObj, xElem))->xIndexOfParallelBox;
+    case GEO_C_xElementSprites:
+        return ((GEO_tdstElementSprites *)GEO_M_Element(p_stObj, xElem))->xIndexOfParallelBox;
+    case GEO_C_xElementTMeshes:
+        return ((GEO_tdstElementTMeshes *)GEO_M_Element(p_stObj, xElem))->xIndexOfParallelBox;
+    case GEO_C_xElementPoints:
+        return ((GEO_tdstElementPoints *)GEO_M_Element(p_stObj, xElem))->xIndexOfParallelBox;
+    case GEO_C_xElementLines:
+        return ((GEO_tdstElementLines *)GEO_M_Element(p_stObj, xElem))->xIndexOfParallelBox;
+    case GEO_C_xElementSpheres:
+        return GEO_M_Spheres(p_stObj, xElem)->xIndexOfParallelBox;
+    case GEO_C_xElementAlignedBoxes:
+        return ((GEO_tdstElementAlignedBoxes *)GEO_M_Element(p_stObj, xElem))->xIndexOfParallelBox;
+    case GEO_C_xElementCones:
+        return GEO_M_Cones(p_stObj, xElem)->xIndexOfParallelBox;
+    default:
+        return -1;
+    }
+}
+
+/* Partie commune des deux créations d'objets temporaires (canal mémoire 1) : points et normales à zéro */
+static GEO_tdstGeometricObject *GEO_fn_p_stAllocTMPGeometricObject(ubiS16 xNbPoints, ubiS16 xNbElements)
+{
+    GEO_tdstGeometricObject *p_stObj = (GEO_tdstGeometricObject *)HMU_fn_p_vMalloc(sizeof(GEO_tdstGeometricObject), 1);
+    ubiU32 ulPointsSize;
+
+    p_stObj->xNbElements = xNbElements;
+    p_stObj->xNbPoints = xNbPoints;
+    p_stObj->d_xListOfElementsTypes = (ubiS16 *)HMU_fn_p_vMalloc((ubiU32)(xNbElements * 2), 1);
+    p_stObj->d_stListOfElements = (void **)HMU_fn_p_vMalloc((ubiU32)(xNbElements * 4), 1);
+    ulPointsSize = (ubiU32)(xNbPoints * (ubiS32)sizeof(MTH3D_tdstVector));
+    p_stObj->d_stListOfPoints = (MTH3D_tdstVector *)HMU_fn_p_vMalloc(ulPointsSize, 1);
+    memset(p_stObj->d_stListOfPoints, 0, ulPointsSize);
+    p_stObj->d_stListOfPointsNormals = (MTH3D_tdstVector *)HMU_fn_p_vMalloc(ulPointsSize, 1);
+    memset(p_stObj->d_stListOfPointsNormals, 0, ulPointsSize);
+    p_stObj->d_dfVertexTransparency = NULL;
+    p_stObj->d_stListOfEdges = NULL;
+    p_stObj->bVT_Used_As_Sinus_Percent = 0;
+    p_stObj->bDeformable = 0;
+    p_stObj->p_stCartoonData = NULL;
+    return p_stObj;
+}
+
+/* 0xebc20 : objet géométrique temporaire sans arêtes */
+void GEO_vCreateTMPGeometricObject(GEO_tdstGeometricObject **p_p_stObj, ubiS16 xNbPoints, ubiS16 xNbElements)
+{
+    GEO_tdstGeometricObject *p_stObj = GEO_fn_p_stAllocTMPGeometricObject(xNbPoints, xNbElements);
+
+    *p_p_stObj = p_stObj;
+    GEO_vInitGeometricObject(p_stObj, xNbPoints, xNbElements);
+    (*p_p_stObj)->xNbEdges = 0;
+}
+
+/* 0xebac0 : objet géométrique temporaire avec xNbEdges arêtes (28 octets chacune) */
+void GEO_vCreateTMPGeometricObjectWithEdges(GEO_tdstGeometricObject **p_p_stObj, ubiS16 xNbPoints,
+                                            ubiS16 xNbElements, ubiS16 xNbEdges)
+{
+    GEO_tdstGeometricObject *p_stObj = GEO_fn_p_stAllocTMPGeometricObject(xNbPoints, xNbElements);
+
+    p_stObj->d_stListOfEdges = HMU_fn_p_vMalloc((ubiU32)(xNbEdges * 28), 1);
+    *p_p_stObj = p_stObj;
+    GEO_vInitGeometricObject(p_stObj, xNbPoints, xNbElements);
+    (*p_p_stObj)->xNbEdges = xNbEdges;
+}
+
+/* Distance entre deux points, comme l'original (somme dx² + dy², puis dz² ajouté ; racine en double) */
+static MTH_tdxReal GEO_fn_xDistance(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
+{
+    MTH_tdxReal xDX = p_stA->xX - p_stB->xX;
+    MTH_tdxReal xDY = p_stA->xY - p_stB->xY;
+    MTH_tdxReal xDZ = p_stA->xZ - p_stB->xZ;
+
+    return (MTH_tdxReal)sqrt(xDZ * xDZ + (xDX * xDX + xDY * xDY));
+}
+
+/* p_stDst = p_stFrom + xCoef * (p_stTo - p_stFrom), en fmadds */
+static void GEO_fn_vInterpolate(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stFrom, MTH3D_tdstVector *p_stTo,
+                                MTH_tdxReal xCoef)
+{
+    MTH_tdxReal xX = R3_FMA(xCoef, p_stTo->xX - p_stFrom->xX, p_stFrom->xX);
+    MTH_tdxReal xY = R3_FMA(xCoef, p_stTo->xY - p_stFrom->xY, p_stFrom->xY);
+    MTH_tdxReal xZ = R3_FMA(xCoef, p_stTo->xZ - p_stFrom->xZ, p_stFrom->xZ);
+
+    p_stDst->xX = xX;
+    p_stDst->xY = xY;
+    p_stDst->xZ = xZ;
+}
+
+/* 0xeaf80 : plus petite sphère contenant la sphère (centre, rayon) et le point */
+void GEO_fn_vComputeBoundingSphereOfOneSphereAndOnePoint(MTH3D_tdstVector *p_stDstCenter, MTH_tdxReal *p_xDstRadius,
+                                                         MTH3D_tdstVector *p_stCenter, MTH_tdxReal xRadius,
+                                                         MTH3D_tdstVector *p_stPoint)
+{
+    MTH_tdxReal xDistance = GEO_fn_xDistance(p_stCenter, p_stPoint);
+
+    if (xDistance > xRadius) {
+        MTH_tdxReal xCoef = (1.0f - xRadius / xDistance) * GEO_C_xHalf;
+        MTH_tdxReal xNewRadius = (xDistance + xRadius) * GEO_C_xHalf;
+
+        GEO_fn_vInterpolate(p_stDstCenter, p_stCenter, p_stPoint, xCoef);
+        *p_xDstRadius = xNewRadius;
+    } else {
+        R3_CopyWord(&p_stDstCenter->xX, &p_stCenter->xX);
+        R3_CopyWord(&p_stDstCenter->xY, &p_stCenter->xY);
+        R3_CopyWord(&p_stDstCenter->xZ, &p_stCenter->xZ);
+        *p_xDstRadius = xRadius;
+    }
+}
+
+/* 0xeb120 : plus petite sphère contenant les deux sphères */
+void GEO_fn_vComputeBoundingSphereOfTwoSpheres(MTH3D_tdstVector *p_stDstCenter, MTH_tdxReal *p_xDstRadius,
+                                               MTH3D_tdstVector *p_stCenter1, MTH_tdxReal xRadius1,
+                                               MTH3D_tdstVector *p_stCenter2, MTH_tdxReal xRadius2)
+{
+    MTH_tdxReal xDistance = GEO_fn_xDistance(p_stCenter1, p_stCenter2);
+    MTH_tdxReal xFar1 = xDistance + xRadius1;
+
+    if (!(xFar1 > xRadius2)) {
+        /* la première sphère est dans la seconde */
+        R3_CopyWord(&p_stDstCenter->xX, &p_stCenter2->xX);
+        R3_CopyWord(&p_stDstCenter->xY, &p_stCenter2->xY);
+        R3_CopyWord(&p_stDstCenter->xZ, &p_stCenter2->xZ);
+        *p_xDstRadius = xRadius2;
+    } else if (xDistance + xRadius2 < xRadius1) {
+        /* la seconde est dans la première */
+        R3_CopyWord(&p_stDstCenter->xX, &p_stCenter1->xX);
+        R3_CopyWord(&p_stDstCenter->xY, &p_stCenter1->xY);
+        R3_CopyWord(&p_stDstCenter->xZ, &p_stCenter1->xZ);
+        *p_xDstRadius = xRadius1;
+    } else {
+        MTH_tdxReal xCoef = (1.0f - (xRadius1 - xRadius2) / xDistance) * GEO_C_xHalf;
+        MTH_tdxReal xNewRadius = (xRadius2 + xFar1) * GEO_C_xHalf;
+
+        GEO_fn_vInterpolate(p_stDstCenter, p_stCenter1, p_stCenter2, xCoef);
+        *p_xDstRadius = xNewRadius;
+    }
+}
+
+/* 0xead30 : agrandit la sphère (centre, rayon) pour contenir les points de l'objet, ses sphères et ses sprites */
+void GEO_fn_vAddObjectToSphere(GEO_tdstGeometricObject *p_stObj, MTH3D_tdstVector *p_stCenter, MTH_tdxReal *p_xRadius)
+{
+    ubiS32 i, lElem;
+    MTH3D_tdstVector *p_stPoint = p_stObj->d_stListOfPoints;   /* lu une seule fois, avant la boucle */
+
+    for (i = 0; i < p_stObj->xNbPoints; i++, p_stPoint++)
+        GEO_fn_vComputeBoundingSphereOfOneSphereAndOnePoint(p_stCenter, p_xRadius, p_stCenter, *p_xRadius,
+                                                            p_stPoint);
+    for (lElem = 0; lElem < p_stObj->xNbElements; lElem++) {
+        ubiS16 xType = p_stObj->d_xListOfElementsTypes[lElem];
+
+        if (xType == GEO_C_xElementSpheres) {
+            GEO_tdstElementSpheres *p_stSpheres = (GEO_tdstElementSpheres *)p_stObj->d_stListOfElements[lElem];
+
+            for (i = 0; i < p_stSpheres->xNbSpheres; i++) {
+                GEO_tdstIndexedSphere *p_stSphere = &p_stSpheres->d_stListOfSpheres[i];
+                MTH3D_tdstVector stPoint = p_stObj->d_stListOfPoints[p_stSphere->xCenterPoint];
+
+                GEO_fn_vComputeBoundingSphereOfTwoSpheres(p_stCenter, p_xRadius, p_stCenter, *p_xRadius, &stPoint,
+                                                          p_stSphere->xRadius);
+            }
+        } else if (xType == GEO_C_xElementSprites) {
+            GEO_tdstElementSprites *p_stSprites = (GEO_tdstElementSprites *)p_stObj->d_stListOfElements[lElem];
+
+            for (i = 0; i < p_stSprites->xNbSprites; i++) {
+                GEO_tdstIndexedSpriteForBV *p_stSprite =
+                    &((GEO_tdstIndexedSpriteForBV *)p_stSprites->d_stListOfSprites)[i];
+                ACP_tdst2DUVValues *p_stA = p_stSprite->p_stShape->p_stCorner1;
+                ACP_tdst2DUVValues *p_stB = p_stSprite->p_stShape->p_stCorner2;
+                MTH_tdxReal xHalfY = p_stSprite->xSizeY * (p_stA->xV + p_stB->xV);
+                MTH_tdxReal xHalfX = p_stSprite->xSizeX * (p_stA->xU + p_stB->xU);
+                MTH_tdxReal xRadius = (MTH_tdxReal)sqrt(R3_FMA(xHalfX, xHalfX, xHalfY * xHalfY));
+                MTH3D_tdstVector stPoint = p_stObj->d_stListOfPoints[p_stSprite->xCenterPoint];
+
+                GEO_fn_vComputeBoundingSphereOfTwoSpheres(p_stCenter, p_xRadius, p_stCenter, *p_xRadius, &stPoint,
+                                                          xRadius);
+            }
+        }
+    }
+}
+
+#define GEO_C_lMaxVertexPerObject 5000
+#define GEO_C_lMaxVertexBitsBytes ((GEO_C_lMaxVertexPerObject + 7) / 8)
+
+extern const char GEO_g_szTooMuchPoints[];
+extern const char GEO_g_szInfo[];
+ubiS32 Erm_fn_iMessageBox(char *szText, char *szTitle, ubiU32 ulStyle);
+
+/* 0xe86b0 : pour chaque élément (triangles), liste croissante des points de l'objet qu'il utilise (canal mémoire
+ * 0). Au-delà de 5000 points, un message prévient (et la table de bits sur la pile déborde, comme l'original).
+ * Rend le compteur d'éléments final (valeur que l'original laisse dans r3). */
+ubiS32 GEO_xComputeIndexUsedByElements(GEO_tdstGeometricObject *p_stObj)
+{
+    ubiU8 a_ucUsed[GEO_C_lMaxVertexBitsBytes];
+    ubiS16 xElem;
+
+    if (p_stObj->xNbPoints > GEO_C_lMaxVertexPerObject) {
+        char szMessage[200];
+
+        sprintf(szMessage, GEO_g_szTooMuchPoints, p_stObj->xNbPoints, GEO_C_lMaxVertexPerObject);
+        Erm_fn_iMessageBox(szMessage, (char *)GEO_g_szInfo, 0);
+    }
+    for (xElem = 0; xElem < p_stObj->xNbElements; xElem++) {
+        GEO_tdstElementIndexedTriangles *p_stTri;
+        ubiU32 ulByte, ulBit, ulNbIndex;
+        ubiS16 xFace;
+
+        if (p_stObj->d_xListOfElementsTypes[xElem] != GEO_C_xElementIndexedTriangles)
+            continue;
+        p_stTri = GEO_M_Triangles(p_stObj, xElem);
+        memset(a_ucUsed, 0, (R3_size_t)((p_stObj->xNbPoints + 7) >> 3));
+        for (xFace = 0; xFace < p_stTri->xNbFaces; xFace++) {
+            ubiS32 k;
+
+            for (k = 0; k < 3; k++) {
+                ubiS32 lPoint = p_stTri->d_stListOfFacesTripled[xFace].a3_xIndex[k];
+
+                a_ucUsed[(ubiU32)lPoint >> 3] |= (ubiU8)(1u << (lPoint & 7));
+            }
+        }
+        p_stTri->xNbIndexUsedByElement = 0;
+        for (ulByte = 0; ulByte < (ubiU32)(p_stObj->xNbPoints + 7) >> 3; ulByte++)
+            for (ulBit = 0; ulBit < 8; ulBit++)
+                if (a_ucUsed[ulByte] & (1u << ulBit))
+                    p_stTri->xNbIndexUsedByElement++;
+        p_stTri->d_xIndexUsedByElement =
+            (ubiS16 *)HMU_fn_p_vMalloc((ubiU32)(p_stTri->xNbIndexUsedByElement * 2), 0);
+        ulNbIndex = 0;
+        for (ulByte = 0; ulByte < (ubiU32)(p_stObj->xNbPoints + 7) >> 3; ulByte++)
+            for (ulBit = 0; ulBit < 8; ulBit++)
+                if (a_ucUsed[ulByte] & (1u << ulBit))
+                    p_stTri->d_xIndexUsedByElement[ulNbIndex++] = (ubiS16)(ulByte * 8 + ulBit);
+    }
+    return xElem;
 }

@@ -3,6 +3,7 @@
  * Globales : src/cine/globals.tsv.
  */
 #include "cine.h"
+#include "../platform/r3_port.h"
 #include "../pla/pla.h"
 
 extern ubiS32 SND_g_lObjectTypeVoice;
@@ -114,4 +115,20 @@ ACP_tdxBool CINE_fn_bIsCinePlaying(CINE_tdstCine_ *p_stCine)
         }
     }
     return bFinished ? 0 : 1;
+}
+
+/* 0x1aa1a0 : cinématique du niveau de ce nom (sans distinction de casse) ; NULL si aucune, ou sans liste ni
+ * nom */
+CINE_tdstCine_ *CINE_fn_pFindCine(char *szName)
+{
+    CINE_tdstCineList_ *p_stList = GAM_g_stEngineStructure.p_stCineList;
+    CINE_tdstCine_ *p_stCine;
+
+    if (p_stList == NULL || szName == NULL)
+        return NULL;
+    for (p_stCine = p_stList->p_stFirst; p_stCine != NULL; p_stCine = p_stCine->p_stNext) {
+        if (stricmp(szName, p_stCine->szName) == 0)
+            return p_stCine;
+    }
+    return NULL;
 }

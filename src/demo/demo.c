@@ -64,3 +64,52 @@ void DEMO_fn_vAllocateMemory(void)
     DEMO_g_p_vDemoBuffer = HMU_fn_p_vMalloc(DEMO_C_ulDemoBufferSize, DEMO_C_ucMemoryBlockDemo);
     DEMO_g_ucDemoBufferState = 0;
 }
+
+/* ===================================================================================================== *
+ * Demande de démo, niveau de fin de démo, préparation de la lecture (lot jeu)
+ * ===================================================================================================== */
+#include "../platform/r3_port.h"
+
+extern tdstEngineStructure GAM_g_stEngineStructure;
+extern ubiU16 CAM_g_uwEngineMode;           /* mode des démos (nom donné par src/cam ; 2 : lecture) */
+extern ubiS32 DEMO_g_lReadMode;
+extern ubiU32 DEMO_g_ulReadPosition;
+extern void *DEMO_g_p_vReadPointer;
+extern ubiU32 DEMO_g_ulFrameCounter;
+extern ubiU32 DEMO_g_ulStartTime;
+extern char DEMO_g_szPlayDemo[];             /* "PLAY DEMO\n" (section de code) */
+
+#define DEMO_C_uwModeRead 2
+#define DEMO_C_ulMapNameSize 20
+
+/* 0x19b4e0 */
+void DEMO_fn_vAskToLoadDemo(char *szName)
+{
+    strcpy(DEMO_g_szDemoFileName, szName);
+    DEMO_g_uwLoadDemoRequested = 1;
+}
+
+/* 0x19b380 — niveau à charger à la fin de la démo (20 caractères au plus ; la globale de cette adresse porte le
+ * nom DEMO_g_ucDemoBufferState, à revoir) */
+void DEMO_fn_vSetMapToLoadWhenDemoFinished(char *szName)
+{
+    char *szMap = (char *)&DEMO_g_ucDemoBufferState;
+
+    strncpy(szMap, szName, DEMO_C_ulMapNameSize);
+    szMap[DEMO_C_ulMapNameSize - 1] = '\0';
+}
+
+/* 0x19b770 — passe en lecture ; lMode nul : relecture depuis le début du tampon (position, horloge) */
+void DEMO_fn_vPrepareForRead(ubiS32 lMode)
+{
+    CAM_g_uwEngineMode = DEMO_C_uwModeRead;
+    if (lMode != 0) {
+        DEMO_g_lReadMode = lMode;
+        return;
+    }
+    DEMO_g_ulReadPosition = 0;
+    DEMO_g_p_vReadPointer = DEMO_g_p_vDemoBuffer;
+    OutputDebugStringA(DEMO_g_szPlayDemo);
+    DEMO_g_ulFrameCounter = 0;
+    DEMO_g_ulStartTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
+}

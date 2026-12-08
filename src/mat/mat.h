@@ -84,4 +84,19 @@ void MAT_fn_vGetRotationVectorBaseJ(MAT_tdstTransformation *p_stT, MTH3D_tdstVec
 void MAT_fn_vGetRotationVectorBaseK(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stK);
 void MAT_fn_vGetRotationMatrix(MAT_tdstTransformation *p_stT, MTH3D_tdstMatrix *p_stRotation);
 
+/* Fonctions recompilées (vague 4 : appels de bibliothèque) */
+void MAT_fn_vCopy(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc);
+MTH_tdxReal MAT_fn_xGetXScale(MAT_tdstTransformation *p_stT);
+MTH_tdxReal MAT_fn_xGetMaxScale(MAT_tdstTransformation *p_stT);
+void MAT_fn_vSetZRotation(MAT_tdstTransformation *p_stT, MTH_tdxReal xAngle);
+void MAT_fn_vSetXRotation(MAT_tdstTransformation *p_stT, MTH_tdxReal xAngle);
+void MAT_fn_vInvertRotation(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc);
+void MAT_fn_vRotateAroundAxisNoTranslation(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stAxis, MTH_tdxReal xAngle);
+void MAT_fn_vSetRotationVectors(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stI, MTH3D_tdstVector *p_stJ, MTH3D_tdstVector *p_stK);
+void MAT_fn_vFastInvert(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc);
+void MAT_fn_vComposeWithoutTranslation(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stA, MAT_tdstTransformation *p_stB);
+void MAT_fn_vSetZoom(MAT_tdstTransformation *p_stT, MTH_tdxReal xZoom);
+void MAT_fn_v_MatrixToQuat(MTH4D_tdstMatrix *p_stM, MTH_tdxReal *p_xX, MTH_tdxReal *p_xY, MTH_tdxReal *p_xZ,
+                           MTH_tdxReal *p_xW);
+
 #endif

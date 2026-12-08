@@ -332,4 +332,13 @@ void COL_fn_vNewStaticCollisionForCharacter(HIE_tdstSuperObject *hCharacter, HIE
                                             MAT_tdstTransformation *p_stT1, MAT_tdstTransformation *p_stT0);
 void COL_fn_vResetNbCollidedEdges(void);
 
+/* Fonctions recompilées (vague 4) */
+void COL_fn_vComputeBoundingSphereOfTwoSpheres(MTH3D_tdstVector *p_stCenter, MTH_tdxReal *p_xRadius,
+                                               MTH3D_tdstVector *p_stCenter1, MTH_tdxReal xRadius1,
+                                               MTH3D_tdstVector *p_stCenter2, MTH_tdxReal xRadius2);
+void COL_fn_vComputeBoundingSphereOfOneSphereAndOnePoint(MTH3D_tdstVector *p_stCenter, MTH_tdxReal *p_xRadius,
+                                                         MTH3D_tdstVector *p_stCenter1, MTH_tdxReal xRadius1,
+                                                         MTH3D_tdstVector *p_stPoint);
+void COL_fn_vEnlargeSphereIfNecessary(COL_tdstGVForCollision *p_stGV);
+
 #endif

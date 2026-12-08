@@ -413,3 +413,118 @@ void WPG_fn_vSetAllocMode(void)
 {
     GAM_fn_vPushAllocMode(WPG_C_eAllocModeLevel);
 }
+
+/* ---- Listes d'arcs (vague 4) ---- */
+
+/* Retire l'arc de sa liste (LST2) */
+static void WPARCLST_fn_vUnlinkArc(WP_tdstWayArc *hArc)
+{
+    if (hArc->hNextBrother != NULL)
+        hArc->hNextBrother->hPrevBrother = hArc->hPrevBrother;
+    if (hArc->hPrevBrother != NULL)
+        hArc->hPrevBrother->hNextBrother = hArc->hNextBrother;
+    if (hArc->hFather != NULL) {
+        hArc->hFather->lNumberOfElements--;
+        if (hArc->hFather->hFirstElement == hArc)
+            hArc->hFather->hFirstElement = hArc->hNextBrother;
+        if (hArc->hFather->hLastElement == hArc)
+            hArc->hFather->hLastElement = hArc->hPrevBrother;
+    }
+}
+
+/* Capacités et poids (courants et initiaux) de l'arc */
+static void WPARCLST_fn_vSetArc(WP_tdstWayArc *hArc, ubiS32 lWeight, ubiU32 ulCapabilities)
+{
+    hArc->m_ulCapabilityInit = ulCapabilities;
+    hArc->m_ulCapability = ulCapabilities;
+    hArc->m_lWeightInit = lWeight;
+    hArc->m_lWeight = lWeight;
+}
+
+/* 0x6d650 : arc vers hNode : s'il existe déjà, ses poids et capacités sont remplacés ; sinon un arc est
+ * alloué et ajouté en queue de la liste (rien si la liste est nulle) */
+void WPARCLST_fn_vAdd(WP_tdstListOfArc *hList, WP_tdstGraphNode *hNode, ubiS32 lWeight, ubiU32 ulCapabilities)
+{
+    WP_tdstWayArc *hArc;
+
+    if (hList == NULL)
+        return;
+    hArc = WPARCLST_M_FindArc(hList, hNode);
+    if (hArc != NULL) {
+        WPARCLST_fn_vSetArc(hArc, lWeight, ulCapabilities);
+        return;
+    }
+    WPG_fn_vSetAllocMode();
+    hArc = (WP_tdstWayArc *)HMU_fn_p_vMalloc(sizeof(*hArc), WPG_C_ucMemoryChannel);
+    if (hArc != NULL) {
+        hArc->hNextBrother = NULL;
+        hArc->hPrevBrother = NULL;
+        hArc->hFather = NULL;
+        hArc->m_hNode = hNode;
+        WPARCLST_fn_vSetArc(hArc, lWeight, ulCapabilities);
+    }
+    WPG_fn_vClearAllocMode();
+    if (hArc == NULL)
+        return;
+    /* isolement puis ajout en queue (macros LST2 de l'original) */
+    WPARCLST_fn_vUnlinkArc(hArc);
+    hArc->hPrevBrother = NULL;
+    hArc->hFather = NULL;
+    hArc->hNextBrother = NULL;
+    hArc->hPrevBrother = hList->hLastElement;
+    hArc->hFather = hList;
+    if (hList->hFirstElement == NULL)
+        hList->hFirstElement = hArc;
+    else
+        hList->hLastElement->hNextBrother = hArc;
+    hList->hLastElement = hArc;
+    hList->lNumberOfElements++;
+}
+
+/* 0x6d830 : détruit la liste et ses arcs, si la transition le permet */
+void WPARCLST_fn_vDestroy(WP_tdstListOfArc *hList)
+{
+    WP_tdstWayArc *hArc, *hNext, *hToFree;
+
+    if (!fn_bScriptTransitionDeallocationCondition())
+        return;
+    WPG_fn_vSetAllocMode();
+    if (hList != NULL) {
+        hArc = hList->hFirstElement;
+        hNext = (hArc != NULL) ? hArc->hNextBrother : NULL;
+        while (hArc != NULL) {
+            WPARCLST_fn_vUnlinkArc(hArc);
+            hArc->hNextBrother = NULL;
+            hArc->hPrevBrother = NULL;
+            hArc->hFather = NULL;
+            hToFree = hArc;
+            WPG_fn_vSetAllocMode();
+            if (hToFree != NULL) {
+                HMU_fn_vFree((void **)&hToFree, WPG_C_ucMemoryChannel);
+                hToFree = NULL;
+            }
+            WPG_fn_vClearAllocMode();
+            hArc = hNext;
+            hNext = (hNext != NULL) ? hNext->hNextBrother : NULL;
+        }
+        HMU_fn_vFree((void **)&hList, WPG_C_ucMemoryChannel);
+        hList = NULL;
+    }
+    WPG_fn_vClearAllocMode();
+}
+
+/* 0x6d9c0 : nouvelle liste d'arcs vide (NULL si l'allocation échoue) */
+WP_tdstListOfArc *WPARCLST_fn_hInit(void)
+{
+    WP_tdstListOfArc *hList;
+
+    WPG_fn_vSetAllocMode();
+    hList = (WP_tdstListOfArc *)HMU_fn_p_vMalloc(sizeof(*hList), WPG_C_ucMemoryChannel);
+    if (hList != NULL) {
+        hList->hFirstElement = NULL;
+        hList->hLastElement = NULL;
+        hList->lNumberOfElements = 0;
+    }
+    WPG_fn_vClearAllocMode();
+    return hList;
+}

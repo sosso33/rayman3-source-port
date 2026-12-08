@@ -45,10 +45,10 @@ typedef struct GEO_tdstElementIndexedTriangles {
     MTH3D_tdstVector *d_stListOfFacesNormals;        /* +0x14 */
     ACP_tdst2DUVValues *d_stListOfUV;                /* +0x18 */
     ubiU8 aPad1c[8];
-    ubiU32 ulValue24;                                /* +0x24 (rôle inconnu, mis à 0) */
-    ubiS16 xValue28;                                 /* +0x28 (rôle inconnu, mis à 0) */
+    ubiS16 *d_xIndexUsedByElement;                   /* +0x24 points de l'objet utilisés par l'élément */
+    ubiS16 xNbIndexUsedByElement;                    /* +0x28 */
     ubiS16 xIndexOfParallelBox;                      /* +0x2a (supposé ; -1 à la création) */
-    ubiU8 aPad2c[4];
+    void *p_stDX8Data;                               /* +0x2c tampons Direct3D de l'élément (GLI_tdstDX8ElementData) */
     ubiU8 ucVisibleInPortal;                         /* +0x30 */
     ubiU8 aPad31;
     ubiS16 xValue32;                                 /* +0x32 (rôle inconnu, mis à 0) */
@@ -62,7 +62,39 @@ R3_CHECK_OFFSET(GEO_tdstElementIndexedTriangles, ucVisibleInPortal, 0x30);
 typedef struct GEO_tdstElementFaceMaps {
     void *aReserved[2];                              /* +0x00 */
     MTH3D_tdstVector *d_stListOfFacesNormals;        /* +0x08 */
+    ubiS16 xIndexOfParallelBox;                      /* +0x0c */
 } GEO_tdstElementFaceMaps;
+
+/* Types d'éléments dont seul l'index de boîte englobante est lu (GEO_xGetParallelBoxIndexOfElement) ; les
+ * sprites (type 3) : liste des sprites indexés (44 octets) et leur nombre */
+#define GEO_C_xElementSprites 3
+#define GEO_C_xElementTMeshes 4
+#define GEO_C_xElementPoints 5
+#define GEO_C_xElementLines 6
+#define GEO_C_xElementSpheres 7
+#define GEO_C_xElementAlignedBoxes 8
+#define GEO_C_xElementCones 9
+
+typedef struct GEO_tdstElementSprites {
+    void *d_stListOfSprites;                         /* +0x00 GEO_tdstIndexedSprite[], 44 octets chacun */
+    ubiS16 xNbSprites;                               /* +0x04 */
+    ubiS16 xIndexOfParallelBox;                      /* +0x06 */
+} GEO_tdstElementSprites;
+
+typedef struct GEO_tdstElementTMeshes {
+    ubiU8 aUnknown00[0x18];
+    ubiS16 xIndexOfParallelBox;                      /* +0x18 */
+} GEO_tdstElementTMeshes;
+
+typedef struct GEO_tdstElementPoints {
+    ubiU8 aUnknown00[0x0e];
+    ubiS16 xIndexOfParallelBox;                      /* +0x0e */
+} GEO_tdstElementPoints;
+
+typedef struct GEO_tdstElementLines {
+    ubiU8 aUnknown00[0x12];
+    ubiS16 xIndexOfParallelBox;                      /* +0x12 */
+} GEO_tdstElementLines;
 
 typedef struct GEO_tdstIndexedSphere {
     MTH_tdxReal xRadius;                             /* +0x00 */
@@ -97,6 +129,8 @@ typedef struct GEO_tdstIndexedAlignedBox {
 
 typedef struct GEO_tdstElementAlignedBoxes {
     GEO_tdstIndexedAlignedBox *d_stListOfAlignedBoxes; /* +0x00 */
+    ubiS16 xNbAlignedBoxes;                          /* +0x04 */
+    ubiS16 xIndexOfParallelBox;                      /* +0x06 */
 } GEO_tdstElementAlignedBoxes;
 
 typedef struct GEO_tdstParallelBox {
@@ -122,7 +156,9 @@ typedef struct GEO_tdstGeometricObject {
     ubiS16 xNbParallelBoxes;                         /* +0x2a */
     MTH_tdxReal xBoundingSphereRadius;               /* +0x2c */
     MTH3D_tdstVector stBoundingSphereCenter;         /* +0x30 */
-    ubiU8 aPad3c[0x0c];
+    ubiU32 ulUnknown3c;                              /* +0x3c remis à 0 par MOR_fn_vDeleteGeometricObject */
+    ubiS16 xUnknown40;                               /* +0x40 idem */
+    ubiU8 aPad42[0x48 - 0x42];
     ubiS32 bUsedForShadowDrawing;                    /* +0x48 */
     ubiS32 bUsedForShadowCreating;                   /* +0x4c */
     void *p_stCartoonData;                           /* +0x50 */

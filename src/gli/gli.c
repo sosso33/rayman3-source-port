@@ -12,6 +12,7 @@
  * vers une fonction recompilée d'un autre fichier .c du module y serait pris pour un appel à l'original.
  */
 #include "gli.h"
+#include "../platform/r3_port.h"
 
 extern ubiS32 GLI_g_lIsGliInit;
 extern ubiS32 GLI_g_lNbTransparentWorldSprites;
@@ -2079,15 +2080,17 @@ void GLI_fn_vHandleArrayOfGeometricAfterLoading(void)
 /* Remet à zéro une liste de tri en Z */
 static void GLI_fn_vClearZList(GLI_tdstZListe *p_stList)
 {
-    p_stList->lNbNodes2 = 0;
-    p_stList->lNbNodes = 0;
-    p_stList->p_vListStart = p_stList;
-    p_stList->p_vListCurrent = p_stList;
-    p_stList->lUnknown2f02c = 0;
-    p_stList->lUnknown2f028 = 0;
-    p_stList->p_vFirstNode = p_stList->a_ucFirstNode;
-    p_stList->p_vLastNode = p_stList->a_ucNodeArea;
-    p_stList->lUnknown32050 = 0;
+    p_stList->ulNbNodesInBlock = 0;
+    p_stList->ulCurrentNodeBlock = 0;
+    p_stList->p_stCurrentNodeBlock = &p_stList->stFirstNodeBlock;
+    p_stList->p_stCurrentNode = p_stList->stFirstNodeBlock.a_stNodes;
+    p_stList->ulNbMatricesInBlock = 0;
+    p_stList->ulCurrentMatrixBlock = 0;
+    p_stList->p_stCurrentMatrixBlock = &p_stList->stFirstMatrixBlock;
+    /* la case qui précède le premier bloc : GLI_DX8_vRegisterD3DWorldMatrix avance avant d'écrire */
+    p_stList->p_stCurrentMatrix =
+        (GLI_tdstD3DMatrix *)((ubiU8 *)p_stList->stFirstMatrixBlock.a_stMatrices - sizeof(GLI_tdstD3DMatrix));
+    p_stList->p_stFirstSortedNode = NULL;
 }
 
 /* 0x116c90 : vide les trois listes de tri (s'arrête à la première absente), puis réinitialise les jeux de
@@ -3248,4 +3251,256 @@ MTH_tdxReal GLI_xSerialLinearOp(ubiS32 lNb, MTH3D_tdstVector *p_stIn, MTH4D_tdst
         p_stOut->xZ = xOutZ;
     }
     return xF1;
+}
+
+/* ==== Vague 4 (lot affichage) : normales de l'effet sinusoïdal ========================================== */
+
+/* Normale unitaire (les composantes sont relues en mémoire, comme dans l'original) */
+static void GLI_fn_vNormalizeInPlace(MTH3D_tdstVector *p_stVector)
+{
+    MTH_tdxReal xY = p_stVector->xY, xX = p_stVector->xX, xZ = p_stVector->xZ;
+    MTH_tdxReal xInvNorm = 1.0f / (MTH_tdxReal)sqrt(xZ * xZ + (xX * xX + xY * xY));
+
+    p_stVector->xX = xInvNorm * p_stVector->xX;
+    p_stVector->xY = xInvNorm * p_stVector->xY;
+    p_stVector->xZ = xInvNorm * p_stVector->xZ;
+}
+
+/* 0x1299a0 : normale déformée par l'effet sinusoïdal en un point (dérivée des déplacements), normée.
+ * p_stPoint et p_stNormal peuvent se recouvrir : chaque composante est relue après l'écriture de la précédente. */
+void GLI_vSinusEffectOnNormals(MTH3D_tdstVector *p_stPoint, MTH3D_tdstVector *p_stNormal)
+{
+    MTH_tdxReal xBase = GLI_fn_xSinusBase();
+
+    p_stNormal->xX = -GLI_fn_xSinusFromTable(
+        xBase + (GLI_g_stSinusPhase.xX + R3_FMA(p_stPoint->xY, GLI_g_xSinusPreMultiplierY,
+                                                p_stPoint->xZ * GLI_g_xSinusPreMultiplierZ)));
+    p_stNormal->xY = -GLI_fn_xSinusFromTable(
+        xBase + (GLI_g_stSinusPhase.xY + R3_FMA(p_stPoint->xX, GLI_g_xSinusPreMultiplierX,
+                                                p_stPoint->xZ * GLI_g_xSinusPreMultiplierZ)));
+    p_stNormal->xZ = GLI_fn_xSinusFromTable(
+        xBase + (GLI_g_stSinusPhase.xZ + R3_FMA(p_stPoint->xY, GLI_g_xSinusPreMultiplierY,
+                                                p_stPoint->xX * GLI_g_xSinusPreMultiplierX)));
+    GLI_fn_vNormalizeInPlace(p_stNormal);
+}
+
+/* 0x129e40 : sommet déplacé par l'effet sinusoïdal (p_stDst) et normale déformée en ce point (p_stNormal, normée) */
+void GLI_vSinusEffetOn3DVertexDstSrcNormal(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc,
+                                           MTH3D_tdstVector *p_stNormal)
+{
+    MTH_tdxReal xBase = GLI_fn_xSinusBase();
+    MTH_tdxReal xSin, xSrc, xDstX, xDstY, xDstZ;
+
+    xSin = GLI_fn_xSinusFromTable(xBase + (GLI_g_stSinusPhase.xX + R3_FMA(p_stSrc->xY, GLI_g_xSinusPreMultiplierY,
+                                                                          p_stSrc->xZ * GLI_g_xSinusPreMultiplierZ)));
+    xSrc = p_stSrc->xX;
+    xDstX = R3_FMA(xSin, GLI_g_stSinusAmplitude.xX, xSrc);
+    p_stNormal->xX = -xSin;
+    xSin = GLI_fn_xSinusFromTable(xBase + (GLI_g_stSinusPhase.xY + R3_FMA(p_stSrc->xX, GLI_g_xSinusPreMultiplierX,
+                                                                          p_stSrc->xZ * GLI_g_xSinusPreMultiplierZ)));
+    xSrc = p_stSrc->xY;
+    xDstY = R3_FMA(xSin, GLI_g_stSinusAmplitude.xY, xSrc);
+    p_stNormal->xY = -xSin;
+    xSin = GLI_fn_xSinusFromTable(xBase + (GLI_g_stSinusPhase.xZ + R3_FMA(p_stSrc->xY, GLI_g_xSinusPreMultiplierY,
+                                                                          p_stSrc->xX * GLI_g_xSinusPreMultiplierX)));
+    xSrc = p_stSrc->xZ;
+    xDstZ = R3_FMA(xSin, GLI_g_stSinusAmplitude.xZ, xSrc);
+    p_stNormal->xZ = xSin;
+    p_stDst->xX = xDstX;
+    p_stDst->xY = xDstY;
+    p_stDst->xZ = xDstZ;
+    GLI_fn_vNormalizeInPlace(p_stNormal);
+}
+
+/* ==== Vague 4 (lot affichage) : sprites du monde mis en attente ========================================= */
+
+#define GLI_C_lMaxTransparentWorldSprites 1024
+#define GLI_C_ulRenderTransparent 0x8000u       /* ulRenderFlags : rendu transparent (supposé) */
+#define GLI_C_ulZListSpritePriority 128
+
+extern GLI_tdstTransparentWorldSprite GLI_g_a_stTransparentWorldSprites[];
+extern ubiU32 GLI_g_bDrawTransparentSpritesNow;
+void GLI_vDoTransparentTextureSelection(void);
+
+/* Sprite transparent suivant de la liste d'attente (NULL si elle est pleine) */
+static GLI_tdstTransparentWorldSprite *GLI_fn_p_stNewTransparentWorldSprite(void)
+{
+    ubiS32 lNb = GLI_g_lNbTransparentWorldSprites;
+
+    if ((ubiU32)lNb == GLI_C_lMaxTransparentWorldSprites)
+        return NULL;
+    GLI_g_lNbTransparentWorldSprites = lNb + 1;
+    return &GLI_g_a_stTransparentWorldSprites[lNb];
+}
+
+/* 0x10d720 : sprite plan du monde : dessiné tout de suite s'il est opaque, sinon mis en attente dans la liste
+ * de tri (ou dessiné tout de suite si GLI_g_bDrawTransparentSpritesNow) */
+void GLI_vDrawWorldPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
+                                GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam)
+{
+    ubiU32 ulSavedMask = GLI_BIG_GLOBALS->ulDrawMask;
+
+    GLI_g_bDrawingWorldSprite = 1;
+    GLI_g_bWorldSpriteFlag = 1;
+    GLI_g_ucWorldSpriteResult = 0;
+    GLI_g_xWorldSpriteParam = (float)ulParam;
+    GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = (GLI_tdstMaterial *)p_vMaterial;
+    GLI_BIG_GLOBALS->ulDrawMask &= GLI_C_ulSpriteDrawMask;
+    GLI_BIG_GLOBALS->ulCurrentDrawMask = GLI_BIG_GLOBALS->ulDrawMask;
+    GLI_BIG_GLOBALS->bTextureWithAlpha = 1;
+    GLI_BIG_GLOBALS->ulUnknown5a650 = 1;
+    GLI_vDoMaterialSelection();
+    if ((GLI_BIG_GLOBALS->ulRenderFlags & GLI_C_ulRenderTransparent) == 0) {
+        GLI_vDrawWorldPlanarSpriteNow(p_fPoint, fSizeX, fSizeY, p_stVpt, GLI_BIG_GLOBALS->ulCurrentMaterialColor);
+    } else if (GLI_g_bDrawTransparentSpritesNow != 0) {
+        GLI_DRV_vBeginNewLightSet();
+        GLI_vDoTransparentTextureSelection();
+        GLI_vDrawWorldPlanarSpriteNow(p_fPoint, fSizeX, fSizeY, p_stVpt, GLI_BIG_GLOBALS->ulCurrentMaterialColor);
+    } else {
+        ubiU32 ulColor = GLI_BIG_GLOBALS->ulCurrentMaterialColor;
+        GLI_tdstTransparentWorldSprite *p_stSprite = GLI_fn_p_stNewTransparentWorldSprite();
+
+        if (p_stSprite != NULL) {
+            p_stSprite->cType = GLI_C_cPlanarSprite;
+            R3_MemMove(p_stSprite->a3_fPoint, p_fPoint, sizeof(p_stSprite->a3_fPoint));
+            p_stSprite->p_stMaterial = (GLI_tdstMaterial *)p_vMaterial;
+            p_stSprite->a3_fPoint2[0] = fSizeX;
+            p_stSprite->a3_fPoint2[1] = fSizeY;
+            p_stSprite->ulColor = ulColor;
+            GLI_v_AddNodeInZList(p_stSprite, GLI_C_ulZListSpritePriority, 0);
+        }
+    }
+    GLI_BIG_GLOBALS->ulUnknown5a650 = 0;
+    GLI_BIG_GLOBALS->ulDrawMask = ulSavedMask;
+    GLI_g_bWorldSpriteFlag = 0;
+    GLI_g_bDrawingWorldSprite = 0;
+}
+
+/* 0x10e490 : quadrilatère du monde (quatre sommets) : comme GLI_vDrawWorldPlanarSprite */
+void GLI_vDrawWorldQuad(GLD_tdstViewportAttributes *p_stVpt, float *p_fA, float *p_fB, float *p_fC, float *p_fD,
+                        void *p_vMaterial)
+{
+    GLI_tdstInternalGlobalValues *p_stGlobals = GLI_BIG_GLOBALS;
+
+    (void)p_stVpt;
+    p_stGlobals->p_stCurrentObject = NULL;
+    GLI_g_bWorldSpriteFlag = 1;
+    GLI_g_xWorldSpriteParam = 1.0f;
+    GLI_g_bDrawingWorldSprite = 1;
+    GLI_g_ucWorldSpriteResult = 0;
+    p_stGlobals->p_stCurrentAnimatedMaterial = (GLI_tdstMaterial *)p_vMaterial;
+    p_stGlobals->ulDrawMask = GLI_C_ulSpriteDrawMask;
+    GLI_vDoMaterialSelection();
+    if ((p_stGlobals->ulRenderFlags & GLI_C_ulRenderTransparent) == 0) {
+        GLI_vDrawWorldQuadNow(p_fA, p_fB, p_fC, p_fD, p_stGlobals->ulCurrentMaterialColor);
+    } else if (GLI_g_bDrawTransparentSpritesNow != 0) {
+        GLI_DRV_vBeginNewLightSet();
+        GLI_vDoTransparentTextureSelection();
+        GLI_vDrawWorldQuadNow(p_fA, p_fB, p_fC, p_fD, p_stGlobals->ulCurrentMaterialColor);
+    } else {
+        ubiU32 ulColor = p_stGlobals->ulCurrentMaterialColor;
+        GLI_tdstTransparentWorldSprite *p_stSprite = GLI_fn_p_stNewTransparentWorldSprite();
+
+        if (p_stSprite != NULL) {
+            p_stSprite->cType = GLI_C_cQuad;
+            R3_MemMove(p_stSprite->a3_fPoint, p_fA, sizeof(p_stSprite->a3_fPoint));
+            R3_MemMove(p_stSprite->a3_fPoint2, p_fB, sizeof(p_stSprite->a3_fPoint2));
+            R3_MemMove(p_stSprite->a3_fPoint3, p_fC, sizeof(p_stSprite->a3_fPoint3));
+            R3_MemMove(p_stSprite->a3_fPoint4, p_fD, sizeof(p_stSprite->a3_fPoint4));
+            p_stSprite->p_stMaterial = (GLI_tdstMaterial *)p_vMaterial;
+            p_stSprite->ulColor = ulColor;
+            GLI_v_AddNodeInZList(p_stSprite, GLI_C_ulZListSpritePriority, 0);
+        }
+    }
+    GLI_g_bWorldSpriteFlag = 0;
+    GLI_g_bDrawingWorldSprite = 0;
+}
+
+void GLI_fn_vSetRenderParametersBeforeTransparencyFace(void);
+
+/* Partie commune des deux sprites plans orientés (le masque de dessin est déjà posé) : dessin tout de suite ou mise
+ * en attente avec ses deux axes ; bColorFromMaterial : couleur du matériau au lieu de ulColor */
+static void GLI_fn_vDrawWorldOrthoPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
+                                               GLD_tdstViewportAttributes *p_stVpt, MTH3D_tdstVector *p_stAxis1,
+                                               MTH3D_tdstVector *p_stAxis2, ubiU32 ulColor,
+                                               ACP_tdxBool bColorFromMaterial)
+{
+    GLI_vDoMaterialSelection();
+    GLI_BIG_GLOBALS->bTextureWithAlpha = 1;
+    GLI_BIG_GLOBALS->ulUnknown5a650 = 1;
+    if ((GLI_BIG_GLOBALS->ulRenderFlags & GLI_C_ulRenderTransparent) == 0) {
+        if (bColorFromMaterial)
+            ulColor = GLI_BIG_GLOBALS->ulCurrentMaterialColor;
+        GLI_vDrawWorldOrthoPlanarSpriteNow(p_fPoint, fSizeX, fSizeY, p_stVpt, ulColor, p_stAxis1, p_stAxis2);
+    } else if (GLI_g_bDrawTransparentSpritesNow != 0) {
+        GLI_DRV_vBeginNewLightSet();
+        GLI_fn_vSetRenderParametersBeforeTransparencyFace();
+        GLI_vDoTransparentTextureSelection();
+        if (bColorFromMaterial)
+            ulColor = GLI_BIG_GLOBALS->ulCurrentMaterialColor;
+        GLI_vDrawWorldOrthoPlanarSpriteNow(p_fPoint, fSizeX, fSizeY, p_stVpt, ulColor, p_stAxis1, p_stAxis2);
+    } else {
+        GLI_tdstTransparentWorldSprite *p_stSprite;
+
+        if (bColorFromMaterial)
+            ulColor = GLI_BIG_GLOBALS->ulCurrentMaterialColor;
+        p_stSprite = GLI_fn_p_stNewTransparentWorldSprite();
+        if (p_stSprite != NULL) {
+            p_stSprite->cType = GLI_C_cOrthoPlanarSprite;
+            R3_MemMove(p_stSprite->a3_fPoint, p_fPoint, sizeof(p_stSprite->a3_fPoint));
+            p_stSprite->p_stMaterial = (GLI_tdstMaterial *)p_vMaterial;
+            p_stSprite->a3_fPoint2[0] = fSizeX;
+            p_stSprite->a3_fPoint2[1] = fSizeY;
+            /* les deux axes suivent la taille (mêmes emplacements que dans GLI_vDrawTransparentWorldSprites) */
+            R3_MemMove(&p_stSprite->a3_fPoint2[2], p_stAxis1, sizeof(MTH3D_tdstVector));
+            R3_MemMove(&p_stSprite->a3_fPoint3[2], p_stAxis2, sizeof(MTH3D_tdstVector));
+            p_stSprite->ulColor = ulColor;
+            GLI_v_AddNodeInZList(p_stSprite, GLI_C_ulZListSpritePriority, 0);
+        }
+    }
+}
+
+/* 0x10cd30 : sprite plan orienté par deux axes, de couleur donnée, masque de dessin sans les bits 0x408 */
+void GLI_vDrawWorldOrthoPlanarSpriteColor(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
+                                          GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam,
+                                          MTH3D_tdstVector *p_stAxis1, MTH3D_tdstVector *p_stAxis2, ubiU32 ulColor)
+{
+    ubiU32 ulSavedMask = GLI_BIG_GLOBALS->ulDrawMask, ulMask;
+
+    GLI_g_bDrawingWorldSprite = 1;
+    GLI_g_bWorldSpriteFlag = 1;
+    GLI_g_ucWorldSpriteResult = 0;
+    GLI_g_xWorldSpriteParam = (float)ulParam;
+    GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = (GLI_tdstMaterial *)p_vMaterial;
+    ulMask = GLI_BIG_GLOBALS->ulDrawMask & GLI_C_ulSpriteDrawMask;
+    GLI_BIG_GLOBALS->ulDrawMask = ulMask;
+    GLI_BIG_GLOBALS->ulCurrentDrawMask = ulMask;
+    GLI_fn_vDrawWorldOrthoPlanarSprite(p_fPoint, p_vMaterial, fSizeX, fSizeY, p_stVpt, p_stAxis1, p_stAxis2, ulColor,
+                                       0);
+    GLI_BIG_GLOBALS->ulUnknown5a650 = 0;
+    GLI_BIG_GLOBALS->ulDrawMask = ulSavedMask;
+    GLI_g_bWorldSpriteFlag = 0;
+    GLI_g_bDrawingWorldSprite = 0;
+}
+
+/* 0x10cfc0 : même chose, couleur du matériau, masque de dessin = type du matériau */
+void GLI_vDrawWorldOrthoPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
+                                     GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam, MTH3D_tdstVector *p_stAxis1,
+                                     MTH3D_tdstVector *p_stAxis2)
+{
+    ubiU32 ulSavedMask = GLI_BIG_GLOBALS->ulDrawMask, ulMask;
+
+    GLI_g_bDrawingWorldSprite = 1;
+    GLI_g_bWorldSpriteFlag = 1;
+    GLI_g_ucWorldSpriteResult = 0;
+    GLI_g_xWorldSpriteParam = (float)ulParam;
+    GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = (GLI_tdstMaterial *)p_vMaterial;
+    ulMask = GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->xMaterialType;
+    GLI_BIG_GLOBALS->ulDrawMask = ulMask;
+    GLI_BIG_GLOBALS->ulCurrentDrawMask = ulMask;
+    GLI_fn_vDrawWorldOrthoPlanarSprite(p_fPoint, p_vMaterial, fSizeX, fSizeY, p_stVpt, p_stAxis1, p_stAxis2, 0, 1);
+    GLI_BIG_GLOBALS->ulUnknown5a650 = 0;
+    GLI_BIG_GLOBALS->ulDrawMask = ulSavedMask;
+    GLI_g_bWorldSpriteFlag = 0;
+    GLI_g_bDrawingWorldSprite = 0;
 }

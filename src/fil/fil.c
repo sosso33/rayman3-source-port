@@ -188,3 +188,206 @@ void FIL_fn_vSaveJPGInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
     FIL_fn_vCloseFile(&stFile);
     FIL_fn_vInvertRedAndBlue(p_stPicture);
 }
+
+/* ===================================================================================================== *
+ * Fichiers (bibliothèque C ou tampon en mémoire), fichiers concaténés, listes (lot jeu)
+ * ===================================================================================================== */
+
+/* Chaînes de la section de code */
+extern char FIL_g_szDot[];                   /* "." */
+extern char FIL_g_szDotDot[];                /* ".." */
+extern char FIL_g_szFmtPath[];               /* "%s\\%s" */
+extern char FIL_g_szFmtString[];             /* "%s" */
+extern char FIL_g_szModeReadBinary[];        /* "rb" */
+
+#define FIL_C_lOpenMode 0x8002              /* mode de _open : binaire, lecture et écriture */
+#define FIL_C_lOpenRights 2048              /* droits passés à _open (supposé) */
+#define FIL_C_ulErrConcatFileReadIncomplete 5
+
+/* Copie à la façon de CodeWarrior : tailles 1, 2, 4 et 8 en une lecture, les autres par BlockMoveData */
+static void FIL_fn_vCopyBlock(void *p_vDst, const void *p_vSrc, ubiS32 lSize)
+{
+    switch (lSize) {
+    case 1: *(ubiU8 *)p_vDst = *(const ubiU8 *)p_vSrc; break;
+    case 2: *(ubiU16 *)p_vDst = *(const ubiU16 *)p_vSrc; break;
+    case 4: *(ubiU32 *)p_vDst = *(const ubiU32 *)p_vSrc; break;
+    case 8:
+        ((ubiU32 *)p_vDst)[0] = ((const ubiU32 *)p_vSrc)[0];
+        ((ubiU32 *)p_vDst)[1] = ((const ubiU32 *)p_vSrc)[1];
+        break;
+    default: R3_MemMove(p_vDst, p_vSrc, (R3_size_t)lSize); break;
+    }
+}
+
+/* 0xa5bd0 — ouvre un fichier (fopen), ou prend szName comme tampon en mémoire */
+void FIL_fn_vOpenFile(FIL_tdstFileFormat_ *p_stFile, char *p_szName, char *p_szMode, ubiU8 bInMemory)
+{
+    if (bInMemory == 0) {
+        p_stFile->bInMemory = 0;
+        p_stFile->p_vHandle = fopen(p_szName, p_szMode);
+        p_stFile->p_ucBegin = NULL;
+    } else {
+        p_stFile->bInMemory = 1;
+        p_stFile->p_vHandle = p_szName;
+        p_stFile->p_ucBegin = (ubiU8 *)p_szName;
+    }
+}
+
+/* 0xa5a30 — lit ulCount éléments de ulSize octets ; rend le nombre d'éléments (fichier) ou d'octets (tampon) */
+ubiU32 FIL_fn_xReadFile(void *p_vBuffer, ubiU32 ulSize, ubiU32 ulCount, FIL_tdstFileFormat_ *p_stFile)
+{
+    ubiU32 ulRead;
+
+    if (p_stFile->bInMemory == 0)
+        return (ubiU32)fread(p_vBuffer, ulSize, ulCount, (R3_FILE *)p_stFile->p_vHandle);
+    ulRead = ulSize * ulCount;
+    FIL_fn_vCopyBlock(p_vBuffer, p_stFile->p_vHandle, (ubiS32)ulRead);
+    p_stFile->p_vHandle = (ubiU8 *)p_stFile->p_vHandle + ulRead;
+    return ulRead;
+}
+
+/* 0xa5910 — écrit ulCount éléments de ulSize octets (même convention que FIL_fn_xReadFile) */
+ubiU32 FIL_fn_xWriteFile(void *p_vBuffer, ubiU32 ulSize, ubiU32 ulCount, FIL_tdstFileFormat_ *p_stFile)
+{
+    ubiU32 ulWritten;
+
+    if (p_stFile->bInMemory == 0)
+        return (ubiU32)fwrite(p_vBuffer, ulSize, ulCount, (R3_FILE *)p_stFile->p_vHandle);
+    ulWritten = ulSize * ulCount;
+    FIL_fn_vCopyBlock(p_stFile->p_vHandle, p_vBuffer, (ubiS32)ulWritten);
+    p_stFile->p_vHandle = (ubiU8 *)p_stFile->p_vHandle + ulWritten;
+    return ulWritten;
+}
+
+/* 0xa5b50 */
+void FIL_fn_vCloseFile(FIL_tdstFileFormat_ *p_stFile)
+{
+    if (p_stFile->bInMemory == 0)
+        fclose((R3_FILE *)p_stFile->p_vHandle);
+}
+
+/* 0xa5880 — position absolue */
+void FIL_fn_vSeekSet(FIL_tdstFileFormat_ *p_stFile, ubiU32 ulPosition)
+{
+    if (p_stFile->bInMemory == 0)
+        fseek((R3_FILE *)p_stFile->p_vHandle, (long)ulPosition, 0);
+    else
+        p_stFile->p_vHandle = p_stFile->p_ucBegin + ulPosition;
+}
+
+/* 0xa6030 — taille du fichier (0 s'il ne s'ouvre pas) */
+ubiU32 FIL_fn_ulGetFileSize(char *szName)
+{
+    ubiU32 ulSize = 0;
+    ubiS32 hFile;
+
+    hFile = _open(szName, FIL_C_lOpenMode, FIL_C_lOpenRights);
+    if (hFile != -1) {
+        ulSize = (ubiU32)_filelength(hFile);
+        _close(hFile);
+    }
+    return ulSize;
+}
+
+/* 0xa63c0 */
+ACP_tdxBool FIL_fn_bIsFileExist(char *szName)
+{
+    ACP_tdxBool bExist = 0;
+    R3_FILE *p_stFile;
+
+    p_stFile = fopen(szName, FIL_g_szModeReadBinary);
+    if (p_stFile != NULL) {
+        fclose(p_stFile);
+        bExist = 1;
+    }
+    return bExist;
+}
+
+/* 0xa56d0 — écriture pour libpng, dans le fichier associé */
+void FIL_fn_vPngWriteFunction(png_struct_def *p_stPng, ubiU8 *p_ucBuffer, ubiU32 ulSize)
+{
+    fwrite(p_ucBuffer, 1, ulSize, (R3_FILE *)png_get_io_ptr(p_stPng));
+}
+
+/* 0xa5d80 — ajoute en fin de liste le fichier trouvé (« chemin\nom », ou le nom seul sans chemin) s'il a tous
+ * les attributs demandés et n'est ni « . » ni « .. » */
+void FIL_TryToInsertFileNameInList(FIL_tdstFileNameList_ *p_stList, char *szPath, _finddata_t *p_stFound,
+                                   ubiU32 ulAttributes)
+{
+    FIL_tdstFileNameListElement_ *p_stElement;
+    ubiU32 ulLength;
+
+    if (ulAttributes != (ulAttributes & p_stFound->ulAttributes))
+        return;
+    if (strcmp(p_stFound->szName, FIL_g_szDot) == 0)
+        return;
+    if (strcmp(p_stFound->szName, FIL_g_szDotDot) == 0)
+        return;
+    p_stElement = HMU_fn_p_vMalloc(sizeof(FIL_tdstFileNameListElement_), FIL_C_ucMemoryChannel);
+    p_stElement->p_stNext = NULL;
+    p_stElement->p_stPrev = NULL;
+    p_stElement->p_stFather = NULL;
+    if (*szPath != '\0') {
+        ulLength = strlen(p_stFound->szName);
+        p_stElement->p_szFileName = HMU_fn_p_vMalloc(strlen(szPath) + (ulLength + 2), FIL_C_ucMemoryChannel);
+        sprintf(p_stElement->p_szFileName, FIL_g_szFmtPath, szPath, p_stFound->szName);
+    } else {
+        p_stElement->p_szFileName = HMU_fn_p_vMalloc(strlen(p_stFound->szName) + 1, FIL_C_ucMemoryChannel);
+        sprintf(p_stElement->p_szFileName, FIL_g_szFmtString, p_stFound->szName);
+    }
+    /* retrait d'une liste éventuelle (macro de liste : sans effet sur un élément neuf) */
+    if (p_stElement->p_stNext != NULL)
+        p_stElement->p_stNext->p_stPrev = p_stElement->p_stPrev;
+    if (p_stElement->p_stPrev != NULL)
+        p_stElement->p_stPrev->p_stNext = p_stElement->p_stNext;
+    if (p_stElement->p_stFather != NULL) {
+        p_stElement->p_stFather->ulNumberOfFiles--;
+        if (p_stElement->p_stFather->p_stFirst == p_stElement)
+            p_stElement->p_stFather->p_stFirst = p_stElement->p_stNext;
+        if (p_stElement->p_stFather->p_stLast == p_stElement)
+            p_stElement->p_stFather->p_stLast = p_stElement->p_stPrev;
+    }
+    p_stElement->p_stPrev = NULL;
+    p_stElement->p_stFather = NULL;
+    p_stElement->p_stNext = NULL;
+    /* ajout en fin */
+    p_stElement->p_stPrev = p_stList->p_stLast;
+    p_stElement->p_stFather = p_stList;
+    if (p_stList->p_stFirst == NULL)
+        p_stList->p_stFirst = p_stElement;
+    else
+        p_stList->p_stLast->p_stNext = p_stElement;
+    p_stList->p_stLast = p_stElement;
+    p_stList->ulNumberOfFiles++;
+}
+
+/* 0xa1700 */
+void FIL_fn_vCloseConcatFile(FIL_tdstConcatFile_ **p_p_stFile)
+{
+    if (*p_p_stFile == NULL)
+        return;
+    fclose((R3_FILE *)(*p_p_stFile)->p_stFile);
+    fn_vDestroyConcatFileHandle(*p_p_stFile);
+    *p_p_stFile = NULL;
+}
+
+/* 0xa10a0 — ferme un fichier lu dans un fichier concaténé (erreur signalée si la lecture n'est pas allée au
+ * bout, supposé) et libère son tampon */
+void FIL_fn_vCloseFileInConcatFile(FIL_tdstFileInConcatFile_ **p_p_stFile)
+{
+    FIL_tdstFileInConcatFile_ *p_stFile = *p_p_stFile;
+
+    if (p_stFile->ucUnknown01 != 0 && p_stFile->ulUnknown18 == p_stFile->ulUnknown14 && p_stFile->ulUnknown20 != 0
+        && p_stFile->ulUnknown2c != p_stFile->ulUnknown20) {
+        Erm_fn_ClearLastError(0);
+        Erm_fn_v_UpdateLastError(6, FIL_g_ucModuleId, 0, FIL_C_ulErrConcatFileReadIncomplete, -1, 255, 255, NULL);
+    }
+    if ((*p_p_stFile)->bInMemory == 0)
+        fclose((R3_FILE *)(*p_p_stFile)->p_vHandle);
+    if (p_p_stFile != NULL) {
+        if ((*p_p_stFile)->p_vCache != NULL)
+            HMU_fn_vFree(&(*p_p_stFile)->p_vCache, 1);
+        HMU_fn_vFree((void **)p_p_stFile, 1);
+        *p_p_stFile = NULL;
+    }
+}

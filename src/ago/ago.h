@@ -142,7 +142,7 @@ typedef struct AGO2_Part_ {
     ubiU32 ulType;                            /* +0x04 */
     ubiU32 ulChannel;                         /* +0x08 */
     AGO_tdstMaterial_ *p_stMaterial;          /* +0x0c */
-    ubiU32 ulUnknown10;                       /* +0x10 */
+    void *p_vMaterial2;                       /* +0x10 second matériau (abeilles, supposé) */
     void *a_p_vCallbacks[4];                  /* +0x14 fonctions de rappel (vecteurs CFM : affichage, traitement…) */
     ubiU32 ulUnknown24;                       /* +0x24 */
     ubiU32 ulSpriteFlags;                     /* +0x28 transmis à GLI_vDrawWorldSprite */
@@ -154,16 +154,20 @@ typedef struct AGO2_Part_ {
     MTH3D_tdstVector stEnd;                   /* +0x48 autre extrémité (éclair) */
     ubiU32 ulUnknown54;                       /* +0x54 */
     MTH_tdxReal xAlpha;                       /* +0x58 */
-    ubiU32 ulUnknown5c;                       /* +0x5c */
+    MTH_tdxReal xFadeSpeed;                   /* +0x5c vitesse d'extinction (feu, flot ; supposé) */
     MTH_tdxReal xSizeX;                       /* +0x60 */
     MTH_tdxReal xSizeY;                       /* +0x64 */
-    ubiU8 aUnknown68[0x28];                   /* +0x68 */
+    ubiU8 aUnknown68[0x70 - 0x68];            /* +0x68 */
+    ubiU32 ulMemHandle;                       /* +0x70 poignée AGO2_MEM des particules du groupe (0 : aucune) */
+    ubiS32 lNbParticles;                      /* +0x74 nombre de particules du groupe (supposé) */
+    ubiU8 aUnknown78[0x90 - 0x78];            /* +0x78 */
     MTH_tdxReal xScale;                       /* +0x90 taille des éclats de glace */
     ubiU8 aUnknown94[0x3c];                   /* +0x94 */
 } AGO2_Part_;
 typedef AGO2_Part_ AGO2_tdstPart;
 R3_CHECK_OFFSET(AGO2_Part_, stEnd, 0x48);
 R3_CHECK_OFFSET(AGO2_Part_, xScale, 0x90);
+R3_CHECK_OFFSET(AGO2_Part_, ulMemHandle, 0x70);
 _Static_assert(sizeof(AGO2_Part_) == 208, "AGO2_Part_");
 
 /* ======================================================================================================

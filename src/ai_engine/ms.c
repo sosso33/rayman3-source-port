@@ -580,7 +580,7 @@ static void fn_vMSSoundInsertInSaiTables(tdstMSSound *p_stMSSound)
 {
     SAI_fn_bInsertLongInTable(&p_stMSSound->lSaturationDistance, C_uwSaiFlags);
     SAI_fn_bInsertLongInTable(&p_stMSSound->lBackGroundDistance, C_uwSaiFlags);
-    SAI_fn_bInsertCharInTable(&p_stMSSound->lUnknown08, C_uwSaiFlags);
+    SAI_fn_bInsertCharInTable(&p_stMSSound->ucRollOffFlag, C_uwSaiFlags);
 }
 
 /* 0x186a70 — à la première initialisation (eObjectInit 1) : valeurs sauvegardées, pas de personnage mécanique */
@@ -602,7 +602,7 @@ void fn_vMSSoundFree(tdstEngineObject *p_stObject)
     p_stMSSound = p_stObject->h_MSSound;
     SAI_fn_bRemoveValueFromTable(&p_stMSSound->lSaturationDistance, C_uwSaiFlags);
     SAI_fn_bRemoveValueFromTable(&p_stMSSound->lBackGroundDistance, C_uwSaiFlags);
-    SAI_fn_bRemoveValueFromTable(&p_stMSSound->lUnknown08, C_uwSaiFlags);
+    SAI_fn_bRemoveValueFromTable(&p_stMSSound->ucRollOffFlag, C_uwSaiFlags);
 }
 
 /* 0x186cb0 */

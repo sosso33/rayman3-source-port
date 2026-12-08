@@ -9,3 +9,4 @@ INO_g_ulInitError	0x1ee8e0	4	ubiU32 : erreur à l'initialisation (aucun périph�
 INO_g_a_stDeviceDesc	0x1e1c80	52240	INO_tdstDeviceDesc[20] : description des périphériques disponibles (2612 octets chacune)
 INO_g_uwNbKeys	0x1ee9a8	2	ubiU16 : nombre de touches du clavier à examiner
 INO_g_a_uwKeyCodes	0x1ee9b0	512	ubiU16[] : codes des touches à examiner (taille estimée : 256 touches)
+GLD_g_ucErmModuleId	0x133c4	1	ubiU8 : identifiant du module GLD auprès du gestionnaire d'erreurs (supposé)

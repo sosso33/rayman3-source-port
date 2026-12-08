@@ -28,8 +28,9 @@ typedef struct VIG_tdstVignetteStructure {
     ubiU8 bLoaded;                            /* +0x814 (supposé) */
     ubiU8 aUnknown815[3];
     ubiU32 ulBarMaxValue;                     /* +0x818 (supposé ; mis à 100 s'il est nul) */
-    ubiU8 aUnknown81c[8];
-    ubiU32 ulBarCurrentValue;                 /* +0x824 (supposé) */
+    ubiU32 ulBarAccumulatedValue;             /* +0x81c somme des avancées demandées */
+    ubiU32 ulBarDrawnPos;                     /* +0x820 position (en pixels) déjà dessinée */
+    ubiU32 ulBarCurrentValue;                 /* +0x824 position (en pixels) à atteindre (supposé) */
     ubiU32 ulBarLeft;                         /* +0x828 */
     ubiU32 ulBarTop;                          /* +0x82c */
     ubiU32 ulBarRight;                        /* +0x830 */
@@ -77,5 +78,13 @@ void GLI_fn_vBlitSurfaceForBlitInBackBuffer(void *p_vSurface, ubiU32 ulWidth, ub
 ACP_tdxBool GLD_bGetViewportAttributes(ubiS16 hDev, ubiS16 hVpt, GLD_tdstViewportAttributes *p_stVpt);
 void FIL_fn_vCloseConcatFile(FIL_tdstConcatFile_ **p_p_stFile);
 ubiU8 Erm_fn_ucInitErrMsg(void);
+FIL_tdstConcatFile_ *FIL_fn_vOpenConcatFile(char *szName);
+void GAM_fn_vEnterTransitionCriticalSection(void);
+void GAM_fn_vLeaveTransitionCriticalSection(void);
+ACP_tdxBool MAIN_fn_bIsAppliActiveAndReady(void);
+void MAIN_fn_vCheckForEvent(void);
+void MAIN_fn_vTreatWindowsMessages(void);
+ACP_tdxBool GLD_bFlipDeviceWithSynchro(ubiS16 hDev, GLD_tdeSynchro eSynchro);
+void GLI_fn_vDoCompleteFadeIn(ubiU32 ulParam, void *p_vSurface);
 
 #endif

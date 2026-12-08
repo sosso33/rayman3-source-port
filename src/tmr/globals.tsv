@@ -4,3 +4,4 @@ TMR_g_wNbTimers	0x1fd98	2	ubiS16 : nombre de minuteries créées
 TMR_g_a_stTimers	0x1fda0	576	TMR_tdstTimer[16]
 TMR_g_a_ulHighResFrequency	0x1ffe0	12	ubiU32[3] : fréquences des types 5 à 7 (supposé ; indexé par type - 5)
 TMR_g_a_ulFrequency	0x1ffec	8	ubiU32[2] : fréquence de chaque type de compteur (0 : type inconnu)
+TMR_g_wErmInitDone	0x1fd94	2	ubiS16 : identifiant Erm du module demandé (supposé)

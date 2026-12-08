@@ -1,0 +1,4 @@
+# Globales du module RND (format de src/platform/r3_globals.tsv)
+RND_g_stRandomStructure	0x275070	220	RND_tdstRandomStructure : table aléatoire et positions des canaux (voir src/rnd/rnd.h)
+RND_g_ulRandomShift	0x1f8928	4	ubiU32 : décalage ajouté à chaque lecture (modulo 255), rôle supposé
+RND_g_ucModuleId	0x11b5c	1	ubiU8 : identifiant du module RND auprès d'Erm (255 tant que non attribué)

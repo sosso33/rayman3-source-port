@@ -6,6 +6,7 @@
 #define R3_FIL_H
 
 #include "../platform/r3_base.h"
+#include "../platform/r3_port.h"
 
 /* Image en mémoire */
 typedef struct FIL_tdstPictureDesc_ {
@@ -37,12 +38,49 @@ typedef struct FIL_tdstConcatFile_ FIL_tdstConcatFile_;
 typedef struct FIL_tdstFileFormat_ FIL_tdstFileFormat_;
 typedef struct png_struct_def png_struct_def;
 
-/* Fichier ouvert (FIL_tdstFileFormat, 12 octets ; vue partielle) */
+/* Fichier ouvert (FIL_tdstFileFormat, 12 octets) : fichier de la bibliothèque C, ou tampon en mémoire lu ou
+ * écrit comme un fichier */
 struct FIL_tdstFileFormat_ {
-    ubiU8 aUnknown00[4];
-    void *p_vHandle;                          /* +0x04 nul si l'ouverture a échoué (supposé) */
-    ubiU8 aUnknown08[4];
+    ubiU8 bInMemory;                          /* +0x00 non nul : p_vHandle est la position dans un tampon */
+    ubiU8 aUnknown01[3];
+    void *p_vHandle;                          /* +0x04 FILE* (nul si l'ouverture a échoué), ou position courante */
+    ubiU8 *p_ucBegin;                         /* +0x08 début du tampon (nul pour un fichier) */
 };
+R3_CHECK_OFFSET(FIL_tdstFileFormat_, p_ucBegin, 0x08);
+
+/* Fichier concaténé (vue partielle ; src/ai_interp/misc.c en a une vue locale) */
+struct FIL_tdstConcatFile_ {
+    void *p_stFile;                           /* +0x00 FILE* du fichier concaténé */
+    ubiU32 ulNbPaths;                         /* +0x04 */
+    ubiU32 ulNbEntries;                       /* +0x08 */
+    ubiU32 ulUnknown0c;
+    char **d_szPaths;                         /* +0x10 */
+    void *d_stEntries;                        /* +0x14 */
+};
+
+/* Fichier ouvert dans un fichier concaténé (vue partielle) */
+typedef struct FIL_tdstFileInConcatFile_ {
+    ubiU8 bInMemory;                          /* +0x00 comme FIL_tdstFileFormat_ */
+    ubiU8 ucUnknown01;                        /* +0x01 non nul : contrôle de fin de lecture (supposé) */
+    ubiU8 aUnknown02[2];
+    void *p_vHandle;                          /* +0x04 FILE* (supposé) */
+    ubiU8 aUnknown08[0x14 - 0x08];
+    ubiU32 ulUnknown14;                       /* +0x14 */
+    ubiU32 ulUnknown18;                       /* +0x18 */
+    ubiU8 aUnknown1c[0x20 - 0x1c];
+    ubiU32 ulUnknown20;                       /* +0x20 */
+    ubiU8 aUnknown24[0x2c - 0x24];
+    ubiU32 ulUnknown2c;                       /* +0x2c */
+    void *p_vCache;                           /* +0x30 tampon de lecture (supposé) */
+} FIL_tdstFileInConcatFile_;
+R3_CHECK_OFFSET(FIL_tdstFileInConcatFile_, p_vCache, 0x30);
+
+/* Fichier trouvé (_finddata_t, vue partielle) */
+typedef struct _finddata_t {
+    ubiU32 ulAttributes;                      /* +0x00 */
+    ubiU8 aUnknown04[0x14 - 0x04];
+    char szName[260];                         /* +0x14 */
+} _finddata_t;
 
 /* Structures de la libjpeg utilisées par FIL_fn_vSaveJPGInFile (vues partielles) */
 typedef struct jpeg_error_mgr {
@@ -96,8 +134,21 @@ void FIL_vDivideBitmapBy2InY(FIL_tdstPictureDesc_ *p_stDst, FIL_tdstPictureDesc_
 ubiU32 FIL_fn_xReadFile(void *p_vBuffer, ubiU32 ulSize, ubiU32 ulCount, FIL_tdstFileFormat_ *p_stFile);
 void FIL_fn_vSearchInFile(FIL_tdstFileNameList_ *p_stList, char *p_szPattern, ubiU32 ulFlags);
 ubiU8 FIL_fn_bValidatePath(char *p_szPath, char *p_szName);
-void FIL_fn_vOpenFile(FIL_tdstFileFormat_ *p_stFile, char *p_szName, char *p_szMode, ubiU8 ucFlags);
+void FIL_fn_vOpenFile(FIL_tdstFileFormat_ *p_stFile, char *p_szName, char *p_szMode, ubiU8 bInMemory);
 void FIL_fn_vCloseFile(FIL_tdstFileFormat_ *p_stFile);
+ubiU32 FIL_fn_xWriteFile(void *p_vBuffer, ubiU32 ulSize, ubiU32 ulCount, FIL_tdstFileFormat_ *p_stFile);
+void FIL_fn_vSeekSet(FIL_tdstFileFormat_ *p_stFile, ubiU32 ulPosition);
+ubiU32 FIL_fn_ulGetFileSize(char *szName);
+ACP_tdxBool FIL_fn_bIsFileExist(char *szName);
+void FIL_fn_vPngWriteFunction(png_struct_def *p_stPng, ubiU8 *p_ucBuffer, ubiU32 ulSize);
+void FIL_TryToInsertFileNameInList(FIL_tdstFileNameList_ *p_stList, char *szPath, _finddata_t *p_stFound,
+                                   ubiU32 ulAttributes);
+void FIL_fn_vCloseConcatFile(FIL_tdstConcatFile_ **p_p_stFile);
+void FIL_fn_vCloseFileInConcatFile(FIL_tdstFileInConcatFile_ **p_p_stFile);
+void fn_vDestroyConcatFileHandle(FIL_tdstConcatFile_ *p_stFile);
+void Erm_fn_ClearLastError(ubiU32 ulChannel);
+void Erm_fn_v_UpdateLastError(ubiU16 uwModuleId, ubiU8 ucChannel, ubiU32 ulErrorNumber, ubiU16 uwSeverity,
+                              ubiS32 lDebugLevel, ubiU8 ucTypeOfError, ubiU8 ucMode, char *szMessage);
 
 /* Fonctions d'autres modules pas encore recompilées */
 void HMU_fn_vFree(void **p_p_vBlock, ubiU8 ucChannel);

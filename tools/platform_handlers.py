@@ -14,6 +14,8 @@ décision à part (README).
 import math
 import struct
 
+import pefemu
+
 from unicorn.ppc_const import (UC_PPC_REG_3, UC_PPC_REG_4, UC_PPC_REG_5, UC_PPC_REG_FPR1, UC_PPC_REG_FPR2)
 
 _state = {}
@@ -58,24 +60,24 @@ def _s32(v):
 # --- mémoire et chaînes --------------------------------------------------------------------------
 def memmove(e):
     d, s, n = _r(e, 0), _r(e, 1), _r(e, 2)
-    if n:
-        e.write(d, e.read(s, n))
+    pefemu.copy_mem(e, d, s, n)
     _ret(e, d)
 
 
 def memset(e):
     d, c, n = _r(e, 0), _r(e, 1), _r(e, 2)
-    if n:
-        e.write(d, bytes([c & 0xFF]) * n)
+    pefemu.fill_mem(e, d, c, n)
     _ret(e, d)
 
 
 def memcmp(e):
     a, b, n = _r(e, 0), _r(e, 1), _r(e, 2)
-    x, y = e.read(a, n), e.read(b, n)
     r = 0
-    for i in range(n):
-        if x[i] != y[i]:
+    for k in range(0, n, pefemu.CHUNK):           # par blocs : n aléatoire jusqu'à 4 Go
+        c = min(pefemu.CHUNK, n - k)
+        x, y = e.read(a + k, c), e.read(b + k, c)
+        if x != y:
+            i = next(i for i in range(c) if x[i] != y[i])
             r = x[i] - y[i]
             break
     _ret(e, r)
@@ -94,7 +96,9 @@ def strcpy(e):
 def strncpy(e):
     d, s, n = _r(e, 0), _r(e, 1), _r(e, 2)
     src = _cstr(e, s)[:n]
-    e.write(d, (src + b"\0" * n)[:n])
+    e.write(d, src[:n])
+    if n > len(src):
+        pefemu.fill_mem(e, d + len(src), 0, n - len(src))   # complété par des zéros, par blocs
     _ret(e, d)
 
 

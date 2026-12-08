@@ -4,3 +4,11 @@ WAT_g_bCapsTested	0x19aef8	4	ubiS32 : capacités du périphérique déjà testé
 WAT_g_bCapsOk	0x19aef4	4	ubiU32 : TextureOpCaps contient ADDSIGNED et SUBTRACT
 WAT_g_ulTextureSize	0x10350	4	ubiU32 : taille de la texture d eau
 WAT_g_ulTextureHalfSizeMinus1	0x10354	4	ubiU32 : taille / 2 - 1
+WAT_g_ulWaterTextureStage	0x19ae5c	4	ubiU32 : étage de texture « watereffect » du dernier matériau testé
+WAT_g_a2_p_stWaveTextures	0x19ae88	8	IDirect3DTexture8*[2] : textures des vagues (supposé)
+WAT_g_p_stWaterTexture	0x19ae80	4	IDirect3DTexture8* : texture de l'eau (supposé)
+WAT_g_p_vHeightBuffer	0x19aed4	4	void* : tampon de hauteurs (supposé)
+WAT_g_p_vHeightBuffer2	0x19aed8	4	void* : second tampon de hauteurs (supposé)
+WAT_g_ulUnknown19aef0	0x19aef0	4	ubiU32 : remis à 0 par WAT_vClose (rôle inconnu)
+WAT_g_ulUnknown19aefc	0x19aefc	4	ubiU32 : remis à 0 par WAT_vClose (rôle inconnu)
+WAT_g_szWaterEffect	code:0x29ae78	12	char[] : "watereffect"

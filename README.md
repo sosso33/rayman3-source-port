@@ -194,7 +194,8 @@ mémoire (`Mmg_tdstBlockInfo`, `tdstBlockInfoPriv`), micros (`tdstMicroList` con
 
 ### Bancs
 
-`tools/difftest2.py [-n CAS] [--src mod,…] [--build DIR] [--json FICHIER] [MOTIF…]` (banc principal) :
+`tools/difftest2.py [-n CAS] [--src mod,…] [--build DIR] [--json FICHIER] [-j PROCESSUS] [--no-cache] [-v] [MOTIF…]`
+(banc principal) :
 - compile `src/` pour PowerPC (clang `--target=powerpc-unknown-linux-gnu -mcpu=7450`, lié à 0x30100000) et le
   charge dans le même Unicorn que le fragment d'origine ; **Unicorn de rosetta-ppc, fidèle au 7447A**
   (`tools/build_unicorn_g4.sh` → `build/unicorn-g4/`, chargé automatiquement : `fctiw`, FPSCR, AltiVec…) ;
@@ -202,12 +203,40 @@ mémoire (`Mmg_tdstBlockInfo`, `tdstBlockInfoPriv`), micros (`tdstMicroList` con
   arguments d'après le nom décoré, globales lues par la fonction tirées au hasard ; tirages répétés jusqu'à
   n cas où l'original s'exécute sans faute ; pile et mémoire de test remises à zéro avant chaque exécution ;
 - compare au bit près zone, globales, r3 (sur la largeur du type de retour) et f1 ; le type de retour vient de
-  la notation hongroise, et pour « x » de ce que l'original écrit réellement (f1, r3 ou rien) ;
+  la notation hongroise, et pour « x » de ce que l'original écrit réellement (f1, r3 ou rien) ; quand la
+  définition C le contredit sur la nature du résultat (réel dans f1 / entier ou pointeur dans r3), le type C
+  l'emporte (`int2dB` rend un réel sans préfixe, `INT_fn_xTrinomeResolution` un nombre malgré son « x ») ;
+- un tirage où **seul l'original fait une faute** (pointeur aléatoire lu, souvent par une lecture sans effet que
+  clang supprime ou retarde) est indécidable, comme une faute des deux côtés : entrée invalide pour l'original ; le
+  verdict repose sur les tirages où l'original s'exécute sans faute (compte `orig_faults` dans le JSON). Une faute
+  du seul code recompilé reste un ÉCHEC ;
+- **cache** (`tools/benchcache.py`, `build/bench_cache/`) : une copie d'origine n'est rejouée que si son empreinte
+  a changé : assembleur normalisé de la fonction recompilée et de toutes les fonctions recompilées qu'elle appelle
+  (constantes et chaînes par leur contenu, étiquettes internes renumérotées : un commentaire ou une fonction
+  voisine modifiée ne compte pas), adresses des globales et fonctions d'origine utilisées, signature, registre de
+  retour comparé, globales tirées, nombre de cas, graine, et version du banc (contenu de ses outils : toute
+  modification du banc rejoue tout). `--no-cache` rejoue tout. Les résultats repris sont marqués `[cache]` ;
+- **parallèle** : compilation une fois, puis les copies sont réparties sur `-j` processus (fork ; défaut : cœurs
+  − 1), les plus longues d'abord (durée du dernier passage, champ `secs` du JSON), un processus neuf par copie ;
+  `BUILD/en_cours/<pid>` nomme la fonction en cours de chaque processus ;
+- **nombre de cas** : 50 par défaut pendant le travail, 200 dans `suite.py` ; un résultat en cache obtenu avec au
+  moins autant de cas est repris ;
+- **vitesse** (mesure du 2026-12-08 sur geo, col, cam, hie : 385 s cumulées → 94 s) : la zone de test et les
+  globales sont prises dans une réserve de 4 Mo de mots aléatoires générée une fois (graine fixe), au lieu de
+  1024 tirages Python par cas (88 % du temps) ; la version recompilée n'est pas exécutée quand l'original fait une
+  faute ou atteint la limite (tirage indécidable). Limite d'une exécution : 2 millions d'instructions
+  (`R3_BENCH_LIMIT=instructions:N`, ou `temps:MICROSECONDES` : le compte d'instructions d'Unicorn coûte un crochet
+  par instruction, sans effet mesurable sur ces modules). Champs du JSON : `secs`, `limits` (exécutions arrêtées
+  par la limite), `secs_limits` ;
+- **garde-fous mémoire** : copies mémoire des gestionnaires (`memset`, `memmove`…) par blocs de 64 Ko (une taille
+  aléatoire allait jusqu'à 4 Go et a rempli la mémoire d'échange), journal des appels plafonné à 20 000 entrées,
+  copie abandonnée en ERREUR au-delà de 2 Go ;
 - tout appel du code recompilé vers une fonction pas encore recompilée passe par un raccord SysV → CFM généré,
   qui appelle l'original : les deux versions exécutent le même code appelé.
 `tools/difftest.py` : version sans globales ni appels (bibliothèque commune du précédent).
-`tools/suite.py [-n CAS] [-j PROCESSUS]` : toute la recompilation au banc, un processus par module en parallèle
-(appels entre modules vers l'original) → `build/suite/bilan.txt`, journaux par module, `build/difftest.json`.
+`tools/suite.py [-n CAS] [-j MODULES] [--jt PROCESSUS] [--no-cache]` : toute la recompilation au banc, module par
+module (appels entre modules vers l'original), `-j` modules à la fois (défaut 3), chacun sur `--jt` processus ; fin :
+cache fusionné → `build/suite/bilan.txt`, journaux par module, `build/difftest.json`.
 `tools/fundump.py [--indirect] [--imports] MODULES` : fonctions à écrire (appels et globales annotés, appelées
 d'abord ; appels indirects avec `--indirect`, appels de bibliothèque avec `--imports` ; module `-` : fonctions sans
 préfixe, surtout l'IA).
@@ -224,12 +253,16 @@ destination, taille)` s'écrit `R3_MemMove(destination, source, taille)`. Banc s
 fonction de la version Mac présente dans l'instantané ; pour `sprintf`/`printf`/`sscanf`, arguments recalés d'après la
 chaîne de format (sous CFM un double variable occupe aussi deux mots entiers ; vérifié contre le vrai `sprintf`).
 Banc aléatoire : même code d'import que l'original (servi en Python s'il a un gestionnaire, sinon `li r3,0`), et
-**journal des appels sans effet visible comparé** (nom et arguments connus, `imports.ARGS`). `tools/platform_handlers.py` : bibliothèque C (mémoire, chaînes, `rand` de MSL, mathématiques) servie à
+**journal des appels sans effet visible comparé** (nom et arguments connus, `imports.ARGS` ; un argument qui pointe
+dans une constante, section de code de l'original ou image recompilée, est comparé par son texte : une chaîne
+littérale du C n'est pas à l'adresse de celle du jeu, elle s'écrit donc normalement en C). `tools/platform_handlers.py` : bibliothèque C (mémoire, chaînes, `rand` de MSL, mathématiques) servie à
 l'identique aux deux versions.
 
 Fiabilité du banc (corrigée au fil de la vague 2) : code d'origine, codes des imports et code recompilé en lecture
 seule ; pile de l'émulateur à 0x5C000000 (hors des valeurs des flottants tirés au hasard) ; pages de données écrites
-restaurées (y compris par les gestionnaires Python) ; mémoire de test et pile remises à zéro ; arguments au-delà de
+restaurées (y compris par les gestionnaires Python) ; mémoire de test et pile entière (1 Mo) remises à zéro ;
+résultat d'un gestionnaire Python d'import conservé (avant le 2026-12-08, le `li r3,0` du code d'import l'écrasait :
+`strlen`, `memset`, `rand`… rendaient 0 des deux côtés) ; arguments au-delà de
 8 mots sur la pile (les deux ABI) et jusqu'à 13 flottants ; seules les globales lues par la fonction tirées au
 hasard. **Une fonction pour laquelle aucun tirage ne s'exécute sans faute dans l'original est « non vérifiée »**
 (rien n'a été comparé) : elle a besoin d'un état global réaliste (captures en jeu, à faire).
@@ -353,3 +386,20 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   74/3/3, snap_r3 19/0/3, snap_r4 361/3/12, snap_r5 134/0/2). Alias restants : `GAM_g_ulDetailsValue` (premier
   champ de `GAM_g_stOptions`), `Mmg_`/`MMG_g_a_p_stBlockInfo…` et `GAM_g_stMicroList`/`GAM_g_p_stMicroInfo`
   (interprétations différentes, non tranchées).
+- 2026-12-07/08, vague 4 (quatre lots en parallèle : `jeu` — PLD, RND, MNC, chargement de GAM, SAV2, FIL, VID, TXT,
+  TFMT, IPT, INO, AGO, côté moteur des personnages ; `moteur` — MAT, CAM, GMT, DNM, MEC, MTH, WP, COL, INT, petits
+  modules ; `ia1` — interprète et procédures restantes de l'IA ; `affichage` — GLI, GLD, GLIDX8, TEX, GEO, VIG, HEA,
+  WAT, SHW, PIC, LUM, M2D), avec les appels aux bibliothèques du système. La session a planté en fin de vague (disque
+  système à 240 Mo, mémoire d'échange pleine, cause extérieure au projet) ; reprise le 2026-12-08. Banc revu (voir
+  « Bancs ») : résultats des gestionnaires d'import enfin rendus (`li r3,0` les écrasait), type de retour d'après
+  le C quand il contredit le nom, faute de l'original seul = indécidable, chaînes comparées par leur texte, pile et
+  **tous les registres** remis à zéro à chaque exécution (r11-r31, flottants, CR, CTR, XER, FPSCR fuyaient d'un
+  tirage à l'autre), cache par empreinte, parallélisme, réserve de mots aléatoires, abandon des fonctions qui
+  bouclent (50 tirages) et budget de 120 s par copie, garde-fous mémoire. Suite complète en 7 min 40 s sans cache.
+  Vrais écarts corrigés : `GEO_fn_vAddObjectToSphere` (liste de points lue une fois avant la boucle),
+  `IPT_fn_vResetInputEntry` (condition du rappel inversée : `bf eq`), `RND_fn_lGetLongRandomValue` (taille de la
+  table relue après l'écriture de l'indice), `fn_p_stCode4LitCentreZDx`/`DimensionZDx` (`stArg` lu non initialisé
+  par `fn_p_stEvalTree`). Suite : **2 248 fonctions d'origine identiques, 0 en échec, 349 non vérifiées** (dont 14
+  arrêtées par le budget, 3 qui bouclent). Restent à faire d'après les rapports des agents : ~200 groupes du lot
+  `jeu`, ~70 du lot `moteur` ; fonctions sautées (méthodes C++, code sans nom : `build/functions.tsv` ne nomme pas
+  0x15bbc0 `Mmg_fn_v_SetModeAlloc`, 0x170470, 0x1705b0, qui bloquent une trentaine de groupes dont HMU).

@@ -1,0 +1,2 @@
+# Globales du module CMP (format de src/platform/r3_globals.tsv)
+CMP_g_ucErmModuleId	0x133cd	1	ubiU8 : identifiant du module CMP auprès du gestionnaire d'erreurs (255 : pas encore attribué)

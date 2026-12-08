@@ -251,3 +251,161 @@ void TXT_fn_vLoadInit(void)
 {
     fn_vInitFont();
 }
+
+/* ===================================================================================================== *
+ * Chaînes numérotées : ajout, modification d'un caractère, réglages (lot jeu)
+ * ===================================================================================================== */
+
+/* Commandes de JFFTXT_vExtendText */
+#define JFFTXT_C_lSetTransparence 0
+#define JFFTXT_C_lNothing 1
+#define JFFTXT_C_lFadeIn 2
+#define JFFTXT_C_lFadeOut 3
+#define JFFTXT_C_lSetSize 4
+#define JFFTXT_C_lSetFrame 5
+#define JFFTXT_C_lSetFrameMode 6
+#define JFFTXT_C_lSetShadow 7
+#define JFFTXT_C_lSetMode80 8
+#define JFFTXT_C_lLastCommand 8
+
+#define TXT_C_ucModeFrameValue 0x04         /* cadre de valeur _JFFTXT.ulUnknown1c (supposé) */
+#define TXT_C_ucModeShadow 0x10             /* (supposé) */
+#define TXT_C_ucMode80 0x80                 /* (rôle inconnu) */
+#define TXT_C_ucMode3D 0x60                 /* texte 3D (MJ_JFFTXT_vAddText3D) */
+#define TXT_C_ucDefaultViewport 255
+
+/* 0x16d640 — remplace un caractère d'une chaîne numérotée */
+void JFFTXT_vModifyCaracter(ubiS32 lString, ubiS32 lIndex, ubiS32 lChar)
+{
+    char *p_szText;
+
+    if (lString >= TXT_C_lMaxStrings)
+        return;
+    p_szText = TXT_g_a_stStrings[lString].p_szText;
+    if (p_szText != NULL)
+        p_szText[lIndex] = (char)lChar;
+}
+
+/* 0x16d6a0 — réglage d'une chaîne numérotée (transparence, fondus, taille, cadre, ombre…) */
+void JFFTXT_vExtendText(ubiS32 lString, ubiS32 lCommand, MTH_tdxReal xValue)
+{
+    _JFFTXT *p_stString;
+    ubiS32 lValue;
+
+    if (lString >= TXT_C_lMaxStrings)
+        return;
+    p_stString = &TXT_g_a_stStrings[lString];
+    if ((ubiU32)lCommand > JFFTXT_C_lLastCommand)
+        return;
+    switch (lCommand) {
+    case JFFTXT_C_lSetTransparence:
+        p_stString->ucTransparence = (ubiU8)R3_FloatToS32(xValue);
+        break;
+    case JFFTXT_C_lNothing:
+        break;
+    case JFFTXT_C_lFadeIn:
+        p_stString->ucMode = TXT_C_ucModeFadeIn;
+        if (p_stString->ucTransparence == 0)
+            p_stString->ucTransparence = 1;
+        break;
+    case JFFTXT_C_lFadeOut:
+        p_stString->ucMode = TXT_C_ucModeFadeOut;
+        break;
+    case JFFTXT_C_lSetSize:
+        p_stString->xSize = xValue;
+        break;
+    case JFFTXT_C_lSetFrame:
+        lValue = R3_FloatToS32(xValue);
+        if (lValue == 0) {
+            p_stString->ucMode &= ~TXT_C_ucModeFrameValue;
+        } else {
+            p_stString->ucMode |= TXT_C_ucModeFrameValue;
+            p_stString->ulUnknown1c = (ubiU32)lValue;
+        }
+        break;
+    case JFFTXT_C_lSetFrameMode:
+        if (xValue == 1.0f)
+            p_stString->ucMode |= TXT_C_ucModeFrame;
+        else
+            p_stString->ucMode &= ~TXT_C_ucModeFrame;
+        break;
+    case JFFTXT_C_lSetShadow:
+        lValue = R3_FloatToS32(xValue);
+        if (lValue == 0) {
+            p_stString->ucMode &= ~TXT_C_ucModeShadow;
+            p_stString->ucUnknown20 = 0;
+        } else if (lValue >= 1 && lValue <= 3) {
+            p_stString->ucMode |= TXT_C_ucModeShadow;
+            p_stString->ucUnknown20 = (ubiU8)lValue;
+        }
+        break;
+    case JFFTXT_C_lSetMode80:
+        lValue = R3_FloatToS32(xValue);
+        if (lValue == 1)
+            p_stString->ucMode |= TXT_C_ucMode80;
+        else if (lValue == 0)
+            p_stString->ucMode &= ~TXT_C_ucMode80;
+        break;
+    }
+}
+
+/* 0x16da40 — place une chaîne numérotée (position x, y et taille dans p_stPosition) */
+void JFFTXT_vAddText(ubiS32 lString, MTH3D_tdstVector *p_stPosition, ubiU8 *p_szText, ubiU8 ucTransparence)
+{
+    _JFFTXT *p_stString;
+
+    if (lString >= TXT_C_lMaxStrings)
+        return;
+    p_stString = &TXT_g_a_stStrings[lString];
+    p_stString->p_szText = (char *)p_szText;
+    p_stString->ulColor = TXT_g_ulDefaultColor;
+    p_stString->ucTransparence = ucTransparence;
+    p_stString->ucUnknown24 = 1;
+    p_stString->ucUnknown19 = 0;
+    p_stString->xX = p_stPosition->xX;
+    p_stString->xY = p_stPosition->xY;
+    p_stString->xSize = p_stPosition->xZ;
+    p_stString->ucMode = 0;
+    p_stString->ucViewport = TXT_C_ucDefaultViewport;
+}
+
+/* 0x16dae0 — idem en 3D, dans la fenêtre lViewport (0 : fenêtre par défaut, sinon numéro + 1) */
+void MJ_JFFTXT_vAddText3D(ubiS32 lViewport, ubiS32 lString, MTH3D_tdstVector *p_stPosition, MTH_tdxReal xSize3D,
+                          ubiU8 *p_szText, ubiU8 ucTransparence, MTH3D_tdstVector *p_stUnused)
+{
+    _JFFTXT *p_stString;
+
+    if (lString >= TXT_C_lMaxStrings)
+        return;
+    p_stString = &TXT_g_a_stStrings[lString];
+    p_stString->p_szText = (char *)p_szText;
+    p_stString->ulColor = TXT_g_ulDefaultColor;
+    p_stString->ucTransparence = ucTransparence;
+    p_stString->ucUnknown19 = 0;
+    p_stString->xX = p_stPosition->xX;
+    p_stString->xY = p_stPosition->xY;
+    p_stString->xSize = p_stPosition->xZ;
+    p_stString->xSize3D = xSize3D;
+    p_stString->ucMode = TXT_C_ucMode3D;
+    p_stString->ucViewport = (lViewport == 0) ? TXT_C_ucDefaultViewport : (ubiU8)(lViewport - 1);
+}
+
+/* 0x16dbb0 — JFFTXT_vAddText dans la fenêtre lViewport (0 : fenêtre par défaut, sinon numéro + 1) */
+void MJ_JFFTXT_vAddText(ubiS32 lViewport, ubiS32 lString, MTH3D_tdstVector *p_stPosition, ubiU8 *p_szText,
+                        ubiU8 ucTransparence)
+{
+    _JFFTXT *p_stString;
+
+    if (lString >= TXT_C_lMaxStrings)
+        return;
+    p_stString = &TXT_g_a_stStrings[lString];
+    p_stString->p_szText = (char *)p_szText;
+    p_stString->ulColor = TXT_g_ulDefaultColor;
+    p_stString->ucTransparence = ucTransparence;
+    p_stString->ucUnknown19 = 0;
+    p_stString->xX = p_stPosition->xX;
+    p_stString->xY = p_stPosition->xY;
+    p_stString->xSize = p_stPosition->xZ;
+    p_stString->ucMode = 0;
+    p_stString->ucViewport = (lViewport == 0) ? TXT_C_ucDefaultViewport : (ubiU8)(lViewport - 1);
+}

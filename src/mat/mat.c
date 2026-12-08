@@ -4,6 +4,7 @@
  * ne traite que ce qui est utile pour le type, comme l'original.
  */
 #include "mat.h"
+#include "../platform/r3_port.h"
 
 #define MAT_C_xOne 1.0f
 #define MAT_C_xZero 0.0f
@@ -831,4 +832,1604 @@ void MAT_fn_vInitTransformationWithNonDiagonalScale(MAT_tdstTransformation *p_st
     p_stT->stScaleVector.xY = xQy;
     p_stT->stScaleVector.xZ = xQz;
     p_stT->stScaleVector.xW = xQw;
+}
+
+/* ======================================================================================================
+ * Vague 4 : fonctions qui appellent la bibliothèque C (sqrt, sin, cos) ou BlockMoveData.
+ * ====================================================================================================== */
+
+#define MAT_C_xHalf 0.5f
+#define MAT_C_xSqrt2 1.4142135381698608f /* facteur appliqué par MAT_fn_xGetMaxScale (type 8) */
+
+/* Inverse de la racine carrée comme CodeWarrior l'écrit en ligne : estimation (frsqrte) puis deux itérations
+ * de Newton. L'estimation du 7447A n'est pas reproduite : le banc (Unicorn) rend 1 / sqrt exact (voir ai_fn2). */
+static MTH_tdxReal MAT_fn_xInvSqrt(MTH_tdxReal xSq)
+{
+    MTH_tdxReal xEst = (MTH_tdxReal)(1.0 / sqrt((double)xSq));
+    MTH_tdxReal xT, xHalfEst;
+
+    xT = xSq * xEst;
+    xHalfEst = MAT_C_xHalf * xEst;
+    xT = -R3_FMS(xEst, xT, MAT_C_xOne);
+    xEst = R3_FMA(xHalfEst, xT, xEst);
+    xT = xSq * xEst;
+    xHalfEst = MAT_C_xHalf * xEst;
+    xT = -R3_FMS(xEst, xT, MAT_C_xOne);
+    return R3_FMA(xHalfEst, xT, xEst);
+}
+
+/* 0x1a5030 : copie d'une transformation (BlockMoveData de 0x54 octets) ; nom non décoré dans l'original */
+void MAT_fn_vCopy(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc)
+{
+    R3_MemMove(p_stDst, p_stSrc, sizeof(MAT_tdstTransformation));
+}
+
+/* 0x145d50 : échelle selon X. Identité, translation, rotation : 1 ; zoom, échelle : composante X du vecteur
+ * d'échelle ; types avec rotation et échelle : norme de la première ligne de la matrice ; type invalide : 0. */
+MTH_tdxReal MAT_fn_xGetXScale(MAT_tdstTransformation *p_stT)
+{
+    MTH4D_tdstMatrix *p_stM = &p_stT->stTransformMatrix;
+
+    switch (p_stT->eType) {
+    case MAT_C_ucIdentityMatrix:
+    case MAT_C_ucTranslation:
+    case MAT_C_ucRotation:
+        return MAT_C_xOne;
+    case MAT_C_ucZoom:
+    case MAT_C_ucScale:
+        return p_stT->stScaleVector.xX;
+    case MAT_C_ucRotationZoom:
+    case MAT_C_ucRotationScale:
+    case MAT_C_ucRotationScaleComplex:
+        return (MTH_tdxReal)sqrt((double)(p_stM->stCol_2.xX * p_stM->stCol_2.xX
+                                          + (p_stM->stCol_0.xX * p_stM->stCol_0.xX
+                                             + p_stM->stCol_1.xX * p_stM->stCol_1.xX)));
+    default:
+        return MAT_C_xZero;
+    }
+}
+
+/* Plus grand de deux flottants comme fsel (a - b >= 0 ? a : b ; NaN : b) */
+static MTH_tdxReal MAT_fn_xSelMax(MTH_tdxReal xA, MTH_tdxReal xB)
+{
+    return (xA - xB >= MAT_C_xZero) ? xA : xB;
+}
+
+/* 0x145e30 : plus grande échelle. Identité, translation, rotation : 1 ; zoom : X ; échelle : plus grande
+ * composante ; type 8 : plus grande norme de colonne, multipliée par racine de 2 ; type invalide : 0. */
+MTH_tdxReal MAT_fn_xGetMaxScale(MAT_tdstTransformation *p_stT)
+{
+    MTH4D_tdstMatrix *p_stM = &p_stT->stTransformMatrix;
+    MTH_tdxReal xSq0, xSq1, xSq2, xMax;
+
+    switch (p_stT->eType) {
+    case MAT_C_ucIdentityMatrix:
+    case MAT_C_ucTranslation:
+    case MAT_C_ucRotation:
+        return MAT_C_xOne;
+    case MAT_C_ucZoom:
+    case MAT_C_ucRotationZoom:
+        return p_stT->stScaleVector.xX;
+    case MAT_C_ucScale:
+    case MAT_C_ucRotationScale:
+        return MAT_fn_xSelMax(p_stT->stScaleVector.xZ,
+                              MAT_fn_xSelMax(p_stT->stScaleVector.xY, p_stT->stScaleVector.xX));
+    case MAT_C_ucRotationScaleComplex:
+        xSq0 = p_stM->stCol_0.xZ * p_stM->stCol_0.xZ
+               + (p_stM->stCol_0.xX * p_stM->stCol_0.xX + p_stM->stCol_0.xY * p_stM->stCol_0.xY);
+        xSq1 = p_stM->stCol_1.xZ * p_stM->stCol_1.xZ
+               + (p_stM->stCol_1.xX * p_stM->stCol_1.xX + p_stM->stCol_1.xY * p_stM->stCol_1.xY);
+        xSq2 = p_stM->stCol_2.xZ * p_stM->stCol_2.xZ
+               + (p_stM->stCol_2.xX * p_stM->stCol_2.xX + p_stM->stCol_2.xY * p_stM->stCol_2.xY);
+        xMax = MAT_fn_xSelMax(xSq2, MAT_fn_xSelMax(xSq1, xSq0));
+        /* racine carrée en ligne (x * 1/racine(x)), sauf pour 0 et 1 */
+        if (!(xMax == MAT_C_xZero) && !(xMax == MAT_C_xOne))
+            xMax = xMax * MAT_fn_xInvSqrt(xMax);
+        return xMax * MAT_C_xSqrt2;
+    default:
+        return MAT_C_xZero;
+    }
+}
+
+/* 0x144990 : rotation pure d'angle xAngle autour de Z (translation nulle, échelle 1) */
+void MAT_fn_vSetZRotation(MAT_tdstTransformation *p_stT, MTH_tdxReal xAngle)
+{
+    MTH_tdxReal xSin = (MTH_tdxReal)sin((double)xAngle);
+    MTH_tdxReal xCos = (MTH_tdxReal)cos((double)xAngle);
+
+    p_stT->eType = MAT_C_ucRotation;
+    MAT_M_Col(p_stT, 0) = (MTH4D_tdstVector){ xCos, xSin, MAT_C_xZero, MAT_C_xZero };
+    MAT_M_Col(p_stT, 1) = (MTH4D_tdstVector){ -xSin, xCos, MAT_C_xZero, MAT_C_xZero };
+    MAT_M_Col(p_stT, 2) = (MTH4D_tdstVector){ MAT_C_xZero, MAT_C_xZero, MAT_C_xOne, MAT_C_xZero };
+    MAT_M_Col(p_stT, 3) = (MTH4D_tdstVector){ MAT_C_xZero, MAT_C_xZero, MAT_C_xZero, MAT_C_xOne };
+    p_stT->stScaleVector = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xOne, MAT_C_xOne, MAT_C_xOne };
+}
+
+/* 0x144ab0 : rotation pure d'angle xAngle autour de X (translation nulle, échelle 1) */
+void MAT_fn_vSetXRotation(MAT_tdstTransformation *p_stT, MTH_tdxReal xAngle)
+{
+    MTH_tdxReal xSin = (MTH_tdxReal)sin((double)xAngle);
+    MTH_tdxReal xCos = (MTH_tdxReal)cos((double)xAngle);
+
+    p_stT->eType = MAT_C_ucRotation;
+    MAT_M_Col(p_stT, 0) = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xZero, MAT_C_xZero, MAT_C_xZero };
+    MAT_M_Col(p_stT, 1) = (MTH4D_tdstVector){ MAT_C_xZero, xCos, xSin, MAT_C_xZero };
+    MAT_M_Col(p_stT, 2) = (MTH4D_tdstVector){ MAT_C_xZero, -xSin, xCos, MAT_C_xZero };
+    MAT_M_Col(p_stT, 3) = (MTH4D_tdstVector){ MAT_C_xZero, MAT_C_xZero, MAT_C_xZero, MAT_C_xOne };
+    p_stT->stScaleVector = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xOne, MAT_C_xOne, MAT_C_xOne };
+}
+
+/* 0x1470e0 : matrice de rotation d'un quaternion quelconque : normé d'abord (divisé par sa norme), puis
+ * comme MAT_fn_vNormQuatToMatrix (même calcul, en ligne dans l'original) */
+void MAT_fn_vQuatToMatrix(MTH4D_tdstMatrix *p_stM, MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xZ, MTH_tdxReal xW)
+{
+    MTH_tdxReal xNorm = (MTH_tdxReal)sqrt((double)(xW * xW + (xZ * xZ + (xX * xX + xY * xY))));
+    MTH_tdxReal xInv = MAT_C_xOne / xNorm;
+
+    MAT_fn_vNormQuatToMatrix(p_stM, xX * xInv, xY * xInv, xZ * xInv, xW * xInv);
+}
+
+/* 0x146070 : retire l'échelle. Sans échelle : simple copie (si destination et source diffèrent) ; zoom ou
+ * échelle : translation seule ; rotation avec zoom ou échelle : chaque colonne divisée par son échelle ;
+ * type 8 : rotation reconstruite d'après le quaternion gardé dans le vecteur d'échelle… de la DESTINATION
+ * (l'original ne lit pas la source dans ce cas), translation de la destination gardée. */
+void MAT_fn_vRemoveScale(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc)
+{
+    MTH4D_tdstMatrix stRotation;
+    MTH_tdxReal xInv;
+
+    switch (p_stSrc->eType) {
+    case MAT_C_ucIdentityMatrix:
+    case MAT_C_ucTranslation:
+    case MAT_C_ucRotation:
+        if (p_stDst != p_stSrc)
+            R3_MemMove(p_stDst, p_stSrc, sizeof(MAT_tdstTransformation));
+        break;
+    case MAT_C_ucZoom:
+    case MAT_C_ucScale:
+        p_stDst->eType = MAT_C_ucTranslation;
+        MAT_M_Col(p_stDst, 0) = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xZero, MAT_C_xZero, MAT_C_xZero };
+        MAT_M_Col(p_stDst, 1) = (MTH4D_tdstVector){ MAT_C_xZero, MAT_C_xOne, MAT_C_xZero, MAT_C_xZero };
+        MAT_M_Col(p_stDst, 2) = (MTH4D_tdstVector){ MAT_C_xZero, MAT_C_xZero, MAT_C_xOne, MAT_C_xZero };
+        R3_MemMove(&MAT_M_Col(p_stDst, 3), &MAT_M_Col(p_stSrc, 3), sizeof(MTH4D_tdstVector));
+        p_stDst->stScaleVector = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xOne, MAT_C_xOne, MAT_C_xOne };
+        break;
+    case MAT_C_ucRotationZoom:
+    case MAT_C_ucRotationScale:
+        /* lectures et écritures entrelacées comme l'original (la destination peut être la source) ; les W
+         * reçoivent 1 puis 0 */
+        p_stDst->eType = MAT_C_ucRotation;
+        xInv = MAT_C_xOne / p_stSrc->stScaleVector.xX;
+        MAT_M_Col(p_stDst, 0).xX = xInv * MAT_M_Col(p_stSrc, 0).xX;
+        MAT_M_Col(p_stDst, 0).xY = xInv * MAT_M_Col(p_stSrc, 0).xY;
+        MAT_M_Col(p_stDst, 0).xZ = xInv * MAT_M_Col(p_stSrc, 0).xZ;
+        MAT_M_Col(p_stDst, 0).xW = MAT_C_xOne;
+        xInv = MAT_C_xOne / p_stSrc->stScaleVector.xY;
+        MAT_M_Col(p_stDst, 1).xX = xInv * MAT_M_Col(p_stSrc, 1).xX;
+        MAT_M_Col(p_stDst, 1).xY = xInv * MAT_M_Col(p_stSrc, 1).xY;
+        MAT_M_Col(p_stDst, 1).xZ = xInv * MAT_M_Col(p_stSrc, 1).xZ;
+        MAT_M_Col(p_stDst, 1).xW = MAT_C_xOne;
+        xInv = MAT_C_xOne / p_stSrc->stScaleVector.xZ;
+        MAT_M_Col(p_stDst, 2).xX = xInv * MAT_M_Col(p_stSrc, 2).xX;
+        MAT_M_Col(p_stDst, 2).xY = xInv * MAT_M_Col(p_stSrc, 2).xY;
+        MAT_M_Col(p_stDst, 2).xZ = xInv * MAT_M_Col(p_stSrc, 2).xZ;
+        MAT_M_Col(p_stDst, 2).xW = MAT_C_xOne;
+        R3_MemMove(&MAT_M_Col(p_stDst, 3), &MAT_M_Col(p_stSrc, 3), sizeof(MTH4D_tdstVector));
+        MAT_M_Col(p_stDst, 2).xW = MAT_C_xZero;
+        MAT_M_Col(p_stDst, 1).xW = MAT_C_xZero;
+        MAT_M_Col(p_stDst, 0).xW = MAT_C_xZero;
+        p_stDst->stScaleVector = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xOne, MAT_C_xOne, MAT_C_xOne };
+        break;
+    case MAT_C_ucRotationScaleComplex:
+        MAT_fn_vQuatToMatrix(&stRotation, p_stDst->stScaleVector.xX, p_stDst->stScaleVector.xY,
+                             p_stDst->stScaleVector.xZ, p_stDst->stScaleVector.xW);
+        R3_MemMove(&stRotation.stCol_3, &MAT_M_Col(p_stDst, 3), sizeof(MTH4D_tdstVector));
+        R3_MemMove(&MAT_M_Col(p_stDst, 0), &stRotation.stCol_0, sizeof(MTH4D_tdstVector));
+        R3_MemMove(&MAT_M_Col(p_stDst, 1), &stRotation.stCol_1, sizeof(MTH4D_tdstVector));
+        R3_MemMove(&MAT_M_Col(p_stDst, 2), &stRotation.stCol_2, sizeof(MTH4D_tdstVector));
+        R3_MemMove(&MAT_M_Col(p_stDst, 3), &stRotation.stCol_3, sizeof(MTH4D_tdstVector));
+        p_stDst->stScaleVector = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xOne, MAT_C_xOne, MAT_C_xOne };
+        p_stDst->eType = MAT_C_ucRotation;
+        break;
+    default:
+        break;
+    }
+}
+
+/* Multiplie les trois premiers termes d'une colonne par un facteur (lu une fois, avant la colonne) */
+#define MAT_M_MulColumnXYZ(stCol, xFactor) \
+    do { \
+        MTH_tdxReal xF_ = (xFactor); \
+        (stCol).xX = (stCol).xX * xF_; \
+        (stCol).xY = (stCol).xY * xF_; \
+        (stCol).xZ = (stCol).xZ * xF_; \
+    } while (0)
+
+/* Rotation de type 8 : reconstruit la rotation d'après le quaternion gardé dans le vecteur d'échelle, en
+ * gardant la translation (copies par BlockMoveData comme l'original) */
+static void MAT_fn_vRebuildRotationFromQuat(MAT_tdstTransformation *p_stT)
+{
+    MTH4D_tdstMatrix stRotation;
+
+    MAT_fn_vQuatToMatrix(&stRotation, p_stT->stScaleVector.xX, p_stT->stScaleVector.xY, p_stT->stScaleVector.xZ,
+                         p_stT->stScaleVector.xW);
+    R3_MemMove(&stRotation.stCol_3, &MAT_M_Col(p_stT, 3), sizeof(MTH4D_tdstVector));
+    R3_MemMove(&MAT_M_Col(p_stT, 0), &stRotation.stCol_0, sizeof(MTH4D_tdstVector));
+    R3_MemMove(&MAT_M_Col(p_stT, 1), &stRotation.stCol_1, sizeof(MTH4D_tdstVector));
+    R3_MemMove(&MAT_M_Col(p_stT, 2), &stRotation.stCol_2, sizeof(MTH4D_tdstVector));
+    R3_MemMove(&MAT_M_Col(p_stT, 3), &stRotation.stCol_3, sizeof(MTH4D_tdstVector));
+}
+
+/* 0x1467a0 : impose un zoom (échelle uniforme) xZoom. Zoom égal à 1 (à 1e-4 près) : retire l'échelle.
+ * Sinon selon le type : sans rotation → type zoom, diagonale = xZoom ; rotation → colonnes multipliées par
+ * xZoom ; rotation avec échelle → colonnes multipliées par xZoom / ancienne échelle ; type 8 → rotation
+ * reconstruite d'après le quaternion, puis multipliée. Vecteur d'échelle = (xZoom, xZoom, xZoom, 1). */
+void MAT_fn_vSetZoom(MAT_tdstTransformation *p_stT, MTH_tdxReal xZoom)
+{
+    if (__builtin_fabsf(xZoom - MAT_C_xOne) < MAT_C_xZoomEpsilon) {
+        MAT_fn_vRemoveScale(p_stT, p_stT);
+        return;
+    }
+    switch ((ubiU32)p_stT->eType) {
+    case MAT_C_ucIdentityMatrix:
+    case MAT_C_ucTranslation:
+    case MAT_C_ucScale:
+        p_stT->eType = MAT_C_ucZoom;
+        /* fall through */
+    case MAT_C_ucZoom:
+        MAT_M_Col(p_stT, 2).xZ = xZoom;
+        MAT_M_Col(p_stT, 1).xY = xZoom;
+        MAT_M_Col(p_stT, 0).xX = xZoom;
+        p_stT->stScaleVector.xX = xZoom;
+        p_stT->stScaleVector.xY = xZoom;
+        p_stT->stScaleVector.xZ = xZoom;
+        p_stT->stScaleVector.xW = MAT_C_xOne;
+        break;
+    case MAT_C_ucRotation:
+        p_stT->eType = MAT_C_ucRotationZoom;
+        MAT_M_MulColumnXYZ(MAT_M_Col(p_stT, 0), xZoom);
+        MAT_M_MulColumnXYZ(MAT_M_Col(p_stT, 1), xZoom);
+        MAT_M_MulColumnXYZ(MAT_M_Col(p_stT, 2), xZoom);
+        MAT_M_Col(p_stT, 2).xW = MAT_C_xZero;
+        MAT_M_Col(p_stT, 1).xW = MAT_C_xZero;
+        MAT_M_Col(p_stT, 0).xW = MAT_C_xZero;
+        p_stT->stScaleVector = (MTH4D_tdstVector){ xZoom, xZoom, xZoom, MAT_C_xOne };
+        break;
+    case MAT_C_ucRotationScale:
+        p_stT->eType = MAT_C_ucRotationZoom;
+        /* fall through */
+    case MAT_C_ucRotationZoom:
+        MAT_M_MulColumnXYZ(MAT_M_Col(p_stT, 0), xZoom / p_stT->stScaleVector.xX);
+        MAT_M_Col(p_stT, 0).xW = MAT_C_xOne;
+        MAT_M_MulColumnXYZ(MAT_M_Col(p_stT, 1), xZoom / p_stT->stScaleVector.xY);
+        MAT_M_Col(p_stT, 1).xW = MAT_C_xOne;
+        MAT_M_MulColumnXYZ(MAT_M_Col(p_stT, 2), xZoom / p_stT->stScaleVector.xZ);
+        MAT_M_Col(p_stT, 2).xW = MAT_C_xZero;
+        MAT_M_Col(p_stT, 1).xW = MAT_C_xZero;
+        MAT_M_Col(p_stT, 0).xW = MAT_C_xZero;
+        p_stT->stScaleVector = (MTH4D_tdstVector){ xZoom, xZoom, xZoom, MAT_C_xOne };
+        break;
+    case MAT_C_ucRotationScaleComplex:
+        MAT_fn_vRebuildRotationFromQuat(p_stT);
+        MAT_M_MulColumnXYZ(MAT_M_Col(p_stT, 0), xZoom);
+        MAT_M_MulColumnXYZ(MAT_M_Col(p_stT, 1), xZoom);
+        MAT_M_MulColumnXYZ(MAT_M_Col(p_stT, 2), xZoom);
+        MAT_M_Col(p_stT, 2).xW = MAT_C_xZero;
+        MAT_M_Col(p_stT, 1).xW = MAT_C_xZero;
+        MAT_M_Col(p_stT, 0).xW = MAT_C_xZero;
+        p_stT->stScaleVector = (MTH4D_tdstVector){ xZoom, xZoom, xZoom, MAT_C_xOne };
+        p_stT->eType = MAT_C_ucRotationZoom;
+        break;
+    default: /* 0 et types invalides (comparaison non signée) : rien */
+        break;
+    }
+}
+
+/* Recopie (bits) X, Y, Z de l'échelle dans le vecteur d'échelle */
+static void MAT_fn_vCopyScaleXYZ(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stScale)
+{
+    R3_CopyWord(&p_stT->stScaleVector.xX, &p_stScale->xX);
+    R3_CopyWord(&p_stT->stScaleVector.xY, &p_stScale->xY);
+    R3_CopyWord(&p_stT->stScaleVector.xZ, &p_stScale->xZ);
+}
+
+/* 0x146350 : impose l'échelle *p_stScale. Trois échelles égales (à 1e-4 près) : MAT_fn_vSetZoom. Sinon :
+ * sans rotation → type échelle, diagonale = échelle ; rotation → colonnes multipliées par l'échelle ;
+ * rotation avec zoom ou échelle → par nouvelle / ancienne échelle ; type 8 → rotation reconstruite d'après
+ * le quaternion, puis multipliée. X, Y, Z du vecteur d'échelle recopiés (W non touché). */
+void MAT_fn_vSetScale(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stScale)
+{
+    MTH_tdxReal xScaleX = p_stScale->xX;
+    ACP_tdxBool bComplex = 0;
+
+    if (__builtin_fabsf(xScaleX - p_stScale->xY) < MAT_C_xZoomEpsilon && __builtin_fabsf(xScaleX - p_stScale->xZ) < MAT_C_xZoomEpsilon) {
+        MAT_fn_vSetZoom(p_stT, p_stScale->xX);
+        return;
+    }
+    switch (p_stT->eType) {
+    case MAT_C_ucIdentityMatrix:
+    case MAT_C_ucTranslation:
+    case MAT_C_ucZoom:
+        p_stT->eType = MAT_C_ucScale;
+        /* fall through */
+    case MAT_C_ucScale:
+        MAT_M_Col(p_stT, 0).xX = p_stScale->xX;
+        MAT_M_Col(p_stT, 1).xY = p_stScale->xY;
+        MAT_M_Col(p_stT, 2).xZ = p_stScale->xZ;
+        MAT_fn_vCopyScaleXYZ(p_stT, p_stScale);
+        return;
+    case MAT_C_ucRotation:
+        p_stT->eType = MAT_C_ucRotationScale;
+        MAT_M_MulColumnXYZ(MAT_M_Col(p_stT, 0), p_stScale->xX);
+        MAT_M_Col(p_stT, 0).xW = MAT_C_xOne;
+        MAT_M_MulColumnXYZ(MAT_M_Col(p_stT, 1), p_stScale->xY);
+        MAT_M_Col(p_stT, 1).xW = MAT_C_xOne;
+        MAT_M_MulColumnXYZ(MAT_M_Col(p_stT, 2), p_stScale->xZ);
+        break;
+    case MAT_C_ucRotationZoom:
+        p_stT->eType = MAT_C_ucRotationScale;
+        /* fall through */
+    case MAT_C_ucRotationScale:
+        MAT_M_MulColumnXYZ(MAT_M_Col(p_stT, 0), p_stScale->xX / p_stT->stScaleVector.xX);
+        MAT_M_Col(p_stT, 0).xW = MAT_C_xOne;
+        MAT_M_MulColumnXYZ(MAT_M_Col(p_stT, 1), p_stScale->xY / p_stT->stScaleVector.xY);
+        MAT_M_Col(p_stT, 1).xW = MAT_C_xOne;
+        MAT_M_MulColumnXYZ(MAT_M_Col(p_stT, 2), p_stScale->xZ / p_stT->stScaleVector.xZ);
+        break;
+    case MAT_C_ucRotationScaleComplex:
+        bComplex = 1;
+        MAT_fn_vRebuildRotationFromQuat(p_stT);
+        MAT_M_MulColumnXYZ(MAT_M_Col(p_stT, 0), p_stScale->xX);
+        MAT_M_Col(p_stT, 0).xW = MAT_C_xOne;
+        MAT_M_MulColumnXYZ(MAT_M_Col(p_stT, 1), p_stScale->xY);
+        MAT_M_Col(p_stT, 1).xW = MAT_C_xOne;
+        MAT_M_MulColumnXYZ(MAT_M_Col(p_stT, 2), p_stScale->xZ);
+        break;
+    default:
+        return;
+    }
+    /* types avec rotation : W des colonnes remis à 0 */
+    MAT_M_Col(p_stT, 2).xW = MAT_C_xZero;
+    MAT_M_Col(p_stT, 1).xW = MAT_C_xZero;
+    MAT_M_Col(p_stT, 0).xW = MAT_C_xZero;
+    MAT_fn_vCopyScaleXYZ(p_stT, p_stScale);
+    if (bComplex) /* type 8 : devient rotation + échelle, après la copie */
+        p_stT->eType = MAT_C_ucRotationScale;
+}
+
+/* 0x147260 : quaternion (X, Y, Z, W) d'une matrice de rotation. Trace positive : W d'abord ; sinon d'après
+ * le plus grand terme diagonal (X, Y ou Z d'abord). Les sorties sont écrites au fil du calcul. */
+void MAT_fn_v_MatrixToQuat(MTH4D_tdstMatrix *p_stM, MTH_tdxReal *p_xX, MTH_tdxReal *p_xY, MTH_tdxReal *p_xZ,
+                           MTH_tdxReal *p_xW)
+{
+    MTH_tdxReal xM00 = p_stM->stCol_0.xX, xM11 = p_stM->stCol_1.xY, xM22 = p_stM->stCol_2.xZ;
+    MTH_tdxReal xTrace = xM22 + (xM00 + xM11);
+    MTH_tdxReal xMax, xOther1, xOther2, xRoot, xInv;
+
+    if (xTrace > MAT_C_xZero) {
+        xRoot = (MTH_tdxReal)sqrt((double)(MAT_C_xOne + xTrace));
+        xInv = MAT_C_xHalf / xRoot;
+        *p_xW = MAT_C_xHalf * xRoot;
+        *p_xX = xInv * (p_stM->stCol_2.xY - p_stM->stCol_1.xZ);
+        *p_xY = xInv * (p_stM->stCol_0.xZ - p_stM->stCol_2.xX);
+        *p_xZ = xInv * (p_stM->stCol_1.xX - p_stM->stCol_0.xY);
+        return;
+    }
+    /* plus grand terme diagonal, et les deux autres */
+    xMax = xM00;
+    xOther1 = xM11;
+    xOther2 = xM22;
+    if (xM11 > xM00) {
+        xMax = xM11;
+        xOther1 = xM22;
+        xOther2 = xM00;
+    }
+    if (xM22 > xMax) {
+        xMax = xM22;
+        xOther1 = xM00;
+        xOther2 = xM11;
+    }
+    xRoot = (MTH_tdxReal)sqrt((double)((MAT_C_xOne + xMax) - (xOther1 + xOther2)));
+    if (xMax == p_stM->stCol_0.xX) {
+        xInv = MAT_C_xHalf / xRoot;
+        *p_xX = MAT_C_xHalf * xRoot;
+        *p_xY = xInv * (p_stM->stCol_0.xY + p_stM->stCol_1.xX);
+        *p_xZ = xInv * (p_stM->stCol_0.xZ + p_stM->stCol_2.xX);
+        *p_xW = xInv * (p_stM->stCol_2.xY - p_stM->stCol_1.xZ);
+    } else if (xMax == p_stM->stCol_1.xY) {
+        xInv = MAT_C_xHalf / xRoot;
+        *p_xY = MAT_C_xHalf * xRoot;
+        *p_xZ = xInv * (p_stM->stCol_1.xZ + p_stM->stCol_2.xY);
+        *p_xX = xInv * (p_stM->stCol_1.xX + p_stM->stCol_0.xY);
+        *p_xW = xInv * (p_stM->stCol_0.xZ - p_stM->stCol_2.xX);
+    } else {
+        xInv = MAT_C_xHalf / xRoot;
+        *p_xZ = MAT_C_xHalf * xRoot;
+        *p_xX = xInv * (p_stM->stCol_2.xX + p_stM->stCol_0.xZ);
+        *p_xY = xInv * (p_stM->stCol_2.xY + p_stM->stCol_1.xZ);
+        *p_xW = xInv * (p_stM->stCol_1.xX - p_stM->stCol_0.xY);
+    }
+}
+
+/* a et b égaux à 1e-4 près */
+#define MAT_M_bNear(xA, xB) (__builtin_fabsf((xA) - (xB)) < MAT_C_xZoomEpsilon)
+
+/* 0x59e0 : devine le type d'une transformation d'après sa matrice, et met à jour le vecteur d'échelle.
+ * Rotation identité (diagonale 1, reste nul à 1e-4 près) : identité (matrice réécrite) ou translation ;
+ * matrice diagonale : zoom, échelle, rotation (diagonale ±1) ou rotation + zoom, sans changement si les
+ * valeurs absolues de la diagonale diffèrent ; sinon normes des colonnes : rotation (normes 1), rotation +
+ * zoom ou + échelle (colonnes orthogonales), ou type 8 (le vecteur d'échelle garde les carrés des normes). */
+void MAT_fn_vGuessTransformationType(MAT_tdstTransformation *p_stT)
+{
+    MTH4D_tdstMatrix *p_stM = &p_stT->stTransformMatrix;
+    ACP_tdxBool bDiagonal, bIdentityRotation, bNoTranslation;
+    MTH_tdxReal xNorm0, xNorm1, xNorm2, xAbsX, xSqrtX, xSqrtY, xSqrtZ;
+
+    bDiagonal = MAT_M_bNear(p_stM->stCol_0.xY, MAT_C_xZero) && MAT_M_bNear(p_stM->stCol_0.xZ, MAT_C_xZero)
+                && MAT_M_bNear(p_stM->stCol_1.xX, MAT_C_xZero) && MAT_M_bNear(p_stM->stCol_1.xZ, MAT_C_xZero)
+                && MAT_M_bNear(p_stM->stCol_2.xX, MAT_C_xZero) && MAT_M_bNear(p_stM->stCol_2.xY, MAT_C_xZero);
+    bIdentityRotation = bDiagonal && MAT_M_bNear(p_stM->stCol_0.xX, MAT_C_xOne)
+                        && MAT_M_bNear(p_stM->stCol_1.xY, MAT_C_xOne) && MAT_M_bNear(p_stM->stCol_2.xZ, MAT_C_xOne);
+    bNoTranslation = p_stM->stCol_3.xX == MAT_C_xZero && p_stM->stCol_3.xY == MAT_C_xZero
+                     && p_stM->stCol_3.xZ == MAT_C_xZero;
+
+    if (bIdentityRotation) {
+        p_stT->eType = bNoTranslation ? MAT_C_ucIdentityMatrix : MAT_C_ucTranslation;
+        MAT_M_Col(p_stT, 0) = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xZero, MAT_C_xZero, MAT_C_xZero };
+        MAT_M_Col(p_stT, 1) = (MTH4D_tdstVector){ MAT_C_xZero, MAT_C_xOne, MAT_C_xZero, MAT_C_xZero };
+        MAT_M_Col(p_stT, 2) = (MTH4D_tdstVector){ MAT_C_xZero, MAT_C_xZero, MAT_C_xOne, MAT_C_xZero };
+        if (bNoTranslation) {
+            MAT_M_Col(p_stT, 3) = (MTH4D_tdstVector){ MAT_C_xZero, MAT_C_xZero, MAT_C_xZero, MAT_C_xOne };
+            p_stT->stScaleVector = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xOne, MAT_C_xOne, MAT_C_xOne };
+        }
+        return;
+    }
+
+    if (bDiagonal) {
+        if (MAT_M_bNear(p_stM->stCol_0.xX, p_stM->stCol_1.xY) && MAT_M_bNear(p_stM->stCol_0.xX, p_stM->stCol_2.xZ)) {
+            p_stT->eType = MAT_C_ucZoom;
+            xAbsX = p_stM->stCol_0.xX;
+            p_stT->stScaleVector = (MTH4D_tdstVector){ xAbsX, xAbsX, xAbsX, MAT_C_xOne };
+            return;
+        }
+        /* diagonale de valeurs absolues égales (au signe près) : rotation (±1) ou rotation + zoom */
+        if (!MAT_M_bNear(__builtin_fabsf(p_stM->stCol_0.xX), __builtin_fabsf(p_stM->stCol_1.xY)))
+            return;
+        if (!MAT_M_bNear(__builtin_fabsf(p_stM->stCol_1.xY), __builtin_fabsf(p_stM->stCol_2.xZ)))
+            return;
+        xAbsX = __builtin_fabsf(p_stM->stCol_0.xX);
+        if (p_stM->stCol_2.xZ * (p_stM->stCol_0.xX * p_stM->stCol_1.xY) > MAT_C_xZero) {
+            if (MAT_M_bNear(xAbsX, MAT_C_xOne)) {
+                p_stT->eType = MAT_C_ucRotation;
+                p_stT->stScaleVector = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xOne, MAT_C_xOne, MAT_C_xOne };
+            } else {
+                p_stT->eType = MAT_C_ucRotationZoom;
+                p_stT->stScaleVector = (MTH4D_tdstVector){ xAbsX, xAbsX, xAbsX, MAT_C_xOne };
+            }
+        } else {
+            /* produit négatif (ou nul) : échelle signée */
+            p_stT->eType = MAT_C_ucScale;
+            p_stT->stScaleVector = (MTH4D_tdstVector){ p_stM->stCol_0.xX, p_stM->stCol_1.xY, p_stM->stCol_2.xZ,
+                                                       MAT_C_xOne };
+        }
+        return;
+    }
+
+    /* cas général : carrés des normes des colonnes rangés dans le vecteur d'échelle */
+    xNorm0 = p_stM->stCol_0.xZ * p_stM->stCol_0.xZ
+             + (p_stM->stCol_0.xX * p_stM->stCol_0.xX + p_stM->stCol_0.xY * p_stM->stCol_0.xY);
+    xNorm1 = p_stM->stCol_1.xZ * p_stM->stCol_1.xZ
+             + (p_stM->stCol_1.xX * p_stM->stCol_1.xX + p_stM->stCol_1.xY * p_stM->stCol_1.xY);
+    p_stT->stScaleVector.xX = xNorm0;
+    p_stT->stScaleVector.xY = xNorm1;
+    xNorm2 = p_stM->stCol_2.xZ * p_stM->stCol_2.xZ
+             + (p_stM->stCol_2.xX * p_stM->stCol_2.xX + p_stM->stCol_2.xY * p_stM->stCol_2.xY);
+    p_stT->stScaleVector.xZ = xNorm2;
+    p_stT->stScaleVector.xW = MAT_C_xOne;
+    if (MAT_M_bNear(MAT_fn_xSelMax(xNorm2, MAT_fn_xSelMax(xNorm1, xNorm0)), MAT_C_xOne)) {
+        p_stT->eType = MAT_C_ucRotation;
+        p_stT->stScaleVector = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xOne, MAT_C_xOne, MAT_C_xOne };
+        return;
+    }
+    /* colonnes deux à deux orthogonales ? */
+    if (!MAT_M_bNear(R3_FMA(p_stM->stCol_0.xZ, p_stM->stCol_1.xZ,
+                            R3_FMA(p_stM->stCol_0.xX, p_stM->stCol_1.xX, p_stM->stCol_0.xY * p_stM->stCol_1.xY)),
+                     MAT_C_xZero)
+        || !MAT_M_bNear(R3_FMA(p_stM->stCol_0.xZ, p_stM->stCol_2.xZ,
+                               R3_FMA(p_stM->stCol_0.xX, p_stM->stCol_2.xX, p_stM->stCol_0.xY * p_stM->stCol_2.xY)),
+                        MAT_C_xZero)
+        || !MAT_M_bNear(R3_FMA(p_stM->stCol_1.xZ, p_stM->stCol_2.xZ,
+                               R3_FMA(p_stM->stCol_1.xX, p_stM->stCol_2.xX, p_stM->stCol_1.xY * p_stM->stCol_2.xY)),
+                        MAT_C_xZero)) {
+        p_stT->eType = MAT_C_ucRotationScaleComplex;
+        return;
+    }
+    if (MAT_M_bNear(p_stT->stScaleVector.xX, p_stT->stScaleVector.xY)
+        && MAT_M_bNear(p_stT->stScaleVector.xX, p_stT->stScaleVector.xZ)) {
+        p_stT->eType = MAT_C_ucRotationZoom;
+        xSqrtX = (MTH_tdxReal)sqrt((double)p_stT->stScaleVector.xX);
+        p_stT->stScaleVector = (MTH4D_tdstVector){ xSqrtX, xSqrtX, xSqrtX, MAT_C_xOne };
+    } else {
+        p_stT->eType = MAT_C_ucRotationScale;
+        xSqrtZ = (MTH_tdxReal)sqrt((double)p_stT->stScaleVector.xZ);
+        xSqrtY = (MTH_tdxReal)sqrt((double)p_stT->stScaleVector.xY);
+        xSqrtX = (MTH_tdxReal)sqrt((double)p_stT->stScaleVector.xX);
+        p_stT->stScaleVector = (MTH4D_tdstVector){ xSqrtX, xSqrtY, xSqrtZ, MAT_C_xOne };
+    }
+}
+
+/* Translation opposée de celle de p_stSrc (changement du bit de signe), W = 1 */
+static void MAT_fn_vSetOppositeTranslation(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc)
+{
+    MAT_M_Col(p_stDst, 3).xX = -MAT_M_Col(p_stSrc, 3).xX;
+    MAT_M_Col(p_stDst, 3).xY = -MAT_M_Col(p_stSrc, 3).xY;
+    MAT_M_Col(p_stDst, 3).xZ = -MAT_M_Col(p_stSrc, 3).xZ;
+    MAT_M_Col(p_stDst, 3).xW = MAT_C_xOne;
+}
+
+
+/* Transposée 3×3 sur place (échange des termes symétriques) */
+static void MAT_fn_vTranspose3x3(MTH4D_tdstMatrix *p_stM)
+{
+    MTH_tdxReal x01 = p_stM->stCol_0.xY, x10 = p_stM->stCol_1.xX, x02 = p_stM->stCol_0.xZ;
+    MTH_tdxReal x20 = p_stM->stCol_2.xX, x12 = p_stM->stCol_1.xZ, x21 = p_stM->stCol_2.xY;
+
+    p_stM->stCol_0.xY = x10;
+    p_stM->stCol_1.xX = x01;
+    p_stM->stCol_0.xZ = x20;
+    p_stM->stCol_2.xX = x02;
+    p_stM->stCol_1.xZ = x21;
+    p_stM->stCol_2.xY = x12;
+}
+
+/* Colonne := vecteur (copie des bits) */
+static void MAT_fn_vCopyColumnBits(MTH4D_tdstVector *p_stCol, MTH3D_tdstVector *p_stV)
+{
+    R3_CopyWord(&p_stCol->xX, &p_stV->xX);
+    R3_CopyWord(&p_stCol->xY, &p_stV->xY);
+    R3_CopyWord(&p_stCol->xZ, &p_stV->xZ);
+}
+
+/* Partie commune de MAT_fn_vSetRotationMatrix et MAT_fn_vSetRotationVectors (types 1 à 7) : colonnes I, J, K
+ * copiées (type rotation) ou multipliées par le zoom ou l'échelle. Renvoie 0 si le type n'est pas traité. */
+static ACP_tdxBool MAT_fn_bSetRotationColumns(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stI,
+                                             MTH3D_tdstVector *p_stJ, MTH3D_tdstVector *p_stK)
+{
+    MTH4D_tdstMatrix *p_stM = &p_stT->stTransformMatrix;
+    MTH_tdxReal xZoom, xA, xB, xC;
+
+    switch ((ubiU32)p_stT->eType) {
+    case MAT_C_ucIdentityMatrix:
+    case MAT_C_ucTranslation:
+        p_stT->eType = MAT_C_ucRotation;
+        /* fall through */
+    case MAT_C_ucRotation:
+        /* W mis à 1 au passage puis à 0, comme l'original */
+        MAT_fn_vCopyColumnBits(&p_stM->stCol_0, p_stI);
+        p_stM->stCol_0.xW = MAT_C_xOne;
+        MAT_fn_vCopyColumnBits(&p_stM->stCol_1, p_stJ);
+        p_stM->stCol_1.xW = MAT_C_xOne;
+        MAT_fn_vCopyColumnBits(&p_stM->stCol_2, p_stK);
+        p_stM->stCol_0.xW = MAT_C_xZero;
+        p_stM->stCol_1.xW = MAT_C_xZero;
+        p_stM->stCol_2.xW = MAT_C_xZero;
+        return 1;
+    case MAT_C_ucZoom:
+        p_stT->eType = MAT_C_ucRotationZoom;
+        /* fall through */
+    case MAT_C_ucRotationZoom:
+        xZoom = p_stT->stScaleVector.xX;
+        xA = p_stI->xX, xB = p_stI->xY, xC = p_stI->xZ;
+        p_stM->stCol_0.xX = xZoom * xA;
+        p_stM->stCol_0.xY = xZoom * xB;
+        p_stM->stCol_0.xZ = xZoom * xC;
+        xA = p_stJ->xX, xB = p_stJ->xY, xC = p_stJ->xZ;
+        p_stM->stCol_1.xX = xZoom * xA;
+        p_stM->stCol_1.xY = xZoom * xB;
+        p_stM->stCol_1.xZ = xZoom * xC;
+        xA = p_stK->xX, xB = p_stK->xY, xC = p_stK->xZ;
+        p_stM->stCol_2.xX = xZoom * xA;
+        p_stM->stCol_2.xY = xZoom * xB;
+        p_stM->stCol_2.xZ = xZoom * xC;
+        return 1;
+    case MAT_C_ucScale:
+        p_stT->eType = MAT_C_ucRotationScale;
+        /* fall through */
+    case MAT_C_ucRotationScale:
+        xA = p_stI->xX, xB = p_stI->xY, xC = p_stI->xZ;
+        p_stM->stCol_0.xX = p_stT->stScaleVector.xX * xA;
+        p_stM->stCol_0.xY = p_stT->stScaleVector.xX * xB;
+        p_stM->stCol_0.xZ = p_stT->stScaleVector.xX * xC;
+        xA = p_stJ->xX, xB = p_stJ->xY, xC = p_stJ->xZ;
+        p_stM->stCol_1.xX = p_stT->stScaleVector.xY * xA;
+        p_stM->stCol_1.xY = p_stT->stScaleVector.xY * xB;
+        p_stM->stCol_1.xZ = p_stT->stScaleVector.xY * xC;
+        xA = p_stK->xX, xB = p_stK->xY, xC = p_stK->xZ;
+        p_stM->stCol_2.xX = p_stT->stScaleVector.xZ * xA;
+        p_stM->stCol_2.xY = p_stT->stScaleVector.xZ * xB;
+        p_stM->stCol_2.xZ = p_stT->stScaleVector.xZ * xC;
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+/* 0x143940 : impose la rotation *p_stRotation en gardant l'échelle. Sans rotation ou rotation : copie
+ * (type rotation) ; zoom : rotation × zoom ; échelle : colonnes × échelle (relue à chaque terme) ;
+ * type 8 : la transformation est d'abord ramenée par la rotation inverse du quaternion gardé dans le vecteur
+ * d'échelle, puis composée avec la nouvelle rotation, dont le quaternion devient le nouveau vecteur d'échelle. */
+void MAT_fn_vSetRotationMatrix(MAT_tdstTransformation *p_stT, MTH3D_tdstMatrix *p_stRotation)
+{
+    MTH4D_tdstMatrix *p_stM = &p_stT->stTransformMatrix;
+    MTH4D_tdstMatrix stRotation, stProduct1, stProduct2;
+    MTH_tdxReal xQuatX, xQuatY, xQuatZ, xQuatW;
+
+    if (p_stT->eType != MAT_C_ucRotationScaleComplex) {
+        MAT_fn_bSetRotationColumns(p_stT, &p_stRotation->stCol_0, &p_stRotation->stCol_1, &p_stRotation->stCol_2);
+        return;
+    }
+    /* type 8 : retire l'ancienne rotation (transposée de celle du quaternion) */
+    MAT_fn_vQuatToMatrix(&stRotation, p_stT->stScaleVector.xX, p_stT->stScaleVector.xY, p_stT->stScaleVector.xZ,
+                         p_stT->stScaleVector.xW);
+    MAT_fn_vTranspose3x3(&stRotation);
+    MTH4D_fn_vSpecializedMulMatrixMatrixWithoutBuffer(&stProduct1, &stRotation, p_stM);
+    MTH4D_fn_vCopyMatrix(p_stM, &stProduct1);
+    /* applique la nouvelle */
+    MAT_fn_vCopyColumnBits(&stRotation.stCol_0, &p_stRotation->stCol_0);
+    stRotation.stCol_0.xW = MAT_C_xOne;
+    MAT_fn_vCopyColumnBits(&stRotation.stCol_1, &p_stRotation->stCol_1);
+    stRotation.stCol_1.xW = MAT_C_xOne;
+    MAT_fn_vCopyColumnBits(&stRotation.stCol_2, &p_stRotation->stCol_2);
+    stRotation.stCol_2.xW = MAT_C_xOne;
+    stRotation.stCol_3 = (MTH4D_tdstVector){ MAT_C_xZero, MAT_C_xZero, MAT_C_xZero, MAT_C_xOne };
+    MTH4D_fn_vSpecializedMulMatrixMatrixWithoutBuffer(&stProduct2, &stRotation, p_stM);
+    MTH4D_fn_vCopyMatrix(p_stM, &stProduct2);
+    MAT_fn_v_MatrixToQuat(&stRotation, &xQuatX, &xQuatY, &xQuatZ, &xQuatW);
+    p_stT->stScaleVector = (MTH4D_tdstVector){ xQuatX, xQuatY, xQuatZ, xQuatW };
+}
+
+/* Colonne := norme actuelle de la colonne × vecteur ; la norme devient la composante d'échelle */
+static void MAT_fn_vSetColumnKeepNorm(MTH4D_tdstVector *p_stCol, MTH_tdxReal *p_xScale, MTH3D_tdstVector *p_stV)
+{
+    MTH_tdxReal xNorm = (MTH_tdxReal)sqrt((double)(p_stCol->xZ * p_stCol->xZ
+                                                  + (p_stCol->xX * p_stCol->xX + p_stCol->xY * p_stCol->xY)));
+    MTH_tdxReal xX, xY, xZ;
+
+    *p_xScale = xNorm;
+    xX = p_stV->xX, xY = p_stV->xY, xZ = p_stV->xZ;
+    p_stCol->xX = xNorm * xX;
+    p_stCol->xY = xNorm * xY;
+    p_stCol->xZ = xNorm * xZ;
+}
+
+/* 0x1435b0 : impose les vecteurs de base I, J, K (colonnes) en gardant l'échelle, comme
+ * MAT_fn_vSetRotationMatrix ; type 8 : chaque colonne garde sa norme (qui devient l'échelle, type 7) */
+void MAT_fn_vSetRotationVectors(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stI, MTH3D_tdstVector *p_stJ,
+                                MTH3D_tdstVector *p_stK)
+{
+    if (p_stT->eType != MAT_C_ucRotationScaleComplex) {
+        MAT_fn_bSetRotationColumns(p_stT, p_stI, p_stJ, p_stK);
+        return;
+    }
+    p_stT->eType = MAT_C_ucRotationScale;
+    MAT_fn_vSetColumnKeepNorm(&MAT_M_Col(p_stT, 0), &p_stT->stScaleVector.xX, p_stI);
+    MAT_fn_vSetColumnKeepNorm(&MAT_M_Col(p_stT, 1), &p_stT->stScaleVector.xY, p_stJ);
+    MAT_fn_vSetColumnKeepNorm(&MAT_M_Col(p_stT, 2), &p_stT->stScaleVector.xZ, p_stK);
+}
+
+/* Colonnes 3×3 := colonnes de la rotation *p_stQ × facteur (zoom : xZoom pour les trois ; sinon composante
+ * d'échelle relue pour chaque colonne) ; W des trois colonnes à 1 (comme l'original) */
+static void MAT_fn_vSetScaledRotation(MAT_tdstTransformation *p_stT, MTH4D_tdstMatrix *p_stQ, ACP_tdxBool bZoom,
+                                      MTH_tdxReal xZoom)
+{
+    MTH4D_tdstMatrix *p_stM = &p_stT->stTransformMatrix;
+    MTH_tdxReal xS;
+
+    xS = bZoom ? xZoom : p_stT->stScaleVector.xX;
+    p_stM->stCol_0.xX = xS * p_stQ->stCol_0.xX;
+    p_stM->stCol_0.xY = xS * p_stQ->stCol_0.xY;
+    p_stM->stCol_0.xZ = xS * p_stQ->stCol_0.xZ;
+    p_stM->stCol_0.xW = MAT_C_xOne;
+    xS = bZoom ? xZoom : p_stT->stScaleVector.xY;
+    p_stM->stCol_1.xX = xS * p_stQ->stCol_1.xX;
+    p_stM->stCol_1.xY = xS * p_stQ->stCol_1.xY;
+    p_stM->stCol_1.xZ = xS * p_stQ->stCol_1.xZ;
+    p_stM->stCol_1.xW = MAT_C_xOne;
+    xS = bZoom ? xZoom : p_stT->stScaleVector.xZ;
+    p_stM->stCol_2.xX = xS * p_stQ->stCol_2.xX;
+    p_stM->stCol_2.xY = xS * p_stQ->stCol_2.xY;
+    p_stM->stCol_2.xZ = xS * p_stQ->stCol_2.xZ;
+    p_stM->stCol_2.xW = MAT_C_xOne;
+}
+
+/* Translation tournée par la partie 3×3 de la matrice (copie préalable par BlockMoveData), W = 1 */
+static void MAT_fn_vRotateTranslation(MAT_tdstTransformation *p_stT)
+{
+    MTH4D_tdstMatrix *p_stM = &p_stT->stTransformMatrix;
+    MTH4D_tdstVector stT;
+
+    R3_MemMove(&stT, &p_stM->stCol_3, sizeof(MTH4D_tdstVector));
+    p_stM->stCol_3.xX = R3_FMA(p_stM->stCol_2.xX, stT.xZ, R3_FMA(p_stM->stCol_0.xX, stT.xX, p_stM->stCol_1.xX * stT.xY));
+    p_stM->stCol_3.xY = R3_FMA(p_stM->stCol_2.xY, stT.xZ, R3_FMA(p_stM->stCol_0.xY, stT.xX, p_stM->stCol_1.xY * stT.xY));
+    p_stM->stCol_3.xZ = R3_FMA(p_stM->stCol_2.xZ, stT.xZ, R3_FMA(p_stM->stCol_0.xZ, stT.xX, p_stM->stCol_1.xZ * stT.xY));
+    p_stM->stCol_3.xW = MAT_C_xOne;
+}
+
+/* Matrice := matrice × rotation *p_stQ (produit affine, sans tampon) */
+static void MAT_fn_vMulByRotation(MAT_tdstTransformation *p_stT, MTH4D_tdstMatrix *p_stQ)
+{
+    MTH4D_tdstMatrix stProduct;
+
+    MTH4D_fn_vSpecializedMulMatrixMatrixWithoutBuffer(&stProduct, &p_stT->stTransformMatrix, p_stQ);
+    MTH4D_fn_vCopyMatrix(&p_stT->stTransformMatrix, &stProduct);
+}
+
+/* Composante vectorielle (sin(a/2) × axe) et scalaire (cos(a/2)) du quaternion d'une rotation */
+static void MAT_fn_vAxisAngleToQuat(MTH3D_tdstVector *p_stAxis, MTH_tdxReal xAngle, MTH_tdxReal *a4_xQuat)
+{
+    MTH_tdxReal xHalf = xAngle * MAT_C_xHalf;
+    MTH_tdxReal xCos = (MTH_tdxReal)cos((double)xHalf);
+    MTH_tdxReal xSin = (MTH_tdxReal)sin((double)xHalf);
+
+    a4_xQuat[0] = xSin * p_stAxis->xX;
+    a4_xQuat[1] = xSin * p_stAxis->xY;
+    a4_xQuat[2] = xSin * p_stAxis->xZ;
+    a4_xQuat[3] = xCos;
+}
+
+/* 0x144bd0 : rotation d'angle xAngle autour de l'axe (normé) *p_stAxis, translation gardée.
+ * Sans rotation : la matrice devient la rotation ; zoom ou échelle : rotation × échelle ; rotation (avec
+ * ou sans zoom, type 8) : composée à droite ; rotation + échelle : composée sans l'échelle, échelle remise.
+ * Dans tous les cas la colonne de translation est restaurée ou laissée telle quelle. */
+void MAT_fn_vRotateAroundAxisNoTranslation(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stAxis,
+                                           MTH_tdxReal xAngle)
+{
+    MTH_tdxReal a4_xQuat[4], xZoom;
+    MTH4D_tdstVector stTranslation;
+    MTH3D_tdstVector stScale;
+    MTH4D_tdstMatrix stRotation;
+
+    MAT_fn_vAxisAngleToQuat(p_stAxis, xAngle, a4_xQuat);
+    switch (p_stT->eType) {
+    case MAT_C_ucIdentityMatrix:
+    case MAT_C_ucTranslation:
+        p_stT->eType = MAT_C_ucRotation;
+        R3_MemMove(&stTranslation, &MAT_M_Col(p_stT, 3), sizeof(MTH4D_tdstVector));
+        MAT_fn_vQuatToMatrix(&p_stT->stTransformMatrix, a4_xQuat[0], a4_xQuat[1], a4_xQuat[2], a4_xQuat[3]);
+        R3_MemMove(&MAT_M_Col(p_stT, 3), &stTranslation, sizeof(MTH4D_tdstVector));
+        break;
+    case MAT_C_ucZoom:
+        xZoom = p_stT->stScaleVector.xX;
+        p_stT->eType = MAT_C_ucRotationZoom;
+        MAT_fn_vQuatToMatrix(&stRotation, a4_xQuat[0], a4_xQuat[1], a4_xQuat[2], a4_xQuat[3]);
+        MAT_fn_vSetScaledRotation(p_stT, &stRotation, 1, xZoom);
+        break;
+    case MAT_C_ucScale:
+        p_stT->eType = MAT_C_ucRotationScale;
+        MAT_fn_vQuatToMatrix(&stRotation, a4_xQuat[0], a4_xQuat[1], a4_xQuat[2], a4_xQuat[3]);
+        MAT_fn_vSetScaledRotation(p_stT, &stRotation, 0, MAT_C_xZero);
+        break;
+    case MAT_C_ucRotationScale:
+        R3_CopyWord(&stScale.xX, &p_stT->stScaleVector.xX);
+        R3_CopyWord(&stScale.xY, &p_stT->stScaleVector.xY);
+        R3_CopyWord(&stScale.xZ, &p_stT->stScaleVector.xZ);
+        MAT_fn_vRemoveScale(p_stT, p_stT);
+        MAT_fn_vQuatToMatrix(&stRotation, a4_xQuat[0], a4_xQuat[1], a4_xQuat[2], a4_xQuat[3]);
+        MAT_fn_vMulByRotation(p_stT, &stRotation);
+        MAT_fn_vScale(p_stT, &stScale);
+        break;
+    case MAT_C_ucRotation:
+    case MAT_C_ucRotationZoom:
+    case MAT_C_ucRotationScaleComplex:
+        R3_MemMove(&stTranslation, &MAT_M_Col(p_stT, 3), sizeof(MTH4D_tdstVector));
+        MAT_fn_vQuatToMatrix(&stRotation, a4_xQuat[0], a4_xQuat[1], a4_xQuat[2], a4_xQuat[3]);
+        MAT_fn_vMulByRotation(p_stT, &stRotation);
+        R3_MemMove(&MAT_M_Col(p_stT, 3), &stTranslation, sizeof(MTH4D_tdstVector));
+        break;
+    default:
+        break;
+    }
+}
+
+/* 0x144f60 : rotation d'angle xAngle autour de l'axe (normé) *p_stAxis, translation comprise.
+ * Identité : la matrice devient la rotation ; translation : idem, translation tournée (en fait remise à zéro :
+ * la rotation vient d'écraser la colonne de translation, comme dans l'original) ; zoom ou échelle :
+ * rotation × échelle, translation tournée ; rotation, rotation + zoom, type 8 : composée à droite ;
+ * rotation + échelle : composée sans l'échelle, échelle remise. */
+void MAT_fn_vRotateAroundAxis(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stAxis, MTH_tdxReal xAngle)
+{
+    MTH_tdxReal a4_xQuat[4], xZoom;
+    MTH3D_tdstVector stScale;
+    MTH4D_tdstMatrix stRotation;
+
+    MAT_fn_vAxisAngleToQuat(p_stAxis, xAngle, a4_xQuat);
+    switch ((ubiU32)p_stT->eType) {
+    case MAT_C_ucIdentityMatrix:
+        p_stT->eType = MAT_C_ucRotation;
+        MAT_fn_vQuatToMatrix(&p_stT->stTransformMatrix, a4_xQuat[0], a4_xQuat[1], a4_xQuat[2], a4_xQuat[3]);
+        break;
+    case MAT_C_ucTranslation:
+        p_stT->eType = MAT_C_ucRotation;
+        MAT_fn_vQuatToMatrix(&p_stT->stTransformMatrix, a4_xQuat[0], a4_xQuat[1], a4_xQuat[2], a4_xQuat[3]);
+        MAT_fn_vRotateTranslation(p_stT);
+        break;
+    case MAT_C_ucZoom:
+        xZoom = p_stT->stScaleVector.xX;
+        p_stT->eType = MAT_C_ucRotationZoom;
+        MAT_fn_vQuatToMatrix(&stRotation, a4_xQuat[0], a4_xQuat[1], a4_xQuat[2], a4_xQuat[3]);
+        MAT_fn_vSetScaledRotation(p_stT, &stRotation, 1, xZoom);
+        MAT_fn_vRotateTranslation(p_stT);
+        break;
+    case MAT_C_ucScale:
+        p_stT->eType = MAT_C_ucRotationScale;
+        MAT_fn_vQuatToMatrix(&stRotation, a4_xQuat[0], a4_xQuat[1], a4_xQuat[2], a4_xQuat[3]);
+        MAT_fn_vSetScaledRotation(p_stT, &stRotation, 0, MAT_C_xZero);
+        MAT_fn_vRotateTranslation(p_stT);
+        break;
+    case MAT_C_ucRotationScale:
+        R3_CopyWord(&stScale.xX, &p_stT->stScaleVector.xX);
+        R3_CopyWord(&stScale.xY, &p_stT->stScaleVector.xY);
+        R3_CopyWord(&stScale.xZ, &p_stT->stScaleVector.xZ);
+        MAT_fn_vRemoveScale(p_stT, p_stT);
+        MAT_fn_vQuatToMatrix(&stRotation, a4_xQuat[0], a4_xQuat[1], a4_xQuat[2], a4_xQuat[3]);
+        MAT_fn_vMulByRotation(p_stT, &stRotation);
+        MAT_fn_vScale(p_stT, &stScale);
+        break;
+    case MAT_C_ucRotation:
+    case MAT_C_ucRotationZoom:
+    case MAT_C_ucRotationScaleComplex:
+        MAT_fn_vQuatToMatrix(&stRotation, a4_xQuat[0], a4_xQuat[1], a4_xQuat[2], a4_xQuat[3]);
+        MAT_fn_vMulByRotation(p_stT, &stRotation);
+        break;
+    default:
+        break;
+    }
+}
+
+/* Colonne multipliée par l'inverse de sa norme */
+static void MAT_fn_vNormalizeColumn(MTH4D_tdstVector *p_stCol)
+{
+    MTH_tdxReal xInv = MAT_C_xOne / (MTH_tdxReal)sqrt((double)(p_stCol->xZ * p_stCol->xZ
+                                                               + (p_stCol->xX * p_stCol->xX
+                                                                  + p_stCol->xY * p_stCol->xY)));
+
+    p_stCol->xX = p_stCol->xX * xInv;
+    p_stCol->xY = p_stCol->xY * xInv;
+    p_stCol->xZ = p_stCol->xZ * xInv;
+}
+
+/* Orthonormalise la partie 3×3 : J := K ∧ I, I et J normés, K := I ∧ J ; W des colonnes à 0 (1 au passage) */
+static void MAT_fn_vOrthonormalize(MTH4D_tdstMatrix *p_stM)
+{
+    MTH4D_tdstVector *p_stI = &p_stM->stCol_0, *p_stJ = &p_stM->stCol_1, *p_stK = &p_stM->stCol_2;
+
+    p_stJ->xX = R3_FMS(p_stK->xY, p_stI->xZ, p_stK->xZ * p_stI->xY);
+    p_stJ->xY = R3_FMS(p_stK->xZ, p_stI->xX, p_stK->xX * p_stI->xZ);
+    p_stJ->xZ = R3_FMS(p_stK->xX, p_stI->xY, p_stK->xY * p_stI->xX);
+    p_stJ->xW = MAT_C_xOne;
+    MAT_fn_vNormalizeColumn(p_stI);
+    p_stI->xW = MAT_C_xOne;
+    MAT_fn_vNormalizeColumn(p_stJ);
+    p_stK->xX = R3_FMS(p_stI->xY, p_stJ->xZ, p_stI->xZ * p_stJ->xY);
+    p_stK->xY = R3_FMS(p_stI->xZ, p_stJ->xX, p_stI->xX * p_stJ->xZ);
+    p_stK->xZ = R3_FMS(p_stI->xX, p_stJ->xY, p_stI->xY * p_stJ->xX);
+    p_stK->xW = MAT_C_xZero;
+    p_stJ->xW = MAT_C_xZero;
+    p_stI->xW = MAT_C_xZero;
+}
+
+/* 0x145870 : renormalise une transformation. Zoom, échelle : partie linéaire remise à l'identité (type
+ * translation) ; rotation (après retrait de l'échelle pour les types 6 et 7) : orthonormalisée ; type 8 :
+ * rotation reconstruite d'après le quaternion, orthonormalisée, type rotation. */
+void MAT_fn_vNormalize(MAT_tdstTransformation *p_stT)
+{
+    switch (p_stT->eType) {
+    case MAT_C_ucZoom:
+    case MAT_C_ucScale:
+        p_stT->eType = MAT_C_ucTranslation;
+        MAT_M_Col(p_stT, 0) = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xZero, MAT_C_xZero, MAT_C_xZero };
+        MAT_M_Col(p_stT, 1) = (MTH4D_tdstVector){ MAT_C_xZero, MAT_C_xOne, MAT_C_xZero, MAT_C_xZero };
+        MAT_M_Col(p_stT, 2) = (MTH4D_tdstVector){ MAT_C_xZero, MAT_C_xZero, MAT_C_xOne, MAT_C_xZero };
+        p_stT->stScaleVector = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xOne, MAT_C_xOne, MAT_C_xOne };
+        break;
+    case MAT_C_ucRotationZoom:
+    case MAT_C_ucRotationScale:
+        MAT_fn_vRemoveScale(p_stT, p_stT);
+        /* fall through */
+    case MAT_C_ucRotation:
+        MAT_fn_vOrthonormalize(&p_stT->stTransformMatrix);
+        break;
+    case MAT_C_ucRotationScaleComplex:
+        MAT_fn_vRebuildRotationFromQuat(p_stT);
+        MAT_fn_vOrthonormalize(&p_stT->stTransformMatrix);
+        p_stT->stScaleVector = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xOne, MAT_C_xOne, MAT_C_xOne };
+        p_stT->eType = MAT_C_ucRotation;
+        break;
+    default:
+        break;
+    }
+}
+
+/* ---- Composition ---- */
+
+extern ubiU32 MAT_g_ulNbComposeGuess;     /* compositions dont le type a été recherché (supposé) */
+extern ubiU32 MAT_g_ulNbComposeSimplified; /* … et simplifié (supposé) */
+
+/* Partie 3×3 (avec les W) de la destination := celle de la source, terme à terme */
+static void MAT_fn_vCopyLinearPart(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc)
+{
+    MTH_tdxReal *p_xDst = &MAT_M_Col(p_stDst, 0).xX;
+    MTH_tdxReal *p_xSrc = &MAT_M_Col(p_stSrc, 0).xX;
+    ubiS32 i;
+
+    for (i = 0; i < 12; i++)
+        p_xDst[i] = p_xSrc[i];
+}
+
+/* Colonnes 3×3 de la destination := colonnes de *p_stCols multipliées chacune par une composante de
+ * *p_stScaleOf (relue avant chaque colonne) ; W à 1 au passage */
+static void MAT_fn_vScaledColumns(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stScaleOf,
+                                  MAT_tdstTransformation *p_stCols)
+{
+    MTH_tdxReal xS;
+
+    xS = p_stScaleOf->stScaleVector.xX;
+    MAT_M_Col(p_stDst, 0).xX = xS * MAT_M_Col(p_stCols, 0).xX;
+    MAT_M_Col(p_stDst, 0).xY = xS * MAT_M_Col(p_stCols, 0).xY;
+    MAT_M_Col(p_stDst, 0).xZ = xS * MAT_M_Col(p_stCols, 0).xZ;
+    MAT_M_Col(p_stDst, 0).xW = MAT_C_xOne;
+    xS = p_stScaleOf->stScaleVector.xY;
+    MAT_M_Col(p_stDst, 1).xX = xS * MAT_M_Col(p_stCols, 1).xX;
+    MAT_M_Col(p_stDst, 1).xY = xS * MAT_M_Col(p_stCols, 1).xY;
+    MAT_M_Col(p_stDst, 1).xZ = xS * MAT_M_Col(p_stCols, 1).xZ;
+    MAT_M_Col(p_stDst, 1).xW = MAT_C_xOne;
+    xS = p_stScaleOf->stScaleVector.xZ;
+    MAT_M_Col(p_stDst, 2).xX = xS * MAT_M_Col(p_stCols, 2).xX;
+    MAT_M_Col(p_stDst, 2).xY = xS * MAT_M_Col(p_stCols, 2).xY;
+    MAT_M_Col(p_stDst, 2).xZ = xS * MAT_M_Col(p_stCols, 2).xZ;
+    MAT_M_Col(p_stDst, 2).xW = MAT_C_xOne;
+}
+
+/* W des trois colonnes à 0 */
+static void MAT_fn_vClearLinearW(MAT_tdstTransformation *p_stT)
+{
+    MAT_M_Col(p_stT, 2).xW = MAT_C_xZero;
+    MAT_M_Col(p_stT, 1).xW = MAT_C_xZero;
+    MAT_M_Col(p_stT, 0).xW = MAT_C_xZero;
+}
+
+/* Échelle := produit des échelles de A et B (W = 1) */
+static void MAT_fn_vMulScales(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stA,
+                              MAT_tdstTransformation *p_stB)
+{
+    p_stDst->stScaleVector.xX = p_stA->stScaleVector.xX * p_stB->stScaleVector.xX;
+    p_stDst->stScaleVector.xY = p_stA->stScaleVector.xY * p_stB->stScaleVector.xY;
+    p_stDst->stScaleVector.xZ = p_stA->stScaleVector.xZ * p_stB->stScaleVector.xZ;
+    p_stDst->stScaleVector.xW = MAT_C_xOne;
+}
+
+/* Matrice du résultat := A × B (par un tampon si le résultat recouvre A ou B) */
+static void MAT_fn_vComposeMatrices(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stA,
+                                    MAT_tdstTransformation *p_stB)
+{
+    MTH4D_tdstMatrix stProduct;
+
+    if (&p_stDst->stTransformMatrix == &p_stA->stTransformMatrix
+        || &p_stDst->stTransformMatrix == &p_stB->stTransformMatrix) {
+        MTH4D_fn_vSpecializedMulMatrixMatrixWithoutBuffer(&stProduct, &p_stA->stTransformMatrix,
+                                                          &p_stB->stTransformMatrix);
+        MTH4D_fn_vCopyMatrix(&p_stDst->stTransformMatrix, &stProduct);
+    } else {
+        MTH4D_fn_vSpecializedMulMatrixMatrixWithoutBuffer(&p_stDst->stTransformMatrix, &p_stA->stTransformMatrix,
+                                                          &p_stB->stTransformMatrix);
+    }
+}
+
+/* Simplifie le type d'un résultat de composition d'après son échelle : échelle uniforme → zoom, zoom 1 →
+ * sans échelle (la matrice n'est pas retouchée) */
+static void MAT_fn_vSimplifyComposedType(MAT_tdstTransformation *p_stT, ubiU32 *p_ulNbGuess,
+                                         ubiU32 *p_ulNbSimplified)
+{
+    MTH_tdxReal xScaleX;
+
+    (*p_ulNbGuess)++;
+    switch ((ubiU32)p_stT->eType) {
+    case MAT_C_ucScale:
+        xScaleX = p_stT->stScaleVector.xX;
+        if (!(MAT_M_bNear(xScaleX, p_stT->stScaleVector.xY) && MAT_M_bNear(xScaleX, p_stT->stScaleVector.xZ)))
+            break;
+        p_stT->eType = MAT_C_ucZoom;
+        (*p_ulNbSimplified)++;
+        /* fall through */
+    case MAT_C_ucZoom:
+        if (MAT_M_bNear(p_stT->stScaleVector.xX, MAT_C_xOne)) {
+            p_stT->eType = MAT_C_ucTranslation;
+            (*p_ulNbSimplified)++;
+        }
+        break;
+    case MAT_C_ucRotationScale:
+        xScaleX = p_stT->stScaleVector.xX;
+        if (!(MAT_M_bNear(xScaleX, p_stT->stScaleVector.xY) && MAT_M_bNear(xScaleX, p_stT->stScaleVector.xZ)))
+            break;
+        p_stT->eType = MAT_C_ucRotationZoom;
+        (*p_ulNbSimplified)++;
+        /* fall through */
+    case MAT_C_ucRotationZoom:
+        if (MAT_M_bNear(p_stT->stScaleVector.xX, MAT_C_xOne)) {
+            (*p_ulNbSimplified)++;
+            p_stT->eType = MAT_C_ucRotation;
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+/* 0x6260 : *p_stDst := A ∘ B pour la partie linéaire ; la translation est celle de B. Le résultat est
+ * construit dans un tampon si la destination est A ou B. */
+void MAT_fn_vComposeWithoutTranslation(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stA,
+                                       MAT_tdstTransformation *p_stB)
+{
+    MAT_tdstTransformation stBuffer;
+    MAT_tdstTransformation *p_stR;
+    ACP_tdxBool bMultiply = 0, bGuess = 0;
+    ubiS32 lTypeA;
+
+    if (p_stA->eType == MAT_C_ucIdentityMatrix || p_stA->eType == MAT_C_ucTranslation) {
+        if (p_stDst != p_stB)
+            R3_MemMove(p_stDst, p_stB, sizeof(MAT_tdstTransformation));
+        return;
+    }
+    if (p_stB->eType == MAT_C_ucIdentityMatrix) {
+        if (p_stDst != p_stA)
+            R3_MemMove(p_stDst, p_stA, sizeof(MAT_tdstTransformation));
+        return;
+    }
+    if (p_stDst == p_stA || p_stDst == p_stB) {
+        stBuffer.eType = MAT_C_ucIdentityMatrix;
+        p_stR = &stBuffer;
+    } else {
+        p_stR = p_stDst;
+    }
+    p_stR->stScaleVector = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xOne, MAT_C_xOne, MAT_C_xOne };
+
+    lTypeA = p_stA->eType;
+    switch (lTypeA) {
+    case MAT_C_ucRotation:
+    case MAT_C_ucRotationZoom:
+        switch ((ubiU32)p_stB->eType) {
+        case MAT_C_ucTranslation:
+            p_stR->eType = lTypeA;
+            MAT_fn_vCopyLinearPart(p_stR, p_stA);
+            R3_MemMove(&p_stR->stScaleVector, &p_stA->stScaleVector, sizeof(MTH4D_tdstVector));
+            break;
+        case MAT_C_ucRotation:
+            p_stR->eType = MAT_C_ucRotation;
+            bMultiply = 1;
+            p_stR->stScaleVector = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xOne, MAT_C_xOne, MAT_C_xOne };
+            break;
+        case MAT_C_ucZoom:
+            p_stR->eType = MAT_C_ucRotationZoom;
+            MAT_fn_vScaledColumns(p_stR, p_stB, p_stA);
+            R3_MemMove(&p_stR->stTransformMatrix.stCol_3, &p_stA->stTransformMatrix.stCol_3,
+                       sizeof(MTH4D_tdstVector));
+            MAT_fn_vClearLinearW(p_stR);
+            bGuess = 1;
+            MAT_fn_vMulScales(p_stR, p_stA, p_stB);
+            break;
+        case MAT_C_ucRotationZoom:
+            p_stR->eType = MAT_C_ucRotationZoom;
+            bMultiply = 1;
+            bGuess = 1;
+            MAT_fn_vMulScales(p_stR, p_stA, p_stB);
+            break;
+        case MAT_C_ucScale:
+        case MAT_C_ucRotationScale:
+            p_stR->eType = MAT_C_ucRotationScale;
+            bMultiply = 1;
+            bGuess = 1;
+            MAT_fn_vMulScales(p_stR, p_stA, p_stB);
+            break;
+        case MAT_C_ucRotationScaleComplex:
+            p_stR->eType = MAT_C_ucRotationScaleComplex;
+            R3_MemMove(&p_stR->stScaleVector, &p_stB->stScaleVector, sizeof(MTH4D_tdstVector));
+            bMultiply = 1;
+            break;
+        default:
+            break;
+        }
+        break;
+    case MAT_C_ucZoom:
+        switch (p_stB->eType) {
+        case MAT_C_ucTranslation:
+            p_stR->eType = lTypeA;
+            MAT_fn_vCopyLinearPart(p_stR, p_stA);
+            R3_MemMove(&p_stR->stScaleVector, &p_stA->stScaleVector, sizeof(MTH4D_tdstVector));
+            break;
+        case MAT_C_ucRotation:
+            p_stR->eType = MAT_C_ucRotationZoom;
+            MAT_fn_vScaledColumns(p_stR, p_stA, p_stB);
+            R3_MemMove(&p_stR->stTransformMatrix.stCol_3, &p_stB->stTransformMatrix.stCol_3,
+                       sizeof(MTH4D_tdstVector));
+            MAT_fn_vClearLinearW(p_stR);
+            R3_MemMove(&p_stR->stScaleVector, &p_stA->stScaleVector, sizeof(MTH4D_tdstVector));
+            break;
+        case MAT_C_ucZoom:
+        case MAT_C_ucScale:
+        case MAT_C_ucRotationZoom:
+        case MAT_C_ucRotationScale:
+        case MAT_C_ucRotationScaleComplex:
+            p_stR->eType = p_stB->eType;
+            MAT_fn_vScaledColumns(p_stR, p_stA, p_stB);
+            R3_MemMove(&p_stR->stTransformMatrix.stCol_3, &p_stB->stTransformMatrix.stCol_3,
+                       sizeof(MTH4D_tdstVector));
+            MAT_fn_vClearLinearW(p_stR);
+            bGuess = 1;
+            if (p_stB->eType != MAT_C_ucRotationScaleComplex)
+                MAT_fn_vMulScales(p_stR, p_stA, p_stB);
+            break;
+        default:
+            break;
+        }
+        break;
+    case MAT_C_ucScale:
+    case MAT_C_ucRotationScale:
+    case MAT_C_ucRotationScaleComplex:
+        switch (p_stB->eType) {
+        case MAT_C_ucTranslation:
+            p_stR->eType = lTypeA;
+            MAT_fn_vCopyLinearPart(p_stR, p_stA);
+            R3_MemMove(&p_stR->stScaleVector, &p_stA->stScaleVector, sizeof(MTH4D_tdstVector));
+            break;
+        case MAT_C_ucZoom:
+        case MAT_C_ucScale:
+            p_stR->eType = lTypeA;
+            bMultiply = 1;
+            bGuess = 1;
+            MAT_fn_vMulScales(p_stR, p_stA, p_stB);
+            break;
+        case MAT_C_ucRotation:
+        case MAT_C_ucRotationZoom:
+        case MAT_C_ucRotationScale:
+        case MAT_C_ucRotationScaleComplex:
+            p_stR->eType = MAT_C_ucRotationScaleComplex;
+            R3_MemMove(&p_stR->stScaleVector, &p_stB->stScaleVector, sizeof(MTH4D_tdstVector));
+            bMultiply = 1;
+            bGuess = 1;
+            break;
+        default:
+            break;
+        }
+        break;
+    default:
+        break;
+    }
+
+    if (bMultiply)
+        MAT_fn_vComposeMatrices(p_stR, p_stA, p_stB);
+    R3_MemMove(&p_stR->stTransformMatrix.stCol_3, &p_stB->stTransformMatrix.stCol_3, sizeof(MTH4D_tdstVector));
+    if (bGuess)
+        MAT_fn_vSimplifyComposedType(p_stR, &MAT_g_ulNbComposeGuess, &MAT_g_ulNbComposeSimplified);
+    if (p_stDst != p_stR)
+        R3_MemMove(p_stDst, p_stR, sizeof(MAT_tdstTransformation));
+}
+
+extern ubiU32 MAT_g_ulNbFullComposeGuess;      /* même chose pour MAT_fn_vCompose (supposé) */
+extern ubiU32 MAT_g_ulNbFullComposeSimplified;
+
+/* Ligne i (0 à 3) de A × V, V vecteur homogène : A.c1[i]·y, + A.c0[i]·x, + A.c2[i]·z, + A.c3[i]·w */
+#define MAT_M_RowTimesVector(p_stM, i, p_stV) \
+    R3_FMA((&(p_stM)->stCol_3.xX)[i], (p_stV)->xW, \
+           R3_FMA((&(p_stM)->stCol_2.xX)[i], (p_stV)->xZ, \
+                  R3_FMA((&(p_stM)->stCol_0.xX)[i], (p_stV)->xX, (&(p_stM)->stCol_1.xX)[i] * (p_stV)->xY)))
+
+/* Translation du résultat := A × (translation de B, homogène) ; W remis à 1 ensuite */
+static void MAT_fn_vComposeTranslation(MAT_tdstTransformation *p_stR, MAT_tdstTransformation *p_stA,
+                                       MTH4D_tdstVector *p_stV)
+{
+    MTH4D_tdstMatrix *p_stMA = &p_stA->stTransformMatrix;
+
+    MAT_M_Col(p_stR, 3).xX = MAT_M_RowTimesVector(p_stMA, 0, p_stV);
+    MAT_M_Col(p_stR, 3).xY = MAT_M_RowTimesVector(p_stMA, 1, p_stV);
+    MAT_M_Col(p_stR, 3).xZ = MAT_M_RowTimesVector(p_stMA, 2, p_stV);
+    MAT_M_Col(p_stR, 3).xW = MAT_M_RowTimesVector(p_stMA, 3, p_stV);
+    MAT_M_Col(p_stR, 3).xW = MAT_C_xOne;
+}
+
+/* 0x6f90 : *p_stDst := A ∘ B (B appliquée d'abord). Le type du résultat est déduit des deux types ; le
+ * résultat est construit dans un tampon si la destination est A ou B. */
+void MAT_fn_vCompose(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stA, MAT_tdstTransformation *p_stB)
+{
+    MAT_tdstTransformation stBuffer;
+    MAT_tdstTransformation *p_stR;
+    MTH4D_tdstVector stTranslation;
+    ACP_tdxBool bMultiply = 0, bTransform = 0, bGuess = 0;
+    ubiS32 lTypeA;
+
+    if (p_stA->eType == MAT_C_ucIdentityMatrix) {
+        R3_MemMove(p_stDst, p_stB, sizeof(MAT_tdstTransformation));
+        return;
+    }
+    if (p_stB->eType == MAT_C_ucIdentityMatrix) {
+        R3_MemMove(p_stDst, p_stA, sizeof(MAT_tdstTransformation));
+        return;
+    }
+    if (p_stDst == p_stA || p_stDst == p_stB) {
+        stBuffer.eType = MAT_C_ucIdentityMatrix;
+        p_stR = &stBuffer;
+    } else {
+        p_stR = p_stDst;
+    }
+
+    lTypeA = p_stA->eType;
+    switch (lTypeA) {
+    case MAT_C_ucTranslation:
+        /* translations ajoutées, partie linéaire de B */
+        p_stR->eType = p_stB->eType;
+        MAT_M_Col(p_stR, 3).xX = MAT_M_Col(p_stA, 3).xX + MAT_M_Col(p_stB, 3).xX;
+        MAT_M_Col(p_stR, 3).xY = MAT_M_Col(p_stA, 3).xY + MAT_M_Col(p_stB, 3).xY;
+        MAT_M_Col(p_stR, 3).xZ = MAT_M_Col(p_stA, 3).xZ + MAT_M_Col(p_stB, 3).xZ;
+        MAT_M_Col(p_stR, 3).xW = MAT_C_xOne;
+        MAT_fn_vCopyLinearPart(p_stR, p_stB);
+        R3_MemMove(&p_stR->stScaleVector, &p_stB->stScaleVector, sizeof(MTH4D_tdstVector));
+        break;
+    case MAT_C_ucRotation:
+    case MAT_C_ucRotationZoom:
+        bTransform = 1;
+        switch ((ubiU32)p_stB->eType) {
+        case MAT_C_ucTranslation:
+            p_stR->eType = lTypeA;
+            MAT_fn_vCopyLinearPart(p_stR, p_stA);
+            R3_MemMove(&p_stR->stScaleVector, &p_stA->stScaleVector, sizeof(MTH4D_tdstVector));
+            break;
+        case MAT_C_ucRotation:
+            p_stR->eType = lTypeA;
+            bMultiply = 1;
+            R3_MemMove(&p_stR->stScaleVector, &p_stA->stScaleVector, sizeof(MTH4D_tdstVector));
+            break;
+        case MAT_C_ucZoom:
+        case MAT_C_ucRotationZoom:
+            p_stR->eType = MAT_C_ucRotationZoom;
+            bMultiply = 1;
+            bGuess = 1;
+            MAT_fn_vMulScales(p_stR, p_stA, p_stB);
+            break;
+        case MAT_C_ucScale:
+        case MAT_C_ucRotationScale:
+            p_stR->eType = MAT_C_ucRotationScale;
+            bMultiply = 1;
+            bGuess = 1;
+            MAT_fn_vMulScales(p_stR, p_stA, p_stB);
+            break;
+        case MAT_C_ucRotationScaleComplex:
+            p_stR->eType = MAT_C_ucRotationScaleComplex;
+            R3_MemMove(&p_stR->stScaleVector, &p_stB->stScaleVector, sizeof(MTH4D_tdstVector));
+            bMultiply = 1;
+            break;
+        default:
+            break;
+        }
+        break;
+    case MAT_C_ucZoom:
+        bTransform = 1;
+        switch (p_stB->eType) {
+        case MAT_C_ucTranslation:
+            p_stR->eType = lTypeA;
+            MAT_fn_vCopyLinearPart(p_stR, p_stA);
+            R3_MemMove(&p_stR->stScaleVector, &p_stA->stScaleVector, sizeof(MTH4D_tdstVector));
+            break;
+        case MAT_C_ucRotation:
+            p_stR->eType = MAT_C_ucRotationZoom;
+            R3_MemMove(&p_stR->stScaleVector, &p_stA->stScaleVector, sizeof(MTH4D_tdstVector));
+            bMultiply = 1;
+            break;
+        case MAT_C_ucZoom:
+        case MAT_C_ucScale:
+        case MAT_C_ucRotationZoom:
+        case MAT_C_ucRotationScale:
+            bGuess = 1;
+            /* fall through */
+        case MAT_C_ucRotationScaleComplex:
+            /* échelle de B seule (comme l'original) */
+            p_stR->eType = p_stB->eType;
+            R3_MemMove(&p_stR->stScaleVector, &p_stB->stScaleVector, sizeof(MTH4D_tdstVector));
+            bMultiply = 1;
+            break;
+        default:
+            break;
+        }
+        break;
+    case MAT_C_ucScale:
+    case MAT_C_ucRotationScale:
+    case MAT_C_ucRotationScaleComplex:
+        bTransform = 1;
+        switch (p_stB->eType) {
+        case MAT_C_ucTranslation:
+            p_stR->eType = lTypeA;
+            MAT_fn_vCopyLinearPart(p_stR, p_stA);
+            R3_MemMove(&p_stR->stScaleVector, &p_stA->stScaleVector, sizeof(MTH4D_tdstVector));
+            break;
+        case MAT_C_ucZoom:
+        case MAT_C_ucScale:
+            p_stR->eType = lTypeA;
+            bMultiply = 1;
+            bGuess = 1;
+            MAT_fn_vMulScales(p_stR, p_stA, p_stB);
+            break;
+        case MAT_C_ucRotation:
+        case MAT_C_ucRotationZoom:
+        case MAT_C_ucRotationScale:
+            bGuess = 1;
+            /* fall through */
+        case MAT_C_ucRotationScaleComplex:
+            p_stR->eType = MAT_C_ucRotationScaleComplex;
+            R3_MemMove(&p_stR->stScaleVector, &p_stB->stScaleVector, sizeof(MTH4D_tdstVector));
+            bMultiply = 1;
+            break;
+        default:
+            break;
+        }
+        break;
+    default:
+        break;
+    }
+
+    if (bMultiply) {
+        MAT_fn_vComposeMatrices(p_stR, p_stA, p_stB);
+    } else if (bTransform) {
+        /* partie linéaire déjà en place : seule la translation est transformée */
+        if (&MAT_M_Col(p_stB, 3) == &MAT_M_Col(p_stR, 3)) {
+            R3_MemMove(&stTranslation, &MAT_M_Col(p_stB, 3), sizeof(MTH4D_tdstVector));
+            MAT_fn_vComposeTranslation(p_stR, p_stA, &stTranslation);
+        } else {
+            MAT_fn_vComposeTranslation(p_stR, p_stA, &MAT_M_Col(p_stB, 3));
+        }
+    }
+    if (bGuess)
+        MAT_fn_vSimplifyComposedType(p_stR, &MAT_g_ulNbFullComposeGuess, &MAT_g_ulNbFullComposeSimplified);
+    if (p_stDst != p_stR)
+        R3_MemMove(p_stDst, p_stR, sizeof(MAT_tdstTransformation));
+}
+
+/* ---- Inversion ---- */
+
+/* Partie linéaire transposée : sur place (échange des termes symétriques) si destination = source, sinon
+ * copie terme à terme dans l'ordre de l'original (recouvrement partiel possible ; W et translation recopiés) */
+static void MAT_fn_vTransposeLinear(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc)
+{
+    MTH4D_tdstMatrix *p_stM = &p_stDst->stTransformMatrix;
+    MTH4D_tdstMatrix *p_stS = &p_stSrc->stTransformMatrix;
+    MTH_tdxReal xTmp;
+
+    if (p_stM == p_stS) {
+        xTmp = p_stS->stCol_0.xY;
+        p_stS->stCol_0.xY = p_stS->stCol_1.xX;
+        p_stS->stCol_1.xX = xTmp;
+        xTmp = p_stS->stCol_0.xZ;
+        p_stS->stCol_0.xZ = p_stS->stCol_2.xX;
+        p_stS->stCol_2.xX = xTmp;
+        xTmp = p_stS->stCol_1.xZ;
+        p_stS->stCol_1.xZ = p_stS->stCol_2.xY;
+        p_stS->stCol_2.xY = xTmp;
+        return;
+    }
+    p_stM->stCol_0.xX = p_stS->stCol_0.xX;
+    p_stM->stCol_0.xY = p_stS->stCol_1.xX;
+    p_stM->stCol_0.xZ = p_stS->stCol_2.xX;
+    p_stM->stCol_0.xW = p_stS->stCol_0.xW;
+    p_stM->stCol_1.xX = p_stS->stCol_0.xY;
+    p_stM->stCol_1.xY = p_stS->stCol_1.xY;
+    p_stM->stCol_1.xZ = p_stS->stCol_2.xY;
+    p_stM->stCol_1.xW = p_stS->stCol_1.xW;
+    p_stM->stCol_2.xX = p_stS->stCol_0.xZ;
+    p_stM->stCol_2.xY = p_stS->stCol_1.xZ;
+    p_stM->stCol_2.xZ = p_stS->stCol_2.xZ;
+    p_stM->stCol_2.xW = p_stS->stCol_2.xW;
+    p_stM->stCol_3.xX = p_stS->stCol_3.xX;
+    p_stM->stCol_3.xY = p_stS->stCol_3.xY;
+    p_stM->stCol_3.xZ = p_stS->stCol_3.xZ;
+    p_stM->stCol_3.xW = p_stS->stCol_3.xW;
+}
+
+/* Translation inverse : -T de la source, tournée par la partie linéaire (déjà inversée) de la destination */
+static void MAT_fn_vInvertTranslation(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc)
+{
+    MAT_fn_vSetOppositeTranslation(p_stDst, p_stSrc);
+    MAT_fn_vRotateTranslation(p_stDst);
+}
+
+/* Inverse d'une rotation pure : transposée, translation -Rᵗ·T, échelle 1 */
+static void MAT_fn_vInvertPureRotation(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc)
+{
+    p_stDst->eType = MAT_C_ucRotation;
+    MAT_fn_vTransposeLinear(p_stDst, p_stSrc);
+    MAT_fn_vInvertTranslation(p_stDst, p_stSrc);
+    p_stDst->stScaleVector = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xOne, MAT_C_xOne, MAT_C_xOne };
+}
+
+/* 0x145460 : inverse d'une transformation, en supposant que sa partie linéaire est une rotation.
+ * Identité : identité ; translation, zoom, échelle : translation opposée (sans échelle) ; rotation
+ * (après retrait de l'échelle pour les types 6 et 7) : transposée, translation -Rᵗ·T ; type 8 : erreur
+ * signalée, identité. */
+void MAT_fn_vInvertRotation(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc)
+{
+    switch (p_stSrc->eType) {
+    case MAT_C_ucIdentityMatrix:
+        if (p_stDst != p_stSrc)
+            MAT_fn_vSetIdentity(p_stDst);
+        return;
+    case MAT_C_ucTranslation:
+        if (p_stDst == p_stSrc) {
+            MAT_fn_vSetOppositeTranslation(p_stDst, p_stSrc);
+            return;
+        }
+        /* fall through */
+    case MAT_C_ucZoom:
+    case MAT_C_ucScale:
+        p_stDst->eType = MAT_C_ucTranslation;
+        MAT_M_Col(p_stDst, 0) = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xZero, MAT_C_xZero, MAT_C_xZero };
+        MAT_M_Col(p_stDst, 1) = (MTH4D_tdstVector){ MAT_C_xZero, MAT_C_xOne, MAT_C_xZero, MAT_C_xZero };
+        MAT_M_Col(p_stDst, 2) = (MTH4D_tdstVector){ MAT_C_xZero, MAT_C_xZero, MAT_C_xOne, MAT_C_xZero };
+        p_stDst->stScaleVector = (MTH4D_tdstVector){ MAT_C_xOne, MAT_C_xOne, MAT_C_xOne, MAT_C_xOne };
+        MAT_fn_vSetOppositeTranslation(p_stDst, p_stSrc);
+        return;
+    case MAT_C_ucRotationZoom:
+    case MAT_C_ucRotationScale:
+        MAT_fn_vRemoveScale(p_stDst, p_stSrc);
+        p_stSrc = p_stDst;
+        /* fall through */
+    case MAT_C_ucRotation:
+        break;
+    case MAT_C_ucRotationScaleComplex:
+        MAT_fn_vSignalBadType();
+        if (p_stDst != p_stSrc)
+            MAT_fn_vSetIdentity(p_stDst);
+        return;
+    default:
+        return;
+    }
+
+    MAT_fn_vInvertPureRotation(p_stDst, p_stSrc);
+}
+
+/* Inverse de la partie 3×3 par les cofacteurs (type 8 de MAT_fn_vFastInvert) : chaque terme est lu dans la
+ * source au moment où l'original le lit (la destination peut être la source) ; renvoie 1 / déterminant */
+static MTH_tdxReal MAT_fn_xCofactorInverse(MTH4D_tdstMatrix *p_stD, MTH4D_tdstMatrix *p_stS)
+{
+    MTH_tdxReal xCof, xDet, xC01;
+
+    xCof = R3_FMS(p_stS->stCol_1.xY, p_stS->stCol_2.xZ, p_stS->stCol_1.xZ * p_stS->stCol_2.xY);
+    p_stD->stCol_0.xX = xCof;
+    xDet = p_stS->stCol_0.xX * xCof;
+    xCof = R3_FMS(p_stS->stCol_1.xZ, p_stS->stCol_2.xX, p_stS->stCol_1.xX * p_stS->stCol_2.xZ);
+    p_stD->stCol_1.xX = xCof;
+    xDet = R3_FMA(p_stS->stCol_0.xY, xCof, xDet);
+    xCof = R3_FMS(p_stS->stCol_1.xX, p_stS->stCol_2.xY, p_stS->stCol_1.xY * p_stS->stCol_2.xX);
+    p_stD->stCol_2.xX = xCof;
+    xDet = R3_FMA(p_stS->stCol_0.xZ, xCof, xDet);
+    xC01 = R3_FMS(p_stS->stCol_0.xZ, p_stS->stCol_2.xY, p_stS->stCol_0.xY * p_stS->stCol_2.xZ);
+    p_stD->stCol_0.xY = xC01;
+    p_stD->stCol_0.xZ = R3_FMS(p_stS->stCol_0.xY, p_stS->stCol_1.xZ, p_stS->stCol_0.xZ * p_stS->stCol_1.xY);
+    p_stD->stCol_1.xY = R3_FMS(p_stS->stCol_0.xX, p_stS->stCol_2.xZ, p_stS->stCol_0.xZ * p_stS->stCol_2.xX);
+    p_stD->stCol_1.xZ = R3_FMS(p_stS->stCol_0.xZ, p_stS->stCol_1.xX, p_stS->stCol_0.xX * p_stS->stCol_1.xZ);
+    p_stD->stCol_2.xY = R3_FMS(p_stS->stCol_0.xY, p_stS->stCol_2.xX, p_stS->stCol_0.xX * p_stS->stCol_2.xY);
+    p_stD->stCol_2.xZ = R3_FMS(p_stS->stCol_0.xX, p_stS->stCol_1.xY, p_stS->stCol_0.xY * p_stS->stCol_1.xX);
+    return MAT_C_xOne / xDet;
+}
+
+/* Inverse selon le type. Identité ; translation : opposée ; zoom, échelle : diagonale et
+ * échelle inversées, translation opposée multipliée par l'échelle inverse ; rotation : transposée ; rotation
+ * + zoom : transposée / zoom² ; rotation + échelle : colonnes / échelle², transposée (le résultat est de
+ * type 8, vecteur d'échelle non touché) ; type 8 : inverse par les cofacteurs.
+ * Partie commune de MAT_fn_vFastInvert et MAT_fn_vInvert (qui ne diffèrent que pour la rotation + échelle). */
+static void MAT_fn_vInvertByType(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc,
+                                 ACP_tdxBool bKeepQuaternion)
+{
+    MTH4D_tdstMatrix *p_stM = &p_stDst->stTransformMatrix;
+    MTH_tdxReal xInv, xInvX, xInvY, xInvZ, xNegZ;
+    MTH_tdxReal xQuatX, xQuatY, xQuatZ, xQuatW;
+
+    switch ((ubiU32)p_stSrc->eType) {
+    case MAT_C_ucIdentityMatrix:
+        if (p_stDst != p_stSrc)
+            MAT_fn_vSetIdentity(p_stDst);
+        break;
+    case MAT_C_ucTranslation:
+        if (p_stDst != p_stSrc) {
+            MAT_fn_vSetIdentity(p_stDst);
+            p_stDst->eType = MAT_C_ucTranslation;
+        }
+        MAT_fn_vSetOppositeTranslation(p_stDst, p_stSrc);
+        break;
+    case MAT_C_ucZoom:
+    case MAT_C_ucScale:
+        if (p_stDst != p_stSrc)
+            R3_MemMove(p_stDst, p_stSrc, sizeof(MAT_tdstTransformation));
+        xInv = MAT_C_xOne / MAT_M_Col(p_stSrc, 0).xX;
+        MAT_M_Col(p_stDst, 0).xX = xInv;
+        p_stDst->stScaleVector.xX = xInv;
+        xInv = MAT_C_xOne / MAT_M_Col(p_stSrc, 1).xY;
+        MAT_M_Col(p_stDst, 1).xY = xInv;
+        p_stDst->stScaleVector.xY = xInv;
+        xInv = MAT_C_xOne / MAT_M_Col(p_stSrc, 2).xZ;
+        MAT_M_Col(p_stDst, 2).xZ = xInv;
+        p_stDst->stScaleVector.xZ = xInv;
+        MAT_M_Col(p_stDst, 3).xX = -MAT_M_Col(p_stSrc, 3).xX;
+        MAT_M_Col(p_stDst, 3).xY = -MAT_M_Col(p_stSrc, 3).xY;
+        xNegZ = -MAT_M_Col(p_stSrc, 3).xZ;
+        MAT_M_Col(p_stDst, 3).xX = MAT_M_Col(p_stDst, 3).xX * p_stDst->stScaleVector.xX;
+        MAT_M_Col(p_stDst, 3).xY = MAT_M_Col(p_stDst, 3).xY * p_stDst->stScaleVector.xY;
+        MAT_M_Col(p_stDst, 3).xZ = xNegZ * p_stDst->stScaleVector.xZ;
+        MAT_M_Col(p_stDst, 3).xW = MAT_C_xOne;
+        break;
+    case MAT_C_ucRotation:
+        MAT_fn_vInvertPureRotation(p_stDst, p_stSrc);
+        break;
+    case MAT_C_ucRotationZoom:
+        p_stDst->eType = MAT_C_ucRotationZoom;
+        MAT_fn_vTransposeLinear(p_stDst, p_stSrc);
+        xInv = MAT_C_xOne / (p_stSrc->stScaleVector.xX * p_stSrc->stScaleVector.xX);
+        MAT_M_MulColumnXYZ(p_stM->stCol_0, xInv);
+        MAT_M_MulColumnXYZ(p_stM->stCol_1, xInv);
+        MAT_M_MulColumnXYZ(p_stM->stCol_2, xInv);
+        MAT_fn_vClearLinearW(p_stDst);
+        xInv = MAT_C_xOne / p_stSrc->stScaleVector.xX;
+        p_stDst->stScaleVector = (MTH4D_tdstVector){ xInv, xInv, xInv, MAT_C_xOne };
+        MAT_fn_vInvertTranslation(p_stDst, p_stSrc);
+        break;
+    case MAT_C_ucRotationScale:
+        if (bKeepQuaternion) {
+            /* MAT_fn_vInvert : quaternion de la rotation inverse, gardé dans le vecteur d'échelle */
+            MAT_fn_vInvertRotation(p_stDst, p_stSrc);
+            MAT_fn_v_MatrixToQuat(p_stM, &xQuatX, &xQuatY, &xQuatZ, &xQuatW);
+        }
+        p_stDst->eType = MAT_C_ucRotationScaleComplex;
+        xInvX = MAT_C_xOne / (p_stSrc->stScaleVector.xX * p_stSrc->stScaleVector.xX);
+        xInvY = MAT_C_xOne / (p_stSrc->stScaleVector.xY * p_stSrc->stScaleVector.xY);
+        xInvZ = MAT_C_xOne / (p_stSrc->stScaleVector.xZ * p_stSrc->stScaleVector.xZ);
+        p_stM->stCol_0.xX = xInvX * MAT_M_Col(p_stSrc, 0).xX;
+        p_stM->stCol_0.xY = xInvX * MAT_M_Col(p_stSrc, 0).xY;
+        p_stM->stCol_0.xZ = xInvX * MAT_M_Col(p_stSrc, 0).xZ;
+        p_stM->stCol_0.xW = MAT_C_xOne;
+        p_stM->stCol_1.xX = xInvY * MAT_M_Col(p_stSrc, 1).xX;
+        p_stM->stCol_1.xY = xInvY * MAT_M_Col(p_stSrc, 1).xY;
+        p_stM->stCol_1.xZ = xInvY * MAT_M_Col(p_stSrc, 1).xZ;
+        p_stM->stCol_1.xW = MAT_C_xOne;
+        p_stM->stCol_2.xX = xInvZ * MAT_M_Col(p_stSrc, 2).xX;
+        p_stM->stCol_2.xY = xInvZ * MAT_M_Col(p_stSrc, 2).xY;
+        p_stM->stCol_2.xZ = xInvZ * MAT_M_Col(p_stSrc, 2).xZ;
+        p_stM->stCol_2.xW = MAT_C_xOne;
+        R3_MemMove(&p_stM->stCol_3, &MAT_M_Col(p_stSrc, 3), sizeof(MTH4D_tdstVector));
+        MAT_fn_vClearLinearW(p_stDst);
+        MAT_fn_vTransposeLinear(p_stDst, p_stDst);
+        MAT_fn_vInvertTranslation(p_stDst, p_stSrc);
+        if (bKeepQuaternion)
+            p_stDst->stScaleVector = (MTH4D_tdstVector){ xQuatX, xQuatY, xQuatZ, xQuatW };
+        break;
+    case MAT_C_ucRotationScaleComplex:
+        p_stDst->eType = MAT_C_ucRotationScaleComplex;
+        xInv = MAT_fn_xCofactorInverse(p_stM, &p_stSrc->stTransformMatrix);
+        MTH4D_fn_vMulScalarMatrix(p_stM, xInv, p_stM);
+        MAT_fn_vClearLinearW(p_stDst);
+        MTH4D_fn_vNegVector(&p_stM->stCol_3, &MAT_M_Col(p_stSrc, 3));
+        MTH4D_fn_vMulMatrixVector(&p_stM->stCol_3, p_stM, &p_stM->stCol_3);
+        /* puis recalculée comme pour les autres types (le résultat précédent est écrasé) */
+        MAT_fn_vInvertTranslation(p_stDst, p_stSrc);
+        break;
+    default:
+        break;
+    }
+}
+
+/* 0x7920 : inverse rapide (MAT_fn_vInvertByType ; rotation + échelle : vecteur d'échelle non tenu à jour) */
+void MAT_fn_vFastInvert(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc)
+{
+    MAT_fn_vInvertByType(p_stDst, p_stSrc, 0);
+}
+
+/* 0x86f0 : inverse (MAT_fn_vInvertByType) ; rotation + échelle : le résultat (type 8) garde dans son vecteur
+ * d'échelle le quaternion de la rotation inverse */
+void MAT_fn_vInvert(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc)
+{
+    MAT_fn_vInvertByType(p_stDst, p_stSrc, 1);
 }

@@ -46,6 +46,31 @@ static inline ubiU32 AI_M_ulBit(ubiU32 ulShift)
 
 
 
+/* Copie d'une valeur de lTaille octets, telle que CodeWarrior la développe : 1, 2, 4 ou 8 octets d'un coup
+ * (8 : lfd/stfd, bits conservés), sinon BlockMoveData */
+static inline void AI_M_vCopyBySize(void *p_vDst, const void *p_vSrc, ubiS32 lSize)
+{
+    switch (lSize) {
+    case 1:
+        *(ubiU8 *)p_vDst = *(const ubiU8 *)p_vSrc;
+        break;
+    case 2:
+        *(ubiU16 *)p_vDst = *(const ubiU16 *)p_vSrc;
+        break;
+    case 4:
+        *(ubiU32 *)p_vDst = *(const ubiU32 *)p_vSrc;
+        break;
+    case 8:
+        *(unsigned long long *)p_vDst = *(const unsigned long long *)p_vSrc;
+        break;
+    default:
+        R3_MemMove(p_vDst, p_vSrc, (unsigned long)lSize);
+        break;
+    }
+}
+
+#include "msl_locale.h"
+
 /* ---- Erreurs (Erm) ---- */
 #define AI_C_uwErmModuleAI 67                /* identifiant d'appelant passé à Erm_fn_v_UpdateLastError (supposé) */
 #define AI_C_uwErmListFull 14                /* liste de persos pleine */

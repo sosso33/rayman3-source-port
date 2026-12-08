@@ -143,3 +143,81 @@ void TFMT_vSetDefaultValuesCharacter(MTH_tdxReal xWidth, MTH_tdxReal xSizeX, MTH
     for (i = TFMT_C_ulNbCharacters - 1; i >= 0; i--)
         TFMT_g_a_xCharacterWidth[i] = xWidth;
 }
+
+/* ===================================================================================================== *
+ * Tables d'échelle et d'espacement, emplacements des textes affichés (lot jeu)
+ * ===================================================================================================== */
+
+extern MTH_tdxReal TFMT_g_a_xScale[TFMT_C_ulNbCharacters];
+extern ubiS32 TFMT_g_lNbScales;
+extern TFMT_tdstTextAffiche TFMT_g_a_stTextAffiche[TFMT_C_ucNbTextSlots];
+extern char TFMT_g_szValueSeparator[];       /* ":" (section de code) */
+
+#define TFMT_C_xThousand 1000.0f
+
+/* Lit « v0:v1:… » (millièmes) dans a_xTable ; le séparateur est remis après chaque valeur sauf la première.
+ * Rend le nombre de valeurs lues. */
+static ubiS32 TFMT_fn_lReadTable(char *szValues, MTH_tdxReal *a_xTable)
+{
+    char *szToken;
+    ubiS32 lCount;
+
+    szToken = strtok(szValues, TFMT_g_szValueSeparator);
+    a_xTable[0] = (MTH_tdxReal)atol(szToken) / TFMT_C_xThousand;
+    lCount = 1;
+    while (szToken != NULL && lCount < (ubiS32)TFMT_C_ulNbCharacters) {
+        szToken = strtok(NULL, TFMT_g_szValueSeparator);
+        if (szToken == NULL)
+            break;
+        a_xTable[lCount] = (MTH_tdxReal)atol(szToken) / TFMT_C_xThousand;
+        lCount++;
+        szToken[-1] = ':';
+    }
+    return lCount;
+}
+
+/* 0x1b82a0 — échelles par caractère (millièmes séparés par « : ») */
+void TFMT_vUpdateScaleTable(char *szValues)
+{
+    TFMT_g_lNbScales = TFMT_fn_lReadTable(szValues, TFMT_g_a_xScale);
+}
+
+/* 0x1b83d0 — largeurs des caractères (millièmes séparés par « : ») */
+void TFMT_vUpdateSpacingTable(char *szValues)
+{
+    TFMT_fn_lReadTable(szValues, TFMT_g_a_xCharacterWidth);
+}
+
+/* 0x1b84f0 — libère l'emplacement du texte affiché par hSuperObject. r3 en sortie (rien d'utile) : le résultat de
+ * memset (l'adresse de l'emplacement libéré), ou hSuperObject s'il n'y en a pas ; l'octet de poids faible est rendu tel quel. */
+ubiU8 TFMT_ucClearNumberOfCurrentTextAffiche(HIE_tdstSuperObject *hSuperObject)
+{
+    TFMT_tdstTextAffiche *p_stText;
+    void *p_vResult;
+    ubiU8 ucSlot;
+
+    for (ucSlot = 0; ucSlot < TFMT_C_ucNbTextSlots; ucSlot++) {
+        if (TFMT_g_a_hTextSuperObject[ucSlot] == hSuperObject) {
+            TFMT_g_a_hTextSuperObject[ucSlot] = NULL;
+            TFMT_g_a_bTextSlotFree[ucSlot] = 1;
+            p_stText = &TFMT_g_a_stTextAffiche[ucSlot];
+            p_vResult = memset(p_stText, 0, sizeof(TFMT_tdstTextAffiche));
+            p_stText->bFree = 1;
+            return (ubiU8)(ubiU32)p_vResult;
+        }
+    }
+    return (ubiU8)(ubiU32)hSuperObject;
+}
+
+/* 0x1b86f0 — tous les emplacements libres */
+void TFMT_vInitTextAfficheStructure(void)
+{
+    ubiS32 i;
+
+    for (i = 0; i < TFMT_C_ucNbTextSlots; i++) {
+        memset(&TFMT_g_a_stTextAffiche[i], 0, sizeof(TFMT_tdstTextAffiche));
+        TFMT_g_a_stTextAffiche[i].bFree = 1;
+        TFMT_g_a_bTextSlotFree[i] = 1;
+        TFMT_g_a_hTextSuperObject[i] = NULL;
+    }
+}

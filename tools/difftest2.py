@@ -19,6 +19,7 @@ if _os.path.exists(_os.path.join(_G4, "libunicorn.2.dylib")):
     _os.environ.setdefault("LIBUNICORN_PATH", _G4)   # Unicorn fidèle au G4 (tools/build_unicorn_g4.sh)
 import os
 import random
+import resource
 import struct
 import subprocess
 import sys
@@ -35,6 +36,10 @@ import icall  # noqa: E402
 import imports  # noqa: E402
 
 PLATFORM = {"R3_MemMove": pefemu.R3_MEMMOVE, **platform_handlers.HANDLERS}
+MEMORY_LIMIT = 2 << 30         # octets (ru_maxrss est en octets sous macOS)
+IMPORT_LOG_MAX = 20000
+LOOP_PROBE = 50                # tirages : si l'original atteint la limite sur tous, la fonction est abandonnée
+FUNCTION_BUDGET = 120          # secondes par copie, au plus (cas déjà obtenus gardés)         # entrées du journal des appels de bibliothèque par exécution, au plus
 GLOBAL_WINDOW = 64            # octets tirés au hasard autour d'une globale de taille inconnue
 
 
@@ -132,10 +137,33 @@ def log_imports(emu):
                 args = tuple(e.mu.reg_read(dt.FPR[i]) for i in range(int(a[1:])))
             else:
                 args = ()
-            e.import_log.append((name, tuple("PILE" if dt.is_stack_addr(x) else x for x in args)))
+            if len(e.import_log) < IMPORT_LOG_MAX:
+                e.import_log.append((name, tuple(_logged_arg(e, x) for x in args)))
+            else:
+                # boucle qui appelle sans fin : au-delà, seul le nombre d'appels est compté (mémoire bornée)
+                if not isinstance(e.import_log[-1], int):
+                    e.import_log.append(0)
+                e.import_log[-1] += 1
             if h:
                 h(e)
+            else:
+                e.set_reg(dt.GPR[0], 0)     # comme le « li r3,0 » du code d'import, que pefemu saute après un gestionnaire
         emu.handlers[code] = logged
+
+
+def _logged_arg(e, x):
+    """Argument d'un appel journalisé. Adresse de pile : « PILE » (cadres de tailles différentes). Adresse d'une
+    constante (section de code de l'original ou image recompilée, en lecture seule) : son texte jusqu'au zéro, car
+    une chaîne littérale du C n'est pas à l'adresse de celle du jeu (format de sprintf, message de débogage…)."""
+    if not isinstance(x, int):
+        return x
+    if dt.is_stack_addr(x):
+        return "PILE"
+    for base, size in ((pefemu.CODE, len(e.pef.code)), (EXTRA, len(getattr(e, "recomp_image", b"")))):
+        if base <= x < base + size:
+            b = e.read(x, min(512, base + size - x))
+            return ("CHAÎNE", b.split(b"\0")[0])
+    return x
 
 
 def new_tv(emu, code):
@@ -152,7 +180,9 @@ def build(emu, idx_by_base):
     os.makedirs(dt.BUILD, exist_ok=True)
     globs = load_globals()
     # pointeurs de fonction : voir icall.py
-    objs = icall.assemble(dt, icall.compile_sources(dt), set(idx_by_base) - set(globs))
+    asms = icall.compile_sources(dt)
+    objs = icall.assemble(dt, asms, set(idx_by_base) - set(globs))
+    emu.asms = asms
     defsyms = {}
     for k, h in PLATFORM.items():
         if not any(n in emu.import_code for n in imports.import_names(k)):
@@ -287,18 +317,128 @@ def restore_dirty(emu, pristine):
     _DIRTY.clear()
 
 
+_CTX = {}
+
+
+def test_one(job):
+    """Teste une copie d'origine (off) de la fonction recompilée cname. -> (décalage, résultat, ligne à afficher)"""
+    import time
+    c = _CTX
+    emu, o, syms, regions_of = c["emu"], c["o"], c["syms"], c["regions_of"]
+    fname, cname, off, mangled, kinds, ret = job
+    t0 = time.time()
+    # repère de la fonction en cours (BUILD/en_cours/<pid>) : on voit ce qui tourne longtemps
+    mark = os.path.join(dt.BUILD, "en_cours", str(os.getpid()))
+    os.makedirs(os.path.dirname(mark), exist_ok=True)
+    open(mark, "w").write(f"{cname} @ {off:#x} depuis {time.strftime('%H:%M:%S')}\n")
+    try:
+        return _test_one(c, emu, o, syms, regions_of, fname, cname, off, mangled, kinds, ret, t0)
+    finally:
+        try:
+            os.remove(mark)
+        except OSError:
+            pass
+
+
+def _test_one(c, emu, o, syms, regions_of, fname, cname, off, mangled, kinds, ret, t0):
+    import time
+    dt.off_hint[0] = off
+    regions = regions_of(off)
+    rng = random.Random(f"{o.seed}:{off}")
+    fails, nans, faults, orig_faults, first = 0, 0, 0, 0, None
+    limits, t_limit = 0, 0.0          # exécutions arrêtées par la limite d'instructions, et leur durée
+    useful, k = 0, -1
+    # on tire jusqu'à n cas où l'original s'exécute sans faute (au plus 20 n tirages) : les fonctions
+    # qui suivent plusieurs pointeurs aléatoires tombent sinon presque toujours sur une faute
+    mem_error = False
+    stop = None
+    while useful < o.n and k < 20 * o.n:
+        k += 1
+        if k == LOOP_PROBE and useful == 0 and limits >= LOOP_PROBE:
+            stop = "boucle"                   # l'original boucle sur tous les premiers tirages : inutile d'insister
+            break
+        if time.time() - t0 > FUNCTION_BUDGET:
+            stop = "budget"
+            break
+        if k % 16 == 0 and resource.getrusage(resource.RUSAGE_SELF).ru_maxrss > MEMORY_LIMIT:
+            mem_error = True                  # garde-fou : un cas imprévu ne doit pas remplir la mémoire d'échange
+            break
+        zone, vals = dt.make_case(rng, kinds)
+        gvals = [(g, dt.rand_bytes(rng, sz)) for g, sz in regions]
+        outs = []
+        for addr, cfm in ((pefemu.CODE + off, True), (syms[cname], False)):
+            t1 = time.time()
+            restore_dirty(emu, c["pristine"])
+            platform_handlers.reset()
+            for g, b in gvals:
+                emu.write(DATA + g, b)
+            emu.import_log = []
+            r = dt.run_one(emu, addr, vals, zone, cfm)
+            gl = b"".join(emu.read(DATA + g, sz) for g, sz in regions)
+            outs.append((r[0] + gl, r[1], r[2], r[3], list(emu.import_log)))
+            if r[3] is not None and "limite" in r[3]:
+                limits += 1
+                t_limit += time.time() - t1
+            if cfm and r[3] is not None:
+                break           # faute ou limite dans l'original : tirage indécidable, la recompilée n'est pas jouée
+        if len(outs) == 1:
+            faults += 1
+            if "limite" not in outs[0][3]:
+                orig_faults += 1
+            continue
+        useful += 1
+        st, d = dt.compare(outs[0], outs[1], ret)
+        if st == "diff":
+            fails += 1
+            first = first or (k, d, vals)
+        elif st == "nan":
+            nans += 1
+        elif d:
+            faults += 1
+    tag = f"{cname} @ {off:#x}"
+    if mem_error:
+        line = f"ERREUR {tag} : plus de {MEMORY_LIMIT >> 30} Go de mémoire au cas {k} (test abandonné)"
+        return off, dict(name=cname, ok=False, unverified=False, cases=useful, drawn=k, fails=0, error="mémoire",
+                         secs=round(time.time() - t0, 2)), line
+    if fails:
+        k1, d, vals = first
+        line = f"ÉCHEC {tag} : {fails}/{o.n} ; cas {k1} {vals} : {d}"
+    elif useful == 0:
+        # aucun cas où l'original s'exécute sans faute : rien n'a été comparé
+        why = {"boucle": f"l'original boucle sur les {LOOP_PROBE} premiers tirages",
+               "budget": f"budget de {FUNCTION_BUDGET} s épuisé"}.get(stop, "état global à fournir")
+        line = f"NON VÉRIFIÉE {tag} : aucun cas sans faute sur {k + 1} tirés ({why})"
+    else:
+        line = f"OK    {tag} ({useful} cas sans faute sur {k + 1} tirés, {len(regions)} globales" + (
+            f" ; budget de {FUNCTION_BUDGET} s épuisé)" if stop == "budget" else ")")
+    res = dict(name=cname, ok=not fails and useful > 0, unverified=useful == 0 and not fails, cases=useful,
+               drawn=k + 1, fails=fails, nan_only=nans, faults=faults, orig_faults=orig_faults,
+               limits=limits, secs_limits=round(t_limit, 2), secs=round(time.time() - t0, 2),
+               n=o.n, stop=stop)    # budget ou boucle : ne pas rejouer à chaque passage pour la même raison
+    return off, res, line
+
+
 def main():
     import argparse
     import json
+    import multiprocessing
+    import time
+    import benchcache
     ap = argparse.ArgumentParser()
-    ap.add_argument("-n", type=int, default=1000)
+    ap.add_argument("-n", type=int, default=50,
+                    help="cas sans faute par copie (défaut 50 pendant le travail ; la suite complète en fait 200)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("-v", action="store_true")
     ap.add_argument("--src")
     ap.add_argument("--build")
     ap.add_argument("--json")
+    ap.add_argument("-j", type=int, default=max(1, (os.cpu_count() or 2) - 1),
+                    help="processus de test en parallèle (défaut : nombre de cœurs - 1)")
+    ap.add_argument("--no-cache", action="store_true",
+                    help="rejouer toutes les fonctions (sinon : seulement celles dont l'empreinte a changé)")
     ap.add_argument("motifs", nargs="*")
     o = ap.parse_args()
+    t_start = time.time()
     if o.src:
         dt.SRC_DIRS = o.src.split(",")
     if o.build:
@@ -318,80 +458,95 @@ def main():
         if not b.endswith(tuple(f"_{i}" for i in range(10))) or b not in by_base:
             by_base.setdefault(b, (off, idx[off]))
     syms, globs, called = build(emu, by_base)
-    pristine = emu.read(DATA, len(emu.pef.data))
-    track_writes(emu)
-    results, n_ok, n_fail, n_unverified = {}, 0, 0, 0
+    sizes_by_off = {g: sz for g, sz, kind in globs.values() if kind == "data"}
+
+    def regions_of(off):
+        # globales tirées au hasard : celles que lit la fonction d'origine (taille du registre si connue)
+        return sorted({(g, max(GLOBAL_WINDOW, sizes_by_off.get(g, 0)) if sizes_by_off.get(g, 0) <= 4096
+                        else GLOBAL_WINDOW) for g in function_globals(emu, off, sizes[off])})
+
+    def external(name):
+        n = name[5:] if name.startswith("__tv_") else name
+        if name in globs:
+            return ("g",) + tuple(globs[name])
+        if n in by_base:
+            return ("f", by_base[n][0])
+        return None
+    fp = benchcache.Fingerprints(emu.asms, external)
+    version = benchcache.bench_version()
+    cache = benchcache.Cache(not o.no_cache)
+
+    jobs, keys, cached = [], {}, []
     for fname, cname, offs in dt.discover():
         if o.motifs and not any(m in cname for m in o.motifs):
             continue
         if cname not in syms:
             print(f"ABSENT {cname}")
             continue
+        asm = os.path.join(dt.BUILD, os.path.relpath(fname, dt.ROOT).replace("/", "_") + ".s")
         for off in offs:
             mangled = idx.get(off)
             kinds = dt.arg_kinds(mangled) if mangled else None
             if kinds is None:
                 print(f"SAUTÉ {cname} @ {off:#x}")
                 continue
-            dt.off_hint[0] = off
-            ret = dt.return_kind(mangled, dt.original_writes_f1(off), dt.c_declares_void(fname, cname))
-            # globales tirées au hasard : celles que lit la fonction d'origine (taille du registre si connue)
-            sizes_by_off = {g: sz for g, sz, kind in globs.values() if kind == "data"}
-            regions = sorted({(g, max(GLOBAL_WINDOW, sizes_by_off.get(g, 0)) if sizes_by_off.get(g, 0) <= 4096
-                               else GLOBAL_WINDOW) for g in function_globals(emu, off, sizes[off])})
-            rng = random.Random(f"{o.seed}:{off}")
-            fails, nans, faults, first = 0, 0, 0, None
-            useful, k = 0, -1
-            # on tire jusqu'à n cas où l'original s'exécute sans faute (au plus 20 n tirages) : les fonctions
-            # qui suivent plusieurs pointeurs aléatoires tombent sinon presque toujours sur une faute
-            while useful < o.n and k < 20 * o.n:
-                k += 1
-                zone, vals = dt.make_case(rng, kinds)
-                gvals = [(g, b"".join(struct.pack(">I", dt.rand_word(rng)) for _ in range((sz + 3) // 4))[:sz])
-                         for g, sz in regions]
-                outs = []
-                for addr, cfm in ((pefemu.CODE + off, True), (syms[cname], False)):
-                    restore_dirty(emu, pristine)
-                    platform_handlers.reset()
-                    for g, b in gvals:
-                        emu.write(DATA + g, b)
-                    emu.import_log = []
-                    r = dt.run_one(emu, addr, vals, zone, cfm)
-                    gl = b"".join(emu.read(DATA + g, sz) for g, sz in regions)
-                    outs.append((r[0] + gl, r[1], r[2], r[3], list(emu.import_log)))
-                if outs[0][3] is None:
-                    useful += 1
-                st, d = dt.compare(outs[0], outs[1], ret)
-                if st == "diff":
-                    fails += 1
-                    first = first or (k, d, vals)
-                elif st == "nan":
-                    nans += 1
-                elif d:
-                    faults += 1
-            tag = f"{cname} @ {off:#x}"
-            if fails:
-                k, d, vals = first
-                print(f"ÉCHEC {tag} : {fails}/{o.n} ; cas {k} {vals} : {d}")
-                n_fail += 1
-            elif useful == 0:
-                # aucun cas où l'original s'exécute sans faute : rien n'a été comparé
-                print(f"NON VÉRIFIÉE {tag} : aucun cas sans faute sur {k + 1} tirés (état global à fournir)")
-                n_unverified += 1
+            ret = dt.result_kind(mangled, off, fname, cname)
+            # le nombre de cas n'entre pas dans la clé : un résultat obtenu avec au moins o.n cas est repris
+            k = benchcache.key(version, o.seed, off, mangled, kinds, ret, regions_of(off), fp.closure(asm, cname))
+            e = cache.get(k)
+            if e is not None and e["result"].get("n", 0) >= o.n:
+                cached.append((off, e["result"], e["line"]))
             else:
-                n_ok += 1
-                if o.v or o.motifs:
-                    print(f"OK    {tag} ({useful} cas sans faute sur {k + 1} tirés, {len(regions)} globales)")
-            results[f"{off:#x}"] = dict(name=cname, ok=not fails and useful > 0, unverified=useful == 0 and not fails,
-                                        cases=useful, drawn=k + 1, fails=fails,
-                                        nan_only=nans, faults=faults)
+                keys[off] = k
+                jobs.append((fname, cname, off, mangled, kinds, ret))
+
+    dt.word_pool()                  # générée avant le fork : partagée par les processus de test
+    _CTX.update(emu=emu, o=o, syms=syms, regions_of=regions_of, pristine=emu.read(DATA, len(emu.pef.data)))
+    track_writes(emu)
+    print(f"{len(jobs)} copie(s) à tester, {len(cached)} reprise(s) du cache ; {min(o.j, max(1, len(jobs)))} "
+          f"processus", flush=True)
+    results = {}
+    n_ok = n_fail = n_unverified = 0
+
+    def record(off, res, line, from_cache):
+        nonlocal n_ok, n_fail, n_unverified
+        results[f"{off:#x}"] = res
+        n_ok += res["ok"]
+        n_fail += bool(res["fails"] or res.get("error"))
+        n_unverified += res["unverified"]
+        if not line.startswith("OK") or o.v or o.motifs:
+            print(("[cache] " if from_cache else "") + line, flush=True)
+        if not from_cache and not res.get("error"):
+            cache.put(keys[off], res, line)
+
+    for off, res, line in cached:
+        record(off, res, line, True)
+    # les plus longues d'abord (durée du dernier passage connu, sinon taille de l'original) : meilleur équilibrage
+    prev = {}
+    for e in cache.entries.values():
+        prev[e["result"].get("name")] = max(prev.get(e["result"].get("name"), 0), e["result"].get("secs", 0))
+    jobs.sort(key=lambda j: -(prev.get(j[1]) or sizes.get(j[2], 0) / 1000))
+    if o.j <= 1 or len(jobs) <= 1:
+        for j in jobs:
+            record(*test_one(j), False)
+    else:
+        ctx = multiprocessing.get_context("fork")
+        # un processus neuf par fonction (fork, peu coûteux) : le pic de mémoire mesuré est celui de la fonction
+        with ctx.Pool(o.j, maxtasksperchild=1) as pool:
+            for r in pool.imap_unordered(test_one, jobs, chunksize=1):
+                record(*r, False)
     print(f"{n_ok} fonction(s) d'origine identique(s), {n_fail} en échec, {n_unverified} non vérifiée(s) ; "
           f"raccords vers l'original : "
           f"{', '.join(sorted(called)) or 'aucun'}")
+    print(f"durée : {time.time() - t_start:.0f} s ({len(jobs)} testée(s), {len(cached)} du cache)")
     path = os.path.abspath(o.json) if o.json else os.path.join(dt.ROOT, "build/difftest.json")
-    old = json.load(open(path)) if os.path.exists(path) else {}
-    old.update(results)
-    json.dump(old, open(path, "w"), indent=1, ensure_ascii=False)
+    if not os.path.exists(path) or os.path.isfile(path):     # --json /dev/null : rien à écrire
+        try:
+            old = json.load(open(path)) if os.path.exists(path) and os.path.getsize(path) else {}
+        except ValueError:
+            old = {}
+        old.update(results)
+        json.dump(old, open(path, "w"), indent=1, ensure_ascii=False)
 
 
 if __name__ == "__main__":

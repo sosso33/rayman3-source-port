@@ -5,6 +5,7 @@
  */
 #include "ai_interp.h"
 #include "../cam/cam.h"
+#include "../platform/r3_port.h"
 
 /* Caméra shooter (684 octets ; une par fenêtre de rendu) — vue partielle */
 #define CSH_C_lMaxMainActors 4
@@ -19,7 +20,9 @@ typedef struct CAM_Shooter {
     ubiS16 wNbMainActors;                  /* +0x094 */
     ubiU8 aUnknown096[0xa4 - 0x96];
     MTH3D_tdstVector *p_stTargetPosition;  /* +0x0a4 position suivie (supposé) */
-    ubiU8 aUnknown0a8[0xd0 - 0xa8];
+    ubiU8 aUnknown0a8[0xb8 - 0xa8];
+    MTH3D_tdstVector stCameraPosition;     /* +0x0b8 position de la caméra (supposé) */
+    ubiU8 aUnknown0c4[0xd0 - 0xc4];
     MTH3D_tdstVector stDirection;          /* +0x0d0 direction de la caméra vers la cible (supposé) */
     ubiU8 aUnknown0dc[0xe8 - 0xdc];
     MTH3D_tdstVector stLastObstacleNormal; /* +0x0e8 (supposé) */
@@ -708,4 +711,23 @@ void fn_GetTheoreticalPosition(MTH3D_tdstVector *p_stPosition, CAM_Shooter *p_st
     p_stPosition->xX = (xTargetX + xShiftX) + stOffset.xX;
     p_stPosition->xY = (xTargetY + xShiftY) + stOffset.xY;
     p_stPosition->xZ = xZ + stOffset.xZ;
+}
+
+/* 0x89400 — fonction : distance entre la caméra shooter de l'ultra-opérateur et la position qu'elle suit
+ * (distance du viseur, supposé) */
+tdstNodeInterpret *fn_p_GetViewFinderDistance(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                              tdstGetSetParam *p_stParam)
+{
+    HIE_tdstSuperObject *hPerso = NULL;    /* pile à zéro du banc si l'ultra-opérateur ne l'écrit pas */
+    CAM_Shooter *p_stShooter;
+    MTH_tdxReal xX, xY, xZ;
+
+    fn_vGetUltraOperatorPerso((ubiU8)fn_ucGetProcedureUltraOperator(p_stNode[-1].lParam), hSO, &hPerso);
+    p_stShooter = fn_p_stSelectShooter(hPerso);
+    xX = p_stShooter->stCameraPosition.xX - p_stShooter->p_stTargetPosition->xX;
+    xY = p_stShooter->stCameraPosition.xY - p_stShooter->p_stTargetPosition->xY;
+    xZ = p_stShooter->stCameraPosition.xZ - p_stShooter->p_stTargetPosition->xZ;
+    p_stParam->uParam.xValue = (MTH_tdxReal)sqrt(xZ * xZ + (xX * xX + xY * xY));
+    p_stParam->eType = AI_C_eGetSetTypeReal;
+    return p_stNode;
 }

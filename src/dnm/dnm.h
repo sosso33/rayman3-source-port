@@ -17,8 +17,14 @@ ubiS32 DNM_fn_eIdentityCardGetType(void *p_stIdCard);
 void DNM_fn_vChangeIdCard(DNM_stDynamics *p_stDyn, void *p_stIdCard);
 void DNM_fn_vInitBaseMechanic(DNM_stDynamics *p_stDyn);
 void DNM_fn_vSetHangingLimit(DNM_stDynamics *p_stDyn, MTH_tdxReal xLimit);
-/* fonctions de ce module pas encore recompilées */
-void DNM_fn_vInitDynamic(DNM_stDynamics *p_stDyn, void *p_stIdCard);
+DNM_tdstReport *DNM_p_stReportDefaultInit(DNM_tdstReport *p_stReport);
+MTH_tdxReal DNM_fn_xDynamicsCameraAngleParsing(MTH_tdxReal xSpeed, MTH_tdxReal xRate, MTH_tdxReal xInertia,
+                                              MTH_tdxReal xAngle, MTH_tdxReal xLast, char bNoParsing,
+                                              char bNoInertia);
+void DNM_fn_vDynamicsCopyClone(DNM_stDynamics *p_stDst, DNM_stDynamics *p_stSrc);
 void DNM_fn_vDynamicsInitDefault(DNM_stDynamics *p_stDyn);
+void DNM_fn_vInitDynamic(DNM_stDynamics *p_stDyn, void *p_vIdCard);
+void DNM_fn_vDynamicsTakeCareOfLastMove(MTH3D_tdstVector *p_stMove, MTH3D_tdstVector *p_stLastMove,
+                                        MTH_tdxReal xRatio);
 
 #endif

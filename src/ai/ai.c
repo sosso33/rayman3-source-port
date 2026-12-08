@@ -83,3 +83,14 @@ tdstNodeInterpret *fn_p_stEvalProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterp
     p_stParam->eType = AI_C_eGetSetTypeProcedure;
     return p_stNext;
 }
+
+/* ---- lot jeu ---- */
+extern ubiU8 AI_g_ucErmModuleId;
+ubiU8 Erm_fn_ucInitErrMsg(void);
+
+/* 0x724b0 — identifiant du module auprès du gestionnaire d'erreurs, au premier appel */
+void AI_fn_vFirstInit(void)
+{
+    if (AI_g_ucErmModuleId == 255)
+        AI_g_ucErmModuleId = Erm_fn_ucInitErrMsg();
+}

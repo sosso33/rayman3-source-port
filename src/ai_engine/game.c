@@ -1,0 +1,741 @@
+/*
+ * game.c — moteur côté jeu (lot jeu) : demandes de sauvegarde, premier niveau, fil et début de transition,
+ * matrices des objets dynamiques, informations des types d'objets sonores, volumes en décibels.
+ * Globales : src/ai_engine/globals.tsv.
+ */
+#include "ai_engine.h"
+#include "../platform/r3_port.h"
+
+extern tdstEngineStructure GAM_g_stEngineStructure;
+extern HIE_tdstSuperObject *GAM_g_hSectorWorld;
+extern char GAM_g_szSaveRequestName[];
+extern ubiU8 GAM_g_a_ucDynSpoMatrices[];
+extern ubiU32 GAM_g_ulNbDynSpoMatrices;
+extern void *GAM_g_hTransitionThread;
+extern ubiU32 GAM_g_ulTransitionThreadId;
+extern R3_CRITICAL_SECTION GAM_g_stTransitionCriticalSection;
+extern ubiU8 GAM_g_bTransitionInProgress;
+extern ubiU8 GAM_g_bTransitionRunning;
+extern ubiU8 GAM_g_bLoadInProgress;
+extern ubiU8 GAM_g_bTransitionEnded;
+extern ubiU8 GAM_g_bTransitionStarted;
+extern MTH_tdxReal SND_g_a_xIntToDecibel[];
+/* Chaînes de la section de code */
+extern char SND_g_szFmtAmbianceInfo[];       /* "Object type ambiance n° %d\n" */
+extern char SND_g_szFmtMusicInfo[];          /* "Object type music n° %d\n" */
+extern char SND_g_szNulString[];             /* "Nul string" */
+
+#define GAM_C_ulDynSpoMatricesSize 26400
+#define GAM_C_lThreadPriorityAboveNormal 1
+#define GAM_C_ulCreateSuspended 4
+#define SND_C_lMaxVolume 127
+
+void fn_vSaveOneDynSpoMatrix(HIE_tdstSuperObject *hSuperObject);
+void fn_vOneTrameThread(void *p_vParameter);
+
+/* 0x19e360 — retient le nom de la sauvegarde à écrire */
+void fn_vRequestSaveAllOnDisk(char *szName)
+{
+    strcpy(GAM_g_szSaveRequestName, szName);
+}
+
+/* 0x197e80 */
+void fn_vSetFirstLevelName(char *szName)
+{
+    strcpy(GAM_g_stEngineStructure.szFirstLevelName, szName);
+}
+
+/* 0x1b0390 — description d'un type d'objet sonore « ambiance » (pour l'éditeur) */
+ACP_tdxBool fn_bObjectTypeAmbianceInfo(ubiS32 lObjectType, ubiS32 lUnused, char *szBuffer, ubiS32 lSize)
+{
+    sprintf(szBuffer, SND_g_szFmtAmbianceInfo, lObjectType);
+    return 1;
+}
+
+/* 0x1b0400 — idem, « musique » */
+ACP_tdxBool fn_bObjectTypeMusicInfo(ubiS32 lObjectType, ubiS32 lUnused, char *szBuffer, ubiS32 lSize)
+{
+    sprintf(szBuffer, SND_g_szFmtMusicInfo, lObjectType);
+    return 1;
+}
+
+/* 0x1edbb0 — objet sonore fantôme : chaîne « Nul string » ; vrai si strncpy rend un pointeur non nul */
+ACP_tdxBool fn_bGhostObjectInfo(ubiS32 lObjectType, ubiS32 lUnused, char *szBuffer, ubiS32 lSize)
+{
+    return strncpy(szBuffer, SND_g_szNulString, (R3_size_t)lSize) != NULL;
+}
+
+/* 0x1f41d0 — volume (0 à 127, borné) en décibels */
+MTH_tdxReal int2dB(ubiS32 lVolume)
+{
+    if (lVolume < 0)
+        lVolume = 0;
+    if (lVolume > SND_C_lMaxVolume)
+        lVolume = SND_C_lMaxVolume;
+    return SND_g_a_xIntToDecibel[lVolume];
+}
+
+/* 0x1a4d50 — met de côté les matrices des objets dynamiques de tous les secteurs */
+void fn_vSaveDynSpoMatrix(void)
+{
+    memset(GAM_g_a_ucDynSpoMatrices, 0, GAM_C_ulDynSpoMatricesSize);
+    GAM_g_ulNbDynSpoMatrices = 0;
+    fn_vSaveOneDynSpoMatrix(GAM_g_hSectorWorld);
+}
+
+/* 0x1a5f50 — lance la transition : drapeaux, puis reprise du fil de transition */
+void fn_vBeginTransition(void)
+{
+    GAM_g_bTransitionInProgress = 1;
+    GAM_g_bTransitionRunning = 1;
+    GAM_g_bLoadInProgress = 1;
+    GAM_g_bTransitionEnded = 0;
+    GAM_g_bTransitionStarted = 1;
+    ResumeThread(GAM_g_hTransitionThread);
+}
+
+/* 0x1a64a0 — section critique et fil de transition (créé suspendu, priorité au-dessus de la normale) */
+void fn_vCreateTransitionThread(void)
+{
+    InitializeCriticalSection(&GAM_g_stTransitionCriticalSection);
+    GAM_g_hTransitionThread = CreateThread(NULL, 0, fn_vOneTrameThread, NULL, GAM_C_ulCreateSuspended,
+                                           &GAM_g_ulTransitionThreadId);
+    SetThreadPriority(GAM_g_hTransitionThread, GAM_C_lThreadPriorityAboveNormal);
+}
+
+/* ===================================================================================================== *
+ * Répertoires des sons, texte d'un modificateur de volume, déformations d'un canal
+ * ===================================================================================================== */
+
+/* Déformation d'une animation (8 octets, vue partielle) */
+typedef struct tdstPLA_DeformationElement {
+    ubiU16 uwChannel;                         /* +0x00 canal déformé (tableau trié par canal) */
+    ubiU8 aUnknown02[6];
+} tdstPLA_DeformationElement;
+
+/* Déformations d'un canal : nombre et première */
+typedef struct tdstPLA_Deformation {
+    ubiU32 ulNumber;                          /* +0x00 */
+    tdstPLA_DeformationElement *p_stFirst;    /* +0x04 */
+} tdstPLA_Deformation;
+
+extern char GAM_g_szSoundDataPath[];
+extern char DPT_g_a_cDataPaths[];
+extern tdst3dData *GAM_g_p_stCurrent3dData;
+extern char SND_g_szFmtWorldSound[];         /* "%s%s\\World\\Sound" (section de code) */
+extern char SND_g_szBinDirectory[];          /* "BIN" */
+extern char SND_g_szBackSlash[];             /* "\\" */
+extern char SND_g_szFmtVolumeLineModifier[]; /* "volume line modifier = %d" */
+
+#define SND_C_lMinModifierStringSize 46
+#define GAM_C_ulCwdSize 1024
+
+ACP_tdxBool SND_fn_bAddDataDirectory(const char *szDirectory);
+
+/* 0x1a3e20 — répertoires des sons : celui de l'option (sinon le répertoire courant), puis
+ * « <données>BIN\World\Sound\ » */
+void fn_vInitSoundDirectories(void)
+{
+    char szPath[1024];
+    char szCurrentDirectory[GAM_C_ulCwdSize];
+
+    getcwd(szCurrentDirectory, GAM_C_ulCwdSize);
+    if (GAM_g_szSoundDataPath[0] != '\0')
+        SND_fn_bAddDataDirectory(GAM_g_szSoundDataPath);
+    else
+        SND_fn_bAddDataDirectory(szCurrentDirectory);
+    sprintf(szPath, SND_g_szFmtWorldSound, DPT_g_a_cDataPaths, SND_g_szBinDirectory);
+    strcat(szPath, SND_g_szBackSlash);
+    SND_fn_bAddDataDirectory(szPath);
+}
+
+/* 0x1f3e10 — description d'un modificateur de volume (si le tampon fait au moins 46 octets) ; le format est
+ * recopié sur la pile */
+ACP_tdxBool fn_bGetVolumeLineModifierString(ubiS32 lModifier, char *szBuffer, ubiS32 lSize)
+{
+    char szFormat[26];
+    ACP_tdxBool bLongEnough = lSize >= SND_C_lMinModifierStringSize;
+    ubiS32 i;
+
+    for (i = 0; i < 26; i++)
+        szFormat[i] = SND_g_szFmtVolumeLineModifier[i];
+    if (bLongEnough)
+        sprintf(szBuffer, szFormat, lModifier);
+    return bLongEnough;
+}
+
+/* 0x18f2b0 — déformations du canal ulChannel dans l'animation en cours de calcul (tableau trié par canal) */
+void fn_vGetDeformationInfoForChannel(ubiU32 ulChannel, tdstPLA_Deformation *p_stDeformation)
+{
+    tdstPLA_DeformationElement *d_stElements;
+    ubiU32 i;
+
+    p_stDeformation->p_stFirst = NULL;
+    p_stDeformation->ulNumber = 0;
+    for (i = 0; i < (ubiU32)GAM_g_p_stCurrent3dData->a2_stDeformation[0]; i++) {
+        d_stElements = (tdstPLA_DeformationElement *)GAM_g_p_stCurrent3dData->a2_stDeformation[1];
+        if (ulChannel == d_stElements[i].uwChannel) {
+            p_stDeformation->p_stFirst = &d_stElements[i];
+            for (; i < (ubiU32)GAM_g_p_stCurrent3dData->a2_stDeformation[0]; i++) {
+                d_stElements = (tdstPLA_DeformationElement *)GAM_g_p_stCurrent3dData->a2_stDeformation[1];
+                if (ulChannel != d_stElements[i].uwChannel)
+                    return;
+                p_stDeformation->ulNumber++;
+            }
+            return;
+        }
+        if (d_stElements[i].uwChannel > ulChannel)
+            return;
+    }
+}
+
+/* ===================================================================================================== *
+ * Photos d'écran (album) : photo suivante ou précédente
+ * ===================================================================================================== */
+
+/* Nom d'une photo (52 octets) ; le même tableau sert aussi au nom du joueur (champ +8, supposé) */
+typedef struct tdstSnapShotName {
+    ubiU8 aUnknown00[8];
+    char szShortName[8];                      /* +0x08 */
+    char szFileName[36];                      /* +0x10 */
+} tdstSnapShotName;
+
+extern ubiS32 GAM_g_lCurrentSnapShot;
+extern ubiS32 GAM_g_lLastSnapShot;
+extern tdstSnapShotName GAM_g_a_stSnapShotNames[];
+extern char GAM_g_szSnapShotDirectory[];     /* "SnapShot\\" (section de code) */
+
+#define GAM_C_lNoSnapShot (-1)
+
+/* 0x1a5230 — chemin de la photo courante (bStay nul : passe d'abord à la suivante, en boucle) ; -1 sans photo */
+ubiS32 fn_lFindNextSnappedPicture(char *szPath, ubiS32 bStay)
+{
+    ubiS32 lCurrent;
+
+    if (GAM_g_lCurrentSnapShot == GAM_C_lNoSnapShot)
+        return GAM_C_lNoSnapShot;
+    if (bStay == 0) {
+        GAM_g_lCurrentSnapShot++;
+        if (GAM_g_lCurrentSnapShot > GAM_g_lLastSnapShot)
+            GAM_g_lCurrentSnapShot = 0;
+    }
+    lCurrent = GAM_g_lCurrentSnapShot;
+    strcpy(szPath, GAM_g_szSnapShotDirectory);
+    strcat(szPath, GAM_g_a_stSnapShotNames[GAM_g_lCurrentSnapShot].szFileName);
+    return lCurrent;
+}
+
+/* 0x1a5320 — idem vers la précédente */
+ubiS32 fn_lFindPreviousSnappedPicture(char *szPath, ubiS32 bStay)
+{
+    if (GAM_g_lCurrentSnapShot == GAM_C_lNoSnapShot)
+        return GAM_C_lNoSnapShot;
+    if (bStay == 0) {
+        GAM_g_lCurrentSnapShot--;
+        if (GAM_g_lCurrentSnapShot == -1)
+            GAM_g_lCurrentSnapShot = GAM_g_lLastSnapShot;
+    }
+    strcpy(szPath, GAM_g_szSnapShotDirectory);
+    strcat(szPath, GAM_g_a_stSnapShotNames[GAM_g_lCurrentSnapShot].szFileName);
+    return GAM_g_lCurrentSnapShot;
+}
+
+/* ===================================================================================================== *
+ * Vitesses de l'animation vers la mécanique, manette au hasard, échange d'objets d'une table
+ * ===================================================================================================== */
+
+extern ubiS32 GAM_g_lRandomPadX;
+extern ubiS32 GAM_g_lRandomPadY;
+
+#define GAM_C_xRandMax 32767.0f
+
+MTH3D_tdstVector *PLA_fn_stGetLinearSpeedVector(HIE_tdstSuperObject *hSO, MTH_tdxReal xDeltaTime);
+void *PLA_fn_stGetAngularSpeedMatrix(HIE_tdstSuperObject *hSO, MTH_tdxReal xDeltaTime);
+void MEC_vImposeRelativeRotation(DNM_stDynamics *p_stDynamics, void *p_stMatrix);
+
+/* 0x1ae980 — la vitesse linéaire de l'animation devient la vitesse d'animation de la mécanique ; la rotation de
+ * l'animation lui est imposée */
+void fn_vTransferSpeedInformationPLA_DNM(HIE_tdstSuperObject *hSO, MTH_tdxReal xDeltaTime)
+{
+    DNM_stDynamics *p_stDynamics;
+    MTH3D_tdstVector *p_stSpeed;
+    void *p_stRotation;
+
+    if (M_hEngineObject(hSO)->h_Dynam == NULL)
+        return;
+    p_stDynamics = fn_p_stDynamGetDynamics(M_hEngineObject(hSO)->h_Dynam);
+    if (p_stDynamics == NULL)
+        return;
+    p_stSpeed = PLA_fn_stGetLinearSpeedVector(hSO, xDeltaTime);
+    p_stRotation = PLA_fn_stGetAngularSpeedMatrix(hSO, xDeltaTime);
+    if (p_stSpeed != NULL) {
+        R3_CopyWord(&p_stDynamics->m_stSpeedAnim.xX, &p_stSpeed->xX);
+        R3_CopyWord(&p_stDynamics->m_stSpeedAnim.xY, &p_stSpeed->xY);
+        R3_CopyWord(&p_stDynamics->m_stSpeedAnim.xZ, &p_stSpeed->xZ);
+    }
+    if (p_stRotation != NULL)
+        MEC_vImposeRelativeRotation(p_stDynamics, p_stRotation);
+}
+
+/* 0x1af570 — position de la manette simulée multipliée par un facteur au hasard entre 0 et 2 */
+void fnRandomPad(void)
+{
+    MTH_tdxReal xFactor = (MTH_tdxReal)(rand() * 2) / GAM_C_xRandMax;
+    ubiS32 lX = GAM_g_lRandomPadX;
+    ubiS32 lY = GAM_g_lRandomPadY;
+
+    GAM_g_lRandomPadX = R3_FloatToS32((MTH_tdxReal)lX * xFactor);
+    GAM_g_lRandomPadY = R3_FloatToS32((MTH_tdxReal)lY * xFactor);
+}
+
+/* 0x1b5710 — échange deux objets de la table d'objets courante du perso */
+void fn_vExchangeTwoObjectsInCurrentObjectsTable(HIE_tdstSuperObject *hSO, ubiU16 uwFirst, ubiU16 uwSecond)
+{
+    tdstObjectsTableElement stTemp;
+
+    if (M_hEngineObject(hSO)->h_3dData->h_CurrentObjectsTable == NULL)
+        return;
+    R3_MemMove(&stTemp, &M_hEngineObject(hSO)->h_3dData->h_CurrentObjectsTable->d_stObjectsTable[uwSecond],
+               sizeof(tdstObjectsTableElement));
+    R3_MemMove(&M_hEngineObject(hSO)->h_3dData->h_CurrentObjectsTable->d_stObjectsTable[uwSecond],
+               &M_hEngineObject(hSO)->h_3dData->h_CurrentObjectsTable->d_stObjectsTable[uwFirst],
+               sizeof(tdstObjectsTableElement));
+    R3_MemMove(&M_hEngineObject(hSO)->h_3dData->h_CurrentObjectsTable->d_stObjectsTable[uwFirst], &stTemp,
+               sizeof(tdstObjectsTableElement));
+}
+
+/* ===================================================================================================== *
+ * Phonèmes, nom affiché d'une touche, banques d'animations
+ * ===================================================================================================== */
+
+/* Valeur de synchronisation labiale d'une famille (16 octets) */
+typedef struct tdstLipsSynchValue {
+    ubiS8 cPhonem;                            /* +0x00 (char signé de CodeWarrior) */
+    ubiU8 aPad01[3];
+    MTH3D_tdstVector stVector;                /* +0x04 */
+} tdstLipsSynchValue;
+
+typedef struct tdstAnimBankSlotWords {
+    ubiU32 a5_ulWord[5];                      /* emplacement de banque d'animations (20 octets, voir src/pld) */
+} tdstAnimBankSlotWords;
+
+extern char *M2D_g_szUnknownKey;             /* "???" */
+extern char M2D_g_szKeyUp[];                 /* "\\f1:u" */
+extern char M2D_g_szKeyDown[];               /* "\\f1:d" */
+extern char M2D_g_szKeyLeft[];               /* "\\f1:l" */
+extern char M2D_g_szKeyRight[];              /* "\\f1:r" */
+extern char IPT_g_szKeyNameUp[];             /* "Up" (section de code) */
+extern char IPT_g_szKeyNameDown[];           /* "Down" */
+extern char IPT_g_szKeyNameLeft[];           /* "Left" */
+extern char IPT_g_szKeyNameRight[];          /* "Right" */
+extern tdstAnimBankSlotWords PLD_g_a_stAnimBank[];
+
+#define C_cPhonemEndOfText 50
+#define C_lNbAnimBanks 100
+#define C_lNbAnimBankSlots 13
+
+void SND_fn_vResetLastMarker(void);
+char *IPT_fn_szGetStringOf(void *p_stEntry);
+
+/* 0x1af9b0 — vecteur de la bouche pour le phonème cPhonem ; inconnu : (1, 1, 1), et le phonème de fin (50)
+ * efface le dernier marqueur et rend faux */
+ACP_tdxBool fn_bGetVectorFromPhonem(MTH3D_tdstVector *p_stVector, ubiS8 cPhonem, tdstFamilyList *hFamily)
+{
+    ubiU32 i;
+
+    for (i = 0; i < hFamily->ulNumberLipSynchValues; i++) {
+        if (cPhonem == ((tdstLipsSynchValue *)hFamily->ax_stLipsSynchValues)[i].cPhonem) {
+            p_stVector->xX = ((tdstLipsSynchValue *)hFamily->ax_stLipsSynchValues)[i].stVector.xX;
+            p_stVector->xY = ((tdstLipsSynchValue *)hFamily->ax_stLipsSynchValues)[i].stVector.xY;
+            p_stVector->xZ = ((tdstLipsSynchValue *)hFamily->ax_stLipsSynchValues)[i].stVector.xZ;
+            return 1;
+        }
+    }
+    p_stVector->xX = 1.0f;
+    p_stVector->xY = 1.0f;
+    p_stVector->xZ = 1.0f;
+    if (cPhonem == C_cPhonemEndOfText) {
+        SND_fn_vResetLastMarker();
+        return 0;
+    }
+    return 1;
+}
+
+/* 0x1c9320 — nom d'une touche (hEntry : IPT_tdstEntryElement*) pour le menu ; flèches remplacées par leurs
+ * symboles */
+char *fn_szGetStringOfKey(void *hEntry)
+{
+    char *szName = IPT_fn_szGetStringOf(hEntry);
+
+    if (szName == NULL)
+        return M2D_g_szUnknownKey;
+    if (stricmp(szName, IPT_g_szKeyNameUp) == 0)
+        return M2D_g_szKeyUp;
+    if (stricmp(szName, IPT_g_szKeyNameDown) == 0)
+        return M2D_g_szKeyDown;
+    if (stricmp(szName, IPT_g_szKeyNameLeft) == 0)
+        return M2D_g_szKeyLeft;
+    if (stricmp(szName, IPT_g_szKeyNameRight) == 0)
+        return M2D_g_szKeyRight;
+    return szName;
+}
+
+/* 0x18e320 — vide les 13 emplacements des 100 banques d'animations */
+void fn_vResetAllAnimStacks(void)
+{
+    tdstAnimBankSlotWords *p_stSlot;
+    ubiS32 lBank;
+    ubiS32 lSlot;
+    ubiS32 lWord;
+
+    for (lBank = 0; lBank < C_lNbAnimBanks; lBank++) {
+        p_stSlot = &PLD_g_a_stAnimBank[lBank * C_lNbAnimBankSlots];
+        for (lSlot = 0; lSlot < C_lNbAnimBankSlots; lSlot++)
+            for (lWord = 0; lWord < 5; lWord++)
+                p_stSlot[lSlot].a5_ulWord[lWord] = 0;
+    }
+}
+
+/* Album des photos (menu 2D, vue partielle) */
+typedef struct tdstM2DAlbum {
+    MTH_tdxReal xScroll;                      /* +0x000 remis à 0 au passage à la photo précédente (supposé) */
+    ubiU32 bScrollToNext;                     /* +0x004 défilement vers la photo suivante en cours (supposé) */
+    ubiU32 bScrollToPrevious;                 /* +0x008 */
+    char szPath[1024];                        /* +0x00c chemin de la photo courante */
+    ubiS32 lScrollCounter;                    /* +0x40c */
+} tdstM2DAlbum;
+
+extern tdstM2DAlbum M2D_g_stAlbum;
+extern void *M2D_g_a_hAlbumSnapShots[2];
+
+ACP_tdxBool GLI_bLoadSnapShotTexture(char *szPath, void **p_hMaterial);
+
+/* 0x1c6620 — passe à la photo suivante (texture chargée dans la seconde place de l'album) */
+void fn_vNextSnapShot(void)
+{
+    if (M2D_g_stAlbum.bScrollToNext == 0 && M2D_g_stAlbum.bScrollToPrevious == 0) {
+        if (fn_lFindNextSnappedPicture(M2D_g_stAlbum.szPath, 0) == GAM_C_lNoSnapShot)
+            return;
+        GLI_bLoadSnapShotTexture(M2D_g_stAlbum.szPath, &M2D_g_a_hAlbumSnapShots[1]);
+        M2D_g_stAlbum.bScrollToNext = 1;
+        M2D_g_stAlbum.lScrollCounter++;
+        return;
+    }
+    if (++M2D_g_stAlbum.lScrollCounter != 0)
+        return;
+    fn_lFindNextSnappedPicture(M2D_g_stAlbum.szPath, 0);
+    M2D_g_stAlbum.bScrollToPrevious = 0;
+    M2D_g_stAlbum.bScrollToNext = 1;
+    M2D_g_stAlbum.lScrollCounter++;
+}
+
+/* 0x1c6710 — passe à la photo précédente (les deux textures de l'album échangées, la nouvelle en première
+ * place) */
+void fn_vPreviousSnapShot(void)
+{
+    void *hTemp;
+
+    if (M2D_g_stAlbum.bScrollToNext == 0 && M2D_g_stAlbum.bScrollToPrevious == 0) {
+        if (fn_lFindPreviousSnappedPicture(M2D_g_stAlbum.szPath, 0) == GAM_C_lNoSnapShot)
+            return;
+        hTemp = M2D_g_a_hAlbumSnapShots[1];
+        M2D_g_a_hAlbumSnapShots[1] = M2D_g_a_hAlbumSnapShots[0];
+        M2D_g_a_hAlbumSnapShots[0] = hTemp;
+        GLI_bLoadSnapShotTexture(M2D_g_stAlbum.szPath, &M2D_g_a_hAlbumSnapShots[0]);
+        M2D_g_stAlbum.bScrollToPrevious = 1;
+        M2D_g_stAlbum.lScrollCounter--;
+        M2D_g_stAlbum.xScroll = 0.0f;
+        return;
+    }
+    if (--M2D_g_stAlbum.lScrollCounter != 0)
+        return;
+    fn_lFindPreviousSnappedPicture(M2D_g_stAlbum.szPath, 0);
+    M2D_g_stAlbum.bScrollToPrevious = 1;
+    M2D_g_stAlbum.bScrollToNext = 0;
+    M2D_g_stAlbum.lScrollCounter--;
+}
+
+/* ===================================================================================================== *
+ * Initialisation du moteur au lancement de l'application, rapport d'aspect d'une fenêtre de rendu
+ * ===================================================================================================== */
+
+extern ubiU8 GAM_g_ucModuleId;
+
+#define GAM_C_ulFixNormalMemorySize 0x96000
+#define GAM_C_ulFixTempMemorySize 0xC00000
+#define GAM_C_ulBinaryMemorySize 0x1200000
+#define GAM_C_ucEngineModeInitApplication 1
+#define GAM_C_ulViewportModeGame 1           /* fenêtre du jeu (sinon : fenêtre des objets fixes) */
+
+void HMU_fn_vFirstInit(void);
+ubiU8 Erm_fn_ucInitErrMsg(void);
+void fn_vComputeTempDataPath(void);
+void GAM_fn_vReadUbiIniFileForGame(void);
+void GAM_fn_vInitLoadingLevels(void);
+void GAM_fn_vTreatExeParameters(void);
+void GEO_xInitGEOError(void);
+void IPT_fn_vFirstInitInput(void);
+void RND_fn_vFirstInitRandom(void);
+void CMP_fn_vFirstInit(void);
+void SAI_fn_vFirstInit(void);
+void FIL_fn_vFirstInit(void);
+void FON_fn_vFirstInit(void);
+void AI_fn_vFirstInit(void);
+void MAT_fn_vFirstInit(void);
+void SCT_fn_vFirstInit(void);
+void VID_fn_vFirstInit(void);
+void VIG_fn_vFirstInit(void);
+void SAV2_fn_vFirstInit(void);
+void fn_vInitAndRegisterAllScriptSections(void);
+void HMU_fn_vInitNormalFixMemory(ubiU32 ulSize);
+void HMU_fn_vSetMemoriesInFixMode(void);
+ubiU8 HMU_fn_ucGetFixNormalMemoryBlock(void);
+void GLI_vSignalCurrentMemoryChannel(ubiU8 ucChannel);
+void HMU_fn_vInitTempFixMemory(ubiU32 ulSize);
+void HMU_fn_vInitBinaryMemory(ubiU32 ulSize);
+void GAM_fn_vSetEngineInFixMode(void);
+ubiU32 GLI_xGetViewportCamera(ubiS16 swDevice, ubiS16 swViewport, struct GLI_tdstCamera_ **p_hCamera);
+ubiU32 GLI_xSetCameraRatio(struct GLI_tdstCamera_ *hCamera, MTH_tdxReal xRatio);
+ubiU32 GLI_xAdjustCameraToViewport(ubiS16 swDevice, ubiS16 swViewport, struct GLI_tdstCamera_ *hCamera);
+
+/* 0x1a32f0 — premières initialisations de tous les modules et des mémoires du fixe */
+void fn_vInitEngineWhenInitApplication(void)
+{
+    HMU_fn_vFirstInit();
+    if (GAM_g_ucModuleId == 255)
+        GAM_g_ucModuleId = Erm_fn_ucInitErrMsg();
+    fn_vComputeTempDataPath();
+    GAM_fn_vReadUbiIniFileForGame();
+    GAM_fn_vInitLoadingLevels();
+    GAM_fn_vTreatExeParameters();
+    GAM_g_stEngineStructure.eEngineMode = GAM_C_ucEngineModeInitApplication;
+    GEO_xInitGEOError();
+    IPT_fn_vFirstInitInput();
+    RND_fn_vFirstInitRandom();
+    CMP_fn_vFirstInit();
+    SAI_fn_vFirstInit();
+    FIL_fn_vFirstInit();
+    FON_fn_vFirstInit();
+    AI_fn_vFirstInit();
+    MAT_fn_vFirstInit();
+    SCT_fn_vFirstInit();
+    VID_fn_vFirstInit();
+    VIG_fn_vFirstInit();
+    SAV2_fn_vFirstInit();
+    fn_vInitAndRegisterAllScriptSections();
+    HMU_fn_vInitNormalFixMemory(GAM_C_ulFixNormalMemorySize);
+    HMU_fn_vSetMemoriesInFixMode();
+    GLI_vSignalCurrentMemoryChannel(HMU_fn_ucGetFixNormalMemoryBlock());
+    HMU_fn_vInitTempFixMemory(GAM_C_ulFixTempMemorySize);
+    HMU_fn_vInitBinaryMemory(GAM_C_ulBinaryMemorySize);
+    GAM_fn_vSetEngineInFixMode();
+}
+
+/* 0x1b1900 — rapport d'aspect de la caméra d'une fenêtre de rendu (du jeu ou des objets fixes), sous le
+ * sémaphore de l'affichage */
+void fn_vChangeViewportRatio(ubiU8 ucViewport, ubiU32 ulMode, MTH_tdxReal xRatio)
+{
+    struct GLI_tdstCamera_ *hCamera;
+    ubiS16 *p_swViewport;
+
+    WaitForSingleObject(GAM_g_stEngineStructure.hDrawSemaphore, 0xFFFFFFFFu);
+    if (ulMode == GAM_C_ulViewportModeGame)
+        p_swViewport = &GAM_g_stEngineStructure.a_swViewport[ucViewport];
+    else
+        p_swViewport = &GAM_g_stEngineStructure.a_swFixViewport[ucViewport];
+    GLI_xGetViewportCamera(GAM_g_stEngineStructure.swDisplayDevice, *p_swViewport, &hCamera);
+    if (hCamera != NULL) {
+        GLI_xSetCameraRatio(hCamera, xRatio);
+        GLI_xAdjustCameraToViewport(GAM_g_stEngineStructure.swDisplayDevice, *p_swViewport, hCamera);
+    }
+    ReleaseSemaphore(GAM_g_stEngineStructure.hDrawSemaphore, 1, NULL);
+}
+
+/* ===================================================================================================== *
+ * Niveaux binarisés présents sur le disque
+ * ===================================================================================================== */
+
+#define GAM_C_ulLevelNameSize 30
+#define GAM_C_ulFileAttributeDirectory 0x10
+#define GAM_M_hInvalidFind ((void *)-1)
+
+extern ubiU8 GAM_g_ucNbBinarizedLevels;
+extern char GAM_g_a_szBinarizedLevelNames[][GAM_C_ulLevelNameSize];
+extern ubiU8 AI_g_ucExecuteVariableFlag;     /* répertoire du jeu (supposé ; nom donné par src/ai_fn1) */
+extern char GAM_g_szFmtBinLevels[];          /* "%s\\GAMEDATAbin\\*.*" (section de code) */
+extern char GAM_g_szWorldDirectory[];        /* "world" */
+
+/* 0x1a2850 — noms des répertoires de niveaux de GAMEDATAbin (sauf « world » et ceux qui commencent par « . ») */
+void fn_vFillLevelNameArrayWithBinarizedLevels(void)
+{
+    char szPattern[256];
+    R3_WIN32_FIND_DATAA stFound;
+    void *hFind;
+    ubiS32 bFound;
+    ubiU8 ucIndex;
+
+    GAM_g_ucNbBinarizedLevels = 0;
+    sprintf(szPattern, GAM_g_szFmtBinLevels, (char *)&AI_g_ucExecuteVariableFlag);
+    hFind = FindFirstFileA(szPattern, &stFound);
+    bFound = hFind != GAM_M_hInvalidFind;
+    while (bFound != 0) {
+        if ((stFound.ulFileAttributes & GAM_C_ulFileAttributeDirectory) && stFound.szFileName[0] != '.'
+            && stricmp(stFound.szFileName, GAM_g_szWorldDirectory) != 0) {
+            ucIndex = GAM_g_ucNbBinarizedLevels;
+            GAM_g_ucNbBinarizedLevels = ucIndex + 1;
+            strcpy(GAM_g_a_szBinarizedLevelNames[ucIndex], stFound.szFileName);
+        }
+        bFound = FindNextFileA(hFind, &stFound);
+    }
+    FindClose(hFind);
+}
+
+/* ===================================================================================================== *
+ * Rotations d'une matrice autour des axes
+ * ===================================================================================================== */
+
+#define GAM_C_xTrigEpsilon 9.99999975e-05f  /* sinus ou cosinus plus petit en valeur absolue : 0 */
+
+/* Cosinus et sinus de xAngle, mis à 0 s'ils sont presque nuls */
+static void fn_vGetCosSin(MTH_tdxReal xAngle, MTH_tdxReal *p_xCos, MTH_tdxReal *p_xSin)
+{
+    MTH_tdxReal xCos = (MTH_tdxReal)cos((double)xAngle);
+    MTH_tdxReal xSin = (MTH_tdxReal)sin((double)xAngle);
+
+    if (__builtin_fabsf(xCos) < GAM_C_xTrigEpsilon)
+        xCos = 0.0f;
+    if (__builtin_fabsf(xSin) < GAM_C_xTrigEpsilon)
+        xSin = 0.0f;
+    *p_xCos = xCos;
+    *p_xSin = xSin;
+}
+
+/* p_stMatrix = p_stMatrix × rotation de repère (I, J, K) */
+static void fn_vTurnMatrix(MAT_tdstTransformation *p_stMatrix, MAT_tdstTransformation *p_stRotation,
+                           MTH3D_tdstVector *p_stI, MTH3D_tdstVector *p_stJ, MTH3D_tdstVector *p_stK)
+{
+    MAT_fn_vSetRotationVectors(p_stRotation, p_stI, p_stJ, p_stK);
+    MAT_fn_vCompose(p_stMatrix, p_stMatrix, p_stRotation);
+}
+
+/* 0x1bb130 — tourne la matrice de xAngle autour de X */
+void fn_vTurnMatrixX(MAT_tdstTransformation *p_stMatrix, MTH_tdxReal xAngle)
+{
+    MAT_tdstTransformation stRotation;
+    MTH3D_tdstVector stI, stJ, stK;
+    MTH_tdxReal xCos, xSin;
+
+    MAT_fn_vSetIdentity(&stRotation);
+    fn_vGetCosSin(xAngle, &xCos, &xSin);
+    stI.xX = 1.0f; stI.xY = 0.0f; stI.xZ = 0.0f;
+    stJ.xX = 0.0f; stJ.xY = xCos; stJ.xZ = xSin;
+    stK.xX = 0.0f; stK.xY = -xSin; stK.xZ = xCos;
+    fn_vTurnMatrix(p_stMatrix, &stRotation, &stI, &stJ, &stK);
+}
+
+/* 0x1bafd0 — autour de Y */
+void fn_vTurnMatrixY(MAT_tdstTransformation *p_stMatrix, MTH_tdxReal xAngle)
+{
+    MAT_tdstTransformation stRotation;
+    MTH3D_tdstVector stI, stJ, stK;
+    MTH_tdxReal xCos, xSin;
+
+    MAT_fn_vSetIdentity(&stRotation);
+    fn_vGetCosSin(xAngle, &xCos, &xSin);
+    stI.xX = xCos; stI.xY = 0.0f; stI.xZ = -xSin;
+    stJ.xX = 0.0f; stJ.xY = 1.0f; stJ.xZ = 0.0f;
+    stK.xX = xSin; stK.xY = 0.0f; stK.xZ = xCos;
+    fn_vTurnMatrix(p_stMatrix, &stRotation, &stI, &stJ, &stK);
+}
+
+/* 0x1bae70 — autour de Z */
+void fn_vTurnMatrixZ(MAT_tdstTransformation *p_stMatrix, MTH_tdxReal xAngle)
+{
+    MAT_tdstTransformation stRotation;
+    MTH3D_tdstVector stI, stJ, stK;
+    MTH_tdxReal xCos, xSin;
+
+    MAT_fn_vSetIdentity(&stRotation);
+    fn_vGetCosSin(xAngle, &xCos, &xSin);
+    stI.xX = xCos; stI.xY = xSin; stI.xZ = 0.0f;
+    stJ.xX = -xSin; stJ.xY = xCos; stJ.xZ = 0.0f;
+    stK.xX = 0.0f; stK.xY = 0.0f; stK.xZ = 1.0f;
+    fn_vTurnMatrix(p_stMatrix, &stRotation, &stI, &stJ, &stK);
+}
+
+/* ===================================================================================================== *
+ * Informations sonores d'un objet (éditeur de sons) : atténuation, voix
+ * ===================================================================================================== */
+
+/* Atténuation avec la distance (_RollOffParam : deux mots et un octet) */
+typedef struct tdstRollOffParam {
+    ubiU32 ulSaturationDistance;              /* +0x00 copié tel quel */
+    ubiU32 ulBackGroundDistance;              /* +0x04 */
+    ubiU8 ucFlag;                             /* +0x08 */
+} tdstRollOffParam;
+
+extern char SND_g_szVoiceLips[];             /* "Lips:" (section de code) */
+extern char SND_g_szVoiceAlways[];           /* "Always" */
+extern char SND_g_szVoiceEmpty[];            /* "" */
+extern char SND_g_szGhostObject[];           /* "Ghost Object" */
+
+#define SND_C_lNoObject 0
+#define SND_C_lGhostObject (-1)
+
+void SND_fn_vGetDefaultRollOff(tdstRollOffParam *p_stRollOff);
+
+/* Premier perso en remontant la hiérarchie depuis l'objet sonore (NULL pour 0 ou -1) */
+static HIE_tdstSuperObject *fn_hFindSoundCharacter(ubiS32 lObject)
+{
+    HIE_tdstSuperObject *hSO;
+
+    if (lObject == SND_C_lNoObject || lObject == SND_C_lGhostObject)
+        return NULL;
+    for (hSO = (HIE_tdstSuperObject *)lObject; hSO != NULL; hSO = hSO->hFather)
+        if (hSO->ulTypeOfLinkedObject == 2)
+            return hSO;
+    return NULL;
+}
+
+/* 0x1b0760 — atténuation du son d'un objet : celle de son perso, sinon celle par défaut ; faux sans perso */
+ACP_tdxBool fn_bObjectTypeAnimationRollOff(ubiS32 lObject, ubiS32 lUnused, tdstRollOffParam *p_stRollOff)
+{
+    HIE_tdstSuperObject *hCharacter = fn_hFindSoundCharacter(lObject);
+    tdstMSSound *p_stMSSound;
+
+    if (hCharacter == NULL)
+        return 0;
+    p_stMSSound = M_hEngineObject(hCharacter)->h_MSSound;
+    if (p_stMSSound != NULL) {
+        p_stRollOff->ulSaturationDistance = (ubiU32)p_stMSSound->lSaturationDistance;
+        p_stRollOff->ulBackGroundDistance = (ubiU32)p_stMSSound->lBackGroundDistance;
+        p_stRollOff->ucFlag = p_stMSSound->ucRollOffFlag;
+    } else {
+        SND_fn_vGetDefaultRollOff(p_stRollOff);
+    }
+    return 1;
+}
+
+/* 0x1b0470 — description d'une voix : « Ghost Object », ou « Lips: » suivi de « Always » pour un objet
+ * « always » */
+ACP_tdxBool fn_bObjectTypeVoiceInfo(ubiS32 lObject, ubiS32 lUnused, char *szBuffer, ubiS32 lSize)
+{
+    HIE_tdstSuperObject *hCharacter;
+    tdstEngineObject *p_stObject;
+    char *szSuffix;
+
+    if (lObject == SND_C_lGhostObject)
+        return strncpy(szBuffer, SND_g_szGhostObject, (R3_size_t)lSize) != NULL;
+    hCharacter = fn_hFindSoundCharacter(lObject);
+    if (hCharacter == NULL)
+        return 0;
+    p_stObject = M_hEngineObject(hCharacter);
+    if (strncpy(szBuffer, SND_g_szVoiceLips, (R3_size_t)lSize) == NULL)
+        return 0;
+    if (((HIE_tdstSuperObject *)lObject)->ulTypeOfLinkedObject != 2)
+        return 0;
+    szSuffix = SND_g_szVoiceAlways;
+    if (!fn_ucIsAnAlwaysObject(p_stObject))
+        szSuffix = SND_g_szVoiceEmpty;
+    return strncat(szBuffer, szSuffix, (R3_size_t)(lSize - (ubiS32)strlen(szBuffer))) != NULL;
+}

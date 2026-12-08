@@ -152,8 +152,9 @@ ubiU8 INT_fn_bDetectIntersectGeomObjWithGeomObj(struct COL_tdstCollideObject *p_
                                                struct GMT_tdstGameMaterial **p_hMaterial1,
                                                struct GMT_tdstGameMaterial **p_hMaterial2);
 
-/* ---- fonctions d'autres modules (ou de INT) pas encore recompilées ---- */
-/* Racines réelles de a t² + b t + c (nombre de racines ; la plus petite d'abord, supposé) */
+/* ---- fonctions d'autres modules (ou de INT) pas encore recompilées (INT_fn_xTrinomeResolution et
+ * INT_fn_vViewAndAddFaceElementInList : recompilées, vague 4) ---- */
+/* Racines réelles de a t² + b t + c (nombre de racines) */
 ubiS16 INT_fn_xTrinomeResolution(MTH_tdxReal xA, MTH_tdxReal xB, MTH_tdxReal xC, MTH_tdxReal *p_xT1,
                                  MTH_tdxReal *p_xT2);
 /* Franchissement d'un plan de face de boîte au paramètre xT (cAxis : 'X', 'Y', 'Z') : 0, 1 ou 2 (indécis) */
@@ -166,5 +167,9 @@ void INT_fn_vViewAndAddFaceElementInList(ubiS16 xMaxNb, ubiS16 *p_xNb, GLI_tdstD
                                          ubiS16 xElement, ubiS16 xFace);
 MTH_tdxReal MAT_fn_xGetMaxScale(struct MAT_tdstTransformation *p_stT);
 void MAT_fn_vInvert(struct MAT_tdstTransformation *p_stDst, struct MAT_tdstTransformation *p_stSrc);
+
+/* Fonctions recompilées (vague 4) */
+MTH_tdxReal INT_fn_xDistancePointToLine(MTH3D_tdstVector *p_stPoint, MTH3D_tdstVector *p_stOrigin,
+                                        MTH3D_tdstVector *p_stDir, MTH_tdxReal *p_xT, MTH3D_tdstVector *p_stProj);
 
 #endif

@@ -319,3 +319,84 @@ ubiU8 fn_ucInternalTurn(HIE_tdstSuperObject *hSO, MTH_tdxReal xAngle)
     MEC_vTurnAroundZAxis(p_stDynamics, xAngle);
     return 1;
 }
+
+/* ---- Réinitialisation des variables de conception d'un esprit ---- */
+
+#define AI_C_eGetSetTypeArray 42              /* type de valeur d'une variable tableau (supposé) */
+#define AI_C_eDsgVarTypePersoList 9           /* liste de persos (tdstList, 8 octets) */
+
+ubiS32 fn_GetDsgVarType(ubiS32 eDsgVarTypeId);
+
+/* Taille d'une variable de conception ; un tableau lit son nombre d'éléments dans les valeurs par défaut du
+ * modèle (octet +4 de la variable) */
+static ubiU32 fn_ulSizeOfMindDsgVar(AI_tdstMind *p_stMind, ubiU32 ulVar, ubiU32 eDsgVarTypeId)
+{
+    tdstDsgVarInfo *p_stInfo;
+
+    if (fn_GetDsgVarType((ubiS32)eDsgVarTypeId) == AI_C_eGetSetTypeArray) {
+        p_stInfo = &(*p_stMind->p_stDsgMem->p_p_stDsgVar)->p_stDsgVarInfo[ulVar];
+        return fn_ulSizeOfDsgVar(eDsgVarTypeId,
+                                 ((ubiU8 *)p_stMind->p_stAIModel->p_stDsgVar->p_cDsgMemDefaultInit)[p_stInfo->ulOffsetInDsgMem + 4]);
+    }
+    return fn_ulSizeOfDsgVar(eDsgVarTypeId, 0);
+}
+
+/* 0x71fd0 — remet à leur valeur initiale (ou par défaut du modèle) les variables de conception qui en ont une */
+void ReinitDesignerVariables(AI_tdstMind *p_stMind)
+{
+    char *p_cBuffer, *p_cInit;
+    tdstDsgVarInfo *p_stInfo;
+    ubiU32 ulOffset, eTypeId;
+    ubiU8 ucVar;
+
+    if (p_stMind == NULL || p_stMind->p_stDsgMem == NULL)
+        return;
+    p_cBuffer = p_stMind->p_stDsgMem->p_cDsgMemBuffer;
+    p_cInit = p_stMind->p_stDsgMem->p_cDsgMemBufferInit;
+    if (p_cInit == NULL)
+        p_cInit = (char *)p_stMind->p_stAIModel->p_stDsgVar->p_cDsgMemDefaultInit;
+    for (ucVar = 0; ucVar < p_stMind->p_stAIModel->p_stDsgVar->ucNbDsgVar; ucVar++) {
+        p_stInfo = &(*p_stMind->p_stDsgMem->p_p_stDsgVar)->p_stDsgVarInfo[ucVar];
+        eTypeId = p_stInfo->eDsgVarTypeId;
+        if (p_stInfo->eInitType == 0)
+            continue;
+        ulOffset = p_stInfo->ulOffsetInDsgMem;
+        AI_M_vCopyBySize(p_cBuffer + ulOffset, p_cInit + ulOffset,
+                         (ubiS32)fn_ulSizeOfMindDsgVar(p_stMind, ucVar, eTypeId));
+    }
+}
+
+/* 0x72180 — même chose pour les variables dont le type d'initialisation est au moins eInit ; une liste de persos
+ * est vidée (capacité et éléments repris) quel que soit son type d'initialisation */
+void fn_vReinitDesignerVariablesWithFlags(AI_tdstMind *p_stMind, ubiS32 eInit)
+{
+    char *p_cBuffer, *p_cInit;
+    tdstDsgVarInfo *p_stInfo;
+    tdstList *p_stList, *p_stInitList;
+    ubiU32 ulOffset, eTypeId;
+    ubiU8 ucVar;
+
+    if (p_stMind == NULL || p_stMind->p_stDsgMem == NULL)
+        return;
+    p_cBuffer = p_stMind->p_stDsgMem->p_cDsgMemBuffer;
+    p_cInit = p_stMind->p_stDsgMem->p_cDsgMemBufferInit;
+    if (p_cInit == NULL)
+        p_cInit = (char *)p_stMind->p_stAIModel->p_stDsgVar->p_cDsgMemDefaultInit;
+    for (ucVar = 0; ucVar < p_stMind->p_stAIModel->p_stDsgVar->ucNbDsgVar; ucVar++) {
+        p_stInfo = &(*p_stMind->p_stDsgMem->p_p_stDsgVar)->p_stDsgVarInfo[ucVar];
+        eTypeId = p_stInfo->eDsgVarTypeId;
+        if (eTypeId == AI_C_eDsgVarTypePersoList) {
+            p_stInitList = (tdstList *)(p_cInit + p_stInfo->ulOffsetInDsgMem);
+            p_stList = (tdstList *)(p_cBuffer + p_stInfo->ulOffsetInDsgMem);
+            p_stList->d_hElements = p_stInitList->d_hElements;
+            p_stList->ucNbElements = 0;
+            p_stList->ucMaxElements = p_stInitList->ucMaxElements;
+            continue;
+        }
+        if (eInit > (ubiS32)p_stInfo->eInitType)
+            continue;
+        ulOffset = p_stInfo->ulOffsetInDsgMem;
+        AI_M_vCopyBySize(p_cBuffer + ulOffset, p_cInit + ulOffset,
+                         (ubiS32)fn_ulSizeOfMindDsgVar(p_stMind, ucVar, eTypeId));
+    }
+}

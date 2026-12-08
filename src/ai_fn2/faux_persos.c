@@ -475,3 +475,45 @@ tdstNodeInterpret *fn_p_stKillPersoAndClearVariableProcedure(HIE_tdstSuperObject
     }
     return p_stNode;
 }
+
+#define AI_C_eProcSetCheapCharacterPosition 842
+#define AI_C_eProcSetCheapCharacterDirection 843
+
+/* 0x54170 — procédures 842 (position) et 843 (direction, normée) d'une fausse instance d'une liste ; rien si
+ * l'indice dépasse le nombre d'instances */
+tdstNodeInterpret *fn_p_stSetCheapCharacterPos(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    tdstGetSetParam stParam;
+    tdstCheapCharacterList *p_stList;
+    HIE_tdstCheapCharacter *p_stInstance;
+    MTH3D_tdstVector *p_stDir;
+    ubiU32 ulList, ulInstance;
+    MTH_tdxReal xInvNorm;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    ulList = (ubiU32)stParam.uParam.lValue;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    ulInstance = (ubiU32)stParam.uParam.lValue;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+    p_stList = &HIE_g_a_stCheapCharacterLists[ulList];
+    if (ulInstance > p_stList->ulNbInstances)
+        return p_stNode;
+    p_stInstance = &p_stList->a_stInstances[ulInstance];
+    if (eProcId == AI_C_eProcSetCheapCharacterPosition) {
+        p_stInstance->stPosition = stParam.uParam.stVector;
+    } else if (eProcId == AI_C_eProcSetCheapCharacterDirection) {
+        /* direction : les trois réels qui suivent la position (xUnknown0c, xDirY, xDirX) */
+        p_stDir = (MTH3D_tdstVector *)&p_stInstance->xUnknown0c;
+        p_stDir->xX = stParam.uParam.stVector.xX;
+        p_stDir->xY = stParam.uParam.stVector.xY;
+        p_stDir->xZ = stParam.uParam.stVector.xZ;
+        xInvNorm = 1.0f / (MTH_tdxReal)sqrt(stParam.uParam.stVector.xZ * stParam.uParam.stVector.xZ +
+                                            (stParam.uParam.stVector.xX * stParam.uParam.stVector.xX +
+                                             p_stDir->xY * p_stDir->xY));
+        p_stDir->xX = xInvNorm * p_stDir->xX;
+        p_stDir->xY = xInvNorm * p_stDir->xY;
+        p_stDir->xZ = xInvNorm * p_stDir->xZ;
+    }
+    return p_stNode;
+}

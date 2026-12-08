@@ -42,6 +42,7 @@ int atoi(const char *szString);
 long atol(const char *szString);
 void *malloc(R3_size_t ulSize);
 void free(void *p_vBlock);
+void *realloc(void *p_vBlock, R3_size_t ulSize);
 void qsort(void *p_vBase, R3_size_t ulCount, R3_size_t ulSize, int (*p_fnCompare)(const void *, const void *));
 
 /* ---- Formatage (nombre variable d'arguments : voir tools/imports.py) ---- */
@@ -93,5 +94,81 @@ void Sleep(ubiU32 ulMilliseconds);
 ubiU32 timeGetTime(void);
 ubiU32 GetCurrentThreadId(void);
 void OutputDebugStringA(const char *szMessage);
+
+/* Ajouts du lot ia1 (heure, chemins, compteurs) */
+typedef struct R3_SYSTEMTIME {
+    ubiU16 wYear, wMonth, wDayOfWeek, wDay, wHour, wMinute, wSecond, wMilliseconds;
+} R3_SYSTEMTIME;
+void GetLocalTime(R3_SYSTEMTIME *p_stTime);
+ubiU32 GetTempPathA(ubiU32 ulSize, char *szBuffer);
+ubiU32 GetWindowsDirectoryA(char *szBuffer, ubiU32 ulSize);
+ubiU32 GetPrivateProfileStringA(const char *szSection, const char *szKey, const char *szDefault, char *szResult,
+                                ubiU32 ulSize, const char *szFileName);
+void *GetModuleHandleA(const char *szModule);
+ubiS32 QueryPerformanceCounter(void *p_stCount);
+ubiS32 QueryPerformanceFrequency(void *p_stFrequency);
+char *strupr(char *szString);
+char *itoa(int iValue, char *szDst, int iRadix);
+void *ShellExecuteA(void *hWnd, const char *szOperation, const char *szFile, const char *szParameters,
+                    const char *szDirectory, ubiS32 lShowCmd);
+
+/* Ajouts du lot jeu (messages de fenêtre) */
+typedef struct R3_MSG {
+    void *hWnd;
+    ubiU32 uiMessage;
+    ubiU32 wParam;
+    ubiS32 lParam;
+    ubiU32 ulTime;
+    ubiS32 a_lPoint[2];
+} R3_MSG;
+ubiS32 PeekMessageA(R3_MSG *p_stMsg, void *hWnd, ubiU32 uiFilterMin, ubiU32 uiFilterMax, ubiU32 uiRemove);
+ubiS32 TranslateMessage(const R3_MSG *p_stMsg);
+ubiS32 DispatchMessageA(const R3_MSG *p_stMsg);
+/* (lot jeu) entrées-sorties de bas niveau de la MSL, fin du programme, priorité des fils */
+ubiS32 _open(const char *szName, ubiS32 lMode, ...);   /* troisième argument : droits (facultatif) */
+ubiS32 _read(ubiS32 hFile, void *p_vDst, ubiU32 ulSize);
+ubiS32 _close(ubiS32 hFile);
+ubiS32 __msl_filelength(ubiS32 hFile);
+ubiS32 _filelength(ubiS32 hFile);
+char *strtok(char *szString, const char *szSeparators);
+char *getcwd(char *szBuffer, R3_size_t ulSize);
+void exit(int iStatus);
+ubiS32 SetThreadPriority(void *hThread, ubiS32 lPriority);
+void *CreateThread(void *p_stAttributes, ubiU32 ulStackSize, void (*p_fnStart)(void *), void *p_vParameter,
+                   ubiU32 ulFlags, ubiU32 *p_ulThreadId);
+ubiU32 ResumeThread(void *hThread);
+ubiS32 GetCursorPos(ubiS32 *a2_lPoint);            /* POINT : x, y */
+ubiS32 SetCursorPos(ubiS32 lX, ubiS32 lY);
+typedef struct R3_WIN32_FIND_DATAA {          /* WIN32_FIND_DATAA (320 octets) */
+    ubiU32 ulFileAttributes;                  /* +0x00 */
+    ubiU8 aUnknown04[0x2c - 0x04];
+    char szFileName[260];                     /* +0x2c */
+    char szAlternateFileName[14];             /* +0x130 */
+    ubiU8 aPad13e[2];
+} R3_WIN32_FIND_DATAA;
+void *FindFirstFileA(const char *szPattern, R3_WIN32_FIND_DATAA *p_stData);
+ubiS32 FindNextFileA(void *hFind, R3_WIN32_FIND_DATAA *p_stData);
+ubiS32 FindClose(void *hFind);
+ubiS32 GetVolumeInformationA(const char *szRootPath, char *szVolumeName, ubiU32 ulVolumeNameSize,
+                             ubiU32 *p_ulSerialNumber, ubiU32 *p_ulMaxComponentLength, ubiU32 *p_ulFlags,
+                             char *szFileSystemName, ubiU32 ulFileSystemNameSize);
+ubiU32 GetPrivateProfileIntA(const char *szSection, const char *szKey, ubiS32 lDefault, const char *szFileName);
+ubiS32 WritePrivateProfileStringA(const char *szSection, const char *szKey, const char *szValue,
+                                  const char *szFileName);
+
+/* Ajouts du lot affichage (synchronisation, D3DX et OpenGL du portage IndirectX) */
+ubiU32 WaitForSingleObject(void *hHandle, ubiU32 ulMilliseconds);
+ubiS32 ReleaseSemaphore(void *hSemaphore, ubiS32 lReleaseCount, ubiS32 *p_lPreviousCount);
+ubiS32 D3DXGetErrorStringA(ubiS32 hResult, char *szBuffer, ubiU32 ulSize);
+void glPixelStorei(ubiU32 ePName, ubiS32 lParam);
+ubiS32 gluScaleImage(ubiU32 eFormat, ubiS32 lWidthIn, ubiS32 lHeightIn, ubiU32 eTypeIn, const void *p_vDataIn,
+                     ubiS32 lWidthOut, ubiS32 lHeightOut, ubiU32 eTypeOut, void *p_vDataOut);
+ubiS32 D3DXCreateTexture(void *p_stDevice, ubiU32 ulWidth, ubiU32 ulHeight, ubiU32 ulMipLevels, ubiU32 ulUsage,
+                         ubiU32 eFormat, ubiU32 ePool, void *p_p_stTexture);
+ubiS32 D3DXCreateTextureFromFileA(void *p_stDevice, const char *szFileName, void *p_p_stTexture);
+ubiS32 D3DXLoadSurfaceFromMemory(void *p_stDstSurface, const void *p_stDstPalette, const void *p_stDstRect,
+                                 const void *p_vSrcMemory, ubiU32 eSrcFormat, ubiU32 ulSrcPitch,
+                                 const void *p_stSrcPalette, const void *p_stSrcRect, ubiU32 ulFilter,
+                                 ubiU32 ulColorKey);
 
 #endif

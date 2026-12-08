@@ -171,6 +171,74 @@ def return_kind(name, writes_f1=None, c_void=False):
     return ("r3", 32)
 
 
+_C_TYPES = {}
+
+
+def _c_return_types(fname):
+    """{nom de fonction : type de retour désucré} des fonctions déclarées dans fname (vidage de l'AST de clang ;
+    les typedef sont résolus d'après les TypedefDecl du même vidage)."""
+    r = subprocess.run([f"{LLVM}/clang", "--target=powerpc-unknown-linux-gnu", "-ffreestanding", "-fno-builtin",
+                        "-I", os.path.join(ROOT, "src"), "-fsyntax-only", "-Xclang", "-ast-dump", fname],
+                       capture_output=True, text=True)
+    typedefs, funcs = {}, {}
+    for line in r.stdout.splitlines():
+        m = re.match(r"^[|`]-(TypedefDecl|FunctionDecl) .*? (\w+) '([^']*)'(?::'([^']*)')?", line)
+        if not m:
+            continue
+        kind, name, t = m.group(1), m.group(2), m.group(4) or m.group(3)
+        if kind == "TypedefDecl":
+            typedefs[name] = t
+        else:
+            p = re.match(r"^(.*?)\s*\((?!\*)", t)
+            if p:
+                funcs[name] = p.group(1)
+    for name, t in funcs.items():
+        for _ in range(16):
+            t = re.sub(r"\b(const|volatile)\s+", "", t).strip()
+            if t not in typedefs:
+                break
+            t = typedefs[t]
+        funcs[name] = t
+    return funcs
+
+
+def c_return_kind(fname, cname):
+    """Registre du résultat d'après la définition C : « void », « f1 », ("r3", bits), ou None (inconnu)."""
+    if fname not in _C_TYPES:
+        _C_TYPES[fname] = _c_return_types(fname)
+    t = _C_TYPES[fname].get(cname)
+    if t is None:
+        return None
+    if "*" in t:
+        return ("r3", 32)
+    if t == "void":
+        return "void"
+    if t in ("float", "double"):
+        return "f1"
+    if t.startswith("enum "):
+        return ("r3", 32)
+    if t == "_Bool":
+        return ("r3", 8)
+    if t in INT_BITS:
+        return ("r3", INT_BITS[t][0])
+    return None
+
+
+def result_kind(mangled, off, fname, cname):
+    """Registre comparé au retour : notation hongroise (return_kind), sauf quand la définition C la contredit
+    sur la nature du résultat (flottant dans f1 / entier ou pointeur dans r3) : le C, écrit d'après le code
+    machine, l'emporte alors (« int2dB » rend un réel sans préfixe, « INT_fn_xTrinomeResolution » un nombre de
+    racines malgré son « x »)."""
+    ck = c_return_kind(fname, cname)
+    off_hint[0] = off
+    hk = return_kind(mangled, original_writes_f1(off), ck == "void" or c_declares_void(fname, cname))
+    if ck == "f1" and hk != "f1":
+        return "f1"
+    if isinstance(ck, tuple) and hk == "f1":
+        return ck
+    return hk
+
+
 _LISTING = None
 
 
@@ -282,8 +350,28 @@ def rand_float(rng):
     return struct.unpack(">f", struct.pack(">f", rng.uniform(-5000, 5000)))[0]
 
 
+POOL_WORDS = 1 << 20
+_POOL = []
+
+
+def word_pool():
+    """Réserve de 4 Mo de mots tirés selon rand_word, d'une graine fixe, générée une fois par processus (avant le
+    fork des processus de test) : tirer 1024 mots un par un coûtait 1,7 ms par cas, l'essentiel du temps du banc."""
+    if not _POOL:
+        r = random.Random("r3-reserve-de-mots")
+        _POOL.append(b"".join(struct.pack(">I", rand_word(r)) for _ in range(POOL_WORDS)))
+    return _POOL[0]
+
+
+def rand_bytes(rng, n):
+    """n octets aléatoires (mots alignés) : une tranche de la réserve à une position tirée par rng."""
+    pool = word_pool()
+    i = 4 * rng.randrange(POOL_WORDS - (n + 3) // 4)
+    return pool[i:i + n]
+
+
 def make_case(rng, kinds):
-    zone = b"".join(struct.pack(">I", rand_word(rng)) for _ in range(ZONE // 4))
+    zone = rand_bytes(rng, ZONE)
     vals, ptrs = [], []
     for k in kinds:
         if k[0] == "p":
@@ -305,14 +393,25 @@ def make_case(rng, kinds):
     return zone, vals
 
 
+_ZERO_STACK = bytes(0x100000)
+_ALL_REGS = ([getattr(_ppc, f"UC_PPC_REG_{i}") for i in range(32)] + [getattr(_ppc, f"UC_PPC_REG_FPR{i}") for i in range(32)]
+             + [_ppc.UC_PPC_REG_CR, _ppc.UC_PPC_REG_CTR, _ppc.UC_PPC_REG_XER, _ppc.UC_PPC_REG_FPSCR])
+# limite d'une exécution : ("instructions", n) ou ("temps", microsecondes) ; R3_BENCH_LIMIT=instructions:2000000
+_l = os.environ.get("R3_BENCH_LIMIT", "instructions:2000000").split(":")
+LIMIT = (_l[0], int(_l[1]))
+
+
 def run_one(emu, addr, vals, zone, cfm):
     """cfm : ABI CFM (type AIX) — un argument flottant réserve aussi un registre entier ; sinon SysV (clang)."""
     emu.write(SCRATCH, zone + bytes(pefemu.SCRATCH_SIZE - len(zone)))   # toute la mémoire de test
-    # pile remise à zéro : une lecture de pile non initialisée (dans l'original comme dans la recompilation)
-    # donne toujours le même résultat, au lieu de dépendre des cas précédents
-    emu.write(pefemu.STACK + 0xE0000, bytes(0x20000))
-    for r in GPR:
-        emu.set_reg(r, 0)
+    # pile remise à zéro, en entier : une lecture de pile non initialisée (dans l'original comme dans la
+    # recompilation, ou par un pointeur tiré au hasard qui tombe dans la pile) donne toujours le même résultat, au
+    # lieu de dépendre des cas précédents (une récursion profonde salit aussi le bas de la pile)
+    emu.mu.mem_write(pefemu.STACK, _ZERO_STACK)
+    # tous les registres remis à zéro (sauf MSR) : après une faute en plein milieu d'une fonction, r11-r31, les
+    # flottants, CR, CTR, XER et FPSCR gardaient les valeurs du tirage précédent, que le code suivant pouvait lire
+    for r in _ALL_REGS:
+        emu.mu.reg_write(r, 0)
     # au-delà de 8 mots, les arguments entiers passent par la pile de l'appelant : CFM, à r1 + 24 + 4 × (rang du
     # mot) (zone de liaison de 24 octets, puis un mot réservé par argument) ; SysV, à r1 + 8 + 4 × (rang parmi
     # les entiers en surnombre). Les flottants restent dans f1… (13 au plus).
@@ -334,7 +433,10 @@ def run_one(emu, addr, vals, zone, cfm):
             if cfm:
                 gi += 1
     try:
-        emu.call(addr, limit=2_000_000)
+        if LIMIT[0] == "temps":
+            emu.call(addr, timeout_us=LIMIT[1])
+        else:
+            emu.call(addr, limit=LIMIT[1])
         fault = None
     except RuntimeError as e:
         fault = str(e)
@@ -380,7 +482,10 @@ def compare(a, b, ret):
             # l'original lit la page 0 (lecture avancée avant un test de pointeur nul, sans risque sous
             # Mac OS classique) : la recompilation fait le test d'abord ; pas un écart de comportement
             return None, "page 0 lue par l'original seulement"
-        return "diff", f"faute de l'original seulement ({a[3]})"
+        # l'original fait une faute sur cette entrée (pointeur aléatoire lu, souvent par une lecture sans effet que
+        # clang supprime ou retarde) : entrée invalide pour lui, rien à comparer ; le cas ne compte pas parmi les
+        # cas utiles, le verdict repose sur les tirages où l'original s'exécute sans faute
+        return None, f"faute de l'original seulement ({a[3]})"
     if b[3]:
         return "diff", f"faute du recompilé seulement ({b[3]})"
     nan = False

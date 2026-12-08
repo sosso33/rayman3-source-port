@@ -92,7 +92,7 @@ typedef struct CAM_tdstUpdateCamera {
     HIE_tdstSuperObject *hCamera;         /* +0x1c */
     MTH3D_tdstVector stCameraPos;         /* +0x20 */
     MTH3D_tdstVector stMovePos;           /* +0x2c position calculée (supposé) */
-    ubiU8 aUnknown38[0x44 - 0x38];
+    MTH3D_tdstVector stRealWantedPos;     /* +0x38 position voulue réelle (CAM_fn_vComputeRealWantedPos) */
     MTH3D_tdstVector stReferenceRealPoint; /* +0x44 point de référence exact (acteur visé + décalage) */
     MTH3D_tdstVector stReferencePoint;    /* +0x50 point de référence (position moyenne si elle s'applique) */
     MTH3D_tdstVector stSecondRealPoint;   /* +0x5c même chose pour le second acteur visé */
@@ -126,18 +126,30 @@ _Static_assert(sizeof(CAM_tdstUpdateCamera) == 0xd0, "CAM_tdstUpdateCamera");
  * Indexées par CAM_fn_p_stChangeConstants : réels 1 … 16 en +0x00, entiers courts 17 … 22 en +0x40, réels
  * 30 … 38 en +0x4c, 41 … 43 en +0x70, drapeaux (39 : poser/retirer, 40 : retirer) en +0x7c. */
 typedef struct CAM_tdstCameraConstants {
-    ubiU8 aUnknown00[8];
+    MTH_tdxReal xSegmentParamA;           /* +0x00 faisceau de segments du test de position voulue (supposé) */
+    MTH_tdxReal xSegmentParamB;           /* +0x04 */
     MTH_tdxReal xSegmentParam1;           /* +0x08 passés à CAM_fn_cSendMultiSegment */
     MTH_tdxReal xSegmentParam2;           /* +0x0c */
-    ubiU8 aUnknown10[0x18 - 0x10];
+    MTH_tdxReal xConst5;                  /* +0x10 constante 5 (rôle inconnu) */
+    MTH_tdxReal xConst6;                  /* +0x14 constante 6 (rôle inconnu) */
     MTH_tdxReal xAveragePosTime;          /* +0x18 durée de la moyenne de position de l'acteur visé (supposé) */
-    ubiU8 aUnknown1c[0x28 - 0x1c];
+    MTH_tdxReal xAverageSpeedTime;        /* +0x1c durée de la moyenne de vitesse de l'acteur visé (supposé) */
+    MTH_tdxReal xConst9;                  /* +0x20 constante 9 (rôle inconnu) */
+    MTH_tdxReal xMovingSpeedThreshold;    /* +0x24 vitesse au-delà de laquelle l'acteur bouge (supposé) */
     MTH_tdxReal xTurningSpeedThreshold;   /* +0x28 vitesse angulaire au-delà de laquelle l'acteur tourne */
-    ubiU8 aUnknown2c[0x42 - 0x2c];
+    MTH_tdxReal xConst12;                 /* +0x2c constante 12 (rôle inconnu) */
+    MTH_tdxReal xConst13;                 /* +0x30 constante 13 (rôle inconnu) */
+    MTH_tdxReal xEqualPosEpsilon;         /* +0x34 tolérance de comparaison de deux positions (supposé) */
+    MTH_tdxReal xMinDistMargin;           /* +0x38 marge ajoutée à la distance minimale (supposé) */
+    MTH_tdxReal xConst16;                 /* +0x3c constante 16 (rôle inconnu) */
+    ubiS16 swNbSegmentsA;                 /* +0x40 nombre de segments du faisceau A (supposé) */
     ubiS16 swNbSegments;                  /* +0x42 (supposé) */
-    ubiU8 aUnknown44[2];
+    ubiS16 swConst19;                     /* +0x44 constante 19 (rôle inconnu) */
     ubiS16 swBetterPosDelay;              /* +0x46 délai avant de chercher une meilleure position, en milliers (supposé) */
-    ubiU8 aUnknown48[0x70 - 0x48];
+    ubiS16 swVisFailureDelay;             /* +0x48 durée minimale de la contrainte après échec de visibilité, en
+                                             milliers de trames (supposé) */
+    ubiS16 swConst22;                     /* +0x4a constante 22 (rôle inconnu) */
+    MTH_tdxReal a9_xConst30[9];           /* +0x4c constantes 30 à 38 (rôles inconnus) */
     MTH_tdxReal xMaxAngleGap;             /* +0x70 écart d'angle au-delà duquel l'angle borné se rapproche par pas (supposé) */
     MTH_tdxReal xMechanicsUnknown64;      /* +0x74 recopié dans la mécanique (+0x64) */
     MTH_tdxReal xMechanicsUnknown74;      /* +0x78 recopié dans la mécanique (+0x74) */
@@ -290,5 +302,27 @@ void CAM_fn_vComputeReferencePoint(CAM_tdstUpdateCamera *p_stUpdate);
 void CAM_fn_vComputeTarget(CAM_tdstUpdateCamera *p_stUpdate);
 void CAM_fn_vComputeMovePosWithDynTheta(CAM_tdstUpdateCamera *p_stUpdate);
 void CAM_fn_vConstraintMoveCutAngles(CAM_tdstUpdateCamera *p_stUpdate);
+
+/* Fonctions recompilées (vague 4) */
+void CAM_fn_vRemindTime(tdstCineinfo *p_stCineinfo, MTH_tdxReal xTime);
+void CAM_fn_vCineinfoCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc);
+ACP_tdxBool CAM_fn_bPersoIsMoving(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stSpeed);
+void CAM_fn_vComputeCineinfoWorkForAPosition(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stPosition);
+void CAM_fn_vRotateCameraAxis(MTH3D_tdstVector *p_stV, MTH_tdxReal xAlpha, MTH_tdxReal xTheta,
+                              MTH3D_tdstVector *p_stAxis);
+void CAM_fn_vComputeRealWantedPos(CAM_tdstUpdateCamera *p_stUpdate);
+ubiS8 CAM_fn_cCameraCantGoFailure(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB);
+ubiS32 CAM_fnc_IsDirectionCorrect(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stDir, MTH_tdxReal xAngle,
+                                  MTH_tdxReal xLimit, ubiS8 cFlags);
+void CAM_fn_vTestBadDistance(CAM_tdstUpdateCamera *p_stUpdate);
+void CAM_fn_vActualizeAViewport(ubiS32 lViewport);
+void CAM_fn_vLoadCameraConstants(void);
+void CAM_fn_vComputeRefAxis(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stAxis);
+/* pas encore recompilées */
+void GLI_fn_vSetCameraMirrorMode(GLI_tdstCamera *p_stCam, ubiU8 ucMirrored);
+void GLI_xGetCameraAspectAndRatio(GLI_tdstCamera *p_stCam, MTH_tdxReal *p_xAspect, MTH_tdxReal *p_xRatio);
+double GLI_xSetCameraMatrix(GLI_tdstCamera *p_stCam, MAT_tdstTransformation *p_stMatrix);
+ubiS16 GLI_xAdjustCameraToViewport(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera *p_stCam);
+void GEO_fn_vComputeCameraParametersForCulling(GLD_tdstViewportAttributes *p_stVpt, MTH_tdxReal xZFar);
 
 #endif

@@ -1521,3 +1521,32 @@ void HIE_fn_vSendCharacterToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_td
     HIE_g_lFakeInstanceUnknown1 = 0;
     HIE_g_lFakeInstanceUnknown2 = -1;
 }
+
+/* ---- vague 4 ---- */
+
+/* Matrice d'une caméra GLI (GLI_tdstCamera_.stMatrix, +0x04 : src/gli/gli.h, qui ne s'inclut pas ici) */
+#define HIE_M_p_stGliCameraMatrix(p_stCam) ((MAT_tdstTransformation *)((ubiU8 *)(p_stCam) + 0x04))
+
+/* 0x1cfdf0 : pile des matrices caméra réinitialisée avec la matrice de la caméra de la fenêtre */
+ACP_tdxBool HIE_fn_bInitCameraMatrixStack(GLD_tdstViewportAttributes *p_stVpt)
+{
+    ubiU32 ulIndex;
+
+    HIE_g_ulCameraMatrixStackIndex = 0;
+    R3_MemMove(&HIE_g_a_stCameraMatrixStack[0], HIE_M_p_stGliCameraMatrix(p_stVpt->p_vSpecificToXD->p_stCam),
+               sizeof(MAT_tdstTransformation));
+    ulIndex = HIE_g_ulCameraMatrixStackIndex + 1;
+    HIE_g_ulCameraMatrixStackIndex = ulIndex;
+    HIE_g_p_stCurrentInCamCoordsMatrix = &HIE_g_a_stCameraMatrixStack[ulIndex - 1];
+    return 1;
+}
+
+/* 0x1d1960 : applique p_fnFunction au super-objet puis, récursivement, à ses descendants (ordre préfixe) */
+void HIE_fn_vApplyFunctionOnHierarchy(HIE_tdstSuperObject *hSO, void (*p_fnFunction)(HIE_tdstSuperObject *))
+{
+    HIE_tdstSuperObject *hChild;
+
+    p_fnFunction(hSO);
+    for (hChild = hSO->hFirstElement; hChild != NULL; hChild = hChild->hNextBrother)
+        HIE_fn_vApplyFunctionOnHierarchy(hChild, p_fnFunction);
+}

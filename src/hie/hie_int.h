@@ -166,6 +166,7 @@ void GLI_vFogOn(void);
 ubiU8 GLI_fn_SinusEffect_vGetState(void);
 ubiS8 GLI_fn_SinusEffect_cIsSecondViewportAffected(void);
 ACP_tdxBool HIE_fn_bInitCameraMatrixStack(GLD_tdstViewportAttributes *p_stVpt);
+void HIE_fn_vApplyFunctionOnHierarchy(HIE_tdstSuperObject *hSO, void (*p_fnFunction)(HIE_tdstSuperObject *));
 void GAM_fn_vClipFixObject(GLD_tdstViewportAttributes *p_stVpt);
 void GAM_fn_vResetClipFixObject(GLD_tdstViewportAttributes *p_stVpt);
 ubiU8 fn_ucStdGameCheckValidity(HIE_tdstSuperObject *hSO);

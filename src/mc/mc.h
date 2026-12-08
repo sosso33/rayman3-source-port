@@ -7,6 +7,7 @@
 
 #include "../platform/r3_base.h"
 #include "../hie/hie.h"
+#include "../gam/gam_engine_struct.h"
 
 typedef struct tdstNodeMainCharacter tdstNodeMainCharacter;
 
@@ -21,5 +22,7 @@ R3_CHECK_OFFSET(tdstNodeMainCharacter, hFather, 0x10);
 
 void MC_fn_vSetCharacterInMainCharacterNode(tdstNodeMainCharacter *p_stNode, HIE_tdstSuperObject *hCharacter);
 void MC_fn_vSetNewMainCharacter(tdstNodeMainCharacter *p_stNode, HIE_tdstSuperObject *hCharacter);
+tdstNodeMainCharacter *MC_fn_hGetFirstMainCharNode(void);
+ubiU8 MC_fn_ucIsCharacterInMainCharacterList(HIE_tdstSuperObject *hCharacter);
 
 #endif

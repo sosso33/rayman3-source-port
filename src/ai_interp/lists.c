@@ -366,3 +366,30 @@ void fn_vSortListByModel(tdstList *p_stList, AI_tdstAIModel *p_stModel)
         fn_vPushInList(p_stList, d_hKept[i]);
     HMU_fn_vFree((void **)&d_hKept, 1);
 }
+
+/* 0x77130 — filtre la liste : garde les persos pour lesquels le nœud p_stNode (évalué pour chacun) ne vaut pas
+ * cValue. Fidèle à l'original : la liste de travail n'a que son nombre d'éléments initialisé ; sa capacité et
+ * son tableau sont ce qui se trouve dans la pile (garder un perso est donc une erreur « liste pleine » quand la
+ * capacité lue vaut 0), et elle est recopiée sur la liste (nombre × 4 + 8 octets). Rend le nœud suivant la
+ * dernière évaluation. */
+tdstNodeInterpret *fn_p_stListSelect(tdstList *p_stList, char cValue, tdstNodeInterpret *p_stNode)
+{
+    tdstNodeInterpret *p_stCondition = p_stNode;
+    HIE_tdstSuperObject **p_hElement = p_stList->d_hElements;
+    tdstGetSetParam stParam;
+    tdstList stKept;
+
+    stKept.ucNbElements = 0;
+    __asm__ volatile("" : : "r"(&stKept) : "memory");    /* le reste de stKept : contenu de la pile */
+    for (; p_hElement < p_stList->d_hElements + p_stList->ucNbElements; p_hElement++) {
+        p_stNode = fn_p_stEvalTree(*p_hElement, p_stCondition, &stParam);
+        if ((char)stParam.uParam.lValue == cValue)
+            continue;
+        if (stKept.ucNbElements < stKept.ucMaxElements)
+            stKept.d_hElements[stKept.ucNbElements++] = *p_hElement;
+        else
+            fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmListFull, NULL);
+    }
+    AI_M_vCopyBySize(p_stList, &stKept, stKept.ucNbElements * 4 + 8);
+    return p_stNode;
+}

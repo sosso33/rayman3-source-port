@@ -7,3 +7,4 @@ GLD_g_xMillisecondsPerTick	0x44c8	4	float : 1000 / fréquence du minuteur (zone 
 GLD_g_lNbFlips	0x1e0bb8	4	ubiS32 : nombre d'échanges de tampons
 GLD_g_bDeviceBusy	0x1e0b6c	4	ubiS32 : périphérique en cours d'échange ou d'effacement
 GLD_g_bWaitBeforeDraw	0x1e0b70	4	ubiS32 : attente demandée avant de dessiner (supposé ; non nul : boucle sans fin)
+GLD_g_a_stDefinedPixelFormats	0x10390	256	GLD_stPixelFormat[] : formats de pixel prédéfinis (64 octets chacun ; taille du tableau inconnue)

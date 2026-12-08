@@ -134,7 +134,11 @@ typedef struct tdstEngineStructure {
     ubiU8 bEngineFrozen;                      /* +0x1b3c tant qu'il est non nul, la pause masque les jauges */
     ubiU8 ucUnknown1b3d;                      /* +0x1b3d remis à 0 à la mort du joueur */
     ubiU8 ucCameraMode;                       /* +0x1b3e (supposé) */
-    ubiU8 aUnknown1b3f[0x1b50 - 0x1b3f];
+    ubiU8 aUnknown1b3f[0x1b44 - 0x1b3f];
+    ubiU32 ulNbSOL;                           /* +0x1b44 nombre d'entrées de d_p_stSOL (SOL_SearchSOLFromSPO) */
+    ubiU8 aUnknown1b48[0x1b4c - 0x1b48];
+    struct SOL_tdstSOL_ **d_p_stSOL;          /* +0x1b4c table des SOL (rôle inconnu ; premier champ : leur
+                                                 super-objet) */
     struct WPG_tdstListOfGraphs *hListOfGraphs; /* +0x1b50 graphes du niveau */
     struct CINE_tdstCineList_ *p_stCineList;  /* +0x1b54 liste des cinématiques */
 } tdstEngineStructure;
@@ -174,6 +178,8 @@ R3_CHECK_OFFSET(tdstEngineStructure, bWorldMapActive, 0x1b39);
 R3_CHECK_OFFSET(tdstEngineStructure, ucCurrentLanguage, 0x1b3a);
 R3_CHECK_OFFSET(tdstEngineStructure, bEngineFrozen, 0x1b3c);
 R3_CHECK_OFFSET(tdstEngineStructure, ucCameraMode, 0x1b3e);
+R3_CHECK_OFFSET(tdstEngineStructure, ulNbSOL, 0x1b44);
+R3_CHECK_OFFSET(tdstEngineStructure, d_p_stSOL, 0x1b4c);
 R3_CHECK_OFFSET(tdstEngineStructure, hListOfGraphs, 0x1b50);
 R3_CHECK_OFFSET(tdstEngineStructure, p_stCineList, 0x1b54);
 

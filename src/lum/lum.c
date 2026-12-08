@@ -1,0 +1,51 @@
+/*
+ * lum.c — module LUM (lumières ponctuelles des particules AGO, supposé) : extinction de la plus proche.
+ * Globales : src/lum/globals.tsv (celles d'AGO : src/ago/globals.tsv).
+ */
+#include "../platform/r3_base.h"
+#include "../mth/mth.h"
+
+#define LUM_C_lMaxLights 150                     /* aussi l'index rendu quand aucune lumière n'est active */
+#define LUM_C_xNoDistance 1000000000.0f          /* distance (au carré) de départ de la recherche */
+
+/* Lumière : position (16 octets, la quatrième composante n'est pas lue) */
+typedef struct LUM_tdstLightPosition {
+    MTH3D_tdstVector stPosition;                 /* +0x00 */
+    MTH_tdxReal xUnused;                         /* +0x0c */
+} LUM_tdstLightPosition;
+
+extern ubiU32 AGO_g_ulUnknown21600;              /* nombre de lumières */
+extern ubiU32 AGO_g_ulUnknown21604;              /* nombre de lumières actives */
+extern MTH_tdxReal AGO_g_xUnknown215fc;          /* distance (au carré) d'extinction */
+extern ubiS8 LUM_g_a_cLightActive[];
+extern LUM_tdstLightPosition LUM_g_a_stLightPositions[];
+
+/* 0xada0 : éteint la lumière active la plus proche du point si elle est à moins de la distance d'extinction
+ * (au carré) ; rend le nombre de lumières actives */
+ubiU32 LUM_TestPosition(MTH_tdxReal *p_xPoint)
+{
+    MTH_tdxReal xMinDist = LUM_C_xNoDistance;
+    ubiU32 ulNearest = LUM_C_lMaxLights;
+    ubiU32 i;
+
+    for (i = 0; i < AGO_g_ulUnknown21600; i++) {
+        MTH3D_tdstVector *p_stPos = &LUM_g_a_stLightPositions[i].stPosition;
+        MTH_tdxReal xDY, xDX, xDZ, xDist;
+
+        if (LUM_g_a_cLightActive[i] == 0)
+            continue;
+        xDY = p_stPos->xY - p_xPoint[1];
+        xDX = p_stPos->xX - p_xPoint[0];
+        xDZ = p_stPos->xZ - p_xPoint[2];
+        xDist = R3_FMA(xDZ, xDZ, R3_FMA(xDX, xDX, xDY * xDY));
+        if (xDist < xMinDist) {
+            xMinDist = xDist;
+            ulNearest = i;
+        }
+    }
+    if (!(xMinDist > AGO_g_xUnknown215fc)) {
+        LUM_g_a_cLightActive[ulNearest] = 0;
+        AGO_g_ulUnknown21604--;
+    }
+    return AGO_g_ulUnknown21604;
+}

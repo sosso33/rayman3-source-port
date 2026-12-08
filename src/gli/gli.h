@@ -20,6 +20,7 @@
 #include "../sai/sai.h"
 #include "../mat/mat.h"
 #include "../gam/gam_engine_struct.h"
+#include "gli_dx8.h"
 
 /* ---- Structures d'autres modules (seulement ce qu'utilise GLI) ------------------------------------- */
 
@@ -392,21 +393,70 @@ _Static_assert(sizeof(GLI_tdstLightSetBlock) == 12292, "GLI_tdstLightSetBlock");
 /* Bit de ulLightSetFlags : le jeu courant a servi, GLI_DRV_vBeginNewLightSet passe au suivant (supposé) */
 #define GLI_C_ulLightSetUsed 1
 
-/* Liste de tri en Z (vue partielle ; noms supposés d'après GLI_xClearViewingList) */
+/* Matrice Direct3D (lignes) */
+typedef struct GLI_tdstD3DMatrix {
+    float m[4][4];
+} GLI_tdstD3DMatrix;
+
+/* Bloc de matrices monde Direct3D enregistrées pendant une trame (GLI_DX8_vRegisterD3DWorldMatrix), chaînés */
+#define GLI_C_lMatricesPerBlock 256
+typedef struct GLI_tdstD3DMatrixBlock_ GLI_tdstD3DMatrixBlock;
+struct GLI_tdstD3DMatrixBlock_ {
+    GLI_tdstD3DMatrix a_stMatrices[GLI_C_lMatricesPerBlock]; /* +0x0000 */
+    GLI_tdstD3DMatrixBlock *p_stNext;        /* +0x4000 */
+};
+_Static_assert(sizeof(GLI_tdstD3DMatrixBlock) == 16388, "GLI_tdstD3DMatrixBlock");
+
+/* Élément à dessiner mis en attente dans une liste de tri (172 octets, noms supposés ; GLI_v_AddNodeInList) */
+typedef struct GLI_tdstZNode_ GLI_tdstZNode;
+struct GLI_tdstZNode_ {
+    ubiU32 ulZ;                              /* +0x00 */
+    void *p_stIPO;                           /* +0x04 objet physique courant */
+    void *p_vObject;                         /* +0x08 élément à dessiner */
+    void *p_stGeometricObject;               /* +0x0c objet géométrique courant */
+    GLI_tdstD3DMatrix *p_stWorldMatrix;      /* +0x10 matrice monde enregistrée */
+    MAT_tdstTransformation stMatrix;         /* +0x14 copie de la matrice courante */
+    GLI_tdstLightSet *p_stLightSet;          /* +0x68 */
+    ubiU8 a20_ucFogParams[20];               /* +0x6c copie des paramètres de brouillard (36 octets) */
+    MTH_tdxReal xFogFar;                     /* +0x80 -10001 sans brouillard (supposé) */
+    ubiU8 a12_ucFogParams[12];               /* +0x84 */
+    void *p_stRLI;                           /* +0x90 éclairage précalculé */
+    ubiU32 ulDrawMask;                       /* +0x94 */
+    ubiS32 lFakeInstance2;                   /* +0x98 HIE_g_lFakeInstanceUnknown2 */
+    ubiS32 lFakeInstance1;                   /* +0x9c HIE_g_lFakeInstanceUnknown1 */
+    ubiS32 lType;                            /* +0xa0 */
+    GLI_tdstZNode *p_stNextSorted;           /* +0xa4 liste triée par lSortKey croissante */
+    ubiS32 lSortKey;                         /* +0xa8 */
+};
+R3_CHECK_OFFSET(GLI_tdstZNode, p_stLightSet, 0x68);
+R3_CHECK_OFFSET(GLI_tdstZNode, xFogFar, 0x80);
+R3_CHECK_OFFSET(GLI_tdstZNode, lSortKey, 0xa8);
+_Static_assert(sizeof(GLI_tdstZNode) == 172, "GLI_tdstZNode");
+
+/* Bloc de 1024 éléments en attente, chaînés */
+#define GLI_C_lZNodesPerBlock 1024
+typedef struct GLI_tdstZNodeBlock_ GLI_tdstZNodeBlock;
+struct GLI_tdstZNodeBlock_ {
+    GLI_tdstZNode a_stNodes[GLI_C_lZNodesPerBlock]; /* +0x00000 */
+    GLI_tdstZNodeBlock *p_stNext;            /* +0x2b000 */
+};
+_Static_assert(sizeof(GLI_tdstZNodeBlock) == 0x2b004, "GLI_tdstZNodeBlock");
+
+/* Liste de tri en Z (noms supposés d'après GLI_xClearViewingList et GLI_v_AddNodeInList) */
 typedef struct GLI_tdstZListe_ {
-    ubiU8 aUnknown0[0x2afd8];
-    ubiU8 a_ucNodeArea[0x2b004 - 0x2afd8];   /* +0x2afd8 */
-    void *p_vListStart;                      /* +0x2b004 = la liste elle-même après remise à zéro */
-    void *p_vListCurrent;                    /* +0x2b008 */
-    ubiU8 aUnknown2b00c[4];
-    ubiS32 lNbNodes;                         /* +0x2b010 */
-    ubiS32 lNbNodes2;                        /* +0x2b014 */
-    ubiU8 a_ucFirstNode[0x2f01c - 0x2b018];  /* +0x2b018 */
-    void *p_vFirstNode;                      /* +0x2f01c = a_ucFirstNode */
-    void *p_vLastNode;                       /* +0x2f020 = a_ucNodeArea */
-    ubiU8 aUnknown2f024[4];
-    ubiS32 lUnknown2f028;                    /* +0x2f028 */
-    ubiS32 lUnknown2f02c;                    /* +0x2f02c */
+    GLI_tdstZNodeBlock stFirstNodeBlock;     /* +0x00000 */
+    GLI_tdstZNodeBlock *p_stCurrentNodeBlock; /* +0x2b004 */
+    GLI_tdstZNode *p_stCurrentNode;          /* +0x2b008 prochain élément libre */
+    ubiU32 ulNbNodeBlocks;                   /* +0x2b00c blocs alloués en plus du premier */
+    ubiU32 ulCurrentNodeBlock;               /* +0x2b010 rang du bloc courant */
+    ubiU32 ulNbNodesInBlock;                 /* +0x2b014 éléments du bloc courant */
+    GLI_tdstD3DMatrixBlock stFirstMatrixBlock; /* +0x2b018 premier bloc de matrices monde */
+    GLI_tdstD3DMatrixBlock *p_stCurrentMatrixBlock; /* +0x2f01c */
+    GLI_tdstD3DMatrix *p_stCurrentMatrix;    /* +0x2f020 dernière matrice enregistrée (remis à la case qui précède
+                                                le premier bloc) */
+    ubiU32 ulNbMatrixBlocks;                 /* +0x2f024 blocs alloués en plus du premier */
+    ubiU32 ulCurrentMatrixBlock;             /* +0x2f028 rang du bloc courant */
+    ubiU32 ulNbMatricesInBlock;              /* +0x2f02c matrices du bloc courant */
     GLI_tdstLightSetBlock stFirstLightSetBlock; /* +0x2f030 */
     GLI_tdstLightSetBlock *p_stCurrentLightSetBlock; /* +0x32034 */
     GLI_tdstLightSet *p_stCurrentLightSet;   /* +0x32038 */
@@ -415,13 +465,15 @@ typedef struct GLI_tdstZListe_ {
     ubiU32 ulLightSetIndexInBlock;           /* +0x32044 */
     ubiU32 ulLightSetFlags;                  /* +0x32048 GLI_C_ulLightSetUsed… (remis à 128) */
     ubiU8 aUnknown3204c[4];
-    ubiS32 lUnknown32050;                    /* +0x32050 */
+    GLI_tdstZNode *p_stFirstSortedNode;      /* +0x32050 tête de la liste triée */
 } GLI_tdstZListe;
-R3_CHECK_OFFSET(GLI_tdstZListe, p_vListStart, 0x2b004);
-R3_CHECK_OFFSET(GLI_tdstZListe, p_vFirstNode, 0x2f01c);
+R3_CHECK_OFFSET(GLI_tdstZListe, p_stCurrentNodeBlock, 0x2b004);
+R3_CHECK_OFFSET(GLI_tdstZListe, ulNbNodesInBlock, 0x2b014);
+R3_CHECK_OFFSET(GLI_tdstZListe, p_stCurrentMatrixBlock, 0x2f01c);
+R3_CHECK_OFFSET(GLI_tdstZListe, ulNbMatricesInBlock, 0x2f02c);
 R3_CHECK_OFFSET(GLI_tdstZListe, stFirstLightSetBlock, 0x2f030);
 R3_CHECK_OFFSET(GLI_tdstZListe, p_stCurrentLightSet, 0x32038);
-R3_CHECK_OFFSET(GLI_tdstZListe, lUnknown32050, 0x32050);
+R3_CHECK_OFFSET(GLI_tdstZListe, p_stFirstSortedNode, 0x32050);
 R3_CHECK_OFFSET(GLI_tdstZListe, p_stCurrentLightSet, 0x32038);
 
 /* Paramètres de brouillard (opaque ; GLI_DRV_vComputeFogEffect passe les grosses globales elles-mêmes) */
@@ -495,15 +547,9 @@ typedef struct GLI_tdstElementSpriteView {
 } GLI_tdstElementSpriteView;
 R3_CHECK_OFFSET(GLI_tdstElementSpriteView, p_stObject, 0x0c);
 
-/* Matrice Direct3D (lignes) */
-typedef struct GLI_tdstD3DMatrix {
-    float m[4][4];
-} GLI_tdstD3DMatrix;
 
-/* Attributs d'un périphérique d'affichage, copiés par GLD_bGetDeviceAttributes (96 octets, opaques ici) */
-typedef struct GLI_tdstDeviceAttributesView {
-    ubiU8 a_ucRaw[0x60];
-} GLI_tdstDeviceAttributesView;
+/* Attributs d'un périphérique d'affichage, copiés par GLD_bGetDeviceAttributes : src/gld/gld.h */
+typedef GLD_tdstDeviceAttributes GLI_tdstDeviceAttributesView;
 
 /* Sommet du tampon de sommets 3D du pilote (position, couleur ARGB, coordonnées de texture) */
 typedef struct GLI_tdstVertex3D {
@@ -512,6 +558,18 @@ typedef struct GLI_tdstVertex3D {
     float fU, fV;                            /* +0x10 */
 } GLI_tdstVertex3D;
 _Static_assert(sizeof(GLI_tdstVertex3D) == 24, "GLI_tdstVertex3D");
+
+/* Surface de copie (blit) : texture Direct3D et copie en mémoire de son image (noms supposés) */
+typedef struct GLI_tdstSurfaceForBlit_ {
+    ubiU32 ulTextureWidth;                   /* +0x00 taille de la texture */
+    ubiU32 ulTextureHeight;                  /* +0x04 */
+    ubiU32 ulWidth;                          /* +0x08 taille de l'image en mémoire */
+    ubiU32 ulHeight;                         /* +0x0c */
+    ubiU32 ulBytesPerPixel;                  /* +0x10 4 ou 2 */
+    void *p_vBuffer;                         /* +0x14 image en mémoire */
+    IDirect3DTexture8 *p_stTexture;          /* +0x18 */
+} GLI_tdstSurfaceForBlit;
+R3_CHECK_OFFSET(GLI_tdstSurfaceForBlit, p_stTexture, 0x18);
 
 /* Image capturée de l'écran (noms supposés) */
 typedef struct GLI_tdstPicture_ {
@@ -541,7 +599,8 @@ typedef struct GLI_tdstInternalGlobalValues_ {
     ubiU32 ulRenderFlags;                    /* +0x14 0x8000 : rendu transparent (supposé) ; remis à 0 avant une
                                                 ombre dynamique */
     MTH3D_tdstVector stCurrentObjectCenter;  /* +0x18 centre de l'objet courant (supposé) */
-    ubiU8 aUnknown24[0x50918 - 0x24];
+    MTH_tdxReal xCurrentObjectRadius;        /* +0x24 rayon de l'objet courant (0 : pas de volume, supposé) */
+    ubiU8 aUnknown28[0x50918 - 0x28];
     GEO_tdstColor stLightsAmbientColor;      /* +0x50918 ambiante des lumières, pondère la diffuse (supposé) */
     ubiU8 aUnknown50928[0x5a568 - 0x50928];
     GEO_tdstColor stCurrentAmbient;          /* +0x5a568 couleurs du matériau courant, prêtes pour le pilote */
@@ -586,6 +645,14 @@ R3_CHECK_OFFSET(GLI_tdstInternalGlobalValues, bFogIsOn, 0x5a6bc);
 R3_CHECK_OFFSET(GLI_tdstInternalGlobalValues, xGlobalAlpha, 0x5a6d0);
 R3_CHECK_OFFSET(GLI_tdstInternalGlobalValues, xCurrentElementIndex, 0x5a6dc);
 
+/* GUID (identifiant d'adaptateur Direct3D) */
+typedef struct GLI_tdstGUID_ {
+    ubiU32 ulData1;                          /* +0x00 */
+    ubiU16 uwData2;                          /* +0x04 */
+    ubiU16 uwData3;                          /* +0x06 */
+    ubiU8 a8_ucData4[8];                     /* +0x08 */
+} GLI_tdstGUID;
+
 /* Réglages du pilote d'affichage (structure globale, noms supposés) */
 typedef struct GLI_tdstDisplayModeConfig_ {
     ubiU8 aUnknown0[0x10];
@@ -597,8 +664,13 @@ typedef struct GLI_tdstDisplayModeConfig_ {
     ubiU8 bTnLWanted;                        /* +0x24 */
     ubiU8 bCompressTexture;                  /* +0x25 */
     ubiU8 bTriLinearWanted;                  /* +0x26 */
+    ubiU8 aUnknown27[0x30 - 0x27];
+    GLI_tdstGUID stAdapterIdentifier;        /* +0x30 identifiant de l'adaptateur (GUID) */
+    ubiU8 aUnknown40[0x44 - 0x40];
 } GLI_tdstDisplayModeConfig;
 R3_CHECK_OFFSET(GLI_tdstDisplayModeConfig, lAdapter, 0x20);
+R3_CHECK_OFFSET(GLI_tdstDisplayModeConfig, stAdapterIdentifier, 0x30);
+_Static_assert(sizeof(GLI_tdstDisplayModeConfig) == 0x44, "GLI_tdstDisplayModeConfig : 68 octets");
 R3_CHECK_OFFSET(GLI_tdstDisplayModeConfig, bTriLinearWanted, 0x26);
 
 #define GLI_C_lMaxLightsInViewport 50
@@ -850,7 +922,7 @@ void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
 void FIL_fn_vCloseConcatFile(FIL_tdstConcatFile **p_p_stFile);
 
 /* ---- Fonctions GLI pas encore recompilées --------------------------------------------------------- */
-void GLI_fn_hRelease3DEnvironment(void);
+ubiU32 GLI_fn_hRelease3DEnvironment(void);
 void GLI_DX8_vDisplayWorldTriangle(GLD_tdstViewportAttributes *p_stVpt, float (*a3_xPoints)[3],
     float (*a2_xUV)[2], void *p_vMaterial);
 void GLI_DX8_vApplyChangesToVerticesOfObject(GEO_tdstGeometricObject *p_stObj, ubiU8 ucFlags);
@@ -858,7 +930,7 @@ void GLI_fn_vReleaseTextureForBlit(void);
 void GLI_vSetFogParams(tdstFogParams *p_stFogParams);
 void GLI_xRefreshAnimatedTexture(GLI_tdstMaterial *p_stMat);
 void GLI_DX8_vFreeVertexBufferForShadowVol(void *p_stVertexBuffer);
-void GLI_DX8_vFreeIndexBufferForShadowVol(void *p_stIndexBuffer);
+void GLI_DX8_vFreeIndexBufferForShadowVol(IDirect3DIndexBuffer8 *p_stIndexBuffer);
 void GLI_v_AddNodeInList(void *p_vNode, ubiU32 ulZ, GLI_tdstZListe *p_stList, ubiS32 lType);
 void GLI_fn_vClearStencilBuffer(void);
 void GLI_DRV_vUnLoadTexturesInChannel(ubiU8 ucChannel);

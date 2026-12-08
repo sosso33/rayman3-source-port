@@ -1,0 +1,2 @@
+# Globales du module GMT (même format que src/platform/r3_globals.tsv)
+GMT_g_ucModuleId	0x10b90	1	ubiU8 : identifiant du module GMT auprès d Erm (0xff tant que non attribué)

@@ -3,6 +3,7 @@
  * Globales : src/tmr/globals.tsv.
  */
 #include "tmr.h"
+#include "../platform/r3_port.h"
 
 extern ubiU8 TMR_g_ucModuleId;
 extern ubiS16 TMR_g_wInitialized;
@@ -248,4 +249,33 @@ ubiS16 TMR_fn_wCreateTimer(ubiS16 wType)
     TMR_g_wNbTimers++;
     TMR_g_a_stTimers[wTimer].wState = TMR_C_wTimerCreated;
     return wTimer;
+}
+
+/* ---- lot jeu ---- */
+extern ubiS16 TMR_g_wErmInitDone;
+
+ubiU8 Erm_fn_ucInitErrMsg(void);
+ubiU32 fn_ulTimerTickPerSecond(ubiS16 wType);
+ubiU32 fn_ulTimerEventTickPerSecond(ubiS16 wType);
+
+/* 0xa8f0 — initialise le module au premier appel (minuteries vides, fréquences des compteurs) ; compte les
+ * appels. Rend toujours 0. */
+ubiS16 TMR_fn_wInitLibrary(void)
+{
+    ubiU32 ulEventFrequency;
+
+    if (TMR_g_wInitialized != 0)
+        return 0;
+    memset(TMR_g_a_stTimers, 0, sizeof(TMR_tdstTimer) * TMR_C_wMaxTimers);
+    TMR_g_wNbTimers = 0;
+    TMR_g_a_ulFrequency[1] = fn_ulTimerTickPerSecond(1);
+    ulEventFrequency = fn_ulTimerEventTickPerSecond(1);
+    TMR_g_a_ulHighResFrequency[1] = ulEventFrequency;
+    if (TMR_g_wErmInitDone == 0) {
+        if (TMR_g_ucModuleId == 255)
+            TMR_g_ucModuleId = Erm_fn_ucInitErrMsg();
+        TMR_g_wErmInitDone = 1;
+    }
+    TMR_g_wInitialized++;
+    return 0;
 }

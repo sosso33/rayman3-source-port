@@ -61,7 +61,8 @@ typedef struct INO_tdstJoyHistoric {
 _Static_assert(sizeof(INO_tdstJoyHistoric) == 12, "INO_tdstJoyHistoric");
 
 typedef struct stDevice {
-    void *hUnknown00;                 /* +0x00 non utilisé ici */
+    ubiU16 uwType;                    /* +0x00 type du périphérique (INO_C_ucType…, supposé) */
+    ubiU16 uwPad02;
     INO_tdstJoyCaps *p_stCaps;        /* +0x04 */
     INO_tdstJoyState *p_stState;      /* +0x08 */
     ubiU32 ulTime;                    /* +0x0c date de la lecture courante (supposé) */
@@ -70,7 +71,9 @@ typedef struct stDevice {
     ubiS16 swHistoricCount;           /* +0x14 éléments valides */
     ubiS16 swPad16;
     INO_tdstJoyHistoric *d_stHistoric; /* +0x18 */
+    ubiS16 (*p_fnRead)(struct stDevice *p_stDevice); /* +0x1c lecture (INO_fn_wReadJoystick…, supposé) */
 } stDevice;
+R3_CHECK_OFFSET(stDevice, p_fnRead, 0x1c);
 R3_CHECK_OFFSET(stDevice, swHistoricCount, 0x14);
 R3_CHECK_OFFSET(stDevice, d_stHistoric, 0x18);
 
@@ -129,6 +132,24 @@ R3_CHECK_OFFSET(INO_tdstDeviceDesc, hDevice, 0xa30);
 _Static_assert(sizeof(INO_tdstDeviceDesc) == 2612, "INO_tdstDeviceDesc");
 #endif
 
+/* État de la souris (même champ p_stState, vue partielle) */
+typedef struct INO_tdstMouseState {
+    ubiU8 ucFlags;                    /* +0x00 INO_C_ucState…, INO_C_ucStateLinkedToGLD */
+    ubiU8 aPad01[3];
+    ubiU32 ulButtons;                 /* +0x04 */
+    ubiU8 aUnknown08[0x28 - 0x08];
+    ubiS16 swGLDDevice;               /* +0x28 périphérique d'affichage associé */
+    ubiU16 uwPad2a;
+    MTH_tdxReal xUnknown2c;           /* +0x2c mis à 1 à l'association (supposé : échelle) */
+    MTH_tdxReal xX;                   /* +0x30 position du pointeur dans la fenêtre, de 0 à 1 */
+    MTH_tdxReal xY;                   /* +0x34 */
+    ubiU8 aUnknown38[0x3c - 0x38];
+    MTH_tdxReal xUnknown3c;           /* +0x3c mis à 1 à l'association (supposé) */
+} INO_tdstMouseState;
+R3_CHECK_OFFSET(INO_tdstMouseState, xY, 0x34);
+#define INO_C_ucStateLinkedToGLD 0x08 /* souris associée à un périphérique d'affichage (supposé) */
+#define INO_M_p_stMouseState(p_stDevice) ((INO_tdstMouseState *)(void *)(p_stDevice)->p_stState)
+
 #define INO_M_p_stKeyboardState(p_stDevice) ((INO_tdstKeyboardState *)(void *)(p_stDevice)->p_stState)
 
 #define INO_C_uwTypeAnyJoystick 20    /* manettes : types 20 à 23 */
@@ -174,8 +195,17 @@ char INO_fn_cStopFFBEffectWithFade(ubiU32 ulTime, stDevice *p_stDevice, ubiS8 sc
                                    MTH_tdxReal xFadeOut);
 void INO_fn_vStopAllFFBEffectForAllDevice(ubiU32 ulTime);
 void INO_fn_vStopAllFFBEffectForDevice(ubiU32 ulTime, stDevice *p_stDevice);
+ubiS16 INO_fn_wGetNbDevices(ubiU16 uwType);
+ubiS16 INO_fn_wReadAllDevices(ubiU16 uwType, ubiS16 swMode);
+ubiS16 INO_fn_wLinkMouseWithGLD(stDevice *p_stDevice, ubiS16 swGLDDevice);
 
 /* ---- Fonctions d'autres modules (ou de INO) pas encore recompilées */
+struct GLD_tdstDeviceAttributes_;
+ubiS16 INO_fn_wIsConnected(stDevice *p_stDevice);
+ubiU16 Erm_fn_uwCheckError(ubiU8 ucModuleId, ubiU32 ulChannel);
+void Erm_fn_ClearLastError(ubiU32 ulChannel);
+ACP_tdxBool GLD_bIsDeviceHandleValid(ubiS16 swDevice);
+ACP_tdxBool GLD_bGetDeviceAttributes(ubiS16 swDevice, struct GLD_tdstDeviceAttributes_ *p_stAttributes);
 void Erm_fn_v_UpdateLastError(ubiU16 uwModuleError, ubiU8 ucModuleId, ubiU32 ulUnknown, ubiU16 uwError,
                               ubiS32 lUnknown, ubiU8 ucUnknown1, ubiU8 ucUnknown2, char *szMessage);
 stDevice *INO_fn_hCreateDevice(ubiU16 uwType, ubiS16 swHistoricSize);

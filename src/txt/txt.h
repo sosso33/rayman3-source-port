@@ -17,8 +17,8 @@ typedef struct _JFFTXT {
     char *p_szText;                           /* +0x00 */
     MTH_tdxReal xX;                           /* +0x04 */
     MTH_tdxReal xY;                           /* +0x08 */
-    MTH_tdxReal xSize;                        /* +0x0c (supposé) */
-    ubiU8 aUnknown10[4];
+    MTH_tdxReal xSize;                        /* +0x0c (supposé ; z de la position donnée à JFFTXT_vAddText) */
+    MTH_tdxReal xSize3D;                      /* +0x10 taille d'un texte 3D (MJ_JFFTXT_vAddText3D, supposé) */
     ubiU32 ulColor;                           /* +0x14 0x00RRGGBB */
     ubiU8 ucTransparence;                     /* +0x18 */
     ubiU8 ucUnknown19;                        /* +0x19 */
@@ -29,7 +29,8 @@ typedef struct _JFFTXT {
     ubiU8 ucViewport;                         /* +0x21 fenêtre de rendu (255 : fenêtre par défaut) */
     ubiU8 bDrawDuringPauseGame;               /* +0x22 (supposé) */
     ubiU8 bDrawDuringPauseInventory;          /* +0x23 (supposé) */
-    ubiU8 aUnknown24[4];
+    ubiU8 ucUnknown24;                        /* +0x24 mis à 1 par JFFTXT_vAddText */
+    ubiU8 aUnknown25[3];
 } _JFFTXT;
 R3_CHECK_OFFSET(_JFFTXT, ulColor, 0x14);
 R3_CHECK_OFFSET(_JFFTXT, ucMode, 0x1a);
@@ -62,6 +63,13 @@ void TXT_vSetColor(ubiS32 lString, ubiU32 ulRed, ubiU32 ulGreen, ubiU32 ulBlue);
 ubiS32 TXT_PauseInvIWantToDrawThisStringNumber(ubiS32 lString);
 ubiS32 TXT_PauseGameIWantToDrawThisStringNumber(ubiS32 lString);
 void TXT_fn_vLoadInit(void);
+void JFFTXT_vModifyCaracter(ubiS32 lString, ubiS32 lIndex, ubiS32 lChar);
+void JFFTXT_vExtendText(ubiS32 lString, ubiS32 lCommand, MTH_tdxReal xValue);
+void JFFTXT_vAddText(ubiS32 lString, MTH3D_tdstVector *p_stPosition, ubiU8 *p_szText, ubiU8 ucTransparence);
+void MJ_JFFTXT_vAddText3D(ubiS32 lViewport, ubiS32 lString, MTH3D_tdstVector *p_stPosition, MTH_tdxReal xSize3D,
+                          ubiU8 *p_szText, ubiU8 ucTransparence, MTH3D_tdstVector *p_stUnused);
+void MJ_JFFTXT_vAddText(ubiS32 lViewport, ubiS32 lString, MTH3D_tdstVector *p_stPosition, ubiU8 *p_szText,
+                        ubiU8 ucTransparence);
 
 /* Fonctions du module pas encore recompilées */
 void TXT_vAfficheSimpleWithColor(GLD_tdstViewportAttributes *p_stVpt, char *p_szText, MTH_tdxReal xX,

@@ -68,3 +68,58 @@ ACP_tdxBool GMT_fn_xTestCollideMaterialTypeOfIdentifier(GMT_tdstCollideMaterial 
 
     return (xBit & hCollideMat->xIdentifier) != 0;
 }
+
+/* ---- vague 4 ---- */
+
+extern ubiU8 GMT_g_ucModuleId;
+
+#define GMT_C_ucModuleIdUnset 0xff
+#define GMT_C_ucMemoryChannel 0     /* canal de mémoire de HMU (supposé) */
+#define GMT_C_hInvalidSoundMaterial ((void *)0xFFFFFFFFu)
+
+/* 0x12e910 : tous les bits du masque sont-ils dans l'identifiant de collision du matériau ? Masque vide :
+ * vrai ; pas de matériau de collision (nul ou invalide) : faux */
+ACP_tdxBool GMT_fn_xMultipleTestCollideIdentifierFromGameMaterial(GMT_tdstGameMaterial *hGameMat, GMT_tdxMask xMask)
+{
+    GMT_tdstCollideMaterial *hCollideMat;
+
+    if (xMask == 0)
+        return 1;
+    hCollideMat = hGameMat->hCollideMaterial;
+    if (hCollideMat == NULL || hCollideMat == GMT_C_InvalidCollideMaterial)
+        return 0;
+    return GMT_fn_xMultipleTestCollideIdentifier(hCollideMat, xMask);
+}
+
+/* 0x12e9d0 : le bit uwBit est-il dans l'identifiant de collision du matériau ? (faux sans matériau valide) */
+ACP_tdxBool GMT_fn_xTestCollideIdentifierTypeOfGameMaterial(GMT_tdstGameMaterial *hGameMat, ubiU16 uwBit)
+{
+    if (hGameMat->hCollideMaterial == GMT_C_InvalidCollideMaterial)
+        return 0;
+    return GMT_fn_xTestCollideMaterialTypeOfIdentifier(hGameMat->hCollideMaterial, uwBit);
+}
+
+/* 0x12ec00 : identifiant du module auprès d'Erm, attribué une fois */
+void GMT_fn_vInitGameMaterialErrorAndMemory(void)
+{
+    if (GMT_g_ucModuleId == GMT_C_ucModuleIdUnset)
+        GMT_g_ucModuleId = Erm_fn_ucInitErrMsg();
+}
+
+/* 0x12ed00 : libère un matériau de jeu */
+void GMT_fn_vDestroyFor3DOS(GMT_tdstGameMaterial *hGameMat)
+{
+    HMU_fn_vFree((void **)&hGameMat, GMT_C_ucMemoryChannel);
+}
+
+/* 0x12ede0 : alloue un matériau de jeu, sans son ni collision (poignées invalides) ; NULL si échec */
+GMT_tdstGameMaterial *GMT_fn_hCreateFor3DOS(void)
+{
+    GMT_tdstGameMaterial *hGameMat = HMU_fn_p_vMalloc(sizeof(GMT_tdstGameMaterial), GMT_C_ucMemoryChannel);
+
+    if (hGameMat == NULL)
+        return NULL;
+    hGameMat->hSoundMaterial = GMT_C_hInvalidSoundMaterial;
+    hGameMat->hCollideMaterial = GMT_C_InvalidCollideMaterial;
+    return hGameMat;
+}

@@ -5,3 +5,5 @@ VIG_g_hDevice	0x206d1a	2	ubiS16 : périphérique d'affichage de la vignette
 VIG_g_stVignetteStructure	0x206d20	2200	VIG_tdstVignetteStructure : la vignette et sa barre de progression
 VIG_g_ucModuleId	0x11c5a	1	ubiU8 : identifiant du module auprès du gestionnaire d'erreurs (255 : pas encore attribué)
 VIG_g_stBarCallback	0x11ce0	16	VIG_tdstCallback : rappel après le dessin de la barre (supposé)
+VIG_g_szFormatCDPath	code:0x29bdcd	6	char[] : "%s\\%s" (chemin sur le CD)
+VIG_g_szInsertCD	code:0x29bdd3	21	char[] : "Please insert the CD"

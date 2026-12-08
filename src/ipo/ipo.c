@@ -3,6 +3,7 @@
  * Globales : src/ipo/globals.tsv. Commentaire avant chaque fonction : décalages des copies d'origine.
  */
 #include "ipo.h"
+#include "../platform/r3_port.h"
 
 #define IPO_C_ulTypeIPO 0x20                  /* type de super-objet : objet physique instancié */
 #define IPO_C_xMinSpeed 1e-9f                 /* vitesse minimale d'une transition (jamais nulle) */
@@ -408,4 +409,20 @@ void IPO_fn_vLevelReInitRLI(void)
     IPO_g_ucAddTable = 0;
     IPO_g_xAddTarget = 0.0f;
     IPO_fn_vReInitIPO(IPO_g_hRootSuperObject);
+}
+
+/* ---- vague 4 ---- */
+
+#define IPO_C_ucNoRLITable 255
+
+/* 0x1398a0 : indice de la table RLI de ce nom (sans distinction de casse), 255 si aucune */
+ubiU8 IPO_fn_ucGetRLITableIndex(char *szName)
+{
+    ubiS32 i;
+
+    for (i = 0; i < IPO_g_ucNbRLITables; i++) {
+        if (IPO_g_a_szRLITableNames[i] != NULL && stricmp(IPO_g_a_szRLITableNames[i], szName) == 0)
+            return (ubiU8)i;
+    }
+    return IPO_C_ucNoRLITable;
 }

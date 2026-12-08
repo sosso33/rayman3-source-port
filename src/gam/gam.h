@@ -30,4 +30,19 @@ ubiU8 HMU_fn_ucGetTransition1NormalMemoryBlock(void);
 ubiU8 HMU_fn_ucGetTransition2NormalMemoryBlock(void);
 void GLI_vSignalCurrentMemoryChannel(ubiU8 ucChannel);
 
+/* ---- gam_load.c (lot jeu) : chargement, fichier Ubi.ini, paramètres de la ligne de commande ---- */
+void GAM_fn_vEnterTransitionCriticalSection(void);
+void GAM_fn_vLeaveTransitionCriticalSection(void);
+void GAM_fn_vSetLoadingLevel(char *szName);
+void GAM_fn_vInitLoadingLevels(void);
+char *GAM_GetCDLabel(void);
+void GAM_fn_vWriteStringInUbiIniFile(char *szSection, char *szKey, char *szValue);
+void GAM_fn_vReadStringInUbiIniFile(char *szSection, char *szKey, ubiS32 lSize, char *szResult);
+void GAM_fn_vTreatExeParameters(void);
+void *fn_hGetMainThreadHandle(void);
+char *fn_szGetExeCommandLine(void);
+ubiS32 GLI_fnl_InitDll(void);
+void fn_vSetGameDataPath(char *szPath);
+ubiS32 Erm_fn_iMessageBox(char *szText, char *szTitle, ubiU32 ulStyle);
+
 #endif

@@ -445,7 +445,8 @@ R3_CHECK_OFFSET(tdstMSLight, xBlendPercent, 0x3c);
 typedef struct tdstMSSound {
     ubiS32 lSaturationDistance;               /* +0x00 (RollOffParam) */
     ubiS32 lBackGroundDistance;               /* +0x04 */
-    ubiS32 lUnknown08;                        /* +0x08 */
+    ubiU8 ucRollOffFlag;                      /* +0x08 (octet de _RollOffParam ; sauvegardé comme un char) */
+    ubiU8 aUnknown09[3];
     HIE_tdstSuperObject *hMechaCharacter;     /* +0x0c */
 } tdstMSSound;
 

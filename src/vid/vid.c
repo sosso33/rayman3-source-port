@@ -1,0 +1,95 @@
+/*
+ * vid.c — modules VID et VIDSPE : vidéo demandée et jouée en fin de niveau, volume, qualité (Ubi.ini), perte du
+ * focus. Globales : src/vid/globals.tsv.
+ */
+#include "vid.h"
+
+extern VIDSPE_tdstPlayer VIDSPE_g_stPlayer;
+extern VIDSPE_tdstQuality VIDSPE_g_stQuality;
+extern VID_tdstVideoList VID_g_stVideoList;
+extern ubiU32 VID_g_bPlayingVideoAfterLevel;
+/* Chaînes de la section de code */
+extern char VIDSPE_g_szUbiIniFile[];         /* "/UbiSoft/Ubi.ini" */
+extern char VIDSPE_g_szIniSection[];         /* "Rayman3" */
+extern char VIDSPE_g_szIniWantedQuality[];   /* "Video_WantedQuality" */
+extern char VIDSPE_g_szIniRealQuality[];     /* "Video_RealQuality" */
+extern char VIDSPE_g_szIniBitsPerPixel[];    /* "Video_BPP" */
+extern char VIDSPE_g_szIniAutoAdjust[];      /* "Video_AutoAdjustQuality" */
+
+#define VIDSPE_C_ulVolumeScale 206
+#define VIDSPE_C_ulIniPathSize 1024
+
+/* 0x16f770 — libère la texture de recopie quand la fenêtre perd le focus */
+void VIDSPE_fn_vVideoLoseFocus(void)
+{
+    if (VIDSPE_g_stPlayer.hMovie != NULL && VIDSPE_g_stPlayer.p_vBlitTexture != NULL) {
+        GLI_fn_vFreeTextureForBlit(&VIDSPE_g_stPlayer.p_vBlitTexture);
+        VIDSPE_g_stPlayer.p_vBlitTexture = NULL;
+    }
+}
+
+/* 0x170420 */
+void VIDSPE_fn_vSetVideoSoundVolume(ubiU32 ulVolume)
+{
+    VIDSPE_g_stPlayer.ulSoundVolume = ulVolume * VIDSPE_C_ulVolumeScale;
+}
+
+/* 0x1704b0 — qualité des vidéos d'après Ubi.ini (section « Rayman3 ») */
+void VIDSPE_fn_vDefaultVideoQuality(void)
+{
+    char szIniFile[VIDSPE_C_ulIniPathSize];
+
+    GetWindowsDirectoryA(szIniFile, VIDSPE_C_ulIniPathSize);
+    strcat(szIniFile, VIDSPE_g_szUbiIniFile);
+    VIDSPE_g_stQuality.ucWantedQuality =
+        (ubiU8)GetPrivateProfileIntA(VIDSPE_g_szIniSection, VIDSPE_g_szIniWantedQuality, 0, szIniFile);
+    VIDSPE_g_stQuality.ucRealQuality =
+        (ubiU8)GetPrivateProfileIntA(VIDSPE_g_szIniSection, VIDSPE_g_szIniRealQuality, 0, szIniFile);
+    VIDSPE_g_stQuality.ucBitsPerPixel =
+        (ubiU8)GetPrivateProfileIntA(VIDSPE_g_szIniSection, VIDSPE_g_szIniBitsPerPixel, 32, szIniFile);
+    VIDSPE_g_stQuality.bAutoAdjustQuality =
+        (ubiU8)GetPrivateProfileIntA(VIDSPE_g_szIniSection, VIDSPE_g_szIniAutoAdjust, 1, szIniFile);
+}
+
+/* 0x171ac0 — joue la vidéo tout de suite (ucParam1 et ucParam2 ignorés) */
+void VID_fn_vPlayVideoDirect(char *szName, ubiU8 ucParam1, ubiU8 ucParam2, ubiU8 ucParam3, ubiS32 lParam4,
+                             ubiS32 iParam5)
+{
+    VIDSPE_fn_vPlayVideoNow(szName, ucParam3, lParam4, iParam5);
+}
+
+/* 0x171b60 — joue la vidéo demandée pour la fin du niveau, s'il y en a une */
+void VID_fn_vPlayVideoIfAskedAfterLevel(void)
+{
+    if (VID_g_stVideoList.bPlayAfterLevel == 0)
+        return;
+    VID_g_bPlayingVideoAfterLevel = 1;
+    VIDSPE_fn_vPlayVideoNow(NULL, 1, -1, 1);
+    VID_g_bPlayingVideoAfterLevel = 0;
+    VID_g_stVideoList.bPlayAfterLevel = 0;
+}
+
+/* 0x171c10 */
+void VID_fn_vPlayVideoAfterLevel(void)
+{
+    VID_g_stVideoList.bPlayAfterLevel = 1;
+}
+
+/* 0x171c60 — retient la vidéo de nom szName (la dernière de ce nom dans la liste) */
+void VID_fn_vNextVideoToPlay(char *szName, ubiU8 ucParam1, ubiU8 ucParam2)
+{
+    ubiU32 i;
+
+    VID_g_stVideoList.ucNextVideoParam1 = ucParam1;
+    VID_g_stVideoList.ucNextVideoParam2 = ucParam2;
+    VID_g_stVideoList.bPlayAfterLevel = 0;
+    for (i = 0; i < VID_g_stVideoList.ulNbVideos; i++)
+        if (stricmp(VID_g_stVideoList.d_stVideos[i].szName, szName) == 0)
+            VID_g_stVideoList.ucNextVideo = (ubiU8)i;
+}
+
+/* 0x171d30 */
+void VID_fn_vSetVideoSoundVolume(ubiU32 ulVolume)
+{
+    VIDSPE_fn_vSetVideoSoundVolume(ulVolume);
+}

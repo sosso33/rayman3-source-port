@@ -297,3 +297,44 @@ void fn_vLooseControlOfLipChannel(tdstEngineObject *p_stObject, ubiU16 uwChannel
     a_stChannels[uwChannel].bLipControlled = 0;
     SND_fn_vResetLastMarker();
 }
+
+/* ---- lot jeu : banque d'animations courante ---- */
+extern ubiU32 A3D_g_ulCurrentStorageBank;
+extern void *A3D_g_p_vTable380;
+extern void *A3D_g_p_vTable384;
+extern void *A3D_g_p_vTable388;
+extern void *A3D_g_p_vTable38c;
+extern void *A3D_g_p_vTable390;
+extern void *A3D_g_p_vTable394;
+extern void *A3D_g_p_vTable398;
+extern void *A3D_g_p_vTable3a0;
+extern ubiU32 PLD_g_a_ulAnimBankSlotData[];   /* [13][100] : tables de chaque banque, rangées par table */
+
+#define A3D_M_p_vBankTable(lTable, ucBank) ((void *)PLD_g_a_ulAnimBankSlotData[(lTable) * 100 + (ucBank)])
+
+/* 0x18e200 — rend courantes les 13 tables d'animation de la banque ucBank */
+void fn_vChangeStorageBank(ubiU8 ucBank)
+{
+    void *p_v0 = A3D_M_p_vBankTable(0, ucBank), *p_v1 = A3D_M_p_vBankTable(1, ucBank);
+    void *p_v2 = A3D_M_p_vBankTable(2, ucBank), *p_v3 = A3D_M_p_vBankTable(3, ucBank);
+    void *p_v4 = A3D_M_p_vBankTable(4, ucBank), *p_v5 = A3D_M_p_vBankTable(5, ucBank);
+    void *p_v6 = A3D_M_p_vBankTable(6, ucBank), *p_v7 = A3D_M_p_vBankTable(7, ucBank);
+    void *p_v8 = A3D_M_p_vBankTable(8, ucBank), *p_v9 = A3D_M_p_vBankTable(9, ucBank);
+    void *p_v10 = A3D_M_p_vBankTable(10, ucBank), *p_v11 = A3D_M_p_vBankTable(11, ucBank);
+    void *p_v12 = A3D_M_p_vBankTable(12, ucBank);
+
+    A3D_g_ulCurrentStorageBank = ucBank;
+    A3D_g_p_stGeneral = p_v12;
+    A3D_g_p_stVectors = p_v11;
+    A3D_g_p_stQuaternions = p_v10;
+    A3D_g_p_stHierarchies = p_v9;
+    A3D_g_p_vTable3a0 = p_v8;
+    A3D_g_p_stFrames = p_v7;
+    A3D_g_p_vTable398 = p_v6;
+    A3D_g_p_vTable394 = p_v5;
+    A3D_g_p_vTable390 = p_v4;
+    A3D_g_p_vTable38c = p_v3;
+    A3D_g_p_vTable388 = p_v2;
+    A3D_g_p_vTable384 = p_v1;
+    A3D_g_p_vTable380 = p_v0;
+}

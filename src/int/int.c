@@ -6,6 +6,7 @@
  * des conditions parfois écrites !(a > b) plutôt que a <= b.
  */
 #include "int.h"
+#include "../platform/r3_port.h"
 #include "../col/col.h"
 #include "../geo/geo.h"
 #include "../gmt/gmt.h"
@@ -1460,4 +1461,111 @@ ubiU8 INT_fn_bDetectIntersectGeomObjWithGeomObj(COL_tdstCollideObject *p_stObj1,
         }
     }
     return 0;
+}
+
+/* ---- vague 4 ---- */
+
+#define INT_C_xFour 4.0f
+
+/* Entrée d'une liste d'intersections triée par distance (le type GLI_tdstDataOfElement des noms décorés
+ * désigne en fait ce tableau ; disposition d'après INT_fn_vViewAndAddFaceElementInList) */
+typedef struct INT_tdstIntersection {
+    MTH3D_tdstVector stPoint;     /* +0x00 point d'intersection */
+    MTH_tdxReal xDistance;        /* +0x0c distance au point de départ (clé du tri) */
+    ubiS16 xElement;              /* +0x10 élément (supposé) */
+    ubiS16 xFace;                 /* +0x12 face (supposé) */
+    ubiU8 aUnknown14[4];
+} INT_tdstIntersection;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
+_Static_assert(sizeof(INT_tdstIntersection) == 24, "INT_tdstIntersection");
+#endif
+
+/* 0x99f10 : distance du point *p_stPoint à la droite (origine *p_stOrigin, direction *p_stDir) ; *p_xT reçoit
+ * le paramètre de la projection et *p_stProj la projection. Direction nulle : projection = origine. */
+MTH_tdxReal INT_fn_xDistancePointToLine(MTH3D_tdstVector *p_stPoint, MTH3D_tdstVector *p_stOrigin,
+                                        MTH3D_tdstVector *p_stDir, MTH_tdxReal *p_xT, MTH3D_tdstVector *p_stProj)
+{
+    MTH_tdxReal xT, xDX, xDY, xDZ, xOX, xOY, xOZ;
+
+    if (p_stDir->xX == 0.0f && p_stDir->xY == 0.0f && p_stDir->xZ == 0.0f) {
+        *p_xT = 0.0f;
+        R3_CopyWord(&p_stProj->xX, &p_stOrigin->xX);
+        R3_CopyWord(&p_stProj->xY, &p_stOrigin->xY);
+        R3_CopyWord(&p_stProj->xZ, &p_stOrigin->xZ);
+    } else {
+        xT = R3_FMA(p_stDir->xZ, p_stPoint->xZ - p_stOrigin->xZ,
+                    R3_FMA(p_stDir->xX, p_stPoint->xX - p_stOrigin->xX,
+                           p_stDir->xY * (p_stPoint->xY - p_stOrigin->xY)))
+             / (p_stDir->xZ * p_stDir->xZ + (p_stDir->xX * p_stDir->xX + p_stDir->xY * p_stDir->xY));
+        *p_xT = xT;
+        /* relu après chaque écriture, comme l'original */
+        xDX = p_stDir->xX, xOX = p_stOrigin->xX, xDY = p_stDir->xY, xDZ = p_stDir->xZ;
+        xOY = p_stOrigin->xY, xOZ = p_stOrigin->xZ;
+        p_stProj->xX = R3_FMA(xT, xDX, xOX);
+        p_stProj->xY = R3_FMA(*p_xT, xDY, xOY);
+        p_stProj->xZ = R3_FMA(*p_xT, xDZ, xOZ);
+    }
+    xDY = p_stProj->xY - p_stPoint->xY;
+    xDX = p_stProj->xX - p_stPoint->xX;
+    xDZ = p_stProj->xZ - p_stPoint->xZ;
+    return (MTH_tdxReal)sqrt((double)(xDZ * xDZ + (xDX * xDX + xDY * xDY)));
+}
+
+/* 0x9cd30 : racines réelles de a x² + b x + c ; renvoie leur nombre (0, 1 ou 2). a nul : -c / b (si b non
+ * nul). Discriminant nul : racine double -b / 2a ; NaN : 0. */
+ubiS16 INT_fn_xTrinomeResolution(MTH_tdxReal xA, MTH_tdxReal xB, MTH_tdxReal xC, MTH_tdxReal *p_xRoot1,
+                                 MTH_tdxReal *p_xRoot2)
+{
+    MTH_tdxReal xDelta, xRoot, xInv;
+
+    if (xA == 0.0f) {
+        if (xB == 0.0f)
+            return 0;
+        *p_xRoot1 = -(xC / xB);
+        return 1;
+    }
+    xDelta = -R3_FMS(INT_C_xFour, xA * xC, xB * xB);
+    if (xDelta > 0.0f) {
+        xRoot = (MTH_tdxReal)sqrt((double)xDelta);
+        xInv = 1.0f / (xA + xA);
+        *p_xRoot1 = xInv * (-xB + xRoot);
+        *p_xRoot2 = xInv * (-xB - xRoot);
+        return 2;
+    }
+    if (xDelta < 0.0f || !(xDelta == 0.0f))
+        return 0;
+    *p_xRoot1 = -(xB / (xA + xA));
+    return 1;
+}
+
+/* 0x9f020 : insère le point *p_stPoint dans la liste d'intersections triée par distance croissante à
+ * *p_stStart (au plus xMaxNb entrées ; les plus lointaines sont perdues). Rien si bAlreadyFound. */
+void INT_fn_vViewAndAddFaceElementInList(ubiS16 xMaxNb, ubiS16 *p_xNb, GLI_tdstDataOfElement *p_stData,
+                                         MTH3D_tdstVector *p_stStart, ubiU8 bAlreadyFound,
+                                         MTH3D_tdstVector *p_stPoint, ubiS16 xElement, ubiS16 xFace)
+{
+    INT_tdstIntersection *a_stList = (INT_tdstIntersection *)p_stData;
+    MTH_tdxReal xDX, xDY, xDZ, xDist;
+    ubiS16 i;
+
+    if (bAlreadyFound)
+        return;
+    xDY = p_stPoint->xY - p_stStart->xY;
+    xDX = p_stPoint->xX - p_stStart->xX;
+    xDZ = p_stPoint->xZ - p_stStart->xZ;
+    xDist = (MTH_tdxReal)sqrt((double)(xDZ * xDZ + (xDX * xDX + xDY * xDY)));
+    for (i = *p_xNb; i > 0 && xDist < a_stList[i - 1].xDistance; i--) {
+        if (i < xMaxNb)
+            R3_MemMove(&a_stList[i], &a_stList[i - 1], sizeof(INT_tdstIntersection));
+    }
+    if (i < xMaxNb) {
+        R3_CopyWord(&a_stList[i].stPoint.xX, &p_stPoint->xX);
+        R3_CopyWord(&a_stList[i].stPoint.xY, &p_stPoint->xY);
+        R3_CopyWord(&a_stList[i].stPoint.xZ, &p_stPoint->xZ);
+        a_stList[i].xDistance = xDist;
+        a_stList[i].xElement = xElement;
+        a_stList[i].xFace = xFace;
+        if (*p_xNb < xMaxNb)
+            (*p_xNb)++;
+    }
 }

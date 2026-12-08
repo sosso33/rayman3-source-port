@@ -4,6 +4,7 @@
  * Globales : src/pla/globals.tsv.
  */
 #include "pla.h"
+#include "../platform/r3_port.h"
 #include "../mor/mor.h"
 
 /* Données 3D de l'acteur porté par le super-objet */
@@ -482,4 +483,98 @@ MTH3D_tdstVector *PLA_fn_stGetLinearSpeedVector(HIE_tdstSuperObject *hSO, MTH_td
         p_stSum->xZ = p_stSum->xZ * xFrameRate;
     }
     return p_stSum;
+}
+
+/* ---- vague 4 ---- */
+
+/* 0x194b20 : toute la table des super-objets du tas est libre */
+void PLA_fn_vFirstInit(void)
+{
+    memset(PLA_g_a_uwSupObjUsed, 0, sizeof(PLA_g_a_uwSupObjUsed));
+}
+
+#define PLA_C_xInfiniteDistance 3.4028220466166163e+38f /* 0x7f7ffff8 */
+
+/* Plus petite distance de l'acteur aux caméras actives (une par joueur) */
+static MTH_tdxReal PLA_fn_xDistToNearestCamera(HIE_tdstSuperObject *hSO)
+{
+    MTH_tdxReal xMin = PLA_C_xInfiniteDistance, xDist, xDX, xDY, xDZ;
+    MTH4D_tdstVector *p_stObj, *p_stCam;
+    HIE_tdstSuperObject *hCamera;
+    ubiU8 i;
+
+    for (i = 0; i < GAM_g_stEngineStructure.ucNumberOfPlayers; i++) {
+        hCamera = CAM_fn_hGetActiveCamera(i);
+        p_stObj = &((MAT_tdstTransformation *)hSO->hGlobalMatrix)->stTransformMatrix.stCol_3;
+        p_stCam = &((MAT_tdstTransformation *)hCamera->hGlobalMatrix)->stTransformMatrix.stCol_3;
+        xDY = p_stObj->xY - p_stCam->xY;
+        xDX = p_stObj->xX - p_stCam->xX;
+        xDZ = p_stObj->xZ - p_stCam->xZ;
+        xDist = (MTH_tdxReal)sqrt((double)(xDZ * xDZ + (xDX * xDX + xDY * xDY)));
+        xMin = (xDist - xMin >= 0.0f) ? xMin : xDist;
+    }
+    return xMin;
+}
+
+/* 0x194840 : l'acteur est-il assez près d'une caméra pour que ses animations soient interpolées ? */
+ACP_tdxBool PLA_bCheckDistForInterpol(HIE_tdstSuperObject *hSO)
+{
+    tdst3dData *h3dData = M_hEngineObject(hSO)->h_3dData;
+
+    return PLA_fn_xDistToNearestCamera(hSO) < h3dData->xDistNoInterpol;
+}
+
+/* 0x1949b0 : l'acteur est-il assez près d'une caméra pour que son morphing soit calculé ? */
+ACP_tdxBool PLA_bCheckDistForMorph(HIE_tdstSuperObject *hSO)
+{
+    tdst3dData *h3dData = M_hEngineObject(hSO)->h_3dData;
+
+    return PLA_fn_xDistToNearestCamera(hSO) < h3dData->xDistNoMorphing;
+}
+
+extern MTH3D_tdstMatrix PLA_g_stAngularSpeedMatrix;
+
+/* Élément (ligne i) de M × colonne v : M.c1[i]·v.y, + M.c0[i]·v.x, + M.c2[i]·v.z */
+#define PLA_M_Row3(p_stM, i, p_stV) \
+    R3_FMA((&(p_stM)->stCol_2.xX)[i], (p_stV)->xZ, \
+           R3_FMA((&(p_stM)->stCol_0.xX)[i], (p_stV)->xX, (&(p_stM)->stCol_1.xX)[i] * (p_stV)->xY))
+
+/* 0x18fb10 : rotation cumulée de l'animation courante de l'acteur depuis l'image xFrame (exclue) jusqu'à
+ * l'image courante : produit des matrices de vitesse angulaire des images. NULL si l'état n'a pas
+ * d'animation, si l'image vaut 0xFFFF, ou si aucune image n'a de vitesse angulaire. */
+MTH3D_tdstMatrix *PLA_fn_stGetAngularSpeedMatrix(HIE_tdstSuperObject *hSO, MTH_tdxReal xFrame)
+{
+    tdst3dData *h3dData = M_hEngineObject(hSO)->h_3dData;
+    MTH3D_tdstMatrix *p_stResult = &PLA_g_stAngularSpeedMatrix;
+    MTH3D_tdstMatrix stSpeed, stProduct;
+    ubiU16 uwFrame = (ubiU16)R3_FloatToS32(xFrame);
+    tdstAnim3d *p_stAnim = h3dData->h_CurrentState->p_stAnim;
+    ACP_tdxBool bFound = 0;
+    ubiS32 i;
+
+    if (p_stAnim == NULL)
+        return NULL;
+    if (uwFrame == 0xFFFF)
+        return NULL;
+    p_stResult->stCol_0.xY = 0.0f;
+    p_stResult->stCol_0.xX = 1.0f;
+    p_stResult->stCol_0.xZ = 0.0f;
+    p_stResult->stCol_1 = (MTH3D_tdstVector){ 0.0f, 1.0f, 0.0f };
+    p_stResult->stCol_2 = (MTH3D_tdstVector){ 0.0f, 0.0f, 1.0f };
+    for (i = uwFrame + 1; i <= (ubiU16)R3_FloatToS32(h3dData->xCurrentFrame); i++) {
+        if (fn_p_stGetAngularSpeedMatrix(p_stAnim, (ubiU16)i, &stSpeed) == NULL)
+            continue;
+        stProduct.stCol_0.xX = PLA_M_Row3(p_stResult, 0, &stSpeed.stCol_0);
+        stProduct.stCol_0.xY = PLA_M_Row3(p_stResult, 1, &stSpeed.stCol_0);
+        stProduct.stCol_0.xZ = PLA_M_Row3(p_stResult, 2, &stSpeed.stCol_0);
+        stProduct.stCol_1.xX = PLA_M_Row3(p_stResult, 0, &stSpeed.stCol_1);
+        stProduct.stCol_1.xY = PLA_M_Row3(p_stResult, 1, &stSpeed.stCol_1);
+        stProduct.stCol_1.xZ = PLA_M_Row3(p_stResult, 2, &stSpeed.stCol_1);
+        stProduct.stCol_2.xX = PLA_M_Row3(p_stResult, 0, &stSpeed.stCol_2);
+        stProduct.stCol_2.xY = PLA_M_Row3(p_stResult, 1, &stSpeed.stCol_2);
+        stProduct.stCol_2.xZ = PLA_M_Row3(p_stResult, 2, &stSpeed.stCol_2);
+        R3_MemMove(p_stResult, &stProduct, sizeof(MTH3D_tdstMatrix));
+        bFound = 1;
+    }
+    return bFound ? p_stResult : NULL;
 }

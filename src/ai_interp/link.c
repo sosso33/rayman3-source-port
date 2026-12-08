@@ -5,6 +5,7 @@
  */
 #include "ai_interp.h"
 #include "../lnk/lnk.h"
+#include "../platform/r3_port.h"
 
 /* Point de coupure vu comme trois vecteurs (+0 position, +0x0c vitesse, +0x18 direction ; noms supposés) */
 typedef struct LNK_tdstCutPointView {
@@ -319,4 +320,23 @@ void fn_NetSendEvent(LNK_tdstLinkActor *p_stActor, ubiU32 eEvent, ubiU8 ucParam,
         fn_vNextNetEvent();
     }
     LNK_g_a_stNetEvents[LNK_g_uwNetEventIndex].ulTime = LNK_C_ulNetEventEndMark;
+}
+
+/* 0x92030 — longueur du lien entre les points de coupure ucFrom et ucTo (somme des segments) */
+MTH_tdxReal fn_xLinkLength(LNK_tdstLinkActor *p_stActor, ubiU8 ucFrom, ubiU8 ucTo)
+{
+    MTH_tdxReal xLength = 0.0f;
+    MTH3D_tdstVector *p_stA, *p_stB;
+    MTH_tdxReal xX, xY, xZ;
+    ubiU8 i;
+
+    for (i = ucFrom; i < ucTo; i++) {
+        p_stA = &LNK_M_p_stCut(p_stActor, i)->stPosition;
+        p_stB = &LNK_M_p_stCut(p_stActor, i + 1)->stPosition;
+        xX = p_stB->xX - p_stA->xX;
+        xY = p_stB->xY - p_stA->xY;
+        xZ = p_stB->xZ - p_stA->xZ;
+        xLength += (MTH_tdxReal)sqrt(xZ * xZ + (xX * xX + xY * xY));
+    }
+    return xLength;
 }

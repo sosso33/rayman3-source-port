@@ -3,6 +3,7 @@
  * Globales : src/vig/globals.tsv.
  */
 #include "vig.h"
+#include "../platform/r3_port.h"
 
 extern FIL_tdstConcatFile_ *VIG_g_p_stBigFileVignette;
 extern void *VIG_g_p_vDeviceParam;
@@ -250,4 +251,150 @@ void VIG_fn_vFirstInit(void)
 {
     if (VIG_g_ucModuleId == 255)
         VIG_g_ucModuleId = Erm_fn_ucInitErrMsg();
+}
+
+/* ==== Vague 4 (lot affichage) ============================================================================ */
+
+#define VIG_C_ulInfinite 0xFFFFFFFFu            /* attente sans limite (INFINITE) */
+
+/* 0x173690 : lit les attributs de la fenêtre de la vignette, sous la protection du sémaphore du périphérique
+ * (les attributs lus ne servent pas) */
+void VIG_fn_vInitVignette(void)
+{
+    GLD_tdstViewportAttributes stViewport;
+
+    WaitForSingleObject(VIG_g_p_vDeviceParam, VIG_C_ulInfinite);
+    GLD_bGetViewportAttributes(VIG_g_hDevice, VIG_g_hViewport, &stViewport);
+    ReleaseSemaphore(VIG_g_p_vDeviceParam, 1, NULL);
+}
+
+#define VIG_C_ulInsertCDStyle 0x40035u          /* boîte « réessayer / annuler », au premier plan */
+#define VIG_C_lMessageBoxCancel 2               /* IDCANCEL */
+#define VIG_C_eSynchroDefault 255
+
+extern ubiU8 AI_g_ucExecuteVariableFlag;        /* en fait : début du chemin du CD (chaîne), voir vig.c */
+extern const char VIG_g_szFormatCDPath[];
+extern const char VIG_g_szInsertCD[];
+
+/* Recopie la vignette dans la fenêtre de rendu et échange les tampons, sous la protection du sémaphore */
+static void VIG_fn_vBlitAndFlip(VIG_tdstVignetteStructure *p_stVig)
+{
+    GLD_tdstViewportAttributes stViewport;
+
+    WaitForSingleObject(VIG_g_p_vDeviceParam, VIG_C_ulInfinite);
+    GLD_bGetViewportAttributes(VIG_g_hDevice, VIG_g_hViewport, &stViewport);
+    GLI_fn_vBlitSurfaceForBlitInBackBuffer(p_stVig->p_vSurface, (ubiU32)p_stVig->lWidth, (ubiU32)p_stVig->lHeight,
+                                           stViewport.ulClipRightInPix, stViewport.ulClipLeftInPix,
+                                           stViewport.ulClipBottomInPix, stViewport.ulClipTopInPix, 0);
+    ReleaseSemaphore(VIG_g_p_vDeviceParam, 1, NULL);
+    WaitForSingleObject(VIG_g_p_vDeviceParam, VIG_C_ulInfinite);
+    GLD_bFlipDeviceWithSynchro(VIG_g_hDevice, VIG_C_eSynchroDefault);
+    ReleaseSemaphore(VIG_g_p_vDeviceParam, 1, NULL);
+}
+
+/* 0x1733a0 : recopie la vignette à l'écran et échange les tampons (si la vignette est chargée et l'application
+ * active) */
+void VIG_fn_vRefreshActualVignette(void)
+{
+    VIG_tdstVignetteStructure *p_stVig = &VIG_g_stVignetteStructure;
+
+    if (p_stVig->p_vSurface == NULL)
+        return;
+    MAIN_fn_vTreatWindowsMessages();
+    MAIN_fn_vCheckForEvent();
+    if (!MAIN_fn_bIsAppliActiveAndReady())
+        return;
+    VIG_fn_vBlitAndFlip(p_stVig);
+}
+
+/* 0x173260 : affiche la vignette, avec un fondu (bFade) ou par simple échange des tampons */
+void VIG_fn_vDisplayVignette(ubiU8 bFade)
+{
+    VIG_tdstVignetteStructure *p_stVig = &VIG_g_stVignetteStructure;
+    GLD_tdstViewportAttributes stViewport;
+
+    MAIN_fn_vTreatWindowsMessages();
+    MAIN_fn_vCheckForEvent();
+    if (!MAIN_fn_bIsAppliActiveAndReady())
+        return;
+    WaitForSingleObject(VIG_g_p_vDeviceParam, VIG_C_ulInfinite);
+    GLD_bGetViewportAttributes(VIG_g_hDevice, VIG_g_hViewport, &stViewport);
+    GLI_fn_vBlitSurfaceForBlitInBackBuffer(p_stVig->p_vSurface, (ubiU32)p_stVig->lWidth, (ubiU32)p_stVig->lHeight,
+                                           stViewport.ulClipRightInPix, stViewport.ulClipLeftInPix,
+                                           stViewport.ulClipBottomInPix, stViewport.ulClipTopInPix, 0);
+    ReleaseSemaphore(VIG_g_p_vDeviceParam, 1, NULL);
+    if (bFade) {
+        GLI_fn_vDoCompleteFadeIn(4, p_stVig->p_vSurface);
+    } else {
+        WaitForSingleObject(VIG_g_p_vDeviceParam, VIG_C_ulInfinite);
+        GLD_bFlipDeviceWithSynchro(VIG_g_hDevice, VIG_C_eSynchroDefault);
+        ReleaseSemaphore(VIG_g_p_vDeviceParam, 1, NULL);
+    }
+}
+
+/* Avance la barre de progression de ulAdd (sur ulBarMaxValue) ; si elle gagne au moins un pixel, la redessine
+ * et l'affiche (messages de fenêtre traités quand elle gagne plus d'un cinquantième de sa largeur) */
+static void VIG_fn_vAdvanceProgressBar(VIG_tdstVignetteStructure *p_stVig, ubiU32 ulAdd)
+{
+    ubiU32 ulWidth = p_stVig->ulBarRight - p_stVig->ulBarLeft - 3;
+    ubiU32 ulPos;
+
+    if (!p_stVig->bLoaded)
+        return;
+    p_stVig->ulBarAccumulatedValue += ulAdd;
+    ulPos = p_stVig->ulBarAccumulatedValue * ulWidth / p_stVig->ulBarMaxValue;
+    p_stVig->ulBarCurrentValue = ulPos;
+    if (!(ulPos > p_stVig->ulBarDrawnPos))
+        return;
+    if (ulPos - p_stVig->ulBarDrawnPos > ulWidth / 10 / 5)
+        MAIN_fn_vTreatWindowsMessages();
+    MAIN_fn_vCheckForEvent();
+    if (!MAIN_fn_bIsAppliActiveAndReady())
+        return;
+    VIG_fn_vRefreshBarToVignette(p_stVig->ulBarDrawnPos, p_stVig->ulBarCurrentValue);
+    if (p_stVig->bLoaded && p_stVig->ulBarCurrentValue > p_stVig->ulBarDrawnPos) {
+        MAIN_fn_vTreatWindowsMessages();
+        MAIN_fn_vCheckForEvent();
+        if (MAIN_fn_bIsAppliActiveAndReady())
+            VIG_fn_vBlitAndFlip(p_stVig);
+    }
+    p_stVig->ulBarDrawnPos = p_stVig->ulBarCurrentValue;
+}
+
+/* 0x1724f0 */
+void VIG_fn_vAddToProgressBar(ubiU32 ulAdd)
+{
+    VIG_fn_vAdvanceProgressBar(&VIG_g_stVignetteStructure, ulAdd);
+}
+
+/* 0x1726b0 : amène la barre de progression au bout */
+void VIG_fn_vCompleteProgressBar(void)
+{
+    VIG_tdstVignetteStructure *p_stVig = &VIG_g_stVignetteStructure;
+
+    if (p_stVig->ulBarAccumulatedValue < p_stVig->ulBarMaxValue)
+        VIG_fn_vAdvanceProgressBar(p_stVig, p_stVig->ulBarMaxValue - p_stVig->ulBarAccumulatedValue);
+}
+
+/* 0x173570 : ouvre le fichier concaténé des vignettes ; à défaut, le cherche sur le CD (« <CD>\<nom> ») et
+ * réclame le CD jusqu'à l'obtenir (annuler : fin du programme). szName est modifié puis rétabli. */
+void VIG_fn_vOpenBigFileVignette(char *szName)
+{
+    char szSavedName[280];
+
+    GAM_fn_vEnterTransitionCriticalSection();
+    VIG_g_p_stBigFileVignette = FIL_fn_vOpenConcatFile(szName);
+    if (VIG_g_p_stBigFileVignette == NULL) {
+        strcpy(szSavedName, szName);
+        sprintf(szName, VIG_g_szFormatCDPath, (char *)&AI_g_ucExecuteVariableFlag, szSavedName);
+        VIG_g_p_stBigFileVignette = FIL_fn_vOpenConcatFile(szName);
+        while (VIG_g_p_stBigFileVignette == NULL) {
+            if (Erm_fn_iMessageBox((char *)VIG_g_szInsertCD, (char *)VIG_g_szInsertCD, VIG_C_ulInsertCDStyle) ==
+                VIG_C_lMessageBoxCancel)
+                exit(-1);
+            VIG_g_p_stBigFileVignette = FIL_fn_vOpenConcatFile(szName);
+        }
+        strcpy(szName, szSavedName);
+    }
+    GAM_fn_vLeaveTransitionCriticalSection();
 }

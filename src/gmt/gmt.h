@@ -41,4 +41,15 @@ MTH_tdxReal GMT_fn_xGetCollideMaterialCoeff(GMT_tdstCollideMaterial *hCollideMat
 ACP_tdxBool GMT_fn_xMultipleTestCollideIdentifier(GMT_tdstCollideMaterial *hCollideMat, GMT_tdxMask xMask);
 ACP_tdxBool GMT_fn_xTestCollideMaterialTypeOfIdentifier(GMT_tdstCollideMaterial *hCollideMat, ubiU16 uwBit);
 
+/* Fonctions recompilées (vague 4) */
+ACP_tdxBool GMT_fn_xMultipleTestCollideIdentifierFromGameMaterial(GMT_tdstGameMaterial *hGameMat, GMT_tdxMask xMask);
+ACP_tdxBool GMT_fn_xTestCollideIdentifierTypeOfGameMaterial(GMT_tdstGameMaterial *hGameMat, ubiU16 uwBit);
+void GMT_fn_vInitGameMaterialErrorAndMemory(void);
+void GMT_fn_vDestroyFor3DOS(GMT_tdstGameMaterial *hGameMat);
+GMT_tdstGameMaterial *GMT_fn_hCreateFor3DOS(void);
+/* fonctions d'autres modules */
+void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
+void HMU_fn_vFree(void **p_p_vBlock, ubiU8 ucChannel);
+ubiU8 Erm_fn_ucInitErrMsg(void);
+
 #endif

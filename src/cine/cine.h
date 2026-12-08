@@ -34,6 +34,8 @@ typedef struct CINE_tdstCine_ {
     CINE_tdstCineActor_ *p_stFirstActor;      /* +0x00 */
     ubiU8 aUnknown04[8];
     struct CINE_tdstCine_ *p_stNext;          /* +0x0c */
+    ubiU8 aUnknown10[0x20 - 0x10];
+    char szName[32];                          /* +0x20 nom (longueur supposée) */
 } CINE_tdstCine_;
 R3_CHECK_OFFSET(CINE_tdstCine_, p_stNext, 0x0c);
 
@@ -47,6 +49,7 @@ ubiS32 CINE_SendRequestsEndSounds(CINE_tdstCineActor_ *p_stActor);
 void *CINE_fn_pResetCineList(void);
 ACP_tdxBool CINE_fn_bIsCinePlaying(CINE_tdstCine_ *p_stCine);
 
+CINE_tdstCine_ *CINE_fn_pFindCine(char *szName);
 /* Fonctions du module pas encore recompilées */
 void CINE_CheckEndCineActor(CINE_tdstCineActor_ *p_stActor);
 

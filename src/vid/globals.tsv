@@ -1,0 +1,11 @@
+# Globales des modules VID et VIDSPE (format de src/platform/r3_globals.tsv)
+VIDSPE_g_stPlayer	0x206c08	60	VIDSPE_tdstPlayer : lecteur de vidéo du portage (vue partielle, voir src/vid/vid.h)
+VIDSPE_g_stQuality	0x206c60	5	VIDSPE_tdstQuality : qualité des vidéos lue dans Ubi.ini
+VID_g_bPlayingVideoAfterLevel	0x206c90	4	ubiU32 : vidéo de fin de niveau en cours (supposé)
+VID_g_stVideoList	0x275050	24	VID_tdstVideoList : liste des vidéos et vidéo demandée (vue partielle)
+VIDSPE_g_szUbiIniFile	code:0x29bbbe	17	char[] : "/UbiSoft/Ubi.ini" (constante de la section de code)
+VIDSPE_g_szIniSection	code:0x29bbcf	8	char[] : "Rayman3"
+VIDSPE_g_szIniWantedQuality	code:0x29bbd7	20	char[] : "Video_WantedQuality"
+VIDSPE_g_szIniRealQuality	code:0x29bbeb	18	char[] : "Video_RealQuality"
+VIDSPE_g_szIniBitsPerPixel	code:0x29bbfd	10	char[] : "Video_BPP"
+VIDSPE_g_szIniAutoAdjust	code:0x29bc07	24	char[] : "Video_AutoAdjustQuality"

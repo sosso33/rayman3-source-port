@@ -115,10 +115,18 @@ void MEC_vImposeTranslation(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stTrans
 /* État de la collision de l'acteur en cours de traitement (globale, disposition partielle supposée) */
 typedef struct MEC_tdstCollideState {
     ubiU32 ulFlags;                             /* +0x000 MEC_C_ulCollideState… */
-    ubiU8 aUnknown004[0x138];
-    DNM_stMecObstacle stObstacle;               /* +0x13c obstacle retenu */
+    DNM_stMecObstacle stLastObstacle;           /* +0x004 dernier obstacle (recopié dans le compte rendu) */
+    DNM_stMecObstacle stGround;                 /* +0x06c sol (bit 0x1) */
+    DNM_stMecObstacle stWall;                   /* +0x0d4 mur (bit 0x4) */
+    DNM_stMecObstacle stObstacle;               /* +0x13c obstacle retenu (personnage, bit 0x10000) */
+    DNM_stMecObstacle stWater;                  /* +0x1a4 eau (bit 0x40, supposé) */
+    DNM_stMecObstacle stCeil;                   /* +0x20c plafond (bit 0x10) ; taille totale d'après
+                                                   DNM_fn_vDynamicsInitDefault (memset de 0x274) */
 } MEC_tdstCollideState;
 R3_CHECK_OFFSET(MEC_tdstCollideState, stObstacle, 0x13c);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
+_Static_assert(sizeof(MEC_tdstCollideState) == 0x274, "MEC_tdstCollideState");
+#endif
 extern MEC_tdstCollideState MEC_g_stCollideState;
 
 /* Fonctions avec appels (mec.c) */
@@ -155,8 +163,18 @@ void MEC_fn_vAdjustScaleData(DNM_stDynamics *p_stDyn, MAT_tdstTransformation *p_
 void MEC_fn_vInertia(DNM_stDynamics *p_stDyn, MTH_tdxReal xDT, MAT_tdstTransformation *p_stA,
                      MAT_tdstTransformation *p_stB);
 
+MTH_tdxReal MEC_fn_xConvertScale(MTH_tdxReal xValue, ubiU8 bFrameRate);
+void MEC_fn_vInitMatrix(DNM_stDynamics *p_stDyn);
+void MEC_fn_vImposeActorMatrix(HIE_tdstSuperObject *hSO);
+void MEC_fn_vUpdateSpeed(HIE_tdstSuperObject *hSO);
+void MEC_vTurnAroundZAxis(DNM_stDynamics *p_stDyn, MTH_tdxReal xAngle);
+void MEC_fn_vFillCollisionReport(DNM_stDynamics *p_stDyn);
+void MEC_fn_vAdjustSpeed(DNM_stDynamics *p_stDyn, MTH_tdxReal xDT);
+ubiS32 MEC_fn_lComputeCall(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT, MTH_tdxReal xRate);
+void MEC_vInitTranslation(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stTranslation);
 /* fonctions d'autres modules pas encore recompilées */
-MTH_tdxReal MEC_fn_xConvertScale(MTH_tdxReal xValue, ubiU8 bInverse);
+struct tdstDynam;
+DNM_stDynamics *fn_p_stDynamGetDynamics(struct tdstDynam *p_stDynam);
 ACP_tdxBool fn_bStandardGameIsAPlatform(HIE_tdstSuperObject *hSO);
 ubiU32 fn_ulStandardGameGetCustomBitsSO(HIE_tdstSuperObject *hSO);
 DNM_stDynamics *fn_p_stDynamGetDynamicsSO(HIE_tdstSuperObject *hSO);

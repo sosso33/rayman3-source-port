@@ -458,3 +458,124 @@ void INO_fn_vStopAllFFBEffectForDevice(ubiU32 ulTime, stDevice *p_stDevice)
         return;
     INO_fn_vStopAllEffects(ulTime, p_stDevice);
 }
+
+/* ===================================================================================================== *
+ * Nombre de périphériques, lecture de tous les périphériques, souris et fenêtre d'affichage (lot jeu)
+ * ===================================================================================================== */
+#include "../gld/gld.h"
+#include "../platform/r3_port.h"
+
+extern ubiU8 GLD_g_ucErmModuleId;
+
+#define INO_C_uwErrMouseBadGLDDevice 9
+#define INO_C_uwErrMouseNoGLDAttributes 10
+#define INO_C_ulErrNotInitialized 4
+#define INO_C_swReadAndTestConnection 1
+
+/* 0x132c60 — nombre de périphériques disponibles du type demandé (INO_C_uwTypeAnyJoystick : toutes les
+ * manettes) ; 0 si INO_g_ulInitError est nul (le nom de cette globale est donc sans doute à revoir) */
+ubiS16 INO_fn_wGetNbDevices(ubiU16 uwType)
+{
+    INO_tdstDeviceDesc *p_stDesc = INO_g_a_stDeviceDesc;
+    ubiS16 swCount = 0;
+    ubiS16 i;
+    ubiU8 ucType;
+
+    if (INO_g_ulInitError == 0)
+        return 0;
+    for (i = 0; i < INO_C_lMaxDevices; i++, p_stDesc++) {
+        ucType = (ubiU8)p_stDesc->ulType;
+        if (uwType == INO_C_uwTypeAnyJoystick) {
+            if (ucType >= INO_C_ucFirstJoystickType && ucType <= INO_C_ucLastJoystickType)
+                swCount++;
+        } else if (uwType == ucType) {
+            swCount++;
+        }
+    }
+    return swCount;
+}
+
+/* 0x1339c0 — lit tous les périphériques actifs du type demandé (swMode 1 : connexion testée d'abord) ; vrai si
+ * toutes les lectures ont réussi */
+ubiS16 INO_fn_wReadAllDevices(ubiU16 uwType, ubiS16 swMode)
+{
+    ubiS16 swResult = 1;
+    stDevice *p_stDevice;
+    ubiS32 i;
+
+    if (INO_g_swInitDone == 0) {
+        Erm_fn_v_UpdateLastError(6, INO_g_ucErmModuleId, 0, INO_C_ulErrNotInitialized, -1, 255, 255, NULL);
+        return 0;
+    }
+    for (i = 0; i < INO_C_lMaxDevices; i++) {
+        p_stDevice = INO_g_a_hDevice[i];
+        if (p_stDevice == NULL || uwType != p_stDevice->uwType)
+            continue;
+        if (!(p_stDevice->p_stState->ucFlags & INO_C_ucStateActive))
+            continue;
+        if (swMode == INO_C_swReadAndTestConnection)
+            INO_fn_wIsConnected(p_stDevice);
+        p_stDevice = INO_g_a_hDevice[i];
+        if (p_stDevice->p_stState->ucFlags & INO_C_ucStateConnected)
+            swResult = (ubiS16)(swResult & p_stDevice->p_fnRead(p_stDevice));
+        if (Erm_fn_uwCheckError(INO_g_ucErmModuleId, 0))
+            Erm_fn_ClearLastError(0);
+    }
+    return swResult;
+}
+
+/* 0x137b50 — associe la souris au périphérique d'affichage swGLDDevice (pointeur ramené en haut à gauche) */
+ubiS16 INO_fn_wLinkMouseWithGLD(stDevice *p_stDevice, ubiS16 swGLDDevice)
+{
+    INO_tdstMouseState *p_stState = INO_M_p_stMouseState(p_stDevice);
+    GLD_tdstDeviceAttributes stAttributes;
+
+    if (GLD_bIsDeviceHandleValid(swGLDDevice) == 0) {
+        INO_fn_vUpdateLastError(INO_C_uwErrMouseBadGLDDevice);
+        return 0;
+    }
+    if (GLD_bGetDeviceAttributes(swGLDDevice, &stAttributes) == 0) {
+        if (Erm_fn_uwCheckError(GLD_g_ucErmModuleId, 0))
+            Erm_fn_ClearLastError(0);
+        INO_fn_vUpdateLastError(INO_C_uwErrMouseNoGLDAttributes);
+        return 0;
+    }
+    INO_M_p_stMouseState(p_stDevice)->ucFlags |= INO_C_ucStateLinkedToGLD;
+    p_stState->swGLDDevice = swGLDDevice;
+    p_stState->xUnknown2c = 1.0f;
+    p_stState->xUnknown3c = 1.0f;
+    p_stState->xX = 0.0f;
+    p_stState->xY = 0.0f;
+    SetCursorPos(0, 0);
+    return 1;
+}
+
+/* Position du pointeur sur un axe, rapportée à la taille de la fenêtre et bornée à [0, 1] */
+static void INO_fn_vSetMouseAxis(MTH_tdxReal *p_xAxis, ubiS32 lOffset, ubiU32 ulSize)
+{
+    *p_xAxis = (MTH_tdxReal)lOffset / (MTH_tdxReal)(ulSize - 1);
+    if (*p_xAxis < 0.0f)
+        *p_xAxis = 0.0f;
+    if (*p_xAxis > 1.0f)
+        *p_xAxis = 1.0f;
+}
+
+/* 0x136e80 — position de la souris dans la fenêtre d'affichage associée */
+void INO_fn_vActualizeDeviceValueMouse(stDevice *p_stDevice)
+{
+    INO_tdstMouseState *p_stState = INO_M_p_stMouseState(p_stDevice);
+    GLD_tdstDeviceAttributes stAttributes;
+    ubiS32 a2_lCursor[2];
+
+    if (!(p_stState->ucFlags & INO_C_ucStateLinkedToGLD))
+        return;
+    if (GLD_bGetDeviceAttributes(p_stState->swGLDDevice, &stAttributes) == 0 || GetCursorPos(a2_lCursor) == 0) {
+        if (Erm_fn_uwCheckError(GLD_g_ucErmModuleId, 0))
+            Erm_fn_ClearLastError(0);
+        INO_fn_vUpdateLastError(INO_C_uwErrMouseNoGLDAttributes);
+        return;
+    }
+    /* l'original divise x par le champ +4 et y par le champ +0 des attributs */
+    INO_fn_vSetMouseAxis(&p_stState->xX, a2_lCursor[0] - stAttributes.lWindowLeft, stAttributes.ulHeight);
+    INO_fn_vSetMouseAxis(&p_stState->xY, a2_lCursor[1] - stAttributes.lWindowTop, stAttributes.ulWidth);
+}

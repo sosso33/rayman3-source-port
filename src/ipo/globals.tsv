@@ -17,3 +17,4 @@ IPO_g_ucAddTable	0x1eed1c	1	ubiU8 : table ajoutée
 IPO_g_ucTargetTable	0x1eed1d	1	ubiU8 : table cible d'un changement
 IPO_g_ucNextTable	0x1eed1e	1	ubiU8 : table vers laquelle on interpole
 IPO_g_ucCurrentTable	0x1eed1f	1	ubiU8 : table de départ de l'interpolation
+IPO_g_a_szRLITableNames	0x1eed48	40	char *[10] : noms des tables RLI (taille d après l écart avec la globale suivante)

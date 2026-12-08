@@ -257,3 +257,23 @@ ubiS16 ISI_fn_xGetNbVertexRLI(void *hISI)
 {
     return ISI_fn_p_stGetLOD(hISI, 0)->xNbVertex;
 }
+
+/* ---- lot jeu ---- */
+void HMU_fn_vFree(void **p_p_vBlock, ubiU8 ucChannel);
+void ISI_fn_vFreeISI(void *hISI);
+
+/* 0x141a60 — libère les couleurs de chaque niveau de détail, la table des niveaux, puis l'ISI */
+void ISI_fn_vFreeISI(void *hISI)
+{
+    ISI_tdstISI *p_stISI = (ISI_tdstISI *)hISI;
+    ubiS16 i;
+
+    for (i = 0; i < p_stISI->xNbLOD; i++) {
+        if (p_stISI->d_stLOD[i].d_stVertexRLI != NULL)
+            HMU_fn_vFree((void **)&p_stISI->d_stLOD[i].d_stVertexRLI, 0);
+        if (p_stISI->d_stLOD[i].d_VertexRLILightMapU != NULL)
+            HMU_fn_vFree(&p_stISI->d_stLOD[i].d_VertexRLILightMapU, 0);
+    }
+    HMU_fn_vFree((void **)&p_stISI->d_stLOD, 0);
+    HMU_fn_vFree((void **)&p_stISI, 0);
+}

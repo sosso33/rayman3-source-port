@@ -8,3 +8,8 @@ IPT_g_a_stKeysToTest	0x12cc0	0x338	IPT_tdstKeyToTest[] : touches testées par IP
 IPT_g_a_stAzertyToQwerty	0x12ca0	0x20	IPT_tdstKeyConversion[] : conversion AZERTY -> QWERTY (taille estimée)
 IPT_g_a_stJoyButtonCodes	0x12ff8	0x160	IPT_tdstJoyButtonCode[44] : code associé à chaque bouton de manette (taille estimée)
 IPT_g_ucErmModuleId	0x133ca	1	ubiU8 : identifiant du module auprès du gestionnaire d'erreurs (255 : pas encore initialisé)
+IPT_g_a_fnKeyWordValid	0x13328	1024	IPT_tdfnKeyWordValid[256] : évaluation de chaque code de mot-clé (octet de poids faible ; taille supposée)
+IPT_g_hCurrentEntry	0x1eedc4	4	IPT_tdstEntryElement* : action en cours d'évaluation
+IPT_g_ulSequenceCounter	0x1eedbc	4	ubiU32 : remis à 0 au début d'une séquence (supposé)
+IPT_g_szValidAsciiKeys	0x10dd0	4	char* : caractères admis par IPT_fn_ucScanForAnASCIIKey
+IPT_g_stResetHook	0x10d4c	16	IPT_tdstResetHook : rappel après IPT_fn_vResetInputEntry (vue partielle)

@@ -1,0 +1,9 @@
+# Globales du module MNC (format de src/platform/r3_globals.tsv)
+MNC_g_a_stAreaPointers	0x1efd80	2000	MNC_tdstAreaPointers[250] : pointeurs écrits dans les autres zones par chaque zone (taille d’après l’écart avec MNC_g_a_pvAreaBegin)
+MNC_g_a_pvAreaEnd	0x1ef998	1000	void*[250] : fin de chaque zone chargée
+MNC_g_a_pvAreaBegin	0x1f0550	1000	void*[250] : début de chaque zone chargée (taille supposée)
+MNC_g_ulLastChecksum	0x44d4	4	ubiU32 : somme des mots puis des octets restants de la dernière zone chargée (zone du TOC)
+MNC_g_szLevelExtension	code:0x29b5a0	5	char[] : ".lvl" (constante de la section de code)
+MNC_g_szFmtPath	code:0x29b5a5	6	char[] : "%s\\%s"
+MNC_g_szPointerExtension	code:0x29b5ab	5	char[] : ".ptr"
+MNC_g_szInsertCd	code:0x29b5b0	21	char[] : "Please insert the CD"

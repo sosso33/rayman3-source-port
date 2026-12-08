@@ -580,7 +580,7 @@ def main():
             print(f"SAUTÉ {cname} @ {off:#x} : signature")
             continue
         dt.off_hint[0] = off
-        ret = dt.return_kind(mangled, dt.original_writes_f1(off), dt.c_declares_void(files[off], cname))
+        ret = dt.result_kind(mangled, off, files[off], cname)
         nwords = sum(1 for k in kinds)
         status, detail, ok_runs = None, None, 0
         for d in snaps[off]:

@@ -41,3 +41,18 @@ GAM_g_hDynamicWorld	0x278d30	4	HIE_tdstSuperObject* : père des acteurs actifs (
 GAM_g_a_hMainCharOldSector	0x278d00	40	HIE_tdstSuperObject*[10] : dernier secteur connu de chaque personnage principal (taille d après l écart avec la globale suivante)
 GAM_g_hMainCharacter	0x20b0e8	4	HIE_tdstSuperObject* : personnage principal (supposé)
 GAM_g_ucModuleId	0x133c2	1	ubiU8 : identifiant du module GAM auprès du gestionnaire d'erreurs (utilisé aussi par les caméras et les objets moteur)
+GAM_g_a_stLoadingLevel	0x24b6a0	8	GAM_tdstLoadingLevel[2] : niveaux de chargement (drapeaux, nom « S » ou « M »), voir src/gam/gam_load.c
+GAM_g_hTransitionThread	0x2558c4	4	void* : fil du chargement des transitions (supposé)
+GAM_g_stTransitionCriticalSection	0x2558a8	24	R3_CRITICAL_SECTION : section critique du chargement des transitions
+GAM_g_szCDLabel	0x24bab8	128	char[128] : nom du volume du CD (GAM_GetCDLabel)
+GAM_g_szCDRootPath	0x24bab0	8	char[] : racine du CD passée à GetVolumeInformationA (taille supposée)
+GAM_g_bFirstLevelFromCommandLine	0x275555	1	ubiU8 : premier niveau imposé par « -level: »
+GAM_g_szLoadingLevelSimple	code:0x29cf4e	2	char[] : "S" (constante de la section de code)
+GAM_g_szLoadingLevelMulti	code:0x29cf50	2	char[] : "M"
+GAM_g_szUbiIniFile	code:0x29c5f0	17	char[] : "/UbiSoft/Ubi.ini"
+GAM_g_szLevelParameter	code:0x29c8ea	8	char[] : "-level:"
+GAM_g_szFmtString	code:0x29c8f2	3	char[] : "%s"
+GAM_g_szNoGraphicsDll	code:0x29c8f5	36	char[] : "Graphics Dll not found, run install"
+GAM_g_szSetupProblem	code:0x29c919	14	char[] : "Setup problem"
+GAM_g_szFmtSnapShotFile	code:0x29cfe9	13	char[] : "%s%s%02d.bmp"
+GAM_g_szFmtSnapShotNumber	code:0x29cff6	9	char[] : "%02d.bmp"

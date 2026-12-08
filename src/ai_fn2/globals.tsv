@@ -31,3 +31,6 @@ AI_g_ucCurrentPadNumber	0x16faf0	1	ubiU8 : manette dont l'IA lit ou écrit les c
 AI_g_szMorphSameNbPoints	code:0x296844	57	char[] : "Morphing requires objects with the same number of points" (constante de la section de code)
 AI_g_szMorphTwoObjectsSameNbPoints	code:0x29687d	61	char[] : "Morphing requires two objects with the same number of points" (constante de la section de code)
 AI_g_szMorphMultiTargetFailed	code:0x2968ba	29	char[] : "Multi target Morphing failed" (constante de la section de code)
+AI_g_bTraceOn	0x4450	4	ubiS32 : trace des scripts active (procédure Trace ; supposé)
+AI_g_szTraceFormat	code:0x296777	10	char[] : "trace %d\\n" (format de la procédure Trace)
+AI_g_szPrecisionFormat	code:0x296755	7	char[] : "%%.%uf" (format d'un format de réel à n décimales)

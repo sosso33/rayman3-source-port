@@ -3,6 +3,7 @@
  * forces, axes, vecteur global), axe Z absolu, vitesse. Chaque fonction rend 1 (champ traité).
  */
 #include "ai_fn2.h"
+#include "../platform/r3_port.h"
 
 #define AI_C_ucFieldDone 1
 
@@ -164,5 +165,66 @@ ubiU8 fn_ucGetFieldSpeed(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
     p_stParam->uParam.stVector.xX = 0.0f;
     p_stParam->uParam.stVector.xY = 0.0f;
     p_stParam->uParam.stVector.xZ = 0.0f;
+    return AI_C_ucFieldDone;
+}
+
+/* ---- Lecture générique d'un champ, vitesse et orientation ---- */
+
+typedef ubiU8 (*AI_tdfnFieldGet)(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam);
+typedef void (*AI_tdfnFieldTypeGet)(tdstGetSetParam *p_stParam);
+
+/* 0x741a0 — lit le champ eFieldId du perso dans p_stParam (valeur remise à zéro d'abord) ; si la lecture rend 1,
+ * la fonction du type du champ complète la valeur. Rend le résultat de la lecture. */
+ubiU8 fn_ucGetFieldValue(ubiS32 eFieldId, HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
+{
+    ubiS32 eFieldType = fn_eGetEngineFieldType(eFieldId);
+    AI_tdfnFieldGet p_fnGet = (AI_tdfnFieldGet)fn_p_fn_pGetFieldGetFunctionPtr(eFieldId);
+    AI_tdfnFieldTypeGet p_fnTypeGet = (AI_tdfnFieldTypeGet)fn_p_fn_pGetFieldTypeGetFunctionPtr(eFieldType);
+    ubiS8 cResult;
+
+    memset(p_stParam, 0, sizeof(p_stParam->uParam.stVector));
+    p_stParam->eType = 0;
+    cResult = (ubiS8)p_fnGet(hSO, p_stParam);
+    if (cResult == AI_C_ucFieldDone)
+        p_fnTypeGet(p_stParam);
+    return (ubiU8)cResult;
+}
+
+/* 0x6bd90 — norme de la vitesse (vitesse précédente de la mécanique ; 0 sans mécanique) */
+ubiU8 fn_ucGetFieldNormSpeed(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
+{
+    tdstDynam *p_stDynam = M_hEngineObject(hSO)->h_Dynam;
+    DNM_stDynamics *p_stDynamics;
+    MTH3D_tdstVector *p_stSpeed;
+
+    p_stParam->eType = AI_C_eGetSetTypeReal;
+    if (p_stDynam != NULL && (p_stDynamics = fn_p_stDynamGetDynamics(p_stDynam)) != NULL) {
+        p_stSpeed = &p_stDynamics->m_stPreviousSpeed;
+        p_stParam->uParam.xValue = (MTH_tdxReal)sqrt(p_stSpeed->xZ * p_stSpeed->xZ +
+                                                     (p_stSpeed->xX * p_stSpeed->xX + p_stSpeed->xY * p_stSpeed->xY));
+        return AI_C_ucFieldDone;
+    }
+    p_stParam->uParam.xValue = 0.0f;
+    return AI_C_ucFieldDone;
+}
+
+/* 0x6bf60 — orientation : direction normée de la position du perso vers le point (0, -1, 0) de son repère */
+ubiU8 fn_ucGetFieldOrientation(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
+{
+    MTH3D_tdstVector stDir = {0.0f, -1.0f, 0.0f};
+    MTH3D_tdstVector stPos;
+    MTH_tdxReal xInvNorm;
+
+    MAT_fn_vApplyOnVertex(&stDir, AI_M_hGlobalMatrix(hSO), &stDir);
+    stPos = *AI_M_pstTranslation(AI_M_hGlobalMatrix(hSO));
+    stDir.xX = stDir.xX - stPos.xX;
+    stDir.xY = stDir.xY - stPos.xY;
+    stDir.xZ = stDir.xZ - stPos.xZ;
+    xInvNorm = 1.0f / (MTH_tdxReal)sqrt(stDir.xZ * stDir.xZ + (stDir.xX * stDir.xX + stDir.xY * stDir.xY));
+    stDir.xX = stDir.xX * xInvNorm;
+    stDir.xY = xInvNorm * stDir.xY;
+    stDir.xZ = xInvNorm * stDir.xZ;
+    p_stParam->uParam.stVector = stDir;
+    p_stParam->eType = AI_C_eGetSetTypeVector;
     return AI_C_ucFieldDone;
 }

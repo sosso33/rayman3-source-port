@@ -1,0 +1,2 @@
+LUM_g_a_cLightActive	0x21608	150	ubiS8[150] : lumière n° i active (taille d'après l'écart)
+LUM_g_a_stLightPositions	0x216a0	2400	LUM_tdstLightPosition[150] : positions des lumières (16 octets chacune)

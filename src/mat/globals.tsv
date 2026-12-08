@@ -1,1 +1,5 @@
 MAT_g_ucModuleId	0xad52	1	ubiU8 : identifiant du module MAT auprès d Erm (0xff tant que non attribué), zone du TOC
+MAT_g_ulNbComposeGuess	0x43d8	4	ubiU32 : nombre de compositions dont le type a été recherché (supposé ; zone du TOC)
+MAT_g_ulNbComposeSimplified	0x43dc	4	ubiU32 : nombre de simplifications de type après composition (supposé ; zone du TOC)
+MAT_g_ulNbFullComposeGuess	0x43e0	4	ubiU32 : nombre de compositions (MAT_fn_vCompose) dont le type a été recherché (supposé ; zone du TOC)
+MAT_g_ulNbFullComposeSimplified	0x43e4	4	ubiU32 : nombre de simplifications de type après MAT_fn_vCompose (supposé ; zone du TOC)
