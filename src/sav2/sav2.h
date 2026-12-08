@@ -9,6 +9,7 @@
 #include "../gam/gam.h"
 #include "../fil/fil_list.h"
 #include "../platform/r3_port.h"
+#include "../mmg/mmg.h"
 
 /* Variable d'IA à sauvegarder (vue partielle : seul le type est lu) */
 typedef struct SAV2_tdstAIValue {
@@ -58,10 +59,18 @@ R3_CHECK_OFFSET(SAV2_tdstElement, uValue, 0x14);
 typedef struct SAV2_tdstList {
     ubiU8 aUnknown000[0xe8];                  /* remis à zéro par SAV2_fn_vDeleteAllList */
     SAV2_tdstElement *p_stFirstElement;       /* +0xe8 */
+    SAV2_tdstElement *p_stLastElement;        /* +0xec */
+    ubiU32 ulNbElements;                      /* +0xf0 */
 } SAV2_tdstList;
+
+/* Ancre d'une liste de champs (p_vFather d'un champ : &SAV2_g_stList.p_stFirstElement) */
+typedef struct SAV2_tdstAnchor {
+    SAV2_tdstElement *p_stFirst;              /* +0x00 */
+    SAV2_tdstElement *p_stLast;               /* +0x04 */
+    ubiU32 ulNbElements;                      /* +0x08 */
+} SAV2_tdstAnchor;
 R3_CHECK_OFFSET(SAV2_tdstList, p_stFirstElement, 0xe8);
 
-typedef struct tdstBlockInfoPriv_ tdstBlockInfoPriv_;
 
 void SAV2_fn_vUpdateVibrations(void);
 ACP_tdxBool SAV2_LastError(void);
@@ -96,6 +105,5 @@ char *fn_szGetSaveGameDataPath(void);
 char *fn_szGetStringFromTextOrStringParam(tdstGetSetParam *p_stParam);
 void IPT_fn_vResumeAllConstantFFBEffectForAllDevices(ubiU32 ulDevices);
 void IPT_fn_vPauseAllConstantFFBEffectForAllDevices(ubiU32 ulDevices);
-void Mmg_fn_vDeleteBlock(ubiU8 ucModule, ubiU8 ucBlock, tdstBlockInfoPriv_ *p_stBlockInfo);
 
 #endif

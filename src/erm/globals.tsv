@@ -1,0 +1,5 @@
+WinMain_g_hMainWindow	0x20a8b4	4	HWND : fenêtre principale du jeu (écrite par fn_b_WinMain_CreateMainWindow)
+Erm_g_szMessageBoxLine2	0x189a30	64	char[64] : ligne affichée sous le texte de Erm_fn_iMessageBox (texte localisé n° 2, fn_vInitTextForLocalization)
+Erm_g_szMessageBoxLine3	0x1899f0	64	char[64] : ligne clignotante de Erm_fn_iMessageBox (texte localisé n° 3)
+Erm_g_lBlinkAlpha	0xf938	4	ubiS32 : transparence courante de la ligne clignotante (164..244, zone du TOC)
+Erm_g_bBlinkIncreasing	0xf93c	4	ubiS32 : la transparence de la ligne clignotante augmente (zone du TOC)

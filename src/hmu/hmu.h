@@ -11,6 +11,8 @@
 
 #include "../platform/r3_base.h"
 #include "../platform/r3_port.h"
+#include "../mmg/mmg.h"
+#include "../erm/erm.h"
 
 /* Numéros des blocs Mmg gérés par HMU */
 #define HMU_C_ucBlockFixNormal 0
@@ -36,9 +38,6 @@ typedef struct HMU_tdstMemoryInfo {
 R3_CHECK_OFFSET(HMU_tdstMemoryInfo, a_bBlockCreated, 0x11);
 R3_CHECK_OFFSET(HMU_tdstMemoryInfo, a_ulNbAllocations, 0x1c);
 
-/* Description d'un bloc dans le gestionnaire Mmg (opaque ici) */
-typedef struct tdstBlockInfoPriv tdstBlockInfoPriv;
-
 /* Table des blocs du son alloués par malloc tant que HMU n'est pas initialisé (HMU_g_a_p_vSndBlocks) */
 #define HMU_C_ulNbSndBlocks 1000
 
@@ -52,18 +51,19 @@ ubiU8 HMU_fn_ucGetActualTempMemoryBlockUsed(void);
 void HMU_fn_vSetActualTempMemoryBlock(ubiU8 ucBlock);
 ACP_tdxBool HMU_fn_bIsInitialized(void);
 
-/* --- fonctions HMU pas encore recompilées (appellent du code sans nom de Mmg) --- */
-void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
-void *HMU_fn_p_vRealloc(void *p_vBlock, ubiU32 ulSize, ubiU8 ucChannel);
-void HMU_fn_vFree(void **p_p_vBlock, ubiU8 ucChannel);
+void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 bTemporary);
+void *HMU_fn_p_vRealloc(void *p_vBlock, ubiU32 ulSize, ubiU8 bTemporary);
+void HMU_fn_vFree(void **p_p_vBlock, ubiU8 bTemporary);
+void HMU_fn_vFirstInit(void);
+ubiU8 HMU_fn_ucGetActualNormalMemoryBlockUsed(void);
 
-/* --- fonctions d'autres modules pas encore recompilées --- */
-void Mmg_fn_vInitSpecificBlock(ubiU8 ucBlockId, ubiU8 ucModuleId, tdstBlockInfoPriv *p_stBlocksInfo,
-                               ubiU32 ulSize, ubiU32 ulMaxNbFree, ubiU8 ucAlignment, ubiU8 ucMode);
+/* --- fonctions d'autres modules (Mmg et Erm : src/mmg/mmg.h, src/erm/erm.h ; reste de Mmg : ai_interp) --- */
 void Mmg_fn_vWhereIs(void *p_vAddress, ubiU16 *p_uwBlockId, void **p_p_vBegin);
-void Erm_fn_ClearLastError(ubiU32 ulChannel);
-void Erm_fn_v_UpdateLastError(ubiU16 uwModuleId, ubiU8 ucChannel, ubiU32 ulErrorNumber, ubiU16 uwSeverity,
-                              ubiS32 lDebugLevel, ubiU8 ucTypeOfError, ubiU8 ucMode, char *szMessage);
-void Mmg_fn_vDeleteBlock(ubiU8 ucBlockId, ubiU8 ucModuleId, tdstBlockInfoPriv *p_stBlocksInfo);
+void Mmg_fn_vEnableAllocationError(void);
+void Mmg_fn_vDisableAllocationError(void);
+void *fn_p_vGenAlloc(ubiU32 ulSize, ubiU8 ucChannel);
+void *fn_p_vGenRealloc(void *p_vBlock, ubiU32 ulSize, ubiU8 ucChannel);
+void fn_vGenFree(void *p_vBlock, ubiU8 ucChannel);
+ubiU8 Erm_fn_ucInitErrMsg(void);
 
 #endif

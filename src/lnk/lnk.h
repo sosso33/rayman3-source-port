@@ -52,13 +52,15 @@ typedef struct LNK_tdstLinkActor {
     ubiU16 uwCounter1490;                            /* +0x1490 */
     ubiU8 aPad1492[2];
     ubiU32 ulHasPartner1494;                         /* +0x1494 */
-    ubiS32 lValue1498;                               /* +0x1498 */
+    ubiS32 lValue1498;                               /* +0x1498 compteur de trames (supposé) */
     ubiU32 ulTime149c;                               /* +0x149c */
-    ubiU32 ulTime14a0;                               /* +0x14a0 */
-    ubiU8 aPad14a4[8];
-    ubiS32 lValue14ac;                               /* +0x14ac */
-    ubiU8 aPad14b0[4];
-    ubiS32 lValue14b4;                               /* +0x14b4 */
+    ubiU32 ulTime14a0;                               /* +0x14a0 heure de la trame précédente */
+    ubiU32 ulCurrentTime;                            /* +0x14a4 heure du moteur au dernier LNK_fn_p_DoBehaviour */
+    ubiU32 ulFrameDuration;                          /* +0x14a8 durée de la dernière trame (ms) ; 0 : vitesse 1
+                                                      * dans LNK_fn_p_FollowLinkDirection */
+    ubiS32 lValue14ac;                               /* +0x14ac heure du dernier envoi de données (supposé) */
+    ubiU32 ulLastStatusTime;                         /* +0x14b0 heure du dernier envoi d'état (supposé) */
+    ubiS32 lValue14b4;                               /* +0x14b4 envoi de données de cette trame (supposé) */
 } LNK_tdstLinkActor;
 R3_CHECK_OFFSET(LNK_tdstLinkActor, a_stCutPoints, 0x34);
 R3_CHECK_OFFSET(LNK_tdstLinkActor, lSendDataRate, 0x1488);
@@ -70,6 +72,18 @@ ubiU8 fn_ucGetProcedureUltraOperator(ubiS32 eProcedureId);
 ubiU8 fn_ucGetFunctionUltraOperator(ubiS32 eFuncId);
 void fn_vGetUltraOperatorPerso(ubiU8 ucOperator, HIE_tdstSuperObject *hSO, HIE_tdstSuperObject **p_hPerso);
 void fn_StateConstructor(LNK_tdstLinkActor *p_stActor);
+void fn_DeleteCutPoint(LNK_tdstLinkActor *p_stActor, ubiU8 ucFrom, ubiU8 ucTo);
+void fn_CheckStraightCollision(LNK_tdstLinkActor *p_stActor);
+ubiS32 fn_DeleteLoops(LNK_tdstLinkActor *p_stActor);
+void fn_CheckNewCutPoint(LNK_tdstLinkActor *p_stActor, ubiU16 uwIndex);
+ubiS32 fn_CheckDeletedCutPoint(LNK_tdstLinkActor *p_stActor, ubiS32 lIndex);
+void fn_MoveCutPoint(LNK_tdstLinkActor *p_stActor, ubiU16 uwIndex);
+void fn_NetSendEvent(LNK_tdstLinkActor *p_stActor, ubiU32 eEvent, ubiU8 ucParam, MTH3D_tdstVector *p_stPos,
+                     MTH_tdxReal xValue);
+void fn_NetReceiveEvents(LNK_tdstLinkActor *p_stActor);
+void fn_DisplayLink(LNK_tdstLinkActor *p_stActor, ubiU32 eMode);
+ubiU8 fn_Launch(LNK_tdstLinkActor *p_stActor);
+ubiS32 fn_CrunchLink(LNK_tdstLinkActor *p_stActor);
 HIE_tdstSuperObject *fn_h_StandardGameGetSuperObject(void *p_stStdGame);
 
 /* ---- LNK ---- */
@@ -86,6 +100,12 @@ tdstNodeInterpret *LNK_fn_p_GetNoCutPoints(HIE_tdstSuperObject *hSO, tdstNodeInt
 tdstNodeInterpret *LNK_fn_p_Kill(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                      tdstGetSetParam *p_stParam);
 tdstNodeInterpret *LNK_fn_p_SetAgo(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode);
+tdstNodeInterpret *LNK_fn_p_SetLag(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode);
+tdstNodeInterpret *LNK_fn_p_InitAll(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode);
+tdstNodeInterpret *LNK_fn_p_FollowLinkDirection(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                                tdstGetSetParam *p_stParam);
+tdstNodeInterpret *LNK_fn_p_DoBehaviour(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                        tdstGetSetParam *p_stParam);
 tdstNodeInterpret *LNK_fn_p_Init(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                      tdstGetSetParam *p_stParam);
 

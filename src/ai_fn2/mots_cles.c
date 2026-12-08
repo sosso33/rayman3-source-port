@@ -70,3 +70,18 @@ tdstNodeInterpret *fn_p_stLoopKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpre
     AI_g_a_p_stLoopBody[lDepth] = p_stNode;
     return p_stNode;
 }
+
+/* 0x51eb0 — fin de boucle « n fois » : un tour de moins ; s'il en reste, on repart au début du corps, sinon la
+ * boucle est dépilée */
+tdstNodeInterpret *fn_p_stEndLoopKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    ubiS32 lDepth = AI_g_lLoopDepth;
+
+    (void)hSO;
+    if (lDepth == 0)
+        return p_stNode;
+    if (--AI_g_a_lLoopCount[lDepth - 1] > 0)
+        return AI_g_a_p_stLoopBody[lDepth - 1];
+    AI_g_lLoopDepth = lDepth - 1;
+    return p_stNode;
+}

@@ -17,6 +17,7 @@ ubiS32 MSWay_fn_lGetNumberWayPointInPath(tdstMSWay *p_stMSWay);
 WP_tdstWayPoint *MSWay_fn_hGetWayPointOfPath(tdstMSWay *p_stMSWay, int iIndex);
 MTH_tdxReal WP_fnx_WayPoint_GetRadius(WP_tdstWayPoint *hWP);
 void WP_fnv_WayPoint_GetVertex(WP_tdstWayPoint *hWP, MTH3D_tdstVector *p_stVertex);
+void WP_fnv_WayPoint_ComputeLocation(WP_tdstWayPoint *hWP, MTH3D_tdstVector *p_stLocation);
 ubiS32 WPG_fn_lGetLinkCapabilities(WP_tdstGraph *hGraph, WP_tdstWayPoint *hFrom, WP_tdstWayPoint *hTo,
                                    ubiU32 *p_ulCapabilities);
 ubiS32 WPG_fn_lChangeLinkCapabilities(WP_tdstGraph *hGraph, WP_tdstWayPoint *hFrom, WP_tdstWayPoint *hTo,
@@ -497,5 +498,61 @@ tdstNodeInterpret *fn_p_stTravelOnAGraph(HIE_tdstSuperObject *hSO, tdstNodeInter
     } else {
         fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmBadFunctionId, NULL);
     }
+    return p_stNode;
+}
+
+/* ---- Point de passage le plus proche dans un graphe ---- */
+
+#define AI_C_eFuncCloserAndCollisionWPInGraph 172
+#define AI_C_xNoDistanceYet -1.0f             /* distance du meilleur point quand aucun n'est retenu */
+
+MTH_tdxReal fn_xGetDistanceWaypointMax(void);
+MTH_tdxReal fn_xGetDistanceWaypointMin(void);
+
+/* 0x473c0 — fonction 172 : point du graphe (argument 2) le plus proche de la position (argument 1) parmi ceux
+ * dont le rayon contient la position et dont la distance est entre les bornes de l'IA (bornes ignorées si la
+ * distance maximale est nulle) ; aucun : 0 */
+tdstNodeInterpret *fn_p_stCloserAndCollisionWPInGraph(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                                      tdstGetSetParam *p_stParam)
+{
+    ubiS32 eFuncId = p_stNode[-1].lParam;
+    MTH_tdxReal xBest = AI_C_xNoDistanceYet;
+    MTH_tdxReal xMax = fn_xGetDistanceWaypointMax();
+    MTH_tdxReal xMin = fn_xGetDistanceWaypointMin();
+    MTH3D_tdstVector stPos, stWP;
+    MTH_tdxReal xDx, xDy, xDz, xSqDist, xDist;
+    void *hGraph, *hWayPoint, *hBest = NULL;
+    ubiS32 lNbWayPoints, lIndex, lTypeOfWP;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    stPos = p_stParam->uParam.stVector;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    hGraph = p_stParam->uParam.pValue;
+    if (eFuncId != AI_C_eFuncCloserAndCollisionWPInGraph) {
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmBadFunctionId, NULL);
+        return p_stNode;
+    }
+    if (hGraph != NULL) {
+        lNbWayPoints = WPG_fn_lNumberOfWaypointOfGraph(hGraph);
+        for (lIndex = 0; lIndex < lNbWayPoints; lIndex++) {
+            hWayPoint = WPG_fn_hGetWaypointOfGraph(hGraph, lIndex, &lTypeOfWP);
+            WP_fnv_WayPoint_ComputeLocation((WP_tdstWayPoint *)hWayPoint, &stWP);
+            xDx = stWP.xX - stPos.xX;
+            xDy = stWP.xY - stPos.xY;
+            xDz = stWP.xZ - stPos.xZ;
+            xSqDist = xDz * xDz + (xDx * xDx + xDy * xDy);
+            xDist = (MTH_tdxReal)sqrt(xSqDist);
+            if (xDist > WP_fnx_WayPoint_GetRadius((WP_tdstWayPoint *)hWayPoint))
+                continue;
+            if (xBest != AI_C_xNoDistanceYet && !(xDist < xBest))
+                continue;
+            if ((R3_FloatBits(xMax) & 0x7FFFFFFFu) != 0 && (xDist > xMax || xDist < xMin))
+                continue;
+            xBest = (MTH_tdxReal)sqrt(xSqDist);
+            hBest = hWayPoint;
+        }
+    }
+    p_stParam->uParam.pValue = hBest;
+    p_stParam->eType = AI_C_eGetSetTypeWayPointRef;
     return p_stNode;
 }

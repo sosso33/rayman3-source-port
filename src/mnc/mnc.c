@@ -10,7 +10,7 @@ extern char *MNC_g_a_pvAreaEnd[];
 extern char *MNC_g_a_pvAreaBegin[];
 extern ubiU32 MNC_g_ulLastChecksum;
 /* Répertoire du CD (supposé) : l'adresse est enregistrée sous ce nom par src/ai_fn1 (un seul nom par adresse) */
-extern ubiU8 AI_g_ucExecuteVariableFlag;
+extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé) */
 #define MNC_C_lOpenMode 0x8002              /* mode de _open : binaire, lecture et écriture */
 #define MNC_C_ulInsertCdStyle 0x40035       /* style de la boîte « insérer le CD » */
 #define MNC_C_iMessageBoxCancel 2           /* réponse qui quitte le jeu */
@@ -80,7 +80,7 @@ static ubiS32 MNC_fn_hOpenAreaFile(char *szFile, ACP_tdxBool bAskForCd)
     hFile = _open(szFile, MNC_C_lOpenMode);
     if (hFile == -1) {
         strcpy(szName, szFile);
-        sprintf(szFile, "%s\\%s", (char *)&AI_g_ucExecuteVariableFlag, szName);
+        sprintf(szFile, "%s\\%s", GAM_g_szRootDirectory, szName);
         hFile = _open(szFile, MNC_C_lOpenMode);
         while (hFile == -1) {
             if (bAskForCd) {

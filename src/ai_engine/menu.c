@@ -27,12 +27,7 @@ _Static_assert(sizeof(tdstKeyRedef) == 204, "tdstKeyRedef");
 #define C_eKeyRedefKeyOnly 1
 #define C_eKeyRedefPadOnly 2
 
-/* Page du menu (2672 octets ; vue partielle) */
-typedef struct tdstMenuPage {
-    ubiU8 aUnknown000[4];
-    ubiS32 lPageType;                         /* +0x04 */
-    ubiU8 aUnknown008[2672 - 8];
-} tdstMenuPage;
+/* Page du menu (tdstMenuPage) : ai_engine.h */
 
 typedef struct IPT_tdstEntryElement IPT_tdstEntryElement;
 typedef struct GLI_tdstMaterial GLI_tdstMaterial;
@@ -45,7 +40,6 @@ extern ubiS32 SND_g_lObjectTypeMenu;
 extern ubiU32 M2D_g_ulCurrentGrad;
 extern ubiU8 M2D_g_a_ucGrads[];
 extern ubiS32 M2D_g_lCurrentPage;
-extern tdstMenuPage M2D_g_a_stPages[];
 extern tdstKeyRedef M2D_g_a_stKeyRedef[C_lNbKeyRedef];
 extern GLI_tdstMaterial *M2D_g_a_hAlbumSnapShots[2];
 extern ubiS32 M2D_g_iAreYouSure;
@@ -331,4 +325,141 @@ void GrassFx_vSetCurrentGrass(void *hElement)
     if (hGrass == NULL)
         return;
     GrassFx_g_hCurrentGrass = hGrass;
+}
+
+/* ===================================================================================================== *
+ * Sons du menu, lignes de volume, attente d'une touche à redéfinir (lot jeu, vague 5)
+ * ===================================================================================================== */
+
+#define C_ulMenuSoundOpenA 3                  /* sons joués à l'ouverture du menu (supposé) */
+#define C_ulMenuSoundOpenB 8
+#define C_lNoObject (-1)
+#define C_lVolumeMax 127
+
+/* Lignes de volume (fn_vUpdateVolumeLineGameMenu2D) */
+#define C_ulVolumeLineMusic 0
+#define C_ulVolumeLineSound 1                 /* règle aussi l'ambiance et le menu */
+#define C_ulVolumeLineVoice 2
+
+/* Type de redéfinition (tdstKeyRedef.eType) */
+#define C_eKeyRedefBoth 3
+
+extern ubiU32 M2D_g_bMenuSoundEventsLoaded;
+extern ubiU32 M2D_g_a_ulMenuSoundEventIds[C_ulNbMenuSounds];
+extern ubiU32 M2D_g_bWaitForKeyToRedef;
+extern IPT_tdstEntryElement *M2D_g_hRedefKeyEntry;
+extern IPT_tdstEntryElement *M2D_g_hRedefPadEntry;
+extern ubiS32 GAM_g_lSoundLineSound;
+extern ubiS32 GAM_g_lSoundLineMusic;
+extern ubiS32 GAM_g_lSoundLineVoice;
+extern ubiS32 GAM_g_lSoundLineAmbiance;
+extern ubiS32 GAM_g_lSoundLineMenu;
+
+void *SND_fn_pstGetBlockEventFromId(ubiU32 ulId);
+void SND_fn_vPauseSound(void);
+void SND_fn_vSetVolumeLineSound(ubiS32 lLine, ubiS32 lVolume);
+void IPT_fn_vReadInput(ubiU32 ulTime);
+
+/* 0x1cdb00 — événements sonores du menu (cherchés une fois), pause des autres sons si ulPause vaut 1, sons
+ * d'ouverture */
+void fn_vInitSoundInGameMenu2D(ubiU32 ulPause)
+{
+    ubiS32 i;
+
+    if (M2D_g_bMenuSoundEventsLoaded != 1) {
+        for (i = 0; i < C_ulNbMenuSounds; i++)
+            M2D_g_a_hMenuSoundEvents[i] = SND_fn_pstGetBlockEventFromId(M2D_g_a_ulMenuSoundEventIds[i]);
+        M2D_g_bMenuSoundEventsLoaded = 1;
+    }
+    if (ulPause == 1)
+        SND_fn_vPauseSound();
+    if (M2D_g_a_hMenuSoundEvents[C_ulMenuSoundOpenA] != NULL)
+        SND_fn_s32SendRequestSound(C_lNoObject, C_lNoObject, SND_g_lObjectTypeMenu,
+                                   M2D_g_a_hMenuSoundEvents[C_ulMenuSoundOpenA], 0, NULL);
+    if (M2D_g_a_hMenuSoundEvents[C_ulMenuSoundOpenB] != NULL)
+        SND_fn_s32SendRequestSound(C_lNoObject, C_lNoObject, SND_g_lObjectTypeMenu,
+                                   M2D_g_a_hMenuSoundEvents[C_ulMenuSoundOpenB], 0, NULL);
+}
+
+/* 0x1cd7c0 — volume d'une ligne (ulValue sur ulMax, ramené à 0..127) et son de contrôle */
+void fn_vUpdateVolumeLineGameMenu2D(ubiU32 ulLine, ubiU32 ulValue, ubiU32 ulMax)
+{
+    ubiS32 lSoundLine;
+    ubiU32 ulSound;
+    ubiS32 lVolume;
+    ubiS32 lType;
+    void *hEvent;
+
+    switch ((ubiS32)ulLine) {
+    case C_ulVolumeLineMusic:
+        lSoundLine = GAM_g_lSoundLineMusic;
+        ulSound = C_ulMenuSoundAmbiance;
+        break;
+    case C_ulVolumeLineVoice:
+        lSoundLine = GAM_g_lSoundLineVoice;
+        ulSound = C_ulMenuSoundEffect;
+        break;
+    default:
+        lSoundLine = GAM_g_lSoundLineSound;
+        ulSound = C_ulMenuSoundVoice;
+        break;
+    }
+    if (ulValue == ulMax)
+        lVolume = C_lVolumeMax;
+    else
+        lVolume = (ubiS32)(ulValue * C_lVolumeMax / ulMax);
+    SND_fn_vSetVolumeLineSound(lSoundLine, lVolume);
+    if (ulLine == C_ulVolumeLineSound) {
+        SND_fn_vSetVolumeLineSound(GAM_g_lSoundLineAmbiance, lVolume);
+        SND_fn_vSetVolumeLineSound(GAM_g_lSoundLineMenu, lVolume);
+    }
+    if (ulSound >= C_ulNbMenuSounds)
+        return;
+    hEvent = M2D_g_a_hMenuSoundEvents[ulSound];
+    if (hEvent == NULL)
+        return;
+    switch ((ubiS32)ulSound) {
+    case C_ulMenuSoundEffect:
+        lType = SND_g_lObjectTypeSound;
+        break;
+    case C_ulMenuSoundAmbiance:
+        lType = SND_g_lObjectTypeAmbiance;
+        break;
+    case C_ulMenuSoundVoice:
+        lType = SND_g_lObjectTypeVoice;
+        break;
+    default:
+        lType = SND_g_lObjectTypeMenu;
+        break;
+    }
+    SND_fn_s32SendRequestSound(C_lNoObject, C_lNoObject, lType, hEvent, 0, NULL);
+}
+
+/* 0x1c9430 — bascule l'attente d'une touche à redéfinir : entrées clavier et manette de la commande choisie, ou
+ * fin d'attente (deux lectures des entrées pour vider l'état des touches) */
+void ChangeWaitForPressAKeyToRedef(void)
+{
+    tdstKeyRedef *p_stRedef;
+
+    M2D_g_bWaitForKeyToRedef = 1 - M2D_g_bWaitForKeyToRedef;
+    if (M2D_g_bWaitForKeyToRedef != 0) {
+        p_stRedef = &M2D_g_a_stKeyRedef[M2D_g_ulCurrentGrad + M2D_g_a_stPages[M2D_g_lCurrentPage].ulFirstEntry];
+        if (p_stRedef->eType == C_eKeyRedefKeyOnly) {
+            M2D_g_hRedefKeyEntry = IPT_fn_hGetEntryActionHandleForOptions(p_stRedef->szKeyAction);
+            M2D_g_hRedefPadEntry = NULL;
+        } else if (p_stRedef->eType == C_eKeyRedefPadOnly) {
+            M2D_g_hRedefKeyEntry = NULL;
+            M2D_g_hRedefPadEntry = IPT_fn_hGetEntryActionHandleForOptions(p_stRedef->szPadAction);
+        } else if (p_stRedef->eType == C_eKeyRedefBoth) {
+            M2D_g_hRedefKeyEntry = IPT_fn_hGetEntryActionHandleForOptions(p_stRedef->szKeyAction);
+            M2D_g_hRedefPadEntry = IPT_fn_hGetEntryActionHandleForOptions(p_stRedef->szPadAction);
+        }
+        return;
+    }
+    M2D_g_hRedefKeyEntry = NULL;
+    M2D_g_hRedefPadEntry = NULL;
+    GAM_g_stEngineStructure.ulCurrentTimerCount++;
+    IPT_fn_vReadInput(GAM_g_stEngineStructure.ulCurrentTimerCount);
+    GAM_g_stEngineStructure.ulCurrentTimerCount++;
+    IPT_fn_vReadInput(GAM_g_stEngineStructure.ulCurrentTimerCount);
 }

@@ -5,6 +5,7 @@
  * Globales : src/lnk/globals.tsv.
  */
 #include "lnk.h"
+#include "../platform/r3_port.h"
 
 /* États d'un acteur lié (lState, supposés) */
 #define LNK_C_lStateIdle 0
@@ -318,5 +319,332 @@ tdstNodeInterpret *LNK_fn_p_Init(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_
     p_stActor->ucFlag1484 = 0;
     p_stActor->lValue14b4 = 1;
     LNK_fn_vReturnInteger(p_stParam, 1);
+    return p_stNode;
+}
+
+/* ===================================================================================================== *
+ * Vague 5
+ * ===================================================================================================== */
+
+#define LNK_C_ulNbNetEvents 1000
+#define LNK_C_ulNetEventNoTime 30000000u     /* date d'un événement vide (supposé : « jamais ») */
+#define LNK_C_lInitialAgo 21                 /* valeur de LNK_g_lAgo après LNK_fn_p_InitAll */
+#define LNK_C_ucNoIndex 0xff
+#define LNK_C_xSpeedScale 1000.0f            /* ulFrameDuration : millièmes */
+#define LNK_C_xNearDistance 5.0f             /* sous cette longueur, le lien à deux points ralentit (supposé) */
+
+/* Vue de l'événement réseau (28 octets) : définition complète LNK_tdstNetEvent dans src/ai_interp/link.c */
+typedef struct LNK_tdstNetEventView {
+    ubiU8 aUnknown00[8];
+    ubiU32 ulTime;                           /* +0x08 */
+    ubiU8 aUnknown0c[0x10];
+} LNK_tdstNetEventView;
+_Static_assert(sizeof(LNK_tdstNetEventView) == 28, "LNK_tdstNetEventView");
+
+extern LNK_tdstNetEventView LNK_g_a_stNetEvents[LNK_C_ulNbNetEvents];
+extern ubiU16 LNK_g_uwNetEventIndex;
+extern ubiU16 LNK_g_uwNetEventCount;
+extern ubiS32 LNK_g_bNetEventAllowed;
+extern ubiS32 LNK_g_bNetEventSent;
+
+/* 0x8ffd0 : procédure sans effet */
+tdstNodeInterpret *LNK_fn_p_SetLag(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    (void)hSO;
+    return p_stNode;
+}
+
+/* 0x93d70 : vide les huit emplacements d'acteurs liés et la file des événements réseau */
+tdstNodeInterpret *LNK_fn_p_InitAll(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    ubiU32 i;
+
+    (void)hSO;
+    for (i = 0; i < LNK_C_ucNbLinkActors; i++) {
+        LNK_g_a_stLinkActors[i].hPartner = NULL;
+        LNK_g_a_stLinkActors[i].hPerso = NULL;
+        LNK_g_a_stLinkActors[i].ucIndex = LNK_C_ucNoIndex;
+    }
+    LNK_g_uwNetEventIndex = 0;
+    LNK_g_uwNetEventCount = 0;
+    for (i = LNK_C_ulNbNetEvents; i-- != 0;)
+        LNK_g_a_stNetEvents[i].ulTime = LNK_C_ulNetEventNoTime;
+    LNK_g_lAgo = LNK_C_lInitialAgo;
+    LNK_g_stDefaultCutPoint.xX = 0.0f;
+    LNK_g_stDefaultCutPoint.xY = 0.0f;
+    LNK_g_stDefaultCutPoint.xZ = 0.0f;
+    return p_stNode;
+}
+
+/* 0x922f0 : direction du lien depuis son dernier point de coupure (vers l'avant-dernier), mise à la longueur
+ * vitesse / distance ; argument : vitesse (sinon xLaunchSpeed). Lien réduit à moins de deux points : état
+ * « décroché ». Distance nulle : l'avant-dernier point est supprimé (s'il en reste plus de deux), vecteur nul. */
+tdstNodeInterpret *LNK_fn_p_FollowLinkDirection(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                                tdstGetSetParam *p_stParam)
+{
+    HIE_tdstSuperObject *hPerso;
+    LNK_tdstLinkActor *p_stActor;
+    MTH3D_tdstVector stDir;
+    tdstGetSetParam stParam;
+    MTH_tdxReal xSpeed, xDist;
+    ubiU8 ucNb;
+
+    fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(p_stNode[-1].lParam), hSO, &hPerso);
+    stDir.xX = 0.0f;
+    stDir.xY = 0.0f;
+    stDir.xZ = 0.0f;
+    /* l'original cherche l'acteur de hSO lui-même : le personnage de l'ultra-opérateur n'est pas utilisé */
+    p_stActor = LNK_fn_p_stFindActor(hSO);
+    if (p_stActor != NULL) {
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
+        if (stParam.eType == AI_C_eGetSetTypeReal)
+            xSpeed = stParam.uParam.xValue;
+        else
+            xSpeed = (MTH_tdxReal)stParam.uParam.lValue;
+        if (!(xSpeed > 0.0f))
+            xSpeed = p_stActor->xLaunchSpeed;
+        ucNb = p_stActor->ucNbCutPoints;
+        if (ucNb > 1) {
+            MTH3D_tdstVector *p_stLast = &p_stActor->a_stCutPoints[ucNb - 1].stPosition;
+            MTH3D_tdstVector *p_stPrev = &p_stActor->a_stCutPoints[ucNb - 2].stPosition;
+            MTH_tdxReal xDX = p_stPrev->xX - p_stLast->xX;
+            MTH_tdxReal xDY = p_stPrev->xY - p_stLast->xY;
+            MTH_tdxReal xDZ = p_stPrev->xZ - p_stLast->xZ;
+
+            stDir.xX = xDX;
+            stDir.xY = xDY;
+            stDir.xZ = xDZ;
+            xDist = (MTH_tdxReal)sqrt(xDZ * xDZ + (xDX * xDX + xDY * xDY));
+            if (p_stActor->ulFrameDuration != 0)
+                xSpeed = xSpeed * (MTH_tdxReal)p_stActor->ulFrameDuration / LNK_C_xSpeedScale;
+            else
+                xSpeed = 1.0f;
+            if (xDist > 0.0f) {
+                if (ucNb == 2) {
+                    /* lien direct : longueur entre les deux extrémités, adoucie de près */
+                    MTH3D_tdstVector *p_stA = &p_stActor->a_stCutPoints[0].stPosition;
+                    MTH3D_tdstVector *p_stB = &p_stActor->a_stCutPoints[1].stPosition;
+                    MTH_tdxReal xAX = p_stA->xX - p_stB->xX;
+                    MTH_tdxReal xAY = p_stA->xY - p_stB->xY;
+                    MTH_tdxReal xAZ = p_stA->xZ - p_stB->xZ;
+
+                    xDist = (MTH_tdxReal)sqrt(xAZ * xAZ + (xAX * xAX + xAY * xAY));
+                    if (xDist < LNK_C_xNearDistance)
+                        xDist = (MTH_tdxReal)((double)xDist * (3.5 - (double)(xDist * 0.5f)));
+                }
+                xDist = xSpeed / xDist;
+                stDir.xX = stDir.xX * xDist;
+                stDir.xY = stDir.xY * xDist;
+                stDir.xZ = stDir.xZ * xDist;
+            } else {
+                if (ucNb > 2)
+                    fn_DeleteCutPoint(p_stActor, (ubiU8)(ucNb - 2), (ubiU8)(ucNb - 2));
+                stDir.xX = 0.0f;
+                stDir.xY = 0.0f;
+                stDir.xZ = 0.0f;
+            }
+        } else {
+            p_stActor->lState = LNK_C_lStateUnlaunched;
+            fn_StateConstructor(p_stActor);
+        }
+    }
+    p_stParam->uParam.stVector = stDir;
+    p_stParam->eType = AI_C_eGetSetTypeVector;
+    return p_stNode;
+}
+
+#define LNK_C_lStateLaunched 1               /* lien tendu entre ses deux objets (supposé) */
+#define LNK_C_lStateCrunchStart 2            /* lien qui se replie vers l'objet de départ (supposé) */
+#define LNK_C_lStateCrunchEnd 3              /* lien qui se replie vers l'objet d'arrivée (supposé) */
+#define LNK_C_ulNetEventCutPoints 107        /* événement réseau envoyé après le déplacement des points (supposé) */
+#define LNK_C_xStartHeight 1.2f              /* hauteur du point de départ au-dessus de son objet */
+#define LNK_C_xEndHeight 0.05f               /* hauteur du point d'arrivée au-dessus de son objet */
+#define LNK_C_xStraightMax 60.0f             /* xStraightValue au-delà de laquelle le lien droit cède (supposé) */
+
+/* Résultats de LNK_fn_p_DoBehaviour (supposés) */
+#define LNK_C_ulBehaviourIdle 0
+#define LNK_C_ulBehaviourActive 1
+#define LNK_C_ulBehaviourLaunching 2
+#define LNK_C_ulBehaviourCrunchedStart 3
+#define LNK_C_ulBehaviourCrunchedEnd 4
+#define LNK_C_ulBehaviourStraightBroken 5
+
+/* Envoi autorisé 9 fois sur 10 (supposé : perte de paquets simulée) */
+static ubiS32 LNK_fn_bRandomSend(void)
+{
+    return (rand() % 10) < 9;
+}
+
+/* Point de coupure placé sur l'objet (translation de sa matrice globale), relevé de xHeight */
+static void LNK_fn_vPlaceCutPoint(LNK_tdstCutPoint *p_stCut, HIE_tdstSuperObject *const *p_hSO, MTH_tdxReal xHeight)
+{
+    LNK_fn_vCopyPosition(&p_stCut->stPosition, p_hSO);
+    p_stCut->stPosition.xZ = p_stCut->stPosition.xZ + xHeight;
+}
+
+/* Suivant d'un objet de départ dans la chaîne des liens : objet d'arrivée du premier acteur placé qui part de lui */
+static HIE_tdstSuperObject *LNK_fn_hNextInChain(HIE_tdstSuperObject *hObject)
+{
+    ubiU8 i;
+
+    if (hObject == NULL)
+        return NULL;
+    for (i = 0; i < LNK_C_ucNbLinkActors; i++)
+        if (LNK_g_a_stLinkActors[i].hStartObject == hObject && (ubiS8)LNK_g_a_stLinkActors[i].ucIndex >= 0)
+            return LNK_g_a_stLinkActors[i].hEndObject;
+    return NULL;
+}
+
+/* 0x92f60 : une trame du lien du personnage : horloges et envois réseau, puis selon l'état : lancement,
+ * suivi des objets et des points de coupure, repli. Rend à l'IA un entier décrivant la situation. */
+tdstNodeInterpret *LNK_fn_p_DoBehaviour(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                        tdstGetSetParam *p_stParam)
+{
+    LNK_tdstLinkActor *p_stActor = LNK_fn_p_stFindActor(hSO);
+    ubiS32 lOldState;
+    ubiU32 ulResult;
+    ubiU8 ucNb;
+
+    if (p_stActor == NULL) {
+        LNK_fn_vReturnInteger(p_stParam, 0);
+        return p_stNode;
+    }
+    lOldState = p_stActor->lState;
+    p_stActor->ulCurrentTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
+    if (p_stActor->bHasPartner != 0) {
+        if (p_stActor->ulCurrentTime - (ubiU32)p_stActor->lValue14ac > (ubiU32)p_stActor->lSendDataRate) {
+            p_stActor->lValue14ac = (ubiS32)p_stActor->ulCurrentTime;
+            p_stActor->lValue14b4 = LNK_fn_bRandomSend();
+        } else {
+            p_stActor->lValue14b4 = 0;
+        }
+        if (p_stActor->ulCurrentTime - p_stActor->ulLastStatusTime > (ubiU32)p_stActor->lSendStatusPeriod) {
+            p_stActor->ulLastStatusTime = p_stActor->ulCurrentTime;
+            LNK_g_bNetEventAllowed = LNK_fn_bRandomSend();
+        } else {
+            LNK_g_bNetEventAllowed = 0;
+        }
+    } else {
+        p_stActor->lValue14b4 = 0;
+        LNK_g_bNetEventAllowed = 0;
+    }
+    LNK_g_bNetEventSent = p_stActor->lValue14b4;
+    p_stActor->lValue1498++;
+
+    ucNb = p_stActor->ucNbCutPoints;
+    switch (p_stActor->lState) {
+    case LNK_C_lStateLaunched: {
+        ubiU16 uw;
+
+        LNK_fn_vPlaceCutPoint(&p_stActor->a_stCutPoints[0], &p_stActor->hStartObject, LNK_C_xStartHeight);
+        LNK_fn_vPlaceCutPoint(&p_stActor->a_stCutPoints[ucNb - 1], &p_stActor->hEndObject, LNK_C_xEndHeight);
+        if (p_stActor->bHasPartner != 0) {
+            fn_NetReceiveEvents(p_stActor);
+        } else if (p_stActor->lFlagStraight != 0) {
+            fn_CheckStraightCollision(p_stActor);
+        } else {
+            ubiS32 lLast;
+            ubiU16 uwNbMoved;
+
+            fn_DeleteLoops(p_stActor);
+            lLast = (ubiS32)p_stActor->ucNbCutPoints - 1;
+            for (uw = 0; (ubiS32)uw < lLast; uw++)
+                fn_CheckNewCutPoint(p_stActor, uw);
+            uw = 0;
+            while ((ubiS32)uw < (ubiS32)p_stActor->ucNbCutPoints - 2)
+                if (fn_CheckDeletedCutPoint(p_stActor, uw) == 0)
+                    uw++;
+            uwNbMoved = (ubiU16)(p_stActor->ucNbCutPoints - 2);
+            if (uwNbMoved != 0) {
+                for (uw = 0; uw < uwNbMoved; uw++)
+                    fn_MoveCutPoint(p_stActor, uw);
+                if (LNK_g_bNetEventAllowed != 0)
+                    fn_NetSendEvent(p_stActor, LNK_C_ulNetEventCutPoints, 0, &LNK_g_stDefaultCutPoint, 0.0f);
+            }
+        }
+        /* position de chaque point (sauf le dernier) mémorisée */
+        {
+            ubiS32 lNb = (ubiS32)p_stActor->ucNbCutPoints - 1;
+
+            for (uw = 0; (ubiS32)uw < lNb; uw++) {
+                LNK_tdstCutPoint *p_stCut = &p_stActor->a_stCutPoints[uw];
+
+                R3_CopyWord(&p_stCut->stOtherPosition.xX, &p_stCut->stPosition.xX);
+                R3_CopyWord(&p_stCut->stOtherPosition.xY, &p_stCut->stPosition.xY);
+                R3_CopyWord(&p_stCut->stOtherPosition.xZ, &p_stCut->stPosition.xZ);
+            }
+        }
+        fn_DisplayLink(p_stActor, 1);
+        break;
+    }
+    case LNK_C_lStateIdle:
+        LNK_fn_vPlaceCutPoint(&p_stActor->a_stCutPoints[0], &p_stActor->hStartObject, LNK_C_xStartHeight);
+        LNK_fn_vPlaceCutPoint(&p_stActor->a_stCutPoints[1], &p_stActor->hEndObject, LNK_C_xEndHeight);
+        switch (fn_Launch(p_stActor)) {
+        case 0:
+            fn_DisplayLink(p_stActor, 0);   /* affiché deux fois dans l'original */
+            break;
+        case 1: {
+            /* chaîne des liens refermée sur l'objet de départ : lien tendu, sinon repli */
+            HIE_tdstSuperObject *hObject = p_stActor->hStartObject;
+
+            do
+                hObject = LNK_fn_hNextInChain(hObject);
+            while (hObject != NULL && hObject != p_stActor->hStartObject);
+            p_stActor->lState = (hObject != NULL) ? LNK_C_lStateLaunched : LNK_C_lStateCrunchEnd;
+            fn_StateConstructor(p_stActor);
+            break;
+        }
+        case 2:
+            p_stActor->lState = LNK_C_lStateCrunchEnd;
+            fn_StateConstructor(p_stActor);
+            break;
+        default:
+            break;
+        }
+        fn_DisplayLink(p_stActor, 0);
+        break;
+    case LNK_C_lStateCrunchStart:
+    case LNK_C_lStateCrunchEnd:
+        if (lOldState == LNK_C_lStateCrunchStart)
+            LNK_fn_vPlaceCutPoint(&p_stActor->a_stCutPoints[0], &p_stActor->hStartObject, LNK_C_xStartHeight);
+        else
+            LNK_fn_vPlaceCutPoint(&p_stActor->a_stCutPoints[0], &p_stActor->hEndObject, LNK_C_xEndHeight);
+        if (fn_CrunchLink(p_stActor) != 0) {
+            p_stActor->ucNbCutPoints = 0;
+            p_stActor->lState = LNK_C_lStateKilled;
+            fn_StateConstructor(p_stActor);
+        } else {
+            fn_DisplayLink(p_stActor, lOldState == LNK_C_lStateCrunchStart ? 2 : 3);
+        }
+        break;
+    default:
+        break;
+    }
+
+    p_stActor->ulFrameDuration = p_stActor->ulCurrentTime - p_stActor->ulTime14a0;
+    p_stActor->ulTime14a0 = p_stActor->ulCurrentTime;
+    switch (p_stActor->lState) {
+    case LNK_C_lStateKilled:
+        if (lOldState == LNK_C_lStateCrunchStart)
+            ulResult = LNK_C_ulBehaviourCrunchedStart;
+        else if (lOldState == LNK_C_lStateCrunchEnd)
+            ulResult = LNK_C_ulBehaviourCrunchedEnd;
+        else
+            ulResult = LNK_C_ulBehaviourIdle;
+        break;
+    case LNK_C_lStateIdle:
+        ulResult = LNK_C_ulBehaviourLaunching;
+        break;
+    default:
+        if (p_stActor->lFlagStraight != 0 && !(p_stActor->xStraightValue < LNK_C_xStraightMax)) {
+            p_stActor->xStraightValue = 0.0f;
+            ulResult = LNK_C_ulBehaviourStraightBroken;
+        } else {
+            ulResult = LNK_C_ulBehaviourActive;
+        }
+        break;
+    }
+    LNK_fn_vReturnInteger(p_stParam, (ubiS32)ulResult);
     return p_stNode;
 }

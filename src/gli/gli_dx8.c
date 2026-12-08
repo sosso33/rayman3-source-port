@@ -8,21 +8,7 @@
 #include "gli_dx8.h"
 #include "../platform/r3_port.h"
 
-/* ---- États de rendu mémorisés par le pilote (76 octets ; seuls les champs lus ici sont nommés) ---- */
-typedef struct GLI_tdstDX8RenderStates_ {
-    ubiU32 ulSrcBlend;                       /* +0x00 D3DRS_SRCBLEND */
-    ubiU32 ulDestBlend;                      /* +0x04 D3DRS_DESTBLEND */
-    float xCullMode;                         /* +0x08 D3DRS_CULLMODE, rangé en flottant */
-    ubiU8 aUnknown0c[0x34 - 0x0c];
-    ubiU32 ulAlphaBlendEnable;               /* +0x34 D3DRS_ALPHABLENDENABLE */
-    ubiU8 aUnknown38[0x3c - 0x38];
-    ubiU32 ulZWriteEnable;                   /* +0x3c D3DRS_ZWRITEENABLE */
-    ubiU32 ulZEnable;                        /* +0x40 D3DRS_ZENABLE */
-    ubiU8 aUnknown44[0x48 - 0x44];
-    ubiU32 ulColorWriteEnable;               /* +0x48 D3DRS_COLORWRITEENABLE */
-} GLI_tdstDX8RenderStates;
-R3_CHECK_OFFSET(GLI_tdstDX8RenderStates, ulZEnable, 0x40);
-_Static_assert(sizeof(GLI_tdstDX8RenderStates) == 0x4c, "GLI_tdstDX8RenderStates");
+/* États de rendu mémorisés par le pilote : GLI_tdstDX8RenderStates (gli_dx8.h) */
 
 /* ---- États des étages de texture mémorisés par le pilote (352 octets ; vue partielle) ---- */
 typedef struct GLI_tdstDX8StageState_ {
@@ -125,7 +111,7 @@ extern void *GLI_g_a2_p_vGeometricArrayCopy[2];
 extern ubiS32 GLI_g_a2_lGeometricArraySize[2];
 extern ubiU32 GLI_g_ulSpriteEngineUnknown5d0;
 extern GLI_tdstD3DMatrix GLI_DX8_g_stIdentityMatrix;
-extern ubiU8 AI_g_ucExecuteVariableFlag;        /* en fait : début du chemin du CD (chaîne) */
+extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé) */
 extern char GLI_g_szSnapShotExtension[];
 extern ubiU8 GLI_g_bSinusTableNotComputed;
 
@@ -553,7 +539,7 @@ void GLI_fn_vOpenBigFileTextures(char *szName)
     GLI_g_p_stBigFileTextures = FIL_fn_vOpenConcatFile(szName);
     if (GLI_g_p_stBigFileTextures == NULL) {
         strcpy(szSavedName, szName);
-        sprintf(szName, "%s\\%s", (char *)&AI_g_ucExecuteVariableFlag, szSavedName);
+        sprintf(szName, "%s\\%s", GAM_g_szRootDirectory, szSavedName);
         GLI_g_p_stBigFileTextures = FIL_fn_vOpenConcatFile(szName);
         while (GLI_g_p_stBigFileTextures == NULL) {
             if (Erm_fn_iMessageBox((char *)"Please insert the CD", (char *)"Please insert the CD", GLI_C_ulInsertCDStyle) ==
@@ -1971,4 +1957,69 @@ void GLI_fn_vCreateTextureForRendering(void)
                                      GLI_DX8_g_p_stRenderTextureZBuffer);
     GLI_ClearZBufferRegion(0, 0, 0, 0);
     IDirect3DDevice8_BeginScene(GLI_DX8_g_p_stDevice);
+}
+
+/* ==== Vague 5 (lot affichage) : verrouillage du tampon 3D des sprites ==================================== */
+
+#define D3DLOCK_NOOVERWRITE 0x1000u
+#define GLI_C_lVB3DMaxVertices 4000
+
+/* 0x10f6e0 : prépare l'ajout de ulNbVertices sommets au tampon 3D des sprites du monde. Tampon trop plein :
+ * les sprites en attente sont dessinés et le tampon repart de zéro (verrou « discard ») ; sinon, si la texture du
+ * matériau courant change, ils sont dessinés et le tampon est reverrouillé à la suite (« no overwrite »). */
+void M_LockVB3DOpt(ubiU32 ulNbVertices)
+{
+    DX8_HRESULT hResult;
+
+    if ((ubiU32)GLI_g_lNbVerticesInVB3D + ulNbVertices < GLI_C_lVB3DMaxVertices) {
+        if (GLI_g_ulSpriteEngineUnknown5d0 ==
+            (ubiU32)GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->a_stMultiMaterial[0].pst_Texture)
+            return;
+        GLI_vEndWorldSprites();
+        GLI_g_p_stWorldSpriteMaterial = GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial;
+        GLI_g_ulSpriteEngineUnknown5d0 =
+            (ubiU32)GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->a_stMultiMaterial[0].pst_Texture;
+        hResult = IDirect3DVertexBuffer8_Lock(GLI_g_p_stVB3DVertexBuffer, 0, 0, (ubiU8 **)&GLI_g_d_stVB3D,
+                                              D3DLOCK_NOOVERWRITE);
+        if (hResult < 0)
+            GLI_g_d_stVB3D = NULL;
+        else
+            GLI_g_a_bVB3DLocked[GLI_g_ulCurrentVB3D] = 1;
+        return;
+    }
+    GLI_vEndWorldSprites();
+    hResult = IDirect3DVertexBuffer8_Lock(GLI_g_p_stVB3DVertexBuffer, 0, 0, (ubiU8 **)&GLI_g_d_stVB3D, D3DLOCK_DISCARD);
+    if (hResult < 0) {
+        GLI_g_d_stVB3D = NULL;
+        return;
+    }
+    GLI_g_lNbVerticesInVB3D = 0;
+    GLI_g_a_bVB3DLocked[GLI_g_ulCurrentVB3D] = 1;
+    GLI_g_lFirstUndrawnVertexInVB3D = 0;
+}
+
+/* ==== Vague 5 (lot affichage) : bandes cinémascope ======================================================= */
+
+extern GLI_tdstMaterial GLI_g_stCinemascopeMaterial;
+extern ubiS32 GLI_g_bCinemascopeMaterialReady;
+
+#define GLI_C_ulPercent 100
+
+/* 0x104f20 : deux bandes noires, en haut (ulTopPercent % de la hauteur, + 1 ligne) et en bas (ulBottomPercent %) */
+void GLI_fn_vDrawCinemascopeBorders(GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulTopPercent, ubiU32 ulBottomPercent)
+{
+    ubiU32 ulHeight, ulTop, ulBottom;
+
+    if (GLI_g_bCinemascopeMaterialReady == 0) {
+        memset(&GLI_g_stCinemascopeMaterial, 0, sizeof(GLI_tdstMaterial));
+        GLI_Material_fn_vInitMultiTexturePart(&GLI_g_stCinemascopeMaterial);
+        GLI_g_bCinemascopeMaterialReady = 1;
+    }
+    ulHeight = p_stVpt->ulUnknown00;
+    ulTop = ulHeight * ulTopPercent / GLI_C_ulPercent + 1;
+    GLI_vDraw2DRectangleWithColor(0.0f, (float)p_stVpt->ulWidth, 0.0f, (float)(ubiS32)ulTop,
+                                  &GLI_g_stCinemascopeMaterial, 0);
+    ulBottom = ulHeight * ulBottomPercent / GLI_C_ulPercent;
+    GLI_vDraw2DRectangleWithColor(0.0f, (float)p_stVpt->ulWidth, (float)(ubiS32)(ulTop + ulBottom - 1),
+                                  (float)p_stVpt->ulUnknown00, &GLI_g_stCinemascopeMaterial, 0);
 }

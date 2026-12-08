@@ -1,0 +1,3 @@
+# Globales des effets de surface (WaterFx, FireFx, GrassFx, J_) : nom<TAB>décalage données<TAB>taille<TAB>type : rôle
+WaterFx_g_hList	0x19af28	4	FX_tdstWaterFxNode* : objets d'eau du niveau
+GrassFx_g_bLayersDone	0x18ae78	4	ubiU32 : plus de couche d'herbe à dessiner (supposé)

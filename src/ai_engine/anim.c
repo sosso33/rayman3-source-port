@@ -338,3 +338,22 @@ void fn_vChangeStorageBank(ubiU8 ucBank)
     A3D_g_p_vTable384 = p_v1;
     A3D_g_p_vTable380 = p_v0;
 }
+
+#define C_ulNbAnimBanks 100
+#define C_uwNbAnimSlots 13
+
+/* 0x18df60 — remet à zéro les tailles de pile des banques d'animations 1 à 99, puis rend la banque 0 courante
+ * (fn_vChangeStorageBank en ligne dans l'original) */
+void fn_vReinitAnimsStackSizes(void)
+{
+    ubiU32 ulBank;
+    ubiU16 uwSlot;
+
+    for (ulBank = 1; ulBank < C_ulNbAnimBanks; ulBank++) {
+        for (uwSlot = 0; uwSlot < C_uwNbAnimSlots; uwSlot++) {
+            if (PLD_g_a_stAnimBank[ulBank][uwSlot].ulStackSize != 0)
+                PLD_g_a_stAnimBank[ulBank][uwSlot].ulStackSize = 0;
+        }
+    }
+    fn_vChangeStorageBank(0);
+}

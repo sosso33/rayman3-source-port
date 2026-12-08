@@ -34,6 +34,14 @@ typedef struct INO_tdstJoyCaps {
 } INO_tdstJoyCaps;
 R3_CHECK_OFFSET(INO_tdstJoyCaps, a_stAxis, 0x10);
 
+/* Caractéristiques du clavier (même champ p_stCaps, vue partielle) */
+typedef struct INO_tdstKeyboardCaps {
+    ubiU8 aUnknown00[0x0a];
+    ubiS16 swLayout;                  /* +0x0a non nul : touches des séquences gardées telles quelles (supposé :
+                                       * clavier QWERTY) ; nul : converties d'AZERTY en QWERTY */
+} INO_tdstKeyboardCaps;
+R3_CHECK_OFFSET(INO_tdstKeyboardCaps, swLayout, 0x0a);
+
 /* État courant de la manette */
 /* Drapeaux d'état d'un périphérique (premier octet de son état, tous types) */
 #define INO_C_ucStateConnected 0x01   /* périphérique présent (supposé) */
@@ -111,22 +119,77 @@ typedef struct INO_tdstMouseHistoric {
     ubiU32 ulTime;                    /* +0x04 */
 } INO_tdstMouseHistoric;
 
+/* Objets COM du portage de DirectInput (IndirectX) : premier mot = table des méthodes. Seules les méthodes
+ * appelées sont nommées, d'après l'usage (décalages propres au portage) */
+typedef struct INO_tdstDIEffectVtbl {
+    void *a_pUnknown00[10];
+    ubiS32 (*p_fnStart)(void *This, ubiU32 ulIterations, ubiU32 ulFlags);   /* +0x28 */
+    ubiS32 (*p_fnStop)(void *This);                                          /* +0x2c */
+    void *a_pUnknown30[2];
+    ubiS32 (*p_fnRelease)(void *This);                                       /* +0x38 */
+} INO_tdstDIEffectVtbl;
+typedef struct INO_tdstDIEffectObject {
+    INO_tdstDIEffectVtbl *p_stVtbl;
+} INO_tdstDIEffectObject;
+
+typedef struct INO_tdstDIDeviceVtbl {
+    void *a_pUnknown00[6];
+    ubiS32 (*p_fnGetCapabilities)(void *This, void *p_stCaps);              /* +0x18 */
+    void *a_pUnknown1c[18];
+    ubiS32 (*p_fnSendForceFeedbackCommand)(void *This, ubiU32 ulCommand);    /* +0x64 */
+} INO_tdstDIDeviceVtbl;
+typedef struct INO_tdstDIDeviceObject {
+    INO_tdstDIDeviceVtbl *p_stVtbl;
+} INO_tdstDIDeviceObject;
+
+#define INO_C_ulDISFFC_PAUSE 0x04
+#define INO_C_ulDISFFC_CONTINUE 0x08
+
+/* DIEFFECT de DirectInput (56 octets) */
+typedef struct INO_tdstDIEffect {
+    ubiU32 ulSize;                    /* +0x00 */
+    ubiU32 ulFlags;                   /* +0x04 */
+    ubiU32 ulDuration;                /* +0x08 */
+    ubiU32 ulSamplePeriod;            /* +0x0c */
+    ubiU32 ulGain;                    /* +0x10 */
+    ubiU32 ulTriggerButton;           /* +0x14 */
+    ubiU32 ulTriggerRepeatInterval;   /* +0x18 */
+    ubiU32 ulNbAxes;                  /* +0x1c */
+    ubiU32 *a_ulAxes;                 /* +0x20 */
+    ubiS32 *a_lDirection;             /* +0x24 */
+    void *p_stEnvelope;               /* +0x28 */
+    ubiU32 ulTypeSpecificParamsSize;  /* +0x2c */
+    void *p_vTypeSpecificParams;      /* +0x30 */
+    ubiU32 ulStartDelay;              /* +0x34 */
+} INO_tdstDIEffect;
+R3_CHECK_OFFSET(INO_tdstDIEffect, ulStartDelay, 0x34);
+
+/* Effet de retour de force (88 octets) */
+typedef struct INO_tdstFFBEffect {
+    ubiU32 ulEndTime;                 /* +0x00 date de fin (supposé ; 0 : arrêté) */
+    ubiS32 lMagnitude;                /* +0x04 force constante (DICONSTANTFORCE, sur 10000) */
+    INO_tdstDIEffect stEffect;        /* +0x08 */
+    ubiU32 ulUnknown40;               /* +0x40 */
+    ubiU8 aUnknown44[0x54 - 0x44];
+    INO_tdstDIEffectObject *p_stEffect; /* +0x54 effet créé (NULL : aucun) */
+} INO_tdstFFBEffect;
+R3_CHECK_OFFSET(INO_tdstFFBEffect, p_stEffect, 0x54);
+
 /* Description d'un périphérique (table INO_g_a_stDeviceDesc, 2612 octets) */
 #define INO_C_lMaxDevices 20
 #define INO_C_lNbFFBEffects 3
-typedef struct INO_tdstFFBEffect {
-    ubiS32 lMagnitude;                /* +0x00 force de l'effet (sur 10000, supposé) */
-    ubiU8 aUnknown04[0x54];
-} INO_tdstFFBEffect;
+#define INO_C_lNbPreCreatedEffects 20
 typedef struct INO_tdstDeviceDesc {
     ubiU8 aUnknown000[0x24];
     ubiU32 ulType;                    /* +0x024 type (octet de poids faible : INO_C_ucType…) */
-    ubiU8 aUnknown028[0x24c - 0x28];
-    INO_tdstFFBEffect a3_stEffect[INO_C_lNbFFBEffects]; /* +0x24c */
-    ubiU8 aUnknown354[0xa30 - 0x354];
+    ubiU8 aUnknown028[0x244 - 0x28];
+    INO_tdstDIDeviceObject *p_stDIDevice; /* +0x244 périphérique DirectInput */
+    INO_tdstFFBEffect a3_stEffect[INO_C_lNbFFBEffects];                  /* +0x248 */
+    INO_tdstFFBEffect a20_stPreCreatedEffect[INO_C_lNbPreCreatedEffects]; /* +0x350 */
     struct stDevice *hDevice;         /* +0xa30 */
 } INO_tdstDeviceDesc;
-R3_CHECK_OFFSET(INO_tdstDeviceDesc, a3_stEffect, 0x24c);
+R3_CHECK_OFFSET(INO_tdstDeviceDesc, a3_stEffect, 0x248);
+R3_CHECK_OFFSET(INO_tdstDeviceDesc, a20_stPreCreatedEffect, 0x350);
 R3_CHECK_OFFSET(INO_tdstDeviceDesc, hDevice, 0xa30);
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(INO_tdstDeviceDesc) == 2612, "INO_tdstDeviceDesc");
@@ -137,13 +200,14 @@ typedef struct INO_tdstMouseState {
     ubiU8 ucFlags;                    /* +0x00 INO_C_ucState…, INO_C_ucStateLinkedToGLD */
     ubiU8 aPad01[3];
     ubiU32 ulButtons;                 /* +0x04 */
-    ubiU8 aUnknown08[0x28 - 0x08];
+    ubiS32 a_lAxis[3];                /* +0x08 déplacements bruts (X, Y, molette ; supposé) */
+    ubiU8 aUnknown14[0x28 - 0x14];
     ubiS16 swGLDDevice;               /* +0x28 périphérique d'affichage associé */
     ubiU16 uwPad2a;
     MTH_tdxReal xUnknown2c;           /* +0x2c mis à 1 à l'association (supposé : échelle) */
     MTH_tdxReal xX;                   /* +0x30 position du pointeur dans la fenêtre, de 0 à 1 */
     MTH_tdxReal xY;                   /* +0x34 */
-    ubiU8 aUnknown38[0x3c - 0x38];
+    ubiS16 (*p_fnLinkWithGLD)(struct stDevice *p_stDevice, ubiS16 swGLDDevice); /* +0x38 INO_fn_wLinkMouseWithGLD */
     MTH_tdxReal xUnknown3c;           /* +0x3c mis à 1 à l'association (supposé) */
 } INO_tdstMouseState;
 R3_CHECK_OFFSET(INO_tdstMouseState, xY, 0x34);

@@ -151,3 +151,8 @@ GLI_g_a2_lGeometricArraySize	0x19ae28	8	ubiS32[2] : tailles (octets) de ces tamp
 GLI_g_a_stTransparentWorldSprites	0x18b5a8	61440	GLI_tdstTransparentWorldSprite[1024] : sprites transparents en attente (60 octets chacun)
 GLI_g_bDrawTransparentSpritesNow	0x1f89e8	4	ubiU32 : non nul : sprites transparents dessinés tout de suite au lieu d'être mis en attente (supposé)
 GLI_g_lCurrentSortKey	0x271c3c	4	ubiS32 : clé de tri des éléments mis en attente (supposé)
+GLI_g_ucDynShadowParam	0x44a4	1	ubiU8 : dernier paramètre de GLI_vSetDynShadowParam (zone du TOC ; rôle inconnu)
+GLI_g_stSpriteGenUp	0x19a630	12	MTH3D_tdstVector : axe « hauteur » des sprites générés sur les faces (normale × taille Y ; supposé)
+GLI_g_stSpriteGenSide	0x19a63c	12	MTH3D_tdstVector : axe « largeur » (normale ^ visée, normé × taille X ; supposé)
+GLI_g_stCinemascopeMaterial	0x18b3e0	392	GLI_tdstMaterial : matériau (noir) des bandes cinémascope
+GLI_g_bCinemascopeMaterialReady	0x448c	4	ubiS32 : matériau des bandes cinémascope initialisé (zone du TOC)

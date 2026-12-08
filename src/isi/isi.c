@@ -277,3 +277,81 @@ void ISI_fn_vFreeISI(void *hISI)
     HMU_fn_vFree((void **)&p_stISI->d_stLOD, 0);
     HMU_fn_vFree((void **)&p_stISI, 0);
 }
+
+/* ===================================================================================================== *
+ * Vague 5 : création des ISI, lightmaps sans texture
+ * ===================================================================================================== */
+#include "../platform/r3_port.h"
+
+#define ISI_C_xDefaultLightMapU 0.5f
+#define ISI_C_xDefaultIntensity 32000            /* couleur grise initiale des sommets */
+
+void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
+
+/* 0x142d10 : coordonnées de lightmap du niveau de détail xLOD (xNb sommets, toutes à 0,5) */
+void *ISI_fn_pCreateISILODLightMapU(void *hISI, ubiS16 xLOD, ubiS16 xNb)
+{
+    float *d_xU = (float *)HMU_fn_p_vMalloc((ubiU32)(xNb * (ubiS32)sizeof(float)), 0);
+    ubiS16 i;
+
+    ISI_fn_p_stGetLOD(hISI, xLOD)->d_VertexRLILightMapU = d_xU;
+    for (i = 0; i < xNb; i++)
+        d_xU[i] = ISI_C_xDefaultLightMapU;
+    return d_xU;
+}
+
+/* 0x142e50 : couleurs du niveau de détail xLOD (xNb sommets, gris 32000, alpha nul) */
+ISI_tdstColor *ISI_fn_hCreateISILOD(void *hISI, ubiS16 xLOD, ubiS16 xNb)
+{
+    ISI_tdstColor *d_stColors;
+    ubiS16 i;
+
+    ISI_fn_p_stGetLOD(hISI, xLOD)->xNbVertex = xNb;
+    d_stColors = (ISI_tdstColor *)HMU_fn_p_vMalloc((ubiU32)(xNb * (ubiS32)sizeof(ISI_tdstColor)), 0);
+    ISI_fn_p_stGetLOD(hISI, xLOD)->d_stVertexRLI = d_stColors;
+    for (i = 0; i < xNb; i++) {
+        d_stColors[i].xR = ISI_C_xDefaultIntensity;
+        d_stColors[i].xG = ISI_C_xDefaultIntensity;
+        d_stColors[i].xB = ISI_C_xDefaultIntensity;
+        d_stColors[i].xA = 0;
+    }
+    return d_stColors;
+}
+
+/* 0x142af0 : ISI de xNbLOD niveaux de détail vides */
+ISI_tdstISI *ISI_fn_hCreateISI(ubiS16 xNbLOD)
+{
+    ISI_tdstISI *p_stISI = (ISI_tdstISI *)HMU_fn_p_vMalloc(sizeof(ISI_tdstISI), 0);
+    ubiS16 i;
+
+    p_stISI->xNbLOD = xNbLOD;
+    p_stISI->d_stLOD = (ISI_tdstLOD *)HMU_fn_p_vMalloc((ubiU32)(xNbLOD * (ubiS32)sizeof(ISI_tdstLOD)), 0);
+    for (i = 0; i < xNbLOD; i++) {
+        p_stISI->d_stLOD[i].xNbVertex = 0;
+        p_stISI->d_stLOD[i].d_stVertexRLI = NULL;
+        p_stISI->d_stLOD[i].d_VertexRLILightMapU = NULL;
+    }
+    return p_stISI;
+}
+
+/* 0x1426a0 : couleurs ISI → ARGB 32 bits pour une lightmap sans texture : chaque composante multipliée par la racine
+ * de min(facteur, 1), bornée dans [0, 255] */
+ISI_M_NoAltivec void ISI_ColISIToRGBForLightmapWithoutTexture(ubiU32 *d_ulDst, ISI_tdstColor *d_stSrc, ubiU32 ulNb,
+                                                              float *d_xFactors)
+{
+    ubiU32 ulCount = ISI_fn_ulNbIterations(d_ulDst, ulNb, sizeof(ubiU32));
+
+    ISI_M_NoVectorize
+    for (; ulCount != 0; ulCount--) {
+        float xFactor = *d_xFactors < 1.0f ? *d_xFactors : 1.0f;
+        float xScale = (float)sqrt((double)xFactor);
+
+        *d_ulDst = ISI_fn_ulPackARGB(R3_FloatToS32((float)d_stSrc->xR * xScale),
+                                     R3_FloatToS32((float)d_stSrc->xG * xScale),
+                                     R3_FloatToS32((float)d_stSrc->xB * xScale),
+                                     R3_FloatToS32((float)d_stSrc->xA * xScale));
+        d_ulDst++;
+        d_stSrc++;
+        d_xFactors++;
+    }
+}

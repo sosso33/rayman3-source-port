@@ -1,0 +1,3 @@
+MMG_g_a_p_stBlockInfoPriv	0x274c3c	1024	tdstBlockInfoPriv*[256] : table des blocs de chaque module inscrit, indexée par l'identifiant de module (Erm)
+Mmg_g_stChannels	0x274b18	32	Mmg_tdstChannels : canaux (fils) inscrits et section critique (voir src/mmg/mmg.h)
+Mmg_g_ucModuleId	0x133c6	1	ubiU8 : identifiant du module Mmg auprès d'Erm (0xff tant que non attribué)

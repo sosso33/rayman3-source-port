@@ -187,3 +187,103 @@ tdstNodeInterpret *fn_p_stMainActorKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInt
     p_stParam->eType = AI_C_eGetSetTypePerso;
     return p_stNode;
 }
+
+/* ---- Mots-clés de valeur nulle : la valeur typée est rendue, on reste sur le nœud suivant le mot-clé ---- */
+
+/* 0x32b70 — pas de graphe (rendu comme matériau visuel nul, d'après le type écrit) */
+tdstNodeInterpret *fn_p_stNoGraphKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypeVisualMaterial;
+    return p_stNode;
+}
+
+/* 0x32d00 — capacités nulles */
+tdstNodeInterpret *fn_p_stCapsNullKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypeCapability;
+    return p_stNode;
+}
+
+/* 0x32d90 — texte vide (identifiant -1) */
+tdstNodeInterpret *fn_p_stEmptyTextKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    p_stParam->uParam.lValue = -1;
+    p_stParam->eType = AI_C_eGetSetTypeText;
+    return p_stNode;
+}
+
+/* 0x32e20 — aucun point de passage */
+tdstNodeInterpret *fn_p_stNowhereKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypeWayPointRef;
+    return p_stNode;
+}
+
+/* 0x32eb0 — aucun perso */
+tdstNodeInterpret *fn_p_stNobodyKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypePerso;
+    return p_stNode;
+}
+
+/* 0x32f40 — aucun événement sonore */
+tdstNodeInterpret *fn_p_stNoSoundEventKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypeSoundEvent;
+    return p_stNode;
+}
+
+/* 0x33060 — aucun super-objet */
+tdstNodeInterpret *fn_p_stNoSuperObjectKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypeSuperObject;
+    return p_stNode;
+}
+
+/* 0x330f0 — aucune entrée */
+tdstNodeInterpret *fn_p_stNoInputKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypeButton;
+    return p_stNode;
+}
+
+/* 0x33300 — aucune action */
+tdstNodeInterpret *fn_p_stNoActionKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypeAction;
+    return p_stNode;
+}
+
+/* 0x32fd0 — aucun lien de super-objets */
+tdstNodeInterpret *fn_p_stNoSOLinksWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypeSOLinks;
+    return p_stNode;
+}
+
+/* 0x33260 — le perso lui-même (objet moteur, ou 0 si le super-objet n'est pas un acteur) */
+tdstNodeInterpret *fn_p_stMeKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
+{
+    p_stParam->uParam.pValue = hSO->ulTypeOfLinkedObject == HIE_C_ulActor ? hSO->hLinkedObject : NULL;
+    p_stParam->eType = AI_C_eGetSetTypePerso;
+    return p_stNode;
+}

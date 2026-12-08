@@ -3,6 +3,7 @@
  * mécanique (dynamique) d'un personnage.
  */
 #include "ai_fn2.h"
+#include "../platform/r3_port.h"
 
 #define AI_C_uwErmProcedureNotFound2 40       /* erreur de l'IA : identifiant de procédure inattendu (supposé) */
 
@@ -666,4 +667,293 @@ tdstNodeInterpret *fn_p_SetMechanicOption(HIE_tdstSuperObject *hSO, tdstNodeInte
                     &p_stDynamics->m_stCurrentMatrix.stTransformMatrix.stCol_3.xZ);
     }
     return p_stNode;
+}
+
+/* ---- Paramètres réels de la mécanique (lecture et écriture) ---- */
+
+#define AI_C_uwErmFunctionNotFound 39         /* erreur de l'IA : identifiant de fonction inattendu (supposé) */
+#define AI_C_xDegToRad 0.01745329238474369f
+#define AI_C_ulEndFlagHanging 0x00400000u     /* bits posés par le paramètre « accrochage » (supposés) */
+#define AI_C_ulFlagHanging 0x182u
+
+extern MTH_tdxReal MEC_g_xMechanicParam327;
+extern MTH_tdxReal MEC_g_xMechanicParam328;
+void DNM_fn_vSetHangingLimit(DNM_stDynamics *p_stDyn, MTH_tdxReal xLimit);
+
+/* Identifiants : procédures 291 à 328 (écriture), fonctions 313 à 331 (lecture) */
+#define AI_C_eProcMecGravity 291
+#define AI_C_eProcMecSlide 292
+#define AI_C_eProcMecRebound 293
+#define AI_C_eProcMecSlopeAngle 294
+#define AI_C_eProcMecInertiaX 295
+#define AI_C_eProcMecInertiaY 296
+#define AI_C_eProcMecInertiaZ 297
+#define AI_C_eProcMecTiltIntensity 299
+#define AI_C_eProcMecTiltInertia 300
+#define AI_C_eProcMecTiltOrigin 301
+#define AI_C_eProcMecStreamPriority 303
+#define AI_C_eProcMecStreamFactor 305
+#define AI_C_eProcMecSlideFactorX 321
+#define AI_C_eProcMecSlideFactorY 322
+#define AI_C_eProcMecSlideFactorZ 323
+#define AI_C_eProcMecHangingLimit 325
+#define AI_C_eProcMecGlobal327 327
+#define AI_C_eProcMecGlobal328 328
+
+#define AI_C_eFuncMecGravity 313
+#define AI_C_eFuncMecSlide 314
+#define AI_C_eFuncMecRebound 315
+#define AI_C_eFuncMecSlope 316
+#define AI_C_eFuncMecInertiaX 317
+#define AI_C_eFuncMecInertiaY 318
+#define AI_C_eFuncMecInertiaZ 319
+#define AI_C_eFuncMecTiltIntensity 320
+#define AI_C_eFuncMecTiltInertia 321
+#define AI_C_eFuncMecTiltOrigin 322
+#define AI_C_eFuncMecMaxSpeed 323
+#define AI_C_eFuncMecStreamPriority 324
+#define AI_C_eFuncMecStreamSpeed 325
+#define AI_C_eFuncMecStreamFactor 326
+#define AI_C_eFuncMecSlideFactorX 327
+#define AI_C_eFuncMecSlideFactorY 328
+#define AI_C_eFuncMecSlideFactorZ 329
+#define AI_C_eFuncMecSpeedAnim 331
+
+/* 0x60990 — fixe un paramètre réel (argument 1) de la mécanique du perso ; la pente est donnée en degrés
+ * (tangente et cosinus rangés), l'accrochage pose aussi des drapeaux, glissement 1 et rebond 0 */
+tdstNodeInterpret *fn_p_SetMechanicRealParameter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso) */
+    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    DNM_stDynamics *p_stDynamics;
+    tdstDynam *p_stDynam;
+    MTH_tdxReal xValue, xTan;
+
+    fn_vGetUltraOperatorPerso((ubiU8)fn_ucGetProcedureUltraOperator(eProcId), hSO, &hPerso);
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+    xValue = stArg.uParam.xValue;
+    p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
+    if (p_stDynam == NULL)
+        return p_stNode;
+    p_stDynamics = fn_p_stDynamGetDynamics(p_stDynam);
+    if (p_stDynamics == NULL)
+        return p_stNode;
+    switch (eProcId) {
+    case AI_C_eProcMecGravity:
+        p_stDynamics->m_xGravity = xValue;
+        break;
+    case AI_C_eProcMecSlide:
+        p_stDynamics->m_xSlide = xValue;
+        break;
+    case AI_C_eProcMecRebound:
+        p_stDynamics->m_xRebound = xValue;
+        break;
+    case AI_C_eProcMecSlopeAngle:
+        xTan = (MTH_tdxReal)tan(AI_C_xDegToRad * xValue);
+        p_stDynamics->m_xSlopeLimit = xTan;
+        p_stDynamics->m_xCosSlope = (MTH_tdxReal)sqrt(1.0f / (1.0f + xTan * xTan));
+        break;
+    case AI_C_eProcMecInertiaX:
+        p_stDynamics->m_xInertiaX = xValue;
+        break;
+    case AI_C_eProcMecInertiaY:
+        p_stDynamics->m_xInertiaY = xValue;
+        break;
+    case AI_C_eProcMecInertiaZ:
+        p_stDynamics->m_xInertiaZ = xValue;
+        break;
+    case AI_C_eProcMecTiltIntensity:
+        p_stDynamics->m_xTiltIntensity = xValue;
+        break;
+    case AI_C_eProcMecTiltInertia:
+        p_stDynamics->m_xTiltInertia = xValue;
+        break;
+    case AI_C_eProcMecTiltOrigin:
+        p_stDynamics->m_xTiltOrigin = xValue;
+        break;
+    case AI_C_eProcMecStreamPriority:
+        p_stDynamics->m_xStreamPriority = xValue;
+        break;
+    case AI_C_eProcMecStreamFactor:
+        p_stDynamics->m_xStreamFactor = xValue;
+        break;
+    case AI_C_eProcMecSlideFactorX:
+        p_stDynamics->m_xSlideFactorX = xValue;
+        break;
+    case AI_C_eProcMecSlideFactorY:
+        p_stDynamics->m_xSlideFactorY = xValue;
+        break;
+    case AI_C_eProcMecSlideFactorZ:
+        p_stDynamics->m_xSlideFactorZ = xValue;
+        break;
+    case AI_C_eProcMecHangingLimit:
+        p_stDynamics->ulEndFlags |= AI_C_ulEndFlagHanging;
+        p_stDynamics->ulFlags |= AI_C_ulFlagHanging;
+        p_stDynamics->m_xSlide = 1.0f;
+        p_stDynamics->m_xRebound = 0.0f;
+        DNM_fn_vSetHangingLimit(p_stDynamics, xValue);
+        break;
+    case AI_C_eProcMecGlobal327:
+        MEC_g_xMechanicParam327 = xValue;
+        break;
+    case AI_C_eProcMecGlobal328:
+        MEC_g_xMechanicParam328 = xValue;
+        break;
+    }
+    return p_stNode;
+}
+
+static inline tdstNodeInterpret *AI_fn_p_stReturnReal(tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam,
+                                                      MTH_tdxReal xValue)
+{
+    p_stParam->uParam.xValue = xValue;
+    p_stParam->eType = AI_C_eGetSetTypeReal;
+    return p_stNode;
+}
+
+/* Vecteur lu en entier avant d'être rendu */
+static inline tdstNodeInterpret *AI_fn_p_stReturnVector(tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam,
+                                                        const MTH3D_tdstVector *p_stVector)
+{
+    ubiU32 ulX = *(const ubiU32 *)&p_stVector->xX;
+    ubiU32 ulY = *(const ubiU32 *)&p_stVector->xY;
+    ubiU32 ulZ = *(const ubiU32 *)&p_stVector->xZ;
+
+    *(ubiU32 *)&p_stParam->uParam.stVector.xX = ulX;
+    *(ubiU32 *)&p_stParam->uParam.stVector.xY = ulY;
+    *(ubiU32 *)&p_stParam->uParam.stVector.xZ = ulZ;
+    p_stParam->eType = AI_C_eGetSetTypeVector;
+    return p_stNode;
+}
+
+/* 0x418a0 — paramètre de la mécanique du perso (0 s'il n'en a pas) ; la pente rend tan(pente en degrés) */
+tdstNodeInterpret *fn_p_GetMechanicParameter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                             tdstGetSetParam *p_stParam)
+{
+    ubiS32 eFuncId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso) */
+    tdstDynam *p_stDynam;
+    DNM_stDynamics *p_stDyn;
+
+    fn_vGetUltraOperatorPerso((ubiU8)fn_ucGetFunctionUltraOperator(eFuncId), hSO, &hPerso);
+    p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
+    if (p_stDynam == NULL || fn_p_stDynamGetDynamics(p_stDynam) == NULL)
+        return AI_fn_p_stReturnReal(p_stNode, p_stParam, 0.0f);
+    p_stDyn = fn_p_stDynamGetDynamics(p_stDynam);
+    switch (eFuncId) {
+    case AI_C_eFuncMecGravity:
+        return AI_fn_p_stReturnReal(p_stNode, p_stParam, p_stDyn->m_xGravity);
+    case AI_C_eFuncMecSlide:
+        return AI_fn_p_stReturnReal(p_stNode, p_stParam, p_stDyn->m_xSlide);
+    case AI_C_eFuncMecRebound:
+        return AI_fn_p_stReturnReal(p_stNode, p_stParam, p_stDyn->m_xRebound);
+    case AI_C_eFuncMecSlope:
+        return AI_fn_p_stReturnReal(p_stNode, p_stParam,
+                                    (MTH_tdxReal)tan(AI_C_xDegToRad * p_stDyn->m_xSlopeLimit));
+    case AI_C_eFuncMecInertiaX:
+        return AI_fn_p_stReturnReal(p_stNode, p_stParam, p_stDyn->m_xInertiaX);
+    case AI_C_eFuncMecInertiaY:
+        return AI_fn_p_stReturnReal(p_stNode, p_stParam, p_stDyn->m_xInertiaY);
+    case AI_C_eFuncMecInertiaZ:
+        return AI_fn_p_stReturnReal(p_stNode, p_stParam, p_stDyn->m_xInertiaZ);
+    case AI_C_eFuncMecTiltIntensity:
+        return AI_fn_p_stReturnReal(p_stNode, p_stParam, p_stDyn->m_xTiltIntensity);
+    case AI_C_eFuncMecTiltInertia:
+        return AI_fn_p_stReturnReal(p_stNode, p_stParam, p_stDyn->m_xTiltInertia);
+    case AI_C_eFuncMecTiltOrigin:
+        return AI_fn_p_stReturnReal(p_stNode, p_stParam, p_stDyn->m_xTiltOrigin);
+    case AI_C_eFuncMecMaxSpeed:
+        return AI_fn_p_stReturnVector(p_stNode, p_stParam, &p_stDyn->m_stMaxSpeed);
+    case AI_C_eFuncMecStreamPriority:
+        return AI_fn_p_stReturnReal(p_stNode, p_stParam, p_stDyn->m_xStreamPriority);
+    case AI_C_eFuncMecStreamSpeed:
+        return AI_fn_p_stReturnVector(p_stNode, p_stParam, &p_stDyn->m_stStreamSpeed);
+    case AI_C_eFuncMecStreamFactor:
+        return AI_fn_p_stReturnReal(p_stNode, p_stParam, p_stDyn->m_xStreamFactor);
+    case AI_C_eFuncMecSlideFactorX:
+        return AI_fn_p_stReturnReal(p_stNode, p_stParam, p_stDyn->m_xSlideFactorX);
+    case AI_C_eFuncMecSlideFactorY:
+        return AI_fn_p_stReturnReal(p_stNode, p_stParam, p_stDyn->m_xSlideFactorY);
+    case AI_C_eFuncMecSlideFactorZ:
+        return AI_fn_p_stReturnReal(p_stNode, p_stParam, p_stDyn->m_xSlideFactorZ);
+    case AI_C_eFuncMecSpeedAnim:
+        /* composantes recopiées une à une (lecture, écriture) */
+        R3_CopyWord(&p_stParam->uParam.stVector.xX, &p_stDyn->m_stSpeedAnim.xX);
+        R3_CopyWord(&p_stParam->uParam.stVector.xY, &p_stDyn->m_stSpeedAnim.xY);
+        R3_CopyWord(&p_stParam->uParam.stVector.xZ, &p_stDyn->m_stSpeedAnim.xZ);
+        p_stParam->eType = AI_C_eGetSetTypeVector;
+        return p_stNode;
+    default:
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmFunctionNotFound, NULL);
+        return p_stNode;
+    }
+}
+
+/* ---- Impulsion de saut ---- */
+
+#define AI_C_xJumpExtraHeightRate 0.07999999821186066f /* hauteur ajoutée, en proportion de la vitesse verticale */
+
+extern ubiS32 AI_g_bJumpExtraHeight;          /* ajoute une marge à la hauteur du saut (supposé ; seul usage ici) */
+
+/* Vecteur nul rendu (recopié mot à mot) */
+static tdstNodeInterpret *AI_fn_p_stReturnZeroVector(tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam,
+                                                     const MTH3D_tdstVector *p_stZero)
+{
+    return AI_fn_p_stReturnVector(p_stNode, p_stParam, p_stZero);
+}
+
+/* 0x40ce0 — vitesse initiale d'un saut balistique du point A (argument 1) au point B (argument 2) qui monte de h
+ * (argument 3) au-dessus du plus haut des deux, d'après la gravité de la mécanique du perso de l'ultra-opérateur ;
+ * vecteur nul si h <= 0, sans mécanique, gravité nulle ou point inaccessible */
+tdstNodeInterpret *fn_p_ComputeJumpImpulsion(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                             tdstGetSetParam *p_stParam)
+{
+    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso) */
+    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    MTH3D_tdstVector stZero, stSpeed, stFrom, stTo;
+    DNM_stDynamics *p_stDyn;
+    tdstDynam *p_stDynam;
+    MTH_tdxReal xHeight, xTop, xGravity, xVz, xA, xDisc, xRoot, xTime;
+
+    fn_vGetUltraOperatorPerso((ubiU8)fn_ucGetFunctionUltraOperator(p_stNode[-1].lParam), hSO, &hPerso);
+    stZero.xX = 0.0f;
+    stZero.xY = 0.0f;
+    stZero.xZ = 0.0f;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+    stFrom = stArg.uParam.stVector;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+    stTo = stArg.uParam.stVector;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+    xHeight = AI_fn_xGetRealParam(&stArg);
+    if (!(xHeight > 0.0f))
+        return AI_fn_p_stReturnZeroVector(p_stNode, p_stParam, &stZero);
+    /* sommet : h au-dessus du plus haut des deux points */
+    xTop = (xHeight + stTo.xZ - stFrom.xZ >= 0.0f) ? xHeight + stTo.xZ : xHeight + stFrom.xZ;
+    stSpeed.xX = 0.0f;
+    stSpeed.xY = 0.0f;
+    stSpeed.xZ = 0.0f;
+    AI_fn_p_stReturnVector(p_stNode, p_stParam, &stSpeed);
+    p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
+    if (p_stDynam == NULL || (p_stDyn = fn_p_stDynamGetDynamics(p_stDynam)) == NULL)
+        return AI_fn_p_stReturnZeroVector(p_stNode, p_stParam, &stZero);
+    xGravity = p_stDyn->m_xGravity;
+    if ((R3_FloatBits(xGravity) & 0x7FFFFFFFu) == 0)
+        return AI_fn_p_stReturnZeroVector(p_stNode, p_stParam, &stZero);
+    xVz = (MTH_tdxReal)sqrt(xGravity * (2.0f * (xTop - stFrom.xZ)));
+    stSpeed.xZ = xVz;
+    /* durée du vol : racine de a t² + vz t + (zA - zB) = 0, a = -g / 2 */
+    xA = -0.5f * xGravity;
+    xDisc = -R3_FMS(4.0f, xA * (stFrom.xZ - stTo.xZ), xVz * xVz);
+    if (xDisc < 0.0f)
+        return AI_fn_p_stReturnZeroVector(p_stNode, p_stParam, &stZero);
+    xRoot = (MTH_tdxReal)sqrt(xDisc);
+    xTime = (R3_BitsFloat(R3_FloatBits(xVz) ^ 0x80000000u) - xRoot) / (2.0f * xA);
+    stSpeed.xX = (stTo.xX - stFrom.xX) / xTime;
+    stSpeed.xY = (stTo.xY - stFrom.xY) / xTime;
+    if (AI_g_bJumpExtraHeight != 0) {
+        xTop = R3_FMA(AI_C_xJumpExtraHeightRate, stSpeed.xZ, xTop);
+        stSpeed.xZ = (MTH_tdxReal)sqrt(xGravity * (2.0f * (xTop - stFrom.xZ)));
+    }
+    return AI_fn_p_stReturnVector(p_stNode, p_stParam, &stSpeed);
 }

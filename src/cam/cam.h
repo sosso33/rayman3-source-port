@@ -266,8 +266,8 @@ void MAT_fn_vRotateVector(MTH3D_tdstVector *p_stDst, MAT_tdstTransformation *p_s
 void CAM_fn_vSetCineinfoWorkFromVisibility(tdstCineinfo *p_stCineinfo);
 void CAM_fn_vComputeTargetedPersoPos(CAM_tdstUpdateCamera *p_stUpdate, HIE_tdstSuperObject *hPerso,
                                      MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stRealPos);
-double CAM_fn_xComputeHorizontalAngle(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, MTH3D_tdstVector *p_stRef);
-double CAM_fn_xComputeVerticalAngle(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, MTH3D_tdstVector *p_stRef);
+MTH_tdxReal CAM_fn_xComputeHorizontalAngle(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, MTH3D_tdstVector *p_stRef);
+MTH_tdxReal CAM_fn_xComputeVerticalAngle(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, MTH3D_tdstVector *p_stRef);
 void fn_vInitAveragePositionDatasIfNecessary(tdstCineinfo *p_stCineinfo);
 void *MC_fn_hGetFirstMainCharNode(void);
 HIE_tdstSuperObject *MC_fn_hGetCharacterInMainCharacterNode(void *hNode);
@@ -324,5 +324,33 @@ void GLI_xGetCameraAspectAndRatio(GLI_tdstCamera *p_stCam, MTH_tdxReal *p_xAspec
 double GLI_xSetCameraMatrix(GLI_tdstCamera *p_stCam, MAT_tdstTransformation *p_stMatrix);
 ubiS16 GLI_xAdjustCameraToViewport(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera *p_stCam);
 void GEO_fn_vComputeCameraParametersForCulling(GLD_tdstViewportAttributes *p_stVpt, MTH_tdxReal xZFar);
+
+/* ---- Vague 5 ---- */
+/* Direction candidate d'une nouvelle position idéale (CAM_g_a_stPositionCandidates, 16 octets) */
+typedef struct CAM_tdstPositionCandidate {
+    MTH3D_tdstVector stDir;               /* +0x00 direction depuis le point de référence */
+    MTH_tdxReal xPound;                   /* +0x0c poids (clé du tri ; supposé) */
+} CAM_tdstPositionCandidate;
+#define CAM_C_lMaxPositionCandidates 256
+extern CAM_tdstPositionCandidate CAM_g_a_stPositionCandidates[CAM_C_lMaxPositionCandidates];
+extern ubiU16 CAM_g_uwNbPositionCandidates;
+
+int CAM_fni_ComparePositions(const void *p_vA, const void *p_vB);
+ubiU32 CAM_fn_ulCineinfoSizeOf(void);
+MTH_tdxReal Cam_fn_xComputeProjectionRail(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB);
+MTH_tdxReal CAM_fnx_ComputePosPound(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stDir);
+ubiS8 CAM_fn_cFindCorrectPosWithDir(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stDir,
+                                    MTH3D_tdstVector *p_stPos, ubiS8 cFlags);
+tdstNodeInterpret *CAM_fn_p_stIs(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, ubiS32 *p_lResult);
+tdstNodeInterpret *CAM_fn_p_stSetIAFlags(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode);
+tdstNodeInterpret *CAM_fn_p_stSetDNMFlags(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode);
+tdstNodeInterpret *CAM_fn_p_stGetRealParameter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                               tdstGetSetParam *p_stParam);
+tdstNodeInterpret *CAM_fn_p_stChangeRealParameter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode);
+void Cam_fn_vComputeMovingOnRail(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stOut, MTH3D_tdstVector *p_stA,
+                                 MTH3D_tdstVector *p_stB, MTH_tdxReal xDist);
+tdstNodeInterpret *CAM_fn_p_stUpdatePosition2(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode);
+tdstNodeInterpret *CAM_fn_p_stForceMovingOnRail(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode);
+extern ubiS32 CAM_g_lRailDirection;
 
 #endif

@@ -3,6 +3,7 @@
  * table d'actions, comportements. Globales : src/ai_interp/globals.tsv.
  */
 #include "ai_interp.h"
+#include "../platform/r3_port.h"
 
 extern AI_tdfnEvalNode AI_g_a_fnEvalNode[];
 extern ubiU8 AI_g_ucProcedureResult;
@@ -660,4 +661,61 @@ AI_tdstMind *fn_pstAllocMind(void)
     p_stMind->p_stDsgMem = NULL;
     p_stMind->bDoingIntel = 0;
     return p_stMind;
+}
+
+/* ---- Saut relatif dans l'arbre (mot-clé « goto ») ---- */
+
+extern ubiU8 AI_g_ucErmModuleId;
+char *fn_szFindPersonalTypeNameOfPersonalType(ubiS32 lPersonalType);
+void Erm_fn_ClearLastError(ubiU32 ulChannel);
+
+#define AI_C_uwErmGoto 78                     /* erreur : saut nul ou hors de l'arbre (supposé) */
+
+/* Signale une erreur de saut, avec le nom du type personnel du perso */
+static void AI_fn_vGotoError(HIE_tdstSuperObject *hSO, const char *szFormat)
+{
+    char szMessage[200];
+    tdstEngineObject *p_stObject = hSO->ulTypeOfLinkedObject == HIE_C_ulActor ? M_hEngineObject(hSO) : NULL;
+
+    sprintf(szMessage, szFormat,
+            fn_szFindPersonalTypeNameOfPersonalType(p_stObject->h_StandardGame->otObjectPersonalType));
+    Erm_fn_v_UpdateLastError(AI_C_uwErmModuleAI, AI_g_ucErmModuleId, 0, AI_C_uwErmGoto, -1, 255, 0, szMessage);
+    Erm_fn_ClearLastError(0);
+}
+
+/* 0x31f80 — saut de n nœuds (argument, entier ou réel tronqué) à partir du nœud qui suit l'argument : en arrière,
+ * pas avant le début de la règle en cours ; en avant, sans passer une fin d'arbre. Erreur (et pas de saut) si n
+ * est nul ou si le saut sort de l'arbre. */
+tdstNodeInterpret *fn_p_stEngineGotoKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                            tdstGetSetParam *p_stParam)
+{
+    tdstNodeInterpret *p_stNext = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    tdstNodeInterpret *p_stTarget;
+    ubiS32 lJump, lCount;
+
+    lJump = p_stParam->eType == AI_C_eGetSetTypeReal ? R3_FloatToS32(p_stParam->uParam.xValue)
+                                                      : p_stParam->uParam.lValue;
+    p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypeProcedure;
+    if (lJump == 0) {
+        AI_fn_vGotoError(hSO, "parameter zero in %s");
+        return p_stNext;
+    }
+    if (lJump < 0) {
+        p_stTarget = p_stNext + lJump;
+        if (p_stTarget >= AI_g_p_stCurrentIntelligence->p_stCurrentComport->d_stRules[AI_g_ucCurrentRule]
+                              .p_stNodeInterpret)
+            return p_stTarget;
+        AI_fn_vGotoError(hSO, "out of interpret tree (negative) in %s");
+        return p_stNext;
+    }
+    p_stTarget = p_stNext;
+    for (lCount = lJump; lCount > 0; lCount--) {
+        if (p_stTarget->ucType == AI_C_ucNodeTypeEndTree) {
+            AI_fn_vGotoError(hSO, "out of interpret tree (positive) in %s");
+            return p_stNext;
+        }
+        p_stTarget++;
+    }
+    return p_stTarget;
 }

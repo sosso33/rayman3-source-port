@@ -150,3 +150,61 @@ ACP_tdxBool GAM_fn_bGetSnapShotName(char *szBase, char *szName)
     strncpy(szName, szPath + strlen("SnapShot\\"), strlen(szBase) + 2);
     return 1;
 }
+
+/* ======================================================================================================
+ * Liste des niveaux (lot systeme)
+ * ====================================================================================================== */
+
+#include "../fil/fil.h"
+
+#define GAM_C_ulSearchDirectories 16         /* FIL_fn_hSearchFile : répertoires seulement (supposé) */
+#define GAM_C_lNoSubMap 0x00ff00ff
+
+/* Chaîne à 0x24beb8 (nommée d'après un autre usage par le lot ia) : répertoire de base des niveaux quand
+ * fn_szGetLevelsDataPath n'en contient aucun (supposé) */
+extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé) */
+char *fn_szGetLevelsDataPath(void);
+
+/* Retire de la liste les répertoires sans fichier de description « <nom>/<nom>.dsc » ; szBaseDir : préfixe
+ * (NULL : aucun) */
+static void GAM_fn_vKeepLevelsWithDescription(FIL_tdstFileNameList_ *p_stList, char *szBaseDir)
+{
+    char szPath[256];
+    FIL_tdstFileNameListElement_ *p_stElement = p_stList->p_stFirst;
+    FIL_tdstFileNameListElement_ *p_stNext = p_stElement != NULL ? p_stElement->p_stNext : NULL;
+
+    while (p_stElement != NULL) {
+        char *szName = p_stElement->p_szFileName;
+
+        if (szBaseDir == NULL)
+            sprintf(szPath, "%s/%s/%s.%s", fn_szGetLevelsDataPath(), szName, szName, "dsc");
+        else
+            sprintf(szPath, "%s\\%s/%s/%s.%s", szBaseDir, fn_szGetLevelsDataPath(), szName, szName, "dsc");
+        if (!FIL_fn_bIsFileExist(szPath))
+            FIL_fn_vDestroyOnElementInFileNameList(p_stElement);
+        p_stElement = p_stNext;
+        p_stNext = p_stNext != NULL ? p_stNext->p_stNext : NULL;
+    }
+}
+
+/* 0x198020 — liste des niveaux : répertoires du chemin des niveaux qui ont une description (sinon, ceux de
+ * <GAM_g_szRootDirectory>\<chemin>) ; pas de sous-carte */
+void GAM_fn_vCreateListOfLevel(void)
+{
+    char szPattern[256];
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
+    FIL_tdstFileNameList_ *p_stList;
+
+    sprintf(szPattern, "%s/*", fn_szGetLevelsDataPath());
+    p_stList = FIL_fn_hSearchFile(szPattern, GAM_C_ulSearchDirectories);
+    p_stEngine->p_stLevelList = p_stList;
+    if (p_stList->ulNumberOfFiles != 0) {
+        GAM_fn_vKeepLevelsWithDescription(p_stList, NULL);
+    } else {
+        sprintf(szPattern, "%s\\%s/*", GAM_g_szRootDirectory, fn_szGetLevelsDataPath());
+        p_stList = FIL_fn_hSearchFile(szPattern, GAM_C_ulSearchDirectories);
+        p_stEngine->p_stLevelList = p_stList;
+        GAM_fn_vKeepLevelsWithDescription(p_stList, GAM_g_szRootDirectory);
+    }
+    p_stEngine->lSubMapNumber = GAM_C_lNoSubMap;
+}

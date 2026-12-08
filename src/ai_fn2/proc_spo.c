@@ -393,3 +393,87 @@ tdstNodeInterpret *fn_p_stSetTransparencyZone(HIE_tdstSuperObject *hSO, tdstNode
     }
     return p_stNode;
 }
+
+/* ---- Édition des liens d'une plate-forme (SOL) ---- */
+
+#define AI_C_eProcSOLAddPerso 487             /* ajoute un perso (position locale actuelle) */
+#define AI_C_eProcSOLAddWayPoint 488          /* ajoute un point de passage (à sa position) */
+#define AI_C_eProcSOLAddSuperObject 489       /* ajoute un super-objet (position locale actuelle) */
+#define AI_C_eProcSOLRemovePerso 490
+#define AI_C_eProcSOLRemoveObjectA 491
+#define AI_C_eProcSOLRemoveObjectB 492
+#define AI_C_eSOLObjSuperObject 1             /* types d'objets liés (tdeSOL_ObjType, supposés) */
+#define AI_C_eSOLObjPerso 2
+#define AI_C_eSOLObjWayPoint 3
+#define AI_C_eSOLPersistenceScript 2          /* persistance des liens posés par l'IA (seuls retirables par l'IA) */
+
+void GAM_fn_vAddObjetToSOLinks(tdstSuperObjectLinks *p_stLinks, void *hObject, ubiS32 eType,
+                               MAT_tdstTransformation *p_stMatrix, ubiS32 ePersistence);
+ubiS32 GAM_AlreadyReferencedInSOLinks(tdstSuperObjectLinks *p_stLinks, void *hObject);
+void GAM_fn_vDeleteObjetFromSOLinks(tdstSuperObjectLinks *p_stLinks, ubiU32 ulIndex);
+void MAT_fn_vSetIdentity(MAT_tdstTransformation *p_stT);
+
+/* Retire l'objet des liens s'il y est et s'il a été posé par l'IA */
+static void AI_fn_vRemoveFromSOLinks(tdstSuperObjectLinks *p_stSOL, void *hObject)
+{
+    ubiS32 lIndex = GAM_AlreadyReferencedInSOLinks(p_stSOL, hObject);
+
+    if (lIndex != 0 && ((ubiS32 *)p_stSOL->d_ePersistenceOfLinkedObj)[lIndex - 1] == AI_C_eSOLPersistenceScript)
+        GAM_fn_vDeleteObjetFromSOLinks(p_stSOL, (ubiU32)lIndex);
+}
+
+/* 0x55ac0 — ajoute à la liste de liens d'une plate-forme (argument 1) un perso, un point de passage ou un
+ * super-objet (argument 2) avec sa position (487 à 489), ou l'en retire (490 à 492) */
+tdstNodeInterpret *fn_p_stSOLEdit(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    tdstSuperObjectLinks *p_stSOL;
+    MAT_tdstTransformation stMatrix;
+    MTH3D_tdstVector stPosition;
+    HIE_tdstSuperObject *hObject;
+    MTH3D_tdstVector *p_stWayPoint;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+    p_stSOL = (tdstSuperObjectLinks *)stArg.uParam.pValue;
+    switch (eProcId) {
+    case AI_C_eProcSOLAddPerso:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+        hObject = AI_fn_hGetParamSuperObject(&stArg);
+        R3_MemMove(&stMatrix, hObject->hLocalMatrix, sizeof(MAT_tdstTransformation));
+        GAM_fn_vAddObjetToSOLinks(p_stSOL, hObject->hLinkedObject, AI_C_eSOLObjPerso, &stMatrix,
+                                  AI_C_eSOLPersistenceScript);
+        break;
+    case AI_C_eProcSOLAddWayPoint:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+        p_stWayPoint = (MTH3D_tdstVector *)stArg.uParam.pValue;   /* le point de passage commence par sa position */
+        stPosition = *p_stWayPoint;
+        MAT_fn_vSetIdentity(&stMatrix);
+        if (stMatrix.eType == MAT_C_ucIdentityMatrix)
+            stMatrix.eType = MAT_C_ucTranslation;
+        stMatrix.stTransformMatrix.stCol_3.xX = stPosition.xX;
+        stMatrix.stTransformMatrix.stCol_3.xY = stPosition.xY;
+        stMatrix.stTransformMatrix.stCol_3.xZ = stPosition.xZ;
+        stMatrix.stTransformMatrix.stCol_3.xW = 1.0f;
+        GAM_fn_vAddObjetToSOLinks(p_stSOL, p_stWayPoint, AI_C_eSOLObjWayPoint, &stMatrix,
+                                  AI_C_eSOLPersistenceScript);
+        break;
+    case AI_C_eProcSOLAddSuperObject:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+        hObject = stArg.uParam.hSuperObject;
+        R3_MemMove(&stMatrix, hObject->hLocalMatrix, sizeof(MAT_tdstTransformation));
+        GAM_fn_vAddObjetToSOLinks(p_stSOL, hObject, AI_C_eSOLObjSuperObject, &stMatrix,
+                                  AI_C_eSOLPersistenceScript);
+        break;
+    case AI_C_eProcSOLRemovePerso:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+        AI_fn_vRemoveFromSOLinks(p_stSOL, AI_fn_hGetParamSuperObject(&stArg)->hLinkedObject);
+        break;
+    case AI_C_eProcSOLRemoveObjectA:
+    case AI_C_eProcSOLRemoveObjectB:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+        AI_fn_vRemoveFromSOLinks(p_stSOL, stArg.uParam.pValue);
+        break;
+    }
+    return p_stNode;
+}

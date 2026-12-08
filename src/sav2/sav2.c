@@ -8,7 +8,7 @@ extern ubiS32 SAV2_g_bVibrationsEnabled;
 extern ubiU8 SAV2_g_ucModuleId;
 extern FIL_tdstFileNameList_ *SAV2_g_p_stExistingSaveFiles;
 extern ubiU8 SAV2_g_ucLastError;
-extern tdstBlockInfoPriv_ *MMG_g_a_p_stBlockInfoPriv[];
+extern tdstBlockInfoPriv *MMG_g_a_p_stBlockInfoPriv[];
 
 /* 0x19e640 : relance ou suspend les effets de retour de force selon l'option */
 void SAV2_fn_vUpdateVibrations(void)
@@ -321,4 +321,147 @@ void SAV2_fn_vFindGoodTypeAndOptionsFromString(char *szString, ubiS32 *p_eDataTy
         *p_eDataType = SAV2_C_eTypeVector;
     else if (strchr(szString, 'T') != NULL || strchr(szString, 't') != NULL)
         *p_eDataType = SAV2_C_eTypePointer;
+}
+
+/* ======================================================================================================
+ * Champs : déclaration, libération ; initialisation (lot systeme)
+ * ====================================================================================================== */
+
+#define SAV2_C_ulElementSize 24
+#define SAV2_C_ucNbMmgBlocks 1
+#define SAV2_C_ulMmgUnused 100000
+#define SAV2_C_ulBlockSize 0x20000
+#define SAV2_C_ucBlockAlignment 4
+#define SAV2_C_ucBlockMode 12
+
+extern ubiU8 SAV2_g_a_ucTypeSize[8];
+
+void *fn_p_vGenAlloc(ubiU32 ulSize, ubiU8 ucChannel);
+void fn_vGenFree(void *p_vBlock, ubiU8 ucChannel);
+ubiU8 Erm_fn_ucInitErrMsg(void);
+
+/* Libère un bloc du bloc Mmg 0 du module */
+static void SAV2_fn_vFreeBlock(void *p_vBlock)
+{
+    Mmg_fn_v_SetModeAlloc(SAV2_g_ucModuleId, 0, 0);
+    fn_vGenFree(p_vBlock, 0);
+}
+
+/* Alloue ulSize octets dans le bloc Mmg 0 du module, remis à zéro */
+static void *SAV2_fn_p_vAllocBlock(ubiU32 ulSize)
+{
+    void *p_vBlock;
+
+    Mmg_fn_v_SetModeAlloc(SAV2_g_ucModuleId, 0, 0);
+    p_vBlock = fn_p_vGenAlloc(ulSize, 0);
+    if (p_vBlock != NULL)
+        memset(p_vBlock, 0, ulSize);
+    return p_vBlock;
+}
+
+/* Retire le champ de sa liste */
+static void SAV2_fn_vUnlinkElement(SAV2_tdstElement *p_stElement)
+{
+    if (p_stElement->p_stNext != NULL)
+        p_stElement->p_stNext->p_stPrev = p_stElement->p_stPrev;
+    if (p_stElement->p_stPrev != NULL)
+        p_stElement->p_stPrev->p_stNext = p_stElement->p_stNext;
+    if (p_stElement->p_vFather != NULL) {
+        ((SAV2_tdstAnchor *)p_stElement->p_vFather)->ulNbElements--;
+        if (((SAV2_tdstAnchor *)p_stElement->p_vFather)->p_stFirst == p_stElement)
+            ((SAV2_tdstAnchor *)p_stElement->p_vFather)->p_stFirst = p_stElement->p_stNext;
+        if (((SAV2_tdstAnchor *)p_stElement->p_vFather)->p_stLast == p_stElement)
+            ((SAV2_tdstAnchor *)p_stElement->p_vFather)->p_stLast = p_stElement->p_stPrev;
+    }
+}
+
+/* 0x1a1ff0 — retire le champ de sa liste et libère ses valeurs (une par une pour les vecteurs et les chaînes),
+ * son nom et lui-même */
+void SAV2_fn_vFreeAnElement(SAV2_tdstElement *p_stElement)
+{
+    ubiS32 eType;
+    ubiU32 i;
+
+    SAV2_fn_vUnlinkElement(p_stElement);
+    p_stElement->p_stNext = NULL;
+    p_stElement->p_stPrev = NULL;
+    p_stElement->p_vFather = NULL;
+    if (p_stElement->ucNumber != 1) {
+        eType = p_stElement->ucFlags & SAV2_C_ucTypeMask;
+        if (eType == SAV2_C_eTypeVector || eType == SAV2_C_eTypePointer) {
+            for (i = 0; i < p_stElement->ucNumber; i++) {
+                void *p_vValue = p_stElement->uValue.d_szStrings[i];
+
+                if (p_vValue != NULL)
+                    SAV2_fn_vFreeBlock(p_vValue);
+            }
+        }
+        if (p_stElement->uValue.d_ucValues != NULL)
+            SAV2_fn_vFreeBlock(p_stElement->uValue.d_ucValues);
+    } else {
+        eType = p_stElement->ucFlags & SAV2_C_ucTypeMask;
+        if ((eType == SAV2_C_eTypeVector || eType == SAV2_C_eTypePointer) && p_stElement->uValue.szString != NULL)
+            SAV2_fn_vFreeBlock(p_stElement->uValue.szString);
+    }
+    if (p_stElement->szName != NULL)
+        SAV2_fn_vFreeBlock(p_stElement->szName);
+    if (p_stElement != NULL)
+        SAV2_fn_vFreeBlock(p_stElement);
+}
+
+/* 0x1a1cb0 — (re)déclare le champ szName : ulNumber valeurs de type eDataType, drapeaux de sauvegarde ; ajouté
+ * en fin de liste */
+void SAV2_fn_vDeclareAField(char *p_szName, ubiS32 eDataType, ubiU32 ulNumber, ubiU8 ucSave, ubiU8 ucPersistent)
+{
+    SAV2_tdstAnchor *p_stAnchor = (SAV2_tdstAnchor *)(void *)&SAV2_g_stList.p_stFirstElement;
+    SAV2_tdstElement *p_stElement = SAV2_fn_p_stFindElement(p_szName);
+    ubiU32 ulSize, ulNb;
+    char *szName;
+
+    if (p_stElement != NULL)
+        SAV2_fn_vFreeAnElement(p_stElement);
+    p_stElement = (SAV2_tdstElement *)SAV2_fn_p_vAllocBlock(SAV2_C_ulElementSize);
+    szName = (char *)SAV2_fn_p_vAllocBlock(strlen(p_szName) + 1);
+    p_stElement->szName = szName;
+    strcpy(szName, p_szName);
+    p_stElement->uValue.d_ucValues = NULL;
+    p_stElement->ucFlags = (ubiU8)(eDataType | (ucSave << 4) | (ucPersistent * 48));
+    p_stElement->ucNumber = (ubiU8)ulNumber;
+    if (ulNumber != 1) {
+        ulSize = SAV2_g_a_ucTypeSize[eDataType] * ulNumber;
+        p_stElement->uValue.d_ucValues = (ubiU8 *)SAV2_fn_p_vAllocBlock(ulSize);
+    }
+    SAV2_fn_vUnlinkElement(p_stElement);
+    p_stElement->p_stPrev = NULL;
+    p_stElement->p_vFather = NULL;
+    p_stElement->p_stNext = NULL;
+    p_stElement->p_stPrev = p_stAnchor->p_stLast;
+    p_stElement->p_vFather = p_stAnchor;
+    if (p_stAnchor->p_stFirst == NULL)
+        p_stAnchor->p_stFirst = p_stElement;
+    else
+        p_stAnchor->p_stLast->p_stNext = p_stElement;
+    ulNb = p_stAnchor->ulNbElements;
+    p_stAnchor->p_stLast = p_stElement;
+    p_stAnchor->ulNbElements = ulNb + 1;
+}
+
+/* 0x1a26d0 — inscription auprès d'Erm et de Mmg (un bloc de 128 Ko), liste vide, taille de chaque type */
+void SAV2_fn_vFirstInit(void)
+{
+    if (SAV2_g_ucModuleId == 255)
+        SAV2_g_ucModuleId = Erm_fn_ucInitErrMsg();
+    Mmg_fn_v_InitMmg(SAV2_g_ucModuleId, SAV2_C_ucNbMmgBlocks, SAV2_C_ulMmgUnused);
+    Mmg_fn_vCheckAlignmentValidity();
+    Mmg_fn_vInitSpecificBlock(0, SAV2_g_ucModuleId, MMG_g_a_p_stBlockInfoPriv[SAV2_g_ucModuleId],
+                              SAV2_C_ulBlockSize, SAV2_C_ulMmgUnused, SAV2_C_ucBlockAlignment, SAV2_C_ucBlockMode);
+    SAV2_g_stList.p_stFirstElement = NULL;
+    SAV2_g_stList.p_stLastElement = NULL;
+    SAV2_g_stList.ulNbElements = 0;
+    SAV2_g_a_ucTypeSize[SAV2_C_eTypeByte] = 1;
+    SAV2_g_a_ucTypeSize[SAV2_C_eTypeShort] = 2;
+    SAV2_g_a_ucTypeSize[SAV2_C_eTypeLong] = 4;
+    SAV2_g_a_ucTypeSize[SAV2_C_eTypeReal] = 4;
+    SAV2_g_a_ucTypeSize[SAV2_C_eTypeVector] = 4;
+    SAV2_g_a_ucTypeSize[SAV2_C_eTypePointer] = 4;
 }

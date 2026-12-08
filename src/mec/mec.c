@@ -13,6 +13,25 @@
 #include "../gam/gam_object.h"
 #include "../dnm/dnm.h"
 
+/* Fonctions et globales d'autres modules (déclarées ici et non dans l'en-tête partagé) */
+void MAT_fn_vInitTransformationAndType(MAT_tdstTransformation *p_stT, ubiS32 eType, MTH3D_tdstVector *p_stI,
+                                       MTH3D_tdstVector *p_stJ, MTH3D_tdstVector *p_stK,
+                                       MTH3D_tdstVector *p_stTranslation);
+ubiU8 fn_ucCollSetGetCollComputeFrequencySO(HIE_tdstSuperObject *hCharacter);
+extern DNM_stMecObstacle *CAM_g_d_stCollisionObstacles;
+ACP_tdxBool GAM_fn_bIsMovedOne(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stPosition);
+void MAT_fn_vGetRotationVectors(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stX, MTH3D_tdstVector *p_stY,
+                                MTH3D_tdstVector *p_stZ);
+void COL_fn_vResetNbCollidedEdges(void);
+ubiS32 COL_lHaveITakeSThgIntoTheMug(DNM_stMecObstacle *a_stObstacles, HIE_tdstSuperObject *hCharacter,
+                                    MAT_tdstTransformation *p_stT1, MAT_tdstTransformation *p_stT0);
+int COL_fn_iNbCollidedEdges(void);
+void COL_fn_vGetCollidedEgde(int lIndex, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, int *p_lInfo);
+ubiU8 fn_bIsOneEdgeInCommon(int lIndex1, int lIndex2);
+ubiU8 fn_bIsTheSameCollidedEdge(int lIndex, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, int *p_lInfo);
+void MEC_fn_vCollideBaseMechanic(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, ubiS32 lNbObs,
+                                 DNM_stMecObstacle *a_stObs, MTH_tdxReal xDT);
+
 #define MEC_C_xZero 0.0f
 #define MEC_C_xOne 1.0f
 #define MEC_C_xMinusOne -1.0f
@@ -1575,4 +1594,1103 @@ void MEC_fn_vAdjustSpeed(DNM_stDynamics *p_stDyn, MTH_tdxReal xDT)
     stNew.xY = p_stPrev->xY + xDY;
     stNew.xZ = p_stPrev->xZ + xDZ;
     MEC_fn_vRestoreTranslation(&p_stDyn->m_stCurrentMatrix, &stNew);
+}
+
+/* ======== Vague 5 ======== */
+
+/* 0x14c220 : compose la matrice courante avec une rotation relative (repère de l'acteur), seulement si
+ * DNM_C_ulEndFlagMechanicsLocked n'est pas posé ; annule ensuite l'inclinaison si elle est en cours */
+void MEC_vImposeRelativeRotation(DNM_stDynamics *p_stDyn, MTH3D_tdstMatrix *p_stRotation)
+{
+    MAT_tdstTransformation stRotation;
+
+    if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagMechanicsLocked)
+        return;
+    MAT_fn_vInitTransformationAndType(&stRotation, MAT_C_ucRotation, &p_stRotation->stCol_0, &p_stRotation->stCol_1,
+                                      &p_stRotation->stCol_2, NULL);
+    MAT_fn_vCompose(&p_stDyn->m_stCurrentMatrix, &p_stDyn->m_stCurrentMatrix, &stRotation);
+    if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagTilted)
+        MEC_fn_vCancelTilt(p_stDyn);
+}
+
+#define MEC_C_xRateMin 0.0f   /* instant de choc en deçà duquel l'obstacle n'a pas de translation */
+
+/* 0x15b2f0 : pour chaque obstacle retenu, translation de collision. Choc au-delà de la fin du déplacement
+ * (instant > 1) : instant ramené à 1 et contact recalculé au bord de la zone (centre + rayon × direction du
+ * déplacement). Sinon (instant >= 0) : translation = (1 - instant) × p_stMove. */
+void MEC_fn_vComputeCollisionTranslation(ubiS32 lNbObs, DNM_stMecObstacle *a_stObs, MTH3D_tdstVector *p_stMove)
+{
+    DNM_stMecObstacle *p_stObs = a_stObs;
+    MTH3D_tdstVector *p_stDir, stContact;
+    MTH_tdxReal xRate, xInv;
+    ubiS32 i;
+
+    for (i = 0; i < lNbObs; i++, p_stObs++) {
+        if (p_stObs->m_xType == DNM_C_xObsDeleted)
+            continue;
+        xRate = p_stObs->m_xRate;
+        if (xRate > MEC_C_xOne) {
+            p_stObs->m_xRate = MEC_C_xOne;
+            p_stDir = &p_stObs->m_stZoneMove;
+            xInv = MEC_C_xOne / (MTH_tdxReal)sqrt((double)(p_stDir->xZ * p_stDir->xZ
+                                                          + (p_stDir->xX * p_stDir->xX + p_stDir->xY * p_stDir->xY)));
+            stContact.xX = xInv * p_stDir->xX * p_stObs->m_xZoneRadius + p_stObs->m_stZoneCenter.xX;
+            stContact.xY = p_stObs->m_xZoneRadius * (xInv * p_stDir->xY) + p_stObs->m_stZoneCenter.xY;
+            stContact.xZ = p_stObs->m_xZoneRadius * (xInv * p_stDir->xZ) + p_stObs->m_stZoneCenter.xZ;
+            p_stObs->m_stContact = stContact;
+        } else if (!(xRate < MEC_C_xRateMin)) {
+            p_stObs->m_stTranslation.xX = (MEC_C_xOne - xRate) * p_stMove->xX;
+            p_stObs->m_stTranslation.xY = (MEC_C_xOne - p_stObs->m_xRate) * p_stMove->xY;
+            p_stObs->m_stTranslation.xZ = (MEC_C_xOne - p_stObs->m_xRate) * p_stMove->xZ;
+        }
+    }
+}
+
+/* 0x14e880 : devine le sol : s'il y a une normale de sol, le déplacement de la trame perd sa composante selon
+ * cette normale (position = précédente + déplacement projeté sur le plan du sol), puis la vitesse est
+ * recalculée */
+void MEC_fn_vGroundGuess(DNM_stDynamics *p_stDyn, MTH_tdxReal xDT)
+{
+    MTH3D_tdstVector *p_stN = &p_stDyn->m_stGroundNormal;
+    MTH4D_tdstVector *p_stCur = &p_stDyn->m_stCurrentMatrix.stTransformMatrix.stCol_3;
+    MTH4D_tdstVector *p_stPrev = &p_stDyn->m_stPreviousMatrix.stTransformMatrix.stCol_3;
+    MTH_tdxReal xDX, xDY, xDZ, xDot, xInv;
+    MTH3D_tdstVector stNew;
+
+    if (MEC_M_bIsZero(p_stN->xX) && MEC_M_bIsZero(p_stN->xY) && MEC_M_bIsZero(p_stN->xZ))
+        return;
+    xDY = p_stCur->xY - p_stPrev->xY;
+    xDX = p_stCur->xX - p_stPrev->xX;
+    xDZ = p_stCur->xZ - p_stPrev->xZ;
+    xDot = R3_FMA(xDZ, p_stN->xZ, R3_FMA(xDX, p_stN->xX, xDY * p_stN->xY));
+    xInv = MEC_C_xOne / (MTH_tdxReal)sqrt((double)(p_stN->xZ * p_stN->xZ + (p_stN->xX * p_stN->xX
+                                                                            + p_stN->xY * p_stN->xY)));
+    xDX = xDX - xInv * p_stN->xX * xDot;
+    xDY = xDY - xInv * p_stN->xY * xDot;
+    xDZ = xDZ - xInv * p_stN->xZ * xDot;
+    stNew.xX = p_stPrev->xX + xDX;
+    stNew.xY = p_stPrev->xY + xDY;
+    stNew.xZ = p_stPrev->xZ + xDZ;
+    MEC_fn_vRestoreTranslation(&p_stDyn->m_stCurrentMatrix, &stNew);
+    MEC_fn_vComputeSpeed(p_stDyn, xDT);
+}
+
+#define MEC_C_xOrientPivotHeight 0.699999988079071f   /* hauteur du point de pivot sur l'axe K (supposé) */
+
+/* 0x152490 : oriente l'acteur : J = p_stDirection, I = J × Z normalisé, K = I × J ; la rotation se fait autour
+ * d'un point situé à 0,7 sur l'ancien axe K (translation compensée), puis l'échelle est réappliquée */
+void MEC_fn_vOrient(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stDirection)
+{
+    MAT_tdstTransformation *p_stCur = &p_stDyn->m_stCurrentMatrix;
+    MTH3D_tdstVector stI, stJ, stK, stMove;
+    MTH_tdxReal xPivotX, xPivotY, xPivotZ, xInv;
+
+    MAT_fn_vGetRotationVectorBaseK(p_stCur, &stK);
+    R3_CopyWord(&stJ.xX, &p_stDirection->xX);
+    R3_CopyWord(&stJ.xY, &p_stDirection->xY);
+    R3_CopyWord(&stJ.xZ, &p_stDirection->xZ);
+    xPivotX = MEC_C_xOrientPivotHeight * stK.xX;
+    xPivotY = MEC_C_xOrientPivotHeight * stK.xY;
+    xPivotZ = MEC_C_xOrientPivotHeight * stK.xZ;
+    /* I = J × (0, 0, 1), écrit avec les zéros comme l'original */
+    stI.xZ = R3_FMS(stJ.xX, MEC_C_xZero, stJ.xY * MEC_C_xZero);
+    stI.xX = R3_FMS(stJ.xY, MEC_C_xOne, stJ.xZ * MEC_C_xZero);
+    stI.xY = -R3_FMS(stJ.xX, MEC_C_xOne, stJ.xZ * MEC_C_xZero);
+    xInv = MEC_C_xOne / (MTH_tdxReal)sqrt((double)(stI.xZ * stI.xZ + (stI.xX * stI.xX + stI.xY * stI.xY)));
+    stI.xX = stI.xX * xInv;
+    stI.xY = xInv * stI.xY;
+    stI.xZ = xInv * stI.xZ;
+    stK.xY = R3_FMS(stI.xZ, stJ.xX, stI.xX * stJ.xZ);
+    stK.xZ = R3_FMS(stI.xX, stJ.xY, stI.xY * stJ.xX);
+    stK.xX = R3_FMS(stI.xY, stJ.xZ, stI.xZ * stJ.xY);
+    stMove.xY = xPivotY - MEC_C_xOrientPivotHeight * stK.xY;
+    stMove.xZ = xPivotZ - MEC_C_xOrientPivotHeight * stK.xZ;
+    stMove.xX = xPivotX - MEC_C_xOrientPivotHeight * stK.xX;
+    MAT_fn_vTranslate(p_stCur, &stMove);
+    MAT_fn_vInitTransformationAndType(p_stCur, MAT_C_ucRotation, &stI, &stJ, &stK,
+                                      (MTH3D_tdstVector *)&p_stCur->stTransformMatrix.stCol_3);
+    MAT_fn_vSetScale(p_stCur, &p_stDyn->m_stScale);
+}
+
+#define MEC_C_ulEndFlagCollisionPending 0x00000010u   /* posé pendant le traitement des obstacles (supposé) */
+#define MEC_C_ulEndFlagCollideObstacle 0x00010000u    /* retiré s'il n'y a aucune collision (supposé) */
+#define MEC_C_ulEndFlagCollisionBit22 0x00400000u     /* transmis à MEC_fn_bCollision (rôle inconnu) */
+
+/* 0x152310 : gestion des obstacles de la mécanique de base : collision entre la matrice précédente et la
+ * courante (si la collision n'est pas calculée à chaque trame, la matrice précédente est remplacée par une
+ * copie dont la translation est celle de collision), puis analyse des arêtes et réponse de la mécanique */
+void MEC_fn_vBaseObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT)
+{
+    MAT_tdstTransformation stPrevious, *p_stPrevious;
+    ubiS32 lNbObs;
+
+    p_stDyn->ulEndFlags |= MEC_C_ulEndFlagCollisionPending;
+    if ((ubiU8)fn_ucCollSetGetCollComputeFrequencySO(hSO) > 1) {
+        p_stPrevious = &stPrevious;
+        R3_MemMove(&stPrevious, &p_stDyn->m_stPreviousMatrix, sizeof(MAT_tdstTransformation));
+        if (stPrevious.eType == MAT_C_ucIdentityMatrix)
+            stPrevious.eType = MAT_C_ucTranslation;
+        R3_CopyWord(&stPrevious.stTransformMatrix.stCol_3.xX, &p_stDyn->m_stCollisionTranslation.xX);
+        R3_CopyWord(&stPrevious.stTransformMatrix.stCol_3.xY, &p_stDyn->m_stCollisionTranslation.xY);
+        R3_CopyWord(&stPrevious.stTransformMatrix.stCol_3.xZ, &p_stDyn->m_stCollisionTranslation.xZ);
+        stPrevious.stTransformMatrix.stCol_3.xW = MEC_C_xOne;
+    } else {
+        p_stPrevious = &p_stDyn->m_stPreviousMatrix;
+    }
+    if (MEC_fn_bCollision(&lNbObs, CAM_g_d_stCollisionObstacles, p_stDyn, hSO, p_stPrevious,
+                          &p_stDyn->m_stCurrentMatrix,
+                          (p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollisionBit22) ? 1 : 0)) {
+        MEC_fn_vEdgeAnalysis(p_stDyn, lNbObs, CAM_g_d_stCollisionObstacles, NULL);
+        MEC_fn_vCollideBaseMechanic(p_stDyn, hSO, lNbObs, CAM_g_d_stCollisionObstacles, xDT);
+    } else {
+        p_stDyn->ulEndFlags &= ~MEC_C_ulEndFlagCollideObstacle;
+    }
+}
+
+/* 0x14b9d0 : tourne l'acteur pour que son axe J soit opposé à p_stDirection (axe K gardé) : J = -dir normé,
+ * I = J × K, J recalculé = K × I ; rien si la mécanique est verrouillée ou la direction nulle */
+void MEC_vTurnAbsolute(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stDirection)
+{
+    MAT_tdstTransformation *p_stCur = &p_stDyn->m_stCurrentMatrix;
+    MTH3D_tdstMatrix stRot;
+    MTH3D_tdstVector *p_stI = &stRot.stCol_0, *p_stJ = &stRot.stCol_1, *p_stK = &stRot.stCol_2;
+    MTH_tdxReal xInv, xIx, xIy, xIz;
+
+    if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagMechanicsLocked)
+        return;
+    if (MEC_M_bIsZero(p_stDirection->xX) && MEC_M_bIsZero(p_stDirection->xY) && MEC_M_bIsZero(p_stDirection->xZ))
+        return;
+    MAT_fn_vGetRotationMatrix(p_stCur, &stRot);
+    xInv = MEC_C_xOne / (MTH_tdxReal)sqrt((double)(p_stDirection->xZ * p_stDirection->xZ
+                                                  + (p_stDirection->xX * p_stDirection->xX
+                                                     + p_stDirection->xY * p_stDirection->xY)));
+    p_stJ->xX = MEC_M_xNeg(xInv * p_stDirection->xX);
+    p_stJ->xY = MEC_M_xNeg(xInv * p_stDirection->xY);
+    p_stJ->xZ = MEC_M_xNeg(xInv * p_stDirection->xZ);
+    xIy = R3_FMS(p_stJ->xZ, p_stK->xX, p_stJ->xX * p_stK->xZ);
+    xIz = R3_FMS(p_stJ->xX, p_stK->xY, p_stJ->xY * p_stK->xX);
+    xIx = R3_FMS(p_stJ->xY, p_stK->xZ, p_stJ->xZ * p_stK->xY);
+    p_stI->xY = xIy;
+    p_stI->xX = xIx;
+    p_stI->xZ = xIz;
+    p_stJ->xX = R3_FMS(p_stK->xY, xIz, p_stK->xZ * xIy);
+    p_stJ->xY = R3_FMS(p_stK->xZ, xIx, p_stK->xX * xIz);
+    p_stJ->xZ = R3_FMS(p_stK->xX, xIy, p_stK->xY * xIx);
+    MAT_fn_vInitTransformationAndType(p_stCur, MAT_C_ucRotation, p_stI, p_stJ, p_stK,
+                                      (MTH3D_tdstVector *)&p_stCur->stTransformMatrix.stCol_3);
+    MAT_fn_vSetScale(p_stCur, &p_stDyn->m_stScale);
+    if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagTilted)
+        MEC_fn_vCancelTilt(p_stDyn);
+}
+
+#define DNM_C_ulEndFlagFirstGround 0x00000010u   /* ulEndFlags : le premier sol trouvé déjà atteint suffit (supposé) */
+#define MEC_C_xGroundRateMiddle 0.5f            /* instant de choc préféré pour le choix du sol */
+#define MEC_C_xGroundMinHeight 0.30000001192092896f /* écart de hauteur minimal entre deux sols (0,3) */
+#define MEC_C_xGroundMaxSlopeDot 0.0010000000474974513f
+
+/* 0x15a190 : choisit le sol parmi les obstacles : le premier sol, puis tout sol plus bas d'au moins 0,3,
+ * dans le sens du déplacement, dont la normale s'écarte peu de celle du sol retenu et dont l'instant de choc
+ * est plus proche de 0,5 ; *p_bFirst reste à 1 si le premier sol est gardé */
+DNM_stMecObstacle *MEC_fn_pSelectGround(DNM_stDynamics *p_stDyn, ubiS32 lNbObs, DNM_stMecObstacle *a_stObs,
+                                        MTH3D_tdstVector *p_stDirection, ubiU8 *p_bFirst)
+{
+    DNM_stMecObstacle *p_stObs = a_stObs, *p_stGround = NULL;
+    MTH_tdxReal xBestGap = MEC_C_xZero, xHeight, xLength, xHyp, xCos, xLimit, xGap;
+    ubiS32 i;
+
+    *p_bFirst = 1;
+    for (i = 0; i < lNbObs; i++, p_stObs++) {
+        if (p_stObs->m_xType == DNM_C_xObsDeleted)
+            continue;
+        if (p_stObs->m_stNorm.xZ < p_stDyn->m_xCosSlope)
+            continue;
+        if (p_stGround == NULL) {
+            p_stGround = p_stObs;
+            if ((p_stDyn->ulEndFlags & DNM_C_ulEndFlagFirstGround) && !(p_stObs->m_xRate < MEC_C_xZero))
+                return p_stObs;
+            xBestGap = MEC_M_xAbs(p_stObs->m_xRate - MEC_C_xGroundRateMiddle);
+            continue;
+        }
+        xHeight = p_stGround->m_stContact.xZ - p_stObs->m_stContact.xZ;
+        if (!(xHeight > MEC_C_xGroundMinHeight))
+            continue;
+        if (!(R3_FMA(p_stDirection->xZ, p_stObs->m_stNorm.xZ,
+                     R3_FMA(p_stDirection->xX, p_stObs->m_stNorm.xX, p_stDirection->xY * p_stObs->m_stNorm.xY))
+              < MEC_C_xGroundMaxSlopeDot))
+            continue;
+        xLength = (MTH_tdxReal)sqrt((double)(p_stDirection->xZ * p_stDirection->xZ
+                                             + (p_stDirection->xX * p_stDirection->xX
+                                                + p_stDirection->xY * p_stDirection->xY)));
+        xHeight = MEC_M_xAbs(xHeight);
+        xHyp = (MTH_tdxReal)sqrt((double)(xLength * xLength + xHeight * xHeight));
+        xCos = R3_FMA(p_stGround->m_stNorm.xZ, p_stObs->m_stNorm.xZ,
+                      R3_FMA(p_stGround->m_stNorm.xX, p_stObs->m_stNorm.xX,
+                             p_stGround->m_stNorm.xY * p_stObs->m_stNorm.xY));
+        xLimit = MEC_M_bIsZero(xHyp) ? MEC_C_xOne : xLength / xHyp;
+        if (!(xCos > xLimit))
+            continue;
+        xGap = MEC_M_xAbs(p_stObs->m_xRate - MEC_C_xGroundRateMiddle);
+        if (xGap < xBestGap) {
+            xBestGap = xGap;
+            p_stGround = p_stObs;
+            *p_bFirst = 0;
+        }
+    }
+    return p_stGround;
+}
+
+#define MEC_C_xTiltDivisor 10.0f
+
+/* 0x157040 : inclinaison de l'acteur selon sa vitesse : l'angle d'inclinaison tend (inertie) vers
+ * intensité × vitesse × (I précédent · J courant) / 10 ; la matrice courante tourne de la variation autour de
+ * l'axe Y, autour d'un pivot situé à m_xTiltOrigin sur l'axe K (translation conservée) */
+void MEC_fn_vAddTiltSpeed(DNM_stDynamics *p_stDyn, MTH_tdxReal xDT)
+{
+    MAT_tdstTransformation *p_stCur = &p_stDyn->m_stCurrentMatrix;
+    MTH_tdxReal xInertia = p_stDyn->m_xTiltInertia;
+    MTH3D_tdstVector stI, stJ, stK, stAxis, stSaved, stPivot, stNew;
+    MTH_tdxReal xDot, xSpeed, xAngle, xDelta;
+    MTH3D_tdstVector *p_stS = &p_stDyn->m_stPreviousSpeed;
+
+    (void)xDT;
+    MAT_fn_vGetRotationVectorBaseI(&p_stDyn->m_stPreviousMatrix, &stI);
+    MAT_fn_vGetRotationVectorBaseJ(p_stCur, &stJ);
+    MAT_fn_vGetRotationVectorBaseK(p_stCur, &stK);
+    xDot = R3_FMA(stI.xZ, stJ.xZ, R3_FMA(stI.xX, stJ.xX, stI.xY * stJ.xY));
+    xSpeed = (MTH_tdxReal)sqrt((double)(p_stS->xZ * p_stS->xZ + (p_stS->xX * p_stS->xX + p_stS->xY * p_stS->xY)));
+    xAngle = R3_FMA(p_stDyn->m_xTiltAngle, xInertia,
+                    xDot * p_stDyn->m_xTiltIntensity * xSpeed / MEC_C_xTiltDivisor * (MEC_C_xOne - xInertia));
+    xDelta = xAngle - p_stDyn->m_xTiltAngle;
+    if (MEC_C_xZero == xDelta)
+        return;
+    p_stDyn->m_xTiltAngle = xAngle;
+    stAxis.xX = MEC_C_xZero;
+    stAxis.xY = MEC_C_xOne;
+    stAxis.xZ = MEC_C_xZero;
+    R3_CopyWord(&stSaved.xX, &p_stCur->stTransformMatrix.stCol_3.xX);
+    R3_CopyWord(&stSaved.xY, &p_stCur->stTransformMatrix.stCol_3.xY);
+    R3_CopyWord(&stSaved.xZ, &p_stCur->stTransformMatrix.stCol_3.xZ);
+    stPivot.xX = p_stDyn->m_xTiltOrigin * stK.xX;
+    stPivot.xY = p_stDyn->m_xTiltOrigin * stK.xY;
+    stPivot.xZ = p_stDyn->m_xTiltOrigin * stK.xZ;
+    MEC_fn_vRestoreTranslation(p_stCur, &stPivot);
+    MAT_fn_vRotateAroundAxis(p_stCur, &stAxis, xDelta);
+    stNew.xX = stSaved.xX + (p_stCur->stTransformMatrix.stCol_3.xX - stPivot.xX);
+    stNew.xY = stSaved.xY + (p_stCur->stTransformMatrix.stCol_3.xY - stPivot.xY);
+    stNew.xZ = stSaved.xZ + (p_stCur->stTransformMatrix.stCol_3.xZ - stPivot.xZ);
+    MEC_fn_vRestoreTranslation(p_stCur, &stNew);
+}
+
+/* Le matériau de jeu a-t-il un matériau de collision portant les bits xBits ? */
+static inline ACP_tdxBool MEC_M_bGameMaterialHas(GMT_tdstGameMaterial *hGameMat, GMT_tdxMask xBits)
+{
+    return MEC_M_bCollideMaterialHas(hGameMat->hCollideMaterial, xBits);
+}
+
+#define GMT_C_xIdBackFaceKept 0x4000           /* bit d'identifiant : face arrière gardée (supposé) */
+#define DNM_C_ulEndFlagKeepEdges 0x00400000u   /* ulEndFlags : ne pas écarter les arêtes (supposé) */
+#define MEC_C_xMovedWallCos 0.949999988079071f
+#define MEC_C_xBackFaceDot 0.7070000171661377f
+#define MEC_C_xEdgeCos 0.9847999811172485f
+#define MEC_C_xRateUnknown -1.0f               /* instant de choc « inconnu » (supposé) */
+
+/* Les trois composantes sont-elles inférieures à 0,001 en valeur absolue ? */
+static inline ACP_tdxBool MEC_M_bNearlyNull(MTH3D_tdstVector *p_stV)
+{
+    return MEC_M_xAbs(p_stV->xX) < MEC_C_xNullTranslation && MEC_M_xAbs(p_stV->xY) < MEC_C_xNullTranslation
+           && MEC_M_xAbs(p_stV->xZ) < MEC_C_xNullTranslation;
+}
+
+/* 0x158dd0 : écarte les faces arrière (sauf si les deux matériaux gardent leur face arrière) : face dont la
+ * normale suit la direction du déplacement de la zone (cos > 0,707) ; pour un obstacle déplacé, seulement
+ * les murs ; sans DNM_C_ulEndFlagKeepEdges, zone de rayon nul et arêtes (contact vu du centre de la zone
+ * presque aligné sur la normale) */
+void MEC_fn_vDeleteBaseBackFace(ubiS32 lNbObs, DNM_stMecObstacle *a_stObs, DNM_stDynamics *p_stDyn)
+{
+    DNM_stMecObstacle *p_stObs = a_stObs;
+    MTH3D_tdstVector stMoved, stDir, stV;
+    MTH_tdxReal xInv, xNz, xDot;
+    ubiS32 i;
+
+    for (i = 0; i < lNbObs; i++, p_stObs++) {
+        if (p_stObs->m_xType == DNM_C_xObsDeleted)
+            continue;
+        if (MEC_M_bGameMaterialHas(p_stObs->m_hCollidedMaterial, GMT_C_xIdBackFaceKept)
+            && MEC_M_bGameMaterialHas(p_stObs->m_hMyMaterial, GMT_C_xIdBackFaceKept))
+            continue;
+        if (GAM_fn_bIsMovedOne(p_stObs->m_hSupObj, &stMoved)
+            && !(p_stObs->m_stNorm.xZ < MEC_C_xMovedWallCos && p_stObs->m_stNorm.xZ > -MEC_C_xMovedWallCos))
+            continue;
+        if (MEC_M_bNearlyNull(&p_stObs->m_stZoneMove)) {
+            stDir.xX = stDir.xY = stDir.xZ = MEC_C_xZero;
+        } else {
+            xInv = MEC_C_xOne / (MTH_tdxReal)sqrt((double)(p_stObs->m_stZoneMove.xZ * p_stObs->m_stZoneMove.xZ
+                                                          + (p_stObs->m_stZoneMove.xX * p_stObs->m_stZoneMove.xX
+                                                             + p_stObs->m_stZoneMove.xY * p_stObs->m_stZoneMove.xY)));
+            stDir.xX = xInv * p_stObs->m_stZoneMove.xX;
+            stDir.xY = xInv * p_stObs->m_stZoneMove.xY;
+            stDir.xZ = xInv * p_stObs->m_stZoneMove.xZ;
+        }
+        xNz = p_stObs->m_stNorm.xZ;
+        if (R3_FMA(xNz, stDir.xZ, R3_FMA(p_stObs->m_stNorm.xX, stDir.xX, p_stObs->m_stNorm.xY * stDir.xY))
+            > MEC_C_xBackFaceDot) {
+            p_stObs->m_xType = DNM_C_xObsDeleted;
+            continue;
+        }
+        if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagKeepEdges)
+            continue;
+        if (MEC_M_bIsZero(p_stObs->m_xZoneRadius)) {
+            p_stObs->m_xType = DNM_C_xObsDeleted;
+            continue;
+        }
+        if (MEC_C_xRateUnknown == p_stObs->m_xRate && !(xNz < -MEC_C_xEdgeCos))
+            continue;
+        stV.xX = (p_stObs->m_stContact.xX - p_stObs->m_stZoneCenter.xX) + p_stObs->m_stZoneMove.xX;
+        stV.xY = (p_stObs->m_stContact.xY - p_stObs->m_stZoneCenter.xY) + p_stObs->m_stZoneMove.xY;
+        stV.xZ = (p_stObs->m_stContact.xZ - p_stObs->m_stZoneCenter.xZ) + p_stObs->m_stZoneMove.xZ;
+        xInv = MEC_C_xOne / (MTH_tdxReal)sqrt((double)(stV.xZ * stV.xZ + (stV.xX * stV.xX + stV.xY * stV.xY)));
+        stV.xY = stV.xY * xInv;
+        stV.xX = stV.xX * xInv;
+        stV.xZ = stV.xZ * xInv;
+        xNz = p_stObs->m_stNorm.xZ;
+        xDot = R3_FMA(xNz, stV.xZ, R3_FMA(p_stObs->m_stNorm.xX, stV.xX, p_stObs->m_stNorm.xY * stV.xY));
+        if (xDot > MEC_C_xEdgeCos || (xNz < -MEC_C_xEdgeCos && xDot > MEC_C_xZero))
+            p_stObs->m_xType = DNM_C_xObsDeleted;
+    }
+}
+
+/* Redresse la matrice : axe K vertical, J = J horizontal normé, I = J × K normé (produits écrits avec les zéros
+ * et les uns, comme l'original) ; échelle réappliquée */
+static void MEC_fn_vMakeUprightV5(DNM_stDynamics *p_stDyn, MAT_tdstTransformation *p_stT)
+{
+    MTH3D_tdstVector stI, stJ, stK;
+    MTH_tdxReal xInv, xJx, xJy, xJz, xIx, xIy, xIz;
+
+    MAT_fn_vGetRotationVectors(p_stT, &stI, &stJ, &stK);
+    stJ.xZ = MEC_C_xZero;
+    xInv = MEC_C_xOne / (MTH_tdxReal)sqrt((double)(MEC_C_xZero * MEC_C_xZero + (stJ.xX * stJ.xX + stJ.xY * stJ.xY)));
+    stK.xX = MEC_C_xZero;
+    stK.xY = MEC_C_xZero;
+    stK.xZ = MEC_C_xOne;
+    xJx = stJ.xX * xInv;
+    xJz = xInv * stJ.xZ;
+    xJy = xInv * stJ.xY;
+    stJ.xX = xJx;
+    stJ.xY = xJy;
+    stJ.xZ = xJz;
+    xIy = R3_FMS(xJz, MEC_C_xZero, xJx * MEC_C_xOne);
+    xIx = R3_FMS(xJy, MEC_C_xOne, xJz * MEC_C_xZero);
+    xIz = R3_FMS(xJx, MEC_C_xZero, xJy * MEC_C_xZero);
+    xInv = MEC_C_xOne / (MTH_tdxReal)sqrt((double)(xIz * xIz + (xIx * xIx + xIy * xIy)));
+    stI.xX = xIx * xInv;
+    stI.xY = xInv * xIy;
+    stI.xZ = xInv * xIz;
+    MAT_fn_vInitTransformationAndType(p_stT, MAT_C_ucRotation, &stI, &stJ, &stK,
+                                      (MTH3D_tdstVector *)&p_stT->stTransformMatrix.stCol_3);
+    MAT_fn_vSetScale(p_stT, &p_stDyn->m_stScale);
+}
+
+#define DNM_C_ulFlagKeepTiltOnPlatform 0x00001000u   /* ulFlags : garder l'orientation de la plate-forme (supposé) */
+
+/* 0x1577d0 : l'acteur porté suit sa plate-forme : matrices précédente et courante composées avec le
+ * déplacement de la plate-forme (p_stPlatform × p_stB) ; si la rotation de la plate-forme a changé (p_stA
+ * différente de p_stPlatform) et sans DNM_C_ulFlagKeepTiltOnPlatform, les deux matrices sont redressées.
+ * La matrice globale du super-objet reçoit la matrice courante. */
+void MEC_fn_vDynamicComputeAbsoluteMatrix(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO,
+                                          MAT_tdstTransformation *p_stA, MAT_tdstTransformation *p_stB,
+                                          MAT_tdstTransformation *p_stPlatformMatrix)
+{
+    MAT_tdstTransformation stMove;
+
+    MAT_fn_vCompose(&stMove, p_stPlatformMatrix, p_stB);
+    /* l'original calcule ici (0, 0, z courant - z du contact) dans une variable jamais utilisée */
+    MAT_fn_vCompose(&p_stDyn->m_stPreviousMatrix, &stMove, &p_stDyn->m_stPreviousMatrix);
+    MAT_fn_vCompose(&p_stDyn->m_stCurrentMatrix, &stMove, &p_stDyn->m_stCurrentMatrix);
+    if (!(p_stDyn->ulFlags & DNM_C_ulFlagKeepTiltOnPlatform) && !MAT_fn_bAreRotationEquivalent(p_stA, p_stPlatformMatrix)) {
+        MEC_fn_vMakeUprightV5(p_stDyn, &p_stDyn->m_stPreviousMatrix);
+        MEC_fn_vMakeUprightV5(p_stDyn, &p_stDyn->m_stCurrentMatrix);
+    }
+    R3_MemMove(hSO->hGlobalMatrix, &p_stDyn->m_stCurrentMatrix, sizeof(MAT_tdstTransformation));
+    HIE_fn_vComputeNewRelativeMatrix(hSO);
+}
+
+#include "../ai/ai.h"
+
+/* Bits d'identifiant de matériau de collision utilisés par MEC_fn_bCollision (noms supposés) */
+#define GMT_C_xIdActorSide 0x0008        /* matériau de l'acteur : face « acteur » */
+#define GMT_C_xIdGroundOnly 0x0004       /* matériau touché : sol pour un acteur */
+#define GMT_C_xIdSpecial 0x8000          /* matériau touché : comportement selon les bits suivants */
+#define GMT_C_xIdSpecialMaskOther 0x1F88 /* autres bits : obstacle signalé puis gardé */
+#define MEC_C_xWallZMove 0.029999999329447746f
+#define DNM_C_ulFlagCollideClimb 0x00000040u  /* ulFlags : collision avec les matériaux 0x40 (supposé) */
+#define DNM_C_ulFlagCollideGi 0x00000010u     /* ulFlags : collision avec les matériaux 0x20 (supposé) */
+
+/* Avertissement de la mécanique (cerveau de l'objet moteur) : l'obstacle signalé est-il gardé ? */
+static inline ubiU8 MEC_fn_ucWarnMechanicsV5(HIE_tdstSuperObject *hSO)
+{
+    return M_hEngineObject(hSO)->h_Brain->bWarnMechanicsFlag;
+}
+
+/* 0x155740 : collision de l'acteur entre deux matrices. Remplit a_stObs (*p_lNbObs obstacles), écarte les
+ * obstacles sans effet, calcule les translations de collision ; les obstacles gardés sont signalés selon
+ * leurs matériaux, et les sols de face « acteur » sont fusionnés en un seul (contact moyen) signalé à la fin.
+ * Rend 1 si au moins un obstacle est gardé. */
+ACP_tdxBool MEC_fn_bCollision(ubiS32 *p_lNbObs, DNM_stMecObstacle *a_stObs, DNM_stDynamics *p_stDyn,
+                              HIE_tdstSuperObject *hSO, MAT_tdstTransformation *p_stPrevious,
+                              MAT_tdstTransformation *p_stCurrent, ubiU8 bKeepEdges)
+{
+    DNM_stMecObstacle *p_stObs, stGround;
+    GMT_tdstCollideMaterial *hCollideMat;
+    MTH3D_tdstVector stMove, stJ, stV;
+    MTH_tdxReal xDot, xNb;
+    ACP_tdxBool bResult = 0, bReported = 0;
+    ubiU8 bDelete;
+    ubiS32 lNbGrounds = 0, i;
+
+    *p_lNbObs = 0;
+    COL_fn_vResetNbCollidedEdges();
+    *p_lNbObs = COL_lHaveITakeSThgIntoTheMug(a_stObs, hSO, p_stPrevious, p_stCurrent);
+    stMove.xY = p_stDyn->m_stCurrentMatrix.stTransformMatrix.stCol_3.xY - p_stDyn->m_stPreviousMatrix.stTransformMatrix.stCol_3.xY;
+    stMove.xZ = p_stDyn->m_stCurrentMatrix.stTransformMatrix.stCol_3.xZ - p_stDyn->m_stPreviousMatrix.stTransformMatrix.stCol_3.xZ;
+    stMove.xX = p_stDyn->m_stCurrentMatrix.stTransformMatrix.stCol_3.xX - p_stDyn->m_stPreviousMatrix.stTransformMatrix.stCol_3.xX;
+    MEC_g_stFrameMove.xY = stMove.xY;
+    MEC_g_stFrameMove.xZ = stMove.xZ;
+    MEC_g_stFrameMove.xX = stMove.xX;
+    MEC_fn_EdgeAnalysisForCliff(p_stDyn, *p_lNbObs, a_stObs);
+    if (!bKeepEdges)
+        MEC_fn_vDeleteBaseBackFace(*p_lNbObs, a_stObs, p_stDyn);
+    MEC_fn_vDeleteNoCollidedGroundFace(*p_lNbObs, a_stObs, p_stDyn);
+    if (!(*p_lNbObs > 0))
+        return 0;
+    if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagKeepEdges)
+        MEC_fn_vDeleteHangingObstacle(*p_lNbObs, a_stObs, p_stDyn);
+    stMove.xY = p_stPrevious->stTransformMatrix.stCol_3.xY - p_stCurrent->stTransformMatrix.stCol_3.xY;
+    stMove.xZ = p_stPrevious->stTransformMatrix.stCol_3.xZ - p_stCurrent->stTransformMatrix.stCol_3.xZ;
+    stMove.xX = p_stPrevious->stTransformMatrix.stCol_3.xX - p_stCurrent->stTransformMatrix.stCol_3.xX;
+    MEC_fn_vComputeCollisionTranslation(*p_lNbObs, a_stObs, &stMove);
+    MAT_fn_vGetRotationVectorBaseJ((MAT_tdstTransformation *)hSO->hGlobalMatrix, &stJ);   /* résultat inutilisé */
+    for (i = 0, p_stObs = a_stObs; i < *p_lNbObs; i++, p_stObs++) {
+        if (p_stObs->m_xType == DNM_C_xObsDeleted)
+            continue;
+        bDelete = 1;
+        if (MEC_M_bGameMaterialHas(p_stObs->m_hMyMaterial, GMT_C_xIdActorSide)) {
+            /* face « acteur » : les sols sont cumulés */
+            bDelete = 0;
+            if (MEC_M_bGameMaterialHas(p_stObs->m_hCollidedMaterial, GMT_C_xIdGroundOnly)
+                && MEC_fn_bGroundNormal(p_stDyn, &p_stObs->m_stNorm) && p_stObs->m_xType != DNM_C_xObsType7
+                && p_stObs->m_xType != DNM_C_xObsType8) {
+                if (lNbGrounds == 0) {
+                    R3_MemMove(&stGround, p_stObs, sizeof(DNM_stMecObstacle));
+                } else {
+                    stV.xY = stGround.m_stContact.xY + p_stObs->m_stContact.xY;
+                    stV.xZ = stGround.m_stContact.xZ + p_stObs->m_stContact.xZ;
+                    stV.xX = stGround.m_stContact.xX + p_stObs->m_stContact.xX;
+                    stGround.m_stContact = stV;
+                }
+                lNbGrounds++;
+            }
+        } else if (MEC_M_bGameMaterialHas(p_stObs->m_hCollidedMaterial, GMT_C_xIdBackFaceKept)) {
+            MEC_g_xBackFaceHeight = p_stObs->m_stContact.xZ;
+            MEC_g_lBackFaceCounter = 0;
+            if (!MEC_M_bGameMaterialHas(p_stObs->m_hMyMaterial, GMT_C_xIdBackFaceKept) || bReported) {
+                bDelete = 0;
+            } else {
+                if (MEC_M_xAbs(p_stObs->m_stZoneMove.xZ) > MEC_C_xWallZMove)
+                    xDot = R3_FMA(p_stObs->m_stNorm.xZ, p_stObs->m_stZoneMove.xZ,
+                                  R3_FMA(p_stObs->m_stNorm.xX, p_stObs->m_stZoneMove.xX,
+                                         p_stObs->m_stNorm.xY * p_stObs->m_stZoneMove.xY));
+                else {
+                    stV.xY = (p_stObs->m_stContact.xY - p_stObs->m_stZoneCenter.xY) + p_stObs->m_stZoneMove.xY;
+                    stV.xX = (p_stObs->m_stContact.xX - p_stObs->m_stZoneCenter.xX) + p_stObs->m_stZoneMove.xX;
+                    stV.xZ = (p_stObs->m_stContact.xZ - p_stObs->m_stZoneCenter.xZ) + p_stObs->m_stZoneMove.xZ;
+                    xDot = R3_FMA(p_stObs->m_stNorm.xZ, stV.xZ,
+                                  R3_FMA(p_stObs->m_stNorm.xX, stV.xX, p_stObs->m_stNorm.xY * stV.xY));
+                }
+                /* déplacement contre la face (> 0,03 en Z : produit scalaire < 0 ; sinon <= 0) : signalé */
+                if (MEC_M_xAbs(p_stObs->m_stZoneMove.xZ) > MEC_C_xWallZMove ? xDot < MEC_C_xZero
+                                                                             : !(xDot > MEC_C_xZero)) {
+                    MEC_fn_vReportCollision(p_stDyn, hSO, 1, p_stObs, 0);
+                    bReported = 1;
+                    bDelete = MEC_fn_ucWarnMechanicsV5(hSO);
+                } else {
+                    bDelete = 0;
+                }
+                if (p_stObs->m_stNorm.xZ > MEC_C_xZero)
+                    bDelete = 0;
+            }
+        } else {
+            hCollideMat = p_stObs->m_hCollidedMaterial->hCollideMaterial;
+            if (MEC_M_bCollideMaterialHas(hCollideMat, GMT_C_xIdSpecial)) {
+                if (MEC_M_bCollideMaterialHas(hCollideMat, GMT_C_xIdClimb)) {
+                    bDelete = (p_stDyn->ulFlags & DNM_C_ulFlagCollideClimb) ? 1 : 0;
+                } else if (MEC_M_bCollideMaterialHas(hCollideMat, GMT_C_xIdGi)) {
+                    bDelete = (p_stDyn->ulFlags & DNM_C_ulFlagCollideGi) ? 1 : 0;
+                } else {
+                    bDelete = 0;
+                    if (hCollideMat != GMT_C_InvalidCollideMaterial
+                        && MEC_C_xZero != (MTH_tdxReal)(ubiS32)(hCollideMat->xIdentifier & GMT_C_xIdSpecialMaskOther))
+                        MEC_fn_vReportCollision(p_stDyn, hSO, 1, p_stObs, 0);
+                }
+            }
+        }
+        if (bDelete)
+            p_stObs->m_xType = DNM_C_xObsDeleted;
+        else
+            bResult = 1;
+    }
+    if (lNbGrounds != 0) {
+        xNb = (MTH_tdxReal)lNbGrounds;
+        stGround.m_stContact.xX = stGround.m_stContact.xX / xNb;
+        stGround.m_stContact.xY = stGround.m_stContact.xY / xNb;
+        stGround.m_stContact.xZ = stGround.m_stContact.xZ / xNb;
+        MEC_fn_vReportCollision(p_stDyn, hSO, 1, &stGround, 0);
+    }
+    return bResult;
+}
+
+/* Garde un obstacle dans un emplacement de l'état de collision : le premier rencontré, puis un obstacle
+ * d'un autre type à la place d'un obstacle de type 7 ou 8 */
+static void MEC_fn_vKeepObstacleV5(DNM_stMecObstacle *p_stSlot, DNM_stMecObstacle *p_stObs, ubiU8 *p_bHave,
+                                   ubiU8 *p_bReplaceable, ubiU8 bType78)
+{
+    if (!*p_bHave) {
+        R3_MemMove(p_stSlot, p_stObs, sizeof(DNM_stMecObstacle));
+        *p_bReplaceable = bType78;
+        *p_bHave = 1;
+    } else if (*p_bReplaceable && !bType78) {
+        R3_MemMove(p_stSlot, p_stObs, sizeof(DNM_stMecObstacle));
+        *p_bReplaceable = 0;
+    }
+}
+
+#define MEC_C_xReportFirstRate 2.0f          /* instant initial : aucun obstacle encore vu */
+#define DNM_C_ulObsFlagActorMask 0x00000009u /* m_ulFlags : 0x1 | 0x8 ensemble = acteur aussi (supposé) */
+#define GMT_C_xIdSlideGround 0x0001          /* sol marqué glissant (supposé) */
+#define DNM_C_ulEndFlagSlideGround 0x08000000u
+
+/* 0x155090 : signale les obstacles (à partir du rang lFirst, tant qu'ils ont le même instant de choc) dans
+ * l'état de collision : dernier obstacle, acteur, eau (faces arrière gardées des deux côtés), sinon sol, mur ou
+ * plafond selon la normale ; puis bits d'état et normales de sol et de mur de la dynamique */
+void MEC_fn_vReportCollision(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, ubiS32 lNbObs, DNM_stMecObstacle *a_stObs,
+                             ubiS32 lFirst)
+{
+    MEC_tdstCollideState *p_stState = &MEC_g_stCollideState;
+    DNM_stMecObstacle *p_stObs = a_stObs;
+    GMT_tdstCollideMaterial *hCollideMat;
+    MTH_tdxReal xRate = MEC_C_xReportFirstRate, xNz, xCos;
+    ubiU8 bStop = 0, bLast = 0, bObstacle = 0, bWater = 0, bGround = 0, bWall = 0, bCeil = 0;
+    ubiU8 bLastR = 0, bObstacleR = 0, bWaterR = 0, bGroundR = 0, bWallR = 0, bCeilR = 0, b78;
+    ubiS32 i;
+
+    for (i = 0; i < lNbObs && !bStop; i++, p_stObs++) {
+        if (p_stObs->m_xType == DNM_C_xObsDeleted)
+            continue;
+        if (i > lFirst && xRate != p_stObs->m_xRate) {
+            bStop = 1;
+            continue;
+        }
+        b78 = MEC_M_bIsType7Or8(p_stObs->m_xType);
+        xRate = p_stObs->m_xRate;
+        MEC_fn_vKeepObstacleV5(&p_stState->stLastObstacle, p_stObs, &bLast, &bLastR, b78);
+        if ((p_stObs->m_ulFlags & DNM_C_ulObsFlagActor) == DNM_C_ulObsFlagActor
+            || (p_stObs->m_ulFlags & DNM_C_ulObsFlagActorMask) == DNM_C_ulObsFlagActorMask)
+            MEC_fn_vKeepObstacleV5(&p_stState->stObstacle, p_stObs, &bObstacle, &bObstacleR, b78);
+        hCollideMat = p_stObs->m_hCollidedMaterial->hCollideMaterial;
+        if (MEC_M_bCollideMaterialHas(hCollideMat, GMT_C_xIdBackFaceKept)
+            && MEC_M_bGameMaterialHas(p_stObs->m_hMyMaterial, GMT_C_xIdBackFaceKept)) {
+            MEC_fn_vKeepObstacleV5(&p_stState->stWater, p_stObs, &bWater, &bWaterR, b78);
+            continue;
+        }
+        /* produit scalaire avec (0, 0, 1), calculé en entier comme l'original */
+        xNz = R3_FMA(p_stObs->m_stNorm.xZ, MEC_C_xOne,
+                     R3_FMA(p_stObs->m_stNorm.xX, MEC_C_xZero, p_stObs->m_stNorm.xY * MEC_C_xZero));
+        xCos = p_stDyn->m_xCosSlope;
+        if (xNz > xCos) {
+            if (MEC_M_bCollideMaterialHas(hCollideMat, GMT_C_xIdSlideGround))
+                p_stDyn->ulEndFlags |= DNM_C_ulEndFlagSlideGround;
+            MEC_fn_vKeepObstacleV5(&p_stState->stGround, p_stObs, &bGround, &bGroundR, b78);
+        } else if (xNz > R3_BitsFloat(R3_FloatBits(xCos) + 0x80000000u)) {
+            MEC_fn_vKeepObstacleV5(&p_stState->stWall, p_stObs, &bWall, &bWallR, b78);
+        } else {
+            MEC_fn_vKeepObstacleV5(&p_stState->stCeil, p_stObs, &bCeil, &bCeilR, b78);
+        }
+    }
+    if (bObstacle) {
+        MEC_g_stCollideState.ulFlags |= MEC_C_ulCollideStateObstacle;
+        MEC_fn_vReportCollideActor(hSO, &p_stState->stObstacle);
+    }
+    if (bWater)
+        MEC_g_stCollideState.ulFlags |= MEC_C_ulCollideStateWater;
+    if (bGround) {
+        MEC_g_stCollideState.ulFlags |= MEC_C_ulCollideStateGround;
+        if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagOnGround) {
+            R3_CopyWord(&p_stDyn->m_stGroundNormal.xX, &p_stState->stGround.m_stNorm.xX);
+            R3_CopyWord(&p_stDyn->m_stGroundNormal.xY, &p_stState->stGround.m_stNorm.xY);
+            R3_CopyWord(&p_stDyn->m_stGroundNormal.xZ, &p_stState->stGround.m_stNorm.xZ);
+        }
+    }
+    if (bWall) {
+        MEC_g_stCollideState.ulFlags |= MEC_C_ulCollideStateWall;
+        if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagOnGround) {
+            R3_CopyWord(&p_stDyn->m_stWallNormal.xX, &p_stState->stWall.m_stNorm.xX);
+            R3_CopyWord(&p_stDyn->m_stWallNormal.xY, &p_stState->stWall.m_stNorm.xY);
+            R3_CopyWord(&p_stDyn->m_stWallNormal.xZ, &p_stState->stWall.m_stNorm.xZ);
+        }
+    }
+    if (bCeil)
+        MEC_g_stCollideState.ulFlags |= MEC_C_ulCollideStateCeil;
+}
+
+#define DNM_C_ulEndFlagIgnoreClimbGi 0x00000100u  /* ulEndFlags : écarter les obstacles de matériau 0x10 + 0x08 (supposé) */
+#define GMT_C_xIdCliffIgnored (0x0010 | 0x0008)
+#define MEC_C_xCliffMaxFrameDot -0.699999988079071f
+
+/* Un obstacle de sol (normale au-dessus de la pente limite) ? */
+static inline ACP_tdxBool MEC_M_bIsGround(DNM_stDynamics *p_stDyn, DNM_stMecObstacle *p_stObs)
+{
+    return !(p_stObs->m_stNorm.xZ < p_stDyn->m_xCosSlope);
+}
+
+/* 0x15a3f0 : analyse des arêtes pour le bord d'une falaise : si un sol touché par une arête partage cette
+ * arête avec un obstacle de type 8 (bord) orienté vers l'extérieur et que l'acteur ne recule pas, les sols
+ * qui ont une arête en commun avec ce bord sont écartés (rend 1). Rend 0 sinon (seul obstacle déjà sol, trop
+ * d'obstacles, ou sol « acteur »). */
+ubiS32 MEC_fn_EdgeAnalysisForCliff(DNM_stDynamics *p_stDyn, ubiS32 lNbObs, DNM_stMecObstacle *a_stObs)
+{
+    DNM_stMecObstacle *p_stObs, *p_stOther;
+    GMT_tdstCollideMaterial *hCollideMat;
+    MTH3D_tdstVector stA, stB;
+    MTH_tdxReal xNz, xCos;
+    int lInfo;
+    ubiS32 i, k, j, lEdge = 0;
+    ACP_tdxBool bFound = 0, bWall;
+
+    if (MEC_g_lCliffAnalysisCounter++, lNbObs == 0)
+        return 0;
+    if (lNbObs == 1 && MEC_M_bIsType7Or8(a_stObs->m_xType) && MEC_M_bIsGround(p_stDyn, a_stObs)) {
+        MEC_g_lCliffAnalysisCounter = 0;
+        return 0;
+    }
+    if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagIgnoreClimbGi) {
+        for (i = 0, p_stObs = a_stObs; i < lNbObs; i++, p_stObs++) {
+            if (p_stObs->m_hCollidedMaterial == NULL)
+                continue;
+            hCollideMat = p_stObs->m_hCollidedMaterial->hCollideMaterial;
+            if (hCollideMat == GMT_C_InvalidCollideMaterial || hCollideMat == NULL)
+                continue;
+            if ((GMT_fn_hGetCollideMaterialIdentifier(hCollideMat) & 0x0010)
+                && (GMT_fn_hGetCollideMaterialIdentifier(hCollideMat) & 0x0008))
+                p_stObs->m_xType = DNM_C_xObsDeleted;
+        }
+    }
+    if (!(lNbObs < MEC_g_lMaxNbObstacles)) {
+        printf("***************************************************************\n");
+        printf("WARNING COLLISION :\n");
+        printf("Too much collision : %d; number of collided edges : %d\n", lNbObs, COL_fn_iNbCollidedEdges());
+        printf("***************************************************************\n");
+        return 0;
+    }
+    for (i = 0, p_stObs = a_stObs; i < lNbObs; i++, p_stObs++) {
+        if (!MEC_M_bGameMaterialHas(p_stObs->m_hMyMaterial, GMT_C_xIdActorSide) && !MEC_M_bIsType7Or8(p_stObs->m_xType)
+            && MEC_M_bIsGround(p_stDyn, p_stObs))
+            return 0;
+    }
+    for (k = 0; k < COL_fn_iNbCollidedEdges(); k++) {
+        COL_fn_vGetCollidedEgde(k, &stA, &stB, &lInfo);
+        if (!(lInfo < lNbObs)) {
+            printf("*****************************************************************\n");
+            printf("WARNING COLLISION :\n");
+            printf("Edge collide Index is too big : %d; number of collision : %d\n", lInfo, lNbObs);
+            printf("*****************************************************************\n");
+            continue;
+        }
+        p_stObs = a_stObs + lInfo;
+        if (p_stObs->m_ulFlags == 0 || MEC_M_bGameMaterialHas(p_stObs->m_hMyMaterial, GMT_C_xIdActorSide)
+            || !MEC_M_bIsGround(p_stDyn, p_stObs))
+            continue;
+        for (j = 0; j < COL_fn_iNbCollidedEdges(); j++) {
+            if (j == k || !fn_bIsTheSameCollidedEdge(j, &stA, &stB, &lInfo))
+                continue;
+            p_stOther = a_stObs + lInfo;
+            if (MEC_M_bGameMaterialHas(p_stObs->m_hMyMaterial, GMT_C_xIdActorSide))
+                continue;
+            xCos = p_stDyn->m_xCosSlope;
+            xNz = p_stOther->m_stNorm.xZ;
+            bWall = xNz > R3_BitsFloat(R3_FloatBits(xCos) + 0x80000000u) && xNz < xCos;
+            if (bWall && !(xNz < MEC_C_xZero))
+                continue;
+            if (p_stOther->m_xType != DNM_C_xObsType8)
+                continue;
+            /* le bord est-il tourné vers l'extérieur (normale horizontale vers le centre de la zone) ? */
+            stA.xY = p_stOther->m_stZoneCenter.xY - p_stOther->m_stContact.xY;
+            stA.xZ = p_stOther->m_stZoneCenter.xZ - p_stOther->m_stContact.xZ;
+            stA.xX = p_stOther->m_stZoneCenter.xX - p_stOther->m_stContact.xX;
+            if (MEC_C_xZero == p_stOther->m_stNorm.xX && MEC_C_xZero == p_stOther->m_stNorm.xY)
+                continue;
+            R3_CopyWord(&stB.xX, &p_stOther->m_stNorm.xX);
+            R3_CopyWord(&stB.xY, &p_stOther->m_stNorm.xY);
+            R3_CopyWord(&stB.xZ, &p_stOther->m_stNorm.xZ);
+            stB.xZ = MEC_C_xZero;
+            if (!(R3_FMA(stA.xZ, stB.xZ, R3_FMA(stA.xX, stB.xX, stA.xY * stB.xY)) > MEC_C_xZero))
+                continue;
+            if (MEC_M_bIsZero(MEC_g_stFrameMove.xX) && MEC_M_bIsZero(MEC_g_stFrameMove.xY)
+                && MEC_M_bIsZero(MEC_g_stFrameMove.xZ)) {
+                lEdge = j;
+                bFound = 1;
+            } else if (R3_FMA(MEC_g_stFrameMove.xZ, stB.xZ,
+                              R3_FMA(MEC_g_stFrameMove.xX, stB.xX, MEC_g_stFrameMove.xY * stB.xY))
+                       > MEC_C_xCliffMaxFrameDot) {
+                lEdge = j;
+                bFound = 1;
+            } else {
+                p_stObs->m_stContact.xX = p_stObs->m_stZoneCenter.xX;
+                p_stObs->m_stContact.xY = p_stObs->m_stZoneCenter.xY;
+            }
+            break;
+        }
+        if (!bFound)
+            continue;
+        MEC_g_lCliffAnalysisCounter = 0;
+        for (j = 0; j < COL_fn_iNbCollidedEdges(); j++) {
+            COL_fn_vGetCollidedEgde(j, &stA, &stB, &lInfo);
+            p_stOther = a_stObs + lInfo;
+            if (MEC_M_bIsGround(p_stDyn, p_stOther) && fn_bIsOneEdgeInCommon(lEdge, j))
+                p_stOther->m_xType = DNM_C_xObsDeleted;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+#define MEC_C_xWallSlideCos 0.9271799921989441f
+#define MEC_C_xWallSlideRange 0.07282000780105591f   /* 1 - MEC_C_xWallSlideCos */
+#define MEC_C_xWallPushRatio 0.009999999776482582f
+
+/* Vecteur nul à 0,001 près (lecture dans l'ordre x, y, z) */
+static inline ACP_tdxBool MEC_M_bNearlyNullV(MTH_tdxReal x, MTH_tdxReal y, MTH_tdxReal z)
+{
+    return MEC_M_xAbs(x) < MEC_C_xNullTranslation && MEC_M_xAbs(y) < MEC_C_xNullTranslation
+           && MEC_M_xAbs(z) < MEC_C_xNullTranslation;
+}
+
+/* 0x152690 : glissement le long d'un mur : le déplacement *p_stMove est projeté sur l'horizontale du mur
+ * W = normale × haut (normée). Avec bSlide et le mode MEC_g_lWallSlideMode, la longueur glissée est celle du
+ * déplacement (signe de la projection), atténuée quand on arrive presque de face. Une poussée de 1 % de la
+ * longueur selon *p_stUp est ajoutée, et la matrice courante est translatée de *p_stOut. */
+void MEC_fn_vWallObstacleManagement(MTH3D_tdstVector *p_stOut, DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stMove,
+                                    MTH3D_tdstVector *p_stNormal, MTH3D_tdstVector *p_stUp, MTH_tdxReal xDT,
+                                    ubiU8 bSlide)
+{
+    MTH_tdxReal xWx, xWy, xWz, xInv, xDot, xMx, xMy, xMz, xFacing, xSign, xLength, xUx, xUy, xUz, xPx, xPy, xPz;
+
+    (void)xDT;
+    if (MEC_M_bNearlyNull(p_stMove)) {
+        p_stOut->xX = p_stOut->xY = p_stOut->xZ = MEC_C_xZero;
+        return;
+    }
+    xWx = R3_FMS(p_stNormal->xY, p_stUp->xZ, p_stNormal->xZ * p_stUp->xY);
+    xWz = R3_FMS(p_stNormal->xX, p_stUp->xY, p_stNormal->xY * p_stUp->xX);
+    xWy = R3_FMS(p_stNormal->xZ, p_stUp->xX, p_stNormal->xX * p_stUp->xZ);
+    if (MEC_M_bNearlyNullV(xWx, xWy, xWz)) {
+        p_stOut->xX = p_stOut->xY = p_stOut->xZ = MEC_C_xZero;
+        return;
+    }
+    xInv = MEC_C_xOne / (MTH_tdxReal)sqrt((double)(xWz * xWz + (xWx * xWx + xWy * xWy)));
+    xWy = xWy * xInv;
+    xWx = xWx * xInv;
+    xWz = xWz * xInv;
+    xDot = R3_FMA(xWz, p_stMove->xZ, R3_FMA(xWx, p_stMove->xX, xWy * p_stMove->xY));
+    if (bSlide && MEC_g_lWallSlideMode == 1) {
+        if (MEC_M_bNearlyNull(p_stMove)) {
+            xMx = xMy = xMz = MEC_C_xZero;
+        } else {
+            xInv = MEC_C_xOne / (MTH_tdxReal)sqrt((double)(p_stMove->xZ * p_stMove->xZ
+                                                          + (p_stMove->xX * p_stMove->xX + p_stMove->xY * p_stMove->xY)));
+            xMx = xInv * p_stMove->xX;
+            xMy = xInv * p_stMove->xY;
+            xMz = xInv * p_stMove->xZ;
+        }
+        xFacing = MEC_M_xNeg(R3_FMA(xMz, p_stUp->xZ, R3_FMA(xMx, p_stUp->xX, xMy * p_stUp->xY)));
+        /* signe de la projection (0 si elle est nulle) */
+        if (MEC_M_bIsZero(xDot))
+            xSign = MEC_C_xZero;
+        else
+            xSign = R3_BitsFloat((R3_FloatBits(xDot) & 0x80000000u) | 0x3F800000u);
+        xLength = (MTH_tdxReal)sqrt((double)(p_stMove->xZ * p_stMove->xZ
+                                             + (p_stMove->xX * p_stMove->xX + p_stMove->xY * p_stMove->xY)))
+                  * xSign;
+        if (xFacing > MEC_C_xWallSlideCos)
+            xLength = xLength * ((MEC_C_xOne - xFacing) / MEC_C_xWallSlideRange);
+    } else {
+        xLength = xDot;
+    }
+    p_stOut->xX = xLength * xWx;
+    p_stOut->xY = xLength * xWy;
+    p_stOut->xZ = xLength * xWz;
+    xUx = p_stUp->xX;
+    xUy = p_stUp->xY;
+    xUz = p_stUp->xZ;
+    /* poussée selon l'axe haut : la longueur de *p_stOut est recalculée pour chaque composante */
+    xPx = xUx * (MEC_C_xWallPushRatio * (MTH_tdxReal)sqrt((double)(p_stOut->xZ * p_stOut->xZ
+                                                                   + (p_stOut->xX * p_stOut->xX + p_stOut->xY * p_stOut->xY))));
+    xPy = xUy * (MEC_C_xWallPushRatio * (MTH_tdxReal)sqrt((double)(p_stOut->xZ * p_stOut->xZ
+                                                                   + (p_stOut->xX * p_stOut->xX + p_stOut->xY * p_stOut->xY))));
+    xPz = xUz * (MEC_C_xWallPushRatio * (MTH_tdxReal)sqrt((double)(p_stOut->xZ * p_stOut->xZ
+                                                                   + (p_stOut->xX * p_stOut->xX + p_stOut->xY * p_stOut->xY))));
+    p_stOut->xX = p_stOut->xX + xPx;
+    p_stOut->xY = p_stOut->xY + xPy;
+    p_stOut->xZ = p_stOut->xZ + xPz;
+    MAT_fn_vTranslate(&p_stDyn->m_stCurrentMatrix, p_stOut);
+}
+
+#define MEC_C_xAdjustDamping 0.9900000095367432f
+#define MEC_C_xWaterAdjust 0.009999999776482582f
+#define MEC_C_ulObsFlagPass1 0x00000001u         /* m_ulFlags : obstacle traité au premier passage (supposé) */
+
+/* 0x1548e0 : vecteur d'ajustement de la position (*p_stOut) à partir des translations de collision des
+ * obstacles (×0,99), en deux passages (bits 1 puis 2 de m_ulFlags) : la première translation est prise
+ * telle quelle, les suivantes ajoutent leur composante hors de la direction déjà retenue. Au-delà de lFirst,
+ * seuls les obstacles d'instant négatif comptent ; au second passage, l'obstacle d'un personnage principal
+ * arrête tout si MEC_g_bStopAtMainActor. Une eau éventuelle (première rencontrée) recale le vecteur sur sa
+ * surface. Rend 0 si deux translations se sont opposées (« v » dans le nom, mais un résultat est rendu). */
+ACP_tdxBool MEC_fn_vComputeAdjustVector(MTH3D_tdstVector *p_stOut, DNM_stDynamics *p_stDyn, ubiS32 lNbObs,
+                                        DNM_stMecObstacle *a_stObs, ubiS32 lFirst)
+{
+    DNM_stMecObstacle *p_stObs, *p_stWater = NULL;
+    HIE_tdstSuperObject *hActor;
+    MTH3D_tdstVector stT, stDir, stN;
+    MTH_tdxReal xOutX, xInv, xDot;
+    ACP_tdxBool bFirstDone = 0, bOpposed = 0, bContinue;
+    ubiU32 ulPass;
+    ubiS32 i;
+
+    (void)p_stDyn;
+    p_stOut->xX = p_stOut->xY = p_stOut->xZ = MEC_C_xZero;
+    for (i = 0, p_stObs = a_stObs; i < lNbObs && p_stWater == NULL; i++, p_stObs++) {
+        if (p_stObs->m_xType != DNM_C_xObsDeleted
+            && MEC_M_bGameMaterialHas(p_stObs->m_hCollidedMaterial, GMT_C_xIdBackFaceKept)
+            && MEC_M_bGameMaterialHas(p_stObs->m_hMyMaterial, GMT_C_xIdBackFaceKept))
+            p_stWater = p_stObs;
+    }
+    for (ulPass = 1; ulPass <= 2; ulPass++) {
+        bContinue = 1;
+        for (i = 0, p_stObs = a_stObs; i < lNbObs && bContinue; i++, p_stObs++) {
+            if ((ulPass & p_stObs->m_ulFlags) != ulPass)
+                continue;
+            for (hActor = p_stObs->m_hSupObj; hActor != NULL && hActor->ulTypeOfLinkedObject != HIE_C_ulActor;
+                 hActor = hActor->hFather)
+                ;
+            if (ulPass == 2 && MEC_g_bStopAtMainActor != 0 && (hActor == NULL || MEC_fn_bMainActor(hActor))) {
+                bContinue = 0;
+                continue;
+            }
+            if (i > lFirst && !(p_stObs->m_xRate < MEC_C_xZero))
+                continue;
+            if (p_stObs->m_xType == DNM_C_xObsDeleted)
+                continue;
+            if (MEC_M_bGameMaterialHas(p_stObs->m_hCollidedMaterial, GMT_C_xIdBackFaceKept)
+                && MEC_M_bGameMaterialHas(p_stObs->m_hMyMaterial, GMT_C_xIdBackFaceKept))
+                continue;
+            if (!bFirstDone) {
+                bFirstDone = 1;
+                R3_CopyWord(&p_stOut->xX, &p_stObs->m_stTranslation.xX);
+                R3_CopyWord(&p_stOut->xY, &p_stObs->m_stTranslation.xY);
+                R3_CopyWord(&p_stOut->xZ, &p_stObs->m_stTranslation.xZ);
+                stT.xX = MEC_C_xAdjustDamping * p_stOut->xX;
+                stT.xY = MEC_C_xAdjustDamping * p_stOut->xY;
+                stT.xZ = MEC_C_xAdjustDamping * p_stOut->xZ;
+                *p_stOut = stT;
+                continue;
+            }
+            xOutX = p_stOut->xX;
+            R3_CopyWord(&stT.xX, &p_stObs->m_stTranslation.xX);
+            R3_CopyWord(&stT.xY, &p_stObs->m_stTranslation.xY);
+            R3_CopyWord(&stT.xZ, &p_stObs->m_stTranslation.xZ);
+            stT.xY = MEC_C_xAdjustDamping * stT.xY;
+            stT.xX = stT.xX * MEC_C_xAdjustDamping;
+            stT.xZ = MEC_C_xAdjustDamping * stT.xZ;
+            if (MEC_M_bNearlyNullV(xOutX, p_stOut->xY, p_stOut->xZ)) {
+                R3_CopyWord(&stDir.xX, &p_stOut->xX);
+                R3_CopyWord(&stDir.xY, &p_stOut->xY);
+                R3_CopyWord(&stDir.xZ, &p_stOut->xZ);
+            } else {
+                xInv = MEC_C_xOne / (MTH_tdxReal)sqrt((double)(p_stOut->xZ * p_stOut->xZ
+                                                              + (p_stOut->xX * p_stOut->xX + p_stOut->xY * p_stOut->xY)));
+                stDir.xX = xInv * p_stOut->xX;
+                stDir.xY = xInv * p_stOut->xY;
+                stDir.xZ = xInv * p_stOut->xZ;
+            }
+            xDot = R3_FMA(stDir.xZ, stT.xZ, R3_FMA(stDir.xX, stT.xX, stDir.xY * stT.xY));
+            if (xDot > MEC_C_xZero) {
+                if (!(xDot < (MTH_tdxReal)sqrt((double)(p_stOut->xZ * p_stOut->xZ
+                                                        + (p_stOut->xX * p_stOut->xX + p_stOut->xY * p_stOut->xY))))) {
+                    R3_CopyWord(&p_stOut->xX, &stT.xX);
+                    R3_CopyWord(&p_stOut->xY, &stT.xY);
+                    R3_CopyWord(&p_stOut->xZ, &stT.xZ);
+                    continue;
+                }
+            } else {
+                bOpposed = 1;
+                if (ulPass != 1)
+                    continue;
+            }
+            stT.xX = p_stOut->xX + (stT.xX - xDot * stDir.xX);
+            stT.xY = p_stOut->xY + (stT.xY - xDot * stDir.xY);
+            stT.xZ = p_stOut->xZ + (stT.xZ - xDot * stDir.xZ);
+            *p_stOut = stT;
+        }
+    }
+    if (p_stWater != NULL) {
+        xInv = MEC_C_xOne / (MTH_tdxReal)sqrt((double)(p_stWater->m_stNorm.xZ * p_stWater->m_stNorm.xZ
+                                                      + (p_stWater->m_stNorm.xX * p_stWater->m_stNorm.xX
+                                                         + p_stWater->m_stNorm.xY * p_stWater->m_stNorm.xY)));
+        stN.xY = xInv * p_stWater->m_stNorm.xY;
+        stN.xX = xInv * p_stWater->m_stNorm.xX;
+        stN.xZ = xInv * p_stWater->m_stNorm.xZ;
+        xDot = R3_FMA(stN.xZ, p_stOut->xZ, R3_FMA(stN.xX, p_stOut->xX, stN.xY * p_stOut->xY)) - MEC_C_xWaterAdjust;
+        stT.xX = p_stOut->xX - xDot * stN.xX;
+        stT.xY = p_stOut->xY - xDot * stN.xY;
+        stT.xZ = p_stOut->xZ - xDot * stN.xZ;
+        *p_stOut = stT;
+        stT.xX = stT.xX + p_stWater->m_stTranslation.xX;
+        stT.xY = stT.xY + p_stWater->m_stTranslation.xY;
+        stT.xZ = stT.xZ + p_stWater->m_stTranslation.xZ;
+        *p_stOut = stT;
+    }
+    return !bOpposed;
+}
+
+#define DNM_C_ulEndFlagFalling 0x00000040u      /* ulEndFlags : l'acteur bascule au bord (supposé) */
+#define DNM_C_ulEndFlagNoFall 0x00000100u       /* ulEndFlags : pas de chute au bord (supposé) */
+#define DNM_C_ulObsFlagNoEdge 0x00000004u       /* m_ulFlags : obstacle sans analyse d'arête (supposé) */
+#define MEC_C_xEdgeSlideMin 0.5f
+#define MEC_C_xEdgeSameNormal 0.7070000171661377f
+#define MEC_C_xEdgeMaxDirZ 0.9847999811172485f
+#define MEC_C_lEdgeMinFrames 10                 /* trames d'analyse avant de basculer sans bord de type 8 */
+
+/* Les deux points sont-ils confondus à 0,001 près ? */
+static inline ACP_tdxBool MEC_M_bSamePoint(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
+{
+    return MEC_M_bNearlyNullV(p_stA->xX - p_stB->xX, p_stA->xY - p_stB->xY, p_stA->xZ - p_stB->xZ);
+}
+
+/* 0x154150 : l'acteur posé sur une arête (obstacle de référence, sol de type 7 ou 8 ; à défaut le premier sol
+ * de ce type) doit-il basculer ? Conditions : pas d'autre sol au même point (au plus un), aucun sol d'un autre
+ * type, les murs ne le retiennent pas, la direction centre de zone -> contact n'est pas verticale. La
+ * translation de chute (m_stFallTranslation) est alors le rayon de la zone dans cette direction horizontale. */
+void MEC_fn_vEdgeAnalysis(DNM_stDynamics *p_stDyn, ubiS32 lNbObs, DNM_stMecObstacle *a_stObs,
+                          DNM_stMecObstacle *p_stRefObs)
+{
+    DNM_stMecObstacle *p_stObs, *p_stEdge = NULL;
+    MTH3D_tdstVector stContact, stDir, stE;
+    MTH_tdxReal xInv, xSx, xSy, xSz, xRadius;
+    ACP_tdxBool bEdge = 0;
+    ubiS32 i, lNbSamePoint = 0;
+
+    p_stDyn->ulEndFlags &= ~DNM_C_ulEndFlagFalling;
+    if (p_stRefObs == NULL) {
+        for (i = 0, p_stObs = a_stObs; i < lNbObs && p_stRefObs == NULL; i++, p_stObs++) {
+            if (p_stObs->m_xType == DNM_C_xObsDeleted || !MEC_fn_bGroundNormal(p_stDyn, &p_stObs->m_stNorm))
+                continue;
+            if (!MEC_M_bIsType7Or8(p_stObs->m_xType))
+                return;
+            p_stRefObs = p_stObs;
+        }
+        if (p_stRefObs == NULL)
+            return;
+    } else if (!MEC_M_bIsType7Or8(p_stRefObs->m_xType)) {
+        return;
+    }
+    if ((p_stRefObs->m_ulFlags & DNM_C_ulObsFlagNoEdge) == DNM_C_ulObsFlagNoEdge)
+        return;
+    R3_CopyWord(&stContact.xX, &p_stRefObs->m_stContact.xX);
+    R3_CopyWord(&stContact.xY, &p_stRefObs->m_stContact.xY);
+    R3_CopyWord(&stContact.xZ, &p_stRefObs->m_stContact.xZ);
+    stDir.xY = (p_stRefObs->m_stZoneCenter.xY + p_stRefObs->m_stTranslation.xY) - stContact.xY;
+    stDir.xX = (p_stRefObs->m_stZoneCenter.xX + p_stRefObs->m_stTranslation.xX) - stContact.xX;
+    stDir.xZ = (p_stRefObs->m_stZoneCenter.xZ + p_stRefObs->m_stTranslation.xZ) - stContact.xZ;
+    xInv = MEC_C_xOne / (MTH_tdxReal)sqrt((double)(stDir.xZ * stDir.xZ + (stDir.xX * stDir.xX + stDir.xY * stDir.xY)));
+    stDir.xX = stDir.xX * xInv;
+    stDir.xY = xInv * stDir.xY;
+    stDir.xZ = xInv * stDir.xZ;
+    for (i = 0, p_stObs = a_stObs; i < lNbObs; i++, p_stObs++) {
+        if (p_stObs == p_stRefObs || p_stObs->m_xType == DNM_C_xObsDeleted)
+            continue;
+        if (MEC_fn_bGroundNormal(p_stDyn, &p_stObs->m_stNorm)) {
+            if (!MEC_M_bIsType7Or8(p_stObs->m_xType))
+                return;
+            if (MEC_M_bSamePoint(&stContact, &p_stObs->m_stContact))
+                lNbSamePoint++;
+            continue;
+        }
+        if (p_stObs->m_xType == DNM_C_xObsType8) {
+            if (!MEC_M_bSamePoint(&stContact, &p_stObs->m_stContact))
+                continue;
+            if (p_stDyn->m_xPreviousSlide > MEC_C_xEdgeSlideMin
+                && R3_FMA(p_stRefObs->m_stNorm.xZ, p_stObs->m_stNorm.xZ,
+                          R3_FMA(p_stRefObs->m_stNorm.xX, p_stObs->m_stNorm.xX,
+                                 p_stRefObs->m_stNorm.xY * p_stObs->m_stNorm.xY))
+                       > MEC_C_xEdgeSameNormal)
+                return;
+            if (p_stEdge == NULL
+                && R3_FMA(p_stObs->m_stNorm.xZ, stDir.xZ,
+                          R3_FMA(p_stObs->m_stNorm.xX, stDir.xX, p_stObs->m_stNorm.xY * stDir.xY))
+                       > MEC_C_xZero) {
+                p_stEdge = p_stObs;
+                bEdge = 1;
+            }
+            continue;
+        }
+        if (MEC_fn_bWallNormal(p_stDyn, &p_stObs->m_stNorm) && p_stObs->m_xType != DNM_C_xObsType7) {
+            stE.xY = stContact.xY - p_stObs->m_stContact.xY;
+            stE.xX = stContact.xX - p_stObs->m_stContact.xX;
+            stE.xZ = stContact.xZ - p_stObs->m_stContact.xZ;
+            if (R3_FMA(p_stRefObs->m_stNorm.xZ, stE.xZ,
+                       R3_FMA(p_stRefObs->m_stNorm.xX, stE.xX, p_stRefObs->m_stNorm.xY * stE.xY))
+                    < MEC_C_xZero
+                && R3_FMA(p_stObs->m_stNorm.xZ, stE.xZ,
+                          R3_FMA(p_stObs->m_stNorm.xX, stE.xX, p_stObs->m_stNorm.xY * stE.xY))
+                       < -MEC_C_xNullTranslation)
+                return;
+        }
+    }
+    if (!(lNbSamePoint < 2))
+        return;
+    if (bEdge) {
+        xSx = p_stRefObs->m_stNorm.xX + p_stEdge->m_stNorm.xX;
+        xSy = p_stRefObs->m_stNorm.xY + p_stEdge->m_stNorm.xY;
+        xSz = p_stRefObs->m_stNorm.xZ + p_stEdge->m_stNorm.xZ;
+        if (!MEC_M_bNearlyNullV(xSx, xSy, xSz)) {
+            xInv = MEC_C_xOne / (MTH_tdxReal)sqrt((double)(xSz * xSz + (xSx * xSx + xSy * xSy)));
+            xSy = xSy * xInv;
+            xSx = xSx * xInv;
+            xSz = xSz * xInv;
+            if (R3_FMA(stDir.xZ, xSz, R3_FMA(stDir.xX, xSx, stDir.xY * xSy)) < MEC_C_xZero)
+                return;
+        }
+    }
+    if (!(stDir.xZ < MEC_C_xEdgeMaxDirZ))
+        return;
+    if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagNoFall)
+        return;
+    if (!bEdge && !(MEC_g_lCliffAnalysisCounter < MEC_C_lEdgeMinFrames))
+        return;
+    p_stDyn->ulEndFlags |= DNM_C_ulEndFlagFalling;
+    MEC_g_lCliffAnalysisCounter = 0;
+    if (!(p_stDyn->ulEndFlags & DNM_C_ulEndFlagOnPlatform))
+        return;
+    xRadius = p_stRefObs->m_xZoneRadius;
+    stDir.xZ = MEC_C_xZero;
+    if (!MEC_M_bNearlyNull(&stDir)) {
+        xInv = MEC_C_xOne / (MTH_tdxReal)sqrt((double)(stDir.xZ * stDir.xZ + (stDir.xX * stDir.xX + stDir.xY * stDir.xY)));
+        stE.xX = stDir.xX * xInv * xRadius;
+        stE.xY = xRadius * (xInv * stDir.xY);
+        stE.xZ = xRadius * (xInv * stDir.xZ);
+        stDir = stE;
+    } else {
+        stDir.xX = stDir.xY = stDir.xZ = MEC_C_xZero;
+    }
+    R3_CopyWord(&p_stDyn->m_stFallTranslation.xX, &stDir.xX);
+    R3_CopyWord(&p_stDyn->m_stFallTranslation.xY, &stDir.xY);
+    R3_CopyWord(&p_stDyn->m_stFallTranslation.xZ, &stDir.xZ);
 }

@@ -332,3 +332,119 @@ void GLD_vSetDefinedPixelFormat(GLD_stPixelFormat *p_stFormat, ubiS16 wIndex)
 {
     R3_MemMove(p_stFormat, &GLD_g_a_stDefinedPixelFormats[wIndex], sizeof(GLD_stPixelFormat));
 }
+
+/* ===================================================================================================== *
+ * Vague 5 : création et destruction des fenêtres de rendu, fermeture sur erreur
+ * ===================================================================================================== */
+
+#define GLD_C_ucFillPattern 0xcc                 /* octet de remplissage des blocs libérés ou invalides */
+#define GLD_C_ulDeviceAllocSize 192
+#define GLD_C_ucModeAllocDefault 255
+#define GLD_C_uwErmCaller 52                     /* appelant passé à Erm_fn_v_UpdateLastError (supposé) */
+#define GLD_C_uwErmNoMoreViewport 32             /* erreur : plus de fenêtre libre (supposé) */
+#define GLD_C_iExitOnError (-4)
+
+extern ubiU8 GLD_g_ucErmModuleId;
+
+ubiU8 Mmg_fn_ucGiveChannelId(ubiU32 ulThreadId, ubiU8 ucParam);
+void Mmg_fn_v_SetModeAlloc(ubiU8 ucModuleId, ubiU8 ucMode, ubiU8 ucChannel);
+void *fn_p_vGenAlloc(ubiU32 ulSize, ubiU8 ucChannel);
+void fn_vGenFree(void *p_vBlock, ubiU8 ucChannel);
+void Erm_fn_v_UpdateLastError(ubiU16 uwModuleId, ubiU8 ucModuleId, ubiU32 ulChannel, ubiU16 uwErrorId,
+                              ubiS32 lDebugLevel, ubiU8 ucOpenInfoWindow, ubiU8 ucStopForDebug, char *szMessage);
+
+/* Mode d'allocation du module, canal du fil courant */
+static void GLD_fn_vSetModeAlloc(void)
+{
+    Mmg_fn_v_SetModeAlloc(GLD_g_ucErmModuleId, GLD_C_ucModeAllocDefault,
+                          Mmg_fn_ucGiveChannelId(GetCurrentThreadId(), 0));
+}
+
+/* Libère un bloc dans le canal du fil courant (rempli de 0xcc auparavant par l'appelant) */
+static void GLD_fn_vFree(void *p_vBlock)
+{
+    GLD_fn_vSetModeAlloc();
+    fn_vGenFree(p_vBlock, Mmg_fn_ucGiveChannelId(GetCurrentThreadId(), 0));
+}
+
+/* 0x12cef0 : détruit la fenêtre hVp (périphérique hVp / 16, fenêtre hVp % 16 ; hDev est ignoré) */
+ACP_tdxBool GLD_bDeleteViewport(ubiS16 hDev, ubiS16 hVp)
+{
+    GLD_tdstViewportAttributes **p_p_stSlot;
+    GLD_tdstViewportAttributes *p_stViewport;
+
+    (void)hDev;
+    GLD_g_bDeviceBusy = 1;
+    GLD_fn_vWaitWhile(GLD_g_bWaitBeforeDraw);
+    p_p_stSlot = &GLD_g_a_p_stDevices[(ubiS16)(hVp / GLD_C_lMaxViewportsPerDevice)]
+                      ->a_p_stViewports[(ubiS16)(hVp % GLD_C_lMaxViewportsPerDevice)];
+    p_stViewport = *p_p_stSlot;
+    memset(p_stViewport, GLD_C_ucFillPattern, GLD_C_ulViewportAllocSize);
+    GLD_fn_vFree(p_stViewport);
+    *p_p_stSlot = NULL;
+    GLD_g_bDeviceBusy = 0;
+    return 1;
+}
+
+/* 0x12e050 : fermeture sur erreur : détruit la fenêtre 0, vide les fenêtres du premier périphérique, le libère et
+ * quitte le programme */
+void GLD_vCloseErr(void)
+{
+    GLD_tdstDevice *p_stDevice;
+    ubiS16 i;
+
+    GLD_bDeleteViewport(0, 0);
+    GLD_g_bDeviceBusy = 1;
+    GLD_fn_vWaitWhile(GLD_g_bWaitBeforeDraw);
+    p_stDevice = GLD_g_a_p_stDevices[0];
+    for (i = 0; i < GLD_C_lMaxViewportsPerDevice; i++) {
+        if (p_stDevice->a_p_stViewports[i] != NULL) {
+            memset(p_stDevice->a_p_stViewports[i], GLD_C_ucFillPattern, GLD_C_ulViewportAllocSize);
+            p_stDevice->a_p_stViewports[i] = NULL;
+        }
+    }
+    memset(p_stDevice, GLD_C_ucFillPattern, GLD_C_ulDeviceAllocSize);
+    GLD_fn_vFree(p_stDevice);
+    GLD_g_a_p_stDevices[0] = NULL;
+    exit(GLD_C_iExitOnError);
+}
+
+/* 0x12d660 : crée une fenêtre dans le premier emplacement libre du périphérique hDev, d'après p_stVpt (qui reçoit en
+ * retour les tailles en pixels) ; *p_hVp = hDev × 16 + emplacement, ou -1 (p_stVpt alors rempli de 0xcc) */
+ACP_tdxBool GLD_bCreateViewport(ubiS16 hDev, GLD_tdstViewportAttributes *p_stVpt, ubiS16 *p_hVp)
+{
+    GLD_tdstDevice *p_stDevice = GLD_g_a_p_stDevices[hDev];
+    GLD_tdstViewportAttributes *p_stViewport;
+    ubiS16 i;
+
+    for (i = 0; i < GLD_C_lMaxViewportsPerDevice && p_stDevice->a_p_stViewports[i] != NULL; i++)
+        ;
+    if (i == GLD_C_lMaxViewportsPerDevice) {
+        *p_hVp = -1;
+        memset(p_stVpt, GLD_C_ucFillPattern, sizeof(GLD_tdstViewportAttributes));
+        Erm_fn_v_UpdateLastError(GLD_C_uwErmCaller, GLD_g_ucErmModuleId, 0, GLD_C_uwErmNoMoreViewport, -1, 255, 255,
+                                 "V5.9.0 - August 11th 1997");
+        return 0;
+    }
+    GLD_fn_vSetModeAlloc();
+    p_stViewport = (GLD_tdstViewportAttributes *)fn_p_vGenAlloc(GLD_C_ulViewportAllocSize,
+                                                                 Mmg_fn_ucGiveChannelId(GetCurrentThreadId(), 0));
+    if (p_stViewport == NULL) {
+        *p_hVp = -1;
+        memset(p_stVpt, GLD_C_ucFillPattern, sizeof(GLD_tdstViewportAttributes));
+        return 0;
+    }
+    memset(p_stViewport, 0, GLD_C_ulViewportAllocSize);
+    R3_MemMove(p_stViewport, p_stVpt, sizeof(GLD_tdstViewportAttributes));
+    fn_vUpdateViewportSizesInPixels(p_stDevice, p_stViewport);
+    p_stViewport->ulUnknown00 = p_stViewport->ulHeight;
+    p_stViewport->ulUnknown04 = p_stViewport->ulWidth;
+    p_stViewport->p_vSpecificToXD = NULL;
+    p_stViewport->p_cVirtualScreen = NULL;
+    p_stViewport->lPitch = -1;
+    ((ubiU32 *)p_stViewport)[sizeof(GLD_tdstViewportAttributes) / 4] = 0;   /* mot qui suit les attributs */
+    R3_MemMove(p_stVpt, p_stViewport, sizeof(GLD_tdstViewportAttributes));
+    GLD_g_a_p_stDevices[hDev]->a_p_stViewports[i] = p_stViewport;
+    *p_hVp = (ubiS16)(i + hDev * GLD_C_lMaxViewportsPerDevice);
+    return 1;
+}

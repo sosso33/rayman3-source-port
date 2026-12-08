@@ -1,1 +1,8 @@
 MEC_g_stCollideState	0x1eeee8	628	MEC_tdstCollideState : état de la collision de l acteur courant (supposé ; taille 0x274 d après le memset de DNM_fn_vDynamicsInitDefault, obstacle retenu en +0x13c)
+MEC_g_stFrameMove	0x1ef1dc	12	MTH3D_tdstVector : déplacement de la trame de l acteur en cours de collision (courante - précédente ; supposé)
+MEC_g_lBackFaceCounter	0x1ef1e8	4	ubiS32 : remis à zéro à chaque obstacle « face arrière gardée » (rôle inconnu)
+MEC_g_xBackFaceHeight	0x1ef1ec	4	MTH_tdxReal : hauteur du contact du dernier obstacle « face arrière gardée » (supposé)
+MEC_g_lCliffAnalysisCounter	0x1ef1d8	4	ubiS32 : compteur d appels de MEC_fn_EdgeAnalysisForCliff, remis à zéro quand une arête est traitée (supposé)
+MEC_g_lMaxNbObstacles	0x12118	4	ubiS32 : nombre maximal d obstacles d une collision (au-delà : avertissement ; supposé)
+MEC_g_lWallSlideMode	0x1ef1bc	4	ubiS32 : 1 = glissement le long des murs proportionnel au déplacement (MEC_fn_vWallObstacleManagement ; supposé)
+MEC_g_bStopAtMainActor	0x10e9c	1	ubiU8 : au second passage de MEC_fn_vComputeAdjustVector, s arrêter à l obstacle porté par le personnage principal (supposé)

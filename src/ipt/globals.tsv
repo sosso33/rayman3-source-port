@@ -13,3 +13,4 @@ IPT_g_hCurrentEntry	0x1eedc4	4	IPT_tdstEntryElement* : action en cours d'évalua
 IPT_g_ulSequenceCounter	0x1eedbc	4	ubiU32 : remis à 0 au début d'une séquence (supposé)
 IPT_g_szValidAsciiKeys	0x10dd0	4	char* : caractères admis par IPT_fn_ucScanForAnASCIIKey
 IPT_g_stResetHook	0x10d4c	16	IPT_tdstResetHook : rappel après IPT_fn_vResetInputEntry (vue partielle)
+IPT_g_a46_xDiagonalCorrection	0x10bb0	184	float[46] : 1 / cos de l'écart à la diagonale (0 à 45 degrés), correction de la norme des axes des manettes

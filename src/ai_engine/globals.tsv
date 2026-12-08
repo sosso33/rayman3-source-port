@@ -101,3 +101,30 @@ A3D_g_p_vTable3a0	0x20f3a0	4	void* : table 8 de la banque courante (rôle inconn
 M2D_g_stAlbum	0x26f9b8	1040	tdstM2DAlbum : album des photos du menu 2D (vue partielle, voir src/ai_engine/game.c)
 GAM_g_ucNbBinarizedLevels	0x24d7ac	1	ubiU8 : nombre de niveaux binarisés trouvés sur le disque
 GAM_g_a_szBinarizedLevelNames	0x24c618	3000	char[][30] : noms des niveaux binarisés (100 au plus, supposé)
+M2D_g_lMenuContext	0x258798	4	ubiS32 : contexte du menu 2D (2 : image de fond chargée ; 1 et 3 : ligne 2 de M2D_g_lPageMain grisée ; supposé)
+M2D_g_lPageMain	0x258bfc	4	ubiS32 : indice d une page (ligne 2 grisée dans les contextes 1 et 3 ; rôle supposé)
+M2D_g_lPageStart	0x2587c4	4	ubiS32 : indice de la page dont la ligne 1 (charger, supposé) est grisée sans sauvegarde
+M2D_g_lPageNoSaveCheck	0x2587c8	4	ubiS32 : page pour laquelle fn_vReinitGrayedEntries ne grise pas cette ligne (supposé)
+M2D_g_lPageBonus	0x258bf0	4	ubiS32 : page dont la ligne 3 est grisée avant la fin du jeu (supposé)
+M2D_g_lPageLockedEntry	0x2587d4	4	ubiS32 : page dont la ligne 2 est toujours grisée et remise à 0 (rôle supposé)
+M2D_g_lPageAudioOptions	0x2587d0	4	ubiS32 : page des options audio (hors de cette page, la sortie rétablit les volumes ; supposé)
+M2D_g_bLockedEntryGrayed	0x12478	4	ubiS32 : mis à 1 avec la ligne grisée de M2D_g_lPageLockedEntry (rôle supposé)
+M2D_g_lMenuState	0x2572c4	4	ubiS32 : état du menu remis à 0 à la sortie (rôle supposé)
+M2D_g_lFFBEffect	0x12474	4	ubiS32 : effet de vibration lancé par le menu (-1 : aucun)
+M2D_g_lAlbumValueA	0x26f9ac	4	ubiS32 : remis à 0 à la sortie du menu (rôle inconnu, voisin de l album)
+M2D_g_lAlbumValueB	0x26f9b0	4	ubiS32 : idem
+M2D_g_lAlbumValueC	0x26f9b4	4	ubiS32 : idem
+M2D_g_szPlayerGameName	0x26fe00	28	char[] : nom de la partie du joueur (taille supposée : jusqu à M2D_g_a_stKeyRedef)
+GAM_g_a_wSinTab	0x20b138	16384	ubiS16[8192] : table des sinus (32767 * sin, un tour), remplie par fn_v_InitSinTab
+GAM_g_p_stProtectionFile	0x1ef268	4	FILE* : fichier ouvert pour la protection, fermé par fn_vNomALaCon3 (supposé)
+GAM_g_lProtectionValue	0x10ea0	4	long : taille de ce fichier (supposé)
+GAM_g_szProtectionName	0x1ef270	256	char[] : nom brouillé du fichier de protection (taille supposée)
+GAM_g_a_stProtectionTable	0x10ea8	80	tdstProtectionEntry[10] : valeurs attendues des fichiers de protection (+4 ; supposé)
+GAM_g_lProtectionExpected	0x1ef990	4	long : valeur attendue du fichier choisi (supposé)
+GLI_g_ulNbRemovedTextureNames	0x207618	4	ubiU32 : noms dans GLI_g_a_szRemovedTextureNames (50 au plus)
+GLI_g_a_szRemovedTextureNames	0x20761c	12750	char[50][255] : noms des textures retirées des matériaux (fn_RemoveTextureFromMaterial)
+M2D_g_bMenuSoundEventsLoaded	0x270920	4	ubiU32 : événements sonores du menu déjà cherchés (1)
+M2D_g_a_ulMenuSoundEventIds	0x12734	44	ubiU32[11] : identifiants des événements sonores du menu
+M2D_g_bWaitForKeyToRedef	0x26fe18	4	ubiU32 : attente d une touche à redéfinir
+M2D_g_hRedefKeyEntry	0x26fe14	4	IPT_tdstEntryElement* : entrée clavier en cours de redéfinition
+M2D_g_hRedefPadEntry	0x26fe10	4	IPT_tdstEntryElement* : entrée manette en cours de redéfinition

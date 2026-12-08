@@ -13,7 +13,7 @@
 extern ubiU8 HMU_g_bIsInitialized;
 extern ubiU8 HMU_g_ucModuleId;              /* identifiant du module auprès de Mmg/Erm */
 extern HMU_tdstMemoryInfo HMU_g_stMemoryInfo;
-extern tdstBlockInfoPriv *Mmg_g_a_p_stBlocksInfoOfModule[]; /* descriptions des blocs, par module */
+extern tdstBlockInfoPriv *MMG_g_a_p_stBlockInfoPriv[]; /* descriptions des blocs, par module */
 
 /* 0x130c10 */
 ACP_tdxBool HMU_fn_bIsInitialized(void)
@@ -143,7 +143,7 @@ static void HMU_fn_vInitBlock(ubiU8 ucBlock, ubiU32 ulSize, ubiU8 ucMode)
 
     HMU_fn_vEnterCriticalSection();
     ucModuleId = HMU_g_ucModuleId;
-    Mmg_fn_vInitSpecificBlock(ucBlock, ucModuleId, Mmg_g_a_p_stBlocksInfoOfModule[ucModuleId], ulSize,
+    Mmg_fn_vInitSpecificBlock(ucBlock, ucModuleId, MMG_g_a_p_stBlockInfoPriv[ucModuleId], ulSize,
                               HMU_C_ulMaxNbFree, HMU_C_ucAlignment, ucMode);
     HMU_g_stMemoryInfo.a_ucBlockFlag[ucBlock] = 0;
     HMU_g_stMemoryInfo.a_bBlockCreated[ucBlock] = 1;
@@ -157,10 +157,10 @@ static void HMU_fn_vDeleteBlocks(ubiU8 ucNormalBlock, ubiU8 ucTempBlock)
 
     HMU_fn_vEnterCriticalSection();
     ucModuleId = HMU_g_ucModuleId;
-    Mmg_fn_vDeleteBlock(ucNormalBlock, ucModuleId, Mmg_g_a_p_stBlocksInfoOfModule[ucModuleId]);
+    Mmg_fn_vDeleteBlock(ucNormalBlock, ucModuleId, MMG_g_a_p_stBlockInfoPriv[ucModuleId]);
     ucModuleId = HMU_g_ucModuleId;
     HMU_g_stMemoryInfo.a_bBlockCreated[ucNormalBlock] = 0;
-    Mmg_fn_vDeleteBlock(ucTempBlock, ucModuleId, Mmg_g_a_p_stBlocksInfoOfModule[ucModuleId]);
+    Mmg_fn_vDeleteBlock(ucTempBlock, ucModuleId, MMG_g_a_p_stBlockInfoPriv[ucModuleId]);
     HMU_g_stMemoryInfo.a_bBlockCreated[ucTempBlock] = 0;
     HMU_fn_vLeaveCriticalSection();
 }
@@ -370,5 +370,178 @@ void HMU_fn_vSndFree(void **p_p_vBlock)
         HMU_fn_vFree(p_p_vBlock, 1);
         HMU_fn_vSetActualTempMemoryBlock(ucSavedBlock);
     }
+    HMU_fn_vLeaveCriticalSection();
+}
+
+/* ======================================================================================================
+ * Allocation, réallocation, libération ; initialisation
+ * ====================================================================================================== */
+
+#define HMU_C_uwFatalErrorLast 10           /* erreurs HMU de numéro inférieur : fatales (Erm) */
+#define HMU_C_uwErrNullSize 4               /* allocation de taille nulle (supposé) */
+#define HMU_C_uwErrReallocNullSize 5        /* réallocation à la taille nulle (supposé) */
+#define HMU_C_uwErrTempAndDynamicFull 6     /* bloc temporaire plein et allocation dynamique impossible (supposé) */
+#define HMU_C_uwErrNormalFull 8             /* bloc normal plein (supposé) */
+#define HMU_C_ucNbMmgBlocks 9               /* blocs inscrits auprès de Mmg */
+#define HMU_C_ulMmgUnused 100000            /* troisième argument de Mmg_fn_v_InitMmg (inutilisé) */
+
+/* Signale l'erreur uwError de HMU sur le canal 0 */
+static void HMU_fn_vError(ubiU16 uwError)
+{
+    Erm_fn_ClearLastError(0);
+    Erm_fn_v_UpdateLastError(HMU_C_uwFatalErrorLast, HMU_g_ucModuleId, 0, uwError, -1, 255, 255, NULL);
+}
+
+/* 0x12f9f0 — alloue ulSize octets dans le bloc normal ou temporaire courant. Bloc temporaire plein : le bloc est
+ * marqué débordé et l'allocation se fait en mémoire dynamique. La mémoire normale est remise à zéro */
+void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 bTemporary)
+{
+    void *p_vBlock;
+    ubiU8 ucBlock;
+
+    HMU_fn_vEnterCriticalSection();
+    if (bTemporary)
+        ucBlock = HMU_fn_ucGetActualTempMemoryBlockUsed();
+    else
+        ucBlock = HMU_fn_ucGetActualNormalMemoryBlockUsed();
+    if (ulSize == 0)
+        HMU_fn_vError(HMU_C_uwErrNullSize);
+    if (bTemporary)
+        Mmg_fn_vDisableAllocationError();
+    Mmg_fn_v_SetModeAlloc(HMU_g_ucModuleId, ucBlock, 0);
+    p_vBlock = fn_p_vGenAlloc(ulSize, 0);
+    if (p_vBlock == NULL) {
+        if (bTemporary) {
+            if (HMU_g_stMemoryInfo.a_ucBlockFlag[ucBlock] == 0)
+                HMU_g_stMemoryInfo.a_ucBlockFlag[ucBlock] = 1;
+            Mmg_fn_v_SetModeAlloc(HMU_g_ucModuleId, Mmg_C_ucDynamicBlock, 0);
+            p_vBlock = fn_p_vGenAlloc(ulSize, 0);
+            if (p_vBlock == NULL)
+                HMU_fn_vError(HMU_C_uwErrTempAndDynamicFull);
+        } else {
+            HMU_fn_vError(HMU_C_uwErrNormalFull);
+        }
+    }
+    Mmg_fn_vEnableAllocationError();
+    if (!bTemporary && p_vBlock != NULL)
+        memset(p_vBlock, 0, ulSize);
+    HMU_g_stMemoryInfo.a_ulNbAllocations[ucBlock]++;
+    HMU_fn_vLeaveCriticalSection();
+    return p_vBlock;
+}
+
+/* 0x12f670 — libère *p_p_vBlock (rien si HMU n'est pas initialisé, ou si son bloc a été détruit) et le met à NULL.
+ * Un bloc hors des blocs Mmg est compté dans le bloc courant (normal ou temporaire) */
+void HMU_fn_vFree(void **p_p_vBlock, ubiU8 bTemporary)
+{
+    ubiU16 uwBlockId;
+    void *p_vBegin;
+    ubiU8 ucBlock;
+
+    HMU_fn_vEnterCriticalSection();
+    if (!HMU_fn_bIsInitialized()) {
+        HMU_fn_vLeaveCriticalSection();
+        return;
+    }
+    Mmg_fn_vWhereIs(*p_p_vBlock, &uwBlockId, &p_vBegin);
+    if (uwBlockId == 0xFFFF) {
+        if (bTemporary)
+            ucBlock = HMU_fn_ucGetActualTempMemoryBlockUsed();
+        else
+            ucBlock = HMU_fn_ucGetActualNormalMemoryBlockUsed();
+        Mmg_fn_v_SetModeAlloc(HMU_g_ucModuleId, Mmg_C_ucDynamicBlock, 0);
+    } else {
+        ucBlock = (ubiU8)uwBlockId;
+        if (HMU_g_stMemoryInfo.a_bBlockCreated[ucBlock] == 0) {
+            HMU_fn_vLeaveCriticalSection();
+            return;
+        }
+        Mmg_fn_v_SetModeAlloc(HMU_g_ucModuleId, ucBlock, 0);
+    }
+    HMU_g_stMemoryInfo.a_ulNbAllocations[ucBlock]--;
+    fn_vGenFree(*p_p_vBlock, 0);
+    *p_p_vBlock = NULL;
+    HMU_fn_vLeaveCriticalSection();
+}
+
+/* 0x12f7b0 — réalloue p_vBlock dans son bloc. Échec (ou bloc hors Mmg) en mémoire temporaire : nouveau bloc en
+ * mémoire dynamique, l'ancien contenu y est recopié sur ulSize octets (l'ancien bloc n'est pas libéré) */
+void *HMU_fn_p_vRealloc(void *p_vBlock, ubiU32 ulSize, ubiU8 bTemporary)
+{
+    void *p_vNewBlock = NULL;
+    ubiU16 uwBlockId;
+    void *p_vBegin;
+    ubiU8 ucBlock;
+
+    HMU_fn_vEnterCriticalSection();
+    if (ulSize == 0)
+        HMU_fn_vError(HMU_C_uwErrReallocNullSize);
+    Mmg_fn_vWhereIs(p_vBlock, &uwBlockId, &p_vBegin);
+    if (uwBlockId != 0xFFFF) {
+        ucBlock = (ubiU8)uwBlockId;
+        if (bTemporary)
+            Mmg_fn_vDisableAllocationError();
+        Mmg_fn_v_SetModeAlloc(HMU_g_ucModuleId, ucBlock, 0);
+        p_vNewBlock = fn_p_vGenRealloc(p_vBlock, ulSize, 0);
+    } else if (bTemporary) {
+        ucBlock = HMU_fn_ucGetActualTempMemoryBlockUsed();
+    } else {
+        ucBlock = HMU_fn_ucGetActualNormalMemoryBlockUsed();
+    }
+    if (p_vNewBlock == NULL) {
+        if (bTemporary) {
+            if (HMU_g_stMemoryInfo.a_ucBlockFlag[ucBlock] == 0)
+                HMU_g_stMemoryInfo.a_ucBlockFlag[ucBlock] = 1;
+            Mmg_fn_v_SetModeAlloc(HMU_g_ucModuleId, Mmg_C_ucDynamicBlock, 0);
+            p_vNewBlock = fn_p_vGenAlloc(ulSize, 0);
+            if (p_vNewBlock == NULL) {
+                HMU_fn_vError(HMU_C_uwErrTempAndDynamicFull);
+            } else {
+                switch (ulSize) {
+                case 1:
+                    *(ubiU8 *)p_vNewBlock = *(ubiU8 *)p_vBlock;
+                    break;
+                case 4:
+                    *(ubiU32 *)p_vNewBlock = *(ubiU32 *)p_vBlock;
+                    break;
+                case 2:
+                    *(ubiU16 *)p_vNewBlock = *(ubiU16 *)p_vBlock;
+                    break;
+                case 8:
+                    *(double *)p_vNewBlock = *(double *)p_vBlock;   /* lfd / stfd : copie des bits */
+                    break;
+                default:
+                    R3_MemMove(p_vNewBlock, p_vBlock, ulSize);
+                    break;
+                }
+            }
+        } else {
+            HMU_fn_vError(HMU_C_uwErrNormalFull);
+        }
+    }
+    Mmg_fn_vEnableAllocationError();
+    HMU_fn_vLeaveCriticalSection();
+    return p_vNewBlock;
+}
+
+/* 0x130b20 — première initialisation : inscription auprès d'Erm et de Mmg (9 blocs), blocs courants fixes,
+ * aucun bloc créé */
+void HMU_fn_vFirstInit(void)
+{
+    ubiU8 i;
+
+    HMU_fn_vCreateCriticalSection();
+    HMU_fn_vEnterCriticalSection();
+    if (HMU_g_ucModuleId == 255)
+        HMU_g_ucModuleId = Erm_fn_ucInitErrMsg();
+    Mmg_fn_v_InitMmg(HMU_g_ucModuleId, HMU_C_ucNbMmgBlocks, HMU_C_ulMmgUnused);
+    Mmg_fn_vCheckAlignmentValidity();
+    HMU_g_stMemoryInfo.ulActualNormalBlock = HMU_C_ucBlockFixNormal;
+    HMU_g_stMemoryInfo.ulActualTempBlock = HMU_C_ucBlockFixTemp;
+    for (i = 0; i < HMU_C_ucNbBlocks; i++) {
+        HMU_g_stMemoryInfo.a_ucBlockFlag[i] = 0;
+        HMU_g_stMemoryInfo.a_bBlockCreated[i] = 0;
+    }
+    HMU_g_bIsInitialized = 1;
     HMU_fn_vLeaveCriticalSection();
 }

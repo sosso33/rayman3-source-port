@@ -17,12 +17,7 @@ typedef ubiU8 (*AI_tdfnDsgVarAccess)(void *p_vData, ubiU8 ucIndex, tdstGetSetPar
 typedef ubiU8 (*AI_tdfnFieldSet)(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam);
 typedef void (*AI_tdfnFieldTypeSet)(tdstGetSetParam *p_stParam);
 
-/* Tableau en variable de conception : type des éléments, nombre, puis les éléments */
-typedef struct AI_tdstDsgVarArray {
-    ubiU32 eElementType;                   /* +0x00 */
-    ubiU32 ulNbElements;                   /* +0x04 (supposé) */
-    ubiU32 a_ulData[];                    /* +0x08 éléments (3 mots pour un vecteur) */
-} AI_tdstDsgVarArray;
+/* Tableau en variable de conception : AI_tdstDsgVarArray (src/ai/ai.h) */
 
 
 /* Valeur d'une couleur dans l'interprète : 4 octets entre 0 et 100 */

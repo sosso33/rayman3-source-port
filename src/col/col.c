@@ -10,6 +10,18 @@
 #include "col.h"
 #include "../platform/r3_port.h"
 
+/* Fonctions et globales d'autres modules (déclarées ici et non dans l'en-tête partagé) */
+COL_tdstCollideObject *fn_hMakeOneObjectFromManyZdx(ubiU8 ucType, HIE_tdstSuperObject *hCharacter);
+ubiU8 fn_bCollSetGetCharacterNoCollisionWithMap(void *p_stCollSet);
+ubiU8 fn_bCollSetGetCharacterNoCollisionWithProjectile(void *p_stCollSet);
+ubiU8 fn_bCollSetGetCharacterNoCollisionWithSecondaryCharacter(void *p_stCollSet);
+ubiU8 fn_bCollSetGetCharacterNoCollisionWithMainCharacter(void *p_stCollSet);
+ubiU8 fn_bCollSetGetCharacterNoCollisionWithOtherSectors(void *p_stCollSet);
+ACP_tdxBool SECT_fn_bIsThisSectorVirtual(HIE_tdstSuperObject *hSO);
+void fn_vNewTestStaticCollideFor2Characters(HIE_tdstSuperObject *hCharacter, COL_tdstCollideObject *p_stObj,
+                                            HIE_tdstSuperObject *hOther, MAT_tdstTransformation *p_stT1,
+                                            MAT_tdstTransformation *p_stT0);
+
 #define COL_M_Element(p_stObj, xElem) ((p_stObj)->d_stListOfElements[(xElem)])
 #define COL_M_Triangles(p_stObj, xElem) ((COL_tdstElementIndexedTriangles *)COL_M_Element(p_stObj, xElem))
 #define COL_M_Spheres(p_stObj, xElem) ((COL_tdstElementSpheres *)COL_M_Element(p_stObj, xElem))
@@ -1408,4 +1420,212 @@ void COL_fn_vEnlargeSphereIfNecessary(COL_tdstGVForCollision *p_stGV)
     p_stGV->stT0Center.xZ = p_stGV->stT0Center.xZ + COL_C_xHalf * p_stMove->xZ;
     p_stGV->xRadius = R3_FMA(2.0f, p_stGV->xRadius, xMove) * COL_C_xHalf;
     p_stGV->bSwapped = 1;
+}
+
+/* 0x96660 0x967d0 0x191f60 0x1ba4b0 : centre du volume englobant sphérique (premier champ) */
+MTH3D_tdstVector *COL_fn_pGetCenterPointOfBoundingSphere(COL_tdstBoundingSphere *p_stSphere)
+{
+    return &p_stSphere->stCenter;
+}
+
+/* ======== Vague 5 : collision sphère contre sphère ======== */
+
+#define COL_C_xZero 0.0f
+#define COL_C_xOne 1.0f
+#define COL_C_xRateInside -1.0f                 /* instant de choc « déjà en contact au départ » */
+#define COL_C_xSphereContactMargin 0.0010000000474974513f
+#define COL_C_xObstacleTypeSphere 3             /* type d'obstacle transmis au rapport (supposé) */
+
+/* x vaut-il ±0 ? (test sur les bits) */
+static inline ACP_tdxBool COL_M_bIsZero(MTH_tdxReal x)
+{
+    return (R3_FloatBits(x) & 0x7FFFFFFFu) == 0;
+}
+
+/* 0x989c0 : collision de la sphère courante de l'objet 1 (mobile, repère de l'objet 2) avec la sphère courante
+ * de l'objet 2. Si la sphère 1 est déjà en contact à la fin du mouvement, l'obstacle est signalé avec
+ * l'instant -1 (contact sur la sphère 2, normale vers le centre de départ) ; sinon le segment parcouru est
+ * intersecté avec la sphère agrandie. Rien si le départ n'est pas déjà proche (sphère agrandie). */
+void COL_fn_vCollideStaticSphereWithStaticSphere(COL_tdstGVForCollision *p_stGV)
+{
+    MTH3D_tdstVector stBack, stDir, stUnit, stContact, stTranslation, stStart, stHit, stHitNormal, stNormal, stZero;
+    MTH3D_tdstVector *p_stCenter2;
+    MTH_tdxReal xSum, xInv, xGrown, xRate, xK, xSwap;
+
+    p_stCenter2 = &p_stGV->p_stObj2->d_stListOfPoints[p_stGV->p_stSphere2->xCenterPoint];
+    p_stGV->p_stCenterPoint2 = p_stCenter2;
+    if (!INT_fn_bGetInclusionPointInSphere(&p_stGV->stT0Center, p_stCenter2,
+                                           p_stGV->xRadius + p_stGV->p_stSphere2->xRadius))
+        return;
+    stBack.xX = R3_BitsFloat(R3_FloatBits(p_stGV->stMove.xX) ^ 0x80000000u);
+    stBack.xY = R3_BitsFloat(R3_FloatBits(p_stGV->stMove.xY) ^ 0x80000000u);
+    stBack.xZ = R3_BitsFloat(R3_FloatBits(p_stGV->stMove.xZ) ^ 0x80000000u);
+    if (p_stGV->bSwapped) {
+        /* rayon et centre de départ échangés avec leurs copies */
+        xSwap = p_stGV->xRadius;
+        p_stGV->xRadius = p_stGV->xSwapRadius;
+        p_stGV->xSwapRadius = xSwap;
+        stDir = p_stGV->stT0Center;
+        R3_CopyWord(&p_stGV->stT0Center.xX, &p_stGV->stSwapCenter.xX);
+        R3_CopyWord(&p_stGV->stT0Center.xY, &p_stGV->stSwapCenter.xY);
+        R3_CopyWord(&p_stGV->stT0Center.xZ, &p_stGV->stSwapCenter.xZ);
+        R3_CopyWord(&p_stGV->stSwapCenter.xX, &stDir.xX);
+        R3_CopyWord(&p_stGV->stSwapCenter.xY, &stDir.xY);
+        R3_CopyWord(&p_stGV->stSwapCenter.xZ, &stDir.xZ);
+        p_stGV->bSwapped = 0;
+    }
+    xSum = p_stGV->xRadius + p_stGV->p_stSphere2->xRadius;
+    if (INT_fn_bGetInclusionPointInSphere(&p_stGV->stT1Center, p_stGV->p_stCenterPoint2, xSum)) {
+        p_stCenter2 = p_stGV->p_stCenterPoint2;
+        stDir.xX = p_stGV->stT0Center.xX - p_stCenter2->xX;
+        stDir.xY = p_stGV->stT0Center.xY - p_stCenter2->xY;
+        stDir.xZ = p_stGV->stT0Center.xZ - p_stCenter2->xZ;
+        if (COL_M_bIsZero(stDir.xX) && COL_M_bIsZero(stDir.xY) && COL_M_bIsZero(stDir.xZ))
+            return;
+        MAT_fn_vApplyOnVector(&stDir, p_stGV->p_stMatrix2, &stDir);
+        xInv = COL_C_xOne / (MTH_tdxReal)sqrt((double)(stDir.xZ * stDir.xZ + (stDir.xX * stDir.xX + stDir.xY * stDir.xY)));
+        stUnit.xX = xInv * stDir.xX;
+        stUnit.xY = xInv * stDir.xY;
+        stUnit.xZ = xInv * stDir.xZ;
+        MAT_fn_vApplyOnVertex(&stContact, p_stGV->p_stMatrix2, p_stGV->p_stCenterPoint2);
+        xGrown = COL_C_xSphereContactMargin + xSum;
+        stContact.xX = R3_FMA(p_stGV->p_stSphere2->xRadius, stUnit.xX, stContact.xX);
+        stContact.xY = R3_FMA(p_stGV->p_stSphere2->xRadius, stUnit.xY, stContact.xY);
+        stContact.xZ = R3_FMA(p_stGV->p_stSphere2->xRadius, stUnit.xZ, stContact.xZ);
+        stTranslation.xX = xGrown * stUnit.xX - stDir.xX;
+        stTranslation.xY = xGrown * stUnit.xY - stDir.xY;
+        stTranslation.xZ = xGrown * stUnit.xZ - stDir.xZ;
+        MAT_fn_vApplyOnVector(&stBack, p_stGV->p_stMatrix2, &stBack);
+        MAT_fn_vApplyOnVertex(&stStart, p_stGV->p_stMatrix2, &p_stGV->stT0Center);
+        COL_fn_vAddInStaticCollisionTable(COL_C_xRateInside, &stTranslation, &stContact, &stUnit, p_stGV->hMaterial1,
+                                          p_stGV->hMaterial2, COL_C_xObstacleTypeSphere, COL_C_xObstacleTypeSphere,
+                                          p_stGV->p_vParameter, p_stGV->xParameter, &stBack,
+                                          p_stGV->p_stSphere1->xRadius, &stStart);
+        return;
+    }
+    MAT_fn_vApplyOnVertex(&stStart, p_stGV->p_stMatrix2, &p_stGV->stT0Center);
+    if (!INT_fn_bIntersectSegmentWithSphere(&p_stGV->stT1Center, &stBack, p_stGV->p_stCenterPoint2, xSum, &xRate, &stHit,
+                                            &stHitNormal))
+        return;
+    /* point de contact ramené sur la sphère 2 */
+    xK = p_stGV->xRadius / xSum;
+    p_stCenter2 = p_stGV->p_stCenterPoint2;
+    stHit.xX = R3_FMA(xK, p_stCenter2->xX - stHit.xX, stHit.xX);
+    stHit.xY = R3_FMA(xK, p_stCenter2->xY - stHit.xY, stHit.xY);
+    stHit.xZ = R3_FMA(xK, p_stCenter2->xZ - stHit.xZ, stHit.xZ);
+    MAT_fn_vApplyOnVertex(&stContact, p_stGV->p_stMatrix2, &stHit);
+    MAT_fn_vRotateVector(&stNormal, p_stGV->p_stMatrix2, &stHitNormal);
+    stZero.xX = stZero.xY = stZero.xZ = COL_C_xZero;
+    MAT_fn_vApplyOnVector(&stBack, p_stGV->p_stMatrix2, &stBack);
+    COL_fn_vAddInStaticCollisionTable(xRate, &stZero, &stContact, &stNormal, p_stGV->hMaterial1, p_stGV->hMaterial2,
+                                      COL_C_xObstacleTypeSphere, COL_C_xObstacleTypeSphere, p_stGV->p_vParameter,
+                                      p_stGV->xParameter, &stBack, p_stGV->p_stSphere1->xRadius, &stStart);
+}
+
+/* ======== Vague 5 : collision statique d'un personnage ======== */
+
+#define HIE_C_ulFlagBoxBoundingVolume 0x00000010u   /* volume englobant de collision : boîte (sinon sphère) */
+
+/* Vues des secteurs (src/sect/sect.h) : liste des personnages (+0x00) et des secteurs en interaction de
+ * collision (+0x30, ancre de liste : premier, dernier, nombre) */
+typedef struct COL_tdstCharacterNode_ {
+    HIE_tdstSuperObject *hCharacter;                 /* +0x00 */
+    struct COL_tdstCharacterNode_ *p_stNext;         /* +0x04 */
+} COL_tdstCharacterNode_;
+typedef struct COL_tdstSectorNode_ {
+    HIE_tdstSuperObject *hSector;                    /* +0x00 */
+    struct COL_tdstSectorNode_ *p_stNext;            /* +0x04 */
+} COL_tdstSectorNode_;
+typedef struct COL_tdstSectorView_ {
+    COL_tdstCharacterNode_ *p_stFirstCharacter;      /* +0x00 */
+    ubiU8 aUnknown04[0x30 - 0x04];
+    COL_tdstSectorNode_ *p_stFirstCollisionSector;   /* +0x30 */
+    COL_tdstSectorNode_ *p_stLastCollisionSector;    /* +0x34 */
+    ubiS32 lNbCollisionSectors;                      /* +0x38 */
+} COL_tdstSectorView_;
+R3_CHECK_OFFSET(COL_tdstSectorView_, lNbCollisionSectors, 0x38);
+
+#define COL_M_p_stSector(hSO) ((COL_tdstSectorView_ *)(hSO)->hLinkedObject)
+
+/* Teste hCharacter contre les autres personnages du secteur hSector */
+static void COL_fn_vCollideWithCharactersOfSectorV5(HIE_tdstSuperObject *hCharacter, COL_tdstCollideObject *p_stObj,
+                                                   HIE_tdstSuperObject *hSector, MAT_tdstTransformation *p_stT1,
+                                                   MAT_tdstTransformation *p_stT0)
+{
+    COL_tdstCharacterNode_ *p_stNode;
+
+    for (p_stNode = COL_M_p_stSector(hSector)->p_stFirstCharacter; p_stNode != NULL; p_stNode = p_stNode->p_stNext) {
+        if (hCharacter != p_stNode->hCharacter)
+            fn_vNewTestStaticCollideFor2Characters(hCharacter, p_stObj, p_stNode->hCharacter, p_stT1, p_stT0);
+    }
+}
+
+/* 0x1ab030 : collision statique d'un personnage entre ses matrices p_stT1 et p_stT0 : le volume englobant de
+ * collision est provisoirement agrandi du déplacement (boîte étendue dans son sens, ou rayon de la sphère
+ * augmenté de sa longueur), puis collisions avec les personnages du secteur et des secteurs voisins (sauf
+ * si toutes les catégories sont exclues), puis avec la carte (secteurs non virtuels) */
+void COL_fn_vNewStaticCollisionForCharacter(HIE_tdstSuperObject *hCharacter, HIE_tdstSuperObject *hSector,
+                                            MAT_tdstTransformation *p_stT1, MAT_tdstTransformation *p_stT0)
+{
+    COL_tdstCollideObject *p_stObj;
+    COL_tdstParallelBox *p_stBox, stSavedBox;
+    COL_tdstBoundingSphere *p_stSphere;
+    COL_tdstSectorNode_ *p_stSectorNode;
+    void *p_stCollSet;
+    MTH_tdxReal xMoveX, xMoveY, xMoveZ, xSavedRadius = COL_C_xOne;
+    ubiS32 lNb;
+
+    p_stObj = fn_hMakeOneObjectFromManyZdx(1, hCharacter);
+    xMoveX = p_stT0->stTransformMatrix.stCol_3.xX - p_stT1->stTransformMatrix.stCol_3.xX;
+    xMoveY = p_stT0->stTransformMatrix.stCol_3.xY - p_stT1->stTransformMatrix.stCol_3.xY;
+    xMoveZ = p_stT0->stTransformMatrix.stCol_3.xZ - p_stT1->stTransformMatrix.stCol_3.xZ;
+    p_stCollSet = M_hEngineObject(hCharacter)->h_CollSet;
+    if (hCharacter->ulFlags & HIE_C_ulFlagBoxBoundingVolume) {
+        p_stBox = (COL_tdstParallelBox *)hCharacter->hCollideBoundingVolume;
+        R3_MemMove(&stSavedBox, p_stBox, sizeof(COL_tdstParallelBox));
+        if (xMoveX > COL_C_xZero)
+            p_stBox->stMaxPoint.xX = p_stBox->stMaxPoint.xX + xMoveX;
+        else
+            p_stBox->stMinPoint.xX = p_stBox->stMinPoint.xX + xMoveX;
+        if (xMoveY > COL_C_xZero)
+            p_stBox->stMaxPoint.xY = p_stBox->stMaxPoint.xY + xMoveY;
+        else
+            p_stBox->stMinPoint.xY = p_stBox->stMinPoint.xY + xMoveY;
+        if (xMoveZ > COL_C_xZero)
+            p_stBox->stMaxPoint.xZ = p_stBox->stMaxPoint.xZ + xMoveZ;
+        else
+            p_stBox->stMinPoint.xZ = p_stBox->stMinPoint.xZ + xMoveZ;
+    } else {
+        p_stSphere = (COL_tdstBoundingSphere *)hCharacter->hCollideBoundingVolume;
+        xSavedRadius = p_stSphere->xRadius;
+        p_stSphere->xRadius = p_stSphere->xRadius
+                              + (MTH_tdxReal)sqrt((double)(xMoveZ * xMoveZ + (xMoveX * xMoveX + xMoveY * xMoveY)));
+    }
+    if (!fn_bCollSetGetCharacterNoCollisionWithProjectile(p_stCollSet)
+        || !fn_bCollSetGetCharacterNoCollisionWithSecondaryCharacter(p_stCollSet)
+        || !fn_bCollSetGetCharacterNoCollisionWithMainCharacter(p_stCollSet)) {
+        COL_fn_vCollideWithCharactersOfSectorV5(hCharacter, p_stObj, hSector, p_stT1, p_stT0);
+        if (!fn_bCollSetGetCharacterNoCollisionWithOtherSectors(p_stCollSet)) {
+            lNb = COL_M_p_stSector(hSector)->lNbCollisionSectors;
+            for (p_stSectorNode = COL_M_p_stSector(hSector)->p_stFirstCollisionSector; lNb > 0;
+                 p_stSectorNode = p_stSectorNode->p_stNext, lNb--)
+                COL_fn_vCollideWithCharactersOfSectorV5(hCharacter, p_stObj, p_stSectorNode->hSector, p_stT1, p_stT0);
+        }
+    }
+    if (!fn_bCollSetGetCharacterNoCollisionWithMap(p_stCollSet) && !SECT_fn_bIsThisSectorVirtual(hSector)) {
+        COL_fn_vStaticCollisionWithPartOfTreeForSector(hCharacter, hSector, p_stObj, p_stT1, p_stT0);
+        if (!fn_bCollSetGetCharacterNoCollisionWithOtherSectors(p_stCollSet)) {
+            lNb = COL_M_p_stSector(hSector)->lNbCollisionSectors;
+            for (p_stSectorNode = COL_M_p_stSector(hSector)->p_stFirstCollisionSector; lNb > 0;
+                 p_stSectorNode = p_stSectorNode->p_stNext, lNb--) {
+                if (!SECT_fn_bIsThisSectorVirtual(p_stSectorNode->hSector))
+                    COL_fn_vStaticCollisionWithPartOfTreeForSector(hCharacter, p_stSectorNode->hSector, p_stObj, p_stT1,
+                                                                   p_stT0);
+            }
+        }
+    }
+    if (hCharacter->ulFlags & HIE_C_ulFlagBoxBoundingVolume)
+        R3_MemMove(hCharacter->hCollideBoundingVolume, &stSavedBox, sizeof(COL_tdstParallelBox));
+    else
+        ((COL_tdstBoundingSphere *)hCharacter->hCollideBoundingVolume)->xRadius = xSavedRadius;
 }

@@ -80,6 +80,7 @@ MTH_tdxReal IPT_fn_xGetAnalogicValue(IPT_tdstEntryElement *hEntry);
 #define IPT_C_lExtraSlot 18              /* périphérique supplémentaire (souris, supposé) */
 #define IPT_C_lNbPadButtons 16           /* boutons « touche + bouton de manette » d'une manette */
 #define IPT_C_lNbJoyButtons 32           /* boutons d'une manette dans les mots-clés */
+#define IPT_C_lNbKeyWordButtons 76       /* directions et boutons des mots-clés (0 à 75) */
 
 /* État d'un emplacement (ucState) */
 #define IPT_C_ucSlotEmpty 0
@@ -102,7 +103,9 @@ struct stDevice;
 typedef struct IPT_tdstDeviceSlot {
     ubiU8 ucState;                                   /* +0x000 IPT_C_ucSlot… */
     struct stDevice *hDevice;                        /* +0x004 */
-    ubiU8 aUnknown008[0x4c];                         /* +0x008 non utilisé ici */
+    ubiU8 a_ucCounter[IPT_C_lNbKeyWordButtons];      /* +0x008 compteur de chaque direction ou bouton (codes de
+                                                      * mot-clé 0 à 75), comparé aux bornes du mot-clé ; les mots-clés
+                                                      * de manette lisent celui de l'emplacement n (pas n + 2) */
     ubiS8 scMinAxeX, scMaxAxeX;                      /* +0x054 */
     ubiS8 scMinAxeY, scMaxAxeY;                      /* +0x056 */
     ubiS8 scCenterX, scCenterY;                      /* +0x058 */
@@ -131,22 +134,41 @@ R3_CHECK_OFFSET(IPT_tdstDeviceSlot, lSector, 0x120);
 _Static_assert(sizeof(IPT_tdstDeviceSlot) == 292, "IPT_tdstDeviceSlot");
 #endif
 
+/* Événement d'une séquence de touches ou de boutons (6 octets) ; le plus récent en tête de
+ * IPT_g_stInput.d_stSequence. État : enfoncé, puis relâché à la lecture suivante où il ne l'est plus, puis
+ * ancien */
+#define IPT_C_ucSequenceHeld 2
+#define IPT_C_ucSequenceJustReleased 1
+#define IPT_C_ucSequenceOld 0
+typedef struct IPT_tdstSequenceEvent {
+    ubiU8 ucState;                                   /* +0x00 IPT_C_ucSequence… */
+    ubiU8 ucSlot;                                    /* +0x01 emplacement du périphérique (1 : clavier) */
+    ubiU8 ucCounter;                                 /* +0x02 */
+    ubiU8 ucPad03;
+    ubiS16 swKey;                                    /* +0x04 touche ou bouton */
+} IPT_tdstSequenceEvent;
+
 typedef struct IPT_tdstInput {
     ubiU8 ucJoystickState;                           /* +0x0000 2 : manettes lues (supposé) */
     IPT_tdstDeviceSlot a_stSlot[IPT_C_lNbDeviceSlots]; /* +0x0004 */
-    ubiU8 ucUnknown15b0;                             /* +0x15b0 */
-    ubiU8 aUnknown15b1[0xff];
-    ubiU8 ucKeyNameColumn;                           /* +0x16b0 1 : premier nom des touches (supposé) */
+    ubiU8 a_ucKeyCounter[256];                       /* +0x15b0 compteur de chaque touche du clavier */
+    ubiU8 ucKeyNameColumn;                           /* +0x16b0 1 : premier nom des touches (supposé) ; 2 : les touches
+                                                      * des séquences sont converties d'AZERTY en QWERTY */
     ubiU8 aUnknown16b1[0xb];
     ubiU32 ulNumberOfEntryElement;                   /* +0x16bc */
     IPT_tdstEntryElement *d_stEntryElementArray;     /* +0x16c0 */
-    ubiU8 aUnknown16c4[0x10];
+    ubiU8 aUnknown16c4[8];
+    ubiS16 swNbSequenceEvents;                       /* +0x16cc taille de d_stSequence */
+    ubiU8 aPad16ce[2];
+    IPT_tdstSequenceEvent *d_stSequence;             /* +0x16d0 événements des séquences (indice : IPT_g_ulSequenceCounter) */
     ubiU8 bOneActionValidated;                       /* +0x16d4 (supposé) */
 } IPT_tdstInput;
 R3_CHECK_OFFSET(IPT_tdstInput, a_stSlot, 4);
 R3_CHECK_OFFSET(IPT_tdstInput, ucKeyNameColumn, 0x16b0);
 R3_CHECK_OFFSET(IPT_tdstInput, ulNumberOfEntryElement, 0x16bc);
 R3_CHECK_OFFSET(IPT_tdstInput, bOneActionValidated, 0x16d4);
+R3_CHECK_OFFSET(IPT_tdstInput, d_stSequence, 0x16d0);
+R3_CHECK_OFFSET(IPT_tdstInput, a_ucKeyCounter, 0x15b0);
 
 /* Nom d'une touche (table pointée par IPT_g_d_stKeyNames, terminée par uwKey = 0xFFFF) */
 #define IPT_C_uwEndOfKeyNames 0xFFFFu

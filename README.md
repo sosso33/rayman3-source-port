@@ -408,3 +408,21 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   arrêtées par le budget, 3 qui bouclent). Restent à faire d'après les rapports des agents : ~200 groupes du lot
   `jeu`, ~70 du lot `moteur` ; fonctions sautées (méthodes C++, code sans nom : `build/functions.tsv` ne nomme pas
   0x15bbc0 `Mmg_fn_v_SetModeAlloc`, 0x170470, 0x1705b0, qui bloquent une trentaine de groupes dont HMU).
+- 2026-12-08, vague 5 (cinq lots en parallèle sur la table de fonctions reconstruite : `ia` — opérateurs, fonctions
+  et procédures restantes de l'interprète ; `jeu` — variables de conception, objets sonores, menu 2D (sélection,
+  options), allocation, démos ; `moteur` — CAM, MEC (murs, sol, falaises), COL, DNM (caméra) ; `affichage` — AGO2
+  (particules), créateurs `CreateType…AGO`, AGO3, GLI, ISI, LNK, nouveau dossier `fx` (eau, feu, herbe) ;
+  `systeme` — nouveaux modules `mmg` (blocs mémoire) et `erm` (erreurs), HMU (malloc/free/realloc), mots-clés
+  IPT, retour de force INO, multi-écran GAM, SAV2, FIL, traitements par lot de l'IA) : ~400 groupes. Suite :
+  **2 579 fonctions d'origine identiques, 1 en échec, 409 non vérifiées** (suite complète en 171 s, cache compris).
+  Fusion : `AI_g_ucExecuteVariableFlag` (0x24beb8) renommée `GAM_g_szRootDirectory` (c'est le répertoire racine,
+  préfixe de tous les chemins « %s\\%s ») ; doublon `EngMain_g_stMainInfo` retiré. Échec ouvert :
+  `MEC_fn_vDynamicComputeAbsoluteMatrix` (2 cas sur 200 : un mot vaut 0 dans l'original et une adresse de la pile
+  dans la version recompilée, copié par un gestionnaire Python depuis la pile ; la mise à zéro de la matrice locale
+  n'y change rien ; cause non établie). Leçons des agents : le banc aléatoire laisse passer les conditions
+  inversées sur des valeurs rares (types 7/8, souris disponible) — trois lots en ont trouvé et corrigé ; captures en
+  jeu prioritaires pour IPT, INO, MEC, AGO. Limites du banc relevées : `GlobalAlloc` rend 0 (Mmg seulement testé
+  sur son chemin d'erreur), structures passées par valeur non gérées par les raccords. Restes : caméras shooter
+  (la structure `CAM_Shooter` doit passer dans un en-tête), gros morceaux de l'IA (`fn_p_st3DProc`, joystick Mario,
+  textes, crédits), boucle de jeu et gros du menu 2D, animations, WAT/SHW, dessin GLI, INO/FIL/TFMT/TXT, tout SND
+  (méthodes C++).

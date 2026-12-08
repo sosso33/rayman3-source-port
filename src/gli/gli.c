@@ -3504,3 +3504,322 @@ void GLI_vDrawWorldOrthoPlanarSprite(float *p_fPoint, void *p_vMaterial, float f
     GLI_g_bWorldSpriteFlag = 0;
     GLI_g_bDrawingWorldSprite = 0;
 }
+
+/* ==== Vague 5 (lot affichage) ============================================================================ */
+
+extern ubiU8 GLI_g_ucDynShadowParam;
+
+/* 0x128000 : état des ombres dynamiques, direction (normée) et longueur d'extrusion ; ulUnused ignoré */
+void GLI_vSetDynShadowParam(ubiU8 ucState, MTH3D_tdstVector *p_stDirection, ubiU32 ulUnused, MTH_tdxReal xLength,
+                            ubiU8 ucParam)
+{
+    MTH_tdxReal xX, xY, xZ, xInv;
+
+    (void)ulUnused;
+    GLI_g_ucDynShadowState = ucState;
+    xX = p_stDirection->xX;
+    xY = p_stDirection->xY;
+    xZ = p_stDirection->xZ;
+    xInv = 1.0f / (MTH_tdxReal)sqrt(xZ * xZ + (xX * xX + xY * xY));
+    GLI_g_xShadowExtrusionLength = xLength;
+    GLI_g_ucDynShadowParam = ucParam;
+    GLI_g_stShadowDirection.xX = xInv * p_stDirection->xX;
+    GLI_g_stShadowDirection.xY = xInv * p_stDirection->xY;
+    GLI_g_stShadowDirection.xZ = xInv * p_stDirection->xZ;
+}
+
+void *IPO_fn_hGetPhysicalObject(void *hIPO);
+void *PO_fn_hGetVisualSet(void *hPhysicalObject);
+void *IPO_fn_hGetRadiosity(void *hIPO);
+void GLI_vApplyChangesToRLIOfElementIndexedTrianglesOfObject(ubiS16 wElement, GEO_tdstGeometricObject *p_stObj,
+                                                             void *p_vRLI, ubiU8 ucParam);
+
+#define GLI_C_wElementIndexedTriangles 1
+
+/* 0x11ac90 : recopie l'éclairage précalculé (RLI) de l'objet instancié dans chaque élément de triangles indexés de
+ * son objet géométrique au niveau de détail 0 */
+void GLI_vApplyChangesToObjectRLI(void *hIPO)
+{
+    GEO_tdstGeometricObject *p_stObj;
+    MTH_tdxReal xThreshold;
+    void *p_vRLI;
+    ubiS16 w;
+
+    GLI_vGetVisualSetLOD((GEO_tdstVisualSet *)PO_fn_hGetVisualSet(IPO_fn_hGetPhysicalObject(hIPO)), 0, &xThreshold,
+                         &p_stObj);
+    p_vRLI = IPO_fn_hGetRadiosity(hIPO);
+    for (w = 0; w < p_stObj->xNbElements; w++)
+        if (p_stObj->d_xListOfElementsTypes[w] == GLI_C_wElementIndexedTriangles)
+            GLI_vApplyChangesToRLIOfElementIndexedTrianglesOfObject(w, p_stObj, p_vRLI, 1);
+}
+
+/* 0x12a820 */
+void GLI_fn_SinusEffect_vSetFlag(char cFlag)
+{
+    GLI_g_ucSinusEffectFlag = (ubiU8)cFlag;
+}
+
+/* 0x12a8a0 */
+void GLI_fn_SinusEffect_vSetState(char cState)
+{
+    GLI_g_ucSinusEffectState = (ubiU8)cState;
+}
+
+/* 0xebf00 0x1c630 0x20010 0xffd80 0x1000d0 0x100110 0x100170 0x1001d0 0x100210 0x105890 0x10f060 0x115a70 0x11ada0
+ * 0x125300 0x128980 0x129210 0x129250 0x12a2f0 0x12a330 0x1784c0 0x178520 0x1f84e0 : fonction vide (même code pour
+ * d'autres fonctions vides du jeu) */
+void GLI_vRemoveLights(void)
+{
+}
+
+#include "../fx/fx.h"
+
+extern MTH3D_tdstVector GLI_g_stSpriteGenUp;
+extern MTH3D_tdstVector GLI_g_stSpriteGenSide;
+
+/* 0x114330 : axes d'un sprite posé sur une face : hauteur = normale × xSizeY, largeur = normale ^ (axe -Z de la
+ * matrice), normée, × xSizeX */
+void GLI_v_CalculateVectorsFor3DSpriteGen(MAT_tdstTransformation *p_stMatrix, J_ParticleSprite *p_stSprite,
+                                          float xSizeX, float xSizeY)
+{
+    MTH3D_tdstVector stForward, stLook;
+    MTH_tdxReal xNX, xNY, xNZ, xCX, xCY, xCZ, xInv;
+
+    stForward.xX = 0.0f;
+    stForward.xY = 0.0f;
+    stForward.xZ = -1.0f;
+    MAT_fn_vApplyOnVector(&stLook, p_stMatrix, &stForward);
+    xNX = p_stSprite->stNormal.xX;
+    GLI_g_stSpriteGenUp.xX = xNX;
+    xNY = p_stSprite->stNormal.xY;
+    GLI_g_stSpriteGenUp.xY = xNY;
+    xNZ = p_stSprite->stNormal.xZ;
+    GLI_g_stSpriteGenUp.xZ = xNZ;
+    xCZ = R3_FMS(xNX, stLook.xY, xNY * stLook.xX);
+    xCY = R3_FMS(xNZ, stLook.xX, xNX * stLook.xZ);
+    xCX = R3_FMS(xNY, stLook.xZ, xNZ * stLook.xY);
+    xInv = 1.0f / (MTH_tdxReal)sqrt(xCZ * xCZ + (xCX * xCX + xCY * xCY));
+    GLI_g_stSpriteGenUp.xX = GLI_g_stSpriteGenUp.xX * xSizeY;
+    GLI_g_stSpriteGenSide.xX = xInv * xCX * xSizeX;
+    GLI_g_stSpriteGenSide.xY = xInv * xCY * xSizeX;
+    GLI_g_stSpriteGenSide.xZ = xInv * xCZ * xSizeX;
+    GLI_g_stSpriteGenUp.xY = GLI_g_stSpriteGenUp.xY * xSizeY;
+    GLI_g_stSpriteGenUp.xZ = GLI_g_stSpriteGenUp.xZ * xSizeY;
+}
+
+/* ---- envoi d'un jeu visuel (niveau de détail choisi d'après la distance) ---- */
+
+#define GLI_C_xFogTestMinFar 50000.0f        /* brouillard plus proche : le jeu à un seul niveau est testé aussi */
+
+ubiS16 ISI_fn_xGetNbLOD(void *hISI);
+void *ISI_fn_dGetVertexRLILOD(void *hISI, ubiS16 xLOD);
+void *ISI_fn_dGetVertexRLILODLightMapU(void *hISI, ubiS16 xLOD);
+
+/* Distance du centre (repère de la pile de matrices) à l'origine */
+static MTH_tdxReal GLI_fn_xDistanceInStack(MTH3D_tdstVector *p_stCenter)
+{
+    MTH3D_tdstVector stPoint;
+
+    MAT_fn_vApplyOnVertex(&stPoint, GLI_g_p_stCurrentStackMatrix, p_stCenter);
+    return (MTH_tdxReal)sqrt(stPoint.xZ * stPoint.xZ + (stPoint.xX * stPoint.xX + stPoint.xY * stPoint.xY));
+}
+
+/* Distance du centre à la caméra de la fenêtre */
+static MTH_tdxReal GLI_fn_xDistanceToCamera(GLD_tdstViewportAttributes *p_stVpt, MTH3D_tdstVector *p_stCenter)
+{
+    MTH3D_tdstVector stPoint;
+
+    MAT_fn_vApplyOnVertex(&stPoint, GLI_g_p_stCurrentStackMatrix, p_stCenter);
+    MAT_fn_vApplyOnVertex(&stPoint, &((GLI_tdstCamera *)p_stVpt->p_vSpecificToXD->p_stCam)->stMatrix, &stPoint);
+    return (MTH_tdxReal)sqrt(stPoint.xZ * stPoint.xZ + (stPoint.xX * stPoint.xX + stPoint.xY * stPoint.xY));
+}
+
+/* Niveau de détail d'une distance : dernier niveau dont le seuil suivant ne la dépasse pas */
+static ubiS16 GLI_fn_xLodForDistance(GEO_tdstVisualSet *p_stVS, MTH_tdxReal xDistance)
+{
+    ubiS16 xLod = 0;
+
+    while (xLod < p_stVS->xNbLodDefinitions - 1 && !(p_stVS->d_xThresholdsTable[xLod + 1] > xDistance))
+        xLod++;
+    return xLod;
+}
+
+/* Brouillard actif avec des paramètres ? (*p_p_stFog reçoit les paramètres) */
+static ACP_tdxBool GLI_fn_bFogParams(tdstFogParams **p_p_stFog)
+{
+    if (GLI_BIG_GLOBALS->bFogIsOn == 0)
+        return 0;
+    *p_p_stFog = GLI_BIG_GLOBALS->p_stFogParams;
+    return *p_p_stFog != NULL;
+}
+
+/* Choix du niveau de détail commun aux envois avec brouillard : -1 si le jeu est au-delà du brouillard. Un jeu à un
+ * seul niveau n'est testé que si le brouillard est plus proche que 50000. */
+static ubiS16 GLI_fn_xLodWithFog(GLD_tdstViewportAttributes *p_stVpt, GEO_tdstVisualSet *p_stVS,
+                                 MTH3D_tdstVector *p_stCenter)
+{
+    tdstFogParams *p_stFog;
+    MTH_tdxReal xDistance;
+
+    if (p_stVS->xNbLodDefinitions == 1) {
+        if (GLI_BIG_GLOBALS->bFogIsOn == 0)
+            return 0;
+        p_stFog = GLI_BIG_GLOBALS->p_stFogParams;
+        if (p_stFog != NULL && !(p_stFog->xFarDistance < GLI_C_xFogTestMinFar))
+            return 0;
+    }
+    xDistance = GLI_fn_xDistanceToCamera(p_stVpt, p_stCenter);
+    if (GLI_fn_bFogParams(&p_stFog) && !(xDistance < p_stFog->xFarDistance))
+        return -1;
+    return GLI_fn_xLodForDistance(p_stVS, xDistance);
+}
+
+/* 0x12c1b0 : jeu visuel sans niveaux de détail particuliers (xType nul) : niveau d'après la distance, sans RLI */
+void GLI_lSendVisualSetToViewport2(GLD_tdstViewportAttributes *p_stVpt, GEO_tdstVisualSet *p_stVS,
+                                   MTH3D_tdstVector *p_stCenter, ubiS32 lDrawMask)
+{
+    MTH_tdxReal xDistance;
+    GEO_tdstGeometricObject *p_stObj;
+
+    if (p_stVS->xType != 0)
+        return;
+    xDistance = GLI_fn_xDistanceInStack(p_stCenter);
+    GLI_xSetRLIForNextObjectToDraw(NULL, NULL);
+    GLI_xSetRLILightMapUForNextObjectToDraw(NULL);
+    p_stObj = (GEO_tdstGeometricObject *)p_stVS->d_p_stLodDefinitions[GLI_fn_xLodForDistance(p_stVS, xDistance)];
+    if (p_stObj != NULL)
+        GLI_xSendObjectToViewportWithLights(p_stVpt, p_stObj, lDrawMask);
+}
+
+/* 0x12c330 : même chose, distance prise à la caméra, rien au-delà du brouillard ; xUnused ignoré */
+void GLI_lSendVisualSetToViewportBV2(GLD_tdstViewportAttributes *p_stVpt, GEO_tdstVisualSet *p_stVS,
+                                     MTH3D_tdstVector *p_stCenter, MTH_tdxReal xUnused, ubiS32 lDrawMask)
+{
+    GEO_tdstGeometricObject *p_stObj;
+    ubiS16 xLod;
+
+    (void)xUnused;
+    GLI_xSetRLIForNextObjectToDraw(NULL, NULL);
+    GLI_xSetRLILightMapUForNextObjectToDraw(NULL);
+    xLod = GLI_fn_xLodWithFog(p_stVpt, p_stVS, p_stCenter);
+    if (xLod < 0)
+        return;
+    p_stObj = (GEO_tdstGeometricObject *)p_stVS->d_p_stLodDefinitions[xLod];
+    if (p_stObj != NULL)
+        GLI_xSendObjectToViewportWithLights(p_stVpt, p_stObj, lDrawMask);
+}
+
+/* Éclairage précalculé du niveau xLod (s'il existe dans l'ISI) pour le prochain objet */
+static void GLI_fn_vSetRLIOfLod(void *hISI, GEO_tdstVisualSet *p_stVS, ubiS16 xLod)
+{
+    if (hISI == NULL || xLod > ISI_fn_xGetNbLOD(hISI))
+        return;
+    GLI_xSetRLIForNextObjectToDraw((ISI_tdstColor_GLI *)ISI_fn_dGetVertexRLILOD(hISI, xLod),
+                                   (GEO_tdstGeometricObject *)p_stVS->d_p_stLodDefinitions[xLod]);
+    GLI_xSetRLILightMapUForNextObjectToDraw((MTH_tdxReal *)ISI_fn_dGetVertexRLILODLightMapU(hISI, xLod));
+}
+
+/* 0x12c790 : comme GLI_lSendVisualSetToViewportBV2, avec l'éclairage précalculé hISI */
+void GLI_lSendVisualSetToViewportWithRLI2(GLD_tdstViewportAttributes *p_stVpt, GEO_tdstVisualSet *p_stVS,
+                                          MTH3D_tdstVector *p_stCenter, ubiS32 lDrawMask, void *hISI)
+{
+    GEO_tdstGeometricObject *p_stObj;
+    ubiS16 xLod;
+
+    GLI_xSetRLIForNextObjectToDraw(NULL, NULL);
+    GLI_xSetRLILightMapUForNextObjectToDraw(NULL);
+    xLod = GLI_fn_xLodWithFog(p_stVpt, p_stVS, p_stCenter);
+    if (xLod < 0)
+        return;
+    GLI_fn_vSetRLIOfLod(hISI, p_stVS, xLod);
+    p_stObj = (GEO_tdstGeometricObject *)p_stVS->d_p_stLodDefinitions[xLod];
+    if (p_stObj != NULL)
+        GLI_xSendObjectToViewportWithLights(p_stVpt, p_stObj, lDrawMask);
+}
+
+/* 0x12c530 : même chose, avec des drapeaux d'affichage */
+void GLI_lSendVisualSetToViewportWithRLI2Flag(GLD_tdstViewportAttributes *p_stVpt, GEO_tdstVisualSet *p_stVS,
+                                              MTH3D_tdstVector *p_stCenter, ubiS32 lDrawMask, void *hISI,
+                                              ubiU32 ulFlags)
+{
+    GEO_tdstGeometricObject *p_stObj;
+    ubiS16 xLod;
+
+    GLI_xSetRLIForNextObjectToDraw(NULL, NULL);
+    GLI_xSetRLILightMapUForNextObjectToDraw(NULL);
+    xLod = GLI_fn_xLodWithFog(p_stVpt, p_stVS, p_stCenter);
+    if (xLod < 0)
+        return;
+    GLI_fn_vSetRLIOfLod(hISI, p_stVS, xLod);
+    p_stObj = (GEO_tdstGeometricObject *)p_stVS->d_p_stLodDefinitions[xLod];
+    if (p_stObj != NULL)
+        GLI_xSendObjectToViewportWithLightsFlag(p_stVpt, p_stObj, lDrawMask, ulFlags);
+}
+
+/* ---- taille d'une texture ---- */
+
+#define GLI_C_ulTexFormatPaletted 8          /* 1 octet par pixel */
+
+void Erm_fn_v_PrintErrMsg(char *szMessage, char *szName);
+
+/* 0xfdf20 : taille en mémoire de la texture dans le format ulFormat (8 : palette, 1 octet par pixel ; 1888, 8888,
+ * 4444, 1555, 888, 565 : 2 octets ; autre : message d'erreur, 0 octet) */
+ubiS32 GLI_DRV_lGetTextureSize(GLI_tdstTexture *p_stTexture, ubiU32 ulFormat)
+{
+    ubiS8 cBytesPerPixel = 0;
+
+    if (ulFormat == GLI_C_ulTexFormatPaletted) {
+        cBytesPerPixel = 1;
+    } else if (ulFormat == 1888 || ulFormat == 8888 || ulFormat == 4444 || ulFormat == 1555 || ulFormat == 888 ||
+               ulFormat == 565) {
+        cBytesPerPixel = 2;
+    } else {
+        char szMessage[152];
+
+        sprintf(szMessage, "texture.c :%s : %X -> ", "GLI_DRV_lGetTextureSize : Invalid format", 0);
+        if (p_stTexture != NULL)
+            Erm_fn_v_PrintErrMsg(szMessage, p_stTexture->a128_cFileName);
+        else
+            Erm_fn_v_PrintErrMsg(szMessage, "Unknown texture name");
+    }
+    return GLI_DX8_fn_lGetPrecalculatedTextureSize(cBytesPerPixel, (ubiS8)(p_stTexture->lNumberOfLod != 0),
+                                                   p_stTexture->lWidth, p_stTexture->lHeight);
+}
+
+/* 0x111bf0 : axes d'une goutte de pluie : hauteur = direction normée × xSizeY, largeur = direction ^ (axe -Z de la
+ * matrice), normée, × xSizeX ; xUnused ignoré */
+void GLI_v_CalculateVectorsFor3DRain(MAT_tdstTransformation *p_stMatrix, float *p_xDirection, float xSizeX,
+                                     float xSizeY, float xUnused)
+{
+    MTH3D_tdstVector stForward, stLook;
+    MTH_tdxReal xUX, xUY, xUZ, xCX, xCY, xCZ, xInv;
+
+    (void)xUnused;
+    stForward.xX = 0.0f;
+    stForward.xY = 0.0f;
+    stForward.xZ = -1.0f;
+    MAT_fn_vApplyOnVector(&stLook, p_stMatrix, &stForward);
+    xUX = p_xDirection[0];
+    GLI_g_stSpriteGenUp.xX = xUX;
+    xUY = p_xDirection[1];
+    GLI_g_stSpriteGenUp.xY = xUY;
+    xUZ = p_xDirection[2];
+    GLI_g_stSpriteGenUp.xZ = xUZ;
+    xInv = 1.0f / (MTH_tdxReal)sqrt(xUZ * xUZ + (xUX * xUX + xUY * xUY));
+    xUX = GLI_g_stSpriteGenUp.xX * xInv;
+    xUZ = xInv * GLI_g_stSpriteGenUp.xZ;
+    xUY = xInv * GLI_g_stSpriteGenUp.xY;
+    GLI_g_stSpriteGenUp.xX = xUX;
+    GLI_g_stSpriteGenUp.xY = xUY;
+    GLI_g_stSpriteGenUp.xZ = xUZ;
+    xCY = R3_FMS(xUZ, stLook.xX, xUX * stLook.xZ);
+    xCX = R3_FMS(xUY, stLook.xZ, xUZ * stLook.xY);
+    xCZ = R3_FMS(xUX, stLook.xY, xUY * stLook.xX);
+    xInv = 1.0f / (MTH_tdxReal)sqrt(xCZ * xCZ + (xCX * xCX + xCY * xCY));
+    GLI_g_stSpriteGenUp.xX = GLI_g_stSpriteGenUp.xX * xSizeY;
+    GLI_g_stSpriteGenSide.xX = xInv * xCX * xSizeX;
+    GLI_g_stSpriteGenSide.xY = xInv * xCY * xSizeX;
+    GLI_g_stSpriteGenSide.xZ = xInv * xCZ * xSizeX;
+    GLI_g_stSpriteGenUp.xY = GLI_g_stSpriteGenUp.xY * xSizeY;
+    GLI_g_stSpriteGenUp.xZ = GLI_g_stSpriteGenUp.xZ * xSizeY;
+}

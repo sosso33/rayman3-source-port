@@ -334,3 +334,353 @@ ubiS32 fn_GetDsgVarType(ubiS32 eDsgVarTypeId)
 {
     return AI_g_a_stDsgVarTypeTable[eDsgVarTypeId].eGetSetType;
 }
+
+/* ---- Affectation ---- */
+
+#define AI_C_eOpAffectAdd 6                   /* « += » */
+#define AI_C_eOpAffectSub 7                   /* « -= » */
+#define AI_C_eOpAffectMul 8                   /* « *= » */
+#define AI_C_eOpAffectDiv 9                   /* « /= » */
+#define AI_C_eOpAffectIncrement 10            /* « ++ » */
+#define AI_C_eOpAffectDecrement 11            /* « -- » */
+#define AI_C_eOpAffect 12                     /* « = » */
+#define AI_C_eOpUltraPerso 13                 /* « perso. » */
+#define AI_C_eOpAffectSetX 22                 /* composante x, y, z d'un vecteur remplacée par un réel */
+#define AI_C_eOpAffectSetY 23
+#define AI_C_eOpAffectSetZ 24
+#define AI_C_eOpAffectArray 28                /* liste de valeurs rangées dans un tableau */
+#define AI_C_ucNodeTypeModelRef 41            /* référence à un modèle : rangée comme comportement (supposé) */
+#define AI_C_ulDefaultField 20                /* champ par défaut (jamais utilisé seul) */
+#define AI_C_ucNoDsgVar 255
+#define AI_M_p_stMindOf(hSO) (M_hEngineObject(hSO)->h_Brain->p_stMind)
+
+/* Genre du calcul (selon la cible et l'opérande) */
+#define AI_C_ucAffectScalar 0                 /* entiers ou réels */
+#define AI_C_ucAffectVectorScalar 1           /* vecteur et réel (ou composante) */
+#define AI_C_ucAffectVectorVector 2           /* deux vecteurs */
+
+ubiU32 fn_ucGetTreeNbParam(tdstNodeInterpret *p_stNode);
+ubiU8 fn_ucSetFieldValue(ubiS32 eFieldId, HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam);
+
+/* Réel d'une valeur (un entier est converti) */
+static inline MTH_tdxReal AI_fn_xAffectReal(const tdstGetSetParam *p_stParam)
+{
+    if (p_stParam->eType == AI_C_eGetSetTypeReal)
+        return p_stParam->uParam.xValue;
+    return (MTH_tdxReal)p_stParam->uParam.lValue;
+}
+
+/* Vecteur nul dont la composante ucComp (1 x, 2 y, 3 z) vaut xValue */
+static inline void AI_fn_vComponentVector(tdstGetSetParam *p_stParam, ubiU8 ucComp, MTH_tdxReal xValue)
+{
+    p_stParam->uParam.stVector.xX = 0.0f;
+    p_stParam->uParam.stVector.xY = 0.0f;
+    p_stParam->uParam.stVector.xZ = 0.0f;
+    switch (ucComp) {
+    case 1:
+        p_stParam->uParam.stVector.xX = xValue;
+        break;
+    case 2:
+        p_stParam->uParam.stVector.xY = xValue;
+        break;
+    case 3:
+        p_stParam->uParam.stVector.xZ = xValue;
+        break;
+    }
+    p_stParam->eType = AI_C_eGetSetTypeVector;
+}
+
+static inline void AI_fn_vCopyVectorWordsTo(tdstGetSetParam *p_stDst, const tdstGetSetParam *p_stSrc)
+{
+    R3_CopyWord(&p_stDst->uParam.stVector.xX, &p_stSrc->uParam.stVector.xX);
+    R3_CopyWord(&p_stDst->uParam.stVector.xY, &p_stSrc->uParam.stVector.xY);
+    R3_CopyWord(&p_stDst->uParam.stVector.xZ, &p_stSrc->uParam.stVector.xZ);
+}
+
+/* 0x697a0 — affectation (« = », « += », « -= », « *= », « /= », « ++ », « -- », composante x/y/z, liste dans un
+ * tableau) d'une variable de conception ou d'un champ du moteur, éventuellement d'un autre perso (« perso. »),
+ * d'un élément de tableau ou d'une composante de vecteur (« .x », « .y », « .z ») ; la valeur rendue est vide */
+tdstNodeInterpret *fn_p_stAffectOperator(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                         tdstGetSetParam *p_stParam)
+{
+    ubiS32 eOp = p_stNode[-1].lParam;
+    ubiU8 ucType = p_stNode->ucType;
+    HIE_tdstSuperObject *hTarget = hSO;
+    ubiS32 eField = AI_C_ulDefaultField;
+    ubiU8 ucDsgVar = AI_C_ucNoDsgVar;
+    ubiU8 ucIndex = 0;
+    ubiU8 ucComp = 0;
+    ubiU8 ucNbValues = 0;
+    ubiU8 ucMode, bFloat;
+    /* non initialisés dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    tdstGetSetParam stOperand = {0}, stCurrent = {0}, stPerso = {0};
+    const MTH3D_tdstVector *p_stOperand;
+    MTH_tdxReal xScalar;
+
+    if (eOp == AI_C_eOpAffectArray)
+        ucNbValues = (ubiU8)(fn_ucGetTreeNbParam(p_stNode) - 1);
+    /* cible « … .x / .y / .z » */
+    if (ucType == AI_C_ucNodeTypeOperator) {
+        switch (p_stNode->lParam) {
+        case AI_C_eOpVectorX:
+            ucComp = 1;
+            break;
+        case AI_C_eOpVectorY:
+            ucComp = 2;
+            break;
+        case AI_C_eOpVectorZ:
+            ucComp = 3;
+            break;
+        }
+        if (ucComp != 0) {
+            ucType = p_stNode[1].ucType;
+            p_stNode++;
+        }
+    }
+    /* cible « perso.variable » ou élément de tableau « tableau[i] » (éventuellement d'un autre perso) */
+    if (ucType == AI_C_ucNodeTypeOperator) {
+        if (p_stNode->lParam == AI_C_eOpUltraPerso) {
+            p_stNode = fn_p_stEvalTree(hSO, p_stNode + 1, &stPerso);
+            hTarget = AI_fn_hGetParamSuperObject(&stPerso);
+            ucType = p_stNode->ucType;
+        } else {
+            ucType = p_stNode[1].ucType;
+            p_stNode++;
+            if (ucType == AI_C_ucNodeTypeOperator && p_stNode->lParam == AI_C_eOpUltraPerso) {
+                p_stNode = fn_p_stEvalTree(hSO, p_stNode + 1, &stPerso);
+                hTarget = AI_fn_hGetParamSuperObject(&stPerso);
+            }
+            ucDsgVar = (ubiU8)p_stNode->lParam;
+            ucType = AI_C_ucNodeTypeOperator;
+            p_stNode++;
+        }
+    }
+    if (ucType == AI_C_ucNodeTypeDsgVarRef) {
+        ucDsgVar = (ubiU8)p_stNode->lParam;
+        p_stNode++;
+    } else if (ucType == AI_C_ucNodeTypeField) {
+        eField = p_stNode->lParam;
+        p_stNode++;
+    } else if (ucType == AI_C_ucNodeTypeOperator) {
+        /* indice de l'élément du tableau */
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+        ucIndex = (ubiU8)AI_fn_lGetIntegerParam(p_stParam);
+        ucType = AI_C_ucNodeTypeDsgVarRef;
+    }
+
+    if (eOp == AI_C_eOpAffect) {
+        if (ucComp != 0) {
+            if (ucType == AI_C_ucNodeTypeDsgVarRef) {
+                fn_ucGetDsgVar(ucDsgVar, ucIndex, AI_M_p_stMindOf(hTarget), p_stParam);
+            } else if (ucType == AI_C_ucNodeTypeField) {
+                if (fn_ucGetFieldValue(eField, hTarget, p_stParam) != 0)
+                    fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmFieldNotFound, NULL);
+            }
+            p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stOperand);
+            xScalar = AI_fn_xAffectReal(&stOperand);
+            switch (ucComp) {
+            case 1:
+                p_stParam->uParam.stVector.xX = xScalar;
+                break;
+            case 2:
+                p_stParam->uParam.stVector.xY = xScalar;
+                break;
+            case 3:
+                p_stParam->uParam.stVector.xZ = xScalar;
+                break;
+            }
+        } else if (p_stNode->ucType == AI_C_ucNodeTypeModelRef) {
+            p_stParam->eType = AI_C_eGetSetTypeComport;
+            p_stParam->uParam.lValue = p_stNode->lParam;
+            p_stNode++;
+        } else {
+            p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+        }
+    } else if (eOp == AI_C_eOpAffectArray) {
+        for (; ucNbValues != 0; ucNbValues--, ucIndex++) {
+            p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+            fn_ucSetDsgVar(ucDsgVar, ucIndex, AI_M_p_stMindOf(hTarget), p_stParam);
+        }
+        p_stParam->uParam.lValue = 0;
+        p_stParam->eType = AI_C_eGetSetTypeProcedure;
+        return p_stNode;
+    } else {
+        /* valeur actuelle de la cible */
+        if (ucType == AI_C_ucNodeTypeDsgVarRef) {
+            fn_ucGetDsgVar(ucDsgVar, ucIndex, AI_M_p_stMindOf(hTarget), &stCurrent);
+        } else if (ucType == AI_C_ucNodeTypeField) {
+            if (fn_ucGetFieldValue(eField, hTarget, &stCurrent) != 0)
+                fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmFieldNotFound, NULL);
+        }
+        /* opérande : 1 pour « ++ » et « -- », sinon l'argument ; ramené à un vecteur pour une composante */
+        if (eOp == AI_C_eOpAffectDecrement || eOp == AI_C_eOpAffectIncrement) {
+            if (ucComp != 0) {
+                AI_fn_vComponentVector(&stOperand, ucComp, 1.0f);
+            } else {
+                stOperand.uParam.lValue = 1;
+                stOperand.eType = AI_C_eGetSetTypeInteger;
+            }
+        } else {
+            p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stOperand);
+            if (ucComp != 0)
+                AI_fn_vComponentVector(&stOperand, ucComp, AI_fn_xAffectReal(&stOperand));
+        }
+        if (stCurrent.eType == AI_C_eGetSetTypeVector) {
+            if (stOperand.eType == AI_C_eGetSetTypeVector) {
+                ucMode = AI_C_ucAffectVectorVector;
+            } else if ((ubiU32)(eOp - AI_C_eOpAffectSetX) <= 2 || (ubiU32)(eOp - AI_C_eOpAffectMul) <= 1 ||
+                       ucComp != 0) {
+                ucMode = AI_C_ucAffectVectorScalar;
+            } else {
+                stOperand.uParam.stVector.xX = 0.0f;
+                stOperand.uParam.stVector.xY = 0.0f;
+                stOperand.uParam.stVector.xZ = 0.0f;
+                ucMode = AI_C_ucAffectVectorVector;
+            }
+        } else {
+            ucMode = AI_C_ucAffectScalar;
+            if (stOperand.eType == AI_C_eGetSetTypeVector) {
+                stOperand.eType = AI_C_eGetSetTypeReal;
+                stOperand.uParam.xValue = 0.0f;
+            }
+        }
+        if (ucMode != AI_C_ucAffectScalar) {
+            /* vecteur : réel opérande (vecteur × réel) ou vecteur opérande (le pointeur est nul dans le premier
+             * cas : l'original lit alors l'adresse 0 pour une composante) */
+            p_stParam->eType = AI_C_eGetSetTypeVector;
+            xScalar = 0.0f;
+            p_stOperand = NULL;
+            if (ucMode == AI_C_ucAffectVectorScalar) {
+                xScalar = AI_fn_xAffectReal(&stOperand);
+                AI_fn_vCopyVectorWordsTo(p_stParam, &stCurrent);
+            } else {
+                p_stOperand = &stOperand.uParam.stVector;
+            }
+            switch (eOp) {
+            case AI_C_eOpAffectSetX:
+                p_stParam->uParam.stVector.xX = xScalar;
+                break;
+            case AI_C_eOpAffectSetY:
+                p_stParam->uParam.stVector.xY = xScalar;
+                break;
+            case AI_C_eOpAffectSetZ:
+                p_stParam->uParam.stVector.xZ = xScalar;
+                break;
+            case AI_C_eOpAffectMul:
+                if (ucComp == 0) {
+                    p_stParam->uParam.stVector.xX = xScalar * stCurrent.uParam.stVector.xX;
+                    p_stParam->uParam.stVector.xY = xScalar * stCurrent.uParam.stVector.xY;
+                    p_stParam->uParam.stVector.xZ = xScalar * stCurrent.uParam.stVector.xZ;
+                    break;
+                }
+                AI_fn_vCopyVectorWordsTo(p_stParam, &stCurrent);
+                switch (ucComp) {
+                case 1:
+                    p_stParam->uParam.stVector.xX = stCurrent.uParam.stVector.xX * p_stOperand->xX;
+                    break;
+                case 2:
+                    p_stParam->uParam.stVector.xY = stCurrent.uParam.stVector.xY * p_stOperand->xY;
+                    break;
+                case 3:
+                    p_stParam->uParam.stVector.xZ = stCurrent.uParam.stVector.xZ * p_stOperand->xZ;
+                    break;
+                }
+                break;
+            case AI_C_eOpAffectDiv:
+                if (ucComp == 0) {
+                    p_stParam->uParam.stVector.xX = stCurrent.uParam.stVector.xX / xScalar;
+                    p_stParam->uParam.stVector.xY = stCurrent.uParam.stVector.xY / xScalar;
+                    p_stParam->uParam.stVector.xZ = stCurrent.uParam.stVector.xZ / xScalar;
+                    break;
+                }
+                AI_fn_vCopyVectorWordsTo(p_stParam, &stCurrent);
+                switch (ucComp) {
+                case 1:
+                    p_stParam->uParam.stVector.xX = stCurrent.uParam.stVector.xX / p_stOperand->xX;
+                    break;
+                case 2:
+                    p_stParam->uParam.stVector.xY = stCurrent.uParam.stVector.xY / p_stOperand->xY;
+                    break;
+                case 3:
+                    p_stParam->uParam.stVector.xZ = stCurrent.uParam.stVector.xZ / p_stOperand->xZ;
+                    break;
+                }
+                break;
+            case AI_C_eOpAffectAdd:
+            case AI_C_eOpAffectIncrement:
+                p_stParam->uParam.stVector.xX = stCurrent.uParam.stVector.xX + p_stOperand->xX;
+                p_stParam->uParam.stVector.xY = stCurrent.uParam.stVector.xY + p_stOperand->xY;
+                p_stParam->uParam.stVector.xZ = stCurrent.uParam.stVector.xZ + p_stOperand->xZ;
+                break;
+            case AI_C_eOpAffectSub:
+            case AI_C_eOpAffectDecrement:
+                p_stParam->uParam.stVector.xX = stCurrent.uParam.stVector.xX - p_stOperand->xX;
+                p_stParam->uParam.stVector.xY = stCurrent.uParam.stVector.xY - p_stOperand->xY;
+                p_stParam->uParam.stVector.xZ = stCurrent.uParam.stVector.xZ - p_stOperand->xZ;
+                break;
+            default:
+                p_stParam->uParam.stVector.xX = 0.0f;
+                p_stParam->uParam.stVector.xY = 0.0f;
+                p_stParam->uParam.stVector.xZ = 0.0f;
+                break;
+            }
+        } else {
+            bFloat = (ubiU8)fn_ucAreThereFloatIfYesConvertThem(&stOperand, &stCurrent);
+            p_stParam->uParam.lValue = 0;
+            p_stParam->eType = AI_C_eGetSetTypeInteger;
+            switch (eOp) {
+            case AI_C_eOpAffectAdd:
+            case AI_C_eOpAffectIncrement:
+                if (bFloat) {
+                    p_stParam->uParam.xValue = stCurrent.uParam.xValue + stOperand.uParam.xValue;
+                    p_stParam->eType = AI_C_eGetSetTypeReal;
+                } else {
+                    p_stParam->uParam.lValue = stCurrent.uParam.lValue + stOperand.uParam.lValue;
+                    p_stParam->eType = AI_C_eGetSetTypeInteger;
+                }
+                break;
+            case AI_C_eOpAffectSub:
+            case AI_C_eOpAffectDecrement:
+                if (bFloat) {
+                    p_stParam->uParam.xValue = stCurrent.uParam.xValue - stOperand.uParam.xValue;
+                    p_stParam->eType = AI_C_eGetSetTypeReal;
+                } else {
+                    p_stParam->uParam.lValue = stCurrent.uParam.lValue - stOperand.uParam.lValue;
+                    p_stParam->eType = AI_C_eGetSetTypeInteger;
+                }
+                break;
+            case AI_C_eOpAffectMul:
+                if (bFloat) {
+                    p_stParam->uParam.xValue = stCurrent.uParam.xValue * stOperand.uParam.xValue;
+                    p_stParam->eType = AI_C_eGetSetTypeReal;
+                } else {
+                    p_stParam->uParam.lValue = stCurrent.uParam.lValue * stOperand.uParam.lValue;
+                    p_stParam->eType = AI_C_eGetSetTypeInteger;
+                }
+                break;
+            case AI_C_eOpAffectDiv:
+                /* division ignorée si le diviseur est nul (réel : en deçà du plus petit réel normalisé) */
+                if (bFloat ? !(fn_xAbs(stOperand.uParam.xValue) > AI_C_xMinDivisor) : stOperand.uParam.lValue == 0)
+                    break;
+                if (bFloat) {
+                    p_stParam->uParam.xValue = stCurrent.uParam.xValue / stOperand.uParam.xValue;
+                    p_stParam->eType = AI_C_eGetSetTypeReal;
+                } else {
+                    p_stParam->uParam.lValue = fn_lDivw(stCurrent.uParam.lValue, stOperand.uParam.lValue);
+                    p_stParam->eType = AI_C_eGetSetTypeInteger;
+                }
+                break;
+            }
+        }
+    }
+    /* écriture de la cible */
+    if (ucType == AI_C_ucNodeTypeDsgVarRef) {
+        fn_ucSetDsgVar(ucDsgVar, ucIndex, AI_M_p_stMindOf(hTarget), p_stParam);
+    } else if (ucType == AI_C_ucNodeTypeField) {
+        if (fn_ucSetFieldValue(eField, hTarget, p_stParam) != 0)
+            fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmFieldNotFound, NULL);
+    }
+    p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypeProcedure;
+    return p_stNode;
+}

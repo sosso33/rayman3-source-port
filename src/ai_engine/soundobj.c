@@ -1,0 +1,385 @@
+/*
+ * soundobj.c — fonctions « type d'objet » données au module son (SND) pour les objets sonores du jeu : nom,
+ * position, vitesse, lien (le son est-il entendu par un micro ?), matériau de sol, coefficients d'atténuation.
+ * L'objet sonore est un super-objet (ou 0 / -1 : aucun) ; les fonctions remontent jusqu'au perso qui le porte.
+ * Coordonnées rendues au module son en virgule fixe 16.16.
+ */
+#include "ai_engine.h"
+#include "../mc/mc.h"
+#include "../dnm/dnm_types.h"
+#include "../gmt/gmt.h"
+#include "../platform/r3_port.h"
+
+#define C_ulPersoType 2                       /* HIE_tdstSuperObject.ulTypeOfLinkedObject d'un perso */
+#define C_lNoSoundObject (-1)
+#define C_xFixedPointScale 65536.0f           /* 16.16 */
+#define C_lFixedPointOne 0x10000
+
+/* Bornes de la vitesse (16.16) dans fn_s32ObjectTypeAnimationExtraCoef */
+#define C_lSpeedMax 0xc80000                  /* 200.0 */
+#define C_lSpeedMin 6553                      /* ~0.1 */
+#define C_lSpeedShift 7
+
+/* Bits de DNM_tdstReport.m_ulCurrSurfaceState (supposés) */
+#define C_ulSurfaceGround 0x01u
+#define C_ulSurfaceWall 0x04u
+#define C_ulSurfaceCeil 0x10u
+
+/* Liste des secteurs en interaction sonore d'un secteur (SECT_tdstSector.stListOfSectorsInSoundInteraction) */
+typedef struct tdstSoundInteractionNode {
+    HIE_tdstSuperObject *hSector;             /* +0x00 */
+    ubiS32 lVolume;                           /* +0x04 nul : secteur inaudible (supposé) */
+    struct tdstSoundInteractionNode *hNextBrother; /* +0x08 */
+} tdstSoundInteractionNode;
+
+typedef struct tdstSoundInteractionList {
+    tdstSoundInteractionNode *hFirstElement;  /* +0x00 */
+    tdstSoundInteractionNode *hLastElement;   /* +0x04 */
+    ubiU32 ulNumberOfElements;                /* +0x08 */
+} tdstSoundInteractionList;
+
+HIE_tdstSuperObject *fn_hMSSoundGetMechaCharacter(tdstMSSound *p_stMSSound);
+HIE_tdstSuperObject *MC_fn_hGetCharacterInMainCharacterNode(tdstNodeMainCharacter *p_stNode);
+tdstNodeMainCharacter *MC_fn_hGetNextMainCharNode(tdstNodeMainCharacter *p_stNode);
+
+/* Perso qui porte l'objet sonore (lui-même ou un de ses pères), NULL pour 0, -1 ou sans perso */
+static HIE_tdstSuperObject *fn_hGetSoundObjectPerso(ubiS32 lObject)
+{
+    HIE_tdstSuperObject *hSO;
+
+    if (lObject == 0 || lObject == C_lNoSoundObject)
+        return NULL;
+    for (hSO = (HIE_tdstSuperObject *)lObject; hSO != NULL; hSO = hSO->hFather) {
+        if (hSO->ulTypeOfLinkedObject == C_ulPersoType)
+            return hSO;
+    }
+    return NULL;
+}
+
+/* Même recherche sans le test de 0 / -1 (l'objet lui-même est lu sans test) */
+static HIE_tdstSuperObject *fn_hGetPersoAbove(HIE_tdstSuperObject *hSO)
+{
+    if (hSO->ulTypeOfLinkedObject == C_ulPersoType)
+        return hSO;
+    for (hSO = hSO->hFather; hSO != NULL; hSO = hSO->hFather) {
+        if (hSO->ulTypeOfLinkedObject == C_ulPersoType)
+            break;
+    }
+    return hSO;
+}
+
+/* 0x1b05d0 — nom de l'objet sonore pour le débogage : « Perso: » suivi de « Always », « No intelligence » ou
+ * rien ; « Ghost Object » pour -1 */
+ubiU8 fn_bObjectTypeAnimationInfo(ubiS32 lObject, ubiS32 lParam, char *szBuffer, ubiS32 lSize)
+{
+    HIE_tdstSuperObject *hSO = fn_hGetSoundObjectPerso(lObject);
+    tdstEngineObject *p_stObject;
+    const char *szSuffix;
+    ubiU8 bResult = 0;
+
+    (void)lParam;
+    if (hSO != NULL) {
+        p_stObject = M_hEngineObject(hSO);
+        /* l'original lit le premier bloc avant de tester l'objet */
+        if (p_stObject->h_3dData == NULL || p_stObject == NULL)
+            return 0;
+        if (strncpy(szBuffer, "Perso:", lSize) == NULL)
+            return 0;
+        szSuffix = "Always";
+        if (fn_ucIsAnAlwaysObject(p_stObject) == 0) {
+            if (p_stObject->h_Brain != NULL)
+                szSuffix = "";
+            else
+                szSuffix = "No intelligence";
+        }
+        if (strncat(szBuffer, szSuffix, lSize - strlen(szBuffer)) != NULL)
+            bResult = 1;
+    } else if (lObject == C_lNoSoundObject) {
+        bResult = strncpy(szBuffer, "Ghost Object", lSize) != NULL;
+    }
+    return bResult;
+}
+
+/* 0x1b08b0 — l'objet sonore est-il audible depuis le micro lMicro ? (perso principal, même secteur, ou secteur
+ * en interaction sonore avec un volume non nul) */
+ubiU8 fn_bObjectTypeAnimationLink(ubiS32 lObject, ubiS32 lMicro)
+{
+    HIE_tdstSuperObject *hSO = fn_hGetPersoAbove((HIE_tdstSuperObject *)lObject);
+    HIE_tdstSuperObject *hSector;
+    HIE_tdstSuperObject *hMicroSO;
+    HIE_tdstSuperObject *hMicroSector;
+    tdstNodeMainCharacter *hNode;
+    tdstSoundInteractionList *p_stList;
+    tdstSoundInteractionNode *hInteraction;
+    ubiU32 ulCount;
+
+    if (hSO == NULL)
+        return 1;
+    if (M_hEngineObject(hSO)->h_SectInfo == NULL)
+        return 1;
+    hSector = fn_h_SectInfoGetCurrentSector(M_hEngineObject(hSO)->h_SectInfo);
+    hMicroSO = fn_h_StandardGameGetSuperObject(fn_hReturnHandleMicroFromIndex(lMicro)->h_StandardGame);
+    for (hNode = MC_fn_hGetFirstMainCharNode(); hNode != NULL; hNode = MC_fn_hGetNextMainCharNode(hNode)) {
+        if (hSO == MC_fn_hGetCharacterInMainCharacterNode(hNode))
+            return 1;
+    }
+    hMicroSector = fn_h_SectInfoGetCurrentSector(M_hEngineObject(hMicroSO)->h_SectInfo);
+    if (hSector == hMicroSector)
+        return 1;
+    p_stList = (tdstSoundInteractionList *)SECT_M_Sector(hMicroSector)->stListOfSectorsInSoundInteraction;
+    hInteraction = p_stList->hFirstElement;
+    for (ulCount = p_stList->ulNumberOfElements; ulCount != 0; ulCount--) {
+        if (hInteraction->hSector == hSector)
+            return hInteraction->lVolume != 0;
+        hInteraction = hInteraction->hNextBrother;
+    }
+    return 1;
+}
+
+/* 0x1b0a40 — matériau sonore du sol, du mur ou du plafond touché par le perso (commutateur 1 seulement) ;
+ * 0 pendant une transition ou si aucun */
+ubiS32 fn_s32ObjectTypeAnimationSwitch(ubiS32 lObject, ubiS32 lSwitch)
+{
+    HIE_tdstSuperObject *hSO;
+    HIE_tdstSuperObject *hMecha;
+    DNM_stDynamics *p_stDynamics;
+    DNM_tdstReport *p_stReport;
+    DNM_tdstObstacle *p_stObstacle;
+    ubiS32 lMaterial;
+    ubiS32 lResult = 0;
+
+    if (fn_bIsTransitionRunning() != 0)
+        return 0;
+    if (lSwitch == C_lNoSoundObject)
+        return lResult;
+    if (fn_hGetSoundObjectPerso(lObject) == NULL)
+        return lResult;
+    /* la suite part de l'objet sonore lui-même, pas du perso trouvé */
+    hSO = (HIE_tdstSuperObject *)lObject;
+    if (M_hEngineObject(hSO)->h_MSSound != NULL) {
+        hMecha = fn_hMSSoundGetMechaCharacter(M_hEngineObject(hSO)->h_MSSound);
+        if (hMecha != NULL)
+            hSO = hMecha;
+    }
+    if (M_hEngineObject(hSO)->h_Dynam == NULL)
+        return lResult;
+    p_stDynamics = fn_p_stDynamGetDynamics(M_hEngineObject(hSO)->h_Dynam);
+    if (p_stDynamics == NULL)
+        return lResult;
+    if (lSwitch != 1)
+        return lResult;
+    p_stReport = p_stDynamics->m_pstReport;
+    if (p_stReport == NULL)
+        return lResult;
+    if (p_stReport->m_ulCurrSurfaceState & C_ulSurfaceGround)
+        p_stObstacle = &p_stReport->m_stGround;
+    else if (p_stReport->m_ulCurrSurfaceState & C_ulSurfaceCeil)
+        p_stObstacle = &p_stReport->m_stCeil;
+    else if (p_stReport->m_ulCurrSurfaceState & C_ulSurfaceWall)
+        p_stObstacle = &p_stReport->m_stWall;
+    else
+        p_stObstacle = NULL;
+    if (p_stObstacle == NULL || p_stObstacle->hCollidedMaterial == NULL)
+        return lResult;
+    lMaterial = (ubiS32)GMT_fn_hGetSoundMaterial(p_stObstacle->hCollidedMaterial);
+    if (lMaterial >= 0)
+        lResult = lMaterial;
+    return lResult;
+}
+
+/* 0x1b0bd0 — coefficients du son : *p_lSpeed = vitesse du perso (16.16 bornée, >> 7), *p_lCoefB et *p_lCoefC =
+ * 1.0 ; tout à 0 sans perso. Rend 1.0 (16.16), ou 0 sans perso. */
+ubiS32 fn_s32ObjectTypeAnimationExtraCoef(ubiS32 lObject, ubiS32 uRefEvt, ubiS32 *p_lSpeed, ubiS32 *p_lCoefB,
+                                          ubiS32 *p_lCoefC)
+{
+    HIE_tdstSuperObject *hSO = fn_hGetPersoAbove((HIE_tdstSuperObject *)lObject);
+    DNM_stDynamics *p_stDynamics;
+    MTH3D_tdstVector stSpeed;
+    MTH_tdxReal xNorm;
+    ubiS32 lSpeed;
+
+    (void)uRefEvt;
+    if (hSO == NULL) {
+        *p_lSpeed = 0;
+        *p_lCoefB = 0;
+        *p_lCoefC = 0;
+        return 0;
+    }
+    if (p_lSpeed != NULL) {
+        if (M_hEngineObject(hSO)->h_Dynam == NULL) {
+            *p_lSpeed = 0;
+        } else {
+            p_stDynamics = fn_p_stDynamGetDynamics(M_hEngineObject(hSO)->h_Dynam);
+            if (p_stDynamics == NULL) {
+                *p_lSpeed = 0;
+            } else {
+                stSpeed = p_stDynamics->m_stPreviousSpeed;
+                xNorm = (MTH_tdxReal)sqrt(stSpeed.xX * stSpeed.xX + stSpeed.xY * stSpeed.xY +
+                                          stSpeed.xZ * stSpeed.xZ);
+                lSpeed = R3_FloatToS32(C_xFixedPointScale * xNorm);
+                if (lSpeed > C_lSpeedMax)
+                    lSpeed = C_lSpeedMax;
+                else if (lSpeed < C_lSpeedMin)
+                    lSpeed = C_lSpeedMin;
+                *p_lSpeed = lSpeed >> C_lSpeedShift;
+            }
+        }
+    }
+    if (p_lCoefC != NULL)
+        *p_lCoefC = C_lFixedPointOne;
+    if (p_lCoefB != NULL)
+        *p_lCoefB = C_lFixedPointOne;
+    return C_lFixedPointOne;
+}
+
+/* Position du perso de l'objet sonore (translation de sa matrice globale) ; *p_stPosition inchangé sinon */
+static void fn_vGetSoundObjectPosition(ubiS32 lObject, MTH3D_tdstVector *p_stPosition)
+{
+    HIE_tdstSuperObject *hSO = fn_hGetSoundObjectPerso(lObject);
+    MAT_tdstTransformation *p_stMatrix;
+
+    if (hSO == NULL)
+        return;
+    p_stMatrix = (MAT_tdstTransformation *)hSO->hGlobalMatrix;
+    if (p_stMatrix == NULL)
+        return;
+    p_stPosition->xX = p_stMatrix->stTransformMatrix.stCol_3.xX;
+    p_stPosition->xY = p_stMatrix->stTransformMatrix.stCol_3.xY;
+    p_stPosition->xZ = p_stMatrix->stTransformMatrix.stCol_3.xZ;
+}
+
+/* 0x1b0f90 — Z de l'objet sonore en 16.16 (0 sans perso) */
+ubiS32 fn_s32ObjectTypeAnimationZ(ubiS32 lObject)
+{
+    MTH3D_tdstVector stPosition;
+
+    stPosition.xZ = 0.0f;
+    fn_vGetSoundObjectPosition(lObject, &stPosition);
+    return R3_FloatToS32(C_xFixedPointScale * stPosition.xZ);
+}
+
+/* 0x1b1080 */
+ubiS32 fn_s32ObjectTypeAnimationY(ubiS32 lObject)
+{
+    MTH3D_tdstVector stPosition;
+
+    stPosition.xY = 0.0f;
+    fn_vGetSoundObjectPosition(lObject, &stPosition);
+    return R3_FloatToS32(C_xFixedPointScale * stPosition.xY);
+}
+
+/* 0x1b1170 */
+ubiS32 fn_s32ObjectTypeAnimationX(ubiS32 lObject)
+{
+    MTH3D_tdstVector stPosition;
+
+    stPosition.xX = 0.0f;
+    fn_vGetSoundObjectPosition(lObject, &stPosition);
+    return R3_FloatToS32(C_xFixedPointScale * stPosition.xX);
+}
+
+/* 0x1b1260 — vitesse du perso de l'objet sonore (celui du second objet s'il en a un) */
+ubiU8 fn_bObjectTypeAnimationVelocity(ubiS32 lObject, ubiS32 lOtherObject, MTH3D_tdstVector *p_stVelocity)
+{
+    HIE_tdstSuperObject *hSO;
+    HIE_tdstSuperObject *hOther;
+    DNM_stDynamics *p_stDynamics;
+
+    if (p_stVelocity == NULL)
+        return 0;
+    hSO = fn_hGetSoundObjectPerso(lObject);
+    if (hSO == NULL)
+        return 0;
+    hOther = fn_hGetSoundObjectPerso(lOtherObject);
+    if (hOther != NULL)
+        hSO = hOther;
+    if (M_hEngineObject(hSO)->h_Dynam == NULL)
+        return 0;
+    p_stDynamics = fn_p_stDynamGetDynamics(M_hEngineObject(hSO)->h_Dynam);
+    if (p_stDynamics == NULL)
+        return 0;
+    *p_stVelocity = p_stDynamics->m_stPreviousSpeed;
+    return 1;
+}
+
+/* 0x1b13c0 — position du perso de l'objet sonore (celui du second objet s'il en a un) */
+ubiU8 fn_bObjectTypeAnimationPosition(ubiS32 lObject, ubiS32 lOtherObject, MTH3D_tdstVector *p_stPosition)
+{
+    HIE_tdstSuperObject *hSO;
+    HIE_tdstSuperObject *hOther;
+    MAT_tdstTransformation *p_stMatrix;
+
+    if (p_stPosition == NULL)
+        return 0;
+    hSO = fn_hGetSoundObjectPerso(lObject);
+    if (hSO == NULL)
+        return 0;
+    hOther = fn_hGetSoundObjectPerso(lOtherObject);
+    if (hOther != NULL)
+        hSO = hOther;
+    p_stMatrix = (MAT_tdstTransformation *)hSO->hGlobalMatrix;
+    if (p_stMatrix == NULL)
+        return 0;
+    *p_stPosition = *(MTH3D_tdstVector *)&p_stMatrix->stTransformMatrix.stCol_3;
+    return 1;
+}
+
+/* 0x1b14f0 — lien d'un objet « B » : remis à zéro (deux mots) */
+ubiU8 fn_bRetObjectLinkBisNull(ubiS32 lObject, ubiS32 lMicro, ubiS32 lLink)
+{
+    ubiS32 *p_lLink = (ubiS32 *)lLink;
+
+    (void)lObject;
+    (void)lMicro;
+    if (p_lLink == NULL)
+        return 0;
+    p_lLink[1] = 0;
+    p_lLink[0] = 0;
+    return 1;
+}
+
+/* 0x1b1590 — position d'un objet sans position : origine */
+ubiU8 fn_bObjectPositionNull(ubiS32 lObject, ubiS32 lMicro, MTH3D_tdstVector *p_stPosition)
+{
+    (void)lObject;
+    (void)lMicro;
+    if (p_stPosition == NULL)
+        return 0;
+    p_stPosition->xX = 0.0f;
+    p_stPosition->xY = 0.0f;
+    p_stPosition->xZ = 0.0f;
+    return 1;
+}
+
+/* Paramètres d'atténuation d'un objet sonore (_RollOffParam ; même disposition que le début de tdstMSSound) */
+typedef struct tdstRollOffParam {
+    ubiS32 lSaturationDistance;               /* +0x00 */
+    ubiS32 lBackGroundDistance;               /* +0x04 */
+    ubiU8 ucRollOffFlag;                      /* +0x08 */
+} tdstRollOffParam;
+
+/* 0x1edc20 — atténuation d'un objet fantôme : tout à zéro */
+ubiU8 fn_bGhostObjectRollOff(ubiS32 lObject, ubiS32 lMicro, tdstRollOffParam *p_stRollOff)
+{
+    (void)lObject;
+    (void)lMicro;
+    if (p_stRollOff == NULL)
+        return 0;
+    p_stRollOff->lBackGroundDistance = 0;
+    p_stRollOff->lSaturationDistance = 0;
+    p_stRollOff->ucRollOffFlag = 0;
+    return 1;
+}
+
+/* 0x1edcd0 — position d'un objet fantôme : origine (copie de fn_bObjectPositionNull dans un autre fichier) */
+ubiU8 fn_bObjectPosition(ubiS32 lObject, ubiS32 lMicro, MTH3D_tdstVector *p_stPosition)
+{
+    (void)lObject;
+    (void)lMicro;
+    if (p_stPosition == NULL)
+        return 0;
+    p_stPosition->xX = 0.0f;
+    p_stPosition->xY = 0.0f;
+    p_stPosition->xZ = 0.0f;
+    return 1;
+}

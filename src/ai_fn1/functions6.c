@@ -6,7 +6,7 @@
 
 #define M_FuncId(p_stNode) ((p_stNode)[-1].lParam)
 
-extern ubiU8 AI_g_ucExecuteVariableFlag;   /* recopié dans la variable passée à la fonction exécutée (supposé) */
+extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé) */
 extern char AI_g_szDisplayModeName[];      /* tampon du nom du mode d'affichage */
 
 /* Fonction rangée dans une variable de conception (vecteur de transition dans la mémoire de l'IA) */
@@ -75,7 +75,7 @@ tdstNodeInterpret *fn_p_stComputeProtectKey(HIE_tdstSuperObject *hSO, tdstNodeIn
 }
 
 /* 0x3fba0 — exécute la fonction rangée dans une variable de conception (365) sur une autre variable ; si le
- * troisième argument est non nul, la seconde variable reçoit d'abord AI_g_ucExecuteVariableFlag. Fonction
+ * troisième argument est non nul, la seconde variable reçoit d'abord GAM_g_szRootDirectory. Fonction
  * absente (premier octet nul) : les deux arguments suivants sont sautés, résultat 0. */
 tdstNodeInterpret *fn_p_ExecuteVariable(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                         tdstGetSetParam *p_stParam)
@@ -97,7 +97,7 @@ tdstNodeInterpret *fn_p_ExecuteVariable(HIE_tdstSuperObject *hSO, tdstNodeInterp
             fn_vInitLoaderHandler(&stLoaderHandler);
             p_stNode = fn_p_stEvalTree(hSO, p_stNode + 1, p_stParam);
             if (fn_lGetParamAsInteger(p_stParam) != 0)
-                *p_ucVariable = AI_g_ucExecuteVariableFlag;
+                *p_ucVariable = (ubiU8)GAM_g_szRootDirectory[0];   /* premier octet du répertoire racine (rôle de cette lecture inconnu) */
             lResult = p_fnFunction(p_ucVariable, &stLoaderHandler);
         }
     }

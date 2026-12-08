@@ -204,3 +204,210 @@ tdstNodeInterpret *fn_p_stShellExecuteProcedure(HIE_tdstSuperObject *hSO, tdstNo
     ShellExecuteA(NULL, NULL, fn_szGetStringFromTextOrStringParam(&stParam), NULL, NULL, 0);
     return p_stNode;
 }
+
+/* ---- Édition de chaînes, texte formaté ---- */
+
+#define AI_C_eProcStringInsertChar 266        /* insère un caractère à une position */
+#define AI_C_eProcStringReplaceChar 267       /* remplace le caractère d'une position */
+#define AI_C_eProcStringDeleteChar 268        /* supprime le caractère d'une position */
+#define AI_C_eProcSetLanguage 269             /* langue courante, écrite dans le fichier ini */
+#define AI_C_eProcTextFormat1 264             /* texte formaté à un argument */
+#define AI_C_eProcTextFormat2 265             /* à deux arguments */
+#define AI_C_lTextFormatBufferSize 200
+#define AI_C_lTextFormatNumberSize 24
+
+void GAM_fn_vWriteStringInUbiIniFile(char *szSection, char *szKey, char *szValue);
+
+/* Copie de lSize octets qui se recouvrent peut-être, telle que CodeWarrior la développe : 1, 2, 4 ou 8 octets d'un
+ * coup (lecture puis écriture), sinon BlockMoveData */
+static inline void AI_fn_vMoveBySize(void *p_vDst, const void *p_vSrc, ubiS32 lSize)
+{
+    switch (lSize) {
+    case 1:
+        *(ubiU8 *)p_vDst = *(const ubiU8 *)p_vSrc;
+        break;
+    case 2:
+        *(ubiU16 *)p_vDst = *(const ubiU16 *)p_vSrc;
+        break;
+    case 4:
+        *(ubiU32 *)p_vDst = *(const ubiU32 *)p_vSrc;
+        break;
+    case 8:
+        *(unsigned long long *)p_vDst = *(const unsigned long long *)p_vSrc;
+        break;
+    default:
+        R3_MemMove(p_vDst, p_vSrc, (unsigned long)lSize);
+        break;
+    }
+}
+
+/* 0x64f70 — édition d'une chaîne (argument 1) : insertion (266), remplacement (267) ou suppression (268) du
+ * caractère à la position donnée (argument 2) ; 269 : choix de la langue (argument 1), mémorisée dans le
+ * fichier ini */
+tdstNodeInterpret *fn_p_stStringProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    char *szString = NULL;
+    char *p_cChar;
+    ubiS16 wLength = 0;
+    ubiS16 wPosition;
+    ubiS16 wChar;
+    ubiU8 ucLanguage;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+    if (eProcId != AI_C_eProcSetLanguage) {
+        szString = fn_szGetStringFromTextOrStringParam(&stArg);
+        if (szString != NULL)
+            wLength = (ubiS16)strlen(szString);
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+    }
+    wPosition = (ubiS16)stArg.uParam.lValue;
+    switch (eProcId) {
+    case AI_C_eProcStringInsertChar:
+    case AI_C_eProcStringReplaceChar:
+        if (wPosition < 0 || wPosition > wLength)
+            break;
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+        p_cChar = szString + wPosition;
+        wChar = (ubiS16)stArg.uParam.lValue;
+        if (eProcId == AI_C_eProcStringInsertChar)
+            AI_fn_vMoveBySize(p_cChar + 1, p_cChar, wLength - wPosition + 1);
+        *p_cChar = (char)wChar;
+        break;
+    case AI_C_eProcStringDeleteChar:
+        if (wPosition < 0 || !(wPosition < wLength))
+            break;
+        p_cChar = szString + wPosition;
+        AI_fn_vMoveBySize(p_cChar, p_cChar + 1, wLength - wPosition);
+        break;
+    case AI_C_eProcSetLanguage:
+        ucLanguage = (ubiU8)wPosition;
+        GAM_g_stEngineStructure.ucCurrentLanguage = (ubiU8)wPosition;
+        GAM_fn_vWriteStringInUbiIniFile("Rayman3", "Language",
+                                        (char *)&GAM_g_stEngineStructure.d_stLanguages[ucLanguage]);
+        break;
+    }
+    return p_stNode;
+}
+
+/* 0x651e0 — texte formaté : la chaîne de format (argument 2) reçoit à chaque « % » (suivi d'un caractère sauté)
+ * la valeur d'un argument suivant (entier « %d », réel « %.3f », chaîne ou texte) ; 264 : un argument, 265 :
+ * deux ; le résultat est recopié dans la chaîne de l'argument 1 */
+tdstNodeInterpret *fn_p_stCreateTextWithFormat(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    ubiU8 ucNbArgs = 0;
+    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    char a_cNumber[AI_C_lTextFormatNumberSize];
+    char a_cResult[AI_C_lTextFormatBufferSize];
+    char *szDest, *szFormat, *p_cPercent;
+    ubiU8 ucArg;
+
+    switch (p_stNode[-1].lParam) {
+    case AI_C_eProcTextFormat1:
+        ucNbArgs = 1;
+        break;
+    case AI_C_eProcTextFormat2:
+        ucNbArgs = 2;
+        break;
+    }
+    a_cResult[0] = '\0';
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+    szDest = fn_szGetStringFromTextOrStringParam(&stArg);
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+    szFormat = fn_szGetStringFromTextOrStringParam(&stArg);
+    for (ucArg = 0; ucArg < ucNbArgs; ucArg++) {
+        p_cPercent = strstr(szFormat, "%");
+        strncat(a_cResult, szFormat, (R3_size_t)(p_cPercent - szFormat));
+        szFormat = p_cPercent + 2;
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+        switch (stArg.eType) {
+        case AI_C_eGetSetTypeInteger:
+            sprintf(a_cNumber, "%d", stArg.uParam.lValue);
+            strcat(a_cResult, a_cNumber);
+            break;
+        case AI_C_eGetSetTypeReal:
+            sprintf(a_cNumber, "%.3f", (double)stArg.uParam.xValue);
+            strcat(a_cResult, a_cNumber);
+            break;
+        case AI_C_eGetSetTypeString:
+        case AI_C_eGetSetTypeText:
+            strcat(a_cResult, fn_szGetStringFromTextOrStringParam(&stArg));
+            break;
+        }
+    }
+    strcpy(szDest, a_cResult);
+    return p_stNode;
+}
+
+/* ---- Table d'objets construite d'après un texte, texte mis en forme par des modules ---- */
+
+#define AI_C_eProcBuildObjectTableFromText 111 /* table d'objets du perso remplie d'après les lettres d'un texte */
+#define AI_C_eProcPositionModulesFromText 112  /* modules du perso placés selon un texte (TFMT) */
+#define AI_C_cFirstTableCharacter ' '          /* le caractère ' ' est l'objet 0 de la table source */
+#define AI_C_lTfmtStatusWords 12               /* stTfmtStatus : 0x30 octets (src/tfmt/tfmt.h, qui ne s'inclut pas
+                                                  avec ai_fn2.h) */
+
+struct stTfmtStatus;
+struct stTfmtLineResults;
+ubiS16 TFMT_wPositionModulesAccordingToText(struct stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, char *szText,
+                                            ubiS32 lFirst, ubiS32 lLast, MTH_tdxReal xWidth,
+                                            struct stTfmtLineResults *p_stLines, ubiS16 wLine);
+ubiU16 fn_uwGetObjectTableNumberOfelements(tdstObjectsTablesList *p_stTable);
+void fn_vCopyObjectFromObjectTabletoAnother(tdstObjectsTablesList *p_stDst, tdstObjectsTablesList *p_stSrc,
+                                            ubiU16 uwDstIndex, ubiU16 uwSrcIndex);
+
+/* 0x66e90 — 111 : la table d'objets courante du perso reçoit, pour chaque lettre du texte (argument 2, en
+ * majuscule), l'objet de la table source (argument 1) de rang « lettre - ' ' » (0 hors de la table), puis l'objet
+ * 0 jusqu'au bout ; 112 : modules du perso placés d'après le texte (argument 1), avec une largeur (argument 2) et
+ * les bornes (arguments 3 et 4, la première ramenée à 0 si négative) */
+tdstNodeInterpret *fn_p_stBuildObjectTableFromTableAndStringProcedure(HIE_tdstSuperObject *hSO,
+                                                                      tdstNodeInterpret *p_stNode)
+{
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    ubiU32 a_ulStatus[AI_C_lTfmtStatusWords];
+    tdstObjectsTablesList *p_stDst, *p_stSrc;
+    MSL_tdstLocale *p_stLocale;
+    char *szText;
+    MTH_tdxReal xWidth;
+    ubiS32 lFirst, lLast, lIndex;
+    ubiS16 wNbDst, wNbSrc, wObject;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+    switch (eProcId) {
+    case AI_C_eProcPositionModulesFromText:
+        szText = fn_szGetStringFromTextOrStringParam(&stArg);
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+        xWidth = AI_fn_xGetRealParam(&stArg);
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+        lFirst = AI_fn_lGetIntegerParam(&stArg);
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+        lLast = AI_fn_lGetIntegerParam(&stArg);
+        if (lFirst < 0)
+            lFirst = 0;
+        TFMT_wPositionModulesAccordingToText((struct stTfmtStatus *)a_ulStatus, hSO, szText, lFirst, lLast, xWidth,
+                                             NULL, -1);
+        return p_stNode;
+    case AI_C_eProcBuildObjectTableFromText:
+        p_stDst = M_hEngineObject(hSO)->h_3dData->h_CurrentObjectsTable;
+        p_stSrc = (tdstObjectsTablesList *)stArg.uParam.pValue;
+        lIndex = 0;
+        wNbDst = (ubiS16)fn_uwGetObjectTableNumberOfelements(p_stDst);
+        wNbSrc = (ubiS16)fn_uwGetObjectTableNumberOfelements(p_stSrc);
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+        szText = fn_szGetStringFromTextOrStringParam(&stArg);
+        p_stLocale = MSL_g_p_stCurrentLocale;
+        for (; *szText != '\0' && (ubiS16)lIndex < wNbDst; szText++, lIndex++) {
+            wObject = (ubiS16)(MSL_M_iToUpper(p_stLocale->p_stCtypeComponent, (ubiS8)*szText) -
+                               AI_C_cFirstTableCharacter);
+            if (wObject < 0 || !(wObject < wNbSrc))
+                wObject = 0;
+            fn_vCopyObjectFromObjectTabletoAnother(p_stDst, p_stSrc, (ubiU16)lIndex, (ubiU16)wObject);
+        }
+        for (; (ubiS16)lIndex < wNbDst; lIndex++)
+            fn_vCopyObjectFromObjectTabletoAnother(p_stDst, p_stSrc, (ubiU16)lIndex, 0);
+        return p_stNode;
+    }
+    return p_stNode;
+}

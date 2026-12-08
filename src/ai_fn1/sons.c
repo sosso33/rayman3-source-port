@@ -24,3 +24,179 @@ tdstNodeInterpret *fn_p_stMusicMarkerSlotControlProcedure(HIE_tdstSuperObject *h
         strcpy((char *)SND_fn_p_stGetMusicMarkerSlots()[lSlot].lMarker, "");
     return p_stNode;
 }
+
+/* ---- Requêtes et volumes des sons ---- */
+
+extern ubiS32 SND_g_lObjectTypeVoice;
+extern ubiS32 SND_g_lObjectTypeSound;
+extern ubiS32 SND_g_lObjectTypeAmbiance;
+extern ubiS32 SND_g_lObjectTypeMusic;
+extern ubiS32 SND_g_lObjectTypeMenu;
+extern ubiS32 GAM_g_lSoundLineMusic;
+extern ubiU8 AI_g_ucSoundRequestKind;         /* genre de la requête sonore en cours (supposé : 1 avec canal des
+                                                 lèvres, 2 ambiance 759), remis à 0 après la requête */
+
+void SND_fn_vResetLastMarker(void);
+void fn_vTakeControlOfLipChannel(tdstEngineObject *p_stObject, ubiU16 uwChannel);
+void SND_fn_vChangeVolumeSound(ubiS32 lObject, ubiS32 lEvent, ubiS32 lType, ubiS32 lVolume);
+ubiS32 SND_fn_s32SendRequestJingle(ubiS32 lObject, ubiS32 lChannel, ubiS32 lType, void *uRefEvt, ubiS32 lA,
+                                   void (*p_fnCallback)(ubiS32), ubiS32 lLine);
+
+/* Procédures de requêtes sonores (identifiants) */
+#define AI_C_eProcSoundVoice 754
+#define AI_C_eProcSoundSound 755
+#define AI_C_eProcSoundLipsChannel 756        /* canal des lèvres donné en argument */
+#define AI_C_eProcSoundLipsFamily 757         /* canal des lèvres de la famille */
+#define AI_C_eProcSoundAmbiance 758
+#define AI_C_eProcSoundAmbianceKind2 759
+#define AI_C_eProcSoundMusic 760
+#define AI_C_eProcSoundMenu 761
+#define AI_C_eProcSoundVoiceSemaphore 762     /* 762 à 767 : mêmes requêtes avec un sémaphore en argument */
+#define AI_C_eProcSoundSoundSemaphore 763
+#define AI_C_eProcSoundLipsSemaphore 764      /* sans argument de sémaphore */
+#define AI_C_eProcSoundAmbianceSemaphore 765
+#define AI_C_eProcSoundMusicSemaphore 766
+#define AI_C_eProcSoundMenuSemaphore 767
+#define AI_C_eProcSoundJingle 815             /* musique jouée comme jingle sur la ligne de la musique */
+
+#define AI_C_eProcVolumeMusic 768
+#define AI_C_eProcVolumeSound 769
+#define AI_C_eProcVolumeAmbiance 770
+
+#define AI_C_lNoSemaphore -3
+#define AI_C_lNoSoundObject -1
+
+/* Objet sonore du canal des lèvres uwChannel du perso (premier mot du canal ; -1 s'il est nul ou sans canaux) */
+static ubiS32 AI_fn_lGetLipsSoundObject(HIE_tdstSuperObject *hPerso, ubiU16 uwChannel)
+{
+    tdstAChannel *a_stChannels = M_hEngineObject(hPerso)->h_3dData->hArrayOfChannels;
+    ubiS32 lObject = a_stChannels != NULL ? (ubiS32)a_stChannels[uwChannel].hSuperObject : 0;
+
+    return lObject == 0 ? AI_C_lNoSoundObject : lObject;
+}
+
+/* 0x4d240 — requête sonore : événement (argument 1) joué pour le perso (voix, bruitages, canal des lèvres) ou
+ * sans objet (ambiance, musique, menus) ; 762 à 767 prennent un sémaphore en argument 2, 815 joue un jingle */
+tdstNodeInterpret *fn_p_stSoundProcedureSendRequest(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso) */
+    tdstGetSetParam stArg = {0};          /* voir fn_p_stSetPrevMusicFadeOut */
+    tdstGetSetParam stChannel = {0};
+    void *uRefEvt;
+    ubiS32 lSemaphore = AI_C_lNoSemaphore;
+    ubiS32 lObject = AI_C_lNoSoundObject;
+    ubiS32 lChannelObject = AI_C_lNoSoundObject;
+    ubiS32 lType;
+    tdstFamilyList *p_stFamily;
+
+    fn_vGetUltraOperatorPerso(fn_ucGetProcedureUltraOperator(eProcId), hSO, &hPerso);
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+    AI_g_ucSoundRequestKind = 0;
+    uRefEvt = stArg.uParam.pValue;
+    switch (eProcId) {
+    case AI_C_eProcSoundVoiceSemaphore:
+    case AI_C_eProcSoundSoundSemaphore:
+    case AI_C_eProcSoundAmbianceSemaphore:
+    case AI_C_eProcSoundMusicSemaphore:
+    case AI_C_eProcSoundMenuSemaphore:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+        lSemaphore = stArg.uParam.lValue;
+        break;
+    }
+    switch (eProcId) {
+    case AI_C_eProcSoundVoice:
+    case AI_C_eProcSoundVoiceSemaphore:
+        lObject = (ubiS32)hPerso;
+        lType = SND_g_lObjectTypeVoice;
+        break;
+    case AI_C_eProcSoundSound:
+    case AI_C_eProcSoundSoundSemaphore:
+        lObject = (ubiS32)hPerso;
+        lType = SND_g_lObjectTypeSound;
+        break;
+    case AI_C_eProcSoundAmbianceKind2:
+        AI_g_ucSoundRequestKind = 2;
+        lType = SND_g_lObjectTypeAmbiance;
+        break;
+    case AI_C_eProcSoundAmbiance:
+    case AI_C_eProcSoundAmbianceSemaphore:
+        lType = SND_g_lObjectTypeAmbiance;
+        break;
+    case AI_C_eProcSoundMusic:
+    case AI_C_eProcSoundMusicSemaphore:
+    case AI_C_eProcSoundJingle:
+        lType = SND_g_lObjectTypeMusic;
+        break;
+    case AI_C_eProcSoundMenu:
+    case AI_C_eProcSoundMenuSemaphore:
+        lType = SND_g_lObjectTypeMenu;
+        break;
+    case AI_C_eProcSoundLipsChannel:
+    case AI_C_eProcSoundLipsSemaphore:
+        lObject = (ubiS32)hPerso;
+        AI_g_ucSoundRequestKind = 1;
+        lType = SND_g_lObjectTypeSound;
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stChannel);
+        fn_vTakeControlOfLipChannel(M_hEngineObject(hPerso), (ubiU16)stChannel.uParam.lValue);
+        lChannelObject = AI_fn_lGetLipsSoundObject(hPerso, (ubiU16)stChannel.uParam.lValue);
+        SND_fn_vResetLastMarker();
+        break;
+    case AI_C_eProcSoundLipsFamily:
+        lType = SND_g_lObjectTypeSound;
+        lObject = (ubiS32)hPerso;
+        p_stFamily = M_hEngineObject(hPerso)->h_3dData->h_Family;
+        AI_g_ucSoundRequestKind = 1;
+        if (p_stFamily->lLipsChannel != -1) {
+            fn_vTakeControlOfLipChannel(M_hEngineObject(hPerso), (ubiU16)p_stFamily->lLipsChannel);
+            lChannelObject = AI_fn_lGetLipsSoundObject(hPerso, (ubiU16)p_stFamily->lLipsChannel);
+        }
+        SND_fn_vResetLastMarker();
+        break;
+    default:
+        lType = AI_C_lNoSoundObject;
+        break;
+    }
+    if (eProcId == AI_C_eProcSoundJingle)
+        SND_fn_s32SendRequestJingle(lObject, lChannelObject, lType, uRefEvt, 0, NULL, GAM_g_lSoundLineMusic);
+    else
+        SND_fn_s32SendRequestSemaphoreSound(lSemaphore, lObject, lChannelObject, lType, uRefEvt, 0, NULL);
+    AI_g_ucSoundRequestKind = 0;
+    return p_stNode;
+}
+
+/* 0x4d0f0 — change le volume d'un événement sonore (argument 1, volume en argument 2) : bruitage du perso (769),
+ * musique (768) ou ambiance (770) */
+tdstNodeInterpret *fn_p_stSoundProcedureChangeVolumeId(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    ubiS32 eProcId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso) */
+    tdstGetSetParam stArg = {0};          /* voir fn_p_stSetPrevMusicFadeOut */
+    ubiS32 lObject, lEvent, lVolume, lType;
+
+    fn_vGetUltraOperatorPerso(fn_ucGetProcedureUltraOperator(eProcId), hSO, &hPerso);
+    lObject = (ubiS32)hPerso;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+    lEvent = stArg.uParam.lValue;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+    lVolume = stArg.uParam.lValue;
+    switch (eProcId) {
+    case AI_C_eProcVolumeMusic:
+        lObject = AI_C_lNoSoundObject;
+        lType = SND_g_lObjectTypeMusic;
+        break;
+    case AI_C_eProcVolumeSound:
+        lType = SND_g_lObjectTypeSound;
+        break;
+    case AI_C_eProcVolumeAmbiance:
+        lObject = AI_C_lNoSoundObject;
+        lType = SND_g_lObjectTypeAmbiance;
+        break;
+    default:
+        lType = AI_C_lNoSoundObject;
+        lObject = AI_C_lNoSoundObject;
+        break;
+    }
+    SND_fn_vChangeVolumeSound(lObject, lEvent, lType, lVolume);
+    return p_stNode;
+}

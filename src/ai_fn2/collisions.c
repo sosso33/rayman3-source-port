@@ -385,3 +385,226 @@ tdstNodeInterpret *fn_p_stCode4LitCentreZDx(HIE_tdstSuperObject *hSO, tdstNodeIn
     p_stParam->eType = AI_C_eGetSetTypeVector;
     return p_stNode;
 }
+
+/* ---- Premier point de collision d'un rayon, rangé dans des variables de conception ---- */
+
+#define AI_C_ulInvalidCollideMaterial 0xFFFFFFFFu
+#define AI_M_p_stPersoMind(hSO) (M_hEngineObject(hSO)->h_Brain->p_stMind)
+
+extern ubiU32 AI_g_ulCollideRayResultA;          /* matériau de collision touché par le rayon (supposé) */
+ubiU32 GMT_fn_hGetCollideMaterialIdentifier(void *hCollideMaterial);
+
+/* Range la valeur dans la variable de conception désignée par le nœud (précédé ou non de « perso. ») ; rend le nœud
+ * qui suit la variable */
+static tdstNodeInterpret *AI_fn_p_stSetDsgVarArg(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                                 HIE_tdstSuperObject **p_hPerso, tdstGetSetParam *p_stValue)
+{
+    p_stNode = AI_fn_p_stGetDsgVarRefPerso(hSO, p_stNode, p_hPerso);
+    fn_ucSetDsgVar((ubiU8)p_stNode->lParam, 0, AI_M_p_stPersoMind(*p_hPerso), p_stValue);
+    return p_stNode + 1;
+}
+
+/* 0x42310 — lance un rayon (origine, direction, drapeaux) et range dans quatre variables de conception :
+ * l'identifiant du matériau touché, la normale du point touché, la normale de l'obstacle de la caméra, le perso
+ * touché ; rend vrai si un objet a été touché */
+tdstNodeInterpret *fn_p_stGetFirstCollisionInfo(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                                tdstGetSetParam *p_stParam)
+{
+    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    HIE_tdstSuperObject *a_hPerso[4] = {NULL, NULL, NULL, NULL};
+    HIE_tdstSuperObject *hTouched;
+    MTH3D_tdstVector stDirection;
+    ubiU32 ulMaterial, ulMaterialId;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+    AI_fn_vCopyVectorNow(&AI_g_stCollideRayOrigin, &stArg.uParam.stVector);
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+    AI_fn_vCopyVectorNow(&AI_g_stCollideRayDirection, &stArg.uParam.stVector);
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
+    stDirection = AI_g_stCollideRayDirection;
+    INT_g_ulFaceIdentifierMask = 0;
+    AI_g_ulCollideRayTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
+    AI_g_ulCollideRayFlags = (ubiU32)stArg.uParam.lValue;
+    AI_g_ulCollideRayDone = 1;
+    fn_vComputeCollideResult(hSO);
+    ulMaterial = AI_g_ulCollideRayResultA;
+    AI_g_stCollideRayDirection = stDirection;
+    INT_g_ulFaceIdentifierMask = 0;
+    if (ulMaterial != 0 && ulMaterial != AI_C_ulInvalidCollideMaterial)
+        ulMaterialId = (ubiU16)GMT_fn_hGetCollideMaterialIdentifier((void *)ulMaterial);
+    else
+        ulMaterialId = 0;
+    AI_g_lMiscNo95 = AI_C_lCollideRayDoneFlags;
+    stArg.uParam.lValue = (ubiS32)ulMaterialId;
+    stArg.eType = AI_C_eGetSetTypeCollideMask;
+    p_stNode = AI_fn_p_stSetDsgVarArg(hSO, p_stNode, &a_hPerso[0], &stArg);
+    p_stNode = AI_fn_p_stGetDsgVarRefPerso(hSO, p_stNode, &a_hPerso[1]);
+    AI_fn_vCopyVectorNow(&stArg.uParam.stVector, &AI_g_stCollideRayNormal);
+    stArg.eType = AI_C_eGetSetTypeVector;
+    fn_ucSetDsgVar((ubiU8)p_stNode->lParam, 0, AI_M_p_stPersoMind(a_hPerso[1]), &stArg);
+    p_stNode++;
+    p_stNode = AI_fn_p_stGetDsgVarRefPerso(hSO, p_stNode, &a_hPerso[2]);
+    AI_fn_vCopyVectorNow(&stArg.uParam.stVector, &CSH_g_stObstacleNormal);
+    stArg.eType = AI_C_eGetSetTypeVector;
+    fn_ucSetDsgVar((ubiU8)p_stNode->lParam, 0, AI_M_p_stPersoMind(a_hPerso[2]), &stArg);
+    p_stNode++;
+    p_stNode = AI_fn_p_stGetDsgVarRefPerso(hSO, p_stNode, &a_hPerso[3]);
+    hTouched = (HIE_tdstSuperObject *)AI_g_ulCollideRayResultB;
+    if (hTouched == NULL || hTouched->ulTypeOfLinkedObject != AI_C_ulSOTypeActor)
+        stArg.uParam.pValue = NULL;
+    else
+        stArg.uParam.pValue = hTouched->hLinkedObject;
+    stArg.eType = AI_C_eGetSetTypePerso;
+    fn_ucSetDsgVar((ubiU8)p_stNode->lParam, 0, AI_M_p_stPersoMind(a_hPerso[3]), &stArg);
+    p_stParam->uParam.lValue = AI_g_ulCollideRayResultB != 0;
+    p_stParam->eType = AI_C_eGetSetTypeInteger;
+    return p_stNode + 1;
+}
+
+/* ---- Normale de collision du compte rendu de la mécanique ---- */
+
+#define AI_C_eFuncNormalSum 271               /* somme normée des normales des surfaces touchées */
+#define AI_C_eFuncNormalSumSlopeArg 272       /* … et pente (variable de conception) ; un argument de plus */
+#define AI_C_eFuncNormalSumSlope 273
+#define AI_C_eFuncNormalOfType 274            /* normale d'un type d'obstacle (argument 1) */
+#define AI_C_lNoObstacleType 0xFFFF           /* type pendant une transition : aucun */
+#define AI_C_ulSurfaceGround 0x00000001u      /* bits de m_ulCurrSurfaceState (noms supposés) */
+#define AI_C_ulSurfaceWall 0x00000004u
+#define AI_C_ulSurfaceCeiling 0x00000010u
+#define AI_C_ulSurfaceWater 0x00000040u
+#define AI_C_ulSurfaceCharacter 0x00010000u
+#define AI_C_xRadToDeg 57.295780181884766f
+
+void fn_vOnAIErm_M_UpdateLastError(ubiU16 uwError, char *szMessage);
+
+static inline ubiS32 AI_fn_bIsZeroVectorBits(const MTH3D_tdstVector *p_stV)
+{
+    return (R3_FloatBits(p_stV->xX) & 0x7FFFFFFFu) == 0 && (R3_FloatBits(p_stV->xY) & 0x7FFFFFFFu) == 0 &&
+           (R3_FloatBits(p_stV->xZ) & 0x7FFFFFFFu) == 0;
+}
+
+static inline void AI_fn_vAddNormal(MTH3D_tdstVector *p_stSum, const DNM_tdstObstacle *p_stObstacle)
+{
+    p_stSum->xY = p_stSum->xY + p_stObstacle->m_stNorm.xY;
+    p_stSum->xZ = p_stSum->xZ + p_stObstacle->m_stNorm.xZ;
+    p_stSum->xX = p_stSum->xX + p_stObstacle->m_stNorm.xX;
+}
+
+/* Norme le vecteur s'il n'est pas nul */
+static inline void AI_fn_vNormalizeIfNotNull(MTH3D_tdstVector *p_stV)
+{
+    MTH_tdxReal xInv;
+
+    if (AI_fn_bIsZeroVectorBits(p_stV))
+        return;
+    xInv = 1.0f / (MTH_tdxReal)sqrt(p_stV->xZ * p_stV->xZ + (p_stV->xX * p_stV->xX + p_stV->xY * p_stV->xY));
+    p_stV->xX = p_stV->xX * xInv;
+    p_stV->xY = xInv * p_stV->xY;
+    p_stV->xZ = xInv * p_stV->xZ;
+}
+
+/* 0x43fe0 — normale de collision du perso de l'ultra-opérateur, d'après le compte rendu de sa mécanique : normale
+ * d'un type d'obstacle (274 : 0 obstacle, 1 sol, 2 mur, 3 perso, 4 eau, 5 plafond), ou somme normée des normales
+ * des surfaces touchées (271) ; 272 et 273 rangent en plus la pente (angle avec Z, en degrés) dans une variable
+ * de conception et rendent la direction de la ligne de plus grande pente */
+tdstNodeInterpret *fn_p_stGetNormalCollideVector(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                                 tdstGetSetParam *p_stParam)
+{
+    static const MTH3D_tdstVector c_stUp = {0.0f, 0.0f, 1.0f};
+    ubiS32 eFuncId = p_stNode[-1].lParam;
+    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso) */
+    HIE_tdstSuperObject *hVarPerso = NULL;
+    tdstGetSetParam stSlope = {0};        /* seuls la valeur et le type sont écrits dans l'original */
+    MTH3D_tdstVector stNormal, stUp, stCross;
+    DNM_tdstReport *p_stReport;
+    DNM_tdstObstacle *p_stObstacle;
+    AI_tdstMind *p_stMind;
+    MTH_tdxReal xSlope;
+    ubiU32 ulState;
+    ubiS32 lType;
+    ubiU8 ucDsgVar;
+
+    fn_vGetUltraOperatorPerso((ubiU8)fn_ucGetFunctionUltraOperator(eFuncId), hSO, &hPerso);
+    stNormal.xX = 0.0f;
+    stNormal.xY = 0.0f;
+    stNormal.xZ = 0.0f;
+    p_stReport = fn_pstGetDNMReport(hPerso);
+    if (eFuncId == AI_C_eFuncNormalOfType) {
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+        lType = p_stParam->uParam.lValue;
+        if (fn_bIsTransitionInProgress())
+            lType = AI_C_lNoObstacleType;
+        switch (lType) {
+        case 0:
+            p_stObstacle = &p_stReport->m_stObstacle;
+            break;
+        case 1:
+            p_stObstacle = &p_stReport->m_stGround;
+            break;
+        case 2:
+            p_stObstacle = &p_stReport->m_stWall;
+            break;
+        case 3:
+            p_stObstacle = &p_stReport->m_stCharacter;
+            break;
+        case 4:
+            p_stObstacle = &p_stReport->m_stWater;
+            break;
+        case 5:
+            p_stObstacle = &p_stReport->m_stCeil;
+            break;
+        default:
+            AI_fn_vCopyVectorNow(&p_stParam->uParam.stVector, &stNormal);
+            p_stParam->eType = AI_C_eGetSetTypeVector;
+            return p_stNode;
+        }
+        AI_fn_vCopyVectorNow(&p_stParam->uParam.stVector, &p_stObstacle->m_stNorm);
+        p_stParam->eType = AI_C_eGetSetTypeVector;
+        return p_stNode;
+    }
+    if (eFuncId < AI_C_eFuncNormalSum || eFuncId > AI_C_eFuncNormalOfType) {
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmBadFunctionId, NULL);
+        return p_stNode;
+    }
+    ulState = p_stReport->m_ulCurrSurfaceState;
+    if ((ulState & AI_C_ulSurfaceCharacter) == AI_C_ulSurfaceCharacter)
+        AI_fn_vAddNormal(&stNormal, &p_stReport->m_stCharacter);
+    if ((ulState & AI_C_ulSurfaceGround) == AI_C_ulSurfaceGround)
+        AI_fn_vAddNormal(&stNormal, &p_stReport->m_stGround);
+    if ((ulState & AI_C_ulSurfaceWall) == AI_C_ulSurfaceWall)
+        AI_fn_vAddNormal(&stNormal, &p_stReport->m_stWall);
+    if ((ulState & AI_C_ulSurfaceWater) == AI_C_ulSurfaceWater)
+        AI_fn_vAddNormal(&stNormal, &p_stReport->m_stWater);
+    if ((ulState & AI_C_ulSurfaceCeiling) == AI_C_ulSurfaceCeiling)
+        AI_fn_vAddNormal(&stNormal, &p_stReport->m_stCeil);
+    if (ulState != 0)
+        AI_fn_vAddNormal(&stNormal, &p_stReport->m_stObstacle);
+    AI_fn_vNormalizeIfNotNull(&stNormal);
+    if (eFuncId == AI_C_eFuncNormalSumSlopeArg || eFuncId == AI_C_eFuncNormalSumSlope) {
+        AI_fn_vCopyVectorNow(&stUp, &c_stUp);
+        if (eFuncId == AI_C_eFuncNormalSumSlopeArg)
+            p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+        p_stNode = AI_fn_p_stGetDsgVarRefPerso(hSO, p_stNode, &hVarPerso);
+        ucDsgVar = (ubiU8)p_stNode->lParam;
+        p_stNode++;
+        p_stMind = AI_M_p_stPersoMind(hVarPerso);
+        xSlope = AI_C_xRadToDeg *
+                 (MTH_tdxReal)acos(R3_FMA(stUp.xZ, stNormal.xZ, R3_FMA(stUp.xX, stNormal.xX, stUp.xY * stNormal.xY)));
+        /* ligne de plus grande pente : (N × Z) × N */
+        stCross.xZ = R3_FMS(stNormal.xX, stUp.xY, stNormal.xY * stUp.xX);
+        stCross.xY = R3_FMS(stNormal.xZ, stUp.xX, stNormal.xX * stUp.xZ);
+        stCross.xX = R3_FMS(stNormal.xY, stUp.xZ, stNormal.xZ * stUp.xY);
+        stUp = stCross;
+        stCross.xX = R3_FMS(stUp.xY, stNormal.xZ, stUp.xZ * stNormal.xY);
+        stCross.xZ = R3_FMS(stUp.xX, stNormal.xY, stUp.xY * stNormal.xX);
+        stCross.xY = R3_FMS(stUp.xZ, stNormal.xX, stUp.xX * stNormal.xZ);
+        stNormal = stCross;
+        AI_fn_vNormalizeIfNotNull(&stNormal);
+        stSlope.uParam.xValue = xSlope;
+        stSlope.eType = AI_C_eGetSetTypeReal;
+        fn_ucSetDsgVar(ucDsgVar, 0, p_stMind, &stSlope);
+    }
+    AI_fn_vCopyVectorNow(&p_stParam->uParam.stVector, &stNormal);
+    p_stParam->eType = AI_C_eGetSetTypeVector;
+    return p_stNode;
+}

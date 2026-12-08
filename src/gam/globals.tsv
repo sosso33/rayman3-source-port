@@ -44,3 +44,4 @@ GAM_g_stTransitionCriticalSection	0x2558a8	24	R3_CRITICAL_SECTION : section crit
 GAM_g_szCDLabel	0x24bab8	128	char[128] : nom du volume du CD (GAM_GetCDLabel)
 GAM_g_szCDRootPath	0x24bab0	8	char[] : racine du CD passée à GetVolumeInformationA (taille supposée)
 GAM_g_bFirstLevelFromCommandLine	0x275555	1	ubiU8 : premier niveau imposé par « -level: »
+GAM_g_szRootDirectory	0x24beb8	1	char[] : répertoire racine du jeu ou du CD, préfixe des chemins « %s\\%s » (taille inconnue ; nommée AI_g_ucExecuteVariableFlag jusqu'à la vague 5)

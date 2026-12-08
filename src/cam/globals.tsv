@@ -8,3 +8,6 @@ CAM_g_uwEngineMode	0x24c388	2	ubiU16 : mode du moteur (2 : caméras non traitée
 CAM_g_bVisFailureBeforeBetterPos	0x170150	1	ubiU8 : la caméra était en contrainte d'échec de visibilité avant la meilleure position trouvée (supposé)
 CAM_g_stWantedInternal	0x170d30	124	tdstInternalStructurCineinfo : paramètres de caméra voulus, référence de la pondération des positions (supposé)
 CAM_g_d_stCollisionObstacles	0x10e98	4	DNM_stMecObstacle* : table des obstacles remplie par COL_lHaveITakeSThgIntoTheMug (supposé)
+CAM_g_a_stPositionCandidates	0x170db0	4096	CAM_tdstPositionCandidate[256] : directions candidates d'une nouvelle position idéale, triées par poids (supposé)
+CAM_g_uwNbPositionCandidates	0x171db0	2	ubiU16 : nombre de directions candidates dans CAM_g_a_stPositionCandidates (supposé)
+CAM_g_lRailDirection	0x4458	4	ubiS32 : sens de parcours du rail de la caméra (1 ou -1 ; zone du TOC, supposé)

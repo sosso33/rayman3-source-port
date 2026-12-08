@@ -183,4 +183,36 @@ void MEC_fn_vDynamicComputeAbsoluteMatrix(DNM_stDynamics *p_stDyn, HIE_tdstSuper
                                           MAT_tdstTransformation *p_stA, MAT_tdstTransformation *p_stB,
                                           MAT_tdstTransformation *p_stPlatformMatrix);
 
+/* Vague 5 */
+void MEC_vImposeRelativeRotation(DNM_stDynamics *p_stDyn, MTH3D_tdstMatrix *p_stRotation);
+void MEC_fn_vComputeCollisionTranslation(ubiS32 lNbObs, DNM_stMecObstacle *a_stObs, MTH3D_tdstVector *p_stMove);
+void MEC_fn_vGroundGuess(DNM_stDynamics *p_stDyn, MTH_tdxReal xDT);
+void MEC_fn_vOrient(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stDirection);
+void MEC_fn_vBaseObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT);
+ACP_tdxBool MEC_fn_bCollision(ubiS32 *p_lNbObs, DNM_stMecObstacle *a_stObs, DNM_stDynamics *p_stDyn,
+                              HIE_tdstSuperObject *hSO, MAT_tdstTransformation *p_stPrevious,
+                              MAT_tdstTransformation *p_stCurrent, ubiU8 bFlag);
+void MEC_fn_vEdgeAnalysis(DNM_stDynamics *p_stDyn, ubiS32 lNbObs, DNM_stMecObstacle *a_stObs,
+                          DNM_stMecObstacle *p_stRefObs);
+void MEC_vTurnAbsolute(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stDirection);
+DNM_stMecObstacle *MEC_fn_pSelectGround(DNM_stDynamics *p_stDyn, ubiS32 lNbObs, DNM_stMecObstacle *a_stObs,
+                                        MTH3D_tdstVector *p_stDirection, ubiU8 *p_bFirst);
+void MEC_fn_vAddTiltSpeed(DNM_stDynamics *p_stDyn, MTH_tdxReal xDT);
+void MEC_fn_vDeleteBaseBackFace(ubiS32 lNbObs, DNM_stMecObstacle *a_stObs, DNM_stDynamics *p_stDyn);
+extern MTH3D_tdstVector MEC_g_stFrameMove;
+extern ubiS32 MEC_g_lBackFaceCounter;
+extern MTH_tdxReal MEC_g_xBackFaceHeight;
+void MEC_fn_vReportCollision(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, ubiS32 lFlag, DNM_stMecObstacle *p_stObs,
+                             ubiS32 lUnused);
+ubiS32 MEC_fn_EdgeAnalysisForCliff(DNM_stDynamics *p_stDyn, ubiS32 lNbObs, DNM_stMecObstacle *a_stObs);
+extern ubiS32 MEC_g_lCliffAnalysisCounter;
+extern ubiS32 MEC_g_lMaxNbObstacles;
+extern ubiS32 MEC_g_lWallSlideMode;
+void MEC_fn_vWallObstacleManagement(MTH3D_tdstVector *p_stOut, DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stMove,
+                                    MTH3D_tdstVector *p_stNormal, MTH3D_tdstVector *p_stUp, MTH_tdxReal xDT,
+                                    ubiU8 bSlide);
+extern ubiU8 MEC_g_bStopAtMainActor;
+ACP_tdxBool MEC_fn_vComputeAdjustVector(MTH3D_tdstVector *p_stOut, DNM_stDynamics *p_stDyn, ubiS32 lNbObs,
+                                        DNM_stMecObstacle *a_stObs, ubiS32 lFirst);
+
 #endif

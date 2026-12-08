@@ -441,3 +441,37 @@ tdstNodeInterpret *fn_p_LinkControl(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
         p_ulDynamics[2] &= ~AI_C_ulDynamicsFlagLinkControl;
     return p_stNode;
 }
+
+/* ---- Vitesse d'après la manette analogique ---- */
+
+#define AI_C_eFuncAnalogPadSpeed 77
+#define AI_C_xAnalogPadRange 100.0f           /* amplitude des axes de la manette (supposé) */
+
+/* 0x4b220 — fonction 77 : vecteur horizontal (X, 0, Z) de norme n (argument 3) dans la direction des axes
+ * (arguments 1 et 2, rapportés à 100 et changés de signe) ; un autre identifiant ne rend rien */
+tdstNodeInterpret *fn_p_stCode4VitessePadAnalogique(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                                    tdstGetSetParam *p_stParam)
+{
+    MTH_tdxReal xAxisA, xAxisB, xNorm, xInv;
+    MTH3D_tdstVector stDir;
+    ubiS32 lNorm;
+
+    if (p_stNode[-1].lParam != AI_C_eFuncAnalogPadSpeed)
+        return p_stNode;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    xAxisA = R3_BitsFloat(R3_FloatBits(AI_fn_xGetRealParam(p_stParam)) ^ 0x80000000u);
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    xAxisB = R3_BitsFloat(R3_FloatBits(AI_fn_xGetRealParam(p_stParam)) ^ 0x80000000u);
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    lNorm = AI_fn_lGetIntegerParam(p_stParam);
+    stDir.xX = (MTH_tdxReal)lNorm * (xAxisB / AI_C_xAnalogPadRange);
+    stDir.xY = 0.0f;
+    stDir.xZ = (MTH_tdxReal)lNorm * (xAxisA / AI_C_xAnalogPadRange);
+    xNorm = (MTH_tdxReal)sqrt(stDir.xZ * stDir.xZ + (stDir.xX * stDir.xX + stDir.xY * stDir.xY));
+    xInv = 1.0f / xNorm;
+    p_stParam->uParam.stVector.xX = stDir.xX * xInv * (MTH_tdxReal)lNorm;
+    p_stParam->uParam.stVector.xY = (MTH_tdxReal)lNorm * (xInv * stDir.xY);
+    p_stParam->uParam.stVector.xZ = (MTH_tdxReal)lNorm * (xInv * stDir.xZ);
+    p_stParam->eType = AI_C_eGetSetTypeVector;
+    return p_stNode;
+}

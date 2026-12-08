@@ -399,16 +399,18 @@ void AGO3_ReInit(ubiU32 ulId, ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_t
 
 typedef void (*AGO2_tdfnPartCallback)(AGO2_Part_ *p_stPart);
 
-/* Ballon d'un groupe (116 octets, vue d'après AGO2_DisplayBalloon) */
+/* Ballon d'un groupe (116 octets) ; même disposition pour les éclats du champ de force */
 typedef struct AGO2_tdstBalloon {
-    ubiU8 aUnknown00[12];
+    MTH3D_tdstVector stCenter;                /* +0x00 */
     MTH3D_tdstVector a4_stCorner[4];          /* +0x0c coins du quadrilatère */
-    ubiU8 aUnknown3c[0x54 - 0x3c];
+    MTH3D_tdstVector stAngularSpeed;          /* +0x3c vitesses de rotation autour de X, Y, Z (ballon) */
+    MTH3D_tdstVector stSpeed;                 /* +0x48 */
     MTH_tdxReal a4_xUV[4];                    /* +0x54 coordonnées de texture */
     MTH_tdxReal xAlpha;                       /* +0x64 */
-    ubiU32 ulUnknown68;
+    MTH_tdxReal xFadeSpeed;                   /* +0x68 */
     ubiU32 bDisplayed;                        /* +0x6c */
-    ubiU32 ulUnknown70;
+    MTH_tdxReal xGravityOrSpin;               /* +0x70 facteur de gravité (ballon), vitesse de rotation autour
+                                               * de Z (champ de force) */
 } AGO2_tdstBalloon;
 _Static_assert(sizeof(AGO2_tdstBalloon) == 116, "AGO2_tdstBalloon");
 
@@ -594,8 +596,8 @@ typedef struct AGO2_tdstMovingParticle {
     MTH3D_tdstVector stPosition;              /* +0x00 */
     ubiU32 ulUnknown0c;
     MTH3D_tdstVector stSpeed;                 /* +0x10 */
-    MTH_tdxReal xLife;                        /* +0x1c */
-    ubiU32 ulUnknown20;
+    ubiU32 ulUnknown1c;
+    MTH_tdxReal xLife;                        /* +0x20 (= AGO2_tdstFadingParticle.xLife) */
     ubiU32 ulFlags;                           /* +0x24 AGO2_C_ulFlagDead */
     ubiU8 aUnknown28[8];
     MTH3D_tdstVector stPreviousPosition;      /* +0x30 position de la trame précédente (flot) */
@@ -681,4 +683,1153 @@ void AGO2_ProcessFlow(AGO2_Part_ *p_stPart)
         p_stParticle->stPosition.xY = R3_FMA(p_stParticle->stSpeed.xY, xFrame, p_stParticle->stPosition.xY);
         p_stParticle->stPosition.xZ = R3_FMA(xSpeedZ, xFrame, p_stParticle->stPosition.xZ);
     }
+}
+
+/* ===================================================================================================== *
+ * Vague 5 : créateurs et traitements simples, allocation et libération AGO2_MEM, boucles AGO3
+ * ===================================================================================================== */
+
+#define AGO2_C_xAlphaMax 255.0f
+#define AGO2_C_xMinShrinkSize 0.01f           /* taille sous laquelle une flamme rétrécie meurt */
+#define AGO2_C_xLightningWidth 2.5f           /* largeur d'un éclair (supposé) */
+#define AGO2_C_xLightningHeight 2.0f
+#define AGO2_C_ulNoZone 1000                  /* indice « aucune zone libre » (= nombre maximal de zones) */
+
+/* 0x20870 : particule ordinaire, rien à préparer */
+ubiU32 AGO2_CreateOrdinaryParticle(AGO2_M_CREATE_PARAMS)
+{
+    return 1;
+}
+
+/* 0x195f0 : cylindre (deux dimensions) */
+ubiU32 AGO2_CreateCylinder(AGO2_M_CREATE_PARAMS)
+{
+    p_stPart->xScale = xParam1;
+    p_stPart->xScale2 = xParam2;
+    return 1;
+}
+
+/* 0x1a3a0 : bloc de glace (taille des éclats) */
+ubiU32 AGO2_CreateIce(AGO2_M_CREATE_PARAMS)
+{
+    p_stPart->xScale = xParam1;
+    return 1;
+}
+
+/* 0x1bd90 : anneau de champ de force, opaque */
+ubiU32 AGO2_CreateFFRing(AGO2_M_CREATE_PARAMS)
+{
+    p_stPart->xSizeX = xParam1;
+    p_stPart->xSizeY = 1.0f;
+    p_stPart->xAlpha = AGO2_C_xAlphaMax;
+    return 1;
+}
+
+/* 0x20050 : éclair, taille fixe, opaque */
+ubiU32 AGO2_CreateLightning(AGO2_M_CREATE_PARAMS)
+{
+    p_stPart->xFadeSpeed = 0.0f;
+    p_stPart->xSizeX = AGO2_C_xLightningWidth;
+    p_stPart->xSizeY = AGO2_C_xLightningHeight;
+    p_stPart->xShrinkSpeed = 0.0f;
+    p_stPart->xAlpha = AGO2_C_xAlphaMax;
+    return 1;
+}
+
+/* 0x195a0 0x1a350 : la particule meurt tout de suite */
+void AGO2_ProcessDieAtOnce(AGO2_Part_ *p_stPart)
+{
+    p_stPart->ulFlags |= AGO2_C_ulFlagDead;
+}
+
+/* 0x1c670 : la flamme rétrécit proportionnellement (facteur 1 - vitesse × durée) ; trop petite, elle meurt */
+void AGO2_ShrinkFire(AGO2_Part_ *p_stPart)
+{
+    MTH_tdxReal xFactor = -R3_FMS(AGO_g_xFrameParam, p_stPart->xShrinkSpeed, 1.0f);
+    MTH_tdxReal xSizeX = p_stPart->xSizeX * xFactor;
+
+    p_stPart->xSizeX = xSizeX;
+    p_stPart->xSizeY = p_stPart->xSizeY * xFactor;
+    if (xSizeX < AGO2_C_xMinShrinkSize)
+        p_stPart->ulFlags |= AGO2_C_ulFlagDead;
+}
+
+/* 0x207e0 : extinction linéaire ; à 0 la particule meurt ; bornée à 255 */
+void AGO2_FadeNormal(AGO2_Part_ *p_stPart)
+{
+    MTH_tdxReal xAlpha = -R3_FMS(AGO_g_xFrameParam, p_stPart->xFadeSpeed, p_stPart->xAlpha);
+
+    p_stPart->xAlpha = xAlpha;
+    if (xAlpha < 0.0f) {
+        p_stPart->xAlpha = 0.0f;
+        p_stPart->ulFlags |= AGO2_C_ulFlagDead;
+    } else if (!(xAlpha < AGO2_C_xAlphaMax)) {
+        p_stPart->xAlpha = AGO2_C_xAlphaMax;
+    }
+}
+
+/* 0x20750 : rétrécissement linéaire des deux dimensions ; la particule meurt quand l'une n'est plus positive */
+void AGO2_ShrinkNormal(AGO2_Part_ *p_stPart)
+{
+    MTH_tdxReal xSizeX = -R3_FMS(AGO_g_xFrameParam, p_stPart->xShrinkSpeed, p_stPart->xSizeX);
+
+    p_stPart->xSizeX = xSizeX;
+    p_stPart->xSizeY = -R3_FMS(AGO_g_xFrameParam, p_stPart->xShrinkSpeed, p_stPart->xSizeY);
+    if (!(xSizeX > 0.0f) || !(p_stPart->xSizeY > 0.0f))
+        p_stPart->ulFlags |= AGO2_C_ulFlagDead;
+}
+
+/* 0x20920 : chute libre ; stEnd sert ici de vitesse */
+void AGO2_ProcessSimpleParticleWithSpeedAndGravity(AGO2_Part_ *p_stPart)
+{
+    MTH_tdxReal xSpeedZ = -R3_FMS(AGO2_C_xGravity, AGO_g_xFrameParam, p_stPart->stEnd.xZ);
+
+    p_stPart->stEnd.xZ = xSpeedZ;
+    p_stPart->stPosition.xX = R3_FMA(p_stPart->stEnd.xX, AGO_g_xFrameParam, p_stPart->stPosition.xX);
+    p_stPart->stPosition.xY = R3_FMA(p_stPart->stEnd.xY, AGO_g_xFrameParam, p_stPart->stPosition.xY);
+    p_stPart->stPosition.xZ = R3_FMA(xSpeedZ, AGO_g_xFrameParam, p_stPart->stPosition.xZ);
+}
+
+/* 0x22080 : bloc de ulSize octets (mis à zéro) dans la première zone libre assez grande (voir la recherche du
+ * « meilleur » reste ci-dessous, faussée dans l'original) ; rend sa poignée
+ * (0 : plus de descripteur, ou pas de place même après compactage) */
+ubiU32 AGO2_MEM_Alloc(ubiU32 ulSize)
+{
+    ubiU32 ulNbZones, ulBlockSize, ulBest, ulRest, i;
+    ubiU32 ulHandle, ulNbBlocks;
+    ubiU32 *p_ulHeader;
+
+    if (AGO2_g_ulNbMemBlocks >= AGO2_C_ulMaxMemBlocks) {
+        printf("AGO2 : Too many allocations done !!\n");
+        return 0;
+    }
+    ulNbZones = AGO2_g_ulNbFreeZones;
+    ulBlockSize = (ulSize + AGO2_C_ulMemBlockHeaderSize + 15) & ~15u;
+    for (i = 0; i < ulNbZones && AGO2_g_a_stFreeZones[i].ulSize < ulBlockSize; i++)
+        ;
+    if (i == ulNbZones) {
+        if (ulNbZones <= 1)
+            return 0;
+        AGO2_MEM_Shrink();
+        return AGO2_MEM_Alloc(ulSize);
+    }
+    ulBest = i;
+    ulRest = AGO2_g_a_stFreeZones[i].ulSize - ulBlockSize;
+    for (i = ulBest + 1; i < ulNbZones; i++) {
+        ubiU32 ulZoneSize = AGO2_g_a_stFreeZones[i].ulSize;
+
+        /* sic : la condition de l'original retient une zone TROP PETITE dont l'écart (négatif, donc énorme en
+         * non signé) est inférieur au reste ; en pratique la première zone assez grande est presque toujours gardée */
+        if (ulZoneSize < ulBlockSize && ulZoneSize - ulBlockSize < ulRest) {
+            ulRest = ulZoneSize - ulBlockSize;
+            ulBest = i;
+        }
+    }
+    AGO2_g_a_stMemBlocks[AGO2_g_ulNbMemBlocks].p_ucBlock = AGO2_g_a_stFreeZones[ulBest].p_ucStart;
+    memset(AGO2_g_a_stFreeZones[ulBest].p_ucStart, 0, ulBlockSize);
+    ulNbBlocks = AGO2_g_ulNbMemBlocks;
+    ulHandle = AGO2_g_ulNextHandle;
+    AGO2_g_a_stMemBlocks[ulNbBlocks].ulHandle = ulHandle;
+    AGO2_g_a_stMemBlocks[ulNbBlocks].ulSize = ulBlockSize;
+    p_ulHeader = (ubiU32 *)AGO2_g_a_stMemBlocks[ulNbBlocks].p_ucBlock;
+    p_ulHeader[0] = ulHandle;
+    p_ulHeader[1] = ulBlockSize;
+    AGO2_g_a_stFreeZones[ulBest].p_ucStart += ulBlockSize;
+    AGO2_g_ulNbMemBlocks = AGO2_g_ulNbMemBlocks + 1;
+    ulHandle = AGO2_g_ulNextHandle;
+    AGO2_g_ulNextHandle = ulHandle + 1;
+    AGO2_g_a_stFreeZones[ulBest].ulSize -= ulBlockSize;
+    return ulHandle;
+}
+
+/* 0x218d0 : libère le bloc d'une poignée ; sa place rejoint la zone libre voisine (avant, après ou les deux), ou
+ * devient une nouvelle zone (compactage si le tableau des zones est plein) */
+void AGO2_MEM_FreeFromHandle(ubiU32 ulHandle)
+{
+    ubiU32 ulNbBlocks = AGO2_g_ulNbMemBlocks;
+    ubiU32 ulNbZones;
+    ubiU32 ulAfter = AGO2_C_ulNoZone;          /* zone qui commence à la fin du bloc */
+    ubiU32 ulBefore = AGO2_C_ulNoZone;         /* zone qui finit au début du bloc */
+    AGO2_tdstMemBlock *p_stBlock;
+    ubiU8 *p_ucStart, *p_ucEnd;
+    ubiU32 i, k;
+
+    for (i = 0; i < ulNbBlocks && ulHandle != AGO2_g_a_stMemBlocks[i].ulHandle; i++)
+        ;
+    if (i == ulNbBlocks) {
+        printf("HEHO !!! CA VA PAS LA TETE !!??\n\n");
+        return;
+    }
+    p_stBlock = &AGO2_g_a_stMemBlocks[i];
+    p_ucStart = p_stBlock->p_ucBlock;
+    p_ucEnd = p_ucStart + p_stBlock->ulSize;
+    ulNbZones = AGO2_g_ulNbFreeZones;
+    for (k = 0; k < ulNbZones; k++) {
+        if (AGO2_g_a_stFreeZones[k].p_ucStart == p_ucEnd)
+            ulAfter = k;
+        else if (AGO2_g_a_stFreeZones[k].p_ucEnd == p_ucStart)
+            ulBefore = k;
+    }
+    if (ulAfter == AGO2_C_ulNoZone && ulBefore == AGO2_C_ulNoZone) {
+        AGO2_tdstFreeZone *p_stZone = &AGO2_g_a_stFreeZones[ulNbZones];
+
+        p_stZone->p_ucStart = p_ucStart;
+        AGO2_g_ulNbFreeZones = AGO2_g_ulNbFreeZones + 1;
+        p_stZone->p_ucEnd = p_ucEnd;
+        p_stZone->ulSize = p_stBlock->ulSize;
+        if (AGO2_g_ulNbFreeZones == AGO2_C_ulNoZone)
+            AGO2_MEM_Shrink();
+    } else if (ulAfter != AGO2_C_ulNoZone && ulBefore != AGO2_C_ulNoZone) {
+        /* les deux zones et le bloc n'en font plus qu'une */
+        AGO2_tdstFreeZone *p_stZone = &AGO2_g_a_stFreeZones[ulBefore];
+        ubiU8 *p_ucNewEnd = AGO2_g_a_stFreeZones[ulAfter].p_ucEnd;
+
+        p_stZone->p_ucEnd = p_ucNewEnd;
+        p_stZone->ulSize = (ubiU32)(p_ucNewEnd - p_stZone->p_ucStart);
+        for (k = ulAfter + 1; k < AGO2_g_ulNbFreeZones; k++) {
+            AGO2_g_a_stFreeZones[k - 1].p_ucStart = AGO2_g_a_stFreeZones[k].p_ucStart;
+            AGO2_g_a_stFreeZones[k - 1].p_ucEnd = AGO2_g_a_stFreeZones[k].p_ucEnd;
+            AGO2_g_a_stFreeZones[k - 1].ulSize = AGO2_g_a_stFreeZones[k].ulSize;
+        }
+        AGO2_g_ulNbFreeZones = AGO2_g_ulNbFreeZones - 1;
+    } else if (ulAfter != AGO2_C_ulNoZone) {
+        AGO2_g_a_stFreeZones[ulAfter].p_ucStart = p_ucStart;
+        AGO2_g_a_stFreeZones[ulAfter].ulSize += p_stBlock->ulSize;
+    } else {
+        AGO2_g_a_stFreeZones[ulBefore].p_ucEnd = p_ucEnd;
+        AGO2_g_a_stFreeZones[ulBefore].ulSize += p_stBlock->ulSize;
+    }
+    /* retrait du descripteur (bPlaced n'est pas recopié) */
+    for (k = i + 1; k < AGO2_g_ulNbMemBlocks; k++) {
+        AGO2_g_a_stMemBlocks[k - 1].ulHandle = AGO2_g_a_stMemBlocks[k].ulHandle;
+        AGO2_g_a_stMemBlocks[k - 1].ulSize = AGO2_g_a_stMemBlocks[k].ulSize;
+        AGO2_g_a_stMemBlocks[k - 1].p_ucBlock = AGO2_g_a_stMemBlocks[k].p_ucBlock;
+    }
+    AGO2_g_ulNbMemBlocks = AGO2_g_ulNbMemBlocks - 1;
+}
+
+/* ---- AGO3 : objets repérés par leur poignée AGO2_MEM ---- */
+
+extern ubiU32 AGO3_g_ulNbParts;
+extern ubiU32 AGO3_g_bFakeInstanceDisplay;
+extern ubiU32 AGO3_g_ulLastProcessedFrame;
+extern ubiU32 HIE_g_ulFakeInstanceCondition;
+float GLI_vGetGlobalAlpha(void);
+ubiU8 EngineIsFrozen(void);
+
+/* Objet d'une poignée */
+static AGO3_tdstObject *AGO3_fn_p_stObject(ubiU32 ulHandle)
+{
+    return (AGO3_tdstObject *)AGO2_MEM_GetPointerFromHandle(ulHandle);
+}
+
+/* Détruit l'objet de l'emplacement i et libère son bloc */
+static void AGO3_fn_vDestroySlot(AGO3_tdstObject *p_stObject, ubiU32 i)
+{
+    p_stObject->p_stVTable->p_fnDestroy(p_stObject);
+    AGO2_MEM_FreeFromHandle(AGO3_g_a_ulPartHandles[i]);
+    AGO3_g_a_ulPartHandles[i] = 0;
+    AGO3_g_ulNbParts = AGO3_g_ulNbParts - 1;
+}
+
+/* 0x22440 : demande à l'objet de poignée ulHandle de mourir ; marqué mort s'il accepte */
+void AGO3_vKill(ubiS32 lHandle)
+{
+    ubiU32 i;
+
+    for (i = 0; i < AGO3_C_ulMaxParts; i++) {
+        if ((ubiU32)lHandle == AGO3_g_a_ulPartHandles[i]) {
+            AGO3_tdstObject *p_stObject = AGO3_fn_p_stObject(AGO3_g_a_ulPartHandles[i]);
+
+            if (p_stObject != NULL && p_stObject->p_stVTable->p_fnKill(p_stObject) != 0)
+                p_stObject->bDead = 1;
+            return;
+        }
+    }
+}
+
+/* 0x31330 : détruit tous les objets AGO3 et vide la table des poignées */
+void AGO3_vInit(void)
+{
+    ubiU32 i;
+
+    for (i = 0; i < AGO3_C_ulMaxParts; i++) {
+        AGO3_tdstObject *p_stObject;
+
+        if (AGO3_g_a_ulPartHandles[i] == 0)
+            continue;
+        p_stObject = AGO3_fn_p_stObject(AGO3_g_a_ulPartHandles[i]);
+        if (p_stObject != NULL)
+            AGO3_fn_vDestroySlot(p_stObject, i);
+    }
+    memset(AGO3_g_a_ulPartHandles, 0, sizeof(AGO3_g_a_ulPartHandles));
+}
+
+/* 0x31280 : traite chaque objet une fois par trame du moteur */
+void AGO3_vProcessAll(void)
+{
+    ubiU32 i;
+
+    if (AGO3_g_ulLastProcessedFrame == GAM_g_stEngineStructure.ulTrameNumber)
+        return;
+    AGO3_g_ulLastProcessedFrame = GAM_g_stEngineStructure.ulTrameNumber;
+    for (i = 0; i < AGO3_C_ulMaxParts; i++) {
+        if (AGO3_g_a_ulPartHandles[i] != 0) {
+            AGO3_tdstObject *p_stObject = AGO3_fn_p_stObject(AGO3_g_a_ulPartHandles[i]);
+
+            p_stObject->p_stVTable->p_fnProcess(p_stObject);
+        }
+    }
+}
+
+/* 0x31190 : affiche chaque objet (alpha global rétabli après chacun) */
+void AGO3_vDisplayAll(GLD_tdstViewportAttributes *p_stVpt)
+{
+    MTH_tdxReal xAlpha = GLI_vGetGlobalAlpha();
+    ubiU32 i;
+
+    for (i = 0; i < AGO3_C_ulMaxParts; i++) {
+        if (AGO3_g_a_ulPartHandles[i] != 0) {
+            AGO3_tdstObject *p_stObject = AGO3_fn_p_stObject(AGO3_g_a_ulPartHandles[i]);
+
+            p_stObject->p_stVTable->p_fnDisplay(p_stObject, p_stVpt);
+            GLI_vSetGlobalAlpha(xAlpha);
+        }
+    }
+    AGO3_g_bFakeInstanceDisplay = (HIE_g_ulFakeInstanceCondition != 0);
+}
+
+/* 0x31090 : détruit les objets marqués morts (pas pendant la pause, le gel du moteur ni l'affichage des fausses
+ * instances) */
+void AGO3_vBurryDiedParts(void)
+{
+    ubiU32 i;
+
+    if (AGO3_g_bFakeInstanceDisplay != 0 || fn_bIsEngineInPause() != 0 || EngineIsFrozen() != 0)
+        return;
+    for (i = 0; i < AGO3_C_ulMaxParts; i++) {
+        if (AGO3_g_a_ulPartHandles[i] != 0) {
+            AGO3_tdstObject *p_stObject = AGO3_fn_p_stObject(AGO3_g_a_ulPartHandles[i]);
+
+            if (p_stObject->bDead != 0)
+                AGO3_fn_vDestroySlot(p_stObject, i);
+        }
+    }
+}
+
+/* ---- créateurs et traitements de groupes ---- */
+
+#define AGO2_C_xRandMax 32767.0f              /* RAND_MAX de la bibliothèque C */
+#define AGO2_C_xFlowFadeSpeed 100.0f
+#define AGO2_C_xFlowSpread 10.0f              /* vitesse horizontale : -5 + 10 × hasard */
+#define AGO2_C_xFlowSpreadMin -5.0f
+#define AGO2_C_xFlowRise 32.0f                /* vitesse verticale : -6,5 + 32 × hasard */
+#define AGO2_C_xFlowRiseMin -6.5f
+#define AGO2_C_xFireFadeSpeed 400.0f
+#define AGO2_C_xFireSize 0.3f
+#define AGO2_C_xFireSpread 2.6f               /* position : ±1,3 autour du centre */
+#define AGO2_C_xFireSpreadMin -1.3f
+#define AGO2_C_xFireSpeedMin -0.5f            /* vitesse horizontale : -0,5 + hasard */
+#define AGO2_C_xFireRise 0.100000024f         /* vitesse verticale : 1,5 + 0,1 × hasard */
+#define AGO2_C_xFireRiseMin 1.5f
+#define AGO2_C_xGroupSize 0.1f                /* taille et rétrécissement initiaux d'un groupe de flot */
+
+/* Bloc des particules d'un nouveau groupe ; groupe tué sans bloc, message si la poignée est perdue */
+static AGO2_tdstMovingParticle *AGO2_fn_p_stAllocParticles(AGO2_Part_ *p_stPart, ubiU32 ulNb)
+{
+    AGO2_tdstMovingParticle *d_stParticles;
+
+    p_stPart->lNbParticles = (ubiS32)ulNb;
+    p_stPart->ulMemHandle = AGO2_MEM_Alloc(ulNb * sizeof(AGO2_tdstMovingParticle));
+    if (p_stPart->ulMemHandle == 0) {
+        p_stPart->lNbParticles = 0;
+        p_stPart->ulFlags |= AGO2_C_ulFlagDead;
+        return NULL;
+    }
+    d_stParticles = (AGO2_tdstMovingParticle *)AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle);
+    if (d_stParticles == NULL)
+        printf("AGO2MEM DECONNE UN MAX !!!\n");
+    return d_stParticles;
+}
+
+/* 0x1c480 : mur de feu. Si une particule du même type porte déjà cet identifiant, elle reprend la position et
+ * l'extrémité de la nouvelle (qui n'est pas créée : résultat 0) ; la particule retenue est remise à neuf. */
+ubiU32 AGO2_CreateFireWall(AGO2_M_CREATE_PARAMS)
+{
+    ubiS32 lId = R3_FloatToS32(xParam1);
+    ubiU32 ulNb = AGO2_g_ulNbParts;
+    ACP_tdxBool bFound = 0;
+    ubiU32 i = 0;
+
+    while (i < ulNb && !bFound) {
+        if (p_stPart->ulType == AGO2_g_a_stParts[i].ulType && lId == R3_FloatToS32(AGO2_g_a_stParts[i].xWallId))
+            bFound = 1;
+        else
+            i++;
+    }
+    if (bFound) {
+        AGO2_Part_ *p_stOld = &AGO2_g_a_stParts[i];
+
+        p_stOld->stPosition = p_stPart->stPosition;
+        p_stOld->ulUnknown44 = p_stPart->ulUnknown44;
+        p_stOld->stEnd = p_stPart->stEnd;
+        p_stOld->ulUnknown54 = p_stPart->ulUnknown54;
+        p_stOld->ulFlags = 0;
+        p_stPart = p_stOld;
+    }
+    p_stPart->xWallId = xParam1;
+    p_stPart->xSizeX = 1.0f;
+    p_stPart->xSizeY = 1.0f;
+    p_stPart->xAlpha = AGO2_C_xAlphaMax;
+    return bFound ? 0 : 1;
+}
+
+/* 0x204d0 : flot de ulParam gouttes parties de V1, vitesses tirées au hasard autour de V2 */
+ubiU32 AGO2_CreateFlow(AGO2_M_CREATE_PARAMS)
+{
+    AGO2_tdstMovingParticle *p_stDrop;
+    ubiU32 i;
+
+    p_stDrop = AGO2_fn_p_stAllocParticles(p_stPart, ulParam);
+    if (p_stDrop == NULL)
+        return 0;
+    p_stPart->xFadeSpeed = AGO2_C_xFlowFadeSpeed;
+    p_stPart->xSizeX = AGO2_C_xGroupSize;
+    p_stPart->xSizeY = AGO2_C_xGroupSize;
+    p_stPart->xShrinkSpeed = AGO2_C_xGroupSize;
+    for (i = 0; i < ulParam; i++, p_stDrop++) {
+        /* trois tirages perdus */
+        rand();
+        rand();
+        rand();
+        p_stDrop->stPosition.xX = p_stV1->xX;
+        p_stDrop->stPosition.xY = p_stV1->xY;
+        p_stDrop->stPosition.xZ = p_stV1->xZ;
+        p_stDrop->xLife = AGO2_C_xAlphaMax;
+        p_stDrop->stSpeed.xX = p_stV2->xX + (AGO2_C_xFlowSpreadMin + AGO2_C_xFlowSpread * (MTH_tdxReal)rand() / AGO2_C_xRandMax);
+        p_stDrop->stSpeed.xY = p_stV2->xY + (AGO2_C_xFlowSpreadMin + AGO2_C_xFlowSpread * (MTH_tdxReal)rand() / AGO2_C_xRandMax);
+        p_stDrop->stSpeed.xZ = p_stV2->xZ + (AGO2_C_xFlowRiseMin + AGO2_C_xFlowRise * (MTH_tdxReal)rand() / AGO2_C_xRandMax);
+        p_stDrop->ulFlags = 0;
+    }
+    return 1;
+}
+
+/* 0x1c950 : feu de 2 × ulParam flammes autour de V1, montant au hasard */
+ubiU32 AGO2_CreateFire(AGO2_M_CREATE_PARAMS)
+{
+    AGO2_tdstMovingParticle *p_stFlame;
+    ubiU32 ulNb = 2 * ulParam;
+    ubiU32 i;
+
+    p_stFlame = AGO2_fn_p_stAllocParticles(p_stPart, ulNb);
+    if (p_stFlame == NULL)
+        return 0;
+    p_stPart->xFadeSpeed = AGO2_C_xFireFadeSpeed;
+    p_stPart->xSizeX = AGO2_C_xFireSize;
+    p_stPart->xSizeY = AGO2_C_xFireSize;
+    p_stPart->xShrinkSpeed = AGO2_C_xGroupSize;
+    for (i = 0; i < ulNb; i++, p_stFlame++) {
+        p_stFlame->stPosition.xX = p_stV1->xX + (AGO2_C_xFireSpreadMin + AGO2_C_xFireSpread * (MTH_tdxReal)rand() / AGO2_C_xRandMax);
+        p_stFlame->stPosition.xY = p_stV1->xY + (AGO2_C_xFireSpreadMin + AGO2_C_xFireSpread * (MTH_tdxReal)rand() / AGO2_C_xRandMax);
+        p_stFlame->stPosition.xZ = p_stV1->xZ + (AGO2_C_xFireSpreadMin + AGO2_C_xFireSpread * (MTH_tdxReal)rand() / AGO2_C_xRandMax);
+        p_stFlame->xLife = AGO2_C_xAlphaMax;
+        p_stFlame->stSpeed.xX = AGO2_C_xFireSpeedMin + (MTH_tdxReal)rand() / AGO2_C_xRandMax;
+        p_stFlame->stSpeed.xY = AGO2_C_xFireSpeedMin + (MTH_tdxReal)rand() / AGO2_C_xRandMax;
+        p_stFlame->stSpeed.xZ = AGO2_C_xFireRiseMin + AGO2_C_xFireRise * (MTH_tdxReal)rand() / AGO2_C_xRandMax;
+        p_stFlame->ulFlags = 0;
+    }
+    return 1;
+}
+
+/* Bloc des quadrilatères d'un groupe ; groupe tué et message si la poignée est perdue */
+static AGO2_tdstBalloon *AGO2_fn_p_stGetQuads(AGO2_Part_ *p_stPart)
+{
+    AGO2_tdstBalloon *d_stQuads = (AGO2_tdstBalloon *)AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle);
+
+    if (d_stQuads == NULL) {
+        printf("AGO2MEM DECONNE UN MAX !!!\n");
+        p_stPart->ulFlags |= AGO2_C_ulFlagDead;
+    }
+    return d_stQuads;
+}
+
+/* 0x196a0 : éclats du champ de force : s'éteignent et tournent autour de la position du groupe (axe Z) ; le groupe
+ * meurt quand tous sont éteints */
+void AGO2_ProcessForceField(AGO2_Part_ *p_stPart)
+{
+    AGO2_tdstBalloon *p_stQuad = AGO2_fn_p_stGetQuads(p_stPart);
+    ACP_tdxBool bAlive = 0;
+    ubiU32 i, j;
+
+    if (p_stQuad == NULL)
+        return;
+    for (i = 0; i < (ubiU32)p_stPart->lNbParticles; i++, p_stQuad++) {
+        MTH_tdxReal xCos, xSin;
+
+        p_stQuad->xAlpha = -R3_FMS(p_stQuad->xFadeSpeed, AGO_g_xFrameParam, p_stQuad->xAlpha);
+        xCos = (MTH_tdxReal)cos((double)(p_stQuad->xGravityOrSpin * AGO_g_xFrameParam));
+        xSin = (MTH_tdxReal)sin((double)(p_stQuad->xGravityOrSpin * AGO_g_xFrameParam));
+        if (p_stQuad->xAlpha > 0.0f) {
+            MTH3D_tdstVector a4_stRel[4];
+
+            bAlive = 1;
+            for (j = 0; j < 4; j++) {
+                MTH_tdxReal xDX = p_stQuad->a4_stCorner[j].xX - p_stPart->stPosition.xX;
+                MTH_tdxReal xDY = p_stQuad->a4_stCorner[j].xY - p_stPart->stPosition.xY;
+
+                a4_stRel[j].xX = R3_FMA(xCos, xDX, xSin * xDY);
+                a4_stRel[j].xY = R3_FMA(xSin, -xDX, xCos * xDY);
+                a4_stRel[j].xZ = p_stQuad->a4_stCorner[j].xZ - p_stPart->stPosition.xZ;
+            }
+            for (j = 0; j < 4; j++) {
+                p_stQuad->a4_stCorner[j].xX = p_stPart->stPosition.xX + a4_stRel[j].xX;
+                p_stQuad->a4_stCorner[j].xY = p_stPart->stPosition.xY + a4_stRel[j].xY;
+                p_stQuad->a4_stCorner[j].xZ = p_stPart->stPosition.xZ + a4_stRel[j].xZ;
+            }
+        }
+    }
+    if (!bAlive)
+        p_stPart->ulFlags |= AGO2_C_ulFlagDead;
+}
+
+/* 0x1a650 : ballons : s'éteignent, tombent (gravité × facteur), se déplacent et tournent sur eux-mêmes (X, Y puis
+ * Z) ; le groupe meurt quand tous sont éteints */
+void AGO2_ProcessBalloon(AGO2_Part_ *p_stPart)
+{
+    AGO2_tdstBalloon *p_stBalloon = AGO2_fn_p_stGetQuads(p_stPart);
+    ACP_tdxBool bAlive = 0;
+    ubiU32 i, j;
+
+    if (p_stBalloon == NULL)
+        return;
+    for (i = 0; i < (ubiU32)p_stPart->lNbParticles; i++, p_stBalloon++) {
+        MTH3D_tdstVector a4_stRel[4];
+        MTH_tdxReal xAlpha, xSpeedZ;
+
+        xAlpha = -R3_FMS(p_stBalloon->xFadeSpeed, AGO_g_xFrameParam, p_stBalloon->xAlpha);
+        p_stBalloon->xAlpha = xAlpha;
+        if (!(xAlpha > 0.0f))
+            continue;
+        bAlive = 1;
+        xSpeedZ = -R3_FMS(AGO2_C_xGravity * AGO_g_xFrameParam, p_stBalloon->xGravityOrSpin, p_stBalloon->stSpeed.xZ);
+        for (j = 0; j < 4; j++) {
+            a4_stRel[j].xX = p_stBalloon->a4_stCorner[j].xX - p_stBalloon->stCenter.xX;
+            a4_stRel[j].xY = p_stBalloon->a4_stCorner[j].xY - p_stBalloon->stCenter.xY;
+            a4_stRel[j].xZ = p_stBalloon->a4_stCorner[j].xZ - p_stBalloon->stCenter.xZ;
+        }
+        p_stBalloon->stSpeed.xZ = xSpeedZ;
+        p_stBalloon->stCenter.xX = R3_FMA(p_stBalloon->stSpeed.xX, AGO_g_xFrameParam, p_stBalloon->stCenter.xX);
+        p_stBalloon->stCenter.xY = R3_FMA(p_stBalloon->stSpeed.xY, AGO_g_xFrameParam, p_stBalloon->stCenter.xY);
+        p_stBalloon->stCenter.xZ = R3_FMA(xSpeedZ, AGO_g_xFrameParam, p_stBalloon->stCenter.xZ);
+        for (j = 0; j < 4; j++) {
+            MTH_tdxReal xX = a4_stRel[j].xX, xY = a4_stRel[j].xY, xZ = a4_stRel[j].xZ;
+            MTH_tdxReal xAngle, xCos, xSin, xY1, xZ1, xX2, xZ2;
+
+            /* autour de X */
+            xAngle = p_stBalloon->stAngularSpeed.xX * AGO_g_xFrameParam;
+            xCos = (MTH_tdxReal)cos((double)xAngle);
+            xSin = (MTH_tdxReal)sin((double)xAngle);
+            xY1 = R3_FMA(xCos, xY, xSin * xZ);
+            xZ1 = R3_FMA(-xSin, xY, xCos * xZ);
+            /* autour de Y */
+            xAngle = p_stBalloon->stAngularSpeed.xY * AGO_g_xFrameParam;
+            xCos = (MTH_tdxReal)cos((double)xAngle);
+            xSin = (MTH_tdxReal)sin((double)xAngle);
+            xX2 = R3_FMA(xCos, xX, xSin * xZ1);
+            xZ2 = R3_FMA(-xSin, xX, xCos * xZ1);
+            /* autour de Z */
+            xAngle = p_stBalloon->stAngularSpeed.xZ * AGO_g_xFrameParam;
+            xCos = (MTH_tdxReal)cos((double)xAngle);
+            xSin = (MTH_tdxReal)sin((double)xAngle);
+            a4_stRel[j].xX = R3_FMA(xCos, xX2, xSin * xY1);
+            a4_stRel[j].xY = R3_FMA(-xSin, xX2, xCos * xY1);
+            a4_stRel[j].xZ = xZ2;
+        }
+        for (j = 0; j < 4; j++) {
+            p_stBalloon->a4_stCorner[j].xX = p_stBalloon->stCenter.xX + a4_stRel[j].xX;
+            p_stBalloon->a4_stCorner[j].xY = p_stBalloon->stCenter.xY + a4_stRel[j].xY;
+            p_stBalloon->a4_stCorner[j].xZ = p_stBalloon->stCenter.xZ + a4_stRel[j].xZ;
+        }
+    }
+    if (!bAlive)
+        p_stPart->ulFlags |= AGO2_C_ulFlagDead;
+}
+
+/* ---- affichage de toutes les particules ---- */
+
+extern AGO2_tdstTypeDesc AGO2_g_a_stTypes[AGO2_C_ulNbTypes];
+extern ubiU8 AGO2_g_a_ucTypeDisplayed[AGO2_C_ulNbTypes];
+extern MTH_tdxReal GLI_g_xFrameLengthScale;
+void GLI_vEndWorldSprites(void);
+
+/* 0x20c20 : affiche les particules type par type (dans l'ordre de la première particule de chaque type), et dans un
+ * type par matériau : chaque passe encadrée par les fonctions de début et de fin du type affiche les particules du
+ * matériau de la première non encore affichée. */
+void AGO2_vDisplayAllParts(GLD_tdstViewportAttributes *p_stVpt)
+{
+    MTH_tdxReal xAlpha;
+    ACP_tdxBool bTypeFound;
+    ubiU32 i;
+
+    AGO2_g_p_stCurrentViewport = p_stVpt;
+    xAlpha = GLI_vGetGlobalAlpha();
+    for (i = 0; i < AGO2_C_ulNbTypes; i++)
+        AGO2_g_a_ucTypeDisplayed[i] = 0;
+    for (i = 0; i < AGO2_g_ulNbParts; i++)
+        AGO2_g_a_stParts[i].bDisplayed = 0;
+    do {
+        ubiU32 ulFirst, ulNb = AGO2_g_ulNbParts;
+
+        bTypeFound = 0;
+        for (ulFirst = 0; ulFirst < ulNb && AGO2_g_a_ucTypeDisplayed[AGO2_g_a_stParts[ulFirst].ulType] == 1;
+             ulFirst++)
+            ;
+        if (ulFirst < ulNb) {
+            ubiU32 ulType = AGO2_g_a_stParts[ulFirst].ulType;
+            AGO2_tdstTypeDesc *p_stType = &AGO2_g_a_stTypes[ulType];
+            ubiU32 ulRemaining;
+
+            bTypeFound = 1;
+            AGO2_g_a_ucTypeDisplayed[ulType] = 1;
+            do {
+                AGO_tdstMaterial_ *p_stMaterial = NULL;
+                ACP_tdxBool bBegun = 0;
+                ubiU32 k;
+
+                ulRemaining = ulNb;
+                for (k = ulFirst; k < AGO2_g_ulNbParts; k++) {
+                    AGO2_Part_ *p_stPart = &AGO2_g_a_stParts[k];
+                    ACP_tdxBool bOtherMaterial = 0;
+
+                    if (p_stPart->ulType != ulType || p_stPart->bDisplayed != 0)
+                        continue;
+                    if (!bBegun) {
+                        if (p_stType->p_fnBeginDisplay != NULL)
+                            p_stType->p_fnBeginDisplay(p_stVpt);
+                        p_stMaterial = p_stPart->p_stMaterial;
+                        bBegun = 1;
+                    } else if (p_stPart->p_stMaterial != p_stMaterial) {
+                        ulRemaining = k;
+                        bOtherMaterial = 1;
+                    }
+                    GLI_g_xFrameLengthScale = p_stPart->xZValue;
+                    if (!bOtherMaterial) {
+                        if (p_stPart->a_p_vCallbacks[0] != NULL)
+                            ((AGO2_tdfnPartCallback)p_stPart->a_p_vCallbacks[0])(p_stPart);
+                        p_stPart->bDisplayed = 1;
+                    }
+                }
+                if (bBegun && p_stType->p_fnEndDisplay != NULL)
+                    p_stType->p_fnEndDisplay(p_stVpt);
+                ulNb = AGO2_g_ulNbParts;
+            } while (ulRemaining != ulNb);
+        }
+    } while (bTypeFound);
+    GLI_vEndWorldSprites();
+    GLI_g_xFrameLengthScale = 1.0f;
+    GLI_vSetGlobalAlpha(xAlpha);
+}
+
+/* ---- cylindre, abeilles ---- */
+
+#define AGO2_C_xCylinderStep 0.628000021f     /* pas angulaire d'une facette (≈ 2 pi / 10) */
+#define AGO2_C_xCylinderEnd 6.0f              /* angle au-delà duquel la dernière facette referme le cylindre */
+#define AGO2_C_xCylinderUStep 0.1f            /* coordonnée de texture U par facette */
+#define AGO2_C_xBeeDistanceScale 150.0f       /* distance² au but / 150 … */
+#define AGO2_C_xBeeDistanceMax 3.0f           /* … bornée à 3 */
+#define AGO2_C_xBeeJitterMin -2.0f            /* écart aléatoire : -2 + 4 × hasard */
+#define AGO2_C_xBeeJitter 4.0f
+#define AGO2_C_xBeeJitterBase 0.3f
+#define AGO2_C_ulBeeDead 1u
+
+/* Abeille (80 octets) */
+typedef struct AGO2_tdstBee {
+    MTH3D_tdstVector stPosition;              /* +0x00 */
+    ubiU32 ulUnknown0c;
+    MTH3D_tdstVector stSpeed;                 /* +0x10 direction du vol (normée) */
+    ubiU32 ulUnknown1c;
+    MTH_tdxReal xOffsetZ;                     /* +0x20 décalage vertical propre à l'abeille */
+    ubiU32 ulFlags;                           /* +0x24 AGO2_C_ulBeeDead */
+    ubiS32 lOffsetX;                          /* +0x28 décalages horizontaux propres à l'abeille */
+    ubiS32 lOffsetY;                          /* +0x2c */
+    MTH3D_tdstVector stToTarget;              /* +0x30 direction du but (normée) */
+    ubiU32 ulUnknown3c;
+    MTH_tdxReal xSpeed;                       /* +0x40 */
+    ubiU8 aUnknown44[0xc];
+} AGO2_tdstBee;
+_Static_assert(sizeof(AGO2_tdstBee) == 80, "AGO2_tdstBee");
+
+extern AGO_V4D AGO2_g_stBeesTarget;
+void AGO_Define_OrthogonalVectors(MTH3D_tdstVector *p_stV1, MTH3D_tdstVector *p_stV2, MTH3D_tdstVector *p_stV3);
+
+/* Point du cercle de rayon xRadius autour de p_stCenter (xCos et xSin déjà multipliés par le rayon) */
+static void AGO2_fn_vCirclePoint(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stCenter, MTH_tdxReal xRCos,
+                                 MTH_tdxReal xRSin, MTH3D_tdstVector *p_stO1, MTH3D_tdstVector *p_stO2)
+{
+    p_stDst->xX = R3_FMA(xRSin, p_stO2->xX, R3_FMA(xRCos, p_stO1->xX, p_stCenter->xX));
+    p_stDst->xY = R3_FMA(xRSin, p_stO2->xY, R3_FMA(xRCos, p_stO1->xY, p_stCenter->xY));
+    p_stDst->xZ = R3_FMA(xRSin, p_stO2->xZ, R3_FMA(xRCos, p_stO1->xZ, p_stCenter->xZ));
+}
+
+/* 0x19250 : cylindre de rayon xScale entre la position et l'extrémité, en facettes de 0,628 rad */
+void AGO2_DisplayCylinder(AGO2_Part_ *p_stPart)
+{
+    GLD_tdstViewportAttributes *p_stVpt;
+    MTH3D_tdstVector stAxis, stO1, stO2;
+    MTH3D_tdstVector stA, stB, stC, stD, stFirstA, stFirstB;
+    MTH_tdxReal xRadius = p_stPart->xScale;
+    MTH_tdxReal xLength, xInv, xRCos, xRSin, xAngle, xU, xPrevU;
+
+    stAxis.xX = p_stPart->stEnd.xX - p_stPart->stPosition.xX;
+    stAxis.xY = p_stPart->stEnd.xY - p_stPart->stPosition.xY;
+    stAxis.xZ = p_stPart->stEnd.xZ - p_stPart->stPosition.xZ;
+    xLength = (MTH_tdxReal)sqrt(stAxis.xZ * stAxis.xZ + (stAxis.xX * stAxis.xX + stAxis.xY * stAxis.xY));
+    xInv = 1.0f / xLength;
+    stAxis.xX = xInv * stAxis.xX;
+    stAxis.xY = xInv * stAxis.xY;
+    stAxis.xZ = xInv * stAxis.xZ;
+    AGO_Define_OrthogonalVectors(&stAxis, &stO1, &stO2);
+
+    /* première arête (angle 0), gardée pour refermer le cylindre */
+    xRCos = xRadius * (MTH_tdxReal)cos(0.0);
+    xRSin = xRadius * (MTH_tdxReal)sin(0.0);
+    stA.xX = p_stPart->stPosition.xX + xRCos * stO1.xX + xRSin * stO2.xX;
+    stA.xY = p_stPart->stPosition.xY + xRCos * stO1.xY + xRSin * stO2.xY;
+    stA.xZ = p_stPart->stPosition.xZ + xRCos * stO1.xZ + xRSin * stO2.xZ;
+    stB.xX = p_stPart->stEnd.xX + xRCos * stO1.xX + xRSin * stO2.xX;
+    stB.xY = p_stPart->stEnd.xY + xRCos * stO1.xY + xRSin * stO2.xY;
+    stB.xZ = p_stPart->stEnd.xZ + xRCos * stO1.xZ + xRSin * stO2.xZ;
+    stFirstA = stA;
+    stFirstB = stB;
+
+    p_stVpt = AGO2_g_p_stCurrentViewport;
+    xPrevU = 0.0f;
+    xU = 0.0f;
+    for (xAngle = AGO2_C_xCylinderStep; xAngle < AGO2_C_xCylinderEnd; xAngle += AGO2_C_xCylinderStep) {
+        xU += AGO2_C_xCylinderUStep;
+        xRCos = xRadius * (MTH_tdxReal)cos((double)xAngle);
+        xRSin = xRadius * (MTH_tdxReal)sin((double)xAngle);
+        AGO2_fn_vCirclePoint(&stC, &p_stPart->stPosition, xRCos, xRSin, &stO1, &stO2);
+        AGO2_fn_vCirclePoint(&stD, &p_stPart->stEnd, xRCos, xRSin, &stO1, &stO2);
+        GLI_vDrawWorldQuadWithUVs(p_stVpt, &stC.xX, &stA.xX, &stB.xX, &stD.xX, xU, 0.0f, xPrevU, 1.0f,
+                                  p_stPart->p_stMaterial);
+        xPrevU = xU;
+        stA = stC;
+        stB = stD;
+    }
+    GLI_vDrawWorldQuadWithUVs(p_stVpt, &stFirstA.xX, &stA.xX, &stB.xX, &stFirstB.xX, xU + AGO2_C_xCylinderUStep,
+                              0.0f, xU, 1.0f, p_stPart->p_stMaterial);
+}
+
+/* Écart aléatoire d'une abeille sur un axe : décalage propre × xNear + (0,3 + xNear) × (-2 + 4 × hasard) */
+static MTH_tdxReal AGO2_fn_xBeeJitter(MTH_tdxReal xOffset, MTH_tdxReal xNear, MTH_tdxReal xSpread)
+{
+    MTH_tdxReal xRandom = (MTH_tdxReal)rand();
+
+    return R3_FMA(xOffset, xNear, xSpread * (AGO2_C_xBeeJitterMin + AGO2_C_xBeeJitter * xRandom / AGO2_C_xRandMax));
+}
+
+/* 0x1cd00 : chaque abeille vise un point tiré autour du but (plus large de loin), accélère vers lui et avance */
+void AGO2_ProcessBees(AGO2_Part_ *p_stPart)
+{
+    AGO2_tdstBee *p_stBee;
+    MTH_tdxReal xFrame;
+    ubiU32 i;
+
+    if (p_stPart->ulMemHandle == 0) {
+        p_stPart->lNbParticles = 0;
+        p_stPart->ulFlags |= AGO2_C_ulFlagDead;
+        return;
+    }
+    p_stBee = (AGO2_tdstBee *)AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle);
+    if (p_stBee == NULL) {
+        printf("AGO2MEM DECONNE UN MAX !!!\n");
+        return;
+    }
+    xFrame = AGO_g_xFrameParam;
+    for (i = 0; i < (ubiU32)p_stPart->lNbParticles; i++, p_stBee++) {
+        MTH3D_tdstVector stAim;
+        MTH_tdxReal xDX, xDY, xDZ, xNear, xSpread;
+        MTH_tdxReal xVX, xVY, xVZ, xSqSpeed, xInv;
+
+        if (p_stBee->ulFlags & AGO2_C_ulBeeDead)
+            continue;
+        xDX = AGO2_g_stBeesTarget.xX - p_stBee->stPosition.xX;
+        xDY = AGO2_g_stBeesTarget.xY - p_stBee->stPosition.xY;
+        xDZ = AGO2_g_stBeesTarget.xZ - p_stBee->stPosition.xZ;
+        xNear = (xDZ * xDZ + (xDX * xDX + xDY * xDY)) / AGO2_C_xBeeDistanceScale;
+        if (xNear > AGO2_C_xBeeDistanceMax)
+            xNear = AGO2_C_xBeeDistanceMax;
+        xNear = xNear + AGO2_C_xGroupSize;
+        stAim.xX = AGO2_g_stBeesTarget.xX;
+        stAim.xY = AGO2_g_stBeesTarget.xY;
+        stAim.xZ = AGO2_g_stBeesTarget.xZ;
+        xSpread = AGO2_C_xBeeJitterBase + xNear;
+        stAim.xX = stAim.xX + AGO2_fn_xBeeJitter((MTH_tdxReal)p_stBee->lOffsetX, xNear, xSpread);
+        stAim.xY = stAim.xY + AGO2_fn_xBeeJitter((MTH_tdxReal)p_stBee->lOffsetY, xNear, xSpread);
+        stAim.xZ = stAim.xZ + AGO2_fn_xBeeJitter(p_stBee->xOffsetZ, xNear, xSpread);
+
+        xVX = (stAim.xX - p_stBee->stPosition.xX) + p_stBee->stSpeed.xX;
+        p_stBee->stSpeed.xX = xVX;
+        xVY = (stAim.xY - p_stBee->stPosition.xY) + p_stBee->stSpeed.xY;
+        p_stBee->stSpeed.xY = xVY;
+        xVZ = (stAim.xZ - p_stBee->stPosition.xZ) + p_stBee->stSpeed.xZ;
+        p_stBee->stSpeed.xZ = xVZ;
+        xSqSpeed = xVZ * xVZ + (xVX * xVX + xVY * xVY);
+        p_stBee->stToTarget.xX = AGO2_g_stBeesTarget.xX - p_stBee->stPosition.xX;
+        p_stBee->stToTarget.xY = AGO2_g_stBeesTarget.xY - p_stBee->stPosition.xY;
+        p_stBee->stToTarget.xZ = AGO2_g_stBeesTarget.xZ - p_stBee->stPosition.xZ;
+        p_stBee->stPosition.xX = R3_FMA(p_stBee->xSpeed, xVX * xFrame, p_stBee->stPosition.xX);
+        p_stBee->stPosition.xY = R3_FMA(p_stBee->xSpeed, xVY * xFrame, p_stBee->stPosition.xY);
+        p_stBee->stPosition.xZ = R3_FMA(p_stBee->xSpeed, xVZ * xFrame, p_stBee->stPosition.xZ);
+        xInv = 1.0f / (MTH_tdxReal)sqrt(xSqSpeed);
+        p_stBee->stSpeed.xX = xInv * p_stBee->stSpeed.xX;
+        p_stBee->stSpeed.xY = xInv * p_stBee->stSpeed.xY;
+        p_stBee->stSpeed.xZ = xInv * p_stBee->stSpeed.xZ;
+        xDX = p_stBee->stToTarget.xX;
+        xDY = p_stBee->stToTarget.xY;
+        xDZ = p_stBee->stToTarget.xZ;
+        xInv = 1.0f / (MTH_tdxReal)sqrt(xDZ * xDZ + (xDX * xDX + xDY * xDY));
+        p_stBee->stToTarget.xX = xInv * p_stBee->stToTarget.xX;
+        p_stBee->stToTarget.xY = xInv * p_stBee->stToTarget.xY;
+        p_stBee->stToTarget.xZ = xInv * p_stBee->stToTarget.xZ;
+    }
+}
+
+/* ---- pluie autour de la caméra ---- */
+
+#define AGO2_C_xRainMaxFrame 0.0333333351f    /* durée de trame bornée à 1/30 s */
+#define AGO2_C_xRainMinDot 0.85f              /* goutte relancée hors de ce cône de vision */
+#define AGO2_C_xRainLife 85.0f
+
+/* Goutte de pluie (48 octets) */
+typedef struct AGO2_tdstRainDrop {
+    MTH3D_tdstVector stPosition;              /* +0x00 */
+    ubiU32 ulUnknown0c;
+    MTH3D_tdstVector stSpeed;                 /* +0x10 */
+    ubiU32 ulUnknown1c;
+    MTH_tdxReal xLife;                        /* +0x20 */
+    ubiU32 ulFlags;                           /* +0x24 bit 0 : morte */
+    ubiU8 aUnknown28[8];
+} AGO2_tdstRainDrop;
+_Static_assert(sizeof(AGO2_tdstRainDrop) == 48, "AGO2_tdstRainDrop");
+
+/* Réglages d'une pluie : distance de relance et vitesses de relance (base + amplitude × hasard) */
+typedef struct AGO2_tdstRainSettings {
+    MTH_tdxReal xDistBase, xDistRange;
+    MTH_tdxReal xSpeedXYBase, xSpeedXYRange;
+    MTH_tdxReal xSpeedZBase, xSpeedZRange;
+} AGO2_tdstRainSettings;
+
+extern AGO_V4D AGO2_g_stCameraDirection;
+extern AGO_V4D AGO2_g_stCameraPosition;
+
+/* Base + amplitude × hasard */
+static MTH_tdxReal AGO2_fn_xRandomIn(MTH_tdxReal xBase, MTH_tdxReal xRange)
+{
+    MTH_tdxReal xRandom = (MTH_tdxReal)rand();
+
+    return xBase + xRange * xRandom / AGO2_C_xRandMax;
+}
+
+/* Gouttes qui tombent ; celle qui passe sous xLowerZLimit ou sort du cône de vision est relancée devant la caméra, à
+ * une distance et avec une vitesse tirées au hasard */
+static void AGO2_fn_vProcessRain(AGO2_Part_ *p_stPart, const AGO2_tdstRainSettings *p_stSet)
+{
+    AGO2_tdstRainDrop *p_stDrop;
+    MTH_tdxReal xFrame, xFall;
+    ubiU32 i;
+
+    if (p_stPart->ulMemHandle == 0) {
+        p_stPart->lNbParticles = 0;
+        p_stPart->ulFlags |= AGO2_C_ulFlagDead;
+        return;
+    }
+    p_stDrop = (AGO2_tdstRainDrop *)AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle);
+    if (p_stDrop == NULL) {
+        printf("AGO2MEM DECONNE UN MAX !!!\n");
+        return;
+    }
+    xFrame = (AGO_g_xFrameParam > AGO2_C_xRainMaxFrame) ? AGO2_C_xRainMaxFrame : AGO_g_xFrameParam;
+    xFall = AGO2_C_xGravity * xFrame;
+    for (i = 0; i < (ubiU32)p_stPart->lNbParticles; i++, p_stDrop++) {
+        MTH_tdxReal xPX, xPY, xPZ, xDX, xDY, xDZ, xInv, xDot;
+
+        if (p_stDrop->ulFlags & 1)
+            continue;
+        p_stDrop->stSpeed.xZ = p_stDrop->stSpeed.xZ - xFall;
+        xPX = R3_FMA(p_stDrop->stSpeed.xX, xFrame, p_stDrop->stPosition.xX);
+        p_stDrop->stPosition.xX = xPX;
+        xPY = R3_FMA(p_stDrop->stSpeed.xY, xFrame, p_stDrop->stPosition.xY);
+        p_stDrop->stPosition.xY = xPY;
+        xPZ = R3_FMA(p_stDrop->stSpeed.xZ, xFrame, p_stDrop->stPosition.xZ);
+        p_stDrop->stPosition.xZ = xPZ;
+        xDX = xPX - AGO2_g_stCameraPosition.xX;
+        xDY = xPY - AGO2_g_stCameraPosition.xY;
+        xDZ = xPZ - AGO2_g_stCameraPosition.xZ;
+        xInv = 1.0f / (MTH_tdxReal)sqrt(xDZ * xDZ + (xDX * xDX + xDY * xDY));
+        xDY = xDY * xInv;
+        xDX = xDX * xInv;
+        xDZ = xDZ * xInv;
+        xDot = R3_FMA(xDZ, AGO2_g_stCameraDirection.xZ, R3_FMA(xDX, AGO2_g_stCameraDirection.xX,
+                                                               xDY * AGO2_g_stCameraDirection.xY));
+        if (p_stDrop->stPosition.xZ < p_stPart->xLowerZLimit || xDot < AGO2_C_xRainMinDot) {
+            MTH_tdxReal xDist = AGO2_fn_xRandomIn(p_stSet->xDistBase, p_stSet->xDistRange);
+            MTH_tdxReal xJX = AGO2_fn_xRandomIn(-xDist, xDist + xDist);
+            MTH_tdxReal xJY = AGO2_fn_xRandomIn(-xDist, xDist + xDist);
+            MTH_tdxReal xJZ = AGO2_fn_xRandomIn(-xDist, xDist + xDist);
+
+            p_stDrop->stPosition.xX = xJX + R3_FMA(xDist, AGO2_g_stCameraDirection.xX, AGO2_g_stCameraPosition.xX);
+            p_stDrop->stPosition.xY = xJY + R3_FMA(xDist, AGO2_g_stCameraDirection.xY, AGO2_g_stCameraPosition.xY);
+            p_stDrop->stPosition.xZ = xJZ + R3_FMA(xDist, AGO2_g_stCameraDirection.xZ, AGO2_g_stCameraPosition.xZ);
+            p_stDrop->xLife = AGO2_C_xRainLife;
+            p_stDrop->stSpeed.xX = AGO2_fn_xRandomIn(p_stSet->xSpeedXYBase, p_stSet->xSpeedXYRange);
+            p_stDrop->stSpeed.xY = AGO2_fn_xRandomIn(p_stSet->xSpeedXYBase, p_stSet->xSpeedXYRange);
+            p_stDrop->stSpeed.xZ = AGO2_fn_xRandomIn(p_stSet->xSpeedZBase, p_stSet->xSpeedZRange);
+        }
+    }
+}
+
+/* 0x1f7a0 : pluie lointaine (relance de 10 à 100 devant la caméra) */
+void AGO2_ProcessRainParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit(AGO2_Part_ *p_stPart)
+{
+    static const AGO2_tdstRainSettings stSettings = { 10.0f, 90.0f, 0.5f, 30.0f, -60.0f, 30.0f };
+
+    AGO2_fn_vProcessRain(p_stPart, &stSettings);
+}
+
+/* 0x1f3a0 : pluie proche de la caméra (relance de 3 à 50) */
+void AGO2_ProcessRainNearCameraParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit(AGO2_Part_ *p_stPart)
+{
+    static const AGO2_tdstRainSettings stSettings = { 3.0f, 47.0f, -1.5f, 3.0f, -45.0f, 25.0f };
+
+    AGO2_fn_vProcessRain(p_stPart, &stSettings);
+}
+
+/* ---- créateurs de groupes uniques (pluie autour de la caméra, essaim) ---- */
+
+#define AGO2_C_xRainSizeX 0.15f
+#define AGO2_C_xRainZLimitBelowCamera 6.0f    /* hauteur sous la caméra où les gouttes sont relancées */
+#define AGO2_C_xRainSpawnHeight 15.0f         /* gouttes créées 15 au-dessus du point visé */
+#define AGO2_C_xBeesFade 100.0f
+#define AGO2_C_xBeeSize 0.03f
+#define AGO2_C_xBeesTargetHeight 1.0f
+
+/* Une particule de ce type existe-t-elle déjà ? */
+static ACP_tdxBool AGO2_fn_bTypeExists(ubiU32 ulType)
+{
+    ubiU32 ulNb = AGO2_g_ulNbParts;
+    ubiU32 i;
+
+    for (i = 0; i < ulNb && ulType != AGO2_g_a_stParts[i].ulType; i++)
+        ;
+    return i != ulNb;
+}
+
+/* 0x1fb90 : pluie autour de la caméra (une seule à la fois). V1 : position de la caméra, V2 : direction de visée ;
+ * gouttes semées devant elle à une distance de 10 à 50. */
+ubiU32 AGO2_CreateSerialCameraParticleRain(AGO2_M_CREATE_PARAMS)
+{
+    AGO2_tdstRainDrop *p_stDrop;
+    ubiU32 i;
+
+    AGO2_g_stCameraPosition = *p_stV1;
+    AGO2_g_stCameraDirection = *p_stV2;
+    if (AGO2_fn_bTypeExists(ulType))
+        return 0;
+    p_stPart->lNbParticles = (ubiS32)ulParam;
+    p_stPart->ulMemHandle = AGO2_MEM_Alloc(ulParam * sizeof(AGO2_tdstRainDrop));
+    if (p_stPart->ulMemHandle == 0) {
+        p_stPart->lNbParticles = 0;
+        p_stPart->ulFlags |= AGO2_C_ulFlagDead;
+        return 0;
+    }
+    p_stDrop = (AGO2_tdstRainDrop *)AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle);
+    if (p_stDrop == NULL) {
+        printf("AGO2MEM DECONNE UN MAX !!!\n");
+        return 0;
+    }
+    p_stPart->xLowerZLimit = AGO2_g_stCameraPosition.xZ - AGO2_C_xRainZLimitBelowCamera;
+    p_stPart->xFadeSpeed = 0.0f;
+    p_stPart->xSizeX = AGO2_C_xRainSizeX;
+    p_stPart->xSizeY = 1.0f;
+    p_stPart->xShrinkSpeed = 0.0f;
+    for (i = 0; i < ulParam; i++, p_stDrop++) {
+        MTH_tdxReal xDist = AGO2_fn_xRandomIn(10.0f, 40.0f);
+        MTH_tdxReal xJX = AGO2_fn_xRandomIn(-xDist, xDist + xDist);
+        MTH_tdxReal xJY = AGO2_fn_xRandomIn(-xDist, xDist + xDist);
+
+        p_stDrop->stPosition.xX = xJX + R3_FMA(xDist, p_stV2->xX, p_stV1->xX);
+        p_stDrop->stPosition.xY = xJY + R3_FMA(xDist, p_stV2->xY, p_stV1->xY);
+        p_stDrop->stPosition.xZ = AGO2_C_xRainSpawnHeight + R3_FMA(xDist, p_stV2->xZ, p_stV1->xZ);
+        p_stDrop->xLife = AGO2_C_xRainLife;
+        p_stDrop->stSpeed.xX = AGO2_fn_xRandomIn(10.5f, 10.0f);
+        p_stDrop->stSpeed.xY = AGO2_fn_xRandomIn(10.5f, 10.0f);
+        p_stDrop->stSpeed.xZ = AGO2_fn_xRandomIn(-60.0f, 30.0f);
+        p_stDrop->ulFlags = 0;
+    }
+    return 1;
+}
+
+/* 0x1d100 : essaim d'abeilles (un seul à la fois) autour de V1, dont le but est V1 relevé de 1 (V1 est modifié) */
+ubiU32 AGO2_CreateBees(AGO2_M_CREATE_PARAMS)
+{
+    AGO2_tdstBee *p_stBee;
+    ubiU32 i;
+
+    p_stV1->xZ = p_stV1->xZ + AGO2_C_xBeesTargetHeight;
+    AGO2_g_stBeesTarget = *p_stV1;
+    if (AGO2_fn_bTypeExists(ulType))
+        return 0;
+    p_stPart->lNbParticles = (ubiS32)ulParam;
+    p_stPart->ulMemHandle = AGO2_MEM_Alloc(ulParam * sizeof(AGO2_tdstBee));
+    if (p_stPart->ulMemHandle == 0) {
+        p_stPart->lNbParticles = 0;
+        p_stPart->ulFlags |= AGO2_C_ulFlagDead;
+        return 0;
+    }
+    p_stBee = (AGO2_tdstBee *)AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle);
+    if (p_stBee == NULL) {
+        printf("AGO2MEM DECONNE UN MAX !!!\n");
+        return 0;
+    }
+    p_stPart->xFadeSpeed = AGO2_C_xBeesFade;
+    p_stPart->xSizeX = AGO2_C_xBeeSize;
+    p_stPart->xSizeY = AGO2_C_xBeeSize;
+    p_stPart->xShrinkSpeed = AGO2_C_xGroupSize;
+    for (i = 0; i < ulParam; i++, p_stBee++) {
+        MTH_tdxReal xRadius = AGO2_fn_xRandomIn(60.0f, 90.0f);
+        MTH_tdxReal xJX = AGO2_fn_xRandomIn(-xRadius, xRadius + xRadius);
+        MTH_tdxReal xJY = AGO2_fn_xRandomIn(-xRadius, xRadius + xRadius);
+        MTH_tdxReal xJZ = AGO2_fn_xRandomIn(-xRadius, xRadius + xRadius);
+
+        p_stBee->lOffsetX = R3_FloatToS32(AGO2_fn_xRandomIn(-5.0f, 10.0f));
+        p_stBee->lOffsetY = R3_FloatToS32(AGO2_fn_xRandomIn(-5.0f, 10.0f));
+        p_stBee->xOffsetZ = AGO2_fn_xRandomIn(-5.0f, 10.0f);
+        p_stBee->stPosition.xX = p_stV1->xX + xJX;
+        p_stBee->stPosition.xY = p_stV1->xY + xJY;
+        p_stBee->stPosition.xZ = p_stV1->xZ + xJZ;
+        p_stBee->stSpeed.xX = AGO2_fn_xRandomIn(-5.0f, 10.0f);
+        p_stBee->stSpeed.xY = AGO2_fn_xRandomIn(-5.0f, 10.0f);
+        p_stBee->stSpeed.xZ = AGO2_fn_xRandomIn(-6.5f, 32.0f);
+        p_stBee->xSpeed = AGO2_fn_xRandomIn(0.5f, 1.5f);
+        p_stBee->ulFlags = 0;
+    }
+    return 1;
+}
+
+/* ---- anneau de champ de force ---- */
+
+#define AGO2_C_ulFFRingNbFaces 12.0f          /* facettes par tour (12 × π/6) */
+#define AGO2_C_xFFRingStep 0.52359879f        /* π / 6 */
+#define AGO2_C_xFFRingRadiusScale 0.25f
+#define AGO2_C_xFFRingSpin1 5.0f              /* vitesse de rotation de la première couronne */
+#define AGO2_C_xFFRingSpin2 -5.65498686f      /* … de la deuxième */
+#define AGO2_C_xFFRingSpin3 30.75f            /* … des rubans montants (sens inverse) */
+#define AGO2_C_xFFRingOuter 1.1f
+#define AGO2_C_xFFRingOuter2 0.3f
+#define AGO2_C_xFFRingHeightScale 2.0f
+#define AGO2_C_xFFRingNbRibbons 5.0f
+#define AGO2_C_xFFRingRibbonStart -1.0f       /* hauteur du premier ruban */
+#define AGO2_C_xFFRingRibbonStep 0.2f         /* montée d'un ruban à chaque facette */
+#define AGO2_C_xFFRingRibbonHeight 2.3f
+#define AGO2_C_xFFRingAlphaStep 5.0f
+
+extern MTH_tdxReal GLI_g_xCurrentTime;
+void GLI_vDrawWorldQuad(GLD_tdstViewportAttributes *p_stVpt, float *p_fA, float *p_fB, float *p_fC, float *p_fD,
+                        void *p_vMaterial);
+
+/* 0x1b870 : anneau de champ de force autour de la position : deux couronnes qui tournent (rayon intérieur
+ * stEnd.xY, extérieur stEnd.xZ ; hauteur stEnd.xX, divisée par deux à chaque affichage), puis des rubans montants de
+ * plus en plus transparents. La particule meurt après un affichage. */
+void AGO2_DisplayFFRing(AGO2_Part_ *p_stPart)
+{
+    GLD_tdstViewportAttributes **p_p_stVpt = &AGO2_g_p_stCurrentViewport;
+    MTH3D_tdstVector stP0, stP1, stP2, stP3;
+    MTH_tdxReal xAngle, xRCos, xRSin, xCos, xSin, xHeight, xAlpha;
+    ubiS32 i, j;
+
+    /* première couronne */
+    xAngle = AGO2_C_xFFRingSpin1 * GLI_g_xCurrentTime;
+    p_stPart->stEnd.xX = p_stPart->stEnd.xX * 0.5f;
+    xRCos = AGO2_C_xFFRingRadiusScale * (MTH_tdxReal)cos((double)xAngle);
+    xRSin = AGO2_C_xFFRingRadiusScale * (MTH_tdxReal)sin((double)xAngle);
+    for (i = 0; (MTH_tdxReal)i < AGO2_C_ulFFRingNbFaces; i++) {
+        stP0.xX = R3_FMA(p_stPart->stEnd.xY, xRCos, p_stPart->stPosition.xX);
+        xAngle += AGO2_C_xFFRingStep;
+        stP0.xY = R3_FMA(p_stPart->stEnd.xY, xRSin, p_stPart->stPosition.xY);
+        stP0.xZ = p_stPart->stPosition.xZ;
+        stP1.xX = R3_FMA(AGO2_C_xFFRingOuter, p_stPart->stEnd.xZ * xRCos, p_stPart->stPosition.xX);
+        stP1.xY = R3_FMA(AGO2_C_xFFRingOuter, p_stPart->stEnd.xZ * xRSin, p_stPart->stPosition.xY);
+        stP1.xZ = R3_FMA(AGO2_C_xFFRingHeightScale, p_stPart->stEnd.xX, p_stPart->stPosition.xZ);
+        xRCos = AGO2_C_xFFRingRadiusScale * (MTH_tdxReal)cos((double)xAngle);
+        xRSin = AGO2_C_xFFRingRadiusScale * (MTH_tdxReal)sin((double)xAngle);
+        stP2.xX = R3_FMA(p_stPart->stEnd.xY, xRCos, p_stPart->stPosition.xX);
+        stP2.xY = R3_FMA(p_stPart->stEnd.xY, xRSin, p_stPart->stPosition.xY);
+        stP2.xZ = p_stPart->stPosition.xZ;
+        stP3.xX = R3_FMA(AGO2_C_xFFRingOuter, p_stPart->stEnd.xZ * xRCos, p_stPart->stPosition.xX);
+        stP3.xY = R3_FMA(AGO2_C_xFFRingOuter, p_stPart->stEnd.xZ * xRSin, p_stPart->stPosition.xY);
+        stP3.xZ = R3_FMA(AGO2_C_xFFRingHeightScale, p_stPart->stEnd.xX, p_stPart->stPosition.xZ);
+        GLI_vDrawWorldQuad(*p_p_stVpt, &stP2.xX, &stP0.xX, &stP1.xX, &stP3.xX, p_stPart->p_stMaterial);
+    }
+
+    /* deuxième couronne */
+    xAngle = AGO2_C_xFFRingSpin2 * GLI_g_xCurrentTime;
+    xCos = (MTH_tdxReal)cos((double)xAngle);
+    xSin = (MTH_tdxReal)sin((double)xAngle);
+    for (i = 0; (MTH_tdxReal)i < AGO2_C_ulFFRingNbFaces; i++) {
+        stP0.xX = R3_FMA(AGO2_C_xFFRingRadiusScale, p_stPart->stEnd.xY * xCos, p_stPart->stPosition.xX);
+        xAngle += AGO2_C_xFFRingStep;
+        stP0.xY = R3_FMA(AGO2_C_xFFRingRadiusScale, p_stPart->stEnd.xY * xSin, p_stPart->stPosition.xY);
+        stP0.xZ = p_stPart->stPosition.xZ;
+        stP1.xX = R3_FMA(AGO2_C_xFFRingOuter2, AGO2_C_xFFRingOuter * (p_stPart->stEnd.xZ * xCos),
+                         p_stPart->stPosition.xX);
+        stP1.xY = R3_FMA(AGO2_C_xFFRingOuter2, AGO2_C_xFFRingOuter * (p_stPart->stEnd.xZ * xSin),
+                         p_stPart->stPosition.xY);
+        stP1.xZ = stP0.xZ + p_stPart->stEnd.xX;
+        xCos = (MTH_tdxReal)cos((double)xAngle);
+        xSin = (MTH_tdxReal)sin((double)xAngle);
+        stP2.xX = R3_FMA(AGO2_C_xFFRingRadiusScale, p_stPart->stEnd.xY * xCos, p_stPart->stPosition.xX);
+        stP2.xY = R3_FMA(AGO2_C_xFFRingRadiusScale, p_stPart->stEnd.xY * xSin, p_stPart->stPosition.xY);
+        stP2.xZ = p_stPart->stPosition.xZ;
+        stP3.xX = R3_FMA(AGO2_C_xFFRingOuter2, AGO2_C_xFFRingOuter * (p_stPart->stEnd.xZ * xCos),
+                         p_stPart->stPosition.xX);
+        stP3.xY = R3_FMA(AGO2_C_xFFRingOuter2, AGO2_C_xFFRingOuter * (p_stPart->stEnd.xZ * xSin),
+                         p_stPart->stPosition.xY);
+        stP3.xZ = stP2.xZ + p_stPart->stEnd.xX;
+        GLI_vDrawWorldQuad(*p_p_stVpt, &stP2.xX, &stP0.xX, &stP1.xX, &stP3.xX, p_stPart->p_stMaterial);
+    }
+
+    /* rubans montants, de plus en plus transparents */
+    xAngle = AGO2_C_xFFRingSpin3 * -GLI_g_xCurrentTime;
+    xHeight = AGO2_C_xFFRingRibbonStart;
+    xAlpha = AGO2_C_xAlphaMax;
+    for (j = 0; (MTH_tdxReal)j < AGO2_C_xFFRingNbRibbons; j++) {
+        xRCos = AGO2_C_xFFRingRadiusScale * (MTH_tdxReal)cos((double)xAngle);
+        xRSin = AGO2_C_xFFRingRadiusScale * (MTH_tdxReal)sin((double)xAngle);
+        for (i = 0; (MTH_tdxReal)i < AGO2_C_ulFFRingNbFaces; i++) {
+            stP0.xX = R3_FMA(p_stPart->stEnd.xY, xRCos, p_stPart->stPosition.xX);
+            xAngle += AGO2_C_xFFRingStep;
+            stP0.xY = R3_FMA(p_stPart->stEnd.xY, xRSin, p_stPart->stPosition.xY);
+            stP1.xZ = p_stPart->stPosition.xZ + xHeight;
+            stP1.xX = stP0.xX;
+            stP1.xY = stP0.xY;
+            stP0.xZ = AGO2_C_xFFRingRibbonHeight + stP1.xZ;
+            xRCos = AGO2_C_xFFRingRadiusScale * (MTH_tdxReal)cos((double)xAngle);
+            xRSin = AGO2_C_xFFRingRadiusScale * (MTH_tdxReal)sin((double)xAngle);
+            xHeight += AGO2_C_xFFRingRibbonStep;
+            stP2.xX = R3_FMA(p_stPart->stEnd.xY, xRCos, p_stPart->stPosition.xX);
+            stP2.xY = R3_FMA(p_stPart->stEnd.xY, xRSin, p_stPart->stPosition.xY);
+            stP3.xZ = p_stPart->stPosition.xZ + xHeight;
+            stP3.xX = stP2.xX;
+            stP3.xY = stP2.xY;
+            stP2.xZ = AGO2_C_xFFRingRibbonHeight + stP3.xZ;
+            GLI_vSetGlobalAlpha(xAlpha);
+            xAlpha = xAlpha - AGO2_C_xFFRingAlphaStep;
+            if (!(xAlpha > 0.0f))
+                xAlpha = 0.0f;
+            GLI_vDrawWorldQuad(*p_p_stVpt, &stP2.xX, &stP0.xX, &stP1.xX, &stP3.xX, p_stPart->p_stMaterial);
+        }
+    }
+    p_stPart->ulFlags |= AGO2_C_ulFlagDead;
 }

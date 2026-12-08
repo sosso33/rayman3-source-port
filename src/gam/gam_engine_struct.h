@@ -114,7 +114,7 @@ typedef struct tdstEngineStructure {
     ubiU32 bSamePlayerInAllViewports;         /* +0x614 non nul : toutes les fenêtres suivent le premier joueur
                                                  (supposé) */
     GAM_tdstLanguage *d_stLanguages;          /* +0x618 langues */
-    ubiU8 aUnknown61c[0x620 - 0x61c];
+    struct FIL_tdstFileNameList_ *p_stLevelList; /* +0x61c niveaux disponibles (GAM_fn_vCreateListOfLevel) */
     MAT_tdstTransformation stMatrix620;       /* +0x620 remise à l'identité à la mort du joueur */
     MAT_tdstTransformation stMatrix674;       /* +0x674 idem */
     ubiS32 lSubMapNumber;                     /* +0x6c8 */
@@ -130,7 +130,7 @@ typedef struct tdstEngineStructure {
     ubiU8 ucWorldMapFlag;                     /* +0x1b38 */
     ubiU8 bWorldMapActive;                    /* +0x1b39 (supposé) */
     ubiU8 ucCurrentLanguage;                  /* +0x1b3a */
-    ubiU8 ucUnknown1b3b;
+    ubiU8 ucNbLanguages;                      /* +0x1b3b nombre de langues (fn_p_stGetNbLanguages) */
     ubiU8 bEngineFrozen;                      /* +0x1b3c tant qu'il est non nul, la pause masque les jauges */
     ubiU8 ucUnknown1b3d;                      /* +0x1b3d remis à 0 à la mort du joueur */
     ubiU8 ucCameraMode;                       /* +0x1b3e (supposé) */

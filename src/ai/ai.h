@@ -73,6 +73,21 @@ R3_CHECK_OFFSET(tdstGetSetParam, eType, 0xc);
 #define AI_C_eGetSetTypeColor 40
 #define AI_C_eGetSetTypeCapability 44         /* (supposé) */
 #define AI_C_eGetSetTypeGraph 45              /* (supposé) */
+/* Types rendus par les nœuds de référence (fn_p_stEval…Ref, mots-clés « nul ») */
+#define AI_C_eGetSetTypeWayPointRef 10        /* point de passage (fn_p_stEvalWayPointRef) */
+#define AI_C_eGetSetTypeModule 22
+#define AI_C_eGetSetTypeDsgVarId 23
+#define AI_C_eGetSetTypeAction 24
+#define AI_C_eGetSetTypeButton 25             /* entrée (touche) */
+#define AI_C_eGetSetTypeLipsSynchro 28
+#define AI_C_eGetSetTypeObjectTable 29
+#define AI_C_eGetSetTypeFamily 32
+#define AI_C_eGetSetTypeSoundEvent 33
+#define AI_C_eGetSetTypeParticleGenerator 37
+#define AI_C_eGetSetTypeVisualMaterial 39
+#define AI_C_eGetSetTypeModel 41
+#define AI_C_eGetSetTypeLight 43
+#define AI_C_eGetSetTypeSOLinks 46
 
 /* Couleur des scripts : 4 composantes d'un octet (0 à 100), dans l'ordre de la mémoire */
 typedef struct AI_tdstColor {
@@ -171,6 +186,16 @@ typedef struct tdstDsgMem {
     char *p_cDsgMemBufferInit;            /* +0x04 valeurs initiales */
     char *p_cDsgMemBuffer;                /* +0x08 valeurs courantes */
 } tdstDsgMem;
+
+/* Variable de conception de type tableau (dans la mémoire des variables) : type des éléments, nombre (octet),
+ * puis les éléments (4 octets, 3 mots pour un vecteur) */
+typedef struct AI_tdstDsgVarArray {
+    ubiU32 eElementType;                  /* +0x00 */
+    ubiU8 ucNbElements;                   /* +0x04 (lu en octet : fn_p_stSortArray, fn_ulSizeOfMindDsgVar) */
+    ubiU8 aPad05[3];
+    ubiU32 a_ulData[];                    /* +0x08 */
+} AI_tdstDsgVarArray;
+R3_CHECK_OFFSET(AI_tdstDsgVarArray, a_ulData, 8);
 
 /* Script d'intelligence ou de réflexe d'un modèle (template tdstScriptAI) */
 typedef struct tdstScriptAI {

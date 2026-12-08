@@ -261,3 +261,270 @@ void DNM_fn_vDynamicsTakeCareOfLastMove(MTH3D_tdstVector *p_stMove, MTH3D_tdstVe
     p_stMove->xY = xNorm * stDir.xY;
     p_stMove->xZ = xNorm * stDir.xZ;
 }
+
+/* ======== Vague 5 : mécanique des caméras ======== */
+#include "../cam/cam.h"
+
+#define DNM_C_xZero 0.0f
+#define DNM_C_xOne 1.0f
+#define DNM_C_xCamEpsilon 0.0010000000474974513f
+
+/* Paramètres de la mécanique de caméra rangés dans le bloc externe de la dynamique */
+#define DNM_M_p_stCameraMechanics(p_stDyn) ((CAM_tdstCameraMechanics_ *)(p_stDyn)->m_stExternalDatas)
+
+/* x vaut-il ±0 ? (test sur les bits) */
+static inline ACP_tdxBool DNM_M_bIsZero(MTH_tdxReal x)
+{
+    return (R3_FloatBits(x) & 0x7FFFFFFFu) == 0;
+}
+
+/* |x| par le bit de signe */
+static inline MTH_tdxReal DNM_M_xAbs(MTH_tdxReal x)
+{
+    return R3_BitsFloat(R3_FloatBits(x) & 0x7FFFFFFFu);
+}
+
+static inline MTH_tdxReal DNM_M_xNorm(MTH3D_tdstVector *p_stV)
+{
+    return (MTH_tdxReal)sqrt((double)(p_stV->xZ * p_stV->xZ + (p_stV->xX * p_stV->xX + p_stV->xY * p_stV->xY)));
+}
+
+/* Copie mot à mot d'un vecteur (l'original ne passe pas par les registres flottants) */
+static inline void DNM_M_CopyVector(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc)
+{
+    R3_CopyWord(&p_stDst->xX, &p_stSrc->xX);
+    R3_CopyWord(&p_stDst->xY, &p_stSrc->xY);
+    R3_CopyWord(&p_stDst->xZ, &p_stSrc->xZ);
+}
+
+/* *p_stDst = *p_stA + *p_stB, les six composantes lues avant d'écrire (les vecteurs peuvent se recouvrir) */
+static inline void DNM_M_AddVectors(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
+{
+    MTH3D_tdstVector stSum;
+
+    stSum.xX = p_stA->xX + p_stB->xX;
+    stSum.xY = p_stA->xY + p_stB->xY;
+    stSum.xZ = p_stA->xZ + p_stB->xZ;
+    *p_stDst = stSum;
+}
+
+/* 0x1498a0 : déplacement linéaire d'une caméra pour une trame. Sans pilotage (cNoParsing) ou pour un
+ * déplacement quasi nul : *p_stOut = *p_stCurrent + *p_stMove. Vitesse nulle : la caméra reste sur place et
+ * *p_stMove est annulé. Sinon le déplacement est ramené à la plus petite des longueurs : xSpeed ; sans
+ * cNoInertia, longueur / xDecreaseSpeed (freinage à l'approche, si le déplacement est court) et
+ * xLastSpeed + xSpeed / xIncreaseSpeed (accélération) ; *p_stMoveOut reçoit le déplacement retenu. */
+void DNM_fn_vDynamicsCameraPositionParsing(MTH_tdxReal xSpeed, MTH_tdxReal xIncreaseSpeed, MTH_tdxReal xDecreaseSpeed,
+                                           MTH_tdxReal xLastSpeed, ubiS8 cNoParsing, ubiS8 cNoInertia,
+                                           MTH3D_tdstVector *p_stCurrent, MTH3D_tdstVector *p_stMove,
+                                           MTH3D_tdstVector *p_stOut, MTH3D_tdstVector *p_stMoveOut)
+{
+    MTH_tdxReal xLength = DNM_M_xNorm(p_stMove);
+    MTH_tdxReal xWanted = xLength, xBrake, xAccel, xRatio;
+    MTH3D_tdstVector stScaled;
+    ACP_tdxBool bLimited = 0;
+
+    if (cNoParsing || !(xLength > DNM_C_xCamEpsilon)) {
+        DNM_M_AddVectors(p_stOut, p_stCurrent, p_stMove);
+        DNM_M_CopyVector(p_stMoveOut, p_stMove);
+        return;
+    }
+    if (DNM_M_bIsZero(xSpeed)) {
+        DNM_M_CopyVector(p_stOut, p_stCurrent);
+        p_stMove->xX = DNM_C_xZero;
+        p_stMove->xY = DNM_C_xZero;
+        p_stMove->xZ = DNM_C_xZero;
+        return;
+    }
+    DNM_M_CopyVector(p_stMoveOut, p_stMove);
+    if (xLength > xSpeed) {
+        xWanted = xSpeed;
+        bLimited = 1;
+    }
+    if (!cNoInertia) {
+        if (!DNM_M_bIsZero(xDecreaseSpeed) && xLength < xSpeed * xDecreaseSpeed) {
+            xBrake = xLength / xDecreaseSpeed;
+            if (xBrake > DNM_C_xCamEpsilon && xBrake < xWanted) {
+                bLimited = 1;
+                xWanted = xBrake;
+            }
+        }
+        if (!DNM_M_bIsZero(xIncreaseSpeed)) {
+            xAccel = xLastSpeed + xSpeed / xIncreaseSpeed;
+            if (xWanted > xAccel) {
+                bLimited = 1;
+                xWanted = xAccel;
+            }
+        }
+    }
+    if (bLimited) {
+        xRatio = xWanted / xLength;
+        stScaled.xX = p_stMoveOut->xX * xRatio;
+        stScaled.xY = p_stMoveOut->xY * xRatio;
+        stScaled.xZ = p_stMoveOut->xZ * xRatio;
+        *p_stMoveOut = stScaled;
+    }
+    DNM_M_AddVectors(p_stOut, p_stCurrent, p_stMoveOut);
+}
+
+/* 0x149110 : pilotage d'une caméra pour une trame (rend p_stDyn). Position : déplacement linéaire limité
+ * (bits 0x01/0x02 de uwDNMFlags), puis, sauf avec le bit 0x04, rotation autour du point de référence
+ * (vitesse angulaire, bit 0x08 : sans inertie), puis prise en compte du déplacement précédent (sauf bits
+ * 0x01 et 0x04 ensemble). Cible : avec le bit 0x80, devant la caméra (-J) ; sinon déplacement limité vers
+ * stTarget (bits 0x10/0x20). */
+DNM_stDynamics *DNM_p_stDynamicsCameraParsing(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO,
+                                              DNM_tdstParsingDatas *p_stParsing, void *p_vUnused, MTH_tdxReal xDT)
+{
+    CAM_tdstCameraMechanics_ *p_stCam = DNM_M_p_stCameraMechanics(p_stDyn);
+    MAT_tdstTransformation *p_stGlobal = (MAT_tdstTransformation *)hSO->hGlobalMatrix;
+    DNM_tdstReport *p_stReport = p_stDyn->m_pstReport;
+    MTH3D_tdstVector stCurrent, stMove, stMoveOut, stA, stB, stJ, stZero;
+    MTH_stRotation stRotation;
+    MTH_tdxReal xSpeed, xAngularSpeed, xLength, xInv, xAngle;
+    ubiU16 uwFlags;
+    ACP_tdxBool bFlatXY, bNull;
+
+    (void)p_vUnused;
+    DNM_M_CopyVector(&stCurrent, (MTH3D_tdstVector *)&p_stGlobal->stTransformMatrix.stCol_3);
+    DNM_M_CopyVector(&stMove, &p_stCam->stUnknown10);
+    xSpeed = p_stCam->xLinearSpeed * xDT;
+    DNM_M_CopyVector(&stA, &p_stReport->m_stAbsolutePrevSpeed.m_stLinear);
+    DNM_M_CopyVector(&stB, &p_stParsing->stPosition);
+    uwFlags = p_stCam->uwDNMFlags;
+    DNM_fn_vDynamicsCameraPositionParsing(xSpeed, p_stCam->xLinearIncreaseSpeed, p_stCam->xLinearDecreaseSpeed,
+                                          DNM_M_xNorm(&stA), (ubiS8)(uwFlags & CAM_C_uwDNMFlag_01),
+                                          (ubiS8)(uwFlags & CAM_C_uwDNMFlag_02), &stCurrent, &stMove, &stB, &stMoveOut);
+    DNM_M_CopyVector(&p_stParsing->stPosition, &stB);
+
+    if (!(p_stCam->uwDNMFlags & CAM_C_uwDNMFlag_04)) {
+        /* rotation autour du point de référence : de (référence - position courante) vers
+         * (référence - nouvelle position) */
+        bFlatXY = 0;
+        bNull = 0;
+        xAngularSpeed = p_stCam->xAngularSpeed * xDT;
+        stA.xX = p_stCam->stReferencePoint.xX - stCurrent.xX;
+        stA.xY = p_stCam->stReferencePoint.xY - stCurrent.xY;
+        stA.xZ = p_stCam->stReferencePoint.xZ - stCurrent.xZ;
+        if (DNM_M_xAbs(stA.xX) < DNM_C_xCamEpsilon && DNM_M_xAbs(stA.xY) < DNM_C_xCamEpsilon)
+            bFlatXY = 1;
+        if (bFlatXY && DNM_M_xAbs(stA.xZ) < DNM_C_xCamEpsilon)
+            bNull = 1;
+        if (!bNull) {
+            xInv = DNM_C_xOne / DNM_M_xNorm(&stA);
+            stA.xX = stA.xX * xInv;
+            stA.xY = xInv * stA.xY;
+            stA.xZ = xInv * stA.xZ;
+        }
+        DNM_M_CopyVector(&stB, &p_stCam->stReferencePoint);
+        stB.xX = stB.xX - p_stParsing->stPosition.xX;
+        stB.xY = stB.xY - p_stParsing->stPosition.xY;
+        stB.xZ = stB.xZ - p_stParsing->stPosition.xZ;
+        xLength = DNM_M_xNorm(&stB);
+        if (!DNM_M_bIsZero(xLength)) {
+            xInv = DNM_C_xOne / xLength;
+            stB.xX = stB.xX * xInv;
+            stB.xY = xInv * stB.xY;
+            stB.xZ = xInv * stB.xZ;
+        }
+        MTH_p_stRotationComputeRotationWith2Vectors(&stRotation, &stA, &stB);
+        uwFlags = p_stCam->uwDNMFlags;
+        xAngle = DNM_fn_xDynamicsCameraAngleParsing(xAngularSpeed, p_stCam->xAngularIncreaseSpeed,
+                                                    p_stCam->xAngularDecreaseSpeed, stRotation.xAngle,
+                                                    p_stParsing->xOutAlpha, (char)(uwFlags & CAM_C_uwDNMFlag_04),
+                                                    (char)(uwFlags & CAM_C_uwDNMFlag_08));
+        p_stParsing->xOutAlpha = xAngle;
+        if (xAngle != DNM_C_xZero) {
+            stRotation.xAngle = xAngle;
+            MTH_p_stRotationMulVector(&stRotation, &stA, &stA);
+        }
+        stA.xY = xLength * stA.xY;
+        stA.xX = stA.xX * xLength;
+        stA.xZ = xLength * stA.xZ;
+        stA.xX = R3_BitsFloat(R3_FloatBits(stA.xX) ^ 0x80000000u);
+        stA.xY = R3_BitsFloat(R3_FloatBits(stA.xY) ^ 0x80000000u);
+        stA.xZ = R3_BitsFloat(R3_FloatBits(stA.xZ) ^ 0x80000000u);
+        p_stParsing->stPosition.xX = stA.xX + p_stCam->stReferencePoint.xX;
+        p_stParsing->stPosition.xY = stA.xY + p_stCam->stReferencePoint.xY;
+        p_stParsing->stPosition.xZ = stA.xZ + p_stCam->stReferencePoint.xZ;
+    }
+
+    uwFlags = p_stCam->uwDNMFlags;
+    if (!(uwFlags & CAM_C_uwDNMFlag_01) || !(uwFlags & CAM_C_uwDNMFlag_04)) {
+        stA.xY = p_stParsing->stPosition.xY - stCurrent.xY;
+        stA.xZ = p_stParsing->stPosition.xZ - stCurrent.xZ;
+        stA.xX = p_stParsing->stPosition.xX - stCurrent.xX;
+        DNM_fn_vDynamicsTakeCareOfLastMove(&stA, &p_stReport->m_stAbsolutePrevSpeed.m_stLinear, p_stCam->xUnknown64);
+        p_stParsing->stPosition.xX = stA.xX + stCurrent.xX;
+        p_stParsing->stPosition.xY = stA.xY + stCurrent.xY;
+        p_stParsing->stPosition.xZ = stA.xZ + stCurrent.xZ;
+    }
+
+    uwFlags = p_stCam->uwDNMFlags;
+    if (uwFlags & CAM_C_uwDNMFlag_80) {
+        /* cible : un pas devant la caméra */
+        MAT_fn_vGetRotationVectorBaseJ(p_stGlobal, &stJ);
+        stJ.xX = R3_BitsFloat(R3_FloatBits(stJ.xX) ^ 0x80000000u);
+        stJ.xY = R3_BitsFloat(R3_FloatBits(stJ.xY) ^ 0x80000000u);
+        stJ.xZ = R3_BitsFloat(R3_FloatBits(stJ.xZ) ^ 0x80000000u);
+        DNM_M_CopyVector(&stA, (MTH3D_tdstVector *)&p_stGlobal->stTransformMatrix.stCol_3);
+        p_stParsing->stVector.xX = stJ.xX + stA.xX;
+        p_stParsing->stVector.xY = stJ.xY + stA.xY;
+        p_stParsing->stVector.xZ = stJ.xZ + stA.xZ;
+        stZero.xX = DNM_C_xZero;
+        stZero.xY = DNM_C_xZero;
+        stZero.xZ = DNM_C_xZero;
+        DNM_M_CopyVector(&p_stReport->m_stAbsolutePrevPosition.m_stLinear, &stZero);
+    } else {
+        DNM_M_CopyVector(&stCurrent, &p_stParsing->stVector);
+        stMove.xY = p_stCam->stTarget.xY - stCurrent.xY;
+        stMove.xX = p_stCam->stTarget.xX - stCurrent.xX;
+        stMove.xZ = p_stCam->stTarget.xZ - stCurrent.xZ;
+        xSpeed = p_stCam->xTargetSpeed * xDT;
+        DNM_M_CopyVector(&stA, &p_stReport->m_stAbsolutePrevPosition.m_stLinear);
+        DNM_M_CopyVector(&stB, &p_stParsing->stVector);
+        DNM_fn_vDynamicsCameraPositionParsing(xSpeed, p_stCam->xTargetIncreaseSpeed, p_stCam->xTargetDecreaseSpeed,
+                                              DNM_M_xNorm(&stA), (ubiS8)(uwFlags & CAM_C_uwDNMFlag_10),
+                                              (ubiS8)(uwFlags & CAM_C_uwDNMFlag_20), &stCurrent, &stMove, &stB,
+                                              &stMoveOut);
+        DNM_fn_vDynamicsTakeCareOfLastMove(&stMoveOut, &p_stReport->m_stAbsolutePrevPosition.m_stLinear,
+                                           p_stCam->xUnknown74);
+        p_stParsing->stVector.xX = stMoveOut.xX + stCurrent.xX;
+        p_stParsing->stVector.xY = stMoveOut.xY + stCurrent.xY;
+        p_stParsing->stVector.xZ = stMoveOut.xZ + stCurrent.xZ;
+        DNM_M_CopyVector(&p_stReport->m_stAbsolutePrevPosition.m_stLinear, &stMoveOut);
+    }
+    return p_stDyn;
+}
+
+/* 0x147550 : mécanique d'une caméra pour une trame : pilotage, puis obstacles (NULL rendu par
+ * DNM_p_stObstacleCameraObstacle : rien de plus, rend NULL), puis matrices locale et globale de la caméra
+ * (axes recalculés sans le bit 0x80). Rend p_stDyn. */
+DNM_stDynamics *DNM_p_stDynamicsCameraMechanics(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO,
+                                                DNM_tdstParsingDatas *p_stParsing, void *p_vData, MTH_tdxReal xDT)
+{
+    CAM_tdstCameraMechanics_ *p_stCam = DNM_M_p_stCameraMechanics(p_stDyn);
+    DNM_stMecObstacle stObstacle;
+    MTH3D_tdstVector stPos, stNewPos, stTarget, stX, stY, stZ;
+    MAT_tdstTransformation *p_stLocal;
+
+    DNM_p_stDynamicsCameraParsing(p_stDyn, hSO, p_stParsing, p_vData, xDT);
+    DNM_M_CopyVector(&stPos, &p_stParsing->stPosition);
+    if (DNM_p_stObstacleCameraObstacle(&stObstacle, p_stDyn, p_stParsing, hSO, &stPos, &stNewPos, xDT) == NULL)
+        return NULL;
+    DNM_M_CopyVector(&p_stParsing->stPosition, &stPos);
+    DNM_M_CopyVector(&stTarget, &p_stParsing->stVector);
+    p_stLocal = (MAT_tdstTransformation *)hSO->hLocalMatrix;
+    if (!(p_stCam->uwDNMFlags & CAM_C_uwDNMFlag_80)) {
+        DNM_M_CopyVector(&stZ, &p_stCam->stRefAxisZ);
+        CAM_fn_vComputeCameraSystemAxis(p_stDyn, hSO, &stNewPos, &stTarget, &stX, &stY, &stZ);
+        MAT_fn_vSetRotationVectors(p_stLocal, &stX, &stY, &stZ);
+    }
+    if (p_stLocal->eType == MAT_C_ucIdentityMatrix)
+        p_stLocal->eType = MAT_C_ucTranslation;
+    DNM_M_CopyVector((MTH3D_tdstVector *)&p_stLocal->stTransformMatrix.stCol_3, &stNewPos);
+    p_stLocal->stTransformMatrix.stCol_3.xW = DNM_C_xOne;
+    R3_MemMove(hSO->hGlobalMatrix, p_stLocal, sizeof(MAT_tdstTransformation));
+    if (p_stDyn == NULL)
+        return NULL;
+    DNM_M_CopyVector(&p_stParsing->stVector, &stTarget);
+    return p_stDyn;
+}

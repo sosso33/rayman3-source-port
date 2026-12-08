@@ -458,4 +458,21 @@ typedef struct DX8_tdstLockedRect {
 #define D3DTS_PROJECTION 3
 #define D3DTS_WORLD 256
 
+/* ---- États de rendu mémorisés par le pilote (76 octets ; seuls les champs lus ici sont nommés) ---- */
+typedef struct GLI_tdstDX8RenderStates_ {
+    ubiU32 ulSrcBlend;                       /* +0x00 D3DRS_SRCBLEND */
+    ubiU32 ulDestBlend;                      /* +0x04 D3DRS_DESTBLEND */
+    float xCullMode;                         /* +0x08 D3DRS_CULLMODE, rangé en flottant */
+    ubiU8 aUnknown0c[0x34 - 0x0c];
+    ubiU32 ulAlphaBlendEnable;               /* +0x34 D3DRS_ALPHABLENDENABLE */
+    ubiU8 aUnknown38[0x3c - 0x38];
+    ubiU32 ulZWriteEnable;                   /* +0x3c D3DRS_ZWRITEENABLE */
+    ubiU32 ulZEnable;                        /* +0x40 D3DRS_ZENABLE */
+    ubiU8 aUnknown44[0x48 - 0x44];
+    ubiU32 ulColorWriteEnable;               /* +0x48 D3DRS_COLORWRITEENABLE */
+} GLI_tdstDX8RenderStates;
+R3_CHECK_OFFSET(GLI_tdstDX8RenderStates, ulZEnable, 0x40);
+_Static_assert(sizeof(GLI_tdstDX8RenderStates) == 0x4c, "GLI_tdstDX8RenderStates");
+extern GLI_tdstDX8RenderStates GLI_DX8_g_stRenderStates;
+
 #endif

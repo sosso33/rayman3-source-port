@@ -58,20 +58,24 @@ struct FIL_tdstConcatFile_ {
     void *d_stEntries;                        /* +0x14 */
 };
 
-/* Fichier ouvert dans un fichier concaténé (vue partielle) */
+/* Fichier ouvert dans un fichier concaténé (positions en octets dans le fichier concaténé) */
 typedef struct FIL_tdstFileInConcatFile_ {
     ubiU8 bInMemory;                          /* +0x00 comme FIL_tdstFileFormat_ */
     ubiU8 ucUnknown01;                        /* +0x01 non nul : contrôle de fin de lecture (supposé) */
-    ubiU8 aUnknown02[2];
+    ubiU8 bCacheToFill;                       /* +0x02 non nul : tampon à remplir avant de lire (supposé) */
+    ubiU8 ucUnknown03;
     void *p_vHandle;                          /* +0x04 FILE* (supposé) */
-    ubiU8 aUnknown08[0x14 - 0x08];
-    ubiU32 ulUnknown14;                       /* +0x14 */
-    ubiU32 ulUnknown18;                       /* +0x18 */
-    ubiU8 aUnknown1c[0x20 - 0x1c];
-    ubiU32 ulUnknown20;                       /* +0x20 */
-    ubiU8 aUnknown24[0x2c - 0x24];
-    ubiU32 ulUnknown2c;                       /* +0x2c */
-    void *p_vCache;                           /* +0x30 tampon de lecture (supposé) */
+    ubiU8 aUnknown08[4];
+    ubiU32 ulBeginPos;                        /* +0x0c début du fichier */
+    ubiU32 ulCurrentPos;                      /* +0x10 position de lecture (relative ; voir FIL_fn_lReadFileInConcatFile) */
+    ubiU32 ulUnknown14;                       /* +0x14 position de la prochaine lecture vers le tampon */
+    ubiU32 ulUnknown18;                       /* +0x18 fin du fichier */
+    ubiU32 ulXorKey;                          /* +0x1c clé de chiffrement des mots (0 : aucune) */
+    ubiU32 ulUnknown20;                       /* +0x20 somme de contrôle attendue (0 : pas de contrôle) */
+    ubiU32 ulCachePos;                        /* +0x24 position de lecture dans le tampon */
+    ubiU32 ulCacheSize;                       /* +0x28 octets valides dans le tampon (taille du tampon avant) */
+    ubiU32 ulUnknown2c;                       /* +0x2c somme de contrôle des mots lus */
+    void *p_vCache;                           /* +0x30 tampon de lecture */
 } FIL_tdstFileInConcatFile_;
 R3_CHECK_OFFSET(FIL_tdstFileInConcatFile_, p_vCache, 0x30);
 

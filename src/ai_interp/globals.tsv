@@ -21,7 +21,6 @@ Mmg_g_p_stCurrentModeInfo	0x274b38	4	Mmg_tdstModeInfo* : modes d'allocation (8 o
 Mmg_g_a_ucNbBlocksOfModule	0x274b3c	256	ubiU8[256] : nombre de blocs de chaque module (Mmg)
 Mmg_g_ucLastBlock	0x44d1	1	ubiU8 : bloc du dernier Mmg_fn_vWhereIs réussi (zone du TOC)
 Mmg_g_ucLastModule	0x44d2	1	ubiU8 : module du dernier Mmg_fn_vWhereIs réussi (zone du TOC)
-EngMain_g_stMainInfo	0x20a9b8	1344	EngMain_tdstMainInfo : informations de l'application (instance +0x420, fenêtre +0x424, fil principal +0x428, périphérique GLD +0x434, ligne de commande +0x440 ; taille supposée)
 TXT_g_ucFontLoaded	0x206bb8	1	ubiU8 : remis à 0 par fn_vInitFont (rôle supposé)
 TXT_g_ucFontState	0x1fb0c0	1	ubiU8 : remis à 0 par fn_vInitFont (rôle supposé)
 AI_g_bMetaActionRunning	0x16fcea	1	ubiU8 : une méta-action a été évaluée pendant l'image (supposé)

@@ -236,7 +236,7 @@ typedef struct COL_tdstGVForCollision {
     COL_tdstIndexedSphere *p_stSphere2;              /* +0x22c */
     MTH3D_tdstVector stSwapCenter;                   /* +0x230 centre échangé avec stT0Center (supposé) */
     MTH3D_tdstVector *p_stCenterPoint1;              /* +0x23c point centre de la sphère courante de l'objet 1 */
-    ubiU8 aUnknown240[4];
+    MTH3D_tdstVector *p_stCenterPoint2;              /* +0x240 point centre de la sphère courante de l'objet 2 */
     MTH_tdxReal xSwapRadius;                         /* +0x244 rayon échangé avec xRadius (supposé) */
     ubiU8 bSwapped;                                  /* +0x248 */
     ubiU8 aPad249;
@@ -340,5 +340,20 @@ void COL_fn_vComputeBoundingSphereOfOneSphereAndOnePoint(MTH3D_tdstVector *p_stC
                                                          MTH3D_tdstVector *p_stCenter1, MTH_tdxReal xRadius1,
                                                          MTH3D_tdstVector *p_stPoint);
 void COL_fn_vEnlargeSphereIfNecessary(COL_tdstGVForCollision *p_stGV);
+
+/* Vague 5 */
+MTH3D_tdstVector *COL_fn_pGetCenterPointOfBoundingSphere(COL_tdstBoundingSphere *p_stSphere);
+void COL_fn_vAddInStaticCollisionTable(MTH_tdxReal xRate, MTH3D_tdstVector *p_stTranslation, MTH3D_tdstVector *p_stContact,
+                                       MTH3D_tdstVector *p_stNormal, GMT_tdstGameMaterial *hMat1,
+                                       GMT_tdstGameMaterial *hMat2, ubiS16 xType1, ubiS16 xType2, void *p_vParameter,
+                                       ubiS16 xParameter, MTH3D_tdstVector *p_stMove, MTH_tdxReal xRadius,
+                                       MTH3D_tdstVector *p_stStart);
+void COL_fn_vCollideStaticSphereWithStaticSphere(COL_tdstGVForCollision *p_stGV);
+void COL_fn_vNewStaticCollisionForCharacter(HIE_tdstSuperObject *hCharacter, HIE_tdstSuperObject *hSector,
+                                            MAT_tdstTransformation *p_stT1, MAT_tdstTransformation *p_stT0);
+/* autres modules */
+void COL_fn_vStaticCollisionWithPartOfTreeForSector(HIE_tdstSuperObject *hCharacter, HIE_tdstSuperObject *hNode,
+                                                    COL_tdstCollideObject *p_stObj, MAT_tdstTransformation *p_stT1,
+                                                    MAT_tdstTransformation *p_stT0);
 
 #endif

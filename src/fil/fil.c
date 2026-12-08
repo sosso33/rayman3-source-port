@@ -382,3 +382,111 @@ void FIL_fn_vCloseFileInConcatFile(FIL_tdstFileInConcatFile_ **p_p_stFile)
         *p_p_stFile = NULL;
     }
 }
+
+/* ======================================================================================================
+ * Lecture dans un fichier concaténé (lot systeme)
+ * ====================================================================================================== */
+
+/* Copie de ulSize octets ; 1, 2, 4 et 8 octets par une seule lecture (8 : lfd / stfd, copie des bits) */
+static void FIL_fn_vCopyBytes(void *p_vDst, void *p_vSrc, ubiS32 lSize)
+{
+    switch (lSize) {
+    case 1:
+        *(ubiU8 *)p_vDst = *(ubiU8 *)p_vSrc;
+        break;
+    case 2:
+        *(ubiU16 *)p_vDst = *(ubiU16 *)p_vSrc;
+        break;
+    case 4:
+        *(ubiU32 *)p_vDst = *(ubiU32 *)p_vSrc;
+        break;
+    case 8:
+        *(double *)p_vDst = *(double *)p_vSrc;
+        break;
+    default:
+        R3_MemMove(p_vDst, p_vSrc, lSize);
+        break;
+    }
+}
+
+/* 0xa11d0 — remplit le tampon depuis la position courante ramenée à un multiple de 4 depuis le début du fichier ;
+ * déchiffre les mots (clé ulXorKey) et cumule la somme de contrôle (mots lus en petit-boutiste). Rend le nombre
+ * d'octets lus */
+ubiU32 FIL_fn_ulReadFromFileToCacheInConcatFile(FIL_tdstFileInConcatFile_ *p_stFile)
+{
+    ubiU32 ulMisalignment = 0;
+    ubiU32 ulRead, ulNbWords, i;
+    ubiU32 ulPadding = (p_stFile->ulUnknown14 - p_stFile->ulBeginPos) & 3;
+
+    if (ulPadding != 0) {
+        p_stFile->ulUnknown14 -= ulPadding;
+        ulMisalignment = ulPadding;
+    }
+    fseek((R3_FILE *)p_stFile->p_vHandle, p_stFile->ulUnknown14, 0);
+    if (p_stFile->ulUnknown14 + p_stFile->ulCacheSize > p_stFile->ulUnknown18)
+        ulRead = fread(p_stFile->p_vCache, 1, p_stFile->ulUnknown18 - p_stFile->ulUnknown14,
+                       (R3_FILE *)p_stFile->p_vHandle);
+    else
+        ulRead = fread(p_stFile->p_vCache, 1, p_stFile->ulCacheSize, (R3_FILE *)p_stFile->p_vHandle);
+    p_stFile->ulUnknown14 += ulRead;
+    p_stFile->ulCachePos = ulMisalignment;
+    p_stFile->ulCacheSize = ulRead;
+    p_stFile->bCacheToFill = 0;
+    if (p_stFile->ulXorKey != 0 || p_stFile->ulUnknown20 != 0) {
+        ulNbWords = ulRead >> 2;
+        for (i = 0; i < ulNbWords; i++) {
+            if (p_stFile->ulXorKey != 0)
+                ((ubiU32 *)p_stFile->p_vCache)[i] ^= p_stFile->ulXorKey;
+            if (p_stFile->ulUnknown20 != 0) {
+                ubiU8 *p_ucWord = (ubiU8 *)p_stFile->p_vCache + 4 * i;
+
+                p_stFile->ulUnknown2c += (ubiU32)p_ucWord[0] | ((ubiU32)p_ucWord[1] << 8)
+                                         | ((ubiU32)p_ucWord[2] << 16) | ((ubiU32)p_ucWord[3] << 24);
+            }
+        }
+    }
+    return ulRead;
+}
+
+/* 0xa0e30 — lit lCount éléments de lSize octets (au plus ce qui reste du fichier) par le tampon ; rend le nombre
+ * d'éléments lus. ulCurrentPos avance mal quand la lecture déborde du tampon (comme l'original : il reçoit ce
+ * qui reste à lire, pas ce qui a été lu) */
+ubiS32 FIL_fn_lReadFileInConcatFile(void *p_vDst, ubiS32 lSize, ubiS32 lCount, FIL_tdstFileInConcatFile_ *p_stFile)
+{
+    ubiS32 lNbRead = 0;
+    ubiU32 ulTotal, ulAvailable, ulPart;
+    ubiS32 lRemaining;
+    ubiU8 *p_ucDst;
+
+    if (p_stFile == NULL)
+        return 0;
+    ulTotal = lSize * lCount;
+    if ((ubiS32)ulTotal <= 0)
+        return 0;
+    ulAvailable = (p_stFile->ulCacheSize - p_stFile->ulCachePos) + (p_stFile->ulUnknown18 - p_stFile->ulUnknown14);
+    if (ulTotal > ulAvailable)
+        ulTotal = ulAvailable;
+    lNbRead = (ubiS32)ulTotal / lSize;
+    lRemaining = (ubiS32)ulTotal;
+    p_ucDst = (ubiU8 *)p_vDst;
+    while (lRemaining != 0) {
+        if (p_stFile->bCacheToFill == 0 && !(p_stFile->ulCachePos + lRemaining > p_stFile->ulCacheSize)) {
+            FIL_fn_vCopyBytes(p_ucDst, (ubiU8 *)p_stFile->p_vCache + p_stFile->ulCachePos, lRemaining);
+            p_ucDst += lRemaining;
+            p_stFile->ulCachePos += lRemaining;
+            p_stFile->ulCurrentPos += lRemaining;
+            lRemaining = 0;
+        } else if (p_stFile->bCacheToFill == 0 && p_stFile->ulCachePos < p_stFile->ulCacheSize) {
+            ulPart = p_stFile->ulCacheSize - p_stFile->ulCachePos;
+            FIL_fn_vCopyBytes(p_ucDst, (ubiU8 *)p_stFile->p_vCache + p_stFile->ulCachePos, (ubiS32)ulPart);
+            ulPart = p_stFile->ulCacheSize - p_stFile->ulCachePos;
+            p_ucDst += ulPart;
+            p_stFile->ulCachePos = p_stFile->ulCacheSize;
+            lRemaining -= ulPart;
+            p_stFile->ulCurrentPos += lRemaining;
+        } else {
+            FIL_fn_ulReadFromFileToCacheInConcatFile(p_stFile);
+        }
+    }
+    return lNbRead;
+}

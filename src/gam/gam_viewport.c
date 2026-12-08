@@ -6,6 +6,7 @@
 #include "gam.h"
 #include "../geo/geo.h"
 #include "../cam/cam_types.h"
+#include "../platform/r3_port.h"
 
 /* Liste d'identifiants (types d'acteurs ou familles) à charger */
 #define GAM_C_lMaxIdsToLoad 16
@@ -402,4 +403,193 @@ ubiS8 GAM_MultiVP_fn_bWriteFrameToViewPort(ubiU8 ucViewport)
     CHEAP_DisplayAllAuras(p_stVpt);
     GLD_bEndWriteToDevice(p_stEngine->swDisplayDevice, p_stVpt);
     return cResult;
+}
+
+/* ======================================================================================================
+ * Multi-écran : disposition des fenêtres (lot systeme)
+ * ====================================================================================================== */
+
+#define GAM_C_xFullPercent 100.0f
+#define GAM_C_ulFullPercent 100
+#define GAM_C_ucStretchedViewports 1          /* ucUnknown0d6 : fenêtres étirées sur tout l'écran (supposé) */
+#define GAM_C_ulChangeSize 1                  /* modes de fn_vChangeViewPortPercent */
+#define GAM_C_ulChangeMode3 3                 /* (rôle inconnu : dernier paramètre 360) */
+#define GAM_C_ulChangePosition 5
+#define GAM_C_ulInfinite 0xffffffffu
+
+void fn_vChangeViewPortPercent(ubiU8 ucViewport, ubiU32 bMainViewport, ubiU32 ulMode, ubiU32 ulWidth,
+                               ubiU32 ulHeight, ubiU32 ulUnused6, ubiU32 ulUnused7, ubiU32 ulUnused8,
+                               ubiU32 ulUnused9, ubiS32 lX, ubiS32 lY);
+ACP_tdxBool GLD_bSetViewportPosition(ubiS16 hDev, ubiS16 hVpt, GLD_tdstViewportAttributes *p_stVpt);
+void GAM_MultiVP_fn_vAdjustViewPortSizeAndPosition(ubiU8 ucNbPlayers, ubiU8 ucNbColumns);
+void GAM_MultiVP_fn_vInvertOneVP(ubiU8 bMainViewports, ubiU8 ucViewport1, ubiU8 ucViewport2);
+
+/* Taille (en %) puis position (en %) de la fenêtre principale (bMain = 1) ou fixe (0) */
+static void GAM_fn_vSetViewportPercent(ubiU8 ucViewport, ubiU32 bMain, ubiU32 ulWidth, ubiU32 ulHeight, ubiS32 lX,
+                                       ubiS32 lY)
+{
+    fn_vChangeViewPortPercent(ucViewport, bMain, GAM_C_ulChangeSize, ulWidth, ulHeight, 0, 0, 0, 0, 0, 0);
+    fn_vChangeViewPortPercent(ucViewport, bMain, GAM_C_ulChangePosition, 0, 0, 0, 0, 0, 0, lX, lY);
+}
+
+/* 0x1b2490 — même taille et même position pour les deux fenêtres (fixe puis principale) de ucViewport */
+void GAM_MultiVP_fn_vChangeOneVPSizeAndPositionPercent(ubiU8 ucViewport, ubiU32 *a2_ulSize, ubiU32 *a2_ulPosition)
+{
+    ubiS32 i;
+
+    for (i = 0; i < 2; i++) {
+        fn_vChangeViewPortPercent(ucViewport, i, GAM_C_ulChangeSize, a2_ulSize[0], a2_ulSize[1], 0, 0, 0, 0, 0, 0);
+        fn_vChangeViewPortPercent(ucViewport, i, GAM_C_ulChangePosition, 0, 0, 0, 0, 0, 0, a2_ulPosition[0],
+                                  a2_ulPosition[1]);
+    }
+}
+
+/* 0x1b25b0 — répartit ucNbPlayers fenêtres sur ucNbColumns colonnes : cases étirées (ucUnknown0d6 = 1) ou
+ * carrées et centrées ; si toutes les fenêtres suivent le même joueur, la première occupe tout l'écran */
+void GAM_MultiVP_fn_vAdjustViewPortSizeAndPosition(ubiU8 ucNbPlayers, ubiU8 ucNbColumns)
+{
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
+    ubiU8 ucNbRows = (ubiU8)(ucNbPlayers / ucNbColumns);
+    ubiU16 uwWidth, uwHeight, uwFirstX = 0, uwFirstY = 0, uwX, uwY;
+    ubiU8 i;
+
+    if (ucNbPlayers % ucNbColumns != 0)
+        ucNbRows = (ubiU8)(ucNbRows + 1);
+    if (p_stEngine->ucUnknown0d6 == GAM_C_ucStretchedViewports) {
+        uwWidth = (ubiU16)R3_FloatToS32(GAM_C_xFullPercent / (MTH_tdxReal)ucNbColumns);
+        uwHeight = (ubiU16)R3_FloatToS32(GAM_C_xFullPercent / (MTH_tdxReal)ucNbRows);
+    } else if (ucNbRows > ucNbColumns) {
+        uwHeight = (ubiU16)R3_FloatToS32(GAM_C_xFullPercent / (MTH_tdxReal)ucNbRows);
+        uwWidth = uwHeight;
+        uwFirstX = (ubiU16)((ubiS32)(GAM_C_ulFullPercent - uwHeight * ucNbColumns) / 2);
+    } else {
+        uwWidth = (ubiU16)R3_FloatToS32(GAM_C_xFullPercent / (MTH_tdxReal)ucNbColumns);
+        uwHeight = uwWidth;
+        uwFirstY = (ubiU16)((ubiS32)(GAM_C_ulFullPercent - uwWidth * ucNbRows) / 2);
+    }
+
+    uwY = uwFirstY;
+    uwX = uwFirstX;
+    for (i = 0; i < ucNbPlayers; i++) {
+        GAM_fn_vSetViewportPercent(i, 1, uwWidth, uwHeight, uwX, uwY);
+        GAM_fn_vSetViewportPercent(i, 0, uwWidth, uwHeight, uwX, uwY);
+        if ((i + 1) % ucNbColumns != 0) {
+            uwX = (ubiU16)(uwX + uwWidth);
+        } else {
+            uwY = (ubiU16)(uwY + uwHeight);
+            uwX = uwFirstX;
+        }
+    }
+
+    if (p_stEngine->bSamePlayerInAllViewports != 0) {
+        fn_vChangeViewPortPercent(0, 1, GAM_C_ulChangeSize, GAM_C_ulFullPercent, GAM_C_ulFullPercent, 0, 0, 0, 0,
+                                  0, 0);
+        fn_vChangeViewPortPercent(0, 0, GAM_C_ulChangeSize, GAM_C_ulFullPercent, GAM_C_ulFullPercent, 0, 0, 0, 0,
+                                  0, 0);
+        fn_vChangeViewPortPercent(1, 1, GAM_C_ulChangeMode3, 0, 0, 0, 0, 0, 0, 0, 360);
+        fn_vChangeViewPortPercent(1, 1, GAM_C_ulChangeSize, 25, 25, 0, 0, 0, 0, 0, 0);
+    }
+}
+
+/* Nombre de joueurs entre 1 et GAM_C_ucMaxNumberOfPlayers, colonnes au moins 1, puis disposition */
+static void GAM_fn_vSetPlayersAndColumns(ubiU8 ucNbPlayers, ubiU8 ucNbColumns)
+{
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
+    ubiU8 ucPlayers = (ubiU8)(ucNbPlayers < 1 ? 1 : ucNbPlayers);
+    ubiU8 ucColumns = (ubiU8)(ucNbColumns < 1 ? 1 : ucNbColumns);
+
+    p_stEngine->ucNumberOfPlayers = ucPlayers > GAM_C_ucMaxNumberOfPlayers ? GAM_C_ucMaxNumberOfPlayers : ucPlayers;
+    p_stEngine->ucNumberOfColumns = ucColumns;
+    GAM_MultiVP_fn_vAdjustViewPortSizeAndPosition(p_stEngine->ucNumberOfPlayers, ucColumns);
+}
+
+/* 0x1b2990 — début du mode multijoueur : plus de joueur associé ; disposition (deux fenêtres l'une sous l'autre
+ * si toutes suivent le même joueur), puis association des joueurs principaux */
+void GAM_MultiVP_fn_vInitMultiPlayerMode(void)
+{
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
+    ubiU32 bSamePlayer = p_stEngine->bSamePlayerInAllViewports;
+    ubiS32 i;
+
+    for (i = 0; i < GAM_C_ucMaxNumberOfPlayers; i++)
+        p_stEngine->a_hMainPlayer[i] = NULL;
+    if (bSamePlayer == 0) {
+        GAM_fn_vSetPlayersAndColumns(p_stEngine->ucNumberOfPlayers, p_stEngine->ucNumberOfColumns);
+    } else {
+        p_stEngine->ucNumberOfColumns = 1;
+        p_stEngine->ucNumberOfPlayers = 2;
+        GAM_MultiVP_fn_vAdjustViewPortSizeAndPosition(2, 1);
+    }
+    /* même boucle que GAM_MultiVP_fn_vAutoAssociateMainPlayersForViewPorts (recopiée dans l'original) */
+    GAM_MultiVP_fn_vAutoAssociateMainPlayersForViewPorts();
+}
+
+/* 0x1b22a0 — échange les positions de deux fenêtres principales (bMainViewports = 1) ou fixes, et recale leurs
+ * caméras ; sous le sémaphore de dessin */
+void GAM_MultiVP_fn_vInvertOneVP(ubiU8 bMainViewports, ubiU8 ucViewport1, ubiU8 ucViewport2)
+{
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
+    GLI_tdstCamera_ *p_stCamera1 = NULL;     /* non initialisés dans l'original (nuls au banc) */
+    GLI_tdstCamera_ *p_stCamera2 = NULL;
+    GLD_tdstViewportAttributes stAttributes1, stAttributes2;
+    ubiS16 *a_swViewport;
+
+    WaitForSingleObject(p_stEngine->hDrawSemaphore, GAM_C_ulInfinite);
+    a_swViewport = bMainViewports == 1 ? p_stEngine->a_swViewport : p_stEngine->a_swFixViewport;
+    GLI_xGetViewportCamera(p_stEngine->swDisplayDevice, a_swViewport[ucViewport1], &p_stCamera1);
+    GLI_xGetViewportCamera(p_stEngine->swDisplayDevice, a_swViewport[ucViewport2], &p_stCamera2);
+    if (p_stCamera1 != NULL && p_stCamera2 != NULL) {
+        GLD_bGetViewportAttributes(p_stEngine->swDisplayDevice, a_swViewport[ucViewport1], &stAttributes1);
+        GLD_bGetViewportAttributes(p_stEngine->swDisplayDevice, a_swViewport[ucViewport2], &stAttributes2);
+        GLD_bSetViewportPosition(p_stEngine->swDisplayDevice, a_swViewport[ucViewport1], &stAttributes2);
+        GLI_xAdjustCameraToViewport(p_stEngine->swDisplayDevice, a_swViewport[ucViewport1], p_stCamera1);
+        GLD_bSetViewportPosition(p_stEngine->swDisplayDevice, a_swViewport[ucViewport2], &stAttributes1);
+        GLI_xAdjustCameraToViewport(p_stEngine->swDisplayDevice, a_swViewport[ucViewport2], p_stCamera2);
+    }
+    ReleaseSemaphore(p_stEngine->hDrawSemaphore, 1, NULL);
+}
+
+/* 0x1b2c50 — échange deux fenêtres (principales et fixes) */
+void GAM_MultiVP_fn_vInvertViewPorts(ubiU8 ucViewport1, ubiU8 ucViewport2)
+{
+    ubiU8 ucNb = GAM_g_stEngineStructure.ucNumberOfPlayers;
+
+    if (ucViewport1 < ucNb && ucViewport2 < ucNb && ucViewport1 != ucViewport2) {
+        GAM_MultiVP_fn_vInvertOneVP(0, ucViewport1, ucViewport2);
+        GAM_MultiVP_fn_vInvertOneVP(1, ucViewport1, ucViewport2);
+    }
+}
+
+/* 0x1b2d10 */
+void GAM_MultiVP_fn_vSetAspectRatio(ubiU8 ucAspectRatio)
+{
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
+
+    if (ucAspectRatio != p_stEngine->ucUnknown0d6) {
+        p_stEngine->ucUnknown0d6 = ucAspectRatio;
+        GAM_MultiVP_fn_vAdjustViewPortSizeAndPosition(p_stEngine->ucNumberOfPlayers, p_stEngine->ucNumberOfColumns);
+    }
+}
+
+/* 0x1b2e40 — joueur suivi par la fenêtre (et cible de sa caméra) */
+void GAM_MultiVP_fn_vSetPlayerForViewPort(ubiU8 ucViewport, HIE_tdstSuperObject *hPlayer)
+{
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
+    HIE_tdstSuperObject *hCamera;
+
+    if (ucViewport > p_stEngine->ucNumberOfPlayers)
+        return;
+    hCamera = CAM_fn_hGetActiveCamera(ucViewport);
+    if (hCamera != NULL) {
+        tdstEngineObject *p_stCamObject = (tdstEngineObject *)hCamera->hLinkedObject;
+
+        CAM_fn_vCineInfoSetSuperObjectTargeted(p_stCamObject->h_Cineinfo->hCurrent, hPlayer);
+    }
+    p_stEngine->a_hMainPlayer[ucViewport] = hPlayer;
+}
+
+/* 0x1b2f10 */
+void GAM_MultiVP_fn_vSetNumberOfPlayers(ubiU8 ucNbPlayers, ubiU8 ucNbColumns)
+{
+    GAM_fn_vSetPlayersAndColumns(ucNbPlayers, ucNbColumns);
 }

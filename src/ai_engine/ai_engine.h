@@ -79,6 +79,39 @@ typedef struct tdstA3dQuaternion {
 } tdstA3dQuaternion;
 
 /* ======================================================================================================
+ * Menu 2D (M2D)
+ * ====================================================================================================== */
+#define M2D_C_lNbEntriesMax 50
+
+/* Page du menu (2672 octets ; vue partielle) */
+typedef struct tdstMenuPage {
+    ubiU8 aUnknown000[4];
+    ubiS32 lPageType;                         /* +0x04 */
+    ubiU8 aUnknown008[0x9fe - 0x8];
+    signed char a_cGrayed[M2D_C_lNbEntriesMax]; /* +0x9fe ligne grisée (non sélectionnable) */
+    signed char a_cValues[M2D_C_lNbEntriesMax]; /* +0xa30 valeur de la ligne (choix courant) */
+    ubiU8 aPadA62[2];
+    ubiU32 ulNbLines;                         /* +0xa64 lignes affichées */
+    ubiU32 ulNbEntries;                       /* +0xa68 lignes de la page (au-delà de ulNbLines : défilement) */
+    ubiU32 ulFirstEntry;                      /* +0xa6c première ligne affichée (défilement) */
+} tdstMenuPage;
+R3_CHECK_OFFSET(tdstMenuPage, a_cValues, 0xa30);
+R3_CHECK_OFFSET(tdstMenuPage, ulFirstEntry, 0xa6c);
+_Static_assert(sizeof(tdstMenuPage) == 2672, "tdstMenuPage");
+
+extern tdstMenuPage M2D_g_a_stPages[];
+
+/* Nom d'une photo (52 octets) ; le même tableau sert aussi au nom du joueur (champ +8, supposé) */
+typedef struct tdstSnapShotName {
+    ubiU8 aUnknown00[8];
+    char szShortName[8];                      /* +0x08 */
+    char szFileName[36];                      /* +0x10 */
+} tdstSnapShotName;
+_Static_assert(sizeof(tdstSnapShotName) == 52, "tdstSnapShotName");
+
+extern tdstSnapShotName GAM_g_a_stSnapShotNames[];
+
+/* ======================================================================================================
  * Divers
  * ====================================================================================================== */
 

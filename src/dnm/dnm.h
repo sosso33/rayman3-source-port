@@ -27,4 +27,18 @@ void DNM_fn_vInitDynamic(DNM_stDynamics *p_stDyn, void *p_vIdCard);
 void DNM_fn_vDynamicsTakeCareOfLastMove(MTH3D_tdstVector *p_stMove, MTH3D_tdstVector *p_stLastMove,
                                         MTH_tdxReal xRatio);
 
+/* Vague 5 : mécanique des caméras */
+void DNM_fn_vDynamicsCameraPositionParsing(MTH_tdxReal xSpeed, MTH_tdxReal xIncreaseSpeed, MTH_tdxReal xDecreaseSpeed,
+                                           MTH_tdxReal xLastSpeed, ubiS8 cNoParsing, ubiS8 cNoInertia,
+                                           MTH3D_tdstVector *p_stCurrent, MTH3D_tdstVector *p_stMove,
+                                           MTH3D_tdstVector *p_stOut, MTH3D_tdstVector *p_stMoveOut);
+DNM_stDynamics *DNM_p_stDynamicsCameraParsing(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO,
+                                              DNM_tdstParsingDatas *p_stParsing, void *p_vUnused, MTH_tdxReal xDT);
+DNM_stDynamics *DNM_p_stDynamicsCameraMechanics(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO,
+                                                DNM_tdstParsingDatas *p_stParsing, void *p_vData, MTH_tdxReal xDT);
+DNM_stMecObstacle *DNM_p_stObstacleCameraObstacle(DNM_stMecObstacle *p_stObstacle, DNM_stDynamics *p_stDyn,
+                                                  DNM_tdstParsingDatas *p_stParsing, HIE_tdstSuperObject *hSO,
+                                                  MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stNewPos,
+                                                  MTH_tdxReal xDT);
+
 #endif

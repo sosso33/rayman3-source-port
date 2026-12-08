@@ -1,7 +1,6 @@
 HMU_g_bIsInitialized	0x1e1c18	1	ubiU8 : gestionnaire initialisé (mis à 1 par HMU_fn_vFirstInit)
 HMU_g_ucModuleId	0x133c7	1	ubiU8 : identifiant du module HMU auprès de Mmg/Erm (0xff tant que non attribué)
 HMU_g_stMemoryInfo	0x274ad8	64	HMU_tdstMemoryInfo : blocs courants, blocs créés, allocations par bloc (voir src/hmu/hmu.h)
-Mmg_g_a_p_stBlocksInfoOfModule	0x274c3c	64	tdstBlockInfoPriv*[] (module Mmg) : descriptions des blocs de chaque module, indexées par identifiant de module (taille estimée : 16 modules au moins)
 HMU_g_stCriticalSection	0x1e1c38	24	R3_CRITICAL_SECTION : section critique du gestionnaire de mémoire
 HMU_g_bCriticalSectionCreated	0x1e1c50	1	ubiU8 : section critique HMU_g_stCriticalSection initialisée
 HMU_g_a_p_vSndBlocks	0x1e0c60	4000	void*[1000] : blocs du son alloués par malloc avant l'initialisation de HMU

@@ -2,5 +2,5 @@ SAV2_g_bVibrationsEnabled	0x1248c	4	ubiS32 : vibrations activées dans les optio
 SAV2_g_ucModuleId	0x133c5	1	ubiU8 : identifiant du module auprès des gestionnaires d'erreurs et de mémoire
 SAV2_g_p_stExistingSaveFiles	0x24c504	4	FIL_tdstFileNameList* : fichiers de sauvegarde trouvés
 SAV2_g_ucLastError	0x24c5fc	1	ubiU8 : erreur de la dernière opération (0 : aucune ; supposé)
-MMG_g_a_p_stBlockInfoPriv	0x274c3c	1024	tdstBlockInfoPriv*[256] : blocs mémoire de chaque module, indexés par l'identifiant (taille supposée)
-SAV2_g_stList	0x24c508	236	SAV2_tdstList : en-tête de la liste des champs sauvegardés (vue partielle)
+SAV2_g_stList	0x24c508	244	SAV2_tdstList : en-tête de la liste des champs sauvegardés (vue partielle)
+SAV2_g_a_ucTypeSize	0x24c4fc	8	ubiU8[8] : taille d'une valeur de chaque type (SAV2_C_eType…)

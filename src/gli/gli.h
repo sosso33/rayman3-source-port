@@ -478,6 +478,14 @@ R3_CHECK_OFFSET(GLI_tdstZListe, p_stCurrentLightSet, 0x32038);
 
 /* Paramètres de brouillard (opaque ; GLI_DRV_vComputeFogEffect passe les grosses globales elles-mêmes) */
 typedef struct tdstFogParams_ tdstFogParams;
+/* Vue partielle (taille inconnue) */
+struct tdstFogParams_ {
+    MTH_tdxReal xParam00;                    /* +0x00 */
+    MTH_tdxReal xParam04;                    /* +0x04 */
+    MTH_tdxReal xFarDistance;                /* +0x08 au-delà, les jeux visuels ne sont pas dessinés (supposé) */
+    MTH_tdxReal xParam0c;                    /* +0x0c */
+    MTH_tdxReal xParam10;                    /* +0x10 */
+};
 
 /* Modificateur (volume dynamique) mémorisé pour le dessin (36 octets, noms supposés) */
 #define GLI_C_lMaxModifiers 100

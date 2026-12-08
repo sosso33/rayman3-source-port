@@ -272,7 +272,7 @@ void VIG_fn_vInitVignette(void)
 #define VIG_C_lMessageBoxCancel 2               /* IDCANCEL */
 #define VIG_C_eSynchroDefault 255
 
-extern ubiU8 AI_g_ucExecuteVariableFlag;        /* en fait : début du chemin du CD (chaîne), voir vig.c */
+extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé) */
 
 /* Recopie la vignette dans la fenêtre de rendu et échange les tampons, sous la protection du sémaphore */
 static void VIG_fn_vBlitAndFlip(VIG_tdstVignetteStructure *p_stVig)
@@ -384,7 +384,7 @@ void VIG_fn_vOpenBigFileVignette(char *szName)
     VIG_g_p_stBigFileVignette = FIL_fn_vOpenConcatFile(szName);
     if (VIG_g_p_stBigFileVignette == NULL) {
         strcpy(szSavedName, szName);
-        sprintf(szName, "%s\\%s", (char *)&AI_g_ucExecuteVariableFlag, szSavedName);
+        sprintf(szName, "%s\\%s", GAM_g_szRootDirectory, szSavedName);
         VIG_g_p_stBigFileVignette = FIL_fn_vOpenConcatFile(szName);
         while (VIG_g_p_stBigFileVignette == NULL) {
             if (Erm_fn_iMessageBox((char *)"Please insert the CD", (char *)"Please insert the CD", VIG_C_ulInsertCDStyle) ==

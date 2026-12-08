@@ -42,13 +42,21 @@ typedef struct AGO_tdstPart {
     MTH3D_tdstVector stInitialPosition;       /* +0x1c */
     ubiU32 ulUnknown28;                       /* +0x28 */
     MTH3D_tdstVector stSpeed;                 /* +0x2c */
-    ubiU32 a_ulUnknown38[6];                  /* +0x38 */
+    ubiU32 ulUnknown38;                       /* +0x38 */
+    MTH_tdxReal xParam3c;                     /* +0x3c paramètres propres au type (CreateType…AGO) */
+    MTH_tdxReal xParam40;                     /* +0x40 */
+    MTH_tdxReal xParam44;                     /* +0x44 */
+    ubiU32 ulUnknown48;                       /* +0x48 */
+    ubiU32 ulParam4c;                         /* +0x4c */
     MTH_tdxReal xSize1;                       /* +0x50 */
     MTH_tdxReal xSize2;                       /* +0x54 */
-    ubiU32 a_ulUnknown58[4];                  /* +0x58 */
+    MTH_tdxReal xParam58;                     /* +0x58 */
+    MTH_tdxReal xParam5c;                     /* +0x5c paramètres propres au type (CreateType…AGO) */
+    MTH_tdxReal xParam60;                     /* +0x60 */
+    MTH_tdxReal xFadeSpeed;                   /* +0x64 vitesse d'extinction (supposé) */
     MTH_tdxReal xUnknown68;                   /* +0x68 */
     AGO_tdstMaterial_ *p_stMaterial;          /* +0x6c */
-    ubiU32 ulUnknown70;                       /* +0x70 */
+    MTH_tdxReal xParam70;                     /* +0x70 */
     ubiU32 ulUnknown74;                       /* +0x74 */
     ubiU32 ulDisplayGroup;                    /* +0x78 particules affichées ensemble (AGO_vReDisplayAllParts) */
     ubiU32 bDisplayed;                        /* +0x7c */
@@ -157,12 +165,16 @@ typedef struct AGO2_Part_ {
     MTH_tdxReal xFadeSpeed;                   /* +0x5c vitesse d'extinction (feu, flot ; supposé) */
     MTH_tdxReal xSizeX;                       /* +0x60 */
     MTH_tdxReal xSizeY;                       /* +0x64 */
-    ubiU8 aUnknown68[0x70 - 0x68];            /* +0x68 */
+    MTH_tdxReal xShrinkSpeed;                 /* +0x68 vitesse de rétrécissement (AGO2_ShrinkNormal, …) */
+    MTH_tdxReal xLowerZLimit;                 /* +0x6c sous cette hauteur, une goutte de pluie est relancée */
     ubiU32 ulMemHandle;                       /* +0x70 poignée AGO2_MEM des particules du groupe (0 : aucune) */
     ubiS32 lNbParticles;                      /* +0x74 nombre de particules du groupe (supposé) */
     ubiU8 aUnknown78[0x90 - 0x78];            /* +0x78 */
-    MTH_tdxReal xScale;                       /* +0x90 taille des éclats de glace */
-    ubiU8 aUnknown94[0x3c];                   /* +0x94 */
+    MTH_tdxReal xScale;                       /* +0x90 taille des éclats de glace, rayon du cylindre (supposé) */
+    MTH_tdxReal xScale2;                      /* +0x94 hauteur du cylindre (supposé) */
+    ubiU8 aUnknown98[0xc0 - 0x98];            /* +0x98 */
+    MTH_tdxReal xWallId;                      /* +0xc0 identifiant du mur de feu (AGO2_CreateFireWall) */
+    ubiU8 aUnknownC4[0xc];                    /* +0xc4 */
 } AGO2_Part_;
 typedef AGO2_Part_ AGO2_tdstPart;
 R3_CHECK_OFFSET(AGO2_Part_, stEnd, 0x48);
@@ -209,6 +221,45 @@ typedef struct AGO3_tdstDigitalScoreSlot {
     ubiU32 ulUnknown00;                       /* +0x00 */
     ubiU32 ulHandle;                          /* +0x04 poignée AGO2_MEM de l'AGO3_DigitalScoreDisplay (0 : aucun) */
 } AGO3_tdstDigitalScoreSlot;
+
+/* Fonctions d'un type AGO2 (28 octets) ; seules celles de l'affichage sont identifiées */
+#define AGO2_C_ulNbTypes 50
+typedef struct AGO2_tdstTypeDesc {
+    void *p_vFunction00;                                           /* +0x00 */
+    void (*p_fnBeginDisplay)(GLD_tdstViewportAttributes *p_stVpt); /* +0x04 avant les particules du type */
+    void *p_vFunction08;                                           /* +0x08 */
+    void (*p_fnEndDisplay)(GLD_tdstViewportAttributes *p_stVpt);   /* +0x0c après les particules du type */
+    void *a_p_vFunctions10[3];                                     /* +0x10 */
+} AGO2_tdstTypeDesc;
+_Static_assert(sizeof(AGO2_tdstTypeDesc) == 28, "AGO2_tdstTypeDesc");
+
+/* Vecteur à quatre composantes des créateurs AGO2 (AGO_V4D) */
+typedef struct AGO_V4D_ {
+    MTH_tdxReal xX, xY, xZ, xW;
+} AGO_V4D_;
+typedef AGO_V4D_ AGO_V4D;
+
+/* Créateur d'un type AGO2 (paramètres d'après le nom décoré ; rend 1 si la particule est créée) */
+#define AGO2_M_CREATE_PARAMS                                                                                         \
+    ubiU32 ulType, AGO2_Part_ *p_stPart, AGO_V4D *p_stV1, AGO_V4D *p_stV2, AGO_V4D *p_stV3, AGO_V4D *p_stV4,         \
+        AGO_V4D *p_stV5, AGO_V4D *p_stV6, void *p_vParam1, void *p_vParam2, MTH_tdxReal xParam1, MTH_tdxReal xParam2, \
+        MTH_tdxReal xParam3, MTH_tdxReal xParam4, HIE_tdstSuperObject *hSO, ubiU32 ulParam
+
+/* Objet AGO3 (classe C++) : seuls l'indicateur de mort et le pointeur de table virtuelle sont utilisés ici */
+typedef struct AGO3_tdstObject AGO3_tdstObject;
+typedef struct AGO3_tdstVTable {
+    void *a_p_vHeader[2];                                          /* +0x00 */
+    void (*p_fnDestroy)(AGO3_tdstObject *p_stThis);                /* +0x08 (supposé) */
+    ubiU32 (*p_fnKill)(AGO3_tdstObject *p_stThis);                 /* +0x0c rend non nul si l'objet accepte de mourir */
+    void (*p_fnProcess)(AGO3_tdstObject *p_stThis);                /* +0x10 */
+    void (*p_fnDisplay)(AGO3_tdstObject *p_stThis, GLD_tdstViewportAttributes *p_stVpt); /* +0x14 */
+} AGO3_tdstVTable;
+struct AGO3_tdstObject {
+    ubiU8 aUnknown00[0x18];
+    ubiU8 bDead;                              /* +0x18 à détruire par AGO3_vBurryDiedParts */
+    ubiU8 aUnknown19[3];
+    AGO3_tdstVTable *p_stVTable;              /* +0x1c */
+};
 
 /* ---- fonctions recompilées ---- */
 void AGO_vDestroyAllParts(void);

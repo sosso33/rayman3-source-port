@@ -22,7 +22,7 @@ typedef struct GLD_tdstSpecificAttributes {
  * Hauteur en +0x08 et largeur en +0x0c : la hauteur multiplie les ordonnées (AGO, IA), comme dans GLD de Rayman 2. */
 typedef struct GLD_tdstViewportAttributes_ {
     ubiU32 ulUnknown00;                                 /* +0x00 (lu comme une hauteur par GLI, supposé) */
-    ubiU8 aUnknown04[4];
+    ubiU32 ulUnknown04;                                 /* +0x04 copie de ulWidth à la création (supposé) */
     ubiU32 ulHeight;                                    /* +0x08 hauteur en pixels */
     ubiU32 ulWidth;                                     /* +0x0c largeur en pixels */
     ubiU32 ulTopInPix;                                  /* +0x10 */

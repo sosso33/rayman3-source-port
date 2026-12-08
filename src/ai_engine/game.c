@@ -184,16 +184,10 @@ void fn_vGetDeformationInfoForChannel(ubiU32 ulChannel, tdstPLA_Deformation *p_s
  * Photos d'écran (album) : photo suivante ou précédente
  * ===================================================================================================== */
 
-/* Nom d'une photo (52 octets) ; le même tableau sert aussi au nom du joueur (champ +8, supposé) */
-typedef struct tdstSnapShotName {
-    ubiU8 aUnknown00[8];
-    char szShortName[8];                      /* +0x08 */
-    char szFileName[36];                      /* +0x10 */
-} tdstSnapShotName;
+/* Nom d'une photo (tdstSnapShotName) : ai_engine.h */
 
 extern ubiS32 GAM_g_lCurrentSnapShot;
 extern ubiS32 GAM_g_lLastSnapShot;
-extern tdstSnapShotName GAM_g_a_stSnapShotNames[];
 
 #define GAM_C_lNoSnapShot (-1)
 
@@ -241,7 +235,7 @@ extern ubiS32 GAM_g_lRandomPadY;
 
 MTH3D_tdstVector *PLA_fn_stGetLinearSpeedVector(HIE_tdstSuperObject *hSO, MTH_tdxReal xDeltaTime);
 void *PLA_fn_stGetAngularSpeedMatrix(HIE_tdstSuperObject *hSO, MTH_tdxReal xDeltaTime);
-void MEC_vImposeRelativeRotation(DNM_stDynamics *p_stDynamics, void *p_stMatrix);
+/* MEC_vImposeRelativeRotation : src/mec/mec.h */
 
 /* 0x1ae980 — la vitesse linéaire de l'animation devient la vitesse d'animation de la mécanique ; la rotation de
  * l'animation lui est imposée */
@@ -264,7 +258,7 @@ void fn_vTransferSpeedInformationPLA_DNM(HIE_tdstSuperObject *hSO, MTH_tdxReal x
         R3_CopyWord(&p_stDynamics->m_stSpeedAnim.xZ, &p_stSpeed->xZ);
     }
     if (p_stRotation != NULL)
-        MEC_vImposeRelativeRotation(p_stDynamics, p_stRotation);
+        MEC_vImposeRelativeRotation(p_stDynamics, (MTH3D_tdstMatrix *)p_stRotation);
 }
 
 /* 0x1af570 — position de la manette simulée multipliée par un facteur au hasard entre 0 et 2 */
@@ -547,7 +541,7 @@ void fn_vChangeViewportRatio(ubiU8 ucViewport, ubiU32 ulMode, MTH_tdxReal xRatio
 
 extern ubiU8 GAM_g_ucNbBinarizedLevels;
 extern char GAM_g_a_szBinarizedLevelNames[][GAM_C_ulLevelNameSize];
-extern ubiU8 AI_g_ucExecuteVariableFlag;     /* répertoire du jeu (supposé ; nom donné par src/ai_fn1) */
+extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé) */
 
 /* 0x1a2850 — noms des répertoires de niveaux de GAMEDATAbin (sauf « world » et ceux qui commencent par « . ») */
 void fn_vFillLevelNameArrayWithBinarizedLevels(void)
@@ -559,7 +553,7 @@ void fn_vFillLevelNameArrayWithBinarizedLevels(void)
     ubiU8 ucIndex;
 
     GAM_g_ucNbBinarizedLevels = 0;
-    sprintf(szPattern, "%s\\GAMEDATAbin\\*.*", (char *)&AI_g_ucExecuteVariableFlag);
+    sprintf(szPattern, "%s\\GAMEDATAbin\\*.*", GAM_g_szRootDirectory);
     hFind = FindFirstFileA(szPattern, &stFound);
     bFound = hFind != GAM_M_hInvalidFind;
     while (bFound != 0) {

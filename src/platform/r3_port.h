@@ -171,4 +171,24 @@ ubiS32 D3DXLoadSurfaceFromMemory(void *p_stDstSurface, const void *p_stDstPalett
                                  const void *p_stSrcPalette, const void *p_stSrcRect, ubiU32 ulFilter,
                                  ubiU32 ulColorKey);
 
+/* Ajouts du lot systeme (mémoire globale, boîte de message, clavier, DirectInput, fichiers, conversions) */
+void *GlobalAlloc(ubiU32 ulFlags, ubiU32 ulBytes);
+void *GlobalFree(void *hMem);
+ubiS32 MessageBoxA(void *hWnd, const char *szText, const char *szCaption, ubiU32 ulType);
+ubiS16 GetAsyncKeyState(ubiS32 lVirtualKey);
+ubiS16 GetKeyState(ubiS32 lVirtualKey);
+ubiU32 MapVirtualKeyExA(ubiU32 ulCode, ubiU32 ulMapType, void *hKeyboardLayout);
+ubiS32 ToAsciiEx(ubiU32 ulVirtualKey, ubiU32 ulScanCode, const ubiU8 *p_ucKeyState, ubiU16 *p_uwChar,
+                 ubiU32 ulFlags, void *hKeyboardLayout);
+ubiS32 GetKeyboardLayoutNameA(char *szLayoutName);
+void *LoadKeyboardLayoutA(const char *szLayoutName, ubiU32 ulFlags);
+ubiS32 DirectInput8Create(void *hInstance, ubiU32 ulVersion, const void *p_stRefIID, void **p_p_vOut,
+                          void *p_vOuter);
+ubiS32 time(ubiS32 *p_lTime);
+ubiU32 strtoul(const char *szString, char **p_szEnd, int iBase);
+double atof(const char *szString);
+int mkdir(const char *szPath, ...);
+int chdir(const char *szPath);
+int _access(const char *szPath, int iMode);
+
 #endif

@@ -1,0 +1,402 @@
+/*
+ * maths.c — fonctions mathématiques réelles de l'IA (n° 24 à 38) : trigonométrie en degrés, carré, racine, cube,
+ * hasard, minimum, maximum, conversion d'angles, bornage, signe, ramené dans un intervalle ; fonctions sur les
+ * vecteurs (n° 262 à 267).
+ */
+#include "ai_fn1.h"
+#include "../platform/r3_port.h"
+#include "../mat/mat.h"
+
+#define AI_C_eFuncMathIdentity 24
+#define AI_C_eFuncMathSin 25                  /* sinus d'un angle en degrés */
+#define AI_C_eFuncMathCos 26
+#define AI_C_eFuncMathSquare 27
+#define AI_C_eFuncMathSqrt 28
+#define AI_C_eFuncMathRandom 29               /* réel au hasard entre deux bornes */
+#define AI_C_eFuncMathMin 30
+#define AI_C_eFuncMathMax 31
+#define AI_C_eFuncMathDegToRad 32
+#define AI_C_eFuncMathRadToDeg 33
+#define AI_C_eFuncMathIdentity2 34
+#define AI_C_eFuncMathClamp 35
+#define AI_C_eFuncMathSign 36
+#define AI_C_eFuncMathCube 37
+#define AI_C_eFuncMathWrap 38                 /* ramené dans [bas, haut[ par pas de la largeur de l'intervalle */
+
+#define AI_C_xDegToRad 0.01745329238474369f
+#define AI_C_xRadToDeg 57.295780181884766f
+#define AI_C_ulRandomChannel 0
+
+MTH_tdxReal RND_fn_xGetRealRandomValue(ubiU32 ulChannel, MTH_tdxReal xMin, MTH_tdxReal xMax);
+
+/* Valeur réelle d'un paramètre (un entier est converti) */
+static inline MTH_tdxReal AI_fn_xRealOf(tdstGetSetParam *p_stParam)
+{
+    if (p_stParam->eType == AI_C_eGetSetTypeReal)
+        return p_stParam->uParam.xValue;
+    return (MTH_tdxReal)p_stParam->uParam.lValue;
+}
+
+/* Copie d'un vecteur mot à mot (bits conservés) */
+static inline void AI_fn_vCopyVectorWords(MTH3D_tdstVector *p_stDst, const MTH3D_tdstVector *p_stSrc)
+{
+    R3_CopyWord(&p_stDst->xX, &p_stSrc->xX);
+    R3_CopyWord(&p_stDst->xY, &p_stSrc->xY);
+    R3_CopyWord(&p_stDst->xZ, &p_stSrc->xZ);
+}
+
+/* Racine carrée en ligne de l'original : 0 et 1 rendus tels quels, sinon x × 1/√x (estimation frsqrte puis deux
+ * itérations de Newton ; l'estimation du 7447A n'est pas reproduite, le banc rend 1/√x exact : voir
+ * src/ai_fn2/proc_spo.c) */
+static MTH_tdxReal AI_fn_xInlineSqrt(MTH_tdxReal xSq)
+{
+    MTH_tdxReal xEst, xT, xHalfEst;
+
+    if (0.0f == xSq || 1.0f == xSq)
+        return xSq;
+    xEst = (MTH_tdxReal)(1.0 / sqrt((double)xSq));
+    xT = xSq * xEst;
+    xHalfEst = 0.5f * xEst;
+    xT = -R3_FMS(xEst, xT, 1.0f);
+    xEst = R3_FMA(xHalfEst, xT, xEst);
+    xT = xSq * xEst;
+    xHalfEst = 0.5f * xEst;
+    xT = -R3_FMS(xEst, xT, 1.0f);
+    xEst = R3_FMA(xHalfEst, xT, xEst);
+    return xSq * xEst;
+}
+
+/* 0x3ca20 — fonctions mathématiques sur un réel (argument 1, un entier est converti) ; un identifiant inconnu rend
+ * l'argument */
+tdstNodeInterpret *fn_p_stMathFunctionReal(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                           tdstGetSetParam *p_stParam)
+{
+    ubiS32 eFuncId = p_stNode[-1].lParam;
+    MTH_tdxReal xValue, xResult, xOther, xLow, xHigh, xRange;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    xValue = AI_fn_xRealOf(p_stParam);
+    xResult = xValue;
+    switch (eFuncId) {
+    case AI_C_eFuncMathIdentity:
+        break;
+    case AI_C_eFuncMathSin:
+        xResult = (MTH_tdxReal)sin(AI_C_xDegToRad * xValue);
+        break;
+    case AI_C_eFuncMathCos:
+        xResult = (MTH_tdxReal)cos(AI_C_xDegToRad * xValue);
+        break;
+    case AI_C_eFuncMathSquare:
+        xResult = xValue * xValue;
+        break;
+    case AI_C_eFuncMathSqrt:
+        xResult = AI_fn_xInlineSqrt(xValue);
+        break;
+    case AI_C_eFuncMathRandom:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+        xResult = RND_fn_xGetRealRandomValue(AI_C_ulRandomChannel, xValue, AI_fn_xRealOf(p_stParam));
+        break;
+    case AI_C_eFuncMathMin:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+        xOther = AI_fn_xRealOf(p_stParam);
+        xResult = (xValue - xOther >= 0.0f) ? xOther : xValue;
+        break;
+    case AI_C_eFuncMathMax:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+        xOther = AI_fn_xRealOf(p_stParam);
+        xResult = (xOther - xValue >= 0.0f) ? xOther : xValue;
+        break;
+    case AI_C_eFuncMathDegToRad:
+        xResult = xValue * AI_C_xDegToRad;
+        break;
+    case AI_C_eFuncMathRadToDeg:
+        xResult = xValue * AI_C_xRadToDeg;
+        break;
+    case AI_C_eFuncMathClamp:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+        xLow = AI_fn_xRealOf(p_stParam);
+        if (xValue < xLow) {
+            xResult = xLow;
+            p_stNode = fn_p_stSkipThisArgument(p_stNode);
+            break;
+        }
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+        xHigh = AI_fn_xRealOf(p_stParam);
+        if (xValue > xHigh)
+            xResult = xHigh;
+        break;
+    case AI_C_eFuncMathSign:
+        if (xValue < 0.0f)
+            xResult = -1.0f;
+        else if (xValue > 0.0f)
+            xResult = 1.0f;
+        else
+            xResult = 0.0f;
+        break;
+    case AI_C_eFuncMathCube:
+        xResult = xValue * (xValue * xValue);
+        break;
+    case AI_C_eFuncMathWrap:
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+        xLow = AI_fn_xRealOf(p_stParam);
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+        xHigh = AI_fn_xRealOf(p_stParam);
+        if (xHigh < xLow) {
+            xRange = xLow;
+            xLow = xHigh;
+            xHigh = xRange;
+        }
+        xRange = xHigh - xLow;
+        while (!(xResult < xHigh))
+            xResult = xResult - xRange;
+        while (xResult < xLow)
+            xResult = xResult + xRange;
+        break;
+    default:                              /* 34 et identifiants inconnus : l'argument */
+        break;
+    }
+    p_stParam->uParam.xValue = xResult;
+    p_stParam->eType = AI_C_eGetSetTypeReal;
+    return p_stNode;
+}
+
+/* ---- Fonctions sur les vecteurs ---- */
+
+#define AI_C_eFuncVectorProject 262           /* projection sur un axe */
+#define AI_C_eFuncVectorLerp 263              /* B + (A - B) × t */
+#define AI_C_eFuncVectorLerpTime 264          /* même chose, t élevé au nombre de trames écoulées */
+#define AI_C_eFuncVectorScale 265
+#define AI_C_eFuncVectorNorm 266
+#define AI_C_eFuncVectorRotate 267            /* rotation d'un angle (degrés) autour d'un axe */
+#define AI_C_xMsPerSecond 1000.0f
+
+static inline ubiS32 AI_fn_bIsZeroBits(MTH_tdxReal x)
+{
+    return (R3_FloatBits(x) & 0x7FFFFFFFu) == 0;
+}
+
+/* t élevé au nombre de trames écoulées (arrondi ; 6 au-delà de 5 et en deçà de 1), produits dans l'ordre de
+ * l'original */
+static MTH_tdxReal AI_fn_xPowFrames(MTH_tdxReal xT)
+{
+    MTH_tdxReal xSq;
+
+    switch (R3_FloatToS32(0.5f + (MTH_tdxReal)GAM_g_stEngineStructure.ulUsefulDeltaTime /
+                                     (AI_C_xMsPerSecond * GAM_g_stEngineStructure.xFrameLength))) {
+    case 1:
+        return xT;
+    case 2:
+        return xT * xT;
+    case 3:
+        return xT * (xT * xT);
+    case 4:
+        xSq = xT * xT;
+        return xSq * xSq;
+    case 5:
+        xSq = xT * xT;
+        return xT * (xSq * xSq);
+    default:
+        xSq = xT * (xT * xT);
+        return xSq * xSq;
+    }
+}
+
+/* 0x3c0f0 — fonctions sur un vecteur (argument 1) : norme (266), produit par un réel (265), projection sur un axe
+ * (262), interpolation vers un second vecteur (263, 264), rotation autour d'un axe (267) */
+tdstNodeInterpret *fn_p_stVectorFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                         tdstGetSetParam *p_stParam)
+{
+    ubiS32 eFuncId = p_stNode[-1].lParam;
+    MTH3D_tdstVector stV, stAxis;
+    MTH4D_tdstMatrix stRotation;
+    MTH_tdxReal xT, xInv, xDot, xHalfAngle, xAx, xAy, xAz, xDx, xDy, xDz;
+    tdstNodeInterpret *p_stNext;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    switch (eFuncId) {
+    case AI_C_eFuncVectorNorm:
+        stV = p_stParam->uParam.stVector;
+        p_stParam->uParam.xValue = (MTH_tdxReal)sqrt(stV.xZ * stV.xZ + (stV.xX * stV.xX + stV.xY * stV.xY));
+        p_stParam->eType = AI_C_eGetSetTypeReal;
+        return p_stNode;
+    case AI_C_eFuncVectorScale:
+        stV = p_stParam->uParam.stVector;
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+        xT = AI_fn_xRealOf(p_stParam);
+        stV.xX = stV.xX * xT;
+        stV.xY = xT * stV.xY;
+        stV.xZ = xT * stV.xZ;
+        AI_fn_vCopyVectorWords(&p_stParam->uParam.stVector, &stV);
+        p_stParam->eType = AI_C_eGetSetTypeVector;
+        return p_stNode;
+    case AI_C_eFuncVectorProject:
+        AI_fn_vCopyVectorWords(&stV, &p_stParam->uParam.stVector);
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+        stAxis = p_stParam->uParam.stVector;
+        if (AI_fn_bIsZeroBits(stAxis.xX) && AI_fn_bIsZeroBits(stAxis.xY) && AI_fn_bIsZeroBits(stAxis.xZ)) {
+            p_stParam->uParam.stVector = stV;
+            return p_stNode;
+        }
+        xInv = 1.0f / (MTH_tdxReal)sqrt(stAxis.xZ * stAxis.xZ + (stAxis.xX * stAxis.xX + stAxis.xY * stAxis.xY));
+        xAy = xInv * stAxis.xY;
+        xAx = xInv * stAxis.xX;
+        xAz = xInv * stAxis.xZ;
+        xDot = R3_FMA(xAz, stV.xZ, R3_FMA(xAx, stV.xX, xAy * stV.xY));
+        p_stParam->uParam.stVector.xX = xDot * xAx;
+        p_stParam->uParam.stVector.xY = xDot * xAy;
+        p_stParam->uParam.stVector.xZ = xDot * xAz;
+        return p_stNode;
+    case AI_C_eFuncVectorLerp:
+    case AI_C_eFuncVectorLerpTime:
+        stV = p_stParam->uParam.stVector;
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+        xT = AI_fn_xRealOf(p_stParam);
+        if (eFuncId != AI_C_eFuncVectorLerp && !AI_fn_bIsZeroBits(xT))
+            xT = AI_fn_xPowFrames(xT);
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+        xDx = (stV.xX - p_stParam->uParam.stVector.xX) * xT;
+        xDy = (stV.xY - p_stParam->uParam.stVector.xY) * xT;
+        xDz = (stV.xZ - p_stParam->uParam.stVector.xZ) * xT;
+        p_stParam->uParam.stVector.xX = xDx + p_stParam->uParam.stVector.xX;
+        p_stParam->uParam.stVector.xY = xDy + p_stParam->uParam.stVector.xY;
+        p_stParam->uParam.stVector.xZ = xDz + p_stParam->uParam.stVector.xZ;
+        return p_stNode;
+    case AI_C_eFuncVectorRotate:
+        AI_fn_vCopyVectorWords(&stV, &p_stParam->uParam.stVector);
+        p_stNext = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+        xT = AI_fn_xRealOf(p_stParam);
+        if (AI_fn_bIsZeroBits(xT)) {
+            p_stNode = fn_p_stSkipThisArgument(p_stNext);
+            AI_fn_vCopyVectorWords(&p_stParam->uParam.stVector, &stV);
+            p_stParam->eType = AI_C_eGetSetTypeVector;
+            return p_stNode;
+        }
+        p_stNode = fn_p_stEvalTree(hSO, p_stNext, p_stParam);
+        /* quaternion de la rotation : axe × sin(-angle / 2), cos(-angle / 2) */
+        xAx = p_stParam->uParam.stVector.xX;
+        xAy = p_stParam->uParam.stVector.xY;
+        xAz = p_stParam->uParam.stVector.xZ;
+        xHalfAngle = (AI_C_xDegToRad * xT) * -0.5f;
+        p_stParam->uParam.stVector.xX = xAx * (MTH_tdxReal)sin(xHalfAngle);
+        p_stParam->uParam.stVector.xY = xAy * (MTH_tdxReal)sin(xHalfAngle);
+        p_stParam->uParam.stVector.xZ = xAz * (MTH_tdxReal)sin(xHalfAngle);
+        MAT_fn_vQuatToMatrix(&stRotation, p_stParam->uParam.stVector.xX, p_stParam->uParam.stVector.xY,
+                             p_stParam->uParam.stVector.xZ, (MTH_tdxReal)cos(xHalfAngle));
+        p_stParam->uParam.stVector.xX = R3_FMA(stRotation.stCol_2.xX, stV.xZ,
+                                               R3_FMA(stRotation.stCol_0.xX, stV.xX, stRotation.stCol_1.xX * stV.xY));
+        p_stParam->uParam.stVector.xY = R3_FMA(stRotation.stCol_2.xY, stV.xZ,
+                                               R3_FMA(stRotation.stCol_0.xY, stV.xX, stRotation.stCol_1.xY * stV.xY));
+        p_stParam->uParam.stVector.xZ = R3_FMA(stRotation.stCol_2.xZ, stV.xZ,
+                                               R3_FMA(stRotation.stCol_0.xZ, stV.xX, stRotation.stCol_1.xZ * stV.xY));
+        return p_stNode;
+    }
+    return p_stNode;
+}
+
+/* ---- Vecteur d'un point vers une droite ou un segment ---- */
+
+#define AI_C_eFuncPointToLine 260             /* vers la droite passant par O de direction D */
+#define AI_C_eFuncPointToSegment 261          /* vers le segment [O, D] */
+#define AI_C_xNullVectorEpsilon 9.999999747378752e-05f
+#define AI_C_uwErmFunctionNotFound 39         /* erreur de l'IA : identifiant de fonction inattendu (supposé) */
+
+static inline MTH_tdxReal AI_fn_xAbsBits(MTH_tdxReal x)
+{
+    return R3_BitsFloat(R3_FloatBits(x) & 0x7FFFFFFFu);
+}
+
+static inline MTH_tdxReal AI_fn_xNegBits(MTH_tdxReal x)
+{
+    return R3_BitsFloat(R3_FloatBits(x) ^ 0x80000000u);
+}
+
+static inline ubiS32 AI_fn_bIsNullVector(const MTH3D_tdstVector *p_stV)
+{
+    return AI_fn_xAbsBits(p_stV->xX) < AI_C_xNullVectorEpsilon && AI_fn_xAbsBits(p_stV->xY) < AI_C_xNullVectorEpsilon &&
+           AI_fn_xAbsBits(p_stV->xZ) < AI_C_xNullVectorEpsilon;
+}
+
+static inline MTH_tdxReal AI_fn_xNorm(const MTH3D_tdstVector *p_stV)
+{
+    return (MTH_tdxReal)sqrt(p_stV->xZ * p_stV->xZ + (p_stV->xX * p_stV->xX + p_stV->xY * p_stV->xY));
+}
+
+/* 0x4a580 — vecteur qui mène du point P (argument 1) au point le plus proche de la droite (260 : origine O
+ * argument 2, direction D argument 3) ou du segment [O, D] (261) */
+tdstNodeInterpret *fn_p_stCode4VecteurPointAxe(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                               tdstGetSetParam *p_stParam)
+{
+    ubiS32 eFuncId = p_stNode[-1].lParam;
+    tdstGetSetParam stPoint = {0}, stOrigin = {0}, stAxis = {0}; /* non initialisés dans l'original (voir
+                                                                   fn_p_stCode4LitCentreZDx) */
+    MTH3D_tdstVector stP, stO, stEnd, stA, stD, stResult;
+    MTH_tdxReal xLength, xInv, xDot, xUx, xUy, xUz;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stPoint);
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stOrigin);
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stAxis);
+    stP = stPoint.uParam.stVector;
+    stO = stOrigin.uParam.stVector;
+    switch (eFuncId) {
+    case AI_C_eFuncPointToSegment:
+        stEnd = stAxis.uParam.stVector;
+        stA.xX = stP.xX - stO.xX;
+        stA.xY = stP.xY - stO.xY;
+        stA.xZ = stP.xZ - stO.xZ;
+        stD.xX = stEnd.xX - stO.xX;
+        stD.xY = stEnd.xY - stO.xY;
+        stD.xZ = stEnd.xZ - stO.xZ;
+        if (AI_fn_bIsNullVector(&stD)) {
+            stResult.xX = AI_fn_xNegBits(stA.xX);
+            stResult.xY = AI_fn_xNegBits(stA.xY);
+            stResult.xZ = AI_fn_xNegBits(stA.xZ);
+            break;
+        }
+        xLength = AI_fn_xNorm(&stD);
+        xInv = 1.0f / AI_fn_xNorm(&stD);
+        xUy = xInv * stD.xY;
+        xUx = xInv * stD.xX;
+        xUz = xInv * stD.xZ;
+        xDot = R3_FMA(stA.xZ, xUz, R3_FMA(stA.xX, xUx, stA.xY * xUy));
+        if (xDot < 0.0f) {
+            stResult.xX = AI_fn_xNegBits(stA.xX);
+            stResult.xY = AI_fn_xNegBits(stA.xY);
+            stResult.xZ = AI_fn_xNegBits(stA.xZ);
+        } else if (xDot > xLength) {
+            stResult.xX = stEnd.xX - stP.xX;
+            stResult.xY = stEnd.xY - stP.xY;
+            stResult.xZ = stEnd.xZ - stP.xZ;
+        } else {
+            stResult.xX = xDot * xUx - stA.xX;
+            stResult.xY = xDot * xUy - stA.xY;
+            stResult.xZ = xDot * xUz - stA.xZ;
+        }
+        break;
+    case AI_C_eFuncPointToLine:
+        stD = stAxis.uParam.stVector;
+        stA.xY = stP.xY - stO.xY;
+        stA.xZ = stP.xZ - stO.xZ;
+        stA.xX = stP.xX - stO.xX;
+        if (AI_fn_bIsNullVector(&stD)) {
+            stResult.xX = 0.0f;
+            stResult.xY = 0.0f;
+            stResult.xZ = 0.0f;
+            break;
+        }
+        xInv = 1.0f / AI_fn_xNorm(&stD);
+        xUy = xInv * stD.xY;
+        xUx = xInv * stD.xX;
+        xUz = xInv * stD.xZ;
+        xDot = R3_FMA(stA.xZ, xUz, R3_FMA(stA.xX, xUx, stA.xY * xUy));
+        stResult.xX = xDot * xUx - stA.xX;
+        stResult.xY = xDot * xUy - stA.xY;
+        stResult.xZ = xDot * xUz - stA.xZ;
+        break;
+    default:
+        fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmFunctionNotFound, NULL);
+        return p_stNode;
+    }
+    AI_fn_vCopyVectorWords(&p_stParam->uParam.stVector, &stResult);
+    p_stParam->eType = AI_C_eGetSetTypeVector;
+    return p_stNode;
+}

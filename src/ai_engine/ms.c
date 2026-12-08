@@ -7,6 +7,7 @@
  * l'allocation).
  */
 #include "ai_engine.h"
+#include "../platform/r3_port.h"
 
 
 #define C_uwSaiFlags 50                       /* drapeaux passés à SAI (sauvegarde des valeurs au réinit) */
@@ -1048,4 +1049,42 @@ void fn_vInsertObjectInSectorList(HIE_tdstSuperObject *hSector, HIE_tdstSuperObj
     }
     SECT_fn_vIsolateDNMLightsListNode(fn_hMSLightGetLightNodeInSector(p_stMSLight));
     SECT_fn_vAddTailDNMLightsListNode(hSector, fn_hMSLightGetLightNodeInSector(p_stMSLight));
+}
+
+/* Fonctions de micro données au module son (template _tdstAllRetMicroSound, 17 pointeurs) */
+typedef struct tdstAllRetMicroSound {
+    void *a_p_fnFunctions[17];
+} tdstAllRetMicroSound;
+
+ubiS32 RetMicroSonoreFILTRE(ubiS32 lMicro);
+void SND_fn_vSetRetMicroSound(const void *p_stRetMicroSound);
+
+/* 0x183260 — donne au module son les fonctions de position, vitesse, normale et tangente des micros ; vide la
+ * liste des micros */
+void fn_vInitMicrosFunction(void)
+{
+    tdstAllRetMicroSound stRet;
+
+    memset(&stRet, 0, sizeof(stRet));
+    stRet.a_p_fnFunctions[0] = (void *)fn_rGetMicroCoordinateX;
+    stRet.a_p_fnFunctions[1] = (void *)fn_rGetMicroCoordinateY;
+    stRet.a_p_fnFunctions[2] = (void *)fn_rGetMicroCoordinateZ;
+    stRet.a_p_fnFunctions[3] = (void *)fn_rGetMicroVelocityX;
+    stRet.a_p_fnFunctions[4] = (void *)fn_rGetMicroVelocityY;
+    stRet.a_p_fnFunctions[5] = (void *)fn_rGetMicroVelocityZ;
+    stRet.a_p_fnFunctions[6] = (void *)fn_rGetMicroNormalX;
+    stRet.a_p_fnFunctions[7] = (void *)fn_rGetMicroNormalY;
+    stRet.a_p_fnFunctions[8] = (void *)fn_rGetMicroNormalZ;
+    stRet.a_p_fnFunctions[9] = (void *)fn_rGetMicroTangentX;
+    stRet.a_p_fnFunctions[10] = (void *)fn_rGetMicroTangentY;
+    stRet.a_p_fnFunctions[11] = (void *)fn_rGetMicroTangentZ;
+    stRet.a_p_fnFunctions[12] = (void *)RetMicroSonoreFILTRE;
+    stRet.a_p_fnFunctions[13] = (void *)fn_bGetMicroPosition;
+    stRet.a_p_fnFunctions[14] = (void *)fn_bGetMicroVelocity;
+    stRet.a_p_fnFunctions[15] = (void *)fn_bGetMicroNormal;
+    stRet.a_p_fnFunctions[16] = (void *)fn_bGetMicroTangent;
+    SND_fn_vSetRetMicroSound(&stRet);
+    GAM_g_stMicroList.hFirstElement = NULL;
+    GAM_g_stMicroList.hLastElement = NULL;
+    GAM_g_stMicroList.lNumberOfElements = 0;
 }

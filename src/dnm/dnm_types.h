@@ -103,7 +103,8 @@ typedef struct DNM_stMecObstacle {
     ubiS16 m_xOtherType;                        /* +0x2c non utilisé ici */
     ubiS16 m_xType;                             /* +0x2e DNM_C_xObs… ; DNM_C_xObsDeleted = écarté */
     MTH3D_tdstVector m_stTranslation;           /* +0x30 */
-    ubiU8 aOtherFields[0x18];                   /* +0x3c non utilisés ici */
+    MTH3D_tdstVector m_stZoneMove;              /* +0x3c déplacement de la zone de collision (supposé) */
+    MTH3D_tdstVector m_stZoneCenter;            /* +0x48 centre de la zone de collision au départ (supposé) */
     MTH_tdxReal m_xZoneRadius;                  /* +0x54 rayon de la zone de collision (nom supposé) */
     ubiU8 aOtherFields2[0x10];                  /* +0x58 non utilisés ici */
 } DNM_stMecObstacle;
