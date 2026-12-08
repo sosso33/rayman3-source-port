@@ -52,7 +52,8 @@ typedef struct AI_tdst3DProc {
     HIE_tdstSuperObject *hTarget;             /* perso ou super-objet du canal traité */
     HIE_tdstSuperObject *hChannelSO;
     ubiU8 ucChannel;                          /* AI_C_ucNoChannel : le perso lui-même */
-    ubiU8 bLocal;                             /* vecteurs exprimés dans le repère d'avant la procédure */
+    ubiU8 bAbsolute;                          /* vecteurs absolus ; à 0, exprimés dans le repère d'avant la
+                                               * procédure (clrlwi. puis bf eq : repère appliqué si NUL) */
     ubiU8 bPivot;                             /* autour d'un point (position recalculée) */
     ubiU8 bScaleDynamics;                     /* échelle recopiée dans la dynamique */
     MTH_tdxReal xAngle;
@@ -184,7 +185,7 @@ static ubiU8 fn_bRead3DArguments(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p
         *p_p_stNode = fn_p_stEvalTree(hSO, *p_p_stNode, p_stParam);
         p_st3D->xAngle = fn_xNegBits(AI_C_xDegToRad * fn_xParamToReal(p_stParam));
         *p_p_stNode = fn_p_stEvalTree(hSO, *p_p_stNode, p_stParam);
-        p_st3D->bLocal = 1;
+        p_st3D->bAbsolute = 1;
         p_st3D->bPivot = 1;
         fn_vCopy(&p_st3D->stPivot, &p_stParam->uParam.stVector);
         return 1;
@@ -196,16 +197,18 @@ static ubiU8 fn_bRead3DArguments(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p
         fn_vCopy(&p_st3D->stVector, &p_stParam->uParam.stVector);
         *p_p_stNode = fn_p_stEvalTree(hSO, *p_p_stNode, p_stParam);
         xValue = AI_C_xDegToRad * fn_xParamToReal(p_stParam);
-        p_st3D->bLocal = 1;
+        p_st3D->bAbsolute = 1;
         p_st3D->xAngle = -xValue;
         return 1;
     case AI_C_e3DCopyChannelMatrix:
         hTarget = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)p_stParam->uParam.pValue)->h_StandardGame);
-        if (hTarget != p_st3D->hPerso) {
+        /* le perso lui-même : rien (cmplw puis bf eq : la suite n'est faite que si le perso désigné est un AUTRE
+         * perso) ; le numéro de canal est évalué dans le contexte de ce perso */
+        if (hTarget == p_st3D->hPerso) {
             *p_p_stNode = fn_p_stSwapNextParameter(*p_p_stNode);
             return 0;
         }
-        *p_p_stNode = fn_p_stEvalTree(hSO, *p_p_stNode, p_stParam);
+        *p_p_stNode = fn_p_stEvalTree(hTarget, *p_p_stNode, p_stParam);
         if ((ubiU8)p_stParam->uParam.lValue == AI_C_ucNoChannel) {
             *p_p_stNode = fn_p_stSwapNextParameter(*p_p_stNode);
             return 0;
@@ -219,14 +222,14 @@ static ubiU8 fn_bRead3DArguments(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p
         }
         p_st3D->ucChannel = AI_C_ucNoChannel;
         p_st3D->bPivot = 1;
-        p_st3D->bLocal = 1;
+        p_st3D->bAbsolute = 1;
         return 1;
     case AI_C_e3DChannelScale:
         if (!fn_bReadChannel(hSO, p_p_stNode, p_st3D))
             return 0;
         /* puis comme 187 */
     case AI_C_e3DScale:
-        p_st3D->bLocal = 1;
+        p_st3D->bAbsolute = 1;
         fn_vCopy(&p_st3D->stVector, &p_stParam->uParam.stVector);
         return 1;
     case AI_C_e3DChannelRotateXPivot:
@@ -241,7 +244,7 @@ static ubiU8 fn_bRead3DArguments(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p
         p_st3D->xAngle = fn_xParamToReal(p_stParam) * AI_C_xDegToRad;
         *p_p_stNode = fn_p_stEvalTree(hSO, *p_p_stNode, p_stParam);
         p_st3D->bPivot = 1;
-        p_st3D->bLocal = 1;
+        p_st3D->bAbsolute = 1;
         fn_vCopy(&p_st3D->stVector, &p_stParam->uParam.stVector);
         return 1;
     case AI_C_e3DChannelRotateX:
@@ -257,12 +260,12 @@ static ubiU8 fn_bRead3DArguments(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p
         if (eProcId >= AI_C_e3DChannelRotateX && eProcId <= AI_C_e3DChannelRotateZ
             && fn_xAbsBits(xValue) < AI_C_xMinChannelAngle)
             return 0;
-        p_st3D->bLocal = 1;
+        p_st3D->bAbsolute = 1;
         p_st3D->xAngle = xValue * AI_C_xDegToRad;
         return 1;
     case AI_C_e3DSetPosition:
         p_st3D->bPivot = 1;
-        p_st3D->bLocal = 1;
+        p_st3D->bAbsolute = 1;
         fn_vCopy(&p_st3D->stVector, &p_stParam->uParam.stVector);
         return 1;
     case AI_C_e3DSight:
@@ -273,13 +276,13 @@ static ubiU8 fn_bRead3DArguments(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p
             p_st3D->bPivot = 1;
             fn_vCopy(&p_st3D->stPivot, &p_stParam->uParam.stVector);
         }
-        p_st3D->bLocal = 1;
+        p_st3D->bAbsolute = 1;
         return 1;
     case AI_C_e3DTranslate:
         fn_vCopy(&p_st3D->stVector, &p_stParam->uParam.stVector);
         *p_p_stNode = fn_p_stEvalTree(hSO, *p_p_stNode, p_stParam);
         p_st3D->bPivot = 1;
-        p_st3D->bLocal = (ubiU8)p_stParam->uParam.lValue;
+        p_st3D->bAbsolute = (ubiU8)p_stParam->uParam.lValue;
         return 1;
     case AI_C_e3DChannelSight:
     case AI_C_e3DChannelSetPosition:
@@ -289,7 +292,7 @@ static ubiU8 fn_bRead3DArguments(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p
         *p_p_stNode = fn_p_stEvalTree(hSO, *p_p_stNode, p_stParam);
         if (!fn_bReadChannel(hSO, p_p_stNode, p_st3D))
             return 0;
-        p_st3D->bLocal = (ubiU8)p_stParam->uParam.lValue;
+        p_st3D->bAbsolute = (ubiU8)p_stParam->uParam.lValue;
         if (eProcId == AI_C_e3DChannelSightPivot) {
             *p_p_stNode = fn_p_stEvalTree(hSO, *p_p_stNode, p_stParam);
             p_st3D->bPivot = 1;
@@ -333,7 +336,7 @@ static void fn_vRotateAroundBaseAxis(MAT_tdstTransformation *p_stMatrix, ubiS32 
 
 /* Oriente -J (J = vecteur D) vers la direction donnée (nulle : J actuel), I horizontal autant que possible ;
  * K garde le côté de l'ancien K */
-static void fn_vSightMatrix(MAT_tdstTransformation *p_stMatrix, MTH3D_tdstVector *p_stDir, ubiU8 bLocal,
+static void fn_vSightMatrix(MAT_tdstTransformation *p_stMatrix, MTH3D_tdstVector *p_stDir, ubiU8 bAbsolute,
                             MAT_tdstTransformation *p_stOldMatrix)
 {
     MTH3D_tdstVector stI, stJ, stK, stD;
@@ -345,7 +348,7 @@ static void fn_vSightMatrix(MAT_tdstTransformation *p_stMatrix, MTH3D_tdstVector
         fn_vCopy(&stD, &stJ);
     } else {
         fn_vNegateWords(p_stDir);
-        if (bLocal)
+        if (!bAbsolute)
             MAT_fn_vApplyOnVector(p_stDir, p_stOldMatrix, p_stDir);
         xInv = fn_xInvNorm(p_stDir);
         stD.xX = xInv * p_stDir->xX;
@@ -404,7 +407,7 @@ static void fn_vAddTranslation(AI_tdst3DProc *p_st3D, MAT_tdstTransformation *p_
 {
     MTH3D_tdstVector stPos;
 
-    if (p_st3D->bLocal)
+    if (!p_st3D->bAbsolute)
         MAT_fn_vApplyOnVector(&p_st3D->stVector, &p_st3D->stOldMatrix, &p_st3D->stVector);
     fn_vCopyWords(&stPos, AI_M_pstTranslation(p_stMatrix));
     p_st3D->stVector.xX = p_st3D->stVector.xX + stPos.xX;
@@ -492,7 +495,7 @@ static ubiU8 fn_ucApply3D(AI_tdst3DProc *p_st3D, MAT_tdstTransformation *p_stMat
         /* puis comme 175 */
     case AI_C_e3DSight:
     case AI_C_e3DChannelSight:
-        fn_vSightMatrix(p_stMatrix, &p_st3D->stVector, p_st3D->bLocal, &p_st3D->stOldMatrix);
+        fn_vSightMatrix(p_stMatrix, &p_st3D->stVector, p_st3D->bAbsolute, &p_st3D->stOldMatrix);
         if (p_st3D->bPivot) {
             MAT_fn_vApplyOnVector(&p_st3D->stPivot, p_stMatrix, &p_st3D->stPivot);
             p_st3D->stVector.xX = p_st3D->stParam.uParam.stVector.xX - p_st3D->stPivot.xX;
@@ -506,7 +509,7 @@ static ubiU8 fn_ucApply3D(AI_tdst3DProc *p_st3D, MAT_tdstTransformation *p_stMat
         fn_vAddTranslation(p_st3D, p_stMatrix);
         return 1;
     case AI_C_e3DChannelSetPosition:
-        if (p_st3D->bLocal)
+        if (!p_st3D->bAbsolute)
             MAT_fn_vApplyOnVertex(&p_st3D->stVector, &p_st3D->stOldMatrix, &p_st3D->stVector);
         fn_vSetTranslation(p_st3D, p_stMatrix);
         return 1;
@@ -532,7 +535,7 @@ tdstNodeInterpret *fn_p_st3DProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_
     /* champs lus sans être écrits selon l'identifiant : à zéro (l'original met à zéro le vecteur, l'angle et
      * les drapeaux ; le reste suit la pile à zéro du banc) */
     st3D.hChannelSO = NULL;
-    st3D.bLocal = 0;
+    st3D.bAbsolute = 0;
     st3D.bPivot = 0;
     st3D.bScaleDynamics = 0;
     st3D.xAngle = 0.0f;
@@ -558,7 +561,7 @@ tdstNodeInterpret *fn_p_st3DProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_
     }
     HIE_fn_vUpdateGlobalMatrix(st3D.hTarget);
     p_stMatrix = AI_M_hGlobalMatrix(st3D.hTarget);
-    if (st3D.bLocal)
+    if (!st3D.bAbsolute)
         R3_MemMove(&st3D.stOldMatrix, p_stMatrix, sizeof(MAT_tdstTransformation));
     ucApplied = fn_ucApply3D(&st3D, p_stMatrix);
     if (ucApplied == 2)

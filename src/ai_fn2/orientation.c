@@ -348,10 +348,10 @@ tdstNodeInterpret *fn_p_stTemporalChangeSighting(HIE_tdstSuperObject *hSO, tdstN
 #define AI_C_eFunc3DLocalScale 244            /* échelle (matrice locale) */
 #define AI_C_eFunc3DGlobalI 246               /* axe I (matrice globale) */
 #define AI_C_eFunc3DGlobalUp 247              /* axe K, ou Z si la mécanique impose la verticale */
-#define AI_C_eFunc3DChannelSight 299          /* canal (argument 1) : direction -J, matrice globale */
-#define AI_C_eFunc3DChannelLocalSight 300     /* … matrice locale */
+#define AI_C_eFunc3DChannelPosition 299       /* canal (argument 1) : position, matrice globale */
+#define AI_C_eFunc3DChannelLocalPosition 300  /* … matrice locale */
 #define AI_C_eFunc3DChannelLocalScale 301     /* … échelle, matrice locale */
-#define AI_C_eFunc3DChannelPosition 302       /* canal, puis matrice globale ou locale (argument 2) : position */
+#define AI_C_eFunc3DChannelSight 302          /* canal, puis matrice globale ou locale (argument 2) : direction -J */
 #define AI_C_eFunc3DChannelI 303              /* … axe I */
 #define AI_C_eFunc3DChannelK 304              /* … axe K */
 #define AI_C_ucNoChannel 255                  /* canal 255 : vecteur nul, argument suivant sauté */
@@ -383,12 +383,12 @@ tdstNodeInterpret *fn_p_st3DFunc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_
     case AI_C_eFunc3DGlobalI:
     case AI_C_eFunc3DGlobalUp:
         break;
-    case AI_C_eFunc3DChannelLocalSight:
+    case AI_C_eFunc3DChannelLocalPosition:
     case AI_C_eFunc3DChannelLocalScale:
         bGlobal = 0;
         /* fall through */
-    case AI_C_eFunc3DChannelSight:
     case AI_C_eFunc3DChannelPosition:
+    case AI_C_eFunc3DChannelSight:
     case AI_C_eFunc3DChannelI:
     case AI_C_eFunc3DChannelK:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
@@ -402,7 +402,7 @@ tdstNodeInterpret *fn_p_st3DFunc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_
         hChannelSO = a_stChannels != NULL ? a_stChannels[ucChannel].hSuperObject : NULL;
         if (hChannelSO != NULL)
             hPerso = hChannelSO;
-        if (eFuncId == AI_C_eFunc3DChannelPosition || eFuncId == AI_C_eFunc3DChannelI ||
+        if (eFuncId == AI_C_eFunc3DChannelSight || eFuncId == AI_C_eFunc3DChannelI ||
             eFuncId == AI_C_eFunc3DChannelK) {
             p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
             bGlobal = p_stParam->uParam.lValue;
@@ -438,13 +438,13 @@ tdstNodeInterpret *fn_p_st3DFunc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_
         MAT_fn_vGetRotationVectors(p_stMatrix, &stI, &stJ, &stResult);
         break;
     case AI_C_eFunc3DChannelSight:
-    case AI_C_eFunc3DChannelLocalSight:
         MAT_fn_vGetRotationVectorBaseJ(p_stMatrix, &stResult);
         stResult.xX = AI_fn_xNeg(stResult.xX);
         stResult.xY = AI_fn_xNeg(stResult.xY);
         stResult.xZ = AI_fn_xNeg(stResult.xZ);
         break;
     case AI_C_eFunc3DChannelPosition:
+    case AI_C_eFunc3DChannelLocalPosition:
         R3_CopyWord(&stResult.xX, &p_stMatrix->stTransformMatrix.stCol_3.xX);
         R3_CopyWord(&stResult.xY, &p_stMatrix->stTransformMatrix.stCol_3.xY);
         R3_CopyWord(&stResult.xZ, &p_stMatrix->stTransformMatrix.stCol_3.xZ);

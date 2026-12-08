@@ -322,6 +322,12 @@ Sauvegarde de partie utilisée (niveau où Rayman se contrôle entièrement) : `
 Touches (page Options > Keyboard du jeu) : saut C (8 ; maintenu en l'air : vol plané), frappe Espace (49 ; maintenue :
 coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
 
+- **Capture moor_60** (`snap_v7`, 546 instantanés, sauvegarde générée `build/sav_samples/M60.sav`, capture par identifiant
+  de l'IA) : 138 fonctions et 101 identifiants de l'IA vus pour la première fois ; rejeu 330 identiques, 0 en échec
+  après correction de trois conditions inversées : `fn_p_st3DProc` (drapeau r22 = vecteurs ABSOLUS, pas locaux ; et
+  procédure 172), `fn_p_st3DFunc` (rôles des identifiants 299/300 et 302 intervertis), `PLA_fn_vCreateAndInitHeaps`
+  (appel par pointeur seulement si le mot +4 est NUL ; le C se rappelait lui-même).
+
 Autres outils : `tools/disas.py MOTIF` (désassemblage annoté), `tools/leafdump.py MODULES` (feuilles regroupées
 par code identique), `tools/survey.py` (appels et globales de chaque fonction), `tools/reach.py` (fonctions
 atteignables : 6 234 sur 6 240), `tools/funcindex.py`, `tools/ppcdis.py` (désassemblage llvm-mc mis en cache :
@@ -474,7 +480,8 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   version recompilée les ajoute à la fin ; constantes, décalages et adresses vérifiés identiques ; tranché ensuite : condition
   inversée (`bf eq` après `cmplw` : le décalage n'est réduit de un que si les adresses sont ÉGALES, garde-fou contre
   le débordement de la table statique), prise par l'agent pour un bug de l'original. Même erreur de classement pour
-  `fn_p_st3DProc` (procédure 172 : la suite n'est faite que si le super-objet du canal est NON nul). Les deux entrées
+  `fn_p_st3DProc` (procédure 172 : la suite n'est faite que si le super-objet du canal est NON nul ; un second test inversé,
+  perso désigné ≠ perso de l'ultra-opérateur, trouvé ensuite par la capture moor_60). Les deux entrées
   sont retirées de `docs/bugs_originaux.md`. Bugs de l'original de la vague ajoutés à
   `docs/bugs_originaux.md` (24 entrées). Restes : modes des caméras shooter (`fn_MarioMode`, `fn_BackMode`,
   `fn_StrafeLockMode`), gros MEC (obstacles sol/escalade, mécanique de base), joystick Mario, `fn_vEngine` (vue

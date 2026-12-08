@@ -9,4 +9,4 @@ PLA_g_ulRandomIndex	0x24adb0	4	ubiU32 : index passé au générateur aléatoire 
 PLA_g_lFrameByFrame	0x24a5a0	4	ubiS32 : non nul : les animations avancent d'une image par trame (mode image par image, supposé)
 PLA_g_stLinearSpeedVector	0x24a594	12	MTH3D_tdstVector : vitesse linéaire renvoyée par PLA_fn_stGetLinearSpeedVector
 PLA_g_stAngularSpeedMatrix	0x24a570	36	MTH3D_tdstMatrix : vitesse angulaire cumulée renvoyée par PLA_fn_stGetAngularSpeedMatrix
-PLA_g_stHeapsCallback	0x11e08	24	PLA_tdstHeapsCallback : bloc lu à la fin de PLA_fn_vCreateAndInitHeaps (+0x04 non nul : appel de +0x0c, qui vaut au départ PLA_fn_vCreateAndInitHeaps elle-même ; rôle inconnu)
+PLA_g_stHeapsCallback	0x11e08	24	PLA_tdstHeapsCallback : bloc lu à la fin de PLA_fn_vCreateAndInitHeaps (+0x04 nul : appel de +0x0c, qui vaut au départ et en jeu PLA_fn_vCreateAndInitHeaps elle-même ; +0x04 vaut 4 : pas d'appel ; rôle inconnu)
