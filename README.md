@@ -292,7 +292,11 @@ Capture dans rppc (ajout local au clone de rosetta-ppc, `darwin-user/process.c`,
 `RPPC_SNAPSHOT_PC=adr,…` (adresses invitées = 0x0100e4c0 + décalage dans la section de code ; le conteneur est chargé
 à 0x0100e000, sa section de code 0x4c0 plus loin), `RPPC_SNAPSHOT_DIR`, `RPPC_SNAPSHOT_MAX` (instantanés par adresse),
 `RPPC_SNAPSHOT_ARM=FICHIER` (capture armée seulement quand ce fichier existe : on l'arme une fois dans le niveau voulu),
-`RPPC_SNAPSHOT_EXPECT=adr:mot` (armé dès le lancement : attendre que ce mot du code du jeu soit chargé).
+`RPPC_SNAPSHOT_EXPECT=adr:mot` (armé dès le lancement : attendre que ce mot du code du jeu soit chargé),
+`RPPC_SNAPSHOT_BYNODE=adr,…` (fonctions de l'IA prises une fois par **nouvel identifiant** : type et paramètre du
+nœud qui précède celui reçu dans r4, au plus `RPPC_SNAPSHOT_NODEMAX`, 64 ; une même fonction traite des dizaines de
+procédures), `RPPC_POKE_AT=pc` + `RPPC_POKE=[r2+]adr:texte[;…]` (à la première entrée dans pc, écrit des textes en
+mémoire ; essai de `-level:`, sans effet utile : le portage Mac ne remplit pas la ligne de commande).
 À l'armement, la première instruction de chaque fonction visée est remplacée par une passerelle native (opcode 1, code
 0x40000 + k) qui prend l'instantané puis exécute l'instruction d'origine dans un relais (0x60000000, retour par `ba`) :
 aucun ralentissement en dehors des appels visés (les crochets d'Unicorn ralentissaient tout le jeu). Les pages
