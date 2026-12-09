@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-fundump.py [--indirect] [--imports] MODULE [MODULE…] : fonctions du fragment Mac à recompiler (pas encore dans
+fundump.py [--indirect] [--imports] [--unnamed] [--only FICHIER] MODULE [MODULE…] : fonctions du fragment Mac à recompiler (pas encore dans
 src/), avec appels et variables globales. Imports (bibliothèques du système) : exclus par défaut, inclus avec
 --imports (« -> import NOM », nom C à écrire si différent ; tools/imports.py). Appels indirects (pointeur de fonction par __ptr_glue, bctrl) : exclus
 par défaut, inclus avec --indirect (le banc les suit : tools/icall.py). Module « - » : fonctions sans préfixe de
@@ -130,18 +130,29 @@ def main():
     args = sys.argv[1:]
     with_indirect = "--indirect" in args
     with_imports = "--imports" in args
-    mods = [a for a in args if a not in ("--indirect", "--imports")]
+    with_unnamed = "--unnamed" in args       # garde aussi les fonctions qui appellent une fonction sans nom (sub_…)
+    only = None
+    if "--only" in args:                     # --only FICHIER : noms de base à garder (un par ligne)
+        i = args.index("--only")
+        only = {l.split()[0] for l in open(args[i + 1]) if l.strip()}
+        del args[i:i + 2]
+    mods = [a for a in args if a not in ("--indirect", "--imports", "--unnamed")]
     written = written_offsets()
     gnames = known_globals()
     recompiled = {base(name_at[o]).split("__F")[0] for o in written if o in name_at}
     sel = []
     for o in starts:
-        if module_of(name_at[o]) not in mods or o in written:
+        if o in written:
+            continue
+        if only is not None:
+            if base(name_at[o]).split("__F")[0] not in only and name_at[o] not in only:
+                continue
+        elif module_of(name_at[o]) not in mods:
             continue
         body, calls, imports, indirect = analyse(o)
-        if (imports and not with_imports) or (indirect and not (with_indirect and unnamed_ok(calls))):
+        if (imports and not with_imports) or (indirect and not (with_indirect and (with_unnamed or unnamed_ok(calls)))):
             continue
-        if not unnamed_ok(calls):
+        if not with_unnamed and not unnamed_ok(calls):
             continue
         sel.append((o, body, calls))
     # ordre : appelées d'abord (tri topologique simple sur les appels internes à la sélection)
