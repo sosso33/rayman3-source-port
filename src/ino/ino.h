@@ -153,7 +153,11 @@ typedef struct INO_tdstDIDeviceVtbl {
     ubiS32 (*p_fnAcquire)(void *This);                                       /* +0x28 */
     ubiS32 (*p_fnUnacquire)(void *This);                                     /* +0x2c */
     ubiS32 (*p_fnGetDeviceState)(void *This, ubiU32 ulSize, void *p_vData);  /* +0x30 */
-    void *a_pUnknown34[8];                                                   /* +0x34 GetDeviceData… */
+    void *p_fnGetDeviceData;                                                 /* +0x34 */
+    ubiS32 (*p_fnSetDataFormat)(void *This, const void *p_stFormat);         /* +0x38 */
+    void *p_fnSetEventNotification;                                          /* +0x3c */
+    ubiS32 (*p_fnSetCooperativeLevel)(void *This, void *hWnd, ubiU32 ulFlags); /* +0x40 */
+    void *a_pUnknown44[4];                                                   /* +0x44 GetObjectInfo… */
     ubiS32 (*p_fnCreateEffect)(void *This, const void *p_stGUID, void *p_stEffect, INO_tdstDIEffectObject **p_p_stOut,
                                void *p_vOuter);                              /* +0x54 */
     ubiS32 (*p_fnEnumEffects)(void *This, void *p_fnCallback, void *p_vRef, ubiU32 ulEffType); /* +0x58 */
@@ -167,6 +171,7 @@ typedef struct INO_tdstDIDeviceObject {
     INO_tdstDIDeviceVtbl *p_stVtbl;
 } INO_tdstDIDeviceObject;
 R3_CHECK_OFFSET(INO_tdstDIDeviceVtbl, p_fnGetCapabilities, 0x18);
+R3_CHECK_OFFSET(INO_tdstDIDeviceVtbl, p_fnSetCooperativeLevel, 0x40);
 R3_CHECK_OFFSET(INO_tdstDIDeviceVtbl, p_fnCreateEffect, 0x54);
 R3_CHECK_OFFSET(INO_tdstDIDeviceVtbl, p_fnEnumEffects, 0x58);
 R3_CHECK_OFFSET(INO_tdstDIDeviceVtbl, p_fnSendForceFeedbackCommand, 0x64);

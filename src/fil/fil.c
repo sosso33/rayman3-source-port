@@ -790,6 +790,114 @@ void FIL_fn_vLoadGFFromFileWithoutInvertPicture(char *p_szPath, char *p_szName, 
     FIL_fn_vCloseFile(&stFile);
 }
 
+/* ---- JPEG (lot mec_divers, vague 12) ---- */
+
+/* setjmp / longjmp : en natif, ceux de l'hôte ; au banc, ceux de la MSL liés dans le fragment sans nom
+ * (sub_290030 = __setjmp, sub_2900B0 = longjmp ; tampon de 248 octets : LR, CR, r1, r2, r13-r31, f14-f31, FPSCR).
+ * Le retour par longjmp (erreur de la libjpeg) n'est vérifiable qu'en natif. */
+#ifdef R3_NATIVE
+#include <setjmp.h>
+#else
+typedef ubiU32 jmp_buf[62];
+__attribute__((returns_twice)) int sub_290030(jmp_buf a_ulEnv);
+void sub_2900B0(jmp_buf a_ulEnv, int iValue);
+#define setjmp sub_290030
+#define longjmp sub_2900B0
+#endif
+
+#define FIL_C_lJpegPoolImage 1              /* JPOOL_IMAGE : mémoire libérée avec l'image */
+#define FIL_C_ulFormat888 888               /* ulUnknown10 : format des pixels (voir FIL_fn_vLoadGFFromFile…) */
+
+/* Gestionnaire d'erreur passé à la libjpeg : sa structure, suivie du point de reprise */
+typedef struct FIL_tdstJpegErrorManager {
+    jpeg_error_mgr stPub;                     /* +0x00 */
+    jmp_buf a_ulSetJmpBuffer;                 /* +0x84 */
+} FIL_tdstJpegErrorManager;
+
+/* 0xa3480 : sortie sur erreur de la libjpeg : reprise au point posé par FIL_fn_vLoadJPGFromFileWithoutInvertPicture */
+void FIL_fn_vJpegErrorExit(jpeg_common_struct *p_stInfo)
+{
+    longjmp(((FIL_tdstJpegErrorManager *)p_stInfo->err)->a_ulSetJmpBuffer, 1);
+}
+
+/* Copie d'une ligne : l'original (memcpy en ligne de CodeWarrior) copie 1, 2, 4 ou 8 octets d'un coup, et appelle
+ * BlockMoveData pour les autres tailles */
+static void FIL_fn_vCopyLine(ubiU8 *p_ucDst, ubiU8 *p_ucSrc, ubiS32 lSize)
+{
+    switch (lSize) {
+    case 1:
+        *p_ucDst = *p_ucSrc;
+        break;
+    case 2:
+        *(ubiU16 *)p_ucDst = *(ubiU16 *)p_ucSrc;
+        break;
+    case 4:
+        *(ubiU32 *)p_ucDst = *(ubiU32 *)p_ucSrc;
+        break;
+    case 8:
+        *(unsigned long long *)p_ucDst = *(unsigned long long *)p_ucSrc;
+        break;
+    default:
+        R3_MemMove(p_ucDst, p_ucSrc, lSize);
+        break;
+    }
+}
+
+/* 0xa2fd0 : charge une image JPEG (« chemin\nom », ou en mémoire sans nom) sans la retourner ; rouge et bleu sont
+ * inversés. Image vide si le fichier manque, si l'en-tête est illisible ou si la libjpeg a signalé un
+ * avertissement. Après une erreur de la libjpeg (reprise par longjmp), le décompresseur n'est pas détruit et les
+ * pixels déjà lus sont gardés (sic : la libjpeg conseille jpeg_destroy_decompress dans ce cas). */
+void FIL_fn_vLoadJPGFromFileWithoutInvertPicture(char *p_szPath, char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
+{
+    FIL_tdstFileFormat_ stFile;
+    FIL_tdstJpegErrorManager stErr;
+    jpeg_decompress_struct stInfo;
+    char szFullName[FIL_C_ulPathSize];
+    ubiU8 *volatile p_ucData;                 /* relu après un longjmp */
+    ubiU8 **p_p_ucBuffer;
+    ubiS32 lStride;
+
+    FIL_fn_vOpenPictureFile(&stFile, p_szPath, p_szName, szFullName);
+    FIL_fn_vClearPicture(p_stPicture);
+    p_ucData = NULL;
+    if (stFile.p_vHandle == NULL)
+        return;
+    stInfo.err = jpeg_std_error(&stErr.stPub);
+    stErr.stPub.error_exit = FIL_fn_vJpegErrorExit;
+    if (setjmp(stErr.a_ulSetJmpBuffer) == 0) {
+        jpeg_CreateDecompress(&stInfo, FIL_C_lJpegLibVersion, sizeof(jpeg_decompress_struct));
+        jpeg_stdio_src(&stInfo, &stFile);
+        if (jpeg_read_header(&stInfo, 1) != 0) {
+            if (stErr.stPub.num_warnings != 0) {
+                jpeg_destroy_decompress(&stInfo);
+                FIL_fn_vCloseFile(&stFile);
+                return;
+            }
+            jpeg_start_decompress(&stInfo);
+            p_stPicture->ucBytesPerPixel = (ubiU8)stInfo.output_components;
+            p_stPicture->ulWidth = stInfo.image_width;
+            p_stPicture->ulHeight = stInfo.image_height;
+            p_stPicture->ulUnknown10 = FIL_C_ulFormat888;
+            p_ucData = (ubiU8 *)HMU_fn_p_vMalloc(stInfo.output_components * (stInfo.image_width * stInfo.image_height),
+                                                 FIL_C_ucMemoryChannel);
+            lStride = (ubiS32)(stInfo.output_width * stInfo.output_components);
+            p_p_ucBuffer = stInfo.mem->alloc_sarray((jpeg_common_struct *)&stInfo, FIL_C_lJpegPoolImage,
+                                                    (ubiU32)lStride, 1);
+            if (p_ucData != NULL && p_p_ucBuffer != NULL) {
+                while (stInfo.output_scanline < stInfo.output_height) {
+                    jpeg_read_scanlines(&stInfo, p_p_ucBuffer, 1);
+                    FIL_fn_vCopyLine(p_ucData + (stInfo.output_scanline - 1) * lStride, p_p_ucBuffer[0], lStride);
+                }
+            }
+        }
+        jpeg_destroy_decompress(&stInfo);
+    }
+    FIL_fn_vCloseFile(&stFile);
+    p_stPicture->p_ucData = p_ucData;
+    if (p_ucData != NULL)
+        FIL_fn_vInvertRedAndBlue(p_stPicture);
+}
+
 /* Écrit une répétition : marqueur, octet de la composante, nombre */
 static void FIL_fn_vWriteGFRepeat(ubiU8 *p_ucMarker, ubiU8 *p_ucValue, ubiU8 *p_ucCount, R3_FILE *p_stFile)
 {

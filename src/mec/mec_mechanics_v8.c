@@ -1,7 +1,8 @@
 /*
  * mec_mechanics_v8.c — module MEC, mécanique de base d'un acteur pour une image (vague 8) :
  * MEC_p_stDynamicsBaseMechanics (vitesses, déplacement, gestion des obstacles selon le mode, plate-forme, compte
- * rendu).
+ * rendu), gestion au sol ; vague 12 : nage (MEC_fn_vSwimObstacleManagement) et réponse de la collision de base
+ * (MEC_fn_vCollideBaseMechanic).
  *
  * Noms des bits : ceux de mec.h quand ils existent, sinon ci-dessous (supposés d'après l'usage).
  */
@@ -1076,6 +1077,604 @@ void MEC_fn_vGroundObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObje
     }
 }
 
+/* ===================================================================================================== *
+ * Vague 12 : nage (MEC_fn_vSwimObstacleManagement) et réponse de la collision de base
+ * (MEC_fn_vCollideBaseMechanic). Les deux partagent la même réponse : vitesse = glissement × composante
+ * tangentielle + rebond × déplacement réfléchi, sur la normale de l'obstacle (ou la moyenne des normales).
+ * ===================================================================================================== */
+
+#define MEC_C_xSwimDepth 1.2000000476837158f        /* sous la surface de l'eau (MEC_g_xBackFaceHeight - 1,2) */
+#define MEC_C_xSwimFrontalCos -0.8659999966621399f  /* nage droit dans l'obstacle (cos 150°) : arrêt */
+#define MEC_C_xSwimBackCos -0.41999998688697815f    /* obstacle franchement opposé au déplacement (supposé) */
+#define MEC_C_xMinusOne -1.0f
+#define MEC_C_ulCollideStateWater 0x00000040u       /* MEC_g_stCollideState : l'acteur touche une eau */
+#define MEC_C_ulEndFlagKeepEdges 0x00400000u        /* transmis à MEC_fn_bCollision (DNM_C_ulEndFlagKeepEdges) */
+#define MEC_C_ulFlagWallKeepFall 0x00000100u        /* ulFlags : contre un mur, la vitesse garde la chute de
+                                                       l'image (supposé) */
+#define GMT_C_xIdWater 0x4000                       /* même bit que GMT_C_xIdBackFaceKept de mec.c : surface
+                                                       d'eau quand les deux matériaux le portent (supposé) */
+
+extern ubiS32 MEC_g_bWallSpeedAnyRatio;
+
+/* Le matériau de jeu a-t-il un matériau de collision portant le bit d'eau ? (faux si le matériau est invalide) */
+static inline ACP_tdxBool MEC_M_bWaterMaterial(GMT_tdstGameMaterial *hGameMat)
+{
+    GMT_tdstCollideMaterial *hCollideMat = hGameMat->hCollideMaterial;
+
+    return hCollideMat != GMT_C_InvalidCollideMaterial && (hCollideMat->xIdentifier & GMT_C_xIdWater) == GMT_C_xIdWater;
+}
+
+/* Surface d'eau : matériau touché puis matériau de l'acteur portent le bit d'eau */
+static inline ACP_tdxBool MEC_M_bWaterObstacle(DNM_stMecObstacle *p_stObs)
+{
+    return MEC_M_bWaterMaterial(p_stObs->m_hCollidedMaterial) && MEC_M_bWaterMaterial(p_stObs->m_hMyMaterial);
+}
+
+/* x vaut-il ±0 ? (test sur les bits) */
+static inline ACP_tdxBool MEC_M_bIsZeroBits(MTH_tdxReal x)
+{
+    return (R3_FloatBits(x) & 0x7FFFFFFFu) == 0;
+}
+
+/* Obstacle de type 7 ou 8 (test sur 16 bits non signés, comme l'original) */
+static inline ACP_tdxBool MEC_M_bIsType7Or8(ubiS16 xType)
+{
+    return (ubiU16)(xType - DNM_C_xObsType7) <= 1;
+}
+
+/* Normale moyenne (normée) des obstacles gardés ; NULL si elle est nulle */
+static MTH3D_tdstVector *MEC_fn_pAverageNormal(MTH3D_tdstVector *p_stAverage, ubiS32 *p_lNbObs,
+                                               DNM_stMecObstacle *a_stObs)
+{
+    MTH_tdxReal xInv;
+    ubiS32 i;
+
+    for (i = 0; i < *p_lNbObs; i++) {
+        if (a_stObs[i].m_xType == DNM_C_xObsDeleted)
+            continue;
+        p_stAverage->xY = p_stAverage->xY + a_stObs[i].m_stNorm.xY;
+        p_stAverage->xZ = p_stAverage->xZ + a_stObs[i].m_stNorm.xZ;
+        p_stAverage->xX = p_stAverage->xX + a_stObs[i].m_stNorm.xX;
+    }
+    if (MEC_M_bIsZeroBits(p_stAverage->xX) && MEC_M_bIsZeroBits(p_stAverage->xY) && MEC_M_bIsZeroBits(p_stAverage->xZ))
+        return NULL;
+    xInv = MEC_C_xOne / (MTH_tdxReal)sqrt(p_stAverage->xZ * p_stAverage->xZ
+                                          + (p_stAverage->xX * p_stAverage->xX + p_stAverage->xY * p_stAverage->xY));
+    p_stAverage->xX = xInv * p_stAverage->xX;
+    p_stAverage->xY = xInv * p_stAverage->xY;
+    p_stAverage->xZ = xInv * p_stAverage->xZ;
+    return p_stAverage;
+}
+
+/* Réponse à l'obstacle de normale p_stNormal : déplacement de l'image (*p_stMove, de longueur *p_xLen, direction
+ * normée *p_stDir si elle n'est pas nulle) et vitesse *p_stSpeed = glissement × partie tangentielle + rebond ×
+ * déplacement réfléchi */
+static void MEC_fn_vBounceSpeed(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stNormal, MTH_tdxReal xSlide,
+                                MTH_tdxReal xRebound, MTH3D_tdstVector *p_stMove, MTH_tdxReal *p_xLen,
+                                MTH3D_tdstVector *p_stDir, MTH3D_tdstVector *p_stSpeed)
+{
+    MAT_tdstTransformation *p_stPrev = &p_stDyn->m_stPreviousMatrix, *p_stCur = &p_stDyn->m_stCurrentMatrix;
+    MTH3D_tdstVector stTangent, stReflected;
+    MTH_tdxReal xMinusDot, xInv;
+
+    p_stMove->xX = MEC_M_Translation(p_stCur).xX - MEC_M_Translation(p_stPrev).xX;
+    p_stMove->xY = MEC_M_Translation(p_stCur).xY - MEC_M_Translation(p_stPrev).xY;
+    p_stMove->xZ = MEC_M_Translation(p_stCur).xZ - MEC_M_Translation(p_stPrev).xZ;
+    *p_xLen = (MTH_tdxReal)sqrt(p_stMove->xZ * p_stMove->xZ + (p_stMove->xX * p_stMove->xX + p_stMove->xY * p_stMove->xY));
+    xMinusDot = -R3_FMA(p_stMove->xZ, p_stNormal->xZ,
+                        R3_FMA(p_stMove->xX, p_stNormal->xX, p_stMove->xY * p_stNormal->xY));
+    stTangent.xX = p_stMove->xX + p_stNormal->xX * xMinusDot;
+    stTangent.xY = p_stMove->xY + p_stNormal->xY * xMinusDot;
+    stTangent.xZ = p_stMove->xZ + p_stNormal->xZ * xMinusDot;
+    stReflected.xX = stTangent.xX + p_stNormal->xX * xMinusDot;
+    stReflected.xY = stTangent.xY + p_stNormal->xY * xMinusDot;
+    stReflected.xZ = stTangent.xZ + p_stNormal->xZ * xMinusDot;
+    p_stSpeed->xX = xSlide * stTangent.xX + xRebound * stReflected.xX;
+    p_stSpeed->xY = xSlide * stTangent.xY + xRebound * stReflected.xY;
+    p_stSpeed->xZ = xSlide * stTangent.xZ + xRebound * stReflected.xZ;
+    /* l'original teste ici si la vitesse est presque nulle sans utiliser le résultat : seule la racine reste */
+    sqrt(p_stSpeed->xZ * p_stSpeed->xZ + (p_stSpeed->xX * p_stSpeed->xX + p_stSpeed->xY * p_stSpeed->xY));
+    if (!MEC_fn_bNearlyNullVector(p_stMove)) {
+        xInv = MEC_C_xOne / *p_xLen;
+        p_stDir->xX = xInv * p_stMove->xX;
+        p_stDir->xY = xInv * p_stMove->xY;
+        p_stDir->xZ = xInv * p_stMove->xZ;
+    }
+}
+
+/* Vitesse rendue horizontale, de même longueur (près de la surface de l'eau) */
+static void MEC_fn_vHorizontalSpeed(MTH3D_tdstVector *p_stV)
+{
+    MTH_tdxReal xLen, xInv;
+
+    xLen = (MTH_tdxReal)sqrt(p_stV->xZ * p_stV->xZ + (p_stV->xX * p_stV->xX + p_stV->xY * p_stV->xY));
+    p_stV->xZ = MEC_C_xZero;
+    if (MEC_fn_bNearlyNullVector(p_stV))
+        return;
+    xInv = MEC_C_xOne / (MTH_tdxReal)sqrt(p_stV->xZ * p_stV->xZ + (p_stV->xX * p_stV->xX + p_stV->xY * p_stV->xY));
+    p_stV->xX = (p_stV->xX * xInv) * xLen;
+    p_stV->xY = xLen * (xInv * p_stV->xY);
+    p_stV->xZ = xLen * (xInv * p_stV->xZ);
+}
+
+/* Matrice précédente remplacée (si la collision n'est pas calculée à chaque image) par une copie dont la
+ * translation est celle de collision */
+static MAT_tdstTransformation *MEC_fn_pCollisionFrom(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO,
+                                                     MAT_tdstTransformation *p_stCopy)
+{
+    if (fn_ucCollSetGetCollComputeFrequencySO(hSO) > MEC_C_ucFrequencyEveryFrame) {
+        R3_MemMove(p_stCopy, &p_stDyn->m_stPreviousMatrix, sizeof(MAT_tdstTransformation));
+        MEC_fn_vSetTranslationWords(p_stCopy, &p_stDyn->m_stCollisionTranslation);
+        return p_stCopy;
+    }
+    return &p_stDyn->m_stPreviousMatrix;
+}
+
+/* Index de l'obstacle du compte rendu (et du calcul du dégagement) : le dernier du premier obstacle gardé, du sol
+ * (s'il existe) et de la première eau (0 s'il n'y en a pas) */
+static ubiS32 MEC_fn_lReportIndex(ubiS32 lFirst, DNM_stMecObstacle *p_stGround, ubiS32 lGround, ubiS32 lWater)
+{
+    if (p_stGround != NULL && lGround > lFirst)
+        lFirst = lGround;
+    if (lWater > lFirst)
+        lFirst = lWater;
+    return lFirst;
+}
+
+/* 0x14daa0 — gestion des obstacles d'un acteur qui nage. Collision entre la position précédente et la courante :
+ * - aucune : sous la surface d'une eau vue récemment (MEC_g_lBackFaceCounter < 10), l'acteur est maintenu à
+ *   1,2 sous la surface ;
+ * - un sol hors de l'eau : gestion au sol ;
+ * - sinon réponse glissement/rebond sur la normale du premier obstacle (moyenne des normales si tous sont de
+ *   type 7 ou 8, et alors arrêt si l'acteur nage droit dessus) ; près de la surface, la position est ramenée
+ *   sous celle-ci et la vitesse rendue horizontale. S'il n'y a aucun obstacle de type 7 ou 8, une seconde
+ *   collision qui rencontre un obstacle (autre que l'eau) de normale différente annule le déplacement. */
+void MEC_fn_vSwimObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT)
+{
+    MAT_tdstTransformation *p_stCur = &p_stDyn->m_stCurrentMatrix;
+    MAT_tdstTransformation *p_stPrev, *p_stPlatform = NULL;
+    MAT_tdstTransformation stFromCollision;
+    MTH3D_tdstVector stAverage = { MEC_C_xZero, MEC_C_xZero, MEC_C_xZero };
+    MTH3D_tdstVector stAdjust = { MEC_C_xZero, MEC_C_xZero, MEC_C_xZero };
+    MTH3D_tdstVector stDir = { MEC_C_xZero, MEC_C_xZero, MEC_C_xZero };
+    MTH3D_tdstVector stMove, stSpeed, stPos, stNewPos, stV, stFirstNormal;
+    MTH3D_tdstVector *p_stNormal;
+    MTH_tdxReal xSlide, xRebound, xLen, xRate, xHeight, xFactor;
+    DNM_stMecObstacle *p_stGround = NULL, *p_stFirst = NULL, *p_stObs, *a_stObs;
+    ubiS32 lNbObs, lGroundIndex = 0, lFirstIndex = 0, lWaterIndex = 0, i;
+    ubiU8 bAllType78 = 1, bSomeType78 = 0, bWaterMaterial = 0, bAboveSurface = 0;
+
+    p_stPrev = MEC_fn_pCollisionFrom(p_stDyn, hSO, &stFromCollision);
+    if (!MEC_fn_bCollision(&lNbObs, CAM_g_d_stCollisionObstacles, p_stDyn, hSO, p_stPrev, p_stCur,
+                           (p_stDyn->ulEndFlags & MEC_C_ulEndFlagKeepEdges) ? 1 : 0)) {
+        /* aucun obstacle : maintenu sous la surface d'une eau vue récemment */
+        p_stDyn->ulEndFlags &= ~MEC_C_ulEndFlagCollideObstacle;
+        if (MEC_g_lBackFaceCounter < MEC_C_lBackFaceCounterMax) {
+            xHeight = MEC_g_xBackFaceHeight - MEC_C_xSwimDepth;
+            if (MEC_M_Translation(p_stCur).xZ > xHeight) {
+                stV.xX = MEC_C_xZero;
+                stV.xY = MEC_C_xZero;
+                stV.xZ = xHeight - MEC_M_Translation(p_stCur).xZ;
+                MAT_fn_vTranslate(p_stCur, &stV);
+            }
+        }
+        return;
+    }
+    p_stPrev = &p_stDyn->m_stPreviousMatrix;
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform)
+        p_stPlatform = &p_stDyn->m_stComplexMatrix1;
+
+    /* un sol hors de l'eau : gestion au sol */
+    for (i = 0; i < lNbObs && p_stGround == NULL; i++) {
+        p_stObs = &CAM_g_d_stCollisionObstacles[i];
+        if (p_stObs->m_xType != DNM_C_xObsDeleted && MEC_fn_bGroundNormal(p_stDyn, &p_stObs->m_stNorm)) {
+            p_stGround = p_stObs;
+            lGroundIndex = i;
+        }
+    }
+    if (p_stGround != NULL && (MEC_g_stCollideState.ulFlags & MEC_C_ulCollideStateWater) != MEC_C_ulCollideStateWater) {
+        MEC_fn_vGroundObstacleManagement(p_stDyn, hSO, xDT);
+        MEC_g_stCollideState.ulFlags &= ~MEC_C_ulCollideStateWater;
+        return;
+    }
+
+    /* premier obstacle gardé ; eau, types 7 et 8 */
+    a_stObs = CAM_g_d_stCollisionObstacles;
+    for (i = 0; i < lNbObs && p_stFirst == NULL; i++) {
+        if (a_stObs[i].m_xType != DNM_C_xObsDeleted) {
+            p_stFirst = &a_stObs[i];
+            lFirstIndex = i;
+        }
+    }
+    for (i = 0; i < lNbObs; i++) {
+        p_stObs = &a_stObs[i];
+        if (MEC_M_bWaterMaterial(p_stObs->m_hCollidedMaterial))
+            bWaterMaterial = 1;                 /* même pour un obstacle écarté */
+        if (p_stObs->m_xType == DNM_C_xObsDeleted)
+            continue;
+        if (MEC_M_bWaterObstacle(p_stObs) && lWaterIndex == 0)
+            lWaterIndex = i;
+        if (MEC_M_bIsType7Or8(p_stObs->m_xType))
+            bSomeType78 = 1;
+        else
+            bAllType78 = 0;
+    }
+    if (p_stFirst == NULL)
+        return;
+    lFirstIndex = MEC_fn_lReportIndex(lFirstIndex, p_stGround, lGroundIndex, lWaterIndex);
+    MEC_fn_vReportCollision(p_stDyn, hSO, lNbObs, a_stObs, lFirstIndex);
+    p_stNormal = &p_stFirst->m_stNorm;
+    if (bAllType78 && MEC_fn_pAverageNormal(&stAverage, &lNbObs, CAM_g_d_stCollisionObstacles) != NULL)
+        p_stNormal = &stAverage;
+
+    xSlide = MEC_fn_xGetSlide(p_stDyn, p_stFirst);
+    xRebound = MEC_fn_xGetRebound(p_stDyn, p_stFirst);
+    MEC_fn_vBounceSpeed(p_stDyn, p_stNormal, xSlide, xRebound, &stMove, &xLen, &stDir, &stSpeed);
+
+    /* nage droit dans la paroi : la position précédente est gardée, la vitesse annulée */
+    if (bAllType78
+        && R3_FMA(p_stNormal->xZ, stDir.xZ, R3_FMA(p_stNormal->xX, stDir.xX, p_stNormal->xY * stDir.xY))
+               < MEC_C_xSwimFrontalCos) {
+        MEC_fn_vSetTranslationWords(p_stCur, (MTH3D_tdstVector *)&MEC_M_Translation(p_stPrev));
+        p_stDyn->m_stPreviousSpeed.xX = MEC_C_xZero;
+        p_stDyn->m_stPreviousSpeed.xY = MEC_C_xZero;
+        p_stDyn->m_stPreviousSpeed.xZ = MEC_C_xZero;
+        return;
+    }
+
+    /* position dégagée des obstacles ; au-dessus de la surface d'une eau vue récemment, ramenée sous celle-ci
+     * (le long de l'obstacle s'il n'est pas l'eau) */
+    xRate = p_stFirst->m_xRate;
+    MEC_fn_vComputeAdjustVector(&stAdjust, p_stDyn, lNbObs, CAM_g_d_stCollisionObstacles, lFirstIndex);
+    stPos.xY = MEC_M_Translation(p_stCur).xY + stAdjust.xY;
+    stPos.xZ = MEC_M_Translation(p_stCur).xZ + stAdjust.xZ;
+    stPos.xX = MEC_M_Translation(p_stCur).xX + stAdjust.xX;
+    if (MEC_g_lBackFaceCounter < MEC_C_lBackFaceCounterMax) {
+        xHeight = MEC_g_xBackFaceHeight - MEC_C_xSwimDepth;
+        if (stPos.xZ > xHeight) {
+            bAboveSurface = 1;
+            stV.xX = MEC_C_xZero;
+            stV.xY = MEC_C_xZero;
+            stV.xZ = xHeight - stPos.xZ;
+            if (!MEC_M_bWaterObstacle(p_stFirst)) {
+                /* Z projeté sur le plan de l'obstacle, mis à l'échelle de la hauteur à rattraper */
+                MTH3D_tdstVector *p_stN = &p_stFirst->m_stNorm;
+                MTH3D_tdstVector stUp = { MEC_C_xZero, MEC_C_xZero, MEC_C_xOne };
+                MTH_tdxReal xDot, xNorm, xInv;
+
+                xDot = R3_FMA(p_stN->xZ, stUp.xZ, R3_FMA(p_stN->xX, stUp.xX, p_stN->xY * stUp.xY));
+                stV.xX = stUp.xX - xDot * p_stN->xX;
+                stV.xY = stUp.xY - xDot * p_stN->xY;
+                stV.xZ = stUp.xZ - xDot * p_stN->xZ;
+                xNorm = (MTH_tdxReal)sqrt(stV.xZ * stV.xZ + (stV.xX * stV.xX + stV.xY * stV.xY));
+                if (!MEC_M_bIsZeroBits(xNorm)) {
+                    MTH_tdxReal xK;
+
+                    xInv = MEC_C_xOne / xNorm;
+                    xK = (xHeight - stPos.xZ) * (xInv * xInv);
+                    stV.xX = stV.xX * xK;
+                    stV.xY = stV.xY * xK;
+                    stV.xZ = stV.xZ * xK;
+                } else {
+                    stV.xX = MEC_C_xZero;
+                    stV.xY = MEC_C_xZero;
+                    stV.xZ = xHeight - stPos.xZ;
+                }
+            }
+            stPos.xZ = stPos.xZ + stV.xZ;
+            stPos.xY = stPos.xY + stV.xY;
+            stPos.xX = stPos.xX + stV.xX;
+        }
+    }
+
+    /* vitesse de la fin de l'image (après l'instant du choc), horizontale près de l'eau */
+    xFactor = (xRate < MEC_C_xZero) ? MEC_C_xZero : MEC_C_xOne - xRate;
+    stV.xX = xFactor * stSpeed.xX;
+    stV.xY = xFactor * stSpeed.xY;
+    stV.xZ = xFactor * stSpeed.xZ;
+    if (bAboveSurface || bWaterMaterial)
+        MEC_fn_vHorizontalSpeed(&stV);
+    stNewPos.xX = stPos.xX + stV.xX;
+    stNewPos.xY = stPos.xY + stV.xY;
+    stNewPos.xZ = stPos.xZ + stV.xZ;
+    MEC_fn_vCopyWords(&stPos, (MTH3D_tdstVector *)&MEC_M_Translation(p_stPrev));   /* position précédente */
+    MEC_fn_vSetTranslationWords(p_stCur, &stNewPos);
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform)
+        MEC_fn_vSetTranslationWords(p_stPlatform, (MTH3D_tdstVector *)&MEC_M_Translation(p_stPrev));
+
+    /* aucun obstacle de type 7 ou 8 : un obstacle (autre que l'eau) de normale différente sur le nouveau trajet
+     * annule le déplacement */
+    MEC_fn_vCopyWords(&stFirstNormal, &p_stFirst->m_stNorm);
+    if (!bSomeType78 && MEC_fn_bCollision(&lNbObs, CAM_g_d_stCollisionObstacles, p_stDyn, hSO, p_stPrev, p_stCur, 0)) {
+        for (i = 0; i < lNbObs; i++) {
+            p_stObs = &CAM_g_d_stCollisionObstacles[i];
+            if (p_stObs->m_xType == DNM_C_xObsDeleted || MEC_M_bWaterObstacle(p_stObs))
+                continue;
+            stV.xX = stFirstNormal.xX - p_stObs->m_stNorm.xX;
+            stV.xY = stFirstNormal.xY - p_stObs->m_stNorm.xY;
+            stV.xZ = stFirstNormal.xZ - p_stObs->m_stNorm.xZ;
+            if (!MEC_fn_bNearlyNullVector(&stV)) {
+                MEC_fn_vSetTranslationWords(p_stCur, &stPos);
+                MEC_fn_vCopyWords((MTH3D_tdstVector *)&MEC_M_Translation(p_stPrev), &stPos);
+            }
+        }
+    }
+    MEC_fn_vComputeSpeed(p_stDyn, xDT);
+}
+
+/* Premier appel de la collision de base : si l'acteur est porté par un acteur (obstacle acteur dont le père
+ * porte le bit 0x04000000) et touche un obstacle acteur sur place, il suit la translation de cet obstacle
+ * (dégagé des obstacles) en gardant son déplacement, puis la gestion de base recommence. Rend vrai si c'est le
+ * cas (*p_lNbObs est réécrit par la collision, même sans obstacle) */
+static ACP_tdxBool MEC_fn_bBaseFollowCarrier(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, ubiS32 *p_lNbObs,
+                                             DNM_stMecObstacle *a_stObs, MTH_tdxReal xDT)
+{
+    MAT_tdstTransformation *p_stPrev = &p_stDyn->m_stPreviousMatrix, *p_stCur = &p_stDyn->m_stCurrentMatrix;
+    DNM_stMecObstacle *p_stCarrier = NULL, *p_stActor = NULL, *p_stObs;
+    MTH3D_tdstVector stMove, stAdjust, stT;
+    ubiS32 lNbObs, i;
+
+    for (i = 0, p_stObs = a_stObs; i < *p_lNbObs && p_stCarrier == NULL; i++, p_stObs++) {
+        if (p_stObs->m_xType != DNM_C_xObsDeleted && MEC_fn_bCarriedActorObstacle(p_stObs, NULL))
+            p_stCarrier = p_stObs;
+    }
+    if (p_stCarrier == NULL)
+        return 0;
+    if (!MEC_fn_bCollision(p_lNbObs, CAM_g_d_stCollisionObstacles, p_stDyn, hSO, p_stPrev, p_stPrev, 1))
+        return 0;
+    MEC_fn_vDeleteBaseBackFace(*p_lNbObs, CAM_g_d_stCollisionObstacles, p_stDyn);
+    MEC_fn_vDeleteNullTranslationObstacle(*p_lNbObs, CAM_g_d_stCollisionObstacles);
+    lNbObs = *p_lNbObs;
+    for (i = 0, p_stObs = CAM_g_d_stCollisionObstacles; i < lNbObs && p_stActor == NULL; i++, p_stObs++) {
+        if (p_stObs->m_xType != DNM_C_xObsDeleted && (p_stObs->m_ulFlags & MEC_C_ulObsFlagActor) == MEC_C_ulObsFlagActor)
+            p_stActor = p_stObs;
+    }
+    if (p_stActor != NULL) {
+        MEC_fn_vCopyWords(&stT, &p_stActor->m_stTranslation);
+        stMove.xX = MEC_M_Translation(p_stCur).xX - MEC_M_Translation(p_stPrev).xX;
+        stMove.xY = MEC_M_Translation(p_stCur).xY - MEC_M_Translation(p_stPrev).xY;
+        stMove.xZ = MEC_M_Translation(p_stCur).xZ - MEC_M_Translation(p_stPrev).xZ;
+        MEC_M_Translation(p_stCur).xX = MEC_M_Translation(p_stPrev).xX + stT.xX;
+        MEC_M_Translation(p_stCur).xY = MEC_M_Translation(p_stPrev).xY + stT.xY;
+        MEC_M_Translation(p_stCur).xZ = MEC_M_Translation(p_stPrev).xZ + stT.xZ;
+        if (MEC_fn_bCollision(p_lNbObs, CAM_g_d_stCollisionObstacles, p_stDyn, hSO, p_stPrev, p_stCur, 1)) {
+            MTH_tdxReal xX, xY, xZ;
+
+            MEC_fn_vDeleteBaseBackFace(*p_lNbObs, CAM_g_d_stCollisionObstacles, p_stDyn);
+            MEC_fn_vDeleteNullTranslationObstacle(*p_lNbObs, CAM_g_d_stCollisionObstacles);
+            MEC_fn_vComputeAdjustVector(&stAdjust, p_stDyn, *p_lNbObs, CAM_g_d_stCollisionObstacles, *p_lNbObs);
+            xX = MEC_M_Translation(p_stCur).xX + stAdjust.xX;
+            xY = MEC_M_Translation(p_stCur).xY + stAdjust.xY;
+            xZ = MEC_M_Translation(p_stCur).xZ + stAdjust.xZ;
+            MEC_M_Translation(p_stPrev).xX = xX;
+            MEC_M_Translation(p_stPrev).xY = xY;
+            MEC_M_Translation(p_stPrev).xZ = xZ;
+            MEC_M_Translation(p_stCur).xX = xX + stMove.xX;
+            MEC_M_Translation(p_stCur).xY = xY + stMove.xY;
+            MEC_M_Translation(p_stCur).xZ = xZ + stMove.xZ;
+        } else {
+            MEC_M_Translation(p_stPrev).xX = MEC_M_Translation(p_stCur).xX - stMove.xX;
+            MEC_M_Translation(p_stPrev).xY = MEC_M_Translation(p_stCur).xY - stMove.xY;
+            MEC_M_Translation(p_stPrev).xZ = MEC_M_Translation(p_stCur).xZ - stMove.xZ;
+        }
+    }
+    MEC_fn_vBaseObstacleManagement(p_stDyn, hSO, xDT);      /* en ligne dans l'original */
+    return 1;
+}
+
+/* Contre une paroi (ni sol ni plafond), vitesse ajustée pour garder la chute de l'image : mise à l'échelle si
+ * le rapport est au plus 1 ; sinon, dans le repère (normale A, horizontale B = Z × A, C = A × B), la composante
+ * selon C est choisie pour que la vitesse ait la composante Z du déplacement */
+static void MEC_fn_vWallKeepFall(MTH3D_tdstVector *p_stSpeed, MTH3D_tdstVector *p_stNormal, MTH3D_tdstVector *p_stUp,
+                                 MTH_tdxReal xMoveZ)
+{
+    MTH3D_tdstVector stA, stB, stC;
+    MTH_tdxReal xRatio, xK, xDotA, xDotB;
+
+    xRatio = xMoveZ / p_stSpeed->xZ;
+    if (MEC_g_bWallSpeedAnyRatio == 0 && !(xRatio > MEC_C_xMinusOne))
+        return;
+    if (!(xRatio > MEC_C_xOne)) {
+        p_stSpeed->xX = p_stSpeed->xX * xRatio;
+        p_stSpeed->xY = p_stSpeed->xY * xRatio;
+        p_stSpeed->xZ = p_stSpeed->xZ * xRatio;
+        return;
+    }
+    MEC_fn_vCopyWords(&stA, p_stNormal);
+    stB.xX = R3_FMS(p_stUp->xY, stA.xZ, p_stUp->xZ * stA.xY);
+    stB.xY = R3_FMS(p_stUp->xZ, stA.xX, p_stUp->xX * stA.xZ);
+    stB.xZ = R3_FMS(p_stUp->xX, stA.xY, p_stUp->xY * stA.xX);
+    stC.xX = R3_FMS(stA.xY, stB.xZ, stA.xZ * stB.xY);
+    stC.xY = R3_FMS(stA.xZ, stB.xX, stA.xX * stB.xZ);
+    stC.xZ = R3_FMS(stA.xX, stB.xY, stA.xY * stB.xX);
+    xK = xMoveZ / stC.xZ;
+    xDotB = R3_FMA(p_stSpeed->xZ, stB.xZ, R3_FMA(p_stSpeed->xX, stB.xX, p_stSpeed->xY * stB.xY));
+    xDotA = R3_FMA(p_stSpeed->xZ, stA.xZ, R3_FMA(p_stSpeed->xX, stA.xX, p_stSpeed->xY * stA.xY));
+    p_stSpeed->xX = (xDotB * stB.xX + xK * stC.xX) + xDotA * stA.xX;
+    p_stSpeed->xY = (xDotB * stB.xY + xK * stC.xY) + xDotA * stA.xY;
+    p_stSpeed->xZ = (xDotB * stB.xZ + xK * stC.xZ) + xDotA * stA.xZ;
+}
+
+/* 0x152bb0 — réponse de la mécanique de base aux lNbObs obstacles a_stObs (appel récursif par
+ * MEC_fn_vBaseObstacleManagement ; profondeur comptée par MEC_g_lWallSlideMode). Au premier appel, un acteur
+ * porté suit son porteur. Au bord d'une chute, les sols sont écartés ; un sol (pas de l'eau) touché pendant la
+ * nage hors de l'état « eau » passe la main à la gestion au sol. Sinon : normale de réponse (premier obstacle ;
+ * si tous sont de type 7 ou 8, moyenne des normales, et sur un sol l'obstacle le plus en face de son contact),
+ * vitesse glissement/rebond, position dégagée (gardée pendant la nage contre un obstacle de type 7 ou 8 opposé
+ * au déplacement), au plus le rayon de la zone par image, maintenue sous la surface de l'eau pendant la nage ;
+ * la matrice précédente est la courante moins la vitesse. */
+void MEC_fn_vCollideBaseMechanic(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, ubiS32 lNbObs,
+                                 DNM_stMecObstacle *a_stObs, MTH_tdxReal xDT)
+{
+    MAT_tdstTransformation *p_stPrev = &p_stDyn->m_stPreviousMatrix, *p_stCur = &p_stDyn->m_stCurrentMatrix;
+    MAT_tdstTransformation *p_stPlatform = NULL;
+    MTH3D_tdstVector stAverage = { MEC_C_xZero, MEC_C_xZero, MEC_C_xZero };
+    MTH3D_tdstVector stDir = { MEC_C_xZero, MEC_C_xZero, MEC_C_xZero };
+    MTH3D_tdstVector stAdjust = { MEC_C_xZero, MEC_C_xZero, MEC_C_xZero };
+    MTH3D_tdstVector stUp = { MEC_C_xZero, MEC_C_xZero, MEC_C_xOne };
+    MTH3D_tdstVector stMove, stSpeed, stPos, stNewPos, stV;
+    MTH3D_tdstVector *p_stNormal;
+    MTH_tdxReal xSlide, xRebound, xLen, xRate, xDotUp, xFactor, xBestDot = MEC_C_xMinusOne;
+    DNM_stMecObstacle *p_stFirst = NULL, *p_stGround = NULL, *p_stObs;
+    ubiS32 lFirstIndex = 0, lGroundIndex = 0, lWaterIndex = 0, i;
+    ubiU8 bAllType78, bWallLike = 0, bGround, bAboveSurface = 0;
+
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform)
+        p_stPlatform = &p_stDyn->m_stComplexMatrix1;
+    if (++MEC_g_lWallSlideMode == 1 && MEC_fn_bBaseFollowCarrier(p_stDyn, hSO, &lNbObs, a_stObs, xDT))
+        return;
+
+    /* au bord d'une chute, les sols sont écartés ; sinon premier sol qui n'est pas de l'eau */
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagFallOnEdge) {
+        for (i = 0, p_stObs = a_stObs; i < lNbObs; i++, p_stObs++) {
+            if (p_stObs->m_xType != DNM_C_xObsDeleted && MEC_fn_bGroundNormal(p_stDyn, &p_stObs->m_stNorm))
+                p_stObs->m_xType = DNM_C_xObsDeleted;
+        }
+    } else {
+        for (i = 0, p_stObs = a_stObs; i < lNbObs && p_stGround == NULL; i++, p_stObs++) {
+            if (p_stObs->m_xType != DNM_C_xObsDeleted && !MEC_M_bWaterObstacle(p_stObs)
+                && MEC_fn_bGroundNormal(p_stDyn, &p_stObs->m_stNorm)) {
+                p_stGround = p_stObs;
+                lGroundIndex = i;
+            }
+        }
+    }
+    if (p_stGround != NULL && (p_stDyn->ulEndFlags & MEC_C_ulEndFlagSwim)
+        && (MEC_g_stCollideState.ulFlags & MEC_C_ulCollideStateWater) != MEC_C_ulCollideStateWater) {
+        MEC_fn_vGroundObstacleManagement(p_stDyn, hSO, xDT);
+        MEC_g_stCollideState.ulFlags &= ~MEC_C_ulCollideStateWater;
+        return;
+    }
+
+    /* premier obstacle gardé, première eau, types 7 et 8 */
+    for (i = 0; i < lNbObs && p_stFirst == NULL; i++) {
+        if (a_stObs[i].m_xType != DNM_C_xObsDeleted) {
+            p_stFirst = &a_stObs[i];
+            lFirstIndex = i;
+        }
+    }
+    bAllType78 = 1;
+    for (i = 0, p_stObs = a_stObs; i < lNbObs; i++, p_stObs++) {
+        if (p_stObs->m_xType == DNM_C_xObsDeleted)
+            continue;
+        if (MEC_M_bWaterObstacle(p_stObs) && lWaterIndex == 0)
+            lWaterIndex = i;
+        if (!MEC_M_bIsType7Or8(p_stObs->m_xType))
+            bAllType78 = 0;
+    }
+    if (p_stFirst == NULL)
+        return;
+    lFirstIndex = MEC_fn_lReportIndex(lFirstIndex, p_stGround, lGroundIndex, lWaterIndex);
+    MEC_fn_vReportCollision(p_stDyn, hSO, lNbObs, a_stObs, lFirstIndex);
+
+    /* normale de réponse ; moyenne de sol (et sol touché de type 7 ou 8, s'il y en a un) : l'obstacle le plus en
+     * face de son contact (centre de la zone de collision au départ → contact, plus le déplacement de la zone) */
+    p_stNormal = &p_stFirst->m_stNorm;
+    if (bAllType78 && !(p_stDyn->ulEndFlags & MEC_C_ulEndFlagFallOnEdge)) {
+        if (MEC_fn_pAverageNormal(&stAverage, &lNbObs, a_stObs) != NULL)
+            p_stNormal = &stAverage;
+        if (MEC_fn_bGroundNormal(p_stDyn, p_stNormal)
+            && (p_stGround == NULL || MEC_M_bIsType7Or8(p_stGround->m_xType))) {
+            for (i = 0, p_stObs = a_stObs; i < lNbObs; i++, p_stObs++) {
+                MTH_tdxReal xDot;
+
+                if (p_stObs->m_xType == DNM_C_xObsDeleted)
+                    continue;
+                stV.xX = (p_stObs->m_stContact.xX - p_stObs->m_stZoneCenter.xX) + p_stObs->m_stZoneMove.xX;
+                stV.xY = (p_stObs->m_stContact.xY - p_stObs->m_stZoneCenter.xY) + p_stObs->m_stZoneMove.xY;
+                stV.xZ = (p_stObs->m_stContact.xZ - p_stObs->m_stZoneCenter.xZ) + p_stObs->m_stZoneMove.xZ;
+                if (!MEC_fn_bNearlyNullVector(&stV)) {
+                    MTH_tdxReal xInv = MEC_C_xOne / (MTH_tdxReal)sqrt(stV.xZ * stV.xZ
+                                                                      + (stV.xX * stV.xX + stV.xY * stV.xY));
+
+                    stV.xX = stV.xX * xInv;
+                    stV.xY = xInv * stV.xY;
+                    stV.xZ = xInv * stV.xZ;
+                }
+                xDot = R3_FMA(stV.xZ, p_stObs->m_stNorm.xZ,
+                              R3_FMA(stV.xX, p_stObs->m_stNorm.xX, stV.xY * p_stObs->m_stNorm.xY));
+                if (xDot > xBestDot) {
+                    xBestDot = xDot;
+                    p_stNormal = &p_stObs->m_stNorm;
+                }
+            }
+        }
+    }
+
+    /* vitesse glissement/rebond ; contre une paroi, garde la chute de l'image */
+    xSlide = MEC_fn_xGetSlide(p_stDyn, p_stFirst);
+    xRebound = MEC_fn_xGetRebound(p_stDyn, p_stFirst);
+    xDotUp = R3_FMA(p_stNormal->xZ, stUp.xZ, R3_FMA(p_stNormal->xX, stUp.xX, p_stNormal->xY * stUp.xY));
+    if (!(xDotUp < -p_stDyn->m_xCosSlope) && !(xDotUp > p_stDyn->m_xCosSlope))
+        bWallLike = 1;
+    bGround = !(xDotUp < p_stDyn->m_xCosSlope);
+    MEC_fn_vBounceSpeed(p_stDyn, p_stNormal, xSlide, xRebound, &stMove, &xLen, &stDir, &stSpeed);
+    if ((p_stDyn->ulFlags & MEC_C_ulFlagWallKeepFall) && !bGround && bWallLike && stSpeed.xZ != MEC_C_xZero)
+        MEC_fn_vWallKeepFall(&stSpeed, p_stNormal, &stUp, stMove.xZ);
+
+    /* position dégagée des obstacles (sans relèvement si demandé) ; pendant la nage, gardée contre un obstacle
+     * de type 7 ou 8 opposé au déplacement, et maintenue sous la surface de l'eau */
+    xRate = p_stFirst->m_xRate;
+    MEC_fn_vComputeAdjustVector(&stAdjust, p_stDyn, lNbObs, a_stObs, lFirstIndex);
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagKeepEdges)
+        stAdjust.xZ = MEC_C_xZero;
+    if ((p_stDyn->ulEndFlags & MEC_C_ulEndFlagSwim) && MEC_M_bIsType7Or8(p_stFirst->m_xType)
+        && p_stFirst->m_xRate < MEC_C_xZero
+        && R3_FMA(p_stNormal->xZ, stDir.xZ, R3_FMA(p_stNormal->xX, stDir.xX, p_stNormal->xY * stDir.xY))
+               < MEC_C_xSwimBackCos) {
+        MEC_fn_vCopyWords(&stPos, (MTH3D_tdstVector *)&MEC_M_Translation(p_stPrev));
+    } else {
+        stPos.xY = MEC_M_Translation(p_stCur).xY + stAdjust.xY;
+        stPos.xZ = MEC_M_Translation(p_stCur).xZ + stAdjust.xZ;
+        stPos.xX = MEC_M_Translation(p_stCur).xX + stAdjust.xX;
+    }
+    if ((p_stDyn->ulEndFlags & MEC_C_ulEndFlagSwim) && stPos.xZ > MEC_g_xBackFaceHeight - MEC_C_xSwimDepth) {
+        bAboveSurface = 1;
+        stPos.xZ = MEC_M_Translation(p_stPrev).xZ;
+    }
+
+    /* vitesse de la fin de l'image, au plus le rayon de la zone de collision ; horizontale sous la surface */
+    xFactor = (xRate < MEC_C_xZero) ? MEC_C_xZero : MEC_C_xOne - xRate;
+    stV.xX = xFactor * stSpeed.xX;
+    stV.xY = xFactor * stSpeed.xY;
+    stV.xZ = xFactor * stSpeed.xZ;
+    if ((MTH_tdxReal)sqrt(stV.xZ * stV.xZ + (stV.xX * stV.xX + stV.xY * stV.xY)) > p_stFirst->m_xZoneRadius) {
+        MTH_tdxReal xInv = MEC_C_xOne / (MTH_tdxReal)sqrt(stV.xZ * stV.xZ + (stV.xX * stV.xX + stV.xY * stV.xY));
+        MTH_tdxReal xRadius = p_stFirst->m_xZoneRadius;
+
+        stV.xX = (stV.xX * xInv) * xRadius;
+        stV.xY = xRadius * (xInv * stV.xY);
+        stV.xZ = xRadius * (xInv * stV.xZ);
+    }
+    if (bAboveSurface)
+        MEC_fn_vHorizontalSpeed(&stV);
+    stNewPos.xX = stPos.xX + stV.xX;
+    stNewPos.xY = stPos.xY + stV.xY;
+    stNewPos.xZ = stPos.xZ + stV.xZ;
+
+    /* rebond sur un sol en s'en éloignant, ou un sol touché alors que le premier obstacle n'en est pas un :
+     * position dégagée sans la vitesse (sauf au bord d'une chute) ; sinon position dégagée plus la vitesse */
+    if (((R3_FMA(p_stNormal->xZ, stNewPos.xZ - MEC_M_Translation(p_stPrev).xZ,
+                 R3_FMA(p_stNormal->xX, stNewPos.xX - MEC_M_Translation(p_stPrev).xX,
+                        p_stNormal->xY * (stNewPos.xY - MEC_M_Translation(p_stPrev).xY)))
+              > MEC_C_xGroundEpsilon
+          && bGround && xRebound > MEC_C_xZero)
+         || (p_stGround != NULL && !MEC_fn_bGroundNormal(p_stDyn, &p_stFirst->m_stNorm)))
+        && !(p_stDyn->ulEndFlags & MEC_C_ulEndFlagFallOnEdge))
+        MEC_fn_vSetTranslationWords(p_stCur, &stPos);
+    else
+        MEC_fn_vSetTranslationWords(p_stCur, &stNewPos);
+
+    /* la matrice précédente est la courante moins la vitesse */
+    stV.xY = MEC_M_Translation(p_stCur).xY - stSpeed.xY;
+    stV.xZ = MEC_M_Translation(p_stCur).xZ - stSpeed.xZ;
+    stV.xX = MEC_M_Translation(p_stCur).xX - stSpeed.xX;
+    MEC_fn_vSetTranslationWords(p_stPrev, &stV);
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform)
+        MEC_fn_vSetTranslationWords(p_stPlatform, (MTH3D_tdstVector *)&MEC_M_Translation(p_stPrev));
+    MEC_fn_vComputeSpeed(p_stDyn, xDT);
+}
+
 #ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
 #ifndef R3_ASM_NAME
 #ifdef __APPLE__
@@ -1085,6 +1684,7 @@ void MEC_fn_vGroundObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObje
 #endif
 #endif
 ubiS32 MEC_g_bGravityAfterSpeeds;   /* données+0x1ef18c */
+ubiS32 MEC_g_bWallSpeedAnyRatio = 1;   /* données+0x10e94 */
 ubiU8 MEC_g_ucUnknown1ef1b8;   /* données+0x1ef1b8 */
 MTH_tdxReal MEC_g_xClimbSpeedLimit = 0x1.6666660000000p-1f;   /* données+0x10e88 */
 #endif /* R3_NATIVE */

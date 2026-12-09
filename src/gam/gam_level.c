@@ -851,6 +851,12 @@ void fn_vInitTransitionHierarchy(void)
     GAM_fn_vMoveToTail(IPO_g_hRootSuperObject, hSector);
 }
 
+/* 0x1af730 — lecture du fichier .ini du premier niveau (dialogue de choix du niveau de l'éditeur, LevelDlg.c) :
+ * vide dans la version Mac (appelée par PLD_fn_vLoadFix) */
+void fnv_GetFirstLevelIniFile(void)
+{
+}
+
 #ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
 #ifndef R3_ASM_NAME
 #ifdef __APPLE__

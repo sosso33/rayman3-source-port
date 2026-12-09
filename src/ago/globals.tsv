@@ -99,3 +99,42 @@ AGO_g_hUnknown25eb0	0x25eb0	4	HIE_tdstSuperObject * : copie de AGO_g_hParticleOw
 AGO_g_stFogDirection	0x25e88	16	AGO_V4D : vecteur de la particule AGO2 de type 3 (AGO_vAddParticleContd, type 3003, qui pose GLI_g_bRandomFog ; supposé : brouillard)
 AGO_g_stFogPosition	0x25e98	16	AGO_V4D : position de la particule AGO2 de type 3 (idem)
 AGO_g_a3_xType132Angles	0x43ec	12	float[3] : trois angles qui tournent (3,16 / 6,9 / 1 radian par seconde) et orientent les particules du type 132 (zone du TOC)
+AGO3_g_a10_ulSphericalRadianceHandles	0x1694d0	40	ubiU32[10] : poignées des AGO3_SphericalRadiance (type 25), par rang |taille|
+AGO3_g_ulSwirlingBubblesHandle	0x1694f8	4	ubiU32 : poignée de l AGO3_SwirlingBubbles unique (type 24)
+AGO3_g_ulFistSmokeHandle	0x169508	4	ubiU32 : poignée de l AGO3_FistSmoke unique (type 16 ; mise à 0 par son constructeur)
+AGO3_g_p_vTurningFistSmoke	0x16950c	4	void* : l AGO3_TurningFistSmoke unique (type 15 ; adresse rangée par son constructeur)
+AGO3_g_ulWaveEnvelopedFist2Handle	0x169578	4	ubiU32 : poignée de l AGO3_WaveEnvelopedFist2 unique (type 14)
+AGO3_g_ulWaveEnvelopedFistHandle	0x16957c	4	ubiU32 : poignée de l AGO3_WaveEnvelopedFist unique (type 12)
+AGO3_g_ulUnknown169580	0x169580	4	ubiU32 : mis à 0 par AGO3_vAddPart (type 6)
+AGO3_g_ulLinkChainComputingHandle	0x169340	4	ubiU32 : poignée de l AGO3_LinkChainComputing unique (type 999)
+AGO3_g_xScoreSizeReference	0x169400	4	float : à 0, la création d un compteur à chiffres appelle SetSizes(16,25) (supposé : taille des chiffres)
+AGO3_g_xScoreUnknown1693f8	0x1693f8	4	float : 1 à la création d un compteur à chiffres
+AGO3_g_xScoreUnknown1693fc	0x1693fc	4	float : 0 à la création d un compteur à chiffres
+AGO3_g_ulScoreUnknown1694a0	0x1694a0	4	ubiU32 : 0 à la création d un compteur à chiffres
+AGO3_g_szTransitionDots	0xb000	4	char[4] : « ... » (sa longueur est rangée dans l AGO3_Transition ; zone du TOC)
+AGO3_g_stVtblLinkChainComputing	0xb028	48	AGO3_tdstVTable : table des méthodes virtuelles d AGO3_LinkChainComputing (zone du TOC)
+AGO3_g_stVtblTransition	0xb058	48	AGO3_tdstVTable : AGO3_Transition
+AGO3_g_stVtblOrientedTarget	0xb088	48	AGO3_tdstVTable : AGO3_OrientedTarget
+AGO3_g_stVtblSpriteDurationFade2	0xb0e8	48	AGO3_tdstVTable : AGO3_SpriteDurationFade2
+AGO3_g_stVtblSnowboardSnowEffect	0xb118	48	AGO3_tdstVTable : AGO3_Snowboard_SnowEffect
+AGO3_g_stVtblDigitalScoreDisplay	0xb148	48	AGO3_tdstVTable : AGO3_DigitalScoreDisplay
+AGO3_g_stVtblScoreDisplay	0xb178	48	AGO3_tdstVTable : AGO3_ScoreDisplay
+AGO3_g_stVtblLightExplosion	0xb1a8	48	AGO3_tdstVTable : AGO3_LightExplosion
+AGO3_g_stVtblSwirlingBubbles	0xb208	48	AGO3_tdstVTable : AGO3_SwirlingBubbles
+AGO3_g_stVtblCanRipple	0xb238	48	AGO3_tdstVTable : AGO3_CanRipple
+AGO3_g_stVtblChain	0xb298	48	AGO3_tdstVTable : AGO3_Chain
+AGO3_g_stVtblScrollMatUV	0xb2c8	48	AGO3_tdstVTable : AGO3_ScrollMatUV
+AGO3_g_stVtblSpriteZoom	0xb2f8	48	AGO3_tdstVTable : AGO3_SpriteZoom
+AGO3_g_stVtblSpriteDurationFade	0xb328	48	AGO3_tdstVTable : AGO3_SpriteDurationFade
+AGO3_g_stVtblFistSmoke	0xb358	48	AGO3_tdstVTable : AGO3_FistSmoke
+AGO3_g_stVtblTurningFistSmoke	0xb388	48	AGO3_tdstVTable : AGO3_TurningFistSmoke
+AGO3_g_stVtblShootSmoke	0xb3b8	48	AGO3_tdstVTable : AGO3_ShootSmoke
+AGO3_g_stVtblWaveEnvelopedFist2	0xb3e8	48	AGO3_tdstVTable : AGO3_WaveEnvelopedFist2
+AGO3_g_stVtblWaveEnvelopedFist	0xb418	48	AGO3_tdstVTable : AGO3_WaveEnvelopedFist
+AGO3_g_stVtblBeamWithUVs	0xb448	48	AGO3_tdstVTable : AGO3_BeamWithUVs
+AGO3_g_stVtblSmoke	0xb478	48	AGO3_tdstVTable : AGO3_Smoke
+AGO3_g_stVtblTarget	0xb4a8	48	AGO3_tdstVTable : AGO3_Target
+AGO3_g_stVtblGrowingUVAnimatedFireBall	0xb4f8	48	AGO3_tdstVTable : AGO3_GrowingUVAnimatedFireBall
+AGO3_g_stVtblGrowingUVAnimatedFireBallMoving	0xb528	48	AGO3_tdstVTable : AGO3_GrowingUVAnimatedFireBallMoving
+AGO3_g_stVtblSimpleSparks	0xb558	24	AGO3_tdstVTable : AGO3_SimpleSparks
+AGO3_g_stVtblPart	0xb570	24	AGO3_tdstVTable : AGO3_Part (base, posée d abord par chaque constructeur)

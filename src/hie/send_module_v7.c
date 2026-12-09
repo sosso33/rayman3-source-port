@@ -167,7 +167,6 @@ void fn_vSendOneModuleToViewPort(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSu
 #define R3_ASM_NAME(s) s
 #endif
 #endif
-void *GLI_g_p_stCurrentIPO;   /* données+0x271c40 */
 ubiU8 HIE_g_bDrawIPOMirrors;   /* données+0x1f89ec */
 ubiU8 HIE_g_ucCharacterRLIParam1;   /* données+0x271c3a */
 ubiU8 HIE_g_ucCharacterRLIParam2;   /* données+0x271c39 */

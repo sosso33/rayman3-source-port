@@ -319,7 +319,7 @@ typedef struct R3_tdstResInfo {
 } R3_tdstResInfo;
 /* CDisplayManager::GetResolution : résolution n° ulIndex */
 #define R3_GetResolution GetResolution__15CDisplayManagerFUlR7ResInfo
-void R3_GetResolution(ubiU32 ulIndex, R3_tdstResInfo *p_stResInfo);
+ubiU8 R3_GetResolution(ubiU32 ulIndex, R3_tdstResInfo *p_stResInfo);    /* faux : pas de telle résolution */
 
 /* CMacGame : objet de l'application ; table de méthodes virtuelles (entrées 15 et 16 seulement utilisées) */
 typedef struct R3_CMacGame R3_CMacGame;
@@ -366,5 +366,43 @@ ubiS32 R3_WString_Compare(const R3_CString *p_stThis, ubiU32 ulPos, ubiU32 ulCou
 #define R3_GetLanguageCode GetLanguageCode__8CMacGameCFv
 ubiS32 R3_GetGameFlag(const R3_CString *p_stName);
 void R3_GetLanguageCode(R3_CString *p_stResult, const R3_CMacGame *p_stThis);
+
+/* Ajouts du lot menus_barres, vague 12. CMemBuffer (ZonicLib) : tampon mémoire extensible (12 octets d'après les
+ * données du jeu) ; GrowBufferToSize rend faux si l'allocation échoue. Objet statique d'une fonction : construit
+ * au premier appel, destructeur inscrit par __register_global_object (MSL) avec l'entrée du TOC du destructeur
+ * importé (R3_g_p_fnCMemBufferDestructor, src/sct/globals.tsv). */
+typedef struct R3_CMemBuffer {
+    ubiU8 aUnknown00[12];
+} R3_CMemBuffer;
+#define R3_CMemBuffer_Construct __ct__10CMemBufferFUlUl
+#define R3_CMemBuffer_GrowBufferToSize GrowBufferToSize__10CMemBufferFUlb
+#define R3_CMemBuffer_GetBufferData GetBufferData__10CMemBufferCFUl
+#define R3_RegisterGlobalObject __register_global_object
+void R3_CMemBuffer_Construct(R3_CMemBuffer *p_stThis, ubiU32 ulSize, ubiU32 ulGrowBy);
+ubiU8 R3_CMemBuffer_GrowBufferToSize(R3_CMemBuffer *p_stThis, ubiU32 ulSize, ubiU8 bKeepData);
+void *R3_CMemBuffer_GetBufferData(const R3_CMemBuffer *p_stThis, ubiU32 ulOffset);
+void R3_RegisterGlobalObject(void *p_vObject, void *p_fnDestructor, void *p_vRecord);
+extern void *const R3_g_p_fnCMemBufferDestructor;
+/* CDisplayManager::GetResolutionCount : nombre de résolutions (rangs de R3_GetResolution) ; CTextUtilities::
+ * GetLocalisedIndString (statique) : chaîne n° wIndex de la ressource de textes wTable, rendue par valeur (adresse du
+ * résultat en premier) ; CString::GetISO_8859_1 / GetNarrow : texte 8 bits de la chaîne (tampon interne) ;
+ * CMacGame::GetGameVersion (statique) : version du jeu. Destructeur de CString du jeu (0xa10, vecteur de transition
+ * dans les données) : entrée du TOC R3_g_p_fnCStringDestructor (src/m2d/globals.tsv). */
+#define R3_GetResolutionCount GetResolutionCount__15CDisplayManagerFv
+#define R3_GetLocalisedIndString GetLocalisedIndString__14CTextUtilitiesFss
+#define R3_CString_GetISO_8859_1 GetISO_8859_1__7CStringCFv
+#define R3_CString_GetNarrow GetNarrow__7CStringCFUl
+#define R3_GetGameVersion GetGameVersion__8CMacGameFv
+ubiS32 R3_GetResolutionCount(void);
+void R3_GetLocalisedIndString(R3_CString *p_stResult, ubiS16 wTable, ubiS16 wIndex);
+const char *R3_CString_GetISO_8859_1(const R3_CString *p_stThis);
+const char *R3_CString_GetNarrow(const R3_CString *p_stThis, ubiU32 ulEncoding);
+void R3_GetGameVersion(R3_CString *p_stResult);
+extern void *const R3_g_p_fnCStringDestructor;
+/* Ajout du lot ago_fx, vague 12. __construct_array (bibliothèque C++ de CodeWarrior) : construit ulCount éléments de
+ * ulSize octets à p_vArray avec le constructeur p_fnConstruct (vecteurs de transition des constructeur et destructeur
+ * de l'élément, le destructeur servant au nettoyage d'une exception). */
+#define R3_ConstructArray __construct_array
+void R3_ConstructArray(void *p_vArray, void *p_fnConstruct, void *p_fnDestruct, R3_size_t ulSize, R3_size_t ulCount);
 
 #endif

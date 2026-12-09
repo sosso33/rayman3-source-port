@@ -2335,8 +2335,10 @@ void GLI_vUpdateEffectData(ubiU32 ulDT)
 #define GLI_C_ulShadowColor 0x55000000u          /* noir, alpha 0x55 */
 
 
-/* 0x10e370 : dessine tout de suite un sprite du monde avec le matériau donné (blanc opaque) */
-void GLI_vDrawWorldSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
+/* 0x10e370 : dessine tout de suite un sprite du monde avec le matériau donné (blanc opaque) ; rend
+ * GLI_g_ucWorldSpriteResult (lbz r3 en fin de fonction : mis à 1 par l'animation de texture quand elle s'arrête sur sa
+ * dernière image, testé par AGO_vDisplayPart) */
+ubiU8 GLI_vDrawWorldSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
                           GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam)
 {
     ubiU32 ulSavedMask = GLI_BIG_GLOBALS->ulDrawMask;
@@ -2353,6 +2355,7 @@ void GLI_vDrawWorldSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, floa
     GLI_BIG_GLOBALS->ulDrawMask = ulSavedMask;
     GLI_g_bWorldSpriteFlag = 0;
     GLI_g_bDrawingWorldSprite = 0;
+    return GLI_g_ucWorldSpriteResult;
 }
 
 /* 0x10e240 : même chose avec une couleur ; le masque de dessin est le type du matériau */
@@ -3070,7 +3073,7 @@ static ubiU32 GLI_fn_ulWhiteWithGlobalAlpha(void)
 /* 0x104a10 : sprite animé : le matériau porte une planche de 4 x 4 images ; son diffus R donne le nombre
  * d'images, son diffus G la durée d'une image (0,05 si nulle). L'image dépend du temps écoulé depuis xStartTime
  * et reste sur la dernière une fois l'animation finie. */
-void GLI_vDrawWorldSpriteWithUVAnimation(GLI_tdstMaterial *p_stMat, MTH3D_tdstVector *p_stPoint, float fSizeX,
+ubiU8 GLI_vDrawWorldSpriteWithUVAnimation(GLI_tdstMaterial *p_stMat, MTH3D_tdstVector *p_stPoint, float fSizeX,
                                          float fSizeY, float xStartTime)
 {
     ubiU32 ulSavedMask = GLI_BIG_GLOBALS->ulDrawMask;
@@ -3110,6 +3113,39 @@ void GLI_vDrawWorldSpriteWithUVAnimation(GLI_tdstMaterial *p_stMat, MTH3D_tdstVe
     ulColumn = GLI_fn_ulFloatToU32(fFrame) - ulRow * GLI_C_lSpriteAnimGrid;
     fColumnU = GLI_C_xSpriteAnimCell * (float)ulColumn;
     GLI_fn_vWriteWorldSpriteUVs(fColumnU, 1.0f - fRowV, GLI_C_xSpriteAnimCell + fColumnU, 1.0f - fRowV1);
+    return GLI_g_ucWorldSpriteResult;   /* lbz r3 en fin de fonction, comme GLI_vDrawWorldSprite */
+}
+
+/* 0x1050c0 : sprite blanc face à la caméra (alpha global) avec ses coordonnées de texture : rectangle (xU0, xV0) -
+ * (xU1, xV1), le sommet 0 en (xU0, xV1). Matériau et masque de dessin posés puis aussitôt rétablis, comme
+ * GLI_vDrawWorldSpriteWithUVAnimation ; écrit dans le tampon 3D (dessin plus tard). p_stVpt n'est pas lu. Rend
+ * GLI_g_ucWorldSpriteResult. */
+ubiU8 GLI_vDrawWorldSpriteWithUVs(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY, float xU0,
+                                  float xV0, float xU1, float xV1, GLD_tdstViewportAttributes *p_stVpt,
+                                  ubiU32 ulParam)
+{
+    ubiU32 ulSavedMask = GLI_BIG_GLOBALS->ulDrawMask;
+    MTH3D_tdstVector stX, stY;
+    ubiU32 ulWhite;
+
+    (void)p_stVpt;
+    GLI_g_bDrawingWorldSprite = 1;
+    GLI_g_bWorldSpriteFlag = 1;
+    GLI_g_xWorldSpriteParam = (float)ulParam;
+    GLI_g_ucWorldSpriteResult = 0;
+    GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = (GLI_tdstMaterial *)p_vMaterial;
+    GLI_BIG_GLOBALS->ulDrawMask = GLI_C_ulSpriteDrawMask;
+    GLI_BIG_GLOBALS->bTextureWithAlpha = 1;
+    GLI_BIG_GLOBALS->ulUnknown5a650 = 0;
+    GLI_BIG_GLOBALS->ulDrawMask = ulSavedMask;
+    GLI_g_bWorldSpriteFlag = 0;
+    GLI_g_bDrawingWorldSprite = 0;
+    GLI_fn_vWorldSpriteAxes(fSizeX, fSizeY, &stX, &stY);
+    ulWhite = GLI_fn_ulWhiteWithGlobalAlpha();
+    M_LockVB3DOpt(4);
+    GLI_fn_vWriteWorldSpritePositions(p_fPoint, &stX, &stY, ulWhite);
+    GLI_fn_vWriteWorldSpriteUVs(xU0, xV0, xU1, xV1);
+    return GLI_g_ucWorldSpriteResult;
 }
 
 /* ######################################################################################################
@@ -3333,8 +3369,8 @@ static GLI_tdstTransparentWorldSprite *GLI_fn_p_stNewTransparentWorldSprite(void
 }
 
 /* 0x10d720 : sprite plan du monde : dessiné tout de suite s'il est opaque, sinon mis en attente dans la liste
- * de tri (ou dessiné tout de suite si GLI_g_bDrawTransparentSpritesNow) */
-void GLI_vDrawWorldPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
+ * de tri (ou dessiné tout de suite si GLI_g_bDrawTransparentSpritesNow) ; rend GLI_g_ucWorldSpriteResult */
+ubiU8 GLI_vDrawWorldPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
                                 GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam)
 {
     ubiU32 ulSavedMask = GLI_BIG_GLOBALS->ulDrawMask;
@@ -3373,6 +3409,7 @@ void GLI_vDrawWorldPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX
     GLI_BIG_GLOBALS->ulDrawMask = ulSavedMask;
     GLI_g_bWorldSpriteFlag = 0;
     GLI_g_bDrawingWorldSprite = 0;
+    return GLI_g_ucWorldSpriteResult;   /* lbz r3 en fin de fonction */
 }
 
 /* 0x10e490 : quadrilatère du monde (quatre sommets) : comme GLI_vDrawWorldPlanarSprite */
@@ -3482,10 +3519,10 @@ void GLI_vDrawWorldOrthoPlanarSpriteColor(float *p_fPoint, void *p_vMaterial, fl
     GLI_g_bDrawingWorldSprite = 0;
 }
 
-/* 0x10cfc0 : même chose, couleur du matériau, masque de dessin = type du matériau */
-void GLI_vDrawWorldOrthoPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
-                                     GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam, MTH3D_tdstVector *p_stAxis1,
-                                     MTH3D_tdstVector *p_stAxis2)
+/* 0x10cfc0 : même chose, couleur du matériau, masque de dessin = type du matériau ; rend GLI_g_ucWorldSpriteResult */
+ubiU8 GLI_vDrawWorldOrthoPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
+                                      GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam,
+                                      MTH3D_tdstVector *p_stAxis1, MTH3D_tdstVector *p_stAxis2)
 {
     ubiU32 ulSavedMask = GLI_BIG_GLOBALS->ulDrawMask, ulMask;
 
@@ -3502,6 +3539,7 @@ void GLI_vDrawWorldOrthoPlanarSprite(float *p_fPoint, void *p_vMaterial, float f
     GLI_BIG_GLOBALS->ulDrawMask = ulSavedMask;
     GLI_g_bWorldSpriteFlag = 0;
     GLI_g_bDrawingWorldSprite = 0;
+    return GLI_g_ucWorldSpriteResult;   /* lbz r3 en fin de fonction */
 }
 
 /* ==== Vague 5 (lot affichage) ============================================================================ */
@@ -3842,7 +3880,6 @@ GLI_tdstLight GLI_g_a_stAGOLights[8];   /* données+0x18a268 */
 MAT_tdstTransformation GLI_g_a_stMatrixStack[100];   /* données+0x1dc88 */
 GLI_tdstModifier GLI_g_a_stModifiers[100];   /* données+0x19baa8 */
 GLI_tdstTransparentWorldSprite GLI_g_a_stTransparentWorldSprites[1024];   /* données+0x18b5a8 */
-ubiU8 GLI_g_a_ucDownloadBuffer[12756];   /* données+0x255a3c */
 ubiU8 GLI_g_a_ucLightActivityForChar[52];   /* données+0x18b2ac */
 ubiS32 GLI_g_bDriverIsOpen;   /* données+0x19adcc */
 ubiU8 GLI_g_bSendingACharacter;   /* données+0x19ada8 */
@@ -3866,10 +3903,12 @@ void *GLI_g_p_stVertexBufferForShadowVol;   /* données+0x19a688 */
 void *GLI_g_p_vTexelField;   /* données+0x1deb10 */
 MTH4D_tdstVector GLI_g_stAGOCameraAxisX;   /* données+0x18ab80 */
 MTH4D_tdstVector GLI_g_stAGOCameraAxisY;   /* données+0x18ab70 */
+GLI_tdstBigBossLifeBars GLI_g_stBigBossLifeBars;   /* données+0x18b570 */
 GLI_tdstDisplayModeConfig GLI_g_stDisplayModeConfig;   /* données+0x18b238 */
 GLI_tdstLight GLI_g_stInternalAmbientLight;   /* données+0x29ffa8 */
 GLI_tdstLight GLI_g_stInternalParallelLight;   /* données+0x29fe98 */
 MAT_tdstTransformation GLI_g_stInvertedCameraMatrix;   /* données+0x18ab90 */
+GLI_tdstLifeBars GLI_g_stLifeBars;   /* données+0x18b58c */
 MTH3D_tdstVector GLI_g_stLocalShadowDirection;   /* données+0x1de79c */
 MTH4D_tdstVector GLI_g_stLocalShadowDirection4D;   /* données+0x1de780 */
 MTH3D_tdstVector GLI_g_stLocalShadowExtrusion;   /* données+0x1de790 */

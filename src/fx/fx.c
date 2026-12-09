@@ -426,7 +426,7 @@ void FireFx_vAddObject(void *p_stElement)
 {
     FX_tdstFireFx *p_stFire;
 
-    if (SearchElement__8C_FxListFPv(&FireFx_g_stList, p_stElement) != NULL)
+    if (FX_FxList_p_stSearchElement(&FireFx_g_stList, p_stElement) != NULL)
         return;
     p_stFire = (FX_tdstFireFx *)R3_New(FX_C_ulFireFxSize);
     if (p_stFire != NULL) {               /* constructeur en ligne */
@@ -437,19 +437,19 @@ void FireFx_vAddObject(void *p_stElement)
         p_stFire->ulUnknown24 = FX_C_ulFireFxUnknown24Init;
         p_stFire->xLastTime = (MTH_tdxReal)GAM_g_stEngineStructure.ulCurrentTimerCount;
     }
-    vAddElement__8C_FxListFP8C_BaseFx(&FireFx_g_stList, p_stFire);
+    FX_FxList_vAddElement(&FireFx_g_stList, p_stFire);
 }
 
 /* 0xfb910 : détruit tous les objets de feu */
 void FireFx_vDesinit(void)
 {
-    DeleteAll__8C_FxListFv(&FireFx_g_stList);
+    FX_FxList_vDeleteAll(&FireFx_g_stList);
 }
 
 /* ---- eau (objets C_WaterFx) ---- */
 
 /* Objet d'eau dont le champ choisi (élément ou objet géométrique) vaut p_vKey, NULL sinon */
-static FX_tdstWaterFx *FX_fn_p_stFindWaterByElement(void *p_vKey)
+FX_tdstWaterFx *FX_fn_p_stFindWaterByElement(void *p_vKey)
 {
     FX_tdstWaterFxNode *hNode = WaterFx_g_hList;
 
@@ -473,7 +473,7 @@ void WaterFx_vReinitObject(GEO_tdstGeometricObject *p_stObj)
     FX_tdstWaterFx *p_stWater = FX_fn_p_stFindWaterByObject(p_stObj);
 
     if (p_stWater != NULL)
-        Init__9C_WaterFxFv(p_stWater);
+        FX_WaterFx_vInit(p_stWater);
 }
 
 /* 0x1224c0 : crée l'objet d'eau de l'élément s'il n'en a pas encore, l'initialise et l'ajoute en fin de liste.
@@ -487,11 +487,11 @@ void WaterFx_vAddObjectEIT(GEO_tdstGeometricObject *p_stObj, void *p_stElement, 
         return;
     p_stWater = (FX_tdstWaterFx *)R3_New(FX_C_ulWaterFxSize);
     if (p_stWater != NULL)
-        __ct__9C_WaterFxFv(p_stWater);
+        FX_WaterFx_p_stConstruct(p_stWater);
     p_stWater->hElement = p_stElement;
     p_stWater->hGeoObj = p_stObj;
     p_stWater->p_vParam = p_vParam;
-    Init__9C_WaterFxFv(p_stWater);
+    FX_WaterFx_vInit(p_stWater);
 
     hNode = (FX_tdstWaterFxNode *)HMU_fn_p_vMalloc(sizeof(FX_tdstWaterFxNode), 1);
     hNode->hWater = p_stWater;
@@ -505,7 +505,6 @@ void WaterFx_vAddObjectEIT(GEO_tdstGeometricObject *p_stObj, void *p_stElement, 
     hLast->hNext = hNode;
 }
 
-#define FX_C_wDtorDelete 1                    /* drapeau du destructeur CodeWarrior : libérer l'objet */
 
 /* 0x122620 : détruit les objets d'eau et libère la liste */
 void WaterFx_vDesinit(void)
@@ -515,7 +514,7 @@ void WaterFx_vDesinit(void)
     while (hNode != NULL) {
         FX_tdstWaterFxNode *hNext = hNode->hNext;
 
-        __dt__9C_WaterFxFv(hNode->hWater, FX_C_wDtorDelete);
+        FX_WaterFx_p_stDestroy(hNode->hWater, FX_C_wDtorDelete);
         HMU_fn_vFree((void **)&hNode, 1);
         hNode = hNext;
     }

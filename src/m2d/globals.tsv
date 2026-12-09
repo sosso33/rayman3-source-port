@@ -41,3 +41,8 @@ M2D_g_szCurrentDirectory	0x2587d8	1024	char[1024] : répertoire courant (getcwd)
 M2D_g_a_szArcadeLevels	0x124d8	32	char*[8] : niveaux des jeux d arcade ("toudi_00", "ten_map"…)
 M2D_g_a_szBonusVideos	0x124b4	36	char*[9] : vidéos de la page des vidéos bonus ("Video12"…)
 M2D_g_szBonusLevel	0x12504	12	char[12] : niveau du menu des bonus ("BonusTXT"), chargé après une vidéo bonus
+M2D_g_bGameVersionRead	0x458c	1	ubiU8 : M2D_g_stGameVersion lu (garde de l objet statique de fn_vDrawGlobalInfo ; zone du TOC)
+M2D_g_stGameVersion	0x26f988	16	R3_CString : version du jeu (CMacGame::GetGameVersion), objet statique de fn_vDrawGlobalInfo
+M2D_g_a12_ucGameVersionRecord	0x26f998	12	ubiU8[12] : inscription de son destructeur (__register_global_object)
+R3_g_p_fnCStringDestructor	0x19d0	4	void* : entrée du TOC du vecteur de transition du destructeur de CString du jeu (0xa10)
+M2D_g_lPageMessage	0x258c00	4	ubiS32 : page du message seul (type 18, première ligne : texte 89 ; fn_vInitMenuPages)

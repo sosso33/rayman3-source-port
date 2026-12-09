@@ -203,3 +203,34 @@ GLI_g_lGeometricArrayVertexSize	0x19adf8	4	ubiS32 : taille d un sommet des table
 GLI_g_a5x2_p_stGeometricArrayColorVB	0x19ae00	40	IDirect3DVertexBuffer8*[5][2] : tampons de couleurs (un par étage) de chaque tableau de géométrie (supposé)
 GLI_DX8_g_stMaterial	0x18adc8	68	GLI_tdstD3DMaterial : matériau Direct3D courant (D3DMATERIAL8)
 GLI_g_stCharacterLightColor	0x19a690	12	MTH3D_tdstVector : couleur réduite d'une lumière de type 8 pour un personnage (supposé)
+GLI_g_stLifeBarCapUV	0x10160	16	GLI_tdstLifeBarUV : embout gauche des barres du joueur (lifebars_v12.c ; noms des rectangles supposés)
+GLI_g_stLifeBarExtensionUV	0x10170	16	GLI_tdstLifeBarUV : rallonge des barres du joueur
+GLI_g_stLifeBarFrameUV	0x10180	16	GLI_tdstLifeBarUV : cadre des barres du joueur (référence des proportions des deux barres)
+GLI_g_stLifeBarSegment1UV	0x10190	16	GLI_tdstLifeBarUV : segment gauche de la jauge du joueur
+GLI_g_stLifeBarSegment2UV	0x101a0	16	GLI_tdstLifeBarUV : segment du milieu
+GLI_g_stLifeBarSegment3UV	0x101b0	16	GLI_tdstLifeBarUV : segment droit
+GLI_g_stLifeBarDialEdgeUV	0x101c0	16	GLI_tdstLifeBarUV : bord du cadran rond (xU2, xV2 lus)
+GLI_g_stLifeBarExtraUV	0x101d0	16	GLI_tdstLifeBarUV : élément facultatif (paramètre 5)
+GLI_g_stLifeBarExtraPos	0x101e0	16	GLI_tdstLifeBarUV : place de cet élément dans le cadre
+GLI_g_stLifeBarGaugePosRight	0x101f0	16	GLI_tdstLifeBarUV : place dans le cadre : xU1 fin du segment 2, xU2 fin de la jauge, xV1 xV2 haut et bas
+GLI_g_stLifeBarGaugePosLeft	0x10200	16	GLI_tdstLifeBarUV : place dans le cadre : xU1 début de la jauge, xU2 fin du segment 1
+GLI_g_stLifeBarDialPos	0x10210	16	GLI_tdstLifeBarUV : place du cadran dans le cadre
+GLI_g_a2_xLifeBarDialCentreUV	0x10220	8	float[2] : centre du cadran dans la texture (u, v)
+GLI_g_stBossBarIconUV	0x10228	16	GLI_tdstLifeBarUV : pictogramme de la barre de boss
+GLI_g_stBossBarCapUV	0x10238	16	GLI_tdstLifeBarUV : embout de la barre de boss
+GLI_g_stBossBarFrameUV	0x10248	16	GLI_tdstLifeBarUV : cadre de la barre de boss
+GLI_g_stBossBarSegment1UV	0x10258	16	GLI_tdstLifeBarUV : segment gauche de la jauge de boss
+GLI_g_stBossBarSegment2UV	0x10268	16	GLI_tdstLifeBarUV : segment du milieu
+GLI_g_stBossBarSegment3UV	0x10278	16	GLI_tdstLifeBarUV : segment droit
+GLI_g_stBossBarGaugePos	0x10288	16	GLI_tdstLifeBarUV : place de la jauge dans le cadre (xU1 fin du segment 2, xU2 fin)
+GLI_g_stBossBarSegmentStart	0x10298	16	GLI_tdstLifeBarUV : xU1 seul lu : début de la jauge de boss
+GLI_g_a5_stBossBarCounterUV	0x102a8	80	GLI_tdstLifeBarUV[5] : chiffres 1 à 5 du compteur de la barre de boss
+GLI_g_stBossBarCounterPos	0x102f8	16	GLI_tdstLifeBarUV : place du compteur dans le cadre
+GLI_g_bSpriteGenAnimated	0x19a618	4	ubiU32 : matériau du générateur de sprites en cours animé (vague 12)
+GLI_g_ulSpriteGenUnknown19a61c	0x19a61c	4	ubiU32 : remis à 0 à chaque envoi au générateur de sprites (rôle inconnu)
+GLI_g_ulSpriteGenNbToDraw	0x19a620	4	ubiU32 : nombre de sprites à dessiner (réduit avec la distance)
+GLI_g_ulSpriteGenPass	0x19a624	4	ubiU32 : passe de dessin en cours du générateur de sprites
+GLI_g_ulSpriteGenNbPasses	0x19a628	4	ubiU32 : nombre de passes (lNumberOfDisplayNode du matériau, 1 au moins)
+GLI_g_ulSpriteGenTotal	0x19a5fc	4	ubiU32 : total des sprites semés envoyés (cumulé ; supposé)
+GLI_g_ulSpriteGenMax	0x10308	4	ubiU32 : mis à 10000 à chaque envoi (plafond supposé)
+GLI_g_bSpriteGen3D	0x1030c	4	ubiU32 : matériau du générateur de sprites en cours « 3D »

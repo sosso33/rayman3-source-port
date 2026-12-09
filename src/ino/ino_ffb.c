@@ -364,6 +364,81 @@ char INO_fn_cPreCreateConstantFFBEffect(stDevice *p_stDevice, MTH_tdxReal x1, MT
     return (char)swFree;
 }
 
+/* Description d'un périphérique énuméré (DIDEVICEINSTANCEA, 580 octets : début de INO_tdstDeviceDesc) */
+typedef struct INO_tdstDIDeviceInstance {
+    ubiU32 ulSize;                    /* +0x000 */
+    ubiU8 a16_ucGuidInstance[16];     /* +0x004 */
+    ubiU8 a16_ucGuidProduct[16];      /* +0x014 */
+    ubiU32 ulDevType;                 /* +0x024 type (octet de poids faible) et sous-type */
+    char szInstanceName[260];         /* +0x028 */
+    char szProductName[260];          /* +0x12c */
+    ubiU8 a16_ucGuidFFDriver[16];     /* +0x230 */
+    ubiU16 uwUsagePage;               /* +0x240 */
+    ubiU16 uwUsage;                   /* +0x242 */
+} INO_tdstDIDeviceInstance;
+_Static_assert(sizeof(INO_tdstDIDeviceInstance) == 580, "DIDEVICEINSTANCEA");
+R3_CHECK_OFFSET(INO_tdstDeviceDesc, p_stDIDevice, sizeof(INO_tdstDIDeviceInstance));
+
+/* Types DirectInput 8 de l'octet 0 de dwDevType (DI8DEVTYPE_…) */
+#define INO_C_ucDI8DevTypeMouse 0x12
+#define INO_C_ucDI8DevTypeKeyboard 0x13
+#define INO_C_ucDI8DevTypeJoystick 0x14    /* 0x14 à 0x17 : manette, pavé, volant, manche à balai */
+#define INO_C_ucDI8DevTypeFlight 0x17
+#define INO_C_ulDISCL_NonExclusiveForeground 6 /* DISCL_NONEXCLUSIVE | DISCL_FOREGROUND */
+#define INO_C_ulDISCL_ExclusiveForeground 5    /* DISCL_EXCLUSIVE | DISCL_FOREGROUND */
+#define INO_C_lDIENUM_STOP 0
+#define INO_C_lDIENUM_CONTINUE 1
+
+/* Formats de données de DirectInput (c_dfDIMouse…), données importées lues par leur entrée du TOC */
+extern const void *INO_g_p_vDataFormatMouse;
+extern const void *INO_g_p_vDataFormatKeyboard;
+extern const void *INO_g_p_vDataFormatJoystick;
+
+/* 0x1332e0 — rappel de l'énumération des périphériques : crée le périphérique DirectInput (souris, clavier ou
+ * manette), lui donne son format de données et son niveau de coopération avec la fenêtre du jeu, puis range sa
+ * description et l'objet dans INO_g_a_stDeviceDesc. Rend 1 (continuer) si le périphérique est gardé, 0 (arrêter
+ * l'énumération) sinon. Un périphérique d'un autre type est créé mais jamais libéré (sic : fuite, Release
+ * oublié). */
+ubiS32 fn_bEnumDeviceCallback(const void *p_stInstance, void *p_vRef)
+{
+    const INO_tdstDIDeviceInstance *p_stInst = (const INO_tdstDIDeviceInstance *)p_stInstance;
+    INO_tdstDIDeviceObject *p_stDI;
+    const void *p_vFormat;
+    ubiU32 ulCoopFlags;
+    ubiU8 ucType;
+
+    (void)p_vRef;
+    if (INO_g_p_stDirectInput->p_stVtbl->p_fnCreateDevice(INO_g_p_stDirectInput, p_stInst->a16_ucGuidInstance, &p_stDI,
+                                                         NULL) != 0)
+        return INO_C_lDIENUM_STOP;
+    ucType = (ubiU8)p_stInst->ulDevType;
+    if (ucType == INO_C_ucDI8DevTypeKeyboard) {
+        p_vFormat = INO_g_p_vDataFormatKeyboard;
+        ulCoopFlags = INO_C_ulDISCL_NonExclusiveForeground;
+    } else if (ucType == INO_C_ucDI8DevTypeMouse) {
+        p_vFormat = INO_g_p_vDataFormatMouse;
+        ulCoopFlags = INO_C_ulDISCL_NonExclusiveForeground;
+    } else if (ucType >= INO_C_ucDI8DevTypeJoystick && ucType <= INO_C_ucDI8DevTypeFlight) {
+        p_vFormat = INO_g_p_vDataFormatJoystick;
+        ulCoopFlags = INO_C_ulDISCL_ExclusiveForeground;
+    } else {
+        return INO_C_lDIENUM_STOP;
+    }
+    p_stDI->p_stVtbl->p_fnUnacquire(p_stDI);
+    if (p_stDI->p_stVtbl->p_fnSetDataFormat(p_stDI, p_vFormat) != 0) {
+        p_stDI->p_stVtbl->p_fnRelease(p_stDI);
+        return INO_C_lDIENUM_STOP;
+    }
+    if (p_stDI->p_stVtbl->p_fnSetCooperativeLevel(p_stDI, INO_g_hWnd, ulCoopFlags) != 0) {
+        p_stDI->p_stVtbl->p_fnRelease(p_stDI);
+        return INO_C_lDIENUM_STOP;
+    }
+    R3_MemMove(&INO_g_a_stDeviceDesc[(ubiS16)INO_g_uwNbDeviceDesc], p_stInst, sizeof(INO_tdstDIDeviceInstance));
+    INO_g_a_stDeviceDesc[(ubiS16)INO_g_uwNbDeviceDesc].p_stDIDevice = p_stDI;
+    INO_g_uwNbDeviceDesc = (ubiU16)((ubiS16)INO_g_uwNbDeviceDesc + 1);
+    return INO_C_lDIENUM_CONTINUE;
+}
+
 /* 0x133140 — crée l'objet DirectInput 8 (s'il n'existe pas déjà) et énumère les périphériques ; 1 si tout a
  * réussi. Échec de la création : erreur 2, objet et version remis à 0. */
 ubiS16 INO_fn_wInitAllDevices(void *hInstance, void *hWnd)
@@ -402,6 +477,9 @@ ubiS16 INO_fn_wInitAllDevices(void *hInstance, void *hWnd)
 #endif
 void *INO_g_hInstance;   /* données+0x1ee8dc */
 void *INO_g_hWnd;   /* données+0x1ee8d8 */
+const void *INO_g_p_vDataFormatJoystick = 0 /* import ('import', 'c_dfDIJoystick') */;   /* données+0x115c */
+const void *INO_g_p_vDataFormatKeyboard = 0 /* import ('import', 'c_dfDIKeyboard') */;   /* données+0x1160 */
+const void *INO_g_p_vDataFormatMouse = 0 /* import ('import', 'c_dfDIMouse') */;   /* données+0x1164 */
 const void *INO_g_p_vGUIDConstantForce = 0 /* import ('import', 'GUID_ConstantForce') */;   /* données+0x11a4 */
 const void *INO_g_p_vIIDDirectInput8 = 0 /* import ('import', 'IID_IDirectInput8A') */;   /* données+0x1174 */
 ubiU16 INO_g_uwNbDeviceDesc;   /* données+0x1e1c78 */

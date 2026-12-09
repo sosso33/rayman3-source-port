@@ -13,7 +13,7 @@ extern ubiU32 HIE_g_ulNbCheapCharacterLists;
 extern tdstCheapCharacterList HIE_g_a_stCheapCharacterLists[];
 
 void GLI_vSetGlobalAlpha(MTH_tdxReal xAlpha);
-void GLI_vDrawWorldSprite(MTH_tdxReal *p_xPoint, void *p_vMaterial, MTH_tdxReal xSizeX, MTH_tdxReal xSizeY,
+ubiU8 GLI_vDrawWorldSprite(MTH_tdxReal *p_xPoint, void *p_vMaterial, MTH_tdxReal xSizeX, MTH_tdxReal xSizeY,
                           GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam);
 
 /* Valeur tirée autour de xCenter : xCenter + (-xAmplitude + 2 xAmplitude rand() / 32767) */

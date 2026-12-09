@@ -3,8 +3,8 @@
  * chargement) et AGO3_DigitalScoreDisplay (compteur à chiffres), écrites en C avec « this » en premier
  * paramètre. Globales : src/ago/globals.tsv.
  *
- * Les appelants recompilés (ago2.c : AGO3_DisplayTransitionMessage, AGO3_DisplayDigitalScore) appellent encore ces
- * méthodes par leur nom décoré (versions d'origine) ; leur résultat « r3 » n'y est qu'un reste de registre.
+ * Les appelants recompilés (ago2.c : AGO3_DisplayTransitionMessage, AGO3_DisplayDigitalScore) appellent ces noms
+ * lisibles (vague 12) ; prototypes dans ago.h.
  */
 #include "ago.h"
 #include "../platform/r3_port.h"

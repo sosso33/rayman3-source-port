@@ -16,7 +16,7 @@ extern MTH_tdxReal GLI_g_xCurrentTime;
 
 ubiU32 AGO2_MEM_Alloc(ubiU32 ulSize);
 void GLI_vSetGlobalAlpha(float xAlpha);
-void GLI_vDrawWorldSpriteWithUVs(float *p_xPosition, void *p_vMaterial, float xSizeX, float xSizeY, float xU1,
+ubiU8 GLI_vDrawWorldSpriteWithUVs(float *p_xPosition, void *p_vMaterial, float xSizeX, float xSizeY, float xU1,
                                  float xV1, float xU2, float xV2, GLD_tdstViewportAttributes *p_stVpt,
                                  ubiU32 ulFlags);
 

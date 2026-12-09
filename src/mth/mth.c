@@ -612,6 +612,8 @@ ubiU32 MTH_g_a_ulInvTable[MTH_C_lTableSize];   /* données+0x1f29a0 */
 ubiU32 MTH_g_a_ulSqrtTable[2 * MTH_C_lTableSize];   /* données+0x1f39a0 */
 ubiU8 MTH_g_bTablesInitialized;   /* données+0x44dc */
 double MTH_g_dFloatToIntMagic;   /* données+0x1f59a0 */
+void *const R3_g_p_fnCMemBufferDestructor = 0 /* import ('import', '__dt__10CMemBufferFv') */;   /* données+0x9cc */
+void *const R3_g_p_fnCStringDestructor = 0 /* code+0xa10 __dt__7CStringFv : pas en C */;   /* données+0x19d0 */
 const ubiU32 *const R3_g_p_ulCStringDefaultTextEncoding = 0 /* import ('import', 'smDefaultTextEncoding__7CString') */;   /* données+0x560 */
 ubiU32 *const R3_g_p_ulFileCreator = 0 /* import ('import', '_fcreator') */;   /* données+0xc18 */
 ubiU32 *const R3_g_p_ulFileType = 0 /* import ('import', '_ftype') */;   /* données+0xc14 */

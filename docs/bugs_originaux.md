@@ -146,6 +146,20 @@ Vague 11 (fonctions écrites après le squelette natif) :
 | `fn_vOneTrame` | 0x15e950 | `src/main/main.c` | `FrameRateLimit` nul : `divwu` par zéro (garde à 0 dans le C, pour les hôtes où la division fait une exception) | garde |
 | `PLD_fn_vLoadFix` | 0x1629a0 | `src/pld/pld_fix.c` | l'alignement avant les langues ajoute toujours 4 − (adresse & 3), soit 4 octets quand l'adresse est déjà alignée ; un nom de 30 caractères lu puis ignoré | `(4 − (a & 3)) & 3` |
 
+Vague 12 :
+
+| Fonction | Adresse | Fichier | Ce que fait l'original | Ce qui était sans doute voulu |
+|---|---|---|---|---|
+| `DrawToby` | 0xec5c0 | `src/gli/toby_v12.c` | direction B − A divisée par le **carré** de sa longueur : la largeur du ruban dépend de la longueur du segment ; le tampon est repris de zéro (DISCARD) dès 4 sommets présents (condition reproduite, non marquée) | `1/sqrt(len²)` |
+| `GLI_vSendEITToSpriteGenerator` | 0x112450 | `src/gli/gli_v12.c` | 4ᵉ composante des sommets de la face locale jamais écrite, puis interpolée (reste de pile ; mise à 0 dans le C) | l'écrire |
+| `GLI_fn_vCreateSpecialValueForElementOfObject` | 0x11d860 | `src/gli/gli_v12.c` | chemins d'erreur : libèrent sur `NbUVSets` au lieu de `NbStages`, sans test de nul ; fuite si le verrouillage des index échoue ; objet lu avant d'être testé ; écriture par des pointeurs non initialisés si le matériau a plus d'étages que `NbStages` (non reproduit) | — |
+| `GLI_vDisplayLifeBars` | 0x1065b0 | `src/gli/lifebars_v12.c` | le compte de sommets avance toujours de 16 (8 à 16 dessinés) ; rallonge réduite d'une longueur X × échelle Y (moins sûr) ; cadran écrit à l'adresse lue avant le second `Lock` ; échec de verrouillage : brouillard non rétabli (aussi dans les barres du boss) | ajouter le nombre dessiné |
+| `GLI_vDisplayBigBossLifeBars` | — | `src/gli/lifebars_v12.c` | compteur à 0 : le 4ᵉ quad (chiffre 1) est écrit mais pas dessiné | — |
+| `fn_vInitMenuPages` | 0x1c1540 | `src/m2d/m2d_v12.c` | `ulNbLines` de la page du message remis à 0 deux fois, celui du récapitulatif jamais | `pages[Recap].ulNbLines = 0` |
+| `fn_bEnumDeviceCallback` | 0x1332e0 | `src/ino/ino_ffb.c` | un périphérique d'un autre type est créé puis jamais libéré | `Release` |
+| `FIL_fn_vLoadJPGFromFileWithoutInvertPicture` | 0xa2fd0 | `src/fil/fil.c` | après une erreur de la libjpeg (longjmp), pas de `jpeg_destroy_decompress` (fuite) | le détruire |
+| `C_WaterFx::Init` | 0x1235a0 | `src/fx/fx_v12.c` | boîte : X et Y sur tous les points, Z du premier seulement ; tampon d'index plus grand que la bande écrite (signalés, peut-être voulus) | — |
+
 ## 2. Lectures de mémoire non initialisée (comportement indéfini)
 
 L'original lit une variable locale jamais écrite, ou recopie de la pile jamais remplie. Sur la vraie machine, la

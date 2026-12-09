@@ -101,10 +101,53 @@ typedef struct _finddata_t {
     char szName[260];                         /* +0x14 */
 } _finddata_t;
 
-/* Structures de la libjpeg utilisées par FIL_fn_vSaveJPGInFile (vues partielles) */
+/* Structures de la libjpeg 6b de l'original (vues partielles ; « boolean » sur un octet). Une version native liée à
+ * la libjpeg de l'hôte prendra ces types dans <jpeglib.h> (mêmes noms de champs). */
+struct jpeg_common_struct;
 typedef struct jpeg_error_mgr {
-    ubiU8 aData[0x348];                       /* taille d'après la pile de l'original */
+    void (*error_exit)(struct jpeg_common_struct *p_stInfo); /* +0x00 sortie sur erreur */
+    ubiU8 aUnknown04[0x6c - 0x04];
+    ubiS32 num_warnings;                      /* +0x6c avertissements (données corrompues) */
+    ubiU8 aUnknown70[0x84 - 0x70];
 } jpeg_error_mgr;
+R3_CHECK_OFFSET(jpeg_error_mgr, num_warnings, 0x6c);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
+_Static_assert(sizeof(jpeg_error_mgr) == 0x84, "jpeg_error_mgr");
+#endif
+
+/* Début commun des structures de compression et de décompression */
+typedef struct jpeg_common_struct {
+    jpeg_error_mgr *err;                      /* +0x00 */
+} jpeg_common_struct;
+
+/* Gestionnaire de mémoire de la libjpeg (vue partielle) */
+typedef struct jpeg_memory_mgr {
+    void *p_fnAllocSmall;                     /* +0x00 */
+    void *p_fnAllocLarge;                     /* +0x04 */
+    ubiU8 **(*alloc_sarray)(jpeg_common_struct *p_stInfo, ubiS32 lPoolId, ubiU32 ulSamplesPerRow,
+                            ubiU32 ulNbRows); /* +0x08 tableau de lignes */
+} jpeg_memory_mgr;
+
+typedef struct jpeg_decompress_struct {
+    jpeg_error_mgr *err;                      /* +0x00 */
+    jpeg_memory_mgr *mem;                     /* +0x04 */
+    ubiU8 aUnknown08[0x1c - 0x08];
+    ubiU32 image_width;                       /* +0x1c */
+    ubiU32 image_height;                      /* +0x20 */
+    ubiU8 aUnknown24[0x5c - 0x24];
+    ubiU32 output_width;                      /* +0x5c */
+    ubiU32 output_height;                     /* +0x60 */
+    ubiS32 out_color_components;              /* +0x64 */
+    ubiS32 output_components;                 /* +0x68 octets par pixel en sortie */
+    ubiU8 aUnknown6c[0x78 - 0x6c];
+    ubiU32 output_scanline;                   /* +0x78 lignes déjà lues */
+    ubiU8 aUnknown7c[0x1ac - 0x7c];
+} jpeg_decompress_struct;
+R3_CHECK_OFFSET(jpeg_decompress_struct, output_width, 0x5c);
+R3_CHECK_OFFSET(jpeg_decompress_struct, output_scanline, 0x78);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
+_Static_assert(sizeof(jpeg_decompress_struct) == 428, "jpeg_decompress_struct");
+#endif
 
 typedef struct jpeg_compress_struct {
     jpeg_error_mgr *err;                      /* +0x00 */
@@ -140,6 +183,8 @@ void FIL_fn_vDestroySearchedFile(FIL_tdstFileNameList_ *p_stList);
 FIL_tdstFileNameList_ *FIL_fn_hSearchFile(char *p_szPattern, ubiU32 ulFlags);
 void FIL_fn_vFirstInit(void);
 void FIL_fn_vSaveJPGInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture);
+void FIL_fn_vLoadJPGFromFileWithoutInvertPicture(char *p_szPath, char *p_szName, FIL_tdstPictureDesc_ *p_stPicture);
+void FIL_fn_vJpegErrorExit(jpeg_common_struct *p_stInfo);
 
 /* Fonctions du module pas encore recompilées */
 void FIL_fn_vLoadBMPFromFileWithoutInvertPicture(char *p_szPath, char *p_szName, FIL_tdstPictureDesc_ *p_stPicture);
@@ -226,5 +271,11 @@ void jpeg_start_compress(jpeg_compress_struct *p_stInfo, ubiU8 bWriteAllTables);
 ubiU32 jpeg_write_scanlines(jpeg_compress_struct *p_stInfo, ubiU8 **p_p_ucLines, ubiU32 ulNbLines);
 void jpeg_finish_compress(jpeg_compress_struct *p_stInfo);
 void jpeg_destroy_compress(jpeg_compress_struct *p_stInfo);
+void jpeg_CreateDecompress(jpeg_decompress_struct *p_stInfo, ubiS32 lVersion, ubiU32 ulSize);
+void jpeg_stdio_src(jpeg_decompress_struct *p_stInfo, FIL_tdstFileFormat_ *p_stFile);
+ubiS32 jpeg_read_header(jpeg_decompress_struct *p_stInfo, ubiU8 bRequireImage);
+ubiU8 jpeg_start_decompress(jpeg_decompress_struct *p_stInfo);
+ubiU32 jpeg_read_scanlines(jpeg_decompress_struct *p_stInfo, ubiU8 **p_p_ucLines, ubiU32 ulMaxLines);
+void jpeg_destroy_decompress(jpeg_decompress_struct *p_stInfo);
 
 #endif

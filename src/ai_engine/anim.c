@@ -350,22 +350,6 @@ ubiU32 A3D_g_ulNbPlayanimTempGeo;   /* données+0x4544 */
 ubiU32 A3D_g_ulPlayanimTempGeo2;   /* données+0x4540 */
 ubiU32 A3D_g_ulUsedTransitions;   /* données+0x20f378 */
 MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
-    A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x453c */
-MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
-    A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x4538 */
-MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
-    A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x4534 */
-MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
-    A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x4530 */
-MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
-    A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x452c */
-MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
-    A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x4528 */
-MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
-    A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x4524 */
-MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
-    A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x4520 */
-MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
     A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x451c */
 tdstAChannel *GAM_g_p_stLipChannel;   /* données+0x456c */
 tdstAnimSlot PLD_g_a_stAnimBank[100][13];   /* données+0x210808 */

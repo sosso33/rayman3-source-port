@@ -1917,12 +1917,6 @@ ubiS32 fn_MarioMode(CAM_Shooter *p_stShooter)
 #define R3_ASM_NAME(s) s
 #endif
 #endif
-ubiS32 CSH_g_bJoyXActive, CSH_g_bJoyYActive, CSH_g_bJoy2XActive, CSH_g_bJoy2YActive;   /* données+0x1701cc */
 ubiS32 CSH_g_bJoyXActive, CSH_g_bJoyYActive, CSH_g_bJoy2XActive, CSH_g_bJoy2YActive;   /* données+0x1701c8 */
-ubiS32 CSH_g_bJoyXActive, CSH_g_bJoyYActive, CSH_g_bJoy2XActive, CSH_g_bJoy2YActive;   /* données+0x1701d4 */
-ubiS32 CSH_g_bJoyXActive, CSH_g_bJoyYActive, CSH_g_bJoy2XActive, CSH_g_bJoy2YActive;   /* données+0x1701d0 */
-ubiS32 CSH_g_lJoyX, CSH_g_lJoyY, CSH_g_lJoy2X, CSH_g_lJoy2Y;   /* données+0x1701b8 */
 ubiS32 CSH_g_lJoyX, CSH_g_lJoyY, CSH_g_lJoy2X, CSH_g_lJoy2Y;   /* données+0x1701bc */
-ubiS32 CSH_g_lJoyX, CSH_g_lJoyY, CSH_g_lJoy2X, CSH_g_lJoy2Y;   /* données+0x1701c4 */
-ubiS32 CSH_g_lJoyX, CSH_g_lJoyY, CSH_g_lJoy2X, CSH_g_lJoy2Y;   /* données+0x1701c0 */
 #endif /* R3_NATIVE */

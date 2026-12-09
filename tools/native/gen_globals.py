@@ -314,6 +314,14 @@ def main():
     o = ap.parse_args()
     ctx = Ctx(o.src)
     names = [l.split("\t")[1] for l in open(o.names) if l.startswith("globale\t")]
+    # globales déjà générées (blocs R3_NATIVE existants) : gardées, sinon une nouvelle passe les retirerait
+    for f in glob.glob(os.path.join(o.src, "*", "*.c")):
+        t = open(f).read()
+        i = t.find(BEGIN)
+        if i >= 0:
+            for m in re.finditer(r"\b(\w+)\s*(?:\[[^\]]*\])*\s*(?:=[^;]*)?;\s*/\* données\+0x", t[i:]):
+                names.append(m.group(1))
+    names = sorted(n for n in set(names) if n in ctx.globs)
     hosts = find_hosts(o.src, names)
     by_host = collections.defaultdict(list)
     for n, (h, d) in hosts.items():

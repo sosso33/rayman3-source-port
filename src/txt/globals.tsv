@@ -29,3 +29,5 @@ TXT_g_cFieldSeparator	0x11c58	1	char : fin du paramètre d une commande de texte
 TXT_g_bShowBadTextMessage	0x44f4	4	ubiS32 : le message « Bad Text » n a pas encore été affiché (zone du TOC)
 TXT_g_szWorkaroundText	0x1f8c98	1000	char[1000] : texte recopié pour la position particulière (3,50390625 ; 4,26171875) de TXT_vAffiche
 TXT_g_ucFrameState	0xae40	1	ubiU8 : (mode & 0x40) == 0 pendant la mesure du cadre d une chaîne, puis 1 (zone du TOC ; rôle inconnu)
+TXT_g_bTextWorkaroundRead	0x44f8	1	ubiU8 : réglage « TextWorkaround » déjà lu (zone du TOC ; variable statique de TXT_vAfficheSimpleWithColor)
+TXT_g_bTextWorkaround	0x44f9	1	ubiU8 : réglage « TextWorkaround » du portage Mac non nul : textes dessinés avec une police déjà teintée (zone du TOC)

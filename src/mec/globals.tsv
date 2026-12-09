@@ -9,3 +9,4 @@ MEC_g_bStopAtMainActor	0x10e9c	1	ubiU8 : au second passage de MEC_fn_vComputeAdj
 MEC_g_stClimbSlideDirection	0x1ef1ac	12	MTH3D_tdstVector : déplacement projeté sur le mur au premier appel de MEC_fn_vClimbObstacleManagement (glissement refusé s il lui est opposé ; supposé)
 MEC_g_bGravityAfterSpeeds	0x1ef18c	4	ubiS32 : non nul : chute appliquée d abord à la position, gravité (MEC_fn_vGravitySpeed) après les vitesses imposées ; nul : gravité avant (MEC_p_stDynamicsBaseMechanics ; supposé)
 MEC_g_ucUnknown1ef1b8	0x1ef1b8	1	ubiU8 : remis à 0 au début de MEC_p_stDynamicsBaseMechanics (rôle inconnu)
+MEC_g_bWallSpeedAnyRatio	0x10e94	4	ubiS32 : non nul (1 au départ) : contre une paroi, la vitesse est ajustée à la chute de l image quel que soit le rapport chute/vitesse ; nul : seulement s il dépasse -1 (MEC_fn_vCollideBaseMechanic ; supposé)

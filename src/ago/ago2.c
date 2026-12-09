@@ -272,28 +272,26 @@ ubiU32 AGO3_dwGetLastHandle(void)
     return AGO3_g_ulLastHandle;
 }
 
-/* 0x28c70 : affiche le score numérique s'il existe.
- * Résultat : ce que l'original laisse dans r3 (la poignée nulle, ou le résultat de DisplayScore). */
-ubiU32 AGO3_DisplayDigitalScore(GLD_tdstViewportAttributes *p_stVpt)
+/* 0x28c70 : affiche le score numérique s'il existe */
+void AGO3_DisplayDigitalScore(GLD_tdstViewportAttributes *p_stVpt)
 {
     ubiU32 ulHandle = AGO3_g_stDigitalScore.ulHandle;
 
     if (ulHandle == 0)
-        return ulHandle;
-    return DisplayScore__24AGO3_DigitalScoreDisplayFP27GLD_tdstViewportAttributes_(
-        AGO2_MEM_GetPointerFromHandle(ulHandle), p_stVpt);
+        return;
+    AGO3_DigitalScoreDisplay_vDisplayScore(
+        (struct AGO3_tdstDigitalScoreDisplay *)AGO2_MEM_GetPointerFromHandle(ulHandle), p_stVpt);
 }
 
-/* 0x25480 : affiche le message de chargement de la transition en cours, s'il y en a une (même résultat que
- * ci-dessus) */
-ubiU32 AGO3_DisplayTransitionMessage(GLD_tdstViewportAttributes *p_stVpt)
+/* 0x25480 : affiche le message de chargement de la transition en cours, s'il y en a une */
+void AGO3_DisplayTransitionMessage(GLD_tdstViewportAttributes *p_stVpt)
 {
     ubiU32 ulHandle = AGO3_g_ulTransitionHandle;
 
     if (ulHandle == 0)
-        return ulHandle;
-    return DisplayLoadingMessage__15AGO3_TransitionFP27GLD_tdstViewportAttributes_(
-        AGO2_MEM_GetPointerFromHandle(ulHandle), p_stVpt);
+        return;
+    AGO3_Transition_vDisplayLoadingMessage((struct AGO3_tdstTransition *)AGO2_MEM_GetPointerFromHandle(ulHandle),
+                                           p_stVpt);
 }
 
 /* ===================================================================================================== *

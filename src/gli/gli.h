@@ -966,7 +966,14 @@ ACP_tdxBool GLI_DRV_bCreateVertexBuffersForElementsInObject(GEO_tdstGeometricObj
 void GLI_DRV_vBeginNewLightSet(void);
 MTH_tdxReal GLI_fGetAttenuationFromSphericalLight(GLI_tdstLight *p_stLight, GEO_tdstGeometricObject *p_stObj);
 void GLI_vUpdateEffectData(ubiU32 ulDT);
-void GLI_vDrawWorldSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY, GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam);
+/* Les tracés de sprites du monde suivants rendent GLI_g_ucWorldSpriteResult (lbz r3 en fin de fonction ; testé par
+ * AGO_vDisplayPart : non nul, la particule meurt) */
+ubiU8 GLI_vDrawWorldSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY, GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam);
+ubiU8 GLI_vDrawWorldPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY, GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam);
+ubiU8 GLI_vDrawWorldOrthoPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY, GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam, MTH3D_tdstVector *p_stAxis1, MTH3D_tdstVector *p_stAxis2);
+ubiU8 GLI_vDrawWorldSpriteWithUVs(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY, float xU0, float xV0, float xU1, float xV1, GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam);
+void GLI_vDrawWorldSemiLookatSprite(float *p_fStart, float *p_fEnd, void *p_vMaterial, float fSize, GLD_tdstViewportAttributes *p_stVpt, float fParam, ubiS32 lDoubleQuad, float xStartAlpha, float xEndAlpha);
+void GLI_vDrawWorldTwoTrianglesWithUVs(GLD_tdstViewportAttributes *p_stVpt, float *p_fA1, float *p_fB1, float *p_fC1, float xU1, float xV1, float xU2, float xV2, float *p_fA2, float *p_fB2, float *p_fC2, float xU3, float xV3, float xU4, float xV4, void *p_vMaterial);
 void GLI_vDrawWorldSpriteColor(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY, GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam, ubiU32 ulColor);
 void GLI_vDrawTransparentWorldSprites(GLI_tdstTransparentWorldSprite *p_stSprite);
 void GLI_vDoMaterialSelectionForSpriteGenerator(void);
@@ -982,7 +989,7 @@ void GLI_vDoMaterialSelection(void);
 void GLI_DRV_vDoMultiTextureSelection(ubiU32 ulMode);
 void GLI_vDrawWorldSpriteNow(float *p_fPoint, float fSizeX, float fSizeY, GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulColor);
 void GLI_vDrawWorldSpriteColorNow(float *p_fPoint, float fSizeX, float fSizeY, GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulColor);
-void GLI_vDrawWorldSpriteWithUVAnimation(GLI_tdstMaterial *p_stMat, MTH3D_tdstVector *p_stPoint, float fSizeX, float fSizeY, float xStartTime);
+ubiU8 GLI_vDrawWorldSpriteWithUVAnimation(GLI_tdstMaterial *p_stMat, MTH3D_tdstVector *p_stPoint, float fSizeX, float fSizeY, float xStartTime);
 ACP_tdxBool GLI_vAdjustCameraToMirror(GEO_tdstGeometricObject *p_stObj, MAT_tdstTransformation *p_stObjMatrix, MAT_tdstTransformation *p_stCamMatrix, GLI_tdstCamera *p_stCam, GLD_tdstViewportAttributes *p_stVpt, ubiS32 lMode);
 MTH_tdxReal GLI_xSerialLinearOp(ubiS32 lNb, MTH3D_tdstVector *p_stIn, MTH4D_tdstVector *p_stOut, MAT_tdstTransformation *p_stMatrix);
 /* ---- fin des fonctions de la vague 2 ---- */
@@ -1016,8 +1023,8 @@ void GLI_vComputeEdges(void);
 void GLI_DX8_fn_vApplyChangesToVerticesAndUvsOfElementIndexedTrianglesOfObject(ubiS16 xElement,
     GEO_tdstGeometricObject *p_stObj);
 ACP_tdxBool GLI_DX8_bCreateVertexBuffersForRealTimeComputedEIT(GEO_tdstGeometricObject *p_stObj, ubiS16 xElement);
-void GLI_fn_vCreateSpecialValueForElementOfObject(GEO_tdstGeometricObject *p_stObj, void *p_vArray,
-    ubiS16 xElement, ubiS32 lParam1, ubiS32 lParam2);
+ubiS32 GLI_fn_vCreateSpecialValueForElementOfObject(GEO_tdstGeometricObject *p_stObj, void *hISI,
+    ubiS16 xElement, ubiS32 bTransition, ubiS32 bSharedCopy); /* rend 1 si les tampons sont faits */
 void GLI_xCreateMaterial(GLI_tdstMaterial **p_hMat);
 void GLI_DRV_vDownLoadTextures(ubiS32 lParam1, ubiS32 lParam2, ubiS32 lParam3);
 ubiU32 GLI_ulLoadTextureTGA(GLI_tdstTexture *p_stTex, char *szFileName, ubiS32 *p_lTexelField);

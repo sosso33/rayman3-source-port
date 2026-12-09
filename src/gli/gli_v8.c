@@ -19,7 +19,7 @@ extern ubiU32 GLI_g_ulNbSpriteVertices;
 extern ubiU32 GLI_g_bTextureTransformUsed;
 extern ubiS32 M2D_g_bInGameMenuActive;
 
-ubiU32 AGO3_DisplayTransitionMessage(GLD_tdstViewportAttributes *p_stVpt);
+void AGO3_DisplayTransitionMessage(GLD_tdstViewportAttributes *p_stVpt);
 
 /* ==== États mémorisés du pilote ========================================================================== */
 
@@ -512,6 +512,237 @@ static void GLI_fn_vResetTextureTransformV8(void)
             p_stStage0->xTextureTransformFlags = (float)D3DTTFF_DISABLE;
         }
         GLI_g_bTextureTransformUsed = 0;
+    }
+}
+
+/* ==== Vague 12 : sprite semi-orienté à dégradé d'alpha, deux triangles du monde ========================== */
+
+#define GLI_C_ulWhiteTransparent 0x00FFFFFFu    /* blanc d'alpha nul (bords du sprite semi-orienté double) */
+#define GLI_C_xByteToUnit (1.0f / 255.0f)
+#define GLI_C_ulDrawMaskTwoTriangles 0xFFFFFBFFu /* -1025 : masque de dessin (comme les quads du monde) */
+
+/* Sommet k du quad du monde en cours : position, coordonnées de texture, couleur (ordre des écritures de l'original) */
+static void GLI_fn_vSetWorldVertexColorV8(ubiS32 k, float xX, float xY, float xZ, float xU, float xV,
+                                          ubiU32 ulColor)
+{
+    GLI_M_stWorldVertexV8(k).fX = xX;
+    GLI_M_stWorldVertexV8(k).fY = xY;
+    GLI_M_stWorldVertexV8(k).fZ = xZ;
+    GLI_M_stWorldVertexV8(k).fU = xU;
+    GLI_M_stWorldVertexV8(k).fV = xV;
+    GLI_M_stWorldVertexV8(k).ulColor = ulColor;
+}
+
+/* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature (comme gli.c) */
+static ubiU32 GLI_fn_ulFloatToU32V8(double dValue)
+{
+    if (dValue < 0.0)
+        return 0;
+    if (!(dValue < 4294967296.0))
+        return 0xFFFFFFFFu;
+    if (dValue < 2147483648.0)
+        return (ubiU32)R3_FloatToS32(dValue);
+    return (ubiU32)R3_FloatToS32(dValue - 2147483648.0) + 0x80000000u;
+}
+
+/* Dessine les lNbVertices sommets écrits (lNbVertices / 3 triangles) et les compte dans le tampon 3D */
+static void GLI_fn_vDrawWorldTrianglesV8(ubiS32 lNbVertices)
+{
+    IDirect3DVertexBuffer8_Unlock(GLI_g_p_stVB3DVertexBuffer);
+    IDirect3DDevice8_SetStreamSource(GLI_DX8_g_p_stDevice, 0, GLI_g_p_stVB3DVertexBuffer, sizeof(GLI_tdstVertex3D));
+    IDirect3DDevice8_SetVertexShader(GLI_DX8_g_p_stDevice, GLI_C_ulVertex3DFVFV8);
+    IDirect3DDevice8_DrawPrimitive(GLI_DX8_g_p_stDevice, D3DPT_TRIANGLELIST, (ubiU32)GLI_g_lNbVerticesInVB3D,
+                                   (ubiU32)lNbVertices / 3);
+    {
+        ubiS32 lNb = GLI_g_lNbVerticesInVB3D + lNbVertices;
+        ubiS32 lFirst = GLI_g_lFirstUndrawnVertexInVB3D + lNbVertices;
+
+        GLI_g_lNbVerticesInVB3D = lNb;
+        GLI_g_lFirstUndrawnVertexInVB3D = lFirst;
+    }
+}
+
+/* 0x109d10 : sprite du monde « semi-orienté » de p_fStart à p_fEnd (comme GLI_vDrawWorldSemiLookatSpriteWithUVs :
+ * axe le long du segment, largeur fSize face à la caméra), dessiné tout de suite. Avec lDoubleQuad, deux quads
+ * (12 sommets) : bords d'alpha nul, milieu (V = 0,5) blanc opaque ; sinon un quad dont l'alpha passe de xStartAlpha
+ * (côté p_fStart) à xEndAlpha (côté p_fEnd), sur 0 … 255. fParam va dans GLI_g_xWorldSpriteParam. */
+void GLI_vDrawWorldSemiLookatSprite(float *p_fStart, float *p_fEnd, void *p_vMaterial, float fSize,
+                                    GLD_tdstViewportAttributes *p_stVpt, float fParam, ubiS32 lDoubleQuad,
+                                    float xStartAlpha, float xEndAlpha)
+{
+    MAT_tdstTransformation stInvCamera;
+    MTH3D_tdstVector stDir;
+    float xLength, xCX, xCY, xCZ;
+    float xSX, xSY, xSZ, xUX, xUY, xUZ;
+    float xMX, xMY, xMZ, xPX, xPY, xPZ;
+    ubiU32 ulSavedDrawMask, ulStartColor, ulEndColor;
+
+    GLI_BIG_GLOBALS->p_stCurrentObject = NULL;
+    GLI_g_bWorldSpriteFlag = 1;
+    GLI_g_xWorldSpriteParam = fParam;
+    GLI_g_bDrawingWorldSprite = 1;
+    GLI_g_ucWorldSpriteResult = 0;
+    GLI_vEndWorldSprites();
+    if ((ubiU32)(GLI_g_lNbVerticesInVB3D + 12) >> 2 >= GLI_C_ulMaxWorldQuadsV8) {
+        GLI_g_lNbVerticesInVB3D = 0;
+        GLI_g_lFirstUndrawnVertexInVB3D = 0;
+    }
+    MAT_fn_vInvert(&stInvCamera, &p_stVpt->p_vSpecificToXD->p_stCam->stMatrix);
+    /* centre du segment, axes du sprite */
+    stDir.xX = p_fEnd[0] - p_fStart[0];
+    stDir.xY = p_fEnd[1] - p_fStart[1];
+    stDir.xZ = p_fEnd[2] - p_fStart[2];
+    xLength = (float)sqrt(stDir.xZ * stDir.xZ + (stDir.xX * stDir.xX + stDir.xY * stDir.xY));
+    xCX = R3_FMA(GLI_C_xHalf, stDir.xX, p_fStart[0]);
+    xCY = R3_FMA(GLI_C_xHalf, stDir.xY, p_fStart[1]);
+    xCZ = R3_FMA(GLI_C_xHalf, stDir.xZ, p_fStart[2]);
+    /* troisième réel ignoré par l'appelée (l'original y laisse la composante Z de la direction) */
+    GLI_v_CalculateVectorsFor3DRain(&stInvCamera, &stDir.xX, fSize, GLI_C_xHalf * xLength, stDir.xZ);
+    xSX = GLI_g_stSpriteGenSide.xX;
+    xSY = GLI_g_stSpriteGenSide.xY;
+    xSZ = GLI_g_stSpriteGenSide.xZ;
+    xUX = GLI_g_stSpriteGenUp.xX;
+    xUY = GLI_g_stSpriteGenUp.xY;
+    xUZ = GLI_g_stSpriteGenUp.xZ;
+    /* matériau et masque de dessin des sprites */
+    GLI_g_bWorldSpriteFlag = 1;
+    GLI_g_xWorldSpriteParam = fParam;
+    GLI_g_bDrawingWorldSprite = 1;
+    GLI_g_ucWorldSpriteResult = 0;
+    GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = (GLI_tdstMaterial *)p_vMaterial;
+    ulSavedDrawMask = GLI_BIG_GLOBALS->ulDrawMask;
+    GLI_BIG_GLOBALS->ulDrawMask = GLI_C_ulDrawMaskWorldSprite;
+    GLI_BIG_GLOBALS->ulCurrentDrawMask = GLI_C_ulDrawMaskWorldSprite;
+    GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = (GLI_tdstMaterial *)p_vMaterial;
+    GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->xMaterialType = GLI_BIG_GLOBALS->ulCurrentDrawMask;
+    GLI_DRV_vBeginNewLightSet();
+    GLI_BIG_GLOBALS->p_stCurrentObject = NULL;
+    GLI_vDoMaterialSelection();
+    if (GLI_BIG_GLOBALS->ulRenderFlags & GLI_C_ulRenderFlagTransparentV8) {
+        GLI_fn_vSetRenderParametersBeforeTransparencyFace();
+        GLI_vDoTransparentTextureSelection();
+    }
+    IDirect3DDevice8_SetTransform(GLI_DX8_g_p_stDevice, D3DTS_WORLD, &GLI_DX8_g_stIdentityMatrix);
+    if (lDoubleQuad != 0) {
+        if (!GLI_fn_bLockWorldVerticesV8(12))
+            return;
+        xMX = xCX - xSX;
+        xMY = xCY - xSY;
+        xMZ = xCZ - xSZ;
+        xPX = xCX + xSX;
+        xPY = xCY + xSY;
+        xPZ = xCZ + xSZ;
+        /* quad du bas (p_fStart) : bord transparent, milieu opaque */
+        GLI_fn_vSetWorldVertexColorV8(0, xMX - xUX, xMY - xUY, xMZ - xUZ, 0.0f, 0.0f, GLI_C_ulWhiteTransparent);
+        GLI_fn_vSetWorldVertexColorV8(1, xPX - xUX, xPY - xUY, xPZ - xUZ, 1.0f, 0.0f, GLI_C_ulWhiteTransparent);
+        GLI_fn_vSetWorldVertexColorV8(2, xPX, xPY, xPZ, 1.0f, GLI_C_xHalf, GLI_C_ulWhite);
+        GLI_fn_vSetWorldVertexColorV8(3, xMX - xUX, xMY - xUY, xMZ - xUZ, 0.0f, 0.0f, GLI_C_ulWhiteTransparent);
+        GLI_fn_vSetWorldVertexColorV8(4, xPX, xPY, xPZ, 1.0f, GLI_C_xHalf, GLI_C_ulWhite);
+        GLI_fn_vSetWorldVertexColorV8(5, xMX, xMY, xMZ, 0.0f, GLI_C_xHalf, GLI_C_ulWhite);
+        /* quad du haut (p_fEnd) : milieu opaque, bord transparent */
+        GLI_fn_vSetWorldVertexColorV8(6, xMX, xMY, xMZ, 0.0f, GLI_C_xHalf, GLI_C_ulWhite);
+        GLI_fn_vSetWorldVertexColorV8(7, xPX, xPY, xPZ, 1.0f, GLI_C_xHalf, GLI_C_ulWhite);
+        GLI_fn_vSetWorldVertexColorV8(8, xUX + xPX, xUY + xPY, xUZ + xPZ, 1.0f, 1.0f, GLI_C_ulWhiteTransparent);
+        GLI_fn_vSetWorldVertexColorV8(9, xMX, xMY, xMZ, 0.0f, GLI_C_xHalf, GLI_C_ulWhite);
+        GLI_fn_vSetWorldVertexColorV8(10, xUX + xPX, xUY + xPY, xUZ + xPZ, 1.0f, 1.0f, GLI_C_ulWhiteTransparent);
+        GLI_fn_vSetWorldVertexColorV8(11, xUX + xMX, xUY + xMY, xUZ + xMZ, 0.0f, 1.0f, GLI_C_ulWhiteTransparent);
+        GLI_fn_vDrawWorldTrianglesV8(12);
+    } else {
+        xStartAlpha = xStartAlpha * GLI_C_xByteToUnit;
+        xEndAlpha = xEndAlpha * GLI_C_xByteToUnit;
+        if (!GLI_fn_bLockWorldVerticesV8(6))
+            return;
+        xMX = xCX - xSX;
+        xMY = xCY - xSY;
+        xMZ = xCZ - xSZ;
+        xPX = xCX + xSX;
+        xPY = xCY + xSY;
+        xPZ = xCZ + xSZ;
+        ulStartColor = ((ubiU32)R3_FloatToS32(GLI_C_xColorScale * xStartAlpha) << 24) | 0x00FFFFFFu;
+        ulEndColor = ((ubiU32)R3_FloatToS32(GLI_C_xColorScale * xEndAlpha) << 24) | 0x00FFFFFFu;
+        GLI_fn_vSetWorldVertexColorV8(0, xMX - xUX, xMY - xUY, xMZ - xUZ, 0.0f, 0.0f, ulStartColor);
+        GLI_fn_vSetWorldVertexColorV8(1, xPX - xUX, xPY - xUY, xPZ - xUZ, 1.0f, 0.0f, ulStartColor);
+        GLI_fn_vSetWorldVertexColorV8(2, xUX + xPX, xUY + xPY, xUZ + xPZ, 1.0f, 1.0f, ulEndColor);
+        GLI_fn_vSetWorldVertexColorV8(3, xMX - xUX, xMY - xUY, xMZ - xUZ, 0.0f, 0.0f, ulStartColor);
+        GLI_fn_vSetWorldVertexColorV8(4, xUX + xPX, xUY + xPY, xUZ + xPZ, 1.0f, 1.0f, ulEndColor);
+        GLI_fn_vSetWorldVertexColorV8(5, xUX + xMX, xUY + xMY, xUZ + xMZ, 0.0f, 1.0f, ulEndColor);
+        GLI_fn_vDrawWorldTrianglesV8(6);
+    }
+    GLI_BIG_GLOBALS->ulDrawMask = ulSavedDrawMask;
+    GLI_g_bWorldSpriteFlag = 0;
+    GLI_g_bDrawingWorldSprite = 0;
+}
+
+/* 0x10b170 : deux triangles du monde (p_fA1, p_fB1, p_fC1) et (p_fA2, p_fB2, p_fC2), positions recopiées telles
+ * quelles, blancs à l'alpha global, coordonnées de texture (xU1, xV1) (xU2, xV1) (xU2, xV2) puis (xU3, xV3)
+ * (xU4, xV3) (xU4, xV4) ; matériau p_vMaterial (son type mis au masque -1025), matrice monde identité, dessinés tout
+ * de suite. Le masque de dessin n'est pas rétabli. p_stVpt n'est pas lu. */
+void GLI_vDrawWorldTwoTrianglesWithUVs(GLD_tdstViewportAttributes *p_stVpt, float *p_fA1, float *p_fB1,
+                                       float *p_fC1, float xU1, float xV1, float xU2, float xV2, float *p_fA2,
+                                       float *p_fB2, float *p_fC2, float xU3, float xV3, float xU4, float xV4,
+                                       void *p_vMaterial)
+{
+    ubiU32 ulColor;
+
+    (void)p_stVpt;
+    GLI_vEndWorldSprites();
+    GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = (GLI_tdstMaterial *)p_vMaterial;
+    GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->xMaterialType = GLI_C_ulDrawMaskTwoTriangles;
+    GLI_BIG_GLOBALS->ulDrawMask = GLI_C_ulDrawMaskTwoTriangles;
+    GLI_BIG_GLOBALS->ulCurrentDrawMask = GLI_C_ulDrawMaskTwoTriangles;
+    GLI_DRV_vBeginNewLightSet();
+    GLI_vDoMaterialSelection();
+    GLI_BIG_GLOBALS->bTextureWithAlpha = 1;
+    if (GLI_BIG_GLOBALS->ulRenderFlags & GLI_C_ulRenderFlagTransparentV8) {
+        GLI_fn_vSetRenderParametersBeforeTransparencyFace();
+        GLI_vDoTransparentTextureSelection();
+    }
+    if ((ubiU32)(GLI_g_lNbVerticesInVB3D + 12) >> 2 >= GLI_C_ulMaxWorldQuadsV8) {
+        GLI_g_lNbVerticesInVB3D = 0;
+        GLI_g_lFirstUndrawnVertexInVB3D = 0;
+    }
+    if (IDirect3DDevice8_SetTransform(GLI_DX8_g_p_stDevice, D3DTS_WORLD, &GLI_DX8_g_stIdentityMatrix) < 0)
+        return;
+    GLI_BIG_GLOBALS->p_stCurrentObject = NULL;
+    if (!GLI_fn_bLockWorldVerticesV8(6))
+        return;
+    R3_MemMove(&GLI_M_stWorldVertexV8(0).fX, p_fA1, sizeof(MTH3D_tdstVector));
+    R3_MemMove(&GLI_M_stWorldVertexV8(1).fX, p_fB1, sizeof(MTH3D_tdstVector));
+    R3_MemMove(&GLI_M_stWorldVertexV8(2).fX, p_fC1, sizeof(MTH3D_tdstVector));
+    R3_MemMove(&GLI_M_stWorldVertexV8(3).fX, p_fA2, sizeof(MTH3D_tdstVector));
+    R3_MemMove(&GLI_M_stWorldVertexV8(4).fX, p_fB2, sizeof(MTH3D_tdstVector));
+    R3_MemMove(&GLI_M_stWorldVertexV8(5).fX, p_fC2, sizeof(MTH3D_tdstVector));
+    ulColor = (GLI_fn_ulFloatToU32V8(GLI_C_xColorScale * GLI_BIG_GLOBALS->xGlobalAlpha) << 24) | 0x00FFFFFFu;
+    GLI_M_stWorldVertexV8(5).ulColor = ulColor;
+    GLI_M_stWorldVertexV8(4).ulColor = ulColor;
+    GLI_M_stWorldVertexV8(3).ulColor = ulColor;
+    GLI_M_stWorldVertexV8(2).ulColor = ulColor;
+    GLI_M_stWorldVertexV8(1).ulColor = ulColor;
+    GLI_M_stWorldVertexV8(0).ulColor = ulColor;
+    GLI_M_stWorldVertexV8(0).fU = xU1;
+    GLI_M_stWorldVertexV8(1).fU = xU2;
+    GLI_M_stWorldVertexV8(2).fU = xU2;
+    GLI_M_stWorldVertexV8(3).fU = xU3;
+    GLI_M_stWorldVertexV8(4).fU = xU4;
+    GLI_M_stWorldVertexV8(5).fU = xU4;
+    GLI_M_stWorldVertexV8(0).fV = xV1;
+    GLI_M_stWorldVertexV8(1).fV = xV1;
+    GLI_M_stWorldVertexV8(2).fV = xV2;
+    GLI_M_stWorldVertexV8(3).fV = xV3;
+    GLI_M_stWorldVertexV8(4).fV = xV3;
+    GLI_M_stWorldVertexV8(5).fV = xV4;
+    IDirect3DVertexBuffer8_Unlock(GLI_g_p_stVB3DVertexBuffer);
+    GLI_fn_vResetTextureTransformV8();
+    IDirect3DDevice8_SetStreamSource(GLI_DX8_g_p_stDevice, 0, GLI_g_p_stVB3DVertexBuffer, sizeof(GLI_tdstVertex3D));
+    IDirect3DDevice8_SetVertexShader(GLI_DX8_g_p_stDevice, GLI_C_ulVertex3DFVFV8);
+    IDirect3DDevice8_DrawPrimitive(GLI_DX8_g_p_stDevice, D3DPT_TRIANGLELIST, (ubiU32)GLI_g_lNbVerticesInVB3D, 2);
+    {
+        ubiS32 lNb = GLI_g_lNbVerticesInVB3D + 6;
+        ubiS32 lFirst = GLI_g_lFirstUndrawnVertexInVB3D + 6;
+
+        GLI_g_lNbVerticesInVB3D = lNb;
+        GLI_g_lFirstUndrawnVertexInVB3D = lFirst;
     }
 }
 

@@ -399,6 +399,17 @@ coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
     - 98 imports du système.
   - Suite : 2 854 identiques, 3 en échec (connus).
 
+- **Vague 12, 2026-12-09** (4 agents) : 36 fonctions de logique écrites et vérifiées par greffe :
+  - collision de base et natation ; les greffes ont corrigé 8 conditions inversées avant la livraison ;
+  - barres de vie, menus, sprites GLI, `AGO3_vAddPart`, `DrawToby` ;
+  - méthodes C++ du jeu écrites en C (`C_WaterFx`, `C_FxList`) ;
+  - chargeur JPEG avec `setjmp`.
+
+  Couche du portage commencée dans `port/` : SDL pour la fenêtre et les entrées (décision). Édition de liens
+  native : 229 symboles manquants, soit 108 imports du système, 53 fonctions du son, environ 50 méthodes AGO3 et
+  C_WaterFx nouvellement appelées, 9 fonctions de la couche du portage et 6 globales. Suite : 2 877 identiques,
+  3 en échec (connus).
+
 Autres outils : `tools/disas.py MOTIF` (désassemblage annoté), `tools/leafdump.py MODULES` (feuilles regroupées
 par code identique), `tools/survey.py` (appels et globales de chaque fonction), `tools/reach.py` (fonctions
 atteignables : 6 234 sur 6 240), `tools/funcindex.py`, `tools/ppcdis.py` (désassemblage llvm-mc mis en cache :

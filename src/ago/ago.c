@@ -405,7 +405,7 @@ void GLI_vDisplayLifeBars(void);
 void GLI_vDisplayBigBossLifeBars(void);
 void GAM_fn_vClipFixObject(GLD_tdstViewportAttributes *p_stVpt);
 void GAM_fn_vResetClipFixObject(GLD_tdstViewportAttributes *p_stVpt);
-ubiU32 AGO3_DisplayDigitalScore(GLD_tdstViewportAttributes *p_stVpt);
+void AGO3_DisplayDigitalScore(GLD_tdstViewportAttributes *p_stVpt);
 
 /* Partie commune d'AddIcone et AddIconeWithUVs : position, matériau, opacité, toutes fenêtres ; éteinte si y2 < 0 */
 static AGO_tdstIcon *AGO_fn_p_stPlaceIcon(float *p_xPos1, float *p_xPos2, float xIndex, void *p_vMaterial)
@@ -462,8 +462,8 @@ void AddIconeWithUVs(float *p_xPos1, float *p_xPos2, float xIndex, void *p_vMate
 }
 
 /* 0x17ab0 : icônes de la fenêtre courante (de la 200e à la 1re ; découpe de la partie fixe autour de l'icône
- * GAM_g_lFixClippingParam), puis barres de vie et score. Résultat : celui de l'affichage du score. */
-ubiU32 AGO_vDisplayIcones(GLD_tdstViewportAttributes *p_stVpt)
+ * GAM_g_lFixClippingParam), puis barres de vie et score */
+void AGO_vDisplayIcones(GLD_tdstViewportAttributes *p_stVpt)
 {
     ubiS32 i;
 
@@ -487,7 +487,7 @@ ubiU32 AGO_vDisplayIcones(GLD_tdstViewportAttributes *p_stVpt)
     AGO_g_lIconTextureState = 0;
     GLI_vDisplayLifeBars();
     GLI_vDisplayBigBossLifeBars();
-    return AGO3_DisplayDigitalScore(p_stVpt);
+    AGO3_DisplayDigitalScore(p_stVpt);
 }
 
 /* ===================================================================================================== *
@@ -1658,7 +1658,7 @@ ubiU8 EngineIsFrozen(void);
 float GLI_vGetGlobalAlpha(void);
 void GLI_vEndWorldSprites(void);
 /* laisse dans r3 un octet (résultat du tracé) que AGO_vDisplayPart teste : déclaré avec un résultat entier */
-ubiS32 GLI_vDrawWorldOrthoPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
+ubiU8 GLI_vDrawWorldOrthoPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
                                        GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam,
                                        MTH3D_tdstVector *p_stAxis1, MTH3D_tdstVector *p_stAxis2);
 void GLI_v_DisplayTobies(GLD_tdstViewportAttributes *p_stVpt);
@@ -1682,9 +1682,9 @@ extern ubiU8 GLI_g_bDrawingWorldSprite;
 
 /* Les tracés suivants laissent dans r3 un octet que l'original teste (non nul : la particule meurt) : ils sont
  * déclarés avec un résultat entier (voir GLI_vDrawWorldSprite dans ago.h) */
-ubiS32 GLI_vDrawWorldSpriteWithUVAnimation(void *p_vMaterial, MTH3D_tdstVector *p_stPoint, float fSizeX,
+ubiU8 GLI_vDrawWorldSpriteWithUVAnimation(void *p_vMaterial, MTH3D_tdstVector *p_stPoint, float fSizeX,
                                            float fSizeY, float xStartTime);
-ubiS32 GLI_vDrawWorldPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
+ubiU8 GLI_vDrawWorldPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
                                   GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam);
 void GLI_vDisplayFrame(float *a2_fTopLeft, float *a2_fBottomRight, float fAlpha, GLD_tdstViewportAttributes *p_stVpt);
 void GLI_vDrawWorldQuad(GLD_tdstViewportAttributes *p_stVpt, float *p_fA, float *p_fB, float *p_fC, float *p_fD,
@@ -2768,8 +2768,8 @@ AGO2_tdstPart *AGO2_vCreatePart(ubiU32 ulType, AGO_V4D *p_stV1, AGO_V4D *p_stV2,
                                 float xParam2, float xParam3, float xParam4, HIE_tdstSuperObject *hSO,
                                 ubiU32 ulParam);
 void TestAddAGOLight(ubiU32 ulParam, MTH3D_tdstVector *p_stPos, float *p_xColor, float xRadius);
-void GLI_vAddLifeBars(float x1, float x2, float x3, float x4, float x5, float x6, void *p_vMaterial, float x7);
-void GLI_vAddBigBossLifeBars(float x1, float x2, float x3, float x4, float x5, void *p_vMaterial, float x6);
+void GLI_vAddLifeBars(float x1, float x2, float x3, float x4, float x5, float x6, AGO_tdstMaterial_ *p_stMaterial, float x7);
+void GLI_vAddBigBossLifeBars(float x1, float x2, float x3, float x4, float x5, AGO_tdstMaterial_ *p_stMaterial, float x6);
 ubiU32 LUM_TestPosition(MTH_tdxReal *p_xPoint);
 void WaterFx_Perturb(float *p_xPoint, float xForce);
 void WaterFx_SetPerturbationMode(float *p_xPoint, ubiS32 lMode, float xParam);

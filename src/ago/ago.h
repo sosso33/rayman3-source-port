@@ -175,8 +175,9 @@ typedef struct AGO2_Part_ {
     AGO_tdstMaterial_ *p_stMaterial;          /* +0x0c */
     void *p_vMaterial2;                       /* +0x10 second matériau (abeilles, supposé) */
     void *a_p_vCallbacks[4];                  /* +0x14 fonctions de rappel (vecteurs CFM : affichage, traitement…) */
-    ubiU32 ulUnknown24;                       /* +0x24 */
-    ubiU32 ulSpriteFlags;                     /* +0x28 transmis à GLI_vDrawWorldSprite */
+    HIE_tdstSuperObject *hSuperObject;        /* +0x24 objet donné à AGO2_vCreatePart (NULL : aucun) */
+    ubiU32 ulSpriteFlags;                     /* +0x28 heure de création (GLI_g_xCurrentTime en entier non signé,
+                                                 AGO2_vCreatePart), aussi transmise à GLI_vDrawWorldSprite */
     ubiU32 bDisplayed;                        /* +0x2c */
     MTH_tdxReal xZValue;                      /* +0x30 */
     ubiU32 ulUnknown34;                       /* +0x34 */
@@ -241,8 +242,9 @@ _Static_assert(sizeof(AGO2_tdstFreeZone) == 12, "AGO2_tdstFreeZone");
 #define AGO3_C_ulMaxParts 2048
 
 typedef struct AGO3_tdstDigitalScoreSlot {
-    ubiU32 ulUnknown00;                       /* +0x00 */
-    ubiU32 ulHandle;                          /* +0x04 poignée AGO2_MEM de l'AGO3_DigitalScoreDisplay (0 : aucun) */
+    ubiU32 ulHandle0;                         /* +0x00 poignée du compteur créé par AGO3_vAddPart (type 28) */
+    ubiU32 ulHandle;                          /* +0x04 poignée AGO2_MEM de l'AGO3_DigitalScoreDisplay du type 29, la
+                                                 seule affichée par AGO3_DisplayDigitalScore (0 : aucun) */
 } AGO3_tdstDigitalScoreSlot;
 
 /* Vecteur à quatre composantes des créateurs AGO2 (AGO_V4D) */
@@ -275,17 +277,20 @@ typedef struct AGO2_tdstTypeDesc {
 _Static_assert(sizeof(AGO2_tdstTypeDesc) == 28, "AGO2_tdstTypeDesc");
 #endif
 
-/* Objet AGO3 (classe C++) : seuls l'indicateur de mort et le pointeur de table virtuelle sont utilisés ici */
+/* Objet AGO3 (classe C++ AGO3_Part et dérivées ; champs de la base posés par AGO3_vAddPart, type 1) */
 typedef struct AGO3_tdstObject AGO3_tdstObject;
 typedef struct AGO3_tdstVTable {
     void *a_p_vHeader[2];                                          /* +0x00 */
-    void (*p_fnDestroy)(AGO3_tdstObject *p_stThis);                /* +0x08 (supposé) */
+    void (*p_fnDestroy)(AGO3_tdstObject *p_stThis);                /* +0x08 DesInit (d'après les tables des classes) */
     ubiU32 (*p_fnKill)(AGO3_tdstObject *p_stThis);                 /* +0x0c rend non nul si l'objet accepte de mourir */
     void (*p_fnProcess)(AGO3_tdstObject *p_stThis);                /* +0x10 */
     void (*p_fnDisplay)(AGO3_tdstObject *p_stThis, GLD_tdstViewportAttributes *p_stVpt); /* +0x14 */
 } AGO3_tdstVTable;
 struct AGO3_tdstObject {
-    ubiU8 aUnknown00[0x18];
+    MTH_tdxReal xBirthTime;                   /* +0x00 GLI_g_xCurrentTime à la création (supposé) */
+    MTH3D_tdstVector stPosition;              /* +0x04 */
+    MTH_tdxReal xUnknown10;                   /* +0x10 1 à la création */
+    AGO_tdstMaterial_ *p_stMaterial;          /* +0x14 */
     ubiU8 bDead;                              /* +0x18 à détruire par AGO3_vBurryDiedParts */
     ubiU8 aUnknown19[3];
     AGO3_tdstVTable *p_stVTable;              /* +0x1c */
@@ -313,13 +318,13 @@ void AGO3_vInit(void);
 void AGO2_vReInit(void);
 /* Les fonctions « v » suivantes laissent dans r3 une valeur que l'appelant d'origine renvoie à son tour (ou teste,
  * pour GLI_vDrawWorldSprite) : elles sont déclarées avec un résultat entier. */
-ubiU32 AGO_vDisplayIcones(GLD_tdstViewportAttributes *p_stVpt);
+void AGO_vDisplayIcones(GLD_tdstViewportAttributes *p_stVpt);
 ubiU32 GLI_v_DisplayLightning(GLD_tdstViewportAttributes *p_stVpt, MTH3D_tdstVector *p_stStart,
                               MTH3D_tdstVector *p_stEnd, void *p_vMaterial, float xWidth);
 ubiU32 GLI_vDrawWorldQuadWithUVs(GLD_tdstViewportAttributes *p_stVpt, MTH_tdxReal *p_xA, MTH_tdxReal *p_xB,
                                  MTH_tdxReal *p_xC, MTH_tdxReal *p_xD, MTH_tdxReal xU0, MTH_tdxReal xV0,
                                  MTH_tdxReal xU1, MTH_tdxReal xV1, void *p_stMaterial); /* r3 : DisplayIcePic */
-ubiS32 GLI_vDrawWorldSprite(float *p_xPosition, void *p_vMaterial, float xSizeX, float xSizeY,
+ubiU8 GLI_vDrawWorldSprite(float *p_xPosition, void *p_vMaterial, float xSizeX, float xSizeY,
                             GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulFlags);
 void AGO_Define_OrthogonalVectors(MTH3D_tdstVector *p_stAxis, MTH3D_tdstVector *p_stOrtho1,
                                   MTH3D_tdstVector *p_stOrtho2);
@@ -329,11 +334,13 @@ MTH_tdxReal INT_fn_xDistancePointToLine(MTH3D_tdstVector *p_stPoint, MTH3D_tdstV
                                         MTH3D_tdstVector *p_stDir, MTH_tdxReal *p_xT, MTH3D_tdstVector *p_stProj);
 void *MC_fn_hGetFirstMainCharNode(void);
 HIE_tdstSuperObject *MC_fn_hGetCharacterInMainCharacterNode(void *hNode); /* copie de PCS_fn_hGetZdd… (src/pcs) */
-/* Méthodes C++ (premier paramètre : this). Le mangling n'est pas de la forme Nom__F : le nom C est le nom décoré
- * complet ; le raccord du banc ne connaît que le paramètre déclaré, mais laisse r4 intact (entiers seuls). */
-ubiU32 DisplayScore__24AGO3_DigitalScoreDisplayFP27GLD_tdstViewportAttributes_(void *p_vThis,
-                                                                              GLD_tdstViewportAttributes *p_stVpt);
-ubiU32 DisplayLoadingMessage__15AGO3_TransitionFP27GLD_tdstViewportAttributes_(void *p_vThis,
-                                                                              GLD_tdstViewportAttributes *p_stVpt);
+/* Méthodes C++ d'AGO3 écrites en C (src/ago/ago3_v11.c ; this en premier paramètre, nom décoré en commentaire de
+ * la définition) */
+struct AGO3_tdstDigitalScoreDisplay;
+struct AGO3_tdstTransition;
+void AGO3_DigitalScoreDisplay_vDisplayScore(struct AGO3_tdstDigitalScoreDisplay *p_stThis,
+                                            GLD_tdstViewportAttributes *p_stVpt);
+void AGO3_Transition_vDisplayLoadingMessage(struct AGO3_tdstTransition *p_stThis,
+                                            GLD_tdstViewportAttributes *p_stVpt);
 
 #endif
