@@ -556,6 +556,32 @@ def compare(m, a, b, ret, sp, nwords):
     return None, None
 
 
+def prepare(m, snap, pef, by_base, idx, image_cache):
+    """Charge le code recompilé dans la machine m (instantané snap) et raccorde ses appels. -> symboles."""
+    data_base = snap.regs["r2"] - 0x8000
+    extra = free_range(snap.pages, 0x200000)
+    key = (data_base, extra, m.aux)
+    if key not in image_cache:
+        n0, t0 = len(m.stub_fns), len(m.synth_tvs)
+        image_cache[key] = build(m, pef, by_base, data_base, extra) + (m.stub_fns[n0:], m.synth_tvs[t0:])
+    else:
+        # codes et vecteurs créés par build pour la première machine : recréés à l'identique (mêmes
+        # adresses, même ordre de création)
+        for fn in image_cache[key][2]:
+            m.new_stub(fn)
+        for code, toc in image_cache[key][3]:
+            m.new_tv(code, toc)
+    image, syms = image_cache[key][:2]
+    m.mu.mem_map(extra, 0x200000, UC_PROT_READ | UC_PROT_EXEC)
+    m.mu.mem_protect(extra, 0x200000, UC_PROT_ALL)
+    m.mu.mem_write(extra, image)
+    m.mu.mem_protect(extra, 0x200000, UC_PROT_READ | UC_PROT_EXEC)
+    m.extra = (extra, extra + 0x200000)
+    m.icalls.hook(m, syms["__r3_icall"])
+    m.kinds_of = lambda code: dt.arg_kinds(idx[code - CODE_BASE]) if code - CODE_BASE in idx else None
+    return syms
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--snap", default="/Volumes/r3env/snap")
@@ -606,27 +632,7 @@ def main():
                 print(f"  {os.path.basename(d)} : le code à l'adresse capturée n'est pas celui de la fonction "
                       f"(base de chargement différente ?) : instantané ignoré")
                 continue
-            data_base = snap.regs["r2"] - 0x8000
-            extra = free_range(snap.pages, 0x200000)
-            key = (data_base, extra, m.aux)
-            if key not in image_cache:
-                n0, t0 = len(m.stub_fns), len(m.synth_tvs)
-                image_cache[key] = build(m, pef, by_base, data_base, extra) + (m.stub_fns[n0:], m.synth_tvs[t0:])
-            else:
-                # codes et vecteurs créés par build pour la première machine : recréés à l'identique (mêmes
-                # adresses, même ordre de création)
-                for fn in image_cache[key][2]:
-                    m.new_stub(fn)
-                for code, toc in image_cache[key][3]:
-                    m.new_tv(code, toc)
-            image, syms = image_cache[key][:2]
-            m.mu.mem_map(extra, 0x200000, UC_PROT_READ | UC_PROT_EXEC)
-            m.mu.mem_protect(extra, 0x200000, UC_PROT_ALL)
-            m.mu.mem_write(extra, image)
-            m.mu.mem_protect(extra, 0x200000, UC_PROT_READ | UC_PROT_EXEC)
-            m.extra = (extra, extra + 0x200000)
-            m.icalls.hook(m, syms["__r3_icall"])
-            m.kinds_of = lambda code: dt.arg_kinds(idx[code - CODE_BASE]) if code - CODE_BASE in idx else None
+            syms = prepare(m, snap, pef, by_base, idx, image_cache)
             platform_handlers.reset()
             m.load_regs()
             if _TRACE:
