@@ -1,0 +1,40 @@
+"""Dispositions i386 (= disposition 32 bits de l'original) de toutes les structures de src/, par clang
+(-fdump-record-layouts-complete, canonique), compilées .c par .c ; fusion dans layouts.json (champs directs)."""
+import subprocess, re, json, glob, sys
+from concurrent.futures import ThreadPoolExecutor
+CL="/opt/homebrew/opt/llvm/bin/clang"; S="/Volumes/Crucial_X8/decomp/rayman3/recomp/src"
+def parse(text):
+    recs={}
+    for block in text.split("*** Dumping AST Record Layout")[1:]:
+        lines=[l for l in block.splitlines() if "|" in l]
+        if not lines: continue
+        head=lines[0].split("|",1)[1].strip()
+        m=re.search(r"\[sizeof=(\d+), align=(\d+)",block)
+        if not m: continue
+        fields=[]
+        for l in lines[1:]:
+            left,right=l.split("|",1)
+            if not left.strip() or right.strip().startswith("[sizeof"): continue
+            depth=(len(right)-len(right.lstrip(" ")))//2
+            if depth!=1: continue
+            off=left.strip()
+            if ":" in off: fields.append([int(off.split(":")[0]),"bitfield",right.strip()]); continue
+            body=right.strip()
+            mm=re.match(r"(.*?)\s*(\w+)$",body)
+            fields.append([int(off),mm.group(1) if mm else body,mm.group(2) if mm else ""])
+        recs[head]=[int(m.group(1)),fields]
+    return recs
+def one(f):
+    r=subprocess.run([CL,"--target=i386-unknown-linux-gnu","-fsyntax-only","-funsigned-char","-w","-D_Static_assert(a,b)=",
+        "-I",S,"-Xclang","-fdump-record-layouts-complete","-Xclang","-fdump-record-layouts-canonical",f],capture_output=True,text=True)
+    return f,parse(r.stdout),r.returncode
+allr={}; conflicts=set(); bad=[]
+with ThreadPoolExecutor(8) as ex:
+    for f,recs,rc in ex.map(one,sorted(glob.glob(S+"/*/*.c"))):
+        if rc: bad.append(f)
+        for k,v in recs.items():
+            if k in allr and allr[k]!=v: conflicts.add(k)
+            allr.setdefault(k,v)
+json.dump(allr,open("layouts.json","w"))
+print("structures",len(allr),"conflits de nom",len(conflicts),"échecs",len(bad))
+print(sorted(conflicts)[:30])

@@ -1,0 +1,307 @@
+"""Typage des pointeurs relogés (.ptr) par parcours du graphe des structures depuis les racines du chargeur,
+avec les dispositions 32 bits des en-têtes C (layouts.json, layouts.py).
+  walk.py fix                 → fix.lvl
+  walk.py intro_15/intro_15   → niveau (pointeurs vers le fixe comptés, non suivis)
+Options : --strict (pas d'heuristique de tableaux)."""
+import sys, json, re, struct, os, collections
+from difflib import SequenceMatcher
+M="/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
+L=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'layouts.json')))
+SC={'char':1,'signed char':1,'unsigned char':1,'_Bool':1,'short':2,'unsigned short':2,'int':4,'unsigned int':4,
+    'long':4,'unsigned long':4,'float':4,'double':8,'long long':8,'unsigned long long':8}
+STRICT='--strict' in sys.argv
+args=[a for a in sys.argv[1:] if not a.startswith('--')]
+rel=args[0]
+def loadarea(rel):
+    lv=open(os.path.join(M,rel+'.lvl'),'rb').read(); pt=open(os.path.join(M,rel+'.ptr'),'rb').read()
+    nbext=struct.unpack('>I',lv[:4])[0]; area=lv[4:]
+    n=struct.unpack('>I',pt[:4])[0]
+    ints={}
+    for i in range(n):
+        t,o=struct.unpack_from('>II',pt,4+8*i); ints[o]=t
+    return area,ints,nbext
+area,PTR,nbext=loadarea(rel)
+AREA_ID=0 if rel=='fix' else 1
+def w(o): return struct.unpack_from('>I',area,o)[0]
+# --- types -----------------------------------------------------------------------------------------------
+_tc={}
+def parse(t):
+    """→ ('arr',elem,n) | ('ptr',pointee) | ('rec',name) | ('sc',size) | ('fn',) | ('void',) | ('enum',)"""
+    if t in _tc: return _tc[t]
+    t0=t; t=t.strip()
+    r=None
+    m=re.match(r'^(.*?)\s*((?:\[\d+\])+)$',t)
+    anon=t.startswith(('struct ','union ')) and '(' in t
+    if anon and not t.endswith(('*',']')): r=('rec',t)
+    elif m and ('(' not in t or anon):
+        dims=[int(x) for x in re.findall(r'\[(\d+)\]',m.group(2))]
+        elem=m.group(1)+''.join(f'[{d}]' for d in dims[1:])
+        r=('arr',elem,dims[0])
+    elif r is None and ('(*)' in t or '(' in t) and not anon: r=('fn',) if t.endswith(')') and '(*)' in t else ('ptr','fn')
+    elif r is None and t.endswith('*'): r=('ptr',t[:-1].strip())
+    elif r is None and (t.startswith('struct ') or t.startswith('union ')):
+        r=('rec',t)
+    elif r is None and t.startswith('enum '): r=('sc',4)
+    elif r is None and t=='void': r=('void',)
+    elif r is None:
+        t2=t.replace('const ','').replace('volatile ','').strip()
+        r=('sc',SC.get(t2,4))
+    _tc[t0]=r; return r
+def size(t):
+    p=parse(t)
+    if p[0]=='arr': return size(p[1])*p[2]
+    if p[0] in('ptr','fn'): return 4
+    if p[0]=='rec': return L[p[1]][0] if p[1] in L else 0
+    if p[0]=='sc': return p[1]
+    return 0
+# --- parcours ---------------------------------------------------------------------------------------------
+claim={}          # décalage du mot -> (genre, type du conteneur.champ, type cible)
+inst={}           # début d'instance -> set(types)
+covered=bytearray(len(area))   # octets couverts par une instance typée
+stack=[]
+ext_to_fix=collections.Counter()
+nheur=collections.Counter()
+UNKNOWN_NAMES=re.compile(r'^(a?Unknown|aPad|a_?ucUnknown|aUnk|pad|a_?cPad)',re.I)
+def push(off,t):
+    if off<0 or off>=len(area): return
+    s=inst.setdefault(off,set())
+    if t in s: return
+    s.add(t); stack.append((off,t))
+def _core(n):
+    n=re.sub(r'^(d_|a_|p_|ax_|h_?)+','',n)
+    n=re.sub(r'^(st|p_st|x|ul|l|uw|w|uc|c|sz|df|h)(?=[A-Z])','',n)
+    n=re.sub(r'^ListOf','',n)
+    return n.lower()
+def countfield(fields,pname):
+    pc=_core(pname)
+    for f in fields:
+        m=re.match(r'^(?:u?[lwc]|uw|uc|x|s?w|ul|l)?(?:Nb|NumberOf|Number)(\w*)$',f[2])
+        if not m or parse(f[1])[0]!='sc' or size(f[1])>4: continue
+        cc=m.group(1).lower()
+        if len(cc)>=3 and (cc in pc or pc in cc or cc.rstrip('s') in pc): return (f[0],f[2])
+    return None
+def rd(off,sz):
+    if sz==1: return area[off]
+    if sz==2: return struct.unpack_from('>H',area,off)[0]
+    return w(off)
+def field(off,t,ctx,fields=None,base=None):
+    p=parse(t)
+    if p[0]=='arr':
+        es=size(p[1])
+        if es==0: return
+        for i in range(p[2]): field(off+i*es,p[1],ctx,None,None)
+        return
+    if p[0]=='rec':
+        if p[1].startswith('union '):
+            n=size(t)
+            for o in range(off&~3,off+n,4):
+                if o in PTR and o not in claim: claim[o]=('union',ctx,p[1])
+            return
+        push(off,p[1]); return
+    if p[0] in('ptr','fn'):
+        if off+4>len(area): return
+        if off in PTR:
+            tgt_area=PTR[off]; v=w(off)
+            pointee=p[1] if p[0]=='ptr' else 'fn'
+            pp=parse(pointee) if pointee not in('fn','void') else (pointee,)
+            kind='void' if pointee in('void','fn') or pp[0] in('void','fn') else 'typé'
+            if off not in claim or claim[off][0]!='typé': claim[off]=(kind,ctx,pointee)
+            if tgt_area!=AREA_ID: ext_to_fix[kind]+=1; return
+            if kind=='typé':
+                n=1
+                if not STRICT:
+                    if pp[0]=='ptr':          # T** : tableau de pointeurs tant que les mots sont relogés ou nuls
+                        k=0
+                        while v+4*k+4<=len(area) and (v+4*k in PTR):
+                            k+=1
+                        n=max(1,k)
+                        if n>1: nheur['T** suivi']+=1
+                    elif fields is not None and ctx.split('.')[-1].startswith(('d_','a_','d')) :
+                        cf=countfield(fields,ctx.split('.')[-1])
+                        if cf is not None:
+                            ft_=[f for f in fields if f[0]==cf[0]][0][1]; c=rd(base+cf[0],size(ft_)); c=c-0x10000 if size(ft_)==2 and c>=0x8000 else c
+                            if 1<c<100000: n=c; nheur['compte voisin']+=1
+                es=size(pointee) if pp[0]!='rec' or pp[1] in L else 0
+                if pp[0]=='rec' and pp[1] not in L: return
+                for i in range(n):
+                    if es==0 and i>0: break
+                    field(v+i*es,pointee,ctx+'*',None,None)
+        return
+    # scalaire
+    n=size(t)
+    for o in range(off&~3,off+n,4):
+        if o in PTR and o not in claim:
+            claim[o]=('inconnu' if UNKNOWN_NAMES.match(ctx.split('.')[-1]) else 'entier',ctx,t)
+OVR_ON='--ovr' in sys.argv
+GEO_ELT={1:'GEO_tdstElementIndexedTriangles',2:'GEO_tdstElementFaceMaps',3:'GEO_tdstElementSprites',4:'GEO_tdstElementTMeshes',
+         5:'GEO_tdstElementPoints',6:'GEO_tdstElementLines',7:'GEO_tdstElementSpheres',8:'GEO_tdstElementAlignedBoxes',9:'GEO_tdstElementCones'}
+def h16(o): return struct.unpack_from('>h',area,o)[0]
+def ovr_linked(base):
+    t=w(base)
+    return {2:'struct tdstEngineObject *',8:'struct PO_tdstPhysicalObject *',0x10:'struct PO_tdstPhysicalObject *',
+            0x20:'struct IPO_tdstInstanciatedPhysicalObject *',0x40:'struct IPO_tdstInstanciatedPhysicalObject *',
+            4:'struct SECT_tdstSector *',0x400:'struct GEO_tdstGeometricObject *'}.get(t)
+# annotations : champ -> type réel (chaîne) ou fonction(début de l'instance) -> type
+OVR={
+ 'HIE_tdstSuperObject.hLinkedObject':ovr_linked,
+ 'HIE_tdstSuperObject.hLocalMatrix':'struct MAT_tdstTransformation *',
+ 'HIE_tdstSuperObject.hGlobalMatrix':'struct MAT_tdstTransformation *',
+ 'HIE_tdstSuperObject.hVisualBoundingVolume':'struct COL_tdstBoundingSphere *',
+ 'HIE_tdstSuperObject.hCollideBoundingVolume':'struct COL_tdstBoundingSphere *',
+ 'tdstObjectsTableElement.h_Target':'struct PO_tdstPhysicalObject *',
+ 'tdstState.hFirstTransition':'struct tdstTransition *','tdstState.hLastTransition':'struct tdstTransition *',
+ 'tdstState.h_LinkedMechanicsIdCard':'struct DNM_tdstMecBaseIdCard *',
+ 'tdstState.szLevelList':'char *','tdstState.szAnimationSectionName':'char *',
+ 'tdstAnim3d.p_stEvents':'struct tdstEvent *',
+ 'tdstIntelligence.p_stScriptAI':'struct tdstScriptAI *',
+ 'AI_tdstAIModel.p_stScriptAIIntell':'struct tdstScriptAI *','AI_tdstAIModel.p_stScriptAIReflex':'struct tdstScriptAI *',
+ 'tdstObjectTypeElement.hPrevBrother':'struct tdstObjectTypeElement *',
+ 'tdstFamilyList.hPrevBrother':'struct tdstFamilyList *','tdstFamilyList.hBoundingVolume':'struct COL_tdstBoundingSphere *',
+ 'PO_tdstPhysicalObject.hVisualSet':'struct tdstPlayanimVisualSet *',
+ 'PO_tdstPhysicalObject.hVisualBoundingVolume':'struct COL_tdstBoundingSphere *',
+ 'IPO_tdstInstanciatedPhysicalObject.hPhysicalObject':'struct PO_tdstPhysicalObject *',
+ 'tdstDsgVar.p_cDsgMemDefaultInit':'char *',
+}
+rejects=collections.Counter(); REJ_ON='--novalid' not in sys.argv
+def valid(off,rec,fields):
+    # forme : un champ pointeur vaut 0 ou est relogé ; un champ entier/réel de 4 octets n'est jamais relogé
+    for fo,ft,fn in fields:
+        if ft=='bitfield': continue
+        o=off+fo
+        if o+4>len(area): return False
+        p=parse(ft)
+        if p[0] in('ptr','fn'):
+            if o&3: continue
+            if w(o) not in (0,0xcdcdcdcd) and o not in PTR: return False
+        elif p[0]=='sc' and size(ft)==4 and not (o&3):
+            if o in PTR: return False
+    return True
+def visit(off,rec):
+    if rec not in L: return
+    sz,fields=L[rec]
+    if REJ_ON and not valid(off,rec,fields):
+        rejects[rec]+=1; return
+    end=min(off+sz,len(area))
+    for b in range(off,end): covered[b]=1
+    rn=rec.split(' ',1)[1]
+    for fo,ft,fn in fields:
+        if ft=='bitfield': continue
+        key=rn+'.'+fn
+        if OVR_ON and key in OVR:
+            o=OVR[key]; t2=o(off) if callable(o) else o
+            if t2: ft=t2
+        if OVR_ON and key=='GEO_tdstGeometricObject.d_stListOfElements' and (off+fo) in PTR and (off+16) in PTR:
+            n=h16(off+38); tl=w(off+16); el=w(off+fo); claim[off+fo]=('typé',key,'void *[] discriminé')
+            for i in range(max(0,min(n,4096))):
+                if tl+2*i+2>len(area) or el+4*i+4>len(area): break
+                et=GEO_ELT.get(h16(tl+2*i))
+                if et: field(el+4*i,'struct '+et+' *',key+'[]',None,None)
+            continue
+        field(off+fo,ft,key,fields,off)
+def run(roots):
+    for off,t in roots: field(off,t,'racine')
+    while stack:
+        off,t=stack.pop(); visit(off,t)
+# --- racines ----------------------------------------------------------------------------------------------
+def bi(off):  # tailles de PLD_g_stBinaryInfo (valeurs Mac, relevées dans l'instantané)
+    return {0x640:20,0x358:6876,0x350:256,0x6b8:220,0x728:4786,0x730:24,0x788:4,0x378:1,0x5c8:20,0x600:28,0x618:36,
+            0x680:12,0x690:12,0x6a0:12,0x6d0:8,0x710:84,0x280:12}[off]
+def fix_roots():
+    R=[]; c=0x48
+    R.append((c,'struct FON_tdstGeneral')); c+=bi(0x640)
+    nlev=w(c); c+=4; ndemo=w(c); c+=4
+    c+=2*ndemo*12+nlev*30+3*30; c+=4-(c&3)
+    c+=4; R.append((c,'struct GAM_tdstLanguage *')); c+=4
+    nt=w(c); c+=4
+    for i in range(nt): R.append((c,'struct GLI_tdstTexture_ *')); c+=4
+    c+=4*nt
+    R.append((c,'struct IPT_tdstInput')); c+=bi(0x358)
+    R.append((c,'struct IPT_tdstKeyName *')); c+=4
+    for i in range(bi(0x350)//4): R.append((c,'struct IPT_tdstEntryElement *')); c+=4
+    nobj=w(c); c+=4
+    for i in range(nobj): R.append((c,'struct tdstEngineObject_ *' if 'struct tdstEngineObject_' in L else 'struct tdstEngineObject *')); c+=4
+    R.append((c,'struct RND_tdstRandomStructure')); c+=bi(0x6b8)
+    c+=4; R.append((c,'unsigned int *')); c+=4
+    fs=area[c]; nf=area[c+1]; c+=2
+    for i in range(nf): R.append((c,'struct TXT_tdstFont')); c+=bi(0x728)
+    if c&3: c+=4-(c&3)
+    for i in range(fs): R.append((c,'struct GLI_tdstTexture_ *')); c+=4
+    R.append((c,'struct VID_tdstVideoList')); c+=bi(0x730)
+    nm=w(c); c+=4+40*nm
+    c+=bi(0x788)*131
+    for i in range(4+35): R.append((c,'struct GLI_tdstMaterial_ *')); c+=4
+    ab=c; R.append((c,'struct PLD_tdstAnimSlot *')); c+=4
+    return R,c,[(ab,1)]
+def level_roots():
+    R=[]; c=0x48+1024
+    c+=4
+    n=w(c); c+=4
+    for i in range(1024-n): R.append((c,'struct GLI_tdstTexture_ *')); c+=4
+    c+=4*(1024-n)
+    # niveau avec mémoire de transition : pas de carte d'éclairage ni de mot 5a594
+    for i in range(5): R.append((c,'struct HIE_tdstSuperObject *')); c+=4
+    R.append((c,'void *')); c+=4                                    # GAM_g_p_stFirstSubMapPosition
+    R.append((c,'struct tdstAlways')); c+=bi(0x600)
+    R.append((c,'struct tdstObjectType')); c+=bi(0x618)
+    R.append((c,'struct PLD_tdstLevelCharacters')); c+=16
+    c+=bi(0x680)
+    for i in range(2): R.append((c,'struct tdstFamilyList *')); c+=4
+    c+=4
+    for i in range(2): R.append((c,'struct tdstAlwaysActiveCharacter *')); c+=4
+    c+=4
+    R.append((c,'struct HIE_tdstSuperObject *')); c+=4              # caméra de mise au point
+    R.append((c,'struct PLD_tdstLevelMisc')); c+=52
+    R.append((c,'struct SAI_tdstInternalStructure')); c+=bi(0x6d0)
+    nm=w(c); c+=4; R.append((c,'struct GLI_tdstMaterial_ **')); c+=4
+    R.append((c,'struct HIE_tdstSuperObject *')); c+=4              # DEMO_g_p_stSOList (type supposé)
+    nfc=w(c); c+=4
+    for i in range(nfc):
+        R.append((c,'struct HIE_tdstSuperObject *')); c+=4+84+8
+    ab=c; R.append((c,'struct PLD_tdstAnimSlot *')); c+=4
+    return R,c,[(ab,4)]
+roots,dirend,banks=fix_roots() if AREA_ID==0 else level_roots()
+# banques d'animations : emplacements (13 par banque) puis un mot par emplacement occupé
+for ab,cnt in banks:
+    if ab in PTR:
+        v=w(ab); k=0
+        for i in range(13*cnt): roots.append((v+20*i,'struct PLD_tdstAnimSlot'))
+        o=v+20*13*cnt
+        for i in range(13*cnt):
+            if (v+20*i+8) in PTR: roots.append((o,'void *')); o+=4
+for o in range(0,dirend,4):    # mots relogés du répertoire non couverts : notés
+    pass
+run(roots)
+tot=len(PTR)
+kinds=collections.Counter(c[0] for c in claim.values())
+print(f'{rel}: taille {len(area)}, pointeurs internes {tot}, fin du répertoire {dirend:#x}')
+print('  atteints', sum(kinds.values()), f'({100*sum(kinds.values())/tot:.1f} %)', dict(kinds))
+print('  dont vers une autre zone (fixe)', dict(ext_to_fix))
+print('  octets couverts par des instances typées', sum(covered), f'({100*sum(covered)/len(area):.1f} %)')
+print('  instances', len(inst), 'débuts à plusieurs types', sum(1 for s in inst.values() if len(s)>1))
+print('  heuristiques', dict(nheur)); print('  instances rejetées (forme)', sum(rejects.values()), rejects.most_common(12))
+tc=collections.Counter()
+for o,s in inst.items():
+    for t in s: tc[t]+=1
+print('  types les plus fréquents', tc.most_common(25))
+ck=collections.Counter((c[0],c[1]) for c in claim.values() if c[0]!='typé')
+print('  champs non typés (genre, champ) :'); [print('    ',k,v) for k,v in ck.most_common(25)]
+multi=collections.Counter(tuple(sorted(s)) for s in inst.values() if len(s)>1)
+print('  conflits de types fréquents :'); [print('    ',k,v) for k,v in multi.most_common(10)]
+json.dump({'claim':{str(k):v for k,v in claim.items()}},open(f'claims_{rel.replace("/","_")}.json','w'))
+if '--diag' in sys.argv:
+    seen=collections.Counter()
+    for off,ts in list(inst.items()):
+        for t in ts:
+            if t not in L or rejects[t]==0 or seen[t]>=3: continue
+            sz,fields=L[t]
+            if valid(off,t,fields): continue
+            for fo,ft,fn in fields:
+                o=off+fo; p=parse(ft)
+                if p[0] in('ptr','fn') and not o&3 and w(o)!=0 and o not in PTR: print('   rejet',t,hex(off),fn,ft,'valeur non relogée',hex(w(o)))
+                elif p[0]=='sc' and size(ft)==4 and not o&3 and o in PTR: print('   rejet',t,hex(off),fn,ft,'mot relogé dans un champ entier')
+            seen[t]+=1
+# typage par la cible : pointeurs non atteints dont la cible est le début d'une instance typée
+un=[o for o in PTR if o not in claim]
+tgt_typed=sum(1 for o in un if PTR[o]==AREA_ID and w(o) in inst)
+in_cov=sum(1 for o in un if covered[o])
+print(f'  non atteints {len(un)} ; dont cible = début d\'instance typée {tgt_typed} ; dont mot situé dans une instance typée {in_cov}')

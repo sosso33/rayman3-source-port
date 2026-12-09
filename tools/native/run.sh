@@ -1,0 +1,17 @@
+#!/bin/sh
+# run.sh SECONDES JOURNAL [VAR=val …] : lance l'exécutable natif (build.sh) sans affichage, avec les données Mac,
+# au plus SECONDES secondes, journal limité à 20 Mo ; le processus est toujours arrêté à la fin (kill -9).
+# Variables utiles : R3_TRACE_FILES=1, R3_RENDER_STATS=1, R3_SOUND_STATS=1.
+set -u
+S=${1:-30}; LOG=${2:-/dev/stdout}; shift 2 2>/dev/null || true
+O=${R3_NATIVE_OUT:-${TMPDIR:-/tmp}/r3_native}
+export R3_DATA_DIR=${R3_DATA_DIR:-"/Volumes/r3env/guest-root/Applications/Rayman 3/Data"}
+export R3_USER_DIR=${R3_USER_DIR:-"$O/user"}
+export SDL_VIDEO_DRIVER=${SDL_VIDEO_DRIVER:-dummy}
+mkdir -p "$R3_USER_DIR"
+env "$@" "$O/r3" 2>&1 | head -c 20000000 > "$LOG" &
+sleep 1
+PID=$(pgrep -n -f "$O/r3")
+i=0
+while [ $i -lt "$S" ] && kill -0 "$PID" 2>/dev/null; do sleep 1; i=$((i + 1)); done
+if kill -0 "$PID" 2>/dev/null; then kill -9 "$PID" 2>/dev/null; echo "arrêté après $S s"; else wait; echo "terminé"; fi

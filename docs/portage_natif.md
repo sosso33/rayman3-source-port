@@ -238,3 +238,187 @@ S'y ajoutent :
 - la vidéo : 4 fonctions `VIDSPE_…` ;
 - l'affichage : `GLI_DRV_xInitDriver`, `GLI_fnv_SetModeByString`, `GAMITF_…` ;
 - `main`.
+
+## Chargeur natif : étude (2026-12-09)
+
+Étude sans modification du code. Mesures faites sur les données Mac (`fix`, `intro_15`, `wood_11`, `menumap`) et sur
+deux instantanés rppc : `snap/01012a90_0` (Intro_15) et `snap_v9d/01028eb0_0` (Wood_11). Scripts dans le bloc-notes
+de la session (`/private/tmp/claude-501/s/422019268153/scratchpad/chargeur/`, temporaire : à reprendre dans `tools/`
+si l'étude est suivie) :
+- `snapmem.py` lit la mémoire d'un instantané ; `zones.py` donne les zones chargées (`MNC_g_a_pvAreaBegin/End`) ;
+- `relog.py` reloge un .lvl comme MNC et le compare à la mémoire de l'instantané ;
+- `refs.py` et `refs_globals.py` comptent les mots hors zone (globales, tas) qui désignent une zone ;
+- `fixdir.py` simule le curseur de `PLD_fn_vLoadFix` ;
+- `mesures.py` donne la part des pointeurs, les cibles et les plages sans pointeur ;
+- `layouts.py` produit les dispositions i386 de toutes les structures de `src/` (clang, 1 175 structures) ;
+- `walk.py` type les pointeurs du .ptr par parcours du graphe (options `--strict`, `--ovr`, `--diag`).
+
+### 1. Données en place, données reconstruites
+
+**Presque tout est utilisé en place.** La zone est un vidage de la mémoire du moteur : le chargeur ne lit au curseur
+qu'un petit répertoire de racines, puis le jeu suit les pointeurs.
+
+- **Le relogement seul reproduit la mémoire du jeu.** Après le relogement par le .ptr, la zone est identique à
+  l'instantané, sauf les mots que le jeu a écrits ensuite :
+
+  | Zone | Taille | Pointeurs (.ptr) | Mots modifiés par le jeu | Dont pointeurs relogés réécrits |
+  |---|---|---|---|---|
+  | fix | 3,85 Mo | 18 563 | 2 911 (0,29 %) ; 3 271 dans le 2e instantané | 16 ; 19 |
+  | intro_15 | 7,48 Mo | 39 167 internes, 381 externes | 10 820 (0,55 %) | 471 |
+  | wood_11 | 6,44 Mo | 41 071 internes, 321 externes | 9 315 | 508 |
+
+  Les pointeurs réécrits sont surtout des liens de hiérarchie : les zones sont l'état vivant du jeu.
+- **Répertoire lu au curseur** :
+  - fix : 0x51b8 octets (20 920 octets, 0,52 % de la zone) ;
+  - niveau : 0x2418 octets (0,12 %), dont 1 024 octets de chemin de vignette et la table des textures.
+- **Reconstruit, c'est-à-dire copié de la zone vers des globales** (`PLD_M_vReadStruct`, `PLD_fn_vCopyBlock`), moins de
+  25 Ko par zone :
+  - `FON_tdstGeneral` (20 octets) ;
+  - `IPT_tdstInput` : 6 876 octets dans le fichier, mais **5 848 dans l'en-tête C** (1 028 octets manquent) ;
+  - entrées de mise au point (256), `RND_tdstRandomStructure` (220), polices (2 × 4 786), `VID_tdstVideoList` (24),
+    identifiants de textes du menu (524) ;
+  - `tdstAlways` (28), `tdstObjectType` (36), ancres de 12 octets (familles, persos toujours actifs, liste 604),
+    `SAI_tdstInternalStructure` (8), matrices des persos du fixe (84) ;
+  - emplacements de banques d'animations (20 × 13 par banque) et leurs mots parallèles.
+
+  Presque tous contiennent des pointeurs vers la zone : ils se convertissent champ par champ, comme le reste.
+- **Le reste est référencé en place** : 99,5 % du fixe et 99,9 % d'un niveau. Dans l'instantané d'Intro_15, 2 318 mots
+  de la section de données (428 globales) désignent une zone. Exemples :
+  - `AGO2_g_a_ucMemHeap` 517, `GLI_g_a_p_stTextures` 208, `A3D_g_a_stPlayanimTempGeo` 199 ;
+  - `GAM_g_a_hGeometricObjects` et `GAM_g_a_hGeometricRLI`, 162 chacune ;
+  - `COL_g_stGVForCollision` 117.
+
+  S'y ajoutent environ 13 000 mots du tas.
+- **Types en place** : tout le monde du jeu. Hiérarchie (`HIE_tdstSuperObject`), objets moteur et leurs 11 blocs,
+  familles, états, animations, IA (modèles, comportements, nœuds, variables du concepteur), géométrie (objets,
+  éléments, tableaux de sommets et d'index), matériaux, textures, lumières, secteurs, collisions, SAI, cinématiques,
+  menus.
+- **Volumes, mesurés sans types** :
+  - les pointeurs occupent 1,8 à 2,4 % des octets ;
+  - **84 à 88 % des octets sont en plages d'au moins 256 octets sans pointeur ni cible de pointeur** : données en
+    vrac (sommets, index, normales, UV, clés d'animation, octrees) ;
+  - la partie dense en structures fait 12 à 16 % des octets, soit 0,5 à 1 Mo par zone ;
+  - cibles distinctes : 12 141 dans le fixe et 28 000 à 30 000 par niveau. Entre 19 et 69 cibles ne sont pas alignées
+    sur 4 (chaînes, tableaux de 16 bits).
+- **Retouches faites en place après le chargement**, à refaire sur les structures natives :
+  - `fn_vInitMaterialAfterBinaryLoad` ;
+  - identifiants d'événements sonores remplacés par des adresses, via des tables de décalages non relogés (fixe et
+    niveau) ;
+  - 321 à 381 pointeurs écrits dans le fixe par chaque niveau, restaurés au déchargement. Le déchargement teste
+    aussi si une valeur tombe dans [début, fin] de la zone ;
+  - liens de hiérarchie mis de côté (24 octets par objet) ;
+  - données parallèles des banques d'animations.
+
+### 2. Typer chaque pointeur relogé
+
+**Le .ptr est un oracle de complétude parfait.** Chaque mot relogé doit appartenir à un champ pointeur d'une instance
+typée. Inversement, un champ pointeur vaut 0 ou un mot relogé. Une seule exception : 0xcdcdcdcd, mémoire non
+initialisée vidée telle quelle (8 mots dans le fixe, 166 dans intro_15, par exemple
+`tdstBrain.hLastCollidedGoThroughMaterial`), à traduire par NULL. `walk.py` applique ce contrôle de forme à chaque
+instance et rejette celles qui échouent.
+
+**Méthode évaluée** : parcours depuis les racines du répertoire (simulées d'après `PLD_fn_vLoadFix` et
+`PLD_fn_vLoadLevel`), avec les dispositions i386 des en-têtes. Part des pointeurs du .ptr atteints :
+
+| Zone | En-têtes seuls, sans heuristique | + tableaux devinés (nom du compte voisin, `T**`) | + 25 annotations de champs `void *` |
+|---|---|---|---|
+| fix | 10,0 % | 16,2 % | 21,7 % |
+| intro_15 | 14,9 % | 15,7 % | 45,3 % |
+| wood_11 | 17,6 % | 18,4 % | 48,0 % |
+| menumap | 9,4 % | 10,1 % | 33,9 % |
+
+Avec les annotations, les instances typées couvrent un tiers des octets d'un niveau.
+
+Ce qui bloque, par ordre d'effet :
+- **Poignées `void *`** : 399 des 1 338 champs pointeurs des en-têtes. Le vrai type figure en commentaire ou dans un
+  transtypage : `hLinkedObject`, `hLocalMatrix`/`hGlobalMatrix`, `tdstObjectsTableElement.h_Target`,
+  `tdstState.h_LinkedMechanicsIdCard` et les transitions, `p_stScriptAI`… Vingt-cinq annotations font passer un
+  niveau de 16 à 45 %.
+- **Champs polymorphes, qui demandent un discriminant** :
+  - `hLinkedObject` selon `ulTypeOfLinkedObject` ;
+  - éléments géométriques selon `d_xListOfElementsTypes` ;
+  - nœuds de l'IA selon `ucType` (union `lParam`) ;
+  - paramètres de `IPT_tdstKeyWordElement` (unions) ;
+  - volumes englobants (sphère ou boîte) ;
+  - listes Zdx des collisions et unions de `SECT_tdstSector` ;
+  - `SAI_tdstListEntry.p_vData`, qui désigne n'importe quel champ et dont la sauvegarde copie N octets bruts. En
+    64 bits, la taille change quand le champ visé est un pointeur.
+- **Longueurs des tableaux** : absentes des types C. Les deviner par le nom est dangereux. Une erreur de compte et
+  une mauvaise annotation (`hVisualSet` pris pour un objet géométrique) ont produit 665 000 instances fausses. Le
+  contrôle de forme l'a détecté. Il faut des annotations explicites, ou une règle de fin pour les suites terminées
+  (arbres de nœuds de l'IA).
+- **En-têtes partiels** :
+  - 336 champs `aUnknown`/`aPad` ;
+  - `tdstTransition` fait 13 octets, dont 12 inconnus, qui portent 231 pointeurs dans le fixe ;
+  - plusieurs vues partielles d'une même structure : `GEO_tdstVisualSet_`, `MOR_tdstVisualSet_`,
+    `tdstPlayanimVisualSet`, `SCT_/PLA_tdstVisualSetView_` ;
+  - `IPT_tdstInput` trop court (voir le point 1).
+
+  Le contrôle de forme désigne aussi des erreurs : un pointeur dans `MAT_tdstTransformation.eType`, ou une liste de
+  lumières dynamiques mal comptée.
+- **Typage par la cible** : un appoint seulement. Parmi les pointeurs non atteints, 13 à 23 % visent le début d'une
+  instance déjà typée.
+
+**Verdict** : la méthode marche, et elle se vérifie seule grâce au .ptr. Mais décrire tous les types est l'essentiel
+du travail. Estimation : 150 à 250 types et 150 à 300 annotations (type réel, discriminant, longueur). Raymap, lecteur
+OpenSpace externe et non consulté ici, montre qu'une lecture typée complète de Rayman 3 est possible.
+
+### 3. Ordre des octets
+
+- **Mac (PowerPC)** : les zones et le .ptr sont lus en place, en gros-boutiste natif. MNC et PLD ne retournent rien.
+  Ne sont retournés que les formats petit-boutistes sur les deux versions : .cnt, GF, banques de sons (usnd) et
+  sauvegardes (`CByteSwap`).
+- **Hôte petit-boutiste avec les données Mac** : il faut retourner chaque scalaire de la zone selon sa taille, **y
+  compris les 85 % de données en vrac** (réels, index de 16 bits, octets de couleurs et de chaînes). Un retournement
+  à l'aveugle est impossible : environ 30 % des mots ne sont pas des mots de 32 bits. Il faut donc, en plus, le type
+  des éléments de chaque tableau. Ces tableaux sont presque tous atteints par des pointeurs typés munis d'un compte,
+  donc le même schéma suffit.
+- **Données PC sur hôte petit-boutiste** : aucun retournement. Le .lvl et le .ptr se lisent en petit-boutiste. Seule
+  reste la traduction des pointeurs. Un hôte gros-boutiste avec les données PC est le cas symétrique du Mac.
+- **`MNC_g_ulLastChecksum`** : à calculer sur les mots dans l'ordre du fichier, quel que soit l'hôte. La comparaison
+  avec l'en-tête du niveau ne fait qu'un `printf`.
+
+### 4. Stratégie
+
+| | (a) Traduction complète | (b) Hybride : vrac en place, structures traduites | (c) Poignées de 32 bits (accesseurs) |
+|---|---|---|---|
+| Principe | Copie native de chaque instance, vrac compris | Le tampon de la zone reste (vrac utilisé en place, retourné si besoin) ; les structures à pointeurs (12 à 16 % des octets) sont recopiées en disposition native ; une table décalage du fichier → adresse native sert à recibler tous les pointeurs, y compris intérieurs | Zones et tas du jeu dans une arène réservée de moins de 4 Go ; champs pointeurs en décalages de 32 bits (`R3_PTR32(T)`) ; MNC inchangé |
+| Typage nécessaire | Complet, étendue du vrac comprise | Complet pour les structures à pointeurs ; type des éléments du vrac pour le Mac sur hôte petit-boutiste seulement | Aucun pour les pointeurs ; complet pour l'ordre des octets |
+| Code du jeu | Inchangé (pointeurs natifs) | Inchangé ; lecteurs au curseur gardés, branchés sur la table | 1 338 champs à changer ; jusqu'à ~31 000 `->` à examiner ; écritures d'adresses du tas dans les zones, donc HMU dans l'arène ; contraire à la décision prise |
+| Mémoire | Zone copiée en entier | +12 à 16 % | Inchangée |
+| Risque | Vrac mal borné | Pointeur oublié, mais détecté par le .ptr | Diff énorme dans `src/` ; Mac sur hôte petit-boutiste toujours à typer |
+
+**Recommandation : (b).** Elle garde la décision prise (traduction au chargement, disposition native, pas de limite
+de 4 Go). Elle limite la traduction à la partie dense en pointeurs et ne touche pas au code du jeu. Son critère
+d'achèvement est automatique (le .ptr). (c) n'éviterait le typage qu'avec les données PC, au prix de tout le code.
+
+**Plan par étapes vérifiables**, environ 4 à 6 vagues :
+1. **Schéma** (½ vague) : `walk.py` devient `tools/donnees/schema/`.
+   - Dispositions i386 (fichier) et natives (clang x86_64/arm64, pour le traducteur) ;
+   - fichier d'annotations : type réel des `void *`, discriminants, longueurs, règles de fin ;
+   - critère par zone : 100 % des entrées du .ptr réclamées, 0 rejet de forme, aucun recouvrement incompatible.
+2. **Fixe complet** (1 vague) : IA, entrées, polices, menus, animations, `IPT_tdstInput` complété, `tdstTransition`.
+   Critère : 18 563 pointeurs sur 18 563.
+3. **Niveaux** (1 à 2 vagues) : hiérarchie, géométrie, secteurs, collisions, lumières, cinématiques, SAI. Critère sur
+   les 61 niveaux et 61 transitions Mac, puis sur les données PC (le même schéma, seul le chemin de 260 octets change).
+4. **Vrac pour le Mac sur hôte petit-boutiste** (½ vague) : type des éléments de chaque tableau atteint. Contrôle :
+   aller-retour gros → petit → gros identique, et aucun octet de la zone sans type.
+5. **Chargeur C** (1 vague), généré depuis le schéma :
+   - une arène par zone et la table de correspondance ;
+   - pointeurs externes écrits dans le fixe et leur restauration, avec le test de plage du déchargement refait sur
+     l'arène ;
+   - décalages d'événements sonores et liens mis de côté traduits par la table ;
+   - tailles des entrées SAI en 64 bits ;
+   - `PLD_fn_pvReadPointer` et les copies de structures branchés sur le répertoire traduit.
+6. **Vérification structure par structure** (½ à 1 vague) :
+   - le traducteur Python de référence est d'abord comparé aux instantanés rppc. Le relogement brut est déjà
+     identique à 0,3–0,6 % près, et ces mots sont ceux que le jeu écrit ;
+   - puis chaque instance native est comparée champ par champ à l'instantané du même niveau. Scalaires retournés si
+     besoin ; pointeurs comparés via la table (adresse native → (zone, décalage) = valeur de l'instantané − début de
+     la zone) ; mots écrits par le jeu exclus ;
+   - puis le chargeur C est comparé au traducteur Python (même graphe, mêmes valeurs) ;
+   - enfin, démarrage du natif jusqu'au menu.
+
+**Risque principal** : les étapes 2 et 3 (champs inconnus porteurs de pointeurs, champs polymorphes). Aucun oubli ne
+passe inaperçu, puisque le .ptr désigne chaque mot à traiter. Il faut en revanche lire le code ou l'assembleur pour
+chaque discriminant et chaque longueur.
