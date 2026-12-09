@@ -375,3 +375,15 @@ void GLI_DRV_vDownLoadTextures(ubiS32 lUnused1, ubiS32 lUnused2, ubiS32 lParam)
             p_stMat->a_stMultiMaterial[0].c_Operator = GLI_C_ucTexOpEnvironmentMap;
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+float GLI_g_a512_xOverLightCoef[512];   /* données+0x1d480 */
+ubiU32 GLI_g_ulNbVisualMaterials;   /* données+0x19b264 */
+#endif /* R3_NATIVE */

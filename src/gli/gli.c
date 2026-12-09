@@ -3564,7 +3564,7 @@ void GLI_fn_SinusEffect_vSetState(char cState)
     GLI_g_ucSinusEffectState = (ubiU8)cState;
 }
 
-/* 0xebf00 0x1c630 0x20010 0xffd80 0x1000d0 0x100110 0x100170 0x1001d0 0x100210 0x105890 0x10f060 0x115a70 0x11ada0
+/* 0xebf00 0x1c630 0x20010 0xffd80 0x1000d0 0x100140 0x100110 0x100170 0x1001d0 0x100210 0x105890 0x10f060 0x10f090 0x115a70 0x11ada0
  * 0x125300 0x128980 0x129210 0x129250 0x12a2f0 0x12a330 0x1784c0 0x178520 0x1f84e0 : fonction vide (même code pour
  * d'autres fonctions vides du jeu) */
 void GLI_vRemoveLights(void)
@@ -3822,3 +3822,102 @@ void GLI_v_CalculateVectorsFor3DRain(MAT_tdstTransformation *p_stMatrix, float *
     GLI_g_stSpriteGenUp.xY = GLI_g_stSpriteGenUp.xY * xSizeY;
     GLI_g_stSpriteGenUp.xZ = GLI_g_stSpriteGenUp.xZ * xSizeY;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiS32 GLI_DX8_g_bLightReflectionCaps;   /* données+0x4464 */
+ubiS32 GLI_DX8_g_bReflectionCapsTested;   /* données+0x4468 */
+ubiS32 GLI_g_a3_lSavedSinusFreqMesh[3];   /* données+0x1de884 */
+ubiS32 GLI_g_a3_lSavedSinusFreqRLI[3];   /* données+0x1de86c */
+ubiS32 GLI_g_a3_lSinusFreqMesh[3];   /* données+0x1de8d4 */
+ubiS32 GLI_g_a3_lSinusFreqRLI[3];   /* données+0x1de8bc */
+MTH_tdxReal GLI_g_a64_xSinusTable[64];   /* données+0x1de8f0 */
+GLI_tdstLight GLI_g_a_stAGOLights[8];   /* données+0x18a268 */
+MAT_tdstTransformation GLI_g_a_stMatrixStack[100];   /* données+0x1dc88 */
+GLI_tdstModifier GLI_g_a_stModifiers[100];   /* données+0x19baa8 */
+GLI_tdstTransparentWorldSprite GLI_g_a_stTransparentWorldSprites[1024];   /* données+0x18b5a8 */
+ubiU8 GLI_g_a_ucDownloadBuffer[12756];   /* données+0x255a3c */
+ubiU8 GLI_g_a_ucLightActivityForChar[52];   /* données+0x18b2ac */
+ubiS32 GLI_g_bDriverIsOpen;   /* données+0x19adcc */
+ubiU8 GLI_g_bSendingACharacter;   /* données+0x19ada8 */
+ubiU8 GLI_g_bShadowVolumeDisabled;   /* données+0x1de7a8 */
+ubiU8 GLI_g_bStencilAvailable;   /* données+0x19a668 */
+GLI_tdstVertex3D *GLI_g_d_stVB3D;   /* données+0x19a5c0 */
+void *GLI_g_hTextureForRendering;   /* données+0x18ac08 */
+ubiS32 GLI_g_lIsGliInit;   /* données+0x43d4 */
+ubiS32 GLI_g_lMatrixStackIndex;   /* données+0x1fd58 */
+ubiS32 GLI_g_lNbLoadedTextures;   /* données+0x1deb34 */
+ubiS32 GLI_g_lNbTransparentWorldSprites;   /* données+0x4490 */
+ubiS32 GLI_g_lNbVerticesInVB3D;   /* données+0x19a5dc */
+ubiS32 GLI_g_lTexelFieldSize;   /* données+0x1deb0c */
+ubiS32 GLI_g_lTextureDownloadParam = 6;   /* données+0x1038c */
+GLI_tdstMaterial *GLI_g_p_stDefaultMaterial;   /* données+0x1de7c4 */
+void *GLI_g_p_stIndexBufferForShadowVol;   /* données+0x19a684 */
+GLI_tdstCamera *GLI_g_p_stLastViewportCamera;   /* données+0x4508 */
+ISI_tdstColor_GLI *GLI_g_p_stRLIForNextObject;   /* données+0x1de7c8 */
+GLI_tdstMaterial *GLI_g_p_stShadowMaterial;   /* données+0x1de770 */
+void *GLI_g_p_stVertexBufferForShadowVol;   /* données+0x19a688 */
+void *GLI_g_p_vTexelField;   /* données+0x1deb10 */
+MTH4D_tdstVector GLI_g_stAGOCameraAxisX;   /* données+0x18ab80 */
+MTH4D_tdstVector GLI_g_stAGOCameraAxisY;   /* données+0x18ab70 */
+GLI_tdstDisplayModeConfig GLI_g_stDisplayModeConfig;   /* données+0x18b238 */
+GLI_tdstLight GLI_g_stInternalAmbientLight;   /* données+0x29ffa8 */
+GLI_tdstLight GLI_g_stInternalParallelLight;   /* données+0x29fe98 */
+MAT_tdstTransformation GLI_g_stInvertedCameraMatrix;   /* données+0x18ab90 */
+MTH3D_tdstVector GLI_g_stLocalShadowDirection;   /* données+0x1de79c */
+MTH4D_tdstVector GLI_g_stLocalShadowDirection4D;   /* données+0x1de780 */
+MTH3D_tdstVector GLI_g_stLocalShadowExtrusion;   /* données+0x1de790 */
+GLI_tdstPicture GLI_g_stPicture;   /* données+0x18b120 */
+MTH3D_tdstVector GLI_g_stSavedSinusAmplitude;   /* données+0x1de860 */
+MTH3D_tdstVector GLI_g_stSavedSinusPhase;   /* données+0x1de890 */
+MTH3D_tdstVector GLI_g_stSavedSinusPhaseRLI;   /* données+0x1de878 */
+MTH3D_tdstVector GLI_g_stSavedSinusSpeed;   /* données+0x1de854 */
+MTH3D_tdstVector GLI_g_stShadowDirection = {0, 0, -0x1.0000000000000p+0f};   /* données+0x1036c */
+MTH3D_tdstVector GLI_g_stSinusAmplitude;   /* données+0x1de8b0 */
+MTH3D_tdstVector GLI_g_stSinusPhase;   /* données+0x1de8e0 */
+MTH3D_tdstVector GLI_g_stSinusPhaseRLI;   /* données+0x1de8c8 */
+MTH3D_tdstVector GLI_g_stSinusSpeed;   /* données+0x1de8a4 */
+MTH3D_tdstVector GLI_g_stSpriteGenSide;   /* données+0x19a63c */
+MTH3D_tdstVector GLI_g_stSpriteGenUp;   /* données+0x19a630 */
+char GLI_g_szPathOfTexture[1072];   /* données+0x19b678 */
+ubiU8 GLI_g_ucDynShadowParam;   /* données+0x44a4 */
+ubiU8 GLI_g_ucOutlineMode;   /* données+0x1de7fc */
+ubiU8 GLI_g_ucSavedSinusEffectFlag;   /* données+0x1de84c */
+ubiU8 GLI_g_ucSavedSinusEffectState;   /* données+0x1de84d */
+ubiU8 GLI_g_ucSinusEffectFlag;   /* données+0x1de89c */
+ubiU32 GLI_g_ulBigBossLifeBarsAlpha;   /* données+0x18b568 */
+ubiU32 GLI_g_ulDynShadowCounter1;   /* données+0x44a0 */
+ubiU32 GLI_g_ulDynShadowCounter3;   /* données+0x19c8b8 */
+ubiU32 GLI_g_ulDynShadowCounter4;   /* données+0x449c */
+ubiU32 GLI_g_ulFadeColor;   /* données+0x18b3c8 */
+ubiU32 GLI_g_ulInstantFadeInCounter;   /* données+0x19af58 */
+ubiU32 GLI_g_ulInstantFadeInParam;   /* données+0x19af5c */
+ubiU32 GLI_g_ulLifeBarsAlpha;   /* données+0x18b588 */
+ubiU32 GLI_g_ulModifierIntensity = 0x64u;   /* données+0x10368 */
+ubiU32 GLI_g_ulNbAGOLights;   /* données+0x18a260 */
+ubiU32 GLI_g_ulNbShadowFaces;   /* données+0x1de778 */
+ubiU32 GLI_g_ulOutlineColor = 0xffff0000u;   /* données+0x10378 */
+ubiU32 GLI_g_ulShadowOpaqueFlag;   /* données+0x44a8 */
+ubiU32 GLI_g_ulTEXCurrentMemoryChannel;   /* données+0x1deb14 */
+ubiU32 GLI_g_ulTextReadUnknown;   /* données+0x1deb30 */
+MTH_tdxReal GLI_g_xFadeSpeed;   /* données+0x18b3cc */
+MTH_tdxReal GLI_g_xFadeStartTime;   /* données+0x18b3d4 */
+MTH_tdxReal GLI_g_xFadeStartValue;   /* données+0x18b3d8 */
+MTH_tdxReal GLI_g_xFadeValue;   /* données+0x18b3d0 */
+MTH_tdxReal GLI_g_xMaterialColorOffset;   /* données+0x19af60 */
+MTH_tdxReal GLI_g_xOutlineWidth = 0x1.8000000000000p+0f;   /* données+0x1037c */
+MTH_tdxReal GLI_g_xSavedSinusTime;   /* données+0x1de850 */
+MTH_tdxReal GLI_g_xShadowExtrusionLength = 0x1.4000000000000p+3f;   /* données+0x4494 */
+MTH_tdxReal GLI_g_xSinEffetBase;   /* données+0x44b0 */
+MTH_tdxReal GLI_g_xSinEffetBaseOff;   /* données+0x44b4 */
+MTH_tdxReal GLI_g_xSinusPreMultiplierX = 0x1.0000000000000p+0f;   /* données+0x10380 */
+MTH_tdxReal GLI_g_xSinusPreMultiplierY = 0x1.0000000000000p+0f;   /* données+0x10384 */
+MTH_tdxReal GLI_g_xSinusPreMultiplierZ = 0x1.0000000000000p+0f;   /* données+0x10388 */
+MTH_tdxReal GLI_g_xSinusTime;   /* données+0x1de8a0 */
+#endif /* R3_NATIVE */

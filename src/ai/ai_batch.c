@@ -92,6 +92,191 @@ void AI_vProcessSetPersoAtModulePosition(AI_tdstBatchEntry_ *p_stOrder)
     AI_fn_vRefreshPerso(hPerso);
 }
 
+/* ---- Orientation (vague 11) ---- */
+
+/* Axes de rotation imposés par AI_vComputeNewRotationMatrix (uwMode) : l'axe A devient J (0, 1), K (2, 3) ou
+ * I (4, 5) ; B donne la direction d'un second axe, le troisième est calculé par produit vectoriel. */
+#define AI_C_uwRotAxisJFirst 0   /* A → J, I = A × B, K = I × A */
+#define AI_C_uwRotAxisJSecond 1  /* A → J, K = B × A, I = A × K */
+#define AI_C_uwRotAxisKFirst 2   /* A → K, I = B × A, J = A × I */
+#define AI_C_uwRotAxisKSecond 3  /* A → K, J = A × B, I = J × A */
+#define AI_C_uwRotAxisIFirst 4   /* A → I, J = B × A, K = A × J */
+#define AI_C_uwRotAxisISecond 5  /* A → I, K = A × B, J = K × A (aussi pour toute valeur > 5) */
+
+/* Le vecteur est-il nul (trois composantes ±0, test sur les bits) ? */
+static ACP_tdxBool AI_fn_bIsNullVector(const MTH3D_tdstVector *p_stV)
+{
+    return (R3_FloatBits(p_stV->xX) & 0x7FFFFFFFu) == 0 && (R3_FloatBits(p_stV->xY) & 0x7FFFFFFFu) == 0 &&
+           (R3_FloatBits(p_stV->xZ) & 0x7FFFFFFFu) == 0;
+}
+
+/* Normalise le vecteur sur place (1 / sqrt, sans test de longueur nulle) */
+static void AI_fn_vNormalize(MTH3D_tdstVector *p_stV)
+{
+    MTH_tdxReal xInvNorm =
+        AI_C_xOne / (MTH_tdxReal)sqrt(p_stV->xX * p_stV->xX + p_stV->xY * p_stV->xY + p_stV->xZ * p_stV->xZ);
+
+    p_stV->xX = p_stV->xX * xInvNorm;
+    p_stV->xY = xInvNorm * p_stV->xY;
+    p_stV->xZ = xInvNorm * p_stV->xZ;
+}
+
+/* p_stR = U × V (chaque composante en un fmsubs) */
+static void AI_fn_vCrossProduct(MTH3D_tdstVector *p_stR, const MTH3D_tdstVector *p_stU, const MTH3D_tdstVector *p_stV)
+{
+    MTH_tdxReal xX = R3_FMS(p_stU->xY, p_stV->xZ, p_stU->xZ * p_stV->xY);
+    MTH_tdxReal xY = R3_FMS(p_stU->xZ, p_stV->xX, p_stU->xX * p_stV->xZ);
+    MTH_tdxReal xZ = R3_FMS(p_stU->xX, p_stV->xY, p_stU->xY * p_stV->xX);
+
+    p_stR->xX = xX;
+    p_stR->xY = xY;
+    p_stR->xZ = xZ;
+}
+
+/* p_stAxis = normalise(U × V), si ce produit n'est pas nul (sinon l'axe garde sa valeur de la matrice) */
+static void AI_fn_vSetNormalizedCross(MTH3D_tdstVector *p_stAxis, const MTH3D_tdstVector *p_stU,
+                                      const MTH3D_tdstVector *p_stV)
+{
+    MTH3D_tdstVector stCross;
+
+    AI_fn_vCrossProduct(&stCross, p_stU, p_stV);
+    if (!AI_fn_bIsNullVector(&stCross)) {
+        AI_fn_vNormalize(&stCross);
+        *p_stAxis = stCross;
+    }
+}
+
+/* -V, par le bit de signe */
+static void AI_fn_vNegate(MTH3D_tdstVector *p_stV)
+{
+    p_stV->xX = R3_BitsFloat(R3_FloatBits(p_stV->xX) ^ 0x80000000u);
+    p_stV->xY = R3_BitsFloat(R3_FloatBits(p_stV->xY) ^ 0x80000000u);
+    p_stV->xZ = R3_BitsFloat(R3_FloatBits(p_stV->xZ) ^ 0x80000000u);
+}
+
+/* 0x64000 — impose la rotation de la matrice : l'axe désigné par uwMode prend la direction A (normalisée),
+ * un second axe est déduit de B par produit vectoriel, le troisième complète le repère. Un vecteur A ou B nul
+ * est remplacé par un axe de la matrice actuelle. Les vecteurs sont passés par valeur (bits des composantes). */
+void AI_vComputeNewRotationMatrix(MAT_tdstTransformation *p_stT, ubiU32 ulAX, ubiU32 ulAY, ubiU32 ulAZ, ubiU32 ulBX,
+                                  ubiU32 ulBY, ubiU32 ulBZ, ubiU16 uwMode)
+{
+    MTH3D_tdstVector stI, stJ, stK, stA, stB;
+
+    stA.xX = R3_BitsFloat(ulAX);
+    stA.xY = R3_BitsFloat(ulAY);
+    stA.xZ = R3_BitsFloat(ulAZ);
+    stB.xX = R3_BitsFloat(ulBX);
+    stB.xY = R3_BitsFloat(ulBY);
+    stB.xZ = R3_BitsFloat(ulBZ);
+    MAT_fn_vGetRotationVectors(p_stT, &stI, &stJ, &stK);
+
+    /* A : l'axe imposé (opposé pour J) ; nul → l'axe actuel de la matrice */
+    if (AI_fn_bIsNullVector(&stA)) {
+        switch (uwMode) {
+        case AI_C_uwRotAxisJFirst:
+        case AI_C_uwRotAxisJSecond:
+            stA = stJ;
+            break;
+        case AI_C_uwRotAxisKFirst:
+        case AI_C_uwRotAxisKSecond:
+            stA = stK;
+            break;
+        case AI_C_uwRotAxisIFirst:
+        case AI_C_uwRotAxisISecond:
+            stA = stI;
+            break;
+        }
+    } else {
+        AI_fn_vNormalize(&stA);
+        if (uwMode == AI_C_uwRotAxisJFirst || uwMode == AI_C_uwRotAxisJSecond)
+            AI_fn_vNegate(&stA);
+    }
+
+    /* B : direction du second axe ; nul → un axe actuel de la matrice */
+    if (AI_fn_bIsNullVector(&stB)) {
+        switch (uwMode) {
+        case AI_C_uwRotAxisJFirst:
+        case AI_C_uwRotAxisIFirst:
+            stB = stK;
+            break;
+        case AI_C_uwRotAxisJSecond:
+        case AI_C_uwRotAxisKSecond:
+            stB = stI;
+            break;
+        case AI_C_uwRotAxisKFirst:
+        case AI_C_uwRotAxisISecond:
+            stB = stJ;
+            break;
+        }
+    } else {
+        AI_fn_vNormalize(&stB);
+        if (uwMode == AI_C_uwRotAxisKFirst || uwMode == AI_C_uwRotAxisISecond)
+            AI_fn_vNegate(&stB);
+    }
+
+    switch (uwMode) {
+    case AI_C_uwRotAxisJFirst:
+        AI_fn_vSetNormalizedCross(&stI, &stA, &stB);
+        AI_fn_vCrossProduct(&stK, &stI, &stA);
+        break;
+    case AI_C_uwRotAxisJSecond:
+        AI_fn_vSetNormalizedCross(&stK, &stB, &stA);
+        AI_fn_vCrossProduct(&stI, &stA, &stK);
+        break;
+    case AI_C_uwRotAxisKFirst:
+        AI_fn_vSetNormalizedCross(&stI, &stB, &stA);
+        AI_fn_vCrossProduct(&stJ, &stA, &stI);
+        break;
+    case AI_C_uwRotAxisKSecond:
+        AI_fn_vSetNormalizedCross(&stJ, &stA, &stB);
+        AI_fn_vCrossProduct(&stI, &stJ, &stA);
+        break;
+    case AI_C_uwRotAxisIFirst:
+        AI_fn_vSetNormalizedCross(&stJ, &stB, &stA);
+        AI_fn_vCrossProduct(&stK, &stA, &stJ);
+        break;
+    default: /* AI_C_uwRotAxisISecond et au-delà */
+        AI_fn_vSetNormalizedCross(&stK, &stA, &stB);
+        AI_fn_vCrossProduct(&stJ, &stK, &stA);
+        break;
+    }
+
+    if (uwMode < AI_C_uwRotAxisKFirst)
+        MAT_fn_vSetRotationVectors(p_stT, &stI, &stA, &stK);
+    else if (uwMode < AI_C_uwRotAxisIFirst)
+        MAT_fn_vSetRotationVectors(p_stT, &stI, &stJ, &stA);
+    else
+        MAT_fn_vSetRotationVectors(p_stT, &stA, &stJ, &stK);
+}
+
+/* 0x630e0 — oriente le personnage d'après les vecteurs A et B de l'ordre (exprimés dans son repère si
+ * ucMode est nul, sinon tels quels) ; met à jour la dynamique et la hiérarchie */
+void AI_vProcessSetPersoOrientation(AI_tdstBatchEntry_ *p_stOrder)
+{
+    HIE_tdstSuperObject *hPerso = p_stOrder->hPerso;
+    MAT_tdstTransformation *p_stMatrix;
+    tdstDynam *p_stDynam;
+    MTH3D_tdstVector stA, stB;
+
+    HIE_fn_vUpdateGlobalMatrix(hPerso);
+    p_stMatrix = (MAT_tdstTransformation *)hPerso->hGlobalMatrix;
+    p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
+    if (p_stOrder->uData.stOrientation.ucMode == 0) {
+        MAT_fn_vApplyOnVector(&stA, p_stMatrix, &p_stOrder->uData.stOrientation.stA);
+        MAT_fn_vApplyOnVector(&stB, p_stMatrix, &p_stOrder->uData.stOrientation.stB);
+    } else {
+        stA = p_stOrder->uData.stOrientation.stA;
+        stB = p_stOrder->uData.stOrientation.stB;
+    }
+    AI_vComputeNewRotationMatrix(p_stMatrix, R3_FloatBits(stA.xX), R3_FloatBits(stA.xY), R3_FloatBits(stA.xZ),
+                                 R3_FloatBits(stB.xX), R3_FloatBits(stB.xY), R3_FloatBits(stB.xZ),
+                                 p_stOrder->uData.stOrientation.uwDuration);
+    HIE_fn_vComputeNewRelativeMatrix(hPerso);
+    AI_fn_vRefreshPerso(hPerso);
+    if (p_stDynam != NULL && fn_p_stDynamGetDynamics(p_stDynam) != NULL)
+        MEC_vImposeRotationMatrix(fn_p_stDynamGetDynamics(p_stDynam), p_stMatrix);
+}
+
 /* 0x62ee0 — exécute puis vide la table des déplacements différés */
 void AI_vBatchProccessOrder(void)
 {

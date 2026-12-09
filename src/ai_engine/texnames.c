@@ -35,3 +35,15 @@ void fn_RemoveTextureFromMaterial(GLI_tdstMaterial *p_stMaterial)
             strcpy(GLI_g_a_szRemovedTextureNames[GLI_g_ulNbRemovedTextureNames++], p_stTexture->a128_cFileName);
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+char GLI_g_a_szRemovedTextureNames[C_ulMaxRemovedTextures][C_ulTextureNameSize];   /* données+0x20761c */
+ubiU32 GLI_g_ulNbRemovedTextureNames;   /* données+0x207618 */
+#endif /* R3_NATIVE */

@@ -530,3 +530,14 @@ tdstNodeInterpret *fn_p_stBuildObjectTableFromTableAndStringProcedure(HIE_tdstSu
     }
     return p_stNode;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiS32 AI_g_bTraceOn;   /* données+0x4450 */
+#endif /* R3_NATIVE */

@@ -909,3 +909,16 @@ tdstState *fn_hMergeAnimForInterpolation(tdstAnim3d *p_stAnim, ubiU16 uwFrame, t
     p_stNew->bIsInterAnim = 1;
     return p_stTmpState;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+MTH_tdxReal A3D_g_a4_xIdentityQuaternion[4] = {0, 0, 0, 0x1.0000000000000p+0f};   /* données+0x11df8 */
+MTH3D_tdstVector A3D_g_stInterAnimLinearSpeed;   /* données+0x20f150 */
+ubiU8 AI_g_bChangeActionFlag;   /* données+0x16bd88 */
+#endif /* R3_NATIVE */

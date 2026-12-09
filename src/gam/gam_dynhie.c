@@ -516,3 +516,16 @@ void GAM_fn_vSectInfoTestChangeSectorForCharacter(HIE_tdstSuperObject *hSO)
     R3_CopyWord(&p_stSectInfo->stPreviousPosition.xY, &stPosition.xY);
     R3_CopyWord(&p_stSectInfo->stPreviousPosition.xZ, &stPosition.xZ);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+HIE_tdstSuperObject *GAM_g_hMainCharacter;   /* données+0x20b0e8 */
+tdstAlways GAM_g_stAlways;   /* données+0x278bc4 */
+ubiS16 HIE_g_wNbSuperImposedObjects;   /* données+0x270962 */
+#endif /* R3_NATIVE */

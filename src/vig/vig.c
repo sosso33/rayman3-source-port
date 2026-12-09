@@ -533,3 +533,23 @@ void VIG_fn_vLoadBMPVignette(char *p_szName)
     if (VIG_g_stLoadCallback.bDisabled == 0)
         VIG_g_stLoadCallback.p_fnCallback();
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+extern char r3n_VIG_fn_vAddBarToVignette[] __asm__(R3_ASM_NAME("VIG_fn_vAddBarToVignette"));
+extern char r3n_VIG_fn_vLoadBMPVignette[] __asm__(R3_ASM_NAME("VIG_fn_vLoadBMPVignette"));
+ubiS16 VIG_g_hDevice;   /* données+0x206d1a */
+ubiS16 VIG_g_hViewport;   /* données+0x206d18 */
+FIL_tdstConcatFile_ *VIG_g_p_stBigFileVignette;   /* données+0x206d10 */
+void *VIG_g_p_vDeviceParam;   /* données+0x206d14 */
+VIG_tdstCallback VIG_g_stBarCallback = {{212, 247, 9, 51}, 0x4u, {0, 0, 0, 132}, (void *)r3n_VIG_fn_vAddBarToVignette};   /* données+0x11ce0 */
+VIG_tdstCallback VIG_g_stLoadCallback = {{212, 247, 9, 51}, 0x4u, {0, 0, 0, 132}, (void *)r3n_VIG_fn_vLoadBMPVignette};   /* données+0x11c5c */
+char VIG_g_szVignettePath[100];   /* données+0x206cac */
+ubiU8 VIG_g_ucModuleId = 0xffu;   /* données+0x11c5a */
+#endif /* R3_NATIVE */

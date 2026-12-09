@@ -158,3 +158,19 @@ void fn_vSendOneModuleToViewPort(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSu
     }
     GLI_vSetGlobalAlpha(xSavedAlpha);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+void *GLI_g_p_stCurrentIPO;   /* données+0x271c40 */
+ubiU8 HIE_g_bDrawIPOMirrors;   /* données+0x1f89ec */
+ubiU8 HIE_g_ucCharacterRLIParam1;   /* données+0x271c3a */
+ubiU8 HIE_g_ucCharacterRLIParam2;   /* données+0x271c39 */
+ubiU8 HIE_g_ucCharacterRLIParam3;   /* données+0x271c38 */
+MTH_tdxReal HIE_g_xCharacterRLIFactor;   /* données+0x271c34 */
+#endif /* R3_NATIVE */

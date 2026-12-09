@@ -482,3 +482,23 @@ void GAM_fn_vAskToChangeLevel(char *szLevelName, ubiU8 bSaveGame)
         fn_vSetLevelName(szLevelName);
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+void *GAM_g_a_hDebugInputEntries[64];   /* données+0x278bf0 */
+ubiU8 GAM_g_bDebugCameraSwapped;   /* données+0x255cd9 */
+ubiS32 GAM_g_bReInitDynamicActorsAtChange;   /* données+0x16ba64 */
+ubiS8 GAM_g_cMapNumberToShow;   /* données+0x278be8 */
+char GAM_g_szTypedKeys[256];   /* données+0x255bc8 */
+ubiU8 GAM_g_ucUnknown16fbb8;   /* données+0x16fbb8 */
+ubiU8 GAM_g_ucUnknown16fbb9;   /* données+0x16fbb9 */
+ubiU8 GAM_g_ucUnknown24c464;   /* données+0x24c464 */
+ubiU8 GAM_g_ucUnknown255cd8;   /* données+0x255cd8 */
+ubiU8 GAM_g_ucUnknown255cdb;   /* données+0x255cdb */
+#endif /* R3_NATIVE */

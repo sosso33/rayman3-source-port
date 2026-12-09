@@ -77,3 +77,14 @@ void fn_vGetAndSaveSnapShotOfScreenAsBMP(void)
         FIL_fn_vSaveGFInFile(szName, &stDesc);
     HMU_fn_vFree((void **)&stDesc.p_ucData, C_ucSnapBlock);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU32 GAM_g_ulSnapShotNumber;   /* données+0x255768 */
+#endif /* R3_NATIVE */

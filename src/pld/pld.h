@@ -51,7 +51,11 @@ _Static_assert(sizeof(PLD_tdstFixCharacterPosition) == 96, "PLD_tdstFixCharacter
 typedef struct PLD_tdstBinaryInfo {
     ubiU8 aUnknown000[0x280];
     ubiU16 uwFamilyListSize;                  /* +0x280 ancre de la liste des familles (12) */
-    ubiU8 aUnknown282[0x378 - 0x282];
+    ubiU8 aUnknown282[0x350 - 0x282];
+    ubiU16 uwDebugInputEntriesSize;           /* +0x350 GAM_g_a_hDebugInputEntries (lu dans le fixe) */
+    ubiU8 aUnknown352[0x358 - 0x352];
+    ubiU16 uwInputSize;                       /* +0x358 IPT_tdstInput (lu dans le fixe) */
+    ubiU8 aUnknown35a[0x378 - 0x35a];
     ubiU16 uwCharSize;                        /* +0x378 caractère (1) : le chemin de la vignette en fait 1024 */
     ubiU8 aUnknown37a[0x5c8 - 0x37a];
     ubiU16 uwAnimBankSlotSize;                /* +0x5c8 emplacement de banque d'animations (20) */
@@ -59,17 +63,27 @@ typedef struct PLD_tdstBinaryInfo {
     ubiU16 uwAlwaysSize;                      /* +0x600 tdstAlways (28) */
     ubiU8 aUnknown602[0x618 - 0x602];
     ubiU16 uwObjectTypesSize;                 /* +0x618 tdstObjectType (36) */
-    ubiU8 aUnknown61a[0x680 - 0x61a];
+    ubiU8 aUnknown61a[0x640 - 0x61a];
+    ubiU16 uwFonGeneralSize;                  /* +0x640 FON_tdstGeneral (lu dans le fixe) */
+    ubiU8 aUnknown642[0x680 - 0x642];
     ubiU16 uwSkippedListSize;                 /* +0x680 ancre sautée par le chargeur (12 ; sans doute la liste des
                                                  caméras, tdstEngineStructure.stCameraList) */
     ubiU8 aUnknown682[0x690 - 0x682];
     ubiU16 uwAlwaysActiveListSize;            /* +0x690 ancre des persos toujours actifs (12) */
     ubiU8 aUnknown692[0x6a0 - 0x692];
     ubiU16 uwList604Size;                     /* +0x6a0 ancre tdstEngineStructure.a_pvList604 (12) */
-    ubiU8 aUnknown6a2[0x6d0 - 0x6a2];
+    ubiU8 aUnknown6a2[0x6b8 - 0x6a2];
+    ubiU16 uwRandomStructureSize;             /* +0x6b8 RND_tdstRandomStructure (lu dans le fixe) */
+    ubiU8 aUnknown6ba[0x6d0 - 0x6ba];
     ubiU16 uwSaiInternalSize;                 /* +0x6d0 SAI_tdstInternalStructure (8) */
     ubiU8 aUnknown6d2[0x710 - 0x6d2];
     ubiU16 uwTransformationSize;              /* +0x710 MAT_tdstTransformation (84) */
+    ubiU8 aUnknown712[0x728 - 0x712];
+    ubiU16 uwFontSize;                        /* +0x728 TXT_tdstFont (une par police chargée) */
+    ubiU8 aUnknown72a[0x730 - 0x72a];
+    ubiU16 uwVideoListSize;                   /* +0x730 VID_tdstVideoList */
+    ubiU8 aUnknown732[0x788 - 0x732];
+    ubiU16 uwTextHandleSize;                  /* +0x788 identifiant de texte du menu (M2D_g_a_lTextHandles : 131) */
 } PLD_tdstBinaryInfo;
 R3_CHECK_OFFSET(PLD_tdstBinaryInfo, uwFamilyListSize, 0x280);
 R3_CHECK_OFFSET(PLD_tdstBinaryInfo, uwCharSize, 0x378);
@@ -81,6 +95,35 @@ R3_CHECK_OFFSET(PLD_tdstBinaryInfo, uwAlwaysActiveListSize, 0x690);
 R3_CHECK_OFFSET(PLD_tdstBinaryInfo, uwList604Size, 0x6a0);
 R3_CHECK_OFFSET(PLD_tdstBinaryInfo, uwSaiInternalSize, 0x6d0);
 R3_CHECK_OFFSET(PLD_tdstBinaryInfo, uwTransformationSize, 0x710);
+R3_CHECK_OFFSET(PLD_tdstBinaryInfo, uwDebugInputEntriesSize, 0x350);
+R3_CHECK_OFFSET(PLD_tdstBinaryInfo, uwInputSize, 0x358);
+R3_CHECK_OFFSET(PLD_tdstBinaryInfo, uwFonGeneralSize, 0x640);
+R3_CHECK_OFFSET(PLD_tdstBinaryInfo, uwRandomStructureSize, 0x6b8);
+R3_CHECK_OFFSET(PLD_tdstBinaryInfo, uwFontSize, 0x728);
+R3_CHECK_OFFSET(PLD_tdstBinaryInfo, uwVideoListSize, 0x730);
+R3_CHECK_OFFSET(PLD_tdstBinaryInfo, uwTextHandleSize, 0x788);
+
+/* En-tête de la zone du fixe (comme PLD_tdstLevelHeader, sans la somme de contrôle en tête) */
+typedef struct PLD_tdstFixHeader {
+    ubiU32 a_ulSignature[3];                  /* +0x00 (non lus) */
+    ubiU32 ulDataClass;                       /* +0x0c version des données, comparée à PLD_g_ulEngineDataClass */
+    char a_cDate[44];                         /* +0x10 date de fabrication (supposé ; adresse rangée dans
+                                                 PLD_g_p_cFixDate) */
+    ubiU32 ulUnknown3c;                       /* +0x3c (non lu) */
+    ubiU32 ulUnknown40;                       /* +0x40 (non lu ; taille de mémoire temporaire au niveau) */
+    ubiU32 ulUnknown44;                       /* +0x44 → PLD_g_ulFixUnknown44 (rôle inconnu) */
+} PLD_tdstFixHeader;
+R3_CHECK_OFFSET(PLD_tdstFixHeader, ulDataClass, 0x0c);
+R3_CHECK_OFFSET(PLD_tdstFixHeader, ulUnknown44, 0x44);
+
+/* Structure à données+0x1173c : +0x0c désigne PLD_fn_vLoadFix, rappelée à la fin du chargement du fixe si +0x04
+ * est nul (vaut 4 dans les données ; rôle inconnu) */
+typedef struct PLD_tdstFixReload {
+    ubiU32 ulUnknown00;                       /* +0x00 0xd4f70933 dans les données */
+    ubiU32 ulUnknown04;                       /* +0x04 */
+    ubiU32 ulUnknown08;                       /* +0x08 */
+    void (*p_fnLoadFix)(void);                /* +0x0c */
+} PLD_tdstFixReload;
 
 /* ===================================================================================================== *
  * Données lues par PLD_fn_vLoadLevel dans les zones chargées (disposition du fichier, pointeurs relogés par
@@ -239,5 +282,52 @@ void GLI_TEX_vKillMemoryChannel(ubiU8 ucChannel);
 ubiU8 fn_ucFindPersonalIdOfPersonalType(ubiS32 lPersonalType);
 ACP_tdxBool GAM_fn_bIsActorToLoad(ubiU8 ucPersonalId);
 ubiU8 fn_bGetFamilyProperty(tdstFamilyList *h_Family, ubiU8 ucProperty);
+
+/* Lecture au curseur et chargement d'une zone (PLD_fn_vLoadLevel, PLD_fn_vLoadFix) */
+extern PLD_tdstBinaryInfo PLD_g_stBinaryInfo;
+extern char GAM_g_szLoadedFixPath[];
+char *MNC_fn_pcLoadArea(char *szName, ubiU32 ulArea);
+
+/* ===================================================================================================== *
+ * Lecture au curseur
+ * ===================================================================================================== */
+
+/* Mot de 32 bits */
+static inline ubiU32 PLD_fn_ulReadLong(char **p_pcCursor)
+{
+    ubiU32 ulValue = *(ubiU32 *)*p_pcCursor;
+
+    *p_pcCursor += sizeof(ubiU32);
+    return ulValue;
+}
+
+/* Pointeur relogé */
+static inline void *PLD_fn_pvReadPointer(char **p_pcCursor)
+{
+    void *p_vValue = *(void **)*p_pcCursor;
+
+    *p_pcCursor += sizeof(void *);
+    return p_vValue;
+}
+
+/* Structure incluse de taille uwSize (PLD_g_stBinaryInfo) : copiée puis sautée */
+#define PLD_M_vReadStruct(p_cCursor, p_vDst, uwSizeField) \
+    do { \
+        PLD_fn_vCopyBlock((p_vDst), (p_cCursor), PLD_g_stBinaryInfo.uwSizeField); \
+        (p_cCursor) += PLD_g_stBinaryInfo.uwSizeField; \
+    } while (0)
+
+/* Charge le fichier de la zone eArea (forme en ligne de l'original) : le chemin du fixe est gardé, et la zone
+ * de transition suit le bloc de transition courant */
+static inline char *PLD_fn_pcLoadAreaOf(ubiS32 eArea, char *szName)
+{
+    char *szFile = PLD_szLocationFromAreaId(eArea, szName);
+
+    if (eArea == PLD_C_ulFixArea)
+        strcpy(GAM_g_szLoadedFixPath, szFile);
+    else if (eArea == PLD_C_ulTransition1Area)
+        eArea = (fn_lGetTransitionBloc() == 2) ? PLD_C_ulTransition1Area : PLD_C_ulTransition2Area;
+    return MNC_fn_pcLoadArea(szFile, (ubiU32)eArea);
+}
 
 #endif

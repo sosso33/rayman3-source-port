@@ -1569,3 +1569,15 @@ void INT_fn_vViewAndAddFaceElementInList(ubiS16 xMaxNb, ubiS16 *p_xNb, GLI_tdstD
             (*p_xNb)++;
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+INT_tdstBoxEdge INT_g_a12_stBoxEdges[12] = {{0, 4}, {1, 5}, {2, 6}, {3, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 1}, {2, 3}, {4, 5}, {6, 7}};   /* données+0xf900 */
+MTH3D_tdstVector INT_g_a6_stBoxFaceNormals[6] = {{-0x1.0000000000000p+0f}, {0x1.0000000000000p+0f}, {0, -0x1.0000000000000p+0f}, {0, 0x1.0000000000000p+0f}, {0, 0, -0x1.0000000000000p+0f}, {0, 0, 0x1.0000000000000p+0f}};   /* données+0xf8b8 */
+#endif /* R3_NATIVE */

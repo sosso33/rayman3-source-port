@@ -116,3 +116,19 @@ R3_FILE *fn_p_stExtendedFopenForCNTinAVI(char *szPath, long *p_lOffset)
     }
     return p_stFile;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+static const int r3d_18d38[1] = {1};   /* données+0x18d38, sans nom (taille supposée) */
+static const int r3d_18d74[1] = {1};   /* données+0x18d74, sans nom (taille supposée) */
+const ubiS32 *FIL_g_p_lAviChunkTemplate = r3d_18d74;   /* données+0x18d98 */
+const ubiS32 *FIL_g_p_lAviRiffTemplate = r3d_18d38;   /* données+0x18d70 */
+FIL_tdstChunkHeader FIL_g_stAviChunkHeader;   /* données+0x189ac0 */
+FIL_tdstRiffHeader FIL_g_stAviRiffHeader;   /* données+0x189ac8 */
+#endif /* R3_NATIVE */

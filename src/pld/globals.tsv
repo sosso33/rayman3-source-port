@@ -19,3 +19,8 @@ PLD_g_p_cLastFamilyAnimArea	0x1f66c0	4	char* : début de la dernière zone de ba
 PLD_g_szTransitSoundBank	0x117c0	12	char[] : « transit » + chiffre du bloc de transition (octet 7), banque de sons de la transition
 PLD_g_szFamilySoundBank	0x44e0	4	char[4] : banque de sons d une famille (« %d » de son identifiant ; zone du TOC)
 COL_g_p_vUnknown185db8	0x185db8	4	void* : lu dans la zone du niveau à côté de COL_g_d_lOctreeFaceStamp (écrit par PLD_fn_vLoadLevel seulement ; rôle inconnu)
+PLD_g_d_ulFixSoundEventOffsets	0x1f66b4	4	ubiU32* : décalages (non relogés) dans la zone du fixe des mots à identifiant d événement sonore, remplacés par son adresse
+PLD_g_ulNbFixSoundEvents	0x1f66b8	4	ubiU32 : nombre d entrées de PLD_g_d_ulFixSoundEventOffsets
+PLD_g_p_cFixDate	0x1f66c8	4	char* : date de fabrication dans l en-tête de la zone du fixe (zone + 0x10 ; supposé)
+PLD_g_ulFixUnknown44	0x1fd78	4	ubiU32 : mot +0x44 de l en-tête du fixe (rôle inconnu)
+PLD_g_stFixReload	0x1173c	16	PLD_tdstFixReload : +0x0c désigne PLD_fn_vLoadFix, rappelée si +0x04 est nul (rôle inconnu)

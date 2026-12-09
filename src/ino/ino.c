@@ -558,3 +558,23 @@ void INO_fn_vActualizeDeviceValueMouse(stDevice *p_stDevice)
     INO_fn_vSetMouseAxis(&p_stState->xX, a2_lCursor[0] - stAttributes.lWindowLeft, stAttributes.ulHeight);
     INO_fn_vSetMouseAxis(&p_stState->xY, a2_lCursor[1] - stAttributes.lWindowTop, stAttributes.ulWidth);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+struct stDevice *INO_g_a_hDevice[INO_C_lMaxDevices];   /* données+0x1ee908 */
+INO_tdstDeviceDesc INO_g_a_stDeviceDesc[INO_C_lMaxDevices];   /* données+0x1e1c80 */
+ubiU16 INO_g_a_uwKeyCodes[256];   /* données+0x1ee9b0 */
+ubiS32 INO_g_lMouseAvailable;   /* données+0x1eecd8 */
+INO_tdstDirectInputObject *INO_g_p_stDirectInput;   /* données+0x1ee8e0 */
+ubiS16 INO_g_swInitDone;   /* données+0x1ee958 */
+ubiS16 INO_g_swNbDevices;   /* données+0x1ee904 */
+ubiU8 INO_g_ucErmModuleId = 0xffu;   /* données+0x133c9 */
+ubiU32 INO_g_ulMonkeyValue;   /* données+0x1ee900 */
+ubiU16 INO_g_uwNbKeys;   /* données+0x1ee9a8 */
+#endif /* R3_NATIVE */

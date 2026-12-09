@@ -560,3 +560,25 @@ HIE_tdstSuperObject *fn_p_stAllocateAlways(ubiS32 lModel, HIE_tdstSuperObject *h
     Erm_fn_ClearLastError(0);
     return NULL;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+extern char r3n_fn_ul3dDataSizeOf[] __asm__(R3_ASM_NAME("fn_ul3dDataSizeOf"));
+extern char r3n_fn_v3dDataAlloc[] __asm__(R3_ASM_NAME("fn_v3dDataAlloc"));
+extern char r3n_fn_v3dDataCopyClone[] __asm__(R3_ASM_NAME("fn_v3dDataCopyClone"));
+extern char r3n_fn_v3dDataDesinit[] __asm__(R3_ASM_NAME("fn_v3dDataDesinit"));
+extern char r3n_fn_v3dDataFree[] __asm__(R3_ASM_NAME("fn_v3dDataFree"));
+extern char r3n_fn_v3dDataInit[] __asm__(R3_ASM_NAME("fn_v3dDataInit"));
+tdstAlwaysBlockFunctions GAM_g_a_stEngineObjectBlockFunctions[C_lNbEngineObjectBlocks] = {{(void *)r3n_fn_v3dDataCopyClone, (void *)r3n_fn_ul3dDataSizeOf, (void *)r3n_fn_v3dDataAlloc, (void *)r3n_fn_v3dDataFree, (void *)r3n_fn_v3dDataInit, (void *)r3n_fn_v3dDataDesinit}};   /* données+0x12b80 */
+ubiS32 GAM_g_bKeepAlwaysModelsInFix;   /* données+0x24d7b0 */
+HIE_tdstSuperObject *GAM_g_hSectorWorld;   /* données+0x278d2c */
+ubiS32 GAM_g_lDemoAlwaysIndex = -1;   /* données+0x4568 */
+ubiS32 HIE_g_lGlobalMatrixFrameCounter;   /* données+0x27514c */
+ubiS32 SND_g_lObjectTypeVoice = -1;   /* données+0x12130 */
+#endif /* R3_NATIVE */

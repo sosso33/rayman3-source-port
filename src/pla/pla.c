@@ -64,3 +64,19 @@ void PLA_fn_vUpdateTransparencyForModules(HIE_tdstSuperObject *hSO)
             hModule->lDrawModeMask |= HIE_C_lDrawMask_Transparent;
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+MAT_tdstTransformation *PLA_g_a_stMatrixHeap;   /* données+0x4550 */
+MTH3D_tdstVector PLA_g_stLinearSpeedVector;   /* données+0x24a594 */
+ubiU32 PLA_g_ulMaxSupObjUsed;   /* données+0x24adac */
+ubiU32 PLA_g_ulNextFreeSupObj;   /* données+0x4558 */
+ubiU32 PLA_g_ulRandomIndex;   /* données+0x24adb0 */
+ubiU32 PLA_g_ulUnknown24ada8;   /* données+0x24ada8 */
+#endif /* R3_NATIVE */

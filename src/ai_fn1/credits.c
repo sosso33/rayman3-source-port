@@ -280,3 +280,17 @@ tdstNodeInterpret *fn_p_stCreditsManagementFunctions(HIE_tdstSuperObject *hSO, t
     }
     return p_stNode;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+char **AI_g_d_szCreditsLines;   /* données+0x16ba60 */
+AI_tdstCreditsInfo AI_g_stCreditsInfo;   /* données+0x16ba4c */
+char AI_g_szCreditsPath[256];   /* données+0x16b948 */
+ubiU32 AI_g_ulCreditsNbLines;   /* données+0x16ba48 */
+#endif /* R3_NATIVE */

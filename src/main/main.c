@@ -3,6 +3,7 @@
  * messages de fenêtre, taille du périphérique d'affichage.
  */
 #include "main.h"
+#include "cstring_v11.h"
 
 #define MAIN_C_ulPeekRemove 1               /* PM_REMOVE */
 
@@ -382,3 +383,160 @@ ACP_tdxBool fn_b_WinMain_CreateEngineView(void)
                                     p_stInfo->stViewportSpecific.p_stCam);
     return 1;
 }
+
+/* 0x15f0f0 — boucle de lecture des entrées pendant la perte du focus : ne fait rien */
+void fn_vEmptyFunction(void)
+{
+}
+
+/* ===================================================================================================== *
+ * Trame du moteur (vague 11)
+ * ===================================================================================================== */
+
+#define MAIN_C_ucEngineModeStopped 2          /* mode du moteur sans trame (supposé : arrêt) */
+#define MAIN_C_ucEngineModePlayerDead 8       /* (supposé, comme src/ai_engine/engine.c) */
+#define MAIN_C_ucEngineModeChangeLevel 9
+#define MAIN_C_ulFrameRateLimitUnread 0xFFFFFFFFu
+#define MAIN_C_ulMicroSecondsPerSecond 1000000u
+#define MAIN_C_ulMaxFrameTime 50000u          /* µs */
+#define MAIN_C_lFixViewport 4                 /* fenêtre des objets superposés */
+#define MAIN_C_lNbViewportsInOrder 4
+#define MAIN_C_ucNoViewport 255
+#define MAIN_C_uwErmCallerEngine 48
+#define MAIN_C_uwErmErrorFlip 44              /* échec de l'échange des tampons (supposé) */
+#define MAIN_C_eSynchroFlip ((GLD_tdeSynchro)254)
+#define MAIN_C_eIdxModeSlowFrame 1            /* mode IndirectX posé quand une trame de changement de niveau est
+                                                 trop longue (supposé) */
+#define MAIN_C_eIdxModeNone 0
+
+extern void (*GAM_g_p_fnEngineLoop)(ubiU8 ucParam);
+extern ubiU8 AGO_g_ucCurrentViewportId;
+extern ubiU8 GAM_g_ucModuleId;
+extern ubiU32 GAM_g_ulFrameRateLimit;
+extern unsigned long long GAM_g_ullMaxFrameTime;
+extern unsigned long long GAM_g_ullMinFrameTime;
+extern ubiU8 GAM_g_a_ucViewportDisplayOrder[MAIN_C_lNbViewportsInOrder];
+extern ubiU8 GAM_g_bUseViewportDisplayOrder;
+
+void AI_vBatchProccessOrder(void);
+void GLI_fn_vDoInstantFadeIn(void);
+ACP_tdxBool GLD_bFlipDeviceWithSynchro(ubiS16 hDev, GLD_tdeSynchro eSynchro);
+void Erm_fn_ClearLastError(ubiU32 ulChannel);
+void Erm_fn_v_UpdateLastError(ubiU16 uwModuleId, ubiU8 ucChannel, ubiU32 ulErrorNumber, ubiU16 uwSeverity,
+                              ubiS32 lDebugLevel, ubiU8 ucTypeOfError, ubiU8 ucMode, char *szMessage);
+void fn_vActualizeEngineClock(void);
+void SHW_fn_vGlobalInitShadowCounter(void);
+ACP_tdxBool GLD_bClearViewportWithChoice(ubiS16 hDev, ubiS16 hVp, ubiS16 wChoice);
+void CAM_fn_vActualizeAViewport(ubiS32 lViewport);
+void HIE_fn_vInitMatrixStack(void);
+ACP_tdxBool HIE_fn_bInitCameraMatrixStack(GLD_tdstViewportAttributes *p_stVpt);
+void fn_vDisplayFix(ubiU8 ucPlayer);
+void fn_vClearPlayanimTempGeometricObjects(void);
+void DEMO_fn_vCloseFirstInit(void);
+
+/* Limite de trames par seconde du portage (réglage « FrameRateLimit »), lue une fois */
+static void MAIN_fn_vReadFrameRateLimit(void)
+{
+    R3_CString stName;
+
+    MAIN_fn_vConstructCString(&stName, "FrameRateLimit");
+    GAM_g_ulFrameRateLimit = (ubiU32)R3_GetGameFlag(&stName);
+    MAIN_fn_vDestroyCString(&stName);
+    GAM_g_ullMaxFrameTime = MAIN_C_ulMaxFrameTime;
+    /* divwu : une limite nulle donne une division par zéro (résultat non défini sur PowerPC, 0 sur le G4 émulé ;
+     * gardée ici pour un hôte où elle ferait une exception) */
+    GAM_g_ullMinFrameTime = GAM_g_ulFrameRateLimit != 0 ? MAIN_C_ulMicroSecondsPerSecond / GAM_g_ulFrameRateLimit
+                                                        : 0;
+}
+
+/* 0x15e950 — une trame du moteur : boucle du moteur, ordres de l'IA, échange des tampons, horloge, affichage de
+ * chaque fenêtre de joueur puis des objets superposés, lecture des entrées ; attend ensuite le reste de la durée
+ * minimale d'une trame, et signale au portage les trames trop longues d'un changement de niveau */
+void fn_vOneTrame(void)
+{
+    unsigned long long ullStart, ullElapsed;
+    ubiU8 ucViewport;
+    ubiU8 eMode;
+    ubiS32 l;
+
+    if (GAM_g_ulFrameRateLimit == MAIN_C_ulFrameRateLimitUnread)
+        MAIN_fn_vReadFrameRateLimit();
+    ullStart = R3_GetTimeInUS();
+    GAM_g_stEngineStructure.swDisplayDevice = fn_hGetGLDDevice(0);
+    GAM_g_stEngineStructure.hDrawSemaphore = fn_hGetDrawSemaphore();
+    if (GAM_g_stEngineStructure.eEngineMode == MAIN_C_ucEngineModeStopped)
+        return;
+    GAM_g_p_fnEngineLoop(0);
+    AI_vBatchProccessOrder();
+    eMode = GAM_g_stEngineStructure.eEngineMode;
+    if (eMode == MAIN_C_ucEngineModeStopped)
+        return;
+    if (eMode != MAIN_C_ucEngineModePlayerDead) {
+        GLI_fn_vDoInstantFadeIn();
+        if (!GLD_bFlipDeviceWithSynchro(GAM_g_stEngineStructure.swDisplayDevice, MAIN_C_eSynchroFlip)) {
+            Erm_fn_ClearLastError(0);
+            Erm_fn_v_UpdateLastError(MAIN_C_uwErmCallerEngine, GAM_g_ucModuleId, 0, MAIN_C_uwErmErrorFlip, -1, 255,
+                                     255, NULL);
+        }
+    }
+    fn_vActualizeEngineClock();
+    SHW_fn_vGlobalInitShadowCounter();
+    GLD_bClearViewportWithChoice(GAM_g_stEngineStructure.swDisplayDevice, 0, 3);
+
+    /* fenêtres des joueurs */
+    if (GAM_g_bUseViewportDisplayOrder) {
+        for (l = 0; l < MAIN_C_lNbViewportsInOrder; l++) {
+            ucViewport = GAM_g_a_ucViewportDisplayOrder[l];
+            if (ucViewport < GAM_g_stEngineStructure.ucNumberOfPlayers) {
+                AGO_g_ucCurrentViewportId = ucViewport;
+                GAM_g_p_fnDisplayLoop(ucViewport);
+            }
+        }
+    } else {
+        for (ucViewport = 0; ucViewport < GAM_g_stEngineStructure.ucNumberOfPlayers; ucViewport++) {
+            AGO_g_ucCurrentViewportId = ucViewport;
+            GAM_g_p_fnDisplayLoop(ucViewport);
+        }
+    }
+    AGO_g_ucCurrentViewportId = MAIN_C_ucNoViewport;
+
+    /* objets superposés, entrées */
+    CAM_fn_vActualizeAViewport(MAIN_C_lFixViewport);
+    HIE_fn_vInitMatrixStack();
+    HIE_fn_bInitCameraMatrixStack(&GAM_g_stEngineStructure.a_stViewportAttributes[MAIN_C_lFixViewport]);
+    fn_vDisplayFix(MAIN_C_lFixViewport);
+    fn_vClearPlayanimTempGeometricObjects();
+    GAM_g_p_fnReadInputLoop();
+    DEMO_fn_vCloseFirstInit();
+
+    /* durée de la trame */
+    ullElapsed = R3_GetTimeInUS() - ullStart;
+    if (GAM_g_ulFrameRateLimit != 0 && ullElapsed < GAM_g_ullMinFrameTime)
+        Sleep((ubiU32)((GAM_g_ullMinFrameTime - ullElapsed) / 1000));
+    if (GAM_g_ullMaxFrameTime < ullElapsed) {
+        if (GAM_g_stEngineStructure.eEngineMode == MAIN_C_ucEngineModeChangeLevel)
+            R3_IdxSetMode(MAIN_C_eIdxModeSlowFrame, MAIN_C_eIdxModeNone);
+    } else if (R3_IdxIsInMode(MAIN_C_eIdxModeSlowFrame)) {
+        R3_IdxSetMode(MAIN_C_eIdxModeNone, MAIN_C_eIdxModeSlowFrame);
+    }
+}
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+extern char r3n_fn_vEngineReadInput[] __asm__(R3_ASM_NAME("fn_vEngineReadInput"));
+ubiU8 EngMain_g_ucModuleId = 0xffu;   /* données+0x12b78 */
+ubiU8 GAM_g_a_ucViewportDisplayOrder[MAIN_C_lNbViewportsInOrder];   /* données+0x1f0960 */
+ubiU8 GAM_g_bUseViewportDisplayOrder;   /* données+0x1f0964 */
+void (*GAM_g_p_fnReadInputLoop)(void) = (void *)r3n_fn_vEngineReadInput;   /* données+0x10ef8 */
+ubiU32 GAM_g_ulFrameRateLimit = 0xffffffffu;   /* données+0x44d8 */
+unsigned long long GAM_g_ullMaxFrameTime;   /* données+0x1f0950 */
+unsigned long long GAM_g_ullMinFrameTime;   /* données+0x1f0958 */
+void *MAIN_g_hRestoringDataBitmap;   /* données+0x20a8b0 */
+ubiU32 VID_g_bPlayingVideoAfterLevel;   /* données+0x206c90 */
+#endif /* R3_NATIVE */

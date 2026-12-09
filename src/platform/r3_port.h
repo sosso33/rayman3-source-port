@@ -271,4 +271,100 @@ ubiS32 UpdateWindow(void *hWnd);
 ubiS32 SetForegroundWindow(void *hWnd);
 ubiS32 GetClientRect(void *hWnd, R3_RECT *p_stRect);
 
+/* Ajouts du lot moteur, vague 11 : classes C++ des bibliothèques du portage Mac (ZonicLib, MacDoze, IndirectX).
+ * tools/imports.py n'a pas d'alias pour elles : chaque nom lisible ci-dessous est une macro vers le nom d'import
+ * décoré (identifiant C valide), que le banc sert comme les autres imports. Méthodes statiques : appel C ordinaire ;
+ * méthodes d'instance : « this » en premier paramètre (méthode const qui rend un objet : adresse du résultat, puis
+ * this). Une version native fournira ces services par sa couche de portage. */
+/* Données importées des bibliothèques : le code les lit par leur entrée du TOC (pointeur relogé au chargement vers
+ * la variable de la bibliothèque), enregistrée comme globale du jeu. MSL (Mac) : type et créateur des fichiers créés
+ * par fopen (src/fil/globals.tsv) ; CString::smDefaultTextEncoding (src/main/globals.tsv). */
+extern ubiU32 *const R3_g_p_ulFileType;              /* _ftype */
+extern ubiU32 *const R3_g_p_ulFileCreator;           /* _fcreator */
+extern const ubiU32 *const R3_g_p_ulCStringDefaultTextEncoding;
+/* MacDoze::_findfirst / _findnext / _findclose : recherche de fichiers à la Windows (-1 : aucun / fin ; p_stFindData :
+ * _finddata_t, src/fil/fil.h) */
+#define R3_FindFirst _findfirst__7MacDozeFPCcP11_finddata_t
+#define R3_FindNext _findnext__7MacDozeFlP11_finddata_t
+#define R3_FindClose _findclose__7MacDozeFl
+ubiS32 R3_FindFirst(const char *szPattern, void *p_stFindData);
+ubiS32 R3_FindNext(ubiS32 lHandle, void *p_stFindData);
+ubiS32 R3_FindClose(ubiS32 lHandle);
+
+/* CTimeUtilities::GetTimeInUS : heure en microsecondes (64 bits) */
+#define R3_GetTimeInUS GetTimeInUS__14CTimeUtilitiesFv
+unsigned long long R3_GetTimeInUS(void);
+
+/* IndirectX::IdxSystem::SetMode / IsInMode : modes du système d'affichage du portage (valeurs : voir appelants) */
+#define R3_IdxSetMode SetMode__Q29IndirectX9IdxSystemFQ29IndirectX7IdxModeQ29IndirectX7IdxMode
+#define R3_IdxIsInMode IsInMode__Q29IndirectX9IdxSystemFQ29IndirectX7IdxMode
+void R3_IdxSetMode(ubiU32 eModeToSet, ubiU32 eModeToClear);
+ubiU8 R3_IdxIsInMode(ubiU32 eMode);
+
+/* Options vidéo du portage (VideoOptions, 24 octets d'après la pile des appelants ; champs lus seulement) */
+typedef struct R3_tdstVideoOptions {
+    ubiU32 ulUnknown00;
+    ubiU32 ulWidth;                           /* +0x04 (supposé) recopié de R3_tdstResInfo.ulUnknown08 */
+    ubiU32 ulHeight;                          /* +0x08 (supposé) recopié de R3_tdstResInfo.ulUnknown04 */
+    ubiU32 ulBitDepth;                        /* +0x0c 32 ou 16 */
+    ubiU32 ulUnknown10;
+    ubiU32 ulUnknown14;                       /* +0x14 première valeur de la page des options vidéo */
+} R3_tdstVideoOptions;
+/* Résolution (ResInfo ; taille inconnue, au plus 72 octets d'après la pile de SaveMacVideoOptions) */
+typedef struct R3_tdstResInfo {
+    ubiU32 ulUnknown00;
+    ubiU32 ulUnknown04;                       /* recopié dans R3_tdstVideoOptions.ulHeight */
+    ubiU32 ulUnknown08;                       /* recopié dans R3_tdstVideoOptions.ulWidth */
+    ubiU8 aUnknown0c[72 - 0x0c];
+} R3_tdstResInfo;
+/* CDisplayManager::GetResolution : résolution n° ulIndex */
+#define R3_GetResolution GetResolution__15CDisplayManagerFUlR7ResInfo
+void R3_GetResolution(ubiU32 ulIndex, R3_tdstResInfo *p_stResInfo);
+
+/* CMacGame : objet de l'application ; table de méthodes virtuelles (entrées 15 et 16 seulement utilisées) */
+typedef struct R3_CMacGame R3_CMacGame;
+typedef struct R3_tdstCMacGameVTable {
+    void *a_pvUnknown[15];
+    void (*p_fnLoadDisplayOptions)(R3_CMacGame *p_stThis, R3_tdstVideoOptions *p_stOptions);  /* +0x3c (supposé) */
+    void (*p_fnSaveDisplayOptions)(R3_CMacGame *p_stThis, R3_tdstVideoOptions *p_stOptions);  /* +0x40 (supposé) */
+} R3_tdstCMacGameVTable;
+struct R3_CMacGame {
+    const R3_tdstCMacGameVTable *p_stVTable;
+};
+#define R3_GetMacGame GetMacGame__8CMacGameFv
+R3_CMacGame *R3_GetMacGame(void);
+
+/* CString (ZonicLib) : chaîne large (std::wstring) et table de méthodes ; 16 octets d'après la pile des appelants.
+ * Les appelants construisent des CString temporaires et les détruisent en ligne : table de méthodes de la classe
+ * de base (R3_g_stCStringVTable, dans les données du jeu), ReleaseBuffer, puis destructeur de std::wstring
+ * (code de la bibliothèque standard lié au jeu). */
+typedef struct R3_tdstWStringRep {
+    ubiU32 ulSize;                            /* +0x00 nombre de caractères */
+    ubiU32 ulUnknown04;
+    ubiU32 ulRefCount;                        /* +0x08 références (0 compté comme 1) */
+    const ubiU16 *p_wData;                    /* +0x0c caractères */
+} R3_tdstWStringRep;
+typedef struct R3_CString {
+    R3_tdstWStringRep *p_stRep;               /* +0x00 std::wstring */
+    const void *p_vVTable;                    /* +0x04 */
+    ubiU8 aUnknown08[8];
+} R3_CString;
+#define R3_CString_Construct __ct__7CStringFPCclUl
+#define R3_CString_ReleaseBuffer ReleaseBuffer__7CStringCFv
+void R3_CString_Construct(R3_CString *p_stThis, const char *szText, ubiS32 lLength, ubiU32 ulEncoding);
+void R3_CString_ReleaseBuffer(R3_CString *p_stThis);
+extern const void *const R3_g_stCStringVTable[2];       /* dans les données du jeu (src/main/globals.tsv) */
+/* std::wstring::compare(pos, n1, s, n2) const (0x163cb0) : fonction du fragment, au nom tronqué par la table de
+ * traceback (« CFUlUlPCwUl ») ; le destructeur de std::wstring (0x2660, nom « Fv » partagé par 265 fonctions) est
+ * écrit en C par ses appelants (src/main/cstring_v11.h) */
+#define R3_WString_Compare CFUlUlPCwUl
+ubiS32 R3_WString_Compare(const R3_CString *p_stThis, ubiU32 ulPos, ubiU32 ulCount, const ubiU16 *p_wText,
+                          ubiU32 ulTextCount);
+/* CMacGame::GetGameFlag : valeur d'un réglage du jeu (Rayman 3 Preferences) ; CMacGame::GetLanguageCode : code de
+ * la langue choisie (« 00 » anglais, « 01 » français…) */
+#define R3_GetGameFlag GetGameFlag__8CMacGameFRC7CString
+#define R3_GetLanguageCode GetLanguageCode__8CMacGameCFv
+ubiS32 R3_GetGameFlag(const R3_CString *p_stName);
+void R3_GetLanguageCode(R3_CString *p_stResult, const R3_CMacGame *p_stThis);
+
 #endif

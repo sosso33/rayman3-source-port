@@ -120,3 +120,16 @@ void GAM_fn_vPushAllocMode(ubiU32 eMode)
     GAM_g_a_ulAllocModeStack[ulIndex] = GAM_g_ulEngineLoadingMode;
     GAM_fn_vChangeLoadingMode(eMode & 0xffff);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU32 GAM_g_a_ulAllocModeStack[19];   /* données+0x24b650 */
+ubiU32 GAM_g_ulAllocModeStackIndex;   /* données+0x24b648 */
+ubiU32 GAM_g_ulEngineLoadingMode;   /* données+0x4560 */
+#endif /* R3_NATIVE */

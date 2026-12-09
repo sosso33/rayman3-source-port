@@ -633,3 +633,14 @@ void MEC_fn_vClimbObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObjec
     MEC_fn_vComputeSpeed(p_stDyn, xDT);
     (void)xUnusedLength;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+MTH3D_tdstVector MEC_g_stClimbSlideDirection;   /* données+0x1ef1ac */
+#endif /* R3_NATIVE */

@@ -65,3 +65,20 @@ void fn_vActualizeEngineClock(void)
             p_stEngine->a_ulClockCounters[lI]++;
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+extern char r3n_fnIncDeltaTime[] __asm__(R3_ASM_NAME("fnIncDeltaTime"));
+extern char r3n_fnInvertPad[] __asm__(R3_ASM_NAME("fnInvertPad"));
+tdfnCheatFunction AI_g_a_p_fnCheatFunctions[3] = {0, (void *)r3n_fnIncDeltaTime, (void *)r3n_fnInvertPad};   /* données+0x12120 */
+ubiS32 GAM_g_lLocalTimeTrameCounter;   /* données+0x4570 */
+R3_SYSTEMTIME GAM_g_stLocalTime;   /* données+0x24b688 */
+ubiU32 GAM_g_ulClockMix;   /* données+0x2708d8 */
+ubiU32 GAM_g_ulClockTickRemainder;   /* données+0x4574 */
+#endif /* R3_NATIVE */

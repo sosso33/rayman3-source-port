@@ -140,3 +140,21 @@ void fn_vEndTransition(void)
     fn_vLastDeinitMorphTaskList();
     GAM_g_bDoTransition = 0;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+void *GAM_g_a_pvTransitionList604[3];   /* données+0x2558d4 */
+tdstViewportManagement *GAM_g_d_stTransitionViewportManagement;   /* données+0x2558e0 */
+HIE_tdstSuperObject *GAM_g_hTransitionInactiveDynamicWorld;   /* données+0x278d18 */
+struct WPG_tdstListOfGraphs *GAM_g_hTransitionListOfGraphs;   /* données+0x2558c8 */
+HIE_tdstSuperObject *GAM_g_hTransitionRootSuperObject;   /* données+0x278d24 */
+HIE_tdstSuperObject *GAM_g_hTransitionSectorWorld;   /* données+0x278d1c */
+struct CINE_tdstCineList_ *GAM_g_p_stTransitionCineList;   /* données+0x2558d0 */
+HIE_tdstSuperObject *IPO_g_hRootSuperObject;   /* données+0x278d34 */
+#endif /* R3_NATIVE */

@@ -279,3 +279,20 @@ ubiS16 TMR_fn_wInitLibrary(void)
     TMR_g_wInitialized++;
     return 0;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+TMR_tdstTimer TMR_g_a_stTimers[TMR_C_wMaxTimers];   /* données+0x1fda0 */
+ubiU32 TMR_g_a_ulFrequency[2];   /* données+0x1ffec */
+ubiU32 TMR_g_a_ulHighResFrequency[3];   /* données+0x1ffe0 */
+ubiU8 TMR_g_ucModuleId = 0xffu;   /* données+0x133c0 */
+ubiS16 TMR_g_wErmInitDone;   /* données+0x1fd94 */
+ubiS16 TMR_g_wInitialized;   /* données+0x1fd96 */
+ubiS16 TMR_g_wNbTimers;   /* données+0x1fd98 */
+#endif /* R3_NATIVE */

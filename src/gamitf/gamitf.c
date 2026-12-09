@@ -15,3 +15,14 @@ void GAMITF_fn_vAskToClipCursorInWindow(void)
 {
     GAMITF_g_bClipCursorAsked = 1;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU8 GAMITF_g_bClipCursorAsked;   /* données+0x20a864 */
+#endif /* R3_NATIVE */

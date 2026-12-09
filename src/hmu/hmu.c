@@ -545,3 +545,20 @@ void HMU_fn_vFirstInit(void)
     HMU_g_bIsInitialized = 1;
     HMU_fn_vLeaveCriticalSection();
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+void *HMU_g_a_p_vSndBlocks[HMU_C_ulNbSndBlocks];   /* données+0x1e0c60 */
+ubiU8 HMU_g_bCriticalSectionCreated;   /* données+0x1e1c50 */
+ubiU8 HMU_g_bIsInitialized;   /* données+0x1e1c18 */
+ubiU8 HMU_g_bSndBlocksToClear = 0x1u;   /* données+0x44d0 */
+HMU_tdstMemoryInfo HMU_g_stMemoryInfo;   /* données+0x274ad8 */
+ubiU8 HMU_g_ucModuleId = 0xffu;   /* données+0x133c7 */
+ubiU32 HMU_g_ulSndBlocksMaxIndex;   /* données+0x1e0c58 */
+#endif /* R3_NATIVE */

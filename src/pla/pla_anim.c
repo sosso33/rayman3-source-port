@@ -644,3 +644,16 @@ void PLA_fn_vDoFrame(tdstAnim3d *p_stAnim, MTH_tdxReal xFrame, HIE_tdstSuperObje
         PLA_fn_vRefreshChildren(hSO);
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+HIE_tdstSuperObject *PLA_g_a_stSupObjHeap;   /* données+0x455c */
+ubiU16 PLA_g_a_uwSupObjUsed[PLA_C_ulNbSupObjInHeap];   /* données+0x24a5a8 */
+ubiU32 PLA_g_ulNbSupObjUsed;   /* données+0x4554 */
+#endif /* R3_NATIVE */

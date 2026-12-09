@@ -405,3 +405,16 @@ void SCT_fn_vGetSymMatrixOfCameraInMirror(MAT_tdstTransformation *p_stMatrix, MA
     MAT_fn_vSetIdentity(p_stResult);
     MAT_fn_vInvert(p_stResult, &stCamera);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU8 GLI_g_ucDynShadowState;   /* données+0x1de774 */
+ubiS32 SCT_g_bInitMaterialForGoThrough = 1;   /* données+0x44e4 */
+ubiU8 SCT_g_ucErrorModuleId = 0xffu;   /* données+0x11df0 */
+#endif /* R3_NATIVE */

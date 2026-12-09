@@ -211,3 +211,26 @@ ubiS16 fn_xIntersectSegmentWithRepositioningSuperObject(MTH3D_tdstVector *p_stSt
     HIE_fn_bPopMatrix();
     return *p_xNb;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU8 HIE_g_bPickVolumeHit;   /* données+0x45b8 */
+struct COL_tdstCollideObject *HIE_g_hPickCollideObject;   /* données+0x45bc */
+COL_tdstParallelBox *HIE_g_p_stPickBox;   /* données+0x45c0 */
+COL_tdstBoundingSphere *HIE_g_p_stPickSphere;   /* données+0x45c4 */
+MTH3D_tdstVector HIE_g_stPickBoxMax;   /* données+0x271d9c */
+MTH3D_tdstVector HIE_g_stPickBoxMin;   /* données+0x271da8 */
+MAT_tdstTransformation HIE_g_stPickInvMatrix;   /* données+0x271d30 */
+MTH3D_tdstVector HIE_g_stPickLocalDirection;   /* données+0x271d84 */
+MTH3D_tdstVector HIE_g_stPickLocalPoint;   /* données+0x271d90 */
+PIC_tdstPickedObject HIE_g_stPickPicked;   /* données+0x271ce0 */
+ubiU8 HIE_g_ucPickIsBox;   /* données+0x45b9 */
+ubiU8 HIE_g_ucPickNotPickable;   /* données+0x1f8a7a */
+ubiU32 HIE_g_ulPickType;   /* données+0x45b4 */
+#endif /* R3_NATIVE */

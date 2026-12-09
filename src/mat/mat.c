@@ -2627,3 +2627,18 @@ void fn_vSaveOneDynSpoMatrix(HIE_tdstSuperObject *hSuperObject)
     for (hChild = hSuperObject->hFirstElement; hChild != NULL; hChild = hChild->hNextBrother)
         fn_vSaveOneDynSpoMatrix(hChild);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU8 MAT_g_ucModuleId = 0xffu;   /* données+0xad52 */
+ubiU32 MAT_g_ulNbComposeGuess;   /* données+0x43d8 */
+ubiU32 MAT_g_ulNbComposeSimplified;   /* données+0x43dc */
+ubiU32 MAT_g_ulNbFullComposeGuess;   /* données+0x43e0 */
+ubiU32 MAT_g_ulNbFullComposeSimplified;   /* données+0x43e4 */
+#endif /* R3_NATIVE */

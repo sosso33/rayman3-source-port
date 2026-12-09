@@ -5,9 +5,10 @@ HEA_g_p_stHeatTexture	0x18aeec	4	IDirect3DTexture8* : texture de chaleur (palett
 HEA_g_ulHeatTextureStage	0x18aed4	4	ubiU32 : étage de texture « _heatfx » du dernier matériau testé
 HEA_g_p_ucLockedBits	0x18aef0	4	ubiU8* : texels de la texture verrouillée (NULL hors verrouillage)
 HEA_g_d_cHeatSpeeds	0x18aed8	4	ubiS8* : vitesse de chaque texel
-HEA_g_p_vHeatBuffer	0x18aee8	4	void* : second tampon de l'effet (rôle inconnu)
+HEA_g_p_vHeatBuffer	0x18aee8	4	void* : palette 2 de la texture de chaleur (256 × 4 octets, créée par HEA_bInit)
 HEA_g_ulNextSpreadTime	0x18aee0	4	ubiU32 : heure du moteur de la prochaine animation
 HEA_g_ulSpreadPeriod	0x18aedc	4	ubiU32 : période de l'animation (ms)
 HEA_g_ulSpreadCounter	0x4474	4	ubiU32 : nombre de pas d'animation (zone du TOC)
-HEA_g_ulUnknown18aef4	0x18aef4	4	ubiU32 : remis à 0 par HEA_vClose (rôle inconnu)
+HEA_g_bInitDone	0x18aef4	4	ubiU32 : HEA_bInit déjà fait (remis à 0 par HEA_vClose)
 HEA_g_ulUnknown18af00	0x18af00	4	ubiU32 : remis à 0 par HEA_vClose (rôle inconnu)
+HEA_g_p_stMaterial	0x18aee4	4	GLI_tdstMaterial* : matériau de chaleur passé à HEA_bInit

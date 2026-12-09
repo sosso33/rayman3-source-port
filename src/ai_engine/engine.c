@@ -552,3 +552,25 @@ ubiU8 fn_bBbStopMonitoring(ubiU32 ulIndex)
 {
     return 0;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU8 GAM_g_bDoTransition;   /* données+0x255a43 */
+ubiU8 GAM_g_bLevelHadTransitionMemory;   /* données+0x2558e4 */
+ubiU8 GAM_g_bLoadInProgress;   /* données+0x255a41 */
+ubiU8 GAM_g_bTransitionInProgress;   /* données+0x255a3f */
+ubiU8 GAM_g_bTransitionMemoryAvailable;   /* données+0x2558e5 */
+ubiU8 GAM_g_bTransitionRunning;   /* données+0x255a42 */
+ubiS32 GAM_g_lPausedGlobalMatrixFrameCounter;   /* données+0x24ae2c */
+ubiS32 GAM_g_lTransitionBloc = 2;   /* données+0x12110 */
+_stTimerCount GAM_g_stClockCount;   /* données+0x255af8 */
+_stTimerCount GAM_g_stSavedClockCount;   /* données+0x255af0 */
+ubiU32 GAM_g_ulDetailsValue;   /* données+0x24c480 */
+ubiU32 GAM_g_ulFrameLengthTicks;   /* données+0x1e0b68 */
+#endif /* R3_NATIVE */

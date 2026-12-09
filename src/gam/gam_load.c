@@ -208,3 +208,16 @@ void GAM_fn_vCreateListOfLevel(void)
     }
     p_stEngine->lSubMapNumber = GAM_C_lNoSubMap;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+GAM_tdstLoadingLevel GAM_g_a_stLoadingLevel[GAM_C_lNbLoadingLevels];   /* données+0x24b6a0 */
+char GAM_g_szCDLabel[128];   /* données+0x24bab8 */
+char GAM_g_szCDRootPath[8];   /* données+0x24bab0 */
+#endif /* R3_NATIVE */

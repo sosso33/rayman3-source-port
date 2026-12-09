@@ -24,9 +24,9 @@ extern MTH_tdxReal AGO_g_xUnknown28c8c;
 extern ubiU8 AGO_g_ucUnknown28c94;
 extern ubiU8 AGO_g_ucUnknown28ca0;
 extern ubiU32 AGO_g_ulUnknown28ca4;
-extern ubiU32 AGO_g_ulUnknown28ca8;
+extern void *AGO_g_p_vUnknown28ca8;
 extern void *AGO_g_p_vType7Material;
-extern ubiU32 AGO_g_ulUnknown429e8;
+extern void *AGO_g_p_vUnknown429e8;
 extern ubiU32 AGO_g_ulNbFootSteps;
 extern void *AGO_g_p_vLightSpriteMaterial;
 extern MTH_tdxReal AGO_g_xUnknown215fc;
@@ -273,11 +273,11 @@ void AGO_vInit(void)
     AGO_g_lNbLimitedParts = 0;
     AGO_g_bUnknownae38 = 1;
     AGO_g_p_vType7Material = NULL;
-    AGO_g_ulUnknown28ca8 = 0;
+    AGO_g_p_vUnknown28ca8 = NULL;
     AGO_g_ulUnknown28ca4 = 0;
     AGO_g_xUnknown28c80 = 0.0f;
     AGO_g_ucUnknown28c94 = 0;
-    AGO_g_ulUnknown429e8 = 0;
+    AGO_g_p_vUnknown429e8 = NULL;
     AGO_g_ucUnknown28c7c = 0;
     for (i = 0; i < AGO_C_ulNbGauges; i++) {
         AGO_g_a_stGauges[i].lAlpha = 0;
@@ -541,8 +541,8 @@ void AGO_vDisplayTriangles(GLD_tdstViewportAttributes *p_stVpt)
 
 #define AGO_C_xRandMax 32767.0f
 
-AGO_tdstPart *AGO_vCreatePart(ubiU32 ulType, float *p_xPos1, float *p_xPos2, float xSize1, float xSize2,
-                              float xSize3, void *p_vMaterial);
+AGO_tdstPart *AGO_vCreatePart(ubiU32 ulType, float *p_xPos1, float *p_xPos2, float xParam68, float xSize1,
+                              float xSize2, void *p_vMaterial);
 
 /* Base + amplitude × hasard */
 static MTH_tdxReal AGO_fn_xRandomIn(MTH_tdxReal xBase, MTH_tdxReal xRange)
@@ -1005,6 +1005,452 @@ static ACP_tdxBool AGO_fn_bTimeGate(MTH_tdxReal *p_xNext, MTH_tdxReal xTime, MTH
     return 1;
 }
 
+/* ---- création d'une particule et créateurs à réglages d'icône (vague 11) ---- */
+
+extern MTH_tdxReal AGO_g_xUnknown28cd4;
+extern MTH_tdxReal AGO_g_xUnknown28cb4;
+extern void *AGO_g_p_vCustomIconMaterial;
+extern MTH_tdxReal GLI_g_xCyclingTexturesTime;
+
+/* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature (même code que GLI_fn_ulFloatToU32, src/gli) */
+static ubiU32 AGO_fn_ulFloatToU32(double dValue)
+{
+    if (dValue < 0.0)
+        return 0;
+    if (!(dValue < 4294967296.0))
+        return 0xFFFFFFFFu;
+    if (dValue < 2147483648.0)
+        return (ubiU32)R3_FloatToS32(dValue);
+    return (ubiU32)R3_FloatToS32(dValue - 2147483648.0) + 0x80000000u;
+}
+
+/* Amplitude × hasard, sans base (pas de « 0 + » : -0 doit rester -0) */
+static MTH_tdxReal AGO_fn_xRandomScaled(MTH_tdxReal xRange)
+{
+    MTH_tdxReal xRandom = (MTH_tdxReal)rand();
+
+    return xRange * xRandom / AGO_C_xRandMax;
+}
+
+/* Hasard dans [-xSpread, xSpread] */
+static MTH_tdxReal AGO_fn_xRandomSpread(MTH_tdxReal xSpread)
+{
+    return AGO_fn_xRandomIn(-xSpread, xSpread + xSpread);
+}
+
+/* Champ ulType de AGO_vCreatePart : octet bas = type ; quartet haut = construction du repère */
+#define AGO_C_ulFlagsHighMask 0xF0000000u
+#define AGO_C_ulFlagsOrthoFromSpeed 0x20000000u   /* stPosition et stParam3c : repère orthonormé autour de stSpeed */
+#define AGO_C_ulFlagsRotatedFrame 0x90000000u     /* même repère tourné de l'angle xParam68, puis quartet → 0x2 */
+#define AGO_C_ulFlagsFade7Mask 0x0000F000u
+#define AGO_C_ulFlagsFade7 0x00007000u            /* xParam70 = 5 au lieu de 255 */
+#define AGO_C_ulTypeParam70FromSpeed 0x10003300u  /* xParam70 = premier réel de p_xPos2 */
+#define AGO_C_xInitialParam70 255.0f
+#define AGO_C_xMsToSeconds 0.00100000005f
+#define AGO_C_xQuarterTurn 1.57079625f
+
+/* 0x18200 : prend une particule (nouvelle, ou la plus ancienne quand le tableau est plein ; NULL si aucune, ou si
+ * elle est « limitée » et que les 35 limitées sont déjà en vie), la place en p_xPos1 avec la vitesse p_xPos2
+ * (facultative), la date et l'initialise selon son type. xParam68 : rangé en +0x68 (rayon du type 12, angle des
+ * types 0x9…). */
+AGO_tdstPart *AGO_vCreatePart(ubiU32 ulType, float *p_xPos1, float *p_xPos2, float xParam68, float xSize1,
+                              float xSize2, void *p_vMaterial)
+{
+    ubiU32 ulLimited = ulType & AGO_C_ulFlagLimited;
+    AGO_tdstPart *p_stPart;
+    MTH_tdxReal xTime, xFrame;
+    ubiU32 ulPartType, ulHigh;
+
+    if (ulLimited != 0 && AGO_g_ulNbParts != AGO_C_ulMaxParts) {
+        if (AGO_g_lNbLimitedParts == AGO_C_ulMaxLimitedParts)
+            return NULL;
+        AGO_g_lNbLimitedParts++;
+    }
+    if (AGO_g_ulNbParts == AGO_C_ulMaxParts) {
+        ubiU32 ulIndex = AGO_ulGetElderOne();
+
+        if (ulIndex == (ubiU32)-1)
+            return NULL;
+        p_stPart = &AGO_g_a_stParts[ulIndex];
+    } else {
+        p_stPart = &AGO_g_a_stParts[AGO_g_ulNbParts++];
+    }
+
+    p_stPart->ulFlags = ulType;
+    R3_CopyWord(&p_stPart->stInitialPosition.xX, &p_xPos1[0]);
+    R3_CopyWord(&p_stPart->stInitialPosition.xY, &p_xPos1[1]);
+    R3_CopyWord(&p_stPart->stInitialPosition.xZ, &p_xPos1[2]);
+    R3_CopyWord(&p_stPart->stPosition.xX, &p_xPos1[0]);
+    R3_CopyWord(&p_stPart->stPosition.xY, &p_xPos1[1]);
+    R3_CopyWord(&p_stPart->stPosition.xZ, &p_xPos1[2]);
+    if (p_xPos2 != NULL) {
+        R3_CopyWord(&p_stPart->stSpeed.xX, &p_xPos2[0]);
+        R3_CopyWord(&p_stPart->stSpeed.xY, &p_xPos2[1]);
+        R3_CopyWord(&p_stPart->stSpeed.xZ, &p_xPos2[2]);
+    }
+
+    xTime = AGO_fn_xUpdateCurrentTime();
+    p_stPart->xBirthTime = xTime;
+    p_stPart->ulUnknown80 = 0;
+    p_stPart->xSize1 = xSize1;
+    p_stPart->xSize2 = xSize2;
+    p_stPart->ulTimeStamp = AGO_g_ulTimerCurrent;
+    p_stPart->xUnknown68 = xParam68;
+    p_stPart->p_stMaterial = (AGO_tdstMaterial_ *)p_vMaterial;
+    /* image de départ (supposé) : temps des textures cycliques tronqué + AGO_g_xUnknown28cd4 (somme en simple
+     * précision d'un entier exact en double) */
+    xFrame = (MTH_tdxReal)((double)R3_FloatToS32(GLI_g_xCyclingTexturesTime) + (double)AGO_g_xUnknown28cd4);
+    p_stPart->ulUnknown04 = AGO_fn_ulFloatToU32(xFrame);
+    R3_CopyWord(&p_stPart->xParam58, &GLI_g_xFrameLengthScale);
+    p_stPart->xParam70 = AGO_C_xInitialParam70;
+    if (ulType == AGO_C_ulTypeParam70FromSpeed && p_xPos2 != NULL)
+        R3_CopyWord(&p_stPart->xParam70, &p_xPos2[0]);
+    if ((ulType & AGO_C_ulFlagsFade7Mask) == AGO_C_ulFlagsFade7)
+        p_stPart->xParam70 = 5.0f;
+
+    ulPartType = AGO_M_ulType(ulType);
+    if (ulPartType == 6) {
+        /* décalage tiré dans le cube ±3,5 */
+        p_stPart->stPosition.xX = AGO_fn_xRandomIn(-3.5f, 7.0f);
+        p_stPart->stPosition.xY = AGO_fn_xRandomIn(-3.5f, 7.0f);
+        p_stPart->stPosition.xZ = AGO_fn_xRandomIn(-3.5f, 7.0f);
+    }
+    if (ulPartType == 7 || ulPartType == 11) {
+        /* X et Z seulement */
+        if (ulLimited != 0) {
+            p_stPart->stPosition.xX = AGO_fn_xRandomIn(-1.5f, 3.0f);
+            p_stPart->stPosition.xZ = AGO_fn_xRandomIn(1.0f, 3.0f);
+        } else {
+            p_stPart->stPosition.xX = AGO_fn_xRandomIn(-0.5f, 1.0f);
+            p_stPart->stPosition.xZ = AGO_fn_xRandomIn(1.0f, 1.0f);
+        }
+    }
+    if (ulPartType == 8) {
+        p_stPart->stPosition.xX = AGO_fn_xRandomScaled(0.00499999989f);
+        p_stPart->stPosition.xY = AGO_fn_xRandomIn(-0.0500000007f, 0.100000001f);
+        p_stPart->stPosition.xZ = AGO_fn_xRandomIn(5.0f, 1.0f);
+        p_stPart->xParam70 = 200.0f;
+    }
+    if (ulPartType == 18) {
+        /* un neuvième du trajet de la position initiale vers la « vitesse » (point d'arrivée) */
+        p_stPart->xUnknown68 = 0.0f;
+        p_stPart->stPosition.xX = (p_stPart->stSpeed.xX - p_stPart->stInitialPosition.xX) / 9.0f;
+        p_stPart->stPosition.xY = (p_stPart->stSpeed.xY - p_stPart->stInitialPosition.xY) / 9.0f;
+        p_stPart->stPosition.xZ = (p_stPart->stSpeed.xZ - p_stPart->stInitialPosition.xZ) / 9.0f;
+    }
+    if (ulPartType == 12) {
+        /* position initiale tirée sur le cercle de rayon xParam68 autour de p_xPos1, dans le plan normal à p_xPos2 */
+        MTH3D_tdstVector stOrtho1, stOrtho2;
+        MTH_tdxReal xAngle, xSin, xCos;
+
+        R3_CopyWord(&p_stPart->stPosition.xX, &p_xPos1[0]);
+        R3_CopyWord(&p_stPart->stPosition.xY, &p_xPos1[1]);
+        R3_CopyWord(&p_stPart->stPosition.xZ, &p_xPos1[2]);
+        AGO_Define_OrthogonalVectors((MTH3D_tdstVector *)p_xPos2, &stOrtho1, &stOrtho2);
+        xAngle = AGO_fn_xRandomScaled(7.0f);
+        p_stPart->xParam58 = xAngle;
+        p_stPart->xUnknown04 = AGO_fn_xRandomIn(0.5f, 0.5f);
+        xSin = xParam68 * (MTH_tdxReal)sin((double)xAngle);
+        xCos = xParam68 * (MTH_tdxReal)cos((double)xAngle);
+        p_stPart->stInitialPosition.xX = R3_FMA(stOrtho2.xX, xCos, R3_FMA(stOrtho1.xX, xSin, p_xPos1[0]));
+        p_stPart->stInitialPosition.xY = R3_FMA(stOrtho2.xY, xCos, R3_FMA(stOrtho1.xY, xSin, p_xPos1[1]));
+        p_stPart->stInitialPosition.xZ = R3_FMA(stOrtho2.xZ, xCos, R3_FMA(stOrtho1.xZ, xSin, p_xPos1[2]));
+    }
+
+    ulHigh = ulType & AGO_C_ulFlagsHighMask;
+    if (ulHigh == AGO_C_ulFlagsOrthoFromSpeed) {
+        AGO_Define_OrthogonalVectors(&p_stPart->stSpeed, &p_stPart->stPosition, &p_stPart->stParam3c);
+    } else if (ulHigh == AGO_C_ulFlagsRotatedFrame) {
+        MTH3D_tdstVector stOrtho1, stOrtho2;
+        MTH_tdxReal xCos1, xSin1, xCos2, xSin2, xAngle2;
+
+        AGO_Define_OrthogonalVectors(&p_stPart->stSpeed, &stOrtho1, &stOrtho2);
+        xCos1 = (MTH_tdxReal)cos((double)xParam68);
+        xSin1 = (MTH_tdxReal)sin((double)xParam68);
+        xAngle2 = xParam68 + AGO_C_xQuarterTurn;
+        xCos2 = (MTH_tdxReal)cos((double)xAngle2);
+        xSin2 = (MTH_tdxReal)sin((double)xAngle2);
+        p_stPart->stPosition.xX = R3_FMA(xCos1, stOrtho1.xX, xSin1 * stOrtho2.xX);
+        p_stPart->stPosition.xY = R3_FMA(xCos1, stOrtho1.xY, xSin1 * stOrtho2.xY);
+        p_stPart->stPosition.xZ = R3_FMA(xCos1, stOrtho1.xZ, xSin1 * stOrtho2.xZ);
+        p_stPart->stParam3c.xX = R3_FMA(xCos2, stOrtho1.xX, xSin2 * stOrtho2.xX);
+        p_stPart->stParam3c.xY = R3_FMA(xCos2, stOrtho1.xY, xSin2 * stOrtho2.xY);
+        p_stPart->stParam3c.xZ = R3_FMA(xCos2, stOrtho1.xZ, xSin2 * stOrtho2.xZ);
+        p_stPart->ulFlags = (p_stPart->ulFlags & ~AGO_C_ulFlagsHighMask) | AGO_C_ulFlagsOrthoFromSpeed;
+    }
+    return p_stPart;
+}
+
+/* 0x10800 : (int)xSize particules 0xc014 au-dessus de la position (Z ± UV1[1]), lancées vers le haut ; réglages
+ * dans AGO_g_a2_xIconUV1/2 (valeurs par défaut posées sans UV personnalisées, matériau secondaire compris) */
+void CreateType25AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
+{
+    MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;  /* largeur, écart vertical, vitesse horizontale (supposé) */
+    MTH_tdxReal *p_xSet2 = AGO_g_a2_xIconUV2;  /* 255 / extinction, paramètre 0x70, paramètre 0x5c */
+    MTH3D_tdstVector stPos, stSpeed;
+    ubiU32 ulNb;
+
+    if (AGO_g_bUseCustomIconUVs == 0) {
+        p_xSet1[0] = 1.0f;
+        p_xSet1[1] = 1.0f;
+        p_xSet1[2] = 1.0f;
+        p_xSet2[0] = 2.0f;
+        p_xSet2[1] = 255.0f;
+        p_xSet2[2] = 0.5f;
+        AGO_g_p_vCustomIconMaterial = p_vMaterial;
+        AGO_g_xUnknown28cb4 = 0.0f;
+    }
+    for (ulNb = AGO_fn_ulFloatToU32(xSize); ulNb != 0; ulNb--) {
+        MTH_tdxReal xSize1;
+        AGO_tdstPart *p_stPart;
+
+        AGO_fn_vCopyVector(&stPos, p_stPos);
+        stPos.xZ = R3_FMA(p_xSet1[1], AGO_fn_xRandomIn(-0.200000003f, 0.400000006f), stPos.xZ);
+        stSpeed.xX = p_xSet1[2] * AGO_fn_xRandomScaled(0.300000012f);
+        stSpeed.xY = p_xSet1[0] * AGO_fn_xRandomIn(16.0f, 4.0f);
+        stSpeed.xZ = p_stVec->xY * AGO_fn_xRandomIn(0.400000006f, 0.200000018f);
+        xSize1 = p_stVec->xX * AGO_fn_xRandomIn(0.400000006f, 0.200000018f);
+        p_stPart = AGO_vCreatePart(0xc014, &stPos.xX, &stSpeed.xX, 0.5f, xSize1, p_stVec->xZ, p_vMaterial);
+        if (p_stPart != NULL) {
+            MTH_tdxReal xParam40;
+
+            R3_CopyWord(&p_stPart->xParam5c, &p_xSet2[2]);
+            R3_CopyWord(&p_stPart->xParam70, &p_xSet2[1]);
+            p_stPart->xFadeSpeed = 255.0f / p_xSet2[0];
+            p_stPart->ulParam4c = (ubiU32)(uintptr_t)AGO_g_p_vCustomIconMaterial;
+            p_stPart->xParam3c = stSpeed.xX;
+            xParam40 = 40.0f + AGO_g_xUnknown28cb4;
+            p_stPart->xParam40 = xParam40;
+            if (xParam40 < 0.0f)
+                p_stPart->xParam40 = 0.0f;
+        }
+    }
+}
+
+/* 0x10af0 : (int)xSize particules 0xb718 autour de la position (± UV1[2] sur chaque axe), de vitesse p_stVec ;
+ * taille UV1[0] ± UV1[1] */
+void CreateType24AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
+{
+    MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;
+    MTH_tdxReal *p_xSet2 = AGO_g_a2_xIconUV2;
+    MTH3D_tdstVector stPos, stSpeed;
+    ubiU32 ulNb;
+
+    if (AGO_g_bUseCustomIconUVs == 0) {
+        p_xSet1[2] = 0.5f;
+        p_xSet1[0] = 5.0f;
+        p_xSet1[1] = 8.0f;
+        p_xSet2[0] = 0.5f;
+        p_xSet2[1] = 0.5f;
+        p_xSet2[2] = 0.5f;
+        AGO_g_xUnknown28cb4 = 1.0f;
+    }
+    R3_CopyWord(&GLI_g_xFrameLengthScale, &AGO_g_xUnknown28cb4);
+    for (ulNb = AGO_fn_ulFloatToU32(xSize); ulNb != 0; ulNb--) {
+        MTH_tdxReal xSize0, xSize1;
+        AGO_tdstPart *p_stPart;
+
+        AGO_fn_vCopyVector(&stSpeed, p_stVec);
+        xSize0 = p_xSet1[0] + AGO_fn_xRandomSpread(p_xSet1[1]);
+        xSize1 = p_xSet2[0];
+        stPos.xX = p_stPos->xX + AGO_fn_xRandomSpread(p_xSet1[2]);
+        stPos.xY = p_stPos->xY + AGO_fn_xRandomSpread(p_xSet1[2]);
+        stPos.xZ = p_stPos->xZ + AGO_fn_xRandomSpread(p_xSet1[2]);
+        p_stPart = AGO_vCreatePart(0xb718, &stPos.xX, &stSpeed.xX, xSize0, xSize1, xSize1, p_vMaterial);
+        if (p_stPart != NULL) {
+            R3_CopyWord(&p_stPart->xParam5c, &p_xSet2[2]);
+            R3_CopyWord(&p_stPart->xParam60, &p_xSet2[2]);
+            R3_CopyWord(&p_stPart->xParam3c, &p_xSet2[1]);
+        }
+    }
+}
+
+/* 0x10d90 : (int)xSize particules 0x401c010 près de la position (± UV1[2] en X et Y), vitesse horizontale
+ * ± UV1[0], verticale de UV1[1] à p_stVec->xZ ; tailles p_stVec->xX et ->xY */
+void CreateType22AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
+{
+    MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;
+    MTH_tdxReal *p_xSet2 = AGO_g_a2_xIconUV2;
+    MTH3D_tdstVector stPos, stSpeed;
+    ubiU32 ulNb;
+
+    if (AGO_g_bUseCustomIconUVs == 0) {
+        p_xSet1[0] = 6.0f;
+        p_xSet1[1] = 1.0f;
+        p_xSet1[2] = 0.200000003f;
+        p_xSet2[0] = 100.0f;
+        p_xSet2[1] = 255.0f;
+    }
+    for (ulNb = AGO_fn_ulFloatToU32(xSize); ulNb != 0; ulNb--) {
+        MTH_tdxReal xMin;
+        AGO_tdstPart *p_stPart;
+
+        stSpeed.xX = AGO_fn_xRandomSpread(p_xSet1[0]);
+        stSpeed.xY = AGO_fn_xRandomSpread(p_xSet1[0]);
+        xMin = p_xSet1[1];
+        stSpeed.xZ = AGO_fn_xRandomIn(xMin, p_stVec->xZ - xMin);
+        stPos.xX = p_stPos->xX + AGO_fn_xRandomSpread(p_xSet1[2]);
+        stPos.xY = p_stPos->xY + AGO_fn_xRandomSpread(p_xSet1[2]);
+        R3_CopyWord(&stPos.xZ, &p_stPos->xZ);
+        p_stPart = AGO_vCreatePart(0x401c010, &stPos.xX, &stSpeed.xX, p_stVec->xY, p_stVec->xX, p_stVec->xX,
+                                   p_vMaterial);
+        if (p_stPart != NULL) {
+            R3_CopyWord(&p_stPart->xParam70, &p_xSet2[1]);
+            p_stPart->xFadeSpeed = 255.0f / p_xSet2[0];
+        }
+    }
+}
+
+/* 0x112e0 : (int)xSize particules 0xc703 réparties en travers de la direction horizontale de p_stVec (± UV1[0]),
+ * montant à 2 × AGO_g_xUnknown28cb4 */
+void CreateType17AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
+{
+    MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;
+    MTH_tdxReal *p_xSet2 = AGO_g_a2_xIconUV2;
+    MTH3D_tdstVector stPos, stSpeed;
+    MTH_tdxReal xDirX, xDirY, xZ, xInvNorm;
+    ubiU32 ulNb;
+
+    if (AGO_g_bUseCustomIconUVs == 0) {
+        p_xSet1[0] = 1.0f;
+        p_xSet1[1] = 1.0f;
+        p_xSet1[2] = 0.5f;
+        p_xSet2[0] = 4.0f;
+        p_xSet2[1] = 255.0f;
+        p_xSet2[2] = 1.0f;
+        AGO_g_xUnknown28cb4 = 0.0f;
+    }
+    stSpeed.xX = 0.0f;
+    stSpeed.xY = 0.0f;
+    stSpeed.xZ = 2.0f * AGO_g_xUnknown28cb4;
+    xDirX = p_stVec->xX;
+    xDirY = p_stVec->xY;
+    xZ = p_stVec->xZ;
+    xInvNorm = 1.0f / (MTH_tdxReal)sqrt((double)(xZ * xZ + (xDirX * xDirX + xDirY * xDirY)));
+    R3_CopyWord(&GLI_g_xFrameLengthScale, &p_xSet2[2]);
+    xDirX = xDirX * xInvNorm;
+    xDirY = xDirY * xInvNorm;
+    for (ulNb = AGO_fn_ulFloatToU32(xSize); ulNb != 0; ulNb--) {
+        MTH_tdxReal xT, xSize1;
+        AGO_tdstPart *p_stPart;
+
+        xT = AGO_fn_xRandomSpread(p_xSet1[0]);
+        stPos.xX = -R3_FMS(xT, xDirY, p_stPos->xX);
+        stPos.xY = R3_FMA(xT, xDirX, p_stPos->xY);
+        R3_CopyWord(&stPos.xZ, &p_stPos->xZ);
+        xSize1 = p_xSet1[1] + AGO_fn_xRandomSpread(p_xSet1[2]);
+        p_stPart = AGO_vCreatePart(0xc703, &stPos.xX, &stSpeed.xX, 2.0f, xSize1, xSize1, p_vMaterial);
+        if (p_stPart != NULL) {
+            R3_CopyWord(&p_stPart->xParam5c, &AGO_g_xUnknown28cb4);
+            R3_CopyWord(&p_stPart->xParam60, &AGO_g_xUnknown28cb4);
+            p_stPart->xFadeSpeed = 255.0f / p_xSet2[0];
+            R3_CopyWord(&p_stPart->xParam70, &p_xSet2[1]);
+        }
+    }
+}
+
+/* 0x116a0 : (int)xSize particules 0xb018 tirées dans la boule de rayon UV1[2] autour de la position (tirage
+ * répété tant qu'il en sort), de vitesse p_stVec ; la taille décroît avec la distance à la droite (position,
+ * p_stVec) */
+void CreateType6AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
+{
+    MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;  /* taille, taille secondaire, rayon */
+    MTH_tdxReal *p_xSet2 = AGO_g_a2_xIconUV2;  /* écart de taille, atténuation, paramètre 0x3c */
+    MTH3D_tdstVector stPos, stSpeed, stProj;
+    MTH_tdxReal xT;
+    ubiU32 ulNb;
+
+    if (AGO_g_bUseCustomIconUVs == 0) {
+        p_xSet1[0] = 5.0f;
+        p_xSet1[1] = 0.150000006f;
+        p_xSet1[2] = 0.75f;
+        p_xSet2[0] = 0.0f;
+        p_xSet2[1] = 5.0f;
+        p_xSet2[2] = 1.0f;
+    }
+    for (ulNb = AGO_fn_ulFloatToU32(xSize); ulNb != 0; ulNb--) {
+        MTH_tdxReal xSize0, xSize1, xDist, xRadius, xDX, xDY, xDZ;
+        AGO_tdstPart *p_stPart;
+
+        AGO_fn_vCopyVector(&stSpeed, p_stVec);
+        xSize0 = p_xSet1[0] + AGO_fn_xRandomSpread(p_xSet2[0]);
+        xSize1 = p_xSet1[1];
+        do {
+            stPos.xX = p_stPos->xX + AGO_fn_xRandomSpread(p_xSet1[2]);
+            stPos.xY = p_stPos->xY + AGO_fn_xRandomSpread(p_xSet1[2]);
+            stPos.xZ = p_stPos->xZ + AGO_fn_xRandomSpread(p_xSet1[2]);
+            xDZ = stPos.xZ - p_stPos->xZ;
+            xDY = stPos.xY - p_stPos->xY;
+            xDX = stPos.xX - p_stPos->xX;
+            xDist = (MTH_tdxReal)sqrt((double)(xDZ * xDZ + (xDX * xDX + xDY * xDY)));
+        } while (xDist > p_xSet1[2]);
+        xDist = INT_fn_xDistancePointToLine(&stPos, p_stPos, p_stVec, &xT, &stProj);
+        xRadius = p_xSet1[2];
+        xSize0 = xSize0 * (1.0f / (1.0f + p_xSet2[1] * (xDist * xDist / (xRadius * xRadius))));
+        p_stPart = AGO_vCreatePart(0xb018, &stPos.xX, &stSpeed.xX, xSize0, xSize1, xSize1, p_vMaterial);
+        if (p_stPart != NULL)
+            R3_CopyWord(&p_stPart->xParam3c, &p_xSet2[2]);
+    }
+}
+
+/* 0x119a0 : (int)xSize particules 0x4100001 près de la position (± p_stVec->xY en X et Y), qui montent de 0 à
+ * p_stVec->xZ ; avec un matériau secondaire (AGO_g_p_vCustomIconMaterial), une particule 0x100705 de plus,
+ * immobile, au même endroit */
+void CreateType3AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
+{
+    MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;  /* taille, écart de taille, écart de AGO_g_xUnknown28cd4 */
+    MTH_tdxReal *p_xSet2 = AGO_g_a2_xIconUV2;  /* GLI_g_xFrameLengthScale ± écart, échelle du halo */
+    MTH3D_tdstVector stPos, stSpeed;
+    ubiU32 ulNb;
+
+    if (AGO_g_bUseCustomIconUVs == 0) {
+        p_xSet1[0] = 0.300000012f;
+        p_xSet1[1] = 0.150000006f;
+        p_xSet1[2] = 50.0f;
+        p_xSet2[0] = 0.5f;
+        p_xSet2[1] = 0.200000003f;
+        p_xSet2[2] = 0.5f;
+        AGO_g_p_vCustomIconMaterial = NULL;
+        AGO_g_xUnknown28cb4 = 3.0f;
+    }
+    for (ulNb = AGO_fn_ulFloatToU32(xSize); ulNb != 0; ulNb--) {
+        MTH_tdxReal xSize1;
+
+        AGO_fn_vCopyVector(&stPos, p_stPos);
+        stPos.xX = stPos.xX + AGO_fn_xRandomSpread(p_stVec->xY);
+        stSpeed.xX = 0.0f;
+        stSpeed.xY = 0.0f;
+        stPos.xY = stPos.xY + AGO_fn_xRandomSpread(p_stVec->xY);
+        stSpeed.xZ = AGO_fn_xRandomScaled(p_stVec->xZ);
+        xSize1 = p_xSet1[0] + AGO_fn_xRandomSpread(p_xSet1[1]);
+        /* sic ? : hasard dans [-UV1[2], 0] seulement (l'amplitude n'est pas doublée, contrairement aux autres) */
+        AGO_g_xUnknown28cd4 = 60.0f * AGO_fn_xRandomIn(-p_xSet1[2], p_xSet1[2]);
+        GLI_g_xFrameLengthScale = p_xSet2[0] + AGO_fn_xRandomSpread(p_xSet2[1]);
+        AGO_vCreatePart(0x4100001, &stPos.xX, &stSpeed.xX, p_stVec->xX, xSize1, xSize1, p_vMaterial);
+        if (AGO_g_p_vCustomIconMaterial != NULL) {
+            void *p_vHaloMaterial = AGO_g_p_vCustomIconMaterial;
+            AGO_tdstPart *p_stPart;
+
+            xSize1 = xSize1 * p_xSet2[2];
+            AGO_g_xUnknown28cd4 = 0.0f;
+            GLI_g_xFrameLengthScale = 1.0f;
+            stSpeed.xX = 0.0f;
+            stSpeed.xY = 0.0f;
+            stSpeed.xZ = 0.0f;
+            p_stPart = AGO_vCreatePart(0x100705, &stPos.xX, &stSpeed.xX, p_stVec->xX, xSize1, xSize1,
+                                       p_vHaloMaterial);
+            if (p_stPart != NULL) {
+                MTH_tdxReal xValue = xSize1 * AGO_g_xUnknown28cb4;
+
+                p_stPart->xParam60 = xValue;
+                p_stPart->xParam5c = xValue;
+                p_stPart->xParam70 = 128.0f;
+            }
+        }
+    }
+}
+
 /* 0x11d20 : toutes les 0,5 s, une particule 0x3014 en X, Y de la position, mais à un Z absolu tiré entre 0 et
  * 0,3 (sic : le Z de la position est remplacé, pas décalé) */
 void CreateType1204AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
@@ -1211,9 +1657,10 @@ void GLI_vRemoveLights(void);
 ubiU8 EngineIsFrozen(void);
 float GLI_vGetGlobalAlpha(void);
 void GLI_vEndWorldSprites(void);
-void GLI_vDrawWorldOrthoPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
-                                     GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam, MTH3D_tdstVector *p_stAxis1,
-                                     MTH3D_tdstVector *p_stAxis2);
+/* laisse dans r3 un octet (résultat du tracé) que AGO_vDisplayPart teste : déclaré avec un résultat entier */
+ubiS32 GLI_vDrawWorldOrthoPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
+                                       GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam,
+                                       MTH3D_tdstVector *p_stAxis1, MTH3D_tdstVector *p_stAxis2);
 void GLI_v_DisplayTobies(GLD_tdstViewportAttributes *p_stVpt);
 void AGO2_vDisplayAllParts(GLD_tdstViewportAttributes *p_stVpt);
 void AGO3_vDisplayAll(GLD_tdstViewportAttributes *p_stVpt);
@@ -1224,6 +1671,457 @@ void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt);
 #define AGO_C_xLightSpriteSize 1.0f
 #define AGO_C_xMaxAlpha 255.0f
 #define AGO_C_ulNoGroup 0xffffffffu
+
+/* ---- affichage d'une particule (vague 11) ---- */
+
+extern ubiU8 SCT_g_bOnlySpecialCharacters;
+extern ubiU32 AGO_g_ulUnknown28cdc;
+extern MTH3D_tdstVector AGO_g_stMainCharPosition2;
+extern MTH3D_tdstVector AGO_g_stUnknownae2c;
+extern ubiU8 GLI_g_bDrawingWorldSprite;
+
+/* Les tracés suivants laissent dans r3 un octet que l'original teste (non nul : la particule meurt) : ils sont
+ * déclarés avec un résultat entier (voir GLI_vDrawWorldSprite dans ago.h) */
+ubiS32 GLI_vDrawWorldSpriteWithUVAnimation(void *p_vMaterial, MTH3D_tdstVector *p_stPoint, float fSizeX,
+                                           float fSizeY, float xStartTime);
+ubiS32 GLI_vDrawWorldPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
+                                  GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam);
+void GLI_vDisplayFrame(float *a2_fTopLeft, float *a2_fBottomRight, float fAlpha, GLD_tdstViewportAttributes *p_stVpt);
+void GLI_vDrawWorldQuad(GLD_tdstViewportAttributes *p_stVpt, float *p_fA, float *p_fB, float *p_fC, float *p_fD,
+                        void *p_vMaterial);
+void GLI_vDrawWorldSemiLookatSprite(float *p_fStart, float *p_fEnd, void *p_vMaterial, float fSize,
+                                    GLD_tdstViewportAttributes *p_stVpt, float fParam, ubiS32 lParam, float fStartSize,
+                                    float fEndSize);
+
+/* Types (octet bas de ulFlags) traités à part par AGO_vDisplayPart */
+#define AGO_C_ulTypeWobbleXZ1 7               /* oscillation (stPosition : amplitude, -, pulsation) */
+#define AGO_C_ulTypeWobbleXZ2 11
+#define AGO_C_ulTypeWobble3D 8                /* oscillation sur trois axes (stPosition, phase dans stSpeed.xZ) */
+#define AGO_C_ulTypeFrame 17                  /* cadre 2D, affiché une fois (sauf fausses instances) */
+#define AGO_C_ulTypeTrail 32                  /* traînée de 10 sprites entre la position et stSpeed */
+#define AGO_C_ulTypeChain 25                  /* chaîne de 5 sprites « semi-lookat » entre la position et stSpeed */
+#define AGO_C_ulTypeSpiral 20                 /* ruban en spirale autour du perso principal (supposé) */
+#define AGO_C_ulTypeSpiralCurrent 22          /* ruban en spirale qui dérive (vent : AGO_g_stUnknownae2c) */
+#define AGO_C_ulTypeRibbon 23                 /* quadrilatère orienté par stSpeed */
+#define AGO_C_ulTypeAlphaFromSpeed 33         /* opacité = 255 × stSpeed.xX */
+#define AGO_C_ulTypeNoAnimScale 12            /* GLI_g_xFrameLengthScale = 1 */
+
+/* Quartet haut de ulFlags (mode de tracé) */
+#define AGO_C_ulDrawOrthoFromSpeed 0x30000000u   /* sprite plan, orienté par la vitesse horizontale */
+#define AGO_C_ulDrawSegmentWide 0x40000000u      /* sprite plan sur le segment stPosition → position */
+#define AGO_C_ulDrawSegmentCross 0x50000000u     /* idem, deux plans croisés */
+#define AGO_C_ulDrawSegmentFlat 0x60000000u      /* idem, segment horizontal */
+#define AGO_C_ulDrawSemiLookat 0x70000000u
+#define AGO_C_ulDrawUVAnimation 0x80000000u
+#define AGO_C_ulDrawPlanar 0x10000000u
+#define AGO_C_ulFlagNoDrawingSprite 0x04000000u  /* GLI_g_bDrawingWorldSprite = 0 pendant le tracé */
+#define AGO_C_ulFlagLiftBySize 0x08000000u       /* sprite relevé de xSize2 le temps du tracé */
+#define AGO_C_xMaxAlpha 255.0f
+#define AGO_C_xMinOrthoSpeed 0.00999999978f
+#define AGO_C_xMinSegmentLength2 0.0500000007f
+
+/* Vecteur des huit premiers réels d'une suite de copies de pile (pour les quadrilatères) */
+static void AGO_fn_vSet(MTH3D_tdstVector *p_stV, MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xZ)
+{
+    p_stV->xX = xX;
+    p_stV->xY = xY;
+    p_stV->xZ = xZ;
+}
+
+/* Type 32 : 10 sprites plans le long de stSpeed - position (pas = 1/10), décalés d'une phase qui avance de 50 par
+ * seconde ; opacité de 0 à 120 puis de 150 à 30 ; taille de xSize1 à 1,8 × xSize1 puis de 2 × xSize1 à 1,2 × xSize1 */
+static void AGO_fn_vDisplayTrail(AGO_tdstPart *p_stPart, GLD_tdstViewportAttributes *p_stVpt)
+{
+    MTH3D_tdstVector stDir, stOrtho1, stOrtho2, stPos, stDraw;
+    MTH_tdxReal xDX, xDY, xDZ, xInv, xTime, xFrac;
+    ubiS32 i;
+
+    xDX = p_stPart->stSpeed.xX - p_stPart->stInitialPosition.xX;
+    xDY = p_stPart->stSpeed.xY - p_stPart->stInitialPosition.xY;
+    xDZ = p_stPart->stSpeed.xZ - p_stPart->stInitialPosition.xZ;
+    xInv = 1.0f / (MTH_tdxReal)sqrt((double)(xDZ * xDZ + (xDX * xDX + xDY * xDY)));
+    AGO_fn_vSet(&stDir, xInv * xDX, xInv * xDY, xInv * xDZ);
+    AGO_Define_OrthogonalVectors(&stDir, &stOrtho1, &stOrtho2);
+    xTime = 50.0f * GLI_g_xCurrentTime;
+    xDX = xDX * 0.100000001f;
+    xDY = xDY * 0.100000001f;
+    xDZ = xDZ * 0.100000001f;
+    AGO_fn_vCopyVector(&stPos, &p_stPart->stInitialPosition);
+    xFrac = xTime - (MTH_tdxReal)AGO_fn_ulFloatToU32(xTime);
+    stPos.xX = R3_FMA(xDX, xFrac, stPos.xX);
+    stPos.xY = R3_FMA(xDY, xFrac, stPos.xY);
+    stPos.xZ = R3_FMA(xDZ, xFrac, stPos.xZ);
+    (void)rand();                             /* tirage sans effet (sic) */
+    for (i = 0; i < 10; i++) {
+        MTH_tdxReal xSize = p_stPart->xSize1, xAlpha;
+
+        stDraw.xX = stPos.xX + xDX;
+        stDraw.xY = stPos.xY + xDY;
+        stDraw.xZ = stPos.xZ + xDZ;
+        stPos = stDraw;
+        if (i < 5) {
+            MTH_tdxReal xI = (MTH_tdxReal)i;
+
+            xAlpha = 150.0f * xI / 5.0f;
+            xSize = xSize + xSize * xI / 5.0f;
+        } else {
+            MTH_tdxReal xI = (MTH_tdxReal)(i - 5);
+
+            xAlpha = 150.0f - 150.0f * xI / 5.0f;
+            xSize = R3_FMS(2.0f, xSize, xSize * xI / 5.0f);
+        }
+        GLI_vSetGlobalAlpha(xAlpha);
+        GLI_vDrawWorldOrthoPlanarSprite(&stDraw.xX, p_stPart->p_stMaterial, xSize, xSize, p_stVpt,
+                                        p_stPart->ulUnknown04, &stOrtho1, &stOrtho2);
+    }
+}
+
+/* Type 25 : chaîne de 5 sprites « semi-lookat » le long de stSpeed - position, maillons décalés au hasard (± 1/5 de
+ * la longueur) sauf le dernier ; épaisseur tirée entre 20 et 200, nulle aux deux bouts */
+static void AGO_fn_vDisplayChain(AGO_tdstPart *p_stPart, GLD_tdstViewportAttributes *p_stVpt)
+{
+    MTH3D_tdstVector stDir, stOrtho1, stOrtho2, stPrev, stNext, stLink;
+    MTH_tdxReal xDX, xDY, xDZ, xInv, xSpread, xSpread2, xMinusSpread, xWidth;
+    ubiS32 i;
+
+    xDX = p_stPart->stSpeed.xX - p_stPart->stInitialPosition.xX;
+    xDY = p_stPart->stSpeed.xY - p_stPart->stInitialPosition.xY;
+    xDZ = p_stPart->stSpeed.xZ - p_stPart->stInitialPosition.xZ;
+    xInv = 1.0f / (MTH_tdxReal)sqrt((double)(xDZ * xDZ + (xDX * xDX + xDY * xDY)));
+    AGO_fn_vSet(&stDir, xInv * xDX, xInv * xDY, xInv * xDZ);
+    AGO_Define_OrthogonalVectors(&stDir, &stOrtho1, &stOrtho2);
+    xDX = xDX * 0.200000003f;
+    xDY = xDY * 0.200000003f;
+    xDZ = xDZ * 0.200000003f;
+    AGO_fn_vCopyVector(&stPrev, &p_stPart->stInitialPosition);
+    xSpread = 0.200000003f * (MTH_tdxReal)sqrt((double)(xDZ * xDZ + (xDX * xDX + xDY * xDY)));
+    AGO_fn_vCopyVector(&stLink, &p_stPart->stInitialPosition);
+    xSpread2 = xSpread + xSpread;
+    xMinusSpread = -xSpread;
+    xWidth = AGO_fn_xRandomIn(20.0f, 180.0f);
+    for (i = 0; i < 5; i++) {
+        MTH_tdxReal xA, xB, xEndWidth;
+
+        stNext.xX = stLink.xX + xDX;
+        stNext.xY = stLink.xY + xDY;
+        stNext.xZ = stLink.xZ + xDZ;
+        stLink = stNext;
+        if (i == 4) {
+            xA = 0.0f;
+            xB = 0.0f;
+            xEndWidth = 0.0f;
+        } else {
+            xA = AGO_fn_xRandomIn(xMinusSpread, xSpread2);
+            xB = AGO_fn_xRandomIn(xMinusSpread, xSpread2);
+            xEndWidth = xWidth;
+        }
+        stNext.xX = stNext.xX + R3_FMA(xA, stOrtho1.xX, xB * stOrtho2.xX);
+        stNext.xY = stNext.xY + R3_FMA(xA, stOrtho1.xY, xB * stOrtho2.xY);
+        stNext.xZ = stNext.xZ + R3_FMA(xA, stOrtho1.xZ, xB * stOrtho2.xZ);
+        GLI_vDrawWorldSemiLookatSprite(&stPrev.xX, &stNext.xX, p_stPart->p_stMaterial, p_stPart->xSize1, p_stVpt,
+                                       (MTH_tdxReal)p_stPart->ulUnknown04, 0, i == 0 ? 0.0f : xWidth, xEndWidth);
+        stPrev = stNext;
+    }
+}
+
+/* Types à quartet 0x4, 0x5, 0x6 : sprite(s) plan(s) au milieu du segment stPosition → position, de longueur
+ * xSize1 = moitié du segment (rangée dans la particule) ; rien si le segment est presque vertical */
+static void AGO_fn_vDisplaySegment(AGO_tdstPart *p_stPart, GLD_tdstViewportAttributes *p_stVpt)
+{
+    MTH3D_tdstVector stDir, stSide, stCross, stMiddle;
+    MTH_tdxReal xHoriz2, xFull2, xInvHoriz, xInvFull;
+    MTH_tdxReal xWidth = 0.0f;
+    ubiU32 ulHigh;
+
+    stDir.xX = p_stPart->stInitialPosition.xX - p_stPart->stPosition.xX;
+    stDir.xY = p_stPart->stInitialPosition.xY - p_stPart->stPosition.xY;
+    stDir.xZ = p_stPart->stInitialPosition.xZ - p_stPart->stPosition.xZ;
+    if ((p_stPart->ulFlags & AGO_C_ulFlagsHighMask) == AGO_C_ulDrawSegmentFlat)
+        stDir.xZ = 0.0f;
+    stMiddle.xX = R3_FMA(0.5f, stDir.xX, p_stPart->stPosition.xX);
+    stMiddle.xY = R3_FMA(0.5f, stDir.xY, p_stPart->stPosition.xY);
+    stMiddle.xZ = R3_FMA(0.5f, stDir.xZ, p_stPart->stPosition.xZ);
+    /* côté : (-dy, dx, 0) pour le segment horizontal, mais (-dy, dz, 0) sinon (sic ? pas perpendiculaire en
+     * général ; (-dy, dx, 0) était sans doute voulu) */
+    stSide.xX = -stDir.xY;
+    stSide.xY = stDir.xZ;
+    stSide.xZ = 0.0f;
+    if ((p_stPart->ulFlags & AGO_C_ulFlagsHighMask) == AGO_C_ulDrawSegmentFlat)
+        stSide.xY = stDir.xX;
+    xHoriz2 = R3_FMA(stDir.xX, stDir.xX, stDir.xY * stDir.xY);
+    if (xHoriz2 < AGO_C_xMinSegmentLength2)
+        return;
+    xFull2 = R3_FMA(stDir.xZ, stDir.xZ, xHoriz2);
+    p_stPart->xSize1 = 0.5f * (MTH_tdxReal)sqrt((double)xFull2);
+    xInvHoriz = 1.0f / (MTH_tdxReal)sqrt((double)xHoriz2);
+    xInvFull = 1.0f / (MTH_tdxReal)sqrt((double)xFull2);
+    stSide.xX = stSide.xX * xInvHoriz;
+    stSide.xY = stSide.xY * xInvHoriz;
+    stDir.xX = stDir.xX * xInvFull;
+    stDir.xY = stDir.xY * xInvFull;
+    stDir.xZ = stDir.xZ * xInvFull;
+    ulHigh = p_stPart->ulFlags & AGO_C_ulFlagsHighMask;
+    if (ulHigh == AGO_C_ulDrawSegmentFlat) {
+        if (SCT_g_bOnlySpecialCharacters == 0)
+            GLI_vDrawWorldOrthoPlanarSprite(&stMiddle.xX, p_stPart->p_stMaterial, 0.400000006f, p_stPart->xSize1,
+                                            p_stVpt, p_stPart->ulUnknown04, &stSide, &stDir);
+        return;
+    }
+    if (ulHigh == AGO_C_ulDrawSegmentCross) {
+        xWidth = 0.300000012f;
+        GLI_vDrawWorldOrthoPlanarSprite(&stMiddle.xX, p_stPart->p_stMaterial, xWidth, p_stPart->xSize1, p_stVpt,
+                                        p_stPart->ulUnknown04, &stSide, &stDir);
+    } else {
+        xWidth = 0.100000001f;
+        if (AGO_g_ulUnknown28cdc != 0) {
+            GLI_vDrawWorldOrthoPlanarSprite(&stMiddle.xX, p_stPart->p_stMaterial, xWidth, p_stPart->xSize1, p_stVpt,
+                                            p_stPart->ulUnknown04, &stSide, &stDir);
+            return;
+        }
+    }
+    /* second plan : direction ^ côté */
+    stCross.xX = R3_FMS(stDir.xY, stSide.xZ, stDir.xZ * stSide.xY);
+    stCross.xY = R3_FMS(stDir.xZ, stSide.xX, stDir.xX * stSide.xZ);
+    stCross.xZ = R3_FMS(stDir.xX, stSide.xY, stDir.xY * stSide.xX);
+    GLI_vDrawWorldOrthoPlanarSprite(&stMiddle.xX, p_stPart->p_stMaterial, xWidth, p_stPart->xSize1, p_stVpt,
+                                    p_stPart->ulUnknown04, &stCross, &stDir);
+}
+
+/* Types 20 et 22 : ruban en spirale descendante, quadrilatères de hauteur xSize2 tracés tant que l'angle (parti de
+ * stSpeed.xX, pas de 2π/10 ou 2π/12) n'est pas descendu sous xParam3c, xParam40 au plus ; opacité de xParam70 vers 0
+ * en xParam40 pas. Type 20 : autour du perso principal (copie de sa position, Z relevé de stInitialPosition.xZ),
+ * rayon xSize1 ; type 22 : autour de stInitialPosition (relue à chaque pas), le rayon croît de 0,2 par pas. */
+static void AGO_fn_vDisplaySpiral(AGO_tdstPart *p_stPart, GLD_tdstViewportAttributes *p_stVpt, ACP_tdxBool bType22)
+{
+    MTH3D_tdstVector stMainChar, stA, stB, stC, stD;
+    const MTH3D_tdstVector *p_stCenter;
+    MTH_tdxReal xAngleStep, xAngle, xRadius, xHeight, xAlpha, xAlphaStep, xZ, xZStep;
+    ubiS32 lNb;
+
+    xAngle = p_stPart->stSpeed.xX;
+    xAlpha = p_stPart->xParam70;
+    xHeight = p_stPart->xSize2;
+    xRadius = p_stPart->xSize1;
+    if (bType22) {
+        xAngleStep = 0.523598731f;
+        xZStep = p_stPart->stSpeed.xZ / 12.0f;
+        p_stCenter = &p_stPart->stInitialPosition;
+        xZ = p_stPart->stInitialPosition.xZ;
+    } else {
+        xAngleStep = 0.628318489f;
+        xZStep = p_stPart->stSpeed.xZ / 10.0f;
+        stMainChar = AGO_g_stMainCharPosition2;
+        stMainChar.xZ = stMainChar.xZ + p_stPart->stInitialPosition.xZ;
+        p_stCenter = &stMainChar;
+        xZ = stMainChar.xZ;
+    }
+    xAlphaStep = xAlpha / p_stPart->xParam40;
+    xZ = R3_FMA(xZStep, xAngle / xAngleStep, xZ);
+    stA.xX = R3_FMA(xRadius, (MTH_tdxReal)sin((double)xAngle), p_stCenter->xX);
+    lNb = R3_FloatToS32(p_stPart->xParam40);
+    stA.xZ = xZ;
+    stA.xY = R3_FMA(xRadius, (MTH_tdxReal)cos((double)xAngle), p_stCenter->xY);
+    while (!(xAngle - xAngleStep < p_stPart->xParam3c) && lNb != 0) {
+        xZ = xZ - xZStep;
+        xAngle = xAngle - xAngleStep;
+        stB = stA;
+        stA.xX = R3_FMA(xRadius, (MTH_tdxReal)sin((double)xAngle), p_stCenter->xX);
+        stA.xY = R3_FMA(xRadius, (MTH_tdxReal)cos((double)xAngle), p_stCenter->xY);
+        if (bType22)
+            xRadius = xRadius + 0.200000003f;
+        stA.xZ = xZ;
+        AGO_fn_vSet(&stC, stB.xX, stB.xY, stB.xZ - xHeight);
+        AGO_fn_vSet(&stD, stA.xX, stA.xY, xZ - xHeight);
+        GLI_vSetGlobalAlpha(xAlpha);
+        xAlpha = xAlpha - xAlphaStep;
+        GLI_vDrawWorldQuad(p_stVpt, &stA.xX, &stB.xX, &stC.xX, &stD.xX, p_stPart->p_stMaterial);
+        lNb--;
+    }
+}
+
+/* 0x15790 : affiche la particule ulIndex selon son type et son mode de tracé (quartet haut). Les types 7, 11 et 8
+ * oscillent : le décalage est ajouté à stInitialPosition le temps du tracé puis retiré (sic : pas retiré quand la
+ * particule n'a pas de matériau). La particule est marquée morte quand le tracé le demande. */
+void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
+{
+    AGO_tdstPart *p_stPart = &AGO_g_a_stParts[ulIndex];
+    MTH_tdxReal xOffX = 0.0f, xOffY = 0.0f, xOffZ = 0.0f;
+    ubiU32 ulFlags, ulType, ulHigh;
+    void *p_vMaterial;
+
+    ulType = AGO_M_ulType(p_stPart->ulFlags);
+    if (ulType == AGO_C_ulTypeWobbleXZ1 || ulType == AGO_C_ulTypeWobbleXZ2) {
+        MTH_tdxReal xPhase = p_stPart->stPosition.xZ * (GLI_g_xCurrentTime - p_stPart->xBirthTime);
+
+        xOffX = p_stPart->stPosition.xX * (MTH_tdxReal)sin((double)xPhase);
+        xOffY = p_stPart->stPosition.xX * (MTH_tdxReal)cos((double)xPhase);
+        p_stPart->stInitialPosition.xX = p_stPart->stInitialPosition.xX + xOffX;
+        p_stPart->stInitialPosition.xY = p_stPart->stInitialPosition.xY + xOffY;
+        p_stPart->stInitialPosition.xZ = p_stPart->stInitialPosition.xZ + (xOffX + xOffY);
+    } else if (ulType == AGO_C_ulTypeWobble3D) {
+        MTH_tdxReal xPhase = R3_FMA(p_stPart->stPosition.xZ, GLI_g_xCurrentTime - p_stPart->xBirthTime,
+                                    p_stPart->stSpeed.xZ);
+
+        xOffX = p_stPart->stPosition.xX * (MTH_tdxReal)sin((double)xPhase);
+        xOffY = p_stPart->stPosition.xX * (MTH_tdxReal)cos((double)xPhase);
+        xOffX = R3_FMA(p_stPart->stPosition.xY, (MTH_tdxReal)cos((double)xPhase), xOffX);
+        xOffZ = p_stPart->stPosition.xY * (MTH_tdxReal)sin((double)xPhase);
+        p_stPart->stInitialPosition.xX = p_stPart->stInitialPosition.xX + xOffX;
+        p_stPart->stInitialPosition.xY = p_stPart->stInitialPosition.xY + xOffY;
+        p_stPart->stInitialPosition.xZ = p_stPart->stInitialPosition.xZ + xOffZ;
+    } else if (ulType == AGO_C_ulTypeAlphaFromSpeed) {
+        p_stPart->xParam70 = AGO_C_xMaxAlpha * p_stPart->stSpeed.xX;
+    }
+
+    ulFlags = p_stPart->ulFlags;
+    GLI_g_bDrawingWorldSprite = (ulFlags & AGO_C_ulFlagNoDrawingSprite) == 0;
+    GLI_g_xFrameLengthScale = AGO_M_ulType(ulFlags) == AGO_C_ulTypeNoAnimScale ? 1.0f : p_stPart->xParam58;
+    GLI_vSetGlobalAlpha(p_stPart->xParam70 < AGO_C_xMaxAlpha ? p_stPart->xParam70 : AGO_C_xMaxAlpha);
+    p_vMaterial = p_stPart->p_stMaterial;
+    if (p_vMaterial == NULL)
+        return;
+
+    ulFlags = p_stPart->ulFlags;
+    if (!(ulFlags & AGO_C_ulFlagDead)) {
+        ulType = AGO_M_ulType(ulFlags);
+        ulHigh = ulFlags & AGO_C_ulFlagsHighMask;
+        if (ulType == AGO_C_ulTypeFrame) {
+            GLI_vDisplayFrame(&p_stPart->stInitialPosition.xX, &p_stPart->stSpeed.xX, p_stPart->xParam70, p_stVpt);
+            if (HIE_g_ulFakeInstanceCondition == 0)
+                p_stPart->ulFlags |= AGO_C_ulFlagDead;
+        } else if (ulHigh == AGO_C_ulDrawOrthoFromSpeed) {
+            /* plan vertical face à la vitesse horizontale ; trop lente : la particule meurt */
+            MTH3D_tdstVector stAxis1, stAxis2;
+            MTH_tdxReal xLength, xInv;
+
+            AGO_fn_vSet(&stAxis2, -p_stPart->stSpeed.xX, -p_stPart->stSpeed.xY, 0.0f);
+            xLength = (MTH_tdxReal)sqrt((double)R3_FMA(stAxis2.xX, stAxis2.xX, stAxis2.xY * stAxis2.xY));
+            if (xLength < AGO_C_xMinOrthoSpeed) {
+                p_stPart->ulFlags |= AGO_C_ulFlagDead;
+            } else {
+                xInv = 1.0f / xLength;
+                stAxis1.xZ = 0.0f;
+                stAxis1.xY = p_stPart->stSpeed.xX * xInv;
+                stAxis2.xX = stAxis2.xX * xInv;
+                stAxis1.xX = -p_stPart->stSpeed.xY * xInv;
+                stAxis2.xY = stAxis2.xY * xInv;
+                if (GLI_vDrawWorldOrthoPlanarSprite(&p_stPart->stInitialPosition.xX, p_stPart->p_stMaterial,
+                                                    p_stPart->xSize1, p_stPart->xSize2, p_stVpt,
+                                                    p_stPart->ulUnknown04, &stAxis1, &stAxis2)
+                    != 0)
+                    p_stPart->ulFlags |= AGO_C_ulFlagDead;
+            }
+        } else if (ulHigh == AGO_C_ulDrawSemiLookat) {
+            GLI_vDrawWorldSemiLookatSprite(&p_stPart->stInitialPosition.xX, &p_stPart->stSpeed.xX, p_vMaterial,
+                                           p_stPart->xSize1, p_stVpt, (MTH_tdxReal)p_stPart->ulUnknown04, 1, 0.0f,
+                                           0.0f);
+        } else if (ulHigh == AGO_C_ulDrawUVAnimation) {
+            if (GLI_vDrawWorldSpriteWithUVAnimation(p_vMaterial, &p_stPart->stInitialPosition, p_stPart->xSize1,
+                                                    p_stPart->xSize2, (MTH_tdxReal)p_stPart->ulUnknown04)
+                != 0)
+                p_stPart->ulFlags |= AGO_C_ulFlagDead;
+        } else if (ulType == AGO_C_ulTypeTrail) {
+            AGO_fn_vDisplayTrail(p_stPart, p_stVpt);
+        } else if (ulType == AGO_C_ulTypeChain) {
+            AGO_fn_vDisplayChain(p_stPart, p_stVpt);
+        } else if (ulHigh == AGO_C_ulDrawSegmentWide || ulHigh == AGO_C_ulDrawSegmentCross
+                   || ulHigh == AGO_C_ulDrawSegmentFlat) {
+            AGO_fn_vDisplaySegment(p_stPart, p_stVpt);
+        } else if (ulType == AGO_C_ulTypeSpiral) {
+            MTH_tdxReal xFrame;
+
+            AGO_fn_vDisplaySpiral(p_stPart, p_stVpt, 0);
+            GLI_vSetGlobalAlpha(p_stPart->xParam70 * (MTH_tdxReal)rand() / AGO_C_xRandMax);
+            xFrame = AGO_g_xFrameParam;
+            p_stPart->stSpeed.xX = R3_FMA(p_stPart->stSpeed.xY, xFrame, p_stPart->stSpeed.xX);
+            p_stPart->xSize1 = R3_FMA(p_stPart->xParam5c, xFrame, p_stPart->xSize1);
+            p_stPart->stSpeed.xY = R3_FMA(3.0f, xFrame, p_stPart->stSpeed.xY);
+        } else if (ulType == AGO_C_ulTypeSpiralCurrent) {
+            MTH_tdxReal xFrame, xWindX, xWindY, xWindZ;
+
+            AGO_fn_vDisplaySpiral(p_stPart, p_stVpt, 1);
+            xFrame = AGO_g_xFrameParam;
+            xWindX = AGO_g_stUnknownae2c.xX;
+            xWindY = AGO_g_stUnknownae2c.xY;
+            xWindZ = AGO_g_stUnknownae2c.xZ;
+            p_stPart->stSpeed.xX = R3_FMA(2.0f, p_stPart->stSpeed.xY * xFrame, p_stPart->stSpeed.xX);
+            p_stPart->xSize1 = R3_FMA(3.0f, p_stPart->xParam5c * xFrame, p_stPart->xSize1);
+            p_stPart->stSpeed.xY = R3_FMA(2.0f, 3.0f * xFrame, p_stPart->stSpeed.xY);
+            p_stPart->stInitialPosition.xX = R3_FMA(xFrame, p_stPart->xParam58 * xWindX,
+                                                    p_stPart->stInitialPosition.xX);
+            p_stPart->stInitialPosition.xY = R3_FMA(xFrame, p_stPart->xParam58 * xWindY,
+                                                    p_stPart->stInitialPosition.xY);
+            p_stPart->stInitialPosition.xZ = R3_FMA(xFrame, p_stPart->xParam58 * xWindZ,
+                                                    p_stPart->stInitialPosition.xZ);
+        } else if (ulType == AGO_C_ulTypeRibbon) {
+            /* quadrilatère : position, + xSize1 × vitesse, puis + xSize2 × (-vy, vx, 0) */
+            MTH3D_tdstVector stA, stB, stC, stD;
+            MTH_tdxReal xVX = p_stPart->stSpeed.xX, xVY = p_stPart->stSpeed.xY, xVZ = p_stPart->stSpeed.xZ;
+            MTH_tdxReal xL = p_stPart->xSize1, xW = p_stPart->xSize2, xFrame, xAlpha;
+
+            stA = p_stPart->stInitialPosition;
+            AGO_fn_vSet(&stB, R3_FMA(xL, xVX, stA.xX), R3_FMA(xL, xVY, stA.xY), R3_FMA(xL, xVZ, stA.xZ));
+            AGO_fn_vSet(&stC, R3_FMA(xW, -xVY, stB.xX), R3_FMA(xW, xVX, stB.xY), R3_FMA(xW, 0.0f, stB.xZ));
+            AGO_fn_vSet(&stD, R3_FMA(xW, -xVY, stA.xX), R3_FMA(xW, xVX, stA.xY), R3_FMA(xW, 0.0f, stA.xZ));
+            GLI_vSetGlobalAlpha(p_stPart->xParam70);
+            GLI_vDrawWorldQuad(p_stVpt, &stA.xX, &stB.xX, &stC.xX, &stD.xX, p_stPart->p_stMaterial);
+            xFrame = AGO_g_xFrameParam;
+            p_stPart->stInitialPosition.xX = R3_FMA(p_stPart->xParam3c, p_stPart->stSpeed.xX * xFrame,
+                                                    p_stPart->stInitialPosition.xX);
+            p_stPart->stInitialPosition.xY = R3_FMA(p_stPart->xParam3c, p_stPart->stSpeed.xY * xFrame,
+                                                    p_stPart->stInitialPosition.xY);
+            if (p_stPart->xParam40 == 1.0f) {
+                /* apparition jusqu'à xParam44, puis extinction */
+                xAlpha = R3_FMA(700.0f, xFrame, p_stPart->xParam70);
+                p_stPart->xParam70 = xAlpha;
+                if (!(xAlpha < p_stPart->xParam44)) {
+                    p_stPart->xParam40 = 0.0f;
+                    p_stPart->xParam70 = p_stPart->xParam44;
+                }
+            } else {
+                xAlpha = -R3_FMS(400.0f, xFrame, p_stPart->xParam70);
+                p_stPart->xParam70 = xAlpha;
+                if (!(xAlpha > 0.0f)) {
+                    p_stPart->ulFlags |= AGO_C_ulFlagDead;
+                    p_stPart->xParam70 = 0.0f;
+                }
+            }
+        } else if (ulHigh == AGO_C_ulFlagsOrthoFromSpeed) {
+            if (GLI_vDrawWorldOrthoPlanarSprite(&p_stPart->stInitialPosition.xX, p_vMaterial, p_stPart->xSize1,
+                                                p_stPart->xSize2, p_stVpt, p_stPart->ulUnknown04,
+                                                &p_stPart->stPosition, &p_stPart->stParam3c)
+                != 0)
+                p_stPart->ulFlags |= AGO_C_ulFlagDead;
+        } else if (ulHigh == AGO_C_ulDrawPlanar) {
+            if (GLI_vDrawWorldPlanarSprite(&p_stPart->stInitialPosition.xX, p_vMaterial, p_stPart->xSize1,
+                                           p_stPart->xSize2, p_stVpt, p_stPart->ulUnknown04)
+                != 0)
+                p_stPart->ulFlags |= AGO_C_ulFlagDead;
+        } else {
+            if (ulFlags & AGO_C_ulFlagLiftBySize)
+                p_stPart->stInitialPosition.xZ = p_stPart->stInitialPosition.xZ + p_stPart->xSize2;
+            if (GLI_vDrawWorldSprite(&p_stPart->stInitialPosition.xX, p_stPart->p_stMaterial, p_stPart->xSize1,
+                                     p_stPart->xSize2, p_stVpt, p_stPart->ulUnknown04)
+                != 0)
+                p_stPart->ulFlags |= AGO_C_ulFlagDead;
+            if (p_stPart->ulFlags & AGO_C_ulFlagLiftBySize)
+                p_stPart->stInitialPosition.xZ = p_stPart->stInitialPosition.xZ - p_stPart->xSize2;
+        }
+    }
+
+    /* retrait du décalage d'oscillation */
+    ulType = AGO_M_ulType(p_stPart->ulFlags);
+    if (ulType == AGO_C_ulTypeWobbleXZ1 || ulType == AGO_C_ulTypeWobbleXZ2) {
+        p_stPart->stInitialPosition.xX = p_stPart->stInitialPosition.xX - xOffX;
+        p_stPart->stInitialPosition.xY = p_stPart->stInitialPosition.xY - xOffY;
+        p_stPart->stInitialPosition.xZ = p_stPart->stInitialPosition.xZ - (xOffY + xOffX);
+    }
+    if (AGO_M_ulType(p_stPart->ulFlags) == AGO_C_ulTypeWobble3D) {
+        p_stPart->stInitialPosition.xX = p_stPart->stInitialPosition.xX - xOffX;
+        p_stPart->stInitialPosition.xY = p_stPart->stInitialPosition.xY - xOffY;
+        p_stPart->stInitialPosition.xZ = p_stPart->stInitialPosition.xZ - xOffZ;
+    }
+}
 
 /* 0x16b00 : réaffiche tout sans rien faire avancer : traces de pas, AGO2, AGO3, « tobies », sprites des lumières,
  * puis les particules groupe par groupe (dans l'ordre de la première particule non affichée de chaque groupe), et les
@@ -1829,6 +2727,967 @@ static void AGO_fn_vAddType55(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stV
         for (i = 0; i < 3; i++)
             a_xVec[i] = AGO_fn_xRandomIn(xBase, xRange);
         AGO_vCreatePart(0x3003, &p_stPos->xX, &p_stVec->xX, 1.0f, xSize2, xSize2, p_vMaterial);
+    }
+}
+
+/* ---- AGO_vAddParticleContd (vague 11) : types de AGO_vAddParticle au-delà de 67 ---- */
+
+extern void *AGO_g_p_vUnknown28ca8;
+extern void *AGO_g_p_vUnknown429e8;
+extern void *AGO_g_p_vUnknown25eac;
+extern HIE_tdstSuperObject *AGO_g_hUnknown25eb0;
+extern HIE_tdstSuperObject *AGO_g_hParticleOwner;
+extern AGO_V4D AGO_g_stFogDirection;
+extern AGO_V4D AGO_g_stFogPosition;
+extern MTH_tdxReal AGO_g_a3_xType132Angles[3];
+extern ubiS8 GLI_g_bRandomFog;
+extern MTH_tdxReal AGO_g_xUnknown28c80;
+extern AGO_tdstGauge AGO_g_a_stGauges[];
+extern ubiU8 AGO_g_ucUnknown28c94;
+extern ubiU8 AGO_g_ucUnknown28ca0;
+extern ubiS8 LUM_g_a_cLightActive[];
+extern MTH4D_tdstVector LUM_g_a_stLightPositions[];
+
+ubiU8 GAM_MultiVP_fn_ucGetNumberOfPlayers(void);
+void CreateType72AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize);
+void CreateType83AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize);
+void CreateType104AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize);
+void CreateType1202AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize);
+void CreateType1203AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize);
+void CreateType1204AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize);
+void GLI_fn_vDoCompleteFadeOut(ubiU32 ulFrames);
+void GLI_vDoCompleteFade(ubiS32 bFadeIn, float *a3_fRGB, float fDuration);
+void AGO_vCreateTriangle(float *p_xA, float *p_xB, float *p_xC, void *p_vMaterial, float x1, float x2, float x3,
+                         float x4, float x5, float x6, float x7, ubiU32 ulParam);
+void SND_fn_vSetNearestMicro(ubiS32 iMicro);
+void AGO2_vClearParticlesOfThatTypeWithChannel(ubiU32 ulType, ubiU32 ulChannel);
+void AGO2_vClearParticlesOfThatType(ubiU32 ulType);
+AGO2_tdstPart *AGO2_bIsTypeAlreadyExists(ubiU32 ulType);
+AGO2_tdstPart *AGO2_vCreatePart(ubiU32 ulType, AGO_V4D *p_stV1, AGO_V4D *p_stV2, AGO_V4D *p_stV3, AGO_V4D *p_stV4,
+                                AGO_V4D *p_stV5, AGO_V4D *p_stV6, void *p_vParam1, void *p_vParam2, float xParam1,
+                                float xParam2, float xParam3, float xParam4, HIE_tdstSuperObject *hSO,
+                                ubiU32 ulParam);
+void TestAddAGOLight(ubiU32 ulParam, MTH3D_tdstVector *p_stPos, float *p_xColor, float xRadius);
+void GLI_vAddLifeBars(float x1, float x2, float x3, float x4, float x5, float x6, void *p_vMaterial, float x7);
+void GLI_vAddBigBossLifeBars(float x1, float x2, float x3, float x4, float x5, void *p_vMaterial, float x6);
+ubiU32 LUM_TestPosition(MTH_tdxReal *p_xPoint);
+void WaterFx_Perturb(float *p_xPoint, float xForce);
+void WaterFx_SetPerturbationMode(float *p_xPoint, ubiS32 lMode, float xParam);
+void WaterFx_SetPosition(float *p_xPoint, float *p_xOffset);
+
+#define AGO_C_ulMaxLights 150                 /* lumières AGO (type 4001) */
+
+/* Particule AGO2 sans position propre : les quatre vecteurs de travail sont pris sur la pile de l'original, non
+ * initialisés ; ils sont mis à zéro ici (même contenu que la pile remise à zéro du banc ; supposé sans effet) */
+static AGO2_tdstPart *AGO_fn_p_stCreateAGO2(ubiU32 ulType, AGO_V4D *p_stV1, AGO_V4D *p_stV2, void *p_vMaterial,
+                                            void *p_vMaterial2, float xParam1, float xParam2, float xParam3,
+                                            float xParam4, ubiU32 ulParam)
+{
+    AGO_V4D a_stWork[4] = { { 0 } };
+
+    return AGO2_vCreatePart(ulType, p_stV1, p_stV2, &a_stWork[0], &a_stWork[1], &a_stWork[2], &a_stWork[3],
+                            p_vMaterial, p_vMaterial2, xParam1, xParam2, xParam3, xParam4, NULL, ulParam);
+}
+
+/* Vecteur à quatre composantes (W donné) */
+static void AGO_fn_vSetV4D(AGO_V4D *p_stV, const MTH3D_tdstVector *p_stSrc, MTH_tdxReal xW)
+{
+    p_stV->xX = p_stSrc->xX;
+    p_stV->xY = p_stSrc->xY;
+    p_stV->xZ = p_stSrc->xZ;
+    p_stV->xW = xW;
+}
+
+/* Types 69 et 71 : point devant la direction p_stVec : 0,13 × vec + 0,3 × (vec.y, -vec.x) horizontalement, et
+ * 0,2 + 0,1 × vec.z au-dessus */
+static void AGO_fn_vMuzzlePoint(MTH3D_tdstVector *p_stOut, const MTH3D_tdstVector *p_stPos,
+                                const MTH3D_tdstVector *p_stVec)
+{
+    MTH_tdxReal xX = R3_FMA(0.129999995f, p_stVec->xX, p_stPos->xX);
+    MTH_tdxReal xY = R3_FMA(0.129999995f, p_stVec->xY, p_stPos->xY);
+    MTH_tdxReal xZ = R3_FMA(0.100000001f, p_stVec->xZ, 0.200000003f);
+
+    p_stOut->xX = R3_FMA(0.300000012f, p_stVec->xY, xX);
+    p_stOut->xZ = p_stPos->xZ + xZ;
+    p_stOut->xY = R3_FMA(0.300000012f, -p_stVec->xX, xY);
+}
+
+/* Type 68 : gerbe de particules 0x3005 (6 à un joueur, 3 à deux, 1 sinon) */
+static void AGO_fn_vAddType68(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stSpeed, void *p_vMaterial,
+                              float xSize)
+{
+    ubiU8 ucNbPlayers = GAM_MultiVP_fn_ucGetNumberOfPlayers();
+    ubiS32 lNb = ucNbPlayers == 1 ? 6 : (ucNbPlayers == 2 ? 3 : 1);
+
+    for (; lNb != 0; lNb--) {
+        MTH_tdxReal xSize2;
+
+        p_stSpeed->xX = AGO_fn_xRandomIn(-1.0f, 2.0f);
+        p_stSpeed->xY = AGO_fn_xRandomIn(-1.0f, 2.0f);
+        p_stSpeed->xZ = AGO_fn_xRandomIn(-0.200000003f, 4.19999981f);
+        xSize2 = AGO_fn_xRandomIn(0.0500000007f, 0.0699999928f);
+        AGO_vCreatePart(0x3005, &p_stPos->xX, &p_stSpeed->xX, xSize, xSize2, xSize2, p_vMaterial);
+    }
+}
+
+/* Type 69 : trois particules 0x50006000 au point de sortie, la seconde extrémité (stPosition) tirée à ± 1,5 */
+static void AGO_fn_vAddType69(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stEnd, const MTH3D_tdstVector *p_stVec,
+                              void *p_vMaterial)
+{
+    ubiS32 i;
+
+    AGO_fn_vMuzzlePoint(p_stPos, p_stPos, p_stVec);
+    for (i = 0; i < 3; i++) {
+        AGO_tdstPart *p_stPart;
+
+        p_stEnd->xX = p_stPos->xX + AGO_fn_xRandomIn(-1.5f, 3.0f);
+        p_stEnd->xY = p_stPos->xY + AGO_fn_xRandomIn(-1.5f, 3.0f);
+        p_stEnd->xZ = p_stPos->xZ + AGO_fn_xRandomIn(-1.5f, 3.0f);
+        p_stPart = AGO_vCreatePart(0x50006000u, &p_stPos->xX, NULL, 0.100000001f, 5.0f, 5.0f, p_vMaterial);
+        if (p_stPart != NULL) {
+            R3_CopyWord(&p_stPart->stPosition.xX, &p_stEnd->xX);
+            R3_CopyWord(&p_stPart->stPosition.xY, &p_stEnd->xY);
+            R3_CopyWord(&p_stPart->stPosition.xZ, &p_stEnd->xZ);
+        }
+    }
+}
+
+/* Types 99 : éclat 0x4500 puis (int)(4 × xSize + 4) particules 0x3001 projetées au hasard */
+static void AGO_fn_vAddType99(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stSpeed, void *p_vMaterial,
+                              float xSize)
+{
+    MTH_tdxReal xSize2 = AGO_fn_xRandomIn(0.5f, 0.300000012f);
+    ubiS32 lNb;
+
+    AGO_vCreatePart(0x4500, &p_stPos->xX, NULL, xSize, xSize2, xSize2, p_vMaterial);
+    for (lNb = R3_FloatToS32(R3_FMA(4.0f, xSize, 4.0f)); lNb != 0; lNb--) {
+        p_stSpeed->xX = AGO_fn_xRandomIn(-2.0f, 4.0f);
+        p_stSpeed->xY = AGO_fn_xRandomIn(-2.0f, 4.0f);
+        p_stSpeed->xZ = AGO_fn_xRandomIn(-0.200000003f, 6.19999981f);
+        xSize2 = AGO_fn_xRandomIn(0.189999998f, 0.159999996f);
+        AGO_vCreatePart(0x3001, &p_stPos->xX, &p_stSpeed->xX, xSize, xSize2, xSize2, p_vMaterial);
+    }
+}
+
+/* Types 105 et 155 : (int)vec.y + 1 particules de vitesse tirée dans le cube ± xSize, taille vec.x */
+static void AGO_fn_vAddRandomCube(ubiU32 ulPartType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stSpeed,
+                                  MTH_tdxReal xVecX, MTH_tdxReal xVecY, void *p_vMaterial, float xSize)
+{
+    MTH_tdxReal xRange = xSize + xSize, xMin = -xSize;
+    ubiS32 lNb;
+
+    for (lNb = R3_FloatToS32(xVecY) + 1; lNb != 0; lNb--) {
+        p_stSpeed->xX = AGO_fn_xRandomIn(xMin, xRange);
+        p_stSpeed->xY = AGO_fn_xRandomIn(xMin, xRange);
+        p_stSpeed->xZ = AGO_fn_xRandomIn(xMin, xRange);
+        AGO_vCreatePart(ulPartType, &p_stPos->xX, &p_stSpeed->xX, 1.0f, xVecX, xVecX, p_vMaterial);
+    }
+}
+
+/* Type 132 : deux particules 0x20004000 de directions opposées (X et Z échangés) tirées par trois angles qui
+ * tournent (AGO_g_a3_xType132Angles, 6,9 / 3,16 / 1 tour par seconde environ), la seconde décalée de p_stVec */
+static void AGO_fn_vAddType132(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stDir, MTH3D_tdstVector *p_stVec,
+                               void *p_vMaterial, float xSize)
+{
+    const MTH_tdxReal k = 0.577350259f;       /* 1/√3 */
+    MTH_tdxReal *a_xAngle = AGO_g_a3_xType132Angles;
+    MTH_tdxReal xMin = 0.600000024f * xSize;
+    MTH_tdxReal xSize2, xT, xNorm2, xInv, xFrame, xDirX;
+
+    xSize2 = AGO_fn_xRandomIn(xMin, R3_FMS(0.800000012f, xSize, xMin));
+    xT = k * (MTH_tdxReal)sin((double)a_xAngle[1]);
+    p_stDir->xX = R3_FMS(k, (MTH_tdxReal)cos((double)a_xAngle[2]), xT);
+    xT = k * (MTH_tdxReal)cos((double)a_xAngle[1]);
+    xT = R3_FMA(k, (MTH_tdxReal)sin((double)a_xAngle[0]), xT);
+    xT = R3_FMA(k, (MTH_tdxReal)cos((double)a_xAngle[2]), xT);
+    p_stDir->xY = -R3_FMS(k, (MTH_tdxReal)sin((double)a_xAngle[1]), xT);
+    xT = k * (MTH_tdxReal)cos((double)a_xAngle[2]);
+    xT = R3_FMS(k, (MTH_tdxReal)cos((double)a_xAngle[0]), xT);
+    xT = R3_FMA(k, (MTH_tdxReal)sin((double)a_xAngle[1]), xT);
+    p_stDir->xZ = -R3_FMS(k, (MTH_tdxReal)cos((double)a_xAngle[2]), xT);
+    xFrame = AGO_g_xFrameParam;
+    xNorm2 = R3_FMA(p_stDir->xZ, p_stDir->xZ, R3_FMA(p_stDir->xX, p_stDir->xX, p_stDir->xY * p_stDir->xY));
+    a_xAngle[2] = a_xAngle[2] + xFrame;
+    a_xAngle[1] = R3_FMA(6.9000001f, xFrame, a_xAngle[1]);
+    a_xAngle[0] = R3_FMA(3.15639997f, xFrame, a_xAngle[0]);
+    xInv = 1.0f / (MTH_tdxReal)sqrt((double)xNorm2);
+    p_stDir->xX = p_stDir->xX * xInv;
+    p_stDir->xY = p_stDir->xY * xInv;
+    p_stDir->xZ = p_stDir->xZ * xInv;
+    AGO_vCreatePart(0x20004000u, &p_stPos->xX, &p_stDir->xX, 0.100000001f, xSize2, xSize2, p_vMaterial);
+    p_stPos->xX = p_stPos->xX + p_stVec->xX;
+    p_stPos->xY = p_stPos->xY + p_stVec->xY;
+    p_stPos->xZ = p_stPos->xZ + p_stVec->xZ;
+    xDirX = p_stDir->xX;
+    p_stDir->xX = p_stDir->xZ;
+    p_stDir->xZ = xDirX;
+    AGO_vCreatePart(0x20004000u, &p_stPos->xX, &p_stDir->xX, 0.100000001f, xSize2, xSize2, p_vMaterial);
+}
+
+/* Type 158 : huit particules 0x2103 projetées le long de p_stVec (vitesse 4 à 6,5 fois, ± 1,5 fois en écart),
+ * parties à 0 à 0,3 × p_stVec de la position */
+static void AGO_fn_vAddType158(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
+{
+    MTH3D_tdstVector stStart, stSpeed;
+    ubiS32 lNb = 8;
+
+    do {
+        MTH_tdxReal xSpeed;
+        ubiS32 k;
+
+        GLI_g_xFrameLengthScale = AGO_fn_xRandomIn(0.200000003f, 2.79999995f);
+        xSpeed = AGO_fn_xRandomIn(4.0f, 2.5f);
+        for (k = 0; k < 3; k++) {
+            MTH_tdxReal xVec = (&p_stVec->xX)[k];
+            MTH_tdxReal xT = xVec * AGO_fn_xRandomIn(-1.5f, 3.0f);
+
+            (&stSpeed.xX)[k] = R3_FMA(xSpeed, xVec, xT);
+            (&stStart.xX)[k] = R3_FMA((&p_stVec->xX)[k], AGO_fn_xRandomScaled(0.300000012f), (&p_stPos->xX)[k]);
+        }
+        AGO_vCreatePart(0x2103, &stStart.xX, &stSpeed.xX, xSpeed, xSize, xSize, p_vMaterial);
+    } while (--lNb > 0);
+}
+
+/* Type 163 : segment 0x60000000 de la position à p_stVec, sauf s'il existe déjà (dans un sens ou dans l'autre).
+ * L'extrémité est écrite dans la particule d'indice AGO_g_ulNbParts lu avant la création (sic : quand le tableau
+ * est plein, AGO_vCreatePart recycle une autre particule et l'écriture tombe juste après le tableau) */
+static void AGO_fn_vAddType163(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stEnd, void *p_vMaterial)
+{
+    ubiU32 ulNb = AGO_g_ulNbParts, i;
+    AGO_tdstPart *p_stPart = AGO_g_a_stParts;
+
+    for (i = 0; i < ulNb; i++, p_stPart++) {
+        if ((p_stPart->ulFlags & AGO_C_ulFlagsHighMask) != AGO_C_ulDrawSegmentFlat)
+            continue;
+        if (p_stPart->stPosition.xX == p_stPos->xX && p_stPart->stPosition.xY == p_stPos->xY
+            && p_stPart->stPosition.xZ == p_stPos->xZ && p_stPart->stInitialPosition.xX == p_stEnd->xX
+            && p_stPart->stInitialPosition.xY == p_stEnd->xY && p_stPart->stInitialPosition.xZ == p_stEnd->xZ)
+            return;
+        if (p_stPart->stPosition.xX == p_stEnd->xX && p_stPart->stPosition.xY == p_stEnd->xY
+            && p_stPart->stPosition.xZ == p_stEnd->xZ && p_stPart->stInitialPosition.xX == p_stPos->xX
+            && p_stPart->stInitialPosition.xY == p_stPos->xY && p_stPart->stInitialPosition.xZ == p_stPos->xZ)
+            return;
+    }
+    p_stPart = &AGO_g_a_stParts[ulNb];
+    AGO_vCreatePart(AGO_C_ulDrawSegmentFlat, &p_stPos->xX, NULL, 0.100000001f, 1.0f, 1.0f, p_vMaterial);
+    p_stPart->stPosition.xX = p_stEnd->xX;
+    p_stPart->stPosition.xY = p_stEnd->xY;
+    p_stPart->stPosition.xZ = p_stEnd->xZ;
+    AGO_g_ucUnknown28ca0 = 1;
+}
+
+/* Type 175 : 12 particules 18 tirées sur un disque perpendiculaire à (vec - pos), de rayon xSize / 2 autour de
+ * p_stVec, qui vont vers la position */
+static void AGO_fn_vAddType175(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stDir, const MTH3D_tdstVector *p_stVec,
+                               void *p_vMaterial, float xSize)
+{
+    MTH3D_tdstVector stTarget, stOrtho1, stOrtho2, stPoint;
+    MTH_tdxReal xRadius, xNorm2, xInv;
+    ubiS32 i;
+
+    if (0.0f == xSize)
+        return;
+    p_stDir->xX = p_stVec->xX - p_stPos->xX;
+    p_stDir->xY = p_stVec->xY - p_stPos->xY;
+    p_stDir->xZ = p_stVec->xZ - p_stPos->xZ;
+    stTarget = *p_stVec;
+    xRadius = xSize * 0.5f;
+    xNorm2 = R3_FMA(p_stDir->xZ, p_stDir->xZ,
+                    R3_FMA(p_stDir->xY, p_stDir->xY, R3_FMA(p_stDir->xX, p_stDir->xX, 0.0f)));
+    if (0.0f == xNorm2)
+        return;
+    xInv = 1.0f / (MTH_tdxReal)sqrt((double)xNorm2);
+    p_stDir->xZ = p_stDir->xZ * xInv;
+    p_stDir->xY = p_stDir->xY * xInv;
+    p_stDir->xX = p_stDir->xX * xInv;
+    AGO_Define_OrthogonalVectors(p_stDir, &stOrtho1, &stOrtho2);
+    for (i = 0; i < 12; i++) {
+        MTH_tdxReal xLen2 = 0.0f, xSize2;
+        ubiS32 k;
+
+        for (k = 0; k < 3; k++) {
+            MTH_tdxReal xB = (&stOrtho2.xX)[k] * AGO_fn_xRandomIn(-8.0f, 16.0f);
+            MTH_tdxReal xV = R3_FMA((&stOrtho1.xX)[k], AGO_fn_xRandomIn(-8.0f, 16.0f), xB);
+
+            xLen2 = R3_FMA(xV, xV, xLen2);
+            (&stPoint.xX)[k] = xV;
+        }
+        if (0.0f != xLen2) {
+            MTH_tdxReal xScale = xRadius * (1.0f / (MTH_tdxReal)sqrt((double)xLen2));
+
+            stPoint.xZ = R3_FMA(xScale, stPoint.xZ, stTarget.xZ);
+            stPoint.xY = R3_FMA(xScale, stPoint.xY, stTarget.xY);
+            stPoint.xX = R3_FMA(xScale, stPoint.xX, stTarget.xX);
+        }
+        xSize2 = AGO_fn_xRandomIn(0.0500000007f, 0.25f);
+        AGO_vCreatePart(18, &stPoint.xX, &p_stPos->xX, 2.0f, xSize2, xSize2, p_vMaterial);
+    }
+}
+
+/* Type 176 : cinq particules 0x6000 autour de la position, qui tournent (angles fonction du temps) */
+static void AGO_fn_vAddType176(MTH3D_tdstVector *p_stPos, void *p_vMaterial, float xSize)
+{
+    MTH3D_tdstVector stPoint;
+    MTH_tdxReal xT, xAngle, xAngle2, xScale, xCos, xSin;
+
+    GLI_g_xFrameLengthScale = 0.5f;
+    stPoint.xX = p_stPos->xX;
+    stPoint.xY = p_stPos->xY;
+    stPoint.xZ = 2.125f + p_stPos->xZ;
+    xScale = 0.25f * (xSize * 2.0f);
+    xT = 10.0f * GLI_g_xCurrentTime;
+    AGO_vCreatePart(0x6000, &stPoint.xX, NULL, 1.0f, xScale, xScale, p_vMaterial);
+
+    xScale = xSize * AGO_fn_xRandomIn(0.5f, 1.5f);
+    stPoint.xX = p_stPos->xX;
+    stPoint.xY = 1.0f + p_stPos->xY;
+    xAngle = R3_FMA(1.16540003f, xT, 45.6546555f);
+    stPoint.xZ = (1.0f + p_stPos->xZ) + (MTH_tdxReal)sin((double)xAngle);
+    AGO_vCreatePart(0x6000, &stPoint.xX, NULL, 1.0f, 0.25f * xScale, 0.25f * xScale, p_vMaterial);
+
+    xAngle2 = 2.0f * xT;
+    xAngle = 3.01321006f + xAngle2;
+    xScale = xSize * AGO_fn_xRandomIn(0.5f, 1.5f);
+    stPoint.xX = p_stPos->xX + (MTH_tdxReal)sin((double)xAngle);
+    stPoint.xY = p_stPos->xY + (MTH_tdxReal)cos((double)xAngle);
+    xCos = (MTH_tdxReal)cos((double)xAngle2);
+    xSin = (MTH_tdxReal)sin((double)xAngle2);
+    stPoint.xZ = R3_FMA(xSin, xCos, 2.56399989f + p_stPos->xZ);
+    AGO_vCreatePart(0x6000, &stPoint.xX, NULL, 1.0f, 0.25f * xScale, 0.25f * xScale, p_vMaterial);
+
+    xAngle = 10.0f + xT;
+    xScale = xSize * AGO_fn_xRandomIn(0.5f, 1.5f);
+    stPoint.xX = p_stPos->xX - (MTH_tdxReal)cos((double)xAngle);
+    stPoint.xY = p_stPos->xY + (MTH_tdxReal)sin((double)xAngle);
+    xSin = (MTH_tdxReal)sin((double)(1.12310004f * xT));
+    stPoint.xZ = (2.5f + p_stPos->xZ) + xSin;
+    AGO_vCreatePart(0x6000, &stPoint.xX, NULL, 1.0f, 0.25f * xScale, 0.25f * xScale, p_vMaterial);
+
+    xAngle = 0.154599994f * xT;
+    xScale = xSize * AGO_fn_xRandomIn(0.5f, 1.5f);
+    stPoint.xX = p_stPos->xX + (MTH_tdxReal)sin((double)xAngle);
+    stPoint.xY = p_stPos->xY + (MTH_tdxReal)cos((double)xAngle);
+    xCos = (MTH_tdxReal)cos((double)(1.65445995f * xT));
+    stPoint.xZ = (2.0f + p_stPos->xZ) + xCos;
+    AGO_vCreatePart(0x6000, &stPoint.xX, NULL, 1.0f, 0.25f * xScale, 0.25f * xScale, p_vMaterial);
+}
+
+/* Types 2023 et 2028 : nuée AGO2 (15 ou 16) du canal (int)vec.x, qui remplace celle du même canal ; p_stVec est
+ * récrit (500, 1, 10) et les réglages UV1 (0,4, 1) */
+static void AGO_fn_vAddSwarm(ubiU32 ulAGO2Type, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec,
+                             void *p_vMaterial, float xSize)
+{
+    ubiU32 ulChannel = AGO_fn_ulFloatToU32(p_stVec->xX);
+    AGO2_tdstPart *p_stPart;
+
+    p_stVec->xX = 500.0f;
+    p_stVec->xY = 1.0f;
+    p_stVec->xZ = 10.0f;
+    (void)rand();                             /* tirage sans effet (sic) */
+    AGO_g_a2_xIconUV1[0] = 0.400000006f;
+    AGO_g_a2_xIconUV1[1] = 1.0f;
+    AGO2_vClearParticlesOfThatTypeWithChannel(ulAGO2Type, ulChannel);
+    p_stPart = AGO_fn_p_stCreateAGO2(ulAGO2Type, (AGO_V4D *)p_stPos, (AGO_V4D *)p_stVec, p_vMaterial, NULL, xSize,
+                                     AGO_g_a2_xIconUV1[0], AGO_g_a2_xIconUV1[1], AGO_g_a2_xIconUV1[2],
+                                     AGO_fn_ulFloatToU32(p_stVec->xX));
+    if (p_stPart != NULL)
+        p_stPart->ulChannel = ulChannel;
+}
+
+/* Type 2029 : une particule 0x85003 décalée au hasard dans le repère de p_stVec, lancée le long de p_stVec à 200 à
+ * 1 000 fois sa longueur */
+static void AGO_fn_vAddType2029(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
+{
+    MTH3D_tdstVector stOrtho1, stOrtho2;
+    MTH_tdxReal xA, xB, xC, xSpeed, xSize2;
+
+    AGO_Define_OrthogonalVectors(p_stVec, &stOrtho1, &stOrtho2);
+    xA = AGO_fn_xRandomIn(-10.0f, 20.0f);
+    xB = AGO_fn_xRandomIn(-10.0f, 20.0f);
+    xC = AGO_fn_xRandomIn(5.0f, 15.0f);
+    xSpeed = AGO_fn_xRandomIn(200.0f, 800.0f);
+    p_stPos->xX = p_stPos->xX + R3_FMA(xC, p_stVec->xX, R3_FMA(xA, stOrtho1.xX, xB * stOrtho2.xX));
+    p_stPos->xY = p_stPos->xY + R3_FMA(xC, p_stVec->xY, R3_FMA(xA, stOrtho1.xY, xB * stOrtho2.xY));
+    p_stPos->xZ = p_stPos->xZ + R3_FMA(xC, p_stVec->xZ, R3_FMA(xA, stOrtho1.xZ, xB * stOrtho2.xZ));
+    p_stVec->xX = p_stVec->xX * xSpeed;
+    p_stVec->xY = p_stVec->xY * xSpeed;
+    p_stVec->xZ = p_stVec->xZ * xSpeed;
+    xSize2 = xSize * AGO_fn_xRandomIn(0.200000003f, 0.200000003f);
+    AGO_vCreatePart(0x85003, &p_stPos->xX, &p_stVec->xX, 1.0f, xSize2, xSize2, p_vMaterial);
+}
+
+/* Type 2031 : couronne de 12 particules 0x80003803 (vitesse 2 dans le plan horizontal) puis une 0x80003800 */
+static void AGO_fn_vAddType2031(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stSpeed, void *p_vMaterial)
+{
+    ubiU32 i;
+
+    for (i = 0; i < 12; i++) {
+        MTH_tdxReal xAngle = 0.523333371f * (MTH_tdxReal)i;
+        MTH_tdxReal xSize2;
+
+        p_stSpeed->xX = 2.0f * (MTH_tdxReal)cos((double)xAngle);
+        p_stSpeed->xY = 2.0f * (MTH_tdxReal)sin((double)xAngle);
+        p_stSpeed->xZ = AGO_fn_xRandomIn(0.25f, 0.25f);
+        xSize2 = AGO_fn_xRandomIn(0.5f, 0.5f);
+        GLI_g_xFrameLengthScale = AGO_fn_xRandomIn(0.5f, 1.5f);
+        AGO_vCreatePart(0x80003803u, &p_stPos->xX, &p_stSpeed->xX, 2.0f, xSize2, xSize2, p_vMaterial);
+    }
+    GLI_g_xFrameLengthScale = 1.0f;
+    AGO_vCreatePart(0x80003800u, &p_stPos->xX, &p_stSpeed->xX, 2.0f, 1.0f, 1.0f, p_vMaterial);
+}
+
+/* Types 3031 et 3252 : p_stVec est normé (rien si sa norme au carré ne dépasse pas 0,001), copié en vitesse.
+ * Rend 0 si rien n'est à créer. */
+static ACP_tdxBool AGO_fn_bNormalizeVec(MTH3D_tdstVector *p_stVec, MTH3D_tdstVector *p_stSpeed,
+                                        const MTH3D_tdstVector *p_stVecCopy)
+{
+    MTH_tdxReal xNorm2 = R3_FMA(p_stVecCopy->xZ, p_stVecCopy->xZ,
+                                R3_FMA(p_stVecCopy->xX, p_stVecCopy->xX, p_stVecCopy->xY * p_stVecCopy->xY));
+    MTH_tdxReal xInv;
+
+    if (!(xNorm2 > 0.00100000005f))
+        return 0;
+    xInv = 1.0f / (MTH_tdxReal)sqrt((double)xNorm2);
+    p_stVec->xX = p_stVec->xX * xInv;
+    p_stVec->xY = p_stVec->xY * xInv;
+    p_stVec->xZ = p_stVec->xZ * xInv;
+    p_stSpeed->xX = p_stVec->xX;
+    p_stSpeed->xY = p_stVec->xY;
+    p_stSpeed->xZ = p_stVec->xZ;
+    return 1;
+}
+
+/* Type 4604 : comme le type 7 de AGO_vAddParticle, toutes les 0,2 s (cadence AGO_g_xUnknown28c80) */
+static void AGO_fn_vAddType4604(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stSpeed, void *p_vMaterial)
+{
+    MTH_tdxReal xTime;
+
+    AGO_g_p_vType7Material = p_vMaterial;
+    xTime = AGO_fn_xUpdateCurrentTime();
+    if (0.0f == AGO_g_xUnknown28c80)
+        AGO_g_xUnknown28c80 = xTime;
+    if (AGO_g_xUnknown28c80 > xTime)
+        return;
+    AGO_g_xUnknown28c80 = 0.200000003f + xTime;
+    if (p_stSpeed->xX > 300.0f)
+        p_stSpeed->xX = 250.0f;
+    AGO_vCreatePart(AGO_g_ucUnknown28c94 != 0 ? 0x10003100u : 0x10001100u, &p_stPos->xX, &p_stSpeed->xX,
+                    p_stSpeed->xX, p_stSpeed->xZ, p_stSpeed->xZ, p_vMaterial);
+}
+
+/* 0xb6a0 : suite de AGO_vAddParticle (types au-delà de 67) : particules AGO (AGO_vCreatePart et créateurs
+ * CreateType…AGO), particules AGO2, lumières, jauges, icônes, triangles, fondus, effets d'eau. La position et le
+ * vecteur sont copiés au départ (certains types récrivent pourtant les vecteurs de l'appelant). Type inconnu :
+ * une particule 0x4010000. */
+void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial,
+                           float xSize)
+{
+    MTH3D_tdstVector stPos, stVec, stVecCopy;
+    AGO_tdstPart *p_stPart;
+    AGO_V4D stV1, stV2;
+
+    GLI_g_xFrameLengthScale = 1.0f;
+    stPos = *p_stPos;
+    stVec = *p_stVec;
+    stVecCopy = stVec;
+    switch (ulType) {
+    case 68:
+        AGO_fn_vAddType68(&stPos, &stVec, p_vMaterial, xSize);
+        break;
+    case 69:
+        AGO_fn_vAddType69(&stPos, &stVec, &stVecCopy, p_vMaterial);
+        break;
+    case 71: {
+        /* une particule 0x6000 au point de sortie (sic : hasard d'amplitude 0,3 × xSize - 0,3 × xSize, donc nulle) */
+        MTH_tdxReal xSize2 = 0.300000012f * xSize;
+
+        AGO_fn_vMuzzlePoint(&stPos, &stPos, &stVecCopy);
+        xSize2 = AGO_fn_xRandomIn(xSize2, xSize2 - xSize2);
+        p_stPart = AGO_vCreatePart(0x6000, &stPos.xX, NULL, 0.100000001f, xSize2, xSize2, p_vMaterial);
+        if (p_stPart != NULL)
+            p_stPart->xParam70 = 500.0f;
+        break;
+    }
+    case 72:
+        CreateType72AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 83:
+        CreateType83AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 99:
+        AGO_fn_vAddType99(&stPos, &stVec, p_vMaterial, xSize);
+        break;
+    case 104:
+        CreateType104AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 105:
+        AGO_fn_vAddRandomCube(0x3e10, &stPos, &stVec, stVecCopy.xX, stVecCopy.xY, p_vMaterial, xSize);
+        break;
+    case 110: {
+        /* particule 17 d'opacité xSize (ramenée à 0..255 ; au-delà de 249 : 255) */
+        if (xSize < 0.0f)
+            xSize = 0.0f;
+        if (xSize > 249.0f)
+            xSize = 255.0f;
+        p_stPart = AGO_vCreatePart(17, &stPos.xX, &stVec.xX, xSize, 1.0f, 1.0f, p_vMaterial);
+        if (p_stPart != NULL)
+            p_stPart->xParam70 = xSize;
+        break;
+    }
+    case 120: {
+        /* jauge d'indice xSize : coin (pos.x, pos.y), coin (vec.x, vec.y), remplissage pos.z, opacité vec.z */
+        AGO_tdstGauge *p_stGauge = &AGO_g_a_stGauges[R3_FloatToS32(xSize)];
+        ubiS32 lAlpha = R3_FloatToS32(stVecCopy.xZ);
+
+        p_stGauge->xX1 = stPos.xX;
+        p_stGauge->xY1 = stPos.xY;
+        p_stGauge->xX2 = stVecCopy.xX;
+        p_stGauge->xY2 = stVecCopy.xY;
+        p_stGauge->p_stEmptyMaterial = (AGO_tdstMaterial_ *)AGO_g_p_vCustomIconMaterial;
+        p_stGauge->p_stFullMaterial = (AGO_tdstMaterial_ *)p_vMaterial;
+        p_stGauge->xPercent = stPos.xZ;
+        p_stGauge->lAlpha = lAlpha;
+        p_stGauge->ucViewport = AGO_C_ucAllViewports;
+        break;
+    }
+    case 125:
+        if (AGO_g_bUseCustomIconUVs != 0)
+            AddIconeWithUVs(&stPos.xX, &stVec.xX, xSize, p_vMaterial, AGO_g_a2_xIconUV1, AGO_g_a2_xIconUV2);
+        else
+            AddIcone(&stPos.xX, &stVec.xX, xSize, p_vMaterial);
+        break;
+    case 132:
+        AGO_fn_vAddType132(&stPos, &stVec, p_stVec, p_vMaterial, xSize);
+        break;
+    case 151: {
+        MTH_tdxReal xSize2 = AGO_fn_xRandomIn(0.100000001f, 0.400000006f);
+
+        p_stPart = AGO_vCreatePart(0x1a003, &stPos.xX, &stVec.xX, xSize, xSize2, xSize2, p_vMaterial);
+        if (p_stPart != NULL)
+            p_stPart->xParam70 = 0.00999999978f;
+        break;
+    }
+    case 155:
+        AGO_fn_vAddRandomCube(0x5003, &stPos, &stVec, stVecCopy.xX, stVecCopy.xY, p_vMaterial, xSize);
+        break;
+    case 156:
+        xSize = xSize + 1.0f;
+        GLI_g_xFrameLengthScale = 0.333333313f;
+        AGO_vCreatePart(0x10000, &stPos.xX, NULL, 2.0f, xSize, xSize, p_vMaterial);
+        break;
+    case 157:
+        AGO_vCreatePart(0x10006000, &stPos.xX, NULL, 2.0f, xSize, xSize, p_vMaterial);
+        break;
+    case 158:
+        AGO_fn_vAddType158(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 163:
+        AGO_fn_vAddType163(&stPos, &stVec, p_vMaterial);
+        break;
+    case 167:
+        AGO_g_ucUnknown28c94 = xSize > 0.00999999978f ? 1 : 0;
+        break;
+    case 175:
+        AGO_fn_vAddType175(&stPos, &stVec, &stVecCopy, p_vMaterial, xSize);
+        break;
+    case 176:
+        AGO_fn_vAddType176(&stPos, p_vMaterial, xSize);
+        break;
+    case 177:
+        stPos.xZ = stPos.xZ + 2.125f;
+        stVec.xX = AGO_fn_xRandomIn(-1.0f, 2.0f);
+        stVec.xY = AGO_fn_xRandomIn(-1.0f, 2.0f);
+        stVec.xZ = AGO_fn_xRandomIn(1.0f, 3.0f);
+        AGO_vCreatePart(0x4005, &stPos.xX, &stVec.xX, 1.0f, 0.100000001f, 0.100000001f, p_vMaterial);
+        break;
+    case 178: {
+        MTH3D_tdstVector stSpeed;
+
+        stPos.xZ = stPos.xZ + 2.11999989f;
+        stSpeed.xX = AGO_fn_xRandomIn(-2.0f, 4.0f);
+        stSpeed.xY = AGO_fn_xRandomIn(-2.0f, 4.0f);
+        xSize = xSize * 3.0f;
+        stSpeed.xZ = AGO_fn_xRandomIn(-2.0f, 4.0f);
+        AGO_vCreatePart(0x20006000, &stPos.xX, &stSpeed.xX, 1.0f, xSize, xSize, p_vMaterial);
+        break;
+    }
+    case 260:
+        GLI_fn_vDoCompleteFadeOut(15);
+        break;
+    case 262:
+        GLI_vDoCompleteFade(stPos.xX != 0.0f, &p_stVec->xX, xSize);
+        break;
+    case 500: {
+        /* triangle(s) : sommets UV1, UV2 et la position (et vec, UV1, position si (int)xSize est impair) */
+        ubiU32 ulParam = (ubiU32)R3_FloatToS32(xSize);
+
+        AGO_vCreateTriangle(AGO_g_a2_xIconUV1, AGO_g_a2_xIconUV2, &stPos.xX, AGO_g_p_vCustomIconMaterial, 0.0f, 0.0f,
+                            1.0f, 0.0f, 1.0f, 1.0f, AGO_g_xUnknown28cb4, ulParam);
+        if (ulParam & 1)
+            AGO_vCreateTriangle(&stVec.xX, AGO_g_a2_xIconUV1, &stPos.xX, AGO_g_p_vCustomIconMaterial, 0.0f, 1.0f,
+                                0.0f, 0.0f, 1.0f, 1.0f, AGO_g_xUnknown28cb4, ulParam);
+        break;
+    }
+    case 1201:
+        AGO_vCreatePart(19, &stPos.xX, NULL, 0.5f, xSize, xSize, p_vMaterial);
+        break;
+    case 1202:
+        CreateType1202AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 1203:
+        CreateType1203AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 1204:
+        CreateType1204AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 1205:
+        SND_fn_vSetNearestMicro(R3_FloatToS32(xSize));
+        break;
+    case 2021: {
+        MTH3D_tdstVector stStart = stPos, stEnd = stVecCopy;
+
+        p_stPart = AGO_vCreatePart(0x7000f000, &stStart.xX, &stEnd.xX, 2.0f, 0.699999988f, 0.699999988f,
+                                   p_vMaterial);
+        if (p_stPart != NULL)
+            p_stPart->xParam70 = 400.0f;
+        break;
+    }
+    case 2022: {
+        /* particule 0x4010000 marquée de l'identifiant (int)vec.x ; les particules de même identifiant sont
+         * ramenées à la position */
+        ubiU32 ulId = AGO_fn_ulFloatToU32(stVecCopy.xX), i;
+        MTH_tdxReal xRange, xSize1, xSize2;
+
+        GLI_g_xFrameLengthScale = 10.0f;
+        xRange = 2.0f * xSize - xSize;
+        xSize2 = AGO_fn_xRandomIn(xSize, xRange);
+        xSize1 = AGO_fn_xRandomIn(xSize, xRange);
+        p_stPart = AGO_vCreatePart(0x4010000, &stPos.xX, &stVec.xX, 0.150000006f, xSize1, xSize2, p_vMaterial);
+        if (p_stPart != NULL) {
+            p_stPart->xParam70 = 50.0f;
+            p_stPart->ulUnknown80 = ulId;
+        }
+        p_stPart = AGO_g_a_stParts;
+        for (i = 0; i < AGO_g_ulNbParts; i++, p_stPart++) {
+            if (p_stPart->ulUnknown80 == ulId)
+                p_stPart->stInitialPosition = stPos;
+        }
+        break;
+    }
+    case 2023:
+        AGO_fn_vAddSwarm(15, p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 2025:
+        AGO_vCreatePart(0xf019, &stPos.xX, &stVec.xX, 1.0f, xSize, xSize, p_vMaterial);
+        break;
+    case 2026:
+        AGO_vCreatePart(0xf020, &stPos.xX, &stVec.xX, 1.0f, 0.300000012f, 0.300000012f, p_vMaterial);
+        break;
+    case 2028:
+        AGO_fn_vAddSwarm(16, p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 2029:
+        AGO_fn_vAddType2029(&stPos, &stVec, p_vMaterial, xSize);
+        break;
+    case 2030: {
+        /* particule 0x30003000 orientée à l'opposé de la direction horizontale de p_stVec */
+        MTH_tdxReal xNorm2 = R3_FMA(stVecCopy.xX, stVecCopy.xX, stVecCopy.xY * stVecCopy.xY), xInv;
+
+        if (!(xNorm2 > 0.0f))
+            break;
+        xInv = -1.0f / (MTH_tdxReal)sqrt((double)xNorm2);
+        stVec.xZ = 0.0f;
+        stVec.xX = stVec.xX * xInv;
+        stVec.xY = stVec.xY * xInv;
+        p_stPart = AGO_vCreatePart(0x30003000, &stPos.xX, &stVec.xX, 2.0f, 0.200000003f, 1.5f, p_vMaterial);
+        if (p_stPart != NULL)
+            p_stPart->xParam70 = 255.0f;
+        break;
+    }
+    case 2031:
+        AGO_fn_vAddType2031(&stPos, &stVec, p_vMaterial);
+        break;
+    case 2900:
+        AGO_g_p_vUnknown429e8 = 1.0f == xSize ? p_vMaterial : NULL;
+        break;
+    case 3000:
+        AGO_g_p_vUnknown25eac = p_vMaterial;
+        AGO_g_hUnknown25eb0 = AGO_g_hParticleOwner;
+        break;
+    case 3001:
+    case 3006:
+    case 3007:
+    case 3301: {
+        /* particule AGO2 (2, 6, 7, 19) ; xSize nul : celles du type sont retirées */
+        ubiU32 ulAGO2Type = ulType == 3001 ? 2 : ulType == 3006 ? 6 : ulType == 3007 ? 7 : 19;
+
+        if (ulType == 3001 || ulType == 3301) {
+            AGO_fn_vSetV4D(&stV1, &stPos, 1.0f);
+            AGO_fn_vSetV4D(&stV2, &stVecCopy, 1.0f);
+        }
+        if (0.0f == xSize) {
+            AGO2_vClearParticlesOfThatType(ulAGO2Type);
+            break;
+        }
+        if (ulType == 3001 || ulType == 3301)
+            AGO_fn_p_stCreateAGO2(ulAGO2Type, &stV1, &stV2, p_vMaterial, NULL, 0.0f, 0.0f, 0.0f, 0.0f,
+                                  AGO_fn_ulFloatToU32(xSize));
+        else
+            AGO_fn_p_stCreateAGO2(ulAGO2Type, (AGO_V4D *)p_stPos, (AGO_V4D *)p_stVec, p_vMaterial, NULL, 0.0f, 0.0f,
+                                  0.0f, 0.0f, AGO_fn_ulFloatToU32(xSize));
+        break;
+    }
+    case 3002:
+        AGO_g_p_vType7Material = p_vMaterial;
+        break;
+    case 3003:
+        /* brouillard (supposé) : position et direction gardées dans AGO_g_stFogPosition / AGO_g_stFogDirection */
+        GLI_g_bRandomFog = 1;
+        AGO_g_stFogPosition.xX = p_stPos->xX;
+        AGO_g_stFogPosition.xY = p_stPos->xY;
+        AGO_g_stFogPosition.xZ = p_stPos->xZ;
+        AGO_g_stFogDirection.xX = p_stVec->xX;
+        AGO_g_stFogDirection.xY = p_stVec->xY;
+        AGO_g_stFogDirection.xZ = p_stVec->xZ;
+        AGO_fn_p_stCreateAGO2(3, &AGO_g_stFogPosition, &AGO_g_stFogDirection, p_vMaterial, NULL, 0.0f, 0.0f, 0.0f,
+                              0.0f, 0);
+        break;
+    case 3004:
+    case 3005:
+        AGO_fn_p_stCreateAGO2(ulType - 3000, (AGO_V4D *)p_stPos, (AGO_V4D *)p_stVec, p_vMaterial, NULL, 0.0f, 0.0f,
+                              0.0f, 0.0f, AGO_fn_ulFloatToU32(xSize));
+        break;
+    case 3009:
+        AGO_fn_p_stCreateAGO2(8, (AGO_V4D *)p_stPos, (AGO_V4D *)p_stVec, p_vMaterial, AGO_g_p_vCustomIconMaterial,
+                              0.0f, 0.0f, 0.0f, 0.0f, 10);
+        break;
+    case 3014:
+    case 3015:
+    case 3016:
+    case 3017:
+    case 3018:
+    case 3019: {
+        /* lumière AGO : couleur p_stVec (3014, rayon xSize) ou couleur fixe (rayon 500) */
+        AGO_V4D stColor;
+        MTH_tdxReal xRadius = 500.0f;
+
+        switch (ulType) {
+        case 3014:
+            AGO_fn_vSetV4D(&stColor, &stVecCopy, 0.0f);
+            xRadius = xSize;
+            break;
+        case 3015:
+            stColor.xX = 50.0f, stColor.xY = 120.0f, stColor.xZ = 255.0f, stColor.xW = 0.0f;
+            break;
+        case 3016:
+            stColor.xX = 0.0f, stColor.xY = 255.0f, stColor.xZ = 0.0f, stColor.xW = 0.0f;
+            break;
+        case 3017:
+            stColor.xX = 0.0f, stColor.xY = 127.0f, stColor.xZ = 255.0f, stColor.xW = 0.0f;
+            break;
+        case 3018:
+            stColor.xX = 0.0f, stColor.xY = 255.0f, stColor.xZ = 255.0f, stColor.xW = 0.0f;
+            break;
+        default:
+            stColor.xX = 0.0f, stColor.xY = 0.0f, stColor.xZ = 255.0f, stColor.xW = 0.0f;
+            break;
+        }
+        TestAddAGOLight(0, p_stPos, &stColor.xX, xRadius);
+        break;
+    }
+    case 3031:
+        if (AGO_fn_bNormalizeVec(p_stVec, &stVec, &stVecCopy)) {
+            p_stPart = AGO_vCreatePart(0x9000f000u, &stPos.xX, &stVec.xX, AGO_g_xUnknown28cb4, xSize, xSize,
+                                       p_vMaterial);
+            if (p_stPart != NULL)
+                R3_CopyWord(&p_stPart->xParam70, &AGO_g_a2_xIconUV1[0]);
+        }
+        break;
+    case 3100:
+    case 3101:
+    case 3200:
+    case 3201:
+        AGO_fn_p_stCreateAGO2(ulType == 3100 ? 10 : ulType == 3101 ? 13 : ulType == 3200 ? 11 : 12,
+                              (AGO_V4D *)p_stPos, (AGO_V4D *)p_stVec, p_vMaterial, NULL, xSize, 0.0f, 0.0f, 0.0f, 1);
+        break;
+    case 3102:
+        /* nuée 15 unique, réglages imposés (p_stPos et p_stVec de l'appelant récrits) */
+        if (AGO_g_bUseCustomIconUVs == 0)
+            break;
+        p_stPos->xZ = stPos.xZ + 3.0f;
+        p_stVec->xX = 100.0f;
+        p_stVec->xY = 2.5f;
+        p_stVec->xZ = 15.0f;
+        AGO_g_a2_xIconUV1[0] = 2.0f;
+        AGO_g_a2_xIconUV1[1] = 1.5f;
+        p_stPos->xZ = p_stPos->xZ + 1.0f;
+        p_stVec->xX = 4000.0f;
+        p_stVec->xY = 1.00999999f;
+        p_stVec->xZ = 15.0f;
+        AGO_g_a2_xIconUV1[0] = 255.0f;
+        AGO_g_a2_xIconUV1[1] = 255.0f;
+        AGO_g_a2_xIconUV1[2] = 5.0f;
+        if (AGO2_bIsTypeAlreadyExists(15) != NULL)
+            break;
+        AGO_fn_p_stCreateAGO2(15, (AGO_V4D *)p_stPos, (AGO_V4D *)p_stVec, p_vMaterial, NULL, 1.20000005f,
+                              AGO_g_a2_xIconUV1[0], AGO_g_a2_xIconUV1[1], AGO_g_a2_xIconUV1[2],
+                              AGO_fn_ulFloatToU32(p_stVec->xX));
+        break;
+    case 3252:
+        if (AGO_fn_bNormalizeVec(p_stVec, &stVec, &stVecCopy))
+            AGO_vCreatePart(0x20003100, &stPos.xX, &stVec.xX, xSize, 0.00999999978f, 0.00999999978f, p_vMaterial);
+        break;
+    case 3300:
+        AGO_g_p_vUnknown28ca8 = p_vMaterial;
+        break;
+    case 3400:
+        if (AGO_g_bUseCustomIconUVs == 0)
+            break;
+        AGO_fn_p_stCreateAGO2(15, (AGO_V4D *)p_stPos, (AGO_V4D *)p_stVec, p_vMaterial, NULL, xSize,
+                              AGO_g_a2_xIconUV1[0], AGO_g_a2_xIconUV1[1], AGO_g_a2_xIconUV1[2],
+                              AGO_fn_ulFloatToU32(stVecCopy.xX));
+        break;
+    case 3450:
+        if (AGO_g_bUseCustomIconUVs == 0)
+            break;
+        AGO_vCreatePart(0x6000, &stPos.xX, NULL, 2.0f, xSize, xSize, p_vMaterial);
+        break;
+    case 3500:
+        if (AGO_g_bUseCustomIconUVs == 0)
+            break;
+        if (AGO_g_p_vCustomIconMaterial != p_vMaterial)
+            AGO_vCreatePart(0x10000, &p_stPos->xX, NULL, 2.0f, 1.5f * xSize, 1.5f * xSize,
+                            AGO_g_p_vCustomIconMaterial);
+        AGO_fn_p_stCreateAGO2(14, (AGO_V4D *)p_stPos, (AGO_V4D *)p_stVec, p_vMaterial, NULL, xSize,
+                              AGO_g_a2_xIconUV1[0], AGO_g_a2_xIconUV1[1], AGO_g_a2_xIconUV1[2],
+                              AGO_fn_ulFloatToU32(p_stVec->xX));
+        break;
+    case 4000:
+        /* remise à zéro des lumières AGO */
+        AGO_g_ulUnknown21604 = 0;
+        AGO_g_ulUnknown21600 = 0;
+        AGO_g_p_vLightSpriteMaterial = NULL;
+        AGO_g_xUnknown215fc = 4.0f;
+        break;
+    case 4001: {
+        /* nouvelle lumière AGO à la position (150 au plus) ; xSize : rayon */
+        ubiU32 ulLight = AGO_g_ulUnknown21600;
+        ubiU32 ulNbActive;
+
+        if (!(ulLight < AGO_C_ulMaxLights))
+            break;
+        ulNbActive = AGO_g_ulUnknown21604;
+        LUM_g_a_stLightPositions[ulLight].xX = stPos.xX;
+        LUM_g_a_stLightPositions[ulLight].xY = stPos.xY;
+        LUM_g_a_stLightPositions[ulLight].xZ = stPos.xZ;
+        AGO_g_ulUnknown21600 = ulLight + 1;
+        LUM_g_a_stLightPositions[ulLight].xW = 1.0f;
+        LUM_g_a_cLightActive[ulLight] = 1;
+        AGO_g_ulUnknown21604 = ulNbActive + 1;
+        AGO_g_xUnknown215fc = xSize * xSize;
+        AGO_g_p_vLightSpriteMaterial = p_vMaterial;
+        break;
+    }
+    case 4002:
+        LUM_TestPosition(&stPos.xX);
+        break;
+    case 4003:
+        AGO_fn_p_stCreateAGO2(17, (AGO_V4D *)p_stPos, (AGO_V4D *)p_stVec, p_vMaterial, NULL, xSize, 0.0f, 0.0f, 0.0f,
+                              20);
+        break;
+    case 4010:
+    case 4011:
+        AGO_fn_p_stCreateAGO2(18, (AGO_V4D *)p_stPos, (AGO_V4D *)p_stVec, p_vMaterial, NULL, xSize,
+                              ulType == 4011 ? 1.0f : 0.0f, 0.0f, 0.0f, 0);
+        break;
+    case 4012:
+        AGO_vCreatePart(0xf000, &stPos.xX, NULL, 1.0f, xSize, xSize, p_vMaterial);
+        break;
+    case 4602:
+        GLI_fn_vDoCompleteFadeOut(10);
+        break;
+    case 4604:
+        AGO_fn_vAddType4604(&stPos, &stVec, p_vMaterial);
+        break;
+    case 4605: {
+        ubiS32 i;
+
+        for (i = 0; i < 3; i++) {
+            MTH_tdxReal xMin;
+
+            stVec.xX = AGO_fn_xRandomSpread(p_stVec->xZ);
+            stVec.xY = AGO_fn_xRandomSpread(p_stVec->xZ);
+            xMin = 1.20000005f * p_stVec->xZ;
+            stVec.xZ = AGO_fn_xRandomIn(xMin, R3_FMS(1.79999995f, p_stVec->xZ, xMin));
+            AGO_vCreatePart(0x3001, &stPos.xX, &stVec.xX, 1.0f, 0.5f * p_stVec->xX, 0.5f * p_stVec->xY, p_vMaterial);
+        }
+        break;
+    }
+    case 4606:
+        GLI_vAddLifeBars(88.5630035f, 87.2600021f, stPos.xZ, stVecCopy.xX, stVecCopy.xY, stVecCopy.xZ, p_vMaterial,
+                         xSize);
+        break;
+    case 4607: {
+        /* cinq particules 0x10005100 tirées sur le segment position → p_stVec (en X et Y) */
+        MTH3D_tdstVector stPoint;
+        ubiU32 i;
+
+        for (i = 0; i < 5; i++) {
+            MTH_tdxReal xX0 = stPos.xX, xY0;
+
+            stPoint.xX = R3_FMA(stVec.xX - xX0, (MTH_tdxReal)rand() / AGO_C_xRandMax, xX0);
+            xY0 = stPos.xY;
+            stPoint.xZ = stPos.xZ;
+            stPoint.xY = R3_FMA(stVec.xY - xY0, (MTH_tdxReal)rand() / AGO_C_xRandMax, xY0);
+            AGO_vCreatePart(0x10005100, &stPoint.xX, NULL, 1.0f, 0.200000003f, 0.200000003f, p_vMaterial);
+        }
+        break;
+    }
+    case 4608: {
+        MTH4D_tdstVector stDirection;
+
+        stDirection.xX = AGO_g_a2_xIconUV1[0];
+        stDirection.xY = AGO_g_a2_xIconUV1[1];
+        stDirection.xZ = AGO_g_a2_xIconUV1[2];
+        stDirection.xW = 0.0f;
+        AGO_vCreateFootStep(&stPos.xX, &stVec.xX, stDirection, p_vMaterial);
+        break;
+    }
+    case 5606:
+        GLI_vAddBigBossLifeBars(91.5630035f, 90.7600021f, stVecCopy.xX, stVecCopy.xY, stVecCopy.xZ, p_vMaterial,
+                                xSize);
+        break;
+    case 7000:
+        CreateType1204AGO(&stPos, &stVec, p_vMaterial, xSize);
+        break;
+    case 7005:
+        WaterFx_Perturb(&p_stPos->xX, xSize);
+        break;
+    case 7006:
+        WaterFx_SetPerturbationMode(&p_stPos->xX, R3_FloatToS32(stVecCopy.xX), xSize);
+        break;
+    case 7007:
+        WaterFx_SetPosition(&p_stPos->xX, &p_stVec->xX);
+        break;
+    case 7008: {
+        MTH_tdxReal xSize1, xSize2;
+
+        xSize1 = p_stVec->xX + AGO_fn_xRandomSpread(stVecCopy.xZ);
+        xSize2 = p_stVec->xY + AGO_fn_xRandomSpread(p_stVec->xZ);
+        stVec.xX = AGO_fn_xRandomScaled(xSize);
+        AGO_vCreatePart(0xf021, &stPos.xX, &stVec.xX, 1.0f, xSize1, xSize2, p_vMaterial);
+        break;
+    }
+    /* types sans effet */
+    case 100: case 101: case 102: case 103: case 170: case 171: case 261: case 300: case 1242: case 2024: case 2027:
+    case 2032: case 2033: case 2034: case 2901: case 2902: case 3008: case 3010: case 3020: case 3030: case 3251:
+    case 3299: case 4500: case 4600: case 4601: case 4603: case 5000: case 5001: case 5002: case 5003: case 5004:
+    case 5005: case 5006: case 5007: case 5008: case 5009: case 5010: case 5011: case 5012: case 5013: case 7001:
+    case 7002:
+        break;
+    default:
+        AGO_vCreatePart(0x4010000, &stPos.xX, NULL, 2.0f, 1.0f, 1.0f, p_vMaterial);
+        break;
     }
 }
 
@@ -2534,3 +4393,87 @@ void AGO_vProcessPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
     if (!(p_stPart->ulFlags & AGO_C_ulFlagDead))
         AGO_vDisplayPart(ulIndex, p_stVpt);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+MTH_tdxReal AGO_g_a2_xIconUV1[3];   /* données+0x28cc8 */
+MTH_tdxReal AGO_g_a2_xIconUV2[3];   /* données+0x28cbc */
+MTH_tdxReal AGO_g_a3_xType132Angles[3];   /* données+0x43ec */
+AGO_tdstBitmap AGO_g_a_stBitmaps[20];   /* données+0x25eb8 */
+AGO_tdstFootStep AGO_g_a_stFootSteps[AGO_C_ulMaxFootSteps];   /* données+0x20018 */
+AGO_tdstGauge AGO_g_a_stGauges[40];   /* données+0x26138 */
+AGO_tdstIcon AGO_g_a_stIcons[200];   /* données+0x266d8 */
+AGO_tdstPart AGO_g_a_stParts[800];   /* données+0x28ce0 */
+AGO_tdstTriangle AGO_g_a_stTriangles[AGO_C_ulMaxTriangles];   /* données+0x22008 */
+ubiU32 AGO_g_bAGO2TypesRegistered;   /* données+0x25ea8 */
+ubiU32 AGO_g_bDisplaying2D;   /* données+0x28c9c */
+ubiU8 AGO_g_bKeepBitmapSurfaces = 0x1u;   /* données+0x43e8 */
+ubiS32 AGO_g_bSpecialCharactersMode;   /* données+0x441c */
+ubiS32 AGO_g_bTimeFrozen;   /* données+0x4420 */
+ubiU32 AGO_g_bUnknownae38 = 0x1u;   /* données+0xae38 */
+ubiS8 AGO_g_bUseCustomIconUVs;   /* données+0x28cb8 */
+HIE_tdstSuperObject *AGO_g_hParticleOwner;   /* données+0x16bb28 */
+HIE_tdstSuperObject *AGO_g_hUnknown25eb0;   /* données+0x25eb0 */
+ubiS32 AGO_g_lIconTextureState;   /* données+0x19a5f8 */
+ubiS32 AGO_g_lNbLimitedParts;   /* données+0x28c84 */
+void *AGO_g_p_vCustomIconMaterial;   /* données+0x28cac */
+void *AGO_g_p_vLightSpriteMaterial;   /* données+0x215f8 */
+void *AGO_g_p_vType7Material;   /* données+0x28cb0 */
+void *AGO_g_p_vUnknown25eac;   /* données+0x25eac */
+void *AGO_g_p_vUnknown28ca8;   /* données+0x28ca8 */
+void *AGO_g_p_vUnknown429e8;   /* données+0x429e8 */
+AGO_V4D AGO_g_stFogDirection;   /* données+0x25e88 */
+AGO_V4D AGO_g_stFogPosition;   /* données+0x25e98 */
+MTH3D_tdstVector AGO_g_stMainCharPosition;   /* données+0x28c70 */
+MTH3D_tdstVector AGO_g_stMainCharPosition2;   /* données+0x28c58 */
+MTH3D_tdstVector AGO_g_stMainCharPrevPosition;   /* données+0x28c64 */
+MTH3D_tdstVector AGO_g_stUnknownae2c = {-0x1.0000000000000p-1f, 0x1.0000000000000p-1f};   /* données+0xae2c */
+ubiU8 AGO_g_ucCurrentViewportId;   /* données+0x1f0965 */
+ubiU8 AGO_g_ucUnknown28c7c;   /* données+0x28c7c */
+ubiU8 AGO_g_ucUnknown28c94;   /* données+0x28c94 */
+ubiU8 AGO_g_ucUnknown28ca0;   /* données+0x28ca0 */
+ubiU32 AGO_g_ulNbFootSteps;   /* données+0x20010 */
+ubiU32 AGO_g_ulNbParts;   /* données+0x429e4 */
+ubiU32 AGO_g_ulNbTriangles;   /* données+0x22004 */
+ubiU32 AGO_g_ulTimerCurrent;   /* données+0x429f0 */
+ubiU32 AGO_g_ulTimerPrevious;   /* données+0x429ec */
+ubiU32 AGO_g_ulTriangleTimeStamp;   /* données+0x22000 */
+ubiU32 AGO_g_ulUnknown21600;   /* données+0x21600 */
+ubiU32 AGO_g_ulUnknown21604;   /* données+0x21604 */
+ubiU32 AGO_g_ulUnknown28c98;   /* données+0x28c98 */
+ubiU32 AGO_g_ulUnknown28ca4;   /* données+0x28ca4 */
+ubiU32 AGO_g_ulUnknown28cdc;   /* données+0x28cdc */
+MTH_tdxReal AGO_g_xFrameParam;   /* données+0x28c88 */
+MTH_tdxReal AGO_g_xFrozenTime;   /* données+0x4424 */
+MTH_tdxReal AGO_g_xNextType10Time;   /* données+0x4404 */
+MTH_tdxReal AGO_g_xNextType1204Time;   /* données+0x4408 */
+MTH_tdxReal AGO_g_xNextType26Time;   /* données+0x4400 */
+MTH_tdxReal AGO_g_xNextType27Time;   /* données+0x43fc */
+MTH_tdxReal AGO_g_xNextType31Time;   /* données+0x43f8 */
+MTH_tdxReal AGO_g_xNextType67Time;   /* données+0x4410 */
+MTH_tdxReal AGO_g_xNextType83Time;   /* données+0x440c */
+MTH_tdxReal AGO_g_xUnknown215fc;   /* données+0x215fc */
+MTH_tdxReal AGO_g_xUnknown28c80;   /* données+0x28c80 */
+MTH_tdxReal AGO_g_xUnknown28c8c;   /* données+0x28c8c */
+MTH_tdxReal AGO_g_xUnknown28cb4;   /* données+0x28cb4 */
+MTH_tdxReal AGO_g_xUnknown28cd4;   /* données+0x28cd4 */
+ubiS32 GAM_g_lFixClippingParam = -1;   /* données+0xae3c */
+ubiU8 GLI_g_bDrawingWorldSprite;   /* données+0x20a7f0 */
+ubiS8 GLI_g_bRandomFog;   /* données+0x28c95 */
+ubiU8 GLI_g_bWorldSpriteFlag;   /* données+0x20a7f1 */
+ubiU8 GLI_g_ucWorldSpriteResult;   /* données+0x20a7f2 */
+MTH_tdxReal GLI_g_xCurrentTime;   /* données+0x28c90 */
+MTH_tdxReal GLI_g_xCyclingTexturesTime;   /* données+0x20a7fc */
+MTH_tdxReal GLI_g_xFrameLengthScale;   /* données+0x28cd8 */
+MTH_tdxReal GLI_g_xWorldSpriteParam;   /* données+0x20a7f4 */
+ubiU32 HIE_g_ulFakeInstanceCondition;   /* données+0x1f89e0 */
+ubiS8 LUM_g_a_cLightActive[150];   /* données+0x21608 */
+MTH4D_tdstVector LUM_g_a_stLightPositions[150];   /* données+0x216a0 */
+ubiU8 SCT_g_bOnlySpecialCharacters;   /* données+0x16bb24 */
+#endif /* R3_NATIVE */

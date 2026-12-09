@@ -957,3 +957,16 @@ tdstNodeInterpret *fn_p_ComputeJumpImpulsion(HIE_tdstSuperObject *hSO, tdstNodeI
     }
     return AI_fn_p_stReturnVector(p_stNode, p_stParam, &stSpeed);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiS32 AI_g_bJumpExtraHeight;   /* données+0x1ef190 */
+MTH_tdxReal MEC_g_xMechanicParam327 = 0x1.0000000000000p+0f;   /* données+0x10e8c */
+MTH_tdxReal MEC_g_xMechanicParam328 = 0x1.0000000000000p+0f;   /* données+0x10e90 */
+#endif /* R3_NATIVE */

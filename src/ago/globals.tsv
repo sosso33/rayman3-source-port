@@ -19,9 +19,9 @@ AGO_g_xUnknown28c8c	0x28c8c	4	float : remis à 0 par AGO_vInit (AGO_vProcessAllP
 AGO_g_ucUnknown28c94	0x28c94	1	ubiU8 : remis à 0 par AGO_vInit (AGO_vAddParticle…)
 AGO_g_ucUnknown28ca0	0x28ca0	1	ubiU8 : remis à 0 par AGO_vInit (AGO_vAddParticleContd, AGO_vProcessAllParts)
 AGO_g_ulUnknown28ca4	0x28ca4	4	ubiU32 : remis à 0 par AGO_vInit
-AGO_g_ulUnknown28ca8	0x28ca8	4	ubiU32 : remis à 0 par AGO_vInit (AGO_vAddParticleContd)
+AGO_g_p_vUnknown28ca8	0x28ca8	4	void * : matériau rangé par AGO_vAddParticleContd (type 3300) ; remis à 0 par AGO_vInit
 AGO_g_p_vType7Material	0x28cb0	4	void * : matériau du dernier type 7 d AGO_vAddParticle ; remis à 0 par AGO_vInit (AGO_vProcessPart)
-AGO_g_ulUnknown429e8	0x429e8	4	ubiU32 : remis à 0 par AGO_vInit (AGO_vAddParticleContd)
+AGO_g_p_vUnknown429e8	0x429e8	4	void * : matériau rangé par AGO_vAddParticleContd (type 2900 avec xSize = 1, sinon NULL) ; remis à 0 par AGO_vInit
 AGO_g_ulNbFootSteps	0x20010	4	ubiU32 : nombre de traces de pas (supposé ; AGO_vCreateFootStep, éléments de 56 octets en 0x20018)
 AGO_g_p_vLightSpriteMaterial	0x215f8	4	void* : matériau des sprites des lumières (AGO_vReDisplayAllParts) ; remis à 0 par AGO_vInit (AGO_vAddParticleContd, LUM_TestPosition… ; supposé)
 AGO_g_xUnknown215fc	0x215fc	4	float : 4 après AGO_vInit
@@ -80,3 +80,22 @@ AGO_g_xNextType10Time	0x4404	4	float : heure (s) avant laquelle AGO_vAddParticle
 AGO_g_xNextType26Time	0x4400	4	float : heure (s) avant laquelle AGO_vAddParticle ne crée pas de type 26 (zone du TOC)
 AGO_g_xNextType27Time	0x43fc	4	float : heure (s) avant laquelle AGO_vAddParticle ne crée pas de type 27 (zone du TOC)
 AGO_g_xNextType31Time	0x43f8	4	float : heure (s) avant laquelle AGO_vAddParticle ne crée pas de type 31 (zone du TOC)
+AGO3_g_bDigitalScoreVisible	0xafc8	4	ubiU32 : compteur à chiffres affiché (1 au départ ; testé par DisplayScore)
+AGO3_g_ulScoreIconIndex	0xafe8	4	ubiU32 : icône de la rangée 1 du compteur (indice dans la table code+0x295fc8 ; 1 au départ)
+AGO3_g_a4_xScoreBackgroundUV	0xaff0	16	float[4] : U1, V1, U2, V2 du fond du compteur à chiffres
+AGO3_g_a4_xScoreBackgroundRect	0x169360	16	float[4] : rectangle du fond du compteur (pourcentages ; X1, Y1, X2, Y2)
+AGO3_g_a2_xScoreRowY	0x169378	8	float[2] : décalage vertical de chaque rangée de chiffres
+AGO3_g_a2_xScoreRowRolling	0x1693a0	8	float[2] : rangée à chiffres déroulants si non nul
+AGO3_g_a2_a5_xScoreRollingDigits	0x1693a8	40	float[2][5] : valeur réelle de chaque chiffre déroulant
+AGO3_g_a2_stScoreDigitSize	0x169410	16	{float, float}[2] : largeur et hauteur d un chiffre de chaque rangée
+AGO3_g_a6_xScoreIconOffset	0x169420	24	float[6] : décalages de l icône de la rangée 1 ([0] : X, [5] : Y ; autres inconnus)
+AGO3_g_a4_xScoreIconSize	0x169438	16	float[4] : largeur, hauteur de l étiquette, puis de l icône de la rangée 1
+AGO3_g_a2_a5_stScoreDigitPos	0x169448	80	{float, float}[2][5] : position de chaque chiffre
+AGO3_g_xScoreRollOffset	0x16949c	4	float : décalage V du chiffre déroulant entre 9 et 0
+AGO3_g_a2_a5_ulScoreDigits	0x1694a8	40	ubiU32[2][5] : valeur de chaque chiffre fixe
+AGO_g_stUnknownae2c	0xae2c	12	MTH3D_tdstVector : dérive des spirales de type 22, × xParam58 × durée de trame (AGO_vDisplayPart ; zone du TOC, adressée par addi r2 ; supposé : vent)
+AGO_g_p_vUnknown25eac	0x25eac	4	void * : matériau rangé par AGO_vAddParticleContd (type 3000)
+AGO_g_hUnknown25eb0	0x25eb0	4	HIE_tdstSuperObject * : copie de AGO_g_hParticleOwner rangée avec AGO_g_p_vUnknown25eac (type 3000)
+AGO_g_stFogDirection	0x25e88	16	AGO_V4D : vecteur de la particule AGO2 de type 3 (AGO_vAddParticleContd, type 3003, qui pose GLI_g_bRandomFog ; supposé : brouillard)
+AGO_g_stFogPosition	0x25e98	16	AGO_V4D : position de la particule AGO2 de type 3 (idem)
+AGO_g_a3_xType132Angles	0x43ec	12	float[3] : trois angles qui tournent (3,16 / 6,9 / 1 radian par seconde) et orientent les particules du type 132 (zone du TOC)

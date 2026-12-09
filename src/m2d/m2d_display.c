@@ -609,3 +609,19 @@ void fn_vDisplayInGameMenu2D(GLD_tdstViewportAttributes *p_stVpt)
                                          M2D_C_ulColorText);
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU32 M2D_g_a_ulEnvMedalScore[9] = {0x5154u, 0xadd4u, 0x652cu, 0xe290u, 0xd8ccu, 0x6908u, 0x684cu, 0xaab4u, 0xbb80u};   /* données+0x126a8 */
+signed char M2D_g_cShakeSign = 1;   /* données+0x12698 */
+struct GLI_tdstMaterial_ *M2D_g_p_stBackgroundMaterial;   /* données+0x2572f0 */
+struct GLI_tdstMaterial_ *M2D_g_p_stRectangleMaterial;   /* données+0x2572e8 */
+char *M2D_g_szMessageText;   /* données+0x27087c */
+MTH_tdxReal M2D_g_xShakeAmplitude = 0x1.4000000000000p+2f;   /* données+0x12694 */
+#endif /* R3_NATIVE */

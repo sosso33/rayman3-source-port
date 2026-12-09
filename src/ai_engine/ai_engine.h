@@ -62,7 +62,9 @@ typedef struct tdstA3dGeneral {
     ubiU8 aUnknown2a[0x34 - 0x2a];
     ubiU16 uwFirstFrame;                      /* +0x34 indice de la première trame dans A3D_g_p_stFrames */
     ubiU16 uwFirstChannel;                    /* +0x36 indice du premier canal dans A3D_g_p_stChannels */
-    ubiU8 aUnknown38[0x3c - 0x38];
+    ubiU8 aUnknown38[0x3a - 0x38];
+    ubiU16 uwFirstMorphData;                  /* +0x3a indice de la première entrée (38 octets) dans A3D_g_p_vTable384
+                                                 (PLA_fn_bDoAnimPlayerForCharacter) */
 } tdstA3dGeneral;
 R3_CHECK_OFFSET(tdstA3dGeneral, uwNbChannels, 0x0e);
 R3_CHECK_OFFSET(tdstA3dGeneral, uwFirstFrame, 0x34);

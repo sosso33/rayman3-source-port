@@ -163,3 +163,15 @@ tdstNodeInterpret *fn_p_stFunctPS2(HIE_tdstSuperObject *hSO, tdstNodeInterpret *
     p_stParam->eType = AI_C_eGetSetTypeInteger;
     return p_stNode;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+HIE_tdstSuperObject *AI_g_hLastSpoFlagPerso;   /* données+0x16b934 */
+ubiS32 AI_g_lPS2Value4000 = 1;   /* données+0x4438 */
+#endif /* R3_NATIVE */

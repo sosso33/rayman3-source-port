@@ -545,3 +545,30 @@ ubiS32 IPO_fn_vSetRadiosityToArray(IPO_tdstInstanciatedPhysicalObject *hIPO, ubi
     IPO_fn_vCopyBlock(ISI_fn_dGetVertexRLILODLightMapU(hIPO->d_hRadiosityTables[cIndex], 0), d_vSrcU, lSize);
     return 1;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+char *IPO_g_a_szRLITableNames[10];   /* données+0x1eed48 */
+ubiS8 IPO_g_cTransitionBlocked = 1;   /* données+0x10ba0 */
+ubiS8 IPO_g_cTransitionInProgress;   /* données+0x1eed38 */
+ubiS8 IPO_g_cTransitionType;   /* données+0x1eed40 */
+ISI_tdstColor IPO_g_stNullRLIColor;   /* données+0x1eecf8 */
+ubiU8 IPO_g_ucAddTable;   /* données+0x1eed1c */
+ubiU8 IPO_g_ucCurrentTable;   /* données+0x1eed1f */
+ubiU8 IPO_g_ucNextTable;   /* données+0x1eed1e */
+ubiU8 IPO_g_ucTargetTable;   /* données+0x1eed1d */
+ubiU32 IPO_g_ulChangeCounter;   /* données+0x1eed3c */
+ubiU32 IPO_g_ulLastFrameTime;   /* données+0x1eed30 */
+ubiU32 IPO_g_ulTransitionDuration;   /* données+0x1eed34 */
+MTH_tdxReal IPO_g_xAddTarget;   /* données+0x1eed18 */
+MTH_tdxReal IPO_g_xCurrentRatio;   /* données+0x1eed28 */
+MTH_tdxReal IPO_g_xLastRatio;   /* données+0x1eed24 */
+MTH_tdxReal IPO_g_xRatioStep;   /* données+0x1eed2c */
+MTH_tdxReal IPO_g_xSpeed;   /* données+0x1eed20 */
+#endif /* R3_NATIVE */

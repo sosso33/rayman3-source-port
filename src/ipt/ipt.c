@@ -575,3 +575,18 @@ void IPT_fn_vActivateAllEntryElements(void)
     for (i = 0; i < IPT_g_stInput.ulNumberOfEntryElement; i++, p_stEntry++)
         IPT_fn_vActivateOne(p_stEntry, IPT_g_stInput.d_stEntryElementArray);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+IPT_tdstKeyConversion IPT_g_a_stAzertyToQwerty[8] = {{16, 30}, {17, 44}, {30, 16}, {39, 51}, {44, 17}, {50, 39}, {51, 50}, {-1, -1}};   /* données+0x12ca0 */
+IPT_tdstJoyButtonCode IPT_g_a_stJoyButtonCodes[76];   /* données+0x12ff8 */
+IPT_tdstKeyToTest IPT_g_a_stKeysToTest[103];   /* données+0x12cc0 */
+ubiU32 IPT_g_a_ulJoyButtonMask[IPT_C_lNbJoyButtons] = {0x1u};   /* données+0x132a8 */
+ubiU8 IPT_g_bIsEnabled = 0x1u;   /* données+0x10d48 */
+#endif /* R3_NATIVE */

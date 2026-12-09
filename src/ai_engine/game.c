@@ -704,3 +704,36 @@ ACP_tdxBool fn_bObjectTypeVoiceInfo(ubiS32 lObject, ubiS32 lUnused, char *szBuff
         szSuffix = "";
     return strncat(szBuffer, szSuffix, (R3_size_t)(lSize - (ubiS32)strlen(szBuffer))) != NULL;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+char DPT_g_a_cDataPaths[14336];   /* données+0x1861d8 */
+char GAM_g_a_szBinarizedLevelNames[100][GAM_C_ulLevelNameSize];   /* données+0x24c618 */
+ubiU8 GAM_g_a_ucDynSpoMatrices[26400];   /* données+0x24f010 */
+ubiU8 GAM_g_bTransitionEnded;   /* données+0x255a3d */
+ubiU8 GAM_g_bTransitionStarted;   /* données+0x255a40 */
+ubiS32 GAM_g_lCurrentSnapShot = -1;   /* données+0x120f8 */
+ubiS32 GAM_g_lLastSnapShot = -1;   /* données+0x120fc */
+ubiS32 GAM_g_lRandomPadX;   /* données+0x16f684 */
+ubiS32 GAM_g_lRandomPadY;   /* données+0x16f680 */
+tdstEngineStructure GAM_g_stEngineStructure;   /* données+0x275558 */
+char GAM_g_szSoundDataPath[256];   /* données+0x24b6b0 */
+ubiU8 GAM_g_ucModuleId = 0xffu;   /* données+0x133c2 */
+ubiU8 GAM_g_ucNbBinarizedLevels;   /* données+0x24d7ac */
+ubiU32 GAM_g_ulNbDynSpoMatrices;   /* données+0x24f00c */
+ubiU32 GAM_g_ulTransitionThreadId;   /* données+0x2558c0 */
+void *M2D_g_a_hAlbumSnapShots[2];   /* données+0x2572d8 */
+tdstM2DAlbum M2D_g_stAlbum;   /* données+0x26f9b8 */
+char M2D_g_szKeyDown[8] = {92, 102, 49, 58, 100, 0, 0, 0};   /* données+0x1264c */
+char M2D_g_szKeyLeft[8] = {92, 102, 49, 58, 108, 0, 0, 0};   /* données+0x1265c */
+char M2D_g_szKeyRight[8] = {92, 102, 49, 58, 114, 0, 0, 0};   /* données+0x12654 */
+char M2D_g_szKeyUp[8] = {92, 102, 49, 58, 117, 0, 0, 0};   /* données+0x12644 */
+char *M2D_g_szUnknownKey = 0 /* code+0x29d458 ? : pas en C */;   /* données+0x1263c */
+MTH_tdxReal SND_g_a_xIntToDecibel[128] = {-0x1.9000000000000p+6f, -0x1.5147ae0000000p+5f, -0x1.228f5c0000000p+5f, -0x1.06b8520000000p+5f, -0x1.e5999a0000000p+4f, -0x1.c68f5c0000000p+4f, -0x1.ad1eb80000000p+4f, -0x1.97851e0000000p+4f, -0x1.84f5c20000000p+4f, -0x1.7451ec0000000p+4f, -0x1.65999a0000000p+4f, -0x1.5851ec0000000p+4f, -0x1.4c00000000000p+4f, -0x1.40cccc0000000p+4f, -0x1.3666660000000p+4f, -0x1.2ccccc0000000p+4f, -0x1.23ae140000000p+4f, -0x1.1b33340000000p+4f, -0x1.1333340000000p+4f, -0x1.0b851e0000000p+4f, -0x1.0451ec0000000p+4f, -0x1.fae1480000000p+3f, -0x1.edc2900000000p+3f, -0x1.e147ae0000000p+3f, -0x1.d570a40000000p+3f, -0x1.c9eb860000000p+3f, -0x1.beb8520000000p+3f, -0x1.b428f60000000p+3f, -0x1.a9eb860000000p+3f, -0x1.a000000000000p+3f, -0x1.96b8520000000p+3f, -0x1.8d70a40000000p+3f, -0x1.847ae20000000p+3f, -0x1.7bd70a0000000p+3f, -0x1.7333340000000p+3f, -0x1.6b33340000000p+3f, -0x1.6333340000000p+3f, -0x1.5b851e0000000p+3f, -0x1.5428f60000000p+3f, -0x1.4ccccc0000000p+3f, -0x1.4570a40000000p+3f, -0x1.3eb8520000000p+3f, -0x1.37ae140000000p+3f, -0x1.3147ae0000000p+3f, -0x1.2ae1480000000p+3f, -0x1.247ae20000000p+3f, -0x1.1e147a0000000p+3f, -0x1.1800000000000p+3f, -0x1.123d700000000p+3f, -0x1.0c7ae20000000p+3f, -0x1.06b8520000000p+3f, -0x1.0147ae0000000p+3f, -0x1.f70a3e0000000p+2f, -0x1.eccccc0000000p+2f, -0x1.e1eb860000000p+2f, -0x1.d7ae140000000p+2f, -0x1.cd70a40000000p+2f, -0x1.c3d70a0000000p+2f, -0x1.b9999a0000000p+2f, -0x1.b000000000000p+2f, -0x1.a666660000000p+2f, -0x1.9d70a40000000p+2f, -0x1.947ae20000000p+2f, -0x1.8b851e0000000p+2f, -0x1.828f5c0000000p+2f, -0x1.79999a0000000p+2f, -0x1.7147ae0000000p+2f, -0x1.6851ec0000000p+2f, -0x1.6000000000000p+2f, -0x1.57ae140000000p+2f, -0x1.5000000000000p+2f, -0x1.47ae140000000p+2f, -0x1.4000000000000p+2f, -0x1.3851ec0000000p+2f, -0x1.30a3d80000000p+2f, -0x1.28f5c20000000p+2f, -0x1.2147ae0000000p+2f, -0x1.1a3d700000000p+2f, -0x1.128f5c0000000p+2f, -0x1.0b851e0000000p+2f, -0x1.047ae20000000p+2f, -0x1.fae1480000000p+1f, -0x1.eccccc0000000p+1f, -0x1.e000000000000p+1f, -0x1.d1eb860000000p+1f, -0x1.c51eb80000000p+1f, -0x1.b70a3e0000000p+1f, -0x1.aa3d700000000p+1f, -0x1.9d70a40000000p+1f, -0x1.90a3d80000000p+1f, -0x1.83d70a0000000p+1f, -0x1.7851ec0000000p+1f, -0x1.6b851e0000000p+1f, -0x1.5eb8520000000p+1f, -0x1.5333340000000p+1f, -0x1.47ae140000000p+1f, -0x1.3c28f60000000p+1f, -0x1.2f5c280000000p+1f, -0x1.23d70a0000000p+1f, -0x1.1851ec0000000p+1f, -0x1.0e147a0000000p+1f, -0x1.028f5c0000000p+1f, -0x1.ee147a0000000p+0f, -0x1.d9999a0000000p+0f, -0x1.c28f5c0000000p+0f, -0x1.ae147a0000000p+0f, -0x1.970a3e0000000p+0f, -0x1.828f5c0000000p+0f, -0x1.6e147a0000000p+0f, -0x1.59999a0000000p+0f, -0x1.451eb80000000p+0f, -0x1.30a3d80000000p+0f, -0x1.1c28f60000000p+0f, -0x1.07ae140000000p+0f, -0x1.e666660000000p-1f, -0x1.bd70a40000000p-1f, -0x1.99999a0000000p-1f, -0x1.70a3d80000000p-1f, -0x1.4ccccc0000000p-1f, -0x1.23d70a0000000p-1f, -0x1.0000000000000p-1f, -0x1.b851ec0000000p-2f, -0x1.6666660000000p-2f, -0x1.1eb8520000000p-2f, -0x1.ae147a0000000p-3f, -0x1.1eb8520000000p-3f, -0x1.1eb8520000000p-4f};   /* données+0x12960 */
+#endif /* R3_NATIVE */

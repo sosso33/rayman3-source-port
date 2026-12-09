@@ -158,3 +158,18 @@ void fn_vUpdateLight(HIE_tdstSuperObject *hSO)
         GEO_vSetPointOfObject(FX_fn_p_stMSLight(hSO)->p_stVisuLight, &stShowPosition, 1);
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU8 FX_g_bShowLights;   /* données+0x278cf0 */
+MTH_tdxReal FX_g_xLightAngleX;   /* données+0x4518 */
+MTH_tdxReal FX_g_xLightAngleY;   /* données+0x4514 */
+MTH_tdxReal FX_g_xLightAngleZ;   /* données+0x4510 */
+MTH_tdxReal FX_g_xLightPulseStep = 0x1.99999a0000000p-3f;   /* données+0x450c */
+#endif /* R3_NATIVE */

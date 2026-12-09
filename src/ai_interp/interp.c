@@ -719,3 +719,21 @@ tdstNodeInterpret *fn_p_stEngineGotoKeyWord(HIE_tdstSuperObject *hSO, tdstNodeIn
     }
     return p_stTarget;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU8 AI_g_bMetaActionRunning;   /* données+0x16fcea */
+ubiU8 AI_g_bScheduleRunning;   /* données+0x16fce9 */
+tdstIntelligence *AI_g_p_stCurrentIntelligence;   /* données+0x16fcec */
+tdstNodeInterpret *AI_g_p_stCurrentSubRoutineNode;   /* données+0x16fce4 */
+ubiU8 AI_g_ucCurrentRule;   /* données+0x16fceb */
+ubiU8 AI_g_ucSubRoutineDepth;   /* données+0x16fce8 */
+MTH_tdxReal AI_g_xDistanceWaypointMax;   /* données+0x16fbec */
+MTH_tdxReal AI_g_xDistanceWaypointMin;   /* données+0x16fbf0 */
+#endif /* R3_NATIVE */

@@ -622,3 +622,69 @@ void fn_vSpecificManageMenu2D(void)
     fn_vCloseMenu2D();
     GAM_fn_vAskToChangeLevel((char *)SAV2_g_stList.stFixed.aUnknownC0, 0);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+GAM_tdstOptions GAM_g_stOptions;   /* données+0x24c480 */
+ubiS32 IPT_g_lPadInvertAxis0;   /* données+0x257274 */
+ubiS32 IPT_g_lPadInvertAxis1;   /* données+0x257278 */
+ubiS32 M2D_g_a_lSubMenuStack[5];   /* données+0x2587a8 */
+ubiU32 M2D_g_a_stEnvScore[20];   /* données+0x2572f8 */
+char *M2D_g_a_szMenuLevels[10] = {0 /* code+0x29d39c ? : pas en C */, 0 /* code+0x29d3a4 ? : pas en C */, 0 /* code+0x29d3ad ? : pas en C */, 0 /* code+0x29d3b5 ? : pas en C */, 0 /* code+0x29d3be ? : pas en C */, 0 /* code+0x29d3c6 ? : pas en C */, 0 /* code+0x29d3cf ? : pas en C */, 0 /* code+0x29d3d8 ? : pas en C */, 0 /* code+0x29d3df ? : pas en C */, 0 /* code+0x29d3e7 ? : pas en C */};   /* données+0x12510 */
+ubiU32 M2D_g_bForbidExitFromMenu;   /* données+0x257294 */
+ubiS32 M2D_g_bLoadRequested;   /* données+0x2587b8 */
+ubiS32 M2D_g_bLockedEntryGrayed = 1;   /* données+0x12478 */
+ubiS32 M2D_g_bPageFromRight;   /* données+0x258c0c */
+ubiS32 M2D_g_bSpecialPageOpen;   /* données+0x25727c */
+ubiS32 M2D_g_bStartFlag280;   /* données+0x257280 */
+ubiS32 M2D_g_bStartFlag284;   /* données+0x257284 */
+ubiS32 M2D_g_bStartFlag288;   /* données+0x257288 */
+ubiS32 M2D_g_bStartFlag28c;   /* données+0x25728c */
+ubiS32 M2D_g_lAlbumValueA;   /* données+0x26f9ac */
+ubiS32 M2D_g_lAlbumValueB;   /* données+0x26f9b0 */
+ubiS32 M2D_g_lAlbumValueC;   /* données+0x26f9b4 */
+ubiS32 M2D_g_lBonusType = 1;   /* données+0x12488 */
+ubiS32 M2D_g_lCurrentEnvNumber = 1;   /* données+0x1247c */
+ubiS32 M2D_g_lFFBEffect = -1;   /* données+0x12474 */
+ubiS32 M2D_g_lKeyboardColumn;   /* données+0x26fdf0 */
+ubiS32 M2D_g_lKeyboardNbColumns = 1;   /* données+0x12468 */
+ubiS32 M2D_g_lKeyboardNbRows = 1;   /* données+0x1246c */
+ubiS32 M2D_g_lKeyboardRow;   /* données+0x26fdec */
+ubiS32 M2D_g_lMaxEnvNumber = 1;   /* données+0x12480 */
+ubiS32 M2D_g_lMenuContext;   /* données+0x258798 */
+ubiS32 M2D_g_lMenuContext2;   /* données+0x25879c */
+ubiS32 M2D_g_lMenuState;   /* données+0x2572c4 */
+ubiS32 M2D_g_lNameCursor;   /* données+0x26fde8 */
+ubiS32 M2D_g_lNextPage;   /* données+0x2572c8 */
+ubiS32 M2D_g_lPageAnimState;   /* données+0x2572c0 */
+ubiS32 M2D_g_lPageAudioOptions;   /* données+0x2587d0 */
+ubiS32 M2D_g_lPageBonus;   /* données+0x258bf0 */
+ubiS32 M2D_g_lPageCinematics;   /* données+0x258bec */
+ubiS32 M2D_g_lPageEndOfGame;   /* données+0x258c04 */
+ubiS32 M2D_g_lPageInGame;   /* données+0x258bf8 */
+ubiS32 M2D_g_lPageLoad;   /* données+0x258c08 */
+ubiS32 M2D_g_lPageLockedEntry;   /* données+0x2587d4 */
+ubiS32 M2D_g_lPageMain;   /* données+0x258bfc */
+ubiS32 M2D_g_lPageNoSaveCheck;   /* données+0x2587c8 */
+ubiS32 M2D_g_lPageSpecial1;   /* données+0x2587cc */
+ubiS32 M2D_g_lPageSpecial2;   /* données+0x258be4 */
+ubiS32 M2D_g_lPageSpecial3;   /* données+0x258be0 */
+ubiS32 M2D_g_lPageStart;   /* données+0x2587c4 */
+ubiS32 M2D_g_lRandomBackground;   /* données+0x26f9a4 */
+ubiS32 M2D_g_lSubMenuDepth = -1;   /* données+0x12464 */
+char *M2D_g_szEndVideo = 0 /* code+0x29d2b8 ? : pas en C */;   /* données+0x12490 */
+char M2D_g_szNameInput[12];   /* données+0x26fdf4 */
+char M2D_g_szPlayerGameName[28];   /* données+0x26fe00 */
+ubiU8 M2D_g_ucNameMaxLength = 0x5u;   /* données+0x12470 */
+ubiU8 M2D_g_ucNbCineOpen;   /* données+0x26fde4 */
+ubiU32 M2D_g_ulEndOfGame;   /* données+0x257290 */
+MTH_tdxReal M2D_g_xPageTargetPos = 0x1.3800000000000p+5f;   /* données+0x12600 */
+ubiS32 SAV2_g_bVibrationsEnabled = 1;   /* données+0x1248c */
+SAV2_tdstList SAV2_g_stList;   /* données+0x24c508 */
+#endif /* R3_NATIVE */

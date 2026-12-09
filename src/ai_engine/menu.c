@@ -624,3 +624,35 @@ void fn_vEncodeKey(ubiU8 *p_szCode, ubiU32 ulScore, ubiU32 ulNbCages, ubiU32 ulK
     }
     p_szCode[iOut] = 0;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiS32 GAM_g_lSoundLineAmbiance = -1;   /* données+0x12150 */
+ubiS32 GAM_g_lSoundLineMenu = -1;   /* données+0x12154 */
+ubiS32 GAM_g_lSoundLineMusic = -1;   /* données+0x1214c */
+ubiS32 GAM_g_lSoundLineSound = -1;   /* données+0x12148 */
+ubiS32 GAM_g_lSoundLineVoice = -1;   /* données+0x12144 */
+void **GLI_g_d_hVisualMaterials = 0 /* données+0x19b268 : cible sans nom */;   /* données+0x10364 */
+ubiS32 GrassFx_g_bEnabled = 1;   /* données+0x10120 */
+ubiU32 GrassFx_g_bInProgress;   /* données+0x18ae7c */
+tdstGrassFx *GrassFx_g_hCurrentGrass;   /* données+0x18ae80 */
+tdstGrassFxNode *GrassFx_g_hList;   /* données+0x18ae94 */
+void *M2D_g_a_hMenuSoundEvents[C_ulNbMenuSounds];   /* données+0x2708f4 */
+tdstKeyRedef M2D_g_a_stKeyRedef[C_lNbKeyRedef];   /* données+0x26fe1c */
+ubiU8 M2D_g_a_ucGrads[8] = {2, 5, 3, 0, 49, 51, 52, 0};   /* données+0x12664 */
+ubiU32 M2D_g_a_ulMenuSoundEventIds[C_ulNbMenuSounds] = {0x64000fu};   /* données+0x12734 */
+ubiU32 M2D_g_bMenuSoundEventsLoaded;   /* données+0x270920 */
+ubiU32 M2D_g_bWaitForKeyToRedef;   /* données+0x26fe18 */
+IPT_tdstEntryElement *M2D_g_hRedefKeyEntry;   /* données+0x26fe14 */
+IPT_tdstEntryElement *M2D_g_hRedefPadEntry;   /* données+0x26fe10 */
+ubiS32 M2D_g_iAreYouSure = 1;   /* données+0x12638 */
+ubiS32 M2D_g_lCurrentPage;   /* données+0x2572cc */
+ubiU32 M2D_g_ulCurrentGrad;   /* données+0x2572bc */
+MTH_tdxReal M2D_g_xSpriteScale = 0x1.0000000000000p+0f;   /* données+0x125f8 */
+#endif /* R3_NATIVE */

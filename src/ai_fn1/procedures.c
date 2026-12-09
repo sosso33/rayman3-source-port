@@ -270,3 +270,27 @@ tdstNodeInterpret *fn_p_stSoundProcedureChangeVolume(HIE_tdstSuperObject *hSO, t
     SND_fn_vSetVolumeLineSound(lLine, stParam.uParam.lValue);
     return p_stNode;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+extern char r3n_fn_p_stCamCineInit[] __asm__(R3_ASM_NAME("fn_p_stCamCineInit"));
+extern char r3n_fn_p_stDefaultActionInit[] __asm__(R3_ASM_NAME("fn_p_stDefaultActionInit"));
+extern char r3n_fn_p_stExecuteActionInit[] __asm__(R3_ASM_NAME("fn_p_stExecuteActionInit"));
+extern char r3n_fn_p_stFrozenWaitInit[] __asm__(R3_ASM_NAME("fn_p_stFrozenWaitInit"));
+extern char r3n_fn_ucCamCineMoveAToBTgtAC[] __asm__(R3_ASM_NAME("fn_ucCamCineMoveAToBTgtAC"));
+extern char r3n_fn_ucCamCineMoveAToBTgtC[] __asm__(R3_ASM_NAME("fn_ucCamCineMoveAToBTgtC"));
+extern char r3n_fn_ucCamCinePosAMoveTgtBToC[] __asm__(R3_ASM_NAME("fn_ucCamCinePosAMoveTgtBToC"));
+extern char r3n_fn_ucCamCinePosATgtB[] __asm__(R3_ASM_NAME("fn_ucCamCinePosATgtB"));
+extern char r3n_fn_ucCamCinePosATgtBTurnPosH[] __asm__(R3_ASM_NAME("fn_ucCamCinePosATgtBTurnPosH"));
+extern char r3n_fn_ucExecuteAction[] __asm__(R3_ASM_NAME("fn_ucExecuteAction"));
+extern char r3n_fn_ucFrozenWait[] __asm__(R3_ASM_NAME("fn_ucFrozenWait"));
+extern char r3n_fn_ucWaitEndOfAction[] __asm__(R3_ASM_NAME("fn_ucWaitEndOfAction"));
+extern char r3n_fn_ucWaitEndOfAnim[] __asm__(R3_ASM_NAME("fn_ucWaitEndOfAnim"));
+AI_tdstMetaActionEntry AI_g_a_stMetaActionTable[10] = {{(void *)r3n_fn_p_stFrozenWaitInit, (void *)r3n_fn_ucFrozenWait, {76, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}}, {(void *)r3n_fn_p_stExecuteActionInit, (void *)r3n_fn_ucExecuteAction, {65, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}}, {(void *)r3n_fn_p_stExecuteActionInit, (void *)r3n_fn_ucExecuteAction, {65, 76, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}}, {(void *)r3n_fn_p_stDefaultActionInit, (void *)r3n_fn_ucWaitEndOfAction}, {(void *)r3n_fn_p_stDefaultActionInit, (void *)r3n_fn_ucWaitEndOfAnim}, {(void *)r3n_fn_p_stCamCineInit, (void *)r3n_fn_ucCamCineMoveAToBTgtC, {86, 86, 86, 76, 76, 76, 0, 0, 0, 0, 0, 0}}, {(void *)r3n_fn_p_stCamCineInit, (void *)r3n_fn_ucCamCineMoveAToBTgtAC, {86, 86, 86, 76, 76, 76, 0, 0, 0, 0, 0, 0}}, {(void *)r3n_fn_p_stCamCineInit, (void *)r3n_fn_ucCamCinePosATgtB, {86, 86, 76, 76, 0, 0, 0, 0, 0, 0, 0, 0}}, {(void *)r3n_fn_p_stCamCineInit, (void *)r3n_fn_ucCamCinePosAMoveTgtBToC, {86, 86, 86, 76, 76, 76, 0, 0, 0, 0, 0, 0}}, {(void *)r3n_fn_p_stCamCineInit, (void *)r3n_fn_ucCamCinePosATgtBTurnPosH, {86, 86, 88, 76, 76, 76, 0, 0, 0, 0, 0, 0}}};   /* données+0xccf8 */
+#endif /* R3_NATIVE */

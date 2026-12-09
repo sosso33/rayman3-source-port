@@ -67,3 +67,14 @@ void fn_vDisplayFix(ubiU8 ucPlayer)
     }
     GLI_vProcessColoredFade(p_stVpt);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU8 GAM_g_bDisplayVignette;   /* données+0x275154 */
+#endif /* R3_NATIVE */

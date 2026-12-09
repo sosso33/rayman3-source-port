@@ -76,3 +76,15 @@ void RND_fn_vFirstInitRandom(void)
         RND_g_ucModuleId = Erm_fn_ucInitErrMsg();
     RND_g_stRandomStructure.ulNumberOfChannels = 0;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU8 RND_g_ucModuleId = 0xffu;   /* données+0x11b5c */
+ubiU32 RND_g_ulRandomShift;   /* données+0x1f8928 */
+#endif /* R3_NATIVE */

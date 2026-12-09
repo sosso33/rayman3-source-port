@@ -2247,3 +2247,30 @@ void COL_fn_vCollideStaticSphereWithStaticEdge(COL_tdstGVForCollision *p_stGV, M
                                       COL_C_xObstacleTypeSphere, xType, p_stGV->p_vParameter, p_stGV->xParameter,
                                       &stBack, p_stGV->p_stSphere1->xRadius, &stStart);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+extern char r3n_COL_g_a_stStaticObstacles[] __asm__(R3_ASM_NAME("COL_g_a_stStaticObstacles"));
+COL_tdstCollidedEdge COL_g_a_stCollidedEdges[COL_C_lMaxCollidedEdges];   /* données+0x1831c8 */
+DNM_stMecObstacle COL_g_a_stStaticObstacles[1];   /* données+0x183ea0 */
+ubiS32 *COL_g_d_lOctreeFaceStamp;   /* données+0x185db0 */
+ubiS32 COL_g_iNbCollidedEdges;   /* données+0x1831c4 */
+ubiS32 COL_g_lNbObstacles = 75;   /* données+0xf934 */
+ubiS32 COL_g_lOctreeFaceStamp;   /* données+0x185db4 */
+MTH3D_tdstVector *COL_g_p_stCurrentFaceNormal;   /* données+0x185d48 */
+COL_tdstGVForCollision *COL_g_p_stCurrentGVForCollision;   /* données+0x1831c0 */
+DNM_stMecObstacle *COL_g_p_stObstacleTable = (void *)r3n_COL_g_a_stStaticObstacles;   /* données+0xf930 */
+COL_tdstGVForCollision COL_g_stGVForCollision;   /* données+0x183740 */
+MTH_tdxReal COL_g_xCurrentEdgeCoefficient;   /* données+0x4460 */
+MTH_tdxReal COL_g_xObstacleInitValue58;   /* données+0x457c */
+MTH_tdxReal COL_g_xObstacleInitValue5c;   /* données+0x4578 */
+ubiS16 COL_g_xOctreeDepth;   /* données+0x185dbe */
+ubiS16 COL_g_xOctreeSelectedDepth;   /* données+0x185dbc */
+ubiS32 MEC_g_lMaxNbObstacles = 75;   /* données+0x12118 */
+#endif /* R3_NATIVE */

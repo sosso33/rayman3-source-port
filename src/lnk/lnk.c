@@ -651,3 +651,16 @@ tdstNodeInterpret *LNK_fn_p_DoBehaviour(HIE_tdstSuperObject *hSO, tdstNodeInterp
     LNK_fn_vReturnInteger(p_stParam, (ubiS32)ulResult);
     return p_stNode;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+LNK_tdstLinkActor LNK_g_a_stLinkActors[LNK_C_ucNbLinkActors];   /* données+0x178b70 */
+ubiS32 LNK_g_lAgo;   /* données+0x171e04 */
+MTH_tdxReal LNK_g_xAgo;   /* données+0x171e00 */
+#endif /* R3_NATIVE */

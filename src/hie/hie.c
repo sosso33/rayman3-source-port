@@ -1622,3 +1622,44 @@ ACP_tdxBool HIE_bIntersectSegmentWithFirstSuperObject(MTH3D_tdstVector *p_stStar
     }
     return 1;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+void *GLI_g_a_p_stLightsInViewport[50];   /* données+0x18b2e8 */
+ubiS32 GLI_g_lNbLightsInViewport;   /* données+0x18b2e0 */
+ubiU8 GLI_g_ucSinusEffectState;   /* données+0x1de89d */
+HIE_tdstSuperObject *HIE_g_a_hSavedSuperImposedObjects[HIE_C_lMaxSuperImposedObjects];   /* données+0x270968 */
+HIE_tdstSuperObject *HIE_g_a_hSuperImposedObjects[HIE_C_lMaxSuperImposedObjects];   /* données+0x2709e8 */
+MAT_tdstTransformation *HIE_g_a_p_stMatrixStack[HIE_C_lMatrixStackSize];   /* données+0x271b50 */
+MAT_tdstTransformation HIE_g_a_stCameraMatrixStack[51];   /* données+0x270a88 */
+ubiU8 HIE_g_a_ucSavedSuperImposedLevels[HIE_C_lMaxSuperImposedObjects];   /* données+0x271dd8 */
+ubiU8 HIE_g_bDetectHit;   /* données+0x45a4 */
+HIE_tdstSuperObject *HIE_g_hCurrentFakeInstance;   /* données+0x27095c */
+void *HIE_g_hDetectCollideObject;   /* données+0x459c */
+GEO_tdstGeometricObject *HIE_g_hDetectGeometricObject;   /* données+0x45a0 */
+GEO_tdstGeometricObject *HIE_g_hMirrorGeometricObject;   /* données+0x27093c */
+ubiS32 HIE_g_lNbMatrixInStack;   /* données+0x271b44 */
+MAT_tdstTransformation *HIE_g_p_stCurrentInCamCoordsMatrix;   /* données+0x270a68 */
+MAT_tdstTransformation *HIE_g_p_stCurrentMatrix;   /* données+0x271b48 */
+void *HIE_g_p_stDetectBox;   /* données+0x45ac */
+void *HIE_g_p_stDetectSphere;   /* données+0x45b0 */
+MTH3D_tdstVector *HIE_g_p_stDetectTranslation;   /* données+0x45a8 */
+MAT_tdstTransformation *HIE_g_p_stUpdateCurrentMatrix;   /* données+0x271dd0 */
+MTH3D_tdstVector HIE_g_stDetectBoxMax;   /* données+0x271cc8 */
+MTH3D_tdstVector HIE_g_stDetectBoxMin;   /* données+0x271cd4 */
+MAT_tdstTransformation HIE_g_stDetectInvMatrix;   /* données+0x271c5c */
+MTH3D_tdstVector HIE_g_stDetectLocalDirection;   /* données+0x271cb0 */
+MTH3D_tdstVector HIE_g_stDetectLocalPoint;   /* données+0x271cbc */
+ubiU8 HIE_g_ucDetectIsBox;   /* données+0x45a5 */
+ubiU8 HIE_g_ucSuperImposedLevel;   /* données+0x271dd4 */
+ubiU32 HIE_g_ulCameraMatrixStackIndex;   /* données+0x270a84 */
+ubiU32 HIE_g_ulDetectType;   /* données+0x4598 */
+ubiS16 HIE_g_wNbSavedSuperImposedObjects;   /* données+0x270960 */
+MTH_tdxReal HIE_g_xMirrorLODThreshold;   /* données+0x270940 */
+#endif /* R3_NATIVE */

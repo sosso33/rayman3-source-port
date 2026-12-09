@@ -312,3 +312,18 @@ void fn_vPlayEventsSinceLastOneNoLoop(HIE_tdstSuperObject *hSO)
             p_st3dData->ucNextEvent--;
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU16 GAM_g_uwNoEventSound;   /* données+0x24c37e */
+ubiS32 SND_g_lObjectTypeAmbiance = -1;   /* données+0x1213c */
+ubiS32 SND_g_lObjectTypeMenu = -1;   /* données+0x12138 */
+ubiS32 SND_g_lObjectTypeMusic = -1;   /* données+0x12140 */
+ubiS32 SND_g_lObjectTypeSound = -1;   /* données+0x12134 */
+#endif /* R3_NATIVE */

@@ -850,3 +850,38 @@ void fn_vInitTransitionHierarchy(void)
     GAM_fn_vMoveToTail(IPO_g_hRootSuperObject, GAM_g_hInactiveDynamicWorld);
     GAM_fn_vMoveToTail(IPO_g_hRootSuperObject, hSector);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+extern char r3n_fn_vInitDeadLoop[] __asm__(R3_ASM_NAME("fn_vInitDeadLoop"));
+ubiS32 GAM_g_a_bGeometricInTransition[GAM_C_lMaxGeometrics];   /* données+0x24d7b8 */
+GEO_tdstGeometricObject *GAM_g_a_hGeometricObjects[GAM_C_lMaxGeometrics];   /* données+0x24e7b8 */
+void *GAM_g_a_hGeometricRLI[GAM_C_lMaxGeometrics];   /* données+0x24dfb8 */
+HIE_tdstSuperObject *GAM_g_a_hTransitionCharacters[GAM_C_lMaxTransitionCharacters];   /* données+0x1f59f0 */
+ubiU8 GAM_g_bGeometricsOfFamilies;   /* données+0x24d7b4 */
+ubiU8 GAM_g_bInitLevelLoopInProgress;   /* données+0x255a3e */
+ubiS32 GAM_g_lNbTransitionCharacters;   /* données+0x1f5a68 */
+ubiS32 GAM_g_lTransitionSectorValue;   /* données+0x255a38 */
+void (*GAM_g_p_fnDisplayLoop)(ubiU8 ucParam) = 0 /* code+0x15f0c0 fn_vEmptyFunction2 : pas en C */;   /* données+0x10f00 */
+void (*GAM_g_p_fnEngineLoop)(ubiU8 ucParam) = 0 /* code+0x15f0c0 fn_vEmptyFunction2 : pas en C */;   /* données+0x10efc */
+GAM_tdstCallbackBlock GAM_g_stDeadLoopCallback = {0xd4f70933u, 0x4u, 0x84u, (void *)r3n_fn_vInitDeadLoop};   /* données+0x11f70 */
+MAT_tdstTransformation GAM_g_stSavedCameraGlobalMatrix;   /* données+0x25593c */
+MAT_tdstTransformation GAM_g_stSavedCameraLocalMatrix;   /* données+0x2558e8 */
+MAT_tdstTransformation GAM_g_stSavedMainCharGlobalMatrix;   /* données+0x2559e4 */
+MAT_tdstTransformation GAM_g_stSavedMainCharLocalMatrix;   /* données+0x255990 */
+char GAM_g_szLoadedFixPath[256];   /* données+0x1f65b0 */
+ubiU8 GAM_g_ucUnknown11ff4 = 0x1u;   /* données+0x11ff4 */
+ubiU32 GAM_g_ulUnknown11f6c = 0x1u;   /* données+0x11f6c */
+ubiU32 GAM_g_ulUnknown20a7ec;   /* données+0x20a7ec */
+GEO_tdstGeometricObject **GLI_g_d_p_stTransitionObjects;   /* données+0x19b670 */
+void **GLI_g_d_p_vTransitionObjectsParams;   /* données+0x19b668 */
+ubiS32 GLI_g_lNbTransitionObjects;   /* données+0x19b66c */
+void *GLI_g_p_stLightMapTexture;   /* données+0x1dc80 */
+void *GLI_g_p_stRainMaterial;   /* données+0x19a600 */
+#endif /* R3_NATIVE */

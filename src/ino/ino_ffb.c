@@ -200,3 +200,209 @@ void INO_fn_vDeletePreCreatedConstantFFBEffect(stDevice *p_stDevice, ubiS8 scEff
         return;
     INO_fn_vResetPreCreatedEffect(&INO_g_a_stDeviceDesc[swIndex].a20_stPreCreatedEffect[scEffect]);
 }
+
+/* ======================================================================================================
+ * Vague 11 : création des effets de force constante, initialisation de DirectInput
+ * ====================================================================================================== */
+
+/* Données importées du portage IndirectX, lues par leur entrée du TOC (le banc ne relie pas les données
+ * importées) : une version native les remplacera par les GUID eux-mêmes */
+extern const void *INO_g_p_vIIDDirectInput8;
+extern const void *INO_g_p_vGUIDConstantForce;
+extern ubiU16 INO_g_uwNbDeviceDesc;
+extern ubiU32 INO_g_ulDirectInputVersion;
+extern void *INO_g_hWnd;
+extern void *INO_g_hInstance;
+
+ubiS32 fn_bEnumDeviceCallback(const void *p_stInstance, void *p_vRef);
+ubiS16 INO_fn_wInitAllDevices(void *hInstance, void *hWnd);
+
+#define INO_C_xMagnitudeScale 10000.0f     /* DI_FFNOMINALMAX */
+#define INO_C_xMilliseconds 1000.0f
+#define INO_C_xMicroseconds 1000000.0f
+#define INO_C_ulInfinite 0xFFFFFFFFu       /* INFINITE */
+#define INO_C_ulDirectInputVersion 0x800
+#define INO_C_ulDI8DevClassAll 0           /* DI8DEVCLASS_ALL */
+#define INO_C_ulDIEDFL_AllDevices 0        /* DIEDFL_ALLDEVICES */
+#define INO_C_uwErrCreate 2                /* DirectInput8Create a échoué (supposé) */
+
+/* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature (même code que AGO_fn_ulFloatToU32, src/ago) */
+static ubiU32 INO_fn_ulFloatToU32(double dValue)
+{
+    if (dValue < 0.0)
+        return 0;
+    if (!(dValue < 4294967296.0))
+        return 0xFFFFFFFFu;
+    if (dValue < 2147483648.0)
+        return (ubiU32)R3_FloatToS32(dValue);
+    return (ubiU32)R3_FloatToS32(dValue - 2147483648.0) + 0x80000000u;
+}
+
+/* Niveau ramené dans [0, 1] (en double) ; une valeur de 2 ou plus perd d'abord 2 */
+static MTH_tdxReal INO_fn_xClampLevel(MTH_tdxReal xLevel)
+{
+    double dLevel = xLevel < 2.0f ? (double)xLevel : (double)xLevel - 2.0;
+
+    if (1.0 < dLevel)
+        return 1.0f;
+    if (0.0 > dLevel)
+        return 0.0f;
+    return (MTH_tdxReal)dLevel;
+}
+
+/* Paramètres de l'effet de force constante : niveau d'attaque xAttack, force xMagnitude, durée xDuration
+ * (secondes, négative : sans fin), niveau de fin xFade, montée et descente (secondes) ; l'effet précédent de
+ * l'emplacement est libéré, puis l'effet est créé. Rend le résultat de CreateEffect. */
+static ubiS32 INO_fn_lCreateConstantEffect(INO_tdstDeviceDesc *p_stDesc, INO_tdstFFBEffect *p_stEffect,
+                                           MTH_tdxReal xAttack, MTH_tdxReal xMagnitude, MTH_tdxReal xDuration,
+                                           MTH_tdxReal xFade, MTH_tdxReal xFadeIn, MTH_tdxReal xFadeOut)
+{
+    if (p_stEffect->p_stEffect != NULL) {
+        p_stEffect->p_stEffect->p_stVtbl->p_fnRelease(p_stEffect->p_stEffect);
+        p_stEffect->p_stEffect = NULL;
+    }
+    p_stEffect->lMagnitude = R3_FloatToS32(INO_C_xMagnitudeScale * xMagnitude);
+    if (xFadeIn != 0.0f || xFadeOut != 0.0f) {
+        p_stEffect->ulAttackLevel = INO_fn_ulFloatToU32(INO_C_xMagnitudeScale * xAttack);
+        p_stEffect->ulAttackTime = INO_fn_ulFloatToU32(INO_C_xMicroseconds * xFadeIn);
+        if (xDuration < 0.0f) {
+            p_stEffect->ulFadeLevel = 0;
+            p_stEffect->ulFadeTime = 0;
+        } else {
+            p_stEffect->ulFadeLevel = INO_fn_ulFloatToU32(INO_C_xMagnitudeScale * xFade);
+            p_stEffect->ulFadeTime = INO_fn_ulFloatToU32(INO_C_xMicroseconds * xFadeOut);
+        }
+    }
+    if (xDuration < 0.0f)
+        p_stEffect->stEffect.ulDuration = INO_C_ulInfinite;
+    else
+        p_stEffect->stEffect.ulDuration = INO_fn_ulFloatToU32(INO_C_xMicroseconds * (xDuration + (xFadeIn + xFadeOut)));
+    if (xFadeIn != 0.0f || xFadeOut != 0.0f)
+        p_stEffect->stEffect.p_stEnvelope = &p_stEffect->ulUnknown40;
+    else
+        p_stEffect->stEffect.p_stEnvelope = NULL;
+    return p_stDesc->p_stDIDevice->p_stVtbl->p_fnCreateEffect(p_stDesc->p_stDIDevice, INO_g_p_vGUIDConstantForce,
+                                                             &p_stEffect->stEffect, &p_stEffect->p_stEffect, NULL);
+}
+
+/* 0x131690 — crée et lance un effet de force constante dans le premier des trois emplacements terminé à
+ * ulTime ; rend l'emplacement, -1 en cas d'échec */
+char INO_fn_cCreateAndLaunchConstantFFBEffect(ubiU32 ulTime, stDevice *p_stDevice, MTH_tdxReal x1, MTH_tdxReal x2,
+                                              MTH_tdxReal x3, MTH_tdxReal x4, MTH_tdxReal x5, MTH_tdxReal x6)
+{
+    INO_tdstFFBEffect *p_stEffect;
+    MTH_tdxReal xAttack, xMagnitude, xFade, xFadeIn, xFadeOut;
+    ubiS16 swIndex, swEffect, swFree = -1;
+    ubiS32 lResult;
+
+    if (!INO_fn_bHasForceFeedback(p_stDevice))
+        return -1;
+    swIndex = INO_fn_swFindDeviceDesc(p_stDevice);
+    if (swIndex == INO_C_lMaxDevices)
+        return -1;
+    for (swEffect = 0; swEffect < INO_C_lNbFFBEffects && swFree == -1; swEffect++) {
+        if (INO_g_a_stDeviceDesc[swIndex].a3_stEffect[swEffect].ulEndTime < ulTime)
+            swFree = swEffect;
+    }
+    if (swFree == -1)
+        return -1;
+    p_stEffect = &INO_g_a_stDeviceDesc[swIndex].a3_stEffect[swFree];
+    xAttack = INO_fn_xClampLevel(x1);
+    xFadeIn = 0.0f > x2 ? 0.0f : x2;
+    xMagnitude = INO_fn_xClampLevel(x3);
+    xFade = INO_fn_xClampLevel(x5);
+    xFadeOut = 0.0f > x6 ? 0.0f : x6;
+    if (x4 < 0.0f)
+        p_stEffect->ulEndTime = INO_C_ulInfinite;
+    else
+        p_stEffect->ulEndTime =
+            INO_fn_ulFloatToU32(R3_FMA(INO_C_xMilliseconds, x4 + (xFadeIn + xFadeOut), (MTH_tdxReal)ulTime));
+    lResult = INO_fn_lCreateConstantEffect(&INO_g_a_stDeviceDesc[swIndex], p_stEffect, xAttack, xMagnitude, x4, xFade,
+                                           xFadeIn, xFadeOut);
+    if (lResult >= 0)
+        lResult = p_stEffect->p_stEffect->p_stVtbl->p_fnStart(p_stEffect->p_stEffect, 1, 1);
+    if (lResult < 0) {
+        p_stEffect->ulEndTime = 0;
+        return -1;
+    }
+    return (char)swFree;
+}
+
+/* 0x132240 — prépare (sans le lancer) un effet de force constante dans le premier des vingt emplacements
+ * libres ; rend l'emplacement, -1 en cas d'échec */
+char INO_fn_cPreCreateConstantFFBEffect(stDevice *p_stDevice, MTH_tdxReal x1, MTH_tdxReal x2, MTH_tdxReal x3,
+                                        MTH_tdxReal x4, MTH_tdxReal x5, MTH_tdxReal x6)
+{
+    INO_tdstFFBEffect *p_stEffect;
+    MTH_tdxReal xAttack, xMagnitude, xFade, xFadeIn, xFadeOut;
+    ubiS16 swIndex, swEffect, swFree = -1;
+
+    if (!INO_fn_bHasForceFeedback(p_stDevice))
+        return -1;
+    swIndex = INO_fn_swFindDeviceDesc(p_stDevice);
+    if (swIndex == INO_C_lMaxDevices)
+        return -1;
+    for (swEffect = 0; swEffect < INO_C_lNbPreCreatedEffects && swFree == -1; swEffect++) {
+        if (INO_g_a_stDeviceDesc[swIndex].a20_stPreCreatedEffect[swEffect].ulEndTime == 0)
+            swFree = swEffect;
+    }
+    if (swFree == -1)
+        return -1;
+    p_stEffect = &INO_g_a_stDeviceDesc[swIndex].a20_stPreCreatedEffect[swFree];
+    p_stEffect->ulEndTime = INO_C_ulInfinite;   /* emplacement pris */
+    xAttack = INO_fn_xClampLevel(x1);
+    xFadeIn = 0.0f > x2 ? 0.0f : x2;
+    xMagnitude = INO_fn_xClampLevel(x3);
+    xFade = INO_fn_xClampLevel(x5);
+    xFadeOut = 0.0f > x6 ? 0.0f : x6;
+    if (INO_fn_lCreateConstantEffect(&INO_g_a_stDeviceDesc[swIndex], p_stEffect, xAttack, xMagnitude, x4, xFade,
+                                     xFadeIn, xFadeOut) < 0) {
+        p_stEffect->ulEndTime = 0;
+        return -1;
+    }
+    return (char)swFree;
+}
+
+/* 0x133140 — crée l'objet DirectInput 8 (s'il n'existe pas déjà) et énumère les périphériques ; 1 si tout a
+ * réussi. Échec de la création : erreur 2, objet et version remis à 0. */
+ubiS16 INO_fn_wInitAllDevices(void *hInstance, void *hWnd)
+{
+    ubiS32 lResult;
+
+    if (INO_g_p_stDirectInput != NULL)
+        return 1;
+    INO_g_uwNbDeviceDesc = 0;
+    lResult = DirectInput8Create(hInstance, INO_C_ulDirectInputVersion, INO_g_p_vIIDDirectInput8,
+                                 (void **)&INO_g_p_stDirectInput, NULL);
+    INO_g_ulDirectInputVersion = INO_C_ulDirectInputVersion;
+    /* l'original distingue DIERR_BETADIRECTINPUTVERSION, DIERR_OLDDIRECTINPUTVERSION, E_INVALIDARG… : tous des
+     * échecs ; seul DI_OK réussit */
+    if (lResult != 0) {
+        INO_g_p_stDirectInput = NULL;
+        INO_g_ulDirectInputVersion = 0;
+        INO_fn_vUpdateLastError(INO_C_uwErrCreate);
+        return 0;
+    }
+    INO_g_hInstance = hInstance;
+    INO_g_hWnd = hWnd;
+    memset(INO_g_a_stDeviceDesc, 0, sizeof(INO_g_a_stDeviceDesc));
+    return INO_g_p_stDirectInput->p_stVtbl->p_fnEnumDevices(INO_g_p_stDirectInput, INO_C_ulDI8DevClassAll,
+                                                           (void *)fn_bEnumDeviceCallback, NULL,
+                                                           INO_C_ulDIEDFL_AllDevices) == 0;
+}
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+void *INO_g_hInstance;   /* données+0x1ee8dc */
+void *INO_g_hWnd;   /* données+0x1ee8d8 */
+const void *INO_g_p_vGUIDConstantForce = 0 /* import ('import', 'GUID_ConstantForce') */;   /* données+0x11a4 */
+const void *INO_g_p_vIIDDirectInput8 = 0 /* import ('import', 'IID_IDirectInput8A') */;   /* données+0x1174 */
+ubiU16 INO_g_uwNbDeviceDesc;   /* données+0x1e1c78 */
+#endif /* R3_NATIVE */

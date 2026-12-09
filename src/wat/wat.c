@@ -514,3 +514,118 @@ void WAT_vRenderTextures(void)
                                           WAT_g_ulPrimitiveCount);
     IDirect3DDevice8_SetRenderState(GLI_DX8_g_p_stDevice, WAT_C_ulD3DRSBlendOp, WAT_C_ulD3DBlendOpAdd);
 }
+
+/* ==== Vague 11 (lot effets) ============================================================================== */
+
+#define WAT_C_xSplashMin (-1.0f)              /* écart aléatoire d'une goutte : -1 à 1 fois le rayon au carré */
+#define WAT_C_xSplashRange 2.0f
+#define WAT_C_ulBorder 5                      /* les pixels à moins de 5 du bord ne reçoivent pas d'impulsion */
+
+/* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature. */
+static ubiU32 WAT_fn_ulFloatToU32(double dValue)
+{
+    if (dValue < 0.0)
+        return 0;
+    if (!(dValue < 4294967296.0))
+        return 0xFFFFFFFFu;
+    if (dValue < 2147483648.0)
+        return (ubiU32)R3_FloatToS32(dValue);
+    return (ubiU32)R3_FloatToS32(dValue - 2147483648.0) + 0x80000000u;
+}
+
+/* Impulsion aléatoire (48 à 160) au pixel de la texture destination qui correspond au point (xX, xY) de l'eau ;
+ * rien près des bords. Textures verrouillées au préalable par l'appelant. */
+static void WAT_fn_vImpulseAt(MTH_tdxReal xX, MTH_tdxReal xY)
+{
+    ubiU32 ulSize = WAT_g_ulTextureSize;
+    ubiU32 ulPixelX, ulPixelY;
+    MTH_tdxReal xRatio;
+
+    ulPixelX = WAT_fn_ulFloatToU32((MTH_tdxReal)ulSize * ((xX - WAT_g_stBounds.xMinX) /
+                                                          (WAT_g_stBounds.xMaxX - WAT_g_stBounds.xMinX)));
+    ulPixelY = WAT_fn_ulFloatToU32((MTH_tdxReal)ulSize * ((xY - WAT_g_stBounds.xMinY) /
+                                                          (WAT_g_stBounds.xMaxY - WAT_g_stBounds.xMinY)));
+    if (ulPixelX < WAT_C_ulBorder || ulPixelX >= ulSize - WAT_C_ulBorder)
+        return;
+    if (ulPixelY < WAT_C_ulBorder || ulPixelY >= ulSize - WAT_C_ulBorder)
+        return;
+    xRatio = WAT_fn_xRandomRatio();
+    /* taille et pixels relus après rand() */
+    WAT_g_p_cDestBits[ulPixelY * WAT_g_ulTextureSize + ulPixelX] =
+        (ubiS8)R3_FloatToS32(R3_FMA(WAT_C_xImpulseRange, xRatio, WAT_C_xImpulseMin));
+}
+
+/* 0x121060 : ulNbDrops gouttes tirées au hasard autour de p_stCenter (écart de -r² à r² en X et Y, ramené dans
+ * le cercle de rayon r² s'il en sort), chacune une impulsion dans la texture des vagues */
+void WAT_vGenerateSplash(MTH3D_tdstVector *p_stCenter, MTH_tdxReal xRadius, ubiU32 ulNbDrops)
+{
+    MTH_tdxReal xRadius2;
+    ubiU32 i;
+
+    if (WAT_g_bVertexBufferReady == 0 || xRadius == 0.0f)
+        return;
+    xRadius2 = xRadius * xRadius;
+    for (i = 0; i < ulNbDrops; i++) {
+        MTH_tdxReal xDX, xDY, xDist2;
+
+        xDX = xRadius2 * (WAT_C_xSplashMin + WAT_C_xSplashRange * (MTH_tdxReal)rand() / WAT_C_xRandMax);
+        xDY = xRadius2 * (WAT_C_xSplashMin + WAT_C_xSplashRange * (MTH_tdxReal)rand() / WAT_C_xRandMax);
+        xDist2 = R3_FMA(xDX, xDX, xDY * xDY);
+        if (xDist2 > xRadius2) {
+            xDist2 = xDist2 / xRadius2;
+            xDX = xDX / xDist2;
+            xDY = xDY / xDist2;
+        }
+        xDX = xDX + p_stCenter->xX;
+        xDY = xDY + p_stCenter->xY;
+        if (WAT_g_bVertexBufferReady == 0 || WAT_bInit() == 0)
+            continue;
+        WAT_fn_vLockTextures();
+        WAT_fn_vImpulseAt(xDX, xDY);
+    }
+}
+
+/* 0x1213e0 : une impulsion dans la texture des vagues au point p_stPos de l'eau */
+void WAT_vGenerateImpulse(MTH3D_tdstVector *p_stPos)
+{
+    if (WAT_g_bVertexBufferReady == 0 || WAT_bInit() == 0)
+        return;
+    WAT_fn_vLockTextures();
+    WAT_fn_vImpulseAt(p_stPos->xX, p_stPos->xY);
+}
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiS8 *WAT_g_a2_p_cInitBits[2];   /* données+0x19aee8 */
+IDirect3DTexture8 *WAT_g_a2_p_stWaveTextures[2];   /* données+0x19ae88 */
+ubiU32 WAT_g_bCapsOk;   /* données+0x19aef4 */
+ubiS32 WAT_g_bCapsTested;   /* données+0x19aef8 */
+ubiU32 WAT_g_bInitDone;   /* données+0x19aef0 */
+ubiS32 WAT_g_bRandomImpulseGeneration;   /* données+0x19ae64 */
+ubiU32 WAT_g_bVertexBufferReady;   /* données+0x19aefc */
+ubiS8 *WAT_g_p_cDestBits;   /* données+0x19aedc */
+ubiS8 *WAT_g_p_cSourceBits;   /* données+0x19aee0 */
+IDirect3DTexture8 *WAT_g_p_stDestTexture;   /* données+0x19ae6c */
+IDirect3DIndexBuffer8 *WAT_g_p_stIndexBuffer;   /* données+0x19ae7c */
+ubiU8 *WAT_g_p_stPalette0;   /* données+0x19aed4 */
+ubiU8 *WAT_g_p_stPalette1;   /* données+0x19aed8 */
+IDirect3DTexture8 *WAT_g_p_stSourceTexture;   /* données+0x19ae68 */
+IDirect3DVertexBuffer8 *WAT_g_p_stVertexBuffer;   /* données+0x19ae80 */
+WAT_tdstBounds WAT_g_stBounds;   /* données+0x19ae90 */
+ubiU32 WAT_g_ulCurrentHalf;   /* données+0x19aecc */
+ubiU32 WAT_g_ulCurrentTexture;   /* données+0x19aed0 */
+ubiU32 WAT_g_ulNbVertices;   /* données+0x19ae70 */
+ubiU32 WAT_g_ulPrimitiveCount;   /* données+0x19ae74 */
+ubiU32 WAT_g_ulPrimitiveType;   /* données+0x19ae78 */
+ubiU32 WAT_g_ulRandomImpulsePeriod;   /* données+0x19ae60 */
+ubiU32 WAT_g_ulTextureHalfSizeMinus1 = 0x7fu;   /* données+0x10354 */
+ubiU32 WAT_g_ulTextureSize = 0x100u;   /* données+0x10350 */
+ubiU32 WAT_g_ulVertexFVF = 0x142u;   /* données+0x10358 */
+#endif /* R3_NATIVE */

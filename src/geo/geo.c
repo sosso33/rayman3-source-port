@@ -1527,3 +1527,25 @@ void GEO_vTurnLookAt(GEO_tdstGeometricObject *p_stObj, GLD_tdstViewportAttribute
     }
     MAT_fn_vSetRotationVectors(p_stMatrix, &stI, &stJ, &stK);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+GLI_tdhMaterial GEO_g_hBoundingVolumeMaterial;   /* données+0x18a22c */
+MTH3D_tdstVector GEO_g_stCullingCameraDirection;   /* données+0x18a114 */
+MTH3D_tdstVector GEO_g_stCullingCameraPosition;   /* données+0x18a108 */
+MTH3D_tdstVector GEO_g_stCullingPlaneNormal0;   /* données+0x18a138 */
+MTH3D_tdstVector GEO_g_stCullingPlaneNormal1;   /* données+0x18a144 */
+MTH3D_tdstVector GEO_g_stCullingPlaneNormal2;   /* données+0x18a12c */
+MTH3D_tdstVector GEO_g_stCullingPlaneNormal3;   /* données+0x18a120 */
+ubiU8 GEO_g_ucErmModuleId = 0xffu;   /* données+0x133c3 */
+MTH_tdxReal GEO_g_xZFar;   /* données+0x18a150 */
+MTH_tdxReal GEO_g_xZFarTransparencyInvZone = 0x1.99999a0000000p-4f;   /* données+0x10050 */
+MTH_tdxReal GEO_g_xZFarTransparencyLevel = 0x1.0000000000000p+0f;   /* données+0x10054 */
+MTH_tdxReal GEO_g_xZFarTransparencyZone = 0x1.4000000000000p+3f;   /* données+0x1004c */
+#endif /* R3_NATIVE */

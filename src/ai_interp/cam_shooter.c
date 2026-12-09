@@ -1147,3 +1147,21 @@ void fn_GetTheoreticalPosition_UsingRealPosition(MTH3D_tdstVector *p_stPosition,
     p_stPosition->xY = xBaseY + stOffset.xY;
     p_stPosition->xZ = xBaseZ + stOffset.xZ;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+CAM_Shooter CSH_g_a_stShooter[4];   /* données+0x170250 */
+MTH_tdxReal CSH_g_a_xSquareDistances[4] = {0x1.3880000000000p+17f, 0x1.5f90000000000p+16f, 0x1.86a0000000000p+15f, 0x1.d4c0000000000p+14f};   /* données+0xf838 */
+ubiS32 CSH_g_lGCubeVersion;   /* données+0x1701d8 */
+tdstCineinfo *CSH_g_p_stCurrentCineInfo;   /* données+0x1701b4 */
+CSH_tdstParams CSH_g_stParams;   /* données+0x1701dc */
+MTH3D_tdstVector CSH_g_stUpAxis = {0, 0, 0x1.0000000000000p+0f};   /* données+0xf618 */
+MTH_tdxReal CSH_g_xGCubeDistance = 0x1.f400000000000p+10f;   /* données+0xf848 */
+MTH_tdxReal CSH_g_xWallDistanceFactor = 0x1.0000000000000p+0f;   /* données+0x445c */
+#endif /* R3_NATIVE */

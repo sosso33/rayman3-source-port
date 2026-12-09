@@ -157,3 +157,18 @@ ubiS32 Erm_fn_iMessageBox(char *szText, char *szTitle, ubiU32 ulStyle)
     IPT_fn_vReadInput(0);
     return (((ubiU32)(ubiS32)GetAsyncKeyState(Erm_C_lVK_ESCAPE) >> 15) & 1) + Erm_C_lIDOK;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiS32 Erm_g_bBlinkIncreasing = 1;   /* données+0xf93c */
+ubiS32 Erm_g_lBlinkAlpha = 204;   /* données+0xf938 */
+char Erm_g_szMessageBoxLine2[64];   /* données+0x189a30 */
+char Erm_g_szMessageBoxLine3[64];   /* données+0x1899f0 */
+void *WinMain_g_hMainWindow;   /* données+0x20a8b4 */
+#endif /* R3_NATIVE */

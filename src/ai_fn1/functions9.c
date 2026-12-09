@@ -325,3 +325,16 @@ tdstNodeInterpret *fn_p_stFFBFunctions(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     p_stParam->eType = AI_C_eGetSetTypeInteger;
     return p_stNode;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+char AI_g_szEmptyText[4];   /* données+0x4444 */
+ubiU16 GAM_g_uwLoadingLevelFlags;   /* données+0x24b69c */
+ubiS32 SAV2_g_bVarsNeedToBeSet = 1;   /* données+0x443c */
+#endif /* R3_NATIVE */

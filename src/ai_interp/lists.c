@@ -393,3 +393,14 @@ tdstNodeInterpret *fn_p_stListSelect(tdstList *p_stList, char cValue, tdstNodeIn
     AI_M_vCopyBySize(p_stList, &stKept, stKept.ucNbElements * 4 + 8);
     return p_stNode;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+HIE_tdstSuperObject *AI_g_a_hPersoBuffer[256];   /* données+0x16fd08 */
+#endif /* R3_NATIVE */

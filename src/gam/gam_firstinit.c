@@ -246,3 +246,19 @@ void fn_vFirstInitEngine(void)
     GLI_xSetMaterialType(TXT_g_p_stFontMaterial, GAM_C_ulFontMaterialType);
     GLI_fn_vDoCompleteFadeOut(GAM_C_ulFadeOutFrames);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU32 GAM_g_a_ulBlockTableCheck[GAM_C_lNbBlockChecks] = {0x1u};   /* données+0x12c88 */
+ubiU8 GAM_g_bFirstLevelFromCommandLine;   /* données+0x275555 */
+GAM_tdstRegistration GAM_g_stRegistration = {{99, 112, 104, 124, 112, 127, 2}};   /* données+0x11ff8 */
+R3_SYSTEMTIME GAM_g_stStartTime;   /* données+0x24b678 */
+ubiU32 GAM_g_ulNbLevelsLoaded;   /* données+0x24b698 */
+void *TXT_g_p_stFontMaterial;   /* données+0x1f8c7c */
+#endif /* R3_NATIVE */

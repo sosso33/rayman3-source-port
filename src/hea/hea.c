@@ -48,7 +48,7 @@ extern void *HEA_g_p_vHeatBuffer;
 extern ubiU32 HEA_g_ulNextSpreadTime;
 extern ubiU32 HEA_g_ulSpreadPeriod;
 extern ubiU32 HEA_g_ulSpreadCounter;
-extern ubiU32 HEA_g_ulUnknown18aef4;
+extern ubiU32 HEA_g_bInitDone;
 extern ubiU32 HEA_g_ulUnknown18af00;
 
 /* 0xfe0d0 : texture de chaleur (palettisée) sur l'étage 0 */
@@ -135,7 +135,7 @@ void HEA_vClose(void)
         IDirect3DTexture8_Release(HEA_g_p_stHeatTexture);
         HEA_g_p_stHeatTexture = NULL;
     }
-    HEA_g_ulUnknown18aef4 = 0;
+    HEA_g_bInitDone = 0;
     HEA_g_ulUnknown18af00 = 0;
     HEA_g_ulNextSpreadTime = 0;
 }
@@ -174,3 +174,97 @@ void HEA_vGenerateTexture(void)
     for (ulI = 0; ulI < HEA_g_ulTextureSizeDiv4 * HEA_g_ulTextureSizeDiv4; ulI++)
         HEA_g_d_cHeatSpeeds[ulI] = HEA_fn_xRandom(-1.0f, 2.0f) > 0.0f ? 1 : -1;
 }
+
+/* ==== Vague 11 (lot effets) ============================================================================== */
+
+#define HEA_C_xMilliSecondsPerSecond 1000.0f
+#define HEA_C_ulSpreadFramesPerPeriod 3       /* l'animation avance toutes les 3 images */
+#define HEA_C_ulD3DFmtP8 41                   /* D3DFMT_P8 */
+#define HEA_C_ulD3DPoolManaged 1
+#define HEA_C_ulPaletteSize 1024              /* 256 entrées PALETTEENTRY (R, G, B, drapeaux) */
+#define HEA_C_ulPaletteHalf 127               /* entrées 0..126 croissantes, 127..255 décroissantes */
+
+extern GLI_tdstMaterial *HEA_g_p_stMaterial;
+extern ubiU32 HEA_g_bInitDone;
+void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
+
+/* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature. */
+static ubiU32 HEA_fn_ulFloatToU32(double dValue)
+{
+    if (dValue < 0.0)
+        return 0;
+    if (!(dValue < 4294967296.0))
+        return 0xFFFFFFFFu;
+    if (dValue < 2147483648.0)
+        return (ubiU32)R3_FloatToS32(dValue);
+    return (ubiU32)R3_FloatToS32(dValue - 2147483648.0) + 0x80000000u;
+}
+
+/* 0xfe7a0 : une seule fois : période de l'animation (3 images), texture de chaleur palettisée (côté : taille / 4),
+ * vitesses des texels, texture tirée au hasard, palette 2 en dents de scie (gris = alpha = 2 × i puis
+ * 2 × (255 − i)). Résultat 0 si la texture ne se crée pas ou si la palette est refusée (tout est libéré). */
+ubiU8 HEA_bInit(GLI_tdstMaterial *p_stMat)
+{
+    ubiU32 i;
+
+    if (HEA_g_bInitDone != 0)
+        return 1;
+    HEA_g_p_stMaterial = p_stMat;
+    HEA_g_ulSpreadPeriod =
+        HEA_fn_ulFloatToU32(HEA_C_xMilliSecondsPerSecond * GAM_g_stEngineStructure.xFrameLength) *
+        HEA_C_ulSpreadFramesPerPeriod;
+    if (IDirect3DDevice8_CreateTexture(GLI_DX8_g_p_stDevice, HEA_g_ulTextureSizeDiv4, HEA_g_ulTextureSizeDiv4, 1,
+                                       0, HEA_C_ulD3DFmtP8, HEA_C_ulD3DPoolManaged, &HEA_g_p_stHeatTexture) < 0)
+        return 0;
+    HEA_g_d_cHeatSpeeds = (ubiS8 *)HMU_fn_p_vMalloc(HEA_g_ulTextureSizeDiv4 * HEA_g_ulTextureSizeDiv4, 1);
+    HEA_vGenerateTexture();
+    HEA_g_p_vHeatBuffer = HMU_fn_p_vMalloc(HEA_C_ulPaletteSize, 1);
+    for (i = 0; i < HEA_C_ulPaletteHalf; i++) {
+        ubiU8 ucValue = (ubiU8)(i << 1);
+
+        ((ubiU8 *)HEA_g_p_vHeatBuffer)[4 * i] = ucValue;
+        ((ubiU8 *)HEA_g_p_vHeatBuffer)[4 * i + 1] = ucValue;
+        ((ubiU8 *)HEA_g_p_vHeatBuffer)[4 * i + 2] = ucValue;
+        ((ubiU8 *)HEA_g_p_vHeatBuffer)[4 * i + 3] = ucValue;
+    }
+    for (i = HEA_C_ulPaletteHalf; i < 256; i++) {
+        ubiU8 ucValue = (ubiU8)((255 - i) << 1);
+
+        ((ubiU8 *)HEA_g_p_vHeatBuffer)[4 * i] = ucValue;
+        ((ubiU8 *)HEA_g_p_vHeatBuffer)[4 * i + 1] = ucValue;
+        ((ubiU8 *)HEA_g_p_vHeatBuffer)[4 * i + 2] = ucValue;
+        ((ubiU8 *)HEA_g_p_vHeatBuffer)[4 * i + 3] = ucValue;
+    }
+    if (GLI_DX8_g_p_stDevice->lpVtbl->SetPaletteEntries(GLI_DX8_g_p_stDevice, HEA_C_ulHeatPalette,
+                                                         HEA_g_p_vHeatBuffer) < 0) {
+        HEA_vClose();                         /* en ligne dans l'original */
+        return 0;
+    }
+    HEA_g_ulHeatTextureStage = 0;
+    HEA_g_bInitDone = 1;
+    return 1;
+}
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU32 HEA_g_bCapsOk;   /* données+0x18aef8 */
+ubiS32 HEA_g_bCapsTested;   /* données+0x18aefc */
+ubiU32 HEA_g_bInitDone;   /* données+0x18aef4 */
+ubiS8 *HEA_g_d_cHeatSpeeds;   /* données+0x18aed8 */
+IDirect3DTexture8 *HEA_g_p_stHeatTexture;   /* données+0x18aeec */
+GLI_tdstMaterial *HEA_g_p_stMaterial;   /* données+0x18aee4 */
+ubiU8 *HEA_g_p_ucLockedBits;   /* données+0x18aef0 */
+void *HEA_g_p_vHeatBuffer;   /* données+0x18aee8 */
+ubiU32 HEA_g_ulNextSpreadTime;   /* données+0x18aee0 */
+ubiU32 HEA_g_ulSpreadCounter;   /* données+0x4474 */
+ubiU32 HEA_g_ulSpreadPeriod;   /* données+0x18aedc */
+ubiU32 HEA_g_ulTextureSizeDiv4 = 0x20u;   /* données+0x10124 */
+ubiU32 HEA_g_ulUnknown18af00;   /* données+0x18af00 */
+#endif /* R3_NATIVE */

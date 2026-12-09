@@ -250,3 +250,15 @@ void GLI_xRefreshAnimatedTexture(GLI_tdstMaterial *p_stMat)
     if (GLI_g_bWorldSpriteFlag == 0)
         p_stMat->lActualRefreshNumber = GLI_g_ulCyclingTexturesFrame;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU32 GLI_g_ulCyclingTexturesFrame;   /* données+0x20a7f8 */
+MTH_tdxReal GLI_g_xCyclingTexturesLastDT;   /* données+0x20a800 */
+#endif /* R3_NATIVE */

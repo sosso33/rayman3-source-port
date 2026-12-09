@@ -88,3 +88,14 @@ void fn_vSetLevelName(char *szName)
     }
     strcpy(GAM_g_szSaveLevelName, GAM_g_stEngineStructure.szLevelName);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+char GAM_g_szSaveLevelName[4];   /* données+0x24c4e4 */
+#endif /* R3_NATIVE */

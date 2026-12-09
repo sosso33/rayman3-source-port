@@ -158,3 +158,16 @@ HIE_tdstSuperObject *fn_hGetClosestPersoInSector(HIE_tdstSuperObject *hBest, MTH
     }
     return hBest;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+HIE_tdstSuperObject *AI_g_hCharacterMaskedForResearch;   /* données+0x16b940 */
+MTH_tdxReal AI_g_xDistanceActMax;   /* données+0x16b938 */
+MTH_tdxReal AI_g_xDistanceActMin;   /* données+0x16b93c */
+#endif /* R3_NATIVE */

@@ -2511,3 +2511,37 @@ ubiU8 GLI_DRV_bGetFrontBufferIn24BppFormat(ubiU32 ulWidth, ubiU32 ulHeight, ubiU
     IDirect3DSurface8_Release(p_stSurface);
     return 1;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiS32 GLI_DX8_g_bFullScreen = 1;   /* données+0x10128 */
+void *GLI_DX8_g_hWnd;   /* données+0x18b284 */
+ubiS32 GLI_DX8_g_lBitsPerPixel;   /* données+0x18b288 */
+GLI_tdstD3DMatrix GLI_DX8_g_stTextureMatrix = {{{0x1.0000000000000p+0f}, {0, 0x1.0000000000000p+0f}, {0, 0, 0x1.0000000000000p+0f}, {0, 0, 0, 0x1.0000000000000p+0f}}};   /* données+0x100a8 */
+ubiS32 GLI_g_a2_lGeometricArrayNbVertices[GLI_C_lNbGeometricArrays];   /* données+0x19ade0 */
+IDirect3DVertexBuffer8 *GLI_g_a5x2_p_stGeometricArrayColorVB[GLI_C_lMaxColorStreams][GLI_C_lNbGeometricArrays];   /* données+0x19ae00 */
+MTH3D_tdstVector GLI_g_a_stSavedLightAxisZ[50];   /* données+0x19a6a0 */
+GEO_tdstColor GLI_g_a_stSavedLightColor[50];   /* données+0x19aa88 */
+ubiU32 GLI_g_a_ulSavedLightPainting[50];   /* données+0x19a8f8 */
+ubiU32 GLI_g_a_ulSavedLightType[50];   /* données+0x19a9c0 */
+ubiS32 GLI_g_bElementsAsModifiers;   /* données+0x271c30 */
+ubiS32 GLI_g_bFirstGliInit = 1;   /* données+0x43d0 */
+ubiS32 GLI_g_bGeometricArrayColorStreams;   /* données+0x19add4 */
+ubiS32 GLI_g_lGeometricArrayNbStages;   /* données+0x19add8 */
+ubiS32 GLI_g_lGeometricArrayNbUVSets;   /* données+0x19addc */
+ubiS32 GLI_g_lGeometricArrayUnknownEC;   /* données+0x19adec */
+ubiS32 GLI_g_lGeometricArrayUnknownF0;   /* données+0x19adf0 */
+ubiS32 GLI_g_lGeometricArrayUnknownF4;   /* données+0x19adf4 */
+ubiS32 GLI_g_lGeometricArrayVertexSize;   /* données+0x19adf8 */
+GLI_tdstMultiTextureMaterial *GLI_g_p_stCurrentMultiMaterial;   /* données+0x18adc0 */
+ubiU32 GLI_g_ulGeometricArrayFVF;   /* données+0x19add0 */
+ubiU32 GLI_g_ulNbModifiers;   /* données+0x4498 */
+ubiU32 HEA_g_ulHeatTextureStage;   /* données+0x18aed4 */
+ubiU32 WAT_g_ulWaterTextureStage;   /* données+0x19ae5c */
+#endif /* R3_NATIVE */

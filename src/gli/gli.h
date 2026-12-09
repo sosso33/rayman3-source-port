@@ -396,6 +396,7 @@ _Static_assert(sizeof(GLI_tdstLightSetBlock) == 12292, "GLI_tdstLightSetBlock");
 
 /* Bit de ulLightSetFlags : le jeu courant a servi, GLI_DRV_vBeginNewLightSet passe au suivant (supposé) */
 #define GLI_C_ulLightSetUsed 1
+#define GLI_C_ulLightSetSent 2                  /* jeu courant déjà transmis au pilote (GLI_DX8_vUseCurrentLightSet) */
 
 /* Matrice Direct3D (lignes) */
 typedef struct GLI_tdstD3DMatrix {
@@ -468,7 +469,7 @@ typedef struct GLI_tdstZListe_ {
     ubiU32 ulCurrentLightSetBlock;           /* +0x32040 rang du bloc courant */
     ubiU32 ulLightSetIndexInBlock;           /* +0x32044 */
     ubiU32 ulLightSetFlags;                  /* +0x32048 GLI_C_ulLightSetUsed… (remis à 128) */
-    ubiU8 aUnknown3204c[4];
+    ubiU32 ulNbEnabledD3DLights;             /* +0x3204c lumières Direct3D allumées par le dernier jeu envoyé */
     GLI_tdstZNode *p_stFirstSortedNode;      /* +0x32050 tête de la liste triée */
 } GLI_tdstZListe;
 R3_CHECK_OFFSET(GLI_tdstZListe, p_stCurrentNodeBlock, 0x2b004);

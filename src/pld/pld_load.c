@@ -31,7 +31,6 @@ extern char PLD_g_szFamilySoundBank[];
 extern void *COL_g_p_vUnknown185db8;
 extern void *GAM_g_p_vUnknown278d10;
 
-extern char GAM_g_szLoadedFixPath[];
 extern HIE_tdstSuperObject *GAM_g_hDynamicWorld;
 extern HIE_tdstSuperObject *GAM_g_hInactiveDynamicWorld;
 extern HIE_tdstSuperObject *GAM_g_hSectorWorld;
@@ -76,7 +75,6 @@ extern ubiU8 *GLI_g_d_ucGeometricArrayFlags;
 
 /* --- fonctions d'autres modules (fn_bLevelHasTransitionMemory, fn_bLevelHadTransitionMemory et
  *     GLI_vSignalCurrentMemoryChannel : prototypes de gli.h ; leur résultat n'est testé que sur 8 bits) --- */
-char *MNC_fn_pcLoadArea(char *szName, ubiU32 ulArea);
 void fn_vSetLevelHasTransitionMemory(ubiU8 bHas);
 void HMU_fn_vInitNormalLevelMemory(ubiU32 ulSize);
 void HMU_fn_vInitTempLevelMemory(ubiU32 ulSize);
@@ -91,7 +89,6 @@ void VIG_fn_vAddBarToVignette(void);
 void VIG_fn_vAddToProgressBar(ubiU32 ulAdd);
 void VIG_fn_vRefreshActualVignette(void);
 void GLI_vUpdateInfoForLMOnTransparentFaces(GLI_tdstTexture *p_stTexture);
-void fn_vInitMaterialAfterBinaryLoad(struct GLI_tdstMaterial_ *p_stMaterial);
 HIE_tdstSuperObject *HIE_fn_hForceGetSuperObjectNextBrother(HIE_tdstSuperObject *hSO);
 void fn_v3dDataInitValueSAI(tdst3dData *p_st3dData);
 ubiU8 SND_fn_bInitDataLoadSnd(const char *szName);
@@ -127,48 +124,6 @@ char *fn_szFindPersonalTypeNameOfPersonalType(ubiS32 lPersonalType);
 #define PLD_C_ulBarRight 501
 #define PLD_C_ulBarBottom 429
 #define PLD_C_ulBarMaxValue 3
-
-/* ===================================================================================================== *
- * Lecture au curseur
- * ===================================================================================================== */
-
-/* Mot de 32 bits */
-static ubiU32 PLD_fn_ulReadLong(char **p_pcCursor)
-{
-    ubiU32 ulValue = *(ubiU32 *)*p_pcCursor;
-
-    *p_pcCursor += sizeof(ubiU32);
-    return ulValue;
-}
-
-/* Pointeur relogé */
-static void *PLD_fn_pvReadPointer(char **p_pcCursor)
-{
-    void *p_vValue = *(void **)*p_pcCursor;
-
-    *p_pcCursor += sizeof(void *);
-    return p_vValue;
-}
-
-/* Structure incluse de taille uwSize (PLD_g_stBinaryInfo) : copiée puis sautée */
-#define PLD_M_vReadStruct(p_cCursor, p_vDst, uwSizeField) \
-    do { \
-        PLD_fn_vCopyBlock((p_vDst), (p_cCursor), PLD_g_stBinaryInfo.uwSizeField); \
-        (p_cCursor) += PLD_g_stBinaryInfo.uwSizeField; \
-    } while (0)
-
-/* Charge le fichier de la zone eArea (forme en ligne de l'original) : le chemin du fixe est gardé, et la zone
- * de transition suit le bloc de transition courant */
-static char *PLD_fn_pcLoadAreaOf(ubiS32 eArea, char *szName)
-{
-    char *szFile = PLD_szLocationFromAreaId(eArea, szName);
-
-    if (eArea == PLD_C_ulFixArea)
-        strcpy(GAM_g_szLoadedFixPath, szFile);
-    else if (eArea == PLD_C_ulTransition1Area)
-        eArea = (fn_lGetTransitionBloc() == 2) ? PLD_C_ulTransition1Area : PLD_C_ulTransition2Area;
-    return MNC_fn_pcLoadArea(szFile, (ubiU32)eArea);
-}
 
 /* ===================================================================================================== *
  * Étapes du chargement
@@ -491,6 +446,97 @@ static void PLD_fn_vLoadFamiliesAndActors(void)
 }
 
 /* ===================================================================================================== *
+ * Matériaux après le chargement binaire (module GLI ; rangé ici : seul le chargeur l'appelle)
+ * ===================================================================================================== */
+
+#define GLI_C_ucScrollRotate 0x08             /* c_Flags : rotation des coordonnées de texture (supposé) */
+#define GLI_C_ucNextStageUsed 0x40            /* c_Flags : l'étage suivant est utilisé (supposé) */
+#define GLI_C_xPi 3.1415927410125732f
+
+/* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature. */
+static ubiU32 PLD_fn_ulFloatToU32(double dValue)
+{
+    if (dValue < 0.0)
+        return 0;
+    if (!(dValue < 4294967296.0))
+        return 0xFFFFFFFFu;
+    if (dValue < 2147483648.0)
+        return (ubiU32)R3_FloatToS32(dValue);
+    return (ubiU32)R3_FloatToS32(dValue - 2147483648.0) + 0x80000000u;
+}
+
+/* 0x176f10 — convertit le défilement des étages de texture lus dans le fichier : vitesses U et V (xPosU, xPosV),
+ * angle en demi-tours (xSinAngle) ; les champs « courants » du fichier disent si c'est un décalage fixe (0) ou un
+ * défilement (non nul). Les étages sont parcourus tant que le précédent signale un étage suivant (au plus 4). */
+void fn_vInitMaterialAfterBinaryLoad(GLI_tdstMaterial *p_stMaterial)
+{
+    GLI_tdstMultiTextureMaterial *p_stStage;
+    MTH_tdxReal xSpeedU, xSpeedV, xAngle;
+    ubiU32 ulScrollU, ulScrollV, ulRotate;
+    MTH_tdxReal xSin;
+    ubiS32 l;
+
+    for (l = 0; l < GLI_C_lNbMaxTextureStages; l++) {
+        p_stStage = &p_stMaterial->a_stMultiMaterial[l];
+        xSpeedU = p_stStage->xPosU;
+        ulScrollU = PLD_fn_ulFloatToU32(p_stStage->xCurrentPosU);
+        xSpeedV = p_stStage->xPosV;
+        ulScrollV = PLD_fn_ulFloatToU32(p_stStage->xCurrentPosV);
+        ulRotate = PLD_fn_ulFloatToU32(p_stStage->xCosAngle);
+        xAngle = p_stStage->xSinAngle;
+        p_stStage->xPosU = 0.0f;
+        p_stStage->xCurrentPosU = 0.0f;
+        p_stStage->xPosV = 0.0f;
+        p_stStage->xCurrentPosV = 0.0f;
+        p_stStage->xCosAngle = 1.0f;
+        p_stStage->xSinAngle = 0.0f;
+        if (xSpeedU != 0.0f) {
+            if ((MTH_tdxReal)ulScrollU != 0.0f)
+                p_stStage->c_Flags |= GLI_C_ucScrollU;
+            else
+                p_stStage->c_Flags |= GLI_C_ucShift;
+            p_stStage->xCurrentPosU = xSpeedU;
+            p_stStage->xPosU = xSpeedU;
+        }
+        if (xSpeedV != 0.0f) {
+            if ((MTH_tdxReal)ulScrollV != 0.0f)
+                p_stStage->c_Flags |= GLI_C_ucScrollV;
+            else
+                p_stStage->c_Flags |= GLI_C_ucShift;
+            p_stStage->xCurrentPosV = xSpeedV;
+            p_stStage->xPosV = xSpeedV;
+        }
+        if (xAngle != 0.0f) {
+            xAngle *= GLI_C_xPi;
+            xSin = (MTH_tdxReal)sin((double)xAngle);
+            p_stStage->xSinAngle = xSin;
+            if (xSin != 0.0f) {
+                if ((MTH_tdxReal)ulRotate != 0.0f) {
+                    /* rotation continue : angle et angle double */
+                    p_stStage->xCurrentCosAngle = 1.0f;
+                    p_stStage->xCurrentSinAngle = 0.0f;
+                    p_stStage->xCosAngle = (MTH_tdxReal)cos((double)xAngle);
+                    p_stStage->xSinAngle = (MTH_tdxReal)sin((double)xAngle);
+                    xAngle *= 2.0f;
+                    p_stStage->xCosDoubleAngle = (MTH_tdxReal)cos((double)xAngle);
+                    p_stStage->xSinDoubleAngle = (MTH_tdxReal)sin((double)xAngle);
+                    p_stStage->c_Flags |= GLI_C_ucScrollRotate;
+                } else {
+                    /* rotation fixe */
+                    p_stStage->xCosAngle = (MTH_tdxReal)cos((double)xAngle);
+                    p_stStage->xCurrentCosAngle = p_stStage->xCosAngle;
+                    p_stStage->xCurrentSinAngle = p_stStage->xSinAngle;
+                    p_stStage->c_Flags |= GLI_C_ucShift;
+                }
+            }
+        }
+        if (!(p_stStage->c_Flags & GLI_C_ucNextStageUsed))
+            break;
+    }
+}
+
+/* ===================================================================================================== *
  * Chargement du niveau
  * ===================================================================================================== */
 
@@ -688,3 +734,28 @@ void PLD_fn_vLoadLevel(char *szLevelName)
         GAM_g_stEngineStructure.p_stCineList = GAM_g_p_stTransitionCineList;
     SND_fn_bDesInitDataLoadSnd();
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+void *COL_g_p_vUnknown185db8;   /* données+0x185db8 */
+void *GAM_g_p_vUnknown278d10;   /* données+0x278d10 */
+GLI_tdstInternalGlobalValues *GLI_BIG_GLOBALS;   /* données+0x1dc84 */
+GEO_tdstGeometricObject **GLI_g_d_p_stGeometricArray;   /* données+0x1f66d0 */
+ubiU8 *GLI_g_d_ucGeometricArrayFlags;   /* données+0x1f66d4 */
+ubiU8 *GLI_g_d_ucTransitionObjectsFlags;   /* données+0x19b260 */
+ubiS32 GLI_g_lNbGeometricInArray;   /* données+0x1f66cc */
+ubiU8 IPO_g_ucNbRLITables;   /* données+0x1eed70 */
+char *PLD_g_p_cLastFamilyAnimArea;   /* données+0x1f66c0 */
+char *PLD_g_p_cLevelDate;   /* données+0x1f66c4 */
+char PLD_g_szFamilySoundBank[4];   /* données+0x44e0 */
+char PLD_g_szTransitSoundBank[12] = {116, 114, 97, 110, 115, 105, 116, 32, 0, 0, 0, 0};   /* données+0x117c0 */
+ubiU32 PLD_g_ulFixChecksum;   /* données+0x1f66b0 */
+SAI_tdstInternalStructure SAI_g_stInternalStructure;   /* données+0x275068 */
+VIG_tdstVignetteStructure VIG_g_stVignetteStructure;   /* données+0x206d20 */
+#endif /* R3_NATIVE */

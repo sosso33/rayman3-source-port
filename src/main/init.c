@@ -38,3 +38,18 @@ void fn_vInitTextForLocalization(void)
         strcpy(GAM_g_szLocalizedText7, "");
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+char GAM_g_szLocalizedText1[256];   /* données+0x20a8b8 */
+char GAM_g_szLocalizedText4[200];   /* données+0x1ef8c8 */
+char GAM_g_szLocalizedText5[200];   /* données+0x1ef800 */
+char GAM_g_szLocalizedText6[200];   /* données+0x1ef738 */
+char GAM_g_szLocalizedText7[200];   /* données+0x1ef670 */
+#endif /* R3_NATIVE */

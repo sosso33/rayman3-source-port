@@ -143,3 +143,21 @@ void fn_vR3SetEndOfGame(ubiU32 ulEndOfGame)
 {
     M2D_g_ulEndOfGame = ulEndOfGame;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiS32 M2D_g_bInRevisitMode;   /* données+0x2572b8 */
+ubiS32 M2D_g_lLastEnvNumber = 1;   /* données+0x12484 */
+ubiU8 M2D_g_ucNbBonusOpen;   /* données+0x26fde5 */
+ubiU32 M2D_g_ulCurrentEnvScore;   /* données+0x257298 */
+ubiU32 M2D_g_ulInitRevisitScore;   /* données+0x2572b4 */
+ubiU32 M2D_g_ulInitTotalScore;   /* données+0x2572ac */
+ubiU32 M2D_g_ulRevisitScore;   /* données+0x2572b0 */
+ubiU32 M2D_g_ulTotalScore;   /* données+0x2572a8 */
+#endif /* R3_NATIVE */

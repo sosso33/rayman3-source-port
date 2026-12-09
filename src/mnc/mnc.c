@@ -194,3 +194,17 @@ char *MNC_fn_pcLoadArea(char *szName, ubiU32 ulArea)
     HMU_fn_vSetMemoriesInBinaryMode();
     return MNC_fn_pcLoadAreaWithAllocator(szName, ulArea, MNC_fn_pvDefaultAllocator);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+char *MNC_g_a_pvAreaBegin[250];   /* données+0x1f0550 */
+char *MNC_g_a_pvAreaEnd[250];   /* données+0x1ef998 */
+MNC_tdstAreaPointers MNC_g_a_stAreaPointers[250];   /* données+0x1efd80 */
+ubiU32 MNC_g_ulLastChecksum;   /* données+0x44d4 */
+#endif /* R3_NATIVE */

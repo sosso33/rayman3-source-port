@@ -46,9 +46,14 @@ typedef struct AGO_tdstPart {
     ubiU32 ulUnknown28;                       /* +0x28 */
     MTH3D_tdstVector stSpeed;                 /* +0x2c */
     ubiU32 ulUnknown38;                       /* +0x38 */
-    MTH_tdxReal xParam3c;                     /* +0x3c paramètres propres au type (CreateType…AGO) */
-    MTH_tdxReal xParam40;                     /* +0x40 */
-    MTH_tdxReal xParam44;                     /* +0x44 */
+    union {
+        struct {
+            MTH_tdxReal xParam3c;             /* +0x3c paramètres propres au type (CreateType…AGO) */
+            MTH_tdxReal xParam40;             /* +0x40 */
+            MTH_tdxReal xParam44;             /* +0x44 */
+        };
+        MTH3D_tdstVector stParam3c;           /* +0x3c vu comme un vecteur (axes des types 0x2…/0x9…, AGO_vCreatePart) */
+    };
     ubiU32 ulUnknown48;                       /* +0x48 */
     ubiU32 ulParam4c;                         /* +0x4c */
     MTH_tdxReal xSize1;                       /* +0x50 */
@@ -311,12 +316,17 @@ void AGO2_vReInit(void);
 ubiU32 AGO_vDisplayIcones(GLD_tdstViewportAttributes *p_stVpt);
 ubiU32 GLI_v_DisplayLightning(GLD_tdstViewportAttributes *p_stVpt, MTH3D_tdstVector *p_stStart,
                               MTH3D_tdstVector *p_stEnd, void *p_vMaterial, float xWidth);
+ubiU32 GLI_vDrawWorldQuadWithUVs(GLD_tdstViewportAttributes *p_stVpt, MTH_tdxReal *p_xA, MTH_tdxReal *p_xB,
+                                 MTH_tdxReal *p_xC, MTH_tdxReal *p_xD, MTH_tdxReal xU0, MTH_tdxReal xV0,
+                                 MTH_tdxReal xU1, MTH_tdxReal xV1, void *p_stMaterial); /* r3 : DisplayIcePic */
 ubiS32 GLI_vDrawWorldSprite(float *p_xPosition, void *p_vMaterial, float xSizeX, float xSizeY,
                             GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulFlags);
 void AGO_Define_OrthogonalVectors(MTH3D_tdstVector *p_stAxis, MTH3D_tdstVector *p_stOrtho1,
                                   MTH3D_tdstVector *p_stOrtho2);
 ubiU32 DisplayIcePic(AGO2_tdstPart *p_stPart, float xLength, float xWidth, MTH3D_tdstVector *p_stAxis,
                      MTH3D_tdstVector *p_stOrtho1, MTH3D_tdstVector *p_stOrtho2);
+MTH_tdxReal INT_fn_xDistancePointToLine(MTH3D_tdstVector *p_stPoint, MTH3D_tdstVector *p_stOrigin,
+                                        MTH3D_tdstVector *p_stDir, MTH_tdxReal *p_xT, MTH3D_tdstVector *p_stProj);
 void *MC_fn_hGetFirstMainCharNode(void);
 HIE_tdstSuperObject *MC_fn_hGetCharacterInMainCharacterNode(void *hNode); /* copie de PCS_fn_hGetZdd… (src/pcs) */
 /* Méthodes C++ (premier paramètre : this). Le mangling n'est pas de la forme Nom__F : le nom C est le nom décoré

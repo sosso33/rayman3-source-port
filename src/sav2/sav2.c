@@ -1303,3 +1303,27 @@ ACP_tdxBool SAV2_fn_bRemoveSaveFromDisk(char *p_szName)
     SAV2_g_ucLastError = 0;
     return 0;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+static const int r3d_189d8[1] = {1};   /* données+0x189d8, sans nom (taille supposée) */
+static const int r3d_18aa0[1] = {1};   /* données+0x18aa0, sans nom (taille supposée) */
+ubiU8 SAV2_g_a_ucTypeSize[8];   /* données+0x24c4fc */
+ubiU8 SAV2_g_bKeyReady;   /* données+0x24c4c8 */
+const ubiS32 *SAV2_g_p_lGameOptionsTemplate = r3d_18aa0;   /* données+0x18b18 */
+const ubiS32 *SAV2_g_p_lHeaderTemplate = r3d_189d8;   /* données+0x18a98 */
+FIL_tdstFileNameList_ *SAV2_g_p_stExistingSaveFiles;   /* données+0x24c504 */
+ubiU8 *SAV2_g_p_ucBuffer;   /* données+0x24c4c4 */
+ubiU8 SAV2_g_ucLastError;   /* données+0x24c5fc */
+ubiU8 SAV2_g_ucModuleId = 0xffu;   /* données+0x133c5 */
+ubiU32 SAV2_g_ulBufferPos;   /* données+0x24c4bc */
+ubiU32 SAV2_g_ulBufferSize;   /* données+0x24c4c0 */
+ubiU32 SAV2_g_ulKey;   /* données+0x24c4cc */
+ubiU32 SAV2_g_ulWarnedUserAboutAutoSave;   /* données+0x24c4f8 */
+#endif /* R3_NATIVE */

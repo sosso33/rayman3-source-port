@@ -146,3 +146,15 @@ void fn_vComputeCollideResult(HIE_tdstSuperObject *hSO)
     }
     AI_g_ulCollideRayResultA = hMaterial;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU32 AI_g_lMiscNo95 = 0x40u;   /* données+0xcaac */
+ubiU32 HIE_g_ulPickIgnoredFlags;   /* données+0x271db4 */
+#endif /* R3_NATIVE */

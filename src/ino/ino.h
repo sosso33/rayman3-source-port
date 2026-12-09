@@ -62,8 +62,10 @@ typedef struct INO_tdstJoyState {
     ubiU16 uwDirections;              /* +0x08 bits INO_C_uwDir… */
     ubiU16 uwPad0a;
     ubiS32 a_lAxis[INO_C_lNbAxes];    /* +0x0c positions brutes des axes */
+    ubiS32 a3_lOtherAxis[3];          /* +0x18 axes 4 à 6 (supposé : rotations) ; écrits par le seul singe */
 } INO_tdstJoyState;
 R3_CHECK_OFFSET(INO_tdstJoyState, a_lAxis, 0x0c);
+R3_CHECK_OFFSET(INO_tdstJoyState, a3_lOtherAxis, 0x18);
 
 /* Élément de l'historique circulaire des états */
 typedef struct INO_tdstJoyHistoric {
@@ -151,7 +153,9 @@ typedef struct INO_tdstDIDeviceVtbl {
     ubiS32 (*p_fnAcquire)(void *This);                                       /* +0x28 */
     ubiS32 (*p_fnUnacquire)(void *This);                                     /* +0x2c */
     ubiS32 (*p_fnGetDeviceState)(void *This, ubiU32 ulSize, void *p_vData);  /* +0x30 */
-    void *a_pUnknown34[9];                                                   /* +0x34 GetDeviceData… CreateEffect */
+    void *a_pUnknown34[8];                                                   /* +0x34 GetDeviceData… */
+    ubiS32 (*p_fnCreateEffect)(void *This, const void *p_stGUID, void *p_stEffect, INO_tdstDIEffectObject **p_p_stOut,
+                               void *p_vOuter);                              /* +0x54 */
     ubiS32 (*p_fnEnumEffects)(void *This, void *p_fnCallback, void *p_vRef, ubiU32 ulEffType); /* +0x58 */
     void *a_pUnknown5c[2];
     ubiS32 (*p_fnSendForceFeedbackCommand)(void *This, ubiU32 ulCommand);    /* +0x64 */
@@ -163,6 +167,7 @@ typedef struct INO_tdstDIDeviceObject {
     INO_tdstDIDeviceVtbl *p_stVtbl;
 } INO_tdstDIDeviceObject;
 R3_CHECK_OFFSET(INO_tdstDIDeviceVtbl, p_fnGetCapabilities, 0x18);
+R3_CHECK_OFFSET(INO_tdstDIDeviceVtbl, p_fnCreateEffect, 0x54);
 R3_CHECK_OFFSET(INO_tdstDIDeviceVtbl, p_fnEnumEffects, 0x58);
 R3_CHECK_OFFSET(INO_tdstDIDeviceVtbl, p_fnSendForceFeedbackCommand, 0x64);
 R3_CHECK_OFFSET(INO_tdstDIDeviceVtbl, p_fnPoll, 0x70);
@@ -211,8 +216,11 @@ typedef struct INO_tdstFFBEffect {
     ubiU32 ulEndTime;                 /* +0x00 date de fin (supposé ; 0 : arrêté) */
     ubiS32 lMagnitude;                /* +0x04 force constante (DICONSTANTFORCE, sur 10000) */
     INO_tdstDIEffect stEffect;        /* +0x08 */
-    ubiU32 ulUnknown40;               /* +0x40 */
-    ubiU8 aUnknown44[0x54 - 0x44];
+    ubiU32 ulUnknown40;               /* +0x40 enveloppe (DIENVELOPE) : sa taille, 20 */
+    ubiU32 ulAttackLevel;             /* +0x44 */
+    ubiU32 ulAttackTime;              /* +0x48 µs */
+    ubiU32 ulFadeLevel;               /* +0x4c */
+    ubiU32 ulFadeTime;                /* +0x50 µs */
     INO_tdstDIEffectObject *p_stEffect; /* +0x54 effet créé (NULL : aucun) */
 } INO_tdstFFBEffect;
 R3_CHECK_OFFSET(INO_tdstFFBEffect, p_stEffect, 0x54);

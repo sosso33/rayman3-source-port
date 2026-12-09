@@ -1126,6 +1126,85 @@ void FIL_fn_vLoadBMPFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
     FIL_fn_vCloseFile(&stFile);
 }
 
+/* ---- Vague 11 : écriture d'un BMP, recherche de fichiers ---- */
+
+#define FIL_C_ulMacTypeUnknown 0x3f3f3f3fu      /* « ???? » : type et créateur Mac des fichiers créés */
+#define FIL_C_ulBMPHeadersSize (FIL_C_ulBMPFileHeaderSize + FIL_C_ulBMPInfoHeaderSize)
+
+/* 0xa0b90 : écrit l'image en BMP non compressé (lignes de la dernière à la première) ; les composantes 0 et 2 de
+ * chaque pixel sont échangées dans l'image elle-même avant d'être écrites (sic : l'image de l'appelant reste
+ * inversée) ; le type et le créateur Mac du fichier sont « ???? » le temps de sa création */
+void FIL_fn_vSaveBMPInFile(char *szFileName, FIL_tdstPictureDesc_ *p_stPicture)
+{
+    FIL_tdstBMPHeaders_ stHeaders;
+    ubiU32 ulWidth = p_stPicture->ulWidth;
+    ubiU32 ulHeight = p_stPicture->ulHeight;
+    ubiU32 ulImageSize = ulWidth * (p_stPicture->ucBytesPerPixel * ulHeight);
+    ubiU8 *p_ucData;
+    ubiU8 *p_ucPixel;
+    ubiU8 ucFirst;
+    ubiU32 ulSavedCreator, ulSavedType;
+    R3_FILE *p_stFile;
+    ubiS32 lLine, lColumn;
+
+    stHeaders.uwType = FIL_C_uwBMPType;
+    stHeaders.uwBitCount = (ubiU16)(p_stPicture->ucBytesPerPixel << 3);
+    stHeaders.a_uwReserved[0] = 0;
+    stHeaders.a_uwReserved[1] = 0;
+    stHeaders.ulOffBits = FIL_C_ulBMPHeadersSize;
+    stHeaders.ulInfoSize = FIL_C_ulBMPInfoHeaderSize;
+    stHeaders.ulWidth = ulWidth;
+    stHeaders.ulHeight = ulHeight;
+    stHeaders.uwPlanes = 1;
+    stHeaders.ulCompression = 0;
+    stHeaders.ulFileSize = ulImageSize + FIL_C_ulBMPHeadersSize;
+    stHeaders.a_ulOther[0] = ulImageSize;      /* biSizeImage */
+    stHeaders.a_ulOther[1] = 0;
+    stHeaders.a_ulOther[2] = 0;
+    stHeaders.a_ulOther[3] = 0;
+    stHeaders.a_ulOther[4] = 0;
+    R3_ByteSwapApplyTemplate(&stHeaders.uwType, FIL_g_p_lBMPFileHeaderTemplate, 1, 0);
+    R3_ByteSwapApplyTemplate(&stHeaders.ulInfoSize, FIL_g_p_lBMPInfoHeaderTemplate, 1, 0);
+    p_ucData = p_stPicture->p_ucData;
+    FIL_fn_bValidatePath("", szFileName);
+    ulSavedCreator = *R3_g_p_ulFileCreator;
+    ulSavedType = *R3_g_p_ulFileType;
+    *R3_g_p_ulFileCreator = FIL_C_ulMacTypeUnknown;
+    *R3_g_p_ulFileType = FIL_C_ulMacTypeUnknown;
+    p_stFile = fopen(szFileName, "wb");
+    if (p_stFile != NULL) {
+        fwrite(&stHeaders.uwType, FIL_C_ulBMPFileHeaderSize, 1, p_stFile);
+        fwrite(&stHeaders.ulInfoSize, FIL_C_ulBMPInfoHeaderSize, 1, p_stFile);
+        for (lLine = (ubiS32)p_stPicture->ulHeight - 1; lLine >= 0; lLine--) {
+            for (lColumn = 0; lColumn < (ubiS32)p_stPicture->ulWidth; lColumn++) {
+                p_ucPixel = p_ucData + p_stPicture->ucBytesPerPixel *
+                                           (lColumn + lLine * (ubiS32)p_stPicture->ulWidth);
+                ucFirst = p_ucPixel[2];
+                p_ucPixel[2] = p_ucPixel[0];
+                p_ucPixel[0] = ucFirst;
+                fwrite(p_ucPixel, 1, p_stPicture->ucBytesPerPixel, p_stFile);
+            }
+        }
+        fclose(p_stFile);
+    }
+    *R3_g_p_ulFileCreator = ulSavedCreator;
+    *R3_g_p_ulFileType = ulSavedType;
+}
+
+/* 0xa5c80 : ajoute à la liste les fichiers qui correspondent au motif et ont les attributs ulFlags */
+void FIL_fn_vSearchInFile(FIL_tdstFileNameList_ *p_stList, char *p_szPattern, ubiU32 ulFlags)
+{
+    _finddata_t stFound;
+    ubiS32 lHandle = R3_FindFirst(p_szPattern, &stFound);
+
+    if (lHandle == -1)
+        return;
+    do {
+        FIL_TryToInsertFileNameInList(p_stList, "", &stFound, ulFlags);
+    } while (R3_FindNext(lHandle, &stFound) != -1);
+    R3_FindClose(lHandle);
+}
+
 #define FIL_C_ulErrConcatPathsChecksum 4      /* somme de contrôle des chemins fausse (supposé) */
 #define FIL_C_uwErmCallerFil 6
 
@@ -1377,3 +1456,208 @@ void FIL_fn_vLoadTGAFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
     FIL_fn_vCloseFile(&stFile);
     p_stPicture->p_ucData = p_ucData;
 }
+
+/* ---- Vague 11 : réduction de moitié d'une image (niveaux de réduction des textures) ---- */
+
+#define FIL_C_ulFormat8888 8888
+#define FIL_C_ulFormat565 565
+#define FIL_C_ulFormat4444 4444
+#define FIL_C_ulFormat1555 1555
+#define FIL_C_ulMode1555 1555                 /* ulMode : alpha d'un bit (pixel 8888 opaque ou transparent) */
+#define FIL_C_ulMask888 0x00fefefeu           /* bits conservés avant la moitié : couleurs d'un pixel 8888 */
+#define FIL_C_ulMask8888 0xfefefefeu          /* ... couleurs et alpha */
+#define FIL_C_ulAlphaOpaque 0xff000000u
+#define FIL_C_uwMask565 0xf7de
+#define FIL_C_uwMask4444 0xeeee
+#define FIL_C_uwMask1555 0x7bde
+#define FIL_C_uwAlpha1555 0x8000
+
+/* Moyenne de deux pixels 8888 : les quatre composantes ; en mode FIL_C_ulMode1555 (alpha d'un bit), les couleurs,
+ * et un alpha opaque seulement si les deux pixels le sont (transparent sinon) */
+static ubiU32 FIL_fn_ulAverage8888(ubiU32 ulA, ubiU32 ulB, ubiU32 ulMode)
+{
+    ubiU32 ulAlpha;
+
+    if (ulMode != FIL_C_ulMode1555)
+        return ((ulA & FIL_C_ulMask8888) >> 1) + ((ulB & FIL_C_ulMask8888) >> 1);
+    ulAlpha = ((ulA & FIL_C_ulAlphaOpaque) == FIL_C_ulAlphaOpaque && (ulB & FIL_C_ulAlphaOpaque) == FIL_C_ulAlphaOpaque)
+                  ? FIL_C_ulAlphaOpaque : 0;
+    return (((ulA & FIL_C_ulMask888) >> 1) + ((ulB & FIL_C_ulMask888) >> 1)) | ulAlpha;
+}
+
+/* Moyenne de deux pixels de 16 bits (565 ou 4444 : uwMask garde les bits de chaque canal sauf le plus faible) */
+static ubiU16 FIL_fn_uwAverage16(ubiU16 uwA, ubiU16 uwB, ubiU16 uwMask)
+{
+    return (ubiU16)(((uwA & uwMask) >> 1) + ((uwB & uwMask) >> 1));
+}
+
+/* Moyenne de deux pixels 1555 : couleurs moyennées, alpha seulement si les deux pixels l'ont */
+static ubiU16 FIL_fn_uwAverage1555(ubiU16 uwA, ubiU16 uwB)
+{
+    return (ubiU16)((((uwA & FIL_C_uwMask1555) >> 1) + ((uwB & FIL_C_uwMask1555) >> 1)) |
+                    (uwA & uwB & FIL_C_uwAlpha1555));
+}
+
+/* Moyenne de deux composantes de 8 bits. L'original passe par un accumulateur générique (entier ou réel) : somme
+ * entière, multipliée par 0,5 en flottant puis tronquée ; même résultat que la division entière par 2. */
+static ubiU8 FIL_fn_ucAverage8(ubiU8 ucA, ubiU8 ucB)
+{
+    return (ubiU8)(((ubiU32)ucA + ucB) >> 1);
+}
+
+/* Image d'une seule ligne ou colonne : copie conforme */
+static void FIL_fn_vCopyPicture(FIL_tdstPictureDesc_ *p_stDst, FIL_tdstPictureDesc_ *p_stSrc)
+{
+    p_stDst->ucBytesPerPixel = p_stSrc->ucBytesPerPixel;
+    p_stDst->ulUnknown10 = p_stSrc->ulUnknown10;
+    p_stDst->ulHeight = p_stSrc->ulHeight;
+    p_stDst->ulWidth = p_stSrc->ulWidth;
+    p_stDst->p_ucData = HMU_fn_p_vMalloc(p_stSrc->ucBytesPerPixel * (p_stSrc->ulWidth * p_stSrc->ulHeight),
+                                         FIL_C_ucMemoryChannel);
+    FIL_fn_vCopyBlock(p_stDst->p_ucData, p_stSrc->p_ucData,
+                      (ubiS32)(p_stSrc->ucBytesPerPixel * (p_stSrc->ulHeight * p_stSrc->ulWidth)));
+}
+
+/* 0xa3660 : image de hauteur moitié (moyenne de chaque paire de lignes) dans une nouvelle image p_stDst ; formats
+ * 888, 8888, 565, 4444 et 1555 (autres : pixels non remplis) ; une image d'une ligne est copiée */
+void FIL_vDivideBitmapBy2InY(FIL_tdstPictureDesc_ *p_stDst, FIL_tdstPictureDesc_ *p_stSrc, ubiU32 ulMode)
+{
+    ubiU32 ulHeight = p_stSrc->ulHeight;
+    ubiS32 lWidth = (ubiS32)p_stSrc->ulWidth;
+    ubiS32 lNbLines = (ubiS32)(ulHeight >> 1);
+    ubiU8 *p_ucSrc;
+    ubiU8 *p_ucDst;
+    ubiU32 ulFormat;
+    ubiS32 lLine, lColumn;
+
+    if (ulHeight <= 1) {
+        FIL_fn_vCopyPicture(p_stDst, p_stSrc);
+        return;
+    }
+    p_stDst->ucBytesPerPixel = p_stSrc->ucBytesPerPixel;
+    p_stDst->ulUnknown10 = p_stSrc->ulUnknown10;
+    p_stDst->ulHeight = p_stSrc->ulHeight >> 1;
+    p_stDst->ulWidth = p_stSrc->ulWidth;
+    p_stDst->p_ucData = HMU_fn_p_vMalloc(p_stSrc->ucBytesPerPixel * (p_stSrc->ulWidth * (p_stSrc->ulHeight >> 1)),
+                                         FIL_C_ucMemoryChannel);
+    p_ucDst = p_stDst->p_ucData;
+    p_ucSrc = p_stSrc->p_ucData;
+    ulFormat = p_stSrc->ulUnknown10;
+    /* chaque pixel est moyenné avec celui de la ligne suivante (largeur relue), puis la ligne suivante est sautée */
+    if (ulFormat == FIL_C_ulFormat888) {
+        for (lLine = 0; lLine < lNbLines; lLine++) {
+            for (lColumn = 0; lColumn < lWidth; lColumn++) {
+                ubiU8 *p_ucBelow = p_ucSrc + p_stSrc->ulWidth * 3;
+
+                p_ucDst[0] = FIL_fn_ucAverage8(p_ucSrc[0], p_ucBelow[0]);
+                p_ucDst[1] = FIL_fn_ucAverage8(p_ucSrc[1], p_ucBelow[1]);
+                p_ucDst[2] = FIL_fn_ucAverage8(p_ucSrc[2], p_ucBelow[2]);
+                p_ucSrc += 3;
+                p_ucDst += 3;
+            }
+            p_ucSrc += p_stSrc->ulWidth * 3;
+        }
+    } else if (ulFormat == FIL_C_ulFormat8888) {
+        for (lLine = 0; lLine < lNbLines; lLine++) {
+            for (lColumn = 0; lColumn < lWidth; lColumn++) {
+                *(ubiU32 *)p_ucDst = FIL_fn_ulAverage8888(*(ubiU32 *)p_ucSrc,
+                                                          ((ubiU32 *)p_ucSrc)[p_stSrc->ulWidth], ulMode);
+                p_ucDst += 4;
+                p_ucSrc += 4;
+            }
+            p_ucSrc += p_stSrc->ulWidth * 4;
+        }
+    } else if (ulFormat == FIL_C_ulFormat565 || ulFormat == FIL_C_ulFormat4444 || ulFormat == FIL_C_ulFormat1555) {
+        for (lLine = 0; lLine < lNbLines; lLine++) {
+            for (lColumn = 0; lColumn < lWidth; lColumn++) {
+                ubiU16 uwA = *(ubiU16 *)p_ucSrc;
+                ubiU16 uwB = ((ubiU16 *)p_ucSrc)[p_stSrc->ulWidth];
+
+                if (ulFormat == FIL_C_ulFormat565)
+                    *(ubiU16 *)p_ucDst = FIL_fn_uwAverage16(uwA, uwB, FIL_C_uwMask565);
+                else if (ulFormat == FIL_C_ulFormat4444)
+                    *(ubiU16 *)p_ucDst = FIL_fn_uwAverage16(uwA, uwB, FIL_C_uwMask4444);
+                else
+                    *(ubiU16 *)p_ucDst = FIL_fn_uwAverage1555(uwA, uwB);
+                p_ucDst += 2;
+                p_ucSrc += 2;
+            }
+            p_ucSrc += p_stSrc->ulWidth * 2;
+        }
+    }
+}
+
+/* 0xa41f0 : image de largeur moitié (moyenne de chaque paire de pixels voisins) dans une nouvelle image p_stDst ;
+ * mêmes formats ; une image d'une colonne est copiée */
+void FIL_vDivideBitmapBy2InX(FIL_tdstPictureDesc_ *p_stDst, FIL_tdstPictureDesc_ *p_stSrc, ubiU32 ulMode)
+{
+    ubiU32 ulWidth = p_stSrc->ulWidth;
+    ubiU32 ulHeight = p_stSrc->ulHeight;
+    ubiU32 ulNbPixels = (ulWidth >> 1) * ulHeight;
+    ubiU8 *p_ucSrc;
+    ubiU8 *p_ucDst;
+    ubiU8 *p_ucEnd;
+    ubiU32 ulFormat;
+
+    if (ulWidth <= 1) {
+        FIL_fn_vCopyPicture(p_stDst, p_stSrc);
+        return;
+    }
+    p_stDst->ucBytesPerPixel = p_stSrc->ucBytesPerPixel;
+    p_stDst->ulUnknown10 = p_stSrc->ulUnknown10;
+    p_stDst->ulHeight = p_stSrc->ulHeight;
+    p_stDst->ulWidth = p_stSrc->ulWidth >> 1;
+    p_stDst->p_ucData = HMU_fn_p_vMalloc(p_stSrc->ucBytesPerPixel * ((p_stSrc->ulWidth >> 1) * p_stSrc->ulHeight),
+                                         FIL_C_ucMemoryChannel);
+    p_ucDst = p_stDst->p_ucData;
+    p_ucSrc = p_stSrc->p_ucData;
+    ulFormat = p_stSrc->ulUnknown10;
+    if (ulFormat == FIL_C_ulFormat888) {
+        for (p_ucEnd = p_ucDst + p_stSrc->ucBytesPerPixel * ulNbPixels; p_ucDst < p_ucEnd; p_ucDst += 3) {
+            p_ucDst[0] = FIL_fn_ucAverage8(p_ucSrc[0], p_ucSrc[3]);
+            p_ucDst[1] = FIL_fn_ucAverage8(p_ucSrc[1], p_ucSrc[4]);
+            p_ucDst[2] = FIL_fn_ucAverage8(p_ucSrc[2], p_ucSrc[5]);
+            p_ucSrc += 6;
+        }
+    } else if (ulFormat == FIL_C_ulFormat8888) {
+        for (p_ucEnd = p_ucDst + 4 * ulNbPixels; p_ucDst < p_ucEnd; p_ucDst += 4) {
+            *(ubiU32 *)p_ucDst = FIL_fn_ulAverage8888(((ubiU32 *)p_ucSrc)[0], ((ubiU32 *)p_ucSrc)[1], ulMode);
+            p_ucSrc += 8;
+        }
+    } else if (ulFormat == FIL_C_ulFormat565 || ulFormat == FIL_C_ulFormat4444 || ulFormat == FIL_C_ulFormat1555) {
+        for (p_ucEnd = p_ucDst + 2 * ulNbPixels; p_ucDst < p_ucEnd; p_ucDst += 2) {
+            ubiU16 uwA = ((ubiU16 *)p_ucSrc)[0];
+            ubiU16 uwB = ((ubiU16 *)p_ucSrc)[1];
+
+            if (ulFormat == FIL_C_ulFormat565)
+                *(ubiU16 *)p_ucDst = FIL_fn_uwAverage16(uwA, uwB, FIL_C_uwMask565);
+            else if (ulFormat == FIL_C_ulFormat4444)
+                *(ubiU16 *)p_ucDst = FIL_fn_uwAverage16(uwA, uwB, FIL_C_uwMask4444);
+            else
+                *(ubiU16 *)p_ucDst = FIL_fn_uwAverage1555(uwA, uwB);
+            p_ucSrc += 4;
+        }
+    }
+}
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+static const int r3d_18740[1] = {1};   /* données+0x18740, sans nom (taille supposée) */
+static const int r3d_187a4[1] = {1};   /* données+0x187a4, sans nom (taille supposée) */
+static const int r3d_187f0[1] = {1};   /* données+0x187f0, sans nom (taille supposée) */
+static const int r3d_1888c[1] = {1};   /* données+0x1888c, sans nom (taille supposée) */
+ubiU8 FIL_g_bReopeningBigFileTextures;   /* données+0x189aec */
+const ubiS32 *FIL_g_p_lBMPFileHeaderTemplate = r3d_187a4;   /* données+0x187e8 */
+const ubiS32 *FIL_g_p_lBMPInfoHeaderTemplate = r3d_187f0;   /* données+0x18888 */
+const ubiS32 *FIL_g_p_lGFHeaderTemplate = r3d_18740;   /* données+0x18768 */
+const ubiS32 *FIL_g_p_lTGAHeaderTemplate = r3d_1888c;   /* données+0x18930 */
+ubiU8 FIL_g_ucModuleId = 0xffu;   /* données+0x133c1 */
+ubiU8 FIL_g_ucState275150;   /* données+0x275150 */
+FIL_tdstConcatFile_ *GLI_g_p_stBigFileTextures;   /* données+0x1deb08 */
+#endif /* R3_NATIVE */

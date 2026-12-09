@@ -452,3 +452,15 @@ tdstNodeInterpret *fn_p_stRLIProcedure2(HIE_tdstSuperObject *hSO, tdstNodeInterp
     }
     return p_stNode;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiS32 AI_g_bGameDataPathSet;   /* données+0x1f0968 */
+ubiS32 AI_g_lScreenFrequency = 50;   /* données+0xcab0 */
+#endif /* R3_NATIVE */

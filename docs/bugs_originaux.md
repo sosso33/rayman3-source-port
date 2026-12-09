@@ -123,6 +123,29 @@ fixé à 512 quelle que soit la taille de texture) ; `fn_vDisplayInGameMenu2D` (
 sortie en anglais écrits en dur, non localisés) ; `fn_p_stCode4FormateTexte` (0x5acb0, cas 535 : même valeur
 découpée en jours, année = v/372, et en millisecondes, heures sans modulo 24 ; tampon `sprintf` de 8 octets).
 
+Vague 11 (fonctions écrites après le squelette natif) :
+
+| Fonction | Adresse | Fichier | Ce que fait l'original | Ce qui était sans doute voulu |
+|---|---|---|---|---|
+| `AGO3_Transition::DisplayLoadingMessage` | 0x25120 | `src/ago/ago3_v11.c` | `sprintf` du message **avant** le test `szText == NULL` | tester d'abord |
+| `WaterFx_vAddObjectEIT` | 0x1224c0 | `src/fx/fx.c` | écrit +0x70 à +0x78 sans tester le résultat de `new` | ne rien faire si l'allocation échoue |
+| `FireFx_vAddObject` | 0xfb790 | `src/fx/fx.c` | ajoute un objet nul à la liste si `new` échoue | idem |
+| `AGO2_DisplayAuraStorm` | 0x18e40 | `src/ago/ago2_v11.c` | partie fractionnaire : troncature signée relue en non signé (une valeur négative donne ≈ 2³²) | `x − (float)(int)x` |
+| `AGO3_DigitalScoreDisplay::DisplayScore` | 0x273c0 | `src/ago/ago3_v11.c` | indice d'icône non borné ; chiffre déroulant ≥ 10 lu hors de la table | borner |
+| `GLI_DRV_xSendElementTIToClip_TRIANGLES` | 0x116db0 | `src/gli/gli_v11.c` | boucles d'alpha en `do…while` : 2³² tours avec 0 sommet ; couleur écrite au mot 6 même sans normale (pas de 4 mots) | `while` ; mot selon le format |
+| `GLI_DX8_vUseCurrentLightSet` | 0x115b80 | `src/gli/gli_v11.c` | lit le type avant de tester le rang : une case au-delà de la table quand rien ne convient | tester le rang d'abord |
+| `GLI_vSendObjectToLights` | 0x101bf0 | `src/gli/gli_v11.c` | tableau local de 50 drapeaux non borné par `lNbLights` | borner |
+| `fn_vDisplayAll` | 0x19d880 | `src/ai_engine/display_v11.c` | un chemin de sortie (même joueur sur toutes les fenêtres, fenêtre ≠ 0, sans caméra de mise au point) ne rend pas le sémaphore de dessin (probable) | le rendre avant de sortir |
+| `AGO_vDisplayPart` | 0x15790 | `src/ago/ago.c` | sans matériau, sort sans retirer le décalage d'oscillation (types 7, 8, 11) ; vecteur « côté » (−dy, dz, 0) pour les quartets 4 et 5 (sic ?) ; `rand()` ignoré (type 32) | retirer le décalage ; (−dy, dx, 0) |
+| `AGO_vAddParticleContd` | 0xb6a0 | `src/ago/ago.c` | type 71 : amplitude de taille nulle (0,3·x − 0,3·x) ; type 163 : extrémité écrite dans la particule d'indice `AGO_g_ulNbParts` (hors du tableau quand il est plein) ; `rand()` ignoré (2023, 2028) ; vecteurs de l'appelant récrits (2023, 2028, 3031, 3252, 3102) | — |
+| `CreateType3AGO` | 0x119a0 | `src/ago/ago.c` | tirage dans [−UV1[2], 0] : amplitude non doublée (sic ?) | [−UV1[2], UV1[2]] |
+| `fn_ulDetermineUsefulDT` | 0x1aa9e0 | `src/ai_engine/engine_v11.c` | moyenne sur `ulCount + 1` cases (dont la prochaine à remplir) tant que moins de 5 durées ; résultat de `ceil` inutilisé | `ulCount` cases |
+| `fn_lLoadSnappedPictureFileNames` | 0x1a5400 | `src/ai_engine/menu_v11.c` | revient au début quand `GAM_g_lCurrentSnapShot` vaut 100 au lieu de tester le nombre de photos : au-delà de 100 photos, écrit hors du tableau ; recherche jamais refermée | borner ; refermer |
+| `fn_uiGetSomeBytes` | 0x1cd590 | `src/ai_engine/engine_v11.c` | avec `ulSize` = 0, rend `p_ulBuffer[-1]` | rendre 0 |
+| `FIL_fn_vSaveBMPInFile` | 0xa0b90 | `src/fil/fil.c` | échange rouge et bleu dans l'image de l'appelant, qui reste inversée | travailler sur une copie |
+| `fn_vOneTrame` | 0x15e950 | `src/main/main.c` | `FrameRateLimit` nul : `divwu` par zéro (garde à 0 dans le C, pour les hôtes où la division fait une exception) | garde |
+| `PLD_fn_vLoadFix` | 0x1629a0 | `src/pld/pld_fix.c` | l'alignement avant les langues ajoute toujours 4 − (adresse & 3), soit 4 octets quand l'adresse est déjà alignée ; un nom de 30 caractères lu puis ignoré | `(4 − (a & 3)) & 3` |
+
 ## 2. Lectures de mémoire non initialisée (comportement indéfini)
 
 L'original lit une variable locale jamais écrite, ou recopie de la pile jamais remplie. Sur la vraie machine, la

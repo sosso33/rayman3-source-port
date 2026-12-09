@@ -1155,3 +1155,32 @@ void fn_vManageMenu2D(void)
     }
     M2D_fn_vManageKeys();
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+char GAM_g_szPlayerGameName[20];   /* données+0x24c4d0 */
+ubiU8 M2D_g_a3_ucSavedGrads[3];   /* données+0x257270 */
+char *M2D_g_a_szArcadeLevels[8] = {0 /* code+0x29d340 ? : pas en C */, 0 /* code+0x29d349 ? : pas en C */, 0 /* code+0x29d351 ? : pas en C */, 0 /* code+0x29d357 ? : pas en C */, 0 /* code+0x29d35f ? : pas en C */, 0 /* code+0x29d368 ? : pas en C */, 0 /* code+0x29d371 ? : pas en C */, 0 /* code+0x29d379 ? : pas en C */};   /* données+0x124d8 */
+char *M2D_g_a_szBonusVideos[9] = {0 /* code+0x29d2f8 ? : pas en C */, 0 /* code+0x29d300 ? : pas en C */, 0 /* code+0x29d308 ? : pas en C */, 0 /* code+0x29d310 ? : pas en C */, 0 /* code+0x29d318 ? : pas en C */, 0 /* code+0x29d320 ? : pas en C */, 0 /* code+0x29d328 ? : pas en C */, 0 /* code+0x29d330 ? : pas en C */, 0 /* code+0x29d338 ? : pas en C */};   /* données+0x124b4 */
+ubiS32 M2D_g_lNbEnvPages;   /* données+0x2572d0 */
+ubiS32 M2D_g_lPageArcade;   /* données+0x258bf4 */
+ubiS32 M2D_g_lPageControls;   /* données+0x258bd8 */
+ubiS32 M2D_g_lPageKeyRedef;   /* données+0x258bdc */
+ubiS32 M2D_g_lPageVideos;   /* données+0x258be8 */
+ubiS32 M2D_g_lSavedPadInvertAxis0;   /* données+0x257048 */
+ubiS32 M2D_g_lSavedPadInvertAxis1;   /* données+0x257044 */
+ubiS32 M2D_g_lSavedVibrations;   /* données+0x257040 */
+char *M2D_g_szAreYouSureText;   /* données+0x270880 */
+char M2D_g_szBonusLevel[12] = {66, 111, 110, 117, 115, 84, 88, 84, 0, 0, 0, 0};   /* données+0x12504 */
+char M2D_g_szCurrentDirectory[M2D_C_lPathLength];   /* données+0x2587d8 */
+ubiU32 M2D_g_ulSavedStereo;   /* données+0x25726c */
+ubiU32 M2D_g_ulStoredTotalScore;   /* données+0x25729c */
+ubiU32 M2D_g_ulUnknown2572a0;   /* données+0x2572a0 */
+MSL_tdstLocale *MSL_g_p_stCurrentLocale = 0 /* import ('import', '_current_locale') */;   /* données+0xa3c */
+#endif /* R3_NATIVE */

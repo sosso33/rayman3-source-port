@@ -337,3 +337,21 @@ void fn_vDrawClassicPage(void)
             xY = xY + M2D_C_xLineSpacing;
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiS32 M2D_g_lPageEndOfGameRecap;   /* données+0x2587bc */
+ubiS32 M2D_g_lPagePhoto;   /* données+0x2587c0 */
+struct GLI_tdstMaterial_ *M2D_g_p_stSelectionMaterial;   /* données+0x2572ec */
+_stTimerCount M2D_g_stScrollTextLastCount;   /* données+0x2708b0 */
+ubiU32 M2D_g_ulScrollTextOffset;   /* données+0x2708bc */
+ubiS16 M2D_g_wScrollTextTimer;   /* données+0x4594 */
+MTH_tdxReal M2D_g_xScrollTextPos;   /* données+0x2708b8 */
+MTH_tdxReal M2D_g_xScrollTextSpeed = 0x1.8000000000000p+0f;   /* données+0x125e8 */
+#endif /* R3_NATIVE */

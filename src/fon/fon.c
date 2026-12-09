@@ -37,3 +37,15 @@ char *FON_fn_szGetTextPointerForHandle(ubiS32 hText)
         return FON_g_stGeneral.d_stLanguages[GAM_g_stEngineStructure.ucCurrentLanguage].d_szTexts[hText];
     return FON_g_stGeneral.p_stMiscTexts->d_szTexts[hText - FON_C_lFirstMiscTextHandle];
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+FON_tdstGeneral FON_g_stGeneral;   /* données+0x278d38 */
+ubiU8 FON_g_ucModuleId = 0xffu;   /* données+0x11e8c */
+#endif /* R3_NATIVE */

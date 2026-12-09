@@ -726,3 +726,27 @@ ubiS32 fn_s32StringHexa2Int(const char *p_szHexa)
         ulValue |= (ubiU32)fn_ucHexDigit(p_ucHexa[i]) << (28 - 4 * i);
     return (ubiS32)ulValue;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+MTH_tdxReal TXT_g_a4_xBoundingBox[4];   /* données+0x1fafd0 */
+ubiS32 TXT_g_bJitter;   /* données+0x1f8b14 */
+ubiS32 TXT_g_bShowBadTextMessage = 1;   /* données+0x44f4 */
+char TXT_g_cFieldSeparator = 0x3au;   /* données+0x11c58 */
+GLI_tdstTexture *TXT_g_p_stCurrentTexture;   /* données+0x1f8c88 */
+GEO_tdstColor TXT_g_stTextColor;   /* données+0x1f8b38 */
+char TXT_g_szLineBuffer[300];   /* données+0x1f8b4c */
+char TXT_g_szWorkaroundText[1000];   /* données+0x1f8c98 */
+ubiU8 TXT_g_ucFrameState = 0x1u;   /* données+0xae40 */
+ubiU8 TXT_g_ucPreviousChar;   /* données+0x1f8b34 */
+MTH_tdxReal TXT_g_xBlinkTime;   /* données+0x1f8b10 */
+MTH_tdxReal TXT_g_xInvTextureHeight;   /* données+0x1f8c80 */
+MTH_tdxReal TXT_g_xInvTextureWidth;   /* données+0x1f8c84 */
+MTH_tdxReal TXT_g_xLineHeight;   /* données+0x1f8b48 */
+#endif /* R3_NATIVE */

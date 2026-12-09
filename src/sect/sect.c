@@ -492,3 +492,16 @@ HIE_tdstSuperObject *SECT_fn_hResearchInWhatSectorIAm(HIE_tdstSuperObject *hFath
         hBestReal = hLast;
     return hBestReal;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+HIE_tdstSuperObject *SECT_g_hFirstActiveSector;   /* données+0x1f89c4 */
+HIE_tdstSuperObject *SECT_g_hLastActiveSector;   /* données+0x1f89c0 */
+ubiU16 SECT_g_uwNbSectorsInActiveList;   /* données+0x1f89bc */
+#endif /* R3_NATIVE */

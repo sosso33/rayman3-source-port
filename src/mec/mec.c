@@ -2696,3 +2696,22 @@ void MEC_fn_vEdgeAnalysis(DNM_stDynamics *p_stDyn, ubiS32 lNbObs, DNM_stMecObsta
     R3_CopyWord(&p_stDyn->m_stFallTranslation.xY, &stDir.xY);
     R3_CopyWord(&p_stDyn->m_stFallTranslation.xZ, &stDir.xZ);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+extern char r3n_COL_g_a_stStaticObstacles[] __asm__(R3_ASM_NAME("COL_g_a_stStaticObstacles"));
+DNM_stMecObstacle *CAM_g_d_stCollisionObstacles = (void *)r3n_COL_g_a_stStaticObstacles;   /* données+0x10e98 */
+ubiU8 MEC_g_bStopAtMainActor = 0x1u;   /* données+0x10e9c */
+ubiS32 MEC_g_lBackFaceCounter;   /* données+0x1ef1e8 */
+ubiS32 MEC_g_lCliffAnalysisCounter;   /* données+0x1ef1d8 */
+ubiS32 MEC_g_lWallSlideMode;   /* données+0x1ef1bc */
+MEC_tdstCollideState MEC_g_stCollideState;   /* données+0x1eeee8 */
+MTH3D_tdstVector MEC_g_stFrameMove;   /* données+0x1ef1dc */
+MTH_tdxReal MEC_g_xBackFaceHeight;   /* données+0x1ef1ec */
+#endif /* R3_NATIVE */

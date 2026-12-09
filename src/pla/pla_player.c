@@ -611,3 +611,189 @@ void PLA_fn_vCreateAndInitHeaps(void)
     if (PLA_g_stHeapsCallback.ulUnknown04 == 0)
         PLA_g_stHeapsCallback.p_fnCallback();
 }
+
+/* ---- vague 11 : changement d'état avec transition ou interpolation ---- */
+
+tdstState *fn_hGetStateToGoInTransition(tdstTransition *hTransition);
+ubiU8 fn_ucGetLinkingTypeInTransition(tdstTransition *hTransition);
+tdstState *fn_hMergeAnimForInterpolation(tdstAnim3d *p_stAnim, ubiU16 uwFrame, tdstState *p_stState, ubiU16 uwFrame2,
+                                         HIE_tdstSuperObject *hSO, ubiU32 ulNbFrames, MTH_tdxReal xCurve);
+ubiU32 PLA_fn_bSetNewState(HIE_tdstSuperObject *hSO, tdstState *p_stState, ubiU8 ucForce, ubiU8 ucNoEvent,
+                           ubiU8 ucNoTransition, ubiU32 ulNbInterpolFrames, MTH_tdxReal xInterpolCurve,
+                           ubiU8 ucInterpolMode);
+
+/* Modes d'interpolation de PLA_fn_bSetNewState (image de départ dans la nouvelle animation) */
+#define PLA_C_ucInterpolNone 0         /* image 0 */
+#define PLA_C_ucInterpolSameRatio 1    /* même avancement relatif que l'animation courante */
+#define PLA_C_ucInterpolReverseRatio 2 /* avancement relatif complémentaire */
+#define PLA_C_ucLinkingTypeKeepFrame 1 /* transition qui garde l'avancement de l'animation (supposé) */
+#define PLA_C_xMilliseconds 1000.0f
+
+/* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature (même code que AGO_fn_ulFloatToU32, src/ago) */
+static ubiU32 PLA_fn_ulFloatToU32(double dValue)
+{
+    if (dValue < 0.0)
+        return 0;
+    if (!(dValue < 4294967296.0))
+        return 0xFFFFFFFFu;
+    if (dValue < 2147483648.0)
+        return (ubiU32)R3_FloatToS32(dValue);
+    return (ubiU32)R3_FloatToS32(dValue - 2147483648.0) + 0x80000000u;
+}
+
+/* Heure de départ recalée sur la durée de la nouvelle animation (uwNewFrames images contre uwCurFrames), pas
+ * dans le futur ; rend la nouvelle heure de départ (calcul signé sur 32 bits, comme l'original) */
+static ubiS32 PLA_fn_lRescaleStartTime(tdst3dData *h3dData, ubiU16 uwNewFrames, ubiU16 uwCurFrames)
+{
+    ubiS32 lTime = (ubiS32)GAM_g_stEngineStructure.ulCurrentTimerCount;
+    ubiS32 lStart;
+
+    lStart = lTime - (ubiS32)((ubiU32)(lTime - (ubiS32)h3dData->ulStartTime) * uwNewFrames) / (ubiS32)uwCurFrames;
+    if (lStart < 0)
+        lStart = 0;
+    return lStart;
+}
+
+/* Date de l'image précédente : départ + xFrame images à la vitesse de l'état */
+static void PLA_fn_vSetPreviousFrameTime(tdst3dData *h3dData, ubiS32 lStart, MTH_tdxReal xFrame, tdstState *hState)
+{
+    ubiS8 scSpeed = (ubiS8)fn_scGetSpeedInState(hState);
+
+    h3dData->ulTimePreviousFrame =
+        PLA_fn_ulFloatToU32((MTH_tdxReal)(ubiU32)lStart + PLA_C_xMilliseconds * xFrame / (MTH_tdxReal)scSpeed);
+}
+
+/* 0x190880 : passe l'acteur dans l'état p_stState (rien si c'est déjà le premier état de l'action, sauf
+ * ucForce). Sans ucNoTransition, passe par la transition vers cet état s'il en existe une ; sinon, près d'une
+ * caméra et avec ulNbInterpolFrames, enchaîne par une animation intermédiaire (fn_hMergeAnimForInterpolation).
+ * Rend 0 si l'état est interdit depuis l'état voulu, ou si l'état voulu ne se quitte que par ses transitions ;
+ * 1 sinon (l'animation est alors jouée une fois, PLA_fn_bDoAnimPlayerForCharacter). */
+ubiU32 PLA_fn_bSetNewState(HIE_tdstSuperObject *hSO, tdstState *p_stState, ubiU8 ucForce, ubiU8 ucNoEvent,
+                           ubiU8 ucNoTransition, ubiU32 ulNbInterpolFrames, MTH_tdxReal xInterpolCurve,
+                           ubiU8 ucInterpolMode)
+{
+    tdst3dData *h3dData = PLA_M_3dData(hSO);
+    tdst3dData *h3dDataReread;
+    tdstTransition *hTransition;
+    tdstState *hNewState, *hCurrent;
+    tdstAnim3d *p_stAnim;
+    MTH_tdxReal xFrame, xLastFrame;
+    ubiU16 uwFrame, uwNewFrames, uwCurFrames;
+    ubiS32 lStart, i;
+
+    if (p_stState == h3dData->h_FirstStateOfAction && ucForce == 0)
+        return 1;
+    if (ucNoTransition != 0) {
+        hNewState = p_stState;
+        hTransition = NULL;
+    } else {
+        hTransition = (tdstTransition *)fn_hIfExistTransitionalWithTargetState(h3dData->h_WantedState, p_stState);
+        if (hTransition != NULL) {
+            hNewState = fn_hGetStateToGoInTransition(hTransition);
+        } else {
+            hCurrent = h3dData->h_CurrentState;
+            if (ulNbInterpolFrames != 0 && hCurrent != p_stState
+                && PLA_fn_xDistToNearestCamera(hSO) < PLA_M_3dData(hSO)->xDistNoInterpol
+                && hCurrent->p_stAnim->bIsInterAnim == 0) {
+                /* enchaînement par une animation intermédiaire */
+                xFrame = 0.0f;
+                uwFrame = 0;
+                if (fn_hIfExistProhibitedState(h3dData->h_WantedState, p_stState) != NULL)
+                    return 0;
+                if (h3dData->h_WantedState->ucTransitionStatusFlag == PLA_C_ucTransitionStatusMandatory)
+                    return 0;
+                if (ucInterpolMode == PLA_C_ucInterpolSameRatio) {
+                    uwNewFrames = p_stState->p_stAnim->uwNumberOfFrames;
+                    xFrame = h3dData->xCurrentFrame * (MTH_tdxReal)uwNewFrames;
+                    xFrame = xFrame / (MTH_tdxReal)hCurrent->p_stAnim->uwNumberOfFrames;
+                    uwFrame = (ubiU16)((ubiU32)R3_FloatToS32(xFrame) + ulNbInterpolFrames);
+                    if (!(uwFrame < uwNewFrames))
+                        uwFrame = (ubiU16)(uwFrame % uwNewFrames);
+                } else if (ucInterpolMode == PLA_C_ucInterpolReverseRatio) {
+                    uwCurFrames = hCurrent->p_stAnim->uwNumberOfFrames;
+                    uwNewFrames = p_stState->p_stAnim->uwNumberOfFrames;
+                    xFrame = 1.0f - h3dData->xCurrentFrame / (MTH_tdxReal)uwCurFrames;
+                    xFrame = xFrame * (MTH_tdxReal)uwNewFrames;
+                    uwFrame = (ubiU16)((ubiU32)R3_FloatToS32(xFrame) + ulNbInterpolFrames);
+                    if (!(uwFrame < uwNewFrames))
+                        uwFrame = (ubiU16)(uwFrame % uwNewFrames);
+                }
+                hNewState = fn_hMergeAnimForInterpolation(hCurrent->p_stAnim,
+                                                          (ubiU16)R3_FloatToS32(h3dData->xCurrentFrame), p_stState,
+                                                          uwFrame, hSO, ulNbInterpolFrames, xInterpolCurve);
+                if (hNewState == NULL) {
+                    /* pas d'animation intermédiaire : l'état est pris directement, à l'image calculée */
+                    if (ucInterpolMode != PLA_C_ucInterpolNone) {
+                        xLastFrame = (MTH_tdxReal)(ubiS32)(p_stState->p_stAnim->uwNumberOfFrames - 1);
+                        xFrame = (xLastFrame - xFrame >= 0.0f) ? xFrame : xLastFrame;
+                        h3dData->xForcedFrame = xFrame;
+                        lStart = PLA_fn_lRescaleStartTime(h3dData, p_stState->p_stAnim->uwNumberOfFrames,
+                                                          h3dData->h_CurrentState->p_stAnim->uwNumberOfFrames);
+                        h3dData->ulStartTime = (ubiU32)lStart;
+                        h3dData->xLastFrame = xFrame;
+                        PLA_fn_vSetPreviousFrameTime(h3dData, lStart, xFrame, p_stState);
+                    }
+                    hNewState = p_stState;
+                }
+            } else {
+                if (fn_hIfExistProhibitedState(h3dData->h_WantedState, p_stState) != NULL)
+                    return 0;
+                if (h3dData->h_WantedState->ucTransitionStatusFlag == PLA_C_ucTransitionStatusMandatory)
+                    return 0;
+                hNewState = p_stState;
+            }
+        }
+    }
+
+    /* morphing de l'animation courante arrêté sur chaque canal */
+    h3dDataReread = PLA_M_3dData(hSO);
+    p_stAnim = h3dDataReread->h_CurrentState->p_stAnim;
+    if (p_stAnim != NULL && p_stAnim->p_stMorphData != NULL && h3dDataReread->p_stArrayOfElts3d != NULL) {
+        for (i = 0; i < p_stAnim->ucNumberOfChannels; i++)
+            MOR_fn_xStopMorph(hSO, h3dDataReread->p_stArrayOfElts3d[i].ucMorphChannel);
+    }
+
+    if (hTransition != NULL && fn_ucGetLinkingTypeInTransition(hTransition) == PLA_C_ucLinkingTypeKeepFrame) {
+        /* transition liée : même avancement relatif dans l'animation de l'état atteint */
+        uwNewFrames = hNewState->p_stAnim->uwNumberOfFrames;
+        uwCurFrames = h3dData->h_CurrentState->p_stAnim->uwNumberOfFrames;
+        xFrame = h3dData->xCurrentFrame * (MTH_tdxReal)uwNewFrames;
+        xFrame = xFrame / (MTH_tdxReal)uwCurFrames;
+        if (!(R3_FloatToS32(xFrame) < (ubiS32)uwNewFrames))
+            xFrame = (MTH_tdxReal)(ubiS32)(uwNewFrames - 1);
+        lStart = PLA_fn_lRescaleStartTime(h3dData, uwNewFrames, uwCurFrames);
+        h3dData->ulStartTime = (ubiU32)lStart;
+        h3dData->xForcedFrame = xFrame;
+        h3dData->xLastFrame = xFrame;
+        PLA_fn_vSetPreviousFrameTime(h3dData, lStart, xFrame, hNewState);
+    } else {
+        h3dData->ulTimeDelay = 0;
+        h3dData->xCurrentFrame = 0.0f;
+        h3dData->ulTimePreviousFrame = GAM_g_stEngineStructure.ulCurrentTimerCount;
+    }
+    h3dData->bSkipCurrentFrame = 0;
+    h3dData->uwNbEngineFrameSinceLastMechEvent = PLA_C_uwNoMechEvent;
+    h3dData->h_StateInLastFrame = h3dData->h_CurrentState;
+    h3dData->h_WantedState = hNewState;
+    h3dData->h_FirstStateOfAction = p_stState;
+    h3dData->ucFlagModifState = 1;
+    if (hNewState->p_stAnim != NULL)
+        h3dData->ucFlagEndOfAnim =
+            (ubiU8)(R3_FloatToS32(h3dData->xForcedFrame) - (ubiS32)hNewState->p_stAnim->uwNumberOfFrames == 0);
+    PLA_fn_bDoAnimPlayerForCharacter(hSO, 0, ucNoEvent);
+    return 1;
+}
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+extern char r3n_PLA_fn_vCreateAndInitHeaps[] __asm__(R3_ASM_NAME("PLA_fn_vCreateAndInitHeaps"));
+MTH3D_tdstMatrix PLA_g_stAngularSpeedMatrix;   /* données+0x24a570 */
+PLA_tdstHeapsCallback PLA_g_stHeapsCallback = {0xd4f70933u, 0x4u, 0x84u, (void *)r3n_PLA_fn_vCreateAndInitHeaps, {0x4u}};   /* données+0x11e08 */
+#endif /* R3_NATIVE */

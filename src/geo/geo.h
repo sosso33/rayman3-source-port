@@ -52,13 +52,18 @@ typedef struct GEO_tdstElementIndexedTriangles {
     ubiU8 ucVisibleInPortal;                         /* +0x30 */
     ubiU8 aPad31;
     ubiS16 xValue32;                                 /* +0x32 (rôle inconnu, mis à 0) */
-    ubiU8 aPad34[0x14];
-    ubiU32 ulMultiTextureMode;                       /* +0x48 mode multitexture (GLI_C_ulMultiTexture…, src/gli/gli.h) */
+    ubiU8 aPad34[0x3c - 0x34];
+    ubiS16 xNbStripIndices;                          /* +0x3c xValue32 non nul : index de la bande de triangles
+                                                        (supposé) */
+    ubiS16 xNbStripListFaces;                        /* +0x3e faces dessinées en liste après la bande (supposé) */
+    ubiU8 aPad40[0x48 - 0x40];
+    ubiU32 ulMultiTextureMode;                      /* +0x48 mode multitexture (GLI_C_ulMultiTexture…, src/gli/gli.h) */
     ubiS32 lValue4c;                                /* +0x4c (rôle inconnu, -1 à la création) */
 } GEO_tdstElementIndexedTriangles;
 _Static_assert(sizeof(GEO_tdstElementIndexedTriangles) == 0x50, "GEO_tdstElementIndexedTriangles");
 R3_CHECK_OFFSET(GEO_tdstElementIndexedTriangles, d_stListOfUV, 0x18);
 R3_CHECK_OFFSET(GEO_tdstElementIndexedTriangles, ucVisibleInPortal, 0x30);
+R3_CHECK_OFFSET(GEO_tdstElementIndexedTriangles, xNbStripIndices, 0x3c);
 
 typedef struct GEO_tdstElementFaceMaps {
     ubiS16 xNbFaces;                                 /* +0x00 */

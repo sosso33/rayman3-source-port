@@ -249,3 +249,14 @@ tdstNodeInterpret *fn_p_stGetButtonName(HIE_tdstSuperObject *hSO, tdstNodeInterp
     fn_vSetString(p_stParam, IPT_fn_szGetStringOf((void *)stEntry.uParam.lValue));
     return p_stNode;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+char AI_g_szDisplayModeName[88];   /* données+0x16b8e0 */
+#endif /* R3_NATIVE */

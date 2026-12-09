@@ -498,3 +498,16 @@ L_Output:
     IPT_fn_vSetAllOutputValueForPadNumber(ucPad, &stVec, (ubiS16)lH, (ubiS16)lV, xForce, xTrueForce, xAngle, lSector);
     return p_stNext;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+MTH_tdxReal AI_g_a_xKeyboardPadX[16];   /* données+0x16f370 */
+MTH_tdxReal AI_g_a_xKeyboardPadY[16];   /* données+0x16f330 */
+ubiU8 AI_g_ucCurrentPadNumber;   /* données+0x16faf0 */
+#endif /* R3_NATIVE */

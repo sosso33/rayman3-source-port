@@ -409,3 +409,24 @@ void MJ_JFFTXT_vAddText(ubiS32 lViewport, ubiS32 lString, MTH3D_tdstVector *p_st
     p_stString->ucMode = 0;
     p_stString->ucViewport = (lViewport == 0) ? TXT_C_ucDefaultViewport : (ubiU8)(lViewport - 1);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+_JFFTXT TXT_g_a_stStrings[TXT_C_lMaxStrings];   /* données+0x1f9088 */
+ubiS32 TXT_g_bMeasureOnly;   /* données+0x1fafc8 */
+ubiU8 TXT_g_bNotYetInitialized = 0x1u;   /* données+0x44f0 */
+ubiU8 TXT_g_ucCurrentFont;   /* données+0x1f8c94 */
+ubiU8 TXT_g_ucCurrentTexture;   /* données+0x1f8c95 */
+ubiU32 TXT_g_ulDefaultColor;   /* données+0x1f9080 */
+MTH_tdxReal TXT_g_xAdvanceScale = 0x1.0000000000000p+0f;   /* données+0x11b68 */
+MTH_tdxReal TXT_g_xRatioX = 0x1.0000000000000p+0f;   /* données+0x11b64 */
+MTH_tdxReal TXT_g_xRatioY = 0x1.0000000000000p+0f;   /* données+0x11b60 */
+MTH_tdxReal TXT_g_xScaleX;   /* données+0x1f8c90 */
+MTH_tdxReal TXT_g_xScaleY;   /* données+0x1f8c8c */
+#endif /* R3_NATIVE */

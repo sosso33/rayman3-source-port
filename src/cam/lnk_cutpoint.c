@@ -344,3 +344,137 @@ void fn_CheckNewCutPoint(LNK_tdstLinkActor *p_stActor, ubiU16 uwIndex)
     stPos.xZ = stPos.xZ + stDir.xZ;
     fn_InsertCutPoint(p_stActor, &stPos, &stDir, &stCross, lNewIndex);
 }
+
+/* ---- Vague 11 : distance entre deux segments, suppression d'un point inutile ---- */
+
+/* Résultat de fn_stSegmentDistance (même disposition que la vue de src/ai_interp/link.c, son appelant) */
+typedef struct LNK_tdstSegmentDistance {
+    MTH_tdxReal xDistance;                 /* +0x00 carré de la distance ; -1 : pas de rapprochement intérieur */
+    MTH3D_tdstVector stPoint;              /* +0x04 milieu des deux points les plus proches */
+} LNK_tdstSegmentDistance;
+
+extern LNK_tdstSegmentDistance LNK_g_stSegmentDistance;
+
+LNK_tdstSegmentDistance *fn_stSegmentDistance(LNK_tdstLinkActor *p_stActor, ubiU16 uwSegA, ubiU16 uwSegB);
+ubiS32 fn_CheckDeletedCutPoint(LNK_tdstLinkActor *p_stActor, ubiS32 lIndex);
+
+#define LNK_C_xNoDistance (-1.0f)                /* segments parallèles, ou plus proches hors des segments */
+#define LNK_C_xHalf 0.5f
+#define LNK_C_dMinSegmentLength 0.1              /* longueur (double) en dessous de laquelle le point est retiré */
+
+/* 0x907c0 — rapprochement de deux segments du lien (points uwSegA → uwSegA + 1 et uwSegB → uwSegB + 1) :
+ * paramètres s, t des points les plus proches ; s'ils sont tous deux dans [0, 1], carré de la distance et
+ * milieu de ces deux points, sinon distance -1. Rend un résultat statique. */
+LNK_tdstSegmentDistance *fn_stSegmentDistance(LNK_tdstLinkActor *p_stActor, ubiU16 uwSegA, ubiU16 uwSegB)
+{
+    LNK_tdstSegmentDistance *p_stResult = &LNK_g_stSegmentDistance;
+    MTH3D_tdstVector *p_stA = &p_stActor->a_stCutPoints[uwSegA].stPosition;
+    MTH3D_tdstVector *p_stA1 = &p_stActor->a_stCutPoints[uwSegA + 1].stPosition;
+    MTH3D_tdstVector *p_stB = &p_stActor->a_stCutPoints[uwSegB].stPosition;
+    MTH3D_tdstVector *p_stB1 = &p_stActor->a_stCutPoints[uwSegB + 1].stPosition;
+    MTH3D_tdstVector stU, stV, stW;  /* U = A1 - A, V = B1 - B, W = A - B */
+    MTH_tdxReal xUU, xUV, xVV, xUW, xVW, xWW, xDenom, xS, xT, xSum;
+
+    stU.xX = p_stA1->xX - p_stA->xX;
+    stU.xY = p_stA1->xY - p_stA->xY;
+    stU.xZ = p_stA1->xZ - p_stA->xZ;
+    stV.xX = p_stB1->xX - p_stB->xX;
+    stV.xY = p_stB1->xY - p_stB->xY;
+    stV.xZ = p_stB1->xZ - p_stB->xZ;
+    stW.xX = p_stA->xX - p_stB->xX;
+    stW.xY = p_stA->xY - p_stB->xY;
+    stW.xZ = p_stA->xZ - p_stB->xZ;
+    xUV = R3_FMA(stU.xZ, stV.xZ, R3_FMA(stU.xX, stV.xX, stU.xY * stV.xY));
+    xUU = R3_FMA(stU.xZ, stU.xZ, R3_FMA(stU.xX, stU.xX, stU.xY * stU.xY));
+    xVV = R3_FMA(stV.xZ, stV.xZ, R3_FMA(stV.xX, stV.xX, stV.xY * stV.xY));
+    xVW = R3_FMA(stV.xZ, stW.xZ, R3_FMA(stV.xX, stW.xX, stV.xY * stW.xY));
+    xUW = R3_FMA(stU.xZ, stW.xZ, R3_FMA(stU.xX, stW.xX, stU.xY * stW.xY));
+    xWW = R3_FMA(stW.xZ, stW.xZ, R3_FMA(stW.xX, stW.xX, stW.xY * stW.xY));
+    xDenom = R3_FMS(xUU, xVV, (-xUV) * (-xUV));
+    if (!(xDenom > 0.0f)) {
+        p_stResult->xDistance = LNK_C_xNoDistance;
+        return p_stResult;
+    }
+    xS = R3_FMS(-xUV, -xVW, xVV * xUW) / xDenom;
+    xT = R3_FMS(-xUV, xUW, xUU * (-xVW)) / xDenom;
+    if (xS < 0.0f || xS > 1.0f || xT < 0.0f || xT > 1.0f) {
+        p_stResult->xDistance = LNK_C_xNoDistance;
+        return p_stResult;
+    }
+    /* |W + sU - tV|² développé */
+    xSum = R3_FMA(-xVW, xT, R3_FMA(xT, (-xUV) * xS, xUW * xS));
+    xSum = 2.0f * xSum;
+    xSum = R3_FMA(xS, xUU * xS, xSum);
+    xSum = R3_FMA(xT, xVV * xT, xSum);
+    p_stResult->stPoint.xX = LNK_C_xHalf * ((stU.xX * xS + p_stA->xX) + (stV.xX * xT + p_stB->xX));
+    p_stResult->xDistance = xWW + xSum;
+    p_stResult->stPoint.xY = LNK_C_xHalf * ((stU.xY * xS + p_stA->xY) + (stV.xY * xT + p_stB->xY));
+    p_stResult->stPoint.xZ = LNK_C_xHalf * ((stU.xZ * xS + p_stA->xZ) + (stV.xZ * xT + p_stB->xZ));
+    return p_stResult;
+}
+
+/* 0x90fc0 — le point lIndex + 1 est-il inutile ? Oui si l'un des segments qui le touchent mesure moins de 0,1,
+ * ou si la direction du point ne revient pas en arrière (somme des cosinus avec les deux segments non
+ * négative). Dans ce cas le point lIndex prend le milieu (position et direction) des points lIndex et
+ * lIndex + 1, et ce dernier est retiré. */
+ubiS32 fn_CheckDeletedCutPoint(LNK_tdstLinkActor *p_stActor, ubiS32 lIndex)
+{
+    LNK_tdstCutPoint *p_stCut = &p_stActor->a_stCutPoints[lIndex];
+    LNK_tdstCutPoint *p_stNext = &p_stActor->a_stCutPoints[lIndex + 1];
+    LNK_tdstCutPoint *p_stAfter = &p_stActor->a_stCutPoints[lIndex + 2];
+    MTH3D_tdstVector stPrev, stFollow;
+    MTH_tdxReal xLength2, xInvLength, xCosPrev, xCosFollow;
+    ubiS32 bDelete;
+
+    stPrev.xX = p_stCut->stPosition.xX - p_stNext->stPosition.xX;
+    stPrev.xY = p_stCut->stPosition.xY - p_stNext->stPosition.xY;
+    stPrev.xZ = p_stCut->stPosition.xZ - p_stNext->stPosition.xZ;
+    xLength2 = stPrev.xZ * stPrev.xZ + (stPrev.xX * stPrev.xX + stPrev.xY * stPrev.xY);
+    if ((double)(MTH_tdxReal)sqrt(xLength2) < LNK_C_dMinSegmentLength) {
+        bDelete = 1;
+    } else {
+        xInvLength = 1.0f / (MTH_tdxReal)sqrt(xLength2);
+        stFollow.xX = p_stAfter->stPosition.xX - p_stNext->stPosition.xX;
+        stFollow.xY = p_stAfter->stPosition.xY - p_stNext->stPosition.xY;
+        stFollow.xZ = p_stAfter->stPosition.xZ - p_stNext->stPosition.xZ;
+        stPrev.xY = stPrev.xY * xInvLength;
+        stPrev.xX = stPrev.xX * xInvLength;
+        stPrev.xZ = stPrev.xZ * xInvLength;
+        xCosPrev = R3_FMA(stPrev.xZ, p_stNext->stDirection.xZ,
+                          R3_FMA(stPrev.xX, p_stNext->stDirection.xX, stPrev.xY * p_stNext->stDirection.xY));
+        xLength2 = stFollow.xZ * stFollow.xZ + (stFollow.xX * stFollow.xX + stFollow.xY * stFollow.xY);
+        if ((double)(MTH_tdxReal)sqrt(xLength2) < LNK_C_dMinSegmentLength) {
+            bDelete = 1;
+        } else {
+            xInvLength = 1.0f / (MTH_tdxReal)sqrt(xLength2);
+            stFollow.xY = stFollow.xY * xInvLength;
+            stFollow.xX = stFollow.xX * xInvLength;
+            stFollow.xZ = stFollow.xZ * xInvLength;
+            xCosFollow = R3_FMA(stFollow.xZ, p_stNext->stDirection.xZ,
+                                R3_FMA(stFollow.xX, p_stNext->stDirection.xX,
+                                       stFollow.xY * p_stNext->stDirection.xY));
+            bDelete = !(xCosPrev + xCosFollow < 0.0f);
+        }
+    }
+    if (bDelete != 0) {
+        p_stCut->stPosition.xX = LNK_C_xHalf * (p_stCut->stPosition.xX + p_stNext->stPosition.xX);
+        p_stCut->stPosition.xY = LNK_C_xHalf * (p_stCut->stPosition.xY + p_stNext->stPosition.xY);
+        p_stCut->stPosition.xZ = LNK_C_xHalf * (p_stCut->stPosition.xZ + p_stNext->stPosition.xZ);
+        p_stCut->stDirection.xX = LNK_C_xHalf * (p_stCut->stDirection.xX + p_stNext->stDirection.xX);
+        p_stCut->stDirection.xY = LNK_C_xHalf * (p_stCut->stDirection.xY + p_stNext->stDirection.xY);
+        p_stCut->stDirection.xZ = LNK_C_xHalf * (p_stCut->stDirection.xZ + p_stNext->stDirection.xZ);
+        fn_DeleteCutPoint(p_stActor, (ubiU8)(lIndex + 1), (ubiU8)(lIndex + 1));
+    }
+    return bDelete;
+}
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+LNK_tdstSegmentDistance LNK_g_stSegmentDistance;   /* données+0x171de8 */
+#endif /* R3_NATIVE */

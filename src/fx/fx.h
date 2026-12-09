@@ -39,10 +39,49 @@ typedef struct FX_tdstWaterFx {
     FX_tdstWaterVector stMax;                 /* +0x20 */
     FX_tdstWaterVector stBaseMin;             /* +0x30 boîte d'origine */
     FX_tdstWaterVector stBaseMax;             /* +0x40 */
-    ubiU8 aUnknown50[0xcc - 0x50];
+    ubiU8 aUnknown50[0x70 - 0x50];
+    void *hElement;                           /* +0x70 GEO_tdstElementIndexedTriangles* de l'eau */
+    GEO_tdstGeometricObject *hGeoObj;         /* +0x74 objet géométrique qui le porte */
+    void *p_vParam;                           /* +0x78 troisième paramètre de WaterFx_vAddObjectEIT */
+    ubiU8 aUnknown7c[0xcc - 0x7c];
     MTH3D_tdstVector stOffset;                /* +0xcc déplacement courant */
-} FX_tdstWaterFx;
+    ubiU8 aUnknownd8[0x118 - 0xd8];
+} FX_tdstWaterFx;                             /* objet C++ C_WaterFx (280 octets) */
+R3_CHECK_OFFSET(FX_tdstWaterFx, hElement, 0x70);
 R3_CHECK_OFFSET(FX_tdstWaterFx, stOffset, 0xcc);
+#define FX_C_ulWaterFxSize 280
+
+/* ---- Feu : objet C++ C_FireFx (44 octets ; base C_BaseFx : élément puis table des méthodes virtuelles) ---- */
+#define FX_C_ulFireFxNbParticles 30
+#define FX_C_ulFireFxParticleSize 48          /* octets d'une particule de feu */
+typedef struct FX_tdstFireFx {
+    void *hElement;                           /* +0x00 GEO_tdstElementIndexedTriangles* (C_BaseFx) */
+    void *p_vVtbl;                            /* +0x04 table des méthodes virtuelles (CodeWarrior) */
+    ubiU8 aUnknown08[0x1c - 0x08];
+    void *d_vParticles;                       /* +0x1c 30 particules de 48 octets */
+    ubiU32 ulNbParticles;                     /* +0x20 */
+    ubiU32 ulUnknown24;                       /* +0x24 mis à 1 à la création */
+    MTH_tdxReal xLastTime;                    /* +0x28 heure du moteur à la création (supposé) */
+} FX_tdstFireFx;
+R3_CHECK_OFFSET(FX_tdstFireFx, d_vParticles, 0x1c);
+R3_CHECK_OFFSET(FX_tdstFireFx, xLastTime, 0x28);
+
+/* Liste d'effets C_FxList : maillons { effet, suivant } (premier champ de chaque effet : son élément) */
+typedef struct FX_tdstFxNode {
+    void *hFx;                                /* +0x00 C_BaseFx* */
+    struct FX_tdstFxNode *hNext;              /* +0x04 */
+} FX_tdstFxNode;
+typedef struct FX_tdstFxList {
+    FX_tdstFxNode *hFirst;                    /* +0x00 */
+} FX_tdstFxList;
+
+/* Méthodes C++ appelées (non recompilées : noms décorés) */
+void *SearchElement__8C_FxListFPv(FX_tdstFxList *p_stThis, void *p_vElement);
+void vAddElement__8C_FxListFP8C_BaseFx(FX_tdstFxList *p_stThis, void *p_vFx);
+void DeleteAll__8C_FxListFv(FX_tdstFxList *p_stThis);
+FX_tdstWaterFx *__ct__9C_WaterFxFv(FX_tdstWaterFx *p_stThis);
+void __dt__9C_WaterFxFv(FX_tdstWaterFx *p_stThis, ubiS16 wDtorFlags);
+void Init__9C_WaterFxFv(FX_tdstWaterFx *p_stThis);
 
 typedef struct FX_tdstWaterFxNode {
     FX_tdstWaterFx *hWater;                   /* +0x00 */

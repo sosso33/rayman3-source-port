@@ -417,3 +417,24 @@ tdstNodeInterpret *fn_p_stFogProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     }
     return p_stNode;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU8 AI_g_bActionFromTable;   /* données+0x16fc0c */
+ubiU8 AI_g_bFogSaved;   /* données+0x19b1e5 */
+ubiS8 AI_g_cSavedFogForced;   /* données+0x4454 */
+AI_tdstSavedFog AI_g_stSavedFog;   /* données+0x19b1e8 */
+ubiU8 AI_g_ucActionResultFlags;   /* données+0x16fc0d */
+GEO_tdstColor SECT_g_stForcedFogColor;   /* données+0x19b1c0 */
+MTH_tdxReal SECT_g_xForcedFogBlendFar;   /* données+0x19b1d0 */
+MTH_tdxReal SECT_g_xForcedFogBlendNear;   /* données+0x19b1d4 */
+MTH_tdxReal SECT_g_xForcedFogFar;   /* données+0x19b1dc */
+MTH_tdxReal SECT_g_xForcedFogInfinite;   /* données+0x19b1d8 */
+MTH_tdxReal SECT_g_xForcedFogNear;   /* données+0x19b1e0 */
+#endif /* R3_NATIVE */

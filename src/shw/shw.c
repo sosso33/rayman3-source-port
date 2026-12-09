@@ -435,3 +435,21 @@ void shw_fn_vInternalDrawShadow(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSup
     }
     HIE_g_ucPickNotPickable = 0;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+HIE_tdstSuperObject *SHW_g_a_p_stShadowCharacters[SHW_C_lMaxShadows];   /* données+0x1f8a10 */
+GEO_tdstGeometricObject *SHW_g_a_p_stShadowObjects[SHW_C_lMaxShadows];   /* données+0x1f8a50 */
+ubiS16 SHW_g_a_xShadowElements[SHW_C_lMaxShadows];   /* données+0x1f8a38 */
+GLI_tdstMaterial *SHW_g_p_stSavedShadowMaterial;   /* données+0x44ec */
+GLI_tdstMaterial *SHW_g_p_stShadowMaterial;   /* données+0x1f8a7c */
+GLI_tdstTexture *SHW_g_p_stShadowTexture;   /* données+0x1f8a08 */
+GLD_tdstDeviceAttributes SHW_g_stDeviceAttributes;   /* données+0x1f8a80 */
+ubiS16 SHW_g_wNbShadows;   /* données+0x1f8a78 */
+#endif /* R3_NATIVE */

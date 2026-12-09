@@ -1075,3 +1075,16 @@ void MEC_fn_vGroundObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObje
         MEC_fn_vGroundAndWall(p_stDyn, hSO, p_stFrom, p_stGround, p_stWall, p_stCharGround, &stMove, &stAdjust, xDT);
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiS32 MEC_g_bGravityAfterSpeeds;   /* données+0x1ef18c */
+ubiU8 MEC_g_ucUnknown1ef1b8;   /* données+0x1ef1b8 */
+MTH_tdxReal MEC_g_xClimbSpeedLimit = 0x1.6666660000000p-1f;   /* données+0x10e88 */
+#endif /* R3_NATIVE */

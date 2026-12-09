@@ -9,3 +9,5 @@ FX_g_xLightPulseStep	0x450c	4	float : pas de pulsation de la lumière en cours (
 J_g_a_xRandomTable	0x19b22c	4	float* : table de 2052 réels aléatoires de -5 à 5, créée par J_CreateParticlesOnFace
 J_g_xSpriteParam1	0x19b228	4	float : 3e réel de J_CreateParticlesOnFace (lu par J_GetParticleSpriteFromInterpolatedPoints, supposé)
 J_g_xSpriteParam2	0x19b224	4	float : 4e réel de J_CreateParticlesOnFace (idem)
+FireFx_g_stList	0x18ae38	4	FX_tdstFxList : liste des objets de feu (objet C++ C_FxList)
+FireFx_g_a_vVtbl	0x10108	4	void* : table des méthodes virtuelles de C_FireFx (adresse rangée dans chaque objet de feu)

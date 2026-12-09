@@ -208,3 +208,12 @@ A3D_g_hGeometricJobsSuperObject	0x454c	4	HIE_tdstSuperObject* : personnage trait
 A3D_g_ulGeometricJobsNbChannels	0x4548	4	ubiU32 : nombre de canaux du personnage traité par fn_vComputeGeometricJobs (zone du TOC)
 A3D_g_a_stDeformationBones	0x216dc8	16384	tdstA3dDeformationBone[64] : os placés pour l objet en cours de déformation (fn_vComputeDeformation)
 A3D_g_a_stPlayanimTempPoints	0x22a1d0	12	MTH3D_tdstVector[] : points et normales des objets géométriques remplacés (A3D_g_ulPlayanimTempGeo2 utilisés ; taille inconnue)
+GAM_g_a_xUsefulDTHistory	0x255b00	20	MTH_tdxReal[5] : dernières durées de trame (ms) moyennées par fn_ulDetermineUsefulDT
+GAM_g_ulUsefulDTIndex	0x255b14	4	ubiU32 : prochaine case de GAM_g_a_xUsefulDTHistory
+GAM_g_ulUsefulDTCount	0x255b18	4	ubiU32 : nombre de durées rangées (plafonné à 5)
+GAM_g_bMainThreadSuspended	0x2558a0	4	ubiU32 : fil principal suspendu par le fil de transition (fn_vOneTrameThread)
+GAM_g_ucSavedTempMemoryBlock	0x2558cc	1	ubiU8 : bloc de mémoire temporaire courant, mis de côté autour de la trame de transition
+GAM_g_ucSavedNormalMemoryBlock	0x2558cd	1	ubiU8 : bloc de mémoire normale courant, idem
+GAM_g_stMainThreadCriticalSection	0x274b20	24	R3_CRITICAL_SECTION : section critique prise par le fil de transition pour suspendre le fil principal (rôle supposé)
+GAM_g_szSnapShotPattern	0x12100	16	char[] : motif des photos de l album (« SnapShot\*.Bmp »)
+M2D_g_bVideoOptionsChanged	0x270878	1	ubiU8 : options vidéo du menu différentes de celles du portage (SaveMacVideoOptions ; supposé : changement à appliquer)

@@ -22,3 +22,8 @@ INO_g_a256_ucKeyState	0x1eebb0	256	ubiU8[256] : état des touches virtuelles pas
 INO_g_hKeyboardLayout	0x1eecb0	4	void* : disposition du clavier (HKL)
 INO_g_a256_ucNumPadVirtualKey	0x1eeab0	256	ubiU8[256] : touche virtuelle de chaque touche du pavé numérique (code DIK), verrouillage numérique actif
 INO_g_szKeyboardLayoutName	0x1eecb4	9	char[9] : nom de la disposition du clavier (GetKeyboardLayoutNameA ; KL_NAMELENGTH)
+INO_g_uwNbDeviceDesc	0x1e1c78	2	ubiU16 : descriptions de périphériques remplies par fn_bEnumDeviceCallback (remis à 0 avant l'énumération, supposé)
+INO_g_hWnd	0x1ee8d8	4	void* : fenêtre passée à INO_fn_wInitAllDevices (HWND)
+INO_g_hInstance	0x1ee8dc	4	void* : instance passée à INO_fn_wInitAllDevices (HINSTANCE)
+INO_g_p_vIIDDirectInput8	0x1174	4	const void* : entrée du TOC, adresse de IID_IDirectInput8A (donnée importée du portage IndirectX)
+INO_g_p_vGUIDConstantForce	0x11a4	4	const void* : entrée du TOC, adresse de GUID_ConstantForce (donnée importée du portage IndirectX)

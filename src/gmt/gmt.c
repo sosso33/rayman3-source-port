@@ -149,3 +149,17 @@ void GMT_fn_vInitFor3DOS(void)
     GMT_g_p_fn_vDestroyGameMaterial = GMT_fn_vDestroyFor3DOS;
     GMT_fn_vInitGameMaterialErrorAndMemory();
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+GMT_tdstGameMaterial *(*GMT_g_p_fn_hCreateGameMaterial)(void);   /* données+0x1e0bf4 */
+void (*GMT_g_p_fn_vCopyGameMaterial)(GMT_tdstGameMaterial *hDst, GMT_tdstGameMaterial *hSrc);   /* données+0x1e0bec */
+void (*GMT_g_p_fn_vDestroyGameMaterial)(GMT_tdstGameMaterial *hGameMat);   /* données+0x1e0bf0 */
+ubiU8 GMT_g_ucModuleId = 0xffu;   /* données+0x10b90 */
+#endif /* R3_NATIVE */

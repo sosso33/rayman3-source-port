@@ -201,3 +201,5 @@ GLI_g_lGeometricArrayUnknownF0	0x19adf0	4	ubiS32 : remis à 0 par GLI_fn_vPrepar
 GLI_g_lGeometricArrayUnknownF4	0x19adf4	4	ubiS32 : remis à 0 par GLI_fn_vPrepareInitArrayOfGeometrics (rôle inconnu)
 GLI_g_lGeometricArrayVertexSize	0x19adf8	4	ubiS32 : taille d un sommet des tableaux de géométrie, en mots de 32 bits
 GLI_g_a5x2_p_stGeometricArrayColorVB	0x19ae00	40	IDirect3DVertexBuffer8*[5][2] : tampons de couleurs (un par étage) de chaque tableau de géométrie (supposé)
+GLI_DX8_g_stMaterial	0x18adc8	68	GLI_tdstD3DMaterial : matériau Direct3D courant (D3DMATERIAL8)
+GLI_g_stCharacterLightColor	0x19a690	12	MTH3D_tdstVector : couleur réduite d'une lumière de type 8 pour un personnage (supposé)

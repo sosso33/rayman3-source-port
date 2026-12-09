@@ -4603,3 +4603,191 @@ void CAM_fn_vUpdateGeneralCamera(CAM_tdstUpdateCamera *p_stUpdate)
     }
     CAM_g_bVisFailureBeforeBetterPos = 0;
 }
+
+/* ======================================================================================================
+ * Vague 11 : angle entre deux vecteurs, directions candidates d'une nouvelle position idéale
+ * ====================================================================================================== */
+
+#define CAM_C_xNearScale 0.5f                  /* longueur des candidates proches : 0,5 × distance voulue */
+#define CAM_C_xFarScale 0.33000001311302185f   /* 0x3ea8f5c3 : longueur des candidates lointaines */
+#define CAM_C_xThetaUp 0.7853981852531433f     /* π/4 */
+#define CAM_C_xThetaDown -0.7853981852531433f  /* -π/4 */
+#define CAM_C_swConstFlag_NoScaledCandidates 0x0040 /* pas de candidates proches ni lointaines (supposé) */
+
+/* x vaut-il ±0 ? (test sur les bits) */
+static inline ACP_tdxBool CAM_fn_bIsZeroBits(MTH_tdxReal x)
+{
+    return (R3_FloatBits(x) & 0x7FFFFFFFu) == 0;
+}
+
+/* 0x8bb90 : angle (acos du cosinus borné à [-1, 1]) entre A et B ; 0 si l'un est nul. Si p_stAxis n'est pas
+ * nul, il reçoit l'axe de rotation B × A, normalisé s'il n'est pas nul. */
+MTH_tdxReal CAM_fn_xComputeRotation(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, MTH3D_tdstVector *p_stAxis)
+{
+    MTH_tdxReal xCos, xX, xY, xZ, xInvNorm;
+
+    if (CAM_fn_bIsZeroBits(p_stB->xX) && CAM_fn_bIsZeroBits(p_stB->xY) && CAM_fn_bIsZeroBits(p_stB->xZ))
+        return CAM_C_xZero;
+    if (CAM_fn_bIsZeroBits(p_stA->xX) && CAM_fn_bIsZeroBits(p_stA->xY) && CAM_fn_bIsZeroBits(p_stA->xZ))
+        return CAM_C_xZero;
+    xCos = R3_FMA(p_stB->xZ, p_stA->xZ, R3_FMA(p_stB->xX, p_stA->xX, p_stB->xY * p_stA->xY))
+         / (MTH_tdxReal)sqrt((p_stB->xZ * p_stB->xZ + (p_stB->xX * p_stB->xX + p_stB->xY * p_stB->xY))
+                             * (p_stA->xZ * p_stA->xZ + (p_stA->xX * p_stA->xX + p_stA->xY * p_stA->xY)));
+    if (p_stAxis != NULL) {
+        /* B × A (calculé avant d'écrire : l'axe peut être A ou B) */
+        xX = R3_FMS(p_stB->xY, p_stA->xZ, p_stB->xZ * p_stA->xY);
+        xY = R3_FMS(p_stB->xZ, p_stA->xX, p_stB->xX * p_stA->xZ);
+        xZ = R3_FMS(p_stB->xX, p_stA->xY, p_stB->xY * p_stA->xX);
+        p_stAxis->xX = xX;
+        p_stAxis->xY = xY;
+        p_stAxis->xZ = xZ;
+        if (!(CAM_fn_bIsZeroBits(p_stAxis->xX) && CAM_fn_bIsZeroBits(p_stAxis->xY)
+              && CAM_fn_bIsZeroBits(p_stAxis->xZ))) {
+            xInvNorm = CAM_C_xOne / (MTH_tdxReal)sqrt(p_stAxis->xX * p_stAxis->xX + p_stAxis->xY * p_stAxis->xY
+                                                      + p_stAxis->xZ * p_stAxis->xZ);
+            p_stAxis->xX = xInvNorm * p_stAxis->xX;
+            p_stAxis->xY = xInvNorm * p_stAxis->xY;
+            p_stAxis->xZ = xInvNorm * p_stAxis->xZ;
+        }
+    }
+    if (xCos < CAM_C_xMinusOne)
+        xCos = CAM_C_xMinusOne;
+    else if (xCos > CAM_C_xOne)
+        xCos = CAM_C_xOne;
+    return (MTH_tdxReal)acos(xCos);
+}
+
+/* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature (même code que AGO_fn_ulFloatToU32, src/ago) */
+static ubiU32 CAM_fn_ulFloatToU32(double dValue)
+{
+    if (dValue < 0.0)
+        return 0;
+    if (!(dValue < 4294967296.0))
+        return 0xFFFFFFFFu;
+    if (dValue < 2147483648.0)
+        return (ubiU32)R3_FloatToS32(dValue);
+    return (ubiU32)R3_FloatToS32(dValue - 2147483648.0) + 0x80000000u;
+}
+
+/* Candidate : direction de la position calculée (stMovePos) depuis le point de référence, et son poids */
+static void CAM_fn_vAddCandidate(CAM_tdstUpdateCamera *p_stUpdate, CAM_tdstUpdateCamera *p_stLocal,
+                                 CAM_tdstPositionCandidate *p_stCandidate)
+{
+    p_stCandidate->stDir.xX = p_stLocal->stMovePos.xX - p_stLocal->stReferencePoint.xX;
+    p_stCandidate->stDir.xY = p_stLocal->stMovePos.xY - p_stLocal->stReferencePoint.xY;
+    p_stCandidate->stDir.xZ = p_stLocal->stMovePos.xZ - p_stLocal->stReferencePoint.xZ;
+    p_stCandidate->xPound = CAM_fnx_ComputePosPound(p_stUpdate, &p_stCandidate->stDir);
+}
+
+/* Même direction, ramenée à la longueur xLength */
+static void CAM_fn_vAddScaledCandidate(CAM_tdstUpdateCamera *p_stUpdate, CAM_tdstUpdateCamera *p_stLocal,
+                                       CAM_tdstPositionCandidate *p_stCandidate, MTH_tdxReal xLength)
+{
+    MTH_tdxReal xX = p_stLocal->stMovePos.xX - p_stLocal->stReferencePoint.xX;
+    MTH_tdxReal xY = p_stLocal->stMovePos.xY - p_stLocal->stReferencePoint.xY;
+    MTH_tdxReal xZ = p_stLocal->stMovePos.xZ - p_stLocal->stReferencePoint.xZ;
+    MTH_tdxReal xInvNorm;
+
+    p_stCandidate->stDir.xX = xX;
+    p_stCandidate->stDir.xY = xY;
+    p_stCandidate->stDir.xZ = xZ;
+    xInvNorm = CAM_C_xOne / (MTH_tdxReal)sqrt(xX * xX + xY * xY + xZ * xZ);
+    p_stCandidate->stDir.xX = xLength * (xInvNorm * p_stCandidate->stDir.xX);
+    p_stCandidate->stDir.xY = xLength * (xInvNorm * p_stCandidate->stDir.xY);
+    p_stCandidate->stDir.xZ = xLength * (xInvNorm * p_stCandidate->stDir.xZ);
+    p_stCandidate->xPound = CAM_fnx_ComputePosPound(p_stUpdate, &p_stCandidate->stDir);
+}
+
+/* Position calculée pour l'angle theta (alpha déjà posé dans les paramètres de travail locaux) */
+static void CAM_fn_vComputeMovePosForTheta(CAM_tdstUpdateCamera *p_stLocal, tdstInternalStructurCineinfo *p_stInternal,
+                                           MTH_tdxReal xTheta)
+{
+    p_stInternal->xAngleTheta = xTheta;
+    p_stLocal->hWork->uwIAFlags |= CAM_C_uwIAFlag_NoShiftUntilPosReached;
+    CAM_fn_vComputeMovePosWithDynTheta(p_stLocal);
+}
+
+/* 0x8dab0 : remplit CAM_g_a_stPositionCandidates : pour chaque pas d'alpha (pas : constante 6 avec
+ * CAM_C_cFindPos_04, sinon constante 5, sur un tour), la direction de la position calculée avec le theta voulu
+ * (plus, sans le drapeau 0x40 des constantes et avec CAM_C_cFindPos_04, la même direction à 0,5 × la distance voulue,
+ * et à 0,33 × avec CAM_C_cFindPos_08), puis avec theta = 0, π/4 et -π/4. Calcul sur une copie des paramètres
+ * voulus (CAM_g_stWantedInternal), état de la caméra remis à l'état normal le temps du calcul. */
+void CAM_fn_vFillVectorArray(CAM_tdstUpdateCamera *p_stUpdate, ubiS8 cFlags)
+{
+    CAM_tdstUpdateCamera stLocal;
+    tdstInternalStructurCineinfo stInternal;
+    MTH3D_tdstVector stNormal;
+    MTH_tdxReal xDX, xDY, xDZ, xDist, xStep, xAlpha, xTheta, xNearLength, xFarLength;
+    ubiU32 ulNbSteps, ulStep, ulNb = 0;
+    ubiS32 eSavedState;
+
+    CAM_fn_vInitCameraStructure(p_stUpdate->hCamera, &stLocal);
+    stLocal.hWork = &stInternal;
+    R3_MemMove(&stInternal, &CAM_g_stWantedInternal, sizeof(tdstInternalStructurCineinfo));
+    CAM_fn_vComputeReferencePoint(&stLocal);
+    xDX = p_stUpdate->stRealWantedPos.xX - p_stUpdate->stReferencePoint.xX;
+    xDY = p_stUpdate->stRealWantedPos.xY - p_stUpdate->stReferencePoint.xY;
+    xDZ = p_stUpdate->stRealWantedPos.xZ - p_stUpdate->stReferencePoint.xZ;
+    xDist = (MTH_tdxReal)sqrt(xDX * xDX + xDY * xDY + xDZ * xDZ);
+    if (!CAM_fn_bPersoOnFace(p_stUpdate->hWork->hSuperObjectTargeted, &stNormal)) {
+        /* pas de face : normale verticale ; inutilisée ensuite (comme dans l'original) */
+        stNormal.xX = CAM_C_xZero;
+        stNormal.xY = CAM_C_xZero;
+        stNormal.xZ = CAM_C_xOne;
+    }
+    (void)stNormal;
+    xStep = (cFlags & CAM_C_cFindPos_04) ? CAM_g_stCameraConstants.xConst6 : CAM_g_stCameraConstants.xConst5;
+    ulNbSteps = CAM_fn_ulFloatToU32(CAM_C_x2Pi / xStep);
+    eSavedState = stLocal.p_stCineinfo->eState;
+    stLocal.p_stCineinfo->eState = CAM_C_lStateNormal;
+    xNearLength = CAM_C_xNearScale * xDist;
+    xFarLength = CAM_C_xFarScale * xDist;
+    xAlpha = stInternal.xAngleAlpha;
+    xTheta = stInternal.xAngleTheta;
+    for (ulStep = 0; ulStep < ulNbSteps; ulStep++) {
+        stInternal.xAngleAlpha = CAM_fn_xSetAngleInInterval02Pi(xAlpha);
+        CAM_fn_vComputeMovePosForTheta(&stLocal, &stInternal, xTheta);
+        CAM_fn_vAddCandidate(p_stUpdate, &stLocal, &CAM_g_a_stPositionCandidates[ulNb]);
+        ulNb++;
+        if (!(CAM_g_stCameraConstants.swFlags & CAM_C_swConstFlag_NoScaledCandidates) && (cFlags & CAM_C_cFindPos_04)) {
+            CAM_fn_vAddScaledCandidate(p_stUpdate, &stLocal, &CAM_g_a_stPositionCandidates[ulNb], xNearLength);
+            ulNb++;
+            if (cFlags & CAM_C_cFindPos_08) {
+                CAM_fn_vAddScaledCandidate(p_stUpdate, &stLocal, &CAM_g_a_stPositionCandidates[ulNb], xFarLength);
+                ulNb++;
+            }
+        }
+        CAM_fn_vComputeMovePosForTheta(&stLocal, &stInternal, CAM_C_xZero);
+        CAM_fn_vAddCandidate(p_stUpdate, &stLocal, &CAM_g_a_stPositionCandidates[ulNb]);
+        CAM_fn_vComputeMovePosForTheta(&stLocal, &stInternal, CAM_C_xThetaUp);
+        CAM_fn_vAddCandidate(p_stUpdate, &stLocal, &CAM_g_a_stPositionCandidates[ulNb + 1]);
+        CAM_fn_vComputeMovePosForTheta(&stLocal, &stInternal, CAM_C_xThetaDown);
+        CAM_fn_vAddCandidate(p_stUpdate, &stLocal, &CAM_g_a_stPositionCandidates[ulNb + 2]);
+        xAlpha = xAlpha + xStep;
+        ulNb += 3;
+    }
+    CAM_g_uwNbPositionCandidates = (ubiU16)ulNb;
+    stLocal.p_stCineinfo->eState = eSavedState;
+}
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+CAM_tdstPositionCandidate CAM_g_a_stPositionCandidates[CAM_C_lMaxPositionCandidates];   /* données+0x170db0 */
+ubiS8 CAM_g_bForceAxis;   /* données+0x170152 */
+ubiS8 CAM_g_bNoDynChangeTheta;   /* données+0x170151 */
+ubiS8 CAM_g_bTestStaticWorld = 1;   /* données+0xf894 */
+ubiU8 CAM_g_bVisFailureBeforeBetterPos;   /* données+0x170150 */
+ubiS32 CAM_g_lRailDirection = 1;   /* données+0x4458 */
+CAM_tdstCameraConstants CAM_g_stCameraConstants;   /* données+0x20afc0 */
+CAM_tdstCameraConstants CAM_g_stSavedCameraConstants;   /* données+0x20af40 */
+tdstInternalStructurCineinfo CAM_g_stWantedInternal;   /* données+0x170d30 */
+ubiU16 CAM_g_uwNbPositionCandidates;   /* données+0x171db0 */
+ubiU8 COL_g_bNoCollisionForCameras;   /* données+0x278d14 */
+#endif /* R3_NATIVE */

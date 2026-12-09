@@ -871,3 +871,14 @@ void GEO_fn_vMorphAddInMainLoop(void)
         }
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+MOR_stMorphStruct MOR_g_a_stMorphTasks[MOR_C_lMaxMorphTasks];   /* données+0x2729f0 */
+#endif /* R3_NATIVE */

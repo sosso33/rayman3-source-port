@@ -140,3 +140,15 @@ void fn_vComputeNewVerticesForNode(GLI_tdstModifier *p_stNode)
         GLI_g_ulDynShadowCounter1++;
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+GEO_tdstTripledIndex GLI_g_a_stShadowTrianglePool[15000];   /* données+0x1c87e0 */
+MTH3D_tdstVector GLI_g_a_stShadowVertexPool[15000];   /* données+0x19c8c0 */
+#endif /* R3_NATIVE */

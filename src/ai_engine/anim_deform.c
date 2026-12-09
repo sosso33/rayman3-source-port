@@ -303,3 +303,16 @@ void fn_vComputeGeometricJobs(HIE_tdstSuperObject *hSO)
             GLI_vApplyChangesToObjectVertices(p_stGeo, (ubiU8)bNormals);
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+HIE_tdstSuperObject *A3D_g_hGeometricJobsSuperObject;   /* données+0x454c */
+ubiU32 A3D_g_ulGeometricJobsNbChannels;   /* données+0x4548 */
+tdst3dData *GAM_g_p_stCurrent3dData;   /* données+0x22a1c8 */
+#endif /* R3_NATIVE */

@@ -22,3 +22,4 @@ CSH_g_bJoy2YActive	0x1701c8	4	ubiS32 : CSH_g_lJoy2Y hors de la zone morte (±25 
 CSH_g_bJoy2XActive	0x1701cc	4	ubiS32 : CSH_g_lJoy2X hors de la zone morte
 CSH_g_bJoyYActive	0x1701d0	4	ubiS32 : CSH_g_lJoyY hors de la zone morte
 CSH_g_bJoyXActive	0x1701d4	4	ubiS32 : CSH_g_lJoyX hors de la zone morte
+LNK_g_stSegmentDistance	0x171de8	16	LNK_tdstSegmentDistance : résultat statique de fn_stSegmentDistance (carré de la distance, point milieu)

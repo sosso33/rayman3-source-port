@@ -2112,3 +2112,49 @@ void GLI_vStartDrawWorldSpriteList(void *p_vUnused, float xSizeX, float xSizeY, 
     else
         GLI_g_p_ucRainCurrentVertex = GLI_g_p_ucRainVertices;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU32 GLI_DX8_g_eAdapterFormat = 0x16u;   /* données+0x1012c */
+IDirect3DSurface8 *GLI_DX8_g_p_stBackBuffer;   /* données+0x18adc4 */
+IDirect3D8 *GLI_DX8_g_p_stD3D;   /* données+0x18b280 */
+IDirect3DSurface8 *GLI_DX8_g_p_stRenderTextureSurface;   /* données+0x18ac04 */
+IDirect3DSurface8 *GLI_DX8_g_p_stRenderTextureZBuffer;   /* données+0x18abfc */
+IDirect3DSurface8 *GLI_DX8_g_p_stZBuffer;   /* données+0x18ac00 */
+GLI_tdstDX8DriverInfo GLI_DX8_g_stDriverInfo;   /* données+0x18ab00 */
+GLI_tdstDX8RenderStates GLI_DX8_g_stRenderStates;   /* données+0x18ac14 */
+GLI_tdstDX8TextureStages GLI_DX8_g_stTextureStages;   /* données+0x18ac60 */
+char GLI_DX8_g_szErrorString[512];   /* données+0x18af20 */
+ubiU8 GLI_DX8_g_ucSceneMarker = 0xffu;   /* données+0x446c */
+ubiU32 GLI_DX8_g_ulSavedZEnable = 0x1u;   /* données+0x10158 */
+ubiS32 GLI_g_a2_lGeometricArraySize[2];   /* données+0x19ae28 */
+IDirect3DVertexBuffer8 *GLI_g_a2_p_stGeometricArrayVB[2];   /* données+0x19ae38 */
+void *GLI_g_a2_p_vGeometricArrayCopy[2];   /* données+0x19ae30 */
+ubiU8 GLI_g_a_bVB3DLocked[4];   /* données+0x19a5c4 */
+ubiS32 GLI_g_bCinemascopeMaterialReady;   /* données+0x448c */
+ubiU8 GLI_g_bSinusTableNotComputed = 0x1u;   /* données+0x44ac */
+ubiS8 GLI_g_cCurrentGeometricArray;   /* données+0x19ade8 */
+ubiS32 GLI_g_lCurrentSortKey;   /* données+0x271c3c */
+GLI_tdstMaterial *GLI_g_p_stMaterialForBlit;   /* données+0x18ac0c */
+IDirect3DVertexBuffer8 *GLI_g_p_stRainVertexBuffer;   /* données+0x19a610 */
+IDirect3DVertexBuffer8 *GLI_g_p_stSprite2VertexBuffer;   /* données+0x19a5b0 */
+GLI_tdstCamera *GLI_g_p_stSpriteGenCamera;   /* données+0x19a648 */
+GLI_tdstTexture *GLI_g_p_stTextureForBlit;   /* données+0x18ac10 */
+GLI_tdstMaterial *GLI_g_p_stWorldSpriteMaterial;   /* données+0x19a5d4 */
+ubiU8 *GLI_g_p_ucRainCurrentVertex;   /* données+0x19a604 */
+ubiU8 *GLI_g_p_ucRainVertices;   /* données+0x19a608 */
+void *GLI_g_p_vSprite2Vertices;   /* données+0x19a5a8 */
+GLI_tdstMaterial GLI_g_stCinemascopeMaterial;   /* données+0x18b3e0 */
+char GLI_g_szSnapShotExtension[4] = {66, 109, 112, 0};   /* données+0x10130 */
+ubiU32 GLI_g_ulNbRainVertices;   /* données+0x19a614 */
+ubiU32 GLI_g_ulNbSprite2Vertices;   /* données+0x19a5b8 */
+ubiU32 GLI_g_ulSpriteEngineUnknown5d0;   /* données+0x19a5d0 */
+ubiS32 HIE_g_lFakeInstanceUnknown1;   /* données+0x19adac */
+ubiS32 HIE_g_lFakeInstanceUnknown2;   /* données+0x19adb0 */
+#endif /* R3_NATIVE */

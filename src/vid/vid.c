@@ -105,3 +105,21 @@ void VID_fn_vFirstInit(void)
     VIDSPE_fn_vDefaultVideoQuality();
     VIDSPE_fn_vFirstInitVideoDriver();
 }
+
+/* 0x171b30 — lecture immédiate d'une vidéo (procédure de l'IA) : vide dans cette version */
+void VID_fn_vPlayVideoNow(void)
+{
+}
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+VIDSPE_tdstPlayer VIDSPE_g_stPlayer;   /* données+0x206c08 */
+VIDSPE_tdstQuality VIDSPE_g_stQuality;   /* données+0x206c60 */
+ubiU8 VID_g_ucErmModuleId = 0xffu;   /* données+0x133cc */
+#endif /* R3_NATIVE */

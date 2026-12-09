@@ -269,3 +269,24 @@ tdstCollSet *fn_h_CollSetRealAlloc(void)
     p_stCollSet->ucCollComputeFrequency = C_ucDefaultCollComputeFrequency;
     return p_stCollSet;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+tdstA3dChannel *A3D_g_p_stChannels;   /* données+0x20f398 */
+tdstA3dDeformation *A3D_g_p_stDeformations;   /* données+0x20f380 */
+tdstA3dFrame *A3D_g_p_stFrames;   /* données+0x20f39c */
+tdstA3dGeneral *A3D_g_p_stGeneral;   /* données+0x20f3b0 */
+tdstA3dHierarchy *A3D_g_p_stHierarchies;   /* données+0x20f3a4 */
+tdstA3dKeyFrame *A3D_g_p_stKeyFrames;   /* données+0x20f38c */
+tdstA3dNTTO *A3D_g_p_stNTTO;   /* données+0x20f3a0 */
+tdstA3dQuaternion *A3D_g_p_stQuaternions;   /* données+0x20f3a8 */
+MTH3D_tdstVector *A3D_g_p_stVectors;   /* données+0x20f3ac */
+ubiU32 *A3D_g_p_ulChannelKeyFrames;   /* données+0x20f390 */
+ubiU16 *A3D_g_p_uwChannelNTTO;   /* données+0x20f394 */
+#endif /* R3_NATIVE */

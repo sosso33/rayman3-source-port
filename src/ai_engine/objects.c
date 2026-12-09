@@ -915,3 +915,16 @@ void fn_vPartiallyDestroyHierarchy(HIE_tdstSuperObject *hSO)
         && fn_bIsInFix(fn_p_stActorObject(hSO)))
         fn_vDesinitOneObject(fn_p_stActorObject(hSO), C_eObjectInitDesinitPartial);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU16 CAM_g_uwEngineMode;   /* données+0x24c388 */
+HIE_tdstSuperObject *GAM_g_hTransitionDynamicWorld;   /* données+0x278d20 */
+tdstObjectType GAM_g_stObjectTypes;   /* données+0x278b90 */
+#endif /* R3_NATIVE */

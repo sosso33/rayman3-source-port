@@ -55,7 +55,8 @@ struct tdstNodeCamera {
 
 /* Langue (40 octets ; nom à +0x14) */
 typedef struct GAM_tdstLanguage {
-    ubiU8 aUnknown00[20];
+    char szLanguage[20];                      /* +0x00 nom anglais (« English », « French »…), comparé au code de
+                                                 langue du portage Mac par PLD_fn_vLoadFix */
     char szName[20];                          /* +0x14 */
 } GAM_tdstLanguage;
 

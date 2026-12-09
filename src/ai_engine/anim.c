@@ -330,3 +330,44 @@ void fn_vReinitAnimsStackSizes(void)
     }
     fn_vChangeStorageBank(0);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+tdstA3dDeformationBone A3D_g_a_stDeformationBones[A3D_C_ulNbDeformationBones];   /* données+0x216dc8 */
+tdstPlayanimTempGeo A3D_g_a_stPlayanimTempGeo[A3D_C_ulNbPlayanimTempGeo];   /* données+0x21adc8 */
+MTH3D_tdstVector A3D_g_a_stPlayanimTempPoints[1];   /* données+0x22a1d0 */
+tdstA3dTransition A3D_g_a_stTransitions[C_lA3dNbTransitions];   /* données+0x20f178 */
+void *A3D_g_p_vTable384;   /* données+0x20f384 */
+void *A3D_g_p_vTable388;   /* données+0x20f388 */
+ubiU32 A3D_g_ulCurrentStorageBank;   /* données+0x20f37c */
+ubiU32 A3D_g_ulNbPlayanimTempGeo;   /* données+0x4544 */
+ubiU32 A3D_g_ulPlayanimTempGeo2;   /* données+0x4540 */
+ubiU32 A3D_g_ulUsedTransitions;   /* données+0x20f378 */
+MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
+    A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x453c */
+MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
+    A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x4538 */
+MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
+    A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x4534 */
+MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
+    A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x4530 */
+MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
+    A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x452c */
+MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
+    A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x4528 */
+MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
+    A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x4524 */
+MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
+    A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x4520 */
+MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
+    A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x451c */
+tdstAChannel *GAM_g_p_stLipChannel;   /* données+0x456c */
+tdstAnimSlot PLD_g_a_stAnimBank[100][13];   /* données+0x210808 */
+ubiU32 PLD_g_a_ulAnimBankSlotData[1300];   /* données+0x20f3b8 */
+#endif /* R3_NATIVE */

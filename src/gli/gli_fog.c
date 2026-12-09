@@ -165,3 +165,19 @@ void GLI_vSetFog2(float xBlendNear, float xDistanceA, float xBlendFar, float xDi
     if (GLI_g_p_stNextFogParams == GLI_g_p_stFogParamsEnd)
         GLI_g_p_stNextFogParams = GLI_g_a_stFogParams;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+extern char r3n_GLI_g_a_stFogParams[] __asm__(R3_ASM_NAME("GLI_g_a_stFogParams"));
+extern char r3n_SECT_g_stForcedFogColor[] __asm__(R3_ASM_NAME("SECT_g_stForcedFogColor"));
+tdstFogParams GLI_g_a_stFogParams[16];   /* données+0x19af80 */
+tdstFogParams *GLI_g_p_stFogParamsEnd = (void *)r3n_SECT_g_stForcedFogColor;   /* données+0x10360 */
+tdstFogParams *GLI_g_p_stNextFogParams = (void *)r3n_GLI_g_a_stFogParams;   /* données+0x1035c */
+ubiU32 GLI_g_ulFogColor;   /* données+0x4470 */
+#endif /* R3_NATIVE */

@@ -57,3 +57,16 @@ void fn_vPlayNewLipsSynchro(tdstAChannel *p_stChannel, tdstFamilyList *hFamily)
     GAM_g_lPhonemStep++;
     MAT_fn_vSetScale((MAT_tdstTransformation *)p_stChannel->hSuperObject->hLocalMatrix, &stScale);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiS8 GAM_g_cLastPhonem = 42;   /* données+0x4580 */
+ubiS32 GAM_g_lPhonemStep;   /* données+0x4584 */
+MTH3D_tdstVector GAM_g_stLastPhonemScale;   /* données+0x255d0c */
+#endif /* R3_NATIVE */

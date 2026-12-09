@@ -181,3 +181,57 @@ void IPT_fn_vResetInputEntry(void)
     if (IPT_g_stResetHook.bInhibited == 0)
         IPT_g_stResetHook.p_fnCallback();
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+extern char r3n_IPT_fn_bIsKeyWordValid_ActionInvalidated[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_ActionInvalidated"));
+extern char r3n_IPT_fn_bIsKeyWordValid_ActionJustInvalidated[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_ActionJustInvalidated"));
+extern char r3n_IPT_fn_bIsKeyWordValid_ActionJustValidated[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_ActionJustValidated"));
+extern char r3n_IPT_fn_bIsKeyWordValid_ActionValidated[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_ActionValidated"));
+extern char r3n_IPT_fn_bIsKeyWordValid_And[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_And"));
+extern char r3n_IPT_fn_bIsKeyWordValid_JoystickAngularValue[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_JoystickAngularValue"));
+extern char r3n_IPT_fn_bIsKeyWordValid_JoystickAxeValue[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_JoystickAxeValue"));
+extern char r3n_IPT_fn_bIsKeyWordValid_JoystickCorrectedNormValue[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_JoystickCorrectedNormValue"));
+extern char r3n_IPT_fn_bIsKeyWordValid_JoystickJustPressed[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_JoystickJustPressed"));
+extern char r3n_IPT_fn_bIsKeyWordValid_JoystickJustReleased[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_JoystickJustReleased"));
+extern char r3n_IPT_fn_bIsKeyWordValid_JoystickOrPadJustPressed[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_JoystickOrPadJustPressed"));
+extern char r3n_IPT_fn_bIsKeyWordValid_JoystickOrPadJustReleased[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_JoystickOrPadJustReleased"));
+extern char r3n_IPT_fn_bIsKeyWordValid_JoystickOrPadPressed[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_JoystickOrPadPressed"));
+extern char r3n_IPT_fn_bIsKeyWordValid_JoystickOrPadReleased[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_JoystickOrPadReleased"));
+extern char r3n_IPT_fn_bIsKeyWordValid_JoystickPressed[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_JoystickPressed"));
+extern char r3n_IPT_fn_bIsKeyWordValid_JoystickReleased[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_JoystickReleased"));
+extern char r3n_IPT_fn_bIsKeyWordValid_JoystickTrueNormValue[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_JoystickTrueNormValue"));
+extern char r3n_IPT_fn_bIsKeyWordValid_KeyJustPressed[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_KeyJustPressed"));
+extern char r3n_IPT_fn_bIsKeyWordValid_KeyJustReleased[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_KeyJustReleased"));
+extern char r3n_IPT_fn_bIsKeyWordValid_KeyPressed[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_KeyPressed"));
+extern char r3n_IPT_fn_bIsKeyWordValid_KeyReleased[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_KeyReleased"));
+extern char r3n_IPT_fn_bIsKeyWordValid_MouseAxePosition[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_MouseAxePosition"));
+extern char r3n_IPT_fn_bIsKeyWordValid_MouseAxeValue[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_MouseAxeValue"));
+extern char r3n_IPT_fn_bIsKeyWordValid_MouseJustPressed[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_MouseJustPressed"));
+extern char r3n_IPT_fn_bIsKeyWordValid_MouseJustReleased[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_MouseJustReleased"));
+extern char r3n_IPT_fn_bIsKeyWordValid_MousePressed[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_MousePressed"));
+extern char r3n_IPT_fn_bIsKeyWordValid_Not[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_Not"));
+extern char r3n_IPT_fn_bIsKeyWordValid_Or[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_Or"));
+extern char r3n_IPT_fn_bIsKeyWordValid_PadPressed[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_PadPressed"));
+extern char r3n_IPT_fn_bIsKeyWordValid_PadReleased[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_PadReleased"));
+extern char r3n_IPT_fn_bIsKeyWordValid_Sequence[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_Sequence"));
+extern char r3n_IPT_fn_bIsKeyWordValid_SequenceKey[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_SequenceKey"));
+extern char r3n_IPT_fn_bIsKeyWordValid_SequenceKeyEnd[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_SequenceKeyEnd"));
+extern char r3n_IPT_fn_bIsKeyWordValid_SequencePad[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_SequencePad"));
+extern char r3n_IPT_fn_bIsKeyWordValid_SequencePadEnd[] __asm__(R3_ASM_NAME("IPT_fn_bIsKeyWordValid_SequencePadEnd"));
+extern char r3n_IPT_fn_vResetInputEntry[] __asm__(R3_ASM_NAME("IPT_fn_vResetInputEntry"));
+IPT_tdfnKeyWordValid IPT_g_a_fnKeyWordValid[46] = {0, (void *)r3n_IPT_fn_bIsKeyWordValid_And, (void *)r3n_IPT_fn_bIsKeyWordValid_Or, (void *)r3n_IPT_fn_bIsKeyWordValid_Not, (void *)r3n_IPT_fn_bIsKeyWordValid_KeyJustPressed, (void *)r3n_IPT_fn_bIsKeyWordValid_KeyJustReleased, (void *)r3n_IPT_fn_bIsKeyWordValid_KeyPressed, (void *)r3n_IPT_fn_bIsKeyWordValid_KeyReleased, (void *)r3n_IPT_fn_bIsKeyWordValid_ActionJustValidated, (void *)r3n_IPT_fn_bIsKeyWordValid_ActionJustInvalidated, (void *)r3n_IPT_fn_bIsKeyWordValid_ActionValidated, (void *)r3n_IPT_fn_bIsKeyWordValid_ActionInvalidated, 0 /* code+0x13dc00 IPT_fn_bIsKeyWordValid_PadJustPressed : pas en C */, 0 /* code+0x13da50 IPT_fn_bIsKeyWordValid_PadJustReleased : pas en C */, (void *)r3n_IPT_fn_bIsKeyWordValid_PadPressed, (void *)r3n_IPT_fn_bIsKeyWordValid_PadReleased, (void *)r3n_IPT_fn_bIsKeyWordValid_JoystickAxeValue, (void *)r3n_IPT_fn_bIsKeyWordValid_JoystickAngularValue, (void *)r3n_IPT_fn_bIsKeyWordValid_JoystickTrueNormValue, (void *)r3n_IPT_fn_bIsKeyWordValid_JoystickCorrectedNormValue, (void *)r3n_IPT_fn_bIsKeyWordValid_JoystickJustPressed, (void *)r3n_IPT_fn_bIsKeyWordValid_JoystickJustReleased, (void *)r3n_IPT_fn_bIsKeyWordValid_JoystickPressed, (void *)r3n_IPT_fn_bIsKeyWordValid_JoystickReleased, (void *)r3n_IPT_fn_bIsKeyWordValid_JoystickOrPadJustPressed, (void *)r3n_IPT_fn_bIsKeyWordValid_JoystickOrPadJustReleased, (void *)r3n_IPT_fn_bIsKeyWordValid_JoystickOrPadPressed, (void *)r3n_IPT_fn_bIsKeyWordValid_JoystickOrPadReleased, (void *)r3n_IPT_fn_bIsKeyWordValid_MouseAxeValue, (void *)r3n_IPT_fn_bIsKeyWordValid_MouseAxePosition, (void *)r3n_IPT_fn_bIsKeyWordValid_MouseJustPressed, (void *)r3n_IPT_fn_bIsKeyWordValid_MouseJustReleased, (void *)r3n_IPT_fn_bIsKeyWordValid_MousePressed, (void *)r3n_IPT_fn_bIsKeyWordValid_Sequence, (void *)r3n_IPT_fn_bIsKeyWordValid_SequenceKey, (void *)r3n_IPT_fn_bIsKeyWordValid_SequenceKeyEnd, (void *)r3n_IPT_fn_bIsKeyWordValid_SequencePad, (void *)r3n_IPT_fn_bIsKeyWordValid_SequencePadEnd, (void *)0xffffffffu /* mot non relogé */, (void *)0xffffffffu /* mot non relogé */, (void *)0xffffffffu /* mot non relogé */, (void *)0xffff0000u /* mot non relogé */, (void *)0x1u /* mot non relogé */, 0 /* code+0x29e5e5 ? : pas en C */, (void *)0x5u /* mot non relogé */};   /* données+0x13328 */
+IPT_tdstEntryElement *IPT_g_hCurrentEntry;   /* données+0x1eedc4 */
+IPT_tdstKeyWordElement *IPT_g_p_stCurrentKeyWord;   /* données+0x1eedc0 */
+IPT_tdstInput IPT_g_stInput;   /* données+0x2770b0 */
+IPT_tdstResetHook IPT_g_stResetHook = {0xd4f70933u, 0x4u, 0x84u, (void *)r3n_IPT_fn_vResetInputEntry};   /* données+0x10d4c */
+char *IPT_g_szValidAsciiKeys = 0 /* code+0x29b260 ? : pas en C */;   /* données+0x10dd0 */
+ubiU8 IPT_g_ucErmModuleId = 0xffu;   /* données+0x133ca */
+ubiU32 IPT_g_ulSequenceCounter;   /* données+0x1eedbc */
+#endif /* R3_NATIVE */

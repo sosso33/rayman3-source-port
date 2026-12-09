@@ -84,3 +84,6 @@ GAM_g_ulNbLevelsLoaded	0x24b698	4	ubiU32 : nombre de niveaux chargés (incrémen
 GAM_g_stRegistration	0x11ff8	200	GAM_tdstRegistration : enregistrement de la copie (+0x07 : afficher ; utilisateur, société, date chiffrés par 0xE1, 64 octets chacun)
 GAM_g_a_ulBlockTableCheck	0x12c88	24	ubiU32[6] : valeurs 1 à 6 attendues juste après GAM_g_a_stEngineObjectBlockFunctions (contrôle de fn_vFirstInitEngine)
 GAM_g_p_vUnknown278d10	0x278d10	4	void* : lu dans la zone du niveau avant GAM_g_hMainCharacter (écrit par PLD_fn_vLoadLevel seulement ; rôle inconnu)
+GAM_g_szTexturesCntFullPath	0x24ae30	1032	char[] : chemin complet du fichier des textures (GAM_fn_p_szGetFullPathTexturesCntNameUsed ; taille d après l écart avec la globale suivante)
+GAM_g_szTexturesCntName	0x24b238	1024	char[] : nom du fichier des textures, « tex32.cnt » ou « tex16.cnt » (taille supposée)
+GAM_g_ucTexturesBitDepth	0x11e8d	1	ubiU8 : profondeur de couleur des options vidéo du portage (32 ou 16), d où le fichier des textures

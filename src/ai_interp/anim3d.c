@@ -423,3 +423,14 @@ void fn_vAllocArrayOfElts3d(tdst3dData *p_st3dData, ubiU16 uwSize)
     p_st3dData->p_stArrayOfElts3d = HMU_fn_p_vMalloc(uwSize * 6, 1);
     p_st3dData->wSizeOfArrayOfElts3d = uwSize;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+MTH_tdxReal AI_g_xGlobalAccelerationFactor = 0x1.0000000000000p+0f;   /* données+0x11df4 */
+#endif /* R3_NATIVE */

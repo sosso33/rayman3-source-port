@@ -50,3 +50,15 @@ void CHEAP_DisplayAllAuras(GLD_tdstViewportAttributes *p_stVpt)
         }
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+tdstCheapCharacterList HIE_g_a_stCheapCharacterLists[1];   /* données+0x16bd90 */
+ubiU32 HIE_g_ulNbCheapCharacterLists;   /* données+0x16bd8c */
+#endif /* R3_NATIVE */

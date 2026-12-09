@@ -5,3 +5,5 @@ FIL_g_p_lBMPFileHeaderTemplate	0x187e8	4	const ubiS32* : gabarit CByteSwap de BI
 FIL_g_p_lBMPInfoHeaderTemplate	0x18888	4	const ubiS32* : gabarit CByteSwap de BITMAPINFOHEADER (40 octets)
 FIL_g_bReopeningBigFileTextures	0x189aec	1	ubiU8 : 1 pendant la seconde tentative de FIL_fn_vLoadGFFromConcatFileWithoutInvertPicture (fichier des textures rouvert)
 FIL_g_p_lTGAHeaderTemplate	0x18930	4	const ubiS32* : gabarit CByteSwap de l'en-tête TGA (18 octets)
+R3_g_p_ulFileType	0xc14	4	ubiU32* : entrée du TOC de la donnée importée _ftype (MSL : type Mac des fichiers créés par fopen)
+R3_g_p_ulFileCreator	0xc18	4	ubiU32* : entrée du TOC de la donnée importée _fcreator (MSL : créateur Mac des fichiers créés par fopen)

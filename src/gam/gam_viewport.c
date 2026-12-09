@@ -651,3 +651,20 @@ void GAM_MultiVP_fn_vDisplayAllInOneViewPort(ubiU8 ucViewport)
         TXT_vAfficheSimple(p_stVpt, szText, GAM_C_xMapInfoX, GAM_C_xMapInfoY, 0.0f);
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+HIE_tdstSuperObject *GAM_g_a_hMovedOne[GAM_C_ucMaxMovedOnes];   /* données+0x256520 */
+MTH3D_tdstVector GAM_g_a_stMovedOnePosition[GAM_C_ucMaxMovedOnes];   /* données+0x255e18 */
+GAM_tdstSubMapPosition *GAM_g_p_stFirstSubMapPosition;   /* données+0x255784 */
+GAM_tdstIdsToLoad GAM_g_stActorsToLoad;   /* données+0x255da0 */
+GAM_tdstIdsToLoad GAM_g_stFamiliesToLoad;   /* données+0x255db4 */
+ubiU8 GAM_g_ucNbMovedOnes;   /* données+0x255e14 */
+ubiU32 GLI_g_bDrawTransparentSpritesNow;   /* données+0x1f89e8 */
+#endif /* R3_NATIVE */

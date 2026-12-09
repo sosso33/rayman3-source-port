@@ -807,3 +807,19 @@ ubiS16 TFMT_wPositionModulesAccordingToText(stTfmtStatus *p_stStatus, HIE_tdstSu
         fn_vCopyObjectFromObjectTabletoAnother(hDstTable, p_stStatus->hLetterTable, uwObject, 0);
     return (ubiS16)lNbLines;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiS32 TFMT_g_a_bTextSlotFree[TFMT_C_ucNbTextSlots];   /* données+0x256c80 */
+MTH_tdxReal TFMT_g_a_xCharacterWidth[TFMT_C_ulNbCharacters];   /* données+0x256878 */
+MTH_tdxReal TFMT_g_a_xScale[TFMT_C_ulNbCharacters];   /* données+0x2567b0 */
+ubiS32 TFMT_g_lFirstLetterIndex;   /* données+0x256c78 */
+ubiS32 TFMT_g_lNbScales;   /* données+0x2567a8 */
+TFMT_tdstDefaultCharacter TFMT_g_stDefaultCharacter = {0, 0x1.0000000000000p+1f};   /* données+0x12248 */
+#endif /* R3_NATIVE */

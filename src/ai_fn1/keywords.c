@@ -306,3 +306,40 @@ tdstNodeInterpret *fn_p_stMeKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
     p_stParam->eType = AI_C_eGetSetTypePerso;
     return p_stNode;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+extern char r3n_fn_p_stBeginWhileKeyWord[] __asm__(R3_ASM_NAME("fn_p_stBeginWhileKeyWord"));
+extern char r3n_fn_p_stCapsNullKeyWord[] __asm__(R3_ASM_NAME("fn_p_stCapsNullKeyWord"));
+extern char r3n_fn_p_stElseKeyWord[] __asm__(R3_ASM_NAME("fn_p_stElseKeyWord"));
+extern char r3n_fn_p_stEmptyTextKeyWord[] __asm__(R3_ASM_NAME("fn_p_stEmptyTextKeyWord"));
+extern char r3n_fn_p_stEndWhileKeyWord[] __asm__(R3_ASM_NAME("fn_p_stEndWhileKeyWord"));
+extern char r3n_fn_p_stEngineGotoKeyWord[] __asm__(R3_ASM_NAME("fn_p_stEngineGotoKeyWord"));
+extern char r3n_fn_p_stIfDebug[] __asm__(R3_ASM_NAME("fn_p_stIfDebug"));
+extern char r3n_fn_p_stIfKeyWord[] __asm__(R3_ASM_NAME("fn_p_stIfKeyWord"));
+extern char r3n_fn_p_stIfNotU64[] __asm__(R3_ASM_NAME("fn_p_stIfNotU64"));
+extern char r3n_fn_p_stMainActorKeyWord[] __asm__(R3_ASM_NAME("fn_p_stMainActorKeyWord"));
+extern char r3n_fn_p_stMeKeyWord[] __asm__(R3_ASM_NAME("fn_p_stMeKeyWord"));
+extern char r3n_fn_p_stNoActionKeyWord[] __asm__(R3_ASM_NAME("fn_p_stNoActionKeyWord"));
+extern char r3n_fn_p_stNoGMTKeyWord[] __asm__(R3_ASM_NAME("fn_p_stNoGMTKeyWord"));
+extern char r3n_fn_p_stNoGraphKeyWord[] __asm__(R3_ASM_NAME("fn_p_stNoGraphKeyWord"));
+extern char r3n_fn_p_stNoInputKeyWord[] __asm__(R3_ASM_NAME("fn_p_stNoInputKeyWord"));
+extern char r3n_fn_p_stNoSOLinksWord[] __asm__(R3_ASM_NAME("fn_p_stNoSOLinksWord"));
+extern char r3n_fn_p_stNoSoundEventKeyWord[] __asm__(R3_ASM_NAME("fn_p_stNoSoundEventKeyWord"));
+extern char r3n_fn_p_stNoSuperObjectKeyWord[] __asm__(R3_ASM_NAME("fn_p_stNoSuperObjectKeyWord"));
+extern char r3n_fn_p_stNoVMTKeyWord[] __asm__(R3_ASM_NAME("fn_p_stNoVMTKeyWord"));
+extern char r3n_fn_p_stNobodyKeyWord[] __asm__(R3_ASM_NAME("fn_p_stNobodyKeyWord"));
+extern char r3n_fn_p_stNowhereKeyWord[] __asm__(R3_ASM_NAME("fn_p_stNowhereKeyWord"));
+extern char r3n_fn_p_stWhileKeyWord[] __asm__(R3_ASM_NAME("fn_p_stWhileKeyWord"));
+void *AI_g_a_fnKeyWordTable[37] = {(void *)r3n_fn_p_stIfKeyWord, (void *)r3n_fn_p_stIfKeyWord, (void *)r3n_fn_p_stIfKeyWord, (void *)r3n_fn_p_stIfKeyWord, (void *)r3n_fn_p_stIfKeyWord, (void *)r3n_fn_p_stIfKeyWord, (void *)r3n_fn_p_stIfKeyWord, (void *)r3n_fn_p_stIfKeyWord, (void *)r3n_fn_p_stIfKeyWord, (void *)r3n_fn_p_stIfKeyWord, (void *)r3n_fn_p_stIfKeyWord, (void *)r3n_fn_p_stIfKeyWord, (void *)r3n_fn_p_stIfKeyWord, (void *)r3n_fn_p_stIfKeyWord, (void *)r3n_fn_p_stIfDebug, (void *)r3n_fn_p_stIfNotU64, 0 /* code+0x32ae0 fn_p_stThenKeyWord : pas en C */, (void *)r3n_fn_p_stElseKeyWord, (void *)r3n_fn_p_stEngineGotoKeyWord, (void *)r3n_fn_p_stMeKeyWord, (void *)r3n_fn_p_stMainActorKeyWord, (void *)r3n_fn_p_stNobodyKeyWord, (void *)r3n_fn_p_stNoInputKeyWord, (void *)r3n_fn_p_stNoSoundEventKeyWord, (void *)r3n_fn_p_stNoSoundEventKeyWord, (void *)r3n_fn_p_stNoSuperObjectKeyWord, (void *)r3n_fn_p_stNowhereKeyWord, (void *)r3n_fn_p_stNoSOLinksWord, (void *)r3n_fn_p_stEmptyTextKeyWord, (void *)r3n_fn_p_stCapsNullKeyWord, (void *)r3n_fn_p_stNoGraphKeyWord, (void *)r3n_fn_p_stNoActionKeyWord, (void *)r3n_fn_p_stNoGMTKeyWord, (void *)r3n_fn_p_stNoVMTKeyWord, (void *)r3n_fn_p_stWhileKeyWord, (void *)r3n_fn_p_stBeginWhileKeyWord, (void *)r3n_fn_p_stEndWhileKeyWord};   /* données+0xb588 */
+AI_tdstWhileLoop AI_g_a_stWhileStack[50];   /* données+0x16b5f0 */
+ubiS8 AI_g_bSkipIfDebug = 1;   /* données+0xb61c */
+ubiS8 AI_g_bSkipIfNotU64;   /* données+0x16b84c */
+ubiS32 AI_g_lWhileDepth;   /* données+0x16b848 */
+#endif /* R3_NATIVE */

@@ -1088,3 +1088,14 @@ void fn_vInitMicrosFunction(void)
     GAM_g_stMicroList.hLastElement = NULL;
     GAM_g_stMicroList.lNumberOfElements = 0;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+tdstMicroList GAM_g_stMicroList;   /* données+0x278bb4 */
+#endif /* R3_NATIVE */

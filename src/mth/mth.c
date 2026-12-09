@@ -598,3 +598,22 @@ void JR_GetABCForInterpolation(MTH_tdxReal *a3_xA, MTH_tdxReal *a3_xB, MTH_tdxRe
         }
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU32 MTH_g_a_ulInvSqrtTable[2 * MTH_C_lTableSize];   /* données+0x1f09a0 */
+ubiU32 MTH_g_a_ulInvTable[MTH_C_lTableSize];   /* données+0x1f29a0 */
+ubiU32 MTH_g_a_ulSqrtTable[2 * MTH_C_lTableSize];   /* données+0x1f39a0 */
+ubiU8 MTH_g_bTablesInitialized;   /* données+0x44dc */
+double MTH_g_dFloatToIntMagic;   /* données+0x1f59a0 */
+const ubiU32 *const R3_g_p_ulCStringDefaultTextEncoding = 0 /* import ('import', 'smDefaultTextEncoding__7CString') */;   /* données+0x560 */
+ubiU32 *const R3_g_p_ulFileCreator = 0 /* import ('import', '_fcreator') */;   /* données+0xc18 */
+ubiU32 *const R3_g_p_ulFileType = 0 /* import ('import', '_ftype') */;   /* données+0xc14 */
+const void *const R3_g_stCStringVTable[2] = {0 /* données+0xacc0 : cible sans nom */};   /* données+0xacc8 */
+#endif /* R3_NATIVE */

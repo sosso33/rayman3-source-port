@@ -752,3 +752,15 @@ void fn_vFirstTimeInitCollisionGeometricObject(void)
     fn_vCreateZdxWorkObject(&GAM_g_hZdxObject);
     fn_vCreateZdxWorkObject(&GAM_g_hStaticZdxObject);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+COL_tdstCollideObject *GAM_g_hStaticZdxObject;   /* données+0x278be0 */
+COL_tdstCollideObject *GAM_g_hZdxObject;   /* données+0x278be4 */
+#endif /* R3_NATIVE */

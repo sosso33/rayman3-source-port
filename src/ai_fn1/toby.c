@@ -106,3 +106,16 @@ void Toby_DestroyAll(void)
     AI_g_hTobyMaterial = NULL;
     AI_g_bTobyAllocated = 0;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+AI_tdstToby *AI_g_a_stToby;   /* données+0x16b5b8 */
+ubiU8 AI_g_bTobyAllocated;   /* données+0x16b5b4 */
+void *AI_g_hTobyMaterial;   /* données+0x16b5b0 */
+#endif /* R3_NATIVE */

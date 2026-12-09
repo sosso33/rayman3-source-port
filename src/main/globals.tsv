@@ -8,3 +8,10 @@ GAM_g_szLocalizedText7	0x1ef670	200	char[] : texte localisé n° 7
 EngMain_g_ucModuleId	0x12b78	1	ubiU8 : identifiant d un module auprès d Erm, attribué par fn_v_EngMain_GlobalInitBeforeCreateFrame (255 : non attribué ; module supposé)
 MAIN_g_hRestoringDataBitmap	0x20a8b0	4	HBITMAP : image « restauration des données » dessinée par fn_vDisplayRestoringDataBitmap
 GAM_g_p_fnReadInputLoop	0x10ef8	4	void (*)(void) : lecture des entrées de chaque trame (fn_vEngineReadInput, ou fn_vEmptyFunction sans le focus)
+R3_g_stCStringVTable	0xacc8	8	table de méthodes de la classe de base de CString (portage Mac), posée par les destructeurs en ligne des CString temporaires (zone du TOC)
+GAM_g_ulFrameRateLimit	0x44d8	4	ubiU32 : trames par seconde au plus (réglage « FrameRateLimit » du portage, lu à la première trame ; 0xFFFFFFFF : pas encore lu ; 0 : pas de limite ; zone du TOC)
+GAM_g_ullMaxFrameTime	0x1f0950	8	unsigned long long : durée de trame (µs) au-delà de laquelle le portage passe en mode 1 pendant un changement de niveau (50 000)
+GAM_g_ullMinFrameTime	0x1f0958	8	unsigned long long : durée minimale d une trame (µs, 1 000 000 / GAM_g_ulFrameRateLimit) : on attend le reste
+GAM_g_a_ucViewportDisplayOrder	0x1f0960	4	ubiU8[4] : fenêtres de rendu à afficher, dans l ordre (si GAM_g_bUseViewportDisplayOrder)
+GAM_g_bUseViewportDisplayOrder	0x1f0964	1	ubiU8 : afficher les fenêtres dans l ordre de GAM_g_a_ucViewportDisplayOrder plutôt que de 0 au nombre de joueurs
+R3_g_p_ulCStringDefaultTextEncoding	0x560	4	const ubiU32* : entrée du TOC de la donnée importée CString::smDefaultTextEncoding (portage Mac)

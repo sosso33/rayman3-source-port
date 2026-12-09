@@ -167,6 +167,58 @@ ubiS32 AGO2_DisplayOrdinarySprite(AGO2_tdstPart *p_stPart)
     return lRet;
 }
 
+/* Base d'un éclat de glace tournée d'un angle fixe (supposé : pour que les éclats ne soient pas alignés sur les
+ * axes) : rotation dans le plan YZ (cos ≈ 0,532, sin ≈ 0,847) puis dans le plan XZ (cos ≈ -0,444, sin ≈ -0,896) */
+#define AGO2_C_xIceRotSinA 0.846831858f
+#define AGO2_C_xIceRotCosA 0.531860709f
+#define AGO2_C_xIceRotCosB -0.444130599f
+#define AGO2_C_xIceRotSinB -0.895962059f
+
+static void AGO2_fn_vRotateIceVector(MTH3D_tdstVector *p_stOut, const MTH3D_tdstVector *p_stIn)
+{
+    MTH_tdxReal xT = R3_FMA(AGO2_C_xIceRotSinA, -p_stIn->xY, AGO2_C_xIceRotCosA * p_stIn->xZ);
+
+    p_stOut->xX = R3_FMA(AGO2_C_xIceRotCosB, p_stIn->xX, AGO2_C_xIceRotSinB * xT);
+    p_stOut->xY = R3_FMA(AGO2_C_xIceRotCosA, p_stIn->xY, AGO2_C_xIceRotSinA * p_stIn->xZ);
+    p_stOut->xZ = R3_FMS(AGO2_C_xIceRotSinB, -p_stIn->xX, AGO2_C_xIceRotCosB * xT);
+}
+
+/* 0x1a0f0 : un éclat de glace : deux quadrilatères croisés (UV 0..1) de la position de la particule à la pointe
+ * position + xLength × axe, de demi-largeur xWidth le long des deux orthogonales (les trois vecteurs tournés par
+ * AGO2_fn_vRotateIceVector). Résultat : ce que le second tracé laisse dans r3. */
+ubiU32 DisplayIcePic(AGO2_tdstPart *p_stPart, float xLength, float xWidth, MTH3D_tdstVector *p_stAxis,
+                     MTH3D_tdstVector *p_stOrtho1, MTH3D_tdstVector *p_stOrtho2)
+{
+    MTH3D_tdstVector stO1, stO2, stAxis, stTip, stA, stB, stC;
+    MTH_tdxReal xPosX, xPosY, xPosZ, xLeftX, xLeftY, xLeftZ;
+
+    AGO2_fn_vRotateIceVector(&stO1, p_stOrtho1);
+    AGO2_fn_vRotateIceVector(&stO2, p_stOrtho2);
+    AGO2_fn_vRotateIceVector(&stAxis, p_stAxis);
+    xPosX = p_stPart->stPosition.xX;
+    xPosY = p_stPart->stPosition.xY;
+    xPosZ = p_stPart->stPosition.xZ;
+    xLeftX = xPosX - xWidth * stO1.xX;
+    xLeftY = xPosY - xWidth * stO1.xY;
+    xLeftZ = xPosZ - xWidth * stO1.xZ;
+    stA.xX = xLeftX - xWidth * stO2.xX;
+    stA.xY = xLeftY - xWidth * stO2.xY;
+    stA.xZ = xLeftZ - xWidth * stO2.xZ;
+    stB.xX = xLeftX + xWidth * stO2.xX;
+    stB.xY = xLeftY + xWidth * stO2.xY;
+    stB.xZ = xLeftZ + xWidth * stO2.xZ;
+    stC.xX = xPosX + xWidth * stO1.xX;
+    stC.xY = xPosY + xWidth * stO1.xY;
+    stC.xZ = xPosZ + xWidth * stO1.xZ;
+    stTip.xX = R3_FMA(xLength, stAxis.xX, xPosX);
+    stTip.xY = R3_FMA(xLength, stAxis.xY, xPosY);
+    stTip.xZ = R3_FMA(xLength, stAxis.xZ, xPosZ);
+    GLI_vDrawWorldQuadWithUVs(AGO2_g_p_stCurrentViewport, &stA.xX, &stB.xX, &stC.xX, &stTip.xX, 0.0f, 0.0f, 1.0f,
+                              1.0f, p_stPart->p_stMaterial);
+    return GLI_vDrawWorldQuadWithUVs(AGO2_g_p_stCurrentViewport, &stB.xX, &stA.xX, &stTip.xX, &stC.xX, 0.0f, 0.0f,
+                                     1.0f, 1.0f, p_stPart->p_stMaterial);
+}
+
 /* Un éclat de glace dans la direction (x, y, z) */
 static ubiU32 AGO2_fn_ulIcePic(AGO2_tdstPart *p_stPart, float xLength, float xWidth, MTH3D_tdstVector *p_stAxis,
                                MTH3D_tdstVector *p_stOrtho1, MTH3D_tdstVector *p_stOrtho2, float x, float y, float z)
@@ -419,9 +471,6 @@ extern AGO2_Part_ AGO2_g_a_stParts[];
 
 void AGO2_MEM_FreeFromHandle(ubiU32 ulHandle);
 void GLI_vSetGlobalAlpha(MTH_tdxReal xAlpha);
-void GLI_vDrawWorldQuadWithUVs(GLD_tdstViewportAttributes *p_stVpt, MTH_tdxReal *p_xA, MTH_tdxReal *p_xB,
-                               MTH_tdxReal *p_xC, MTH_tdxReal *p_xD, MTH_tdxReal xU0, MTH_tdxReal xV0,
-                               MTH_tdxReal xU1, MTH_tdxReal xV1, void *p_stMaterial);
 void AGO2_vDestroyAllParts(void);
 void AGO2_vProcessAllParts(void);
 void AGO2_DisplayBalloon(AGO2_Part_ *p_stPart);
@@ -2343,3 +2392,37 @@ ubiU32 AGO2_CreateBalloon(AGO2_M_CREATE_PARAMS)
     p_stPart->lNbParticles = (ubiS32)ulNbKept;
     return 1;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+AGO2_tdstFreeZone AGO2_g_a_stFreeZones[1002];   /* données+0x166448 */
+AGO2_tdstMemBlock AGO2_g_a_stMemBlocks[5000];   /* données+0x52bc8 */
+AGO2_tdstPart AGO2_g_a_stParts[310];   /* données+0x42fc0 */
+AGO2_tdstTypeDesc AGO2_g_a_stTypes[AGO2_C_ulNbTypes];   /* données+0x42a48 */
+ubiU8 AGO2_g_a_ucMemHeap[1048576];   /* données+0x66448 */
+ubiU8 AGO2_g_a_ucTypeDisplayed[AGO2_C_ulNbTypes];   /* données+0x42a14 */
+MTH_tdxReal AGO2_g_a_xCosTable[AGO2_C_lNbCosValues];   /* données+0x523b0 */
+GLD_tdstViewportAttributes *AGO2_g_p_stCurrentViewport;   /* données+0x42a0c */
+AGO_V4D AGO2_g_stBeesTarget;   /* données+0x52380 */
+AGO_V4D AGO2_g_stCameraDirection;   /* données+0x52390 */
+AGO_V4D AGO2_g_stCameraPosition;   /* données+0x523a0 */
+ubiU32 AGO2_g_ulNbFreeZones = 0x1u;   /* données+0x442c */
+ubiU32 AGO2_g_ulNbMemBlocks;   /* données+0x4430 */
+ubiU32 AGO2_g_ulNbParts;   /* données+0x42a10 */
+ubiU32 AGO2_g_ulNextHandle = 0x1u;   /* données+0x4428 */
+ubiU32 AGO3_g_a_ulPartHandles[AGO3_C_ulMaxParts];   /* données+0x169598 */
+ubiU32 AGO3_g_bFakeInstanceDisplay;   /* données+0x169584 */
+ubiU32 AGO3_g_bReInitInProgress;   /* données+0x169590 */
+AGO3_tdstDigitalScoreSlot AGO3_g_stDigitalScore;   /* données+0x169350 */
+ubiU32 AGO3_g_ulLastHandle;   /* données+0x169594 */
+ubiU32 AGO3_g_ulLastProcessedFrame = 0xffffffffu;   /* données+0xafbc */
+ubiU32 AGO3_g_ulNbParts;   /* données+0x169588 */
+ubiU32 AGO3_g_ulReInitId;   /* données+0x16958c */
+ubiU32 AGO3_g_ulTransitionHandle;   /* données+0x169344 */
+#endif /* R3_NATIVE */

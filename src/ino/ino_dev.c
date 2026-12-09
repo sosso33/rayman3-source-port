@@ -1018,3 +1018,25 @@ ubiS16 INO_fn_wInitKeyboardCaps(stDevice *p_stDevice)
         ((INO_tdstKeyboardCaps *)p_stDevice->p_stCaps)->swLayout = 0;
     return 1;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU8 INO_g_a256_ucKeyState[256];   /* données+0x1eebb0 */
+ubiU8 INO_g_a256_ucNumPadVirtualKey[256];   /* données+0x1eeab0 */
+ubiS32 INO_g_a2_lFFBDirection[2];   /* données+0x1e1c70 */
+ubiU32 INO_g_a2_ulFFBAxes[2] = {0, 0x4u};   /* données+0x10b98 */
+void *INO_g_hKeyboardLayout;   /* données+0x1eecb0 */
+INO_tdstDIDevCaps INO_g_stDIDevCaps;   /* données+0x1ee8a8 */
+INO_tdstDIDevCaps INO_g_stDIDevCapsDX3;   /* données+0x1ee890 */
+ubiS16 INO_g_swErmInitDone;   /* données+0x1ee95c */
+ubiS16 INO_g_swMmgInitDone;   /* données+0x1ee95a */
+char INO_g_szKeyboardLayoutName[9];   /* données+0x1eecb4 */
+ubiU32 INO_g_ulDirectInputVersion;   /* données+0x1ee8d4 */
+ubiU32 INO_g_ulUnknown1ee8fc;   /* données+0x1ee8fc */
+#endif /* R3_NATIVE */

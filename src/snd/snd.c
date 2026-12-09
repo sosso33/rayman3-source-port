@@ -421,3 +421,29 @@ ACP_tdxBool SND_fn_bGetCurrentDirectory(char *szDirectory, ubiS32 lSize)
     strncpy(szDirectory, ".", (R3_size_t)lSize);
     return 1;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU8 SND_g_bSoundInitialized;   /* données+0x271f2c */
+ubiS32 SND_g_bStereoSound = 1;   /* données+0x127ac */
+ubiS8 SND_g_cLastMarker = 42;   /* données+0x127b8 */
+SND_tduRefEvt SND_g_hCurrentTheme;   /* données+0x27201c */
+SND_tduRefEvt SND_g_hSavedTheme;   /* données+0x272018 */
+ubiS32 SND_g_iNbMusicMarkerSlots;   /* données+0x272620 */
+ubiS32 SND_g_iNearestMicro = 1;   /* données+0x45e0 */
+ubiS32 SND_g_iSwitchMaterial = -1;   /* données+0x127b4 */
+ubiS32 SND_g_lCurrentSoundHandle = -2;   /* données+0x45d8 */
+ubiS32 SND_g_lNextVolumeLine;   /* données+0x4608 */
+ubiS32 SND_g_lPauseCount;   /* données+0x272044 */
+ubiS32 SND_g_lSynchroLoop;   /* données+0x272628 */
+void *SND_g_p_stMusicMarkerSlots;   /* données+0x272624 */
+SND_tdstRollOffParam SND_g_stDefaultRollOff;   /* données+0x272820 */
+ubiU8 SND_g_stIdObjLoader[64];   /* données+0x271e10 */
+SND_tdstTreeNode SND_g_stTreeNilNode = {0, 0, 0, {0, 0, 0, 1, 0, 0, 0, 12}, 0 /* données+0x18e70 : cible sans nom */};   /* données+0x1b6d0 */
+#endif /* R3_NATIVE */

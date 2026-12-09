@@ -838,3 +838,25 @@ void GLI_fn_vBlitSurfaceForBlitInBackBuffer(void *p_vSurface, ubiU32 ulUnused1, 
      * premier sommet. */
     IDirect3DDevice8_DrawPrimitiveUP(GLI_DX8_g_p_stDevice, D3DPT_TRIANGLESTRIP, 2, a4_stQuad, 0);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+GLI_tdstD3DMatrix GLI_DX8_g_stIdentityMatrix = {{{0x1.0000000000000p+0f}, {0, 0x1.0000000000000p+0f}, {0, 0, 0x1.0000000000000p+0f}, {0, 0, 0, 0x1.0000000000000p+0f}}};   /* données+0x10310 */
+ubiU32 GLI_g_bTextureTransformUsed;   /* données+0x18ae0c */
+ubiU8 GLI_g_bWorldSpritesInDrawing;   /* données+0x19a62c */
+ubiS32 GLI_g_lFirstUndrawnVertexInVB3D;   /* données+0x19a5cc */
+IDirect3DIndexBuffer8 *GLI_g_p_stQuadIndexBuffer;   /* données+0x19a60c */
+IDirect3DVertexBuffer8 *GLI_g_p_stSpriteVertexBuffer;   /* données+0x19a5b4 */
+IDirect3DVertexBuffer8 *GLI_g_p_stVB3DVertexBuffer;   /* données+0x19a5c8 */
+GLI_tdstSpriteVertex *GLI_g_p_vSpriteVertices;   /* données+0x19a5ac */
+ubiU32 GLI_g_ulCurrentVB3D;   /* données+0x19a5d8 */
+ubiU32 GLI_g_ulNbSpriteVertices;   /* données+0x19a5bc */
+ubiU8 TXT_g_a3_ucGradientColor[3];   /* données+0x1de830 */
+ubiS8 TXT_g_ucDrawState;   /* données+0x1de833 */
+#endif /* R3_NATIVE */

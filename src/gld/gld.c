@@ -526,3 +526,25 @@ ACP_tdxBool GLD_bCreateDevice(GLD_tdstDeviceAttributes *p_stAttributes, ubiS16 *
     p_stDevice->ulUnknownBc = 0;
     return 1;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+GLD_tdstDevice *GLD_g_a_p_stDevices[GLD_C_lMaxDevices];   /* données+0x1e0b78 */
+GLD_stPixelFormat GLD_g_a_stDefinedPixelFormats[4] = {{0}, {1, 0, {0}, 16, 0xffffu, 2, {5, 0, 0x1fu}, {5, 5, 0x3e0u}, {5, 10, 0x7c00u}}, {2, 0x1u, {0}, 16, 0xffffu, 2, {5, 0, 0x1fu}, {5, 5, 0x3e0u}, {5, 10, 0x7c00u}, {1, 15, 0x8000u}}, {3, 0, {0}, 16, 0xffffu, 2, {5, 10, 0x7c00u}, {5, 5, 0x3e0u}, {5, 0, 0x1fu}}};   /* données+0x10390 */
+ubiS32 GLD_g_bDeviceBusy;   /* données+0x1e0b6c */
+ubiS32 GLD_g_bFirstCreate = 1;   /* données+0x44b8 */
+ubiS32 GLD_g_bWaitBeforeDraw;   /* données+0x1e0b70 */
+ubiS32 GLD_g_lNbFlips;   /* données+0x1e0bb8 */
+ubiS32 GLD_g_lSmoothSynchroCount1;   /* données+0x44c0 */
+ubiS32 GLD_g_lSmoothSynchroCount2;   /* données+0x44c4 */
+ubiU8 GLD_g_ucErmModuleId = 0xffu;   /* données+0x133c4 */
+ubiU32 GLD_g_ulBackgroundColor;   /* données+0x44cc */
+ubiU16 GLD_g_uwSmoothSynchroTimer = 0xbeefu;   /* données+0x44bc */
+MTH_tdxReal GLD_g_xMillisecondsPerTick;   /* données+0x44c8 */
+#endif /* R3_NATIVE */

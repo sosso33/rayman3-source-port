@@ -261,3 +261,32 @@ void fn_vDrawRecapPage(void)
     sprintf(szText, "\\jc%s\\l\\l%s\\l\\l%s", szBefore, M2D_g_szEndCode, szAfter);
     TXT_vAfficheSimpleWithShadow(TXT_g_p_stCurrentViewport, szText, 500.0f, 120.0f, 0.0f, C_ulRecapColor);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+MTH_tdxReal M2D_g_a3_xAlbumAnim[3] = {0x1.9000000000000p+5f, 0x1.9000000000000p+5f, 0x1.8000000000000p+2f};   /* données+0x1269c */
+ubiU32 M2D_g_a4_ulEndCodeInfo[4];   /* données+0x257050 */
+ubiS32 M2D_g_bSelectedTextGrowing = 1;   /* données+0x125f0 */
+ubiS32 M2D_g_bSelectedTextPulse = 1;   /* données+0x125f4 */
+ubiS32 M2D_g_bSpriteScaleGrowing;   /* données+0x2708a0 */
+ubiS32 M2D_g_lAlbumAnimStep;   /* données+0x26f980 */
+ubiS32 M2D_g_lSelectedTextSize = 250;   /* données+0x125ec */
+_stTimerCount M2D_g_stBeginPageLastCount;   /* données+0x270890 */
+_stTimerCount M2D_g_stEndPageLastCount;   /* données+0x270888 */
+_stTimerCount M2D_g_stTextSizeLastCount;   /* données+0x2708a8 */
+char M2D_g_szEndCode[20];   /* données+0x26fdd0 */
+ubiS16 M2D_g_wBeginPageTimer;   /* données+0x4590 */
+ubiS16 M2D_g_wEndPageTimer;   /* données+0x458e */
+ubiS16 M2D_g_wTextSizeTimer;   /* données+0x4592 */
+MTH_tdxReal M2D_g_xBackgroundScrollU;   /* données+0x27089c */
+MTH_tdxReal M2D_g_xBackgroundScrollV;   /* données+0x270898 */
+MTH_tdxReal M2D_g_xFramePos = 0x1.7c00000000000p+6f;   /* données+0x12608 */
+MTH_tdxReal M2D_g_xPagePos = 0x1.2c00000000000p+6f;   /* données+0x12604 */
+MTH_tdxReal M2D_g_xTitlePos = -0x1.4000000000000p+4f;   /* données+0x125fc */
+#endif /* R3_NATIVE */

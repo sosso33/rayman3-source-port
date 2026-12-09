@@ -1690,3 +1690,23 @@ void GLI_xSendListToViewport(GLD_tdstViewportAttributes *p_stVpt)
         GLI_fn_vSendThirdList(p_stList, p_stNode, &p_stLastMatrix, bHeat);
     GLI_xClearViewingList();
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+float GLI_g_a60_xFrameRates[GLI_C_lNbFrameRates];   /* données+0x18b138 */
+ubiU8 GLI_g_bFirstFlip = 0x1u;   /* données+0x4478 */
+ubiU8 GLI_g_bFlipWaited;   /* données+0x4486 */
+ubiS8 GLI_g_bZFuncEqual;   /* données+0x446d */
+ubiS32 GLI_g_lFrameRateIndex;   /* données+0x4480 */
+_stTimerCount GLI_g_stFlipCurrentCount;   /* données+0x18b228 */
+_stTimerCount GLI_g_stFlipLastCount;   /* données+0x18b230 */
+ubiU32 GLI_g_ulFlipTimerFrequency;   /* données+0x4488 */
+ubiS16 GLI_g_wFlipTimer;   /* données+0x4484 */
+float GLI_g_xRefreshRate;   /* données+0x447c */
+#endif /* R3_NATIVE */

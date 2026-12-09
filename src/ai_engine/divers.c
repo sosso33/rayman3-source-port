@@ -320,3 +320,22 @@ void fn_vDestructAllFatherSonLinks(void)
     fn_vDestructFatherSonLinksInWorld(GAM_g_hDynamicWorld);
     fn_vDestructFatherSonLinksInWorld(GAM_g_hInactiveDynamicWorld);
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+tdstProtectionEntry GAM_g_a_stProtectionTable[10] = {{812610160, 26306400}, {829387376, 17646901}, {846164592, 18386102}, {862941808, 494400828}, {879719024, 18907800}, {896496240, 21871001}, {913273456, 28943202}, {930050672, 60848303}, {946827888, -7832396}, {963605104, 32594205}};   /* données+0x10ea8 */
+ubiS16 GAM_g_a_wSinTab[C_lSinTabSize];   /* données+0x20b138 */
+HIE_tdstSuperObject *GAM_g_hDynamicWorld;   /* données+0x278d30 */
+HIE_tdstSuperObject *GAM_g_hInactiveDynamicWorld;   /* données+0x278d28 */
+ubiS32 GAM_g_lProtectionExpected;   /* données+0x1ef990 */
+ubiS32 GAM_g_lProtectionValue = 62100495;   /* données+0x10ea0 */
+R3_FILE *GAM_g_p_stProtectionFile;   /* données+0x1ef268 */
+char GAM_g_szProtectionName[256];   /* données+0x1ef270 */
+char GAM_g_szRootDirectory[1];   /* données+0x24beb8 */
+#endif /* R3_NATIVE */

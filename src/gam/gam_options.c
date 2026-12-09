@@ -182,3 +182,27 @@ void GAM_fn_vReadUbiIniFileForGame(void)
     GAM_g_lIniOption10ba8 = 5;
     fn_vSetGameDataPath("Gamedata");
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiS32 GAM_g_lIniOption10ba4 = 2;   /* données+0x10ba4 */
+ubiS32 GAM_g_lIniOption10ba8 = 5;   /* données+0x10ba8 */
+ubiS32 GAM_g_lIniOption24b6a8;   /* données+0x24b6a8 */
+ubiS32 GAM_g_lIniOption24b6ac;   /* données+0x24b6ac */
+GAM_tdstMicroInfo *GAM_g_p_stMicroInfo;   /* données+0x278bb4 */
+ubiU8 GAM_g_ucIniOption24b638;   /* données+0x24b638 */
+ubiU32 GAM_g_ulFixClipBottom;   /* données+0x24c428 */
+ubiU32 GAM_g_ulFixClipLeft;   /* données+0x24c434 */
+ubiU32 GAM_g_ulFixClipRight;   /* données+0x24c430 */
+ubiU32 GAM_g_ulFixClipSavedBottom;   /* données+0x24c418 */
+ubiU32 GAM_g_ulFixClipSavedLeft;   /* données+0x24c424 */
+ubiU32 GAM_g_ulFixClipSavedRight;   /* données+0x24c420 */
+ubiU32 GAM_g_ulFixClipSavedTop;   /* données+0x24c41c */
+ubiU32 GAM_g_ulFixClipTop;   /* données+0x24c42c */
+#endif /* R3_NATIVE */

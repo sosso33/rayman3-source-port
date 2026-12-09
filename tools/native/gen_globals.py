@@ -370,13 +370,23 @@ def main():
                         ctx.problems = pk
                         init_of(ctx, typer, vty, off + k * esz, pk)
                         if any("vue C à revoir" in x for x in pk) or ("(*)" in vty and any("sans nom" in x for x in pk)):
-                            problems.append(f"tableau de taille inconnue : {k} éléments (registre : {count})")
-                            count = k
+                            if k == 0:
+                                # le premier élément déjà ne colle pas : vue C à revoir ; taille du registre gardée,
+                                # valeur initiale NON reprise (zéros)
+                                problems.append(f"tableau de taille inconnue : vue C incompatible dès le premier "
+                                                f"élément, {count} éléments à zéro (VALEUR NON REPRISE)")
+                                count = -count
+                            else:
+                                problems.append(f"tableau de taille inconnue : {k} éléments (registre : {count})")
+                                count = k
                             break
                     ctx.problems = problems
                     decl_txt = re.sub(r"\b" + re.escape(n) + r"\s*\[\d+\]", f"{n}[{count}]", decl_txt)
+                zero = count < 0
+                count = abs(count)
+                decl_txt = re.sub(r"\b" + re.escape(n) + r"\s*\[-?\d+\]", f"{n}[{count}]", decl_txt)
                 arr_ty = vty + f"[{count}]"
-                val = init_of(ctx, typer, arr_ty, off, problems)
+                val = "{0}" if zero else init_of(ctx, typer, arr_ty, off, problems)
             else:
                 val = init_of(ctx, typer, vty, off, problems)
             if typer.size(full_ty if not is_arr else vty) and size and not is_arr and typer.size(vty) != size:

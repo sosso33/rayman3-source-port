@@ -1003,3 +1003,30 @@ l_Transparency:
         }
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+tdstState *DEMO_g_a_hIntermStates[32];   /* données+0x24c2d0 */
+void *DEMO_g_a_p_vDeferredReads[20];   /* données+0x24c390 */
+ubiU32 DEMO_g_bNoTimeSync;   /* données+0x24c3fc */
+ubiS32 DEMO_g_lNbDeferredReads;   /* données+0x24c38c */
+ubiS32 DEMO_g_lReadMode;   /* données+0x24c384 */
+ubiS32 DEMO_g_lTestInputDuringDemo;   /* données+0x24c378 */
+struct DEMO_tdstSOList *DEMO_g_p_stSOList;   /* données+0x24c3e0 */
+void *DEMO_g_p_vDemoBuffer;   /* données+0x24c3f8 */
+void *DEMO_g_p_vReadPointer;   /* données+0x24c3f4 */
+char DEMO_g_szDemoFileName[20];   /* données+0x24c350 */
+char DEMO_g_szMapToLoad[20];   /* données+0x24c364 */
+ubiU32 DEMO_g_ulDemoHeader;   /* données+0x24c3f0 */
+ubiU32 DEMO_g_ulFrameCounter;   /* données+0x24c3e8 */
+ubiU32 DEMO_g_ulReadPosition;   /* données+0x24c3ec */
+ubiU32 DEMO_g_ulStartTime;   /* données+0x24c3e4 */
+ubiU16 DEMO_g_uwFirstInitDone;   /* données+0x24c380 */
+ubiU16 DEMO_g_uwLoadDemoRequested;   /* données+0x24c37c */
+#endif /* R3_NATIVE */

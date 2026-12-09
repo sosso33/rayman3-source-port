@@ -201,6 +201,7 @@ struct IDirect3DDevice8_ { const IDirect3DDevice8Vtbl *lpVtbl; };
 #define IDirect3DDevice8_SetTransform(p, a, b) (p)->lpVtbl->SetTransform(p, a, b)
 #define IDirect3DDevice8_SetViewport(p, a) (p)->lpVtbl->SetViewport(p, a)
 #define IDirect3DDevice8_GetViewport(p, a) (p)->lpVtbl->GetViewport(p, a)
+#define IDirect3DDevice8_SetMaterial(p, a) (p)->lpVtbl->SetMaterial(p, a)
 #define IDirect3DDevice8_SetLight(p, a, b) (p)->lpVtbl->SetLight(p, a, b)
 #define IDirect3DDevice8_LightEnable(p, a, b) (p)->lpVtbl->LightEnable(p, a, b)
 #define IDirect3DDevice8_SetRenderState(p, a, b) (p)->lpVtbl->SetRenderState(p, a, b)
@@ -453,6 +454,9 @@ typedef struct DX8_tdstVertexBufferDesc {
 #define D3DRS_NORMALIZENORMALS 143
 #define D3DRS_AMBIENT 139
 #define D3DRS_COLORVERTEX 141
+#define D3DRS_DIFFUSEMATERIALSOURCE 145
+#define D3DRS_AMBIENTMATERIALSOURCE 147
+#define D3DRS_EMISSIVEMATERIALSOURCE 148
 #define D3DRS_COLORWRITEENABLE 168
 
 /* États des étages de texture (D3DTEXTURESTAGESTATETYPE) */
@@ -491,12 +495,14 @@ typedef struct GLI_tdstDX8RenderStates_ {
     ubiU32 ulSrcBlend;                       /* +0x00 D3DRS_SRCBLEND */
     ubiU32 ulDestBlend;                      /* +0x04 D3DRS_DESTBLEND */
     float xCullMode;                         /* +0x08 D3DRS_CULLMODE, rangé en flottant */
-    ubiU8 aUnknown0c[0x10 - 0x0c];
+    ubiU32 ulAmbient;                        /* +0x0c D3DRS_AMBIENT */
     float xFogStart;                         /* +0x10 D3DRS_FOGSTART */
     float xFogEnd;                           /* +0x14 D3DRS_FOGEND */
     ubiU32 ulFogColor;                       /* +0x18 D3DRS_FOGCOLOR */
     ubiU32 ulZFunc;                          /* +0x1c D3DRS_ZFUNC */
-    ubiU8 aUnknown20[0x2c - 0x20];
+    ubiU32 ulAmbientMaterialSource;          /* +0x20 D3DRS_AMBIENTMATERIALSOURCE */
+    ubiU32 ulDiffuseMaterialSource;          /* +0x24 D3DRS_DIFFUSEMATERIALSOURCE */
+    ubiU32 ulEmissiveMaterialSource;         /* +0x28 D3DRS_EMISSIVEMATERIALSOURCE */
     ubiU32 ulFogEnable;                      /* +0x2c D3DRS_FOGENABLE */
     ubiU32 ulAlphaTestEnable;                /* +0x30 D3DRS_ALPHATESTENABLE */
     ubiU32 ulAlphaBlendEnable;               /* +0x34 D3DRS_ALPHABLENDENABLE */
