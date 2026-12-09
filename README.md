@@ -383,6 +383,22 @@ coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
   - Constantes d'initialisation des objets renommées d'après l'usage : 4 = mort du joueur, 5 = objet « always » créé.
   - Suite : 2 804 identiques, 3 en échec (connus), 536 non vérifiées au banc aléatoire, couvertes en partie par les greffes.
 
+- **Squelette natif et vague 11, 2026-12-09** :
+  - `tools/native/build.sh` compile tout `src/` pour arm64 et classe les symboles manquants
+    (`docs/portage_natif.md`, « Squelette natif »).
+  - Globales : définitions typées avec leurs valeurs initiales, générées dans des blocs `#ifdef R3_NATIVE` en fin
+    de fichier (`tools/native/gen_globals.py --apply`). Le banc ne les voit pas.
+  - Alias pour les fonctions de même code : `tools/native/gen_aliases.py`.
+  - Vague 11 (5 agents) : 79 fonctions de logique jamais écrites, que `fundump.py` écartait (elles appellent la
+    sauvegarde des flottants du compilateur). Toutes vérifiées par greffe.
+  - Édition de liens native : 248 symboles manquants au lieu de 1 552 :
+    - environ 40 fonctions de logique, dont une dizaine attendent les classes C++ du portage (CString, CMacGame,
+      CDisplayManager, CMemBuffer) ;
+    - le son ;
+    - libpng et libjpeg ;
+    - 98 imports du système.
+  - Suite : 2 854 identiques, 3 en échec (connus).
+
 Autres outils : `tools/disas.py MOTIF` (désassemblage annoté), `tools/leafdump.py MODULES` (feuilles regroupées
 par code identique), `tools/survey.py` (appels et globales de chaque fonction), `tools/reach.py` (fonctions
 atteignables : 6 234 sur 6 240), `tools/funcindex.py`, `tools/ppcdis.py` (désassemblage llvm-mc mis en cache :
