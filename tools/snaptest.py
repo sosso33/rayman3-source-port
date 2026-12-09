@@ -445,8 +445,8 @@ def build(m, pef, idx_by_base, data_base, extra_base):
             continue
         lib = next((n for n in imports.import_names(sym) if n in slots), None)
         if lib is not None:
-            tv = m.r32(data_base + slots[lib])
             try:
+                tv = m.r32(data_base + slots[lib])     # la page de l'emplacement peut manquer à l'instantané
                 m.r32(tv), m.r32(tv + 4)
             except UcError:
                 # import non résolu dans cet instantané (bibliothèque absente, import faible) : l'original ferait

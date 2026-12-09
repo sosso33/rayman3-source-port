@@ -119,3 +119,13 @@ monde 1, déjà joué, garde 182 identifiants jamais vus. Une capture qui prend 
 identifiant** des fonctions de l'IA en verrait bien davantage dès les premiers niveaux. Ensuite seulement, des
 sauvegardes générées aux mondes 3, 4, 5, 7 et 9 (niveaux ci-dessus : `swamp_83`, `moor_60`, `knaar_60`,
 `mount_4x`, `tower_40`, `lept_15`) couvriraient les identifiants propres à la suite du jeu.
+
+## Démos enregistrées : code mort dans la version livrée (2026-12-09)
+
+Le système de démos du moteur (`src/demo/`, `fn_vDemoReadCompressedTransform`, `DEMO_fn_vGetACompleteCharacterPosition`,
+`DEMO_fn_bUpdateDynamicHierarchy`…) rejoue des entrées et des positions enregistrées, lues dans `Demos\<niveau>\`
+(`DEMO_fn_vLoadFromFile`). Ce dossier n'existe ni dans l'installation Mac ni dans la PC. Le seul déclencheur est la
+procédure 538 de l'IA (`fn_p_stPlayAutoDemo`, utilisée par `menumap` seulement) : elle tire une démo dans la liste de
+la structure du moteur (`ucNumberOfDemos`) et ne fait rien si elle est vide. Ce qui passe à l'écran titre laissé
+inactif est une **vidéo**, pas une démo du moteur : la capture v8 (écran titre inactif) n'a déclenché aucune fonction
+de démo. Ces fonctions (une vingtaine) ne peuvent être vérifiées qu'au banc aléatoire.
