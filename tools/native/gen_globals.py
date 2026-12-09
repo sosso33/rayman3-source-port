@@ -319,8 +319,14 @@ def main():
         t = open(f).read()
         i = t.find(BEGIN)
         if i >= 0:
-            for m in re.finditer(r"\b(\w+)\s*(?:\[[^\]]*\])*\s*(?:=[^;]*)?;\s*/\* données\+0x", t[i:]):
-                names.append(m.group(1))
+            # chaque définition finit par « /* données+0x… */ » : la globale se retrouve par son décalage
+            by_off = collections.defaultdict(list)
+            for n_, (o_, _s) in ctx.globs.items():
+                by_off[o_].append(n_)
+            for m in re.finditer(r"^(.*?);\s*/\* données\+(0x[0-9a-f]+) \*/", t[i:], re.M):
+                for n_ in by_off.get(int(m.group(2), 16), []):
+                    if re.search(r"\b" + re.escape(n_) + r"\b", m.group(1)):
+                        names.append(n_)
     names = sorted(n for n in set(names) if n in ctx.globs)
     hosts = find_hosts(o.src, names)
     by_host = collections.defaultdict(list)
@@ -340,7 +346,7 @@ def main():
                          f" int r3s_{n} = sizeof(struct r3p_{n});")
         open(probe, "w").write("\n".join(lines) + "\n")
         r = subprocess.run([CLANG, "--target=i386-unknown-linux-gnu", "-fsyntax-only", "-funsigned-char", "-w",
-                            "-D_Static_assert(a,b)=", "-I", o.src, "-Xclang", "-fdump-record-layouts-canonical",
+                            "-D_Static_assert(a,b)=", "-DR3_NATIVE", "-I", o.src, "-Xclang", "-fdump-record-layouts-canonical",
                             probe], capture_output=True, text=True)
         typer = Typer(parse_layouts(r.stdout))
         ctx.aliases = {}
