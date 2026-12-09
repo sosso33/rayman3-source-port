@@ -151,6 +151,19 @@ cela ne change rien au comportement défini ; sinon le banc les classe comme éc
   écrit ; vu en rejouant `GAM_fn_bInitSoundTypes` (la valeur dépend des appels précédents).
 - **`ComputePixelWidthAndHeightOfString`** (0x16a760) : tampon de paramètre de 8 octets ; un paramètre de `\w`, `\h`
   ou `\z` de 8 caractères ou plus écrase un temporaire (les textes du jeu en ont 1 à 3).
+- **`GLI_DRV_vFlipDeviceWithSyncro`** (0x1008d0, premier échange) : `GetDisplayMode` du périphérique D3D8 (couche
+  DirectX du jeu, hors fragment principal) se résume à `return D3DERR_INVALIDCALL` (0x8876086c) sans rien écrire ;
+  la fréquence d'affichage est donc lue dans le champ `ulRefreshRate` d'une structure de pile jamais remplie (72(r1)),
+  presque jamais nul : `GLI_g_xRefreshRate` et les 60 fréquences mesurées reçoivent un entier quelconque (en jeu, une
+  adresse de code laissée dans la pile : 0x1114d94, soit 1,79e7 Hz) au lieu de 60. Conséquence : une mesure n'est
+  retenue que si elle dépasse 10 % de cette fréquence (jamais), la table garde la valeur quelconque et l'attente
+  active (1/durée > minimum + 20 %) ne se déclenche jamais : pas de limitation de cadence en pratique. Écart
+  propre au banc (contenu de la pile) dans la capture snap_v9 0110ed90_0 ; `src/` lit aussi la structure non remplie.
+- **`fn_b_WinMain_CreateEngineView`** (0x17b960) : les attributs du périphérique (`GLD_tdstDeviceAttributes`, 96 octets
+  en pile à 80(r1)) ne sont écrits qu'aux champs +0x1c à +0x34 ; `GLD_bCreateDevice` écrit +0x00 à +0x14 puis recopie
+  les 96 octets dans le périphérique alloué : +0x38 à +0x5f (dont `lWindowLeft`/`lWindowTop`) y reçoivent des restes de
+  pile (0x6f3968, 0x6bd6e0…). Mis à zéro dans `src/` (`memset`) ; écart propre au banc dans la capture snap_v9
+  01189e20_0 (octet +0x39 du périphérique).
 
 ## 3. Valeurs rendues qui ne correspondent pas au nom
 
