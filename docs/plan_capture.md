@@ -13,6 +13,25 @@ Point de départ : **728 fonctions écrites jamais capturées** après la v9. Po
 - **Couverture des étapes de niveau** : gloutonne, sur les identifiants **jamais vus exécutés** quand il y en a (sinon tous). Une fonction derrière un gros aiguillage (une procédure C pour des dizaines d'identifiants) n'est atteinte que pour certains de ses identifiants : la liste donnée est celle des candidats, pas la preuve du bon.
 - Scripts (non conservés dans le projet) : `graph.py` (graphe), `usage2.py` et `ago_scan.py` (relevés dans les `.lvl`), `analyse.py` (remontée), `plan.py` (règles et affectation), `gen_doc.py` (ce document), dans le dossier temporaire de la session.
 
+## Arrêt des captures (2026-12-09)
+
+Les captures en jeu s'arrêtent après v12 (wood_19 et son boss). v12 a donné 84 instantanés et 51 fonctions nouvelles, toutes identiques. Sur les 531 fonctions visées par les étapes ci-dessous, 85 sont capturées.
+
+Les étapes déjà jouées ont peu rapporté, parce que l'action ne prend pas la branche qui appelle la fonction :
+
+| Étape | Capturées / visées |
+|---|---|
+| Changer de niveau (M02) | 2 / 36 |
+| Focus (M04) | 4 / 16 |
+| Menu Options (M06) | 1 / 7 |
+| Mort par les coups (M03) | 0 / 10 |
+
+La chute dans le vide avec des points de vie restants n'est presque jamais possible en jeu. Le lien « supposé » entre une action et une fonction ne tient donc pas assez souvent pour justifier d'autres sessions.
+
+Le reste se vérifie autrement :
+- **au banc**, avec la mesure de couverture (`suite.py --cov`, `difftest2.py --cov` : part des instructions de l'original exécutées sur les tirages sans faute), puis des cas construits pour les fonctions mal couvertes ou non vérifiées ;
+- **par le port jouable**, pour l'affichage, le son et la manette.
+
 ## Synthèse
 
 | Étape | Fonctions | Statut |

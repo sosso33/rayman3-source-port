@@ -18,6 +18,7 @@ _G4 = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)
 if _os.path.exists(_os.path.join(_G4, "libunicorn.2.dylib")):
     _os.environ.setdefault("LIBUNICORN_PATH", _G4)   # Unicorn fidèle au G4 (tools/build_unicorn_g4.sh)
 import bisect
+from unicorn import UC_HOOK_BLOCK  # noqa: E402
 import os
 import random
 import resource
@@ -362,6 +363,15 @@ def keep_code_words(g, b, c):
     return bytes(b)
 
 
+def function_instructions(emu, off, size):
+    """Instructions de la fonction d'origine : jusqu'à la table de traçage (premier mot nul) ou à la fin."""
+    words = emu.read(pefemu.CODE + off, size) if size else b""
+    for i in range(0, len(words) - 3, 4):
+        if words[i:i + 4] == b"\0\0\0\0":
+            return max(1, i // 4)
+    return max(1, len(words) // 4)
+
+
 def test_one(job):
     """Teste une copie d'origine (off) de la fonction recompilée cname. -> (décalage, résultat, ligne à afficher)"""
     import time
@@ -394,6 +404,15 @@ def _test_one(c, emu, o, syms, regions_of, fname, cname, off, mangled, kinds, re
     # qui suivent plusieurs pointeurs aléatoires tombent sinon presque toujours sur une faute
     mem_error = False
     stop = None
+    # --cov : instructions de l'original exécutées sur les tirages menés à terme sans faute (couverture)
+    cov_all, cov_run, cov_hook = set(), set(), None
+    if o.cov:
+        n_instr = function_instructions(emu, off, c["sizes"].get(off, 0))
+
+        def on_block(mu, addr, size, user):
+            cov_run.update(range(addr, addr + size, 4))
+        lo = pefemu.CODE + off
+        cov_hook = emu.mu.hook_add(UC_HOOK_BLOCK, on_block, begin=lo, end=lo + 4 * n_instr - 1)
     while useful < o.n and k < 20 * o.n:
         k += 1
         if k == LOOP_PROBE and useful == 0 and limits >= LOOP_PROBE:
@@ -415,7 +434,10 @@ def _test_one(c, emu, o, syms, regions_of, fname, cname, off, mangled, kinds, re
             for g, b in gvals:
                 emu.write(DATA + g, b)
             emu.import_log = []
+            cov_run.clear()
             r = dt.run_one(emu, addr, vals, zone, cfm)
+            if cfm and r[3] is None:
+                cov_all |= cov_run
             gl = b"".join(emu.read(DATA + g, sz) for g, sz in regions)
             outs.append((r[0] + gl, r[1], r[2], r[3], list(emu.import_log)))
             if r[3] is not None and "limite" in r[3]:
@@ -437,6 +459,8 @@ def _test_one(c, emu, o, syms, regions_of, fname, cname, off, mangled, kinds, re
             nans += 1
         elif d:
             faults += 1
+    if cov_hook is not None:
+        emu.mu.hook_del(cov_hook)
     tag = f"{cname} @ {off:#x}"
     if mem_error:
         line = f"ERREUR {tag} : plus de {MEMORY_LIMIT >> 30} Go de mémoire au cas {k} (test abandonné)"
@@ -456,7 +480,9 @@ def _test_one(c, emu, o, syms, regions_of, fname, cname, off, mangled, kinds, re
     res = dict(name=cname, ok=not fails and useful > 0, unverified=useful == 0 and not fails, cases=useful,
                drawn=k + 1, fails=fails, nan_only=nans, faults=faults, orig_faults=orig_faults,
                limits=limits, secs_limits=round(t_limit, 2), secs=round(time.time() - t0, 2),
-               n=o.n, stop=stop)    # budget ou boucle : ne pas rejouer à chaque passage pour la même raison
+               n=o.n, stop=stop)
+    if o.cov:
+        res["cov"] = round(len(cov_all) / max(1, n_instr), 3)    # budget ou boucle : ne pas rejouer à chaque passage pour la même raison
     return off, res, line
 
 
@@ -478,6 +504,8 @@ def main():
                     help="processus de test en parallèle (défaut : nombre de cœurs - 1)")
     ap.add_argument("--no-cache", action="store_true",
                     help="rejouer toutes les fonctions (sinon : seulement celles dont l'empreinte a changé)")
+    ap.add_argument("--cov", action="store_true",
+                    help="mesure la part des instructions de l'original exécutées (résultats sans mesure rejoués)")
     ap.add_argument("motifs", nargs="*")
     o = ap.parse_args()
     t_start = time.time()
@@ -536,14 +564,14 @@ def main():
             # le nombre de cas n'entre pas dans la clé : un résultat obtenu avec au moins o.n cas est repris
             k = benchcache.key(version, o.seed, off, mangled, kinds, ret, regions_of(off), fp.closure(asm, cname))
             e = cache.get(k)
-            if e is not None and e["result"].get("n", 0) >= o.n:
+            if e is not None and e["result"].get("n", 0) >= o.n and (not o.cov or "cov" in e["result"]):
                 cached.append((off, e["result"], e["line"]))
             else:
                 keys[off] = k
                 jobs.append((fname, cname, off, mangled, kinds, ret))
 
     dt.word_pool()                  # générée avant le fork : partagée par les processus de test
-    _CTX.update(emu=emu, o=o, syms=syms, regions_of=regions_of, pristine=emu.read(DATA, len(emu.pef.data)),
+    _CTX.update(emu=emu, o=o, syms=syms, sizes=sizes, regions_of=regions_of, pristine=emu.read(DATA, len(emu.pef.data)),
                 code_words=sorted(a for a, (k, _) in emu.pef.relocs.items() if k == "code"))
     track_writes(emu)
     print(f"{len(jobs)} copie(s) à tester, {len(cached)} reprise(s) du cache ; {min(o.j, max(1, len(jobs)))} "

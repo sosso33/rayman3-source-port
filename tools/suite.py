@@ -12,13 +12,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "build/suite")
 
 
-def run(mod, n, jt, no_cache):
+def run(mod, n, jt, no_cache, cov=False):
     log = os.path.join(OUT, f"{mod}.log")
     t = time.time()
     with open(log, "w") as f:
         subprocess.run([sys.executable, "-u", os.path.join(ROOT, "tools/difftest2.py"), "--src", mod,
                         "--build", os.path.join(OUT, f"ppc_{mod}"), "--json", os.path.join(OUT, f"{mod}.json"),
-                        "-n", str(n), "-j", str(jt), *(["--no-cache"] if no_cache else [])],
+                        "-n", str(n), "-j", str(jt), *(["--no-cache"] if no_cache else []), *(["--cov"] if cov else [])],
                        stdout=f, stderr=subprocess.STDOUT)
     last = [l for l in open(log) if "fonction(s) d'origine" in l]
     return mod, (last[-1].split(" ; raccords")[0].strip() if last else "ÉCHEC DE COMPILATION OU D'EXÉCUTION"), time.time() - t
@@ -31,6 +31,7 @@ def main():
     ap.add_argument("--jt", type=int, default=max(1, (os.cpu_count() or 3) // 3 + 1),
                     help="processus de test par module")
     ap.add_argument("--no-cache", action="store_true")
+    ap.add_argument("--cov", action="store_true", help="mesure aussi la couverture de l'original (difftest2 --cov)")
     o = ap.parse_args()
     os.makedirs(OUT, exist_ok=True)
     import shutil   # repères « en cours » laissés par un passage interrompu
@@ -42,7 +43,7 @@ def main():
     mods.sort(key=lambda d: -sum(os.path.getsize(f) for f in glob.glob(os.path.join(ROOT, "src", d, "*.c"))))
     lines = []
     with cf.ThreadPoolExecutor(o.j) as ex:
-        futs = [ex.submit(run, m, o.n, o.jt, o.no_cache) for m in mods]
+        futs = [ex.submit(run, m, o.n, o.jt, o.no_cache, o.cov) for m in mods]
         for fut in cf.as_completed(futs):          # affiché dès qu'un module finit
             mod, res, dt = fut.result()
             line = f"{mod:6s} {res}  ({dt:.0f} s)"
