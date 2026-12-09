@@ -17,6 +17,7 @@ import os as _os
 _G4 = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "build/unicorn-g4")
 if _os.path.exists(_os.path.join(_G4, "libunicorn.2.dylib")):
     _os.environ.setdefault("LIBUNICORN_PATH", _G4)   # Unicorn fidèle au G4 (tools/build_unicorn_g4.sh)
+import bisect
 import os
 import random
 import resource
@@ -216,6 +217,8 @@ def build(emu, idx_by_base):
             raise SystemExit(f"symbole inconnu : {sym} (ni globale du registre, ni fonction d'origine)")
         off, mangled = idx_by_base[sym]
         kinds = dt.arg_kinds(mangled)
+        if kinds is None and "__F" not in mangled:
+            kinds = dt.c_param_kinds(sym)       # nom non décoré (« extern "C" ») : types du prototype C
         try:
             if kinds is None:
                 raise ValueError(f"signature non gérée ({mangled})")
@@ -320,6 +323,26 @@ def restore_dirty(emu, pristine):
 _CTX = {}
 
 
+def keep_code_words(g, b, c):
+    """Dans une zone tirée au hasard, rétablit les mots relogés vers le code (tables de sauts des switch, pointeurs
+    de fonction, tables de méthodes) : ce sont des constantes du programme. Tirés au hasard, ils font sauter
+    l'original n'importe où et les cas du switch ne sont jamais comparés (les fenêtres de 64 octets autour des
+    globales voisines recouvrent souvent une table)."""
+    words = c["code_words"]
+    lo, hi = g, g + len(b)
+    i = bisect.bisect_left(words, lo)
+    if i == len(words) or words[i] >= hi:
+        return b
+    b = bytearray(b)
+    pristine = c["pristine"]
+    while i < len(words) and words[i] < hi:
+        w = words[i]
+        n = min(4, hi - w)
+        b[w - lo:w - lo + n] = pristine[w:w + n]
+        i += 1
+    return bytes(b)
+
+
 def test_one(job):
     """Teste une copie d'origine (off) de la fonction recompilée cname. -> (décalage, résultat, ligne à afficher)"""
     import time
@@ -364,7 +387,7 @@ def _test_one(c, emu, o, syms, regions_of, fname, cname, off, mangled, kinds, re
             mem_error = True                  # garde-fou : un cas imprévu ne doit pas remplir la mémoire d'échange
             break
         zone, vals = dt.make_case(rng, kinds)
-        gvals = [(g, dt.rand_bytes(rng, sz)) for g, sz in regions]
+        gvals = [(g, keep_code_words(g, dt.rand_bytes(rng, sz), c)) for g, sz in regions]
         outs = []
         for addr, cfm in ((pefemu.CODE + off, True), (syms[cname], False)):
             t1 = time.time()
@@ -419,7 +442,7 @@ def _test_one(c, emu, o, syms, regions_of, fname, cname, off, mangled, kinds, re
 
 
 def main():
-    import argparse
+    import argparse, bisect
     import json
     import multiprocessing
     import time
@@ -501,7 +524,8 @@ def main():
                 jobs.append((fname, cname, off, mangled, kinds, ret))
 
     dt.word_pool()                  # générée avant le fork : partagée par les processus de test
-    _CTX.update(emu=emu, o=o, syms=syms, regions_of=regions_of, pristine=emu.read(DATA, len(emu.pef.data)))
+    _CTX.update(emu=emu, o=o, syms=syms, regions_of=regions_of, pristine=emu.read(DATA, len(emu.pef.data)),
+                code_words=sorted(a for a, (k, _) in emu.pef.relocs.items() if k == "code"))
     track_writes(emu)
     print(f"{len(jobs)} copie(s) à tester, {len(cached)} reprise(s) du cache ; {min(o.j, max(1, len(jobs)))} "
           f"processus", flush=True)

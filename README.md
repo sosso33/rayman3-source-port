@@ -322,6 +322,11 @@ Sauvegarde de partie utilisée (niveau où Rayman se contrôle entièrement) : `
 Touches (page Options > Keyboard du jeu) : saut C (8 ; maintenu en l'air : vol plané), frappe Espace (49 ; maintenue :
 coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
 
+- **Banc, 2026-12-09** : les mots relogés vers le code (tables de sauts des switch, pointeurs de fonction) ne sont
+  plus tirés au hasard dans les zones des globales (201 fonctions concernées : leurs cas de switch sautaient
+  n'importe où) ; les appels vers une fonction de l'original au nom non décoré (« extern "C" », ex.
+  `MAT_fn_bHasScale`) sont raccordés d'après le prototype C (`difftest.c_param_kinds`) au lieu d'un `trap`, au banc
+  comme au rejeu. Reste non géré : les structures passées par valeur.
 - **Vérification 64 bits** (`tools/check64.py`, lancée aussi à la fin de `suite.py`, ~5 s) : compile src/ pour
   x86_64 et arm64 (conversions pointeur ↔ entier, troncatures, `_Static_assert`) et pour i386 (les `R3_CHECK_OFFSET`
   doivent tous tenir). Les 229 problèmes 64 bits connus sont dans `tools/check64_base.txt` ; tout NOUVEAU problème est

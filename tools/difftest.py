@@ -202,6 +202,83 @@ def _c_return_types(fname):
     return funcs
 
 
+_C_PARAMS = {}
+
+
+def _c_param_types(fname):
+    """{nom de fonction : [types des paramètres, désucrés]} des fonctions déclarées dans fname (même vidage)."""
+    r = subprocess.run([f"{LLVM}/clang", "--target=powerpc-unknown-linux-gnu", "-ffreestanding", "-fno-builtin",
+                        "-I", os.path.join(ROOT, "src"), "-fsyntax-only", "-Xclang", "-ast-dump", fname],
+                       capture_output=True, text=True)
+    typedefs, funcs = {}, {}
+    for line in r.stdout.splitlines():
+        m = re.match(r"^[|`]-(TypedefDecl|FunctionDecl) .*? (\w+) '([^']*)'(?::'([^']*)')?", line)
+        if not m:
+            continue
+        kind, name, t = m.group(1), m.group(2), m.group(4) or m.group(3)
+        if kind == "TypedefDecl":
+            typedefs[name] = t
+            continue
+        p = re.match(r"^.*?\((?!\*)(.*)\)\s*$", t)
+        if not p:
+            continue
+        args, depth, cur = [], 0, ""
+        for ch in p.group(1):
+            if ch == "," and depth == 0:
+                args.append(cur.strip())
+                cur = ""
+                continue
+            depth += ch in "(<" and 1 or (ch in ")>" and -1 or 0)
+            cur += ch
+        if cur.strip():
+            args.append(cur.strip())
+        funcs[name] = args
+    for name, args in funcs.items():
+        res = []
+        for t in args:
+            for _ in range(16):
+                t = re.sub(r"\b(const|volatile)\s+", "", t).strip()
+                if t not in typedefs:
+                    break
+                t = typedefs[t]
+            res.append(t)
+        funcs[name] = res
+    return funcs
+
+
+def c_param_kinds(cname):
+    """Types des paramètres d'une fonction d'après son prototype C (pour les fonctions de l'original déclarées sans
+    nom décoré, « extern "C" ») : même forme que arg_kinds, ou None (structure par valeur, « ... », introuvable)."""
+    for f in sorted(glob.glob(os.path.join(ROOT, "src", "**", "*.[ch]"), recursive=True)):
+        txt = open(f, errors="replace").read()
+        if not re.search(r"\b" + re.escape(cname) + r"\s*\(", txt):
+            continue
+        src = f if f.endswith(".c") else None
+        if src is None:                             # en-tête : un .c qui l'inclut donnera le prototype
+            continue
+        if src not in _C_PARAMS:
+            _C_PARAMS[src] = _c_param_types(src)
+        args = _C_PARAMS[src].get(cname)
+        if args is None:
+            continue
+        kinds = []
+        for t in args:
+            if t == "void":
+                continue
+            if "*" in t or "[" in t:
+                kinds.append(("p",))
+            elif t in ("float", "double"):
+                kinds.append(("f", t == "double"))
+            elif t.startswith("enum "):
+                kinds.append(("i", 32, False))
+            elif t in INT_BITS and INT_BITS[t][0] < 64:
+                kinds.append(("i",) + INT_BITS[t])
+            else:
+                return None
+        return kinds
+    return None
+
+
 def c_return_kind(fname, cname):
     """Registre du résultat d'après la définition C : « void », « f1 », ("r3", bits), ou None (inconnu)."""
     if fname not in _C_TYPES:

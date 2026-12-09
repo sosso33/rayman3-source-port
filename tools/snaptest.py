@@ -466,6 +466,8 @@ def build(m, pef, idx_by_base, data_base, extra_base):
             raise SystemExit(f"symbole inconnu : {sym}")
         off, mangled = idx_by_base[sym]
         kinds = dt.arg_kinds(mangled)
+        if kinds is None and "__F" not in mangled:
+            kinds = dt.c_param_kinds(sym)       # nom non décoré (« extern "C" ») : types du prototype C
         try:
             if kinds is None:
                 raise ValueError("signature non gérée")
