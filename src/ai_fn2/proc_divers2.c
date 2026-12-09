@@ -426,11 +426,11 @@ tdstNodeInterpret *fn_p_stFogProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpr
 #define R3_ASM_NAME(s) s
 #endif
 #endif
-ubiU8 AI_g_bActionFromTable;   /* données+0x16fc0c */
 ubiU8 AI_g_bFogSaved;   /* données+0x19b1e5 */
 ubiS8 AI_g_cSavedFogForced;   /* données+0x4454 */
 AI_tdstSavedFog AI_g_stSavedFog;   /* données+0x19b1e8 */
-ubiU8 AI_g_ucActionResultFlags;   /* données+0x16fc0d */
+ubiU8 AI_g_ucR3Value854 = 0x1u;   /* données+0xea58 */
+char GAM_g_szSaveLevelName[4];   /* données+0x24c4e4 */
 GEO_tdstColor SECT_g_stForcedFogColor;   /* données+0x19b1c0 */
 MTH_tdxReal SECT_g_xForcedFogBlendFar;   /* données+0x19b1d0 */
 MTH_tdxReal SECT_g_xForcedFogBlendNear;   /* données+0x19b1d4 */

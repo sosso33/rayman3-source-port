@@ -617,14 +617,6 @@ tdstNodeInterpret *fn_p_stGetNormalCollideVector(HIE_tdstSuperObject *hSO, tdstN
 #define R3_ASM_NAME(s) s
 #endif
 #endif
-MTH3D_tdstVector AI_g_stCollideRayDirection;   /* données+0x16ba90 */
-MTH3D_tdstVector AI_g_stCollideRayNormal;   /* données+0x16ba84 */
-MTH3D_tdstVector AI_g_stCollideRayOrigin;   /* données+0x16ba9c */
 ubiU32 AI_g_ulCollideRayDone;   /* données+0x16ba68 */
-ubiU32 AI_g_ulCollideRayFlags = 0xffffffffu;   /* données+0xcaa8 */
-ubiU32 AI_g_ulCollideRayResultA;   /* données+0x16ba70 */
-ubiU32 AI_g_ulCollideRayResultB;   /* données+0x16ba74 */
-ubiU32 AI_g_ulCollideRayTime;   /* données+0x16ba6c */
 MTH3D_tdstVector CSH_g_stObstacleNormal;   /* données+0x16ba78 */
-ubiU32 INT_g_ulFaceIdentifierMask;   /* données+0x185d94 */
 #endif /* R3_NATIVE */

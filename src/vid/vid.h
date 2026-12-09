@@ -11,7 +11,7 @@
 /* Vidéo de la liste (8 octets) */
 typedef struct VID_tdstVideo {
     char *szName;                             /* +0x00 */
-    ubiU8 aUnknown04[4];
+    char *szFileName;                         /* +0x04 fichier joué (chemin sous « Videos/ », VIDSPE_fn_vPlayVideoNow) */
 } VID_tdstVideo;
 
 /* Liste des vidéos et vidéo demandée (VID_g_stVideoList, vue partielle) */

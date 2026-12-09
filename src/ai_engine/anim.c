@@ -352,6 +352,4 @@ ubiU32 A3D_g_ulUsedTransitions;   /* données+0x20f378 */
 MTH_tdxReal A3D_g_xQuatWX, A3D_g_xQuatWY, A3D_g_xQuatWZ, A3D_g_xQuatXX, A3D_g_xQuatXY, A3D_g_xQuatXZ,
     A3D_g_xQuatYY, A3D_g_xQuatYZ, A3D_g_xQuatZZ;   /* données+0x451c */
 tdstAChannel *GAM_g_p_stLipChannel;   /* données+0x456c */
-tdstAnimSlot PLD_g_a_stAnimBank[100][13];   /* données+0x210808 */
-ubiU32 PLD_g_a_ulAnimBankSlotData[1300];   /* données+0x20f3b8 */
 #endif /* R3_NATIVE */

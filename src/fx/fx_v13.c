@@ -28,8 +28,6 @@ extern MTH3D_tdstVector AGO_g_stMainCharPrevPosition;
 ubiU8 EngineIsFrozen(void);
 void JR_GetABCForInterpolation(MTH_tdxReal *a3_xA, MTH_tdxReal *a3_xB, MTH_tdxReal *a3_xC, MTH_tdxReal *a3_xD,
                                MTH_tdxReal *a3_xABC);
-/* Méthode non recompilée (nom décoré ; arguments entiers d'abord, réel en dernier : raccord sans déplacement) */
-void PerturbFromCharacterPosition__9C_WaterFxFPff(FX_tdstWaterFx *p_stThis, float *p_xPoint, float xForce);
 
 /* ==== Eau =================================================================================================== */
 
@@ -267,7 +265,7 @@ void FX_WaterFx_vProcess(FX_tdstWaterFx *p_stThis, GLI_tdstD3DMatrix *p_stMatrix
         stPosition.xX = AGO_g_stMainCharPosition.xX;
         stPosition.xY = AGO_g_stMainCharPosition.xY;
         stPosition.xZ = AGO_g_stMainCharPosition.xZ;
-        PerturbFromCharacterPosition__9C_WaterFxFPff(p_stThis, &stPosition.xX, FX_C_xWaterCharacterForce);
+        FX_WaterFx_vPerturbFromCharacterPosition(p_stThis, &stPosition.xX, FX_C_xWaterCharacterForce);
     }
 
     /* lignes intérieures : la première ligne est sautée */

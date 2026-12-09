@@ -61,7 +61,7 @@ static const uint16_t r3_a_uwMacRoman[128] = {
     0x02DB, 0x02C7,
 };
 
-static void r3_vCStringSet(r3_tdstCString *p_stThis, const char *szText, int32_t lLength)
+void R3_vCStringSetText(r3_tdstCString *p_stThis, const char *szText, int32_t lLength)
 {
     size_t n = szText ? (lLength < 0 ? strlen(szText) : (size_t)lLength) : 0;
     r3_tdstWStringRep *p_stRep = R3_New(sizeof *p_stRep);
@@ -83,7 +83,7 @@ static void r3_vCStringSet(r3_tdstCString *p_stThis, const char *szText, int32_t
 void R3_CString_Construct(r3_tdstCString *p_stThis, const char *szText, int32_t lLength, uint32_t ulEncoding)
 {
     (void)ulEncoding;
-    r3_vCStringSet(p_stThis, szText, lLength);
+    R3_vCStringSetText(p_stThis, szText, lLength);
 }
 
 void R3_CString_ReleaseBuffer(r3_tdstCString *p_stThis)
@@ -162,11 +162,14 @@ typedef struct r3_tdstVideoOptions {   /* = R3_tdstVideoOptions */
 } r3_tdstVideoOptions;
 
 typedef struct r3_tdstCMacGame r3_tdstCMacGame;
-typedef struct r3_tdstCMacGameVTable {
-    void *a_pvUnknown[15];
+typedef struct r3_tdstCMacGameVTable r3_tdstCMacGameVTable;
+struct r3_tdstCMacGameVTable {
+    void *a_pvUnknown[12];
+    const char *(*p_fnGetFolderPath)(r3_tdstCMacGame *p_stThis, uint32_t ulType);   /* +0x30 (vague 14) */
+    void *a_pvUnknown34[2];
     void (*p_fnLoadDisplayOptions)(r3_tdstCMacGame *p_stThis, r3_tdstVideoOptions *p_stOptions);
     void (*p_fnSaveDisplayOptions)(r3_tdstCMacGame *p_stThis, r3_tdstVideoOptions *p_stOptions);
-} r3_tdstCMacGameVTable;
+};
 struct r3_tdstCMacGame {
     const r3_tdstCMacGameVTable *p_stVTable;
 };
@@ -195,7 +198,16 @@ static void r3_vSaveDisplayOptions(r3_tdstCMacGame *p_stThis, r3_tdstVideoOption
     WritePrivateProfileStringA(R3_C_szPrefsSection, "VideoOption0", sz, R3_C_szPrefsFile);
 }
 
-static const r3_tdstCMacGameVTable r3_stMacGameVTable = {{0}, r3_vLoadDisplayOptions, r3_vSaveDisplayOptions};
+/* Dossiers de l'application (type Mac à quatre lettres) : 'cdpt' = dossier du jeu, vu par le jeu en chemin à la
+ * Windows (port/r3_path.c : C:\Rayman3) */
+static const char *r3_szGetFolderPath(r3_tdstCMacGame *p_stThis, uint32_t ulType)
+{
+    (void)p_stThis; (void)ulType;
+    return "C:\\Rayman3";
+}
+
+static const r3_tdstCMacGameVTable r3_stMacGameVTable = {{0}, r3_szGetFolderPath, {0}, r3_vLoadDisplayOptions,
+                                                         r3_vSaveDisplayOptions};
 static r3_tdstCMacGame r3_stMacGame = {&r3_stMacGameVTable};
 
 r3_tdstCMacGame *R3_GetMacGame(void) { return &r3_stMacGame; }
@@ -215,10 +227,10 @@ void R3_GetLanguageCode(r3_tdstCString *p_stResult, const r3_tdstCMacGame *p_stT
     char sz[8];
     (void)p_stThis;
     GetPrivateProfileStringA(R3_C_szPrefsSection, "LanguageCode", "00", sz, sizeof sz, R3_C_szPrefsFile);
-    r3_vCStringSet(p_stResult, sz, -1);
+    R3_vCStringSetText(p_stResult, sz, -1);
 }
 
-void R3_GetGameVersion(r3_tdstCString *p_stResult) { r3_vCStringSet(p_stResult, "1.0.2", -1); }
+void R3_GetGameVersion(r3_tdstCString *p_stResult) { R3_vCStringSetText(p_stResult, "1.0.2", -1); }
 
 /* CTextUtilities::GetLocalisedIndString : chaînes de la ressource STR# du portage Mac. À FAIRE : les reprendre de
  * la ressource du jeu (table 1004) pour chaque langue ; en attendant, textes anglais des rangs que le jeu demande
@@ -237,7 +249,7 @@ void R3_GetLocalisedIndString(r3_tdstCString *p_stResult, int16_t wTable, int16_
         case 55: sz = "Resolution"; break;
         default: break;
         }
-    r3_vCStringSet(p_stResult, sz, -1);
+    R3_vCStringSetText(p_stResult, sz, -1);
 }
 
 /* ---- CDisplayManager : résolutions proposées (À FAIRE : modes de la fenêtre SDL) ---- */

@@ -85,6 +85,7 @@ void RND_fn_vFirstInitRandom(void)
 #define R3_ASM_NAME(s) s
 #endif
 #endif
+RND_tdstRandomStructure RND_g_stRandomStructure;   /* données+0x275070 */
 ubiU8 RND_g_ucModuleId = 0xffu;   /* données+0x11b5c */
 ubiU32 RND_g_ulRandomShift;   /* données+0x1f8928 */
 #endif /* R3_NATIVE */

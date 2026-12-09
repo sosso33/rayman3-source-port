@@ -726,7 +726,11 @@ typedef struct GLI_tdstGUID_ {
 
 /* Réglages du pilote d'affichage (structure globale, noms supposés) */
 typedef struct GLI_tdstDisplayModeConfig_ {
-    ubiU8 aUnknown0[0x10];
+    ubiU8 bWantedFullScreen;                 /* +0x00 mode réglé dans les préférences (GLI_fnv_SetModeByString) */
+    ubiU8 aUnknown01[0x04 - 0x01];
+    ubiS32 lWantedWidth;                     /* +0x04 lu par GLI_fn_hInitialize3DEnvironment en fenêtre */
+    ubiS32 lWantedHeight;                    /* +0x08 */
+    ubiS32 lWantedBPP;                       /* +0x0c */
     ubiU8 bFullScreen;                       /* +0x10 */
     ubiS32 lWidth;                           /* +0x14 */
     ubiS32 lHeight;                          /* +0x18 */
@@ -740,6 +744,7 @@ typedef struct GLI_tdstDisplayModeConfig_ {
     ubiU8 aUnknown40[0x44 - 0x40];
 } GLI_tdstDisplayModeConfig;
 R3_CHECK_OFFSET(GLI_tdstDisplayModeConfig, lAdapter, 0x20);
+R3_CHECK_OFFSET(GLI_tdstDisplayModeConfig, lWantedBPP, 0x0c);
 R3_CHECK_OFFSET(GLI_tdstDisplayModeConfig, stAdapterIdentifier, 0x30);
 _Static_assert(sizeof(GLI_tdstDisplayModeConfig) == 0x44, "GLI_tdstDisplayModeConfig : 68 octets");
 R3_CHECK_OFFSET(GLI_tdstDisplayModeConfig, bTriLinearWanted, 0x26);

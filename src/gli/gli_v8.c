@@ -1935,6 +1935,7 @@ ubiU8 GLI_g_bFirstFlip = 0x1u;   /* données+0x4478 */
 ubiU8 GLI_g_bFlipWaited;   /* données+0x4486 */
 ubiS8 GLI_g_bZFuncEqual;   /* données+0x446d */
 ubiS32 GLI_g_lFrameRateIndex;   /* données+0x4480 */
+MAT_tdstTransformation *GLI_g_p_stCurrentStackMatrix;   /* données+0x1fd5c */
 _stTimerCount GLI_g_stFlipCurrentCount;   /* données+0x18b228 */
 _stTimerCount GLI_g_stFlipLastCount;   /* données+0x18b230 */
 ubiU32 GLI_g_ulFlipTimerFrequency;   /* données+0x4488 */

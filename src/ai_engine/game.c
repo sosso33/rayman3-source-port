@@ -713,7 +713,6 @@ ACP_tdxBool fn_bObjectTypeVoiceInfo(ubiS32 lObject, ubiS32 lUnused, char *szBuff
 #define R3_ASM_NAME(s) s
 #endif
 #endif
-char DPT_g_a_cDataPaths[14336];   /* données+0x1861d8 */
 char GAM_g_a_szBinarizedLevelNames[100][GAM_C_ulLevelNameSize];   /* données+0x24c618 */
 ubiU8 GAM_g_a_ucDynSpoMatrices[26400];   /* données+0x24f010 */
 ubiU8 GAM_g_bTransitionEnded;   /* données+0x255a3d */
@@ -722,9 +721,7 @@ ubiS32 GAM_g_lCurrentSnapShot = -1;   /* données+0x120f8 */
 ubiS32 GAM_g_lLastSnapShot = -1;   /* données+0x120fc */
 ubiS32 GAM_g_lRandomPadX;   /* données+0x16f684 */
 ubiS32 GAM_g_lRandomPadY;   /* données+0x16f680 */
-tdstEngineStructure GAM_g_stEngineStructure;   /* données+0x275558 */
 char GAM_g_szSoundDataPath[256];   /* données+0x24b6b0 */
-ubiU8 GAM_g_ucModuleId = 0xffu;   /* données+0x133c2 */
 ubiU8 GAM_g_ucNbBinarizedLevels;   /* données+0x24d7ac */
 ubiU32 GAM_g_ulNbDynSpoMatrices;   /* données+0x24f00c */
 ubiU32 GAM_g_ulTransitionThreadId;   /* données+0x2558c0 */

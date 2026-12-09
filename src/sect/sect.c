@@ -501,6 +501,7 @@ HIE_tdstSuperObject *SECT_fn_hResearchInWhatSectorIAm(HIE_tdstSuperObject *hFath
 #define R3_ASM_NAME(s) s
 #endif
 #endif
+ubiS8 SECT_g_cFogForced;   /* données+0x19b1e4 */
 HIE_tdstSuperObject *SECT_g_hFirstActiveSector;   /* données+0x1f89c4 */
 HIE_tdstSuperObject *SECT_g_hLastActiveSector;   /* données+0x1f89c0 */
 ubiU16 SECT_g_uwNbSectorsInActiveList;   /* données+0x1f89bc */

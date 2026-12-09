@@ -421,8 +421,11 @@ void MJ_JFFTXT_vAddText(ubiS32 lViewport, ubiS32 lString, MTH3D_tdstVector *p_st
 _JFFTXT TXT_g_a_stStrings[TXT_C_lMaxStrings];   /* données+0x1f9088 */
 ubiS32 TXT_g_bMeasureOnly;   /* données+0x1fafc8 */
 ubiU8 TXT_g_bNotYetInitialized = 0x1u;   /* données+0x44f0 */
+GLD_tdstViewportAttributes *TXT_g_p_stCurrentViewport;   /* données+0x1f8c78 */
+struct GLI_tdstMaterial_ *TXT_g_p_stFontMaterial;   /* données+0x1f8c7c */
 ubiU8 TXT_g_ucCurrentFont;   /* données+0x1f8c94 */
 ubiU8 TXT_g_ucCurrentTexture;   /* données+0x1f8c95 */
+ubiU8 TXT_g_ucDrawState;   /* données+0x1de833 */
 ubiU32 TXT_g_ulDefaultColor;   /* données+0x1f9080 */
 MTH_tdxReal TXT_g_xAdvanceScale = 0x1.0000000000000p+0f;   /* données+0x11b68 */
 MTH_tdxReal TXT_g_xRatioX = 0x1.0000000000000p+0f;   /* données+0x11b64 */

@@ -1165,7 +1165,6 @@ void fn_vManageMenu2D(void)
 #endif
 #endif
 extern char r3n_R3_IMP__current_locale[] __asm__(R3_ASM_NAME("R3_IMP__current_locale"));
-char GAM_g_szPlayerGameName[20];   /* données+0x24c4d0 */
 ubiU8 M2D_g_a3_ucSavedGrads[3];   /* données+0x257270 */
 char *M2D_g_a_szArcadeLevels[8] = {0 /* code+0x29d340 ? : pas en C */, 0 /* code+0x29d349 ? : pas en C */, 0 /* code+0x29d351 ? : pas en C */, 0 /* code+0x29d357 ? : pas en C */, 0 /* code+0x29d35f ? : pas en C */, 0 /* code+0x29d368 ? : pas en C */, 0 /* code+0x29d371 ? : pas en C */, 0 /* code+0x29d379 ? : pas en C */};   /* données+0x124d8 */
 char *M2D_g_a_szBonusVideos[9] = {0 /* code+0x29d2f8 ? : pas en C */, 0 /* code+0x29d300 ? : pas en C */, 0 /* code+0x29d308 ? : pas en C */, 0 /* code+0x29d310 ? : pas en C */, 0 /* code+0x29d318 ? : pas en C */, 0 /* code+0x29d320 ? : pas en C */, 0 /* code+0x29d328 ? : pas en C */, 0 /* code+0x29d330 ? : pas en C */, 0 /* code+0x29d338 ? : pas en C */};   /* données+0x124b4 */
@@ -1182,6 +1181,5 @@ char M2D_g_szBonusLevel[12] = {66, 111, 110, 117, 115, 84, 88, 84, 0, 0, 0, 0}; 
 char M2D_g_szCurrentDirectory[M2D_C_lPathLength];   /* données+0x2587d8 */
 ubiU32 M2D_g_ulSavedStereo;   /* données+0x25726c */
 ubiU32 M2D_g_ulStoredTotalScore;   /* données+0x25729c */
-ubiU32 M2D_g_ulUnknown2572a0;   /* données+0x2572a0 */
 MSL_tdstLocale *MSL_g_p_stCurrentLocale = (void *)r3n_R3_IMP__current_locale;   /* données+0xa3c */
 #endif /* R3_NATIVE */

@@ -358,13 +358,18 @@ typedef struct R3_tdstResInfo {
 #endif
 ubiU8 R3_GetResolution(ubiU32 ulIndex, R3_tdstResInfo *p_stResInfo);    /* faux : pas de telle résolution */
 
-/* CMacGame : objet de l'application ; table de méthodes virtuelles (entrées 15 et 16 seulement utilisées) */
+/* CMacGame : objet de l'application ; table de méthodes virtuelles (entrées 12, 15 et 16 seulement utilisées) */
 typedef struct R3_CMacGame R3_CMacGame;
 typedef struct R3_tdstCMacGameVTable {
-    void *a_pvUnknown[15];
+    void *a_pvUnknown[12];
+    /* +0x30 chemin d'un dossier désigné par un code de type (« cdpt » : dossier des vidéos ; supposé) ;
+     * VIDSPE_fn_vPlayVideoNow (vague 14) */
+    const char *(*p_fnGetFolderPath)(R3_CMacGame *p_stThis, ubiU32 ulFolderType);
+    void *a_pvUnknown34[2];
     void (*p_fnLoadDisplayOptions)(R3_CMacGame *p_stThis, R3_tdstVideoOptions *p_stOptions);  /* +0x3c (supposé) */
     void (*p_fnSaveDisplayOptions)(R3_CMacGame *p_stThis, R3_tdstVideoOptions *p_stOptions);  /* +0x40 (supposé) */
 } R3_tdstCMacGameVTable;
+R3_CHECK_OFFSET(R3_tdstCMacGameVTable, p_fnLoadDisplayOptions, 0x3c);
 struct R3_CMacGame {
     const R3_tdstCMacGameVTable *p_stVTable;
 };
@@ -487,5 +492,122 @@ void R3_ConstructArray(void *p_vArray, void *p_fnConstruct, void *p_fnDestruct, 
 #define R3_DestroyArray __destroy_arr
 #endif
 void R3_DestroyArray(void *p_vArray, void *p_fnDestruct, R3_size_t ulSize, R3_size_t ulCount);
+
+/* Ajouts du lot derniers, vague 14 : création de l'affichage (GLI_fn_hInitialize3DEnvironment, GLI_DRV_xInitDriver,
+ * GLI_fnv_SetModeByString), curseur (GAMITF), vidéos (VIDSPE_fn_vPlayVideoNow).
+ * CMacGame::GetFullScreen : vrai si le jeu est réglé en plein écran ; CMacGame::PositionGameWindow (statique : appelée
+ * sans objet) : place la fenêtre du jeu ; CMacGame::DoErrorDialog : boîte d'erreur n° ulCode avec deux textes (le jeu
+ * appelle ensuite ExitToShell) ; CMacGame::GetGameWindow (statique) : fenêtre Mac du jeu (WindowRef, NULL : aucune).
+ * MacDoze::ShowWindow / GetWindowRef / SetCursor / ShowCursor : équivalents Win32 du portage (HWND, HCURSOR) ;
+ * GetWindowRef rend la fenêtre Mac (WindowRef) d'un HWND. */
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
+#define R3_CMacGame_GetFullScreen GetFullScreen__8CMacGameFv
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
+#define R3_CMacGame_PositionGameWindow PositionGameWindow__8CMacGameFv
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
+#define R3_CMacGame_DoErrorDialog DoErrorDialog__8CMacGameFUlRC7CStringRC7CString
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
+#define R3_CMacGame_GetGameWindow GetGameWindow__8CMacGameFv
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
+#define R3_MacDoze_ShowWindow ShowWindow__7MacDozeFPQ27MacDoze6HWND__i
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
+#define R3_MacDoze_GetWindowRef GetWindowRef__7MacDozeFPQ27MacDoze6HWND__
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
+#define R3_MacDoze_SetCursor SetCursor__7MacDozeFPQ27MacDoze9HCURSOR__
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
+#define R3_MacDoze_ShowCursor ShowCursor__7MacDozeFi
+#endif
+ubiU8 R3_CMacGame_GetFullScreen(R3_CMacGame *p_stThis);
+void R3_CMacGame_PositionGameWindow(void);
+void R3_CMacGame_DoErrorDialog(R3_CMacGame *p_stThis, ubiU32 ulCode, const R3_CString *p_stText1,
+                               const R3_CString *p_stText2);
+void *R3_CMacGame_GetGameWindow(void);
+ubiS32 R3_MacDoze_ShowWindow(void *hWnd, ubiS32 lCmdShow);
+void *R3_MacDoze_GetWindowRef(void *hWnd);
+void *R3_MacDoze_SetCursor(void *hCursor);
+ubiS32 R3_MacDoze_ShowCursor(ubiS32 bShow);
+/* Services Mac (Toolbox) : SelectWindow (fenêtre au premier plan), ExitToShell (quitte le jeu, ne revient pas),
+ * GetWindowPort / GetPortBounds (rectangle de la fenêtre, Rect Mac : haut, gauche, bas, droite en 16 bits) */
+void SelectWindow(void *p_stWindow);
+void ExitToShell(void);
+void *GetWindowPort(void *p_stWindow);
+void *GetPortBounds(void *p_stPort, void *p_stRect);
+/* Services Win32 et Direct3D du portage */
+ubiS32 ClipCursor(const R3_RECT *p_stRect);      /* NULL : curseur libre */
+void *LoadCursorA(void *hInstance, ubiU32 ulCursorName);
+void *SetFocus(void *hWnd);
+ubiS32 SystemParametersInfoA(ubiU32 ulAction, ubiU32 ulParam, void *p_vParam, ubiU32 ulWinIni);
+void *Direct3DCreate8(ubiU32 ulSDKVersion);      /* IDirect3D8* (src/gli/gli_dx8.h), NULL si échec */
+ubiS32 D3DXLoadSurfaceFromSurface(void *p_stDstSurface, const void *p_stDstPalette, const void *p_stDstRect,
+                                  void *p_stSrcSurface, const void *p_stSrcPalette, const void *p_stSrcRect,
+                                  ubiU32 ulFilter, ubiU32 ulColorKey);
+/* Vidéos (VIDSPE_fn_vPlayVideoNow, src/vid/vid_play_v14.c, natif seulement). CFile (ZonicLib, 80 octets d'après la
+ * pile) : fichier désigné par un chemin ; CMacFilePath (16 octets) : chemin à la Windows converti en chemin Mac.
+ * Méthodes qui rendent une CString : adresse du résultat, puis this. Destructeurs : drapeau -1 (ne libère pas
+ * l'objet). CQuickTimeUtilities::PlayMovie (statique) : joue la vidéo dans la fenêtre, sur le rectangle, bSkippable
+ * vrai si p_fnStop peut l'interrompre (StopMovieOnMouseOrKeyboard : souris ou clavier) ; rend quand elle est finie. */
+typedef struct R3_CFile {
+    ubiU8 aUnknown00[80];
+} R3_CFile;
+typedef struct R3_CMacFilePath {
+    ubiU8 aUnknown00[16];
+} R3_CMacFilePath;
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
+#define R3_CFile_Construct __ct__5CFileFv
+#define R3_CFile_ConstructFromPath __ct__5CFileFRC7CString
+#define R3_CFile_ConstructCopy __ct__5CFileFRC5CFile
+#define R3_CFile_Destroy __dt__5CFileFv
+#define R3_CFile_Assign __as__5CFileFRC5CFile
+#define R3_CFile_Reset Reset__5CFileFv
+#define R3_CFile_StripExtension StripExtension__5CFileFv
+#define R3_CFile_SetExtension SetExtension__5CFileFRC7CString
+#define R3_CFile_SpecifyAsParent SpecifyAsParent__5CFileFv
+#define R3_CFile_GetFullPath GetFullPath__5CFileCF14CFURLPathStyle
+#define R3_CFile_SetFullPath SetFullPath__5CFileFRC7CString
+#define R3_CFile_GetFilename GetFilename__5CFileCFb
+#define R3_CFile_FileExists FileExists__5CFileCFv
+#define R3_CMacFilePath_Construct __ct__12CMacFilePathFPCcQ212CMacFilePath15ConvertPathMode
+#define R3_CMacFilePath_Destroy __dt__12CMacFilePathFv
+#define R3_CMacFilePath_GetMacPath GetMacPath__12CMacFilePathCFv
+#define R3_CString_Format Format__7CStringFPCce
+#define R3_CQuickTimeUtilities_PlayMovie PlayMovie__19CQuickTimeUtilitiesFRC5CFileP15OpaqueWindowPtrRC4RectbPFv_b
+#define R3_CQuickTimeUtilities_StopMovieOnMouseOrKeyboard StopMovieOnMouseOrKeyboard__19CQuickTimeUtilitiesFv
+#endif
+void R3_CFile_Construct(R3_CFile *p_stThis);
+void R3_CFile_ConstructFromPath(R3_CFile *p_stThis, const R3_CString *p_stPath);
+void R3_CFile_ConstructCopy(R3_CFile *p_stThis, const R3_CFile *p_stOther);
+void R3_CFile_Destroy(R3_CFile *p_stThis, ubiS16 wFlags);
+R3_CFile *R3_CFile_Assign(R3_CFile *p_stThis, const R3_CFile *p_stOther);
+void R3_CFile_Reset(R3_CFile *p_stThis);
+void R3_CFile_StripExtension(R3_CFile *p_stThis);
+void R3_CFile_SetExtension(R3_CFile *p_stThis, const R3_CString *p_stExtension);
+void R3_CFile_SpecifyAsParent(R3_CFile *p_stThis);               /* le fichier désigne son dossier parent */
+void R3_CFile_GetFullPath(R3_CString *p_stResult, const R3_CFile *p_stThis, ubiU32 ePathStyle);
+void R3_CFile_SetFullPath(R3_CFile *p_stThis, const R3_CString *p_stPath);
+void R3_CFile_GetFilename(R3_CString *p_stResult, const R3_CFile *p_stThis, ubiU8 bWithExtension);
+ubiU8 R3_CFile_FileExists(const R3_CFile *p_stThis);
+void R3_CMacFilePath_Construct(R3_CMacFilePath *p_stThis, const char *szPath, ubiU32 eConvertMode);
+void R3_CMacFilePath_Destroy(R3_CMacFilePath *p_stThis, ubiS16 wFlags);
+const char *R3_CMacFilePath_GetMacPath(const R3_CMacFilePath *p_stThis);
+void R3_CString_Format(R3_CString *p_stThis, const char *szFormat, ...);
+ubiU8 R3_CQuickTimeUtilities_PlayMovie(const R3_CFile *p_stMovie, void *p_stWindow, const void *p_stRect,
+                                        ubiU8 bSkippable, ubiU8 (*p_fnStop)(void));
+ubiU8 R3_CQuickTimeUtilities_StopMovieOnMouseOrKeyboard(void);
+/* std::wstring de la bibliothèque standard de CodeWarrior liée au jeu (code du fragment, noms de gabarits sans
+ * identifiant C : pas de raccord au banc ; en natif, port/cpp_classes.c) ; la std::wstring est le premier champ de
+ * R3_CString (p_stRep) : constructeurs depuis un texte large (0x170b30) et vide (0x170e70), copie (0x170c90),
+ * concaténation (operator+, 0x170290 : résultat en premier) et assign(chaîne, pos, n) (0x1705f0). */
+void R3_WString_Construct(R3_CString *p_stThis, const ubiU16 *p_wText);
+void R3_WString_ConstructEmpty(R3_CString *p_stThis);
+void R3_WString_ConstructCopy(R3_CString *p_stThis, const R3_CString *p_stOther);
+void R3_WString_Concat(R3_CString *p_stResult, const R3_CString *p_stLeft, const R3_CString *p_stRight);
+void R3_WString_Assign(R3_CString *p_stThis, const R3_CString *p_stOther, ubiU32 ulPos, ubiU32 ulCount);
 
 #endif

@@ -1156,6 +1156,7 @@ void fn_GetTheoreticalPosition_UsingRealPosition(MTH3D_tdstVector *p_stPosition,
 #define R3_ASM_NAME(s) s
 #endif
 #endif
+MTH3D_tdstVector AI_g_stCollideRayNormal;   /* données+0x16ba84 */
 CAM_Shooter CSH_g_a_stShooter[4];   /* données+0x170250 */
 MTH_tdxReal CSH_g_a_xSquareDistances[4] = {0x1.3880000000000p+17f, 0x1.5f90000000000p+16f, 0x1.86a0000000000p+15f, 0x1.d4c0000000000p+14f};   /* données+0xf838 */
 ubiS32 CSH_g_lGCubeVersion;   /* données+0x1701d8 */

@@ -289,6 +289,12 @@ def init_of(ctx, typer, ty, off, problems):
 
 def find_hosts(src, names):
     files = {f: open(f).read() for f in glob.glob(os.path.join(src, "*", "*.[ch]"))}
+    tsv_dir = {}
+    for t in glob.glob(os.path.join(src, "*", "globals.tsv")):
+        for line in open(t):
+            k = line.split("\t")[0]
+            if k and not k.startswith("#"):
+                tsv_dir.setdefault(k, os.path.dirname(t))
     decl = {}
     for n in names:
         pat = re.compile(r"extern\s+([^;{}()]*?(?:\(\s*\*\s*)?)\b" + re.escape(n) + r"\b([^;]*);")
@@ -307,7 +313,10 @@ def find_hosts(src, names):
             same = [f for f in inc if os.path.dirname(f) == os.path.dirname(h)]
             cs = [((same or inc or [None])[0], cands[0][1])] if (same or inc) else []
         if cs:
-            decl[n] = sorted(cs)[0]
+            # de préférence un fichier du dossier qui enregistre la globale (son globals.tsv) : le type y est complet
+            home = tsv_dir.get(n)
+            cs.sort(key=lambda c: (os.path.dirname(c[0]) != home, c[0]))
+            decl[n] = cs[0]
     return decl
 
 
@@ -337,6 +346,14 @@ def main():
     by_host = collections.defaultdict(list)
     for n, (h, d) in hosts.items():
         by_host[h].append((n, d))
+    if o.apply:
+        # blocs générés retirés partout d'abord : une globale peut changer de fichier hôte d'une passe à l'autre
+        for f in glob.glob(os.path.join(o.src, "*", "*.c")):
+            t = open(f).read()
+            i = t.find(BEGIN)
+            if i >= 0 and f not in by_host:
+                j = t.index(END, i) + len(END) + 1
+                open(f, "w").write(t[:i].rstrip("\n") + "\n" + t[j:])
     out_dir = os.path.join(ROOT, "build/native_globals")
     os.makedirs(out_dir, exist_ok=True)
     stats = collections.Counter()

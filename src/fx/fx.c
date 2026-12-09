@@ -531,7 +531,6 @@ void WaterFx_vDesinit(void)
 #endif
 void *FireFx_g_a_vVtbl[1] = {0 /* données+0x10100 : cible sans nom */};   /* données+0x10108 */
 FX_tdstFxList FireFx_g_stList;   /* données+0x18ae38 */
-IDirect3DDevice8 *GLI_DX8_g_p_stDevice;   /* données+0x18b27c */
 ubiU32 GrassFx_g_bLayersDone;   /* données+0x18ae78 */
 MTH_tdxReal *J_g_a_xRandomTable;   /* données+0x19b22c */
 MTH_tdxReal J_g_xSpriteParam1;   /* données+0x19b228 */

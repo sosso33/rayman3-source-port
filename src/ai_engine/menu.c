@@ -633,11 +633,6 @@ void fn_vEncodeKey(ubiU8 *p_szCode, ubiU32 ulScore, ubiU32 ulNbCages, ubiU32 ulK
 #define R3_ASM_NAME(s) s
 #endif
 #endif
-ubiS32 GAM_g_lSoundLineAmbiance = -1;   /* données+0x12150 */
-ubiS32 GAM_g_lSoundLineMenu = -1;   /* données+0x12154 */
-ubiS32 GAM_g_lSoundLineMusic = -1;   /* données+0x1214c */
-ubiS32 GAM_g_lSoundLineSound = -1;   /* données+0x12148 */
-ubiS32 GAM_g_lSoundLineVoice = -1;   /* données+0x12144 */
 void **GLI_g_d_hVisualMaterials = 0 /* données+0x19b268 : cible sans nom */;   /* données+0x10364 */
 ubiS32 GrassFx_g_bEnabled = 1;   /* données+0x10120 */
 ubiU32 GrassFx_g_bInProgress;   /* données+0x18ae7c */

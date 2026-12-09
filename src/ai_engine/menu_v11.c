@@ -112,6 +112,5 @@ void SaveMacVideoOptions(ubiU8 bSave)
 #endif
 tdstSnapShotName GAM_g_a_stSnapShotNames[GAM_C_lMaxSnapShots];   /* données+0x257348 */
 char GAM_g_szSnapShotPattern[16] = {83, 110, 97, 112, 83, 104, 111, 116, 92, 42, 46, 66, 109, 112, 0, 0};   /* données+0x12100 */
-ubiS32 M2D_g_bAlbumReload;   /* données+0x26f9a8 */
 ubiU8 M2D_g_bVideoOptionsChanged;   /* données+0x270878 */
 #endif /* R3_NATIVE */

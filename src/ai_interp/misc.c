@@ -619,13 +619,15 @@ ubiU8 fn_bIsTheSameCollidedEdge(int lIndex, MTH3D_tdstVector *p_stA, MTH3D_tdstV
 #define R3_ASM_NAME(s) s
 #endif
 #endif
+char DPT_g_a_cDataPaths[14336];   /* données+0x1861d8 */
 EngMain_tdstMainInfo EngMain_g_stMainInfo;   /* données+0x20a9b8 */
 Erm_tdstLastError Erm_g_a_stLastError[Erm_C_ucNbLastErrors];   /* données+0x275038 */
 void *Erm_g_hWndHdl4Request;   /* données+0x189a70 */
 void (*Erm_g_p_fnCallBackForExit)(void);   /* données+0x189a8c */
 ubiU8 Erm_g_ucNbModules;   /* données+0x278d4c */
-Mmg_tdstBlockInfo *MMG_g_a_p_stBlockInfoPriv[256];   /* données+0x274c3c */
 ubiU8 Mmg_g_a_ucNbBlocksOfModule[256];   /* données+0x274b3c */
+ubiU8 Mmg_g_bAllocationErrorEnabled = 0x1u;   /* données+0x10e9d */
+Mmg_tdstModeInfo *Mmg_g_p_stCurrentModeInfo;   /* données+0x274b38 */
 ubiU8 Mmg_g_ucLastBlock;   /* données+0x44d1 */
 ubiU8 Mmg_g_ucLastModule;   /* données+0x44d2 */
 ubiU8 TXT_g_ucFontLoaded;   /* données+0x206bb8 */

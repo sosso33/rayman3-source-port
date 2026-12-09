@@ -565,7 +565,6 @@ ubiU8 GAM_g_bDoTransition;   /* données+0x255a43 */
 ubiU8 GAM_g_bLevelHadTransitionMemory;   /* données+0x2558e4 */
 ubiU8 GAM_g_bLoadInProgress;   /* données+0x255a41 */
 ubiU8 GAM_g_bTransitionInProgress;   /* données+0x255a3f */
-ubiU8 GAM_g_bTransitionMemoryAvailable;   /* données+0x2558e5 */
 ubiU8 GAM_g_bTransitionRunning;   /* données+0x255a42 */
 ubiS32 GAM_g_lPausedGlobalMatrixFrameCounter;   /* données+0x24ae2c */
 ubiS32 GAM_g_lTransitionBloc = 2;   /* données+0x12110 */

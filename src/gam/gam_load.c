@@ -218,6 +218,9 @@ void GAM_fn_vCreateListOfLevel(void)
 #endif
 #endif
 GAM_tdstLoadingLevel GAM_g_a_stLoadingLevel[GAM_C_lNbLoadingLevels];   /* données+0x24b6a0 */
+void *GAM_g_hTransitionThread;   /* données+0x2558c4 */
+R3_CRITICAL_SECTION GAM_g_stTransitionCriticalSection;   /* données+0x2558a8 */
 char GAM_g_szCDLabel[128];   /* données+0x24bab8 */
 char GAM_g_szCDRootPath[8];   /* données+0x24bab0 */
+char GAM_g_szRootDirectory[1];   /* données+0x24beb8 */
 #endif /* R3_NATIVE */

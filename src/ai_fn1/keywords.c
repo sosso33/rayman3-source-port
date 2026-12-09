@@ -342,4 +342,5 @@ AI_tdstWhileLoop AI_g_a_stWhileStack[50];   /* données+0x16b5f0 */
 ubiS8 AI_g_bSkipIfDebug = 1;   /* données+0xb61c */
 ubiS8 AI_g_bSkipIfNotU64;   /* données+0x16b84c */
 ubiS32 AI_g_lWhileDepth;   /* données+0x16b848 */
+ubiU8 AI_g_ucIfFrameCounter;   /* données+0x255bac */
 #endif /* R3_NATIVE */

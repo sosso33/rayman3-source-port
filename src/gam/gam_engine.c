@@ -10,6 +10,9 @@
 
 extern ubiU32 GAM_g_ulEngineLoadingMode;
 extern char GAM_g_szVignetteCntName[];   /* "Vignette.cnt" */
+#ifdef R3_NATIVE
+char GAM_g_szVignetteCntName[] = "Vignette.cnt";   /* constante de la section de code (code:0x29c5c7) */
+#endif
 
 /* 0x197340 */
 ACP_tdxBool GAM_fn_bIsEngineInFixMode(void)
@@ -130,6 +133,8 @@ void GAM_fn_vPushAllocMode(ubiU32 eMode)
 #endif
 #endif
 ubiU32 GAM_g_a_ulAllocModeStack[19];   /* données+0x24b650 */
+ubiU8 GAM_g_bTransitionMemoryAvailable;   /* données+0x2558e5 */
 ubiU32 GAM_g_ulAllocModeStackIndex;   /* données+0x24b648 */
 ubiU32 GAM_g_ulEngineLoadingMode;   /* données+0x4560 */
+ubiU16 GAM_g_uwLoadingLevelFlags;   /* données+0x24b69c */
 #endif /* R3_NATIVE */

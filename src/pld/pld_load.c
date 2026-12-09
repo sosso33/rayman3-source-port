@@ -756,6 +756,4 @@ char *PLD_g_p_cLevelDate;   /* données+0x1f66c4 */
 char PLD_g_szFamilySoundBank[4];   /* données+0x44e0 */
 char PLD_g_szTransitSoundBank[12] = {116, 114, 97, 110, 115, 105, 116, 32, 0, 0, 0, 0};   /* données+0x117c0 */
 ubiU32 PLD_g_ulFixChecksum;   /* données+0x1f66b0 */
-SAI_tdstInternalStructure SAI_g_stInternalStructure;   /* données+0x275068 */
-VIG_tdstVignetteStructure VIG_g_stVignetteStructure;   /* données+0x206d20 */
 #endif /* R3_NATIVE */

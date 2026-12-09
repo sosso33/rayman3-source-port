@@ -2520,9 +2520,6 @@ ubiU8 GLI_DRV_bGetFrontBufferIn24BppFormat(ubiU32 ulWidth, ubiU32 ulHeight, ubiU
 #define R3_ASM_NAME(s) s
 #endif
 #endif
-ubiS32 GLI_DX8_g_bFullScreen = 1;   /* données+0x10128 */
-void *GLI_DX8_g_hWnd;   /* données+0x18b284 */
-ubiS32 GLI_DX8_g_lBitsPerPixel;   /* données+0x18b288 */
 GLI_tdstD3DMatrix GLI_DX8_g_stTextureMatrix = {{{0x1.0000000000000p+0f}, {0, 0x1.0000000000000p+0f}, {0, 0, 0x1.0000000000000p+0f}, {0, 0, 0, 0x1.0000000000000p+0f}}};   /* données+0x100a8 */
 MTH3D_tdstVector GLI_g_a_stSavedLightAxisZ[50];   /* données+0x19a6a0 */
 GEO_tdstColor GLI_g_a_stSavedLightColor[50];   /* données+0x19aa88 */
@@ -2531,7 +2528,6 @@ ubiU32 GLI_g_a_ulSavedLightType[50];   /* données+0x19a9c0 */
 ubiS32 GLI_g_bElementsAsModifiers;   /* données+0x271c30 */
 ubiS32 GLI_g_bFirstGliInit = 1;   /* données+0x43d0 */
 GLI_tdstMultiTextureMaterial *GLI_g_p_stCurrentMultiMaterial;   /* données+0x18adc0 */
+GLI_tdstTexture *GLI_g_p_stLightMapTexture;   /* données+0x1dc80 */
 ubiU32 GLI_g_ulNbModifiers;   /* données+0x4498 */
-ubiU32 HEA_g_ulHeatTextureStage;   /* données+0x18aed4 */
-ubiU32 WAT_g_ulWaterTextureStage;   /* données+0x19ae5c */
 #endif /* R3_NATIVE */

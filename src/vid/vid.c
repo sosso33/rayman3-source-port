@@ -121,5 +121,7 @@ void VID_fn_vPlayVideoNow(void)
 #endif
 VIDSPE_tdstPlayer VIDSPE_g_stPlayer;   /* données+0x206c08 */
 VIDSPE_tdstQuality VIDSPE_g_stQuality;   /* données+0x206c60 */
+ubiU32 VID_g_bPlayingVideoAfterLevel;   /* données+0x206c90 */
+VID_tdstVideoList VID_g_stVideoList;   /* données+0x275050 */
 ubiU8 VID_g_ucErmModuleId = 0xffu;   /* données+0x133cc */
 #endif /* R3_NATIVE */

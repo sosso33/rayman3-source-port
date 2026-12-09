@@ -2259,6 +2259,7 @@ void COL_fn_vCollideStaticSphereWithStaticEdge(COL_tdstGVForCollision *p_stGV, M
 extern char r3n_COL_g_a_stStaticObstacles[] __asm__(R3_ASM_NAME("COL_g_a_stStaticObstacles"));
 COL_tdstCollidedEdge COL_g_a_stCollidedEdges[COL_C_lMaxCollidedEdges];   /* données+0x1831c8 */
 DNM_stMecObstacle COL_g_a_stStaticObstacles[1];   /* données+0x183ea0 */
+ubiU8 COL_g_bNoCollisionForCameras;   /* données+0x278d14 */
 ubiS32 *COL_g_d_lOctreeFaceStamp;   /* données+0x185db0 */
 ubiS32 COL_g_iNbCollidedEdges;   /* données+0x1831c4 */
 ubiS32 COL_g_lNbObstacles = 75;   /* données+0xf934 */

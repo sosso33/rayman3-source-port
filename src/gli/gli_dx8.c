@@ -2142,6 +2142,7 @@ ubiU8 GLI_g_bSinusTableNotComputed = 0x1u;   /* données+0x44ac */
 ubiS8 GLI_g_cCurrentGeometricArray;   /* données+0x19ade8 */
 ubiS32 GLI_g_lCurrentSortKey;   /* données+0x271c3c */
 GLI_tdstMaterial *GLI_g_p_stMaterialForBlit;   /* données+0x18ac0c */
+GLI_tdstMaterial *GLI_g_p_stRainMaterial;   /* données+0x19a600 */
 IDirect3DVertexBuffer8 *GLI_g_p_stRainVertexBuffer;   /* données+0x19a610 */
 IDirect3DVertexBuffer8 *GLI_g_p_stSprite2VertexBuffer;   /* données+0x19a5b0 */
 GLI_tdstCamera *GLI_g_p_stSpriteGenCamera;   /* données+0x19a648 */

@@ -121,9 +121,7 @@ void fn_vDisplayAll(ubiU8 ucViewport)
 #endif
 ubiS32 GAM_g_a_lCinemascopeOffset[2];   /* données+0x24c450 */
 ubiS32 GAM_g_a_lCinemascopeSize[2];   /* données+0x24c458 */
-ubiU8 GAM_g_bDebugCameraActive;   /* données+0x255cda */
 ubiS32 GAM_g_lCinemascopeState;   /* données+0x24c460 */
 ubiU32 GAM_g_ulCinemascopeRatio = 0x4cu;   /* données+0x11f68 */
 ubiS32 M2D_g_bInGameMenuActive;   /* données+0x258c10 */
-ubiS32 WAT_g_bSpreadRequested;   /* données+0x19ae58 */
 #endif /* R3_NATIVE */

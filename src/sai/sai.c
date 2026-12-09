@@ -388,5 +388,6 @@ ubiU8 SAI_fn_bInsertAnElementInList(SAI_tdstInternalStructure *p_stList, void *p
 #define R3_ASM_NAME(s) s
 #endif
 #endif
+SAI_tdstInternalStructure SAI_g_stInternalStructure;   /* données+0x275068 */
 ubiU8 SAI_g_ucModuleId = 0xffu;   /* données+0x133cb */
 #endif /* R3_NATIVE */

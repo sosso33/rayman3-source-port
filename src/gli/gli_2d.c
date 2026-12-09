@@ -847,6 +847,7 @@ void GLI_fn_vBlitSurfaceForBlitInBackBuffer(void *p_vSurface, ubiU32 ulUnused1, 
 #define R3_ASM_NAME(s) s
 #endif
 #endif
+IDirect3DDevice8 *GLI_DX8_g_p_stDevice;   /* données+0x18b27c */
 GLI_tdstD3DMatrix GLI_DX8_g_stIdentityMatrix = {{{0x1.0000000000000p+0f}, {0, 0x1.0000000000000p+0f}, {0, 0, 0x1.0000000000000p+0f}, {0, 0, 0, 0x1.0000000000000p+0f}}};   /* données+0x10310 */
 ubiU32 GLI_g_bTextureTransformUsed;   /* données+0x18ae0c */
 ubiU8 GLI_g_bWorldSpritesInDrawing;   /* données+0x19a62c */
@@ -858,5 +859,4 @@ GLI_tdstSpriteVertex *GLI_g_p_vSpriteVertices;   /* données+0x19a5ac */
 ubiU32 GLI_g_ulCurrentVB3D;   /* données+0x19a5d8 */
 ubiU32 GLI_g_ulNbSpriteVertices;   /* données+0x19a5bc */
 ubiU8 TXT_g_a3_ucGradientColor[3];   /* données+0x1de830 */
-ubiS8 TXT_g_ucDrawState;   /* données+0x1de833 */
 #endif /* R3_NATIVE */

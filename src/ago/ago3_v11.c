@@ -294,6 +294,4 @@ MTH_tdxReal AGO3_g_a4_xScoreBackgroundRect[4];   /* données+0x169360 */
 MTH_tdxReal AGO3_g_a4_xScoreBackgroundUV[4] = {0, 0x1.7000000000000p-1f, 0x1.c800000000000p-1f, 0x1.fc00000000000p-1f};   /* données+0xaff0 */
 ubiU32 AGO3_g_ulScoreIconIndex = 0x1u;   /* données+0xafe8 */
 MTH_tdxReal AGO3_g_xScoreRollOffset;   /* données+0x16949c */
-ubiS32 M2D_g_a_lTextHandles[133];   /* données+0x257060 */
-GLD_tdstViewportAttributes *TXT_g_p_stCurrentViewport;   /* données+0x1f8c78 */
 #endif /* R3_NATIVE */

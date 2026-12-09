@@ -550,6 +550,7 @@ FIL_tdstConcatFile_ *VIG_g_p_stBigFileVignette;   /* données+0x206d10 */
 void *VIG_g_p_vDeviceParam;   /* données+0x206d14 */
 VIG_tdstCallback VIG_g_stBarCallback = {{212, 247, 9, 51}, 0x4u, {0, 0, 0, 132}, (void *)r3n_VIG_fn_vAddBarToVignette};   /* données+0x11ce0 */
 VIG_tdstCallback VIG_g_stLoadCallback = {{212, 247, 9, 51}, 0x4u, {0, 0, 0, 132}, (void *)r3n_VIG_fn_vLoadBMPVignette};   /* données+0x11c5c */
+VIG_tdstVignetteStructure VIG_g_stVignetteStructure;   /* données+0x206d20 */
 char VIG_g_szVignettePath[100];   /* données+0x206cac */
 ubiU8 VIG_g_ucModuleId = 0xffu;   /* données+0x11c5a */
 #endif /* R3_NATIVE */

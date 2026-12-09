@@ -89,14 +89,3 @@ void fn_vImplementChannelUpdate(HIE_tdstSuperObject *hSO, ubiS16 wChannel, ubiS1
         }
     }
 }
-
-#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
-#ifndef R3_ASM_NAME
-#ifdef __APPLE__
-#define R3_ASM_NAME(s) "_" s
-#else
-#define R3_ASM_NAME(s) s
-#endif
-#endif
-ubiU32 TFMT_g_ulRandomChannel = 0xffffffffu;   /* données+0x4588 */
-#endif /* R3_NATIVE */

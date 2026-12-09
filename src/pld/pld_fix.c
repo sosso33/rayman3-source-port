@@ -281,7 +281,4 @@ PLD_tdstFixReload PLD_g_stFixReload = {0xd4f70933u, 0x4u, 0x84u, (void *)r3n_PLD
 ubiU32 PLD_g_ulEngineDataClass = 0x2u;   /* données+0x11730 */
 ubiU32 PLD_g_ulFixUnknown44;   /* données+0x1fd78 */
 ubiU32 PLD_g_ulNbFixSoundEvents;   /* données+0x1f66b8 */
-RND_tdstRandomStructure RND_g_stRandomStructure;   /* données+0x275070 */
-struct GLI_tdstTexture_ *TXT_g_a_p_stFontTextures[50];   /* données+0x1faff8 */
-TXT_tdstFont TXT_g_a_stFonts[10];   /* données+0x1fb0c4 */
 #endif /* R3_NATIVE */

@@ -728,11 +728,14 @@ tdstNodeInterpret *fn_p_stEngineGotoKeyWord(HIE_tdstSuperObject *hSO, tdstNodeIn
 #define R3_ASM_NAME(s) s
 #endif
 #endif
+ubiU8 AI_g_bActionFromTable;   /* données+0x16fc0c */
 ubiU8 AI_g_bMetaActionRunning;   /* données+0x16fcea */
 ubiU8 AI_g_bScheduleRunning;   /* données+0x16fce9 */
 tdstIntelligence *AI_g_p_stCurrentIntelligence;   /* données+0x16fcec */
 tdstNodeInterpret *AI_g_p_stCurrentSubRoutineNode;   /* données+0x16fce4 */
+ubiU8 AI_g_ucActionResultFlags;   /* données+0x16fc0d */
 ubiU8 AI_g_ucCurrentRule;   /* données+0x16fceb */
+ubiU8 AI_g_ucErmModuleId = 0xffu;   /* données+0x133c8 */
 ubiU8 AI_g_ucSubRoutineDepth;   /* données+0x16fce8 */
 MTH_tdxReal AI_g_xDistanceWaypointMax;   /* données+0x16fbec */
 MTH_tdxReal AI_g_xDistanceWaypointMin;   /* données+0x16fbf0 */

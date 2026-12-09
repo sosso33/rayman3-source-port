@@ -730,6 +730,7 @@ void fn_vDrawSavePage(void)
 #endif
 char M2D_g_a_szBonusNumbers[11][4] = {{49, 51, 52, 0, 50, 49, 57, 0, 53, 48, 50}, {0, 51, 49, 50, 0, 49, 48, 48, 0, 50, 55}, {51, 0, 51, 50, 49, 0, 52, 48, 56, 0, 48}, {54, 57, 0, 53, 48, 51, 0, 49, 54, 57, 0}};   /* données+0x12668 */
 ubiU32 M2D_g_a_ulEnvMaxCages[10] = {0x3cu, 0, 0xau, 0x9u, 0x9u, 0xcu, 0, 0x3u, 0x7u, 0xau};   /* données+0x12610 */
+ubiS32 M2D_g_bAlbumReload;   /* données+0x26f9a8 */
 ubiS32 M2D_g_lFirstArcadeText;   /* données+0x2587a0 */
 ubiS32 M2D_g_lFirstCineText;   /* données+0x2587a4 */
 struct GLI_tdstMaterial_ *M2D_g_p_stCineThumbsMaterial;   /* données+0x2572e4 */

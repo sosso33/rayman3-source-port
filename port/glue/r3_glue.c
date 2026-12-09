@@ -57,3 +57,11 @@ int main(int argc, char **argv)
     R3HOST_Quit();
     return 0;
 }
+
+/* 0x1997a0 — DEMO_fn_vReadAndTreatAllExtendedFlag : lecture des drapeaux étendus d'une démo enregistrée. Code mort
+ * dans la version Mac (aucun dossier Demos, docs/couverture_captures.md) ; non décompilé (assembleur nettoyé :
+ * bloc-notes de la vague 12). En natif, rien. */
+void DEMO_fn_vReadAndTreatAllExtendedFlag(ubiU16 uwFlags)
+{
+    (void)uwFlags;
+}

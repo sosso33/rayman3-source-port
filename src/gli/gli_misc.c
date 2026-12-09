@@ -259,6 +259,12 @@ void GLI_xRefreshAnimatedTexture(GLI_tdstMaterial *p_stMat)
 #define R3_ASM_NAME(s) s
 #endif
 #endif
+ubiU8 GLI_g_bDrawingWorldSprite;   /* données+0x20a7f0 */
+ubiU8 GLI_g_bWorldSpriteFlag;   /* données+0x20a7f1 */
+ubiU8 GLI_g_ucWorldSpriteResult;   /* données+0x20a7f2 */
 ubiU32 GLI_g_ulCyclingTexturesFrame;   /* données+0x20a7f8 */
 MTH_tdxReal GLI_g_xCyclingTexturesLastDT;   /* données+0x20a800 */
+MTH_tdxReal GLI_g_xCyclingTexturesTime;   /* données+0x20a7fc */
+MTH_tdxReal GLI_g_xFrameLengthScale;   /* données+0x28cd8 */
+MTH_tdxReal GLI_g_xWorldSpriteParam;   /* données+0x20a7f4 */
 #endif /* R3_NATIVE */

@@ -581,14 +581,3 @@ void fn_vReputCharacterSuperObjectAtTheWorld(HIE_tdstSuperObject *hSO)
 {
     HIE_fn_vChangeFather(hSO, GAM_g_hDynamicWorld, M_hStdGame(hSO)->ucPlatFormType);
 }
-
-#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
-#ifndef R3_ASM_NAME
-#ifdef __APPLE__
-#define R3_ASM_NAME(s) "_" s
-#else
-#define R3_ASM_NAME(s) s
-#endif
-#endif
-tdstFixObjectList PLD_g_stLevelObjectList;   /* données+0x24efb8 */
-#endif /* R3_NATIVE */

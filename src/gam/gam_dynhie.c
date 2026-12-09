@@ -525,7 +525,11 @@ void GAM_fn_vSectInfoTestChangeSectorForCharacter(HIE_tdstSuperObject *hSO)
 #define R3_ASM_NAME(s) s
 #endif
 #endif
+HIE_tdstSuperObject *GAM_g_a_hMainCharOldSector[10];   /* données+0x278d00 */
+HIE_tdstSuperObject *GAM_g_hDynamicWorld;   /* données+0x278d30 */
+HIE_tdstSuperObject *GAM_g_hInactiveDynamicWorld;   /* données+0x278d28 */
 HIE_tdstSuperObject *GAM_g_hMainCharacter;   /* données+0x20b0e8 */
+HIE_tdstSuperObject *GAM_g_hSectorWorld;   /* données+0x278d2c */
 tdstAlways GAM_g_stAlways;   /* données+0x278bc4 */
 ubiS16 HIE_g_wNbSuperImposedObjects;   /* données+0x270962 */
 #endif /* R3_NATIVE */

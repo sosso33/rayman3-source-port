@@ -152,7 +152,6 @@ void fn_vR3SetEndOfGame(ubiU32 ulEndOfGame)
 #define R3_ASM_NAME(s) s
 #endif
 #endif
-ubiS32 M2D_g_bInRevisitMode;   /* données+0x2572b8 */
 ubiS32 M2D_g_lLastEnvNumber = 1;   /* données+0x12484 */
 ubiU8 M2D_g_ucNbBonusOpen;   /* données+0x26fde5 */
 ubiU32 M2D_g_ulCurrentEnvScore;   /* données+0x257298 */

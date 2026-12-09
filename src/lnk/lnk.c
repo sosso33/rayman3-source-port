@@ -660,7 +660,10 @@ tdstNodeInterpret *LNK_fn_p_DoBehaviour(HIE_tdstSuperObject *hSO, tdstNodeInterp
 #define R3_ASM_NAME(s) s
 #endif
 #endif
+ubiS32 LNK_g_a_lInitParams[3];   /* données+0x183130 */
 LNK_tdstLinkActor LNK_g_a_stLinkActors[LNK_C_ucNbLinkActors];   /* données+0x178b70 */
 ubiS32 LNK_g_lAgo;   /* données+0x171e04 */
+MTH3D_tdstVector LNK_g_stDefaultCutPoint;   /* données+0x18313c */
+ubiU16 LNK_g_uwNetEventCount;   /* données+0x171e0a */
 MTH_tdxReal LNK_g_xAgo;   /* données+0x171e00 */
 #endif /* R3_NATIVE */

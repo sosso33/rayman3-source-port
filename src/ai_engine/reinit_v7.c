@@ -140,10 +140,5 @@ void fn_vReinitTheMap(void)
 #endif
 #endif
 ubiS32 AI_g_lLoopDepth;   /* données+0x16bb2c */
-HIE_tdstSuperObject *GAM_g_a_hMainCharOldSector[C_ucNbMainCharOldSectors];   /* données+0x278d00 */
-ubiU8 GAM_g_bAmbianceSoundActive;   /* données+0x255731 */
 ubiU8 GAM_g_bFreezeEngineAtReinit;   /* données+0x255730 */
-HIE_tdstSuperObject *GAM_g_hActivationSectorWorld;   /* données+0x255734 */
-_SND_tdstBlockEvent *GAM_g_p_stAmbianceBlockEvent;   /* données+0x278bc0 */
-ubiS8 SECT_g_cFogForced;   /* données+0x19b1e4 */
 #endif /* R3_NATIVE */

@@ -232,5 +232,6 @@ MTH3D_tdstVector HIE_g_stPickLocalPoint;   /* données+0x271d90 */
 PIC_tdstPickedObject HIE_g_stPickPicked;   /* données+0x271ce0 */
 ubiU8 HIE_g_ucPickIsBox;   /* données+0x45b9 */
 ubiU8 HIE_g_ucPickNotPickable;   /* données+0x1f8a7a */
+ubiU32 HIE_g_ulPickIgnoredFlags;   /* données+0x271db4 */
 ubiU32 HIE_g_ulPickType;   /* données+0x45b4 */
 #endif /* R3_NATIVE */

@@ -262,6 +262,7 @@ IDirect3DTexture8 *HEA_g_p_stHeatTexture;   /* données+0x18aeec */
 GLI_tdstMaterial *HEA_g_p_stMaterial;   /* données+0x18aee4 */
 ubiU8 *HEA_g_p_ucLockedBits;   /* données+0x18aef0 */
 void *HEA_g_p_vHeatBuffer;   /* données+0x18aee8 */
+ubiU32 HEA_g_ulHeatTextureStage;   /* données+0x18aed4 */
 ubiU32 HEA_g_ulNextSpreadTime;   /* données+0x18aee0 */
 ubiU32 HEA_g_ulSpreadCounter;   /* données+0x4474 */
 ubiU32 HEA_g_ulSpreadPeriod;   /* données+0x18aedc */

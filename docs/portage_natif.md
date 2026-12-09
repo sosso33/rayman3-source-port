@@ -199,6 +199,14 @@ d'emplacements :
   - `Direct3DCreate8`, D3DX (création de texture, chargement de surface avec conversion de format et mise à
     l'échelle) et les restes OpenGL du portage Mac (`gluScaleImage`).
 
+**Son** (`port/sound/r3_sound.h`, décision : usnd n'est pas décompilé, interface seule) :
+- `port/glue/snd.c`, côté jeu : les 53 fonctions de la couche usnd que le jeu appelle (types d'acteurs, acteurs,
+  canaux, poignées, sémaphores, lignes de volume, jingles, thème, micros), objets bien formés là où `src/snd/snd.c`
+  les parcourt ;
+- couche de son abstraite (banques, événements, bus en dB, voix, 3D, auditeurs, marqueurs) ; dorsal choisi par
+  `R3_SOUND` : `null` aujourd'hui (silence ; une voix est « en cours » jusqu'à l'image suivante) ;
+- catalogue, comportements à préserver et points 64 bits : [`docs/son_usnd.md`](son_usnd.md).
+
 **Déjà écrit** (`port/r3_services.c`) :
 - `R3_New`, `R3_NewArray`, `R3_Delete`, `R3_DeleteArray` ;
 - `R3_MemMove` ;

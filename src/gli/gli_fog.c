@@ -177,6 +177,7 @@ void GLI_vSetFog2(float xBlendNear, float xDistanceA, float xBlendFar, float xDi
 extern char r3n_GLI_g_a_stFogParams[] __asm__(R3_ASM_NAME("GLI_g_a_stFogParams"));
 extern char r3n_SECT_g_stForcedFogColor[] __asm__(R3_ASM_NAME("SECT_g_stForcedFogColor"));
 tdstFogParams GLI_g_a_stFogParams[16];   /* données+0x19af80 */
+ubiS8 GLI_g_bRandomFog;   /* données+0x28c95 */
 tdstFogParams *GLI_g_p_stFogParamsEnd = (void *)r3n_SECT_g_stForcedFogColor;   /* données+0x10360 */
 tdstFogParams *GLI_g_p_stNextFogParams = (void *)r3n_GLI_g_a_stFogParams;   /* données+0x1035c */
 ubiU32 GLI_g_ulFogColor;   /* données+0x4470 */

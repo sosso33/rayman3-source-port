@@ -170,6 +170,8 @@ GLI_g_a512_xOverLightCoef	0x1d480	2048	float[512] : intensité de la carte d'éc
 GLI_g_ulNbVisualMaterials	0x19b264	4	ubiU32 : nombre de matériaux visuels de GLI_g_d_hVisualMaterials (supposé)
 GLI_DX8_g_bFullScreen	0x10128	4	ubiS32 : affichage en plein écran (GLI_fn_hInitialize3DEnvironment)
 GLI_DX8_g_lBitsPerPixel	0x18b288	4	ubiS32 : profondeur de l'affichage en bits (16 ou 32)
+GLI_DX8_g_lScreenHeight	0x18b28c	4	ubiS32 : hauteur de l'affichage en pixels (GLI_fn_hInitialize3DEnvironment)
+GLI_DX8_g_lScreenWidth	0x18b290	4	ubiS32 : largeur de l'affichage en pixels (GLI_fn_hInitialize3DEnvironment)
 GLI_g_bElementsAsModifiers	0x271c30	4	ubiS32 : non nul : les éléments envoyés deviennent des modificateurs (volumes dynamiques) au lieu d'être dessinés (supposé)
 GLI_g_p_stCurrentMultiMaterial	0x18adc0	4	GLI_tdstMultiTextureMaterial* : premier étage du matériau de l'élément en cours d'envoi
 GLI_g_a_stSavedLightAxisZ	0x19a6a0	600	MTH3D_tdstVector[50] : 3e colonne de la matrice des lumières du viewport, sauvée pendant l'envoi d'un objet

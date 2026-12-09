@@ -416,5 +416,6 @@ void SCT_fn_vGetSymMatrixOfCameraInMirror(MAT_tdstTransformation *p_stMatrix, MA
 #endif
 ubiU8 GLI_g_ucDynShadowState;   /* données+0x1de774 */
 ubiS32 SCT_g_bInitMaterialForGoThrough = 1;   /* données+0x44e4 */
+ubiU8 SCT_g_bOnlySpecialCharacters;   /* données+0x16bb24 */
 ubiU8 SCT_g_ucErrorModuleId = 0xffu;   /* données+0x11df0 */
 #endif /* R3_NATIVE */

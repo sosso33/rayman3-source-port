@@ -360,3 +360,17 @@ void fn_vLaunchEngineCinematics(CINE_tdstCine_ *p_stCine)
     }
     p_stCine->bLaunched = 1;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiS32 SND_g_lObjectTypeAmbiance = -1;   /* données+0x1213c */
+ubiS32 SND_g_lObjectTypeMusic = -1;   /* données+0x12140 */
+ubiS32 SND_g_lObjectTypeSound = -1;   /* données+0x12134 */
+ubiS32 SND_g_lObjectTypeVoice = -1;   /* données+0x12130 */
+#endif /* R3_NATIVE */

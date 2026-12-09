@@ -330,15 +330,3 @@ tdstNodeInterpret *fn_p_stCode4TextAffiche(HIE_tdstSuperObject *hSO, tdstNodeInt
     p_stParam->eType = AI_C_eGetSetTypeInteger;
     return p_stNode;
 }
-
-#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
-#ifndef R3_ASM_NAME
-#ifdef __APPLE__
-#define R3_ASM_NAME(s) "_" s
-#else
-#define R3_ASM_NAME(s) s
-#endif
-#endif
-HIE_tdstSuperObject *TFMT_g_a_hTextSuperObject[TFMT_C_ucNbTextSlots];   /* données+0x256cf8 */
-AI_tdstTextSlot TFMT_g_a_stTextAffiche[TFMT_C_ucNbTextSlots];   /* données+0x256d70 */
-#endif /* R3_NATIVE */

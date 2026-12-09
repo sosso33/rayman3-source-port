@@ -41,6 +41,9 @@ static ubiU8 AGO_fn_ucViewportCode(int iViewport)
     return iViewport != 0 ? (ubiU8)(iViewport - 1) : AGO_C_ucAllViewports;
 }
 
+extern MTH_tdxReal AGO_g_xType21Phase;   /* zone du TOC */
+extern MTH_tdxReal AGO_g_xNextType28Time;
+
 /* 0x180a0 : retire les particules marquées mortes en tassant le tableau (ordre conservé) */
 void AGO_vDestroyAllParts(void)
 {
@@ -608,7 +611,6 @@ void CreateType13AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
 /* 0x134b0 : xSize particules 0x6000 réparties sur le segment, décalées d'une phase qui avance avec le temps */
 void CreateType21AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stEnd, void *p_vMaterial, float xSize)
 {
-    extern MTH_tdxReal AGO_g_xType21Phase;
     MTH3D_tdstVector stStep, stPos;
     MTH_tdxReal xInv = 1.0f / xSize;
     MTH_tdxReal xPhase;
@@ -1529,7 +1531,6 @@ void CreateType67AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
 /* 0x12fa0 : toutes les 0,05 s, une particule 0x8700b près de p_stPos + 8 × p_stVec (de -5 à -4 plus bas) */
 void CreateType28AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
-    extern MTH_tdxReal AGO_g_xNextType28Time;
     MTH3D_tdstVector stPos, stSpeed;
     MTH_tdxReal xSize2;
 
@@ -4455,25 +4456,16 @@ MTH_tdxReal AGO_g_xNextType10Time;   /* données+0x4404 */
 MTH_tdxReal AGO_g_xNextType1204Time;   /* données+0x4408 */
 MTH_tdxReal AGO_g_xNextType26Time;   /* données+0x4400 */
 MTH_tdxReal AGO_g_xNextType27Time;   /* données+0x43fc */
+MTH_tdxReal AGO_g_xNextType28Time;   /* données+0x4414 */
 MTH_tdxReal AGO_g_xNextType31Time;   /* données+0x43f8 */
 MTH_tdxReal AGO_g_xNextType67Time;   /* données+0x4410 */
 MTH_tdxReal AGO_g_xNextType83Time;   /* données+0x440c */
+MTH_tdxReal AGO_g_xType21Phase;   /* données+0x4418 */
 MTH_tdxReal AGO_g_xUnknown215fc;   /* données+0x215fc */
 MTH_tdxReal AGO_g_xUnknown28c80;   /* données+0x28c80 */
 MTH_tdxReal AGO_g_xUnknown28c8c;   /* données+0x28c8c */
 MTH_tdxReal AGO_g_xUnknown28cb4;   /* données+0x28cb4 */
 MTH_tdxReal AGO_g_xUnknown28cd4;   /* données+0x28cd4 */
 ubiS32 GAM_g_lFixClippingParam = -1;   /* données+0xae3c */
-ubiU8 GLI_g_bDrawingWorldSprite;   /* données+0x20a7f0 */
-ubiS8 GLI_g_bRandomFog;   /* données+0x28c95 */
-ubiU8 GLI_g_bWorldSpriteFlag;   /* données+0x20a7f1 */
-ubiU8 GLI_g_ucWorldSpriteResult;   /* données+0x20a7f2 */
 MTH_tdxReal GLI_g_xCurrentTime;   /* données+0x28c90 */
-MTH_tdxReal GLI_g_xCyclingTexturesTime;   /* données+0x20a7fc */
-MTH_tdxReal GLI_g_xFrameLengthScale;   /* données+0x28cd8 */
-MTH_tdxReal GLI_g_xWorldSpriteParam;   /* données+0x20a7f4 */
-ubiU32 HIE_g_ulFakeInstanceCondition;   /* données+0x1f89e0 */
-ubiS8 LUM_g_a_cLightActive[150];   /* données+0x21608 */
-MTH4D_tdstVector LUM_g_a_stLightPositions[150];   /* données+0x216a0 */
-ubiU8 SCT_g_bOnlySpecialCharacters;   /* données+0x16bb24 */
 #endif /* R3_NATIVE */

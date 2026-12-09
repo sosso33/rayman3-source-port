@@ -30,5 +30,7 @@ void M2D_fn_vForbidExitFromMenu(void)
 #define R3_ASM_NAME(s) s
 #endif
 #endif
+ubiU32 M2D_g_bForbidExitFromMenu;   /* données+0x257294 */
+ubiS32 M2D_g_bInRevisitMode;   /* données+0x2572b8 */
 ubiU32 M2D_g_ulRevisitEnvironmentNumber;   /* données+0x2572a4 */
 #endif /* R3_NATIVE */

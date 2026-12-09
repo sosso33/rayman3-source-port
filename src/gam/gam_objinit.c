@@ -385,14 +385,3 @@ void fn_vDestroyAllHierarchy(HIE_tdstSuperObject *hRoot)
     HIE_fn_vIsolate(hRoot);
     GAM_fn_vDestroyOneActor(hRoot, 0);
 }
-
-#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
-#ifndef R3_ASM_NAME
-#ifdef __APPLE__
-#define R3_ASM_NAME(s) "_" s
-#else
-#define R3_ASM_NAME(s) s
-#endif
-#endif
-MAT_tdstTransformation *GLI_g_p_stCurrentStackMatrix;   /* données+0x1fd5c */
-#endif /* R3_NATIVE */

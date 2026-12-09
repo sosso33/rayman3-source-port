@@ -16,7 +16,7 @@ extern ubiU8 TXT_g_bTextWorkaroundRead;
 extern ubiU8 TXT_g_bTextWorkaround;
 
 /* Texture de pilote de la police déjà teintée dans la couleur 0x00RRGGBB (portage Mac ; NULL si aucune) */
-void *GetDXTextureForFontColour(ubiU32 ulColor);
+void *GetDXTextureForFontColour(ubiU32 ulColor);   /* src/txt/txt_v14.c */
 
 #define TXT_C_ucOpaque 255
 #define TXT_C_ulNoTint 0xFFFFFFFFu      /* couleur par défaut « sans teinte » (police déjà teintée) */

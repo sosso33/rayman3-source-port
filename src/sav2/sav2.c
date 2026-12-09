@@ -1314,12 +1314,16 @@ ACP_tdxBool SAV2_fn_bRemoveSaveFromDisk(char *p_szName)
 #endif
 static const int r3d_189d8[1] = {1};   /* données+0x189d8, sans nom (taille supposée) */
 static const int r3d_18aa0[1] = {1};   /* données+0x18aa0, sans nom (taille supposée) */
+char GAM_g_szPlayerGameName[20];   /* données+0x24c4d0 */
+ubiU32 M2D_g_ulUnknown2572a0;   /* données+0x2572a0 */
 ubiU8 SAV2_g_a_ucTypeSize[8];   /* données+0x24c4fc */
 ubiU8 SAV2_g_bKeyReady;   /* données+0x24c4c8 */
+ubiS32 SAV2_g_bVibrationsEnabled = 1;   /* données+0x1248c */
 const ubiS32 *SAV2_g_p_lGameOptionsTemplate = r3d_18aa0;   /* données+0x18b18 */
 const ubiS32 *SAV2_g_p_lHeaderTemplate = r3d_189d8;   /* données+0x18a98 */
 FIL_tdstFileNameList_ *SAV2_g_p_stExistingSaveFiles;   /* données+0x24c504 */
 ubiU8 *SAV2_g_p_ucBuffer;   /* données+0x24c4c4 */
+SAV2_tdstList SAV2_g_stList;   /* données+0x24c508 */
 ubiU8 SAV2_g_ucLastError;   /* données+0x24c5fc */
 ubiU8 SAV2_g_ucModuleId = 0xffu;   /* données+0x133c5 */
 ubiU32 SAV2_g_ulBufferPos;   /* données+0x24c4bc */

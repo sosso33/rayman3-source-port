@@ -538,5 +538,4 @@ ubiU32 GAM_g_ulFrameRateLimit = 0xffffffffu;   /* données+0x44d8 */
 unsigned long long GAM_g_ullMaxFrameTime;   /* données+0x1f0950 */
 unsigned long long GAM_g_ullMinFrameTime;   /* données+0x1f0958 */
 void *MAIN_g_hRestoringDataBitmap;   /* données+0x20a8b0 */
-ubiU32 VID_g_bPlayingVideoAfterLevel;   /* données+0x206c90 */
 #endif /* R3_NATIVE */

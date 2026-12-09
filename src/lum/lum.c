@@ -49,3 +49,15 @@ ubiU32 LUM_TestPosition(MTH_tdxReal *p_xPoint)
     }
     return AGO_g_ulUnknown21604;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiS8 LUM_g_a_cLightActive[150];   /* données+0x21608 */
+LUM_tdstLightPosition LUM_g_a_stLightPositions[150];   /* données+0x216a0 */
+#endif /* R3_NATIVE */

@@ -736,6 +736,8 @@ ubiS32 fn_s32StringHexa2Int(const char *p_szHexa)
 #endif
 #endif
 MTH_tdxReal TXT_g_a4_xBoundingBox[4];   /* données+0x1fafd0 */
+GLI_tdstTexture *TXT_g_a_p_stFontTextures[TXT_C_lNbFontTextures];   /* données+0x1faff8 */
+TXT_tdstFont TXT_g_a_stFonts[TXT_C_lNbFonts];   /* données+0x1fb0c4 */
 ubiS32 TXT_g_bJitter;   /* données+0x1f8b14 */
 ubiS32 TXT_g_bShowBadTextMessage = 1;   /* données+0x44f4 */
 char TXT_g_cFieldSeparator = 0x3au;   /* données+0x11c58 */

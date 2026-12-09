@@ -700,7 +700,11 @@ void fn_vInitGameLoop(void);
 ubiU8 fn_bIsEngineInPause(void);
 void fn_vEngine(ubiU8 ucParam);
 void fn_vDisplayAll(ubiU8 ucParam);
-void fn_vEmptyFunction2(ubiU8 ucParam);   /* 0x15f0c0 (vecteur données+0x6740) */
+/* 0x15f0c0 — affichage pendant la pause (GAM_g_p_fnDisplayLoop) : rien (vecteur données+0x6740) */
+void fn_vEmptyFunction2(ubiU8 ucParam)
+{
+    (void)ucParam;
+}
 void fn_vValidateAllOption(void);
 void fn_vSaveEngineClock(void);
 void GLI_fn_vInitInstantFadeIn(ubiU32 ulFrames);
@@ -865,17 +869,22 @@ void fnv_GetFirstLevelIniFile(void)
 #define R3_ASM_NAME(s) s
 #endif
 #endif
+extern char r3n_fn_vEmptyFunction2[] __asm__(R3_ASM_NAME("fn_vEmptyFunction2"));
 extern char r3n_fn_vInitDeadLoop[] __asm__(R3_ASM_NAME("fn_vInitDeadLoop"));
 ubiS32 GAM_g_a_bGeometricInTransition[GAM_C_lMaxGeometrics];   /* données+0x24d7b8 */
 GEO_tdstGeometricObject *GAM_g_a_hGeometricObjects[GAM_C_lMaxGeometrics];   /* données+0x24e7b8 */
 void *GAM_g_a_hGeometricRLI[GAM_C_lMaxGeometrics];   /* données+0x24dfb8 */
 HIE_tdstSuperObject *GAM_g_a_hTransitionCharacters[GAM_C_lMaxTransitionCharacters];   /* données+0x1f59f0 */
+void *GAM_g_a_p_fnDynamicFunctions[2];   /* données+0x278cf8 */
+ubiU8 GAM_g_bAmbianceSoundActive;   /* données+0x255731 */
 ubiU8 GAM_g_bGeometricsOfFamilies;   /* données+0x24d7b4 */
 ubiU8 GAM_g_bInitLevelLoopInProgress;   /* données+0x255a3e */
+HIE_tdstSuperObject *GAM_g_hActivationSectorWorld;   /* données+0x255734 */
 ubiS32 GAM_g_lNbTransitionCharacters;   /* données+0x1f5a68 */
 ubiS32 GAM_g_lTransitionSectorValue;   /* données+0x255a38 */
-void (*GAM_g_p_fnDisplayLoop)(ubiU8 ucParam) = 0 /* code+0x15f0c0 fn_vEmptyFunction2 : pas en C */;   /* données+0x10f00 */
-void (*GAM_g_p_fnEngineLoop)(ubiU8 ucParam) = 0 /* code+0x15f0c0 fn_vEmptyFunction2 : pas en C */;   /* données+0x10efc */
+void (*GAM_g_p_fnDisplayLoop)(ubiU8 ucParam) = (void *)r3n_fn_vEmptyFunction2;   /* données+0x10f00 */
+void (*GAM_g_p_fnEngineLoop)(ubiU8 ucParam) = (void *)r3n_fn_vEmptyFunction2;   /* données+0x10efc */
+void *GAM_g_p_stAmbianceBlockEvent;   /* données+0x278bc0 */
 GAM_tdstCallbackBlock GAM_g_stDeadLoopCallback = {0xd4f70933u, 0x4u, 0x84u, (void *)r3n_fn_vInitDeadLoop};   /* données+0x11f70 */
 MAT_tdstTransformation GAM_g_stSavedCameraGlobalMatrix;   /* données+0x25593c */
 MAT_tdstTransformation GAM_g_stSavedCameraLocalMatrix;   /* données+0x2558e8 */
@@ -888,6 +897,4 @@ ubiU32 GAM_g_ulUnknown20a7ec;   /* données+0x20a7ec */
 GEO_tdstGeometricObject **GLI_g_d_p_stTransitionObjects;   /* données+0x19b670 */
 void **GLI_g_d_p_vTransitionObjectsParams;   /* données+0x19b668 */
 ubiS32 GLI_g_lNbTransitionObjects;   /* données+0x19b66c */
-void *GLI_g_p_stLightMapTexture;   /* données+0x1dc80 */
-void *GLI_g_p_stRainMaterial;   /* données+0x19a600 */
 #endif /* R3_NATIVE */

@@ -100,3 +100,14 @@ void fn_GetPersoSighting(MTH3D_tdstVector *p_stSighting, HIE_tdstSuperObject *hS
     p_ulWord[1] ^= 0x80000000u;
     p_ulWord[2] ^= 0x80000000u;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiU32 AI_g_ulCollideRayResultA;   /* données+0x16ba70 */
+#endif /* R3_NATIVE */

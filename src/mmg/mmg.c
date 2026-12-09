@@ -178,3 +178,16 @@ void Mmg_fn_vInitSpecificBlock(ubiU8 ucBlockId, ubiU8 ucModuleId, tdstBlockInfoP
         p_cFill[3] = (char)0x6E;
     }
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+tdstBlockInfoPriv *MMG_g_a_p_stBlockInfoPriv[256];   /* données+0x274c3c */
+Mmg_tdstChannels Mmg_g_stChannels;   /* données+0x274b18 */
+ubiU8 Mmg_g_ucModuleId = 0xffu;   /* données+0x133c6 */
+#endif /* R3_NATIVE */

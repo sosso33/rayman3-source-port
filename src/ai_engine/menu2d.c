@@ -631,13 +631,10 @@ void fn_vSpecificManageMenu2D(void)
 #define R3_ASM_NAME(s) s
 #endif
 #endif
-GAM_tdstOptions GAM_g_stOptions;   /* données+0x24c480 */
-ubiS32 IPT_g_lPadInvertAxis0;   /* données+0x257274 */
-ubiS32 IPT_g_lPadInvertAxis1;   /* données+0x257278 */
 ubiS32 M2D_g_a_lSubMenuStack[5];   /* données+0x2587a8 */
+ubiS32 M2D_g_a_lTextHandles[133];   /* données+0x257060 */
 ubiU32 M2D_g_a_stEnvScore[20];   /* données+0x2572f8 */
 char *M2D_g_a_szMenuLevels[10] = {0 /* code+0x29d39c ? : pas en C */, 0 /* code+0x29d3a4 ? : pas en C */, 0 /* code+0x29d3ad ? : pas en C */, 0 /* code+0x29d3b5 ? : pas en C */, 0 /* code+0x29d3be ? : pas en C */, 0 /* code+0x29d3c6 ? : pas en C */, 0 /* code+0x29d3cf ? : pas en C */, 0 /* code+0x29d3d8 ? : pas en C */, 0 /* code+0x29d3df ? : pas en C */, 0 /* code+0x29d3e7 ? : pas en C */};   /* données+0x12510 */
-ubiU32 M2D_g_bForbidExitFromMenu;   /* données+0x257294 */
 ubiS32 M2D_g_bLoadRequested;   /* données+0x2587b8 */
 ubiS32 M2D_g_bLockedEntryGrayed = 1;   /* données+0x12478 */
 ubiS32 M2D_g_bPageFromRight;   /* données+0x258c0c */
@@ -685,6 +682,4 @@ ubiU8 M2D_g_ucNameMaxLength = 0x5u;   /* données+0x12470 */
 ubiU8 M2D_g_ucNbCineOpen;   /* données+0x26fde4 */
 ubiU32 M2D_g_ulEndOfGame;   /* données+0x257290 */
 MTH_tdxReal M2D_g_xPageTargetPos = 0x1.3800000000000p+5f;   /* données+0x12600 */
-ubiS32 SAV2_g_bVibrationsEnabled = 1;   /* données+0x1248c */
-SAV2_tdstList SAV2_g_stList;   /* données+0x24c508 */
 #endif /* R3_NATIVE */

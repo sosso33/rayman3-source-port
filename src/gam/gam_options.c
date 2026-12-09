@@ -195,7 +195,13 @@ ubiS32 GAM_g_lIniOption10ba4 = 2;   /* données+0x10ba4 */
 ubiS32 GAM_g_lIniOption10ba8 = 5;   /* données+0x10ba8 */
 ubiS32 GAM_g_lIniOption24b6a8;   /* données+0x24b6a8 */
 ubiS32 GAM_g_lIniOption24b6ac;   /* données+0x24b6ac */
+ubiS32 GAM_g_lSoundLineAmbiance = -1;   /* données+0x12150 */
+ubiS32 GAM_g_lSoundLineMenu = -1;   /* données+0x12154 */
+ubiS32 GAM_g_lSoundLineMusic = -1;   /* données+0x1214c */
+ubiS32 GAM_g_lSoundLineSound = -1;   /* données+0x12148 */
+ubiS32 GAM_g_lSoundLineVoice = -1;   /* données+0x12144 */
 GAM_tdstMicroInfo *GAM_g_p_stMicroInfo;   /* données+0x278bb4 */
+GAM_tdstOptions GAM_g_stOptions;   /* données+0x24c480 */
 ubiU8 GAM_g_ucIniOption24b638;   /* données+0x24b638 */
 ubiU32 GAM_g_ulFixClipBottom;   /* données+0x24c428 */
 ubiU32 GAM_g_ulFixClipLeft;   /* données+0x24c434 */

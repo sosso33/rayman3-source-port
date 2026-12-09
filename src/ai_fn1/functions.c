@@ -305,3 +305,14 @@ tdstNodeInterpret *fn_p_st_RLIFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     fn_vSetInteger(p_stParam, IPO_fn_ucGetRLITableIndex(fn_szGetStringFromTextOrStringParam(&stName)));
     return p_stNode;
 }
+
+#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
+#ifndef R3_ASM_NAME
+#ifdef __APPLE__
+#define R3_ASM_NAME(s) "_" s
+#else
+#define R3_ASM_NAME(s) s
+#endif
+#endif
+ubiS32 SND_g_lObjectTypeMenu = -1;   /* données+0x12138 */
+#endif /* R3_NATIVE */

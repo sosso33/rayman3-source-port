@@ -60,5 +60,6 @@ void CHEAP_DisplayAllAuras(GLD_tdstViewportAttributes *p_stVpt)
 #endif
 #endif
 tdstCheapCharacterList HIE_g_a_stCheapCharacterLists[1];   /* données+0x16bd90 */
+ubiU32 HIE_g_ulFakeInstanceCondition;   /* données+0x1f89e0 */
 ubiU32 HIE_g_ulNbCheapCharacterLists;   /* données+0x16bd8c */
 #endif /* R3_NATIVE */

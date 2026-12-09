@@ -666,5 +666,4 @@ GAM_tdstSubMapPosition *GAM_g_p_stFirstSubMapPosition;   /* données+0x255784 */
 GAM_tdstIdsToLoad GAM_g_stActorsToLoad;   /* données+0x255da0 */
 GAM_tdstIdsToLoad GAM_g_stFamiliesToLoad;   /* données+0x255db4 */
 ubiU8 GAM_g_ucNbMovedOnes;   /* données+0x255e14 */
-ubiU32 GLI_g_bDrawTransparentSpritesNow;   /* données+0x1f89e8 */
 #endif /* R3_NATIVE */

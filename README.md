@@ -424,6 +424,20 @@ coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
     (interface usnd) et la vidéo.
   - Suite : 2 916 identiques, 3 en échec (connus).
 
+- **Exécutable natif, 2026-12-09** : l'édition de liens native réussit (arm64, 0 symbole manquant).
+  - Vague 14 : dernières fonctions du jeu, dont l'initialisation de l'affichage (création de Direct3D), le curseur et
+    la lecture des vidéos ; `ColourFontDXTexture` et `fn_vEmptyFunction2`.
+  - `port/` (tout derrière des interfaces abstraites) :
+    - couche système POSIX ;
+    - fichiers et chemins ;
+    - `.ini` ;
+    - fenêtre et entrées SDL3 (Win32, DirectInput 8) ;
+    - émulation de Direct3D 8 sur une couche de rendu, dorsal null ;
+    - son : interface usnd et dorsal null, catalogue dans `docs/son_usnd.md` ;
+    - classes C++ du portage Mac en C (CString, CMacGame, CFile, CMemBuffer…).
+  - Pas encore exécuté : le chargement des niveaux en 64 bits reste à écrire (`docs/portage_natif.md`).
+  - Suite : 2 926 identiques, 3 en échec (connus).
+
 Autres outils : `tools/disas.py MOTIF` (désassemblage annoté), `tools/leafdump.py MODULES` (feuilles regroupées
 par code identique), `tools/survey.py` (appels et globales de chaque fonction), `tools/reach.py` (fonctions
 atteignables : 6 234 sur 6 240), `tools/funcindex.py`, `tools/ppcdis.py` (désassemblage llvm-mc mis en cache :

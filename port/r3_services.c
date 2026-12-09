@@ -73,3 +73,7 @@ R3_size_t R3_ByteSwapFread(void *p_vDst, R3_size_t ulSize, R3_size_t ulCount, FI
     R3_ByteSwapDataBlock(p_vDst, (int32_t)ulSize, (int32_t)ulCount);
     return ulRead;
 }
+
+/* ---- libpng : png_check_sig a disparu des versions récentes (remplacée par png_sig_cmp) ---- */
+int png_sig_cmp(const unsigned char *p_ucSig, size_t ulStart, size_t ulCount);
+int png_check_sig(const unsigned char *p_ucSig, int iCount) { return png_sig_cmp(p_ucSig, 0, (size_t)iCount) == 0; }

@@ -567,6 +567,7 @@ void INO_fn_vActualizeDeviceValueMouse(stDevice *p_stDevice)
 #define R3_ASM_NAME(s) s
 #endif
 #endif
+ubiU8 GLD_g_ucErmModuleId = 0xffu;   /* données+0x133c4 */
 struct stDevice *INO_g_a_hDevice[INO_C_lMaxDevices];   /* données+0x1ee908 */
 INO_tdstDeviceDesc INO_g_a_stDeviceDesc[INO_C_lMaxDevices];   /* données+0x1e1c80 */
 ubiU16 INO_g_a_uwKeyCodes[256];   /* données+0x1ee9b0 */

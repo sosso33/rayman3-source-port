@@ -350,14 +350,3 @@ void fn_vTreatCharactersInSector(HIE_tdstSuperObject *hSO)
         return;
     GAM_fn_vSectInfoTestChangeSectorForCharacter(hSO);
 }
-
-#ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
-#ifndef R3_ASM_NAME
-#ifdef __APPLE__
-#define R3_ASM_NAME(s) "_" s
-#else
-#define R3_ASM_NAME(s) s
-#endif
-#endif
-COL_tdfnDynamicFunction GAM_g_a_p_fnDynamicFunctions[2];   /* données+0x278cf8 */
-#endif /* R3_NATIVE */

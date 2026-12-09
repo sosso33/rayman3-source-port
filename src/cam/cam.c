@@ -4789,5 +4789,4 @@ CAM_tdstCameraConstants CAM_g_stCameraConstants;   /* données+0x20afc0 */
 CAM_tdstCameraConstants CAM_g_stSavedCameraConstants;   /* données+0x20af40 */
 tdstInternalStructurCineinfo CAM_g_stWantedInternal;   /* données+0x170d30 */
 ubiU16 CAM_g_uwNbPositionCandidates;   /* données+0x171db0 */
-ubiU8 COL_g_bNoCollisionForCameras;   /* données+0x278d14 */
 #endif /* R3_NATIVE */

@@ -609,6 +609,7 @@ ubiU32 WAT_g_bCapsOk;   /* données+0x19aef4 */
 ubiS32 WAT_g_bCapsTested;   /* données+0x19aef8 */
 ubiU32 WAT_g_bInitDone;   /* données+0x19aef0 */
 ubiS32 WAT_g_bRandomImpulseGeneration;   /* données+0x19ae64 */
+ubiS32 WAT_g_bSpreadRequested;   /* données+0x19ae58 */
 ubiU32 WAT_g_bVertexBufferReady;   /* données+0x19aefc */
 ubiS8 *WAT_g_p_cDestBits;   /* données+0x19aedc */
 ubiS8 *WAT_g_p_cSourceBits;   /* données+0x19aee0 */
@@ -628,4 +629,5 @@ ubiU32 WAT_g_ulRandomImpulsePeriod;   /* données+0x19ae60 */
 ubiU32 WAT_g_ulTextureHalfSizeMinus1 = 0x7fu;   /* données+0x10354 */
 ubiU32 WAT_g_ulTextureSize = 0x100u;   /* données+0x10350 */
 ubiU32 WAT_g_ulVertexFVF = 0x142u;   /* données+0x10358 */
+ubiU32 WAT_g_ulWaterTextureStage;   /* données+0x19ae5c */
 #endif /* R3_NATIVE */

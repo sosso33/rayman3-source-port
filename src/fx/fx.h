@@ -198,6 +198,7 @@ struct ISI_tdstColor;
 void FX_WaterFx_vProcess(FX_tdstWaterFx *p_stThis, GLI_tdstD3DMatrix *p_stMatrix);
 ubiS32 FX_WaterFx_bSetPerturbationMode(FX_tdstWaterFx *p_stThis, float *p_xPoint, ubiS32 lMode, float xForce);
 void FX_WaterFx_vPerturb(FX_tdstWaterFx *p_stThis, float *p_xPoint, float xForce);
+void FX_WaterFx_vPerturbFromCharacterPosition(FX_tdstWaterFx *p_stThis, float *p_xPoint, float xForce); /* vague 14 */
 ubiU32 FX_WaterFx_ulGetInterpolatedColor(FX_tdstWaterFx *p_stThis, float *p_xPoint, MTH3D_tdstVector *d_stPoints,
                                          struct ISI_tdstColor *d_stColors, ubiU32 ulNbPoints);
 void FX_FireFx_vProcess(FX_tdstFireFx *p_stThis, float xDeltaTime);

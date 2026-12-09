@@ -442,13 +442,15 @@ MTH_tdxReal fn_xLinkLength(LNK_tdstLinkActor *p_stActor, ubiU8 ucFrom, ubiU8 ucT
 #define R3_ASM_NAME(s) s
 #endif
 #endif
-ubiS32 LNK_g_a_lInitParams[3];   /* données+0x183130 */
+MTH3D_tdstVector AI_g_stCollideRayDirection;   /* données+0x16ba90 */
+MTH3D_tdstVector AI_g_stCollideRayOrigin;   /* données+0x16ba9c */
+ubiU32 AI_g_ulCollideRayFlags = 0xffffffffu;   /* données+0xcaa8 */
+ubiU32 AI_g_ulCollideRayResultB;   /* données+0x16ba74 */
+ubiU32 AI_g_ulCollideRayTime;   /* données+0x16ba6c */
 LNK_tdstNetEvent LNK_g_a_stNetEvents[LNK_C_uwNbNetEvents];   /* données+0x171e10 */
 ubiS32 LNK_g_bNetEventAllowed;   /* données+0x171df8 */
 ubiS32 LNK_g_bNetEventSent;   /* données+0x171dfc */
-MTH3D_tdstVector LNK_g_stDefaultCutPoint;   /* données+0x18313c */
 MTH3D_tdstVector LNK_g_stLoopDirA;   /* données+0x171dd8 */
 MTH3D_tdstVector LNK_g_stLoopDirB;   /* données+0x171dcc */
-ubiU16 LNK_g_uwNetEventCount;   /* données+0x171e0a */
 ubiU16 LNK_g_uwNetEventIndex;   /* données+0x171e08 */
 #endif /* R3_NATIVE */

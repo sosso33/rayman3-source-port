@@ -156,5 +156,4 @@ void fn_vComputeCollideResult(HIE_tdstSuperObject *hSO)
 #endif
 #endif
 ubiU32 AI_g_lMiscNo95 = 0x40u;   /* données+0xcaac */
-ubiU32 HIE_g_ulPickIgnoredFlags;   /* données+0x271db4 */
 #endif /* R3_NATIVE */

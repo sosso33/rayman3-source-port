@@ -3881,6 +3881,7 @@ MAT_tdstTransformation GLI_g_a_stMatrixStack[100];   /* données+0x1dc88 */
 GLI_tdstModifier GLI_g_a_stModifiers[100];   /* données+0x19baa8 */
 GLI_tdstTransparentWorldSprite GLI_g_a_stTransparentWorldSprites[1024];   /* données+0x18b5a8 */
 ubiU8 GLI_g_a_ucLightActivityForChar[52];   /* données+0x18b2ac */
+ubiU32 GLI_g_bDrawTransparentSpritesNow;   /* données+0x1f89e8 */
 ubiS32 GLI_g_bDriverIsOpen;   /* données+0x19adcc */
 ubiU8 GLI_g_bSendingACharacter;   /* données+0x19ada8 */
 ubiU8 GLI_g_bShadowVolumeDisabled;   /* données+0x1de7a8 */
