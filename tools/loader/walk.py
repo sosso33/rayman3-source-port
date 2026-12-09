@@ -2,11 +2,12 @@
 avec les dispositions 32 bits des en-têtes C (layouts.json, layouts.py).
   walk.py fix                 → fix.lvl
   walk.py intro_15/intro_15   → niveau (pointeurs vers le fixe comptés, non suivis)
-Options : --strict (pas d'heuristique de tableaux)."""
+Options : --strict (pas d'heuristique de tableaux), --sans-schema (sans schema/*.py), --diag."""
 import sys, json, re, struct, os, collections
 from difflib import SequenceMatcher
 M="/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
-L=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'layouts.json')))
+HERE=os.path.dirname(os.path.abspath(__file__)); BUILD=os.path.join(HERE,'..','..','build')
+L=json.load(open(os.path.join(BUILD,'loader_layouts.json')))  # layouts.py
 SC={'char':1,'signed char':1,'unsigned char':1,'_Bool':1,'short':2,'unsigned short':2,'int':4,'unsigned int':4,
     'long':4,'unsigned long':4,'float':4,'double':8,'long long':8,'unsigned long long':8}
 STRICT='--strict' in sys.argv
@@ -132,36 +133,39 @@ def field(off,t,ctx,fields=None,base=None):
     for o in range(off&~3,off+n,4):
         if o in PTR and o not in claim:
             claim[o]=('inconnu' if UNKNOWN_NAMES.match(ctx.split('.')[-1]) else 'entier',ctx,t)
-OVR_ON='--ovr' in sys.argv
+OVR_ON='--sans-schema' not in sys.argv
 GEO_ELT={1:'GEO_tdstElementIndexedTriangles',2:'GEO_tdstElementFaceMaps',3:'GEO_tdstElementSprites',4:'GEO_tdstElementTMeshes',
          5:'GEO_tdstElementPoints',6:'GEO_tdstElementLines',7:'GEO_tdstElementSpheres',8:'GEO_tdstElementAlignedBoxes',9:'GEO_tdstElementCones'}
 def h16(o): return struct.unpack_from('>h',area,o)[0]
-def ovr_linked(base):
-    t=w(base)
-    return {2:'struct tdstEngineObject *',8:'struct PO_tdstPhysicalObject *',0x10:'struct PO_tdstPhysicalObject *',
-            0x20:'struct IPO_tdstInstanciatedPhysicalObject *',0x40:'struct IPO_tdstInstanciatedPhysicalObject *',
-            4:'struct SECT_tdstSector *',0x400:'struct GEO_tdstGeometricObject *'}.get(t)
-# annotations : champ -> type réel (chaîne) ou fonction(début de l'instance) -> type
-OVR={
- 'HIE_tdstSuperObject.hLinkedObject':ovr_linked,
- 'HIE_tdstSuperObject.hLocalMatrix':'struct MAT_tdstTransformation *',
- 'HIE_tdstSuperObject.hGlobalMatrix':'struct MAT_tdstTransformation *',
- 'HIE_tdstSuperObject.hVisualBoundingVolume':'struct COL_tdstBoundingSphere *',
- 'HIE_tdstSuperObject.hCollideBoundingVolume':'struct COL_tdstBoundingSphere *',
- 'tdstObjectsTableElement.h_Target':'struct PO_tdstPhysicalObject *',
- 'tdstState.hFirstTransition':'struct tdstTransition *','tdstState.hLastTransition':'struct tdstTransition *',
- 'tdstState.h_LinkedMechanicsIdCard':'struct DNM_tdstMecBaseIdCard *',
- 'tdstState.szLevelList':'char *','tdstState.szAnimationSectionName':'char *',
- 'tdstAnim3d.p_stEvents':'struct tdstEvent *',
- 'tdstIntelligence.p_stScriptAI':'struct tdstScriptAI *',
- 'AI_tdstAIModel.p_stScriptAIIntell':'struct tdstScriptAI *','AI_tdstAIModel.p_stScriptAIReflex':'struct tdstScriptAI *',
- 'tdstObjectTypeElement.hPrevBrother':'struct tdstObjectTypeElement *',
- 'tdstFamilyList.hPrevBrother':'struct tdstFamilyList *','tdstFamilyList.hBoundingVolume':'struct COL_tdstBoundingSphere *',
- 'PO_tdstPhysicalObject.hVisualSet':'struct tdstPlayanimVisualSet *',
- 'PO_tdstPhysicalObject.hVisualBoundingVolume':'struct COL_tdstBoundingSphere *',
- 'IPO_tdstInstanciatedPhysicalObject.hPhysicalObject':'struct PO_tdstPhysicalObject *',
- 'tdstDsgVar.p_cDsgMemDefaultInit':'char *',
-}
+OVR={}
+# Schéma : chaque fichier schema/<lot>.py définit OVR = { 'Type.champ' : annotation }. Une annotation est
+#   'struct X *'                      type réel du champ (pointeur vers une instance) ;
+#   ('struct X', N)                   le champ pointe un tableau de N instances (N entier ou fonction(ctx) -> entier) ;
+#   fonction(ctx) -> l'un des deux    selon le contenu (discriminant) ; ctx.base = début de l'instance, ctx.w(o),
+#                                     ctx.h16(o), ctx.b(o) lisent la zone, ctx.field('nom') lit un champ de l'instance ;
+#   None (rendu par une fonction)     champ laissé non typé pour cette instance.
+import importlib.util, glob as _glob
+class Ctx:
+    def __init__(s,base,rec): s.base=base; s.rec=rec
+    def w(s,o): return w(o)
+    def h16(s,o): return struct.unpack_from('>h',area,o)[0]
+    def u16(s,o): return struct.unpack_from('>H',area,o)[0]
+    def b(s,o): return area[o]
+    def field(s,name):
+        for fo,ft,fn in L[s.rec][1]:
+            if fn==name:
+                n=size(ft); o=s.base+fo
+                return area[o] if n==1 else struct.unpack_from('>H',area,o)[0] if n==2 else w(o)
+        raise KeyError(s.rec+'.'+name)
+    def area(s): return area
+    def inptr(s,o): return o in PTR
+SCHEMA_FILES=sorted(_glob.glob(os.path.join(HERE,'schema','*.py')))
+for _f in SCHEMA_FILES:
+    _sp=importlib.util.spec_from_file_location('schema_'+os.path.basename(_f)[:-3],_f); _m=importlib.util.module_from_spec(_sp)
+    _sp.loader.exec_module(_m)
+    for k,v in getattr(_m,'OVR',{}).items():
+        if k in OVR: print('  ATTENTION : annotation en double',k,os.path.basename(_f))
+        OVR[k]=v
 rejects=collections.Counter(); REJ_ON='--novalid' not in sys.argv
 def valid(off,rec,fields):
     # forme : un champ pointeur vaut 0 ou est relogé ; un champ entier/réel de 4 octets n'est jamais relogé
@@ -188,7 +192,19 @@ def visit(off,rec):
         if ft=='bitfield': continue
         key=rn+'.'+fn
         if OVR_ON and key in OVR:
-            o=OVR[key]; t2=o(off) if callable(o) else o
+            o=OVR[key]; t2=o(Ctx(off,rec)) if callable(o) else o
+            if t2 is None and callable(o): continue
+            if isinstance(t2,tuple):
+                et,n=t2; n=n(Ctx(off,rec)) if callable(n) else n
+                po=off+fo
+                if po in PTR:
+                    claim[po]=('typé',key,et+'[]')
+                    if PTR[po]!=AREA_ID: ext_to_fix['typé']+=1; continue
+                    es=size(et); v=w(po)
+                    for i in range(max(0,min(int(n),1<<20))):
+                        if es==0 or v+i*es>=len(area): break
+                        field(v+i*es,et,key+'[]',None,None)
+                continue
             if t2: ft=t2
         if OVR_ON and key=='GEO_tdstGeometricObject.d_stListOfElements' and (off+fo) in PTR and (off+16) in PTR:
             n=h16(off+38); tl=w(off+16); el=w(off+fo); claim[off+fo]=('typé',key,'void *[] discriminé')
@@ -287,7 +303,7 @@ ck=collections.Counter((c[0],c[1]) for c in claim.values() if c[0]!='typé')
 print('  champs non typés (genre, champ) :'); [print('    ',k,v) for k,v in ck.most_common(25)]
 multi=collections.Counter(tuple(sorted(s)) for s in inst.values() if len(s)>1)
 print('  conflits de types fréquents :'); [print('    ',k,v) for k,v in multi.most_common(10)]
-json.dump({'claim':{str(k):v for k,v in claim.items()}},open(f'claims_{rel.replace("/","_")}.json','w'))
+json.dump({'claim':{str(k):v for k,v in claim.items()}},open(os.path.join(BUILD,f'loader_claims_{rel.replace("/","_")}.json'),'w'))
 if '--diag' in sys.argv:
     seen=collections.Counter()
     for off,ts in list(inst.items()):

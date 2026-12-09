@@ -35,6 +35,6 @@ with ThreadPoolExecutor(8) as ex:
         for k,v in recs.items():
             if k in allr and allr[k]!=v: conflicts.add(k)
             allr.setdefault(k,v)
-json.dump(allr,open("layouts.json","w"))
+import os; json.dump(allr,open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","..","build","loader_layouts.json"),"w"))
 print("structures",len(allr),"conflits de nom",len(conflicts),"échecs",len(bad))
 print(sorted(conflicts)[:30])
