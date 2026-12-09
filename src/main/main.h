@@ -12,14 +12,16 @@
 #include "../gld/gld.h"
 
 typedef struct EngMain_tdstMainInfo {
-    ubiU8 aUnknown000[0x08];
-    ubiS32 lFocusParam;                    /* +0x008 passé à fn_b_MFCWinCm_GainFocus (supposé) */
+    ubiU32 ulUnknown000;
+    ubiS32 lUnknown004;                    /* +0x004 mis à 1 par fn_b_WinMain_CreateMainWindow (début et fin) */
+    ubiS32 lFocusParam;                    /* +0x008 passé à fn_b_MFCWinCm_GainFocus (supposé) ; WinMain le passe
+                                            * aussi à fn_b_WinMain_CreateMainWindow (non nul : WS_EX_TOPMOST) */
     ubiS32 lSavedFocusParam;               /* +0x00c copie de lFocusParam à la perte du focus (supposé) */
     ubiS32 bAppliActive;                   /* +0x010 fenêtre active pour le système (supposé) */
     ubiS32 bAppliReady;                    /* +0x014 le jeu a le focus (remis à 0 à la perte du focus) */
     ubiS32 bExitRequested;                 /* +0x018 sortie demandée : fin de la boucle principale (supposé) */
     void *hDrawSemaphore;                  /* +0x01c */
-    ubiU8 aUnknown020[0x120 - 0x20];
+    char szMutexName[0x100];               /* +0x020 nom du mutex d'instance unique (« Rayman3 », WinMain) */
     char szWindowTitle[0x100];             /* +0x120 titre de la fenêtre en jeu (reprise du focus) */
     char szWindowTitlePaused[0x100];       /* +0x220 titre quand le jeu perd le focus (supposé) */
     char szWindowTitleRestoring[0x100];    /* +0x320 titre pendant le rechargement des données à la reprise */
@@ -34,6 +36,7 @@ typedef struct EngMain_tdstMainInfo {
     char szCommandLine[1];                 /* +0x440 */
 } EngMain_tdstMainInfo;
 R3_CHECK_OFFSET(EngMain_tdstMainInfo, bAppliReady, 0x14);
+R3_CHECK_OFFSET(EngMain_tdstMainInfo, szMutexName, 0x20);
 R3_CHECK_OFFSET(EngMain_tdstMainInfo, ulDeviceWidth, 0x42c);
 R3_CHECK_OFFSET(EngMain_tdstMainInfo, wGLDDevice, 0x434);
 R3_CHECK_OFFSET(EngMain_tdstMainInfo, szWindowTitle, 0x120);

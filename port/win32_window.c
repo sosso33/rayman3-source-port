@@ -26,18 +26,77 @@ typedef struct R3_MSG {               /* = src/platform/r3_port.h */
     int32_t a2_lPoint[2];
 } R3_MSG;
 
-static int r3_bQuitPosted;
+static int r3_bQuitPosted, r3_bCloseSent;
 
+/* Procédure de la fenêtre enregistrée par le jeu (RegisterClassA : fn_l_WinMain_WndProc) */
+typedef int32_t (*r3_tdfnWndProc)(void *hWnd, uint32_t uiMessage, uint32_t wParam, int32_t lParam);
+static r3_tdfnWndProc r3_p_fnWndProc;
+static void *r3_hMainWnd;
+
+#define R3_WM_CLOSE 0x0010
+
+/* Pompe les événements de l'hôte. Le focus est reporté par la colle (comme le faisait CMacGame) ; la fermeture de
+ * la fenêtre devient un WM_CLOSE rendu au jeu, que DispatchMessageA passe à sa procédure (fin propre). */
 int32_t PeekMessageA(R3_MSG *p_stMsg, void *hWnd, uint32_t uiFilterMin, uint32_t uiFilterMax, uint32_t uiRemove)
 {
-    (void)p_stMsg; (void)hWnd; (void)uiFilterMin; (void)uiFilterMax; (void)uiRemove;
+    (void)hWnd; (void)uiFilterMin; (void)uiFilterMax; (void)uiRemove;
     R3HOST_PumpEvents();
     R3GLUE_vSyncHostState();
+    if (R3HOST_IsQuitRequested() && !r3_bCloseSent) {
+        r3_bCloseSent = 1;
+        memset(p_stMsg, 0, sizeof *p_stMsg);
+        p_stMsg->hWnd = r3_hMainWnd;
+        p_stMsg->uiMessage = R3_WM_CLOSE;
+        return 1;
+    }
     return 0;
 }
 
 int32_t TranslateMessage(const R3_MSG *p_stMsg) { (void)p_stMsg; return 0; }
-int32_t DispatchMessageA(const R3_MSG *p_stMsg) { (void)p_stMsg; return 0; }
+int32_t DispatchMessageA(const R3_MSG *p_stMsg)
+{
+    if (r3_p_fnWndProc)
+        return r3_p_fnWndProc(p_stMsg->hWnd, p_stMsg->uiMessage, p_stMsg->wParam, p_stMsg->lParam);
+    return 0;
+}
+
+/* ---- Classe et création de la fenêtre (WinMain, fn_b_WinMain_CreateMainWindow) ---- */
+typedef struct R3_WNDCLASSA {         /* = src/platform/r3_port.h */
+    uint32_t ulStyle;
+    r3_tdfnWndProc p_fnWndProc;
+    int32_t lClassExtra, lWindowExtra;
+    void *hInstance, *hIcon, *hCursor, *hBackground;
+    const char *szMenuName, *szClassName;
+} R3_WNDCLASSA;
+
+uint16_t RegisterClassA(const R3_WNDCLASSA *p_stClass)
+{
+    r3_p_fnWndProc = p_stClass->p_fnWndProc;
+    return 1;
+}
+
+void *LoadIconA(void *hInstance, uint32_t ulIconName)
+{
+    (void)hInstance;
+    return (void *)(uintptr_t)(ulIconName ? ulIconName : 1);
+}
+
+#define R3_CW_USEDEFAULT ((int32_t)0x80000000)
+void *CreateWindowExA(uint32_t ulExStyle, const char *szClassName, const char *szWindowName, uint32_t ulStyle,
+                      int32_t lX, int32_t lY, int32_t lWidth, int32_t lHeight, void *hParent, void *hMenu,
+                      void *hInstance, void *p_vParam)
+{
+    (void)ulExStyle; (void)szClassName; (void)ulStyle; (void)lX; (void)lY; (void)hParent; (void)hMenu;
+    (void)hInstance; (void)p_vParam;
+    if (lWidth <= 0 || lWidth == R3_CW_USEDEFAULT)
+        lWidth = 1024;
+    if (lHeight <= 0 || lHeight == R3_CW_USEDEFAULT)
+        lHeight = 768;
+    if (!R3HOST_WindowCreate(szWindowName ? szWindowName : "Rayman 3", lWidth, lHeight, 0))
+        return NULL;
+    r3_hMainWnd = R3HOST_WindowNative();
+    return r3_hMainWnd;
+}
 int32_t DefWindowProcA(void *hWnd, uint32_t uiMessage, uint32_t wParam, int32_t lParam)
 {
     (void)hWnd; (void)uiMessage; (void)wParam; (void)lParam;

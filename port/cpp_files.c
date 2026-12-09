@@ -311,3 +311,17 @@ int32_t SystemParametersInfoA(uint32_t ulAction, uint32_t ulParam, void *p_vPara
     (void)ulAction; (void)ulParam; (void)p_vParam; (void)ulWinIni;
     return 1;
 }
+
+/* CMacGame::SetGameWindow (statique) : fenêtre Mac du jeu ; la fenêtre de l'hôte est déjà connue */
+void R3_CMacGame_SetGameWindow(void *p_stWindow, uint8_t bUnknown) { (void)p_stWindow; (void)bUnknown; }
+
+/* CDisplayManager::GetCurrentResolution : résolution courante (ResInfo : +0x04 hauteur, +0x08 largeur) */
+void R3_CDisplayManager_GetCurrentResolution(void *p_stResInfo)
+{
+    uint32_t *a_ul = p_stResInfo;
+    int w, h;
+    R3HOST_WindowGetSize(&w, &h);
+    memset(p_stResInfo, 0, 56);
+    a_ul[1] = (uint32_t)h;
+    a_ul[2] = (uint32_t)w;
+}

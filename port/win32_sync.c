@@ -294,3 +294,34 @@ void *GlobalFree(void *hMem)
     free(hMem);
     return NULL;
 }
+
+/* ---- Objets nommés (WinMain) : sémaphore de dessin, mutex d'instance unique ---- */
+static uint32_t r3_ulLastError;
+#define R3_ERROR_ALREADY_EXISTS 183u
+
+void *CreateSemaphoreA(void *p_stAttributes, int32_t lInitialCount, int32_t lMaximumCount, const char *szName)
+{
+    (void)p_stAttributes; (void)szName;
+    r3_ulLastError = 0;
+    return R3_hCreateSemaphore(lInitialCount, lMaximumCount);
+}
+
+/* Mutex nommé : une seule instance du jeu par processus (l'exclusion entre processus n'est pas reprise) */
+void *CreateMutexA(void *p_stAttributes, int32_t bInitialOwner, const char *szName)
+{
+    static char a8_64_szNames[8][64];
+    static int iNbNames;
+    (void)p_stAttributes; (void)bInitialOwner;
+    r3_ulLastError = 0;
+    for (int i = 0; szName && i < iNbNames; i++)
+        if (strcmp(a8_64_szNames[i], szName) == 0) {
+            r3_ulLastError = R3_ERROR_ALREADY_EXISTS;
+            return (void *)(uintptr_t)(i + 1);
+        }
+    if (szName && iNbNames < 8)
+        snprintf(a8_64_szNames[iNbNames++], 64, "%s", szName);
+    return (void *)(uintptr_t)(iNbNames ? iNbNames : 1);
+}
+
+uint32_t GetLastError(void) { return r3_ulLastError; }
+uint32_t SetErrorMode(uint32_t ulMode) { (void)ulMode; return 0; }

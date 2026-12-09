@@ -405,3 +405,9 @@ int32_t R3_FindClose(int32_t lHandle)
     r3_a_p_stFinds[lHandle] = NULL;
     return 0;
 }
+
+uint32_t GetCurrentDirectoryA(uint32_t ulBufferSize, char *szBuffer)
+{
+    int n = snprintf(szBuffer, ulBufferSize, "%s", R3_szGetCwd());
+    return (uint32_t)(n < 0 ? 0 : n);
+}

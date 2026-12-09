@@ -26,36 +26,36 @@ void fn_v_EngMain_MainLoop(void);
 void R3GLUE_vSyncHostState(void)
 {
     EngMain_g_stMainInfo.bAppliActive = R3HOST_HasFocus() ? 1 : 0;
-    if (R3_bQuitPosted())
-        EngMain_g_stMainInfo.bExitRequested = 1;
 }
+
+ubiS32 WinMain(void *hInstance, void *hPrevInstance, char *szCmdLine, ubiS32 lCmdShow);
+
+/* Point d'entrée natif : ce que faisait CMacGame avant d'appeler WinMain (le vrai démarrage du jeu, src/main/
+ * main_v16.c : fenêtre, sémaphore de dessin, initialisations, Direct3D, boucle principale, libérations). La ligne
+ * de commande reprend les arguments (ex. « -level:<niveau> »). */
+static ubiU8 r3glue_ucInstance;
 
 int main(int argc, char **argv)
 {
-    (void)argc;
-    (void)argv;
+    static char szCmdLine[512];
+    ubiS32 lResult;
+    R3_size_t n = 0;
+    int i;
+
+    for (i = 1; i < argc && n + 2 < sizeof szCmdLine; i++) {
+        R3_size_t k = strlen(argv[i]);
+        if (n + k + 2 >= sizeof szCmdLine)
+            break;
+        if (n)
+            szCmdLine[n++] = ' ';
+        strcpy(szCmdLine + n, argv[i]);
+        n += k;
+    }
     if (!R3HOST_Init())
         return 1;
-    if (!R3HOST_WindowCreate("Rayman 3", R3GLUE_C_lDefaultWidth, R3GLUE_C_lDefaultHeight, 0)) {
-        R3HOST_Quit();
-        return 1;
-    }
-    strcpy(EngMain_g_stMainInfo.szWindowTitle, "Rayman 3");
-    strcpy(EngMain_g_stMainInfo.szWindowTitlePaused, "Rayman 3 (pause)");
-    strcpy(EngMain_g_stMainInfo.szWindowTitleRestoring, "Rayman 3");
-    EngMain_g_stMainInfo.hApplicationWindow = R3HOST_WindowNative();
-    EngMain_g_stMainInfo.hApplicationInstance = R3HOST_WindowNative();
-    EngMain_g_stMainInfo.hDrawSemaphore = R3_hCreateSemaphore(1, 1);
-    EngMain_g_stMainInfo.ulDeviceWidth = R3GLUE_C_lDefaultWidth;
-    EngMain_g_stMainInfo.ulDeviceHeight = R3GLUE_C_lDefaultHeight;
-    EngMain_g_stMainInfo.bAppliActive = 1;
-    EngMain_g_stMainInfo.szCommandLine[0] = 0;
-
-    fn_v_EngMain_GlobalInitBeforeCreateFrame();
-    if (fn_b_WinMain_CreateEngineView())
-        fn_v_EngMain_MainLoop();
+    lResult = WinMain(&r3glue_ucInstance, NULL, szCmdLine, 1);   /* HINSTANCE : poignée quelconque non nulle */
     R3HOST_Quit();
-    return 0;
+    return (int)lResult;
 }
 
 /* 0x1997a0 — DEMO_fn_vReadAndTreatAllExtendedFlag : lecture des drapeaux étendus d'une démo enregistrée. Code mort

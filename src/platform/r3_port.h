@@ -610,4 +610,40 @@ void R3_WString_ConstructCopy(R3_CString *p_stThis, const R3_CString *p_stOther)
 void R3_WString_Concat(R3_CString *p_stResult, const R3_CString *p_stLeft, const R3_CString *p_stRight);
 void R3_WString_Assign(R3_CString *p_stThis, const R3_CString *p_stOther, ubiU32 ulPos, ubiU32 ulCount);
 
+/* Ajouts du lot demarrage, vague 16 : points d'entrée du jeu (WinMain, fn_b_WinMain_CreateMainWindow, src/main/
+ * main_v16.c). Services Win32 du portage : répertoire courant, sémaphore et mutex nommés (instance unique : erreur
+ * ERROR_ALREADY_EXISTS), mode d'erreur, icône, classe et création de la fenêtre (WNDCLASSA, 40 octets sur PowerPC).
+ * CMacGame::SetGameWindow (statique) : fenêtre Mac (WindowRef) du jeu ; CDisplayManager::GetCurrentResolution
+ * (statique) : remplit la résolution courante (ResInfo : 56 octets au plus d'après la pile de WinMain). */
+typedef struct R3_WNDCLASSA {
+    ubiU32 ulStyle;
+    ubiS32 (*p_fnWndProc)(void *hWnd, ubiU32 ulMessage, ubiU32 ulWParam, ubiS32 lLParam);
+    ubiS32 lClassExtra;
+    ubiS32 lWindowExtra;
+    void *hInstance;
+    void *hIcon;
+    void *hCursor;
+    void *hBackground;                        /* HBRUSH ou couleur système + 1 */
+    const char *szMenuName;
+    const char *szClassName;
+} R3_WNDCLASSA;
+ubiU32 GetCurrentDirectoryA(ubiU32 ulBufferSize, char *szBuffer);
+void *CreateSemaphoreA(void *p_stAttributes, ubiS32 lInitialCount, ubiS32 lMaximumCount, const char *szName);
+void *CreateMutexA(void *p_stAttributes, ubiS32 bInitialOwner, const char *szName);
+ubiU32 GetLastError(void);
+ubiU32 SetErrorMode(ubiU32 ulMode);
+void *LoadIconA(void *hInstance, ubiU32 ulIconName);
+ubiU16 RegisterClassA(const R3_WNDCLASSA *p_stClass);   /* ATOM, 0 si échec */
+void *CreateWindowExA(ubiU32 ulExStyle, const char *szClassName, const char *szWindowName, ubiU32 ulStyle,
+                      ubiS32 lX, ubiS32 lY, ubiS32 lWidth, ubiS32 lHeight, void *hParent, void *hMenu,
+                      void *hInstance, void *p_vParam);
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
+#define R3_CMacGame_SetGameWindow SetGameWindow__8CMacGameFP15OpaqueWindowPtrb
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
+#define R3_CDisplayManager_GetCurrentResolution GetCurrentResolution__15CDisplayManagerFR7ResInfo
+#endif
+void R3_CMacGame_SetGameWindow(void *p_stWindow, ubiU8 bUnknown);
+void R3_CDisplayManager_GetCurrentResolution(R3_tdstResInfo *p_stResInfo);
+
 #endif

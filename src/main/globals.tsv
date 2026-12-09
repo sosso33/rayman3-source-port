@@ -15,3 +15,4 @@ GAM_g_ullMinFrameTime	0x1f0958	8	unsigned long long : durée minimale d une tram
 GAM_g_a_ucViewportDisplayOrder	0x1f0960	4	ubiU8[4] : fenêtres de rendu à afficher, dans l ordre (si GAM_g_bUseViewportDisplayOrder)
 GAM_g_bUseViewportDisplayOrder	0x1f0964	1	ubiU8 : afficher les fenêtres dans l ordre de GAM_g_a_ucViewportDisplayOrder plutôt que de 0 au nombre de joueurs
 R3_g_p_ulCStringDefaultTextEncoding	0x560	4	const ubiU32* : entrée du TOC de la donnée importée CString::smDefaultTextEncoding (portage Mac)
+WinMain_g_lUnknown24b230	0x24b230	4	ubiS32 : mis à 1 au début de WinMain, lu par aucune fonction du fragment (rôle inconnu ; voisin de GAM_g_szTexturesCntName)
