@@ -64,7 +64,9 @@ typedef struct GEO_tdstElementIndexedTriangles {
     ubiU32 ulMultiTextureMode;                      /* +0x48 mode multitexture (GLI_C_ulMultiTexture…, src/gli/gli.h) */
     ubiS32 lValue4c;                                /* +0x4c (rôle inconnu, -1 à la création) */
 } GEO_tdstElementIndexedTriangles;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(GEO_tdstElementIndexedTriangles) == 0x50, "GEO_tdstElementIndexedTriangles");
+#endif
 R3_CHECK_OFFSET(GEO_tdstElementIndexedTriangles, d_stListOfUV, 0x18);
 R3_CHECK_OFFSET(GEO_tdstElementIndexedTriangles, ucVisibleInPortal, 0x30);
 R3_CHECK_OFFSET(GEO_tdstElementIndexedTriangles, xNbStripIndices, 0x3c);
@@ -190,7 +192,9 @@ typedef struct GEO_tdstGeometricObject {
     void *pSDC_Data;                                 /* +0x54 */
     ubiU32 ulReflectionType;                         /* +0x58 */
 } GEO_tdstGeometricObject;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(GEO_tdstGeometricObject) == 0x5c, "GEO_tdstGeometricObject (taille allouée par GEO_vCreateGeometricObject)");
+#endif
 R3_CHECK_OFFSET(GEO_tdstGeometricObject, d_stListOfElements, 0x14);
 R3_CHECK_OFFSET(GEO_tdstGeometricObject, xNbParallelBoxes, 0x2a);
 R3_CHECK_OFFSET(GEO_tdstGeometricObject, bUsedForShadowDrawing, 0x48);

@@ -1,5 +1,5 @@
 PLD_g_stLevelObjectList	0x24efb8	64	PLD_tdstLevelObjectList : objets remis à zéro au déchargement du niveau (taille inconnue)
-PLD_g_a_ulAnimBankSlotData	0x20f3b8	5200	ubiU32[13][100] : données parallèles des emplacements de banques d'animations (supposé)
+PLD_g_a_ulAnimBankSlotData	0x20f3b8	5200	void *[13][100] : données parallèles des emplacements de banques d'animations (supposé)
 PLD_g_a_stAnimBank	0x210808	26000	PLD_tdstAnimBank[100] : banques d'animations (nombre supposé)
 PLD_g_ulNbFixCharacters	0x1f5a6c	4	ubiU32 : nombre de persos du fixe dans PLD_g_a_stFixCharacterPosition
 PLD_g_a_stFixCharacterPosition	0x1f5a70	3072	PLD_tdstFixCharacterPosition[] : matrices initiales des persos du fixe (nombre maximal supposé : 32)

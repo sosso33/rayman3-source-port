@@ -8,7 +8,8 @@
 #define Mmg_C_uwErrorFatalLast 29            /* premier argument de Erm_fn_v_UpdateLastError pour Mmg (supposé) */
 #define Mmg_C_uwErrorMisaligned 2            /* GlobalAlloc a rendu une adresse mal alignée (supposé) */
 #define Mmg_C_uwErrorNotEnoughMemory 31      /* GlobalAlloc a échoué (supposé) */
-#define Mmg_C_ulFillWord 0xAAAAAAAAu         /* remplissage de débogage d'un bloc dynamique */
+/* remplissage de débogage d'un bloc dynamique (un mot ; 0xAAAAAAAA sur l'original) */
+#define Mmg_C_ulFillWord ((Mmg_tdxWord)0xAAAAAAAAAAAAAAAAull)
 #define Mmg_C_ucFillByte 0xAA                /* remplissage de débogage d'un bloc statique */
 
 extern tdstBlockInfoPriv *MMG_g_a_p_stBlockInfoPriv[];
@@ -94,8 +95,9 @@ void Mmg_fn_vDeleteBlock(ubiU8 ucBlockId, ubiU8 ucModuleId, tdstBlockInfoPriv *p
     p_stBlocksInfo[ucBlockId].p_cBeginBlock = Mmg_C_p_cNoBlock;
 }
 
-/* Arrondit ulValue au multiple de ucAlignment supérieur (ulMask = ucAlignment - 1, puissance de 2) */
-static ubiU32 Mmg_fn_ulAlignUp(ubiU32 ulValue, ubiU8 ucAlignment, ubiU32 ulMask)
+/* Arrondit ulValue (taille ou adresse) au multiple de ucAlignment supérieur (ulMask = ucAlignment - 1,
+ * puissance de 2) */
+static R3_uintptr_t Mmg_fn_ulAlignUp(R3_uintptr_t ulValue, ubiU8 ucAlignment, R3_uintptr_t ulMask)
 {
     if (ulValue & ulMask)
         ulValue = ucAlignment + (ulValue & ~ulMask);
@@ -115,17 +117,17 @@ void Mmg_fn_vInitSpecificBlock(ubiU8 ucBlockId, ubiU8 ucModuleId, tdstBlockInfoP
     char *p_cBlock;
 
     if (bStatic == 0) {
-        ucAlign = 4;
+        ucAlign = (ubiU8)Mmg_C_ulWordSize;
     } else {
         ucAlign = ucAlignment;
-        ulSize = Mmg_fn_ulAlignUp(ulSize, ucAlignment, (ubiU32)ucAlignment - 1);
+        ulSize = (ubiU32)Mmg_fn_ulAlignUp(ulSize, ucAlignment, (ubiU32)ucAlignment - 1);
         ulSize += 3;
     }
     ulMask = (ubiU32)ucAlign - 1;
-    ulSize = Mmg_fn_ulAlignUp(ulSize, ucAlign, ulMask);
+    ulSize = (ubiU32)Mmg_fn_ulAlignUp(ulSize, ucAlign, ulMask);
 
     p_cBlock = (char *)GlobalAlloc(0, ulSize);
-    if ((ubiU32)p_cBlock != Mmg_fn_ulAlignUp((ubiU32)p_cBlock, ucAlign, ulMask))
+    if ((R3_uintptr_t)p_cBlock != Mmg_fn_ulAlignUp((R3_uintptr_t)p_cBlock, ucAlign, ulMask))
         Erm_fn_v_UpdateLastError(Mmg_C_uwErrorFatalLast, Mmg_g_ucModuleId, 0, Mmg_C_uwErrorMisaligned, -1, 255, 255,
                                  NULL);
     if (p_cBlock == NULL) {
@@ -138,23 +140,24 @@ void Mmg_fn_vInitSpecificBlock(ubiU8 ucBlockId, ubiU8 ucModuleId, tdstBlockInfoP
     p_stBlock->p_cEndBlock = p_cBlock + ulSize - 1;
 
     if (bStatic == 0) {
-        ubiU32 *p_ulFill;
+        Mmg_tdxWord *p_ulFill;
 
         p_stBlock->p_cFirstFree = p_cBlock;
         p_stBlock->p_cMaxMem = p_cBlock;
-        ((ubiU32 *)p_cBlock)[0] = ulSize >> 2;      /* zone libre : taille en mots */
-        ((ubiU32 *)p_cBlock)[1] = 0;                /* zone libre suivante */
+        ((tdstFreeZone *)p_cBlock)->ulNbWords = ulSize / Mmg_C_ulWordSize;   /* zone libre : taille en mots */
+        ((tdstFreeZone *)p_cBlock)->p_stNext = NULL;                         /* zone libre suivante */
         if ((ucMode & Mmg_C_ucBlockModeFill) == 0)
             return;
+        /* sic : 2 mots retirés, mais le remplissage commence au 5e mot (déborde de 2 mots, comme l'original) */
         ulSize -= (ubiU32)(ucAlign * 2) & 0x1fe;
-        for (p_ulFill = (ubiU32 *)(p_cBlock + 16); ulSize != 0; ulSize -= ucAlign, p_ulFill++)
+        for (p_ulFill = (Mmg_tdxWord *)p_cBlock + 4; ulSize != 0; ulSize -= ucAlign, p_ulFill++)
             *p_ulFill = Mmg_C_ulFillWord;
     } else {
         char *p_cFill;
         ubiU8 ucOffset;
 
         p_stBlock->p_cMaxMem = p_cBlock + 3;
-        p_stBlock->p_cMaxMem = (char *)Mmg_fn_ulAlignUp((ubiU32)(p_cBlock + 3), ucAlign, ulMask) - 1;
+        p_stBlock->p_cMaxMem = (char *)Mmg_fn_ulAlignUp((R3_uintptr_t)(p_cBlock + 3), ucAlign, ulMask) - 1;
         p_stBlock->p_cFirstFree = Mmg_C_p_cNoBlock;
         if (ucMode & Mmg_C_ucBlockModeFill) {
             for (p_cFill = p_stBlock->p_cMaxMem + 1; !(p_cFill > p_stBlock->p_cEndBlock); p_cFill++)

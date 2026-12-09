@@ -43,7 +43,7 @@ tdstNodeInterpret *fn_p_stHitPointsAndHitPointsMaxFunction(HIE_tdstSuperObject *
     ubiU8 ucValue;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-    p_stPerso = (tdstEngineObject *)p_stParam->uParam.lValue;
+    p_stPerso = (tdstEngineObject *)p_stParam->uParam.pValue;
     switch (eFuncId) {
     case 46:
         ucValue = fn_ucGetHitPoints(p_stPerso);

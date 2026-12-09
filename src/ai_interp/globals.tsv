@@ -28,8 +28,8 @@ AI_g_stCollideRayOrigin	0x16ba9c	12	MTH3D_tdstVector : origine du rayon de fn_Co
 AI_g_stCollideRayDirection	0x16ba90	12	MTH3D_tdstVector : direction du rayon de fn_CollisionRayCast
 AI_g_ulCollideRayFlags	0xcaa8	4	ubiU32 : drapeaux du rayon de fn_CollisionRayCast (zone du TOC)
 AI_g_ulCollideRayTime	0x16ba6c	4	ubiU32 : heure du lancer de rayon (temps courant du moteur)
-AI_g_ulCollideRayResultA	0x16ba70	4	ubiU32 : remis à 0 avant le lancer de rayon (résultat supposé)
-AI_g_ulCollideRayResultB	0x16ba74	4	ubiU32 : remis à 0 avant le lancer de rayon (résultat supposé)
+AI_g_ulCollideRayResultA	0x16ba70	4	void * : matériau de collision touché par le rayon (remis à 0 avant le lancer)
+AI_g_ulCollideRayResultB	0x16ba74	4	HIE_tdstSuperObject * : super-objet touché par le rayon (remis à 0 avant le lancer)
 CSH_g_p_stCurrentCineInfo	0x1701b4	4	tdstCineinfo* : informations de la caméra shooter en cours
 CSH_g_stParams	0x1701dc	96	CSH_tdstParams : paramètres communs des caméras shooter (24 réels)
 CSH_g_lGCubeVersion	0x1701d8	4	ubiS32 : version GameCube (procédure SetGCubeVersion)

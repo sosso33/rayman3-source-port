@@ -74,7 +74,7 @@ tdstNodeInterpret *fn_p_stGameMaterialFunction(HIE_tdstSuperObject *hSO, tdstNod
         if (p_stReport != NULL)
             hMaterial = p_stReport->m_stGround.hCollidedMaterial;
     }
-    p_stParam->uParam.lValue = (ubiS32)hMaterial;
+    p_stParam->uParam.lAddress = (R3_intptr_t)hMaterial;
     p_stParam->eType = AI_C_eGetSetTypeGameMaterial;
     return p_stNode;
 }
@@ -100,7 +100,7 @@ tdstNodeInterpret *fn_p_stMiscFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     case 79:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
         fn_vSetInteger(p_stParam,
-                       fn_ulGetNumberOfAlwaysBelongingToMe(M_SuperObjectOfPerso(p_stParam->uParam.lValue)));
+                       fn_ulGetNumberOfAlwaysBelongingToMe(M_SuperObjectOfPerso(p_stParam->uParam.pValue)));
         return p_stNode;
     case 305:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
@@ -109,7 +109,7 @@ tdstNodeInterpret *fn_p_stMiscFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     case 78:
         hAlways = NULL;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-        p_stModel = (tdstEngineObject *)p_stParam->uParam.lValue;
+        p_stModel = (tdstEngineObject *)p_stParam->uParam.pValue;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
         if (p_stModel != NULL && fn_ucIsAnAlwaysModel(p_stModel)) {
             lModelType = p_stModel->h_StandardGame->otObjectModelType;
@@ -125,7 +125,7 @@ tdstNodeInterpret *fn_p_stMiscFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpr
         if (hAlways == NULL)
             p_stParam->uParam.lValue = 0;
         else
-            p_stParam->uParam.lValue = hAlways->ulTypeOfLinkedObject == HIE_C_ulActor ? (ubiS32)hAlways->hLinkedObject : 0;
+            p_stParam->uParam.pValue = hAlways->ulTypeOfLinkedObject == HIE_C_ulActor ? hAlways->hLinkedObject : NULL;
         p_stParam->eType = AI_C_eGetSetTypePerso;
         return p_stNode;
     }
@@ -157,7 +157,7 @@ tdstNodeInterpret *fn_p_stInputFunction(HIE_tdstSuperObject *hSO, tdstNodeInterp
     switch (eFuncId) {
     case 121:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-        fn_vSetInteger(p_stParam, IPT_fn_ulGetUniqueValueForHandle((void *)p_stParam->uParam.lValue));
+        fn_vSetInteger(p_stParam, IPT_fn_ulGetUniqueValueForHandle((void *)p_stParam->uParam.pValue));
         break;
     case 124:
     case 125:
@@ -203,9 +203,9 @@ tdstNodeInterpret *fn_p_stInputFunction(HIE_tdstSuperObject *hSO, tdstNodeInterp
     case 76:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
         if (eFuncId == 75)
-            fn_vSetAnalogicValue(p_stParam, (void *)p_stParam->uParam.lValue, 1);
+            fn_vSetAnalogicValue(p_stParam, (void *)p_stParam->uParam.pValue, 1);
         else if (eFuncId == 76)
-            fn_vSetAnalogicValue(p_stParam, (void *)p_stParam->uParam.lValue, 0);
+            fn_vSetAnalogicValue(p_stParam, (void *)p_stParam->uParam.pValue, 0);
         break;
     case 70:
         fn_vSetInteger(p_stParam, IPT_fn_ucGetFirstValidJoystick());
@@ -221,23 +221,23 @@ tdstNodeInterpret *fn_p_stListFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     ubiS32 eFuncId = M_FuncId(p_stNode);
     ubiU8 *p_stList;
     HIE_tdstSuperObject *hElement;
-    ubiS32 lValue;
+    void *pPerso;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-    p_stList = (ubiU8 *)p_stParam->uParam.lValue;
+    p_stList = (ubiU8 *)p_stParam->uParam.pValue;
     switch (eFuncId) {
     case 53:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
         if (fn_p_stGetPersoInList(p_stList, (ubiU8)p_stParam->uParam.lValue) == NULL) {
-            lValue = 0;
+            pPerso = NULL;
         } else {
             hElement = fn_p_stGetPersoInList(p_stList, (ubiU8)p_stParam->uParam.lValue);
             if (hElement->ulTypeOfLinkedObject != HIE_C_ulActor)
-                lValue = 0;
+                pPerso = NULL;
             else
-                lValue = (ubiS32)fn_p_stGetPersoInList(p_stList, (ubiU8)p_stParam->uParam.lValue)->hLinkedObject;
+                pPerso = fn_p_stGetPersoInList(p_stList, (ubiU8)p_stParam->uParam.lValue)->hLinkedObject;
         }
-        p_stParam->uParam.lValue = lValue;
+        p_stParam->uParam.pValue = pPerso;
         p_stParam->eType = AI_C_eGetSetTypePerso;
         break;
     case 52:

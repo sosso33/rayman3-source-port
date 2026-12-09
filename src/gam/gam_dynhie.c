@@ -13,7 +13,9 @@
 #define GAM_C_ucFlagInActiveWorld 0x04
 #define GAM_C_ucFlagTooFar 0x80
 
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(HIE_tdstSuperObject) == 0x80, "HIE_tdstSuperObject");
+#endif
 
 /* Nœud de liste de secteurs (interaction d'activité) */
 typedef struct GAM_tdstSectorNode {
@@ -80,7 +82,7 @@ ubiU8 fn_ucIsAnAlwaysObject(tdstEngineObject *p_stObject);
 ubiU8 fn_bGetIfCharacterIsInAlwaysActiveCharacterListAndDynamicallyActived(HIE_tdstSuperObject *hSO);
 void fn_vInitObjectsWhenPlayerChangeSector(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hNewSector,
                                            HIE_tdstSuperObject *hOldSector);
-ubiS32 SND_fn_s32SendRequestSound(ubiS32 lObject, ubiS32 lVoice, ubiS32 lType, ubiS32 uEvent, ubiS32 lPriority,
+ubiS32 SND_fn_s32SendRequestSound(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType, ubiS32 uEvent, ubiS32 lPriority,
                                   void (*p_fnCallback)(ubiS32));
 
 /* ---- Outils ---- */
@@ -213,14 +215,14 @@ void GAM_fn_vAddAlwaysActiveActors(ubiU8 bCheckSector)
     ubiS8 cCounter = (ubiS8)GAM_g_stEngineStructure.ulTrameNumber;
     tdstAlwaysActiveCharacter *hNode;
     HIE_tdstSuperObject *hAlways;
-    ubiU32 ulEntry, ulEnd;
+    R3_uintptr_t ulEntry, ulEnd;
     ubiS16 wNbFix, w;
 
     for (hNode = fn_hGetFirstAlwaysActiveCharNode(); hNode != NULL; hNode = fn_hGetNextAlwaysActiveCharNode(hNode, 1))
         fn_vInsertActorInDynamicHierarchy(fn_hGetCharacterInAlwaysActiveCharacterNode(hNode), bCheckSector);
 
     /* parcours borné par la fin du tableau parallèle (comparaison d'adresses, comme l'original) */
-    ulEntry = (ubiU32)GAM_g_stAlways.d_hAlwaysGenerator;
+    ulEntry = (R3_uintptr_t)GAM_g_stAlways.d_hAlwaysGenerator;
     hAlways = GAM_g_stAlways.d_stAlwaysSuperObject;
     ulEnd = ulEntry + GAM_g_stAlways.ulMaxNumberOfAlways * 4;
     for (; ulEntry < ulEnd; ulEntry += 4, hAlways++) {

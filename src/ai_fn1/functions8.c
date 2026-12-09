@@ -159,7 +159,7 @@ tdstNodeInterpret *fn_p_stGetNearestActorInCurrentSector(HIE_tdstSuperObject *hS
     if (hNearest == NULL)
         p_stParam->uParam.lValue = 0;
     else
-        p_stParam->uParam.lValue = hNearest->ulTypeOfLinkedObject == HIE_C_ulActor ? (ubiS32)hNearest->hLinkedObject : 0;
+        p_stParam->uParam.pValue = hNearest->ulTypeOfLinkedObject == HIE_C_ulActor ? hNearest->hLinkedObject : NULL;
     p_stParam->eType = AI_C_eGetSetTypePerso;
     return p_stNode;
 }
@@ -276,7 +276,7 @@ tdstNodeInterpret *fn_p_stGetZDxCenter(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     ubiU8 ucZdxType;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-    hPerso = M_SuperObjectOfPerso(p_stParam->uParam.lValue);
+    hPerso = M_SuperObjectOfPerso(p_stParam->uParam.pValue);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
     uwType = (ubiU16)p_stParam->uParam.lValue;
     p_stParam->uParam.stVector.xX = 0.0f;
@@ -360,7 +360,7 @@ tdstNodeInterpret *fn_p_stGetSPOCoordinates(HIE_tdstSuperObject *hSO, tdstNodeIn
     MTH3D_tdstVector stVector;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stSPO);
-    hSPO = (HIE_tdstSuperObject *)stSPO.uParam.lValue;
+    hSPO = (HIE_tdstSuperObject *)stSPO.uParam.pValue;
     stVector.xX = 0.0f;
     stVector.xY = 0.0f;
     stVector.xZ = 0.0f;
@@ -493,7 +493,7 @@ tdstNodeInterpret *fn_p_stMiscFuncOnTypeOfWP(HIE_tdstSuperObject *hSO, tdstNodeI
     ubiU32 ulKey;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-    p_hList = (WP_tdstTypeOfWP **)p_stParam->uParam.lValue;
+    p_hList = (WP_tdstTypeOfWP **)p_stParam->uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
     ulKey = p_stParam->uParam.lValue;
     for (p_stElement = *p_hList; p_stElement != NULL; p_stElement = p_stElement->p_stNext) {
@@ -519,7 +519,7 @@ tdstNodeInterpret *fn_p_stGetCloserNetwork(HIE_tdstSuperObject *hSO, tdstNodeInt
     stPosition.xY = p_stParam->uParam.stVector.xY;
     stPosition.xZ = p_stParam->uParam.stVector.xZ;
     if (eFuncId == 171) {
-        p_stParam->uParam.lValue = (ubiS32)WPG_fn_hGetNearestGraph(&stPosition);
+        p_stParam->uParam.pValue = WPG_fn_hGetNearestGraph(&stPosition);
         p_stParam->eType = AI_C_eGetSetTypeGraph;
     } else {
         fn_vOnAIErm_M_UpdateLastError(AI_C_uwErrorUnknownFunctionId, NULL);
@@ -590,11 +590,11 @@ tdstNodeInterpret *fn_p_stGetLastCollisionActor(HIE_tdstSuperObject *hSO, tdstNo
         return p_stNode;
     }
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stPerso);
-    hCollided = fn_hSuperObjectGetLastCollidedCharacter(M_SuperObjectOfPerso(stPerso.uParam.lValue));
+    hCollided = fn_hSuperObjectGetLastCollidedCharacter(M_SuperObjectOfPerso(stPerso.uParam.pValue));
     if (hCollided == NULL)
         p_stParam->uParam.lValue = 0;
     else
-        p_stParam->uParam.lValue = hCollided->ulTypeOfLinkedObject == HIE_C_ulActor ? (ubiS32)hCollided->hLinkedObject : 0;
+        p_stParam->uParam.pValue = hCollided->ulTypeOfLinkedObject == HIE_C_ulActor ? hCollided->hLinkedObject : NULL;
     p_stParam->eType = AI_C_eGetSetTypePerso;
     return p_stNode;
 }

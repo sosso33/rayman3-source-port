@@ -164,7 +164,9 @@ char *MNC_fn_pcLoadAreaWithAllocator(char *szName, ubiU32 ulArea, MNC_tdfnAlloca
         return NULL;
     _close(hFile);
 
-    /* pointeurs internes à la zone chargée : on y ajoute le début de la zone désignée */
+    /* pointeurs internes à la zone chargée : on y ajoute le début de la zone désignée.
+     * 64 bits : relogement sur des mots de 32 bits du fichier ; le chargeur natif traduira les structures
+     * (avertissements laissés exprès, voir docs/portage_natif.md) */
     p_stPatched = MNC_g_a_stAreaPointers[ulArea].d_stPointers;
     ulNbInternal = *(ubiU32 *)p_vPtrFile;
     p_stInternal = (MNC_tdstPtrInternal *)((ubiU32 *)p_vPtrFile + 1);

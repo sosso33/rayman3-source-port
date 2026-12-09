@@ -32,7 +32,7 @@ typedef struct IPT_tdstEntryElement IPT_tdstEntryElement;
 typedef union IPT_tduKeyWordParam {
     ubiS16 swValue;                                  /* code de mot-clé ou paramètre (touche, bouton…) */
     IPT_tdstEntryElement *hEntry;                    /* action en paramètre */
-    ubiU32 ulBits;                                   /* le mot entier, pour les copies */
+    ubiU32 ulBits;                                   /* le mot entier (32 bits ; en 64 bits, copier l'union) */
 } IPT_tduKeyWordParam;
 
 typedef struct IPT_tdstKeyWordElement {
@@ -43,7 +43,9 @@ typedef struct IPT_tdstKeyWordElement {
     ubiU8 ucMaxCounterInput;                         /* +0x0a */
 } IPT_tdstKeyWordElement;
 R3_CHECK_OFFSET(IPT_tdstKeyWordElement, ucMaxCounterInput, 0x0a);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(IPT_tdstKeyWordElement) == 12, "IPT_tdstKeyWordElement");
+#endif
 
 struct IPT_tdstEntryElement {
     ubiU32 ulNumberOfKeyWordElement;                 /* +0x00 */

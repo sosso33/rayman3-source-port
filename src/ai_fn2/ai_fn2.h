@@ -74,7 +74,9 @@ typedef struct AI_tdstBatchEntry_ {
     ubiU8 ucType;                             /* +0x20 */
     ubiU8 aPad21[3];
 } AI_tdstBatchEntry_;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(AI_tdstBatchEntry_) == 36, "AI_tdstBatchEntry_");
+#endif
 R3_CHECK_OFFSET(AI_tdstBatchEntry_, uData.stOrientation.ucMode, 0x1e);
 R3_CHECK_OFFSET(AI_tdstBatchEntry_, ucType, 0x20);
 

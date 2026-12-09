@@ -135,7 +135,7 @@ GLI_g_p_stVB3DVertexBuffer	0x19a5c8	4	IDirect3DVertexBuffer8* : tampon de GLI_g_
 GLI_g_ulNbSpriteVertices	0x19a5bc	4	ubiU32 : sommets déjà écrits dans le tampon des sprites (4 par sprite)
 GLI_g_lFirstUndrawnVertexInVB3D	0x19a5cc	4	ubiS32 : premier sommet du tampon 3D pas encore dessiné
 GLI_g_p_stWorldSpriteMaterial	0x19a5d4	4	GLI_tdstMaterial* : matériau des sprites du monde en attente de dessin
-GLI_g_ulSpriteEngineUnknown5d0	0x19a5d0	4	ubiU32 : compteur du moteur de sprites (rôle inconnu)
+GLI_g_ulSpriteEngineUnknown5d0	0x19a5d0	4	R3_uintptr_t : adresse de la texture des sprites du monde en cours (M_LockVB3DOpt)
 GLI_g_bSinusTableNotComputed	0x44ac	1	ubiU8 : table des cosinus de l'effet sinusoïdal pas encore calculée (zone du TOC)
 GLI_g_p_stMaterialForBlit	0x18ac0c	4	GLI_tdstMaterial* : matériau de la texture de copie
 GLI_g_a_bVB3DLocked	0x19a5c4	4	ubiU8[4] : tampon 3D n° i verrouillé (taille d'après l'écart)

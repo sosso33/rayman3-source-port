@@ -246,7 +246,7 @@ tdstNodeInterpret *fn_p_stMiscProcOnTypeOfWP(HIE_tdstSuperObject *hSO, tdstNodeI
     ubiU8 ucMode;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_hList = (WP_tdstTypeOfWP **)stParam.uParam.lValue;
+    p_hList = (WP_tdstTypeOfWP **)stParam.uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     ulType = stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -324,7 +324,7 @@ tdstNodeInterpret *fn_p_stSetCoordWP(HIE_tdstSuperObject *hSO, tdstNodeInterpret
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stWayPointParam);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     stPos = stParam.uParam.stVector;
-    hWayPoint = (WP_tdstWayPoint *)stWayPointParam.uParam.lValue;
+    hWayPoint = (WP_tdstWayPoint *)stWayPointParam.uParam.pValue;
     if ((ubiU8)WP_fnb_WayPoint_IsDynamic(hWayPoint) == 0) {
         WP_fnv_WayPoint_SetVertex(hWayPoint, &stPos);
         return p_stNode;
@@ -353,7 +353,7 @@ tdstNodeInterpret *fn_p_stSetRadiusWP(HIE_tdstSuperObject *hSO, tdstNodeInterpre
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stWayPointParam);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    WP_fnv_WayPoint_SetRadius((WP_tdstWayPoint *)stWayPointParam.uParam.lValue, stParam.uParam.xValue);
+    WP_fnv_WayPoint_SetRadius((WP_tdstWayPoint *)stWayPointParam.uParam.pValue, stParam.uParam.xValue);
     return p_stNode;
 }
 
@@ -550,7 +550,7 @@ tdstNodeInterpret *fn_p_stSetScrollSpeed(HIE_tdstSuperObject *hSO, tdstNodeInter
     MTH_tdxReal xU;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hMaterial = (GLI_tdstMaterial *)stParam.uParam.lValue;
+    hMaterial = (GLI_tdstMaterial *)stParam.uParam.pValue;
     if (eProcId == AI_C_eProcScrollSpeed) {
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         xU = stParam.uParam.xValue / AI_C_xPercent;
@@ -579,7 +579,7 @@ tdstNodeInterpret *fn_p_stReinitGraphProcedure(HIE_tdstSuperObject *hSO, tdstNod
     tdstGetSetParam stParam = {{0}, 0};
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    WPG_fn_vReinitGraph((void *)stParam.uParam.lValue);
+    WPG_fn_vReinitGraph((void *)stParam.uParam.pValue);
     return p_stNode;
 }
 
@@ -624,7 +624,7 @@ tdstNodeInterpret *fn_p_stSetLight(HIE_tdstSuperObject *hSO, tdstNodeInterpret *
 
     if (eProcId != AI_C_eProcComputeSectorsOff && eProcId != AI_C_eProcComputeSectorsOn) {
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        hLight = (void *)stParam.uParam.lValue;
+        hLight = (void *)stParam.uParam.pValue;
     }
     switch (eProcId) {
     case AI_C_eProcLightState:

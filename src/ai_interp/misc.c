@@ -96,15 +96,19 @@ ubiU8 Erm_fn_ucInitErrMsg(void)
 typedef struct Mmg_tdstBlockInfo {
     char *p_cBeginBlock;                   /* +0x00 (0xffffffff : bloc absent) */
     char *p_cEndBlock;                     /* +0x04 */
-    ubiU8 aUnknown08[8];
+    char *p_cFirstFree;                    /* +0x08 (vue de tdstBlockInfoPriv, src/mmg/mmg.h : même taille en natif) */
+    char *p_cMaxMem;                       /* +0x0c */
 } Mmg_tdstBlockInfo;
+R3_CHECK_OFFSET(Mmg_tdstBlockInfo, p_cMaxMem, 0x0c);
 
 /* Mode d'allocation (8 octets) */
 typedef struct Mmg_tdstModeInfo {
     ubiU8 ucUnknown00;
     ubiU8 ucBlockId;                       /* +0x01 bloc statique, 255 : allocation dynamique (supposé) */
-    ubiU8 aUnknown02[6];
+    ubiU8 aPad02[2];
+    void *p_stBlock;                       /* +0x04 (vue de Mmg_tdstCurrentMode, src/mmg/mmg.h) */
 } Mmg_tdstModeInfo;
+R3_CHECK_OFFSET(Mmg_tdstModeInfo, p_stBlock, 0x04);
 
 #define Mmg_C_uwNoBlock 0xffff
 #define Mmg_C_ucDynamicBlock 255
@@ -502,9 +506,9 @@ void fn_vSetUnusedTextures(tdstEngineObject *p_stEngineObject)
 {
     /* table d'objets courante (+0x10 des données 3D) → ses entrées (+4) → objet physique de la première
      * entrée (+4) → jeu de visuels (+0) (supposé) */
-    void *hObjectsTable = *(void **)((char *)p_stEngineObject->h_3dData + 0x10);
-    void **d_vEntries = *(void ***)((char *)hObjectsTable + 4);
-    void *p_vEntry = d_vEntries[1];
+    tdstObjectsTablesList *hObjectsTable = p_stEngineObject->h_3dData->h_CurrentObjectsTable;
+    tdstObjectsTableElement *d_stEntries = hObjectsTable->d_stObjectsTable;
+    void *p_vEntry = d_stEntries[0].h_Target;
     GEO_tdstGeometricObject *p_stObject;
     MTH_tdxReal xThreshold;
     ubiU32 i;

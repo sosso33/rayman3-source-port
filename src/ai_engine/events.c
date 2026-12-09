@@ -37,7 +37,7 @@ extern ubiS32 SND_g_lObjectTypeAmbiance;
 extern ubiS32 SND_g_lObjectTypeMenu;
 extern ubiU16 GAM_g_uwNoEventSound;
 
-ubiS32 SND_fn_s32SendRequestSemaphoreSound(ubiS32 lParam, HIE_tdstSuperObject *hSO, ubiS32 lChannelObject,
+ubiS32 SND_fn_s32SendRequestSemaphoreSound(ubiS32 lParam, HIE_tdstSuperObject *hSO, R3_intptr_t lChannelObject,
                                            ubiS32 lType, ubiS32 lEvent, ubiS32 lPriority,
                                            void (*p_fnCallback)(ubiS32));
 void PLA_fn_vRefreshGlobalMatrixUnderCharacter(HIE_tdstSuperObject *hSO);
@@ -62,13 +62,13 @@ void fn_vPlayEvent(tdstEvent *p_stEvent, ubiU8 ucMode, HIE_tdstSuperObject *hSO)
 
     switch (p_stDesc->ucTypeOfEvent) {
     case C_ucEventSound: {
-        ubiS32 lChannelObject = -1;
+        R3_intptr_t lChannelObject = -1;
         ubiS32 lType;
 
         if (p_stEvent->bHasChannel != 0) {
             HIE_tdstSuperObject *hObject = fn_hEventChannelObject(hSO, p_stEvent);
 
-            lChannelObject = hObject != NULL ? (ubiS32)hObject : -1;
+            lChannelObject = hObject != NULL ? (R3_intptr_t)hObject : -1;
         }
         switch (p_stDesc->ucSoundType) {
         case C_ucSoundTypeSound:

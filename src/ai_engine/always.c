@@ -19,10 +19,11 @@ void fn_vKillEngineObjectOrAlwaysByPointer(tdstEngineObject *p_stObject);
 void fn_vInitOneObject(tdstEngineObject *p_stObject, ubiU32 eObjectInit);
 void fn_vDesinitOneObject(tdstEngineObject *p_stObject, ubiU32 eObjectInit);
 
-/* Fin du tableau des générateurs, adresse calculée modulo 2^32 comme l'original (et comparée non signée : sans
- * cela, clang suppose que l'arithmétique de pointeurs ne déborde pas) */
+/* Fin du tableau des générateurs, adresse calculée en entier comme l'original (modulo 2^32 sur la cible 32 bits ;
+ * et comparée non signée : sans cela, clang suppose que l'arithmétique de pointeurs ne déborde pas) */
 #define M_p_hAlwaysGeneratorEnd(p_hFirst) \
-    ((HIE_tdstSuperObject **)((ubiU32)(p_hFirst) + (GAM_g_stAlways.ulMaxNumberOfAlways << 2)))
+    ((HIE_tdstSuperObject **)((R3_uintptr_t)(p_hFirst) + \
+                              GAM_g_stAlways.ulMaxNumberOfAlways * sizeof(HIE_tdstSuperObject *)))
 
 /* ---- Liste des persos toujours actifs ---- */
 
@@ -162,7 +163,7 @@ void fn_vClearUnusedAlwaysInDemoMode(void)
     HIE_tdstSuperObject **p_hGenerator = GAM_g_stAlways.d_hAlwaysGenerator;
     HIE_tdstSuperObject **p_hEnd = M_p_hAlwaysGeneratorEnd(p_hGenerator);
 
-    for (; (ubiU32)p_hGenerator < (ubiU32)p_hEnd; p_hGenerator++, hSO++)
+    for (; (R3_uintptr_t)p_hGenerator < (R3_uintptr_t)p_hEnd; p_hGenerator++, hSO++)
         if (*p_hGenerator == NULL)
             hSO->hNextBrother = NULL;
 }
@@ -174,7 +175,7 @@ void fn_vKillAllAlwaysInNonActiveSectors(void)
     HIE_tdstSuperObject *hSO = GAM_g_stAlways.d_stAlwaysSuperObject;
     HIE_tdstSuperObject **p_hEnd = M_p_hAlwaysGeneratorEnd(p_hGenerator);
 
-    for (; (ubiU32)p_hGenerator < (ubiU32)p_hEnd; hSO++, p_hGenerator++) {
+    for (; (R3_uintptr_t)p_hGenerator < (R3_uintptr_t)p_hEnd; hSO++, p_hGenerator++) {
         tdstEngineObject *p_stObject = M_hEngineObject(hSO);
         tdstStandardGame *p_stStdGame = p_stObject->h_StandardGame;
 
@@ -221,7 +222,7 @@ void fn_vKillAllAlwaysModel(void)
 #define C_uwErmErrorKillNoModel 72             /* (supposé) */
 
 ubiU8 TFMT_ucClearNumberOfCurrentTextAffiche(HIE_tdstSuperObject *hSO);
-void SND_fn_vKillObjectSound2(ubiS32 lObject, ubiS32 lType);
+void SND_fn_vKillObjectSound2(R3_intptr_t lObject, ubiS32 lType);
 extern ubiS32 SND_g_lObjectTypeVoice;
 
 /* 0x1a7450 — détruit l'objet « always » de ce type personnel : textes et sons coupés, emplacement libéré,
@@ -233,7 +234,7 @@ void fn_vKillAlwaysByPersonalType(ubiS32 lPersonalType)
     tdstEngineObject *p_stObject;
 
     TFMT_ucClearNumberOfCurrentTextAffiche(hSO);
-    SND_fn_vKillObjectSound2((ubiS32)hSO, SND_g_lObjectTypeVoice);
+    SND_fn_vKillObjectSound2((R3_intptr_t)hSO, SND_g_lObjectTypeVoice);
     p_stObject = M_hEngineObject(hSO);
     if (p_stObject->h_StandardGame->otObjectModelType == C_lFamilyTypeNone) {
         Erm_fn_v_UpdateLastError(C_uwErmCallerAlways, GAM_g_ucModuleId, 0, C_uwErmErrorKillNoModel, -1, 0, 0, NULL);
@@ -303,7 +304,9 @@ typedef struct tdstAlwaysBlockFunctions {
     void (*p_fnInit)(tdstEngineObject *p_stObject, ubiU32 eObjectInit); /* +0x10 */
     void *p_vDesinit;                         /* +0x14 */
 } tdstAlwaysBlockFunctions;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(tdstAlwaysBlockFunctions) == 24, "tdstAlwaysBlockFunctions");
+#endif
 
 extern tdstAlwaysBlockFunctions GAM_g_a_stEngineObjectBlockFunctions[C_lNbEngineObjectBlocks];
 extern HIE_tdstSuperObject *GAM_g_hSectorWorld;
@@ -569,13 +572,66 @@ HIE_tdstSuperObject *fn_p_stAllocateAlways(ubiS32 lModel, HIE_tdstSuperObject *h
 #define R3_ASM_NAME(s) s
 #endif
 #endif
+extern char r3n_CAM_fn_ulCineinfoSizeOf[] __asm__(R3_ASM_NAME("CAM_fn_ulCineinfoSizeOf"));
+extern char r3n_CAM_fn_vCineinfoAlloc[] __asm__(R3_ASM_NAME("CAM_fn_vCineinfoAlloc"));
+extern char r3n_CAM_fn_vCineinfoCopyClone[] __asm__(R3_ASM_NAME("CAM_fn_vCineinfoCopyClone"));
+extern char r3n_CAM_fn_vCineinfoDesinit[] __asm__(R3_ASM_NAME("CAM_fn_vCineinfoDesinit"));
+extern char r3n_CAM_fn_vCineinfoFree[] __asm__(R3_ASM_NAME("CAM_fn_vCineinfoFree"));
+extern char r3n_CAM_fn_vCineinfoInit[] __asm__(R3_ASM_NAME("CAM_fn_vCineinfoInit"));
 extern char r3n_fn_ul3dDataSizeOf[] __asm__(R3_ASM_NAME("fn_ul3dDataSizeOf"));
+extern char r3n_fn_ulCollSetSizeOf[] __asm__(R3_ASM_NAME("fn_ulCollSetSizeOf"));
+extern char r3n_fn_ulLightSizeOf[] __asm__(R3_ASM_NAME("fn_ulLightSizeOf"));
+extern char r3n_fn_ulMSSoundSizeOf[] __asm__(R3_ASM_NAME("fn_ulMSSoundSizeOf"));
+extern char r3n_fn_ulMicroSizeOf[] __asm__(R3_ASM_NAME("fn_ulMicroSizeOf"));
+extern char r3n_fn_ulSectInfoSizeOf[] __asm__(R3_ASM_NAME("fn_ulSectInfoSizeOf"));
+extern char r3n_fn_ulStdGameSizeOf[] __asm__(R3_ASM_NAME("fn_ulStdGameSizeOf"));
 extern char r3n_fn_v3dDataAlloc[] __asm__(R3_ASM_NAME("fn_v3dDataAlloc"));
 extern char r3n_fn_v3dDataCopyClone[] __asm__(R3_ASM_NAME("fn_v3dDataCopyClone"));
 extern char r3n_fn_v3dDataDesinit[] __asm__(R3_ASM_NAME("fn_v3dDataDesinit"));
 extern char r3n_fn_v3dDataFree[] __asm__(R3_ASM_NAME("fn_v3dDataFree"));
 extern char r3n_fn_v3dDataInit[] __asm__(R3_ASM_NAME("fn_v3dDataInit"));
-tdstAlwaysBlockFunctions GAM_g_a_stEngineObjectBlockFunctions[C_lNbEngineObjectBlocks] = {{(void *)r3n_fn_v3dDataCopyClone, (void *)r3n_fn_ul3dDataSizeOf, (void *)r3n_fn_v3dDataAlloc, (void *)r3n_fn_v3dDataFree, (void *)r3n_fn_v3dDataInit, (void *)r3n_fn_v3dDataDesinit}};   /* données+0x12b80 */
+extern char r3n_fn_vBrainAlloc[] __asm__(R3_ASM_NAME("fn_vBrainAlloc"));
+extern char r3n_fn_vBrainCopyClone[] __asm__(R3_ASM_NAME("fn_vBrainCopyClone"));
+extern char r3n_fn_vBrainDesinit[] __asm__(R3_ASM_NAME("fn_vBrainDesinit"));
+extern char r3n_fn_vBrainInit[] __asm__(R3_ASM_NAME("fn_vBrainInit"));
+extern char r3n_fn_vCollSetAlloc[] __asm__(R3_ASM_NAME("fn_vCollSetAlloc"));
+extern char r3n_fn_vCollSetCopyClone[] __asm__(R3_ASM_NAME("fn_vCollSetCopyClone"));
+extern char r3n_fn_vCollSetDesinit[] __asm__(R3_ASM_NAME("fn_vCollSetDesinit"));
+extern char r3n_fn_vCollSetFree[] __asm__(R3_ASM_NAME("fn_vCollSetFree"));
+extern char r3n_fn_vCollSetInit[] __asm__(R3_ASM_NAME("fn_vCollSetInit"));
+extern char r3n_fn_vDynamAlloc[] __asm__(R3_ASM_NAME("fn_vDynamAlloc"));
+extern char r3n_fn_vDynamCopyClone[] __asm__(R3_ASM_NAME("fn_vDynamCopyClone"));
+extern char r3n_fn_vDynamDesinit[] __asm__(R3_ASM_NAME("fn_vDynamDesinit"));
+extern char r3n_fn_vDynamFree[] __asm__(R3_ASM_NAME("fn_vDynamFree"));
+extern char r3n_fn_vDynamInit[] __asm__(R3_ASM_NAME("fn_vDynamInit"));
+extern char r3n_fn_vLightAlloc[] __asm__(R3_ASM_NAME("fn_vLightAlloc"));
+extern char r3n_fn_vLightCopyClone[] __asm__(R3_ASM_NAME("fn_vLightCopyClone"));
+extern char r3n_fn_vLightDesinit[] __asm__(R3_ASM_NAME("fn_vLightDesinit"));
+extern char r3n_fn_vLightFree[] __asm__(R3_ASM_NAME("fn_vLightFree"));
+extern char r3n_fn_vLightInit[] __asm__(R3_ASM_NAME("fn_vLightInit"));
+extern char r3n_fn_vMSSoundAlloc[] __asm__(R3_ASM_NAME("fn_vMSSoundAlloc"));
+extern char r3n_fn_vMSSoundCopyClone[] __asm__(R3_ASM_NAME("fn_vMSSoundCopyClone"));
+extern char r3n_fn_vMSSoundDesinit[] __asm__(R3_ASM_NAME("fn_vMSSoundDesinit"));
+extern char r3n_fn_vMSSoundFree[] __asm__(R3_ASM_NAME("fn_vMSSoundFree"));
+extern char r3n_fn_vMSSoundInit[] __asm__(R3_ASM_NAME("fn_vMSSoundInit"));
+extern char r3n_fn_vMSWayAlloc[] __asm__(R3_ASM_NAME("fn_vMSWayAlloc"));
+extern char r3n_fn_vMSWayCopyClone[] __asm__(R3_ASM_NAME("fn_vMSWayCopyClone"));
+extern char r3n_fn_vMSWayDesinit[] __asm__(R3_ASM_NAME("fn_vMSWayDesinit"));
+extern char r3n_fn_vMSWayInit[] __asm__(R3_ASM_NAME("fn_vMSWayInit"));
+extern char r3n_fn_vMicroAlloc[] __asm__(R3_ASM_NAME("fn_vMicroAlloc"));
+extern char r3n_fn_vMicroCopyClone[] __asm__(R3_ASM_NAME("fn_vMicroCopyClone"));
+extern char r3n_fn_vMicroDesinit[] __asm__(R3_ASM_NAME("fn_vMicroDesinit"));
+extern char r3n_fn_vMicroInit[] __asm__(R3_ASM_NAME("fn_vMicroInit"));
+extern char r3n_fn_vSectInfoAlloc[] __asm__(R3_ASM_NAME("fn_vSectInfoAlloc"));
+extern char r3n_fn_vSectInfoDesinit[] __asm__(R3_ASM_NAME("fn_vSectInfoDesinit"));
+extern char r3n_fn_vSectInfoFree[] __asm__(R3_ASM_NAME("fn_vSectInfoFree"));
+extern char r3n_fn_vSectInfoInit[] __asm__(R3_ASM_NAME("fn_vSectInfoInit"));
+extern char r3n_fn_vStdGameAlloc[] __asm__(R3_ASM_NAME("fn_vStdGameAlloc"));
+extern char r3n_fn_vStdGameCopyClone[] __asm__(R3_ASM_NAME("fn_vStdGameCopyClone"));
+extern char r3n_fn_vStdGameDesinit[] __asm__(R3_ASM_NAME("fn_vStdGameDesinit"));
+extern char r3n_fn_vStdGameFree[] __asm__(R3_ASM_NAME("fn_vStdGameFree"));
+extern char r3n_fn_vStdGameInit[] __asm__(R3_ASM_NAME("fn_vStdGameInit"));
+tdstAlwaysBlockFunctions GAM_g_a_stEngineObjectBlockFunctions[C_lNbEngineObjectBlocks] = {{(void *)r3n_fn_v3dDataCopyClone, (void *)r3n_fn_ul3dDataSizeOf, (void *)r3n_fn_v3dDataAlloc, (void *)r3n_fn_v3dDataFree, (void *)r3n_fn_v3dDataInit, (void *)r3n_fn_v3dDataDesinit}, {(void *)r3n_fn_vStdGameCopyClone, (void *)r3n_fn_ulStdGameSizeOf, (void *)r3n_fn_vStdGameAlloc, (void *)r3n_fn_vStdGameFree, (void *)r3n_fn_vStdGameInit, (void *)r3n_fn_vStdGameDesinit}, {(void *)r3n_fn_vDynamCopyClone, 0 /* code+0x183150 fn_ulDynamSizeOf : pas en C */, (void *)r3n_fn_vDynamAlloc, (void *)r3n_fn_vDynamFree, (void *)r3n_fn_vDynamInit, (void *)r3n_fn_vDynamDesinit}, {(void *)r3n_fn_vBrainCopyClone, 0 /* code+0x17e970 fn_ulBrainSizeOf : pas en C */, (void *)r3n_fn_vBrainAlloc, 0 /* code+0x17e820 fn_vBrainFree : pas en C */, (void *)r3n_fn_vBrainInit, (void *)r3n_fn_vBrainDesinit}, {(void *)r3n_CAM_fn_vCineinfoCopyClone, (void *)r3n_CAM_fn_ulCineinfoSizeOf, (void *)r3n_CAM_fn_vCineinfoAlloc, (void *)r3n_CAM_fn_vCineinfoFree, (void *)r3n_CAM_fn_vCineinfoInit, (void *)r3n_CAM_fn_vCineinfoDesinit}, {(void *)r3n_fn_vCollSetCopyClone, (void *)r3n_fn_ulCollSetSizeOf, (void *)r3n_fn_vCollSetAlloc, (void *)r3n_fn_vCollSetFree, (void *)r3n_fn_vCollSetInit, (void *)r3n_fn_vCollSetDesinit}, {(void *)r3n_fn_vMSWayCopyClone, 0 /* code+0x187f20 fn_ulMSWaySizeOf : pas en C */, (void *)r3n_fn_vMSWayAlloc, 0 /* code+0x187cf0 fn_vMSWayFree : pas en C */, (void *)r3n_fn_vMSWayInit, (void *)r3n_fn_vMSWayDesinit}, {(void *)r3n_fn_vLightCopyClone, (void *)r3n_fn_ulLightSizeOf, (void *)r3n_fn_vLightAlloc, (void *)r3n_fn_vLightFree, (void *)r3n_fn_vLightInit, (void *)r3n_fn_vLightDesinit}, {0 /* code+0x188be0 fn_vSectInfoCopyClone : pas en C */, (void *)r3n_fn_ulSectInfoSizeOf, (void *)r3n_fn_vSectInfoAlloc, (void *)r3n_fn_vSectInfoFree, (void *)r3n_fn_vSectInfoInit, (void *)r3n_fn_vSectInfoDesinit}, {(void *)r3n_fn_vMicroCopyClone, (void *)r3n_fn_ulMicroSizeOf, (void *)r3n_fn_vMicroAlloc, 0 /* code+0x184970 fn_vMicroFree : pas en C */, (void *)r3n_fn_vMicroInit, (void *)r3n_fn_vMicroDesinit}, {(void *)r3n_fn_vMSSoundCopyClone, (void *)r3n_fn_ulMSSoundSizeOf, (void *)r3n_fn_vMSSoundAlloc, (void *)r3n_fn_vMSSoundFree, (void *)r3n_fn_vMSSoundInit, (void *)r3n_fn_vMSSoundDesinit}};   /* données+0x12b80 */
 ubiS32 GAM_g_bKeepAlwaysModelsInFix;   /* données+0x24d7b0 */
 ubiS32 GAM_g_lDemoAlwaysIndex = -1;   /* données+0x4568 */
 ubiS32 HIE_g_lGlobalMatrixFrameCounter;   /* données+0x27514c */

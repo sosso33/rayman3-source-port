@@ -95,7 +95,7 @@ ubiS32 TXT_GetBoundingBox2(GLD_tdstViewportAttributes *p_stVpt, ubiU8 *p_szText,
     ubiS32 lLeft;
 
     if (p_szText == NULL)
-        return (ubiS32)p_stVpt;
+        return (ubiS32)(R3_intptr_t)p_stVpt;   /* reste de r3 : tronqué en 64 bits */
     TXT_g_xRatioX = 1.0f;
     TXT_g_xRatioY = 1.0f;
     TXT_g_p_stCurrentViewport = p_stVpt;
@@ -136,7 +136,7 @@ ubiS32 TXT_GetBoundingBox(ubiS32 lString, ubiS32 *p_lLeft, ubiS32 *p_lTop, ubiS3
     GLD_tdstViewportAttributes *p_stVpt;
 
     if (p_stString->p_szText == NULL)
-        return (ubiS32)TXT_g_a_stStrings;
+        return (ubiS32)(R3_intptr_t)TXT_g_a_stStrings;   /* reste de r3 : tronqué en 64 bits */
     if (p_stString->ucViewport != TXT_C_ucDefaultViewport)
         p_stVpt = &GAM_g_stEngineStructure.a_stViewportAttributes[0] + p_stString->ucViewport;
     else

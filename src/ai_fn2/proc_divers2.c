@@ -262,7 +262,7 @@ tdstNodeInterpret *fn_p_stPlayDemo(HIE_tdstSuperObject *hSO, tdstNodeInterpret *
         if (p_cMarker == NULL || p_cMarker[1] == AI_C_cCurrentMarker)
             lMap = lSubMap;
         else
-            lMap = atol(p_cMarker + 1);
+            lMap = (ubiS32)atol(p_cMarker + 1);
     } else {
         strcpy(a_cLevel, szLevel);
         p_cMarker = strchr(a_cLevel, AI_C_cSubMapSeparator);
@@ -273,7 +273,7 @@ tdstNodeInterpret *fn_p_stPlayDemo(HIE_tdstSuperObject *hSO, tdstNodeInterpret *
             if (p_cMarker[1] == AI_C_cCurrentMarker)
                 lMap = lSubMap;
             else
-                lMap = atol(p_cMarker + 1);
+                lMap = (ubiS32)atol(p_cMarker + 1);
         }
     }
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);

@@ -50,7 +50,7 @@ void WPG_fn_vReinitAllGraphs(void);
 void CAM_fn_vActualizeAViewport(ubiS32 lViewport);
 void GLI_vInitWaterplaneModule(void);
 void GAM_fn_vSaveBlockEventSlotMemory(_SND_tdstBlockEvent *p_stBlockEvent, ubiS32 lSlot);
-ubiS32 SND_fn_s32SendRequestSound(ubiS32 lObject, ubiS32 lVoice, ubiS32 lType, void *p_vEvent, ubiS32 lPriority,
+ubiS32 SND_fn_s32SendRequestSound(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType, void *p_vEvent, ubiS32 lPriority,
                                   void (*p_fnCallback)(ubiS32));
 void MOR_fn_vRemoveAllMorphedObjects(void);
 void SPO_ReinitSuperimposedArray(void);

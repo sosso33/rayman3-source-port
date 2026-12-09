@@ -283,7 +283,7 @@ tdstNodeInterpret *fn_p_stVisualMaterialProcedure(HIE_tdstSuperObject *hSO, tdst
     MTH_tdxReal xU;
 
     p_stNext = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hMaterial = (GLI_tdstMaterial *)stParam.uParam.lValue;
+    hMaterial = (GLI_tdstMaterial *)stParam.uParam.pValue;
     if (hMaterial == NULL)
         return fn_p_stSwapNextParameter2(p_stNode);
     p_stNode = p_stNext;
@@ -441,7 +441,7 @@ tdstNodeInterpret *fn_p_stSkinMaterialProcedure(HIE_tdstSuperObject *hSO, tdstNo
     switch (eProcId) {
     case AI_C_eProcSkinMaterialSelect:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        AI_g_hCurrentSkinMaterial = (GLI_tdstMaterial *)stParam.uParam.lValue;
+        AI_g_hCurrentSkinMaterial = (GLI_tdstMaterial *)stParam.uParam.pValue;
         if (AI_g_hCurrentSkinMaterial == NULL)
             break;
         fn_vUpdateCharacterSkinList(M_hEngineObject(hPerso)->h_3dData, AI_g_hCurrentSkinMaterial, 0);

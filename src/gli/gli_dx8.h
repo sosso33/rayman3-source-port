@@ -561,7 +561,9 @@ typedef struct GLI_tdstDX8TextureStages_ {
     GLI_tdstDX8StageState a_stStages[GLI_C_lDX8NbStages]; /* +0x00 */
 } GLI_tdstDX8TextureStages;
 R3_CHECK_OFFSET(GLI_tdstDX8TextureStages, a_stStages[1].p_stTexture, 0x54);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(GLI_tdstDX8TextureStages) == 0x160, "GLI_tdstDX8TextureStages");
+#endif
 extern GLI_tdstDX8TextureStages GLI_DX8_g_stTextureStages;
 
 /* Valeurs de d3d8types.h utilisées par le dessin 2D (mêmes textes que dans gli_dx8.c : redéfinition permise) */

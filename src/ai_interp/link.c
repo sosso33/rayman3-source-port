@@ -39,7 +39,7 @@ typedef struct LNK_tdstSegmentDistance {
 #define LNK_C_xSpeedBlend 0.5f
 #define LNK_C_xSpeedToDirection 0.3f
 
-extern ubiS32 LNK_g_a_lInitParams[];
+extern void *LNK_g_a_lInitParams[];
 extern MTH3D_tdstVector LNK_g_stDefaultCutPoint;
 extern MTH3D_tdstVector LNK_g_stLoopDirA;
 extern MTH3D_tdstVector LNK_g_stLoopDirB;
@@ -48,7 +48,7 @@ extern MTH3D_tdstVector AI_g_stCollideRayOrigin;
 extern MTH3D_tdstVector AI_g_stCollideRayDirection;
 extern ubiU32 AI_g_ulCollideRayFlags;
 extern ubiU32 AI_g_ulCollideRayTime;
-extern ubiU32 AI_g_ulCollideRayResultB;
+extern HIE_tdstSuperObject *AI_g_ulCollideRayResultB;
 extern MTH3D_tdstVector AI_g_stCollideRayNormal;
 
 void fn_DisplayLinkSegment(LNK_tdstLinkActor *p_stActor, ubiU16 uwFrom, ubiU16 uwTo);
@@ -69,7 +69,7 @@ static void fn_vCopyVector(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc)
 
 static void fn_vAddLinkParticle(LNK_tdstLinkActor *p_stActor, MTH3D_tdstVector *p_stPos)
 {
-    AGO_vAddParticle(LNK_C_ulParticleType, p_stPos, p_stPos, (void *)LNK_g_a_lInitParams[p_stActor->ucFlag1d],
+    AGO_vAddParticle(LNK_C_ulParticleType, p_stPos, p_stPos, LNK_g_a_lInitParams[p_stActor->ucFlag1d],
                      LNK_C_xParticleSize);
 }
 
@@ -147,7 +147,7 @@ void fn_CheckStraightCollision(LNK_tdstLinkActor *p_stActor)
     AI_g_stCollideRayDirection.xZ = xDZ;
     AI_g_ulCollideRayFlags = 0;
     AI_g_ulCollideRayTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
-    AI_g_ulCollideRayResultB = 0;
+    AI_g_ulCollideRayResultB = NULL;
     fn_vComputeCollideResult(p_stActor->hPerso);
     if ((R3_FloatBits(p_stNormal->xX) & 0x7fffffffu) == 0 && (R3_FloatBits(p_stNormal->xY) & 0x7fffffffu) == 0
         && (R3_FloatBits(p_stNormal->xZ) & 0x7fffffffu) == 0)
@@ -445,7 +445,7 @@ MTH_tdxReal fn_xLinkLength(LNK_tdstLinkActor *p_stActor, ubiU8 ucFrom, ubiU8 ucT
 MTH3D_tdstVector AI_g_stCollideRayDirection;   /* données+0x16ba90 */
 MTH3D_tdstVector AI_g_stCollideRayOrigin;   /* données+0x16ba9c */
 ubiU32 AI_g_ulCollideRayFlags = 0xffffffffu;   /* données+0xcaa8 */
-ubiU32 AI_g_ulCollideRayResultB;   /* données+0x16ba74 */
+HIE_tdstSuperObject *AI_g_ulCollideRayResultB;   /* données+0x16ba74 */
 ubiU32 AI_g_ulCollideRayTime;   /* données+0x16ba6c */
 LNK_tdstNetEvent LNK_g_a_stNetEvents[LNK_C_uwNbNetEvents];   /* données+0x171e10 */
 ubiS32 LNK_g_bNetEventAllowed;   /* données+0x171df8 */

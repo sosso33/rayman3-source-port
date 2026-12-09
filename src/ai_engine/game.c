@@ -154,11 +154,11 @@ void fn_vGetDeformationInfoForChannel(ubiU32 ulChannel, tdstPLA_Deformation *p_s
 
     p_stDeformation->p_stFirst = NULL;
     p_stDeformation->ulNumber = 0;
-    for (i = 0; i < (ubiU32)GAM_g_p_stCurrent3dData->a2_stDeformation[0]; i++) {
+    for (i = 0; i < (ubiU32)(R3_uintptr_t)GAM_g_p_stCurrent3dData->a2_stDeformation[0]; i++) {
         d_stElements = (tdstPLA_DeformationElement *)GAM_g_p_stCurrent3dData->a2_stDeformation[1];
         if (ulChannel == d_stElements[i].uwChannel) {
             p_stDeformation->p_stFirst = &d_stElements[i];
-            for (; i < (ubiU32)GAM_g_p_stCurrent3dData->a2_stDeformation[0]; i++) {
+            for (; i < (ubiU32)(R3_uintptr_t)GAM_g_p_stCurrent3dData->a2_stDeformation[0]; i++) {
                 d_stElements = (tdstPLA_DeformationElement *)GAM_g_p_stCurrent3dData->a2_stDeformation[1];
                 if (ulChannel != d_stElements[i].uwChannel)
                     return;
@@ -650,7 +650,7 @@ typedef struct tdstRollOffParam {
 void SND_fn_vGetDefaultRollOff(tdstRollOffParam *p_stRollOff);
 
 /* Premier perso en remontant la hiérarchie depuis l'objet sonore (NULL pour 0 ou -1) */
-static HIE_tdstSuperObject *fn_hFindSoundCharacter(ubiS32 lObject)
+static HIE_tdstSuperObject *fn_hFindSoundCharacter(R3_intptr_t lObject)
 {
     HIE_tdstSuperObject *hSO;
 
@@ -663,7 +663,7 @@ static HIE_tdstSuperObject *fn_hFindSoundCharacter(ubiS32 lObject)
 }
 
 /* 0x1b0760 — atténuation du son d'un objet : celle de son perso, sinon celle par défaut ; faux sans perso */
-ACP_tdxBool fn_bObjectTypeAnimationRollOff(ubiS32 lObject, ubiS32 lUnused, tdstRollOffParam *p_stRollOff)
+ACP_tdxBool fn_bObjectTypeAnimationRollOff(R3_intptr_t lObject, ubiS32 lUnused, tdstRollOffParam *p_stRollOff)
 {
     HIE_tdstSuperObject *hCharacter = fn_hFindSoundCharacter(lObject);
     tdstMSSound *p_stMSSound;
@@ -683,7 +683,7 @@ ACP_tdxBool fn_bObjectTypeAnimationRollOff(ubiS32 lObject, ubiS32 lUnused, tdstR
 
 /* 0x1b0470 — description d'une voix : « Ghost Object », ou « Lips: » suivi de « Always » pour un objet
  * « always » */
-ACP_tdxBool fn_bObjectTypeVoiceInfo(ubiS32 lObject, ubiS32 lUnused, char *szBuffer, ubiS32 lSize)
+ACP_tdxBool fn_bObjectTypeVoiceInfo(R3_intptr_t lObject, ubiS32 lUnused, char *szBuffer, ubiS32 lSize)
 {
     HIE_tdstSuperObject *hCharacter;
     tdstEngineObject *p_stObject;

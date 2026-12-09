@@ -23,7 +23,9 @@ typedef struct PLD_tdstAnimSlot {
 typedef struct PLD_tdstAnimBank {
     PLD_tdstAnimSlot a_stSlot[PLD_C_lNbBankSlots]; /* 13 × 20 = 260 octets */
 } PLD_tdstAnimBank;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(PLD_tdstAnimBank) == 260, "PLD_tdstAnimBank");
+#endif
 
 /* Objets du niveau : au déchargement, leurs couples de hiérarchie sont effacés ; au chargement d'un niveau sans
  * mémoire de transition, les liens de hiérarchie de leur super-objet sont restaurés depuis PLD_g_p_vFixMemory */
@@ -32,8 +34,11 @@ typedef struct PLD_tdstLevelObjectList {
     tdstEngineObject *a_hObject[];            /* +0x04 (taille : ulNumber) */
 } PLD_tdstLevelObjectList;
 
-/* Liens de hiérarchie d'un super-objet (hFirstElement à hFather, 24 octets) mis de côté dans PLD_g_p_vFixMemory */
-#define PLD_C_ulSavedLinksSize 24
+/* Liens de hiérarchie d'un super-objet (hFirstElement à hFather, 24 octets en 32 bits) mis de côté dans
+ * PLD_g_p_vFixMemory */
+#define PLD_C_ulSavedLinksSize                                                                                    \
+    ((ubiU32)(__builtin_offsetof(HIE_tdstSuperObject, hFather) + sizeof(HIE_tdstSuperObject *)                   \
+              - __builtin_offsetof(HIE_tdstSuperObject, hFirstElement)))
 
 /* Position initiale d'un perso du fixe (96 octets) */
 typedef struct PLD_tdstFixCharacterPosition {
@@ -43,7 +48,9 @@ typedef struct PLD_tdstFixCharacterPosition {
     ubiU8 ucTransparency;                     /* +0x5c recopié dans fTransparenceLevel et tdst3dData.ucTransparency */
     ubiU8 aPad5d[3];
 } PLD_tdstFixCharacterPosition;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(PLD_tdstFixCharacterPosition) == 96, "PLD_tdstFixCharacterPosition");
+#endif
 
 /* Informations du chargement binaire (PLD_g_stBinaryInfo) : table de types de 8 octets dont le premier mot de
  * 16 bits est la taille du type dans le fichier ; le chargeur copie les structures incluses avec ces tailles.

@@ -182,7 +182,7 @@ ubiS32 fn_vNomALaCon3(void)
     if (GAM_g_p_stProtectionFile != NULL) {
         GAM_g_lProtectionValue = rand();
         fseek(GAM_g_p_stProtectionFile, 0, C_iSeekEnd);
-        GAM_g_lProtectionValue = ftell(GAM_g_p_stProtectionFile);
+        GAM_g_lProtectionValue = (ubiS32)ftell(GAM_g_p_stProtectionFile);
         fclose(GAM_g_p_stProtectionFile);
         GAM_g_p_stProtectionFile = NULL;
     }

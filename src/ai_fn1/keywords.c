@@ -183,7 +183,7 @@ tdstNodeInterpret *fn_p_stMainActorKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInt
     (void)hSO;
     if (MC_fn_hGetCharacterInMainCharacterNode(MC_fn_hGetFirstMainCharNode())->ulTypeOfLinkedObject == HIE_C_ulActor)
         hMainActor = MC_fn_hGetCharacterInMainCharacterNode(MC_fn_hGetFirstMainCharNode())->hLinkedObject;
-    p_stParam->uParam.lValue = (ubiS32)hMainActor;
+    p_stParam->uParam.pValue = hMainActor;
     p_stParam->eType = AI_C_eGetSetTypePerso;
     return p_stNode;
 }

@@ -203,12 +203,12 @@ tdstNodeInterpret *fn_p_stIsOf(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_st
 
     switch (eCondId) {
     case 132:
-        *p_lResult = (void *)stParam.uParam.lValue == M_hEngineObject(hPerso)->h_3dData->h_Family;
+        *p_lResult = M_hEngineObject(hPerso)->h_3dData->h_Family == stParam.uParam.pValue;
         return p_stNext;
     case 133:
         bResult = 0;
         p_stBrain = M_hEngineObject(hPerso)->h_Brain;
-        if (p_stBrain != NULL && p_stBrain->p_stMind->p_stAIModel == (void *)stParam.uParam.lValue)
+        if (p_stBrain != NULL && p_stBrain->p_stMind->p_stAIModel == (void *)stParam.uParam.pValue)
             bResult = 1;
         *p_lResult = bResult;
         return p_stNext;
@@ -250,7 +250,7 @@ tdstNodeInterpret *fn_p_stIsPersoActive(HIE_tdstSuperObject *hSO, tdstNodeInterp
 {
     tdstGetSetParam stParam;
     tdstNodeInterpret *p_stNext = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    tdstStandardGame *p_stStdGame = ((tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame;
+    tdstStandardGame *p_stStdGame = ((tdstEngineObject *)stParam.uParam.pValue)->h_StandardGame;
 
     if (p_stStdGame != NULL)
         *p_lResult = GAM_fn_bIsCharacterActive(fn_h_StandardGameGetSuperObject(p_stStdGame));
@@ -329,7 +329,7 @@ tdstNodeInterpret *fn_p_stHierarchySon(HIE_tdstSuperObject *hSO, tdstNodeInterpr
 
     *p_lResult = 0;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hFather = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame);
+    hFather = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.pValue)->h_StandardGame);
     p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
     if (p_stDynam != NULL && (p_stDynamics = fn_p_stDynamGetDynamics(p_stDynam)) != NULL
         && (p_stDynamics->ulEndFlags & DNM_C_ulEndFlagOnPlatform)) {
@@ -378,7 +378,7 @@ tdstNodeInterpret *fn_p_stCheckAnimEnd(HIE_tdstSuperObject *hSO, tdstNodeInterpr
         return p_stNode;
     case 82:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        *p_lResult = (ubiS32)PLA_fn_bTestCurrentAction(hPerso, (void *)stParam.uParam.lValue);
+        *p_lResult = (ubiS32)PLA_fn_bTestCurrentAction(hPerso, (void *)stParam.uParam.pValue);
         return p_stNode;
     }
     fn_vOnAIErm_M_UpdateLastError(AI_C_uwErrorUnknownId, NULL);
@@ -490,9 +490,9 @@ tdstNodeInterpret *fn_p_stCollisionWP(HIE_tdstSuperObject *hSO, tdstNodeInterpre
     MTH_tdxReal xDX, xDY, xDZ;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hPerso = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame);
+    hPerso = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.pValue)->h_StandardGame);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stWayPoint = (WP_tdstWayPoint *)stParam.uParam.lValue;
+    p_stWayPoint = (WP_tdstWayPoint *)stParam.uParam.lAddress;
     if (hPerso == NULL || p_stWayPoint == NULL) {
         *p_lResult = 0;
         return p_stNode;

@@ -20,7 +20,7 @@ static void fn_vSetInteger(tdstGetSetParam *p_stParam, ubiS32 lValue)
 
 static void fn_vSetString(tdstGetSetParam *p_stParam, char *szValue)
 {
-    p_stParam->uParam.lValue = (ubiS32)szValue;
+    p_stParam->uParam.pValue = szValue;
     p_stParam->eType = AI_C_eGetSetTypeString;
 }
 
@@ -246,7 +246,7 @@ tdstNodeInterpret *fn_p_stGetButtonName(HIE_tdstSuperObject *hSO, tdstNodeInterp
     tdstGetSetParam stEntry;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stEntry);
-    fn_vSetString(p_stParam, IPT_fn_szGetStringOf((void *)stEntry.uParam.lValue));
+    fn_vSetString(p_stParam, IPT_fn_szGetStringOf((void *)stEntry.uParam.pValue));
     return p_stNode;
 }
 

@@ -72,14 +72,14 @@ tdstNodeInterpret *fn_p_stSetAnalogJoystickAxes2(HIE_tdstSuperObject *hSO, tdstN
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     ucPad = fn_ucGetPadNumber(&stParam, AI_C_ucMaxPadNumber);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    a_pstEntries[0] = (IPT_tdstEntryElement_ *)stParam.uParam.lValue;
+    a_pstEntries[0] = (IPT_tdstEntryElement_ *)stParam.uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    a_pstEntries[1] = (IPT_tdstEntryElement_ *)stParam.uParam.lValue;
+    a_pstEntries[1] = (IPT_tdstEntryElement_ *)stParam.uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    a_pstEntries[2] = (IPT_tdstEntryElement_ *)stParam.uParam.lValue;
+    a_pstEntries[2] = (IPT_tdstEntryElement_ *)stParam.uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     IPT_fn_vSetJoystickAxesForPadNumber2(ucPad, a_pstEntries[0], a_pstEntries[1], a_pstEntries[2],
-                                         (IPT_tdstEntryElement_ *)stParam.uParam.lValue);
+                                         (IPT_tdstEntryElement_ *)stParam.uParam.pValue);
     return p_stNode;
 }
 
@@ -216,7 +216,7 @@ tdstNodeInterpret *fn_p_st_InputProcedure(HIE_tdstSuperObject *hSO, tdstNodeInte
     if (p_stNode[-1].lParam != AI_C_eProcInputUniqueValue)
         return p_stNode;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stEntry = (IPT_tdstEntryElement_ *)stParam.uParam.lValue;
+    p_stEntry = (IPT_tdstEntryElement_ *)stParam.uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     IPT_fn_vSetUniqueValueForHandle(p_stEntry, stParam.uParam.lValue);
     return p_stNode;
@@ -298,9 +298,9 @@ tdstNodeInterpret *fn_p_stInitKeyBoardPadButton(HIE_tdstSuperObject *hSO, tdstNo
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     ucButton = fn_ucGetPadNumber(&stParam, AI_C_ucMaxPadButton);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stKey = (IPT_tdstEntryElement_ *)stParam.uParam.lValue;
+    p_stKey = (IPT_tdstEntryElement_ *)stParam.uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    IPT_fn_vSetKeyAndPadButtonForPadNumber(ucPad, ucButton, p_stKey, (IPT_tdstEntryElement_ *)stParam.uParam.lValue);
+    IPT_fn_vSetKeyAndPadButtonForPadNumber(ucPad, ucButton, p_stKey, (IPT_tdstEntryElement_ *)stParam.uParam.pValue);
     return p_stNode;
 }
 
@@ -317,11 +317,11 @@ tdstNodeInterpret *fn_p_stInitKeyBoardDirections(HIE_tdstSuperObject *hSO, tdstN
     ucPad = fn_ucGetPadNumber(&stParam, AI_C_ucMaxPadNumber);
     for (i = 0; i < 4; i++) {
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        a_pstKeys[i] = (IPT_tdstEntryElement_ *)stParam.uParam.lValue;
+        a_pstKeys[i] = (IPT_tdstEntryElement_ *)stParam.uParam.pValue;
     }
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     IPT_fn_vSetKeyboardAxesForPadNumber(ucPad, a_pstKeys[2], a_pstKeys[3], a_pstKeys[0], a_pstKeys[1],
-                                        (IPT_tdstEntryElement_ *)stParam.uParam.lValue);
+                                        (IPT_tdstEntryElement_ *)stParam.uParam.pValue);
     return p_stNode;
 }
 
@@ -410,9 +410,9 @@ tdstNodeInterpret *fn_p_stSetAnalogJoystickAxes(HIE_tdstSuperObject *hSO, tdstNo
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         ucPad = fn_ucGetPadNumber(&stParam, AI_C_ucMaxPadNumber);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        p_stAxisX = (IPT_tdstEntryElement_ *)stParam.uParam.lValue;
+        p_stAxisX = (IPT_tdstEntryElement_ *)stParam.uParam.pValue;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        IPT_fn_vSetJoystickAxesForPadNumber(ucPad, p_stAxisX, (IPT_tdstEntryElement_ *)stParam.uParam.lValue);
+        IPT_fn_vSetJoystickAxesForPadNumber(ucPad, p_stAxisX, (IPT_tdstEntryElement_ *)stParam.uParam.pValue);
         break;
     }
     return p_stNode;

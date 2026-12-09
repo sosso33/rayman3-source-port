@@ -1354,7 +1354,7 @@ void HIE_fn_vSendCharacterToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_td
     /* textures animées propres au personnage */
     p_st3dData = M_hEngineObject(hSO)->h_3dData;
     {
-        ubiU32 ulForced = (ubiU32)p_st3dData->h_CurrentCineActor;
+        R3_uintptr_t ulForced = (R3_uintptr_t)p_st3dData->h_CurrentCineActor;
 
         HIE_g_lFakeInstanceUnknown2 = -1;
         HIE_g_lFakeInstanceUnknown1 = 0;

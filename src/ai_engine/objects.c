@@ -27,7 +27,9 @@ typedef struct tdstEngineObjectBlockFunctions {
     tdfnEngineObjectBlockInit p_fnInit;       /* +0x10 */
     tdfnEngineObjectBlockInit p_fnDesinit;    /* +0x14 */
 } tdstEngineObjectBlockFunctions;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(tdstEngineObjectBlockFunctions) == 24, "tdstEngineObjectBlockFunctions");
+#endif
 
 /* Types d'objets : trois listes (familles, modèles, types personnels) */
 typedef struct tdstObjectTypeElement {
@@ -70,7 +72,7 @@ void *MOR_fn_hGetMorphedObject(ubiS16 wIndex);
 void CAM_fn_vReInitCameras(void);
 void fn_vInitAllObjectTree(ubiU32 eObjectInit, HIE_tdstSuperObject *hRoot);
 void PLA_fn_vDesInitAllChildOfCharacter(HIE_tdstSuperObject *hSO, tdstEngineObject *p_stObject);
-void SND_fn_vKillObjectSound2(ubiS32 lObject, ubiS32 lType);
+void SND_fn_vKillObjectSound2(R3_intptr_t lObject, ubiS32 lType);
 void HMU_fn_vFree(void **p_pvPointer, ubiU8 ucChannel);
 void PLD_fn_vUnLoadTransition(void);
 void PLD_fn_vUnLoadLevel(void);
@@ -564,7 +566,7 @@ void fn_vInitMorphList(tdstMorphList **p_hList)
 /* ---- Vitesse d'animation des types d'objets ---- */
 
 /* 0x1b0850 */
-ubiU8 fn_bObjectTypeAnimationLinkBis(ubiS32 lParam1, ubiS32 lUnused, ubiS32 lParam2)
+ubiU8 fn_bObjectTypeAnimationLinkBis(R3_intptr_t lParam1, ubiS32 lUnused, ubiS32 lParam2)
 {
     return fn_bObjectTypeAnimationLink(lParam1, lParam2);
 }

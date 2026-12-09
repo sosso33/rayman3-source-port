@@ -54,9 +54,10 @@
 /* Emplacement de marqueur de musique (40 octets) */
 typedef struct AI_tdstMusicMarkerSlot {
     ubiU8 aUnknown00[0x20];
-    ubiS32 lMarker;                                /* +0x20 */
+    char *szMarker;                                /* +0x20 chaîne du marqueur */
     ubiU8 aUnknown24[4];
 } AI_tdstMusicMarkerSlot;
+R3_CHECK_OFFSET(AI_tdstMusicMarkerSlot, szMarker, 0x20);
 
 /* Objet de collision (COL_tdstCollideObject, vue partielle) */
 typedef struct AI_tdstCollideObject {
@@ -213,7 +214,7 @@ ubiS32 SND_fn_iGetNbMusicMarkerSlots(void);
 AI_tdstMusicMarkerSlot *SND_fn_p_stGetMusicMarkerSlots(void);
 ubiU8 SND_fn_bIsSoundPlaying(ubiS32 lRefEvt);
 ubiS32 SND_fn_s32GetVolumeLineSound(ubiS32 lLine);
-ubiS32 SND_fn_s32GetSoundHandleState(ubiS32 lIndice, ubiS32 lType, ubiS32 lHandle);
+ubiS32 SND_fn_s32GetSoundHandleState(R3_intptr_t lIndice, ubiS32 lType, ubiS32 lHandle);
 ubiS32 SND_fn_hGetCurrentSoundHandle(void);
 ubiS32 AGO3_dwGetLastHandle(void);
 ubiU32 WAT_bTestCaps(void *p_vParam);
@@ -296,7 +297,7 @@ void *SND_fn_pstGetLastEventForObjectTypeSound(ubiS32 lType);
 void GAM_fn_vSaveBlockEventSlotMemory(void *p_stBlockEvent, ubiS32 lSlot);
 void *GAM_p_stGetBlockEventSlotMemory(ubiS32 lSlot);
 /* uRefEvt : union de 4 octets passée par valeur (dans un registre) */
-ubiS32 SND_fn_s32SendRequestSemaphoreSound(ubiS32 lIndice, ubiS32 lA, ubiS32 lB, ubiS32 lType, void *uRefEvt,
+ubiS32 SND_fn_s32SendRequestSemaphoreSound(ubiS32 lIndice, R3_intptr_t lA, R3_intptr_t lB, ubiS32 lType, void *uRefEvt,
                                            ubiS32 lC, void (*p_fnCallback)(ubiS32));
 void fn_vMSSoundSetSaturationDistance(void *p_stMSSound, ubiS32 lDistance);
 void fn_vMSSoundSetBackGroundDistance(void *p_stMSSound, ubiS32 lDistance);
@@ -311,7 +312,7 @@ void fn_vMSSoundSetMechaCharacter(void *p_stMSSound, HIE_tdstSuperObject *hSO);
 void fn_vMicroSetActivationFlag(tdstEngineObject *p_stPerso, void *p_stMicro, ubiU8 ucFlag);
 void SND_fn_vSaveLastTheme(void);
 ubiS32 SND_fn_bGetLastTheme(void **p_uRefEvt);
-ubiS32 SND_fn_s32SendRequestSound(ubiS32 lIndice, ubiS32 lA, ubiS32 lType, void *uRefEvt, ubiS32 lB,
+ubiS32 SND_fn_s32SendRequestSound(R3_intptr_t lIndice, R3_intptr_t lA, ubiS32 lType, void *uRefEvt, ubiS32 lB,
                                   void (*p_fnCallback)(ubiS32));
 ubiS32 SND_fn_s32AddSemaphoreSound(ubiS32 lA, ubiS32 lB);
 ubiS32 SND_fn_bRemoveSemaphoreSound(ubiS32 lA);

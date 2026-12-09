@@ -984,7 +984,7 @@ tdstNodeInterpret *CAM_fn_p_stGetTargetedSuperObject(HIE_tdstSuperObject *hSO, t
     tdstNodeInterpret *p_stNext = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
     tdstInternalStructurCineinfo *p_stInternal = CAM_fn_p_stSelectInternal(p_stCineinfo, p_stParam->uParam.lValue);
 
-    p_stParam->uParam.lValue = (ubiS32)CAM_fn_p_stGetActorObject(p_stInternal->hSuperObjectTargeted);
+    p_stParam->uParam.pValue = CAM_fn_p_stGetActorObject(p_stInternal->hSuperObjectTargeted);
     p_stParam->eType = AI_C_eGetSetTypePerso;
     return p_stNext;
 }
@@ -1073,10 +1073,10 @@ tdstNodeInterpret *CAM_fn_p_stGetCameraOfViewport(HIE_tdstSuperObject *hSO, tdst
     ubiS32 eFuncId = p_stNode[-1].lParam;
 
     if (eFuncId == CAM_C_eFuncGetMainCamera) {
-        p_stParam->uParam.lValue = (ubiS32)CAM_fn_p_stGetViewportCameraObject(0);
+        p_stParam->uParam.pValue = CAM_fn_p_stGetViewportCameraObject(0);
     } else if (eFuncId == CAM_C_eFuncGetCameraOfViewport) {
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-        p_stParam->uParam.lValue = (ubiS32)CAM_fn_p_stGetViewportCameraObject(p_stParam->uParam.lValue);
+        p_stParam->uParam.pValue = CAM_fn_p_stGetViewportCameraObject(p_stParam->uParam.lValue);
     } else {
         fn_vOnAIErm_M_UpdateLastError(CAM_C_uwAIErrUnknownFunction, NULL);
         return p_stNode;
@@ -1128,7 +1128,7 @@ tdstNodeInterpret *CAM_fn_p_stChangeTgtPerso(HIE_tdstSuperObject *hSO, tdstNodeI
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     lHow = stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hTargeted = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame);
+    hTargeted = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.pValue)->h_StandardGame);
     if (lMode == 1) {
         CAM_fn_vSetCineinfoWorkFromCurrent(p_stCineinfo);
         p_stTarget = p_stCineinfo->hWork;
@@ -1485,7 +1485,7 @@ tdstNodeInterpret *CAM_fn_p_stChangeSecondTgtPerso(HIE_tdstSuperObject *hSO, tds
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     lHow = stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hTargeted = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame);
+    hTargeted = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.pValue)->h_StandardGame);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     R3_CopyWord(&ulApexRatio, &stParam.uParam.xValue);
     if (p_stCineinfo->ucPerIAFlags & CAM_C_ucPerIAFlag_Visibility) {
@@ -1527,7 +1527,7 @@ tdstNodeInterpret *CAM_fn_p_stAssociateViewport(HIE_tdstSuperObject *hSO, tdstNo
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     lMode = stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hNewCamera = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame);
+    hNewCamera = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.pValue)->h_StandardGame);
     hOldCamera = CAM_fn_hGetActiveCamera(lViewport);
     if (hNewCamera == hOldCamera)
         return p_stNode;

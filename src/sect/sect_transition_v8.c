@@ -14,7 +14,7 @@ ubiU8 fn_bIsInFix(tdstEngineObject *p_stObject);
 HIE_tdstSuperObject *fn_h_StandardGameGetSuperObject(tdstStandardGame *p_stStandardGame);
 void PLA_fn_vDesInitAllChildOfCharacter(HIE_tdstSuperObject *hSO, tdstEngineObject *p_stObject);
 void fn_vInitOneObject(tdstEngineObject *p_stObject, ubiU32 eObjectInit);
-void SND_fn_vKillObjectSound2(ubiS32 lObject, ubiS32 lType);
+void SND_fn_vKillObjectSound2(R3_intptr_t lObject, ubiS32 lType);
 
 #define SECT_C_ulTypeActor 2                       /* ulTypeOfLinkedObject d'un personnage */
 /* ucMiscFlags du jeu standard (rôles supposés) */

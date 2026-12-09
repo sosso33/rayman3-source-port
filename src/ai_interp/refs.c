@@ -5,11 +5,12 @@
  */
 #include "ai_interp.h"
 
-/* Copie du paramètre du nœud (mot entier : bits conservés) avec le type eType ; rend le nœud suivant */
+/* Copie du paramètre du nœud (mot entier : bits conservés, entier ou référence ; copié sur la largeur d'un pointeur)
+ * avec le type eType ; rend le nœud suivant */
 static inline tdstNodeInterpret *AI_fn_p_stEvalWord(tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam,
                                                     ubiS32 eType)
 {
-    p_stParam->uParam.lValue = p_stNode->lParam;
+    p_stParam->uParam.pValue = p_stNode->pParam;
     p_stParam->eType = eType;
     return p_stNode + 1;
 }
@@ -203,9 +204,9 @@ tdstNodeInterpret *fn_p_stEvalConstantVector(HIE_tdstSuperObject *hSO, tdstNodeI
                                              tdstGetSetParam *p_stParam)
 {
     (void)hSO;
-    R3_CopyWord(&p_stParam->uParam.stVector.xX, &((MTH3D_tdstVector *)p_stNode->lParam)->xX);
-    R3_CopyWord(&p_stParam->uParam.stVector.xY, &((MTH3D_tdstVector *)p_stNode->lParam)->xY);
-    R3_CopyWord(&p_stParam->uParam.stVector.xZ, &((MTH3D_tdstVector *)p_stNode->lParam)->xZ);
+    R3_CopyWord(&p_stParam->uParam.stVector.xX, &((MTH3D_tdstVector *)p_stNode->pParam)->xX);
+    R3_CopyWord(&p_stParam->uParam.stVector.xY, &((MTH3D_tdstVector *)p_stNode->pParam)->xY);
+    R3_CopyWord(&p_stParam->uParam.stVector.xZ, &((MTH3D_tdstVector *)p_stNode->pParam)->xZ);
     p_stParam->eType = AI_C_eGetSetTypeVector;
     return p_stNode + 1;
 }

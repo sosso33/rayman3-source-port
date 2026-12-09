@@ -11,9 +11,10 @@
 #include "../platform/r3_base.h"
 
 /* Référence d'événement sonore (_SND_tduRefEvt) : union d'un mot passée par valeur ; ici un pointeur vers la
- * description de l'événement (CEventResData), -1 et 0 valant « aucun ». Type scalaire de 32 bits. */
-typedef ubiU32 SND_tduRefEvt;
-#define SND_C_EventInvalid 0xFFFFFFFFu
+ * description de l'événement (CEventResData), -1 et 0 valant « aucun ». Scalaire de la taille d'un pointeur
+ * (32 bits dans l'original). */
+typedef R3_uintptr_t SND_tduRefEvt;
+#define SND_C_EventInvalid ((SND_tduRefEvt)-1)
 
 /* Paramètres d'atténuation avec la distance (_RollOffParam) : 9 octets copiés champ par champ */
 typedef struct SND_tdstRollOffParam {
@@ -113,6 +114,7 @@ typedef struct SND_tdstSoundSemaphore SND_tdstSoundSemaphore;
 #define SND_C_lSoundUnknown 3
 
 /* ---- fonctions d'autres modules pas encore recompilées (méthodes de la bibliothèque usnd) ---- */
+/* Identifiant d'acteur sonore (lActorId) : adresse du super-objet émetteur, d'où R3_intptr_t */
 SND_tdstLinkTypeActorCont *mfn_roGetInstance__18CLinkTypeActorContFv(void);
 void mfn_vSetDefaultRolloff__18CLinkTypeActorContFPC13_RollOffParam(SND_tdstLinkTypeActorCont *pThis,
                                                                     const SND_tdstRollOffParam *p_stParam);
@@ -124,9 +126,9 @@ ubiS32 mfn_s32AddActorType__18CLinkTypeActorContFlPC22_tdstAllRetObjectSound(SND
                                                                               ubiS32 lTypeId, const void *p_stRet);
 ubiU8 mfn_bSoundPlaying__14CLinkTypeActorFv(SND_tdstLinkTypeActor *pThis);
 SND_tdstLinkActor *mfn_poGetActorFromIdInTypeActorInstance__14CLinkTypeActorFl(SND_tdstLinkTypeActor *pThis,
-                                                                               ubiS32 lActorId);
+                                                                               R3_intptr_t lActorId);
 ubiU8 mfn_bExecuteActorInTypeActorInstance__14CLinkTypeActorFll(SND_tdstLinkTypeActor *pThis, ubiS32 lAction,
-                                                               ubiS32 lActorId);
+                                                               R3_intptr_t lActorId);
 ubiU8 fn_bIsSoundPlaying__16CExtraEventActorFl(SND_tdstExtraEventActor *pThis, ubiS32 lHandle);
 ubiU8 fn_bIsSoundPlaying__16CExtraEventActorFPQ24usnd8CResData(SND_tdstExtraEventActor *pThis, void *pResData);
 

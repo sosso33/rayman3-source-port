@@ -52,7 +52,7 @@ typedef struct r3snd_tdstOptions {
 } r3snd_tdstOptions;
 extern r3snd_tdstOptions GAM_g_stOptions;
 
-ubiS32 SND_fn_s32GetSoundHandleState(ubiS32 lActorId, ubiS32 lTypeId, ubiS32 lHandle);
+ubiS32 SND_fn_s32GetSoundHandleState(R3_intptr_t lActorId, ubiS32 lTypeId, ubiS32 lHandle);
 ubiS32 SND_fn_s32GetVolumeLineSound(ubiS32 lLine);
 void SND_fn_vSetVolumeLineSound(ubiS32 lLine, ubiS32 lVolume);
 void VID_fn_vSetVideoSoundVolume(ubiU32 ulVolume);
@@ -158,7 +158,7 @@ static r3snd_tdstEvent *r3snd_p_stEventFromRef(uintptr_t ulRef)
     r3snd_tdstEvent *p_stEvent;
     r3snd_tdstEvent *p_stLow = NULL;
 
-    if ((ubiU32)ulRef == 0 || (ubiU32)ulRef == SND_C_EventInvalid)
+    if ((ubiU32)ulRef == 0 || (ubiU32)ulRef == (ubiU32)SND_C_EventInvalid)
         return NULL;
     for (p_stEvent = r3snd_a_p_stEventsByRef[r3snd_ulRefBucket(ulRef)]; p_stEvent != NULL;
          p_stEvent = p_stEvent->p_stNextByRef) {
@@ -354,7 +354,8 @@ ubiS32 fn_s32GetVolumeModifier(const char *szName)
 /* Jingles (class Jingle) : tant qu'un jingle joue sur une ligne, la ligne est à moitié de son volume demandé ;
  * le volume demandé est retenu et rendu à la fin du dernier jingle de la ligne. */
 typedef struct r3snd_tdstJingle {
-    ubiS32 lObject, lType, lHandle;
+    R3_intptr_t lObject;
+    ubiS32 lType, lHandle;
     struct r3snd_tdstJingle *p_stNext;
 } r3snd_tdstJingle;
 
@@ -398,7 +399,7 @@ ubiS32 fs_uGetVolume__6JingleFll(ubiS32 lVolume, ubiS32 lLine)
 }
 
 /* 0x1e7030 Jingle::fs_vAddJingle */
-static void r3snd_vAddJingle(ubiS32 lObject, ubiS32 lType, ubiS32 lHandle, ubiS32 lLine)
+static void r3snd_vAddJingle(R3_intptr_t lObject, ubiS32 lType, ubiS32 lHandle, ubiS32 lLine)
 {
     r3snd_tdstJingleLine *p_stLine = r3snd_p_stFindJingleLine(lLine);
     r3snd_tdstJingle *p_stJingle;
@@ -476,7 +477,7 @@ typedef struct r3snd_tdstInstance {
 struct r3snd_tdstActor;
 typedef struct r3snd_tdstExtra {
     SND_tdstExtraEventActor stGame;           /* vu par le jeu : en tête (pNext, type d'événement en +0x24) */
-    ubiS32 lChannel;                          /* objet du canal (lVoice des requêtes), -1 : aucun */
+    R3_intptr_t lChannel;                         /* objet du canal (lVoice des requêtes), -1 : aucun */
     struct r3snd_tdstActor *p_stActor;
     r3snd_tdstInstance *p_stFirst;
 } r3snd_tdstExtra;
@@ -484,7 +485,7 @@ typedef struct r3snd_tdstExtra {
 struct r3snd_tdstType;
 typedef struct r3snd_tdstActor {
     SND_tdstLinkActor stGame;                 /* vu par le jeu : en tête (pFirstExtraEvent, pNext) */
-    ubiS32 lObject;
+    R3_intptr_t lObject;
     struct r3snd_tdstType *p_stType;
 } r3snd_tdstActor;
 
@@ -550,7 +551,7 @@ static r3snd_tdstType *r3snd_p_stFindType(ubiS32 lTypeId)
     return NULL;
 }
 
-static r3snd_tdstActor *r3snd_p_stFindActor(r3snd_tdstType *p_stType, ubiS32 lObject)
+static r3snd_tdstActor *r3snd_p_stFindActor(r3snd_tdstType *p_stType, R3_intptr_t lObject)
 {
     SND_tdstLinkActor *pActor;
 
@@ -562,7 +563,7 @@ static r3snd_tdstActor *r3snd_p_stFindActor(r3snd_tdstType *p_stType, ubiS32 lOb
 
 /* CLinkTypeActor::mfn_poAddActorInTypeActorInstance (0x1eacf0) : acteur de l'objet, créé au besoin (en fin de
  * liste : l'acteur « sans objet » créé avec le type reste le premier) */
-static r3snd_tdstActor *r3snd_p_stGetActor(r3snd_tdstType *p_stType, ubiS32 lObject)
+static r3snd_tdstActor *r3snd_p_stGetActor(r3snd_tdstType *p_stType, R3_intptr_t lObject)
 {
     r3snd_tdstActor *p_stActor = r3snd_p_stFindActor(p_stType, lObject);
     SND_tdstLinkActor **p_pActor;
@@ -583,7 +584,7 @@ static r3snd_tdstActor *r3snd_p_stGetActor(r3snd_tdstType *p_stType, ubiS32 lObj
 
 /* CLinkActor::mfn_poGetExtraEventActorInstance (0x1e7770) : canal (objet du canal, type de l'événement ; NULL :
  * type 0) */
-static r3snd_tdstExtra *r3snd_p_stFindExtra(r3snd_tdstActor *p_stActor, ubiS32 lChannel, r3snd_tdstEvent *p_stEvent)
+static r3snd_tdstExtra *r3snd_p_stFindExtra(r3snd_tdstActor *p_stActor, R3_intptr_t lChannel, r3snd_tdstEvent *p_stEvent)
 {
     ubiS32 lEventType = p_stEvent != NULL ? p_stEvent->stData.lType : 0;
     SND_tdstExtraEventActor *pExtra;
@@ -595,7 +596,7 @@ static r3snd_tdstExtra *r3snd_p_stFindExtra(r3snd_tdstActor *p_stActor, ubiS32 l
 }
 
 /* CLinkActor::mfn_poAddExtraEventActorInstance (0x1e75e0) : canal, créé au besoin (en tête de liste) */
-static r3snd_tdstExtra *r3snd_p_stGetExtra(r3snd_tdstActor *p_stActor, ubiS32 lChannel, r3snd_tdstEvent *p_stEvent)
+static r3snd_tdstExtra *r3snd_p_stGetExtra(r3snd_tdstActor *p_stActor, R3_intptr_t lChannel, r3snd_tdstEvent *p_stEvent)
 {
     r3snd_tdstExtra *p_stExtra = r3snd_p_stFindExtra(p_stActor, lChannel, p_stEvent);
 
@@ -796,7 +797,7 @@ ubiU8 mfn_bSoundPlaying__14CLinkTypeActorFv(SND_tdstLinkTypeActor *pThis)
 
 /* 0x1eadd0 : acteur de l'objet lActorId, NULL sinon */
 SND_tdstLinkActor *mfn_poGetActorFromIdInTypeActorInstance__14CLinkTypeActorFl(SND_tdstLinkTypeActor *pThis,
-                                                                               ubiS32 lActorId)
+                                                                               R3_intptr_t lActorId)
 {
     r3snd_tdstType *p_stType = r3snd_p_stTypeOf(pThis);
     r3snd_tdstActor *p_stActor;
@@ -809,7 +810,7 @@ SND_tdstLinkActor *mfn_poGetActorFromIdInTypeActorInstance__14CLinkTypeActorFl(S
 
 /* 0x1eab10 : commande sur les sons de l'acteur lActorId du type (-2 : tous les acteurs) ; vrai si trouvé */
 ubiU8 mfn_bExecuteActorInTypeActorInstance__14CLinkTypeActorFll(SND_tdstLinkTypeActor *pThis, ubiS32 lAction,
-                                                               ubiS32 lActorId)
+                                                               R3_intptr_t lActorId)
 {
     r3snd_tdstType *p_stType = r3snd_p_stTypeOf(pThis);
     r3snd_tdstActor *p_stActor;
@@ -884,7 +885,8 @@ void SND_fn_vScanActor(void)
  * ===================================================================================================== */
 
 typedef struct r3snd_tdstRequest {
-    ubiS32 lObject, lType, lHandle;
+    R3_intptr_t lObject;
+    ubiS32 lType, lHandle;
     struct r3snd_tdstRequest *p_stNext;
 } r3snd_tdstRequest;
 
@@ -915,7 +917,7 @@ static int r3snd_bSemaphoreFull(const SND_tdstSoundSemaphore *p_stSem)
 }
 
 /* CSoundSemaphore::mfn_bAddSoundRequest (0x1ee2d0) : refusé si plein ou si la poignée y est déjà */
-static int r3snd_bAddRequest(SND_tdstSoundSemaphore *p_stSem, ubiS32 lObject, ubiS32 lType, ubiS32 lHandle)
+static int r3snd_bAddRequest(SND_tdstSoundSemaphore *p_stSem, R3_intptr_t lObject, ubiS32 lType, ubiS32 lHandle)
 {
     r3snd_tdstRequest *p_stRequest;
 
@@ -1154,12 +1156,12 @@ static void r3snd_vSynchroMicros(void)
  * Objets sonores : paramètres 3D par les rappels du jeu (_tdstAllRetObjectSound)
  * ===================================================================================================== */
 
-typedef ubiU8 (*r3snd_tdfnObjectVector)(ubiS32 lObject, ubiS32 lOther, r3snd_tdstVector *p_stVector);
-typedef ubiU8 (*r3snd_tdfnObjectLink)(ubiS32 lObject, ubiS32 lMicro);
-typedef ubiS32 (*r3snd_tdfnObjectSwitch)(ubiS32 lObject, ubiS32 lSwitch);
-typedef ubiS32 (*r3snd_tdfnObjectExtraCoef)(ubiS32 lObject, ubiS32 uRefEvt, ubiS32 *p_lSpeed, ubiS32 *p_lCoefB,
+typedef ubiU8 (*r3snd_tdfnObjectVector)(R3_intptr_t lObject, R3_intptr_t lOther, r3snd_tdstVector *p_stVector);
+typedef ubiU8 (*r3snd_tdfnObjectLink)(R3_intptr_t lObject, ubiS32 lMicro);
+typedef ubiS32 (*r3snd_tdfnObjectSwitch)(R3_intptr_t lObject, ubiS32 lSwitch);
+typedef ubiS32 (*r3snd_tdfnObjectExtraCoef)(R3_intptr_t lObject, ubiS32 uRefEvt, ubiS32 *p_lSpeed, ubiS32 *p_lCoefB,
                                             ubiS32 *p_lCoefC);
-typedef ubiU8 (*r3snd_tdfnObjectReverb)(ubiS32 lObject);
+typedef ubiU8 (*r3snd_tdfnObjectReverb)(R3_intptr_t lObject);
 
 #define R3SND_C_lRetReverb 6
 #define R3SND_C_lRetExtraCoef 7
@@ -1175,7 +1177,7 @@ static ubiS32 r3snd_lListenerMicro(void)
     return r3snd_p_stFirstMicro != NULL ? r3snd_p_stFirstMicro->lId : SND_g_iNearestMicro;
 }
 
-static void r3snd_vObject3D(r3snd_tdstType *p_stType, ubiS32 lObject, ubiS32 lChannel, R3SND_Voice3D *p_st3D)
+static void r3snd_vObject3D(r3snd_tdstType *p_stType, R3_intptr_t lObject, ubiS32 lChannel, R3SND_Voice3D *p_st3D)
 {
     r3snd_tdfnObjectVector p_fnPos = (r3snd_tdfnObjectVector)p_stType->a_p_fnRet[R3SND_C_lRetPosition];
     r3snd_tdfnObjectVector p_fnVel = (r3snd_tdfnObjectVector)p_stType->a_p_fnRet[R3SND_C_lRetVelocity];
@@ -1217,7 +1219,7 @@ static ubiS32 r3snd_lPlay(r3snd_tdstType *p_stType, r3snd_tdstActor *p_stActor, 
 {
     R3SND_PlayDesc stDesc;
     r3snd_tdstInstance *p_stInstance;
-    ubiS32 lObject = p_stActor->lObject;
+    R3_intptr_t lObject = p_stActor->lObject;
 
     memset(&stDesc, 0, sizeof stDesc);
     stDesc.ulEventId = p_stEvent->ulId;
@@ -1271,7 +1273,7 @@ static void r3snd_vStoreCurrentTheme(r3snd_tdstEvent *p_stEvent)
  * SND_fn_pstGetBlockEventFromId, éventuellement réduit à 32 bits) ; p_fnEnd : appelée avec la poignée à la fin.
  * Rend la poignée du son (>= 2), 1 pour un événement d'arrêt exécuté, -2 sinon ; la retient dans
  * SND_g_lCurrentSoundHandle (sauf si la section du module est occupée). */
-ubiS32 SND_fn_s32SendRequestSound(ubiS32 lObject, ubiS32 lVoice, ubiS32 lType, void *hEvent, ubiS32 lPriority,
+ubiS32 SND_fn_s32SendRequestSound(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType, void *hEvent, ubiS32 lPriority,
                                   void (*p_fnEnd)(ubiS32))
 {
     ubiS32 lResult = R3SND_C_lNoHandle;
@@ -1332,7 +1334,7 @@ done:
 }
 
 /* 0x1e3380 : requête limitée par le sémaphore lSemaphore (refusée s'il est plein) */
-ubiS32 SND_fn_s32SendRequestSemaphoreSound(ubiS32 lSemaphore, ubiS32 lObject, ubiS32 lVoice, ubiS32 lType,
+ubiS32 SND_fn_s32SendRequestSemaphoreSound(ubiS32 lSemaphore, R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType,
                                            void *hEvent, ubiS32 lPriority, void (*p_fnEnd)(ubiS32))
 {
     SND_tdstSoundSemaphore *p_stSem;
@@ -1351,7 +1353,7 @@ ubiS32 SND_fn_s32SendRequestSemaphoreSound(ubiS32 lSemaphore, ubiS32 lObject, ub
 }
 
 /* 0x1e3270 : jingle sur la ligne lLine (réduite de moitié tant qu'il joue) */
-ubiS32 SND_fn_s32SendRequestJingle(ubiS32 lObject, ubiS32 lVoice, ubiS32 lType, void *hEvent, ubiS32 lPriority,
+ubiS32 SND_fn_s32SendRequestJingle(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType, void *hEvent, ubiS32 lPriority,
                                    void (*p_fnEnd)(ubiS32), ubiS32 lLine)
 {
     ubiS32 lHandle;
@@ -1367,7 +1369,7 @@ ubiS32 SND_fn_s32SendRequestJingle(ubiS32 lObject, ubiS32 lVoice, ubiS32 lType, 
 
 /* 0x1e2d50, 0x1e2a40, 0x1e2a00, 0x1e28c0, 0x1e1380 : fonctions vides dans le portage Mac (volume d'un événement,
  * effet Doppler, stéréo, fondu de la musique, dossier du logiciel) */
-void SND_fn_vChangeVolumeSound(ubiS32 lObject, ubiS32 lEvent, ubiS32 lType, ubiS32 lVolume)
+void SND_fn_vChangeVolumeSound(R3_intptr_t lObject, ubiS32 lEvent, ubiS32 lType, ubiS32 lVolume)
 {
     (void)lObject; (void)lEvent; (void)lType; (void)lVolume;
 }

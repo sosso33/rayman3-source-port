@@ -176,7 +176,7 @@ tdstNodeInterpret *fn_p_stAlw_IsMine(HIE_tdstSuperObject *hSO, tdstNodeInterpret
 
     M_GetConditionPerso(61, hSO, hPerso);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stAlways = (tdstEngineObject *)stParam.uParam.lValue;
+    p_stAlways = (tdstEngineObject *)stParam.uParam.pValue;
     if (p_stAlways != NULL && p_stAlways->h_StandardGame != NULL)
         *p_lResult = fn_ucIsAlwaysGeneratedByMe(fn_h_StandardGameGetSuperObject(p_stAlways->h_StandardGame), hPerso);
     else
@@ -249,7 +249,7 @@ tdstNodeInterpret *fn_p_st_HandledCondition(HIE_tdstSuperObject *hSO, tdstNodeIn
     tdstGetSetParam stParam;
     tdstNodeInterpret *p_stNext = fn_p_stEvalTree(hSO, p_stNode, &stParam);
 
-    *p_lResult = ((tdstEngineObject *)stParam.uParam.lValue)->h_StandardGame->ulLastTrame
+    *p_lResult = ((tdstEngineObject *)stParam.uParam.pValue)->h_StandardGame->ulLastTrame
                  == GAM_g_stEngineStructure.ulTrameNumber;
     return p_stNext;
 }
@@ -347,7 +347,7 @@ tdstNodeInterpret *fn_p_stSectorCondition(HIE_tdstSuperObject *hSO, tdstNodeInte
     }
     hViewer = hPerso;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hOther = M_SuperObjectOfPerso(stParam.uParam.lValue);
+    hOther = M_SuperObjectOfPerso(stParam.uParam.pValue);
     fn_vGetCenterOfBoundingVolume(hViewer, &stCenter1);
     fn_vGetCenterOfBoundingVolume(hOther, &stCenter2);
     *p_lResult = fn_bPerso1Point1IntersectPerso2Point2(hViewer, &stCenter1, hOther, &stCenter2) == 0;
@@ -405,20 +405,20 @@ tdstNodeInterpret *fn_p_stMiscCondition(HIE_tdstSuperObject *hSO, tdstNodeInterp
     case 80: /* le perso donné est-il dans le comportement donné (intelligence : 80, réflexe : 81) */
     case 81:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        hOther = M_SuperObjectOfPerso(stParam.uParam.lValue);
+        hOther = M_SuperObjectOfPerso(stParam.uParam.pValue);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         if (eCondId == 80)
             p_stIntelligence = M_hEngineObject(hOther)->h_Brain->p_stMind->p_stIntelligence;
         else
             p_stIntelligence = M_hEngineObject(hOther)->h_Brain->p_stMind->p_stReflex;
         if (p_stIntelligence != NULL)
-            *p_lResult = (void *)stParam.uParam.lValue == p_stIntelligence->p_stCurrentComport;
+            *p_lResult = (void *)stParam.uParam.lAddress == p_stIntelligence->p_stCurrentComport;
         else
             *p_lResult = 0;
         return p_stNode;
     case 83: /* nouvel état */
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        *p_lResult = (ubiS32)PLA_fn_bTestNewState(hSO, (void *)stParam.uParam.lValue);
+        *p_lResult = (ubiS32)PLA_fn_bTestNewState(hSO, (void *)stParam.uParam.pValue);
         return p_stNode;
     case 84: /* le moteur n'est pas dans le mode 9 */
         *p_lResult = GAM_g_stEngineStructure.eEngineMode != 9;
@@ -456,7 +456,7 @@ tdstNodeInterpret *fn_p_stValidityCondition(HIE_tdstSuperObject *hSO, tdstNodeIn
 
     switch (eCondId) {
     case 50:
-        p_stPerso = (tdstEngineObject *)stParam.uParam.lValue;
+        p_stPerso = (tdstEngineObject *)stParam.uParam.pValue;
         if (p_stPerso != NULL && (p_stStdGame = p_stPerso->h_StandardGame) != NULL)
             bHasStdGame = 1;
         if (bHasStdGame && (p_stStdGame->ucMiscFlags & 1) == 0)
@@ -502,21 +502,21 @@ tdstNodeInterpret *fn_p_stListCondition(HIE_tdstSuperObject *hSO, tdstNodeInterp
     case 38:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stList);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stItem);
-        *p_lResult = fn_bFindPersoInList((void *)stList.uParam.lValue, M_SuperObjectOfPerso(stItem.uParam.lValue));
+        *p_lResult = fn_bFindPersoInList((void *)stList.uParam.pValue, M_SuperObjectOfPerso(stItem.uParam.pValue));
         return p_stNode;
     case 39:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stList);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stItem);
-        *p_lResult = fn_bFindModelInList((void *)stList.uParam.lValue, (void *)stItem.uParam.lValue);
+        *p_lResult = fn_bFindModelInList((void *)stList.uParam.pValue, (void *)stItem.uParam.pValue);
         return p_stNode;
     case 40:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stList);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stItem);
-        *p_lResult = fn_bFindFamilyInList((void *)stList.uParam.lValue, (void *)stItem.uParam.lValue);
+        *p_lResult = fn_bFindFamilyInList((void *)stList.uParam.pValue, (void *)stItem.uParam.pValue);
         return p_stNode;
     case 41:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stList);
-        *p_lResult = *(ubiU8 *)stList.uParam.lValue == 0;
+        *p_lResult = *(ubiU8 *)stList.uParam.pValue == 0;
         return p_stNode;
     }
     *p_lResult = 0;
@@ -590,7 +590,7 @@ tdstNodeInterpret *fn_p_stReportThisPerso(HIE_tdstSuperObject *hSO, tdstNodeInte
 
     M_GetConditionPerso(M_CondId(p_stNode), hSO, hPerso);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hOther = M_SuperObjectOfPerso(stParam.uParam.lValue);
+    hOther = M_SuperObjectOfPerso(stParam.uParam.pValue);
     p_stReport = fn_pstGetDNMReport(hPerso);
     if (p_stReport == NULL) {
         *p_lResult = 0;
@@ -649,11 +649,11 @@ tdstNodeInterpret *fn_p_stZDECondition(HIE_tdstSuperObject *hSO, tdstNodeInterpr
         ucType1 = 0;
         ucType2 = 0;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        hPerso1 = M_SuperObjectOfPerso(stParam.uParam.lValue);
+        hPerso1 = M_SuperObjectOfPerso(stParam.uParam.lAddress);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         ucZde1 = (ubiU8)stParam.uParam.lValue;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        hPerso2 = M_SuperObjectOfPerso(stParam.uParam.lValue);
+        hPerso2 = M_SuperObjectOfPerso(stParam.uParam.lAddress);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         ucZde2 = (ubiU8)stParam.uParam.lValue;
         if (eCondId == 15) {
@@ -678,11 +678,11 @@ tdstNodeInterpret *fn_p_stZDECondition(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     if (eCondId == 19 || eCondId == 20) {
         ucType1 = 0;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        hPerso1 = M_SuperObjectOfPerso(stParam.uParam.lValue);
+        hPerso1 = M_SuperObjectOfPerso(stParam.uParam.lAddress);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         ucZde1 = (ubiU8)stParam.uParam.lValue;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        hPerso2 = M_SuperObjectOfPerso(stParam.uParam.lValue);
+        hPerso2 = M_SuperObjectOfPerso(stParam.uParam.lAddress);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         uwZde2 = (ubiU16)stParam.uParam.lValue;
         if (eCondId == 19)
@@ -699,22 +699,22 @@ tdstNodeInterpret *fn_p_stZDECondition(HIE_tdstSuperObject *hSO, tdstNodeInterpr
         GMT_fn_vResetEntireMask(&uwMask1);
         GMT_fn_vResetEntireMask(&uwMask2);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        hPerso1 = M_SuperObjectOfPerso(stParam.uParam.lValue);
+        hPerso1 = M_SuperObjectOfPerso(stParam.uParam.lAddress);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         if (eCondId == 22) {
-            hPerso2 = M_SuperObjectOfPerso(stParam.uParam.lValue);
+            hPerso2 = M_SuperObjectOfPerso(stParam.uParam.lAddress);
         } else if (eCondId == 24) {
-            hPerso2 = M_SuperObjectOfPerso(stParam.uParam.lValue);
+            hPerso2 = M_SuperObjectOfPerso(stParam.uParam.lAddress);
             p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
             uwMask2 = (GMT_tdxMask)stParam.uParam.lValue;
         } else if (eCondId == 23) {
             uwMask1 = (GMT_tdxMask)stParam.uParam.lValue;
             p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-            hPerso2 = M_SuperObjectOfPerso(stParam.uParam.lValue);
+            hPerso2 = M_SuperObjectOfPerso(stParam.uParam.lAddress);
         } else if (eCondId == 21) {
             uwMask1 = (GMT_tdxMask)stParam.uParam.lValue;
             p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-            hPerso2 = M_SuperObjectOfPerso(stParam.uParam.lValue);
+            hPerso2 = M_SuperObjectOfPerso(stParam.uParam.lAddress);
             p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
             uwMask2 = (GMT_tdxMask)stParam.uParam.lValue;
         }
@@ -727,7 +727,7 @@ tdstNodeInterpret *fn_p_stZDECondition(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     if (eCondId == 25 || eCondId == 26) {
         ucType1 = eCondId != 25;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        hPerso1 = M_SuperObjectOfPerso(stParam.uParam.lValue);
+        hPerso1 = M_SuperObjectOfPerso(stParam.uParam.lAddress);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         ucZde1 = (ubiU8)stParam.uParam.lValue;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);

@@ -147,7 +147,7 @@ tdstNodeInterpret *fn_p_stGetCollisionWithCollideMaterial(HIE_tdstSuperObject *h
 #define AI_C_ulCollideRayDoneNoMask 2         /* AI_g_ulCollideRayDone : lancer sans masque de faces */
 
 extern MTH3D_tdstVector CSH_g_stObstacleNormal;
-extern ubiU32 AI_g_ulCollideRayResultB;          /* super-objet touché par le rayon (supposé) */
+extern HIE_tdstSuperObject *AI_g_ulCollideRayResultB; /* super-objet touché par le rayon (supposé) */
 
 /* 0x42960 — fonctions 285 à 287 : lancer de rayon (origine, direction, drapeaux ; refait seulement si quelque
  * chose a changé), puis normale du point touché, normale de l'obstacle de la caméra, ou perso touché */
@@ -192,7 +192,7 @@ tdstNodeInterpret *fn_p_stGetCollision(HIE_tdstSuperObject *hSO, tdstNodeInterpr
         p_stParam->eType = AI_C_eGetSetTypeVector;
         break;
     case AI_C_eFuncCollisionActor:
-        hTouched = (HIE_tdstSuperObject *)AI_g_ulCollideRayResultB;
+        hTouched = AI_g_ulCollideRayResultB;
         if (hTouched == NULL || hTouched->ulTypeOfLinkedObject != AI_C_ulSOTypeActor)
             p_stParam->uParam.pValue = NULL;
         else
@@ -391,7 +391,7 @@ tdstNodeInterpret *fn_p_stCode4LitCentreZDx(HIE_tdstSuperObject *hSO, tdstNodeIn
 #define AI_C_ulInvalidCollideMaterial 0xFFFFFFFFu
 #define AI_M_p_stPersoMind(hSO) (M_hEngineObject(hSO)->h_Brain->p_stMind)
 
-extern ubiU32 AI_g_ulCollideRayResultA;          /* matériau de collision touché par le rayon (supposé) */
+extern void *AI_g_ulCollideRayResultA; /* matériau de collision touché par le rayon (supposé) */
 ubiU32 GMT_fn_hGetCollideMaterialIdentifier(void *hCollideMaterial);
 
 /* Range la valeur dans la variable de conception désignée par le nœud (précédé ou non de « perso. ») ; rend le nœud
@@ -414,7 +414,8 @@ tdstNodeInterpret *fn_p_stGetFirstCollisionInfo(HIE_tdstSuperObject *hSO, tdstNo
     HIE_tdstSuperObject *a_hPerso[4] = {NULL, NULL, NULL, NULL};
     HIE_tdstSuperObject *hTouched;
     MTH3D_tdstVector stDirection;
-    ubiU32 ulMaterial, ulMaterialId;
+    void *ulMaterial;
+    ubiU32 ulMaterialId;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
     AI_fn_vCopyVectorNow(&AI_g_stCollideRayOrigin, &stArg.uParam.stVector);
@@ -430,8 +431,8 @@ tdstNodeInterpret *fn_p_stGetFirstCollisionInfo(HIE_tdstSuperObject *hSO, tdstNo
     ulMaterial = AI_g_ulCollideRayResultA;
     AI_g_stCollideRayDirection = stDirection;
     INT_g_ulFaceIdentifierMask = 0;
-    if (ulMaterial != 0 && ulMaterial != AI_C_ulInvalidCollideMaterial)
-        ulMaterialId = (ubiU16)GMT_fn_hGetCollideMaterialIdentifier((void *)ulMaterial);
+    if (ulMaterial != NULL && ulMaterial != (void *)(R3_uintptr_t)AI_C_ulInvalidCollideMaterial)
+        ulMaterialId = (ubiU16)GMT_fn_hGetCollideMaterialIdentifier(ulMaterial);
     else
         ulMaterialId = 0;
     AI_g_lMiscNo95 = AI_C_lCollideRayDoneFlags;
@@ -449,14 +450,14 @@ tdstNodeInterpret *fn_p_stGetFirstCollisionInfo(HIE_tdstSuperObject *hSO, tdstNo
     fn_ucSetDsgVar((ubiU8)p_stNode->lParam, 0, AI_M_p_stPersoMind(a_hPerso[2]), &stArg);
     p_stNode++;
     p_stNode = AI_fn_p_stGetDsgVarRefPerso(hSO, p_stNode, &a_hPerso[3]);
-    hTouched = (HIE_tdstSuperObject *)AI_g_ulCollideRayResultB;
+    hTouched = AI_g_ulCollideRayResultB;
     if (hTouched == NULL || hTouched->ulTypeOfLinkedObject != AI_C_ulSOTypeActor)
         stArg.uParam.pValue = NULL;
     else
         stArg.uParam.pValue = hTouched->hLinkedObject;
     stArg.eType = AI_C_eGetSetTypePerso;
     fn_ucSetDsgVar((ubiU8)p_stNode->lParam, 0, AI_M_p_stPersoMind(a_hPerso[3]), &stArg);
-    p_stParam->uParam.lValue = AI_g_ulCollideRayResultB != 0;
+    p_stParam->uParam.lValue = AI_g_ulCollideRayResultB != NULL;
     p_stParam->eType = AI_C_eGetSetTypeInteger;
     return p_stNode + 1;
 }

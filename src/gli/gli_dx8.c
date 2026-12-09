@@ -63,7 +63,7 @@ extern ubiS8 GLI_g_cCurrentGeometricArray;
 extern IDirect3DVertexBuffer8 *GLI_g_a2_p_stGeometricArrayVB[2];
 extern void *GLI_g_a2_p_vGeometricArrayCopy[2];
 extern ubiS32 GLI_g_a2_lGeometricArraySize[2];
-extern ubiU32 GLI_g_ulSpriteEngineUnknown5d0;
+extern R3_uintptr_t GLI_g_ulSpriteEngineUnknown5d0;   /* adresse de la texture des sprites du monde */
 extern GLI_tdstD3DMatrix GLI_DX8_g_stIdentityMatrix;
 extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé) */
 extern char GLI_g_szSnapShotExtension[];
@@ -1994,12 +1994,12 @@ void M_LockVB3DOpt(ubiU32 ulNbVertices)
 
     if ((ubiU32)GLI_g_lNbVerticesInVB3D + ulNbVertices < GLI_C_lVB3DMaxVertices) {
         if (GLI_g_ulSpriteEngineUnknown5d0 ==
-            (ubiU32)GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->a_stMultiMaterial[0].pst_Texture)
+            (R3_uintptr_t)GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->a_stMultiMaterial[0].pst_Texture)
             return;
         GLI_vEndWorldSprites();
         GLI_g_p_stWorldSpriteMaterial = GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial;
         GLI_g_ulSpriteEngineUnknown5d0 =
-            (ubiU32)GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->a_stMultiMaterial[0].pst_Texture;
+            (R3_uintptr_t)GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->a_stMultiMaterial[0].pst_Texture;
         hResult = IDirect3DVertexBuffer8_Lock(GLI_g_p_stVB3DVertexBuffer, 0, 0, (ubiU8 **)&GLI_g_d_stVB3D,
                                               D3DLOCK_NOOVERWRITE);
         if (hResult < 0)
@@ -2155,7 +2155,7 @@ GLI_tdstMaterial GLI_g_stCinemascopeMaterial;   /* données+0x18b3e0 */
 char GLI_g_szSnapShotExtension[4] = {66, 109, 112, 0};   /* données+0x10130 */
 ubiU32 GLI_g_ulNbRainVertices;   /* données+0x19a614 */
 ubiU32 GLI_g_ulNbSprite2Vertices;   /* données+0x19a5b8 */
-ubiU32 GLI_g_ulSpriteEngineUnknown5d0;   /* données+0x19a5d0 */
+R3_uintptr_t GLI_g_ulSpriteEngineUnknown5d0;   /* données+0x19a5d0 */
 ubiS32 HIE_g_lFakeInstanceUnknown1;   /* données+0x19adac */
 ubiS32 HIE_g_lFakeInstanceUnknown2;   /* données+0x19adb0 */
 #endif /* R3_NATIVE */

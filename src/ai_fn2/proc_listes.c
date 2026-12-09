@@ -102,7 +102,7 @@ tdstNodeInterpret *fn_p_stListProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterp
     ubiU8 bHasBrain;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stList = (tdstList *)stParam.uParam.lValue;
+    p_stList = (tdstList *)stParam.uParam.pValue;
     switch (eProcId) {
     case AI_C_eProcListPut:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -131,27 +131,27 @@ tdstNodeInterpret *fn_p_stListProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterp
         return fn_p_stListSort(p_stList, (ubiU8)stParam.uParam.lValue, (ubiS8)stParam2.uParam.lValue, p_stNode);
     case AI_C_eProcListSortByFamily:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        fn_vSortListByFamily(p_stList, (void *)stParam.uParam.lValue);
+        fn_vSortListByFamily(p_stList, (void *)stParam.uParam.pValue);
         break;
     case AI_C_eProcListSortByModel:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        fn_vSortListByModel(p_stList, (void *)stParam.uParam.lValue);
+        fn_vSortListByModel(p_stList, (void *)stParam.uParam.pValue);
         break;
     case AI_C_eProcListFillFamily:
         p_stList->ucNbElements = 0;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam2);
-        fn_vFillListWithAllPersoOfAFamilly(p_stList, *p_hDynamicWorld, (void *)stParam2.uParam.lValue);
+        fn_vFillListWithAllPersoOfAFamilly(p_stList, *p_hDynamicWorld, (void *)stParam2.uParam.pValue);
         break;
     case AI_C_eProcListFillModel:
         p_stList->ucNbElements = 0;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam2);
-        fn_vFillListWithAllPersoOfAModel(p_stList, *p_hDynamicWorld, (void *)stParam2.uParam.lValue);
+        fn_vFillListWithAllPersoOfAModel(p_stList, *p_hDynamicWorld, (void *)stParam2.uParam.pValue);
         break;
     case AI_C_eProcListRemoveFamily:
         /* retire de la liste les personnages de la famille donnée */
         ulIndex = 0;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam2);
-        p_vValue = (void *)stParam2.uParam.lValue;
+        p_vValue = (void *)stParam2.uParam.pValue;
         for (hPerso = fn_p_stGetPersoInList(p_stList, 0); hPerso != NULL;
              hPerso = fn_p_stGetPersoInList(p_stList, (ubiU8)ulIndex)) {
             if (fn_hGetActorFamily(hPerso) == p_vValue)
@@ -163,7 +163,7 @@ tdstNodeInterpret *fn_p_stListProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterp
     case AI_C_eProcListRemoveModel:
         ulIndex = 0;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam2);
-        p_vValue = (void *)stParam2.uParam.lValue;
+        p_vValue = (void *)stParam2.uParam.pValue;
         for (hPerso = fn_p_stGetPersoInList(p_stList, 0); hPerso != NULL;
              hPerso = fn_p_stGetPersoInList(p_stList, (ubiU8)ulIndex)) {
             void *p_stModel = fn_p_stGetActorModel(hPerso, &bHasBrain);
@@ -189,7 +189,7 @@ tdstNodeInterpret *fn_p_stListZDDZDEProcedure(HIE_tdstSuperObject *hSO, tdstNode
     ubiS16 wZone;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stList = (tdstList *)stParam.uParam.lValue;
+    p_stList = (tdstList *)stParam.uParam.pValue;
     if (eProcId == AI_C_eProcZdeTypeToType) {
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         uwType = (ubiU16)stParam.uParam.lValue;

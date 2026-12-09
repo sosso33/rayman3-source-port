@@ -32,11 +32,11 @@ CINE_tdstCine_ *CINE_fn_hGetCineAtIndex(ubiS32 lIndex)
 static ubiS32 CINE_fn_lSendSounds(HIE_tdstSuperObject *hActor, ubiU8 *a_bSound, ubiS32 *a_lEvent, ubiS32 lValue)
 {
     if (a_bSound[0] != 0 && a_lEvent[0] != 0)
-        lValue = SND_fn_s32SendRequestSound((ubiS32)hActor, -1, SND_g_lObjectTypeVoice, a_lEvent[0], 0, NULL);
+        lValue = SND_fn_s32SendRequestSound((R3_intptr_t)hActor, -1, SND_g_lObjectTypeVoice, a_lEvent[0], 0, NULL);
     if (a_bSound[2] != 0 && a_lEvent[2] != 0)
         lValue = SND_fn_s32SendRequestSound(CINE_C_lNoObject, -1, SND_g_lObjectTypeAmbiance, a_lEvent[2], 0, NULL);
     if (a_bSound[1] != 0 && a_lEvent[1] != 0)
-        lValue = SND_fn_s32SendRequestSound((ubiS32)hActor, -1, SND_g_lObjectTypeSound, a_lEvent[1], 0, NULL);
+        lValue = SND_fn_s32SendRequestSound((R3_intptr_t)hActor, -1, SND_g_lObjectTypeSound, a_lEvent[1], 0, NULL);
     if (a_bSound[3] != 0 && a_lEvent[3] != 0)
         lValue = SND_fn_s32SendRequestSound(CINE_C_lNoObject, -1, SND_g_lObjectTypeMusic, a_lEvent[3], 0, NULL);
     return lValue;
@@ -49,7 +49,8 @@ ubiS32 CINE_SendRequestsBeginSounds(CINE_tdstCineActor_ *p_stActor)
 
     SND_fn_vSetPan(CINE_C_lPanBegin);
     hActor = fn_h_StandardGameGetSuperObject(p_stActor->p_stEngineObject->h_StandardGame);
-    return CINE_fn_lSendSounds(hActor, p_stActor->a_bBeginSound, p_stActor->a_lBeginSoundEvent, (ubiS32)hActor);
+    return CINE_fn_lSendSounds(hActor, p_stActor->a_bBeginSound, p_stActor->a_lBeginSoundEvent,
+                               (ubiS32)(R3_intptr_t)hActor);
 }
 
 /* 0x1a9ce0 */

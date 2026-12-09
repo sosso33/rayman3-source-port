@@ -146,7 +146,7 @@ void fn_vSetNextStateInState(tdstState *h_State, tdstState *h_NextState);
 void fn_vSetRepeatAnimationInState(tdstState *h_State, ubiU8 ucRepeat);
 void fn_vSetSpeedInState(tdstState *h_State, signed char scSpeed);
 void fn_vInternalChangeComportProcedure(tdstIntelligence *p_stIntell, tdstComport *p_stComport, ubiU8 bKeepGoing);
-ubiS32 SND_fn_s32SendRequestSound(ubiS32 lObject, ubiS32 lVoice, ubiS32 lType, ubiS32 uEvent, ubiS32 lPriority,
+ubiS32 SND_fn_s32SendRequestSound(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType, ubiS32 uEvent, ubiS32 lPriority,
                                   void (*p_fnCallback)(ubiS32));
 
 #endif

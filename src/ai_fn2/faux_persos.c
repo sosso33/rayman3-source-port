@@ -204,7 +204,7 @@ tdstNodeInterpret *fn_p_stSetCheapCharacterListAura(HIE_tdstSuperObject *hSO, td
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     ulList = stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hMaterial = (GLI_tdstMaterial *)stParam.uParam.lValue;
+    hMaterial = (GLI_tdstMaterial *)stParam.uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     stColor = stParam.uParam.stVector;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);

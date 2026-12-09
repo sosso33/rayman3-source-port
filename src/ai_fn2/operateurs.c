@@ -16,11 +16,11 @@ tdstNodeInterpret *fn_p_stModelCastOperator(HIE_tdstSuperObject *hSO, tdstNodeIn
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     hActor = AI_fn_hGetParamSuperObject(&stParam);
     if (hActor == NULL)
-        p_stParam->uParam.lValue = 0;
+        p_stParam->uParam.pValue = NULL;
     else if (hActor->ulTypeOfLinkedObject == HIE_C_ulActor)
-        p_stParam->uParam.lValue = (ubiS32)hActor->hLinkedObject;
+        p_stParam->uParam.pValue = hActor->hLinkedObject;
     else
-        p_stParam->uParam.lValue = 0;
+        p_stParam->uParam.pValue = NULL;
     p_stParam->eType = AI_C_eGetSetTypePerso;
     return p_stNode;
 }

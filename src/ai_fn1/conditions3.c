@@ -32,7 +32,7 @@ tdstNodeInterpret *fn_p_stZDDCondition(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     ubiU8 ucZdd;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hPerso1 = M_SuperObjectOfPerso(stParam.uParam.lValue);
+    hPerso1 = M_SuperObjectOfPerso(stParam.uParam.pValue);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     switch (eCondId) {
     case 10:
@@ -40,14 +40,14 @@ tdstNodeInterpret *fn_p_stZDDCondition(HIE_tdstSuperObject *hSO, tdstNodeInterpr
         ucType = eCondId != 10;
         ucZdd = (ubiU8)stParam.uParam.lValue;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        hPerso2 = M_SuperObjectOfPerso(stParam.uParam.lValue);
+        hPerso2 = M_SuperObjectOfPerso(stParam.uParam.pValue);
         if (hPerso1 != NULL)
             *p_lResult = fn_bIsCharacterTWODetectedByThisZddOfCharacterOne(hPerso1, ucType, ucZdd, hPerso2);
         else
             *p_lResult = 0;
         return p_stNode;
     case 12:
-        hPerso2 = M_SuperObjectOfPerso(stParam.uParam.lValue);
+        hPerso2 = M_SuperObjectOfPerso(stParam.uParam.pValue);
         if (hPerso1 != NULL && hPerso2 != NULL)
             *p_lResult = fn_bIsCharacterTWODetectedByCharacterOne(hPerso1, hPerso2);
         else
@@ -78,19 +78,19 @@ tdstNodeInterpret *fn_p_stButtonCondition(HIE_tdstSuperObject *hSO, tdstNodeInte
     switch (M_CondId(p_stNode)) {
     case 45:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        *p_lResult = IPT_fn_bIsValidated((void *)stParam.uParam.lValue);
+        *p_lResult = IPT_fn_bIsValidated((void *)stParam.uParam.pValue);
         return p_stNode;
     case 46:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        *p_lResult = IPT_fn_bIsJustValidated((void *)stParam.uParam.lValue);
+        *p_lResult = IPT_fn_bIsJustValidated((void *)stParam.uParam.pValue);
         return p_stNode;
     case 47:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        *p_lResult = IPT_fn_bIsInvalidated((void *)stParam.uParam.lValue);
+        *p_lResult = IPT_fn_bIsInvalidated((void *)stParam.uParam.pValue);
         return p_stNode;
     case 48:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        *p_lResult = IPT_fn_bIsJustInvalidated((void *)stParam.uParam.lValue);
+        *p_lResult = IPT_fn_bIsJustInvalidated((void *)stParam.uParam.pValue);
         return p_stNode;
     case 145:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);

@@ -319,11 +319,11 @@ void FIL_TryToInsertFileNameInList(FIL_tdstFileNameList_ *p_stList, char *szPath
     p_stElement->p_stPrev = NULL;
     p_stElement->p_stFather = NULL;
     if (*szPath != '\0') {
-        ulLength = strlen(p_stFound->szName);
-        p_stElement->p_szFileName = HMU_fn_p_vMalloc(strlen(szPath) + (ulLength + 2), FIL_C_ucMemoryChannel);
+        ulLength = (ubiU32)strlen(p_stFound->szName);
+        p_stElement->p_szFileName = HMU_fn_p_vMalloc((ubiU32)(strlen(szPath) + (ulLength + 2)), FIL_C_ucMemoryChannel);
         sprintf(p_stElement->p_szFileName, "%s\\%s", szPath, p_stFound->szName);
     } else {
-        p_stElement->p_szFileName = HMU_fn_p_vMalloc(strlen(p_stFound->szName) + 1, FIL_C_ucMemoryChannel);
+        p_stElement->p_szFileName = HMU_fn_p_vMalloc((ubiU32)(strlen(p_stFound->szName) + 1), FIL_C_ucMemoryChannel);
         sprintf(p_stElement->p_szFileName, "%s", p_stFound->szName);
     }
     /* retrait d'une liste éventuelle (macro de liste : sans effet sur un élément neuf) */
@@ -424,10 +424,10 @@ ubiU32 FIL_fn_ulReadFromFileToCacheInConcatFile(FIL_tdstFileInConcatFile_ *p_stF
     }
     fseek((R3_FILE *)p_stFile->p_vHandle, p_stFile->ulUnknown14, 0);
     if (p_stFile->ulUnknown14 + p_stFile->ulCacheSize > p_stFile->ulUnknown18)
-        ulRead = fread(p_stFile->p_vCache, 1, p_stFile->ulUnknown18 - p_stFile->ulUnknown14,
-                       (R3_FILE *)p_stFile->p_vHandle);
+        ulRead = (ubiU32)fread(p_stFile->p_vCache, 1, p_stFile->ulUnknown18 - p_stFile->ulUnknown14,
+                               (R3_FILE *)p_stFile->p_vHandle);
     else
-        ulRead = fread(p_stFile->p_vCache, 1, p_stFile->ulCacheSize, (R3_FILE *)p_stFile->p_vHandle);
+        ulRead = (ubiU32)fread(p_stFile->p_vCache, 1, p_stFile->ulCacheSize, (R3_FILE *)p_stFile->p_vHandle);
     p_stFile->ulUnknown14 += ulRead;
     p_stFile->ulCachePos = ulMisalignment;
     p_stFile->ulCacheSize = ulRead;
@@ -1332,7 +1332,7 @@ static ubiU32 FIL_fn_ulReadConcatName(char *szBuffer, R3_FILE *p_stFile)
 /* Copie allouée d'une chaîne */
 static char *FIL_fn_szDuplicate(char *szString)
 {
-    char *szCopy = HMU_fn_p_vMalloc(strlen(szString) + 1, FIL_C_ucMemoryChannel);
+    char *szCopy = HMU_fn_p_vMalloc((ubiU32)(strlen(szString) + 1), FIL_C_ucMemoryChannel);
 
     strcpy(szCopy, szString);
     return szCopy;

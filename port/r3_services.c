@@ -67,9 +67,12 @@ void R3_ByteSwapApplyTemplate(void *p_vData, const int32_t *p_lTemplate, int32_t
     }
 }
 
-R3_size_t R3_ByteSwapFread(void *p_vDst, R3_size_t ulSize, R3_size_t ulCount, FILE *p_stFile)
+/* fichier du jeu (port/win32_files.c : flux de la couche système), pas un FILE de l'hôte */
+size_t R3_fread(void *p_vDst, size_t ulSize, size_t ulCount, void *p_stFile);
+
+R3_size_t R3_ByteSwapFread(void *p_vDst, R3_size_t ulSize, R3_size_t ulCount, void *p_stFile)
 {
-    R3_size_t ulRead = fread(p_vDst, ulSize, ulCount, p_stFile);
+    R3_size_t ulRead = R3_fread(p_vDst, ulSize, ulCount, p_stFile);
     R3_ByteSwapDataBlock(p_vDst, (int32_t)ulSize, (int32_t)ulCount);
     return ulRead;
 }

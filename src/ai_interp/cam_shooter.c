@@ -445,7 +445,7 @@ ubiU8 fn_bIsValidObject(HIE_tdstSuperObject *hSO);
 static HIE_tdstSuperObject *fn_hPersoOfParam(tdstGetSetParam *p_stParam)
 {
     return fn_h_StandardGameGetSuperObject(
-        ((tdstEngineObject *)p_stParam->uParam.lValue)->h_StandardGame);
+        ((tdstEngineObject *)p_stParam->uParam.pValue)->h_StandardGame);
 }
 
 /* 0x88d70 — procédure : apparence (perso) de l'acteur principal numéro n */
@@ -520,17 +520,17 @@ tdstNodeInterpret *fn_p_GetMainActorComports(HIE_tdstSuperObject *hSO, tdstNodeI
     fn_vGetUltraOperatorPerso((ubiU8)fn_ucGetProcedureUltraOperator(p_stNode[-1].lParam), hSO, &hPerso);
     p_stShooter = fn_p_stSelectShooter(hPerso);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stShooter->hComport210 = (tdstComport *)stParam.uParam.lValue;
+    p_stShooter->hComport210 = (tdstComport *)stParam.uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stShooter->hComport218 = (tdstComport *)stParam.uParam.lValue;
+    p_stShooter->hComport218 = (tdstComport *)stParam.uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stShooter->hComport20c = (tdstComport *)stParam.uParam.lValue;
+    p_stShooter->hComport20c = (tdstComport *)stParam.uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stShooter->hComport1fc = (tdstComport *)stParam.uParam.lValue;
+    p_stShooter->hComport1fc = (tdstComport *)stParam.uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stShooter->hComport204 = (tdstComport *)stParam.uParam.lValue;
+    p_stShooter->hComport204 = (tdstComport *)stParam.uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stShooter->hComport200 = (tdstComport *)stParam.uParam.lValue;
+    p_stShooter->hComport200 = (tdstComport *)stParam.uParam.pValue;
     return p_stNode;
 }
 

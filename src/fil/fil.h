@@ -57,7 +57,9 @@ typedef struct FIL_tdstConcatFileEntry_ {
     ubiU32 ulXorKey;                          /* +0x10 clé de chiffrement des mots */
     ubiU32 ulChecksum;                        /* +0x14 somme de contrôle attendue */
 } FIL_tdstConcatFileEntry_;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(FIL_tdstConcatFileEntry_) == 24, "FIL_tdstConcatFileEntry_");
+#endif
 
 /* Fichier concaténé (vue partielle ; src/ai_interp/misc.c en a une vue locale) */
 struct FIL_tdstConcatFile_ {
@@ -162,7 +164,9 @@ typedef struct jpeg_compress_struct {
 } jpeg_compress_struct;
 R3_CHECK_OFFSET(jpeg_compress_struct, image_width, 0x1c);
 R3_CHECK_OFFSET(jpeg_compress_struct, next_scanline, 0xcc);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(jpeg_compress_struct) == 356, "jpeg_compress_struct");
+#endif
 
 #define FIL_C_lJpegLibVersion 62
 #define FIL_C_lJpegColorSpaceRGB 2

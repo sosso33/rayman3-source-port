@@ -19,7 +19,7 @@
 
 extern LNK_tdstLinkActor LNK_g_a_stLinkActors[LNK_C_ucNbLinkActors];
 extern MTH3D_tdstVector LNK_g_stDefaultCutPoint;
-extern ubiS32 LNK_g_a_lInitParams[3];
+extern void *LNK_g_a_lInitParams[3];   /* matériaux (pointeurs) donnés à LNK_fn_p_Init */
 extern ubiS32 LNK_g_lAgo;
 extern MTH_tdxReal LNK_g_xAgo;
 
@@ -277,7 +277,7 @@ tdstNodeInterpret *LNK_fn_p_Init(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_
     }
     for (i = 0; i < 3; i++) {
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        LNK_g_a_lInitParams[i] = stParam.uParam.lValue;
+        LNK_g_a_lInitParams[i] = stParam.uParam.pValue;
     }
 
     p_stActor->xValue2c = 0.7f;
@@ -660,7 +660,7 @@ tdstNodeInterpret *LNK_fn_p_DoBehaviour(HIE_tdstSuperObject *hSO, tdstNodeInterp
 #define R3_ASM_NAME(s) s
 #endif
 #endif
-ubiS32 LNK_g_a_lInitParams[3];   /* données+0x183130 */
+void *LNK_g_a_lInitParams[3];   /* données+0x183130 */
 LNK_tdstLinkActor LNK_g_a_stLinkActors[LNK_C_ucNbLinkActors];   /* données+0x178b70 */
 ubiS32 LNK_g_lAgo;   /* données+0x171e04 */
 MTH3D_tdstVector LNK_g_stDefaultCutPoint;   /* données+0x18313c */

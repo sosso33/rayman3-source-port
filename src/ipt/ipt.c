@@ -145,7 +145,7 @@ void IPT_fn_vResetIPTValueToDefault(IPT_tdstEntryElement *hEntry)
 
     for (i = 0; i < hEntry->ulNumberOfKeyWordElement; i++) {
         IPT_tdstKeyWordElement *p_stKeyWord = &hEntry->d_stKeyWordElementArray[i];
-        p_stKeyWord->uParam.ulBits = p_stKeyWord->uParamDefault.ulBits;
+        p_stKeyWord->uParam = p_stKeyWord->uParamDefault;   /* union entière (pointeur compris en 64 bits) */
     }
 }
 
@@ -587,6 +587,6 @@ void IPT_fn_vActivateAllEntryElements(void)
 IPT_tdstKeyConversion IPT_g_a_stAzertyToQwerty[8] = {{16, 30}, {17, 44}, {30, 16}, {39, 51}, {44, 17}, {50, 39}, {51, 50}, {-1, -1}};   /* données+0x12ca0 */
 IPT_tdstJoyButtonCode IPT_g_a_stJoyButtonCodes[76];   /* données+0x12ff8 */
 IPT_tdstKeyToTest IPT_g_a_stKeysToTest[103];   /* données+0x12cc0 */
-ubiU32 IPT_g_a_ulJoyButtonMask[IPT_C_lNbJoyButtons] = {0x1u};   /* données+0x132a8 */
+ubiU32 IPT_g_a_ulJoyButtonMask[IPT_C_lNbJoyButtons] = {0x1u, 0x2u, 0x4u, 0x8u, 0x10u, 0x20u, 0x40u, 0x80u, 0x100u, 0x200u, 0x400u, 0x800u, 0x1000u, 0x2000u, 0x4000u, 0x8000u, 0x10000u, 0x20000u, 0x40000u, 0x80000u, 0x100000u, 0x200000u, 0x400000u, 0x800000u, 0x1000000u, 0x2000000u, 0x4000000u, 0x8000000u, 0x10000000u, 0x20000000u, 0x40000000u, 0x80000000u};   /* données+0x132a8 */
 ubiU8 IPT_g_bIsEnabled = 0x1u;   /* données+0x10d48 */
 #endif /* R3_NATIVE */

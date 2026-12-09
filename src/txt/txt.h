@@ -36,7 +36,9 @@ R3_CHECK_OFFSET(_JFFTXT, ulColor, 0x14);
 R3_CHECK_OFFSET(_JFFTXT, ucMode, 0x1a);
 R3_CHECK_OFFSET(_JFFTXT, ulUnknown1c, 0x1c);
 R3_CHECK_OFFSET(_JFFTXT, bDrawDuringPauseInventory, 0x23);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(_JFFTXT) == 40, "_JFFTXT");
+#endif
 
 #define TXT_C_lMaxStrings 200
 #define TXT_C_ucModeFadeIn 1

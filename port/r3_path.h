@@ -4,7 +4,8 @@
 #include <stddef.h>
 
 #define R3_C_ulMaxPath 1024
-#define R3_C_szVirtualRoot "\\Rayman3"   /* dossier virtuel du jeu (exécutable : C:\Rayman3\Rayman3.exe) */
+#define R3_C_szVirtualRoot "\\Rayman3"   /* dossier virtuel du jeu */
+#define R3_C_szVolume "Rayman3"          /* volume Mac du jeu (exécutable virtuel « Rayman3:Rayman 3 ») */
 
 int R3_bHostPath(const char *szGamePath, char *szHost, size_t ulHost);  /* 1 si traduit */
 void R3_vSetCwd(const char *szGamePath);

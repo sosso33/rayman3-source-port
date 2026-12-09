@@ -20,12 +20,25 @@
 typedef R3SYS_File R3_FILE;     /* le FILE du jeu est opaque (src/platform/r3_port.h) */
 
 /* ---- Flux (fopen…) ---- */
+/* R3_TRACE_FILES=1 : chaque ouverture (chemin du jeu → chemin de l'hôte, réussite) sur la sortie d'erreur */
+static void r3_vTraceOpen(const char *szWhat, const char *szGame, const char *szHost, int bOk)
+{
+    static int iTrace = -1;
+    if (iTrace < 0)
+        iTrace = getenv("R3_TRACE_FILES") != NULL;
+    if (iTrace)
+        fprintf(stderr, "[fichier] %s %s « %s » → « %s »\n", szWhat, bOk ? "ok " : "ÉCHEC", szGame, szHost);
+}
+
 R3_FILE *R3_fopen(const char *szName, const char *szMode)
 {
     char szHost[R3_C_ulMaxPath];
+    R3SYS_File *f;
     if (!R3_bHostPath(szName, szHost, sizeof szHost))
         return NULL;
-    return R3SYS_FileOpen(szHost, szMode);
+    f = R3SYS_FileOpen(szHost, szMode);
+    r3_vTraceOpen("fopen", szName, szHost, f != NULL);
+    return f;
 }
 
 int R3_fclose(R3_FILE *p_stFile) { return p_stFile ? R3SYS_FileClose(p_stFile) : -1; }
@@ -102,6 +115,7 @@ int32_t _open(const char *szName, int32_t lMode, ...)
     f = R3SYS_FileOpen(szHost, szFMode);
     if (f == NULL && (lMode & R3_O_CREAT))
         f = R3SYS_FileOpen(szHost, "w+b");
+    r3_vTraceOpen("_open", szName, szHost, f != NULL);
     if (f == NULL)
         return -1;
     return r3_lNewFd(f);
@@ -184,7 +198,8 @@ int32_t SetCurrentDirectoryA(const char *szPath)
 uint32_t GetModuleFileNameA(void *hModule, char *szFileName, uint32_t ulSize)
 {
     (void)hModule;
-    int n = snprintf(szFileName, ulSize, "C:%s\\Rayman3.exe", R3_C_szVirtualRoot);
+    /* chemin Mac : le jeu (fn_v_EngMain_GlobalInitBeforeCreateFrame) prend le dossier jusqu'au dernier « : » */
+    int n = snprintf(szFileName, ulSize, "%s:Rayman 3", R3_C_szVolume);
     return (uint32_t)(n < 0 ? 0 : n);
 }
 

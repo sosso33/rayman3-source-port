@@ -9,8 +9,8 @@ extern MTH3D_tdstVector AI_g_stCollideRayOrigin;
 extern MTH3D_tdstVector AI_g_stCollideRayDirection;
 extern ubiU32 AI_g_ulCollideRayFlags;
 extern ubiU32 AI_g_ulCollideRayTime;
-extern ubiU32 AI_g_ulCollideRayResultA;
-extern ubiU32 AI_g_ulCollideRayResultB;
+extern void *AI_g_ulCollideRayResultA;
+extern HIE_tdstSuperObject *AI_g_ulCollideRayResultB;
 
 void fn_vComputeCollideResult(HIE_tdstSuperObject *hSO);
 DNM_tdstReport *fn_pstGetDNMReport(HIE_tdstSuperObject *hSO);
@@ -36,8 +36,8 @@ void fn_CollisionRayCast(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stOrigin,
     R3_CopyWord(&AI_g_stCollideRayDirection.xZ, &p_stDirection->xZ);
     AI_g_ulCollideRayFlags = ulFlags;
     AI_g_ulCollideRayTime = ulTime;
-    AI_g_ulCollideRayResultB = 0;
-    AI_g_ulCollideRayResultA = 0;
+    AI_g_ulCollideRayResultB = NULL;
+    AI_g_ulCollideRayResultA = NULL;
     fn_vComputeCollideResult(hSO);
 }
 
@@ -109,5 +109,5 @@ void fn_GetPersoSighting(MTH3D_tdstVector *p_stSighting, HIE_tdstSuperObject *hS
 #define R3_ASM_NAME(s) s
 #endif
 #endif
-ubiU32 AI_g_ulCollideRayResultA;   /* données+0x16ba70 */
+void *AI_g_ulCollideRayResultA;   /* données+0x16ba70 */
 #endif /* R3_NATIVE */

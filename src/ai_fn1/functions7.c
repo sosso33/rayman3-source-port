@@ -180,7 +180,7 @@ tdstNodeInterpret *fn_p_GetHierarchyLink(HIE_tdstSuperObject *hSO, tdstNodeInter
     if (hFather == NULL)
         p_stParam->uParam.lValue = 0;
     else
-        p_stParam->uParam.lValue = hFather->ulTypeOfLinkedObject == HIE_C_ulActor ? (ubiS32)hFather->hLinkedObject : 0;
+        p_stParam->uParam.pValue = hFather->ulTypeOfLinkedObject == HIE_C_ulActor ? hFather->hLinkedObject : NULL;
     p_stParam->eType = AI_C_eGetSetTypePerso;
     return p_stNode;
 }
@@ -218,7 +218,7 @@ tdstNodeInterpret *fn_p_GetCollidedSPO(HIE_tdstSuperObject *hSO, tdstNodeInterpr
             break;
         }
     }
-    p_stParam->uParam.lValue = (ubiS32)hCollided;
+    p_stParam->uParam.pValue = hCollided;
     p_stParam->eType = AI_C_eGetSetTypeSuperObject;
     return p_stNode;
 }

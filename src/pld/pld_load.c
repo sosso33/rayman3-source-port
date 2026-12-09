@@ -15,7 +15,7 @@
 extern ubiU32 GAM_g_ulNbLevelsLoaded;
 extern PLD_tdstLevelObjectList PLD_g_stLevelObjectList;
 extern void *PLD_g_p_vFixMemory;
-extern ubiU32 PLD_g_a_ulAnimBankSlotData[];
+extern void *PLD_g_a_ulAnimBankSlotData[];
 extern PLD_tdstBinaryInfo PLD_g_stBinaryInfo;
 extern ubiU32 PLD_g_ulNbFixCharacters;
 extern PLD_tdstFixCharacterPosition PLD_g_a_stFixCharacterPosition[];

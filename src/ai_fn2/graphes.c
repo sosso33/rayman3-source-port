@@ -179,7 +179,8 @@ tdstNodeInterpret *fn_p_stWayFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpre
     ubiS32 eFuncId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetFunctionPerso(hSO, eFuncId);
     tdstMSWay *p_stMSWay = M_hEngineObject(hPerso)->h_MSWay;
-    ubiS32 lIndex, lValue, eType = AI_C_eGetSetTypeInteger;
+    ubiS32 lIndex, eType = AI_C_eGetSetTypeInteger;
+    R3_intptr_t lValue;                     /* entier, ou point de passage (AI_C_eFuncWayGetWayPoint) */
     ubiU32 ulCaps;
 
     if (p_stMSWay == NULL) {
@@ -211,7 +212,7 @@ tdstNodeInterpret *fn_p_stWayFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpre
         break;
     case AI_C_eFuncWayGetWayPoint:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-        lValue = (ubiS32)MSWay_fn_hGetWayPointOfPath(p_stMSWay, p_stParam->uParam.lValue);
+        lValue = (R3_intptr_t)MSWay_fn_hGetWayPointOfPath(p_stMSWay, p_stParam->uParam.lValue);
         eType = AI_C_eGetSetTypeWayPoint;
         break;
     case AI_C_eFuncWayGetCapsForNext:
@@ -250,7 +251,7 @@ tdstNodeInterpret *fn_p_stWayFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpre
         fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmBadFunctionId, NULL);
         return p_stNode;
     }
-    p_stParam->uParam.lValue = lValue;
+    p_stParam->uParam.pValue = (void *)lValue;   /* mot entier ou pointeur selon eType */
     p_stParam->eType = eType;
     return p_stNode;
 }

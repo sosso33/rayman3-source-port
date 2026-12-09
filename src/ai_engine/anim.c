@@ -278,9 +278,9 @@ void fn_vLooseControlOfLipChannel(tdstEngineObject *p_stObject, ubiU16 uwChannel
 extern ubiU32 A3D_g_ulCurrentStorageBank;
 extern void *A3D_g_p_vTable384;
 extern void *A3D_g_p_vTable388;
-extern ubiU32 PLD_g_a_ulAnimBankSlotData[];   /* [13][100] : tables de chaque banque, rangées par table */
+extern void *PLD_g_a_ulAnimBankSlotData[];   /* [13][100] : tables de chaque banque, rangées par table */
 
-#define A3D_M_p_vBankTable(lTable, ucBank) ((void *)PLD_g_a_ulAnimBankSlotData[(lTable) * 100 + (ucBank)])
+#define A3D_M_p_vBankTable(lTable, ucBank) (PLD_g_a_ulAnimBankSlotData[(lTable) * 100 + (ucBank)])
 
 /* 0x18e200 — rend courantes les 13 tables d'animation de la banque ucBank */
 void fn_vChangeStorageBank(ubiU8 ucBank)

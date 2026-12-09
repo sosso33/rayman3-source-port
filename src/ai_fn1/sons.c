@@ -21,7 +21,7 @@ tdstNodeInterpret *fn_p_stMusicMarkerSlotControlProcedure(HIE_tdstSuperObject *h
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     lSlot = stParam.uParam.lValue - 1;
     if (lSlot < SND_fn_iGetNbMusicMarkerSlots() && lSlot >= 0)
-        strcpy((char *)SND_fn_p_stGetMusicMarkerSlots()[lSlot].lMarker, "");
+        strcpy(SND_fn_p_stGetMusicMarkerSlots()[lSlot].szMarker, "");
     return p_stNode;
 }
 
@@ -38,8 +38,8 @@ extern ubiU8 AI_g_ucSoundRequestKind;         /* genre de la requête sonore en 
 
 void SND_fn_vResetLastMarker(void);
 void fn_vTakeControlOfLipChannel(tdstEngineObject *p_stObject, ubiU16 uwChannel);
-void SND_fn_vChangeVolumeSound(ubiS32 lObject, ubiS32 lEvent, ubiS32 lType, ubiS32 lVolume);
-ubiS32 SND_fn_s32SendRequestJingle(ubiS32 lObject, ubiS32 lChannel, ubiS32 lType, void *uRefEvt, ubiS32 lA,
+void SND_fn_vChangeVolumeSound(R3_intptr_t lObject, ubiS32 lEvent, ubiS32 lType, ubiS32 lVolume);
+ubiS32 SND_fn_s32SendRequestJingle(R3_intptr_t lObject, R3_intptr_t lChannel, ubiS32 lType, void *uRefEvt, ubiS32 lA,
                                    void (*p_fnCallback)(ubiS32), ubiS32 lLine);
 
 /* Procédures de requêtes sonores (identifiants) */
@@ -67,10 +67,10 @@ ubiS32 SND_fn_s32SendRequestJingle(ubiS32 lObject, ubiS32 lChannel, ubiS32 lType
 #define AI_C_lNoSoundObject -1
 
 /* Objet sonore du canal des lèvres uwChannel du perso (premier mot du canal ; -1 s'il est nul ou sans canaux) */
-static ubiS32 AI_fn_lGetLipsSoundObject(HIE_tdstSuperObject *hPerso, ubiU16 uwChannel)
+static R3_intptr_t AI_fn_lGetLipsSoundObject(HIE_tdstSuperObject *hPerso, ubiU16 uwChannel)
 {
     tdstAChannel *a_stChannels = M_hEngineObject(hPerso)->h_3dData->hArrayOfChannels;
-    ubiS32 lObject = a_stChannels != NULL ? (ubiS32)a_stChannels[uwChannel].hSuperObject : 0;
+    R3_intptr_t lObject = a_stChannels != NULL ? (R3_intptr_t)a_stChannels[uwChannel].hSuperObject : 0;
 
     return lObject == 0 ? AI_C_lNoSoundObject : lObject;
 }
@@ -85,8 +85,8 @@ tdstNodeInterpret *fn_p_stSoundProcedureSendRequest(HIE_tdstSuperObject *hSO, td
     tdstGetSetParam stChannel = {0};
     void *uRefEvt;
     ubiS32 lSemaphore = AI_C_lNoSemaphore;
-    ubiS32 lObject = AI_C_lNoSoundObject;
-    ubiS32 lChannelObject = AI_C_lNoSoundObject;
+    R3_intptr_t lObject = AI_C_lNoSoundObject;
+    R3_intptr_t lChannelObject = AI_C_lNoSoundObject;
     ubiS32 lType;
     tdstFamilyList *p_stFamily;
 
@@ -107,12 +107,12 @@ tdstNodeInterpret *fn_p_stSoundProcedureSendRequest(HIE_tdstSuperObject *hSO, td
     switch (eProcId) {
     case AI_C_eProcSoundVoice:
     case AI_C_eProcSoundVoiceSemaphore:
-        lObject = (ubiS32)hPerso;
+        lObject = (R3_intptr_t)hPerso;
         lType = SND_g_lObjectTypeVoice;
         break;
     case AI_C_eProcSoundSound:
     case AI_C_eProcSoundSoundSemaphore:
-        lObject = (ubiS32)hPerso;
+        lObject = (R3_intptr_t)hPerso;
         lType = SND_g_lObjectTypeSound;
         break;
     case AI_C_eProcSoundAmbianceKind2:
@@ -134,7 +134,7 @@ tdstNodeInterpret *fn_p_stSoundProcedureSendRequest(HIE_tdstSuperObject *hSO, td
         break;
     case AI_C_eProcSoundLipsChannel:
     case AI_C_eProcSoundLipsSemaphore:
-        lObject = (ubiS32)hPerso;
+        lObject = (R3_intptr_t)hPerso;
         AI_g_ucSoundRequestKind = 1;
         lType = SND_g_lObjectTypeSound;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stChannel);
@@ -144,7 +144,7 @@ tdstNodeInterpret *fn_p_stSoundProcedureSendRequest(HIE_tdstSuperObject *hSO, td
         break;
     case AI_C_eProcSoundLipsFamily:
         lType = SND_g_lObjectTypeSound;
-        lObject = (ubiS32)hPerso;
+        lObject = (R3_intptr_t)hPerso;
         p_stFamily = M_hEngineObject(hPerso)->h_3dData->h_Family;
         AI_g_ucSoundRequestKind = 1;
         if (p_stFamily->lLipsChannel != -1) {
@@ -172,10 +172,11 @@ tdstNodeInterpret *fn_p_stSoundProcedureChangeVolumeId(HIE_tdstSuperObject *hSO,
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso) */
     tdstGetSetParam stArg = {0};          /* voir fn_p_stSetPrevMusicFadeOut */
-    ubiS32 lObject, lEvent, lVolume, lType;
+    R3_intptr_t lObject;
+    ubiS32 lEvent, lVolume, lType;
 
     fn_vGetUltraOperatorPerso(fn_ucGetProcedureUltraOperator(eProcId), hSO, &hPerso);
-    lObject = (ubiS32)hPerso;
+    lObject = (R3_intptr_t)hPerso;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
     lEvent = stArg.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);

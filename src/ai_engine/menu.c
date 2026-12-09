@@ -61,7 +61,7 @@ extern tdstGrassFx *GrassFx_g_hCurrentGrass;
 extern ubiU32 GrassFx_g_bInProgress;
 extern void **GLI_g_d_hVisualMaterials;
 
-ubiS32 SND_fn_s32SendRequestSound(ubiS32 lObject, ubiS32 lVoice, ubiS32 lType, void *hEvent, ubiS32 lPriority,
+ubiS32 SND_fn_s32SendRequestSound(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType, void *hEvent, ubiS32 lPriority,
                                   void (*p_fnCallback)(ubiS32));
 void SND_fn_vResumeSound(void);
 void fn_vUpdateVolumeLineGameMenu2D(ubiU32 ulLine, ubiU32 ulValue, ubiU32 ulMax);
@@ -641,7 +641,7 @@ tdstGrassFxNode *GrassFx_g_hList;   /* données+0x18ae94 */
 void *M2D_g_a_hMenuSoundEvents[C_ulNbMenuSounds];   /* données+0x2708f4 */
 tdstKeyRedef M2D_g_a_stKeyRedef[C_lNbKeyRedef];   /* données+0x26fe1c */
 ubiU8 M2D_g_a_ucGrads[8] = {2, 5, 3, 0, 49, 51, 52, 0};   /* données+0x12664 */
-ubiU32 M2D_g_a_ulMenuSoundEventIds[C_ulNbMenuSounds] = {0x64000fu};   /* données+0x12734 */
+ubiU32 M2D_g_a_ulMenuSoundEventIds[C_ulNbMenuSounds] = {0x64000fu, 0x64000eu, 0x640010u, 0x64000du, 0x640011u, 0x550000u, 0x550000u, 0x550000u, 0xffffffffu, 0xffffffffu, 0x64000au};   /* données+0x12734 */
 ubiU32 M2D_g_bMenuSoundEventsLoaded;   /* données+0x270920 */
 ubiU32 M2D_g_bWaitForKeyToRedef;   /* données+0x26fe18 */
 IPT_tdstEntryElement *M2D_g_hRedefKeyEntry;   /* données+0x26fe14 */

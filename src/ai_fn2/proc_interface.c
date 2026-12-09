@@ -175,6 +175,7 @@ tdstNodeInterpret *fn_p_stAGOProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     MTH3D_tdstVector stA, stB;
     MTH_tdxReal xA, xB;
     ubiS32 lA, lB, lC, lD;
+    void *p_vData;                          /* donnée de l'objet (pointeur rendu par un nœud) */
     char *szName;
     GLD_tdstViewportAttributes *p_stViewport = &GAM_g_stEngineStructure.a_stFixViewportAttributes[0];
 
@@ -190,7 +191,7 @@ tdstNodeInterpret *fn_p_stAGOProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpr
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         xA = AI_fn_xGetRealParam(&stParam);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        AGO_vSetIcon(lA, lB, &stA.xX, &stB.xX, xA, (void *)stParam.uParam.lValue);
+        AGO_vSetIcon(lA, lB, &stA.xX, &stB.xX, xA, (void *)stParam.uParam.pValue);
     } else if (eProcId == AI_C_eProcAGOSetGauge) {
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         lA = stParam.uParam.lValue;
@@ -205,9 +206,9 @@ tdstNodeInterpret *fn_p_stAGOProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpr
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         xB = AI_fn_xGetRealParam(&stParam);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        lC = stParam.uParam.lValue;
+        p_vData = stParam.uParam.pValue;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        AGO_vSetGauge(lA, lB, &stA.xX, &stB.xX, xA, xB, (void *)lC, (void *)stParam.uParam.lValue);
+        AGO_vSetGauge(lA, lB, &stA.xX, &stB.xX, xA, xB, p_vData, stParam.uParam.pValue);
     } else if (eProcId == AI_C_eProcAGOLoadBitmapText || eProcId == AI_C_eProcAGOLoadBitmapString) {
         szName = NULL;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -222,7 +223,7 @@ tdstNodeInterpret *fn_p_stAGOProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpr
         if (eProcId == AI_C_eProcAGOLoadBitmapText)
             szName = fn_szGetStringFromTextOrStringParam(&stParam);
         else if (eProcId == AI_C_eProcAGOLoadBitmapString)
-            szName = (char *)stParam.uParam.lValue;
+            szName = (char *)stParam.uParam.pValue;
         if (szName == NULL || *szName == 0)
             GAM_fn_bLoadBitmapForAGO(lB, NULL, 2, lA, &stA.xX, &stB.xX);
         else if (eProcId == AI_C_eProcAGOLoadBitmapText)
@@ -237,11 +238,11 @@ tdstNodeInterpret *fn_p_stAGOProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpr
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         fn_vCopyVector(&stB, &stParam.uParam.stVector);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        lB = stParam.uParam.lValue;
+        p_vData = stParam.uParam.pValue;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         xA = AI_fn_xGetRealParam(&stParam);
         AGO_g_hParticleOwner = hSO;
-        AGO_vAddParticle(lA, &stA, &stB, (void *)lB, xA);
+        AGO_vAddParticle(lA, &stA, &stB, p_vData, xA);
     } else if (eProcId == AI_C_eProcAGOSetFixClipping) {
         ubiS32 lParam;
         MTH_tdxReal xLeft, xTop, xRight, xBottom;
@@ -282,9 +283,9 @@ tdstNodeInterpret *fn_p_stAGOProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpr
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         fn_vCopyVector(&stB, &stParam.uParam.stVector);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        lC = stParam.uParam.lValue;
+        p_vData = stParam.uParam.pValue;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        AGO3_ReInit(lA, lB, &stA, &stB, (void *)lC, AI_fn_xGetRealParam(&stParam));
+        AGO3_ReInit(lA, lB, &stA, &stB, p_vData, AI_fn_xGetRealParam(&stParam));
     } else if (eProcId >= AI_C_eProcAGONop694 && eProcId <= AI_C_eProcAGONop696) {
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);

@@ -43,16 +43,16 @@
 static void fn_vUpdateMechanicsIdCard(HIE_tdstSuperObject *hPerso, tdstState *p_stState)
 {
     void *p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
-    ubiU32 *p_stDynamics;
+    DNM_stDynamics *p_stDynamics;
     void *p_stIdCard;
 
     if (p_stDynam == NULL)
         return;
-    p_stDynamics = (ubiU32 *)fn_p_stDynamGetDynamics(p_stDynam);
+    p_stDynamics = fn_p_stDynamGetDynamics(p_stDynam);
     if (p_stDynamics == NULL)
         return;
     p_stIdCard = fn_hGetStateMechanicsIdCard(p_stState);
-    if ((void *)p_stDynamics[1] != p_stIdCard)   /* +0x04 : carte d'identité courante */
+    if (p_stIdCard != p_stDynamics->m_pCurrentIdCard)   /* +0x04 : carte d'identité courante */
         DNM_fn_vChangeIdCard(p_stDynamics, p_stIdCard);
 }
 
@@ -63,7 +63,7 @@ tdstNodeInterpret *fn_p_stChangeActionRandomProcedure(HIE_tdstSuperObject *hSO, 
     tdstState *p_stState;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stState = (tdstState *)stParam.uParam.lValue;
+    p_stState = (tdstState *)stParam.uParam.pValue;
     if ((ubiU8)PLA_fn_bSetNewStateWithRandom(hSO, p_stState) != 0)
         fn_vUpdateMechanicsIdCard(hSO, p_stState);
     else
@@ -84,7 +84,7 @@ tdstNodeInterpret *fn_p_stChangeActionProcedure(HIE_tdstSuperObject *hSO, tdstNo
     tdstState *p_stState;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stState = (tdstState *)stParam.uParam.lValue;
+    p_stState = (tdstState *)stParam.uParam.pValue;
     if (eProcId == AI_C_eProcChangeAction869 ||
         (eProcId >= AI_C_eProcChangeActionFrameFirst && eProcId < AI_C_eProcChangeActionFrameReal)) {
         if (eProcId == AI_C_eProcChangeAction869)

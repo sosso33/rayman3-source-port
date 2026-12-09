@@ -68,7 +68,7 @@ static void fn_vOpenWebSite(void)
     char a_cValue1[AI_C_lRegValueSize], a_cValue2[AI_C_lRegValueSize], a_cCommand[528];
     char *p_cEnd;
 
-    if ((ubiU32)ShellExecuteA(NULL, "open", AI_C_szWebSite, NULL, NULL, AI_C_lSwShow) > AI_C_ulShellExecuteOk)
+    if ((R3_uintptr_t)ShellExecuteA(NULL, "open", AI_C_szWebSite, NULL, NULL, AI_C_lSwShow) > AI_C_ulShellExecuteOk)
         return;
     if (fn_lReadClassKey(".htm", a_cCommand, a_cValue1) != 0)
         return;

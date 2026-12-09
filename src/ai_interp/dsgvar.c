@@ -116,7 +116,7 @@ void fn_vConvertParamToColor(tdstGetSetParam *p_stParam, GEO_tdstColor *p_stColo
 char *fn_szGetStringFromTextOrStringParam(tdstGetSetParam *p_stParam)
 {
     if (p_stParam->eType == AI_C_eGetSetTypeString)
-        return (char *)p_stParam->uParam.lValue;
+        return (char *)p_stParam->uParam.pValue;
     if (p_stParam->eType == AI_C_eGetSetTypeText)
         return FON_fn_szGetTextPointerForHandle(p_stParam->uParam.lValue);
     return NULL;
@@ -228,7 +228,7 @@ ubiU8 fn_ucSetDsgVar0To255(void *p_vData, ubiU8 ucIndex, tdstGetSetParam *p_stPa
 /* 0x1759e0 — écrit un perso : la valeur est un objet moteur, la variable reçoit son super-objet */
 ubiU8 fn_ucSetDsgVarPerso(void *p_vData, ubiU8 ucIndex, tdstGetSetParam *p_stParam)
 {
-    tdstEngineObject *p_stEngineObject = (tdstEngineObject *)p_stParam->uParam.lValue;
+    tdstEngineObject *p_stEngineObject = (tdstEngineObject *)p_stParam->uParam.pValue;
 
     if (p_stEngineObject != NULL && p_stEngineObject->h_StandardGame != NULL)
         *(HIE_tdstSuperObject **)p_vData = fn_h_StandardGameGetSuperObject(p_stEngineObject->h_StandardGame);
@@ -240,11 +240,11 @@ ubiU8 fn_ucSetDsgVarPerso(void *p_vData, ubiU8 ucIndex, tdstGetSetParam *p_stPar
 /* 0x176120 — lit un comportement ; rend 1 s'il n'est pas nul */
 ubiU8 fn_ucGetDsgVarComport(void *p_vData, ubiU8 ucIndex, tdstGetSetParam *p_stParam)
 {
-    ubiU32 ulValue = *(ubiU32 *)p_vData;
+    void *hComport = *(void **)p_vData;
 
-    p_stParam->uParam.lValue = (ubiS32)ulValue;
+    p_stParam->uParam.pValue = hComport;
     p_stParam->eType = AI_C_eGetSetTypeComport;
-    return ulValue != 0;
+    return hComport != NULL;
 }
 
 /* 0x175d10 — lit un matériau de jeu ; rend 1 s'il est valide */
@@ -252,7 +252,7 @@ ubiU8 fn_ucGetDsgVarGameMaterial(void *p_vData, ubiU8 ucIndex, tdstGetSetParam *
 {
     void *hGameMaterial = *(void **)p_vData;
 
-    p_stParam->uParam.lValue = (ubiS32)hGameMaterial;
+    p_stParam->uParam.pValue = hGameMaterial;
     p_stParam->eType = AI_C_eGetSetTypeGameMaterial;
     return GMT_fn_b_ulIsValid(hGameMaterial) != 0;
 }

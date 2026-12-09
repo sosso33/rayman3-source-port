@@ -26,6 +26,24 @@ R3_CHECK_OFFSET(tdstBlockInfoPriv, p_cMaxMem, 0x0c);
 
 #define Mmg_C_p_cNoBlock ((char *)0xffffffff)
 
+/* « Mot » des allocateurs Mmg : unité des tailles (en-tête et zones libres comptés en mots) et de l'alignement
+ * minimal. 4 octets sur l'original (même code PowerPC) ; en natif 64 bits, taille d'un pointeur, pour que le lien
+ * vers la zone libre suivante tienne dans un mot et que les données restent alignées sur 8. */
+typedef R3_uintptr_t Mmg_tdxWord;
+#define Mmg_C_ulWordSize ((ubiU32)sizeof(Mmg_tdxWord))
+#define Mmg_C_ulWordMask (Mmg_C_ulWordSize - 1)
+
+/* Zone libre d'un bloc dynamique (deux mots). Une zone allouée garde le premier mot (ulNbWords) comme en-tête et
+ * ses données commencent au mot suivant. */
+typedef struct tdstFreeZone {
+    ubiU32 ulNbWords;                         /* +0x00 taille en mots, en-tête compris (début du mot) */
+    struct tdstFreeZone *p_stNext;            /* +0x04 (64 bits : +0x08) zone libre suivante (adresse croissante) */
+} tdstFreeZone;
+R3_CHECK_OFFSET(tdstFreeZone, p_stNext, 0x04);
+
+/* En-tête (un mot) de la zone allouée dont les données commencent en p */
+#define Mmg_M_p_stZoneOf(p) ((tdstFreeZone *)((Mmg_tdxWord *)(p) - 1))
+
 /* Mode d'allocation d'un canal (8 octets) */
 typedef struct Mmg_tdstCurrentMode {
     ubiU8 ucModuleId;                        /* +0x00 */

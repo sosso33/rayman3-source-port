@@ -397,7 +397,12 @@ def main():
             problems = []
             ctx.problems = problems
             if is_arr:
-                count = int(re.match(r"\[(\d+)\]", dims).group(1)) if re.match(r"\[(\d+)\]", dims) else 1
+                if re.match(r"\[(\d+)\]", dims):
+                    count = int(re.match(r"\[(\d+)\]", dims).group(1))
+                else:
+                    # taille donnée par une macro (ex. [GAM_C_lNbBlockChecks]) : nombre d'éléments d'après la taille
+                    # enregistrée (registre, en octets 32 bits ; même élément en 32 et 64 bits pour les scalaires)
+                    count = max(1, size // esz) if size else 1
                 if "[]" in d:
                     # taille inconnue dans le C : celle du registre est une borne ; on s'arrête au premier élément
                     # dont les octets ne collent pas au type (pointeur relogé dans un champ entier)

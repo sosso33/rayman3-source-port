@@ -255,7 +255,7 @@ void fn_vFirstInitEngine(void)
 #define R3_ASM_NAME(s) s
 #endif
 #endif
-ubiU32 GAM_g_a_ulBlockTableCheck[GAM_C_lNbBlockChecks] = {0x1u};   /* données+0x12c88 */
+ubiU32 GAM_g_a_ulBlockTableCheck[GAM_C_lNbBlockChecks] = {0x1u, 0x2u, 0x3u, 0x4u, 0x5u, 0x6u};   /* données+0x12c88 */
 ubiU8 GAM_g_bFirstLevelFromCommandLine;   /* données+0x275555 */
 GAM_tdstRegistration GAM_g_stRegistration = {{99, 112, 104, 124, 112, 127, 2}};   /* données+0x11ff8 */
 R3_SYSTEMTIME GAM_g_stStartTime;   /* données+0x24b678 */

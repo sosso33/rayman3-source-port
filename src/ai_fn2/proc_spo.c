@@ -96,7 +96,7 @@ tdstNodeInterpret *fn_p_stSetSOLCoordinates_SOLParam(HIE_tdstSuperObject *hSO, t
     tdstSuperObjectLinks *p_stSOL;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stSOL = (tdstSuperObjectLinks *)stParam.uParam.lValue;
+    p_stSOL = (tdstSuperObjectLinks *)stParam.uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     if (p_stSOL != NULL)
         fn_v_TranslateSOL_FromWhere(p_stSOL, &stParam.uParam.stVector, eProcId);
@@ -191,14 +191,14 @@ static tdstNodeInterpret *fn_p_stTreatObjectsLinkedToSpo(HIE_tdstSuperObject *hS
                 continue;
             switch (ulType) {
             case AI_C_ulDsgVarTypeSuperObject:
-                p_vObject = (void *)p_stParam->uParam.lValue;
+                p_vObject = (void *)p_stParam->uParam.pValue;
                 if (p_vObject == NULL || fn_b_ObjectAlreadyTreatedWithSPO(lNbTreated, a_pvTreated, p_vObject) != 0)
                     break;
                 a_pvTreated[lNbTreated++] = p_vObject;
                 fn_vTreatOneSpo(bRotate, p_vObject, p_vMove);
                 break;
             case AI_C_ulDsgVarTypeWayPoint:
-                p_vObject = (void *)p_stParam->uParam.lValue;
+                p_vObject = (void *)p_stParam->uParam.pValue;
                 if (p_vObject == NULL || fn_b_ObjectAlreadyTreatedWithSPO(lNbTreated, a_pvTreated, p_vObject) != 0)
                     break;
                 a_pvTreated[lNbTreated++] = p_vObject;
@@ -208,7 +208,7 @@ static tdstNodeInterpret *fn_p_stTreatObjectsLinkedToSpo(HIE_tdstSuperObject *hS
                 ubiS32 k, lNbWayPoints;
                 ubiS32 lUnused;
 
-                p_vObject = (void *)p_stParam->uParam.lValue;
+                p_vObject = (void *)p_stParam->uParam.pValue;
                 if (p_vObject == NULL || fn_b_ObjectAlreadyTreatedWithSPO(lNbTreated, a_pvTreated, p_vObject) != 0)
                     break;
                 a_pvTreated[lNbTreated++] = p_vObject;

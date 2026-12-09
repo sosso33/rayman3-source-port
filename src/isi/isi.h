@@ -24,7 +24,9 @@ typedef struct ISI_tdstLOD {
     ISI_tdstColor *d_stVertexRLI;     /* +0x04 une couleur par sommet */
     void *d_VertexRLILightMapU;       /* +0x08 coordonnées de lightmap (supposé) */
 } ISI_tdstLOD;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(ISI_tdstLOD) == 12, "ISI_tdstLOD");
+#endif
 
 typedef struct ISI_tdstISI {
     ubiS16 xNbLOD;                    /* +0x00 */

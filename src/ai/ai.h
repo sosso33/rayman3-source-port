@@ -19,7 +19,11 @@
 /* Nœud de l'arbre de l'IA (8 octets). Une fonction ou procédure reçoit le nœud qui suit le sien : son
  * identifiant est le paramètre du nœud précédent. */
 typedef struct tdstNodeInterpret {
-    ubiS32 lParam;                        /* +0x00 identifiant, constante, ou référence selon le type */
+    union {                               /* +0x00 identifiant, constante, ou référence selon le type */
+        ubiS32 lParam;                    /* identifiant, constante entière (ou bits d'un réel) */
+        void *pParam;                     /* référence (vecteur constant, macro, comportement, perso…) : la
+                                             disposition 64 bits diffère de celle du fichier (traduite au chargement) */
+    };
     ubiU16 uwNodeToSkip;                  /* +0x04 nombre de nœuds jusqu'à la fin de l'argument ou de la boucle,
                                              mémorisé au premier saut (0 : pas encore calculé) */
     ubiU8 ucDepth;                        /* +0x06 profondeur du nœud dans l'arbre */
@@ -49,6 +53,8 @@ typedef struct tdstGetSetParam {
         MTH_tdxReal xValue;
         HIE_tdstSuperObject *hSuperObject;
         void *pValue;
+        R3_intptr_t lAddress;             /* pointeur lu comme entier de la taille d'un pointeur : à la place de
+                                             (T *)lValue quand l'accès par pValue changerait l'assembleur PowerPC */
         MTH3D_tdstVector stVector;
     } uParam;                             /* +0x00 */
     ubiS32 eType;                         /* +0x0c type de la valeur (AI_C_eGetSetType…) */

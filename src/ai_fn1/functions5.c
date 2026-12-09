@@ -81,7 +81,7 @@ tdstNodeInterpret *fn_p_stDistanceFunction(HIE_tdstSuperObject *hSO, tdstNodeInt
         return p_stNode;
     case 2:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-        hOther = M_SuperObjectOfPerso(p_stParam->uParam.lValue);
+        hOther = M_SuperObjectOfPerso(p_stParam->uParam.pValue);
         stVector.xX = 0.0f;
         stVector.xY = -1.0f;
         stVector.xZ = 0.0f;
@@ -101,11 +101,11 @@ tdstNodeInterpret *fn_p_stDistanceFunction(HIE_tdstSuperObject *hSO, tdstNodeInt
         return p_stNode;
     case 20:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-        fn_vSetReal(p_stParam, fn_xDistanceBetweenPersoAndWP(hPerso, (void *)p_stParam->uParam.lValue));
+        fn_vSetReal(p_stParam, fn_xDistanceBetweenPersoAndWP(hPerso, (void *)p_stParam->uParam.pValue));
         return p_stNode;
     }
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-    hOther = M_SuperObjectOfPerso(p_stParam->uParam.lValue);
+    hOther = M_SuperObjectOfPerso(p_stParam->uParam.pValue);
     ucMode = (ubiU32)(eFuncId - 4) <= 12 ? a13_ucDistanceMode[eFuncId - 4] : 0;
     fn_vSetReal(p_stParam, fn_xExtendedDistanceBetweenPerso(hPerso, hOther, ucMode));
     return p_stNode;
@@ -119,7 +119,7 @@ tdstNodeInterpret *fn_p_stGetWpAbsolutePosition(HIE_tdstSuperObject *hSO, tdstNo
     WP_tdstWayPoint *p_stWayPoint;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-    p_stWayPoint = (WP_tdstWayPoint *)p_stParam->uParam.lValue;
+    p_stWayPoint = (WP_tdstWayPoint *)p_stParam->uParam.pValue;
     if (p_stWayPoint == NULL) {
         p_stParam->uParam.stVector.xX = 0.0f;
         p_stParam->uParam.stVector.xY = 0.0f;
@@ -140,7 +140,7 @@ tdstNodeInterpret *fn_p_stGetRadiusWP(HIE_tdstSuperObject *hSO, tdstNodeInterpre
                                       tdstGetSetParam *p_stParam)
 {
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-    fn_vSetReal(p_stParam, WP_fnx_WayPoint_GetRadius((void *)p_stParam->uParam.lValue));
+    fn_vSetReal(p_stParam, WP_fnx_WayPoint_GetRadius((void *)p_stParam->uParam.pValue));
     return p_stNode;
 }
 
@@ -171,7 +171,7 @@ tdstNodeInterpret *fn_p_stDistanceToPerso(HIE_tdstSuperObject *hSO, tdstNodeInte
         fn_vSetReal(p_stParam, AI_C_xMaxDistance);
         return p_stNode;
     }
-    hOther = M_SuperObjectOfPerso(p_stParam->uParam.lValue);
+    hOther = M_SuperObjectOfPerso(p_stParam->uParam.pValue);
     fn_vSetReal(p_stParam, fn_xDistance(M_GlobalPosition(hOther), M_GlobalPosition(hPerso)));
     return p_stNode;
 }
@@ -190,7 +190,7 @@ tdstNodeInterpret *fn_p_stDistanceToPersoCenter(HIE_tdstSuperObject *hSO, tdstNo
 
     fn_vGetUltraOperatorPerso(fn_ucGetFunctionUltraOperator(M_FuncId(p_stNode)), hSO, &hPerso);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-    hOther = M_SuperObjectOfPerso(p_stParam->uParam.lValue);
+    hOther = M_SuperObjectOfPerso(p_stParam->uParam.pValue);
     p_stVolumePerso = (MTH3D_tdstVector *)hPerso->hCollideBoundingVolume;
     if (hOther->hCollideBoundingVolume != NULL) {
         p_stOther = &stCenterOther;

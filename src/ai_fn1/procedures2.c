@@ -69,7 +69,7 @@ tdstNodeInterpret *fn_p_stSoundProcedure(HIE_tdstSuperObject *hSO, tdstNodeInter
     switch (eProcId) {
     case 750:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        hMecha = M_SuperObjectOfPerso(stParam.uParam.lValue);
+        hMecha = M_SuperObjectOfPerso(stParam.uParam.pValue);
         p_stMSSound = M_hEngineObject(hPerso)->h_MSSound;
         if (p_stMSSound != NULL)
             fn_vMSSoundSetMechaCharacter(p_stMSSound, hMecha);

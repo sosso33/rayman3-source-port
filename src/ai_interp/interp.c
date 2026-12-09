@@ -446,7 +446,7 @@ tdstNodeInterpret *fn_p_stEvalField(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
 tdstNodeInterpret *fn_p_stEvalMacro(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                     tdstGetSetParam *p_stParam)
 {
-    return fn_p_stEvalSubRoutine(hSO, p_stNode, p_stParam, (tdstMacro *)p_stNode->lParam);
+    return fn_p_stEvalSubRoutine(hSO, p_stNode, p_stParam, (tdstMacro *)p_stNode->pParam);
 }
 
 /* Valeur réelle d'un résultat (entier converti) */

@@ -12,11 +12,11 @@ extern MTH3D_tdstVector AI_g_stCollideRayOrigin;
 extern MTH3D_tdstVector AI_g_stCollideRayDirection;
 extern ubiU32 AI_g_ulCollideRayFlags;
 extern ubiU32 AI_g_ulCollideRayTime;
-extern ubiU32 AI_g_ulCollideRayResultB;          /* super-objet touché par le rayon (supposé) */
+extern HIE_tdstSuperObject *AI_g_ulCollideRayResultB; /* super-objet touché par le rayon (supposé) */
 extern MTH3D_tdstVector AI_g_stCollideRayNormal;
 extern MTH3D_tdstVector CSH_g_stObstacleNormal;
 extern MTH3D_tdstVector LNK_g_stDefaultCutPoint;
-extern ubiS32 LNK_g_a_lInitParams[];
+extern void *LNK_g_a_lInitParams[];
 
 void fn_vComputeCollideResult(HIE_tdstSuperObject *hSO);
 void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, void *p_vData,
@@ -63,7 +63,7 @@ static void LNK_fn_vCastRay(LNK_tdstLinkActor *p_stActor, MTH_tdxReal xDX, MTH_t
     AI_g_stCollideRayDirection.xZ = xDZ;
     AI_g_ulCollideRayFlags = ulFlags;
     AI_g_ulCollideRayTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
-    AI_g_ulCollideRayResultB = 0;
+    AI_g_ulCollideRayResultB = NULL;
     fn_vComputeCollideResult(p_stActor->hPerso);
 }
 
@@ -240,12 +240,12 @@ void fn_CheckNewCutPoint(LNK_tdstLinkActor *p_stActor, ubiU16 uwIndex)
                     p_stNextCut->stPosition.xZ - p_stCut->stPosition.xZ, LNK_C_ulRayFlagsCut);
     if (LNK_fn_bIsNullVector(&AI_g_stCollideRayNormal))
         return;
-    hTouched = (HIE_tdstSuperObject *)(uintptr_t)AI_g_ulCollideRayResultB;
-    if (hTouched == p_stActor->hEndObject || hTouched == p_stActor->hStartObject)
+    hTouched = AI_g_ulCollideRayResultB;
+    if (p_stActor->hEndObject == hTouched || p_stActor->hStartObject == hTouched)
         return;
     if (p_stActor->lFlagStraight != 0) {
         AGO_vAddParticle(LNK_C_ulParticleType, &AI_g_stCollideRayNormal, &AI_g_stCollideRayNormal,
-                         (void *)(uintptr_t)LNK_g_a_lInitParams[p_stActor->ucFlag1d], LNK_C_xParticleSize);
+                         LNK_g_a_lInitParams[p_stActor->ucFlag1d], LNK_C_xParticleSize);
         p_stActor->lState = LNK_C_lStateReverse;
         fn_StateConstructor(p_stActor);
         return;

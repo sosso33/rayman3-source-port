@@ -115,7 +115,7 @@ void GLI_vInitWaterplaneModule(void);
 void fn_vReputCharacterSuperObjectAtTheWorld(HIE_tdstSuperObject *hSO);
 void *GAM_p_stGetBlockEventSlotMemory(ubiS32 lSlot);
 void GAM_fn_vSaveBlockEventSlotMemory(void *p_stBlockEvent, ubiS32 lSlot);
-ubiS32 SND_fn_s32SendRequestSound(ubiS32 lObject, ubiS32 lVoice, ubiS32 lType, void *uEvent, ubiS32 lPriority,
+ubiS32 SND_fn_s32SendRequestSound(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType, void *uEvent, ubiS32 lPriority,
                                   void (*p_fnCallback)(ubiS32));
 void GAM_MultiVP_fn_vInitMultiPlayerMode(void);
 void IPO_fn_vLevelReInitRLI(void);

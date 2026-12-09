@@ -66,7 +66,9 @@ typedef struct LNK_tdstLinkActor {
 R3_CHECK_OFFSET(LNK_tdstLinkActor, a_stCutPoints, 0x34);
 R3_CHECK_OFFSET(LNK_tdstLinkActor, lSendDataRate, 0x1488);
 R3_CHECK_OFFSET(LNK_tdstLinkActor, lValue14b4, 0x14b4);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(LNK_tdstLinkActor) == 5304, "LNK_tdstLinkActor");
+#endif
 
 /* ---- Événements réseau (file circulaire LNK_g_a_stNetEvents, écrite par fn_NetSendEvent, lue par
  * fn_NetReceiveEvents ; un événement lu prend l'index d'acteur 0xff) ---- */

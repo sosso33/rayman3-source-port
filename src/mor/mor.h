@@ -83,7 +83,9 @@ R3_CHECK_OFFSET(MOR_stMorphStruct, xChannel, 0x24);
 R3_CHECK_OFFSET(MOR_stMorphStruct, a_xCurrent, 0x78);
 R3_CHECK_OFFSET(MOR_stMorphStruct, lUnknown20, 0x20);
 R3_CHECK_OFFSET(MOR_stMorphStruct, hMorphedObject, 0xa4);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(MOR_stMorphStruct) == 168, "MOR_stMorphStruct");
+#endif
 
 /* Types de super-objet écrits par MOR (ulTypeOfLinkedObject) */
 #define MOR_C_ulTypePO 8          /* supposé : objet physique */

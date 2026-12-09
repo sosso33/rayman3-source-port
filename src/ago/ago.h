@@ -71,7 +71,9 @@ typedef struct AGO_tdstPart {
     ubiU32 ulUnknown80;                       /* +0x80 */
 } AGO_tdstPart;
 R3_CHECK_OFFSET(AGO_tdstPart, ulDisplayGroup, 0x78);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(AGO_tdstPart) == 132, "AGO_tdstPart");
+#endif
 
 /* Triangles du monde (200 au plus, 80 octets, en données+0x22008 ; date courante en données+0x22000) : le plus ancien
  * est remplacé quand le tableau est plein. AGO_vCreateTriangle (0xb110) n'est pas recompilée : 12 mots d'arguments,
@@ -88,7 +90,9 @@ typedef struct AGO_tdstTriangle {
     MTH_tdxReal xAlpha;                       /* +0x48 255 à la création */
     ubiU32 ulTimeStamp;                       /* +0x4c copie de AGO_g_ulTriangleTimeStamp à la création */
 } AGO_tdstTriangle;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(AGO_tdstTriangle) == 80, "AGO_tdstTriangle");
+#endif
 
 /* Traces de pas (100 au plus, 56 octets, en données+0x20018) : quand le tableau est plein, la plus effacée
  * (xAlpha le plus petit) est remplacée. */
@@ -128,7 +132,9 @@ typedef struct AGO_tdstBitmap {
     void *p_vSurface;                         /* +0x18 surface de blit (libérée par GLI_fn_vFreeSurfaceForBlit) */
     ubiU8 ucViewport;                         /* +0x1c */
 } AGO_tdstBitmap;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(AGO_tdstBitmap) == 32, "AGO_tdstBitmap");
+#endif
 
 typedef struct AGO_tdstIcon {
     MTH_tdxReal xX1;                          /* +0x00 */
@@ -145,7 +151,9 @@ typedef struct AGO_tdstIcon {
     MTH_tdxReal xU2;                          /* +0x28 */
     MTH_tdxReal xV2;                          /* +0x2c */
 } AGO_tdstIcon;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(AGO_tdstIcon) == 48, "AGO_tdstIcon");
+#endif
 
 typedef struct AGO_tdstGauge {
     MTH_tdxReal xX1;                          /* +0x00 */
@@ -158,7 +166,9 @@ typedef struct AGO_tdstGauge {
     ubiS32 lAlpha;                            /* +0x1c 0 : jauge éteinte */
     ubiU8 ucViewport;                         /* +0x20 */
 } AGO_tdstGauge;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(AGO_tdstGauge) == 36, "AGO_tdstGauge");
+#endif
 
 
 
@@ -204,7 +214,9 @@ typedef AGO2_Part_ AGO2_tdstPart;
 R3_CHECK_OFFSET(AGO2_Part_, stEnd, 0x48);
 R3_CHECK_OFFSET(AGO2_Part_, xScale, 0x90);
 R3_CHECK_OFFSET(AGO2_Part_, ulMemHandle, 0x70);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(AGO2_Part_) == 208, "AGO2_Part_");
+#endif
 
 /* ======================================================================================================
  * AGO2_MEM : allocateur de blocs à poignées, dans un tas fixe de 1 Mo compactable.
@@ -214,6 +226,8 @@ _Static_assert(sizeof(AGO2_Part_) == 208, "AGO2_Part_");
  *  - AGO2_g_a_stFreeZones : zones libres du tas ; après AGO2_MEM_Shrink, une seule zone (ou aucune si le tas
  *    est plein) ;
  *  - AGO2_MEM_Shrink compacte : les blocs sont recopiés vers le bas du tas par adresse croissante.
+ * Structures en mémoire seulement (pas lues dans les fichiers). En natif 64 bits, le tas est aligné sur 16 (voir
+ * ago2.c) : les données des blocs (bloc + 16) le restent.
  * ====================================================================================================== */
 
 #define AGO2_C_ulMemHeapSize 0x100000u
@@ -226,14 +240,18 @@ typedef struct AGO2_tdstMemBlock {
     ubiU8 *p_ucBlock;                         /* +0x08 début du bloc (en-tête) dans le tas */
     ubiU32 bPlaced;                           /* +0x0c déjà recopié à sa place pendant le compactage */
 } AGO2_tdstMemBlock;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(AGO2_tdstMemBlock) == 16, "AGO2_tdstMemBlock");
+#endif
 
 typedef struct AGO2_tdstFreeZone {
     ubiU8 *p_ucStart;                         /* +0x00 */
     ubiU8 *p_ucEnd;                           /* +0x04 */
     ubiU32 ulSize;                            /* +0x08 */
 } AGO2_tdstFreeZone;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(AGO2_tdstFreeZone) == 12, "AGO2_tdstFreeZone");
+#endif
 
 /* ======================================================================================================
  * AGO3 : effets objets (classes C++), repérés par une poignée AGO2_MEM

@@ -8,7 +8,13 @@ extern ubiU32 AGO2_g_ulNbParts;
 extern AGO2_tdstPart AGO2_g_a_stParts[];
 extern GLD_tdstViewportAttributes *AGO2_g_p_stCurrentViewport;
 extern AGO2_tdstMemBlock AGO2_g_a_stMemBlocks[];
+#ifdef R3_NATIVE
+/* natif : tas aligné sur 16 (s'applique à la définition générée plus bas), pour que les données des blocs
+ * (bloc + 16, tailles multiples de 16) soient alignées pour les pointeurs et les vecteurs */
+extern ubiU8 AGO2_g_a_ucMemHeap[] __attribute__((aligned(16)));
+#else
 extern ubiU8 AGO2_g_a_ucMemHeap[];
+#endif
 extern AGO2_tdstFreeZone AGO2_g_a_stFreeZones[];
 extern ubiU32 AGO2_g_ulNextHandle;
 extern ubiU32 AGO2_g_ulNbFreeZones;
@@ -2403,7 +2409,7 @@ AGO2_tdstFreeZone AGO2_g_a_stFreeZones[1002];   /* données+0x166448 */
 AGO2_tdstMemBlock AGO2_g_a_stMemBlocks[5000];   /* données+0x52bc8 */
 AGO2_tdstPart AGO2_g_a_stParts[310];   /* données+0x42fc0 */
 AGO2_tdstTypeDesc AGO2_g_a_stTypes[AGO2_C_ulNbTypes];   /* données+0x42a48 */
-ubiU8 AGO2_g_a_ucMemHeap[1048576];   /* données+0x66448 */
+ubiU8 AGO2_g_a_ucMemHeap[1048576] __attribute__((aligned(16)));   /* données+0x66448 */
 ubiU8 AGO2_g_a_ucTypeDisplayed[AGO2_C_ulNbTypes];   /* données+0x42a14 */
 MTH_tdxReal AGO2_g_a_xCosTable[AGO2_C_lNbCosValues];   /* données+0x523b0 */
 GLD_tdstViewportAttributes *AGO2_g_p_stCurrentViewport;   /* données+0x42a0c */

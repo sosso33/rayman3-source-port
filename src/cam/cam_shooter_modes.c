@@ -37,7 +37,7 @@ MTH_tdxReal fn_xAngleVectorXOY(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
 
 extern MTH3D_tdstVector CSH_g_stUpAxis;
 extern MTH3D_tdstVector AI_g_stCollideRayNormal;   /* point touché par fn_CollisionRayCast (nul : rien) */
-extern ubiU32 AI_g_ulCollideRayResultA;            /* matériau touché (supposé) */
+extern void *AI_g_ulCollideRayResultA;             /* matériau touché (supposé) */
 extern ubiS32 CSH_g_lJoyX, CSH_g_lJoyY, CSH_g_lJoy2X, CSH_g_lJoy2Y;
 extern ubiS32 CSH_g_bJoyXActive, CSH_g_bJoyYActive, CSH_g_bJoy2XActive, CSH_g_bJoy2YActive;
 
@@ -204,7 +204,7 @@ static void CSH_fn_vCastWallRay(CAM_Shooter *p_stShooter, MTH3D_tdstVector *p_st
     if (!CSH_fn_bRayHit())
         return;
     if (p_stShooter->lViewFinderVMT != 0
-        && AI_g_ulCollideRayResultA == ((ubiU32 *)(uintptr_t)p_stShooter->lViewFinderVMT)[1])
+        && AI_g_ulCollideRayResultA == ((void **)(uintptr_t)p_stShooter->lViewFinderVMT)[1])
         return;
     xDist = CSH_fn_xNormSqrOpt((AI_g_stCollideRayNormal.xX - p_stOffset->xX) - p_stOrigin->xX,
                                (AI_g_stCollideRayNormal.xY - p_stOffset->xY) - p_stOrigin->xY,

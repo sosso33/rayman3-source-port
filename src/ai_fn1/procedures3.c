@@ -121,7 +121,7 @@ tdstNodeInterpret *fn_p_stTobySetMaterial(HIE_tdstSuperObject *hSO, tdstNodeInte
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     lToby = fn_lGetParamAsInteger(&stParam);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    Toby_SetMaterial(lToby, (void *)stParam.uParam.lValue);
+    Toby_SetMaterial(lToby, (void *)stParam.uParam.pValue);
     return p_stNode;
 }
 
@@ -210,7 +210,7 @@ tdstNodeInterpret *fn_p_stHandleActorDynamicLoad(HIE_tdstSuperObject *hSO, tdstN
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     if (eProcId == 821)
-        GAM_fn_vSetActorToLoad((void *)stParam.uParam.lValue);
+        GAM_fn_vSetActorToLoad((void *)stParam.uParam.pValue);
     return p_stNode;
 }
 
@@ -222,7 +222,7 @@ tdstNodeInterpret *fn_p_stHandleFamilyDynamicLoad(HIE_tdstSuperObject *hSO, tdst
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     if (eProcId == 820)
-        GAM_fn_vSetFamilyToLoad((void *)stParam.uParam.lValue);
+        GAM_fn_vSetFamilyToLoad((void *)stParam.uParam.pValue);
     return p_stNode;
 }
 
@@ -288,9 +288,9 @@ tdstNodeInterpret *fn_p_stPortalActivationProcedure(HIE_tdstSuperObject *hSO, td
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     if (eProcId == 735)
-        *(ubiS32 *)stParam.uParam.lValue = 64;
+        *(ubiS32 *)stParam.uParam.pValue = 64;
     else if (eProcId == 736)
-        *(ubiS32 *)stParam.uParam.lValue = 32;
+        *(ubiS32 *)stParam.uParam.pValue = 32;
     return p_stNode;
 }
 
@@ -304,7 +304,7 @@ tdstNodeInterpret *fn_p_stSCT_UltraProcedure(HIE_tdstSuperObject *hSO, tdstNodeI
     fn_vGetUltraOperatorPerso(fn_ucGetProcedureUltraOperator(eProcId), hSO, &hPerso);
     if (eProcId == 733) {
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        GAM_fn_vSetObjectSectorSynchro(hPerso, M_SuperObjectOfPerso(stParam.uParam.lValue));
+        GAM_fn_vSetObjectSectorSynchro(hPerso, M_SuperObjectOfPerso(stParam.uParam.pValue));
     } else if (eProcId == 734) {
         GAM_fn_vSetObjectSectorSynchro(hPerso, NULL);
     }
@@ -319,7 +319,7 @@ tdstNodeInterpret *fn_p_stDoNotLoadTextures(HIE_tdstSuperObject *hSO, tdstNodeIn
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     if (eProcId == 818)
-        fn_vSetUnusedTextures((void *)stParam.uParam.lValue);
+        fn_vSetUnusedTextures((void *)stParam.uParam.pValue);
     return p_stNode;
 }
 

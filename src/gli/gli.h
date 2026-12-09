@@ -168,7 +168,9 @@ R3_CHECK_OFFSET(GLI_tdstLight, stColor, 0x9c);
 R3_CHECK_OFFSET(GLI_tdstLight, ucObjectLighted, 0xb1);
 R3_CHECK_OFFSET(GLI_tdstLight, xRadius, 0xf0);
 R3_CHECK_OFFSET(GLI_tdstLight, stBackgroundColor, 0xfc);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(GLI_tdstLight) == 0x110, "GLI_tdstLight : 272 octets (pas des tableaux de lumières)");
+#endif
 
 /* Types de lumière (lTypeOfLight) : valeurs du code, noms supposés d'après les autres jeux OpenSpace */
 #define GLI_C_lParallelLight 1
@@ -383,7 +385,9 @@ typedef struct GLI_tdstLightSet_ {
     ubiU32 ulDrawMask;                       /* +0x2c GLI_BIG_GLOBALS->ulDrawMask */
 } GLI_tdstLightSet;
 R3_CHECK_OFFSET(GLI_tdstLightSet, ulDrawMask, 0x2c);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(GLI_tdstLightSet) == 0x30, "GLI_tdstLightSet");
+#endif
 
 /* Bloc de 256 jeux de lumières, chaînés */
 #define GLI_C_lLightSetsPerBlock 256
@@ -392,7 +396,9 @@ struct GLI_tdstLightSetBlock_ {
     GLI_tdstLightSet a_stSets[GLI_C_lLightSetsPerBlock]; /* +0x0000 */
     GLI_tdstLightSetBlock *p_stNext;         /* +0x3000 */
 };
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(GLI_tdstLightSetBlock) == 12292, "GLI_tdstLightSetBlock");
+#endif
 
 /* Bit de ulLightSetFlags : le jeu courant a servi, GLI_DRV_vBeginNewLightSet passe au suivant (supposé) */
 #define GLI_C_ulLightSetUsed 1
@@ -410,7 +416,9 @@ struct GLI_tdstD3DMatrixBlock_ {
     GLI_tdstD3DMatrix a_stMatrices[GLI_C_lMatricesPerBlock]; /* +0x0000 */
     GLI_tdstD3DMatrixBlock *p_stNext;        /* +0x4000 */
 };
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(GLI_tdstD3DMatrixBlock) == 16388, "GLI_tdstD3DMatrixBlock");
+#endif
 
 /* Élément à dessiner mis en attente dans une liste de tri (172 octets, noms supposés ; GLI_v_AddNodeInList) */
 typedef struct GLI_tdstZNode_ GLI_tdstZNode;
@@ -436,7 +444,9 @@ struct GLI_tdstZNode_ {
 R3_CHECK_OFFSET(GLI_tdstZNode, p_stLightSet, 0x68);
 R3_CHECK_OFFSET(GLI_tdstZNode, xFogFar, 0x80);
 R3_CHECK_OFFSET(GLI_tdstZNode, lSortKey, 0xa8);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(GLI_tdstZNode) == 172, "GLI_tdstZNode");
+#endif
 
 /* Bloc de 1024 éléments en attente, chaînés */
 #define GLI_C_lZNodesPerBlock 1024
@@ -445,7 +455,9 @@ struct GLI_tdstZNodeBlock_ {
     GLI_tdstZNode a_stNodes[GLI_C_lZNodesPerBlock]; /* +0x00000 */
     GLI_tdstZNodeBlock *p_stNext;            /* +0x2b000 */
 };
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(GLI_tdstZNodeBlock) == 0x2b004, "GLI_tdstZNodeBlock");
+#endif
 
 /* Liste de tri en Z (noms supposés d'après GLI_xClearViewingList et GLI_v_AddNodeInList) */
 typedef struct GLI_tdstZListe_ {

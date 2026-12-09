@@ -296,7 +296,7 @@ HIE_tdstSuperObject *fn_p_stAllocateAlways(ubiS32 lModel, HIE_tdstSuperObject *h
                                            MAT_tdstTransformation *p_stMatrix);
 COL_tdstCollideObject *fn_hMakeOneObjectFromManyOthers(ubiU8 ucType, HIE_tdstSuperObject *hCharacter,
                                                        COL_tdstCollideObject *p_stObject);
-ubiU8 fn_bObjectTypeAnimationLink(ubiS32 lParam1, ubiS32 lParam2);
+ubiU8 fn_bObjectTypeAnimationLink(R3_intptr_t lParam1, ubiS32 lParam2);
 void fn_vAddMicro(tdstEngineObject *p_stObject);
 void fn_vDeleteMicro(tdstEngineObject *p_stObject);
 
@@ -657,7 +657,7 @@ void fn_vRemoveChannelFromMorphList(tdstMorphList *hList, ubiU16 uwChannel);
 void fn_vPutMorphElementInChannel(tdstMorphList *hList, ubiU16 uwChannel, ubiS16 wIndex);
 void *fn_hGetMorphedObjectInChannel(tdstMorphList *hList, ubiU16 uwChannel);
 void fn_vInitMorphList(tdstMorphList **p_hList);
-ubiU8 fn_bObjectTypeAnimationLinkBis(ubiS32 lParam1, ubiS32 lUnused, ubiS32 lParam2);
+ubiU8 fn_bObjectTypeAnimationLinkBis(R3_intptr_t lParam1, ubiS32 lUnused, ubiS32 lParam2);
 ubiS32 fn_s32ObjectTypeAnimationVX(ubiS32 lParam);
 ubiS32 fn_s32ObjectTypeAnimationVY(ubiS32 lParam);
 ubiS32 fn_s32ObjectTypeAnimationVZ(ubiS32 lParam);

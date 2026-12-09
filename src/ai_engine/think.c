@@ -36,7 +36,7 @@ void fn_vInitRecherchePerso(void);
 ubiU8 fn_bDoReflexPerso(HIE_tdstSuperObject *hSO);
 ubiU8 fn_bDoIntelligencePerso(HIE_tdstSuperObject *hSO);
 void PLA_fn_vDesInitAllChildOfCharacter(HIE_tdstSuperObject *hSO, tdstEngineObject *p_stObject);
-void SND_fn_vKillObjectSound2(ubiS32 lObject, ubiS32 lType);
+void SND_fn_vKillObjectSound2(R3_intptr_t lObject, ubiS32 lType);
 void fn_vMakeCharacterThink(HIE_tdstSuperObject *hSO);
 void fn_vDesinitInactivePerso(void);
 void fn_vReInitActorsWhenSectorBecomesActive(HIE_tdstSuperObject *hSector);
@@ -76,7 +76,7 @@ static void fn_vDesinitOnePerso(HIE_tdstSuperObject *hSO)
 {
     PLA_fn_vDesInitAllChildOfCharacter(hSO, M_hEngineObject(hSO));
     M_hStdGame(hSO)->ucMiscFlags &= ~C_ucMiscFlag_DesinitWhenInactive;
-    SND_fn_vKillObjectSound2((ubiS32)hSO, SND_g_lObjectTypeVoice);
+    SND_fn_vKillObjectSound2((R3_intptr_t)hSO, SND_g_lObjectTypeVoice);
 }
 
 /* 0x1ac830 — persos inactifs marqués : désinitialisés (et leurs persos fils pour une plate-forme) */

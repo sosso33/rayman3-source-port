@@ -20,13 +20,13 @@
 
 extern ubiS32 LNK_g_lAgo;
 extern MTH_tdxReal LNK_g_xAgo;
-extern ubiS32 LNK_g_a_lInitParams[3];
+extern void *LNK_g_a_lInitParams[3];
 extern MTH3D_tdstVector AI_g_stCollideRayOrigin;
 extern MTH3D_tdstVector AI_g_stCollideRayDirection;
 extern MTH3D_tdstVector AI_g_stCollideRayNormal;
 extern ubiU32 AI_g_ulCollideRayFlags;
 extern ubiU32 AI_g_ulCollideRayTime;
-extern ubiU32 AI_g_ulCollideRayResultB;
+extern HIE_tdstSuperObject *AI_g_ulCollideRayResultB;   /* super-objet touché par le rayon */
 
 void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, void *p_vData,
                       MTH_tdxReal xSize);
@@ -70,7 +70,7 @@ void fn_DisplayLinkSegment(LNK_tdstLinkActor *p_stActor, ubiU16 uwFrom, ubiU16 u
     else
         ulType = (ubiU32)LNK_g_lAgo;
     AGO_vAddParticle(ulType, &p_stActor->a_stCutPoints[uwFrom].stPosition, &p_stActor->a_stCutPoints[uwTo].stPosition,
-                     (void *)(uintptr_t)LNK_g_a_lInitParams[p_stActor->bHasPartner == 0], xSize);
+                     LNK_g_a_lInitParams[p_stActor->bHasPartner == 0], xSize);
 }
 
 /* 0x90030 — raccourcit le lien de l'avance de la trame : garde les points de coupure jusqu'à la longueur voulue et
@@ -143,14 +143,14 @@ ubiU8 fn_Launch(LNK_tdstLinkActor *p_stActor)
     R3_CopyWord(&AI_g_stCollideRayDirection.xZ, &stDir.xZ);
     AI_g_ulCollideRayFlags = 0;
     AI_g_ulCollideRayTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
-    AI_g_ulCollideRayResultB = 0;
+    AI_g_ulCollideRayResultB = NULL;
     fn_vComputeCollideResult(p_stActor->hPerso);
 
     if ((R3_FloatBits(AI_g_stCollideRayNormal.xX) & 0x7fffffffu) != 0
         || (R3_FloatBits(AI_g_stCollideRayNormal.xY) & 0x7fffffffu) != 0
         || (R3_FloatBits(AI_g_stCollideRayNormal.xZ) & 0x7fffffffu) != 0) {
         AGO_vAddParticle(LNK_C_ulParticleCollision, &AI_g_stCollideRayNormal, &AI_g_stCollideRayNormal,
-                         (void *)(uintptr_t)LNK_g_a_lInitParams[p_stActor->ucFlag1d], LNK_C_xCollisionParticleSize);
+                         LNK_g_a_lInitParams[p_stActor->ucFlag1d], LNK_C_xCollisionParticleSize);
         return LNK_C_ucLaunchHit;
     }
     if ((R3_FloatBits(stDir.xX) & 0x7fffffffu) == 0 && (R3_FloatBits(stDir.xY) & 0x7fffffffu) == 0

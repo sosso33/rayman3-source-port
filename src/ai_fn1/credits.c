@@ -94,7 +94,7 @@ static void fn_vCreditsInit(tdstGetSetParam *p_stParam)
     strcat(AI_g_szCreditsPath, AI_C_szCreditsFile);
     p_stFile = fopen(AI_g_szCreditsPath, "r");
     AI_g_stCreditsInfo.ulNbChapters = 0;
-    ulRead = fread(a_cBuffer, 1, AI_C_lCreditsBufferSize, p_stFile);
+    ulRead = (ubiU32)fread(a_cBuffer, 1, AI_C_lCreditsBufferSize, p_stFile);
     p_ulHeader = AI_g_stCreditsInfo.a_ulHeader;
     while (ulRead > AI_C_lCreditsOverlap) {
         p_cChar = a_cBuffer;
@@ -107,7 +107,7 @@ static void fn_vCreditsInit(tdstGetSetParam *p_stParam)
                 AI_g_stCreditsInfo.ulNbChapters++;
         }
         fseek(p_stFile, -AI_C_lCreditsOverlap, 1);
-        ulRead = fread(a_cBuffer, 1, AI_C_lCreditsBufferSize, p_stFile);
+        ulRead = (ubiU32)fread(a_cBuffer, 1, AI_C_lCreditsBufferSize, p_stFile);
     }
     fclose(p_stFile);
     AI_g_ulCreditsNbLines = AI_g_stCreditsInfo.a_ulHeader[3]

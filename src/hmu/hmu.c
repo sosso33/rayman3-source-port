@@ -6,7 +6,8 @@
 
 /* Paramètres passés à Mmg_fn_vInitSpecificBlock pour tous les blocs HMU */
 #define HMU_C_ulMaxNbFree 0x18600           /* 99 840 : nombre maximal de zones libres (supposé) */
-#define HMU_C_ucAlignment 4
+/* 4 sur l'original ; en natif, taille d'un pointeur (données des blocs alignées) */
+#define HMU_C_ucAlignment ((ubiU8)sizeof(void *))
 #define HMU_C_ucModeNormal 13               /* mode d'un bloc normal (supposé) */
 #define HMU_C_ucModeTemp 12                 /* mode d'un bloc temporaire ou binaire (supposé) */
 

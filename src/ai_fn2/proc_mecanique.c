@@ -246,7 +246,7 @@ tdstNodeInterpret *fn_p_SetMechanicListParameter(HIE_tdstSuperObject *hSO, tdstN
     ubiU32 i, ulNb;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_stList = (tdstList *)stParam.uParam.lValue;
+    p_stList = (tdstList *)stParam.uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     if (eProcId != AI_C_eProcMechanicListAddVector)
         return p_stNode;
@@ -440,7 +440,7 @@ tdstNodeInterpret *fn_p_HierFatherLink(HIE_tdstSuperObject *hSO, tdstNodeInterpr
         break;
     case AI_C_eProcListChildActors:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        p_stList = (tdstList *)stParam.uParam.lValue;
+        p_stList = (tdstList *)stParam.uParam.pValue;
         p_stList->ucNbElements = 0;
         if (p_stList->ucMaxElements == 0)
             break;

@@ -421,7 +421,7 @@ void SAV2_fn_vDeclareAField(char *p_szName, ubiS32 eDataType, ubiU32 ulNumber, u
     if (p_stElement != NULL)
         SAV2_fn_vFreeAnElement(p_stElement);
     p_stElement = (SAV2_tdstElement *)SAV2_fn_p_vAllocBlock(SAV2_C_ulElementSize);
-    szName = (char *)SAV2_fn_p_vAllocBlock(strlen(p_szName) + 1);
+    szName = (char *)SAV2_fn_p_vAllocBlock((ubiU32)(strlen(p_szName) + 1));
     p_stElement->szName = szName;
     strcpy(szName, p_szName);
     p_stElement->uValue.d_ucValues = NULL;
@@ -524,7 +524,7 @@ void SAV2_fn_vSetAValueAtIndex(char *p_szName, ubiU32 ulIndex, void *p_vValue)
             p_vOld = p_stElement->uValue.szString;
             if (p_vOld != NULL)
                 SAV2_fn_vFreeBlock(p_vOld);
-            p_vOld = SAV2_fn_p_vAllocBlock(strlen(szString) + 1);
+            p_vOld = SAV2_fn_p_vAllocBlock((ubiU32)(strlen(szString) + 1));
             p_stElement->uValue.szString = (char *)p_vOld;
             strcpy((char *)p_vOld, szString);
             if (SAV2_fn_bIsNameField(p_szName) && strchr(p_stElement->uValue.szString, '\\') != NULL)
@@ -564,7 +564,7 @@ void SAV2_fn_vSetAValueAtIndex(char *p_szName, ubiU32 ulIndex, void *p_vValue)
         p_vOld = p_stElement->uValue.d_szStrings[ulIndex];
         if (p_vOld != NULL)
             SAV2_fn_vFreeBlock(p_vOld);
-        p_vOld = SAV2_fn_p_vAllocBlock(strlen(szString) + 1);
+        p_vOld = SAV2_fn_p_vAllocBlock((ubiU32)(strlen(szString) + 1));
         p_stElement->uValue.d_szStrings[ulIndex] = (char *)p_vOld;
         strcpy(p_stElement->uValue.d_szStrings[ulIndex], szString);
         if (SAV2_fn_bIsNameField(p_szName) && strchr(p_stElement->uValue.d_szStrings[ulIndex], '\\') != NULL)

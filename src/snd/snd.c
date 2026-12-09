@@ -175,7 +175,7 @@ ACP_tdxBool SND_fn_bIsSoundPlaying(SND_tduRefEvt hEvent)
 }
 
 /* 0x1e2ef0 : état du son lHandle de l'acteur lActorId du type lTypeId */
-ubiS32 SND_fn_s32GetSoundHandleState(ubiS32 lActorId, ubiS32 lTypeId, ubiS32 lHandle)
+ubiS32 SND_fn_s32GetSoundHandleState(R3_intptr_t lActorId, ubiS32 lTypeId, ubiS32 lHandle)
 {
     SND_tdstLinkTypeActor *pType;
     SND_tdstLinkActor *pActor;
@@ -313,7 +313,7 @@ void SND_fn_vPauseAllObjectTypeSound(ubiS32 lTypeId)
 }
 
 /* 0x1e4340 : arrête les sons de l'acteur lActorId du type lTypeId */
-void SND_fn_vKillObjectSound2(ubiS32 lActorId, ubiS32 lTypeId)
+void SND_fn_vKillObjectSound2(R3_intptr_t lActorId, ubiS32 lTypeId)
 {
     SND_tdstLinkTypeActor *pType = SND_LinkTypeActorCont_GetActorType(SND_LinkTypeActorCont_GetInstance(), lTypeId);
 

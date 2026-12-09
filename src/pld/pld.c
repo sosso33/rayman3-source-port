@@ -5,7 +5,7 @@
 #include "pld.h"
 
 extern PLD_tdstLevelObjectList PLD_g_stLevelObjectList;
-extern ubiU32 PLD_g_a_ulAnimBankSlotData[];   /* [13][100], parcouru à plat (index de banque non borné) */
+extern void *PLD_g_a_ulAnimBankSlotData[];   /* [13][100], parcouru à plat (index de banque non borné) */
 extern PLD_tdstAnimBank PLD_g_a_stAnimBank[];
 
 #define PLD_C_ulLevelArea 1
@@ -37,7 +37,7 @@ void PLD_fn_vClearAnimationsBanks(ubiS32 lFirst, ubiS32 lCount)
     do {
         for (l = 0; l < PLD_C_lNbBankSlots; l++) {
             PLD_g_a_stAnimBank[ulBank].a_stSlot[l].p_vData = NULL;
-            PLD_g_a_ulAnimBankSlotData[(ubiU32)l * PLD_C_lMaxAnimBanks + ulBank] = 0;
+            PLD_g_a_ulAnimBankSlotData[(ubiU32)l * PLD_C_lMaxAnimBanks + ulBank] = NULL;
         }
         ulBank++;
     } while (--ulLeft != 0);
@@ -183,9 +183,10 @@ void PLD_fn_vReadAnimationsBanks(char **p_pcBuffer, ubiS32 lFirst, ubiS32 lCount
     for (lBank = lFirst; lBank < lFirst + lCount; lBank++, p_stBank++) {
         for (lSlot = 0; lSlot < PLD_C_lNbBankSlots; lSlot++) {
             if (p_stBank->a_stSlot[lSlot].p_vData != NULL) {
-                /* les 13 tableaux parallèles sont rangés en ordre inverse des emplacements */
+                /* les 13 tableaux parallèles sont rangés en ordre inverse des emplacements (pointeur de 32 bits
+                 * du fichier : à traduire par le chargeur natif) */
                 PLD_g_a_ulAnimBankSlotData[(PLD_C_lNbBankSlots - 1 - lSlot) * PLD_C_lMaxAnimBanks + lBank] =
-                    *(ubiU32 *)*p_pcBuffer;
+                    *(void **)*p_pcBuffer;
                 *p_pcBuffer += 4;
             }
         }
@@ -296,7 +297,7 @@ PLD_tdfnAreaName PLD_g_a_fnAreaName[14] = {(void *)r3n_PLD_szFixName, (void *)r3
 void *PLD_g_a_p_stSavedTextures[1024];   /* données+0x1f76d8 */
 PLD_tdstAnimBank PLD_g_a_stAnimBank[100];   /* données+0x210808 */
 PLD_tdstFixCharacterPosition PLD_g_a_stFixCharacterPosition[32];   /* données+0x1f5a70 */
-ubiU32 PLD_g_a_ulAnimBankSlotData[1300];   /* données+0x20f3b8 */
+void *PLD_g_a_ulAnimBankSlotData[1300];   /* données+0x20f3b8 */
 ubiU32 PLD_g_a_ulSavedTextureChannel[1024];   /* données+0x1f66d8 */
 ubiU8 PLD_g_bUseDataPaths;   /* données+0x1f87f0 */
 void *PLD_g_p_vFixMemory;   /* données+0x1f66bc */

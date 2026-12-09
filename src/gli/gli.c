@@ -1936,7 +1936,7 @@ void GLI_vRestoreSinusContext(void)
 
 /* ==== Lumières : création et sauvegarde pour la réinitialisation ======================================== */
 
-#define GLI_C_ulLightAllocSize 272
+#define GLI_C_ulLightAllocSize sizeof(GLI_tdstLight)   /* 272 octets en 32 bits */
 #define GLI_C_xDefaultLightIntensity 0.8f
 #define GLI_C_ucDefaultObjectLighted 3
 
@@ -2799,7 +2799,7 @@ ubiS16 GLI_xSetViewportCamera(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera *p_stCam)
         return 0;
     p_stSpecific = uVpt.st.p_vSpecificToXD;
     if ((GLI_tdstCamera *)p_stSpecific->p_stCam == p_stCam)
-        return (ubiS16)(ubiU32)p_stSpecific; /* valeur laissée dans r3 */
+        return (ubiS16)(R3_uintptr_t)p_stSpecific; /* valeur laissée dans r3 */
     p_stSpecific->p_stCam = (GLD_tdstCamera_ *)p_stCam;
     if (!GLD_bGetDeviceAttributes(hDev, &stDev))
         return 0;

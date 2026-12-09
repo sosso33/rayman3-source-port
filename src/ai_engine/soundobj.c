@@ -43,7 +43,7 @@ HIE_tdstSuperObject *MC_fn_hGetCharacterInMainCharacterNode(tdstNodeMainCharacte
 tdstNodeMainCharacter *MC_fn_hGetNextMainCharNode(tdstNodeMainCharacter *p_stNode);
 
 /* Perso qui porte l'objet sonore (lui-même ou un de ses pères), NULL pour 0, -1 ou sans perso */
-static HIE_tdstSuperObject *fn_hGetSoundObjectPerso(ubiS32 lObject)
+static HIE_tdstSuperObject *fn_hGetSoundObjectPerso(R3_intptr_t lObject)
 {
     HIE_tdstSuperObject *hSO;
 
@@ -70,7 +70,7 @@ static HIE_tdstSuperObject *fn_hGetPersoAbove(HIE_tdstSuperObject *hSO)
 
 /* 0x1b05d0 — nom de l'objet sonore pour le débogage : « Perso: » suivi de « Always », « No intelligence » ou
  * rien ; « Ghost Object » pour -1 */
-ubiU8 fn_bObjectTypeAnimationInfo(ubiS32 lObject, ubiS32 lParam, char *szBuffer, ubiS32 lSize)
+ubiU8 fn_bObjectTypeAnimationInfo(R3_intptr_t lObject, ubiS32 lParam, char *szBuffer, ubiS32 lSize)
 {
     HIE_tdstSuperObject *hSO = fn_hGetSoundObjectPerso(lObject);
     tdstEngineObject *p_stObject;
@@ -102,7 +102,7 @@ ubiU8 fn_bObjectTypeAnimationInfo(ubiS32 lObject, ubiS32 lParam, char *szBuffer,
 
 /* 0x1b08b0 — l'objet sonore est-il audible depuis le micro lMicro ? (perso principal, même secteur, ou secteur
  * en interaction sonore avec un volume non nul) */
-ubiU8 fn_bObjectTypeAnimationLink(ubiS32 lObject, ubiS32 lMicro)
+ubiU8 fn_bObjectTypeAnimationLink(R3_intptr_t lObject, ubiS32 lMicro)
 {
     HIE_tdstSuperObject *hSO = fn_hGetPersoAbove((HIE_tdstSuperObject *)lObject);
     HIE_tdstSuperObject *hSector;
@@ -138,7 +138,7 @@ ubiU8 fn_bObjectTypeAnimationLink(ubiS32 lObject, ubiS32 lMicro)
 
 /* 0x1b0a40 — matériau sonore du sol, du mur ou du plafond touché par le perso (commutateur 1 seulement) ;
  * 0 pendant une transition ou si aucun */
-ubiS32 fn_s32ObjectTypeAnimationSwitch(ubiS32 lObject, ubiS32 lSwitch)
+ubiS32 fn_s32ObjectTypeAnimationSwitch(R3_intptr_t lObject, ubiS32 lSwitch)
 {
     HIE_tdstSuperObject *hSO;
     HIE_tdstSuperObject *hMecha;
@@ -189,7 +189,7 @@ ubiS32 fn_s32ObjectTypeAnimationSwitch(ubiS32 lObject, ubiS32 lSwitch)
 
 /* 0x1b0bd0 — coefficients du son : *p_lSpeed = vitesse du perso (16.16 bornée, >> 7), *p_lCoefB et *p_lCoefC =
  * 1.0 ; tout à 0 sans perso. Rend 1.0 (16.16), ou 0 sans perso. */
-ubiS32 fn_s32ObjectTypeAnimationExtraCoef(ubiS32 lObject, ubiS32 uRefEvt, ubiS32 *p_lSpeed, ubiS32 *p_lCoefB,
+ubiS32 fn_s32ObjectTypeAnimationExtraCoef(R3_intptr_t lObject, ubiS32 uRefEvt, ubiS32 *p_lSpeed, ubiS32 *p_lCoefB,
                                           ubiS32 *p_lCoefC)
 {
     HIE_tdstSuperObject *hSO = fn_hGetPersoAbove((HIE_tdstSuperObject *)lObject);
@@ -233,7 +233,7 @@ ubiS32 fn_s32ObjectTypeAnimationExtraCoef(ubiS32 lObject, ubiS32 uRefEvt, ubiS32
 }
 
 /* Position du perso de l'objet sonore (translation de sa matrice globale) ; *p_stPosition inchangé sinon */
-static void fn_vGetSoundObjectPosition(ubiS32 lObject, MTH3D_tdstVector *p_stPosition)
+static void fn_vGetSoundObjectPosition(R3_intptr_t lObject, MTH3D_tdstVector *p_stPosition)
 {
     HIE_tdstSuperObject *hSO = fn_hGetSoundObjectPerso(lObject);
     MAT_tdstTransformation *p_stMatrix;
@@ -249,7 +249,7 @@ static void fn_vGetSoundObjectPosition(ubiS32 lObject, MTH3D_tdstVector *p_stPos
 }
 
 /* 0x1b0f90 — Z de l'objet sonore en 16.16 (0 sans perso) */
-ubiS32 fn_s32ObjectTypeAnimationZ(ubiS32 lObject)
+ubiS32 fn_s32ObjectTypeAnimationZ(R3_intptr_t lObject)
 {
     MTH3D_tdstVector stPosition;
 
@@ -259,7 +259,7 @@ ubiS32 fn_s32ObjectTypeAnimationZ(ubiS32 lObject)
 }
 
 /* 0x1b1080 */
-ubiS32 fn_s32ObjectTypeAnimationY(ubiS32 lObject)
+ubiS32 fn_s32ObjectTypeAnimationY(R3_intptr_t lObject)
 {
     MTH3D_tdstVector stPosition;
 
@@ -269,7 +269,7 @@ ubiS32 fn_s32ObjectTypeAnimationY(ubiS32 lObject)
 }
 
 /* 0x1b1170 */
-ubiS32 fn_s32ObjectTypeAnimationX(ubiS32 lObject)
+ubiS32 fn_s32ObjectTypeAnimationX(R3_intptr_t lObject)
 {
     MTH3D_tdstVector stPosition;
 
@@ -279,7 +279,7 @@ ubiS32 fn_s32ObjectTypeAnimationX(ubiS32 lObject)
 }
 
 /* 0x1b1260 — vitesse du perso de l'objet sonore (celui du second objet s'il en a un) */
-ubiU8 fn_bObjectTypeAnimationVelocity(ubiS32 lObject, ubiS32 lOtherObject, MTH3D_tdstVector *p_stVelocity)
+ubiU8 fn_bObjectTypeAnimationVelocity(R3_intptr_t lObject, R3_intptr_t lOtherObject, MTH3D_tdstVector *p_stVelocity)
 {
     HIE_tdstSuperObject *hSO;
     HIE_tdstSuperObject *hOther;
@@ -303,7 +303,7 @@ ubiU8 fn_bObjectTypeAnimationVelocity(ubiS32 lObject, ubiS32 lOtherObject, MTH3D
 }
 
 /* 0x1b13c0 — position du perso de l'objet sonore (celui du second objet s'il en a un) */
-ubiU8 fn_bObjectTypeAnimationPosition(ubiS32 lObject, ubiS32 lOtherObject, MTH3D_tdstVector *p_stPosition)
+ubiU8 fn_bObjectTypeAnimationPosition(R3_intptr_t lObject, R3_intptr_t lOtherObject, MTH3D_tdstVector *p_stPosition)
 {
     HIE_tdstSuperObject *hSO;
     HIE_tdstSuperObject *hOther;
@@ -326,7 +326,7 @@ ubiU8 fn_bObjectTypeAnimationPosition(ubiS32 lObject, ubiS32 lOtherObject, MTH3D
 
 /* 0x1b14f0 — paramètres d'atténuation avec la distance (_RollOffParam) d'un objet sonore : remis à zéro (deux
  * mots). fn_bRetObjectLinkBisNull, sa voisine, est en 0x1b1550 */
-ubiU8 fn_bRetObjectRollOffNull(ubiS32 lObject, ubiS32 lMicro, ubiS32 lLink)
+ubiU8 fn_bRetObjectRollOffNull(R3_intptr_t lObject, ubiS32 lMicro, ubiS32 lLink)
 {
     ubiS32 *p_lLink = (ubiS32 *)lLink;
 
@@ -340,7 +340,7 @@ ubiU8 fn_bRetObjectRollOffNull(ubiS32 lObject, ubiS32 lMicro, ubiS32 lLink)
 }
 
 /* 0x1b1590 — position d'un objet sans position : origine */
-ubiU8 fn_bObjectPositionNull(ubiS32 lObject, ubiS32 lMicro, MTH3D_tdstVector *p_stPosition)
+ubiU8 fn_bObjectPositionNull(R3_intptr_t lObject, ubiS32 lMicro, MTH3D_tdstVector *p_stPosition)
 {
     (void)lObject;
     (void)lMicro;
@@ -360,7 +360,7 @@ typedef struct tdstRollOffParam {
 } tdstRollOffParam;
 
 /* 0x1edc20 — atténuation d'un objet fantôme : tout à zéro */
-ubiU8 fn_bGhostObjectRollOff(ubiS32 lObject, ubiS32 lMicro, tdstRollOffParam *p_stRollOff)
+ubiU8 fn_bGhostObjectRollOff(R3_intptr_t lObject, ubiS32 lMicro, tdstRollOffParam *p_stRollOff)
 {
     (void)lObject;
     (void)lMicro;
@@ -373,7 +373,7 @@ ubiU8 fn_bGhostObjectRollOff(ubiS32 lObject, ubiS32 lMicro, tdstRollOffParam *p_
 }
 
 /* 0x1edcd0 — position d'un objet fantôme : origine (copie de fn_bObjectPositionNull dans un autre fichier) */
-ubiU8 fn_bObjectPosition(ubiS32 lObject, ubiS32 lMicro, MTH3D_tdstVector *p_stPosition)
+ubiU8 fn_bObjectPosition(R3_intptr_t lObject, ubiS32 lMicro, MTH3D_tdstVector *p_stPosition)
 {
     (void)lObject;
     (void)lMicro;

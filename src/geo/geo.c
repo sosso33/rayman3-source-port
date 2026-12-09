@@ -929,7 +929,9 @@ typedef struct GEO_tdstIndexedSpriteForBV {
     ubiS16 xCenterPoint;                             /* +0x28 point du centre */
     ubiU8 aUnknown2a[2];
 } GEO_tdstIndexedSpriteForBV;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(GEO_tdstIndexedSpriteForBV) == 44, "GEO_tdstIndexedSpriteForBV");
+#endif
 
 /* 0xe7a40 : index de la boîte englobante d'un élément, selon son type (-1 : type inconnu) */
 ubiS16 GEO_xGetParallelBoxIndexOfElement(GEO_tdstGeometricObject *p_stObj, ubiS16 xElem)

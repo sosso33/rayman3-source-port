@@ -84,7 +84,7 @@ tdstNodeInterpret *fn_p_st_GetActiveMainActors(HIE_tdstSuperObject *hSO, tdstNod
             if (a4_hActors[i] == NULL)
                 stValue.uParam.lValue = 0;
             else
-                stValue.uParam.lValue = (ubiS32)fn_p_stActorOf(a4_hActors[i]);
+                stValue.uParam.pValue = fn_p_stActorOf(a4_hActors[i]);
             fn_ucSetDsgVar(ucVar, 0, p_stMind, &stValue);
         }
     }
@@ -107,7 +107,7 @@ tdstNodeInterpret *fn_p_st_MultiPlayerFunction(HIE_tdstSuperObject *hSO, tdstNod
         break;
     case 109:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stPerso);
-        fn_vSetInteger(p_stParam, GAM_MultiVP_fn_vGetViewPortFromPlayer(M_SuperObjectOfPerso(stPerso.uParam.lValue)));
+        fn_vSetInteger(p_stParam, GAM_MultiVP_fn_vGetViewPortFromPlayer(M_SuperObjectOfPerso(stPerso.uParam.pValue)));
         break;
     }
     return p_stNode;
@@ -154,7 +154,7 @@ tdstNodeInterpret *fn_p_st_SPO_GetDrawFlag(HIE_tdstSuperObject *hSO, tdstNodeInt
     ubiS32 lResult = -1;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    hSPO = (HIE_tdstSuperObject *)stParam.uParam.lValue;
+    hSPO = (HIE_tdstSuperObject *)stParam.uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     lBit = stParam.uParam.lValue;
     if (hSPO != NULL && lBit >= 0 && lBit <= 31)

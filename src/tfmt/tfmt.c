@@ -206,10 +206,10 @@ ubiU8 TFMT_ucClearNumberOfCurrentTextAffiche(HIE_tdstSuperObject *hSuperObject)
             p_stText = &TFMT_g_a_stTextAffiche[ucSlot];
             p_vResult = memset(p_stText, 0, sizeof(TFMT_tdstTextAffiche));
             p_stText->bFree = 1;
-            return (ubiU8)(ubiU32)p_vResult;
+            return (ubiU8)(R3_uintptr_t)p_vResult;
         }
     }
-    return (ubiU8)(ubiU32)hSuperObject;
+    return (ubiU8)(R3_uintptr_t)hSuperObject;
 }
 
 /* 0x1b86f0 — tous les emplacements libres */
