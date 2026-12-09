@@ -130,7 +130,7 @@ typedef struct GLI_tdstZBufferForLight {
 
 /* Les lumières de brouillard réutilisent certains champs : xLittleAlpha = distance « infinie »,
  * xBigAlpha = mélange proche, xIntensity_Min = mélange lointain. */
-typedef struct GLI_tdstLight_ {
+typedef struct GLI_tdstLight {               /* même étiquette que sect.h et gam_object.h */
     ubiU8 b_lOnOff;                          /* +0x00 */
     ubiU8 bShwCastShadows;                   /* +0x01 */
     ubiS32 bThisLightIsZBuffered;            /* +0x04 */

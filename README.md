@@ -322,6 +322,14 @@ Sauvegarde de partie utilisée (niveau où Rayman se contrôle entièrement) : `
 Touches (page Options > Keyboard du jeu) : saut C (8 ; maintenu en l'air : vol plané), frappe Espace (49 ; maintenue :
 coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
 
+- **Vague 8** (5 agents, très grosses fonctions découpées en aides, vérifiées aussi sur cas construits à la main :
+  faux périphérique Direct3D, bouchons qui journalisent, couverture des blocs ; outils dans le bloc-notes de la
+  session) : `fn_BackMode`, sélections de textures et états de rendu GLI, `PLA_fn_vDoFrame`,
+  `fn_vLaunchEngineCinematics`, pages des menus 2D, `MEC_p_stDynamicsBaseMechanics`,
+  `MEC_fn_vGroundObstacleManagement`, particules AGO2, collisions entre personnages. Six erreurs de vagues
+  précédentes corrigées (dont `MEC_fn_bCollision`, qui écartait tout obstacle ordinaire) ; raccord : flottants
+  au-delà de f8. Restent : `PLD_fn_vLoadLevel`, `fn_MarioMode`, `fn_vManageMenu2D`, animation 3D
+  (`fn_vComputeGeometricJobs`…), `AGO_vAddParticle`, `AGO_vProcessPart`, `GLI_xSendListToViewport`, ombres.
 - **Banc, 2026-12-09** : les mots relogés vers le code (tables de sauts des switch, pointeurs de fonction) ne sont
   plus tirés au hasard dans les zones des globales (201 fonctions concernées : leurs cas de switch sautaient
   n'importe où) ; les appels vers une fonction de l'original au nom non décoré (« extern "C" », ex.

@@ -217,9 +217,9 @@ void CINE_CheckEndCineActor(CINE_tdstCineActor_ *p_stActor)
                 fn_ucChangeComportIntell(p_stIntell, p_stCur->p_stIntelComport);
         }
         p_stCur = p_st3dData->h_CurrentCineActor;
-        /* le test porte sur le champ +0x138 et non sur p_stReflexComport (+0x148), à la différence de l'intelligence
-         * (sic ? rôle de +0x138 inconnu) */
-        if (p_stCur->bChangeReflexComport != 0 && p_stCur->p_vUnknown138 != NULL) {
+        /* sic : le test porte sur le comportement de réflexe du lancement (+0x138) et non sur celui de fin
+         * (p_stReflexComport, +0x148), à la différence de l'intelligence */
+        if (p_stCur->bChangeReflexComport != 0 && p_stCur->p_stReflexBegin != NULL) {
             tdstIntelligence *p_stReflex;
 
             p_stBrain = M_hEngineObject(hSO)->h_Brain;
@@ -231,6 +231,132 @@ void CINE_CheckEndCineActor(CINE_tdstCineActor_ *p_stActor)
 
     if (bEnded) {
         CINE_SendRequestsEndSounds(p_st3dData->h_CurrentCineActor);
-        p_st3dData->h_CurrentCineActor->p_stEndInfo->ulUnknown04 = 0;
+        p_st3dData->h_CurrentCineActor->hCineState->p_stAnim = NULL;
     }
+}
+
+/* Mode de l'animation secondaire d'un acteur de cinématique (tdstSubAnimInUse.ucMode, supposé) */
+#define CINE_C_ucSubAnimModeCine 1
+
+/* Animation secondaire de l'acteur (champ non typé : src/ai_engine/cine_v7.c en passe l'adresse à HMU_fn_vFree) */
+#define CINE_M_hSubAnim(p_stActor) ((tdstSubAnimInUse *)(p_stActor)->hSubAnimInUse)
+
+/* Accroche l'animation secondaire de l'acteur en fin de liste des animations secondaires du perso (après
+ * l'avoir détachée : sans effet ici, ses liens venant d'être vidés). Le lien de l'acteur est relu à chaque
+ * accès, comme l'original. */
+static void CINE_fn_vAddSubAnimInUse(CINE_tdstCineActor_ *p_stActor, tdstSubAnimInUseList *p_stList)
+{
+    CINE_M_hSubAnim(p_stActor)->hNextBrother = NULL;
+    CINE_M_hSubAnim(p_stActor)->hPrevBrother = NULL;
+    CINE_M_hSubAnim(p_stActor)->hFather = NULL;
+    if (CINE_M_hSubAnim(p_stActor)->hNextBrother != NULL)
+        CINE_M_hSubAnim(p_stActor)->hNextBrother->hPrevBrother = CINE_M_hSubAnim(p_stActor)->hPrevBrother;
+    if (CINE_M_hSubAnim(p_stActor)->hPrevBrother != NULL)
+        CINE_M_hSubAnim(p_stActor)->hPrevBrother->hNextBrother = CINE_M_hSubAnim(p_stActor)->hNextBrother;
+    if (CINE_M_hSubAnim(p_stActor)->hFather != NULL) {
+        CINE_M_hSubAnim(p_stActor)->hFather->lNumberOfElements--;
+        if (CINE_M_hSubAnim(p_stActor)->hFather->hFirstElement == CINE_M_hSubAnim(p_stActor))
+            CINE_M_hSubAnim(p_stActor)->hFather->hFirstElement = CINE_M_hSubAnim(p_stActor)->hNextBrother;
+        if (CINE_M_hSubAnim(p_stActor)->hFather->hLastElement == CINE_M_hSubAnim(p_stActor))
+            CINE_M_hSubAnim(p_stActor)->hFather->hLastElement = CINE_M_hSubAnim(p_stActor)->hPrevBrother;
+    }
+    CINE_M_hSubAnim(p_stActor)->hNextBrother = NULL;
+    CINE_M_hSubAnim(p_stActor)->hPrevBrother = NULL;
+    CINE_M_hSubAnim(p_stActor)->hFather = NULL;
+    CINE_M_hSubAnim(p_stActor)->hNextBrother = NULL;
+    CINE_M_hSubAnim(p_stActor)->hPrevBrother = p_stList->hLastElement;
+    CINE_M_hSubAnim(p_stActor)->hFather = p_stList;
+    if (p_stList->hFirstElement == NULL)
+        p_stList->hFirstElement = CINE_M_hSubAnim(p_stActor);
+    else
+        p_stList->hLastElement->hNextBrother = CINE_M_hSubAnim(p_stActor);
+    p_stList->hLastElement = CINE_M_hSubAnim(p_stActor);
+    p_stList->lNumberOfElements++;
+}
+
+/* 0x1a9750 : lance la cinématique si elle n'est pas en cours : pour chaque acteur, le perso devient l'acteur
+ * en cours (heure de départ, matrices à recalculer), est placé au besoin sur un super-objet, puis joue
+ * l'animation de l'acteur, soit en animation secondaire (allouée ici), soit par l'état de cinématique
+ * (animation, état suivant, répétitions, vitesse) avec les comportements de lancement ; bits de cinématique
+ * posés, sons de début envoyés */
+void fn_vLaunchEngineCinematics(CINE_tdstCine_ *p_stCine)
+{
+    CINE_tdstCineActor_ *p_stActor;
+    HIE_tdstSuperObject *hSO, *hChild;
+    tdst3dData *h3dData;
+    tdstStandardGame *p_stStdGame;
+    tdstDynam *p_stDynam;
+    AI_tdstMind *p_stMind;
+    ubiU32 ulCustomBits;
+
+    if (CINE_fn_bIsCinePlaying(p_stCine))
+        return;
+    p_stCine->ulUnknown1c = 0;
+    for (p_stActor = p_stCine->p_stFirstActor; p_stActor != NULL; p_stActor = p_stActor->p_stNext) {
+        hSO = fn_h_StandardGameGetSuperObject(p_stActor->p_stEngineObject->h_StandardGame);
+        h3dData = M_hEngineObject(hSO)->h_3dData;
+        h3dData->h_CurrentCineActor = p_stActor;
+        p_stStdGame = M_hStdGame(hSO);
+        h3dData->ulStartTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
+        h3dData->lLastComputeFrame = -1;
+
+        if (p_stActor->bSnapAtBegin != 0 && p_stActor->hSnapSuperObject != NULL) {
+            p_stDynam = M_hEngineObject(hSO)->h_Dynam;
+            HIE_fn_vUpdateGlobalMatrix(hSO);
+            R3_MemMove(hSO->hGlobalMatrix, p_stActor->hSnapSuperObject->hGlobalMatrix, CINE_C_ulMatrixSize);
+            HIE_fn_vComputeNewRelativeMatrix(hSO);
+            for (hChild = hSO->hFirstElement; hChild != NULL; hChild = hChild->hNextBrother)
+                HIE_fn_vInvalidateHierarchy(hChild);
+            hSO->lLastComputeFrame = HIE_g_lGlobalMatrixFrameCounter;
+            HIE_fn_vRefreshHierarchy(hSO);
+            if (p_stDynam != NULL)
+                MEC_vImposeRotationMatrix(fn_p_stDynamGetDynamics(p_stDynam), (MAT_tdstTransformation *)hSO->hGlobalMatrix);
+        }
+        p_stActor->bPlaying = 1;
+
+        if (p_stActor->bSubAnimMode != 0) {
+            /* L'acteur sert lui-même d'animation secondaire (tdstSubAnim : suivant, animation) */
+            p_stActor->hSubAnimInUse = HMU_fn_p_vMalloc(sizeof(tdstSubAnimInUse), 1);
+            CINE_M_hSubAnim(p_stActor)->hSubAnim = (tdstSubAnim *)p_stActor;
+            CINE_M_hSubAnim(p_stActor)->ulCustomBits = 0;
+            CINE_M_hSubAnim(p_stActor)->xCurrentFrame = 0.0f;
+            CINE_M_hSubAnim(p_stActor)->ucMode = CINE_C_ucSubAnimModeCine;
+            CINE_M_hSubAnim(p_stActor)->ulStopAtEnd = p_stActor->ucRepeatAnimation + 1;
+            CINE_M_hSubAnim(p_stActor)->ulStartTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
+            fn_vInitAllSubEvents(hSO, CINE_M_hSubAnim(p_stActor));
+            CINE_fn_vAddSubAnimInUse(p_stActor, &h3dData->stSubAnimInUse);
+        } else {
+            fn_vSetAnimInState(p_stActor->hCineState, p_stActor->p_stAnim);
+            fn_vSetNextStateInState(p_stActor->hCineState,
+                                    p_stActor->hEndState != p_stActor->hCineState ? p_stActor->hEndState : NULL);
+            fn_vSetRepeatAnimationInState(p_stActor->hCineState, p_stActor->ucRepeatAnimation);
+            fn_vSetSpeedInState(p_stActor->hCineState, p_stActor->scSpeed);
+            PLA_fn_bSetNewState(hSO, p_stActor->hCineState, 1, 0, 0, 0, 0.0f, 0);
+            if (p_stActor->bChangeIntelBegin != 0 && p_stActor->p_stIntelBegin != NULL) {
+                p_stMind = M_hEngineObject(hSO)->h_Brain->p_stMind;
+                fn_vInternalChangeComportProcedure(p_stMind->p_stIntelligence, p_stActor->p_stIntelBegin,
+                                                   p_stMind->bDoingIntel == 0);
+            }
+            if (p_stActor->bChangeReflexBegin != 0 && p_stActor->p_stReflexBegin != NULL) {
+                p_stMind = M_hEngineObject(hSO)->h_Brain->p_stMind;
+                fn_vInternalChangeComportProcedure(p_stMind->p_stReflex, p_stActor->p_stReflexBegin,
+                                                   p_stMind->bDoingIntel);
+            }
+        }
+
+        /* sic : l'octet garde l'octet bas du bit masqué (0x10000 ou 0x8000), toujours nul ; voulu sans doute
+         * « le bit était déjà posé » (CINE_CheckEndCineActor ne l'efface alors jamais) */
+        ulCustomBits = p_stStdGame->ulCustomBits;
+        p_stActor->bKeepCustomBit16 = (ubiU8)(ulCustomBits & CINE_C_ulCustomBit16);
+        p_stActor->bKeepCustomBit15 = (ubiU8)(ulCustomBits & CINE_C_ulCustomBit15);
+        if (p_stActor->bResetCustomBit16 != 0) {
+            ulCustomBits |= CINE_C_ulCustomBit16;
+            p_stStdGame->ulCustomBits = ulCustomBits;
+        }
+        if (p_stActor->bResetCustomBit15 != 0)
+            p_stStdGame->ulCustomBits = ulCustomBits | CINE_C_ulCustomBit15;
+        CINE_SendRequestsBeginSounds(p_stActor);
+        p_stStdGame->ulAICustomBits |= CINE_C_ulAICustomBitInCine;
+    }
+    p_stCine->bLaunched = 1;
 }

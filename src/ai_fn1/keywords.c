@@ -200,6 +200,24 @@ tdstNodeInterpret *fn_p_stNoVMTKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     return p_stNode;
 }
 
+/* 0x32bf0 — pas de matériau de jeu (« NoGMT ») : matériau de jeu nul */
+tdstNodeInterpret *fn_p_stNoGMTKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypeGameMaterial;
+    return p_stNode;
+}
+
+/* 0x32c70 — pas de graphe : graphe nul */
+tdstNodeInterpret *fn_p_stNoGraphKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypeGraph;
+    return p_stNode;
+}
+
 /* 0x32d00 — capacités nulles */
 tdstNodeInterpret *fn_p_stCapsNullKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
 {

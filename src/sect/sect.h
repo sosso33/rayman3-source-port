@@ -15,8 +15,9 @@
 #include "../platform/r3_base.h"
 #include "../mth/mth.h"
 #include "../hie/hie.h"
+#include "../geo/geo.h"
 
-/* à déplacer dans src/gli */
+/* défini dans src/gli/gli.h (même étiquette) */
 typedef struct GLI_tdstLight GLI_tdstLight;
 
 typedef struct SECT_tdstListOfSOCharacters SECT_tdstListOfSOCharacters;
@@ -125,11 +126,8 @@ void SECT_fn_vGetMinPointInBorder(SECT_tdstSector *p_stSector, MTH3D_tdstVector 
 /* à déplacer dans src/gld */
 typedef struct GLD_tdstViewportAttributes_ GLD_tdstViewportAttributes;
 
-/* Couleur RVBA (GEO_tdstColor de src/gli/gli.h, qui ne peut pas être inclus avec sect.h : étiquettes
- * GLI_tdstLight différentes) */
-typedef struct SECT_tdstColor {
-    MTH_tdxReal xR, xG, xB, xA;
-} SECT_tdstColor;
+/* Couleur RVBA : GEO_tdstColor (src/geo/geo.h) ; sect.h et gli.h s'incluent ensemble */
+typedef GEO_tdstColor SECT_tdstColor;
 
 void GLI_vFogOn(void);
 void GLI_vFogOff(void);

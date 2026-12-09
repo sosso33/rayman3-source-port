@@ -220,6 +220,16 @@ tdstNodeInterpret *fn_p_stEvalEndMacro(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     return p_stNode + 1;
 }
 
+/* 0x75ce0 — début de macro : résultat vide de procédure ; nœud suivant */
+tdstNodeInterpret *fn_p_stEvalBeginMacro(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                         tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    p_stParam->uParam.lValue = 0;
+    p_stParam->eType = AI_C_eGetSetTypeProcedure;
+    return p_stNode + 1;
+}
+
 #define AI_C_lEndOfTreeResult 16              /* valeur rendue par la fin d'arbre (supposé : marqueur de fin) */
 
 /* 0x75d70 — fin de l'arbre : on reste sur ce nœud */

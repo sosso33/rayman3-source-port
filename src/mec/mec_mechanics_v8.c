@@ -1,0 +1,1077 @@
+/*
+ * mec_mechanics_v8.c — module MEC, mécanique de base d'un acteur pour une image (vague 8) :
+ * MEC_p_stDynamicsBaseMechanics (vitesses, déplacement, gestion des obstacles selon le mode, plate-forme, compte
+ * rendu).
+ *
+ * Noms des bits : ceux de mec.h quand ils existent, sinon ci-dessous (supposés d'après l'usage).
+ */
+#include "mec.h"
+#include "../platform/r3_port.h"
+#include "../gam/gam_engine_struct.h"
+
+/* ulFlags */
+#define MEC_C_ulFlagSetFrameTranslation 0x00000001u /* déplacement de l'animation appliqué tel quel */
+#define MEC_C_ulFlagBaseCollision 0x00000002u       /* collision « de base » (MEC_fn_vBaseObstacleManagement) */
+#define MEC_C_ulFlagGravity 0x00000004u
+#define MEC_C_ulFlagTilt 0x00000008u                /* inclinaison (MEC_fn_vAddTiltSpeed) */
+#define MEC_C_ulFlagGroundCollision 0x00000020u     /* collision au sol (MEC_fn_vGroundObstacleManagement) */
+#define MEC_C_ulFlagSpeedLimit 0x00000200u
+#define MEC_C_ulFlagStream 0x00000800u              /* courant (m_xStreamPriority 0 : avant l'inertie, 1 : après) */
+#define MEC_C_ulFlagAdjustScale 0x00002000u
+#define MEC_C_ulFlagsImpose (DNM_C_ulFlagImposeX | DNM_C_ulFlagImposeY | DNM_C_ulFlagImposeZ)
+#define MEC_C_ulFlagsPropose (DNM_C_ulFlagProposeX | DNM_C_ulFlagProposeY | DNM_C_ulFlagProposeZ)
+#define MEC_C_ulFlagsAdd (DNM_C_ulFlagAddX | DNM_C_ulFlagAddY | DNM_C_ulFlagAddZ)
+#define MEC_C_ulFlagsClearedAfterFrame 0x03FFC000u  /* demandes de vitesse de l'image (bits 14 à 25) */
+#define MEC_C_ulFlagGiCollision 0x00000010u         /* collision plafond « Gi » (DNM_C_ulFlagCollideGi de mec.c) */
+#define MEC_C_ulFlagClimbCollision 0x00000040u      /* escalade (DNM_C_ulFlagCollideClimb de mec.c) */
+/* ulEndFlags */
+#define MEC_C_ulEndFlagCollide 0x00000002u          /* collision active (compteur m_cCollideCounter) */
+#define MEC_C_ulEndFlagPlatform 0x00000004u         /* matrices de plate-forme tenues (m_stComplexMatrix1/2) */
+#define MEC_C_ulEndFlagCancelTilt 0x00000010u
+#define MEC_C_ulEndFlagsClearedBeforeMove 0x00000060u
+#define MEC_C_ulEndFlagReset 0x00000080u            /* matrices reprises de l'acteur (première image, supposé) */
+#define MEC_C_ulEndFlagOnlyBaseCollision 0x00000200u /* mécanique réduite : vitesse précédente et collision de base */
+#define MEC_C_ulEndFlagKeepScale 0x00001000u
+#define MEC_C_ulEndFlagBit13 0x00002000u            /* posé à chaque image (rôle inconnu) */
+#define MEC_C_ulEndFlagSwim 0x00100000u
+#define MEC_C_ulEndFlagSlide 0x00020000u            /* le sol fait glisser (MEC_fn_xGetSlide non nul) */
+#define MEC_C_ulEndFlagMatrixChanged 0x01000000u    /* matrice de l'acteur réécrite cette image */
+#define MEC_C_ulEndFlagBit27 0x08000000u
+/* compte rendu */
+#define MEC_C_ulSurfaceStateCharacter 0x00000080u
+#define MEC_C_ulSurfaceStateWasCharacter 0x00010000u /* état courant d'une image où l'acteur touchait un perso */
+#define MEC_C_ulCustomBitRefreshHierarchy 0x00000002u
+#define MEC_C_ulCollideStateGroundBit 0x00000001u
+#define MEC_C_lImposeRotationFromFlags (-1)         /* MEC_fn_vPlatformUpdate : lire ulFlags au moment du choix */
+#define MEC_C_lBackFaceCounterMax 10
+#define MEC_C_ucFrequencyEveryFrame 1
+
+#define MEC_C_xZero 0.0f
+#define MEC_C_xOne 1.0f
+#define MEC_C_xScaleEpsilon 0.0010000000474974513f
+
+extern ubiS32 MEC_g_bGravityAfterSpeeds;
+extern ubiU8 MEC_g_ucUnknown1ef1b8;
+extern MTH_tdxReal MEC_g_xClimbSpeedLimit;
+extern MTH_tdxReal MEC_g_xMechanicParam327;
+extern MTH_tdxReal MEC_g_xMechanicParam328;
+
+ACP_tdxBool fn_bGetCharacterForceCollisionWhenNotMoving(HIE_tdstSuperObject *hSO);
+ubiU8 fn_ucCollSetGetCollComputeFrequencySO(HIE_tdstSuperObject *hCharacter);
+void MEC_fn_vTranslateMatrixOff(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stTranslation);
+void MEC_fn_vGroundObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT);
+void MEC_fn_vSwimObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT);
+
+#define MEC_M_Translation(p_stT) ((p_stT)->stTransformMatrix.stCol_3)
+
+/* |x| par le bit de signe */
+static inline MTH_tdxReal MEC_M_xAbsBits(MTH_tdxReal x)
+{
+    return R3_BitsFloat(R3_FloatBits(x) & 0x7FFFFFFFu);
+}
+
+/* Copie mot à mot d'un vecteur */
+static void MEC_fn_vCopyWords(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc)
+{
+    R3_CopyWord(&p_stDst->xX, &p_stSrc->xX);
+    R3_CopyWord(&p_stDst->xY, &p_stSrc->xY);
+    R3_CopyWord(&p_stDst->xZ, &p_stSrc->xZ);
+}
+
+/* Collision de base, en lNb sous-pas (MEC_fn_vSlowMode … MEC_fn_vNormalMode) */
+static void MEC_fn_vBaseCollisionSteps(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT)
+{
+    ubiS32 lNb, i;
+
+    lNb = MEC_fn_lComputeCall(p_stDyn, hSO, xDT, MEC_g_xMechanicParam327);
+    MEC_fn_vSlowMode(p_stDyn, lNb);
+    MEC_fn_vBaseObstacleManagement(p_stDyn, hSO, xDT);
+    for (i = 1; i < lNb; i++) {
+        MEC_fn_vRepeatMove(p_stDyn);
+        MEC_fn_vBaseObstacleManagement(p_stDyn, hSO, xDT);
+    }
+    MEC_fn_vNormalMode(p_stDyn, lNb);
+}
+
+/* Si la collision est calculée moins d'une image sur deux, la translation de collision est la position courante */
+static void MEC_fn_vKeepCollisionTranslation(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO)
+{
+    if (fn_ucCollSetGetCollComputeFrequencySO(hSO) > MEC_C_ucFrequencyEveryFrame)
+        MEC_fn_vCopyWords(&p_stDyn->m_stCollisionTranslation,
+                          (MTH3D_tdstVector *)&MEC_M_Translation(&p_stDyn->m_stCurrentMatrix));
+}
+
+/* Gestion des obstacles selon le mode : plafond « Gi », escalade (arrêt sous la vitesse limite), sol (sous-pas),
+ * nage, collision de base */
+static void MEC_fn_vObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT)
+{
+    ubiU32 ulFlags = p_stDyn->ulFlags;
+
+    if (ulFlags & MEC_C_ulFlagGiCollision) {
+        MEC_fn_vGiObstacleManagement(p_stDyn, hSO, xDT);
+    } else if (ulFlags & MEC_C_ulFlagClimbCollision) {
+        MTH3D_tdstVector *p_stSpeed = &p_stDyn->m_stPreviousSpeed;
+        MAT_tdstTransformation *p_stCur = &p_stDyn->m_stCurrentMatrix;
+
+        MEC_fn_vClimbObstacleManagement(p_stDyn, hSO, xDT);
+        if ((MTH_tdxReal)sqrt(p_stSpeed->xZ * p_stSpeed->xZ + (p_stSpeed->xX * p_stSpeed->xX
+                                                                + p_stSpeed->xY * p_stSpeed->xY))
+            < MEC_g_xClimbSpeedLimit) {
+            /* trop lent : l'acteur reste sur place */
+            if (p_stCur->eType == MAT_C_ucIdentityMatrix)
+                p_stCur->eType = MAT_C_ucTranslation;
+            MEC_fn_vCopyWords((MTH3D_tdstVector *)&MEC_M_Translation(p_stCur),
+                              (MTH3D_tdstVector *)&MEC_M_Translation(&p_stDyn->m_stPreviousMatrix));
+            MEC_M_Translation(p_stCur).xW = MEC_C_xOne;
+            p_stSpeed->xX = MEC_C_xZero;
+            p_stSpeed->xY = MEC_C_xZero;
+            p_stSpeed->xZ = MEC_C_xZero;
+        }
+    } else if (ulFlags & MEC_C_ulFlagGroundCollision) {
+        ubiS32 lNb, i;
+
+        lNb = MEC_fn_lComputeCall(p_stDyn, hSO, xDT, MEC_g_xMechanicParam328);
+        MEC_fn_vSlowMode(p_stDyn, lNb);
+        MEC_fn_vGroundObstacleManagement(p_stDyn, hSO, xDT);
+        for (i = 1; i < lNb; i++) {
+            MEC_g_lWallSlideMode = 0;
+            MEC_fn_vRepeatMove(p_stDyn);
+            MEC_fn_vGroundObstacleManagement(p_stDyn, hSO, xDT);
+        }
+        MEC_fn_vNormalMode(p_stDyn, lNb);
+    } else if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagSwim) {
+        MEC_fn_vSwimObstacleManagement(p_stDyn, hSO, xDT);
+    } else if (ulFlags & MEC_C_ulFlagBaseCollision) {
+        MEC_fn_vBaseCollisionSteps(p_stDyn, hSO, xDT);
+    }
+}
+
+/* Matrice de l'acteur déplacée : hiérarchie rafraîchie ; une plate-forme met à jour les acteurs qu'elle porte
+ * (avec l'inverse de la matrice de départ si la rotation est imposée — lImposeRotation, ou ulFlags lu après le
+ * rafraîchissement —, sinon l'inverse de la matrice de
+ * référence, calculé au besoin) ; un objet au bit personnalisé 0x2 rafraîchit seulement sa hiérarchie */
+static void MEC_fn_vPlatformUpdate(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, ubiS32 lImposeRotation,
+                                   MAT_tdstTransformation *p_stStart, MAT_tdstTransformation *p_stRef,
+                                   MAT_tdstTransformation *p_stInvRef)
+{
+    MAT_tdstTransformation stInvStart;
+    MAT_tdstTransformation *p_stInv;
+
+    if (fn_bStandardGameIsAPlatform(hSO)) {
+        if (MAT_fn_bAreEquivalent(&p_stDyn->m_stPreviousMatrix, &p_stDyn->m_stCurrentMatrix))
+            return;
+        HIE_fn_vRefreshHierarchy(hSO);
+        if (lImposeRotation == MEC_C_lImposeRotationFromFlags)
+            lImposeRotation = (p_stDyn->ulFlags & DNM_C_ulFlagImposeRotation) ? 1 : 0;
+        if (lImposeRotation != 0) {
+            p_stInv = &stInvStart;
+            MAT_fn_vInvert(p_stInv, p_stStart);
+        } else {
+            if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagComputeInverse) {
+                MAT_fn_vInvert(p_stInvRef, p_stRef);
+                p_stDyn->ulEndFlags &= ~DNM_C_ulEndFlagComputeInverse;
+            }
+            p_stInv = p_stInvRef;
+        }
+        MEC_fn_vUpdatePlatform(p_stDyn, hSO, p_stStart, p_stInv);
+    } else if (fn_ulStandardGameGetCustomBitsSO(hSO) & MEC_C_ulCustomBitRefreshHierarchy) {
+        if (!MAT_fn_bAreEquivalent(&p_stDyn->m_stPreviousMatrix, &p_stDyn->m_stCurrentMatrix))
+            HIE_fn_vRefreshHierarchy(hSO);
+    }
+}
+
+/* Vitesses de l'image (passe unique) : déplacement de l'animation, vitesses proposées, courant, inertie,
+ * gravité, vitesses imposées et ajoutées, rotation imposée, limite de vitesse ; puis translation d'inertie */
+static void MEC_fn_vComputeFrameSpeeds(DNM_stDynamics *p_stDyn, MTH_tdxReal xDT, MAT_tdstTransformation *p_stRef,
+                                       MAT_tdstTransformation *p_stInvRef, MAT_tdstTransformation *p_stComplex2)
+{
+    tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
+    ubiS32 lPass;
+
+    for (lPass = 0; lPass < 1; lPass++) {
+        if (p_stDyn->ulFlags & MEC_C_ulFlagSetFrameTranslation) {
+            MTH_tdxReal xRatio = xDT / p_stEngine->xFrameLength;
+
+            p_stDyn->m_stSpeedAnim.xX = xRatio * p_stDyn->m_stSpeedAnim.xX;
+            p_stDyn->m_stSpeedAnim.xY = xRatio * p_stDyn->m_stSpeedAnim.xY;
+            p_stDyn->m_stSpeedAnim.xZ = xRatio * p_stDyn->m_stSpeedAnim.xZ;
+            MEC_fn_vSetInitialFrameTranslation(p_stDyn, &p_stDyn->m_stSpeedAnim);
+        }
+        if (p_stDyn->ulFlags & MEC_C_ulFlagsPropose)
+            MEC_fn_vProposeSpeed(p_stDyn, xDT, p_stRef, p_stInvRef);
+        if ((p_stDyn->ulFlags & MEC_C_ulFlagStream) && p_stDyn->m_xStreamPriority == MEC_C_xZero)
+            MEC_fn_vAddStream(p_stDyn, xDT, 1);
+        MEC_fn_vInertia(p_stDyn, xDT, p_stRef, p_stInvRef);
+        if (MEC_g_bGravityAfterSpeeds == 0) {
+            if (p_stDyn->ulFlags & MEC_C_ulFlagGravity)
+                MEC_fn_vGravitySpeed(p_stDyn, xDT);
+        } else if ((p_stDyn->ulFlags & MEC_C_ulFlagGravity) && !(p_stDyn->ulEndFlags & DNM_C_ulEndFlagNoGravity)) {
+            /* chute appliquée directement à la position */
+            MTH_tdxReal xZ = MEC_M_Translation(&p_stDyn->m_stPreviousMatrix).xZ
+                             + p_stDyn->m_stPreviousSpeed.xZ * xDT;
+
+            if (p_stDyn->m_stCurrentMatrix.eType == MAT_C_ucIdentityMatrix)
+                p_stDyn->m_stCurrentMatrix.eType = MAT_C_ucTranslation;
+            MEC_M_Translation(&p_stDyn->m_stCurrentMatrix).xZ = xZ;
+        }
+        if (p_stDyn->ulFlags & MEC_C_ulFlagsImpose) {
+            MEC_fn_vImposeSpeed(p_stDyn, xDT, p_stRef, p_stInvRef);
+            if (MEC_g_bGravityAfterSpeeds != 0 && lPass != 0 && !(p_stDyn->ulEndFlags & DNM_C_ulEndFlagNoGravity)) {
+                /* jamais exécuté : une seule passe */
+                MTH_tdxReal xZ = MEC_M_Translation(&p_stDyn->m_stPreviousMatrix).xZ
+                                 + p_stDyn->m_stPreviousSpeed.xZ * xDT;
+
+                if (p_stDyn->m_stCurrentMatrix.eType == MAT_C_ucIdentityMatrix)
+                    p_stDyn->m_stCurrentMatrix.eType = MAT_C_ucTranslation;
+                MEC_M_Translation(&p_stDyn->m_stCurrentMatrix).xZ = xZ;
+            }
+        }
+        if (MEC_g_bGravityAfterSpeeds != 0) {
+            MEC_fn_vComputeSpeed(p_stDyn, xDT);
+            if (p_stDyn->ulFlags & MEC_C_ulFlagGravity)
+                MEC_fn_vGravitySpeed(p_stDyn, xDT);
+        }
+        if (p_stDyn->ulFlags & MEC_C_ulFlagsAdd)
+            MEC_fn_vAddSpeed(p_stDyn, xDT, p_stRef, p_stInvRef);
+        if (p_stDyn->ulFlags & DNM_C_ulFlagImposeRotation) {
+            MEC_fn_vImposeRotation(p_stDyn);
+            MEC_fn_vAdditionnalTranslation(p_stDyn);
+        } else if (p_stDyn->ulFlags & DNM_C_ulFlagImposeTranslation) {
+            MEC_fn_vAdditionnalTranslation(p_stDyn);
+        }
+        if ((p_stDyn->ulFlags & MEC_C_ulFlagStream) && p_stDyn->m_xStreamPriority == MEC_C_xOne)
+            MEC_fn_vAddStream(p_stDyn, xDT, 0);
+        if (p_stDyn->ulFlags & MEC_C_ulFlagSpeedLimit)
+            MEC_fn_vSpeedLimit(p_stDyn, xDT, p_stRef, p_stInvRef);
+        MEC_fn_vComputeSpeed(p_stDyn, xDT);
+        if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollide)
+            MEC_fn_vComputeInertiaTranslation(p_stDyn, xDT);
+        if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform)
+            R3_MemMove(p_stComplex2, &p_stDyn->m_stPreviousMatrix, sizeof(MAT_tdstTransformation));
+        R3_MemMove(&p_stDyn->m_stPreviousMatrix, &p_stDyn->m_stCurrentMatrix, sizeof(MAT_tdstTransformation));
+        if ((R3_FloatBits(p_stDyn->m_stPreviousSpeed.xX) & 0x7FFFFFFFu) == 0
+            && (R3_FloatBits(p_stDyn->m_stPreviousSpeed.xY) & 0x7FFFFFFFu) == 0
+            && (R3_FloatBits(p_stDyn->m_stPreviousSpeed.xZ) & 0x7FFFFFFFu) == 0)
+            lPass = 1;
+    }
+}
+
+/* Mécanique réduite (ulEndFlags 0x200) : déplacement = vitesse précédente, vitesses et rotation imposées,
+ * collision de base ; matrice de l'acteur et plate-forme mises à jour */
+static void MEC_fn_vOnlyBaseMechanics(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT,
+                                      MAT_tdstTransformation *p_stGlobal, MAT_tdstTransformation *p_stStart,
+                                      MAT_tdstTransformation *p_stRef, MAT_tdstTransformation *p_stInvRef)
+{
+    MTH3D_tdstVector stMove;
+    ACP_tdxBool bImposeRotation;
+
+    stMove.xY = xDT * p_stDyn->m_stPreviousSpeed.xY;
+    stMove.xX = xDT * p_stDyn->m_stPreviousSpeed.xX;
+    stMove.xZ = xDT * p_stDyn->m_stPreviousSpeed.xZ;
+    bImposeRotation = (p_stDyn->ulFlags & DNM_C_ulFlagImposeRotation) ? 1 : 0;
+    MEC_fn_vSetInitialFrameTranslation(p_stDyn, &stMove);
+    R3_MemMove(p_stStart, &p_stDyn->m_stPreviousMatrix, sizeof(MAT_tdstTransformation));
+    if (p_stDyn->ulFlags & MEC_C_ulFlagsImpose) {
+        MEC_fn_vImposeSpeed(p_stDyn, xDT, p_stRef, p_stInvRef);
+        p_stDyn->ulFlags &= ~MEC_C_ulFlagsImpose;
+    }
+    if (bImposeRotation) {
+        MEC_fn_vImposeRotation(p_stDyn);
+        p_stDyn->ulFlags &= ~DNM_C_ulFlagImposeRotation;
+    }
+    if (p_stDyn->ulFlags & MEC_C_ulFlagBaseCollision) {
+        if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollide) {
+            if (--p_stDyn->m_cCollideCounter == 0) {
+                MEC_fn_vBaseCollisionSteps(p_stDyn, hSO, xDT);
+                MEC_fn_vKeepCollisionTranslation(p_stDyn, hSO);
+            }
+        } else {
+            MEC_fn_vBaseCollisionSteps(p_stDyn, hSO, xDT);
+        }
+    }
+    MEC_fn_vComputeSpeed(p_stDyn, xDT);
+    MEC_fn_vCorrectMatrix(p_stDyn, &p_stDyn->m_stCurrentMatrix);
+    if (!MAT_fn_bAreEquivalent(p_stGlobal, &p_stDyn->m_stCurrentMatrix)) {
+        R3_MemMove(p_stGlobal, &p_stDyn->m_stCurrentMatrix, sizeof(MAT_tdstTransformation));
+        HIE_fn_vComputeNewRelativeMatrix(hSO);
+    }
+    MEC_fn_vPlatformUpdate(p_stDyn, hSO, bImposeRotation, p_stStart, p_stRef, p_stInvRef);
+    MEC_fn_vInitMatrix(p_stDyn);
+    MEC_fn_vFillCollisionReport(p_stDyn);
+}
+
+/* Début de l'image : matrices reprises de l'acteur (courante, précédente, de plate-forme), échelle, vitesse nulle */
+static void MEC_fn_vResetFromActor(DNM_stDynamics *p_stDyn, MAT_tdstTransformation *p_stGlobal,
+                                   MAT_tdstTransformation *p_stComplex2, MAT_tdstTransformation *p_stComplex1)
+{
+    R3_MemMove(&p_stDyn->m_stCurrentMatrix, p_stGlobal, sizeof(MAT_tdstTransformation));
+    R3_MemMove(&p_stDyn->m_stPreviousMatrix, p_stGlobal, sizeof(MAT_tdstTransformation));
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform) {
+        R3_MemMove(p_stComplex2, p_stGlobal, sizeof(MAT_tdstTransformation));
+        R3_MemMove(p_stComplex1, p_stGlobal, sizeof(MAT_tdstTransformation));
+    }
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollide)
+        MEC_fn_vCopyWords(&p_stDyn->m_stCollisionTranslation,
+                          (MTH3D_tdstVector *)&MEC_M_Translation(&p_stDyn->m_stCurrentMatrix));
+    if (!(p_stDyn->ulEndFlags & MEC_C_ulEndFlagKeepScale)) {
+        MTH3D_tdstVector stScale;
+
+        MAT_fn_vGetScale(p_stGlobal, &stScale);
+        p_stDyn->m_stScale.xX = stScale.xX;
+        p_stDyn->m_stScale.xY = stScale.xY;
+        p_stDyn->m_stScale.xZ = stScale.xZ;
+    }
+    p_stDyn->m_stPreviousSpeed.xX = MEC_C_xZero;
+    p_stDyn->m_stPreviousSpeed.xY = MEC_C_xZero;
+    p_stDyn->m_stPreviousSpeed.xZ = MEC_C_xZero;
+    p_stDyn->ulEndFlags &= ~MEC_C_ulEndFlagReset;
+}
+
+/* 0x14c500 — mécanique de base de l'acteur hSO pour une image de durée xDT. Rend p_stDyn.
+ * Hors mécanique réduite : vitesses de l'image, déplacement, gestion des obstacles (si la collision est due cette
+ * image, ou si l'acteur bouge, est sur une plate-forme ou force la collision), limite de position, plate-forme,
+ * matrice de l'acteur, compte rendu (vitesse et position absolues), remise à zéro des demandes de l'image */
+DNM_stDynamics *MEC_p_stDynamicsBaseMechanics(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO,
+                                              DNM_tdstParsingDatas *p_stParsing, void *p_vUnused, MTH_tdxReal xDT)
+{
+    MAT_tdstTransformation *p_stCur = &p_stDyn->m_stCurrentMatrix;
+    MAT_tdstTransformation *p_stPrev = &p_stDyn->m_stPreviousMatrix;
+    MAT_tdstTransformation *p_stComplex2 = NULL;
+    MAT_tdstTransformation *p_stComplex1 = NULL;
+    MAT_tdstTransformation *p_stGlobal;
+    MAT_tdstTransformation stStart;            /* matrice précédente au début de l'image */
+    MAT_tdstTransformation stSavedComplex2;
+    MAT_tdstTransformation stRef;              /* repère des vitesses locales (précédente, rotation imposée) */
+    MAT_tdstTransformation stInvRef;           /* son inverse, calculé à la demande */
+    DNM_tdstReport *p_stReport = NULL;
+    MTH3D_tdstVector stLimitPosition;
+    MTH3D_tdstVector stTranslation;
+    MTH_tdxReal xFrameDT;
+    ubiS32 lCounter;
+    ubiU8 bNeedCollide;
+    ubiU8 bOnPlatform = 0;
+    ubiU8 bPlatformMoved = 0;
+
+    (void)p_stParsing;
+    (void)p_vUnused;
+    if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagReportCharacter) {
+        p_stReport = p_stDyn->m_pstReport;
+        if (p_stReport->m_ulCurrSurfaceState & MEC_C_ulSurfaceStateCharacter)
+            p_stReport->m_ulCurrSurfaceState = MEC_C_ulSurfaceStateWasCharacter;
+        else
+            p_stReport->m_ulCurrSurfaceState = 0;
+    }
+    p_stDyn->ulEndFlags = ((p_stDyn->ulEndFlags | MEC_C_ulEndFlagBit13) & ~MEC_C_ulEndFlagMatrixChanged)
+                          & ~MEC_C_ulEndFlagBit27;
+    if (!fn_bGetCharacterForceCollisionWhenNotMoving(hSO) && MEC_fn_bNoMove(p_stDyn)
+        && !(p_stDyn->ulEndFlags & MEC_C_ulEndFlagReset) && !(p_stDyn->ulEndFlags & MEC_C_ulEndFlagKeepScale))
+        return p_stDyn;
+
+    xFrameDT = xDT / MEC_C_xOne;
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform) {
+        p_stComplex2 = &p_stDyn->m_stComplexMatrix2;
+        p_stComplex1 = &p_stDyn->m_stComplexMatrix1;
+    }
+    MAT_fn_vSetIdentity(&stStart);
+    MAT_fn_vSetIdentity(&stSavedComplex2);
+    p_stGlobal = (MAT_tdstTransformation *)hSO->hGlobalMatrix;
+    MAT_fn_vSetIdentity(&stRef);
+    p_stDyn->ulEndFlags |= DNM_C_ulEndFlagComputeInverse;
+    lCounter = MEC_g_lBackFaceCounter;
+    MEC_g_stCollideState.ulFlags = 0;
+    MEC_g_lWallSlideMode = 0;
+    MEC_g_ucUnknown1ef1b8 = 0;
+    if (lCounter < MEC_C_lBackFaceCounterMax)
+        MEC_g_lBackFaceCounter = lCounter + 1;
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagReset)
+        MEC_fn_vResetFromActor(p_stDyn, p_stGlobal, p_stComplex2, p_stComplex1);
+    if ((p_stDyn->ulEndFlags & MEC_C_ulEndFlagCancelTilt) && (p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform))
+        MEC_fn_vCancelTilt(p_stDyn);
+    R3_MemMove(&stRef, p_stPrev, sizeof(MAT_tdstTransformation));
+    if (p_stDyn->ulFlags & DNM_C_ulFlagImposeRotation)
+        MAT_fn_vSetRotationMatrix(&stRef, &p_stDyn->m_stImposeRotationMatrix);
+    if ((p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollide) && (ubiS8)p_stDyn->m_cCollideCounter <= 0)
+        p_stDyn->m_cCollideCounter = fn_ucCollSetGetCollComputeFrequencySO(hSO);
+
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagOnlyBaseCollision) {
+        MEC_fn_vOnlyBaseMechanics(p_stDyn, hSO, xDT, p_stGlobal, &stStart, &stRef, &stInvRef);
+        return p_stDyn;
+    }
+
+    MEC_fn_vCopyWords(&stLimitPosition, (MTH3D_tdstVector *)&MEC_M_Translation(p_stPrev));
+    R3_MemMove(&stStart, p_stPrev, sizeof(MAT_tdstTransformation));
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform)
+        R3_MemMove(&stSavedComplex2, p_stComplex2, sizeof(MAT_tdstTransformation));
+    p_stDyn->ulEndFlags &= ~MEC_C_ulEndFlagsClearedBeforeMove;
+    if (p_stDyn->ulFlags & MEC_C_ulFlagAdjustScale) {
+        if (!(MEC_M_xAbsBits(p_stDyn->m_stScale.xX - MEC_C_xOne) < MEC_C_xScaleEpsilon
+              && MEC_M_xAbsBits(p_stDyn->m_stScale.xY - MEC_C_xOne) < MEC_C_xScaleEpsilon
+              && MEC_M_xAbsBits(p_stDyn->m_stScale.xZ - MEC_C_xOne) < MEC_C_xScaleEpsilon))
+            MEC_fn_vAdjustScaleData(p_stDyn, &stRef, &stInvRef);
+    }
+    p_stDyn->m_stSpeedAnim.xX = GAM_g_stEngineStructure.xFrameLength * p_stDyn->m_stSpeedAnim.xX;
+    p_stDyn->m_stSpeedAnim.xY = GAM_g_stEngineStructure.xFrameLength * p_stDyn->m_stSpeedAnim.xY;
+    p_stDyn->m_stSpeedAnim.xZ = GAM_g_stEngineStructure.xFrameLength * p_stDyn->m_stSpeedAnim.xZ;
+    MAT_fn_vRotateVector(&p_stDyn->m_stSpeedAnim, p_stCur, &p_stDyn->m_stSpeedAnim);
+    p_stDyn->m_stAddTranslation.xX = p_stDyn->m_stAddTranslation.xX / MEC_C_xOne;
+    p_stDyn->m_stAddTranslation.xY = p_stDyn->m_stAddTranslation.xY / MEC_C_xOne;
+    p_stDyn->m_stAddTranslation.xZ = p_stDyn->m_stAddTranslation.xZ / MEC_C_xOne;
+    MEC_fn_vTranslateMatrixOn(p_stDyn, &stTranslation);
+    MEC_fn_vComputeFrameSpeeds(p_stDyn, xFrameDT, &stRef, &stInvRef, p_stComplex2);
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform)
+        R3_MemMove(p_stComplex2, &stSavedComplex2, sizeof(MAT_tdstTransformation));
+    R3_MemMove(p_stPrev, &stStart, sizeof(MAT_tdstTransformation));
+    MEC_fn_vTranslateMatrixOff(p_stDyn, &stTranslation);
+    MEC_fn_vAdjustSpeed(p_stDyn, xDT);
+    if (p_stDyn->ulFlags & MEC_C_ulFlagTilt)
+        MEC_fn_vAddTiltSpeed(p_stDyn, xDT);
+
+    /* gestion des obstacles */
+    bNeedCollide = MEC_fn_bDynamicsNeedCollide(p_stDyn);
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform)
+        bOnPlatform = (p_stDyn->m_hPlatform != NULL) ? 1 : 0;
+    p_stDyn->ulEndFlags &= ~DNM_C_ulEndFlagNoGravity;
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollide) {
+        if (--p_stDyn->m_cCollideCounter == 0) {
+            if (bNeedCollide != 0 || bOnPlatform != 0 || fn_bGetCharacterForceCollisionWhenNotMoving(hSO))
+                MEC_fn_vObstacleManagement(p_stDyn, hSO, xDT);
+            MEC_fn_vKeepCollisionTranslation(p_stDyn, hSO);
+        } else {
+            if (p_stDyn->ulFlags & MEC_C_ulFlagGroundCollision)
+                MEC_fn_vGroundGuess(p_stDyn, xDT);
+            if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagReportCharacter)
+                p_stReport->m_ulCurrSurfaceState = p_stReport->m_ulPrevSurfaceState;
+        }
+    } else if (bNeedCollide != 0 || fn_bGetCharacterForceCollisionWhenNotMoving(hSO)) {
+        MEC_fn_vObstacleManagement(p_stDyn, hSO, xDT);
+    }
+
+    MEC_fn_vPositionLimit(p_stDyn, &stLimitPosition);
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform)
+        bPlatformMoved = (ubiU8)MEC_fn_vBasePlatformManagement(p_stDyn, hSO);
+    MEC_fn_vCorrectMatrix(p_stDyn, p_stCur);
+    if ((p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform) && (p_stDyn->ulEndFlags & DNM_C_ulEndFlagReportCharacter)) {
+        MTH3D_tdstVector stSpeed;
+        MTH3D_tdstVector stAxis;
+
+        stSpeed.xX = (MEC_M_Translation(p_stCur).xX - MEC_M_Translation(p_stComplex1).xX) / xDT;
+        stSpeed.xY = (MEC_M_Translation(p_stCur).xY - MEC_M_Translation(p_stComplex1).xY) / xDT;
+        stSpeed.xZ = (MEC_M_Translation(p_stCur).xZ - MEC_M_Translation(p_stComplex1).xZ) / xDT;
+        MAT_fn_vGetRotationVectorBaseJ(p_stComplex1, &stAxis);
+        R3_CopyWord(&p_stDyn->m_pstReport->m_stAbsoluteCurrSpeed.m_stLinear.xX, &stSpeed.xX);
+        R3_CopyWord(&p_stDyn->m_pstReport->m_stAbsoluteCurrSpeed.m_stLinear.xY, &stSpeed.xY);
+        R3_CopyWord(&p_stDyn->m_pstReport->m_stAbsoluteCurrSpeed.m_stLinear.xZ, &stSpeed.xZ);
+        p_stDyn->m_pstReport->m_stAbsoluteCurrSpeed.m_xAngle = MEC_C_xOne;
+        R3_CopyWord(&p_stDyn->m_pstReport->m_stAbsoluteCurrSpeed.m_stAxis.xX, &stAxis.xX);
+        R3_CopyWord(&p_stDyn->m_pstReport->m_stAbsoluteCurrSpeed.m_stAxis.xY, &stAxis.xY);
+        R3_CopyWord(&p_stDyn->m_pstReport->m_stAbsoluteCurrSpeed.m_stAxis.xZ, &stAxis.xZ);
+    }
+    if (!MAT_fn_bAreEquivalent(p_stGlobal, p_stCur) || bPlatformMoved != 0) {
+        R3_MemMove(p_stGlobal, p_stCur, sizeof(MAT_tdstTransformation));
+        HIE_fn_vComputeNewRelativeMatrix(hSO);
+        p_stDyn->ulEndFlags |= MEC_C_ulEndFlagMatrixChanged;
+    }
+    MEC_fn_vPlatformUpdate(p_stDyn, hSO, MEC_C_lImposeRotationFromFlags, &stStart, &stRef, &stInvRef);
+    MEC_fn_vInitMatrix(p_stDyn);
+    if ((p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform) && (p_stDyn->ulEndFlags & DNM_C_ulEndFlagReportCharacter)) {
+        MTH3D_tdstVector *p_stPos = (MTH3D_tdstVector *)&MEC_M_Translation(p_stCur);
+
+        R3_CopyWord(&p_stDyn->m_pstReport->m_stAbsoluteCurrPosition.m_stLinear.xX, &p_stPos->xX);
+        R3_CopyWord(&p_stDyn->m_pstReport->m_stAbsoluteCurrPosition.m_stLinear.xY, &p_stPos->xY);
+        R3_CopyWord(&p_stDyn->m_pstReport->m_stAbsoluteCurrPosition.m_stLinear.xZ, &p_stPos->xZ);
+        p_stDyn->m_pstReport->m_stAbsoluteCurrPosition.m_xAngle = MEC_C_xZero;
+        p_stDyn->m_pstReport->m_stAbsoluteCurrPosition.m_stAxis.xX = MEC_C_xZero;
+        p_stDyn->m_pstReport->m_stAbsoluteCurrPosition.m_stAxis.xY = MEC_C_xZero;
+        p_stDyn->m_pstReport->m_stAbsoluteCurrPosition.m_stAxis.xZ = MEC_C_xZero;
+    }
+    MEC_fn_vFillCollisionReport(p_stDyn);
+    if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagReportCharacter)
+        p_stReport->m_ulPrevSurfaceState = p_stReport->m_ulCurrSurfaceState; /* p_stReport du début (sic : NULL si
+                                                                                 le bit a été posé entre-temps) */
+
+    /* demandes de l'image remises à zéro */
+    p_stDyn->m_ucNbFrame = 1;
+    p_stDyn->m_stImposeSpeed.xX = MEC_C_xZero;
+    p_stDyn->m_stImposeSpeed.xY = MEC_C_xZero;
+    p_stDyn->m_stImposeSpeed.xZ = MEC_C_xZero;
+    p_stDyn->m_stProposeSpeed.xX = MEC_C_xZero;
+    p_stDyn->m_stProposeSpeed.xY = MEC_C_xZero;
+    p_stDyn->m_stProposeSpeed.xZ = MEC_C_xZero;
+    p_stDyn->m_stSpeedAnim.xX = MEC_C_xZero;
+    p_stDyn->m_stSpeedAnim.xY = MEC_C_xZero;
+    p_stDyn->m_stSpeedAnim.xZ = MEC_C_xZero;
+    p_stDyn->m_stAddTranslation.xX = MEC_C_xZero;
+    p_stDyn->m_stAddTranslation.xY = MEC_C_xZero;
+    p_stDyn->m_stAddTranslation.xZ = MEC_C_xZero;
+    p_stDyn->ulFlags = p_stDyn->ulFlags & ~MEC_C_ulFlagsClearedAfterFrame & ~DNM_C_ulFlagImposeRotation
+                       & ~DNM_C_ulFlagImposeTranslation;
+    {
+        ubiU32 ulEndFlags = p_stDyn->ulEndFlags;
+
+        p_stDyn->ulEndFlags = ulEndFlags & ~MEC_C_ulEndFlagCancelTilt & ~MEC_C_ulEndFlagKeepScale;
+        if (ulEndFlags & MEC_C_ulEndFlagCollide) {
+            if (MEC_g_stCollideState.ulFlags != 0)
+                p_stDyn->m_xPreviousSlide = MEC_fn_xGetSlide(p_stDyn, &MEC_g_stCollideState.stLastObstacle);
+            else
+                p_stDyn->m_xPreviousSlide = MEC_C_xZero;
+        }
+    }
+    if ((MEC_g_stCollideState.ulFlags & MEC_C_ulCollideStateGroundBit) == MEC_C_ulCollideStateGroundBit
+        && MEC_fn_xGetSlide(p_stDyn, &MEC_g_stCollideState.stGround) != MEC_C_xZero)
+        p_stDyn->ulEndFlags |= MEC_C_ulEndFlagSlide;
+    else
+        p_stDyn->ulEndFlags &= ~MEC_C_ulEndFlagSlide;
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollide) {
+        p_stDyn->m_stAddSpeed.xX = MEC_C_xZero;
+        p_stDyn->m_stAddSpeed.xY = MEC_C_xZero;
+        p_stDyn->m_stAddSpeed.xZ = MEC_C_xZero;
+        p_stDyn->m_stStreamSpeed.xX = MEC_C_xZero;
+        p_stDyn->m_stStreamSpeed.xY = MEC_C_xZero;
+        p_stDyn->m_stStreamSpeed.xZ = MEC_C_xZero;
+    }
+    return p_stDyn;
+}
+
+/* ==== Gestion des obstacles au sol (MEC_fn_vGroundObstacleManagement) ==================================== */
+
+#define MEC_C_ulEndFlagCollisionPending 0x00000010u /* gestion de base en cours (voir mec.c) */
+#define MEC_C_ulEndFlagCollideObstacle 0x00010000u
+#define MEC_C_ulEndFlagFallOnEdge 0x00000040u       /* (DNM_C_ulEndFlagFalling de mec.c) */
+#define MEC_C_ulEndFlagKeepHorizontalMove 0x00200000u /* sans sol ni mur : le déplacement projeté est gardé */
+#define MEC_C_ulEndFlagLanding 0x00800000u          /* l'acteur vient de prendre pied (supposé) */
+#define MEC_C_ulEndFlagGroundCollided 0x02000000u   /* collision traitée par la gestion au sol (supposé) */
+#define MEC_C_ulSurfaceStateOnGround 0x00000004u    /* m_ulPrevSurfaceState : déjà au sol (supposé) */
+#define MEC_C_ulObsFlagActor 0x00000002u
+#define MEC_C_ulCustomBitCarryActor 0x04000000u     /* père porteur : un plafond acteur est ignoré (supposé) */
+#define MEC_C_lMaxGroundRecursion 3                 /* au-delà, la position de départ est gardée */
+#define MEC_C_lMaxObstacles 75                      /* taille de la table des obstacles */
+#define MEC_C_xGroundEpsilon 0.0010000000474974513f
+#define MEC_C_xBigMove 0.699999988079071f           /* déplacement « important » (0,7) */
+#define MEC_C_xTinyMove 1.000000013351432e-10f
+#define MEC_C_xGroundMinStep 0.3499999940395355f    /* écart minimal au sol (0,35) */
+#define MEC_C_xFarDistance 3.4028220466166163e+38f  /* distance de départ pour le mur le plus proche */
+
+extern DNM_stMecObstacle *CAM_g_d_stCollisionObstacles;
+
+/* |v| < ε sur les trois composantes (par le bit de signe) */
+static ACP_tdxBool MEC_fn_bNearlyNullVector(MTH3D_tdstVector *p_stV)
+{
+    ubiU8 bXY = 0, bXYZ = 0;
+
+    if (MEC_M_xAbsBits(p_stV->xX) < MEC_C_xGroundEpsilon && MEC_M_xAbsBits(p_stV->xY) < MEC_C_xGroundEpsilon)
+        bXY = 1;
+    if (bXY != 0 && MEC_M_xAbsBits(p_stV->xZ) < MEC_C_xGroundEpsilon)
+        bXYZ = 1;
+    return bXYZ;
+}
+
+/* Identité devenue translation, translation = p_stV (mots), W = 1 */
+static void MEC_fn_vSetTranslationWords(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stV)
+{
+    if (p_stT->eType == MAT_C_ucIdentityMatrix)
+        p_stT->eType = MAT_C_ucTranslation;
+    MEC_fn_vCopyWords((MTH3D_tdstVector *)&MEC_M_Translation(p_stT), p_stV);
+    MEC_M_Translation(p_stT).xW = MEC_C_xOne;
+}
+
+/* p_stOut = translation de p_stT + p_stV */
+static void MEC_fn_vTranslationPlus(MTH3D_tdstVector *p_stOut, MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stV)
+{
+    p_stOut->xY = MEC_M_Translation(p_stT).xY + p_stV->xY;
+    p_stOut->xZ = MEC_M_Translation(p_stT).xZ + p_stV->xZ;
+    p_stOut->xX = MEC_M_Translation(p_stT).xX + p_stV->xX;
+}
+
+/* Collision entre p_stA et p_stB, faces arrière et obstacles sans translation écartés ; rend vrai s'il y en a */
+static ACP_tdxBool MEC_fn_bGroundCollide(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MAT_tdstTransformation *p_stA,
+                                         MAT_tdstTransformation *p_stB, ubiS32 *p_lNbObs)
+{
+    if (!MEC_fn_bCollision(p_lNbObs, CAM_g_d_stCollisionObstacles, p_stDyn, hSO, p_stA, p_stB, 1))
+        return 0;
+    MEC_fn_vDeleteBaseBackFace(*p_lNbObs, CAM_g_d_stCollisionObstacles, p_stDyn);
+    MEC_fn_vDeleteNullTranslationObstacle(*p_lNbObs, CAM_g_d_stCollisionObstacles);
+    return 1;
+}
+
+/* Sur place : collision du point de départ avec lui-même ; s'il y a des obstacles, le départ est dégagé */
+static void MEC_fn_vGroundFreeStart(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MAT_tdstTransformation *p_stFrom,
+                                    MTH3D_tdstVector *p_stAdjust)
+{
+    ubiS32 lNbObs;
+
+    if (MEC_fn_bGroundCollide(p_stDyn, hSO, p_stFrom, p_stFrom, &lNbObs)) {
+        MEC_fn_vComputeAdjustVector(p_stAdjust, p_stDyn, lNbObs, CAM_g_d_stCollisionObstacles, lNbObs);
+        MAT_fn_vTranslate(p_stFrom, p_stAdjust);
+    }
+}
+
+/* Obstacle acteur dont le père (non principal) porte le bit 0x04000000 */
+static ACP_tdxBool MEC_fn_bCarriedActorObstacle(DNM_stMecObstacle *p_stObs, DNM_stMecObstacle *p_stCharGround)
+{
+    HIE_tdstSuperObject *hActor;
+
+    if ((p_stObs->m_ulFlags & MEC_C_ulObsFlagActor) != MEC_C_ulObsFlagActor || p_stCharGround != NULL)
+        return 0;
+    hActor = p_stObs->m_hSupObj;
+    if (hActor == NULL || MEC_fn_bMainActor(hActor))
+        return 0;
+    return (fn_ulStandardGameGetCustomBitsSO(MEC_fn_hGetFatherActor(hActor)) & MEC_C_ulCustomBitCarryActor)
+           == MEC_C_ulCustomBitCarryActor;
+}
+
+/* Ni sol ni mur : l'acteur tombe. Grand déplacement vers le bas selon la normale : la cible pressée contre le sol
+ * est gardée ; déplacement projeté gardé si demandé ; au-delà du premier appel, la position de départ */
+static void MEC_fn_vGroundNoSupport(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stNormalPart,
+                                    MAT_tdstTransformation *p_stTarget, MAT_tdstTransformation *p_stFrom,
+                                    MTH3D_tdstVector *p_stProj, MTH_tdxReal xDT)
+{
+    MAT_tdstTransformation *p_stCur = &p_stDyn->m_stCurrentMatrix;
+
+    p_stDyn->ulEndFlags |= MEC_C_ulEndFlagGroundCollided;
+    if ((MTH_tdxReal)sqrt(p_stNormalPart->xZ * p_stNormalPart->xZ
+                          + (p_stNormalPart->xX * p_stNormalPart->xX + p_stNormalPart->xY * p_stNormalPart->xY))
+            > MEC_C_xBigMove
+        && p_stNormalPart->xZ < MEC_C_xZero)
+        R3_MemMove(p_stCur, p_stTarget, sizeof(MAT_tdstTransformation));
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagKeepHorizontalMove) {
+        MTH3D_tdstVector stPos;
+
+        MEC_fn_vTranslationPlus(&stPos, p_stFrom, p_stProj);
+        MAT_fn_vSetTranslation(p_stCur, &stPos);
+    }
+    if (MEC_g_lWallSlideMode > 1) {
+        MEC_M_Translation(p_stCur).xX = MEC_M_Translation(p_stFrom).xX;
+        MEC_M_Translation(p_stCur).xY = MEC_M_Translation(p_stFrom).xY;
+        MEC_M_Translation(p_stCur).xZ = MEC_M_Translation(p_stFrom).xZ;
+        MEC_M_Translation(p_stCur).xW = MEC_M_Translation(p_stFrom).xW;
+    }
+    p_stDyn->ulEndFlags &= ~MEC_C_ulEndFlagCollideObstacle;
+    MEC_fn_vComputeSpeed(p_stDyn, xDT);
+}
+
+/* Après le glissement le long d'un mur : s'il reste un déplacement, on recommence ; sinon la position courante
+ * reprend p_stPos */
+static void MEC_fn_vGroundAfterWall(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stOut,
+                                    MTH3D_tdstVector *p_stPos, MTH_tdxReal xDT)
+{
+    if (!MEC_fn_bNearlyNullVector(p_stOut))
+        MEC_fn_vGroundObstacleManagement(p_stDyn, hSO, xDT);
+    else
+        MEC_fn_vSetTranslationWords(&p_stDyn->m_stCurrentMatrix, p_stPos);
+}
+
+/* Sol et acteur porté par le sol (premier appel) : l'acteur suit la translation de l'obstacle acteur (moins sa
+ * composante selon la normale du sol, à 1 mm près), dégagé des obstacles ; puis on recommence s'il bougeait */
+static void MEC_fn_vGroundOnActor(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MAT_tdstTransformation *p_stFrom,
+                                  DNM_stMecObstacle *p_stGround, MTH3D_tdstVector *p_stMove, MTH3D_tdstVector *p_stAdjust,
+                                  MTH_tdxReal xDT)
+{
+    MAT_tdstTransformation *p_stCur = &p_stDyn->m_stCurrentMatrix;
+    DNM_stMecObstacle *p_stActor = NULL, *p_stObs;
+    MTH3D_tdstVector stNormal, stPos;
+    ubiS32 lNbObs, i;
+
+    p_stDyn->ulEndFlags |= MEC_C_ulEndFlagGroundCollided;
+    MEC_fn_vCopyWords(&stNormal, &p_stGround->m_stNorm);
+    if (MEC_fn_bGroundCollide(p_stDyn, hSO, p_stFrom, p_stFrom, &lNbObs)) {
+        p_stObs = CAM_g_d_stCollisionObstacles;
+        for (i = 0; i < lNbObs && p_stActor == NULL; i++, p_stObs++) {
+            if (p_stObs->m_xType != DNM_C_xObsDeleted
+                && (p_stObs->m_ulFlags & MEC_C_ulObsFlagActor) == MEC_C_ulObsFlagActor)
+                p_stActor = p_stObs;
+        }
+        if (p_stActor != NULL) {
+            MTH_tdxReal xDot = R3_FMA(p_stActor->m_stTranslation.xZ, stNormal.xZ,
+                                      R3_FMA(p_stActor->m_stTranslation.xX, stNormal.xX,
+                                             p_stActor->m_stTranslation.xY * stNormal.xY))
+                               - MEC_C_xGroundEpsilon;
+            MTH3D_tdstVector stT;
+
+            stT.xX = p_stActor->m_stTranslation.xX - xDot * stNormal.xX;
+            stT.xY = p_stActor->m_stTranslation.xY - xDot * stNormal.xY;
+            stT.xZ = p_stActor->m_stTranslation.xZ - xDot * stNormal.xZ;
+            stPos.xX = MEC_M_Translation(p_stFrom).xX + stT.xX;
+            stPos.xY = MEC_M_Translation(p_stFrom).xY + stT.xY;
+            stPos.xZ = MEC_M_Translation(p_stFrom).xZ + stT.xZ;
+            MAT_fn_vSetTranslation(p_stCur, &stPos);
+            if (MEC_fn_bGroundCollide(p_stDyn, hSO, p_stFrom, p_stCur, &lNbObs)) {
+                MEC_fn_vComputeAdjustVector(p_stAdjust, p_stDyn, lNbObs, CAM_g_d_stCollisionObstacles, lNbObs);
+                MEC_fn_vTranslationPlus(&stPos, p_stCur, p_stAdjust);
+                MAT_fn_vSetTranslation(p_stFrom, &stPos);
+                MEC_fn_vTranslationPlus(&stPos, p_stFrom, p_stMove);
+                MAT_fn_vSetTranslation(p_stCur, &stPos);
+            }
+        }
+    }
+    if (!MEC_fn_bNearlyNullVector(p_stMove))
+        MEC_fn_vGroundObstacleManagement(p_stDyn, hSO, xDT);
+}
+
+/* Sol et mur : glissement le long du mur à partir du point de départ ; sur une plate-forme, dégagement des
+ * obstacles (plafonds acteurs portés écartés) */
+static void MEC_fn_vGroundAndWall(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MAT_tdstTransformation *p_stFrom,
+                                  DNM_stMecObstacle *p_stGround, DNM_stMecObstacle *p_stWall,
+                                  DNM_stMecObstacle *p_stCharGround, MTH3D_tdstVector *p_stMove,
+                                  MTH3D_tdstVector *p_stAdjust, MTH_tdxReal xDT)
+{
+    MAT_tdstTransformation *p_stCur = &p_stDyn->m_stCurrentMatrix;
+    MTH3D_tdstVector stPos, stOut;
+    ubiU32 ulEndFlags = p_stDyn->ulEndFlags;
+    ubiS32 lNbObs, j;
+
+    if ((ulEndFlags & MEC_C_ulEndFlagLanding) && (ulEndFlags & DNM_C_ulEndFlagReportCharacter)
+        && (p_stDyn->m_pstReport->m_ulPrevSurfaceState & MEC_C_ulSurfaceStateOnGround) != MEC_C_ulSurfaceStateOnGround)
+        p_stDyn->ulEndFlags = ulEndFlags & ~MEC_C_ulEndFlagLanding;
+    p_stDyn->ulEndFlags |= MEC_C_ulEndFlagGroundCollided;
+    MEC_fn_vCopyWords(&stPos, (MTH3D_tdstVector *)&MEC_M_Translation(p_stFrom));
+    MEC_fn_vSetTranslationWords(p_stCur, &stPos);
+    MEC_fn_vWallObstacleManagement(&stOut, p_stDyn, p_stMove, &p_stGround->m_stNorm, &p_stWall->m_stNorm, xDT, 0);
+    if (!(p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform) || p_stDyn->m_hPlatform == NULL) {
+        MEC_fn_vGroundAfterWall(p_stDyn, hSO, &stOut, &stPos, xDT);
+        MEC_fn_vComputeSpeed(p_stDyn, xDT);
+        return;
+    }
+    if (MEC_fn_bGroundCollide(p_stDyn, hSO, p_stCur, p_stCur, &lNbObs)) {
+        for (j = 0; j < lNbObs; j++) {
+            DNM_stMecObstacle *p_stObs = &CAM_g_d_stCollisionObstacles[j];
+
+            if (p_stObs->m_xType != DNM_C_xObsDeleted && MEC_fn_bCarriedActorObstacle(p_stObs, p_stCharGround)
+                && MEC_fn_bCeilObstacle(p_stDyn, p_stObs))
+                p_stObs->m_xType = DNM_C_xObsDeleted;
+        }
+        MEC_fn_vComputeAdjustVector(p_stAdjust, p_stDyn, lNbObs, CAM_g_d_stCollisionObstacles, lNbObs);
+        MAT_fn_vTranslate(p_stCur, p_stAdjust);
+    }
+    MEC_fn_vComputeSpeed(p_stDyn, xDT);
+}
+
+/* Mur sans sol : ajustements sur les obstacles de la descente et sur ceux du déplacement horizontal (ce dernier
+ * retiré du premier s'il le contient en partie), puis glissement le long du mur */
+static void MEC_fn_vWallWithoutGround(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MAT_tdstTransformation *p_stFrom,
+                                      MAT_tdstTransformation *p_stTarget, DNM_stMecObstacle *p_stWall,
+                                      MTH3D_tdstVector *p_stNormal, MTH3D_tdstVector *p_stMove,
+                                      MTH3D_tdstVector *p_stAdjust, ubiS32 lNbObs, ubiS32 lNbHoriz, MTH_tdxReal xDT)
+{
+    MTH3D_tdstVector stAdjust2, stPos, stOut;
+    ubiU8 bAdd = 1;
+
+    MEC_fn_vComputeAdjustVector(p_stAdjust, p_stDyn, lNbObs - lNbHoriz, &CAM_g_d_stCollisionObstacles[lNbHoriz],
+                                lNbObs - lNbHoriz);
+    if (lNbHoriz != 0) {
+        MEC_fn_vComputeAdjustVector(&stAdjust2, p_stDyn, lNbHoriz, CAM_g_d_stCollisionObstacles, lNbHoriz);
+    } else {
+        stAdjust2.xX = MEC_C_xZero;
+        stAdjust2.xY = MEC_C_xZero;
+        stAdjust2.xZ = MEC_C_xZero;
+    }
+    if (lNbHoriz != 0 && !MEC_fn_bNearlyNullVector(p_stAdjust) && !MEC_fn_bNearlyNullVector(&stAdjust2))
+        bAdd = 0;
+    if (bAdd) {
+        p_stAdjust->xY = p_stAdjust->xY + stAdjust2.xY;
+        p_stAdjust->xZ = p_stAdjust->xZ + stAdjust2.xZ;
+        p_stAdjust->xX = p_stAdjust->xX + stAdjust2.xX;
+    } else {
+        MTH_tdxReal xInv = MEC_C_xOne / (MTH_tdxReal)sqrt(stAdjust2.xZ * stAdjust2.xZ
+                                                           + (stAdjust2.xX * stAdjust2.xX
+                                                              + stAdjust2.xY * stAdjust2.xY));
+        MTH3D_tdstVector stU;
+        MTH_tdxReal xDot;
+
+        stU.xY = xInv * stAdjust2.xY;
+        stU.xX = xInv * stAdjust2.xX;
+        stU.xZ = xInv * stAdjust2.xZ;
+        xDot = R3_FMA(p_stAdjust->xZ, stU.xZ, R3_FMA(p_stAdjust->xX, stU.xX, p_stAdjust->xY * stU.xY));
+        if (xDot < (MTH_tdxReal)sqrt(stAdjust2.xZ * stAdjust2.xZ
+                                     + (stAdjust2.xX * stAdjust2.xX + stAdjust2.xY * stAdjust2.xY))) {
+            p_stAdjust->xY = (p_stAdjust->xY - xDot * stU.xY) + stAdjust2.xY;
+            p_stAdjust->xZ = (p_stAdjust->xZ - xDot * stU.xZ) + stAdjust2.xZ;
+            p_stAdjust->xX = (p_stAdjust->xX - stU.xX * xDot) + stAdjust2.xX;
+        }
+    }
+    MEC_fn_vTranslationPlus(&stPos, p_stTarget, p_stAdjust);
+    p_stMove->xY = p_stMove->xY - (stPos.xY - MEC_M_Translation(p_stFrom).xY);
+    p_stMove->xX = p_stMove->xX - (stPos.xX - MEC_M_Translation(p_stFrom).xX);
+    p_stMove->xZ = p_stMove->xZ - (stPos.xZ - MEC_M_Translation(p_stFrom).xZ);
+    p_stDyn->ulEndFlags |= MEC_C_ulEndFlagGroundCollided;
+    MEC_fn_vSetTranslationWords(&p_stDyn->m_stCurrentMatrix, &stPos);
+    MEC_fn_vWallObstacleManagement(&stOut, p_stDyn, p_stMove, p_stNormal, &p_stWall->m_stNorm, xDT, 0);
+    MEC_fn_vGroundAfterWall(p_stDyn, hSO, &stOut, &stPos, xDT);
+    MEC_fn_vComputeSpeed(p_stDyn, xDT);
+}
+
+/* Sol seul : l'acteur suit le sol (cible pressée + translation du sol) ; le départ en est déduit (moins le
+ * déplacement projeté). Premier appel, compte rendu, l'acteur n'était pas au sol : il prend pied */
+static void MEC_fn_vFollowGround(DNM_stDynamics *p_stDyn, MAT_tdstTransformation *p_stFrom,
+                                 MAT_tdstTransformation *p_stTarget, DNM_stMecObstacle *p_stGround,
+                                 MTH3D_tdstVector *p_stProj, MTH_tdxReal xDT)
+{
+    MAT_tdstTransformation *p_stCur = &p_stDyn->m_stCurrentMatrix;
+    MTH3D_tdstVector stPos;
+
+    stPos.xY = MEC_M_Translation(p_stTarget).xY + p_stGround->m_stTranslation.xY;
+    stPos.xZ = MEC_M_Translation(p_stTarget).xZ + p_stGround->m_stTranslation.xZ;
+    stPos.xX = MEC_M_Translation(p_stTarget).xX + p_stGround->m_stTranslation.xX;
+    MEC_fn_vSetTranslationWords(p_stCur, &stPos);
+    stPos.xY = MEC_M_Translation(p_stCur).xY - p_stProj->xY;
+    stPos.xZ = MEC_M_Translation(p_stCur).xZ - p_stProj->xZ;
+    stPos.xX = MEC_M_Translation(p_stCur).xX - p_stProj->xX;
+    MEC_fn_vSetTranslationWords(p_stFrom, &stPos);
+    if (MEC_g_lWallSlideMode == 1 && (p_stDyn->ulEndFlags & DNM_C_ulEndFlagReportCharacter)
+        && (p_stDyn->m_pstReport->m_ulPrevSurfaceState & MEC_C_ulSurfaceStateOnGround) != MEC_C_ulSurfaceStateOnGround)
+        p_stDyn->ulEndFlags |= MEC_C_ulEndFlagLanding;
+    MEC_fn_vComputeSpeed(p_stDyn, xDT);
+}
+
+/* 0x14ea30 — gestion des obstacles d'un acteur au sol (appel récursif tant qu'il reste un déplacement ; au-delà de
+ * 3 appels, compteur MEC_g_lWallSlideMode, la position de départ est gardée). Le déplacement de l'image est
+ * projeté sur le plan du sol (normale du sol du compte rendu, à défaut Z) ; deux collisions : déplacement projeté
+ * horizontal (seuls les murs gardés), puis descente d'une position relevée (pente × déplacement, au moins 0,35)
+ * vers une position pressée contre le sol. Selon le sol retenu (MEC_fn_pSelectGround) et le mur le plus proche :
+ * suivre le sol, glisser le long du mur, suivre un acteur porteur, ou tomber */
+void MEC_fn_vGroundObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT)
+{
+    MAT_tdstTransformation *p_stCur = &p_stDyn->m_stCurrentMatrix;
+    MAT_tdstTransformation *p_stFrom;
+    MAT_tdstTransformation stFromCollision;     /* départ à la translation de collision */
+    MAT_tdstTransformation stTarget;            /* cible : départ + déplacement projeté, pressée contre le sol */
+    MAT_tdstTransformation stRaised;            /* départ + déplacement projeté, relevé */
+    MTH3D_tdstVector stUp = { MEC_C_xZero, MEC_C_xZero, MEC_C_xOne };
+    MTH3D_tdstVector stAdjust = { MEC_C_xZero, MEC_C_xZero, MEC_C_xZero };
+    MTH3D_tdstVector stMove, stProj, stNormalPart, stDirection, stPos, stV;
+    MTH3D_tdstVector *p_stNormal;
+    MTH_tdxReal xSlope = p_stDyn->m_xSlopeLimit;
+    MTH_tdxReal xMinusSlope = -xSlope;
+    MTH_tdxReal xBestDist = MEC_C_xFarDistance;
+    MTH_tdxReal xLen, xDot, xDown, xStep;
+    DNM_tdstObstacle *p_stReportGround = NULL;
+    DNM_stMecObstacle *p_stGround, *p_stWall = NULL, *p_stCharGround = NULL, *p_stObs;
+    ubiS32 lNbObs, lNbHoriz, lReportIndex = 0, i, j;
+    ubiU8 bFirst, bStep;
+
+    if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagReportCharacter)
+        p_stReportGround = &p_stDyn->m_pstReport->m_stGround;
+    R3_MemMove(&stTarget, p_stCur, sizeof(MAT_tdstTransformation));
+    R3_MemMove(&stRaised, &p_stDyn->m_stPreviousMatrix, sizeof(MAT_tdstTransformation));
+    if (fn_ucCollSetGetCollComputeFrequencySO(hSO) > MEC_C_ucFrequencyEveryFrame) {
+        p_stFrom = &stFromCollision;
+        R3_MemMove(p_stFrom, &p_stDyn->m_stPreviousMatrix, sizeof(MAT_tdstTransformation));
+        if (p_stFrom->eType == MAT_C_ucIdentityMatrix)
+            p_stFrom->eType = MAT_C_ucTranslation;
+        MEC_fn_vCopyWords((MTH3D_tdstVector *)&MEC_M_Translation(p_stFrom), &p_stDyn->m_stCollisionTranslation);
+        MEC_M_Translation(p_stFrom).xW = MEC_C_xOne;
+    } else {
+        p_stFrom = &p_stDyn->m_stPreviousMatrix;
+    }
+    stMove.xY = MEC_M_Translation(p_stCur).xY - MEC_M_Translation(p_stFrom).xY;
+    stMove.xZ = MEC_M_Translation(p_stCur).xZ - MEC_M_Translation(p_stFrom).xZ;
+    stMove.xX = MEC_M_Translation(p_stCur).xX - MEC_M_Translation(p_stFrom).xX;
+    if ((p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollisionPending) && MEC_g_lWallSlideMode == 0)
+        MEC_fn_vGroundFreeStart(p_stDyn, hSO, p_stFrom, &stAdjust);
+    if (++MEC_g_lWallSlideMode > MEC_C_lMaxGroundRecursion) {
+        p_stDyn->ulEndFlags |= MEC_C_ulEndFlagGroundCollided;
+        MEC_fn_vGroundFreeStart(p_stDyn, hSO, p_stFrom, &stAdjust);
+        MEC_fn_vSetTranslationWords(p_stCur, (MTH3D_tdstVector *)&MEC_M_Translation(p_stFrom));
+        p_stDyn->m_stPreviousSpeed.xX = MEC_C_xZero;
+        p_stDyn->m_stPreviousSpeed.xY = MEC_C_xZero;
+        p_stDyn->m_stPreviousSpeed.xZ = MEC_C_xZero;
+        return;
+    }
+
+    /* normale du sol du compte rendu (sauf pendant une gestion de base, ou si elle est nulle), à défaut Z */
+    p_stNormal = &stUp;
+    if (p_stReportGround != NULL && !(p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollisionPending)) {
+        p_stNormal = &p_stReportGround->m_stNorm;
+        if ((R3_FloatBits(p_stNormal->xX) & 0x7FFFFFFFu) == 0 && (R3_FloatBits(p_stNormal->xY) & 0x7FFFFFFFu) == 0
+            && (R3_FloatBits(p_stNormal->xZ) & 0x7FFFFFFFu) == 0)
+            p_stNormal = &stUp;
+    }
+    xDot = R3_FMA(stMove.xZ, p_stNormal->xZ, R3_FMA(stMove.xX, p_stNormal->xX, stMove.xY * p_stNormal->xY));
+    stNormalPart.xX = xDot * p_stNormal->xX;
+    stNormalPart.xY = xDot * p_stNormal->xY;
+    stNormalPart.xZ = xDot * p_stNormal->xZ;
+    stProj.xX = stMove.xX - stNormalPart.xX;
+    stProj.xY = stMove.xY - stNormalPart.xY;
+    stProj.xZ = stMove.xZ - stNormalPart.xZ;
+    xLen = (MTH_tdxReal)sqrt(stProj.xZ * stProj.xZ + (stProj.xX * stProj.xX + stProj.xY * stProj.xY));
+    if (MEC_g_lWallSlideMode == 1) {
+        ubiU8 bMoving = 1;
+
+        if (!(xLen > MEC_C_xBigMove) && !(p_stDyn->ulEndFlags & MEC_C_ulEndFlagGroundCollided))
+            bMoving = 0;
+        MEC_g_ucUnknown1ef1b8 = (bMoving != 0 || (p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollisionPending)) ? 1 : 0;
+        p_stDyn->ulEndFlags &= ~MEC_C_ulEndFlagGroundCollided;
+    } else if (MEC_g_ucUnknown1ef1b8 == 0 && (p_stDyn->ulEndFlags & MEC_C_ulEndFlagGroundCollided)) {
+        MEC_g_ucUnknown1ef1b8 = 1;
+    }
+
+    /* direction du déplacement pour les marches : relative à la plate-forme si l'acteur en a une */
+    if ((p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform) && p_stDyn->m_hPlatform != NULL) {
+        MAT_tdstTransformation *p_stPlat = &p_stDyn->m_stComplexMatrix1;
+        MTH_tdxReal xDot2;
+
+        stDirection.xY = MEC_M_Translation(p_stCur).xY - MEC_M_Translation(p_stPlat).xY;
+        stDirection.xZ = MEC_M_Translation(p_stCur).xZ - MEC_M_Translation(p_stPlat).xZ;
+        stDirection.xX = MEC_M_Translation(p_stCur).xX - MEC_M_Translation(p_stPlat).xX;
+        xDot2 = R3_FMA(stDirection.xZ, p_stNormal->xZ,
+                       R3_FMA(stDirection.xX, p_stNormal->xX, stDirection.xY * p_stNormal->xY));
+        stV.xX = xDot2 * p_stNormal->xX;
+        stV.xY = xDot2 * p_stNormal->xY;
+        stV.xZ = xDot2 * p_stNormal->xZ;
+        stDirection.xX = stDirection.xX - stV.xX;
+        stDirection.xY = stDirection.xY - stV.xY;
+        stDirection.xZ = stDirection.xZ - stV.xZ;
+    } else {
+        MEC_fn_vCopyWords(&stDirection, &stProj);
+    }
+
+    /* déplacement projeté négligeable mais composante selon la normale : gestion de base */
+    if (xLen < MEC_C_xTinyMove
+        && (MTH_tdxReal)sqrt(stNormalPart.xZ * stNormalPart.xZ
+                             + (stNormalPart.xX * stNormalPart.xX + stNormalPart.xY * stNormalPart.xY))
+               > MEC_C_xTinyMove
+        && (!(p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform) || p_stDyn->m_hPlatform == NULL)
+        && !(p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollisionPending)) {
+        MEC_fn_vBaseObstacleManagement(p_stDyn, hSO, xDT);
+        p_stDyn->ulEndFlags &= ~MEC_C_ulEndFlagCollisionPending;
+        if ((MEC_g_stCollideState.ulFlags & MEC_C_ulCollideStateGroundBit)
+            && MEC_fn_xGetSlide(p_stDyn, &MEC_g_stCollideState.stGround) == MEC_C_xZero)
+            p_stDyn->ulEndFlags |= DNM_C_ulEndFlagNoGravity;
+        return;
+    }
+
+    /* cible pressée contre le sol : départ + déplacement projeté, descendu de pente × longueur (au moins 0,35 ;
+     * pendant une gestion de base, au plus la chute de l'image) */
+    xDown = xMinusSlope * xLen;
+    if (xDown > -MEC_C_xGroundMinStep)
+        xDown = -MEC_C_xGroundMinStep;
+    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollisionPending) {
+        MTH_tdxReal xFall = p_stDyn->m_stPreviousSpeed.xZ * xDT;
+
+        if (xDown > xFall)
+            xDown = xFall;
+    }
+    MEC_fn_vSetTranslationWords(&stTarget, (MTH3D_tdstVector *)&MEC_M_Translation(p_stFrom));
+    MEC_M_Translation(&stTarget).xX = MEC_M_Translation(&stTarget).xX + stProj.xX;
+    MEC_M_Translation(&stTarget).xY = MEC_M_Translation(&stTarget).xY + stProj.xY;
+    MEC_M_Translation(&stTarget).xZ = MEC_M_Translation(&stTarget).xZ + stProj.xZ;
+    stV.xY = xDown * p_stNormal->xY;
+    stV.xX = xDown * p_stNormal->xX;
+    stV.xZ = xDown * p_stNormal->xZ;
+    MAT_fn_vTranslate(&stTarget, &stV);
+
+    /* déplacement projeté horizontal : seuls les murs comptent */
+    lNbHoriz = 0;
+    MEC_fn_vTranslationPlus(&stPos, p_stFrom, &stProj);
+    MAT_fn_vSetTranslation(&stRaised, &stPos);
+    if (MEC_fn_bCollision(&lNbHoriz, CAM_g_d_stCollisionObstacles, p_stDyn, hSO, p_stFrom, &stRaised, 1)) {
+        for (i = 0; i < lNbHoriz; i++) {
+            p_stObs = &CAM_g_d_stCollisionObstacles[i];
+            if (p_stObs->m_xType != DNM_C_xObsDeleted && !MEC_fn_bWallNormal(p_stDyn, &p_stObs->m_stNorm))
+                p_stObs->m_xType = DNM_C_xObsDeleted;
+        }
+        MEC_fn_vReportCollision(p_stDyn, hSO, lNbHoriz, CAM_g_d_stCollisionObstacles, lNbHoriz);
+    }
+
+    /* descente de la position relevée vers la cible (obstacles rangés après ceux du déplacement horizontal) */
+    xStep = xSlope * xLen;
+    if (xStep < MEC_C_xGroundMinStep)
+        xStep = MEC_C_xGroundMinStep;
+    MEC_fn_vTranslationPlus(&stPos, p_stFrom, &stProj);
+    MAT_fn_vSetTranslation(&stRaised, &stPos);
+    stV.xY = xStep * p_stNormal->xY;
+    stV.xX = xStep * p_stNormal->xX;
+    stV.xZ = xStep * p_stNormal->xZ;
+    MAT_fn_vTranslate(&stRaised, &stV);
+    MEC_g_lMaxNbObstacles = MEC_C_lMaxObstacles - lNbHoriz;
+    MEC_fn_bCollision(&lNbObs, &CAM_g_d_stCollisionObstacles[lNbHoriz], p_stDyn, hSO, &stRaised, &stTarget, 1);
+    MEC_g_lMaxNbObstacles = MEC_C_lMaxObstacles;
+    lNbObs = lNbObs + lNbHoriz;
+    if (lNbObs == 0) {
+        MEC_fn_vGroundNoSupport(p_stDyn, &stNormalPart, &stTarget, p_stFrom, &stProj, xDT);
+        return;
+    }
+
+    /* sol retenu, marche, arêtes, obstacles écartés */
+    p_stGround = MEC_fn_pSelectGround(p_stDyn, lNbObs - lNbHoriz, &CAM_g_d_stCollisionObstacles[lNbHoriz], &stProj,
+                                      &bFirst);
+    if (p_stGround != NULL)
+        bStep = MEC_fn_bDetectStep(p_stDyn, lNbObs - lNbHoriz, &CAM_g_d_stCollisionObstacles[lNbHoriz], p_stGround,
+                                   &stDirection);
+    else
+        bStep = 0;
+    if (bStep == 0 && MEC_g_lWallSlideMode == 1)
+        MEC_fn_vEdgeAnalysis(p_stDyn, lNbObs - lNbHoriz, &CAM_g_d_stCollisionObstacles[lNbHoriz], p_stGround);
+    if (bFirst != 0)
+        MEC_fn_vDeleteWallEdge(lNbObs, CAM_g_d_stCollisionObstacles, p_stDyn);
+    MEC_fn_vDeleteUnderGroundWall(lNbObs, CAM_g_d_stCollisionObstacles, p_stDyn, p_stGround);
+    MEC_fn_vDeleteOnGroundBackFace(lNbObs, CAM_g_d_stCollisionObstacles, p_stDyn, &stDirection, p_stGround);
+    if (MEC_fn_bMainActor(hSO) && MEC_g_lWallSlideMode == 1)
+        MEC_fn_vCrashAnalysis(p_stDyn, lNbObs, CAM_g_d_stCollisionObstacles);
+    if (lNbHoriz != 0) {
+        for (i = 0; i < lNbHoriz; i++) {
+            p_stObs = &CAM_g_d_stCollisionObstacles[i];
+            if (p_stObs->m_xType != DNM_C_xObsDeleted && p_stObs->m_xRate < MEC_C_xZero)
+                MEC_fn_bGroundNormal(p_stDyn, &p_stObs->m_stNorm); /* résultat non utilisé */
+        }
+    }
+    /* mur le plus proche (distance horizontale du contact au départ ; à défaut, premier obstacle ni sol ni mur) ;
+     * acteur porté (plafond acteur écarté au premier appel) */
+    for (j = 0; j < lNbObs; j++) {
+        p_stObs = &CAM_g_d_stCollisionObstacles[j];
+        if (p_stObs->m_xType == DNM_C_xObsDeleted)
+            continue;
+        if (MEC_fn_bGroundNormal(p_stDyn, &p_stObs->m_stNorm)) {
+            if (p_stGround == p_stObs)
+                lReportIndex = j;
+            continue;
+        }
+        if (MEC_fn_bCarriedActorObstacle(p_stObs, p_stCharGround)) {
+            if (!MEC_fn_bGroundNormal(p_stDyn, &p_stObs->m_stNorm))
+                p_stCharGround = p_stObs;
+            if (MEC_fn_bCeilObstacle(p_stDyn, p_stObs) && MEC_g_lWallSlideMode == 1)
+                p_stObs->m_xType = DNM_C_xObsDeleted;
+        }
+        if (MEC_fn_bWallNormal(p_stDyn, &p_stObs->m_stNorm)) {
+            MTH_tdxReal xDist;
+
+            stV.xY = p_stObs->m_stContact.xY - MEC_M_Translation(p_stFrom).xY;
+            stV.xX = p_stObs->m_stContact.xX - MEC_M_Translation(p_stFrom).xX;
+            xDist = stV.xX * stV.xX + stV.xY * stV.xY;
+            if (xDist < xBestDist) {
+                xBestDist = xDist;
+                p_stWall = p_stObs;
+                lReportIndex = j;
+            }
+        } else if (p_stWall == NULL) {
+            p_stWall = p_stObs;
+            lReportIndex = j;
+        }
+    }
+    MEC_fn_vReportCollision(p_stDyn, hSO, lNbObs - lNbHoriz, &CAM_g_d_stCollisionObstacles[lNbHoriz], lReportIndex);
+
+    if ((p_stDyn->ulEndFlags & MEC_C_ulEndFlagFallOnEdge) && (p_stDyn->ulEndFlags & MEC_C_ulEndFlagKeepHorizontalMove)
+        && p_stWall == NULL) {
+        MEC_fn_vTranslationPlus(&stPos, p_stFrom, &stProj);
+        MAT_fn_vSetTranslation(p_stCur, &stPos);
+        MEC_fn_vComputeSpeed(p_stDyn, xDT);
+        return;
+    }
+    if (p_stGround == NULL) {
+        if (p_stWall != NULL)
+            MEC_fn_vWallWithoutGround(p_stDyn, hSO, p_stFrom, &stTarget, p_stWall, p_stNormal, &stMove, &stAdjust,
+                                      lNbObs, lNbHoriz, xDT);
+        else
+            MEC_fn_vGroundNoSupport(p_stDyn, &stNormalPart, &stTarget, p_stFrom, &stProj, xDT);
+        return;
+    }
+    if (MEC_fn_xGetSlide(p_stDyn, p_stGround) == MEC_C_xZero)
+        p_stDyn->ulEndFlags |= DNM_C_ulEndFlagNoGravity;
+    if (p_stWall == NULL) {
+        MEC_fn_vFollowGround(p_stDyn, p_stFrom, &stTarget, p_stGround, &stProj, xDT);
+    } else if (p_stCharGround != NULL && MEC_g_lWallSlideMode == 1) {
+        MEC_fn_vGroundOnActor(p_stDyn, hSO, p_stFrom, p_stGround, &stMove, &stAdjust, xDT);
+        MEC_fn_vComputeSpeed(p_stDyn, xDT);
+    } else {
+        MEC_fn_vGroundAndWall(p_stDyn, hSO, p_stFrom, p_stGround, p_stWall, p_stCharGround, &stMove, &stAdjust, xDT);
+    }
+}

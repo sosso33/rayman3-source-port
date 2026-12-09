@@ -83,15 +83,32 @@ def undefined_symbols(objs):
 def thunk_asm(name, target, toc, kinds):
     """Raccord SysV -> CFM pour une fonction d'origine de paramètres `kinds` (cf. difftest.arg_kinds).
     Arguments entiers : SysV r3…r10 puis pile de l'appelant (8 + 4j) ; CFM : mot k dans r(3+k) si k < 8, sinon
-    dans la zone de paramètres (24 + 4k) du cadre du raccord. Un flottant réserve un mot sous CFM. Les
-    flottants restent dans f1… (pas de flottant sur la pile)."""
+    dans la zone de paramètres (24 + 4k) du cadre du raccord. Un flottant réserve un mot (deux pour un double)
+    sous CFM. Les flottants restent dans f1…f8 ; au-delà, SysV les met dans la zone de débordement (partagée avec
+    les entiers) et le raccord les charge dans f9…f13."""
     FRAME = 256
     moves, stack_in, gs, gc = [], [], 0, 0      # gs : rang entier SysV ; gc : mot CFM
+    fs, over, fl_loads = 0, 8, []               # fs : rang flottant ; over : curseur de la zone de débordement SysV
     for k in kinds:
         if k[0] == "f":
-            gc += 1
+            dbl = k[1]
+            if fs >= 8:
+                # au-delà de f8, SysV passe le flottant dans la zone de débordement de l'appelant (float : 4 octets,
+                # double : 8 octets alignés sur 8), partagée avec les entiers au-delà de r10 ; CFM l'attend dans f9…f13
+                if dbl:
+                    over = (over + 7) & ~7
+                if fs >= 13:
+                    raise ValueError(f"{name} : plus de 13 arguments flottants")
+                fl_loads.append((fs + 1, over, dbl))
+                over += 8 if dbl else 4
+            fs += 1
+            gc += 2 if dbl else 1                    # CFM : un flottant réserve ses mots dans les registres entiers
             continue
-        src = ("r", 3 + gs) if gs < 8 else ("s", 8 + 4 * (gs - 8))
+        if gs >= 8:
+            src = ("s", over)
+            over += 4
+        else:
+            src = ("r", 3 + gs)
         dst = ("r", 3 + gc) if gc < 8 else ("s", 24 + 4 * gc)
         if 24 + 4 * gc >= FRAME - 16:
             raise ValueError(f"{name} : trop d'arguments")
@@ -112,6 +129,8 @@ def thunk_asm(name, target, toc, kinds):
             lines.append(f"  mr {dst[1]}, {src[1]}")
         else:
             lines.append(f"  lwz {dst[1]}, {FRAME + src[1]}(1)")
+    for fr, off, dbl in fl_loads:
+        lines.append(f"  {'lfd' if dbl else 'lfs'} {fr}, {FRAME + off}(1)")
     lines += [f"  lis 2, {toc >> 16:#x}", f"  ori 2, 2, {toc & 0xFFFF:#x}",
               f"  lis 12, {target >> 16:#x}", f"  ori 12, 12, {target & 0xFFFF:#x}",
               "  mtctr 12", "  bctrl", f"  lwz 2, {FRAME - 12}(1)", f"  lwz 0, {FRAME + 4}(1)", "  mtlr 0",

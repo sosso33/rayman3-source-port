@@ -66,7 +66,7 @@ GAM_g_stSavedMainCharLocalMatrix	0x255990	84	MAT_tdstTransformation : sa matrice
 GAM_g_stSavedCameraGlobalMatrix	0x25593c	84	MAT_tdstTransformation : matrice globale du super-objet +0x610 de la structure moteur (hDebugCamera)
 GAM_g_stSavedCameraLocalMatrix	0x2558e8	84	MAT_tdstTransformation : sa matrice locale
 GAM_g_p_fnEngineLoop	0x10efc	4	void (*)(ubiU8) : boucle du moteur appelée à chaque trame (fn_vEngine, posée par fn_vChooseTheGoodInit)
-GAM_g_p_fnDisplayLoop	0x10f00	4	void (*)(ubiU8) : affichage de chaque trame (fn_vDisplayAll, ou fn_vEmptyFunction en pause)
+GAM_g_p_fnDisplayLoop	0x10f00	4	void (*)(ubiU8) : affichage de chaque trame (fn_vDisplayAll, ou fn_vEmptyFunction2 en pause)
 GAM_g_szLoadedFixPath	0x1f65b0	256	char[] : chemin de la partie fixe chargée (« %sBIN/fix.lvl » ; taille supposée)
 GAM_g_lTransitionSectorValue	0x255a38	4	ubiS32 : champ +0x9c du secteur courant de la caméra, mis de côté par fn_vInitTransitionHierarchy (rôle inconnu)
 GAM_g_bDebugCameraSwapped	0x255cd9	1	ubiU8 : caméra principale remise à la place de la caméra de mise au point (fn_vAnalyse3DOSSpecialInputActions ; supposé)

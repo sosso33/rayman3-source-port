@@ -77,13 +77,15 @@ typedef struct CAM_Shooter {
     ubiU32 a_ulFlags228[CSH_C_lNbFlags];   /* +0x228 … +0x258 (CSH_C_lFlag…) */
     ubiS32 lUnknown25c;                    /* +0x25c (cinquième argument de InitCamShooter) */
     MTH_tdxReal xUnknown260;               /* +0x260 */
-    ubiU8 aUnknown264[4];
+    ubiU32 ulComportTime;                  /* +0x264 heure du moteur à l'entrée ou à la sortie du comportement
+                                              hComport1fc (fn_BackMode) */
     ubiS32 lUnknown268;                    /* +0x268 remis à 0 à la réinitialisation de fn_StrafeLockMode */
     ubiU8 aUnknown26c[0x278 - 0x26c];
     ubiS32 lUnknown278;                    /* +0x278 (troisième argument de InitCamShooter) */
     ubiS32 lUnknown27c;                    /* +0x27c 0 à un joueur, sinon type de fenêtre + 1 (supposé) */
     ubiU8 ucMode;                          /* +0x280 CSH_C_ucMode… */
-    ubiU8 aUnknown281[0x290 - 0x281];
+    ubiU8 aUnknown281[0x284 - 0x281];
+    MTH3D_tdstVector stUpRayHit;           /* +0x284 point touché par le rayon vertical de fn_BackMode (nul : rien) */
     ubiS32 lUnknown290;                    /* +0x290 */
     ubiU8 aUnknown294[4];
     ubiS32 lUnknown298;                    /* +0x298 */
@@ -107,6 +109,8 @@ R3_CHECK_OFFSET(CAM_Shooter, lUnknown268, 0x268);
 R3_CHECK_OFFSET(CAM_Shooter, a_ulFlags228, 0x228);
 R3_CHECK_OFFSET(CAM_Shooter, lUnknown25c, 0x25c);
 R3_CHECK_OFFSET(CAM_Shooter, ucMode, 0x280);
+R3_CHECK_OFFSET(CAM_Shooter, stUpRayHit, 0x284);
+R3_CHECK_OFFSET(CAM_Shooter, ulComportTime, 0x264);
 R3_CHECK_OFFSET(CAM_Shooter, lViewFinderVMT, 0x2a0);
 
 /* Indices de a_ulFlags228 (rôles supposés) */

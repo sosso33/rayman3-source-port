@@ -1955,3 +1955,391 @@ void AGO2_vFirstInitAndRegisterAGO2Types(void)
                      AGO2_DisplayRainParticleSpriteGroup, GLI_v_StopDrawingRain,
                      AGO2_ProcessRainNearCameraParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit, NULL, NULL);
 }
+
+/* ===================================================================================================== *
+ * Vague 8 : feuilles qui tombent autour de la caméra (lot cameras_ago)
+ * ===================================================================================================== */
+
+/* Feuille (144 octets) : elle se balance (angle xAngle, rayon xSwingRadius) autour d'un point qui tombe ; ses deux
+ * axes (normale et côté, unitaires) tournent avec le balancement */
+typedef struct AGO2_tdstLeaf {
+    MTH3D_tdstVector stPosition;              /* +0x00 position affichée */
+    ubiU32 ulUnknown0c;
+    MTH3D_tdstVector stSpeed;                 /* +0x10 */
+    ubiU32 ulUnknown1c;
+    MTH3D_tdstVector stCenter;                /* +0x20 point de chute autour duquel la feuille se balance */
+    ubiU32 ulUnknown2c;
+    MTH4D_tdstVector stAxis;                  /* +0x30 normale tirée au hasard (W jamais écrit) */
+    MTH4D_tdstVector stSide;                  /* +0x40 axe perpendiculaire (W jamais écrit) */
+    MTH4D_tdstVector stTurnedAxis;            /* +0x50 normale après balancement */
+    MTH4D_tdstVector stTurnedSide;            /* +0x60 côté après balancement */
+    MTH_tdxReal xSwingRadius;                 /* +0x70 */
+    MTH_tdxReal xUnknown74;                   /* +0x74 tiré au hasard dans [-2, 2] (non utilisé ici) */
+    MTH_tdxReal xUnknown78;                   /* +0x78 tiré au hasard dans [-1, 0,5] (non utilisé ici) */
+    MTH_tdxReal xDrag;                        /* +0x7c freinage de la chute (supposé) */
+    MTH_tdxReal xUnknown80;                   /* +0x80 150 (non utilisé ici) */
+    ubiU32 ulFlags;                           /* +0x84 AGO2_C_ulFlagDead */
+    MTH_tdxReal xAngle;                       /* +0x88 */
+    MTH_tdxReal xUnknown8c;                   /* +0x8c tiré au hasard dans [-10, 10] (non utilisé ici) */
+} AGO2_tdstLeaf;
+_Static_assert(sizeof(AGO2_tdstLeaf) == 144, "AGO2_tdstLeaf");
+
+#define AGO2_C_xLeavesZLimitBelowCamera 20.0f /* hauteur sous la caméra où les feuilles sont relancées */
+#define AGO2_C_xLeavesSize 0.5f
+#define AGO2_C_xLeavesSpawnHeight 15.0f       /* à la création, feuilles semées 15 au-dessus du point visé */
+#define AGO2_C_xLeavesMinDot 0.8f             /* hors de ce cône devant la caméra, la feuille est relancée */
+#define AGO2_C_xLeavesDragScale 3.5f
+#define AGO2_C_xLeavesSwingSpeed 2.0f         /* vitesse angulaire du balancement (radians par seconde) */
+#define AGO2_C_xLeavesMinAxisNorm2 0.0001f
+#define AGO2_C_xLeavesMinSideNorm2 0.01f
+
+void AGO2_ProcessLeavesParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit(AGO2_Part_ *p_stPart);
+ubiU32 AGO2_CreateSerialCameraParticleLeaves(AGO2_M_CREATE_PARAMS);
+
+/* Tirages d'une feuille relancée ou créée, après sa position : vitesse, balancement, axes. Les normes sont
+ * relues dans la feuille, dans l'ordre de l'original. */
+static void AGO2_fn_vInitLeaf(AGO2_tdstLeaf *p_stLeaf)
+{
+    MTH_tdxReal xA, xB, xC, xNorm2, xInv;
+
+    p_stLeaf->xUnknown80 = 150.0f;
+    p_stLeaf->stSpeed.xX = AGO2_fn_xRandomIn(-6.0f, 12.0f);
+    p_stLeaf->stSpeed.xY = AGO2_fn_xRandomIn(-6.0f, 12.0f);
+    p_stLeaf->stSpeed.xZ = AGO2_fn_xRandomIn(-30.0f, 15.0f);
+    p_stLeaf->xSwingRadius = AGO2_fn_xRandomIn(-2.0f, 4.0f);
+    p_stLeaf->xUnknown74 = AGO2_fn_xRandomIn(-2.0f, 4.0f);
+    p_stLeaf->xUnknown78 = AGO2_fn_xRandomIn(-1.0f, 1.5f);
+    p_stLeaf->xDrag = AGO2_fn_xRandomIn(0.01f, 0.99f);
+    /* normale : tirée dans le cube [-1, 1]³ jusqu'à ce qu'elle ne soit pas nulle */
+    do {
+        p_stLeaf->stAxis.xX = AGO2_fn_xRandomIn(-1.0f, 2.0f);
+        p_stLeaf->stAxis.xY = AGO2_fn_xRandomIn(-1.0f, 2.0f);
+        p_stLeaf->stAxis.xZ = AGO2_fn_xRandomIn(-1.0f, 2.0f);
+    } while (!(p_stLeaf->stAxis.xZ * p_stLeaf->stAxis.xZ +
+                   (p_stLeaf->stAxis.xX * p_stLeaf->stAxis.xX + p_stLeaf->stAxis.xY * p_stLeaf->stAxis.xY) >
+               AGO2_C_xLeavesMinAxisNorm2));
+    /* second vecteur au hasard, pour le côté */
+    do {
+        xA = AGO2_fn_xRandomIn(-1.0f, 2.0f);
+        xB = AGO2_fn_xRandomIn(-1.0f, 2.0f);
+        xC = AGO2_fn_xRandomIn(-1.0f, 2.0f);
+        xNorm2 = xC * xC + (xA * xA + xB * xB);
+    } while (!(xNorm2 > AGO2_C_xLeavesMinSideNorm2));
+    xInv = 1.0f / (MTH_tdxReal)sqrt(p_stLeaf->stAxis.xZ * p_stLeaf->stAxis.xZ +
+                                    (p_stLeaf->stAxis.xX * p_stLeaf->stAxis.xX +
+                                     p_stLeaf->stAxis.xY * p_stLeaf->stAxis.xY));
+    p_stLeaf->stAxis.xX = xInv * p_stLeaf->stAxis.xX;
+    p_stLeaf->stAxis.xY = xInv * p_stLeaf->stAxis.xY;
+    p_stLeaf->stAxis.xZ = xInv * p_stLeaf->stAxis.xZ;
+    xInv = 1.0f / (MTH_tdxReal)sqrt(xNorm2);
+    xB = xB * xInv;
+    xC = xC * xInv;
+    xA = xA * xInv;
+    /* côté = normale ^ (A, B, C), normalisé */
+    p_stLeaf->stSide.xX = R3_FMS(p_stLeaf->stAxis.xY, xC, p_stLeaf->stAxis.xZ * xB);
+    p_stLeaf->stSide.xY = R3_FMS(p_stLeaf->stAxis.xZ, xA, p_stLeaf->stAxis.xX * xC);
+    p_stLeaf->stSide.xZ = R3_FMS(p_stLeaf->stAxis.xX, xB, p_stLeaf->stAxis.xY * xA);
+    xInv = 1.0f / (MTH_tdxReal)sqrt(p_stLeaf->stSide.xZ * p_stLeaf->stSide.xZ +
+                                    (p_stLeaf->stSide.xX * p_stLeaf->stSide.xX +
+                                     p_stLeaf->stSide.xY * p_stLeaf->stSide.xY));
+    p_stLeaf->stSide.xX = xInv * p_stLeaf->stSide.xX;
+    p_stLeaf->stSide.xY = xInv * p_stLeaf->stSide.xY;
+    p_stLeaf->stSide.xZ = xInv * p_stLeaf->stSide.xZ;
+    p_stLeaf->stTurnedAxis = p_stLeaf->stAxis;
+    p_stLeaf->stTurnedSide.xX = p_stLeaf->stSide.xX;
+    p_stLeaf->stTurnedSide.xY = p_stLeaf->stSide.xY;
+    p_stLeaf->stTurnedSide.xZ = p_stLeaf->stSide.xZ;
+    p_stLeaf->stTurnedSide.xW = p_stLeaf->stSide.xW;
+    p_stLeaf->stCenter = p_stLeaf->stPosition;
+}
+
+/* Rend un vecteur (X, Y, Z) unitaire */
+static void AGO2_fn_vNormalizeLeafVector(MTH4D_tdstVector *p_stV)
+{
+    MTH_tdxReal xInv = 1.0f / (MTH_tdxReal)sqrt(p_stV->xZ * p_stV->xZ + (p_stV->xX * p_stV->xX + p_stV->xY * p_stV->xY));
+
+    p_stV->xX = xInv * p_stV->xX;
+    p_stV->xY = xInv * p_stV->xY;
+    p_stV->xZ = xInv * p_stV->xZ;
+}
+
+/* 0x1d690 — chute des feuilles : freinage de la vitesse verticale, chute du centre (moins vite quand la feuille est
+ * à plat), balancement autour du centre ; une feuille trop basse ou sortie du cône de vue est relancée devant la
+ * caméra, à une distance de 10 à 100 */
+void AGO2_ProcessLeavesParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit(AGO2_Part_ *p_stPart)
+{
+    AGO2_tdstLeaf *p_stLeaf;
+    MTH_tdxReal xFrame, xSwing, xNX, xNY, xNZ, xInv, xDot, xFlat, xCos, xSin;
+    MTH_tdxReal xDX, xDY, xDZ, xDist, xJX, xJY, xJZ;
+    ubiS32 lNb;
+
+    if (p_stPart->ulMemHandle == 0) {
+        p_stPart->lNbParticles = 0;
+        p_stPart->ulFlags |= AGO2_C_ulFlagDead;
+        return;
+    }
+    p_stLeaf = (AGO2_tdstLeaf *)AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle);
+    if (p_stLeaf == NULL) {
+        printf("AGO2MEM DECONNE UN MAX !!!\n");
+        return;
+    }
+    xFrame = (AGO_g_xFrameParam > AGO2_C_xMaxFrameLength) ? AGO2_C_xMaxFrameLength : AGO_g_xFrameParam;
+    xSwing = AGO2_C_xLeavesSwingSpeed * xFrame;
+    for (lNb = p_stPart->lNbParticles; lNb != 0; lNb--, p_stLeaf++) {
+        if (p_stLeaf->ulFlags & AGO2_C_ulFlagDead)
+            continue;
+        p_stLeaf->stSpeed.xZ = -R3_FMS(AGO2_C_xLeavesDragScale * p_stLeaf->xDrag, xFrame, p_stLeaf->stSpeed.xZ);
+        /* normale de la feuille balancée : axe ^ côté, unitaire */
+        xNY = R3_FMS(p_stLeaf->stTurnedAxis.xZ, p_stLeaf->stTurnedSide.xX,
+                     p_stLeaf->stTurnedAxis.xX * p_stLeaf->stTurnedSide.xZ);
+        xNX = R3_FMS(p_stLeaf->stTurnedAxis.xY, p_stLeaf->stTurnedSide.xZ,
+                     p_stLeaf->stTurnedAxis.xZ * p_stLeaf->stTurnedSide.xY);
+        xNZ = R3_FMS(p_stLeaf->stTurnedAxis.xX, p_stLeaf->stTurnedSide.xY,
+                     p_stLeaf->stTurnedAxis.xY * p_stLeaf->stTurnedSide.xX);
+        xInv = 1.0f / (MTH_tdxReal)sqrt(xNZ * xNZ + (xNX * xNX + xNY * xNY));
+        xNY = xNY * xInv;
+        xNX = xNX * xInv;
+        xNZ = xNZ * xInv;
+        /* composante verticale (Z vers le bas) : une feuille à plat tombe moins vite */
+        xDot = R3_FMA(xNZ, -1.0f, R3_FMA(xNX, 0.0f, xNY * 0.0f));
+        xDot = xDot * xDot;
+        p_stLeaf->stCenter.xX = R3_FMA(xDot, p_stLeaf->stSpeed.xX * xFrame, p_stLeaf->stCenter.xX);
+        xFlat = 1.0f - xDot;
+        xFlat = xFlat * xFlat;
+        p_stLeaf->stCenter.xY = R3_FMA(xDot, p_stLeaf->stSpeed.xY * xFrame, p_stLeaf->stCenter.xY);
+        p_stLeaf->stCenter.xZ = R3_FMA(xFlat, p_stLeaf->stSpeed.xZ * xFrame, p_stLeaf->stCenter.xZ);
+        p_stLeaf->xAngle = p_stLeaf->xAngle + xSwing;
+        xCos = (MTH_tdxReal)cos(p_stLeaf->xAngle);
+        xSin = (MTH_tdxReal)sin(p_stLeaf->xAngle);
+        p_stLeaf->stPosition.xX = R3_FMA(p_stLeaf->xSwingRadius, xSin, p_stLeaf->stCenter.xX);
+        p_stLeaf->stPosition.xY = R3_FMA(p_stLeaf->xSwingRadius, xCos, p_stLeaf->stCenter.xY);
+        p_stLeaf->stPosition.xZ = p_stLeaf->stCenter.xZ;
+        /* axes balancés : X par le sinus, Y par le cosinus, Z par les deux */
+        p_stLeaf->stTurnedAxis.xX = p_stLeaf->stAxis.xX * xSin;
+        p_stLeaf->stTurnedAxis.xY = p_stLeaf->stAxis.xY * xCos;
+        p_stLeaf->stTurnedAxis.xZ = xCos * (p_stLeaf->stAxis.xZ * xSin);
+        p_stLeaf->stTurnedSide.xX = p_stLeaf->stSide.xX * xSin;
+        p_stLeaf->stTurnedSide.xY = p_stLeaf->stSide.xY * xCos;
+        p_stLeaf->stTurnedSide.xZ = xCos * (p_stLeaf->stSide.xZ * xSin);
+        AGO2_fn_vNormalizeLeafVector(&p_stLeaf->stTurnedAxis);
+        AGO2_fn_vNormalizeLeafVector(&p_stLeaf->stTurnedSide);
+        /* direction caméra -> feuille */
+        xDX = p_stLeaf->stPosition.xX - AGO2_g_stCameraPosition.xX;
+        xDY = p_stLeaf->stPosition.xY - AGO2_g_stCameraPosition.xY;
+        xDZ = p_stLeaf->stPosition.xZ - AGO2_g_stCameraPosition.xZ;
+        xInv = 1.0f / (MTH_tdxReal)sqrt(xDZ * xDZ + (xDX * xDX + xDY * xDY));
+        xDX = xDX * xInv;
+        xDY = xDY * xInv;
+        xDZ = xDZ * xInv;
+        if (!(p_stLeaf->stPosition.xZ < p_stPart->xLowerZLimit)) {
+            xDot = R3_FMA(xDZ, AGO2_g_stCameraDirection.xZ,
+                          R3_FMA(xDX, AGO2_g_stCameraDirection.xX, xDY * AGO2_g_stCameraDirection.xY));
+            if (!(xDot < AGO2_C_xLeavesMinDot))
+                continue;
+        }
+        /* relance devant la caméra */
+        xDist = AGO2_fn_xRandomIn(10.0f, 90.0f);
+        xJX = AGO2_fn_xRandomIn(-xDist, xDist + xDist);
+        xJY = AGO2_fn_xRandomIn(-xDist, xDist + xDist);
+        xJZ = AGO2_fn_xRandomIn(-xDist, xDist + xDist);
+        p_stLeaf->xAngle = AGO2_fn_xRandomIn(0.2f, 1.0f);
+        p_stLeaf->xUnknown8c = AGO2_fn_xRandomIn(-10.0f, 20.0f);
+        p_stLeaf->stPosition.xX = xJX + R3_FMA(xDist, AGO2_g_stCameraDirection.xX, AGO2_g_stCameraPosition.xX);
+        p_stLeaf->stPosition.xY = xJY + R3_FMA(xDist, AGO2_g_stCameraDirection.xY, AGO2_g_stCameraPosition.xY);
+        p_stLeaf->stPosition.xZ = xJZ + R3_FMA(xDist, AGO2_g_stCameraDirection.xZ, AGO2_g_stCameraPosition.xZ);
+        AGO2_fn_vInitLeaf(p_stLeaf);
+    }
+}
+
+/* 0x1e130 : feuilles autour de la caméra (un seul groupe à la fois). V1 : position de la caméra, V2 : direction de
+ * visée ; ulParam feuilles semées devant elle à une distance de 10 à 100. */
+ubiU32 AGO2_CreateSerialCameraParticleLeaves(AGO2_M_CREATE_PARAMS)
+{
+    AGO2_tdstLeaf *p_stLeaf;
+    MTH_tdxReal xDist, xJX, xJY;
+    ubiU32 i;
+
+    AGO2_g_stCameraPosition = *p_stV1;
+    AGO2_g_stCameraDirection = *p_stV2;
+    if (AGO2_fn_bTypeExists(ulType))
+        return 0;
+    p_stPart->lNbParticles = (ubiS32)ulParam;
+    p_stPart->ulMemHandle = AGO2_MEM_Alloc(ulParam * sizeof(AGO2_tdstLeaf));
+    if (p_stPart->ulMemHandle == 0) {
+        p_stPart->lNbParticles = 0;
+        p_stPart->ulFlags |= AGO2_C_ulFlagDead;
+        return 0;
+    }
+    p_stLeaf = (AGO2_tdstLeaf *)AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle);
+    if (p_stLeaf == NULL) {
+        printf("AGO2MEM DECONNE UN MAX !!!\n");
+        return 0;
+    }
+    p_stPart->xLowerZLimit = AGO2_g_stCameraPosition.xZ - AGO2_C_xLeavesZLimitBelowCamera;
+    p_stPart->xFadeSpeed = 0.0f;
+    p_stPart->xSizeX = AGO2_C_xLeavesSize;
+    p_stPart->xSizeY = AGO2_C_xLeavesSize;
+    p_stPart->xShrinkSpeed = 0.0f;
+    for (i = 0; i < ulParam; i++, p_stLeaf++) {
+        xDist = AGO2_fn_xRandomIn(10.0f, 90.0f);
+        xJX = AGO2_fn_xRandomIn(-xDist, xDist + xDist);
+        xJY = AGO2_fn_xRandomIn(-xDist, xDist + xDist);
+        p_stLeaf->xAngle = AGO2_fn_xRandomIn(0.2f, 1.0f);
+        p_stLeaf->xUnknown8c = AGO2_fn_xRandomIn(-10.0f, 20.0f);
+        p_stLeaf->stPosition.xX = xJX + R3_FMA(xDist, p_stV2->xX, p_stV1->xX);
+        p_stLeaf->stPosition.xY = xJY + R3_FMA(xDist, p_stV2->xY, p_stV1->xY);
+        p_stLeaf->stPosition.xZ = AGO2_C_xLeavesSpawnHeight + R3_FMA(xDist, p_stV2->xZ, p_stV1->xZ);
+        AGO2_fn_vInitLeaf(p_stLeaf);
+        p_stLeaf->ulFlags = 0;
+    }
+    return 1;
+}
+
+/* ---- ballon (sphère découpée en quadrilatères qui s'envolent) ---- */
+
+#define AGO2_C_xBalloonStepScale 0.02f        /* pas en hauteur : 0,02 × (25 - nombre de tranches), 0,1 au moins */
+#define AGO2_C_xBalloonStepBase 25.0f
+#define AGO2_C_xBalloonMinStep 0.1f
+#define AGO2_C_xBalloonBottom (-0.9f)         /* hauteurs relatives parcourues : de -0,9 à 0,8 */
+#define AGO2_C_xBalloonTop 0.8f
+#define AGO2_C_xBalloonKeepScale 10.0f
+#define AGO2_C_xBalloonKeepChance 3.0f        /* un morceau est gardé si 10 × hasard < 3 */
+#define AGO2_C_xBalloonAlpha 512.0f
+#define AGO2_C_xTwoPi 6.28318548f
+
+ubiU32 AGO2_CreateBalloon(AGO2_M_CREATE_PARAMS);
+
+/* Coordonnées de texture d'un morceau selon le mode (xParam2 du créateur) : 0 : sous-carré de 0,1 au hasard ;
+ * 1 : toute la texture ; 2 et 3 : une case d'une grille 2 × 2 ou 4 × 4 au hasard ; autre : non écrites */
+static void AGO2_fn_vBalloonUVs(AGO2_tdstBalloon *p_stBalloon, MTH_tdxReal xMode)
+{
+    MTH_tdxReal xCell;
+    ubiS32 lU, lV, lCells;
+
+    if (xMode == 0.0f) {
+        p_stBalloon->a4_xUV[0] = 0.899999976f * (MTH_tdxReal)rand() / AGO2_C_xRandMax;
+        p_stBalloon->a4_xUV[1] = 0.899999976f * (MTH_tdxReal)rand() / AGO2_C_xRandMax;
+        p_stBalloon->a4_xUV[2] = 0.1f + p_stBalloon->a4_xUV[0];
+        p_stBalloon->a4_xUV[3] = 0.1f + p_stBalloon->a4_xUV[1];
+        return;
+    }
+    if (xMode == 1.0f) {
+        p_stBalloon->a4_xUV[0] = 0.0f;
+        p_stBalloon->a4_xUV[1] = 0.0f;
+        p_stBalloon->a4_xUV[2] = 1.0f;
+        p_stBalloon->a4_xUV[3] = 1.0f;
+        return;
+    }
+    if (xMode == 2.0f) {
+        lCells = 2;
+        xCell = 0.5f;
+    } else if (xMode == 3.0f) {
+        lCells = 4;
+        xCell = 0.25f;
+    } else {
+        return;
+    }
+    lU = R3_FloatToS32((MTH_tdxReal)lCells * (MTH_tdxReal)rand() / AGO2_C_xRandMax);
+    lV = R3_FloatToS32((MTH_tdxReal)lCells * (MTH_tdxReal)rand() / AGO2_C_xRandMax);
+    p_stBalloon->a4_xUV[0] = xCell * (MTH_tdxReal)lU;
+    p_stBalloon->a4_xUV[1] = xCell * (MTH_tdxReal)lV;
+    p_stBalloon->a4_xUV[2] = xCell + p_stBalloon->a4_xUV[0];
+    p_stBalloon->a4_xUV[3] = xCell + p_stBalloon->a4_xUV[1];
+}
+
+/* 0x1a9f0 : ballon qui éclate. Sphère de rayon xParam1 autour de la position de la particule, découpée en V2.z
+ * tranches et en bandes de hauteur ; environ 30 % des quadrilatères sont gardés (ulParam au plus), resserrés vers
+ * leur centre par V2.y, et partent du centre de la sphère à une vitesse de (0,5 à 3) × xParam3 en tournant.
+ * Résultat 1, avec le nombre de morceaux gardés ; 0 sans mémoire. */
+ubiU32 AGO2_CreateBalloon(AGO2_M_CREATE_PARAMS)
+{
+    AGO2_tdstBalloon *p_stBalloon;
+    MTH3D_tdstVector *p_stCorner;
+    MTH_tdxReal xSlices, xStep, xAngleStep, xV, xNextV, xR0, xR1, xH0, xH1, xAngle, xNextAngle;
+    MTH_tdxReal xCos0, xSin0, xCos1, xSin1, xSpeed, xInv, xDX, xDY, xDZ;
+    ubiU32 ulNbKept = 0, j, k;
+
+    p_stPart->lNbParticles = (ubiS32)ulParam;
+    p_stPart->ulMemHandle = AGO2_MEM_Alloc(ulParam * sizeof(AGO2_tdstBalloon));
+    if (p_stPart->ulMemHandle == 0) {
+        p_stPart->lNbParticles = 0;
+        p_stPart->ulFlags |= AGO2_C_ulFlagDead;
+        return 0;
+    }
+    p_stBalloon = (AGO2_tdstBalloon *)AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle);
+    if (p_stBalloon == NULL) {
+        printf("AGO2MEM DECONNE UN MAX !!!\n");
+        return 0;
+    }
+    xSlices = p_stV2->xZ;
+    xStep = AGO2_C_xBalloonStepScale * (AGO2_C_xBalloonStepBase - xSlices);
+    if (xStep < AGO2_C_xBalloonMinStep)
+        xStep = AGO2_C_xBalloonMinStep;
+    xAngleStep = AGO2_C_xTwoPi / xSlices;
+    for (xV = AGO2_C_xBalloonBottom; xV < AGO2_C_xBalloonTop; xV = xV + xStep) {
+        xNextV = xV + xStep;
+        xAngle = 0.0f;
+        xR0 = (MTH_tdxReal)sqrt(-R3_FMS(xV, xV, 1.0f));
+        xR1 = (MTH_tdxReal)sqrt(-R3_FMS(xNextV, xNextV, 1.0f));
+        xH0 = xV * xParam1;
+        xH1 = xNextV * xParam1;
+        for (j = 0; (MTH_tdxReal)j < xSlices; j++, xAngle = xAngle + xAngleStep) {
+            if (!(AGO2_C_xBalloonKeepScale * (MTH_tdxReal)rand() / AGO2_C_xRandMax < AGO2_C_xBalloonKeepChance))
+                continue;
+            if (!(ulNbKept < (ubiU32)p_stPart->lNbParticles))
+                continue;
+            xCos0 = (MTH_tdxReal)cos(xAngle);
+            xSin0 = (MTH_tdxReal)sin(xAngle);
+            xNextAngle = xAngle + xAngleStep;
+            xCos1 = (MTH_tdxReal)cos(xNextAngle);
+            xSin1 = (MTH_tdxReal)sin(xNextAngle);
+            /* quadrilatère entre les deux bandes et les deux angles ; centre : milieu des coins 0 et 1 en X et
+             * en Y, des coins 0 et 2 en Z (sic, sans conséquence : les coins 0 et 1 ont la même hauteur) */
+            p_stBalloon->a4_stCorner[0].xX = R3_FMA(xParam1, xCos0 * xR0, p_stPart->stPosition.xX);
+            p_stBalloon->a4_stCorner[0].xY = R3_FMA(xParam1, xSin0 * xR0, p_stPart->stPosition.xY);
+            p_stBalloon->a4_stCorner[0].xZ = p_stPart->stPosition.xZ + xH0;
+            p_stBalloon->a4_stCorner[1].xX = R3_FMA(xParam1, xCos1 * xR0, p_stPart->stPosition.xX);
+            p_stBalloon->a4_stCorner[1].xY = R3_FMA(xParam1, xSin1 * xR0, p_stPart->stPosition.xY);
+            p_stBalloon->a4_stCorner[1].xZ = p_stPart->stPosition.xZ + xH0;
+            p_stBalloon->a4_stCorner[2].xX = R3_FMA(xParam1, xCos1 * xR1, p_stPart->stPosition.xX);
+            p_stBalloon->a4_stCorner[2].xY = R3_FMA(xParam1, xSin1 * xR1, p_stPart->stPosition.xY);
+            p_stBalloon->a4_stCorner[2].xZ = p_stPart->stPosition.xZ + xH1;
+            p_stBalloon->a4_stCorner[3].xX = R3_FMA(xParam1, xCos0 * xR1, p_stPart->stPosition.xX);
+            p_stBalloon->a4_stCorner[3].xY = R3_FMA(xParam1, xSin0 * xR1, p_stPart->stPosition.xY);
+            p_stBalloon->a4_stCorner[3].xZ = p_stPart->stPosition.xZ + xH1;
+            p_stBalloon->stCenter.xX = 0.5f * (p_stBalloon->a4_stCorner[0].xX + p_stBalloon->a4_stCorner[1].xX);
+            p_stBalloon->stCenter.xY = 0.5f * (p_stBalloon->a4_stCorner[0].xY + p_stBalloon->a4_stCorner[1].xY);
+            p_stBalloon->stCenter.xZ = 0.5f * (p_stBalloon->a4_stCorner[0].xZ + p_stBalloon->a4_stCorner[2].xZ);
+            /* coins resserrés vers le centre (facteur V2.y, relu à chaque coordonnée) */
+            for (k = 0, p_stCorner = p_stBalloon->a4_stCorner; k < 4; k++, p_stCorner++) {
+                p_stCorner->xX = R3_FMA(p_stV2->xY, p_stCorner->xX - p_stBalloon->stCenter.xX, p_stBalloon->stCenter.xX);
+                p_stCorner->xY = R3_FMA(p_stV2->xY, p_stCorner->xY - p_stBalloon->stCenter.xY, p_stBalloon->stCenter.xY);
+                p_stCorner->xZ = R3_FMA(p_stV2->xY, p_stCorner->xZ - p_stBalloon->stCenter.xZ, p_stBalloon->stCenter.xZ);
+            }
+            AGO2_fn_vBalloonUVs(p_stBalloon, xParam2);
+            p_stBalloon->stAngularSpeed.xX = AGO2_fn_xRandomIn(-5.0f, 10.0f);
+            p_stBalloon->stAngularSpeed.xY = AGO2_fn_xRandomIn(-5.0f, 10.0f);
+            p_stBalloon->stAngularSpeed.xZ = AGO2_fn_xRandomIn(-5.0f, 10.0f);
+            /* vitesse : du centre de la sphère vers le morceau */
+            xSpeed = xParam3 * AGO2_fn_xRandomIn(0.5f, 2.5f);
+            xDX = p_stBalloon->stCenter.xX - p_stPart->stPosition.xX;
+            p_stBalloon->stSpeed.xX = xDX;
+            xDY = p_stBalloon->stCenter.xY - p_stPart->stPosition.xY;
+            p_stBalloon->stSpeed.xY = xDY;
+            xDZ = p_stBalloon->stCenter.xZ - p_stPart->stPosition.xZ;
+            p_stBalloon->stSpeed.xZ = xDZ;
+            xInv = 1.0f / (MTH_tdxReal)sqrt(xDZ * xDZ + (xDX * xDX + xDY * xDY));
+            p_stBalloon->stSpeed.xX = xSpeed * (xInv * p_stBalloon->stSpeed.xX);
+            p_stBalloon->stSpeed.xY = xSpeed * (xInv * p_stBalloon->stSpeed.xY);
+            p_stBalloon->stSpeed.xZ = xSpeed * (xInv * p_stBalloon->stSpeed.xZ);
+            p_stBalloon->xAlpha = AGO2_C_xBalloonAlpha;
+            p_stBalloon->xFadeSpeed = AGO2_fn_xRandomIn(255.0f, 257.0f);
+            p_stBalloon->bDisplayed = 0;
+            p_stBalloon->xGravityOrSpin = AGO2_fn_xRandomIn(1.0f, 2.0f);
+            ulNbKept++;
+            p_stBalloon++;
+        }
+    }
+    p_stPart->lNbParticles = (ubiS32)ulNbKept;
+    return 1;
+}

@@ -80,17 +80,20 @@ typedef struct GLD_tdstDeviceAttributes_ {
     ubiU8 aUnknown18[0x1c - 0x18];
     ubiU32 ulRequestedHeight;                           /* +0x1c recopié dans ulHeight à la création (supposé) */
     ubiU32 ulRequestedWidth;                            /* +0x20 recopié dans ulWidth (supposé) */
-    ubiU8 aUnknown24[0x28 - 0x24];
-    ubiU32 ulUnknown28;                                 /* +0x28 } nul : prend la valeur de l'autre */
-    ubiU32 ulUnknown2c;                                 /* +0x2c } */
+    ubiU32 ulBitsPerPixel;                              /* +0x24 16 (fn_b_WinMain_CreateEngineView ; supposé) */
+    void *ulUnknown28;                                  /* +0x28 } fenêtre (HWND) du périphérique ; nul : prend */
+    void *ulUnknown2c;                                  /* +0x2c } la valeur de l'autre */
     ubiS32 bExclusive;                                  /* +0x30 un seul périphérique peut l'avoir (supposé) */
-    ubiU8 aUnknown34[0x40 - 0x34];
+    ubiU32 ulUnknown34;                                 /* +0x34 10 (fn_b_WinMain_CreateEngineView) */
+    ubiU8 aUnknown38[0x40 - 0x38];
     ubiS32 lWindowLeft;                                 /* +0x40 position de la fenêtre à l'écran (supposé) */
     ubiS32 lWindowTop;                                  /* +0x44 (supposé) */
     ubiU8 aUnknown48[0x60 - 0x48];
 } GLD_tdstDeviceAttributes;
 R3_CHECK_OFFSET(GLD_tdstDeviceAttributes, lWindowTop, 0x44);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(GLD_tdstDeviceAttributes) == 0x60, "GLD_tdstDeviceAttributes");
+#endif
 
 /* Périphérique d'affichage (vue partielle) */
 typedef struct GLD_tdstDevice {

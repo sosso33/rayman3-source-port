@@ -79,11 +79,12 @@ static inline void MEC_fn_vResetPreviousSpeed(DNM_stDynamics *p_stDyn)
     p_stDyn->m_stPreviousSpeed.xZ = MEC_C_xZero;
 }
 
-/* Fin d'une gestion d'obstacles sans réponse : collision signalée (si en cours) et, si l'acteur veut le compte
- * rendu, l'état de surface courant reprend le précédent */
+/* Fin d'une gestion d'obstacles sans réponse : collision signalée (si aucune gestion de base n'est en cours :
+ * « bf eq » sur le bit 0x10, corrigé en vague 8) et, si l'acteur veut le compte rendu, l'état de surface courant
+ * reprend le précédent */
 static void MEC_fn_vEndWithoutResponse(DNM_stDynamics *p_stDyn)
 {
-    if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollisionPending)
+    if (!(p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollisionPending))
         p_stDyn->ulEndFlags |= MEC_C_ulEndFlagCollideObstacle;
     if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagReportCharacter)
         p_stDyn->m_pstReport->m_ulCurrSurfaceState = p_stDyn->m_pstReport->m_ulPrevSurfaceState;
@@ -272,7 +273,7 @@ void MEC_fn_vGiObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *
                 lNbSame++;
         }
         if (lNbSame == 1 && (p_stCeil->m_ulFlags & DNM_C_ulObsFlagKeepWall) != DNM_C_ulObsFlagKeepWall) {
-            if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollisionPending)
+            if (!(p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollisionPending))
                 p_stDyn->ulEndFlags |= MEC_C_ulEndFlagCollideObstacle;
             MEC_fn_vCancelMove(p_stDyn);
             MEC_fn_vResetPreviousSpeed(p_stDyn);

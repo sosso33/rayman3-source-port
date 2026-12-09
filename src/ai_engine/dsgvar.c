@@ -27,6 +27,8 @@
 #define C_ulMSSoundSize 16
 #define C_ulSectInfoSize 24
 #define C_ulStdGameSize 100
+#define C_ulMicroSize 8
+#define C_ulMSLightSize 64
 
 /* ---- Champs d'un perso -------------------------------------------------------------------------------- */
 
@@ -348,6 +350,18 @@ ubiU32 fn_ulCollSetSizeOf(void)
 void fn_vMicroCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
 {
     *p_stDst->h_Micro = *p_stSrc->h_Micro;
+}
+
+/* 0x184bb0 */
+ubiU32 fn_ulMicroSizeOf(void)
+{
+    return C_ulMicroSize;
+}
+
+/* 0x186300 */
+ubiU32 fn_ulLightSizeOf(void)
+{
+    return C_ulMSLightSize;
 }
 
 /* 0x186dd0 */

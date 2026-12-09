@@ -57,7 +57,9 @@ typedef struct tdstA3dGeneral {
                                                  première, supposé) */
     ubiU8 aUnknown12[0x1c - 0x12];
     ubiU16 uwStartFrame;                      /* +0x1c première trame (supposé) */
-    ubiU8 aUnknown1e[0x34 - 0x1e];
+    ubiU8 aUnknown1e[0x28 - 0x1e];
+    ubiU16 uwNbMorphData;                     /* +0x28 tâches de morphing de l'animation (triées : canal, trame) */
+    ubiU8 aUnknown2a[0x34 - 0x2a];
     ubiU16 uwFirstFrame;                      /* +0x34 indice de la première trame dans A3D_g_p_stFrames */
     ubiU16 uwFirstChannel;                    /* +0x36 indice du premier canal dans A3D_g_p_stChannels */
     ubiU8 aUnknown38[0x3c - 0x38];
@@ -207,7 +209,7 @@ extern tdstA3dNTTO *A3D_g_p_stNTTO;
 
 /* Page du menu (2672 octets ; vue partielle) */
 typedef struct tdstMenuPage {
-    ubiU8 aUnknown000[4];
+    struct GLI_tdstMaterial_ *p_stTitleIcon;  /* +0x00 icône à droite du titre (DrawTitle ; NULL : aucune) */
     ubiS32 lPageType;                         /* +0x04 */
     char szTitle[50];                         /* +0x08 titre (vide : pas de titre) */
     char a_szEntries[M2D_C_lNbEntriesMax][50]; /* +0x3a texte de chaque ligne */
@@ -220,16 +222,23 @@ typedef struct tdstMenuPage {
 } tdstMenuPage;
 R3_CHECK_OFFSET(tdstMenuPage, a_cValues, 0xa30);
 R3_CHECK_OFFSET(tdstMenuPage, ulFirstEntry, 0xa6c);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(tdstMenuPage) == 2672, "tdstMenuPage");
+#endif
 
 extern tdstMenuPage M2D_g_a_stPages[];
 
-/* Nom d'une photo (52 octets) ; le même tableau sert aussi au nom du joueur (champ +8, supposé) */
+/* Nom d'une photo (52 octets) ; le même tableau sert aussi à la liste des sauvegardes (fn_vInitLoadPage : nom en +8,
+ * date en +0x10, champs +0, +0x2c et +0x30) */
 typedef struct tdstSnapShotName {
-    ubiU8 aUnknown00[8];
+    ubiS32 lAge;                              /* +0x00 sauvegarde : secondes depuis la date de la première (clé du tri) */
+    ubiU8 aUnknown04[4];
     char szShortName[8];                      /* +0x08 */
-    char szFileName[36];                      /* +0x10 */
+    char szFileName[28];                      /* +0x10 (sauvegarde : sa date, ctime) */
+    ubiU32 ulScore;                           /* +0x2c sauvegarde : score total (en-tête +4) */
+    ubiU32 ulNbCages;                         /* +0x30 sauvegarde : cages libérées (en-tête +0) */
 } tdstSnapShotName;
+R3_CHECK_OFFSET(tdstSnapShotName, ulScore, 0x2c);
 _Static_assert(sizeof(tdstSnapShotName) == 52, "tdstSnapShotName");
 
 extern tdstSnapShotName GAM_g_a_stSnapShotNames[];

@@ -11,7 +11,8 @@
 #define GAM_C_uwEngineModeDemo 2              /* CAM_g_uwEngineMode : démo (caméras non traitées) */
 #define GAM_C_ulFlagSectorTest 0x20           /* ulFlags du super-objet : posé, pas de test de changement de secteur
                                                  (supposé) */
-#define GAM_C_uwIAFlagNoSectorTest 0x40       /* uwIAFlags de la caméra de travail (supposé) */
+#define GAM_C_uwDNMFlagNoSectorTest 0x40      /* uwDNMFlags (+0x70) de la caméra de travail : elle prend le secteur
+                                               * de l'acteur visé (lhz 112 en 0x1ad33c) */
 #define GAM_C_ulDynamicsFlag2 0x02            /* bit testé à +0x08 et +0x0c de la mécanique (supposé) */
 #define GAM_C_ucCameraModeFollow 1            /* ucCameraMode (supposé) */
 
@@ -201,7 +202,7 @@ void fn_vEngine(ubiU8 ucParam)
             } else if (!(hCamera->ulFlags & GAM_C_ulFlagSectorTest) &&
                        (!CAM_fn_bSuperObjectIsACamera(hCamera) ||
                         M_stEngine.ucCameraMode != GAM_C_ucCameraModeFollow ||
-                        !(M_hEngineObject(hCamera)->h_Cineinfo->hWork->uwIAFlags & GAM_C_uwIAFlagNoSectorTest))) {
+                        !(M_hEngineObject(hCamera)->h_Cineinfo->hWork->uwDNMFlags & GAM_C_uwDNMFlagNoSectorTest))) {
                 ubiU8 bTest = GAM_fn_bCameraTestsSector(hCamera);
 
                 if (!fn_bIsTransitionInProgress() && bTest)

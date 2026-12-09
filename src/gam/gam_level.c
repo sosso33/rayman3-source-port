@@ -700,7 +700,7 @@ void fn_vInitGameLoop(void);
 ubiU8 fn_bIsEngineInPause(void);
 void fn_vEngine(ubiU8 ucParam);
 void fn_vDisplayAll(ubiU8 ucParam);
-void fn_vEmptyFunction(ubiU8 ucParam);
+void fn_vEmptyFunction2(ubiU8 ucParam);   /* 0x15f0c0 (vecteur données+0x6740) */
 void fn_vValidateAllOption(void);
 void fn_vSaveEngineClock(void);
 void GLI_fn_vInitInstantFadeIn(ubiU32 ulFrames);
@@ -733,7 +733,7 @@ void fn_vPlugMicroOnSO(HIE_tdstSuperObject *hSO);
 static void GAM_fn_vSetEngineLoops(void)
 {
     GAM_g_p_fnEngineLoop = fn_vEngine;
-    GAM_g_p_fnDisplayLoop = fn_bIsEngineInPause() ? fn_vEmptyFunction : fn_vDisplayAll;
+    GAM_g_p_fnDisplayLoop = fn_bIsEngineInPause() ? fn_vEmptyFunction2 : fn_vDisplayAll;
 }
 
 /* 0x15ed60 — initialisation demandée par le mode du moteur (première, début de partie, changement de niveau,

@@ -448,6 +448,7 @@ typedef struct DX8_tdstVertexBufferDesc {
 #define D3DRS_STENCILWRITEMASK 59
 #define D3DRS_TEXTUREFACTOR 60
 #define D3DRS_LIGHTING 137
+#define D3DRS_NORMALIZENORMALS 143
 #define D3DRS_AMBIENT 139
 #define D3DRS_COLORVERTEX 141
 #define D3DRS_COLORWRITEENABLE 168
@@ -500,7 +501,7 @@ typedef struct GLI_tdstDX8RenderStates_ {
     ubiU32 ulLighting;                       /* +0x38 D3DRS_LIGHTING (WAT_vRenderTextures) */
     ubiU32 ulZWriteEnable;                   /* +0x3c D3DRS_ZWRITEENABLE */
     ubiU32 ulZEnable;                        /* +0x40 D3DRS_ZENABLE */
-    ubiU8 aUnknown44[0x48 - 0x44];
+    ubiU32 ulNormalizeNormals;               /* +0x44 D3DRS_NORMALIZENORMALS (GLI_DRV_vDoOpaqueTextureSelection) */
     ubiU32 ulColorWriteEnable;               /* +0x48 D3DRS_COLORWRITEENABLE */
 } GLI_tdstDX8RenderStates;
 R3_CHECK_OFFSET(GLI_tdstDX8RenderStates, ulZEnable, 0x40);
@@ -573,7 +574,8 @@ extern GLI_tdstDX8TextureStages GLI_DX8_g_stTextureStages;
 #define GLI_C_lNbExtraBuffers 5
 typedef struct GLI_tdstDX8ElementData_ {
     ubiU32 ulUnknown00;                      /* +0x00 (recopié à la duplication) */
-    ubiU32 ulUnknown04;                      /* +0x04 (recopié à la duplication) */
+    ubiU32 ulLightMapUVSet;                  /* +0x04 jeu de coordonnées de la carte d'éclairage (0xFFFFFFFF : aucun ;
+                                                recopié à la duplication ; supposé) */
     IDirect3DVertexBuffer8 *p_stVertexBuffer; /* +0x08 */
     void *p_vSharedData;                     /* +0x0c données partagées entre objets (supposé) */
     IDirect3DVertexBuffer8 *a5_p_stExtraBuffers[GLI_C_lNbExtraBuffers]; /* +0x10 (supposé) */

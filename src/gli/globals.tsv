@@ -181,3 +181,13 @@ GLI_g_a_stShadowTrianglePool	0x1c87e0	90000	GEO_tdstTripledIndex[15000] : triang
 GLI_g_ulNbSprite2Vertices	0x19a5b8	4	ubiU32 : sommets utilisés du second tampon de sprites (supposé ; remis à 0 par GLI_DX8_InitSpriteEngine)
 GLI_DX8_g_stTextureMatrix	0x100a8	64	GLI_tdstD3DMatrix : matrice de texture de l'étage 0 (défilement, rotation, environnement)
 GLI_DX8_g_hWnd	0x18b284	4	void* : fenêtre du jeu (HWND)
+GLI_g_bFirstFlip	0x4478	1	ubiU8 : premier échange des tampons à faire (fréquence lue, minuterie créée ; zone du TOC)
+GLI_g_xRefreshRate	0x447c	4	float : fréquence de l'affichage en Hz (60 si inconnue ; zone du TOC)
+GLI_g_lFrameRateIndex	0x4480	4	ubiS32 : prochaine case de GLI_g_a60_xFrameRates (zone du TOC)
+GLI_g_wFlipTimer	0x4484	2	ubiS16 : minuterie de synchronisation des échanges (zone du TOC)
+GLI_g_bFlipWaited	0x4486	1	ubiU8 : le dernier échange a attendu (zone du TOC)
+GLI_g_ulFlipTimerFrequency	0x4488	4	ubiU32 : fréquence de cette minuterie (zone du TOC)
+GLI_g_a60_xFrameRates	0x18b138	240	float[60] : fréquences d'image mesurées (59 cases lues)
+GLI_g_stFlipCurrentCount	0x18b228	8	_stTimerCount : compteur lu à l'échange en cours
+GLI_g_stFlipLastCount	0x18b230	8	_stTimerCount : compteur du dernier échange
+GLI_g_bZFuncEqual	0x446d	1	ubiS8 : test de profondeur D3DCMP_EQUAL posé pour une passe multitexture (rétabli en LESSEQUAL ensuite ; zone du TOC)

@@ -51,7 +51,8 @@ typedef struct LNK_tdstLinkActor {
     ubiS32 lSendStatusPeriod;                        /* +0x148c */
     ubiU16 uwCounter1490;                            /* +0x1490 */
     ubiU8 aPad1492[2];
-    ubiU32 ulHasPartner1494;                         /* +0x1494 */
+    ubiS32 lReceiveFrame;                            /* +0x1494 trame de réception : fn_NetReceiveEvents traite
+                                                      * les événements de temps <= (supposé) */
     ubiS32 lValue1498;                               /* +0x1498 compteur de trames (supposé) */
     ubiU32 ulTime149c;                               /* +0x149c */
     ubiU32 ulTime14a0;                               /* +0x14a0 heure de la trame précédente */
@@ -66,6 +67,38 @@ R3_CHECK_OFFSET(LNK_tdstLinkActor, a_stCutPoints, 0x34);
 R3_CHECK_OFFSET(LNK_tdstLinkActor, lSendDataRate, 0x1488);
 R3_CHECK_OFFSET(LNK_tdstLinkActor, lValue14b4, 0x14b4);
 _Static_assert(sizeof(LNK_tdstLinkActor) == 5304, "LNK_tdstLinkActor");
+
+/* ---- Événements réseau (file circulaire LNK_g_a_stNetEvents, écrite par fn_NetSendEvent, lue par
+ * fn_NetReceiveEvents ; un événement lu prend l'index d'acteur 0xff) ---- */
+
+#define LNK_C_uwNbNetEvents 1000
+#define LNK_C_ulNetEventEndMark 30000000u    /* temps d'un emplacement libre (marque de fin de file) */
+#define LNK_C_ucNetEventRead 0xff            /* ucActorIndex d'un événement déjà traité */
+
+/* Types d'événements (LinkNetEventType) */
+#define LNK_C_eNetEventInsertCutPoint 100    /* insère un point de coupure en ucParam (position) */
+#define LNK_C_eNetEventCutDirection 101
+#define LNK_C_eNetEventCutSpeed 102
+#define LNK_C_eNetEventDeleteCutPoint 103    /* retire le point de coupure ucParam */
+#define LNK_C_eNetEventCutPosition 104
+#define LNK_C_eNetEventValue 105             /* xStraightValue */
+#define LNK_C_eNetEventKill 106
+#define LNK_C_eNetEventFullLink 107          /* nombre de points (ucParam) et xStraightValue */
+
+/* Événement réseau (28 octets) */
+typedef struct LNK_tdstNetEvent {
+    ubiU8 ucActorIndex;                    /* +0x00 */
+    ubiU8 aPad01[3];
+    ubiS32 eType;                          /* +0x04 */
+    ubiU32 ulTime;                         /* +0x08 trame d'envoi (lValue1498 de l'émetteur) */
+    ubiU8 ucParam;                         /* +0x0c */
+    ubiU8 aPad0d[3];
+    union {
+        MTH_tdxReal xValue;
+        MTH3D_tdstVector stVector;
+    } uData;                               /* +0x10 */
+} LNK_tdstNetEvent;
+_Static_assert(sizeof(LNK_tdstNetEvent) == 28, "LNK_tdstNetEvent");
 
 /* ---- Fonctions d'autres modules pas encore recompilées ---- */
 ubiU8 fn_ucGetProcedureUltraOperator(ubiS32 eProcedureId);

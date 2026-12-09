@@ -94,13 +94,23 @@ corrigées dans `src/` et listées dans l'État du README.
 | `fn_vSetDataPathsInBinaryMode` | 0x1a3c20 | `src/ai_engine/paths_v7.c` | compare l'adresse du tableau `DPT_g_a_cDataPaths` à NULL : le chemin « GameData » n'est jamais posé | tester le premier caractère |
 | `fn_vPartiallyDestroyHierarchy` | 0x1b4800 | `src/ai_engine/objects.c` | refait le test « dans le fixe » après la libération : relit un objet libéré, et désinitialise une seconde fois un acteur du fixe | tester avant de libérer |
 | `GLI_fn_vBlitSurfaceForBlitInBackBuffer` | 0xee5c0 | `src/gli/gli_2d.c` | `DrawPrimitiveUP` reçoit un pas de sommet nul ; sans effet sous IndirectX (qui le remplace par la taille du format), mais un vrai Direct3D répéterait le premier sommet | passer la taille du sommet |
+| `fn_vLaunchEngineCinematics` | 0x1a9750 | `src/cine/cine.c` | `bKeepCustomBit16/15` = octet bas de `ulCustomBits & 0x10000 / 0x8000` : toujours 0 | tester le bit (`!= 0`) |
+| `PLA_fn_vDoFrame` | 0x193620 | `src/pla/pla_anim.c` | l'image tirée d'une animation secondaire n'est jamais remise : elle reste pour les éléments suivants du même canal | la remettre pour chaque élément (supposé) |
+| `fn_BackMode` (manette à courbe) | 0x867a0 | `src/cam/cam_shooter_modes.c` | coin haut gauche du viseur depuis la position non lissée, coin bas droit depuis la position lissée (l'autre branche part de la même position) | même position pour les deux coins |
+| `fn_vDrawKeyRedefinitionPage` | 0x1c8dc0 | `src/m2d/m2d_pages.c` | commande d'un type hors 1 à 3 : tampon de ligne non réécrit, affiche la ligne précédente (ou la pile pour la première) | ligne vide |
+| `fn_vInitLoadPage` | 0x1c3c60 | `src/m2d/m2d_init.c` | sauvegarde illisible : en-tête et date repris de la précédente (tampons jamais initialisés, retour de lecture ignoré) | entrée vide ou ignorée |
+| `fn_vDrawSavePage` | 0x1c7890 | `src/m2d/m2d_pages.c` | une ligne du clavier commencée est dessinée jusqu'au bout, au-delà du zéro final de la chaîne des caractères | s'arrêter au zéro |
+| `GLI_DRV_vDoMultiTextureSelection1`, sélections opaque et transparentes | 0xf1a20, 0xf5600, 0xf6d70, 0xf8e00 | `src/gli/gli_v7.c`, `src/gli/gli_v8.c` | test « brouillard changé » toujours vrai pour des paramètres non nuls : `GLI_vSetFogParams` rappelée à chaque fois (appels redondants, sans autre effet) | ne renvoyer que s'ils ont changé |
+| `GLI_DRV_vSendBackgroundOpaqueSpriteWithUV` | 0x1077d0 | `src/gli/gli_v8.c` | remise à 0 de la profondeur avec le compteur déjà avancé de 4 : touche les 4 sommets suivants ; à 1000, écrit les sommets 1000 à 1003 (au-delà de la capacité logique de 1000, mais dans le tampon alloué de 4000) | remettre les sommets du sprite dessiné |
+| `GLI_DRV_vFlipDeviceWithSyncro` | 0x1008d0 | `src/gli/gli_v8.c` | table de 60 fréquences : initialisation et minimum sur 59 cases ; la dernière est écrite mais jamais lue | 60 cases |
 Cas douteux, non marqués « sic » : `CAM_fn_vComputeSpeed` (un écart à la distance minimale > 1 divise la vitesse
 angulaire, < −1 la multiplie) ; `COL_fn_vCollideStaticSphereWithStaticAlignedBox` (0x97650 : le point de contact
 passe dans le repère monde par la seule translation) ; `fn_vAddSubdivisionToAll` (0x1d06e0 : le drapeau 0x400,
 choisi selon le nombre de points, est ensuite posé sans condition) ; `GLI_xSendObjectElement` (0x1194e0 : ligne 1 de
 la matrice des sprites mise à 0 avec une échelle, sans effet car jamais utilisée) ; `GAM_fn_bInitSoundTypes`
 (0x1aff60 : le type menu reprend les rappels du troisième type) ; `WAT_vSpreadImpulse` (0x120b20 : pas d'une ligne
-fixé à 512 quelle que soit la taille de texture) ; `fn_p_stCode4FormateTexte` (0x5acb0, cas 535 : même valeur
+fixé à 512 quelle que soit la taille de texture) ; `fn_vDisplayInGameMenu2D` (0x1c3ea0 : textes de confirmation de
+sortie en anglais écrits en dur, non localisés) ; `fn_p_stCode4FormateTexte` (0x5acb0, cas 535 : même valeur
 découpée en jours, année = v/372, et en millisecondes, heures sans modulo 24 ; tampon `sprintf` de 8 octets).
 
 ## 2. Lectures de mémoire non initialisée (comportement indéfini)

@@ -1,0 +1,1371 @@
+/*
+ * gli_v8.c — module GLI, vague 8 (lot gli) : échange des tampons synchronisé, fondu coloré, sprites, états de rendu.
+ * Comportement Direct3D 8 exact (macros IDirect3DDevice8_… de gli_dx8.h) : code de référence, la future couche
+ * d'abstraction du rendu reprendra ces appels.
+ * Globales : src/gli/globals.tsv.
+ */
+#include "gli.h"
+#include "gli_dx8.h"
+#include "../tmr/tmr.h"
+#include "../gam/gam_engine_struct.h"
+#include "../platform/r3_port.h"
+
+extern IDirect3DDevice8 *GLI_DX8_g_p_stDevice;
+extern IDirect3DIndexBuffer8 *GLI_g_p_stQuadIndexBuffer;
+extern IDirect3DVertexBuffer8 *GLI_g_p_stSpriteVertexBuffer;
+extern GLI_tdstSpriteVertex *GLI_g_p_vSpriteVertices;
+extern ubiU32 GLI_g_ulNbSpriteVertices;
+extern ubiU32 GLI_g_bTextureTransformUsed;
+extern ubiS32 M2D_g_bInGameMenuActive;
+
+ubiU32 AGO3_DisplayTransitionMessage(GLD_tdstViewportAttributes *p_stVpt);
+
+/* ==== États mémorisés du pilote ========================================================================== */
+
+/* État de rendu mémorisé, rangé en entier : transmis seulement s'il change */
+static void GLI_fn_vSetRS(ubiU32 eState, ubiU32 *p_ulCached, ubiU32 ulValue)
+{
+    if (*p_ulCached != ulValue) {
+        IDirect3DDevice8_SetRenderState(GLI_DX8_g_p_stDevice, eState, ulValue);
+        *p_ulCached = ulValue;
+    }
+}
+
+/* État d'étage de texture mémorisé, rangé en entier */
+static void GLI_fn_vSetTSS(ubiU32 ulStage, ubiU32 *p_ulCached, ubiU32 eType, ubiU32 ulValue)
+{
+    if (*p_ulCached != ulValue) {
+        IDirect3DDevice8_SetTextureStageState(GLI_DX8_g_p_stDevice, ulStage, eType, ulValue);
+        *p_ulCached = ulValue;
+    }
+}
+
+/* ==== Échange des tampons ================================================================================ */
+
+#define GLI_C_xDefaultRefreshRate 60.0f         /* fréquence supposée si le mode d'affichage n'en donne pas */
+#define GLI_C_lNbFrameRates 60                  /* cases de la table des fréquences d'image mesurées */
+#define GLI_C_lNbFrameRatesUsed 59              /* cases initialisées et lues pour le minimum (sic : la dernière case
+                                                   est écrite par la mesure mais jamais lue) */
+#define GLI_C_xFrameRateMargin 0.2f             /* marge sur la fréquence minimale mesurée */
+#define GLI_C_xHalf 0.5f
+#define GLI_C_xMinValidRateRatio 0.1f           /* mesure retenue si elle dépasse 10 % de la fréquence d'affichage */
+#define GLI_C_wTimerTypeFlip 1                  /* type de la minuterie de synchronisation (TMR_fn_wCreateTimer) */
+#define GLI_C_ucEngineModePlaying 9             /* GAM_g_stEngineStructure.eEngineMode : partie en cours (supposé) */
+
+/* D3DDISPLAYMODE */
+typedef struct GLI_tdstDX8DisplayModeV8 {
+    ubiU32 ulWidth;
+    ubiU32 ulHeight;
+    ubiU32 ulRefreshRate;                    /* 0 : inconnue */
+    ubiU32 eFormat;
+} GLI_tdstDX8DisplayModeV8;
+
+extern ubiU8 GLI_g_bFirstFlip;
+extern float GLI_g_xRefreshRate;
+extern ubiS32 GLI_g_lFrameRateIndex;
+extern ubiS16 GLI_g_wFlipTimer;
+extern ubiU8 GLI_g_bFlipWaited;
+extern ubiU32 GLI_g_ulFlipTimerFrequency;
+extern float GLI_g_a60_xFrameRates[GLI_C_lNbFrameRates];
+extern _stTimerCount GLI_g_stFlipCurrentCount;
+extern _stTimerCount GLI_g_stFlipLastCount;
+
+/* Durée en secondes depuis le dernier échange (partie basse du compteur seulement) */
+static float GLI_fn_xReadFlipDuration(void)
+{
+    TMR_fn_wReadTimer(GLI_g_wFlipTimer, &GLI_g_stFlipCurrentCount);
+    return (float)(GLI_g_stFlipCurrentCount.ulLowPart - GLI_g_stFlipLastCount.ulLowPart)
+           / (float)GLI_g_ulFlipTimerFrequency;
+}
+
+/* 0x1008d0 : échange des tampons. Premier appel : fréquence d'affichage lue, table des fréquences mesurées remplie,
+ * minuterie créée. Ensuite, en partie : fréquence d'image mesurée rangée dans la table, et attente active tant que
+ * la trame est plus rapide que la plus petite fréquence mesurée (+20 %, bornée). Puis fin de scène, présentation de
+ * l'image, nouvelle scène. */
+void GLI_DRV_vFlipDeviceWithSyncro(void)
+{
+    float xMinRate = GLI_C_xDefaultRefreshRate;
+    float xDuration;
+    ubiS32 i;
+
+    if (GLI_xIsGliInit() == 0)
+        return;
+    if (GLI_g_bFirstFlip != 0) {
+        GLI_tdstDX8DisplayModeV8 stMode;
+        float xRate;
+
+        GLI_g_bFirstFlip = 0;
+        GLI_DX8_g_p_stDevice->lpVtbl->GetDisplayMode(GLI_DX8_g_p_stDevice, &stMode);
+        if (stMode.ulRefreshRate == 0)
+            xRate = GLI_C_xDefaultRefreshRate;
+        else
+            xRate = (float)stMode.ulRefreshRate;
+        GLI_g_xRefreshRate = xRate;
+        for (i = 0; i < GLI_C_lNbFrameRatesUsed; i++)
+            GLI_g_a60_xFrameRates[i] = xRate;
+        GLI_g_wFlipTimer = TMR_fn_wCreateTimer(GLI_C_wTimerTypeFlip);
+        TMR_fn_wGetTimerFrequency(GLI_g_wFlipTimer, &GLI_g_ulFlipTimerFrequency);
+        TMR_fn_wResetTimer(GLI_g_wFlipTimer);
+        TMR_fn_wStartTimer(GLI_g_wFlipTimer);
+        TMR_fn_wReadTimer(GLI_g_wFlipTimer, &GLI_g_stFlipCurrentCount);
+        GLI_g_stFlipLastCount = GLI_g_stFlipCurrentCount;
+    } else {
+        xDuration = GLI_fn_xReadFlipDuration();
+        GLI_g_bFlipWaited = 0;
+        if (GAM_g_stEngineStructure.eEngineMode == GLI_C_ucEngineModePlaying) {
+            float xRefresh = GLI_g_xRefreshRate, xHalf;
+
+            /* plus petite fréquence mesurée, +20 % ; ramenée à 60 % de l'affichage si elle est sous l'affichage */
+            xMinRate = xRefresh;
+            for (i = 0; i < GLI_C_lNbFrameRatesUsed; i++)
+                if (xMinRate - GLI_g_a60_xFrameRates[i] >= 0.0f)
+                    xMinRate = GLI_g_a60_xFrameRates[i];
+            xMinRate = R3_FMA(GLI_C_xFrameRateMargin, xMinRate, xMinRate);
+            xHalf = GLI_C_xHalf * xRefresh;
+            if (xMinRate < xHalf)
+                xMinRate = R3_FMA(GLI_C_xFrameRateMargin, xHalf, xHalf);
+            if (xMinRate > xHalf && xMinRate < xRefresh)
+                xMinRate = R3_FMA(GLI_C_xFrameRateMargin, xHalf, xHalf);
+            if (xDuration != 0.0f) {
+                float xRate = 1.0f / xDuration;
+
+                if (xRate > GLI_C_xMinValidRateRatio * xRefresh) {
+                    i = GLI_g_lFrameRateIndex;
+                    GLI_g_a60_xFrameRates[i] = xRate;
+                    GLI_g_lFrameRateIndex = i + 1;
+                    if (i + 1 > GLI_C_lNbFrameRatesUsed)
+                        GLI_g_lFrameRateIndex = 0;
+                }
+            }
+        }
+        /* attente active tant que la trame est trop rapide */
+        while (1.0f / xDuration > xMinRate && GAM_g_stEngineStructure.eEngineMode == GLI_C_ucEngineModePlaying) {
+            xDuration = GLI_fn_xReadFlipDuration();
+            GLI_g_bFlipWaited = 1;
+        }
+        GLI_g_stFlipLastCount = GLI_g_stFlipCurrentCount;
+    }
+    GLI_BIG_GLOBALS->lDrawMirrorMode = 0;
+    GLI_BIG_GLOBALS->bSinusEffectOn = 0;
+    IDirect3DDevice8_EndScene(GLI_DX8_g_p_stDevice);
+    GLI_DX8_g_p_stDevice->lpVtbl->Present(GLI_DX8_g_p_stDevice, NULL, NULL, NULL, NULL);
+    IDirect3DDevice8_BeginScene(GLI_DX8_g_p_stDevice);
+}
+
+/* ==== Fondu coloré ======================================================================================= */
+
+#define GLI_C_xColorScale 255.0f
+#define GLI_C_xSpriteZ 0.0f
+#define GLI_C_xSpriteRHW 0.99999f
+#define GLI_C_xFadeOff -1.0f                    /* GLI_g_xFadeValue : pas de fondu en cours */
+#define GLI_C_ulFirstFrames 3                   /* trames du début : fondu forcé à fond (écran couvert) */
+#define D3DTOP_SELECTARG2_V8 3
+#define D3DTTFF_DISABLE 0
+
+/* Verrouille le tampon des sprites (comme gli_2d.c) : à la suite si ulNbNeeded sommets y tiennent, sinon tampon
+ * vidé et profondeur des sommets remise. Faux (sommets à NULL) si le verrouillage échoue */
+static ACP_tdxBool GLI_fn_bLockSpriteVerticesV8(ubiU32 ulNbNeeded)
+{
+    ubiU32 i;
+
+    if (ulNbNeeded <= GLI_C_ulMaxSpriteVertices) {
+        if (IDirect3DVertexBuffer8_Lock(GLI_g_p_stSpriteVertexBuffer, 0, 0, (ubiU8 **)&GLI_g_p_vSpriteVertices,
+                                        D3DLOCK_NOOVERWRITE) < 0) {
+            GLI_g_p_vSpriteVertices = NULL;
+            return 0;
+        }
+        return 1;
+    }
+    if (IDirect3DVertexBuffer8_Lock(GLI_g_p_stSpriteVertexBuffer, 0, 0, (ubiU8 **)&GLI_g_p_vSpriteVertices,
+                                    D3DLOCK_DISCARD) < 0) {
+        GLI_g_p_vSpriteVertices = NULL;
+        return 0;
+    }
+    for (i = 0; i < GLI_C_ulMaxSpriteVertices; i++) {
+        GLI_g_p_vSpriteVertices[i].fZ = GLI_C_xSpriteZ;
+        GLI_g_p_vSpriteVertices[i].fRHW = GLI_C_xSpriteRHW;
+    }
+    GLI_g_ulNbSpriteVertices = 0;
+    return 1;
+}
+
+/* États du quad coloré plein écran : sans texture ni faces cachées ni test alpha, mélange par l'alpha de la couleur
+ * des sommets, sans transformation des coordonnées de texture */
+static void GLI_fn_vSetColoredQuadStates(void)
+{
+    GLI_tdstDX8StageState *p_stStage = &GLI_DX8_g_stTextureStages.a_stStages[0];
+
+    if (p_stStage->p_stTexture != NULL) {
+        IDirect3DDevice8_SetTexture(GLI_DX8_g_p_stDevice, 0, NULL);
+        p_stStage->p_stTexture = NULL;
+    }
+    if ((float)D3DCULL_NONE != GLI_DX8_g_stRenderStates.xCullMode) {
+        IDirect3DDevice8_SetRenderState(GLI_DX8_g_p_stDevice, D3DRS_CULLMODE, D3DCULL_NONE);
+        GLI_DX8_g_stRenderStates.xCullMode = (float)D3DCULL_NONE;
+    }
+    GLI_fn_vSetRS(D3DRS_ALPHATESTENABLE, &GLI_DX8_g_stRenderStates.ulAlphaTestEnable, 0);
+    GLI_fn_vSetRS(D3DRS_ALPHABLENDENABLE, &GLI_DX8_g_stRenderStates.ulAlphaBlendEnable, 1);
+    GLI_fn_vSetTSS(0, &p_stStage->ulColorOp, D3DTSS_COLOROP, D3DTOP_SELECTARG2_V8);
+    GLI_fn_vSetTSS(0, &p_stStage->ulColorArg1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+    GLI_fn_vSetTSS(0, &p_stStage->ulColorArg2, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+    GLI_fn_vSetTSS(0, &p_stStage->ulAlphaOp, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2_V8);
+    GLI_fn_vSetTSS(0, &p_stStage->ulAlphaArg1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+    GLI_fn_vSetTSS(0, &p_stStage->ulAlphaArg2, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
+    GLI_fn_vSetRS(D3DRS_SRCBLEND, &GLI_DX8_g_stRenderStates.ulSrcBlend, D3DBLEND_SRCALPHA);
+    GLI_fn_vSetRS(D3DRS_DESTBLEND, &GLI_DX8_g_stRenderStates.ulDestBlend, D3DBLEND_INVSRCALPHA);
+    if (GLI_g_bTextureTransformUsed != 0) {
+        if ((float)D3DTTFF_DISABLE != p_stStage->xTextureTransformFlags) {
+            IDirect3DDevice8_SetTextureStageState(GLI_DX8_g_p_stDevice, 0, D3DTSS_TEXTURETRANSFORMFLAGS,
+                                                  D3DTTFF_DISABLE);
+            p_stStage->xTextureTransformFlags = (float)D3DTTFF_DISABLE;
+        }
+        GLI_g_bTextureTransformUsed = 0;
+    }
+}
+
+/* 0x103660 : fondu coloré de l'écran (hors menu 2D) : valeur du fondu avancée avec le temps (forcée à 1 pendant les
+ * premières trames), quad plein écran de la couleur du fondu (alpha = valeur) dessiné si elle est dans ]0, 1] ;
+ * sinon le fondu s'arrête (-1). Puis message de transition. */
+void GLI_vProcessColoredFade(GLD_tdstViewportAttributes *p_stVpt)
+{
+    GLI_tdstSpriteVertex *p_stV;
+    ubiS32 bFirstFrames;
+    float xValue;
+
+    if (M2D_g_bInGameMenuActive != 0)
+        return;
+    bFirstFrames = GAM_g_stEngineStructure.ulTrameNumber < GLI_C_ulFirstFrames;
+    if (GLI_g_xFadeValue < 0.0f && !bFirstFrames) {
+        AGO3_DisplayTransitionMessage(p_stVpt);
+        return;
+    }
+    xValue = GLI_g_xCurrentTime;
+    if (GLI_g_xFadeStartTime > xValue)
+        GLI_g_xFadeStartTime = xValue;
+    if (bFirstFrames)
+        xValue = 1.0f;
+    else
+        xValue = R3_FMA(GLI_g_xFadeSpeed, xValue - GLI_g_xFadeStartTime, GLI_g_xFadeStartValue);
+    GLI_g_xFadeValue = xValue;
+    if (xValue > 1.0f && GLI_g_xFadeSpeed > 0.0f)
+        GLI_g_xFadeValue = 1.0f;
+    xValue = GLI_g_xFadeValue;
+    if (!(xValue > 1.0f) && xValue > 0.0f) {
+        ubiU32 ulNbVertices = GLI_g_ulNbSpriteVertices;
+
+        GLI_g_ulFadeColor = ((ubiU32)R3_FloatToS32(GLI_C_xColorScale * xValue) << 24)
+                            | (GLI_g_ulFadeColor & 0x00FFFFFFu);
+        if (!GLI_fn_bLockSpriteVerticesV8(ulNbVertices + 4))
+            return;
+        /* quad (0, H) (0, 0) (W, 0) (W, H) */
+        p_stV = &GLI_g_p_vSpriteVertices[GLI_g_ulNbSpriteVertices];
+        p_stV[0].fX = 0.0f;
+        p_stV[0].fY = (float)p_stVpt->ulHeight;
+        p_stV[0].fZ = 0.0f;
+        p_stV[0].ulColor = GLI_g_ulFadeColor;
+        p_stV[1].fX = 0.0f;
+        p_stV[1].fY = 0.0f;
+        p_stV[1].fZ = 0.0f;
+        p_stV[1].ulColor = GLI_g_ulFadeColor;
+        p_stV[2].fX = (float)p_stVpt->ulWidth;
+        p_stV[2].fY = 0.0f;
+        p_stV[2].fZ = 0.0f;
+        p_stV[2].ulColor = GLI_g_ulFadeColor;
+        p_stV[3].fX = (float)p_stVpt->ulWidth;
+        p_stV[3].fY = (float)p_stVpt->ulHeight;
+        p_stV[3].fZ = 0.0f;
+        p_stV[3].ulColor = GLI_g_ulFadeColor;
+        IDirect3DVertexBuffer8_Unlock(GLI_g_p_stSpriteVertexBuffer);
+        IDirect3DDevice8_SetIndices(GLI_DX8_g_p_stDevice, GLI_g_p_stQuadIndexBuffer, GLI_g_ulNbSpriteVertices);
+        IDirect3DDevice8_SetStreamSource(GLI_DX8_g_p_stDevice, 0, GLI_g_p_stSpriteVertexBuffer,
+                                         sizeof(GLI_tdstSpriteVertex));
+        IDirect3DDevice8_SetVertexShader(GLI_DX8_g_p_stDevice, GLI_C_ulSpriteVertexFVF);
+        GLI_vFogOff();
+        GLI_fn_vSetColoredQuadStates();
+        IDirect3DDevice8_DrawIndexedPrimitive(GLI_DX8_g_p_stDevice, D3DPT_TRIANGLELIST, 0, 4, 0, 2);
+        GLI_g_ulNbSpriteVertices += 4;
+    } else if (0.0f != xValue) {
+        GLI_g_xFadeValue = GLI_C_xFadeOff;
+    }
+    if (bFirstFrames)
+        GLI_g_xFadeValue = GLI_C_xFadeOff;
+    AGO3_DisplayTransitionMessage(p_stVpt);
+}
+
+/* ==== Sprites 2D ========================================================================================= */
+
+/* Sommet k du quad en cours (relu à chaque accès, comme l'original) */
+#define GLI_M_stQuadVertexV8(k) (GLI_g_p_vSpriteVertices[GLI_g_ulNbSpriteVertices + (k)])
+#define GLI_C_xBackgroundZ 1.0f                 /* profondeur du sprite de fond (au fond du tampon de profondeur) */
+#define GLI_C_ulWhite 0xFFFFFFFFu
+
+/* 0x1077d0 : sprite de fond opaque (blanc, au fond, sans écriture de profondeur) : quatre sommets transformés
+ * (a4_stVertex) et leurs coordonnées de texture (a8_xUV : sommets 2, 3, 0, 1). Après le dessin, la profondeur des
+ * sommets est remise à 0. Sic : le compteur a déjà avancé, ce sont donc les quatre sommets SUIVANTS qui sont remis à
+ * 0 (et quand le compteur vaut 1000, les sommets 1000 à 1003, au-delà du tampon) ; c'étaient sans doute ceux du
+ * sprite qu'on voulait remettre. */
+void GLI_DRV_vSendBackgroundOpaqueSpriteWithUV(GLI_tdstAligned2DVector *a4_stVertex, float *a8_xUV)
+{
+    if (!GLI_fn_bLockSpriteVerticesV8(GLI_g_ulNbSpriteVertices + 4))
+        return;
+    GLI_BIG_GLOBALS->p_stCurrentObject = NULL;
+    GLI_M_stQuadVertexV8(3).ulColor = GLI_C_ulWhite;
+    GLI_M_stQuadVertexV8(2).ulColor = GLI_C_ulWhite;
+    GLI_M_stQuadVertexV8(1).ulColor = GLI_C_ulWhite;
+    GLI_M_stQuadVertexV8(0).ulColor = GLI_C_ulWhite;
+    GLI_M_stQuadVertexV8(0).fX = a4_stVertex[0].xX;
+    GLI_M_stQuadVertexV8(0).fY = a4_stVertex[0].xY;
+    GLI_M_stQuadVertexV8(1).fX = a4_stVertex[1].xX;
+    GLI_M_stQuadVertexV8(1).fY = a4_stVertex[1].xY;
+    GLI_M_stQuadVertexV8(2).fX = a4_stVertex[2].xX;
+    GLI_M_stQuadVertexV8(2).fY = a4_stVertex[2].xY;
+    GLI_M_stQuadVertexV8(3).fX = a4_stVertex[3].xX;
+    GLI_M_stQuadVertexV8(3).fY = a4_stVertex[3].xY;
+    GLI_M_stQuadVertexV8(3).fZ = GLI_C_xBackgroundZ;
+    GLI_M_stQuadVertexV8(2).fZ = GLI_C_xBackgroundZ;
+    GLI_M_stQuadVertexV8(1).fZ = GLI_C_xBackgroundZ;
+    GLI_M_stQuadVertexV8(0).fZ = GLI_C_xBackgroundZ;
+    GLI_M_stQuadVertexV8(2).fU = a8_xUV[0];
+    GLI_M_stQuadVertexV8(2).fV = a8_xUV[1];
+    GLI_M_stQuadVertexV8(3).fU = a8_xUV[2];
+    GLI_M_stQuadVertexV8(3).fV = a8_xUV[3];
+    GLI_M_stQuadVertexV8(0).fU = a8_xUV[4];
+    GLI_M_stQuadVertexV8(0).fV = a8_xUV[5];
+    GLI_M_stQuadVertexV8(1).fU = a8_xUV[6];
+    GLI_M_stQuadVertexV8(1).fV = a8_xUV[7];
+    IDirect3DVertexBuffer8_Unlock(GLI_g_p_stSpriteVertexBuffer);
+    GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 0);
+    IDirect3DDevice8_SetIndices(GLI_DX8_g_p_stDevice, GLI_g_p_stQuadIndexBuffer, GLI_g_ulNbSpriteVertices);
+    IDirect3DDevice8_SetStreamSource(GLI_DX8_g_p_stDevice, 0, GLI_g_p_stSpriteVertexBuffer,
+                                     sizeof(GLI_tdstSpriteVertex));
+    IDirect3DDevice8_SetVertexShader(GLI_DX8_g_p_stDevice, GLI_C_ulSpriteVertexFVF);
+    IDirect3DDevice8_DrawIndexedPrimitive(GLI_DX8_g_p_stDevice, D3DPT_TRIANGLELIST, 0, 4, 0, 2);
+    GLI_g_ulNbSpriteVertices += 4;
+    GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 1);
+    if (!GLI_fn_bLockSpriteVerticesV8(GLI_g_ulNbSpriteVertices))
+        return;
+    GLI_M_stQuadVertexV8(3).fZ = GLI_C_xSpriteZ;
+    GLI_M_stQuadVertexV8(2).fZ = GLI_C_xSpriteZ;
+    GLI_M_stQuadVertexV8(1).fZ = GLI_C_xSpriteZ;
+    GLI_M_stQuadVertexV8(0).fZ = GLI_C_xSpriteZ;
+    IDirect3DVertexBuffer8_Unlock(GLI_g_p_stSpriteVertexBuffer);
+}
+
+/* ==== Sprites du monde =================================================================================== */
+
+extern IDirect3DVertexBuffer8 *GLI_g_p_stVB3DVertexBuffer;
+extern ubiS32 GLI_g_lFirstUndrawnVertexInVB3D;
+extern ubiU32 GLI_g_ulCurrentVB3D;
+extern GLI_tdstD3DMatrix GLI_DX8_g_stIdentityMatrix;
+extern MTH3D_tdstVector GLI_g_stSpriteGenUp;
+extern MTH3D_tdstVector GLI_g_stSpriteGenSide;
+
+void GLI_vEndWorldSprites(void);
+void GLI_fn_vSetRenderParametersBeforeTransparencyFace(void);
+void GLI_v_CalculateVectorsFor3DRain(MAT_tdstTransformation *p_stMatrix, float *p_xDirection, float xSizeX,
+                                     float xSizeY, float xUnused);
+
+#define GLI_C_ulMaxWorldQuadsV8 1000
+#define GLI_C_ulVertex3DFVFV8 0x142u            /* D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1 */
+#define GLI_C_ulDrawMaskWorldSprite 0xFFFFFBF7u /* -1033 : masque de dessin des sprites (comme les sprites 2D) */
+#define GLI_C_ulRenderFlagTransparentV8 0x8000u /* BIG->ulRenderFlags : rendu transparent */
+
+/* Sommet k du quad du monde en cours (relu à chaque accès, comme l'original) */
+#define GLI_M_stWorldVertexV8(k) (GLI_g_d_stVB3D[GLI_g_lNbVerticesInVB3D + (k)])
+
+/* Verrouille le tampon 3D pour ulNbNew sommets de plus (comme gli_2d.c) : à la suite s'il reste de la place (compte
+ * en quads), sinon tampon alterné et vidé. Faux (sommets à NULL) si le verrouillage échoue */
+static ACP_tdxBool GLI_fn_bLockWorldVerticesV8(ubiU32 ulNbNew)
+{
+    if ((ubiU32)(GLI_g_lNbVerticesInVB3D + ulNbNew) >> 2 <= GLI_C_ulMaxWorldQuadsV8) {
+        if (IDirect3DVertexBuffer8_Lock(GLI_g_p_stVB3DVertexBuffer, 0, 0, (ubiU8 **)&GLI_g_d_stVB3D,
+                                        D3DLOCK_NOOVERWRITE) < 0) {
+            GLI_g_d_stVB3D = NULL;
+            return 0;
+        }
+        return 1;
+    }
+    GLI_g_ulCurrentVB3D = 1 - GLI_g_ulCurrentVB3D;
+    if (IDirect3DVertexBuffer8_Lock(GLI_g_p_stVB3DVertexBuffer, 0, 0, (ubiU8 **)&GLI_g_d_stVB3D,
+                                    D3DLOCK_DISCARD) < 0) {
+        GLI_g_d_stVB3D = NULL;
+        return 0;
+    }
+    GLI_g_lNbVerticesInVB3D = 0;
+    GLI_g_lFirstUndrawnVertexInVB3D = 0;
+    return 1;
+}
+
+/* Sommet k du quad du monde en cours : position, coordonnées de texture, blanc */
+static void GLI_fn_vSetWorldVertexV8(ubiS32 k, float xX, float xY, float xZ, float xU, float xV)
+{
+    GLI_M_stWorldVertexV8(k).fX = xX;
+    GLI_M_stWorldVertexV8(k).fY = xY;
+    GLI_M_stWorldVertexV8(k).fZ = xZ;
+    GLI_M_stWorldVertexV8(k).fU = xU;
+    GLI_M_stWorldVertexV8(k).fV = xV;
+    GLI_M_stWorldVertexV8(k).ulColor = GLI_C_ulWhite;
+}
+
+/* 0x109630 : sprite du monde « semi-orienté » du point p_xP1 au point p_xP2 : son axe suit le segment, sa largeur
+ * (xSizeX) fait face à la caméra de la fenêtre ; deux triangles blancs (coordonnées de texture xU1, xV1 – xU2, xV2)
+ * dessinés tout de suite dans le tampon 3D, matrice monde identité, matériau p_vMaterial (masque des sprites) */
+void GLI_vDrawWorldSemiLookatSpriteWithUVs(float *p_xP1, float *p_xP2, void *p_vMaterial, float xSizeX,
+                                           GLD_tdstViewportAttributes *p_stVpt, float xU1, float xV1, float xU2,
+                                           float xV2)
+{
+    MAT_tdstTransformation stInvCamera;
+    MTH3D_tdstVector stDir;
+    float xLength, xCX, xCY, xCZ;
+    float xSX, xSY, xSZ, xUX, xUY, xUZ;
+    float xMX, xMY, xMZ, xPX, xPY, xPZ;
+    ubiU32 ulSavedDrawMask;
+
+    GLI_BIG_GLOBALS->p_stCurrentObject = NULL;
+    GLI_g_bDrawingWorldSprite = 1;
+    GLI_g_xWorldSpriteParam = 1.0f;
+    GLI_g_bWorldSpriteFlag = 1;
+    GLI_g_ucWorldSpriteResult = 0;
+    GLI_vEndWorldSprites();
+    if ((ubiU32)(GLI_g_lNbVerticesInVB3D + 12) >> 2 >= GLI_C_ulMaxWorldQuadsV8) {
+        GLI_g_lNbVerticesInVB3D = 0;
+        GLI_g_lFirstUndrawnVertexInVB3D = 0;
+    }
+    MAT_fn_vInvert(&stInvCamera, &p_stVpt->p_vSpecificToXD->p_stCam->stMatrix);
+    /* centre du segment, axes du sprite */
+    stDir.xX = p_xP2[0] - p_xP1[0];
+    stDir.xY = p_xP2[1] - p_xP1[1];
+    stDir.xZ = p_xP2[2] - p_xP1[2];
+    xLength = (float)sqrt(stDir.xZ * stDir.xZ + (stDir.xX * stDir.xX + stDir.xY * stDir.xY));
+    xCX = R3_FMA(GLI_C_xHalf, stDir.xX, p_xP1[0]);
+    xCY = R3_FMA(GLI_C_xHalf, stDir.xY, p_xP1[1]);
+    xCZ = R3_FMA(GLI_C_xHalf, stDir.xZ, p_xP1[2]);
+    /* troisième réel ignoré par l'appelée (l'original y laisse la composante Z de la direction) */
+    GLI_v_CalculateVectorsFor3DRain(&stInvCamera, &stDir.xX, xSizeX, GLI_C_xHalf * xLength, stDir.xZ);
+    xSX = GLI_g_stSpriteGenSide.xX;
+    xSY = GLI_g_stSpriteGenSide.xY;
+    xSZ = GLI_g_stSpriteGenSide.xZ;
+    xUX = GLI_g_stSpriteGenUp.xX;
+    xUY = GLI_g_stSpriteGenUp.xY;
+    xUZ = GLI_g_stSpriteGenUp.xZ;
+    /* matériau et masque de dessin des sprites */
+    GLI_g_bWorldSpriteFlag = 1;
+    GLI_g_xWorldSpriteParam = 1.0f;
+    GLI_g_bDrawingWorldSprite = 1;
+    GLI_g_ucWorldSpriteResult = 0;
+    GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = (GLI_tdstMaterial *)p_vMaterial;
+    ulSavedDrawMask = GLI_BIG_GLOBALS->ulDrawMask;
+    GLI_BIG_GLOBALS->ulDrawMask = GLI_C_ulDrawMaskWorldSprite;
+    GLI_BIG_GLOBALS->ulCurrentDrawMask = GLI_C_ulDrawMaskWorldSprite;
+    GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = (GLI_tdstMaterial *)p_vMaterial;
+    GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->xMaterialType = GLI_BIG_GLOBALS->ulCurrentDrawMask;
+    GLI_DRV_vBeginNewLightSet();
+    GLI_BIG_GLOBALS->p_stCurrentObject = NULL;
+    GLI_vDoMaterialSelection();
+    if (GLI_BIG_GLOBALS->ulRenderFlags & GLI_C_ulRenderFlagTransparentV8) {
+        GLI_fn_vSetRenderParametersBeforeTransparencyFace();
+        GLI_vDoTransparentTextureSelection();
+    }
+    IDirect3DDevice8_SetTransform(GLI_DX8_g_p_stDevice, D3DTS_WORLD, &GLI_DX8_g_stIdentityMatrix);
+    if (!GLI_fn_bLockWorldVerticesV8(6))
+        return;
+    /* coins : centre -/+ largeur -/+ hauteur */
+    xMX = xCX - xSX;
+    xPX = xCX + xSX;
+    xPY = xCY + xSY;
+    xPZ = xCZ + xSZ;
+    xMY = xCY - xSY;
+    xMZ = xCZ - xSZ;
+    GLI_fn_vSetWorldVertexV8(0, xMX - xUX, xMY - xUY, xMZ - xUZ, xU1, xV1);
+    GLI_fn_vSetWorldVertexV8(1, xPX - xUX, xPY - xUY, xPZ - xUZ, xU2, xV1);
+    GLI_fn_vSetWorldVertexV8(2, xUX + xPX, xUY + xPY, xUZ + xPZ, xU2, xV2);
+    GLI_fn_vSetWorldVertexV8(3, xMX - xUX, xMY - xUY, xMZ - xUZ, xU1, xV1);
+    GLI_fn_vSetWorldVertexV8(4, xUX + xPX, xUY + xPY, xUZ + xPZ, xU2, xV2);
+    GLI_fn_vSetWorldVertexV8(5, xUX + xMX, xUY + xMY, xUZ + xMZ, xU1, xV2);
+    IDirect3DVertexBuffer8_Unlock(GLI_g_p_stVB3DVertexBuffer);
+    IDirect3DDevice8_SetStreamSource(GLI_DX8_g_p_stDevice, 0, GLI_g_p_stVB3DVertexBuffer, sizeof(GLI_tdstVertex3D));
+    IDirect3DDevice8_SetVertexShader(GLI_DX8_g_p_stDevice, GLI_C_ulVertex3DFVFV8);
+    IDirect3DDevice8_DrawPrimitive(GLI_DX8_g_p_stDevice, D3DPT_TRIANGLELIST, (ubiU32)GLI_g_lNbVerticesInVB3D, 2);
+    {
+        ubiS32 lNb = GLI_g_lNbVerticesInVB3D + 6;
+        ubiS32 lFirst = GLI_g_lFirstUndrawnVertexInVB3D + 6;
+
+        GLI_g_lNbVerticesInVB3D = lNb;
+        GLI_g_lFirstUndrawnVertexInVB3D = lFirst;
+    }
+    GLI_BIG_GLOBALS->ulDrawMask = ulSavedDrawMask;
+    GLI_g_bWorldSpriteFlag = 0;
+    GLI_g_bDrawingWorldSprite = 0;
+}
+
+/* Coupe la transformation des coordonnées de texture de l'étage 0 si elle a été posée (comme gli_2d.c) */
+static void GLI_fn_vResetTextureTransformV8(void)
+{
+    GLI_tdstDX8StageState *p_stStage0;
+
+    if (GLI_g_bTextureTransformUsed != 0) {
+        p_stStage0 = &GLI_DX8_g_stTextureStages.a_stStages[0];
+        if ((float)D3DTTFF_DISABLE != p_stStage0->xTextureTransformFlags) {
+            IDirect3DDevice8_SetTextureStageState(GLI_DX8_g_p_stDevice, 0, D3DTSS_TEXTURETRANSFORMFLAGS,
+                                                  D3DTTFF_DISABLE);
+            p_stStage0->xTextureTransformFlags = (float)D3DTTFF_DISABLE;
+        }
+        GLI_g_bTextureTransformUsed = 0;
+    }
+}
+
+/* 0x103e90 : sprite du monde à plat dans le plan (p_stAxis1, p_stAxis2), centré en p_stPos et tourné de xAngle dans
+ * ce plan (demi-tailles xSizeX, xSizeY) ; blanc à l'alpha global, matériau p_stMaterial en rendu transparent,
+ * dessiné tout de suite dans le tampon 3D. La matrice monde (axes, leur produit vectoriel, position) est rangée dans
+ * BIG->stSpriteMatrix. p_stVpt n'est pas utilisé. */
+void GLI_vDrawWorldOrthoPlanarOrientedSprite(MTH3D_tdstVector *p_stPos, GLI_tdstMaterial *p_stMaterial, float xSizeX,
+                                             float xSizeY, GLD_tdstViewportAttributes *p_stVpt,
+                                             MTH3D_tdstVector *p_stAxis1, MTH3D_tdstVector *p_stAxis2, float xAngle)
+{
+    GLI_tdstD3DMatrix *p_stM;
+    ubiU32 ulSavedDrawMask = GLI_BIG_GLOBALS->ulDrawMask;
+    float a1x, a1y, a1z, a2x, a2y, a2z, xNX, xNY, xNZ, xCos, xSin, xX, xY;
+    ubiU32 ulColor;
+
+    (void)p_stVpt;
+    GLI_g_bWorldSpriteFlag = 1;
+    GLI_g_xWorldSpriteParam = 1.0f;
+    GLI_g_bDrawingWorldSprite = 1;
+    GLI_g_ucWorldSpriteResult = 0;
+    GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = p_stMaterial;
+    {
+        ubiU32 ulType = GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->xMaterialType;
+
+        GLI_BIG_GLOBALS->ulCurrentDrawMask = ulType;
+        GLI_BIG_GLOBALS->ulDrawMask = ulType;
+    }
+    GLI_vDoMaterialSelection();
+    GLI_BIG_GLOBALS->bTextureWithAlpha = 1;
+    GLI_BIG_GLOBALS->ulUnknown5a650 = 1;
+    GLI_DRV_vBeginNewLightSet();
+    GLI_fn_vSetRenderParametersBeforeTransparencyFace();
+    GLI_vDoTransparentTextureSelection();
+    GLI_BIG_GLOBALS->ulUnknown5a650 = 0;
+    GLI_BIG_GLOBALS->p_stCurrentObject = NULL;
+    p_stM = &GLI_BIG_GLOBALS->stSpriteMatrix;
+    GLI_vEndWorldSprites();
+    GLI_vDoTransparentTextureSelection();
+    if ((ubiU32)(GLI_g_lNbVerticesInVB3D + 4) >> 2 >= GLI_C_ulMaxWorldQuadsV8) {
+        GLI_g_lNbVerticesInVB3D = 0;
+        GLI_g_lFirstUndrawnVertexInVB3D = 0;
+    }
+    GLI_fn_vResetTextureTransformV8();
+    /* matrice monde : lignes axe 1, axe 2, axe 1 ^ axe 2, position (axes relus après la première écriture) */
+    a1x = p_stAxis1->xX;
+    a2z = p_stAxis2->xZ;
+    a1y = p_stAxis1->xY;
+    a2x = p_stAxis2->xX;
+    a1z = p_stAxis1->xZ;
+    a2y = p_stAxis2->xY;
+    p_stM->m[0][0] = a1x;
+    xNY = R3_FMS(a1z, a2x, a1x * a2z);
+    xNZ = R3_FMS(a1x, a2y, a1y * a2x);
+    xNX = R3_FMS(a1y, a2z, a1z * a2y);
+    p_stM->m[0][1] = p_stAxis1->xY;
+    p_stM->m[0][2] = p_stAxis1->xZ;
+    p_stM->m[1][0] = p_stAxis2->xX;
+    p_stM->m[1][1] = p_stAxis2->xY;
+    p_stM->m[1][2] = p_stAxis2->xZ;
+    p_stM->m[2][0] = xNX;
+    p_stM->m[2][1] = xNY;
+    p_stM->m[2][2] = xNZ;
+    p_stM->m[2][3] = 0.0f;
+    p_stM->m[1][3] = 0.0f;
+    p_stM->m[0][3] = 0.0f;
+    p_stM->m[3][0] = p_stPos->xX;
+    p_stM->m[3][1] = p_stPos->xY;
+    p_stM->m[3][2] = p_stPos->xZ;
+    p_stM->m[3][3] = 1.0f;
+    if (IDirect3DDevice8_SetTransform(GLI_DX8_g_p_stDevice, D3DTS_WORLD, p_stM) < 0)
+        return;
+    xCos = (float)cos(xAngle);
+    xSin = (float)sin(xAngle);
+    xX = xCos * xSizeX;
+    xY = xSin * xSizeY;
+    if (!GLI_fn_bLockWorldVerticesV8(4))
+        return;
+    /* quad tourné : (-Y, X) (-X, -Y) (Y, -X) (X, Y), dans le plan Z = 0 */
+    GLI_M_stWorldVertexV8(3).fX = xX;
+    GLI_M_stWorldVertexV8(0).fY = xX;
+    GLI_M_stWorldVertexV8(2).fY = -xX;
+    GLI_M_stWorldVertexV8(1).fX = -xX;
+    GLI_M_stWorldVertexV8(3).fY = xY;
+    GLI_M_stWorldVertexV8(2).fX = xY;
+    GLI_M_stWorldVertexV8(1).fY = -xY;
+    GLI_M_stWorldVertexV8(0).fX = -xY;
+    GLI_M_stWorldVertexV8(1).fZ = 0.0f;
+    GLI_M_stWorldVertexV8(0).fZ = 0.0f;
+    GLI_M_stWorldVertexV8(3).fZ = 0.0f;
+    GLI_M_stWorldVertexV8(2).fZ = 0.0f;
+    ulColor = ((ubiU32)R3_FloatToS32(GLI_C_xColorScale * GLI_BIG_GLOBALS->xGlobalAlpha) << 24) | 0x00FFFFFFu;
+    GLI_M_stWorldVertexV8(3).ulColor = ulColor;
+    GLI_M_stWorldVertexV8(2).ulColor = ulColor;
+    GLI_M_stWorldVertexV8(1).ulColor = ulColor;
+    GLI_M_stWorldVertexV8(0).ulColor = ulColor;
+    GLI_M_stWorldVertexV8(0).fU = 1.0f;
+    GLI_M_stWorldVertexV8(1).fU = 0.0f;
+    GLI_M_stWorldVertexV8(2).fU = 0.0f;
+    GLI_M_stWorldVertexV8(3).fU = 1.0f;
+    GLI_M_stWorldVertexV8(0).fV = 0.0f;
+    GLI_M_stWorldVertexV8(1).fV = 0.0f;
+    GLI_M_stWorldVertexV8(2).fV = 1.0f;
+    GLI_M_stWorldVertexV8(3).fV = 1.0f;
+    IDirect3DVertexBuffer8_Unlock(GLI_g_p_stVB3DVertexBuffer);
+    GLI_fn_vResetTextureTransformV8();
+    IDirect3DDevice8_SetIndices(GLI_DX8_g_p_stDevice, GLI_g_p_stQuadIndexBuffer, (ubiU32)GLI_g_lNbVerticesInVB3D);
+    IDirect3DDevice8_SetStreamSource(GLI_DX8_g_p_stDevice, 0, GLI_g_p_stVB3DVertexBuffer, sizeof(GLI_tdstVertex3D));
+    IDirect3DDevice8_SetVertexShader(GLI_DX8_g_p_stDevice, GLI_C_ulVertex3DFVFV8);
+    IDirect3DDevice8_DrawIndexedPrimitive(GLI_DX8_g_p_stDevice, D3DPT_TRIANGLELIST, 0, 4, 0, 2);
+    {
+        ubiS32 lNb = GLI_g_lNbVerticesInVB3D + 4;
+        ubiS32 lFirst = GLI_g_lFirstUndrawnVertexInVB3D + 4;
+
+        GLI_g_lNbVerticesInVB3D = lNb;
+        GLI_g_lFirstUndrawnVertexInVB3D = lFirst;
+    }
+    GLI_BIG_GLOBALS->ulDrawMask = ulSavedDrawMask;
+    GLI_g_bWorldSpriteFlag = 0;
+    GLI_g_bDrawingWorldSprite = 0;
+}
+
+/* ==== Étage suivant d'un matériau multitexture (rendu en plusieurs passes) =============================== */
+
+/* Valeurs spéciales d'un élément de triangles indexés pour le pilote : ses données Direct3D (GLI_tdstDX8ElementData,
+ * pointées par GEO_tdstElementIndexedTriangles.p_stDX8Data ; DoCopyLM0 y lit le même champ) */
+typedef GLI_tdstDX8ElementData GLI_DX8_tdstSpecialValueForIndexedTrianglesElement;
+
+extern GLI_tdstMultiTextureMaterial *GLI_g_p_stCurrentMultiMaterial;
+extern GLI_tdstD3DMatrix GLI_DX8_g_stTextureMatrix;
+extern ubiS8 GLI_g_bZFuncEqual;
+
+ubiU32 GrassFX_bInProgress(void);
+void WAT_vRenderTextures(void);
+
+#define GLI_C_ucMultiStageNext 0x40             /* c_Flags : un étage suit (sinon : carte d'éclairage, supposé) */
+#define GLI_C_ucTexOpNoneV8 255                 /* étage inutilisé : passer au suivant */
+#define GLI_C_ucTexOpReflectionV8 9             /* étage de reflet : passer au suivant (supposé) */
+#define GLI_C_ucTexOpWater 10                   /* étage de l'eau (WAT_vRenderTextures, supposé) */
+#define GLI_C_ucColorOpModulate 2               /* c_ColorOperator : couleur de la texture × couleur des sommets */
+#define GLI_C_ulTexPropTileMask 3u              /* ulTextureProperties : répétition en U (1), en V (2) */
+#define GLI_C_ulSFXWaterV8 2u                   /* ulSFXOptions / ulSFXCaps : eau */
+#define GLI_C_ulNoLightMapUVSet 0xFFFFFFFFu
+#define GLI_C_ulPrepareModeNoLightMap 6         /* ulMode : pas de passe de carte d'éclairage (supposé) */
+#define GLI_C_ulPrepareModeCharacter 7          /* ulMode : passe permise pendant l'envoi d'un personnage (supposé) */
+#define GLI_C_ucUVSourceEnvV8 4                 /* c_UVSource : coordonnées calculées depuis les normales */
+#define GLI_C_xEnvMapScaleV8 0.5f
+#define D3DTOP_SELECTARG1_V8 2
+#define D3DTOP_MODULATE_V8 4
+#define D3DBLEND_SRCCOLOR 3
+#define D3DBLEND_DESTCOLOR 9
+#define D3DCMP_EQUAL_V8 3
+#define D3DCMP_LESSEQUAL_V8 4
+#define D3DTADDRESS_WRAP_V8 1
+#define D3DTADDRESS_CLAMP_V8 3
+#define D3DTTFF_COUNT2_V8 2
+#define D3DTSS_TCI_CAMERASPACENORMAL_V8 0x10000u
+#define D3DTS_TEXTURE0_V8 16
+
+/* Opérateurs de l'étage 0 (texture puis couleur des sommets pour les deux arguments) */
+static void GLI_fn_vSetStage0Ops(ubiU32 ulColorOp, ubiU32 ulAlphaOp)
+{
+    GLI_tdstDX8StageState *p_stStage = &GLI_DX8_g_stTextureStages.a_stStages[0];
+
+    GLI_fn_vSetTSS(0, &p_stStage->ulColorOp, D3DTSS_COLOROP, ulColorOp);
+    GLI_fn_vSetTSS(0, &p_stStage->ulColorArg1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+    GLI_fn_vSetTSS(0, &p_stStage->ulColorArg2, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+    GLI_fn_vSetTSS(0, &p_stStage->ulAlphaOp, D3DTSS_ALPHAOP, ulAlphaOp);
+    GLI_fn_vSetTSS(0, &p_stStage->ulAlphaArg1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+    GLI_fn_vSetTSS(0, &p_stStage->ulAlphaArg2, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
+}
+
+/* Passe : test alpha, mélange, opérateurs de l'étage 0, facteurs de mélange */
+static void GLI_fn_vSetPassStates(ubiU32 ulAlphaTest, ubiU32 ulAlphaBlend, ubiU32 ulColorOp, ubiU32 ulAlphaOp,
+                                  ubiU32 ulSrcBlend, ubiU32 ulDestBlend)
+{
+    GLI_fn_vSetRS(D3DRS_ALPHATESTENABLE, &GLI_DX8_g_stRenderStates.ulAlphaTestEnable, ulAlphaTest);
+    GLI_fn_vSetRS(D3DRS_ALPHABLENDENABLE, &GLI_DX8_g_stRenderStates.ulAlphaBlendEnable, ulAlphaBlend);
+    GLI_fn_vSetStage0Ops(ulColorOp, ulAlphaOp);
+    GLI_fn_vSetRS(D3DRS_SRCBLEND, &GLI_DX8_g_stRenderStates.ulSrcBlend, ulSrcBlend);
+    GLI_fn_vSetRS(D3DRS_DESTBLEND, &GLI_DX8_g_stRenderStates.ulDestBlend, ulDestBlend);
+}
+
+/* Répétition de la texture sur l'étage 0 */
+static void GLI_fn_vSetStage0Addressing(ubiU32 ulAddressU, ubiU32 ulAddressV)
+{
+    GLI_tdstDX8StageState *p_stStage = &GLI_DX8_g_stTextureStages.a_stStages[0];
+
+    GLI_fn_vSetTSS(0, &p_stStage->ulAddressU, D3DTSS_ADDRESSU, ulAddressU);
+    GLI_fn_vSetTSS(0, &p_stStage->ulAddressV, D3DTSS_ADDRESSV, ulAddressV);
+}
+
+/* Transformation des coordonnées de texture de l'étage ulStage, rangée en flottant */
+static void GLI_fn_vSetStageTextureTransform(ubiU32 ulStage, ubiU32 ulFlags)
+{
+    GLI_tdstDX8StageState *p_stStage = &GLI_DX8_g_stTextureStages.a_stStages[ulStage];
+
+    if ((float)ulFlags != p_stStage->xTextureTransformFlags) {
+        IDirect3DDevice8_SetTextureStageState(GLI_DX8_g_p_stDevice, ulStage, D3DTSS_TEXTURETRANSFORMFLAGS, ulFlags);
+        p_stStage->xTextureTransformFlags = (float)ulFlags;
+    }
+}
+#define GLI_fn_vSetStage0TextureTransform(ulFlags) GLI_fn_vSetStageTextureTransform(0, (ulFlags))
+
+/* Matrice de la carte d'éclairage sur l'étage ulStage : identité (2 x 2, sans défilement) ; la transformation des
+ * coordonnées n'est coupée que si GLI_g_bTextureTransformUsed est nul (qui passe alors à 1) ; sans répétition */
+static void GLI_fn_vSetLightMapMatrix(ubiU32 ulStage)
+{
+    GLI_tdstDX8StageState *p_stStage = &GLI_DX8_g_stTextureStages.a_stStages[ulStage];
+    GLI_tdstD3DMatrix *p_stM = &GLI_DX8_g_stTextureMatrix;
+    ubiU32 ulUsed = GLI_g_bTextureTransformUsed;
+
+    p_stM->m[2][0] = 0.0f;
+    p_stM->m[0][0] = 1.0f;
+    p_stM->m[1][1] = 1.0f;
+    p_stM->m[2][1] = 0.0f;
+    p_stM->m[0][1] = 0.0f;
+    p_stM->m[1][0] = 0.0f;
+    if (ulUsed == 0) {
+        GLI_fn_vSetStageTextureTransform(ulStage, D3DTTFF_DISABLE);
+        GLI_g_bTextureTransformUsed = 1;
+    }
+    IDirect3DDevice8_SetTransform(GLI_DX8_g_p_stDevice, D3DTS_TEXTURE0_V8 + ulStage, p_stM);
+    GLI_fn_vSetTSS(ulStage, &p_stStage->ulAddressU, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP_V8);
+    GLI_fn_vSetTSS(ulStage, &p_stStage->ulAddressV, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP_V8);
+}
+
+/* Passe de l'étage courant (GLI_g_p_stCurrentMultiMaterial) selon son opérateur ; faux : pas de mélange par les
+ * sommets à régler (fin directe), vrai : suite commune (coordonnées, matrice, texture) */
+static void GLI_fn_vPrepareStagePass(ubiU32 ulMode)
+{
+    GLI_tdstMultiTextureMaterial *p_stMM = GLI_g_p_stCurrentMultiMaterial;
+    GEO_tdstGeometricObject *p_stObj;
+    ACP_tdxBool bModulate = p_stMM->c_ColorOperator == GLI_C_ucColorOpModulate;
+
+    switch (p_stMM->c_Operator) {
+    case GLI_C_ucTexOpModulate:
+        /* passe opaque, puis transparence des sommets si l'objet en a pour cet étage */
+        GLI_fn_vSetPassStates(0, 0, bModulate ? D3DTOP_MODULATE_V8 : D3DTOP_SELECTARG1_V8,
+                              bModulate ? D3DTOP_MODULATE_V8 : D3DTOP_SELECTARG1_V8, D3DBLEND_ONE, D3DBLEND_ZERO);
+        p_stObj = GLI_BIG_GLOBALS->p_stCurrentObject;
+        if (p_stObj == NULL || p_stObj->d_dfVertexTransparency == NULL || p_stObj->bVT_Used_As_Sinus_Percent != 0
+            || ((void **)p_stObj->d_dfVertexTransparency)[GLI_g_p_stCurrentMultiMaterial->ulVTSource] == NULL)
+            break;
+        GLI_fn_vSetPassStates(0, 1, ulMode != 0 ? D3DTOP_SELECTARG1_V8 : D3DTOP_MODULATE_V8, D3DTOP_MODULATE_V8,
+                              D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
+        break;
+    case GLI_C_ucTexOpModulateAlpha:
+        GLI_fn_vSetPassStates(0, 1, bModulate ? D3DTOP_MODULATE_V8 : D3DTOP_SELECTARG1_V8, D3DTOP_MODULATE_V8,
+                              D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
+        GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 0);
+        break;
+    case GLI_C_ucTexOpSelect:
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_SELECTARG1_V8, D3DTOP_MODULATE_V8, D3DBLEND_SRCALPHA, D3DBLEND_ONE);
+        GLI_fn_vSetRS(D3DRS_FOGENABLE, &GLI_DX8_g_stRenderStates.ulFogEnable, 0);
+        break;
+    case GLI_C_ucTexOpAddColor:
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_MODULATE_V8, D3DTOP_MODULATE_V8, D3DBLEND_SRCALPHA, D3DBLEND_ONE);
+        GLI_fn_vSetRS(D3DRS_FOGENABLE, &GLI_DX8_g_stRenderStates.ulFogEnable, 0);
+        break;
+    case GLI_C_ucTexOpDisable:
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_SELECTARG1_V8, D3DTOP_SELECTARG1_V8, D3DBLEND_DESTCOLOR, D3DBLEND_ZERO);
+        break;
+    case GLI_C_ucTexOpBlend:
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_SELECTARG1_V8, D3DTOP_SELECTARG1_V8, D3DBLEND_DESTCOLOR,
+                              D3DBLEND_SRCCOLOR);
+        break;
+    case GLI_C_ucTexOpEnvironmentMap:
+        GLI_fn_vSetPassStates(1, 0, bModulate ? D3DTOP_MODULATE_V8 : D3DTOP_SELECTARG1_V8,
+                              bModulate ? D3DTOP_MODULATE_V8 : D3DTOP_SELECTARG1_V8, D3DBLEND_ONE, D3DBLEND_ZERO);
+        break;
+    case GLI_C_ucTexOpWater:
+        if ((GLI_BIG_GLOBALS->ulSFXOptions & GLI_C_ulSFXWaterV8) == GLI_C_ulSFXWaterV8
+            && (GLI_BIG_GLOBALS->ulSFXCaps & GLI_C_ulSFXWaterV8) == GLI_C_ulSFXWaterV8)
+            WAT_vRenderTextures();
+        break;
+    default:
+        break;
+    }
+}
+
+/* Texture de l'étage 0 : celle de l'étage courant */
+static void GLI_fn_vSetStage0Texture(void)
+{
+    GLI_tdstDX8StageState *p_stStage = &GLI_DX8_g_stTextureStages.a_stStages[0];
+
+    if (p_stStage->p_stTexture != GLI_g_p_stCurrentMultiMaterial->pst_Texture->p_stSpecParam) {
+        IDirect3DDevice8_SetTexture(GLI_DX8_g_p_stDevice, 0, GLI_g_p_stCurrentMultiMaterial->pst_Texture->p_stSpecParam);
+        p_stStage->p_stTexture = GLI_g_p_stCurrentMultiMaterial->pst_Texture->p_stSpecParam;
+    }
+}
+
+/* Coordonnées et matrice de texture de l'étage 0 d'après l'étage courant */
+static void GLI_fn_vSetStage0Coordinates(void)
+{
+    GLI_tdstMultiTextureMaterial *p_stMM = GLI_g_p_stCurrentMultiMaterial;
+    GLI_tdstDX8StageState *p_stStage = &GLI_DX8_g_stTextureStages.a_stStages[0];
+    GLI_tdstD3DMatrix *p_stM = &GLI_DX8_g_stTextureMatrix;
+    ubiU8 ucSource = p_stMM->c_UVSource;
+
+    if (ucSource < GLI_C_ucUVSourceEnvV8) {
+        if ((float)ucSource != p_stStage->xTexCoordIndex) {
+            IDirect3DDevice8_SetTextureStageState(GLI_DX8_g_p_stDevice, 0, D3DTSS_TEXCOORDINDEX, ucSource);
+            p_stStage->xTexCoordIndex = (float)p_stMM->c_UVSource;
+        }
+    } else if (ucSource == GLI_C_ucUVSourceEnvV8) {
+        if ((float)D3DTSS_TCI_CAMERASPACENORMAL_V8 != p_stStage->xTexCoordIndex) {
+            IDirect3DDevice8_SetTextureStageState(GLI_DX8_g_p_stDevice, 0, D3DTSS_TEXCOORDINDEX,
+                                                  D3DTSS_TCI_CAMERASPACENORMAL_V8);
+            p_stStage->xTexCoordIndex = (float)D3DTSS_TCI_CAMERASPACENORMAL_V8;
+        }
+    }
+    if (p_stMM->c_UVSource == GLI_C_ucUVSourceEnvV8) {
+        /* environnement : normale de [-1, 1] vers [0, 1] */
+        p_stM->m[0][0] = GLI_C_xEnvMapScaleV8;
+        p_stM->m[1][0] = 0.0f;
+        p_stM->m[0][1] = 0.0f;
+        p_stM->m[1][1] = GLI_C_xEnvMapScaleV8;
+        p_stM->m[2][0] = 0.0f;
+        p_stM->m[2][1] = 0.0f;
+        p_stM->m[3][0] = GLI_C_xEnvMapScaleV8;
+        p_stM->m[3][1] = GLI_C_xEnvMapScaleV8;
+    } else {
+        /* rotation, échelle et défilement de l'étage */
+        float xCos = p_stMM->xCurrentCosAngle, xScaleU = p_stMM->xScaleU, xSin, xScaleV;
+
+        p_stM->m[0][0] = xCos * xScaleU;
+        xSin = p_stMM->xCurrentSinAngle;
+        p_stM->m[1][0] = xSin * xScaleU;
+        xScaleV = p_stMM->xScaleV;
+        p_stM->m[0][1] = -xSin * xScaleV;
+        p_stM->m[1][1] = xCos * xScaleV;
+        p_stM->m[2][0] = p_stMM->xCurrentPosU;
+        p_stM->m[2][1] = p_stMM->xCurrentPosV;
+    }
+    GLI_fn_vSetStage0TextureTransform(D3DTTFF_COUNT2_V8);
+    IDirect3DDevice8_SetTransform(GLI_DX8_g_p_stDevice, D3DTS_TEXTURE0_V8, p_stM);
+}
+
+/* Passe de la carte d'éclairage : couleur de la carte × image (mélange DESTCOLOR, SRCCOLOR), coordonnées du jeu de
+ * l'élément, matrice identité, sans répétition. Marque la carte comme envoyée (BIG->ulUnknown5a590). */
+static void GLI_fn_vPrepareLightMapPass(GLI_tdstMultiTextureMaterial *p_stMM,
+                                        GLI_DX8_tdstSpecialValueForIndexedTrianglesElement *p_stSpecial)
+{
+    GLI_tdstDX8StageState *p_stStage = &GLI_DX8_g_stTextureStages.a_stStages[0];
+    void *p_vTexture;
+
+    if (p_stMM->c_Operator == GLI_C_ucTexOpEnvironmentMap && GLI_g_bZFuncEqual == 0) {
+        if (GrassFX_bInProgress() != 0) {
+            GLI_fn_vSetRS(D3DRS_ZFUNC, &GLI_DX8_g_stRenderStates.ulZFunc, D3DCMP_LESSEQUAL_V8);
+            GLI_g_bZFuncEqual = 0;
+        } else {
+            GLI_fn_vSetRS(D3DRS_ZFUNC, &GLI_DX8_g_stRenderStates.ulZFunc, D3DCMP_EQUAL_V8);
+            GLI_g_bZFuncEqual = 1;
+        }
+    }
+    GLI_fn_vSetPassStates(0, 1, D3DTOP_MODULATE_V8, D3DTOP_MODULATE_V8, D3DBLEND_DESTCOLOR, D3DBLEND_SRCCOLOR);
+    p_vTexture = GLI_BIG_GLOBALS->p_stLightMap->p_stSpecParam;
+    if (p_stStage->p_stTexture != p_vTexture) {
+        IDirect3DDevice8_SetTexture(GLI_DX8_g_p_stDevice, 0, p_vTexture);
+        p_stStage->p_stTexture = GLI_BIG_GLOBALS->p_stLightMap->p_stSpecParam;
+    }
+    if (p_stStage->xTexCoordIndex != (float)p_stSpecial->ulLightMapUVSet) {
+        IDirect3DDevice8_SetTextureStageState(GLI_DX8_g_p_stDevice, 0, D3DTSS_TEXCOORDINDEX,
+                                              p_stSpecial->ulLightMapUVSet);
+        p_stStage->xTexCoordIndex = (float)p_stSpecial->ulLightMapUVSet;
+    }
+    GLI_fn_vSetLightMapMatrix(0);
+    GLI_BIG_GLOBALS->ulUnknown5a590 = 1;
+}
+
+/* 0xef020 : prépare la passe suivante d'un matériau multitexture. Si un étage suit, GLI_g_p_stCurrentMultiMaterial
+ * y passe et l'étage 0 du pilote en reçoit les états (mélange selon l'opérateur, répétition, coordonnées, matrice
+ * et texture) : vrai ; les étages inutilisés ou de reflet sont sautés (*p_ulIndex avance). Sinon, passe de la carte
+ * d'éclairage de l'objet s'il en a une et qu'elle n'a pas encore été envoyée (vrai) ; à défaut, étage 0 remis en
+ * texture × sommets et test de profondeur rétabli : faux (pendant l'envoi d'un personnage, faux sans rien régler
+ * tant que la carte n'a pas été envoyée, sauf en mode 7). */
+ACP_tdxBool GLI_DX8_bPrepareNextRenderState(ubiU32 *p_ulIndex,
+                                            GLI_DX8_tdstSpecialValueForIndexedTrianglesElement *p_stSpecial,
+                                            ubiU32 ulMode)
+{
+    GLI_tdstMultiTextureMaterial *p_stMM = GLI_g_p_stCurrentMultiMaterial;
+
+    if (p_stMM->c_Flags & GLI_C_ucMultiStageNext) {
+        /* étage suivant */
+        if (p_stMM->c_Operator == GLI_C_ucTexOpEnvironmentMap && GLI_g_bZFuncEqual == 0) {
+            GLI_fn_vSetRS(D3DRS_ZFUNC, &GLI_DX8_g_stRenderStates.ulZFunc, D3DCMP_EQUAL_V8);
+            GLI_g_bZFuncEqual = 1;
+        }
+        p_stMM = ++GLI_g_p_stCurrentMultiMaterial;
+        if (p_stMM->c_Operator != GLI_C_ucTexOpNoneV8) {
+            switch (p_stMM->ulTextureProperties & GLI_C_ulTexPropTileMask) {
+            case 0: GLI_fn_vSetStage0Addressing(D3DTADDRESS_CLAMP_V8, D3DTADDRESS_CLAMP_V8); break;
+            case 1: GLI_fn_vSetStage0Addressing(D3DTADDRESS_WRAP_V8, D3DTADDRESS_CLAMP_V8); break;
+            case 2: GLI_fn_vSetStage0Addressing(D3DTADDRESS_CLAMP_V8, D3DTADDRESS_WRAP_V8); break;
+            default: GLI_fn_vSetStage0Addressing(D3DTADDRESS_WRAP_V8, D3DTADDRESS_WRAP_V8); break;
+            }
+        }
+        if (GLI_BIG_GLOBALS->bFogIsOn != 0)
+            GLI_fn_vSetRS(D3DRS_FOGENABLE, &GLI_DX8_g_stRenderStates.ulFogEnable, 1);
+        p_stMM = GLI_g_p_stCurrentMultiMaterial;
+        if (p_stMM->c_Operator == GLI_C_ucTexOpReflectionV8 || p_stMM->c_Operator == GLI_C_ucTexOpNoneV8) {
+            (*p_ulIndex)++;
+            return GLI_DX8_bPrepareNextRenderState(p_ulIndex, p_stSpecial, ulMode);
+        }
+        GLI_fn_vPrepareStagePass(ulMode);
+        GLI_fn_vSetStage0Coordinates();
+        GLI_fn_vSetStage0Texture();
+        return 1;
+    }
+    /* plus d'étage : carte d'éclairage */
+    if (GLI_BIG_GLOBALS->d_xRLILightMapU != NULL && GLI_BIG_GLOBALS->ulUnknown5a590 == 0 && p_stMM->pst_Texture != NULL
+        && GLI_BIG_GLOBALS->p_stLightMap != NULL && p_stSpecial->ulLightMapUVSet != GLI_C_ulNoLightMapUVSet
+        && ulMode != GLI_C_ulPrepareModeNoLightMap) {
+        GLI_fn_vPrepareLightMapPass(p_stMM, p_stSpecial);
+        return 1;
+    }
+    if (GLI_GetSendingACharacter() != 0 && GLI_BIG_GLOBALS->ulUnknown5a590 == 0
+        && ulMode != GLI_C_ulPrepareModeCharacter)
+        return 0;
+    GLI_fn_vSetStage0Ops(D3DTOP_MODULATE_V8, D3DTOP_MODULATE_V8);
+    if (GLI_g_bZFuncEqual != 0) {
+        GLI_fn_vSetRS(D3DRS_ZFUNC, &GLI_DX8_g_stRenderStates.ulZFunc, D3DCMP_LESSEQUAL_V8);
+        GLI_g_bZFuncEqual = 0;
+    }
+    return 0;
+}
+
+/* ==== Copie d'étages : texture et carte d'éclairage ====================================================== */
+
+#define GLI_C_ulReflectionNoLightMap 0x40u      /* ulReflectionType : pas de carte d'éclairage sur l'étage 1 (supposé) */
+#define D3DTOP_MODULATE2X_V8 5
+#define D3DTA_CURRENT_V8 1
+
+/* Répétition de la texture de l'étage courant sur l'étage 0 (bits de répétition en U et en V) */
+static void GLI_fn_vSetStage0AddressingFromMaterial(void)
+{
+    switch (GLI_g_p_stCurrentMultiMaterial->ulTextureProperties & GLI_C_ulTexPropTileMask) {
+    case 0: GLI_fn_vSetStage0Addressing(D3DTADDRESS_CLAMP_V8, D3DTADDRESS_CLAMP_V8); break;
+    case 1: GLI_fn_vSetStage0Addressing(D3DTADDRESS_WRAP_V8, D3DTADDRESS_CLAMP_V8); break;
+    case 2: GLI_fn_vSetStage0Addressing(D3DTADDRESS_CLAMP_V8, D3DTADDRESS_WRAP_V8); break;
+    default: GLI_fn_vSetStage0Addressing(D3DTADDRESS_WRAP_V8, D3DTADDRESS_WRAP_V8); break;
+    }
+}
+
+/* 0xf2530 : étages de la carte d'éclairage, sans mélange ni test alpha, profondeur écrite. Étage 0 : texture du
+ * matériau × couleur des sommets, ses coordonnées et sa matrice ; étage 1 (sauf objet marqué sans carte, où l'alpha
+ * vient seul de la texture) : résultat × carte d'éclairage × 2, coordonnées du jeu de la carte de l'élément en
+ * cours. Matrice identité et sans répétition sur l'étage 1 dans les deux cas. */
+void GLI_DRV_vDoCopyLM0(void)
+{
+    GEO_tdstGeometricObject *p_stObj = GLI_BIG_GLOBALS->p_stCurrentObject;
+    GLI_tdstDX8ElementData *p_stData =
+        ((GEO_tdstElementIndexedTriangles *)p_stObj->d_stListOfElements[GLI_BIG_GLOBALS->xCurrentElementIndex])
+            ->p_stDX8Data;
+    GLI_tdstDX8StageState *p_stStage1 = &GLI_DX8_g_stTextureStages.a_stStages[1];
+
+    GLI_fn_vSetRS(D3DRS_ALPHATESTENABLE, &GLI_DX8_g_stRenderStates.ulAlphaTestEnable, 0);
+    GLI_fn_vSetRS(D3DRS_ALPHABLENDENABLE, &GLI_DX8_g_stRenderStates.ulAlphaBlendEnable, 0);
+    GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 1);
+    GLI_fn_vSetStage0AddressingFromMaterial();
+    if (GLI_BIG_GLOBALS->p_stCurrentObject->ulReflectionType & GLI_C_ulReflectionNoLightMap) {
+        GLI_fn_vSetStage0Ops(D3DTOP_MODULATE_V8, D3DTOP_SELECTARG1_V8);
+        GLI_fn_vSetStage0Texture();
+        GLI_fn_vSetStage0Coordinates();
+    } else {
+        GLI_fn_vSetStage0Ops(D3DTOP_MODULATE_V8, D3DTOP_MODULATE_V8);
+        GLI_fn_vSetStage0Texture();
+        GLI_fn_vSetStage0Coordinates();
+        GLI_fn_vSetTSS(1, &p_stStage1->ulColorOp, D3DTSS_COLOROP, D3DTOP_MODULATE2X_V8);
+        GLI_fn_vSetTSS(1, &p_stStage1->ulColorArg1, D3DTSS_COLORARG1, D3DTA_CURRENT_V8);
+        GLI_fn_vSetTSS(1, &p_stStage1->ulColorArg2, D3DTSS_COLORARG2, D3DTA_TEXTURE);
+        GLI_fn_vSetTSS(1, &p_stStage1->ulAlphaOp, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1_V8);
+        GLI_fn_vSetTSS(1, &p_stStage1->ulAlphaArg1, D3DTSS_ALPHAARG1, D3DTA_CURRENT_V8);
+        GLI_fn_vSetTSS(1, &p_stStage1->ulAlphaArg2, D3DTSS_ALPHAARG2, D3DTA_TEXTURE);
+        if (p_stStage1->p_stTexture != GLI_BIG_GLOBALS->p_stLightMap->p_stSpecParam) {
+            IDirect3DDevice8_SetTexture(GLI_DX8_g_p_stDevice, 1, GLI_BIG_GLOBALS->p_stLightMap->p_stSpecParam);
+            p_stStage1->p_stTexture = GLI_BIG_GLOBALS->p_stLightMap->p_stSpecParam;
+        }
+        if (p_stStage1->xTexCoordIndex != (float)p_stData->ulLightMapUVSet) {
+            IDirect3DDevice8_SetTextureStageState(GLI_DX8_g_p_stDevice, 1, D3DTSS_TEXCOORDINDEX,
+                                                  p_stData->ulLightMapUVSet);
+            p_stStage1->xTexCoordIndex = (float)p_stData->ulLightMapUVSet;
+        }
+    }
+    GLI_fn_vSetLightMapMatrix(1);
+}
+
+/* ==== Choix des textures : rendu transparent ============================================================= */
+
+void GLI_DX8_vUseCurrentLightSet(void);
+
+#define D3DTOP_DISABLE_V8 1
+
+/* Paramètres de brouillard demandés transmis au pilote. Sic : l'original teste « (appliqués != demandés ||
+ * demandés != NULL) && demandés != NULL », toujours vrai pour des paramètres non nuls : ils sont retransmis à chaque
+ * fois (le test « ont changé » voulu est sans effet). */
+static void GLI_fn_vSendFogParams(void)
+{
+    tdstFogParams *p_stFog = GLI_BIG_GLOBALS->p_stFogParams;
+
+    if (p_stFog != NULL) {
+        GLI_vSetFogParams(p_stFog);
+        GLI_BIG_GLOBALS->p_stAppliedFogParams = GLI_BIG_GLOBALS->p_stFogParams;
+    }
+}
+
+/* Brouillard selon BIG->bFogIsOn : coupé, ou paramètres transmis et brouillard posé (rien sans paramètres) */
+static void GLI_fn_vApplyFog(void)
+{
+    if (GLI_BIG_GLOBALS->bFogIsOn == 0) {
+        GLI_fn_vSetRS(D3DRS_FOGENABLE, &GLI_DX8_g_stRenderStates.ulFogEnable, 0);
+        return;
+    }
+    if (GLI_BIG_GLOBALS->p_stFogParams == NULL)
+        return;
+    GLI_fn_vSendFogParams();
+    GLI_fn_vSetRS(D3DRS_FOGENABLE, &GLI_DX8_g_stRenderStates.ulFogEnable, 1);
+}
+
+/* La transparence par sommet de l'objet en cours s'applique-t-elle à l'étage courant ? */
+static ACP_tdxBool GLI_fn_bObjectHasVertexTransparency(void)
+{
+    GEO_tdstGeometricObject *p_stObj = GLI_BIG_GLOBALS->p_stCurrentObject;
+
+    return p_stObj != NULL && p_stObj->d_dfVertexTransparency != NULL && p_stObj->bVT_Used_As_Sinus_Percent == 0
+           && ((void **)p_stObj->d_dfVertexTransparency)[GLI_g_p_stCurrentMultiMaterial->ulVTSource] != NULL;
+}
+
+/* Étage 1 coupé (couleur et alpha) */
+static void GLI_fn_vDisableStage1(void)
+{
+    GLI_tdstDX8StageState *p_stStage1 = &GLI_DX8_g_stTextureStages.a_stStages[1];
+
+    GLI_fn_vSetTSS(1, &p_stStage1->ulColorOp, D3DTSS_COLOROP, D3DTOP_DISABLE_V8);
+    GLI_fn_vSetTSS(1, &p_stStage1->ulColorArg1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+    GLI_fn_vSetTSS(1, &p_stStage1->ulColorArg2, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+    GLI_fn_vSetTSS(1, &p_stStage1->ulAlphaOp, D3DTSS_ALPHAOP, D3DTOP_DISABLE_V8);
+    GLI_fn_vSetTSS(1, &p_stStage1->ulAlphaArg1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+    GLI_fn_vSetTSS(1, &p_stStage1->ulAlphaArg2, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
+}
+
+/* Faces cachées coupées (mode rangé en flottant) */
+static void GLI_fn_vSetCullNone(void)
+{
+    if ((float)D3DCULL_NONE != GLI_DX8_g_stRenderStates.xCullMode) {
+        IDirect3DDevice8_SetRenderState(GLI_DX8_g_p_stDevice, D3DRS_CULLMODE, D3DCULL_NONE);
+        GLI_DX8_g_stRenderStates.xCullMode = (float)D3DCULL_NONE;
+    }
+}
+
+/* Mélange du premier étage texturé selon son opérateur ; vrai si la transparence par sommet peut s'y ajouter */
+static ACP_tdxBool GLI_fn_bSetTransparentPass(void)
+{
+    GLI_tdstMultiTextureMaterial *p_stMM = GLI_g_p_stCurrentMultiMaterial;
+
+    switch (p_stMM->c_Operator) {
+    case GLI_C_ucTexOpModulateAlpha:
+        GLI_fn_vApplyFog();
+        GLI_fn_vSetPassStates(0, 1, p_stMM->c_ColorOperator == GLI_C_ucColorOpModulate ? D3DTOP_MODULATE_V8
+                                                                                     : D3DTOP_SELECTARG1_V8,
+                              D3DTOP_MODULATE_V8, D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
+        return 0;
+    case GLI_C_ucTexOpEnvironmentMap:
+        if (p_stMM->c_ColorOperator == GLI_C_ucColorOpModulate)
+            GLI_fn_vSetPassStates(1, 0, D3DTOP_MODULATE_V8, D3DTOP_MODULATE_V8, D3DBLEND_ONE, D3DBLEND_ZERO);
+        else
+            GLI_fn_vSetPassStates(1, 0, D3DTOP_SELECTARG1_V8, D3DTOP_SELECTARG1_V8, D3DBLEND_ONE, D3DBLEND_ZERO);
+        return 0;
+    case GLI_C_ucTexOpDisable:
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_SELECTARG1_V8, D3DTOP_SELECTARG1_V8, D3DBLEND_DESTCOLOR, D3DBLEND_ZERO);
+        return 1;
+    case GLI_C_ucTexOpBlend:
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_SELECTARG1_V8, D3DTOP_SELECTARG1_V8, D3DBLEND_DESTCOLOR,
+                              D3DBLEND_SRCCOLOR);
+        return 1;
+    case GLI_C_ucTexOpSelect:
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_SELECTARG1_V8, D3DTOP_MODULATE_V8, D3DBLEND_SRCALPHA, D3DBLEND_ONE);
+        GLI_fn_vSendFogParams();
+        GLI_fn_vSetRS(D3DRS_FOGENABLE, &GLI_DX8_g_stRenderStates.ulFogEnable, 0);
+        return 0;
+    case GLI_C_ucTexOpAddColor:
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_MODULATE_V8, D3DTOP_MODULATE_V8, D3DBLEND_SRCALPHA, D3DBLEND_ONE);
+        GLI_fn_vSendFogParams();
+        GLI_fn_vSetRS(D3DRS_FOGENABLE, &GLI_DX8_g_stRenderStates.ulFogEnable, 0);
+        return 0;
+    default:
+        GLI_fn_vApplyFog();
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_MODULATE_V8, D3DTOP_MODULATE_V8, D3DBLEND_SRCALPHA,
+                              D3DBLEND_INVSRCALPHA);
+        return 0;
+    }
+}
+
+/* 0xf6d70 : états du rendu transparent du matériau en cours (BIG->p_stCurrentAnimatedMaterial, premier étage) :
+ * étage 1 coupé, lumières, sans faces cachées ; selon l'opérateur, mélange et brouillard, puis répétition, texture,
+ * coordonnées et matrice de l'étage 0 ; transparence par sommet ajoutée pour les opérateurs 0 et 5. Sans texture :
+ * couleur des sommets seule, mélangée par son alpha. Étage inutilisé (255) : rien après les lumières. */
+void GLI_vDoTransparentTextureSelection(void)
+{
+    GLI_tdstMultiTextureMaterial *p_stMM;
+    ACP_tdxBool bVertexTransparency;
+
+    GLI_g_p_stCurrentMultiMaterial = GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->a_stMultiMaterial;
+    GLI_fn_vDisableStage1();
+    GLI_BIG_GLOBALS->ulUnknown5a590 = 0;
+    GLI_DX8_vUseCurrentLightSet();
+    GLI_fn_vSetCullNone();
+    p_stMM = GLI_g_p_stCurrentMultiMaterial;
+    if (p_stMM->c_Operator == GLI_C_ucTexOpNoneV8)
+        return;
+    if (p_stMM->pst_Texture == NULL || p_stMM->pst_Texture->bIsAvailable == 0) {
+        GLI_fn_vApplyFog();
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_SELECTARG2_V8, D3DTOP_SELECTARG2_V8, D3DBLEND_SRCALPHA,
+                              D3DBLEND_INVSRCALPHA);
+        return;
+    }
+    bVertexTransparency = GLI_fn_bSetTransparentPass();
+    GLI_fn_vSetStage0AddressingFromMaterial();
+    GLI_fn_vSetStage0Texture();
+    GLI_fn_vSetStage0Coordinates();
+    if (bVertexTransparency && GLI_fn_bObjectHasVertexTransparency())
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_MODULATE_V8, D3DTOP_MODULATE_V8, D3DBLEND_SRCALPHA,
+                              D3DBLEND_INVSRCALPHA);
+}
+
+/* 0xf5600 : états du rendu des sprites générés (matériau en cours, premier étage) : sans faces cachées, répétition,
+ * brouillard, lumières ; mélange et écriture de profondeur selon l'opérateur ; puis coordonnées, matrice et texture
+ * de l'étage 0. Sans texture : couleur des sommets mélangée par son alpha, profondeur écrite, étage 0 sans texture. */
+void GLI_vDoTransparentTextureSelectionForSpritegen(void)
+{
+    GLI_tdstDX8StageState *p_stStage = &GLI_DX8_g_stTextureStages.a_stStages[0];
+
+    GLI_g_p_stCurrentMultiMaterial = GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->a_stMultiMaterial;
+    GLI_fn_vSetCullNone();
+    if (GLI_g_p_stCurrentMultiMaterial->pst_Texture == NULL) {
+        GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 1);
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_SELECTARG2_V8, D3DTOP_SELECTARG2_V8, D3DBLEND_SRCALPHA,
+                              D3DBLEND_INVSRCALPHA);
+        if (p_stStage->p_stTexture != NULL) {
+            IDirect3DDevice8_SetTexture(GLI_DX8_g_p_stDevice, 0, NULL);
+            p_stStage->p_stTexture = NULL;
+        }
+        return;
+    }
+    GLI_fn_vSetStage0AddressingFromMaterial();
+    GLI_fn_vApplyFog();
+    GLI_DX8_vUseCurrentLightSet();
+    switch (GLI_g_p_stCurrentMultiMaterial->c_Operator) {
+    case GLI_C_ucTexOpModulate:
+        GLI_fn_vSetPassStates(0, 0, D3DTOP_MODULATE_V8, D3DTOP_MODULATE_V8, D3DBLEND_ONE, D3DBLEND_ZERO);
+        GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 1);
+        break;
+    case GLI_C_ucTexOpModulateAlpha:
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_MODULATE_V8, D3DTOP_MODULATE_V8, D3DBLEND_SRCALPHA,
+                              D3DBLEND_INVSRCALPHA);
+        GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 0);
+        break;
+    case GLI_C_ucTexOpSelect:
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_SELECTARG1_V8, D3DTOP_MODULATE_V8, D3DBLEND_SRCALPHA, D3DBLEND_ONE);
+        GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 0);
+        GLI_fn_vSetRS(D3DRS_FOGENABLE, &GLI_DX8_g_stRenderStates.ulFogEnable, 0);
+        break;
+    case GLI_C_ucTexOpAddColor:
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_MODULATE_V8, D3DTOP_MODULATE_V8, D3DBLEND_SRCALPHA, D3DBLEND_ONE);
+        GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 0);
+        GLI_fn_vSetRS(D3DRS_FOGENABLE, &GLI_DX8_g_stRenderStates.ulFogEnable, 0);
+        break;
+    case GLI_C_ucTexOpDisable:
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_SELECTARG1_V8, D3DTOP_SELECTARG1_V8, D3DBLEND_DESTCOLOR, D3DBLEND_ZERO);
+        break;
+    case GLI_C_ucTexOpBlend:
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_SELECTARG1_V8, D3DTOP_SELECTARG1_V8, D3DBLEND_DESTCOLOR,
+                              D3DBLEND_SRCCOLOR);
+        break;
+    case GLI_C_ucTexOpEnvironmentMap:
+        GLI_fn_vSetPassStates(1, 0, D3DTOP_MODULATE_V8, D3DTOP_MODULATE_V8, D3DBLEND_ONE, D3DBLEND_ZERO);
+        GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 1);
+        break;
+    default:
+        break;
+    }
+    GLI_fn_vSetStage0Coordinates();
+    GLI_fn_vSetStage0Texture();
+}
+
+/* ==== Choix des textures : rendu opaque ================================================================== */
+
+extern MAT_tdstTransformation *GLI_g_p_stCurrentStackMatrix;
+
+#define GLI_C_ulDrawMaskNoTransparencyV8 0x00000008u /* ulCurrentDrawMask : alpha global ignoré */
+#define GLI_C_ulDrawMaskCullingV8 0x00000400u   /* ulCurrentDrawMask : faces arrière cachées */
+#define GLI_C_ulDrawMaskBackSideV8 0x00080000u  /* ulCurrentDrawMask : sens des faces inversé (supposé) */
+#define GLI_C_ulDrawMaskFlipSideV8 0x02000000u  /* ulDrawMask : choix du sens des faces inversé (supposé) */
+#define GLI_C_ulRenderFlagTransparentV8b 0x8000u
+#define GLI_C_xOpaqueAlphaV8 0.98f              /* alpha global en dessous duquel le rendu est transparent */
+
+/* Mode de faces cachées mémorisé (rangé en flottant) */
+static void GLI_fn_vSetCullModeV8(ubiU32 ulCull)
+{
+    if ((float)ulCull != GLI_DX8_g_stRenderStates.xCullMode) {
+        IDirect3DDevice8_SetRenderState(GLI_DX8_g_p_stDevice, D3DRS_CULLMODE, ulCull);
+        GLI_DX8_g_stRenderStates.xCullMode = (float)ulCull;
+    }
+}
+
+/* Faces cachées d'après le masque de dessin, sens inversé pour une caméra miroir (comme gli_v7.c) */
+static void GLI_fn_vApplyCullingV8(void)
+{
+    GLI_tdstCamera *p_stCam = GLI_BIG_GLOBALS->p_stCurrentCamera;
+    ubiU32 ulMask = GLI_BIG_GLOBALS->ulCurrentDrawMask;
+    ubiS32 bBack;
+
+    if (!(ulMask & GLI_C_ulDrawMaskCullingV8)) {
+        GLI_fn_vSetCullModeV8(D3DCULL_NONE);
+        return;
+    }
+    if (GLI_BIG_GLOBALS->ulDrawMask & GLI_C_ulDrawMaskFlipSideV8)
+        bBack = (ulMask & GLI_C_ulDrawMaskBackSideV8) != 0;
+    else
+        bBack = (ulMask & GLI_C_ulDrawMaskBackSideV8) == 0;
+    if (p_stCam == NULL || p_stCam->bCameraIsMirrored == 0)
+        GLI_fn_vSetCullModeV8(bBack ? D3DCULL_CW : D3DCULL_CCW);
+    else
+        GLI_fn_vSetCullModeV8(bBack ? D3DCULL_CCW : D3DCULL_CW);
+}
+
+/* Rendu transparent demandé : drapeau posé, texture à alpha si elle n'a pas de couleur de transparence */
+static void GLI_fn_vSetTransparentRenderingV8(ACP_tdxBool bTextured)
+{
+    GLI_BIG_GLOBALS->ulRenderFlags |= GLI_C_ulRenderFlagTransparentV8b;
+    if (bTextured && !(GLI_g_p_stCurrentMultiMaterial->pst_Texture->lTextureCaps & TEX_C_ulCapsChromakey))
+        GLI_BIG_GLOBALS->bTextureWithAlpha = 1;
+}
+
+/* Mélange et écriture de profondeur du rendu opaque selon l'opérateur du premier étage (texturé) */
+static void GLI_fn_vSetOpaquePass(void)
+{
+    GLI_tdstMultiTextureMaterial *p_stMM = GLI_g_p_stCurrentMultiMaterial;
+
+    switch (p_stMM->c_Operator) {
+    case GLI_C_ucTexOpEnvironmentMap:
+        GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 1);
+        if (GLI_g_p_stCurrentMultiMaterial->c_ColorOperator == GLI_C_ucColorOpModulate)
+            GLI_fn_vSetPassStates(1, 0, D3DTOP_MODULATE_V8, D3DTOP_MODULATE_V8, D3DBLEND_ONE, D3DBLEND_ZERO);
+        else
+            GLI_fn_vSetPassStates(1, 0, D3DTOP_SELECTARG1_V8, D3DTOP_SELECTARG1_V8, D3DBLEND_ONE, D3DBLEND_ZERO);
+        GLI_fn_vSetCullModeV8(D3DCULL_NONE);
+        break;
+    case GLI_C_ucTexOpModulate:
+        GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 1);
+        if (GLI_g_p_stCurrentMultiMaterial->c_ColorOperator == GLI_C_ucColorOpModulate)
+            GLI_fn_vSetPassStates(0, 0, D3DTOP_MODULATE_V8, D3DTOP_MODULATE_V8, D3DBLEND_ONE, D3DBLEND_ZERO);
+        else
+            GLI_fn_vSetPassStates(0, 0, D3DTOP_SELECTARG1_V8, D3DTOP_SELECTARG1_V8, D3DBLEND_ONE, D3DBLEND_ZERO);
+        break;
+    case GLI_C_ucTexOpDisable:
+        GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 1);
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_SELECTARG1_V8, D3DTOP_SELECTARG1_V8, D3DBLEND_DESTCOLOR, D3DBLEND_ZERO);
+        break;
+    case GLI_C_ucTexOpBlend:
+        GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 1);
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_SELECTARG1_V8, D3DTOP_SELECTARG1_V8, D3DBLEND_DESTCOLOR,
+                              D3DBLEND_SRCCOLOR);
+        break;
+    case GLI_C_ucTexOpSelect:
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_SELECTARG1_V8, D3DTOP_MODULATE_V8, D3DBLEND_SRCALPHA, D3DBLEND_ONE);
+        GLI_fn_vSetRS(D3DRS_FOGENABLE, &GLI_DX8_g_stRenderStates.ulFogEnable, 0);
+        break;
+    case GLI_C_ucTexOpAddColor:
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_SELECTARG1_V8, D3DTOP_MODULATE_V8, D3DBLEND_SRCALPHA, D3DBLEND_ONE);
+        GLI_fn_vSetRS(D3DRS_FOGENABLE, &GLI_DX8_g_stRenderStates.ulFogEnable, 0);
+        GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 0);
+        break;
+    case GLI_C_ucTexOpReflectionV8:
+    case GLI_C_ucTexOpNoneV8:
+        break;
+    default:
+        GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 1);
+        break;
+    }
+}
+
+/* 0xf8e00 : états du rendu du matériau en cours (BIG->p_stCurrentAnimatedMaterial, premier étage). Normales
+ * renormalisées si la matrice courante a une échelle ; étage 1 coupé. Rendu transparent (opérateur transparent,
+ * alpha global sous 0.98, transparence par sommet d'un objet de triangles) : drapeau posé, et sauf transparence par
+ * sommet, coordonnées et matrice de l'étage 0. Sinon : lumières, brouillard, faces cachées, mélange selon
+ * l'opérateur (transparence par sommet en plus), répétition, texture, coordonnées et matrice ; sans texture :
+ * couleur des sommets seule. */
+void GLI_DRV_vDoOpaqueTextureSelection(void)
+{
+    GEO_tdstGeometricObject *p_stObj;
+    GLI_tdstTexture *p_stTexture;
+    ACP_tdxBool bTextured = 0;
+    ubiS32 eType = GLI_g_p_stCurrentStackMatrix->eType;
+    ubiU8 ucOp;
+
+    /* types de matrice avec échelle */
+    if (eType == MAT_C_ucRotation || eType >= MAT_C_ucNbTypes || eType < MAT_C_ucZoom)
+        GLI_fn_vSetRS(D3DRS_NORMALIZENORMALS, &GLI_DX8_g_stRenderStates.ulNormalizeNormals, 0);
+    else
+        GLI_fn_vSetRS(D3DRS_NORMALIZENORMALS, &GLI_DX8_g_stRenderStates.ulNormalizeNormals, 1);
+    GLI_g_p_stCurrentMultiMaterial = GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->a_stMultiMaterial;
+    GLI_BIG_GLOBALS->ulUnknown5a590 = 0;
+    p_stTexture = GLI_g_p_stCurrentMultiMaterial->pst_Texture;
+    if (p_stTexture != NULL && p_stTexture->bIsAvailable != 0)
+        bTextured = 1;
+    GLI_BIG_GLOBALS->bTextureWithAlpha = 0;
+    GLI_fn_vDisableStage1();
+    if (GLI_BIG_GLOBALS->lDrawMirrorMode != 0)
+        GLI_BIG_GLOBALS->lDrawMirrorMode = GLI_C_lDrawMirrorOn;
+    /* rendu transparent ? */
+    if (bTextured) {
+        ucOp = GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->a_stMultiMaterial[0].c_Operator;
+        if (ucOp == GLI_C_ucTexOpModulateAlpha || ucOp <= GLI_C_ucTexOpSelect || ucOp == GLI_C_ucTexOpBlend) {
+            GLI_fn_vSetTransparentRenderingV8(bTextured);
+            GLI_fn_vSetStage0Coordinates();
+            return;
+        }
+    }
+    if (!(GLI_BIG_GLOBALS->ulCurrentDrawMask & GLI_C_ulDrawMaskNoTransparencyV8)
+        && GLI_BIG_GLOBALS->xGlobalAlpha < GLI_C_xOpaqueAlphaV8) {
+        GLI_fn_vSetTransparentRenderingV8(bTextured);
+        GLI_fn_vSetStage0Coordinates();
+        return;
+    }
+    p_stObj = GLI_BIG_GLOBALS->p_stCurrentObject;
+    if (p_stObj != NULL && p_stObj->d_dfVertexTransparency != NULL && p_stObj->bVT_Used_As_Sinus_Percent == 0
+        && ((void **)p_stObj->d_dfVertexTransparency)[GLI_g_p_stCurrentMultiMaterial->ulVTSource] != NULL
+        && p_stObj->d_xListOfElementsTypes[0] == GEO_C_xElementIndexedTriangles) {
+        GLI_fn_vSetTransparentRenderingV8(bTextured);
+        return;
+    }
+    /* rendu opaque */
+    GLI_DX8_vUseCurrentLightSet();
+    GLI_BIG_GLOBALS->ulRenderFlags &= ~GLI_C_ulRenderFlagTransparentV8b;
+    GLI_fn_vApplyFog();
+    GLI_fn_vApplyCullingV8();
+    if (!bTextured) {
+        GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 1);
+        GLI_fn_vSetPassStates(0, 0, D3DTOP_SELECTARG2_V8, D3DTOP_SELECTARG2_V8, D3DBLEND_ONE, D3DBLEND_ZERO);
+        GLI_fn_vApplyFog();
+        if (GLI_DX8_g_stTextureStages.a_stStages[0].p_stTexture != NULL) {
+            IDirect3DDevice8_SetTexture(GLI_DX8_g_p_stDevice, 0, NULL);
+            GLI_DX8_g_stTextureStages.a_stStages[0].p_stTexture = NULL;
+        }
+        return;
+    }
+    GLI_fn_vSetOpaquePass();
+    if (GLI_fn_bObjectHasVertexTransparency()) {
+        GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 0);
+        GLI_fn_vSetPassStates(0, 1, D3DTOP_MODULATE_V8, D3DTOP_MODULATE_V8, D3DBLEND_SRCALPHA,
+                              D3DBLEND_INVSRCALPHA);
+    }
+    GLI_fn_vSetStage0AddressingFromMaterial();
+    GLI_fn_vSetStage0Texture();
+    GLI_fn_vSetStage0Coordinates();
+}

@@ -1385,7 +1385,7 @@ ubiU8 GLI_DX8_bDuplicateVertexBufferForIndexedTriangleElement(GEO_tdstGeometricO
     p_stData->ulFirstVertex = *p_ulOffset;
     p_stData->ulUnknown38 = p_stSrcData->ulFirstVertex;
     p_stData->ulNbVertices = p_stSrcData->ulNbVertices;
-    p_stData->ulUnknown04 = p_stSrcData->ulUnknown04;
+    p_stData->ulLightMapUVSet = p_stSrcData->ulLightMapUVSet;
     p_stData->a5_p_stExtraBuffers[0] = NULL;
     p_stData->a5_p_stExtraBuffers[1] = NULL;
     p_stData->a5_p_stExtraBuffers[2] = NULL;
@@ -1449,7 +1449,9 @@ static void GLI_fn_vSetTransparentRendering(ubiU8 bTextured)
     GLI_BIG_GLOBALS->bTextureWithAlpha = 1;
 }
 
-/* Brouillard du rendu opaque : paramètres transmis s'ils ont changé, état de rendu mémorisé */
+/* Brouillard du rendu opaque : paramètres transmis, état de rendu mémorisé. Sic : l'original teste « appliqués !=
+ * demandés || demandés != NULL », toujours vrai ici : les paramètres sont retransmis à chaque fois (corrigé en vague
+ * 8 : le C testait « == NULL » et sautait l'envoi quand ils n'avaient pas changé). */
 static void GLI_fn_vApplyFogForOpaque(void)
 {
     tdstFogParams *p_stFog;
@@ -1464,7 +1466,7 @@ static void GLI_fn_vApplyFogForOpaque(void)
     p_stFog = GLI_BIG_GLOBALS->p_stFogParams;
     if (p_stFog == NULL)
         return;
-    if (GLI_BIG_GLOBALS->p_stAppliedFogParams != p_stFog || p_stFog == NULL) {
+    if (GLI_BIG_GLOBALS->p_stAppliedFogParams != p_stFog || p_stFog != NULL) {
         GLI_vSetFogParams(p_stFog);
         GLI_BIG_GLOBALS->p_stAppliedFogParams = GLI_BIG_GLOBALS->p_stFogParams;
     }

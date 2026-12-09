@@ -315,7 +315,7 @@ tdstNodeInterpret *LNK_fn_p_Init(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_
     R3_CopyWord(&p_stActor->a_stCutPoints[1].stOtherPosition.xY, &p_stActor->a_stCutPoints[1].stPosition.xY);
     R3_CopyWord(&p_stActor->a_stCutPoints[1].stOtherPosition.xZ, &p_stActor->a_stCutPoints[1].stPosition.xZ);
     p_stActor->lValue1498 = 0;
-    p_stActor->ulHasPartner1494 = (p_stActor->bHasPartner != 0);
+    p_stActor->lReceiveFrame = (p_stActor->bHasPartner != 0);
     p_stActor->ucFlag1484 = 0;
     p_stActor->lValue14b4 = 1;
     LNK_fn_vReturnInteger(p_stParam, 1);

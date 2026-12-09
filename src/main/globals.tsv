@@ -6,3 +6,5 @@ GAM_g_szLocalizedText5	0x1ef800	200	char[] : texte localisé n° 5
 GAM_g_szLocalizedText6	0x1ef738	200	char[] : texte localisé n° 6
 GAM_g_szLocalizedText7	0x1ef670	200	char[] : texte localisé n° 7
 EngMain_g_ucModuleId	0x12b78	1	ubiU8 : identifiant d un module auprès d Erm, attribué par fn_v_EngMain_GlobalInitBeforeCreateFrame (255 : non attribué ; module supposé)
+MAIN_g_hRestoringDataBitmap	0x20a8b0	4	HBITMAP : image « restauration des données » dessinée par fn_vDisplayRestoringDataBitmap
+GAM_g_p_fnReadInputLoop	0x10ef8	4	void (*)(void) : lecture des entrées de chaque trame (fn_vEngineReadInput, ou fn_vEmptyFunction sans le focus)

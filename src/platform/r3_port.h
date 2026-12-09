@@ -45,6 +45,8 @@ void *malloc(R3_size_t ulSize);
 void free(void *p_vBlock);
 void *realloc(void *p_vBlock, R3_size_t ulSize);
 void qsort(void *p_vBase, R3_size_t ulCount, R3_size_t ulSize, int (*p_fnCompare)(const void *, const void *));
+void *bsearch(const void *p_vKey, const void *p_vBase, R3_size_t ulCount, R3_size_t ulSize,
+              int (*p_fnCompare)(const void *, const void *));
 
 /* ---- Formatage (nombre variable d'arguments : voir tools/imports.py) ---- */
 int sprintf(char *szDst, const char *szFormat, ...);
@@ -202,6 +204,8 @@ void *LoadKeyboardLayoutA(const char *szLayoutName, ubiU32 ulFlags);
 ubiS32 DirectInput8Create(void *hInstance, ubiU32 ulVersion, const void *p_stRefIID, void **p_p_vOut,
                           void *p_vOuter);
 ubiS32 time(ubiS32 *p_lTime);
+char *ctime(const ubiS32 *p_lTime);           /* lot menus, vague 8 (time_t de la MSL : 32 bits) */
+double difftime(ubiS32 lTime1, ubiS32 lTime0);
 ubiU32 strtoul(const char *szString, char **p_szEnd, int iBase);
 double atof(const char *szString);
 int mkdir(const char *szPath, ...);
@@ -235,5 +239,36 @@ void *GetDC(void *hWnd);
 ubiS32 ReleaseDC(void *hWnd, void *hDC);
 ubiU32 SetTextColor(void *hDC, ubiU32 ulColor);
 ubiS32 DrawTextA(void *hDC, const char *szText, ubiS32 lCount, R3_RECT *p_stRect, ubiU32 ulFormat);
+
+/* Ajouts du lot mec_divers, vague 8 (fenêtre principale : titre, focus, image « restauration des données ») */
+typedef struct R3_PAINTSTRUCT {
+    void *hDC;
+    ubiS32 bErase;
+    R3_RECT stPaint;
+    ubiS32 bRestore;
+    ubiS32 bIncUpdate;
+    ubiU8 a32_ucReserved[32];
+} R3_PAINTSTRUCT;
+typedef struct R3_BITMAP {
+    ubiS32 lType;
+    ubiS32 lWidth;
+    ubiS32 lHeight;
+    ubiS32 lWidthBytes;
+    ubiU16 uwPlanes;
+    ubiU16 uwBitsPixel;
+    void *p_vBits;
+} R3_BITMAP;
+void *BeginPaint(void *hWnd, R3_PAINTSTRUCT *p_stPaint);
+ubiS32 EndPaint(void *hWnd, const R3_PAINTSTRUCT *p_stPaint);
+void *CreateCompatibleDC(void *hDC);
+ubiS32 DeleteDC(void *hDC);
+void *SelectObject(void *hDC, void *hObject);
+ubiS32 GetObjectA(void *hObject, ubiS32 lSize, void *p_vObject);
+ubiS32 BitBlt(void *hDstDC, ubiS32 lX, ubiS32 lY, ubiS32 lWidth, ubiS32 lHeight, void *hSrcDC, ubiS32 lSrcX,
+              ubiS32 lSrcY, ubiU32 ulRop);
+ubiS32 SetWindowTextA(void *hWnd, const char *szText);
+ubiS32 UpdateWindow(void *hWnd);
+ubiS32 SetForegroundWindow(void *hWnd);
+ubiS32 GetClientRect(void *hWnd, R3_RECT *p_stRect);
 
 #endif

@@ -10,3 +10,20 @@ M2D_g_wScrollTextTimer	0x4594	2	ubiS16 : chronomètre du texte défilant (0 : à
 M2D_g_xScrollTextSpeed	0x125e8	4	float : vitesse du texte défilant
 M2D_g_ulStoredTotalScore	0x25729c	4	ubiU32 : score total rangé par fn_vR3StoreInitScore à l entrée d un environnement (rôle supposé)
 M2D_g_p_stSelectionMaterial	0x2572ec	4	GLI_tdstMaterial* : fond de la ligne sélectionnée du menu (sprite)
+M2D_g_szAreYouSureText	0x270880	4	char* : question de la boîte de confirmation (fn_vDrawAreYouSurePage)
+M2D_g_p_stRectangleMaterial	0x2572e8	4	GLI_tdstMaterial* : matériau des rectangles de couleur du menu (fond de la confirmation)
+M2D_g_bAlbumReload	0x26f9a8	4	ubiS32 : l album recharge la photo courante au prochain affichage (supposé : ouverture de la page)
+M2D_g_p_stLockedThumbMaterial	0x2572e0	4	GLI_tdstMaterial* : vignette d une cinématique pas encore débloquée (supposé)
+M2D_g_p_stCineThumbsMaterial	0x2572e4	4	GLI_tdstMaterial* : vignettes des cinématiques (3 × 3 dans la texture)
+M2D_g_lFirstCineText	0x2587a4	4	ubiS32 : indice dans M2D_g_a_lTextHandles du titre de la première cinématique
+M2D_g_lFirstArcadeText	0x2587a0	4	ubiS32 : indice dans M2D_g_a_lTextHandles du titre du premier jeu d arcade
+M2D_g_a_szBonusNumbers	0x12668	44	char[11][4] : numéros des bonus affichés par fn_vDrawXTraPage ("134", "219"… ; taille supposée)
+M2D_g_a_ulEnvMaxCages	0x12610	40	ubiU32[10] : cages de chaque environnement (0 : total, 60)
+M2D_g_szWaitForKeyText	0x12640	4	char* : message affiché caractère par caractère pendant l attente d une touche à redéfinir ("...")
+M2D_g_ulWaitForKeyTextLength	0x26fe0c	4	ubiU32 : caractères affichés de M2D_g_szWaitForKeyText
+M2D_g_ulWaitForKeyTextTime	0x26fe08	4	ubiU32 : heure du moteur (ms) du dernier caractère ajouté
+M2D_g_a_ulEnvMedalScore	0x126a8	36	ubiU32[9] : score de chaque environnement au-delà duquel sa page montre la médaille (supposé ; indice : page = environnement - 1)
+M2D_g_p_stBackgroundMaterial	0x2572f0	4	GLI_tdstMaterial* : fond et premier plan plein écran du menu
+M2D_g_szMessageText	0x27087c	4	char* : message de la boîte de l état 8 de l animation des pages (fn_vDisplayInGameMenu2D)
+M2D_g_xShakeAmplitude	0x12694	4	float : amplitude du tremblement de l écran du menu (5 au départ, divisée par deux à chaque trame)
+M2D_g_cShakeSign	0x12698	1	signed char : sens du tremblement (inversé à chaque trame)

@@ -9,28 +9,36 @@
 
 #include "../platform/r3_base.h"
 #include "../platform/r3_port.h"
+#include "../gld/gld.h"
 
 typedef struct EngMain_tdstMainInfo {
     ubiU8 aUnknown000[0x08];
     ubiS32 lFocusParam;                    /* +0x008 passé à fn_b_MFCWinCm_GainFocus (supposé) */
-    ubiU8 aUnknown00c[0x10 - 0x0c];
+    ubiS32 lSavedFocusParam;               /* +0x00c copie de lFocusParam à la perte du focus (supposé) */
     ubiS32 bAppliActive;                   /* +0x010 fenêtre active pour le système (supposé) */
     ubiS32 bAppliReady;                    /* +0x014 le jeu a le focus (remis à 0 à la perte du focus) */
     ubiS32 bExitRequested;                 /* +0x018 sortie demandée : fin de la boucle principale (supposé) */
     void *hDrawSemaphore;                  /* +0x01c */
-    ubiU8 aUnknown020[0x420 - 0x20];
+    ubiU8 aUnknown020[0x120 - 0x20];
+    char szWindowTitle[0x100];             /* +0x120 titre de la fenêtre en jeu (reprise du focus) */
+    char szWindowTitlePaused[0x100];       /* +0x220 titre quand le jeu perd le focus (supposé) */
+    char szWindowTitleRestoring[0x100];    /* +0x320 titre pendant le rechargement des données à la reprise */
     void *hApplicationInstance;            /* +0x420 */
     void *hApplicationWindow;              /* +0x424 */
     void *hMainThread;                     /* +0x428 */
     ubiU32 ulDeviceWidth;                  /* +0x42c */
     ubiU32 ulDeviceHeight;                 /* +0x430 */
     ubiS16 wGLDDevice;                     /* +0x434 */
-    ubiU8 aUnknown436[0x440 - 0x436];
+    ubiS16 wGLDViewport;                   /* +0x436 fenêtre de rendu créée par fn_b_WinMain_CreateEngineView */
+    GLD_tdstSpecificAttributes stViewportSpecific; /* +0x438 partie propre au pilote de cette fenêtre */
     char szCommandLine[1];                 /* +0x440 */
 } EngMain_tdstMainInfo;
 R3_CHECK_OFFSET(EngMain_tdstMainInfo, bAppliReady, 0x14);
 R3_CHECK_OFFSET(EngMain_tdstMainInfo, ulDeviceWidth, 0x42c);
 R3_CHECK_OFFSET(EngMain_tdstMainInfo, wGLDDevice, 0x434);
+R3_CHECK_OFFSET(EngMain_tdstMainInfo, szWindowTitle, 0x120);
+R3_CHECK_OFFSET(EngMain_tdstMainInfo, szWindowTitleRestoring, 0x320);
+R3_CHECK_OFFSET(EngMain_tdstMainInfo, stViewportSpecific, 0x438);
 R3_CHECK_OFFSET(EngMain_tdstMainInfo, szCommandLine, 0x440);
 
 extern EngMain_tdstMainInfo EngMain_g_stMainInfo;

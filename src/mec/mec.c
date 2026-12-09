@@ -2044,7 +2044,7 @@ ACP_tdxBool MEC_fn_bCollision(ubiS32 *p_lNbObs, DNM_stMecObstacle *a_stObs, DNM_
     MTH3D_tdstVector stMove, stJ, stV;
     MTH_tdxReal xDot, xNb;
     ACP_tdxBool bResult = 0, bReported = 0;
-    ubiU8 bDelete;
+    ubiU8 bKeep;
     ubiS32 lNbGrounds = 0, i;
 
     *p_lNbObs = 0;
@@ -2072,10 +2072,10 @@ ACP_tdxBool MEC_fn_bCollision(ubiS32 *p_lNbObs, DNM_stMecObstacle *a_stObs, DNM_
     for (i = 0, p_stObs = a_stObs; i < *p_lNbObs; i++, p_stObs++) {
         if (p_stObs->m_xType == DNM_C_xObsDeleted)
             continue;
-        bDelete = 1;
+        bKeep = 1;
         if (MEC_M_bGameMaterialHas(p_stObs->m_hMyMaterial, GMT_C_xIdActorSide)) {
             /* face « acteur » : les sols sont cumulés */
-            bDelete = 0;
+            bKeep = 0;
             if (MEC_M_bGameMaterialHas(p_stObs->m_hCollidedMaterial, GMT_C_xIdGroundOnly)
                 && MEC_fn_bGroundNormal(p_stDyn, &p_stObs->m_stNorm) && p_stObs->m_xType != DNM_C_xObsType7
                 && p_stObs->m_xType != DNM_C_xObsType8) {
@@ -2093,7 +2093,7 @@ ACP_tdxBool MEC_fn_bCollision(ubiS32 *p_lNbObs, DNM_stMecObstacle *a_stObs, DNM_
             MEC_g_xBackFaceHeight = p_stObs->m_stContact.xZ;
             MEC_g_lBackFaceCounter = 0;
             if (!MEC_M_bGameMaterialHas(p_stObs->m_hMyMaterial, GMT_C_xIdBackFaceKept) || bReported) {
-                bDelete = 0;
+                bKeep = 0;
             } else {
                 if (MEC_M_xAbs(p_stObs->m_stZoneMove.xZ) > MEC_C_xWallZMove)
                     xDot = R3_FMA(p_stObs->m_stNorm.xZ, p_stObs->m_stZoneMove.xZ,
@@ -2111,29 +2111,29 @@ ACP_tdxBool MEC_fn_bCollision(ubiS32 *p_lNbObs, DNM_stMecObstacle *a_stObs, DNM_
                                                                              : !(xDot > MEC_C_xZero)) {
                     MEC_fn_vReportCollision(p_stDyn, hSO, 1, p_stObs, 0);
                     bReported = 1;
-                    bDelete = MEC_fn_ucWarnMechanicsV5(hSO);
+                    bKeep = MEC_fn_ucWarnMechanicsV5(hSO);
                 } else {
-                    bDelete = 0;
+                    bKeep = 0;
                 }
                 if (p_stObs->m_stNorm.xZ > MEC_C_xZero)
-                    bDelete = 0;
+                    bKeep = 0;
             }
         } else {
             hCollideMat = p_stObs->m_hCollidedMaterial->hCollideMaterial;
             if (MEC_M_bCollideMaterialHas(hCollideMat, GMT_C_xIdSpecial)) {
                 if (MEC_M_bCollideMaterialHas(hCollideMat, GMT_C_xIdClimb)) {
-                    bDelete = (p_stDyn->ulFlags & DNM_C_ulFlagCollideClimb) ? 1 : 0;
+                    bKeep = (p_stDyn->ulFlags & DNM_C_ulFlagCollideClimb) ? 1 : 0;
                 } else if (MEC_M_bCollideMaterialHas(hCollideMat, GMT_C_xIdGi)) {
-                    bDelete = (p_stDyn->ulFlags & DNM_C_ulFlagCollideGi) ? 1 : 0;
+                    bKeep = (p_stDyn->ulFlags & DNM_C_ulFlagCollideGi) ? 1 : 0;
                 } else {
-                    bDelete = 0;
+                    bKeep = 0;
                     if (hCollideMat != GMT_C_InvalidCollideMaterial
                         && MEC_C_xZero != (MTH_tdxReal)(ubiS32)(hCollideMat->xIdentifier & GMT_C_xIdSpecialMaskOther))
                         MEC_fn_vReportCollision(p_stDyn, hSO, 1, p_stObs, 0);
                 }
             }
         }
-        if (bDelete)
+        if (!bKeep)   /* « bf eq » : écarté si nul (lu à l'envers avant la vague 8) */
             p_stObs->m_xType = DNM_C_xObsDeleted;
         else
             bResult = 1;

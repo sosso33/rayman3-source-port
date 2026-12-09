@@ -224,33 +224,7 @@ ubiS32 fn_DeleteLoops(LNK_tdstLinkActor *p_stActor)
 
 /* ---- Événements réseau ---- */
 
-#define LNK_C_uwNbNetEvents 1000
-#define LNK_C_ulNetEventEndMark 30000000u    /* temps d'un emplacement libre (marque de fin de file) */
-
-/* Types d'événements (LinkNetEventType) */
-#define LNK_C_eNetEventPartnerAllowed1 100
-#define LNK_C_eNetEventCutDirection 101
-#define LNK_C_eNetEventCutSpeed 102
-#define LNK_C_eNetEventPartnerAllowed2 103
-#define LNK_C_eNetEventCutPosition 104
-#define LNK_C_eNetEventValue 105
-#define LNK_C_eNetEventKill 106
-#define LNK_C_eNetEventFullLink 107
-
-/* Événement réseau (28 octets) */
-typedef struct LNK_tdstNetEvent {
-    ubiU8 ucActorIndex;                    /* +0x00 */
-    ubiU8 aPad01[3];
-    ubiS32 eType;                          /* +0x04 */
-    ubiU32 ulTime;                         /* +0x08 */
-    ubiU8 ucParam;                         /* +0x0c */
-    ubiU8 aPad0d[3];
-    union {
-        MTH_tdxReal xValue;
-        MTH3D_tdstVector stVector;
-    } uData;                               /* +0x10 */
-} LNK_tdstNetEvent;
-_Static_assert(sizeof(LNK_tdstNetEvent) == 28, "LNK_tdstNetEvent");
+/* File des événements (LNK_tdstNetEvent, types LNK_C_eNetEvent…) : src/lnk/lnk.h */
 
 extern LNK_tdstNetEvent LNK_g_a_stNetEvents[LNK_C_uwNbNetEvents];
 extern ubiU16 LNK_g_uwNetEventIndex;
@@ -286,7 +260,7 @@ void fn_NetSendEvent(LNK_tdstLinkActor *p_stActor, ubiU32 eEvent, ubiU8 ucParam,
     if (p_stActor->bHasPartner != 0)
         return;
     if (LNK_g_bNetEventSent == 0 && LNK_g_bNetEventAllowed == 0 && eType != LNK_C_eNetEventKill
-        && eType != LNK_C_eNetEventPartnerAllowed1 && eType != LNK_C_eNetEventPartnerAllowed2)
+        && eType != LNK_C_eNetEventInsertCutPoint && eType != LNK_C_eNetEventDeleteCutPoint)
         return;
     LNK_g_bNetEventSent = 1;
     if (eType != LNK_C_eNetEventFullLink) {
@@ -320,6 +294,125 @@ void fn_NetSendEvent(LNK_tdstLinkActor *p_stActor, ubiU32 eEvent, ubiU8 ucParam,
         fn_vNextNetEvent();
     }
     LNK_g_a_stNetEvents[LNK_g_uwNetEventIndex].ulTime = LNK_C_ulNetEventEndMark;
+}
+
+extern ubiU16 LNK_g_uwNetEventCount;
+void fn_MoveCutPoint(LNK_tdstLinkActor *p_stActor, ubiU16 uwIndex);
+
+#define LNK_C_uwNoUnreadEvent LNK_C_uwNbNetEvents  /* aucun événement d'un autre acteur laissé en file */
+
+/* Copie mot à mot du vecteur d'un événement (lwz/stw dans l'original) */
+static void fn_vCopyEventVector(MTH3D_tdstVector *p_stDst, LNK_tdstNetEvent *p_stEvent)
+{
+    R3_CopyWord(&p_stDst->xX, &p_stEvent->uData.stVector.xX);
+    R3_CopyWord(&p_stDst->xY, &p_stEvent->uData.stVector.xY);
+    R3_CopyWord(&p_stDst->xZ, &p_stEvent->uData.stVector.xZ);
+}
+
+/* Applique à l'acteur un événement qui lui est destiné */
+static void fn_vApplyNetEvent(LNK_tdstLinkActor *p_stActor, LNK_tdstNetEvent *p_stEvent)
+{
+    ubiU8 ucIndex;
+    ubiS32 i;
+
+    switch (p_stEvent->eType) {
+    case LNK_C_eNetEventInsertCutPoint: {
+        LNK_tdstNetEvent *p_stCurrent;
+        ubiU32 ulX, ulY, ulZ;
+
+        ucIndex = p_stEvent->ucParam;
+        if (p_stActor->ucNbCutPoints != 0) {
+            for (i = p_stActor->ucNbCutPoints - 1; i >= ucIndex; i--)
+                R3_MemMove(&p_stActor->a_stCutPoints[i + 1], &p_stActor->a_stCutPoints[i], sizeof(LNK_tdstCutPoint));
+        }
+        /* l'événement est relu à la position courante de la file (le même) */
+        p_stCurrent = &LNK_g_a_stNetEvents[LNK_g_uwNetEventCount];
+        R3_CopyWord(&ulX, &p_stCurrent->uData.stVector.xX);
+        R3_CopyWord(&p_stActor->a_stCutPoints[ucIndex].stPosition.xX, &ulX);
+        R3_CopyWord(&ulY, &p_stCurrent->uData.stVector.xY);
+        R3_CopyWord(&p_stActor->a_stCutPoints[ucIndex].stPosition.xY, &ulY);
+        R3_CopyWord(&ulZ, &p_stCurrent->uData.stVector.xZ);
+        R3_CopyWord(&p_stActor->a_stCutPoints[ucIndex].stPosition.xZ, &ulZ);
+        R3_CopyWord(&p_stActor->a_stCutPoints[ucIndex].stOtherPosition.xX, &ulX);
+        R3_CopyWord(&p_stActor->a_stCutPoints[ucIndex].stOtherPosition.xY, &ulY);
+        R3_CopyWord(&p_stActor->a_stCutPoints[ucIndex].stOtherPosition.xZ, &ulZ);
+        p_stActor->ucNbCutPoints++;
+        break;
+    }
+    case LNK_C_eNetEventCutDirection:
+        fn_vCopyEventVector(&p_stActor->a_stCutPoints[p_stEvent->ucParam].stDirection, p_stEvent);
+        break;
+    case LNK_C_eNetEventFullLink:
+        p_stActor->ucNbCutPoints = p_stEvent->ucParam;
+        p_stActor->xStraightValue = LNK_g_a_stNetEvents[LNK_g_uwNetEventCount].uData.xValue;
+        break;
+    case LNK_C_eNetEventCutSpeed:
+        fn_vCopyEventVector(&p_stActor->a_stCutPoints[p_stEvent->ucParam].stSpeed, p_stEvent);
+        break;
+    case LNK_C_eNetEventDeleteCutPoint: {
+        ubiU8 ucNbCutPoints;
+
+        i = p_stEvent->ucParam;
+        ucNbCutPoints = (ubiU8)(p_stActor->ucNbCutPoints - 1);
+        p_stActor->ucNbCutPoints = ucNbCutPoints;
+        for (; i < ucNbCutPoints; i++)
+            R3_MemMove(&p_stActor->a_stCutPoints[i], &p_stActor->a_stCutPoints[i + 1], sizeof(LNK_tdstCutPoint));
+        break;
+    }
+    case LNK_C_eNetEventCutPosition:
+        fn_vCopyEventVector(&p_stActor->a_stCutPoints[p_stEvent->ucParam].stPosition, p_stEvent);
+        break;
+    case LNK_C_eNetEventValue:
+        p_stActor->xStraightValue = p_stEvent->uData.xValue;
+        break;
+    case LNK_C_eNetEventKill:
+        p_stActor->lState = LNK_C_lStateKill;
+        fn_StateConstructor(p_stActor);
+        break;
+    }
+}
+
+/* 0x8f9e0 — une trame de réception : avance la trame de réception, déplace les points de coupure (et renvoie le
+ * lien complet si l'envoi est autorisé) ; puis, sauf si ucFlag1484 est posé, traite dans l'ordre les événements de
+ * la file dont la trame est atteinte : ceux de l'acteur sont appliqués et marqués lus ; la position de lecture
+ * revient ensuite au premier événement non lu d'un autre acteur, s'il y en a un */
+void fn_NetReceiveEvents(LNK_tdstLinkActor *p_stActor)
+{
+    ubiU16 uwFirstUnread = LNK_C_uwNoUnreadEvent;
+    ubiU16 uwNbMoved;
+    ubiU16 uwIndex;
+
+    p_stActor->lReceiveFrame++;
+    uwNbMoved = (ubiU16)(p_stActor->ucNbCutPoints - 2);
+    if (uwNbMoved != 0) {
+        ubiU16 i;
+
+        for (i = 0; i < uwNbMoved; i++)
+            fn_MoveCutPoint(p_stActor, i);
+        if (LNK_g_bNetEventAllowed != 0)
+            fn_NetSendEvent(p_stActor, LNK_C_eNetEventFullLink, 0, &LNK_g_stDefaultCutPoint, 0.0f);
+    }
+    if (p_stActor->ucFlag1484 != 0)
+        return;
+    p_stActor->lValue14ac = (ubiS32)p_stActor->ulCurrentTime;
+    for (;;) {
+        LNK_tdstNetEvent *p_stEvent;
+
+        uwIndex = LNK_g_uwNetEventCount;
+        p_stEvent = &LNK_g_a_stNetEvents[uwIndex];
+        if (p_stActor->lReceiveFrame < (ubiS32)p_stEvent->ulTime)
+            break;
+        if (p_stEvent->ucActorIndex == p_stActor->ucIndex) {
+            fn_vApplyNetEvent(p_stActor, p_stEvent);
+            uwIndex = LNK_g_uwNetEventCount;
+            LNK_g_a_stNetEvents[uwIndex].ucActorIndex = LNK_C_ucNetEventRead;
+        } else if (uwFirstUnread == LNK_C_uwNoUnreadEvent && (ubiS8)p_stEvent->ucActorIndex >= 0) {
+            uwFirstUnread = uwIndex;
+        }
+        LNK_g_uwNetEventCount = (ubiU16)((uwIndex + 1) % LNK_C_uwNbNetEvents);
+    }
+    if (uwFirstUnread != LNK_C_uwNoUnreadEvent)
+        LNK_g_uwNetEventCount = uwFirstUnread;
 }
 
 /* 0x92030 — longueur du lien entre les points de coupure ucFrom et ucTo (somme des segments) */
