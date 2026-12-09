@@ -22,7 +22,9 @@ R3_CHECK_OFFSET(GMT_tdstCollideMaterial, xCoeff, 0x10);
 R3_CHECK_OFFSET(GMT_tdstCollideMaterial, wTypeForAi, 0x14);
 
 typedef struct GMT_tdstGameMaterial {
-    void *hSoundMaterial;                       /* +0x00 */
+    ubiS32 lSoundMaterial;                      /* +0x00 identifiant du matériau sonore, pas un pointeur (-1 :
+                                                   aucun ; lu comme entier par soundobj.c ; valeurs 0x0c, 0x23 dans
+                                                   les niveaux) */
     GMT_tdstCollideMaterial *hCollideMaterial;  /* +0x04 GMT_C_InvalidCollideMaterial si aucun */
 } GMT_tdstGameMaterial;
 
@@ -33,7 +35,7 @@ typedef struct GMT_tdstGameMaterial {
 ACP_tdxBool GMT_fn_b_ulIsValid(GMT_tdstGameMaterial *hGameMat);
 GMT_tdxMask GMT_fn_hGetCollideMaterialIdentifier(GMT_tdstCollideMaterial *hCollideMat);
 GMT_tdstCollideMaterial *GMT_fn_hGetCollideMaterial(GMT_tdstGameMaterial *hGameMat);
-void *GMT_fn_hGetSoundMaterial(GMT_tdstGameMaterial *hGameMat);
+ubiS32 GMT_fn_hGetSoundMaterial(GMT_tdstGameMaterial *hGameMat);
 MTH3D_tdstVector *GMT_fn_p_stGetCollideMaterialDirectionHandle(GMT_tdstCollideMaterial *hCollideMat);
 void GMT_fn_vResetEntireMask(GMT_tdxMask *p_xMask);
 ubiU16 GMT_fn_wGetCollideMaterialTypeForAi(GMT_tdstCollideMaterial *hCollideMat);

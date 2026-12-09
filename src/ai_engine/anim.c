@@ -230,10 +230,10 @@ void fn_vPutBackOldGeometricObjects(void)
     ubiU32 ulI;
 
     for (ulI = 0; ulI < A3D_g_ulNbPlayanimTempGeo; ulI++, p_stTemp++) {
-        M_p_stPlayanimDestGeo(p_stTemp)->ulUnknown3c =
-            M_p_stPlayanimSrcGeo(p_stTemp)->ulUnknown3c;
-        M_p_stPlayanimDestGeo(p_stTemp)->xUnknown40 =
-            M_p_stPlayanimSrcGeo(p_stTemp)->xUnknown40;
+        M_p_stPlayanimDestGeo(p_stTemp)->p_vOutlineEdges =
+            M_p_stPlayanimSrcGeo(p_stTemp)->p_vOutlineEdges;
+        M_p_stPlayanimDestGeo(p_stTemp)->xNbOutlineEdges =
+            M_p_stPlayanimSrcGeo(p_stTemp)->xNbOutlineEdges;
         M_p_stPlayanimDestGeo(p_stTemp)->p_stCartoonData =
             M_p_stPlayanimSrcGeo(p_stTemp)->p_stCartoonData;
         *p_stTemp->p_hDestination = p_stTemp->hOriginal;

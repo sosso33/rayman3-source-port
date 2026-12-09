@@ -14,7 +14,7 @@ void FON_fn_vInitFonts(void)
 {
     FON_tdstGeneral *p_stGeneral = &FON_g_stGeneral;
 
-    p_stGeneral->uwUnknown08 = 0;
+    p_stGeneral->uwNbLanguages = 0;
     p_stGeneral->d_stLanguages = NULL;
     p_stGeneral->p_stMiscTexts = NULL;
     p_stGeneral->ulUnknown00 = 0;

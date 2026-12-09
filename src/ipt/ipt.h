@@ -164,6 +164,10 @@ typedef struct IPT_tdstInput {
     ubiU8 aPad16ce[2];
     IPT_tdstSequenceEvent *d_stSequence;             /* +0x16d0 événements des séquences (indice : IPT_g_ulSequenceCounter) */
     ubiU8 bOneActionValidated;                       /* +0x16d4 (supposé) */
+    ubiU8 aUnknown16d5[0x1adc - 0x16d5];             /* +0x16d5 fin de la structure : PLD_fn_vLoadFix en lit 6 876
+                                                      * octets (taille du fichier, PLD_g_stBinaryInfo) et la globale
+                                                      * s'étend jusqu'à IPT_g_d_stKeyNames (0x2770b0 + 0x1adc) ;
+                                                      * aucun pointeur relogé dans le fixe */
 } IPT_tdstInput;
 R3_CHECK_OFFSET(IPT_tdstInput, a_stSlot, 4);
 R3_CHECK_OFFSET(IPT_tdstInput, ucKeyNameColumn, 0x16b0);
@@ -171,6 +175,10 @@ R3_CHECK_OFFSET(IPT_tdstInput, ulNumberOfEntryElement, 0x16bc);
 R3_CHECK_OFFSET(IPT_tdstInput, bOneActionValidated, 0x16d4);
 R3_CHECK_OFFSET(IPT_tdstInput, d_stSequence, 0x16d0);
 R3_CHECK_OFFSET(IPT_tdstInput, a_ucKeyCounter, 0x15b0);
+R3_CHECK_OFFSET(IPT_tdstInput, aUnknown16d5, 0x16d5);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
+_Static_assert(sizeof(IPT_tdstInput) == 0x1adc, "IPT_tdstInput : 6 876 octets dans le fichier");
+#endif
 
 /* Nom d'une touche (table pointée par IPT_g_d_stKeyNames, terminée par uwKey = 0xFFFF) */
 #define IPT_C_uwEndOfKeyNames 0xFFFFu

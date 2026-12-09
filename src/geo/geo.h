@@ -183,9 +183,13 @@ typedef struct GEO_tdstGeometricObject {
     ubiS16 xNbParallelBoxes;                         /* +0x2a */
     MTH_tdxReal xBoundingSphereRadius;               /* +0x2c */
     MTH3D_tdstVector stBoundingSphereCenter;         /* +0x30 */
-    ubiU32 ulUnknown3c;                              /* +0x3c remis à 0 par MOR_fn_vDeleteGeometricObject */
-    ubiS16 xUnknown40;                               /* +0x40 idem */
-    ubiU8 aPad42[0x48 - 0x42];
+    void *p_vOutlineEdges;                           /* +0x3c arêtes du contour (GLI_tdstEdge_ de src/gli/gli.h, deux
+                                                        index de points ; xNbOutlineEdges) : calculées à la demande
+                                                        (gli_v7.c, GLI_M_OutlineView) ou chargées ; remises à 0 par
+                                                        MOR_fn_vDeleteGeometricObject */
+    ubiS16 xNbOutlineEdges;                          /* +0x40 */
+    ubiU8 bOutlineOn;                                /* +0x42 (GLI_tdstGeometricObjectOutlineView) */
+    ubiU8 aPad43[0x48 - 0x43];
     ubiS32 bUsedForShadowDrawing;                    /* +0x48 */
     ubiS32 bUsedForShadowCreating;                   /* +0x4c */
     void *p_stCartoonData;                           /* +0x50 */
@@ -200,6 +204,9 @@ R3_CHECK_OFFSET(GEO_tdstGeometricObject, xNbParallelBoxes, 0x2a);
 R3_CHECK_OFFSET(GEO_tdstGeometricObject, bUsedForShadowDrawing, 0x48);
 R3_CHECK_OFFSET(GEO_tdstGeometricObject, ulReflectionType, 0x58);
 R3_CHECK_OFFSET(GEO_tdstGeometricObject, stBoundingSphereCenter, 0x30);
+R3_CHECK_OFFSET(GEO_tdstGeometricObject, p_vOutlineEdges, 0x3c);
+R3_CHECK_OFFSET(GEO_tdstGeometricObject, xNbOutlineEdges, 0x40);
+R3_CHECK_OFFSET(GEO_tdstGeometricObject, bOutlineOn, 0x42);
 
 typedef struct GEO_tdstFaceMapDescriptor {
     ubiU8 aPad[0x18];

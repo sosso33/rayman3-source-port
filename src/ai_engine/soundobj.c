@@ -181,7 +181,7 @@ ubiS32 fn_s32ObjectTypeAnimationSwitch(R3_intptr_t lObject, ubiS32 lSwitch)
         p_stObstacle = NULL;
     if (p_stObstacle == NULL || p_stObstacle->hCollidedMaterial == NULL)
         return lResult;
-    lMaterial = (ubiS32)GMT_fn_hGetSoundMaterial(p_stObstacle->hCollidedMaterial);
+    lMaterial = GMT_fn_hGetSoundMaterial(p_stObstacle->hCollidedMaterial);
     if (lMaterial >= 0)
         lResult = lMaterial;
     return lResult;

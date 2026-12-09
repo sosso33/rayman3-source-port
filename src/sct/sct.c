@@ -61,7 +61,7 @@ void SCT_fn_vSendSectorToViewportDynamic(MTH3D_tdstVector *p_stCameraPos, GLD_td
                                          HIE_tdstSuperObject *hSector, ubiS32 lDrawMask, ubiS32 lParam)
 {
     SECT_tdstSector *p_stSector = SECT_M_Sector(hSector);
-    SECT_tdstListOfDNMLights *p_stLightNode;
+    SECT_tdstStaticLightNode *p_stLightNode;
     SECT_tdstListOfSOCharacters *p_stCharNode;
     ubiU32 ulNbLights = 0;
     ubiS32 lNbAdded;
@@ -78,7 +78,7 @@ void SCT_fn_vSendSectorToViewportDynamic(MTH3D_tdstVector *p_stCameraPos, GLD_td
         lNbAdded = 0;
         for (p_stLightNode = SECT_M_Sector(hSector)->stListOfStaticLights.hFirstElement; p_stLightNode != NULL;
              p_stLightNode = p_stLightNode->hNextBrother) {
-            GLI_tdstLight *p_stLight = p_stLightNode->hDNMLights;
+            GLI_tdstLight *p_stLight = p_stLightNode->hLight;
 
             ucLighted = GLI_ucGetObjectLighted(p_stLight);
             if (ucLighted & SCT_C_ucLightLightsObjects) {

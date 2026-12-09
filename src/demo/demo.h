@@ -36,7 +36,10 @@ R3_CHECK_OFFSET(DEMO_tdstSONode, ucTransparency, 0x47);
 
 typedef struct DEMO_tdstSOList {
     DEMO_tdstSONode *p_stFirst;               /* +0x00 */
+    DEMO_tdstSONode *p_stLast;                /* +0x04 dernier maillon (relevé dans les niveaux ; non lu) */
+    ubiU32 ulNbNodes;                         /* +0x08 nombre de maillons (idem) */
 } DEMO_tdstSOList;
+R3_CHECK_OFFSET(DEMO_tdstSOList, ulNbNodes, 0x08);
 
 void DEMO_fn_vDesInitGame(void);
 tdstState *DEMO_fn_hGetSOStateFromIndex(HIE_tdstSuperObject *hSO, ubiS32 lIndex);

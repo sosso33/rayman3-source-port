@@ -101,6 +101,22 @@ typedef struct tdstPlayanimVisualSet {
 _Static_assert(sizeof(tdstPlayanimVisualSet) == 24, "tdstPlayanimVisualSet");
 #endif
 
+/* Niveau de détail d'un jeu visuel dont xType n'est pas GEO_C_xVisualSetLOD (xType 1 dans les zones) :
+ * d_p_stLodDefinitions[i] désigne ce descripteur, dont GLI_vGetVisualSetLOD (src/gli/gli.c) ne lit que le premier
+ * champ. La suite d'après les zones (fixe, intro_15 : 47 descripteurs, indices croissants, aucun mot relogé dans les
+ * points) : points de l'objet remplacés (supposé). Types décrits pour le chargeur natif, non utilisés par le code. */
+typedef struct tdstPlayanimPatchPoint {
+    ubiU16 uwIndex;                           /* +0x00 indice du point (croissant) */
+    ubiU8 aPad02[2];
+    MTH3D_tdstVector stPoint;                 /* +0x04 */
+} tdstPlayanimPatchPoint;
+
+typedef struct tdstPlayanimLodPatch {
+    GEO_tdstGeometricObject *hObject;         /* +0x00 objet du niveau (GLI_vGetVisualSetLOD) */
+    ubiU32 ulNbPoints;                        /* +0x04 (supposé) */
+    tdstPlayanimPatchPoint *d_stPoints;       /* +0x08 ulNbPoints points (supposé) */
+} tdstPlayanimLodPatch;
+
 typedef struct tdstPlayanimPhysicalObject {
     tdstPlayanimVisualSet *hVisualSet;        /* +0x00 */
     void *hCollideSet;                        /* +0x04 */

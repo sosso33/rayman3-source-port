@@ -15,9 +15,8 @@
 
 void *R3HOST_WindowNative(void);
 
-/* Côté jeu, pas d'en-tête de la bibliothèque C de l'hôte (src/platform/r3_port.h y déclare ses propres prototypes) */
+/* <stdio.h> vient de src/platform/r3_port.h (snprintf) */
 void *calloc(R3_size_t ulCount, R3_size_t ulSize);
-int snprintf(char *szDst, R3_size_t ulSize, const char *szFormat, ...);
 typedef long long r3d_tdllS64;
 
 #define R3D_E_FAIL ((DX8_HRESULT)0x80004005)

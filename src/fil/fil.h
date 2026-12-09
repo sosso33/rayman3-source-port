@@ -103,8 +103,24 @@ typedef struct _finddata_t {
     char szName[260];                         /* +0x14 */
 } _finddata_t;
 
-/* Structures de la libjpeg 6b de l'original (vues partielles ; « boolean » sur un octet). Une version native liée à
- * la libjpeg de l'hôte prendra ces types dans <jpeglib.h> (mêmes noms de champs). */
+/* Structures de la libjpeg 6b de l'original (vues partielles ; « boolean » sur un octet). En natif : celles de la
+ * libjpeg de l'hôte (<jpeglib.h>, mêmes noms de champs) ; jpeg_stdio_src / jpeg_stdio_dest de l'original prennent un
+ * fichier du jeu (FIL_tdstFileFormat_), ils deviennent R3_jpeg_file_src / R3_jpeg_file_dest (port/glue/jpeg.c). */
+#ifdef R3_NATIVE
+#include <stdio.h>
+#include <jpeglib.h>
+typedef struct jpeg_error_mgr jpeg_error_mgr;
+typedef struct jpeg_common_struct jpeg_common_struct;
+typedef struct jpeg_memory_mgr jpeg_memory_mgr;
+typedef struct jpeg_decompress_struct jpeg_decompress_struct;
+typedef struct jpeg_compress_struct jpeg_compress_struct;
+#define FIL_C_lJpegLibVersion JPEG_LIB_VERSION
+#define FIL_C_lJpegColorSpaceRGB JCS_RGB
+void R3_jpeg_file_src(jpeg_decompress_struct *p_stInfo, FIL_tdstFileFormat_ *p_stFile);
+void R3_jpeg_file_dest(jpeg_compress_struct *p_stInfo, FIL_tdstFileFormat_ *p_stFile);
+#define jpeg_stdio_src(i, f) R3_jpeg_file_src((i), (f))
+#define jpeg_stdio_dest(i, f) R3_jpeg_file_dest((i), (f))
+#else
 struct jpeg_common_struct;
 typedef struct jpeg_error_mgr {
     void (*error_exit)(struct jpeg_common_struct *p_stInfo); /* +0x00 sortie sur erreur */
@@ -170,6 +186,7 @@ _Static_assert(sizeof(jpeg_compress_struct) == 356, "jpeg_compress_struct");
 
 #define FIL_C_lJpegLibVersion 62
 #define FIL_C_lJpegColorSpaceRGB 2
+#endif /* R3_NATIVE */
 
 void FIL_fn_vLoadBMPFromFileWithInvertPicture(char *p_szPath, char *p_szName, FIL_tdstPictureDesc_ *p_stPicture);
 void FIL_fn_vLoadGFFromConcatFileWithInvertPicture(FIL_tdstConcatFile_ *p_stFile, char *p_szPath, char *p_szName,
@@ -267,6 +284,7 @@ void HMU_fn_vFree(void **p_p_vBlock, ubiU8 ucChannel);
 void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
 FIL_tdstFileFormat_ *png_get_io_ptr(png_struct_def *p_stPng);
 ubiU8 Erm_fn_ucInitErrMsg(void);
+#ifndef R3_NATIVE   /* libjpeg de l'original (en natif : <jpeglib.h>) */
 jpeg_error_mgr *jpeg_std_error(jpeg_error_mgr *p_stErr);
 void jpeg_CreateCompress(jpeg_compress_struct *p_stInfo, ubiS32 lVersion, ubiU32 ulSize);
 void jpeg_stdio_dest(jpeg_compress_struct *p_stInfo, FIL_tdstFileFormat_ *p_stFile);
@@ -281,5 +299,6 @@ ubiS32 jpeg_read_header(jpeg_decompress_struct *p_stInfo, ubiU8 bRequireImage);
 ubiU8 jpeg_start_decompress(jpeg_decompress_struct *p_stInfo);
 ubiU32 jpeg_read_scanlines(jpeg_decompress_struct *p_stInfo, ubiU8 **p_p_ucLines, ubiU32 ulMaxLines);
 void jpeg_destroy_decompress(jpeg_decompress_struct *p_stInfo);
+#endif
 
 #endif

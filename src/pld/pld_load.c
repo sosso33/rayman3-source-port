@@ -156,7 +156,7 @@ static void PLD_fn_vReadTransitionArea(char *p_cCursor)
         PLD_M_vReadStruct(p_cCursor, GAM_g_stEngineStructure.a_pvList604, uwList604Size);
         p_stWorlds = (PLD_tdstTransitionWorlds *)p_cCursor;
         GLI_g_p_stLightMapTexture = p_stWorlds->p_stLightMapTexture;
-        GLI_BIG_GLOBALS->ulUnknown5a594 = p_stWorlds->ulBigGlobals5a594;
+        GLI_BIG_GLOBALS->ulUnknown5a594 = (ubiU32)(uintptr_t)p_stWorlds->p_stTexture5a594; /* champ de 32 bits */
         GAM_g_hDynamicWorld = p_stWorlds->hDynamicWorld;
         IPO_g_hRootSuperObject = p_stWorlds->hRootSuperObject;
         GAM_g_hTransitionDynamicWorld = p_stWorlds->hTransitionDynamicWorld;
@@ -166,7 +166,7 @@ static void PLD_fn_vReadTransitionArea(char *p_cCursor)
         PLD_M_vReadStruct(p_cCursor, GAM_g_a_pvTransitionList604, uwList604Size);
         p_stWorlds = (PLD_tdstTransitionWorlds *)p_cCursor;
         GLI_g_p_stLightMapTexture = p_stWorlds->p_stLightMapTexture;
-        GLI_BIG_GLOBALS->ulUnknown5a594 = p_stWorlds->ulBigGlobals5a594;
+        GLI_BIG_GLOBALS->ulUnknown5a594 = (ubiU32)(uintptr_t)p_stWorlds->p_stTexture5a594; /* champ de 32 bits */
         GAM_g_hTransitionRootSuperObject = p_stWorlds->hRootSuperObject;
         GAM_g_hTransitionDynamicWorld = p_stWorlds->hTransitionDynamicWorld;
         GAM_g_hTransitionInactiveDynamicWorld = p_stWorlds->hInactiveDynamicWorld;
@@ -660,7 +660,7 @@ void PLD_fn_vLoadLevel(char *szLevelName)
     GAM_g_stEngineStructure.ucUnknown1b35 = p_stMisc->ucUnknown1b35;
     IPO_g_ucNbRLITables = p_stMisc->ucNbRLITables;
     COL_g_d_lOctreeFaceStamp = p_stMisc->d_lOctreeFaceStamp;
-    COL_g_p_vUnknown185db8 = p_stMisc->p_vUnknown185db8;
+    COL_g_p_vUnknown185db8 = (void *)(uintptr_t)p_stMisc->ulNbOctreeFaceStamps;
     GAM_g_hZdxObject = p_stMisc->hZdxObject;
     GAM_g_hStaticZdxObject = p_stMisc->hStaticZdxObject;
     d_ulEventOffsets = p_stMisc->d_ulSoundEventOffsets;

@@ -422,3 +422,39 @@ d'achèvement est automatique (le .ptr). (c) n'éviterait le typage qu'avec les 
 **Risque principal** : les étapes 2 et 3 (champs inconnus porteurs de pointeurs, champs polymorphes). Aucun oubli ne
 passe inaperçu, puisque le .ptr désigne chaque mot à traiter. Il faut en revanche lire le code ou l'assembleur pour
 chaque discriminant et chaque longueur.
+
+### Chargeur natif, étape 1 : schéma de types (vague 17, 2026-12-09)
+
+Schéma dans `tools/loader/schema/*.py` (base, objets, geometrie, ia, fixe), mesuré par `tools/loader/walk.py ZONE`.
+Chaque annotation cite la fonction qui lit le champ ; le contrôle de forme (un mot relogé tombe dans un champ
+pointeur, un champ pointeur vaut 0, 0xcdcdcdcd, une sentinelle déclarée ou un mot relogé) ne rejette plus aucune
+instance.
+
+| Zone | Avant | Après |
+|---|---|---|
+| fix | 21,7 % | **100 %** (18 563 pointeurs) |
+| intro_15, wood_11, ballmap | 45 à 48 % | 99,9 % |
+| menu_00 | 42,2 % | 99,6 % |
+| 114 zones lisibles (niveaux et transitions) | — | 99,54 % de 1 803 233 pointeurs, 0 rejet |
+
+Racines exactes (ordre des lectures au curseur) pour le fixe, les niveaux avec et sans mémoire de transition
+(`transit.lvl` non vide) et la zone de transition ; aucun mot relogé du répertoire n'est hors racine (115 zones).
+
+En-têtes précisés sans changer l'assembleur (asmdiff : 0 modifiée) : transitions (`tdstTransition` : frère, état
+cible, état à atteindre), emplacements de banques d'animations (taille de pile, nombre d'éléments), `IPT_tdstInput`
+(0x1adc octets : le fixe en recopiait 6 876 dans une globale de 5 848, débordement en natif), contour des objets
+géométriques, lumières statiques des secteurs (nœuds de 8 octets), matériau de son (identifiant, pas un pointeur),
+volume de collision des objets physiques, textes et langues de FON, liste des super-objets de démo, compte des
+faces de l'octree.
+
+Reste, pour les étapes suivantes :
+- racines des zones de transition (12 à 34 % seulement) et banques d'animations des familles (zones `ani%d`) ;
+- décalages d'événements sonores non relogés (209 dans le fixe, 1 176 dans intro_15) : champs à élargir et à
+  recalculer après traduction ;
+- cibles intérieures au répertoire (ancres des caméras et des personnages principaux) ;
+- `AI_fn_vInsertDsgVarValue` copie en 4 octets des variables pointeurs (types 13, 15, 20, 22, 23) : tronqué en
+  64 bits ; `GLI_BIG_GLOBALS->ulUnknown5a594` reçoit un pointeur de texture dans un `ubiU32` ;
+- quelques `void *` aux cibles inconnues (nœuds 21, 26, 28, 31, 35 ; variables 14 et 23 ; copies SAI).
+
+Libjpeg : en natif, `src/fil/fil.h` prend `<jpeglib.h>` de l'hôte ; la source et la destination sur un fichier du
+jeu (`jpeg_stdio_src/dest` de l'original) sont dans `port/glue/jpeg.c`.

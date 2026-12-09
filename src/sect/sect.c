@@ -360,7 +360,7 @@ SECT_tdstListOfDNMLights *SECT_fn_hCreateElementLstDNMLights(void)
  * brouillard, il est coupé (sauf s'il est imposé) */
 void SECT_fn_vSendFogToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSuperObject *hSO)
 {
-    SECT_tdstListOfDNMLights *hNode;
+    SECT_tdstStaticLightNode *hNode;
     (void)p_stVpt;
 
     if (SECT_g_cFogForced != 0) {
@@ -369,7 +369,7 @@ void SECT_fn_vSendFogToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSup
     }
     for (hNode = SECT_M_Sector(hSO)->stListOfStaticLights.hFirstElement; hNode != NULL;
          hNode = hNode->hNextBrother) {
-        GLI_tdstLight *hLight = hNode->hDNMLights;
+        GLI_tdstLight *hLight = hNode->hLight;
 
         if ((ubiU16)GLI_lGetLightType(hLight) == SECT_C_uwFogLight) {
             SECT_tdstColor stColor;

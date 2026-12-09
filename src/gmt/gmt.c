@@ -24,9 +24,9 @@ GMT_tdstCollideMaterial *GMT_fn_hGetCollideMaterial(GMT_tdstGameMaterial *hGameM
 }
 
 /* 0x12eac0 */
-void *GMT_fn_hGetSoundMaterial(GMT_tdstGameMaterial *hGameMat)
+ubiS32 GMT_fn_hGetSoundMaterial(GMT_tdstGameMaterial *hGameMat)
 {
-    return hGameMat->hSoundMaterial;
+    return hGameMat->lSoundMaterial;
 }
 
 /* 0x12f150 */
@@ -75,7 +75,7 @@ extern ubiU8 GMT_g_ucModuleId;
 
 #define GMT_C_ucModuleIdUnset 0xff
 #define GMT_C_ucMemoryChannel 0     /* canal de mémoire de HMU (supposé) */
-#define GMT_C_hInvalidSoundMaterial ((void *)0xFFFFFFFFu)
+#define GMT_C_lInvalidSoundMaterial (-1)
 
 /* 0x12e910 : tous les bits du masque sont-ils dans l'identifiant de collision du matériau ? Masque vide :
  * vrai ; pas de matériau de collision (nul ou invalide) : faux */
@@ -119,7 +119,7 @@ GMT_tdstGameMaterial *GMT_fn_hCreateFor3DOS(void)
 
     if (hGameMat == NULL)
         return NULL;
-    hGameMat->hSoundMaterial = GMT_C_hInvalidSoundMaterial;
+    hGameMat->lSoundMaterial = GMT_C_lInvalidSoundMaterial;
     hGameMat->hCollideMaterial = GMT_C_InvalidCollideMaterial;
     return hGameMat;
 }
@@ -136,7 +136,7 @@ extern GMT_tdstGameMaterial *(*GMT_g_p_fn_hCreateGameMaterial)(void);
 /* 0x12ed70 : copie d'un matériau de jeu (poignées de son et de collision, mots bruts) */
 void GMT_fn_vCopyFor3DOS(GMT_tdstGameMaterial *hDst, GMT_tdstGameMaterial *hSrc)
 {
-    hDst->hSoundMaterial = hSrc->hSoundMaterial;
+    hDst->lSoundMaterial = hSrc->lSoundMaterial;
     hDst->hCollideMaterial = hSrc->hCollideMaterial;
 }
 

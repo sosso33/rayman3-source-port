@@ -52,6 +52,22 @@ struct SECT_tdstListOfDNMLights {
 };
 R3_CHECK_OFFSET(SECT_tdstListOfDNMLights, hFather, 0x0c);
 
+/* Liste statique des lumières d'un secteur (stListOfStaticLights) : nœuds de 8 octets (lumière, suivant), sans
+ * précédent ni père, comme les autres listes statiques du secteur. Lecture : SECT_fn_vSendFogToViewport,
+ * SCT_fn_vSendSectorToViewportDynamic (seuls +0x00 et +0x04 sont lus) ; dans les données, chaque nœud est suivi
+ * de 8 octets par le suivant (ou par sa lumière, GLI_tdstLight, quand elle est rangée juste après). */
+typedef struct SECT_tdstStaticLightNode {
+    GLI_tdstLight *hLight;                           /* +0x00 */
+    struct SECT_tdstStaticLightNode *hNextBrother;   /* +0x04 */
+} SECT_tdstStaticLightNode;
+R3_CHECK_OFFSET(SECT_tdstStaticLightNode, hNextBrother, 0x04);
+
+typedef struct SECT_tdstAnchorOfStaticLights {
+    SECT_tdstStaticLightNode *hFirstElement;         /* +0x00 */
+    SECT_tdstStaticLightNode *hLastElement;          /* +0x04 */
+    ubiS32 lNumberOfElements;                        /* +0x08 */
+} SECT_tdstAnchorOfStaticLights;
+
 /* Nœud des listes d'interaction graphique d'un secteur (stListOfSectorsInGraphicInteraction, +0x24) :
  * le super-objet du secteur voisin est à +4, le suivant à +8 */
 typedef struct SCT_tdstGraphicInteractionNode {
@@ -108,7 +124,7 @@ typedef struct SECT_tdstAnchorOfSoundEvents {
  * cam, col, gam, hie, soundobj) passent aux champs typés. */
 typedef struct SECT_tdstSector {
     SECT_tdstAnchorOfSOCharacters stListOfCharacters;  /* +0x00 */
-    SECT_tdstAnchorOfDNMLights stListOfStaticLights; /* +0x0c ancre LST2 (nœuds de même disposition) */
+    SECT_tdstAnchorOfStaticLights stListOfStaticLights; /* +0x0c ancre de liste statique (nœuds de 8 octets) */
     SECT_tdstAnchorOfDNMLights stListOfDNMLights;    /* +0x18 */
     SCT_tdstGraphicInteractionNode *hFirstGraphicInteraction; /* +0x24 ancre stListOfSectorsInGraphicInteraction */
     SCT_tdstGraphicInteractionNode *hLastGraphicInteraction;  /* +0x28 */

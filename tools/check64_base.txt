@@ -1,6 +1,5 @@
 64	src/ai_engine/objects.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'HIE_tdstSuperObject *' (aka 'struct HIE_tdstSuperObject *')	SND_fn_vKillObjectSound2((ubiS32)fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame),
 64	src/ai_engine/soundobj.c	warning: cast to 'ubiS32 *' (aka 'int *') from smaller integer type 'ubiS32' (aka 'int')	ubiS32 *p_lLink = (ubiS32 *)lLink;
-64	src/ai_engine/soundobj.c	warning: cast to smaller integer type 'ubiS32' (aka 'int') from 'void *'	lMaterial = (ubiS32)GMT_fn_hGetSoundMaterial(p_stObstacle->hCollidedMaterial);
 64	src/mnc/mnc.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'char *'	*p_ulPointer += (ubiU32)MNC_g_a_pvAreaBegin[MNC_fn_ulResolveArea(p_stInternal->ulTargetArea)];
 64	src/mnc/mnc.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'char *'	*p_ulPointer = (ubiU32)(MNC_g_a_pvAreaBegin[MNC_fn_ulResolveArea(p_stExternal->ulTargetArea)]
 64	src/mnc/mnc.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'char *'	if (ulValue >= (ubiU32)MNC_g_a_pvAreaBegin[ulArea] && ulValue <= (ubiU32)MNC_g_a_pvAreaEnd[ulArea])

@@ -13,12 +13,18 @@
 #define PLD_C_lMaxAnimBanks 100        /* supposé : taille des tableaux parallèles */
 #define PLD_C_lNbBankSlots 13          /* emplacements par banque */
 
-/* Emplacement d'une banque d'animations (20 octets, seul le champ +8 est lu ici) */
+/* Emplacement d'une banque d'animations (20 octets, seul le champ +8 est lu ici). Aucun pointeur : le champ +8 est
+ * la taille de pile de la table (fn_vSetStackSize, vue tdstAnimSlot de src/ai_engine/anim.c) ; il vaut 0x5dc ou 0xfffe
+ * dans le fixe et n'est pas relogé par le .ptr. Les tables elles-mêmes suivent les 13 × N emplacements, un mot par
+ * emplacement de taille non nulle (PLD_fn_vReadAnimationsBanks). */
 typedef struct PLD_tdstAnimSlot {
-    ubiU8 aUnknown00[8];
-    void *p_vData;                            /* +0x08 */
+    ubiU32 ulUnknown00;                       /* +0x00 */
+    ubiU32 ulNbElements;                      /* +0x04 éléments de la table dans le fichier (relevé : écarts entre les
+                                                 13 tables du fixe, au type près ; non lu par le code) */
+    ubiU32 ulStackSize;                       /* +0x08 */
     ubiU8 aUnknown0c[8];
 } PLD_tdstAnimSlot;
+R3_CHECK_OFFSET(PLD_tdstAnimSlot, ulStackSize, 0x08);
 
 typedef struct PLD_tdstAnimBank {
     PLD_tdstAnimSlot a_stSlot[PLD_C_lNbBankSlots]; /* 13 × 20 = 260 octets */
@@ -141,12 +147,14 @@ typedef struct PLD_tdstFixReload {
 /* Zone de transition, après le premier mot (d_stViewportManagement) et l'ancre a_pvList604 */
 typedef struct PLD_tdstTransitionWorlds {
     struct GLI_tdstTexture_ *p_stLightMapTexture; /* +0x00 */
-    ubiU32 ulBigGlobals5a594;                 /* +0x04 → GLI_BIG_GLOBALS->ulUnknown5a594 (rôle inconnu) */
+    struct GLI_tdstTexture_ *p_stTexture5a594; /* +0x04 → GLI_BIG_GLOBALS->ulUnknown5a594 (rôle inconnu) : relogé, sa
+                                                 cible a la forme d'une texture (204 octets, comme la précédente) */
     HIE_tdstSuperObject *hDynamicWorld;       /* +0x08 ignoré si le niveau précédent avait une mémoire de transition */
     HIE_tdstSuperObject *hRootSuperObject;    /* +0x0c */
     HIE_tdstSuperObject *hTransitionDynamicWorld; /* +0x10 */
     HIE_tdstSuperObject *hInactiveDynamicWorld; /* +0x14 */
 } PLD_tdstTransitionWorlds;
+R3_CHECK_OFFSET(PLD_tdstTransitionWorlds, hInactiveDynamicWorld, 0x14);
 
 /* Objets géométriques de la transition (zone de transition) */
 typedef struct PLD_tdstTransitionObjects {
@@ -204,7 +212,9 @@ typedef struct PLD_tdstLevelMisc {
     ubiU8 ucNbRLITables;                      /* +0x11 */
     ubiU8 aPad12[2];
     ubiS32 *d_lOctreeFaceStamp;               /* +0x14 */
-    void *p_vUnknown185db8;                   /* +0x18 → COL_g_p_vUnknown185db8 */
+    ubiU32 ulNbOctreeFaceStamps;              /* +0x18 → COL_g_p_vUnknown185db8 : entier non relogé, longueur de
+                                                 d_lOctreeFaceStamp (relevé : la cible suivante commence juste après
+                                                 le tableau, dans les niveaux examinés) */
     struct COL_tdstCollideObject *hZdxObject; /* +0x1c */
     struct COL_tdstCollideObject *hStaticZdxObject; /* +0x20 */
     ubiU32 ulAmbianceSoundEventId;            /* +0x24 */
@@ -215,6 +225,7 @@ typedef struct PLD_tdstLevelMisc {
 } PLD_tdstLevelMisc;
 R3_CHECK_OFFSET(PLD_tdstLevelMisc, ucNbRLITables, 0x11);
 R3_CHECK_OFFSET(PLD_tdstLevelMisc, d_lOctreeFaceStamp, 0x14);
+R3_CHECK_OFFSET(PLD_tdstLevelMisc, ulNbOctreeFaceStamps, 0x18);
 R3_CHECK_OFFSET(PLD_tdstLevelMisc, d_ulSoundEventOffsets, 0x30);
 
 /* Fin de l'entrée d'un perso du fixe (après son super-objet et sa matrice) */

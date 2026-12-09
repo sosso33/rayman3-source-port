@@ -9,7 +9,7 @@ set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 O=${1:-${TMPDIR:-/tmp}/r3_native}
 CC=${CC:-/opt/homebrew/opt/llvm/bin/clang}
-FLAGS="--target=arm64-apple-macos11 -c -O0 -DR3_NATIVE -funsigned-char -fno-builtin -w -I $ROOT/src"
+FLAGS="--target=arm64-apple-macos11 -c -O0 -DR3_NATIVE -funsigned-char -fno-builtin -w -I $ROOT/src -I/opt/homebrew/opt/jpeg-turbo/include"
 rm -rf "$O"; mkdir -p "$O/obj"
 for f in "$ROOT"/src/*/*.c; do
     $CC $FLAGS "$f" -fsyntax-only 2>>"$O/sizes.log" >/dev/null

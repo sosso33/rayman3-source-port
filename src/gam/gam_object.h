@@ -173,11 +173,17 @@ R3_CHECK_OFFSET(tdstState, h_NextState, 0x20);
 R3_CHECK_OFFSET(tdstState, ucTransitionStatusFlag, 0x32);
 R3_CHECK_OFFSET(tdstState, ucCustomBits, 0x33);
 
-/* Transition d'un état (vue partielle) */
+/* Transition d'un état (16 octets). Le template tdstTransition met hPrevBrother et hFather en +0x04 et +0x08 ;
+ * d'après le code, comme pour les états, tout ce qui suit hNextBrother est décalé de -8 : maillon (suivant, cible)
+ * lu par fn_hIfExistTransitionalWithTargetState, état d'arrivée lu par fn_hGetStateToGoInTransition (lwz 8(r3)). */
 typedef struct tdstTransition {
-    ubiU8 aUnknown00[0x0c];
+    struct tdstTransition *hNextBrother;      /* +0x00 */
+    tdstState *h_TargetState;                 /* +0x04 */
+    tdstState *h_StateToGo;                   /* +0x08 */
     ubiU8 ucLinkingType;                      /* +0x0c */
 } tdstTransition;
+R3_CHECK_OFFSET(tdstTransition, h_StateToGo, 0x08);
+R3_CHECK_OFFSET(tdstTransition, ucLinkingType, 0x0c);
 
 /* Élément d'une table d'objets (20 octets) */
 typedef struct tdstObjectsTableElement {
@@ -531,6 +537,28 @@ R3_CHECK_OFFSET(tdstAlways, d_stAlwaysSuperObject, 0x10);
 R3_CHECK_OFFSET(tdstAlways, d_hAlwaysGenerator, 0x18);
 
 #define C_lAlwaysPersonalTypeBase 0x10000     /* otObjectPersonalType d'un objet « always » : base + indice */
+
+/* Ancres LST2 (premier, dernier, nombre) désignées par le hFather des maillons. Dans le code, ces ancres sont des
+ * champs consécutifs d'une structure plus grande (tdstEngineStructure.hFirstFamily…, tdstAlways.hFirstElement…) ;
+ * dans les zones, le hFather d'un maillon désigne une telle ancre (templates struct_LST2_tdstAnchorTo…). Types
+ * décrits pour le chargeur natif (tools/loader/schema/objets.py), non utilisés par le code. */
+typedef struct tdstAnchorToFamilyList {
+    tdstFamilyList *hFirstElement;            /* +0x00 */
+    tdstFamilyList *hLastElement;             /* +0x04 */
+    ubiS32 lNumberOfElements;                 /* +0x08 */
+} tdstAnchorToFamilyList;
+
+typedef struct tdstAnchorToAlwaysActiveCharacter {
+    tdstAlwaysActiveCharacter *hFirstElement; /* +0x00 */
+    tdstAlwaysActiveCharacter *hLastElement;  /* +0x04 */
+    ubiS32 lNumberOfElements;                 /* +0x08 */
+} tdstAnchorToAlwaysActiveCharacter;
+
+typedef struct tdstAnchorToAlwaysModelList {
+    tdstAlwaysModelList *hFirstElement;       /* +0x00 */
+    tdstAlwaysModelList *hLastElement;        /* +0x04 */
+    ubiS32 lNumberOfElements;                 /* +0x08 */
+} tdstAnchorToAlwaysModelList;
 
 /* =====================================================================================================
  * Liens d'un super-objet plate-forme (template tdstSuperObjectLinks : MAT_tdstTransformation y fait 0x50 octets ;

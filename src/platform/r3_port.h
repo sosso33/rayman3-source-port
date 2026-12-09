@@ -56,7 +56,9 @@ int sscanf(const char *szSrc, const char *szFormat, ...);
 /* ---- Fichiers ---- */
 #ifdef R3_NATIVE
 /* portage natif : fichiers servis par port/win32_files.c (chemins à la Windows, dossier courant virtuel) ; la
- * bibliothèque C de l'hôte reste intacte pour libpng et les autres */
+ * bibliothèque C de l'hôte reste intacte pour libpng et les autres. <stdio.h> d'abord : un en-tête de l'hôte qui
+ * l'inclut ensuite (<jpeglib.h>) ne voit pas les renommages. */
+#include <stdio.h>
 #define fopen R3_fopen
 #define fclose R3_fclose
 #define fread R3_fread

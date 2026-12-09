@@ -384,8 +384,8 @@ void MOR_fn_vDeleteGeometricObject(void **p_hGeometricObject)
     GEO_tdstGeometricObject *hGeo = (GEO_tdstGeometricObject *)*p_hGeometricObject;
     ubiS32 i;
 
-    hGeo->ulUnknown3c = 0;
-    hGeo->xUnknown40 = 0;
+    hGeo->p_vOutlineEdges = NULL;
+    hGeo->xNbOutlineEdges = 0;
     GLI_DRV_vFreeVertexBuffersForElementsInObject(hGeo, 0);
     for (i = 0; i < hGeo->xNbElements; i++) {
         if (MOR_fn_bElementHasData(hGeo->d_xListOfElementsTypes[i]))
@@ -463,8 +463,8 @@ GEO_tdstGeometricObject *MOR_fn_xCopyGeometricObjectForMorph(GEO_tdstGeometricOb
     MOR_fn_vCopyBlock(hNew->d_stListOfPoints, hGeometricObject->d_stListOfPoints, xNbPoints * 12);
     MOR_fn_vCopyBlock(hNew->d_stListOfPointsNormals, hGeometricObject->d_stListOfPointsNormals, xNbPoints * 12);
     MOR_fn_vCopyBlock(hNew->d_xListOfElementsTypes, hGeometricObject->d_xListOfElementsTypes, xNbElements * 2);
-    hNew->ulUnknown3c = hGeometricObject->ulUnknown3c;
-    hNew->xUnknown40 = hGeometricObject->xUnknown40;
+    hNew->p_vOutlineEdges = hGeometricObject->p_vOutlineEdges;
+    hNew->xNbOutlineEdges = hGeometricObject->xNbOutlineEdges;
     if (xNbEdges != 0)
         MOR_fn_vCopyBlock(hNew->d_stListOfEdges, hGeometricObject->d_stListOfEdges, xNbEdges * 28);
 

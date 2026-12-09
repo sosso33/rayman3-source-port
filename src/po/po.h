@@ -1,6 +1,6 @@
 /*
  * po.h — module PO (objet physique : ensemble visuel, ensemble de collision, volume englobant visuel).
- * Disposition d'après les accès du code (src/mor/mor.h en a une vue plus détaillée, propre au morphing).
+ * Disposition d'après les accès du code, 16 octets (src/mor/mor.h en a une vue plus détaillée, propre au morphing).
  */
 #ifndef R3_PO_H
 #define R3_PO_H
@@ -11,8 +11,11 @@ typedef struct PO_tdstPhysicalObject {
     void *hVisualSet;                         /* +0x00 ensemble visuel (niveaux de détail) */
     void *hCollideSet;                        /* +0x04 ensemble de collision */
     void *hVisualBoundingVolume;              /* +0x08 volume englobant visuel */
+    void *hCollideBoundingVolume;             /* +0x0c volume englobant de collision, peut être nul (MOR_fn_… de
+                                                 src/mor/mor.c lit son rayon ; tdstPlayanimPhysicalObject, 16 octets) */
 } PO_tdstPhysicalObject;
 R3_CHECK_OFFSET(PO_tdstPhysicalObject, hVisualBoundingVolume, 0x08);
+R3_CHECK_OFFSET(PO_tdstPhysicalObject, hCollideBoundingVolume, 0x0c);
 
 void *PO_fn_hGetVisualSet(PO_tdstPhysicalObject *p_stPhysicalObject);
 void *PO_fn_hGetCollideSet(PO_tdstPhysicalObject *p_stPhysicalObject);

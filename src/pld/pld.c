@@ -36,7 +36,7 @@ void PLD_fn_vClearAnimationsBanks(ubiS32 lFirst, ubiS32 lCount)
         return;
     do {
         for (l = 0; l < PLD_C_lNbBankSlots; l++) {
-            PLD_g_a_stAnimBank[ulBank].a_stSlot[l].p_vData = NULL;
+            PLD_g_a_stAnimBank[ulBank].a_stSlot[l].ulStackSize = 0;
             PLD_g_a_ulAnimBankSlotData[(ubiU32)l * PLD_C_lMaxAnimBanks + ulBank] = NULL;
         }
         ulBank++;
@@ -182,7 +182,7 @@ void PLD_fn_vReadAnimationsBanks(char **p_pcBuffer, ubiS32 lFirst, ubiS32 lCount
     *p_pcBuffer += lSize;
     for (lBank = lFirst; lBank < lFirst + lCount; lBank++, p_stBank++) {
         for (lSlot = 0; lSlot < PLD_C_lNbBankSlots; lSlot++) {
-            if (p_stBank->a_stSlot[lSlot].p_vData != NULL) {
+            if (p_stBank->a_stSlot[lSlot].ulStackSize != 0) {
                 /* les 13 tableaux parallèles sont rangés en ordre inverse des emplacements (pointeur de 32 bits
                  * du fichier : à traduire par le chargeur natif) */
                 PLD_g_a_ulAnimBankSlotData[(PLD_C_lNbBankSlots - 1 - lSlot) * PLD_C_lMaxAnimBanks + lBank] =
