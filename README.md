@@ -410,6 +410,20 @@ coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
   C_WaterFx nouvellement appelées, 9 fonctions de la couche du portage et 6 globales. Suite : 2 877 identiques,
   3 en échec (connus).
 
+- **Vague 13 et couche du portage, 2026-12-09** :
+  - Vague 13 (3 agents) : 46 fonctions écrites, toutes vérifiées par greffe : méthodes `Init`, constructeurs et
+    destructeurs des classes AGO3, `C_WaterFx`, `C_FireFx`, `C_GrassFx`, listes du générateur de sprites. Il ne reste
+    que 7 fonctions de logique non écrites, dont la démo, morte sur Mac, et une `std::map`.
+  - `port/` : couche système abstraite (`port/sys/r3_sys.h`, dorsal POSIX). Au-dessus d'elle :
+    - fils et synchronisation Win32 ;
+    - fichiers et chemins ;
+    - fichiers `.ini` ;
+    - classes C++ du portage Mac en C ;
+    - imports lus par le TOC (`R3_IMP_<nom>`).
+  - Édition de liens native : 117 symboles manquants. Ce sont surtout la fenêtre et les entrées (SDL), le son
+    (interface usnd) et la vidéo.
+  - Suite : 2 916 identiques, 3 en échec (connus).
+
 Autres outils : `tools/disas.py MOTIF` (désassemblage annoté), `tools/leafdump.py MODULES` (feuilles regroupées
 par code identique), `tools/survey.py` (appels et globales de chaque fonction), `tools/reach.py` (fonctions
 atteignables : 6 234 sur 6 240), `tools/funcindex.py`, `tools/ppcdis.py` (désassemblage llvm-mc mis en cache :

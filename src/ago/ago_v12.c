@@ -204,48 +204,7 @@ ubiU32 AGO2_MEM_Alloc(ubiU32 ulSize);
  * décoré : les raccords du banc ne déplacent aucun registre, le réel vient après les entiers) */
 #define AGO3_M_INIT_PARAMS                                                                                         \
     void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *p_stPos2, void *p_stMaterial, MTH_tdxReal xSize
-void Init__17AGO3_SimpleSparksFP17MTH3D_tdstVector_P17GLI_tdstMaterial_P17MTH3D_tdstVector_f(
-    void *p_vThis, MTH3D_tdstVector *p_stPos1, void *p_stMaterial, MTH3D_tdstVector *p_stPos2, MTH_tdxReal xSize);
-void Init__11AGO3_TargetFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__16AGO3_BeamWithUVsFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_ff(
-    void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *p_stPos2, void *p_stMaterial, MTH_tdxReal xWidth,
-    MTH_tdxReal xSize);
-void Init__36AGO3_GrowingUVAnimatedFireBallMovingFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
-    AGO3_M_INIT_PARAMS);
-void Init__22AGO3_WaveEnvelopedFistFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__15AGO3_ShootSmokeFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__23AGO3_WaveEnvelopedFist2FP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__21AGO3_TurningFistSmokeFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__14AGO3_FistSmokeFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__23AGO3_SpriteDurationFadeFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__15AGO3_SpriteZoomFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__16AGO3_ScrollMatUVFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__10AGO3_ChainFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__10AGO3_SmokeFP17MTH3D_tdstVector_P17GLI_tdstMaterial_f(void *p_vThis, MTH3D_tdstVector *p_stPos1,
-                                                                    void *p_stMaterial, MTH_tdxReal xSize);
-void Init__19AGO3_HurricaneUpperFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__14AGO3_CanRippleFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__20AGO3_SwirlingBubblesFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__22AGO3_SphericalRadianceFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__19AGO3_LightExplosionFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__17AGO3_ScoreDisplayFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__24AGO3_DigitalScoreDisplayFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__25AGO3_Snowboard_SnowEffectFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__24AGO3_SpriteDurationFade2FP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__17AGO3_CustomRippleFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__19AGO3_OrientedTargetFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void Init__23AGO3_LinkChainComputingFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(AGO3_M_INIT_PARAMS);
-void SetSizes__24AGO3_DigitalScoreDisplayFf(void *p_vThis, MTH_tdxReal xSize);
-void __ct__19AGO3_HurricaneUpperFv(void *p_vThis);
-void __ct__22AGO3_SphericalRadianceFv(void *p_vThis);
-void __ct__17AGO3_CustomRippleFv(void *p_vThis);
-/* constructeurs et destructeurs des éléments des tableaux construits par __construct_array */
-void __ct__23AGO3Smoke_InternalData_Fv(void *p_vThis);
-void __dt__23AGO3Smoke_InternalData_Fv(void *p_vThis, ubiS16 wFlags);
-void __ct__18AGO3_FS_SpriteDataFv(void *p_vThis);
-void __dt__18AGO3_FS_SpriteDataFv(void *p_vThis, ubiS16 wFlags);
-void __ct__19AGO3_TFS_SpriteDataFv(void *p_vThis);
-void __dt__19AGO3_TFS_SpriteDataFv(void *p_vThis, ubiS16 wFlags);
+/* constructeurs et destructeurs des éléments des tableaux construits par __construct_array : ago.h */
 
 /* Types d'effets AGO3 (premier paramètre d'AGO3_vAddPart) */
 #define AGO3_C_ulTypePart 1
@@ -542,7 +501,7 @@ static void AGO3_fn_vConstructDigitalScore(AGO3_tdstDigitalScoreView *p_stScore)
 {
     p_stScore->stPart.p_stVTable = &AGO3_g_stVtblDigitalScoreDisplay;
     if (AGO3_g_xScoreSizeReference == 0.0f)
-        SetSizes__24AGO3_DigitalScoreDisplayFf(p_stScore, AGO3_C_xScoreDefaultSize);
+        AGO3_DigitalScoreDisplay_vSetSizes(p_stScore, AGO3_C_xScoreDefaultSize);
     p_stScore->ulUnknown20 = 1;
     AGO3_g_xScoreUnknown1693fc = 0.0f;
     AGO3_g_xScoreUnknown1693f8 = 1.0f;
@@ -562,7 +521,7 @@ static void AGO3_fn_vAddDigitalScore(ubiU32 ulIndex, ubiU32 *p_ulScoreHandle, ub
     ubiU32 ulHandle, bNew;
 
     if (*p_ulScoreHandle != 0) {
-        Init__24AGO3_DigitalScoreDisplayFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+        AGO3_DigitalScoreDisplay_vInit(
             AGO2_MEM_GetPointerFromHandle(*p_ulScoreHandle), p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
     }
@@ -576,7 +535,7 @@ static void AGO3_fn_vAddDigitalScore(ubiU32 ulIndex, ubiU32 *p_ulScoreHandle, ub
         return;
     p_stScore->ulScoreIndex = ulIndex;
     *p_ulScoreHandle = ulHandle;
-    Init__24AGO3_DigitalScoreDisplayFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+    AGO3_DigitalScoreDisplay_vInit(
         p_stScore, p_stPos1, p_stPos2, p_stMaterial, xSize);
 }
 
@@ -621,7 +580,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
     case AGO3_C_ulTypeSimpleSparks:
         p_stObject = AGO3_fn_p_stNewPart(AGO3_C_ulSizeSimpleSparks, ulSlot, &AGO3_g_stVtblSimpleSparks);
         if (p_stObject != NULL)
-            Init__17AGO3_SimpleSparksFP17MTH3D_tdstVector_P17GLI_tdstMaterial_P17MTH3D_tdstVector_f(
+            AGO3_SimpleSparks_vInit(
                 p_stObject, p_stPos1, p_stMaterial, p_stPos2, xSize);
         return;
 
@@ -641,7 +600,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
     case AGO3_C_ulTypeTarget:
         p_stObject = AGO3_fn_p_stNewPart(AGO3_C_ulSizeTarget, ulSlot, &AGO3_g_stVtblTarget);
         if (p_stObject != NULL)
-            Init__11AGO3_TargetFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_Target_vInit(
                 p_stObject, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
 
@@ -652,7 +611,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
     case AGO3_C_ulTypeBeamWithUVs:
         p_stObject = AGO3_fn_p_stNewPart(AGO3_C_ulSizeBeamWithUVs, ulSlot, &AGO3_g_stVtblBeamWithUVs);
         if (p_stObject != NULL)
-            Init__16AGO3_BeamWithUVsFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_ff(
+            AGO3_BeamWithUVs_vInit(
                 p_stObject, p_stPos1, p_stPos2, p_stMaterial, p_stPos3->xX, xSize);
         return;
 
@@ -660,7 +619,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
         p_stObject = AGO3_fn_p_stNewPart(AGO3_C_ulSizeGrowingUVAnimatedFireBallMoving, ulSlot,
                                          &AGO3_g_stVtblGrowingUVAnimatedFireBallMoving);
         if (p_stObject != NULL)
-            Init__36AGO3_GrowingUVAnimatedFireBallMovingFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_GrowingUVAnimatedFireBallMoving_vInit(
                 p_stObject, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
 
@@ -688,10 +647,10 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
             p_stFist = (AGO3_tdstWaveFist *)AGO2_MEM_GetPointerFromHandle(*p_ulFistHandle);
         }
         if (bFirst)
-            Init__22AGO3_WaveEnvelopedFistFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_WaveEnvelopedFist_vInit(
                 p_stFist, p_stPos1, p_stPos2, p_stMaterial, xSize);
         else
-            Init__23AGO3_WaveEnvelopedFist2FP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_WaveEnvelopedFist2_vInit(
                 p_stFist, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
     }
@@ -699,7 +658,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
     case AGO3_C_ulTypeShootSmoke:
         p_stObject = AGO3_fn_p_stNewPart(AGO3_C_ulSizeShootSmoke, ulSlot, &AGO3_g_stVtblShootSmoke);
         if (p_stObject != NULL)
-            Init__15AGO3_ShootSmokeFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_ShootSmoke_vInit(
                 p_stObject, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
 
@@ -727,7 +686,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
             if (p_stSmoke == NULL)
                 return;
         }
-        Init__21AGO3_TurningFistSmokeFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+        AGO3_TurningFistSmoke_vInit(
             p_stSmoke, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
     }
@@ -758,7 +717,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
         } else {
             p_stSmoke = (AGO3_tdstFistSmoke *)AGO2_MEM_GetPointerFromHandle(AGO3_g_ulFistSmokeHandle);
         }
-        Init__14AGO3_FistSmokeFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+        AGO3_FistSmoke_vInit(
             p_stSmoke, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
     }
@@ -766,28 +725,28 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
     case AGO3_C_ulTypeSpriteDurationFade:
         p_stObject = AGO3_fn_p_stNewPart(AGO3_C_ulSizeSpriteDurationFade, ulSlot, &AGO3_g_stVtblSpriteDurationFade);
         if (p_stObject != NULL)
-            Init__23AGO3_SpriteDurationFadeFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_SpriteDurationFade_vInit(
                 p_stObject, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
 
     case AGO3_C_ulTypeSpriteZoom:
         p_stObject = AGO3_fn_p_stNewPart(AGO3_C_ulSizeSpriteZoom, ulSlot, &AGO3_g_stVtblSpriteZoom);
         if (p_stObject != NULL)
-            Init__15AGO3_SpriteZoomFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_SpriteZoom_vInit(
                 p_stObject, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
 
     case AGO3_C_ulTypeScrollMatUV:
         p_stObject = AGO3_fn_p_stNewPart(AGO3_C_ulSizeScrollMatUV, ulSlot, &AGO3_g_stVtblScrollMatUV);
         if (p_stObject != NULL)
-            Init__16AGO3_ScrollMatUVFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_ScrollMatUV_vInit(
                 p_stObject, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
 
     case AGO3_C_ulTypeChain:
         p_stObject = AGO3_fn_p_stNewPart(AGO3_C_ulSizeChain, ulSlot, &AGO3_g_stVtblChain);
         if (p_stObject != NULL)
-            Init__10AGO3_ChainFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_Chain_vInit(
                 p_stObject, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
 
@@ -803,7 +762,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
             AGO3_fn_vRegisterPart(ulSlot, ulHandle);
         }
         if (p_stObject != NULL)
-            Init__10AGO3_SmokeFP17MTH3D_tdstVector_P17GLI_tdstMaterial_f(p_stObject, p_stPos1, p_stMaterial, xSize);
+            AGO3_Smoke_vInit(p_stObject, p_stPos1, p_stMaterial, xSize);
         return;
 
     case AGO3_C_ulTypeHurricaneUpper:
@@ -815,19 +774,19 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
         if (bNew) {
             if (p_stObject != NULL) {
                 if (bHurricane)
-                    __ct__19AGO3_HurricaneUpperFv(p_stObject);
+                    AGO3_HurricaneUpper_p_vConstruct(p_stObject);
                 else
-                    __ct__17AGO3_CustomRippleFv(p_stObject);
+                    AGO3_CustomRipple_p_vConstruct(p_stObject);
             }
             AGO3_fn_vRegisterPart(ulSlot, ulHandle);
         }
         if (p_stObject == NULL)
             return;
         if (bHurricane)
-            Init__19AGO3_HurricaneUpperFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_HurricaneUpper_vInit(
                 p_stObject, p_stPos1, p_stPos2, p_stMaterial, xSize);
         else
-            Init__17AGO3_CustomRippleFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_CustomRipple_vInit(
                 p_stObject, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
     }
@@ -852,7 +811,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
             AGO3_fn_vRegisterPart(ulSlot, ulHandle);
         }
         if (p_stRipple != NULL)
-            Init__14AGO3_CanRippleFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_CanRipple_vInit(
                 p_stRipple, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
     }
@@ -882,7 +841,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
         } else {
             p_stBubbles = (AGO3_tdstSwirlingBubbles *)AGO2_MEM_GetPointerFromHandle(AGO3_g_ulSwirlingBubblesHandle);
         }
-        Init__20AGO3_SwirlingBubblesFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+        AGO3_SwirlingBubbles_vInit(
             p_stBubbles, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
     }
@@ -899,14 +858,14 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
                 (AGO3_tdstSphericalRadiance *)AGO3_fn_p_vAllocPart(AGO3_C_ulSizeSphericalRadiance, &ulHandle, &bNew);
             if (bNew) {
                 if (p_stRadiance != NULL)
-                    __ct__22AGO3_SphericalRadianceFv(p_stRadiance);
+                    AGO3_SphericalRadiance_p_vConstruct(p_stRadiance);
                 AGO3_fn_vRegisterPart(ulSlot, ulHandle);
             }
             if (p_stRadiance == NULL)
                 return;
             p_stRadiance->ulIndex = ulIndex;
             AGO3_g_a10_ulSphericalRadianceHandles[ulIndex] = ulHandle;
-            Init__22AGO3_SphericalRadianceFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_SphericalRadiance_vInit(
                 p_stRadiance, p_stPos1, p_stPos2, p_stMaterial, 1.0f);
             return;
         }
@@ -917,7 +876,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
             p_stObject = (AGO3_tdstObject *)AGO2_MEM_GetPointerFromHandle(ulHandle);
             p_stObject->p_stVTable->p_fnDestroy(p_stObject);
         } else {
-            Init__22AGO3_SphericalRadianceFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_SphericalRadiance_vInit(
                 AGO2_MEM_GetPointerFromHandle(ulHandle), p_stPos1, p_stPos2, p_stMaterial, 0.0f);
         }
         return;
@@ -936,7 +895,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
             AGO3_fn_vRegisterPart(ulSlot, ulHandle);
         }
         if (p_stExplosion != NULL)
-            Init__19AGO3_LightExplosionFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_LightExplosion_vInit(
                 p_stExplosion, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
     }
@@ -944,7 +903,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
     case AGO3_C_ulTypeScoreDisplay:
         p_stObject = AGO3_fn_p_stNewPart(AGO3_C_ulSizeScoreDisplay, ulSlot, &AGO3_g_stVtblScoreDisplay);
         if (p_stObject != NULL)
-            Init__17AGO3_ScoreDisplayFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_ScoreDisplay_vInit(
                 p_stObject, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
 
@@ -977,7 +936,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
             AGO3_fn_vRegisterPart(ulSlot, ulHandle);
         }
         if (p_stSnow != NULL)
-            Init__25AGO3_Snowboard_SnowEffectFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_SnowboardSnowEffect_vInit(
                 p_stSnow, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
     }
@@ -985,7 +944,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
     case AGO3_C_ulTypeSpriteDurationFade2:
         p_stObject = AGO3_fn_p_stNewPart(AGO3_C_ulSizeSpriteDurationFade2, ulSlot, &AGO3_g_stVtblSpriteDurationFade2);
         if (p_stObject != NULL)
-            Init__24AGO3_SpriteDurationFade2FP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_SpriteDurationFade2_vInit(
                 p_stObject, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
 
@@ -1001,7 +960,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
             AGO3_fn_vRegisterPart(ulSlot, ulHandle);
         }
         if (p_stTarget != NULL)
-            Init__19AGO3_OrientedTargetFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+            AGO3_OrientedTarget_vInit(
                 p_stTarget, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
     }
@@ -1054,7 +1013,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
         } else {
             p_stChain = (AGO3_tdstLinkChainComputing *)AGO2_MEM_GetPointerFromHandle(AGO3_g_ulLinkChainComputingHandle);
         }
-        Init__23AGO3_LinkChainComputingFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f(
+        AGO3_LinkChainComputing_vInit(
             p_stChain, p_stPos1, p_stPos2, p_stMaterial, xSize);
         return;
     }
@@ -1074,16 +1033,19 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
 #endif
 extern char r3n_AGO3_g_stVtblBeamWithUVs[] __asm__(R3_ASM_NAME("AGO3_g_stVtblBeamWithUVs"));
 extern char r3n_AGO3_g_stVtblChain[] __asm__(R3_ASM_NAME("AGO3_g_stVtblChain"));
+extern char r3n_AGO3_g_stVtblCustomRipple[] __asm__(R3_ASM_NAME("AGO3_g_stVtblCustomRipple"));
 extern char r3n_AGO3_g_stVtblDigitalScoreDisplay[] __asm__(R3_ASM_NAME("AGO3_g_stVtblDigitalScoreDisplay"));
 extern char r3n_AGO3_g_stVtblFistSmoke[] __asm__(R3_ASM_NAME("AGO3_g_stVtblFistSmoke"));
 extern char r3n_AGO3_g_stVtblGrowingUVAnimatedFireBall[] __asm__(R3_ASM_NAME("AGO3_g_stVtblGrowingUVAnimatedFireBall"));
 extern char r3n_AGO3_g_stVtblGrowingUVAnimatedFireBallMoving[] __asm__(R3_ASM_NAME("AGO3_g_stVtblGrowingUVAnimatedFireBallMoving"));
+extern char r3n_AGO3_g_stVtblHurricaneUpper[] __asm__(R3_ASM_NAME("AGO3_g_stVtblHurricaneUpper"));
 extern char r3n_AGO3_g_stVtblLinkChainComputing[] __asm__(R3_ASM_NAME("AGO3_g_stVtblLinkChainComputing"));
 extern char r3n_AGO3_g_stVtblScoreDisplay[] __asm__(R3_ASM_NAME("AGO3_g_stVtblScoreDisplay"));
 extern char r3n_AGO3_g_stVtblScrollMatUV[] __asm__(R3_ASM_NAME("AGO3_g_stVtblScrollMatUV"));
 extern char r3n_AGO3_g_stVtblShootSmoke[] __asm__(R3_ASM_NAME("AGO3_g_stVtblShootSmoke"));
 extern char r3n_AGO3_g_stVtblSmoke[] __asm__(R3_ASM_NAME("AGO3_g_stVtblSmoke"));
 extern char r3n_AGO3_g_stVtblSnowboardSnowEffect[] __asm__(R3_ASM_NAME("AGO3_g_stVtblSnowboardSnowEffect"));
+extern char r3n_AGO3_g_stVtblSphericalRadiance[] __asm__(R3_ASM_NAME("AGO3_g_stVtblSphericalRadiance"));
 extern char r3n_AGO3_g_stVtblSpriteDurationFade[] __asm__(R3_ASM_NAME("AGO3_g_stVtblSpriteDurationFade"));
 extern char r3n_AGO3_g_stVtblSpriteDurationFade2[] __asm__(R3_ASM_NAME("AGO3_g_stVtblSpriteDurationFade2"));
 extern char r3n_AGO3_g_stVtblSpriteZoom[] __asm__(R3_ASM_NAME("AGO3_g_stVtblSpriteZoom"));
@@ -1096,7 +1058,7 @@ ubiU32 AGO3_g_a10_ulSphericalRadianceHandles[10];   /* données+0x1694d0 */
 void *AGO3_g_p_vTurningFistSmoke;   /* données+0x16950c */
 AGO3_tdstVTable AGO3_g_stVtblBeamWithUVs = {{(void *)(r3n_AGO3_g_stVtblWaveEnvelopedFist + 40)}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x2fae0 Process__16AGO3_BeamWithUVsFv : pas en C */, 0 /* code+0x2fa20 Display__16AGO3_BeamWithUVsFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb448 */
 AGO3_tdstVTable AGO3_g_stVtblCanRipple = {{(void *)(r3n_AGO3_g_stVtblSwirlingBubbles + 40)}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x2ae90 Process__14AGO3_CanRippleFv : pas en C */, 0 /* code+0x2ad50 Display__14AGO3_CanRippleFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb238 */
-AGO3_tdstVTable AGO3_g_stVtblChain = {{0 /* données+0xb290 : cible sans nom */}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x31670 Process__10AGO3_ChainFv : pas en C */, 0 /* code+0x2bc30 Display__10AGO3_ChainFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb298 */
+AGO3_tdstVTable AGO3_g_stVtblChain = {{(void *)(r3n_AGO3_g_stVtblHurricaneUpper + 40)}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x31670 Process__10AGO3_ChainFv : pas en C */, 0 /* code+0x2bc30 Display__10AGO3_ChainFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb298 */
 AGO3_tdstVTable AGO3_g_stVtblDigitalScoreDisplay = {{(void *)(r3n_AGO3_g_stVtblSnowboardSnowEffect + 40)}, 0 /* code+0x288f0 DesInit__24AGO3_DigitalScoreDisplayFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x27830 Process__24AGO3_DigitalScoreDisplayFv : pas en C */, 0 /* code+0x31540 Display__24AGO3_DigitalScoreDisplayFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb148 */
 AGO3_tdstVTable AGO3_g_stVtblFistSmoke = {{(void *)(r3n_AGO3_g_stVtblSpriteDurationFade + 40)}, 0 /* code+0x2d760 DesInit__14AGO3_FistSmokeFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x2cc70 Process__14AGO3_FistSmokeFv : pas en C */, 0 /* code+0x2c990 Display__14AGO3_FistSmokeFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb358 */
 AGO3_tdstVTable AGO3_g_stVtblGrowingUVAnimatedFireBall = {{0 /* données+0xb4f0 : cible sans nom */}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x307b0 Process__30AGO3_GrowingUVAnimatedFireBallFv : pas en C */, 0 /* code+0x30450 Display__20AGO3_GrowingFireBallFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb4f8 */
@@ -1104,7 +1066,6 @@ AGO3_tdstVTable AGO3_g_stVtblGrowingUVAnimatedFireBallMoving = {{(void *)(r3n_AG
 AGO3_tdstVTable AGO3_g_stVtblLightExplosion = {{(void *)(r3n_AGO3_g_stVtblScoreDisplay + 40)}, 0 /* code+0x315a0 DesInit__19AGO3_LightExplosionFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x291b0 Process__19AGO3_LightExplosionFv : pas en C */, 0 /* code+0x29040 Display__19AGO3_LightExplosionFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb1a8 */
 AGO3_tdstVTable AGO3_g_stVtblLinkChainComputing = {{0 /* données+0xb020 : cible sans nom */}, 0 /* code+0x222b0 DesInit__23AGO3_LinkChainComputingFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x24890 Process__23AGO3_LinkChainComputingFv : pas en C */, 0 /* code+0x24520 Display__23AGO3_LinkChainComputingFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb028 */
 AGO3_tdstVTable AGO3_g_stVtblOrientedTarget = {{(void *)(r3n_AGO3_g_stVtblTransition + 40)}, 0 /* code+0x314a0 DesInit__19AGO3_OrientedTargetFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x258d0 Process__19AGO3_OrientedTargetFv : pas en C */, 0 /* code+0x25520 Display__19AGO3_OrientedTargetFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb088 */
-AGO3_tdstVTable AGO3_g_stVtblPart = {{0 /* données+0xb008 : cible sans nom */}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x30f90 Process__9AGO3_PartFv : pas en C */, 0 /* code+0x30fd0 Display__9AGO3_PartFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb570 */
 AGO3_tdstVTable AGO3_g_stVtblScoreDisplay = {{(void *)(r3n_AGO3_g_stVtblDigitalScoreDisplay + 40)}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x28df0 Process__17AGO3_ScoreDisplayFv : pas en C */, 0 /* code+0x28d00 Display__17AGO3_ScoreDisplayFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb178 */
 AGO3_tdstVTable AGO3_g_stVtblScrollMatUV = {{(void *)(r3n_AGO3_g_stVtblChain + 40)}, 0 /* code+0x2c210 DesInit__16AGO3_ScrollMatUVFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x2c000 Process__16AGO3_ScrollMatUVFv : pas en C */, 0 /* code+0x316b0 Display__16AGO3_ScrollMatUVFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb2c8 */
 AGO3_tdstVTable AGO3_g_stVtblShootSmoke = {{(void *)(r3n_AGO3_g_stVtblTurningFistSmoke + 40)}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x2e730 Process__15AGO3_ShootSmokeFv : pas en C */, 0 /* code+0x2e470 Display__15AGO3_ShootSmokeFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb3b8 */
@@ -1112,9 +1073,9 @@ AGO3_tdstVTable AGO3_g_stVtblSimpleSparks = {{(void *)(r3n_AGO3_g_stVtblGrowingU
 AGO3_tdstVTable AGO3_g_stVtblSmoke = {{(void *)(r3n_AGO3_g_stVtblBeamWithUVs + 40)}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x2fcf0 Process__10AGO3_SmokeFv : pas en C */, 0 /* code+0x2fbf0 Display__10AGO3_SmokeFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb478 */
 AGO3_tdstVTable AGO3_g_stVtblSnowboardSnowEffect = {{(void *)(r3n_AGO3_g_stVtblSpriteDurationFade2 + 40)}, 0 /* code+0x314e0 DesInit__25AGO3_Snowboard_SnowEffectFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x26670 Process__25AGO3_Snowboard_SnowEffectFv : pas en C */, 0 /* code+0x26570 Display__25AGO3_Snowboard_SnowEffectFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb118 */
 AGO3_tdstVTable AGO3_g_stVtblSpriteDurationFade = {{(void *)(r3n_AGO3_g_stVtblSpriteZoom + 40)}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x2c7b0 Process__23AGO3_SpriteDurationFadeFv : pas en C */, 0 /* code+0x2c6e0 Display__23AGO3_SpriteDurationFadeFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb328 */
-AGO3_tdstVTable AGO3_g_stVtblSpriteDurationFade2 = {{0 /* données+0xb0e0 : cible sans nom */}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x263e0 Process__24AGO3_SpriteDurationFade2Fv : pas en C */, 0 /* code+0x262f0 Display__24AGO3_SpriteDurationFade2FP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb0e8 */
+AGO3_tdstVTable AGO3_g_stVtblSpriteDurationFade2 = {{(void *)(r3n_AGO3_g_stVtblCustomRipple + 40)}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x263e0 Process__24AGO3_SpriteDurationFade2Fv : pas en C */, 0 /* code+0x262f0 Display__24AGO3_SpriteDurationFade2FP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb0e8 */
 AGO3_tdstVTable AGO3_g_stVtblSpriteZoom = {{(void *)(r3n_AGO3_g_stVtblScrollMatUV + 40)}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x2c540 Process__15AGO3_SpriteZoomFv : pas en C */, 0 /* code+0x2c490 Display__15AGO3_SpriteZoomFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb2f8 */
-AGO3_tdstVTable AGO3_g_stVtblSwirlingBubbles = {{0 /* données+0xb200 : cible sans nom */}, 0 /* code+0x315e0 DesInit__20AGO3_SwirlingBubblesFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x2a640 Process__20AGO3_SwirlingBubblesFv : pas en C */, 0 /* code+0x2a550 Display__20AGO3_SwirlingBubblesFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb208 */
+AGO3_tdstVTable AGO3_g_stVtblSwirlingBubbles = {{(void *)(r3n_AGO3_g_stVtblSphericalRadiance + 40)}, 0 /* code+0x315e0 DesInit__20AGO3_SwirlingBubblesFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x2a640 Process__20AGO3_SwirlingBubblesFv : pas en C */, 0 /* code+0x2a550 Display__20AGO3_SwirlingBubblesFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb208 */
 AGO3_tdstVTable AGO3_g_stVtblTarget = {{(void *)(r3n_AGO3_g_stVtblSmoke + 40)}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x302c0 Process__11AGO3_TargetFv : pas en C */, 0 /* code+0x301e0 Display__11AGO3_TargetFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb4a8 */
 AGO3_tdstVTable AGO3_g_stVtblTransition = {{(void *)(r3n_AGO3_g_stVtblLinkChainComputing + 40)}, 0 /* code+0x31400 DesInit__15AGO3_TransitionFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x25340 Process__15AGO3_TransitionFv : pas en C */, 0 /* code+0x31450 Display__15AGO3_TransitionFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb058 */
 AGO3_tdstVTable AGO3_g_stVtblTurningFistSmoke = {{(void *)(r3n_AGO3_g_stVtblFistSmoke + 40)}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x2da30 Process__21AGO3_TurningFistSmokeFv : pas en C */, 0 /* code+0x2d7c0 Display__21AGO3_TurningFistSmokeFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb388 */
@@ -1123,12 +1084,8 @@ AGO3_tdstVTable AGO3_g_stVtblWaveEnvelopedFist2 = {{(void *)(r3n_AGO3_g_stVtblSh
 char AGO3_g_szTransitionDots[4] = {46, 46, 46, 0};   /* données+0xb000 */
 ubiU32 AGO3_g_ulFistSmokeHandle;   /* données+0x169508 */
 ubiU32 AGO3_g_ulLinkChainComputingHandle;   /* données+0x169340 */
-ubiU32 AGO3_g_ulScoreUnknown1694a0;   /* données+0x1694a0 */
 ubiU32 AGO3_g_ulSwirlingBubblesHandle;   /* données+0x1694f8 */
 ubiU32 AGO3_g_ulUnknown169580;   /* données+0x169580 */
 ubiU32 AGO3_g_ulWaveEnvelopedFist2Handle;   /* données+0x169578 */
 ubiU32 AGO3_g_ulWaveEnvelopedFistHandle;   /* données+0x16957c */
-MTH_tdxReal AGO3_g_xScoreSizeReference;   /* données+0x169400 */
-MTH_tdxReal AGO3_g_xScoreUnknown1693f8;   /* données+0x1693f8 */
-MTH_tdxReal AGO3_g_xScoreUnknown1693fc;   /* données+0x1693fc */
 #endif /* R3_NATIVE */

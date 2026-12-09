@@ -607,15 +607,19 @@ void JR_GetABCForInterpolation(MTH_tdxReal *a3_xA, MTH_tdxReal *a3_xB, MTH_tdxRe
 #define R3_ASM_NAME(s) s
 #endif
 #endif
+extern char r3n_R3_IMP___dt__10CMemBufferFv[] __asm__(R3_ASM_NAME("R3_IMP___dt__10CMemBufferFv"));
+extern char r3n_R3_IMP__fcreator[] __asm__(R3_ASM_NAME("R3_IMP__fcreator"));
+extern char r3n_R3_IMP__ftype[] __asm__(R3_ASM_NAME("R3_IMP__ftype"));
+extern char r3n_R3_IMP_smDefaultTextEncoding__7CString[] __asm__(R3_ASM_NAME("R3_IMP_smDefaultTextEncoding__7CString"));
 ubiU32 MTH_g_a_ulInvSqrtTable[2 * MTH_C_lTableSize];   /* données+0x1f09a0 */
 ubiU32 MTH_g_a_ulInvTable[MTH_C_lTableSize];   /* données+0x1f29a0 */
 ubiU32 MTH_g_a_ulSqrtTable[2 * MTH_C_lTableSize];   /* données+0x1f39a0 */
 ubiU8 MTH_g_bTablesInitialized;   /* données+0x44dc */
 double MTH_g_dFloatToIntMagic;   /* données+0x1f59a0 */
-void *const R3_g_p_fnCMemBufferDestructor = 0 /* import ('import', '__dt__10CMemBufferFv') */;   /* données+0x9cc */
+void *const R3_g_p_fnCMemBufferDestructor = (void *)r3n_R3_IMP___dt__10CMemBufferFv;   /* données+0x9cc */
 void *const R3_g_p_fnCStringDestructor = 0 /* code+0xa10 __dt__7CStringFv : pas en C */;   /* données+0x19d0 */
-const ubiU32 *const R3_g_p_ulCStringDefaultTextEncoding = 0 /* import ('import', 'smDefaultTextEncoding__7CString') */;   /* données+0x560 */
-ubiU32 *const R3_g_p_ulFileCreator = 0 /* import ('import', '_fcreator') */;   /* données+0xc18 */
-ubiU32 *const R3_g_p_ulFileType = 0 /* import ('import', '_ftype') */;   /* données+0xc14 */
+const ubiU32 *const R3_g_p_ulCStringDefaultTextEncoding = (void *)r3n_R3_IMP_smDefaultTextEncoding__7CString;   /* données+0x560 */
+ubiU32 *const R3_g_p_ulFileCreator = (void *)r3n_R3_IMP__fcreator;   /* données+0xc18 */
+ubiU32 *const R3_g_p_ulFileType = (void *)r3n_R3_IMP__ftype;   /* données+0xc14 */
 const void *const R3_g_stCStringVTable[2] = {0 /* données+0xacc0 : cible sans nom */};   /* données+0xacc8 */
 #endif /* R3_NATIVE */

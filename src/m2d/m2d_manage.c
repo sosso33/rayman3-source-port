@@ -1164,6 +1164,7 @@ void fn_vManageMenu2D(void)
 #define R3_ASM_NAME(s) s
 #endif
 #endif
+extern char r3n_R3_IMP__current_locale[] __asm__(R3_ASM_NAME("R3_IMP__current_locale"));
 char GAM_g_szPlayerGameName[20];   /* données+0x24c4d0 */
 ubiU8 M2D_g_a3_ucSavedGrads[3];   /* données+0x257270 */
 char *M2D_g_a_szArcadeLevels[8] = {0 /* code+0x29d340 ? : pas en C */, 0 /* code+0x29d349 ? : pas en C */, 0 /* code+0x29d351 ? : pas en C */, 0 /* code+0x29d357 ? : pas en C */, 0 /* code+0x29d35f ? : pas en C */, 0 /* code+0x29d368 ? : pas en C */, 0 /* code+0x29d371 ? : pas en C */, 0 /* code+0x29d379 ? : pas en C */};   /* données+0x124d8 */
@@ -1182,5 +1183,5 @@ char M2D_g_szCurrentDirectory[M2D_C_lPathLength];   /* données+0x2587d8 */
 ubiU32 M2D_g_ulSavedStereo;   /* données+0x25726c */
 ubiU32 M2D_g_ulStoredTotalScore;   /* données+0x25729c */
 ubiU32 M2D_g_ulUnknown2572a0;   /* données+0x2572a0 */
-MSL_tdstLocale *MSL_g_p_stCurrentLocale = 0 /* import ('import', '_current_locale') */;   /* données+0xa3c */
+MSL_tdstLocale *MSL_g_p_stCurrentLocale = (void *)r3n_R3_IMP__current_locale;   /* données+0xa3c */
 #endif /* R3_NATIVE */

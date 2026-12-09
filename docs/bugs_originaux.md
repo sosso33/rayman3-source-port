@@ -160,6 +160,15 @@ Vague 12 :
 | `FIL_fn_vLoadJPGFromFileWithoutInvertPicture` | 0xa2fd0 | `src/fil/fil.c` | après une erreur de la libjpeg (longjmp), pas de `jpeg_destroy_decompress` (fuite) | le détruire |
 | `C_WaterFx::Init` | 0x1235a0 | `src/fx/fx_v12.c` | boîte : X et Y sur tous les points, Z du premier seulement ; tampon d'index plus grand que la bande écrite (signalés, peut-être voulus) | — |
 
+Vague 13 :
+
+| Fonction | Adresse | Fichier | Ce que fait l'original | Ce qui était sans doute voulu |
+|---|---|---|---|---|
+| `AGO3_FistSmoke::Init`, `AGO3_TurningFistSmoke::Init` | 0x2d090, 0x2deb0 | `src/ago/ago3_init_b_v13.c` | l'indice de sprite revient à 0 après 64, mais chaque côté n'a que 50 sprites : les sprites 50 à 63 du côté 0 écrasent ceux du côté 1, ceux du côté 1 dépassent l'objet | revenir après 50 |
+| `AGO3_DigitalScoreDisplay::Init` | 0x27fd0 | `src/ago/ago3_init_b_v13.c` | +0x48 (`ulNbDigits`) reçoit la coordonnée Z puis est aussitôt écrasé par un drapeau 0/1 : le fond (≥ 3 chiffres) n'est jamais dessiné après Init | deux champs distincts |
+| `AGO3_CustomRipple::Init` | 0x25e80 | `src/ago/ago3_init_a_v13.c` | trois `bt eq` sur le même test `X == 0` : un axe (0, y, z) tue l'effet | tester le vecteur nul (X, Y, Z) |
+| `AGO3_Smoke::Init` | 0x2fe20 | `src/ago/ago3_init_a_v13.c` | `rand()` tiré puis remplacé par la constante 40 | — |
+
 ## 2. Lectures de mémoire non initialisée (comportement indéfini)
 
 L'original lit une variable locale jamais écrite, ou recopie de la pile jamais remplie. Sur la vraie machine, la

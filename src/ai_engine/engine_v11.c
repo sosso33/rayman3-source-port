@@ -241,6 +241,8 @@ MTH_tdxReal GAM_g_a_xUsefulDTHistory[C_lUsefulDTHistorySize];   /* données+0x25
 ubiU32 GAM_g_bMainThreadSuspended;   /* données+0x2558a0 */
 void *GAM_g_hTransitionThread;   /* données+0x2558c4 */
 ubiS32 GAM_g_lTransitionLoaded = 1;   /* données+0x12114 */
+R3_CRITICAL_SECTION GAM_g_stMainThreadCriticalSection;   /* données+0x274b20 */
+R3_CRITICAL_SECTION GAM_g_stTransitionCriticalSection;   /* données+0x2558a8 */
 char GAM_g_szSaveRequestName[256];   /* données+0x2557a0 */
 ubiU8 GAM_g_ucSavedNormalMemoryBlock;   /* données+0x2558cd */
 ubiU8 GAM_g_ucSavedTempMemoryBlock;   /* données+0x2558cc */

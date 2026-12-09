@@ -290,17 +290,8 @@ void AGO3_DigitalScoreDisplay_vDisplayScore(AGO3_tdstDigitalScoreDisplay *p_stTh
 #define R3_ASM_NAME(s) s
 #endif
 #endif
-AGO3_tdstScorePos AGO3_g_a2_a5_stScoreDigitPos[AGO3_C_ulScoreNbRows][AGO3_C_ulScoreMaxDigits];   /* données+0x169448 */
-ubiU32 AGO3_g_a2_a5_ulScoreDigits[AGO3_C_ulScoreNbRows][AGO3_C_ulScoreMaxDigits];   /* données+0x1694a8 */
-MTH_tdxReal AGO3_g_a2_a5_xScoreRollingDigits[AGO3_C_ulScoreNbRows][AGO3_C_ulScoreMaxDigits];   /* données+0x1693a8 */
-AGO3_tdstScoreSize AGO3_g_a2_stScoreDigitSize[AGO3_C_ulScoreNbRows];   /* données+0x169410 */
-MTH_tdxReal AGO3_g_a2_xScoreRowRolling[AGO3_C_ulScoreNbRows];   /* données+0x1693a0 */
-MTH_tdxReal AGO3_g_a2_xScoreRowY[AGO3_C_ulScoreNbRows];   /* données+0x169378 */
 MTH_tdxReal AGO3_g_a4_xScoreBackgroundRect[4];   /* données+0x169360 */
 MTH_tdxReal AGO3_g_a4_xScoreBackgroundUV[4] = {0, 0x1.7000000000000p-1f, 0x1.c800000000000p-1f, 0x1.fc00000000000p-1f};   /* données+0xaff0 */
-MTH_tdxReal AGO3_g_a4_xScoreIconSize[4];   /* données+0x169438 */
-MTH_tdxReal AGO3_g_a6_xScoreIconOffset[6];   /* données+0x169420 */
-ubiU32 AGO3_g_bDigitalScoreVisible = 0x1u;   /* données+0xafc8 */
 ubiU32 AGO3_g_ulScoreIconIndex = 0x1u;   /* données+0xafe8 */
 MTH_tdxReal AGO3_g_xScoreRollOffset;   /* données+0x16949c */
 ubiS32 M2D_g_a_lTextHandles[133];   /* données+0x257060 */

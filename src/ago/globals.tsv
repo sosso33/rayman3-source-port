@@ -138,3 +138,21 @@ AGO3_g_stVtblGrowingUVAnimatedFireBall	0xb4f8	48	AGO3_tdstVTable : AGO3_GrowingU
 AGO3_g_stVtblGrowingUVAnimatedFireBallMoving	0xb528	48	AGO3_tdstVTable : AGO3_GrowingUVAnimatedFireBallMoving
 AGO3_g_stVtblSimpleSparks	0xb558	24	AGO3_tdstVTable : AGO3_SimpleSparks
 AGO3_g_stVtblPart	0xb570	24	AGO3_tdstVTable : AGO3_Part (base, posée d abord par chaque constructeur)
+AGO3_g_bScoreRow1Visible	0xafcc	4	ubiU32 : rangée 1 du compteur à chiffres montrée (Init du compteur, paramètre 0 / 2 ; fait suite à AGO3_g_bDigitalScoreVisible, indexée avec elle par ulScoreIndex)
+AGO3_g_a4_xScoreUnknownafd0	0xafd0	16	float[4] : [1..3] pris dans AGO_g_a2_xIconUV1 par l Init du compteur quand les UV d icône sont imposées
+AGO3_g_a2_xScoreUnknownafe0	0xafe0	8	float[2] : pris dans AGO_g_a2_xIconUV2 par l Init du compteur quand les UV d icône sont imposées
+AGO3_g_a2_xScoreRollRatio	0x169388	8	float[2] : AGO3_g_a2_xScoreRollTotal / AGO3_g_a2_xScoreRollSpeed de chaque rangée (supposé)
+AGO3_g_a2_xScoreRollTotal	0x169390	8	float[2] : somme des valeurs ajoutées à chaque rangée (supposé)
+AGO3_g_a2_xScoreRollSpeed	0x169398	8	float[2] : copie de AGO3_g_a2_xScoreRowRolling, plafonnée à 1 (supposé)
+AGO3_g_a2_a5_xScoreUnknown1693d0	0x1693d0	40	float[2][5] : remis à 0 avec les chiffres ; [rangée][0] reçoit la valeur ajoutée
+AGO3_g_ulScoreRow1State	0x169404	4	ubiU32 : état de la rangée 1 (0 cachée, 1 en apparition, 2 montrée, 3 en disparition ; supposé)
+AGO3_g_xScoreRow1Timer	0x169408	4	float : durée restante de l apparition ou disparition de la rangée 1 (supposé)
+AGO3_g_xScoreScale	0x169498	4	float : échelle des tailles du compteur (SetSizes : taille / largeur de l étiquette)
+AGO3_g_stChainLastPoint	0x1694fc	12	MTH3D_tdstVector : dernier point reçu par AGO3_Chain::Init
+AGO3_g_a2_stTurningFistOrigin	0x169510	32	AGO3_tdstCVector[2] : point (et xUnknown10) reçu au premier Init de l AGO3_TurningFistSmoke, imposé aux suivants, par côté
+AGO3_g_a2_stTurningFistDir	0x169540	32	AGO3_tdstCVector[2] : direction reçue au premier Init (X, Y, Z), imposée aux suivants, par côté
+AGO3_g_a2_ulTurningFistStarted	0x169570	8	ubiU32[2] : 1 après le premier Init de chaque côté
+AGO3_g_stVtblCustomRipple	0xb0b8	48	AGO3_tdstVTable : AGO3_CustomRipple
+AGO3_g_stVtblSphericalRadiance	0xb1d8	48	AGO3_tdstVTable : AGO3_SphericalRadiance
+AGO3_g_stVtblHurricaneUpper	0xb268	48	AGO3_tdstVTable : AGO3_HurricaneUpper
+AGO3_g_p_xCosTable	0xafb8	4	float * : AGO2_g_a_xCosTable (relu par AGO3_LightExplosion::Init ; zone du TOC)

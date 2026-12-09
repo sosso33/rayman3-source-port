@@ -54,6 +54,23 @@ int printf(const char *szFormat, ...);
 int sscanf(const char *szSrc, const char *szFormat, ...);
 
 /* ---- Fichiers ---- */
+#ifdef R3_NATIVE
+/* portage natif : fichiers servis par port/win32_files.c (chemins à la Windows, dossier courant virtuel) ; la
+ * bibliothèque C de l'hôte reste intacte pour libpng et les autres */
+#define fopen R3_fopen
+#define fclose R3_fclose
+#define fread R3_fread
+#define fwrite R3_fwrite
+#define fseek R3_fseek
+#define ftell R3_ftell
+#define rewind R3_rewind
+#define fileno R3_fileno
+#define fstat R3_fstat
+#define _access R3_access
+#define mkdir R3_mkdir
+#define chdir R3_chdir
+#define getcwd R3_getcwd
+#endif
 R3_FILE *fopen(const char *szName, const char *szMode);
 int fclose(R3_FILE *p_stFile);
 R3_size_t fread(void *p_vDst, R3_size_t ulSize, R3_size_t ulCount, R3_FILE *p_stFile);
@@ -290,20 +307,32 @@ extern ubiU32 *const R3_g_p_ulFileCreator;           /* _fcreator */
 extern const ubiU32 *const R3_g_p_ulCStringDefaultTextEncoding;
 /* MacDoze::_findfirst / _findnext / _findclose : recherche de fichiers à la Windows (-1 : aucun / fin ; p_stFindData :
  * _finddata_t, src/fil/fil.h) */
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_FindFirst _findfirst__7MacDozeFPCcP11_finddata_t
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_FindNext _findnext__7MacDozeFlP11_finddata_t
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_FindClose _findclose__7MacDozeFl
+#endif
 ubiS32 R3_FindFirst(const char *szPattern, void *p_stFindData);
 ubiS32 R3_FindNext(ubiS32 lHandle, void *p_stFindData);
 ubiS32 R3_FindClose(ubiS32 lHandle);
 
 /* CTimeUtilities::GetTimeInUS : heure en microsecondes (64 bits) */
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_GetTimeInUS GetTimeInUS__14CTimeUtilitiesFv
+#endif
 unsigned long long R3_GetTimeInUS(void);
 
 /* IndirectX::IdxSystem::SetMode / IsInMode : modes du système d'affichage du portage (valeurs : voir appelants) */
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_IdxSetMode SetMode__Q29IndirectX9IdxSystemFQ29IndirectX7IdxModeQ29IndirectX7IdxMode
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_IdxIsInMode IsInMode__Q29IndirectX9IdxSystemFQ29IndirectX7IdxMode
+#endif
 void R3_IdxSetMode(ubiU32 eModeToSet, ubiU32 eModeToClear);
 ubiU8 R3_IdxIsInMode(ubiU32 eMode);
 
@@ -324,7 +353,9 @@ typedef struct R3_tdstResInfo {
     ubiU8 aUnknown0c[72 - 0x0c];
 } R3_tdstResInfo;
 /* CDisplayManager::GetResolution : résolution n° ulIndex */
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_GetResolution GetResolution__15CDisplayManagerFUlR7ResInfo
+#endif
 ubiU8 R3_GetResolution(ubiU32 ulIndex, R3_tdstResInfo *p_stResInfo);    /* faux : pas de telle résolution */
 
 /* CMacGame : objet de l'application ; table de méthodes virtuelles (entrées 15 et 16 seulement utilisées) */
@@ -337,7 +368,9 @@ typedef struct R3_tdstCMacGameVTable {
 struct R3_CMacGame {
     const R3_tdstCMacGameVTable *p_stVTable;
 };
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_GetMacGame GetMacGame__8CMacGameFv
+#endif
 R3_CMacGame *R3_GetMacGame(void);
 
 /* CString (ZonicLib) : chaîne large (std::wstring) et table de méthodes ; 16 octets d'après la pile des appelants.
@@ -355,21 +388,31 @@ typedef struct R3_CString {
     const void *p_vVTable;                    /* +0x04 */
     ubiU8 aUnknown08[8];
 } R3_CString;
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_CString_Construct __ct__7CStringFPCclUl
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_CString_ReleaseBuffer ReleaseBuffer__7CStringCFv
+#endif
 void R3_CString_Construct(R3_CString *p_stThis, const char *szText, ubiS32 lLength, ubiU32 ulEncoding);
 void R3_CString_ReleaseBuffer(R3_CString *p_stThis);
 extern const void *const R3_g_stCStringVTable[2];       /* dans les données du jeu (src/main/globals.tsv) */
 /* std::wstring::compare(pos, n1, s, n2) const (0x163cb0) : fonction du fragment, au nom tronqué par la table de
  * traceback (« CFUlUlPCwUl ») ; le destructeur de std::wstring (0x2660, nom « Fv » partagé par 265 fonctions) est
  * écrit en C par ses appelants (src/main/cstring_v11.h) */
+#ifndef R3_NATIVE /* banc : nom (tronqué) de la fonction du fragment ; en natif, port/cpp_classes.c */
 #define R3_WString_Compare CFUlUlPCwUl
+#endif
 ubiS32 R3_WString_Compare(const R3_CString *p_stThis, ubiU32 ulPos, ubiU32 ulCount, const ubiU16 *p_wText,
                           ubiU32 ulTextCount);
 /* CMacGame::GetGameFlag : valeur d'un réglage du jeu (Rayman 3 Preferences) ; CMacGame::GetLanguageCode : code de
  * la langue choisie (« 00 » anglais, « 01 » français…) */
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_GetGameFlag GetGameFlag__8CMacGameFRC7CString
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_GetLanguageCode GetLanguageCode__8CMacGameCFv
+#endif
 ubiS32 R3_GetGameFlag(const R3_CString *p_stName);
 void R3_GetLanguageCode(R3_CString *p_stResult, const R3_CMacGame *p_stThis);
 
@@ -377,13 +420,29 @@ void R3_GetLanguageCode(R3_CString *p_stResult, const R3_CMacGame *p_stThis);
  * données du jeu) ; GrowBufferToSize rend faux si l'allocation échoue. Objet statique d'une fonction : construit
  * au premier appel, destructeur inscrit par __register_global_object (MSL) avec l'entrée du TOC du destructeur
  * importé (R3_g_p_fnCMemBufferDestructor, src/sct/globals.tsv). */
+#ifndef R3_NATIVE
 typedef struct R3_CMemBuffer {
     ubiU8 aUnknown00[12];
 } R3_CMemBuffer;
+#else
+/* portage natif : port/cpp_classes.c (pointeur 8 octets) */
+typedef struct R3_CMemBuffer {
+    void *p_vData;
+    ubiU32 ulSize, ulGrowBy;
+} R3_CMemBuffer;
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_CMemBuffer_Construct __ct__10CMemBufferFUlUl
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_CMemBuffer_GrowBufferToSize GrowBufferToSize__10CMemBufferFUlb
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_CMemBuffer_GetBufferData GetBufferData__10CMemBufferCFUl
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_RegisterGlobalObject __register_global_object
+#endif
 void R3_CMemBuffer_Construct(R3_CMemBuffer *p_stThis, ubiU32 ulSize, ubiU32 ulGrowBy);
 ubiU8 R3_CMemBuffer_GrowBufferToSize(R3_CMemBuffer *p_stThis, ubiU32 ulSize, ubiU8 bKeepData);
 void *R3_CMemBuffer_GetBufferData(const R3_CMemBuffer *p_stThis, ubiU32 ulOffset);
@@ -394,11 +453,21 @@ extern void *const R3_g_p_fnCMemBufferDestructor;
  * résultat en premier) ; CString::GetISO_8859_1 / GetNarrow : texte 8 bits de la chaîne (tampon interne) ;
  * CMacGame::GetGameVersion (statique) : version du jeu. Destructeur de CString du jeu (0xa10, vecteur de transition
  * dans les données) : entrée du TOC R3_g_p_fnCStringDestructor (src/m2d/globals.tsv). */
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_GetResolutionCount GetResolutionCount__15CDisplayManagerFv
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_GetLocalisedIndString GetLocalisedIndString__14CTextUtilitiesFss
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_CString_GetISO_8859_1 GetISO_8859_1__7CStringCFv
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_CString_GetNarrow GetNarrow__7CStringCFUl
+#endif
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_GetGameVersion GetGameVersion__8CMacGameFv
+#endif
 ubiS32 R3_GetResolutionCount(void);
 void R3_GetLocalisedIndString(R3_CString *p_stResult, ubiS16 wTable, ubiS16 wIndex);
 const char *R3_CString_GetISO_8859_1(const R3_CString *p_stThis);
@@ -408,11 +477,15 @@ extern void *const R3_g_p_fnCStringDestructor;
 /* Ajout du lot ago_fx, vague 12. __construct_array (bibliothèque C++ de CodeWarrior) : construit ulCount éléments de
  * ulSize octets à p_vArray avec le constructeur p_fnConstruct (vecteurs de transition des constructeur et destructeur
  * de l'élément, le destructeur servant au nettoyage d'une exception). */
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_ConstructArray __construct_array
+#endif
 void R3_ConstructArray(void *p_vArray, void *p_fnConstruct, void *p_fnDestruct, R3_size_t ulSize, R3_size_t ulCount);
-/* Ajout du lot ago3_b, vague 13. __destroy_arr : détruit ulCount éléments de ulSize octets à p_vArray (destructeur
- * p_fnDestruct, appelé du dernier au premier). */
+/* Ajout du lot ago3_a, vague 13. __destroy_arr : détruit ulCount éléments de ulSize octets à p_vArray (du dernier au
+ * premier) avec le destructeur p_fnDestruct (vecteur de transition). */
+#ifndef R3_NATIVE /* banc : nom décoré de l'import ; en natif, port/ définit le nom lisible */
 #define R3_DestroyArray __destroy_arr
+#endif
 void R3_DestroyArray(void *p_vArray, void *p_fnDestruct, R3_size_t ulSize, R3_size_t ulCount);
 
 #endif

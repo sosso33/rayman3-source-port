@@ -4,9 +4,9 @@
  * fonctions qui parcourent les objets d'eau, de feu et d'herbe pour les animer et les dessiner.
  *
  * Convention des méthodes : nom lisible FX_<Classe>_<préfixe><Méthode>, this en premier paramètre, nom décoré dans
- * le commentaire de la définition. Les appelants recompilés (fx.c) appellent le nom lisible ; les méthodes non
- * recompilées (C_WaterFx::Process, ::Perturb…, C_FireFx::Process, C_GrassFx::NextLayer) sont appelées par leur
- * nom décoré (version d'origine au banc).
+ * le commentaire de la définition. Les appelants recompilés (fx.c) appellent le nom lisible, comme ici les
+ * méthodes écrites en vague 13 (C_WaterFx::Process, ::Perturb…, C_FireFx::Process, C_GrassFx::NextLayer :
+ * src/fx/fx_v13.c).
  * Globales : src/fx/globals.tsv.
  */
 #include "fx.h"
@@ -27,29 +27,6 @@ void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
 ubiS8 GLIDX8_fnc_IsTnLHardware(void);
 void GLI_vEndWorldSprites(void);
 
-/* Méthodes C++ non recompilées (noms décorés). Le banc ne voit pas le this implicite dans le nom décoré : ses
- * raccords ne déplacent aucun registre ici (arguments entiers d'abord, réel en dernier), this reste dans r3. */
-void Process__9C_WaterFxFPQ29IndirectX10_D3DMATRIX(FX_tdstWaterFx *p_stThis, GLI_tdstD3DMatrix *p_stMatrix);
-void Perturb__9C_WaterFxFPff(FX_tdstWaterFx *p_stThis, float *p_xPoint, float xForce);
-ubiS32 SetPerturbationMode__9C_WaterFxFPfif(FX_tdstWaterFx *p_stThis, float *p_xPoint, ubiS32 lMode, float xParam);
-ubiU32 GetInterpolatedColor__9C_WaterFxFPfP17MTH3D_tdstVector_P14ISI_tdstColor_Ul(
-    FX_tdstWaterFx *p_stThis, float *p_xPoint, MTH3D_tdstVector *d_stPoints, ISI_tdstColor *d_stColors,
-    ubiU32 ulNbPoints);
-void Process__8C_FireFxFf(FX_tdstFireFx *p_stThis, float xDeltaTime);
-ubiS32 NextLayer__9C_GrassFxFv(FX_tdstGrassFx *p_stThis);
-
-/* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
- * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature. */
-static ubiU32 FX_fn_ulFloatToU32(double dValue)
-{
-    if (dValue < 0.0)
-        return 0;
-    if (!(dValue < 4294967296.0))
-        return 0xFFFFFFFFu;
-    if (dValue < 2147483648.0)
-        return (ubiU32)R3_FloatToS32(dValue);
-    return (ubiU32)R3_FloatToS32(dValue - 2147483648.0) + 0x80000000u;
-}
 
 /* ==== Liste d'effets C_FxList ============================================================================= */
 
@@ -104,7 +81,7 @@ void FX_FxList_vDeleteAll(FX_tdstFxList *p_stThis)
 #define FX_C_xWaterCellsPerUnit 1.53846157f   /* cases de la grille par unité de longueur (1 / 0,65) */
 #define FX_C_ulWaterCellsAlign 16u            /* nombre de cases en X arrondi au multiple de 16 supérieur */
 #define FX_C_ulWaterMinVertices 3u            /* sommets par ligne et par colonne, au moins */
-#define FX_C_xWaterDefault80 10.0f
+#define FX_C_xWaterDefaultForce 10.0f
 #define FX_C_xWaterDefaultTimeStep 0.0333333351f   /* 1/30 */
 
 /* Direct3D 8 */
@@ -124,27 +101,27 @@ FX_tdstWaterFx *FX_WaterFx_p_stConstruct(FX_tdstWaterFx *p_stThis)
 {
     ubiU32 i;
 
-    p_stThis->xUnknown110 = 0.0f;
+    p_stThis->xNextTime = 0.0f;
     p_stThis->xUnknown114 = 0.0f;
     p_stThis->p_vHeightBlock0 = NULL;
     p_stThis->p_vHeightBlock1 = NULL;
     p_stThis->ulCurrentHeights = 0;
-    p_stThis->ulUnknown7c = 0;
+    p_stThis->lPerturbationMode = 0;
     p_stThis->p_stVertexBuffer = NULL;
     p_stThis->p_stUVBuffer = NULL;
-    p_stThis->ulUnknown108 = 0;
+    p_stThis->p_xLockedUVs = NULL;
     p_stThis->p_stIndexBuffer = NULL;
     p_stThis->p_ucLockedVertices = NULL;
     p_stThis->ulNbIndices = 0;
-    p_stThis->xUnknown80 = FX_C_xWaterDefault80;
+    p_stThis->xPerturbationForce = FX_C_xWaterDefaultForce;
     for (i = 0; i < 16; i++)
         p_stThis->stMatrix.m[i >> 2][i & 3] = (i >> 2) == (i & 3) ? 1.0f : 0.0f;
-    p_stThis->ulUnknownc4 = 0;
-    p_stThis->ulUnknownc8 = 0;
+    p_stThis->ulPlaced = 0;
+    p_stThis->ulPendingPerturbation = 0;
     p_stThis->stOffset.xZ = 0.0f;
     p_stThis->stOffset.xY = 0.0f;
     p_stThis->stOffset.xX = 0.0f;
-    p_stThis->xUnknown10c = FX_C_xWaterDefaultTimeStep;
+    p_stThis->xTimeStep = FX_C_xWaterDefaultTimeStep;
     return p_stThis;
 }
 
@@ -254,8 +231,8 @@ void FX_WaterFx_vInit(FX_tdstWaterFx *p_stThis)
     p_stThis->p_vHeightBlock0 = HMU_fn_p_vMalloc(p_stThis->ulNbColumns * p_stThis->ulNbRows * 2 + 4, 1);
     p_stThis->p_vHeightBlock1 = HMU_fn_p_vMalloc(p_stThis->ulNbColumns * p_stThis->ulNbRows * 2 + 4, 1);
     p_wBlock = (ubiS16 *)(((uintptr_t)p_stThis->p_vHeightBlock1 + 4) & ~(uintptr_t)7);
-    p_stThis->d_wHeights0 = (ubiS16 *)(((uintptr_t)p_stThis->p_vHeightBlock0 + 4) & ~(uintptr_t)7);
-    p_stThis->d_wHeights1 = p_wBlock;
+    p_stThis->a2_d_wHeights[0] = (ubiS16 *)(((uintptr_t)p_stThis->p_vHeightBlock0 + 4) & ~(uintptr_t)7);
+    p_stThis->a2_d_wHeights[1] = p_wBlock;
     p_stThis->ulNbVertices = p_stThis->ulNbColumns * p_stThis->ulNbRows;
     i = p_stThis->ulNbColumns;
     p_stThis->ulNbPrimitives = (p_stThis->ulNbRows - 3) * (i * 2 + 4) + i * 4;
@@ -338,7 +315,7 @@ void FX_WaterFx_vInit(FX_tdstWaterFx *p_stThis)
         for (ulRow = 0; ulRow < p_stThis->ulNbRows; ulRow++) {
             stPos.xX = p_stThis->stMin.stV.xX;
             for (ulColumn = 0; ulColumn < p_stThis->ulNbColumns; ulColumn++) {
-                ubiU32 ulColor = GetInterpolatedColor__9C_WaterFxFPfP17MTH3D_tdstVector_P14ISI_tdstColor_Ul(
+                ubiU32 ulColor = FX_WaterFx_ulGetInterpolatedColor(
                     p_stThis, &stPos.xX, d_stPoints, d_stColors, (ubiU32)lNbPoints);
 
                 p_stVertex->xX = stPos.xX;
@@ -354,8 +331,8 @@ void FX_WaterFx_vInit(FX_tdstWaterFx *p_stThis)
     IDirect3DVertexBuffer8_Unlock(p_stThis->p_stVertexBuffer);
 
     for (i = 0; i < p_stThis->ulNbColumns * p_stThis->ulNbRows; i++) {
-        p_stThis->d_wHeights0[i] = 0;
-        p_stThis->d_wHeights1[i] = 0;
+        p_stThis->a2_d_wHeights[0][i] = 0;
+        p_stThis->a2_d_wHeights[1][i] = 0;
     }
 }
 
@@ -367,7 +344,7 @@ void WaterFx_SetPerturbationMode(float *p_xPoint, ubiS32 lMode, float xParam)
     FX_tdstWaterFxNode *hNode;
 
     for (hNode = WaterFx_g_hList; hNode != NULL; hNode = hNode->hNext)
-        if (SetPerturbationMode__9C_WaterFxFPfif(hNode->hWater, p_xPoint, lMode, xParam) != 0)
+        if (FX_WaterFx_bSetPerturbationMode(hNode->hWater, p_xPoint, lMode, xParam) != 0)
             break;
 }
 
@@ -377,7 +354,7 @@ void WaterFx_Perturb(float *p_xPoint, float xForce)
     FX_tdstWaterFxNode *hNode;
 
     for (hNode = WaterFx_g_hList; hNode != NULL; hNode = hNode->hNext)
-        Perturb__9C_WaterFxFPff(hNode->hWater, p_xPoint, xForce);
+        FX_WaterFx_vPerturb(hNode->hWater, p_xPoint, xForce);
 }
 
 /* Déclaration du nuanceur de sommets de l'eau (D3DVSD) : flux 0 = position (registre 0, 3 réels) et couleur
@@ -398,7 +375,7 @@ void WaterFx_vProcessAndDisplayElement(GEO_tdstElementIndexedTriangles *p_stElem
 
     if (p_stWater == NULL)
         return;
-    Process__9C_WaterFxFPQ29IndirectX10_D3DMATRIX(p_stWater, p_stMatrix);
+    FX_WaterFx_vProcess(p_stWater, p_stMatrix);
     p_stWater->stMatrix.m[3][0] = p_stMatrix->m[3][0] + p_stWater->stOffset.xX;
     p_stWater->stMatrix.m[3][1] = p_stMatrix->m[3][1] + p_stWater->stOffset.xY;
     p_stWater->stMatrix.m[3][2] = p_stMatrix->m[3][2] + p_stWater->stOffset.xZ;
@@ -420,49 +397,12 @@ void WaterFx_vProcessAndDisplayElement(GEO_tdstElementIndexedTriangles *p_stElem
 
 /* ==== Feu =================================================================================================== */
 
-/* Particule de feu (48 octets) */
-typedef struct FX_tdstFireParticle {
-    MTH_tdxReal a4_xPosition[4];              /* +0x00 position (W recopié du feu) */
-    MTH_tdxReal a4_xSpeed[4];                 /* +0x10 vitesse (W nul) */
-    MTH_tdxReal xAlpha;                       /* +0x20 opacité globale du sprite (0..100, supposé) */
-    MTH_tdxReal xUnknown24;                   /* +0x24 50 à 100 au départ (durée de vie, supposé) */
-    MTH_tdxReal xSize;                        /* +0x28 taille du sprite */
-    ubiU32 ulUnknown2c;
-} FX_tdstFireParticle;
-_Static_assert(sizeof(FX_tdstFireParticle) == FX_C_ulFireFxParticleSize, "FX_tdstFireParticle");
-
-/* Feu vu avec sa position (+0x08..+0x14), entre la base C_BaseFx et les particules */
-typedef struct FX_tdstFireFxPos {
-    void *hElement;                           /* +0x00 */
-    void *p_vVtbl;                            /* +0x04 */
-    MTH_tdxReal a4_xPosition[4];              /* +0x08 position du feu (W = 1) */
-} FX_tdstFireFxPos;
-
-#define FX_C_xRandMax 32767.0f
-#define FX_C_xFireSpeedXYMin -2.0f
-#define FX_C_xFireSpeedXYRange 4.0f
-#define FX_C_xFireSpeedZMin 4.30000019f
-#define FX_C_xFireSpeedZRange 2.89999962f
-#define FX_C_xFireSpreadMin -0.200000003f
-#define FX_C_xFireSpreadRange 0.400000006f
-#define FX_C_xFireAlphaMin 50.0f
-#define FX_C_xFireAlphaRange 30.0f
-#define FX_C_xFire24Min 50.0f
-#define FX_C_xFire24Range 50.0f
-#define FX_C_xFireSizeMin 0.600000024f
-#define FX_C_xFireSizeRange 0.25f
 #define FX_C_ulFireWarmUpSteps 100            /* pas d'animation joués à la première apparition */
 #define FX_C_xFireWarmUpStep 0.0160000008f
 #define FX_C_xMsToSeconds 0.00100000005f
 #define FX_C_xFireGlobalAlpha 0.899999976f
 #define FX_C_xFireSpriteHeightScale 1.29999995f
 #define FX_C_ulWorldSpriteFlags 1u
-
-/* Réel tiré au hasard : xMin + xRange × rand() / 32767 */
-static MTH_tdxReal FX_fn_xRandom(MTH_tdxReal xMin, MTH_tdxReal xRange)
-{
-    return xMin + xRange * (MTH_tdxReal)rand() / FX_C_xRandMax;
-}
 
 /* 0xfb960 : feu de l'élément : à sa première apparition, place le feu au point donné, arrête le défilement de la
  * texture, tire les particules au hasard autour du feu et joue 100 pas d'animation ; puis anime le feu du temps
@@ -471,7 +411,6 @@ void FireFx_vProcessAndDisplayElement(GLD_tdstViewportAttributes *p_stVpt, MTH3D
                                       GEO_tdstElementIndexedTriangles *p_stElement, GLI_tdstMaterial *p_stMaterial)
 {
     FX_tdstFireFx *p_stFire = (FX_tdstFireFx *)FX_FxList_p_stSearchElement(&FireFx_g_stList, p_stElement);
-    FX_tdstFireFxPos *p_stFirePos = (FX_tdstFireFxPos *)p_stFire;
     FX_tdstFireParticle *p_stParticle;
     MTH_tdxReal xSpread;
     ubiU32 ulCount, ulOffset, i;
@@ -479,10 +418,10 @@ void FireFx_vProcessAndDisplayElement(GLD_tdstViewportAttributes *p_stVpt, MTH3D
     if (p_stFire == NULL)
         return;
     if (p_stFire->ulUnknown24 != 0) {
-        p_stFirePos->a4_xPosition[0] = p_stPosition->xX;
-        p_stFirePos->a4_xPosition[1] = p_stPosition->xY;
-        p_stFirePos->a4_xPosition[2] = p_stPosition->xZ;
-        p_stFirePos->a4_xPosition[3] = 1.0f;
+        p_stFire->a4_xPosition[0] = p_stPosition->xX;
+        p_stFire->a4_xPosition[1] = p_stPosition->xY;
+        p_stFire->a4_xPosition[2] = p_stPosition->xZ;
+        p_stFire->a4_xPosition[3] = 1.0f;
         p_stMaterial->a_stMultiMaterial[0].xCurrentPosV = 0.0f;
         p_stMaterial->a_stMultiMaterial[0].xCurrentPosU = 0.0f;
         p_stMaterial->a_stMultiMaterial[0].xPosV = 0.0f;
@@ -494,24 +433,24 @@ void FireFx_vProcessAndDisplayElement(GLD_tdstViewportAttributes *p_stVpt, MTH3D
             p_stParticle->a4_xSpeed[1] = FX_fn_xRandom(FX_C_xFireSpeedXYMin, FX_C_xFireSpeedXYRange);
             p_stParticle->a4_xSpeed[2] = FX_fn_xRandom(FX_C_xFireSpeedZMin, FX_C_xFireSpeedZRange);
             p_stParticle->a4_xSpeed[3] = 0.0f;
-            p_stParticle->a4_xPosition[0] = p_stFirePos->a4_xPosition[0];
-            p_stParticle->a4_xPosition[1] = p_stFirePos->a4_xPosition[1];
-            p_stParticle->a4_xPosition[2] = p_stFirePos->a4_xPosition[2];
-            p_stParticle->a4_xPosition[3] = p_stFirePos->a4_xPosition[3];
+            p_stParticle->a4_xPosition[0] = p_stFire->a4_xPosition[0];
+            p_stParticle->a4_xPosition[1] = p_stFire->a4_xPosition[1];
+            p_stParticle->a4_xPosition[2] = p_stFire->a4_xPosition[2];
+            p_stParticle->a4_xPosition[3] = p_stFire->a4_xPosition[3];
             xSpread = FX_fn_xRandom(FX_C_xFireSpreadMin, FX_C_xFireSpreadRange);   /* tirage avant la relecture */
             p_stParticle->a4_xPosition[0] = p_stParticle->a4_xPosition[0] + xSpread;
             xSpread = FX_fn_xRandom(FX_C_xFireSpreadMin, FX_C_xFireSpreadRange);
             p_stParticle->a4_xPosition[1] = p_stParticle->a4_xPosition[1] + xSpread;
             p_stParticle->xAlpha = FX_fn_xRandom(FX_C_xFireAlphaMin, FX_C_xFireAlphaRange);
-            p_stParticle->xUnknown24 = FX_fn_xRandom(FX_C_xFire24Min, FX_C_xFire24Range);
+            p_stParticle->xFadeRate = FX_fn_xRandom(FX_C_xFireFadeMin, FX_C_xFireFadeRange);
             p_stParticle->xSize = FX_fn_xRandom(FX_C_xFireSizeMin, FX_C_xFireSizeRange);
             ulOffset += FX_C_ulFireFxParticleSize;
         }
         for (i = 0; i < FX_C_ulFireWarmUpSteps; i++)
-            Process__8C_FireFxFf(p_stFire, FX_C_xFireWarmUpStep);
+            FX_FireFx_vProcess(p_stFire, FX_C_xFireWarmUpStep);
         p_stFire->ulUnknown24 = 0;
     }
-    Process__8C_FireFxFf(p_stFire, FX_C_xMsToSeconds * ((MTH_tdxReal)GAM_g_stEngineStructure.ulCurrentTimerCount -
+    FX_FireFx_vProcess(p_stFire, FX_C_xMsToSeconds * ((MTH_tdxReal)GAM_g_stEngineStructure.ulCurrentTimerCount -
                                                         p_stFire->xLastTime));
     p_stParticle = (FX_tdstFireParticle *)p_stFire->d_vParticles;
     GLI_vSetGlobalAlpha(FX_C_xFireGlobalAlpha);
@@ -531,7 +470,7 @@ ubiS32 GrassFX_bNextLayer(void)
 {
     if (GrassFx_g_hCurrentGrass == NULL)
         return 0;
-    if (NextLayer__9C_GrassFxFv(GrassFx_g_hCurrentGrass) != 0)
+    if (FX_GrassFx_bNextLayer(GrassFx_g_hCurrentGrass) != 0)
         return 1;
     GrassFx_g_bLayersDone = 1;
     return 0;

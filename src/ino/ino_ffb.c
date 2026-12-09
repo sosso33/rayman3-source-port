@@ -475,12 +475,17 @@ ubiS16 INO_fn_wInitAllDevices(void *hInstance, void *hWnd)
 #define R3_ASM_NAME(s) s
 #endif
 #endif
+extern char r3n_R3_IMP_GUID_ConstantForce[] __asm__(R3_ASM_NAME("R3_IMP_GUID_ConstantForce"));
+extern char r3n_R3_IMP_IID_IDirectInput8A[] __asm__(R3_ASM_NAME("R3_IMP_IID_IDirectInput8A"));
+extern char r3n_R3_IMP_c_dfDIJoystick[] __asm__(R3_ASM_NAME("R3_IMP_c_dfDIJoystick"));
+extern char r3n_R3_IMP_c_dfDIKeyboard[] __asm__(R3_ASM_NAME("R3_IMP_c_dfDIKeyboard"));
+extern char r3n_R3_IMP_c_dfDIMouse[] __asm__(R3_ASM_NAME("R3_IMP_c_dfDIMouse"));
 void *INO_g_hInstance;   /* données+0x1ee8dc */
 void *INO_g_hWnd;   /* données+0x1ee8d8 */
-const void *INO_g_p_vDataFormatJoystick = 0 /* import ('import', 'c_dfDIJoystick') */;   /* données+0x115c */
-const void *INO_g_p_vDataFormatKeyboard = 0 /* import ('import', 'c_dfDIKeyboard') */;   /* données+0x1160 */
-const void *INO_g_p_vDataFormatMouse = 0 /* import ('import', 'c_dfDIMouse') */;   /* données+0x1164 */
-const void *INO_g_p_vGUIDConstantForce = 0 /* import ('import', 'GUID_ConstantForce') */;   /* données+0x11a4 */
-const void *INO_g_p_vIIDDirectInput8 = 0 /* import ('import', 'IID_IDirectInput8A') */;   /* données+0x1174 */
+const void *INO_g_p_vDataFormatJoystick = (void *)r3n_R3_IMP_c_dfDIJoystick;   /* données+0x115c */
+const void *INO_g_p_vDataFormatKeyboard = (void *)r3n_R3_IMP_c_dfDIKeyboard;   /* données+0x1160 */
+const void *INO_g_p_vDataFormatMouse = (void *)r3n_R3_IMP_c_dfDIMouse;   /* données+0x1164 */
+const void *INO_g_p_vGUIDConstantForce = (void *)r3n_R3_IMP_GUID_ConstantForce;   /* données+0x11a4 */
+const void *INO_g_p_vIIDDirectInput8 = (void *)r3n_R3_IMP_IID_IDirectInput8A;   /* données+0x1174 */
 ubiU16 INO_g_uwNbDeviceDesc;   /* données+0x1e1c78 */
 #endif /* R3_NATIVE */

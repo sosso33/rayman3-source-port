@@ -120,7 +120,7 @@ void GrassFX_vStartDrawing(GLI_tdstD3DMatrix *p_stMatrix)
     } else {
         ubiU32 i;
 
-        hGrass->ulUnknown04 = FX_C_ulGrassFirstLayerMode;
+        hGrass->lLayersLeft = FX_C_ulGrassFirstLayerMode;
         for (i = 0; i < 16; i++)
             R3_CopyWord(&hGrass->stMatrix.m[i >> 2][i & 3], &p_stMatrix->m[i >> 2][i & 3]);
         for (i = 0; i < 16; i++)
