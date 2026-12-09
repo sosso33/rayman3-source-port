@@ -57,13 +57,13 @@
 
 /* Textes localisés du portage (CTextUtilities::GetLocalisedIndString, ressource 1004) */
 #define M2D_C_wMacTextTable 1004
-#define M2D_C_wMacTextResolution 32           /* « %d x %d » (supposé) */
-#define M2D_C_wMacTextOptionsChanged 38       /* options appliquées au prochain lancement (supposé) */
-#define M2D_C_wMacTextAntiAliasing 39
-#define M2D_C_wMacTextBitDepth 40
-#define M2D_C_wMacText16Bits 41
-#define M2D_C_wMacText32Bits 45
-#define M2D_C_wMacTextResolutionLine 55
+#define M2D_C_wMacTextResolution 32           /* « %d x %d » (STR# 1004 de l'application) */
+#define M2D_C_wMacTextOptionsChanged 38       /* « These changes require the application to be restarted » */
+#define M2D_C_wMacTextAntiAliasing 39        /* « FSAA » */
+#define M2D_C_wMacTextBitDepth 40            /* « Colour Depth » */
+#define M2D_C_wMacText16Bits 41              /* « Low » (16 bits) */
+#define M2D_C_wMacText32Bits 45              /* « High » (32 bits) */
+#define M2D_C_wMacTextResolutionLine 55      /* « Resolution » */
 
 /* Sons du menu (fn_vPlaySoundInGameMenu2D) */
 #define M2D_C_ulSoundEnterSubMenu 4

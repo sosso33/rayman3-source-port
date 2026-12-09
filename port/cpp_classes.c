@@ -233,23 +233,14 @@ void R3_GetLanguageCode(r3_tdstCString *p_stResult, const r3_tdstCMacGame *p_stT
 
 void R3_GetGameVersion(r3_tdstCString *p_stResult) { R3_vCStringSetText(p_stResult, "1.0.2", -1); }
 
-/* CTextUtilities::GetLocalisedIndString : chaînes de la ressource STR# du portage Mac. À FAIRE : les reprendre de
- * la ressource du jeu (table 1004) pour chaque langue ; en attendant, textes anglais des rangs que le jeu demande
- * (src/m2d/m2d_v12.c). */
+/* CTextUtilities::GetLocalisedIndString : chaînes de la ressource STR# du portage Mac (rang à partir de 1). Seule
+ * la table 1004 est demandée par le jeu (src/m2d/m2d_v12.c) ; le portage Mac 1.0.2 n'a que l'anglais. */
+#include "mac_str1004.h"
 void R3_GetLocalisedIndString(r3_tdstCString *p_stResult, int16_t wTable, int16_t wIndex)
 {
     const char *sz = "";
-    if (wTable == 1004)
-        switch (wIndex) {
-        case 32: sz = "%d x %d"; break;
-        case 38: sz = "Changes will take effect the next time you start the game."; break;
-        case 39: sz = "Anti-aliasing"; break;
-        case 40: sz = "Color depth"; break;
-        case 41: sz = "16 bits"; break;
-        case 45: sz = "32 bits"; break;
-        case 55: sz = "Resolution"; break;
-        default: break;
-        }
+    if (wTable == 1004 && wIndex >= 1 && wIndex <= (int16_t)(sizeof r3_a_szMacStr1004 / sizeof r3_a_szMacStr1004[0]))
+        sz = r3_a_szMacStr1004[wIndex - 1];
     R3_vCStringSetText(p_stResult, sz, -1);
 }
 
