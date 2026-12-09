@@ -28,6 +28,13 @@ void R3HOST_WindowGetSize(int *p_iWidth, int *p_iHeight);
 void *R3HOST_WindowNative(void);                /* objet de fenêtre du dorsal (pour le rendu) */
 void R3HOST_WindowRaise(void);
 
+/* ---- Écran principal : modes plein écran (largeur × hauteur distinctes, croissantes, au moins 640 × 480 ;
+ * fréquence la plus haute de chaque taille) et mode du bureau. 0 mode si le dorsal n'a pas d'écran (ex. sans
+ * affichage) : l'appelant garde alors sa liste par défaut. */
+int R3HOST_DisplayModeCount(void);
+int R3HOST_DisplayMode(int iIndex, int *p_iWidth, int *p_iHeight, int *p_iRefreshHz);   /* 1 si l'indice existe */
+int R3HOST_DesktopMode(int *p_iWidth, int *p_iHeight, int *p_iRefreshHz);               /* 1 si connu */
+
 /* ---- Événements ---- */
 void R3HOST_PumpEvents(void);
 int R3HOST_IsQuitRequested(void);               /* fermeture de la fenêtre demandée */

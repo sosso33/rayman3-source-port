@@ -11,6 +11,7 @@
  * Les données et fonctions que le jeu lit par une entrée du TOC (imports de bibliothèques) sont définies ici sous
  * le nom R3_IMP_<import> (tools/native/gen_globals.py).
  */
+#include "host/r3_host.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -252,7 +253,8 @@ void R3_GetLocalisedIndString(r3_tdstCString *p_stResult, int16_t wTable, int16_
     R3_vCStringSetText(p_stResult, sz, -1);
 }
 
-/* ---- CDisplayManager : résolutions proposées (À FAIRE : modes de la fenêtre SDL) ---- */
+/* ---- CDisplayManager : résolutions proposées : modes plein écran de l'écran principal (hôte), sinon une liste par
+ * défaut (sans écran) ---- */
 typedef struct r3_tdstResInfo {        /* = R3_tdstResInfo : +0x04 hauteur, +0x08 largeur (lu par le jeu) */
     uint32_t ulUnknown00, ulHeight, ulWidth;
     uint8_t aUnknown0c[72 - 0x0c];
@@ -261,15 +263,27 @@ typedef struct r3_tdstResInfo {        /* = R3_tdstResInfo : +0x04 hauteur, +0x0
 static const uint32_t r3_a2_ulResolutions[][2] = {{640, 480}, {800, 600}, {1024, 768}, {1280, 960}, {1600, 1200}};
 #define R3_C_lNbResolutions ((int32_t)(sizeof r3_a2_ulResolutions / sizeof r3_a2_ulResolutions[0]))
 
-int32_t R3_GetResolutionCount(void) { return R3_C_lNbResolutions; }
+int32_t R3_GetResolutionCount(void)
+{
+    int n = R3HOST_DisplayModeCount();
+    return n > 0 ? n : R3_C_lNbResolutions;
+}
 
 uint8_t R3_GetResolution(uint32_t ulIndex, r3_tdstResInfo *p_stResInfo)
 {
-    if (ulIndex >= (uint32_t)R3_C_lNbResolutions)
+    int w, h, hz;
+
+    if (ulIndex >= (uint32_t)R3_GetResolutionCount())
         return 0;
     memset(p_stResInfo, 0, sizeof *p_stResInfo);
-    p_stResInfo->ulWidth = r3_a2_ulResolutions[ulIndex][0];
-    p_stResInfo->ulHeight = r3_a2_ulResolutions[ulIndex][1];
+    if (R3HOST_DisplayModeCount() > 0) {
+        R3HOST_DisplayMode((int)ulIndex, &w, &h, &hz);
+        p_stResInfo->ulWidth = (uint32_t)w;
+        p_stResInfo->ulHeight = (uint32_t)h;
+    } else {
+        p_stResInfo->ulWidth = r3_a2_ulResolutions[ulIndex][0];
+        p_stResInfo->ulHeight = r3_a2_ulResolutions[ulIndex][1];
+    }
     return 1;
 }
 

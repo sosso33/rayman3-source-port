@@ -172,6 +172,83 @@ void R3HOST_WindowGetSize(int *p_iWidth, int *p_iHeight)
 
 void *R3HOST_WindowNative(void) { return r3h_p_stWindow; }
 
+/* ---- Modes de l'écran principal (lus une fois, après R3HOST_Init) ---- */
+#define R3H_C_iMaxModes 64
+static int r3h_iNbModes = -1;
+static int r3h_a_iModes[R3H_C_iMaxModes][3];
+
+static void r3h_vReadModes(void)
+{
+    SDL_DisplayID ulDisplay;
+    SDL_DisplayMode **a_p_stModes;
+    int i, j, n = 0;
+
+    r3h_iNbModes = 0;
+    ulDisplay = SDL_GetPrimaryDisplay();
+    if (ulDisplay == 0)
+        return;
+    a_p_stModes = SDL_GetFullscreenDisplayModes(ulDisplay, &n);
+    for (i = 0; a_p_stModes && i < n; i++) {
+        int w = a_p_stModes[i]->w, h = a_p_stModes[i]->h, hz = (int)(a_p_stModes[i]->refresh_rate + 0.5f);
+        if (w < 640 || h < 480)
+            continue;
+        for (j = 0; j < r3h_iNbModes; j++)
+            if (r3h_a_iModes[j][0] == w && r3h_a_iModes[j][1] == h)
+                break;
+        if (j < r3h_iNbModes) {
+            if (hz > r3h_a_iModes[j][2])
+                r3h_a_iModes[j][2] = hz;
+            continue;
+        }
+        if (r3h_iNbModes == R3H_C_iMaxModes)
+            continue;
+        r3h_a_iModes[r3h_iNbModes][0] = w;
+        r3h_a_iModes[r3h_iNbModes][1] = h;
+        r3h_a_iModes[r3h_iNbModes][2] = hz;
+        r3h_iNbModes++;
+    }
+    SDL_free(a_p_stModes);
+    for (i = 1; i < r3h_iNbModes; i++)          /* tri croissant (largeur, puis hauteur) */
+        for (j = i; j > 0; j--) {
+            int *a = r3h_a_iModes[j - 1], *b = r3h_a_iModes[j], t[3];
+            if (a[0] < b[0] || (a[0] == b[0] && a[1] <= b[1]))
+                break;
+            memcpy(t, a, sizeof t);
+            memcpy(a, b, sizeof t);
+            memcpy(b, t, sizeof t);
+        }
+}
+
+int R3HOST_DisplayModeCount(void)
+{
+    if (r3h_iNbModes < 0)
+        r3h_vReadModes();
+    return r3h_iNbModes;
+}
+
+int R3HOST_DisplayMode(int iIndex, int *p_iWidth, int *p_iHeight, int *p_iRefreshHz)
+{
+    if (iIndex < 0 || iIndex >= R3HOST_DisplayModeCount())
+        return 0;
+    *p_iWidth = r3h_a_iModes[iIndex][0];
+    *p_iHeight = r3h_a_iModes[iIndex][1];
+    *p_iRefreshHz = r3h_a_iModes[iIndex][2];
+    return 1;
+}
+
+int R3HOST_DesktopMode(int *p_iWidth, int *p_iHeight, int *p_iRefreshHz)
+{
+    const SDL_DisplayMode *p_stMode;
+    SDL_DisplayID ulDisplay = SDL_GetPrimaryDisplay();
+
+    if (ulDisplay == 0 || (p_stMode = SDL_GetDesktopDisplayMode(ulDisplay)) == NULL)
+        return 0;
+    *p_iWidth = p_stMode->w;
+    *p_iHeight = p_stMode->h;
+    *p_iRefreshHz = (int)(p_stMode->refresh_rate + 0.5f);
+    return 1;
+}
+
 void R3HOST_WindowRaise(void)
 {
     if (r3h_p_stWindow)

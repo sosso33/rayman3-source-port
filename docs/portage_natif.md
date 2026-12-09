@@ -172,8 +172,10 @@ d'emplacements :
   le nom lisible.
 
 **Fenêtre et entrées** (SDL3, décision du 2026-12-09) :
-- `port/host/r3_host.h` : interface de l'hôte (fenêtre, événements, clavier en codes DIK, souris, manettes,
-  vibration). Dorsal `port/host/sdl3/`, choisi par `R3_HOST` dans `tools/native/build.sh`. Rien d'autre que le
+- `port/host/r3_host.h` : interface de l'hôte (fenêtre, modes de l'écran principal, événements, clavier en codes
+  DIK, souris, manettes, vibration). Les modes plein écran de l'écran (tailles distinctes, au moins 640 × 480) sont
+  ceux que proposent `CDisplayManager` et l'énumération des modes du faux Direct3D ; sans écran (pilote « dummy »),
+  une liste par défaut. Dorsal `port/host/sdl3/`, choisi par `R3_HOST` dans `tools/native/build.sh`. Rien d'autre que le
   dorsal n'appelle SDL.
 - `port/win32_window.c` : messages, `GetAsyncKeyState`/`GetKeyState`, `MapVirtualKeyExA`/`ToAsciiEx` (tables
   DIK ↔ touches virtuelles, caractère selon la disposition de l'hôte), curseur, titre, rectangles. Le GDI (image de
@@ -183,9 +185,9 @@ d'emplacements :
   - Force constante rendue par la vibration de l'hôte.
   - GUID et formats `c_dfDI*` servis comme imports `R3_IMP_…`.
 - `port/glue/r3_glue.c`, colle côté jeu, compilée avec les en-têtes de `src/` : `main`, qui fait ce que faisait
-  CMacGame. Il crée la fenêtre et le sémaphore de dessin, remplit `EngMain_g_stMainInfo`, puis appelle les trois
-  points d'entrée du jeu. Le focus et la fermeture sont reportés à chaque `PeekMessageA`. L'ordre exact de CMacGame
-  (C++, non décompilé) reste à vérifier.
+  CMacGame avant d'appeler `WinMain` (vague 16, `src/main/main_v16.c`) : le vrai démarrage du jeu (fenêtre,
+  sémaphore de dessin, initialisations, Direct3D, boucle principale). Le focus est reporté à chaque `PeekMessageA` ;
+  la fermeture de la fenêtre devient un `WM_CLOSE` passé à la procédure du jeu.
 
 **Rendu** (`port/render/r3_render.h`) :
 - couche de rendu : une interface étroite (image, effacement, dessin complet, statistiques) et un dorsal par API.

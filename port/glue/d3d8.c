@@ -791,27 +791,54 @@ static DX8_HRESULT r3d_lAdapterIdentifier(IDirect3D8 *p, ubiU32 a, ubiU32 f, voi
     strcpy((char *)p_vId + 512, "Rayman 3 native port");
     return D3D_OK;
 }
+/* Modes : ceux de l'écran principal (hôte), sinon une liste par défaut ; chacun en X8R8G8B8 (22) puis R5G6B5 (23) */
+int R3HOST_DisplayModeCount(void);
+int R3HOST_DisplayMode(int iIndex, int *p_iWidth, int *p_iHeight, int *p_iRefreshHz);
+int R3HOST_DesktopMode(int *p_iWidth, int *p_iHeight, int *p_iRefreshHz);
 static const ubiU32 r3d_a_ulModes[][2] = {{640, 480}, {800, 600}, {1024, 768}, {1280, 960}, {1600, 1200}};
-static ubiU32 r3d_ulModeCount(IDirect3D8 *p, ubiU32 a) { (void)p; (void)a; return 2 * 5; }
+static ubiU32 r3d_ulNbSizes(void)
+{
+    int n = R3HOST_DisplayModeCount();
+    return n > 0 ? (ubiU32)n : 5;
+}
+static void r3d_vSize(ubiU32 i, ubiU32 *p_ulW, ubiU32 *p_ulH, ubiU32 *p_ulHz)
+{
+    int w, h, hz;
+    if (R3HOST_DisplayModeCount() > 0 && R3HOST_DisplayMode((int)i, &w, &h, &hz)) {
+        *p_ulW = (ubiU32)w;
+        *p_ulH = (ubiU32)h;
+        *p_ulHz = hz > 0 ? (ubiU32)hz : 60;
+    } else {
+        *p_ulW = r3d_a_ulModes[i % 5][0];
+        *p_ulH = r3d_a_ulModes[i % 5][1];
+        *p_ulHz = 60;
+    }
+}
+static ubiU32 r3d_ulModeCount(IDirect3D8 *p, ubiU32 a) { (void)p; (void)a; return 2 * r3d_ulNbSizes(); }
 static DX8_HRESULT r3d_lEnumModes(IDirect3D8 *p, ubiU32 a, ubiU32 i, void *p_vMode)
 {
-    ubiU32 *m = p_vMode;
+    ubiU32 *m = p_vMode, n = r3d_ulNbSizes();
     (void)p; (void)a;
-    if (i >= 10)
+    if (i >= 2 * n)
         return R3D_E_INVALIDCALL;
-    m[0] = r3d_a_ulModes[i % 5][0];
-    m[1] = r3d_a_ulModes[i % 5][1];
-    m[2] = 60;
-    m[3] = i < 5 ? 22u : 23u;              /* X8R8G8B8, puis R5G6B5 */
+    r3d_vSize(i % n, &m[0], &m[1], &m[2]);
+    m[3] = i < n ? 22u : 23u;              /* X8R8G8B8, puis R5G6B5 */
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lAdapterDisplayMode(IDirect3D8 *p, ubiU32 a, void *p_vMode)
 {
     ubiU32 *m = p_vMode;
+    int w, h, hz;
     (void)p; (void)a;
-    m[0] = 1024;
-    m[1] = 768;
-    m[2] = 60;
+    if (R3HOST_DesktopMode(&w, &h, &hz)) {
+        m[0] = (ubiU32)w;
+        m[1] = (ubiU32)h;
+        m[2] = hz > 0 ? (ubiU32)hz : 60;
+    } else {
+        m[0] = 1024;
+        m[1] = 768;
+        m[2] = 60;
+    }
     m[3] = 22;
     return D3D_OK;
 }
