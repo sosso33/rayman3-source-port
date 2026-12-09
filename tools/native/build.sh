@@ -50,3 +50,10 @@ ALIASES=$(awk '{printf " -Wl,-alias,_%s,_%s", $2, $1}' "$ROOT/build/native_alias
 # shellcheck disable=SC2086
 $CC --target=arm64-apple-macos11 "$O"/obj/*.o $ALIASES $LIBS -o "$O/r3" 2> "$O/link.log" && echo "édition de liens réussie"
 python3 "$ROOT/tools/native/inventory.py" "$O/link.log"
+# Globales nouvellement manquantes (une fonction écrite depuis la dernière génération en déclare) : on régénère
+# les définitions natives (tools/native/gen_globals.py --apply) et on reconstruit, une seule fois.
+if [ -z "${R3_BUILD_PASS:-}" ] && grep -q '^globale	' "$ROOT/build/native_inventory.tsv"; then
+    echo "globales manquantes : génération, puis seconde passe"
+    python3 "$ROOT/tools/native/gen_globals.py" --apply | head -1
+    R3_BUILD_PASS=2 exec "$0" "$O"
+fi
