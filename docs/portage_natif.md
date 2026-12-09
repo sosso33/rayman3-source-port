@@ -88,3 +88,48 @@ C'est la liste de travail du futur chargeur natif.
 13. **0x160c34** : `PLD_g_p_vFixMemory`, blocs de 24 octets (`PLD_C_ulSavedLinksSize`) = liens de hiérarchie
     (5 pointeurs et un nombre), remplis probablement au chargement du fixe : à remplacer par `sizeof` des liens natifs.
 14. Décalage en dur : `VIG_g_stVignetteStructure.szVignetteName[1024]`, seconde moitié d'un champ de 0x800 octets.
+
+## Squelette natif (2026-12-09)
+
+`tools/native/build.sh [DOSSIER]` compile tout `src/` pour arm64 (macOS), tente l'édition de liens et classe les
+symboles manquants (`tools/native/inventory.py` → `build/native_inventory.tsv`, `build/native_missing_functions.tsv`).
+
+**Compilation : les 238 fichiers compilent**, à une réserve près : 31 structures ont une taille figée par un
+`_Static_assert` à leur taille 32 bits. Ces assertions sont neutralisées pour ce squelette seulement.
+- Liste : `static_sizes.txt` dans le dossier de sortie.
+- Exemples : `HIE_tdstSuperObject` 128, `GEO_tdstGeometricObject` 92, `GLI_tdstZNodeBlock_` 176 132,
+  `LNK_tdstLinkActor` 5 304, `AI_tdstBatchEntry_` 36.
+- Ce sont des tailles d'allocation écrites en constantes, ou des tableaux de blocs. En 64 bits, il faudra `sizeof`, ou
+  une disposition traduite au chargement pour les structures lues dans les fichiers.
+
+**Édition de liens : 1 552 symboles non définis**, aucun symbole en double.
+
+| Catégorie | Nombre | Ce qu'il faut |
+|---|---|---|
+| Globales de l'original | 1 218 | Générateur depuis la section de données du fragment. 214 seulement ont une valeur initiale non nulle ; 45 contiennent des pointeurs relogés (≈ 2 100 vers les données, ≈ 900 vers le code : tables de fonctions) ; 41 font 4 Ko ou plus. |
+| Fonctions du jeu non écrites | 241 | Voir ci-dessous |
+| Imports du système | 85 | Couche du portage : Win32 (fenêtres, GDI, registre, fichiers .ini, fils, sections critiques, horloge), D3DX (textures). Le Direct3D 8 lui-même passe par des objets COM, pas par des imports. |
+| Services `R3_…` | 7 | `R3_New`/`R3_Delete`, `R3_MemMove`, `R3_ByteSwap…`, `R3_Unlink` : triviaux. |
+| Autre | 1 | `GAM_g_szVignetteCntName`, globale absente des registres. |
+
+**Les 241 fonctions non écrites, par famille :**
+
+| Famille | Fonctions | Octets |
+|---|---|---|
+| Logique du jeu, à écrire | 135 | 147 168 |
+| Son, couche usnd : interface seule | 53 | 14 640 |
+| libpng et libjpeg : à lier, pas à décompiler | 34 | 11 152 |
+| Affichage et fenêtre, couche du portage | 15 | 2 784 |
+| Vidéo, couche du portage | 4 | 2 816 |
+
+Dans la logique du jeu, les plus grosses sont :
+- `AGO_vAddParticleContd`, `AGO3_vAddPart`, `AGO_vDisplayPart`, `AGO_vCreatePart` (particules) ;
+- `GLI_fn_vCreateSpecialValueForElementOfObject` ;
+- `DrawToby` ;
+- `MEC_fn_vCollideBaseMechanic`, `MEC_fn_vSwimObstacleManagement` ;
+- **`PLD_fn_vLoadFix`** (chargement du fixe) ;
+- `GLI_vDisplayLifeBars`, `GLI_vDisplayBigBossLifeBars` ;
+- `fn_vInitMenuPages`, `PLA_fn_bDoAnimPlayerForCharacter`, `fn_vOneTrame` (trame du moteur) ;
+- `DEMO_fn_vReadAndTreatAllExtendedFlag`, code mort.
+
+Le banc ne les voyait pas manquer : il appelle l'original pour toute fonction non recompilée.
