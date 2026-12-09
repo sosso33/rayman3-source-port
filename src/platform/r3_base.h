@@ -20,6 +20,12 @@ typedef int ubiS32;
 typedef unsigned char ACP_tdxBool;
 typedef float MTH_tdxReal;
 
+/* Entiers de la taille d'un pointeur : pour l'arithmétique d'adresses (alignement, différences, pointeur rangé
+ * dans un entier). Sur la cible 32 bits du banc, même code que ubiU32 / ubiS32 ; en natif 64 bits, aucune
+ * troncature (portage, docs/portage_natif.md). */
+typedef __UINTPTR_TYPE__ R3_uintptr_t;
+typedef __INTPTR_TYPE__ R3_intptr_t;
+
 /* a * b + c, un seul arrondi (fmadds) */
 #define R3_FMA(a, b, c) __builtin_fmaf((a), (b), (c))
 /* a * b - c, un seul arrondi (fmsubs) */
