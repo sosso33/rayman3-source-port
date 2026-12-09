@@ -3,6 +3,7 @@
  * (transitions), vitesses et hiérarchies d'une trame, quaternions compressés, canaux pilotés (lèvres).
  */
 #include "ai_engine.h"
+#include "anim_geo.h"
 
 #define C_uwA3dNoIndex 0xFFFFu
 #define C_lA3dNbTransitions 32                /* animations intermédiaires simultanées (bits de
@@ -210,33 +211,9 @@ MTH_tdxReal fn_xRModulus(MTH_tdxReal xValue, MTH_tdxReal xModulus)
 
 /* ---- Objets géométriques remplacés pendant une animation ---- */
 
-/* Remplacement d'objet géométrique (244 octets ; vue partielle) */
-typedef struct tdstPlayanimTempGeo {
-    ubiU8 aUnknown000[0xc0];
-    void **p_hDestination;                    /* +0xc0 reçoit l'objet d'origine à la remise en place */
-    void **p_hOriginal;                       /* +0xc4 */
-    ubiU8 aUnknown0c8[0xe4 - 0xc8];
-    void **p_hReplacement;                    /* +0xe4 */
-    ubiU8 aUnknown0e8[0xf4 - 0xe8];
-} tdstPlayanimTempGeo;
-_Static_assert(sizeof(tdstPlayanimTempGeo) == 244, "tdstPlayanimTempGeo");
-
-/* Objet géométrique visé : premier élément du tableau pointé à +0x0c de l'objet (vue partielle) */
-typedef struct tdstPlayanimGeoView {
-    ubiU8 aUnknown00[0x3c];
-    ubiU32 ulField3c;                         /* +0x3c */
-    ubiS16 wField40;                          /* +0x40 */
-    ubiU8 aUnknown42[0x50 - 0x42];
-    ubiU32 ulField50;                         /* +0x50 */
-} tdstPlayanimGeoView;
-
-extern tdstPlayanimTempGeo A3D_g_a_stPlayanimTempGeo[];
-extern ubiU32 A3D_g_ulNbPlayanimTempGeo;
-extern ubiU32 A3D_g_ulPlayanimTempGeo2;
-
-#define M_p_stPlayanimDestGeo(p_stTemp) \
-    (*(tdstPlayanimGeoView **)(*(void ***)((ubiU8 *)*(p_stTemp)->p_hOriginal + 0x0c)))
-#define M_p_stPlayanimSrcGeo(p_stTemp) ((tdstPlayanimGeoView *)*(p_stTemp)->p_hReplacement)
+/* Types et globales : anim_geo.h */
+#define M_p_stPlayanimDestGeo(p_stTemp) M_hPlayanimGeoOfPO((p_stTemp)->hOriginal)
+#define M_p_stPlayanimSrcGeo(p_stTemp) ((p_stTemp)->stVisualSet.d_p_stLodDefinitions[0])
 
 /* 0x18f3a0 */
 void fn_vClearPlayanimTempGeometricObjects(void)
@@ -253,10 +230,13 @@ void fn_vPutBackOldGeometricObjects(void)
     ubiU32 ulI;
 
     for (ulI = 0; ulI < A3D_g_ulNbPlayanimTempGeo; ulI++, p_stTemp++) {
-        M_p_stPlayanimDestGeo(p_stTemp)->ulField3c = M_p_stPlayanimSrcGeo(p_stTemp)->ulField3c;
-        M_p_stPlayanimDestGeo(p_stTemp)->wField40 = M_p_stPlayanimSrcGeo(p_stTemp)->wField40;
-        M_p_stPlayanimDestGeo(p_stTemp)->ulField50 = M_p_stPlayanimSrcGeo(p_stTemp)->ulField50;
-        *p_stTemp->p_hDestination = (void *)p_stTemp->p_hOriginal;
+        M_p_stPlayanimDestGeo(p_stTemp)->ulUnknown3c =
+            M_p_stPlayanimSrcGeo(p_stTemp)->ulUnknown3c;
+        M_p_stPlayanimDestGeo(p_stTemp)->xUnknown40 =
+            M_p_stPlayanimSrcGeo(p_stTemp)->xUnknown40;
+        M_p_stPlayanimDestGeo(p_stTemp)->p_stCartoonData =
+            M_p_stPlayanimSrcGeo(p_stTemp)->p_stCartoonData;
+        *p_stTemp->p_hDestination = p_stTemp->hOriginal;
     }
 }
 

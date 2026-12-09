@@ -12,7 +12,6 @@
 64	src/ai_engine/always.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'HIE_tdstSuperObject **' (aka 'struct HIE_tdstSuperObject **')	HIE_tdstSuperObject **p_hEnd = M_p_hAlwaysGeneratorEnd(p_hGenerator);
 64	src/ai_engine/always.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'HIE_tdstSuperObject **' (aka 'struct HIE_tdstSuperObject **')	for (; (ubiU32)p_hGenerator < (ubiU32)p_hEnd; hSO++, p_hGenerator++) {
 64	src/ai_engine/always.c	warning: cast to smaller integer type 'ubiU32' (aka 'unsigned int') from 'HIE_tdstSuperObject **' (aka 'struct HIE_tdstSuperObject **')	for (; (ubiU32)p_hGenerator < (ubiU32)p_hEnd; p_hGenerator++, hSO++)
-64	src/ai_engine/anim.c	error: static assertion failed due to requirement 'sizeof(struct tdstPlayanimTempGeo) == 244': tdstPlayanimTempGeo	_Static_assert(sizeof(tdstPlayanimTempGeo) == 244, "tdstPlayanimTempGeo");
 64	src/ai_engine/anim.c	warning: cast to 'void *' from smaller integer type 'ubiU32' (aka 'unsigned int')	void *p_v0 = A3D_M_p_vBankTable(0, ucBank), *p_v1 = A3D_M_p_vBankTable(1, ucBank);
 64	src/ai_engine/anim.c	warning: cast to 'void *' from smaller integer type 'ubiU32' (aka 'unsigned int')	void *p_v10 = A3D_M_p_vBankTable(10, ucBank), *p_v11 = A3D_M_p_vBankTable(11, ucBank);
 64	src/ai_engine/anim.c	warning: cast to 'void *' from smaller integer type 'ubiU32' (aka 'unsigned int')	void *p_v12 = A3D_M_p_vBankTable(12, ucBank);

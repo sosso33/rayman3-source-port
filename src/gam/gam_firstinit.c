@@ -31,7 +31,7 @@ typedef struct GAM_tdstRegistration {
 
 extern tdstEngineStructure GAM_g_stEngineStructure;
 extern R3_SYSTEMTIME GAM_g_stStartTime;          /* suivie de GAM_g_stLocalTime */
-extern ubiU32 GAM_g_ulUnknown24b698;
+extern ubiU32 GAM_g_ulNbLevelsLoaded;
 extern GAM_tdstRegistration GAM_g_stRegistration;
 extern ubiU32 GAM_g_a_ulBlockTableCheck[GAM_C_lNbBlockChecks];
 extern ubiU8 COL_g_bNoCollisionForCameras;
@@ -144,7 +144,7 @@ void fn_vFirstInitEngine(void)
     ubiS32 lI;
 
     GetLocalTime(&GAM_g_stStartTime);
-    GAM_g_ulUnknown24b698 = 0;
+    GAM_g_ulNbLevelsLoaded = 0;
     GAMITF_fn_vAskToClipCursorInWindow();
     GAMITF_fn_vClipCursorInWindowIfNeeded();
     fn_vBbInit();

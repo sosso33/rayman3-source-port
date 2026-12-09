@@ -54,3 +54,37 @@ avertissements de conversion pointeur ↔ entier. Les données de jeu sont tradu
 - index compressés des octrees (col.c:914, int.c:854) : même flux sur PC, seul le compte à retourner ?
 - relecture de `MNC_g_ulLastChecksum` (somme des mots du .lvl brut, dépend de l'ordre des octets) ;
 - signe de `char` dans CodeWarrior pour les cas non couverts par le banc.
+
+## Chargement d'un niveau : ce qui dépend des pointeurs et de l'ordre des octets
+
+Relevé de la vague 9 sur `PLD_fn_vLoadLevel` (0x160bc0, `src/pld/pld_load.c`, vérifiée sur 15 scénarios construits).
+C'est la liste de travail du futur chargeur natif.
+
+1. **0x160d48 / 0x160e68** : premier mot de la zone de transition = pointeur (gestion des fenêtres).
+2. **Copies brutes pilotées par `PLD_g_stBinaryInfo`** (table des tailles du fichier, à traduire champ par champ) :
+   0x160d64 / 0x160e7c / 0x161924 (`uwList604Size`, ancre de 12 octets : 2 pointeurs et un nombre), 0x16165c
+   (Always), 0x1616f8 (ObjectTypes : 3 ancres), 0x16180c (familles), 0x161894 (persos toujours actifs), 0x161adc
+   (SAI : 2 pointeurs), 0x161c88 (matrices des persos du fixe : réels seulement) ; 0x1617f4 saute 12 octets.
+3. **0x160de0 / 0x160efc** : `PLD_tdstTransitionWorlds`, 5 pointeurs et un mot rangé dans
+   `GLI_BIG_GLOBALS->ulUnknown5a594` (pointeur ou valeur : à établir).
+4. **0x160f70, 0x161b78** : objets de transition (un nombre et 3 pointeurs, dans deux ordres différents).
+5. **0x161030** : en-tête du niveau (mots +0x00 somme de contrôle, +0x10 version des données, +0x44 drapeau ;
+   l'adresse +0x14 est gardée telle quelle comme date) ; **0x161138** : chemin de la vignette, `uwCharSize` × 1024
+   octets — 260 sur PC, seule différence de disposition Mac/PC.
+6. **0x1612e8** : mot de 32 bits dont seul l'octet faible est gardé (`GAM_g_bFreezeEngineAtReinit`) : retourner le
+   mot avant de tronquer.
+7. **0x161338 / 0x1613e8 / 0x161440** : nombre n, (1024 − n) pointeurs de textures, (1024 − n) canaux sur 32 bits.
+8. Pointeurs isolés : 0x1614b4 (carte d'éclairage), 0x1614d8 (BIG+0x5a594), 0x161510 / 0x161578 / 0x1615e0
+   (5 mondes), 0x161638 (sous-carte), 0x161778 (4 pointeurs), 0x1617e0, 0x1619c8.
+9. **0x1619dc** : bloc de 52 octets `PLD_tdstLevelMisc` (mots, pointeurs, 2 octets + 2 de bourrage, identifiants,
+   nombres, pointeur de table).
+10. **0x161bcc** : nombre puis pointeur de matériaux ; **0x161c28** : pour chaque perso du fixe, pointeur, matrice
+    de 84 octets (21 réels), mot, octet et 3 de bourrage.
+11. **0x162098 / 0x162280** : banques d'animations (`PLD_fn_vReadAnimationsBanks`) : emplacements de 20 octets avec
+    un pointeur à +8, puis des mots ; les zones de banque de famille commencent par 44 octets sautés.
+12. **0x1623ac / 0x1623e8** : **décalages en octets non relogés** (absents du `.ptr`) : chaque mot désigné contient
+    un identifiant sur 32 bits remplacé sur place par un pointeur (`PLD_tduSoundEventSlot`). En 64 bits : traduire
+    les décalages et élargir les emplacements.
+13. **0x160c34** : `PLD_g_p_vFixMemory`, blocs de 24 octets (`PLD_C_ulSavedLinksSize`) = liens de hiérarchie
+    (5 pointeurs et un nombre), remplis probablement au chargement du fixe : à remplacer par `sizeof` des liens natifs.
+14. Décalage en dur : `VIG_g_stVignetteStructure.szVignetteName[1024]`, seconde moitié d'un champ de 0x800 octets.

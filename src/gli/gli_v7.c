@@ -179,6 +179,679 @@ ubiU8 GLI_DX8_bCreateVertexBuffersForRealTimeComputedEIT(GEO_tdstGeometricObject
     return 1;
 }
 
+/* ---- 0x11cc70 : tampons d'un élément de triangles indexés ---------------------------------------------- */
+
+#define D3DFVF_DIFFUSE 0x040u
+#define GLI_C_ulDX8VertexColorAlpha 0xFF000000u /* couleur précalculée rendue opaque */
+#define GLI_C_ulMatColorOpaque 0x04000000u      /* xMaterialType : couleurs des sommets opaques (supposé) */
+#define GLI_C_ucStageFlagSkip 0x40              /* c_Flags : étage sauté (supposé) */
+#define GLI_C_ulMultiTextureTypeDual 2          /* ulMultiTextureType : deux textures, coordonnées communes (supposé) */
+#define GLI_C_ucTexOpOverLight 3                /* c_Operator de l'étage 0 : surbrillance par la table de 512 */
+#define GLI_C_ucTexOpWater 10                   /* c_Operator posé sur l'étage 0 de l'eau (supposé) */
+#define GLI_C_ulTexPropWater 0x200u             /* ulTextureProperties de l'étage « watereffect » (supposé) */
+#define GLI_C_ulSFXWaterV7 0x00000002u          /* ulSFXOptions / ulSFXCaps : eau */
+#define GLI_C_ulSFXHeatV7 0x00000004u           /* ulSFXOptions / ulSFXCaps : chaleur */
+#define GLI_C_lTransitionBlocFirst 2            /* fn_lGetTransitionBloc : bloc qui choisit le mode 1 */
+#define GLI_C_xDefaultLightMapU 0.5f            /* coordonnée fixe des jeux sans valeur */
+
+ubiS16 ISI_fn_xGetNbVertexRLI(void *hISI);
+ISI_tdstColor_GLI *ISI_fn_dGetVertexRLI(void *hISI);
+void *ISI_fn_dGetVertexRLILODLightMapU(void *hISI, ubiS16 xLOD);
+ubiU32 *ISI_ColISIToRGB(ubiU32 *d_ulDst, ISI_tdstColor_GLI *d_stSrc, ubiU32 ulNb, float *d_xFactors);
+void ISI_ColISIToRGBForLightmapWithoutTexture(ubiU32 *d_ulDst, ISI_tdstColor_GLI *d_stSrc, ubiU32 ulNb,
+                                              float *d_xFactors);
+ubiS32 fn_lGetTransitionBloc(void);
+void HMU_fn_vSetMemoriesInTransition1Mode(void);
+void HMU_fn_vSetMemoriesInTransition2Mode(void);
+ACP_tdxBool WAT_bIsWaterMaterial(GEO_tdstElementIndexedTriangles *p_stElement);
+void WAT_vSetTextureSize(ubiU32 ulSize);
+void WAT_vSetVertexBuffer(ubiU32 ulFVF, ubiU8 *p_ucVertices, ubiU32 ePrimitiveType, ubiU32 ulNbVertices,
+                          ubiU32 ulPrimitiveCount, IDirect3DIndexBuffer8 *p_stIndexBuffer);
+ACP_tdxBool HEA_bIsHeatMaterial(GEO_tdstElementIndexedTriangles *p_stElement);
+void HEA_vSetTextureSize(ubiU32 ulSize);
+ubiU8 HEA_bInit(GLI_tdstMaterial *p_stMat);
+extern float GLI_g_a512_xOverLightCoef[];
+extern ubiU32 WAT_g_ulWaterTextureStage;
+extern ubiU32 HEA_g_ulHeatTextureStage;
+
+/* Abandon de la création : drapeau « création en cours » retombé, échec rendu */
+static ubiU8 GLI_fn_bEndCreation(ubiU8 bResult)
+{
+    GLI_M_ucDX8BufferFlags &= (ubiU8)~GLI_C_ucDX8BufferCreating;
+    return bResult;
+}
+
+/* Couleurs précalculées (RLI) des points de l'élément, en ARGB : surbrillance (étage 0 en surbrillance ou
+ * transparence des sommets venue de l'objet), sinon brutes, ou pour une carte d'éclairage sans texture */
+static void GLI_fn_vConvertRLIColors(GEO_tdstGeometricObject *p_stObj, GEO_tdstElementIndexedTriangles *p_stElement,
+                                     void *hISI, ubiU32 *d_ulColors, ISI_tdstColor_GLI *d_stRLI,
+                                     float *d_xLightMapU, ubiU8 bLightMap)
+{
+    GLI_tdstMaterial *p_stMat = p_stElement->hMaterial;
+
+    if (p_stMat->a_stMultiMaterial[0].c_Operator == GLI_C_ucTexOpOverLight
+        || (p_stObj != NULL && p_stObj->d_dfVertexTransparency != NULL && p_stObj->bVT_Used_As_Sinus_Percent == 0
+            && ((void **)p_stObj->d_dfVertexTransparency)[p_stMat->a_stMultiMaterial[0].ulVTSource] != NULL))
+        ISI_ColISIToRGB(d_ulColors, d_stRLI, (ubiU32)ISI_fn_xGetNbVertexRLI(hISI), GLI_g_a512_xOverLightCoef);
+    else if (GLI_DX8_g_stDriverInfo.ulMaxStreams == 0 || bLightMap == 0)
+        ISI_ColISIToRGB(d_ulColors, d_stRLI, (ubiU32)ISI_fn_xGetNbVertexRLI(hISI), NULL);
+    else
+        ISI_ColISIToRGBForLightmapWithoutTexture(d_ulColors, d_stRLI, (ubiU32)ISI_fn_xGetNbVertexRLI(hISI),
+                                                 d_xLightMapU);
+}
+
+/* Cherche parmi les xNbDone sommets déjà écrits celui du même point avec les mêmes index de texture (jeux espacés de
+ * xNbFaces * 3 index) ; s'il existe, son numéro est écrit dans *p_uwIndex. Vrai si trouvé. */
+static ubiS32 GLI_fn_bFindSameVertex(GEO_tdstElementIndexedTriangles *p_stElement, GLI_tdstDX8ElementData *p_stData,
+                                     ubiS16 xNbDone, ubiS16 *p_xFace, ubiS16 *p_xUV, ubiU16 *p_uwIndex)
+{
+    ubiS32 bFound = 0;
+    ubiS32 lUVStride = p_stElement->xNbFaces * 3;
+    ubiS16 xVertex, xSet;
+    ubiS32 lNbSets, lBase;
+
+    for (xVertex = 0; xVertex < xNbDone; xVertex++) {
+        lNbSets = p_stElement->xNbUVSets;
+        lBase = (lNbSets + 1) * xVertex;
+        if (*p_xFace != (ubiU16)p_stData->a_xVertexIndices[lBase])
+            continue;
+        bFound = 1;
+        for (xSet = 0; xSet < lNbSets; xSet++)
+            if ((ubiU16)p_stData->a_xVertexIndices[lBase + xSet + 1] != p_xUV[xSet * lUVStride])
+                bFound = 0;
+        if (bFound == 1) {
+            *p_uwIndex = (ubiU16)xVertex;
+            return 1;
+        }
+    }
+    return bFound;
+}
+
+/* Écrit le sommet n° xVertex (point *p_xFace, index de texture p_xUV[jeu * xNbFaces * 3]), et son numéro dans
+ * *p_uwIndex, à *p_p_ucVertex :
+ * position, normale, couleur précalculée, coordonnées de chaque jeu, puis coordonnées de la carte d'éclairage */
+static void GLI_fn_vWriteNewVertex(GEO_tdstGeometricObject *p_stObj, GEO_tdstElementIndexedTriangles *p_stElement,
+                                   GLI_tdstDX8ElementData *p_stData, ubiS16 xVertex, ubiS16 *p_xFace, ubiS16 *p_xUV,
+                                   ubiU16 *p_uwIndex, void *hISI, ubiU8 bLightMap, ubiU32 *d_ulColors, float *d_xLightMapU,
+                                   ubiU8 **p_p_ucVertex)
+{
+    ubiS16 xSet;
+    ubiU32 ulColor;
+
+    p_stData->a_xVertexIndices[(p_stElement->xNbUVSets + 1) * xVertex] = *p_xFace;
+    *p_uwIndex = (ubiU16)xVertex;
+    R3_MemMove(*p_p_ucVertex, &p_stObj->d_stListOfPoints[*p_xFace], sizeof(MTH3D_tdstVector));
+    *p_p_ucVertex += sizeof(MTH3D_tdstVector);
+    R3_MemMove(*p_p_ucVertex, &p_stObj->d_stListOfPointsNormals[*p_xFace], sizeof(MTH3D_tdstVector));
+    *p_p_ucVertex += sizeof(MTH3D_tdstVector);
+    if (hISI != NULL) {
+        ulColor = d_ulColors[*p_xFace];
+        if (p_stElement->hMaterial->xMaterialType & GLI_C_ulMatColorOpaque)
+            ulColor |= GLI_C_ulDX8VertexColorAlpha;
+        *(ubiU32 *)*p_p_ucVertex = ulColor;
+        *p_p_ucVertex += sizeof(ubiU32);
+    }
+    for (xSet = 0; xSet < p_stElement->xNbUVSets; xSet++) {
+        p_stData->a_xVertexIndices[(p_stElement->xNbUVSets + 1) * xVertex + xSet + 1] =
+            p_xUV[xSet * p_stElement->xNbFaces * 3];
+        *(ACP_tdst2DUVValues *)*p_p_ucVertex =
+            p_stElement->d_stListOfUV[p_xUV[xSet * p_stElement->xNbFaces * 3]];
+        *p_p_ucVertex += sizeof(ACP_tdst2DUVValues);
+    }
+    if (p_stElement->hMaterial->ulMultiTextureType != GLI_C_ulMultiTextureTypeDual && hISI != NULL
+        && bLightMap != 0) {
+        ((float *)*p_p_ucVertex)[0] = GLI_C_xDefaultLightMapU;
+        ((float *)*p_p_ucVertex)[1] = d_xLightMapU[*p_xFace];
+        *p_p_ucVertex += sizeof(ACP_tdst2DUVValues);
+    }
+    if (hISI == NULL) {
+        ((float *)*p_p_ucVertex)[0] = GLI_C_xDefaultLightMapU;
+        ((float *)*p_p_ucVertex)[1] = GLI_C_xDefaultLightMapU;
+        *p_p_ucVertex += sizeof(ACP_tdst2DUVValues);
+    }
+    if (p_stElement->hMaterial->ulMultiTextureType == GLI_C_ulMultiTextureTypeDual && p_stElement->xNbUVSets == 1)
+        *p_p_ucVertex += sizeof(ACP_tdst2DUVValues);
+}
+
+/* Effets eau et chaleur du matériau de l'élément (si activés et disponibles) */
+static void GLI_fn_vInitElementSFX(GEO_tdstElementIndexedTriangles *p_stElement, ubiU32 ulFormat,
+                                   ubiU8 *p_ucVertices, ubiU32 ulNbVertices, IDirect3DIndexBuffer8 *p_stIndexBuffer)
+{
+    GLI_tdstMaterial *p_stMat;
+
+    if ((GLI_BIG_GLOBALS->ulSFXOptions & GLI_C_ulSFXWaterV7) == GLI_C_ulSFXWaterV7
+        && (GLI_BIG_GLOBALS->ulSFXCaps & GLI_C_ulSFXWaterV7) == GLI_C_ulSFXWaterV7
+        && WAT_bIsWaterMaterial(p_stElement)) {
+        WAT_vSetTextureSize(
+            p_stElement->hMaterial->a_stMultiMaterial[WAT_g_ulWaterTextureStage].pst_Texture->lRealWidth);
+        WAT_vSetVertexBuffer(ulFormat, p_ucVertices, D3DPT_TRIANGLELIST, ulNbVertices,
+                             (ubiU32)p_stElement->xNbFaces, p_stIndexBuffer);
+        p_stMat = p_stElement->hMaterial;
+        if (WAT_g_ulWaterTextureStage == 0)
+            p_stMat->a_stMultiMaterial[0].ulTextureProperties |= GLI_C_ulTexPropWater;
+        else
+            p_stMat->a_stMultiMaterial[WAT_g_ulWaterTextureStage].c_Operator = GLI_C_ucTexOpWater;
+    }
+    if ((GLI_BIG_GLOBALS->ulSFXOptions & GLI_C_ulSFXHeatV7) == GLI_C_ulSFXHeatV7
+        && (GLI_BIG_GLOBALS->ulSFXCaps & GLI_C_ulSFXHeatV7) == GLI_C_ulSFXHeatV7
+        && HEA_bIsHeatMaterial(p_stElement)) {
+        HEA_vSetTextureSize(
+            p_stElement->hMaterial->a_stMultiMaterial[HEA_g_ulHeatTextureStage].pst_Texture->lRealWidth);
+        HEA_bInit(p_stElement->hMaterial);
+    }
+}
+
+/* 0x11cc70 : tampons Direct3D de l'élément xElement (triangles indexés) de p_stObj : sommets distincts (point et index
+ * de texture), avec la couleur précalculée de hISI s'il y en a une et les coordonnées de la carte d'éclairage si
+ * bLightMap ; index 16 bits des faces ; bloc de description. Rien à faire (vrai) si l'élément a déjà ses tampons ou
+ * génère des sprites. ulNbPoints n'est pas lu. Faux en cas d'échec. */
+ACP_tdxBool GLI_DX8_bCreateVertexBufferForIndexedTriangleElement(GEO_tdstGeometricObject *p_stObj, void *hISI,
+                                                                 ubiS16 xElement, ubiU32 ulNbPoints, ubiU8 bLightMap)
+{
+    GEO_tdstElementIndexedTriangles *p_stElement =
+        (GEO_tdstElementIndexedTriangles *)p_stObj->d_stListOfElements[xElement];
+    ubiU32 ulUsage = D3DUSAGE_WRITEONLY;
+    ubiU32 ulFormat, ulNbWords;
+    ubiS16 xNbUVSets, i, xNbVertices, xNbDone, xFace;
+    volatile ubiU8 *p_ucStageFlags;
+    IDirect3DVertexBuffer8 *p_stVertexBuffer;
+    IDirect3DIndexBuffer8 *p_stIndexBuffer;
+    GLI_tdstDX8ElementData *p_stData;
+    ubiU8 *p_ucVertex, *p_ucVertices;
+    ubiU16 *p_uwIndex;
+    ubiU32 *d_ulColors;
+    ISI_tdstColor_GLI *d_stRLI = NULL;
+    float *d_xLightMapU;
+    ubiS16 *p_xFace, *p_xUV;
+    DX8_HRESULT hResult;
+
+    (void)ulNbPoints;
+    if (p_stElement->p_stDX8Data != NULL || GLI_Material_IsSpriteGenerator(p_stElement->hMaterial))
+        return 1;
+    if (GLI_DX8_g_stDriverInfo.ulMaxStreams == 0) {
+        p_stElement->xValue32 = 0;
+        p_stElement->ulMultiTextureMode = GLI_C_ulMultiTextureNone;
+    }
+    if (!GLIDX8_fnc_IsTnLHardware())
+        ulUsage |= D3DUSAGE_SOFTWAREPROCESSING;
+    if (hISI != NULL) {
+        ulFormat = D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_DIFFUSE;
+        ulNbWords = 7;                          /* position, normale, couleur */
+    } else {
+        ulFormat = D3DFVF_XYZ | D3DFVF_NORMAL;
+        ulNbWords = 6;
+    }
+    /* Reste d'un décompte des étages sautés, au résultat inutilisé (lecture gardée : elle ne s'arrête qu'au premier
+     * étage sans le drapeau) */
+    p_ucStageFlags = &p_stElement->hMaterial->a_stMultiMaterial[0].c_Flags;
+    while (*p_ucStageFlags & GLI_C_ucStageFlagSkip)
+        p_ucStageFlags += sizeof(GLI_tdstMultiTextureMaterial);
+    /* jeux de coordonnées du format : un de plus pour la carte d'éclairage, ou sans éclairage précalculé un jeu fixe
+     * (0.5, 0.5) */
+    if (hISI != NULL && bLightMap != 0)
+        p_stElement->xNbUVSets++;
+    if (hISI == NULL)
+        p_stElement->xNbUVSets++;
+    if (p_stElement->hMaterial->ulMultiTextureType == GLI_C_ulMultiTextureTypeDual) {
+        ulFormat |= 2u << D3DFVF_TEXCOUNT_SHIFT;
+    } else {
+        xNbUVSets = p_stElement->xNbUVSets;
+        if (xNbUVSets >= 1 && xNbUVSets <= GLI_C_lMaxUVSetsInFVF)
+            ulFormat |= (ubiU32)xNbUVSets << D3DFVF_TEXCOUNT_SHIFT;
+        for (i = 0; i < xNbUVSets; i++)
+            ulNbWords += 2;
+    }
+    if (hISI != NULL && bLightMap != 0)
+        p_stElement->xNbUVSets--;
+    if (hISI == NULL)
+        p_stElement->xNbUVSets--;
+    if (p_stElement->xNbIndexUsedByElement == 0)
+        p_stElement->xNbIndexUsedByElement = p_stObj->xNbPoints;
+    xNbVertices = (ubiS16)GLI_DX8_ulNbOfDifferentPointsForVB(p_stElement);
+
+    GLI_fn_vWaitDX8BufferNotBusy();
+    GLI_M_ucDX8BufferFlags |= GLI_C_ucDX8BufferCreating;
+    hResult = IDirect3DDevice8_CreateVertexBuffer(GLI_DX8_g_p_stDevice, (ubiU32)(xNbVertices * (ubiS32)ulNbWords) * 4,
+                                                  ulUsage, ulFormat, D3DPOOL_DEFAULT, &p_stVertexBuffer);
+    if (hResult < 0) {
+        GLI_M_ucDX8BufferFlags &= (ubiU8)~GLI_C_ucDX8BufferCreating;
+        GLI_DRV_fn_vDX8Error(hResult);
+        return 0;
+    }
+    hResult = IDirect3DDevice8_CreateIndexBuffer(GLI_DX8_g_p_stDevice, p_stElement->xNbFaces * 6, ulUsage,
+                                                 D3DFMT_INDEX16, D3DPOOL_SYSTEMMEM, &p_stIndexBuffer);
+    if (hResult < 0) {
+        GLI_M_ucDX8BufferFlags &= (ubiU8)~GLI_C_ucDX8BufferCreating;
+        GLI_DRV_fn_vDX8Error(hResult);
+        return 0;
+    }
+    d_ulColors = NULL;
+    d_xLightMapU = NULL;
+    if (IDirect3DVertexBuffer8_Lock(p_stVertexBuffer, 0, 0, &p_ucVertex, D3DLOCK_DISCARD) < 0) {
+        IDirect3DVertexBuffer8_Release(p_stVertexBuffer);   /* sic : le tampon d'index n'est pas libéré */
+        return GLI_fn_bEndCreation(0);
+    }
+    p_ucVertices = p_ucVertex;
+
+    /* bloc de description, dans la mémoire du niveau ou de la transition */
+    if ((ubiU8)fn_bLevelHasTransitionMemory()) {
+        if (fn_lGetTransitionBloc() == GLI_C_lTransitionBlocFirst)
+            HMU_fn_vSetMemoriesInTransition1Mode();
+        else
+            HMU_fn_vSetMemoriesInTransition2Mode();
+    }
+    p_stData = (GLI_tdstDX8ElementData *)HMU_fn_p_vMalloc(
+        (ubiU32)(xNbVertices * (p_stElement->xNbUVSets + 1)) * 2 + sizeof(GLI_tdstDX8ElementData),
+        GLI_C_ucDX8ElementDataChannel);
+    if ((ubiU8)fn_bLevelHasTransitionMemory())
+        GAM_fn_vSetEngineInLevelMode();
+    if (p_stData == NULL) {
+        IDirect3DVertexBuffer8_Release(p_stVertexBuffer);
+        IDirect3DIndexBuffer8_Release(p_stIndexBuffer);
+        return GLI_fn_bEndCreation(0);
+    }
+    p_stData->ulUnknown00 = 2;
+    p_stData->p_stVertexBuffer = p_stVertexBuffer;
+    p_stData->p_stIndexBuffer = p_stIndexBuffer;
+    p_stData->ulVertexStride = ulNbWords * 4;
+    p_stData->ulVertexFormat = ulFormat;
+    p_stData->ulUnknown3c = 0;
+    p_stData->ulFirstVertex = 0;
+    p_stData->ulUnknown38 = 0;
+    p_stData->p_vSharedData = NULL;
+    for (i = 0; i < GLI_C_lNbExtraBuffers; i++)
+        p_stData->a5_p_stExtraBuffers[i] = NULL;
+    if (IDirect3DIndexBuffer8_Lock(p_stIndexBuffer, 0, 0, (ubiU8 **)&p_uwIndex, D3DLOCK_DISCARD) < 0) {
+        IDirect3DIndexBuffer8_Release(p_stIndexBuffer);     /* sic : ni le tampon de sommets ni le bloc libérés */
+        return GLI_fn_bEndCreation(0);
+    }
+    p_xFace = &p_stElement->d_stListOfFacesTripled[0].a3_xIndex[0];
+    p_xUV = &p_stElement->d_stListOfFacesTripledIndexOfUV[0].a3_xIndex[0];
+
+    /* couleurs précalculées des points */
+    if (hISI != NULL) {
+        d_ulColors = (ubiU32 *)HMU_fn_p_vMalloc((ubiU32)ISI_fn_xGetNbVertexRLI(hISI) * 4, 1);
+        d_stRLI = ISI_fn_dGetVertexRLI(hISI);
+        if (bLightMap != 0)
+            d_xLightMapU = (float *)ISI_fn_dGetVertexRLILODLightMapU(hISI, 0);
+        GLI_fn_vConvertRLIColors(p_stObj, p_stElement, hISI, d_ulColors, d_stRLI, d_xLightMapU, bLightMap);
+    }
+    p_stData->ulNbVertices = (ubiU32)xNbVertices;
+
+    /* un sommet par couple (point, index de texture) distinct ; chaque coin de face pointe sur le sien */
+    xNbDone = 0;
+    for (xFace = 0; xFace < p_stElement->xNbFaces * 3; xFace++, p_uwIndex++, p_xFace++, p_xUV++) {
+        if (GLI_fn_bFindSameVertex(p_stElement, p_stData, xNbDone, p_xFace, p_xUV, p_uwIndex))
+            continue;
+        GLI_fn_vWriteNewVertex(p_stObj, p_stElement, p_stData, xNbDone, p_xFace, p_xUV, p_uwIndex, hISI, bLightMap,
+                               d_ulColors, d_xLightMapU, &p_ucVertex);
+        xNbDone++;
+    }
+
+    GLI_fn_vInitElementSFX(p_stElement, ulFormat, p_ucVertices, (ubiU32)xNbVertices, p_stIndexBuffer);
+    if (hISI != NULL && bLightMap != 0)
+        p_stData->ulLightMapUVSet = (ubiU32)p_stElement->xNbUVSets;
+    else
+        p_stData->ulLightMapUVSet = 0xFFFFFFFFu;
+    if (d_ulColors != NULL)
+        HMU_fn_vFree((void **)&d_ulColors, 1);
+    if (IDirect3DVertexBuffer8_Unlock(p_stVertexBuffer) < 0) {
+        IDirect3DVertexBuffer8_Release(p_stVertexBuffer);
+        HMU_fn_vFree((void **)&p_stData, GLI_C_ucDX8ElementDataChannel);
+        return GLI_fn_bEndCreation(0);
+    }
+    if (IDirect3DIndexBuffer8_Unlock(p_stIndexBuffer) < 0) {
+        IDirect3DVertexBuffer8_Release(p_stVertexBuffer);
+        IDirect3DIndexBuffer8_Release(p_stIndexBuffer);
+        HMU_fn_vFree((void **)&p_stData, GLI_C_ucDX8ElementDataChannel);
+        return GLI_fn_bEndCreation(0);
+    }
+    GLI_M_ucDX8BufferFlags &= (ubiU8)~GLI_C_ucDX8BufferCreating;
+    p_stElement->p_stDX8Data = p_stData;
+    return 1;
+}
+
+/* ---- 0x11f350 : préparation des tableaux de géométrie ----------------------------------------------- */
+
+#define GEO_C_xElementIndexedTrianglesBis 13    /* type d'élément accepté avec les triangles indexés (supposé) */
+#define GLI_C_lMaxVerticesPerArray 65535        /* index 16 bits */
+#define GLI_C_lNbGeometricArrays 2
+#define GLI_C_lMaxColorStreams 5
+/* Jetons de déclaration de nuanceur de sommets (D3DVSD_…) */
+#define D3DVSD_STREAM(n) (0x20000000u | (ubiU32)(n))
+#define D3DVSD_REG(lReg, lType) (0x40000000u | ((ubiU32)(lType) << 16) | (ubiU32)(lReg))
+#define D3DVSD_END 0xFFFFFFFFu
+#define D3DVSDT_FLOAT2 1
+#define D3DVSDT_FLOAT3 2
+#define D3DVSDT_D3DCOLOR 4
+#define GLI_C_lVSRegPosition 0
+#define GLI_C_lVSRegNormal 3
+#define GLI_C_lVSRegColor 5
+#define GLI_C_lVSRegFirstUV 7
+#define GLI_C_lMaxUVSetsInDeclaration 4
+#define MB_ICONERROR 0x10u
+
+extern ubiU8 GAM_g_bGeometricsOfFamilies;
+extern ubiU32 GLI_g_ulGeometricArrayFVF;
+extern ubiS32 GLI_g_bGeometricArrayColorStreams;
+extern ubiS32 GLI_g_lGeometricArrayNbStages;
+extern ubiS32 GLI_g_lGeometricArrayNbUVSets;
+extern ubiS32 GLI_g_a2_lGeometricArrayNbVertices[GLI_C_lNbGeometricArrays];
+extern ubiS32 GLI_g_lGeometricArrayUnknownEC;
+extern ubiS32 GLI_g_lGeometricArrayUnknownF0;
+extern ubiS32 GLI_g_lGeometricArrayUnknownF4;
+extern ubiS32 GLI_g_lGeometricArrayVertexSize;
+extern IDirect3DVertexBuffer8 *GLI_g_a5x2_p_stGeometricArrayColorVB[GLI_C_lMaxColorStreams][GLI_C_lNbGeometricArrays];
+extern IDirect3DVertexBuffer8 *GLI_g_a2_p_stGeometricArrayVB[GLI_C_lNbGeometricArrays];
+extern void *GLI_g_a2_p_vGeometricArrayCopy[GLI_C_lNbGeometricArrays];
+extern ubiS32 GLI_g_a2_lGeometricArraySize[GLI_C_lNbGeometricArrays];
+extern ubiS8 GLI_g_cCurrentGeometricArray;
+ACP_tdxBool GAM_fn_bIsEngineInFixMode(void);
+void GAM_fn_vSetEngineInFixMode(void);
+
+/* L'objet entre-t-il dans ce passage ? Avec bDeformable, seulement les objets déformables (sinus de transparence ou
+ * déformation), sinon seulement les autres */
+static ubiS32 GLI_fn_bObjectInArrayPass(GEO_tdstGeometricObject *p_stObj, ubiS32 bDeformable)
+{
+    if (bDeformable != 0 && p_stObj->bVT_Used_As_Sinus_Percent == 0 && p_stObj->bDeformable == 0)
+        return 0;
+    if (bDeformable == 0 && (p_stObj->bVT_Used_As_Sinus_Percent != 0 || p_stObj->bDeformable != 0))
+        return 0;
+    return 1;
+}
+
+/* Tous les éléments de l'objet sont-ils des triangles indexés (types 1 ou 13) ? */
+static ubiS32 GLI_fn_bOnlyTriangleElements(GEO_tdstGeometricObject *p_stObj)
+{
+    ubiS32 lNb = p_stObj->xNbElements;
+    ubiS16 *p_xType = p_stObj->d_xListOfElementsTypes;
+
+    for (; lNb > 0; lNb--, p_xType++)
+        if (*p_xType != GEO_C_xElementIndexedTriangles && *p_xType != GEO_C_xElementIndexedTrianglesBis)
+            return 0;
+    return 1;
+}
+
+/* Premier passage, pour un objet : multitexture optimisée de chaque élément (avec éclairage précalculé, d'après la
+ * transparence des sommets ; sinon comme un personnage), jeux de coordonnées et étages de texture maximaux */
+static void GLI_fn_vScanObjectForArray(GEO_tdstGeometricObject *p_stObj, void *hISI, ubiS32 *p_lMaxUVSets,
+                                       ubiS32 *p_lNbUVSets, ubiS32 *p_lMaxStages)
+{
+    GEO_tdstElementIndexedTriangles *p_stElement;
+    GLI_tdstMaterial *p_stMat;
+    volatile ubiU8 *p_ucStageFlags;
+    ubiS32 lElem, lNb;
+
+    for (lElem = 0; lElem < p_stObj->xNbElements; lElem++) {
+        if (p_stObj->d_xListOfElementsTypes[lElem] != GEO_C_xElementIndexedTriangles)
+            continue;
+        p_stElement = (GEO_tdstElementIndexedTriangles *)p_stObj->d_stListOfElements[lElem];
+        if (GLI_Material_IsSpriteGenerator(p_stElement->hMaterial))
+            continue;
+        if (hISI != NULL)
+            GLI_fn_vOptimizeMultiTexture(p_stElement, p_stObj->bVT_Used_As_Sinus_Percent == 0
+                                                          ? (MTH_tdxReal **)p_stObj->d_dfVertexTransparency
+                                                          : NULL);
+        else
+            GLI_fn_vOptimizeMultiTextureForCharacters(p_stElement);
+        p_stMat = p_stElement->hMaterial;
+        /* reste d'un décompte des étages sautés, au résultat inutilisé (voir 0x11cc70) */
+        p_ucStageFlags = &p_stMat->a_stMultiMaterial[0].c_Flags;
+        while (*p_ucStageFlags & GLI_C_ucStageFlagSkip)
+            p_ucStageFlags += sizeof(GLI_tdstMultiTextureMaterial);
+        lNb = p_stElement->xNbUVSets;
+        if (hISI != NULL)
+            lNb++;
+        if (*p_lMaxUVSets < lNb)
+            *p_lMaxUVSets = lNb;
+        *p_lNbUVSets = *p_lMaxUVSets;
+        lNb = p_stMat->ulNbTextureStages != 0 ? (ubiS32)p_stMat->ulNbTextureStages : 1;
+        if (hISI != NULL)
+            lNb++;
+        if (*p_lMaxStages < lNb)
+            *p_lMaxStages = lNb;
+    }
+}
+
+/* Second passage, pour un objet : sommets de chaque élément comptés dans le tableau courant *p_p_lNbVertices ; un
+ * élément qui le ferait dépasser 65535 sommets passe au tableau suivant (*p_lNbArrays + 1) */
+static void GLI_fn_vCountObjectVertices(GEO_tdstGeometricObject *p_stObj, ubiS32 **p_p_lNbVertices,
+                                        ubiS32 *p_lNbArrays)
+{
+    GEO_tdstElementIndexedTriangles *p_stElement;
+    ubiS32 lElem, lNb;
+
+    for (lElem = 0; lElem < p_stObj->xNbElements; lElem++) {
+        if (p_stObj->d_xListOfElementsTypes[lElem] != GEO_C_xElementIndexedTriangles)
+            continue;
+        p_stElement = (GEO_tdstElementIndexedTriangles *)p_stObj->d_stListOfElements[lElem];
+        if (GLI_Material_IsSpriteGenerator(p_stElement->hMaterial))
+            continue;
+        if (p_stElement->hMaterial->ulMultiTextureType == GLI_C_ulMultiTextureTypeDual)
+            continue;
+        if (p_stElement->xNbIndexUsedByElement == 0)
+            p_stElement->xNbIndexUsedByElement = p_stObj->xNbPoints;
+        if (p_stElement->xValue32 != 0)
+            lNb = p_stElement->xValue32;
+        else
+            lNb = (ubiS32)GLI_DX8_ulNbOfDifferentPointsForVB(p_stElement);
+        **p_p_lNbVertices += lNb;
+        if ((ubiU32)**p_p_lNbVertices > GLI_C_lMaxVerticesPerArray) {
+            (*p_lNbArrays)++;
+            **p_p_lNbVertices -= lNb;
+            (*p_p_lNbVertices)[1] += lNb;
+            (*p_p_lNbVertices)++;
+        }
+    }
+}
+
+/* Troisième passage : tampon de sommets (et sa copie en mémoire pour les familles) du tableau lArrayNo, et avec des
+ * flux de couleurs, un tampon de couleurs par étage. Faux si une création échoue. */
+static ubiS32 GLI_fn_bCreateGeometricArray(ubiS32 lArrayNo, ubiS32 lSize, ubiU32 ulUsage, ubiU32 ulFVF,
+                                           ubiU32 ulColorUsage, ubiU32 ulColorSize, ubiS32 lInTransition)
+{
+    DX8_HRESULT hResult;
+    ubiS32 lStage, bRestoreLevelMode;
+
+    GLI_fn_vWaitDX8BufferNotBusy();
+    GLI_M_ucDX8BufferFlags |= GLI_C_ucDX8BufferCreating;
+    hResult = IDirect3DDevice8_CreateVertexBuffer(GLI_DX8_g_p_stDevice, (ubiU32)lSize, ulUsage, ulFVF, D3DPOOL_DEFAULT,
+                                                  &GLI_g_a2_p_stGeometricArrayVB[lArrayNo]);
+    if (hResult < 0) {
+        GLI_M_ucDX8BufferFlags &= (ubiU8)~GLI_C_ucDX8BufferCreating;
+        GLI_DRV_fn_vDX8Error(hResult);
+        return 0;
+    }
+    /* le drapeau « création en cours » reste posé après une création réussie */
+    if (GAM_g_bGeometricsOfFamilies != 0) {
+        if (lInTransition != 0) {
+            bRestoreLevelMode = 0;
+            if (!GAM_fn_bIsEngineInFixMode()) {
+                GAM_fn_vSetEngineInFixMode();
+                bRestoreLevelMode = 1;
+            }
+            GLI_g_a2_p_vGeometricArrayCopy[lArrayNo] = HMU_fn_p_vMalloc((ubiU32)lSize, 1);
+            if (bRestoreLevelMode != 0)
+                GAM_fn_vSetEngineInLevelMode();
+        } else {
+            GLI_g_a2_p_vGeometricArrayCopy[lArrayNo] = HMU_fn_p_vMalloc((ubiU32)lSize, 1);
+        }
+        GLI_g_a2_lGeometricArraySize[lArrayNo] = lSize;
+    } else {
+        GLI_g_a2_p_vGeometricArrayCopy[lArrayNo] = NULL;
+    }
+    if (GLI_g_bGeometricArrayColorStreams == 0)
+        return 1;
+    for (lStage = 0; lStage < GLI_g_lGeometricArrayNbStages; lStage++) {
+        hResult = IDirect3DDevice8_CreateVertexBuffer(GLI_DX8_g_p_stDevice, ulColorSize, ulColorUsage, 0,
+                                                      D3DPOOL_DEFAULT,
+                                                      &GLI_g_a5x2_p_stGeometricArrayColorVB[lStage][lArrayNo]);
+        if (hResult < 0) {
+            GLI_M_ucDX8BufferFlags &= (ubiU8)~GLI_C_ucDX8BufferCreating;
+            GLI_DRV_fn_vDX8Error(hResult);
+            return 0;
+        }
+    }
+    for (lStage = GLI_g_lGeometricArrayNbStages; lStage < GLI_C_lMaxColorStreams; lStage++)
+        GLI_g_a5x2_p_stGeometricArrayColorVB[lStage][lArrayNo] = NULL;
+    return 1;
+}
+
+/* Nuanceur de sommets des flux séparés (recréé) : flux 0 = position, normale et coordonnées de texture
+ * (a_ulTokens), flux 1 = couleur */
+static void GLI_fn_vCreateGeometricArrayShader(const ubiU32 *a_ulTokens, ubiS32 lNbTokens)
+{
+    ubiU32 a_ulDeclaration[1 + 2 + GLI_C_lMaxUVSetsInDeclaration + 3];
+    ubiS32 i;
+    DX8_HRESULT hResult;
+
+    if (GLI_g_bDriverIsOpen != 0) {
+        IDirect3DDevice8_DeleteVertexShader(GLI_DX8_g_p_stDevice, (ubiU32)GLI_g_bDriverIsOpen);
+        GLI_g_bDriverIsOpen = 0;
+    }
+    if (GLI_g_bDriverIsOpen != 0)
+        return;
+    a_ulDeclaration[0] = D3DVSD_STREAM(0);
+    for (i = 0; i < lNbTokens; i++)
+        a_ulDeclaration[1 + i] = a_ulTokens[i];
+    a_ulDeclaration[1 + lNbTokens] = D3DVSD_STREAM(1);
+    a_ulDeclaration[2 + lNbTokens] = D3DVSD_REG(GLI_C_lVSRegColor, D3DVSDT_D3DCOLOR);
+    a_ulDeclaration[3 + lNbTokens] = D3DVSD_END;
+    hResult = IDirect3DDevice8_CreateVertexShader(GLI_DX8_g_p_stDevice, a_ulDeclaration, NULL,
+                                                  (ubiU32 *)&GLI_g_bDriverIsOpen, 0);
+    if (hResult < 0)
+        GLI_DRV_fn_vDX8Error(hResult);
+}
+
+/* 0x11f350 : prépare les tableaux de géométrie (tampons de sommets communs) des objets d_p_stObjects[i] du tableau
+ * lArray (d_lArrayIndex[i] == lArray ; avec bDeformable, les objets déformables) : format des sommets (position,
+ * normale, couleur si éclairage précalculé, jeux de coordonnées), sommets comptés et répartis en tableaux de 65535
+ * au plus, tampons créés ; avec des objets à transparence des sommets, couleurs en flux séparés et nuanceur de
+ * sommets. Rien sans flux multiples (ulMaxStreams nul). */
+void GLI_fn_vPrepareInitArrayOfGeometrics(GEO_tdstGeometricObject **d_p_stObjects, void **d_hISI,
+                                          ubiS32 *d_lArrayIndex, ubiS32 lNbObjects, ubiS32 lArray,
+                                          ubiS32 bDeformable)
+{
+    /* Sic (latent) : nombres de sommets des tableaux et jetons de la déclaration se suivent ; au-delà de deux
+     * tableaux (plus de 2 × 65535 sommets), l'original écrit et lit les compteurs dans les jetons, comme ici. */
+    ubiS32 a_lWork[GLI_C_lNbGeometricArrays + 2 + GLI_C_lMaxUVSetsInDeclaration + 2];
+    ubiS32 *a2_lNbVertices = a_lWork;
+    ubiU32 *a_ulTokens = (ubiU32 *)&a_lWork[GLI_C_lNbGeometricArrays];
+    ubiS32 *p_lNbVertices;
+    ubiS32 lNbTokens = 0, lNbArrays = 1, lNbUVSets = 1, lMaxStages = 1, lMaxUVSets = 0;
+    ubiS32 bHasRLI = 0, lUVWords = 0, lWords = 0, lColorSize = 0, lSize, i, k;
+    ubiU32 ulUsage, ulColorUsage, ulFVF;
+    GEO_tdstGeometricObject *p_stObj;
+
+    a2_lNbVertices[0] = 0;
+    a2_lNbVertices[1] = 0;
+    if (GLI_DX8_g_stDriverInfo.ulMaxStreams == 0)
+        return;
+    ulUsage = D3DUSAGE_WRITEONLY;
+    GLI_g_lGeometricArrayVertexSize = 0;
+    if (!GLIDX8_fnc_IsTnLHardware())
+        ulUsage |= D3DUSAGE_SOFTWAREPROCESSING;
+    ulColorUsage = D3DUSAGE_WRITEONLY;
+    if (!GLIDX8_fnc_IsTnLHardware())
+        ulColorUsage |= D3DUSAGE_SOFTWAREPROCESSING;
+    ulFVF = D3DFVF_XYZ | D3DFVF_NORMAL;
+    GLI_g_lGeometricArrayVertexSize += 6;      /* position, normale */
+
+    /* flux de couleurs séparés si un objet a une transparence des sommets (jamais pour les familles) */
+    if (GAM_g_bGeometricsOfFamilies != 0) {
+        GLI_g_bGeometricArrayColorStreams = 0;
+    } else {
+        ubiS32 bFound = 0;
+
+        for (i = 0; i < lNbObjects; i++) {
+            p_stObj = d_p_stObjects[i];
+            if (p_stObj != NULL && p_stObj->d_dfVertexTransparency != NULL
+                && p_stObj->bVT_Used_As_Sinus_Percent == 0) {
+                bFound = 1;
+                break;
+            }
+        }
+        GLI_g_bGeometricArrayColorStreams = bFound;
+    }
+    if (GLI_g_bGeometricArrayColorStreams != 0) {
+        a_ulTokens[lNbTokens++] = D3DVSD_REG(GLI_C_lVSRegPosition, D3DVSDT_FLOAT3);
+        a_ulTokens[lNbTokens++] = D3DVSD_REG(GLI_C_lVSRegNormal, D3DVSDT_FLOAT3);
+    }
+
+    /* premier passage : multitexture, jeux de coordonnées et étages */
+    for (i = 0; i < lNbObjects; i++) {
+        if (d_hISI[i] != NULL && bHasRLI == 0)
+            bHasRLI = 1;
+        if (lArray != d_lArrayIndex[i])
+            continue;
+        p_stObj = d_p_stObjects[i];
+        if (!GLI_fn_bObjectInArrayPass(p_stObj, bDeformable) || !GLI_fn_bOnlyTriangleElements(p_stObj))
+            continue;
+        GLI_fn_vScanObjectForArray(p_stObj, d_hISI[i], &lMaxUVSets, &lNbUVSets, &lMaxStages);
+    }
+    GLI_g_lGeometricArrayNbStages = lMaxStages;
+
+    /* jeux de coordonnées : fixés par la carte ; transition et objets déformables ne peuvent pas en avoir plus */
+    if (lArray != 0 || bDeformable != 0) {
+        if (lNbUVSets <= GLI_g_lGeometricArrayNbUVSets)
+            lNbUVSets = GLI_g_lGeometricArrayNbUVSets;
+        else if (lArray != 0)
+            MessageBoxA(NULL, "The objects in transition have more uv layers than the objects of the map", "ERROR",
+                        MB_ICONERROR);
+        else
+            MessageBoxA(NULL, "The deformable objects have more uv layers than the objects of the map", "ERROR",
+                        MB_ICONERROR);
+    } else {
+        GLI_g_lGeometricArrayNbUVSets = lNbUVSets;
+    }
+    if (lNbUVSets >= 1 && lNbUVSets <= GLI_C_lMaxUVSetsInDeclaration) {
+        for (k = 0; k < lNbUVSets; k++)
+            a_ulTokens[lNbTokens++] = D3DVSD_REG(GLI_C_lVSRegFirstUV + k, D3DVSDT_FLOAT2);
+        ulFVF |= (ubiU32)lNbUVSets << D3DFVF_TEXCOUNT_SHIFT;
+    }
+    for (k = 0; k < lNbUVSets; k++)
+        lWords += 2;
+    if (lWords > 0)
+        lUVWords = lWords;
+    if (GLI_g_bGeometricArrayColorStreams == 0) {
+        if (bHasRLI != 0)
+            ulFVF |= D3DFVF_DIFFUSE;
+        GLI_g_lGeometricArrayVertexSize += lUVWords + bHasRLI;
+    } else {
+        GLI_g_lGeometricArrayVertexSize += lUVWords;
+    }
+
+    /* second passage : sommets comptés, répartis en tableaux */
+    p_lNbVertices = a2_lNbVertices;
+    for (i = 0; i < lNbObjects; i++) {
+        p_stObj = d_p_stObjects[i];
+        if (lArray != d_lArrayIndex[i])
+            continue;
+        if (!GLI_fn_bObjectInArrayPass(p_stObj, bDeformable))
+            continue;
+        GLI_fn_vCountObjectVertices(p_stObj, &p_lNbVertices, &lNbArrays);
+    }
+
+    /* tampons */
+    for (k = 0; k < lNbArrays; k++) {
+        lSize = (ubiS32)((ubiU32)(GLI_g_lGeometricArrayVertexSize * a2_lNbVertices[k]) << 2);
+        if (lSize == 0)
+            break;
+        GLI_g_a2_lGeometricArrayNbVertices[k] = a2_lNbVertices[k];
+        if (GLI_g_bGeometricArrayColorStreams != 0)
+            lColorSize = a2_lNbVertices[k] * 4;
+        if (!GLI_fn_bCreateGeometricArray(k, lSize, ulUsage, ulFVF, ulColorUsage, (ubiU32)lColorSize, lArray))
+            return;
+    }
+    GLI_g_lGeometricArrayUnknownF4 = 0;
+    GLI_g_lGeometricArrayUnknownEC = 0;
+    GLI_g_cCurrentGeometricArray = 0;
+    GLI_g_lGeometricArrayUnknownF0 = 0;
+    GLI_g_ulGeometricArrayFVF = ulFVF;
+    if (GLI_g_bGeometricArrayColorStreams != 0)
+        GLI_fn_vCreateGeometricArrayShader(a_ulTokens, lNbTokens);
+}
+
 /* ==== Rubans Toby ======================================================================================== */
 
 /* 0xedab0 : dessine les rubans Toby (matériau commun, alpha propre à chaque ruban), dans le repère monde */

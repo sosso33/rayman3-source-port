@@ -191,3 +191,13 @@ GLI_g_a60_xFrameRates	0x18b138	240	float[60] : fréquences d'image mesurées (59
 GLI_g_stFlipCurrentCount	0x18b228	8	_stTimerCount : compteur lu à l'échange en cours
 GLI_g_stFlipLastCount	0x18b230	8	_stTimerCount : compteur du dernier échange
 GLI_g_bZFuncEqual	0x446d	1	ubiS8 : test de profondeur D3DCMP_EQUAL posé pour une passe multitexture (rétabli en LESSEQUAL ensuite ; zone du TOC)
+GLI_g_ulGeometricArrayFVF	0x19add0	4	ubiU32 : format (FVF) des sommets des tableaux de géométrie
+GLI_g_bGeometricArrayColorStreams	0x19add4	4	ubiS32 : objets à transparence des sommets : couleurs dans des flux séparés (un par étage) et nuanceur de sommets (supposé)
+GLI_g_lGeometricArrayNbStages	0x19add8	4	ubiS32 : nombre d étages de texture des tableaux de géométrie (au moins 1, +1 avec éclairage précalculé)
+GLI_g_lGeometricArrayNbUVSets	0x19addc	4	ubiS32 : jeux de coordonnées de texture des sommets du niveau (les objets de transition et déformables ne doivent pas en avoir plus)
+GLI_g_a2_lGeometricArrayNbVertices	0x19ade0	8	ubiS32[2] : nombre de sommets de chaque tableau de géométrie
+GLI_g_lGeometricArrayUnknownEC	0x19adec	4	ubiS32 : remis à 0 par GLI_fn_vPrepareInitArrayOfGeometrics (rôle inconnu)
+GLI_g_lGeometricArrayUnknownF0	0x19adf0	4	ubiS32 : remis à 0 par GLI_fn_vPrepareInitArrayOfGeometrics (rôle inconnu)
+GLI_g_lGeometricArrayUnknownF4	0x19adf4	4	ubiS32 : remis à 0 par GLI_fn_vPrepareInitArrayOfGeometrics (rôle inconnu)
+GLI_g_lGeometricArrayVertexSize	0x19adf8	4	ubiS32 : taille d un sommet des tableaux de géométrie, en mots de 32 bits
+GLI_g_a5x2_p_stGeometricArrayColorVB	0x19ae00	40	IDirect3DVertexBuffer8*[5][2] : tampons de couleurs (un par étage) de chaque tableau de géométrie (supposé)

@@ -93,5 +93,14 @@ void GEO_vGetPointOfObject(GEO_tdstGeometricObject *p_stObj, MTH3D_tdstVector *p
 
 /* ---- fonctions du module ---- */
 void SCT_fn_vDoPreClippingForPortal(HIE_tdstSuperObject *hSO);
+void SCT_fn_vFindAllMirrorsInVisibleSector(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSuperObject *hSector,
+                                           HIE_tdstSuperObject **a_hMirrorSO, void **a_hMirrorGeo,
+                                           HIE_tdstSuperObject **a_hMirrorSector, ubiS16 *p_wNbMirrors);
+void SCT_fn_vGetSymMatrixOfCameraInMirror(MAT_tdstTransformation *p_stMatrix, MAT_tdstTransformation *p_stResult,
+                                          MTH3D_tdstVector *p_stPosition, MTH3D_tdstVector *p_stNormal,
+                                          MTH3D_tdstVector *p_stPlanePoint);
+void SCT_fn_vSendSectorWhereIAmToViewportWithMirror(MTH3D_tdstVector *p_stCameraPos, ubiS16 swDevice,
+                                                    ubiS16 swViewport, GLD_tdstViewportAttributes *p_stVpt,
+                                                    HIE_tdstSuperObject *hSector, ubiS32 lDrawMask);
 
 #endif

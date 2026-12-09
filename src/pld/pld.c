@@ -11,7 +11,7 @@ extern PLD_tdstAnimBank PLD_g_a_stAnimBank[];
 #define PLD_C_ulLevelArea 1
 
 /* 0x1609d0 : décharge la banque de sons du jeu, la mémoire et la zone du niveau, puis remet à zéro les objets
- * de la liste */
+ * de la liste (couples de hiérarchie courants effacés) */
 void PLD_fn_vUnLoadLevel(void)
 {
     ubiU32 i;
@@ -20,8 +20,8 @@ void PLD_fn_vUnLoadLevel(void)
     HMU_fn_vDeleteLevelMemories();
     MNC_fn_pcUnLoadArea(PLD_C_ulLevelArea);
     for (i = 0; i < PLD_g_stLevelObjectList.ulNumber; i++) {
-        (*PLD_g_stLevelObjectList.a_hObject[i])->ulLevelData = 0;
-        (*PLD_g_stLevelObjectList.a_hObject[i])->uwLevelState = 0;
+        PLD_g_stLevelObjectList.a_hObject[i]->h_3dData->p_stCurrentHieCouples = NULL;
+        PLD_g_stLevelObjectList.a_hObject[i]->h_3dData->wCurrentHieNbCouples = 0;
     }
 }
 
@@ -163,21 +163,6 @@ void PLD_fn_vUnLoadLevelFamilies(void)
             PLD_fn_vClearAnimationsBanks(ucBank, 1);
             MNC_fn_pcUnLoadArea(ucBank + PLD_C_ulFirstFamilyArea);
         }
-    }
-}
-
-/* Copie à la façon de CodeWarrior : tailles 1, 2, 4 et 8 en une lecture, les autres par BlockMoveData */
-static void PLD_fn_vCopyBlock(void *p_vDst, const void *p_vSrc, ubiS32 lSize)
-{
-    switch (lSize) {
-    case 1: *(ubiU8 *)p_vDst = *(const ubiU8 *)p_vSrc; break;
-    case 2: *(ubiU16 *)p_vDst = *(const ubiU16 *)p_vSrc; break;
-    case 4: *(ubiU32 *)p_vDst = *(const ubiU32 *)p_vSrc; break;
-    case 8:
-        ((ubiU32 *)p_vDst)[0] = ((const ubiU32 *)p_vSrc)[0];
-        ((ubiU32 *)p_vDst)[1] = ((const ubiU32 *)p_vSrc)[1];
-        break;
-    default: R3_MemMove(p_vDst, p_vSrc, (R3_size_t)lSize); break;
     }
 }
 

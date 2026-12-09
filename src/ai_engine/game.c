@@ -4,6 +4,7 @@
  * Globales : src/ai_engine/globals.tsv.
  */
 #include "ai_engine.h"
+#include "anim_geo.h"
 #include "../platform/r3_port.h"
 
 extern tdstEngineStructure GAM_g_stEngineStructure;
@@ -102,17 +103,7 @@ void fn_vCreateTransitionThread(void)
  * Répertoires des sons, texte d'un modificateur de volume, déformations d'un canal
  * ===================================================================================================== */
 
-/* Déformation d'une animation (8 octets, vue partielle) */
-typedef struct tdstPLA_DeformationElement {
-    ubiU16 uwChannel;                         /* +0x00 canal déformé (tableau trié par canal) */
-    ubiU8 aUnknown02[6];
-} tdstPLA_DeformationElement;
-
-/* Déformations d'un canal : nombre et première */
-typedef struct tdstPLA_Deformation {
-    ubiU32 ulNumber;                          /* +0x00 */
-    tdstPLA_DeformationElement *p_stFirst;    /* +0x04 */
-} tdstPLA_Deformation;
+/* tdstPLA_Deformation, tdstPLA_DeformationElement : anim_geo.h */
 
 extern char GAM_g_szSoundDataPath[];
 extern char DPT_g_a_cDataPaths[];

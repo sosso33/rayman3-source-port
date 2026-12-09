@@ -35,7 +35,10 @@ typedef struct GLI_tdstMaterial_ AGO_tdstMaterial_;    /* GLI_tdstMaterial (src/
 
 typedef struct AGO_tdstPart {
     ubiU32 ulFlags;                           /* +0x00 type (octet bas) et drapeaux AGO_C_ulFlag… */
-    ubiU32 ulUnknown04;                       /* +0x04 */
+    union {
+        ubiU32 ulUnknown04;                   /* +0x04 entier converti en réel par AGO_vProcessAllParts */
+        MTH_tdxReal xUnknown04;               /* réel pour le type 12 (vitesse de rotation, AGO_vProcessPart) */
+    };
     MTH_tdxReal xBirthTime;                   /* +0x08 instant de création (la plus petite = la plus ancienne) */
     MTH3D_tdstVector stPosition;              /* +0x0c */
     ubiU32 ulUnknown18;                       /* +0x18 */
@@ -57,7 +60,7 @@ typedef struct AGO_tdstPart {
     MTH_tdxReal xUnknown68;                   /* +0x68 */
     AGO_tdstMaterial_ *p_stMaterial;          /* +0x6c */
     MTH_tdxReal xParam70;                     /* +0x70 */
-    ubiU32 ulUnknown74;                       /* +0x74 */
+    ubiU32 ulTimeStamp;                       /* +0x74 alpha 0xF000 : tuée quand il diffère de AGO_g_ulTimerPrevious */
     ubiU32 ulDisplayGroup;                    /* +0x78 particules affichées ensemble (AGO_vReDisplayAllParts) */
     ubiU32 bDisplayed;                        /* +0x7c */
     ubiU32 ulUnknown80;                       /* +0x80 */

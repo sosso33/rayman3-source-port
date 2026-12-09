@@ -322,6 +322,12 @@ Sauvegarde de partie utilisée (niveau où Rayman se contrôle entièrement) : `
 Touches (page Options > Keyboard du jeu) : saut C (8 ; maintenu en l'air : vol plané), frappe Espace (49 ; maintenue :
 coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
 
+- **Vague 9** (4 agents) : `PLD_fn_vLoadLevel` (relevé pour le chargeur natif dans `docs/portage_natif.md`),
+  `SCT_fn_vSendSectorWhereIAmToViewportWithMirror`, `fn_MarioMode`, `AGO_vAddParticle`, `AGO_vProcessPart`,
+  `fn_vManageMenu2D`, animation 3D (`fn_vComputeGeometricJobs`, `fn_vComputeDeformation`,
+  `fn_vComputeNewVerticesForNode`), `GLI_xSendListToViewport`, `shw_fn_vInternalDrawShadow` et deux fonctions de
+  tampons GLI ; toutes vérifiées sur cas construits (couverture des blocs). Le code du jeu ne laisse plus que des
+  fonctions qui appellent du C++ (usnd, CMacGame, MacDoze), le code mort et `DEMO_fn_vReadAndTreatAllExtendedFlag`.
 - **Vague 8** (5 agents, très grosses fonctions découpées en aides, vérifiées aussi sur cas construits à la main :
   faux périphérique Direct3D, bouchons qui journalisent, couverture des blocs ; outils dans le bloc-notes de la
   session) : `fn_BackMode`, sélections de textures et états de rendu GLI, `PLA_fn_vDoFrame`,

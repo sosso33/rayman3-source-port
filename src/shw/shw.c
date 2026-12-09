@@ -4,6 +4,8 @@
  * Non recompilée : SHW_fn_vInitShadow (appelle une fonction sans nom, 0x178520, de GLI : matériau).
  */
 #include "shw.h"
+#include "../sect/sect.h"
+#include "../platform/r3_port.h"
 
 extern ubiS16 SHW_g_wNbShadows;
 extern HIE_tdstSuperObject *SHW_g_a_p_stShadowCharacters[SHW_C_lMaxShadows];
@@ -161,4 +163,275 @@ void SHW_fn_vInitShadow(ubiS16 hDevice, ubiS32 bCreate)
     }
     HMU_fn_vSetActualNormalMemoryBlock(ucNormalBlock);
     HMU_fn_vSetActualTempMemoryBlock(ucTempBlock);
+}
+
+/* ==== Vague 9 : ombre plate sous un personnage ======================================================== */
+
+extern ubiU32 HIE_g_ulPickIgnoredFlags;
+extern ubiU8 HIE_g_ucPickNotPickable;
+
+#define SHW_C_xRayStartHeight 0.3f            /* départ du rayon au-dessus du personnage ; aussi l'écart minimal
+                                                 de l'ombre sous lui, et le coefficient de rétrécissement */
+#define SHW_C_xRayLength -30.0f               /* rayon vertical vers le bas */
+#define SHW_C_xMinGroundNormalZ 0.5f          /* sol : composante verticale de la normale au-delà */
+#define SHW_C_xMinAxisComponent 0.1f          /* axe X du personnage presque vertical : remplacé */
+#define SHW_C_xDefaultAxisComponent 0.70710677f /* … par la diagonale (1/√2, 1/√2) */
+#define SHW_C_xShadowAboveGround 0.06f        /* ombre décollée du sol */
+#define SHW_C_ulCustomBitShadowReceiver 0x00000200u /* bits personnalisés : reçoit les ombres (supposé) */
+#define SHW_C_ucMiscFlagShadowReceiver 0x04   /* ucMiscFlags (C_ucMiscFlag_ZdeInClashTest dans src/ai_engine) */
+#define SHW_C_ulFlagNoShadow 0x00000020u      /* HIE_tdstSuperObject.ulFlags : pas d'ombre (supposé) */
+#define SHW_C_ulTypeActor 0x00000002u        /* ulTypeOfLinkedObject du père : personnage (l'ombre tombe sur lui) */
+#define SHW_C_ulPickIgnoreCharacters 0x80u    /* HIE_g_ulPickIgnoredFlags pendant les tests contre le décor */
+#define SHW_C_lDrawModeSinusEffect ((ubiS32)0x80000000) /* lDrawModeMask : touché par l'effet sinusoïdal (supposé) */
+#define SHW_C_xNoShadowQuality 0
+#define SHW_C_lNbShadowQuadPoints 4
+#define SHW_C_xNbShadowQuadFaces 2
+
+static MTH_tdxReal SHW_fn_xAbs(MTH_tdxReal x)
+{
+    return R3_BitsFloat(R3_FloatBits(x) & 0x7FFFFFFFu);
+}
+
+/* Rayon lancé sous le personnage et son résultat */
+typedef struct SHW_tdstShadowRay {
+    MTH3D_tdstVector stNormal;                /* normale au point touché */
+    MTH3D_tdstVector stStart;
+    MTH3D_tdstVector stVector;
+    MTH3D_tdstVector stHit;                   /* point touché */
+    HIE_tdstSuperObject *hHitSO;              /* super-objet touché */
+} SHW_tdstShadowRay;
+
+/* Le rayon touche-t-il hTarget sur un sol (normale assez verticale) ? */
+static ubiS32 SHW_fn_bRayHitsGround(SHW_tdstShadowRay *p_stRay, HIE_tdstSuperObject *hTarget)
+{
+    if (!HIE_bIntersectSegmentWithFirstSuperObject(&p_stRay->stStart, &p_stRay->stVector, hTarget, &p_stRay->stHit,
+                                                   &p_stRay->stNormal, &p_stRay->hHitSO, NULL))
+        return 0;
+    return p_stRay->stNormal.xZ > SHW_C_xMinGroundNormalZ;
+}
+
+/* Le personnage hCharacter reçoit-il les ombres, et le rayon touche-t-il son sol ? */
+static ubiS32 SHW_fn_bRayHitsCharacter(SHW_tdstShadowRay *p_stRay, HIE_tdstSuperObject *hCharacter)
+{
+    if (!(fn_ulStandardGameGetCustomBitsSO(hCharacter) & SHW_C_ulCustomBitShadowReceiver))
+        return 0;
+    if (!(M_hStdGame(hCharacter)->ucMiscFlags & SHW_C_ucMiscFlagShadowReceiver))
+        return 0;
+    return SHW_fn_bRayHitsGround(p_stRay, hCharacter);
+}
+
+/* Rayon contre les personnages du secteur hSector (sauf hExcept si bExcept) */
+static ubiS32 SHW_fn_bRayHitsSectorCharacters(SHW_tdstShadowRay *p_stRay, HIE_tdstSuperObject *hSector,
+                                              ubiS32 bExcept, HIE_tdstSuperObject *hExcept)
+{
+    SECT_tdstListOfSOCharacters *hNode;
+    HIE_tdstSuperObject *hCharacter;
+    ubiS32 bHit = 0;
+
+    for (hNode = SECT_M_Sector(hSector)->stListOfCharacters.hFirstElement; hNode != NULL;
+         hNode = hNode->hNextBrother) {
+        hCharacter = hNode->hPointerOfCharacter;
+        if (bExcept == 0 || hCharacter != hExcept)
+            bHit |= SHW_fn_bRayHitsCharacter(p_stRay, hCharacter);
+    }
+    return bHit;
+}
+
+/* Rayon contre le monde autour du personnage : personnages du secteur, décor du secteur, personnages des secteurs
+ * en interaction d'activité dont la boîte est traversée, décor des secteurs en interaction de collision */
+static ubiS32 SHW_fn_bRayHitsWorld(SHW_tdstShadowRay *p_stRay, HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hSector)
+{
+    SECT_tdstSectorInteractionNode *p_stNode;
+    SECT_tdstSector *p_stOther;
+    MTH3D_tdstVector stMin, stMax;
+    ubiS32 bHit, lCount;
+
+    bHit = SHW_fn_bRayHitsSectorCharacters(p_stRay, hSector, 1, hSO);
+    HIE_g_ulPickIgnoredFlags = SHW_C_ulPickIgnoreCharacters;
+    bHit |= SHW_fn_bRayHitsGround(p_stRay, hSector);
+    HIE_g_ulPickIgnoredFlags = 0;
+    lCount = SECT_M_Sector(hSector)->stActivityInteractions.lNumberOfElements;
+    p_stNode = SECT_M_Sector(hSector)->stActivityInteractions.hFirstElement;
+    for (; lCount > 0; p_stNode = p_stNode->hNextBrother, lCount--) {
+        p_stOther = SECT_M_Sector(p_stNode->hSector);
+        SECT_fn_vGetMinPointInBorder(p_stOther, &stMin);
+        SECT_fn_vGetMaxPointInBorder(p_stOther, &stMax);
+        if (INT_fn_bDetectIntersectSegmentWithBox(&p_stRay->stStart, &p_stRay->stVector, &stMin, &stMax, NULL))
+            bHit |= SHW_fn_bRayHitsSectorCharacters(p_stRay, p_stNode->hSector, 0, NULL);
+    }
+    HIE_g_ulPickIgnoredFlags = SHW_C_ulPickIgnoreCharacters;   /* (laissé ainsi au retour) */
+    lCount = SECT_M_Sector(hSector)->stCollisionInteractions.lNumberOfElements;
+    p_stNode = SECT_M_Sector(hSector)->stCollisionInteractions.hFirstElement;
+    for (; lCount > 0; p_stNode = p_stNode->hNextBrother, lCount--)
+        bHit |= SHW_fn_bRayHitsGround(p_stRay, p_stNode->hSector);
+    return bHit;
+}
+
+/* Hauteur de l'ombre avec l'effet sinusoïdal (eau) : selon l'état de l'effet et l'objet touché, relevée de
+ * l'amplitude, sans dépasser le départ du rayon moins l'écart minimal */
+static void SHW_fn_vApplySinusEffect(SHW_tdstShadowRay *p_stRay)
+{
+    ubiU8 ucState = GLI_g_ucSinusEffectState;
+    MTH_tdxReal xZ;
+
+    if (!((ucState == 1 && !(p_stRay->hHitSO->lDrawModeMask & SHW_C_lDrawModeSinusEffect))
+          || ((ubiS8)ucState == 2 && (p_stRay->hHitSO->lDrawModeMask & SHW_C_lDrawModeSinusEffect))
+          || (ubiS8)ucState == 3))
+        return;
+    xZ = p_stRay->stHit.xZ + GLI_g_stSinusAmplitude.xY;
+    p_stRay->stHit.xZ = xZ;
+    if (p_stRay->stStart.xZ - xZ < SHW_C_xRayStartHeight)
+        p_stRay->stHit.xZ = p_stRay->stStart.xZ - SHW_C_xRayStartHeight;
+}
+
+/* Point du quadrilatère d'ombre décalé de (xDX, xDY) du point touché, posé sur le plan du sol */
+static void SHW_fn_vGroundPoint(SHW_tdstShadowRay *p_stRay, MTH3D_tdstVector *p_stPoint, MTH_tdxReal xDX,
+                                MTH_tdxReal xDY, MTH_tdxReal xInvNormalZ)
+{
+    MTH_tdxReal xHitX = p_stRay->stHit.xX, xHitY = p_stRay->stHit.xY, xX, xY;
+
+    xY = xHitY + xDY;
+    xX = xHitX + xDX;
+    p_stPoint->xY = xY;
+    p_stPoint->xX = xX;
+    p_stPoint->xZ = -R3_FMS(xInvNormalZ,
+                            R3_FMA(p_stRay->stNormal.xX, xX - xHitX, p_stRay->stNormal.xY * (xY - xHitY)),
+                            p_stRay->stHit.xZ);
+}
+
+/* Point opposé (symétrique par rapport au point touché) */
+static void SHW_fn_vOppositePoint(MTH3D_tdstVector *p_stPoint, MTH3D_tdstVector *p_stDoubleHit)
+{
+    p_stPoint->xX = p_stDoubleHit->xX - p_stPoint->xX;
+    p_stPoint->xY = p_stDoubleHit->xY - p_stPoint->xY;
+    p_stPoint->xZ = p_stDoubleHit->xZ - p_stPoint->xZ;
+}
+
+static void SHW_fn_vSetUV(GEO_tdstGeometricObject *p_stObj, ubiS16 xIndex, MTH_tdxReal xU, MTH_tdxReal xV)
+{
+    ACP_tdst2DUVValues stUV;
+
+    stUV.xU = xU;
+    stUV.xV = xV;
+    GEO_vSetUVOfIndexedTriangles(p_stObj, 0, xIndex, &stUV);
+}
+
+/* 0x1687f0 : ombre plate d'un personnage : s'il en a déjà une dans la trame, elle est renvoyée telle quelle ; sinon
+ * (au plus 10, et selon ses drapeaux et sa qualité d'ombre), un rayon vertical cherche le sol sous lui (père,
+ * ou personnages et décor de son secteur et des secteurs voisins) et un quadrilatère texturé est posé sur le plan
+ * du sol, orienté selon son axe X et rétréci avec la hauteur, puis envoyé à l'affichage. */
+void shw_fn_vInternalDrawShadow(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSuperObject *p_stSO,
+                                HIE_tdstSuperObject *p_stFather, ubiS32 lDrawMask)
+{
+    tdst3dData *p_st3dData = M_hEngineObject(p_stSO)->h_3dData;
+    ubiS16 xQuality = p_st3dData->xShadowQuality;
+    SHW_tdstShadowRay stRay;
+    GEO_tdstGeometricObject *p_stObj;
+    MAT_tdstTransformation *p_stMatrix;
+    HIE_tdstSuperObject *hFather;
+    MTH3D_tdstVector stAxis, stPoint, stDoubleHit;
+    MTH_tdxReal xScaleX, xScaleY, xInvNormalZ, xInvNorm, xShrink, xXX, xXY, xYX, xYY;
+    ubiS32 bHit = 0, i, lNb;
+
+    stRay.hHitSO = NULL;
+    if (p_st3dData->p_stShadowVisualMaterial == NULL)
+        return;
+    /* déjà une ombre dans la trame : la même */
+    lNb = SHW_g_wNbShadows;
+    for (i = 0; i < lNb; i++) {
+        if (SHW_g_a_p_stShadowCharacters[i] == p_stSO) {
+            HIE_g_ucPickNotPickable = 1;
+            SHW_fn_vSentToViewPort(p_stVpt, p_stSO, p_stFather, lDrawMask, SHW_g_a_p_stShadowObjects[i]);
+            HIE_g_ucPickNotPickable = 0;
+            return;
+        }
+    }
+    if (p_stSO->ulFlags & SHW_C_ulFlagNoShadow)
+        return;
+    if (!(M_hStdGame(p_stSO)->ucMiscFlags & SHW_C_ucMiscFlagShadowReceiver))
+        return;
+    if ((fn_ulStandardGameGetCustomBitsSO(p_stSO) & SHW_C_ulCustomBitZFarFade) && GEO_xGetZFarTransparencyLevel() == 0.0f)
+        return;
+    if (xQuality == SHW_C_xNoShadowQuality || xQuality == SHW_C_xDynamicShadowQuality)
+        return;
+    HIE_g_ucPickNotPickable = 1;
+    if (SHW_g_wNbShadows < SHW_C_lMaxShadows) {
+        lNb = SHW_g_wNbShadows;
+        p_stObj = SHW_g_a_p_stShadowObjects[lNb];
+        stRay.stHit.xX = 0.0f;
+        stRay.stHit.xY = 0.0f;
+        stRay.stHit.xZ = 0.0f;
+        stRay.stNormal.xX = 0.0f;
+        stRay.stNormal.xY = 0.0f;
+        stRay.stNormal.xZ = 0.0f;
+        p_stMatrix = (MAT_tdstTransformation *)p_stSO->hGlobalMatrix;
+        stRay.stStart.xX = p_stMatrix->stTransformMatrix.stCol_3.xX;
+        stRay.stStart.xY = p_stMatrix->stTransformMatrix.stCol_3.xY;
+        stRay.stStart.xZ = p_stMatrix->stTransformMatrix.stCol_3.xZ;
+        SHW_g_a_p_stShadowCharacters[lNb] = p_stSO;
+        stRay.stStart.xZ = stRay.stStart.xZ + SHW_C_xRayStartHeight;
+        xScaleX = SHW_fn_xAbs(M_hEngineObject(p_stSO)->h_3dData->xShadowScaleX);
+        xScaleY = SHW_fn_xAbs(M_hEngineObject(p_stSO)->h_3dData->xShadowScaleY);
+        stRay.stVector.xX = 0.0f;
+        stRay.stVector.xY = 0.0f;
+        stRay.stVector.xZ = SHW_C_xRayLength;
+        HIE_g_ulPickIgnoredFlags = 0;
+
+        /* sol sous le personnage */
+        hFather = p_stSO->hFather;
+        if (hFather->ulTypeOfLinkedObject & SHW_C_ulTypeActor)
+            bHit = SHW_fn_bRayHitsCharacter(&stRay, hFather);
+        else
+            bHit = SHW_fn_bRayHitsWorld(&stRay, p_stSO, p_stFather);
+
+        if (bHit != 0 && stRay.stNormal.xZ > SHW_C_xMinGroundNormalZ) {
+            xInvNormalZ = 1.0f / stRay.stNormal.xZ;
+            /* axe X du personnage dans le plan horizontal, normé */
+            MAT_fn_vGetRotationVectors(p_stMatrix, &stAxis, &stPoint, &stPoint);
+            stAxis.xZ = 0.0f;
+            if (SHW_fn_xAbs(stAxis.xX) < SHW_C_xMinAxisComponent && SHW_fn_xAbs(stAxis.xY) < SHW_C_xMinAxisComponent) {
+                stAxis.xX = SHW_C_xDefaultAxisComponent;
+                stAxis.xY = SHW_C_xDefaultAxisComponent;
+            }
+            xInvNorm = 1.0f / (MTH_tdxReal)sqrt(stAxis.xZ * stAxis.xZ + (stAxis.xX * stAxis.xX + stAxis.xY * stAxis.xY));
+            xShrink = 1.0f / R3_FMA(SHW_C_xRayStartHeight, stRay.stStart.xZ - stRay.stHit.xZ, 1.0f);
+            stAxis.xX = stAxis.xX * xInvNorm;
+            stAxis.xY = xInvNorm * stAxis.xY;
+            stAxis.xZ = xInvNorm * stAxis.xZ;
+            xScaleX = xScaleX * xShrink;
+            xScaleY = xScaleY * xShrink;
+            xXX = xScaleX * stAxis.xX;
+            xYX = xScaleY * stAxis.xX;
+            xXY = xScaleX * stAxis.xY;
+            xYY = xScaleY * stAxis.xY;
+            SHW_fn_vApplySinusEffect(&stRay);
+
+            /* quadrilatère : points 0 et 2, puis 1 et 3, opposés deux à deux autour du point touché */
+            stRay.stHit.xZ = stRay.stHit.xZ + SHW_C_xShadowAboveGround;
+            SHW_fn_vGroundPoint(&stRay, &stPoint, xXX - xYY, xXY + xYX, xInvNormalZ);
+            GEO_vSetPointOfObject(p_stObj, &stPoint, 0);
+            SHW_fn_vSetUV(p_stObj, 0, 0.0f, 0.0f);
+            stDoubleHit.xX = 2.0f * stRay.stHit.xX;
+            stDoubleHit.xY = 2.0f * stRay.stHit.xY;
+            stDoubleHit.xZ = 2.0f * stRay.stHit.xZ;
+            SHW_fn_vOppositePoint(&stPoint, &stDoubleHit);
+            GEO_vSetPointOfObject(p_stObj, &stPoint, 2);
+            SHW_fn_vSetUV(p_stObj, 2, 1.0f, 1.0f);
+            SHW_fn_vGroundPoint(&stRay, &stPoint, xXX + xYY, xXY - xYX, xInvNormalZ);
+            GEO_vSetPointOfObject(p_stObj, &stPoint, 1);
+            SHW_fn_vSetUV(p_stObj, 1, 1.0f, 0.0f);
+            SHW_fn_vOppositePoint(&stPoint, &stDoubleHit);
+            GEO_vSetPointOfObject(p_stObj, &stPoint, 3);
+            SHW_fn_vSetUV(p_stObj, 3, 0.0f, 1.0f);
+            GEO_vSetFaceOfIndexedTriangles(p_stObj, 0, 0, 0, 3, 1);
+            GEO_vSetIndexedUVOfFaceOfIndexedTriangles(p_stObj, 0, 0, 0, 3, 1);
+            GEO_vSetFaceOfIndexedTriangles(p_stObj, 0, 1, 1, 3, 2);
+            GEO_vSetIndexedUVOfFaceOfIndexedTriangles(p_stObj, 0, 1, 1, 3, 2);
+            p_stObj->xNbPoints = SHW_C_lNbShadowQuadPoints;
+            ((GEO_tdstElementIndexedTriangles *)p_stObj->d_stListOfElements[0])->xNbFaces = SHW_C_xNbShadowQuadFaces;
+            SHW_fn_vSentToViewPort(p_stVpt, p_stSO, p_stFather, lDrawMask, p_stObj);
+            SHW_g_wNbShadows++;
+        }
+    }
+    HIE_g_ucPickNotPickable = 0;
 }

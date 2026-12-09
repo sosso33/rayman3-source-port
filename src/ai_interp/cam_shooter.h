@@ -36,7 +36,14 @@ typedef struct CAM_Shooter {
     MTH3D_tdstVector stDirection;          /* +0x0d0 direction de la caméra vers la cible (supposé) */
     ubiU8 aUnknown0dc[0xe8 - 0xdc];
     MTH3D_tdstVector stLastObstacleNormal; /* +0x0e8 (supposé) */
-    ubiU8 aUnknown0f4[0x16c - 0xf4];
+    MTH3D_tdstVector stLastObstacleHit;    /* +0x0f4 point touché par le rayon retenu contre les murs (fn_MarioMode) */
+    MTH3D_tdstVector a_stRayHorizon[2];    /* +0x100, +0x10c horizontales tournées de part et d'autre de
+                                              stShiftDirection (fn_MarioMode, supposé) */
+    ubiU8 aUnknown118[0x13c - 0x118];
+    MTH3D_tdstVector stTheoreticalPosition; /* +0x13c position théorique de la caméra (fn_MarioMode) */
+    MTH3D_tdstVector stLastCameraRealPosition; /* +0x148 position réelle de la trame précédente (fn_MarioMode) */
+    MTH3D_tdstVector stJoyShift;           /* +0x154 décalage voulu au second joystick, unitaire (fn_MarioMode) */
+    MTH3D_tdstVector stShiftDelta;         /* +0x160 variation de stShiftDirection, unitaire (fn_MarioMode) */
     MTH_tdxReal xUnknown16c;               /* +0x16c */
     MTH_tdxReal xUnknown170;               /* +0x170 */
     ubiU8 aUnknown174[0x180 - 0x174];
@@ -44,20 +51,23 @@ typedef struct CAM_Shooter {
     MTH3D_tdstVector stRayOrigin;          /* +0x184 origine des rayons contre les murs (supposé) */
     MTH3D_tdstVector stUnknown190;         /* +0x190 */
     MTH3D_tdstVector stShiftDirection;     /* +0x19c (supposé) */
-    ubiU8 aUnknown1a8[0x1b4 - 0x1a8];
+    MTH3D_tdstVector stLastShiftDirection; /* +0x1a8 stShiftDirection de la trame précédente (fn_MarioMode) */
     MTH3D_tdstVector *p_stCameraRealPosition; /* +0x1b4 translation de la matrice de hCamera */
-    ubiU8 aUnknown1b8[4];
-    MTH_tdxReal xDistance;                 /* +0x1bc */
-    MTH_tdxReal xHeight;                   /* +0x1c0 */
-    MTH_tdxReal xHeightFactor;             /* +0x1c4 */
+    ubiS32 lQuarterTurns;                  /* +0x1b8 angle vertical du décalage en quarts de tour (fn_MarioMode) */
+    /* Les noms de xDistance, xHeight, xHeightFactor, xSpeed et xSpeed2 sont trompeurs : xDistance est l'angle
+     * thêta par défaut (procédure 578), xHeight et xHeightFactor ses bornes, xSpeed la distance voulue et xSpeed2
+     * la distance retenue (procédures 572 et 573 : distances minimale et maximale) */
+    MTH_tdxReal xDistance;                 /* +0x1bc thêta par défaut */
+    MTH_tdxReal xHeight;                   /* +0x1c0 thêta minimal */
+    MTH_tdxReal xHeightFactor;             /* +0x1c4 thêta maximal */
     MTH_tdxReal xUnknown1c8;               /* +0x1c8 (= xDistance à l'initialisation des modes) */
     MTH_tdxReal xAngle;                    /* +0x1cc angle autour de l'axe horizontal (supposé) */
     MTH_tdxReal xUnknown1d0;               /* +0x1d0 */
     MTH_tdxReal xWallAngle;                /* +0x1d4 angle contre un mur (fn_PutCameraAgainstWall, supposé) */
     MTH_tdxReal xUnknown1d8;               /* +0x1d8 */
-    MTH_tdxReal xSpeed;                    /* +0x1dc */
-    MTH_tdxReal xSpeed2;                   /* +0x1e0 */
-    ubiU8 aUnknown1e4[4];
+    MTH_tdxReal xSpeed;                    /* +0x1dc distance voulue */
+    MTH_tdxReal xSpeed2;                   /* +0x1e0 distance retenue (murs, virages) */
+    MTH_tdxReal xLastDistance;             /* +0x1e4 xSpeed2 de la trame précédente (fn_MarioMode) */
     MTH_tdxReal xShiftAngle;               /* +0x1e8 angle horizontal entre stShiftDirection et la visée de hTarget */
     ubiU8 aUnknown1ec[4];
     MTH_tdxReal xAngleOffsetH;             /* +0x1f0 décalage d'angle horizontal (second joystick, supposé) */
@@ -73,7 +83,7 @@ typedef struct CAM_Shooter {
     tdstComport *hComport218;              /* +0x218 */
     ubiU32 ulFlag21c;                      /* +0x21c */
     ubiS32 lUnknown220;                    /* +0x220 (quatrième argument de InitCamShooter) */
-    ubiU8 aUnknown224[4];
+    ubiS32 lUnknown224;                    /* +0x224 non nul : thêta n'est plus réglé au joystick (fn_MarioMode) */
     ubiU32 a_ulFlags228[CSH_C_lNbFlags];   /* +0x228 … +0x258 (CSH_C_lFlag…) */
     ubiS32 lUnknown25c;                    /* +0x25c (cinquième argument de InitCamShooter) */
     MTH_tdxReal xUnknown260;               /* +0x260 */
@@ -99,7 +109,13 @@ R3_CHECK_OFFSET(CAM_Shooter, wNbMainActors, 0x94);
 R3_CHECK_OFFSET(CAM_Shooter, p_stViewport, 0x98);
 R3_CHECK_OFFSET(CAM_Shooter, stUnknown0ac, 0xac);
 R3_CHECK_OFFSET(CAM_Shooter, stLastObstacleNormal, 0xe8);
+R3_CHECK_OFFSET(CAM_Shooter, stLastObstacleHit, 0xf4);
+R3_CHECK_OFFSET(CAM_Shooter, stTheoreticalPosition, 0x13c);
+R3_CHECK_OFFSET(CAM_Shooter, stShiftDelta, 0x160);
 R3_CHECK_OFFSET(CAM_Shooter, xUnknown16c, 0x16c);
+R3_CHECK_OFFSET(CAM_Shooter, lQuarterTurns, 0x1b8);
+R3_CHECK_OFFSET(CAM_Shooter, xLastDistance, 0x1e4);
+R3_CHECK_OFFSET(CAM_Shooter, lUnknown224, 0x224);
 R3_CHECK_OFFSET(CAM_Shooter, stRayOrigin, 0x184);
 R3_CHECK_OFFSET(CAM_Shooter, stShiftDirection, 0x19c);
 R3_CHECK_OFFSET(CAM_Shooter, p_stCameraRealPosition, 0x1b4);

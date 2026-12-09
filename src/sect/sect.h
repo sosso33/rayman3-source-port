@@ -63,6 +63,49 @@ typedef struct SCT_tdstGraphicInteractionNode {
     struct SCT_tdstGraphicInteractionNode *pNext;     /* +0x08 */
 } SCT_tdstGraphicInteractionNode;
 
+/* Nœud des listes d'interaction de collision et d'activité (stListOfSectorsInCollisionInteraction,
+ * stListOfSectorsInActivityInteraction) : super-objet du secteur voisin, suivant */
+typedef struct SECT_tdstSectorInteractionNode {
+    HIE_tdstSuperObject *hSector;                    /* +0x00 */
+    struct SECT_tdstSectorInteractionNode *hNextBrother; /* +0x04 */
+} SECT_tdstSectorInteractionNode;
+
+/* Ancre de ces listes (premier, dernier, nombre) */
+typedef struct SECT_tdstAnchorOfSectorInteractions {
+    SECT_tdstSectorInteractionNode *hFirstElement;   /* +0x00 */
+    SECT_tdstSectorInteractionNode *hLastElement;    /* +0x04 */
+    ubiS32 lNumberOfElements;                        /* +0x08 */
+} SECT_tdstAnchorOfSectorInteractions;
+
+/* Nœud de la liste d'interaction sonore (stListOfSectorsInSoundInteraction) */
+typedef struct SECT_tdstSoundInteractionNode {
+    HIE_tdstSuperObject *hSector;                    /* +0x00 */
+    ubiS32 lVolume;                                  /* +0x04 nul : secteur inaudible (supposé) */
+    struct SECT_tdstSoundInteractionNode *hNextBrother; /* +0x08 */
+} SECT_tdstSoundInteractionNode;
+
+typedef struct SECT_tdstAnchorOfSoundInteractions {
+    SECT_tdstSoundInteractionNode *hFirstElement;    /* +0x00 */
+    SECT_tdstSoundInteractionNode *hLastElement;     /* +0x04 */
+    ubiU32 ulNumberOfElements;                       /* +0x08 */
+} SECT_tdstAnchorOfSoundInteractions;
+
+/* Nœud de la liste des événements sonores (stListOfSoundEvent) */
+typedef struct SECT_tdstSoundEventNode {
+    HIE_tdstSuperObject *hSectorFrom;                /* +0x00 secteur d'où l'on vient (NULL : tous) */
+    ubiS32 lSoundEvent;                              /* +0x04 */
+    struct SECT_tdstSoundEventNode *hNextBrother;    /* +0x08 */
+} SECT_tdstSoundEventNode;
+
+typedef struct SECT_tdstAnchorOfSoundEvents {
+    SECT_tdstSoundEventNode *hFirstElement;          /* +0x00 */
+    SECT_tdstSoundEventNode *hLastElement;           /* +0x04 */
+    ubiS32 lNumberOfElements;                        /* +0x08 */
+} SECT_tdstAnchorOfSoundEvents;
+
+/* Les listes de +0x30 à +0x60 sont des ancres typées (st…Interactions, stSoundEvents) ; les noms d'origine
+ * (tableaux de 12 octets) restent en union le temps que les modules qui les convertissent encore à la main (ai_engine,
+ * cam, col, gam, hie, soundobj) passent aux champs typés. */
 typedef struct SECT_tdstSector {
     SECT_tdstAnchorOfSOCharacters stListOfCharacters;  /* +0x00 */
     SECT_tdstAnchorOfDNMLights stListOfStaticLights; /* +0x0c ancre LST2 (nœuds de même disposition) */
@@ -70,10 +113,22 @@ typedef struct SECT_tdstSector {
     SCT_tdstGraphicInteractionNode *hFirstGraphicInteraction; /* +0x24 ancre stListOfSectorsInGraphicInteraction */
     SCT_tdstGraphicInteractionNode *hLastGraphicInteraction;  /* +0x28 */
     ubiS32 lNbGraphicInteraction;                    /* +0x2c */
-    ubiU8 stListOfSectorsInCollisionInteraction[12]; /* +0x30 */
-    ubiU8 stListOfSectorsInActivityInteraction[12];  /* +0x3c */
-    ubiU8 stListOfSectorsInSoundInteraction[12];     /* +0x48 */
-    ubiU8 stListOfSoundEvent[12];                    /* +0x54 */
+    union {
+        SECT_tdstAnchorOfSectorInteractions stCollisionInteractions; /* +0x30 */
+        ubiU8 stListOfSectorsInCollisionInteraction[12];
+    };
+    union {
+        SECT_tdstAnchorOfSectorInteractions stActivityInteractions;  /* +0x3c */
+        ubiU8 stListOfSectorsInActivityInteraction[12];
+    };
+    union {
+        SECT_tdstAnchorOfSoundInteractions stSoundInteractions;      /* +0x48 */
+        ubiU8 stListOfSectorsInSoundInteraction[12];
+    };
+    union {
+        SECT_tdstAnchorOfSoundEvents stSoundEvents;                  /* +0x54 */
+        ubiU8 stListOfSoundEvent[12];
+    };
     MTH3D_tdstVector stMinPoint;                     /* +0x60 stMinMaxPoints[0] */
     MTH3D_tdstVector stMaxPoint;                     /* +0x6c stMinMaxPoints[1] */
     MTH_tdxReal xZFar;                               /* +0x78 */
@@ -93,6 +148,10 @@ typedef struct SECT_tdstSector {
     ubiU8 ucInList;                                  /* +0x9a */
 } SECT_tdstSector;
 R3_CHECK_OFFSET(SECT_tdstSector, stListOfDNMLights, 0x18);
+R3_CHECK_OFFSET(SECT_tdstSector, stCollisionInteractions, 0x30);
+R3_CHECK_OFFSET(SECT_tdstSector, stActivityInteractions, 0x3c);
+R3_CHECK_OFFSET(SECT_tdstSector, stSoundInteractions, 0x48);
+R3_CHECK_OFFSET(SECT_tdstSector, stSoundEvents, 0x54);
 R3_CHECK_OFFSET(SECT_tdstSector, stMinPoint, 0x60);
 R3_CHECK_OFFSET(SECT_tdstSector, stMaxPoint, 0x6c);
 R3_CHECK_OFFSET(SECT_tdstSector, xVirtual, 0x7c);

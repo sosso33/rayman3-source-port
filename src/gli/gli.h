@@ -1035,8 +1035,8 @@ void GAM_fn_vSetEngineInTransitionMode(void);
 void GAM_fn_vSetEngineInLevelMode(void);
 void GLI_fn_vFindAndFlagLightReflectionObject(GEO_tdstGeometricObject *p_stObj);
 MTH_tdxReal MAT_fn_xGetMaxScale(MAT_tdstTransformation *p_stT);
-ACP_tdxBool GLI_DX8_bCreateVertexBufferForIndexedTriangleElement(GEO_tdstGeometricObject *p_stObj, void *p_vParam,
-    ubiS16 xElement, ubiU32 ulNbPoints, ubiU8 ucFlags);
+ACP_tdxBool GLI_DX8_bCreateVertexBufferForIndexedTriangleElement(GEO_tdstGeometricObject *p_stObj, void *hISI,
+    ubiS16 xElement, ubiU32 ulNbPoints, ubiU8 bLightMap);
 ubiS32 WaterFx_bIsWaterMaterial(void *p_stElement);
 void WaterFx_vAddObjectEIT(GEO_tdstGeometricObject *p_stObj, void *p_stElement, void *p_vParam);
 ubiS32 GrassFx_bIsGrassMaterial(void *p_stElement);

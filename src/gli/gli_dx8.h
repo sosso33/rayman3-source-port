@@ -157,7 +157,8 @@ typedef struct IDirect3DDevice8Vtbl {
                                           ubiU32 ulNumVertices, ubiU32 ulPrimitiveCount, const void *p_vIndexData,
                                           ubiU32 eIndexFormat, const void *p_vVertexData, ubiU32 ulStride);
     void *ProcessVertices;
-    void *CreateVertexShader;
+    DX8_HRESULT (*CreateVertexShader)(IDirect3DDevice8 *p_stThis, const ubiU32 *p_ulDeclaration,
+                                      const ubiU32 *p_ulFunction, ubiU32 *p_ulHandle, ubiU32 ulUsage);
     DX8_HRESULT (*SetVertexShader)(IDirect3DDevice8 *p_stThis, ubiU32 ulHandle);
     DX8_HRESULT (*GetVertexShader)(IDirect3DDevice8 *p_stThis, ubiU32 *p_ulHandle);
     DX8_HRESULT (*DeleteVertexShader)(IDirect3DDevice8 *p_stThis, ubiU32 ulHandle);
@@ -210,6 +211,7 @@ struct IDirect3DDevice8_ { const IDirect3DDevice8Vtbl *lpVtbl; };
 #define IDirect3DDevice8_DrawPrimitive(p, a, b, c) (p)->lpVtbl->DrawPrimitive(p, a, b, c)
 #define IDirect3DDevice8_DrawIndexedPrimitive(p, a, b, c, d, e) (p)->lpVtbl->DrawIndexedPrimitive(p, a, b, c, d, e)
 #define IDirect3DDevice8_DrawPrimitiveUP(p, a, b, c, d) (p)->lpVtbl->DrawPrimitiveUP(p, a, b, c, d)
+#define IDirect3DDevice8_CreateVertexShader(p, a, b, c, d) (p)->lpVtbl->CreateVertexShader(p, a, b, c, d)
 #define IDirect3DDevice8_DeleteVertexShader(p, a) (p)->lpVtbl->DeleteVertexShader(p, a)
 #define IDirect3DDevice8_SetVertexShader(p, a) (p)->lpVtbl->SetVertexShader(p, a)
 #define IDirect3DDevice8_SetStreamSource(p, a, b, c) (p)->lpVtbl->SetStreamSource(p, a, b, c)

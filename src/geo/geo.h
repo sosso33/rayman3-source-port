@@ -52,8 +52,9 @@ typedef struct GEO_tdstElementIndexedTriangles {
     ubiU8 ucVisibleInPortal;                         /* +0x30 */
     ubiU8 aPad31;
     ubiS16 xValue32;                                 /* +0x32 (rôle inconnu, mis à 0) */
-    ubiU8 aPad34[0x18];
-    ubiS32 lValue4c;                                 /* +0x4c (rôle inconnu, -1 à la création) */
+    ubiU8 aPad34[0x14];
+    ubiU32 ulMultiTextureMode;                       /* +0x48 mode multitexture (GLI_C_ulMultiTexture…, src/gli/gli.h) */
+    ubiS32 lValue4c;                                /* +0x4c (rôle inconnu, -1 à la création) */
 } GEO_tdstElementIndexedTriangles;
 _Static_assert(sizeof(GEO_tdstElementIndexedTriangles) == 0x50, "GEO_tdstElementIndexedTriangles");
 R3_CHECK_OFFSET(GEO_tdstElementIndexedTriangles, d_stListOfUV, 0x18);

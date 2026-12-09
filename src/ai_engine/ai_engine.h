@@ -141,7 +141,7 @@ typedef struct tdstA3dNTTO {
 } tdstA3dNTTO;
 _Static_assert(sizeof(tdstA3dNTTO) == 6, "tdstA3dNTTO");
 
-/* Déformation (8 octets ; contenu non lu ici) */
+/* Déformation (8 octets ; contenu non lu ici : canal, os, canal lié, voir tdstPLA_DeformationElement d'anim_geo.h) */
 typedef struct tdstA3dDeformation {
     ubiU8 aUnknown00[8];
 } tdstA3dDeformation;

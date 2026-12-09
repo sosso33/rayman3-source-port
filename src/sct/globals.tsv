@@ -2,3 +2,4 @@
 SCT_g_bInitMaterialForGoThrough	0x44e4	4	ubiS32 : matériau « traversable » à initialiser (zone du TOC)
 SCT_g_ucErrorModuleId	0x11df0	1	ubiU8 : identifiant du module SCT auprès du gestionnaire d'erreurs (255 : pas encore attribué)
 SCT_g_bOnlySpecialCharacters	0x16bb24	1	ubiU8 : n'afficher que les personnages marqués (custom bit 0x100000) et pas le ciel : affichage des menus (supposé)
+SCT_g_bSkipSectorAfterMirrors	0x1f89e4	1	ubiU8 : non nul : le secteur courant n est pas envoyé après les miroirs (lu seulement par SCT_fn_vSendSectorWhereIAmToViewportWithMirror ; supposé)

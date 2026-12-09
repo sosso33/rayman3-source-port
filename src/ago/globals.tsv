@@ -8,8 +8,8 @@ AGO_g_a_stBitmaps	0x25eb8	640	AGO_tdstBitmap[20] : images copiées dans le tampo
 AGO_g_a_stGauges	0x26138	1440	AGO_tdstGauge[40] : jauges (taille d'après l'écart avec les icônes)
 AGO_g_a_stIcons	0x266d8	9600	AGO_tdstIcon[200] : icônes 2D (taille réelle 9 600 octets, jusqu'à 0x28c58)
 AGO_g_bUseCustomIconUVs	0x28cb8	1	ubiS8 : le prochain AGO_vSetIcon prend ses UV dans AGO_g_a2_xIconUV1/2, puis remet 0
-AGO_g_a2_xIconUV2	0x28cbc	8	float[2] : (U2, V2) de la prochaine icône
-AGO_g_a2_xIconUV1	0x28cc8	8	float[2] : (U1, V1) de la prochaine icône
+AGO_g_a2_xIconUV2	0x28cbc	12	float[3] : (U2, V2) de la prochaine icône (le 3e réel : AGO_vAddParticle, type 50)
+AGO_g_a2_xIconUV1	0x28cc8	12	float[3] : (U1, V1) de la prochaine icône (le 3e réel : AGO_vAddParticle, type 50)
 AGO_g_ucCurrentViewportId	0x1f0965	1	ubiU8 : fenêtre de rendu en cours d'affichage (comparée à ucViewport ; globale d'un autre module, supposé GAM)
 AGO_g_bDisplaying2D	0x28c9c	4	ubiU32 : 1 pendant AGO_vDisplayGAUGES (supposé)
 AGO_g_xFrameParam	0x28c88	4	float : réel passé à TXT_vAffiche et lu par de nombreux AGO2 (supposé : durée de trame)
@@ -20,7 +20,7 @@ AGO_g_ucUnknown28c94	0x28c94	1	ubiU8 : remis à 0 par AGO_vInit (AGO_vAddParticl
 AGO_g_ucUnknown28ca0	0x28ca0	1	ubiU8 : remis à 0 par AGO_vInit (AGO_vAddParticleContd, AGO_vProcessAllParts)
 AGO_g_ulUnknown28ca4	0x28ca4	4	ubiU32 : remis à 0 par AGO_vInit
 AGO_g_ulUnknown28ca8	0x28ca8	4	ubiU32 : remis à 0 par AGO_vInit (AGO_vAddParticleContd)
-AGO_g_ulUnknown28cb0	0x28cb0	4	ubiU32 : remis à 0 par AGO_vInit (AGO_vAddParticle, AGO_vProcessPart)
+AGO_g_p_vType7Material	0x28cb0	4	void * : matériau du dernier type 7 d AGO_vAddParticle ; remis à 0 par AGO_vInit (AGO_vProcessPart)
 AGO_g_ulUnknown429e8	0x429e8	4	ubiU32 : remis à 0 par AGO_vInit (AGO_vAddParticleContd)
 AGO_g_ulNbFootSteps	0x20010	4	ubiU32 : nombre de traces de pas (supposé ; AGO_vCreateFootStep, éléments de 56 octets en 0x20018)
 AGO_g_p_vLightSpriteMaterial	0x215f8	4	void* : matériau des sprites des lumières (AGO_vReDisplayAllParts) ; remis à 0 par AGO_vInit (AGO_vAddParticleContd, LUM_TestPosition… ; supposé)
@@ -59,7 +59,7 @@ AGO_g_ulTriangleTimeStamp	0x22000	4	ubiU32 : date courante des triangles (incré
 AGO_g_xType21Phase	0x4418	4	float : décalage (0..1) des particules de CreateType21AGO le long du segment, avance de 6,12 par seconde (zone du TOC ; supposé)
 AGO_g_xUnknown28cb4	0x28cb4	4	float : mis à 0 par CreateType18AGO sans UV personnalisées, recopié dans deux paramètres de ses particules
 AGO_g_ulUnknown28cdc	0x28cdc	4	ubiU32 : non nul : CreateType35AGO garde un vecteur de norme < 1 sans le normer (supposé)
-AGO_g_ulUnknown28cac	0x28cac	4	ubiU32 : recopié dans les particules de CreateType1202AGO (+0x4c)
+AGO_g_p_vCustomIconMaterial	0x28cac	4	void * : matériau rangé par AGO_vAddParticle (type 50) avec les UV d icône, passé à AGO3_vAddPart ; recopié dans les particules de CreateType1202AGO et 1204 (+0x4c)
 AGO_g_ulTimerCurrent	0x429f0	4	ubiU32 : heure du moteur au dernier calcul de GLI_g_xCurrentTime par les créateurs AGO (supposé)
 AGO_g_ulTimerPrevious	0x429ec	4	ubiU32 : heure précédente (supposé)
 AGO_g_bTimeFrozen	0x4420	4	ubiS32 : 1 après un calcul pendant l'affichage des fausses instances : le suivant reprend la même heure (zone du TOC ; supposé)
@@ -74,3 +74,9 @@ AGO_g_stMainCharPosition	0x28c70	12	MTH3D_tdstVector : position du premier perso
 AGO_g_stMainCharPrevPosition	0x28c64	12	MTH3D_tdstVector : position à la trame précédente
 AGO_g_stMainCharPosition2	0x28c58	12	MTH3D_tdstVector : copie de la position courante (rôle inconnu)
 AGO_g_bSpecialCharactersMode	0x441c	4	ubiS32 : mode « seulement les persos spéciaux » vu à la dernière trame : son changement vide les particules (zone du TOC ; supposé)
+AGO_g_bAGO2TypesRegistered	0x25ea8	4	ubiU32 : 1 après le premier appel d AGO_vAddParticle (AGO2_vFirstInitAndRegisterAGO2Types appelée)
+AGO_g_xUnknown28cd4	0x28cd4	4	float : remis à 0 à chaque AGO_vAddParticle (rôle inconnu)
+AGO_g_xNextType10Time	0x4404	4	float : heure (s) avant laquelle AGO_vAddParticle ne crée pas de type 10 (zone du TOC)
+AGO_g_xNextType26Time	0x4400	4	float : heure (s) avant laquelle AGO_vAddParticle ne crée pas de type 26 (zone du TOC)
+AGO_g_xNextType27Time	0x43fc	4	float : heure (s) avant laquelle AGO_vAddParticle ne crée pas de type 27 (zone du TOC)
+AGO_g_xNextType31Time	0x43f8	4	float : heure (s) avant laquelle AGO_vAddParticle ne crée pas de type 31 (zone du TOC)

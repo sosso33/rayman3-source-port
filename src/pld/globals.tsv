@@ -10,5 +10,12 @@ PLD_g_szDataDirectory	0x1f86f0	256	char[] : répertoire des fichiers binaires (�
 PLD_g_bUseDataPaths	0x1f87f0	1	ubiU8 : prendre DPT_g_a_cDataPaths plutôt que « GAMEDATA » (supposé)
 PLD_g_szFileName	0x1f87f8	256	char[] : nom de fichier rendu par les fonctions PLD_sz… (taille supposée)
 PLD_g_szActorSoundBank	0x11734	8	char[] : banque de sons d'un acteur, « I » suivi de son identifiant
-PLD_g_stBinaryInfo	0x10fa0	1484	PLD_tdstBinaryInfo : informations du chargement binaire (vue partielle)
+PLD_g_stBinaryInfo	0x10fa0	1936	PLD_tdstBinaryInfo : tailles des types du fichier binaire (entrées de 8 octets ; vue partielle, taille d après l écart avec la globale suivante)
 PLD_g_a_fnAreaName	0x117f8	56	PLD_tdfnAreaName[] : nom du fichier de chaque zone (_tdeAreaName), taille supposée
+PLD_g_ulFixChecksum	0x1f66b0	4	ubiU32 : somme de contrôle du fixe, comparée au premier mot de la zone du niveau (seule PLD_fn_vLoadLevel passe par son entrée du TOC : non écrite, toujours 0 ? écart signalé par printf seulement)
+PLD_g_ulEngineDataClass	0x11730	4	ubiU32 : version des données attendue par le moteur (2), comparée à PLD_tdstLevelHeader.ulDataClass
+PLD_g_p_cLevelDate	0x1f66c4	4	char* : date de fabrication dans l en-tête de la zone du niveau (zone + 0x14 ; supposé)
+PLD_g_p_cLastFamilyAnimArea	0x1f66c0	4	char* : début de la dernière zone de banque d animations de famille chargée
+PLD_g_szTransitSoundBank	0x117c0	12	char[] : « transit » + chiffre du bloc de transition (octet 7), banque de sons de la transition
+PLD_g_szFamilySoundBank	0x44e0	4	char[4] : banque de sons d une famille (« %d » de son identifiant ; zone du TOC)
+COL_g_p_vUnknown185db8	0x185db8	4	void* : lu dans la zone du niveau à côté de COL_g_d_lOctreeFaceStamp (écrit par PLD_fn_vLoadLevel seulement ; rôle inconnu)

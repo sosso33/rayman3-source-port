@@ -27,3 +27,17 @@ M2D_g_p_stBackgroundMaterial	0x2572f0	4	GLI_tdstMaterial* : fond et premier plan
 M2D_g_szMessageText	0x27087c	4	char* : message de la boîte de l état 8 de l animation des pages (fn_vDisplayInGameMenu2D)
 M2D_g_xShakeAmplitude	0x12694	4	float : amplitude du tremblement de l écran du menu (5 au départ, divisée par deux à chaque trame)
 M2D_g_cShakeSign	0x12698	1	signed char : sens du tremblement (inversé à chaque trame)
+M2D_g_lSavedVibrations	0x257040	4	ubiS32 : vibrations à l entrée de la page des options de la manette (rétablies par le retour, fn_vManageMenu2D)
+M2D_g_lSavedPadInvertAxis1	0x257044	4	ubiS32 : inversion de l axe 1 à l entrée de la page des options de la manette
+M2D_g_lSavedPadInvertAxis0	0x257048	4	ubiS32 : inversion de l axe 0 à l entrée de la page des options de la manette
+M2D_g_ulSavedStereo	0x25726c	4	ubiU32 : stéréo rétablie par le retour de la page des options audio (supposé ; écrite ailleurs que par un accès direct)
+M2D_g_a3_ucSavedGrads	0x257270	3	ubiU8[3] : graduations (musique, sons, voix) à l entrée de la page des options audio
+M2D_g_lNbEnvPages	0x2572d0	4	ubiS32 : nombre de pages des environnements (11 ; fn_vInitMenuPages), bornes de la navigation gauche / droite
+M2D_g_lPageVideos	0x258be8	4	ubiS32 : page des vidéos bonus (type 14)
+M2D_g_lPageArcade	0x258bf4	4	ubiS32 : page des jeux d arcade (type 12)
+M2D_g_lPageControls	0x258bd8	4	ubiS32 : page des commandes (type 7)
+M2D_g_lPageKeyRedef	0x258bdc	4	ubiS32 : page de redéfinition des touches (type 5)
+M2D_g_szCurrentDirectory	0x2587d8	1024	char[1024] : répertoire courant (getcwd) avant le test de place libre sur le disque
+M2D_g_a_szArcadeLevels	0x124d8	32	char*[8] : niveaux des jeux d arcade ("toudi_00", "ten_map"…)
+M2D_g_a_szBonusVideos	0x124b4	36	char*[9] : vidéos de la page des vidéos bonus ("Video12"…)
+M2D_g_szBonusLevel	0x12504	12	char[12] : niveau du menu des bonus ("BonusTXT"), chargé après une vidéo bonus

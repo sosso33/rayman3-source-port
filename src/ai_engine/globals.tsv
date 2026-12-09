@@ -48,9 +48,9 @@ A3D_g_xQuatXX	0x4530	4	float : idem
 A3D_g_xQuatWZ	0x4534	4	float : idem
 A3D_g_xQuatWY	0x4538	4	float : idem
 A3D_g_xQuatWX	0x453c	4	float : idem
-A3D_g_ulPlayanimTempGeo2	0x4540	4	ubiU32 : compteur remis à 0 avec A3D_g_ulNbPlayanimTempGeo (zone du TOC ; rôle inconnu)
+A3D_g_ulPlayanimTempGeo2	0x4540	4	ubiU32 : points utilisés dans A3D_g_a_stPlayanimTempPoints (remis à 0 avec A3D_g_ulNbPlayanimTempGeo ; zone du TOC)
 A3D_g_ulNbPlayanimTempGeo	0x4544	4	ubiU32 : nombre d'objets géométriques remplacés pendant une animation (zone du TOC)
-A3D_g_a_stPlayanimTempGeo	0x21adc8	244	tdstPlayanimTempGeo[] : objets géométriques remplacés (244 octets chacun ; taille du tableau inconnue)
+A3D_g_a_stPlayanimTempGeo	0x21adc8	62464	tdstPlayanimTempGeo[256] : objets géométriques remplacés (244 octets chacun ; src/ai_engine/anim_geo.h)
 GAM_g_p_stLipChannel	0x456c	4	tdstAChannel* : canal piloté pour la synchronisation labiale (zone du TOC)
 GAM_g_a_stEngineObjectBlockFunctions	0x12b80	264	tdstEngineObjectBlockFunctions[11] : fonctions de gestion des blocs de l'objet moteur (libération à +0x0c)
 GAM_g_stObjectTypes	0x278b90	36	tdstObjectType : listes des types de familles, de modèles et personnels
@@ -178,8 +178,8 @@ M2D_g_lPageSpecial2	0x258be4	4	ubiS32 : idem
 M2D_g_lPageSpecial3	0x258be0	4	ubiS32 : idem
 M2D_g_lPageCinematics	0x258bec	4	ubiS32 : page des cinématiques (particulière quand aucune n est débloquée, supposé)
 M2D_g_lPageEndOfGame	0x258c04	4	ubiS32 : page dont la sortie lance la vidéo de fin et change de niveau (contexte 1, supposé)
-M2D_g_szEndVideo	0x12490	4	char* : vidéo lancée en quittant M2D_g_lPageEndOfGame (supposé)
-M2D_g_a_szMenuLevels	0x12510	8	char*[] : niveaux chargés par le menu ([1] : après M2D_g_lPageEndOfGame, supposé)
+M2D_g_szEndVideo	0x12490	36	char*[9] : vidéos des cinématiques débloquées (une par vignette, fn_vManageMenu2D) ; [0] : vidéo lancée en quittant M2D_g_lPageEndOfGame (supposé)
+M2D_g_a_szMenuLevels	0x12510	40	char*[10] : niveaux chargés par le menu ([1] : après M2D_g_lPageEndOfGame, supposé)
 M2D_g_lPageLoad	0x258c08	4	ubiS32 : page de chargement des parties (liste des sauvegardes, fn_vInitLoadPage)
 M2D_g_bLoadRequested	0x2587b8	4	ubiS32 : une partie a été choisie sur M2D_g_lPageLoad (chargée par fn_vSpecificManageMenu2D, supposé)
 GAM_g_lLocalTimeTrameCounter	0x4570	4	ubiS32 : trames depuis la dernière lecture de l'heure locale (relue toutes les 60 trames ; zone du TOC)
@@ -204,3 +204,7 @@ FIL_g_stAviChunkHeader	0x189ac0	8	FIL_tdstChunkHeader : en-tête du dernier bloc
 FIL_g_p_lAviRiffTemplate	0x18d70	4	const ubiS32* : gabarit CByteSwap de l'en-tête RIFF
 FIL_g_p_lAviChunkTemplate	0x18d98	4	const ubiS32* : gabarit CByteSwap de l'en-tête de bloc
 GAM_g_ulSnapShotNumber	0x255768	4	ubiU32 : numéro de la dernière copie d écran enregistrée (SnapShot\SnapNNNN)
+A3D_g_hGeometricJobsSuperObject	0x454c	4	HIE_tdstSuperObject* : personnage traité par fn_vComputeGeometricJobs (zone du TOC)
+A3D_g_ulGeometricJobsNbChannels	0x4548	4	ubiU32 : nombre de canaux du personnage traité par fn_vComputeGeometricJobs (zone du TOC)
+A3D_g_a_stDeformationBones	0x216dc8	16384	tdstA3dDeformationBone[64] : os placés pour l objet en cours de déformation (fn_vComputeDeformation)
+A3D_g_a_stPlayanimTempPoints	0x22a1d0	12	MTH3D_tdstVector[] : points et normales des objets géométriques remplacés (A3D_g_ulPlayanimTempGeo2 utilisés ; taille inconnue)

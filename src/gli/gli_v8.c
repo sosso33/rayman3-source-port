@@ -9,6 +9,7 @@
 #include "../tmr/tmr.h"
 #include "../gam/gam_engine_struct.h"
 #include "../platform/r3_port.h"
+#include <stdint.h>
 
 extern IDirect3DDevice8 *GLI_DX8_g_p_stDevice;
 extern IDirect3DIndexBuffer8 *GLI_g_p_stQuadIndexBuffer;
@@ -1368,4 +1369,324 @@ void GLI_DRV_vDoOpaqueTextureSelection(void)
     GLI_fn_vSetStage0AddressingFromMaterial();
     GLI_fn_vSetStage0Texture();
     GLI_fn_vSetStage0Coordinates();
+}
+
+/* ==== Vague 9 : envoi des listes de tri au viewport ===================================================== */
+
+void GLI_vSendEITToSpriteGenerator(GEO_tdstElementIndexedTriangles *p_stElement);
+void HEA_SpreadHeat(void);
+void HEA_vSetTexture(void);
+
+#define GLI_C_ulZNodeTriangles 1                /* GLI_tdstZNode.ulZ : nature de l'élément (triangles indexés) */
+#define GLI_C_ulZNodeSprites 3                  /* éléments sprites (matrice monde des sprites recopiée) */
+#define GLI_C_ulZNodeWorldSprites 128           /* sprites du monde transparents */
+#define GLI_C_xFogOffBelow -9000.0f             /* xFogFar en dessous : élément sans brouillard (-10001) */
+#define GLI_C_ulReflectionHeatV9 0x08u          /* ulReflectionType : effet de chaleur */
+#define GLI_C_lNbReflectionStages 4             /* étages examinés pour le reflet */
+#define D3DCOLORWRITEENABLE_ALPHA 8u
+#define D3DCOLORWRITEENABLE_RGB 7u
+#define D3DBLEND_DESTALPHA 7
+#define D3DTA_DIFFUSE_V9 0
+#define D3DTA_TEXTURE_V9 2
+
+/* Valeur de départ de la dernière matrice monde et du jeu de lumières courant : aucune matrice réelle (supposé) */
+#define GLI_M_p_vNoneYet ((void *)(uintptr_t)1)
+
+/* Contexte de dessin de l'élément en attente : objet physique, éclairage précalculé, texture animée figée */
+static void GLI_fn_vRestoreNodeContext(GLI_tdstZNode *p_stNode)
+{
+    GLI_g_p_stCurrentIPO = p_stNode->p_stIPO;
+    GLI_g_p_stRLIForNextObject = (ISI_tdstColor_GLI *)p_stNode->p_stRLI;
+    if (p_stNode->lFakeInstance1 != 0) {
+        /* les deux mots des fausses instances : matériau à texture animée (rangé en entier) et n° de texture */
+        GLI_vSetCurrentAnimatedTextureNumber((GLI_tdstMaterial *)(uintptr_t)(ubiU32)p_stNode->lFakeInstance1,
+                                             p_stNode->lFakeInstance2);
+        GLI_vLockAnimatedTexture((GLI_tdstMaterial *)(uintptr_t)(ubiU32)p_stNode->lFakeInstance1);
+    }
+}
+
+/* Jeu de lumières de l'élément : repris s'il change */
+static void GLI_fn_vSelectNodeLightSet(GLI_tdstZListe *p_stList, GLI_tdstZNode *p_stNode)
+{
+    if (p_stNode->p_stLightSet != p_stList->p_stCurrentLightSet) {
+        p_stList->ulLightSetFlags = 0;
+        p_stList->p_stCurrentLightSet = p_stNode->p_stLightSet;
+    }
+}
+
+/* Matrice monde de l'élément, transmise si elle diffère de la dernière (*p_p_stLast) */
+static void GLI_fn_vSetNodeWorldMatrix(GLI_tdstZNode *p_stNode, GLI_tdstD3DMatrix **p_p_stLast)
+{
+    GLI_tdstD3DMatrix *p_stMatrix = p_stNode->p_stWorldMatrix;
+
+    if (p_stMatrix != *p_p_stLast && p_stMatrix != NULL) {
+        *p_p_stLast = p_stMatrix;
+        IDirect3DDevice8_SetTransform(GLI_DX8_g_p_stDevice, D3DTS_WORLD, p_stMatrix);
+    }
+}
+
+/* Envoi d'un élément transparent selon sa nature */
+static void GLI_fn_vSendTransparentNode(GLI_tdstZNode *p_stNode, void *p_vElement)
+{
+    switch ((ubiS32)p_stNode->ulZ) {
+    case GLI_C_ulZNodeSprites:
+        R3_MemMove(&GLI_BIG_GLOBALS->stSpriteMatrix, p_stNode->p_stWorldMatrix, sizeof(GLI_tdstD3DMatrix));
+        GLI_fn_vSendTransparentSpriteElement((GLI_tdstElementSpriteView *)p_stNode->p_vObject);
+        break;
+    case GLI_C_ulZNodeTriangles:
+        GLI_DRV_xSendElementTIToClip_TRIANGLES(p_vElement);
+        break;
+    case GLI_C_ulZNodeWorldSprites:
+        GLI_vDrawTransparentWorldSprites((GLI_tdstTransparentWorldSprite *)p_stNode->p_vObject);
+        break;
+    default:
+        break;
+    }
+}
+
+/* Coordonnées (n° de jeu ou normales) et matrice de texture de l'étage ulStage du pilote, d'après p_stMM (même
+ * calcul que GLI_fn_vSetStage0Coordinates) */
+static void GLI_fn_vSetStageCoordinates(ubiU32 ulStage, GLI_tdstMultiTextureMaterial *p_stMM)
+{
+    GLI_tdstDX8StageState *p_stStage = &GLI_DX8_g_stTextureStages.a_stStages[ulStage];
+    GLI_tdstD3DMatrix *p_stM = &GLI_DX8_g_stTextureMatrix;
+    ubiU8 ucSource = p_stMM->c_UVSource;
+
+    if (ucSource < GLI_C_ucUVSourceEnvV8) {
+        if ((float)ucSource != p_stStage->xTexCoordIndex) {
+            IDirect3DDevice8_SetTextureStageState(GLI_DX8_g_p_stDevice, ulStage, D3DTSS_TEXCOORDINDEX, ucSource);
+            p_stStage->xTexCoordIndex = (float)p_stMM->c_UVSource;
+        }
+    } else if (ucSource == GLI_C_ucUVSourceEnvV8) {
+        if ((float)D3DTSS_TCI_CAMERASPACENORMAL_V8 != p_stStage->xTexCoordIndex) {
+            IDirect3DDevice8_SetTextureStageState(GLI_DX8_g_p_stDevice, ulStage, D3DTSS_TEXCOORDINDEX,
+                                                  D3DTSS_TCI_CAMERASPACENORMAL_V8);
+            p_stStage->xTexCoordIndex = (float)D3DTSS_TCI_CAMERASPACENORMAL_V8;
+        }
+    }
+    if (p_stMM->c_UVSource == GLI_C_ucUVSourceEnvV8) {
+        p_stM->m[0][0] = GLI_C_xEnvMapScaleV8;
+        p_stM->m[1][0] = 0.0f;
+        p_stM->m[0][1] = 0.0f;
+        p_stM->m[1][1] = GLI_C_xEnvMapScaleV8;
+        p_stM->m[2][0] = 0.0f;
+        p_stM->m[2][1] = 0.0f;
+        p_stM->m[3][0] = GLI_C_xEnvMapScaleV8;
+        p_stM->m[3][1] = GLI_C_xEnvMapScaleV8;
+    } else {
+        float xCos = p_stMM->xCurrentCosAngle, xScaleU = p_stMM->xScaleU, xSin, xScaleV;
+
+        p_stM->m[0][0] = xCos * xScaleU;
+        xSin = p_stMM->xCurrentSinAngle;
+        p_stM->m[1][0] = xSin * xScaleU;
+        xScaleV = p_stMM->xScaleV;
+        p_stM->m[0][1] = -xSin * xScaleV;
+        p_stM->m[1][1] = xCos * xScaleV;
+        p_stM->m[2][0] = p_stMM->xCurrentPosU;
+        p_stM->m[2][1] = p_stMM->xCurrentPosV;
+    }
+    GLI_fn_vSetStageTextureTransform(ulStage, D3DTTFF_COUNT2_V8);
+    IDirect3DDevice8_SetTransform(GLI_DX8_g_p_stDevice, D3DTS_TEXTURE0_V8 + ulStage, p_stM);
+}
+
+/* Répétition de la texture sur l'étage ulStage d'après l'étage courant (GLI_g_p_stCurrentMultiMaterial) */
+static void GLI_fn_vSetStageAddressingFromMaterial(ubiU32 ulStage)
+{
+    GLI_tdstDX8StageState *p_stStage = &GLI_DX8_g_stTextureStages.a_stStages[ulStage];
+    ubiU32 ulU, ulV;
+
+    switch (GLI_g_p_stCurrentMultiMaterial->ulTextureProperties & GLI_C_ulTexPropTileMask) {
+    case 0: ulU = D3DTADDRESS_CLAMP_V8; ulV = D3DTADDRESS_CLAMP_V8; break;
+    case 1: ulU = D3DTADDRESS_WRAP_V8; ulV = D3DTADDRESS_CLAMP_V8; break;
+    case 2: ulU = D3DTADDRESS_CLAMP_V8; ulV = D3DTADDRESS_WRAP_V8; break;
+    default: ulU = D3DTADDRESS_WRAP_V8; ulV = D3DTADDRESS_WRAP_V8; break;
+    }
+    GLI_fn_vSetTSS(ulStage, &p_stStage->ulAddressU, D3DTSS_ADDRESSU, ulU);
+    GLI_fn_vSetTSS(ulStage, &p_stStage->ulAddressV, D3DTSS_ADDRESSV, ulV);
+}
+
+/* Liste des reflets (seconde liste) : pour chaque élément, son premier étage de reflet est dessiné seul. Vrai si un
+ * objet porte l'effet de chaleur. */
+static ubiS32 GLI_fn_bSendReflectionList(GLI_tdstZListe *p_stList, GLI_tdstZNode *p_stNode,
+                                         GLI_tdstD3DMatrix **p_p_stLastMatrix)
+{
+    GEO_tdstElementIndexedTriangles *p_stElement;
+    GLI_DX8_tdstSpecialValueForIndexedTrianglesElement *p_stSpecial;
+    GLI_tdstMaterial *p_stMat;
+    GLI_tdstMultiTextureMaterial *p_stMM0;
+    ubiU32 ulIndex, ulStage;
+    ubiS32 bHeat = 0;
+
+    p_stList->p_stCurrentLightSet = GLI_M_p_vNoneYet;
+    GLI_fn_vSetRS(D3DRS_COLORWRITEENABLE, &GLI_DX8_g_stRenderStates.ulColorWriteEnable, D3DCOLORWRITEENABLE_ALPHA);
+    for (; p_stNode != NULL; p_stNode = p_stNode->p_stNextSorted) {
+        GLI_BIG_GLOBALS->ulCurrentDrawMask = p_stNode->ulDrawMask;
+        p_stList->ulLightSetFlags = 0;
+        p_stList->p_stCurrentLightSet = p_stNode->p_stLightSet;
+        GLI_BIG_GLOBALS->p_stZList->p_stCurrentLightSet = p_stNode->p_stLightSet;
+        GLI_BIG_GLOBALS->p_stCurrentObject = p_stNode->p_stGeometricObject;
+        GLI_fn_vRestoreNodeContext(p_stNode);
+        GLI_vFogOff();
+        GLI_fn_vSetRS(D3DRS_FOGENABLE, &GLI_DX8_g_stRenderStates.ulFogEnable, 0);
+        GLI_BIG_GLOBALS->p_stFogParams = NULL;
+        GLI_fn_vSetNodeWorldMatrix(p_stNode, p_p_stLastMatrix);
+        GLI_BIG_GLOBALS->ulCurrentDrawMask = p_stNode->ulDrawMask;
+        p_stElement = (GEO_tdstElementIndexedTriangles *)p_stNode->p_vObject;
+        /* Sic : le mot +0x2c de l'ÉLÉMENT EN ATTENTE (dans sa copie de matrice) est pris pour les données Direct3D ;
+         * p_stElement->p_stDX8Data (+0x2c de l'élément) était sans doute voulu. */
+        p_stSpecial = *(GLI_DX8_tdstSpecialValueForIndexedTrianglesElement **)
+                          &p_stNode->stMatrix.stTransformMatrix.stCol_1.xY;
+        p_stMat = p_stElement->hMaterial;
+        GLI_DRV_vDoOpaqueTextureSelection();
+        p_stMM0 = &p_stMat->a_stMultiMaterial[0];
+        for (ulStage = 0; ulStage < GLI_C_lNbReflectionStages; ulStage++) {
+            /* Sic : l'étage courant reste l'étage 0 (ses coordonnées, sa matrice et sa texture servent pour l'étage
+             * de reflet ulStage) */
+            GLI_g_p_stCurrentMultiMaterial = p_stMM0;
+            if (p_stMat->a_stMultiMaterial[ulStage].c_Operator != GLI_C_ucTexOpReflectionV8)
+                continue;
+            ulIndex = 0;
+            GLI_fn_vSetStageCoordinates(ulStage, p_stMM0);
+            GLI_fn_vSetStage0Texture();
+            if (ulStage != 0) {
+                GLI_g_p_stCurrentMultiMaterial[ulStage].c_Operator = GLI_C_ucTexOpModulate;
+                GLI_g_p_stCurrentMultiMaterial->c_ColorOperator = 0;
+                GLI_DX8_bPrepareNextRenderState(&ulIndex, p_stSpecial, p_stMat->ulMultiTextureType);
+                GLI_g_p_stCurrentMultiMaterial->c_ColorOperator = GLI_C_ucColorOpModulate;
+            } else {
+                GLI_fn_vSetPassStates(0, 0, D3DTOP_SELECTARG1_V8, D3DTOP_SELECTARG1_V8, D3DBLEND_ONE,
+                                      D3DBLEND_ZERO);
+            }
+            GLI_fn_vSetStageAddressingFromMaterial(ulStage);
+            p_stElement->lValue4c = (ubiS32)ulStage;
+            GLI_DRV_xSendElementTIToClip_TRIANGLES(p_stElement);
+            p_stElement->lValue4c = -1;
+            p_stMat->a_stMultiMaterial[ulStage].c_Operator = GLI_C_ucTexOpReflectionV8;
+            if (((GEO_tdstGeometricObject *)p_stNode->p_stGeometricObject)->ulReflectionType & GLI_C_ulReflectionHeatV9)
+                bHeat = 1;
+            break;
+        }
+    }
+    GLI_fn_vSetRS(D3DRS_COLORWRITEENABLE, &GLI_DX8_g_stRenderStates.ulColorWriteEnable, D3DCOLORWRITEENABLE_RGB);
+    return bHeat;
+}
+
+/* Liste principale : éléments transparents, avec leur brouillard */
+static void GLI_fn_vSendTransparentList(GLI_tdstZListe *p_stList, GLI_tdstD3DMatrix **p_p_stLastMatrix)
+{
+    GLI_tdstZNode *p_stNode;
+
+    p_stList->p_stCurrentLightSet = GLI_M_p_vNoneYet;
+    *p_p_stLastMatrix = GLI_M_p_vNoneYet;
+    for (p_stNode = p_stList->p_stFirstSortedNode; p_stNode != NULL; p_stNode = p_stNode->p_stNextSorted) {
+        GLI_BIG_GLOBALS->ulCurrentDrawMask = p_stNode->ulDrawMask;
+        GLI_fn_vSetRenderParametersBeforeTransparencyFace();
+        GLI_fn_vSelectNodeLightSet(p_stList, p_stNode);
+        GLI_BIG_GLOBALS->p_stCurrentObject = p_stNode->p_stGeometricObject;
+        if (p_stNode->lType != 0)
+            GLI_vApplyChangesToObjectVertices(GLI_BIG_GLOBALS->p_stCurrentObject, 0);
+        GLI_fn_vRestoreNodeContext(p_stNode);
+        if (p_stNode->xFogFar < GLI_C_xFogOffBelow) {
+            GLI_vFogOff();
+            GLI_BIG_GLOBALS->p_stFogParams = NULL;
+        } else {
+            GLI_vFogOn();
+            GLI_BIG_GLOBALS->p_stFogParams = (tdstFogParams *)p_stNode->a20_ucFogParams;
+        }
+        if ((ubiS32)p_stNode->ulZ == GLI_C_ulZNodeTriangles) {
+            GEO_tdstElementIndexedTriangles *p_stElement = (GEO_tdstElementIndexedTriangles *)p_stNode->p_vObject;
+
+            GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = p_stElement->hMaterial;
+            GLI_BIG_GLOBALS->d_xRLILightMapU = NULL;
+            GLI_vDoTransparentTextureSelection();
+            GLI_fn_vSetNodeWorldMatrix(p_stNode, p_p_stLastMatrix);
+            GLI_BIG_GLOBALS->p_stCurrentMatrix = &p_stNode->stMatrix;
+            if (GLI_Material_IsSpriteGenerator(GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial))
+                GLI_vSendEITToSpriteGenerator((GEO_tdstElementIndexedTriangles *)p_stNode->p_vObject);
+            else
+                GLI_DRV_xSendElementTIToClip_TRIANGLES(p_stNode->p_vObject);
+        } else {
+            GLI_fn_vSendTransparentNode(p_stNode, p_stNode->p_vObject);
+        }
+    }
+}
+
+/* Troisième liste : éléments transparents dessinés sans test ni écriture de profondeur, mélangés par l'alpha de
+ * l'image (DESTALPHA, ONE), étage 1 coupé ; la chaleur est d'abord répandue si un reflet l'a demandé */
+static void GLI_fn_vSendThirdList(GLI_tdstZListe *p_stList, GLI_tdstZNode *p_stNode,
+                                  GLI_tdstD3DMatrix **p_p_stLastMatrix, ubiS32 bHeat)
+{
+    GLI_tdstDX8StageState *p_stStage0 = &GLI_DX8_g_stTextureStages.a_stStages[0];
+    GLI_tdstDX8StageState *p_stStage1 = &GLI_DX8_g_stTextureStages.a_stStages[1];
+    GEO_tdstElementIndexedTriangles *p_stElement;
+
+    GLI_BIG_GLOBALS->p_stZList->p_stCurrentLightSet = NULL;
+    GLI_fn_vSetRS(D3DRS_COLORWRITEENABLE, &GLI_DX8_g_stRenderStates.ulColorWriteEnable, D3DCOLORWRITEENABLE_RGB);
+    GLI_fn_vSetRS(D3DRS_ZENABLE, &GLI_DX8_g_stRenderStates.ulZEnable, 0);
+    GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 0);
+    /* test alpha coupé seulement s'il vaut 1 */
+    if (GLI_DX8_g_stRenderStates.ulAlphaTestEnable == 1) {
+        IDirect3DDevice8_SetRenderState(GLI_DX8_g_p_stDevice, D3DRS_ALPHATESTENABLE, 0);
+        GLI_DX8_g_stRenderStates.ulAlphaTestEnable = 0;
+    }
+    GLI_fn_vSetRS(D3DRS_ALPHABLENDENABLE, &GLI_DX8_g_stRenderStates.ulAlphaBlendEnable, 1);
+    GLI_fn_vSetTSS(0, &p_stStage0->ulAlphaOp, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1_V8);
+    GLI_fn_vSetTSS(0, &p_stStage0->ulAlphaArg1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE_V9);
+    GLI_fn_vSetTSS(0, &p_stStage0->ulAlphaArg2, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE_V9);
+    GLI_fn_vSetTSS(0, &p_stStage0->ulColorOp, D3DTSS_COLOROP, D3DTOP_SELECTARG1_V8);
+    GLI_fn_vSetTSS(0, &p_stStage0->ulColorArg1, D3DTSS_COLORARG1, D3DTA_TEXTURE_V9);
+    GLI_fn_vSetTSS(0, &p_stStage0->ulColorArg2, D3DTSS_COLORARG2, D3DTA_DIFFUSE_V9);
+    GLI_fn_vSetTSS(1, &p_stStage1->ulAlphaOp, D3DTSS_ALPHAOP, D3DTOP_DISABLE_V8);
+    GLI_fn_vSetTSS(1, &p_stStage1->ulAlphaArg1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE_V9);
+    GLI_fn_vSetTSS(1, &p_stStage1->ulAlphaArg2, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE_V9);
+    GLI_fn_vSetTSS(1, &p_stStage1->ulColorOp, D3DTSS_COLOROP, D3DTOP_DISABLE_V8);
+    GLI_fn_vSetTSS(1, &p_stStage1->ulColorArg1, D3DTSS_COLORARG1, D3DTA_TEXTURE_V9);
+    GLI_fn_vSetTSS(1, &p_stStage1->ulColorArg2, D3DTSS_COLORARG2, D3DTA_DIFFUSE_V9);
+    GLI_fn_vSetRS(D3DRS_SRCBLEND, &GLI_DX8_g_stRenderStates.ulSrcBlend, D3DBLEND_DESTALPHA);
+    GLI_fn_vSetRS(D3DRS_DESTBLEND, &GLI_DX8_g_stRenderStates.ulDestBlend, D3DBLEND_ONE);
+    if (bHeat != 0)
+        HEA_SpreadHeat();
+    for (; p_stNode != NULL; p_stNode = p_stNode->p_stNextSorted) {
+        GLI_BIG_GLOBALS->ulCurrentDrawMask = p_stNode->ulDrawMask;
+        GLI_fn_vSelectNodeLightSet(p_stList, p_stNode);
+        GLI_BIG_GLOBALS->p_stCurrentObject = p_stNode->p_stGeometricObject;
+        GLI_fn_vRestoreNodeContext(p_stNode);
+        GLI_vFogOff();
+        GLI_fn_vSetRS(D3DRS_FOGENABLE, &GLI_DX8_g_stRenderStates.ulFogEnable, 0);
+        GLI_fn_vSetNodeWorldMatrix(p_stNode, p_p_stLastMatrix);
+        GLI_BIG_GLOBALS->ulCurrentDrawMask = p_stNode->ulDrawMask;
+        p_stElement = (GEO_tdstElementIndexedTriangles *)p_stNode->p_vObject;
+        GLI_g_p_stCurrentMultiMaterial = &p_stElement->hMaterial->a_stMultiMaterial[0];
+        GLI_fn_vSetStageCoordinates(0, GLI_g_p_stCurrentMultiMaterial);
+        if (((GEO_tdstGeometricObject *)p_stNode->p_stGeometricObject)->ulReflectionType & GLI_C_ulReflectionHeatV9)
+            HEA_vSetTexture();
+        else
+            GLI_fn_vSetStage0Texture();
+        GLI_fn_vSetStageAddressingFromMaterial(0);
+        GLI_fn_vSendTransparentNode(p_stNode, p_stElement);
+    }
+    GLI_fn_vSetRS(D3DRS_ZENABLE, &GLI_DX8_g_stRenderStates.ulZEnable, 1);
+    GLI_fn_vSetRS(D3DRS_ZWRITEENABLE, &GLI_DX8_g_stRenderStates.ulZWriteEnable, 1);
+}
+
+/* 0x1176a0 : dessine les éléments mis en attente : liste des reflets (seconde liste, alpha seul écrit), liste
+ * principale (éléments transparents triés), troisième liste (sans profondeur), puis vide les listes. */
+void GLI_xSendListToViewport(GLD_tdstViewportAttributes *p_stVpt)
+{
+    GLI_tdstD3DMatrix *p_stLastMatrix = GLI_M_p_vNoneYet;
+    GLI_tdstZListe *p_stList;
+    GLI_tdstZNode *p_stNode;
+    ubiS32 bHeat = 0;
+
+    (void)p_stVpt;
+    p_stList = GLI_BIG_GLOBALS->p_stZList2;
+    if (p_stList != NULL && (p_stNode = p_stList->p_stFirstSortedNode) != NULL)
+        bHeat = GLI_fn_bSendReflectionList(p_stList, p_stNode, &p_stLastMatrix);
+    p_stList = GLI_BIG_GLOBALS->p_stZList;
+    if (p_stList != NULL)
+        GLI_fn_vSendTransparentList(p_stList, &p_stLastMatrix);
+    p_stList = GLI_BIG_GLOBALS->p_stZList3;
+    if (p_stList != NULL && (p_stNode = p_stList->p_stFirstSortedNode) != NULL)
+        GLI_fn_vSendThirdList(p_stList, p_stNode, &p_stLastMatrix, bHeat);
+    GLI_xClearViewingList();
 }

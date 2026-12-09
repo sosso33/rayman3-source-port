@@ -138,7 +138,7 @@ typedef struct tdstEngineStructure {
     ubiU8 ucNumberOfDemos;                    /* +0x1b33 */
     ubiU8 ucNbLevelNames;                     /* +0x1b34 (vague 7 : plus de 1 : la touche de choix de carte part
                                                  de la carte 0 ; supposé) */
-    ubiU8 aUnknown1b35[1];
+    ubiU8 ucUnknown1b35;                      /* +0x1b35 lu dans le niveau (PLD_fn_vLoadLevel ; rôle inconnu) */
     ubiU8 ucWorldMapValueA;                   /* +0x1b36 valeurs de la carte du monde (rôle inconnu ; remises à 0 à
                                                  l'initialisation) */
     ubiU8 ucWorldMapValueB;                   /* +0x1b37 */
@@ -151,7 +151,7 @@ typedef struct tdstEngineStructure {
     ubiU8 ucCameraMode;                       /* +0x1b3e (supposé) */
     ubiU8 ucImportanceLimit;                  /* +0x1b3f un acteur d'importance (tdstStandardGame.ucImportance)
                                                  supérieure n'entre pas dans la hiérarchie dynamique (supposé) */
-    ubiU8 aUnknown1b40[0x1b44 - 0x1b40];
+    ubiU32 ulUnknown1b40;                     /* +0x1b40 lu dans le niveau (PLD_fn_vLoadLevel ; rôle inconnu) */
     ubiU32 ulNbSOL;                           /* +0x1b44 nombre d'entrées de d_p_stSOL (SOL_SearchSOLFromSPO) */
     ubiU8 aUnknown1b48[0x1b4c - 0x1b48];
     struct SOL_tdstSOL_ **d_p_stSOL;          /* +0x1b4c table des SOL (rôle inconnu ; premier champ : leur
@@ -200,6 +200,8 @@ R3_CHECK_OFFSET(tdstEngineStructure, bWorldMapActive, 0x1b39);
 R3_CHECK_OFFSET(tdstEngineStructure, ucCurrentLanguage, 0x1b3a);
 R3_CHECK_OFFSET(tdstEngineStructure, bEngineFrozen, 0x1b3c);
 R3_CHECK_OFFSET(tdstEngineStructure, ucCameraMode, 0x1b3e);
+R3_CHECK_OFFSET(tdstEngineStructure, ucUnknown1b35, 0x1b35);
+R3_CHECK_OFFSET(tdstEngineStructure, ulUnknown1b40, 0x1b40);
 R3_CHECK_OFFSET(tdstEngineStructure, ulNbSOL, 0x1b44);
 R3_CHECK_OFFSET(tdstEngineStructure, d_p_stSOL, 0x1b4c);
 R3_CHECK_OFFSET(tdstEngineStructure, hListOfGraphs, 0x1b50);

@@ -3,6 +3,7 @@
  * Globales : src/ago/globals.tsv. Structures : ago.h.
  */
 #include "ago.h"
+#include <stdint.h>
 
 extern AGO_tdstPart AGO_g_a_stParts[];
 extern ubiU32 AGO_g_ulNbParts;
@@ -12,8 +13,8 @@ extern AGO_tdstBitmap AGO_g_a_stBitmaps[];
 extern AGO_tdstGauge AGO_g_a_stGauges[];
 extern AGO_tdstIcon AGO_g_a_stIcons[];
 extern ubiS8 AGO_g_bUseCustomIconUVs;
-extern MTH_tdxReal AGO_g_a2_xIconUV1[2];
-extern MTH_tdxReal AGO_g_a2_xIconUV2[2];
+extern MTH_tdxReal AGO_g_a2_xIconUV1[3];   /* (le 3e réel n'est écrit que par AGO_vAddParticle, type 50) */
+extern MTH_tdxReal AGO_g_a2_xIconUV2[3];
 extern ubiU8 AGO_g_ucCurrentViewportId;
 extern ubiU32 AGO_g_bDisplaying2D;
 extern MTH_tdxReal AGO_g_xFrameParam;
@@ -24,7 +25,7 @@ extern ubiU8 AGO_g_ucUnknown28c94;
 extern ubiU8 AGO_g_ucUnknown28ca0;
 extern ubiU32 AGO_g_ulUnknown28ca4;
 extern ubiU32 AGO_g_ulUnknown28ca8;
-extern ubiU32 AGO_g_ulUnknown28cb0;
+extern void *AGO_g_p_vType7Material;
 extern ubiU32 AGO_g_ulUnknown429e8;
 extern ubiU32 AGO_g_ulNbFootSteps;
 extern void *AGO_g_p_vLightSpriteMaterial;
@@ -271,7 +272,7 @@ void AGO_vInit(void)
     AGO_g_xUnknown28c8c = 0.0f;
     AGO_g_lNbLimitedParts = 0;
     AGO_g_bUnknownae38 = 1;
-    AGO_g_ulUnknown28cb0 = 0;
+    AGO_g_p_vType7Material = NULL;
     AGO_g_ulUnknown28ca8 = 0;
     AGO_g_ulUnknown28ca4 = 0;
     AGO_g_xUnknown28c80 = 0.0f;
@@ -889,7 +890,7 @@ void CreateType35AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stEnd, void 
 /* 0x12360 : deux particules 23 autour de la position (±20 en X et Y, 2,2 à 6,6 au-dessus) */
 void CreateType1202AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
-    extern ubiU32 AGO_g_ulUnknown28cac;
+    extern void *AGO_g_p_vCustomIconMaterial;
     MTH3D_tdstVector stPos, stDir;
     ubiS32 i;
 
@@ -914,7 +915,7 @@ void CreateType1202AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, voi
         xSize3 = AGO_fn_xRandomIn(25.0f, 20.0f);
         p_stPart = AGO_vCreatePart(23, &stPos.xX, &stDir.xX, 0.5f, xSize2, xSize3, p_vMaterial);
         if (p_stPart != NULL) {
-            p_stPart->ulParam4c = AGO_g_ulUnknown28cac;
+            p_stPart->ulParam4c = (ubiU32)(uintptr_t)AGO_g_p_vCustomIconMaterial; /* (champ de 32 bits) */
             p_stPart->xParam3c = AGO_fn_xRandomIn(120.0f, 80.0f);
             p_stPart->xParam40 = 1.0f;
             p_stPart->xParam44 = AGO_fn_xRandomIn(50.0f, 100.0f);
@@ -1008,7 +1009,7 @@ static ACP_tdxBool AGO_fn_bTimeGate(MTH_tdxReal *p_xNext, MTH_tdxReal xTime, MTH
  * 0,3 (sic : le Z de la position est remplacé, pas décalé) */
 void CreateType1204AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
-    extern ubiU32 AGO_g_ulUnknown28cac;
+    extern void *AGO_g_p_vCustomIconMaterial;
     MTH3D_tdstVector stPos, stSpeed;
     MTH_tdxReal xSize2;
     AGO_tdstPart *p_stPart;
@@ -1026,7 +1027,7 @@ void CreateType1204AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, voi
     p_stPart = AGO_vCreatePart(0x3014, &stPos.xX, &stSpeed.xX, 0.5f, xSize2, 0.5f * xSize2, p_vMaterial);
     if (p_stPart != NULL) {
         p_stPart->xParam5c = 0.5f;
-        p_stPart->ulParam4c = AGO_g_ulUnknown28cac;
+        p_stPart->ulParam4c = (ubiU32)(uintptr_t)AGO_g_p_vCustomIconMaterial; /* (champ de 32 bits) */
         p_stPart->xParam3c = stSpeed.xX;
         p_stPart->xParam40 = 40.0f;
     }
@@ -1549,4 +1550,987 @@ void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
     AGO_g_ulUnknown28c98 = 0;
     GLI_vSetGlobalAlpha(xSavedAlpha);
     AGO_g_bUnknownae38 = 0;
+}
+
+/* ==== Vague 9 : AGO_vAddParticle ======================================================================== */
+
+extern ubiU32 AGO_g_bAGO2TypesRegistered;
+extern MTH_tdxReal AGO_g_xUnknown28cd4;
+extern MTH_tdxReal AGO_g_xNextType10Time;
+extern MTH_tdxReal AGO_g_xNextType26Time;
+extern MTH_tdxReal AGO_g_xNextType27Time;
+extern MTH_tdxReal AGO_g_xNextType31Time;
+extern void *AGO_g_p_vCustomIconMaterial;
+extern MTH_tdxReal AGO_g_xUnknown28cb4;
+
+void AGO2_vFirstInitAndRegisterAGO2Types(void);
+void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *p_stPos2, void *p_stMaterial,
+                   MTH_tdxReal xSize, MTH3D_tdstVector *p_stPos3, MTH3D_tdstVector *p_stPos4, void *p_stMaterial2,
+                   MTH_tdxReal xSize2);
+void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial,
+                           float xSize);
+void CreateType3AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize);
+void CreateType6AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize);
+void CreateType17AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize);
+void CreateType22AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize);
+void CreateType24AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize);
+void CreateType25AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize);
+
+#define AGO_C_ulAGO3TypeOffset 10000          /* types AGO3 : ulType - 10000 */
+#define AGO_C_ulTypeCustomUVs 50              /* range les UV (et la taille) de la prochaine icône */
+#define AGO_C_ulLastSwitchType 67             /* au-delà : AGO_vAddParticleContd */
+#define AGO_C_xMaxSpeedX 300.0f               /* types 7 et 32 : premier réel ramené à 250 au-delà */
+#define AGO_C_xClampedSpeedX 250.0f
+#define AGO_C_xType27MaxSize 7.0f
+#define AGO_C_xType48SizeLimit 9.0f
+#define AGO_C_xMinSquaredLength 0.0010000000474974513f
+
+/* Types créés même moteur figé ou en pause */
+static ACP_tdxBool AGO_fn_bAlwaysCreated(ubiU32 ulType)
+{
+    return ulType == 110 || ulType == 125 || ulType == 120 || ulType == 50 || ulType == 4600 || ulType == 4601;
+}
+
+/* Type 7 : toutes les 0,2 s (sans AGO_g_bUnknownae38), une particule 0x10003100 (ou 0x10003300) le long de stVec.
+ * Rend 0 si la cadence n'est pas atteinte. */
+static ACP_tdxBool AGO_fn_bAddType7(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial)
+{
+    MTH_tdxReal xTime;
+
+    AGO_g_p_vType7Material = p_vMaterial;
+    xTime = AGO_fn_xUpdateCurrentTime();
+    if (0.0f == AGO_g_xUnknown28c80)
+        AGO_g_xUnknown28c80 = xTime;
+    if (AGO_g_xUnknown28c80 > xTime)
+        return 0;
+    AGO_g_xUnknown28c80 = 0.200000003f + xTime;
+    if (p_stVec->xX > AGO_C_xMaxSpeedX)
+        p_stVec->xX = AGO_C_xClampedSpeedX;
+    AGO_vCreatePart(AGO_g_ucUnknown28c94 != 0 ? 0x10003100u : 0x10003300u, &p_stPos->xX, &p_stVec->xX, p_stVec->xX,
+                    p_stVec->xZ, p_stVec->xZ, p_vMaterial);
+    return 1;
+}
+
+/* Type 9 : une particule 0x4500 puis huit 0x3001 projetées vers le haut */
+static void AGO_fn_vAddType9(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
+{
+    MTH_tdxReal xSize2 = AGO_fn_xRandomIn(0.5f, 0.300000012f);
+    ubiS32 i;
+
+    AGO_vCreatePart(0x4500, &p_stPos->xX, NULL, xSize, xSize2, xSize2, p_vMaterial);
+    for (i = 8; i > 0; i--) {
+        p_stVec->xX = AGO_fn_xRandomIn(-2.0f, 4.0f);
+        p_stVec->xY = AGO_fn_xRandomIn(-2.0f, 4.0f);
+        p_stVec->xZ = AGO_fn_xRandomIn(-0.200000003f, 6.19999981f);
+        xSize2 = AGO_fn_xRandomIn(0.189999998f, 0.159999996f);
+        AGO_vCreatePart(0x3001, &p_stPos->xX, &p_stVec->xX, xSize, xSize2, xSize2, p_vMaterial);
+    }
+}
+
+/* Type 11 : (int) p_stVec->xY particules 0x3303 en cercle de rayon p_stVec->xX autour de p_stPos */
+static void AGO_fn_vAddType11(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial,
+                              MTH3D_tdstVector *p_stPart, MTH3D_tdstVector *p_stSpeed, float xSize)
+{
+    MTH_tdxReal xRadius = p_stVec->xX;
+    ubiS32 lNb = R3_FloatToS32(p_stVec->xY);
+    ubiS32 i;
+
+    for (i = 0; i < lNb; i++) {
+        MTH_tdxReal xAngle = 6.28000021f * (MTH_tdxReal)i / (MTH_tdxReal)lNb;
+        MTH_tdxReal xCos = (MTH_tdxReal)cos(xAngle);
+        MTH_tdxReal xSin = (MTH_tdxReal)sin(xAngle);
+        MTH_tdxReal xRandom = (MTH_tdxReal)rand();
+        MTH_tdxReal xDX = xRadius * xCos, xDY = xRadius * xSin, xSize2;
+
+        GLI_g_xFrameLengthScale = 0.200000003f + 2.79999995f * xRandom / AGO_C_xRandMax;
+        p_stPart->xX = p_stPos->xX + xDX;
+        p_stPart->xY = p_stPos->xY + xDY;
+        p_stPart->xZ = p_stPos->xZ;
+        p_stSpeed->xX = xDX;
+        p_stSpeed->xY = xDY;
+        p_stSpeed->xZ = 1.52999997f;
+        xSize2 = 0.200000003f + (MTH_tdxReal)rand() / AGO_C_xRandMax;
+        AGO_vCreatePart(0x3303, &p_stPart->xX, &p_stSpeed->xX, xSize, xSize2, xSize2, p_vMaterial);
+    }
+}
+
+/* Types 19 et 20 : p_stVec normé (en place) si sa norme dépasse 0,03 ; une particule ulPartType le long de lui */
+static ACP_tdxBool AGO_fn_bAddNormalized(ubiU32 ulPartType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec,
+                                         MTH3D_tdstVector *p_stSpeed, void *p_vMaterial, float xSize)
+{
+    MTH_tdxReal xSq = R3_FMA(p_stVec->xZ, p_stVec->xZ, R3_FMA(p_stVec->xX, p_stVec->xX, p_stVec->xY * p_stVec->xY));
+    MTH_tdxReal xInv;
+
+    if (!(xSq > AGO_C_xMinSquaredLength))
+        return 0;
+    xInv = 1.0f / (MTH_tdxReal)sqrt(xSq);
+    p_stVec->xX = p_stVec->xX * xInv;
+    p_stVec->xY = p_stVec->xY * xInv;
+    p_stVec->xZ = p_stVec->xZ * xInv;
+    p_stSpeed->xX = p_stVec->xX;
+    p_stSpeed->xY = p_stVec->xY;
+    p_stSpeed->xZ = p_stVec->xZ;
+    AGO_vCreatePart(ulPartType, &p_stPos->xX, &p_stSpeed->xX, xSize, 0.5f, 0.5f, p_vMaterial);
+    return 1;
+}
+
+/* Type 23 : une particule 14 autour de la position d'origine (sic : la position décalée le long de stVec, calculée
+ * d'abord, est aussitôt remplacée par la position d'origine tirée au hasard ; stVec devient cette position) */
+static void AGO_fn_vAddType23(MTH3D_tdstVector *p_stOrigin, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec,
+                              void *p_vMaterial, float xSize)
+{
+    MTH_tdxReal *a_xPos = &p_stPos->xX, *a_xVec = &p_stVec->xX;
+    MTH_tdxReal xSize2;
+    ubiS32 i;
+
+    p_stPos->xX = R3_FMA(0.300000012f, p_stVec->xY, R3_FMA(0.129999995f, p_stVec->xX, p_stPos->xX));
+    p_stPos->xY = R3_FMA(0.300000012f, -p_stVec->xX, R3_FMA(0.129999995f, p_stVec->xY, p_stPos->xY));
+    p_stPos->xZ = p_stPos->xZ + R3_FMA(0.100000001f, p_stVec->xZ, 0.200000003f);
+    AGO_fn_vCopyVector(p_stVec, p_stOrigin);
+    xSize2 = AGO_fn_xRandomIn(0.100000001f, 0.0500000045f);
+    for (i = 0; i < 3; i++)
+        a_xPos[i] = a_xVec[i] + AGO_fn_xRandomIn(-1.0f, 2.0f);
+    AGO_vCreatePart(14, &p_stPos->xX, &p_stVec->xX, xSize, xSize2, xSize2, p_vMaterial);
+}
+
+/* Cadence à période tirée (types 26 et 27) : rend 0 si l'heure *p_xNext n'est pas atteinte ; sinon prochaine heure
+ * = maintenant + 0 à 0,5 s */
+static ACP_tdxBool AGO_fn_bRandomTimeGate(MTH_tdxReal *p_xNext)
+{
+    MTH_tdxReal xTime = AGO_fn_xUpdateCurrentTime();
+
+    if (AGO_g_bUnknownae38 != 0 || 0.0f == *p_xNext)
+        *p_xNext = xTime;
+    if (*p_xNext > xTime)
+        return 0;
+    *p_xNext = AGO_fn_xRandomIn(GLI_g_xCurrentTime, 0.5f);
+    return 1;
+}
+
+/* Types 26 et 27 : trois particules ulPartType en colonne (taille 0,02 à 0,1) ; bLimited : seulement sous Z = xSize */
+static void AGO_fn_vAddColumn(ubiU32 ulPartType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec,
+                              void *p_vMaterial, float xSize, MTH_tdxReal xZBase, MTH_tdxReal xZRange,
+                              ACP_tdxBool bLimited)
+{
+    MTH_tdxReal xSize2 = AGO_fn_xRandomIn(0.0199999996f, 0.0799999982f);
+
+    p_stVec->xX = AGO_fn_xRandomIn(-1.0f, 2.0f);
+    p_stVec->xY = AGO_fn_xRandomIn(-1.0f, 2.0f);
+    p_stVec->xZ = AGO_fn_xRandomIn(xZBase, xZRange);
+    AGO_vCreatePart(ulPartType, &p_stPos->xX, &p_stVec->xX, xSize, xSize2, xSize2, p_vMaterial);
+    p_stPos->xZ = p_stPos->xZ + 0.200000003f;
+    p_stPos->xY = p_stPos->xY + 0.200000003f;
+    if (!bLimited || p_stPos->xZ < xSize)
+        AGO_vCreatePart(ulPartType, &p_stPos->xX, &p_stVec->xX, xSize, xSize2, xSize2, p_vMaterial);
+    p_stPos->xZ = p_stPos->xZ + 0.100000001f;
+    p_stPos->xY = p_stPos->xY - 0.5f;
+    if (!bLimited || p_stPos->xZ < xSize)
+        AGO_vCreatePart(ulPartType, &p_stPos->xX, &p_stVec->xX, xSize, xSize2, xSize2, p_vMaterial);
+}
+
+/* Type 29 : une particule 0x87007 près de p_stPos + 8 × p_stVec */
+static void AGO_fn_vAddType29(MTH3D_tdstVector *p_stOrigin, MTH3D_tdstVector *p_stDir, MTH3D_tdstVector *p_stPos,
+                              MTH3D_tdstVector *p_stVec, void *p_vMaterial)
+{
+    MTH_tdxReal *a_xOrigin = &p_stOrigin->xX, *a_xDir = &p_stDir->xX, *a_xPos = &p_stPos->xX, *a_xVec = &p_stVec->xX;
+    MTH_tdxReal xSize2;
+    ubiS32 i;
+
+    for (i = 0; i < 3; i++) {
+        MTH_tdxReal xRandom = (MTH_tdxReal)rand();
+
+        a_xPos[i] = R3_FMA(8.0f, a_xDir[i], a_xOrigin[i]) + (-4.0f + 8.0f * xRandom / AGO_C_xRandMax);
+        a_xVec[i] = -0.5f + (MTH_tdxReal)rand() / AGO_C_xRandMax;
+    }
+    xSize2 = AGO_fn_xRandomIn(0.119999997f, 0.0700000003f);
+    AGO_vCreatePart(0x87007, &p_stPos->xX, &p_stVec->xX, 0.5f, xSize2, xSize2, p_vMaterial);
+}
+
+/* Type 30 : une particule 0x4500 puis (int) xSize particules 0x3001 */
+static void AGO_fn_vAddType30(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
+{
+    MTH_tdxReal xSize2 = AGO_fn_xRandomIn(0.5f, 0.300000012f);
+    ubiS32 i;
+
+    AGO_vCreatePart(0x4500, &p_stPos->xX, NULL, xSize, xSize2, xSize2, p_vMaterial);
+    for (i = R3_FloatToS32(xSize); i != 0; i--) {
+        p_stVec->xX = AGO_fn_xRandomIn(-2.0f, 4.0f);
+        p_stVec->xY = AGO_fn_xRandomIn(-2.0f, 4.0f);
+        p_stVec->xZ = AGO_fn_xRandomIn(-0.200000003f, 3.20000005f);
+        xSize2 = AGO_fn_xRandomIn(0.100000001f, 0.0500000045f);
+        AGO_vCreatePart(0x3001, &p_stPos->xX, &p_stVec->xX, xSize, xSize2, xSize2, p_vMaterial);
+    }
+}
+
+/* Type 42 : une particule 0x103 tirée autour de la position */
+static void AGO_fn_vAddType42(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial)
+{
+    MTH_tdxReal xSize2;
+
+    GLI_g_xFrameLengthScale = AGO_fn_xRandomIn(0.699999988f, 1.09999990f);
+    xSize2 = AGO_fn_xRandomIn(0.200000003f, 0.600000024f);
+    p_stPos->xX = p_stPos->xX + AGO_fn_xRandomIn(-1.0f, 2.0f);
+    p_stPos->xY = p_stPos->xY + AGO_fn_xRandomIn(-1.0f, 2.0f);
+    p_stVec->xX = AGO_fn_xRandomIn(-0.200000003f, 0.400000006f);
+    p_stVec->xY = AGO_fn_xRandomIn(-0.200000003f, 0.400000006f);
+    p_stVec->xZ = 1.0f + (MTH_tdxReal)rand() / AGO_C_xRandMax;
+    AGO_vCreatePart(0x103, &p_stPos->xX, &p_stVec->xX, 0.00999999978f, xSize2, xSize2, p_vMaterial);
+}
+
+/* Type 45 : neuf particules 0x2501 projetées (amplitudes proportionnelles à xSize) */
+static void AGO_fn_vAddType45(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
+{
+    MTH_tdxReal xBaseXY = -2.0f * xSize;
+    MTH_tdxReal xRangeXY = 2.0f * xSize - xBaseXY;
+    MTH_tdxReal xBaseZ = -0.200000003f * xSize;
+    MTH_tdxReal xRangeZ = 6.0f * xSize - xBaseZ;
+    MTH_tdxReal xBaseSize = 0.800000012f * xSize;
+    MTH_tdxReal xRangeSize = 0.159999996f * xSize - xBaseSize;
+    ubiS32 i;
+
+    for (i = 9; i > 0; i--) {
+        MTH_tdxReal xSize2;
+
+        p_stVec->xX = AGO_fn_xRandomIn(xBaseXY, xRangeXY);
+        p_stVec->xY = AGO_fn_xRandomIn(xBaseXY, xRangeXY);
+        p_stVec->xZ = AGO_fn_xRandomIn(xBaseZ, xRangeZ);
+        xSize2 = AGO_fn_xRandomIn(xBaseSize, xRangeSize);
+        AGO_vCreatePart(0x2501, &p_stPos->xX, &p_stVec->xX, xSize, xSize2, xSize2, p_vMaterial);
+    }
+}
+
+/* Type 46 : deux particules 0x100 (la seconde déplacée au hasard en X puis en Y) */
+static void AGO_fn_vAddType46(MTH3D_tdstVector *p_stPos, void *p_vMaterial, float xSize)
+{
+    MTH_tdxReal xSize2 = 0.5f * xSize;
+    MTH_tdxReal xBase, xRange, xOffset;
+
+    GLI_g_xFrameLengthScale = 0.699999988f;
+    AGO_vCreatePart(0x100, &p_stPos->xX, NULL, 0.00999999978f, xSize2, xSize2, p_vMaterial);
+    xBase = -2.0f * xSize;
+    xRange = 2.0f * xSize - xBase;
+    p_stPos->xX = p_stPos->xX + AGO_fn_xRandomIn(xBase, xRange);
+    xOffset = AGO_fn_xRandomIn(xBase, xRange);
+    GLI_g_xFrameLengthScale = 1.25f;
+    p_stPos->xY = p_stPos->xY + xOffset;
+    AGO_vCreatePart(0x100, &p_stPos->xX, NULL, 0.00999999978f, xSize2, xSize2, p_vMaterial);
+}
+
+/* Type 55 : (int) p_stVec->xY + 1 particules 0x3003 de direction tirée (taille p_stVec->xX) */
+static void AGO_fn_vAddType55(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
+{
+    MTH_tdxReal xRange = xSize + xSize;
+    MTH_tdxReal xBase = -xSize;
+    MTH_tdxReal xSize2 = p_stVec->xX;
+    MTH_tdxReal *a_xVec = &p_stVec->xX;
+    ubiS32 lNb, i;
+
+    for (lNb = R3_FloatToS32(p_stVec->xY) + 1; lNb != 0; lNb--) {
+        for (i = 0; i < 3; i++)
+            a_xVec[i] = AGO_fn_xRandomIn(xBase, xRange);
+        AGO_vCreatePart(0x3003, &p_stPos->xX, &p_stVec->xX, 1.0f, xSize2, xSize2, p_vMaterial);
+    }
+}
+
+/* 0xe860 : crée une particule (ou un groupe) du type ulType en p_stPos, de vecteur p_stVec. Types ≥ 10000 : AGO3 ;
+ * au-delà de 67 : AGO_vAddParticleContd. Moteur figé ou en pause, seuls quelques types sont créés. Le type 50 range
+ * les UV et la taille de la prochaine icône ; tout autre type (sauf cadence non atteinte) efface ce réglage. */
+void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial,
+                      float xSize)
+{
+    MTH3D_tdstVector stPos, stVec, stA, stB;
+    AGO_tdstPart *p_stPart;
+
+    GLI_g_xFrameLengthScale = 1.0f;
+    AGO_g_xUnknown28cd4 = 0.0f;
+    if (AGO_g_bAGO2TypesRegistered == 0) {
+        AGO_g_bAGO2TypesRegistered = 1;
+        AGO2_vFirstInitAndRegisterAGO2Types();
+    }
+    if (ulType >= AGO_C_ulAGO3TypeOffset) {
+        if (AGO_g_bUseCustomIconUVs != 0) {
+            AGO3_vAddPart(ulType - AGO_C_ulAGO3TypeOffset, p_stPos, p_stVec, p_vMaterial, xSize,
+                          (MTH3D_tdstVector *)AGO_g_a2_xIconUV1, (MTH3D_tdstVector *)AGO_g_a2_xIconUV2,
+                          AGO_g_p_vCustomIconMaterial, AGO_g_xUnknown28cb4);
+            AGO_g_bUseCustomIconUVs = 0;
+        } else {
+            AGO3_vAddPart(ulType - AGO_C_ulAGO3TypeOffset, p_stPos, p_stVec, p_vMaterial, xSize, NULL, NULL, NULL,
+                          0.0f);
+        }
+        return;
+    }
+    AGO_fn_vCopyVector(&stPos, p_stPos);
+    AGO_fn_vCopyVector(&stVec, p_stVec);
+    if ((EngineIsFrozen() != 0 || fn_bIsEngineInPause() != 0) && !AGO_fn_bAlwaysCreated(ulType))
+        return;
+
+    switch (ulType > AGO_C_ulLastSwitchType ? (ubiU32)-1 : ulType) {
+    case 1:
+        xSize = xSize + 1.0f;
+        AGO_vCreatePart(0x10000, &stPos.xX, NULL, 2.0f, xSize, xSize, p_vMaterial);
+        break;
+    case 2:
+        xSize = xSize + 1.0f;
+        AGO_vCreatePart(0x10000, &stPos.xX, NULL, stVec.xX, xSize, xSize, p_vMaterial);
+        break;
+    case 3:
+        CreateType3AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 4:
+        AGO_fn_vCopyVector(&stA, p_stPos);
+        stB.xX = 0.0f;
+        stB.xY = 0.0f;
+        stB.xZ = 0.0f;
+        GLI_g_xFrameLengthScale = p_stVec->xZ;
+        p_stPart = AGO_vCreatePart(0x100705, &stA.xX, &stB.xX, xSize, p_stVec->xX, p_stVec->xX, p_vMaterial);
+        if (p_stPart != NULL) {
+            MTH_tdxReal xValue = p_stVec->xY;
+
+            p_stPart->xParam60 = xValue;
+            p_stPart->xParam5c = xValue;
+        }
+        break;
+    case 5:
+        CreateType5AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 6:
+        CreateType6AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 7:
+        if (!AGO_fn_bAddType7(&stPos, &stVec, p_vMaterial))
+            return;
+        break;
+    case 8:
+        CreateType8AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 9:
+        AGO_fn_vAddType9(&stPos, &stVec, p_vMaterial, xSize);
+        break;
+    case 10:
+        if (!AGO_fn_bTimeGate(&AGO_g_xNextType10Time, AGO_fn_xUpdateCurrentTime(), 0.100000001f))
+            return;
+        stVec.xX = 0.0f;
+        stVec.xY = 0.0f;
+        stVec.xZ = 0.0f;
+        AGO_vCreatePart(0x1605, &stPos.xX, &stVec.xX, xSize, 0.400000006f, 0.400000006f, p_vMaterial);
+        break;
+    case 11:
+        AGO_fn_vAddType11(p_stPos, p_stVec, p_vMaterial, &stPos, &stVec, xSize);
+        break;
+    case 12: {
+        ubiS32 i;
+
+        for (i = 8; i > 0; i--) {
+            stVec.xX = p_stVec->xX * AGO_fn_xRandomIn(-2.0f, 4.0f);
+            stVec.xY = p_stVec->xX * AGO_fn_xRandomIn(-2.0f, 4.0f);
+            stVec.xZ = p_stVec->xX * AGO_fn_xRandomIn(-0.200000003f, 6.19999981f);
+            AGO_vCreatePart(0xb001, &stPos.xX, &stVec.xX, p_stVec->xX, xSize, xSize, p_vMaterial);
+        }
+        break;
+    }
+    case 13:
+        CreateType13AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 14:
+        AGO_fn_vCopyVector(&stA, p_stPos);
+        stB.xX = p_stVec->xX;
+        stB.xY = p_stVec->xY;
+        stB.xZ = 0.0f;
+        AGO_vCreatePart(0x30200000u, &stA.xX, &stB.xX, 1.0f, xSize, xSize, p_vMaterial);
+        break;
+    case 15:
+        CreateType15AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 17:
+        CreateType17AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 18:
+        CreateType18AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 19:
+        if (!AGO_fn_bAddNormalized(0x20002100u, &stPos, p_stVec, &stVec, p_vMaterial, xSize))
+            return;
+        break;
+    case 20:
+        if (!AGO_fn_bAddNormalized(0x20005400u, &stPos, p_stVec, &stVec, p_vMaterial, xSize))
+            return;
+        break;
+    case 21:
+        CreateType21AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 22:
+        CreateType22AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 23:
+        AGO_fn_vAddType23(p_stPos, &stPos, &stVec, p_vMaterial, xSize);
+        break;
+    case 24:
+        CreateType24AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 25:
+        CreateType25AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 26:
+        if (!AGO_fn_bRandomTimeGate(&AGO_g_xNextType26Time) || stPos.xZ > xSize)
+            return;
+        AGO_fn_vAddColumn(0x40807, &stPos, &stVec, p_vMaterial, xSize, 1.0f, 3.0f, 1);
+        break;
+    case 27:
+        if (!AGO_fn_bRandomTimeGate(&AGO_g_xNextType27Time))
+            return;
+        if (xSize > AGO_C_xType27MaxSize)
+            xSize = AGO_C_xType27MaxSize;
+        AGO_fn_vAddColumn(0x10807, &stPos, &stVec, p_vMaterial, xSize, 2.0f, 2.0f, 0);
+        break;
+    case 28:
+        CreateType28AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 29:
+        AGO_fn_vAddType29(p_stPos, p_stVec, &stPos, &stVec, p_vMaterial);
+        break;
+    case 30:
+        AGO_fn_vAddType30(&stPos, &stVec, p_vMaterial, xSize);
+        break;
+    case 31: {
+        MTH_tdxReal xSize2;
+
+        if (!AGO_fn_bTimeGate(&AGO_g_xNextType31Time, AGO_fn_xUpdateCurrentTime(), 0.5f))
+            return;
+        stVec.xX = AGO_fn_xRandomIn(-2.0f, 4.0f);
+        stVec.xY = AGO_fn_xRandomIn(-2.0f, 4.0f);
+        stVec.xZ = 6.0f * (MTH_tdxReal)rand() / AGO_C_xRandMax;
+        xSize2 = AGO_fn_xRandomIn(0.349999994f, 0.299999982f);
+        AGO_vCreatePart(0x1008, &stPos.xX, &stVec.xX, xSize, xSize2, xSize2, p_vMaterial);
+        break;
+    }
+    case 32:
+        if (stVec.xX > AGO_C_xMaxSpeedX)
+            stVec.xX = AGO_C_xClampedSpeedX;
+        AGO_vCreatePart(0x10006200u, &stPos.xX, &stVec.xX, stVec.xX, stVec.xZ, stVec.xZ, p_vMaterial);
+        break;
+    case 33: {
+        MTH_tdxReal xT = AGO_fn_xRandomIn(-xSize, xSize + xSize);
+
+        stPos.xX = -R3_FMS(xT, p_stVec->xY, stPos.xX);
+        stPos.xY = R3_FMA(xT, p_stVec->xX, stPos.xY);
+        AGO_vCreatePart(0x3000, &stPos.xX, NULL, 2.0f, 2.0f, 2.0f, p_vMaterial);
+        break;
+    }
+    case 35:
+        CreateType35AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 39:
+        AGO_vCreatePart(0x08001100u, &stPos.xX, NULL, 0.00999999978f, 0.5f * p_stVec->xY, 0.5f * p_stVec->xY,
+                        p_vMaterial);
+        break;
+    case 42:
+        AGO_fn_vAddType42(&stPos, &stVec, p_vMaterial);
+        break;
+    case 45:
+        AGO_fn_vAddType45(&stPos, &stVec, p_vMaterial, xSize);
+        break;
+    case 46:
+        AGO_fn_vAddType46(&stPos, p_vMaterial, xSize);
+        break;
+    case 47:
+        AGO_vCreatePart(0x6400, &stPos.xX, NULL, 0.00999999978f, xSize, xSize, p_vMaterial);
+        break;
+    case 48:
+        if (xSize < AGO_C_xType48SizeLimit)
+            AGO_vCreatePart(0x10003400u, &stPos.xX, NULL, 0.100000001f, 0.0500000007f * xSize,
+                            0.0500000007f * xSize, p_vMaterial);
+        else
+            AGO_vCreatePart(0x10002400u, &stPos.xX, NULL, 0.100000001f, 0.699999988f * xSize,
+                            0.699999988f * xSize, p_vMaterial);
+        break;
+    case 49:
+        p_stPart = AGO_vCreatePart(0x5a00, &stPos.xX, NULL, 255.0f, 0.699999988f * xSize, 0.699999988f * xSize,
+                                   p_vMaterial);
+        if (p_stPart != NULL)
+            p_stPart->xParam70 = 300.0f;
+        break;
+    case 50:
+        /* UV de la prochaine icône (trois réels chacune) : position et vecteur ; taille et matériau */
+        ((MTH3D_tdstVector *)AGO_g_a2_xIconUV1)->xX = stPos.xX;
+        ((MTH3D_tdstVector *)AGO_g_a2_xIconUV1)->xY = stPos.xY;
+        ((MTH3D_tdstVector *)AGO_g_a2_xIconUV1)->xZ = stPos.xZ;
+        ((MTH3D_tdstVector *)AGO_g_a2_xIconUV2)->xX = stVec.xX;
+        ((MTH3D_tdstVector *)AGO_g_a2_xIconUV2)->xY = stVec.xY;
+        ((MTH3D_tdstVector *)AGO_g_a2_xIconUV2)->xZ = stVec.xZ;
+        AGO_g_xUnknown28cb4 = xSize;
+        AGO_g_p_vCustomIconMaterial = p_vMaterial;
+        AGO_g_bUseCustomIconUVs = 1;
+        break;
+    case 51:
+        p_stPart = AGO_vCreatePart(0x50005000u, &stPos.xX, NULL, 0.100000001f, 1.0f, 1.0f, p_vMaterial);
+        if (p_stPart != NULL) {
+            p_stPart->stPosition.xX = stVec.xX;
+            p_stPart->stPosition.xY = stVec.xY;
+            p_stPart->stPosition.xZ = stVec.xZ;
+        }
+        break;
+    case 52:
+        CreateType52AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 55:
+        AGO_fn_vAddType55(&stPos, &stVec, p_vMaterial, xSize);
+        break;
+    case 60:
+        CreateType60AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 62:
+        CreateType62AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 65:
+        CreateType65AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 67:
+        CreateType67AGO(p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    case 16:
+        break;
+    default:
+        AGO_vAddParticleContd(ulType, p_stPos, p_stVec, p_vMaterial, xSize);
+        break;
+    }
+    if (ulType != AGO_C_ulTypeCustomUVs)
+        AGO_g_bUseCustomIconUVs = 0;
+}
+
+/* ==== Vague 9 : AGO_vProcessPart ======================================================================== */
+
+/* Dans AGO_vProcessPart, stInitialPosition sert de position courante (affichée) ; stSpeed de vitesse (ou, types 10
+ * et 14, de position visée) ; stPosition d'origine (types 6 et 12) ou de déplacement par trame (type 18) */
+#define AGO_C_ulFlagMaskSize 0x00000F00u      /* évolution des tailles xSize1 et xSize2 */
+#define AGO_C_ulFlagMaskAlpha 0x0000F000u     /* évolution de xParam70 (opacité, supposé) */
+#define AGO_C_ulAlphaFadeIn 0x7000u           /* jusqu'à 255, puis 0x8000 */
+#define AGO_C_ulAlphaHold 0x8000u             /* jusqu'à ce que l'âge dépasse xUnknown68, puis 0x3000 */
+#define AGO_C_xGravity (-9.81000042f)
+#define AGO_C_xMinSize 0.00999999978f
+void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt);
+
+static void AGO_fn_vKill(AGO_tdstPart *p_stPart)
+{
+    p_stPart->ulFlags = p_stPart->ulFlags | AGO_C_ulFlagDead;
+}
+
+/* Position += vitesse × durée de trame */
+static void AGO_fn_vIntegrate(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
+{
+    p_stPart->stInitialPosition.xX = R3_FMA(p_stPart->stSpeed.xX, xFrame, p_stPart->stInitialPosition.xX);
+    p_stPart->stInitialPosition.xY = R3_FMA(p_stPart->stSpeed.xY, xFrame, p_stPart->stInitialPosition.xY);
+    p_stPart->stInitialPosition.xZ = R3_FMA(p_stPart->stSpeed.xZ, xFrame, p_stPart->stInitialPosition.xZ);
+}
+
+/* Chute : vitesse verticale += xAccel × durée, puis position += vitesse × durée (la vitesse verticale n'est pas
+ * relue) */
+static void AGO_fn_vFall(AGO_tdstPart *p_stPart, MTH_tdxReal xAccel, MTH_tdxReal xFrame)
+{
+    MTH_tdxReal xSpeedZ = R3_FMA(xAccel, xFrame, p_stPart->stSpeed.xZ);
+
+    p_stPart->stSpeed.xZ = xSpeedZ;
+    p_stPart->stInitialPosition.xX = R3_FMA(p_stPart->stSpeed.xX, xFrame, p_stPart->stInitialPosition.xX);
+    p_stPart->stInitialPosition.xY = R3_FMA(p_stPart->stSpeed.xY, xFrame, p_stPart->stInitialPosition.xY);
+    p_stPart->stInitialPosition.xZ = R3_FMA(xSpeedZ, xFrame, p_stPart->stInitialPosition.xZ);
+}
+
+/* Types 10 et 14 : chaque coordonnée rejoint stSpeed (position visée) à xRate × écart par seconde ; stPosition
+ * garde la position précédente ; tuée dès qu'une coordonnée est arrivée (à 0,1 près) */
+static void AGO_fn_vMoveToTarget(AGO_tdstPart *p_stPart, MTH_tdxReal xRate, MTH_tdxReal *p_xFrame)
+{
+    MTH_tdxReal *a_xTarget = &p_stPart->stSpeed.xX, *a_xPos = &p_stPart->stInitialPosition.xX;
+    MTH_tdxReal *a_xPrev = &p_stPart->stPosition.xX;
+    ubiS32 i, lArrived = 0;
+
+    for (i = 0; i < 3; i++) {
+        MTH_tdxReal xPos = a_xPos[i];
+        MTH_tdxReal xDiff = a_xTarget[i] - xPos;
+        MTH_tdxReal xStep;
+
+        if (!(__builtin_fabsf(xDiff) > 0.100000001f)) {
+            lArrived++;
+            continue;
+        }
+        a_xPrev[i] = xPos;
+        xStep = xRate * xDiff * *p_xFrame;
+        if (__builtin_fabsf(xStep) < __builtin_fabsf(xDiff)) {
+            a_xPos[i] = a_xPos[i] + xStep;
+        } else {
+            a_xPos[i] = a_xTarget[i];
+            lArrived++;
+        }
+    }
+    if (lArrived != 0)
+        AGO_fn_vKill(p_stPart);
+}
+
+/* Type 19 : position tirée autour d'elle-même ; tailles et opacité décroissantes */
+static void AGO_fn_vProcessType19(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
+{
+    MTH_tdxReal xShrink, xFade, xSize1;
+
+    p_stPart->stInitialPosition.xX = p_stPart->stInitialPosition.xX + AGO_fn_xRandomIn(-0.200000003f, 0.400000006f);
+    p_stPart->stInitialPosition.xY = p_stPart->stInitialPosition.xY + AGO_fn_xRandomIn(-0.200000003f, 0.400000006f);
+    p_stPart->stInitialPosition.xZ = p_stPart->stInitialPosition.xZ + AGO_fn_xRandomIn(0.200000003f, 0.300000012f);
+    xShrink = AGO_fn_xRandomIn(6.0f, 4.0f);
+    xFade = AGO_fn_xRandomIn(100.0f, 50.0f);
+    xSize1 = -R3_FMS(xShrink, xFrame, p_stPart->xSize1);
+    p_stPart->xSize1 = xSize1;
+    p_stPart->xSize2 = -R3_FMS(xShrink, xFrame, p_stPart->xSize2);
+    p_stPart->xParam70 = -R3_FMS(xFade, xFrame, p_stPart->xParam70);
+    if (xSize1 > 0.0f && p_stPart->xSize2 > 0.0f && p_stPart->xParam70 > 0.0f)
+        return;
+    p_stPart->xParam70 = 0.0f;
+    p_stPart->xSize1 = AGO_C_xMinSize;
+    p_stPart->xSize2 = AGO_C_xMinSize;
+    AGO_fn_vKill(p_stPart);
+}
+
+/* Type 8 : stPosition.xX grandit (vite sous 0,25, moins sous 0,5) puis rétrécit, stPosition.xY de même */
+static void AGO_fn_vProcessType8(AGO_tdstPart *p_stPart)
+{
+    MTH3D_tdstVector *p_stV = &p_stPart->stPosition;
+    MTH_tdxReal xX = p_stV->xX;
+
+    if (xX < 0.25f) {
+        p_stV->xX = xX * 1.50999999f;
+        p_stV->xY = p_stV->xY * 1.10000002f;
+    } else if (xX < 0.5f) {
+        p_stV->xX = xX * 1.10000002f;
+        p_stV->xY = p_stV->xY * 1.00999999f;
+    } else {
+        p_stV->xX = xX * 0.899999976f;
+        p_stV->xY = p_stV->xY * 0.980000019f;
+    }
+}
+
+/* Type 12 : rotation autour de stSpeed (angle xParam58, vitesse xUnknown04 qui augmente), rayon xUnknown68 qui
+ * diminue ; tuée sous 0,01 */
+static void AGO_fn_vProcessType12(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
+{
+    MTH3D_tdstVector stV2, stV3;
+    MTH_tdxReal xAngle, xRadius, xSin, xCos;
+
+    p_stPart->xParam58 = R3_FMA(6.5f * xFrame, p_stPart->xUnknown04, p_stPart->xParam58);
+    p_stPart->xUnknown04 = R3_FMA(0.200000003f, xFrame, p_stPart->xUnknown04);
+    xRadius = p_stPart->xUnknown68 - xFrame;
+    p_stPart->xUnknown68 = xRadius;
+    if (!(xRadius > 0.00999999978f))
+        AGO_fn_vKill(p_stPart);
+    xAngle = p_stPart->xParam58;
+    xSin = p_stPart->xUnknown68 * (MTH_tdxReal)sin(xAngle);
+    xCos = p_stPart->xUnknown68 * (MTH_tdxReal)cos(xAngle);
+    AGO_Define_OrthogonalVectors(&p_stPart->stSpeed, &stV2, &stV3);
+    p_stPart->stInitialPosition.xX = R3_FMA(stV3.xX, xCos, R3_FMA(stV2.xX, xSin, p_stPart->stPosition.xX));
+    p_stPart->stInitialPosition.xY = R3_FMA(stV3.xY, xCos, R3_FMA(stV2.xY, xSin, p_stPart->stPosition.xY));
+    p_stPart->stInitialPosition.xZ = R3_FMA(stV3.xZ, xCos, R3_FMA(stV2.xZ, xSin, p_stPart->stPosition.xZ));
+}
+
+/* Type 6 : position = stSpeed + xUnknown68 × (rotation d'angles stPosition × heure appliquée à un vecteur fixe,
+ * calcul déplié de l'original) ; xUnknown68 diminue de 4,5 par seconde, tuée sous 0,01 */
+static void AGO_fn_vProcessType6(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
+{
+    const MTH_tdxReal xHalf = 0.5f, xK = 0.707000017f;
+    MTH_tdxReal xTime = GLI_g_xCurrentTime;
+    MTH_tdxReal xA = p_stPart->stPosition.xX * xTime;
+    MTH_tdxReal xB = p_stPart->stPosition.xY * xTime;
+    MTH_tdxReal xC = p_stPart->stPosition.xZ * xTime;
+    MTH_tdxReal xCosA = (MTH_tdxReal)cos(xA), xSinA = (MTH_tdxReal)sin(xA);
+    MTH_tdxReal xCosB = (MTH_tdxReal)cos(xB), xSinB = (MTH_tdxReal)sin(xB);
+    MTH_tdxReal xCosC = (MTH_tdxReal)cos(xC), xSinC = (MTH_tdxReal)sin(xC);
+    MTH_tdxReal xT12, xT26, xT6, xT5, xT9, xT7, xT4, xRadius;
+
+    xT12 = xCosC * (-xSinB * xCosA);
+    xT26 = -xSinC * xSinB;
+    xT6 = -R3_FMS(xCosA, xSinC, xT12);
+    xT5 = xHalf * R3_FMA(xSinA, xT26, xCosA * xCosC);
+    xT12 = R3_FMA(xSinA, xSinC, xT12);
+    xT9 = R3_FMA(xHalf, xT12, R3_FMA(xK, xCosB * xCosC, xHalf * xT6));
+    xT7 = R3_FMS(xCosA, xT26, xSinA * xCosC);
+    xT7 = R3_FMA(xHalf, xT7, R3_FMA(xK, xCosB * xSinC, xT5));
+    xT4 = R3_FMA(xSinB, xK, xHalf * (xSinA * xSinB));
+    p_stPart->stInitialPosition.xX = R3_FMA(p_stPart->xUnknown68, xT9, p_stPart->stSpeed.xX);
+    p_stPart->stInitialPosition.xY = R3_FMA(p_stPart->xUnknown68, xT7, p_stPart->stSpeed.xY);
+    xT4 = R3_FMA(xHalf, xCosA * xCosB, xT4);
+    p_stPart->stInitialPosition.xZ = R3_FMA(p_stPart->xUnknown68, xT4, p_stPart->stSpeed.xZ);
+    xRadius = -R3_FMS(4.5f, xFrame, p_stPart->xUnknown68);
+    p_stPart->xUnknown68 = xRadius;
+    if (!(xRadius > 0.00999999978f))
+        AGO_fn_vKill(p_stPart);
+}
+
+/* Mouvement propre au type */
+static void AGO_fn_vProcessMove(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
+{
+    switch (AGO_M_ulType(p_stPart->ulFlags)) {
+    case 16: {
+        /* chute quatre fois plus rapide */
+        MTH_tdxReal xSpeedZ = R3_FMA(4.0f, AGO_C_xGravity * xFrame, p_stPart->stSpeed.xZ);
+
+        p_stPart->stSpeed.xZ = xSpeedZ;
+        p_stPart->stInitialPosition.xX = R3_FMA(p_stPart->stSpeed.xX, xFrame, p_stPart->stInitialPosition.xX);
+        p_stPart->stInitialPosition.xY = R3_FMA(p_stPart->stSpeed.xY, xFrame, p_stPart->stInitialPosition.xY);
+        p_stPart->stInitialPosition.xZ = R3_FMA(xSpeedZ, xFrame, p_stPart->stInitialPosition.xZ);
+        break;
+    }
+    case 1:
+    case 4:
+        AGO_fn_vFall(p_stPart, AGO_C_xGravity, xFrame);
+        break;
+    case 5:
+        AGO_fn_vFall(p_stPart, -3.5f, xFrame);
+        break;
+    case 3:
+    case 7:
+    case 11:
+        AGO_fn_vIntegrate(p_stPart, xFrame);
+        break;
+    case 24:
+        AGO_fn_vIntegrate(p_stPart, xFrame);
+        p_stPart->stSpeed.xZ = p_stPart->stSpeed.xZ * (MTH_tdxReal)pow(p_stPart->xParam3c, xFrame);
+        break;
+    case 14:
+        AGO_fn_vMoveToTarget(p_stPart, 6.5f, &AGO_g_xFrameParam);
+        break;
+    case 10:
+        AGO_fn_vMoveToTarget(p_stPart, 1.5f, &AGO_g_xFrameParam);
+        break;
+    case 18: {
+        MTH_tdxReal xCount;
+
+        p_stPart->stInitialPosition.xX = p_stPart->stInitialPosition.xX + p_stPart->stPosition.xX;
+        p_stPart->stInitialPosition.xY = p_stPart->stInitialPosition.xY + p_stPart->stPosition.xY;
+        p_stPart->stInitialPosition.xZ = p_stPart->stInitialPosition.xZ + p_stPart->stPosition.xZ;
+        xCount = p_stPart->xUnknown68 + 1.0f;
+        p_stPart->xUnknown68 = xCount;
+        if (!(xCount < 8.0f))
+            AGO_fn_vKill(p_stPart);
+        break;
+    }
+    case 9: {
+        MTH_tdxReal xBrake = -1.60000002f * xFrame;
+        MTH_tdxReal xSpeedX = p_stPart->stSpeed.xX + xBrake;
+
+        p_stPart->stSpeed.xX = xSpeedX;
+        p_stPart->stSpeed.xY = p_stPart->stSpeed.xY + xBrake;
+        p_stPart->stSpeed.xZ = p_stPart->stSpeed.xZ + xBrake;
+        p_stPart->stInitialPosition.xX = R3_FMA(xSpeedX, xFrame, p_stPart->stInitialPosition.xX);
+        p_stPart->stInitialPosition.xY = R3_FMA(p_stPart->stSpeed.xY, xFrame, p_stPart->stInitialPosition.xY);
+        p_stPart->stInitialPosition.xZ = R3_FMA(p_stPart->stSpeed.xZ, xFrame, p_stPart->stInitialPosition.xZ);
+        break;
+    }
+    case 19:
+        AGO_fn_vProcessType19(p_stPart, xFrame);
+        break;
+    case 8:
+        AGO_fn_vProcessType8(p_stPart);
+        break;
+    case 12:
+        AGO_fn_vProcessType12(p_stPart, xFrame);
+        break;
+    case 6:
+        AGO_fn_vProcessType6(p_stPart, xFrame);
+        break;
+    default:
+        break;
+    }
+}
+
+/* Évolution des tailles (champ AGO_C_ulFlagMaskSize) : vitesses fixes, ou enchaînements 0x900 / 0xA00 → 0xB00 →
+ * 0xD00 (tuée), 0x700 (vitesses xParam5c et xParam60) ; 0xE00 et 0xF00 : tailles tirées. Tuée si une taille
+ * devient négative ou nulle. */
+static void AGO_fn_vProcessSize(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
+{
+    MTH_tdxReal xRate = 0.0f;
+    ubiU32 ulSize;
+
+    switch (p_stPart->ulFlags & AGO_C_ulFlagMaskSize) {
+    case 0x100:
+        xRate = 1.29999995f;
+        break;
+    case 0x200:
+        xRate = 3.70000005f;
+        break;
+    case 0x300:
+        xRate = 6.5f;
+        break;
+    case 0x400:
+        xRate = 9.5f;
+        break;
+    case 0x500:
+        xRate = -0.5f;
+        break;
+    case 0x600:
+        xRate = -0.200000003f;
+        break;
+    case 0x800:
+        xRate = 0.0500000007f;
+        break;
+    case 0x700:
+        p_stPart->xSize1 = R3_FMA(p_stPart->xParam5c, xFrame, p_stPart->xSize1);
+        p_stPart->xSize2 = R3_FMA(p_stPart->xParam60, xFrame, p_stPart->xSize2);
+        break;
+    case 0x900:
+        p_stPart->xSize1 = R3_FMA(5.30000019f, xFrame, p_stPart->xSize1);
+        p_stPart->xSize2 = R3_FMA(20.5f, xFrame, p_stPart->xSize2);
+        break;
+    case 0xA00: {
+        MTH_tdxReal xSize1 = R3_FMA(60.0f, xFrame, p_stPart->xSize1);
+
+        p_stPart->xSize1 = xSize1;
+        p_stPart->xSize2 = -R3_FMS(16.5f, xFrame, p_stPart->xSize2);
+        if (!(xSize1 < 5.0f))
+            p_stPart->ulFlags = (p_stPart->ulFlags & ~AGO_C_ulFlagMaskSize) | 0xB00;
+        break;
+    }
+    case 0xB00: {
+        MTH_tdxReal xSize1 = -R3_FMS(60.0f, xFrame, p_stPart->xSize1);
+
+        p_stPart->xSize1 = xSize1;
+        if (!(xSize1 > 1.0f)) {
+            p_stPart->xSize1 = 2.0f;
+            p_stPart->ulFlags = (p_stPart->ulFlags & ~AGO_C_ulFlagMaskSize) | 0xD00;
+        }
+        break;
+    }
+    case 0xD00: {
+        MTH_tdxReal xSize2;
+
+        p_stPart->xSize1 = -R3_FMS(16.5f, xFrame, p_stPart->xSize1);
+        xSize2 = R3_FMA(61.5f, xFrame, p_stPart->xSize2);
+        p_stPart->xSize2 = xSize2;
+        if (!(xSize2 < 10.0f))
+            AGO_fn_vKill(p_stPart);
+        break;
+    }
+    default:
+        break;
+    }
+    if (0.0f != xRate) {
+        MTH_tdxReal xDelta = xRate * xFrame;
+
+        p_stPart->xSize1 = p_stPart->xSize1 + xDelta;
+        p_stPart->xSize2 = p_stPart->xSize2 + xDelta;
+    }
+    ulSize = p_stPart->ulFlags & AGO_C_ulFlagMaskSize;
+    if (ulSize == 0xE00) {
+        MTH_tdxReal xRandom = (MTH_tdxReal)rand() / AGO_C_xRandMax;
+
+        p_stPart->xSize1 = xRandom;
+        p_stPart->xSize2 = xRandom;
+    } else if (ulSize == 0xF00) {
+        MTH_tdxReal xRandom = AGO_fn_xRandomIn(0.200000003f, 0.400000036f);
+
+        p_stPart->xSize1 = xRandom;
+        p_stPart->xSize2 = xRandom;
+    }
+    if (!(p_stPart->xSize1 > 0.0f)) {
+        p_stPart->xSize1 = AGO_C_xMinSize;
+        AGO_fn_vKill(p_stPart);
+    }
+    if (!(p_stPart->xSize2 > 0.0f)) {
+        p_stPart->xSize2 = AGO_C_xMinSize;
+        AGO_fn_vKill(p_stPart);
+    }
+}
+
+/* Évolution de l'opacité xParam70 (champ AGO_C_ulFlagMaskAlpha) : apparition (0x7000) puis tenue (0x8000) puis
+ * extinction (0x3000) ; extinctions à vitesse fixe ou xFadeSpeed (0xC000), scintillement (0x9000), montée
+ * (0xA000), décroissance avec l'âge (0xB000) ; 0xF000 : tuée dès que la trame change. Tuée sous 0 (sauf en
+ * apparition). */
+static void AGO_fn_vProcessAlpha(AGO_tdstPart *p_stPart, MTH_tdxReal *p_xFrame)
+{
+    ubiU32 ulFlags = p_stPart->ulFlags;
+
+    switch (ulFlags & AGO_C_ulFlagMaskAlpha) {
+    case AGO_C_ulAlphaHold:
+        if (GLI_g_xCurrentTime - p_stPart->xBirthTime > p_stPart->xUnknown68)
+            p_stPart->ulFlags = (ulFlags & ~AGO_C_ulFlagMaskAlpha) | 0x3000;
+        break;
+    case AGO_C_ulAlphaFadeIn: {
+        MTH_tdxReal xAlpha = R3_FMA(350.0f, *p_xFrame, p_stPart->xParam70);
+
+        p_stPart->xParam70 = xAlpha;
+        if (!(xAlpha < 255.0f)) {
+            p_stPart->xParam70 = 255.0f;
+            p_stPart->ulFlags = (p_stPart->ulFlags & ~AGO_C_ulFlagMaskAlpha) | AGO_C_ulAlphaHold;
+            p_stPart->xBirthTime = GLI_g_xCurrentTime;
+        }
+        break;
+    }
+    case 0x1000:
+        p_stPart->xParam70 = -R3_FMS(100.0f, *p_xFrame, p_stPart->xParam70);
+        break;
+    case 0x2000:
+        p_stPart->xParam70 = -R3_FMS(160.0f, *p_xFrame, p_stPart->xParam70);
+        break;
+    case 0x3000:
+        p_stPart->xParam70 = -R3_FMS(260.0f, *p_xFrame, p_stPart->xParam70);
+        break;
+    case 0x4000:
+        p_stPart->xParam70 = -R3_FMS(350.0f, *p_xFrame, p_stPart->xParam70);
+        break;
+    case 0x5000:
+        p_stPart->xParam70 = -R3_FMS(850.0f, *p_xFrame, p_stPart->xParam70);
+        break;
+    case 0x6000:
+        p_stPart->xParam70 = -R3_FMS(2500.0f, *p_xFrame, p_stPart->xParam70);
+        break;
+    case 0xF000:
+        if (p_stPart->ulTimeStamp != AGO_g_ulTimerPrevious) {
+            p_stPart->ulFlags = ulFlags | AGO_C_ulFlagDead;
+            p_stPart->xParam70 = 0.0f;
+        }
+        break;
+    case 0x9000:
+        p_stPart->xParam70 = AGO_fn_xRandomIn(100.0f, 155.0f);
+        break;
+    case 0xA000:
+        p_stPart->xParam70 = R3_FMA(100.0f, *p_xFrame, p_stPart->xParam70);
+        break;
+    case 0xB000:
+        p_stPart->xParam70 =
+            255.0f * (1.0f - (GLI_g_xCurrentTime - p_stPart->xBirthTime) / p_stPart->xUnknown68);
+        break;
+    case 0xC000:
+        p_stPart->xParam70 = -R3_FMS(p_stPart->xFadeSpeed, *p_xFrame, p_stPart->xParam70);
+        break;
+    default:
+        break;
+    }
+    if (p_stPart->xParam70 < 0.0f && (p_stPart->ulFlags & AGO_C_ulFlagMaskAlpha) != AGO_C_ulAlphaFadeIn) {
+        p_stPart->ulFlags = p_stPart->ulFlags | AGO_C_ulFlagDead;
+        p_stPart->xParam70 = 0.0f;
+    }
+}
+
+/* 0x14850 : fait avancer la particule ulIndex d'une trame (mouvement selon son type, éclaboussure au sol pour
+ * les particules marquées AGO_C_ulFlagSpawnOnDeath1 quand un matériau de type 7 est connu, tailles, opacité) et
+ * l'affiche si elle n'est pas morte */
+void AGO_vProcessPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
+{
+    AGO_tdstPart *p_stPart = &AGO_g_a_stParts[ulIndex];
+    ubiU32 ulFlags;
+
+    if (AGO_M_ulType(p_stPart->ulFlags) <= 24)
+        AGO_fn_vProcessMove(p_stPart, AGO_g_xFrameParam);
+
+    /* éclaboussure : la particule descendue sous Z = xUnknown68 devient une particule 0x10003100 */
+    ulFlags = p_stPart->ulFlags;
+    if ((ulFlags & AGO_C_ulFlagSpawnOnDeath1) && AGO_g_p_vType7Material != NULL
+        && !(ulFlags & AGO_C_ulFlagSpawnOnDeath2) && !(p_stPart->stInitialPosition.xZ > p_stPart->xUnknown68)) {
+        void *p_vMaterial = AGO_g_p_vType7Material;
+
+        p_stPart->stInitialPosition.xZ = p_stPart->xUnknown68;
+        p_stPart->ulFlags = 0x10003100u;
+        p_stPart->xSize1 = 0.100000001f;
+        p_stPart->xSize2 = 0.100000001f;
+        p_stPart->xBirthTime = GLI_g_xCurrentTime;
+        p_stPart->xParam70 = 250.0f;
+        p_stPart->p_stMaterial = (AGO_tdstMaterial_ *)p_vMaterial;
+    }
+    AGO_fn_vProcessSize(p_stPart, AGO_g_xFrameParam);
+    AGO_fn_vProcessAlpha(p_stPart, &AGO_g_xFrameParam);
+    if (!(p_stPart->ulFlags & AGO_C_ulFlagDead))
+        AGO_vDisplayPart(ulIndex, p_stVpt);
 }
