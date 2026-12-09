@@ -560,9 +560,13 @@ def main():
             if kinds is None:
                 print(f"SAUTÉ {cname} @ {off:#x}")
                 continue
+            fpk = fp.closure(asm, cname)
+            if fpk is None:
+                print(f"SAUTÉ {cname} @ {off:#x} : absente de la construction PowerPC (native seulement ?)")
+                continue
             ret = dt.result_kind(mangled, off, fname, cname)
             # le nombre de cas n'entre pas dans la clé : un résultat obtenu avec au moins o.n cas est repris
-            k = benchcache.key(version, o.seed, off, mangled, kinds, ret, regions_of(off), fp.closure(asm, cname))
+            k = benchcache.key(version, o.seed, off, mangled, kinds, ret, regions_of(off), fpk)
             e = cache.get(k)
             if e is not None and e["result"].get("n", 0) >= o.n and (not o.cov or "cov" in e["result"]):
                 cached.append((off, e["result"], e["line"]))

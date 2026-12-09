@@ -158,7 +158,10 @@ class Fingerprints:
         return res
 
     def closure(self, path, name):
-        """Empreinte de la fonction et de toutes les fonctions recompilées qu'elle appelle."""
+        """Empreinte de la fonction et de toutes les fonctions recompilées qu'elle appelle ; None si la fonction est
+        absente de la construction PowerPC (ex. écrite seulement pour le natif, sous #ifdef R3_NATIVE)."""
+        if path not in self.files or name not in self.files[path][0]:
+            return None
         seen, todo = set(), [(path, name)]
         while todo:
             k = todo.pop()
