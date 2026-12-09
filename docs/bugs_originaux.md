@@ -169,6 +169,16 @@ Vague 13 :
 | `AGO3_CustomRipple::Init` | 0x25e80 | `src/ago/ago3_init_a_v13.c` | trois `bt eq` sur le même test `X == 0` : un axe (0, y, z) tue l'effet | tester le vecteur nul (X, Y, Z) |
 | `AGO3_Smoke::Init` | 0x2fe20 | `src/ago/ago3_init_a_v13.c` | `rand()` tiré puis remplacé par la constante 40 | — |
 
+Vagues 14 à 16 :
+
+| Fonction | Adresse | Fichier | Ce que fait l'original | Ce qui était sans doute voulu |
+|---|---|---|---|---|
+| `GLI_DRV_bGetBackBufferInStretched24BppFormat` | 0xff480 | `src/gli/gli_v14.c` | bandes de centrage calculées sur H − H × (hauteur / largeur de l'affichage) : H au lieu de la largeur demandée (identique pour une vignette carrée) ; colonne de droite non couverte ; tampon d'image obtenu par `GetBackBuffer` jamais rendu (`Release`, fuite d'une référence à chaque capture) | la largeur ; `Release` |
+| `GLI_fn_hInitialize3DEnvironment` | 0x1013a0 | `src/gli/gli_v14.c` | un échec de `GetBackBuffer` rend 0 (« réussi ») sans lire la fréquence ni les capacités | rendre 1 |
+| `Mmg_fn_vInitSpecificBlock` | 0x15d580 | `src/mmg/mmg.c` | mode « remplissage » : 2 mots retirés de la taille, mais le remplissage commence au 5ᵉ mot : il déborde de 2 mots après la fin du bloc | commencer au 3ᵉ mot (ou retirer 4 mots) |
+| `fn_b_WinMain_CreateMainWindow` | 0x17bb00 | `src/main/main_v16.c` | `if (MAIN_g_hRestoringDataBitmap == NULL) MAIN_g_hRestoringDataBitmap = NULL;` : sans effet | libérer l'image si elle existe, puis la remettre à NULL |
+| `WinMain` | 0x17bce0 | `src/main/main_v16.c` | « English » copié dans une variable puis comparé à French, Spanish, Italian, German : seule la branche anglaise des textes de secours peut s'exécuter (traduction espagnole de « Pause » : « Rotura ») | la langue choisie |
+
 ## 2. Lectures de mémoire non initialisée (comportement indéfini)
 
 L'original lit une variable locale jamais écrite, ou recopie de la pile jamais remplie. Sur la vraie machine, la
