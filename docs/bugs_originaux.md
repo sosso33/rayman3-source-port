@@ -178,6 +178,7 @@ Vagues 14 à 16 :
 | `Mmg_fn_vInitSpecificBlock` | 0x15d580 | `src/mmg/mmg.c` | mode « remplissage » : 2 mots retirés de la taille, mais le remplissage commence au 5ᵉ mot : il déborde de 2 mots après la fin du bloc | commencer au 3ᵉ mot (ou retirer 4 mots) |
 | `fn_b_WinMain_CreateMainWindow` | 0x17bb00 | `src/main/main_v16.c` | `if (MAIN_g_hRestoringDataBitmap == NULL) MAIN_g_hRestoringDataBitmap = NULL;` : sans effet | libérer l'image si elle existe, puis la remettre à NULL |
 | `WinMain` | 0x17bce0 | `src/main/main_v16.c` | « English » copié dans une variable puis comparé à French, Spanish, Italian, German : seule la branche anglaise des textes de secours peut s'exécuter (traduction espagnole de « Pause » : « Rotura ») | la langue choisie |
+| `fn_p_stListSelect` | 0x77130 | `src/ai_interp/lists.c` | la liste résultat est recopiée sur n × 4 + 8 octets lus dans la pile au-delà de la liste de travail (reproduit) | copier la taille de la liste |
 
 ## 2. Lectures de mémoire non initialisée (comportement indéfini)
 
