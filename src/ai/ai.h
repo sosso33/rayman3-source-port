@@ -193,13 +193,18 @@ typedef struct tdstDsgMem {
     char *p_cDsgMemBuffer;                /* +0x08 valeurs courantes */
 } tdstDsgMem;
 
+/* Mot d'un élément de tableau en variable de conception : 4 octets dans les données (PowerPC), taille d'un
+ * pointeur en natif, car un élément peut être un pointeur (perso, super-objet… lus par *(void **)). Un scalaire
+ * de 4 octets occupe le début du mot (accès *(ubiS32 *) à l'adresse de l'élément). */
+typedef R3_uintptr_t AI_tdxDsgVarWord;
+
 /* Variable de conception de type tableau (dans la mémoire des variables) : type des éléments, nombre (octet),
- * puis les éléments (4 octets, 3 mots pour un vecteur) */
+ * puis les éléments (un mot AI_tdxDsgVarWord, 3 mots pour un vecteur) */
 typedef struct AI_tdstDsgVarArray {
     ubiU32 eElementType;                  /* +0x00 */
     ubiU8 ucNbElements;                   /* +0x04 (lu en octet : fn_p_stSortArray, fn_ulSizeOfMindDsgVar) */
     ubiU8 aPad05[3];
-    ubiU32 a_ulData[];                    /* +0x08 */
+    AI_tdxDsgVarWord a_ulData[];          /* +0x08 */
 } AI_tdstDsgVarArray;
 R3_CHECK_OFFSET(AI_tdstDsgVarArray, a_ulData, 8);
 

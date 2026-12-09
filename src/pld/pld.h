@@ -147,7 +147,7 @@ typedef struct PLD_tdstFixReload {
 /* Zone de transition, après le premier mot (d_stViewportManagement) et l'ancre a_pvList604 */
 typedef struct PLD_tdstTransitionWorlds {
     struct GLI_tdstTexture_ *p_stLightMapTexture; /* +0x00 */
-    struct GLI_tdstTexture_ *p_stTexture5a594; /* +0x04 → GLI_BIG_GLOBALS->ulUnknown5a594 (rôle inconnu) : relogé, sa
+    struct GLI_tdstTexture_ *p_stTexture5a594; /* +0x04 → GLI_BIG_GLOBALS->p_stTexture5a594 (rôle inconnu) : relogé, sa
                                                  cible a la forme d'une texture (204 octets, comme la précédente) */
     HIE_tdstSuperObject *hDynamicWorld;       /* +0x08 ignoré si le niveau précédent avait une mémoire de transition */
     HIE_tdstSuperObject *hRootSuperObject;    /* +0x0c */

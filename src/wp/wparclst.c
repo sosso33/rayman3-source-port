@@ -295,8 +295,8 @@ WP_tdstGraph *WPG_fn_hBuildOrderedPathFromAtoB(WP_tdstGraph *hGraph, WP_tdstGrap
     ubiS32 lWeight = 0;
     ubiU32 ulCapabilities = 0;
 
-    a_hNodes = (WP_tdstGraphNode **)HMU_fn_p_vMalloc((ubiU32)lNbNodes * 4, WPG_C_ucMemoryChannel);
-    a_hPath = (WP_tdstGraphNode **)HMU_fn_p_vMalloc((ubiU32)lNbNodes * 4, WPG_C_ucMemoryChannel);
+    a_hNodes = (WP_tdstGraphNode **)HMU_fn_p_vMalloc((ubiU32)lNbNodes * sizeof(WP_tdstGraphNode *), WPG_C_ucMemoryChannel);
+    a_hPath = (WP_tdstGraphNode **)HMU_fn_p_vMalloc((ubiU32)lNbNodes * sizeof(WP_tdstGraphNode *), WPG_C_ucMemoryChannel);
     for (i = 0; i < lNbNodes; i++) {
         WP_tdstGraphNode *hNode = hGraph->hFirstElement;
         ubiS32 j;

@@ -462,8 +462,9 @@ void SAV2_fn_vFirstInit(void)
     SAV2_g_a_ucTypeSize[SAV2_C_eTypeShort] = 2;
     SAV2_g_a_ucTypeSize[SAV2_C_eTypeLong] = 4;
     SAV2_g_a_ucTypeSize[SAV2_C_eTypeReal] = 4;
-    SAV2_g_a_ucTypeSize[SAV2_C_eTypeVector] = 4;
-    SAV2_g_a_ucTypeSize[SAV2_C_eTypePointer] = 4;
+    /* tableaux de pointeurs (d_p_stVectors, d_szStrings) : taille d'un pointeur (4 sur la cible d'origine) */
+    SAV2_g_a_ucTypeSize[SAV2_C_eTypeVector] = sizeof(void *);
+    SAV2_g_a_ucTypeSize[SAV2_C_eTypePointer] = sizeof(void *);
 }
 
 /* ======================================================================================================

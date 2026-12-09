@@ -2025,7 +2025,7 @@ GEO_tdstVisualSet *GLI_p_stCreateTMPVisualSet(ubiS32 lNb)
     p_stVisualSet->d_xThresholdsTable = (MTH_tdxReal *)HMU_fn_p_vMalloc((ubiU32)lNb * 4, 1);
     if (p_stVisualSet->d_xThresholdsTable == NULL)
         return NULL;
-    p_stVisualSet->d_p_stLodDefinitions = (void **)HMU_fn_p_vMalloc((ubiU32)lNb * 4, 1);
+    p_stVisualSet->d_p_stLodDefinitions = (void **)HMU_fn_p_vMalloc((ubiU32)lNb * sizeof(void *), 1);
     if (p_stVisualSet->d_p_stLodDefinitions == NULL)
         return NULL;
     p_stVisualSet->xNbLodDefinitions = (ubiS16)lNb;

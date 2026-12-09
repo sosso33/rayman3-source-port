@@ -71,9 +71,9 @@ void GAM_fn_vReAllocSOL(tdstSuperObjectLinks *p_stLinks, ubiU32 ulNbMore)
     MAT_tdstTransformation *d_stMatrix;
     ubiU32 i;
 
-    d_hObj = HMU_fn_p_vMalloc((p_stLinks->ulNbLinksAllocated + ulNbMore) * 4, 0);
-    d_eType = HMU_fn_p_vMalloc((p_stLinks->ulNbLinksAllocated + ulNbMore) * 4, 0);
-    d_ePersistence = HMU_fn_p_vMalloc((p_stLinks->ulNbLinksAllocated + ulNbMore) * 4, 0);
+    d_hObj = HMU_fn_p_vMalloc((p_stLinks->ulNbLinksAllocated + ulNbMore) * sizeof(void *), 0);
+    d_eType = HMU_fn_p_vMalloc((p_stLinks->ulNbLinksAllocated + ulNbMore) * sizeof(ubiS32), 0);
+    d_ePersistence = HMU_fn_p_vMalloc((p_stLinks->ulNbLinksAllocated + ulNbMore) * sizeof(ubiS32), 0);
     d_stMatrix = HMU_fn_p_vMalloc((p_stLinks->ulNbLinksAllocated + ulNbMore) * sizeof(MAT_tdstTransformation), 0);
     for (i = 0; i < p_stLinks->ulNbLinkedObjects; i++) {
         d_hObj[i] = p_stLinks->d_hLinkedObj[i];

@@ -390,7 +390,10 @@ tdstNodeInterpret *fn_p_stListSelect(tdstList *p_stList, char cValue, tdstNodeIn
         else
             fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmListFull, NULL);
     }
-    AI_M_vCopyBySize(p_stList, &stKept, stKept.ucNbElements * 4 + 8);
+    /* (n × 4 + 8 sur la cible d'origine ; en natif, taille des pointeurs et de tdstList, pour recopier au moins
+     * toute la liste) */
+    AI_M_vCopyBySize(p_stList, &stKept,
+                     (ubiS32)(stKept.ucNbElements * sizeof(HIE_tdstSuperObject *) + sizeof(tdstList)));
     return p_stNode;
 }
 

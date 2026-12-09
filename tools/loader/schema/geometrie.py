@@ -46,17 +46,17 @@ def _vertex_transparency(ctx):
     """GEO_tdstGeometricObject.d_dfVertexTransparency : si bVT_Used_As_Sinus_Percent est nul, tableau de listes de
     transparences (MTH_tdxReal **, indexé par ulVTSource du matériau : GLI_fn_d_xStageVT, gli_v12.c), chaque
     liste ayant un réel par point (GLI_fn_vSetArrayAlpha, d_xVT[xPoint]). Nombre de listes non stocké : mots
-    relogés ou nuls consécutifs (au plus 4 étages de transparence, GLI_C_lArrayVTStages)."""
-    if ctx.b(ctx.base + 0x0c) != 0:
-        return None
+    relogés ou nuls consécutifs (au plus 4 étages de transparence, GLI_C_lArrayVTStages). Même disposition si
+    bVT_Used_As_Sinus_Percent est non nul : GLI_vApplySinusToObject (gli_v7.c) lit aussi (MTH_tdxReal **)
+    d_dfVertexTransparency (relevé : mount_4x, menumap, intro_10…)."""
     n = _ptrs_jusqua_cible(ctx, ctx.base + 8, 4)
     return ('float *', n) if n else None
 
 
 def _col_elements(ctx):
     """COL_tdstCollideObject.d_stListOfElements : type de chaque élément dans d_xListOfElementsTypes (1 triangles,
-    7 sphères, 8 boîtes alignées : COL_xGetElementType, col.c). Le format ne permet qu'un type d'élément par
-    tableau : tableau typé seulement si tous les éléments ont le même type."""
+    7 sphères, 8 boîtes alignées : COL_xGetElementType, col.c). Types mêlés : tableau de pointeurs hétérogène (un
+    type par élément ; type inconnu, ex. 0, laissé non typé)."""
     n = ctx.h16(ctx.base + 2)
     if n <= 0 or not ctx.inptr(ctx.base + 0x0c):
         return None
@@ -65,7 +65,7 @@ def _col_elements(ctx):
     t = {1: 'struct COL_tdstElementIndexedTriangles *', 7: 'struct COL_tdstElementSpheres *',
          8: 'struct COL_tdstElementAlignedBoxes *'}
     if len(ts) != 1 or next(iter(ts)) not in t:
-        return None
+        return [t.get(ctx.h16(tl + 2 * i)) for i in range(n)]
     return (t[next(iter(ts))], n)
 
 
@@ -128,6 +128,11 @@ OVR = {
     'GEO_tdstElementIndexedTriangles.d_stListOfFacesNormals': _seq('struct MTH3D_tdstVector', 'xNbFaces'),
     'GEO_tdstElementIndexedTriangles.d_stListOfUV': _seq('struct ACP_tdst2DUVValues', 'xNbElementUV'),
     'GEO_tdstElementIndexedTriangles.d_xIndexUsedByElement': _seq('short', 'xNbIndexUsedByElement'),
+    # aPad1c[0..3] = d_xListOfFacesEdges (vue GLI_tdstIndexedTrianglesView, src/gli/gli.h) : trois n° d'arête par
+    # face (GLI_vComputeEdges) ; relevé : le tableau finit là où commence d_xIndexUsedByElement. aPad1c[4..7] :
+    # toujours nul dans les zones Mac (copié par MOR, src/mor/mor.c). À reporter dans geo.h (code de mor.c).
+    'GEO_tdstElementIndexedTriangles.aPad1c': lambda ctx: ('short', 3 * max(0, ctx.field('xNbFaces')
+                                                                           - (0x10000 if ctx.field('xNbFaces') >= 0x8000 else 0))),
     'GEO_tdstElementIndexedTriangles.d_xStripPoints': _seq('short', 'xValue32'),       # gli_v12.c:673 d_xStripPoints[xVertex], xVertex < xValue32
     'GEO_tdstElementIndexedTriangles.d_xStripUVs':                                       # gli_v12.c:690 d_xStripUVs[xVertex * xNbUVSets + xSet]
         lambda ctx: ('short', max(0, ctx.h16(ctx.base + 0x32)) * max(0, ctx.h16(ctx.base + 8))),

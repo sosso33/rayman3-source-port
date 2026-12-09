@@ -109,7 +109,12 @@ typedef struct SECT_tdstAnchorOfSoundInteractions {
 /* Nœud de la liste des événements sonores (stListOfSoundEvent) */
 typedef struct SECT_tdstSoundEventNode {
     HIE_tdstSuperObject *hSectorFrom;                /* +0x00 secteur d'où l'on vient (NULL : tous) */
-    ubiS32 lSoundEvent;                              /* +0x04 */
+    union {                                          /* +0x04 identifiant dans le fichier, adresse de l'événement
+                                                        sonore après la retouche du chargement
+                                                        (SND_fn_pstGetBlockEventFromId, d_ulSoundEventOffsets) */
+        ubiS32 lSoundEvent;
+        void *hSoundEvent;
+    };
     struct SECT_tdstSoundEventNode *hNextBrother;    /* +0x08 */
 } SECT_tdstSoundEventNode;
 

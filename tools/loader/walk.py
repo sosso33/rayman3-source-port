@@ -14,14 +14,25 @@ STRICT='--strict' in sys.argv
 args=[a for a in sys.argv[1:] if not a.startswith('--')]
 rel=args[0]
 def loadarea(rel):
-    lv=open(os.path.join(M,rel+'.lvl'),'rb').read(); pt=open(os.path.join(M,rel+'.ptr'),'rb').read()
+    """→ zone (sans le premier mot), {décalage: zone cible} des pointeurs internes, externes [(décalage, zone du
+    mot, décalage cible, zone cible)] (MNC_tdstPtrExternal : mots écrits dans une AUTRE zone, déjà chargée)."""
+    lv=open(os.path.join(M,rel+'.lvl'),'rb').read()
     nbext=struct.unpack('>I',lv[:4])[0]; area=lv[4:]
+    if not os.path.exists(os.path.join(M,rel+'.ptr')):
+        # transit.lvl de 4 octets sans .ptr (8 niveaux Mac) : zone vide, aucun pointeur ; MNC ne la charge pas
+        # (PLD_fn_vLoadLevel : p_cTransition NULL, fn_vSetLevelHasTransitionMemory(0))
+        assert not area, rel
+        return area,{},[]
+    pt=open(os.path.join(M,rel+'.ptr'),'rb').read()
     n=struct.unpack('>I',pt[:4])[0]
     ints={}
     for i in range(n):
         t,o=struct.unpack_from('>II',pt,4+8*i); ints[o]=t
-    return area,ints,nbext
-area,PTR,nbext=loadarea(rel)
+    o=4+8*n
+    exts=[struct.unpack_from('>IIII',pt,o+16*i) for i in range(nbext)]
+    return area,ints,exts
+area,PTR,EXTS=loadarea(rel); nbext=len(EXTS)
+EMPTY=not area
 AREA_ID=0 if rel=='fix' else 2 if os.path.basename(rel)=='transit' else 1   # zones MNC : fixe 0, niveau 1, transition 2
 def w(o): return struct.unpack_from('>I',area,o)[0]
 # --- types -----------------------------------------------------------------------------------------------
@@ -81,6 +92,25 @@ def countfield(fields,pname):
         cc=m.group(1).lower()
         if len(cc)>=3 and (cc in pc or pc in cc or cc.rstrip('s') in pc): return (f[0],f[2])
     return None
+def ptrrun(v):
+    """Longueur d'un tableau de pointeurs (T**) : mots relogés consécutifs (au moins 1)."""
+    k=0
+    while v+4*k+4<=len(area) and (v+4*k in PTR): k+=1
+    return max(1,k)
+# Racines données à une AUTRE zone : pointeur typé de cette zone vers la zone z (ex. niveau → transition). Une
+# racine externe est (décalage, type, n) : n éléments de ce type à partir du décalage dans la zone z (comme une
+# annotation (type, n)) ; n = None : tableau de pointeurs dont la longueur se lit dans la zone z (T**).
+EXT_ROOTS=collections.defaultdict(list)
+# Tableaux atteints (longueur connue) : début → {(type des éléments, n, contexte)} ; y compris les tableaux de
+# scalaires désignés par un pointeur (décalages sonores, tables des banques, RND…), dont la longueur n'est écrite
+# nulle part ailleurs. Écrit dans build/loader_claims_<zone>.json (clé arrays). Les scalaires lus au curseur dans
+# le répertoire sont des racines 'T[n]'.
+ARRAYS={}
+# Tampons de variables de conception (tdstDsgVar.p_cDsgMemDefaultInit, tdstDsgMem.p_cDsgMemBuffer(Init)) : début →
+# [(décalage, eDsgVarTypeId)] de toutes les variables, rempli par schema/ia.py (_champs_dsg) ; clé dsgbufs du JSON.
+DSGBUFS={}
+def ext_root(z,v,t,n,ctx):
+    EXT_ROOTS[z].append((v,t,n,ctx))
 def rd(off,sz):
     if sz==1: return area[off]
     if sz==2: return struct.unpack_from('>H',area,off)[0]
@@ -90,6 +120,7 @@ def field(off,t,ctx,fields=None,base=None):
     if p[0]=='arr':
         es=size(p[1])
         if es==0: return
+        if parse(p[1])[0]=='sc': _scalar(off,es*p[2],ctx,t,fields is None); return
         for i in range(p[2]): field(off+i*es,p[1],ctx,None,None)
         return
     if p[0]=='rec':
@@ -101,35 +132,41 @@ def field(off,t,ctx,fields=None,base=None):
         push(off,p[1]); return
     if p[0] in('ptr','fn'):
         if off+4>len(area): return
+        if EXT_SLOTS and off in EXT_SLOTS: EXT_SLOT_FIELD.setdefault(off,set()).add((ctx,t))
         if off in PTR:
             tgt_area=PTR[off]; v=w(off)
             pointee=p[1] if p[0]=='ptr' else 'fn'
             pp=parse(pointee) if pointee not in('fn','void') else (pointee,)
             kind='void' if pointee in('void','fn') or pp[0] in('void','fn') else 'typé'
             if off not in claim or claim[off][0]!='typé': claim[off]=(kind,ctx,pointee)
-            if tgt_area!=AREA_ID: ext_to_fix[kind]+=1; return
+            if tgt_area!=AREA_ID and kind!='typé': ext_to_fix[kind]+=1; return
             if kind=='typé':
-                n=1
+                n=1; tstar=False
                 if not STRICT:
                     if pp[0]=='ptr':          # T** : tableau de pointeurs tant que les mots sont relogés ou nuls
-                        k=0
-                        while v+4*k+4<=len(area) and (v+4*k in PTR):
-                            k+=1
-                        n=max(1,k)
-                        if n>1: nheur['T** suivi']+=1
+                        tstar=True
                     elif fields is not None and ctx.split('.')[-1].startswith(('d_','a_','d')) :
                         cf=countfield(fields,ctx.split('.')[-1])
                         if cf is not None:
                             ft_=[f for f in fields if f[0]==cf[0]][0][1]; c=rd(base+cf[0],size(ft_)); c=c-0x10000 if size(ft_)==2 and c>=0x8000 else c
                             if 1<c<100000: n=c; nheur['compte voisin']+=1
+                if tgt_area!=AREA_ID:
+                    ext_to_fix[kind]+=1; ext_root(tgt_area,v,pointee,None if tstar else n,ctx); return
+                if tstar:
+                    n=ptrrun(v)
+                    if n>1: nheur['T** suivi']+=1
                 es=size(pointee) if pp[0]!='rec' or pp[1] in L else 0
                 if pp[0]=='rec' and pp[1] not in L: return
+                if n>1: ARRAYS.setdefault(v,set()).add((pointee,n,ctx))
                 for i in range(n):
                     if es==0 and i>0: break
                     field(v+i*es,pointee,ctx+'*',None,None)
         return
-    # scalaire
-    n=size(t)
+    _scalar(off,size(t),ctx,t,fields is None)
+def _scalar(off,n,ctx,t,cover):
+    """Scalaires (n octets) : un mot relogé y est réclamé comme entier ; hors instance (racine, élément d'un
+    tableau désigné par un pointeur), les octets comptent comme typés."""
+    if cover and 0<=off<len(area): covered[off:off+n]=b'\x01'*len(covered[off:off+n])
     for o in range(off&~3,off+n,4):
         if o in PTR and o not in claim:
             claim[o]=('inconnu' if UNKNOWN_NAMES.match(ctx.split('.')[-1]) else 'entier',ctx,t)
@@ -196,6 +233,9 @@ def visit(off,rec):
     for fo,ft,fn in fields:
         if ft=='bitfield': continue
         key=rn+'.'+fn
+        if EXT_SLOTS and off+fo in EXT_SLOTS:
+            o_=OVR.get(key) if OVR_ON else None
+            EXT_SLOT_FIELD.setdefault(off+fo,set()).add((key,o_ if isinstance(o_,str) else ft))
         if OVR_ON and key in OVR:
             o=OVR[key]; t2=o(Ctx(off,rec,fo,fn)) if callable(o) else o
             if t2 is None and callable(o): continue
@@ -203,7 +243,11 @@ def visit(off,rec):
                 po=off+fo
                 if po in PTR:
                     claim[po]=('typé',key,'void *[] discriminé')
-                    if PTR[po]!=AREA_ID: ext_to_fix['typé']+=1; continue
+                    if PTR[po]!=AREA_ID:
+                        ext_to_fix['typé']+=1
+                        for i,et in enumerate(t2):
+                            if et: ext_root(PTR[po],w(po)+4*i,et,1,key+'[]')
+                        continue
                     v=w(po)
                     for i,et in enumerate(t2):
                         if et and v+4*i+4<=len(area): field(v+4*i,et,key+'[]',None,None)
@@ -213,14 +257,19 @@ def visit(off,rec):
                 po=off+fo
                 if po in PTR:
                     claim[po]=('typé',key,et+'[]')
-                    if PTR[po]!=AREA_ID: ext_to_fix['typé']+=1; continue
+                    if PTR[po]!=AREA_ID:
+                        ext_to_fix['typé']+=1; ext_root(PTR[po],w(po),et,max(0,min(int(n),1<<20)),key+'[]'); continue
                     es=size(et); v=w(po)
+                    if n!=1: ARRAYS.setdefault(v,set()).add((et,int(n),key))
                     for i in range(max(0,min(int(n),1<<20))):
                         if es==0 or v+i*es>=len(area): break
                         field(v+i*es,et,key+'[]',None,None)
                 continue
             if t2: ft=t2
         if OVR_ON and key=='GEO_tdstGeometricObject.d_stListOfElements' and (off+fo) in PTR and (off+16) in PTR:
+            if PTR[off+fo]!=AREA_ID or PTR[off+16]!=AREA_ID:      # listes dans une autre zone : non rencontré
+                nheur['éléments géométriques dans une autre zone (non suivis)']+=1
+                claim[off+fo]=('typé',key,'void *[] discriminé'); continue
             n=h16(off+38); tl=w(off+16); el=w(off+fo); claim[off+fo]=('typé',key,'void *[] discriminé')
             for i in range(max(0,min(n,4096))):
                 if tl+2*i+2>len(area) or el+4*i+4>len(area): break
@@ -228,8 +277,26 @@ def visit(off,rec):
                 if et: field(el+4*i,'struct '+et+' *',key+'[]',None,None)
             continue
         field(off+fo,ft,key,fields,off)
+# Pointeurs externes (MNC_tdstPtrExternal) écrits DANS cette zone par une zone chargée ensuite (le niveau écrit
+# dans sa zone de transition et dans le fixe) : mots nuls du fichier, absents du .ptr de la zone, que le traducteur
+# doit aussi traiter. EXT_SLOTS : décalage → (zone source, zone cible, décalage cible) ; EXT_SLOT_FIELD : champs
+# d'instances typées qui les contiennent (contrôle : chacun doit tomber dans un champ pointeur).
+EXT_SLOTS={}; EXT_SLOT_FIELD={}
+def _ext_slots():
+    if AREA_ID==1 or EMPTY: return
+    if AREA_ID==2: srcs=[os.path.dirname(rel)+'/'+os.path.basename(os.path.dirname(rel))]
+    else: srcs=[d+'/'+d for d in sorted(os.listdir(M)) if os.path.exists(os.path.join(M,d,d+'.ptr'))]
+    for s_ in srcs:
+        pt=open(os.path.join(M,s_+'.ptr'),'rb').read(); n=struct.unpack('>I',pt[:4])[0]
+        ne=struct.unpack('>I',open(os.path.join(M,s_+'.lvl'),'rb').read(4))[0]
+        for i in range(ne):
+            o,a,to,ta=struct.unpack_from('>IIII',pt,4+8*n+16*i)
+            if a==AREA_ID: EXT_SLOTS.setdefault(o,set()).add((s_,ta,to))
+_ext_slots()
+ROOTS_EXT=[]   # racines données par une autre zone : (décalage, type, contexte d'origine) ; voir level_ext_roots
 def run(roots):
     for off,t in roots: field(off,t,'racine')
+    for off,t,ctx in ROOTS_EXT: field(off,t,ctx)
     while stack:
         off,t=stack.pop(); visit(off,t)
 # --- racines ----------------------------------------------------------------------------------------------
@@ -249,9 +316,18 @@ def _arr(R,c,et,n):
     if c not in PTR: return
     claim[c]=('typé','racine',et+'[]')
     if PTR[c]!=AREA_ID: ext_to_fix['typé']+=1; return
-    if parse(et)[0]=='sc': return
     v=w(c); es=size(et)
+    ARRAYS.setdefault(v,set()).add((et,n,'racine'))
+    if parse(et)[0]=='sc':                                            # tableau de scalaires : une racine T[n]
+        if n>0: R.append((v,f'{et}[{n}]'))
+        return
     for i in range(n): R.append((v+i*es,et))
+def _sc(R,c,t,n=None):
+    """Scalaires lus ou sautés au curseur (dans le répertoire) : racine typée t ou t[n] ; rend la taille."""
+    if n is not None:
+        if n<=0: return 0
+        t=f'{t}[{n}]'
+    R.append((c,t)); return size(t)
 def _anchor(R,c,et):
     """Ancre de liste (PLD_M_vReadStruct, 12 octets) : premier, dernier (et *), nombre."""
     R.append((c,et+' *')); R.append((c+4,et+' *'))
@@ -259,35 +335,36 @@ def fix_roots():
     R=[(0x44,'struct MAT_tdstTransformation *')]                    # PLD_tdstFixHeader.ulUnknown44 → PLD_g_ulFixUnknown44,
                                                                       # relogé, non relu : cible = fin du répertoire, une
                                                                       # transformation identité (forme relevée, 84 octets)
+    _sc(R,0,'unsigned int',4); _sc(R,0x10,'char',44); _sc(R,0x3c,'unsigned int',2)   # reste de PLD_tdstFixHeader
     c=0x48
     _named(R,c,'struct FON_tdstGeneral'); c+=bi(0x640)
-    nlev=w(c); c+=4; ndemo=w(c); c+=4                                 # ucNbLevelNames, ucNumberOfDemos
-    c+=bi(0x378)*(2*ndemo*12+nlev*30+3*30)                            # noms des démos, de leurs niveaux, des niveaux, 3 noms
-    c+=4-(c&3)                                                        # toujours avancé (même aligné)
-    nlang=w(c); c+=4
+    nlev=w(c); ndemo=w(c+4); c+=_sc(R,c,'unsigned int',2)              # ucNbLevelNames, ucNumberOfDemos
+    c+=_sc(R,c,'char',bi(0x378)*(2*ndemo*12+nlev*30+3*30))           # noms des démos, de leurs niveaux, des niveaux, 3 noms
+    c+=_sc(R,c,'unsigned char',4-(c&3))                              # toujours avancé (même aligné)
+    nlang=w(c); c+=_sc(R,c,'unsigned int')
     _arr(R,c,'struct GAM_tdstLanguage',nlang); c+=4                  # GAM_g_stEngineStructure.d_stLanguages
-    nt=w(c); c+=4
+    nt=w(c); c+=_sc(R,c,'unsigned int')
     for i in range(nt): R.append((c,'struct GLI_tdstTexture_ *')); c+=4
-    c+=4*nt                                                           # GLI_g_a_ulTextureChannel
+    c+=_sc(R,c,'unsigned int',nt)                                     # GLI_g_a_ulTextureChannel
     _named(R,c,'struct IPT_tdstInput'); c+=bi(0x358)
     nk=0                                                              # IPT_g_d_stKeyNames : fin uwKey = 0xFFFF
     if c in PTR and PTR[c]==AREA_ID:                                  # (IPT_fn_p_stFindKeyName), comprise
         while struct.unpack_from('>H',area,w(c)+12*nk)[0]!=0xFFFF: nk+=1
     _arr(R,c,'struct IPT_tdstKeyName',nk+1); c+=4
     for i in range(bi(0x350)//4): R.append((c,'struct IPT_tdstEntryElement *')); c+=4   # GAM_g_a_hDebugInputEntries
-    nobj=w(c); c+=4                                                   # PLD_g_stLevelObjectList
+    nobj=w(c); c+=_sc(R,c,'unsigned int')                              # PLD_g_stLevelObjectList
     for i in range(nobj): R.append((c,'struct tdstEngineObject_ *' if 'struct tdstEngineObject_' in L else 'struct tdstEngineObject *')); c+=4
     _named(R,c,'struct RND_tdstRandomStructure'); c+=bi(0x6b8)
-    nsnd=w(c); c+=4
+    nsnd=w(c); c+=_sc(R,c,'unsigned int')
     _arr(R,c,'unsigned int',nsnd); c+=4                               # PLD_g_d_ulFixSoundEventOffsets (non relogés)
-    fs=area[c]; nf=area[c+1]; c+=2                                    # TXT_g_ucFontState, polices chargées
+    fs=area[c]; nf=area[c+1]; c+=_sc(R,c,'unsigned char',2)            # TXT_g_ucFontState, polices chargées
     for i in range(nf): R.append((c,'struct TXT_tdstFont')); c+=bi(0x728)
-    if c&3: c+=4-(c&3)
+    if c&3: c+=_sc(R,c,'unsigned char',4-(c&3))
     for i in range(fs): R.append((c,'struct GLI_tdstTexture_ *')); c+=4   # TXT_g_a_p_stFontTextures
     _named(R,c,'struct VID_tdstVideoList'); c+=bi(0x730)
-    nm=w(c); c+=4                                                     # marqueurs de musique, utilisés en place
+    nm=w(c); c+=_sc(R,c,'unsigned int')                                # marqueurs de musique, utilisés en place
     for i in range(nm): R.append((c,'struct AI_tdstMusicMarkerSlot')); c+=40   # (SND_fn_p_stSetMusicMarkerSlots)
-    c+=bi(0x788)*131                                                  # M2D_g_a_lTextHandles
+    c+=_sc(R,c,'int',131)                                             # M2D_g_a_lTextHandles (bi(0x788) = 4)
     for i in range(4+35): R.append((c,'struct GLI_tdstMaterial_ *')); c+=4   # matériaux du menu, icônes des pages
     ab=c; R.append((c,'struct PLD_tdstAnimSlot *')); c+=4
     return R,c,[(ab,0,1)]
@@ -299,14 +376,15 @@ def _has_transition():
     return has
 def level_roots():
     has=_has_transition()
-    R=[]; c=0x48+bi(0x378)*1024                                       # en-tête, chemin de la vignette
-    c+=4                                                              # GAM_g_bFreezeEngineAtReinit
-    n=w(c); c+=4                                                      # PLD_fn_vReadTextures
+    R=[]; c=_sc(R,0,'struct PLD_tdstLevelHeader')                     # en-tête (0x48)
+    c+=_sc(R,c,'char',bi(0x378)*1024)                                 # chemin de la vignette
+    c+=_sc(R,c,'unsigned int')                                        # GAM_g_bFreezeEngineAtReinit
+    n=w(c); c+=_sc(R,c,'unsigned int')                                # PLD_fn_vReadTextures
     for i in range(1024-n): R.append((c,'struct GLI_tdstTexture_ *')); c+=4
-    c+=4*(1024-n)
+    c+=_sc(R,c,'unsigned int',1024-n)                                 # GLI_g_a_ulTextureChannel
     if not has:
         R.append((c,'struct GLI_tdstTexture_ *')); c+=4              # GLI_g_p_stLightMapTexture
-        R.append((c,'struct GLI_tdstTexture_ *')); c+=4              # GLI_BIG_GLOBALS->ulUnknown5a594 : relogé, sa
+        R.append((c,'struct GLI_tdstTexture_ *')); c+=4              # GLI_BIG_GLOBALS->p_stTexture5a594 : relogé, sa
                                                                       # cible a la forme d'une texture (comme la précédente)
     _named(R,c,'struct PLD_tdstLevelWorlds'); c+=20
     R.append((c,'struct GAM_tdstSubMapPosition *')); c+=4             # GAM_g_p_stFirstSubMapPosition
@@ -316,40 +394,87 @@ def level_roots():
     if not has: _arr(R,c,'struct tdstViewportManagement',5); c+=4    # d_stViewportManagement (GAM_C_lMaxViewport)
     _named(R,c,'struct tdstNodeCameraList'); c+=bi(0x680)           # ancre sautée : liste des caméras (ses maillons
                                                                       # désignent l'ancre comme père)
-    _anchor(R,c,'struct tdstFamilyList'); c+=bi(0x280)
-    _anchor(R,c,'struct tdstAlwaysActiveCharacter'); c+=bi(0x690)
-    if not has: _anchor(R,c,'struct tdstNodeMainCharacter'); c+=bi(0x6a0)   # a_pvList604 (MC_fn_hGetFirstMainCharNode)
+    _named(R,c,'struct tdstAnchorToFamilyList'); c+=bi(0x280)       # ancres (PLD_M_vReadStruct) : racines typées,
+    _named(R,c,'struct tdstAnchorToAlwaysActiveCharacter'); c+=bi(0x690)   # cibles possibles d'un hFather
+    if not has: _named(R,c,'struct tdstAnchorToNodeMainCharacter'); c+=bi(0x6a0)   # a_pvList604 (MC_fn_hGetFirstMainCharNode)
     R.append((c,'struct HIE_tdstSuperObject *')); c+=4               # caméra de mise au point
     _named(R,c,'struct PLD_tdstLevelMisc'); c+=52
     _named(R,c,'struct SAI_tdstInternalStructure'); c+=bi(0x6d0)
     if not has: _named(R,c,'struct PLD_tdstLevelTransitionObjects'); c+=16
-    nm=w(c); c+=4
+    nm=w(c); c+=_sc(R,c,'unsigned int')
     _arr(R,c,'struct GLI_tdstMaterial_ *',nm); c+=4                   # GLI_g_d_hVisualMaterials
     R.append((c,'struct DEMO_tdstSOList *')); c+=4                    # DEMO_g_p_stSOList
-    nfc=w(c); c+=4                                                    # PLD_fn_vReadFixCharacters
+    nfc=w(c); c+=_sc(R,c,'unsigned int')                              # PLD_fn_vReadFixCharacters
     for i in range(nfc):
         R.append((c,'struct HIE_tdstSuperObject *')); c+=4
         R.append((c,'struct MAT_tdstTransformation')); c+=bi(0x710)
         R.append((c,'struct PLD_tdstFixCharacterTail')); c+=8
     ab=c; R.append((c,'struct PLD_tdstAnimSlot *')); c+=4
+    fix_slot_roots(EXTS,1,'fixe(externe):')                            # cibles des mots écrits dans le fixe
     return R,c,[(ab,1,4)]                                             # banques 1 à 4
 def transit_roots():
     """Zone de transition (PLD_fn_vReadTransitionArea) : lue au curseur depuis son début, sans en-tête."""
     R=[]; c=0
     _arr(R,c,'struct tdstViewportManagement',5); c+=4
-    _anchor(R,c,'struct tdstNodeMainCharacter'); c+=bi(0x6a0)
+    _named(R,c,'struct tdstAnchorToNodeMainCharacter'); c+=bi(0x6a0)   # a_pvList604 : cible des hFather des nœuds
     _named(R,c,'struct PLD_tdstTransitionWorlds'); c+=24
     _named(R,c,'struct PLD_tdstTransitionObjects'); c+=16
+    for v,t,n,ctx in level_ext_roots(2): _ext_in(v,t,n,'niveau:'+ctx)
     return R,c,[]
-roots,dirend,banks=fix_roots() if AREA_ID==0 else transit_roots() if AREA_ID==2 else level_roots()
+def _ext_in(v,t,n,ctx):
+    """Racine donnée par une autre zone (EXT_ROOTS de celle-ci) : n éléments de type t à partir de v."""
+    if n is None: n=ptrrun(v)                                         # T** : longueur lue ici
+    es=size(t)
+    if n!=1: ARRAYS.setdefault(v,set()).add((t,n,ctx))
+    for i in range(n if es else 1):
+        if v+i*es<len(area): ROOTS_EXT.append((v+i*es,t,ctx))
+def _fresh_json(src,extra=()):
+    """build/loader_claims_<src>.json de walk.py sur la zone src, refait s'il est périmé (ou d'autres options)."""
+    import subprocess
+    js=os.path.join(BUILD,f'loader_claims_{src.replace("/","_")}.json')
+    opts=sorted(a for a in sys.argv[1:] if a in('--strict','--sans-schema','--novalid'))
+    deps=[os.path.abspath(__file__),os.path.join(BUILD,'loader_layouts.json'),os.path.join(M,src+'.lvl')]+SCHEMA_FILES+list(extra)
+    ok=os.path.exists(js) and os.path.getmtime(js)>=max(map(os.path.getmtime,deps))
+    if ok:
+        dj=json.load(open(js)); ok=dj.get('options')==opts and 'ext_roots' in dj and 'ext_slots' in dj
+    if not ok:
+        subprocess.run([sys.executable,os.path.abspath(__file__),src]+opts,stdout=subprocess.DEVNULL,check=True)
+        dj=json.load(open(js))
+    return dj
+def fix_slot_roots(exts,z,ctx0):
+    """Racines de la zone z données par les pointeurs externes exts (MNC_tdstPtrExternal d'un niveau) écrits dans le
+    FIXE : le type de la cible est celui du champ pointeur du fixe qui reçoit le mot (relevé par walk.py fix, clé
+    ext_slots). Ex. HIE_tdstSuperObject.hVisualBoundingVolume d'un perso du fixe → sphère allouée en fin de niveau."""
+    sl=None
+    for o,a,to,ta in exts:
+        if a!=0 or ta!=z: continue
+        if sl is None:
+            sl=_fresh_json('fix',[os.path.join(M,d,d+'.ptr') for d in os.listdir(M) if os.path.exists(os.path.join(M,d,d+'.ptr'))])['ext_slots']
+        for key,ft in sl.get(str(o),()):
+            p=parse(ft)
+            if p[0]=='ptr' and p[1] not in('void','fn'): ROOTS_EXT.append((to,p[1],ctx0+key))
+def level_ext_roots(z):
+    """Racines de la zone z (transition) données par le niveau du même dossier : pointeurs typés du niveau vers la
+    zone z, relevés par walk.py sur le niveau (build/loader_claims_<niveau>.json, refait s'il est périmé). La zone
+    de transition n'est désignée que par le niveau (le fixe ne la vise pas) ; elle ne désigne que le fixe et
+    elle-même. Ce sont les objets et persos gardés d'un niveau à l'autre (PLD_fn_vMoveCharactersToTransitionWorld)."""
+    d=os.path.dirname(rel); lvl=d+'/'+os.path.basename(d)
+    dj=_fresh_json(lvl)
+    fix_slot_roots(loadarea(lvl)[2],z,'fixe(externe):')      # mots du fixe que le niveau fait viser la transition
+    return [tuple(r) for r in dj['ext_roots'].get(str(z),[])]
+roots,dirend,banks=([],0,[]) if EMPTY else fix_roots() if AREA_ID==0 else transit_roots() if AREA_ID==2 else level_roots()
 # banques d'animations (PLD_fn_vReadAnimationsBanks) : 13 emplacements par banque, puis un mot par emplacement
 # occupé (ulStackSize non nul), dans l'ordre des emplacements ; l'emplacement s va dans la table 12 - s
 # (fn_vChangeStorageBank). Longueur : PLD_tdstAnimSlot.ulNbElements (écarts entre les tables du fixe).
 A3D_SLOT_TYPES=['struct tdstA3dGeneral','struct MTH3D_tdstVector','struct tdstA3dQuaternion','struct tdstA3dHierarchy',
                 'struct tdstA3dNTTO','struct tdstA3dFrame','struct tdstA3dChannel','unsigned short','unsigned int',
-                'struct tdstA3dKeyFrame','void','struct PLA_tdstMorphTask','struct tdstPLA_DeformationElement']
-# 'void' : A3D_g_p_vTable388 (événements ? la forme tdstEvent × ulNbElements échoue dès la 2e à 6e entrée dans le
-# fixe, intro_15 et wood_11 : laissé non typé) ; PLA_tdstMorphTask : A3D_g_p_vTable384, PLA_C_ulMorphDataSize = 38
+                'struct tdstA3dKeyFrame','struct tdstEvent','struct PLA_tdstMorphTask','struct tdstPLA_DeformationElement']
+# tdstEvent : A3D_g_p_vTable388, JAMAIS LU par l'exécutable Mac (seuls fn_vChangeStorageBank et
+# fn_vReinitAnimsStackSizes l'écrivent, PLD_fn_vClearAnimationsBanks l'efface ; aucune autre référence à
+# 0x20f388 ni à la ligne 2 de PLD_g_a_ulAnimBankSlotData). C'est le début de la pile des animations de la banque,
+# où tdstAnim3d, leurs événements, descriptions et sous-animations sont rangés à la suite (relevé : fixe,
+# intro_15, wood_11) : pas un tableau homogène (ulNbElements n'en est pas la longueur). Typé comme UN tdstEvent,
+# l'objet qui s'y trouve dans toutes les zones (déjà atteint par tdstAnim3d.p_stEvents) ; PLA_tdstMorphTask : A3D_g_p_vTable384, PLA_C_ulMorphDataSize = 38
 # (pla_doanim_v11.c) ; tdstPLA_DeformationElement : A3D_g_p_stDeformations (8 octets, champs nommés côté PLA)
 for ab,first,cnt in banks:
     if ab in PTR:
@@ -358,7 +483,7 @@ for ab,first,cnt in banks:
             roots.append((v+20*i,'struct PLD_tdstAnimSlot'))
             if w(v+20*i+8)!=0:
                 et=A3D_SLOT_TYPES[i%13]; n=w(v+20*i+4)
-                if et=='void': roots.append((o,'void *'))
+                if i%13==10: roots.append((o,et+' *'))                # table 388 : un tdstEvent (voir plus haut)
                 else:
                     R=[]; _arr(R,o,et,n); roots+=R
                 o+=4
@@ -374,10 +499,29 @@ print(f'  répertoire : {sum(1 for o in range(0,dirend,4) if o in PTR)} mots rel
 run(roots)
 tot=len(PTR)
 kinds=collections.Counter(c[0] for c in claim.values())
+if EMPTY: print(f'{rel}: zone vide (transit.lvl de 4 octets, sans .ptr) : aucun pointeur')
 print(f'{rel}: taille {len(area)}, pointeurs internes {tot}, fin du répertoire {dirend:#x}')
-print('  atteints', sum(kinds.values()), f'({100*sum(kinds.values())/tot:.1f} %)', dict(kinds))
+print('  atteints', sum(kinds.values()), f'({100*sum(kinds.values())/max(tot,1):.1f} %)', dict(kinds))
+# cibles intérieures au répertoire lu au curseur : chacune doit être le début d'une racine typée (ancres)
+_dt=sorted({w(o) for o in PTR if PTR[o]==AREA_ID and w(o)<dirend})
+_dtn=[t for t in _dt if t not in inst]
+print(f'  cibles dans le répertoire : {len(_dt)}, début d\'instance typée : {len(_dt)-len(_dtn)}',
+      sorted({t2 for t in _dt for t2 in inst.get(t,())}), [hex(t) for t in _dtn[:8]])
+if EXT_SLOTS:
+    def _isptr(ft,key): return parse(ft)[0] in('ptr','fn') or (OVR_ON and key in OVR)
+    _ok=[o for o in EXT_SLOTS if any(_isptr(ft,k) for k,ft in EXT_SLOT_FIELD.get(o,()))]
+    _ko=[o for o in EXT_SLOTS if o not in _ok]
+    print(f'  pointeurs externes écrits dans cette zone par les niveaux : {len(EXT_SLOTS)} mots ; dans un champ '
+          f'pointeur d\'instance typée : {len(_ok)}', collections.Counter(k for o in _ok for k,ft in EXT_SLOT_FIELD[o]).most_common(8),
+          'hors champ pointeur :', [(hex(o),sorted(EXT_SLOT_FIELD.get(o,()))) for o in _ko[:6]])
+if AREA_ID==1 and EXTS:
+    _et=[(a,to) for o,a,to,ta in EXTS if ta==AREA_ID]
+    _etok=sum(1 for a,to in _et if to in inst)
+    _etko=[(a,hex(to)) for a,to in _et if to not in inst]
+    print(f'  pointeurs externes de ce niveau vers lui-même (écrits dans le fixe ou la transition) : {len(_et)} ; cible = '
+          f'début d\'instance typée : {_etok}', _etko[:6])
 print('  dont vers une autre zone (fixe)', dict(ext_to_fix))
-print('  octets couverts par des instances typées', sum(covered), f'({100*sum(covered)/len(area):.1f} %)')
+print('  octets couverts par des instances typées', sum(covered), f"({100*sum(covered)/max(len(area),1):.1f} %)")
 print('  instances', len(inst), 'débuts à plusieurs types', sum(1 for s in inst.values() if len(s)>1))
 print('  heuristiques', dict(nheur)); print('  instances rejetées (forme)', sum(rejects.values()), rejects.most_common(12))
 tc=collections.Counter()
@@ -388,7 +532,11 @@ ck=collections.Counter((c[0],c[1]) for c in claim.values() if c[0]!='typé')
 print('  champs non typés (genre, champ) :'); [print('    ',k,v) for k,v in ck.most_common(25)]
 multi=collections.Counter(tuple(sorted(s)) for s in inst.values() if len(s)>1)
 print('  conflits de types fréquents :'); [print('    ',k,v) for k,v in multi.most_common(10)]
-json.dump({'claim':{str(k):v for k,v in claim.items()}},open(os.path.join(BUILD,f'loader_claims_{rel.replace("/","_")}.json'),'w'))
+json.dump({'claim':{str(k):v for k,v in claim.items()},'ext_roots':{str(z):r for z,r in EXT_ROOTS.items()},
+           'ext_slots':{str(o):sorted(v) for o,v in EXT_SLOT_FIELD.items() if o in EXT_SLOTS},
+           'arrays':{str(o):sorted(v) for o,v in ARRAYS.items()},
+           'dsgbufs':{str(o):v for o,v in DSGBUFS.items()},
+           'options':sorted(a for a in sys.argv[1:] if a in('--strict','--sans-schema','--novalid'))},open(os.path.join(BUILD,f'loader_claims_{rel.replace("/","_")}.json'),'w'))
 if '--diag' in sys.argv:
     seen=collections.Counter()
     for off,ts in list(inst.items()):

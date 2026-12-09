@@ -127,7 +127,7 @@ void fn_vDesactiveAnObject(tdstEngineObject *p_stObject)
     ubiU8 ucFlags;
 
     PLA_fn_vDesInitAllChildOfCharacter(fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame), p_stObject);
-    SND_fn_vKillObjectSound2((ubiS32)fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame),
+    SND_fn_vKillObjectSound2((R3_intptr_t)fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame),
                              SND_g_lObjectTypeVoice);
     ucFlags = p_stObject->h_StandardGame->ucMiscFlags;
     if ((ucFlags & C_ucMiscFlag_01) || !(ucFlags & C_ucMiscFlag_02))
@@ -227,7 +227,7 @@ void fn_vKillEngineObjectOrAlwaysByPointer(tdstEngineObject *p_stObject)
         else
             p_stStdGame->ucMiscFlags &= (ubiU8)~C_ucMiscFlag_ZdeInClashTest;
     }
-    SND_fn_vKillObjectSound2((ubiS32)fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame),
+    SND_fn_vKillObjectSound2((R3_intptr_t)fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame),
                              SND_g_lObjectTypeVoice);
 }
 

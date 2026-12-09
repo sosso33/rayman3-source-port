@@ -38,7 +38,7 @@ extern ubiS32 SND_g_lObjectTypeMenu;
 extern ubiU16 GAM_g_uwNoEventSound;
 
 ubiS32 SND_fn_s32SendRequestSemaphoreSound(ubiS32 lParam, HIE_tdstSuperObject *hSO, R3_intptr_t lChannelObject,
-                                           ubiS32 lType, ubiS32 lEvent, ubiS32 lPriority,
+                                           ubiS32 lType, void *hEvent, ubiS32 lPriority,
                                            void (*p_fnCallback)(ubiS32));
 void PLA_fn_vRefreshGlobalMatrixUnderCharacter(HIE_tdstSuperObject *hSO);
 void fn_v3dDataSetUserEventFlag(tdst3dData *p_st3dData, ubiU8 ucEvent, int iValue, MAT_tdstTransformation *p_stMatrix);
@@ -91,7 +91,7 @@ void fn_vPlayEvent(tdstEvent *p_stEvent, ubiU8 ucMode, HIE_tdstSuperObject *hSO)
             lType = SND_g_lObjectTypeSound;
         if (GAM_g_uwNoEventSound != 0)
             return;
-        SND_fn_s32SendRequestSemaphoreSound(p_stDesc->lSoundParam, hSO, lChannelObject, lType, p_stDesc->lValue, 0,
+        SND_fn_s32SendRequestSemaphoreSound(p_stDesc->lSoundParam, hSO, lChannelObject, lType, p_stDesc->hSoundEvent, 0,
                                             NULL);
         break;
     }

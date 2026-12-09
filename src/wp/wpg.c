@@ -111,7 +111,7 @@ ubiS32 WPG_fn_hRecursiveBuildBestOrderedPathFromAtoB(WP_tdstGraphNode *hNodeA, W
     ubiU32 ulCapabilities;
     ubiS32 lWeight, lBest = WPG_C_lInfiniteWeight, lResult = 0, lSub, lValue, lStatus, i;
 
-    a_hSubPath = (WP_tdstGraphNode **)HMU_fn_p_vMalloc((ubiU32)lNbNodes * 4, WPG_C_ucMemoryChannelPath);
+    a_hSubPath = (WP_tdstGraphNode **)HMU_fn_p_vMalloc((ubiU32)lNbNodes * sizeof(WP_tdstGraphNode *), WPG_C_ucMemoryChannelPath);
     for (i = 0; i < lNbNodes; i++) {
         if (a_hNodes[i] != NULL && hNodeA->m_hWayPoint == a_hNodes[i]->m_hWayPoint) {
             a_hNodes[i] = NULL;
@@ -217,8 +217,8 @@ WP_tdstGraph *WPG_fn_lBuildOrderedPath(WP_tdstGraph *hGraph, WP_tdstWayPoint *hW
 
     if (lNbNodes == 0)
         return NULL;
-    a_hNodes = (WP_tdstGraphNode **)HMU_fn_p_vMalloc((ubiU32)lNbNodes * 4, WPG_C_ucMemoryChannelPath);
-    a_hWayPoints = (WP_tdstWayPoint **)HMU_fn_p_vMalloc((ubiU32)lNbNodes * 4, WPG_C_ucMemoryChannelPath);
+    a_hNodes = (WP_tdstGraphNode **)HMU_fn_p_vMalloc((ubiU32)lNbNodes * sizeof(WP_tdstGraphNode *), WPG_C_ucMemoryChannelPath);
+    a_hWayPoints = (WP_tdstWayPoint **)HMU_fn_p_vMalloc((ubiU32)lNbNodes * sizeof(WP_tdstWayPoint *), WPG_C_ucMemoryChannelPath);
     a_lTypes = (ubiS32 *)HMU_fn_p_vMalloc((ubiU32)lNbNodes * 4, WPG_C_ucMemoryChannelPath);
     a_ulCapabilities = (ubiU32 *)HMU_fn_p_vMalloc((ubiU32)lNbNodes * 4, WPG_C_ucMemoryChannelPath);
     a_lWeights = (ubiS32 *)HMU_fn_p_vMalloc((ubiU32)lNbNodes * 4, WPG_C_ucMemoryChannelPath);

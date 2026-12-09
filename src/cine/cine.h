@@ -19,12 +19,24 @@ typedef struct CINE_tdstEndInfo_ {
     ubiU32 ulUnknown04;                       /* +0x04 tdstState.p_stAnim */
 } CINE_tdstEndInfo_;
 
+struct CINE_tdstChannelLinkAnchor_;
 typedef struct CINE_tdstChannelLink_ {
     HIE_tdstSuperObject *hSuperObject;        /* +0x00 objet attaché (ignoré si nul) */
     ubiS32 lChannel;                          /* +0x04 canal du perso */
-    struct CINE_tdstChannelLink_ *p_stNext;   /* +0x08 */
+    struct CINE_tdstChannelLink_ *p_stNext;   /* +0x08 maillon LST2 : suivant, */
+    struct CINE_tdstChannelLink_ *p_stPrev;   /* +0x0c précédent (relevé dans les zones, non lu par le code), */
+    struct CINE_tdstChannelLinkAnchor_ *p_stFather; /* +0x10 ancre (CINE_tdstCineActor_.p_stFirstChannelLink) */
 } CINE_tdstChannelLink_;
+
+/* Ancre LST2 des objets attachés, incluse dans CINE_tdstCineActor_ à +0x178 (p_stFirstChannelLink…) : cible des
+ * p_stFather. Type décrit pour le chargeur natif (tools/loader/schema), non utilisé par le code. */
+typedef struct CINE_tdstChannelLinkAnchor_ {
+    CINE_tdstChannelLink_ *p_stFirst;         /* +0x00 */
+    CINE_tdstChannelLink_ *p_stLast;          /* +0x04 */
+    ubiS32 lNumber;                           /* +0x08 */
+} CINE_tdstChannelLinkAnchor_;
 R3_CHECK_OFFSET(CINE_tdstChannelLink_, p_stNext, 0x08);
+R3_CHECK_OFFSET(CINE_tdstChannelLink_, p_stFather, 0x10);
 
 typedef struct CINE_tdstCineActor_ {
     ubiU32 ulUnknown000;                      /* +0x000 (lu comme hNextBrother quand l'acteur sert d'animation
@@ -73,13 +85,26 @@ typedef struct CINE_tdstCineActor_ {
     ubiU8 aPad145[3];
     tdstComport *p_stReflexComport;           /* +0x148 comportement de réflexe imposé en fin */
     ubiU8 a_bBeginSound[CINE_C_lNbSoundChannels];  /* +0x14c voix, bruitage, ambiance, musique */
-    ubiS32 a_lBeginSoundEvent[CINE_C_lNbSoundChannels]; /* +0x150 */
+    union {                                   /* +0x150 événements sonores : identifiant dans le fichier, adresse
+                                                 après la retouche du chargement (SND_fn_pstGetBlockEventFromId,
+                                                 décalages d_ulSoundEventOffsets) */
+        ubiS32 a_lBeginSoundEvent[CINE_C_lNbSoundChannels];
+        void *a_hBeginSoundEvent[CINE_C_lNbSoundChannels];
+    };
     ubiU8 a_bEndSound[CINE_C_lNbSoundChannels];    /* +0x160 */
-    ubiS32 a_lEndSoundEvent[CINE_C_lNbSoundChannels];   /* +0x164 */
-    ubiU8 aUnknown174[0x178 - 0x174];
-    struct CINE_tdstChannelLink_ *p_stFirstChannelLink; /* +0x178 objets attachés aux canaux du perso */
-    ubiU8 aUnknown17c[0x184 - 0x17c];
-    struct CINE_tdstCineActor_ *p_stNext;     /* +0x184 */
+    union {                                   /* +0x164 (idem) */
+        ubiS32 a_lEndSoundEvent[CINE_C_lNbSoundChannels];
+        void *a_hEndSoundEvent[CINE_C_lNbSoundChannels];
+    };
+    struct CINE_tdstCine_ *p_stCine;          /* +0x174 cinématique de l'acteur (relevé dans les zones : la même que
+                                                 p_stFather ; non lu par le code) */
+    struct CINE_tdstChannelLink_ *p_stFirstChannelLink; /* +0x178 objets attachés aux canaux du perso (ancre LST2 :
+                                                 premier, */
+    struct CINE_tdstChannelLink_ *p_stLastChannelLink; /* +0x17c dernier (relevé), */
+    ubiS32 lNbChannelLinks;                   /* +0x180 nombre (supposé)) */
+    struct CINE_tdstCineActor_ *p_stNext;     /* +0x184 maillon LST2 : suivant, */
+    struct CINE_tdstCineActor_ *p_stPrev;     /* +0x188 précédent (relevé dans les zones, non lu par le code), */
+    struct CINE_tdstCine_ *p_stFather;        /* +0x18c cinématique (relevé) */
 } CINE_tdstCineActor_;
 R3_CHECK_OFFSET(CINE_tdstCineActor_, hSubAnimInUse, 0x008);
 R3_CHECK_OFFSET(CINE_tdstCineActor_, p_stEngineObject, 0x10c);
@@ -93,14 +118,19 @@ R3_CHECK_OFFSET(CINE_tdstCineActor_, p_stIntelComport, 0x140);
 R3_CHECK_OFFSET(CINE_tdstCineActor_, p_stReflexComport, 0x148);
 R3_CHECK_OFFSET(CINE_tdstCineActor_, a_lBeginSoundEvent, 0x150);
 R3_CHECK_OFFSET(CINE_tdstCineActor_, a_lEndSoundEvent, 0x164);
+R3_CHECK_OFFSET(CINE_tdstCineActor_, p_stCine, 0x174);
+R3_CHECK_OFFSET(CINE_tdstCineActor_, lNbChannelLinks, 0x180);
+R3_CHECK_OFFSET(CINE_tdstCineActor_, p_stFather, 0x18c);
 R3_CHECK_OFFSET(CINE_tdstCineActor_, p_stFirstChannelLink, 0x178);
 R3_CHECK_OFFSET(CINE_tdstCineActor_, p_stNext, 0x184);
 
 typedef struct CINE_tdstCine_ {
-    CINE_tdstCineActor_ *p_stFirstActor;      /* +0x00 */
-    ubiU8 aUnknown04[8];
-    struct CINE_tdstCine_ *p_stNext;          /* +0x0c */
-    ubiU8 aUnknown10[0x18 - 0x10];
+    CINE_tdstCineActor_ *p_stFirstActor;      /* +0x00 ancre LST2 des acteurs : premier, */
+    CINE_tdstCineActor_ *p_stLastActor;       /* +0x04 dernier (relevé dans les zones, non lu par le code), */
+    ubiS32 lNbActors;                         /* +0x08 nombre (supposé) */
+    struct CINE_tdstCine_ *p_stNext;          /* +0x0c maillon LST2 : suivant, */
+    struct CINE_tdstCine_ *p_stPrev;          /* +0x10 précédent (relevé), */
+    struct CINE_tdstCineList_ *p_stFather;    /* +0x14 liste (relevé) */
     ubiU8 bLaunched;                          /* +0x18 mis à 1 par fn_vLaunchEngineCinematics (supposé : lancée) */
     ubiU8 aPad19[3];
     ubiU32 ulUnknown1c;                       /* +0x1c remis à 0 au lancement */
@@ -108,15 +138,18 @@ typedef struct CINE_tdstCine_ {
 } CINE_tdstCine_;
 R3_CHECK_OFFSET(CINE_tdstCine_, p_stNext, 0x0c);
 R3_CHECK_OFFSET(CINE_tdstCine_, ulUnknown1c, 0x1c);
+R3_CHECK_OFFSET(CINE_tdstCine_, p_stFather, 0x14);
 
 typedef struct CINE_tdstCineList_ {
-    CINE_tdstCine_ *p_stFirst;                /* +0x00 */
-    ubiU8 aUnknown04[0x0c - 0x04];
+    CINE_tdstCine_ *p_stFirst;                /* +0x00 ancre LST2 : premier, */
+    CINE_tdstCine_ *p_stLast;                 /* +0x04 dernier (relevé dans les zones, non lu par le code), */
+    ubiS32 lNbCines;                          /* +0x08 nombre (supposé) */
     MAT_tdstTransformation stChannelMatrix;   /* +0x0c matrice globale du canal d'élément de type 6 (PLA_fn_vDoFrame),
                                                  première colonne divisée par l'échelle X ; rôle supposé : caméra */
     HIE_tdstSuperObject *hUnknown60;          /* +0x60 super-objet oublié quand son acteur finit (supposé :
                                                  acteur suivi par la caméra) */
 } CINE_tdstCineList_;
+R3_CHECK_OFFSET(CINE_tdstCineList_, lNbCines, 0x08);
 R3_CHECK_OFFSET(CINE_tdstCineList_, stChannelMatrix, 0x0c);
 R3_CHECK_OFFSET(CINE_tdstCineList_, hUnknown60, 0x60);
 
@@ -146,7 +179,7 @@ void fn_vSetNextStateInState(tdstState *h_State, tdstState *h_NextState);
 void fn_vSetRepeatAnimationInState(tdstState *h_State, ubiU8 ucRepeat);
 void fn_vSetSpeedInState(tdstState *h_State, signed char scSpeed);
 void fn_vInternalChangeComportProcedure(tdstIntelligence *p_stIntell, tdstComport *p_stComport, ubiU8 bKeepGoing);
-ubiS32 SND_fn_s32SendRequestSound(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType, ubiS32 uEvent, ubiS32 lPriority,
+ubiS32 SND_fn_s32SendRequestSound(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType, void *hEvent, ubiS32 lPriority,
                                   void (*p_fnCallback)(ubiS32));
 
 #endif

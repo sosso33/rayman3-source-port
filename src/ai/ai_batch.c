@@ -355,7 +355,7 @@ void AI_fn_vInsertDsgVarInSAI(AI_tdstMind *p_stMind)
 
                 if (*(ubiU32 *)p_cValue == AI_C_ulArrayOfVectors)
                     ulIndex *= 3;
-                AI_fn_vInsertDsgVarValue(p_cValue + 8 + ulIndex * 4, eElementType, uwSaveType);
+                AI_fn_vInsertDsgVarValue(p_cValue + 8 + ulIndex * sizeof(AI_tdxDsgVarWord), eElementType, uwSaveType);
             }
         } else {
             AI_fn_vInsertDsgVarValue(p_cValue, eType, uwSaveType);

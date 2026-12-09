@@ -1,14 +1,19 @@
 """Dispositions i386 (= disposition 32 bits de l'original) de toutes les structures de src/, par clang
 (-fdump-record-layouts-complete, canonique), compilées .c par .c ; fusion dans layouts.json (champs directs)."""
-import subprocess, re, json, glob, sys
+import subprocess, re, json, glob, sys, os
 from concurrent.futures import ThreadPoolExecutor
 CL="/opt/homebrew/opt/llvm/bin/clang"; S="/Volumes/Crucial_X8/decomp/rayman3/recomp/src"
+def norm(t):
+    """clang écrit « (anonymous at CHEMIN:l:c) » dans le type d'un champ et « (unnamed at …) » dans l'en-tête de la
+    disposition : un seul nom, « (unnamed at …) », pour que walk.py visite ces structures et unions. Le chemin
+    (qui dépend du .c compilé) est gardé tel quel : mêmes noms que native_layouts.py (lot traducteur)."""
+    return t.replace("(anonymous at ", "(unnamed at ")
 def parse(text):
     recs={}
     for block in text.split("*** Dumping AST Record Layout")[1:]:
         lines=[l for l in block.splitlines() if "|" in l]
         if not lines: continue
-        head=lines[0].split("|",1)[1].strip()
+        head=norm(lines[0].split("|",1)[1].strip())
         m=re.search(r"\[sizeof=(\d+), align=(\d+)",block)
         if not m: continue
         fields=[]
@@ -21,7 +26,7 @@ def parse(text):
             if ":" in off: fields.append([int(off.split(":")[0]),"bitfield",right.strip()]); continue
             body=right.strip()
             mm=re.match(r"(.*?)\s*(\w+)$",body)
-            fields.append([int(off),mm.group(1) if mm else body,mm.group(2) if mm else ""])
+            fields.append([int(off),norm(mm.group(1) if mm else body),mm.group(2) if mm else ""])
         recs[head]=[int(m.group(1)),fields]
     return recs
 def one(f):

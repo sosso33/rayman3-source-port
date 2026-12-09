@@ -100,7 +100,8 @@ typedef struct CAM_Shooter {
     ubiU8 aUnknown294[4];
     ubiS32 lUnknown298;                    /* +0x298 */
     ubiU8 aUnknown29c[4];
-    ubiS32 lViewFinderVMT;                 /* +0x2a0 copie du paramètre 10 (fn_p_GetViewFinderVMT) */
+    void *p_vViewFinderVMT;                /* +0x2a0 copie du paramètre 10 (fn_p_GetViewFinderVMT) : matériau dont
+                                              le mot +4 est comparé au matériau touché (cam_shooter_modes.c) */
     MTH_tdxReal xUnknown2a4;               /* +0x2a4 */
     MTH_tdxReal xUnknown2a8;               /* +0x2a8 */
 } CAM_Shooter;
@@ -127,7 +128,7 @@ R3_CHECK_OFFSET(CAM_Shooter, lUnknown25c, 0x25c);
 R3_CHECK_OFFSET(CAM_Shooter, ucMode, 0x280);
 R3_CHECK_OFFSET(CAM_Shooter, stUpRayHit, 0x284);
 R3_CHECK_OFFSET(CAM_Shooter, ulComportTime, 0x264);
-R3_CHECK_OFFSET(CAM_Shooter, lViewFinderVMT, 0x2a0);
+R3_CHECK_OFFSET(CAM_Shooter, p_vViewFinderVMT, 0x2a0);
 
 /* Indices de a_ulFlags228 (rôles supposés) */
 #define CSH_C_lFlagAgainstWall 7             /* +0x244 la caméra a été rapprochée par un mur */
@@ -149,8 +150,18 @@ typedef struct CSH_tdstParams {
     MTH_tdxReal xMarioDistance;            /* +0x08 */
     MTH_tdxReal xMarioSpeed;               /* +0x0c */
     MTH_tdxReal a_xValues[20];             /* +0x10 (indices 4 à 23) */
+#if !defined(__SIZEOF_POINTER__) || __SIZEOF_POINTER__ != 4
+    void *p_vViewFinderVMT;                /* natif : le paramètre 10 est un pointeur (matériau du viseur), qui ne
+                                              tient pas dans la case d'un réel */
+#endif
 } CSH_tdstParams;
 #define CSH_M_xParam(i) (((MTH_tdxReal *)&CSH_g_stParams)[i])
+/* Paramètre 10 (fn_p_GetViewFinderVMT) : l'original range le pointeur dans la case du réel n° 10 */
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
+#define CSH_M_p_vViewFinderVMT (*(void **)&CSH_M_xParam(10))
+#else
+#define CSH_M_p_vViewFinderVMT (CSH_g_stParams.p_vViewFinderVMT)
+#endif
 
 extern tdstCineinfo *CSH_g_p_stCurrentCineInfo;
 extern CAM_Shooter CSH_g_a_stShooter[];

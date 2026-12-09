@@ -917,7 +917,7 @@ void CreateType1202AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, voi
         xSize3 = AGO_fn_xRandomIn(25.0f, 20.0f);
         p_stPart = AGO_vCreatePart(23, &stPos.xX, &stDir.xX, 0.5f, xSize2, xSize3, p_vMaterial);
         if (p_stPart != NULL) {
-            p_stPart->ulParam4c = (ubiU32)(uintptr_t)AGO_g_p_vCustomIconMaterial; /* (champ de 32 bits) */
+            p_stPart->p_vMaterial4c = AGO_g_p_vCustomIconMaterial;
             p_stPart->xParam3c = AGO_fn_xRandomIn(120.0f, 80.0f);
             p_stPart->xParam40 = 1.0f;
             p_stPart->xParam44 = AGO_fn_xRandomIn(50.0f, 100.0f);
@@ -1220,7 +1220,7 @@ void CreateType25AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
             R3_CopyWord(&p_stPart->xParam5c, &p_xSet2[2]);
             R3_CopyWord(&p_stPart->xParam70, &p_xSet2[1]);
             p_stPart->xFadeSpeed = 255.0f / p_xSet2[0];
-            p_stPart->ulParam4c = (ubiU32)(uintptr_t)AGO_g_p_vCustomIconMaterial;
+            p_stPart->p_vMaterial4c = AGO_g_p_vCustomIconMaterial;
             p_stPart->xParam3c = stSpeed.xX;
             xParam40 = 40.0f + AGO_g_xUnknown28cb4;
             p_stPart->xParam40 = xParam40;
@@ -1475,7 +1475,7 @@ void CreateType1204AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, voi
     p_stPart = AGO_vCreatePart(0x3014, &stPos.xX, &stSpeed.xX, 0.5f, xSize2, 0.5f * xSize2, p_vMaterial);
     if (p_stPart != NULL) {
         p_stPart->xParam5c = 0.5f;
-        p_stPart->ulParam4c = (ubiU32)(uintptr_t)AGO_g_p_vCustomIconMaterial; /* (champ de 32 bits) */
+        p_stPart->p_vMaterial4c = AGO_g_p_vCustomIconMaterial;
         p_stPart->xParam3c = stSpeed.xX;
         p_stPart->xParam40 = 40.0f;
     }

@@ -438,9 +438,9 @@ void fn_vGetAllCharacterInContactWithThisGeoObj(HIE_tdstSuperObject *hCharacter,
         return;
 
     p_stSector = SECT_M_Sector(fn_h_SectInfoGetCurrentSector(M_hEngineObject(hCharacter)->h_SectInfo));
-    ulNbSectors = *(ubiU32 *)&p_stSector->stListOfSectorsInCollisionInteraction[8];
+    ulNbSectors = (ubiU32)p_stSector->stCollisionInteractions.lNumberOfElements;
     p_stSector = SECT_M_Sector(fn_h_SectInfoGetCurrentSector(M_hEngineObject(hCharacter)->h_SectInfo));
-    hInter = *(struct tdstSectorInteraction **)&p_stSector->stListOfSectorsInCollisionInteraction[0];
+    hInter = (struct tdstSectorInteraction *)p_stSector->stCollisionInteractions.hFirstElement;
     for (; ulNbSectors != 0; hInter = hInter->hNext, ulNbSectors--) {
         for (hNode = SECT_M_Sector(hInter->hSector)->stListOfCharacters.hFirstElement; hNode != NULL;
              hNode = hNode->hNextBrother) {
@@ -543,9 +543,9 @@ void fn_vThisTypeVsThisType(HIE_tdstSuperObject *hCharacter, ubiU16 uwType1, ubi
     }
 
     p_stSector = SECT_M_Sector(fn_h_SectInfoGetCurrentSector(M_hEngineObject(hCharacter)->h_SectInfo));
-    ulNbSectors = *(ubiU32 *)&p_stSector->stListOfSectorsInCollisionInteraction[8];
+    ulNbSectors = (ubiU32)p_stSector->stCollisionInteractions.lNumberOfElements;
     p_stSector = SECT_M_Sector(fn_h_SectInfoGetCurrentSector(M_hEngineObject(hCharacter)->h_SectInfo));
-    hInter = *(struct tdstSectorInteraction **)&p_stSector->stListOfSectorsInCollisionInteraction[0];
+    hInter = (struct tdstSectorInteraction *)p_stSector->stCollisionInteractions.hFirstElement;
     for (; ulNbSectors != 0; hInter = hInter->hNext, ulNbSectors--) {
         for (hNode = SECT_M_Sector(hInter->hSector)->stListOfCharacters.hFirstElement; hNode != NULL;
              hNode = hNode->hNextBrother) {
@@ -658,9 +658,9 @@ void fn_vDetectAllObjectsInThisModule(HIE_tdstSuperObject *hCharacter, COL_tdstC
         return;
 
     p_stSector = SECT_M_Sector(fn_h_SectInfoGetCurrentSector(M_hEngineObject(hCharacter)->h_SectInfo));
-    lNbSectors = *(ubiS32 *)&p_stSector->stListOfSectorsInActivityInteraction[8];
+    lNbSectors = p_stSector->stActivityInteractions.lNumberOfElements;
     p_stSector = SECT_M_Sector(fn_h_SectInfoGetCurrentSector(M_hEngineObject(hCharacter)->h_SectInfo));
-    hInter = *(struct tdstSectorInteraction **)&p_stSector->stListOfSectorsInActivityInteraction[0];
+    hInter = (struct tdstSectorInteraction *)p_stSector->stActivityInteractions.hFirstElement;
     for (; lNbSectors > 0; hInter = hInter->hNext, lNbSectors--) {
         if (*p_lCount >= lMax)
             return;

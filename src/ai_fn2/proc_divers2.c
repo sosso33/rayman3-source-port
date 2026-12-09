@@ -87,7 +87,7 @@ tdstNodeInterpret *fn_p_stSortArray(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
     default:
         return p_stNode;
     }
-    qsort(p_stArray->a_ulData, (R3_size_t)lCount, sizeof(ubiS32), p_fnCompare);
+    qsort(p_stArray->a_ulData, (R3_size_t)lCount, sizeof(p_stArray->a_ulData[0]), p_fnCompare);
     return p_stNode;
 }
 

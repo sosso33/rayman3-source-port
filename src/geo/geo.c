@@ -775,7 +775,7 @@ void GEO_vCreateGeometricObject(GEO_tdstGeometricObject **p_hObj, ubiS16 xNbPoin
     p_stObj->xNbPoints = xNbPoints;
     p_stObj->d_xListOfElementsTypes =
         (ubiS16 *)HMU_fn_p_vMalloc((ubiU32)(xNbElements * 2), GEO_C_ucMemoryChannel);
-    p_stObj->d_stListOfElements = (void **)HMU_fn_p_vMalloc((ubiU32)(xNbElements * 4), GEO_C_ucMemoryChannel);
+    p_stObj->d_stListOfElements = (void **)HMU_fn_p_vMalloc((ubiU32)(xNbElements * sizeof(void *)), GEO_C_ucMemoryChannel);
     ulPointsSize = (ubiU32)(xNbPoints * (ubiS32)sizeof(MTH3D_tdstVector));
     p_stObj->d_stListOfPoints = (MTH3D_tdstVector *)HMU_fn_p_vMalloc(ulPointsSize, GEO_C_ucMemoryChannel);
     p_stObj->d_stListOfPointsNormals = (MTH3D_tdstVector *)HMU_fn_p_vMalloc(ulPointsSize, GEO_C_ucMemoryChannel);
@@ -969,7 +969,7 @@ static GEO_tdstGeometricObject *GEO_fn_p_stAllocTMPGeometricObject(ubiS16 xNbPoi
     p_stObj->xNbElements = xNbElements;
     p_stObj->xNbPoints = xNbPoints;
     p_stObj->d_xListOfElementsTypes = (ubiS16 *)HMU_fn_p_vMalloc((ubiU32)(xNbElements * 2), 1);
-    p_stObj->d_stListOfElements = (void **)HMU_fn_p_vMalloc((ubiU32)(xNbElements * 4), 1);
+    p_stObj->d_stListOfElements = (void **)HMU_fn_p_vMalloc((ubiU32)(xNbElements * sizeof(void *)), 1);
     ulPointsSize = (ubiU32)(xNbPoints * (ubiS32)sizeof(MTH3D_tdstVector));
     p_stObj->d_stListOfPoints = (MTH3D_tdstVector *)HMU_fn_p_vMalloc(ulPointsSize, 1);
     memset(p_stObj->d_stListOfPoints, 0, ulPointsSize);

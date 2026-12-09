@@ -203,8 +203,8 @@ static void CSH_fn_vCastWallRay(CAM_Shooter *p_stShooter, MTH3D_tdstVector *p_st
     fn_CollisionRayCast(p_stShooter->hCamera, p_stOrigin, &stDir, 0);
     if (!CSH_fn_bRayHit())
         return;
-    if (p_stShooter->lViewFinderVMT != 0
-        && AI_g_ulCollideRayResultA == ((void **)(uintptr_t)p_stShooter->lViewFinderVMT)[1])
+    if (p_stShooter->p_vViewFinderVMT != NULL
+        && AI_g_ulCollideRayResultA == ((void **)p_stShooter->p_vViewFinderVMT)[1])
         return;
     xDist = CSH_fn_xNormSqrOpt((AI_g_stCollideRayNormal.xX - p_stOffset->xX) - p_stOrigin->xX,
                                (AI_g_stCollideRayNormal.xY - p_stOffset->xY) - p_stOrigin->xY,

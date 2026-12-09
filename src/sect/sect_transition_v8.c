@@ -89,7 +89,7 @@ void fn_vRemoveCharactersFromTransitionSector(HIE_tdstSuperObject *hSector)
                 p_stStdGame->ucMiscFlags &= (ubiU8)~SECT_C_ucMiscFlagZdeInClashTest;
         }
         /* le moteur son identifie l'objet par l'adresse de son super-objet, sur 32 bits */
-        SND_fn_vKillObjectSound2((ubiS32)(uintptr_t)fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame),
+        SND_fn_vKillObjectSound2((R3_intptr_t)fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame),
                                  SND_g_lObjectTypeVoice);
     }
     if (hToRemove != NULL)

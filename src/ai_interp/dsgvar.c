@@ -258,7 +258,13 @@ ubiU8 fn_ucGetDsgVarGameMaterial(void *p_vData, ubiU8 ucIndex, tdstGetSetParam *
 }
 
 /* 0x176690 — taille en mémoire d'une variable de conception (ucNbElements : pour un tableau) ; 0 si le type est
- * inconnu */
+ * inconnu. Taille NATIVE : sur la cible 32 bits, celle de l'original (pointeur = 4 octets) ; en natif 64 bits, les
+ * types qui portent un pointeur (10, 11, 13 à 20, 22, 23 : lus par *(void **), fn_ucGetDsgVarHandle et autres,
+ * src/ai_engine/dsgvar.c), la liste de persos (tdstList) et les mots des tableaux (AI_tdxDsgVarWord) prennent leur
+ * taille native. Sert aux copies brutes (SAI : AI_fn_vInsertDsgVarValue ; réinitialisation) : les décalages
+ * tdstDsgVarInfo.ulOffsetInDsgMem et tdstDsgVar.ulSize des données, calculés avec les tailles 32 bits, sont à
+ * recalculer par le chargeur natif avec ces tailles. Restent de 4 octets : entiers, réel, capacités (12) et texte
+ * (21, identifiant : fn_ucGetDsgVarText). */
 ubiU32 fn_ulSizeOfDsgVar(ubiU32 eDsgVarTypeId, ubiU8 ucNbElements)
 {
     switch (eDsgVarTypeId) {
@@ -269,14 +275,15 @@ ubiU32 fn_ulSizeOfDsgVar(ubiU32 eDsgVarTypeId, ubiU8 ucNbElements)
     case AI_C_eDsgVarTypeVector:
         return 12;
     case 9:
-        return 8;
-    case 5: case 6: case 7: case 10: case 11: case 12: case 13: case 14: case 15: case 16: case 17: case 18:
-    case 19: case 20: case 21: case 22: case 23:
+        return sizeof(tdstList);
+    case 5: case 6: case 7: case 12: case 21:
         return 4;
+    case 10: case 11: case 13: case 14: case 15: case 16: case 17: case 18: case 19: case 20: case 22: case 23:
+        return sizeof(void *);
     case AI_C_eDsgVarTypeVectorArray:
-        return ucNbElements * 3 * 4 + 8;
+        return ucNbElements * 3 * sizeof(AI_tdxDsgVarWord) + 8;
     case 24: case 25: case 27: case 28: case 29: case 30: case 31: case 32: case 33: case AI_C_eDsgVarTypeLast:
-        return (ucNbElements - 1) * 4 + 12;
+        return (ucNbElements - 1) * sizeof(AI_tdxDsgVarWord) + 8 + sizeof(AI_tdxDsgVarWord);
     default:
         return 0;
     }

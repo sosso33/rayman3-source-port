@@ -29,16 +29,16 @@ CINE_tdstCine_ *CINE_fn_hGetCineAtIndex(ubiS32 lIndex)
 /* Envoie les sons d'un acteur (début ou fin) : les canaux 0 et 2 sont émis par l'acteur, 1 et 3 sans objet.
  * Renvoie le r3 laissé par le dernier envoi (lValue s'il n'y en a pas) : ces fonctions sans préfixe de type
  * sont comparées sur r3 par le banc. */
-static ubiS32 CINE_fn_lSendSounds(HIE_tdstSuperObject *hActor, ubiU8 *a_bSound, ubiS32 *a_lEvent, ubiS32 lValue)
+static ubiS32 CINE_fn_lSendSounds(HIE_tdstSuperObject *hActor, ubiU8 *a_bSound, void **a_hEvent, ubiS32 lValue)
 {
-    if (a_bSound[0] != 0 && a_lEvent[0] != 0)
-        lValue = SND_fn_s32SendRequestSound((R3_intptr_t)hActor, -1, SND_g_lObjectTypeVoice, a_lEvent[0], 0, NULL);
-    if (a_bSound[2] != 0 && a_lEvent[2] != 0)
-        lValue = SND_fn_s32SendRequestSound(CINE_C_lNoObject, -1, SND_g_lObjectTypeAmbiance, a_lEvent[2], 0, NULL);
-    if (a_bSound[1] != 0 && a_lEvent[1] != 0)
-        lValue = SND_fn_s32SendRequestSound((R3_intptr_t)hActor, -1, SND_g_lObjectTypeSound, a_lEvent[1], 0, NULL);
-    if (a_bSound[3] != 0 && a_lEvent[3] != 0)
-        lValue = SND_fn_s32SendRequestSound(CINE_C_lNoObject, -1, SND_g_lObjectTypeMusic, a_lEvent[3], 0, NULL);
+    if (a_bSound[0] != 0 && a_hEvent[0] != NULL)
+        lValue = SND_fn_s32SendRequestSound((R3_intptr_t)hActor, -1, SND_g_lObjectTypeVoice, a_hEvent[0], 0, NULL);
+    if (a_bSound[2] != 0 && a_hEvent[2] != NULL)
+        lValue = SND_fn_s32SendRequestSound(CINE_C_lNoObject, -1, SND_g_lObjectTypeAmbiance, a_hEvent[2], 0, NULL);
+    if (a_bSound[1] != 0 && a_hEvent[1] != NULL)
+        lValue = SND_fn_s32SendRequestSound((R3_intptr_t)hActor, -1, SND_g_lObjectTypeSound, a_hEvent[1], 0, NULL);
+    if (a_bSound[3] != 0 && a_hEvent[3] != NULL)
+        lValue = SND_fn_s32SendRequestSound(CINE_C_lNoObject, -1, SND_g_lObjectTypeMusic, a_hEvent[3], 0, NULL);
     return lValue;
 }
 
@@ -49,7 +49,7 @@ ubiS32 CINE_SendRequestsBeginSounds(CINE_tdstCineActor_ *p_stActor)
 
     SND_fn_vSetPan(CINE_C_lPanBegin);
     hActor = fn_h_StandardGameGetSuperObject(p_stActor->p_stEngineObject->h_StandardGame);
-    return CINE_fn_lSendSounds(hActor, p_stActor->a_bBeginSound, p_stActor->a_lBeginSoundEvent,
+    return CINE_fn_lSendSounds(hActor, p_stActor->a_bBeginSound, p_stActor->a_hBeginSoundEvent,
                                (ubiS32)(R3_intptr_t)hActor);
 }
 
@@ -61,7 +61,7 @@ ubiS32 CINE_SendRequestsEndSounds(CINE_tdstCineActor_ *p_stActor)
 
     hActor = fn_h_StandardGameGetSuperObject(p_stActor->p_stEngineObject->h_StandardGame);
     lValue = SND_fn_vSetPan(CINE_C_lPanEnd);
-    return CINE_fn_lSendSounds(hActor, p_stActor->a_bEndSound, p_stActor->a_lEndSoundEvent, lValue);
+    return CINE_fn_lSendSounds(hActor, p_stActor->a_bEndSound, p_stActor->a_hEndSoundEvent, lValue);
 }
 
 /* 0x1aa160 : vide la liste ; l'original renvoie (sans le vouloir) l'adresse de la structure moteur dans r3 */

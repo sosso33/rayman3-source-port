@@ -682,7 +682,8 @@ typedef struct GLI_tdstInternalGlobalValues_ {
     MTH_tdxReal *d_xRLILightMapU;            /* +0x5a588 coordonnées U de carte d'éclairage, objet suivant */
     GLI_tdstTexture *p_stLightMap;           /* +0x5a58c */
     ubiU32 ulUnknown5a590;                   /* +0x5a590 remis à 0 au choix du matériau multitexture */
-    ubiU32 ulUnknown5a594;                   /* +0x5a594 */
+    GLI_tdstTexture *p_stTexture5a594;       /* +0x5a594 texture (rôle inconnu) : pointeur relogé lu au curseur
+                                                (PLD_fn_vLoadLevel, zone de transition) */
     MAT_tdstTransformation *p_stCameraMatrix; /* +0x5a598 &p_stCurrentCamera->stMatrix */
     MAT_tdstTransformation *p_stCurrentMatrix; /* +0x5a59c matrice de l'objet en cours (HIE_g_p_stCurrentMatrix) */
     ubiU8 aUnknown5a5a0[0x5a648 - 0x5a5a0];

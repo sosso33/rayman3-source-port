@@ -1044,7 +1044,7 @@ void FIL_fn_vLoadPNGFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
         ulRowBytes = png_get_rowbytes(p_stPng, p_stInfo);
         ulChannels = png_get_channels(p_stPng, p_stInfo);
         p_ucImage = (ubiU8 *)HMU_fn_p_vMalloc(ulRowBytes * ulHeight, FIL_C_ucMemoryChannel);
-        d_p_ucRows = (ubiU8 **)HMU_fn_p_vMalloc(ulHeight * 4, FIL_C_ucMemoryChannel);
+        d_p_ucRows = (ubiU8 **)HMU_fn_p_vMalloc(ulHeight * sizeof(ubiU8 *), FIL_C_ucMemoryChannel);
         for (i = 0; i < ulHeight; i++)
             d_p_ucRows[i] = p_ucImage + i * ulRowBytes;
         png_read_image(p_stPng, d_p_ucRows);
@@ -1091,7 +1091,7 @@ void FIL_fn_vSavePNGInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
     png_write_info(p_stPng, p_stInfo);
     p_ucImage = p_stPicture->p_ucData;
     ulRowBytes = png_get_rowbytes(p_stPng, p_stInfo);
-    d_p_ucRows = (ubiU8 **)HMU_fn_p_vMalloc(p_stPicture->ulHeight * 4, FIL_C_ucMemoryChannel);
+    d_p_ucRows = (ubiU8 **)HMU_fn_p_vMalloc(p_stPicture->ulHeight * sizeof(ubiU8 *), FIL_C_ucMemoryChannel);
     for (i = 0; i < p_stPicture->ulHeight; i++)
         d_p_ucRows[i] = p_ucImage + i * ulRowBytes;
     png_write_image(p_stPng, d_p_ucRows);

@@ -20,6 +20,16 @@ struct tdstNodeMainCharacter {
 };
 R3_CHECK_OFFSET(tdstNodeMainCharacter, hFather, 0x10);
 
+/* Ancre de la liste (LST2) des personnages principaux : tdstEngineStructure.a_pvList604, recopiée du répertoire
+ * du niveau ou de la zone de transition (PLD_M_vReadStruct, uwList604Size = 12) ; MC_fn_hGetFirstMainCharNode lit
+ * hFirstElement. Dans les zones, le hFather d'un nœud désigne l'ancre du répertoire. Type décrit pour le chargeur
+ * natif (tools/loader/schema), non utilisé par le code. */
+typedef struct tdstAnchorToNodeMainCharacter {
+    tdstNodeMainCharacter *hFirstElement;     /* +0x00 */
+    tdstNodeMainCharacter *hLastElement;      /* +0x04 */
+    ubiS32 lNumberOfElements;                 /* +0x08 */
+} tdstAnchorToNodeMainCharacter;
+
 void MC_fn_vSetCharacterInMainCharacterNode(tdstNodeMainCharacter *p_stNode, HIE_tdstSuperObject *hCharacter);
 void MC_fn_vSetNewMainCharacter(tdstNodeMainCharacter *p_stNode, HIE_tdstSuperObject *hCharacter);
 tdstNodeMainCharacter *MC_fn_hGetFirstMainCharNode(void);

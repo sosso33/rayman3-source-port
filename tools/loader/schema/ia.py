@@ -147,6 +147,13 @@ def _champs_dsg(ctx, buf, zd, dsgvar):
     info = zd.w(dsgvar + 4)
     n = zd.b(dsgvar + 12)
     out = []
+    # disposition complète du tampon pour le traducteur (walk.DSGBUFS : début → [(décalage, eDsgVarTypeId)]) :
+    # tdstDsgVarInfo = (ulOffsetInDsgMem, eDsgVarTypeId, …) (ReinitDesignerVariables, src/ai_interp/dsgvar.c)
+    m = sys.modules.get('__main__')
+    dl = getattr(m, 'DSGBUFS', None)
+    if dl is not None:
+        dl[buf] = sorted((zd.w(info + 16 * i), zd.w(info + 16 * i + 4)) for i in range(n)
+                         if info + 16 * i + 8 <= len(zd.a))
     for i in range(n):
         if info + 16 * i + 8 > len(zd.a):
             break
@@ -229,12 +236,62 @@ SAI_C_uwTypeMask = 0xfc00
 SAI_ARRAY = {84: 'struct MAT_tdstTransformation *', 12: 'struct MTH3D_tdstVector *'}
 
 
+_dsg_fixe = []
+
+
+def _dsgvar_at(ctx, o):
+    """Type (eDsgVarTypeId) de la variable de conception qui commence à la cible du mot o, si elle est dans un
+    tampon de variables connu : du fixe (walk.py fix, clé dsgbufs) depuis un niveau, ou de la zone courante
+    (walk.DSGBUFS, déjà rempli si le tampon a été parcouru avant)."""
+    m = sys.modules.get('__main__')
+    if m is None or not hasattr(m, 'PTR') or o not in m.PTR:
+        return None
+    v = ctx.w(o)
+    z = _zone_de(ctx, o)
+    if m.PTR[o] == m.AREA_ID:
+        bufs = getattr(m, 'DSGBUFS', {})
+    elif m.PTR[o] == 0 and hasattr(m, '_fresh_json'):
+        if not _dsg_fixe:
+            _dsg_fixe.append({int(k): v_ for k, v_ in m._fresh_json('fix').get('dsgbufs', {}).items()})
+        bufs = _dsg_fixe[0]
+    else:
+        return None
+    for b, vars_ in bufs.items():
+        for off, tid in vars_:
+            if b + off == v:
+                return tid
+            # élément d'un tableau (24 à 34 : eElementType, ucNbElements, éléments de 4 octets à +8 ;
+            # fn_p_vDsgVarArrayElement)
+            if 24 <= tid <= 34 and z is not None and b + off + 8 <= v and (v - b - off - 8) % 4 == 0 \
+                    and v < b + off + 8 + 4 * z.b(b + off + 4):
+                return z.w(b + off)
+    return None
+
+
+def _sai_array(ctx):
+    """Type des éléments et nombre pour une valeur Array de ulSize octets (SAI_fn_bInsertArrayInTable) : les
+    tailles 84 et 12 (SAI_ARRAY) ; sinon, une variable de conception du tampon visé par p_vData
+    (AI_fn_vInsertDsgVarValue copie fn_ulSizeOfDsgVar octets) : pointeur si son type est un pointeur
+    (DSG_PTR), sinon scalaire de ulSize octets."""
+    n = ctx.w(ctx.base + 12)
+    if n in SAI_ARRAY:
+        return SAI_ARRAY[n][:-2], 1
+    tid = _dsgvar_at(ctx, ctx.base + 4)
+    if tid is None:
+        return None
+    if tid in DSG_PTR:
+        return (DSG_PTR[tid], 1) if n == 4 else None
+    if tid == AI_C_eDsgVarTypeVector and n == 12:
+        return 'struct MTH3D_tdstVector', 1
+    return {1: ('unsigned char', 1), 2: ('unsigned short', 1), 4: ('unsigned int', 1)}.get(n)
+
+
 def sai_data(ctx):
     """SAI_tdstListEntry.p_vData : adresse de la valeur enregistrée (souvent un champ intérieur d'une instance),
     de largeur fixée par le type (SAI_fn_bRestoreAnElementFromList, src/sai/sai.c)."""
     t = ctx.u16(ctx.base + 16) & SAI_C_uwTypeMask
     if t == 0x5000:                     # Array : ulSize octets bruts (uValue.stArray.ulSize, +0x0c)
-        return SAI_ARRAY.get(ctx.w(ctx.base + 12), 'void *')
+        return _sai_array(ctx) or 'void *'
     return {0x1000: 'unsigned char *',    # Char : *(ubiU8 *)
             0x8000: 'unsigned char *',    # Bool : octet masqué
             0x2000: 'unsigned short *',   # Short : *(ubiU16 *)
@@ -250,7 +307,7 @@ def sai_value(ctx):
     décalage dans le bloc sinon) ; pas de pointeur pour les autres types."""
     t = ctx.u16(ctx.base + 16) & SAI_C_uwTypeMask
     if t == 0x5000:
-        return SAI_ARRAY.get(ctx.w(ctx.base + 12), 'void *')
+        return _sai_array(ctx) or 'void *'
     if t == 0x7000:
         return 'void *'
     return None

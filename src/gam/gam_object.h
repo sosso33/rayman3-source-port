@@ -584,7 +584,13 @@ R3_CHECK_OFFSET(tdstSuperObjectLinks, d_stPOS_InitOfLinkedObj, 0x68);
 
 /* Description d'un événement (pas de template ; champs d'après le code) */
 typedef struct tdstEventDescription {
-    ubiS32 lValue;                            /* +0x00 référence du son / numéro d'événement utilisateur */
+    union {                                   /* +0x00 */
+        ubiS32 lValue;                        /* numéro d'événement de cinématique ou utilisateur ; pour un son,
+                                                 identifiant dans le fichier (avant la retouche du chargement) */
+        void *hSoundEvent;                    /* son (ucTypeOfEvent 0) : adresse de l'événement sonore, écrite au
+                                                 chargement (SND_fn_pstGetBlockEventFromId, PLD_fn_vLoadFix /
+                                                 PLD_fn_vLoadLevel, décalages d_ulSoundEventOffsets) */
+    };
     ubiU8 ucTypeOfEvent;                      /* +0x04 */
     ubiU8 ucSoundType;                        /* +0x05 */
     ubiU8 ucFirstCall;                        /* +0x06 0xFF : joué aussi à la désinitialisation (supposé) */

@@ -26,7 +26,11 @@ typedef struct GAM_tdstSectorNode {
 /* Nœud de la liste des événements sonores d'un secteur */
 typedef struct GAM_tdstSoundEventNode {
     HIE_tdstSuperObject *hSectorFrom;         /* +0x00 secteur d'où l'on vient (NULL : tous) */
-    ubiS32 lSoundEvent;                       /* +0x04 */
+    union {                                   /* +0x04 identifiant dans le fichier, adresse de l'événement sonore
+                                                 après la retouche du chargement (voir SECT_tdstSoundEventNode) */
+        ubiS32 lSoundEvent;
+        void *hSoundEvent;
+    };
     struct GAM_tdstSoundEventNode *p_stNext;  /* +0x08 */
 } GAM_tdstSoundEventNode;
 
@@ -82,7 +86,7 @@ ubiU8 fn_ucIsAnAlwaysObject(tdstEngineObject *p_stObject);
 ubiU8 fn_bGetIfCharacterIsInAlwaysActiveCharacterListAndDynamicallyActived(HIE_tdstSuperObject *hSO);
 void fn_vInitObjectsWhenPlayerChangeSector(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hNewSector,
                                            HIE_tdstSuperObject *hOldSector);
-ubiS32 SND_fn_s32SendRequestSound(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType, ubiS32 uEvent, ubiS32 lPriority,
+ubiS32 SND_fn_s32SendRequestSound(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType, void *hEvent, ubiS32 lPriority,
                                   void (*p_fnCallback)(ubiS32));
 
 /* ---- Outils ---- */
@@ -498,7 +502,7 @@ void GAM_fn_vSectInfoTestChangeSectorForCharacter(HIE_tdstSuperObject *hSO)
 
             for (; ulCount != 0; ulCount--) {
                 if (p_stEvent->hSectorFrom == hOldSector || p_stEvent->hSectorFrom == NULL)
-                    SND_fn_s32SendRequestSound(-1, -1, SND_g_lObjectTypeAmbiance, p_stEvent->lSoundEvent, 0, NULL);
+                    SND_fn_s32SendRequestSound(-1, -1, SND_g_lObjectTypeAmbiance, p_stEvent->hSoundEvent, 0, NULL);
                 p_stEvent = p_stEvent->p_stNext;
             }
         }

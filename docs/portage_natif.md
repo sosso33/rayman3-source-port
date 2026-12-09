@@ -306,7 +306,7 @@ qu'un petit répertoire de racines, puis le jeu suit les pointeurs.
   - `fn_vInitMaterialAfterBinaryLoad` ;
   - identifiants d'événements sonores remplacés par des adresses, via des tables de décalages non relogés (fixe et
     niveau) ;
-  - 321 à 381 pointeurs écrits dans le fixe par chaque niveau, restaurés au déchargement. Le déchargement teste
+  - pointeurs externes de chaque niveau (≈ 412) : ≈ 405 écrits dans la transition, 32 mots dans le fixe (vague 18 ; l’étude disait 321 à 381 dans le fixe), restaurés au déchargement. Le déchargement teste
     aussi si une valeur tombe dans [début, fin] de la zone ;
   - liens de hiérarchie mis de côté (24 octets par objet) ;
   - données parallèles des banques d'animations.
@@ -460,3 +460,41 @@ Reste, pour les étapes suivantes :
 
 Libjpeg : en natif, `src/fil/fil.h` prend `<jpeglib.h>` de l'hôte ; la source et la destination sur un fichier du
 jeu (`jpeg_stdio_src/dest` de l'original) sont dans `port/glue/jpeg.c`.
+
+### Chargeur natif, vague 18 (2026-12-10) : schéma complet, troncatures 64 bits, traducteur de référence
+
+**Schéma** : 175 zones (fixe, 61 niveaux, 53 transitions non vides, 8 vides) : 99,996 % des 1 821 796 pointeurs
+relogés atteints, 99,99 % typés, aucune instance rejetée ; transitions de 48,7 % à 100 %. La zone de transition
+n'est désignée que par son niveau : walk.py reprend comme racines les pointeurs typés du niveau vers elle
+(`ROOTS_EXT`). Pointeurs externes (`MNC_tdstPtrExternal`, 412 par niveau) lus : environ 405 sont écrits dans la
+transition (objets de transition → objets du niveau), 32 mots seulement dans le fixe. Il n'existe aucune banque
+d'animations `ani%d` (ni Mac ni PC) : les familles sont en banques 0 (fixe), 1 et 2 (niveau). Nouvelles globales de
+walk.py : `DSGBUFS` (tampons de variables de conception : décalage, type de chaque variable), `ARRAYS` (tableaux
+scalaires), `EXTS`. Reste : `PLD_tdstLevelCharacters.p_vUnknown00`, 62 copies SAI de type pointeur (type de la
+variable visée, dans une autre zone), 2 cartes mécaniques de type 0, 55 mots relogés dans des blocs orphelins.
+
+**64 bits (src/, assembleur identique)** : variables de conception à taille native (pointeurs, `tdstList`,
+tableaux au mot `AI_tdxDsgVarWord`), copies SAI et de listes, `p_stTexture5a594`, tableaux de pointeurs alloués à
+4 octets par élément (liens, géométrie, points de passage, fichiers, sauvegardes), champs d'événements sonores en
+union identifiant / adresse. check64 : 3 problèmes, tous le relogement en place de `mnc.c`.
+
+Le chargeur natif devra :
+- recalculer `ulOffsetInDsgMem` et `ulSize` de chaque `tdstDsgVar` (alignement 8) et réagencer les trois tampons
+  (`p_cDsgMemDefaultInit`, `p_cDsgMemBufferInit`, `p_cDsgMemBuffer`) variable par variable ;
+- après le chargement des banques de sons, pour chaque décalage de `PLD_g_d_ulFixSoundEventOffsets` et
+  `d_ulSoundEventOffsets` (les `ulNbTransitionSoundEvents` premiers visent la transition), lire l'identifiant u32
+  du fichier, trouver l'adresse native du champ (membre pointeur de l'union) et y écrire
+  `SND_fn_pstGetBlockEventFromId(id)` ;
+- traiter 0xffffffff (sentinelles) et 0xcdcdcdcd (NULL) dans les champs pointeurs.
+
+**Traducteur de référence** (`tools/loader/translate.py ZONE`, dispositions natives `native_layouts.py`) : fixe et
+intro_15 (avec transition et fixe) traduits vers arm64 ; auto-vérification sans erreur (champs et pointeurs
+relus ; l'aller-retour vers 32 bits gros-boutiste redonne la zone, sauf les 0xcdcdcdcd). Taille native : +29,5 %
+pour le fixe, +20 % pour intro_15 (vrac laissé dans le tampon ; 65 000 et 48 000 unités recopiées, surtout des
+nœuds de l'IA). Manque : réagencement des tampons de variables de conception.
+
+**Chargeur C (étape suivante)** : `gen_loader.py` génère depuis le schéma et les deux dispositions la table des
+types et des champs (≈ 300 types, ≈ 3 000 champs) ; les annotations à fonction deviennent ≈ 20 fonctions C écrites à
+la main ; les lecteurs au curseur sont gardés (`PLD_fn_pvReadPointer` passe par la table) ; passes spécifiques
+(variables de conception, événements sonores, pointeurs externes) ; contrôle : image du chargeur C comparée
+octet par octet à celle de translate.py. Estimation : ≈ 1 500 lignes générées, ≈ 600 écrites à la main.

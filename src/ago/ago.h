@@ -55,7 +55,7 @@ typedef struct AGO_tdstPart {
         MTH3D_tdstVector stParam3c;           /* +0x3c vu comme un vecteur (axes des types 0x2…/0x9…, AGO_vCreatePart) */
     };
     ubiU32 ulUnknown48;                       /* +0x48 */
-    ubiU32 ulParam4c;                         /* +0x4c */
+    void *p_vMaterial4c;                      /* +0x4c reçoit AGO_g_p_vCustomIconMaterial (non relu dans src/) */
     MTH_tdxReal xSize1;                       /* +0x50 */
     MTH_tdxReal xSize2;                       /* +0x54 */
     MTH_tdxReal xParam58;                     /* +0x58 */

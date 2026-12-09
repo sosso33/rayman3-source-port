@@ -215,7 +215,7 @@ tdstNodeInterpret *fn_p_GetViewFinderVMT(HIE_tdstSuperObject *hSO, tdstNodeInter
     tdstGetSetParam stParam;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    *(ubiS32 *)&CSH_M_xParam(10) = stParam.uParam.lValue;
+    CSH_M_p_vViewFinderVMT = stParam.uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     *(ubiS32 *)&CSH_M_xParam(11) = stParam.uParam.lValue;
     return p_stNode;
@@ -814,7 +814,7 @@ void fn_InitBackMode(CAM_Shooter *p_stShooter)
     p_stShooter->xAngle = p_stShooter->xDistance;
     p_stShooter->xUnknown1d0 = 0.0f;
     fn_vSetRealParam(CAM_C_eProcAngleTheta, p_stShooter->xDistance);
-    p_stShooter->lViewFinderVMT = *(ubiS32 *)&CSH_M_xParam(10);
+    p_stShooter->p_vViewFinderVMT = CSH_M_p_vViewFinderVMT;
 }
 
 /* Décalage de position du mode Mario (plus haut à deux joueurs) */

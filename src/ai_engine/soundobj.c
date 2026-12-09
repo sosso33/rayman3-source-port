@@ -326,10 +326,8 @@ ubiU8 fn_bObjectTypeAnimationPosition(R3_intptr_t lObject, R3_intptr_t lOtherObj
 
 /* 0x1b14f0 — paramètres d'atténuation avec la distance (_RollOffParam) d'un objet sonore : remis à zéro (deux
  * mots). fn_bRetObjectLinkBisNull, sa voisine, est en 0x1b1550 */
-ubiU8 fn_bRetObjectRollOffNull(R3_intptr_t lObject, ubiS32 lMicro, ubiS32 lLink)
+ubiU8 fn_bRetObjectRollOffNull(R3_intptr_t lObject, ubiS32 lMicro, ubiS32 *p_lLink)
 {
-    ubiS32 *p_lLink = (ubiS32 *)lLink;
-
     (void)lObject;
     (void)lMicro;
     if (p_lLink == NULL)

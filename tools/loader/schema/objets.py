@@ -25,6 +25,14 @@ def visualset_lods(ctx):
     return ('struct tdstPlayanimLodPatch *', n)
 
 
+def cine_actor_union(ctx):
+    """Unions anonymes de CINE_tdstCineActor_ (src/cine/cine.c), selon leur décalage : +0x114 hCineState
+    (CINE_CheckEndCineActor), +0x138 p_stReflexBegin (comportement), +0x150 / +0x164 identifiants d'événements
+    sonores (entiers dans le fichier, adresses après la retouche d_ulSoundEventOffsets : CINE_SendRequestsBeginSounds)."""
+    return {0x114: 'struct tdstState *', 0x138: 'struct tdstComport *',
+            0x150: 'int[4]', 0x164: 'int[4]'}.get(ctx.fo)
+
+
 OVR = {
     # ---- types d'objets (tdstObjectType, GAM_g_stObjectTypes) ----
     # fn_hGetObjectTypeElement (src/ai_engine/objects.c) parcourt hFirstElement ; ancre LST2 (premier, dernier,
@@ -57,6 +65,13 @@ OVR = {
     'tdstAlwaysActiveCharacter.hPrevBrother': 'struct tdstAlwaysActiveCharacter *',
     # ancre rangée juste après les maillons dans la zone (relevé dans intro_15)
     'tdstAlwaysActiveCharacter.hFather': 'struct tdstAnchorToAlwaysActiveCharacter *',
+    # ---- cinématiques ----
+    'CINE_tdstCineActor_.': cine_actor_union,
+    # ---- personnages principaux (src/mc/mc.c) ----
+    # MC_fn_hGetFirstMainCharNode lit a_pvList604[0], recopiée de l'ancre du répertoire (niveau sans mémoire de
+    # transition, ou zone de transition) ; le hFather des nœuds désigne cette ancre (relevé : décalage 4 de la
+    # zone de transition, racine nommée tdstAnchorToNodeMainCharacter de walk.py)
+    'tdstNodeMainCharacter.hFather': 'struct tdstAnchorToNodeMainCharacter *',
 
     # ---- états et transitions ----
     # fn_hIfExistProhibitedState (src/ai_engine/objects.c) : maillons tdstStateLink (suivant, état)
