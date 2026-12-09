@@ -162,3 +162,183 @@ void R3SYS_LocalTime(R3SYS_DateTime *p_stDateTime)
     p_stDateTime->uwSecond = (uint16_t)stTm.tm_sec;
     p_stDateTime->uwMilliseconds = (uint16_t)(st.tv_nsec / 1000000L);
 }
+
+/* ---- Fichiers ---- */
+#include <dirent.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#if defined(__APPLE__)
+#include <mach-o/dyld.h>
+#endif
+
+struct R3SYS_File {
+    FILE *p_stFile;
+};
+
+R3SYS_File *R3SYS_FileOpen(const char *szHostPath, const char *szMode)
+{
+    FILE *f = fopen(szHostPath, szMode);
+    R3SYS_File *p_stFile;
+    if (f == NULL)
+        return NULL;
+    p_stFile = malloc(sizeof *p_stFile);
+    p_stFile->p_stFile = f;
+    return p_stFile;
+}
+
+int R3SYS_FileClose(R3SYS_File *p_stFile)
+{
+    int r = fclose(p_stFile->p_stFile);
+    free(p_stFile);
+    return r;
+}
+
+size_t R3SYS_FileRead(R3SYS_File *p_stFile, void *p_vDst, size_t ulBytes) { return fread(p_vDst, 1, ulBytes, p_stFile->p_stFile); }
+size_t R3SYS_FileWrite(R3SYS_File *p_stFile, const void *p_vSrc, size_t ulBytes) { return fwrite(p_vSrc, 1, ulBytes, p_stFile->p_stFile); }
+int R3SYS_FileSeek(R3SYS_File *p_stFile, int64_t llOffset, int iOrigin)
+{
+    static const int a_iWhence[3] = {SEEK_SET, SEEK_CUR, SEEK_END};
+    return fseeko(p_stFile->p_stFile, (off_t)llOffset, a_iWhence[iOrigin < 0 || iOrigin > 2 ? 0 : iOrigin]);
+}
+int64_t R3SYS_FileTell(R3SYS_File *p_stFile) { return (int64_t)ftello(p_stFile->p_stFile); }
+int R3SYS_FileEof(R3SYS_File *p_stFile) { return feof(p_stFile->p_stFile); }
+int R3SYS_FileFlush(R3SYS_File *p_stFile) { return fflush(p_stFile->p_stFile); }
+void *R3SYS_FileNative(R3SYS_File *p_stFile) { return p_stFile->p_stFile; }
+
+struct R3SYS_Dir {
+    DIR *p_stDir;
+    char szPath[PATH_MAX];
+};
+
+R3SYS_Dir *R3SYS_DirOpen(const char *szHostPath)
+{
+    DIR *d = opendir(szHostPath);
+    R3SYS_Dir *p_stDir;
+    if (d == NULL)
+        return NULL;
+    p_stDir = malloc(sizeof *p_stDir);
+    p_stDir->p_stDir = d;
+    snprintf(p_stDir->szPath, sizeof p_stDir->szPath, "%s", szHostPath);
+    return p_stDir;
+}
+
+const char *R3SYS_DirNext(R3SYS_Dir *p_stDir, int *p_bIsDir)
+{
+    struct dirent *e;
+    while ((e = readdir(p_stDir->p_stDir)) != NULL) {
+        if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0)
+            continue;
+        if (p_bIsDir) {
+            if (e->d_type == DT_DIR)
+                *p_bIsDir = 1;
+            else if (e->d_type == DT_UNKNOWN || e->d_type == DT_LNK) {
+                char szFull[PATH_MAX];
+                struct stat st;
+                snprintf(szFull, sizeof szFull, "%s/%s", p_stDir->szPath, e->d_name);
+                *p_bIsDir = stat(szFull, &st) == 0 && S_ISDIR(st.st_mode);
+            } else
+                *p_bIsDir = 0;
+        }
+        return e->d_name;
+    }
+    return NULL;
+}
+
+void R3SYS_DirClose(R3SYS_Dir *p_stDir)
+{
+    closedir(p_stDir->p_stDir);
+    free(p_stDir);
+}
+
+void R3SYS_PathStat(const char *szHostPath, R3SYS_Stat *p_stStat)
+{
+    struct stat st;
+    if (stat(szHostPath, &st) != 0) {
+        p_stStat->bExists = p_stStat->bIsDir = 0;
+        p_stStat->llSize = 0;
+        return;
+    }
+    p_stStat->bExists = 1;
+    p_stStat->bIsDir = S_ISDIR(st.st_mode);
+    p_stStat->llSize = (int64_t)st.st_size;
+}
+
+int R3SYS_PathRemove(const char *szHostPath) { return remove(szHostPath); }
+int R3SYS_PathMakeDir(const char *szHostPath)
+{
+    return (mkdir(szHostPath, 0755) == 0 || errno == EEXIST) ? 0 : -1;
+}
+
+static void r3sys_vDirOf(char *szPath)
+{
+    char *p = strrchr(szPath, '/');
+    if (p)
+        *p = '\0';
+}
+
+const char *R3SYS_DataDir(void)
+{
+    static char szDir[PATH_MAX];
+    if (szDir[0] == '\0') {
+        const char *e = getenv("R3_DATA_DIR");
+        if (e && *e)
+            snprintf(szDir, sizeof szDir, "%s", e);
+        else {
+#if defined(__APPLE__)
+            uint32_t ulSize = sizeof szDir;
+            if (_NSGetExecutablePath(szDir, &ulSize) != 0)
+                snprintf(szDir, sizeof szDir, ".");
+#elif defined(__linux__)
+            ssize_t n = readlink("/proc/self/exe", szDir, sizeof szDir - 1);
+            szDir[n > 0 ? n : 0] = '\0';
+#else
+            snprintf(szDir, sizeof szDir, ".");
+#endif
+            r3sys_vDirOf(szDir);
+        }
+        size_t n = strlen(szDir);
+        while (n > 1 && szDir[n - 1] == '/')
+            szDir[--n] = '\0';
+    }
+    return szDir;
+}
+
+const char *R3SYS_UserDir(void)
+{
+    static char szDir[PATH_MAX];
+    if (szDir[0] == '\0') {
+        const char *e = getenv("R3_USER_DIR"), *h = getenv("HOME");
+        if (e && *e)
+            snprintf(szDir, sizeof szDir, "%s", e);
+#if defined(__APPLE__)
+        else
+            snprintf(szDir, sizeof szDir, "%s/Library/Application Support/Rayman3", h ? h : ".");
+#else
+        else if (getenv("XDG_DATA_HOME"))
+            snprintf(szDir, sizeof szDir, "%s/rayman3", getenv("XDG_DATA_HOME"));
+        else
+            snprintf(szDir, sizeof szDir, "%s/.local/share/rayman3", h ? h : ".");
+#endif
+        /* création des dossiers intermédiaires */
+        for (char *p = szDir + 1; *p; p++)
+            if (*p == '/') {
+                *p = '\0';
+                mkdir(szDir, 0755);
+                *p = '/';
+            }
+        mkdir(szDir, 0755);
+    }
+    return szDir;
+}
+
+const char *R3SYS_TempDir(void)
+{
+    const char *t = getenv("TMPDIR");
+    return (t && *t) ? t : "/tmp";
+}
+
+char R3SYS_PathSeparator(void) { return '/'; }

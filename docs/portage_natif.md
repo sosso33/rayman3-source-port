@@ -155,6 +155,22 @@ Le banc ne les voyait pas manquer : il appelle l'original pour toute fonction no
   (`_stTimerCount`) ;
 - `GetLocalTime`, les chaînes Win32, `GlobalAlloc`.
 
+**Fichiers et chemins**, sur la couche système, qui porte aussi les primitives de fichiers, de dossiers et
+d'emplacements :
+- `port/r3_path.c` : traduction des chemins à la Windows. Elle gère le lecteur, `\` et `/` mêlés, et un dossier
+  courant virtuel (`chdir`, `getcwd`, `SetCurrentDirectoryA` ne changent jamais celui de l'hôte). La casse est
+  résolue composant par composant.
+- Exécutable virtuel `C:\Rayman3\Rayman3.exe`. `\Rayman3\…` correspond au dossier des données (`R3_DATA_DIR`,
+  sinon le dossier de l'exécutable). `\Rayman3\SaveGame` et `\Rayman3\Options`, ainsi que tout autre chemin
+  absolu, correspondent au dossier de l'utilisateur (`R3_USER_DIR`, sinon `~/Library/Application Support/Rayman3`
+  ou le dossier XDG).
+- `port/win32_files.c` : `fopen` et apparentées, `_open`/`_read`/`_close`/`_filelength`, `FindFirstFileA`,
+  `_findfirst` de MacDoze, `GetModuleFileNameA`, `GetVolumeInformationA`.
+- En natif, `src/platform/r3_port.h` renomme les fonctions de fichiers du jeu en `R3_fopen`… (section `R3_NATIVE`).
+  La bibliothèque C de l'hôte reste intacte pour libpng et les autres.
+- Les noms décorés des classes C++ du portage (`R3_GetMacGame`…) ne servent qu'au banc : en natif, `port/` définit
+  le nom lisible.
+
 **Déjà écrit** (`port/r3_services.c`) :
 - `R3_New`, `R3_NewArray`, `R3_Delete`, `R3_DeleteArray` ;
 - `R3_MemMove` ;

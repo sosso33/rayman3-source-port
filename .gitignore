@@ -6,3 +6,4 @@ r3env.sparsebundle/
 .DS_Store
 __pycache__/
 *.pyc
+port/compile_flags.txt

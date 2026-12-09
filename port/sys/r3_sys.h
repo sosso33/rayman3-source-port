@@ -57,4 +57,40 @@ typedef struct R3SYS_DateTime {
 } R3SYS_DateTime;
 void R3SYS_LocalTime(R3SYS_DateTime *p_stDateTime);
 
+/* ---- Fichiers (chemins de l'HÔTE, déjà traduits par port/r3_path.c) ----
+ * Les fichiers ouverts sont des flux opaques ; R3SYS_FileOpen prend un mode à la fopen (« rb », « wb », « r+b »…). */
+typedef struct R3SYS_File R3SYS_File;
+R3SYS_File *R3SYS_FileOpen(const char *szHostPath, const char *szMode);
+int R3SYS_FileClose(R3SYS_File *p_stFile);
+size_t R3SYS_FileRead(R3SYS_File *p_stFile, void *p_vDst, size_t ulBytes);
+size_t R3SYS_FileWrite(R3SYS_File *p_stFile, const void *p_vSrc, size_t ulBytes);
+int R3SYS_FileSeek(R3SYS_File *p_stFile, int64_t llOffset, int iOrigin);   /* 0 début, 1 courant, 2 fin ; 0 si réussi */
+int64_t R3SYS_FileTell(R3SYS_File *p_stFile);
+int R3SYS_FileEof(R3SYS_File *p_stFile);
+int R3SYS_FileFlush(R3SYS_File *p_stFile);
+void *R3SYS_FileNative(R3SYS_File *p_stFile);  /* FILE* de l'hôte si le dorsal en a un (libpng, libjpeg), sinon NULL */
+
+/* Répertoires : énumération des noms (sans « . » ni « .. »). */
+typedef struct R3SYS_Dir R3SYS_Dir;
+R3SYS_Dir *R3SYS_DirOpen(const char *szHostPath);
+const char *R3SYS_DirNext(R3SYS_Dir *p_stDir, int *p_bIsDir);   /* NULL à la fin ; chaîne valable jusqu'au suivant */
+void R3SYS_DirClose(R3SYS_Dir *p_stDir);
+
+typedef struct R3SYS_Stat {
+    int bExists, bIsDir;
+    int64_t llSize;
+} R3SYS_Stat;
+void R3SYS_PathStat(const char *szHostPath, R3SYS_Stat *p_stStat);
+int R3SYS_PathRemove(const char *szHostPath);   /* 0 si réussi */
+int R3SYS_PathMakeDir(const char *szHostPath);  /* 0 si réussi ou déjà là */
+
+/* Emplacements de l'hôte (chemins absolus, sans séparateur final) :
+ *   données du jeu : R3_DATA_DIR, sinon dossier de l'exécutable ;
+ *   données de l'utilisateur (sauvegardes, options) : R3_USER_DIR, sinon le dossier usuel de la plate-forme ;
+ *   temporaires. */
+const char *R3SYS_DataDir(void);
+const char *R3SYS_UserDir(void);
+const char *R3SYS_TempDir(void);
+char R3SYS_PathSeparator(void);
+
 #endif
