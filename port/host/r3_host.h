@@ -1,0 +1,67 @@
+/*
+ * port/host/r3_host.h — fenêtre et entrées de l'hôte : interface du portage, un dorsal par plate-forme.
+ *
+ * Dorsal actuel : SDL3 (port/host/sdl3/, décision du 2026-12-09). Ni l'émulation Win32 (port/win32_window.c), ni
+ * DirectInput (port/dinput8.c), ni le reste du portage n'appellent SDL : seulement cette interface. Choix à la
+ * construction : variable R3_HOST de tools/native/build.sh.
+ *
+ * Conventions :
+ *   - touches : codes de balayage de DirectInput (DIK_…, 0 à 255), ceux que le jeu attend de son clavier ; le dorsal
+ *     traduit les siens ;
+ *   - souris : déplacement relatif cumulé depuis la dernière lecture, boutons 0 (gauche), 1 (droit), 2 (milieu) ;
+ *   - manettes : axes de -32768 à 32767 (X, Y, Z, Rx, Ry, Rz), boutons 0 à 31, croix en centièmes de degré (-1 au
+ *     repos), comme DIJOYSTATE ;
+ *   - R3HOST_PumpEvents met à jour l'état ; le portage le lit ensuite (pas de rappels).
+ */
+#ifndef R3_HOST_H
+#define R3_HOST_H
+
+#include <stdint.h>
+
+int R3HOST_Init(void);                          /* 1 si réussi */
+void R3HOST_Quit(void);
+
+/* ---- Fenêtre (une seule) ---- */
+int R3HOST_WindowCreate(const char *szTitle, int iWidth, int iHeight, int bFullScreen);
+void R3HOST_WindowSetTitle(const char *szTitle);
+void R3HOST_WindowGetSize(int *p_iWidth, int *p_iHeight);
+void *R3HOST_WindowNative(void);                /* objet de fenêtre du dorsal (pour le rendu) */
+void R3HOST_WindowRaise(void);
+
+/* ---- Événements ---- */
+void R3HOST_PumpEvents(void);
+int R3HOST_IsQuitRequested(void);               /* fermeture de la fenêtre demandée */
+int R3HOST_HasFocus(void);
+
+/* ---- Clavier (codes DIK) ---- */
+int R3HOST_KeyIsDown(uint8_t ucDik);
+void R3HOST_KeyboardState(uint8_t a256_ucKeys[256]);   /* 0x80 si enfoncée, 0 sinon (comme DirectInput) */
+int R3HOST_KeyToChar(uint8_t ucDik, int bShift, char *p_cChar);   /* caractère produit (disposition de l'hôte) */
+void R3HOST_LockState(int *p_bCapsLock, int *p_bNumLock);         /* verrouillages actifs */
+
+/* ---- Souris ---- */
+void R3HOST_MouseRelative(int32_t *p_lDx, int32_t *p_lDy, int32_t *p_lWheel);   /* puis remis à zéro */
+uint32_t R3HOST_MouseButtons(void);             /* bit 0 gauche, 1 droit, 2 milieu */
+void R3HOST_MousePosition(int32_t *p_lX, int32_t *p_lY);   /* dans la fenêtre */
+void R3HOST_MouseWarp(int32_t lX, int32_t lY);
+void R3HOST_MouseSetCaptured(int bCaptured);    /* curseur retenu dans la fenêtre et masqué */
+
+/* ---- Manettes ---- */
+#define R3HOST_C_lMaxPads 4
+typedef struct R3HOST_PadState {
+    int32_t a6_lAxes[6];                        /* X, Y, Z, Rx, Ry, Rz */
+    int32_t lPov;                               /* croix : centièmes de degré, -1 au repos */
+    uint32_t ulButtons;                         /* bit n : bouton n */
+} R3HOST_PadState;
+int R3HOST_PadCount(void);
+const char *R3HOST_PadName(int iPad);
+void R3HOST_PadGuid(int iPad, uint8_t a16_ucGuid[16]);  /* identifiant stable de l'appareil */
+int R3HOST_PadNbButtons(int iPad);
+int R3HOST_PadNbAxes(int iPad);
+int R3HOST_PadHasForceFeedback(int iPad);
+void R3HOST_PadGetState(int iPad, R3HOST_PadState *p_stState);
+/* Retour de force : force constante de -10000 à 10000 (DirectInput), durée en millisecondes (0 : jusqu'à l'arrêt) */
+void R3HOST_PadRumble(int iPad, int32_t lMagnitude, uint32_t ulDurationMs);
+void R3HOST_PadRumbleStop(int iPad);
+
+#endif

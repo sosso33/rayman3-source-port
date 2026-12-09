@@ -21,14 +21,22 @@ for f in "$ROOT"/src/*/*.c; do
     $CC $FLAGS '-D_Static_assert(a,b)=' "$f" -o "$O/obj/$(echo "$rel" | tr / _).o" 2>>"$O/compile.log" || fail=$((fail+1))
 done
 # couche du portage (port/) : compilée avec les avertissements
+# colle côté jeu (port/glue/ : compilée comme src/, avec les en-têtes du jeu)
+for f in "$ROOT"/port/glue/*.c; do
+    [ -f "$f" ] || continue
+    $CC $FLAGS '-D_Static_assert(a,b)=' "$f" -o "$O/obj/port_glue_$(basename "$f").o" 2>>"$O/compile.log" || fail=$((fail+1))
+done
 # dorsal de la couche système (port/sys/<R3_SYS>/ : fils, verrous, temps) ; posix par défaut
 R3_SYS=${R3_SYS:-posix}
-for f in "$ROOT"/port/*.c "$ROOT"/port/sys/"$R3_SYS"/*.c; do
+# dorsal de l'hôte (port/host/<R3_HOST>/ : fenêtre et entrées) ; SDL3 par défaut
+R3_HOST=${R3_HOST:-sdl3}
+HOST_CFLAGS="-I/opt/homebrew/opt/sdl3/include"
+for f in "$ROOT"/port/*.c "$ROOT"/port/sys/"$R3_SYS"/*.c "$ROOT"/port/host/"$R3_HOST"/*.c; do
     [ -f "$f" ] || continue
-    $CC --target=arm64-apple-macos11 -c -O0 -Wall -Wextra -I "$ROOT/port" "$f" \
+    $CC --target=arm64-apple-macos11 -c -O0 -Wall -Wextra -I "$ROOT/port" $HOST_CFLAGS "$f" \
         -o "$O/obj/port_$(basename "$(dirname "$f")")_$(basename "$f").o" 2>>"$O/compile.log" || fail=$((fail+1))
 done
-LIBS="/opt/homebrew/opt/libpng/lib/libpng16.a /opt/homebrew/opt/jpeg-turbo/lib/libjpeg.a -lz"
+LIBS="/opt/homebrew/opt/libpng/lib/libpng16.a /opt/homebrew/opt/jpeg-turbo/lib/libjpeg.a -lz -L/opt/homebrew/opt/sdl3/lib -lSDL3"
 echo "compilation : $fail échec(s) ; tailles 32 bits figées : $(wc -l < "$O/static_sizes.txt" | tr -d ' ')"
 # premier essai sans alias : la liste des non-définis sert à choisir les alias (tools/native/gen_aliases.py)
 $CC --target=arm64-apple-macos11 "$O"/obj/*.o $LIBS -o "$O/r3" 2> "$O/link0.log"

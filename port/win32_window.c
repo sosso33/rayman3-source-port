@@ -1,0 +1,276 @@
+/*
+ * port/win32_window.c — fenêtre, messages, clavier, curseur et GDI Win32 vus par le jeu, servis par l'interface
+ * de l'hôte (port/host/r3_host.h ; dorsal SDL3). Déclarations côté jeu : src/platform/r3_port.h.
+ *
+ * Messages : la fenêtre et sa procédure appartenaient à la couche C++ du portage Mac (CMacGame). Ici, PeekMessageA
+ * pompe les événements de l'hôte et laisse la colle du jeu (port/glue/) reporter focus et fermeture dans la
+ * structure du jeu (EngMain_g_stMainInfo) ; aucun message n'est rendu au jeu.
+ *
+ * GDI : le jeu ne s'en sert que pour l'image « restauration des données » à la reprise du focus en plein écran
+ * (fn_vDisplayRestoringDataBitmap) ; sans effet ici (le rendu passera par la couche de rendu).
+ */
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "host/r3_host.h"
+
+void R3GLUE_vSyncHostState(void);     /* port/glue/r3_glue.c (côté jeu) */
+
+/* ---- Messages ---- */
+typedef struct R3_MSG {               /* = src/platform/r3_port.h */
+    void *hWnd;
+    uint32_t uiMessage, wParam;
+    int32_t lParam;
+    uint32_t ulTime;
+    int32_t a2_lPoint[2];
+} R3_MSG;
+
+static int r3_bQuitPosted;
+
+int32_t PeekMessageA(R3_MSG *p_stMsg, void *hWnd, uint32_t uiFilterMin, uint32_t uiFilterMax, uint32_t uiRemove)
+{
+    (void)p_stMsg; (void)hWnd; (void)uiFilterMin; (void)uiFilterMax; (void)uiRemove;
+    R3HOST_PumpEvents();
+    R3GLUE_vSyncHostState();
+    return 0;
+}
+
+int32_t TranslateMessage(const R3_MSG *p_stMsg) { (void)p_stMsg; return 0; }
+int32_t DispatchMessageA(const R3_MSG *p_stMsg) { (void)p_stMsg; return 0; }
+int32_t DefWindowProcA(void *hWnd, uint32_t uiMessage, uint32_t wParam, int32_t lParam)
+{
+    (void)hWnd; (void)uiMessage; (void)wParam; (void)lParam;
+    return 0;
+}
+void PostQuitMessage(int32_t lExitCode) { (void)lExitCode; r3_bQuitPosted = 1; }
+int R3_bQuitPosted(void) { return r3_bQuitPosted || R3HOST_IsQuitRequested(); }
+
+int32_t MessageBoxA(void *hWnd, const char *szText, const char *szCaption, uint32_t ulType)
+{
+    (void)hWnd; (void)ulType;
+    fprintf(stderr, "[%s] %s\n", szCaption ? szCaption : "Rayman 3", szText ? szText : "");
+    return 1;                                     /* IDOK */
+}
+
+/* ---- Fenêtre ---- */
+typedef struct R3_RECT {
+    int32_t lLeft, lTop, lRight, lBottom;
+} R3_RECT;
+
+int32_t SetWindowTextA(void *hWnd, const char *szText) { (void)hWnd; R3HOST_WindowSetTitle(szText); return 1; }
+int32_t UpdateWindow(void *hWnd) { (void)hWnd; return 1; }
+int32_t SetForegroundWindow(void *hWnd) { (void)hWnd; R3HOST_WindowRaise(); return 1; }
+
+int32_t GetClientRect(void *hWnd, R3_RECT *p_stRect)
+{
+    int w, h;
+    (void)hWnd;
+    R3HOST_WindowGetSize(&w, &h);
+    p_stRect->lLeft = p_stRect->lTop = 0;
+    p_stRect->lRight = w;
+    p_stRect->lBottom = h;
+    return 1;
+}
+
+int32_t GetWindowRect(void *hWnd, int32_t *a4_lRect)
+{
+    int w, h;
+    (void)hWnd;
+    R3HOST_WindowGetSize(&w, &h);
+    a4_lRect[0] = a4_lRect[1] = 0;
+    a4_lRect[2] = w;
+    a4_lRect[3] = h;
+    return 1;
+}
+
+void *GetModuleHandleA(const char *szModule) { (void)szModule; return (void *)(intptr_t)0x400000; }
+
+/* ---- Curseur ---- */
+int32_t GetCursorPos(int32_t *a2_lPoint)
+{
+    R3HOST_MousePosition(&a2_lPoint[0], &a2_lPoint[1]);
+    return 1;
+}
+int32_t SetCursorPos(int32_t lX, int32_t lY) { R3HOST_MouseWarp(lX, lY); return 1; }
+
+/* ---- Clavier : touches virtuelles (VK) ↔ codes DIK ---- */
+#define VK_BACK 0x08
+#define VK_TAB 0x09
+#define VK_RETURN 0x0D
+#define VK_SHIFT 0x10
+#define VK_CONTROL 0x11
+#define VK_MENU 0x12
+#define VK_PAUSE 0x13
+#define VK_CAPITAL 0x14
+#define VK_ESCAPE 0x1B
+#define VK_SPACE 0x20
+#define VK_NUMLOCK 0x90
+#define VK_SCROLL 0x91
+
+/* VK d'un code DIK (MapVirtualKeyEx, type 1 : code de balayage → touche virtuelle, sans distinguer gauche et
+ * droite), disposition QWERTY des codes de balayage */
+static uint8_t r3_a256_ucVkOfDik[256];
+
+static void r3_vInitVkTable(void)
+{
+    static const char szRow1[] = "1234567890", szRowQ[] = "QWERTYUIOP", szRowA[] = "ASDFGHJKL", szRowZ[] = "ZXCVBNM";
+    uint8_t *t = r3_a256_ucVkOfDik;
+    if (t[0x01])
+        return;
+    for (int i = 0; i < 10; i++)
+        t[0x02 + i] = (uint8_t)szRow1[i];
+    for (int i = 0; i < 10; i++)
+        t[0x10 + i] = (uint8_t)szRowQ[i];
+    for (int i = 0; i < 9; i++)
+        t[0x1E + i] = (uint8_t)szRowA[i];
+    for (int i = 0; i < 7; i++)
+        t[0x2C + i] = (uint8_t)szRowZ[i];
+    for (int i = 0; i < 10; i++)
+        t[0x3B + i] = (uint8_t)(0x70 + i);        /* F1 à F10 */
+    t[0x57] = 0x7A;                               /* F11 */
+    t[0x58] = 0x7B;                               /* F12 */
+    t[0x01] = VK_ESCAPE;
+    t[0x0C] = 0xBD;                               /* VK_OEM_MINUS */
+    t[0x0D] = 0xBB;                               /* VK_OEM_PLUS */
+    t[0x0E] = VK_BACK;
+    t[0x0F] = VK_TAB;
+    t[0x1A] = 0xDB;                               /* VK_OEM_4 [ */
+    t[0x1B] = 0xDD;                               /* VK_OEM_6 ] */
+    t[0x1C] = VK_RETURN;
+    t[0x1D] = VK_CONTROL;
+    t[0x27] = 0xBA;                               /* VK_OEM_1 ; */
+    t[0x28] = 0xDE;                               /* VK_OEM_7 ' */
+    t[0x29] = 0xC0;                               /* VK_OEM_3 ` */
+    t[0x2A] = VK_SHIFT;
+    t[0x2B] = 0xDC;                               /* VK_OEM_5 \ */
+    t[0x33] = 0xBC;                               /* VK_OEM_COMMA */
+    t[0x34] = 0xBE;                               /* VK_OEM_PERIOD */
+    t[0x35] = 0xBF;                               /* VK_OEM_2 / */
+    t[0x36] = VK_SHIFT;
+    t[0x37] = 0x6A;                               /* VK_MULTIPLY */
+    t[0x38] = VK_MENU;
+    t[0x39] = VK_SPACE;
+    t[0x3A] = VK_CAPITAL;
+    t[0x45] = VK_NUMLOCK;
+    t[0x46] = VK_SCROLL;
+    t[0x47] = 0x24; t[0x48] = 0x26; t[0x49] = 0x21;   /* pavé sans verrouillage : début, haut, page haut */
+    t[0x4A] = 0x6D;                               /* VK_SUBTRACT */
+    t[0x4B] = 0x25; t[0x4C] = 0x0C; t[0x4D] = 0x27;   /* gauche, VK_CLEAR, droite */
+    t[0x4E] = 0x6B;                               /* VK_ADD */
+    t[0x4F] = 0x23; t[0x50] = 0x28; t[0x51] = 0x22;   /* fin, bas, page bas */
+    t[0x52] = 0x2D; t[0x53] = 0x2E;                   /* insertion, suppression */
+    t[0x56] = 0xE2;                               /* VK_OEM_102 */
+    t[0x9C] = VK_RETURN;
+    t[0x9D] = VK_CONTROL;
+    t[0xB5] = 0x6F;                               /* VK_DIVIDE */
+    t[0xB7] = 0x2C;                               /* VK_SNAPSHOT */
+    t[0xB8] = VK_MENU;
+    t[0xC5] = VK_PAUSE;
+    t[0xC7] = 0x24; t[0xC8] = 0x26; t[0xC9] = 0x21; t[0xCB] = 0x25; t[0xCD] = 0x27;
+    t[0xCF] = 0x23; t[0xD0] = 0x28; t[0xD1] = 0x22; t[0xD2] = 0x2D; t[0xD3] = 0x2E;
+    t[0xDB] = 0x5B; t[0xDC] = 0x5C; t[0xDD] = 0x5D;   /* VK_LWIN, VK_RWIN, VK_APPS */
+}
+
+uint32_t MapVirtualKeyExA(uint32_t ulCode, uint32_t ulMapType, void *hKeyboardLayout)
+{
+    (void)hKeyboardLayout;
+    r3_vInitVkTable();
+    if (ulMapType == 1 && ulCode < 256)           /* MAPVK_VSC_TO_VK */
+        return r3_a256_ucVkOfDik[ulCode];
+    if (ulMapType == 0)                           /* MAPVK_VK_TO_VSC */
+        for (int i = 1; i < 256; i++)
+            if (r3_a256_ucVkOfDik[i] == ulCode)
+                return (uint32_t)i;
+    return 0;
+}
+
+/* Une touche virtuelle est enfoncée si l'une des touches DIK qui la produisent l'est. */
+static int r3_bVkDown(int32_t lVk)
+{
+    r3_vInitVkTable();
+    for (int i = 1; i < 256; i++)
+        if (r3_a256_ucVkOfDik[i] == (uint8_t)lVk && R3HOST_KeyIsDown((uint8_t)i))
+            return 1;
+    return 0;
+}
+
+int16_t GetAsyncKeyState(int32_t lVirtualKey) { return r3_bVkDown(lVirtualKey) ? (int16_t)0x8000 : 0; }
+
+int16_t GetKeyState(int32_t lVirtualKey)
+{
+    int bCaps, bNum;
+    int16_t w = r3_bVkDown(lVirtualKey) ? (int16_t)0x8000 : 0;
+    R3HOST_LockState(&bCaps, &bNum);
+    if ((lVirtualKey == VK_CAPITAL && bCaps) || (lVirtualKey == VK_NUMLOCK && bNum))
+        w |= 1;                                   /* bit de basculement */
+    return w;
+}
+
+/* ToAsciiEx : caractère de la touche (code DIK ulScanCode) d'après la disposition de l'hôte ; Maj (et le
+ * verrouillage des majuscules pour les lettres) d'après l'état de touches passé par le jeu. */
+int32_t ToAsciiEx(uint32_t ulVirtualKey, uint32_t ulScanCode, const uint8_t *p_ucKeyState, uint16_t *p_uwChar,
+                  uint32_t ulFlags, void *hKeyboardLayout)
+{
+    char c;
+    int bShift = (p_ucKeyState[VK_SHIFT] & 0x80) != 0;
+    (void)ulFlags; (void)hKeyboardLayout;
+    if (ulVirtualKey >= 'A' && ulVirtualKey <= 'Z' && (p_ucKeyState[VK_CAPITAL] & 1))
+        bShift = !bShift;
+    if (p_ucKeyState[VK_CONTROL] & 0x80)
+        return 0;
+    if (!R3HOST_KeyToChar((uint8_t)ulScanCode, bShift, &c))
+        return 0;
+    *p_uwChar = (uint8_t)c;
+    return 1;
+}
+
+int32_t GetKeyboardLayoutNameA(char *szLayoutName) { strcpy(szLayoutName, "00000409"); return 1; }
+void *LoadKeyboardLayoutA(const char *szLayoutName, uint32_t ulFlags)
+{
+    (void)szLayoutName; (void)ulFlags;
+    return (void *)(intptr_t)0x04090409;
+}
+
+/* ---- GDI (image de restauration : sans effet) ---- */
+typedef struct R3_PAINTSTRUCT {
+    void *hDC;
+    int32_t bErase;
+    R3_RECT stPaint;
+    int32_t bRestore, bIncUpdate;
+    uint8_t a32_ucReserved[32];
+} R3_PAINTSTRUCT;
+
+static int r3_lFakeDC;
+void *BeginPaint(void *hWnd, R3_PAINTSTRUCT *p_stPaint)
+{
+    (void)hWnd;
+    memset(p_stPaint, 0, sizeof *p_stPaint);
+    p_stPaint->hDC = &r3_lFakeDC;
+    return &r3_lFakeDC;
+}
+int32_t EndPaint(void *hWnd, const R3_PAINTSTRUCT *p_stPaint) { (void)hWnd; (void)p_stPaint; return 1; }
+void *GetDC(void *hWnd) { (void)hWnd; return &r3_lFakeDC; }
+int32_t ReleaseDC(void *hWnd, void *hDC) { (void)hWnd; (void)hDC; return 1; }
+void *CreateCompatibleDC(void *hDC) { (void)hDC; return &r3_lFakeDC; }
+int32_t DeleteDC(void *hDC) { (void)hDC; return 1; }
+void *SelectObject(void *hDC, void *hObject) { (void)hDC; (void)hObject; return NULL; }
+int32_t BitBlt(void *hDstDC, int32_t lX, int32_t lY, int32_t lWidth, int32_t lHeight, void *hSrcDC, int32_t lSrcX,
+               int32_t lSrcY, uint32_t ulRop)
+{
+    (void)hDstDC; (void)lX; (void)lY; (void)lWidth; (void)lHeight; (void)hSrcDC; (void)lSrcX; (void)lSrcY; (void)ulRop;
+    return 1;
+}
+int32_t DrawTextA(void *hDC, const char *szText, int32_t lCount, R3_RECT *p_stRect, uint32_t ulFormat)
+{
+    (void)hDC; (void)szText; (void)lCount; (void)p_stRect; (void)ulFormat;
+    return 0;
+}
+uint32_t SetTextColor(void *hDC, uint32_t ulColor) { (void)hDC; (void)ulColor; return 0; }
+int32_t GetObjectA(void *hObject, int32_t lSize, void *p_vObject)
+{
+    (void)hObject;
+    if (p_vObject && lSize > 0)
+        memset(p_vObject, 0, (size_t)lSize);     /* BITMAP vide : l'appelant ne dessine rien */
+    return 0;
+}

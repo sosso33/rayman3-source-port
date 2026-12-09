@@ -171,6 +171,22 @@ d'emplacements :
 - Les noms décorés des classes C++ du portage (`R3_GetMacGame`…) ne servent qu'au banc : en natif, `port/` définit
   le nom lisible.
 
+**Fenêtre et entrées** (SDL3, décision du 2026-12-09) :
+- `port/host/r3_host.h` : interface de l'hôte (fenêtre, événements, clavier en codes DIK, souris, manettes,
+  vibration). Dorsal `port/host/sdl3/`, choisi par `R3_HOST` dans `tools/native/build.sh`. Rien d'autre que le
+  dorsal n'appelle SDL.
+- `port/win32_window.c` : messages, `GetAsyncKeyState`/`GetKeyState`, `MapVirtualKeyExA`/`ToAsciiEx` (tables
+  DIK ↔ touches virtuelles, caractère selon la disposition de l'hôte), curseur, titre, rectangles. Le GDI (image de
+  restauration à la reprise du focus) est sans effet.
+- `port/dinput8.c` : DirectInput 8 aux places des tables de méthodes du jeu (`src/ino/ino.h`).
+  - Appareils : un clavier, une souris, et une manette par manette de l'hôte, avec plage et zone morte des axes.
+  - Force constante rendue par la vibration de l'hôte.
+  - GUID et formats `c_dfDI*` servis comme imports `R3_IMP_…`.
+- `port/glue/r3_glue.c`, colle côté jeu, compilée avec les en-têtes de `src/` : `main`, qui fait ce que faisait
+  CMacGame. Il crée la fenêtre et le sémaphore de dessin, remplit `EngMain_g_stMainInfo`, puis appelle les trois
+  points d'entrée du jeu. Le focus et la fermeture sont reportés à chaque `PeekMessageA`. L'ordre exact de CMacGame
+  (C++, non décompilé) reste à vérifier.
+
 **Déjà écrit** (`port/r3_services.c`) :
 - `R3_New`, `R3_NewArray`, `R3_Delete`, `R3_DeleteArray` ;
 - `R3_MemMove` ;
