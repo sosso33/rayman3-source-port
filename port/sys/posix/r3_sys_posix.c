@@ -342,3 +342,19 @@ const char *R3SYS_TempDir(void)
 }
 
 char R3SYS_PathSeparator(void) { return '/'; }
+
+/* ---- Navigateur ---- */
+#include <spawn.h>
+extern char **environ;
+
+int R3SYS_OpenUrl(const char *szUrl)
+{
+    pid_t pid;
+#if defined(__APPLE__)
+    char *a_szArgs[] = {"open", (char *)szUrl, NULL};
+    return posix_spawnp(&pid, "open", NULL, NULL, a_szArgs, environ) == 0;
+#else
+    char *a_szArgs[] = {"xdg-open", (char *)szUrl, NULL};
+    return posix_spawnp(&pid, "xdg-open", NULL, NULL, a_szArgs, environ) == 0;
+#endif
+}

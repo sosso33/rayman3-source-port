@@ -1,7 +1,7 @@
 /*
  * port/r3_path.c — chemins du jeu → chemins de l'hôte.
  *
- * Le jeu manipule des chemins à la Windows, parfois mêlés de « / » (« %s\%s/* ») :
+ * Le jeu manipule des chemins à la Windows, parfois mêlés de « / » (« %s\%s/(étoile) ») :
  *   - lecteur facultatif (« C: »), séparateurs « \ » ou « / », chemins relatifs au dossier courant ;
  *   - le dossier courant est VIRTUEL (chdir, getcwd, SetCurrentDirectoryA) : le jeu ne change jamais celui de l'hôte ;
  *   - GetModuleFileNameA rend un exécutable virtuel dans R3_C_szVirtualRoot ; le dossier du jeu y correspond.

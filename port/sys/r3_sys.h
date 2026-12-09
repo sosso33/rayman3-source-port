@@ -93,4 +93,7 @@ const char *R3SYS_UserDir(void);
 const char *R3SYS_TempDir(void);
 char R3SYS_PathSeparator(void);
 
+/* Ouvre une adresse web dans le navigateur de l'hôte (ShellExecute du jeu : site du jeu) ; 1 si lancé */
+int R3SYS_OpenUrl(const char *szUrl);
+
 #endif
