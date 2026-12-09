@@ -31,7 +31,10 @@ R3_SYS=${R3_SYS:-posix}
 # dorsal de l'hôte (port/host/<R3_HOST>/ : fenêtre et entrées) ; SDL3 par défaut
 R3_HOST=${R3_HOST:-sdl3}
 HOST_CFLAGS="-I/opt/homebrew/opt/sdl3/include"
-for f in "$ROOT"/port/*.c "$ROOT"/port/sys/"$R3_SYS"/*.c "$ROOT"/port/host/"$R3_HOST"/*.c; do
+# dorsal de rendu (port/render/<R3_RENDER>/) ; null par défaut (rien n'est dessiné)
+R3_RENDER=${R3_RENDER:-null}
+for f in "$ROOT"/port/*.c "$ROOT"/port/sys/"$R3_SYS"/*.c "$ROOT"/port/host/"$R3_HOST"/*.c \
+         "$ROOT"/port/render/"$R3_RENDER"/*.c; do
     [ -f "$f" ] || continue
     $CC --target=arm64-apple-macos11 -c -O0 -Wall -Wextra -I "$ROOT/port" $HOST_CFLAGS "$f" \
         -o "$O/obj/port_$(basename "$(dirname "$f")")_$(basename "$f").o" 2>>"$O/compile.log" || fail=$((fail+1))

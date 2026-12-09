@@ -187,6 +187,18 @@ d'emplacements :
   points d'entrée du jeu. Le focus et la fermeture sont reportés à chaque `PeekMessageA`. L'ordre exact de CMacGame
   (C++, non décompilé) reste à vérifier.
 
+**Rendu** (`port/render/r3_render.h`) :
+- couche de rendu : une interface étroite (image, effacement, dessin complet, statistiques) et un dorsal par API.
+  `null` aujourd'hui, qui ne dessine rien et compte les appels (`R3_RENDER_STATS=1`). Vulkan viendra derrière la
+  même interface.
+- `port/glue/d3d8.c`, côté jeu : émulation de Direct3D 8 avec les tables de méthodes de `src/gli/gli_dx8.h`.
+  - Ressources en mémoire (textures et niveaux, surfaces, tampons de sommets et d'index).
+  - États du périphérique gardés : rendu, étages de texture, transformations, matériau, lumières, flux.
+  - Dessins transmis à la couche de rendu.
+  - Capacités d'une carte avec transformation et éclairage matériels.
+  - `Direct3DCreate8`, D3DX (création de texture, chargement de surface avec conversion de format et mise à
+    l'échelle) et les restes OpenGL du portage Mac (`gluScaleImage`).
+
 **Déjà écrit** (`port/r3_services.c`) :
 - `R3_New`, `R3_NewArray`, `R3_Delete`, `R3_DeleteArray` ;
 - `R3_MemMove` ;
