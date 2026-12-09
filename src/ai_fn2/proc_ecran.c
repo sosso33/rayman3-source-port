@@ -208,7 +208,7 @@ static void fn_vSetWorldMapDsgVar(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p
     fn_ucSetDsgVar(ucDsgVar, 0, M_hEngineObject(hSO)->h_Brain->p_stMind, &stParam);
 }
 
-/* 0x61bf0 — carte du monde : deux valeurs (374, mémorisées si la carte est active), lues dans deux variables
+/* 0x61bf0 — carte du monde : deux valeurs (374, mémorisées si la carte est inactive), lues dans deux variables
  * du concepteur (375, remises à zéro si la carte est active), drapeau (376) */
 tdstNodeInterpret *fn_p_stWorldMapProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
@@ -226,11 +226,12 @@ tdstNodeInterpret *fn_p_stWorldMapProc(HIE_tdstSuperObject *hSO, tdstNodeInterpr
         p_stNode += 2;
         break;
     case AI_C_eProcWorldMapSet:
+        /* vague 10 : condition inversée corrigée (greffe sur Wood_11) : valeurs mémorisées carte INACTIVE */
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        if (p_stEngine->bWorldMapActive != 0)
+        if (p_stEngine->bWorldMapActive == 0)
             p_stEngine->ucWorldMapValueA = (ubiU8)stParam.uParam.lValue;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-        if (p_stEngine->bWorldMapActive != 0)
+        if (p_stEngine->bWorldMapActive == 0)
             p_stEngine->ucWorldMapValueB = (ubiU8)stParam.uParam.lValue;
         break;
     }

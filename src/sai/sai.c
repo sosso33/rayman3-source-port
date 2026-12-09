@@ -291,8 +291,10 @@ ubiU8 SAI_fn_bInsertAnElementInList(SAI_tdstInternalStructure *p_stList, void *p
             SAI_fn_vClearAndError(SAI_C_uwErrNotEnoughMemory);
         memset(p_stEntry, 0, sizeof(SAI_tdstListEntry));     /* même si l'allocation a échoué (sic) */
         p_stEntry->ucMemoryLevel = HMU_fn_ucGetActualNormalMemoryBlockUsed();
-        if (uwType != SAI_C_uwTypeBool) {
-            /* en queue de liste */
+        /* vague 10 : condition inversée corrigée (greffe sur Intro_15, 0x164fec : bf eq = type différent de
+         * booléen → en tête) */
+        if (uwType == SAI_C_uwTypeBool) {
+            /* booléens en queue de liste */
             p_stEntry->p_stNext = NULL;
             if (p_stList->p_stLast != NULL)
                 p_stList->p_stLast->p_stNext = p_stEntry;
@@ -300,7 +302,7 @@ ubiU8 SAI_fn_bInsertAnElementInList(SAI_tdstInternalStructure *p_stList, void *p
                 p_stList->p_stFirst = p_stEntry;
             p_stList->p_stLast = p_stEntry;
         } else {
-            /* booléens en tête de liste */
+            /* autres valeurs en tête de liste */
             p_stEntry->p_stNext = p_stList->p_stFirst;
             p_stList->p_stFirst = p_stEntry;
             if (p_stList->p_stLast == NULL)

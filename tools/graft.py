@@ -6,15 +6,24 @@ fonction, pris dans le bon niveau, fournit un état de jeu réel (objets, secteu
 y est appelée avec des arguments choisis.
 
   graft.py --snap /Volumes/r3env/snap_v12 --src ai_engine --build DOSSIER FONCTION INSTANTANÉ… \\
-           [--set 'r3=EXPR' …] [--setup 'CODE PYTHON'] [-v]
+           [--set 'r3=EXPR' …] [--setup 'CODE PYTHON' …] [--stub NOM[=VAL] …] [--auto-stub] [--off 0x…]
+           [--covout FICHIER] [--noret] [-v]
 
   INSTANTANÉ : nom d'un dossier d'instantané (ex. 0105b700_1), ou motif glob (ex. '*' : tous ceux du dossier).
   --set rN=EXPR / fN=EXPR : registre d'argument (convention CFM, comme à l'entrée de l'original), évalué en Python.
-  --stub NOM  : la fonction d'origine NOM (nom de base) rend la main tout de suite (r3 = 0), dans les deux exécutions
-               (ex. SND_fn_vSynchroSound : le moteur de son prend un verrou du système, que le rejeu ne sert pas).
+  --stub NOM[=VAL] : la fonction NOM (nom de base) rend la main tout de suite avec r3 = VAL (0 par défaut), dans les
+               deux exécutions : l'original, et la copie recompilée si NOM l'est aussi dans --src (ex.
+               SND_fn_vSynchroSound : le moteur de son prend un verrou du système, que le rejeu ne sert pas).
   --auto-stub : quand l'original fait un appel au noyau (verrou, horloge, son…), la fonction du jeu qui a appelé la
                bibliothèque reçoit un bouchon, et la greffe recommence (bouchons ajoutés listés à la fin).
   --setup CODE : exécuté avant chaque paire d'exécutions (après chargement des registres), pour retoucher la mémoire.
+               Répétable : chaque --setup est un cas distinct, joué sur chaque instantané (couverture cumulée).
+  --off 0x…   : copie visée quand la fonction a plusieurs copies dans l'original (par défaut, la première).
+  --covout F  : couverture cumulée entre lancements (adresses exécutées gardées dans le fichier JSON F).
+  --noret     : r3/f1 non comparés (fonction « void » en C dont l'original laisse un reste dans r3).
+
+  ATTENTION : snaptest.compare ne compare pas les écritures entre sp − 1 Mo et sp (pile). Les entrées et sorties
+  construites vont dans la page auxiliaire (m.aux) ou ailleurs hors de cette zone.
 
   Noms utilisables dans EXPR et CODE :
     D          base de la section de données du fragment (r2 - 0x8000)
@@ -67,7 +76,10 @@ def main():
     ap.add_argument("--src")
     ap.add_argument("--build", required=True)
     ap.add_argument("--set", action="append", default=[])
-    ap.add_argument("--setup")
+    ap.add_argument("--setup", action="append", default=[])
+    ap.add_argument("--off")
+    ap.add_argument("--covout")
+    ap.add_argument("--noret", action="store_true")
     ap.add_argument("--stub", action="append", default=[])
     ap.add_argument("--auto-stub", action="store_true",
                     help="appel au noyau dans l'original : bouchon sur la fonction du jeu qui l'a fait, et on recommence")
@@ -86,15 +98,21 @@ def main():
     files = {}
     for fname, cname, offs in dt.discover():
         for off in offs:
-            files.setdefault(cname, (off, fname))
+            files.setdefault(cname, []).append((off, fname))
     if o.function not in files:
         sys.exit(f"{o.function} : pas dans le code recompilé des dossiers {o.src or 'src/'}")
-    off, fname = files[o.function]
+    copies = files[o.function]
+    if o.off:
+        copies = [c for c in copies if c[0] == int(o.off, 16)]
+        if not copies:
+            sys.exit(f"{o.function} : pas de copie à {o.off} (copies : "
+                     f"{', '.join(hex(c[0]) for c in files[o.function])})")
+    off, fname = copies[0]
     mangled = idx.get(off)
     kinds = dt.arg_kinds(mangled) if mangled else None
     if kinds is None:
         sys.exit(f"{o.function} : signature inconnue")
-    ret = dt.result_kind(mangled, off, fname, o.function)
+    ret = None if o.noret else dt.result_kind(mangled, off, fname, o.function)
     sizes = {int(l.split("\t")[0], 16): int(l.split("\t")[1]) for l in open(os.path.join(dt.ROOT, "build/functions.tsv"))}
     n_instr = function_instructions(pef.code, off, sizes.get(off, 4))
     gtab = globals_table()
@@ -105,6 +123,14 @@ def main():
     store = os.path.join(o.snap, "pages")
     image_cache = {}
     covered, ok, fail, useless = set(), 0, 0, 0
+    if o.covout and os.path.exists(o.covout):
+        import json
+        covered = {st.CODE_BASE + off + 4 * i for i in json.load(open(o.covout)).get(f"{off:#x}", [])}
+    cases = o.setup or [None]
+    stub_vals = {}
+    for spec in o.stub:
+        n, _, v = spec.partition("=")
+        stub_vals[n] = int(v, 0) if v else 0
     all_auto = set()
     ftab = sorted((int(l.split("\t")[0], 16), dt.base_name(l.split("\t")[2]))
                   for l in open(os.path.join(dt.ROOT, "build/functions.tsv")))
@@ -121,13 +147,24 @@ def main():
                    w8=lambda a, v: m.write(a, bytes([v & 0xFF])), wr=lambda a, b: m.write(a, b),
                    g=lambda n: D + gtab[n], fn=lambda n: st.CODE_BASE + by_base[n][0])
 
-        def setup(stubs):
+        def stub_code(v):
+            v &= 0xFFFFFFFF
+            if v < 0x8000 or v >= 0xFFFF8000:     # li r3,v ; blr
+                return (0x38600000 | (v & 0xFFFF)).to_bytes(4, "big") + bytes.fromhex("4e800020")
+            return ((0x3C600000 | (v >> 16)).to_bytes(4, "big") + (0x60630000 | (v & 0xFFFF)).to_bytes(4, "big")
+                    + bytes.fromhex("4e800020"))      # lis r3,hi ; ori r3,r3,lo ; blr
+
+        def setup(stubs, case):
             platform_handlers.reset()
             m.load_regs()
-            for n in stubs:                    # li r3,0 ; blr (écritures annulées par m.restore)
-                at = st.CODE_BASE + by_base[n][0]
-                m.write(at, bytes.fromhex("386000004e800020"))
-                m.mu.ctl_remove_cache(at, at + 8)     # sinon Unicorn garde sa traduction du code d'origine
+            for n in stubs:                    # écritures annulées par m.restore
+                code = stub_code(stub_vals.get(n, 0))
+                targets = [st.CODE_BASE + by_base[n][0]]
+                if n in syms and n != o.function:
+                    targets.append(syms[n])    # copie recompilée appelée directement par le code recompilé
+                for at in targets:
+                    m.write(at, code)
+                    m.mu.ctl_remove_cache(at, at + len(code))   # sinon Unicorn garde sa traduction du code
             for s in o.set:
                 reg, expr = s.split("=", 1)
                 v = eval(expr, env)
@@ -137,8 +174,8 @@ def main():
                                    struct.unpack("<Q", struct.pack("<d", float(v)))[0])
                 else:
                     m.mu.reg_write(getattr(P, f"UC_PPC_REG_{reg[1:]}"), v & 0xFFFFFFFF)
-            if o.setup:
-                exec(o.setup, env)
+            if case:
+                exec(case, env)
             sp = m.mu.reg_read(P.UC_PPC_REG_1)
             return sp
 
@@ -166,40 +203,52 @@ def main():
                     return fnames[i] if i >= 0 else None
             return None
 
-        stubs = list(o.stub)
-        while True:
-            run_cov.clear()
-            h = m.mu.hook_add(UC_HOOK_BLOCK, on_block, begin=lo, end=lo + 4 * n_instr - 1)
-            try:
-                sp = setup(stubs)
-                a = m.run(lo)
-                who = caller_into_system() if a[3] and "interruption 8" in a[3] else None
-                m.restore()
-            finally:
-                m.mu.hook_del(h)
-            if o.auto_stub and who and who != o.function and who in by_base and who not in stubs and len(stubs) < 16:
-                stubs.append(who)
-                continue
-            break
-        auto = [n for n in stubs if n not in o.stub]
-        all_auto |= set(auto)
-        setup(stubs)
-        st.sysv_regs_from_cfm(m, kinds, current=True)
-        b = m.run(syms[o.function])
-        m.restore()
-        stat, det = st.compare(m, a, b, ret, sp, len(kinds))
-        name = os.path.basename(d)
-        if stat == "diff":
-            fail += 1
-            print(f"ÉCHEC {name} : {det}")
-        elif a[3] is not None:
-            useless += 1
-            print(f"NON VÉRIFIÉE {name} : faute de l'original ({a[3]})")
-        else:
-            ok += 1
-            covered |= run_cov
-            if o.v:
-                print(f"OK    {name}")
+        stubs = list(stub_vals)
+
+        def run_case(case):
+            """Une paire d'exécutions (original, recompilé) ; bouchons automatiques au besoin."""
+            nonlocal stubs
+            while True:
+                run_cov.clear()
+                h = m.mu.hook_add(UC_HOOK_BLOCK, on_block, begin=lo, end=lo + 4 * n_instr - 1)
+                try:
+                    sp = setup(stubs, case)
+                    a = m.run(lo)
+                    who = caller_into_system() if a[3] and "interruption 8" in a[3] else None
+                    m.restore()
+                finally:
+                    m.mu.hook_del(h)
+                if (o.auto_stub and who and who != o.function and who in by_base and who not in stubs
+                        and len(stubs) < 32):
+                    stubs.append(who)
+                    continue
+                break
+            setup(stubs, case)
+            st.sysv_regs_from_cfm(m, kinds, current=True)
+            b = m.run(syms[o.function])
+            m.restore()
+            return a, st.compare(m, a, b, ret, sp, len(kinds))
+
+        for ci, case in enumerate(cases):
+            a, (stat, det) = run_case(case)
+            name = os.path.basename(d) + (f" cas {ci}" if len(cases) > 1 else "")
+            if stat == "diff":
+                fail += 1
+                print(f"ÉCHEC {name} : {det}")
+            elif a[3] is not None:
+                useless += 1
+                print(f"NON VÉRIFIÉE {name} : faute de l'original ({a[3]})")
+            else:
+                ok += 1
+                covered |= run_cov
+                if o.v:
+                    print(f"OK    {name}")
+        all_auto |= {n for n in stubs if n not in stub_vals}
+    if o.covout:
+        import json
+        old = json.load(open(o.covout)) if os.path.exists(o.covout) else {}
+        old[f"{off:#x}"] = sorted((a - lo) // 4 for a in covered)
+        json.dump(old, open(o.covout, "w"))
     if all_auto:
         print("bouchons ajoutés (appels au noyau dans l'original) : " + ", ".join(sorted(all_auto)))
     print(f"{o.function} @ {off:#x} : {ok} identique(s), {fail} en échec, {useless} sans exécution utile ; "

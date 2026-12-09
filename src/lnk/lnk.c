@@ -511,7 +511,9 @@ tdstNodeInterpret *LNK_fn_p_DoBehaviour(HIE_tdstSuperObject *hSO, tdstNodeInterp
     }
     lOldState = p_stActor->lState;
     p_stActor->ulCurrentTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
-    if (p_stActor->bHasPartner != 0) {
+    /* vague 10 : condition inversée corrigée (greffe sur Wood_19) : les envois sont tirés quand l'acteur n'a PAS
+     * de partenaire (bf eq après cmpwi bHasPartner, 0) */
+    if (p_stActor->bHasPartner == 0) {
         if (p_stActor->ulCurrentTime - (ubiU32)p_stActor->lValue14ac > (ubiU32)p_stActor->lSendDataRate) {
             p_stActor->lValue14ac = (ubiS32)p_stActor->ulCurrentTime;
             p_stActor->lValue14b4 = LNK_fn_bRandomSend();
@@ -585,13 +587,14 @@ tdstNodeInterpret *LNK_fn_p_DoBehaviour(HIE_tdstSuperObject *hSO, tdstNodeInterp
             fn_DisplayLink(p_stActor, 0);   /* affiché deux fois dans l'original */
             break;
         case 1: {
-            /* chaîne des liens refermée sur l'objet de départ : lien tendu, sinon repli */
+            /* chaîne des liens refermée sur l'objet de départ : repli ; chaîne ouverte : lien tendu */
             HIE_tdstSuperObject *hObject = p_stActor->hStartObject;
 
             do
                 hObject = LNK_fn_hNextInChain(hObject);
             while (hObject != NULL && hObject != p_stActor->hStartObject);
-            p_stActor->lState = (hObject != NULL) ? LNK_C_lStateLaunched : LNK_C_lStateCrunchEnd;
+            /* vague 10 : condition inversée corrigée (greffe sur Wood_19) : bf eq après cmplwi r5, 0 */
+            p_stActor->lState = (hObject != NULL) ? LNK_C_lStateCrunchEnd : LNK_C_lStateLaunched;
             fn_StateConstructor(p_stActor);
             break;
         }

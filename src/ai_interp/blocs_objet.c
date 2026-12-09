@@ -11,8 +11,8 @@
 #define AI_C_eOTI_MapLoaded 1
 #define AI_C_eOTI_ReinitTheMap 2
 #define AI_C_eOTI_LoadSavedGame 3
-#define AI_C_eOTI_AlwaysCreated 4
-#define AI_C_eOTI_PlayerDead 5
+#define AI_C_eOTI_PlayerDead 4
+#define AI_C_eOTI_AlwaysCreated 5
 
 #define AI_C_lMSWayNoIndex (-1)               /* chemin : pas de point courant */
 #define AI_C_eObjectInitLast 5                /* types d'initialisation 0 à 4 : mécanique réinitialisée */
@@ -315,7 +315,7 @@ void fn_vStdGameInit(tdstEngineObject *p_stObject, ubiS32 eObjectInit)
     fn_vCheckBlock(p_stObject, (void *const *)&p_stObject->h_StandardGame);
     p_stObject->h_StandardGame->ulLastTrame = 0;
     fn_ucIsAnAlwaysObject(p_stObject);
-    if (eObjectInit == AI_C_eOTI_ReinitTheMap || eObjectInit == AI_C_eOTI_AlwaysCreated ||
+    if (eObjectInit == AI_C_eOTI_ReinitTheMap || eObjectInit == AI_C_eOTI_PlayerDead ||
         (eObjectInit == AI_C_eOTI_MapLoaded && fn_bIsInFix(p_stObject))) {
         p_stObject->h_StandardGame->ulCustomBits = p_stObject->h_StandardGame->ulSaveCustomBits;
         p_stObject->h_StandardGame->ulAICustomBits = p_stObject->h_StandardGame->ulSaveAICustomBits;
@@ -329,13 +329,13 @@ void fn_vStdGameInit(tdstEngineObject *p_stObject, ubiS32 eObjectInit)
         p_stObject->h_StandardGame->ucMiscFlags |= AI_C_ucMiscFlagOutOfZone;
         fn_vStdGameReinitSector(p_stObject);
         break;
-    case AI_C_eOTI_PlayerDead:
+    case AI_C_eOTI_AlwaysCreated:
         if (fn_ucIsAnAlwaysModel(p_stObject))
             break;
         p_stObject->h_StandardGame->ucMiscFlags |= AI_C_ucMiscFlagOutOfZone;
         fn_vStdGameReinitSector(p_stObject);
         break;
-    case AI_C_eOTI_AlwaysCreated:
+    case AI_C_eOTI_PlayerDead:
         if (fn_ucIsAnAlwaysModel(p_stObject))
             break;
         p_stStdGame = p_stObject->h_StandardGame;
@@ -389,7 +389,7 @@ void fn_vStdGameInit(tdstEngineObject *p_stObject, ubiS32 eObjectInit)
     if (p_stStdGame->ulCustomBits & AI_C_ulCustomBitKeepHitPoints) {
         if (eObjectInit == AI_C_eOTI_WhenGameStart)
             p_stStdGame->ucHitPoints = p_stStdGame->ucSaveHitPoints;
-    } else if (eObjectInit == AI_C_eOTI_ReinitTheMap || eObjectInit == AI_C_eOTI_AlwaysCreated ||
+    } else if (eObjectInit == AI_C_eOTI_ReinitTheMap || eObjectInit == AI_C_eOTI_PlayerDead ||
                eObjectInit == AI_C_eOTI_WhenGameStart) {
         p_stStdGame->ucHitPoints = p_stStdGame->ucSaveHitPoints;
     }
@@ -454,7 +454,7 @@ void fn_vSectInfoInit(tdstEngineObject *p_stObject, ubiS32 eObjectInit)
 
     fn_vPushAllocModeAccordingToEngineObject(p_stObject);
     fn_vCheckBlock(p_stObject, (void *const *)&p_stObject->h_SectInfo);
-    if (eObjectInit == AI_C_eOTI_PlayerDead) {
+    if (eObjectInit == AI_C_eOTI_AlwaysCreated) {
         if (fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame) != NULL) {
             p_stObject->h_SectInfo->hSectorSynchroCharacter = NULL;
             hSO = fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame);
@@ -468,7 +468,7 @@ void fn_vSectInfoInit(tdstEngineObject *p_stObject, ubiS32 eObjectInit)
             R3_CopyWord(&p_stObject->h_SectInfo->stPreviousPosition.xZ, &p_stPos->xZ);
             fn_vSectInfoSetLightHandle(hSO);
         }
-    } else if (eObjectInit >= AI_C_eOTI_MapLoaded && eObjectInit < AI_C_eOTI_PlayerDead) {
+    } else if (eObjectInit >= AI_C_eOTI_MapLoaded && eObjectInit < AI_C_eOTI_AlwaysCreated) {
         if (eObjectInit == AI_C_eOTI_MapLoaded)
             p_stObject->h_SectInfo->hCurrentSector = NULL;
         if (fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame) != NULL) {

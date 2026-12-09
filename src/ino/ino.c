@@ -337,8 +337,8 @@ ubiS16 INO_fn_wUpdataDataForKeyBoard(stDevice *p_stDevice)
 /* ---- Raccordement d'une manette (emplacement lPad d'IPT) */
 
 /* 0x140260 : crée la manette lPad ; si elle est présente, l'emplacement d'IPT est réinitialisé (actions des axes
- * et des boutons aussi si ulReset), sinon elle est aussitôt libérée */
-stDevice *INO_fn_hConnectThisDevice(ubiS32 lPad, ubiU32 ulReset)
+ * et des boutons aussi, sauf si ulKeepActions), sinon elle est aussitôt libérée */
+stDevice *INO_fn_hConnectThisDevice(ubiS32 lPad, ubiU32 ulKeepActions)
 {
     stDevice *p_stDevice = INO_fn_hCreateDevice(INO_C_uwTypeJoystickToCreate, INO_C_swJoystickHistoricSize);
     IPT_tdstDeviceSlot *p_stSlot;
@@ -359,7 +359,9 @@ stDevice *INO_fn_hConnectThisDevice(ubiS32 lPad, ubiU32 ulReset)
     p_stSlot->scMaxAxeY = IPT_C_scDefaultAxisMax;
     p_stSlot->scCenterX = 0;
     p_stSlot->scCenterY = 0;
-    if (ulReset != 0) {
+    /* vague 10 : condition inversée corrigée (relue sur l'assembleur, 0x1402e8 : bf eq = ulKeepActions non nul →
+     * actions gardées) */
+    if (ulKeepActions == 0) {
         p_stSlot->hJoyAxeX = NULL;
         p_stSlot->hJoyAxeY = NULL;
     }
@@ -369,7 +371,7 @@ stDevice *INO_fn_hConnectThisDevice(ubiS32 lPad, ubiU32 ulReset)
     p_stSlot->hKeyDown = NULL;
     p_stSlot->hKeySpeed = NULL;
     p_stSlot->bKeyboardCancelInertia = 0;
-    if (ulReset != 0) {
+    if (ulKeepActions == 0) {   /* vague 10 : idem (0x140318) */
         for (i = 0; i < IPT_C_lNbPadButtons; i++) {
             p_stSlot->a_hKeyButton[i] = NULL;
             p_stSlot->a_hPadButton[i] = NULL;

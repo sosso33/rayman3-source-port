@@ -124,9 +124,9 @@ void fn_vStopSubAnimationAtEnd(HIE_tdstSuperObject *hSO, ubiU32 ulIndex)
     }
 }
 
-/* 0x17c850 — pose (bClear nul) ou efface le bit ulBit des animations secondaires ulIndex en cours ; le suivant
+/* 0x17c850 — pose (bSet non nul) ou efface le bit ulBit des animations secondaires ulIndex en cours ; le suivant
  * de chaque élément est lu avant de le traiter */
-void fn_vSetCustombitSubAnim(HIE_tdstSuperObject *hSO, ubiU32 ulIndex, ubiU32 ulBit, int bClear)
+void fn_vSetCustombitSubAnim(HIE_tdstSuperObject *hSO, ubiU32 ulIndex, ubiU32 ulBit, int bSet)
 {
     tdst3dData *p_st3dData = AI_M_p_st3dData(hSO);
     tdstSubAnim *p_stSubAnim = fn_p_stGetFamilySubAnim(p_st3dData, ulIndex);
@@ -136,10 +136,10 @@ void fn_vSetCustombitSubAnim(HIE_tdstSuperObject *hSO, ubiU32 ulIndex, ubiU32 ul
 
     while (p_stNode != NULL) {
         if (p_stNode->hSubAnim == p_stSubAnim) {
-            if (bClear != 0)
-                p_stNode->ulCustomBits &= ~ulMask;
-            else
+            if (bSet != 0)                   /* vague 10 : condition inversée corrigée (greffe sur Moor_60) */
                 p_stNode->ulCustomBits |= ulMask;
+            else
+                p_stNode->ulCustomBits &= ~ulMask;
         }
         p_stNode = p_stNext;
         p_stNext = p_stNext != NULL ? p_stNext->hNextBrother : NULL;

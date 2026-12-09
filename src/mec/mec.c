@@ -2317,7 +2317,9 @@ ubiS32 MEC_fn_EdgeAnalysisForCliff(DNM_stDynamics *p_stDyn, ubiS32 lNbObs, DNM_s
             xCos = p_stDyn->m_xCosSlope;
             xNz = p_stOther->m_stNorm.xZ;
             bWall = xNz > R3_BitsFloat(R3_FloatBits(xCos) + 0x80000000u) && xNz < xCos;
-            if (bWall && !(xNz < MEC_C_xZero))
+            /* vague 10 : condition inversée corrigée (bf eq après clrlwi. : le test Nz < 0 n'est fait que si
+             * l'obstacle n'est PAS un mur ; greffe de MEC_fn_bCollision sur Wood_11) */
+            if (!bWall && !(xNz < MEC_C_xZero))
                 continue;
             if (p_stOther->m_xType != DNM_C_xObsType8)
                 continue;

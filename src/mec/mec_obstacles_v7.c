@@ -257,9 +257,10 @@ void MEC_fn_vGiObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *
         i = j;
     MEC_fn_vReportCollision(p_stDyn, hSO, lNbObs, CAM_g_d_stCollisionObstacles, i - 1);
 
-    /* sic : bloc inatteignable (un plafond retenu qui n'est pas de type 7 ou 8 pose toujours bOtherCeil) ; voulu
-     * sans doute : plafond seul touché en un seul point, l'acteur reste en place */
-    if (p_stCeil != NULL && !MEC_M_bIsType7Or8(p_stCeil->m_xType) && p_stWall == NULL && !bOtherCeil) {
+    /* plafond de type 7 ou 8 seul (aucun plafond d'un autre type, pas de mur) touché en un seul point : l'acteur
+     * reste en place. Vague 10 : test de type inversé corrigé (bt eq : la suite n'est faite que si le type EST 7
+     * ou 8) ; ce n'était pas un bloc inatteignable */
+    if (p_stCeil != NULL && MEC_M_bIsType7Or8(p_stCeil->m_xType) && p_stWall == NULL && !bOtherCeil) {
         ubiS32 lCount = lNbObs;
 
         for (p_stObs = CAM_g_d_stCollisionObstacles; lCount > 0; lCount--, p_stObs++) {
@@ -531,8 +532,10 @@ void MEC_fn_vClimbObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObjec
         R3_CopyWord(&p_stNormal->xY, &p_stWall->m_stNorm.xY);
         R3_CopyWord(&p_stNormal->xZ, &p_stWall->m_stNorm.xZ);
         if (p_stBlock == NULL) {
-            /* le mur seul : suivre sa translation de collision (ou celle du premier mur de type 7 ou 8) */
-            if (MEC_M_bIsType7Or8(p_stWall->m_xType)) {
+            /* le mur seul : suivre sa translation de collision (mur de type 7 ou 8 : celle du premier mur d'un autre
+             * type). Vague 10 : conditions de type 7/8 inversées corrigées ici, dans la recherche et pour
+             * l'orientation finale (bf eq : saut quand le type EST 7 ou 8 ; greffe sur Wood_11) */
+            if (!MEC_M_bIsType7Or8(p_stWall->m_xType)) {
                 MEC_fn_vFollowObstacle(p_stDyn, (MTH3D_tdstVector *)&MEC_M_Translation(&stTo), p_stWall);
             } else {
                 for (m = 0; m < lNbObs && p_stBlock == NULL; m++) {
@@ -541,7 +544,7 @@ void MEC_fn_vClimbObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObjec
                         continue;
                     if (!MEC_fn_bWallNormal(p_stDyn, &p_stObs->m_stNorm))
                         continue;
-                    if (MEC_M_bIsType7Or8(p_stObs->m_xType))
+                    if (!MEC_M_bIsType7Or8(p_stObs->m_xType))
                         p_stBlock = p_stObs;
                 }
                 MEC_fn_vFollowObstacle(p_stDyn, (MTH3D_tdstVector *)&MEC_M_Translation(&stTo),
@@ -619,8 +622,8 @@ void MEC_fn_vClimbObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObjec
         MEC_fn_vSetTranslationWords(p_stCur, &stPos);
     }
 
-    /* mur de type 7 ou 8 : l'acteur s'oriente face à lui si sa normale n'est pas déjà son axe J */
-    if (p_stWall != NULL && MEC_M_bIsType7Or8(p_stWall->m_xType)) {
+    /* mur qui n'est pas de type 7 ou 8 : l'acteur s'oriente face à lui si sa normale n'est pas déjà son axe J */
+    if (p_stWall != NULL && !MEC_M_bIsType7Or8(p_stWall->m_xType)) {
         stD.xX = p_stWall->m_stNorm.xX - stJ.xX;
         stD.xY = p_stWall->m_stNorm.xY - stJ.xY;
         stD.xZ = p_stWall->m_stNorm.xZ - stJ.xZ;

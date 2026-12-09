@@ -69,7 +69,6 @@ corrigées dans `src/` et listées dans l'État du README.
 | `JR_GetABCForInterpolation` | 0x124520 | `src/mth/mth.c` | « norme » = √(x² + y² + 2z) | √(x² + y² + z²) |
 | `fn_xIntersectSegmentWithRepositioningSuperObject` | 0x1d1390 | `src/int/int_pick_v7.c` | `!bits & 0x200` toujours faux : l'acteur n'est jamais écarté | `!(bits & 0x200)` |
 | `fn_hGetClosestPersoInSector` (critères 158 à 165) | 0x48820 | `src/ai_fn1/closest_v7.c` | la direction normée écrase la position, la distance est prise entre la direction et la position | distance entre les deux persos |
-| `MEC_fn_vGiObstacleManagement` | 0x1515d0 | `src/mec/mec_obstacles_v7.c` | bloc « plafond touché en un seul point » inatteignable | — |
 | `MEC_fn_vClimbObstacleManagement` | 0x150330 | `src/mec/mec_obstacles_v7.c` | test « mur d'escalade à une face » et branche « obstacle sans mur » inatteignables ; `sqrt` inutile | — |
 | `SAI_fn_bRestoreAnElementFromList` | 0x164d30 | `src/sai/sai.c` | booléen : `*p &= ~v; *p \|= v` avec la valeur sauvée : un bit sauvé à 0 n'est jamais remis à 0 | effacer le masque puis poser la valeur |
 | `SAI_fn_bInsertAnElementInList` | 0x164f10 | `src/sai/sai.c` | `memset` de l'élément même si l'allocation a échoué | sortir sur échec |
@@ -130,6 +129,10 @@ L'original lit une variable locale jamais écrite, ou recopie de la pile jamais 
 valeur est ce que la pile contenait. Le code de référence met ces variables à **zéro** (avec un commentaire) quand
 cela ne change rien au comportement défini ; sinon le banc les classe comme écarts propres au banc.
 
+- **Arc ajouté par `WPG_fn_hBuildOrderedPathFromAtoB`** (0x6e380, `src/wp/wparclst.c`) : le poids et les capacités
+  de l'arc copié (r1+72, r1+76) ne sont jamais écrits ; pour un chemin d'un seul nœud (arc direct A → B), l'arc
+  A → A ajouté à la fin reçoit des restes de pile. Mis à zéro dans `src/` (vague 10, greffe sur Wood_19).
+
 - **Paramètre `stArg` des fonctions de l'IA** (`fn_p_stCode4Lit…ZDx`, procédures de texte, de mécanique,
   d'orientation, de collisions, opérateurs) : `fn_p_stEvalTree` en lit le contenu de départ. Mis à zéro dans `src/`.
 - **Perso de l'ultra-opérateur** (`hPerso`, voir `AI_fn_hGetProcedurePerso`) : non initialisé quand l'ultra-opérateur
@@ -184,6 +187,12 @@ triche 679, AGO 694 à 696, mode des ombres 407 à 409, carte mémoire, affichag
 `src/ai_fn1/procedures3.c`, `src/ai_fn2/proc_interface.c`, `src/ai_fn2/proc_manette.c`, `src/ai_fn2/proc_perso.c`),
 et `LNK` 0x8ffd0 (procédure vide). Les pilotes d'affichage sans effet sur Mac renvoient toujours « réussi »
 (`src/gli/gli.c`).
+
+## Entrées retirées
+
+- `MEC_fn_vGiObstacleManagement` (0x1515d0) : le bloc « plafond touché en un seul point » avait été déclaré
+  inatteignable. C'était une condition inversée dans le C (test de type 7/8 du plafond) ; il est atteint quand tous
+  les plafonds sont de type 7/8 (vague 10).
 
 ## Pour un portage
 

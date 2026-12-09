@@ -356,6 +356,33 @@ coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
   procédure 172), `fn_p_st3DFunc` (rôles des identifiants 299/300 et 302 intervertis), `PLA_fn_vCreateAndInitHeaps`
   (appel par pointeur seulement si le mot +4 est NUL ; le C se rappelait lui-même).
 
+- **Fin des captures en jeu, 2026-12-09** (après `snap_v12`, wood_19 et son boss : 51 fonctions nouvelles, toutes
+  identiques) : les étapes jouées n'appelaient plus les fonctions visées (`docs/plan_capture.md`, « Arrêt des
+  captures »). Le banc mesure maintenant la **couverture** de l'original (`difftest2.py --cov`, `suite.py --cov` : part
+  de ses instructions exécutées sur les tirages menés sans faute). Résultat : 355 fonctions jamais capturées et mal couvertes
+  (non vérifiées ou < 50 %), listées dans `build/a_verifier.tsv`.
+- **Greffe sur état réel** (`tools/graft.py`, index des instantanés par niveau `tools/snapindex.py` →
+  `build/snapindex.tsv`) : appelle n'importe quelle fonction sur la mémoire d'un instantané pris en jeu, original
+  puis C. Options :
+  - arguments posés (`--set`), cas multiples (`--setup`) ;
+  - bouchons (`--stub NOM[=VAL]`, `--auto-stub` : la fonction du jeu qui fait un appel au noyau, comme le verrou du son) ;
+  - couverture cumulée (`--covout`).
+- **Vague 10** (5 agents, vérification et non écriture) :
+  - les 355 fonctions sont vérifiées sur des états réels, la plupart à 90–100 % de l'original. Pour les fonctions
+    que les données du jeu n'utilisent jamais, l'agent construit l'état : arbres de l'IA, caméra shooter, liens LNK,
+    lumières…
+  - **12 conditions inversées corrigées**, que ni le banc aléatoire ni les captures n'avaient vues :
+    - `fn_vSetCustombitSubAnim` ;
+    - `LNK_fn_p_DoBehaviour` (2) ;
+    - `fn_p_stWorldMapProc` ;
+    - `SAI_fn_bInsertAnElementInList` ;
+    - `INO_fn_hConnectThisDevice` (2) ;
+    - `MEC_fn_EdgeAnalysisForCliff` ;
+    - `MEC_fn_vClimbObstacleManagement` (3) ;
+    - `MEC_fn_vGiObstacleManagement`.
+  - Constantes d'initialisation des objets renommées d'après l'usage : 4 = mort du joueur, 5 = objet « always » créé.
+  - Suite : 2 804 identiques, 3 en échec (connus), 536 non vérifiées au banc aléatoire, couvertes en partie par les greffes.
+
 Autres outils : `tools/disas.py MOTIF` (désassemblage annoté), `tools/leafdump.py MODULES` (feuilles regroupées
 par code identique), `tools/survey.py` (appels et globales de chaque fonction), `tools/reach.py` (fonctions
 atteignables : 6 234 sur 6 240), `tools/funcindex.py`, `tools/ppcdis.py` (désassemblage llvm-mc mis en cache :

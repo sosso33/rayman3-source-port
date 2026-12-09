@@ -290,6 +290,8 @@ WP_tdstGraph *WPG_fn_hBuildOrderedPathFromAtoB(WP_tdstGraph *hGraph, WP_tdstGrap
     WP_tdstGraphNode **a_hNodes, **a_hPath;
     WP_tdstGraph *hNewGraph;
     ubiS32 i, lPathLength;
+    /* sic : jamais initialisés dans l'original (pile). Chemin d'un seul nœud (arc direct A -> B) : l'arc A -> A
+     * ajouté à la fin reçoit ces restes de pile (vague 10, greffe sur Wood_19) ; 0 ici. */
     ubiS32 lWeight = 0;
     ubiU32 ulCapabilities = 0;
 

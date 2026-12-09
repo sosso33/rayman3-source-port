@@ -13,8 +13,8 @@
 #define GAM_C_eOTI_MapLoaded 1
 #define GAM_C_eOTI_ReinitTheMap 2
 #define GAM_C_eOTI_LoadSavedGame 3
-#define GAM_C_eOTI_AlwaysCreated 4
-#define GAM_C_eOTI_PlayerDead 5
+#define GAM_C_eOTI_PlayerDead 4
+#define GAM_C_eOTI_AlwaysCreated 5       /* objet « always » créé (fn_p_stAllocateAlways, src/ai_engine/always.c) */
 #define GAM_C_eOTI_Count 6
 
 /* Erm : appelant « objet moteur » et messages (noms supposés) */
@@ -129,7 +129,7 @@ void fn_vBrainInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
         break;
     case GAM_C_eOTI_ReinitTheMap:
     case GAM_C_eOTI_LoadSavedGame:
-    case GAM_C_eOTI_AlwaysCreated:
+    case GAM_C_eOTI_PlayerDead:
         fn_vReinitAIWithFlags(p_stObject->h_Brain->p_stMind, eObjectInit);
         break;
     default:
@@ -155,7 +155,7 @@ void fn_v3dDataInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
     if (p_stObject->h_3dData == NULL)
         GAM_fn_vClearAndEngineObjectError(GAM_C_uwErmNoBlock);
 
-    if ((ubiS32)eObjectInit == GAM_C_eOTI_LoadSavedGame || (ubiS32)eObjectInit == GAM_C_eOTI_AlwaysCreated) {
+    if ((ubiS32)eObjectInit == GAM_C_eOTI_LoadSavedGame || (ubiS32)eObjectInit == GAM_C_eOTI_PlayerDead) {
         /* matrice enregistrée au chargement de la carte */
         p_vSaved = SAI_fn_p_vGetTableValuePointerOf(&p_stObject->h_3dData->stGLIObjectMatrix, GAM_C_uwSaiWhenMatrix);
         R3_MemMove(&p_stObject->h_3dData->stGLIObjectMatrix, p_vSaved, sizeof(MAT_tdstTransformation));
@@ -179,7 +179,7 @@ void fn_v3dDataInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
         /* puis comme une réinitialisation */
     case GAM_C_eOTI_ReinitTheMap:
     case GAM_C_eOTI_LoadSavedGame:
-    case GAM_C_eOTI_AlwaysCreated:
+    case GAM_C_eOTI_PlayerDead:
         p_stObject->h_3dData->bAnimMatrixChanged = 1;
         fn_vTakeControlOfChannel(p_stObject, GAM_C_uwAllChannels, 0);
         p_stObject->h_3dData->ulStartTime = 0;
@@ -204,8 +204,8 @@ void fn_v3dDataInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
         p_stObject->h_3dData->cBrainCounter = -1;
         p_stObject->h_3dData->bSkipCurrentFrame = 0;
         p_stObject->h_3dData->cLightCounter = -1;
-        /* puis comme après la mort du joueur */
-    case GAM_C_eOTI_PlayerDead:
+        /* puis comme un objet « always » créé */
+    case GAM_C_eOTI_AlwaysCreated:
         fn_vInitMorphList(&p_stObject->h_3dData->hMorphChannelList);
         p_stTable = p_stObject->h_3dData->h_InitialObjectsTable;
         if (p_stTable != NULL && fn_d_hGetInitObjectsTable(p_stTable) != NULL)
@@ -298,8 +298,8 @@ void fn_vInitAllObjectTree(ubiU32 eObjectInit, HIE_tdstSuperObject *hSO)
         hSO->hVisualBoundingVolume = p_stFamily->hBoundingVolume;
         hSO->hCollideBoundingVolume = p_stFamily->hBoundingVolume;
         break;
-    case GAM_C_eOTI_AlwaysCreated:
     case GAM_C_eOTI_PlayerDead:
+    case GAM_C_eOTI_AlwaysCreated:
         ucInitFlag = p_stObject->h_StandardGame->eInitFlagWhenDeadOrTaken;
         if (ucInitFlag <= GAM_C_ucInitFlag_NeverBackWhenTaken)
             bInit = 1;

@@ -296,7 +296,7 @@ ubiS16 INO_fn_wReadKeyboard(stDevice *p_stDevice);
 ubiS16 INO_fn_wReadMouse(stDevice *p_stDevice);
 void INO_fn_vRelease(void);
 ubiS16 INO_fn_wUpdataDataForKeyBoard(stDevice *p_stDevice);
-stDevice *INO_fn_hConnectThisDevice(ubiS32 lPad, ubiU32 ulReset);
+stDevice *INO_fn_hConnectThisDevice(ubiS32 lPad, ubiU32 ulKeepActions);
 char INO_fn_cStopFFBEffectWithFade(ubiU32 ulTime, stDevice *p_stDevice, ubiS8 scEffect, MTH_tdxReal xFadeIn,
                                    MTH_tdxReal xFadeOut);
 void INO_fn_vStopAllFFBEffectForAllDevice(ubiU32 ulTime);
