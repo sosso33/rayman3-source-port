@@ -20,11 +20,17 @@ for f in "$ROOT"/src/*/*.c; do
     rel=${f#$ROOT/}
     $CC $FLAGS '-D_Static_assert(a,b)=' "$f" -o "$O/obj/$(echo "$rel" | tr / _).o" 2>>"$O/compile.log" || fail=$((fail+1))
 done
+# couche du portage (port/) : compilée avec les avertissements
+for f in "$ROOT"/port/*.c; do
+    [ -f "$f" ] || continue
+    $CC --target=arm64-apple-macos11 -c -O0 -Wall "$f" -o "$O/obj/port_$(basename "$f").o" 2>>"$O/compile.log" || fail=$((fail+1))
+done
+LIBS="/opt/homebrew/opt/libpng/lib/libpng16.a /opt/homebrew/opt/jpeg-turbo/lib/libjpeg.a -lz"
 echo "compilation : $fail échec(s) ; tailles 32 bits figées : $(wc -l < "$O/static_sizes.txt" | tr -d ' ')"
 # premier essai sans alias : la liste des non-définis sert à choisir les alias (tools/native/gen_aliases.py)
-$CC --target=arm64-apple-macos11 "$O"/obj/*.o -o "$O/r3" 2> "$O/link0.log"
+$CC --target=arm64-apple-macos11 "$O"/obj/*.o $LIBS -o "$O/r3" 2> "$O/link0.log"
 python3 "$ROOT/tools/native/gen_aliases.py" "$O/link0.log"
 ALIASES=$(awk '{printf " -Wl,-alias,_%s,_%s", $2, $1}' "$ROOT/build/native_aliases.txt")
 # shellcheck disable=SC2086
-$CC --target=arm64-apple-macos11 "$O"/obj/*.o $ALIASES -o "$O/r3" 2> "$O/link.log" && echo "édition de liens réussie"
+$CC --target=arm64-apple-macos11 "$O"/obj/*.o $ALIASES $LIBS -o "$O/r3" 2> "$O/link.log" && echo "édition de liens réussie"
 python3 "$ROOT/tools/native/inventory.py" "$O/link.log"

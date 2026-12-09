@@ -133,3 +133,39 @@ Dans la logique du jeu, les plus grosses sont :
 - `DEMO_fn_vReadAndTreatAllExtendedFlag`, code mort.
 
 Le banc ne les voyait pas manquer : il appelle l'original pour toute fonction non recompilée.
+
+## Couche du portage (`port/`, commencée le 2026-12-09)
+
+`port/` n'est compilé qu'en natif (`tools/native/build.sh`). Il est lié à la vraie libpng et à la vraie libjpeg.
+
+**Déjà écrit** (`port/r3_services.c`) :
+- `R3_New`, `R3_NewArray`, `R3_Delete`, `R3_DeleteArray` ;
+- `R3_MemMove` ;
+- `rand` et `srand` de la MSL (générateur linéaire, graine 1). Le jeu dépend de la suite exacte : la bibliothèque C de l'hôte ne doit pas les fournir.
+- `CByteSwap`. Les fichiers du PC sont petit-boutistes : rien à faire sur un hôte petit-boutiste. `ApplyTemplate` reste à écrire pour un hôte gros-boutiste.
+- `R3_Unlink`, avec conversion du chemin.
+
+**Points à régler pour les bibliothèques d'images :**
+- `png_check_sig` n'existe plus dans la libpng récente : prendre `png_sig_cmp`.
+- Le code de référence appelle `jpeg_CreateCompress` avec la version et la taille de structure 32 bits de l'original (356 octets). Il faut un relais qui construit la structure de la bibliothèque de l'hôte.
+
+**Reste à fournir** (98 imports du système à l'édition de liens du 2026-12-09), par famille :
+
+| Famille | Imports | Cible |
+|---|---|---|
+| Fils et synchronisation | `CreateThread`, `SuspendThread`, `ResumeThread`, `SetThreadPriority`, sections critiques, `WaitForSingleObject`, `ReleaseSemaphore`, `Sleep`, `GetCurrentThreadId` | pthreads |
+| Temps | `QueryPerformanceCounter`/`Frequency`, `timeGetTime`, `GetLocalTime`, `CTimeUtilities::GetTimeInUS` | `clock_gettime` |
+| Fichiers et chemins | `FindFirstFileA`/`NextFileA`/`FindClose`, `_open`, `_read`, `_close`, `_filelength`, `_access`, MacDoze `_findfirst`/`_findnext`/`_findclose`, `SetCurrentDirectoryA`, `GetModuleFileNameA`, `GetTempPathA`, `GetWindowsDirectoryA`, `GetVolumeInformationA` | POSIX, chemins Windows convertis |
+| Configuration | `Get`/`WritePrivateProfile…` (fichiers .ini), `RegOpenKeyExA`, `RegQueryValueA`, `RegCloseKey` | analyseur .ini ; registre simulé |
+| Fenêtre, messages, GDI | `DefWindowProcA`, `PeekMessageA`, `TranslateMessage`, `DispatchMessageA`, `PostQuitMessage`, `UpdateWindow`, `SetWindowTextA`, `SetForegroundWindow`, `GetClientRect`, `GetWindowRect`, `GetDC`/`ReleaseDC`, `BeginPaint`/`EndPaint`, `BitBlt`, `DrawTextA`, `SetTextColor`, `SelectObject`, `CreateCompatibleDC`/`DeleteDC`, `GetObjectA`, `MessageBoxA` | fenêtre et événements de l'hôte (SDL ou équivalent) ; le texte GDI ne sert qu'à l'écran de chargement |
+| Entrées | `GetAsyncKeyState`, `GetKeyState`, `MapVirtualKeyExA`, `ToAsciiEx`, `LoadKeyboardLayoutA`, `GetKeyboardLayoutNameA`, `GetCursorPos`, `SetCursorPos`, `DirectInput8Create` (puis objets COM) | entrées de l'hôte, présentées comme DirectInput 8 |
+| Rendu | `D3DXCreateTexture`, `D3DXCreateTextureFromFileA`, `D3DXLoadSurfaceFromMemory`, `D3DXGetErrorStringA`, `glPixelStorei`, `gluScaleImage` (restes du portage Mac) ; Direct3D 8 par objets COM | abstraction de rendu (Vulkan/MoltenVK) |
+| Classes C++ du portage | `CMacGame` (`GetMacGame`, `GetGameFlag`, `GetLanguageCode`), `CString`, `CDisplayManager::GetResolution`, `IndirectX::IdxSystem::SetMode`/`IsInMode` | réécrites en C |
+| Chaînes | `lstrcatA`, `lstrcpyA`, `lstrlenA`, `stricmp`, `strcmpi`, `strupr`, `itoa` | triviales |
+| Processus | `ShellExecuteA`, `WinExec`, `GlobalAlloc`/`GlobalFree`, `GetModuleHandleA`, `CloseHandle`, `__msl_filelength` | à étudier (lancement d'un lien ou du programme de configuration) |
+
+S'y ajoutent :
+- le son : 53 fonctions de la couche usnd, interface seule ;
+- la vidéo : 4 fonctions `VIDSPE_…` ;
+- l'affichage : `GLI_DRV_xInitDriver`, `GLI_fnv_SetModeByString`, `GAMITF_…` ;
+- `main`.
