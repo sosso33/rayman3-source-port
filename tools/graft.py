@@ -184,7 +184,7 @@ def main():
         auto = [n for n in stubs if n not in o.stub]
         all_auto |= set(auto)
         setup(stubs)
-        st.sysv_regs_from_cfm(m, kinds)
+        st.sysv_regs_from_cfm(m, kinds, current=True)
         b = m.run(syms[o.function])
         m.restore()
         stat, det = st.compare(m, a, b, ret, sp, len(kinds))

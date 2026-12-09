@@ -369,10 +369,15 @@ class Machine:
                 list(self.native_calls))
 
 
-def sysv_regs_from_cfm(m, kinds):
-    """Recale les arguments CFM (registres capturés) vers l'ABI SysV du code recompilé."""
-    sp = m.snap.regs["r1"]
-    gpr = [m.snap.regs[f"r{3 + i}"] for i in range(8)]
+def sysv_regs_from_cfm(m, kinds, current=False):
+    """Recale les arguments CFM (registres capturés, ou registres courants de la machine si current : arguments
+    posés par graft.py) vers l'ABI SysV du code recompilé."""
+    if current:
+        sp = m.mu.reg_read(P.UC_PPC_REG_1)
+        gpr = [m.mu.reg_read(getattr(P, f"UC_PPC_REG_{3 + i}")) for i in range(8)]
+    else:
+        sp = m.snap.regs["r1"]
+        gpr = [m.snap.regs[f"r{3 + i}"] for i in range(8)]
     gc = gs = 0
     extra = 0
     vals = []
