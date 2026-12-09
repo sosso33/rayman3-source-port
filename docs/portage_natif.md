@@ -138,6 +138,23 @@ Le banc ne les voyait pas manquer : il appelle l'original pour toute fonction no
 
 `port/` n'est compilé qu'en natif (`tools/native/build.sh`). Il est lié à la vraie libpng et à la vraie libjpeg.
 
+**Couche système** (`port/sys/r3_sys.h`, décision du 2026-12-09) :
+- fils, verrous, conditions, attente et horloge passent par cette interface, avec un dorsal par plate-forme :
+  `port/sys/posix/` aujourd'hui ;
+- certaines plates-formes ne créent de fils que par une API propriétaire (PS Vita : `sceKernelCreateThread`…). Le
+  reste du portage, l'émulation Win32 comprise, n'appelle donc jamais pthreads ni l'API d'une plate-forme ;
+- le dorsal se choisit à la construction : `R3_SYS=posix tools/native/build.sh` ;
+- pile minimale des fils : 8 Mo, à cause des 426 Ko locaux de `GLI_vSendEITToSpriteGenerator`.
+
+**Fils et temps Win32** (`port/win32_sync.c`, sur la couche système) :
+- `CreateThread`, y compris les fils créés suspendus ;
+- sémaphores, dont celui de dessin, créé par `R3_hCreateSemaphore` ;
+- sections critiques réentrantes ;
+- `WaitForSingleObject`, `Sleep` ;
+- `timeGetTime` et le compteur de performance. Le compteur est rangé mot fort d'abord, comme le portage Mac
+  (`_stTimerCount`) ;
+- `GetLocalTime`, les chaînes Win32, `GlobalAlloc`.
+
 **Déjà écrit** (`port/r3_services.c`) :
 - `R3_New`, `R3_NewArray`, `R3_Delete`, `R3_DeleteArray` ;
 - `R3_MemMove` ;

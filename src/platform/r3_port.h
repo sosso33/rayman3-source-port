@@ -91,6 +91,12 @@ void R3_DeleteArray(void *p_vBlock);        /* operator delete[]   (__dla__FPv) 
 
 /* ---- Services Win32 imités par le portage (Macdoze) ---- */
 typedef struct R3_CRITICAL_SECTION_ R3_CRITICAL_SECTION;
+#ifdef R3_NATIVE
+/* portage natif : pointeur vers le verrou de l'hôte, créé au premier usage (port/win32_sync.c) */
+struct R3_CRITICAL_SECTION_ {
+    void *p_vImpl;
+};
+#endif
 void InitializeCriticalSection(R3_CRITICAL_SECTION *p_stSection);
 void EnterCriticalSection(R3_CRITICAL_SECTION *p_stSection);
 void LeaveCriticalSection(R3_CRITICAL_SECTION *p_stSection);
@@ -404,5 +410,9 @@ extern void *const R3_g_p_fnCStringDestructor;
  * de l'élément, le destructeur servant au nettoyage d'une exception). */
 #define R3_ConstructArray __construct_array
 void R3_ConstructArray(void *p_vArray, void *p_fnConstruct, void *p_fnDestruct, R3_size_t ulSize, R3_size_t ulCount);
+/* Ajout du lot ago3_b, vague 13. __destroy_arr : détruit ulCount éléments de ulSize octets à p_vArray (destructeur
+ * p_fnDestruct, appelé du dernier au premier). */
+#define R3_DestroyArray __destroy_arr
+void R3_DestroyArray(void *p_vArray, void *p_fnDestruct, R3_size_t ulSize, R3_size_t ulCount);
 
 #endif

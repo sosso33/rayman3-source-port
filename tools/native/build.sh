@@ -21,9 +21,12 @@ for f in "$ROOT"/src/*/*.c; do
     $CC $FLAGS '-D_Static_assert(a,b)=' "$f" -o "$O/obj/$(echo "$rel" | tr / _).o" 2>>"$O/compile.log" || fail=$((fail+1))
 done
 # couche du portage (port/) : compilée avec les avertissements
-for f in "$ROOT"/port/*.c; do
+# dorsal de la couche système (port/sys/<R3_SYS>/ : fils, verrous, temps) ; posix par défaut
+R3_SYS=${R3_SYS:-posix}
+for f in "$ROOT"/port/*.c "$ROOT"/port/sys/"$R3_SYS"/*.c; do
     [ -f "$f" ] || continue
-    $CC --target=arm64-apple-macos11 -c -O0 -Wall "$f" -o "$O/obj/port_$(basename "$f").o" 2>>"$O/compile.log" || fail=$((fail+1))
+    $CC --target=arm64-apple-macos11 -c -O0 -Wall -Wextra -I "$ROOT/port" "$f" \
+        -o "$O/obj/port_$(basename "$(dirname "$f")")_$(basename "$f").o" 2>>"$O/compile.log" || fail=$((fail+1))
 done
 LIBS="/opt/homebrew/opt/libpng/lib/libpng16.a /opt/homebrew/opt/jpeg-turbo/lib/libjpeg.a -lz"
 echo "compilation : $fail échec(s) ; tailles 32 bits figées : $(wc -l < "$O/static_sizes.txt" | tr -d ' ')"
