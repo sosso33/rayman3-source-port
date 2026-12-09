@@ -833,6 +833,8 @@ void GLI_fn_vBlitSurfaceForBlitInBackBuffer(void *p_vSurface, ubiU32 ulUnused1, 
     GLI_fn_vSetRenderState(&p_stRS->ulZFunc, D3DRS_ZFUNC, D3DRS_ZFUNC_ALWAYS);
     GLI_fn_vSetRenderState(&p_stRS->ulZEnable, D3DRS_ZENABLE, 0);
     IDirect3DDevice8_SetVertexShader(GLI_DX8_g_p_stDevice, GLI_C_ulSpriteVertexFVF);
-    IDirect3DDevice8_DrawPrimitiveUP(GLI_DX8_g_p_stDevice, D3DPT_TRIANGLESTRIP, 2, a4_stQuad,
-                                     sizeof(GLI_tdstSpriteVertex));
+    /* sic : l'original passe un pas de 0 (et non sizeof(GLI_tdstSpriteVertex)) ; IndirectX prend alors la taille
+     * du format de sommets courant. Rendu identique sous IndirectX, mais en Direct3D un pas nul répéterait le
+     * premier sommet. */
+    IDirect3DDevice8_DrawPrimitiveUP(GLI_DX8_g_p_stDevice, D3DPT_TRIANGLESTRIP, 2, a4_stQuad, 0);
 }

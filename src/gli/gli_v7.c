@@ -225,12 +225,12 @@ void GLI_v_DisplayTobies(GLD_tdstViewportAttributes *p_stVpt)
 
 /* ==== Mise à jour des sommets des éléments =============================================================== */
 
-/* Bit de uiFlags des matériaux : sommets de l'élément à recopier dans ses tampons (rôle supposé ; gli.c le lit
+/* Bit de uiFlags des matériaux : élément ni dessiné (0x1198f0) ni mis à jour (0x11af80) (rôle supposé ; gli.c le lit
  * aussi comme « élément prioritaire » pour les ombres) */
-#define GLI_C_uwMatUpdateVertices 0x0020
+#define GLI_C_uwMatSkipElement 0x0020
 #define GLI_C_ulNbBaseWords 6                   /* position et normale */
 
-/* Éléments de triangles indexés de p_stObj dont le matériau demande la mise à jour des sommets */
+/* Élément de triangles indexés de p_stObj dont les sommets sont à mettre à jour (sans GLI_C_uwMatSkipElement) */
 static GEO_tdstElementIndexedTriangles *GLI_fn_p_stGetUpdatedElement(GEO_tdstGeometricObject *p_stObj, ubiS16 xElem)
 {
     GEO_tdstElementIndexedTriangles *p_stElement;
@@ -238,7 +238,7 @@ static GEO_tdstElementIndexedTriangles *GLI_fn_p_stGetUpdatedElement(GEO_tdstGeo
     if (p_stObj->d_xListOfElementsTypes[xElem] != GEO_C_xElementIndexedTriangles)
         return NULL;
     p_stElement = (GEO_tdstElementIndexedTriangles *)p_stObj->d_stListOfElements[xElem];
-    if (!(p_stElement->hMaterial->uiFlags & GLI_C_uwMatUpdateVertices))
+    if (p_stElement->hMaterial->uiFlags & GLI_C_uwMatSkipElement)
         return NULL;
     return p_stElement;
 }
@@ -288,7 +288,7 @@ void GLI_DX8_vApplyChangesToVerticesOfObject(GEO_tdstGeometricObject *p_stObj, u
             continue;
         p_stElement = (GEO_tdstElementIndexedTriangles *)p_stObj->d_stListOfElements[xElem];
         p_stData = (GLI_tdstDX8ElementData *)p_stElement->p_stDX8Data;
-        if (!(p_stElement->hMaterial->uiFlags & GLI_C_uwMatUpdateVertices))
+        if (p_stElement->hMaterial->uiFlags & GLI_C_uwMatSkipElement)
             continue;
         ulFormat = p_stData->ulVertexFormat;
         p_xIndex = p_stData->a_xVertexIndices;
@@ -719,7 +719,7 @@ void GLI_fn_vSendElementIndexedTriangleToViewportWithLights(ubiS16 xElement)
 
     GEO_vGetVisualMaterialOfIndexedTriangles(GLI_BIG_GLOBALS->p_stCurrentObject, xElement,
                                              &GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial);
-    if (GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->uiFlags & GLI_C_uwMatUpdateVertices)
+    if (GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->uiFlags & GLI_C_uwMatSkipElement)
         return;
     p_stElement = (GEO_tdstElementIndexedTriangles *)GLI_BIG_GLOBALS->p_stCurrentObject->d_stListOfElements[xElement];
     if (!(GLI_BIG_GLOBALS->ulDrawMask & GLI_C_ulDrawMaskIgnorePortals) && p_stElement->ucVisibleInPortal == 0)

@@ -93,6 +93,7 @@ corrigées dans `src/` et listées dans l'État du README.
 | `fn_vTreatDynamicHierarchy` | 0x1ad800 | `src/hie/hie_dyn_v7.c` | boucle des plates-formes : la caméra testée est `hSO` et non le fils | le fils |
 | `fn_vSetDataPathsInBinaryMode` | 0x1a3c20 | `src/ai_engine/paths_v7.c` | compare l'adresse du tableau `DPT_g_a_cDataPaths` à NULL : le chemin « GameData » n'est jamais posé | tester le premier caractère |
 | `fn_vPartiallyDestroyHierarchy` | 0x1b4800 | `src/ai_engine/objects.c` | refait le test « dans le fixe » après la libération : relit un objet libéré, et désinitialise une seconde fois un acteur du fixe | tester avant de libérer |
+| `GLI_fn_vBlitSurfaceForBlitInBackBuffer` | 0xee5c0 | `src/gli/gli_2d.c` | `DrawPrimitiveUP` reçoit un pas de sommet nul ; sans effet sous IndirectX (qui le remplace par la taille du format), mais un vrai Direct3D répéterait le premier sommet | passer la taille du sommet |
 Cas douteux, non marqués « sic » : `CAM_fn_vComputeSpeed` (un écart à la distance minimale > 1 divise la vitesse
 angulaire, < −1 la multiplie) ; `COL_fn_vCollideStaticSphereWithStaticAlignedBox` (0x97650 : le point de contact
 passe dans le repère monde par la seule translation) ; `fn_vAddSubdivisionToAll` (0x1d06e0 : le drapeau 0x400,
@@ -125,6 +126,8 @@ cela ne change rien au comportement défini ; sinon le banc les classe comme éc
   `MEC_vTurnAroundZAxis` (le banc tire le type au hasard).
 - **`fn_vBinary_LoadLevelFileAndSetEngineFields`** (0x1a3050) : relit la valeur sauvée de la fenêtre 4, écrite
   seulement s'il y a plus de 4 joueurs. Mise à zéro dans `src/`.
+- **`usnd::CVar::CVar(const char *)`** (0x244c40, bibliothèque son) : range dans l'objet (+21) un octet de pile jamais
+  écrit ; vu en rejouant `GAM_fn_bInitSoundTypes` (la valeur dépend des appels précédents).
 - **`ComputePixelWidthAndHeightOfString`** (0x16a760) : tampon de paramètre de 8 octets ; un paramètre de `\w`, `\h`
   ou `\z` de 8 caractères ou plus écrase un temporaire (les textes du jeu en ont 1 à 3).
 

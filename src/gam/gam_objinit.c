@@ -35,7 +35,8 @@
 #define GAM_C_ucInitFlag_Always 5
 
 #define GAM_C_ucMiscFlag_Dead 0x01            /* ucMiscFlags bit 0 (supposé : perso mort ou pris) */
-#define GAM_C_ucMiscFlag_SecondPassMind 0x08  /* posé à la première initialisation (cf. fn_vInitOneObject) */
+/* posé à la première initialisation (cf. fn_vInitOneObject) ; absent : 2e passe de l'intelligence */
+#define GAM_C_ucMiscFlag_InitDone 0x08
 
 #define GAM_C_uwSaiWhenMatrix 50              /* bits « quand » SAI de la matrice des données 3D (supposé) */
 #define GAM_C_ulBrainMaterialUnset 0xCDCDCDCDu /* motif « non initialisé » du débogueur de Visual C++ */
@@ -117,7 +118,8 @@ void fn_vBrainInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
         p_stObject->h_Brain->bActiveDuringTransition = 0;
         /* puis comme après le chargement d'une carte */
     case GAM_C_eOTI_MapLoaded:
-        if (p_stObject->h_StandardGame->ucMiscFlags & GAM_C_ucMiscFlag_SecondPassMind) {
+        /* drapeau absent (première initialisation) : deuxième passe du chargement de l'intelligence */
+        if (!(p_stObject->h_StandardGame->ucMiscFlags & GAM_C_ucMiscFlag_InitDone)) {
             p_stMind = p_stObject->h_Brain->p_stMind;
             fn_vSecondPassOfMindLoading(p_stMind, fn_bIsInFix(p_stObject), eObjectInit);
         }

@@ -999,7 +999,7 @@ ubiS16 INO_fn_wInitKeyboardCaps(stDevice *p_stDevice)
             break;
     if (swI == INO_C_lMaxDevices)
         return 0;
-    if (INO_fn_wFillDeviceCaps(p_stDevice) != 0)
+    if (INO_fn_wFillDeviceCaps(p_stDevice) == 0)
         return 0;
     memset(INO_g_a_uwKeyCodes, 0, 256);
     INO_g_uwNbKeys = 0;
