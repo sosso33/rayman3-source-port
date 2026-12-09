@@ -946,7 +946,7 @@ static DX8_HRESULT r3d_lGetDirect3D(IDirect3DDevice8 *p, IDirect3D8 **pp)
     return D3D_OK;
 }
 
-IDirect3D8 *Direct3DCreate8(ubiU32 ulSdkVersion)
+void *Direct3DCreate8(ubiU32 ulSdkVersion)   /* déclaré par le jeu (src/platform/r3_port.h) : IDirect3D8* */
 {
     (void)ulSdkVersion;
     return &r3d_stD3D;
