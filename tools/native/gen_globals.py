@@ -157,6 +157,11 @@ class Ctx:
             if self.problems is not None:
                 self.problems.append(f"pointeur vers données+{target:#x} sans nom (type {ty}) : NULL")
             return f"0 /* données+{target:#x} : cible sans nom */"
+        if kind == "import" and isinstance(r[1], str):
+            # donnée ou fonction d'une bibliothèque du portage Mac lue par son entrée du TOC (_ftype,
+            # CString::smDefaultTextEncoding, destructeurs importés…) : fournie en natif par port/ sous le nom
+            # R3_IMP_<nom de l'import> (port/imports_data.c)
+            return f"(void *){self.alias('R3_IMP_' + re.sub(r'[^A-Za-z0-9_]', '_', r[1]))}"
         return f"0 /* import {r} */"
 
 
