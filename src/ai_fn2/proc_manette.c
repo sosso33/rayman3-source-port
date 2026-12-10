@@ -424,7 +424,7 @@ tdstNodeInterpret *fn_p_LinkControl(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
     tdstGetSetParam stParam = {{0}, 0};
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, p_stNode[-1].lParam);
     void *p_stDynam;
-    ubiU32 *p_ulDynamics;
+    DNM_stDynamics *p_stDynamics;
     ubiU8 bOn;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -432,13 +432,14 @@ tdstNodeInterpret *fn_p_LinkControl(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
     p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
     if (p_stDynam == NULL)
         return p_stNode;
-    p_ulDynamics = (ubiU32 *)fn_p_stDynamGetDynamics(p_stDynam);
-    if (p_ulDynamics == NULL)
+    p_stDynamics = fn_p_stDynamGetDynamics(p_stDynam);
+    if (p_stDynamics == NULL)
         return p_stNode;
+    /* drapeaux (+0x08 en 32 bits) : par le champ, le décalage change en natif */
     if (bOn != 0)
-        p_ulDynamics[2] |= AI_C_ulDynamicsFlagLinkControl;   /* +0x08 drapeaux */
+        p_stDynamics->ulFlags |= AI_C_ulDynamicsFlagLinkControl;
     else
-        p_ulDynamics[2] &= ~AI_C_ulDynamicsFlagLinkControl;
+        p_stDynamics->ulFlags &= ~AI_C_ulDynamicsFlagLinkControl;
     return p_stNode;
 }
 

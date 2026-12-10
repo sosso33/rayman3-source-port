@@ -601,6 +601,35 @@ tdstNodeInterpret *fn_p_stGetLastCollisionActor(HIE_tdstSuperObject *hSO, tdstNo
     return p_stNode;
 }
 
+/* 0x42180 — vecteur de rebond (298) : k (V - 2 (V.N) N), V vecteur incident (argument 1), N normale (argument 2),
+ * k coefficient (argument 3, réel ou entier converti) ; les arguments sont évalués directement dans le résultat */
+tdstNodeInterpret *fn_p_stComputeRebondVector(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                              tdstGetSetParam *p_stParam)
+{
+    MTH_tdxReal xVx, xVy, xVz, xNx, xNy, xNz, xK, xDot;
+    MTH3D_tdstVector stResult;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    xVx = p_stParam->uParam.stVector.xX;
+    xVy = p_stParam->uParam.stVector.xY;
+    xVz = p_stParam->uParam.stVector.xZ;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    xNx = p_stParam->uParam.stVector.xX;
+    xNy = p_stParam->uParam.stVector.xY;
+    xNz = p_stParam->uParam.stVector.xZ;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    if (p_stParam->eType == AI_C_eGetSetTypeReal)
+        xK = p_stParam->uParam.xValue;
+    else
+        xK = (MTH_tdxReal)p_stParam->uParam.lValue;
+    xDot = -2.0f * R3_FMA(xVz, xNz, R3_FMA(xVx, xNx, xVy * xNy));
+    stResult.xX = (xDot * xNx + xVx) * xK;
+    stResult.xY = xK * (xDot * xNy + xVy);
+    stResult.xZ = xK * (xDot * xNz + xVz);
+    fn_vSetVectorWords(p_stParam, &stResult);
+    return p_stNode;
+}
+
 /* 0x4a350 — position de la zone n (n à partir de 1) du perso : ZDM (248), ZDE (249), ZDD (250) ; premier point
  * pour des sphères, coin minimal de la première boîte pour des boîtes alignées ; rien sinon */
 tdstNodeInterpret *fn_p_stCode4LitPositionZDx(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,

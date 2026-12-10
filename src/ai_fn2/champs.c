@@ -150,15 +150,16 @@ ubiU8 fn_ucGetFieldAbsoluteAxisZ(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_st
 ubiU8 fn_ucGetFieldSpeed(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
 {
     void *p_stDynam = M_hEngineObject(hSO)->h_Dynam;
-    MTH_tdxReal *p_xSpeed;
+    DNM_stDynamics *p_stDynamics;
 
     p_stParam->eType = AI_C_eGetSetTypeVector;
     if (p_stDynam != NULL) {
-        p_xSpeed = (MTH_tdxReal *)fn_p_stDynamGetDynamics(p_stDynam);
-        if (p_xSpeed != NULL) {
-            p_stParam->uParam.stVector.xX = p_xSpeed[15];   /* +0x3c vitesse (supposé) */
-            p_stParam->uParam.stVector.xY = p_xSpeed[16];
-            p_stParam->uParam.stVector.xZ = p_xSpeed[17];
+        p_stDynamics = fn_p_stDynamGetDynamics(p_stDynam);
+        if (p_stDynamics != NULL) {
+            /* vitesse précédente (+0x3c en 32 bits) : par le champ, le décalage change en natif */
+            p_stParam->uParam.stVector.xX = p_stDynamics->m_stPreviousSpeed.xX;
+            p_stParam->uParam.stVector.xY = p_stDynamics->m_stPreviousSpeed.xY;
+            p_stParam->uParam.stVector.xZ = p_stDynamics->m_stPreviousSpeed.xZ;
             return AI_C_ucFieldDone;
         }
     }

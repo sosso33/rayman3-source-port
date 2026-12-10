@@ -713,6 +713,18 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   Le signalement des méthodes nulles couvre les 2 048 emplacements AGO3 (au-delà de 1 024 il remplissait le journal
   jusqu'à couper le jeu). Le gestionnaire de signal (`R3_TRACE_EXIT=1`) affiche l'adresse fautive et pc, lr, fp ; dans
   sa pile, la ligne qui suit `_sigtramp` est le lr (la faute est dans la fonction appelée ou juste après l'appel).
+- **Vol plané (hélico) beaucoup trop lent dans Intro_15** : le champ « vitesse » de l'IA (`fn_ucGetFieldSpeed`,
+  0x6be80, champ 2) lisait la dynamique en flottants bruts au décalage 32 bits +0x3c (`p_xSpeed[15..17]`) ; en natif,
+  le pointeur `m_pCurrentIdCard` décale la suite de 4 octets et la composante Z lue était la vitesse X. En hélico,
+  Rayman impose vz = −4 + (vz + 4)·0,95ⁿ (`fix.lvl`, gravité 0), qui doit converger vers −4 m/s ; en natif il
+  retombait à −0,20 m/s (60 i/s), −0,39 (37 i/s), et montait même en se déplaçant vers +X. Lecture par les champs de
+  `DNM_stDynamics` ; mesuré ensuite : convergence vers −4,0 m/s. Même défaut dans `fn_p_LinkControl` (0x5e620) :
+  `p_ulDynamics[2] |= 0x40000000` visait `ulFlags` mais écrivait la moitié basse de `m_pCurrentIdCard` (réinitialisation
+  de la mécanique à l'image suivante). Assembleur PowerPC inchangé pour les deux. Fonction 298
+  `fn_p_stComputeRebondVector` (0x42180, k·(V − 2(V·N)N), rebond d'une vitesse sur une paroi) écrite et vérifiée au
+  banc. Reste non écrite : fonction 268 `fn_p_stVectorAndAngle` (code+0x41be0, fin d'Intro_10). Pour les parties
+  scriptées : la touche de saut est C (DIK 0x2E, `Key_Sauter` de `fix.lvl`) ; le tutoriel du début d'Intro_15 bloque
+  Rayman tant qu'on n'a pas sauté.
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).
