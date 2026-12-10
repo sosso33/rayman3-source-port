@@ -62,7 +62,7 @@ void main()
     bool hasD = (f & R3F_HAS_DIFFUSE) != 0, hasS = (f & R3F_HAS_SPECULAR) != 0;
     vec4 diff = hasD ? inDiffuse : vec4(1.0);
     vec4 spec = hasS ? inSpecular : vec4(0.0);
-    vec3 eyePos = vec3(0.0), eyeN = vec3(0.0, 0.0, 1.0);
+    vec3 eyePos = vec3(0.0), eyeN = vec3(0.0);   // sans normale dans le sommet : (0, 0, 0) comme Direct3D
     vFog = 1.0;
     if ((f & R3F_PRETRANSFORMED) != 0) {
         // x, y en points de la cible (centres aux coordonnées entières), z dans [0, 1], 1/w ; la fenêtre d'affichage
@@ -82,7 +82,11 @@ void main()
         cp.xy += cp.w / u.viewport.zw;
         gl_Position = cp;
         if ((f & R3F_HAS_NORMAL) != 0) {
-            eyeN = mat3(wv) * inNormal;
+            // Direct3D (et l'OpenGL d'IndirectX) transforment les normales par l'inverse transposée de vue × monde ; le
+            // jeu ne les renormalise pas (NORMALIZENORMALS coupé) et compense l'échelle de l'objet en multipliant la
+            // couleur des lumières par l'échelle maximale (GLI_vSendObjectToLights). Avec mat3(wv), un objet agrandi
+            // d'un facteur s était éclairé s² fois trop fort (docs/shaders_hd.md).
+            eyeN = transpose(inverse(mat3(wv))) * inNormal;
             if ((f & R3F_NORMALIZE) != 0)
                 eyeN = normalize(eyeN);
         }
