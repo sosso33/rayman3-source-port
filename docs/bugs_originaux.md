@@ -246,6 +246,17 @@ ou f1), ou qui rendent une valeur malgré un préfixe « v ». Le code de réfé
   arêtes pour le même élément). Aucun autre cas dans toutes les zones Mac et PC (vague 19). Un chargeur natif des
   données PC doit borner ces index.
 
+## Son (usnd, Ubisoft ADPCM)
+
+Relevé par l'étude des banques de sons (`docs/son_banques.md` §7), code du fragment Mac :
+- `my_g721_dec` : la borne basse du coefficient a1 compare a2 à a2 − 960 et n'agit donc jamais.
+- `unpack_input_mac` : pour une sous-trame finale de 4k + 1 ou 4k + 2 octets, le dernier mot est lu au-delà de la
+  sous-trame (reste de tampon) : au plus les 2 à 4 derniers codes d'un son. Les décodeurs du portage y mettent 0.
+- `GetDataSample` : le 1er échantillon de chaque canal est remplacé par le mot +8 du 1er en-tête de trame (0 en
+  pratique).
+- `TAdpcm::Decoder` (Mac) range deux int16 par `a | b << 16` : sur un processeur gros-boutiste, l'ordre de chaque
+  paire d'échantillons est inversé en mémoire, sauf traitement en aval non suivi (le PC est dans l'ordre naturel).
+
 ## 4. Restes d'autres versions (sans effet dans celle-ci)
 
 Procédures de l'IA qui évaluent leurs arguments sans rien faire dans la version Mac 1.0.2 : langue (version PS2),
