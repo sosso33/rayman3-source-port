@@ -161,7 +161,7 @@ Notre uber-shader (`r3_fixed.vert`) reproduit fidèlement la formule de Direct3D
 lumière, portée, atténuation 1/(a₀ + a₁d + a₂d²), cône du projecteur, bornage, brouillard linéaire de sommet ou de
 table, `MODULATE2X` borné). Les écarts relevés sont ci-dessous.
 
-### 2.5 Écarts à corriger (propositions, non appliquées)
+### 2.5 Écarts à corriger (le premier, la matrice des normales, est appliqué : commit 17914b2)
 
 **É1 — normales transformées par la matrice monde-vue au lieu de son inverse transposée (important).**
 `port/render/vulkan/r3_fixed.vert:85` : `eyeN = mat3(wv) * inNormal`. Direct3D 8 fixe (comme l'OpenGL fixe
