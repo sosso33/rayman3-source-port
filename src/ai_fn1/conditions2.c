@@ -185,7 +185,9 @@ tdstNodeInterpret *fn_p_stAlw_IsMine(HIE_tdstSuperObject *hSO, tdstNodeInterpret
 }
 
 /* 0x35a80 — événement utilisateur de l'animation (42 à 44 ; numéro 0 à 7) ; 43 et 44 rangent la position de
- * l'événement dans une variable de conception, 44 aussi son axe -Y transformé. Un rangement refusé rend faux. */
+ * l'événement dans une variable de conception, 44 aussi son axe -Y transformé. Un rangement refusé rend faux
+ * (original 0x35b84 et 0x35c08 : clrlwi. r0,r3,24 ; bf eq : résultat mis à 0 quand fn_ucSetDsgVar rend 0 ; le C
+ * avait le test inversé, d'où un événement jamais vu quand le rangement réussit : tirs des cagoulards…). */
 tdstNodeInterpret *fn_p_st_UserEvent_IsSet(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, ubiS32 *p_lResult)
 {
     ubiS32 eCondId = M_CondId(p_stNode);
@@ -224,7 +226,7 @@ tdstNodeInterpret *fn_p_st_UserEvent_IsSet(HIE_tdstSuperObject *hSO, tdstNodeInt
         R3_CopyWord(&stParam.uParam.stVector.xY, &stPosition.xY);
         R3_CopyWord(&stParam.uParam.stVector.xZ, &stPosition.xZ);
         stParam.eType = AI_C_eGetSetTypeVector;
-        if (fn_ucSetDsgVar(ucPositionVar, 0, M_hEngineObject(hSO)->h_Brain->p_stMind, &stParam))
+        if (!fn_ucSetDsgVar(ucPositionVar, 0, M_hEngineObject(hSO)->h_Brain->p_stMind, &stParam))
             *p_lResult = 0;
     }
     if (*p_lResult != 0 && eCondId == 44) {
@@ -236,7 +238,7 @@ tdstNodeInterpret *fn_p_st_UserEvent_IsSet(HIE_tdstSuperObject *hSO, tdstNodeInt
         R3_CopyWord(&stParam.uParam.stVector.xY, &stAxis.xY);
         R3_CopyWord(&stParam.uParam.stVector.xZ, &stAxis.xZ);
         stParam.eType = AI_C_eGetSetTypeVector;
-        if (fn_ucSetDsgVar(ucAxisVar, 0, M_hEngineObject(hSO)->h_Brain->p_stMind, &stParam))
+        if (!fn_ucSetDsgVar(ucAxisVar, 0, M_hEngineObject(hSO)->h_Brain->p_stMind, &stParam))
             *p_lResult = 0;
     }
     return p_stNode;
@@ -431,10 +433,12 @@ tdstNodeInterpret *fn_p_stMiscCondition(HIE_tdstSuperObject *hSO, tdstNodeInterp
         } else {
             stParam.uParam.lValue = uwNbFrames;
             stParam.eType = AI_C_eGetSetTypeBoolean;
+            /* original (0x36530 : clrlwi. r0,r3,24 ; bf eq) : vrai quand le rangement réussit (le C avait le test
+             * inversé) */
             if (fn_ucSetDsgVar(ucVar, 0, M_hEngineObject(hSO)->h_Brain->p_stMind, &stParam))
-                *p_lResult = 0;
-            else
                 *p_lResult = 1;
+            else
+                *p_lResult = 0;
         }
         return p_stNode + 1;
     }

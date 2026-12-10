@@ -346,6 +346,13 @@ class Zone:
                 for fo in (4, 8):
                     if s.PTR.get(o + fo) == s.id: s.dsg_add(s.w(o + fo), z2, desc)
 
+    @staticmethod
+    def dsg_word_offN(tid, k):
+        """Décalage natif du mot k des éléments d'un tableau (après l'en-tête) : 8 octets par mot ; pour un tableau de
+        vecteurs (26), les 3 réels d'un élément restent contigus au début de ses 3 mots (fn_p_vDsgVarArrayElement,
+        fn_ucGetDsgVarVector)."""
+        return (k // 3) * 24 + (k % 3) * 4 if tid == 26 else k * 8
+
     def dsg_mapN(s, L, r):
         """→ (décalage natif, mot pointeur natif ?)"""
         D = s._dsg_ptr()
@@ -355,7 +362,7 @@ class Zone:
             if v['tid'] == 9: return v['offN'] + s.mapN('struct tdstList', q)[0], isp
             if 24 <= v['tid'] <= 34 and q >= 8:
                 if q % 4 == 0 and v['tid'] != 26: isp = True
-                return v['offN'] + 8 + (q - 8) // 4 * 8 + (q - 8) % 4, isp
+                return v['offN'] + 8 + s.dsg_word_offN(v['tid'], (q - 8) // 4) + (q - 8) % 4, isp
             return v['offN'] + q, isp
         return r, False
 
@@ -364,6 +371,9 @@ class Zone:
             if not (v['offN'] <= rN < v['offN'] + max(1, v['sizeN'])): continue
             q = rN - v['offN']
             if v['tid'] == 9: return v['off32'] + s.mapI('struct tdstList', q)
+            if v['tid'] == 26 and q >= 8:
+                e, r = divmod(q - 8, 24)
+                return v['off32'] + 8 + e * 12 + min(r, 11)
             if 24 <= v['tid'] <= 34 and q >= 8: return v['off32'] + 8 + (q - 8) // 8 * 4 + min((q - 8) % 8, 3)
             return v['off32'] + q
         return rN
@@ -383,7 +393,7 @@ class Zone:
             elif 24 <= tid <= 34:
                 et = s._rd((s.area, s.bo), f); A[o:o + 4] = et.to_bytes(4, 'little'); A[o + 4:o + 8] = s.area[f + 4:f + 8]
                 for k in range(3 * v['nel'] if tid == 26 else v['nel']):
-                    fe = f + 8 + 4 * k; oe = o + 8 + 8 * k
+                    fe = f + 8 + 4 * k; oe = o + 8 + s.dsg_word_offN(tid, k)
                     if fe + 4 > s.n: break
                     if tid != 26 and et in D:
                         struct.pack_into('<Q', A, oe, s.ptrval(fe, 'élément de tableau (variable de conception)')); s.note('pointeurs traduits')
@@ -417,7 +427,7 @@ class Zone:
             elif 24 <= tid <= 34:
                 et = int.from_bytes(A[o:o + 4], 'little'); sc(f, o, 4); out[f + 4:f + 8] = A[o + 4:o + 8]
                 for k in range(3 * v['nel'] if tid == 26 else v['nel']):
-                    fe = f + 8 + 4 * k; oe = o + 8 + 8 * k
+                    fe = f + 8 + 4 * k; oe = o + 8 + s.dsg_word_offN(tid, k)
                     if fe + 4 > s.n: break
                     if tid != 26 and et in D: ptr(fe, oe)
                     else: sc(fe, oe, 4)

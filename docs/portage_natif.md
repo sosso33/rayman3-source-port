@@ -802,6 +802,24 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   comportement de chaque acteur (modèle en décalage Mac, à nommer avec `build/hd/noms_<zone>.json`), des drapeaux et
   de dsgvar de la caméra, et la position caméra/joueur toutes les `R3_TRACE_CAM_EVERY` trames ;
   `R3_TRACE_DSG=perso:i,j,…` suit des dsgvar quelconques.
+- **Lums jaunes dans le ciel d'Intro_15** (cinématique de Murfy) : lums du gestionnaire `FRG_Pickup_Manager_A`
+  (NIK_mPickup, `NIK_C_mPickup_DetectFake`), dessinés comme fausses instances
+  (`HIE_fn_SendListOfFakeInstanceToViewport`) aux positions d'une variable de conception de type 26 (tableau de
+  vecteurs, opérateur 27). Le chargeur natif rangeait chaque réel d'un élément dans son propre mot de 8 octets, alors
+  que le jeu lit l'élément à `&a_ulData[3 i]` comme 3 réels contigus (`fn_ucGetDsgVarVector`) : chaque vecteur était
+  lu (X, 0, Y). Défaut commun à tous les tableaux de vecteurs de tous les niveaux. Correction : `dsg_word_offN`
+  (`port/loader/r3_loader.c`, `tools/loader/translate.py`) garde les 3 réels contigus au début des 3 mots de l'élément
+  (taille native inchangée). Outils : `R3_OBJ_DUMP=1` (persos du monde à chaque image capturée : noms, positions,
+  état et comportement en décalages de zone, à nommer avec `build/hd/noms_<zone>.json`), `R3_OBJ_HIDE=préfixes|*`,
+  `R3_DRAW_PROBE=x,y,r` (dessins proches d'un point de l'image capturée) ; `port/glue/r3_objdiag.c`, `d3d8.c`.
+- **Projectiles des cagoulards jamais tirés** : erreur de décompilation dans `fn_p_st_UserEvent_IsSet` (0x35a80,
+  conditions 43 et 44) et `fn_p_stMiscCondition` (0x36290, cas 85) : l'original rend faux quand le rangement dans la
+  variable de conception échoue (`clrlwi. r0,r3,24 ; bf eq`), le C quand il réussissait. Le tir (« si événement
+  utilisateur 0 de l'animation → particule AGO 49 + fonction 78, always `ODA_CagProjMenuE3` ») ne partait jamais
+  (reproductible sur l'écran-titre, tirs vers les images 620, 900, 1050). Corrigé ; seules ces deux fonctions changent
+  d'assembleur. Banc aléatoire et instantanés aveugles ; greffe à nœuds construits (snap_r4) : original 1, ancien C 0,
+  nouveau identique. La condition 43 sert dans la plupart des niveaux et dans le fixe : d'autres effets liés aux
+  événements d'animation peuvent revenir.
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

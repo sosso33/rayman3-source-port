@@ -867,6 +867,15 @@ static uint32_t dsgvar_sizeN(uint32_t tid, uint32_t nel)
     }
 }
 static int dsg_is_array(uint32_t tid) { return tid >= 24 && tid <= 34; }
+/* Décalage natif du mot k des éléments d'un tableau (après l'en-tête de 8 octets). Un mot par AI_tdxDsgVarWord ;
+ * pour un tableau de vecteurs (26), les 3 réels d'un élément restent contigus au début de ses 3 mots, comme les lit
+ * et les écrit le jeu (fn_p_vDsgVarArrayElement → &a_ulData[3 i], puis fn_ucGetDsgVarVector : 3 réels qui se
+ * suivent) */
+static uint32_t dsg_word_offN(uint32_t tid, uint32_t k)
+{
+    if (tid == 26) return (k / 3) * 3 * (uint32_t)sizeof(uintptr_t) + (k % 3) * 4;
+    return k * (uint32_t)sizeof(uintptr_t);
+}
 
 /* disposition d'une description (zone zd, tdstDsgVar à desc) : variables dans l'ordre de leur décalage 32 bits,
  * chacune alignée sur 8 en natif ; nombre d'éléments d'un tableau : écart au décalage suivant (ou à ulSize) */
@@ -929,7 +938,7 @@ static uint32_t dsg_mapN(const r3l_zone *z, int32_t du, uint32_t r, uint16_t *ft
         if (dsg_is_array(v->tid) && q >= 8) {
             uint32_t k = (q - 8) / 4;
             if (q % 4 == 0 && v->tid != 26) *isptr = 1;   /* élément : mot natif (peut porter un pointeur) */
-            return v->offN + 8 + k * (uint32_t)sizeof(uintptr_t) + (q - 8) % 4;
+            return v->offN + 8 + dsg_word_offN(v->tid, k) + (q - 8) % 4;
         }
         return v->offN + q;
     }
@@ -957,7 +966,7 @@ static void tr_dsg(r3l_zone *z, int32_t du, uint32_t st, uint32_t no)
                 put_uint(z->arena + o, et, 4);
                 memcpy(z->arena + o + 4, z->buf + f + 4, 4);         /* nombre (octet) et remplissage */
                 for (k = 0; k < nw; k++) {
-                    uint32_t fe = f + 8 + 4 * k, oe = o + 8 + k * (uint32_t)sizeof(uintptr_t);
+                    uint32_t fe = f + 8 + 4 * k, oe = o + 8 + dsg_word_offN(v->tid, k);
                     if (fe + 4 > z->n) break;
                     if (v->tid != 26 && et < 64 && r3l_dsg_ptr[et]) put_ptr(z, oe, ptrval(z, fe));
                     else put_uint(z->arena + oe, r3l_w(z, fe), 4);

@@ -713,6 +713,68 @@ static void r3d_vSendState(r3d_tdstDevice *d)
     R3REN_SetState(&st);
 }
 
+/* Mise au point (R3_DRAW_PROBE=x,y,r : point de l'image en pixels, rayon) : à l'image qui sera capturée
+ * (R3_RENDER_CAPTURE), écrit chaque dessin dont un sommet tombe à moins de r pixels du point (texture, matrice du
+ * monde, premier sommet dans le monde). R3OBJ_g_pvCurrentSO : super-objet en cours d'affichage (r3_objdiag.c). */
+extern void *R3OBJ_g_pvCurrentSO;
+float sqrtf(float);
+static int r3d_bCaptureFrame(ubiU32 ulFrame);
+static void r3d_vDebugTakeView(r3d_tdstDevice *d, const R3REN_VertexLayout *l);
+static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
+{
+    static int bInit, bOn;
+    static float fX, fY, fR;
+    const R3REN_VertexLayout *l = st->p_stLayout;
+    const R3REN_Attrib *a;
+    const float *W = d->a512_16_fTransform[256], *V = d->a512_16_fTransform[2], *P = d->a512_16_fTransform[3];
+    ubiU32 i, n = 0;
+    float fBest = 1e30f;
+    if (!bInit) {
+        const char *s = getenv("R3_DRAW_PROBE");
+        bInit = 1;
+        bOn = s != NULL && sscanf(s, "%f,%f,%f", &fX, &fY, &fR) == 3;
+    }
+    if (!bOn || !r3d_bCaptureFrame(d->ulFrame + 1) || l == NULL)
+        return;
+    a = &l->a_stAttrib[R3REN_ATTR_POSITION];
+    if (a->eType == R3REN_TYPE_NONE || st->a2_pvStream[a->ucStream] == NULL)
+        return;
+    for (i = st->ulFirstVertex; i < st->ulFirstVertex + st->ulVertexCount; i++) {
+        const float *v = (const float *)((const ubiU8 *)st->a2_pvStream[a->ucStream] + (R3_size_t)i * l->a2_uwStride[a->ucStream] + a->uwOffset);
+        float sx, sy, dd;
+        if (l->bPreTransformed) {
+            sx = v[0];
+            sy = v[1];
+        } else {
+            float w4[4], v4[4], c[4];
+            for (int k = 0; k < 4; k++)
+                w4[k] = v[0] * W[k] + v[1] * W[4 + k] + v[2] * W[8 + k] + W[12 + k];
+            for (int k = 0; k < 4; k++)
+                v4[k] = w4[0] * V[k] + w4[1] * V[4 + k] + w4[2] * V[8 + k] + w4[3] * V[12 + k];
+            for (int k = 0; k < 4; k++)
+                c[k] = v4[0] * P[k] + v4[1] * P[4 + k] + v4[2] * P[8 + k] + v4[3] * P[12 + k];
+            if (c[3] <= 1e-6f)
+                continue;
+            sx = (float)d->stViewport.ulX + (c[0] / c[3] + 1.0f) * 0.5f * (float)d->stViewport.ulWidth;
+            sy = (float)d->stViewport.ulY + (1.0f - c[1] / c[3]) * 0.5f * (float)d->stViewport.ulHeight;
+        }
+        dd = (sx - fX) * (sx - fX) + (sy - fY) * (sy - fY);
+        if (dd < fBest) {
+            fBest = dd;
+            n = i;
+        }
+    }
+    if (fBest <= fR * fR) {
+        const float *v = (const float *)((const ubiU8 *)st->a2_pvStream[a->ucStream] + (R3_size_t)n * l->a2_uwStride[a->ucStream] + a->uwOffset);
+        printf("[probe] image %u dessin prim=%u n=%u fvf/vs=%x pretr=%u tex=%p so=%p W.t=(%.2f %.2f %.2f) v=(%.2f %.2f %.2f) "
+               "zen=%u zw=%u blend=%u/%u/%u dist=%.1f\n",
+               (unsigned)d->ulFrame + 1, (unsigned)st->ePrimitive, (unsigned)st->ulVertexCount, (unsigned)d->ulVertexShader,
+               (unsigned)l->bPreTransformed, d->a8_p_vTexture[0], R3OBJ_g_pvCurrentSO, W[12], W[13], W[14], v[0], v[1], v[2],
+               (unsigned)d->a256_ulRenderState[7], (unsigned)d->a256_ulRenderState[14], (unsigned)d->a256_ulRenderState[27],
+               (unsigned)d->a256_ulRenderState[19], (unsigned)d->a256_ulRenderState[20], sqrtf(fBest));
+    }
+}
+
 /* Envoi d'un dessin : flux, disposition, état */
 static void r3d_vSubmit(r3d_tdstDevice *d, ubiU32 ePrim, ubiU32 ulPrims, const void *p_vUP, ubiU32 ulStrideUP,
                         ubiU32 ulFirst, ubiU32 ulCount, const ubiU16 *p_uwIdx, ubiU32 ulIdxCount, r3d_tdstBuffer *p_stIB)
@@ -749,6 +811,8 @@ static void r3d_vSubmit(r3d_tdstDevice *d, ubiU32 ePrim, ubiU32 ulPrims, const v
         }
     if (st.a2_pvStream[0] == NULL)
         return;
+    r3d_vProbe(d, &st);
+    r3d_vDebugTakeView(d, st.p_stLayout);
     if (r3d_bStatsOn()) {
         const ubiU32 *rs = d->a256_ulRenderState, *t0 = d->a8_32_ulTSS[0], *t1 = d->a8_32_ulTSS[1];
         r3d_vStat("ds:etat", d->ulVertexShader, rs[137] | rs[28] << 1 | rs[27] << 2 | rs[15] << 3 | rs[141] << 4 | rs[145] << 8 |
@@ -764,6 +828,59 @@ static void r3d_vSubmit(r3d_tdstDevice *d, ubiU32 ePrim, ubiU32 ulPrims, const v
     R3REN_Submit(&st);
 }
 
+void R3OBJ_vDump(ubiU32 ulFrame);
+void R3OBJ_vEachFrame(void);
+/* Mise au point (r3_objdiag.c) : point du monde → pixel, avec les dernières vue et projection reçues. Rend 0
+ * derrière la caméra ou sans périphérique. */
+static float r3d_a16_fDebugView[16], r3d_a16_fDebugProj[16];
+static int r3d_bDebugViewTaken, r3d_bDebugViewValid;
+static void r3d_vDebugTakeView(r3d_tdstDevice *d, const R3REN_VertexLayout *l)
+{
+    if (r3d_bDebugViewTaken || l == NULL || l->bPreTransformed)
+        return;
+    memcpy(r3d_a16_fDebugView, d->a512_16_fTransform[2], 64);   /* vue et projection du premier dessin 3D */
+    memcpy(r3d_a16_fDebugProj, d->a512_16_fTransform[3], 64);
+    r3d_bDebugViewTaken = r3d_bDebugViewValid = 1;
+}
+int R3D_bDebugProject(float x, float y, float z, float *p_fX, float *p_fY)
+{
+    r3d_tdstDevice *d = r3d_p_stDevice ? R3D_M_DEV(r3d_p_stDevice) : NULL;
+    const float *V, *P;
+    float v4[4], c[4];
+    if (d == NULL || !r3d_bDebugViewValid)
+        return 0;
+    V = r3d_a16_fDebugView;
+    P = r3d_a16_fDebugProj;
+    for (int k = 0; k < 4; k++)
+        v4[k] = x * V[k] + y * V[4 + k] + z * V[8 + k] + V[12 + k];
+    for (int k = 0; k < 4; k++)
+        c[k] = v4[0] * P[k] + v4[1] * P[4 + k] + v4[2] * P[8 + k] + v4[3] * P[12 + k];
+    if (c[3] <= 1e-6f)
+        return 0;
+    *p_fX = (float)d->stViewport.ulX + (c[0] / c[3] + 1.0f) * 0.5f * (float)d->stViewport.ulWidth;
+    *p_fY = (float)d->stViewport.ulY + (1.0f - c[1] / c[3]) * 0.5f * (float)d->stViewport.ulHeight;
+    return 1;
+}
+
+/* Vrai si l'image ulFrame est à capturer (R3_RENDER_CAPTURE) */
+static int r3d_bCaptureFrame(ubiU32 ulFrame)
+{
+    const char *szList = getenv("R3_RENDER_CAPTURE");
+    ubiU32 n = 0;
+    if (szList == NULL)
+        return 0;
+    for (const char *c = szList;; c++) {
+        if (*c >= '0' && *c <= '9')
+            n = n * 10 + (ubiU32)(*c - '0');
+        else {
+            if (n == ulFrame)
+                return 1;
+            n = 0;
+            if (*c == 0)
+                return 0;
+        }
+    }
+}
 /* Captures d'images (R3_RENDER_CAPTURE=n1,n2,… ; dossier R3_RENDER_CAPTURE_DIR) : PNG du tampon arrière */
 static void r3d_vCapture(r3d_tdstDevice *d)
 {
@@ -786,6 +903,7 @@ static void r3d_vCapture(r3d_tdstDevice *d)
     }
     if (!bWanted)
         return;
+    R3OBJ_vDump(d->ulFrame);   /* liste des persos (R3_OBJ_DUMP=1, port/glue/r3_objdiag.c) */
     {
         ubiU8 *p_ucPixels = malloc((R3_size_t)d->ulWidth * d->ulHeight * 4);
         if (p_ucPixels && R3REN_ReadBackbuffer(p_ucPixels, d->ulWidth * 4, d->ulWidth, d->ulHeight)) {
@@ -855,7 +973,9 @@ static DX8_HRESULT r3d_lPresent(IDirect3DDevice8 *p, const void *a, const void *
     R3REN_Present();
     r3d_vLimitFrameRate();
     d->ulFrame++;
+    R3OBJ_vEachFrame();        /* R3_OBJ_HIDE (port/glue/r3_objdiag.c) */
     r3d_vCapture(d);
+    r3d_bDebugViewTaken = 0;
     if (d->ulFrame == 60 || d->ulFrame == 600 || d->ulFrame % 3000 == 0)
         r3d_vStatDump(d->ulFrame);
     return D3D_OK;
