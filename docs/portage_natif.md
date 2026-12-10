@@ -666,8 +666,11 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
 - **Son 3D activé par défaut** dans le dorsal SDL3 (`R3_SOUND_3D=0` pour des sons plats) : les objets sonores sont
   des entiers de la taille d'un pointeur dans tout le jeu. Sans 3D, tous les sons positionnés jouaient à plein
   volume partout.
-- **Outil** : `-level:` (`R3_ARGS`) est sans effet en natif, le jeu charge menumap ; pour atteindre Intro_10, passer
-  par une nouvelle partie scriptée.
+- **Outil : chargement direct d'un niveau** (`R3_LEVEL=<niveau>`, natif seulement). `-level:` reste sans effet : le
+  portage Mac ne remplit pas la ligne de commande. Avec `R3_LEVEL`, une fois le premier niveau (menumap) en jeu depuis
+  200 trames, la colle (`port/glue/r3_glue.c`, avant chaque trame, au pompage des messages) demande le changement de
+  niveau comme un script (`GAM_fn_vAskToChangeLevel`), une seule fois ; rien ne change dans `src/`. Exemple :
+  `tools/native/run.sh 150 journal R3_LEVEL=Intro_15` (journal : `[R3_LEVEL] menumap -> Intro_15`).
 - **Plantage au début du niveau suivant (Intro_15)** dans `CAM_fn_bIsMaterialIgnoredByCamera` : le matériau de
   collision « absent » vaut 0xFFFFFFFF dans les données (mot non relogé, étendu par zéros en natif), mais `cam.c`,
   `functions3.c` et `conditions2.c` le comparaient à `(GMT_tdstCollideMaterial *)-1`, qui vaut 0xFFFFFFFFFFFFFFFF en
@@ -751,12 +754,16 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
     `fn_bObjectTypeAnimationPosition` à la première voix de cinématique) ;
   - `fn_vStopEngineCinematics` effaçait la moitié haute de `tdstState.hNextBrother` au lieu de l'animation de l'état
     de cinématique.
-  **Reste** : `mfn_bSoundPlaying__14CLinkTypeActorFv` (0x1eaa00, condition d'IA 176 « un bruitage est-il en cours »)
-  est simplifiée dans le portage et rend vrai tant que la boucle des ailes de Murfy joue, alors que l'original arrête
-  le parcours à l'acteur d'identifiant -1 et décide d'après l'acteur suivant (méthodes 9 et 5 de l'objet usnd à +172).
-  Murfy n'enchaîne donc pas ses répliques pendant 01d, garde la caméra forcée sur lui et la musique suivante n'est
-  jamais demandée ; en ignorant cette boucle à titre d'essai, la séquence complète, la musique et le tutoriel se
-  déroulent.
+  **Caméra figée sur Murfy pendant 01d, musique suivante jamais demandée** : erreur de décompilation dans
+  `fn_vPlayEvent` (0x195320) : les types sonores 0 et 2 des événements d'animation étaient inversés. L'original
+  envoie le type 0 à `SND_g_lObjectTypeVoice` et le type 2 à `SND_g_lObjectTypeSound` (noms croisés : la globale
+  « Voice » porte les bruitages). La boucle des ailes de Murfy (0x00460006, type 0) arrivait sur le type des voix, et
+  la condition d'IA 176 (« une voix joue-t-elle ? »), par laquelle Murfy attend la fin de sa réplique, restait vraie.
+  Preuve dans les instantanés rppc : dans l'original, les ailes sont sur le type 1 et le type 2 ne porte que les
+  répliques ; le banc aléatoire ne voit pas la différence. Corrigé (seul `fn_vPlayEvent` change d'assembleur) :
+  Murf_08_01 à 08_07, puis 005b0006, le tutoriel « To jump… » et le retour de la caméra derrière Rayman.
+  `mfn_bSoundPlaying` (0x1eaa00) est réécrite d'après l'original, et les acteurs sont insérés en tête comme dans
+  usnd (voir son_usnd.md).
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

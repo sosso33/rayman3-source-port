@@ -11,6 +11,7 @@
  * À FAIRE : comparer cet ordre avec le code C++ du portage Mac (CMacGame::Run), non décompilé.
  */
 #include "../../src/main/main.h"
+#include "../../src/gam/gam_engine_struct.h"
 #include "../host/r3_host.h"
 #include "../sys/r3_sys.h"
 
@@ -23,10 +24,44 @@ void fn_v_EngMain_MainLoop(void);
 #define R3GLUE_C_lDefaultWidth 1024
 #define R3GLUE_C_lDefaultHeight 768
 
+/* Mise au point (R3_LEVEL=<niveau>) : chargement direct d'un niveau. La ligne de commande « -level: » est sans effet
+ * en natif (le portage Mac ne la remplit pas) ; ici, une fois le premier niveau (menumap) lancé depuis 200 trames,
+ * le changement de niveau est demandé comme le ferait un script (GAM_fn_vAskToChangeLevel), une seule fois.
+ * Appelé avant chaque trame (pompage des messages, fn_v_EngMain_MainLoop) : hors de la trame du moteur. */
+#define R3GLUE_C_ucEngineModePlaying 9
+#define R3GLUE_C_ulLevelTrame 200
+char *getenv(const char *szName);
+void GAM_fn_vAskToChangeLevel(char *szLevelName, ubiU8 bSaveGame);
+static void r3glue_vDebugLevel(void)
+{
+    static ubiU8 bDone;
+    static char szLevel[C_lLevelNameLength];
+    const char *szEnv;
+
+    if (bDone)
+        return;
+    szEnv = getenv("R3_LEVEL");
+    if (szEnv == NULL || szEnv[0] == 0 || strlen(szEnv) >= sizeof szLevel) {
+        bDone = 1;
+        return;
+    }
+    if (GAM_g_stEngineStructure.eEngineMode != R3GLUE_C_ucEngineModePlaying ||
+        GAM_g_stEngineStructure.ulTrameNumber < R3GLUE_C_ulLevelTrame)
+        return;
+    bDone = 1;
+    if (stricmp(GAM_g_stEngineStructure.szLevelName, szEnv) == 0)
+        return;
+    strcpy(szLevel, szEnv);
+    printf("[R3_LEVEL] %s -> %s (trame %u)\n", GAM_g_stEngineStructure.szLevelName, szLevel,
+           (unsigned)GAM_g_stEngineStructure.ulTrameNumber);
+    GAM_fn_vAskToChangeLevel(szLevel, 0);
+}
+
 /* Appelée par PeekMessageA après chaque pompage des événements de l'hôte */
 void R3GLUE_vSyncHostState(void)
 {
     EngMain_g_stMainInfo.bAppliActive = R3HOST_HasFocus() ? 1 : 0;
+    r3glue_vDebugLevel();
 }
 
 ubiS32 WinMain(void *hInstance, void *hPrevInstance, char *szCmdLine, ubiS32 lCmdShow);

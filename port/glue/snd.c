@@ -561,12 +561,12 @@ static r3snd_tdstActor *r3snd_p_stFindActor(r3snd_tdstType *p_stType, R3_intptr_
     return NULL;
 }
 
-/* CLinkTypeActor::mfn_poAddActorInTypeActorInstance (0x1eacf0) : acteur de l'objet, créé au besoin (en fin de
- * liste : l'acteur « sans objet » créé avec le type reste le premier) */
+/* CLinkTypeActor::mfn_poAddActorInTypeActorInstance (0x1eacf0) : acteur de l'objet, créé au besoin, en tête de
+ * liste comme l'original (CLinkActor::f_vInsertAfter sur le type). L'acteur « sans objet », créé avec le type, reste
+ * donc le dernier : mfn_bSoundPlaying arrête son parcours sur lui. */
 static r3snd_tdstActor *r3snd_p_stGetActor(r3snd_tdstType *p_stType, R3_intptr_t lObject)
 {
     r3snd_tdstActor *p_stActor = r3snd_p_stFindActor(p_stType, lObject);
-    SND_tdstLinkActor **p_pActor;
 
     if (p_stActor != NULL)
         return p_stActor;
@@ -576,9 +576,8 @@ static r3snd_tdstActor *r3snd_p_stGetActor(r3snd_tdstType *p_stType, R3_intptr_t
     memset(p_stActor, 0, sizeof *p_stActor);
     p_stActor->lObject = lObject;
     p_stActor->p_stType = p_stType;
-    for (p_pActor = &p_stType->stGame.pFirstActor; *p_pActor != NULL; p_pActor = &(*p_pActor)->pNext)
-        ;
-    *p_pActor = &p_stActor->stGame;
+    p_stActor->stGame.pNext = p_stType->stGame.pFirstActor;
+    p_stType->stGame.pFirstActor = &p_stActor->stGame;
     return p_stActor;
 }
 
@@ -777,22 +776,46 @@ ubiU8 mfn_bExecuteActorType__18CLinkTypeActorContFll(SND_tdstLinkTypeActorCont *
     return 1;
 }
 
-/* 0x1eaa00 : un son du type est-il en cours (pause comprise) ? (NULL accepté : faux) */
+/* Nombre de sons en cours sur un canal (pause comprise) : ce que l'objet usnd du canal tient pour « en cours »
+ * (CActorProgramContext, liste des objets courants, hors programmes résidents) */
+static ubiS32 r3snd_lExtraRunningCount(const r3snd_tdstExtra *p_stExtra)
+{
+    const r3snd_tdstInstance *p_stInstance;
+    ubiS32 lCount = 0;
+
+    for (p_stInstance = p_stExtra->p_stFirst; p_stInstance != NULL; p_stInstance = p_stInstance->p_stNext)
+        if (r3snd_bInstanceAlive(p_stInstance))
+            lCount++;
+    return lCount;
+}
+
+/* 0x1eaa00 : un son du type est-il en cours ? Chaque canal (CExtraEventActor) a son objet usnd (CActorResObj, +0x0c),
+ * dont le contexte de programme (CActorProgramContext, +172) tient la liste des objets courants. L'original :
+ *  - parcourt les acteurs depuis le premier, jusqu'au bout ou jusqu'à l'acteur « sans objet » (identifiant -1,
+ *    créé avec le type et donc le dernier) exclu ; pour chaque canal, méthode 9 du contexte
+ *    (fv_bAreThereRunningObjs : l'objet courant le plus récent existe et n'est pas résident) ; vrai au premier trouvé ;
+ *  - sinon, sur l'acteur « sans objet », seul son premier canal (le plus récemment créé) compte : méthode 5
+ *    (fv_uiGetAllRunningObjs(NULL, 0), nombre d'objets courants, résidents compris) au moins 2. L'objet usnd d'un
+ *    canal sans objet est le « Themeactor » (themeprog.hxc), qui porte toujours un objet résident (le gestionnaire
+ *    de thème) : « au moins 2 » veut dire « au moins un son ».
+ * La version PC (même bibliothèque) fait de même (méthodes 7 et 3 de sa table, « > 1 »). Ici les canaux ne portent
+ * que des sons (pas de résident) : un son en cours suffit dans les deux cas. NULL (type inconnu) : faux ; l'original
+ * lirait l'adresse 0x74. */
 ubiU8 mfn_bSoundPlaying__14CLinkTypeActorFv(SND_tdstLinkTypeActor *pThis)
 {
     SND_tdstLinkActor *pActor;
     SND_tdstExtraEventActor *pExtra;
-    r3snd_tdstInstance *p_stInstance;
 
     if (pThis == NULL)
         return 0;
-    for (pActor = pThis->pFirstActor; pActor != NULL; pActor = pActor->pNext)
+    for (pActor = pThis->pFirstActor;
+         pActor != NULL && ((r3snd_tdstActor *)pActor)->lObject != R3SND_C_lNoObject; pActor = pActor->pNext)
         for (pExtra = pActor->pFirstExtraEvent; pExtra != NULL; pExtra = pExtra->pNext)
-            for (p_stInstance = ((r3snd_tdstExtra *)pExtra)->p_stFirst; p_stInstance != NULL;
-                 p_stInstance = p_stInstance->p_stNext)
-                if (r3snd_bInstanceAlive(p_stInstance))
-                    return 1;
-    return 0;
+            if (r3snd_lExtraRunningCount((r3snd_tdstExtra *)pExtra) != 0)
+                return 1;
+    if (pActor == NULL || pActor->pFirstExtraEvent == NULL)
+        return 0;
+    return r3snd_lExtraRunningCount((r3snd_tdstExtra *)pActor->pFirstExtraEvent) != 0;
 }
 
 /* 0x1eadd0 : acteur de l'objet lActorId, NULL sinon */

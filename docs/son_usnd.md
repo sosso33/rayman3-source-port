@@ -210,6 +210,18 @@ Remarques sur ces quatre jeux :
 | 12 | `RetMicroSonoreFILTRE` | Filtre ; non recopié par l'original |
 | 13 à 16 | `fn_bGetMicroPosition`, `Velocity`, `Normal`, `Tangent` (lMicro, *v) | Les mêmes valeurs, en vecteurs |
 
+### `mfn_bSoundPlaying` (0x1eaa00) : sémantique établie
+
+Chaque canal a un objet usnd (`CActorResObj`, +0x0c) dont le contexte (`CActorProgramContext`, +172) tient les objets
+courants. Méthode 9 : `fv_bAreThereRunningObjs` (l'objet courant le plus récent n'est pas résident). Méthode 5 :
+`fv_uiGetAllRunningObjs(NULL, 0)`. Le parcours va du premier acteur jusqu'à l'acteur −1, exclu, et rend vrai au
+premier canal qui a un son en cours ; sinon, il ne regarde que le premier canal de l'acteur −1 : au moins 2 objets
+courants (l'objet d'un canal sans objet est le Themeactor, avec le gestionnaire de thème résident). Les acteurs sont
+insérés en tête : l'acteur −1, créé avec le type, est le dernier. Même code sur PC (méthodes 7 et 3, `setnbe`).
+Écarts : l'original crée un type d'acteur 0 interne (`mfn_bInitActorResData`) et numérote les types du jeu à partir
+de 1 (Voice=1, Sound=2, Amb=3), contre 0 dans la colle (sans effet tant que tout passe par les globales) ; un acteur
+d'objet sans son est détruit à la synchronisation (`mfn_bSynchroniseActorInstance`), la colle le garde.
+
 ### Marqueurs (sens usnd vers le jeu)
 
 - Emplacement de marqueur : 40 octets dans les données, soit un nom de 32 octets, un pointeur vers un tampon et une

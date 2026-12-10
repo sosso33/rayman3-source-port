@@ -68,8 +68,13 @@ void fn_vPlayEvent(tdstEvent *p_stEvent, ubiU8 ucMode, HIE_tdstSuperObject *hSO)
 
             lChannelObject = hObject != NULL ? (R3_intptr_t)hObject : -1;
         }
+        /* les noms des types sont croisés (GAM_fn_bInitSoundTypes) : le bruitage va au type rangé dans
+         * SND_g_lObjectTypeVoice (ligne des bruitages), la voix à SND_g_lObjectTypeSound (ligne des voix) */
         switch (p_stDesc->ucSoundType) {
         case C_ucSoundTypeSound:
+            lType = SND_g_lObjectTypeVoice;
+            break;
+        case C_ucSoundTypeVoice:
             lType = SND_g_lObjectTypeSound;
             break;
         case C_ucSoundTypeMusic:
