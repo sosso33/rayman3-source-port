@@ -237,6 +237,15 @@ ou f1), ou qui rendent une valeur malgré un préfixe « v ». Le code de réfé
 - Préfixe « v » mais une valeur rendue : `fn_vNomALaCon`, `fn_vNomALaCon3` (`src/ai_engine/divers.c`).
 - `GAM_g_szRootDirectory` (0x24beb8) : lue aussi comme un octet isolé par une fonction de l'IA (`functions6.c`).
 
+## Données du jeu
+
+- **tower_30, version PC** : l'élément de collision `COL_tdstElementIndexedTriangles` à 0x1070a8 de la zone du niveau
+  a 7 340 faces, mais sa liste `d_xListOfFacesEdges` n'a que 12 574 entrées (au lieu de 3 × 7 340) et déborde sur
+  `d_stListOfEdges` (4 191 arêtes) : le jeu PC lit des réels comme index d'arêtes (jusqu'à ±32 760) dans
+  `COL_fn_vCollideStaticSphereWithFaceEdge` (`src/col/col.c`). Les données Mac, refaites, sont correctes (11 271
+  arêtes pour le même élément). Aucun autre cas dans toutes les zones Mac et PC (vague 19). Un chargeur natif des
+  données PC doit borner ces index.
+
 ## 4. Restes d'autres versions (sans effet dans celle-ci)
 
 Procédures de l'IA qui évaluent leurs arguments sans rien faire dans la version Mac 1.0.2 : langue (version PS2),
