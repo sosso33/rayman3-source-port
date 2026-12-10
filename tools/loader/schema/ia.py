@@ -110,13 +110,15 @@ AI_C_eDsgVarTypePersoList = 9          # tdstList en place (fn_vReinitDesignerVa
 
 
 class _Zone:
-    """Lecture gros-boutiste d'une zone : la zone courante (ctx) ou le fixe (lu ici depuis fix.lvl : les modèles
+    """Lecture d'une zone dans l'ordre des octets du fichier (walk.py : __main__.BO, détecté ; le fixe et les niveaux
+    d'une même installation ont le même) : la zone courante (ctx) ou le fixe (lu ici depuis fix.lvl : les modèles
     des persos du fixe portent la description des variables de conception utilisée par les esprits du niveau)."""
     def __init__(self, a):
         self.a = a
+        self.bo = getattr(sys.modules.get('__main__'), 'BO', 'big')
 
     def w(self, o):
-        return int.from_bytes(self.a[o:o + 4], 'big')
+        return int.from_bytes(self.a[o:o + 4], self.bo)
 
     def b(self, o):
         return self.a[o]
@@ -135,7 +137,7 @@ def _zone_de(ctx, o):
     if m.PTR[o] == 0:
         if not _fixe:
             import os
-            _fixe.append(open(os.path.join(m.M, 'fix.lvl'), 'rb').read()[4:])
+            _fixe.append(open(m.chemin('fix.lvl') if hasattr(m, 'chemin') else os.path.join(m.M, 'fix.lvl'), 'rb').read()[4:])
         return _Zone(_fixe[0])
     return None
 

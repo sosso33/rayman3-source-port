@@ -1,4 +1,5 @@
-"""Traducteur DE RÉFÉRENCE d'une zone (.lvl/.ptr du Mac, 32 bits gros-boutiste) vers la disposition native 64 bits
+"""Traducteur DE RÉFÉRENCE d'une zone (.lvl/.ptr, 32 bits, Mac gros-boutiste ou PC petit-boutiste avec --pc ; ordre
+des octets détecté par walk.py sur le fichier, walk.E / walk.BO) vers la disposition native 64 bits
 petit-boutiste (arm64), stratégie hybride (b) de l'étude (docs/portage_natif.md, « Chargeur natif : étude ») :
 
 - le tampon de la zone reste : le vrac (sommets, index, clés…) y garde son décalage et y est retourné selon le type
@@ -13,10 +14,11 @@ petit-boutiste (arm64), stratégie hybride (b) de l'étude (docs/portage_natif.m
 Espace simulé : zone z à l'adresse (z + 1) << 36 ; arène de la zone juste après son tampon (aligné sur 16).
 
 Auto-vérification : relecture de chaque champ natif (scalaire = valeur du fichier ; pointeur = adresse native de la
-traduction de sa cible) et retraduction de l'image native vers 32 bits gros-boutiste (= la zone du fichier, sauf
+traduction de sa cible) et retraduction de l'image native vers 32 bits dans l'ordre du fichier (= la zone, sauf
 mots listés). Option --snap DOSSIER : compare la zone relogée par le .ptr à la mémoire de l'instantané rppc.
 
   python3 tools/loader/translate.py fix
+  python3 tools/loader/translate.py --pc intro_15/intro_15      (données PC : aucun retournement)
   python3 tools/loader/translate.py intro_15/intro_15 [--snap /Volumes/r3env/snap/01012a90_0]
 
 Entrées : walk.py (importé tel quel par runpy, sys.argv réglé ; schéma compris), build/loader_layouts.json (i386) et
@@ -33,6 +35,7 @@ SIGNED = {'char', 'signed char', 'short', 'int', 'long', 'long long'}
 UNKNOWN_NAMES = re.compile(r'^(a?Unknown|aPad|a_?ucUnknown|aUnk|pad|a_?cPad)', re.I)
 ZBASE = lambda z: (z + 1) << 36
 VERB = '-v' in sys.argv
+PC = '--pc' in sys.argv          # données PC (walk.py --pc) ; l'ordre des octets vient du fichier, pas de l'option
 
 
 # ---- walk.py ----------------------------------------------------------------------------------------------------
@@ -48,7 +51,7 @@ class _Main(types.ModuleType):
 def run_walk(rel):
     """walk.py ZONE (sans le modifier), puis second parcours avec field() enveloppé pour relever le type de chaque
     scalaire et de chaque mot pointeur rencontré (walk ne garde que les débuts d'instances de structures)."""
-    old = sys.argv; sys.argv = ['walk.py', rel]
+    old = sys.argv; sys.argv = ['walk.py', rel] + (['--pc'] if PC else [])
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out): ns = runpy.run_path(WALK, run_name='__main__')
@@ -169,12 +172,29 @@ class Types:
 def T_isptr(T, t): return T.parse(t)[0] in ('ptr', 'fn')
 
 
+SANS_DSG = '--sans-dsg' in sys.argv     # sans réagencement des tampons de variables de conception (comparaison)
+
+
+def DSG_SIZEN(tid, nel, T):
+    """fn_ulSizeOfDsgVar en natif (src/ai_interp/dsgvar.c) : pointeurs, tdstList et mots de tableaux sur 8 octets."""
+    if tid in (0, 1, 2): return 1
+    if tid in (3, 4): return 2
+    if tid == 8: return 12
+    if tid == 9: return T.sizeN('struct tdstList')
+    if tid in (5, 6, 7, 12, 21): return 4
+    if tid in (10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23): return 8
+    if tid == 26: return nel * 3 * 8 + 8
+    if 24 <= tid <= 34: return nel * 8 + 8
+    return 0
+
+
 # ---- traduction d'une zone ---------------------------------------------------------------------------------------
 class Zone:
     def __init__(s, rel, zones):
         t0 = time.time()
         d = run_walk(rel)
         s.__dict__.update(d); s.zones = zones; zones[s.id] = s
+        s.E = s.G['E']; s.bo = s.G['BO']; s.swap = s.bo == 'big'   # ordre du fichier ; natif petit-boutiste
         s.T = Types(s.G); s.n = len(s.area); s.base = ZBASE(s.id)
         s.arena_base = s.base + ((s.n + 15) & ~15)
         s.cnt = collections.Counter(); s.ex = collections.defaultdict(list)
@@ -185,13 +205,16 @@ class Zone:
         s.cnt[k] += n
         if ex is not None and len(s.ex[k]) < 6: s.ex[k].append(ex)
 
-    def w(s, o): return struct.unpack_from('>I', s.area, o)[0]
+    def w(s, o): return struct.unpack_from(s.E + 'I', s.area, o)[0]
 
     # -- unités recopiées --
     def build_units(s):
         T = s.T; cand = []
+        s.dsg_prepare()
+        for k, (buf, L) in enumerate(s.dsgunits):        # tampons de variables de conception (réagencés)
+            cand.append((buf, buf + L['size32'], ('dsg', k)))
         for off, ts in s.G['inst'].items():
-            for t in ts:
+            for t in sorted(ts):          # ordre des noms : départage déterministe (le C fait de même)
                 if T.need(t): cand.append((off, off + s.size32_inst(t, off), t))
         for off, t in s.UN.items():
             if T.need(t): cand.append((off, off + T.size32(t), t))
@@ -206,6 +229,7 @@ class Zone:
                 u = units[-1]
                 if c[1] <= u[1]:
                     if c[0] == u[0] and c[2] == u[2]: continue
+                    if isinstance(u[2], tuple): nested['imbriquées dans un tampon de variables de conception'] += 1; continue
                     path = []; s.mapN(u[2], c[0] - u[0], want=True, path=path)
                     tc = T.parse(c[2]); key = tc[1] if tc[0] == 'rec' else c[2]
                     if key in path or (tc[0] in ('ptr', 'fn') and path and T.parse(path[-1])[0] in ('ptr', 'fn')):
@@ -227,10 +251,186 @@ class Zone:
         # arène : ordre du fichier, alignements natifs
         cur = 0; s.unat = []
         for st, en, t in units:
-            a = T.alignN(t); cur = (cur + a - 1) & ~(a - 1); s.unat.append(cur); cur += T.sizeN(t)
+            a = 8 if isinstance(t, tuple) else T.alignN(t)
+            cur = (cur + a - 1) & ~(a - 1); s.unat.append(cur)
+            cur += s.dsgunits[t[1]][1]['sizeN'] if isinstance(t, tuple) else T.sizeN(t)
         s.arena_size = cur
         s.inunit = bytearray(s.n)
         for st, en, t in units: s.inunit[st:min(en, s.n)] = b'\1' * (min(en, s.n) - st)
+
+    # -- tampons de variables de conception : disposition native (chargeur C : r3_loader.c, même logique) --
+    # Chaque variable d'un tampon (tdstDsgVar.p_cDsgMemDefaultInit, tdstDsgMem.p_cDsgMemBuffer(Init)) prend sa
+    # taille native (fn_ulSizeOfDsgVar en natif, src/ai_interp/dsgvar.c : pointeurs, tdstList et mots des tableaux
+    # AI_tdxDsgVarWord sur 8 octets) à un décalage aligné sur 8, dans l'ordre des décalages 32 bits ; le nombre
+    # d'éléments d'un tableau est l'écart au décalage suivant (ou à ulSize). Le tampon devient une unité recopiée ;
+    # après la recopie, tdstDsgVarInfo.ulOffsetInDsgMem et tdstDsgVar.ulSize des descriptions de la zone reçoivent
+    # les valeurs natives (dsg_fix_descs).
+    def _dsg_ptr(s):
+        return s.G['OVR']['tdstDsgVar.p_cDsgMemDefaultInit'].__globals__['DSG_PTR']
+
+    def _zone_de(s, o):
+        z = s.PTR.get(o)
+        if z is None: return None
+        if z == s.id: return (s.area, s.bo, s.id)
+        if z == 0 and 0 in s.zones: return (s.zones[0].area, s.zones[0].bo, 0)
+        return None
+
+    @staticmethod
+    def _rd(v, o, n=4): return int.from_bytes(v[0][o:o + n], v[1])
+
+    def dsg_layout(s, owner, v, desc):
+        key = (v[2], desc)
+        if key in owner.dsgL: return owner.dsgL[key]
+        info = s._rd(v, desc + 4); nv = v[0][desc + 12] if desc + 12 < len(v[0]) else 0
+        size32 = s._rd(v, desc + 8); vars_ = []
+        for i in range(nv):
+            if info + 16 * i + 8 > len(v[0]): break
+            vars_.append([s._rd(v, info + 16 * i), s._rd(v, info + 16 * i + 4)])
+        vars_.sort(key=lambda x: x[0])
+        cur = 0; out = []
+        for i, (o32, tid) in enumerate(vars_):
+            nxt = vars_[i + 1][0] if i + 1 < len(vars_) else size32
+            sz = nxt - o32 if nxt > o32 else 0
+            nel = ((sz - 8) // 12 if sz >= 8 else 0) if tid == 26 else ((sz - 8) // 4 if sz >= 8 else 0) if 24 <= tid <= 34 else 0
+            cur = (cur + 7) & ~7
+            szN = DSG_SIZEN(tid, nel, s.T)
+            out.append(dict(off32=o32, size32=sz, offN=cur, sizeN=szN, tid=tid, nel=nel)); cur += szN
+        L = dict(zone=v[2], desc=desc, size32=size32, sizeN=(cur + 7) & ~7, vars=out)
+        owner.dsgL[key] = L
+        return L
+
+    def dsg_add(s, buf, v, desc):
+        owner = s if v[2] == s.id else s.zones.get(v[2])
+        if owner is None or buf in s.dsgbufset: return
+        L = s.dsg_layout(owner, v, desc)
+        if L['size32'] == 0: return
+        s.dsgbufset.add(buf); s.dsgunits.append((buf, L))
+
+    def dsg_prepare(s):
+        s.dsgunits = []; s.dsgbufset = set(); s.dsgL = getattr(s, 'dsgL', {})
+        if SANS_DSG: return
+        ins = sorted((o, t) for o, ts in s.G['inst'].items() for t in ts if t in ('struct tdstDsgVar', 'struct tdstDsgMem'))
+        cur = (s.area, s.bo, s.id)
+        for o, t in ins:
+            if t == 'struct tdstDsgVar':
+                s.dsg_layout(s, cur, o)
+                if s.PTR.get(o) == s.id: s.dsg_add(s.w(o), cur, o)
+            else:
+                z1 = s._zone_de(o)
+                if z1 is None: continue
+                pp = s.w(o)
+                if z1[0] is s.area:
+                    z2 = s._zone_de(pp)
+                    if z2 is None: continue
+                else: z2 = z1
+                desc = s._rd(z1, pp)
+                for fo in (4, 8):
+                    if s.PTR.get(o + fo) == s.id: s.dsg_add(s.w(o + fo), z2, desc)
+
+    def dsg_mapN(s, L, r):
+        """→ (décalage natif, mot pointeur natif ?)"""
+        D = s._dsg_ptr()
+        for v in L['vars']:
+            if r < v['off32'] or r >= v['off32'] + max(1, v['size32']): continue
+            q = r - v['off32']; isp = v['tid'] in D and q == 0
+            if v['tid'] == 9: return v['offN'] + s.mapN('struct tdstList', q)[0], isp
+            if 24 <= v['tid'] <= 34 and q >= 8:
+                if q % 4 == 0 and v['tid'] != 26: isp = True
+                return v['offN'] + 8 + (q - 8) // 4 * 8 + (q - 8) % 4, isp
+            return v['offN'] + q, isp
+        return r, False
+
+    def dsg_mapI(s, L, rN):
+        for v in L['vars']:
+            if not (v['offN'] <= rN < v['offN'] + max(1, v['sizeN'])): continue
+            q = rN - v['offN']
+            if v['tid'] == 9: return v['off32'] + s.mapI('struct tdstList', q)
+            if 24 <= v['tid'] <= 34 and q >= 8: return v['off32'] + 8 + (q - 8) // 8 * 4 + min((q - 8) % 8, 3)
+            return v['off32'] + q
+        return rN
+
+    def tr_dsg(s, L, st, no):
+        D = s._dsg_ptr(); A = s.arena; lim = s.lim; s.lim = s.n
+        for v in L['vars']:
+            f = st + v['off32']; o = no + v['offN']; tid = v['tid']
+            if f >= s.n or v['sizeN'] == 0: continue
+            if tid in (0, 1, 2): A[o] = s.area[f]
+            elif tid in (3, 4): A[o:o + 2] = s._rd((s.area, s.bo), f, 2).to_bytes(2, 'little')
+            elif tid in (5, 6, 7, 12, 21): A[o:o + 4] = s._rd((s.area, s.bo), f).to_bytes(4, 'little')
+            elif tid == 8:
+                for k in range(3): A[o + 4 * k:o + 4 * k + 4] = s._rd((s.area, s.bo), f + 4 * k).to_bytes(4, 'little')
+            elif tid == 9: s.tr('struct tdstList', 'struct tdstList', f, A, o, 'tdstList (variable de conception)')
+            elif tid in D: struct.pack_into('<Q', A, o, s.ptrval(f, 'variable de conception')); s.note('pointeurs traduits')
+            elif 24 <= tid <= 34:
+                et = s._rd((s.area, s.bo), f); A[o:o + 4] = et.to_bytes(4, 'little'); A[o + 4:o + 8] = s.area[f + 4:f + 8]
+                for k in range(3 * v['nel'] if tid == 26 else v['nel']):
+                    fe = f + 8 + 4 * k; oe = o + 8 + 8 * k
+                    if fe + 4 > s.n: break
+                    if tid != 26 and et in D:
+                        struct.pack_into('<Q', A, oe, s.ptrval(fe, 'élément de tableau (variable de conception)')); s.note('pointeurs traduits')
+                    else: A[oe:oe + 4] = s._rd((s.area, s.bo), fe).to_bytes(4, 'little')
+        s.lim = lim
+
+    def chk_dsg(s, L, st, no, chk, out, checked, bad):
+        """Vérification d'un tampon réagencé : relecture et retraduction vers le fichier (comme chk)."""
+        D = s._dsg_ptr(); A = s.arena
+        def ptr(fo, oN):
+            a = struct.unpack_from('<Q', A, oN)[0]; v = s.w(fo); checked['pointeurs'] += 1
+            if fo in s.PTR:
+                Zt = s.zones.get(s.PTR[fo])
+                if Zt is None: return
+                back = s.inv_addr(a)
+                if a != Zt.addr(v, count=False) or back != (s.PTR[fo], v): bad['pointeur (variable de conception)'] += 1
+                else: struct.pack_into(s.E + 'I', out, fo, back[1])
+            else: struct.pack_into(s.E + 'I', out, fo, a & 0xffffffff)
+        def sc(fo, oN, n):
+            out[fo:fo + n] = int.from_bytes(A[oN:oN + n], 'little').to_bytes(n, s.bo); checked['scalaires'] += 1
+        for v in L['vars']:
+            f = st + v['off32']; o = no + v['offN']; tid = v['tid']
+            if f >= s.n or v['sizeN'] == 0: continue
+            if tid in (0, 1, 2): out[f] = A[o]
+            elif tid in (3, 4): sc(f, o, 2)
+            elif tid in (5, 6, 7, 12, 21): sc(f, o, 4)
+            elif tid == 8:
+                for k in range(3): sc(f + 4 * k, o + 4 * k, 4)
+            elif tid == 9: chk('struct tdstList', 'struct tdstList', f, o, 'tdstList')
+            elif tid in D: ptr(f, o)
+            elif 24 <= tid <= 34:
+                et = int.from_bytes(A[o:o + 4], 'little'); sc(f, o, 4); out[f + 4:f + 8] = A[o + 4:o + 8]
+                for k in range(3 * v['nel'] if tid == 26 else v['nel']):
+                    fe = f + 8 + 4 * k; oe = o + 8 + 8 * k
+                    if fe + 4 > s.n: break
+                    if tid != 26 and et in D: ptr(fe, oe)
+                    else: sc(fe, oe, 4)
+
+    def _loc(s, a):
+        if s.base <= a < s.base + s.n: return s.native, a - s.base
+        if s.arena_base <= a < s.arena_base + s.arena_size: return s.arena, a - s.arena_base
+        return None
+
+    def dsg_fix_descs(s):
+        for (zid, desc), L in list(s.dsgL.items()):
+            if zid != s.id: continue
+            p = s._loc(s.addr(desc + 8, count=False))
+            if p: p[0][p[1]:p[1] + 4] = L['sizeN'].to_bytes(4, 'little')
+            p = s._loc(s.addr(desc + 4, count=False))
+            if not p: continue
+            infoN = s._loc(struct.unpack_from('<Q', p[0], p[1])[0])
+            if not infoN: continue
+            b, io = infoN
+            for j in range(len(L['vars'])):
+                o32 = struct.unpack_from('<I', b, io + 16 * j)[0]
+                for v in L['vars']:
+                    if v['off32'] == o32: struct.pack_into('<I', b, io + 16 * j, v['offN']); break
+
+    def slot_size(s, off):
+        """Taille du champ natif à off (8 : pointeur, union, variable pointeur ; 4 sinon) : même règle que le C."""
+        i = s.unit_of(off)
+        if i is None: return 4
+        st, en, t = s.units[i]
+        if isinstance(t, tuple): return 8 if s.dsg_mapN(s.dsgunits[t[1]][1], off - st)[1] else 4
+        path = []; rN, ok, ft = s.mapN(t, off - st, want=True, path=path)
+        return 8 if (ft is not None and T_isptr(s.T, ft)) or any(x.startswith('union ') for x in path) else 4
 
     def size32_inst(s, t, off):
         """Taille d'une instance dans le fichier : DNM_stDynamics n'a que les blocs annoncés par ulEndFlags
@@ -264,8 +464,10 @@ class Zone:
             if r == 0 and not want: return 0, True, t
             fl = T.fields(p[1])
             if p[1].startswith('union '):
-                cands = [f for f in fl if T.size32(f[1]) > r] or fl
-                f = cands[0]
+                f = s.union_pref(p[1])
+                if f is None or T.size32(f[1]) <= r:
+                    cands = [f for f in fl if T.size32(f[1]) > r] or fl
+                    f = cands[0]
                 sub, ok, ft = s.mapN(f[1], r, want, path); return f[2] + sub, ok, ft
             best = None
             for f in fl:
@@ -291,6 +493,8 @@ class Zone:
                 f = cands[0]
                 for g in fl:
                     if T.sizeN(g[3]) > rN: f = g; break
+                pf = s.union_pref(p[1])
+                if pf is not None and T.sizeN(pf[3]) > rN: f = pf
                 return f[0] + s.mapI(f[1], rN - f[2])
             best = None
             for f in fl:
@@ -306,6 +510,7 @@ class Zone:
         if i is None: return s.base + off
         st, en, t = s.units[i]
         if off == st: return s.arena_base + s.unat[i]
+        if isinstance(t, tuple): return s.arena_base + s.unat[i] + s.dsg_mapN(s.dsgunits[t[1]][1], off - st)[0]
         rN, ok, _ = s.mapN(t, off - st)
         if count:
             s.note('cibles intérieures')
@@ -320,6 +525,7 @@ class Zone:
         r = a - Z.arena_base
         i = bisect.bisect_right(Z.unat, r) - 1
         st, en, t = Z.units[i]
+        if isinstance(t, tuple): return z, st + Z.dsg_mapI(Z.dsgunits[t[1]][1], r - Z.unat[i])
         return z, st + Z.mapI(t, r - Z.unat[i])
 
     # -- valeur d'un pointeur --
@@ -333,7 +539,7 @@ class Zone:
         if v == 0xcdcdcdcd: s.note('0xcdcdcdcd → NULL', ctx); return 0
         s.note('pointeur non relogé non nul (copié, étendu par zéros)', (ctx, hex(v))); return v
 
-    # -- recopie d'une valeur 32 bits gros-boutiste en natif petit-boutiste --
+    # -- recopie d'une valeur 32 bits (ordre du fichier) en natif petit-boutiste --
     def tr(s, t32, tN, fo, buf, no, ctx):
         T = s.T; p = T.parse(t32)
         if p[0] == 'arr':
@@ -362,7 +568,7 @@ class Zone:
             if s32 == 4 and fo in s.PTR: s.note('mot relogé dans un champ scalaire (non traduit)', ctx)
             if fo + s32 > s.n: return
             if s32 == 1: buf[no] = s.area[fo]; return
-            v = int.from_bytes(s.area[fo:fo + s32], 'big')
+            v = int.from_bytes(s.area[fo:fo + s32], s.bo)
             if sN > s32:
                 if nm in SIGNED and v >> (8 * s32 - 1): v -= 1 << (8 * s32)
                 s.note(f'scalaire élargi {s32}→{sN} ({nm})')
@@ -371,8 +577,13 @@ class Zone:
                 buf[no:no + s32] = v.to_bytes(s32, 'little')
 
     def tr_unknown(s, f, n, buf, no, ctx):
-        """Champ inconnu (aUnknown/aPad, octets) : copié tel quel puis retourné par mot de 4 aligné."""
+        """Champ inconnu (aUnknown/aPad, octets) : copié tel quel puis retourné par mot de 4 aligné (fichier
+        gros-boutiste seulement)."""
         raw = bytearray(s.area[f:f + n])
+        if not s.swap:
+            if any((f + k) in s.PTR for k in range(0, n) if (f + k) % 4 == 0 and k + 4 <= n):
+                s.note('mot relogé dans un champ inconnu (non traduit)', ctx)
+            s.note('octets inconnus copiés tels quels (fichier petit-boutiste)', n=n); buf[no:no + n] = raw; return
         for k in range(0, n):
             if (f + k) % 4 == 0 and k + 4 <= n:
                 raw[k:k + 4] = raw[k:k + 4][::-1]; s.note('octets inconnus retournés par mot (unités)', n=4)
@@ -390,7 +601,19 @@ class Zone:
                 if all(s.mapN(f[1], k, want=True)[2] is not None and T.parse(s.mapN(f[1], k, want=True)[2])[0] in ('ptr', 'fn')
                        for k in reloc if k < T.size32(f[1])) and any(k < T.size32(f[1]) for k in reloc):
                     return f
-        return fl[0]
+        pf = s.union_pref(rec)
+        return pf if pf is not None else fl[0]
+
+    def union_pref(s, rec):
+        """Membre préféré d'une union sans mot relogé : tableau de pointeurs frère du premier membre quand celui-ci
+        est un tableau de scalaires de 4 octets de même longueur (identifiants d'événements sonores remplacés par des
+        adresses : CINE_tdstCineActor_.a_lBeginSoundEvent / a_hBeginSoundEvent) ; pas natif des pointeurs."""
+        T = s.T; fl = T.fields(rec); a = T.parse(fl[0][1])
+        if a[0] != 'arr' or a[2] < 2 or T.parse(a[1])[0] != 'sc' or T.size32(a[1]) != 4: return None
+        for f in fl[1:]:
+            b = T.parse(f[1])
+            if b[0] == 'arr' and b[2] == a[2] and T.parse(b[1])[0] in ('ptr', 'fn'): return f
+        return None
 
     def tr_union(s, rec, fo, buf, no, ctx):
         f = s.union_member(rec, fo)
@@ -422,6 +645,7 @@ class Zone:
                 cov[o:o + 4] = b'\2\2\2\2'
         for o in range(n):
             if not cov[o] and not inu[o]: unk_rest += 1
+        if not s.swap: swaps = []        # fichier petit-boutiste (PC) : vrac laissé tel quel
         for off, sz in swaps: nat[off:off + sz] = nat[off:off + sz][::-1]
         for (st, en, t) in s.units: nat[st:min(en, n)] = bytes(min(en, n) - st)   # recopiés : morts dans le tampon
         s.native = nat; s.swaps = swaps
@@ -432,6 +656,7 @@ class Zone:
         s.arena = bytearray(s.arena_size)
         for i, (st, en, t) in enumerate(s.units):
             s.lim = min(en, s.n)
+            if isinstance(t, tuple): s.tr_dsg(s.dsgunits[t[1]][1], st, s.unat[i]); continue
             s.tr(t, t, st, s.arena, s.unat[i], s.PW[st][1] if st in s.PW and T_isptr(s.T, t) else t)
         # pointeurs du répertoire et mots relogés hors unité
         s.dirtab = {}; s.orphans = []
@@ -443,7 +668,7 @@ class Zone:
 
     # -- auto-vérification --
     def verify(s):
-        """1) relecture champ par champ de chaque unité ; 2) retraduction native → 32 bits gros-boutiste."""
+        """1) relecture champ par champ de chaque unité ; 2) retraduction native → 32 bits dans l'ordre du fichier."""
         T = s.T; bad = collections.Counter(); exb = []
         out = bytearray(s.native)
         for off, sz in s.swaps: out[off:off + sz] = out[off:off + sz][::-1]
@@ -477,34 +702,37 @@ class Zone:
                     if a != Zt.addr(v, count=False): bad['pointeur ≠ adresse de la cible'] += 1; exb.append((hex(fo), ctx))
                     back = s.inv_addr(a)
                     if back != (s.PTR[fo], v): bad['retraduction du pointeur'] += 1; exb.append((hex(fo), ctx, back, v))
-                    else: struct.pack_into('>I', out, fo, back[1])
+                    else: struct.pack_into(s.E + 'I', out, fo, back[1])
                 else:
                     if a != (0 if v == 0xcdcdcdcd else v): bad['pointeur non relogé'] += 1
-                    struct.pack_into('>I', out, fo, a & 0xffffffff)
+                    struct.pack_into(s.E + 'I', out, fo, a & 0xffffffff)
                 return
             if p[0] == 'sc':
                 s32 = p[1]; sN = T.sizeN(tN)
                 if fo + s32 > s.n: return
-                fv = int.from_bytes(s.area[fo:fo + s32], 'big')
+                fv = int.from_bytes(s.area[fo:fo + s32], s.bo)
                 nv = int.from_bytes(s.arena[no:no + sN], 'little')
                 if T.sc_name(t32) in SIGNED and sN > s32 and fv >> (8 * s32 - 1):
                     ok = nv == fv + ((1 << (8 * sN)) - (1 << (8 * s32)))
                 else: ok = nv == fv
                 checked['scalaires'] += 1
                 if not ok: bad['scalaire relu ≠ fichier'] += 1; exb.append((hex(fo), ctx))
-                out[fo:fo + s32] = (nv & ((1 << (8 * s32)) - 1)).to_bytes(s32, 'big')
+                out[fo:fo + s32] = (nv & ((1 << (8 * s32)) - 1)).to_bytes(s32, s.bo)
 
         def unk(f, n, no):
             raw = bytearray(s.arena[no:no + n])
-            for k in range(n):
+            for k in range(n if s.swap else 0):
                 if (f + k) % 4 == 0 and k + 4 <= n: raw[k:k + 4] = raw[k:k + 4][::-1]
             out[f:f + n] = raw; checked['octets inconnus'] += n
 
-        for i, (st, en, t) in enumerate(s.units): lim[0] = min(en, s.n); chk(t, t, st, s.unat[i], t)
+        for i, (st, en, t) in enumerate(s.units):
+            lim[0] = min(en, s.n)
+            if isinstance(t, tuple): s.chk_dsg(s.dsgunits[t[1]][1], st, s.unat[i], chk, out, checked, bad); continue
+            chk(t, t, st, s.unat[i], t)
         for o, a in s.dirtab.items():   # répertoire : retraduit par la table
             if o in s.PTR and s.PTR[o] in s.zones:
                 back = s.inv_addr(a) if a else None
-                if back == (s.PTR[o], s.w(o)): struct.pack_into('>I', out, o, back[1])
+                if back == (s.PTR[o], s.w(o)): struct.pack_into(s.E + 'I', out, o, back[1])
                 else: bad['pointeur du répertoire'] += 1
         diff = [o for o in range(0, s.n - 3, 4) if out[o:o + 4] != s.area[o:o + 4]]
         why = collections.Counter()
@@ -522,8 +750,8 @@ class Zone:
     def sound_events(s):
         """PLD_g_d_ulFixSoundEventOffsets (fixe) ; PLD_tdstLevelMisc.d_ulSoundEventOffsets (niveau : les
         ulNbTransitionSoundEvents premiers visent la zone de transition). Chaque décalage du fichier est traduit en
-        adresse native du champ (identifiant gardé tel quel) ; classement : début de champ d'une unité recopiée, vrac
-        dans un tampon de variables de conception (disposition native à recalculer), autre vrac."""
+        adresse native du champ (identifiant gardé tel quel) ; taille du champ natif : 8 (pointeur, union, variable
+        de conception pointeur) ou 4 (vrac ou champ de 4 octets : pas de place pour une adresse 64 bits)."""
         G = s.G; w = s.w; out = []
         if s.id == 0:
             c = [o for o, v in G['claim'].items() if v == ('typé', 'racine', 'unsigned int[]')]
@@ -533,37 +761,38 @@ class Zone:
             tz = s.zones.get(2)
             for i in range(nl + nt):
                 out.append((tz if i < nt else s, w(d + 4 * i)))
-        dsg = []
-        for o, ts in G['inst'].items():
-            if 'struct tdstDsgVar' in ts: dsg.append((w(o), w(o) + w(o + 8)))
-            if 'struct tdstDsgMem' in ts:
-                try: dv = w(w(o)); sz = w(dv + 8)
-                except struct.error: continue
-                for k in (4, 8):
-                    if w(o + k): dsg.append((w(o + k), w(o + k) + sz))
-        res = collections.Counter(); ex = collections.defaultdict(list)
+        res = collections.Counter(); ex = collections.defaultdict(list); s.snd_list = []
         for Z, off in out:
-            if Z is None: res['zone de transition absente'] += 1; continue
-            i = Z.unit_of(off)
-            if i is not None:
-                st, en, t = Z.units[i]; path = []
-                rN, ok, ft = Z.mapN(t, off - st, want=True, path=path)
-                k = ('unité, début de champ' if ok else 'unité, intérieur de champ') + f' ({t.split()[-1]})'
-                if ft is not None and Z.T.sizeN(ft) < 8 and not any(x.startswith('union ') for x in path):
-                    k += ' [champ natif < 8 octets]'
-            elif Z is s and any(a <= off < b for a, b in dsg): k = 'vrac : tampon de variables de conception'
-            else: k = 'vrac : autre (hors instance recopiée)'
+            if Z is None or off + 4 > Z.n: res['zone absente ou hors zone'] += 1; continue
+            sz = Z.slot_size(off); i = Z.unit_of(off)
+            s.snd_list.append((Z.id, off, Z.w(off), sz, Z.addr(off, count=False)))
+            k = ('vrac' if i is None else 'unité ' + (('tampon de variables de conception' if isinstance(Z.units[i][2], tuple)
+                                                       else Z.units[i][2].split()[-1]))) + f' ({sz} octets)'
             res[k] += 1
             if len(ex[k]) < 5: ex[k].append((Z.rel, hex(off), hex(Z.addr(off, count=False))))
         s.snd = dict(total=len(out), classement=dict(res), exemples=dict(ex))
+
+    # -- image native pour la comparaison avec le chargeur C (tools/loader/ldrtest, même format) --
+    def dump_zone(s, f):
+        f.write(struct.pack('<III', s.id, s.n, s.arena_size)); f.write(s.native); f.write(s.arena)
+        f.write(struct.pack('<I', len(s.units)))
+        for i, (st, en, t) in enumerate(s.units):
+            nm = ('dsg' if isinstance(t, tuple) else t).encode()
+            f.write(struct.pack('<IIIH', st, en, s.unat[i], len(nm))); f.write(nm)
+        f.write(struct.pack('<I', len(s.dirtab)))
+        for o, a in s.dirtab.items(): f.write(struct.pack('<IQ', o, a))
+        sl = getattr(s, 'snd_list', [])
+        f.write(struct.pack('<I', len(sl)))
+        for z, off, ident, sz, a in sl: f.write(struct.pack('<IIIIQ', z, off, ident, sz, a))
 
     # -- mesures --
     def report(s):
         T = s.T; byt = collections.Counter(); nb = collections.Counter()
         for st, en, t in s.units:
+            if isinstance(t, tuple): nb['tampon de variables de conception'] += 1; byt['tampon de variables de conception'] += s.dsgunits[t[1]][1]['sizeN']; continue
             k = 'mot pointeur (T *)' if T.parse(t)[0] in ('ptr', 'fn') else t
             nb[k] += 1; byt[k] += T.sizeN(t)
-        pwctx = collections.Counter(s.PW[st][1] for st, en, t in s.units if T.parse(t)[0] in ('ptr', 'fn'))
+        pwctx = collections.Counter(s.PW[st][1] for st, en, t in s.units if not isinstance(t, tuple) and T.parse(t)[0] in ('ptr', 'fn'))
         dead = sum(min(en, s.n) - st for st, en, t in s.units)
         R = dict(zone=s.rel, taille_fichier=s.n, pointeurs=len(s.PTR),
                  natif=dict(tampon=s.n, arene=s.arena_size, total=((s.n + 15) & ~15) + s.arena_size,
@@ -601,28 +830,46 @@ def compare_snapshot(rel, snap, zi):
     finally: os.chdir(cwd)
 
 
+def dump(path, Z, zones):
+    """--dump FICHIER : image native de toutes les zones traduites (tampon, arène, unités, répertoire, événements
+    sonores) et pointeurs externes du niveau (mot, taille du champ natif, cible), au format de tools/loader/ldrtest.c,
+    pour la comparaison octet par octet avec le chargeur C (adresses : zone z à (z + 1) << 36)."""
+    with open(path, 'wb') as f:
+        f.write(b'R3LD' + struct.pack('<I', len(Z)))
+        for z in Z: z.dump_zone(f)
+        lv = zones.get(1); ex = lv.G['EXTS'] if lv is not None else []
+        f.write(struct.pack('<I', len(ex)))
+        for o, a, to, ta in ex:
+            Za, Zt = zones.get(a), zones.get(ta)
+            f.write(struct.pack('<IIIIQIQ', a, o, ta, to, Za.addr(o, count=False) if Za else 0,
+                                Za.slot_size(o) if Za else 0, Zt.addr(to, count=False) if Zt else 0))
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('-')]
     snap = None
     if '--snap' in sys.argv: snap = sys.argv[sys.argv.index('--snap') + 1]; args = [a for a in args if a != snap]
+    if '--dump' in sys.argv: args = [a for a in args if a != sys.argv[sys.argv.index('--dump') + 1]]
     rel = args[0]
     zones = {}
     order = ['fix'] if rel == 'fix' else ['fix', os.path.join(os.path.dirname(rel), 'transit'), rel] \
         if os.path.basename(rel) != 'transit' else ['fix', rel]
-    M = "/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
+    M = "/Volumes/r3env/pc/Gamedatabin" if PC else "/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
+    if PC and snap: sys.exit('--snap : instantanés rppc du jeu Mac seulement')
     order = [r for r in order if os.path.exists(os.path.join(M, r + '.lvl')) and os.path.getsize(os.path.join(M, r + '.lvl')) > 4]
     Z = []
     for r in order:                       # unités et arènes de toutes les zones d'abord (tables croisées)
         t0 = time.time(); Z.append(Zone(r, zones)); print(f'  {r} : walk + unités {time.time() - t0:.1f} s', file=sys.stderr)
     for z in Z:
-        t0 = time.time(); z.build_bulk(); z.build_arena(); z.verify(); z.sound_events()
+        t0 = time.time(); z.build_bulk(); z.build_arena(); z.verify(); z.dsg_fix_descs(); z.sound_events()
         print(f'  {z.rel} : traduction + vérification {time.time() - t0:.1f} s', file=sys.stderr)
+    if '--dump' in sys.argv: dump(sys.argv[sys.argv.index('--dump') + 1], Z, zones)
     R = Z[-1].report()
     R['zones_traduites'] = [z.rel for z in Z]
     if snap:
         zi = {0: 0, 1: 1, 2: 2}[Z[-1].id]
         R['instantane'] = compare_snapshot(rel, snap, zi)
-    json.dump(R, open(os.path.join(BUILD, f'loader_translate_{rel.replace("/", "_")}.json'), 'w'), indent=1,
+    json.dump(R, open(os.path.join(BUILD, f'loader_translate_{"pc_" if PC else ""}{rel.replace("/", "_")}.json'), 'w'), indent=1,
               ensure_ascii=False, default=str)
     pr(R)
 
@@ -645,7 +892,7 @@ def pr(R):
     for k, v in sorted(R['compteurs'].items()): print(f'    {k} : {v}', R['exemples'].get(k, '')[:3] if k in R['exemples'] else '')
     v = R['verification']
     print('  VÉRIFICATION : contrôles', v['controles'], 'erreurs', v['erreurs'] or 0, v['exemples'][:4])
-    print('    aller-retour natif → 32 bits gros-boutiste :', v['aller_retour'])
+    print('    aller-retour natif → 32 bits (ordre du fichier) :', v['aller_retour'])
     if 'instantane' in R: print('  instantané :', R['instantane'])
 
 

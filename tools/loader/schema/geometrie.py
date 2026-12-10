@@ -76,7 +76,17 @@ def _col_nb_edges(ctx):
     if nf <= 0 or not ctx.inptr(ctx.base + 0x14):
         return 0
     a = ctx.w(ctx.base + 0x14)
-    return max(ctx.h16(a + 2 * i) for i in range(3 * nf)) + 1
+    n = max(ctx.h16(a + 2 * i) for i in range(3 * nf)) + 1
+    # Borne : les coefficients (+0x1c) suivent les arêtes (+0x18) dans le fichier (relevé Mac : (coef - arêtes) / 12
+    # = plus grand index + 1 partout). Données PC de tower_30 (élément à 0x1070a8, 7 340 faces) : la liste des index
+    # d'arêtes n'a que 12 574 entrées au lieu de 3 × 7 340 et déborde sur les arêtes (4 191) ; le jeu PC y lit des
+    # réels pris pour des index (bogue des données PC, refait dans les données Mac). Sans borne : 32 761 « arêtes »
+    # qui recouvrent les structures suivantes.
+    if ctx.inptr(ctx.base + 0x18) and ctx.inptr(ctx.base + 0x1c):
+        e, c = ctx.w(ctx.base + 0x18), ctx.w(ctx.base + 0x1c)
+        if e < c:
+            n = min(n, (c - e) // 12)
+    return n
 
 
 # ---- secteurs ------------------------------------------------------------------------------------------------

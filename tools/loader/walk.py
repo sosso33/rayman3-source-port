@@ -2,10 +2,48 @@
 avec les dispositions 32 bits des en-têtes C (layouts.json, layouts.py).
   walk.py fix                 → fix.lvl
   walk.py intro_15/intro_15   → niveau (pointeurs vers le fixe comptés, non suivis)
-Options : --strict (pas d'heuristique de tableaux), --sans-schema (sans schema/*.py), --diag."""
+  walk.py --pc fix            → données PC (petit-boutistes, /Volumes/r3env/pc/Gamedatabin)
+Options : --strict (pas d'heuristique de tableaux), --sans-schema (sans schema/*.py), --diag, --pc.
+
+Ordre des octets : DÉTECTÉ sur chaque .lvl (docs/donnees_jeu.md : premier mot non nul parmi les deux premiers, petit
+dans un seul des deux ordres), le .ptr suit l'ordre de son .lvl (contrôle : taille = 4 + 8 N + 16 × externes). Toutes
+les lectures de la zone (w, h16, rd, ctx.w/h16/u16/field du schéma) passent par cet ordre (E).
+Variante de disposition (VARIANTES) : choisie d'après l'ordre détecté (gros → mac, petit → pc ; seules paires connues)
+et contrôlée sur la zone ; seule différence de disposition connue : le chemin de l'en-tête de niveau."""
 import sys, json, re, struct, os, collections
 from difflib import SequenceMatcher
-M="/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
+M_MAC="/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
+M_PC="/Volumes/r3env/pc/Gamedatabin"
+PC='--pc' in sys.argv
+M=M_PC if PC else M_MAC
+# Variantes de disposition des fichiers .lvl (différences de STRUCTURE Mac/PC ; le reste est du contenu) :
+#   chemin_niveau : champ de chemin de l'en-tête de niveau, zone+0x48 (_MAX_PATH : 1024 dans la couche Macdoze du
+#                   Mac, 260 sous Windows ; PLD_fn_vLoadLevel lit 1024 × PLD_g_stBinaryInfo[0x378] octets sur Mac).
+VARIANTES={'mac':{'ordre':'>','chemin_niveau':1024},
+           'pc' :{'ordre':'<','chemin_niveau':260}}
+_CI={}
+def chemin(rel):
+    """Chemin d'un fichier de M sans tenir compte de la casse (PC : BonusTXT, Mac : bonustxt)."""
+    if rel in _CI: return _CI[rel]
+    cur=M
+    for part in rel.split('/'):
+        nxt=os.path.join(cur,part)
+        if not os.path.exists(nxt) and os.path.isdir(cur):
+            c=[x for x in os.listdir(cur) if x.lower()==part.lower()]
+            if c: nxt=os.path.join(cur,c[0])
+        cur=nxt
+    _CI[rel]=cur; return cur
+def ordre(b):
+    """'>' ou '<' : ordre des octets d'un .lvl (ou d'un .ptr) d'après ses deux premiers mots."""
+    for i in (0,4):
+        if len(b)<i+4: break
+        be=int.from_bytes(b[i:i+4],'big'); le=int.from_bytes(b[i:i+4],'little')
+        if be==0: continue
+        if be<0x10000<=le: return '>'
+        if le<0x10000<=be: return '<'
+        raise ValueError(f'ordre des octets indécidable : {b[:8].hex()}')
+    return '>' if not PC else '<'          # zone vide (mots nuls) : sans effet
+ORDRES={}   # zone → ordre détecté
 HERE=os.path.dirname(os.path.abspath(__file__)); BUILD=os.path.join(HERE,'..','..','build')
 L=json.load(open(os.path.join(BUILD,'loader_layouts.json')))  # layouts.py
 SC={'char':1,'signed char':1,'unsigned char':1,'_Bool':1,'short':2,'unsigned short':2,'int':4,'unsigned int':4,
@@ -16,25 +54,29 @@ rel=args[0]
 def loadarea(rel):
     """→ zone (sans le premier mot), {décalage: zone cible} des pointeurs internes, externes [(décalage, zone du
     mot, décalage cible, zone cible)] (MNC_tdstPtrExternal : mots écrits dans une AUTRE zone, déjà chargée)."""
-    lv=open(os.path.join(M,rel+'.lvl'),'rb').read()
-    nbext=struct.unpack('>I',lv[:4])[0]; area=lv[4:]
-    if not os.path.exists(os.path.join(M,rel+'.ptr')):
+    lv=open(chemin(rel+'.lvl'),'rb').read()
+    e=ORDRES[rel]=ordre(lv)
+    nbext=struct.unpack(e+'I',lv[:4])[0]; area=lv[4:]
+    if not os.path.exists(chemin(rel+'.ptr')):
         # transit.lvl de 4 octets sans .ptr (8 niveaux Mac) : zone vide, aucun pointeur ; MNC ne la charge pas
         # (PLD_fn_vLoadLevel : p_cTransition NULL, fn_vSetLevelHasTransitionMemory(0))
         assert not area, rel
         return area,{},[]
-    pt=open(os.path.join(M,rel+'.ptr'),'rb').read()
-    n=struct.unpack('>I',pt[:4])[0]
+    pt=open(chemin(rel+'.ptr'),'rb').read()
+    n=struct.unpack(e+'I',pt[:4])[0]
+    assert len(pt)==4+8*n+16*nbext, (rel,'taille du .ptr incohérente avec l\'ordre des octets du .lvl')
     ints={}
-    for i in range(n):
-        t,o=struct.unpack_from('>II',pt,4+8*i); ints[o]=t
+    for t,o in struct.iter_unpack(e+'II',pt[4:4+8*n]): ints[o]=t
     o=4+8*n
-    exts=[struct.unpack_from('>IIII',pt,o+16*i) for i in range(nbext)]
+    exts=[struct.unpack_from(e+'IIII',pt,o+16*i) for i in range(nbext)]
     return area,ints,exts
 area,PTR,EXTS=loadarea(rel); nbext=len(EXTS)
+E=ORDRES[rel]; BO='big' if E=='>' else 'little'   # ordre des octets de la zone (struct, int.from_bytes)
+VARIANTE=dict(VARIANTES['mac' if E=='>' else 'pc'],nom='mac' if E=='>' else 'pc')
+_U32=struct.Struct(E+'I'); _U16=struct.Struct(E+'H'); _S16=struct.Struct(E+'h')
 EMPTY=not area
 AREA_ID=0 if rel=='fix' else 2 if os.path.basename(rel)=='transit' else 1   # zones MNC : fixe 0, niveau 1, transition 2
-def w(o): return struct.unpack_from('>I',area,o)[0]
+def w(o): return _U32.unpack_from(area,o)[0]
 # --- types -----------------------------------------------------------------------------------------------
 _tc={}
 def parse(t):
@@ -113,7 +155,7 @@ def ext_root(z,v,t,n,ctx):
     EXT_ROOTS[z].append((v,t,n,ctx))
 def rd(off,sz):
     if sz==1: return area[off]
-    if sz==2: return struct.unpack_from('>H',area,off)[0]
+    if sz==2: return _U16.unpack_from(area,off)[0]
     return w(off)
 def field(off,t,ctx,fields=None,base=None):
     p=parse(t)
@@ -173,7 +215,7 @@ def _scalar(off,n,ctx,t,cover):
 OVR_ON='--sans-schema' not in sys.argv
 GEO_ELT={13:'GEO_tdstElementDeformationSetInfo',1:'GEO_tdstElementIndexedTriangles',2:'GEO_tdstElementFaceMaps',3:'GEO_tdstElementSprites',4:'GEO_tdstElementTMeshes',
          5:'GEO_tdstElementPoints',6:'GEO_tdstElementLines',7:'GEO_tdstElementSpheres',8:'GEO_tdstElementAlignedBoxes',9:'GEO_tdstElementCones'}
-def h16(o): return struct.unpack_from('>h',area,o)[0]
+def h16(o): return _S16.unpack_from(area,o)[0]
 OVR={}
 # Schéma : chaque fichier schema/<lot>.py définit OVR = { 'Type.champ' : annotation }. Une annotation est
 #   'struct X *'                      type réel du champ (pointeur vers une instance) ;
@@ -188,17 +230,18 @@ import importlib.util, glob as _glob
 class Ctx:
     def __init__(s,base,rec,fo=None,fname=None): s.base=base; s.rec=rec; s.fo=fo; s.fname=fname   # fo : décalage du champ annoté
     def w(s,o): return w(o)
-    def h16(s,o): return struct.unpack_from('>h',area,o)[0]
-    def u16(s,o): return struct.unpack_from('>H',area,o)[0]
+    def h16(s,o): return _S16.unpack_from(area,o)[0]
+    def u16(s,o): return _U16.unpack_from(area,o)[0]
     def b(s,o): return area[o]
     def field(s,name):
         for fo,ft,fn in L[s.rec][1]:
             if fn==name:
                 n=size(ft); o=s.base+fo
-                return area[o] if n==1 else struct.unpack_from('>H',area,o)[0] if n==2 else w(o)
+                return area[o] if n==1 else _U16.unpack_from(area,o)[0] if n==2 else w(o)
         raise KeyError(s.rec+'.'+name)
     def area(s): return area
     def inptr(s,o): return o in PTR
+    variante=VARIANTE   # différences de disposition par plateforme (VARIANTES), pour les annotations du schéma
 SENTINELLES={}   # 'Type.champ' -> ensemble de valeurs non relogées admises dans ce champ pointeur (ex. {0xffffffff})
 SCHEMA_FILES=sorted(_glob.glob(os.path.join(HERE,'schema','*.py')))
 for _f in SCHEMA_FILES:
@@ -282,15 +325,20 @@ def visit(off,rec):
 # doit aussi traiter. EXT_SLOTS : décalage → (zone source, zone cible, décalage cible) ; EXT_SLOT_FIELD : champs
 # d'instances typées qui les contiennent (contrôle : chacun doit tomber dans un champ pointeur).
 EXT_SLOTS={}; EXT_SLOT_FIELD={}
+def _niveaux():
+    """Niveaux de M ('dossier/niveau', noms en minuscules comme sur le Mac), ceux qui ont un .ptr."""
+    return [d.lower()+'/'+d.lower() for d in sorted(os.listdir(M),key=str.lower)
+            if os.path.isdir(os.path.join(M,d)) and os.path.exists(chemin(d.lower()+'/'+d.lower()+'.ptr'))]
 def _ext_slots():
     if AREA_ID==1 or EMPTY: return
     if AREA_ID==2: srcs=[os.path.dirname(rel)+'/'+os.path.basename(os.path.dirname(rel))]
-    else: srcs=[d+'/'+d for d in sorted(os.listdir(M)) if os.path.exists(os.path.join(M,d,d+'.ptr'))]
+    else: srcs=_niveaux()
     for s_ in srcs:
-        pt=open(os.path.join(M,s_+'.ptr'),'rb').read(); n=struct.unpack('>I',pt[:4])[0]
-        ne=struct.unpack('>I',open(os.path.join(M,s_+'.lvl'),'rb').read(4))[0]
+        lv8=open(chemin(s_+'.lvl'),'rb').read(8); e=ordre(lv8)
+        pt=open(chemin(s_+'.ptr'),'rb').read(); n=struct.unpack(e+'I',pt[:4])[0]
+        ne=struct.unpack(e+'I',lv8[:4])[0]
         for i in range(ne):
-            o,a,to,ta=struct.unpack_from('>IIII',pt,4+8*n+16*i)
+            o,a,to,ta=struct.unpack_from(e+'IIII',pt,4+8*n+16*i)
             if a==AREA_ID: EXT_SLOTS.setdefault(o,set()).add((s_,ta,to))
 _ext_slots()
 ROOTS_EXT=[]   # racines données par une autre zone : (décalage, type, contexte d'origine) ; voir level_ext_roots
@@ -349,7 +397,7 @@ def fix_roots():
     _named(R,c,'struct IPT_tdstInput'); c+=bi(0x358)
     nk=0                                                              # IPT_g_d_stKeyNames : fin uwKey = 0xFFFF
     if c in PTR and PTR[c]==AREA_ID:                                  # (IPT_fn_p_stFindKeyName), comprise
-        while struct.unpack_from('>H',area,w(c)+12*nk)[0]!=0xFFFF: nk+=1
+        while _U16.unpack_from(area,w(c)+12*nk)[0]!=0xFFFF: nk+=1
     _arr(R,c,'struct IPT_tdstKeyName',nk+1); c+=4
     for i in range(bi(0x350)//4): R.append((c,'struct IPT_tdstEntryElement *')); c+=4   # GAM_g_a_hDebugInputEntries
     nobj=w(c); c+=_sc(R,c,'unsigned int')                              # PLD_g_stLevelObjectList
@@ -370,14 +418,26 @@ def fix_roots():
     return R,c,[(ab,0,1)]
 def _has_transition():
     """fn_bLevelHasTransitionMemory : vrai si la zone de transition (transit.lvl) n'est pas vide."""
-    f=os.path.join(M,os.path.dirname(rel),'transit.lvl')
+    f=chemin(os.path.dirname(rel)+'/transit.lvl')
     has=os.path.exists(f) and os.path.getsize(f)>4
     if has!=(w(0x44)!=0): print('  ATTENTION : transit.lvl et PLD_tdstLevelHeader.bTransitionMemory en désaccord')
     return has
+def _variante_ok(c):
+    """Contrôle de la variante sur la zone : le chemin est une chaîne terminée par 0 dans son champ ; après lui
+    viennent GAM_g_bFreezeEngineAtReinit (0 ou 1), le nombre n de textures du fixe (≤ 1024) et les 1024 - n
+    pointeurs de textures du niveau (relogés ou nuls)."""
+    def compatible(c):
+        if c+8>len(area) or w(c) not in (0,1) or w(c+4)>1024 or 0 not in area[0x48:c]: return False
+        return all(o in PTR or w(o)==0 for o in range(c+8,min(len(area)-3,c+8+4*(1024-w(c+4))),4))
+    ok=compatible(c)
+    autres=[k for k,v in VARIANTES.items() if k!=VARIANTE['nom'] and compatible(0x48+v['chemin_niveau'])]
+    if not ok: print(f"  ATTENTION : variante {VARIANTE['nom']} incohérente avec la zone (après le chemin : {w(c):#x} {w(c+4):#x}) ;"
+                     f" variantes compatibles : {autres}")
 def level_roots():
     has=_has_transition()
     R=[]; c=_sc(R,0,'struct PLD_tdstLevelHeader')                     # en-tête (0x48)
-    c+=_sc(R,c,'char',bi(0x378)*1024)                                 # chemin de la vignette
+    c+=_sc(R,c,'char',bi(0x378)*VARIANTE['chemin_niveau'])           # chemin de la vignette (Mac 1024, PC 260)
+    _variante_ok(c)
     c+=_sc(R,c,'unsigned int')                                        # GAM_g_bFreezeEngineAtReinit
     n=w(c); c+=_sc(R,c,'unsigned int')                                # PLD_fn_vReadTextures
     for i in range(1024-n): R.append((c,'struct GLI_tdstTexture_ *')); c+=4
@@ -428,12 +488,16 @@ def _ext_in(v,t,n,ctx):
     if n!=1: ARRAYS.setdefault(v,set()).add((t,n,ctx))
     for i in range(n if es else 1):
         if v+i*es<len(area): ROOTS_EXT.append((v+i*es,t,ctx))
+def _opts(): return sorted(a for a in sys.argv[1:] if a in('--strict','--sans-schema','--novalid','--pc'))
+def _claims_json(src):
+    """build/loader_claims_<zone>.json (Mac) ou build/loader_claims_pc_<zone>.json (--pc)."""
+    return os.path.join(BUILD,f'loader_claims_{"pc_" if PC else ""}{src.replace("/","_")}.json')
 def _fresh_json(src,extra=()):
     """build/loader_claims_<src>.json de walk.py sur la zone src, refait s'il est périmé (ou d'autres options)."""
     import subprocess
-    js=os.path.join(BUILD,f'loader_claims_{src.replace("/","_")}.json')
-    opts=sorted(a for a in sys.argv[1:] if a in('--strict','--sans-schema','--novalid'))
-    deps=[os.path.abspath(__file__),os.path.join(BUILD,'loader_layouts.json'),os.path.join(M,src+'.lvl')]+SCHEMA_FILES+list(extra)
+    js=_claims_json(src)
+    opts=_opts()
+    deps=[os.path.abspath(__file__),os.path.join(BUILD,'loader_layouts.json'),chemin(src+'.lvl')]+SCHEMA_FILES+list(extra)
     ok=os.path.exists(js) and os.path.getmtime(js)>=max(map(os.path.getmtime,deps))
     if ok:
         dj=json.load(open(js)); ok=dj.get('options')==opts and 'ext_roots' in dj and 'ext_slots' in dj
@@ -449,7 +513,7 @@ def fix_slot_roots(exts,z,ctx0):
     for o,a,to,ta in exts:
         if a!=0 or ta!=z: continue
         if sl is None:
-            sl=_fresh_json('fix',[os.path.join(M,d,d+'.ptr') for d in os.listdir(M) if os.path.exists(os.path.join(M,d,d+'.ptr'))])['ext_slots']
+            sl=_fresh_json('fix',[chemin(d+'.ptr') for d in _niveaux()])['ext_slots']
         for key,ft in sl.get(str(o),()):
             p=parse(ft)
             if p[0]=='ptr' and p[1] not in('void','fn'): ROOTS_EXT.append((to,p[1],ctx0+key))
@@ -536,7 +600,8 @@ json.dump({'claim':{str(k):v for k,v in claim.items()},'ext_roots':{str(z):r for
            'ext_slots':{str(o):sorted(v) for o,v in EXT_SLOT_FIELD.items() if o in EXT_SLOTS},
            'arrays':{str(o):sorted(v) for o,v in ARRAYS.items()},
            'dsgbufs':{str(o):v for o,v in DSGBUFS.items()},
-           'options':sorted(a for a in sys.argv[1:] if a in('--strict','--sans-schema','--novalid'))},open(os.path.join(BUILD,f'loader_claims_{rel.replace("/","_")}.json'),'w'))
+           'options':_opts()},open(_claims_json(rel)+f'.{os.getpid()}','w'))
+os.replace(_claims_json(rel)+f'.{os.getpid()}',_claims_json(rel))   # écriture atomique (parcours en parallèle)
 if '--diag' in sys.argv:
     seen=collections.Counter()
     for off,ts in list(inst.items()):

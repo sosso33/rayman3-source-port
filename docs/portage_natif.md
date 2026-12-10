@@ -498,3 +498,35 @@ types et des champs (≈ 300 types, ≈ 3 000 champs) ; les annotations à fonct
 la main ; les lecteurs au curseur sont gardés (`PLD_fn_pvReadPointer` passe par la table) ; passes spécifiques
 (variables de conception, événements sonores, pointeurs externes) ; contrôle : image du chargeur C comparée
 octet par octet à celle de translate.py. Estimation : ≈ 1 500 lignes générées, ≈ 600 écrites à la main.
+
+### Chargeur natif, vague 19 (2026-12-10) : chargeur C, données PC
+
+**Chargeur C** (`port/loader/`, bibliothèque C standard seulement) : moteur `r3_loader.c`, 21 règles écrites à la
+main (`r3_loader_rules.c`) et tables générées depuis le schéma par `tools/loader/gen_loader.py` (475 types,
+1 453 champs, 177 annotations ; `r3_loader_tables_<cible>.c`, arm64 et x86_64 ; une règle Python modifiée arrête la
+génération et nomme la règle C à relire). Image identique octet pour octet à celle de `translate.py --dump` sur les
+62 zones Mac (fixe et 61 niveaux avec transition, sous AddressSanitizer et UBSan) et les 62 zones PC
+(`tools/loader/ldrtest.c`, `build_ldrtest.sh`, `ldrcompare.py`). Temps : fixe ≈ 50 ms, intro_15 (le plus gros
+niveau, transition comprise) ≈ 90 ms. Les tampons de variables de conception sont réagencés (tailles natives,
+alignement 8 ; `ulOffsetInDsgMem` et `ulSize` réécrits) dans le C et dans `translate.py`.
+
+Interface (`r3_loader.h`) : `r3l_world_new(ordre, taille du chemin)`, `r3l_load_fix`, `r3l_load_level` (niveau et
+transition ensemble), `r3l_apply_externals` / `r3l_restore_externals`, `r3l_unload_level`, `r3l_addr` (décalage du
+fichier → adresse native), `r3l_read_pointer` (lecteurs au curseur), `r3l_zone_contains`, `r3l_sound_events`.
+
+**Données PC** : walk.py et translate.py lisent aussi les données PC (`--pc`) ; ordre des octets détecté par zone ;
+une seule différence de structure, le chemin de l'en-tête de niveau (1 024 octets Mac, 260 PC). 123 zones PC :
+99,997 % des pointeurs atteints, aucune instance rejetée.
+
+Reste : 804 événements sonores (sur 29 894) tombent dans des octets non typés (champ de 4 octets) ; 56 mots relogés
+orphelins ; taille des entrées SAI pointeurs ; tailles `PLD_g_stBinaryInfo` reprises du Mac.
+
+**Intégration dans le jeu (étape suivante, sous `R3_NATIVE`)** :
+1. `MNC_fn_pcLoadAreaWithAllocator` / `PLD_fn_vLoadLevel` : `r3l_load_fix`, puis `r3l_load_level` et
+   `r3l_apply_externals` ; plages de zone par `r3l_zone_contains` ; somme de contrôle sur les octets du fichier.
+2. Lecteurs au curseur (`pld.h`) : le curseur reste un décalage du fichier ; `PLD_fn_pvReadPointer` →
+   `r3l_read_pointer` (avance de 4) ; copies de structures depuis `r3l_addr` avec la taille native, le curseur avançant
+   de la taille du fichier ; chemin de l'en-tête 1 024 ou 260.
+3. Déchargement : `r3l_unload_level` (restaure les pointeurs externes).
+4. Événements sonores : après les banques, boucle sur `r3l_sound_events` (`*(void **)slot =
+   SND_fn_pstGetBlockEventFromId(id)`).
