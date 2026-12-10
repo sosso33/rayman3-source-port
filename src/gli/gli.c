@@ -3152,6 +3152,56 @@ ubiU8 GLI_vDrawWorldSpriteWithUVs(float *p_fPoint, void *p_vMaterial, float fSiz
     return GLI_g_ucWorldSpriteResult;
 }
 
+/* 0x104570 GLI_vDrawWorldSpriteWithUVsOrientedOpt__FP17MTH3D_tdstVector_P17GLI_tdstMaterial_ffffffP27GLD_tdstViewportAttributes_Ulf
+ * (vague 22) : comme GLI_vDrawWorldSpriteWithUVs, mais le sprite tourne de xAngle (radians) dans le plan de
+ * l'écran : ses demi-axes X et Y sont tournés avant l'écriture des sommets. p_stVpt n'est pas lu. Rend
+ * GLI_g_ucWorldSpriteResult. Appelée par les cibles AGO3 (indicateur de visée). */
+ubiU8 GLI_vDrawWorldSpriteWithUVsOrientedOpt(MTH3D_tdstVector *p_stPoint, void *p_vMaterial, float fSizeX,
+                                             float fSizeY, float xU0, float xV0, float xU1, float xV1,
+                                             GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam, float xAngle)
+{
+    ubiU32 ulSavedMask = GLI_BIG_GLOBALS->ulDrawMask;
+    MTH3D_tdstVector stX, stY, stRotX, stRotY, stCosY, stSinY;
+    ubiU32 ulWhite;
+    float fCos, fSin;
+
+    (void)p_stVpt;
+    GLI_g_bDrawingWorldSprite = 1;
+    GLI_g_bWorldSpriteFlag = 1;
+    GLI_g_xWorldSpriteParam = (float)ulParam;
+    GLI_g_ucWorldSpriteResult = 0;
+    GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = (GLI_tdstMaterial *)p_vMaterial;
+    GLI_BIG_GLOBALS->ulDrawMask = GLI_C_ulSpriteDrawMask;
+    GLI_BIG_GLOBALS->bTextureWithAlpha = 1;
+    GLI_BIG_GLOBALS->ulUnknown5a650 = 0;
+    GLI_BIG_GLOBALS->ulDrawMask = ulSavedMask;
+    GLI_g_bWorldSpriteFlag = 0;
+    GLI_g_bDrawingWorldSprite = 0;
+    GLI_fn_vWorldSpriteAxes(fSizeX, fSizeY, &stX, &stY);
+    ulWhite = GLI_fn_ulWhiteWithGlobalAlpha();
+
+    /* rotation des demi-axes : X' = cos·X − sin·Y, Y' = sin·X + cos·Y */
+    fCos = (float)cos(xAngle);
+    fSin = (float)sin(xAngle);
+    stCosY.xX = fCos * stY.xX;
+    stCosY.xY = fCos * stY.xY;
+    stCosY.xZ = fCos * stY.xZ;
+    stSinY.xX = fSin * stY.xX;
+    stSinY.xY = fSin * stY.xY;
+    stSinY.xZ = fSin * stY.xZ;
+    stRotX.xX = R3_FMS(fCos, stX.xX, stSinY.xX);
+    stRotX.xY = R3_FMS(fCos, stX.xY, stSinY.xY);
+    stRotX.xZ = R3_FMS(fCos, stX.xZ, stSinY.xZ);
+    stRotY.xX = R3_FMA(fSin, stX.xX, stCosY.xX);
+    stRotY.xY = R3_FMA(fSin, stX.xY, stCosY.xY);
+    stRotY.xZ = R3_FMA(fSin, stX.xZ, stCosY.xZ);
+
+    M_LockVB3DOpt(4);
+    GLI_fn_vWriteWorldSpritePositions(&p_stPoint->xX, &stRotX, &stRotY, ulWhite);
+    GLI_fn_vWriteWorldSpriteUVs(xU0, xV0, xU1, xV1);
+    return GLI_g_ucWorldSpriteResult;
+}
+
 /* ######################################################################################################
  * Vague 2 : miroirs
  * ###################################################################################################### */

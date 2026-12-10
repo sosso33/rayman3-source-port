@@ -983,7 +983,7 @@ static AGO3_tdstObject *AGO3_fn_p_stObject(ubiU32 ulHandle)
 }
 
 #ifdef R3_NATIVE
-void *R3N_fn_pvMissingAIEntry(const char *szKind, ubiS32 lId);
+void R3N_fn_vMissingAGO3Method(const void *p_vVTable, int lSlot, int lPart); /* port/glue/r3_ago3.c */
 #endif
 
 /* Détruit l'objet de l'emplacement i et libère son bloc */
@@ -991,7 +991,7 @@ static void AGO3_fn_vDestroySlot(AGO3_tdstObject *p_stObject, ubiU32 i)
 {
 #ifdef R3_NATIVE
     if (p_stObject->p_stVTable->p_fnDestroy == NULL)   /* méthode non écrite */
-        R3N_fn_pvMissingAIEntry("objet AGO3 (méthode nulle)", (ubiS32)i);
+        R3N_fn_vMissingAGO3Method(p_stObject->p_stVTable, 2, (int)i);
     else
 #endif
     p_stObject->p_stVTable->p_fnDestroy(p_stObject);
@@ -1011,6 +1011,7 @@ void AGO3_vKill(ubiS32 lHandle)
 
 #ifdef R3_NATIVE
             if (p_stObject != NULL && p_stObject->p_stVTable->p_fnKill == NULL) {   /* méthode non écrite */
+                R3N_fn_vMissingAGO3Method(p_stObject->p_stVTable, 3, (int)i);
                 p_stObject->bDead = 1;
                 return;
             }
@@ -1053,7 +1054,7 @@ void AGO3_vProcessAll(void)
 
 #ifdef R3_NATIVE
             if (p_stObject->p_stVTable->p_fnProcess == NULL)   /* méthode non écrite (table « pas en C ») */
-                R3N_fn_pvMissingAIEntry("objet AGO3 (méthode nulle)", (ubiS32)i);
+                R3N_fn_vMissingAGO3Method(p_stObject->p_stVTable, 4, (int)i);
             else
 #endif
             p_stObject->p_stVTable->p_fnProcess(p_stObject);
@@ -1073,7 +1074,7 @@ void AGO3_vDisplayAll(GLD_tdstViewportAttributes *p_stVpt)
 
 #ifdef R3_NATIVE
             if (p_stObject->p_stVTable->p_fnDisplay == NULL)   /* méthode non écrite (table « pas en C ») */
-                R3N_fn_pvMissingAIEntry("objet AGO3 (méthode nulle)", (ubiS32)i);
+                R3N_fn_vMissingAGO3Method(p_stObject->p_stVTable, 5, (int)i);
             else
 #endif
             p_stObject->p_stVTable->p_fnDisplay(p_stObject, p_stVpt);

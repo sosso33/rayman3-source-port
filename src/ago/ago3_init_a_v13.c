@@ -1144,12 +1144,24 @@ void AGO3_SimpleSparks_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, void *p_
 #endif
 #endif
 extern char r3n_AGO2_g_a_xCosTable[] __asm__(R3_ASM_NAME("AGO2_g_a_xCosTable"));
+extern char r3n_AGO3_CustomRipple_vDisplay[] __asm__(R3_ASM_NAME("AGO3_CustomRipple_vDisplay"));
+extern char r3n_AGO3_CustomRipple_vProcess[] __asm__(R3_ASM_NAME("AGO3_CustomRipple_vProcess"));
+extern char r3n_AGO3_HurricaneUpper_ulKillEnabled[] __asm__(R3_ASM_NAME("AGO3_HurricaneUpper_ulKillEnabled"));
+extern char r3n_AGO3_HurricaneUpper_vDisplay[] __asm__(R3_ASM_NAME("AGO3_HurricaneUpper_vDisplay"));
+extern char r3n_AGO3_HurricaneUpper_vProcess[] __asm__(R3_ASM_NAME("AGO3_HurricaneUpper_vProcess"));
+extern char r3n_AGO3_Part_ulKillEnabled[] __asm__(R3_ASM_NAME("AGO3_Part_ulKillEnabled"));
+extern char r3n_AGO3_Part_vDisplay[] __asm__(R3_ASM_NAME("AGO3_Part_vDisplay"));
+extern char r3n_AGO3_Part_vDoNothing[] __asm__(R3_ASM_NAME("AGO3_Part_vDoNothing"));
+extern char r3n_AGO3_Part_vProcess[] __asm__(R3_ASM_NAME("AGO3_Part_vProcess"));
+extern char r3n_AGO3_SphericalRadiance_vDesInit[] __asm__(R3_ASM_NAME("AGO3_SphericalRadiance_vDesInit"));
+extern char r3n_AGO3_SphericalRadiance_vDisplay[] __asm__(R3_ASM_NAME("AGO3_SphericalRadiance_vDisplay"));
+extern char r3n_AGO3_SphericalRadiance_vProcess[] __asm__(R3_ASM_NAME("AGO3_SphericalRadiance_vProcess"));
 extern char r3n_AGO3_g_stVtblCanRipple[] __asm__(R3_ASM_NAME("AGO3_g_stVtblCanRipple"));
 extern char r3n_AGO3_g_stVtblLightExplosion[] __asm__(R3_ASM_NAME("AGO3_g_stVtblLightExplosion"));
 extern char r3n_AGO3_g_stVtblOrientedTarget[] __asm__(R3_ASM_NAME("AGO3_g_stVtblOrientedTarget"));
 MTH_tdxReal *AGO3_g_p_xCosTable = (void *)r3n_AGO2_g_a_xCosTable;   /* données+0xafb8 */
-AGO3_tdstVTable AGO3_g_stVtblCustomRipple = {{(void *)(r3n_AGO3_g_stVtblOrientedTarget + 40)}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x25af0 Process__17AGO3_CustomRippleFv : pas en C */, 0 /* code+0x25a00 Display__17AGO3_CustomRippleFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb0b8 */
-AGO3_tdstVTable AGO3_g_stVtblHurricaneUpper = {{(void *)(r3n_AGO3_g_stVtblCanRipple + 40)}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x31630 Kill_Enabled__19AGO3_HurricaneUpperFv : pas en C */, 0 /* code+0x2b460 Process__19AGO3_HurricaneUpperFv : pas en C */, 0 /* code+0x2b340 Display__19AGO3_HurricaneUpperFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb268 */
-AGO3_tdstVTable AGO3_g_stVtblPart = {{0 /* données+0xb008 : cible sans nom */}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x30f90 Process__9AGO3_PartFv : pas en C */, 0 /* code+0x30fd0 Display__9AGO3_PartFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb570 */
-AGO3_tdstVTable AGO3_g_stVtblSphericalRadiance = {{(void *)(r3n_AGO3_g_stVtblLightExplosion + 40)}, 0 /* code+0x24190 DesInit__22AGO3_SphericalRadianceFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x29d60 Process__22AGO3_SphericalRadianceFv : pas en C */, 0 /* code+0x29c70 Display__22AGO3_SphericalRadianceFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb1d8 */
+AGO3_tdstVTable AGO3_g_stVtblCustomRipple = {{(void *)(r3n_AGO3_g_stVtblOrientedTarget + 40)}, (void *)r3n_AGO3_Part_vDoNothing /* DesInit__9AGO3_PartFv : même code */, (void *)r3n_AGO3_Part_ulKillEnabled /* Kill_Enabled__9AGO3_PartFv : même code */, (void *)r3n_AGO3_CustomRipple_vProcess /* Process__17AGO3_CustomRippleFv : même code */, (void *)r3n_AGO3_CustomRipple_vDisplay /* Display__17AGO3_CustomRippleFP27GLD_tdstViewportAttributes_ : même code */};   /* données+0xb0b8 */
+AGO3_tdstVTable AGO3_g_stVtblHurricaneUpper = {{(void *)(r3n_AGO3_g_stVtblCanRipple + 40)}, (void *)r3n_AGO3_Part_vDoNothing /* DesInit__9AGO3_PartFv : même code */, (void *)r3n_AGO3_HurricaneUpper_ulKillEnabled /* Kill_Enabled__19AGO3_HurricaneUpperFv : même code */, (void *)r3n_AGO3_HurricaneUpper_vProcess /* Process__19AGO3_HurricaneUpperFv : même code */, (void *)r3n_AGO3_HurricaneUpper_vDisplay /* Display__19AGO3_HurricaneUpperFP27GLD_tdstViewportAttributes_ : même code */};   /* données+0xb268 */
+AGO3_tdstVTable AGO3_g_stVtblPart = {{0 /* données+0xb008 : cible sans nom */}, (void *)r3n_AGO3_Part_vDoNothing /* DesInit__9AGO3_PartFv : même code */, (void *)r3n_AGO3_Part_ulKillEnabled /* Kill_Enabled__9AGO3_PartFv : même code */, (void *)r3n_AGO3_Part_vProcess /* Process__9AGO3_PartFv : même code */, (void *)r3n_AGO3_Part_vDisplay /* Display__9AGO3_PartFP27GLD_tdstViewportAttributes_ : même code */};   /* données+0xb570 */
+AGO3_tdstVTable AGO3_g_stVtblSphericalRadiance = {{(void *)(r3n_AGO3_g_stVtblLightExplosion + 40)}, (void *)r3n_AGO3_SphericalRadiance_vDesInit /* DesInit__22AGO3_SphericalRadianceFv : même code */, (void *)r3n_AGO3_Part_ulKillEnabled /* Kill_Enabled__9AGO3_PartFv : même code */, (void *)r3n_AGO3_SphericalRadiance_vProcess /* Process__22AGO3_SphericalRadianceFv : même code */, (void *)r3n_AGO3_SphericalRadiance_vDisplay /* Display__22AGO3_SphericalRadianceFP27GLD_tdstViewportAttributes_ : même code */};   /* données+0xb1d8 */
 #endif /* R3_NATIVE */

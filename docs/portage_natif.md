@@ -725,6 +725,21 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   banc. Reste non écrite : fonction 268 `fn_p_stVectorAndAngle` (code+0x41be0, fin d'Intro_10). Pour les parties
   scriptées : la touche de saut est C (DIK 0x2E, `Key_Sauter` de `fix.lvl`) ; le tutoriel du début d'Intro_15 bloque
   Rayman tant qu'on n'a pas sauté.
+- **Effets, cibles et score qui ne s'affichaient pas** (objets cassés, tirs des hoodlums, indicateur de visée,
+  « +10 », compteur) : les 29 tables de méthodes AGO3 avaient 73 emplacements nuls (Process, Display, DesInit,
+  Kill_Enabled non écrits). Sans Process, les cibles (AGO3_Target, AGO3_OrientedTarget), recréées à chaque trame par
+  l'IA, ne mouraient jamais : les 2 048 places se remplissaient (2 048 lignes « méthode nulle »). Vague 22 : les 73
+  méthodes, plus `GLI_vDrawWorldSpriteWithUVsOrientedOpt`, `GLI_vDrawWorldQuadWithUVsAndFade` et
+  `GLI_vDrawWorldQuadWithUVsAndAlpha`, vérifiées par greffe sur état réel (100 % de couverture de l'original hors code
+  inatteignable) : `src/ago/ago3_methods_v22.c`, `ago3_meth_[a-e]_v22.c`, `ago3_init_b_v13.c`, `src/gli/gli_quads_v22.c`.
+  Quatre vues partielles d'objets AGO3 commençaient par des octets bruts aux décalages 32 bits au lieu de la base
+  `AGO3_tdstObject` (0x30 octets en natif) : celle de `DisplayScore` lisait l'état, le matériau et la position du
+  compteur au mauvais endroit ; idem transition, SphericalRadiance et LinkChainComputing (assembleur PowerPC inchangé).
+  Diagnostic : `port/glue/r3_ago3.c` (une ligne par couple classe/méthode nulle, bilan à la sortie). À confirmer en
+  jouant : le compteur à chiffres et l'écran de score de fin de niveau.
+- **Outil** : `build.sh` lance `gen_globals.py --apply` sur l'arbre partagé quand l'édition de liens échoue ; si un
+  fichier en cours d'écriture ne compile pas, les blocs de globales générées de dizaines de fichiers sont vidés ou
+  régénérés autrement. Avec plusieurs agents, construire dans une copie isolée ou avec `R3_BUILD_PASS=2`.
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

@@ -45,7 +45,8 @@ extern GLD_tdstViewportAttributes *TXT_g_p_stCurrentViewport;
 
 /* Objet C++ AGO3_Transition (vue : champs utilisés ici) */
 typedef struct AGO3_tdstTransition {
-    ubiU8 aUnknown00[0x24];
+    AGO3_tdstObject stPart;                   /* base (0x30 octets en natif : champs suivants par leur nom) */
+    MTH_tdxReal xUnknown20;                   /* +0x20 */
     MTH_tdxReal xMessageDelay;                /* +0x24 le message n'apparaît qu'une fois xElapsed atteint (supposé) */
     MTH_tdxReal xElapsed;                     /* +0x28 (supposé) */
     ubiU8 aUnknown2c[0x30 - 0x2c];
@@ -160,17 +161,15 @@ extern ubiU32 AGO3_g_a2_a5_ulScoreDigits[AGO3_C_ulScoreNbRows][AGO3_C_ulScoreMax
 
 /* Objet C++ AGO3_DigitalScoreDisplay (vue : champs utilisés ici) */
 typedef struct AGO3_tdstDigitalScoreDisplay {
-    ubiU32 ulUnknown00;
-    MTH_tdxReal xX;                           /* +0x04 coin du compteur (pourcentage de l'écran) */
-    MTH_tdxReal xY;                           /* +0x08 */
-    ubiU8 aUnknown0c[0x14 - 0x0c];
-    AGO_tdstMaterial_ *p_stMaterial;          /* +0x14 planche des chiffres et icônes */
-    ubiU8 aUnknown18[0x48 - 0x18];
+    AGO3_tdstObject stPart;                   /* base : position (+0x04, X et Y : coin du compteur en pourcentage de
+                                                 l'écran) et matériau (+0x14 : planche des chiffres et icônes) ; 0x30
+                                                 octets en natif, champs suivants par leur nom */
+    ubiU8 aUnknown20[0x48 - 0x20];
     ubiU32 ulNbDigits;                        /* +0x48 fond dessiné à partir de 3 (supposé : nombre de chiffres) */
     ubiU8 aUnknown4c[0x58 - 0x4c];
     ubiU32 ulState;                           /* +0x58 affiché seulement dans l'état 1 */
 } AGO3_tdstDigitalScoreDisplay;
-R3_CHECK_OFFSET(AGO3_tdstDigitalScoreDisplay, p_stMaterial, 0x14);
+R3_CHECK_OFFSET(AGO3_tdstDigitalScoreDisplay, stPart.p_stMaterial, 0x14);
 R3_CHECK_OFFSET(AGO3_tdstDigitalScoreDisplay, ulState, 0x58);
 
 #define AGO3_C_ulScoreStateDisplayed 1
@@ -180,7 +179,7 @@ static void AGO3_fn_vDrawScoreSprite(AGO3_tdstDigitalScoreDisplay *p_stThis, GLD
                                      MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xX2, MTH_tdxReal xY2,
                                      MTH_tdxReal xU1, MTH_tdxReal xU2, MTH_tdxReal xV1, MTH_tdxReal xV2)
 {
-    GLI_vDraw2DSpriteWithPercentAndUVs(p_stVpt, xX, xY, xX2, xY2, xU1, xU2, xV1, xV2, p_stThis->p_stMaterial);
+    GLI_vDraw2DSpriteWithPercentAndUVs(p_stVpt, xX, xY, xX2, xY2, xU1, xU2, xV1, xV2, p_stThis->stPart.p_stMaterial);
 }
 
 /* 0x273c0 DisplayScore__24AGO3_DigitalScoreDisplayFP27GLD_tdstViewportAttributes_ : fond (à partir de 3 chiffres),
@@ -194,8 +193,8 @@ void AGO3_DigitalScoreDisplay_vDisplayScore(AGO3_tdstDigitalScoreDisplay *p_stTh
 
     if (p_stThis->ulState != AGO3_C_ulScoreStateDisplayed || AGO3_g_bDigitalScoreVisible == 0)
         return;
-    xX = p_stThis->xX;
-    xY = p_stThis->xY;
+    xX = p_stThis->stPart.stPosition.xX;
+    xY = p_stThis->stPart.stPosition.xY;
     GLI_vSetGlobalAlpha(AGO3_C_xScoreAlpha);
     if (p_stThis->ulNbDigits >= AGO3_C_ulScoreMinDigitsForBackground)
         AGO3_fn_vDrawScoreSprite(p_stThis, p_stVpt, AGO3_g_a4_xScoreBackgroundRect[0],
@@ -290,8 +289,6 @@ void AGO3_DigitalScoreDisplay_vDisplayScore(AGO3_tdstDigitalScoreDisplay *p_stTh
 #define R3_ASM_NAME(s) s
 #endif
 #endif
-MTH_tdxReal AGO3_g_a4_xScoreBackgroundRect[4];   /* données+0x169360 */
 MTH_tdxReal AGO3_g_a4_xScoreBackgroundUV[4] = {0, 0x1.7000000000000p-1f, 0x1.c800000000000p-1f, 0x1.fc00000000000p-1f};   /* données+0xaff0 */
-ubiU32 AGO3_g_ulScoreIconIndex = 0x1u;   /* données+0xafe8 */
 MTH_tdxReal AGO3_g_xScoreRollOffset;   /* données+0x16949c */
 #endif /* R3_NATIVE */

@@ -156,3 +156,9 @@ AGO3_g_stVtblCustomRipple	0xb0b8	48	AGO3_tdstVTable : AGO3_CustomRipple
 AGO3_g_stVtblSphericalRadiance	0xb1d8	48	AGO3_tdstVTable : AGO3_SphericalRadiance
 AGO3_g_stVtblHurricaneUpper	0xb268	48	AGO3_tdstVTable : AGO3_HurricaneUpper
 AGO3_g_p_xCosTable	0xafb8	4	float * : AGO2_g_a_xCosTable (relu par AGO3_LightExplosion::Init ; zone du TOC)
+AGO3_g_xScoreIconPhase	0x169358	4	float : phase du tremblement du fond du compteur (mode 3 de la rangée 1 ; Process du compteur)
+AGO3_g_xScoreIconTimer	0x169370	4	float : temps depuis le dernier changement d icône de la rangée 1 (alternance toutes les 0,1 s en mode 3)
+AGO3_g_xScoreRollTime	0x169380	4	float : durée du défilement en cours des chiffres (seuils AGO3_g_a2_xScoreUnknownafe0 : modes 2 et 3)
+AGO3_g_ulSnowEffectHandle	0x169348	4	ubiU32 : remis à 0 par DesInit d AGO3_Snowboard_SnowEffect, jamais posé ni lu ailleurs (reste d un objet unique)
+AGO3_g_xFireBallRiseSpeed	0xafc0	4	float : 0,15 ; montée de la boule de feu mobile, multipliée par son âge (Process__36AGO3_GrowingUVAnimatedFireBallMovingFv ; zone du TOC)
+AGO3_g_xSnowAirAlpha	0x4434	4	float : alpha des nouvelles particules de neige en l'air (128 au décollage, × 0,95 par trame ; GeneratePartsOnAir__25AGO3_Snowboard_SnowEffectFv ; zone du TOC)
