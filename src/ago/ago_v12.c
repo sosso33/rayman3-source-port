@@ -431,6 +431,12 @@ static void *AGO3_fn_p_vAllocPart(ubiU32 ulSize, ubiU32 *p_ulHandle, ubiU32 *p_b
         *p_ulHandle = ulHandle;
         return AGO2_MEM_GetPointerFromHandle(ulHandle);
     }
+#ifdef R3_NATIVE
+    /* natif : la base AGO3_Part (deux pointeurs) fait 0x30 octets au lieu de 0x20 ; les vues des objets (champs après
+     * stPart) sont décalées d'autant. Sans cette marge, les derniers champs (ex. ulScoreIndex du compteur à chiffres,
+     * 0x58 + 0x10 pour un bloc de 92 octets) débordaient sur l'en-tête du bloc AGO2_MEM suivant. */
+    ulSize += (ubiU32)(sizeof(AGO3_tdstObject) - 0x20);
+#endif
     ulHandle = AGO2_MEM_Alloc(ulSize);
     *p_ulHandle = ulHandle;
     if (ulHandle == 0) {
@@ -1040,6 +1046,7 @@ extern char r3n_AGO3_g_stVtblBeamWithUVs[] __asm__(R3_ASM_NAME("AGO3_g_stVtblBea
 extern char r3n_AGO3_g_stVtblChain[] __asm__(R3_ASM_NAME("AGO3_g_stVtblChain"));
 extern char r3n_AGO3_g_stVtblCustomRipple[] __asm__(R3_ASM_NAME("AGO3_g_stVtblCustomRipple"));
 extern char r3n_AGO3_g_stVtblDigitalScoreDisplay[] __asm__(R3_ASM_NAME("AGO3_g_stVtblDigitalScoreDisplay"));
+extern char r3n_AGO3_DigitalScoreDisplay_vDesInit[] __asm__(R3_ASM_NAME("AGO3_DigitalScoreDisplay_vDesInit"));
 extern char r3n_AGO3_g_stVtblFistSmoke[] __asm__(R3_ASM_NAME("AGO3_g_stVtblFistSmoke"));
 extern char r3n_AGO3_g_stVtblGrowingUVAnimatedFireBall[] __asm__(R3_ASM_NAME("AGO3_g_stVtblGrowingUVAnimatedFireBall"));
 extern char r3n_AGO3_g_stVtblGrowingUVAnimatedFireBallMoving[] __asm__(R3_ASM_NAME("AGO3_g_stVtblGrowingUVAnimatedFireBallMoving"));
@@ -1064,7 +1071,7 @@ void *AGO3_g_p_vTurningFistSmoke;   /* données+0x16950c */
 AGO3_tdstVTable AGO3_g_stVtblBeamWithUVs = {{(void *)(r3n_AGO3_g_stVtblWaveEnvelopedFist + 40)}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x2fae0 Process__16AGO3_BeamWithUVsFv : pas en C */, 0 /* code+0x2fa20 Display__16AGO3_BeamWithUVsFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb448 */
 AGO3_tdstVTable AGO3_g_stVtblCanRipple = {{(void *)(r3n_AGO3_g_stVtblSwirlingBubbles + 40)}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x2ae90 Process__14AGO3_CanRippleFv : pas en C */, 0 /* code+0x2ad50 Display__14AGO3_CanRippleFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb238 */
 AGO3_tdstVTable AGO3_g_stVtblChain = {{(void *)(r3n_AGO3_g_stVtblHurricaneUpper + 40)}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x31670 Process__10AGO3_ChainFv : pas en C */, 0 /* code+0x2bc30 Display__10AGO3_ChainFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb298 */
-AGO3_tdstVTable AGO3_g_stVtblDigitalScoreDisplay = {{(void *)(r3n_AGO3_g_stVtblSnowboardSnowEffect + 40)}, 0 /* code+0x288f0 DesInit__24AGO3_DigitalScoreDisplayFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x27830 Process__24AGO3_DigitalScoreDisplayFv : pas en C */, 0 /* code+0x31540 Display__24AGO3_DigitalScoreDisplayFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb148 */
+AGO3_tdstVTable AGO3_g_stVtblDigitalScoreDisplay = {{(void *)(r3n_AGO3_g_stVtblSnowboardSnowEffect + 40)}, (void *)r3n_AGO3_DigitalScoreDisplay_vDesInit, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x27830 Process__24AGO3_DigitalScoreDisplayFv : pas en C */, 0 /* code+0x31540 Display__24AGO3_DigitalScoreDisplayFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb148 */
 AGO3_tdstVTable AGO3_g_stVtblFistSmoke = {{(void *)(r3n_AGO3_g_stVtblSpriteDurationFade + 40)}, 0 /* code+0x2d760 DesInit__14AGO3_FistSmokeFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x2cc70 Process__14AGO3_FistSmokeFv : pas en C */, 0 /* code+0x2c990 Display__14AGO3_FistSmokeFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb358 */
 AGO3_tdstVTable AGO3_g_stVtblGrowingUVAnimatedFireBall = {{0 /* données+0xb4f0 : cible sans nom */}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x307b0 Process__30AGO3_GrowingUVAnimatedFireBallFv : pas en C */, 0 /* code+0x30450 Display__20AGO3_GrowingFireBallFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb4f8 */
 AGO3_tdstVTable AGO3_g_stVtblGrowingUVAnimatedFireBallMoving = {{(void *)(r3n_AGO3_g_stVtblGrowingUVAnimatedFireBall + 40)}, 0 /* code+0x31060 DesInit__9AGO3_PartFv : pas en C */, 0 /* code+0x22300 Kill_Enabled__9AGO3_PartFv : pas en C */, 0 /* code+0x30630 Process__36AGO3_GrowingUVAnimatedFireBallMovingFv : pas en C */, 0 /* code+0x30530 Display__36AGO3_GrowingUVAnimatedFireBallMovingFP27GLD_tdstViewportAttributes_ : pas en C */};   /* données+0xb528 */

@@ -145,6 +145,13 @@ tdstNodeInterpret *fn_p_stDefaultActionInit(HIE_tdstSuperObject *hSO, tdstNodeIn
 
 /* ---- Allocation « simulée » d'un esprit dans un tampon ---- */
 
+#ifndef R3_NATIVE
+#define AI_C_ulActionTableHeaderSize 8
+#else
+/* natif : l'en-tête de la table (un pointeur puis trois octets) fait 16 octets */
+#define AI_C_ulActionTableHeaderSize sizeof(tdstActionTable)
+#endif
+
 /* 0x71a40 — découpe dans *p_p_cBuffer une table d'actions de ucNbEntries entrées libres ; NULL si aucune */
 tdstActionTable *fn_p_stSimulateAllocActionTable(char **p_p_cBuffer, ubiU8 ucNbEntries)
 {
@@ -155,8 +162,8 @@ tdstActionTable *fn_p_stSimulateAllocActionTable(char **p_p_cBuffer, ubiU8 ucNbE
     if (ucNbEntries == 0)
         return NULL;
     p_stTable = (tdstActionTable *)*p_p_cBuffer;
-    memset(p_stTable, 0, 8);
-    *p_p_cBuffer += 8;
+    memset(p_stTable, 0, AI_C_ulActionTableHeaderSize);
+    *p_p_cBuffer += AI_C_ulActionTableHeaderSize;
     p_stTable->ucNbEntries = ucNbEntries;
     d_stEntries = (tdstActionTableEntry *)*p_p_cBuffer;
     memset(d_stEntries, 0, ucNbEntries * sizeof(tdstActionTableEntry));
@@ -190,6 +197,77 @@ static tdstIntelligence *fn_p_stSimulateAllocIntelligence(char **p_p_cBuffer, vo
     return p_stIntell;
 }
 
+#ifdef R3_NATIVE
+/* natif : dans l'original, l'esprit d'un emplacement « always » est suivi, dans les données du niveau, d'un tampon
+ * réservé à sa taille 32 bits, où fn_vSimulateMindAllocationFromAnotherMind découpe intelligence, réflexe, tables
+ * d'actions et variables. Le chargeur natif traduit l'esprit seul (20 → 40 octets) : ce qui le suit appartient à
+ * d'autres structures, et les structures natives sont plus grandes. Le tampon est donc pris à part, gardé par
+ * esprit (un emplacement est réutilisé à chaque création) et agrandi au besoin. */
+#define AI_C_ulNativeMindBuffers 1024
+
+typedef struct AI_tdstNativeMindBuffer {
+    AI_tdstMind *p_stMind;
+    char *p_cBuffer;
+    R3_size_t ulSize;
+} AI_tdstNativeMindBuffer;
+
+static AI_tdstNativeMindBuffer AI_g_a_stNativeMindBuffers[AI_C_ulNativeMindBuffers];
+
+static char *AI_fn_p_cNativeZeroAlloc(R3_size_t ulSize)
+{
+    char *p_cBuffer = (char *)malloc(ulSize);
+
+    if (p_cBuffer != NULL)
+        memset(p_cBuffer, 0, ulSize);
+    return p_cBuffer;
+}
+
+static R3_size_t AI_fn_ulNativeIntelligenceSize(void *p_stScript)
+{
+    tdstScriptAI *p_stScriptAI = (tdstScriptAI *)p_stScript;
+    R3_size_t ulSize;
+
+    if (p_stScriptAI == NULL || p_stScriptAI->ulNbComport == 0)
+        return 0;
+    ulSize = sizeof(tdstIntelligence);
+    if (p_stScriptAI->ucActionTableNbEntry != 0)
+        ulSize += AI_C_ulActionTableHeaderSize + p_stScriptAI->ucActionTableNbEntry * sizeof(tdstActionTableEntry);
+    return ulSize;
+}
+
+static char *AI_fn_p_cNativeMindBuffer(AI_tdstMind *p_stMind, AI_tdstMind *p_stSrcMind)
+{
+    AI_tdstAIModel *p_stModel = p_stSrcMind->p_stAIModel;
+    AI_tdstNativeMindBuffer *p_stSlot = NULL;
+    R3_size_t ulSize = 16;
+    ubiU32 i;
+
+    if (p_stModel == NULL)
+        return NULL;
+    ulSize += AI_fn_ulNativeIntelligenceSize(p_stModel->p_stScriptAIIntell);
+    ulSize += AI_fn_ulNativeIntelligenceSize(p_stModel->p_stScriptAIReflex);
+    if (p_stModel->p_stDsgVar != NULL && p_stModel->p_stDsgVar->ulSize != 0)
+        ulSize += sizeof(tdstDsgMem) + 2 * (R3_size_t)p_stModel->p_stDsgVar->ulSize + 16;
+    for (i = 0; i < AI_C_ulNativeMindBuffers; i++) {
+        if (AI_g_a_stNativeMindBuffers[i].p_stMind == p_stMind) {
+            p_stSlot = &AI_g_a_stNativeMindBuffers[i];
+            break;
+        }
+        if (p_stSlot == NULL && AI_g_a_stNativeMindBuffers[i].p_stMind == NULL)
+            p_stSlot = &AI_g_a_stNativeMindBuffers[i];
+    }
+    if (p_stSlot == NULL)                     /* table pleine : tampon non gardé */
+        return AI_fn_p_cNativeZeroAlloc(ulSize);
+    if (p_stSlot->ulSize < ulSize) {
+        /* l'ancien tampon n'est pas libéré : l'esprit d'avant peut encore être lu pendant cette trame */
+        p_stSlot->p_cBuffer = AI_fn_p_cNativeZeroAlloc(ulSize);
+        p_stSlot->ulSize = p_stSlot->p_cBuffer != NULL ? ulSize : 0;
+    }
+    p_stSlot->p_stMind = p_stMind;
+    return p_stSlot->p_cBuffer;
+}
+#endif
+
 /* 0x715d0 — construit l'esprit p_stMind dans le tampon qui le suit, sur le modèle de p_stSrcMind : intelligence,
  * réflexe (comportement initial repris), variables de conception (valeurs initiales recopiées, ou valeurs par
  * défaut du modèle) */
@@ -204,7 +282,13 @@ void fn_vSimulateMindAllocationFromAnotherMind(AI_tdstMind *p_stSrcMind, AI_tdst
 
     if (p_stSrcMind == NULL || p_stMind == NULL)
         return;
+#ifndef R3_NATIVE
     p_cBuffer = (char *)p_stMind + sizeof(AI_tdstMind);
+#else
+    p_cBuffer = AI_fn_p_cNativeMindBuffer(p_stMind, p_stSrcMind);
+    if (p_cBuffer == NULL)
+        return;
+#endif
     p_stModel = p_stSrcMind->p_stAIModel;
     p_stMind->p_stAIModel = p_stModel;
 

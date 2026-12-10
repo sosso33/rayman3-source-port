@@ -493,6 +493,7 @@ void AGO3_ScoreDisplay_vInit(AGO3_M_INIT_A_PARAMS);
 void AGO3_SnowboardSnowEffect_vInit(AGO3_M_INIT_A_PARAMS);
 void AGO3_DigitalScoreDisplay_vInit(AGO3_M_INIT_A_PARAMS);
 void AGO3_DigitalScoreDisplay_vSetSizes(void *p_vThis, MTH_tdxReal xSize);
+void AGO3_DigitalScoreDisplay_vDesInit(void *p_vThis);
 void AGO3_HurricaneUpper_vInit(AGO3_M_INIT_A_PARAMS);
 void AGO3_Chain_vInit(AGO3_M_INIT_A_PARAMS);
 void AGO3_ScrollMatUV_vInit(AGO3_M_INIT_A_PARAMS);

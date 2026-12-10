@@ -98,9 +98,20 @@ extern ubiU32 HIE_g_ulNbCheapCharacterLists;
  * taille réelle inconnue : la fonction appelée remplit une zone de la pile de l'appelant, 0x120 octets au plus) */
 typedef struct HIE_tdstPickInfo {
     HIE_tdstSuperObject *hSuperObject;               /* +0x00 objet touché */
+#ifndef R3_NATIVE
     ubiU8 aUnknown04[4];
     COL_tdstCollideObject *hCollideObject;           /* +0x08 son objet de collision */
     ubiU8 aUnknown0c[8];
+#else
+    /* natif : même disposition que INT_tdstPickInfo (src/int/int_pick_v7.c), qui la remplit : mot nul, objet de
+     * collision, puis PIC_tdstPickedObject (pointeur, nombre, points). Avec les bourrages 32 bits, l'élément et la
+     * face étaient lus 8 octets trop tôt (dans le point touché) et le point touché dans l'en-tête */
+    ubiU32 ulUnknown04;
+    COL_tdstCollideObject *hCollideObject;
+    void *p_vPickedObject;
+    ubiS16 xNbPicked;
+    ubiU8 aPad[2];
+#endif
     MTH3D_tdstVector stContact;                      /* +0x14 point touché */
     ubiU8 aUnknown20[4];
     ubiS16 xElement;                                 /* +0x24 élément touché */

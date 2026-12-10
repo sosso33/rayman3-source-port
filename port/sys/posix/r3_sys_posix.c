@@ -362,6 +362,8 @@ int R3SYS_OpenUrl(const char *szUrl)
 /* ---- Diagnostic de fin de programme ---- */
 #include <execinfo.h>
 #include <signal.h>
+#include <string.h>
+#include <sys/ucontext.h>
 #include <unistd.h>
 
 static void r3s_vDumpStack(const char *szWhy)
@@ -375,10 +377,36 @@ static void r3s_vDumpStack(const char *szWhy)
 
 static void r3s_vAtExit(void) { r3s_vDumpStack("exit"); }
 
-static void r3s_vOnSignal(int iSig)
+/* Signal : adresse fautive (si_addr) et registres pc, lr, fp du contexte interrompu (arm64, x86_64) */
+static void r3s_vOnSignal(int iSig, siginfo_t *p_stInfo, void *p_vContext)
 {
-    char sz[48];
-    snprintf(sz, sizeof sz, "signal %d", iSig);
+    char sz[160];
+    unsigned long long ullPc = 0, ullLr = 0, ullFp = 0;
+#if defined(__APPLE__) && defined(__aarch64__)
+    ucontext_t *p_stUc = (ucontext_t *)p_vContext;
+    if (p_stUc && p_stUc->uc_mcontext) {
+        ullPc = (unsigned long long)__darwin_arm_thread_state64_get_pc(p_stUc->uc_mcontext->__ss);
+        ullLr = (unsigned long long)__darwin_arm_thread_state64_get_lr(p_stUc->uc_mcontext->__ss);
+        ullFp = (unsigned long long)__darwin_arm_thread_state64_get_fp(p_stUc->uc_mcontext->__ss);
+    }
+#elif defined(__APPLE__) && defined(__x86_64__)
+    ucontext_t *p_stUc = (ucontext_t *)p_vContext;
+    if (p_stUc && p_stUc->uc_mcontext) {
+        ullPc = p_stUc->uc_mcontext->__ss.__rip;
+        ullFp = p_stUc->uc_mcontext->__ss.__rbp;
+    }
+#elif defined(__linux__) && defined(__aarch64__)
+    ucontext_t *p_stUc = (ucontext_t *)p_vContext;
+    if (p_stUc) {
+        ullPc = p_stUc->uc_mcontext.pc;
+        ullLr = p_stUc->uc_mcontext.regs[30];
+        ullFp = p_stUc->uc_mcontext.regs[29];
+    }
+#else
+    (void)p_vContext;
+#endif
+    snprintf(sz, sizeof sz, "signal %d, adresse %p, pc 0x%llx, lr 0x%llx, fp 0x%llx", iSig,
+             p_stInfo ? p_stInfo->si_addr : NULL, ullPc, ullLr, ullFp);
     r3s_vDumpStack(sz);
     signal(iSig, SIG_DFL);
     raise(iSig);
@@ -390,6 +418,12 @@ void R3SYS_InstallExitTrace(void)
     if (getenv("R3_TRACE_EXIT") == NULL)
         return;
     atexit(r3s_vAtExit);
-    for (unsigned i = 0; i < sizeof a_iSignals / sizeof a_iSignals[0]; i++)
-        signal(a_iSignals[i], r3s_vOnSignal);
+    for (unsigned i = 0; i < sizeof a_iSignals / sizeof a_iSignals[0]; i++) {
+        struct sigaction stAction;
+        memset(&stAction, 0, sizeof stAction);
+        stAction.sa_sigaction = r3s_vOnSignal;
+        stAction.sa_flags = SA_SIGINFO;
+        sigemptyset(&stAction.sa_mask);
+        sigaction(a_iSignals[i], &stAction, NULL);
+    }
 }

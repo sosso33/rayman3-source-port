@@ -1645,6 +1645,12 @@ extern ubiS32 MEC_g_lMaxNbObstacles;
 extern DNM_stMecObstacle COL_g_a_stStaticObstacles[];
 
 #define COL_C_lStaticObstaclesEnd 76            /* fin supposée de COL_g_a_stStaticObstacles (seule son adresse sert) */
+#ifdef R3_NATIVE
+/* natif : table définie ici, hors du bloc généré (le registre ne connaît pas sa taille : gen_globals.py en faisait un
+ * tableau d'UN obstacle). C'est la table des obstacles de la caméra (CAM_g_d_stCollisionObstacles, mec.c) et de la
+ * collision statique : jusqu'à MEC_g_lMaxNbObstacles (75) obstacles, la fin comparée est l'élément 76. */
+DNM_stMecObstacle COL_g_a_stStaticObstacles[COL_C_lStaticObstaclesEnd];   /* données+0x183ea0 */
+#endif
 #define COL_C_xSameRateEpsilon 0.0010000000474974513f   /* même instant de choc (doublon) */
 #define COL_C_xSameVectorEpsilon 0.004999999888241291f  /* même point de contact, même normale (doublon) */
 #define COL_C_xSortRateEpsilon 9.999999747378752e-05f   /* instants égaux pour le tri */
@@ -2266,7 +2272,6 @@ void COL_fn_vCollideStaticSphereWithStaticEdge(COL_tdstGVForCollision *p_stGV, M
 #endif
 extern char r3n_COL_g_a_stStaticObstacles[] __asm__(R3_ASM_NAME("COL_g_a_stStaticObstacles"));
 COL_tdstCollidedEdge COL_g_a_stCollidedEdges[COL_C_lMaxCollidedEdges];   /* données+0x1831c8 */
-DNM_stMecObstacle COL_g_a_stStaticObstacles[1];   /* données+0x183ea0 */
 ubiU8 COL_g_bNoCollisionForCameras;   /* données+0x278d14 */
 ubiS32 *COL_g_d_lOctreeFaceStamp;   /* données+0x185db0 */
 ubiS32 COL_g_iNbCollidedEdges;   /* données+0x1831c4 */

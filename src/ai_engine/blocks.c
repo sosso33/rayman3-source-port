@@ -15,10 +15,18 @@
 #define C_ucMiscFlagsSavedMask 0x07           /* drapeaux divers recopiés dans ucSaveMiscFlags */
 
 /* Tailles des structures de dynamique selon eDynamicSize (base, avancée, complexe) */
+#ifndef R3_NATIVE
 #define C_ulDynamicsBaseSize 332
 #define C_ulDynamicsAdvancedSize 468
 #define C_ulDynamicsComplexSize 808
 #define C_ulDynamicsReportSize 364
+#else
+/* natif : DNM_stDynamics et DNM_tdstReport ont des pointeurs (blocs décalés) ; mêmes bornes de blocs que dnm.c */
+#define C_ulDynamicsBaseSize __builtin_offsetof(DNM_stDynamics, m_xInertiaX)
+#define C_ulDynamicsAdvancedSize __builtin_offsetof(DNM_stDynamics, m_xTiltIntensity)
+#define C_ulDynamicsComplexSize sizeof(DNM_stDynamics)
+#define C_ulDynamicsReportSize sizeof(DNM_tdstReport)
+#endif
 #define C_ulDynEndFlag_SizeMask 0x00000007u    /* type de la dynamique (1, 3 ou 7) */
 #define C_ulDynEndFlag_Base 0x00000001u
 #define C_ulDynEndFlag_Advanced 0x00000003u

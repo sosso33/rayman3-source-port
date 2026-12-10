@@ -441,6 +441,14 @@ void fn_vSectInfoFree(tdstEngineObject *p_stObject)
     p_stObject->h_SectInfo = NULL;
 }
 
+/* 0x188be0 — vide dans l'original (blr) : le bloc des secteurs n'est pas copié du modèle (la création d'un « always »
+ * pose le secteur courant elle-même) */
+void fn_vSectInfoCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
+{
+    (void)p_stDst;
+    (void)p_stSrc;
+}
+
 /* 0x189350 */
 ubiU32 fn_ulSectInfoSizeOf(void)
 {

@@ -693,6 +693,26 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   boîte. Le type de caméra du secteur était faux lui aussi. La vue suit les décalages natifs de `SECT_tdstSector`
   (assertion statique ; assembleur PowerPC inchangé). Autres vues partielles du secteur vérifiées (col,
   gam_viewport, sct, think, ai_fn1).
+- **Plantage dans la collision de la caméra, suite** (écriture du tampon des faces de l'octree) :
+  `COL_g_a_stStaticObstacles` était définie en natif avec un seul obstacle (taille inconnue du registre), alors que
+  c'est la table des obstacles de la caméra (`CAM_g_d_stCollisionObstacles`) et de la collision statique (75 au plus,
+  fin comparée à l'élément 76). Le 2e obstacle (0x78 octets en natif) écrasait `COL_g_d_lOctreeFaceStamp`, placée
+  juste derrière, pendant `COL_fn_vAddInStaticCollisionTable`, entre la lecture et l'écriture du tampon (ASan :
+  global-buffer-overflow). Table définie en natif hors du bloc généré, avec 76 obstacles. Une fois ce plantage levé,
+  la fin d'Intro_10 a révélé d'autres écarts natifs, corrigés :
+  - `fn_vSectInfoCopyClone` (vide dans l'original, 0x188be0) manquait dans la table des blocs des « always » ;
+  - la dynamique était allouée aux tailles 32 bits (`blocks.c`, `dnm.c` : bornes prises dans la disposition native) ;
+  - `fn_vSimulateMindAllocationFromAnotherMind` découpait l'esprit d'un « always » dans la mémoire qui suit l'esprit
+    traduit (tampon natif à part) ;
+  - la vue `AI_tdstCine` effaçait la moitié haute de `p_stNext` d'une cinématique ;
+  - la vue `HIE_tdstPickInfo` lisait l'élément et la face dans le point touché ;
+  - les blocs AGO3 étaient trop petits de 16 octets (base AGO3_Part de 0x30 octets en natif) ;
+  - `AGO3_DigitalScoreDisplay_vDesInit` (0x288f0) était absente : écrite d'après l'assembleur, **non vérifiée au
+    banc** (état global à fournir). `Process` et `Display` du compteur ne sont pas écrits : l'écran de score de fin de
+    niveau ne s'affiche pas encore.
+  Le signalement des méthodes nulles couvre les 2 048 emplacements AGO3 (au-delà de 1 024 il remplissait le journal
+  jusqu'à couper le jeu). Le gestionnaire de signal (`R3_TRACE_EXIT=1`) affiche l'adresse fautive et pc, lr, fp ; dans
+  sa pile, la ligne qui suit `_sigtramp` est le lr (la faute est dans la fonction appelée ou juste après l'appel).
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

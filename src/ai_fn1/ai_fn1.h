@@ -68,8 +68,17 @@ typedef struct AI_tdstCollideObject {
 
 /* Cinématique (vue partielle) */
 typedef struct AI_tdstCine {
+#ifndef R3_NATIVE
     ubiU8 aUnknown00[0x1c];
-    ubiS32 lGeneratedEvent;                        /* +0x1c événement généré (supposé) */
+#else
+    /* natif : même début que CINE_tdstCine_ (src/cine/cine.h : ancre des acteurs, maillon de liste, lancée) ; avec
+     * 0x1c octets, l'événement tombait dans la moitié haute de p_stNext, que la remise à 0 tronquait */
+    void *a2_pvUnknown00[2];
+    ubiS32 lUnknown08;
+    void *a3_pvUnknown0c[3];
+    ubiU8 a4_ucUnknown18[4];
+#endif
+    ubiS32 lGeneratedEvent;                        /* +0x1c événement généré (supposé) = CINE_tdstCine_.ulUnknown1c */
 } AI_tdstCine;
 
 /* Méta-action (20 octets) */

@@ -697,6 +697,27 @@ void AGO3_DigitalScoreDisplay_vSetSizes(void *p_vThis, MTH_tdxReal xSize)
     }
 }
 
+extern AGO3_tdstDigitalScoreSlot AGO3_g_stDigitalScore;
+
+/* 0x288f0 DesInit__24AGO3_DigitalScoreDisplayFv : la poignée de la rangée de l'objet est oubliée (case ulScoreIndex
+ * de AGO3_g_stDigitalScore), le compteur redevient visible, la rangée 1 cachée et immobile, les valeurs de
+ * défilement de la rangée remises à zéro */
+void AGO3_DigitalScoreDisplay_vDesInit(void *p_vThis)
+{
+    AGO3_tdstDigitalScore *p_stThis = (AGO3_tdstDigitalScore *)p_vThis;
+
+    ((ubiU32 *)&AGO3_g_stDigitalScore)[p_stThis->ulScoreIndex] = 0;
+    AGO3_g_bDigitalScoreVisible = 1;
+    AGO3_g_bScoreRow1Visible = 0;
+    AGO3_g_xScoreRow1Timer = 0.0f;
+    AGO3_g_ulScoreRow1State = AGO3_C_ulRow1Hidden;
+    AGO3_g_a6_xScoreIconOffset[5] = AGO3_g_a6_xScoreIconOffset[1];
+    AGO3_g_a2_xScoreRowRolling[p_stThis->ulScoreIndex] = 0.0f;
+    AGO3_g_a2_xScoreRollSpeed[p_stThis->ulScoreIndex] = 0.0f;
+    AGO3_g_a2_xScoreRollTotal[p_stThis->ulScoreIndex] = 0.0f;
+    AGO3_g_a2_xScoreRollRatio[p_stThis->ulScoreIndex] = 0.0f;
+}
+
 /* ==== AGO3_HurricaneUpper ================================================================================ */
 
 #define AGO3_C_xHurricaneBaseDrop 1.5f        /* base 1,5 sous le point reçu */

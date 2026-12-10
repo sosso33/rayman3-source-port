@@ -81,9 +81,16 @@ MTH_tdxReal DNM_fn_xDynamicsCameraAngleParsing(MTH_tdxReal xSpeed, MTH_tdxReal x
 #define DNM_C_ulEndFlagsKeptOnInit 0x0004400Fu /* bits gardés par DNM_fn_vDynamicsInitDefault */
 #define DNM_C_ulEndFlagDefault 0x00000080u
 /* tailles de la structure selon les blocs présents */
+#ifndef R3_NATIVE
 #define DNM_C_ulSizeBase 332        /* 0x14c */
 #define DNM_C_ulSizeAdvanced 468    /* 0x1d4 */
 #define DNM_C_ulSizeComplex 808     /* 0x328 */
+#else
+/* natif : bornes des blocs dans la disposition native (pointeurs de 8 octets) */
+#define DNM_C_ulSizeBase __builtin_offsetof(DNM_stDynamics, m_xInertiaX)
+#define DNM_C_ulSizeAdvanced __builtin_offsetof(DNM_stDynamics, m_xTiltIntensity)
+#define DNM_C_ulSizeComplex sizeof(DNM_stDynamics)
+#endif
 
 /* Taille de la structure de dynamique d'après ses blocs */
 static ubiU32 DNM_fn_ulDynamicsSize(ubiU32 ulEndFlags)

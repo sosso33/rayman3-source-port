@@ -287,9 +287,9 @@ void R3N_fn_vCheckFixReads(void)
 /* Entrée nulle d'une table de l'IA (fonction du jeu non écrite) : signalée une fois par (genre, identifiant) */
 void *R3N_fn_pvMissingAIEntry(const char *szKind, ubiS32 lId)
 {
-    static uint32_t a_ulSeen[6][32];
+    static uint32_t a_ulSeen[6][64];   /* identifiants 0..2047 (les emplacements AGO3 vont jusqu'à 2047) */
     int k = szKind[0] == 'c' ? 0 : szKind[0] == 'o' ? (szKind[1] == 'b' ? 5 : 1) : szKind[0] == 'f' ? 2 : szKind[0] == 'p' ? 3 : 4;
-    if (lId >= 0 && lId < 1024) {
+    if (lId >= 0 && lId < 2048) {
         if (a_ulSeen[k][lId >> 5] & (1u << (lId & 31)))
             return NULL;
         a_ulSeen[k][lId >> 5] |= 1u << (lId & 31);
