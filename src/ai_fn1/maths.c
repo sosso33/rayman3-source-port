@@ -400,3 +400,141 @@ tdstNodeInterpret *fn_p_stCode4VecteurPointAxe(HIE_tdstSuperObject *hSO, tdstNod
     p_stParam->eType = AI_C_eGetSetTypeVector;
     return p_stNode;
 }
+
+/* ---- Angle entre deux vecteurs ---- */
+
+#define AI_C_eFuncVectorAngle 268             /* angle (degrés) de A à B, signé autour d'un axe du repère */
+#define AI_C_eFuncVectorCosAngle 269          /* cosinus de l'angle de A à B */
+#define AI_C_eFuncVectorSinAngle 270          /* sinus (norme du produit vectoriel), signé autour d'un axe */
+#define AI_C_xAngleNullEpsilon 9.999999747378752e-06f
+#define AI_C_ucAxisZ 0                        /* signe pris sur la composante Z du produit vectoriel A × B */
+#define AI_C_ucAxisX 1
+#define AI_C_ucAxisY 2
+
+/* Inverse de la racine en ligne de l'original : 0 et 1 rendus tels quels, sinon estimation puis deux itérations
+ * de Newton (voir AI_fn_xInlineSqrt) */
+static MTH_tdxReal AI_fn_xInlineInvSqrt(MTH_tdxReal xSq)
+{
+    MTH_tdxReal xEst, xT, xHalfEst;
+
+    if (0.0f == xSq || 1.0f == xSq)
+        return xSq;
+    xEst = (MTH_tdxReal)(1.0 / sqrt((double)xSq));
+    xT = xSq * xEst;
+    xHalfEst = 0.5f * xEst;
+    xT = -R3_FMS(xEst, xT, 1.0f);
+    xEst = R3_FMA(xHalfEst, xT, xEst);
+    xT = xSq * xEst;
+    xHalfEst = 0.5f * xEst;
+    xT = -R3_FMS(xEst, xT, 1.0f);
+    return R3_FMA(xHalfEst, xT, xEst);
+}
+
+/* Vecteur normé en place ; rend 1 s'il est nul (composantes toutes sous 1e-5 en valeur absolue), sans le toucher */
+static ubiS32 AI_fn_bNormalizeOrNull(MTH3D_tdstVector *p_stV)
+{
+    MTH_tdxReal xInv;
+
+    if (AI_fn_xAbsBits(p_stV->xX) < AI_C_xAngleNullEpsilon && AI_fn_xAbsBits(p_stV->xY) < AI_C_xAngleNullEpsilon &&
+        AI_fn_xAbsBits(p_stV->xZ) < AI_C_xAngleNullEpsilon)
+        return 1;
+    xInv = AI_fn_xInlineInvSqrt(p_stV->xZ * p_stV->xZ + (p_stV->xX * p_stV->xX + p_stV->xY * p_stV->xY));
+    p_stV->xX = p_stV->xX * xInv;
+    p_stV->xY = p_stV->xY * xInv;
+    p_stV->xZ = p_stV->xZ * xInv;
+    return 0;
+}
+
+/* Cosinus A·B (vecteurs normés) borné à [-1, 1] */
+static MTH_tdxReal AI_fn_xClampedCos(const MTH3D_tdstVector *p_stA, const MTH3D_tdstVector *p_stB)
+{
+    MTH_tdxReal xCos = R3_FMA(p_stA->xZ, p_stB->xZ, R3_FMA(p_stA->xX, p_stB->xX, p_stA->xY * p_stB->xY));
+
+    if (xCos > 1.0f)
+        return 1.0f;
+    if (xCos < -1.0f)
+        return -1.0f;
+    return xCos;
+}
+
+/* 0x41be0 — angle entre deux vecteurs A (argument 1) et B (argument 2), normés d'abord : 269 cosinus, 268 angle en
+ * degrés, 270 sinus (norme du produit vectoriel, bornée à [-1, 1]). Pour 268 et 270, l'argument 3 (octet bas)
+ * choisit la composante de A × B dont le signe est donné au résultat (0 : Z, 1 : X, 2 : Y, autre : aucun). Si A
+ * ou B est nul : cosinus 1, angle et sinus 0 (argument 3 sauté). Autres identifiants : rien (le paramètre garde B). */
+tdstNodeInterpret *fn_p_stVectorAndAngle(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
+                                         tdstGetSetParam *p_stParam)
+{
+    ubiS32 eFuncId = p_stNode[-1].lParam;
+    ubiS32 bNull = 0;
+    MTH3D_tdstVector stA, stB;
+    MTH_tdxReal xResult, xCross, xCx, xCy, xCz;
+    ubiU8 ucAxis;
+
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    stA = p_stParam->uParam.stVector;
+    p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+    stB = p_stParam->uParam.stVector;
+    if (AI_fn_bNormalizeOrNull(&stA))
+        bNull = 1;
+    if (AI_fn_bNormalizeOrNull(&stB))
+        bNull = 1;
+
+    switch (eFuncId) {
+    case AI_C_eFuncVectorCosAngle:
+        xResult = bNull ? 1.0f : AI_fn_xClampedCos(&stA, &stB);
+        break;
+    case AI_C_eFuncVectorAngle:
+        if (bNull) {
+            p_stNode = fn_p_stSkipThisArgument(p_stNode);
+            xResult = 0.0f;
+            break;
+        }
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+        ucAxis = (ubiU8)p_stParam->uParam.lValue;
+        xResult = (MTH_tdxReal)acos((double)AI_fn_xClampedCos(&stA, &stB));
+        if (ucAxis == AI_C_ucAxisZ)
+            xCross = R3_FMS(stA.xX, stB.xY, stA.xY * stB.xX);
+        else if (ucAxis == AI_C_ucAxisX)
+            xCross = R3_FMS(stA.xY, stB.xZ, stA.xZ * stB.xY);
+        else if (ucAxis == AI_C_ucAxisY)
+            xCross = R3_FMS(stA.xZ, stB.xX, stA.xX * stB.xZ);
+        else
+            xCross = 0.0f;
+        if (xCross < 0.0f)
+            xResult = AI_fn_xNegBits(xResult);
+        xResult = xResult * AI_C_xRadToDeg;
+        break;
+    case AI_C_eFuncVectorSinAngle:
+        if (bNull) {
+            p_stNode = fn_p_stSkipThisArgument(p_stNode);
+            xResult = 0.0f;
+            break;
+        }
+        p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
+        ucAxis = (ubiU8)p_stParam->uParam.lValue;
+        xCx = R3_FMS(stA.xY, stB.xZ, stA.xZ * stB.xY);
+        xCy = R3_FMS(stA.xZ, stB.xX, stA.xX * stB.xZ);
+        xCz = R3_FMS(stA.xX, stB.xY, stA.xY * stB.xX);
+        xResult = AI_fn_xInlineSqrt(xCz * xCz + (xCx * xCx + xCy * xCy));
+        if (ucAxis == AI_C_ucAxisZ)
+            xCross = xCz;
+        else if (ucAxis == AI_C_ucAxisX)
+            xCross = xCx;
+        else if (ucAxis == AI_C_ucAxisY)
+            xCross = xCy;
+        else
+            xCross = 0.0f;
+        if (xCross < 0.0f)
+            xResult = AI_fn_xNegBits(xResult);
+        if (xResult > 1.0f)
+            xResult = 1.0f;
+        else if (xResult < -1.0f)
+            xResult = -1.0f;
+        break;
+    default:
+        return p_stNode;
+    }
+    p_stParam->uParam.xValue = xResult;
+    p_stParam->eType = AI_C_eGetSetTypeReal;
+    return p_stNode;
+}

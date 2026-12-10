@@ -725,7 +725,7 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   `p_ulDynamics[2] |= 0x40000000` visait `ulFlags` mais écrivait la moitié basse de `m_pCurrentIdCard` (réinitialisation
   de la mécanique à l'image suivante). Assembleur PowerPC inchangé pour les deux. Fonction 298
   `fn_p_stComputeRebondVector` (0x42180, k·(V − 2(V·N)N), rebond d'une vitesse sur une paroi) écrite et vérifiée au
-  banc. Reste non écrite : fonction 268 `fn_p_stVectorAndAngle` (code+0x41be0, fin d'Intro_10). Pour les parties
+  banc. Pour les parties
   scriptées : la touche de saut est C (DIK 0x2E, `Key_Sauter` de `fix.lvl`) ; le tutoriel du début d'Intro_15 bloque
   Rayman tant qu'on n'a pas sauté.
 - **Effets, cibles et score qui ne s'affichaient pas** (objets cassés, tirs des hoodlums, indicateur de visée,
@@ -820,6 +820,16 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   d'assembleur. Banc aléatoire et instantanés aveugles ; greffe à nœuds construits (snap_r4) : original 1, ancien C 0,
   nouveau identique. La condition 43 sert dans la plupart des niveaux et dans le fixe : d'autres effets liés aux
   événements d'animation peuvent revenir.
+- **Murfy qui tremble pendant le tutoriel d'Intro_15** (« To jump, press the jump button. ») : les fonctions d'IA
+  268 à 270 (`fn_p_stVectorAndAngle`, 0x41be0) n'étaient pas écrites ; l'interpréteur sautait leurs arguments sans
+  rien ranger. `NIN_C_Murfy_MoveInFrontOfRay` (actif tant que la réplique de Murfy joue, condition 176) retourne dsg25
+  si |angle(dsg25, dsg26)| > 90 avant de placer Murfy (`FixePositionPerso`) : avec un résultat absent, le sens
+  changeait d'une image à l'autre (cycle de 4 images sur ≈ 0,95 m, cap ±1,4°). Fonction écrite
+  (`src/ai_fn1/maths.c`) : vecteurs normés (nuls sous 1e-5), 269 cosinus borné, 268 angle en degrés, 270 norme du
+  produit vectoriel bornée ; pour 268 et 270, l'argument 3 choisit la composante de A × B qui donne le signe (0 : Z,
+  1 : X, 2 : Y). Banc (2 504 cas) et greffe sur un instantané d'Intro_15 à nœuds construits (385 cas identiques,
+  couverture 97 %). Murfy est immobile devant Rayman, à la position et au cap de l'original (instantanés rppc). Avec
+  le dorsal son null, le comportement ne dure que 4 trames : construire avec `R3_SOUND=sdl3` pour le reproduire.
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).
