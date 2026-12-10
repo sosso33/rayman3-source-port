@@ -437,6 +437,24 @@ coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
     - classes C++ du portage Mac en C (CString, CMacGame, CFile, CMemBuffer…).
   - Pas encore exécuté : le chargement des niveaux en 64 bits reste à écrire (`docs/portage_natif.md`).
   - Suite : 2 926 identiques, 3 en échec (connus).
+- **Passe 64 bits et démarrage, 2026-12-09** :
+  - Vague 15 (5 agents) : 237 → 6 problèmes 64 bits, assembleur PowerPC identique pour toutes les fonctions
+    (`tools/native/asmdiff.py`, garde-fou de chaque passe de portage).
+  - Vague 16 : `WinMain`, création de la fenêtre principale, `fn_v_EngMain_MainInit` (le vrai démarrage, appelé par
+    le `main` du portage). L'exécutable natif démarre, crée Direct3D (émulé) et s'arrête au chargement du fixe.
+- **Chargeur natif, 2026-12-09 et 10** (`docs/portage_natif.md`, `tools/loader/`) :
+  - étude : données des niveaux presque toutes utilisées en place, stratégie hybride (vrac laissé dans le tampon,
+    structures à pointeurs recopiées en disposition native) ;
+  - vagues 17 et 18 (7 agents) : schéma de types de 175 zones, 99,996 % des 1,8 million de pointeurs relogés
+    typés, aucune instance rejetée ; troncatures 64 bits corrigées (variables de conception, événements sonores) ;
+    traducteur de référence `translate.py` (fixe et intro_15 vers arm64, auto-vérification sans erreur) ;
+  - portage : libjpeg de l'hôte, vrais modes d'affichage (SDL3), textes STR# 1004 de l'application.
+  - Suite : 2 929 identiques, 3 en échec, tous expliqués :
+    - `MEC_fn_vDynamicComputeAbsoluteMatrix` : mémoire non initialisée dans l'original (`MAT_fn_vCompose`, type
+      tiré au hasard par le banc ; `docs/bugs_originaux.md`) ;
+    - `GLI_xAdjustCameraToViewport2` : r3 non défini laissé par `sqrt`, transmis par l'appelant ;
+    - `AGO_vCreateFootStep` : limite du banc. CodeWarrior passe le vecteur de 16 octets par valeur dans r5 à r8 ; la
+      construction clang du banc passe un pointeur vers une copie, et le banc tire un entier pour ce paramètre.
 
 Autres outils : `tools/disas.py MOTIF` (désassemblage annoté), `tools/leafdump.py MODULES` (feuilles regroupées
 par code identique), `tools/survey.py` (appels et globales de chaque fonction), `tools/reach.py` (fonctions
