@@ -132,6 +132,25 @@ void R3SND_StopVoice(R3SND_Voice hVoice)
     }
 }
 
+void R3SND_StopVoiceMode(R3SND_Voice hVoice, int32_t lMode)
+{
+    (void)lMode;                                 /* doux ou immédiat : même chose en silence */
+    R3SND_StopVoice(hVoice);
+}
+
+void R3SND_StopAll(void)
+{
+    uint32_t i;
+
+    for (i = 0; i < R3SN_C_lNbVoices; i++)
+        if (r3sn_a_stVoices[i].ucState != R3SND_VOICE_ENDED) {
+            r3sn_a_stVoices[i].ucState = R3SND_VOICE_ENDED;
+            r3sn_stStats.ullStops++;
+        }
+}
+
+void R3SND_SetLanguage(const char *szIsoCode) { (void)szIsoCode; }
+
 void R3SND_PauseVoice(R3SND_Voice hVoice, int bPause)
 {
     r3sn_tdstVoice *p_stVoice = r3sn_p_stFind(hVoice);

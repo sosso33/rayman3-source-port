@@ -1,0 +1,911 @@
+/*
+ * port/sound/sdl3/r3_sound_sdl3.c — dorsal de son SDL3 (étape 1) : banques du jeu, voix mixées en logiciel.
+ *
+ * Données et décodage : port/sound/common/ (r3snd_bank, r3snd_dec, r3snd_res ; C standard). Seul ce fichier appelle
+ * SDL. Sortie : flux SDL_AudioStream d'un périphérique (SDL_OpenAudioDeviceStream), flottants 32 bits stéréo à
+ * 44,1 kHz, rempli par un rappel dans le fil audio de SDL.
+ *
+ * Mixeur :
+ *   - une voix = un décodeur en flux (PCM ou Ubi ADPCM) sur les octets compressés gardés en mémoire (cache compté
+ *     de r3snd_bank, lu dans le fil du jeu au départ de la voix) ;
+ *   - rééchantillonnage linéaire vers 44,1 kHz (11 025, 22 050 ou 44 100 Hz dans les données) avec le facteur de
+ *     lecture (aléa de l'événement × coefficient de l'objet) ; aux positions entières, l'échantillon source est
+ *     rendu tel quel ;
+ *   - gain = son (dB) × bus (dB, R3SND_SetBusVolume) × 3D (atténuation linéaire entre les distances de
+ *     l'objet, balance d'après la direction vue de l'auditeur le plus proche, coupée par R3SND_SetPan(0)) ;
+ *     changements de gain lissés sur un bloc ; arrêt immédiat fondu en 256 échantillons (5,8 ms), arrêt doux en
+ *     0,5 s ;
+ *   - boucles sans trou (le décodeur repart au début) ; repères des sons (phonèmes A–F, marqueurs musicaux)
+ *     remontés par R3SND_PollMarker quand la lecture les passe.
+ * Fils : un verrou SDL protège les voix, le bus et la file des repères ; aucune entrée-sortie ni allocation dans le
+ * rappel audio. Les données d'une voix finie sont rendues au cache dans R3SND_Update (fil du jeu).
+ *
+ * Thèmes musicaux (programmes de la machine virtuelle d'usnd) : pas dans cette étape. Un thème joue sa première
+ * partie en boucle jusqu'à son arrêt (r3snd_res.c) ; voir docs/son_banques.md §4.3 pour l'étape 2.
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <SDL3/SDL.h>
+
+#include "../r3_sound.h"
+#include "../../r3_path.h"
+#include "../common/r3snd_bank.h"
+#include "../common/r3snd_dec.h"
+#include "../common/r3snd_res.h"
+#include "r3_sound_sdl3.h"
+
+#define R3S3_C_lNbVoices 128
+#define R3S3_C_lNbBuses 32
+#define R3S3_C_lSrcChunk 256                 /* images source décodées d'un coup */
+#define R3S3_C_lMixBlock 512                 /* images de sortie par passe du mixeur */
+#define R3S3_C_lNbListeners 8
+#define R3S3_C_lMarkerQueue 256
+#define R3S3_C_lStopFade 256                 /* arrêt immédiat : fondu de 256 images */
+#define R3S3_C_xSoftFadeSec 0.5f             /* arrêt doux */
+#define R3S3_C_ulPath 1024
+
+typedef struct r3s3_tdstVoice {
+    uint32_t ulGeneration;
+    uint8_t ucState;                         /* vu par le jeu : R3SND_VOICE_… */
+    uint8_t bMixing;                         /* le mixeur la lit encore (fondu d'arrêt compris) */
+    uint8_t bSilent;                         /* tirage « rien » : finie à la mise à jour suivante */
+    uint8_t bLoop;
+    uint8_t bSoftStop;                       /* arrêt doux : « en cours » jusqu'à la fin du fondu */
+    uint32_t ulChannels;
+    int32_t lBus;
+    const uint8_t *p_ucData;                 /* référence du cache (rendue par le fil du jeu) */
+    R3SD_Decoder stDec;
+    double dStep, dFrac;
+    int16_t a_wA[2], a_wB[2];                /* images source n (A) et n+1 (B) */
+    uint32_t ulA, ulB;                       /* leurs indices dans la passe courante */
+    uint8_t bBValid;
+    int16_t a_wSrc[R3S3_C_lSrcChunk * 2];
+    uint32_t ulSrcLen, ulSrcPos;
+    float xGain;                             /* son, linéaire */
+    float xPanL, xPanR;                      /* 3D et balance (fil du jeu) */
+    float xCurL, xCurR;                      /* gains appliqués (lissage) */
+    float xFade, xFadeStep;                  /* arrêt */
+    uint8_t b3D;
+    R3SND_Voice3D st3D;
+    R3SB_Marker *a_stMarkers;                /* copie (la banque peut être déchargée) */
+    uint32_t ulNbMarkers, ulNextMarker;
+    uint32_t ulEventId;
+} r3s3_tdstVoice;
+
+static r3s3_tdstVoice r3s3_a_stVoices[R3S3_C_lNbVoices];
+static uint32_t r3s3_ulNextSlot;
+static float r3s3_a_xBus[R3S3_C_lNbBuses];
+static R3SND_Listener r3s3_a_stListeners[R3S3_C_lNbListeners];
+static int32_t r3s3_lNbListeners;
+static uint8_t r3s3_bPanOn = 1, r3s3_b3DDirty;
+static R3SND_Marker r3s3_a_stMarkers[R3S3_C_lMarkerQueue];
+static uint32_t r3s3_ulMarkerHead, r3s3_ulMarkerTail;
+static SDL_Mutex *r3s3_p_stMutex;
+static SDL_AudioStream *r3s3_p_stStream;
+static uint8_t r3s3_bOffline, r3s3_bInit, r3s3_bDriversTried, r3s3_bAudioSub;
+static uint64_t r3s3_ullLastTicksNs;
+static uint32_t r3s3_ulRate = 44100;
+static R3SND_Caps r3s3_stCaps;
+static struct {
+    uint64_t ullPlays, ullRefused, ullSilent, ullStops, ullFrames, ullMarkers, ullUnknown;
+} r3s3_stStats;
+
+static void r3s3_vLock(void)
+{
+    if (r3s3_p_stMutex != NULL)
+        SDL_LockMutex(r3s3_p_stMutex);
+}
+
+static void r3s3_vUnlock(void)
+{
+    if (r3s3_p_stMutex != NULL)
+        SDL_UnlockMutex(r3s3_p_stMutex);
+}
+
+static float r3s3_xDbToLin(float xDb)
+{
+    return xDb <= -99.0f ? 0.0f : powf(10.0f, xDb / 20.0f);
+}
+
+/* ============================================================================================================
+ * Chemins sans casse (résolveur de r3snd_bank) : SDL_GlobDirectory composant par composant
+ * ============================================================================================================ */
+static int r3s3_bComponent(char *szCur, size_t ulCur, const char *szComp)
+{
+    char szTry[R3S3_C_ulPath];
+    SDL_PathInfo stInfo;
+    char **a_szFound;
+    int n = 0;
+
+    snprintf(szTry, sizeof szTry, "%s/%s", szCur, szComp);
+    if (SDL_GetPathInfo(szTry, &stInfo)) {
+        snprintf(szCur, ulCur, "%s", szTry);
+        return 1;
+    }
+    a_szFound = SDL_GlobDirectory(szCur, szComp, SDL_GLOB_CASEINSENSITIVE, &n);
+    if (a_szFound != NULL && n > 0) {
+        snprintf(szTry, sizeof szTry, "%s/%s", szCur, a_szFound[0]);
+        SDL_free(a_szFound);
+        snprintf(szCur, ulCur, "%s", szTry);
+        return 1;
+    }
+    SDL_free(a_szFound);
+    return 0;
+}
+
+static int r3s3_bResolve(const char *szDir, const char *szRel, char *szOut, size_t ulOut)
+{
+    char szCur[R3S3_C_ulPath];
+    const char *p = szRel;
+    size_t ulLen;
+    SDL_PathInfo stInfo;
+
+    snprintf(szCur, sizeof szCur, "%s", szDir);
+    ulLen = strlen(szCur);
+    while (ulLen > 1 && (szCur[ulLen - 1] == '/' || szCur[ulLen - 1] == '\\'))
+        szCur[--ulLen] = '\0';
+    while (*p != '\0') {
+        char szComp[256];
+        size_t n = strcspn(p, "\\/");
+
+        if (n > 0 && n < sizeof szComp) {
+            memcpy(szComp, p, n);
+            szComp[n] = '\0';
+            if (strcmp(szComp, "..") == 0) {
+                char *s = strrchr(szCur, '/');
+
+                if (s != NULL && s != szCur)
+                    *s = '\0';
+            } else if (strcmp(szComp, ".") != 0 && !r3s3_bComponent(szCur, sizeof szCur, szComp))
+                return 0;
+        }
+        p += n;
+        if (*p != '\0')
+            p++;
+    }
+    if (!SDL_GetPathInfo(szCur, &stInfo) || stInfo.type != SDL_PATHTYPE_FILE)
+        return 0;
+    snprintf(szOut, ulOut, "%s", szCur);
+    return 1;
+}
+
+/* ============================================================================================================
+ * Mixeur (verrou pris)
+ * ============================================================================================================ */
+static void r3s3_vPushMarker(r3s3_tdstVoice *v, const R3SB_Marker *m)
+{
+    R3SND_Marker *e;
+    uint32_t ulNext = (r3s3_ulMarkerHead + 1u) % R3S3_C_lMarkerQueue;
+    const char *s = m->szLabel;
+
+    if (ulNext == r3s3_ulMarkerTail)
+        return;                              /* file pleine : repère perdu */
+    e = &r3s3_a_stMarkers[r3s3_ulMarkerHead];
+    e->hVoice = (R3SND_Voice)((v->ulGeneration << 10) | (uint32_t)(v - r3s3_a_stVoices + 1));
+    if (s[0] != '\0' && s[1] == '\0' && ((s[0] >= 'A' && s[0] <= 'Z') || (s[0] >= 'a' && s[0] <= 'z'))) {
+        e->lKind = R3SND_MARKER_PHONEME;     /* dialogues : A à F (lèvres) */
+        e->lSlot = 0;
+        e->lValue = (int32_t)(unsigned char)s[0];
+    } else {
+        /* musique (« 1 », « 2 », « Mback001 ») : emplacement inconnu tant que le gestionnaire de thème n'est pas
+         * là (étape 2) : lSlot = -1, que la colle ignore */
+        e->lKind = R3SND_MARKER_MUSIC;
+        e->lSlot = -1;
+        e->lValue = (int32_t)strtol(s, NULL, 10);
+    }
+    r3s3_ulMarkerHead = ulNext;
+    r3s3_stStats.ullMarkers++;
+}
+
+static void r3s3_vCheckMarkers(r3s3_tdstVoice *v)
+{
+    while (v->ulNextMarker < v->ulNbMarkers && v->a_stMarkers[v->ulNextMarker].ulSample <= v->ulA)
+        r3s3_vPushMarker(v, &v->a_stMarkers[v->ulNextMarker++]);
+}
+
+/* image source suivante → p_wOut ; fait boucler ; 0 à la fin. *p_bWrapped : repartie du début. */
+static int r3s3_bFetch(r3s3_tdstVoice *v, int16_t *p_wOut, int *p_bWrapped)
+{
+    uint32_t c;
+
+    *p_bWrapped = 0;
+    if (v->ulSrcPos >= v->ulSrcLen) {
+        long n = R3SD_lRead(&v->stDec, v->a_wSrc, R3S3_C_lSrcChunk);
+
+        if (n <= 0 && v->bLoop && v->stDec.lError == 0 && v->stDec.ulFramePos > 0) {
+            R3SD_vRewind(&v->stDec);
+            *p_bWrapped = 1;
+            n = R3SD_lRead(&v->stDec, v->a_wSrc, R3S3_C_lSrcChunk);
+        }
+        if (n <= 0)
+            return 0;
+        v->ulSrcLen = (uint32_t)n;
+        v->ulSrcPos = 0;
+    }
+    for (c = 0; c < v->ulChannels; c++)
+        p_wOut[c] = v->a_wSrc[v->ulSrcPos * v->ulChannels + c];
+    v->ulSrcPos++;
+    return 1;
+}
+
+/* A ← B, B ← image suivante ; 0 si A dépasse la fin (voix finie) */
+static int r3s3_bAdvance(r3s3_tdstVoice *v)
+{
+    int bWrapped;
+
+    if (!v->bBValid)
+        return 0;
+    v->a_wA[0] = v->a_wB[0];
+    v->a_wA[1] = v->a_wB[1];
+    if (v->ulB < v->ulA)
+        v->ulNextMarker = 0;                 /* boucle : repères relus */
+    v->ulA = v->ulB;
+    r3s3_vCheckMarkers(v);
+    v->bBValid = (uint8_t)r3s3_bFetch(v, v->a_wB, &bWrapped);
+    if (!v->bBValid) {
+        v->a_wB[0] = v->a_wA[0];
+        v->a_wB[1] = v->a_wA[1];
+    } else
+        v->ulB = bWrapped ? 0u : v->ulA + 1u;
+    return 1;
+}
+
+static void r3s3_vEndVoice(r3s3_tdstVoice *v)
+{
+    v->bMixing = 0;
+    v->ucState = R3SND_VOICE_ENDED;
+}
+
+static void r3s3_vMixVoice(r3s3_tdstVoice *v, float *p_xOut, int n)
+{
+    float xBus = (v->lBus >= 0 && v->lBus < R3S3_C_lNbBuses) ? r3s3_a_xBus[v->lBus] : 1.0f;
+    float xTL = v->xGain * xBus * v->xPanL, xTR = v->xGain * xBus * v->xPanR;
+    float xDL = (xTL - v->xCurL) / (float)n, xDR = (xTR - v->xCurR) / (float)n;
+    int i;
+
+    for (i = 0; i < n; i++) {
+        float xFrac = (float)v->dFrac, xL, xR, xGL, xGR;
+
+        if (v->ulChannels == 1) {
+            xL = xR = ((float)v->a_wA[0] + ((float)v->a_wB[0] - (float)v->a_wA[0]) * xFrac) * (1.0f / 32768.0f);
+        } else {
+            xL = ((float)v->a_wA[0] + ((float)v->a_wB[0] - (float)v->a_wA[0]) * xFrac) * (1.0f / 32768.0f);
+            xR = ((float)v->a_wA[1] + ((float)v->a_wB[1] - (float)v->a_wA[1]) * xFrac) * (1.0f / 32768.0f);
+        }
+        v->xCurL += xDL;
+        v->xCurR += xDR;
+        xGL = (i == n - 1 ? xTL : v->xCurL) * v->xFade;
+        xGR = (i == n - 1 ? xTR : v->xCurR) * v->xFade;
+        p_xOut[2 * i] += xL * xGL;
+        p_xOut[2 * i + 1] += xR * xGR;
+        if (v->xFadeStep > 0.0f) {
+            v->xFade -= v->xFadeStep;
+            if (v->xFade <= 0.0f) {
+                r3s3_vEndVoice(v);
+                return;
+            }
+        }
+        v->dFrac += v->dStep;
+        while (v->dFrac >= 1.0) {
+            v->dFrac -= 1.0;
+            if (!r3s3_bAdvance(v)) {
+                /* fin naturelle : repères posés sur la fin du son (« 2 » des dialogues, à la dernière position) */
+                while (v->ulNextMarker < v->ulNbMarkers && v->a_stMarkers[v->ulNextMarker].ulSample <= v->ulA + 1u)
+                    r3s3_vPushMarker(v, &v->a_stMarkers[v->ulNextMarker++]);
+                r3s3_vEndVoice(v);
+                return;
+            }
+        }
+    }
+    v->xCurL = xTL;
+    v->xCurR = xTR;
+}
+
+static void r3s3_vMix(float *p_xOut, int n)
+{
+    int i;
+
+    memset(p_xOut, 0, (size_t)n * 2u * sizeof(float));
+    for (i = 0; i < R3S3_C_lNbVoices; i++) {
+        r3s3_tdstVoice *v = &r3s3_a_stVoices[i];
+
+        if (v->bMixing && v->ucState != R3SND_VOICE_PAUSED)
+            r3s3_vMixVoice(v, p_xOut, n);
+    }
+    r3s3_stStats.ullFrames += (uint64_t)n;
+}
+
+static void SDLCALL r3s3_vCallback(void *p_vUser, SDL_AudioStream *p_stStream, int iAdditional, int iTotal)
+{
+    float a_xBuf[R3S3_C_lMixBlock * 2];
+
+    (void)p_vUser;
+    (void)iTotal;
+    while (iAdditional > 0) {
+        int n = iAdditional / (int)(2 * sizeof(float));
+
+        if (n <= 0)
+            n = 1;
+        if (n > R3S3_C_lMixBlock)
+            n = R3S3_C_lMixBlock;
+        r3s3_vLock();
+        r3s3_vMix(a_xBuf, n);
+        r3s3_vUnlock();
+        SDL_PutAudioStreamData(p_stStream, a_xBuf, n * (int)(2 * sizeof(float)));
+        iAdditional -= n * (int)(2 * sizeof(float));
+    }
+}
+
+long R3SND_SDL3_lRender(float *p_xOut, long lFrames)
+{
+    long lDone = 0;
+
+    if (!r3s3_bOffline)
+        return 0;
+    while (lDone < lFrames) {
+        int n = (int)(lFrames - lDone > R3S3_C_lMixBlock ? R3S3_C_lMixBlock : lFrames - lDone);
+
+        r3s3_vLock();
+        r3s3_vMix(p_xOut + 2 * lDone, n);
+        r3s3_vUnlock();
+        lDone += n;
+    }
+    return lFrames;
+}
+
+int R3SND_SDL3_iActiveVoices(void)
+{
+    int i, n = 0;
+
+    r3s3_vLock();
+    for (i = 0; i < R3S3_C_lNbVoices; i++)
+        n += r3s3_a_stVoices[i].bMixing;
+    r3s3_vUnlock();
+    return n;
+}
+
+/* ============================================================================================================
+ * 3D (fil du jeu, verrou pris)
+ * ============================================================================================================ */
+static void r3s3_vCompute3D(r3s3_tdstVoice *v)
+{
+    const R3SND_Voice3D *s = &v->st3D;
+    const R3SND_Listener *l = NULL;
+    float xBest = 0.0f, dx, dy, dz, xDist, xAtt, xPan = 0.0f;
+    int32_t i;
+
+    v->xPanL = v->xPanR = 1.0f;
+    if (!v->b3D)
+        return;
+    if (!s->bAudible) {
+        v->xPanL = v->xPanR = 0.0f;
+        return;
+    }
+    for (i = 0; i < r3s3_lNbListeners; i++) {
+        const R3SND_Listener *c = &r3s3_a_stListeners[i];
+        float d2;
+
+        dx = s->stPosition.xX - c->stPosition.xX;
+        dy = s->stPosition.xY - c->stPosition.xY;
+        dz = s->stPosition.xZ - c->stPosition.xZ;
+        d2 = dx * dx + dy * dy + dz * dz;
+        if (l == NULL || d2 < xBest) {
+            l = c;
+            xBest = d2;
+        }
+    }
+    if (l == NULL)
+        return;                              /* aucun micro : son plat */
+    xDist = sqrtf(xBest);
+    if (xDist <= s->xRollOffStart)
+        xAtt = 1.0f;
+    else if (xDist >= s->xRollOffEnd || s->xRollOffEnd <= s->xRollOffStart)
+        xAtt = 0.0f;
+    else
+        xAtt = 1.0f - (xDist - s->xRollOffStart) / (s->xRollOffEnd - s->xRollOffStart);
+    if (r3s3_bPanOn && xDist > 1e-3f) {
+        /* droite = avant × haut */
+        float rx = l->stFront.xY * l->stUp.xZ - l->stFront.xZ * l->stUp.xY;
+        float ry = l->stFront.xZ * l->stUp.xX - l->stFront.xX * l->stUp.xZ;
+        float rz = l->stFront.xX * l->stUp.xY - l->stFront.xY * l->stUp.xX;
+        float rn = sqrtf(rx * rx + ry * ry + rz * rz);
+
+        if (rn > 1e-6f) {
+            dx = s->stPosition.xX - l->stPosition.xX;
+            dy = s->stPosition.xY - l->stPosition.xY;
+            dz = s->stPosition.xZ - l->stPosition.xZ;
+            xPan = (dx * rx + dy * ry + dz * rz) / (rn * xDist);
+            xPan = xPan < -1.0f ? -1.0f : (xPan > 1.0f ? 1.0f : xPan);
+        }
+    }
+    v->xPanL = xAtt * (xPan > 0.0f ? 1.0f - xPan : 1.0f);
+    v->xPanR = xAtt * (xPan < 0.0f ? 1.0f + xPan : 1.0f);
+}
+
+/* ============================================================================================================
+ * Interface r3_sound.h
+ * ============================================================================================================ */
+int R3SND_Init(const R3SND_InitParams *p_stParams)
+{
+    const char *s;
+    int i;
+
+    if (r3s3_bInit)
+        return r3s3_p_stStream != NULL;
+    r3s3_bInit = 1;
+    for (i = 0; i < R3S3_C_lNbBuses; i++)
+        r3s3_a_xBus[i] = 1.0f;
+    if (p_stParams != NULL && p_stParams->ulSampleRate >= 8000)
+        r3s3_ulRate = p_stParams->ulSampleRate;
+    R3SB_vSetResolver(r3s3_bResolve);
+    s = getenv("R3_SOUND_LANG");
+    R3SR_vSetLanguage(s != NULL ? s : "en");
+    s = getenv("R3_SOUND_3D");
+    r3s3_stCaps.bWants3D = (uint8_t)(s != NULL && *s != '\0' && *s != '0');
+    r3s3_stCaps.bWantsMarkers = 1;
+    r3s3_p_stMutex = SDL_CreateMutex();
+    s = getenv("R3_SOUND_SDL3_OFFLINE");
+    if (s != NULL && *s != '\0' && *s != '0') {
+        r3s3_bOffline = 1;
+        return 0;
+    }
+    if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+        fprintf(stderr, "[son sdl3] audio indisponible : %s (mixage dans le vide)\n", SDL_GetError());
+    } else {
+        SDL_AudioSpec stSpec;
+
+        r3s3_bAudioSub = 1;
+        stSpec.format = SDL_AUDIO_F32;
+        stSpec.channels = 2;
+        stSpec.freq = (int)r3s3_ulRate;
+        r3s3_p_stStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &stSpec, r3s3_vCallback, NULL);
+        if (r3s3_p_stStream == NULL)
+            fprintf(stderr, "[son sdl3] périphérique non ouvert : %s (mixage dans le vide)\n", SDL_GetError());
+        else
+            SDL_ResumeAudioStreamDevice(r3s3_p_stStream);
+    }
+    r3s3_ullLastTicksNs = SDL_GetTicksNS();
+    return r3s3_p_stStream != NULL;
+}
+
+static void r3s3_vReleaseVoiceData(void);
+
+void R3SND_Shutdown(void)
+{
+    int i;
+
+    if (!r3s3_bInit)
+        return;
+    if (r3s3_p_stStream != NULL) {
+        SDL_DestroyAudioStream(r3s3_p_stStream);
+        r3s3_p_stStream = NULL;
+    }
+    if (r3s3_bAudioSub) {
+        SDL_QuitSubSystem(SDL_INIT_AUDIO);
+        r3s3_bAudioSub = 0;
+    }
+    for (i = 0; i < R3S3_C_lNbVoices; i++)
+        r3s3_vEndVoice(&r3s3_a_stVoices[i]);
+    r3s3_vReleaseVoiceData();
+    R3SB_vUnloadAll();
+    if (getenv("R3_SOUND_STATS"))
+        fprintf(stderr, "[son sdl3] %llu voix jouées (%llu silencieuses), %llu refusées, %llu événements inconnus, "
+                        "%llu arrêts, %llu images mixées, %llu repères\n",
+                (unsigned long long)r3s3_stStats.ullPlays, (unsigned long long)r3s3_stStats.ullSilent,
+                (unsigned long long)r3s3_stStats.ullRefused, (unsigned long long)r3s3_stStats.ullUnknown,
+                (unsigned long long)r3s3_stStats.ullStops, (unsigned long long)r3s3_stStats.ullFrames,
+                (unsigned long long)r3s3_stStats.ullMarkers);
+    if (r3s3_p_stMutex != NULL) {
+        SDL_DestroyMutex(r3s3_p_stMutex);
+        r3s3_p_stMutex = NULL;
+    }
+    r3s3_bInit = 0;
+    r3s3_bOffline = 0;
+    r3s3_bDriversTried = 0;
+}
+
+void R3SND_GetCaps(R3SND_Caps *p_stCaps)
+{
+    *p_stCaps = r3s3_stCaps;
+}
+
+/* ---- Données ---- */
+void R3SND_AddDataDirectory(const char *szGamePath)
+{
+    char szHost[R3S3_C_ulPath];
+
+    if (szGamePath == NULL)
+        return;
+    if (!R3_bHostPath(szGamePath, szHost, sizeof szHost))
+        snprintf(szHost, sizeof szHost, "%s", szGamePath);
+    R3SB_vAddDirectory(szHost);
+}
+
+void R3SND_ClearDataDirectories(void)
+{
+    R3SB_vClearDirectories();
+}
+
+/* drivers\themeprog.hxc : <données>\..\..\..\drivers (voir r3_sound.h) ; groupe permanent « drivers » */
+static void r3s3_vLoadDrivers(void)
+{
+    static const char *const a_szRel[] = {"..\\..\\..\\drivers\\themeprog.hxc", "drivers\\themeprog.hxc"};
+    char szDir[R3S3_C_ulPath], szPath[R3S3_C_ulPath];
+    size_t k;
+
+    r3s3_bDriversTried = 1;
+    for (k = 0; k < sizeof a_szRel / sizeof a_szRel[0]; k++) {
+        uint32_t i;
+
+        for (i = 0; R3SB_bDirectory(i, szDir, sizeof szDir); i++) {
+            if (R3SB_bResolve(szDir, a_szRel[k], szPath, sizeof szPath) && R3SB_lLoadBankFile(szPath) > 0) {
+                R3SB_vFinishLoad("drivers");
+                return;
+            }
+        }
+    }
+}
+
+int R3SND_BeginDataLoad(const char *szProject)
+{
+    (void)szProject;
+    if (!r3s3_bDriversTried)
+        r3s3_vLoadDrivers();
+    return 1;
+}
+
+int R3SND_LoadBank(const char *szBank)
+{
+    return R3SB_lLoadBank(szBank) > 0;
+}
+
+void R3SND_FinishLoad(const char *szBank)
+{
+    R3SB_vFinishLoad(szBank != NULL ? szBank : "");
+}
+
+int R3SND_UnloadBank(const char *szBank)
+{
+    return szBank != NULL && R3SB_bUnloadGroup(szBank);
+}
+
+void R3SND_EndDataLoad(void) {}
+
+/* ---- Événements ---- */
+int R3SND_GetEventInfo(uint32_t ulEventId, R3SND_EventInfo *p_stInfo)
+{
+    R3SR_EventDesc stDesc;
+
+    if (!R3SR_bDescribeEvent(ulEventId, &stDesc))
+        return 0;
+    p_stInfo->lType = stDesc.lType;
+    p_stInfo->xSemaphore = stDesc.xSemaphore;
+    p_stInfo->ulResId = stDesc.ulResId;
+    p_stInfo->bIsTheme = stDesc.bIsTheme;
+    p_stInfo->bLoop = stDesc.bLoop;
+    return 1;
+}
+
+void R3SND_SetLanguage(const char *szIsoCode)
+{
+    R3SR_vSetLanguage(szIsoCode);
+}
+
+void R3SND_SetBusVolume(int32_t lBus, float xDecibel)
+{
+    if (lBus < 0 || lBus >= R3S3_C_lNbBuses)
+        return;
+    r3s3_vLock();
+    r3s3_a_xBus[lBus] = r3s3_xDbToLin(xDecibel);
+    r3s3_vUnlock();
+}
+
+/* ---- Voix ---- */
+static r3s3_tdstVoice *r3s3_p_stFind(R3SND_Voice hVoice)
+{
+    uint32_t ulSlot = (hVoice & 0x3FFu) - 1u;
+    r3s3_tdstVoice *v;
+
+    if (hVoice == 0 || ulSlot >= R3S3_C_lNbVoices)
+        return NULL;
+    v = &r3s3_a_stVoices[ulSlot];
+    if (v->ulGeneration != (hVoice >> 10))
+        return NULL;
+    return v;
+}
+
+/* Données des voix finies rendues au cache (fil du jeu) */
+static void r3s3_vReleaseVoiceData(void)
+{
+    const uint8_t *a_p_ucFree[R3S3_C_lNbVoices];
+    R3SB_Marker *a_p_stMarkers[R3S3_C_lNbVoices];
+    int i, n = 0;
+
+    r3s3_vLock();
+    for (i = 0; i < R3S3_C_lNbVoices; i++) {
+        r3s3_tdstVoice *v = &r3s3_a_stVoices[i];
+
+        if (!v->bMixing && v->ucState == R3SND_VOICE_ENDED && (v->p_ucData != NULL || v->a_stMarkers != NULL)) {
+            a_p_ucFree[n] = v->p_ucData;
+            a_p_stMarkers[n++] = v->a_stMarkers;
+            v->p_ucData = NULL;
+            v->a_stMarkers = NULL;
+            v->ulNbMarkers = 0;
+        }
+    }
+    r3s3_vUnlock();
+    for (i = 0; i < n; i++) {
+        if (a_p_ucFree[i] != NULL)
+            R3SB_vReleaseWave(a_p_ucFree[i]);
+        free(a_p_stMarkers[i]);
+    }
+}
+
+R3SND_Voice R3SND_Play(const R3SND_PlayDesc *p_stDesc)
+{
+    const R3SB_Object *p_stEvent = R3SB_p_stFind(1, p_stDesc->ulEventId);
+    float xRandom = (p_stEvent != NULL && p_stEvent->lClass == R3SB_CLS_EVENT && p_stEvent->u.stEvent.ulType != 1)
+                        ? p_stEvent->u.stEvent.xRandom : 0.0f;
+    const R3SB_WaveFile *w = NULL;
+    const uint8_t *p_ucData = NULL;
+    uint32_t ulSize = 0, i, ulSlot = 0;
+    R3SB_Marker *a_stMarkers = NULL;
+    R3SR_Sound stSnd;
+    r3s3_tdstVoice *v = NULL;
+    float xPitch;
+
+    if (!R3SR_bResolve(p_stDesc->ulResId, p_stDesc->lSwitch, xRandom, &stSnd)) {
+        r3s3_stStats.ullUnknown++;
+        return 0;
+    }
+    r3s3_vReleaseVoiceData();
+    if (stSnd.p_stWave != NULL) {
+        w = &stSnd.p_stWave->u.stWave;
+        p_ucData = R3SB_p_ucAcquireWave(stSnd.p_stWave, &ulSize);
+        if (p_ucData == NULL || w->uwChannels < 1 || w->uwChannels > 2 || w->ulRate == 0) {
+            if (p_ucData != NULL)
+                R3SB_vReleaseWave(p_ucData);
+            p_ucData = NULL;
+            w = NULL;                        /* illisible : voix silencieuse */
+        } else if (w->ulNbMarkers > 0 && (a_stMarkers = malloc(w->ulNbMarkers * sizeof *a_stMarkers)) != NULL)
+            memcpy(a_stMarkers, w->a_stMarkers, w->ulNbMarkers * sizeof *a_stMarkers);
+    }
+    r3s3_vLock();
+    for (i = 0; i < R3S3_C_lNbVoices; i++) {
+        ulSlot = (r3s3_ulNextSlot + i) % R3S3_C_lNbVoices;
+        if (r3s3_a_stVoices[ulSlot].ucState == R3SND_VOICE_ENDED && !r3s3_a_stVoices[ulSlot].bMixing
+            && r3s3_a_stVoices[ulSlot].p_ucData == NULL) {
+            v = &r3s3_a_stVoices[ulSlot];
+            break;
+        }
+    }
+    if (v == NULL) {
+        r3s3_vUnlock();
+        r3s3_stStats.ullRefused++;
+        if (p_ucData != NULL)
+            R3SB_vReleaseWave(p_ucData);
+        free(a_stMarkers);
+        return 0;
+    }
+    {
+        uint32_t ulGeneration = (v->ulGeneration + 1u) & 0x3FFFFFu;
+
+        memset(v, 0, sizeof *v);
+        v->ulGeneration = ulGeneration ? ulGeneration : 1u;
+    }
+    r3s3_ulNextSlot = ulSlot + 1u;
+    v->ulEventId = p_stDesc->ulEventId;
+    v->lBus = p_stDesc->lBus;
+    v->b3D = p_stDesc->b3D;
+    v->st3D = p_stDesc->st3D;
+    v->ucState = R3SND_VOICE_PLAYING;
+    v->xFade = 1.0f;
+    r3s3_stStats.ullPlays++;
+    if (w == NULL || !R3SD_bOpen(&v->stDec, w->uwCodec, w->uwChannels, p_ucData, ulSize)) {
+        v->bSilent = 1;                      /* tirage « rien », ressource vide ou format refusé */
+        r3s3_stStats.ullSilent++;
+        v->p_ucData = p_ucData;
+        v->a_stMarkers = a_stMarkers;
+        r3s3_vUnlock();
+        return (v->ulGeneration << 10) | (ulSlot + 1u);
+    }
+    v->p_ucData = p_ucData;
+    v->a_stMarkers = a_stMarkers;
+    v->ulNbMarkers = a_stMarkers != NULL ? w->ulNbMarkers : 0;
+    v->ulChannels = w->uwChannels;
+    v->bLoop = stSnd.bLoop;
+    xPitch = stSnd.xPitch * (p_stDesc->xPitchCoef > 0.0f ? p_stDesc->xPitchCoef : 1.0f);
+    v->dStep = (double)w->ulRate * (double)xPitch / (double)r3s3_ulRate;
+    v->xGain = r3s3_xDbToLin(stSnd.xGainDb);
+    r3s3_vCompute3D(v);
+    {
+        float xBus = (v->lBus >= 0 && v->lBus < R3S3_C_lNbBuses) ? r3s3_a_xBus[v->lBus] : 1.0f;
+        int bWrapped;
+
+        v->xCurL = v->xGain * xBus * v->xPanL;
+        v->xCurR = v->xGain * xBus * v->xPanR;
+        /* première image (A) et suivante (B) */
+        if (!r3s3_bFetch(v, v->a_wA, &bWrapped)) {
+            v->bSilent = 1;
+            r3s3_vUnlock();
+            return (v->ulGeneration << 10) | (ulSlot + 1u);
+        }
+        v->ulA = 0;
+        v->bBValid = (uint8_t)r3s3_bFetch(v, v->a_wB, &bWrapped);
+        v->ulB = bWrapped ? 0u : 1u;
+        if (!v->bBValid) {
+            v->a_wB[0] = v->a_wA[0];
+            v->a_wB[1] = v->a_wA[1];
+        }
+        r3s3_vCheckMarkers(v);
+    }
+    v->bMixing = 1;
+    r3s3_vUnlock();
+    return (v->ulGeneration << 10) | (ulSlot + 1u);
+}
+
+void R3SND_StopVoiceMode(R3SND_Voice hVoice, int32_t lMode)
+{
+    r3s3_tdstVoice *v;
+
+    r3s3_vLock();
+    v = r3s3_p_stFind(hVoice);
+    if (v != NULL && v->ucState != R3SND_VOICE_ENDED) {
+        r3s3_stStats.ullStops++;
+        if (!v->bMixing)
+            v->ucState = R3SND_VOICE_ENDED;
+        else if (lMode == R3SND_STOP_SOFT) {
+            if (!v->bSoftStop) {
+                v->bSoftStop = 1;
+                v->ucState = R3SND_VOICE_PLAYING;
+                v->xFadeStep = 1.0f / (R3S3_C_xSoftFadeSec * (float)r3s3_ulRate);
+            }
+        } else {
+            v->ucState = R3SND_VOICE_ENDED;  /* fini pour le jeu ; quelques ms de fondu */
+            v->xFadeStep = 1.0f / (float)R3S3_C_lStopFade;
+        }
+    }
+    r3s3_vUnlock();
+}
+
+void R3SND_StopVoice(R3SND_Voice hVoice)
+{
+    R3SND_StopVoiceMode(hVoice, R3SND_STOP_IMMEDIATE);
+}
+
+void R3SND_StopAll(void)
+{
+    int i;
+
+    r3s3_vLock();
+    for (i = 0; i < R3S3_C_lNbVoices; i++) {
+        r3s3_tdstVoice *v = &r3s3_a_stVoices[i];
+
+        if (v->ucState != R3SND_VOICE_ENDED || v->bMixing) {
+            v->ucState = R3SND_VOICE_ENDED;
+            if (v->bMixing && v->xFadeStep < 1.0f / (float)R3S3_C_lStopFade)
+                v->xFadeStep = 1.0f / (float)R3S3_C_lStopFade;
+        }
+    }
+    r3s3_vUnlock();
+}
+
+void R3SND_PauseVoice(R3SND_Voice hVoice, int bPause)
+{
+    r3s3_tdstVoice *v;
+
+    r3s3_vLock();
+    v = r3s3_p_stFind(hVoice);
+    if (v != NULL && v->ucState != R3SND_VOICE_ENDED)
+        v->ucState = bPause ? R3SND_VOICE_PAUSED : R3SND_VOICE_PLAYING;
+    r3s3_vUnlock();
+}
+
+void R3SND_SetVoice3D(R3SND_Voice hVoice, const R3SND_Voice3D *p_st3D)
+{
+    r3s3_tdstVoice *v;
+
+    r3s3_vLock();
+    v = r3s3_p_stFind(hVoice);
+    if (v != NULL && v->ucState != R3SND_VOICE_ENDED) {
+        v->st3D = *p_st3D;
+        r3s3_vCompute3D(v);
+    }
+    r3s3_vUnlock();
+}
+
+int R3SND_VoiceState(R3SND_Voice hVoice)
+{
+    r3s3_tdstVoice *v;
+    int iState = R3SND_VOICE_ENDED;
+
+    r3s3_vLock();
+    v = r3s3_p_stFind(hVoice);
+    if (v != NULL)
+        iState = v->ucState;
+    r3s3_vUnlock();
+    return iState;
+}
+
+/* ---- Auditeurs ---- */
+void R3SND_SetListenerCount(int32_t lCount)
+{
+    r3s3_vLock();
+    r3s3_lNbListeners = lCount < 0 ? 0 : (lCount > R3S3_C_lNbListeners ? R3S3_C_lNbListeners : lCount);
+    r3s3_b3DDirty = 1;
+    r3s3_vUnlock();
+}
+
+void R3SND_SetListener(int32_t lIndex, const R3SND_Listener *p_stListener)
+{
+    if (lIndex < 0 || lIndex >= R3S3_C_lNbListeners)
+        return;
+    r3s3_vLock();
+    r3s3_a_stListeners[lIndex] = *p_stListener;
+    r3s3_b3DDirty = 1;
+    r3s3_vUnlock();
+}
+
+void R3SND_SetPan(int bPanOn)
+{
+    r3s3_vLock();
+    r3s3_bPanOn = (uint8_t)(bPanOn != 0);
+    r3s3_b3DDirty = 1;
+    r3s3_vUnlock();
+}
+
+/* ---- Image ---- */
+void R3SND_Update(void)
+{
+    int i;
+
+    /* sans périphérique (et hors mode hors ligne) : mixage dans le vide au rythme de l'horloge */
+    if (r3s3_bInit && !r3s3_bOffline && r3s3_p_stStream == NULL) {
+        uint64_t ullNow = SDL_GetTicksNS();
+        uint64_t ullFrames = (ullNow - r3s3_ullLastTicksNs) * r3s3_ulRate / 1000000000u;
+        float a_xBuf[R3S3_C_lMixBlock * 2];
+
+        if (ullFrames > r3s3_ulRate)
+            ullFrames = r3s3_ulRate;         /* au plus 1 s d'un coup (pause du jeu, débogueur) */
+        r3s3_ullLastTicksNs += ullFrames * 1000000000u / r3s3_ulRate;
+        if (ullNow - r3s3_ullLastTicksNs > 1000000000u)
+            r3s3_ullLastTicksNs = ullNow;
+        while (ullFrames > 0) {
+            int n = ullFrames > R3S3_C_lMixBlock ? R3S3_C_lMixBlock : (int)ullFrames;
+
+            r3s3_vLock();
+            r3s3_vMix(a_xBuf, n);
+            r3s3_vUnlock();
+            ullFrames -= (uint64_t)n;
+        }
+    }
+    r3s3_vLock();
+    for (i = 0; i < R3S3_C_lNbVoices; i++) {
+        r3s3_tdstVoice *v = &r3s3_a_stVoices[i];
+
+        if (v->bSilent && v->ucState != R3SND_VOICE_ENDED && v->ucState != R3SND_VOICE_PAUSED)
+            v->ucState = R3SND_VOICE_ENDED;
+        else if (r3s3_b3DDirty && v->bMixing)
+            r3s3_vCompute3D(v);
+    }
+    r3s3_b3DDirty = 0;
+    r3s3_vUnlock();
+    r3s3_vReleaseVoiceData();
+}
+
+int R3SND_PollMarker(R3SND_Marker *p_stMarker)
+{
+    int bGot = 0;
+
+    r3s3_vLock();
+    if (r3s3_ulMarkerTail != r3s3_ulMarkerHead) {
+        *p_stMarker = r3s3_a_stMarkers[r3s3_ulMarkerTail];
+        r3s3_ulMarkerTail = (r3s3_ulMarkerTail + 1u) % R3S3_C_lMarkerQueue;
+        bGot = 1;
+    }
+    r3s3_vUnlock();
+    return bGot;
+}

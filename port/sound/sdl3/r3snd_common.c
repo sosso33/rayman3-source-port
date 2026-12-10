@@ -1,0 +1,10 @@
+/*
+ * port/sound/sdl3/r3snd_common.c — partie commune des dorsals (port/sound/common/) compilée avec ce dorsal :
+ * tools/native/build.sh ne compile que port/sound/<R3_SOUND>/ (fichiers .c). Si la construction compile un jour
+ * les .c de port/sound/common/ à part, définir R3SND_COMMON_SEPARATE pour ne pas les compiler deux fois.
+ */
+#ifndef R3SND_COMMON_SEPARATE
+#include "../common/r3snd_bank.c"
+#include "../common/r3snd_dec.c"
+#include "../common/r3snd_res.c"
+#endif

@@ -10,8 +10,13 @@
  * Dorsals (port/sound/<R3_SOUND>/, choisi par tools/native/build.sh) :
  *   null    : silence ; état cohérent (une voix est « en cours » jusqu'à la mise à jour suivante, ou pendant
  *             R3_SOUND_NULL_MS millisecondes) ;
- *   à venir : SDL3 audio (ou une autre bibliothèque) avec un lecteur des banques du jeu.
+ *   sdl3    : SDL3 audio, mixeur logiciel ; banques et décodeurs dans port/sound/common/ (C standard seulement,
+ *             réutilisables par un autre dorsal).
  * Aucun code hors d'un dorsal n'appelle une API audio.
+ *
+ * Ajouts compatibles du 2026-12-10 (la colle peut les ignorer : valeurs par défaut sensées) : R3SND_SetLanguage,
+ * R3SND_StopVoiceMode (arrêt doux), R3SND_StopAll ; contrat précisé de R3SND_LoadBank (absente : 0 sans erreur) et
+ * du dossier « drivers ».
  *
  * Contrat général :
  *   - toutes les fonctions sont appelées par le fil du jeu (fil principal ou fil de transition, jamais en même
@@ -44,8 +49,16 @@ void R3SND_Shutdown(void);
 void R3SND_GetCaps(R3SND_Caps *p_stCaps);
 
 /* ---- Données : dossiers, chargement, banques ----
- * Les chemins sont ceux du jeu (à la Windows : « …\World\Sound\ ») ; le dorsal les traduit (port/r3_path.h).
- * Séquence d'un chargement de niveau : BeginDataLoad(« Rayman3 »), LoadBank(…)…, FinishLoad(…), EndDataLoad. */
+ * Les chemins sont ceux du jeu (à la Windows : « …\World\Sound\ ») ; le dorsal les traduit (port/r3_path.h) et
+ * ouvre les fichiers sans tenir compte de la casse.
+ * Séquence d'un chargement de niveau : BeginDataLoad(« Rayman3 »), LoadBank(…)…, FinishLoad(…), EndDataLoad.
+ * LoadBank reçoit des noms logiques (« fixe », « trans\swamp_60 », et des noms sans fichier : « 12 », « I34 ») :
+ * une banque absente rend 0 SANS erreur ni message (le jeu ignore le résultat). Une banque chargée est mise en
+ * attente ; FinishLoad(groupe) range les banques en attente dans le groupe (« fixe », « transit1 », « GAME ») ;
+ * UnloadBank(groupe) défait le groupe.
+ * Dossier « drivers » (drivers\themeprog.hxc, gestionnaire de thème, toujours chargé par usnd) : il n'est pas sous
+ * World\Sound ; règle fixe du dorsal : <dossier de données>\..\..\..\drivers (Data/drivers à côté de
+ * Data/GAMEDATABIN/World/Sound), essayé au premier BeginDataLoad ; absent (PC) : sans erreur. */
 void R3SND_AddDataDirectory(const char *szGamePath);
 void R3SND_ClearDataDirectories(void);
 int R3SND_BeginDataLoad(const char *szProject);       /* index du projet (« Rayman3 ») ; 1 si réussi */
@@ -70,6 +83,11 @@ typedef struct R3SND_EventInfo {
     uint8_t bLoop;                  /* boucle (renseignement ; la fin d'une boucle n'arrive que par un arrêt) */
 } R3SND_EventInfo;
 int R3SND_GetEventInfo(uint32_t ulEventId, R3SND_EventInfo *p_stInfo);
+
+/* Langue des voix (sons multilingues) : code ISO à 2 lettres « fr », « en », « de », « es », « it ». Sans appel :
+ * variable R3_SOUND_LANG, sinon « en ». Le jeu donne « 00 » anglais, « 01 » français… (CMacGame::GetLanguageCode) :
+ * la colle traduit. Vaut pour les voix lancées ensuite. */
+void R3SND_SetLanguage(const char *szIsoCode);
 
 /* ---- Lignes de volume (bus) ----
  * Chaque type d'objet sonore du jeu (bruitages, voix, musique, ambiance, menu) joue sur une ligne de volume ;
@@ -101,7 +119,14 @@ typedef struct R3SND_PlayDesc {
     R3SND_Voice3D st3D;             /* position initiale si b3D */
 } R3SND_PlayDesc;
 R3SND_Voice R3SND_Play(const R3SND_PlayDesc *p_stDesc);   /* 0 si la voix n'a pas pu être créée */
-void R3SND_StopVoice(R3SND_Voice hVoice);
+void R3SND_StopVoice(R3SND_Voice hVoice);           /* = R3SND_StopVoiceMode(h, R3SND_STOP_IMMEDIATE) */
+enum {
+    R3SND_STOP_IMMEDIATE = 0,       /* fin tout de suite pour le jeu (le dorsal peut fondre en quelques ms) */
+    R3SND_STOP_SOFT = 1             /* fin musicale : thème (OnStop, partie de sortie) ou fondu ; la voix reste « en
+                                       cours » jusqu'à sa vraie fin */
+};
+void R3SND_StopVoiceMode(R3SND_Voice hVoice, int32_t lMode);
+void R3SND_StopAll(void);                             /* arrêt général (ReInit du thème, SND_fn_vKillAllObjectSound) */
 void R3SND_PauseVoice(R3SND_Voice hVoice, int bPause);
 void R3SND_SetVoice3D(R3SND_Voice hVoice, const R3SND_Voice3D *p_st3D);
 
@@ -125,7 +150,10 @@ void R3SND_SetPan(int bPanOn);                        /* panoramique (CMicroMana
  * ou une reprise : le dorsal y fait avancer l'état de ses voix. */
 void R3SND_Update(void);
 
-/* Marqueurs rencontrés depuis l'appel précédent (si bWantsMarkers) : rend 0 quand il n'y en a plus. */
+/* Marqueurs rencontrés depuis l'appel précédent (si bWantsMarkers) : rend 0 quand il n'y en a plus.
+ * Repères des sons (docs/son_banques.md §3.3) : étiquette d'une lettre → PHONEME (lValue = la lettre) ; autres
+ * (« 1 », « 2 », « Mback001 », « Region … ») → MUSIC, lValue = valeur numérique de l'étiquette (0 sinon) et, tant que
+ * le gestionnaire de thème n'est pas fait, lSlot = -1 (ignoré par la colle). */
 enum {
     R3SND_MARKER_PHONEME = 0,       /* lèvres : lValue = caractère du phonème */
     R3SND_MARKER_MUSIC = 1          /* musique : lSlot = emplacement, lValue = marqueur */

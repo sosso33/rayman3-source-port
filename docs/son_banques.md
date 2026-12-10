@@ -459,7 +459,22 @@ des voix).
 
 Les sons « plats » (menus, musique en partie unique) sont audibles dès l'étape 3.
 
+### 6.1 bis État (2026-12-10) : étape 1 faite
+
+- `port/sound/common/` (C standard seulement) : `r3snd_bank` (banques, groupes, table des objets, cache compté des
+  données, noms sans casse par un résolveur du dorsal), `r3snd_dec` (PCM et Ubi ADPCM **en flux**, sous-trame par
+  sous-trame ; identique à `ubiadpcm.c` sur les 5 696 sons de `Data.hst`, lus par morceaux de 777 images),
+  `r3snd_res` (événement → son : langue, tirage, commutateur, aléa, gain).
+- `port/sound/sdl3/` : `R3_SOUND=sdl3`. Mixeur flottant dans le rappel d'un `SDL_AudioStream` ; voir l'en-tête du
+  fichier. `port/sound/sdl3/r3snd_common.c` inclut la partie commune (build.sh ne compile que le dossier du dorsal).
+- Thèmes : première partie (premier lien du programme) jouée en boucle jusqu'à l'arrêt. La VM est l'étape 2.
+- Test : `tools/sound/sndtest.sh SORTIE` (hors ligne, sans haut-parleur ; Mac, PC, périphérique SDL `dummy`).
+
 ### 6.2 Ce qui manque à `r3_sound.h`
+
+Ajouté le 2026-12-10 : `R3SND_SetLanguage`, `R3SND_StopVoiceMode` (doux / immédiat), `R3SND_StopAll`, contrat
+« banque absente : 0 sans erreur » et règle du dossier `drivers`. Reste ouvert : les marqueurs musicaux (ci-dessous).
+
 
 - **Langue des voix** : il faut `R3SND_SetLanguage(fr|en|de|es|it)`, ou que le dorsal lise le réglage du jeu,
   pour choisir l'entrée `CPCWavResData` multilingue.
