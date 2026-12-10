@@ -8,6 +8,14 @@
  *
  * Capacités annoncées : celles d'une carte avec transformation et éclairage matériels, 4 étages de texture,
  * formats 16 et 32 bits : le chemin de rendu ordinaire du jeu.
+ *
+ * Traduction : textures (niveaux modifiés convertis en B8G8R8A8 et envoyés au premier dessin qui les lie), état
+ * compact (R3REN_State) construit à chaque dessin depuis les états de rendu et d'étages, transformations, fenêtre,
+ * lumières et matériau transmis à leur changement, disposition des sommets tirée du FVF ou de la déclaration du
+ * nuanceur (deux flux), effacement de la fenêtre d'affichage, cibles de rendu texture.
+ * Variables : R3_D3D_STATS=1 (relevé des appels, états, formats, primitives, sur la sortie d'erreur),
+ * R3_RENDER_CAPTURE=n1,n2,… et R3_RENDER_CAPTURE_DIR (PNG des images n), R3_D3D_TEXDUMP=dossier (PNG des textures
+ * 32 et 24 bits envoyées), R3_TEX_NATIVE_WORDS=1 (images source en mots de l'hôte, voir r3d_bSourceWordsBigEndian).
  */
 #include "../../src/gli/gli_dx8.h"
 #include "../../src/platform/r3_port.h"
@@ -18,6 +26,61 @@ void *R3HOST_WindowNative(void);
 /* <stdio.h> vient de src/platform/r3_port.h (snprintf) */
 void *calloc(R3_size_t ulCount, R3_size_t ulSize);
 typedef long long r3d_tdllS64;
+
+
+/* ---- Relevé des appels (R3_D3D_STATS=1) : méthodes, états et valeurs, formats, primitives ; écrit sur la sortie
+ * d'erreur aux images 60, 600, 3000 puis toutes les 3000, et à la libération du périphérique. ---- */
+char *getenv(const char *szName);
+typedef struct r3d_tdstStat { const char *szTag; ubiU32 a, b, c; ubiU32 ulCount; } r3d_tdstStat;
+#define R3D_C_lStatSize 16384
+static r3d_tdstStat r3d_a_stStat[R3D_C_lStatSize];
+static int r3d_iStats = -1;
+static int r3d_bStatsOn(void)
+{
+    if (r3d_iStats < 0)
+        r3d_iStats = getenv("R3_D3D_STATS") != NULL;
+    return r3d_iStats;
+}
+static void r3d_vStat(const char *szTag, ubiU32 a, ubiU32 b, ubiU32 c)
+{
+    ubiU32 h;
+    if (!r3d_bStatsOn())
+        return;
+    h = ((ubiU32)(R3_size_t)szTag * 2654435761u ^ a * 40503u ^ b * 977u ^ c * 131u) & (R3D_C_lStatSize - 1);
+    for (int i = 0; i < R3D_C_lStatSize; i++, h = (h + 1) & (R3D_C_lStatSize - 1)) {
+        r3d_tdstStat *e = &r3d_a_stStat[h];
+        if (e->szTag == NULL) {
+            e->szTag = szTag; e->a = a; e->b = b; e->c = c;
+        }
+        if (e->szTag == szTag && e->a == a && e->b == b && e->c == c) {
+            e->ulCount++;
+            return;
+        }
+    }
+}
+static int r3d_iStatCmp(const void *x, const void *y)
+{
+    const r3d_tdstStat *e = x, *f = y;
+    int k = strcmp(e->szTag ? e->szTag : "~", f->szTag ? f->szTag : "~");
+    if (k) return k;
+    if (e->a != f->a) return e->a < f->a ? -1 : 1;
+    if (e->b != f->b) return e->b < f->b ? -1 : 1;
+    return e->c < f->c ? -1 : e->c > f->c;
+}
+static void r3d_vStatDump(ubiU32 ulFrame)
+{
+    static r3d_tdstStat a_stCopy[R3D_C_lStatSize];
+    if (!r3d_bStatsOn())
+        return;
+    memcpy(a_stCopy, r3d_a_stStat, sizeof a_stCopy);
+    qsort(a_stCopy, R3D_C_lStatSize, sizeof a_stCopy[0], r3d_iStatCmp);
+    fprintf(stderr, "[d3d] ==== relevé à l'image %u ====\n", (unsigned)ulFrame);
+    for (int i = 0; i < R3D_C_lStatSize && a_stCopy[i].szTag; i++)
+        fprintf(stderr, "[d3d] %-14s %10u %10u 0x%08x  x%u\n", a_stCopy[i].szTag, (unsigned)a_stCopy[i].a,
+                (unsigned)a_stCopy[i].b, (unsigned)a_stCopy[i].c, (unsigned)a_stCopy[i].ulCount);
+    fflush(stderr);
+}
+#define R3D_M_STAT(szName) r3d_vStat("m:" szName, 0, 0, 0)
 
 #define R3D_E_FAIL ((DX8_HRESULT)0x80004005)
 #define R3D_E_NOTAVAILABLE ((DX8_HRESULT)0x8876086A)   /* D3DERR_NOTAVAILABLE */
@@ -42,6 +105,8 @@ typedef struct r3d_tdstSurface {
     ubiU32 eFormat, ulWidth, ulHeight, ulPitch;
     ubiU8 *p_ucBits;
     ubiU8 bOwnsBits;
+    ubiU8 bDirty;                          /* écrit par le jeu depuis le dernier envoi à la couche de rendu */
+    ubiU32 ulLevel;                        /* niveau dans la texture propriétaire */
     void *p_vContainer;                    /* texture propriétaire (niveau), ou NULL */
 } r3d_tdstSurface;
 
@@ -111,10 +176,12 @@ static DX8_HRESULT r3d_lSurfGetDesc(IDirect3DSurface8 *p, void *p_vDesc)
 }
 static DX8_HRESULT r3d_lSurfLock(IDirect3DSurface8 *p, void *p_vLocked, const void *p_vRect, ubiU32 ulFlags)
 {
+    R3D_M_STAT("SurfLock"); r3d_vStat("surflock", ((r3d_tdstSurface *)p)->eFormat, p_vRect != NULL, ulFlags);
     r3d_tdstSurface *s = (r3d_tdstSurface *)p;
     DX8_tdstLockedRect *l = p_vLocked;
     const ubiS32 *a4_lRect = p_vRect;
-    (void)ulFlags;
+    if (!(ulFlags & 0x10u))                /* D3DLOCK_READONLY */
+        s->bDirty = 1;
     l->lPitch = (ubiS32)s->ulPitch;
     l->p_vBits = s->p_ucBits;
     if (a4_lRect)
@@ -141,6 +208,7 @@ typedef struct r3d_tdstTexture {
     ubiU32 ulRef;
     ubiU32 eFormat, ulUsage, ePool, ulLevels;
     r3d_tdstSurface *a_p_stLevel[R3D_C_lMaxLevels];
+    R3REN_Texture hRen;                    /* texture de la couche de rendu */
 } r3d_tdstTexture;
 
 static const IDirect3DTexture8Vtbl r3d_stTextureVtbl;
@@ -151,6 +219,7 @@ static ubiU32 r3d_ulTexRelease(IDirect3DTexture8 *p)
     r3d_tdstTexture *t = (r3d_tdstTexture *)p;
     if (--t->ulRef)
         return t->ulRef;
+    R3REN_TextureDestroy(t->hRen);
     for (ubiU32 i = 0; i < t->ulLevels; i++) {
         t->a_p_stLevel[i]->p_vContainer = NULL;
         r3d_ulSurfRelease(&t->a_p_stLevel[i]->stCom);
@@ -188,6 +257,7 @@ static DX8_HRESULT r3d_lTexGetSurfaceLevel(IDirect3DTexture8 *p, ubiU32 ulLevel,
 }
 static DX8_HRESULT r3d_lTexLock(IDirect3DTexture8 *p, ubiU32 ulLevel, void *l, const void *r, ubiU32 f)
 {
+    R3D_M_STAT("TexLock"); r3d_vStat("texlock", ((r3d_tdstTexture *)p)->eFormat, ulLevel, f);
     r3d_tdstTexture *t = (r3d_tdstTexture *)p;
     if (ulLevel >= t->ulLevels)
         return R3D_E_INVALIDCALL;
@@ -228,6 +298,8 @@ static r3d_tdstTexture *r3d_p_stNewTexture(ubiU32 ulWidth, ubiU32 ulHeight, ubiU
     for (;;) {                             /* 0 niveau demandé : chaîne complète jusqu'à 1×1 */
         t->a_p_stLevel[n] = r3d_p_stNewSurface(w, h, eFormat, NULL);
         t->a_p_stLevel[n]->p_vContainer = t;
+        t->a_p_stLevel[n]->ulLevel = n;
+        t->a_p_stLevel[n]->bDirty = 1;
         n++;
         if ((ulLevels && n >= ulLevels) || n >= R3D_C_lMaxLevels || (w == 1 && h == 1))
             break;
@@ -235,6 +307,8 @@ static r3d_tdstTexture *r3d_p_stNewTexture(ubiU32 ulWidth, ubiU32 ulHeight, ubiU
         h = h > 1 ? h / 2 : 1;
     }
     t->ulLevels = n;
+    t->hRen = R3REN_TextureCreate(ulWidth ? ulWidth : 1, ulHeight ? ulHeight : 1, n,
+                                  (ulUsage & 1u) ? R3REN_TEX_RENDERTARGET : 0);   /* D3DUSAGE_RENDERTARGET */
     return t;
 }
 
@@ -246,6 +320,7 @@ typedef struct r3d_tdstBuffer {
     } u;
     ubiU32 ulRef;
     ubiU32 ulLength, ulUsage, ulFVFOrFormat, ePool, bIndex;
+    ubiU32 ulId, ulVersion;                /* identité et version (chaque verrou en écriture) pour la couche de rendu */
     ubiU8 *p_ucData;
 } r3d_tdstBuffer;
 
@@ -270,8 +345,11 @@ static ubiU32 r3d_ulVBGetType(void *p) { (void)p; return 6; }   /* D3DRTYPE_VERT
 static ubiU32 r3d_ulIBGetType(void *p) { (void)p; return 7; }   /* D3DRTYPE_INDEXBUFFER */
 static DX8_HRESULT r3d_lBufLock(void *p, ubiU32 ulOffset, ubiU32 ulSize, ubiU8 **pp, ubiU32 ulFlags)
 {
+    r3d_vStat(((r3d_tdstBuffer *)p)->bIndex ? "m:IBLock" : "m:VBLock", 0, 0, 0); r3d_vStat("buflock", ((r3d_tdstBuffer *)p)->bIndex, ulSize == 0, ulFlags);
     r3d_tdstBuffer *b = p;
-    (void)ulSize; (void)ulFlags;
+    (void)ulSize;
+    if (!(ulFlags & 0x10u))                /* D3DLOCK_READONLY */
+        b->ulVersion++;
     if (ulOffset > b->ulLength)
         return R3D_E_INVALIDCALL;
     *pp = b->p_ucData + ulOffset;
@@ -332,6 +410,10 @@ static r3d_tdstBuffer *r3d_p_stNewBuffer(int bIndex, ubiU32 ulLength, ubiU32 ulU
     b->ulUsage = ulUsage;
     b->ulFVFOrFormat = ulFVFOrFormat;
     b->ePool = ePool;
+    {
+        static ubiU32 ulNextId;
+        b->ulId = ++ulNextId;
+    }
     b->p_ucData = calloc(1, ulLength ? ulLength : 1);
     return b;
 }
@@ -339,6 +421,7 @@ static r3d_tdstBuffer *r3d_p_stNewBuffer(int bIndex, ubiU32 ulLength, ubiU32 ulU
 /* ---- Périphérique ---- */
 #define R3D_C_lMaxStages 8
 #define R3D_C_lMaxLights 32
+#define R3D_C_lMaxShaders 64
 typedef struct r3d_tdstDevice {
     IDirect3DDevice8 stCom;
     ubiU32 ulRef;
@@ -352,8 +435,13 @@ typedef struct r3d_tdstDevice {
     ubiU8 a68_ucMaterial[68];
     ubiU8 a32_104_ucLight[R3D_C_lMaxLights][104];
     ubiU8 a32_bLightOn[R3D_C_lMaxLights];
-    r3d_tdstBuffer *p_stStream0, *p_stIndices;
-    ubiU32 ulStreamStride, ulBaseVertex, ulVertexShader, ulNextShader, ulPalette;
+    r3d_tdstBuffer *a2_p_stStream[2], *p_stIndices;
+    ubiU32 a2_ulStreamStride[2], ulBaseVertex, ulVertexShader, ulNextShader, ulPalette;
+    R3REN_VertexLayout a_stShaderLayout[R3D_C_lMaxShaders];   /* déclarations des nuanceurs (sans fonction) */
+    R3REN_VertexLayout stFVFLayout;        /* dernier FVF traduit */
+    ubiU32 ulFVFLayoutKey;
+    r3d_tdstSurface *p_stTargetOfTexture;  /* surface cible quand elle appartient à une texture */
+    ubiU32 ulFrame;
 } r3d_tdstDevice;
 
 #define R3D_M_DEV(p) ((r3d_tdstDevice *)(p))
@@ -366,6 +454,7 @@ static ubiU32 r3d_ulDevRelease(IDirect3DDevice8 *p)
         return d->ulRef;
     r3d_ulSurfRelease(&d->p_stBackBuffer->stCom);
     r3d_ulSurfRelease(&d->p_stDepth->stCom);
+    r3d_vStatDump(0);
     R3REN_Shutdown();
     r3d_p_stDevice = NULL;
     free(d);
@@ -389,10 +478,351 @@ static DX8_HRESULT r3d_lGetDisplayMode(IDirect3DDevice8 *p, void *p_vMode)
     m[3] = R3D_M_DEV(p)->eBackFormat;
     return D3D_OK;
 }
-static DX8_HRESULT r3d_lPresent(IDirect3DDevice8 *p, const void *a, const void *b, void *c, const void *d)
+/* ---- Traduction vers la couche de rendu ---- */
+static ubiU32 r3d_ulReadPixel(const ubiU8 *p, ubiU32 f);
+static void r3d_vWritePixel(ubiU8 *p, ubiU32 f, ubiU32 v);
+static ubiU32 r3d_ulVertexCount(ubiU32 ePrim, ubiU32 n);
+
+/* Envoie à la couche de rendu les niveaux modifiés d'une texture (convertis en B8G8R8A8) */
+static void r3d_vSyncTexture(r3d_tdstTexture *t)
 {
-    (void)p; (void)a; (void)b; (void)c; (void)d;
+    static ubiU32 *a_ulTmp;
+    static R3_size_t ulTmpSize;
+    if (t == NULL || (t->ulUsage & 1u))    /* cible de rendu : son contenu est sur le processeur graphique */
+        return;
+    for (ubiU32 l = 0; l < t->ulLevels; l++) {
+        r3d_tdstSurface *s = t->a_p_stLevel[l];
+        R3_size_t n = (R3_size_t)s->ulWidth * s->ulHeight;
+        ubiU32 ulBpp = r3d_ulBpp(s->eFormat);
+        if (!s->bDirty)
+            continue;
+        s->bDirty = 0;
+        if (l == 0 && getenv("R3_D3D_TEXDUMP")) {   /* mise au point : niveau 0 de chaque texture envoyée */
+            static ubiU32 ulDumped;
+            char szPath[1024];
+            snprintf(szPath, sizeof szPath, "%s/tex_%04u_f%u_%ux%u.png", getenv("R3_D3D_TEXDUMP"), (unsigned)ulDumped++,
+                     (unsigned)s->eFormat, (unsigned)s->ulWidth, (unsigned)s->ulHeight);
+            if (s->eFormat == 21)
+                R3REN_WritePNG(szPath, s->p_ucBits, s->ulWidth, s->ulHeight, s->ulPitch);
+            else if (s->eFormat == 20 && n <= 512 * 512) {
+                static ubiU32 a_ulDump[512 * 512];
+                for (R3_size_t k = 0; k < n; k++)
+                    a_ulDump[k] = r3d_ulReadPixel(s->p_ucBits + 3 * k, 20);
+                R3REN_WritePNG(szPath, a_ulDump, s->ulWidth, s->ulHeight, s->ulWidth * 4);
+            }
+        }
+        if (s->eFormat == 21) {             /* A8R8G8B8 : déjà dans l'ordre B, G, R, A */
+            R3REN_TextureUpdate(t->hRen, l, 0, 0, s->ulWidth, s->ulHeight, s->p_ucBits, s->ulPitch);
+            continue;
+        }
+        if (n > ulTmpSize) {
+            free(a_ulTmp);
+            a_ulTmp = malloc(n * 4);
+            ulTmpSize = n;
+        }
+        for (ubiU32 y = 0; y < s->ulHeight; y++) {
+            const ubiU8 *p_ucRow = s->p_ucBits + (R3_size_t)y * s->ulPitch;
+            for (ubiU32 x = 0; x < s->ulWidth; x++)
+                a_ulTmp[(R3_size_t)y * s->ulWidth + x] = r3d_ulReadPixel(p_ucRow + (R3_size_t)x * ulBpp, s->eFormat);
+        }
+        R3REN_TextureUpdate(t->hRen, l, 0, 0, s->ulWidth, s->ulHeight, a_ulTmp, s->ulWidth * 4);
+    }
+}
+
+/* Disposition des sommets d'un FVF de Direct3D 8 (flux 0, pas ulStride) ; rend la taille d'un sommet */
+static ubiU32 r3d_ulLayoutFromFVF(R3REN_VertexLayout *l, ubiU32 ulFVF, ubiU32 ulStride)
+{
+    ubiU32 ulOff = 0, ulPos = ulFVF & 0xEu, ulNbTex = (ulFVF >> 8) & 0xFu;
+    memset(l, 0, sizeof *l);
+    l->ucNbStreams = 1;
+    l->a2_uwStride[0] = (ubiU16)ulStride;
+    if (ulPos == 0x4u) {                   /* XYZRHW */
+        l->a_stAttrib[R3REN_ATTR_POSITION].eType = R3REN_TYPE_FLOAT4;
+        l->bPreTransformed = 1;
+        ulOff = 16;
+    } else if (ulPos) {                    /* XYZ, puis 0 à 5 poids de mélange (ignorés) */
+        l->a_stAttrib[R3REN_ATTR_POSITION].eType = R3REN_TYPE_FLOAT3;
+        ulOff = 12 + (ulPos >= 6u ? ((ulPos - 4u) / 2u) * 4u : 0u);
+    }
+    if (ulFVF & 0x10u) {                   /* NORMAL */
+        l->a_stAttrib[R3REN_ATTR_NORMAL].eType = R3REN_TYPE_FLOAT3;
+        l->a_stAttrib[R3REN_ATTR_NORMAL].uwOffset = (ubiU16)ulOff;
+        ulOff += 12;
+    }
+    if (ulFVF & 0x20u)                     /* PSIZE */
+        ulOff += 4;
+    if (ulFVF & 0x40u) {                   /* DIFFUSE */
+        l->a_stAttrib[R3REN_ATTR_DIFFUSE].eType = R3REN_TYPE_COLOR;
+        l->a_stAttrib[R3REN_ATTR_DIFFUSE].uwOffset = (ubiU16)ulOff;
+        ulOff += 4;
+    }
+    if (ulFVF & 0x80u) {                   /* SPECULAR */
+        l->a_stAttrib[R3REN_ATTR_SPECULAR].eType = R3REN_TYPE_COLOR;
+        l->a_stAttrib[R3REN_ATTR_SPECULAR].uwOffset = (ubiU16)ulOff;
+        ulOff += 4;
+    }
+    for (ubiU32 i = 0; i < ulNbTex; i++) {
+        static const ubiU8 a4_ucDims[4] = {2, 3, 4, 1};   /* D3DFVF_TEXCOORDSIZEn */
+        ubiU32 ulDims = a4_ucDims[(ulFVF >> (16 + 2 * i)) & 3u];
+        if (i < 4) {
+            l->a_stAttrib[R3REN_ATTR_TEXCOORD0 + i].eType = (ubiU8)(R3REN_TYPE_FLOAT1 + ulDims - 1);
+            l->a_stAttrib[R3REN_ATTR_TEXCOORD0 + i].uwOffset = (ubiU16)ulOff;
+        }
+        ulOff += 4 * ulDims;
+    }
+    return ulOff;
+}
+
+/* Disposition des sommets d'une déclaration de nuanceur de Direct3D 8 (registres du pipeline fixe : v0 position,
+ * v3 normale, v5 diffuse, v6 spéculaire, v7… coordonnées de texture) */
+static void r3d_vLayoutFromDeclaration(R3REN_VertexLayout *l, const ubiU32 *a_ulTokens)
+{
+    static const ubiU8 a8_ucSize[8] = {4, 8, 12, 16, 4, 4, 4, 8};
+    static const ubiU8 a8_ucType[8] = {R3REN_TYPE_FLOAT1, R3REN_TYPE_FLOAT2, R3REN_TYPE_FLOAT3, R3REN_TYPE_FLOAT4,
+                                       R3REN_TYPE_COLOR, R3REN_TYPE_NONE, R3REN_TYPE_NONE, R3REN_TYPE_NONE};
+    ubiU32 ulStream = 0, ulOff = 0;
+    memset(l, 0, sizeof *l);
+    for (int i = 0; i < 64 && a_ulTokens[i] != 0xFFFFFFFFu; i++) {
+        ubiU32 t = a_ulTokens[i], eKind = t >> 29;
+        if (eKind == 1) {                  /* D3DVSD_STREAM */
+            ulStream = t & 0xFu;
+            ulOff = 0;
+            if (ulStream < 2 && ulStream + 1 > l->ucNbStreams)
+                l->ucNbStreams = (ubiU8)(ulStream + 1);
+        } else if (eKind == 2) {           /* D3DVSD_REG ou D3DVSD_SKIP */
+            if (t & 0x10000000u) {
+                ulOff += 4 * ((t >> 16) & 0xFu);
+                continue;
+            }
+            ubiU32 eType = (t >> 16) & 7u, ulReg = t & 0x1Fu;
+            int iAttr = ulReg == 0 ? R3REN_ATTR_POSITION : ulReg == 3 ? R3REN_ATTR_NORMAL : ulReg == 5 ? R3REN_ATTR_DIFFUSE
+                      : ulReg == 6 ? R3REN_ATTR_SPECULAR : (ulReg >= 7 && ulReg < 11) ? R3REN_ATTR_TEXCOORD0 + (int)(ulReg - 7) : -1;
+            if (iAttr >= 0 && ulStream < 2) {
+                l->a_stAttrib[iAttr].eType = a8_ucType[eType];
+                l->a_stAttrib[iAttr].ucStream = (ubiU8)ulStream;
+                l->a_stAttrib[iAttr].uwOffset = (ubiU16)ulOff;
+            }
+            ulOff += a8_ucSize[eType];
+        }
+    }
+}
+
+/* Disposition courante (FVF ou nuanceur), avec les pas des flux */
+static const R3REN_VertexLayout *r3d_p_stLayout(r3d_tdstDevice *d, ubiU32 ulStrideUP)
+{
+    ubiU32 h = d->ulVertexShader;
+    if (h & 1u) {
+        R3REN_VertexLayout *l = &d->a_stShaderLayout[(h >> 1) % R3D_C_lMaxShaders];
+        l->a2_uwStride[0] = (ubiU16)(ulStrideUP ? ulStrideUP : d->a2_ulStreamStride[0]);
+        l->a2_uwStride[1] = (ubiU16)d->a2_ulStreamStride[1];
+        return l;
+    }
+    {
+        ubiU32 ulStride = ulStrideUP ? ulStrideUP : d->a2_ulStreamStride[0];
+        if (d->ulFVFLayoutKey != h || d->stFVFLayout.a2_uwStride[0] != ulStride || d->stFVFLayout.ucNbStreams == 0) {
+            r3d_ulLayoutFromFVF(&d->stFVFLayout, h, ulStride);
+            d->ulFVFLayoutKey = h;
+        }
+    }
+    return &d->stFVFLayout;
+}
+
+static float r3d_fBits(ubiU32 v)
+{
+    float f;
+    memcpy(&f, &v, 4);
+    return f;
+}
+
+/* État compact (états de rendu et d'étages de texture du périphérique), textures liées envoyées si modifiées */
+static void r3d_vSendState(r3d_tdstDevice *d)
+{
+    const ubiU32 *rs = d->a256_ulRenderState;
+    R3REN_State st;
+    memset(&st, 0, sizeof st);
+    st.bBlend = rs[27] != 0;
+    st.eSrcBlend = (ubiU8)rs[19];
+    st.eDestBlend = (ubiU8)rs[20];
+    st.eBlendOp = (ubiU8)(rs[171] ? rs[171] : 1);
+    st.ucColorWriteMask = (ubiU8)(rs[168] & 0xFu);
+    st.bZTest = rs[7] != 0 && d->p_stZStencil != NULL;
+    st.bZWrite = st.bZTest && rs[14] != 0;
+    st.eZFunc = (ubiU8)rs[23];
+    st.eCullMode = (ubiU8)rs[22];
+    st.eFillMode = (ubiU8)rs[8];
+    st.bFlatShade = rs[9] == 1;
+    st.bStencil = rs[52] != 0;
+    st.eStencilFail = (ubiU8)rs[53];
+    st.eStencilZFail = (ubiU8)rs[54];
+    st.eStencilPass = (ubiU8)rs[55];
+    st.eStencilFunc = (ubiU8)rs[56];
+    st.ulStencilRef = rs[57];
+    st.ulStencilMask = rs[58];
+    st.ulStencilWriteMask = rs[59];
+    st.bAlphaTest = rs[15] != 0;
+    st.eAlphaFunc = (ubiU8)rs[25];
+    st.ucAlphaRef = (ubiU8)rs[24];
+    st.bFog = rs[28] != 0;
+    st.eFogTableMode = (ubiU8)rs[35];
+    st.eFogVertexMode = (ubiU8)rs[140];
+    st.bRangeFog = rs[48] != 0;
+    st.fFogStart = r3d_fBits(rs[36]);
+    st.fFogEnd = r3d_fBits(rs[37]);
+    st.fFogDensity = r3d_fBits(rs[38]);
+    st.ulFogColor = rs[34];
+    st.bLighting = rs[137] != 0;
+    st.bSpecular = rs[29] != 0;
+    st.bColorVertex = rs[141] != 0;
+    st.bLocalViewer = rs[142] != 0;
+    st.bNormalizeNormals = rs[143] != 0;
+    st.eDiffuseSource = (ubiU8)rs[145];
+    st.eSpecularSource = (ubiU8)rs[146];
+    st.eAmbientSource = (ubiU8)rs[147];
+    st.eEmissiveSource = (ubiU8)rs[148];
+    st.ulAmbient = rs[139];
+    st.ulTextureFactor = rs[60];
+    for (int i = 0; i < R3REN_C_lMaxStages; i++) {
+        const ubiU32 *t = d->a8_32_ulTSS[i];
+        R3REN_Stage *g = &st.a_stStage[i];
+        r3d_tdstTexture *p_stTex = d->a8_p_vTexture[i];
+        g->eColorOp = (ubiU8)t[1];
+        g->eColorArg1 = (ubiU8)t[2];
+        g->eColorArg2 = (ubiU8)t[3];
+        g->eAlphaOp = (ubiU8)t[4];
+        g->eAlphaArg1 = (ubiU8)t[5];
+        g->eAlphaArg2 = (ubiU8)t[6];
+        g->ucTexCoordIndex = (ubiU8)(t[11] & 0xFFFFu);
+        g->eTexGen = (ubiU8)(t[11] >> 16);
+        g->ucTransformFlags = (ubiU8)((t[24] & 0xFFu) | ((t[24] & 0x100u) ? 0x80u : 0u));
+        g->eAddressU = (ubiU8)t[13];
+        g->eAddressV = (ubiU8)t[14];
+        g->eMagFilter = (ubiU8)t[16];
+        g->eMinFilter = (ubiU8)t[17];
+        g->eMipFilter = (ubiU8)t[18];
+        g->eColorArg0 = (ubiU8)t[26];
+        g->eAlphaArg0 = (ubiU8)t[27];
+        g->eResultArg = (ubiU8)t[28];
+        if (p_stTex) {
+            r3d_vSyncTexture(p_stTex);
+            g->hTexture = p_stTex->hRen;
+        }
+        if (g->eColorOp == 1)              /* D3DTOP_DISABLE : les étages suivants sont ignorés */
+            break;
+    }
+    R3REN_SetState(&st);
+}
+
+/* Envoi d'un dessin : flux, disposition, état */
+static void r3d_vSubmit(r3d_tdstDevice *d, ubiU32 ePrim, ubiU32 ulPrims, const void *p_vUP, ubiU32 ulStrideUP,
+                        ubiU32 ulFirst, ubiU32 ulCount, const ubiU16 *p_uwIdx, ubiU32 ulIdxCount, r3d_tdstBuffer *p_stIB)
+{
+    R3REN_Draw st;
+    if (p_vUP && ulStrideUP == 0 && !(d->ulVertexShader & 1u)) {
+        /* pas nul : l'enveloppe Direct3D du Mac (IndirectX) prend la taille du format de sommets courant, ce dont
+         * dépend le code de référence (gli_2d.c, quad de copie) */
+        R3REN_VertexLayout stTmp;
+        ulStrideUP = r3d_ulLayoutFromFVF(&stTmp, d->ulVertexShader, 0);
+    }
+    memset(&st, 0, sizeof st);
+    st.ePrimitive = ePrim;
+    st.ulPrimitiveCount = ulPrims;
+    st.p_stLayout = r3d_p_stLayout(d, ulStrideUP);
+    st.ulFirstVertex = ulFirst;
+    st.ulVertexCount = ulCount;
+    st.p_uwIndices = p_uwIdx;
+    st.ulIndexCount = ulIdxCount;
+    if (p_stIB) {
+        st.ulIndexBufferId = p_stIB->ulId;
+        st.ulIndexBufferVersion = p_stIB->ulVersion;
+    }
+    if (p_vUP)
+        st.a2_pvStream[0] = p_vUP;
+    else
+        for (int i = 0; i < 2; i++) {
+            r3d_tdstBuffer *b = d->a2_p_stStream[i];
+            if (b == NULL)
+                continue;
+            st.a2_pvStream[i] = b->p_ucData + (p_uwIdx ? (R3_size_t)d->ulBaseVertex * d->a2_ulStreamStride[i] : 0);
+            st.a2_ulBufferId[i] = b->ulId;
+            st.a2_ulBufferVersion[i] = b->ulVersion;
+        }
+    if (st.a2_pvStream[0] == NULL)
+        return;
+    if (r3d_bStatsOn()) {
+        const ubiU32 *rs = d->a256_ulRenderState, *t0 = d->a8_32_ulTSS[0], *t1 = d->a8_32_ulTSS[1];
+        r3d_vStat("ds:etat", d->ulVertexShader, rs[137] | rs[28] << 1 | rs[27] << 2 | rs[15] << 3 | rs[141] << 4 | rs[145] << 8 |
+                  rs[147] << 12 | rs[148] << 16 | rs[146] << 20, rs[139]);
+        r3d_vStat("ds:etages", d->ulVertexShader, t0[1] | t0[2] << 8 | t0[3] << 16 | t1[1] << 24,
+                  t0[4] | t0[5] << 8 | t0[6] << 16 | (d->a8_p_vTexture[0] != NULL) << 24 | (d->a8_p_vTexture[1] != NULL) << 25);
+        r3d_vStat("ds:etage1", d->ulVertexShader, t1[1] | t1[2] << 8 | t1[3] << 16, t1[4] | t1[5] << 8 | t1[6] << 16 | t1[11] << 24);
+        r3d_vStat("ds:fog", d->ulVertexShader, rs[28] | rs[35] << 4 | rs[140] << 8, rs[34]);
+        r3d_vStat("ds:fogse", (ubiU32)(r3d_fBits(rs[36])), (ubiU32)(r3d_fBits(rs[37])), d->ulVertexShader);
+        r3d_vStat("ds:mat", d->ulVertexShader, *(const ubiU32 *)&d->a68_ucMaterial[0], *(const ubiU32 *)&d->a68_ucMaterial[48]);
+    }
+    r3d_vSendState(d);
+    R3REN_Submit(&st);
+}
+
+/* Captures d'images (R3_RENDER_CAPTURE=n1,n2,… ; dossier R3_RENDER_CAPTURE_DIR) : PNG du tampon arrière */
+static void r3d_vCapture(r3d_tdstDevice *d)
+{
+    const char *szList = getenv("R3_RENDER_CAPTURE"), *szDir = getenv("R3_RENDER_CAPTURE_DIR");
+    char szPath[1024];
+    ubiU32 n = 0;
+    int bWanted = 0;
+    if (szList == NULL)
+        return;
+    for (const char *c = szList;; c++) {
+        if (*c >= '0' && *c <= '9')
+            n = n * 10 + (ubiU32)(*c - '0');
+        else {
+            if (n == d->ulFrame)
+                bWanted = 1;
+            n = 0;
+            if (*c == 0)
+                break;
+        }
+    }
+    if (!bWanted)
+        return;
+    {
+        ubiU8 *p_ucPixels = malloc((R3_size_t)d->ulWidth * d->ulHeight * 4);
+        if (p_ucPixels && R3REN_ReadBackbuffer(p_ucPixels, d->ulWidth * 4, d->ulWidth, d->ulHeight)) {
+            snprintf(szPath, sizeof szPath, "%s/image_%05u.png", szDir ? szDir : ".", (unsigned)d->ulFrame);
+            if (R3REN_WritePNG(szPath, p_ucPixels, d->ulWidth, d->ulHeight, d->ulWidth * 4))
+                fprintf(stderr, "[d3d] image %u capturée : %s\n", (unsigned)d->ulFrame, szPath);
+        }
+        free(p_ucPixels);
+    }
+}
+
+/* D3DTS_… → transformation de la couche de rendu (-1 : non transmise) */
+static int r3d_iXform(ubiU32 e)
+{
+    if (e == 256) return R3REN_XF_WORLD;
+    if (e == 2) return R3REN_XF_VIEW;
+    if (e == 3) return R3REN_XF_PROJECTION;
+    if (e >= 16 && e < 16 + R3REN_C_lMaxStages) return R3REN_XF_TEXTURE0 + (int)(e - 16);
+    return -1;
+}
+
+static void r3d_vSendLight(r3d_tdstDevice *d, ubiU32 i)
+{
+    if (i >= R3REN_C_lMaxLights)
+        return;
+    R3REN_SetLight(i, d->a32_bLightOn[i] ? (const R3REN_Light *)d->a32_104_ucLight[i] : NULL);   /* = D3DLIGHT8 */
+}
+
+static DX8_HRESULT r3d_lPresent(IDirect3DDevice8 *p, const void *a, const void *b, void *c, const void *dd)
+{
+    r3d_tdstDevice *d = R3D_M_DEV(p);
+    (void)a; (void)b; (void)c; (void)dd;
+    R3D_M_STAT("Present");
     R3REN_Present();
+    d->ulFrame++;
+    r3d_vCapture(d);
+    if (d->ulFrame == 60 || d->ulFrame == 600 || d->ulFrame % 3000 == 0)
+        r3d_vStatDump(d->ulFrame);
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lGetBackBuffer(IDirect3DDevice8 *p, ubiU32 i, ubiU32 t, IDirect3DSurface8 **pp)
@@ -413,30 +843,35 @@ static void r3d_vGetGamma(IDirect3DDevice8 *p, void *r) { (void)p; memset(r, 0, 
 static DX8_HRESULT r3d_lCreateTexture(IDirect3DDevice8 *p, ubiU32 w, ubiU32 h, ubiU32 l, ubiU32 u, ubiU32 f, ubiU32 pool,
                                       IDirect3DTexture8 **pp)
 {
+    R3D_M_STAT("CreateTexture"); r3d_vStat("createtex", f, u, pool | l << 8); r3d_vStat("texsize", w, h, 0);
     (void)p;
     *pp = &r3d_p_stNewTexture(w, h, l, u, f, pool)->stCom;
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lCreateVB(IDirect3DDevice8 *p, ubiU32 n, ubiU32 u, ubiU32 fvf, ubiU32 pool, IDirect3DVertexBuffer8 **pp)
 {
+    R3D_M_STAT("CreateVB"); r3d_vStat("createvb", fvf, u, pool);
     (void)p;
     *pp = &r3d_p_stNewBuffer(0, n, u, fvf, pool)->u.stVB;
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lCreateIB(IDirect3DDevice8 *p, ubiU32 n, ubiU32 u, ubiU32 f, ubiU32 pool, IDirect3DIndexBuffer8 **pp)
 {
+    R3D_M_STAT("CreateIB"); r3d_vStat("createib", f, u, pool);
     (void)p;
     *pp = &r3d_p_stNewBuffer(1, n, u, f, pool)->u.stIB;
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lCreateDepth(IDirect3DDevice8 *p, ubiU32 w, ubiU32 h, ubiU32 f, ubiU32 ms, IDirect3DSurface8 **pp)
 {
+    R3D_M_STAT("CreateDepth"); r3d_vStat("createdepth", f, w, h);
     (void)p; (void)ms;
     *pp = &r3d_p_stNewSurface(w, h, f, NULL)->stCom;
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lCreateImage(IDirect3DDevice8 *p, ubiU32 w, ubiU32 h, ubiU32 f, IDirect3DSurface8 **pp)
 {
+    R3D_M_STAT("CreateImage"); r3d_vStat("createimage", f, w, h);
     (void)p;
     *pp = &r3d_p_stNewSurface(w, h, f, NULL)->stCom;
     return D3D_OK;
@@ -447,6 +882,7 @@ static DX8_HRESULT r3d_lCreateImage(IDirect3DDevice8 *p, ubiU32 w, ubiU32 h, ubi
 static DX8_HRESULT r3d_lCopyRects(IDirect3DDevice8 *p, IDirect3DSurface8 *p_stSrc, const void *p_vRects, ubiU32 n,
                                   IDirect3DSurface8 *p_stDst, const void *p_vPoints)
 {
+    R3D_M_STAT("CopyRects");
     r3d_tdstSurface *s = (r3d_tdstSurface *)p_stSrc, *d = (r3d_tdstSurface *)p_stDst;
     const ubiS32 *a_lRects = p_vRects, *a_lPoints = p_vPoints;
     ubiU32 ulBpp = r3d_ulBpp(s->eFormat);
@@ -455,6 +891,7 @@ static DX8_HRESULT r3d_lCopyRects(IDirect3DDevice8 *p, IDirect3DSurface8 *p_stSr
         return R3D_E_INVALIDCALL;
     if (a_lRects == NULL)
         n = 1;
+    d->bDirty = 1;
     for (ubiU32 i = 0; i < n; i++) {
         ubiS32 x0 = a_lRects ? a_lRects[4 * i] : 0, y0 = a_lRects ? a_lRects[4 * i + 1] : 0;
         ubiS32 x1 = a_lRects ? a_lRects[4 * i + 2] : (ubiS32)s->ulWidth, y1 = a_lRects ? a_lRects[4 * i + 3] : (ubiS32)s->ulHeight;
@@ -472,16 +909,45 @@ static DX8_HRESULT r3d_lCopyRects(IDirect3DDevice8 *p, IDirect3DSurface8 *p_stSr
     }
     return D3D_OK;
 }
-static DX8_HRESULT r3d_lUpdateTexture(IDirect3DDevice8 *p, void *s, void *d) { (void)p; (void)s; (void)d; return D3D_OK; }
-static DX8_HRESULT r3d_lGetFrontBuffer(IDirect3DDevice8 *p, IDirect3DSurface8 *d)
+static DX8_HRESULT r3d_lUpdateTexture(IDirect3DDevice8 *p, void *s, void *d) {
+    R3D_M_STAT("UpdateTexture"); (void)p; (void)s; (void)d; return D3D_OK; }
+static DX8_HRESULT r3d_lGetFrontBuffer(IDirect3DDevice8 *p, IDirect3DSurface8 *p_stDst)
 {
-    return r3d_lCopyRects(p, &R3D_M_DEV(p)->p_stBackBuffer->stCom, NULL, 0, d, NULL) == D3D_OK ? D3D_OK : D3D_OK;
+    r3d_tdstDevice *d = R3D_M_DEV(p);
+    r3d_tdstSurface *s = (r3d_tdstSurface *)p_stDst;
+    ubiU32 *a_ulPixels;
+    R3D_M_STAT("GetFrontBuffer");
+    a_ulPixels = malloc((R3_size_t)d->ulWidth * d->ulHeight * 4);
+    if (a_ulPixels == NULL)
+        return R3D_E_FAIL;
+    if (R3REN_ReadBackbuffer(a_ulPixels, d->ulWidth * 4, d->ulWidth, d->ulHeight))
+        for (ubiU32 y = 0; y < s->ulHeight && y < d->ulHeight; y++)
+            for (ubiU32 x = 0; x < s->ulWidth && x < d->ulWidth; x++)
+                r3d_vWritePixel(s->p_ucBits + (R3_size_t)y * s->ulPitch + (R3_size_t)x * r3d_ulBpp(s->eFormat), s->eFormat,
+                                a_ulPixels[(R3_size_t)y * d->ulWidth + x] | 0xFF000000u);
+    s->bDirty = 1;
+    free(a_ulPixels);
+    return D3D_OK;
 }
 static DX8_HRESULT r3d_lSetRenderTarget(IDirect3DDevice8 *p, IDirect3DSurface8 *rt, IDirect3DSurface8 *zs)
 {
-    if (rt)
-        R3D_M_DEV(p)->p_stRenderTarget = (r3d_tdstSurface *)rt;
-    R3D_M_DEV(p)->p_stZStencil = (r3d_tdstSurface *)zs;
+    r3d_tdstDevice *d = R3D_M_DEV(p);
+    R3D_M_STAT("SetRenderTarget");
+    r3d_vStat("rendertarget", rt == &d->p_stBackBuffer->stCom, zs == &d->p_stDepth->stCom, rt ? ((r3d_tdstSurface *)rt)->ulWidth : 0);
+    if (rt) {
+        r3d_tdstSurface *s = (r3d_tdstSurface *)rt;
+        r3d_tdstTexture *t = s->p_vContainer;
+        d->p_stRenderTarget = s;
+        R3REN_SetRenderTarget(t ? t->hRen : 0);
+        /* Direct3D 8 : la fenêtre d'affichage devient toute la nouvelle cible */
+        d->stViewport.ulX = d->stViewport.ulY = 0;
+        d->stViewport.ulWidth = s->ulWidth;
+        d->stViewport.ulHeight = s->ulHeight;
+        d->stViewport.fMinZ = 0.0f;
+        d->stViewport.fMaxZ = 1.0f;
+        R3REN_SetViewport((const R3REN_Viewport *)&d->stViewport);
+    }
+    d->p_stZStencil = (r3d_tdstSurface *)zs;
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lGetRenderTarget(IDirect3DDevice8 *p, IDirect3DSurface8 **pp)
@@ -500,18 +966,34 @@ static DX8_HRESULT r3d_lGetDepth(IDirect3DDevice8 *p, IDirect3DSurface8 **pp)
     *pp = &s->stCom;
     return D3D_OK;
 }
-static DX8_HRESULT r3d_lBeginScene(IDirect3DDevice8 *p) { (void)p; R3REN_BeginFrame(); return D3D_OK; }
-static DX8_HRESULT r3d_lEndScene(IDirect3DDevice8 *p) { (void)p; return D3D_OK; }
+static DX8_HRESULT r3d_lBeginScene(IDirect3DDevice8 *p) {
+    R3D_M_STAT("BeginScene"); (void)p; R3REN_BeginFrame(); return D3D_OK; }
+static DX8_HRESULT r3d_lEndScene(IDirect3DDevice8 *p) {
+    R3D_M_STAT("EndScene"); (void)p; return D3D_OK; }
 static DX8_HRESULT r3d_lClear(IDirect3DDevice8 *p, ubiU32 n, const void *r, ubiU32 f, ubiU32 c, float z, ubiU32 s)
 {
-    (void)p; (void)n; (void)r;
-    R3REN_Clear(f, c, z, s);
+    r3d_tdstDevice *d = R3D_M_DEV(p);
+    R3D_M_STAT("Clear");
+    r3d_vStat("clear", f, n, c);
+    if (r && n)
+        R3REN_Clear(f, c, z, s, n, (const int32_t *)r);
+    else {                                 /* sans rectangle : la fenêtre d'affichage */
+        int32_t a4_lRect[4] = {(int32_t)d->stViewport.ulX, (int32_t)d->stViewport.ulY,
+                               (int32_t)(d->stViewport.ulX + d->stViewport.ulWidth),
+                               (int32_t)(d->stViewport.ulY + d->stViewport.ulHeight)};
+        R3REN_Clear(f, c, z, s, 1, a4_lRect);
+    }
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lSetTransform(IDirect3DDevice8 *p, ubiU32 e, const void *m)
 {
+    int x = r3d_iXform(e);
+    R3D_M_STAT("SetTransform");
+    r3d_vStat("transform", e, 0, 0);
     if (e < 512)
         memcpy(R3D_M_DEV(p)->a512_16_fTransform[e], m, 64);
+    if (x >= 0)
+        R3REN_SetTransform((ubiU32)x, m);
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lGetTransform(IDirect3DDevice8 *p, ubiU32 e, void *m)
@@ -525,6 +1007,8 @@ static DX8_HRESULT r3d_lMultiplyTransform(IDirect3DDevice8 *p, ubiU32 e, const v
 {
     float r[16], *a;
     const float *b = m;
+    int x = r3d_iXform(e);
+    R3D_M_STAT("MultiplyTransform");
     if (e >= 512)
         return R3D_E_INVALIDCALL;
     a = R3D_M_DEV(p)->a512_16_fTransform[e];
@@ -532,16 +1016,35 @@ static DX8_HRESULT r3d_lMultiplyTransform(IDirect3DDevice8 *p, ubiU32 e, const v
         for (int j = 0; j < 4; j++)
             r[4 * i + j] = a[4 * i] * b[j] + a[4 * i + 1] * b[4 + j] + a[4 * i + 2] * b[8 + j] + a[4 * i + 3] * b[12 + j];
     memcpy(a, r, sizeof r);
+    if (x >= 0)
+        R3REN_SetTransform((ubiU32)x, a);
     return D3D_OK;
 }
-static DX8_HRESULT r3d_lSetViewport(IDirect3DDevice8 *p, const void *v) { memcpy(&R3D_M_DEV(p)->stViewport, v, sizeof(DX8_tdstViewport)); return D3D_OK; }
-static DX8_HRESULT r3d_lGetViewport(IDirect3DDevice8 *p, void *v) { memcpy(v, &R3D_M_DEV(p)->stViewport, sizeof(DX8_tdstViewport)); return D3D_OK; }
-static DX8_HRESULT r3d_lSetMaterial(IDirect3DDevice8 *p, const void *m) { memcpy(R3D_M_DEV(p)->a68_ucMaterial, m, 68); return D3D_OK; }
+static DX8_HRESULT r3d_lSetViewport(IDirect3DDevice8 *p, const void *v)
+{
+    R3D_M_STAT("SetViewport");
+    memcpy(&R3D_M_DEV(p)->stViewport, v, sizeof(DX8_tdstViewport));
+    R3REN_SetViewport((const R3REN_Viewport *)v);   /* même disposition que D3DVIEWPORT8 */
+    return D3D_OK;
+}
+static DX8_HRESULT r3d_lGetViewport(IDirect3DDevice8 *p, void *v) {
+    R3D_M_STAT("GetViewport"); memcpy(v, &R3D_M_DEV(p)->stViewport, sizeof(DX8_tdstViewport)); return D3D_OK; }
+static DX8_HRESULT r3d_lSetMaterial(IDirect3DDevice8 *p, const void *m)
+{
+    R3D_M_STAT("SetMaterial");
+    memcpy(R3D_M_DEV(p)->a68_ucMaterial, m, 68);
+    R3REN_SetMaterial((const R3REN_Material *)m);   /* même disposition que D3DMATERIAL8 */
+    return D3D_OK;
+}
 static DX8_HRESULT r3d_lGetMaterial(IDirect3DDevice8 *p, void *m) { memcpy(m, R3D_M_DEV(p)->a68_ucMaterial, 68); return D3D_OK; }
 static DX8_HRESULT r3d_lSetLight(IDirect3DDevice8 *p, ubiU32 i, const void *l)
 {
-    if (i < R3D_C_lMaxLights)
+    R3D_M_STAT("SetLight");
+    r3d_vStat("light", i, *(const ubiU32 *)l, 0);
+    if (i < R3D_C_lMaxLights) {
         memcpy(R3D_M_DEV(p)->a32_104_ucLight[i], l, 104);
+        r3d_vSendLight(R3D_M_DEV(p), i);
+    }
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lGetLight(IDirect3DDevice8 *p, ubiU32 i, void *l)
@@ -553,8 +1056,12 @@ static DX8_HRESULT r3d_lGetLight(IDirect3DDevice8 *p, ubiU32 i, void *l)
 }
 static DX8_HRESULT r3d_lLightEnable(IDirect3DDevice8 *p, ubiU32 i, ubiS32 b)
 {
-    if (i < R3D_C_lMaxLights)
+    R3D_M_STAT("LightEnable");
+    r3d_vStat("lightenable", i, b != 0, 0);
+    if (i < R3D_C_lMaxLights) {
         R3D_M_DEV(p)->a32_bLightOn[i] = b != 0;
+        r3d_vSendLight(R3D_M_DEV(p), i);
+    }
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lGetLightEnable(IDirect3DDevice8 *p, ubiU32 i, ubiS32 *b)
@@ -562,16 +1069,19 @@ static DX8_HRESULT r3d_lGetLightEnable(IDirect3DDevice8 *p, ubiU32 i, ubiS32 *b)
     *b = i < R3D_C_lMaxLights ? R3D_M_DEV(p)->a32_bLightOn[i] : 0;
     return D3D_OK;
 }
-static DX8_HRESULT r3d_lSetClipPlane(IDirect3DDevice8 *p, ubiU32 i, const float *f) { (void)p; (void)i; (void)f; return D3D_OK; }
+static DX8_HRESULT r3d_lSetClipPlane(IDirect3DDevice8 *p, ubiU32 i, const float *f) {
+    R3D_M_STAT("SetClipPlane"); (void)p; (void)i; (void)f; return D3D_OK; }
 static DX8_HRESULT r3d_lGetClipPlane(IDirect3DDevice8 *p, ubiU32 i, float *f) { (void)p; (void)i; memset(f, 0, 16); return D3D_OK; }
 static DX8_HRESULT r3d_lSetRenderState(IDirect3DDevice8 *p, ubiU32 e, ubiU32 v)
 {
+    R3D_M_STAT("SetRenderState"); r3d_vStat("rs", e, (e == 24 || e == 34 || e == 36 || e == 37 || e == 60 || e == 139 || e == 57) ? 0 : v, (e == 24 || e == 34 || e == 60 || e == 139 || e == 57) ? v : 0);
     if (e < 256)
         R3D_M_DEV(p)->a256_ulRenderState[e] = v;
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lGetRenderState(IDirect3DDevice8 *p, ubiU32 e, ubiU32 *v)
 {
+    R3D_M_STAT("GetRenderState"); r3d_vStat("getrs", e, 0, 0);
     *v = e < 256 ? R3D_M_DEV(p)->a256_ulRenderState[e] : 0;
     return D3D_OK;
 }
@@ -584,6 +1094,7 @@ static DX8_HRESULT r3d_lGetTexture(IDirect3DDevice8 *p, ubiU32 s, void **pp)
 }
 static DX8_HRESULT r3d_lSetTexture(IDirect3DDevice8 *p, ubiU32 s, void *t)
 {
+    R3D_M_STAT("SetTexture"); r3d_vStat("settex", s, t != NULL, t ? ((r3d_tdstTexture *)t)->eFormat : 0);
     if (s < R3D_C_lMaxStages)
         R3D_M_DEV(p)->a8_p_vTexture[s] = t;
     return D3D_OK;
@@ -595,14 +1106,17 @@ static DX8_HRESULT r3d_lGetTSS(IDirect3DDevice8 *p, ubiU32 s, ubiU32 e, ubiU32 *
 }
 static DX8_HRESULT r3d_lSetTSS(IDirect3DDevice8 *p, ubiU32 s, ubiU32 e, ubiU32 v)
 {
+    R3D_M_STAT("SetTSS"); r3d_vStat("tss", s, e, v);
     if (s < R3D_C_lMaxStages && e < 32)
         R3D_M_DEV(p)->a8_32_ulTSS[s][e] = v;
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lValidate(IDirect3DDevice8 *p, ubiU32 *n) { (void)p; *n = 1; return D3D_OK; }
-static DX8_HRESULT r3d_lSetPalette(IDirect3DDevice8 *p, ubiU32 i, const void *e) { (void)p; (void)i; (void)e; return D3D_OK; }
+static DX8_HRESULT r3d_lSetPalette(IDirect3DDevice8 *p, ubiU32 i, const void *e) {
+    R3D_M_STAT("SetPaletteEntries"); (void)p; (void)i; (void)e; return D3D_OK; }
 static DX8_HRESULT r3d_lGetPalette(IDirect3DDevice8 *p, ubiU32 i, void *e) { (void)p; (void)i; memset(e, 0, 1024); return D3D_OK; }
-static DX8_HRESULT r3d_lSetCurPalette(IDirect3DDevice8 *p, ubiU32 i) { R3D_M_DEV(p)->ulPalette = i; return D3D_OK; }
+static DX8_HRESULT r3d_lSetCurPalette(IDirect3DDevice8 *p, ubiU32 i) {
+    R3D_M_STAT("SetCurrentTexturePalette"); R3D_M_DEV(p)->ulPalette = i; return D3D_OK; }
 static DX8_HRESULT r3d_lGetCurPalette(IDirect3DDevice8 *p, ubiU32 *i) { *i = R3D_M_DEV(p)->ulPalette; return D3D_OK; }
 
 /* Nombre de sommets d'une primitive D3DPT_… */
@@ -620,61 +1134,116 @@ static ubiU32 r3d_ulVertexCount(ubiU32 ePrim, ubiU32 n)
 static DX8_HRESULT r3d_lDrawPrimitive(IDirect3DDevice8 *p, ubiU32 e, ubiU32 ulStart, ubiU32 n)
 {
     r3d_tdstDevice *d = R3D_M_DEV(p);
-    R3REN_Draw st = {e, n, NULL, d->ulStreamStride, d->ulVertexShader, r3d_ulVertexCount(e, n), NULL, 0};
-    if (d->p_stStream0)
-        st.p_vVertices = d->p_stStream0->p_ucData + (R3_size_t)ulStart * d->ulStreamStride;
-    R3REN_Submit(&st);
+    R3D_M_STAT("DrawPrimitive");
+    r3d_vStat("draw:DP", e, d->ulVertexShader, d->a2_ulStreamStride[0]);
+    r3d_vSubmit(d, e, n, NULL, 0, ulStart, r3d_ulVertexCount(e, n), NULL, 0, NULL);
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lDrawIndexedPrimitive(IDirect3DDevice8 *p, ubiU32 e, ubiU32 ulMin, ubiU32 ulNum, ubiU32 ulStart, ubiU32 n)
 {
     r3d_tdstDevice *d = R3D_M_DEV(p);
-    R3REN_Draw st = {e, n, NULL, d->ulStreamStride, d->ulVertexShader, ulMin + ulNum, NULL, r3d_ulVertexCount(e, n)};
-    if (d->p_stStream0)
-        st.p_vVertices = d->p_stStream0->p_ucData + (R3_size_t)d->ulBaseVertex * d->ulStreamStride;
-    if (d->p_stIndices)
-        st.p_uwIndices = (const ubiU16 *)d->p_stIndices->p_ucData + ulStart;
-    R3REN_Submit(&st);
+    R3D_M_STAT("DrawIndexedPrimitive");
+    r3d_vStat("draw:DIP", e, d->ulVertexShader, d->a2_ulStreamStride[0]);
+    if (d->p_stIndices == NULL)
+        return R3D_E_INVALIDCALL;
+    r3d_vSubmit(d, e, n, NULL, 0, ulMin, ulNum, (const ubiU16 *)d->p_stIndices->p_ucData + ulStart, r3d_ulVertexCount(e, n),
+                d->p_stIndices);
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lDrawPrimitiveUP(IDirect3DDevice8 *p, ubiU32 e, ubiU32 n, const void *v, ubiU32 ulStride)
 {
-    R3REN_Draw st = {e, n, v, ulStride, R3D_M_DEV(p)->ulVertexShader, r3d_ulVertexCount(e, n), NULL, 0};
-    R3REN_Submit(&st);
+    R3D_M_STAT("DrawPrimitiveUP");
+    r3d_vStat("draw:DPUP", e, R3D_M_DEV(p)->ulVertexShader, ulStride);
+    r3d_vSubmit(R3D_M_DEV(p), e, n, v, ulStride, 0, r3d_ulVertexCount(e, n), NULL, 0, NULL);
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lDrawIndexedPrimitiveUP(IDirect3DDevice8 *p, ubiU32 e, ubiU32 ulMin, ubiU32 ulNum, ubiU32 n,
                                                const void *pi, ubiU32 eIdx, const void *pv, ubiU32 ulStride)
 {
-    R3REN_Draw st = {e, n, pv, ulStride, R3D_M_DEV(p)->ulVertexShader, ulMin + ulNum,
-                     eIdx == 101 ? (const ubiU16 *)pi : NULL, r3d_ulVertexCount(e, n)};   /* D3DFMT_INDEX16 */
-    R3REN_Submit(&st);
+    R3D_M_STAT("DrawIndexedPrimitiveUP");
+    r3d_vStat("draw:DIPUP", e, R3D_M_DEV(p)->ulVertexShader, ulStride);
+    if (eIdx != 101)                       /* D3DFMT_INDEX16 seulement */
+        return R3D_E_INVALIDCALL;
+    r3d_vSubmit(R3D_M_DEV(p), e, n, pv, ulStride, ulMin, ulNum, pi, r3d_ulVertexCount(e, n), NULL);
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lCreateVS(IDirect3DDevice8 *p, const ubiU32 *a, const ubiU32 *b, ubiU32 *h, ubiU32 u)
 {
-    (void)a; (void)b; (void)u;
-    /* poignées de nuanceurs programmables : au-delà des FVF (bit 0 mis, comme Direct3D 8) */
-    *h = ((++R3D_M_DEV(p)->ulNextShader) << 1) | 1u;
+    r3d_tdstDevice *d = R3D_M_DEV(p);
+    (void)u;
+    R3D_M_STAT("CreateVertexShader");
+    for (int k = 0; k < 16; k++) {
+        r3d_vStat("vsdecl", d->ulNextShader + 1, k, a[k]);
+        if (a[k] == 0xFFFFFFFFu)
+            break;
+    }
+    if (b != NULL)                         /* nuanceur programmable : non émulé */
+        r3d_vStat("vsfunction", 0, 0, 0);
+    /* poignées de nuanceurs : au-delà des FVF (bit 0 mis, comme Direct3D 8) */
+    *h = ((++d->ulNextShader) << 1) | 1u;
+    r3d_vLayoutFromDeclaration(&d->a_stShaderLayout[d->ulNextShader % R3D_C_lMaxShaders], a);
     return D3D_OK;
 }
-static DX8_HRESULT r3d_lSetVS(IDirect3DDevice8 *p, ubiU32 h) { R3D_M_DEV(p)->ulVertexShader = h; return D3D_OK; }
+static DX8_HRESULT r3d_lSetVS(IDirect3DDevice8 *p, ubiU32 h) {
+    R3D_M_STAT("SetVertexShader"); r3d_vStat("setvs", h, 0, 0); R3D_M_DEV(p)->ulVertexShader = h; return D3D_OK; }
 static DX8_HRESULT r3d_lGetVS(IDirect3DDevice8 *p, ubiU32 *h) { *h = R3D_M_DEV(p)->ulVertexShader; return D3D_OK; }
-static DX8_HRESULT r3d_lDeleteVS(IDirect3DDevice8 *p, ubiU32 h) { (void)p; (void)h; return D3D_OK; }
+static DX8_HRESULT r3d_lDeleteVS(IDirect3DDevice8 *p, ubiU32 h) {
+    R3D_M_STAT("DeleteVertexShader"); (void)p; (void)h; return D3D_OK; }
 static DX8_HRESULT r3d_lSetStreamSource(IDirect3DDevice8 *p, ubiU32 s, IDirect3DVertexBuffer8 *vb, ubiU32 ulStride)
 {
-    if (s == 0) {
-        R3D_M_DEV(p)->p_stStream0 = (r3d_tdstBuffer *)vb;
-        R3D_M_DEV(p)->ulStreamStride = ulStride;
+    R3D_M_STAT("SetStreamSource");
+    r3d_vStat("stream", s, ulStride, vb ? ((r3d_tdstBuffer *)vb)->ulFVFOrFormat : 0);
+    if (s < 2) {
+        R3D_M_DEV(p)->a2_p_stStream[s] = (r3d_tdstBuffer *)vb;
+        R3D_M_DEV(p)->a2_ulStreamStride[s] = ulStride;
     }
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lSetIndices(IDirect3DDevice8 *p, IDirect3DIndexBuffer8 *ib, ubiU32 ulBase)
 {
+    R3D_M_STAT("SetIndices"); r3d_vStat("indices", ulBase, ib ? ((r3d_tdstBuffer *)ib)->ulFVFOrFormat : 0, 0);
     R3D_M_DEV(p)->p_stIndices = (r3d_tdstBuffer *)ib;
     R3D_M_DEV(p)->ulBaseVertex = ulBase;
     return D3D_OK;
 }
+
+/* méthodes sans effet : relevées par leur nom */
+static DX8_HRESULT r3d_lStub_ResourceManagerDiscardBytes(void) { R3D_M_STAT("ResourceManagerDiscardBytes"); return D3D_OK; }
+static DX8_HRESULT r3d_lStub_GetCreationParameters(void) { R3D_M_STAT("GetCreationParameters"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_SetCursorProperties(void) { R3D_M_STAT("SetCursorProperties"); return D3D_OK; }
+static DX8_HRESULT r3d_lStub_SetCursorPosition(void) { R3D_M_STAT("SetCursorPosition"); return D3D_OK; }
+static DX8_HRESULT r3d_lStub_ShowCursor(void) { R3D_M_STAT("ShowCursor"); return D3D_OK; }
+static DX8_HRESULT r3d_lStub_CreateAdditionalSwapChain(void) { R3D_M_STAT("CreateAdditionalSwapChain"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_Reset(void) { R3D_M_STAT("Reset"); return D3D_OK; }
+static DX8_HRESULT r3d_lStub_CreateVolumeTexture(void) { R3D_M_STAT("CreateVolumeTexture"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_CreateCubeTexture(void) { R3D_M_STAT("CreateCubeTexture"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_CreateRenderTarget(void) { R3D_M_STAT("CreateRenderTarget"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_BeginStateBlock(void) { R3D_M_STAT("BeginStateBlock"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_EndStateBlock(void) { R3D_M_STAT("EndStateBlock"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_ApplyStateBlock(void) { R3D_M_STAT("ApplyStateBlock"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_CaptureStateBlock(void) { R3D_M_STAT("CaptureStateBlock"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_DeleteStateBlock(void) { R3D_M_STAT("DeleteStateBlock"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_CreateStateBlock(void) { R3D_M_STAT("CreateStateBlock"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_SetClipStatus(void) { R3D_M_STAT("SetClipStatus"); return D3D_OK; }
+static DX8_HRESULT r3d_lStub_GetClipStatus(void) { R3D_M_STAT("GetClipStatus"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_GetInfo(void) { R3D_M_STAT("GetInfo"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_ProcessVertices(void) { R3D_M_STAT("ProcessVertices"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_SetVertexShaderConstant(void) { R3D_M_STAT("SetVertexShaderConstant"); return D3D_OK; }
+static DX8_HRESULT r3d_lStub_GetVertexShaderConstant(void) { R3D_M_STAT("GetVertexShaderConstant"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_GetVertexShaderDeclaration(void) { R3D_M_STAT("GetVertexShaderDeclaration"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_GetVertexShaderFunction(void) { R3D_M_STAT("GetVertexShaderFunction"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_GetStreamSource(void) { R3D_M_STAT("GetStreamSource"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_GetIndices(void) { R3D_M_STAT("GetIndices"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_CreatePixelShader(void) { R3D_M_STAT("CreatePixelShader"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_SetPixelShader(void) { R3D_M_STAT("SetPixelShader"); return D3D_OK; }
+static DX8_HRESULT r3d_lStub_GetPixelShader(void) { R3D_M_STAT("GetPixelShader"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_DeletePixelShader(void) { R3D_M_STAT("DeletePixelShader"); return D3D_OK; }
+static DX8_HRESULT r3d_lStub_SetPixelShaderConstant(void) { R3D_M_STAT("SetPixelShaderConstant"); return D3D_OK; }
+static DX8_HRESULT r3d_lStub_GetPixelShaderConstant(void) { R3D_M_STAT("GetPixelShaderConstant"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_GetPixelShaderFunction(void) { R3D_M_STAT("GetPixelShaderFunction"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_DrawRectPatch(void) { R3D_M_STAT("DrawRectPatch"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_DrawTriPatch(void) { R3D_M_STAT("DrawTriPatch"); return R3D_E_FAIL; }
+static DX8_HRESULT r3d_lStub_DeletePatch(void) { R3D_M_STAT("DeletePatch"); return R3D_E_FAIL; }
 
 static const IDirect3DDevice8Vtbl r3d_stDeviceVtbl = {
     .QueryInterface = (void *)r3d_lQueryInterfaceFail,
@@ -682,27 +1251,27 @@ static const IDirect3DDevice8Vtbl r3d_stDeviceVtbl = {
     .Release = r3d_ulDevRelease,
     .TestCooperativeLevel = r3d_lTestCoop,
     .GetAvailableTextureMem = r3d_ulAvailTexMem,
-    .ResourceManagerDiscardBytes = (void *)r3d_lOk,
+    .ResourceManagerDiscardBytes = (void *)r3d_lStub_ResourceManagerDiscardBytes,
     .GetDirect3D = r3d_lGetDirect3D,
     .GetDeviceCaps = r3d_lDevGetCaps,
     .GetDisplayMode = r3d_lGetDisplayMode,
-    .GetCreationParameters = (void *)r3d_lFail,
-    .SetCursorProperties = (void *)r3d_lOk,
-    .SetCursorPosition = (void *)r3d_lOk,
-    .ShowCursor = (void *)r3d_lOk,
-    .CreateAdditionalSwapChain = (void *)r3d_lFail,
-    .Reset = (void *)r3d_lOk,
+    .GetCreationParameters = (void *)r3d_lStub_GetCreationParameters,
+    .SetCursorProperties = (void *)r3d_lStub_SetCursorProperties,
+    .SetCursorPosition = (void *)r3d_lStub_SetCursorPosition,
+    .ShowCursor = (void *)r3d_lStub_ShowCursor,
+    .CreateAdditionalSwapChain = (void *)r3d_lStub_CreateAdditionalSwapChain,
+    .Reset = (void *)r3d_lStub_Reset,
     .Present = r3d_lPresent,
     .GetBackBuffer = r3d_lGetBackBuffer,
     .GetRasterStatus = r3d_lGetRasterStatus,
     .SetGammaRamp = r3d_vGamma,
     .GetGammaRamp = r3d_vGetGamma,
     .CreateTexture = r3d_lCreateTexture,
-    .CreateVolumeTexture = (void *)r3d_lFail,
-    .CreateCubeTexture = (void *)r3d_lFail,
+    .CreateVolumeTexture = (void *)r3d_lStub_CreateVolumeTexture,
+    .CreateCubeTexture = (void *)r3d_lStub_CreateCubeTexture,
     .CreateVertexBuffer = r3d_lCreateVB,
     .CreateIndexBuffer = r3d_lCreateIB,
-    .CreateRenderTarget = (void *)r3d_lFail,
+    .CreateRenderTarget = (void *)r3d_lStub_CreateRenderTarget,
     .CreateDepthStencilSurface = r3d_lCreateDepth,
     .CreateImageSurface = r3d_lCreateImage,
     .CopyRects = r3d_lCopyRects,
@@ -729,20 +1298,20 @@ static const IDirect3DDevice8Vtbl r3d_stDeviceVtbl = {
     .GetClipPlane = r3d_lGetClipPlane,
     .SetRenderState = r3d_lSetRenderState,
     .GetRenderState = r3d_lGetRenderState,
-    .BeginStateBlock = (void *)r3d_lFail,
-    .EndStateBlock = (void *)r3d_lFail,
-    .ApplyStateBlock = (void *)r3d_lFail,
-    .CaptureStateBlock = (void *)r3d_lFail,
-    .DeleteStateBlock = (void *)r3d_lFail,
-    .CreateStateBlock = (void *)r3d_lFail,
-    .SetClipStatus = (void *)r3d_lOk,
-    .GetClipStatus = (void *)r3d_lFail,
+    .BeginStateBlock = (void *)r3d_lStub_BeginStateBlock,
+    .EndStateBlock = (void *)r3d_lStub_EndStateBlock,
+    .ApplyStateBlock = (void *)r3d_lStub_ApplyStateBlock,
+    .CaptureStateBlock = (void *)r3d_lStub_CaptureStateBlock,
+    .DeleteStateBlock = (void *)r3d_lStub_DeleteStateBlock,
+    .CreateStateBlock = (void *)r3d_lStub_CreateStateBlock,
+    .SetClipStatus = (void *)r3d_lStub_SetClipStatus,
+    .GetClipStatus = (void *)r3d_lStub_GetClipStatus,
     .GetTexture = r3d_lGetTexture,
     .SetTexture = r3d_lSetTexture,
     .GetTextureStageState = r3d_lGetTSS,
     .SetTextureStageState = r3d_lSetTSS,
     .ValidateDevice = r3d_lValidate,
-    .GetInfo = (void *)r3d_lFail,
+    .GetInfo = (void *)r3d_lStub_GetInfo,
     .SetPaletteEntries = r3d_lSetPalette,
     .GetPaletteEntries = r3d_lGetPalette,
     .SetCurrentTexturePalette = r3d_lSetCurPalette,
@@ -751,29 +1320,29 @@ static const IDirect3DDevice8Vtbl r3d_stDeviceVtbl = {
     .DrawIndexedPrimitive = r3d_lDrawIndexedPrimitive,
     .DrawPrimitiveUP = r3d_lDrawPrimitiveUP,
     .DrawIndexedPrimitiveUP = r3d_lDrawIndexedPrimitiveUP,
-    .ProcessVertices = (void *)r3d_lFail,
+    .ProcessVertices = (void *)r3d_lStub_ProcessVertices,
     .CreateVertexShader = r3d_lCreateVS,
     .SetVertexShader = r3d_lSetVS,
     .GetVertexShader = r3d_lGetVS,
     .DeleteVertexShader = r3d_lDeleteVS,
-    .SetVertexShaderConstant = (void *)r3d_lOk,
-    .GetVertexShaderConstant = (void *)r3d_lFail,
-    .GetVertexShaderDeclaration = (void *)r3d_lFail,
-    .GetVertexShaderFunction = (void *)r3d_lFail,
+    .SetVertexShaderConstant = (void *)r3d_lStub_SetVertexShaderConstant,
+    .GetVertexShaderConstant = (void *)r3d_lStub_GetVertexShaderConstant,
+    .GetVertexShaderDeclaration = (void *)r3d_lStub_GetVertexShaderDeclaration,
+    .GetVertexShaderFunction = (void *)r3d_lStub_GetVertexShaderFunction,
     .SetStreamSource = r3d_lSetStreamSource,
-    .GetStreamSource = (void *)r3d_lFail,
+    .GetStreamSource = (void *)r3d_lStub_GetStreamSource,
     .SetIndices = r3d_lSetIndices,
-    .GetIndices = (void *)r3d_lFail,
-    .CreatePixelShader = (void *)r3d_lFail,
-    .SetPixelShader = (void *)r3d_lOk,
-    .GetPixelShader = (void *)r3d_lFail,
-    .DeletePixelShader = (void *)r3d_lOk,
-    .SetPixelShaderConstant = (void *)r3d_lOk,
-    .GetPixelShaderConstant = (void *)r3d_lFail,
-    .GetPixelShaderFunction = (void *)r3d_lFail,
-    .DrawRectPatch = (void *)r3d_lFail,
-    .DrawTriPatch = (void *)r3d_lFail,
-    .DeletePatch = (void *)r3d_lFail,
+    .GetIndices = (void *)r3d_lStub_GetIndices,
+    .CreatePixelShader = (void *)r3d_lStub_CreatePixelShader,
+    .SetPixelShader = (void *)r3d_lStub_SetPixelShader,
+    .GetPixelShader = (void *)r3d_lStub_GetPixelShader,
+    .DeletePixelShader = (void *)r3d_lStub_DeletePixelShader,
+    .SetPixelShaderConstant = (void *)r3d_lStub_SetPixelShaderConstant,
+    .GetPixelShaderConstant = (void *)r3d_lStub_GetPixelShaderConstant,
+    .GetPixelShaderFunction = (void *)r3d_lStub_GetPixelShaderFunction,
+    .DrawRectPatch = (void *)r3d_lStub_DrawRectPatch,
+    .DrawTriPatch = (void *)r3d_lStub_DrawTriPatch,
+    .DeletePatch = (void *)r3d_lStub_DeletePatch,
 };
 
 /* ---- IDirect3D8 ---- */
@@ -913,6 +1482,50 @@ static DX8_HRESULT r3d_lD3DGetCaps(IDirect3D8 *p, ubiU32 a, ubiU32 t, void *p_vC
     return D3D_OK;
 }
 
+/* États par défaut de Direct3D 8 */
+static void r3d_vDefaultStates(r3d_tdstDevice *d)
+{
+    ubiU32 *rs = d->a256_ulRenderState;
+    float f1 = 1.0f;
+    rs[7] = 1;                             /* ZENABLE (tampon de profondeur automatique) */
+    rs[8] = 3;                             /* FILLMODE solide */
+    rs[9] = 2;                             /* SHADEMODE Gouraud */
+    rs[14] = 1;                            /* ZWRITEENABLE */
+    rs[19] = 2;                            /* SRCBLEND ONE */
+    rs[20] = 1;                            /* DESTBLEND ZERO */
+    rs[22] = 3;                            /* CULLMODE CCW */
+    rs[23] = 4;                            /* ZFUNC LESSEQUAL */
+    rs[25] = 8;                            /* ALPHAFUNC ALWAYS */
+    rs[26] = 0;
+    memcpy(&rs[37], &f1, 4);               /* FOGEND 1 */
+    memcpy(&rs[38], &f1, 4);               /* FOGDENSITY 1 */
+    rs[53] = rs[54] = rs[55] = 1;          /* STENCILFAIL, ZFAIL, PASS : KEEP */
+    rs[56] = 8;                            /* STENCILFUNC ALWAYS */
+    rs[58] = rs[59] = 0xFFFFFFFFu;         /* masques */
+    rs[60] = 0xFFFFFFFFu;                  /* TEXTUREFACTOR */
+    rs[136] = 1;                           /* CLIPPING */
+    rs[137] = 1;                           /* LIGHTING */
+    rs[141] = 1;                           /* COLORVERTEX */
+    rs[142] = 1;                           /* LOCALVIEWER */
+    rs[145] = 1;                           /* DIFFUSEMATERIALSOURCE COLOR1 */
+    rs[146] = 2;                           /* SPECULARMATERIALSOURCE COLOR2 */
+    rs[168] = 0xF;                         /* COLORWRITEENABLE */
+    rs[171] = 1;                           /* BLENDOP ADD */
+    for (ubiU32 i = 0; i < R3D_C_lMaxStages; i++) {
+        ubiU32 *t = d->a8_32_ulTSS[i];
+        t[1] = i == 0 ? 4u : 1u;           /* COLOROP : MODULATE, puis DISABLE */
+        t[2] = 2;                          /* COLORARG1 TEXTURE */
+        t[3] = 1;                          /* COLORARG2 CURRENT */
+        t[4] = i == 0 ? 2u : 1u;           /* ALPHAOP : SELECTARG1, puis DISABLE */
+        t[5] = 2;
+        t[6] = 1;
+        t[11] = i;                         /* TEXCOORDINDEX */
+        t[13] = t[14] = t[25] = 1;         /* ADDRESSU, V, W : WRAP */
+        t[16] = t[17] = 1;                 /* MAGFILTER, MINFILTER : POINT */
+        t[26] = t[27] = t[28] = 1;         /* COLORARG0, ALPHAARG0, RESULTARG : CURRENT */
+    }
+}
+
 /* D3DPRESENT_PARAMETERS : largeur, hauteur, format du tampon arrière (+0x00, +0x04, +0x08) */
 static DX8_HRESULT r3d_lCreateDevice(IDirect3D8 *p, ubiU32 a, ubiU32 t, void *hWnd, ubiU32 ulFlags, void *p_vParams,
                                      IDirect3DDevice8 **pp)
@@ -939,6 +1552,11 @@ static DX8_HRESULT r3d_lCreateDevice(IDirect3D8 *p, ubiU32 a, ubiU32 t, void *hW
         free(d);
         return R3D_E_NOTAVAILABLE;
     }
+    r3d_vDefaultStates(d);
+    R3REN_SetViewport((const R3REN_Viewport *)&d->stViewport);
+    for (int i = 0; i < 512; i++)
+        if (r3d_iXform((ubiU32)i) >= 0)
+            R3REN_SetTransform((ubiU32)r3d_iXform((ubiU32)i), d->a512_16_fTransform[i]);
     r3d_p_stDevice = &d->stCom;
     *pp = &d->stCom;
     return D3D_OK;
@@ -982,6 +1600,7 @@ void *Direct3DCreate8(ubiU32 ulSdkVersion)   /* déclaré par le jeu (src/platfo
 ubiS32 D3DXCreateTexture(void *p_stDevice, ubiU32 ulWidth, ubiU32 ulHeight, ubiU32 ulMipLevels, ubiU32 ulUsage,
                          ubiU32 eFormat, ubiU32 ePool, void *p_p_stTexture)
 {
+    R3D_M_STAT("D3DXCreateTexture");
     return r3d_lCreateTexture(p_stDevice, ulWidth, ulHeight, ulMipLevels, ulUsage, eFormat, ePool,
                               (IDirect3DTexture8 **)p_p_stTexture);
 }
@@ -1038,18 +1657,33 @@ static void r3d_vWritePixel(ubiU8 *p, ubiU32 f, ubiU32 v)
     }
 }
 
+/* Ordre des octets des images source de D3DXLoadSurfaceFromMemory : le code de référence est celui du Mac, dont
+ * l'enveloppe Direct3D lisait les formats de 16 et 32 bits en mots du PowerPC (gros-boutistes : A, R, G, B pour
+ * A8R8G8B8) ; les images des fichiers GF du Mac arrivent ainsi (vérifié sur les textures du menu). Le 24 bits reste
+ * B, G, R. R3_TEX_NATIVE_WORDS=1 : mots de l'hôte (à confirmer pour les données PC). */
+static int r3d_bSourceWordsBigEndian(void)
+{
+    static int iBig = -1;
+    if (iBig < 0)
+        iBig = getenv("R3_TEX_NATIVE_WORDS") == NULL;
+    return iBig;
+}
+
 /* Copie d'une image en mémoire vers une surface, avec conversion de format et mise à l'échelle au plus proche
  * (rectangles : gauche, haut, droite, bas ; NULL : toute l'image) */
-ubiS32 D3DXLoadSurfaceFromMemory(void *p_stDstSurface, const void *p_stDstPalette, const void *p_stDstRect,
+static ubiS32 r3d_lLoadSurface(int bBigWords, void *p_stDstSurface, const void *p_stDstPalette, const void *p_stDstRect,
                                  const void *p_vSrcMemory, ubiU32 eSrcFormat, ubiU32 ulSrcPitch,
                                  const void *p_stSrcPalette, const void *p_stSrcRect, ubiU32 ulFilter,
                                  ubiU32 ulColorKey)
 {
     r3d_tdstSurface *d = p_stDstSurface;
+    r3d_vStat("m:D3DXLoadSurfaceFromMemory", 0, 0, 0);
+    r3d_vStat("d3dxload", eSrcFormat, d->eFormat, ulColorKey);
     const ubiS32 *rd = p_stDstRect, *rs = p_stSrcRect;
     ubiS32 dx0 = rd ? rd[0] : 0, dy0 = rd ? rd[1] : 0, dx1 = rd ? rd[2] : (ubiS32)d->ulWidth, dy1 = rd ? rd[3] : (ubiS32)d->ulHeight;
     ubiS32 sx0 = rs ? rs[0] : 0, sy0 = rs ? rs[1] : 0, sx1 = rs ? rs[2] : dx1 - dx0, sy1 = rs ? rs[3] : dy1 - dy0;
     ubiU32 ulSrcBpp = r3d_ulBpp(eSrcFormat), ulDstBpp = r3d_ulBpp(d->eFormat);
+    int bSwap = (ulSrcBpp == 2 || ulSrcBpp == 4) && bBigWords;
     (void)p_stDstPalette; (void)p_stSrcPalette; (void)ulFilter;
     if (dx1 <= dx0 || dy1 <= dy0 || sx1 <= sx0 || sy1 <= sy0)
         return D3D_OK;
@@ -1057,14 +1691,31 @@ ubiS32 D3DXLoadSurfaceFromMemory(void *p_stDstSurface, const void *p_stDstPalett
         ubiS32 sy = sy0 + (ubiS32)((r3d_tdllS64)(y - dy0) * (sy1 - sy0) / (dy1 - dy0));
         for (ubiS32 x = dx0; x < dx1 && x < (ubiS32)d->ulWidth; x++) {
             ubiS32 sx = sx0 + (ubiS32)((r3d_tdllS64)(x - dx0) * (sx1 - sx0) / (dx1 - dx0));
-            ubiU32 v = r3d_ulReadPixel((const ubiU8 *)p_vSrcMemory + (R3_size_t)sy * ulSrcPitch + (R3_size_t)sx * ulSrcBpp,
-                                       eSrcFormat);
+            const ubiU8 *p_ucSrc = (const ubiU8 *)p_vSrcMemory + (R3_size_t)sy * ulSrcPitch + (R3_size_t)sx * ulSrcBpp;
+            ubiU8 a4_ucSwapped[4];
+            ubiU32 v;
+            if (bSwap) {
+                for (ubiU32 b = 0; b < ulSrcBpp; b++)
+                    a4_ucSwapped[b] = p_ucSrc[ulSrcBpp - 1 - b];
+                p_ucSrc = a4_ucSwapped;
+            }
+            v = r3d_ulReadPixel(p_ucSrc, eSrcFormat);
             if (ulColorKey && v == ulColorKey)
                 v = 0;
             r3d_vWritePixel(d->p_ucBits + (R3_size_t)y * d->ulPitch + (R3_size_t)x * ulDstBpp, d->eFormat, v);
         }
     }
+    d->bDirty = 1;
     return D3D_OK;
+}
+
+ubiS32 D3DXLoadSurfaceFromMemory(void *p_stDstSurface, const void *p_stDstPalette, const void *p_stDstRect,
+                                 const void *p_vSrcMemory, ubiU32 eSrcFormat, ubiU32 ulSrcPitch,
+                                 const void *p_stSrcPalette, const void *p_stSrcRect, ubiU32 ulFilter,
+                                 ubiU32 ulColorKey)
+{
+    return r3d_lLoadSurface(r3d_bSourceWordsBigEndian(), p_stDstSurface, p_stDstPalette, p_stDstRect, p_vSrcMemory,
+                            eSrcFormat, ulSrcPitch, p_stSrcPalette, p_stSrcRect, ulFilter, ulColorKey);
 }
 
 ubiS32 D3DXLoadSurfaceFromSurface(void *p_stDstSurface, const void *p_stDstPalette, const void *p_stDstRect,
@@ -1072,7 +1723,8 @@ ubiS32 D3DXLoadSurfaceFromSurface(void *p_stDstSurface, const void *p_stDstPalet
                                   ubiU32 ulFilter, ubiU32 ulColorKey)
 {
     r3d_tdstSurface *s = p_stSrcSurface;
-    return D3DXLoadSurfaceFromMemory(p_stDstSurface, p_stDstPalette, p_stDstRect, s->p_ucBits, s->eFormat, s->ulPitch,
+    R3D_M_STAT("D3DXLoadSurfaceFromSurface");
+    return r3d_lLoadSurface(0, p_stDstSurface, p_stDstPalette, p_stDstRect, s->p_ucBits, s->eFormat, s->ulPitch,
                                      p_stSrcPalette, p_stSrcRect, ulFilter, ulColorKey);
 }
 

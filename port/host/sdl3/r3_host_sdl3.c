@@ -2,6 +2,7 @@
  * port/host/sdl3/r3_host_sdl3.c — dorsal SDL3 de la fenêtre et des entrées (port/host/r3_host.h).
  */
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_vulkan.h>
 #include <string.h>
 
 #include "../r3_host.h"
@@ -253,6 +254,62 @@ void R3HOST_WindowRaise(void)
 {
     if (r3h_p_stWindow)
         SDL_RaiseWindow(r3h_p_stWindow);
+}
+
+void R3HOST_WindowPixelSize(int *p_iWidth, int *p_iHeight)
+{
+    int w = 0, h = 0;
+    if (r3h_p_stWindow)
+        SDL_GetWindowSizeInPixels(r3h_p_stWindow, &w, &h);
+    *p_iWidth = w;
+    *p_iHeight = h;
+}
+
+/* ---- Vulkan ---- */
+static int r3h_bVulkanLoaded = -1;
+
+static int r3h_bLoadVulkan(void)
+{
+    if (r3h_bVulkanLoaded < 0)
+        r3h_bVulkanLoaded = SDL_Vulkan_LoadLibrary(NULL) ? 1 : 0;
+    return r3h_bVulkanLoaded;
+}
+
+const char *const *R3HOST_VulkanInstanceExtensions(uint32_t *p_ulCount)
+{
+    Uint32 n = 0;
+    const char *const *a_szExt = NULL;
+    if (r3h_bLoadVulkan())
+        a_szExt = SDL_Vulkan_GetInstanceExtensions(&n);
+    *p_ulCount = a_szExt ? n : 0;
+    return a_szExt;
+}
+
+/* La fenêtre doit porter SDL_WINDOW_VULKAN : créée sans (le rendu n'est pas connu à sa création), elle est recréée
+ * à l'identique avec ce drapeau ; en cas d'échec, l'ancienne forme est rétablie. */
+int R3HOST_VulkanCreateSurface(void *p_vInstance, uint64_t *p_ullSurface)
+{
+    VkSurfaceKHR stSurface = 0;
+    if (r3h_p_stWindow == NULL || !r3h_bLoadVulkan())
+        return 0;
+    if (!(SDL_GetWindowFlags(r3h_p_stWindow) & SDL_WINDOW_VULKAN)) {
+        SDL_WindowFlags ulFlags = SDL_GetWindowFlags(r3h_p_stWindow) &
+                                  (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_RESIZABLE);
+        char szTitle[256];
+        int w, h;
+        SDL_Window *p_stNew;
+        SDL_strlcpy(szTitle, SDL_GetWindowTitle(r3h_p_stWindow), sizeof szTitle);
+        SDL_GetWindowSize(r3h_p_stWindow, &w, &h);
+        p_stNew = SDL_CreateWindow(szTitle, w, h, ulFlags | SDL_WINDOW_VULKAN);
+        if (p_stNew == NULL)
+            return 0;
+        SDL_DestroyWindow(r3h_p_stWindow);
+        r3h_p_stWindow = p_stNew;
+    }
+    if (!SDL_Vulkan_CreateSurface(r3h_p_stWindow, (VkInstance)p_vInstance, NULL, &stSurface))
+        return 0;
+    *p_ullSurface = (uint64_t)stSurface;
+    return 1;
 }
 
 void R3HOST_PumpEvents(void)

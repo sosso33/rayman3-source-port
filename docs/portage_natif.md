@@ -189,18 +189,45 @@ d'emplacements :
   sémaphore de dessin, initialisations, Direct3D, boucle principale). Le focus est reporté à chaque `PeekMessageA` ;
   la fermeture de la fenêtre devient un `WM_CLOSE` passé à la procédure du jeu.
 
-**Rendu** (`port/render/r3_render.h`) :
-- couche de rendu : une interface étroite (image, effacement, dessin complet, statistiques) et un dorsal par API.
-  `null` aujourd'hui, qui ne dessine rien et compte les appels (`R3_RENDER_STATS=1`). Vulkan viendra derrière la
-  même interface.
-- `port/glue/d3d8.c`, côté jeu : émulation de Direct3D 8 avec les tables de méthodes de `src/gli/gli_dx8.h`.
-  - Ressources en mémoire (textures et niveaux, surfaces, tampons de sommets et d'index).
-  - États du périphérique gardés : rendu, étages de texture, transformations, matériau, lumières, flux.
-  - Dessins transmis à la couche de rendu.
-  - Capacités d'une carte avec transformation et éclairage matériels.
-  - `Direct3DCreate8`, D3DX (création de texture, chargement de surface avec conversion de format et mise à
-    l'échelle) et les restes OpenGL du portage Mac (`gluScaleImage`).
-
+**Rendu** (`port/render/r3_render.h`, refondu le 2026-12-10 d'après le relevé des appels du jeu) :
+- interface : textures B8G8R8A8 (création, mise à jour d'un rectangle, cibles de rendu), état compact du pipeline
+  fixe (`R3REN_State` : fusion, profondeur, faces, gabarit, test alpha, brouillard, éclairage, 4 étages de texture
+  avec leurs échantillonneurs), transformations, fenêtre d'affichage, lumières, matériau, disposition des sommets
+  (tirée d'un FVF ou d'une déclaration à deux flux), dessin (sommets et index en mémoire, identités de tampon
+  facultatives), effacement par rectangles, présentation, relecture du tampon arrière. Énumérations de Direct3D
+  gardées. Services communs : `port/render/common/` (PNG des captures, zlib seule).
+- dorsals : `vulkan` par défaut (`R3_RENDER` de `tools/native/build.sh`, qui lit `port/render/vulkan/build.sh` :
+  nuanceurs compilés par glslc dans le dossier de sortie, en-têtes et chargeur de Vulkan) ; `null` (compte les
+  appels, `R3_RENDER_STATS=1`).
+- `port/render/vulkan/` : Vulkan 1.1 sans dépendance à macOS (MoltenVK : extension de portabilité activée si
+  annoncée) ; instance, surface et taille en points par l'hôte (`R3HOST_Vulkan…`, `R3HOST_WindowPixelSize`) ; sans
+  surface, rendu hors écran. Un uber-shader (`r3_fixed.vert/.frag`) émule le pipeline fixe d'après un bloc
+  d'uniformes par dessin ; cache de pipelines par clé (disposition, primitive, fusion, profondeur, gabarit, faces) ;
+  tampons circulaires de sommets, index et uniformes par image en vol (2) ; textures envoyées par un tampon de
+  transit avant l'image ; tampon arrière hors écran à la résolution du jeu, copié à l'échelle dans la chaîne
+  d'échange. Variables : `R3_VK_VALIDATION=1` (avec `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` sous Homebrew),
+  `R3_VK_NOVSYNC=1`, `R3_RENDER_STATS=1` (images par seconde, temps du dorsal).
+- `port/glue/d3d8.c`, côté jeu : émulation de Direct3D 8 avec les tables de méthodes de `src/gli/gli_dx8.h`,
+  traduite vers l'interface (niveaux de texture modifiés convertis et envoyés au premier dessin qui les lie, état
+  construit à chaque dessin, déclarations de nuanceur, cibles de rendu texture, `GetFrontBuffer` par relecture).
+  Relevé : `R3_D3D_STATS=1`. Captures : `R3_RENDER_CAPTURE=n1,n2,…` et `R3_RENDER_CAPTURE_DIR`. Textures :
+  `R3_D3D_TEXDUMP=dossier`.
+  - Images source de `D3DXLoadSurfaceFromMemory` en 16 et 32 bits lues en mots gros-boutistes (convention de
+    l'enveloppe Direct3D du Mac, « IndirectX » ; les GF 8888 du Mac arrivent en A, R, G, B) ; 24 bits en B, G, R.
+    `R3_TEX_NATIVE_WORDS=1` pour des données en mots de l'hôte (données PC : à vérifier).
+  - Pas nul dans `DrawPrimitiveUP` : taille du FVF courant, comme IndirectX (quad de copie de `gli_2d.c`).
+- Relevé du menu (menumap, 600 images) : `DrawIndexedPrimitive` seulement (plus 14 `DrawPrimitiveUP`), listes et
+  bandes de triangles ; FVF 0x144 (2D : XYZRHW, diffuse, 1 jeu ; 200 dessins par image), 0x352, 0x312, 0x112, 0x002
+  (volumes d'ombre), déclaration à deux flux (position, normale, 3 jeux ; couleur en flux 1) ; textures R8G8B8,
+  A8R8G8B8, X8R8G8B8 (128 à 512, 5 à 10 niveaux, gérées) ; fusions ZERO/ONE, SRCALPHA/INVSRCALPHA, DESTCOLOR/SRCCOLOR,
+  ONE/ONE ; profondeur LESSEQUAL/EQUAL/ALWAYS ; gabarit INCR/DECR (ombres) ; étages : MODULATE, SELECTARG1/2,
+  MODULATE2X (étage 1, carte d'éclairage), coordonnées 0 à 2 et matrices de texture (COUNT2) ; brouillard linéaire
+  par sommet ; une lumière directionnelle (un seul dessin éclairé, les autres en couleurs précalculées). Ni cible de
+  rendu texture, ni palette, ni `CopyRects` dans le menu.
+- Vérifié contre les captures rppc (`/Volumes/r3env/run/shot4.png`, `menu0.png`, 1024 × 768) : écran-titre et menu
+  principal rendus correctement (écart moyen 4,8 et 2,6 sur 255). Reste : le fond 3D de l'écran-titre plus sombre
+  que la référence (couleurs précalculées des sommets, à étudier côté données ; géométrie et textures conformes) ;
+  selon les lancements, le jeu ne dessine pas ce fond (déroulement non déterministe, hors rendu).
 **Son** (`port/sound/r3_sound.h`, décision : usnd n'est pas décompilé, interface seule) :
 - `port/glue/snd.c`, côté jeu : les 53 fonctions de la couche usnd que le jeu appelle (types d'acteurs, acteurs,
   canaux, poignées, sémaphores, lignes de volume, jingles, thème, micros), objets bien formés là où `src/snd/snd.c`

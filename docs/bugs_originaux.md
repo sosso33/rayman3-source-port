@@ -269,6 +269,17 @@ triche 679, AGO 694 à 696, mode des ombres 407 à 409, carte mémoire, affichag
 et `LNK` 0x8ffd0 (procédure vide). Les pilotes d'affichage sans effet sur Mac renvoient toujours « réussi »
 (`src/gli/gli.c`).
 
+## 5. Dépendances à l'enveloppe Direct3D du Mac (IndirectX)
+
+Le code de référence appelle Direct3D 8 tel que l'enveloppe du Mac le traduisait vers OpenGL ; un vrai Direct3D 8 (et
+l'émulation du portage, `port/glue/d3d8.c`) doit reproduire ces écarts :
+
+- `GLI_fn_vBlitSurfaceForBlitInBackBuffer` (0xee5c0, `src/gli/gli_2d.c`) : `DrawPrimitiveUP` avec un **pas de 0** ;
+  IndirectX prend la taille du format de sommets courant, Direct3D répéterait le premier sommet (quad invisible).
+- `GLI_DX8_bCopyBitmapToSurface` (0xfdd50, `src/gli/gli_dx8.c`) : images 8888 (et 16 bits) des fichiers GF du Mac
+  passées à `D3DXLoadSurfaceFromMemory` en **mots du PowerPC** (octets A, R, G, B), alors que Direct3D attend des mots
+  petit-boutistes (B, G, R, A) ; les images 888 sont, elles, en B, G, R.
+
 ## Entrées retirées
 
 - `MEC_fn_vGiObstacleManagement` (0x1515d0) : le bloc « plafond touché en un seul point » avait été déclaré

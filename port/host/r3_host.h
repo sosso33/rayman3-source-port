@@ -27,6 +27,16 @@ void R3HOST_WindowSetTitle(const char *szTitle);
 void R3HOST_WindowGetSize(int *p_iWidth, int *p_iHeight);
 void *R3HOST_WindowNative(void);                /* objet de fenêtre du dorsal (pour le rendu) */
 void R3HOST_WindowRaise(void);
+void R3HOST_WindowPixelSize(int *p_iWidth, int *p_iHeight);   /* taille en points de l'écran (haute densité) */
+
+/* ---- Vulkan (pour un dorsal de rendu Vulkan ; types de Vulkan passés en void * et uint64_t pour ne pas imposer
+ * <vulkan/vulkan.h> au reste du portage) ---- */
+/* Extensions d'instance nécessaires à une surface de fenêtre ; NULL (et 0) si l'hôte ne peut pas en fournir
+ * (ex. sans affichage) : le rendu se fait alors hors écran. */
+const char *const *R3HOST_VulkanInstanceExtensions(uint32_t *p_ulCount);
+/* Crée la surface de la fenêtre pour l'instance p_vInstance (VkInstance) : *p_ullSurface reçoit la VkSurfaceKHR.
+ * Rend 1 si réussi. */
+int R3HOST_VulkanCreateSurface(void *p_vInstance, uint64_t *p_ullSurface);
 
 /* ---- Écran principal : modes plein écran (largeur × hauteur distinctes, croissantes, au moins 640 × 480 ;
  * fréquence la plus haute de chaque taille) et mode du bureau. 0 mode si le dorsal n'a pas d'écran (ex. sans

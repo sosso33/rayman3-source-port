@@ -31,14 +31,17 @@ R3_SYS=${R3_SYS:-posix}
 # dorsal de l'hôte (port/host/<R3_HOST>/ : fenêtre et entrées) ; SDL3 par défaut
 R3_HOST=${R3_HOST:-sdl3}
 HOST_CFLAGS="-I/opt/homebrew/opt/sdl3/include"
-# dorsal de rendu (port/render/<R3_RENDER>/) ; null par défaut (rien n'est dessiné)
-R3_RENDER=${R3_RENDER:-null}
+# dorsal de rendu (port/render/<R3_RENDER>/) ; vulkan par défaut (null : rien n'est dessiné). Un dorsal peut avoir
+# un port/render/<R3_RENDER>/build.sh, lu ici : nuanceurs, RENDER_CFLAGS, RENDER_LIBS.
+R3_RENDER=${R3_RENDER:-vulkan}
+RENDER_CFLAGS=""; RENDER_LIBS=""
+[ -f "$ROOT/port/render/$R3_RENDER/build.sh" ] && . "$ROOT/port/render/$R3_RENDER/build.sh"
 # dorsal de son (port/sound/<R3_SOUND>/) ; null par défaut (silence, état des voix tenu)
 R3_SOUND=${R3_SOUND:-null}
 for f in "$ROOT"/port/*.c "$ROOT"/port/sys/"$R3_SYS"/*.c "$ROOT"/port/host/"$R3_HOST"/*.c \
-         "$ROOT"/port/render/"$R3_RENDER"/*.c "$ROOT"/port/sound/"$R3_SOUND"/*.c; do
+         "$ROOT"/port/render/common/*.c "$ROOT"/port/render/"$R3_RENDER"/*.c "$ROOT"/port/sound/"$R3_SOUND"/*.c; do
     [ -f "$f" ] || continue
-    $CC --target=arm64-apple-macos11 -c -O0 -Wall -Wextra -I "$ROOT/port" $HOST_CFLAGS "$f" \
+    $CC --target=arm64-apple-macos11 -c -O0 -Wall -Wextra -I "$ROOT/port" $HOST_CFLAGS $RENDER_CFLAGS "$f" \
         -o "$O/obj/port_$(basename "$(dirname "$f")")_$(basename "$f").o" 2>>"$O/compile.log" || fail=$((fail+1))
 done
 # chargeur natif des zones (port/loader/ : bibliothèque C standard) ; tables de la cible (arm64 ici)
@@ -48,7 +51,7 @@ for f in "$ROOT"/port/loader/r3_loader.c "$ROOT"/port/loader/r3_loader_rules.c \
     $CC --target=arm64-apple-macos11 -c -O2 -Wall -Wextra -I "$ROOT/port/loader" "$f" \
         -o "$O/obj/port_loader_$(basename "$f").o" 2>>"$O/compile.log" || fail=$((fail+1))
 done
-LIBS="/opt/homebrew/opt/libpng/lib/libpng16.a /opt/homebrew/opt/jpeg-turbo/lib/libjpeg.a -lz -L/opt/homebrew/opt/sdl3/lib -lSDL3"
+LIBS="/opt/homebrew/opt/libpng/lib/libpng16.a /opt/homebrew/opt/jpeg-turbo/lib/libjpeg.a -lz -L/opt/homebrew/opt/sdl3/lib -lSDL3 $RENDER_LIBS"
 echo "compilation : $fail échec(s) ; tailles 32 bits figées : $(wc -l < "$O/static_sizes.txt" | tr -d ' ')"
 # premier essai sans alias : la liste des non-définis sert à choisir les alias (tools/native/gen_aliases.py)
 $CC --target=arm64-apple-macos11 "$O"/obj/*.o $LIBS -o "$O/r3" 2> "$O/link0.log"
