@@ -65,8 +65,9 @@ R3_CHECK_OFFSET(GLD_tdstViewportAttributes_, p_vSpecificToXD, 0x68);
 _Static_assert(sizeof(GLD_tdstViewportAttributes) == 0x70, "GLD_tdstViewportAttributes");
 #endif
 
-/* Fenêtre de rendu telle que la range le périphérique : attributs suivis d'un mot (116 octets alloués) */
-#define GLD_C_ulViewportAllocSize 116
+/* Fenêtre de rendu telle que la range le périphérique : attributs suivis d'un mot (116 octets alloués en 32 bits ;
+ * en natif, les attributs contiennent deux pointeurs et font 128 octets) */
+#define GLD_C_ulViewportAllocSize (sizeof(GLD_tdstViewportAttributes) + sizeof(ubiU32))
 
 /* Attributs d'un périphérique d'affichage (96 octets, opaques ici ; copiés par GLD_bGetDeviceAttributes) */
 typedef struct GLD_tdstDeviceAttributes_ {
