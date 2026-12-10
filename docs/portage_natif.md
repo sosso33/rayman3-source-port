@@ -651,6 +651,23 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   24 bits, qu'IndirectX lisait comme un mot gros-boutiste. `D3DXLoadSurfaceFromMemory` retourne désormais aussi les
   points de 3 octets (`port/glue/d3d8.c`, `r3d_lLoadSurface`). Les textures 8888 des menus et les surfaces de copie
   (logo, vignettes) n'étaient pas touchées.
+- **Dialogues absents et fin d'Intro_10 jamais atteinte** (Murfy s'envole hors du décor) :
+  `fn_p_stMiscFuncOnTypeOfWP` (0x46650) et `fn_p_stMiscProcOnTypeOfWP` (0x591c0) lisaient leur premier argument avec
+  une vue « liste de types » (`WP_tdstTypeOfWP`). C'est en fait un graphe : l'original parcourt `WP_tdstGraphNode`
+  (suivant +0, point +0x0c, type +0x10). En 32 bits c'est identique ; en natif la clé était lue dans la moitié basse
+  de `hFather` et le type d'un point valait toujours 0. Les événements du vol de Murfy sont portés par les types des
+  nœuds (graphe de 143 nœuds) : `CheckCapabilities(MiscFuncOnTypeOfWP(graphe, point), n)` lance les répliques
+  `VD_IN10_Murf_01_xx` et les textes, et le bit 15 (nœud 113) lance `cine_intro10_01` puis la fin. Les deux
+  fonctions sont réécrites avec les vrais types (assembleur PowerPC inchangé, asmdiff). La fin demande de piloter
+  Murfy à l'embranchement du nœud 24 : à confirmer en jouant.
+- **Musiques superposées** : au début d'un niveau, le thème est demandé deux fois dans la même image (boucle
+  d'initialisation, puis procédure 758). Le dorsal SDL3 tient maintenant le rôle du gestionnaire de thème (un seul
+  thème audible, fondu GetFadeLength ou relève en fin de partie, OnStop).
+- **Son 3D activé par défaut** dans le dorsal SDL3 (`R3_SOUND_3D=0` pour des sons plats) : les objets sonores sont
+  des entiers de la taille d'un pointeur dans tout le jeu. Sans 3D, tous les sons positionnés jouaient à plein
+  volume partout.
+- **Outil** : `-level:` (`R3_ARGS`) est sans effet en natif, le jeu charge menumap ; pour atteindre Intro_10, passer
+  par une nouvelle partie scriptée.
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

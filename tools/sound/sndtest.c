@@ -479,6 +479,29 @@ static void test_theme(void)
     R3SND_StopVoice(h);
     R3SND_SDL3_lRender(p_x, 512);
     R3SND_Update();
+    /* gestionnaire de thème : un seul thème audible. Le même thème demandé deux fois (début d'Intro_10 : boucle
+     * d'initialisation du niveau puis IA) : le second attend le fondu du premier (GetFadeLength 10 : 11 pas de
+     * 100 ms), puis part ; arrêter le thème audible abandonne aussi celui qui attend (OnStop). */
+    {
+        R3SND_Voice h1 = play(0x005b0000, 2, 0), h2 = play(0x005b0000, 2, 0), h3;
+
+        render_frames(p_x, RATE / 2);
+        check(R3SND_SDL3_iActiveVoices() == 1 && R3SND_VoiceState(h1) == R3SND_VOICE_PLAYING
+                  && R3SND_VoiceState(h2) == R3SND_VOICE_PLAYING,
+              "deux thèmes demandés : une seule voix mixée à 0,5 s, les deux « en cours » pour le jeu (%d voix)",
+              R3SND_SDL3_iActiveVoices());
+        render_frames(p_x, RATE);
+        check(R3SND_SDL3_iActiveVoices() == 1 && R3SND_VoiceState(h1) == R3SND_VOICE_ENDED
+                  && R3SND_VoiceState(h2) == R3SND_VOICE_PLAYING,
+              "fondu (1,1 s) : le premier thème fini, le second audible à 1,5 s");
+        h3 = play(0x005b0000, 2, 0);
+        render_frames(p_x, RATE / 4);
+        R3SND_StopVoice(h3);
+        render_frames(p_x, RATE / 4);
+        check(R3SND_SDL3_iActiveVoices() == 0 && R3SND_VoiceState(h2) == R3SND_VOICE_ENDED
+                  && R3SND_VoiceState(h3) == R3SND_VOICE_ENDED,
+              "arrêt du thème en attente pendant le fondu : plus aucun thème (OnStop)");
+    }
     R3SND_UnloadBank("THEMETEST");
     free(p_x);
 }

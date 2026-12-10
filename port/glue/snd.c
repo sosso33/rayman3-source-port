@@ -1268,6 +1268,22 @@ static void r3snd_vStoreCurrentTheme(r3snd_tdstEvent *p_stEvent)
         SND_g_hCurrentTheme = (SND_tduRefEvt)(uintptr_t)p_stEvent;
 }
 
+/* R3_SOUND_TRACE=1 : chaque requête (événement, type d'objet sonore, objet, canal, résultat) sur la sortie */
+char *getenv(const char *szName);
+static int r3snd_bTrace(void)
+{
+    static int iTrace = -1;
+
+    if (iTrace < 0) {
+        const char *sz = getenv("R3_SOUND_TRACE");
+        iTrace = sz != NULL && sz[0] != '\0' && sz[0] != '0';
+    }
+    return iTrace;
+}
+
+static ubiS32 r3snd_lSendRequest(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType, void *hEvent,
+                                 ubiS32 lPriority, void (*p_fnEnd)(ubiS32));
+
 /* 0x1e3000 : requête de son. lObject : objet sonore (superobjet, -1 : aucun) ; lVoice : objet du canal (-1) ;
  * lType : type d'objet sonore (SND_g_lObjectType…) ; hEvent : événement (pointeur rendu par
  * SND_fn_pstGetBlockEventFromId, éventuellement réduit à 32 bits) ; p_fnEnd : appelée avec la poignée à la fin.
@@ -1275,6 +1291,24 @@ static void r3snd_vStoreCurrentTheme(r3snd_tdstEvent *p_stEvent)
  * SND_g_lCurrentSoundHandle (sauf si la section du module est occupée). */
 ubiS32 SND_fn_s32SendRequestSound(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType, void *hEvent, ubiS32 lPriority,
                                   void (*p_fnEnd)(ubiS32))
+{
+    ubiS32 lResult = r3snd_lSendRequest(lObject, lVoice, lType, hEvent, lPriority, p_fnEnd);
+
+    if (r3snd_bTrace()) {
+        r3snd_tdstEvent *p_stEvent = r3snd_p_stEventFromRef((uintptr_t)hEvent);
+
+        printf("[son] requête évt %08x (genre %d%s) type %d objet %08x canal %08x -> %d\n",
+               p_stEvent != NULL ? p_stEvent->ulId : 0xFFFFFFFFu, p_stEvent != NULL ? (int)p_stEvent->stData.lType : -9,
+               p_stEvent != NULL && p_stEvent->stInfo.bIsTheme ? ", thème" : "", (int)lType, (unsigned)lObject,
+               (unsigned)lVoice, (int)lResult);
+        if (p_stEvent == NULL && hEvent != NULL)
+            printf("[son]   référence inconnue %016llx\n", (unsigned long long)(uintptr_t)hEvent);
+    }
+    return lResult;
+}
+
+static ubiS32 r3snd_lSendRequest(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType, void *hEvent,
+                                 ubiS32 lPriority, void (*p_fnEnd)(ubiS32))
 {
     ubiS32 lResult = R3SND_C_lNoHandle;
     r3snd_tdstEvent *p_stEvent;
@@ -1348,6 +1382,11 @@ ubiS32 SND_fn_s32SendRequestSemaphoreSound(ubiS32 lSemaphore, R3_intptr_t lObjec
         lHandle = SND_fn_s32SendRequestSound(lObject, lVoice, lType, hEvent, lPriority, p_fnEnd);
         if (p_stSem != NULL && lHandle != R3SND_C_lNoHandle)
             r3snd_bAddRequest(p_stSem, lObject, lType, lHandle);
+    } else if (r3snd_bTrace()) {
+        r3snd_tdstEvent *p_stEvent = r3snd_p_stEventFromRef((uintptr_t)hEvent);
+
+        printf("[son] requête évt %08x refusée : sémaphore %d plein\n",
+               p_stEvent != NULL ? p_stEvent->ulId : 0xFFFFFFFFu, (int)lSemaphore);
     }
     r3snd_vLeave();
     return lHandle;
@@ -1625,3 +1664,4 @@ void fn_vInitDefaultValuesForSoundVolumes(void)
     GAM_g_stOptions.lMenuVolume = 90;
     SND_fn_vSetVolumeLineSound(GAM_g_lSoundLineMenu, 90);
 }
+

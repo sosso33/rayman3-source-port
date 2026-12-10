@@ -483,26 +483,28 @@ tdstNodeInterpret *fn_p_stPersoCapabilityFunction(HIE_tdstSuperObject *hSO, tdst
     return p_stNode;
 }
 
-/* 0x46650 — valeur associée à une clé dans une liste chaînée de types de points de passage (0 si absente) */
+/* 0x46650 — type du point de passage (argument 2) dans le graphe (argument 1) : m_lTypeOfWP de son nœud (0 si le
+ * point n'est pas dans le graphe). Les arguments sont un graphe et un point (variables de l'IA), et non une liste
+ * chaînée de types : l'original parcourt les nœuds du graphe (suivant en +0, point en +0x0c, type en +0x10). */
 tdstNodeInterpret *fn_p_stMiscFuncOnTypeOfWP(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                              tdstGetSetParam *p_stParam)
 {
-    WP_tdstTypeOfWP **p_hList;
-    WP_tdstTypeOfWP *p_stElement;
-    WP_tdstTypeOfWP *p_stFound = NULL;
-    ubiU32 ulKey;
+    WP_tdstGraph *hGraph;
+    WP_tdstGraphNode *hNode;
+    WP_tdstGraphNode *hFound = NULL;
+    WP_tdstWayPoint *hWayPoint;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-    p_hList = (WP_tdstTypeOfWP **)p_stParam->uParam.pValue;
+    hGraph = (WP_tdstGraph *)p_stParam->uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
-    ulKey = p_stParam->uParam.lValue;
-    for (p_stElement = *p_hList; p_stElement != NULL; p_stElement = p_stElement->p_stNext) {
-        if (p_stElement->ulType == ulKey) {
-            p_stFound = p_stElement;
+    hWayPoint = (WP_tdstWayPoint *)p_stParam->uParam.pValue;
+    for (hNode = hGraph->hFirstElement; hNode != NULL; hNode = hNode->hNextBrother) {
+        if (hNode->m_hWayPoint == hWayPoint) {
+            hFound = hNode;
             break;
         }
     }
-    p_stParam->uParam.lValue = p_stFound != NULL ? p_stFound->ulCapabilities : 0;
+    p_stParam->uParam.lValue = hFound != NULL ? hFound->m_lTypeOfWP : 0;
     p_stParam->eType = AI_C_eGetSetTypeCapability;
     return p_stNode;
 }

@@ -235,52 +235,55 @@ tdstNodeInterpret *fn_p_stTractionFactorProcedure(HIE_tdstSuperObject *hSO, tdst
     return p_stNode;
 }
 
-/* 0x591c0 — drapeaux d'une liste de types de points de passage (arguments : liste, type cherché, masque, mode).
- * Mode 2 : masque retiré de tous ; 3 : tous remis à zéro ; puis, pour l'élément du type cherché : 0 et 2
- * ajoutent le masque, 1 et 3 le posent, 4 le retirent, 5 remet à zéro. */
+/* 0x591c0 — types des nœuds d'un graphe (arguments : graphe, point de passage, masque, mode). Mode 2 : masque retiré
+ * de tous les nœuds ; 3 : tous remis à zéro ; puis, pour le nœud du point : 0 et 2 ajoutent le masque, 1 et 3 le
+ * posent, 4 le retirent, 5 remet à zéro. Comme fn_p_stMiscFuncOnTypeOfWP, l'original parcourt les nœuds du graphe
+ * (suivant en +0, point en +0x0c, type en +0x10). */
 tdstNodeInterpret *fn_p_stMiscProcOnTypeOfWP(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
-    WP_tdstTypeOfWP **p_hList, *p_stItem, *p_stFound = NULL;
-    ubiU32 ulType, ulMask;
+    WP_tdstGraph *hGraph;
+    WP_tdstGraphNode *hNode, *hFound = NULL;
+    WP_tdstWayPoint *hWayPoint;
+    ubiU32 ulMask;
     ubiU8 ucMode;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    p_hList = (WP_tdstTypeOfWP **)stParam.uParam.pValue;
+    hGraph = (WP_tdstGraph *)stParam.uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
-    ulType = stParam.uParam.lValue;
+    hWayPoint = (WP_tdstWayPoint *)stParam.uParam.pValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     ulMask = stParam.uParam.lValue;
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     ucMode = (ubiU8)stParam.uParam.lValue;
-    for (p_stItem = *p_hList; p_stItem != NULL; p_stItem = p_stItem->p_stNext) {
-        if (p_stItem->ulType == ulType) {
-            p_stFound = p_stItem;
+    for (hNode = hGraph->hFirstElement; hNode != NULL; hNode = hNode->hNextBrother) {
+        if (hNode->m_hWayPoint == hWayPoint) {
+            hFound = hNode;
             break;
         }
     }
     if (ucMode == 2)
-        for (p_stItem = *p_hList; p_stItem != NULL; p_stItem = p_stItem->p_stNext)
-            p_stItem->ulCapabilities &= ~ulMask;
+        for (hNode = hGraph->hFirstElement; hNode != NULL; hNode = hNode->hNextBrother)
+            hNode->m_lTypeOfWP &= ~ulMask;
     if (ucMode == 3)
-        for (p_stItem = *p_hList; p_stItem != NULL; p_stItem = p_stItem->p_stNext)
-            p_stItem->ulCapabilities = 0;
-    if (p_stFound == NULL)
+        for (hNode = hGraph->hFirstElement; hNode != NULL; hNode = hNode->hNextBrother)
+            hNode->m_lTypeOfWP = 0;
+    if (hFound == NULL)
         return p_stNode;
     switch (ucMode) {
     case 0:
     case 2:
-        p_stFound->ulCapabilities |= ulMask;
+        hFound->m_lTypeOfWP |= ulMask;
         break;
     case 1:
     case 3:
-        p_stFound->ulCapabilities = ulMask;
+        hFound->m_lTypeOfWP = ulMask;
         break;
     case 4:
-        p_stFound->ulCapabilities &= ~ulMask;
+        hFound->m_lTypeOfWP &= ~ulMask;
         break;
     case 5:
-        p_stFound->ulCapabilities = 0;
+        hFound->m_lTypeOfWP = 0;
         break;
     }
     return p_stNode;

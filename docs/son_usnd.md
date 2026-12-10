@@ -212,6 +212,14 @@ Remarques sur ces quatre jeux :
 
 ### Marqueurs (sens usnd vers le jeu)
 
+- Emplacement de marqueur : 40 octets dans les données, soit un nom de 32 octets, un pointeur vers un tampon et une
+  taille. `CMusicMarkerNotifTarget::fv_vVarChanged` (0x1e6ab0), appelé quand `sMarker` du Themeactor change : pour
+  les emplacements 0 à n−2, si le nom de l'emplacement est un préfixe du marqueur (`strncmp` sur la longueur du
+  nom), son tampon est vidé puis reçoit le marqueur (taille − 1) ; le dernier emplacement reçoit toujours le dernier
+  marqueur. En natif : noms retournés par mots sur les données Mac (champ `aUnknown00` traité comme inconnu par le
+  chargeur), et `r3snd_vPollMarkers` est à réécrire (il écrit un entier à la place du pointeur, au pas de 40 octets
+  au lieu de 48).
+
 - `SND_g_cLastMarker` : dernier phonème de la voix en cours. `fn_vPlayNewLipsSynchro` (`lips_v7.c`) le lit pour
   **synchroniser les lèvres**. La procédure de son « lèvres » le remet à 42 (aucun) avant chaque réplique.
 - Emplacements de marqueurs musicaux (`SND_fn_p_stSetMusicMarkerSlots`, champ `lMarker` en +0x20) : la fonction
@@ -295,10 +303,8 @@ synchronisation suivante et elle est « en cours » dès la requête.
 - **Signatures discordantes entre fichiers.** `uEvent` est déclaré `ubiS32` dans `cine.h` et `gam_dynhie.c`, mais
   `void *` ailleurs ; `lObject` est `HIE_tdstSuperObject *` dans `events.c`. Sous l'ABI arm64, les 32 bits hauts
   d'un `int` passé à la place d'un pointeur sont indéfinis : la colle ne se fie qu'aux 32 bits bas des deux.
-- **Objets sonores rangés dans un `ubiS32`** (superobjets tronqués). C'est sans conséquence tant que l'identifiant
-  ne sert que de clé, ce qui est le cas de la colle avec le dorsal null. Mais les rappels du jeu (`soundobj.c`) le
-  reconvertissent en pointeur. **Un dorsal qui demande la 3D plantera tant que les superobjets ne sont pas
-  adressables sur 32 bits** : arène basse, ou table d'indices.
+- **Objets sonores** : ils passent désormais sur des entiers de la taille d'un pointeur (`R3_intptr_t`) dans tous
+  les appelants et rappels du jeu. La 3D du dorsal SDL3 est active par défaut et a été vérifiée dans Intro_10.
 
 ## Écarts et incertitudes
 

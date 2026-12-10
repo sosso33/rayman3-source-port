@@ -264,10 +264,22 @@ int R3ST_bOpen(R3ST_Theme *t, const R3SB_Object *p_stProgram)
         const uint8_t *e = t->p_ucCode + ulTable + i;
         uint32_t ulName = r3st_ulU32(e + 12);
 
-        if (ulName + sizeof "GetNextPart" <= ulStrSize
-            && memcmp(t->p_ucCode + ulStrings + ulName, "GetNextPart", sizeof "GetNextPart") == 0) {
-            t->ulNextOff = r3st_ulU32(e);
-            t->ulNextLen = r3st_ulU32(e + 4);
+        const char *szName = (const char *)t->p_ucCode + ulStrings + ulName;
+        uint32_t ulOff = r3st_ulU32(e), ulLen = r3st_ulU32(e + 4);
+
+        if ((uint64_t)ulOff + ulLen > t->ulCodeSize)
+            continue;
+        if (ulName + sizeof "GetNextPart" <= ulStrSize && memcmp(szName, "GetNextPart", sizeof "GetNextPart") == 0) {
+            t->ulNextOff = ulOff;
+            t->ulNextLen = ulLen;
+        } else if (ulName + sizeof "GetFadeLength" <= ulStrSize
+                   && memcmp(szName, "GetFadeLength", sizeof "GetFadeLength") == 0) {
+            t->ulFadeOff = ulOff;
+            t->ulFadeLen = ulLen;
+        } else if (ulName + sizeof "GetThemeVolume" <= ulStrSize
+                   && memcmp(szName, "GetThemeVolume", sizeof "GetThemeVolume") == 0) {
+            t->ulVolOff = ulOff;
+            t->ulVolLen = ulLen;
         }
     }
     if (t->ulNextLen == 0 || (uint64_t)t->ulNextOff + t->ulNextLen > t->ulCodeSize)
@@ -298,4 +310,39 @@ int R3ST_bNextPart(R3ST_Theme *t, uint32_t *p_ulResId, int32_t *p_lTransition)
     *p_lTransition = (int32_t)r3st_ulU32(stCtx.a_ucFormals + 8);
     t->ulParts++;
     return 1;
+}
+
+/* Gestionnaire sans argument d'entrée qui écrit son paramètre de sortie 0 (4 octets) ; 0 si absent ou en échec */
+static int r3st_bRunOut(R3ST_Theme *t, uint32_t ulOff, uint32_t ulLen, uint32_t *p_ulOut)
+{
+    static r3st_tdstCtx stCtx;               /* fil du jeu seulement */
+
+    if (!t->bOk || ulLen == 0)
+        return 0;
+    memset(&stCtx, 0, sizeof stCtx);
+    stCtx.t = t;
+    if (!r3st_bRun(&stCtx, ulOff, ulLen))
+        return 0;
+    *p_ulOut = r3st_ulU32(stCtx.a_ucFormals);
+    return 1;
+}
+
+int32_t R3ST_lFadeLength(R3ST_Theme *t)
+{
+    uint32_t ul;
+
+    if (!r3st_bRunOut(t, t->ulFadeOff, t->ulFadeLen, &ul) || (int32_t)ul <= 0 || (int32_t)ul > 600)
+        return 10;
+    return (int32_t)ul;
+}
+
+float R3ST_xThemeVolume(R3ST_Theme *t)
+{
+    uint32_t ul;
+    float x;
+
+    if (!r3st_bRunOut(t, t->ulVolOff, t->ulVolLen, &ul))
+        return 0.0f;
+    memcpy(&x, &ul, sizeof x);
+    return (x == x && x > -100.0f && x < 24.0f) ? x : 0.0f;
 }

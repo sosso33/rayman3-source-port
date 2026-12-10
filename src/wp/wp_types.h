@@ -65,7 +65,8 @@ struct WPG_tdstListOfGraphs {
     WPG_tdstListOfGraphs *hNext;                     /* +0x04 */
 };
 
-/* Élément d'une liste de types de points de passage (liste chaînée : type, capacités associées) */
+/* Ancienne vue, plus employée : fn_p_stMiscFuncOnTypeOfWP et fn_p_stMiscProcOnTypeOfWP la prenaient pour une liste de
+ * types ; c'est en fait WP_tdstGraphNode vu en 32 bits (suivant +0, point +0x0c, type +0x10). Fausse en natif. */
 typedef struct WP_tdstTypeOfWP {
     struct WP_tdstTypeOfWP *p_stNext;                /* +0x00 */
     ubiU8 aUnknown04[8];

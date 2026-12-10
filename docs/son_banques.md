@@ -401,6 +401,14 @@ la même ressource que le « jouer » correspondant. **`mfn_bPlay` (0x1e4aa0) :*
 Le déroulé exact de `GetNextPart` pour plusieurs parties (intro, boucle, ordre, sortie) reste à lire dans le
 byte-code.
 
+
+**Dorsal SDL3 (2026-12-10)** : il reprend ce gestionnaire. Un seul thème est audible. Un thème demandé pendant qu'un
+autre joue attend, muet mais en cours pour le jeu. Selon la transition de la partie en cours : fondu (OnTimer :
+100 ms × (GetFadeLength + 1), volume − (5/n·(j−1))² dB, puis arrêt et départ du nouveau) ou relève à la fin de la
+partie (OnEndPart, sans trou). Un thème qui attendait est remplacé par le suivant. Arrêter le thème en attente ou le
+thème audible arrête l'audible (OnStop). GetThemeVolume donne le volume du thème. Restent à faire : GetOutroPart et
+les marqueurs. Exemple : `Play_MIt_Mur_01Flight` (programme de 4 405 octets, hors modèle) enchaîne 27 états puis
+revient à l'état 2 ; il ne finit jamais seul.
 ## 5. Lecteur de référence : `tools/sound/hxread.py`
 
 ```
