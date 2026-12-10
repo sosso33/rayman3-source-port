@@ -1667,9 +1667,11 @@ static void r3d_vWritePixel(ubiU8 *p, ubiU32 f, ubiU32 v)
 }
 
 /* Ordre des octets des images source de D3DXLoadSurfaceFromMemory : le code de référence est celui du Mac, dont
- * l'enveloppe Direct3D lisait les formats de 16 et 32 bits en mots du PowerPC (gros-boutistes : A, R, G, B pour
- * A8R8G8B8) ; les images des fichiers GF du Mac arrivent ainsi (vérifié sur les textures du menu). Le 24 bits reste
- * B, G, R. R3_TEX_NATIVE_WORDS=1 : mots de l'hôte (à confirmer pour les données PC). */
+ * l'enveloppe Direct3D lisait les formats de 16, 24 et 32 bits en mots du PowerPC (gros-boutistes : A, R, G, B pour
+ * A8R8G8B8, R, G, B pour R8G8B8). Le chargeur GF du Mac (FIL_fn_vLoadGFFromConcatFileWithoutInvertPicture) range
+ * les plans du fichier (B, V, R[, A]) à rebours dans chaque point : A, R, V, B en 32 bits, R, V, B en 24 bits.
+ * Lire le 24 bits en B, V, R échangeait rouge et bleu sur toutes les textures 888 (lums rouges bleus, forêt
+ * violette). R3_TEX_NATIVE_WORDS=1 : mots de l'hôte (à confirmer pour les données PC). */
 static int r3d_bSourceWordsBigEndian(void)
 {
     static int iBig = -1;
@@ -1692,7 +1694,7 @@ static ubiS32 r3d_lLoadSurface(int bBigWords, void *p_stDstSurface, const void *
     ubiS32 dx0 = rd ? rd[0] : 0, dy0 = rd ? rd[1] : 0, dx1 = rd ? rd[2] : (ubiS32)d->ulWidth, dy1 = rd ? rd[3] : (ubiS32)d->ulHeight;
     ubiS32 sx0 = rs ? rs[0] : 0, sy0 = rs ? rs[1] : 0, sx1 = rs ? rs[2] : dx1 - dx0, sy1 = rs ? rs[3] : dy1 - dy0;
     ubiU32 ulSrcBpp = r3d_ulBpp(eSrcFormat), ulDstBpp = r3d_ulBpp(d->eFormat);
-    int bSwap = (ulSrcBpp == 2 || ulSrcBpp == 4) && bBigWords;
+    int bSwap = (ulSrcBpp == 2 || ulSrcBpp == 3 || ulSrcBpp == 4) && bBigWords;   /* mots gros-boutistes, 24 bits compris */
     (void)p_stDstPalette; (void)p_stSrcPalette; (void)ulFilter;
     if (dx1 <= dx0 || dy1 <= dy0 || sx1 <= sx0 || sy1 <= sy0)
         return D3D_OK;

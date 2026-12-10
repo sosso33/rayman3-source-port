@@ -213,7 +213,7 @@ d'emplacements :
   Relevé : `R3_D3D_STATS=1`. Captures : `R3_RENDER_CAPTURE=n1,n2,…` et `R3_RENDER_CAPTURE_DIR`. Textures :
   `R3_D3D_TEXDUMP=dossier`.
   - Images source de `D3DXLoadSurfaceFromMemory` en 16 et 32 bits lues en mots gros-boutistes (convention de
-    l'enveloppe Direct3D du Mac, « IndirectX » ; les GF 8888 du Mac arrivent en A, R, G, B) ; 24 bits en B, G, R.
+    l'enveloppe Direct3D du Mac, « IndirectX » ; les GF 8888 du Mac arrivent en A, R, G, B) ; 24 bits en R, G, B (mot gros-boutiste, plans GF rangés à rebours).
     `R3_TEX_NATIVE_WORDS=1` pour des données en mots de l'hôte (données PC : à vérifier).
   - Pas nul dans `DrawPrimitiveUP` : taille du FVF courant, comme IndirectX (quad de copie de `gli_2d.c`).
 - Relevé du menu (menumap, 600 images) : `DrawIndexedPrimitive` seulement (plus 14 `DrawPrimitiveUP`), listes et
@@ -645,6 +645,12 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   Règles `_octree_bases` (plus grand index d'élément des feuilles + 1) et `_octree_faces` (longueur de la liste) dans
   `schema/geometrie.py` et `r3_loader_rules.c`. Le traducteur de référence traduit aussi `aPad1c` en pointeur, comme
   le chargeur C le faisait déjà (la comparaison passait avec un `ldrtest` plus ancien).
+- **Lums rouges bleus, forêt bleutée** : les textures de 24 bits (GF 888, la plupart des décors et personnages)
+  avaient le rouge et le bleu échangés. Le chargeur GF du Mac (`FIL_fn_vLoadGFFromConcatFileWithoutInvertPicture`)
+  range les plans du fichier (B, V, R[, A]) à rebours dans chaque point : A, R, V, B en 32 bits, mais R, V, B en
+  24 bits, qu'IndirectX lisait comme un mot gros-boutiste. `D3DXLoadSurfaceFromMemory` retourne désormais aussi les
+  points de 3 octets (`port/glue/d3d8.c`, `r3d_lLoadSurface`). Les textures 8888 des menus et les surfaces de copie
+  (logo, vignettes) n'étaient pas touchées.
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).
