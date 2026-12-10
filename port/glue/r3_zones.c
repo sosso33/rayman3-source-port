@@ -21,6 +21,10 @@ void *SND_fn_pstGetBlockEventFromId(ubiU32 ulId);
 
 static r3l_world *r3n_g_pWorld;
 static int r3n_g_bBigEndian = -1;
+
+/* Ordre des octets des données chargées (1 : gros-boutistes, Mac) : pour les octets que le chargeur laisse tels quels
+ * (ex. tête des listes de faces des octrees, src/col/col.h) */
+int R3GLUE_bDataBigEndian(void) { return r3n_g_bBigEndian == 1; }
 static ubiU32 r3n_g_a_ulChecksum[R3L_NZONES];
 
 static int r3n_bVerbose(void)

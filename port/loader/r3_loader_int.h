@@ -165,6 +165,7 @@ struct r3l_world {
     r3l_zone *z[R3L_NZONES];
     /* pointeurs externes écrits */
     int ext_applied;
+    r3l_zone *retired_transit;   /* zone de transition du niveau déchargé, libérée au déchargement suivant */
     void **ext_slot; uint8_t *ext_size; uint64_t *ext_old; uint32_t next;
 };
 

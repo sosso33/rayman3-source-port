@@ -29,7 +29,7 @@ AI_g_ucCurrentPadNumber	0x16faf0	1	ubiU8 : manette dont l'IA lit ou écrit les c
 AI_g_bTraceOn	0x4450	4	ubiS32 : trace des scripts active (procédure Trace ; supposé)
 MEC_g_xMechanicParam327	0x10e8c	4	MTH_tdxReal : paramètre de la mécanique fixé par la procédure de l'IA 327 (lu par MEC_p_stDynamicsBaseMechanics ; rôle inconnu)
 MEC_g_xMechanicParam328	0x10e90	4	MTH_tdxReal : paramètre de la mécanique fixé par la procédure de l'IA 328 (rôle inconnu)
-GAM_g_szSaveLevelName	0x24c4e4	4	char[] : niveau mémorisé (fn_vSetLevelName, sauvegarde ; retour du menu de la carte : procédure de l'IA 99 ; taille inconnue)
+GAM_g_szSaveLevelName	0x24c4e4	20	char[] : niveau mémorisé (fn_vSetLevelName, sauvegarde ; retour du menu de la carte : procédure de l'IA 99 ; taille inconnue) ; 20 octets : jusqu à SAV2_g_ulWarnedUserAboutAutoSave, = SAV2_tdstHeader.szLevelName[20]
 AI_g_bJumpExtraHeight	0x1ef190	4	ubiS32 : marge de hauteur ajoutée au saut calculé par fn_p_ComputeJumpImpulsion (supposé ; seul usage)
 SECT_g_stForcedFogColor	0x19b1c0	16	GEO_tdstColor : couleur du brouillard imposé (GLI_vSetFog2 quand SECT_g_cFogForced ; procédure de l'IA 45)
 SECT_g_xForcedFogBlendFar	0x19b1d0	4	MTH_tdxReal : brouillard imposé, fondu lointain (3e argument de GLI_vSetFog2)

@@ -60,6 +60,14 @@ typedef struct tdstGetSetParam {
     ubiS32 eType;                         /* +0x0c type de la valeur (AI_C_eGetSetType…) */
 } tdstGetSetParam;
 R3_CHECK_OFFSET(tdstGetSetParam, eType, 0xc);
+/* Valeur nulle d'un paramètre de type référence (perso, super-objet, action…) : en natif, le pointeur entier
+ * (8 octets ; écrire lValue laisserait les 4 octets hauts d'une valeur précédente) ; sur la cible d'origine, le mot
+ * (assembleur inchangé) */
+#ifdef R3_NATIVE
+#define AI_M_vSetNullRefParam(p_stParam) ((p_stParam)->uParam.pValue = NULL)
+#else
+#define AI_M_vSetNullRefParam(p_stParam) ((p_stParam)->uParam.lValue = 0)
+#endif
 
 /* Types des valeurs (tdstGetSetParam.eType ; noms supposés d'après l'usage) */
 #define AI_C_eGetSetTypeFrequency 3           /* (supposé) */

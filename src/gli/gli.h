@@ -45,6 +45,7 @@ R3_CHECK_OFFSET(GEO_tdstVisualSet, lNumberOfRLI, 0x14);
 
 /* Vue de GEO_tdstElementIndexedTriangles étendue au champ +0x48 qu'utilise GLI (geo.h s'arrête à +0x30).
  * Champ à ajouter dans src/geo/geo.h. */
+#ifndef R3_NATIVE
 typedef struct GLI_tdstIndexedTrianglesView {
     GLI_tdhMaterial hMaterial;               /* +0x00 */
     ubiU8 aOtherFields04[0x1c - 0x04];       /* +0x04 champs décrits dans geo.h */
@@ -53,6 +54,20 @@ typedef struct GLI_tdstIndexedTrianglesView {
     ubiU8 aOtherFields20[0x48 - 0x20];       /* +0x20 champs décrits dans geo.h */
     ubiU32 ulMultiTextureMode;               /* +0x48 GLI_C_ulMultiTexture… (nom supposé) */
 } GLI_tdstIndexedTrianglesView;
+#else
+/* Natif : même vue aux décalages natifs de GEO_tdstElementIndexedTriangles (pointeurs de 8 octets ; le pointeur des
+ * arêtes occupe aPad1c, comme le chargeur le traduit) */
+#define GLI_M_ulITOffset(f) __builtin_offsetof(GEO_tdstElementIndexedTriangles, f)
+typedef struct GLI_tdstIndexedTrianglesView {
+    GLI_tdhMaterial hMaterial;
+    ubiU8 aOtherFields04[GLI_M_ulITOffset(aPad1c) - sizeof(GLI_tdhMaterial)];
+    ubiS16 *d_xListOfFacesEdges;
+    ubiU8 aOtherFields20[GLI_M_ulITOffset(ulMultiTextureMode) - GLI_M_ulITOffset(aPad1c) - sizeof(ubiS16 *)];
+    ubiU32 ulMultiTextureMode;
+} GLI_tdstIndexedTrianglesView;
+_Static_assert(__builtin_offsetof(GLI_tdstIndexedTrianglesView, ulMultiTextureMode) ==
+                   __builtin_offsetof(GEO_tdstElementIndexedTriangles, ulMultiTextureMode), "vue native");
+#endif
 R3_CHECK_OFFSET(GLI_tdstIndexedTrianglesView, d_xListOfFacesEdges, 0x1c);
 R3_CHECK_OFFSET(GLI_tdstIndexedTrianglesView, ulMultiTextureMode, 0x48);
 
@@ -533,12 +548,17 @@ typedef struct GLI_tdstBigBossLifeBars_ {
 } GLI_tdstBigBossLifeBars;
 
 /* Champs de GEO_tdstGeometricObject utilisés par le contour (dans le bourrage de geo.h, à y ajouter) */
+#ifndef R3_NATIVE
 typedef struct GLI_tdstGeometricObjectOutlineView {
     ubiU8 aUnknown0[0x3c];
     void *p_vOutlineEdges;                   /* +0x3c arêtes de l'objet (GLI_tdstEdge, calculées à la demande) */
     ubiS16 xNbOutlineEdges;                  /* +0x40 */
     ubiU8 bOutlineOn;                        /* +0x42 */
 } GLI_tdstGeometricObjectOutlineView;
+#else
+/* Natif : les champs du contour sont ceux de GEO_tdstGeometricObject, aux décalages natifs */
+typedef GEO_tdstGeometricObject GLI_tdstGeometricObjectOutlineView;
+#endif
 R3_CHECK_OFFSET(GLI_tdstGeometricObjectOutlineView, bOutlineOn, 0x42);
 #define GLI_M_OutlineView(p_stObj) ((GLI_tdstGeometricObjectOutlineView *)(p_stObj))
 
@@ -593,6 +613,13 @@ typedef struct GLI_tdstElementSpriteView {
     GEO_tdstGeometricObject *p_stObject;     /* +0x0c objet auquel appartient l'élément (supposé) */
 } GLI_tdstElementSpriteView;
 R3_CHECK_OFFSET(GLI_tdstElementSpriteView, p_stObject, 0x0c);
+#ifdef R3_NATIVE
+/* Natif : GEO_tdstElementSprites est chargé à sa taille native (16 octets), sans place pour le pointeur que
+ * l'original range en +0x0c (p_stObject : écrit à +16 en natif, hors de l'objet) ; il est gardé dans une table à
+ * part (gli_v7.c) */
+void GLI_fn_vSetSpriteElementObject(GLI_tdstElementSpriteView *p_stElement, GEO_tdstGeometricObject *p_stObj);
+GEO_tdstGeometricObject *GLI_fn_pGetSpriteElementObject(GLI_tdstElementSpriteView *p_stElement);
+#endif
 
 
 /* Attributs d'un périphérique d'affichage, copiés par GLD_bGetDeviceAttributes : src/gld/gld.h */

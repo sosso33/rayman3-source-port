@@ -341,7 +341,7 @@ void fn_vReinitAnimsStackSizes(void)
 #endif
 tdstA3dDeformationBone A3D_g_a_stDeformationBones[A3D_C_ulNbDeformationBones];   /* données+0x216dc8 */
 tdstPlayanimTempGeo A3D_g_a_stPlayanimTempGeo[A3D_C_ulNbPlayanimTempGeo];   /* données+0x21adc8 */
-MTH3D_tdstVector A3D_g_a_stPlayanimTempPoints[1];   /* données+0x22a1d0 */
+MTH3D_tdstVector A3D_g_a_stPlayanimTempPoints[11000];   /* données+0x22a1d0 */
 tdstA3dTransition A3D_g_a_stTransitions[C_lA3dNbTransitions];   /* données+0x20f178 */
 void *A3D_g_p_vTable384;   /* données+0x20f384 */
 void *A3D_g_p_vTable388;   /* données+0x20f388 */

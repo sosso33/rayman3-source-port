@@ -662,12 +662,20 @@ stDevice *INO_fn_hCreateDevice(ubiU16 uwType, ubiS16 swHistoricSize)
         break;
     case INO_C_uwTypeJoystickDevice:
         ulCapsSize = 108;
+#ifndef R3_NATIVE
         ulStateSize = 44;
+#else
+        ulStateSize = sizeof(INO_tdstJoyState) > 44 ? sizeof(INO_tdstJoyState) : 44;
+#endif
         ulHistoricElementSize = sizeof(INO_tdstJoyHistoric);
         break;
     case INO_C_uwTypeMouseDevice:
         ulCapsSize = 108;
+#ifndef R3_NATIVE
         ulStateSize = 64;
+#else
+        ulStateSize = sizeof(INO_tdstMouseState) > 64 ? sizeof(INO_tdstMouseState) : 64;   /* natif : pointeur de fonction de 8 octets */
+#endif
         ulHistoricElementSize = sizeof(INO_tdstMouseHistoric);
         break;
     default:

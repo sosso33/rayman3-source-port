@@ -178,7 +178,7 @@ tdstNodeInterpret *fn_p_GetHierarchyLink(HIE_tdstSuperObject *hSO, tdstNodeInter
         hFather = hFather->hFather;
     } while (hFather != NULL && hFather->ulTypeOfLinkedObject != HIE_C_ulActor);
     if (hFather == NULL)
-        p_stParam->uParam.lValue = 0;
+        AI_M_vSetNullRefParam(p_stParam);
     else
         p_stParam->uParam.pValue = hFather->ulTypeOfLinkedObject == HIE_C_ulActor ? hFather->hLinkedObject : NULL;
     p_stParam->eType = AI_C_eGetSetTypePerso;

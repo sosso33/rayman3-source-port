@@ -714,7 +714,7 @@ ACP_tdxBool fn_bObjectTypeVoiceInfo(R3_intptr_t lObject, ubiS32 lUnused, char *s
 #endif
 #endif
 char GAM_g_a_szBinarizedLevelNames[100][GAM_C_ulLevelNameSize];   /* données+0x24c618 */
-ubiU8 GAM_g_a_ucDynSpoMatrices[26400];   /* données+0x24f010 */
+_Alignas(8) ubiU8 GAM_g_a_ucDynSpoMatrices[300 * 96];   /* données+0x24f010 ; natif : 300 entrées de 96 octets (pointeur de 8 octets, alignement), 26 400 octets dans l'original */
 ubiU8 GAM_g_bTransitionEnded;   /* données+0x255a3d */
 ubiU8 GAM_g_bTransitionStarted;   /* données+0x255a40 */
 ubiS32 GAM_g_lCurrentSnapShot = -1;   /* données+0x120f8 */

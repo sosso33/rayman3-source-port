@@ -195,7 +195,7 @@ tdstNodeInterpret *fn_p_stMainActorKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInt
 tdstNodeInterpret *fn_p_stNoVMTKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
 {
     (void)hSO;
-    p_stParam->uParam.lValue = 0;
+    AI_M_vSetNullRefParam(p_stParam);
     p_stParam->eType = AI_C_eGetSetTypeVisualMaterial;
     return p_stNode;
 }
@@ -204,7 +204,7 @@ tdstNodeInterpret *fn_p_stNoVMTKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpr
 tdstNodeInterpret *fn_p_stNoGMTKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
 {
     (void)hSO;
-    p_stParam->uParam.lValue = 0;
+    AI_M_vSetNullRefParam(p_stParam);
     p_stParam->eType = AI_C_eGetSetTypeGameMaterial;
     return p_stNode;
 }
@@ -213,7 +213,7 @@ tdstNodeInterpret *fn_p_stNoGMTKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpr
 tdstNodeInterpret *fn_p_stNoGraphKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
 {
     (void)hSO;
-    p_stParam->uParam.lValue = 0;
+    AI_M_vSetNullRefParam(p_stParam);
     p_stParam->eType = AI_C_eGetSetTypeGraph;
     return p_stNode;
 }
@@ -240,7 +240,7 @@ tdstNodeInterpret *fn_p_stEmptyTextKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInt
 tdstNodeInterpret *fn_p_stNowhereKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
 {
     (void)hSO;
-    p_stParam->uParam.lValue = 0;
+    AI_M_vSetNullRefParam(p_stParam);
     p_stParam->eType = AI_C_eGetSetTypeWayPointRef;
     return p_stNode;
 }
@@ -249,7 +249,7 @@ tdstNodeInterpret *fn_p_stNowhereKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInter
 tdstNodeInterpret *fn_p_stNobodyKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
 {
     (void)hSO;
-    p_stParam->uParam.lValue = 0;
+    AI_M_vSetNullRefParam(p_stParam);
     p_stParam->eType = AI_C_eGetSetTypePerso;
     return p_stNode;
 }
@@ -258,7 +258,7 @@ tdstNodeInterpret *fn_p_stNobodyKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterp
 tdstNodeInterpret *fn_p_stNoSoundEventKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
 {
     (void)hSO;
-    p_stParam->uParam.lValue = 0;
+    AI_M_vSetNullRefParam(p_stParam);
     p_stParam->eType = AI_C_eGetSetTypeSoundEvent;
     return p_stNode;
 }
@@ -267,7 +267,7 @@ tdstNodeInterpret *fn_p_stNoSoundEventKeyWord(HIE_tdstSuperObject *hSO, tdstNode
 tdstNodeInterpret *fn_p_stNoSuperObjectKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
 {
     (void)hSO;
-    p_stParam->uParam.lValue = 0;
+    AI_M_vSetNullRefParam(p_stParam);
     p_stParam->eType = AI_C_eGetSetTypeSuperObject;
     return p_stNode;
 }
@@ -276,7 +276,7 @@ tdstNodeInterpret *fn_p_stNoSuperObjectKeyWord(HIE_tdstSuperObject *hSO, tdstNod
 tdstNodeInterpret *fn_p_stNoInputKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
 {
     (void)hSO;
-    p_stParam->uParam.lValue = 0;
+    AI_M_vSetNullRefParam(p_stParam);
     p_stParam->eType = AI_C_eGetSetTypeButton;
     return p_stNode;
 }
@@ -285,7 +285,7 @@ tdstNodeInterpret *fn_p_stNoInputKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInter
 tdstNodeInterpret *fn_p_stNoActionKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
 {
     (void)hSO;
-    p_stParam->uParam.lValue = 0;
+    AI_M_vSetNullRefParam(p_stParam);
     p_stParam->eType = AI_C_eGetSetTypeAction;
     return p_stNode;
 }
@@ -294,7 +294,7 @@ tdstNodeInterpret *fn_p_stNoActionKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInte
 tdstNodeInterpret *fn_p_stNoSOLinksWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
 {
     (void)hSO;
-    p_stParam->uParam.lValue = 0;
+    AI_M_vSetNullRefParam(p_stParam);
     p_stParam->eType = AI_C_eGetSetTypeSOLinks;
     return p_stNode;
 }

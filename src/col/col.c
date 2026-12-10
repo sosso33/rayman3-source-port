@@ -945,7 +945,7 @@ void COL_fn_vCollideStaticElementSpheresWithStaticOctree(COL_tdstGVForCollision 
 
         for (xNode = 0; xNode < p_stGV->xNbSelectedNodes; xNode++) {
             ubiU8 *p_ucData = p_stGV->a_p_stSelectedNodes[xNode]->d_xFaceIndexList;
-            ubiS16 xNbFaces = (ubiS16)*(ubiU16 *)p_ucData; /* nombre de faces, puis les index */
+            ubiS16 xNbFaces = COL_M_xOctreeNbFaces(p_ucData); /* nombre de faces, puis les index */
             ubiU8 ucFace;
 
             p_ucData += 2;
@@ -1537,9 +1537,17 @@ typedef struct COL_tdstSectorNode_ {
     HIE_tdstSuperObject *hSector;                    /* +0x00 */
     struct COL_tdstSectorNode_ *p_stNext;            /* +0x04 */
 } COL_tdstSectorNode_;
+#ifdef R3_NATIVE
+#include "../sect/sect.h"
+#endif
 typedef struct COL_tdstSectorView_ {
     COL_tdstCharacterNode_ *p_stFirstCharacter;      /* +0x00 */
+#ifndef R3_NATIVE
     ubiU8 aUnknown04[0x30 - 0x04];
+#else
+    /* natif : jusqu'à SECT_tdstSector.stCollisionInteractions, au décalage natif */
+    ubiU8 aUnknown04[__builtin_offsetof(SECT_tdstSector, stCollisionInteractions) - sizeof(void *)];
+#endif
     COL_tdstSectorNode_ *p_stFirstCollisionSector;   /* +0x30 */
     COL_tdstSectorNode_ *p_stLastCollisionSector;    /* +0x34 */
     ubiS32 lNbCollisionSectors;                      /* +0x38 */

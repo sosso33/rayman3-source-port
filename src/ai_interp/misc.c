@@ -208,7 +208,11 @@ void *fn_p_vGenRealloc(void *p_vBlock, ubiU32 ulSize, ubiU8 ucMode)
 
 /* ---- Application (module EngMain) ---- */
 
-/* Informations de l'application (vue partielle) */
+/* Informations de l'application (vue partielle). Natif : la structure complète de src/main/main.h (la vue,
+ * aux décalages 32 bits figés, placerait mal les pointeurs, et la globale définie ici serait trop petite) */
+#ifdef R3_NATIVE
+#include "../main/main.h"
+#else
 typedef struct EngMain_tdstMainInfo {
     ubiU8 aUnknown000[0x1c];
     void *hDrawSemaphore;                  /* +0x01c */
@@ -223,6 +227,7 @@ typedef struct EngMain_tdstMainInfo {
 } EngMain_tdstMainInfo;
 R3_CHECK_OFFSET(EngMain_tdstMainInfo, wGLDDevice, 0x434);
 R3_CHECK_OFFSET(EngMain_tdstMainInfo, szCommandLine, 0x440);
+#endif
 
 /* Paramètres passés au son */
 typedef struct AI_tdstSoundInitStruct {

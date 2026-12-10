@@ -1095,8 +1095,17 @@ static DX8_HRESULT r3d_lGetTexture(IDirect3DDevice8 *p, ubiU32 s, void **pp)
 static DX8_HRESULT r3d_lSetTexture(IDirect3DDevice8 *p, ubiU32 s, void *t)
 {
     R3D_M_STAT("SetTexture"); r3d_vStat("settex", s, t != NULL, t ? ((r3d_tdstTexture *)t)->eFormat : 0);
-    if (s < R3D_C_lMaxStages)
+    if (s < R3D_C_lMaxStages) {
+        /* comme Direct3D 8 : l'étage tient une référence sur sa texture (le jeu peut relâcher une texture encore
+         * posée, ex. GLI_DRV_vUnLoadTexturesInChannel ; elle reste valide jusqu'à ce qu'un autre SetTexture la
+         * remplace) */
+        void *pOld = R3D_M_DEV(p)->a8_p_vTexture[s];
+        if (t != NULL)
+            r3d_ulTexAddRef((IDirect3DTexture8 *)t);
         R3D_M_DEV(p)->a8_p_vTexture[s] = t;
+        if (pOld != NULL)
+            r3d_ulTexRelease((IDirect3DTexture8 *)pOld);
+    }
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lGetTSS(IDirect3DDevice8 *p, ubiU32 s, ubiU32 e, ubiU32 *v)

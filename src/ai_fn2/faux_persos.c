@@ -464,7 +464,7 @@ tdstNodeInterpret *fn_p_stKillPersoAndClearVariableProcedure(HIE_tdstSuperObject
         p_stMind = M_hEngineObject(hPerso)->h_Brain->p_stMind;
         if ((ubiU8)fn_ucGetDsgVar(ucDsgVar, 0, p_stMind, &stParam) == 1) {
             fn_vKillActor(hSO, (tdstEngineObject *)stParam.uParam.hSuperObject);
-            stParam.uParam.lValue = 0;
+            AI_M_vSetNullRefParam(&stParam);
             fn_ucSetDsgVar(ucDsgVar, 0, p_stMind, &stParam);
         }
         return p_stNode + 1;

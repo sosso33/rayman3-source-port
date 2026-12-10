@@ -415,7 +415,11 @@ extern void *FireFx_g_a_vVtbl[];
 extern tdstEngineStructure GAM_g_stEngineStructure;
 void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
 
+#ifndef R3_NATIVE
 #define FX_C_ulFireFxSize 44
+#else
+#define FX_C_ulFireFxSize sizeof(FX_tdstFireFx)   /* natif : taille native (pointeurs de 8 octets) */
+#endif
 #define FX_C_ulFireFxUnknown24Init 1
 
 /* ---- feu ---- */

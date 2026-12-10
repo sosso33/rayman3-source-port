@@ -358,3 +358,38 @@ int R3SYS_OpenUrl(const char *szUrl)
     return posix_spawnp(&pid, "xdg-open", NULL, NULL, a_szArgs, environ) == 0;
 #endif
 }
+
+/* ---- Diagnostic de fin de programme ---- */
+#include <execinfo.h>
+#include <signal.h>
+#include <unistd.h>
+
+static void r3s_vDumpStack(const char *szWhy)
+{
+    void *a64_p[64];
+    int n = backtrace(a64_p, 64);
+    fprintf(stderr, "[fin] %s, pile :\n", szWhy);
+    fflush(stderr);
+    backtrace_symbols_fd(a64_p, n, 2);
+}
+
+static void r3s_vAtExit(void) { r3s_vDumpStack("exit"); }
+
+static void r3s_vOnSignal(int iSig)
+{
+    char sz[48];
+    snprintf(sz, sizeof sz, "signal %d", iSig);
+    r3s_vDumpStack(sz);
+    signal(iSig, SIG_DFL);
+    raise(iSig);
+}
+
+void R3SYS_InstallExitTrace(void)
+{
+    static const int a_iSignals[] = {SIGSEGV, SIGBUS, SIGILL, SIGABRT, SIGTRAP, SIGFPE};
+    if (getenv("R3_TRACE_EXIT") == NULL)
+        return;
+    atexit(r3s_vAtExit);
+    for (unsigned i = 0; i < sizeof a_iSignals / sizeof a_iSignals[0]; i++)
+        signal(a_iSignals[i], r3s_vOnSignal);
+}

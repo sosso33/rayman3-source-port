@@ -522,8 +522,11 @@ static ubiU8 fn_ucApply3D(AI_tdst3DProc *p_st3D, MAT_tdstTransformation *p_stMat
 
 /* 0x61dc0 — transformations d'un perso ou d'un de ses canaux (171 à 253, voir les identifiants) : les
  * arguments sont lus, la matrice globale modifiée, puis la matrice locale recalculée et la hiérarchie
- * invalidée ; pour un canal, la dynamique reçoit la rotation (et l'échelle) et les données 3D le drapeau de
- * matrice d'animation changée */
+ * invalidée ; pour le perso lui-même (sans canal), sa dynamique reçoit la rotation (et l'échelle) ; pour un canal,
+ * les données 3D reçoivent le drapeau de matrice d'animation changée. (Correction de la décompilation : le test du
+ * canal était inversé ; l'original, 0x62df4 : « clrlwi r0, r30, 24 ; cmplwi r0, 255 ; bf eq » saute la dynamique
+ * quand il y a un canal. Sans elle, la mécanique remettait l'ancienne rotation et le perso de l'écran-titre ne
+ * tournait plus.) */
 tdstNodeInterpret *fn_p_st3DProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     AI_tdst3DProc st3D;
@@ -570,7 +573,7 @@ tdstNodeInterpret *fn_p_st3DProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_
         HIE_fn_vComputeNewRelativeMatrix(st3D.hTarget);
         for (hChild = st3D.hTarget->hFirstElement; hChild != NULL; hChild = hChild->hNextBrother)
             HIE_fn_vInvalidateHierarchy(hChild);
-        if (st3D.ucChannel != AI_C_ucNoChannel && st3D.p_stDynam != NULL) {
+        if (st3D.ucChannel == AI_C_ucNoChannel && st3D.p_stDynam != NULL) {
             p_stDynamics = fn_p_stDynamGetDynamics(st3D.p_stDynam);
             if (p_stDynamics != NULL) {
                 if (st3D.bScaleDynamics) {

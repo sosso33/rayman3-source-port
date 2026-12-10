@@ -493,7 +493,7 @@ tdstNodeInterpret *fn_p_stAffectOperator(HIE_tdstSuperObject *hSO, tdstNodeInter
             }
         } else if (p_stNode->ucType == AI_C_ucNodeTypeModelRef) {
             p_stParam->eType = AI_C_eGetSetTypeComport;
-            p_stParam->uParam.lValue = p_stNode->lParam;
+            p_stParam->uParam.pValue = p_stNode->pParam;   /* référence au comportement (pointeur en natif) */
             p_stNode++;
         } else {
             p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);

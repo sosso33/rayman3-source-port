@@ -157,7 +157,7 @@ tdstNodeInterpret *fn_p_stGetNearestActorInCurrentSector(HIE_tdstSuperObject *hS
     hNearest = fn_hGetNearestActorInSectorWithAnyCustombit(
         hPerso, fn_h_SectInfoGetCurrentSector(M_hEngineObject(hPerso)->h_SectInfo), ulMask, eFuncId);
     if (hNearest == NULL)
-        p_stParam->uParam.lValue = 0;
+        AI_M_vSetNullRefParam(p_stParam);
     else
         p_stParam->uParam.pValue = hNearest->ulTypeOfLinkedObject == HIE_C_ulActor ? hNearest->hLinkedObject : NULL;
     p_stParam->eType = AI_C_eGetSetTypePerso;
@@ -592,7 +592,7 @@ tdstNodeInterpret *fn_p_stGetLastCollisionActor(HIE_tdstSuperObject *hSO, tdstNo
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stPerso);
     hCollided = fn_hSuperObjectGetLastCollidedCharacter(M_SuperObjectOfPerso(stPerso.uParam.pValue));
     if (hCollided == NULL)
-        p_stParam->uParam.lValue = 0;
+        AI_M_vSetNullRefParam(p_stParam);
     else
         p_stParam->uParam.pValue = hCollided->ulTypeOfLinkedObject == HIE_C_ulActor ? hCollided->hLinkedObject : NULL;
     p_stParam->eType = AI_C_eGetSetTypePerso;
@@ -847,11 +847,11 @@ tdstNodeInterpret *fn_p_stCode4PersoLePlusProche(HIE_tdstSuperObject *hSO, tdstN
         p_stNeighbour = p_stNeighbour->p_stNext;
     }
     if (hBest == NULL)
-        p_stParam->uParam.lValue = 0;
+        AI_M_vSetNullRefParam(p_stParam);
     else if (hBest->ulTypeOfLinkedObject == HIE_C_ulActor)
         p_stParam->uParam.pValue = hBest->hLinkedObject;
     else
-        p_stParam->uParam.lValue = 0;
+        AI_M_vSetNullRefParam(p_stParam);
     p_stParam->eType = AI_C_eGetSetTypePerso;
     return p_stNode;
 }

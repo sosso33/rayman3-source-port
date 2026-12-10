@@ -157,6 +157,16 @@ struct COL_tdstOctreeNode {
     void *d_xFaceIndexList;                          /* +0x1c faces de la feuille (NULL : aucune) */
 };
 R3_CHECK_OFFSET(COL_tdstOctreeNode, d_xFaceIndexList, 0x1c);
+/* Nombre de faces en tête de d_xFaceIndexList (16 bits, puis les index compactés octet par octet). En natif, le
+ * chargeur laisse ces octets dans l'ordre du fichier (données Mac : gros-boutistes) : le mot est lu dans cet ordre. */
+#ifdef R3_NATIVE
+int R3GLUE_bDataBigEndian(void);   /* port/glue/r3_zones.c */
+#define COL_M_xOctreeNbFaces(p_ucList)                                                                               \
+    ((ubiS16)(R3GLUE_bDataBigEndian() ? (((const ubiU8 *)(p_ucList))[0] << 8 | ((const ubiU8 *)(p_ucList))[1])      \
+                                      : (((const ubiU8 *)(p_ucList))[1] << 8 | ((const ubiU8 *)(p_ucList))[0])))
+#else
+#define COL_M_xOctreeNbFaces(p_ucList) ((ubiS16)*(ubiU16 *)(p_ucList))
+#endif
 
 typedef struct COL_tdstOctree {
     COL_tdstOctreeNode *p_stOctreeRoot;              /* +0x00 */

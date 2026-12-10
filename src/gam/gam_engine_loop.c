@@ -7,6 +7,7 @@
 #include "../mat/mat.h"
 #include "../cam/cam_types.h"
 #include "../dnm/dnm_types.h"
+#include "../cine/cine.h"
 
 #define GAM_C_uwEngineModeDemo 2              /* CAM_g_uwEngineMode : démo (caméras non traitées) */
 #define GAM_C_ulFlagSectorTest 0x20           /* ulFlags du super-objet : posé, pas de test de changement de secteur
@@ -16,22 +17,12 @@
 #define GAM_C_ulDynamicsFlag2 0x02            /* bit testé à +0x08 et +0x0c de la mécanique (supposé) */
 #define GAM_C_ucCameraModeFollow 1            /* ucCameraMode (supposé) */
 
-/* Vue partielle de la liste des cinématiques (CINE_tdstCineList_, src/cine/cine.h ; champs d'après ce code) */
-typedef struct GAM_tdstCineListView {
-    ubiU8 aUnknown00[0x0c];
-    MAT_tdstTransformation stCameraMatrix;    /* +0x0c matrice imposée à la caméra active (supposé) ; une
-                                                 échelle X négative demande un miroir */
-    HIE_tdstSuperObject *hUnknown60;          /* +0x60 non nul : cinématique en cours (caméra imposée) */
-} GAM_tdstCineListView;
-
-/* Mécanique (vue partielle de DNM_stDynamics pour les deux mots testés et l'octet +0x1d0) */
-typedef struct GAM_tdstDynamicsView {
-    ubiU8 aUnknown00[0x08];
-    ubiU32 ulFlags08;                         /* +0x08 */
-    ubiU32 ulFlags0c;                         /* +0x0c */
-    ubiU8 aUnknown10[0x1d0 - 0x10];
-    ubiS8 cUnknown1d0;                        /* +0x1d0 nul : changement de secteur testé (supposé) */
-} GAM_tdstDynamicsView;
+/* Liste des cinématiques et mécanique : les vraies structures (src/cine/cine.h, src/dnm/dnm_types.h). Les vues
+ * partielles d'avant (bourrage de 0x0c octets, puis 0x08 et 0x1c4) n'avaient les bons décalages qu'en 32 bits : en natif,
+ * la matrice de caméra et le super-objet de la cinématique étaient lus 8 octets trop tôt (caméra toujours « imposée »,
+ * figée à l'écran-titre). Matrice imposée à la caméra active : stChannelMatrix ; une échelle X négative demande un
+ * miroir. hUnknown60 non nul : cinématique en cours (caméra imposée). Mécanique : bit 2 de ulFlags et ulEndFlags,
+ * m_cCollideCounter nul : changement de secteur testé (supposé). */
 
 extern tdstEngineStructure GAM_g_stEngineStructure;
 extern HIE_tdstSuperObject *GAM_g_hDynamicWorld;
@@ -75,7 +66,7 @@ ubiU8 CAM_fn_bSuperObjectIsACamera(HIE_tdstSuperObject *hSO);
 HIE_tdstSuperObject *fn_h_SectInfoGetCurrentSector(tdstSectInfo *p_stSectInfo);
 void fn_vSectInfoSetCurrentSector(tdstSectInfo *p_stSectInfo, HIE_tdstSuperObject *hSector);
 void fn_vInsertObjectInSectorList(HIE_tdstSuperObject *hSector, HIE_tdstSuperObject *hSO);
-void *fn_p_stDynamGetDynamics(tdstDynam *p_stDynam);
+DNM_stDynamics *fn_p_stDynamGetDynamics(tdstDynam *p_stDynam);
 void GAM_fn_vSectInfoTestChangeSectorForCharacter(HIE_tdstSuperObject *hSO);
 void CAM_fn_vCameraManagement(void);
 void GLI_vRefreshAllCyclingTextures(MTH_tdxReal xDeltaTime);
@@ -105,7 +96,7 @@ static const MAT_tdstTransformation GAM_c_stMirrorMatrix = {
 /* Cinématique en cours qui impose sa matrice à la caméra active ? */
 static ubiU8 GAM_fn_bCineCameraImposed(void)
 {
-    GAM_tdstCineListView *p_stCineList = (GAM_tdstCineListView *)M_stEngine.p_stCineList;
+    CINE_tdstCineList_ *p_stCineList = M_stEngine.p_stCineList;
 
     return (p_stCineList != NULL ? p_stCineList->hUnknown60 : NULL) != NULL;
 }
@@ -115,7 +106,7 @@ static ubiU8 GAM_fn_bCineCameraImposed(void)
 static void GAM_fn_vImposeCineCamera(HIE_tdstSuperObject *hCamera)
 {
     MAT_tdstTransformation stMirror;
-    MTH_tdxReal xScale = ((GAM_tdstCineListView *)M_stEngine.p_stCineList)->stCameraMatrix.stScaleVector.xX;
+    MTH_tdxReal xScale = M_stEngine.p_stCineList->stChannelMatrix.stScaleVector.xX;
     tdstCineinfo *p_stCineinfo = M_hEngineObject(hCamera)->h_Cineinfo;
     ubiS32 lI;
 
@@ -126,25 +117,25 @@ static void GAM_fn_vImposeCineCamera(HIE_tdstSuperObject *hCamera)
         xScale = -xScale;
         p_stCineinfo->hCurrent->xFocal = xScale;
         p_stCineinfo->hWork->xFocal = xScale;
-        ((GAM_tdstCineListView *)M_stEngine.p_stCineList)->stCameraMatrix.stScaleVector.xX = 1.0f;
+        M_stEngine.p_stCineList->stChannelMatrix.stScaleVector.xX = 1.0f;
     }
     MAT_fn_vCompose((MAT_tdstTransformation *)hCamera->hGlobalMatrix,
-                    &((GAM_tdstCineListView *)M_stEngine.p_stCineList)->stCameraMatrix, &stMirror);
+                    &M_stEngine.p_stCineList->stChannelMatrix, &stMirror);
 }
 
 /* La caméra doit-elle tester son changement de secteur (pas de mécanique, ou mécanique qui le permet) ? */
 static ubiU8 GAM_fn_bCameraTestsSector(HIE_tdstSuperObject *hCamera)
 {
-    GAM_tdstDynamicsView *p_stDynamics;
+    DNM_stDynamics *p_stDynamics;
 
     if (M_hEngineObject(hCamera)->h_Dynam == NULL)
         return 1;
     p_stDynamics = fn_p_stDynamGetDynamics(M_hEngineObject(hCamera)->h_Dynam);
     if (p_stDynamics == NULL)
         return 1;
-    if (!(p_stDynamics->ulFlags0c & GAM_C_ulDynamicsFlag2) || !(p_stDynamics->ulFlags08 & GAM_C_ulDynamicsFlag2))
+    if (!(p_stDynamics->ulEndFlags & GAM_C_ulDynamicsFlag2) || !(p_stDynamics->ulFlags & GAM_C_ulDynamicsFlag2))
         return 1;
-    return p_stDynamics->cUnknown1d0 == 0;
+    return p_stDynamics->m_cCollideCounter == 0;
 }
 
 /* 0x1ad110 — une trame du moteur : personnage principal, hiérarchie dynamique, caméras, textures animées ; en pause,

@@ -32,5 +32,5 @@ HIE_g_stDetectLocalPoint	0x271cbc	12	MTH3D_tdstVector : origine du segment dans 
 HIE_g_stDetectBoxMax	0x271cc8	12	MTH3D_tdstVector : coin maximal de la boîte dans le repère du monde (statique)
 HIE_g_stDetectBoxMin	0x271cd4	12	MTH3D_tdstVector : coin minimal de la boîte dans le repère du monde (statique)
 HIE_g_ulNbCheapCharacterLists	0x16bd8c	4	ubiU32 : nombre de listes de fausses instances
-HIE_g_a_stCheapCharacterLists	0x16bd90	1364	tdstCheapCharacterList[] : listes de fausses instances (0x554 octets chacune ; nombre inconnu, une seule comptée)
+HIE_g_a_stCheapCharacterLists	0x16bd90	13640	tdstCheapCharacterList[] : listes de fausses instances (0x554 octets chacune ; nombre inconnu, une seule comptée) ; 10 listes : jusqu à AI_g_lSPOMoveUnknown 0x16f2d8, 10 × 0x554 exactement
 HIE_g_bDrawIPOMirrors	0x1f89ec	1	ubiU8 : non nul : les IPO miroirs (type 0x40) sont envoyés à l'affichage par fn_vSendOneModuleToViewPort (supposé)

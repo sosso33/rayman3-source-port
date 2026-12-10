@@ -2573,7 +2573,11 @@ void GLI_fn_vSendTransparentSpriteElement(GLI_tdstElementSpriteView *p_stElement
     for (i = 0; i < 4; i++)
         for (j = 0; j < 4; j++)
             stMatrix.m[i][j] = 0.0f;
+#ifndef R3_NATIVE
     GLI_BIG_GLOBALS->p_stCurrentObject = p_stElement->p_stObject;
+#else
+    GLI_BIG_GLOBALS->p_stCurrentObject = GLI_fn_pGetSpriteElementObject(p_stElement);
+#endif
     ulSavedMask = GLI_BIG_GLOBALS->ulDrawMask;
     GLI_BIG_GLOBALS->ulDrawMask = ulSavedMask & ~GLI_C_ulMatTypeNoSort;
     p_stSprite = p_stElement->d_stListOfSprites;

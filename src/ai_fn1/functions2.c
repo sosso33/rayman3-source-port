@@ -82,7 +82,7 @@ tdstNodeInterpret *fn_p_st_GetActiveMainActors(HIE_tdstSuperObject *hSO, tdstNod
         p_stMind = M_hEngineObject(hPerso)->h_Brain->p_stMind;
         if (fn_ucGetDsgVar(ucVar, 0, p_stMind, &stValue) == 1) {
             if (a4_hActors[i] == NULL)
-                stValue.uParam.lValue = 0;
+                AI_M_vSetNullRefParam(&stValue);
             else
                 stValue.uParam.pValue = fn_p_stActorOf(a4_hActors[i]);
             fn_ucSetDsgVar(ucVar, 0, p_stMind, &stValue);

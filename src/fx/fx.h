@@ -99,7 +99,11 @@ R3_CHECK_OFFSET(FX_tdstWaterFx, lPendingMode, 0xe8);
 R3_CHECK_OFFSET(FX_tdstWaterFx, xTimeStep, 0x10c);
 _Static_assert(sizeof(FX_tdstWaterFx) == 0x118, "C_WaterFx");
 #endif
+#ifndef R3_NATIVE
 #define FX_C_ulWaterFxSize 280
+#else
+#define FX_C_ulWaterFxSize sizeof(FX_tdstWaterFx)   /* natif : taille native (pointeurs de 8 octets) */
+#endif
 
 /* ---- Feu : objet C++ C_FireFx (44 octets ; base C_BaseFx : élément puis table des méthodes virtuelles) ---- */
 #define FX_C_ulFireFxNbParticles 30

@@ -54,11 +54,27 @@ typedef struct MOR_tdstPointDelta {
     MTH3D_tdstVector stDelta;             /* +0x04 déplacement pour une valeur de 1 */
 } MOR_tdstPointDelta;
 
+#ifndef R3_NATIVE
 typedef struct MOR_tdstDeltaObject {
     ubiU8 aUnknown00[4];
     ubiU32 ulNbDeltas;                    /* +0x04 */
     MOR_tdstPointDelta *d_stDeltas;       /* +0x08 */
 } MOR_tdstDeltaObject;
+#else
+/* Natif : l'objet est désigné par d_p_stLodDefinitions, que le chargeur traduit comme un GEO_tdstGeometricObject ;
+ * ses trois mots y occupent les trois premiers pointeurs (8 octets chacun) : le premier mot (un pointeur relogé :
+ * l'objet géométrique de départ), le nombre de déplacements (mot non relogé, étendu par zéros), le tableau des
+ * déplacements (mots de 4 octets remis dans l'ordre de l'hôte : l'indice de 16 bits se lit en +0). À reprendre si
+ * le chargeur apprend à reconnaître ces objets. */
+typedef struct MOR_tdstDeltaObject {
+    void *p_vUnknown00;
+    union {
+        ubiU32 ulNbDeltas;
+        void *p_vNbDeltasWord;
+    };
+    MOR_tdstPointDelta *d_stDeltas;
+} MOR_tdstDeltaObject;
+#endif
 
 /* Tâche de morphing */
 typedef struct MOR_stMorphStruct {

@@ -12,6 +12,7 @@
  */
 #include "../../src/main/main.h"
 #include "../host/r3_host.h"
+#include "../sys/r3_sys.h"
 
 void *R3_hCreateSemaphore(ubiS32 lInitial, ubiS32 lMax);
 int R3_bQuitPosted(void);
@@ -44,6 +45,7 @@ int main(int argc, char **argv)
 
     /* sortie par ligne : le journal reste lisible même si le processus est arrêté de force (tools/native/run.sh) */
     setvbuf(stdout, NULL, _IOLBF, 0);
+    R3SYS_InstallExitTrace();
     for (i = 1; i < argc && n + 2 < sizeof szCmdLine; i++) {
         R3_size_t k = strlen(argv[i]);
         if (n + k + 2 >= sizeof szCmdLine)

@@ -1049,7 +1049,7 @@ ubiU8 INT_fn_bDetectIntersectSegmentWithFaceOfCollideObject(MTH3D_tdstVector *p_
     COL_g_lOctreeFaceStamp++;
     for (xNode = 0; xNode < xNbNodes; xNode++) {
         ubiU8 *p_ucList = a_p_stNodes[xNode]->d_xFaceIndexList;
-        ubiS16 xNbFaces = (ubiS16)*(ubiU16 *)p_ucList;
+        ubiS16 xNbFaces = COL_M_xOctreeNbFaces(p_ucList);
         ubiU8 ucFace;   /* compteur sur 8 bits, comme l'original */
 
         p_ucList += 2;
@@ -1196,7 +1196,7 @@ ubiU8 INT_fn_bIntersectSegmentWithFaceOfCollideObject(MTH3D_tdstVector *p_stStar
     COL_g_lOctreeFaceStamp++;
     for (xNode = 0; xNode < xNbNodes; xNode++) {
         ubiU8 *p_ucList = a_p_stNodes[xNode]->d_xFaceIndexList;
-        ubiS16 xNbFaces = (ubiS16)*(ubiU16 *)p_ucList;
+        ubiS16 xNbFaces = COL_M_xOctreeNbFaces(p_ucList);
 
         p_ucList += 2;
         for (xIndex = 0; xIndex < xNbFaces; xIndex++) {

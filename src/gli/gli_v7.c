@@ -1499,7 +1499,11 @@ void GLI_xSendObjectElement(ubiU8 ucUnused, GLD_tdstViewportAttributes *p_stVpt)
                 if (bFirstTransparent) {
                     GLI_DX8_vRegisterD3DWorldMatrix(
                         (GLI_tdstD3DMatrix *)&GLI_g_p_stCurrentStackMatrix->stTransformMatrix);
+#ifndef R3_NATIVE
                     p_stElement->p_stObject = GLI_BIG_GLOBALS->p_stCurrentObject;
+#else
+                    GLI_fn_vSetSpriteElementObject(p_stElement, GLI_BIG_GLOBALS->p_stCurrentObject);
+#endif
                     GLI_v_AddNodeInZList(p_stElement, GLI_C_lZListTypeSprites, 0);
                     bFirstTransparent = 0;
                 }
@@ -2530,4 +2534,39 @@ ubiS32 GLI_g_bFirstGliInit = 1;   /* données+0x43d0 */
 GLI_tdstMultiTextureMaterial *GLI_g_p_stCurrentMultiMaterial;   /* données+0x18adc0 */
 GLI_tdstTexture *GLI_g_p_stLightMapTexture;   /* données+0x1dc80 */
 ubiU32 GLI_g_ulNbModifiers;   /* données+0x4498 */
+#endif /* R3_NATIVE */
+
+#ifdef R3_NATIVE
+/* Objet de chaque élément « sprites » (voir gli.h) : table à adressage ouvert, clé = adresse de l'élément ; les
+ * éléments durent le temps du niveau (une adresse réutilisée reprend la case) */
+#define GLI_C_lNbSpriteElementSlots 4096
+static struct {
+    GLI_tdstElementSpriteView *p_stElement;
+    GEO_tdstGeometricObject *p_stObj;
+} GLI_g_a_stSpriteElementObjects[GLI_C_lNbSpriteElementSlots];
+
+static ubiU32 GLI_fn_ulSpriteElementSlot(GLI_tdstElementSpriteView *p_stElement)
+{
+    ubiU32 ulSlot = (ubiU32)(((R3_uintptr_t)p_stElement >> 3) * 2654435761u) % GLI_C_lNbSpriteElementSlots;
+    ubiU32 i;
+    for (i = 0; i < GLI_C_lNbSpriteElementSlots; i++, ulSlot = (ulSlot + 1) % GLI_C_lNbSpriteElementSlots)
+        if (GLI_g_a_stSpriteElementObjects[ulSlot].p_stElement == p_stElement ||
+            GLI_g_a_stSpriteElementObjects[ulSlot].p_stElement == NULL)
+            return ulSlot;
+    return ulSlot;                              /* table pleine : la case de départ est reprise */
+}
+
+void GLI_fn_vSetSpriteElementObject(GLI_tdstElementSpriteView *p_stElement, GEO_tdstGeometricObject *p_stObj)
+{
+    ubiU32 ulSlot = GLI_fn_ulSpriteElementSlot(p_stElement);
+    GLI_g_a_stSpriteElementObjects[ulSlot].p_stElement = p_stElement;
+    GLI_g_a_stSpriteElementObjects[ulSlot].p_stObj = p_stObj;
+}
+
+GEO_tdstGeometricObject *GLI_fn_pGetSpriteElementObject(GLI_tdstElementSpriteView *p_stElement)
+{
+    ubiU32 ulSlot = GLI_fn_ulSpriteElementSlot(p_stElement);
+    return GLI_g_a_stSpriteElementObjects[ulSlot].p_stElement == p_stElement ? GLI_g_a_stSpriteElementObjects[ulSlot].p_stObj
+                                                                             : NULL;
+}
 #endif /* R3_NATIVE */

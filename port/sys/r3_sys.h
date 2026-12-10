@@ -96,4 +96,8 @@ char R3SYS_PathSeparator(void);
 /* Ouvre une adresse web dans le navigateur de l'hôte (ShellExecute du jeu : site du jeu) ; 1 si lancé */
 int R3SYS_OpenUrl(const char *szUrl);
 
+/* Diagnostic : si R3_TRACE_EXIT est défini, écrit sur la sortie d'erreur la pile d'appels à la fin du programme
+ * (exit) et sur un signal fatal (SIGSEGV, SIGBUS, SIGILL, SIGABRT, SIGTRAP, SIGFPE) */
+void R3SYS_InstallExitTrace(void);
+
 #endif

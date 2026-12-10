@@ -431,7 +431,20 @@ static void MOR_fn_vCopyBlock(void *p_vDst, void *p_vSrc, ubiS32 lSize)
 /* Taille des éléments copiés par type (0 : non copié, liste inchangée ; -1 : élément mis à NULL) */
 static ubiS32 MOR_fn_lElementSize(ubiS16 xType)
 {
+#ifndef R3_NATIVE
     static const ubiS32 a_lSizes[14] = { 0, 80, 16, 16, 28, 16, 20, 8, 8, 12, -1, -1, 28, 12 };
+#else
+    /* natif : tailles natives des éléments (les tailles 32 bits laisseraient la fin de l'élément copié indéfinie :
+     * ulMultiTextureMode, lValue4c des triangles indexés…) ; sprites : 16 octets natifs + le pointeur que
+     * l'original range en +0x0c ; types 4 et 12 sans pointeur connu : taille 32 bits arrondie ; 13 : ensemble de
+     * déformation (src/ai_engine/anim_geo.h, 24 octets natifs) */
+    static const ubiS32 a_lSizes[14] = { 0, (ubiS32)sizeof(GEO_tdstElementIndexedTriangles),
+                                         (ubiS32)sizeof(GEO_tdstElementFaceMaps), 24, 32,
+                                         (ubiS32)sizeof(GEO_tdstElementPoints), (ubiS32)sizeof(GEO_tdstElementLines),
+                                         (ubiS32)sizeof(GEO_tdstElementSpheres),
+                                         (ubiS32)sizeof(GEO_tdstElementAlignedBoxes),
+                                         (ubiS32)sizeof(GEO_tdstElementCones), -1, -1, 32, 24 };
+#endif
 
     if ((ubiU16)xType > 13)
         return -1;

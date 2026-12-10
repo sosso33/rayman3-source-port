@@ -608,3 +608,33 @@ natif tourne avec ce dorsal (menumap, 40 s, pilote audio `dummy`). `tools/native
 par défaut (aucun son sur les haut-parleurs sans le demander). Le dorsal par défaut de `build.sh` reste null.
 **Données en lecture seule** : le jeu ouvre ses niveaux en lecture et écriture (MNC, 0x8002) sans y écrire ; `_open`
 se replie en lecture seule pour un fichier existant (CD, installation protégée).
+
+### Premières parties jouées (2026-12-10)
+
+Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et corrections :
+- **Plantage à la nouvelle partie** (après la saisie du nom) : des fonctions de l'IA qui ne trouvent aucun perso
+  écrivaient un « nul » sur 4 octets (`uParam.lValue = 0`) ; le pointeur de 8 octets gardait la moitié haute d'une
+  valeur précédente. Macro `AI_M_vSetNullRefParam` (pointeur nul en natif, même code en 32 bits) à 18 endroits ; la
+  partie scriptée va jusqu'à Intro_10. Autres corrections en chemin : globales trop petites en natif, vues partielles
+  aux décalages 32 bits, tailles d'allocation codées en dur, arêtes des faces traduites par le chargeur, zone de
+  transition gardée jusqu'au déchargement suivant, `SetTexture` qui garde une référence (D3D8).
+- **Entrées scriptées** (`R3_INPUT_SCRIPT=fichier`, dorsal SDL3) : `T down|up|press TOUCHE`, `T text CHAÎNE`,
+  `T focus out|in`, `T quit` ; T en secondes, en images (`120f`) ou relatif (`+0.5`).
+- **Logo et vignettes jaunes** : les surfaces de copie (logo Ubi Soft, vignettes, images AGO) arrivent en mots du
+  PowerPC comme le reste d'IndirectX ; `gluScaleImage` les retourne.
+- **Musique de l'écran-titre bloquée sur 1 s** : machine virtuelle minimale des thèmes (initialisation et
+  `GetNextPart`, 803 thèmes exécutés) et enchaînement des parties sans trou. Reste : fondu entre thèmes, partie de
+  sortie, marqueurs ; le thème est mis en pause au passage au menu (à confirmer sur l'original).
+- **Caméra de l'écran-titre figée dans la grotte**, puis trajectoire qui s'enfonçait :
+  - `fn_p_stCloserWPInGraph` (fonctions 173 à 180) et `fn_p_stMultiPlayerProcedure` (procédures 680 à 692), jamais
+    écrites, sont écrites et vérifiées (`src/ai_fn2/graphes_v21.c`) ;
+  - vue partielle `GAM_tdstCineListView` aux décalages 32 bits : « cinématique en cours » toujours vrai en natif, la
+    gestion des caméras n'était jamais appelée (`gam_engine_loop.c`, vraies structures) ;
+  - **erreur de la décompilation** : `fn_p_st3DProc` transmettait la rotation à la dynamique quand il y avait un
+    canal ; l'original (0x62df4) le fait quand il n'y en a pas. Corrigé pour toutes les cibles, vérifié au banc.
+  L'orientation de la caméra et les conventions Direct3D → Vulkan ont été vérifiées (aucun retournement).
+- **Plantage à la fermeture** : `ReleaseSemaphore(NULL)` (le jeu remet le sémaphore de dessin à NULL à la fermeture
+  puis le relâche) ; rend « échec » comme Windows.
+- **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
+  (événements de fenêtre SDL).
+- **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

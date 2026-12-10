@@ -102,6 +102,183 @@ static void r3h_vInitKeyMap(void)
     r3h_vMap(SDL_SCANCODE_APPLICATION, 0xDD);
 }
 
+/* ---- Entrées scriptées (tests) : R3_INPUT_SCRIPT=fichier ----
+ * Une commande par ligne, « # » commence un commentaire :
+ *     TEMPS down TOUCHE        enfonce la touche (nom SDL : Return, Escape, Space, Left, A, F1… ; ou 0xNN = DIK)
+ *     TEMPS up TOUCHE          la relâche
+ *     TEMPS press TOUCHE [D]   enfonce puis relâche D secondes plus tard (0,1 par défaut)
+ *     TEMPS text CHAÎNE        tape la chaîne (lettres, chiffres, espace ; Maj pour les majuscules), une touche
+ *                              par 0,15 s (enfoncée 0,08 s)
+ *     TEMPS quit               demande la fermeture (comme la fermeture de la fenêtre)
+ * TEMPS : secondes depuis R3HOST_Init (« 3.5 »), images (« 120f » : appels de R3HOST_PumpEvents, un par tour de la
+ * boucle du jeu), ou relatif à la commande précédente (« +0.5 », « +10f »). Les touches scriptées s'ajoutent à
+ * l'état du clavier de l'hôte (R3HOST_KeyIsDown, R3HOST_KeyboardState, donc DirectInput, GetAsyncKeyState et
+ * ToAsciiEx) : le jeu ne les distingue pas des vraies. Chaque événement appliqué est écrit sur stderr. */
+typedef struct r3h_tdstScriptEvent {
+    double dTime;                               /* secondes, ou images si bFrames */
+    int bFrames;
+    int eKind;                                  /* 0 relâche, 1 enfonce, 2 fermeture */
+    uint8_t ucDik;
+} r3h_tdstScriptEvent;
+static r3h_tdstScriptEvent *r3h_a_stScript;
+static int r3h_lScriptCount, r3h_lScriptMax, r3h_lScriptNext;
+static uint8_t r3h_a256_ucScriptKeys[256];
+static uint64_t r3h_ullStartNs, r3h_ullFrames;
+
+static void r3h_vScriptAdd(double dTime, int bFrames, int eKind, uint8_t ucDik)
+{
+    if (r3h_lScriptCount == r3h_lScriptMax) {
+        r3h_lScriptMax = r3h_lScriptMax ? 2 * r3h_lScriptMax : 64;
+        r3h_a_stScript = SDL_realloc(r3h_a_stScript, (size_t)r3h_lScriptMax * sizeof *r3h_a_stScript);
+    }
+    r3h_a_stScript[r3h_lScriptCount].dTime = dTime;
+    r3h_a_stScript[r3h_lScriptCount].bFrames = bFrames;
+    r3h_a_stScript[r3h_lScriptCount].eKind = eKind;
+    r3h_a_stScript[r3h_lScriptCount].ucDik = ucDik;
+    r3h_lScriptCount++;
+}
+
+static uint8_t r3h_ucScriptKey(const char *szName)
+{
+    SDL_Scancode e;
+    if (szName[0] == '0' && (szName[1] == 'x' || szName[1] == 'X'))
+        return (uint8_t)SDL_strtoul(szName, NULL, 16);
+    e = SDL_GetScancodeFromName(szName);
+    if (e == SDL_SCANCODE_UNKNOWN && szName[0] && !szName[1]) {        /* un caractère : touche qui le produit */
+        e = SDL_GetScancodeFromKey((SDL_Keycode)SDL_tolower((unsigned char)szName[0]), NULL);
+    }
+    return (e > SDL_SCANCODE_UNKNOWN && e < SDL_SCANCODE_COUNT) ? r3h_a_ucDikOfSdl[e] : 0;
+}
+
+static void r3h_vScriptLoad(void)
+{
+    const char *szPath = SDL_getenv("R3_INPUT_SCRIPT");
+    char *szText, *szLine, *szSave = NULL;
+    double dLast = 0;
+    int bLastFrames = 0, lLine = 0;
+
+    if (szPath == NULL || szPath[0] == 0)
+        return;
+    szText = SDL_LoadFile(szPath, NULL);
+    if (szText == NULL) {
+        SDL_Log("[script] %s illisible", szPath);
+        return;
+    }
+    for (szLine = SDL_strtok_r(szText, "\n", &szSave); szLine; szLine = SDL_strtok_r(NULL, "\n", &szSave)) {
+        char szTime[32] = "", szCmd[16] = "", szArg[128] = "";
+        double dTime, dHold = 0.1;
+        int bFrames, n;
+        char *p, *e;
+        lLine++;
+        if ((p = SDL_strchr(szLine, '#')) != NULL)
+            *p = 0;
+        n = SDL_sscanf(szLine, "%31s %15s %127[^\r\n]", szTime, szCmd, szArg);
+        if (n < 2)
+            continue;
+        p = szTime;
+        dTime = SDL_strtod(p[0] == '+' ? p + 1 : p, &e);
+        bFrames = (*e == 'f');
+        if (p[0] == '+')
+            dTime += (bFrames == bLastFrames) ? dLast : 0;
+        dLast = dTime;
+        bLastFrames = bFrames;
+        /* la fin de l'argument (espaces de fin) n'en fait pas partie */
+        for (n = (int)SDL_strlen(szArg); n > 0 && (szArg[n - 1] == ' ' || szArg[n - 1] == '\t'); n--)
+            szArg[n - 1] = 0;
+        if (SDL_strcasecmp(szCmd, "quit") == 0) {
+            r3h_vScriptAdd(dTime, bFrames, 2, 0);
+        } else if (SDL_strcasecmp(szCmd, "focus") == 0) {   /* « focus out » / « focus in » : comme Cmd-Tab */
+            r3h_vScriptAdd(dTime, bFrames, SDL_strcasecmp(szArg, "out") == 0 ? 3 : 4, 0);
+        } else if (SDL_strcasecmp(szCmd, "text") == 0) {
+            double dStep = bFrames ? 4 : 0.15, dDown = bFrames ? 2 : 0.08, t = dTime;
+            uint8_t ucShift = r3h_a_ucDikOfSdl[SDL_SCANCODE_LSHIFT];
+            for (p = szArg; *p; p++, t += dStep) {
+                char sz[2] = {(char)SDL_tolower((unsigned char)*p), 0};
+                uint8_t ucDik = (*p == ' ') ? r3h_a_ucDikOfSdl[SDL_SCANCODE_SPACE] : r3h_ucScriptKey(sz);
+                int bUpper = SDL_isupper((unsigned char)*p);
+                if (ucDik == 0) {
+                    SDL_Log("[script] ligne %d : caractère « %c » sans touche", lLine, *p);
+                    continue;
+                }
+                if (bUpper)
+                    r3h_vScriptAdd(t, bFrames, 1, ucShift);
+                r3h_vScriptAdd(t + dDown / 4, bFrames, 1, ucDik);
+                r3h_vScriptAdd(t + dDown, bFrames, 0, ucDik);
+                if (bUpper)
+                    r3h_vScriptAdd(t + dDown + dDown / 4, bFrames, 0, ucShift);
+            }
+            dLast = t;
+        } else {
+            char szKey[64] = "";
+            uint8_t ucDik;
+            SDL_sscanf(szArg, "%63s %lf", szKey, &dHold);
+            ucDik = r3h_ucScriptKey(szKey);
+            if (ucDik == 0) {
+                SDL_Log("[script] ligne %d : touche « %s » inconnue", lLine, szKey);
+                continue;
+            }
+            if (SDL_strcasecmp(szCmd, "down") == 0)
+                r3h_vScriptAdd(dTime, bFrames, 1, ucDik);
+            else if (SDL_strcasecmp(szCmd, "up") == 0)
+                r3h_vScriptAdd(dTime, bFrames, 0, ucDik);
+            else if (SDL_strcasecmp(szCmd, "press") == 0) {
+                if (bFrames && dHold == 0.1)
+                    dHold = 3;
+                r3h_vScriptAdd(dTime, bFrames, 1, ucDik);
+                r3h_vScriptAdd(dTime + dHold, bFrames, 0, ucDik);
+            } else
+                SDL_Log("[script] ligne %d : commande « %s » inconnue", lLine, szCmd);
+        }
+    }
+    SDL_free(szText);
+    /* tri stable par instant, si toutes les commandes ont la même unité (sinon, l'ordre du fichier) */
+    for (int i = 1; i < r3h_lScriptCount; i++) {
+        if (r3h_a_stScript[i].bFrames != r3h_a_stScript[0].bFrames)
+            goto l_NoSort;
+    }
+    for (int i = 1; i < r3h_lScriptCount; i++)
+        for (int j = i; j > 0 && r3h_a_stScript[j - 1].dTime > r3h_a_stScript[j].dTime; j--) {
+            r3h_tdstScriptEvent t = r3h_a_stScript[j - 1];
+            r3h_a_stScript[j - 1] = r3h_a_stScript[j];
+            r3h_a_stScript[j] = t;
+        }
+l_NoSort:
+    SDL_Log("[script] %s : %d événements", szPath, r3h_lScriptCount);
+}
+
+/* Applique dans l'ordre les événements échus ; une touche ne change qu'une fois par appel (le jeu voit chaque
+ * appui même si les images sont lentes) : au deuxième changement d'une même touche, le reste attend l'appel
+ * suivant. */
+static void r3h_vScriptStep(void)
+{
+    double dNow;
+    uint8_t a256_ucTouched[256];
+    if (r3h_lScriptNext >= r3h_lScriptCount)
+        return;
+    dNow = (double)(SDL_GetTicksNS() - r3h_ullStartNs) / 1e9;
+    r3h_ullFrames++;
+    memset(a256_ucTouched, 0, sizeof a256_ucTouched);
+    while (r3h_lScriptNext < r3h_lScriptCount) {
+        r3h_tdstScriptEvent *p = &r3h_a_stScript[r3h_lScriptNext];
+        if (p->dTime > (p->bFrames ? (double)r3h_ullFrames : dNow))
+            break;
+        if (p->eKind == 2)
+            r3h_bQuit = 1;
+        else if (p->eKind == 3 || p->eKind == 4)
+            r3h_bFocus = (p->eKind == 4);
+        else {
+            if (a256_ucTouched[p->ucDik])
+                break;
+            a256_ucTouched[p->ucDik] = 1;
+            r3h_a256_ucScriptKeys[p->ucDik] = p->eKind ? 0x80 : 0;
+        }
+        SDL_Log("[script] %.2f s, image %llu : %s 0x%02X", dNow, (unsigned long long)r3h_ullFrames,
+                p->eKind == 2 ? "quit" : p->eKind == 3 ? "focus out" : p->eKind == 4 ? "focus in"
+                : p->eKind ? "down" : "up", p->ucDik);
+        r3h_lScriptNext++;
+    }
+}
+
 /* ---- Manettes ---- */
 typedef struct r3h_tdstPad {
     SDL_JoystickID ulId;
@@ -135,6 +312,8 @@ int R3HOST_Init(void)
         return 0;
     r3h_vInitKeyMap();
     r3h_vRefreshPads();
+    r3h_ullStartNs = SDL_GetTicksNS();
+    r3h_vScriptLoad();
     return 1;
 }
 
@@ -315,7 +494,13 @@ int R3HOST_VulkanCreateSurface(void *p_vInstance, uint64_t *p_ullSurface)
 void R3HOST_PumpEvents(void)
 {
     SDL_Event e;
+    static int iTrace = -1;
+    if (iTrace < 0)
+        iTrace = SDL_getenv("R3_TRACE_EVENTS") != NULL;
     while (SDL_PollEvent(&e)) {
+        if (iTrace && (e.type == SDL_EVENT_QUIT || (e.type >= SDL_EVENT_WINDOW_FIRST && e.type <= SDL_EVENT_WINDOW_LAST)
+                       || e.type == SDL_EVENT_DID_ENTER_BACKGROUND || e.type == SDL_EVENT_WILL_ENTER_FOREGROUND))
+            SDL_Log("[événement] 0x%x", (unsigned)e.type);
         switch (e.type) {
         case SDL_EVENT_QUIT:
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
@@ -342,6 +527,7 @@ void R3HOST_PumpEvents(void)
             break;
         }
     }
+    r3h_vScriptStep();
 }
 
 int R3HOST_IsQuitRequested(void) { return r3h_bQuit; }
@@ -352,6 +538,8 @@ int R3HOST_KeyIsDown(uint8_t ucDik)
     int n = 0;
     const bool *a_bKeys = SDL_GetKeyboardState(&n);
     SDL_Scancode e = r3h_a_eSdlOfDik[ucDik];
+    if (r3h_a256_ucScriptKeys[ucDik])
+        return 1;
     if (e == SDL_SCANCODE_UNKNOWN || (int)e >= n)
         return 0;
     /* une touche DIK peut venir de deux touches SDL (ex. aucune ici) : la table inverse garde la première */
@@ -366,6 +554,8 @@ void R3HOST_KeyboardState(uint8_t a256_ucKeys[256])
     for (int i = 0; i < n && i < SDL_SCANCODE_COUNT; i++)
         if (a_bKeys[i] && r3h_a_ucDikOfSdl[i])
             a256_ucKeys[r3h_a_ucDikOfSdl[i]] = 0x80;
+    for (int i = 0; i < 256; i++)
+        a256_ucKeys[i] |= r3h_a256_ucScriptKeys[i];
 }
 
 int R3HOST_KeyToChar(uint8_t ucDik, int bShift, char *p_cChar)

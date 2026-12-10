@@ -123,7 +123,7 @@ tdstNodeInterpret *fn_p_stMiscFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpr
             hAlways = fn_p_stAllocateAlways(lModelType, GAM_g_hDynamicWorld, hSO, 0, &stMatrix);
         }
         if (hAlways == NULL)
-            p_stParam->uParam.lValue = 0;
+            AI_M_vSetNullRefParam(p_stParam);
         else
             p_stParam->uParam.pValue = hAlways->ulTypeOfLinkedObject == HIE_C_ulActor ? hAlways->hLinkedObject : NULL;
         p_stParam->eType = AI_C_eGetSetTypePerso;

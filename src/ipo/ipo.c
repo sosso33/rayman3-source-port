@@ -521,7 +521,11 @@ ubiS32 IPO_fn_vSetRadiosityToArray(IPO_tdstInstanciatedPhysicalObject *hIPO, ubi
     if (cIndex != 0)
         return 0;
     if (hIPO->d_hRadiosityTables == NULL)
+#ifndef R3_NATIVE
         hIPO->d_hRadiosityTables = (void **)HMU_fn_p_vMalloc(4, IPO_C_ucMemoryChannelTables);
+#else
+        hIPO->d_hRadiosityTables = (void **)HMU_fn_p_vMalloc(sizeof(void *), IPO_C_ucMemoryChannelTables);
+#endif
     /* liste relue après l'écriture, comme l'original (lecture volatile : clang reprendrait la valeur écrite) */
     if ((*(void **volatile *)&hIPO->d_hRadiosityTables)[cIndex] == NULL) {
         void *hNew = ISI_fn_hCreateISI(1);

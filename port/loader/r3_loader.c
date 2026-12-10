@@ -816,8 +816,15 @@ static void tr(r3l_zone *z, uint16_t t32, uint16_t tN, uint32_t fo, uint32_t no,
             uint32_t f = fo + F->o32;
             if (F->flags & R3L_FF_BITFIELD) continue;
             if (f >= lim) continue;
-            if (F->flags & R3L_FF_UNKBYTES) { tr_unknown(z, f, r3l_types[F->t32].size32, no + F->oN); continue; }
-            tr(z, F->t32, F->tN, f, no + F->oN, lim);
+            if (F->flags & R3L_FF_UNKBYTES) tr_unknown(z, f, r3l_types[F->t32].size32, no + F->oN);
+            else tr(z, F->t32, F->tN, f, no + F->oN, lim);
+            /* GEO_tdstElementIndexedTriangles.aPad1c : octets dans geo.h, mais son premier mot est un pointeur
+             * (d_xListOfFacesEdges, vue GLI_tdstIndexedTrianglesView ; cible typée par la règle apad1c) : traduit en
+             * pointeur natif, qui occupe les 8 octets du champ (le second mot est nul dans les données) */
+            if (F->ann >= 0 && r3l_anns[F->ann].kind == R3L_ANN_FN && r3l_anns[F->ann].fn == R3L_FN_apad1c
+                && r3l_types[F->tN].sizeN >= sizeof(void *) && (uint64_t)f + 4 <= z->n
+                && (r3l_inptr(z, f) || r3l_w(z, f) == 0))
+                put_ptr(z, no + F->oN, ptrval(z, f));
         }
         return;
     }
@@ -1234,7 +1241,11 @@ void r3l_unload_level(r3l_world *w)
 {
     if (w->ext_applied) r3l_restore_externals(w);
     zone_free(w->z[R3L_ZONE_LEVEL]); w->z[R3L_ZONE_LEVEL] = NULL;
-    zone_free(w->z[R3L_ZONE_TRANSIT]); w->z[R3L_ZONE_TRANSIT] = NULL;
+    /* La zone de transition n'est pas libérée tout de suite : le jeu tue ensuite les textures de son canal de
+     * mémoire (PLD_fn_vUnLoadTransition → GLI_TEX_vKillMemoryChannel) en relisant ses textures. Elle est gardée
+     * jusqu'au déchargement suivant. */
+    zone_free(w->retired_transit);
+    w->retired_transit = w->z[R3L_ZONE_TRANSIT]; w->z[R3L_ZONE_TRANSIT] = NULL;
     free(w->ext_slot); free(w->ext_size); free(w->ext_old); w->ext_slot = NULL; w->ext_size = NULL; w->ext_old = NULL;
     w->next = 0;
 }
@@ -1243,6 +1254,7 @@ void r3l_world_free(r3l_world *w)
 {
     if (!w) return;
     r3l_unload_level(w);
+    zone_free(w->retired_transit);
     zone_free(w->z[R3L_ZONE_FIX]);
     free(w);
 }

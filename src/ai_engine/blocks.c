@@ -47,7 +47,11 @@ void fn_vStdGameAlloc(tdstEngineObject *p_stObject)
     tdstStandardGame *p_stStdGame;
 
     fn_vCheckBlockForAlloc(p_stObject, (void *const *)&p_stObject->h_StandardGame);
+#ifndef R3_NATIVE
     p_stStdGame = (tdstStandardGame *)HMU_fn_p_vMalloc(100, 0);
+#else
+    p_stStdGame = (tdstStandardGame *)HMU_fn_p_vMalloc(sizeof(tdstStandardGame), 0);   /* natif : 112 octets */
+#endif
     p_stStdGame->ulAICustomBits = 0;
     p_stStdGame->ucTransparencyZoneMin = 70;
     p_stStdGame->ucTransparencyZoneMax = 80;

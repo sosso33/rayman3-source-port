@@ -182,5 +182,5 @@ void RAY_vComputeAllSector(HIE_tdstSuperObject *hSO, int iParam)
 #define R3_ASM_NAME(s) s
 #endif
 #endif
-GEO_tdstColor RAY_g_a_stVertexColors[4];   /* données+0x278d68 */
+GEO_tdstColor RAY_g_a_stVertexColors[10000];   /* données+0x278d68 */
 #endif /* R3_NATIVE */

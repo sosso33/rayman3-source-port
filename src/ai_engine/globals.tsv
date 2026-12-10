@@ -207,7 +207,7 @@ GAM_g_ulSnapShotNumber	0x255768	4	ubiU32 : numéro de la dernière copie d écra
 A3D_g_hGeometricJobsSuperObject	0x454c	4	HIE_tdstSuperObject* : personnage traité par fn_vComputeGeometricJobs (zone du TOC)
 A3D_g_ulGeometricJobsNbChannels	0x4548	4	ubiU32 : nombre de canaux du personnage traité par fn_vComputeGeometricJobs (zone du TOC)
 A3D_g_a_stDeformationBones	0x216dc8	16384	tdstA3dDeformationBone[64] : os placés pour l objet en cours de déformation (fn_vComputeDeformation)
-A3D_g_a_stPlayanimTempPoints	0x22a1d0	12	MTH3D_tdstVector[] : points et normales des objets géométriques remplacés (A3D_g_ulPlayanimTempGeo2 utilisés ; taille inconnue)
+A3D_g_a_stPlayanimTempPoints	0x22a1d0	132000	MTH3D_tdstVector[] : points et normales des objets géométriques remplacés (A3D_g_ulPlayanimTempGeo2 utilisés ; taille inconnue) ; borne : 11 000 points, jusqu à PLA_g_stAngularSpeedMatrix 0x24a570
 GAM_g_a_xUsefulDTHistory	0x255b00	20	MTH_tdxReal[5] : dernières durées de trame (ms) moyennées par fn_ulDetermineUsefulDT
 GAM_g_ulUsefulDTIndex	0x255b14	4	ubiU32 : prochaine case de GAM_g_a_xUsefulDTHistory
 GAM_g_ulUsefulDTCount	0x255b18	4	ubiU32 : nombre de durées rangées (plafonné à 5)

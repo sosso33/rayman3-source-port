@@ -136,7 +136,11 @@ void fn_vFirstInitEngine(void)
 {
     char szBanner[512];
     char szLevelName[40];
+#ifndef R3_NATIVE
     ubiU8 a_ucSoundInit[16];
+#else
+    void *a_ucSoundInit[4];   /* natif : AI_tdstSoundInitStruct (misc.c) a deux pointeurs de 8 octets (24 octets) */
+#endif
     R3_RECT stRect;
     void *hWnd;
     void *hDC;

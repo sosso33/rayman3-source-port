@@ -149,6 +149,10 @@ int32_t ReleaseSemaphore(void *hSemaphore, int32_t lReleaseCount, int32_t *p_lPr
 {
     r3_tdstHandle *h = hSemaphore;
     int32_t bOk = 1;
+    /* poignée nulle (le jeu remet le sémaphore de dessin à NULL à la fermeture, puis le relâche encore une fois) :
+     * échec, comme sous Windows */
+    if (h == NULL)
+        return 0;
     R3SYS_MutexLock(h->p_stLock);
     if (p_lPreviousCount)
         *p_lPreviousCount = h->lCount;
