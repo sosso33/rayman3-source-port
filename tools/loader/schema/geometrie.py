@@ -71,6 +71,46 @@ def _col_elements(ctx):
     return (t[next(iter(ts))], n)
 
 
+def _octree_list_len(ctx, a):
+    """Octets d'une liste de faces de feuille d'octree à l'adresse a : nombre (16 bits, ordre du fichier) puis
+    2 index compactés par face (COL_fn_p_ucReadPackedIndex, col.c : un octet < 128, sinon deux)."""
+    n = ctx.u16(a); k = 2
+    for _ in range(2 * n):
+        k += 1 if ctx.b(a + k) < 128 else 2
+    return k
+
+
+def _octree_faces(ctx):
+    """COL_tdstOctreeNode.d_xFaceIndexList : tableau d'octets entier (sinon les octets non typés sont retournés par
+    mots de 4 sur Mac et les index compactés sont mélangés ; col.c:947, int.c:1052)."""
+    if not ctx.inptr(ctx.base + 0x1c):
+        return None
+    return ('unsigned char', _octree_list_len(ctx, ctx.w(ctx.base + 0x1c)))
+
+
+def _octree_bases(ctx):
+    """COL_tdstOctree.d_xElementBasesTable : une entrée de 16 bits par élément indexé dans les feuilles
+    (COL_fn_p_lFaceStamp, col.c:921 ; int.c:862) ; nombre = plus grand index d'élément des feuilles + 1."""
+    if not ctx.inptr(ctx.base + 8) or not ctx.inptr(ctx.base):
+        return None
+    m = -1; pile = [ctx.w(ctx.base)]; vus = set()
+    while pile:
+        nd = pile.pop()
+        if nd in vus or len(vus) > 100000: continue
+        vus.add(nd)
+        if ctx.inptr(nd + 0x18):
+            cl = ctx.w(nd + 0x18)
+            pile.extend(ctx.w(cl + 4 * i) for i in range(8) if ctx.inptr(cl + 4 * i))
+        if ctx.inptr(nd + 0x1c):
+            a = ctx.w(nd + 0x1c); n = ctx.u16(a); k = 2
+            for f in range(2 * n):
+                v = ctx.b(a + k)
+                if v < 128: k += 1
+                else: v = ((v << 8) | ctx.b(a + k + 1)) & 0x7fff; k += 2
+                if f % 2 == 0 and v > m: m = v
+    return ('unsigned short', m + 1) if m >= 0 else None
+
+
 def _col_nb_edges(ctx):
     """Arêtes d'un élément « triangles » de collision : index lus dans d_xListOfFacesEdges (3 par face,
     COL_fn_vCollideStaticSphereWithFaceEdge, col.c:788) ; nombre = plus grand index + 1."""
@@ -174,7 +214,8 @@ OVR = {
     'COL_tdstElementSpheres.d_stListOfSpheres': _seq('struct COL_tdstIndexedSphere', 'xNbSpheres'),
     'COL_tdstElementAlignedBoxes.d_stListOfAlignedBoxes': _seq('struct COL_tdstIndexedAlignedBox', 'xNbAlignedBoxes'),
     'COL_tdstOctreeNode.p_pstChildList': ('struct COL_tdstOctreeNode *', 8),            # COL_C_xOctreeNbChildren (col.h), COL_fn_vExploreRecursiveOctreeWithBox
-    'COL_tdstOctreeNode.d_xFaceIndexList': 'unsigned char *',                           # col.c:947 : nombre (u16) puis index compactés
+    'COL_tdstOctreeNode.d_xFaceIndexList': _octree_faces,                               # col.c:947 : nombre (u16) puis index compactés
+    'COL_tdstOctree.d_xElementBasesTable': _octree_bases,                               # col.c:921 : base de face par élément
     # --- ensemble de collision d'un personnage (cs_types.h) ---
     'tdstCollSet.hZddList': 'struct tdstZdxList *',                                   # CS_fn_hGetZdxList (cs.c:118)
     'tdstCollSet.hZdeList': 'struct tdstZdxList *',

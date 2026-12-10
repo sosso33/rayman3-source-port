@@ -577,7 +577,14 @@ class Zone:
                 if f >= s.lim: s.note('champs absents (unité de taille variable ou tronquée) laissés à zéro'); continue
                 q = T.parse(ft32)
                 if UNKNOWN_NAMES.match(fn) and q[0] == 'arr' and T.size32(q[1]) == 1:
-                    s.tr_unknown(f, T.size32(ft32), buf, no + oN, rn + '.' + fn); continue
+                    s.tr_unknown(f, T.size32(ft32), buf, no + oN, rn + '.' + fn)
+                    # GEO_tdstElementIndexedTriangles.aPad1c : octets dans geo.h, mais son premier mot est un pointeur
+                    # (d_xListOfFacesEdges, vue GLI_tdstIndexedTrianglesView ; cible typée par l'annotation du schéma) :
+                    # pointeur natif sur les 8 octets du champ (le second mot est nul) ; r3_loader.c fait de même
+                    if rn + '.' + fn == 'GEO_tdstElementIndexedTriangles.aPad1c' and T.sizeN(ftN) >= 8 \
+                            and f + 4 <= s.n and (f in s.PTR or s.w(f) == 0):
+                        struct.pack_into('<Q', buf, no + oN, s.ptrval(f, rn + '.' + fn)); s.note('pointeurs traduits (aPad1c)')
+                    continue
                 s.tr(ft32, ftN, f, buf, no + oN, rn + '.' + fn)
             return
         if p[0] in ('ptr', 'fn'):

@@ -3,6 +3,8 @@
  "COL_tdstCollideObject.d_stListOfElements": "6a16c86983f8",
  "COL_tdstElementIndexedTriangles.d_stListOfEdges": "ff09c4e315dd",
  "COL_tdstElementIndexedTriangles.d_xListOfEdgesCoefficients": "7388f8e9f1e0",
+ "COL_tdstOctree.d_xElementBasesTable": "58b6c7408b4d",
+ "COL_tdstOctreeNode.d_xFaceIndexList": "c666f4a84dc6",
  "DNM_stDynamics.m_pCurrentIdCard": "94576949b5ac",
  "FON_tdstGeneral.d_stLanguages": "271694c00182",
  "FON_tdstLanguageTexts.d_szTexts": "5a6776ec6185",

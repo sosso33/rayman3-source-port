@@ -111,6 +111,46 @@ static void col_edges(const r3l_rctx *c, r3l_res *r)
 {
     RES_ARR(r, c->param ? R3LT_float : R3LT_MTH3D_tdstVector, col_nb_edges(c));
 }
+static uint32_t octree_list_len(r3l_zone *z, uint32_t a)    /* _octree_list_len */
+{
+    uint32_t n = r3l_u16(z, a), k = 2, i;
+    for (i = 0; i < 2 * n; i++) k += r3l_b(z, a + k) < 128 ? 1 : 2;
+    return k;
+}
+static void octree_faces(const r3l_rctx *c, r3l_res *r)
+{
+    if (r3l_inptr(c->z, c->base + 0x1c)) RES_ARR(r, R3LT_unsigned_char, octree_list_len(c->z, r3l_w(c->z, c->base + 0x1c)));
+}
+static void octree_bases(const r3l_rctx *c, r3l_res *r)    /* _octree_bases : parcours des nœuds depuis la racine */
+{
+    uint32_t *pile, *vus, np = 0, nv = 0, cap = 1024, i, j;
+    int32_t m = -1;
+    if (!r3l_inptr(c->z, c->base + 8) || !r3l_inptr(c->z, c->base)) return;
+    pile = malloc(cap * 4); vus = malloc(cap * 4);
+    pile[np++] = r3l_w(c->z, c->base);
+    while (np) {
+        uint32_t nd = pile[--np], dup = 0;
+        for (j = 0; j < nv; j++) if (vus[j] == nd) { dup = 1; break; }
+        if (dup || nv > 100000) continue;
+        if (nv + 1 > cap || np + 8 > cap) { cap *= 2; pile = realloc(pile, cap * 4); vus = realloc(vus, cap * 4); }
+        vus[nv++] = nd;
+        if (r3l_inptr(c->z, nd + 0x18)) {
+            uint32_t cl = r3l_w(c->z, nd + 0x18);
+            for (i = 0; i < 8; i++) if (r3l_inptr(c->z, cl + 4 * i)) pile[np++] = r3l_w(c->z, cl + 4 * i);
+        }
+        if (r3l_inptr(c->z, nd + 0x1c)) {
+            uint32_t a = r3l_w(c->z, nd + 0x1c), n = r3l_u16(c->z, a), k = 2, f;
+            for (f = 0; f < 2 * n; f++) {
+                int32_t v = (int32_t)r3l_b(c->z, a + k);
+                if (v < 128) k += 1;
+                else { v = ((v << 8) | (int32_t)r3l_b(c->z, a + k + 1)) & 0x7fff; k += 2; }
+                if (f % 2 == 0 && v > m) m = v;
+            }
+        }
+    }
+    free(pile); free(vus);
+    if (m >= 0) RES_ARR(r, R3LT_unsigned_short, (int64_t)m + 1);
+}
 static void union_secteur(const r3l_rctx *c, r3l_res *r)   /* _union_secteur : union anonyme selon son décalage */
 {
     switch (c->fo) {
@@ -290,7 +330,7 @@ const r3l_rule_fn r3l_rules[R3L_NFNS] = {
     [R3L_FN_node_param] = node_param, [R3L_FN_dsg_default] = dsg_default, [R3L_FN_dsgmem_buf] = dsgmem_buf,
     [R3L_FN_idcard_dnm] = idcard_dnm, [R3L_FN_idcard_state] = idcard_state, [R3L_FN_ipt_keywords] = ipt_keywords,
     [R3L_FN_sai_data] = sai_data, [R3L_FN_sai_value] = sai_value, [R3L_FN_cine_actor_union] = cine_actor_union,
-    [R3L_FN_visualset_lods] = visualset_lods,
+    [R3L_FN_visualset_lods] = visualset_lods, [R3L_FN_octree_faces] = octree_faces, [R3L_FN_octree_bases] = octree_bases,
 };
 const r3l_count_fn r3l_count_rules[R3L_NFNS] = { [R3L_FN_nb_nodes] = nb_nodes };
 

@@ -33,6 +33,7 @@ FN_C = {
     '_vertex_transparency': 'vertex_transparency', '_col_elements': 'col_elements',
     '_union_secteur': 'union_secteur', 'node_param': 'node_param', 'dsg_default': 'dsg_default',
     'ipt_keywords': 'ipt_keywords', 'sai_data': 'sai_data', 'sai_value': 'sai_value',
+    '_octree_faces': 'octree_faces', '_octree_bases': 'octree_bases',
 }
 CNT_C = {'nb_nodes': 'nb_nodes'}           # longueurs calculées par une fonction
 # lambdas (clé → spécification) :

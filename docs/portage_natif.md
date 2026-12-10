@@ -635,6 +635,16 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   L'orientation de la caméra et les conventions Direct3D → Vulkan ont été vérifiées (aucun retournement).
 - **Plantage à la fermeture** : `ReleaseSemaphore(NULL)` (le jeu remet le sémaphore de dessin à NULL à la fermeture
   puis le relâche) ; rend « échec » comme Windows.
+- **Plantage dans la collision de la caméra** (`COL_fn_vCollideStaticElementSpheresWithStaticOctree`, quelques
+  secondes après le chargement de l'écran-titre) : deux tableaux de l'octree n'avaient pas de longueur dans le schéma
+  du chargeur, et leurs octets non typés étaient retournés par mots de 4 sur les données Mac :
+  - `COL_tdstOctree.d_xElementBasesTable` (16 bits par élément) : seule la première entrée était lue juste, la
+    deuxième valait par exemple 36 096 au lieu de 141, d'où une lecture et une écriture hors de
+    `COL_g_d_lOctreeFaceStamp` ;
+  - `COL_tdstOctreeNode.d_xFaceIndexList` (nombre de faces puis index compactés d'un ou deux octets) : index mélangés.
+  Règles `_octree_bases` (plus grand index d'élément des feuilles + 1) et `_octree_faces` (longueur de la liste) dans
+  `schema/geometrie.py` et `r3_loader_rules.c`. Le traducteur de référence traduit aussi `aPad1c` en pointeur, comme
+  le chargeur C le faisait déjà (la comparaison passait avec un `ldrtest` plus ancien).
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

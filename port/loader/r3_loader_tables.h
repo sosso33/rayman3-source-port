@@ -6,7 +6,7 @@
 #define R3L_NTYPES 480
 #define R3L_NRECS 240
 #define R3L_NFIELDS 1467
-#define R3L_NANNS 177
+#define R3L_NANNS 178
 
 #define R3LT_char 1  /* char */
 #define R3LT_char_P 2  /* char * */
@@ -147,18 +147,20 @@
 #define R3L_FN_strip_uvs 6
 #define R3L_FN_col_elements 7
 #define R3L_FN_col_edges 8
-#define R3L_FN_union_secteur 9
-#define R3L_FN_nb_nodes 10
-#define R3L_FN_node_param 11
-#define R3L_FN_dsg_default 12
-#define R3L_FN_dsgmem_buf 13
-#define R3L_FN_idcard_dnm 14
-#define R3L_FN_idcard_state 15
-#define R3L_FN_ipt_keywords 16
-#define R3L_FN_sai_data 17
-#define R3L_FN_sai_value 18
-#define R3L_FN_cine_actor_union 19
-#define R3L_FN_visualset_lods 20
-#define R3L_NFNS 21
+#define R3L_FN_octree_faces 9
+#define R3L_FN_octree_bases 10
+#define R3L_FN_union_secteur 11
+#define R3L_FN_nb_nodes 12
+#define R3L_FN_node_param 13
+#define R3L_FN_dsg_default 14
+#define R3L_FN_dsgmem_buf 15
+#define R3L_FN_idcard_dnm 16
+#define R3L_FN_idcard_state 17
+#define R3L_FN_ipt_keywords 18
+#define R3L_FN_sai_data 19
+#define R3L_FN_sai_value 20
+#define R3L_FN_cine_actor_union 21
+#define R3L_FN_visualset_lods 22
+#define R3L_NFNS 23
 
 #endif
