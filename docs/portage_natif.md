@@ -574,3 +574,10 @@ Lot evsons (même vague) : les 804 événements sonores non typés étaient dans
 transition, +0xa0 musique de transition, en union identifiant/adresse) ; une vue partielle aux décalages faux en
 natif est remplacée par la vraie structure. Les 55 mots relogés orphelins sont typés (transparence par sommet : 8
 listes dans les données Mac, 4 lues ; description de sprite). 100 % des pointeurs atteints sur Mac et PC, 0 rejet.
+
+**Son SDL3 branché** (2026-12-10) : `R3_SOUND=sdl3 tools/native/build.sh` ; la colle règle la langue des voix
+(code du portage Mac : 01 fr, 02 de, 03 it, 06 es, sinon en) et ajoute `R3SND_StopAll` à l'arrêt général. Le jeu
+natif tourne avec ce dorsal (menumap, 40 s, pilote audio `dummy`). `tools/native/run.sh` met `SDL_AUDIO_DRIVER=dummy`
+par défaut (aucun son sur les haut-parleurs sans le demander). Le dorsal par défaut de `build.sh` reste null.
+**Données en lecture seule** : le jeu ouvre ses niveaux en lecture et écriture (MNC, 0x8002) sans y écrire ; `_open`
+se replie en lecture seule pour un fichier existant (CD, installation protégée).

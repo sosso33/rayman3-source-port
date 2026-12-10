@@ -1292,6 +1292,7 @@ ubiS32 SND_fn_s32SendRequestSound(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS3
     switch (p_stEvent->stData.lType) {
     case R3SND_EVT_STOP_ALL:
         SND_fn_vKillAllObjectTypeSound(R3SND_C_lAll);
+        R3SND_StopAll();                     /* et le thème (ReInit du gestionnaire de thème) */
         lResult = 1;
         break;
     case R3SND_EVT_STOP:
@@ -1486,6 +1487,19 @@ void fs_vEmpty__13PostponedPlayFv(void) {}
  * Initialisation, données, banques
  * ===================================================================================================== */
 
+/* Langue des voix d'après le code du portage Mac (même table que PLD_fn_vLoadFix : 00 et 99 anglais, 01 français,
+ * 02 allemand, 03 italien, 06 espagnol) */
+const char *R3_szLanguageCode(void);
+static const char *r3snd_szVoiceLanguage(const char *szCode)
+{
+    static const char *const a2_szCodes[][2] = {{"01", "fr"}, {"02", "de"}, {"03", "it"}, {"06", "es"}};
+    ubiU32 i;
+    for (i = 0; i < sizeof a2_szCodes / sizeof a2_szCodes[0]; i++)
+        if (strcmp(szCode, a2_szCodes[i][0]) == 0)
+            return a2_szCodes[i][1];
+    return "en";
+}
+
 /* 0x1db640 : une seule fois : sortie 44,1 kHz stéréo 16 bits, atténuation par défaut (8 et 64 en 16.16 ;
  * l'original les relit dans dll\SND_CPA.INI, [Options] SXD_DIST_SATUR et SXD_DIST_BACK) ; rend 3 */
 ubiS32 SND_fn_iInitSound(const void *p_stInit)
@@ -1501,6 +1515,7 @@ ubiS32 SND_fn_iInitSound(const void *p_stInit)
     stParams.ulChannels = 2;
     stParams.ulBitsPerSample = 16;
     R3SND_Init(&stParams);
+    R3SND_SetLanguage(r3snd_szVoiceLanguage(R3_szLanguageCode()));
     R3SND_GetCaps(&r3snd_stCaps);
     R3SND_SetPan(r3snd_bPanOn);
     R3_CopyWord(&stRollOff.xStartDistance, &ulStart);

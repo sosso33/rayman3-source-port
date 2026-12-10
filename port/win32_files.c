@@ -113,6 +113,10 @@ int32_t _open(const char *szName, int32_t lMode, ...)
     if (!R3_bHostPath(szName, szHost, sizeof szHost))
         return -1;
     f = R3SYS_FileOpen(szHost, szFMode);
+    /* données sur un support en lecture seule (CD, installation protégée) : le jeu ouvre ses niveaux en lecture et
+     * écriture (MNC, 0x8002) mais ne fait que les lire ; repli en lecture seule pour un fichier existant */
+    if (f == NULL && (lMode & R3_O_RDWR) && !(lMode & (R3_O_CREAT | R3_O_TRUNC)))
+        f = R3SYS_FileOpen(szHost, "rb");
     if (f == NULL && (lMode & R3_O_CREAT))
         f = R3SYS_FileOpen(szHost, "w+b");
     r3_vTraceOpen("_open", szName, szHost, f != NULL);

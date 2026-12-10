@@ -8,6 +8,7 @@ O=${R3_NATIVE_OUT:-${TMPDIR:-/tmp}/r3_native}
 export R3_DATA_DIR=${R3_DATA_DIR:-"/Volumes/r3env/guest-root/Applications/Rayman 3/Data"}
 export R3_USER_DIR=${R3_USER_DIR:-"$O/user"}
 export SDL_VIDEO_DRIVER=${SDL_VIDEO_DRIVER:-dummy}
+export SDL_AUDIO_DRIVER=${SDL_AUDIO_DRIVER:-dummy}   # pas de son sur les haut-parleurs par défaut
 mkdir -p "$R3_USER_DIR"
 env "$@" "$O/r3" 2>&1 | head -c 20000000 > "$LOG" &
 sleep 1

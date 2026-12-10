@@ -239,6 +239,10 @@ ou f1), ou qui rendent une valeur malgré un préfixe « v ». Le code de réfé
 
 ## Données du jeu
 
+- **Somme de contrôle du fixe dans les niveaux Mac** : `PLD_tdstLevelHeader.ulFixChecksum` vaut une valeur différente
+  dans chaque niveau Mac (menumap 0x0a0008cf, intro_15 0x0a286957, wood_11 0x09f8b113…) et jamais la somme de
+  fix.lvl (0x0a0eae15) : les niveaux refabriqués pour le Mac n'ont pas été remis à jour. Le jeu affiche seulement
+  « level checksum doesn't match with fix checksum !!! » (`PLD_fn_vLoadLevel`) et continue.
 - **tower_30, version PC** : l'élément de collision `COL_tdstElementIndexedTriangles` à 0x1070a8 de la zone du niveau
   a 7 340 faces, mais sa liste `d_xListOfFacesEdges` n'a que 12 574 entrées (au lieu de 3 × 7 340) et déborde sur
   `d_stListOfEdges` (4 191 arêtes) : le jeu PC lit des réels comme index d'arêtes (jusqu'à ±32 760) dans

@@ -231,6 +231,14 @@ void R3_GetLanguageCode(r3_tdstCString *p_stResult, const r3_tdstCMacGame *p_stT
     R3_vCStringSetText(p_stResult, sz, -1);
 }
 
+/* Même réglage, en texte C (pour la colle du son : langue des voix) */
+const char *R3_szLanguageCode(void)
+{
+    static char sz[8];
+    GetPrivateProfileStringA(R3_C_szPrefsSection, "LanguageCode", "00", sz, sizeof sz, R3_C_szPrefsFile);
+    return sz;
+}
+
 void R3_GetGameVersion(r3_tdstCString *p_stResult) { R3_vCStringSetText(p_stResult, "1.0.2", -1); }
 
 /* CTextUtilities::GetLocalisedIndString : chaînes de la ressource STR# du portage Mac (rang à partir de 1). Seule
