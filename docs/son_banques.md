@@ -483,6 +483,18 @@ Les sons « plats » (menus, musique en partie unique) sont audibles dès l'éta
   sous verrou depuis le fil audio de SDL. C'est prévu par le contrat (« un dorsal qui mixe dans son propre fil se
   protège lui-même »).
 
+## Mac et PC : mêmes fichiers (vérifié le 2026-12-10)
+
+Empreintes SHA-1 de tous les fichiers de son des deux versions (Mac 1.0.2 `Data/`, PC `Gamedatabin/` et le dossier
+`Drivers` extrait de l'installateur PC) : les 122 fichiers `.hxc`, `.bnh`, `Data.hst` et `Data.hos` présents des deux
+côtés sont **identiques octet pour octet**, ainsi que `drivers/themeprog.hxc` (3 261 octets). Seul
+`themeprog.hxb` (source et listing du gestionnaire de thème) n'existe que sur Mac : l'installateur PC ne le contient
+pas, alors que `Rayman3.exe` cite son nom ; le jeu PC fonctionne donc sans lui, et le dorsal ne doit pas en dépendre.
+Le format est par conséquent le même ; seul le code de décodage diffère (ordre des paires d'échantillons en mémoire
+sur Mac, §7), sans effet pour un décodeur qui lit les octets du fichier. Noms : casse mélangée sur PC
+(`ballmap.bnh`, `Fact_22.bnh`, `Data.hos`), majuscules sur Mac : le portage doit ouvrir ces fichiers sans tenir compte
+de la casse.
+
 ## 7. Particularités de l'original
 
 À reporter dans `docs/bugs_originaux.md` si on le souhaite.
