@@ -684,6 +684,15 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   assembleur PowerPC inchangé). À confirmer en jouant : un lum manqué au premier tour se reprend ensuite. La remise à
   zéro des nœuds marqués « manqué » (type 0x10 → 4) n'est faite que par une macro du comportement initial de Murfy
   (4733576).
+- **Décor et lumières qui n'apparaissent qu'au dernier moment** (Intro_10 et suivants) : `fn_xGetSectorZFar` et
+  `fn_cGetSectorCameraType` (`src/ai_interp/misc.c`) lisaient le secteur avec une vue partielle aux décalages 32 bits
+  (`xZFar` à +0x78). En natif, ces octets sont la moitié basse du pointeur `stActivityInteractions.hFirstElement` :
+  plan lointain d'environ −0,03 au lieu de 0 (aucun). `GEO_lCullingBox` éliminait alors toute boîte entièrement
+  devant la caméra : les secteurs voisins graphiques (0 visible sur 4 522, contre 3 657 sur 4 533 après correction)
+  et leurs personnages (objets de décor, lumières portées) n'apparaissaient qu'une fois la caméra entrée dans leur
+  boîte. Le type de caméra du secteur était faux lui aussi. La vue suit les décalages natifs de `SECT_tdstSector`
+  (assertion statique ; assembleur PowerPC inchangé). Autres vues partielles du secteur vérifiées (col,
+  gam_viewport, sct, think, ai_fn1).
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

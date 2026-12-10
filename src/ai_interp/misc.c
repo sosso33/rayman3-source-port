@@ -401,13 +401,27 @@ void *fn_hGetPortalCamera(IPO_tdstInstanciatedPhysicalObject *hIPO)
 }
 
 /* Secteur (vue partielle) */
+#ifdef R3_NATIVE
+#include "../sect/sect.h"
+#endif
 typedef struct AI_tdstSectorView {
+#ifndef R3_NATIVE
     ubiU8 aUnknown00[0x78];
+#else
+    /* natif : jusqu'à SECT_tdstSector.xZFar, au décalage natif (les ancres de listes qui précèdent contiennent des
+     * pointeurs de 8 octets ; à +0x78 on lisait la moitié basse d'un pointeur de stActivityInteractions) */
+    ubiU8 aUnknown00[__builtin_offsetof(SECT_tdstSector, xZFar)];
+#endif
     MTH_tdxReal xZFar;                     /* +0x78 */
     ubiU8 aUnknown7c;
     char cCameraType;                      /* +0x7d */
 } AI_tdstSectorView;
 R3_CHECK_OFFSET(AI_tdstSectorView, cCameraType, 0x7d);
+#ifdef R3_NATIVE
+_Static_assert(__builtin_offsetof(AI_tdstSectorView, xZFar) == __builtin_offsetof(SECT_tdstSector, xZFar)
+               && __builtin_offsetof(AI_tdstSectorView, cCameraType) == __builtin_offsetof(SECT_tdstSector, cCameraType),
+               "AI_tdstSectorView : décalages natifs de SECT_tdstSector");
+#endif
 
 /* 0x178dc0 */
 MTH_tdxReal fn_xGetSectorZFar(HIE_tdstSuperObject *hSector)
