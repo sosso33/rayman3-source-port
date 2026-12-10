@@ -14,7 +14,7 @@
  *   - sons isolés (PCM 11 et 22 kHz, mono et stéréo ; ADPCM mono et stéréo M/S ; multilingue fr/en) : les
  *     échantillons rendus aux positions entières égalent la référence de hxread.py au gain près ;
  *   - durées (fin de voix à l'échantillon près), boucle sans trou, pause, arrêt, repères (phonèmes) ;
- *   - tirage aléatoire et commutateur ; thème (première partie en boucle) ;
+ *   - tirage aléatoire et commutateur ; thème (parties enchaînées par le programme) ;
  *   - mixage d'une liste d'événements avec 3D : pas de saturation.
  * Code de sortie : nombre d'échecs.
  */
@@ -428,25 +428,58 @@ static void test_random_switch(void)
     }
 }
 
+static void render_frames(float *p_x, long n)
+{
+    long k;
+
+    for (k = 0; k < n; k += 735) {           /* une image de jeu (60 i/s) : la partie suivante est préparée */
+        R3SND_SDL3_lRender(p_x + 2 * k, n - k < 735 ? n - k : 735);
+        R3SND_Update();
+    }
+}
+
 static void test_theme(void)
 {
     R3SND_EventInfo stInfo;
     R3SND_Voice h;
     float *p_x;
     long k;
-    double e = 0;
+    double e = 0, xAB = 0, xAA = 0, xBB = 0;
 
-    printf("Thème (BALLMAP Play_MVt_Rm_01SnipeA : programme, première partie en boucle)\n");
+    printf("Thèmes (programme GetNextPart exécuté, parties enchaînées)\n");
     check(R3SND_GetEventInfo(0x003b002f, &stInfo) && stInfo.bIsTheme && !stInfo.bLoop, "événement de thème (bIsTheme)");
+    /* BALLMAP Play_MVt_Rm_01SnipeA : modèle à une partie et compteur (1) : jouée une fois, 8,6 s */
     h = play(0x003b002f, 2, 0);
-    p_x = calloc((size_t)RATE * 40u * 2u, sizeof(float));
-    R3SND_SDL3_lRender(p_x, RATE * 40);
-    for (k = RATE * 38; k < RATE * 40; k++)
+    p_x = calloc((size_t)RATE * 20u * 2u, sizeof(float));
+    render_frames(p_x, RATE * 12);
+    for (k = RATE * 4; k < RATE * 5; k++)
         e += (double)p_x[2 * k] * p_x[2 * k];
-    check(R3SND_VoiceState(h) == R3SND_VOICE_PLAYING && e > 0.0, "toujours en cours et audible après 40 s");
+    check(e > 0.0 && R3SND_VoiceState(h) == R3SND_VOICE_ENDED,
+          "MVt_Rm_01SnipeA (une partie, compteur 1) : audible à 4 s, fini à 12 s (partie de 8,6 s jouée une fois)");
+    R3SND_StopVoice(h);
+    /* MENUMAP Play_MIt_Mur_01Flight : introduction de 1,16 s puis 26 parties (états 2 à 27, retour à 2) */
+    R3SND_LoadBank("menumap");
+    R3SND_FinishLoad("THEMETEST");
+    h = play(0x005b0000, 2, 0);
+    render_frames(p_x, RATE * 20);
+    for (k = RATE / 10; k < RATE / 10 + RATE; k++) {
+        double a = p_x[2 * k], b = p_x[2 * (k + 51195)];   /* 1,16 s plus loin (25 471 images à 22 050 Hz) */
+
+        xAB += a * b;
+        xAA += a * a;
+        xBB += b * b;
+    }
+    e = 0;
+    for (k = RATE * 19; k < RATE * 20; k++)
+        e += (double)p_x[2 * k] * p_x[2 * k];
+    check(R3SND_VoiceState(h) == R3SND_VOICE_PLAYING && e > 0.0, "MIt_Mur_01Flight : en cours et audible à 20 s");
+    check(xAA > 0 && xBB > 0 && fabs(xAB / sqrt(xAA * xBB)) < 0.5,
+          "MIt_Mur_01Flight : après l'introduction (1,16 s), une autre partie (corrélation %.2f)",
+          xAA > 0 && xBB > 0 ? xAB / sqrt(xAA * xBB) : 0.0);
     R3SND_StopVoice(h);
     R3SND_SDL3_lRender(p_x, 512);
     R3SND_Update();
+    R3SND_UnloadBank("THEMETEST");
     free(p_x);
 }
 
@@ -594,8 +627,8 @@ static void test_mix(void)
     lClip = write_mix("mixage.wav", p_x, lTotal);
     check(lClip == 0 && xPeak < 1.0, "pas de saturation : crête %.3f (%.1f dBFS), %ld échantillons écrêtés", xPeak,
           20.0 * log10(xPeak > 0 ? xPeak : 1e-9), lClip);
-    check(R3SND_VoiceState(a_h[1]) == R3SND_VOICE_PLAYING && R3SND_VoiceState(a_h[0]) == R3SND_VOICE_PLAYING,
-          "boucle et thème encore en cours à 14 s");
+    check(R3SND_VoiceState(a_h[1]) == R3SND_VOICE_PLAYING && R3SND_VoiceState(a_h[0]) == R3SND_VOICE_ENDED,
+          "boucle encore en cours à 14 s, thème d'une partie (8,6 s) fini");
     check(R3SND_VoiceState(a_h[8]) == R3SND_VOICE_ENDED, "OI_PickUp01 (1,19 s) fini à 14 s");
     R3SND_StopAll();
     R3SND_SDL3_lRender(p_x, 512);

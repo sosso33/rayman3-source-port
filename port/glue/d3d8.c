@@ -1728,7 +1728,12 @@ ubiS32 D3DXLoadSurfaceFromSurface(void *p_stDstSurface, const void *p_stDstPalet
                                      p_stSrcPalette, p_stSrcRect, ulFilter, ulColorKey);
 }
 
-/* ---- Restes OpenGL du portage Mac : mise à l'échelle d'une image (GL_RGBA/GL_UNSIGNED_BYTE, au plus proche) ---- */
+/* ---- Restes OpenGL du portage Mac : mise à l'échelle d'une image (GL_RGBA/GL_UNSIGNED_BYTE, au plus proche) ----
+ * Seul appelant : GLI_fn_vUnLockSurfaceForBlit (vignettes, logo Ubisoft, images AGO), qui copie une image écrite
+ * octet par octet en mots du PowerPC (GLD_vBitmapConvert24bTo32bPixelFormat : x, R, V, B) dans le verrou d'une
+ * texture A8R8G8B8, qu'IndirectX lisait en mots gros-boutistes. Ici la texture est en mots de l'hôte : chaque point
+ * de 4 octets est retourné (sauf R3_TEX_NATIVE_WORDS=1), sans quoi le bleu tombe dans l'octet x jamais écrit et
+ * l'image vire au jaune. */
 void glPixelStorei(ubiU32 ePName, ubiS32 lParam) { (void)ePName; (void)lParam; }
 
 ubiS32 gluScaleImage(ubiU32 eFormat, ubiS32 lWidthIn, ubiS32 lHeightIn, ubiU32 eTypeIn, const void *p_vDataIn,
@@ -1736,14 +1741,19 @@ ubiS32 gluScaleImage(ubiU32 eFormat, ubiS32 lWidthIn, ubiS32 lHeightIn, ubiU32 e
 {
     ubiS32 lComp = eFormat == 0x1908 ? 4 : eFormat == 0x1907 ? 3 : eFormat == 0x80E1 ? 4 : 4;   /* RGBA, RGB, BGRA */
     (void)eTypeIn; (void)eTypeOut;
+    int bSwap = lComp == 4 && eTypeIn == 0x1401 && r3d_bSourceWordsBigEndian();   /* GL_UNSIGNED_BYTE */
     if (lWidthIn <= 0 || lHeightIn <= 0)
         return 0;
     for (ubiS32 y = 0; y < lHeightOut; y++)
         for (ubiS32 x = 0; x < lWidthOut; x++) {
             ubiS32 sx = (ubiS32)((r3d_tdllS64)x * lWidthIn / lWidthOut), sy = (ubiS32)((r3d_tdllS64)y * lHeightIn / lHeightOut);
-            memcpy((ubiU8 *)p_vDataOut + ((R3_size_t)y * (R3_size_t)lWidthOut + (R3_size_t)x) * (R3_size_t)lComp,
-                   (const ubiU8 *)p_vDataIn + ((R3_size_t)sy * (R3_size_t)lWidthIn + (R3_size_t)sx) * (R3_size_t)lComp,
-                   (R3_size_t)lComp);
+            ubiU8 *p_ucOut = (ubiU8 *)p_vDataOut + ((R3_size_t)y * (R3_size_t)lWidthOut + (R3_size_t)x) * (R3_size_t)lComp;
+            const ubiU8 *p_ucIn = (const ubiU8 *)p_vDataIn + ((R3_size_t)sy * (R3_size_t)lWidthIn + (R3_size_t)sx) * (R3_size_t)lComp;
+            if (bSwap) {
+                p_ucOut[0] = p_ucIn[3]; p_ucOut[1] = p_ucIn[2]; p_ucOut[2] = p_ucIn[1]; p_ucOut[3] = p_ucIn[0];
+            } else {
+                memcpy(p_ucOut, p_ucIn, (R3_size_t)lComp);
+            }
         }
     return 0;
 }

@@ -10,7 +10,7 @@
  *   R3_SOUND_LANG=fr         langue des voix au départ (« en » sinon) ;
  *   R3_SOUND_3D=1            demande la 3D à la colle (positions des objets par les rappels du jeu ; désactivé par
  *                            défaut : les superobjets tronqués à 32 bits plantent en 64 bits, docs/son_usnd.md) ;
- *   R3_SOUND_STATS=1         comptes à l'arrêt.
+ *   R3_SOUND_STATS=1         comptes à l'arrêt ; parties de thème préparées, pauses et arrêts des thèmes.
  */
 #ifndef R3_SOUND_SDL3_H
 #define R3_SOUND_SDL3_H

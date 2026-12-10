@@ -28,7 +28,8 @@ typedef struct R3SR_Sound {
     float xGainDb;                        /* son + données + aléatoire */
     float xPitch;                         /* facteur de lecture (aléa de l'événement) */
     uint8_t bLoop;
-    uint8_t bTheme;                       /* ressource programme : partie jouée à la place du thème (étape 1) */
+    uint8_t bTheme;                       /* ressource programme : première partie, en boucle (repli de l'étape 1) */
+    const R3SB_Object *p_stProgram;       /* programme du thème (r3snd_theme : parties enchaînées par le dorsal) */
 } R3SR_Sound;
 
 /* Langue des voix (« fr », « en », « de », « es », « it ») : choix dans les sons multilingues */

@@ -154,9 +154,11 @@ static int r3sr_bResolveObj(const R3SB_Object *o, int32_t lSwitch, R3SR_Sound *p
                                    : 1;
     }
     case R3SB_CLS_PROGRAM:
-        /* Étape 1 : la machine virtuelle des thèmes n'existe pas encore. Un thème joue sa première partie (premier
-         * lien de l'index) en boucle, jusqu'à son arrêt ; sans partie : silence. */
+        /* Repli : la première partie (premier lien de l'index) en boucle, jusqu'à l'arrêt ; sans partie : silence.
+         * Le dorsal qui sait exécuter le programme (r3snd_theme) part de p_stProgram et enchaîne les parties. */
         p_stOut->bTheme = 1;
+        if (p_stOut->p_stProgram == NULL)
+            p_stOut->p_stProgram = o;
         if (o->ulNbLinks == 0)
             return 1;
         if (!r3sr_bResolveObj(r3sr_p_stRes(o->a_stLinks[0]), lSwitch, p_stOut, iDepth + 1))

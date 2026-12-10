@@ -20,8 +20,11 @@
  * Fils : un verrou SDL protège les voix, le bus et la file des repères ; aucune entrée-sortie ni allocation dans le
  * rappel audio. Les données d'une voix finie sont rendues au cache dans R3SND_Update (fil du jeu).
  *
- * Thèmes musicaux (programmes de la machine virtuelle d'usnd) : pas dans cette étape. Un thème joue sa première
- * partie en boucle jusqu'à son arrêt (r3snd_res.c) ; voir docs/son_banques.md §4.3 pour l'étape 2.
+ * Thèmes musicaux (programmes de la machine virtuelle d'usnd, docs/son_banques.md §4.3) : le gestionnaire
+ * GetNextPart du thème est exécuté par port/sound/common/r3snd_theme ; la voix du thème joue ses parties l'une après
+ * l'autre, sans trou (DoTransition du gestionnaire de thème) : le fil du jeu prépare la partie suivante
+ * (R3SND_Update) et le mixeur la prend à la fin de la partie en cours. Pas encore : fondu entre deux thèmes, partie
+ * de sortie (OnStop), marqueurs musicaux rendus au jeu. Programme illisible par la VM : première partie en boucle.
  */
 #include <math.h>
 #include <stdio.h>
@@ -35,6 +38,7 @@
 #include "../common/r3snd_bank.h"
 #include "../common/r3snd_dec.h"
 #include "../common/r3snd_res.h"
+#include "../common/r3snd_theme.h"
 #include "r3_sound_sdl3.h"
 
 #define R3S3_C_lNbVoices 128
@@ -46,6 +50,19 @@
 #define R3S3_C_lStopFade 256                 /* arrêt immédiat : fondu de 256 images */
 #define R3S3_C_xSoftFadeSec 0.5f             /* arrêt doux */
 #define R3S3_C_ulPath 1024
+
+/* partie de thème préparée par le fil du jeu, prise par le mixeur */
+typedef struct r3s3_tdstPart {
+    uint8_t bReady;
+    uint8_t bLoop;
+    uint32_t ulChannels;
+    const uint8_t *p_ucData;                 /* référence du cache */
+    R3SD_Decoder stDec;
+    double dStep;
+    float xGain;
+    R3SB_Marker *a_stMarkers;
+    uint32_t ulNbMarkers;
+} r3s3_tdstPart;
 
 typedef struct r3s3_tdstVoice {
     uint32_t ulGeneration;
@@ -73,6 +90,16 @@ typedef struct r3s3_tdstVoice {
     R3SB_Marker *a_stMarkers;                /* copie (la banque peut être déchargée) */
     uint32_t ulNbMarkers, ulNextMarker;
     uint32_t ulEventId;
+    /* thème */
+    uint8_t bTheme;                          /* parties enchaînées */
+    uint8_t bThemeEnd;                       /* plus de partie (fin du programme ou VM en échec) */
+    int32_t lSwitch;
+    float xPitchCoef;
+    R3ST_Theme stTheme;                      /* fil du jeu seulement */
+    r3s3_tdstPart stNext;
+    const uint8_t *p_ucOldData;              /* partie finie : rendue au cache par le fil du jeu */
+    R3SB_Marker *a_stOldMarkers;
+    uint32_t ulParts;
 } r3s3_tdstVoice;
 
 static r3s3_tdstVoice r3s3_a_stVoices[R3S3_C_lNbVoices];
@@ -217,6 +244,24 @@ static int r3s3_bFetch(r3s3_tdstVoice *v, int16_t *p_wOut, int *p_bWrapped)
 
         if (n <= 0 && v->bLoop && v->stDec.lError == 0 && v->stDec.ulFramePos > 0) {
             R3SD_vRewind(&v->stDec);
+            *p_bWrapped = 1;
+            n = R3SD_lRead(&v->stDec, v->a_wSrc, R3S3_C_lSrcChunk);
+        }
+        /* thème : partie suivante enchaînée sans trou (l'ancienne est rendue au cache par le fil du jeu) */
+        while (n <= 0 && v->bTheme && v->stNext.bReady && v->p_ucOldData == NULL && v->a_stOldMarkers == NULL) {
+            v->p_ucOldData = v->p_ucData;
+            v->a_stOldMarkers = v->a_stMarkers;
+            v->p_ucData = v->stNext.p_ucData;
+            v->stDec = v->stNext.stDec;
+            v->ulChannels = v->stNext.ulChannels;
+            v->dStep = v->stNext.dStep;
+            v->xGain = v->stNext.xGain;
+            v->bLoop = v->stNext.bLoop;
+            v->a_stMarkers = v->stNext.a_stMarkers;
+            v->ulNbMarkers = v->stNext.ulNbMarkers;
+            v->ulNextMarker = 0;
+            memset(&v->stNext, 0, sizeof v->stNext);
+            v->ulParts++;
             *p_bWrapped = 1;
             n = R3SD_lRead(&v->stDec, v->a_wSrc, R3S3_C_lSrcChunk);
         }
@@ -620,20 +665,34 @@ static r3s3_tdstVoice *r3s3_p_stFind(R3SND_Voice hVoice)
 /* Données des voix finies rendues au cache (fil du jeu) */
 static void r3s3_vReleaseVoiceData(void)
 {
-    const uint8_t *a_p_ucFree[R3S3_C_lNbVoices];
-    R3SB_Marker *a_p_stMarkers[R3S3_C_lNbVoices];
+    const uint8_t *a_p_ucFree[3 * R3S3_C_lNbVoices];
+    R3SB_Marker *a_p_stMarkers[3 * R3S3_C_lNbVoices];
     int i, n = 0;
 
     r3s3_vLock();
     for (i = 0; i < R3S3_C_lNbVoices; i++) {
         r3s3_tdstVoice *v = &r3s3_a_stVoices[i];
 
-        if (!v->bMixing && v->ucState == R3SND_VOICE_ENDED && (v->p_ucData != NULL || v->a_stMarkers != NULL)) {
-            a_p_ucFree[n] = v->p_ucData;
-            a_p_stMarkers[n++] = v->a_stMarkers;
-            v->p_ucData = NULL;
-            v->a_stMarkers = NULL;
-            v->ulNbMarkers = 0;
+        if (v->p_ucOldData != NULL || v->a_stOldMarkers != NULL) {   /* partie de thème finie */
+            a_p_ucFree[n] = v->p_ucOldData;
+            a_p_stMarkers[n++] = v->a_stOldMarkers;
+            v->p_ucOldData = NULL;
+            v->a_stOldMarkers = NULL;
+        }
+        if (!v->bMixing && v->ucState == R3SND_VOICE_ENDED) {
+            if (v->p_ucData != NULL || v->a_stMarkers != NULL) {
+                a_p_ucFree[n] = v->p_ucData;
+                a_p_stMarkers[n++] = v->a_stMarkers;
+                v->p_ucData = NULL;
+                v->a_stMarkers = NULL;
+                v->ulNbMarkers = 0;
+            }
+            if (v->stNext.p_ucData != NULL || v->stNext.a_stMarkers != NULL) {
+                a_p_ucFree[n] = v->stNext.p_ucData;
+                a_p_stMarkers[n++] = v->stNext.a_stMarkers;
+            }
+            memset(&v->stNext, 0, sizeof v->stNext);
+            v->bTheme = 0;
         }
     }
     r3s3_vUnlock();
@@ -641,6 +700,111 @@ static void r3s3_vReleaseVoiceData(void)
         if (a_p_ucFree[i] != NULL)
             R3SB_vReleaseWave(a_p_ucFree[i]);
         free(a_p_stMarkers[i]);
+    }
+}
+
+/* ---- Thèmes (fil du jeu) ---- */
+static void r3s3_vFreePart(r3s3_tdstPart *p)
+{
+    if (p->p_ucData != NULL)
+        R3SB_vReleaseWave(p->p_ucData);
+    free(p->a_stMarkers);
+    memset(p, 0, sizeof *p);
+}
+
+/* Données d'une partie prêtes pour le mixeur (sans verrou) ; 0 : silence ou format refusé */
+static int r3s3_bPreparePart(const R3SR_Sound *s, float xPitchCoef, r3s3_tdstPart *p)
+{
+    const R3SB_WaveFile *w;
+    uint32_t ulSize = 0;
+
+    memset(p, 0, sizeof *p);
+    if (s->p_stWave == NULL)
+        return 0;
+    w = &s->p_stWave->u.stWave;
+    if (w->uwChannels < 1 || w->uwChannels > 2 || w->ulRate == 0)
+        return 0;
+    p->p_ucData = R3SB_p_ucAcquireWave(s->p_stWave, &ulSize);
+    if (p->p_ucData == NULL || !R3SD_bOpen(&p->stDec, w->uwCodec, w->uwChannels, p->p_ucData, ulSize)) {
+        r3s3_vFreePart(p);
+        return 0;
+    }
+    if (w->ulNbMarkers > 0 && (p->a_stMarkers = malloc(w->ulNbMarkers * sizeof *p->a_stMarkers)) != NULL) {
+        memcpy(p->a_stMarkers, w->a_stMarkers, w->ulNbMarkers * sizeof *p->a_stMarkers);
+        p->ulNbMarkers = w->ulNbMarkers;
+    }
+    p->ulChannels = w->uwChannels;
+    p->bLoop = s->bLoop;
+    p->dStep = (double)w->ulRate * (double)(s->xPitch * (xPitchCoef > 0.0f ? xPitchCoef : 1.0f)) / (double)r3s3_ulRate;
+    p->xGain = r3s3_xDbToLin(s->xGainDb);
+    p->bReady = 1;
+    return 1;
+}
+
+/* Partie suivante audible du thème (les tirages « rien » sont passés) ; 0 : fin du thème ou VM en échec */
+static int r3s3_bThemeSound(R3ST_Theme *t, int32_t lSwitch, R3SR_Sound *p_stSnd)
+{
+    int k;
+
+    for (k = 0; k < 64; k++) {
+        uint32_t ulRes;
+        int32_t lTransition;
+
+        if (!R3ST_bNextPart(t, &ulRes, &lTransition) || ulRes == 0)
+            return 0;
+        if (R3SR_bResolve(ulRes, lSwitch, 0.0f, p_stSnd) && p_stSnd->p_stWave != NULL)
+            return 1;
+    }
+    return 0;
+}
+
+static int r3s3_bThemeNext(R3ST_Theme *t, int32_t lSwitch, float xPitchCoef, r3s3_tdstPart *p)
+{
+    R3SR_Sound stSnd;
+    int k;
+
+    for (k = 0; k < 64; k++) {
+        if (!r3s3_bThemeSound(t, lSwitch, &stSnd))
+            return 0;
+        if (r3s3_bPreparePart(&stSnd, xPitchCoef, p))
+            return 1;
+    }
+    return 0;
+}
+
+/* Prépare la partie suivante des thèmes en cours (après r3s3_vReleaseVoiceData : la partie finie est rendue) */
+static void r3s3_vFeedThemes(void)
+{
+    int i;
+
+    for (i = 0; i < R3S3_C_lNbVoices; i++) {
+        r3s3_tdstVoice *v = &r3s3_a_stVoices[i];
+        r3s3_tdstPart stPart;
+        uint32_t ulGeneration;
+        int bNeed, bGot;
+
+        r3s3_vLock();
+        bNeed = v->bTheme && !v->bThemeEnd && v->bMixing && !v->stNext.bReady && v->p_ucOldData == NULL
+                && v->a_stOldMarkers == NULL;
+        ulGeneration = v->ulGeneration;
+        r3s3_vUnlock();
+        if (!bNeed)
+            continue;
+        bGot = r3s3_bThemeNext(&v->stTheme, v->lSwitch, v->xPitchCoef, &stPart);   /* stTheme : fil du jeu */
+        r3s3_vLock();
+        if (v->ulGeneration == ulGeneration && v->bMixing && v->bTheme) {
+            if (bGot) {
+                v->stNext = stPart;
+                bGot = 0;
+            } else
+                v->bThemeEnd = 1;
+        }
+        r3s3_vUnlock();
+        if (bGot)
+            r3s3_vFreePart(&stPart);
+        if (getenv("R3_SOUND_STATS"))
+            fprintf(stderr, "[son sdl3] %.2f s : thème %08x, partie %u préparée%s\n", (double)SDL_GetTicks() / 1000.0,
+                    v->ulEventId, v->stTheme.ulParts, v->bThemeEnd ? " (fin du thème)" : "");
     }
 }
 
@@ -656,12 +820,33 @@ R3SND_Voice R3SND_Play(const R3SND_PlayDesc *p_stDesc)
     R3SR_Sound stSnd;
     r3s3_tdstVoice *v = NULL;
     float xPitch;
+    static R3ST_Theme stTheme;               /* fil du jeu */
+    r3s3_tdstPart stNext;
+    int bTheme = 0;
 
+    memset(&stNext, 0, sizeof stNext);
     if (!R3SR_bResolve(p_stDesc->ulResId, p_stDesc->lSwitch, xRandom, &stSnd)) {
         r3s3_stStats.ullUnknown++;
         return 0;
     }
     r3s3_vReleaseVoiceData();
+    /* thème : première partie rendue par le programme, la suivante préparée tout de suite */
+    if (stSnd.bTheme && stSnd.p_stProgram != NULL && R3ST_bOpen(&stTheme, stSnd.p_stProgram)) {
+        R3SR_Sound stPart;
+
+        if (r3s3_bThemeSound(&stTheme, p_stDesc->lSwitch, &stPart)) {
+            stPart.xPitch = stSnd.xPitch;
+            stSnd = stPart;
+            bTheme = 1;
+            if (!stSnd.bLoop)
+                r3s3_bThemeNext(&stTheme, p_stDesc->lSwitch, p_stDesc->xPitchCoef, &stNext);
+        }
+        if (getenv("R3_SOUND_STATS"))
+            fprintf(stderr, "[son sdl3] thème %08x : %s\n", p_stDesc->ulEventId,
+                    bTheme ? "parties enchaînées par le programme" : "programme sans partie (silence)");
+        if (!bTheme)
+            stSnd.p_stWave = NULL;
+    }
     if (stSnd.p_stWave != NULL) {
         w = &stSnd.p_stWave->u.stWave;
         p_ucData = R3SB_p_ucAcquireWave(stSnd.p_stWave, &ulSize);
@@ -677,7 +862,8 @@ R3SND_Voice R3SND_Play(const R3SND_PlayDesc *p_stDesc)
     for (i = 0; i < R3S3_C_lNbVoices; i++) {
         ulSlot = (r3s3_ulNextSlot + i) % R3S3_C_lNbVoices;
         if (r3s3_a_stVoices[ulSlot].ucState == R3SND_VOICE_ENDED && !r3s3_a_stVoices[ulSlot].bMixing
-            && r3s3_a_stVoices[ulSlot].p_ucData == NULL) {
+            && r3s3_a_stVoices[ulSlot].p_ucData == NULL && r3s3_a_stVoices[ulSlot].p_ucOldData == NULL
+            && r3s3_a_stVoices[ulSlot].stNext.p_ucData == NULL) {
             v = &r3s3_a_stVoices[ulSlot];
             break;
         }
@@ -688,6 +874,7 @@ R3SND_Voice R3SND_Play(const R3SND_PlayDesc *p_stDesc)
         if (p_ucData != NULL)
             R3SB_vReleaseWave(p_ucData);
         free(a_stMarkers);
+        r3s3_vFreePart(&stNext);
         return 0;
     }
     {
@@ -709,6 +896,7 @@ R3SND_Voice R3SND_Play(const R3SND_PlayDesc *p_stDesc)
         r3s3_stStats.ullSilent++;
         v->p_ucData = p_ucData;
         v->a_stMarkers = a_stMarkers;
+        v->stNext = stNext;                  /* rendue avec la voix */
         r3s3_vUnlock();
         return (v->ulGeneration << 10) | (ulSlot + 1u);
     }
@@ -728,6 +916,16 @@ R3SND_Voice R3SND_Play(const R3SND_PlayDesc *p_stDesc)
         v->xCurL = v->xGain * xBus * v->xPanL;
         v->xCurR = v->xGain * xBus * v->xPanR;
         /* première image (A) et suivante (B) */
+        if (bTheme) {
+            v->bTheme = 1;
+            v->bThemeEnd = (uint8_t)!stNext.bReady;
+            v->lSwitch = p_stDesc->lSwitch;
+            v->xPitchCoef = p_stDesc->xPitchCoef;
+            v->stTheme = stTheme;
+            v->stNext = stNext;
+            v->ulParts = 1;
+        } else
+            v->stNext = stNext;
         if (!r3s3_bFetch(v, v->a_wA, &bWrapped)) {
             v->bSilent = 1;
             r3s3_vUnlock();
@@ -755,6 +953,9 @@ void R3SND_StopVoiceMode(R3SND_Voice hVoice, int32_t lMode)
     v = r3s3_p_stFind(hVoice);
     if (v != NULL && v->ucState != R3SND_VOICE_ENDED) {
         r3s3_stStats.ullStops++;
+        if (v->bTheme && getenv("R3_SOUND_STATS"))
+            fprintf(stderr, "[son sdl3] thème %08x arrêté (%s) après %u parties\n", v->ulEventId,
+                    lMode == R3SND_STOP_SOFT ? "doux" : "immédiat", v->ulParts);
         if (!v->bMixing)
             v->ucState = R3SND_VOICE_ENDED;
         else if (lMode == R3SND_STOP_SOFT) {
@@ -785,6 +986,9 @@ void R3SND_StopAll(void)
         r3s3_tdstVoice *v = &r3s3_a_stVoices[i];
 
         if (v->ucState != R3SND_VOICE_ENDED || v->bMixing) {
+            if (v->bTheme && getenv("R3_SOUND_STATS"))
+                fprintf(stderr, "[son sdl3] thème %08x arrêté (arrêt général) après %u parties\n", v->ulEventId,
+                        v->ulParts);
             v->ucState = R3SND_VOICE_ENDED;
             if (v->bMixing && v->xFadeStep < 1.0f / (float)R3S3_C_lStopFade)
                 v->xFadeStep = 1.0f / (float)R3S3_C_lStopFade;
@@ -799,8 +1003,11 @@ void R3SND_PauseVoice(R3SND_Voice hVoice, int bPause)
 
     r3s3_vLock();
     v = r3s3_p_stFind(hVoice);
-    if (v != NULL && v->ucState != R3SND_VOICE_ENDED)
+    if (v != NULL && v->ucState != R3SND_VOICE_ENDED) {
+        if (v->bTheme && getenv("R3_SOUND_STATS"))
+            fprintf(stderr, "[son sdl3] thème %08x %s\n", v->ulEventId, bPause ? "en pause" : "repris");
         v->ucState = bPause ? R3SND_VOICE_PAUSED : R3SND_VOICE_PLAYING;
+    }
     r3s3_vUnlock();
 }
 
@@ -894,6 +1101,7 @@ void R3SND_Update(void)
     r3s3_b3DDirty = 0;
     r3s3_vUnlock();
     r3s3_vReleaseVoiceData();
+    r3s3_vFeedThemes();
 }
 
 int R3SND_PollMarker(R3SND_Marker *p_stMarker)

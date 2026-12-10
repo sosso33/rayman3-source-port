@@ -7,4 +7,5 @@
 #include "../common/r3snd_bank.c"
 #include "../common/r3snd_dec.c"
 #include "../common/r3snd_res.c"
+#include "../common/r3snd_theme.c"
 #endif
