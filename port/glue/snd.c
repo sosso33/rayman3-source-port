@@ -1177,7 +1177,9 @@ static ubiS32 r3snd_lListenerMicro(void)
     return r3snd_p_stFirstMicro != NULL ? r3snd_p_stFirstMicro->lId : SND_g_iNearestMicro;
 }
 
-static void r3snd_vObject3D(r3snd_tdstType *p_stType, R3_intptr_t lObject, ubiS32 lChannel, R3SND_Voice3D *p_st3D)
+/* lChannel : objet du canal (super-objet ou -1), de la taille d'un pointeur ; en ubiS32, l'adresse d'un canal des
+ * lèvres (voix des cinématiques d'Intro_15) était tronquée puis déréférencée par fn_bObjectTypeAnimationPosition */
+static void r3snd_vObject3D(r3snd_tdstType *p_stType, R3_intptr_t lObject, R3_intptr_t lChannel, R3SND_Voice3D *p_st3D)
 {
     r3snd_tdfnObjectVector p_fnPos = (r3snd_tdfnObjectVector)p_stType->a_p_fnRet[R3SND_C_lRetPosition];
     r3snd_tdfnObjectVector p_fnVel = (r3snd_tdfnObjectVector)p_stType->a_p_fnRet[R3SND_C_lRetVelocity];

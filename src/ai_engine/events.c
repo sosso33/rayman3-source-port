@@ -3,6 +3,7 @@
  * cinématique) : lecture d'un événement, rattrapage des événements depuis le dernier joué, sous-animations.
  */
 #include "ai_engine.h"
+#include "../cine/cine.h"
 
 /* Types d'événement (ucTypeOfEvent) */
 #define C_ucEventSound 0
@@ -21,14 +22,11 @@
 #define C_ucSoundTypeAmbiance 3
 #define C_ucSoundTypeMenu 4
 
-/* Cinématique en cours du personnage (vue partielle) */
-struct tdstCineView {
-    ubiU8 aUnknown000[0x174];
-    struct tdstCineEventTarget {
-        ubiU8 aUnknown00[0x1c];
-        ubiS32 lLastEvent;                    /* +0x1c */
-    } *p_stEventTarget;                       /* +0x174 */
-};
+/* Événement de cinématique : la valeur va dans la cinématique de l'acteur en cours du personnage
+ * (CINE_tdstCineActor_.p_stCine, +0x174 ; CINE_tdstCine_.ulUnknown1c, +0x1c), que l'IA lit et remet à zéro
+ * (fonction 239, fn_p_stCINEGetGenerateEvent). Vraies structures (src/cine/cine.h) : l'ancienne vue partielle
+ * (0x174 octets inconnus puis le pointeur) gardait les décalages 32 bits ; en natif elle lisait le « pointeur » dans
+ * les comportements de fin de l'acteur, et l'événement n'atteignait jamais la cinématique. */
 
 extern ubiS32 SND_g_lObjectTypeSound;
 extern ubiS32 SND_g_lObjectTypeMusic;
@@ -96,11 +94,11 @@ void fn_vPlayEvent(tdstEvent *p_stEvent, ubiU8 ucMode, HIE_tdstSuperObject *hSO)
         break;
     }
     case C_ucEventCine: {
-        struct tdstCineView *p_stCine = (struct tdstCineView *)M_hEngineObject(hSO)->h_3dData->h_CurrentCineActor;
+        CINE_tdstCineActor_ *p_stActor = M_hEngineObject(hSO)->h_3dData->h_CurrentCineActor;
 
-        if (p_stCine == NULL || p_stCine->p_stEventTarget == NULL)
+        if (p_stActor == NULL || p_stActor->p_stCine == NULL)
             return;
-        p_stCine->p_stEventTarget->lLastEvent = p_stDesc->lValue;
+        p_stActor->p_stCine->ulUnknown1c = (ubiU32)p_stDesc->lValue;
         break;
     }
     case C_ucEventUser: {

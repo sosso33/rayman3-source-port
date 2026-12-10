@@ -97,7 +97,8 @@ typedef struct CINE_tdstCineActor_ {
         void *a_hEndSoundEvent[CINE_C_lNbSoundChannels];
     };
     struct CINE_tdstCine_ *p_stCine;          /* +0x174 cinématique de l'acteur (relevé dans les zones : la même que
-                                                 p_stFather ; non lu par le code) */
+                                                 p_stFather) : reçoit les événements de cinématique des animations
+                                                 (fn_vPlayEvent) */
     struct CINE_tdstChannelLink_ *p_stFirstChannelLink; /* +0x178 objets attachés aux canaux du perso (ancre LST2 :
                                                  premier, */
     struct CINE_tdstChannelLink_ *p_stLastChannelLink; /* +0x17c dernier (relevé), */
@@ -133,7 +134,8 @@ typedef struct CINE_tdstCine_ {
     struct CINE_tdstCineList_ *p_stFather;    /* +0x14 liste (relevé) */
     ubiU8 bLaunched;                          /* +0x18 mis à 1 par fn_vLaunchEngineCinematics (supposé : lancée) */
     ubiU8 aPad19[3];
-    ubiU32 ulUnknown1c;                       /* +0x1c remis à 0 au lancement */
+    ubiU32 ulUnknown1c;                       /* +0x1c dernier événement de cinématique d'une animation (fn_vPlayEvent),
+                                                 lu et remis à 0 par l'IA (fonction 239) ; remis à 0 au lancement */
     char szName[32];                          /* +0x20 nom (longueur supposée) */
 } CINE_tdstCine_;
 R3_CHECK_OFFSET(CINE_tdstCine_, p_stNext, 0x0c);

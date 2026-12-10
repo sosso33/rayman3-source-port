@@ -90,6 +90,8 @@ void fn_vStopEngineCinematics(CINE_tdstCine_ *p_stCine)
         }
         CINE_SendRequestsEndSounds(p_stActor);
         p_stStdGame->ulAICustomBits &= ~C_ulAICustomBitInCine;
-        p_stActor->p_stEndInfo->ulUnknown04 = 0;
+        /* animation de l'état de cinématique remise à nul (l'ancienne vue CINE_tdstEndInfo_ écrivait 4 octets à +4 :
+         * en natif, la moitié haute de tdstState.hNextBrother) */
+        p_stActor->hCineState->p_stAnim = NULL;
     }
 }

@@ -740,6 +740,23 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
 - **Outil** : `build.sh` lance `gen_globals.py --apply` sur l'arbre partagé quand l'édition de liens échoue ; si un
   fichier en cours d'écriture ne compile pas, les blocs de globales générées de dizaines de fichiers sont vidés ou
   régénérés autrement. Avec plusieurs agents, construire dans une copie isolée ou avec `R3_BUILD_PASS=2`.
+- **Cinématique d'ouverture d'Intro_15 muette, puis caméra figée sur Murfy** : la séquence enchaîne
+  `cine_intro15_01a` à `01d` (lancées par `NIN_ODA_MultiCineTextLcher`) ; 01d (42 à 70 s) n'a pas de canal caméra,
+  la caméra y est forcée par l'IA (ODA_Director et Murfy, SetForce 620/621). Trois écarts natifs corrigés
+  (assembleur PowerPC inchangé) :
+  - `fn_vPlayEvent` lisait la cible des événements de cinématique avec une vue 32 bits (0x174 octets inconnus puis un
+    pointeur) : l'événement n'atteignait jamais `CINE_tdstCine_.ulUnknown1c` (fonction d'IA 239), les répliques de
+    Murfy et les textes ne partaient pas. Utilise maintenant `CINE_tdstCineActor_.p_stCine` ;
+  - `r3snd_vObject3D` (`port/glue/snd.c`) tronquait l'objet du canal des lèvres à 32 bits (plantage dans
+    `fn_bObjectTypeAnimationPosition` à la première voix de cinématique) ;
+  - `fn_vStopEngineCinematics` effaçait la moitié haute de `tdstState.hNextBrother` au lieu de l'animation de l'état
+    de cinématique.
+  **Reste** : `mfn_bSoundPlaying__14CLinkTypeActorFv` (0x1eaa00, condition d'IA 176 « un bruitage est-il en cours »)
+  est simplifiée dans le portage et rend vrai tant que la boucle des ailes de Murfy joue, alors que l'original arrête
+  le parcours à l'acteur d'identifiant -1 et décide d'après l'acteur suivant (méthodes 9 et 5 de l'objet usnd à +172).
+  Murfy n'enchaîne donc pas ses répliques pendant 01d, garde la caméra forcée sur lui et la musique suivante n'est
+  jamais demandée ; en ignorant cette boucle à titre d'essai, la séquence complète, la musique et le tutoriel se
+  déroulent.
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).
