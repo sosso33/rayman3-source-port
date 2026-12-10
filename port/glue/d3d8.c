@@ -20,6 +20,7 @@
 #include "../../src/gli/gli_dx8.h"
 #include "../../src/platform/r3_port.h"
 #include "../render/r3_render.h"
+#include "../sys/r3_sys.h"
 
 void *R3HOST_WindowNative(void);
 
@@ -813,12 +814,46 @@ static void r3d_vSendLight(r3d_tdstDevice *d, ubiU32 i)
     R3REN_SetLight(i, d->a32_bLightOn[i] ? (const R3REN_Light *)d->a32_104_ucLight[i] : NULL);   /* = D3DLIGHT8 */
 }
 
+/* Limite d'images par seconde, appliquée à la fin de chaque image (Present). Réglage « MaxFPS » de
+ * \Preferences\Rayman3Port.ini (section Rayman3), remplacé par la variable d'environnement R3_MAX_FPS ; 60 par
+ * défaut, 0 : pas de limite (la synchronisation verticale du dorsal reste active, R3_VK_NOVSYNC pour l'ôter). Le
+ * jeu d'origine tourne à 60 images par seconde au plus ; sur un écran à 120 Hz, sans limite, il en ferait 120. */
+uint32_t GetPrivateProfileIntA(const char *, const char *, int32_t, const char *);
+static void r3d_vLimitFrameRate(void)
+{
+    static int32_t lMaxFps = -1;
+    static uint64_t ullNext;
+    uint64_t ullNow, ullPeriod;
+    if (lMaxFps < 0) {
+        const char *szEnv = getenv("R3_MAX_FPS");
+        lMaxFps = szEnv ? atoi(szEnv) : (int32_t)GetPrivateProfileIntA("Rayman3", "MaxFPS", 60, "\\Preferences\\Rayman3Port.ini");
+        if (lMaxFps < 0)
+            lMaxFps = 0;
+    }
+    if (lMaxFps == 0)
+        return;
+    ullPeriod = 1000000u / (uint32_t)lMaxFps;
+    ullNow = R3SYS_TimeMonotonicUs();
+    if (ullNext == 0 || ullNow > ullNext + ullPeriod)   /* premier appel, ou image très en retard : on repart */
+        ullNext = ullNow;
+    while (ullNow + 1500 < ullNext) {                    /* attente grossière, puis fine */
+        R3SYS_SleepMs((uint32_t)((ullNext - ullNow - 1000) / 1000));
+        ullNow = R3SYS_TimeMonotonicUs();
+    }
+    while (ullNow < ullNext) {
+        R3SYS_SleepMs(0);
+        ullNow = R3SYS_TimeMonotonicUs();
+    }
+    ullNext += ullPeriod;
+}
+
 static DX8_HRESULT r3d_lPresent(IDirect3DDevice8 *p, const void *a, const void *b, void *c, const void *dd)
 {
     r3d_tdstDevice *d = R3D_M_DEV(p);
     (void)a; (void)b; (void)c; (void)dd;
     R3D_M_STAT("Present");
     R3REN_Present();
+    r3d_vLimitFrameRate();
     d->ulFrame++;
     r3d_vCapture(d);
     if (d->ulFrame == 60 || d->ulFrame == 600 || d->ulFrame % 3000 == 0)

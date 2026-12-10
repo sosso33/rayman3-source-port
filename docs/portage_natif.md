@@ -716,3 +716,7 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).
+- **Limite d'images par seconde** : réglage `MaxFPS` de `\Preferences\Rayman3Port.ini` (section `Rayman3`),
+  remplacé par la variable d'environnement `R3_MAX_FPS` ; 60 par défaut, 0 : pas de limite. Appliquée à la fin de
+  chaque image (`Present`, `port/glue/d3d8.c`) avec l'horloge monotone de `r3_sys` ; la synchronisation verticale du
+  dorsal Vulkan reste active (`R3_VK_NOVSYNC` pour l'ôter). Mesuré : 30,0 images/s avec `R3_MAX_FPS=30`.
