@@ -33,7 +33,7 @@ typedef struct EngMain_tdstMainInfo {
     ubiS16 wGLDDevice;                     /* +0x434 */
     ubiS16 wGLDViewport;                   /* +0x436 fenêtre de rendu créée par fn_b_WinMain_CreateEngineView */
     GLD_tdstSpecificAttributes stViewportSpecific; /* +0x438 partie propre au pilote de cette fenêtre */
-    char szCommandLine[1];                 /* +0x440 */
+    char szCommandLine[0x100];             /* +0x440 ligne de commande (fin du global : 0x540 octets) */
 } EngMain_tdstMainInfo;
 R3_CHECK_OFFSET(EngMain_tdstMainInfo, bAppliReady, 0x14);
 R3_CHECK_OFFSET(EngMain_tdstMainInfo, szMutexName, 0x20);

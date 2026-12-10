@@ -37,7 +37,7 @@ static ubiU8 r3glue_ucInstance;
 
 int main(int argc, char **argv)
 {
-    static char szCmdLine[512];
+    static char szCmdLine[0x100];         /* EngMain_tdstMainInfo.szCommandLine */
     ubiS32 lResult;
     R3_size_t n = 0;
     int i;
