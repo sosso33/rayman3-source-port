@@ -9,7 +9,12 @@ set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 O=${1:-${TMPDIR:-/tmp}/r3_native}
 CC=${CC:-/opt/homebrew/opt/llvm/bin/clang}
-FLAGS="--target=arm64-apple-macos11 -c -O0 -DR3_NATIVE -funsigned-char -fno-builtin -w -I $ROOT/src -I/opt/homebrew/opt/jpeg-turbo/include"
+# Optimisation : R3_OPT (défaut -O2 ; R3_OPT=-O0 pour le débogage). Avec -O1/-O2, garde-fous pour un code décompilé : pas d'aliasing strict (vues
+# et mots relus sous d'autres types), débordement signé défini comme sur PowerPC (-fwrapv), tests de pointeur nul
+# gardés, pas de contraction flottante (les FMA de l'original sont explicites : R3_FMA).
+OPT=${R3_OPT:--O2}
+OPTSAFE="-fno-strict-aliasing -fwrapv -fno-delete-null-pointer-checks -ffp-contract=off"
+FLAGS="--target=arm64-apple-macos11 -c $OPT $OPTSAFE -DR3_NATIVE -funsigned-char -fno-builtin -w -I $ROOT/src -I/opt/homebrew/opt/jpeg-turbo/include"
 rm -rf "$O"; mkdir -p "$O/obj"
 for f in "$ROOT"/src/*/*.c; do
     $CC $FLAGS "$f" -fsyntax-only 2>>"$O/sizes.log" >/dev/null
@@ -41,7 +46,7 @@ R3_SOUND=${R3_SOUND:-null}
 for f in "$ROOT"/port/*.c "$ROOT"/port/sys/"$R3_SYS"/*.c "$ROOT"/port/host/"$R3_HOST"/*.c \
          "$ROOT"/port/render/common/*.c "$ROOT"/port/render/"$R3_RENDER"/*.c "$ROOT"/port/sound/"$R3_SOUND"/*.c; do
     [ -f "$f" ] || continue
-    $CC --target=arm64-apple-macos11 -c -O0 -Wall -Wextra -I "$ROOT/port" $HOST_CFLAGS $RENDER_CFLAGS "$f" \
+    $CC --target=arm64-apple-macos11 -c $OPT $OPTSAFE -Wall -Wextra -I "$ROOT/port" $HOST_CFLAGS $RENDER_CFLAGS "$f" \
         -o "$O/obj/port_$(basename "$(dirname "$f")")_$(basename "$f").o" 2>>"$O/compile.log" || fail=$((fail+1))
 done
 # chargeur natif des zones (port/loader/ : bibliothèque C standard) ; tables de la cible (arm64 ici)

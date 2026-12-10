@@ -760,6 +760,16 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).
+- **Optimisation de la construction native** : `tools/native/build.sh` compile en `-O2` par défaut (`R3_OPT=-O0` pour
+  le débogage), avec des garde-fous pour un code décompilé : `-fno-strict-aliasing` (vues et mots relus sous d'autres
+  types), `-fwrapv` (débordement signé comme sur PowerPC), `-fno-delete-null-pointer-checks`, `-ffp-contract=off`
+  (aucune contraction flottante : les FMA de l'original sont explicites). Mesuré sur l'écran-titre : le travail du
+  moteur et de l'affichage passe d'environ 613 à 62 échantillons sur 10 s (≈ 10 fois moins de processeur) ; partie
+  scriptée jusqu'à Intro_15 sans plantage (écran de score de fin d'Intro_10 affiché). La cadence ne change pas : elle
+  est fixée par les limiteurs du jeu (`FrameRateLimit` de la boucle principale, et surtout la synchronisation
+  adaptative `GLI_DRV_vFlipDeviceWithSyncro`, qui attend en tournant à vide et se cale sur la moitié de la fréquence
+  d'affichage + 20 % (36 i/s à 60 Hz) dès qu'une des 60 dernières images a été lente ; la fausse Direct3D annonce
+  toujours 60 Hz). Le rendu Vulkan prend 0,4 à 0,7 ms par image (≈ 400 dessins).
 - **Limite d'images par seconde** : réglage `MaxFPS` de `\Preferences\Rayman3Port.ini` (section `Rayman3`),
   remplacé par la variable d'environnement `R3_MAX_FPS` ; 60 par défaut, 0 : pas de limite. Appliquée à la fin de
   chaque image (`Present`, `port/glue/d3d8.c`) avec l'horloge monotone de `r3_sys` ; la synchronisation verticale du
