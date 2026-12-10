@@ -634,7 +634,7 @@ void fn_vSpecificManageMenu2D(void)
 ubiS32 M2D_g_a_lSubMenuStack[5];   /* données+0x2587a8 */
 ubiS32 M2D_g_a_lTextHandles[133];   /* données+0x257060 */
 ubiU32 M2D_g_a_stEnvScore[20];   /* données+0x2572f8 */
-char *M2D_g_a_szMenuLevels[10] = {0 /* code+0x29d39c ? : pas en C */, 0 /* code+0x29d3a4 ? : pas en C */, 0 /* code+0x29d3ad ? : pas en C */, 0 /* code+0x29d3b5 ? : pas en C */, 0 /* code+0x29d3be ? : pas en C */, 0 /* code+0x29d3c6 ? : pas en C */, 0 /* code+0x29d3cf ? : pas en C */, 0 /* code+0x29d3d8 ? : pas en C */, 0 /* code+0x29d3df ? : pas en C */, 0 /* code+0x29d3e7 ? : pas en C */};   /* données+0x12510 */
+char *M2D_g_a_szMenuLevels[10] = {(void *)"MenuMap" /* chaîne de la section de code, code+0x29d39c */, (void *)"Intro_10" /* chaîne de la section de code, code+0x29d3a4 */, (void *)"Wood_11" /* chaîne de la section de code, code+0x29d3ad */, (void *)"Swamp_60" /* chaîne de la section de code, code+0x29d3b5 */, (void *)"Moor_00" /* chaîne de la section de code, code+0x29d3be */, (void *)"Knaar_10" /* chaîne de la section de code, code+0x29d3c6 */, (void *)"Flash_20" /* chaîne de la section de code, code+0x29d3cf */, (void *)"Sea_10" /* chaîne de la section de code, code+0x29d3d8 */, (void *)"Fact_40" /* chaîne de la section de code, code+0x29d3df */, (void *)"Tower_10" /* chaîne de la section de code, code+0x29d3e7 */};   /* données+0x12510 */
 ubiS32 M2D_g_bLoadRequested;   /* données+0x2587b8 */
 ubiS32 M2D_g_bLockedEntryGrayed = 1;   /* données+0x12478 */
 ubiS32 M2D_g_bPageFromRight;   /* données+0x258c0c */
@@ -675,7 +675,7 @@ ubiS32 M2D_g_lPageSpecial3;   /* données+0x258be0 */
 ubiS32 M2D_g_lPageStart;   /* données+0x2587c4 */
 ubiS32 M2D_g_lRandomBackground;   /* données+0x26f9a4 */
 ubiS32 M2D_g_lSubMenuDepth = -1;   /* données+0x12464 */
-char *M2D_g_szEndVideo = 0 /* code+0x29d2b8 ? : pas en C */;   /* données+0x12490 */
+char *M2D_g_szEndVideo = (void *)"Video1" /* chaîne de la section de code, code+0x29d2b8 */;   /* données+0x12490 */
 char M2D_g_szNameInput[12];   /* données+0x26fdf4 */
 char M2D_g_szPlayerGameName[28];   /* données+0x26fe00 */
 ubiU8 M2D_g_ucNameMaxLength = 0x5u;   /* données+0x12470 */

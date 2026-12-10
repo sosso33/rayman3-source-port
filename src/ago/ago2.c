@@ -285,6 +285,12 @@ void AGO3_DisplayDigitalScore(GLD_tdstViewportAttributes *p_stVpt)
 
     if (ulHandle == 0)
         return;
+#ifdef R3_NATIVE
+    if (AGO2_MEM_GetPointerFromHandle(ulHandle) == NULL) {   /* détruit sans DesInit (non écrite) */
+        AGO3_g_stDigitalScore.ulHandle = 0;
+        return;
+    }
+#endif
     AGO3_DigitalScoreDisplay_vDisplayScore(
         (struct AGO3_tdstDigitalScoreDisplay *)AGO2_MEM_GetPointerFromHandle(ulHandle), p_stVpt);
 }
@@ -976,9 +982,18 @@ static AGO3_tdstObject *AGO3_fn_p_stObject(ubiU32 ulHandle)
     return (AGO3_tdstObject *)AGO2_MEM_GetPointerFromHandle(ulHandle);
 }
 
+#ifdef R3_NATIVE
+void *R3N_fn_pvMissingAIEntry(const char *szKind, ubiS32 lId);
+#endif
+
 /* Détruit l'objet de l'emplacement i et libère son bloc */
 static void AGO3_fn_vDestroySlot(AGO3_tdstObject *p_stObject, ubiU32 i)
 {
+#ifdef R3_NATIVE
+    if (p_stObject->p_stVTable->p_fnDestroy == NULL)   /* méthode non écrite */
+        R3N_fn_pvMissingAIEntry("objet AGO3 (méthode nulle)", (ubiS32)i);
+    else
+#endif
     p_stObject->p_stVTable->p_fnDestroy(p_stObject);
     AGO2_MEM_FreeFromHandle(AGO3_g_a_ulPartHandles[i]);
     AGO3_g_a_ulPartHandles[i] = 0;
@@ -994,6 +1009,12 @@ void AGO3_vKill(ubiS32 lHandle)
         if ((ubiU32)lHandle == AGO3_g_a_ulPartHandles[i]) {
             AGO3_tdstObject *p_stObject = AGO3_fn_p_stObject(AGO3_g_a_ulPartHandles[i]);
 
+#ifdef R3_NATIVE
+            if (p_stObject != NULL && p_stObject->p_stVTable->p_fnKill == NULL) {   /* méthode non écrite */
+                p_stObject->bDead = 1;
+                return;
+            }
+#endif
             if (p_stObject != NULL && p_stObject->p_stVTable->p_fnKill(p_stObject) != 0)
                 p_stObject->bDead = 1;
             return;
@@ -1030,6 +1051,11 @@ void AGO3_vProcessAll(void)
         if (AGO3_g_a_ulPartHandles[i] != 0) {
             AGO3_tdstObject *p_stObject = AGO3_fn_p_stObject(AGO3_g_a_ulPartHandles[i]);
 
+#ifdef R3_NATIVE
+            if (p_stObject->p_stVTable->p_fnProcess == NULL)   /* méthode non écrite (table « pas en C ») */
+                R3N_fn_pvMissingAIEntry("objet AGO3 (méthode nulle)", (ubiS32)i);
+            else
+#endif
             p_stObject->p_stVTable->p_fnProcess(p_stObject);
         }
     }
@@ -1045,6 +1071,11 @@ void AGO3_vDisplayAll(GLD_tdstViewportAttributes *p_stVpt)
         if (AGO3_g_a_ulPartHandles[i] != 0) {
             AGO3_tdstObject *p_stObject = AGO3_fn_p_stObject(AGO3_g_a_ulPartHandles[i]);
 
+#ifdef R3_NATIVE
+            if (p_stObject->p_stVTable->p_fnDisplay == NULL)   /* méthode non écrite (table « pas en C ») */
+                R3N_fn_pvMissingAIEntry("objet AGO3 (méthode nulle)", (ubiS32)i);
+            else
+#endif
             p_stObject->p_stVTable->p_fnDisplay(p_stObject, p_stVpt);
             GLI_vSetGlobalAlpha(xAlpha);
         }

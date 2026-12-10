@@ -41,6 +41,13 @@ for f in "$ROOT"/port/*.c "$ROOT"/port/sys/"$R3_SYS"/*.c "$ROOT"/port/host/"$R3_
     $CC --target=arm64-apple-macos11 -c -O0 -Wall -Wextra -I "$ROOT/port" $HOST_CFLAGS "$f" \
         -o "$O/obj/port_$(basename "$(dirname "$f")")_$(basename "$f").o" 2>>"$O/compile.log" || fail=$((fail+1))
 done
+# chargeur natif des zones (port/loader/ : bibliothèque C standard) ; tables de la cible (arm64 ici)
+R3_LOADER_TARGET=${R3_LOADER_TARGET:-arm64}
+for f in "$ROOT"/port/loader/r3_loader.c "$ROOT"/port/loader/r3_loader_rules.c \
+         "$ROOT/port/loader/r3_loader_tables_$R3_LOADER_TARGET.c"; do
+    $CC --target=arm64-apple-macos11 -c -O2 -Wall -Wextra -I "$ROOT/port/loader" "$f" \
+        -o "$O/obj/port_loader_$(basename "$f").o" 2>>"$O/compile.log" || fail=$((fail+1))
+done
 LIBS="/opt/homebrew/opt/libpng/lib/libpng16.a /opt/homebrew/opt/jpeg-turbo/lib/libjpeg.a -lz -L/opt/homebrew/opt/sdl3/lib -lSDL3"
 echo "compilation : $fail échec(s) ; tailles 32 bits figées : $(wc -l < "$O/static_sizes.txt" | tr -d ' ')"
 # premier essai sans alias : la liste des non-définis sert à choisir les alias (tools/native/gen_aliases.py)

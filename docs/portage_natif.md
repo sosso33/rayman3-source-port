@@ -530,3 +530,47 @@ orphelins ; taille des entrées SAI pointeurs ; tailles `PLD_g_stBinaryInfo` rep
 3. Déchargement : `r3l_unload_level` (restaure les pointeurs externes).
 4. Événements sonores : après les banques, boucle sur `r3l_sound_events` (`*(void **)slot =
    SND_fn_pstGetBlockEventFromId(id)`).
+
+### Vague 20 (2026-12-10) : le chargeur C branché dans le jeu
+
+**Le jeu natif charge le fixe et le premier niveau (menumap et sa transition) avec le chargeur C, puis tourne dans
+la boucle de jeu** (moteur, IA, affichage et son null), et recharge le niveau à la demande des scripts, sans
+plantage (400 s sous AddressSanitizer ; 90 s sans). Données Mac et données PC (arborescence de test). Journal :
+`R3_LOADER_VERBOSE=1` (fixe ≈ 50 ms, menumap ≈ 67 ms ; 0 rejet, 0 orphelin, tous les événements sonores posés) ;
+`R3_LOADER_CHECK=1` (contrôles de lecture : date du fixe, textures, langues, textes).
+
+Intégration (sous `R3_NATIVE`, assembleur PowerPC inchangé) : `port/glue/r3_zones.c` (monde unique, ordre des
+octets détecté, somme de contrôle sur le fichier, lecteurs au curseur, événements sonores, déchargement) ;
+`src/mnc/mnc.c` ; `src/pld/` (`PLD_fn_pvReadPointer` avance de 4, structures copiées depuis `r3l_addr` à leur
+taille native, chemin d'en-tête 1 024/260) ; `tools/native/build.sh` construit `port/loader` (`R3_LOADER_TARGET`).
+
+Corrections trouvées en exécutant :
+- chargeur : chaînes et tableaux scalaires du vrac typés (ils étaient retournés par mots de 4 sur les données Mac) ;
+- alias d'édition de liens faux en natif (même code PowerPC, structures différentes) : 13 accesseurs écrits avec
+  leur vrai type (`port/glue/r3_accessors.c`) ; `gen_aliases.py` devra se limiter aux fonctions sans accès mémoire ;
+- globales trop petites (`M2D_g_a_stPages` : 35 pages ; `PLD_g_stLevelObjectList` : 20 objets) ; vues partielles dont
+  le bourrage cachait des pointeurs (`SCT_tdstSectorInteractions`, `GEO_tdstViewportView`, `GAM_tdstSectorView`,
+  `FIL_tdstConcatFile`, `IPT_tdstKeyToTest`, `IPT_tdstJoyButtonCode`) ; `fil.c` : `long *` de 8 octets en natif ;
+- fonctions de table des variables de conception et des champs écrites pour le natif (`#ifdef R3_NATIVE`) ;
+  garde-fous sur les entrées nulles des tables de l'IA et d'AGO3 (signalées une fois) ;
+- **erreur de la décompilation** (pas de l'original) : `fn_p_stDotOperator` et `fn_p_stAffectOperator` (×2)
+  levaient l'erreur « champ introuvable » quand la lecture du champ rendait 1 ; l'original (0x6a390, 0x69994,
+  0x69b20 : `clrlwi.` puis `bf eq`) la lève quand elle rend 0. Corrigé pour toutes les cibles, vérifié au banc ;
+  le banc aléatoire ne passait pas par ce chemin.
+
+Problèmes ouverts :
+- débordements relevés par ASan : `szCommandLine` (`main_v16.c`), copie de 128 octets dans `GLD_bCreateViewport`
+  et `viewport_v7.c`, `fn_vInitSoundStruct`, `fn_vInitDeadLoop`, `INO_fn_wLinkMouseWithGLD`, `INO_fn_lMouseAxis` ;
+- 25 en-têtes à vues partielles avec bourrage à revoir ; fonctions non écrites rencontrées : procédure 681,
+  fonctions 173 et 175, méthodes AGO3, `fn_ulDynamSizeOf`, `fn_ulBrainSizeOf`, `fn_ulMSWaySizeOf`,
+  `fn_vSectInfoCopyClone`, `fn_ucSetFieldOrientation`, `fn_ucSetFieldSystemDate/Time` ;
+- une seule zone de transition à la fois ; restauration des pointeurs externes sans le test de plage ;
+- données PC : `tex16.cnt` / `tex32.cnt` absents (PC : `tex*_1.cnt`, `tex*_2.cnt`, à réunir) ; `drivers`, `Mac Strings`
+  absents de l'arborescence PC ; `\lightmap\lm.gf` introuvable ;
+- son : la 3D du dorsal SDL3 attend que les super-objets ne passent plus par des entiers de 32 bits dans les rappels
+  du jeu.
+
+Lot evsons (même vague) : les 804 événements sonores non typés étaient dans `SECT_tdstSector` (+0x9c valeur de
+transition, +0xa0 musique de transition, en union identifiant/adresse) ; une vue partielle aux décalages faux en
+natif est remplacée par la vraie structure. Les 55 mots relogés orphelins sont typés (transparence par sommet : 8
+listes dans les données Mac, 4 lues ; description de sprite). 100 % des pointeurs atteints sur Mac et PC, 0 rejet.

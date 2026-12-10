@@ -46,10 +46,12 @@ def _vertex_transparency(ctx):
     """GEO_tdstGeometricObject.d_dfVertexTransparency : si bVT_Used_As_Sinus_Percent est nul, tableau de listes de
     transparences (MTH_tdxReal **, indexé par ulVTSource du matériau : GLI_fn_d_xStageVT, gli_v12.c), chaque
     liste ayant un réel par point (GLI_fn_vSetArrayAlpha, d_xVT[xPoint]). Nombre de listes non stocké : mots
-    relogés ou nuls consécutifs (au plus 4 étages de transparence, GLI_C_lArrayVTStages). Même disposition si
-    bVT_Used_As_Sinus_Percent est non nul : GLI_vApplySinusToObject (gli_v7.c) lit aussi (MTH_tdxReal **)
-    d_dfVertexTransparency (relevé : mount_4x, menumap, intro_10…)."""
-    n = _ptrs_jusqua_cible(ctx, ctx.base + 8, 4)
+    relogés ou nuls consécutifs, au plus 8 : le code n'en lit que 4 (ulVTSource < GLI_C_lNbMaxTextureStages),
+    mais les 928 tableaux des données Mac en ont 8, suivis de leur première liste (les 4 derniers, parfois
+    relogés, désignent des listes que le jeu ne lit pas ; avec 4, 55 mots relogés restaient orphelins). Même
+    disposition si bVT_Used_As_Sinus_Percent est non nul : GLI_vApplySinusToObject (gli_v7.c) lit aussi
+    (MTH_tdxReal **) d_dfVertexTransparency (relevé : mount_4x, menumap, intro_10…)."""
+    n = _ptrs_jusqua_cible(ctx, ctx.base + 8, 8)
     return ('float *', n) if n else None
 
 
@@ -91,19 +93,16 @@ def _col_nb_edges(ctx):
 
 # ---- secteurs ------------------------------------------------------------------------------------------------
 
-_ANCRES_SECTEUR = ['struct SECT_tdstAnchorOfSectorInteractions', 'struct SECT_tdstAnchorOfSectorInteractions',
-                   'struct SECT_tdstAnchorOfSoundInteractions', 'struct SECT_tdstAnchorOfSoundEvents']
-_vus = {}
+_ANCRES_SECTEUR = {0x30: 'struct SECT_tdstAnchorOfSectorInteractions', 0x3c: 'struct SECT_tdstAnchorOfSectorInteractions',
+                   0x48: 'struct SECT_tdstAnchorOfSoundInteractions', 0x54: 'struct SECT_tdstAnchorOfSoundEvents'}
 
 
 def _union_secteur(ctx):
-    """SECT_tdstSector : les quatre unions anonymes de +0x30 à +0x54 (même clé « SECT_tdstSector. ») sont, dans
-    l'ordre, les ancres stCollisionInteractions, stActivityInteractions, stSoundInteractions et stSoundEvents
-    (sect.h ; lues par hie_dyn_v7.c, col_ray_v7.c, cam.c, gam_dynhie.c). walk.py appelle l'annotation champ par
-    champ dans l'ordre de la disposition : le rang de l'appel pour une même instance donne l'union."""
-    k = _vus.get(ctx.base, 0)
-    _vus[ctx.base] = k + 1
-    return _ANCRES_SECTEUR[k % 4]
+    """SECT_tdstSector : unions anonymes (même clé « SECT_tdstSector. »), selon leur décalage : de +0x30 à +0x54 les
+    ancres stCollisionInteractions, stActivityInteractions, stSoundInteractions et stSoundEvents (sect.h ; lues par
+    hie_dyn_v7.c, col_ray_v7.c, cam.c, gam_dynhie.c) ; +0xa0 lMusicEvent / hMusicEvent, identifiant d'événement
+    sonore (adresse après la retouche d_ulSoundEventOffsets ; fn_vInitTransitionHierarchy) : aucune annotation."""
+    return _ANCRES_SECTEUR.get(ctx.fo)
 
 
 OVR = {

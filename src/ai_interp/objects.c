@@ -171,6 +171,14 @@ void fn_v3dDataFree(tdstEngineObject *p_stEngineObject)
 
 /* ---- Cerveau ---- */
 
+#ifdef R3_NATIVE /* fonction native seulement (table GAM_g_a_stEngineObjectBlockFunctions : « pas en C ») */
+/* 0x17e820 — libération du cerveau : rien (l'original est vide) */
+void fn_vBrainFree(tdstEngineObject *p_stEngineObject)
+{
+    (void)p_stEngineObject;
+}
+#endif
+
 /* 0x17e860 — alloue le cerveau de l'objet et son esprit vide */
 void fn_vBrainAlloc(tdstEngineObject *p_stEngineObject)
 {

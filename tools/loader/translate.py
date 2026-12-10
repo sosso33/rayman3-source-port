@@ -71,7 +71,26 @@ def run_walk(rel):
                 if s == 1 and UNKNOWN_NAMES.match(ctx.split('.')[-1]): s = 0
                 if SC.get(off, s) != s: SCconf[(SC[off], s)] += 1
                 SC[off] = s
-            elif p[0] in ('ptr', 'fn'): PW.setdefault(off, (t, ctx))
+            elif p[0] == 'arr' and parse(p[1])[0] == 'sc':
+                # éléments d'un tableau scalaire (vague 20, intégration) : sinon retournés par mots de 4 comme des
+                # octets inconnus (chaînes, tableaux de 16 bits du vrac)
+                s = parse(p[1])[1]
+                if s == 1 and UNKNOWN_NAMES.match(ctx.split('.')[-1]): s = 0
+                for i in range(p[2] if s else 0):
+                    o = off + i * s
+                    if o >= n: break
+                    if SC.get(o, s) != s: SCconf[(SC[o], s)] += 1
+                    SC[o] = s
+            elif p[0] in ('ptr', 'fn'):
+                PW.setdefault(off, (t, ctx))
+                # chaîne désignée par un char * (vague 20, intégration) : octets typés jusqu'au NUL compris, sinon
+                # retournés par mots de 4 comme des octets inconnus (textes, noms de niveaux des scripts)
+                if p[0] == 'ptr' and p[1] == 'char' and G['PTR'].get(off) == G['AREA_ID']:
+                    v = G['w'](off)
+                    for i in range(4096):
+                        if v + i >= n: break
+                        SC.setdefault(v + i, 1)
+                        if area[v + i] == 0: break
             elif p[0] == 'rec' and p[1].startswith('union '): UN.setdefault(off, p[1])
         return orig(off, t, ctx, fields, base)
     G['field'] = wfield

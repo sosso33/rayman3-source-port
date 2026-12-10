@@ -185,9 +185,14 @@ void PLD_fn_vReadAnimationsBanks(char **p_pcBuffer, ubiS32 lFirst, ubiS32 lCount
             if (p_stBank->a_stSlot[lSlot].ulStackSize != 0) {
                 /* les 13 tableaux parallèles sont rangés en ordre inverse des emplacements (pointeur de 32 bits
                  * du fichier : à traduire par le chargeur natif) */
+#ifndef R3_NATIVE
                 PLD_g_a_ulAnimBankSlotData[(PLD_C_lNbBankSlots - 1 - lSlot) * PLD_C_lMaxAnimBanks + lBank] =
                     *(void **)*p_pcBuffer;
                 *p_pcBuffer += 4;
+#else
+                PLD_g_a_ulAnimBankSlotData[(PLD_C_lNbBankSlots - 1 - lSlot) * PLD_C_lMaxAnimBanks + lBank] =
+                    PLD_fn_pvReadPointer(p_pcBuffer);   /* avance de 4 */
+#endif
             }
         }
     }

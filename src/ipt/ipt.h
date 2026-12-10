@@ -190,7 +190,7 @@ typedef struct IPT_tdstKeyName {
 
 /* Touche testée par IPT_fn_bAKeyJustPressed (table terminée par swKey = -1) */
 typedef struct IPT_tdstKeyToTest {
-    ubiU32 ulUnknown;                                /* +0x00 */
+    const char *szName;                              /* +0x00 mot relogé (nom de la touche, supposé ; non lu) */
     ubiS16 swKey;                                    /* +0x04 */
 } IPT_tdstKeyToTest;
 
@@ -202,7 +202,7 @@ typedef struct IPT_tdstKeyConversion {
 
 /* Bouton de manette et code associé (table IPT_g_a_stJoyButtonCodes, 8 octets) */
 typedef struct IPT_tdstJoyButtonCode {
-    ubiU32 ulUnknown;                                /* +0x00 */
+    const char *szName;                              /* +0x00 mot relogé (nom du bouton, supposé ; non lu) */
     ubiS16 swCode;                                   /* +0x04 */
 } IPT_tdstJoyButtonCode;
 

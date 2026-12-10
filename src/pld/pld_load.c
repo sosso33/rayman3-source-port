@@ -153,8 +153,9 @@ static void PLD_fn_vReadTransitionArea(char *p_cCursor)
 
     if (!(ubiU8)fn_bLevelHadTransitionMemory()) {
         GAM_g_stEngineStructure.d_stViewportManagement = PLD_fn_pvReadPointer(&p_cCursor);
-        PLD_M_vReadStruct(p_cCursor, GAM_g_stEngineStructure.a_pvList604, uwList604Size);
-        p_stWorlds = (PLD_tdstTransitionWorlds *)p_cCursor;
+        PLD_M_vReadStructN(p_cCursor, GAM_g_stEngineStructure.a_pvList604, uwList604Size,
+                           sizeof(GAM_g_stEngineStructure.a_pvList604));
+        p_stWorlds = (PLD_tdstTransitionWorlds *)PLD_M_pvAtCursor(p_cCursor);
         GLI_g_p_stLightMapTexture = p_stWorlds->p_stLightMapTexture;
         GLI_BIG_GLOBALS->p_stTexture5a594 = p_stWorlds->p_stTexture5a594;
         GAM_g_hDynamicWorld = p_stWorlds->hDynamicWorld;
@@ -163,16 +164,16 @@ static void PLD_fn_vReadTransitionArea(char *p_cCursor)
         GAM_g_hInactiveDynamicWorld = p_stWorlds->hInactiveDynamicWorld;
     } else {
         GAM_g_d_stTransitionViewportManagement = PLD_fn_pvReadPointer(&p_cCursor);
-        PLD_M_vReadStruct(p_cCursor, GAM_g_a_pvTransitionList604, uwList604Size);
-        p_stWorlds = (PLD_tdstTransitionWorlds *)p_cCursor;
+        PLD_M_vReadStructN(p_cCursor, GAM_g_a_pvTransitionList604, uwList604Size, 3 * sizeof(void *));
+        p_stWorlds = (PLD_tdstTransitionWorlds *)PLD_M_pvAtCursor(p_cCursor);
         GLI_g_p_stLightMapTexture = p_stWorlds->p_stLightMapTexture;
         GLI_BIG_GLOBALS->p_stTexture5a594 = p_stWorlds->p_stTexture5a594;
         GAM_g_hTransitionRootSuperObject = p_stWorlds->hRootSuperObject;
         GAM_g_hTransitionDynamicWorld = p_stWorlds->hTransitionDynamicWorld;
         GAM_g_hTransitionInactiveDynamicWorld = p_stWorlds->hInactiveDynamicWorld;
     }
-    p_cCursor += sizeof(PLD_tdstTransitionWorlds);
-    p_stObjects = (PLD_tdstTransitionObjects *)p_cCursor;
+    p_cCursor += PLD_M_lFileSizeOf(PLD_tdstTransitionWorlds);
+    p_stObjects = (PLD_tdstTransitionObjects *)PLD_M_pvAtCursor(p_cCursor);
     GLI_g_lNbTransitionObjects = p_stObjects->lNbObjects;
     GLI_g_d_ucTransitionObjectsFlags = p_stObjects->d_ucFlags;
     GLI_g_d_p_stTransitionObjects = p_stObjects->d_p_stObjects;
@@ -257,7 +258,7 @@ static void PLD_fn_vReadTextures(char **p_pcCursor)
  * une mémoire de transition, seul le monde des secteurs est pris */
 static void PLD_fn_vReadLevelWorlds(char **p_pcCursor)
 {
-    PLD_tdstLevelWorlds *p_stWorlds = (PLD_tdstLevelWorlds *)*p_pcCursor;
+    PLD_tdstLevelWorlds *p_stWorlds = (PLD_tdstLevelWorlds *)PLD_M_pvAtCursor(*p_pcCursor);
 
     if ((ubiU8)fn_bLevelHadTransitionMemory()) {
         GAM_g_hTransitionSectorWorld = p_stWorlds->hSectorWorld;
@@ -269,7 +270,7 @@ static void PLD_fn_vReadLevelWorlds(char **p_pcCursor)
     } else {
         GAM_g_hSectorWorld = p_stWorlds->hSectorWorld;
     }
-    *p_pcCursor += sizeof(PLD_tdstLevelWorlds);
+    *p_pcCursor += PLD_M_lFileSizeOf(PLD_tdstLevelWorlds);
 }
 
 /* Persos du fixe : super-objet, matrice initiale, drapeaux et transparence */
@@ -285,10 +286,10 @@ static void PLD_fn_vReadFixCharacters(char **p_pcCursor)
         p_stEntry = &PLD_g_a_stFixCharacterPosition[i];
         p_stEntry->hSuperObject = PLD_fn_pvReadPointer(p_pcCursor);
         PLD_M_vReadStruct(*p_pcCursor, &p_stEntry->stMatrix, uwTransformationSize);
-        p_stTail = (PLD_tdstFixCharacterTail *)*p_pcCursor;
+        p_stTail = (PLD_tdstFixCharacterTail *)PLD_M_pvAtCursor(*p_pcCursor);
         p_stEntry->ulFlags = p_stTail->ulFlags;
         p_stEntry->ucTransparency = p_stTail->ucTransparency;
-        *p_pcCursor += sizeof(PLD_tdstFixCharacterTail);
+        *p_pcCursor += PLD_M_lFileSizeOf(PLD_tdstFixCharacterTail);
     }
 }
 
@@ -573,6 +574,10 @@ void PLD_fn_vLoadLevel(char *szLevelName)
     GLI_g_lNbGeometricInArray = GLI_g_lNbTransitionObjects;
 
     /* zone de transition */
+#ifdef R3_NATIVE
+    /* le chargeur natif traduit le niveau et sa transition ensemble : nom du niveau donné d'avance à MNC */
+    MNC_fn_vSetLevelAreaName(PLD_szLocationFromAreaId(PLD_C_ulLevelArea, szLevelName));
+#endif
     p_cTransition = PLD_fn_pcLoadAreaOf(PLD_C_ulTransition1Area, szLevelName);
     if (p_cTransition != NULL) {
         fn_vSetLevelHasTransitionMemory(1);
@@ -605,12 +610,19 @@ void PLD_fn_vLoadLevel(char *szLevelName)
             HMU_fn_vInitTempTransition1Memory(PLD_C_ulTransitionTempMemorySize);
         }
     }
-    p_cCursor = p_cLevel + sizeof(PLD_tdstLevelHeader);
+    p_cCursor = p_cLevel + PLD_M_lFileSizeOf(PLD_tdstLevelHeader);
 
     /* vignette */
+#ifndef R3_NATIVE
     PLD_fn_vCopyBlock(&VIG_g_stVignetteStructure.szVignetteName[PLD_C_lVignetteNameOffset], p_cCursor,
                       (ubiS32)PLD_g_stBinaryInfo.uwCharSize * PLD_C_lVignettePathLength);
     p_cCursor += (ubiS32)PLD_g_stBinaryInfo.uwCharSize * PLD_C_lVignettePathLength;
+#else
+    /* chemin de 1 024 octets (Mac) ou 260 (PC) selon les données */
+    PLD_fn_vCopyBlock(&VIG_g_stVignetteStructure.szVignetteName[PLD_C_lVignetteNameOffset], p_cCursor,
+                      (ubiS32)PLD_g_stBinaryInfo.uwCharSize * (ubiS32)R3N_fn_ulLevelPathSize());
+    p_cCursor += (ubiS32)PLD_g_stBinaryInfo.uwCharSize * (ubiS32)R3N_fn_ulLevelPathSize();
+#endif
     if (!(ubiU8)fn_bLevelHadTransitionMemory())
         PLD_fn_vShowLoadingVignette(&VIG_g_stVignetteStructure.szVignetteName[PLD_C_lVignetteNameOffset]);
 
@@ -633,26 +645,36 @@ void PLD_fn_vLoadLevel(char *szLevelName)
     PLD_fn_vReadLevelWorlds(&p_cCursor);
     GAM_g_p_stFirstSubMapPosition = PLD_fn_pvReadPointer(&p_cCursor);
     PLD_M_vReadStruct(p_cCursor, &GAM_g_stAlways, uwAlwaysSize);
+    #ifndef R3_NATIVE
     PLD_M_vReadStruct(p_cCursor, &GAM_g_stObjectTypes, uwObjectTypesSize);
-    p_stCharacters = (PLD_tdstLevelCharacters *)p_cCursor;
+#else
+    {   /* tdstObjectType (src/ai_engine/objects.c) : trois ancres (premier, dernier, nombre) */
+        typedef struct { void *hFirst; void *hLast; ubiS32 lNumber; } PLD_tdstNativeAnchor;
+        PLD_M_vReadStructN(p_cCursor, &GAM_g_stObjectTypes, uwObjectTypesSize, 3 * sizeof(PLD_tdstNativeAnchor));
+    }
+#endif
+    p_stCharacters = (PLD_tdstLevelCharacters *)PLD_M_pvAtCursor(p_cCursor);
     GAM_g_p_vUnknown278d10 = p_stCharacters->p_vUnknown00;
     GAM_g_hMainCharacter = p_stCharacters->hMainCharacter;
     GAM_g_hZdxObject = p_stCharacters->hZdxObject;
     GAM_g_hStaticZdxObject = p_stCharacters->hStaticZdxObject;
-    p_cCursor += sizeof(PLD_tdstLevelCharacters);
+    p_cCursor += PLD_M_lFileSizeOf(PLD_tdstLevelCharacters);
     if (!(ubiU8)fn_bLevelHasTransitionMemory())
         GAM_g_stEngineStructure.d_stViewportManagement = PLD_fn_pvReadPointer(&p_cCursor);
     p_cCursor += PLD_g_stBinaryInfo.uwSkippedListSize;
-    PLD_M_vReadStruct(p_cCursor, &GAM_g_stEngineStructure.hFirstFamily, uwFamilyListSize);
-    PLD_M_vReadStruct(p_cCursor, &GAM_g_stEngineStructure.hFirstAlwaysActiveCharacter, uwAlwaysActiveListSize);
+    PLD_M_vReadStructN(p_cCursor, &GAM_g_stEngineStructure.hFirstFamily, uwFamilyListSize,
+                       sizeof(tdstAnchorToFamilyList));
+    PLD_M_vReadStructN(p_cCursor, &GAM_g_stEngineStructure.hFirstAlwaysActiveCharacter, uwAlwaysActiveListSize,
+                       sizeof(tdstAnchorToAlwaysActiveCharacter));
     if (!(ubiU8)fn_bLevelHasTransitionMemory())
-        PLD_M_vReadStruct(p_cCursor, GAM_g_stEngineStructure.a_pvList604, uwList604Size);
+        PLD_M_vReadStructN(p_cCursor, GAM_g_stEngineStructure.a_pvList604, uwList604Size,
+                           sizeof(GAM_g_stEngineStructure.a_pvList604));
     if ((ubiU8)fn_bLevelHadTransitionMemory())
         (void)PLD_fn_pvReadPointer(&p_cCursor);     /* caméra de mise au point ignorée */
     else
         GAM_g_stEngineStructure.hDebugCamera = PLD_fn_pvReadPointer(&p_cCursor);
 
-    p_stMisc = (PLD_tdstLevelMisc *)p_cCursor;
+    p_stMisc = (PLD_tdstLevelMisc *)PLD_M_pvAtCursor(p_cCursor);
     GAM_g_stEngineStructure.ulUnknown1b40 = p_stMisc->ulUnknown1b40;
     GAM_g_stEngineStructure.ulNbSOL = p_stMisc->ulNbSOL;
     GAM_g_stEngineStructure.d_p_stSOL = p_stMisc->d_p_stSOL;
@@ -667,16 +689,16 @@ void PLD_fn_vLoadLevel(char *szLevelName)
     ulNbTransitionEvents = p_stMisc->ulNbTransitionSoundEvents;
     ulNbEvents = p_stMisc->ulNbLevelSoundEvents + ulNbTransitionEvents;
     ulAmbianceId = p_stMisc->ulAmbianceSoundEventId;
-    p_cCursor += sizeof(PLD_tdstLevelMisc);
+    p_cCursor += PLD_M_lFileSizeOf(PLD_tdstLevelMisc);
     PLD_M_vReadStruct(p_cCursor, &SAI_g_stInternalStructure, uwSaiInternalSize);
 
     if (!(ubiU8)fn_bLevelHasTransitionMemory()) {
-        p_stObjects = (PLD_tdstLevelTransitionObjects *)p_cCursor;
+        p_stObjects = (PLD_tdstLevelTransitionObjects *)PLD_M_pvAtCursor(p_cCursor);
         GLI_g_lNbTransitionObjects = p_stObjects->lNbObjects;
         GLI_g_d_p_stTransitionObjects = p_stObjects->d_p_stObjects;
         GLI_g_d_p_vTransitionObjectsParams = p_stObjects->d_p_vParams;
         GLI_g_d_ucTransitionObjectsFlags = p_stObjects->d_ucFlags;
-        p_cCursor += sizeof(PLD_tdstLevelTransitionObjects);
+        p_cCursor += PLD_M_lFileSizeOf(PLD_tdstLevelTransitionObjects);
     }
 
     /* matériaux visuels */
@@ -717,6 +739,7 @@ void PLD_fn_vLoadLevel(char *szLevelName)
      * celle du niveau (décalages non relogés de d_ulEventOffsets) */
     GAM_g_p_stAmbianceBlockEvent = SND_fn_pstGetBlockEventFromId(ulAmbianceId);
     GAM_g_bAmbianceSoundActive = GAM_g_p_stAmbianceBlockEvent != NULL;
+#ifndef R3_NATIVE
     for (i = 0; i < ulNbTransitionEvents; i++) {
         p_uSlot = (PLD_tduSoundEventSlot *)((uintptr_t)p_cTransition + d_ulEventOffsets[i]);
         p_uSlot->p_stBlockEvent = SND_fn_pstGetBlockEventFromId(p_uSlot->ulId);
@@ -725,6 +748,10 @@ void PLD_fn_vLoadLevel(char *szLevelName)
         p_uSlot = (PLD_tduSoundEventSlot *)((uintptr_t)p_cLevel + d_ulEventOffsets[i]);
         p_uSlot->p_stBlockEvent = SND_fn_pstGetBlockEventFromId(p_uSlot->ulId);
     }
+#else
+    (void)p_uSlot; (void)d_ulEventOffsets; (void)ulNbEvents;
+    R3N_fn_vResolveSoundEvents(PLD_C_ulLevelArea);   /* transition comprise (r3l_sound_events) */
+#endif
 
     if (!(ubiU8)fn_bLevelHadTransitionMemory())
         VIG_fn_vAddToProgressBar(1);

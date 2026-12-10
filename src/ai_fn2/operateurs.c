@@ -131,7 +131,9 @@ tdstNodeInterpret *fn_p_stDotOperator(HIE_tdstSuperObject *hSO, tdstNodeInterpre
         break;
     case AI_C_ucNodeTypeField:
         p_stNext = p_stNode + 1;
-        if ((ubiU8)fn_ucGetFieldValue(p_stNode->lParam, hActor, p_stParam) != 0)
+        /* original (0x6a390 : clrlwi. r0,r3,24 ; bf eq) : erreur quand la lecture du champ rend 0 (le C avait le test
+         * inversé jusqu'à la vague 20) */
+        if ((ubiU8)fn_ucGetFieldValue(p_stNode->lParam, hActor, p_stParam) == 0)
             fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmFieldNotFound, NULL);
         break;
     case AI_C_ucNodeTypeOperator:
@@ -473,7 +475,7 @@ tdstNodeInterpret *fn_p_stAffectOperator(HIE_tdstSuperObject *hSO, tdstNodeInter
             if (ucType == AI_C_ucNodeTypeDsgVarRef) {
                 fn_ucGetDsgVar(ucDsgVar, ucIndex, AI_M_p_stMindOf(hTarget), p_stParam);
             } else if (ucType == AI_C_ucNodeTypeField) {
-                if (fn_ucGetFieldValue(eField, hTarget, p_stParam) != 0)
+                if (fn_ucGetFieldValue(eField, hTarget, p_stParam) == 0)   /* erreur si la lecture rend 0 (0x69994, 0x69b20 : bf eq) */
                     fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmFieldNotFound, NULL);
             }
             p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stOperand);
@@ -509,7 +511,7 @@ tdstNodeInterpret *fn_p_stAffectOperator(HIE_tdstSuperObject *hSO, tdstNodeInter
         if (ucType == AI_C_ucNodeTypeDsgVarRef) {
             fn_ucGetDsgVar(ucDsgVar, ucIndex, AI_M_p_stMindOf(hTarget), &stCurrent);
         } else if (ucType == AI_C_ucNodeTypeField) {
-            if (fn_ucGetFieldValue(eField, hTarget, &stCurrent) != 0)
+            if (fn_ucGetFieldValue(eField, hTarget, &stCurrent) == 0)   /* erreur si la lecture rend 0 (0x69994, 0x69b20 : bf eq) */
                 fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmFieldNotFound, NULL);
         }
         /* opérande : 1 pour « ++ » et « -- », sinon l'argument ; ramené à un vecteur pour une composante */

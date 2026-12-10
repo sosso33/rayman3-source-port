@@ -63,7 +63,7 @@ static uint32_t ptrs_jusqua_cible(r3l_zone *z, uint32_t o, uint32_t nmax)    /* 
 }
 static void vertex_transparency(const r3l_rctx *c, r3l_res *r)
 {
-    uint32_t n = ptrs_jusqua_cible(c->z, c->base + 8, 4);
+    uint32_t n = ptrs_jusqua_cible(c->z, c->base + 8, 8);   /* 8 listes dans les données (4 lues) */
     if (n) RES_ARR(r, R3LT_float_P, n);
 }
 static void radiosity_tables(const r3l_rctx *c, r3l_res *r)
@@ -111,18 +111,13 @@ static void col_edges(const r3l_rctx *c, r3l_res *r)
 {
     RES_ARR(r, c->param ? R3LT_float : R3LT_MTH3D_tdstVector, col_nb_edges(c));
 }
-static void union_secteur(const r3l_rctx *c, r3l_res *r)   /* _union_secteur : rang de l'union anonyme */
+static void union_secteur(const r3l_rctx *c, r3l_res *r)   /* _union_secteur : union anonyme selon son décalage */
 {
-    static const uint16_t anc[4] = {R3LT_SECT_tdstAnchorOfSectorInteractions, R3LT_SECT_tdstAnchorOfSectorInteractions,
-                                    R3LT_SECT_tdstAnchorOfSoundInteractions, R3LT_SECT_tdstAnchorOfSoundEvents};
-    const r3l_rec *R = &r3l_recs[c->rec]; uint32_t i, k = 0;
-    for (i = 0; i < R->nfields; i++) {
-        const r3l_field *F = &r3l_fields[R->first + i];
-        if (r3l_strings[F->name]) continue;
-        if (F->o32 == c->fo) break;
-        k++;
-    }
-    RES_TYPE(r, anc[k % 4]);
+    switch (c->fo) {
+    case 0x30: case 0x3c: RES_TYPE(r, R3LT_SECT_tdstAnchorOfSectorInteractions); break;
+    case 0x48: RES_TYPE(r, R3LT_SECT_tdstAnchorOfSoundInteractions); break;
+    case 0x54: RES_TYPE(r, R3LT_SECT_tdstAnchorOfSoundEvents); break;
+    }                                     /* +0xa0 (lMusicEvent / hMusicEvent) : aucune annotation */
 }
 
 /* ---- schema/ia.py --------------------------------------------------------------------------------------------- */

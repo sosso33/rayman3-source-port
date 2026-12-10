@@ -8,6 +8,11 @@
 #include "../txt/txt.h"
 #include "../main/cstring_v11.h"
 #include <stdint.h>
+#ifdef R3_NATIVE /* tailles natives des structures copiées au curseur */
+#include "../fon/fon.h"
+#include "../ipt/ipt.h"
+#include "../vid/vid.h"
+#endif
 
 struct GLI_tdstTexture_;
 struct GLI_tdstMaterial_;
@@ -187,7 +192,16 @@ void PLD_fn_vLoadFix(void)
     /* entrées */
     PLD_M_vReadStruct(p_cCursor, &IPT_g_stInput, uwInputSize);
     IPT_g_d_stKeyNames = PLD_fn_pvReadPointer(&p_cCursor);
+#ifndef R3_NATIVE
     PLD_M_vReadStruct(p_cCursor, GAM_g_a_hDebugInputEntries, uwDebugInputEntriesSize);
+#else
+    {   /* tableau de pointeurs : un mot du fichier par entrée */
+        char *p_cEntries = p_cCursor;
+        for (i = 0; i < (ubiU32)PLD_g_stBinaryInfo.uwDebugInputEntriesSize / 4; i++)
+            GAM_g_a_hDebugInputEntries[i] = PLD_fn_pvReadPointer(&p_cEntries);
+        p_cCursor += PLD_g_stBinaryInfo.uwDebugInputEntriesSize;
+    }
+#endif
 
     /* objets du niveau : leurs liens de hiérarchie sont mis de côté dans PLD_g_p_vFixMemory */
     PLD_g_stLevelObjectList.ulNumber = PLD_fn_ulReadLong(&p_cCursor);
@@ -219,16 +233,27 @@ void PLD_fn_vLoadFix(void)
     SND_fn_vFinishLoad("fixe");
     PLD_g_ulNbFixSoundEvents = PLD_fn_ulReadLong(&p_cCursor);
     PLD_g_d_ulFixSoundEventOffsets = PLD_fn_pvReadPointer(&p_cCursor);
+#ifndef R3_NATIVE
     for (i = 0; i < PLD_g_ulNbFixSoundEvents; i++) {
         p_uSlot = (PLD_tduSoundEventSlot *)((uintptr_t)p_cFix + PLD_g_d_ulFixSoundEventOffsets[i]);
         p_uSlot->p_stBlockEvent = SND_fn_pstGetBlockEventFromId(p_uSlot->ulId);
     }
+#else
+    (void)p_uSlot;
+    R3N_fn_vResolveSoundEvents(PLD_C_ulFixArea);   /* champs traduits par le chargeur (r3l_sound_events) */
+#endif
 
     /* polices (le curseur est ensuite réaligné sur un mot) */
     TXT_g_ucFontState = (ubiU8)*p_cCursor++;
     ucNbFonts = (ubiU8)*p_cCursor++;
     TXT_g_ucFontLoaded = ucNbFonts;
+#ifndef R3_NATIVE
     PLD_fn_vCopyBlock(TXT_g_a_stFonts, p_cCursor, (ubiS32)PLD_g_stBinaryInfo.uwFontSize * ucNbFonts);
+#else
+    for (i = 0; i < ucNbFonts; i++)
+        R3_MemMove(&TXT_g_a_stFonts[i], R3N_fn_pvAddrAt(p_cCursor + (ubiS32)PLD_g_stBinaryInfo.uwFontSize * i),
+                   sizeof(TXT_tdstFont));
+#endif
     p_cCursor += (ubiS32)PLD_g_stBinaryInfo.uwFontSize * ucNbFonts;
     if (((uintptr_t)p_cCursor & 3) != 0)
         p_cCursor += 4 - ((uintptr_t)p_cCursor & 3);
@@ -241,7 +266,7 @@ void PLD_fn_vLoadFix(void)
     lNbMarkers = (ubiS32)PLD_fn_ulReadLong(&p_cCursor);
     SND_fn_iSetNbMusicMarkerSlots(lNbMarkers);
     if (lNbMarkers != 0) {
-        SND_fn_p_stSetMusicMarkerSlots(p_cCursor);
+        SND_fn_p_stSetMusicMarkerSlots(PLD_M_pvAtCursor(p_cCursor));
         p_cCursor += lNbMarkers * PLD_C_lMusicMarkerSlotSize;
     }
 
@@ -274,7 +299,7 @@ void PLD_fn_vLoadFix(void)
 #endif
 extern char r3n_PLD_fn_vLoadFix[] __asm__(R3_ASM_NAME("PLD_fn_vLoadFix"));
 struct IPT_tdstKeyName *IPT_g_d_stKeyNames;   /* données+0x278b8c */
-tdstMenuPage M2D_g_a_stPages[1];   /* données+0x258c18 */
+tdstMenuPage M2D_g_a_stPages[35];   /* données+0x258c18 */
 ubiU32 *PLD_g_d_ulFixSoundEventOffsets;   /* données+0x1f66b4 */
 char *PLD_g_p_cFixDate;   /* données+0x1f66c8 */
 PLD_tdstFixReload PLD_g_stFixReload = {0xd4f70933u, 0x4u, 0x84u, (void *)r3n_PLD_fn_vLoadFix};   /* données+0x1173c */

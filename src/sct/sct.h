@@ -23,7 +23,12 @@ typedef struct SCT_tdstCollisionInteractionNode {
 
 /* Vue des listes d'interaction d'un secteur : ancres (premier, dernier, nombre) (à déplacer dans src/sect) */
 typedef struct SCT_tdstSectorInteractions {
+#ifndef R3_NATIVE
     ubiU8 aUnknown00[0x24];
+#else
+    struct { void *hFirst, *hLast; ubiS32 lNumber; } a_stAnchors00[3]; /* ancres de SECT_tdstSector (natif : pointeurs
+                                                 de 8 octets, mêmes décalages que src/sect/sect.h) */
+#endif
     SCT_tdstGraphicInteractionNode *hFirstGraphic;    /* +0x24 */
     SCT_tdstGraphicInteractionNode *hLastGraphic;     /* +0x28 */
     ubiS32 lNbGraphic;                                /* +0x2c */

@@ -222,6 +222,23 @@ void fn_vSetActionParamlValue(ubiU8 ucParam, HIE_tdstSuperObject *hSO, ubiS32 lV
     fn_p_stCurrentActionEntry(hSO)->a_uParam[ucParam].lValue = lValue;
 }
 
+#ifdef R3_NATIVE
+/* 0x706b0 0x70750 (alias de l'original : même code que les deux précédentes) — paramètre « état » de l'action en
+ * cours : un pointeur, rangé en natif sur 8 octets dans l'union de 12 (l'alias tronquait l'adresse) */
+void *fn_xGetActionParamStateValue(ubiU8 ucParam, HIE_tdstSuperObject *hSO)
+{
+    void *hState;
+
+    R3_MemMove(&hState, &fn_p_stCurrentActionEntry(hSO)->a_uParam[ucParam], sizeof hState);
+    return hState;
+}
+
+void fn_vSetActionParamStateValue(ubiU8 ucParam, HIE_tdstSuperObject *hSO, void *hState)
+{
+    R3_MemMove(&fn_p_stCurrentActionEntry(hSO)->a_uParam[ucParam], &hState, sizeof hState);
+}
+#endif
+
 /* ---- Comportements ---- */
 
 /* 0x78860 — remet l'intelligence sur son comportement initial */

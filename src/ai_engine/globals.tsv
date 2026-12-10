@@ -59,7 +59,7 @@ M2D_g_a_hMenuSoundEvents	0x2708f4	44	void*[11] : événements sonores du menu
 M2D_g_ulCurrentGrad	0x2572bc	4	ubiU32 : réglage (ligne de volume) sélectionné
 M2D_g_a_ucGrads	0x12664	8	ubiU8[] : graduations des réglages de volume (0 à 10 ; taille supposée)
 M2D_g_lCurrentPage	0x2572cc	4	ubiS32 : page courante du menu
-M2D_g_a_stPages	0x258c18	2672	tdstMenuPage[] : pages du menu (2672 octets chacune ; nombre inconnu)
+M2D_g_a_stPages	0x258c18	93520	tdstMenuPage[] : pages du menu (35 de 2672 octets : jusqu à M2D_g_lAlbumAnimStep, 0x26f980 ; PLD_fn_vLoadFix en lit 35)
 M2D_g_a_stKeyRedef	0x26fe1c	2652	tdstKeyRedef[13] : commandes redéfinissables
 M2D_g_a_hAlbumSnapShots	0x2572d8	8	GLI_tdstMaterial*[2] : textures des photos de l'album
 M2D_g_iAreYouSure	0x12638	4	int : réponse de la boîte de confirmation (0 ou 1)

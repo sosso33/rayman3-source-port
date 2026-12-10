@@ -7,6 +7,7 @@
 #include "../platform/r3_port.h"
 #include "../mat/mat.h"
 #include "../geo/geo.h"
+#include "../sect/sect.h"
 
 #define GAM_C_lMaxGeometrics 512              /* taille des tableaux de géométrie */
 #define GAM_C_lNbDynSpoMatrices 300           /* objets dynamiques dont la matrice est mise de côté */
@@ -670,19 +671,6 @@ void fn_vBinary_LoadLevelFileAndSetEngineFields(void)
 #define GAM_C_uwErmBadEngineMode 17           /* (supposé) */
 #define GAM_C_uwErmCallerEngine 48
 
-/* Vue partielle d'un secteur (SECT_tdstSector, src/sect/sect.h ; champs au-delà de +0x9a d'après ce code) */
-typedef struct GAM_tdstTransitionSectorView {
-    ubiU8 aUnknown00[0x2c];
-    ubiS32 lNbGraphicInteraction;             /* +0x2c */
-    ubiU8 aUnknown30[0x38 - 0x30];
-    ubiS32 lNbCollisionInteraction;           /* +0x38 nombre de stListOfSectorsInCollisionInteraction */
-    ubiU8 aUnknown3c[0x44 - 0x3c];
-    ubiS32 lNbActivityInteraction;            /* +0x44 nombre de stListOfSectorsInActivityInteraction */
-    ubiU8 aUnknown48[0x9c - 0x48];
-    ubiS32 lUnknown09c;                       /* +0x9c mis de côté dans GAM_g_lTransitionSectorValue */
-    void *p_stMusicEvent;                     /* +0xa0 musique de la transition (supposé) */
-} GAM_tdstTransitionSectorView;
-
 extern void (*GAM_g_p_fnEngineLoop)(ubiU8 ucParam);
 extern void (*GAM_g_p_fnDisplayLoop)(ubiU8 ucParam);
 extern char GAM_g_szLoadedFixPath[];
@@ -839,14 +827,14 @@ static void GAM_fn_vMoveToTail(HIE_tdstSuperObject *hFather, HIE_tdstSuperObject
 void fn_vInitTransitionHierarchy(void)
 {
     HIE_tdstSuperObject *hSector = GAM_fn_hGetCurrentSector(M_stEngine.hDebugCamera);
-    GAM_tdstTransitionSectorView *p_stSector = (GAM_tdstTransitionSectorView *)hSector->hLinkedObject;
+    SECT_tdstSector *p_stSector = SECT_M_Sector(hSector);
 
-    GAM_g_lTransitionSectorValue = p_stSector->lUnknown09c;
-    p_stSector->lNbCollisionInteraction = 0;
+    GAM_g_lTransitionSectorValue = p_stSector->lTransitionValue;
+    p_stSector->stCollisionInteractions.lNumberOfElements = 0;
     p_stSector->lNbGraphicInteraction = 0;
-    p_stSector->lNbActivityInteraction = 0;
+    p_stSector->stActivityInteractions.lNumberOfElements = 0;
     HIE_fn_vApplyFunctionOnHierarchy(GAM_g_hDynamicWorld, fn_vPlugMicroOnSO);
-    SND_fn_s32SendRequestSound(-1, -1, SND_g_lObjectTypeMusic, p_stSector->p_stMusicEvent, 0, NULL);
+    SND_fn_s32SendRequestSound(-1, -1, SND_g_lObjectTypeMusic, p_stSector->hMusicEvent, 0, NULL);
     IPO_g_hRootSuperObject->hFirstElement = NULL;
     IPO_g_hRootSuperObject->hLastElement = NULL;
     IPO_g_hRootSuperObject->lNumberOfElements = 0;

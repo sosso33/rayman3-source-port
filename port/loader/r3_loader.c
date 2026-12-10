@@ -218,7 +218,19 @@ void r3l_field_arr(r3l_zone *z, uint32_t off, uint16_t et, int64_t n, r3l_ctx ct
     const r3l_type *E = &r3l_types[et];
     uint32_t es = E->size32; int64_t i;
     if (!es) return;
-    if (E->kind == R3L_SC) { scalar(z, off, (uint64_t)es * (uint64_t)n, ctx); return; }
+    if (E->kind == R3L_SC) {
+        if (z->pass == 2) {      /* éléments typés (translate.run_walk.wfield, tableau scalaire) */
+            uint32_t s = es;
+            if (s == 1 && ctx_unk(ctx)) s = 0;
+            for (i = 0; s && i < n; i++) {
+                uint64_t o = (uint64_t)off + (uint64_t)i * s;
+                if (o >= z->n) break;
+                z->sc[o] = (uint8_t)s;
+            }
+        }
+        scalar(z, off, (uint64_t)es * (uint64_t)n, ctx);
+        return;
+    }
     for (i = 0; i < n; i++) r3l_walk_field(z, (uint32_t)(off + i * es), et, ctx, -1, 0);
 }
 
@@ -239,6 +251,14 @@ void r3l_walk_field(r3l_zone *z, uint32_t off, uint16_t t, r3l_ctx ctx, int rec,
         } else if (T->kind == R3L_PTR) {
             uint64_t *v = map_slot(&z->pw, off, &f);
             if (!f) *v = t | (ctx_racine(ctx) ? 0x10000u : 0);
+            /* chaîne désignée par un char * : octets typés jusqu'au NUL compris (translate.run_walk.wfield) */
+            if (T->ref == R3LT_char && (uint64_t)off + 4 <= z->n && r3l_ptrzone(z, off) == z->id) {
+                uint32_t s0 = r3l_w(z, off), i;
+                for (i = 0; i < 4096 && (uint64_t)s0 + i < z->n; i++) {
+                    if (z->sc[s0 + i] == 0xff) z->sc[s0 + i] = 1;
+                    if (z->buf[s0 + i] == 0) break;
+                }
+            }
         } else if (T->kind == R3L_REC && (T->flags & R3L_TF_UNION)) {
             uint64_t *v = map_slot(&z->un, off, &f);
             if (!f) *v = t;

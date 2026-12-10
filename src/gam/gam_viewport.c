@@ -286,7 +286,11 @@ typedef struct GAM_tdstLightNode {
     struct GAM_tdstLightNode *p_stNext;       /* +0x04 */
 } GAM_tdstLightNode;
 typedef struct GAM_tdstSectorView {
+#ifndef R3_NATIVE
     ubiU8 aUnknown00[0x0c];
+#else
+    struct { void *hFirst, *hLast; ubiS32 lNumber; } stCharacters00; /* ancre de SECT_tdstSector (natif : 24 octets) */
+#endif
     GAM_tdstLightNode *p_stFirstStaticLight;  /* +0x0c */
 } GAM_tdstSectorView;
 typedef struct GLI_tdstLight_ GLI_tdstLight_;

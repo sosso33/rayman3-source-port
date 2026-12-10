@@ -167,6 +167,17 @@ typedef struct SECT_tdstSector {
     ubiS8 cCurrentActivity;                          /* +0x98 */
     ubiS8 cWantedActivity;                           /* +0x99 */
     ubiU8 ucInList;                                  /* +0x9a */
+    ubiU8 ucAlign9b;                                 /* alignement */
+    ubiS32 lTransitionValue;                         /* +0x9c mis de côté dans GAM_g_lTransitionSectorValue
+                                                        (fn_vInitTransitionHierarchy ; rôle inconnu) */
+    union {                                          /* +0xa0 musique de la transition (fn_vInitTransitionHierarchy :
+                                                        SND_fn_s32SendRequestSound) : identifiant dans le fichier
+                                                        (0xffffffff : aucune), adresse de l'événement sonore après la
+                                                        retouche du chargement (SND_fn_pstGetBlockEventFromId,
+                                                        d_ulSoundEventOffsets) */
+        ubiS32 lMusicEvent;
+        void *hMusicEvent;
+    };
 } SECT_tdstSector;
 R3_CHECK_OFFSET(SECT_tdstSector, stListOfDNMLights, 0x18);
 R3_CHECK_OFFSET(SECT_tdstSector, stCollisionInteractions, 0x30);
@@ -179,6 +190,8 @@ R3_CHECK_OFFSET(SECT_tdstSector, xVirtual, 0x7c);
 R3_CHECK_OFFSET(SECT_tdstSector, h_NextSectorInList, 0x8c);
 R3_CHECK_OFFSET(SECT_tdstSector, cCurrentActivity, 0x98);
 R3_CHECK_OFFSET(SECT_tdstSector, cWantedActivity, 0x99);
+R3_CHECK_OFFSET(SECT_tdstSector, lTransitionValue, 0x9c);
+R3_CHECK_OFFSET(SECT_tdstSector, lMusicEvent, 0xa0);
 
 /* Le super-objet d'un secteur pointe vers son SECT_tdstSector (hLinkedObject) */
 #define SECT_M_Sector(hSO) ((SECT_tdstSector *)(hSO)->hLinkedObject)

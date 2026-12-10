@@ -37,7 +37,11 @@ _Static_assert(sizeof(PLD_tdstAnimBank) == 260, "PLD_tdstAnimBank");
  * mémoire de transition, les liens de hiérarchie de leur super-objet sont restaurés depuis PLD_g_p_vFixMemory */
 typedef struct PLD_tdstLevelObjectList {
     ubiU32 ulNumber;                          /* +0x00 */
+#ifndef R3_NATIVE
     tdstEngineObject *a_hObject[];            /* +0x04 (taille : ulNumber) */
+#else
+    tdstEngineObject *a_hObject[20];          /* place de la globale (0x24efbc à 0x24f00c : 20 mots) */
+#endif
 } PLD_tdstLevelObjectList;
 
 /* Liens de hiérarchie d'un super-objet (hFirstElement à hFather, 24 octets en 32 bits) mis de côté dans
@@ -319,6 +323,7 @@ static inline ubiU32 PLD_fn_ulReadLong(char **p_pcCursor)
     return ulValue;
 }
 
+#ifndef R3_NATIVE
 /* Pointeur relogé */
 static inline void *PLD_fn_pvReadPointer(char **p_pcCursor)
 {
@@ -334,6 +339,54 @@ static inline void *PLD_fn_pvReadPointer(char **p_pcCursor)
         PLD_fn_vCopyBlock((p_vDst), (p_cCursor), PLD_g_stBinaryInfo.uwSizeField); \
         (p_cCursor) += PLD_g_stBinaryInfo.uwSizeField; \
     } while (0)
+
+/* Structure incluse dont la taille native diffère du type de la destination (natif seulement) */
+#define PLD_M_vReadStructN(p_cCursor, p_vDst, uwSizeField, lNativeSize) \
+    PLD_M_vReadStruct(p_cCursor, p_vDst, uwSizeField)
+
+/* Bloc décrit dans ce fichier, lu en place au curseur, et sa taille dans le fichier */
+#define PLD_M_pvAtCursor(p_cCursor) ((void *)(p_cCursor))
+#define PLD_M_lFileSizeOf(Type) ((ubiS32)sizeof(Type))
+#else
+/* Natif (port/glue/r3_zones.c, chargeur port/loader) : le curseur reste dans le tampon de la zone, à la position
+ * du fichier (vrac dans l'ordre des octets de l'hôte) ; un mot pointeur se lit par la table du chargeur (4 octets
+ * dans le fichier) ; une structure ou un bloc du répertoire se lit à son adresse native (unité recopiée si sa
+ * disposition native diffère), à la taille native, le curseur avançant de la taille du fichier. */
+void *R3N_fn_pvReadPointerAt(const char *p_cCursor);
+void *R3N_fn_pvAddrAt(const char *p_cCursor);
+ubiU32 R3N_fn_ulLevelPathSize(void);
+void R3N_fn_vResolveSoundEvents(ubiU32 ulArea);
+void MNC_fn_vSetLevelAreaName(const char *szName);
+
+static inline void *PLD_fn_pvReadPointer(char **p_pcCursor)
+{
+    void *p_vValue = R3N_fn_pvReadPointerAt(*p_pcCursor);
+
+    *p_pcCursor += 4;
+    return p_vValue;
+}
+
+#define PLD_M_vReadStructN(p_cCursor, p_vDst, uwSizeField, lNativeSize) \
+    do { \
+        R3_MemMove((p_vDst), R3N_fn_pvAddrAt(p_cCursor), (R3_size_t)(lNativeSize)); \
+        (p_cCursor) += PLD_g_stBinaryInfo.uwSizeField; \
+    } while (0)
+#define PLD_M_vReadStruct(p_cCursor, p_vDst, uwSizeField) \
+    PLD_M_vReadStructN(p_cCursor, p_vDst, uwSizeField, sizeof(*(p_vDst)))
+
+#define PLD_M_pvAtCursor(p_cCursor) R3N_fn_pvAddrAt(p_cCursor)
+/* tailles 32 bits des blocs de ce fichier (disposition du fichier) */
+#define PLD_C_lFileSize_PLD_tdstTransitionWorlds 24
+#define PLD_C_lFileSize_PLD_tdstTransitionObjects 16
+#define PLD_C_lFileSize_PLD_tdstLevelTransitionObjects 16
+#define PLD_C_lFileSize_PLD_tdstLevelHeader 0x48
+#define PLD_C_lFileSize_PLD_tdstFixHeader 0x48
+#define PLD_C_lFileSize_PLD_tdstLevelWorlds 20
+#define PLD_C_lFileSize_PLD_tdstLevelCharacters 16
+#define PLD_C_lFileSize_PLD_tdstLevelMisc 52
+#define PLD_C_lFileSize_PLD_tdstFixCharacterTail 8
+#define PLD_M_lFileSizeOf(Type) PLD_C_lFileSize_##Type
+#endif
 
 /* Charge le fichier de la zone eArea (forme en ligne de l'original) : le chemin du fixe est gardé, et la zone
  * de transition suit le bloc de transition courant */

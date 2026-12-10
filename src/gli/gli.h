@@ -562,11 +562,11 @@ R3_CHECK_OFFSET(GLI_tdstTransparentWorldSprite, ulColor, 0x38);
 /* Description d'un sprite (vue partielle, noms supposés ; champs lus par GLI_vDrawIndexedSprite et l'envoi des
  * éléments « sprites ») */
 typedef struct GLI_tdstSpriteDescView {
-    ubiU8 aUnknown0[0x04];
+    ubiU8 aUnknown0[0x04];                   /* +0x00 (0x00010000 dans les données de fact_50) */
     ubiS16 *p_xFlags;                        /* +0x04 GLI_C_xSprite… */
-    ubiU8 aUnknown8[0x0c - 0x08];
-    float *p_xSize;                          /* +0x0c demi-largeur, demi-hauteur */
-    ubiU8 aUnknown10[0x14 - 0x10];
+    void *p_vUnknown08;                      /* +0x08 relogé dans les données (mot nul visé) ; non lu ici */
+    float *p_xSize;                          /* +0x0c demi-largeur, demi-hauteur (p_stCorner1 de la vue de geo.c) */
+    float *p_xCorner2;                       /* +0x10 deux réels (p_stCorner2, GEO_tdstSpriteShapeView de geo.c) */
     GLI_tdstMaterial **p_hVisualMaterial;    /* +0x14 matériau visuel : pointe sur le matériau */
 } GLI_tdstSpriteDescView;
 R3_CHECK_OFFSET(GLI_tdstSpriteDescView, p_hVisualMaterial, 0x14);

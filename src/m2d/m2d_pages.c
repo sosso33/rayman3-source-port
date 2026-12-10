@@ -735,7 +735,7 @@ ubiS32 M2D_g_lFirstArcadeText;   /* données+0x2587a0 */
 ubiS32 M2D_g_lFirstCineText;   /* données+0x2587a4 */
 struct GLI_tdstMaterial_ *M2D_g_p_stCineThumbsMaterial;   /* données+0x2572e4 */
 struct GLI_tdstMaterial_ *M2D_g_p_stLockedThumbMaterial;   /* données+0x2572e0 */
-char *M2D_g_szWaitForKeyText = 0 /* code+0x29d45c ? : pas en C */;   /* données+0x12640 */
+char *M2D_g_szWaitForKeyText = (void *)"..." /* chaîne de la section de code, code+0x29d45c */;   /* données+0x12640 */
 ubiU32 M2D_g_ulWaitForKeyTextLength;   /* données+0x26fe0c */
 ubiU32 M2D_g_ulWaitForKeyTextTime;   /* données+0x26fe08 */
 #endif /* R3_NATIVE */

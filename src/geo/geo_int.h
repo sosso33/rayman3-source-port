@@ -39,8 +39,14 @@ typedef struct GEO_tdstSpecificViewport {
 } GEO_tdstSpecificViewport;
 
 /* GLD_tdstViewportAttributes (vue partielle) : à déplacer dans src/gld */
+#ifdef R3_NATIVE /* vue partielle de GLD_tdstViewportAttributes : décalage natif du champ */
+#include "../gld/gld.h"
+#define GEO_C_lViewportSpecificOffset __builtin_offsetof(GLD_tdstViewportAttributes_, p_vSpecificToXD)
+#else
+#define GEO_C_lViewportSpecificOffset 0x68
+#endif
 typedef struct GEO_tdstViewportView {
-    ubiU8 aPad00[0x68];
+    ubiU8 aPad00[GEO_C_lViewportSpecificOffset];
     GEO_tdstSpecificViewport *p_vSpecificToXD;       /* +0x68 */
 } GEO_tdstViewportView;
 #define GEO_M_Camera(p_stVpt) (((GEO_tdstViewportView *)(p_stVpt))->p_vSpecificToXD->p_stCam)
@@ -55,11 +61,17 @@ typedef struct GEO_tdstFaceMapFace {
 
 /* Sprite indexé d'un élément « sprites » (44 octets ; GLI_tdstIndexedSpriteView en est une autre vue) */
 typedef struct GEO_tdstIndexedSprite {
-    ubiU8 aUnknown00[0x28];
+    struct GLI_tdstSpriteDescView *p_stSprite;       /* +0x00 description (GLI_tdstIndexedSpriteView.p_stSprite,
+                                                        GEO_tdstIndexedSpriteForBV.p_stShape de geo.c) */
+    MTH_tdxReal xSizeX;                              /* +0x04 (GEO_tdstIndexedSpriteForBV) */
+    MTH_tdxReal xSizeY;                              /* +0x08 */
+    ubiU8 aUnknown0c[0x28 - 0x0c];
     ubiS16 xCenterPoint;                             /* +0x28 point où le sprite est placé */
     ubiU8 aPad2a[2];
 } GEO_tdstIndexedSprite;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(GEO_tdstIndexedSprite) == 0x2c, "GEO_tdstIndexedSprite");
+#endif
 
 /* ---- Fonctions d'autres modules pas encore recompilées (ou d'en-tête incompatible) ---- */
 void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);

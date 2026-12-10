@@ -3,9 +3,9 @@
 #ifndef R3_LOADER_TABLES_H
 #define R3_LOADER_TABLES_H
 
-#define R3L_NTYPES 475
-#define R3L_NRECS 237
-#define R3L_NFIELDS 1453
+#define R3L_NTYPES 480
+#define R3L_NRECS 240
+#define R3L_NFIELDS 1467
 #define R3L_NANNS 177
 
 #define R3LT_char 1  /* char */
@@ -40,102 +40,102 @@
 #define R3LT_GEO_tdstTripledIndex 134  /* struct GEO_tdstTripledIndex */
 #define R3LT_GLI_tdstLight_P 143  /* struct GLI_tdstLight * */
 #define R3LT_GLI_tdstMaterial__P 145  /* struct GLI_tdstMaterial_ * */
-#define R3LT_GLI_tdstTexture__P 150  /* struct GLI_tdstTexture_ * */
-#define R3LT_GMT_tdstGameMaterial_P 155  /* struct GMT_tdstGameMaterial * */
-#define R3LT_HIE_tdstSuperObject_P 157  /* struct HIE_tdstSuperObject * */
-#define R3LT_IPO_tdstInstanciatedPhysicalObject_P 169  /* struct IPO_tdstInstanciatedPhysicalObject * */
-#define R3LT_IPT_tdstEntryElement_P 173  /* struct IPT_tdstEntryElement * */
-#define R3LT_IPT_tdstInput 175  /* struct IPT_tdstInput */
-#define R3LT_IPT_tdstKeyName 176  /* struct IPT_tdstKeyName */
-#define R3LT_IPT_tdstKeyWordElement 177  /* struct IPT_tdstKeyWordElement */
-#define R3LT_ISI_tdstISI_P 184  /* struct ISI_tdstISI * */
-#define R3LT_MAT_tdstTransformation 187  /* struct MAT_tdstTransformation */
-#define R3LT_MAT_tdstTransformation_P 188  /* struct MAT_tdstTransformation * */
-#define R3LT_MTH3D_tdstVector 191  /* struct MTH3D_tdstVector */
-#define R3LT_MTH3D_tdstVector_P 192  /* struct MTH3D_tdstVector * */
-#define R3LT_PLA_tdstMorphTask 197  /* struct PLA_tdstMorphTask */
-#define R3LT_PLA_tdstMorphTask_P 198  /* struct PLA_tdstMorphTask * */
-#define R3LT_PLD_tdstAnimSlot 199  /* struct PLD_tdstAnimSlot */
-#define R3LT_PLD_tdstAnimSlot_P 200  /* struct PLD_tdstAnimSlot * */
-#define R3LT_PLD_tdstFixCharacterTail 201  /* struct PLD_tdstFixCharacterTail */
-#define R3LT_PLD_tdstLevelCharacters 202  /* struct PLD_tdstLevelCharacters */
-#define R3LT_PLD_tdstLevelHeader 203  /* struct PLD_tdstLevelHeader */
-#define R3LT_PLD_tdstLevelMisc 204  /* struct PLD_tdstLevelMisc */
-#define R3LT_PLD_tdstLevelTransitionObjects 205  /* struct PLD_tdstLevelTransitionObjects */
-#define R3LT_PLD_tdstLevelWorlds 206  /* struct PLD_tdstLevelWorlds */
-#define R3LT_PLD_tdstTransitionObjects 207  /* struct PLD_tdstTransitionObjects */
-#define R3LT_PLD_tdstTransitionWorlds 208  /* struct PLD_tdstTransitionWorlds */
-#define R3LT_PO_tdstPhysicalObject_P 210  /* struct PO_tdstPhysicalObject * */
-#define R3LT_RND_tdstRandomStructure 211  /* struct RND_tdstRandomStructure */
-#define R3LT_SAI_tdstInternalStructure 212  /* struct SAI_tdstInternalStructure */
-#define R3LT_SECT_tdstAnchorOfSectorInteractions 224  /* struct SECT_tdstAnchorOfSectorInteractions */
-#define R3LT_SECT_tdstAnchorOfSoundEvents 225  /* struct SECT_tdstAnchorOfSoundEvents */
-#define R3LT_SECT_tdstAnchorOfSoundInteractions 226  /* struct SECT_tdstAnchorOfSoundInteractions */
-#define R3LT_SECT_tdstSector_P 233  /* struct SECT_tdstSector * */
-#define R3LT_TXT_tdstFont 245  /* struct TXT_tdstFont */
-#define R3LT_VID_tdstVideoList 252  /* struct VID_tdstVideoList */
-#define R3LT_WP_tdstGraph_P 254  /* struct WP_tdstGraph * */
-#define R3LT_WP_tdstWayPoint_P 262  /* struct WP_tdstWayPoint * */
-#define R3LT_tdstA3dChannel 267  /* struct tdstA3dChannel */
-#define R3LT_tdstA3dChannel_P 268  /* struct tdstA3dChannel * */
-#define R3LT_tdstA3dFrame 269  /* struct tdstA3dFrame */
-#define R3LT_tdstA3dFrame_P 270  /* struct tdstA3dFrame * */
-#define R3LT_tdstA3dGeneral 271  /* struct tdstA3dGeneral */
-#define R3LT_tdstA3dGeneral_P 272  /* struct tdstA3dGeneral * */
-#define R3LT_tdstA3dHierarchy 273  /* struct tdstA3dHierarchy */
-#define R3LT_tdstA3dHierarchy_P 274  /* struct tdstA3dHierarchy * */
-#define R3LT_tdstA3dKeyFrame 275  /* struct tdstA3dKeyFrame */
-#define R3LT_tdstA3dKeyFrame_P 276  /* struct tdstA3dKeyFrame * */
-#define R3LT_tdstA3dNTTO 277  /* struct tdstA3dNTTO */
-#define R3LT_tdstA3dNTTO_P 278  /* struct tdstA3dNTTO * */
-#define R3LT_tdstA3dQuaternion 279  /* struct tdstA3dQuaternion */
-#define R3LT_tdstA3dQuaternion_P 280  /* struct tdstA3dQuaternion * */
-#define R3LT_tdstAlways 287  /* struct tdstAlways */
-#define R3LT_tdstAnchorToAlwaysActiveCharacter 292  /* struct tdstAnchorToAlwaysActiveCharacter */
-#define R3LT_tdstAnchorToFamilyList 296  /* struct tdstAnchorToFamilyList */
-#define R3LT_tdstAnchorToNodeMainCharacter 298  /* struct tdstAnchorToNodeMainCharacter */
-#define R3LT_tdstComport_P 310  /* struct tdstComport * */
-#define R3LT_tdstDsgMem 316  /* struct tdstDsgMem */
-#define R3LT_tdstDsgVar 318  /* struct tdstDsgVar */
-#define R3LT_tdstDsgVarInfo 321  /* struct tdstDsgVarInfo */
-#define R3LT_tdstEngineObject_P 328  /* struct tdstEngineObject * */
-#define R3LT_tdstEvent 329  /* struct tdstEvent */
-#define R3LT_tdstEvent_P 330  /* struct tdstEvent * */
-#define R3LT_tdstEventDescription_P 332  /* struct tdstEventDescription * */
-#define R3LT_tdstFamilyList_P 334  /* struct tdstFamilyList * */
-#define R3LT_tdstList 340  /* struct tdstList */
-#define R3LT_tdstMacro_P 350  /* struct tdstMacro * */
-#define R3LT_tdstNodeCameraList 359  /* struct tdstNodeCameraList */
-#define R3LT_tdstObjectType 365  /* struct tdstObjectType */
-#define R3LT_tdstObjectsTablesList_P 373  /* struct tdstObjectsTablesList * */
-#define R3LT_tdstPLA_DeformationElement 375  /* struct tdstPLA_DeformationElement */
-#define R3LT_tdstPLA_DeformationElement_P 376  /* struct tdstPLA_DeformationElement * */
-#define R3LT_tdstPlayanimLodPatch_P 380  /* struct tdstPlayanimLodPatch * */
-#define R3LT_tdstState_P 393  /* struct tdstState * */
-#define R3LT_tdstViewportManagement 408  /* struct tdstViewportManagement */
-#define R3LT_unsigned_char 443  /* unsigned char */
-#define R3LT_unsigned_char_P 444  /* unsigned char * */
-#define R3LT_unsigned_int 463  /* unsigned int */
-#define R3LT_unsigned_int_P 464  /* unsigned int * */
-#define R3LT_unsigned_short 468  /* unsigned short */
-#define R3LT_unsigned_short_P 469  /* unsigned short * */
-#define R3LT_void_P 471  /* void * */
-#define R3LT_ROOT_ENGINE_OBJECT_P 328  /* struct tdstEngineObject * */
+#define R3LT_GLI_tdstTexture__P 153  /* struct GLI_tdstTexture_ * */
+#define R3LT_GMT_tdstGameMaterial_P 158  /* struct GMT_tdstGameMaterial * */
+#define R3LT_HIE_tdstSuperObject_P 160  /* struct HIE_tdstSuperObject * */
+#define R3LT_IPO_tdstInstanciatedPhysicalObject_P 172  /* struct IPO_tdstInstanciatedPhysicalObject * */
+#define R3LT_IPT_tdstEntryElement_P 176  /* struct IPT_tdstEntryElement * */
+#define R3LT_IPT_tdstInput 178  /* struct IPT_tdstInput */
+#define R3LT_IPT_tdstKeyName 179  /* struct IPT_tdstKeyName */
+#define R3LT_IPT_tdstKeyWordElement 180  /* struct IPT_tdstKeyWordElement */
+#define R3LT_ISI_tdstISI_P 187  /* struct ISI_tdstISI * */
+#define R3LT_MAT_tdstTransformation 190  /* struct MAT_tdstTransformation */
+#define R3LT_MAT_tdstTransformation_P 191  /* struct MAT_tdstTransformation * */
+#define R3LT_MTH3D_tdstVector 194  /* struct MTH3D_tdstVector */
+#define R3LT_MTH3D_tdstVector_P 195  /* struct MTH3D_tdstVector * */
+#define R3LT_PLA_tdstMorphTask 200  /* struct PLA_tdstMorphTask */
+#define R3LT_PLA_tdstMorphTask_P 201  /* struct PLA_tdstMorphTask * */
+#define R3LT_PLD_tdstAnimSlot 202  /* struct PLD_tdstAnimSlot */
+#define R3LT_PLD_tdstAnimSlot_P 203  /* struct PLD_tdstAnimSlot * */
+#define R3LT_PLD_tdstFixCharacterTail 204  /* struct PLD_tdstFixCharacterTail */
+#define R3LT_PLD_tdstLevelCharacters 205  /* struct PLD_tdstLevelCharacters */
+#define R3LT_PLD_tdstLevelHeader 206  /* struct PLD_tdstLevelHeader */
+#define R3LT_PLD_tdstLevelMisc 207  /* struct PLD_tdstLevelMisc */
+#define R3LT_PLD_tdstLevelTransitionObjects 208  /* struct PLD_tdstLevelTransitionObjects */
+#define R3LT_PLD_tdstLevelWorlds 209  /* struct PLD_tdstLevelWorlds */
+#define R3LT_PLD_tdstTransitionObjects 210  /* struct PLD_tdstTransitionObjects */
+#define R3LT_PLD_tdstTransitionWorlds 211  /* struct PLD_tdstTransitionWorlds */
+#define R3LT_PO_tdstPhysicalObject_P 213  /* struct PO_tdstPhysicalObject * */
+#define R3LT_RND_tdstRandomStructure 214  /* struct RND_tdstRandomStructure */
+#define R3LT_SAI_tdstInternalStructure 215  /* struct SAI_tdstInternalStructure */
+#define R3LT_SECT_tdstAnchorOfSectorInteractions 227  /* struct SECT_tdstAnchorOfSectorInteractions */
+#define R3LT_SECT_tdstAnchorOfSoundEvents 228  /* struct SECT_tdstAnchorOfSoundEvents */
+#define R3LT_SECT_tdstAnchorOfSoundInteractions 229  /* struct SECT_tdstAnchorOfSoundInteractions */
+#define R3LT_SECT_tdstSector_P 236  /* struct SECT_tdstSector * */
+#define R3LT_TXT_tdstFont 248  /* struct TXT_tdstFont */
+#define R3LT_VID_tdstVideoList 255  /* struct VID_tdstVideoList */
+#define R3LT_WP_tdstGraph_P 257  /* struct WP_tdstGraph * */
+#define R3LT_WP_tdstWayPoint_P 265  /* struct WP_tdstWayPoint * */
+#define R3LT_tdstA3dChannel 270  /* struct tdstA3dChannel */
+#define R3LT_tdstA3dChannel_P 271  /* struct tdstA3dChannel * */
+#define R3LT_tdstA3dFrame 272  /* struct tdstA3dFrame */
+#define R3LT_tdstA3dFrame_P 273  /* struct tdstA3dFrame * */
+#define R3LT_tdstA3dGeneral 274  /* struct tdstA3dGeneral */
+#define R3LT_tdstA3dGeneral_P 275  /* struct tdstA3dGeneral * */
+#define R3LT_tdstA3dHierarchy 276  /* struct tdstA3dHierarchy */
+#define R3LT_tdstA3dHierarchy_P 277  /* struct tdstA3dHierarchy * */
+#define R3LT_tdstA3dKeyFrame 278  /* struct tdstA3dKeyFrame */
+#define R3LT_tdstA3dKeyFrame_P 279  /* struct tdstA3dKeyFrame * */
+#define R3LT_tdstA3dNTTO 280  /* struct tdstA3dNTTO */
+#define R3LT_tdstA3dNTTO_P 281  /* struct tdstA3dNTTO * */
+#define R3LT_tdstA3dQuaternion 282  /* struct tdstA3dQuaternion */
+#define R3LT_tdstA3dQuaternion_P 283  /* struct tdstA3dQuaternion * */
+#define R3LT_tdstAlways 290  /* struct tdstAlways */
+#define R3LT_tdstAnchorToAlwaysActiveCharacter 295  /* struct tdstAnchorToAlwaysActiveCharacter */
+#define R3LT_tdstAnchorToFamilyList 299  /* struct tdstAnchorToFamilyList */
+#define R3LT_tdstAnchorToNodeMainCharacter 301  /* struct tdstAnchorToNodeMainCharacter */
+#define R3LT_tdstComport_P 313  /* struct tdstComport * */
+#define R3LT_tdstDsgMem 319  /* struct tdstDsgMem */
+#define R3LT_tdstDsgVar 321  /* struct tdstDsgVar */
+#define R3LT_tdstDsgVarInfo 324  /* struct tdstDsgVarInfo */
+#define R3LT_tdstEngineObject_P 331  /* struct tdstEngineObject * */
+#define R3LT_tdstEvent 332  /* struct tdstEvent */
+#define R3LT_tdstEvent_P 333  /* struct tdstEvent * */
+#define R3LT_tdstEventDescription_P 335  /* struct tdstEventDescription * */
+#define R3LT_tdstFamilyList_P 337  /* struct tdstFamilyList * */
+#define R3LT_tdstList 343  /* struct tdstList */
+#define R3LT_tdstMacro_P 353  /* struct tdstMacro * */
+#define R3LT_tdstNodeCameraList 362  /* struct tdstNodeCameraList */
+#define R3LT_tdstObjectType 368  /* struct tdstObjectType */
+#define R3LT_tdstObjectsTablesList_P 376  /* struct tdstObjectsTablesList * */
+#define R3LT_tdstPLA_DeformationElement 378  /* struct tdstPLA_DeformationElement */
+#define R3LT_tdstPLA_DeformationElement_P 379  /* struct tdstPLA_DeformationElement * */
+#define R3LT_tdstPlayanimLodPatch_P 383  /* struct tdstPlayanimLodPatch * */
+#define R3LT_tdstState_P 396  /* struct tdstState * */
+#define R3LT_tdstViewportManagement 411  /* struct tdstViewportManagement */
+#define R3LT_unsigned_char 448  /* unsigned char */
+#define R3LT_unsigned_char_P 449  /* unsigned char * */
+#define R3LT_unsigned_int 468  /* unsigned int */
+#define R3LT_unsigned_int_P 469  /* unsigned int * */
+#define R3LT_unsigned_short 473  /* unsigned short */
+#define R3LT_unsigned_short_P 474  /* unsigned short * */
+#define R3LT_void_P 476  /* void * */
+#define R3LT_ROOT_ENGINE_OBJECT_P 331  /* struct tdstEngineObject * */
 
-#define R3LF_HIE_tdstSuperObject__hLinkedObject 509
+#define R3LF_HIE_tdstSuperObject__hLinkedObject 518
 #define R3LF_DNM_stDynamics__ulEndFlags 146
 #define R3LF_GEO_tdstElementIndexedTriangles__xNbFaces 281
-#define R3LF_IPT_tdstEntryElement__ulNumberOfKeyWordElement 590
-#define R3LF_PLD_tdstLevelMisc__ulNbLevelSoundEvents 686
-#define R3LF_PLD_tdstLevelMisc__ulNbTransitionSoundEvents 687
-#define R3LF_PLD_tdstLevelMisc__d_ulSoundEventOffsets 688
-#define R3LF_tdstDsgVar__p_cDsgMemDefaultInit 1110
-#define R3LF_tdstDsgVar__p_stDsgVarInfo 1111
-#define R3LF_tdstDsgVar__ulSize 1112
-#define R3LF_tdstDsgVar__ucNbDsgVar 1113
-#define R3LF_tdstDsgMem__p_p_stDsgVar 1107
-#define R3LF_tdstDsgMem__p_cDsgMemBufferInit 1108
-#define R3LF_tdstDsgMem__p_cDsgMemBuffer 1109
+#define R3LF_IPT_tdstEntryElement__ulNumberOfKeyWordElement 599
+#define R3LF_PLD_tdstLevelMisc__ulNbLevelSoundEvents 695
+#define R3LF_PLD_tdstLevelMisc__ulNbTransitionSoundEvents 696
+#define R3LF_PLD_tdstLevelMisc__d_ulSoundEventOffsets 697
+#define R3LF_tdstDsgVar__p_cDsgMemDefaultInit 1122
+#define R3LF_tdstDsgVar__p_stDsgVarInfo 1123
+#define R3LF_tdstDsgVar__ulSize 1124
+#define R3LF_tdstDsgVar__ucNbDsgVar 1125
+#define R3LF_tdstDsgMem__p_p_stDsgVar 1119
+#define R3LF_tdstDsgMem__p_cDsgMemBufferInit 1120
+#define R3LF_tdstDsgMem__p_cDsgMemBuffer 1121
 
 /* fonctions de règles (r3_loader_rules.c), appelées par indice */
 #define R3L_FN_linked_object 0

@@ -127,12 +127,21 @@ char *fn_szGetStringFromTextOrStringParam(tdstGetSetParam *p_stParam)
 /* 0x744d0 — écrit un champ du moteur : la valeur est d'abord mise au type du champ. Pas de contrôle de
  * l'identifiant (sic) : au-delà des 20 champs, les tables suivantes (types de champs, puis types de variables du
  * concepteur) sont lues comme des champs */
+#ifdef R3_NATIVE
+void *R3N_fn_pvMissingAIEntry(const char *szKind, ubiS32 lId);
+#endif
 ubiU8 fn_ucSetFieldValue(ubiU32 eFieldId, HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
 {
     ubiU32 eFieldType = fn_eGetEngineFieldType(eFieldId);
     AI_tdfnFieldSet p_fnSet = fn_p_fn_pGetFieldSetFunctionPtr(eFieldId);
     AI_tdfnFieldTypeSet p_fnTypeSet = fn_p_fn_pGetFieldTypeSetFunctionPtr(eFieldType);
 
+#ifdef R3_NATIVE
+    if (p_fnSet == NULL) {    /* écriture de champ non écrite (port/glue/r3_zones.c) */
+        R3N_fn_pvMissingAIEntry("écriture de champ", (ubiS32)eFieldId);
+        return 0;
+    }
+#endif
     p_fnTypeSet(p_stParam);
     return p_fnSet(hSO, p_stParam);
 }
@@ -142,6 +151,41 @@ void fn_vSetFieldType0To255(tdstGetSetParam *p_stParam)
 {
     fn_ucIsThereFloatIfYesConvertItToInteger(p_stParam);
 }
+
+#ifdef R3_NATIVE /* fonctions natives seulement (tables de fonctions : entrées « pas en C ») */
+/* 0x74340 0x742d0 — lecture d'un champ de type entier (ou 0..255) : un réel est tronqué */
+void fn_vGetFieldTypeInteger(tdstGetSetParam *p_stParam)
+{
+    if (p_stParam->eType != AI_C_eGetSetTypeReal)
+        return;
+    p_stParam->uParam.lValue = R3_FloatToS32(p_stParam->uParam.xValue);
+    p_stParam->eType = AI_C_eGetSetTypeInteger;
+}
+
+/* 0x743b0 0x74680 — lecture ou écriture d'un champ de type réel : un entier est converti */
+void fn_vGetFieldTypeFloat(tdstGetSetParam *p_stParam)
+{
+    if (p_stParam->eType == AI_C_eGetSetTypeReal)
+        return;
+    p_stParam->uParam.xValue = (MTH_tdxReal)p_stParam->uParam.lValue;
+    p_stParam->eType = AI_C_eGetSetTypeReal;
+}
+
+/* 0x74430 0x74480 0x74700 0x74750 — vecteur, comportement : rien */
+void fn_vGetFieldTypeVector(tdstGetSetParam *p_stParam)
+{
+    (void)p_stParam;
+}
+
+/* 0x6c4f0 — écriture d'un champ en lecture seule : refusée */
+ubiU8 fn_ucSetFieldDefaultFunction(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    (void)p_stParam;
+    return 0;
+}
+
+#endif /* R3_NATIVE */
 
 /* ---- Variables de conception ---- */
 

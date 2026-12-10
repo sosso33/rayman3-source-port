@@ -530,7 +530,11 @@ typedef struct FIL_tdstConcatEntry {
 
 /* Fichier concaténé (vue partielle) */
 typedef struct FIL_tdstConcatFile {
+#ifndef R3_NATIVE
     ubiU32 ulUnknown00;
+#else
+    void *p_vUnknown00;                    /* +0x00 FILE* (FIL_tdstConcatFile_.p_stFile, src/fil/fil.h) */
+#endif
     ubiU32 ulNbPaths;                      /* +0x04 */
     ubiU32 ulNbEntries;                    /* +0x08 */
     ubiU32 ulUnknown0c;

@@ -916,7 +916,9 @@ MAT_tdstTransformation *GEO_fn_hCreateMatrix(void)
 
 /* Sprite indexé (44 octets), vu par le calcul de la sphère englobante */
 typedef struct GEO_tdstSpriteShapeView {
-    ubiU8 aUnknown00[0x0c];
+    ubiU8 aUnknown00[0x04];                          /* même disposition que GLI_tdstSpriteDescView (gli.h) */
+    ubiS16 *p_xFlags;                                /* +0x04 */
+    void *p_vUnknown08;                              /* +0x08 */
     ACP_tdst2DUVValues *p_stCorner1;                 /* +0x0c */
     ACP_tdst2DUVValues *p_stCorner2;                 /* +0x10 */
 } GEO_tdstSpriteShapeView;

@@ -67,6 +67,16 @@ class Ctx:
         for f in glob.glob(os.path.join(src, "*", "*.c")):
             for m in re.finditer(r"^[A-Za-z_][\w \*]*?\b(\w+)\s*\([^;]*?\)\s*\{", open(f).read(), re.M):
                 self.defined_c.add(m.group(1))
+        # décalage de code -> fonction écrite de même code (décalages du commentaire d'en-tête, comme
+        # tools/native/gen_aliases.py : « /* 0x1752d0 0x175360 0x1753f0 — … */ »)
+        self.same_code = {}
+        pat = re.compile(r"/\*\s*((?:0x[0-9a-f]+(?:[ ,]|\n\s*\*\s*)*)+)[^*]*(?:\*(?!/)[^*]*)*\*/\s*\n"
+                         r"(?:static\s+)?[A-Za-z_][\w \*]*?\b([A-Za-z_]\w*)\s*\([^;{]*\)\s*\{", re.S)
+        for f in glob.glob(os.path.join(src, "*", "*.c")):
+            for m in pat.finditer(open(f).read()):
+                if m.group(2) in self.defined_c:
+                    for x in re.findall(r"0x[0-9a-f]+", m.group(1)):
+                        self.same_code.setdefault(int(x, 16), m.group(2))
         self.aliases = {}                     # nom C -> nom d'alias déclaré dans le bloc
         self.anon = {}                        # tableaux anonymes du bloc : nom -> définition
         self.problems = None
@@ -124,6 +134,19 @@ class Ctx:
                            f"/* données+{target:#x}, sans nom (taille supposée) */")
         return name
 
+    def code_string(self, target):
+        """Chaîne constante de la section de code (tables de chaînes de CodeWarrior) : littéral C, ou None."""
+        code = self.pef.code
+        if target <= 0 or target >= len(code):
+            return None
+        end = code.find(b"\0", target)
+        if end < 0 or end - target > 512:
+            return None
+        b = code[target:end]
+        if not all(32 <= c < 127 or c in (9, 10, 13) for c in b):
+            return None
+        return '"' + "".join(f"\\x{c:02x}" if c < 32 or c in (34, 92) or c > 126 else chr(c) for c in b) + '"'
+
     def pointer(self, off, ty="void *"):
         """Expression C d'un mot de 32 bits relogé (ou non) à off dans les données ; ty : type C du champ."""
         word = struct.unpack(">I", self.data[off:off + 4])[0]
@@ -140,6 +163,13 @@ class Ctx:
             name = self.funcs.get(target)
             if name and name in self.defined_c:
                 return f"(void *){self.alias(name)}"
+            if target in self.same_code:
+                same = self.same_code[target]
+                return f"(void *){self.alias(same)} /* {name or '?'} : même code */"
+            if not name:
+                lit = self.code_string(target)
+                if lit is not None:
+                    return f"(void *){lit} /* chaîne de la section de code, code+{target:#x} */"
             return f"0 /* code+{target:#x} {name or '?'} : pas en C */"
         if kind == "data":
             g = self.global_at(target)

@@ -1316,7 +1316,11 @@ void FIL_fn_vSearchInFile(FIL_tdstFileNameList_ *p_stList, char *p_szPattern, ub
 #define FIL_C_ulErrConcatPathsChecksum 4      /* somme de contrôle des chemins fausse (supposé) */
 #define FIL_C_uwErmCallerFil 6
 
+#ifndef R3_NATIVE
 R3_FILE *fn_p_stExtendedFopenForCNTinAVI(char *szName, ubiS32 *p_lOffset);
+#else
+R3_FILE *fn_p_stExtendedFopenForCNTinAVI(char *szName, long *p_lOffset);   /* src/aviaux : long, 8 octets en natif */
+#endif
 
 /* Nom lu dans le fichier concaténé : longueur, puis octets (terminés ici par un zéro) */
 static ubiU32 FIL_fn_ulReadConcatName(char *szBuffer, R3_FILE *p_stFile)
@@ -1343,7 +1347,11 @@ static char *FIL_fn_szDuplicate(char *szString)
  * fichier ne s'ouvre pas */
 FIL_tdstConcatFile_ *FIL_fn_vOpenConcatFile(char *szName)
 {
+#ifndef R3_NATIVE
     ubiS32 lOffset = 0;
+#else
+    long lOffset = 0;                          /* rempli par fn_p_stExtendedFopenForCNTinAVI (long *) */
+#endif
     R3_FILE *p_stFile = fn_p_stExtendedFopenForCNTinAVI(szName, &lOffset);
     FIL_tdstConcatFile_ *p_stConcat;
     ubiU32 ulNbPaths, ulNbEntries, ulLength, ulI, ulK;

@@ -202,6 +202,71 @@ ubiU8 fn_ucGetDsgVar0To255(void *p_vVar, ubiU8 ucDsgVar, tdstGetSetParam *p_stPa
     return 1;
 }
 
+#ifdef R3_NATIVE /* fonctions natives seulement (tables de fonctions : entrées « pas en C ») */
+/* 0x175e10 0x175da0 — entier (32 bits ; aussi entier positif) */
+ubiU8 fn_ucGetDsgVarInteger(void *p_vVar, ubiU8 ucDsgVar, tdstGetSetParam *p_stParam)
+{
+    (void)ucDsgVar;
+    p_stParam->uParam.lValue = *(ubiS32 *)p_vVar;
+    p_stParam->eType = AI_C_eGetSetTypeInteger;
+    return 1;
+}
+
+/* 0x175f90 0x175ff0 — entier -128..127 (aussi booléen : octet signé) */
+ubiU8 fn_ucGetDsgVar_128To127(void *p_vVar, ubiU8 ucDsgVar, tdstGetSetParam *p_stParam)
+{
+    (void)ucDsgVar;
+    p_stParam->uParam.lValue = *(ubiS8 *)p_vVar;
+    p_stParam->eType = AI_C_eGetSetTypeInteger;
+    return 1;
+}
+
+/* Natif : valeur « pointeur » d'un paramètre. L'original copie le premier mot (4 octets) ; si la valeur a été posée
+ * comme entier, réel ou vecteur (lValue, xValue, stVector : 4 octets), les 4 octets suivants ne sont pas ceux d'un
+ * pointeur : on prend le mot seul (étendu par zéros), comme l'original. */
+static void *fn_pvDsgVarPointerValue(const tdstGetSetParam *p_stParam)
+{
+    if (p_stParam->eType == AI_C_eGetSetTypeInteger || p_stParam->eType == AI_C_eGetSetTypeReal ||
+        p_stParam->eType == AI_C_eGetSetTypeVector || p_stParam->eType == 0)
+        return (void *)(R3_intptr_t)(ubiU32)p_stParam->uParam.lValue;
+    return p_stParam->uParam.pValue;
+}
+
+/* 0x175740 0x175020 0x174fb0 — comportement, matériau de jeu ou visuel (pointeur) ; rend 1 s'il n'est pas nul */
+ubiU8 fn_ucSetDsgVarComport(void *p_vVar, ubiU8 ucDsgVar, tdstGetSetParam *p_stParam)
+{
+    (void)ucDsgVar;
+    *(void **)p_vVar = fn_pvDsgVarPointerValue(p_stParam);
+    return fn_pvDsgVarPointerValue(p_stParam) != NULL;
+}
+
+/* 0x1757a0 0x1758b0 0x175850 0x175800 0x175580 0x1755e0 — action, entrée, événement sonore, lumière, point de
+ * passage, graphe (pointeur) */
+ubiU8 fn_ucSetDsgVarAction(void *p_vVar, ubiU8 ucDsgVar, tdstGetSetParam *p_stParam)
+{
+    (void)ucDsgVar;
+    *(void **)p_vVar = fn_pvDsgVarPointerValue(p_stParam);
+    return 1;
+}
+
+/* 0x175630 0x175680 — capacités, texte (mot de 32 bits) */
+ubiU8 fn_ucSetDsgVarCaps(void *p_vVar, ubiU8 ucDsgVar, tdstGetSetParam *p_stParam)
+{
+    (void)ucDsgVar;
+    *(ubiS32 *)p_vVar = p_stParam->uParam.lValue;
+    return 1;
+}
+
+/* 0x175970 0x175900 — super-objet, liens (pointeur ; NULL écrit tel quel) */
+ubiU8 fn_ucSetDsgVarSuperObject(void *p_vVar, ubiU8 ucDsgVar, tdstGetSetParam *p_stParam)
+{
+    (void)ucDsgVar;
+    *(void **)p_vVar = fn_pvDsgVarPointerValue(p_stParam) != NULL ? fn_pvDsgVarPointerValue(p_stParam) : NULL;
+    return 1;
+}
+
+#endif /* R3_NATIVE */
+
 /* 0x176050 — la valeur est l'adresse de la liste elle-même */
 ubiU8 fn_ucGetDsgVarList(void *p_vVar, ubiU8 ucDsgVar, tdstGetSetParam *p_stParam)
 {

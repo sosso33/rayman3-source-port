@@ -520,6 +520,11 @@ static void AGO3_fn_vAddDigitalScore(ubiU32 ulIndex, ubiU32 *p_ulScoreHandle, ub
     AGO3_tdstDigitalScoreView *p_stScore;
     ubiU32 ulHandle, bNew;
 
+#ifdef R3_NATIVE
+    /* poignée d'un compteur détruit sans sa méthode DesInit (non écrite : elle remettait la poignée à 0) */
+    if (*p_ulScoreHandle != 0 && AGO2_MEM_GetPointerFromHandle(*p_ulScoreHandle) == NULL)
+        *p_ulScoreHandle = 0;
+#endif
     if (*p_ulScoreHandle != 0) {
         AGO3_DigitalScoreDisplay_vInit(
             AGO2_MEM_GetPointerFromHandle(*p_ulScoreHandle), p_stPos1, p_stPos2, p_stMaterial, xSize);
