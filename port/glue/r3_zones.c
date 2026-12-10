@@ -20,6 +20,8 @@ char *getenv(const char *szName);
 void *SND_fn_pstGetBlockEventFromId(ubiU32 ulId);
 
 static r3l_world *r3n_g_pWorld;
+/* Monde du chargeur (mise au point : port/glue/r3_objdiag.c) */
+r3l_world *R3N_fn_pWorld(void) { return r3n_g_pWorld; }
 static int r3n_g_bBigEndian = -1;
 
 /* Ordre des octets des données chargées (1 : gros-boutistes, Mac) : pour les octets que le chargeur laisse tels quels
@@ -296,4 +298,35 @@ void *R3N_fn_pvMissingAIEntry(const char *szKind, ubiS32 lId)
     }
     printf("[ia] %s %d : non écrite (table nulle), arguments sautés\n", szKind, (int)lId);
     return NULL;
+}
+
+/* Mise au point (port/glue/r3_camtrace.c) : zone et décalage Mac (repère de walk.py et de build/hd/noms_<zone>.json)
+ * de l'adresse native p, d'après l'unité recopiée qui la contient (exact au début d'une unité). Rend 0 si p n'est
+ * dans aucune unité. */
+int R3N_fn_bMacOffsetOf(const void *p, int *p_iZone, uint32_t *p_ulOff)
+{
+    int iZone;
+    if (r3n_g_pWorld == NULL)
+        return 0;
+    for (iZone = 0; iZone < R3L_NZONES; iZone++) {
+        r3l_zone *z = r3l_zone_get(r3n_g_pWorld, iZone);
+        uint8_t *a;
+        size_t n;
+        uint32_t i, st, en, unat;
+        const char *szType;
+        if (z == NULL)
+            continue;
+        a = r3l_zone_arena(z, &n);
+        if ((const uint8_t *)p < a || (const uint8_t *)p >= a + n)
+            continue;
+        for (i = 0; r3l_debug_unit(z, i, &st, &en, &unat, &szType); i++) {
+            uint32_t u = (uint32_t)((const uint8_t *)p - a);
+            if (u >= unat && u < unat + (en - st) * 2 + 8 && (u == unat || u - unat < en - st)) {
+                *p_iZone = iZone;
+                *p_ulOff = st + (u - unat);
+                return 1;
+            }
+        }
+    }
+    return 0;
 }

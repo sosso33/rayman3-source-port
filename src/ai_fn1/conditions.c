@@ -478,8 +478,10 @@ tdstNodeInterpret *fn_p_stNullVector(HIE_tdstSuperObject *hSO, tdstNodeInterpret
     return p_stNext;
 }
 
-/* 0x34d20 — le perso donné est-il hors du rayon du point de passage donné (distance au carré strictement
- * supérieure au rayon au carré) */
+/* 0x34d20 — le perso donné est-il dans le rayon du point de passage donné : 1 sauf si la distance au carré moins
+ * le rayon au carré est strictement positive (original : fcmpo puis bf gt vers « 1 »). La version précédente rendait
+ * l'inverse (erreur de décompilation : le banc aléatoire n'atteignait pas la comparaison, 3 999 fautes sur 4 001) ;
+ * l'ODA_Director d'Intro_15 restait alors dans ODA_rul_Director_ExecuteEffect et forçait la caméra. */
 tdstNodeInterpret *fn_p_stCollisionWP(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, ubiS32 *p_lResult)
 {
     tdstGetSetParam stParam;
@@ -510,9 +512,9 @@ tdstNodeInterpret *fn_p_stCollisionWP(HIE_tdstSuperObject *hSO, tdstNodeInterpre
         xDZ = p_stWayPoint->m_stVertex.xZ - p_stPersoPos->xZ;
     }
     if (xDZ * xDZ + (xDX * xDX + xDY * xDY) - p_stWayPoint->m_xRadius * p_stWayPoint->m_xRadius > 0.0f)
-        *p_lResult = 1;
-    else
         *p_lResult = 0;
+    else
+        *p_lResult = 1;
     return p_stNode;
 }
 

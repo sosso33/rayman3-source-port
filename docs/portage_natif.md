@@ -786,6 +786,22 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   relire Ubi.ini). En natif : message (sortie d'erreur et boîte SDL, sauf pilote dummy) puis fin
   (`R3_vFatalMissingDataFile`, `port/win32_window.c`). Cas rencontré : menu en jeu, Charger avec une liste vide, puis
   confirmation (voir bugs_originaux.md) : niveau au nom vide (`GAMEDATABIN\\transit.lvl`).
+- **Caméra figée de côté après la cinématique d'Intro_15, triangle noir en bas de l'écran pendant le tutoriel** :
+  erreur de décompilation dans `fn_p_stCollisionWP` (condition 86, 0x34d20). L'original rend 1 quand le perso est
+  **dans** le rayon du point de passage (`fcmpo d² − r², 0` puis `bf gt` vers 1) ; le C rendait l'inverse. Le banc
+  aléatoire n'atteignait pas la comparaison (1 cas sans faute sur 4 001) et snaptest ne compare pas la pile, où le
+  résultat est écrit. Effet : ODA_Director entrait dès la 4e trame dans `ODA_rul_Director_ExecuteEffect` et n'en
+  sortait plus ; il imposait la caméra à chaque trame (SetForce 621, drapeau 0x2000 jamais retiré). StdCam restait
+  dans `CHR_Mario` sans passer à `ODA_Mario`, et la caméra imposée sous la pente du sol montrait le dessous du terrain
+  (le triangle noir). D'après les instantanés rppc, la caméra de l'original passe en `ODA_Mario` (drapeaux 0x4020,
+  dsgvar 64 = 3) quand Rayman passe de `YAM_C_Init` à `YAM_C_Attente` ; c'est maintenant le cas en natif, même
+  position de caméra. Greffe sur 5 instantanés réels (résultat hors pile) : ancien code en échec, nouveau identique ;
+  seul `fn_p_stCollisionWP` change d'assembleur. `CollisionWP` sert à beaucoup d'IA : les comportements qui
+  dépendaient de la valeur inversée reviennent à ceux de l'original. La touche X (`Key_Camera_Look`) passe en
+  `ODA_Look`. Diagnostic : `R3_TRACE_CAM=1` (`port/glue/r3_camtrace.c`) écrit une ligne à chaque changement de
+  comportement de chaque acteur (modèle en décalage Mac, à nommer avec `build/hd/noms_<zone>.json`), des drapeaux et
+  de dsgvar de la caméra, et la position caméra/joueur toutes les `R3_TRACE_CAM_EVERY` trames ;
+  `R3_TRACE_DSG=perso:i,j,…` suit des dsgvar quelconques.
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).
