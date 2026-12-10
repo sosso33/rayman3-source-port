@@ -19,7 +19,7 @@ static ubiU8 fn_ucGameMaterialHasMask(GMT_tdstGameMaterial *hGameMaterial, GMT_t
     if (!GMT_fn_b_ulIsValid(hGameMaterial))
         return 0;
     hCollideMaterial = GMT_fn_hGetCollideMaterial(hGameMaterial);
-    if (hCollideMaterial == (GMT_tdstCollideMaterial *)-1)
+    if (hCollideMaterial == GMT_C_InvalidCollideMaterial)
         return 0;
     return (uwMask & GMT_fn_hGetCollideMaterialIdentifier(hCollideMaterial)) == uwMask;
 }

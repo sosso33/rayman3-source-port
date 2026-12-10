@@ -61,7 +61,7 @@ tdstNodeInterpret *fn_p_stGameMaterialFunction(HIE_tdstSuperObject *hSO, tdstNod
         } else if (eFuncId == 290) {
             hCollideMaterial = GMT_fn_hGetCollideMaterial(hMaterial);
             uwIdentifier = 0;
-            if (hCollideMaterial != (GMT_tdstCollideMaterial *)-1)
+            if (hCollideMaterial != GMT_C_InvalidCollideMaterial)
                 uwIdentifier = GMT_fn_hGetCollideMaterialIdentifier(hCollideMaterial);
             p_stParam->uParam.lValue = uwIdentifier;
             p_stParam->eType = AI_C_eGetSetTypeCollideMask;

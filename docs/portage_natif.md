@@ -668,6 +668,11 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   volume partout.
 - **Outil** : `-level:` (`R3_ARGS`) est sans effet en natif, le jeu charge menumap ; pour atteindre Intro_10, passer
   par une nouvelle partie scriptée.
+- **Plantage au début du niveau suivant (Intro_15)** dans `CAM_fn_bIsMaterialIgnoredByCamera` : le matériau de
+  collision « absent » vaut 0xFFFFFFFF dans les données (mot non relogé, étendu par zéros en natif), mais `cam.c`,
+  `functions3.c` et `conditions2.c` le comparaient à `(GMT_tdstCollideMaterial *)-1`, qui vaut 0xFFFFFFFFFFFFFFFF en
+  64 bits : la caméra déréférençait 0xFFFFFFFF. Comparaison à `GMT_C_InvalidCollideMaterial` comme le reste du code
+  (assembleur PowerPC inchangé). La procédure 70 signalée « non écrite » est `fn_p_stNoneProcedure` (vide).
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

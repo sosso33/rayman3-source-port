@@ -2214,7 +2214,7 @@ static ACP_tdxBool CAM_fn_bIsMaterialIgnoredByCamera(GMT_tdstGameMaterial *hMate
     if (!GMT_fn_b_ulIsValid(hMaterial))
         return 0;
     hCollide = GMT_fn_hGetCollideMaterial(hMaterial);
-    if (hCollide == (GMT_tdstCollideMaterial *)-1)
+    if (hCollide == GMT_C_InvalidCollideMaterial)   /* 0xFFFFFFFF : -1 étendu en 64 bits ne lui est pas égal */
         return 0;
     return (GMT_fn_hGetCollideMaterialIdentifier(hCollide) & CAM_C_uwCollideIdCameraIgnored) != 0;
 }
