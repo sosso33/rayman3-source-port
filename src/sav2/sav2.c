@@ -97,14 +97,14 @@ ubiS32 SAV2_fn_eGiveElementTypeFromAIType(ubiS32 eAIType)
 /* 0x1a0fa0 : déclare un champ sauvegardé (persistant) et lui donne la valeur */
 void SAV2_fn_vSetValueForSave(char *p_szName, SAV2_tdstAIValue *p_stValue)
 {
-    SAV2_fn_vDeclareAField(p_szName, SAV2_fn_eGiveElementTypeFromAIType(p_stValue->eVariableType), 1, 1, 1);
+    SAV2_fn_vDeclareAField(p_szName, SAV2_fn_eGiveElementTypeFromAIType(p_stValue->eType), 1, 1, 1);
     SAV2_fn_vSetAValueAtIndex(p_szName, 0, p_stValue);
 }
 
 /* 0x1a1040 : idem, champ non persistant (supposé) */
 void SAV2_fn_vSetValueInPipeline(char *p_szName, SAV2_tdstAIValue *p_stValue)
 {
-    SAV2_fn_vDeclareAField(p_szName, SAV2_fn_eGiveElementTypeFromAIType(p_stValue->eVariableType), 1, 1, 0);
+    SAV2_fn_vDeclareAField(p_szName, SAV2_fn_eGiveElementTypeFromAIType(p_stValue->eType), 1, 1, 0);
     SAV2_fn_vSetAValueAtIndex(p_szName, 0, p_stValue);
 }
 
@@ -327,7 +327,10 @@ void SAV2_fn_vFindGoodTypeAndOptionsFromString(char *szString, ubiS32 *p_eDataTy
  * Champs : déclaration, libération ; initialisation (lot systeme)
  * ====================================================================================================== */
 
-#define SAV2_C_ulElementSize 24
+/* taille d'un champ : 24 octets sur la cible d'origine ; en natif, la structure (4 pointeurs et l'union) en fait
+ * 48. Avec 24 codé en dur, le nom alloué juste derrière était écrasé par les drapeaux et la valeur du champ (noms
+ * et types corrompus dans le fichier .sav). */
+#define SAV2_C_ulElementSize sizeof(SAV2_tdstElement)
 #define SAV2_C_ucNbMmgBlocks 1
 #define SAV2_C_ulMmgUnused 100000
 #define SAV2_C_ulBlockSize 0x20000
@@ -492,7 +495,7 @@ void SAV2_fn_vSetAValueAtIndex(char *p_szName, ubiU32 ulIndex, void *p_vValue)
     if (p_stElement == NULL)
         return;
     if ((ubiS32)(p_stElement->ucFlags & SAV2_C_ucTypeMask)
-        != SAV2_fn_eGiveElementTypeFromAIType(((SAV2_tdstAIValue *)p_vValue)->eVariableType))
+        != SAV2_fn_eGiveElementTypeFromAIType(((SAV2_tdstAIValue *)p_vValue)->eType))
         return;
     if (!(ulIndex < p_stElement->ucNumber))
         return;
@@ -586,7 +589,19 @@ typedef struct SAV2_tdstGameOptionsView {
     ubiS32 lAmbianceVolume;                   /* +0x1c */
     ubiS32 lMenuVolume;                       /* +0x20 */
 } SAV2_tdstGameOptionsView;
+#ifdef R3_NATIVE
+/* Les deux noms de données+0x24c480 sont deux globales distinctes en natif : GAM_g_ulDetailsValue (4 octets,
+ * src/ai_engine/engine.c) et GAM_g_stOptions (36 octets, src/gam/gam_options.c : volumes). L'original copie les
+ * 36 octets des options depuis GAM_g_ulDetailsValue : en natif, les volumes écrits venaient d'autres globales, et
+ * le chargement écrasait 32 octets derrière GAM_g_ulDetailsValue. Les options passent donc par GAM_g_stOptions et
+ * le niveau de détail par GAM_g_ulDetailsValue. */
+extern SAV2_tdstGameOptionsView GAM_g_stOptions;
+extern ubiU32 GAM_g_ulDetailsValue;
+#define SAV2_M_stGameOptions GAM_g_stOptions
+#else
 extern SAV2_tdstGameOptionsView GAM_g_ulDetailsValue;   /* nom du registre : premier champ des options */
+#define SAV2_M_stGameOptions GAM_g_ulDetailsValue
+#endif
 extern ubiS32 IPT_g_lPadInvertAxis0;
 extern ubiS32 IPT_g_lPadInvertAxis1;
 extern ubiU32 M2D_g_a_stEnvScore[20];
@@ -635,11 +650,11 @@ void SAV2_fn_vActualizeMenuOptionsAfterLoad(void)
     SAV2_g_bVibrationsEnabled = cVibrations;
     IPT_g_lPadInvertAxis1 = cInvert1;
     IPT_g_lPadInvertAxis0 = cInvert0;
-    GAM_fn_vSetVolumeMenu(GAM_g_ulDetailsValue.lMenuVolume);
-    GAM_fn_vSetVolumeSound(GAM_g_ulDetailsValue.lSoundVolume);
-    GAM_fn_vSetVolumeVoice(GAM_g_ulDetailsValue.lVoiceVolume);
-    GAM_fn_vSetVolumeMusic(GAM_g_ulDetailsValue.lMusicVolume);
-    GAM_fn_vSetVolumeAmbiance(GAM_g_ulDetailsValue.lAmbianceVolume);
+    GAM_fn_vSetVolumeMenu(SAV2_M_stGameOptions.lMenuVolume);
+    GAM_fn_vSetVolumeSound(SAV2_M_stGameOptions.lSoundVolume);
+    GAM_fn_vSetVolumeVoice(SAV2_M_stGameOptions.lVoiceVolume);
+    GAM_fn_vSetVolumeMusic(SAV2_M_stGameOptions.lMusicVolume);
+    GAM_fn_vSetVolumeAmbiance(SAV2_M_stGameOptions.lAmbianceVolume);
     fn_vUpdatePlayerGameName();
     for (i = 0; i < 20; i++)
         M2D_g_a_stEnvScore[i] = p_stFixed->a20_ulEnvScore[i];
@@ -960,10 +975,13 @@ ACP_tdxBool SAV2_fn_bReadAllFromDisk(char *p_szName)
     SAV2_g_ulBufferPos += sizeof(SAV2_tdstHeader);
     R3_ByteSwapApplyTemplate(&SAV2_g_stList.stFixed, SAV2_g_p_lHeaderTemplate, 1, 0);
     SAV2_g_ulWarnedUserAboutAutoSave = SAV2_g_stList.stFixed.ulWarnedUserAboutAutoSave;
-    R3_MemMove(&GAM_g_ulDetailsValue, SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, SAV2_C_ulGameOptionsSize);
+    R3_MemMove(&SAV2_M_stGameOptions, SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, SAV2_C_ulGameOptionsSize);
     SAV2_g_ulBufferPos += SAV2_C_ulGameOptionsSize;
     ucNameSize = SAV2_fn_ucReadByte();
-    R3_ByteSwapApplyTemplate(&GAM_g_ulDetailsValue, SAV2_g_p_lGameOptionsTemplate, 1, 0);
+    R3_ByteSwapApplyTemplate(&SAV2_M_stGameOptions, SAV2_g_p_lGameOptionsTemplate, 1, 0);
+#ifdef R3_NATIVE
+    GAM_g_ulDetailsValue = SAV2_M_stGameOptions.ulDetails;
+#endif
     SAV2_fn_vActualizeMenuOptionsAfterLoad();
 
     /* champs : taille du nom (0 : fin), nom, drapeaux, nombre de valeurs, valeurs */
@@ -1194,7 +1212,10 @@ ACP_tdxBool SAV2_fn_bSaveAllOnDisk(char *p_szName)
     p_stHeader->ulRevisitScore = M2D_g_ulInitRevisitScore;
     p_stHeader->ulTotalScore = M2D_g_ulInitTotalScore;
     R3_ByteSwapApplyTemplate(p_stHeader, SAV2_g_p_lHeaderTemplate, 1, 0);
-    R3_MemMove(&stOptions, &GAM_g_ulDetailsValue, SAV2_C_ulGameOptionsSize);
+    R3_MemMove(&stOptions, &SAV2_M_stGameOptions, SAV2_C_ulGameOptionsSize);
+#ifdef R3_NATIVE
+    stOptions.ulDetails = GAM_g_ulDetailsValue;
+#endif
     R3_ByteSwapApplyTemplate(&stOptions, SAV2_g_p_lGameOptionsTemplate, 1, 0);
 
     SAV2_fn_vReserve(sizeof(SAV2_tdstHeader));

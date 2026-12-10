@@ -11,9 +11,11 @@
  */
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "host/r3_host.h"
+#include "r3_path.h"
 
 void R3GLUE_vSyncHostState(void);     /* port/glue/r3_glue.c (côté jeu) */
 
@@ -104,6 +106,23 @@ int32_t DefWindowProcA(void *hWnd, uint32_t uiMessage, uint32_t wParam, int32_t 
 }
 void PostQuitMessage(int32_t lExitCode) { (void)lExitCode; r3_bQuitPosted = 1; }
 int R3_bQuitPosted(void) { return r3_bQuitPosted || R3HOST_IsQuitRequested(); }
+
+/* Fichier de données introuvable (appelé par le jeu en natif, src/mnc/mnc.c : MNC_fn_hOpenAreaFile). Sur PC, le jeu
+ * attend le CD en boucle (fn_TestTheCDLabel) ; le portage Mac fait demander le CD par une fenêtre. Ici les données
+ * sont installées : il n'y a pas de CD à attendre ; message (sortie d'erreur et boîte) puis fin du programme. */
+void R3_vFatalMissingDataFile(const char *szGameFile)
+{
+    char szHost[R3_C_ulMaxPath], szText[2 * R3_C_ulMaxPath + 256];
+    if (!R3_bHostPath(szGameFile, szHost, sizeof szHost))
+        snprintf(szHost, sizeof szHost, "?");
+    snprintf(szText, sizeof szText,
+             "Fichier de données introuvable :\n%s\n(%s)\n\nLe jeu ne peut pas continuer. Vérifiez le dossier des "
+             "données (R3_DATA_DIR) ; un nom de niveau vide vient en général d'une sauvegarde absente ou illisible.",
+             szGameFile, szHost);
+    fprintf(stderr, "[Rayman 3] %s\n", szText);
+    R3HOST_ShowError("Rayman 3", szText);
+    exit(1);
+}
 
 int32_t MessageBoxA(void *hWnd, const char *szText, const char *szCaption, uint32_t ulType)
 {

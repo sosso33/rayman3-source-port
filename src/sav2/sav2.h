@@ -11,11 +11,11 @@
 #include "../platform/r3_port.h"
 #include "../mmg/mmg.h"
 
-/* Variable d'IA à sauvegarder (vue partielle : seul le type est lu) */
-typedef struct SAV2_tdstAIValue {
-    ubiU8 aUnknown00[0x0c];
-    ubiS32 eVariableType;                     /* +0x0c tdeVariableType */
-} SAV2_tdstAIValue;
+/* Variable d'IA à sauvegarder : paramètre de l'IA (tdstGetSetParam ; seul le type, eType, est lu ici). Une vue
+ * partielle (12 octets inconnus puis le type) lisait le type au décalage 32 bits +0x0c : en natif il est à +0x10
+ * (l'union contient un pointeur), le type lu valait 0 et les champs déclarés par valeur (« save max life »…)
+ * étaient écrits avec le type « inconnu », sans valeur. */
+typedef tdstGetSetParam SAV2_tdstAIValue;
 
 /* Types de données de sauvegarde (SAV2_tdeDataType, noms supposés) */
 #define SAV2_C_eTypeUnknown 0

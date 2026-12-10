@@ -69,6 +69,7 @@ int64_t R3SYS_FileTell(R3SYS_File *p_stFile);
 int R3SYS_FileEof(R3SYS_File *p_stFile);
 int R3SYS_FileFlush(R3SYS_File *p_stFile);
 void *R3SYS_FileNative(R3SYS_File *p_stFile);  /* FILE* de l'hôte si le dorsal en a un (libpng, libjpeg), sinon NULL */
+int64_t R3SYS_FileModTime(R3SYS_File *p_stFile);   /* date de modification (secondes depuis 1970), -1 si inconnue */
 
 /* Répertoires : énumération des noms (sans « . » ni « .. »). */
 typedef struct R3SYS_Dir R3SYS_Dir;

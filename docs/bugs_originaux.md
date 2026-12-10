@@ -191,6 +191,8 @@ Vagues 14 à 16 :
 | `AGO3_ScrollMatUV_vProcess` | 0x2c000 | `src/ago/ago3_meth_e_v22.c` | courbe hors de 0 à 3 : valeur UV non initialisée | valeur par défaut |
 | `AGO3_Transition_vProcess` | 0x25340 | `src/ago/ago3_meth_a_v22.c` | vecteur passé à la particule 262 : seul X initialisé (Y et Z non lus pour ce type) | — |
 | `GLI_vDrawWorldQuadWithUVsAndFade`, `…AndAlpha`, `GLI_vDrawWorldQuadWithUVs` | 0x10b6f0, 0x10bd80 | `src/gli/gli_quads_v22.c` | l'ancien masque de dessin est remis dans `xMaterialType` du matériau et non dans le masque : `ulDrawMask` reste à 0xFFFFFBFF ; le nom décoré de 0x10bd80 annonce 9 réels, la fonction en lit 8 | remettre le masque |
+| `fn_vManageMenu2D` (page de chargement, menu en jeu) | 0x1bf420 | `src/m2d/m2d_manage.c` | Entrée demande la confirmation même quand la liste des sauvegardes est vide ; après « oui », lit l'entrée 0 (nom vide ou périmé), ignore l'échec de la lecture et charge `stFixed.szLevelName`, vide si aucune sauvegarde n'a été écrite ni lue dans la session | ignorer Entrée sur une liste vide (la ligne « Continue » du menu de démarrage est, elle, grisée) |
+| `MNC_fn_hOpenAreaFile` (statique, appelée par `MNC_fn_pcLoadAreaWithAllocator` 0x15dbb0) | — | `src/mnc/mnc.c` | fichier de niveau absent du dossier et de la racine du CD : boucle sans fin sur `fn_TestTheCDLabel` (qui ne fait que relire Ubi.ini) ; seuls les `.ptr` affichent « Please insert the CD » | message, puis abandon |
 
 ## 2. Lectures de mémoire non initialisée (comportement indéfini)
 

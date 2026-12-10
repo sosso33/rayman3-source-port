@@ -764,6 +764,28 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   Murf_08_01 à 08_07, puis 005b0006, le tutoriel « To jump… » et le retour de la caméra derrière Rayman.
   `mfn_bSoundPlaying` (0x1eaa00) est réécrite d'après l'original, et les acteurs sont insérés en tête comme dans
   usnd (voir son_usnd.md).
+- **Sauvegardes jamais écrites, menu de chargement vide** : le jeu sauvegarde dans `GAMEDATA\SaveGame\<nom>.sav`
+  (`fn_vSetDataPathsInBinaryMode`) ; le portage Mac redirige ce dossier vers `~/Library/Preferences/UbiSoft/Rayman 3/
+  Saved` (`CRayman3Game::GetDirectoryMappings` : « GameData:SaveGame » → « Saved »). Ici le chemin tombait dans le
+  dossier des données (lecture seule) : `\Rayman3\GameData\SaveGame` correspond désormais à `<R3_USER_DIR>/SaveGame`
+  (`port/r3_path.c`). Le dossier courant étant virtuel, `FIL_fn_bValidatePath` ne créait rien : une ouverture en
+  écriture qui échoue crée les dossiers parents sous le dossier de l'utilisateur (`R3_fopen`). Trois écarts natifs
+  corrompaient ensuite le fichier (assembleur PowerPC inchangé) :
+  - `SAV2_C_ulElementSize` codé à 24 octets (48 en natif) : nom du champ écrasé par ses drapeaux et sa valeur ;
+  - vue `SAV2_tdstAIValue` qui lisait le type du paramètre d'IA au décalage 32 bits +0x0c (+0x10 en natif ; c'est
+    maintenant `tdstGetSetParam`) : « save max life » et « save current life » écrits en type inconnu, sans valeur ;
+  - options du jeu copiées sur 36 octets depuis `GAM_g_ulDetailsValue`, qui en natif est une globale de 4 octets
+    distincte de `GAM_g_stOptions` (même adresse données+0x24c480) : volumes faux à l'écriture, 32 octets écrasés au
+    chargement. Elles passent par `GAM_g_stOptions`.
+  `fstat` rend la date du fichier (mot à +0x24 de la `struct stat` de la MSL : date affichée et tri de la page de
+  chargement) ; `fclose` libère l'emplacement de `fileno`. Vérifié : nouvelle partie (sauvegarde écrite), rechargement
+  par Continue, passage d'Intro_10 à Intro_15 (sauvegarde réécrite) ; `tools/savetool.py check` redonne le fichier à
+  l'octet près. Même défaut « deux globales pour une adresse » non corrigé : `GAM_g_p_stMicroInfo` et
+  `GAM_g_stMicroList` (données+0x278bb4 ; `GAM_fn_vChangeCharacterForMicro` déréférencerait un pointeur nul).
+- **Niveau introuvable** : `MNC_fn_hOpenAreaFile` attend le CD en boucle sans fin (`fn_TestTheCDLabel` ne fait que
+  relire Ubi.ini). En natif : message (sortie d'erreur et boîte SDL, sauf pilote dummy) puis fin
+  (`R3_vFatalMissingDataFile`, `port/win32_window.c`). Cas rencontré : menu en jeu, Charger avec une liste vide, puis
+  confirmation (voir bugs_originaux.md) : niveau au nom vide (`GAMEDATABIN\\transit.lvl`).
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

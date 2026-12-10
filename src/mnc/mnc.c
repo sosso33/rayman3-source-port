@@ -73,6 +73,10 @@ void MNC_fn_pcUnLoadArea(ubiU32 ulArea)
     MNC_fn_vUnLoadAreaWithDeallocator(ulArea, MNC_fn_vDefaultDeallocator);
 }
 
+#ifdef R3_NATIVE
+void R3_vFatalMissingDataFile(const char *szGameFile);   /* port/win32_window.c */
+#endif
+
 /* Ouvre szFile, sinon le même nom dans le répertoire du CD, en insistant tant que le fichier manque :
  * bAskForCd : boîte « insérer le CD » (Annuler quitte le jeu), sinon nouveau contrôle du CD */
 static ubiS32 MNC_fn_hOpenAreaFile(char *szFile, ACP_tdxBool bAskForCd)
@@ -85,6 +89,11 @@ static ubiS32 MNC_fn_hOpenAreaFile(char *szFile, ACP_tdxBool bAskForCd)
         strcpy(szName, szFile);
         sprintf(szFile, "%s\\%s", GAM_g_szRootDirectory, szName);
         hFile = _open(szFile, MNC_C_lOpenMode);
+#ifdef R3_NATIVE
+        /* portage : pas de CD à attendre (l'original boucle ici sans fin, en relisant Ubi.ini) ; message, puis fin */
+        if (hFile == -1)
+            R3_vFatalMissingDataFile(szFile);
+#endif
         while (hFile == -1) {
             if (bAskForCd) {
                 if (Erm_fn_iMessageBox("Please insert the CD", "Please insert the CD", MNC_C_ulInsertCdStyle)

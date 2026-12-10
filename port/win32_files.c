@@ -30,6 +30,26 @@ static void r3_vTraceOpen(const char *szWhat, const char *szGame, const char *sz
         fprintf(stderr, "[fichier] %s %s « %s » → « %s »\n", szWhat, bOk ? "ok " : "ÉCHEC", szGame, szHost);
 }
 
+/* Crée les dossiers qui mènent à szHost s'il est dans le dossier de l'utilisateur (jamais dans les données). Le jeu
+ * prépare ses dossiers d'écriture par FIL_fn_bValidatePath (chdir, sinon mkdir, niveau par niveau), mais le dossier
+ * courant est virtuel (chdir réussit toujours) et un niveau intermédiaire peut correspondre aux données
+ * (« GAMEDATA\SaveGame » : GAMEDATA est dans les données, SaveGame dans le dossier de l'utilisateur). */
+static void r3_vMakeUserParents(const char *szHost)
+{
+    const char *szUser = R3SYS_UserDir();
+    size_t ulUser = szUser ? strlen(szUser) : 0;
+    char szDir[R3_C_ulMaxPath];
+    if (ulUser == 0 || strncmp(szHost, szUser, ulUser) != 0 || szHost[ulUser] != R3SYS_PathSeparator())
+        return;
+    snprintf(szDir, sizeof szDir, "%s", szHost);
+    for (char *p = szDir + ulUser + 1; *p; p++)
+        if (*p == R3SYS_PathSeparator()) {
+            *p = '\0';
+            R3SYS_PathMakeDir(szDir);
+            *p = R3SYS_PathSeparator();
+        }
+}
+
 R3_FILE *R3_fopen(const char *szName, const char *szMode)
 {
     char szHost[R3_C_ulMaxPath];
@@ -37,11 +57,23 @@ R3_FILE *R3_fopen(const char *szName, const char *szMode)
     if (!R3_bHostPath(szName, szHost, sizeof szHost))
         return NULL;
     f = R3SYS_FileOpen(szHost, szMode);
+    if (f == NULL && (strchr(szMode, 'w') || strchr(szMode, 'a'))) {
+        r3_vMakeUserParents(szHost);
+        f = R3SYS_FileOpen(szHost, szMode);
+    }
     r3_vTraceOpen("fopen", szName, szHost, f != NULL);
     return f;
 }
 
-int R3_fclose(R3_FILE *p_stFile) { return p_stFile ? R3SYS_FileClose(p_stFile) : -1; }
+static void r3_vForgetFd(R3SYS_File *p_stFile);
+
+int R3_fclose(R3_FILE *p_stFile)
+{
+    if (p_stFile == NULL)
+        return -1;
+    r3_vForgetFd(p_stFile);     /* descripteur donné par fileno : libéré avec le flux */
+    return R3SYS_FileClose(p_stFile);
+}
 
 size_t R3_fread(void *p_vDst, size_t ulSize, size_t ulCount, R3_FILE *p_stFile)
 {
@@ -85,6 +117,17 @@ static int r3_lNewFd(R3SYS_File *p_stFile)
 
 static R3SYS_File *r3_p_stFd(int fd) { return (fd >= 0 && fd < R3_C_lMaxFiles) ? r3_a_p_stFiles[fd] : NULL; }
 
+static void r3_vForgetFd(R3SYS_File *p_stFile)
+{
+    if (r3_p_stFilesLock == NULL)
+        return;
+    R3SYS_MutexLock(r3_p_stFilesLock);
+    for (int i = 3; i < R3_C_lMaxFiles; i++)
+        if (r3_a_p_stFiles[i] == p_stFile)
+            r3_a_p_stFiles[i] = NULL;
+    R3SYS_MutexUnlock(r3_p_stFilesLock);
+}
+
 int R3_fileno(R3_FILE *p_stFile)
 {
     for (int i = 3; i < R3_C_lMaxFiles; i++)
@@ -93,7 +136,24 @@ int R3_fileno(R3_FILE *p_stFile)
     return r3_lNewFd(p_stFile);
 }
 
-int R3_fstat(int iFile, void *p_stStat) { (void)p_stStat; return r3_p_stFd(iFile) ? 0 : -1; }
+/* struct stat de la MSL : seule la date (st_mtime, mot de 32 bits à +0x24 : vue M2D_tdstFileStat de
+ * src/m2d/m2d_init.c) est lue, par la page de chargement (date affichée avec ctime, tri des sauvegardes) ; le reste
+ * n'est pas touché (taille de la structure du jeu inconnue au-delà). Le temps est celui de l'hôte (depuis 1970),
+ * cohérent avec ctime et difftime de l'hôte. */
+#define R3_C_ulMslStatMTime 0x24
+int R3_fstat(int iFile, void *p_stStat)
+{
+    R3SYS_File *f = r3_p_stFd(iFile);
+    int64_t llTime;
+    int32_t lTime;
+    if (f == NULL)
+        return -1;
+    llTime = R3SYS_FileModTime(f);
+    lTime = llTime < 0 ? 0 : (int32_t)llTime;
+    if (p_stStat != NULL)
+        memcpy((char *)p_stStat + R3_C_ulMslStatMTime, &lTime, sizeof lTime);
+    return 0;
+}
 
 /* ---- Descripteurs (_open, _read…) ---- */
 #define R3_O_WRONLY 0x0001

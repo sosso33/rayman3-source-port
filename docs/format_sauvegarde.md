@@ -11,6 +11,8 @@ portage (`include/r3_templates.json`) et les cinq sauvegardes du joueur. Outil :
 `~/Library/Preferences/UbiSoft/Rayman 3/Saved/`. Le nom est celui de la partie (`M2D_g_szPlayerGameName`, saisi au
 menu) : 9 caractères au plus (`SAV2_fn_bSaveAllOnDisk` refuse 10 ou plus), « ODI » s'il est vide. La liste des parties
 est faite par `SAV2_fn_bActualizeExistingSave` (`*.sav`, noms sans extension).
+Portage natif : `<R3_USER_DIR>/SaveGame/<nom>.sav`, même format que le Mac (les fichiers Mac s'y relisent tels
+quels). La grille de saisie du menu n'a que 5 cases : le nom saisi fait 5 caractères au plus.
 
 ## Couche 1 : chiffrement et compression
 

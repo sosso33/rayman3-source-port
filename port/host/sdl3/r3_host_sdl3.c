@@ -435,6 +435,14 @@ void R3HOST_WindowRaise(void)
         SDL_RaiseWindow(r3h_p_stWindow);
 }
 
+void R3HOST_ShowError(const char *szTitle, const char *szText)
+{
+    const char *szDriver = SDL_GetCurrentVideoDriver();
+    if (szDriver == NULL || strcmp(szDriver, "dummy") == 0 || strcmp(szDriver, "offscreen") == 0)
+        return;
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, szTitle, szText, r3h_p_stWindow);
+}
+
 void R3HOST_WindowPixelSize(int *p_iWidth, int *p_iHeight)
 {
     int w = 0, h = 0;

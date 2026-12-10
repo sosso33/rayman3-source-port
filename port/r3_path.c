@@ -10,6 +10,8 @@
  *
  * Correspondance (chemin virtuel normalisé, sans lecteur, composants séparés par « \ ») :
  *   \Rayman3\SaveGame\…, \Rayman3\Options\…  → dossier de l'utilisateur (R3SYS_UserDir) : écritures du jeu ;
+ *   \Rayman3\GameData\SaveGame\…           → <dossier de l'utilisateur>\SaveGame\… (sauvegardes ; le Mac les met
+ *                                             dans ~/Library/Preferences/UbiSoft/Rayman 3/Saved) ;
  *   \Rayman3\…                                → dossier des données (R3SYS_DataDir) ;
  *   autres chemins absolus : racine du CD (GAM_g_szRootDirectory, « \GAMEDATABIN\… ») → dossier des données ;
  *   sauf les dossiers d'écriture \SaveGame, \Options, \Preferences, \UbiSoft, \Temp, \Windows → dossier de
@@ -111,7 +113,13 @@ int R3_bHostPath(const char *szGamePath, char *szHost, size_t ulHost)
     r3_vNormalize(szGamePath, szVirt, sizeof szVirt);
     if (strncasecmp(szVirt, szRoot, ulRoot) == 0 && (szVirt[ulRoot] == '\\' || szVirt[ulRoot] == '\0')) {
         szRest = szVirt + ulRoot;
-        if (strncasecmp(szRest, "\\SaveGame", 9) == 0 || strncasecmp(szRest, "\\Options", 8) == 0)
+        if (strncasecmp(szRest, "\\GameData\\SaveGame", 18) == 0 && (szRest[18] == '\\' || szRest[18] == '\0')) {
+            /* dossier des sauvegardes du jeu (fn_vSetDataPathsInBinaryMode : « GAMEDATA\SaveGame ») ; le portage
+             * Mac le détourne vers ~/Library/Preferences/UbiSoft/Rayman 3/Saved (CRayman3Game::
+             * GetDirectoryMappings : « GameData:SaveGame » → « Saved ») : ici, <dossier de l'utilisateur>/SaveGame */
+            szRest += 9;
+            szBase = R3SYS_UserDir();
+        } else if (strncasecmp(szRest, "\\SaveGame", 9) == 0 || strncasecmp(szRest, "\\Options", 8) == 0)
             szBase = R3SYS_UserDir();
         else
             szBase = R3SYS_DataDir();

@@ -208,6 +208,11 @@ int64_t R3SYS_FileTell(R3SYS_File *p_stFile) { return (int64_t)ftello(p_stFile->
 int R3SYS_FileEof(R3SYS_File *p_stFile) { return feof(p_stFile->p_stFile); }
 int R3SYS_FileFlush(R3SYS_File *p_stFile) { return fflush(p_stFile->p_stFile); }
 void *R3SYS_FileNative(R3SYS_File *p_stFile) { return p_stFile->p_stFile; }
+int64_t R3SYS_FileModTime(R3SYS_File *p_stFile)
+{
+    struct stat st;
+    return fstat(fileno(p_stFile->p_stFile), &st) == 0 ? (int64_t)st.st_mtime : -1;
+}
 
 struct R3SYS_Dir {
     DIR *p_stDir;

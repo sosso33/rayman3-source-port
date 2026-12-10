@@ -28,6 +28,9 @@ void R3HOST_WindowGetSize(int *p_iWidth, int *p_iHeight);
 void *R3HOST_WindowNative(void);                /* objet de fenêtre du dorsal (pour le rendu) */
 void R3HOST_WindowRaise(void);
 void R3HOST_WindowPixelSize(int *p_iWidth, int *p_iHeight);   /* taille en points de l'écran (haute densité) */
+/* Boîte d'erreur bloquante (bouton OK), au-dessus de la fenêtre s'il y en a une ; rien sans affichage (pilote vidéo
+ * « dummy » des essais). */
+void R3HOST_ShowError(const char *szTitle, const char *szText);
 
 /* ---- Vulkan (pour un dorsal de rendu Vulkan ; types de Vulkan passés en void * et uint64_t pour ne pas imposer
  * <vulkan/vulkan.h> au reste du portage) ---- */
