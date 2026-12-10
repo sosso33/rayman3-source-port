@@ -673,6 +673,17 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   `functions3.c` et `conditions2.c` le comparaient à `(GMT_tdstCollideMaterial *)-1`, qui vaut 0xFFFFFFFFFFFFFFFF en
   64 bits : la caméra déréférençait 0xFFFFFFFF. Comparaison à `GMT_C_InvalidCollideMaterial` comme le reste du code
   (assembleur PowerPC inchangé). La procédure 70 signalée « non écrite » est `fn_p_stNoneProcedure` (vide).
+- **Lums rouges du vol de Murfy parfois impossibles à attraper** : la vue `AI_tdstSector` (`ai_fn1.h`) décrivait par
+  des octets inconnus des ancres de listes qui contiennent des pointeurs ; en natif elle gardait les décalages 32 bits
+  et lisait le nombre de voisins graphiques et leur liste dans l'ancre des lumières statiques (0 voisin lu dans
+  Intro_10 au lieu de 2 à 6). La recherche du perso le plus proche (`fn_p_stCode4PersoLePlusProche` →
+  `fn_hGetClosestPersoInSector`), par laquelle Murfy attrape un lum (bit d'IA 0x10000000, 2 m au plus), ne regardait
+  que le secteur courant, alors que la plupart des lums proches du trajet sont rangés dans un secteur voisin. La même
+  vue servait au test de visée (`fn_bPerso1Point1IntersectPerso2Point2`) et à l'identifiant de transition (fonction
+  0x39630). Vue réécrite avec des champs typés comme `SECT_tdstSector` (décalages contrôlés en arm64 et i386,
+  assembleur PowerPC inchangé). À confirmer en jouant : un lum manqué au premier tour se reprend ensuite. La remise à
+  zéro des nœuds marqués « manqué » (type 0x10 → 4) n'est faite que par une macro du comportement initial de Murfy
+  (4733576).
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

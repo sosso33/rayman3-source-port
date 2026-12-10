@@ -101,15 +101,39 @@ typedef struct AI_tdstCharacterListNode {
     HIE_tdstSuperObject *hCharacter;               /* +0x00 */
     struct AI_tdstCharacterListNode *p_stNext;     /* +0x04 */
 } AI_tdstCharacterListNode;
+/* Ancre LST2 (premier, dernier, nombre) des listes du secteur que ces fonctions ne parcourent pas : typée pour que
+ * la disposition native suive celle de SECT_tdstSector (pointeurs de 8 octets) */
+typedef struct AI_tdstSectorAnchor {
+    void *p_vFirst;
+    void *p_vLast;
+    ubiS32 lNumber;
+} AI_tdstSectorAnchor;
+/* Champs typés comme SECT_tdstSector (src/sect/sect.h) : une vue aux octets inconnus (ancien aUnknown04[0x20],
+ * aUnknown30[]) gardait les décalages 32 bits en natif, où le nombre de voisins graphiques et leur liste étaient lus
+ * dans l'ancre des lumières statiques */
 typedef struct AI_tdstSector {
     AI_tdstCharacterListNode *p_stFirstCharacter;  /* +0x00 stListOfCharacters */
-    ubiU8 aUnknown04[0x20];
+    void *p_vLastCharacter;                        /* +0x04 */
+    ubiS32 lNbCharacters;                          /* +0x08 */
+    AI_tdstSectorAnchor stStaticLights;            /* +0x0c */
+    AI_tdstSectorAnchor stDNMLights;               /* +0x18 */
     AI_tdstSectorListNode *p_stFirstGraphicNeighbour; /* +0x24 stListOfSectorsInGraphicInteraction */
     AI_tdstSectorListNode *p_stLastGraphicNeighbour;  /* +0x28 */
     ubiS32 lNbGraphicNeighbours;                      /* +0x2c */
-    ubiU8 aUnknown30[0x9c - 0x30];
-    ubiS32 lTransitionSectorId;                       /* +0x9c (supposé) */
+    AI_tdstSectorAnchor a_stInteractions[4];       /* +0x30 collision, activité, son, événements sonores */
+    MTH3D_tdstVector stMinPoint;                   /* +0x60 */
+    MTH3D_tdstVector stMaxPoint;                   /* +0x6c */
+    MTH_tdxReal xZFar;                             /* +0x78 */
+    ubiU8 aUnknown7c[4];                           /* +0x7c */
+    void *pSkyVisualMaterial;                      /* +0x80 */
+    ubiU8 aUnknown84[4];                           /* +0x84 */
+    HIE_tdstSuperObject *h_PreviousSectorInList;   /* +0x88 */
+    HIE_tdstSuperObject *h_NextSectorInList;       /* +0x8c */
+    ubiU8 aUnknown90[0x9c - 0x90];                 /* +0x90 (entiers et octets) */
+    ubiS32 lTransitionSectorId;                    /* +0x9c (supposé) */
 } AI_tdstSector;
+R3_CHECK_OFFSET(AI_tdstSector, lNbGraphicNeighbours, 0x2c);
+R3_CHECK_OFFSET(AI_tdstSector, lTransitionSectorId, 0x9c);
 R3_CHECK_OFFSET(AI_tdstSector, lTransitionSectorId, 0x9c);
 
 
