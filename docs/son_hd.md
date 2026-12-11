@@ -20,6 +20,9 @@ Les formats Mac/PC sont décrits dans `docs/son_banques.md` ; la couche vue par 
   on garde les banques, événements et thèmes du Mac, et on remplace la lecture d'un son par sa version HD (table
   de correspondance par nom de son et langue). Voir §6.
 
+**Xbox 360.** La version XBLA (XMA2, mêmes sources aux fréquences du Mac) n'apporte pas de qualité en plus :
+voir `docs/son_hd_xbox360.md`. Elle révèle que la PS3 n'a pas 126 événements `Play_VDr_GENE_*` du Mac.
+
 ## 1. Fichiers
 
 Dossier `USRDIR/GamedataBIN/WORLD/SOUND/` de la version PS3 (copie déchiffrée du trial, NPUB30714).
