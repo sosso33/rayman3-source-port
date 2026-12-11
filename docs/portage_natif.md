@@ -1043,7 +1043,7 @@ Endgame 1 658. Environ 380 dessins par image, 30 à 60 pipelines, une seule pass
   GetCPUCounter, GetXBoxRegion), champ `SizeOf` des blocs d'objet jamais appelé, ou fin de
   `AI_g_a_fnOperatorTable` déclarée trop grande (1 164 octets « jusqu'à la table suivante ») qui recouvre des tables
   de sauts et la table des champs, définie ailleurs (`ai_fn2/aides.c`).
-- Restent à faire : la lecture des vidéos (couche vidéo abstraite, `port/cpp_files.c`), la partie de sortie des sons
+- Restent à faire : ~~la lecture des vidéos~~ (faite le 2026-12-11, section « Vidéos »), la partie de sortie des sons
   (`GetOutroPart`, dorsal SDL3), les opérations de texture approchées (`PREMODULATE`, `BUMPENVMAP`).
 
 ## Mémoire (2026-12-11)
@@ -1106,3 +1106,49 @@ dorsal. Côté jeu, le pic vient des blocs temporaires du chargement et des zone
 - blocs du moteur : le bloc « binaire » (18 Mo) sert au chargement de l'original ; avec le chargeur natif, une
   partie pourrait ne plus servir (à mesurer avant d'y toucher : ce sont des tailles de l'original) ;
 - les données du niveau sont plus grosses en 64 bits (pointeurs de 8 octets) : inévitable (surcoût non mesuré).
+
+## Vidéos (2026-12-11)
+
+**Ce que demande le jeu** : `VIDSPE_fn_vPlayVideoNow` (src/vid/vid_play_v14.c, code Mac) cherche pour « Videos/<nom> »
+un `<nom>_<langue + 1>.smil`, puis `<nom>.mov`, puis `<nom>.mp4`, et appelle `CQuickTimeUtilities::PlayMovie`, qui
+rend la main à la fin du film ou sur un appui (souris, clavier). Au démarrage : Ubi.bik (→ UBI.mp4), feral.mov,
+zonic.mov (non interruptible) ; en fin de niveau, le film retenu par `VID_fn_vNextVideoToPlay`.
+
+**Données** :
+| Source | Films | Image | Son |
+|---|---|---|---|
+| Mac `.mov`/`.mp4` | intro, trailer, ubi, petits films (balloon, bulb…) | MPEG-4 part 2 320×240 (zonic : Sorenson 1), feral.mov 1024×576 | AAC ou PCM dans le fichier |
+| Mac `.smil` | menu10/20/30, fact22, kna60, outro, swamp51 | `data/<nom>.mov` sans son | `data/<nom>_<langue + 1>.mp3` |
+| PC `.bik` | les 20 films sauf feral et zonic (propres au Mac) | Bink 320×400 : image 4:3 de 320×300 au centre, meilleure que le Mac | Bink audio, **une piste par langue** |
+
+Piste k d'un .bik = langue k + 1 des .smil Mac (vérifié par corrélation des enveloppes sur kna60 : 0,997 sur la
+diagonale, ≤ 0,86 ailleurs). Dans la copie Mac de r3env, les mp3 de menu10, menu20 et menu30 (toutes langues) ont
+leurs 256 premiers Ko illisibles (pas d'en-tête : le décodeur resynchronise plus loin, le son serait décalé) ; les
+autres mp3 et les .bik sont sains ; intro.mov a un macrobloc abîmé (sans conséquence visible). À vérifier sur le
+disque d'origine.
+
+**Portage** (couches abstraites, une implémentation par plate-forme) :
+- `port/video/r3_video.h` : décodeur (`R3VID_Open` image + son séparé facultatif + piste, `R3VID_NextFrame` en
+  B8G8R8A8 daté, `R3VID_ReadAudio` en 16 bits entrelacés) et lecteur (`R3MOV_Play`) ;
+- dorsals : `port/video/ffmpeg/` (libavformat, libavcodec, libswscale, libswresample) et `port/video/null/` (films
+  sautés) ; `tools/native/build.sh` prend ffmpeg si ses en-têtes sont là (`R3_VIDEO`, `R3_FFMPEG_PREFIX`) ;
+- `port/video/common/r3_movie.c` : lecteur commun. Lit le .smil, préfère un .bik de même nom (casse ignorée) trouvé
+  dans le dossier des vidéos PC (`PCVideosDir` de `[Rayman3]` dans Rayman3Port.ini, ou `R3_VIDEO_PC_DIR`) ou à côté
+  du film ; `VideoSource=mac` (ou `R3_VIDEO_SOURCE=mac`) garde les films Mac. Affiche au centre, à la forme du film
+  (4:3 pour les 320×400 PC, 16:9 pour feral), bandes noires ; horloge = son joué (images en retard sautées), sinon
+  horloge du système ; interruption par `p_fnStop` seulement après que toutes les touches ont été relâchées ;
+- son : flux PCM ajoutés à la couche de son (`R3SND_StreamOpen/Push/Queued/SetVolume/Pause/Close` ; SDL3 : un
+  `SDL_AudioStream` lié au même périphérique ; null : aucun, horloge du système) ;
+- affichage : `R3D_vBeginExternalDisplay`/`R3D_vEndExternalDisplay` (port/glue/d3d8.c) donnent le tampon arrière
+  entier puis remettent la cible et la fenêtre de dessin du jeu ;
+- émulation `CFile` corrigée : un chemin déjà traduit pour l'hôte n'est plus retraduit ; `SpecifyAsParent` garde le
+  séparateur final (le jeu y colle le nom du .smil, comme un chemin HFS de dossier).
+
+Mise au point : `R3_TRACE_VIDEO=1` (fichiers, format, fin), `R3_NO_VIDEO=1` (films sautés),
+`R3_VIDEO_OVERRIDE=<chemin>` (joue ce film à la place du premier demandé), `R3_VIDEO_CAPTURE=<dossier>` (une image
+toutes les 125 images du film).
+
+Vérifié hors écran : les trois films du démarrage (Mac et PC), intro.bik, menu10 en SMIL (langue 2), reprise du
+menu ensuite. Restent : le volume des films (`VIDSPE_g_stPlayer.ulSoundVolume`, non transmis par `PlayMovie` :
+plein volume), la pause quand la fenêtre perd le focus. Licence : FFmpeg de Homebrew est construit en GPL ; pour une
+distribution, construire FFmpeg en LGPL avec les seuls décodeurs utiles (mpeg4, svq1, aac, mp3, pcm, bink, binkaudio).

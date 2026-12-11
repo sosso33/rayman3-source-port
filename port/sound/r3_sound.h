@@ -176,4 +176,17 @@ typedef struct R3SND_Marker {
 } R3SND_Marker;
 int R3SND_PollMarker(R3SND_Marker *p_stMarker);
 
+/* ---- Flux PCM (son des vidéos, port/video/) ----
+ * Échantillons 16 bits signés entrelacés, à la fréquence et au nombre de voies donnés ; le dorsal les convertit et
+ * les mélange au reste. R3SND_StreamQueued rend le nombre d'images (échantillons par voie) poussées et pas encore
+ * jouées : l'appelant en tire l'horloge de la vidéo. Un dorsal sans sortie rend 0 à l'ouverture (l'appelant suit
+ * alors l'horloge du système). Ajout compatible du 2026-12-11. */
+typedef uint32_t R3SND_Stream;      /* 0 : aucun */
+R3SND_Stream R3SND_StreamOpen(uint32_t ulSampleRate, uint32_t ulChannels);
+int R3SND_StreamPush(R3SND_Stream hStream, const int16_t *a_wSamples, uint32_t ulFrames);   /* 1 si accepté */
+uint32_t R3SND_StreamQueued(R3SND_Stream hStream);
+void R3SND_StreamSetVolume(R3SND_Stream hStream, float xDecibel);
+void R3SND_StreamPause(R3SND_Stream hStream, int bPause);
+void R3SND_StreamClose(R3SND_Stream hStream);
+
 #endif

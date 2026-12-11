@@ -1329,6 +1329,32 @@ static DX8_HRESULT r3d_lGetFrontBuffer(IDirect3DDevice8 *p, IDirect3DSurface8 *p
     free(a_ulPixels);
     return D3D_OK;
 }
+/* Affichage hors du jeu (lecteur de films, port/video/r3_video.h) : tampon arrière entier, puis état du jeu remis
+ * (l'état du pipeline est renvoyé à chaque dessin ; restent la cible et la fenêtre de dessin) */
+void R3D_vBeginExternalDisplay(ubiU32 *p_ulWidth, ubiU32 *p_ulHeight)
+{
+    r3d_tdstDevice *d = r3d_p_stDevice ? R3D_M_DEV(r3d_p_stDevice) : NULL;
+    R3REN_Viewport stFull = {0, 0, 0, 0, 0.0f, 1.0f};
+    if (d == NULL) {
+        *p_ulWidth = *p_ulHeight = 0;
+        return;
+    }
+    stFull.ulWidth = *p_ulWidth = d->ulWidth;
+    stFull.ulHeight = *p_ulHeight = d->ulHeight;
+    R3REN_SetRenderTarget(0);
+    R3REN_SetViewport(&stFull);
+}
+void R3D_vEndExternalDisplay(void)
+{
+    r3d_tdstDevice *d = r3d_p_stDevice ? R3D_M_DEV(r3d_p_stDevice) : NULL;
+    r3d_tdstTexture *t;
+    if (d == NULL)
+        return;
+    t = d->p_stRenderTarget ? d->p_stRenderTarget->p_vContainer : NULL;
+    R3REN_SetRenderTarget(t ? t->hRen : 0);
+    R3REN_SetViewport((const R3REN_Viewport *)&d->stViewport);
+}
+
 static DX8_HRESULT r3d_lSetRenderTarget(IDirect3DDevice8 *p, IDirect3DSurface8 *rt, IDirect3DSurface8 *zs)
 {
     r3d_tdstDevice *d = R3D_M_DEV(p);

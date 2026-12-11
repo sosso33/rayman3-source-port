@@ -43,10 +43,21 @@ RENDER_CFLAGS=""; RENDER_LIBS=""
 [ -f "$ROOT/port/render/$R3_RENDER/build.sh" ] && . "$ROOT/port/render/$R3_RENDER/build.sh"
 # dorsal de son (port/sound/<R3_SOUND>/) ; null par défaut (silence, état des voix tenu)
 R3_SOUND=${R3_SOUND:-null}
+# dorsal de décodage des films (port/video/<R3_VIDEO>/) ; ffmpeg si ses en-têtes sont là, sinon null (films sautés)
+FFMPEG=${R3_FFMPEG_PREFIX:-/opt/homebrew}
+if [ -z "${R3_VIDEO:-}" ]; then
+    if [ -f "$FFMPEG/include/libavformat/avformat.h" ]; then R3_VIDEO=ffmpeg; else R3_VIDEO=null; fi
+fi
+VIDEO_CFLAGS=""; VIDEO_LIBS=""
+if [ "$R3_VIDEO" = ffmpeg ]; then
+    VIDEO_CFLAGS="-I$FFMPEG/include"
+    VIDEO_LIBS="-L$FFMPEG/lib -lavformat -lavcodec -lswscale -lswresample -lavutil"
+fi
 for f in "$ROOT"/port/*.c "$ROOT"/port/sys/"$R3_SYS"/*.c "$ROOT"/port/host/"$R3_HOST"/*.c \
-         "$ROOT"/port/render/common/*.c "$ROOT"/port/render/"$R3_RENDER"/*.c "$ROOT"/port/sound/"$R3_SOUND"/*.c; do
+         "$ROOT"/port/render/common/*.c "$ROOT"/port/render/"$R3_RENDER"/*.c "$ROOT"/port/sound/"$R3_SOUND"/*.c \
+         "$ROOT"/port/video/common/*.c "$ROOT"/port/video/"$R3_VIDEO"/*.c; do
     [ -f "$f" ] || continue
-    $CC --target=arm64-apple-macos11 -c $OPT $OPTSAFE -Wall -Wextra -I "$ROOT/port" $HOST_CFLAGS $RENDER_CFLAGS "$f" \
+    $CC --target=arm64-apple-macos11 -c $OPT $OPTSAFE -Wall -Wextra -I "$ROOT/port" $HOST_CFLAGS $RENDER_CFLAGS $VIDEO_CFLAGS "$f" \
         -o "$O/obj/port_$(basename "$(dirname "$f")")_$(basename "$f").o" 2>>"$O/compile.log" || fail=$((fail+1))
 done
 # chargeur natif des zones (port/loader/ : bibliothèque C standard) ; tables de la cible (arm64 ici)
@@ -56,7 +67,7 @@ for f in "$ROOT"/port/loader/r3_loader.c "$ROOT"/port/loader/r3_loader_rules.c \
     $CC --target=arm64-apple-macos11 -c -O2 -Wall -Wextra -I "$ROOT/port/loader" "$f" \
         -o "$O/obj/port_loader_$(basename "$f").o" 2>>"$O/compile.log" || fail=$((fail+1))
 done
-LIBS="/opt/homebrew/opt/libpng/lib/libpng16.a /opt/homebrew/opt/jpeg-turbo/lib/libjpeg.a -lz -L/opt/homebrew/opt/sdl3/lib -lSDL3 $RENDER_LIBS"
+LIBS="/opt/homebrew/opt/libpng/lib/libpng16.a /opt/homebrew/opt/jpeg-turbo/lib/libjpeg.a -lz -L/opt/homebrew/opt/sdl3/lib -lSDL3 $RENDER_LIBS $VIDEO_LIBS"
 echo "compilation : $fail échec(s) ; tailles 32 bits figées : $(wc -l < "$O/static_sizes.txt" | tr -d ' ')"
 # premier essai sans alias : la liste des non-définis sert à choisir les alias (tools/native/gen_aliases.py)
 $CC --target=arm64-apple-macos11 "$O"/obj/*.o $LIBS -o "$O/r3" 2> "$O/link0.log"

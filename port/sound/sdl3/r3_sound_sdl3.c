@@ -629,6 +629,7 @@ int R3SND_Init(const R3SND_InitParams *p_stParams)
 }
 
 static void r3s3_vReleaseVoiceData(void);
+static void r3s3_vClosePcmStreams(void);
 
 void R3SND_Shutdown(void)
 {
@@ -636,6 +637,7 @@ void R3SND_Shutdown(void)
 
     if (!r3s3_bInit)
         return;
+    r3s3_vClosePcmStreams();
     if (r3s3_p_stStream != NULL) {
         SDL_DestroyAudioStream(r3s3_p_stStream);
         r3s3_p_stStream = NULL;
@@ -1326,4 +1328,103 @@ int R3SND_PollMarker(R3SND_Marker *p_stMarker)
     }
     r3s3_vUnlock();
     return bGot;
+}
+
+/* ============================================================================================================
+ * Flux PCM (vidéos) : un SDL_AudioStream lié au même périphérique ; SDL le mélange à la sortie du jeu
+ * ============================================================================================================ */
+#define R3S3_C_lNbPcmStreams 4
+typedef struct r3s3_tdstPcmStream {
+    SDL_AudioStream *p_stStream;
+    uint32_t ulChannels;
+} r3s3_tdstPcmStream;
+static r3s3_tdstPcmStream r3s3_a_stPcm[R3S3_C_lNbPcmStreams];
+
+static r3s3_tdstPcmStream *r3s3_p_stPcm(R3SND_Stream h)
+{
+    if (h == 0 || h > R3S3_C_lNbPcmStreams || r3s3_a_stPcm[h - 1].p_stStream == NULL)
+        return NULL;
+    return &r3s3_a_stPcm[h - 1];
+}
+
+R3SND_Stream R3SND_StreamOpen(uint32_t ulSampleRate, uint32_t ulChannels)
+{
+    SDL_AudioSpec stSrc, stDst;
+    SDL_AudioDeviceID ulDevice;
+    int i;
+
+    if (r3s3_p_stStream == NULL || ulSampleRate < 1000 || ulChannels == 0 || ulChannels > 8)
+        return 0;
+    for (i = 0; i < R3S3_C_lNbPcmStreams && r3s3_a_stPcm[i].p_stStream != NULL; i++)
+        ;
+    if (i == R3S3_C_lNbPcmStreams)
+        return 0;
+    ulDevice = SDL_GetAudioStreamDevice(r3s3_p_stStream);
+    if (ulDevice == 0 || !SDL_GetAudioDeviceFormat(ulDevice, &stDst, NULL))
+        return 0;
+    stSrc.format = SDL_AUDIO_S16;
+    stSrc.channels = (int)ulChannels;
+    stSrc.freq = (int)ulSampleRate;
+    r3s3_a_stPcm[i].p_stStream = SDL_CreateAudioStream(&stSrc, &stDst);
+    if (r3s3_a_stPcm[i].p_stStream == NULL)
+        return 0;
+    if (!SDL_BindAudioStream(ulDevice, r3s3_a_stPcm[i].p_stStream)) {
+        fprintf(stderr, "[son sdl3] flux PCM non lié : %s\n", SDL_GetError());
+        SDL_DestroyAudioStream(r3s3_a_stPcm[i].p_stStream);
+        r3s3_a_stPcm[i].p_stStream = NULL;
+        return 0;
+    }
+    r3s3_a_stPcm[i].ulChannels = ulChannels;
+    return (R3SND_Stream)(i + 1);
+}
+
+int R3SND_StreamPush(R3SND_Stream hStream, const int16_t *a_wSamples, uint32_t ulFrames)
+{
+    r3s3_tdstPcmStream *p = r3s3_p_stPcm(hStream);
+    if (p == NULL || ulFrames == 0)
+        return 0;
+    return SDL_PutAudioStreamData(p->p_stStream, a_wSamples, (int)(ulFrames * p->ulChannels * 2));
+}
+
+uint32_t R3SND_StreamQueued(R3SND_Stream hStream)
+{
+    r3s3_tdstPcmStream *p = r3s3_p_stPcm(hStream);
+    int iBytes;
+    if (p == NULL)
+        return 0;
+    iBytes = SDL_GetAudioStreamQueued(p->p_stStream);
+    return iBytes > 0 ? (uint32_t)iBytes / (p->ulChannels * 2) : 0;
+}
+
+void R3SND_StreamSetVolume(R3SND_Stream hStream, float xDecibel)
+{
+    r3s3_tdstPcmStream *p = r3s3_p_stPcm(hStream);
+    if (p != NULL)
+        SDL_SetAudioStreamGain(p->p_stStream, xDecibel <= -100.0f ? 0.0f : powf(10.0f, xDecibel / 20.0f));
+}
+
+void R3SND_StreamPause(R3SND_Stream hStream, int bPause)
+{
+    r3s3_tdstPcmStream *p = r3s3_p_stPcm(hStream);
+    if (p == NULL)
+        return;
+    if (bPause)
+        SDL_UnbindAudioStream(p->p_stStream);
+    else
+        SDL_BindAudioStream(SDL_GetAudioStreamDevice(r3s3_p_stStream), p->p_stStream);
+}
+
+void R3SND_StreamClose(R3SND_Stream hStream)
+{
+    r3s3_tdstPcmStream *p = r3s3_p_stPcm(hStream);
+    if (p == NULL)
+        return;
+    SDL_DestroyAudioStream(p->p_stStream);   /* délié par SDL */
+    p->p_stStream = NULL;
+}
+
+static void r3s3_vClosePcmStreams(void)
+{
+    for (int i = 0; i < R3S3_C_lNbPcmStreams; i++)
+        R3SND_StreamClose((R3SND_Stream)(i + 1));
 }

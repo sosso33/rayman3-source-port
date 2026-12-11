@@ -202,3 +202,15 @@ int R3SND_PollMarker(R3SND_Marker *p_stMarker)
     (void)p_stMarker;
     return 0;
 }
+
+/* ---- Flux PCM : pas de sortie (l'appelant suit l'horloge du système) ---- */
+R3SND_Stream R3SND_StreamOpen(uint32_t ulSampleRate, uint32_t ulChannels) { (void)ulSampleRate; (void)ulChannels; return 0; }
+int R3SND_StreamPush(R3SND_Stream hStream, const int16_t *a_wSamples, uint32_t ulFrames)
+{
+    (void)hStream; (void)a_wSamples; (void)ulFrames;
+    return 0;
+}
+uint32_t R3SND_StreamQueued(R3SND_Stream hStream) { (void)hStream; return 0; }
+void R3SND_StreamSetVolume(R3SND_Stream hStream, float xDecibel) { (void)hStream; (void)xDecibel; }
+void R3SND_StreamPause(R3SND_Stream hStream, int bPause) { (void)hStream; (void)bPause; }
+void R3SND_StreamClose(R3SND_Stream hStream) { (void)hStream; }

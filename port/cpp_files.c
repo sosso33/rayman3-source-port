@@ -16,6 +16,7 @@
 #include "host/r3_host.h"
 #include "r3_path.h"
 #include "sys/r3_sys.h"
+#include "video/r3_video.h"
 
 void *R3_New(size_t ulSize);
 void R3_Delete(void *p_vBlock);
@@ -162,11 +163,13 @@ void R3_CFile_SetExtension(r3_tdstCFile *f, const r3_tdstCString *p_stExt)
     f->szPath = s;
 }
 
+/* Le fichier devient son dossier ; comme un chemin HFS de dossier (« …:Videos: »), le chemin garde son séparateur
+ * final : le jeu y colle directement un nom (VIDSPE_fn_vMakeSmilFile) */
 void R3_CFile_SpecifyAsParent(r3_tdstCFile *f)
 {
     char *sep = r3_szLastSep(f->szPath);
     if (sep)
-        *sep = '\0';
+        sep[1] = '\0';
 }
 
 void R3_CFile_GetFullPath(r3_tdstCString *p_stResult, const r3_tdstCFile *f, uint32_t ePathStyle)
@@ -189,6 +192,12 @@ uint8_t R3_CFile_FileExists(const r3_tdstCFile *f)
 {
     char szHost[R3_C_ulMaxPath];
     R3SYS_Stat st;
+    /* chemin déjà traduit pour l'hôte (les CFile des vidéos viennent de CMacFilePath::GetMacPath) */
+    if (f->szPath[0] == '/') {
+        R3SYS_PathStat(f->szPath, &st);
+        if (st.bExists)
+            return !st.bIsDir;
+    }
     if (!R3_bHostPath(f->szPath, szHost, sizeof szHost))
         return 0;
     R3SYS_PathStat(szHost, &st);
@@ -214,14 +223,25 @@ void R3_CMacFilePath_Destroy(r3_tdstCMacFilePath *p, int16_t wFlags)
 }
 const char *R3_CMacFilePath_GetMacPath(const r3_tdstCMacFilePath *p) { return p->szHostPath; }
 
-/* ---- Vidéos : À FAIRE, couche vidéo abstraite (décodage des .mov/.mp4 du jeu). En attendant, la vidéo est
- * considérée comme jouée et finie. ---- */
+/* ---- Vidéos : lecteur du portage (port/video/r3_video.h) ; un film illisible est tenu pour joué ---- */
 uint8_t R3_CQuickTimeUtilities_PlayMovie(const r3_tdstCFile *p_stMovie, void *p_stWindow, const void *p_stRect,
                                          uint8_t bSkippable, uint8_t (*p_fnStop)(void))
 {
-    (void)p_stWindow; (void)p_stRect; (void)bSkippable; (void)p_fnStop;
+    (void)p_stWindow; (void)p_stRect;
     if (getenv("R3_TRACE_VIDEO"))
-        fprintf(stderr, "[vidéo] %s (non jouée : couche vidéo à écrire)\n", p_stMovie->szPath);
+        fprintf(stderr, "[vidéo] demandée : %s\n", p_stMovie->szPath);
+    if (getenv("R3_NO_VIDEO") != NULL)
+        return 1;
+    {   /* mise au point : R3_VIDEO_OVERRIDE=<chemin de l'hôte> joue ce film à la place du premier demandé */
+        static int bOverridden;
+        const char *szOverride = getenv("R3_VIDEO_OVERRIDE");
+        if (szOverride != NULL && !bOverridden) {
+            bOverridden = 1;
+            R3MOV_Play(szOverride, bSkippable, p_fnStop);
+            return 1;
+        }
+    }
+    R3MOV_Play(p_stMovie->szPath, bSkippable, p_fnStop);
     return 1;
 }
 uint8_t R3_CQuickTimeUtilities_StopMovieOnMouseOrKeyboard(void)

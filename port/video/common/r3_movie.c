@@ -1,0 +1,346 @@
+/*
+ * port/video/common/r3_movie.c — lecteur de films du portage (R3MOV_Play, port/video/r3_video.h) : sert
+ * CQuickTimeUtilities::PlayMovie (port/cpp_files.c). C standard ; parle seulement aux couches du portage :
+ * décodage (r3_video.h), affichage (r3_render.h, par l'émulation de Direct3D pour la cible), son (r3_sound.h),
+ * fenêtre et entrées (r3_host.h), temps et fichiers (r3_sys.h).
+ *
+ * Fichiers :
+ *   - .smil des vidéos Mac (« <nom>_<langue + 1>.smil ») : petit document SMIL à deux éléments, <audio src> (mp3 de
+ *     la langue) et <video src> (.mov sans son), chemins relatifs au .smil ;
+ *   - .mov et .mp4 Mac (MPEG-4 ou Sorenson, 320×240, son AAC ou PCM) ;
+ *   - .bik PC (Bink, 320×400 : image 4:3 de 320×300 au centre ; une piste de son par langue, dans l'ordre des
+ *     .smil). Meilleure image que le Mac : jouée à la place du film Mac quand un .bik de même nom (casse ignorée)
+ *     se trouve dans le dossier des vidéos PC (réglage PCVideosDir de Rayman3Port.ini, ou variable R3_VIDEO_PC_DIR)
+ *     ou à côté du film demandé ; VideoSource=mac (ou R3_VIDEO_SOURCE=mac) garde les films Mac.
+ * L'image occupe au centre de la fenêtre un rectangle à la forme du film (bandes noires autour) : 4:3 pour les films
+ * Mac 320×240 et PC 320×400 (eux-mêmes avec leurs bandes), 16:9 pour feral.mov (1024×576). L'horloge est celle du son joué (images en retard sautées) ; sans son, celle du système.
+ */
+#include "../r3_video.h"
+
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "../../host/r3_host.h"
+#include "../../render/r3_render.h"
+#include "../../sound/r3_sound.h"
+#include "../../sys/r3_sys.h"
+
+uint32_t GetPrivateProfileStringA(const char *, const char *, const char *, char *, uint32_t, const char *);
+
+#define R3MOV_C_lPath 1024
+#define R3MOV_C_szPrefsFile "\\Preferences\\Rayman3Port.ini"
+#define R3MOV_C_dAudioAhead 0.25        /* secondes de son poussées d'avance */
+#define R3MOV_C_ulAudioChunk 2048       /* images de son lues à la fois */
+
+static int r3mov_bTrace(void) { return getenv("R3_TRACE_VIDEO") != NULL; }
+
+/* Réglage : variable d'environnement, sinon clé de [Rayman3] dans Rayman3Port.ini */
+static void r3mov_vSetting(const char *szEnv, const char *szKey, char *szOut, uint32_t ulSize)
+{
+    const char *s = getenv(szEnv);
+    szOut[0] = '\0';
+    if (s != NULL)
+        snprintf(szOut, ulSize, "%s", s);
+    else
+        GetPrivateProfileStringA("Rayman3", szKey, "", szOut, ulSize, R3MOV_C_szPrefsFile);
+}
+
+/* Dossier (avec « / » final) et nom sans extension d'un chemin */
+static void r3mov_vSplit(const char *szPath, char *szDir, char *szBase)
+{
+    const char *p_cSlash = strrchr(szPath, '/'), *p_cName = p_cSlash ? p_cSlash + 1 : szPath, *p_cDot;
+    size_t n = (size_t)(p_cName - szPath);
+    memcpy(szDir, szPath, n);
+    szDir[n] = '\0';
+    snprintf(szBase, R3MOV_C_lPath, "%s", p_cName);
+    p_cDot = strrchr(szBase, '.');
+    if (p_cDot != NULL)
+        szBase[p_cDot - szBase] = '\0';
+}
+
+static int r3mov_bEndsWithNoCase(const char *s, const char *szEnd)
+{
+    size_t n = strlen(s), k = strlen(szEnd);
+    if (k > n)
+        return 0;
+    for (size_t i = 0; i < k; i++)
+        if (tolower((unsigned char)s[n - k + i]) != tolower((unsigned char)szEnd[i]))
+            return 0;
+    return 1;
+}
+
+/* Cherche szName (casse ignorée) dans szDir ; 1 et le chemin dans szOut si trouvé */
+static int r3mov_bFindNoCase(const char *szDir, const char *szName, char *szOut)
+{
+    R3SYS_Dir *p_stDir;
+    const char *szEntry;
+    int bIsDir, bFound = 0;
+    if (szDir[0] == '\0')
+        return 0;
+    p_stDir = R3SYS_DirOpen(szDir);
+    if (p_stDir == NULL)
+        return 0;
+    while (!bFound && (szEntry = R3SYS_DirNext(p_stDir, &bIsDir)) != NULL)
+        if (!bIsDir && strlen(szEntry) == strlen(szName) && r3mov_bEndsWithNoCase(szEntry, szName)) {
+            size_t n = strlen(szDir);
+            snprintf(szOut, R3MOV_C_lPath, "%s%s%s", szDir, n && szDir[n - 1] == '/' ? "" : "/", szEntry);
+            bFound = 1;
+        }
+    R3SYS_DirClose(p_stDir);
+    return bFound;
+}
+
+/* Valeur de l'attribut src du premier élément <szTag …> du texte ; 1 si trouvé */
+static int r3mov_bSmilSource(const char *szText, const char *szTag, char *szOut)
+{
+    char szOpen[32];
+    const char *p, *q;
+    snprintf(szOpen, sizeof szOpen, "<%s", szTag);
+    p = strstr(szText, szOpen);
+    if (p == NULL || (p = strstr(p, "src")) == NULL || (p = strchr(p, '"')) == NULL || (q = strchr(p + 1, '"')) == NULL)
+        return 0;
+    snprintf(szOut, R3MOV_C_lPath, "%.*s", (int)(q - p - 1), p + 1);
+    return 1;
+}
+
+/* Fichiers à jouer pour szHostPath : image, son séparé (ou vide), piste de son ; 1 si résolu */
+static int r3mov_bResolve(const char *szHostPath, char *szVideo, char *szAudio, int32_t *p_lTrack)
+{
+    char szDir[R3MOV_C_lPath], szBase[R3MOV_C_lPath], szSource[16], szPcDir[R3MOV_C_lPath], szBik[R3MOV_C_lPath + 8];
+    size_t n;
+    szAudio[0] = '\0';
+    *p_lTrack = 0;
+    snprintf(szVideo, R3MOV_C_lPath, "%s", szHostPath);
+    r3mov_vSplit(szHostPath, szDir, szBase);
+    if (r3mov_bEndsWithNoCase(szHostPath, ".smil")) {
+        char szText[4096], szSrc[R3MOV_C_lPath];
+        R3SYS_File *p_stFile = R3SYS_FileOpen(szHostPath, "rb");
+        size_t ulRead;
+        if (p_stFile == NULL)
+            return 0;
+        ulRead = R3SYS_FileRead(p_stFile, szText, sizeof szText - 1);
+        R3SYS_FileClose(p_stFile);
+        szText[ulRead] = '\0';
+        if (!r3mov_bSmilSource(szText, "video", szSrc))
+            return 0;
+        snprintf(szVideo, R3MOV_C_lPath, "%s%s", szDir, szSrc);
+        if (r3mov_bSmilSource(szText, "audio", szSrc))
+            snprintf(szAudio, R3MOV_C_lPath, "%s%s", szDir, szSrc);
+        /* « menu10_3 » : langue 3 (piste 2 d'un .bik), film « menu10 » */
+        n = strlen(szBase);
+        if (n > 2 && szBase[n - 2] == '_' && isdigit((unsigned char)szBase[n - 1])) {
+            *p_lTrack = szBase[n - 1] - '1';
+            szBase[n - 2] = '\0';
+        }
+    }
+    /* film PC de même nom */
+    r3mov_vSetting("R3_VIDEO_SOURCE", "VideoSource", szSource, sizeof szSource);
+    if (strcmp(szSource, "mac") != 0) {
+        snprintf(szBik, sizeof szBik, "%s.bik", szBase);
+        r3mov_vSetting("R3_VIDEO_PC_DIR", "PCVideosDir", szPcDir, sizeof szPcDir);
+        if (r3mov_bFindNoCase(szPcDir, szBik, szVideo) || r3mov_bFindNoCase(szDir, szBik, szVideo))
+            szAudio[0] = '\0';
+    }
+    return 1;
+}
+
+/* Sommet déjà transformé (XYZRHW) avec une coordonnée de texture */
+typedef struct r3mov_tdstVertex {
+    float x, y, z, rhw, u, v;
+} r3mov_tdstVertex;
+
+static void r3mov_vDraw(R3REN_Texture hTex, uint32_t ulW, uint32_t ulH, double dAspect)
+{
+    R3REN_State st;
+    R3REN_VertexLayout stLayout;
+    R3REN_Draw stDraw;
+    r3mov_tdstVertex a4_stQuad[4];
+    float x0, y0, x1, y1;
+    uint32_t ulDw = ulW, ulDh = ulH;
+    if (dAspect < 1.0)                    /* Bink PC 320×400 : 4:3 */
+        dAspect = 4.0 / 3.0;
+    if ((double)ulW > (double)ulH * dAspect)   /* à sa forme, au centre */
+        ulDw = (uint32_t)((double)ulH * dAspect + 0.5);
+    else
+        ulDh = (uint32_t)((double)ulW / dAspect + 0.5);
+    x0 = (float)((ulW - ulDw) / 2) - 0.5f;
+    y0 = (float)((ulH - ulDh) / 2) - 0.5f;
+    x1 = x0 + (float)ulDw;
+    y1 = y0 + (float)ulDh;
+    a4_stQuad[0] = (r3mov_tdstVertex){x0, y0, 0.0f, 1.0f, 0.0f, 0.0f};
+    a4_stQuad[1] = (r3mov_tdstVertex){x1, y0, 0.0f, 1.0f, 1.0f, 0.0f};
+    a4_stQuad[2] = (r3mov_tdstVertex){x0, y1, 0.0f, 1.0f, 0.0f, 1.0f};
+    a4_stQuad[3] = (r3mov_tdstVertex){x1, y1, 0.0f, 1.0f, 1.0f, 1.0f};
+
+    memset(&st, 0, sizeof st);
+    st.ucColorWriteMask = 0xF;
+    st.eZFunc = 8;                       /* D3DCMP_ALWAYS */
+    st.eCullMode = 1;                    /* D3DCULL_NONE */
+    st.eFillMode = 3;                    /* D3DFILL_SOLID */
+    st.eSrcBlend = 2;                    /* D3DBLEND_ONE */
+    st.eDestBlend = 1;                   /* D3DBLEND_ZERO */
+    st.eBlendOp = 1;                     /* D3DBLENDOP_ADD */
+    st.eAlphaFunc = 8;
+    st.ulStencilMask = st.ulStencilWriteMask = 0xFFFFFFFFu;
+    st.eStencilFunc = 8;
+    st.eStencilFail = st.eStencilZFail = st.eStencilPass = 1;   /* D3DSTENCILOP_KEEP */
+    st.eDiffuseSource = 1;               /* D3DMCS_COLOR1 */
+    st.eSpecularSource = 2;
+    st.a_stStage[0].eColorOp = st.a_stStage[0].eAlphaOp = 2;    /* D3DTOP_SELECTARG1 */
+    st.a_stStage[0].eColorArg1 = st.a_stStage[0].eAlphaArg1 = 2;   /* D3DTA_TEXTURE */
+    st.a_stStage[0].eColorArg2 = st.a_stStage[0].eAlphaArg2 = 0;   /* D3DTA_DIFFUSE */
+    st.a_stStage[0].eAddressU = st.a_stStage[0].eAddressV = 3;     /* D3DTADDRESS_CLAMP */
+    st.a_stStage[0].eMagFilter = st.a_stStage[0].eMinFilter = 2;   /* D3DTEXF_LINEAR */
+    st.a_stStage[0].hTexture = hTex;
+    for (int i = 1; i < R3REN_C_lMaxStages; i++) {
+        st.a_stStage[i].eColorOp = st.a_stStage[i].eAlphaOp = 1;   /* D3DTOP_DISABLE */
+        st.a_stStage[i].ucTexCoordIndex = (uint8_t)i;
+    }
+    R3REN_SetState(&st);
+
+    memset(&stLayout, 0, sizeof stLayout);
+    stLayout.a_stAttrib[R3REN_ATTR_POSITION].eType = R3REN_TYPE_FLOAT4;
+    stLayout.a_stAttrib[R3REN_ATTR_TEXCOORD0].eType = R3REN_TYPE_FLOAT2;
+    stLayout.a_stAttrib[R3REN_ATTR_TEXCOORD0].uwOffset = 16;
+    stLayout.bPreTransformed = 1;
+    stLayout.ucNbStreams = 1;
+    stLayout.a2_uwStride[0] = sizeof(r3mov_tdstVertex);
+    memset(&stDraw, 0, sizeof stDraw);
+    stDraw.ePrimitive = 5;               /* D3DPT_TRIANGLESTRIP */
+    stDraw.ulPrimitiveCount = 2;
+    stDraw.p_stLayout = &stLayout;
+    stDraw.a2_pvStream[0] = a4_stQuad;
+    stDraw.ulVertexCount = 4;
+    R3REN_Submit(&stDraw);
+}
+
+int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void))
+{
+    char szVideo[R3MOV_C_lPath], szAudio[R3MOV_C_lPath];
+    int32_t lTrack;
+    R3VID_Movie *p_stMovie;
+    R3VID_Info stInfo;
+    R3REN_Texture hTex;
+    R3SND_Stream hStream = 0;
+    uint32_t ulW, ulH, ulCh;
+    int16_t *a_wAudio = NULL;
+    uint64_t ullPushed = 0, ullStartUs, ullAudioEndUs = 0;
+    const uint8_t *p_ucPending = NULL;
+    uint32_t ulPendingPitch = 0;
+    double dPendingTime = 0.0, dAudioEndTime = 0.0;
+    int bVideoEnd = 0, bAudioEnd = 0, bArmed = 0, bStopped = 0;
+    uint64_t ullShown = 0;
+
+    if (!r3mov_bResolve(szHostPath, szVideo, szAudio, &lTrack))
+        return 0;
+    p_stMovie = R3VID_Open(szVideo, szAudio[0] ? szAudio : NULL, lTrack);
+    if (p_stMovie == NULL) {
+        if (r3mov_bTrace())
+            fprintf(stderr, "[vidéo] %s : ouverture impossible\n", szVideo);
+        return 0;
+    }
+    R3VID_GetInfo(p_stMovie, &stInfo);
+    if (r3mov_bTrace())
+        fprintf(stderr, "[vidéo] %s%s%s : %ux%u, %.2f i/s, %.1f s, son %u Hz × %u (piste %d sur %u)\n", szVideo,
+                szAudio[0] ? " + " : "", szAudio, stInfo.ulWidth, stInfo.ulHeight, stInfo.dFrameRate, stInfo.dDuration,
+                stInfo.ulSampleRate, stInfo.ulChannels, (int)lTrack + 1, stInfo.ulNbAudioTracks);
+    ulCh = stInfo.ulChannels ? stInfo.ulChannels : 1;
+    if (stInfo.ulSampleRate != 0) {
+        hStream = R3SND_StreamOpen(stInfo.ulSampleRate, ulCh);
+        a_wAudio = malloc((size_t)R3MOV_C_ulAudioChunk * ulCh * sizeof(int16_t));
+    }
+    if (hStream == 0 || a_wAudio == NULL)
+        bAudioEnd = 1;                   /* sans sortie de son : horloge du système, son non décodé */
+    R3D_vBeginExternalDisplay(&ulW, &ulH);
+    hTex = R3REN_TextureCreate(stInfo.ulWidth, stInfo.ulHeight, 1, 0);
+    ullStartUs = R3SYS_TimeMonotonicUs();
+
+    for (;;) {
+        double dClock;
+        R3HOST_PumpEvents();
+        if (R3HOST_IsQuitRequested())
+            break;
+        if (bSkippable && p_fnStop != NULL) {   /* touches relâchées d'abord : l'appui qui a lancé le film ne compte pas */
+            int bStop = p_fnStop() != 0;
+            if (!bArmed)
+                bArmed = !bStop;
+            else if (bStop) {
+                bStopped = 1;
+                break;
+            }
+        }
+        /* son poussé d'avance */
+        while (!bAudioEnd && (double)R3SND_StreamQueued(hStream) < R3MOV_C_dAudioAhead * stInfo.ulSampleRate) {
+            uint32_t n = R3VID_ReadAudio(p_stMovie, a_wAudio, R3MOV_C_ulAudioChunk);
+            if (n == 0) {
+                bAudioEnd = 1;
+                break;
+            }
+            R3SND_StreamPush(hStream, a_wAudio, n);
+            ullPushed += n;
+        }
+        /* horloge : son joué, puis le système après la fin du son */
+        if (hStream != 0 && a_wAudio != NULL) {
+            uint32_t ulQueued = R3SND_StreamQueued(hStream);
+            dClock = (double)(ullPushed - ulQueued) / stInfo.ulSampleRate;
+            if (bAudioEnd && ulQueued == 0) {
+                if (ullAudioEndUs == 0) {
+                    ullAudioEndUs = R3SYS_TimeMonotonicUs();
+                    dAudioEndTime = dClock;
+                }
+                dClock = dAudioEndTime + (double)(R3SYS_TimeMonotonicUs() - ullAudioEndUs) / 1e6;
+            }
+        } else
+            dClock = (double)(R3SYS_TimeMonotonicUs() - ullStartUs) / 1e6;
+        /* image : la dernière qui est due (les autres sont sautées) */
+        for (;;) {
+            if (p_ucPending == NULL && !bVideoEnd &&
+                !R3VID_NextFrame(p_stMovie, &p_ucPending, &ulPendingPitch, &dPendingTime)) {
+                bVideoEnd = 1;
+                p_ucPending = NULL;
+            }
+            if (p_ucPending == NULL || dPendingTime > dClock)
+                break;
+            ullShown++;
+            R3REN_TextureUpdate(hTex, 0, 0, 0, stInfo.ulWidth, stInfo.ulHeight, p_ucPending, ulPendingPitch);
+            p_ucPending = NULL;
+        }
+        if (bVideoEnd && (bAudioEnd && (hStream == 0 || R3SND_StreamQueued(hStream) == 0)))
+            break;
+        R3REN_BeginFrame();
+        R3REN_Clear(1, 0xFF000000u, 1.0f, 0, 0, NULL);
+        r3mov_vDraw(hTex, ulW, ulH, stInfo.dAspect);
+        R3REN_Present();
+        {   /* mise au point : R3_VIDEO_CAPTURE=<dossier>, une image du tampon arrière toutes les 5 s du film */
+            static uint64_t ullLastCapture;
+            if (ullShown < ullLastCapture)
+                ullLastCapture = 0;
+            const char *szCap = getenv("R3_VIDEO_CAPTURE");
+            if (szCap != NULL && ullShown > 0 && (ullShown == 1 || ullShown >= ullLastCapture + 125)) {
+                uint8_t *p_ucShot = malloc((size_t)ulW * ulH * 4);
+                char szShot[R3MOV_C_lPath];
+                ullLastCapture = ullShown;
+                if (p_ucShot != NULL && R3REN_ReadBackbuffer(p_ucShot, ulW * 4, ulW, ulH)) {
+                    static unsigned ulMovie;
+                    if (ullShown == 1)
+                        ulMovie++;
+                    snprintf(szShot, sizeof szShot, "%s/video%02u_%06llu.png", szCap, ulMovie, (unsigned long long)ullShown);
+                    R3REN_WritePNG(szShot, p_ucShot, ulW, ulH, ulW * 4);
+                }
+                free(p_ucShot);
+            }
+        }
+        R3SYS_SleepMs(1);
+    }
+    if (r3mov_bTrace())
+        fprintf(stderr, "[vidéo] fin%s : %llu images montrées, %.1f s\n", bStopped ? " (interrompue)" : "",
+                (unsigned long long)ullShown, (double)(R3SYS_TimeMonotonicUs() - ullStartUs) / 1e6);
+    R3SND_StreamClose(hStream);
+    free(a_wAudio);
+    R3REN_TextureDestroy(hTex);
+    R3D_vEndExternalDisplay();
+    R3VID_Close(p_stMovie);
+    return 1;
+}
