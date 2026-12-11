@@ -715,11 +715,21 @@ static void HIE_fn_vSinusEffectSetState(ubiU8 ucState)
     GLI_g_ucSinusEffectState = ucState;
 }
 
-/* Un module est envoyé s'il est visible pour le masque, dans l'un des deux modes, et pas caché */
+/* Test du masque avant d'envoyer un module (rlwinm. sur les bits 8, 6, 7 : 0x1cf98c, 0x1ce074, 0x1cf800, 0x1cf678,
+ * 0x1cec2c) : mode A avec le bit 0x02000000, ou mode B sans lui. Le reflet d'un miroir est envoyé avec le masque
+ * moins 0x2100000 (bit 0x02000000 retiré, SCT_fn_vSendSectorWhereIAmToViewportWithMirror) : seuls les modules du
+ * mode B y sont dessinés. */
+static ACP_tdxBool HIE_fn_bMaskSelectsModule(ubiS32 lMask)
+{
+    if ((lMask & HIE_C_lDrawMaskModeA) && (lMask & HIE_C_lDrawMaskVisible))
+        return 1;
+    return (lMask & HIE_C_lDrawMaskModeB) && !(lMask & HIE_C_lDrawMaskVisible);
+}
+
+/* Un module est envoyé si le masque le choisit (voir ci-dessus) et qu'il n'est pas caché */
 static ACP_tdxBool HIE_fn_bModuleIsDrawn(HIE_tdstSuperObject *hSO, ubiS32 lMask)
 {
-    return (lMask & HIE_C_lDrawMaskVisible) && (lMask & (HIE_C_lDrawMaskModeA | HIE_C_lDrawMaskModeB))
-           && !(hSO->ulFlags & HIE_C_Flag_Hidden);
+    return HIE_fn_bMaskSelectsModule(lMask) && !(hSO->ulFlags & HIE_C_Flag_Hidden);
 }
 
 /* 0x1cdf70 : envoie un objet superposé (et ses fils qui ne sont pas des acteurs) à la fenêtre fixe courante.
@@ -1405,8 +1415,8 @@ void HIE_fn_vSendCharacterToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_td
 
     /* ombre dynamique */
     p_st3dData = M_hEngineObject(hSO)->h_3dData;
-    if (p_st3dData->xShadowQuality == HIE_C_wShadowDynamic && (lDrawMask & HIE_C_lDrawMaskVisible)
-        && (lDrawMask & (HIE_C_lDrawMaskModeA | HIE_C_lDrawMaskModeB)) && (ulCustomBits & HIE_C_ulCustomBitDynShadow)
+    if (p_st3dData->xShadowQuality == HIE_C_wShadowDynamic && HIE_fn_bMaskSelectsModule(lDrawMask)
+        && (ulCustomBits & HIE_C_ulCustomBitDynShadow)
         && !(hSO->ulFlags & HIE_C_Flag_Hidden)) {
         MTH_tdxReal xSize = p_st3dData->xSHWHeight;
         MTH3D_tdstVector *p_stDir = &p_st3dData->stLightDirForDynamicShadow;
