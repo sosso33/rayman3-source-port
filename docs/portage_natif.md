@@ -1010,10 +1010,7 @@ Endgame 1 658. Environ 380 dessins par image, 30 à 60 pipelines, une seule pass
   empêche l'élimination des surfaces cachées : chaque couche superposée est calculée en entier. Essai (nuanceur
   sans `discard`, non gardé : il casse le test alpha) en 4K : Wood_10 10,5 → 3,6 ms, Knaar_70 13,8 → 8,9 ms,
   Swamp_60 9,2 → 6,4 ms.
-- **Mémoire** : empreinte d'environ 450 Mo (pic 530 Mo) dans Wood_10, dont ~190 Mo côté GPU, presque tous pris par
-  les anneaux de chaque image en vol (sommets 32 Mo, index 8 Mo, constantes 16 Mo, envois 32 Mo, × 2 images) ;
-  toutes les textures sont stockées en BGRA 8 bits, et la fausse Direct3D garde aussi une copie de chaque surface
-  en mémoire centrale.
+- **Mémoire** : empreinte d'environ 450 Mo dans Wood_10 au départ ; ramenée à 245 Mo (voir « Mémoire » ci-dessous).
 
 **Pistes d'optimisation**, par gain attendu :
 1. **Fait (2026-12-11)** : deux variantes du nuanceur de points, compilées du même source (`-DR3_NO_DISCARD`) ;
@@ -1026,7 +1023,7 @@ Endgame 1 658. Environ 380 dessins par image, 30 à 60 pipelines, une seule pass
    la place de l'interprétation par point des étages de texture de Direct3D 8.
 2. Pour les machines modestes (GPU mobiles, Raspberry Pi 5, consoles portables) : rendu interne à résolution
    réduite et mise à l'échelle à la présentation (le tampon arrière est déjà séparé de l'image d'échange) ; anneaux
-   dimensionnés au besoin réel (quelques Mo suffisent pour ~380 dessins) ; textures en 16 bits (R5G6B5, A4R4G4B4,
+   dimensionnés au besoin réel (fait, voir « Mémoire ») ; textures en 16 bits (R5G6B5, A4R4G4B4,
    A1R5G5B5, formats d'origine des données Mac) ou compressées (BC1-3, ASTC/ETC2 sur mobile) ; libérer la copie en
    mémoire centrale des textures qui ne sont plus verrouillées.
 3. Attachements de la passe : `loadOp` CLEAR ou DONT_CARE quand le jeu efface tout l'écran en début d'image, et
@@ -1048,3 +1045,43 @@ Endgame 1 658. Environ 380 dessins par image, 30 à 60 pipelines, une seule pass
   de sauts et la table des champs, définie ailleurs (`ai_fn2/aides.c`).
 - Restent à faire : la lecture des vidéos (couche vidéo abstraite, `port/cpp_files.c`), la partie de sortie des sons
   (`GetOutroPart`, dorsal SDL3), les opérations de texture approchées (`PREMODULATE`, `BUMPENVMAP`).
+
+## Mémoire (2026-12-11)
+
+Empreinte physique (`footprint`) dans Wood_10, 1024×768 : **446 Mo → 245 Mo**. Les configurations Mac conseillaient
+128 Mo (minimum) à 256 Mo de mémoire centrale et 16 Mo de mémoire vidéo.
+
+**Répartition avant** (`vmmap`, `malloc_history` avec `MallocStackLogging=1`) :
+- anneaux du rendu Vulkan : 176 Mo, réservés d'avance et entièrement résidents (mémoire partagée avec le GPU) :
+  sommets 32 Mo, index 8, constantes 16, transit 32, pour chacune des deux images en vol. Mesuré au plus haut sur
+  onze niveaux : 3,2 Mo de sommets, 0,2 d'index, 0,8 de constantes, 7 Mo de transit (chargements) ;
+- tampons d'arguments Metal de MoltenVK (jeux de descripteurs) : environ 45 Mo ;
+- images du GPU : 37,5 Mo de textures (BGRA 8 bits, mipmaps) et les cibles de rendu ;
+- côté jeu (malloc, ~95 Mo) : blocs du moteur aux tailles de l'original (binaire 18 Mo, temporaire du fixe 12 Mo,
+  temporaire du niveau 4,5 Mo…, ~39 Mo), zones du chargeur natif (données du fixe et du niveau traduites en
+  64 bits, ~28 Mo), copies des surfaces de texture de la fausse Direct3D (~30 Mo), tampons de sommets (~4 Mo) ;
+  le son ne pèse presque rien (~3 Mo, lecture en continu).
+
+**Fait** :
+- anneaux à 8 Mo (sommets), 1 Mo (index), 2 Mo (constantes), 8 Mo (transit) par image en vol, **agrandis à la
+  demande** (`r3v_ulAllocGrow` : tampon doublé, l'ancien libéré à la fin de l'image ; pour les constantes, nouveau
+  jeu de descripteurs ; message `[vulkan] anneau … agrandi`). Auparavant, un anneau plein faisait perdre le dessin
+  en silence. Vérifié en partant de 64 Ko : 26 agrandissements dans Wood_10, image complète ;
+- `MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS=0` posé au démarrage du rendu sur Apple (sans écraser une valeur de
+  l'utilisateur) : −45 Mo, et rendu un peu plus rapide (Wood_10 1024×768 : 1 272 → 1 614 i/s ; 4K : 3,6 → 3,4 ms
+  de GPU) ;
+- statistiques de mémoire dans `R3_RENDER_STATS` : anneaux au plus haut, images du GPU (actuelles et au plus
+  haut). Attention : la réserve d'horodatages des statistiques coûte elle-même ~40 Mo sous MoltenVK.
+
+**Répartition après** (Wood_10, sans statistiques) : 89 Mo d'images et mémoire privée du GPU (textures 37,5 Mo,
+cibles de rendu, pilote), 46 Mo de mémoire partagée avec le GPU (anneaux 38 Mo), 98 Mo de malloc (jeu, chargeur,
+copies des textures), le reste en code et données des bibliothèques. Autres niveaux : Knaar_70 224 Mo, Intro_15
+238 Mo, Sea_10 273 Mo. En 4K, le tampon arrière et la profondeur ajoutent ~70 Mo.
+
+**Pistes restantes** :
+- copies des surfaces de texture gardées par la fausse Direct3D après envoi au GPU (~30 Mo) : les libérer pour les
+  textures qui ne sont plus verrouillées (le jeu relit rarement une texture) ;
+- textures en 16 bits sur le GPU quand la source l'est (R5G6B5, A4R4G4B4, A1R5G5B5) : ~moitié des 37 Mo ;
+- blocs du moteur : le bloc « binaire » (18 Mo) sert au chargement de l'original ; avec le chargeur natif, une
+  partie pourrait ne plus servir (à mesurer avant d'y toucher : ce sont des tailles de l'original) ;
+- les données du niveau sont plus grosses en 64 bits (pointeurs de 8 octets) : inévitable (surcoût non mesuré).

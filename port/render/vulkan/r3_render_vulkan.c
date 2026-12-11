@@ -40,10 +40,14 @@ static const uint32_t r3v_a_ulFragNoDiscardSpv[] = {   /* même nuanceur sans di
 };
 
 #define R3V_C_lFrames 2
-#define R3V_C_ulVertexRing (32u << 20)
-#define R3V_C_ulIndexRing (8u << 20)
-#define R3V_C_ulUniformRing (16u << 20)
-#define R3V_C_ulStagingRing (32u << 20)
+/* Anneaux de chaque image en vol, à leur taille de départ : mesuré au plus haut (onze niveaux, 2026-12-11) 3,2 Mo
+ * de sommets, 0,2 Mo d'index, 0,8 Mo de constantes, 7 Mo de transit (chargements). Un anneau plein est agrandi
+ * (r3v_ulAllocGrow : taille doublée, l'ancien tampon libéré quand l'image est finie) ; le transit est d'abord vidé. */
+#define R3V_C_ulVertexRing (8u << 20)
+#define R3V_C_ulIndexRing (1u << 20)
+#define R3V_C_ulUniformRing (2u << 20)
+#define R3V_C_ulStagingRing (8u << 20)
+#define R3V_C_lMaxUniformSets 32                /* jeux de constantes : un par image en vol, plus les agrandissements */
 #define R3V_C_lPipelineSlots 4096
 #define R3V_C_lSamplerSlots 256
 #define R3V_C_lMaxGarbage 4096
@@ -83,13 +87,14 @@ typedef struct r3v_tdstBuffer {
     VkBuffer hBuffer;
     VkDeviceMemory hMemory;
     uint8_t *p_ucMapped;
-    VkDeviceSize ulSize, ulUsed;
+    VkDeviceSize ulSize, ulUsed, ulPeak;       /* ulPeak : plus haut remplissage d'une image (statistiques) */
 } r3v_tdstBuffer;
 
 typedef struct r3v_tdstImage {
     VkImage hImage;
     VkDeviceMemory hMemory;
     VkImageView hView;
+    VkDeviceSize ulBytes;                      /* mémoire réservée (statistiques) */
 } r3v_tdstImage;
 
 typedef struct r3v_tdstTexture {
@@ -203,7 +208,8 @@ static struct {
     double dLastStatTime, dSubmitTime, dPresentTime;
     VkQueryPool hTimeQueries;                  /* deux horodatages par image en vol : début et fin du travail GPU */
     double dGpuTime;
-    uint64_t ullGpuFrames, ullPasses;          /* passes de rendu ouvertes (statistiques) */
+    uint64_t ullGpuFrames, ullPasses;
+    uint64_t ullImageBytes, ullImagePeak;      /* mémoire des images (textures, cibles), actuelle et au plus haut */          /* passes de rendu ouvertes (statistiques) */
     uint64_t ullLastStatFrames;
     uint32_t ulDebugMessages;
 } g;
@@ -269,6 +275,8 @@ static VkDeviceSize r3v_ulAlloc(r3v_tdstBuffer *b, VkDeviceSize ulSize, VkDevice
     if (o + ulSize > b->ulSize)
         return UINT64_MAX;
     b->ulUsed = o + ulSize;
+    if (b->ulUsed > b->ulPeak)
+        b->ulPeak = b->ulUsed;
     return o;
 }
 
@@ -301,6 +309,8 @@ static int r3v_bCreateImage(r3v_tdstImage *p_stImg, uint32_t w, uint32_t h, uint
     if (vkAllocateMemory(g.hDevice, &stAlloc, NULL, &p_stImg->hMemory) != VK_SUCCESS)
         return 0;
     vkBindImageMemory(g.hDevice, p_stImg->hImage, p_stImg->hMemory, 0);
+    p_stImg->ulBytes = stReq.size;
+    g.ullImageBytes += stReq.size;
     stView.image = p_stImg->hImage;
     stView.viewType = VK_IMAGE_VIEW_TYPE_2D;
     stView.format = eFormat;
@@ -318,6 +328,7 @@ static void r3v_vDestroyImage(r3v_tdstImage *p_stImg)
         vkDestroyImage(g.hDevice, p_stImg->hImage, NULL);
     if (p_stImg->hMemory)
         vkFreeMemory(g.hDevice, p_stImg->hMemory, NULL);
+    g.ullImageBytes -= p_stImg->ulBytes;
     memset(p_stImg, 0, sizeof *p_stImg);
 }
 
@@ -382,6 +393,54 @@ static r3v_tdstGarbage *r3v_p_stGarbage(void)
     }
     memset(&f->a_stGarbage[f->iNbGarbage], 0, sizeof f->a_stGarbage[0]);
     return &f->a_stGarbage[f->iNbGarbage++];
+}
+
+/* Réserve dans un anneau de l'image courante ; s'il est plein, le remplace par un tampon deux fois plus grand (au
+ * moins assez pour la demande). L'ancien va aux déchets de l'image : les dessins déjà enregistrés s'en servent
+ * jusqu'à la fin de l'image. Pour les constantes, un nouveau jeu de descripteurs désigne le nouveau tampon. */
+static VkDeviceSize r3v_ulAllocGrow(r3v_tdstBuffer *b, VkDeviceSize ulSize, VkDeviceSize ulAlign,
+                                    VkBufferUsageFlags ulUsage, const char *szName)
+{
+    r3v_tdstFrame *f = &g.a_stFrame[g.iFrame];
+    VkDeviceSize o = r3v_ulAlloc(b, ulSize, ulAlign), ulNew, ulPeak;
+    r3v_tdstBuffer stNew;
+    VkDescriptorSet hSet = VK_NULL_HANDLE;
+    if (o != UINT64_MAX)
+        return o;
+    ulNew = b->ulSize * 2;
+    while (ulNew < ulSize + ulAlign)
+        ulNew *= 2;
+    memset(&stNew, 0, sizeof stNew);
+    if (!r3v_bCreateBuffer(&stNew, ulNew, ulUsage))
+        return UINT64_MAX;
+    if (b == &f->stUniform) {
+        VkDescriptorSetAllocateInfo stSet = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+        VkDescriptorBufferInfo stBuf;
+        VkWriteDescriptorSet stWrite = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+        stSet.descriptorPool = g.hUniformPool;
+        stSet.descriptorSetCount = 1;
+        stSet.pSetLayouts = &g.hUniformLayout;
+        if (vkAllocateDescriptorSets(g.hDevice, &stSet, &hSet) != VK_SUCCESS) {
+            r3v_vDestroyBuffer(&stNew);
+            return UINT64_MAX;
+        }
+        stBuf.buffer = stNew.hBuffer;
+        stBuf.offset = 0;
+        stBuf.range = sizeof(r3v_tdstUniforms);
+        stWrite.dstSet = hSet;
+        stWrite.descriptorCount = 1;
+        stWrite.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
+        stWrite.pBufferInfo = &stBuf;
+        vkUpdateDescriptorSets(g.hDevice, 1, &stWrite, 0, NULL);
+        f->hUniformSet = hSet;               /* l'ancien jeu reste dans la réserve (agrandissements rares) */
+    }
+    fprintf(stderr, "[vulkan] anneau %s agrandi : %llu → %llu Ko\n", szName, (unsigned long long)(b->ulSize >> 10),
+            (unsigned long long)(ulNew >> 10));
+    ulPeak = b->ulPeak;
+    r3v_p_stGarbage()->stBuffer = *b;
+    *b = stNew;
+    b->ulPeak = ulPeak;
+    return r3v_ulAlloc(b, ulSize, ulAlign);
 }
 
 static void r3v_vBeginCmd(VkCommandBuffer hCmd)
@@ -548,7 +607,7 @@ void R3REN_TextureUpdate(R3REN_Texture hTex, uint32_t ulLevel, uint32_t ulX, uin
     o = r3v_ulAlloc(&f->stStaging, ulSize, 16);
     if (o == UINT64_MAX) {
         r3v_vFlushUploads();
-        o = r3v_ulAlloc(&f->stStaging, ulSize, 16);
+        o = r3v_ulAllocGrow(&f->stStaging, ulSize, 16, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, "de transit");
         if (o == UINT64_MAX)
             return;
     }
@@ -1137,7 +1196,7 @@ static void r3v_vSubmit(const R3REN_Draw *d)
             a3_ulOffsets[i] = 0;
             continue;
         }
-        o = r3v_ulAlloc(&f->stVertex, ulBytes, 16);
+        o = r3v_ulAllocGrow(&f->stVertex, ulBytes, 16, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, "des sommets");
         if (o == UINT64_MAX)
             return;
         memcpy(f->stVertex.p_ucMapped + o, (const uint8_t *)d->a2_pvStream[i] + (size_t)d->ulFirstVertex * l->a2_uwStride[i],
@@ -1151,7 +1210,7 @@ static void r3v_vSubmit(const R3REN_Draw *d)
     /* index (éventails : convertis en listes de triangles) */
     if (bFan) {
         uint32_t n = d->ulPrimitiveCount;
-        VkDeviceSize o = r3v_ulAlloc(&f->stIndex, (VkDeviceSize)n * 6, 4);
+        VkDeviceSize o = r3v_ulAllocGrow(&f->stIndex, (VkDeviceSize)n * 6, 4, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, "des index");
         uint16_t *w;
         if (o == UINT64_MAX)
             return;
@@ -1168,7 +1227,8 @@ static void r3v_vSubmit(const R3REN_Draw *d)
         ulNbIdx = 3 * n;
         vkCmdBindIndexBuffer(hCmd, f->stIndex.hBuffer, o, VK_INDEX_TYPE_UINT16);
     } else if (p_uwIdx) {
-        VkDeviceSize o = r3v_ulAlloc(&f->stIndex, (VkDeviceSize)ulNbIdx * 2, 4);
+        VkDeviceSize o = r3v_ulAllocGrow(&f->stIndex, (VkDeviceSize)ulNbIdx * 2, 4, VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
+                                         "des index");
         if (o == UINT64_MAX)
             return;
         memcpy(f->stIndex.p_ucMapped + o, p_uwIdx, (size_t)ulNbIdx * 2);
@@ -1176,7 +1236,8 @@ static void r3v_vSubmit(const R3REN_Draw *d)
     }
 
     /* uniformes */
-    ulUni = r3v_ulAlloc(&f->stUniform, sizeof(r3v_tdstUniforms), g.stProps.limits.minUniformBufferOffsetAlignment);
+    ulUni = r3v_ulAllocGrow(&f->stUniform, sizeof(r3v_tdstUniforms), g.stProps.limits.minUniformBufferOffsetAlignment,
+                            VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, "des constantes");
     if (ulUni == UINT64_MAX)
         return;
     r3v_vFillUniforms((r3v_tdstUniforms *)(f->stUniform.p_ucMapped + ulUni), l);
@@ -1380,6 +1441,23 @@ static void r3v_vStatsTick(void)
     if (!g.bStatsOn || g.stStats.ullFrames % 300 != 0)
         return;
     t = r3v_dNow();
+    if (g.ullImageBytes > g.ullImagePeak)
+        g.ullImagePeak = g.ullImageBytes;
+    {   /* mémoire : plus haut remplissage des anneaux d'une image depuis le début, images du GPU */
+        VkDeviceSize a4_ulPeak[4] = {0, 0, 0, 0};
+        for (int i = 0; i < R3V_C_lFrames; i++) {
+            const r3v_tdstFrame *f = &g.a_stFrame[i];
+            const r3v_tdstBuffer *a4_p[4] = {&f->stVertex, &f->stIndex, &f->stUniform, &f->stStaging};
+            for (int k = 0; k < 4; k++)
+                if (a4_p[k]->ulPeak > a4_ulPeak[k])
+                    a4_ulPeak[k] = a4_p[k]->ulPeak;
+        }
+        fprintf(stderr, "[vulkan] mémoire : anneaux au plus haut sommets %llu Ko, index %llu Ko, constantes %llu Ko, "
+                "transit %llu Ko ; images %.1f Mo (au plus haut %.1f Mo)\n",
+                (unsigned long long)(a4_ulPeak[0] >> 10), (unsigned long long)(a4_ulPeak[1] >> 10),
+                (unsigned long long)(a4_ulPeak[2] >> 10), (unsigned long long)(a4_ulPeak[3] >> 10),
+                (double)g.ullImageBytes / 1048576.0, (double)g.ullImagePeak / 1048576.0);
+    }
     if (g.dLastStatTime > 0.0) {
         double n = (double)(g.stStats.ullFrames - g.ullLastStatFrames);
         fprintf(stderr, "[vulkan] image %llu : %.1f images/s, dorsal %.2f ms/image (dessins %.2f, présentation %.2f), "
@@ -1793,7 +1871,7 @@ static int r3v_bCreateFrames(void)
 {
     VkCommandPoolCreateInfo stPool = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
     VkCommandBufferAllocateInfo stAlloc = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
-    VkDescriptorPoolSize stSize = {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, R3V_C_lFrames};
+    VkDescriptorPoolSize stSize = {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, R3V_C_lMaxUniformSets};
     VkDescriptorPoolCreateInfo stDP = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     VkFenceCreateInfo stFence = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
     VkSemaphoreCreateInfo stSem = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
@@ -1801,7 +1879,7 @@ static int r3v_bCreateFrames(void)
     stPool.queueFamilyIndex = g.ulQueueFamily;
     if (vkCreateCommandPool(g.hDevice, &stPool, NULL, &g.hCmdPool) != VK_SUCCESS)
         return 0;
-    stDP.maxSets = R3V_C_lFrames;
+    stDP.maxSets = R3V_C_lMaxUniformSets;
     stDP.poolSizeCount = 1;
     stDP.pPoolSizes = &stSize;
     if (vkCreateDescriptorPool(g.hDevice, &stDP, NULL, &g.hUniformPool) != VK_SUCCESS)
@@ -1861,6 +1939,12 @@ int R3REN_Init(void *p_vHostWindow, uint32_t ulWidth, uint32_t ulHeight, int bFu
     g.ulWidth = ulWidth;
     g.ulHeight = ulHeight;
     g.bStatsOn = getenv("R3_RENDER_STATS") != NULL;
+    /* MoltenVK : sans tampons d'arguments Metal (nos jeux de descripteurs sont petits : 4 textures, 1 bloc de
+     * constantes). Mesuré dans Wood_10 : 47 Mo de mémoire graphique en moins et un rendu un peu plus rapide. Une
+     * valeur déjà posée par l'utilisateur est gardée ; Apple seulement (MoltenVK). */
+#if defined(__APPLE__)
+    setenv("MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS", "0", 0);
+#endif
     if (!r3v_bCreateInstance(szVal && *szVal && *szVal != '0', &bSurface))
         return 0;
     if (bSurface && p_vHostWindow) {
