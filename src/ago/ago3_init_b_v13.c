@@ -1187,6 +1187,18 @@ void AGO3_ScrollMatUV_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tds
 #define AGO3_C_ulFistNbSides 2
 #define AGO3_C_ulFistNbSprites 50             /* sprites de chaque côté */
 #define AGO3_C_ulFistSpriteMask 63            /* sic : indices pris modulo 64 (voir AGO3_FistSmoke) */
+/* Indice précédent / suivant d'un sprite. Original : modulo 64 (les sprites 50 à 63 du côté 1 débordent de l'objet,
+ * et le parcours de Process, modulo 50, part alors au-delà). En natif, modulo 50 partout : ce débordement écrasait
+ * les objets voisins du tas AGO2_MEM (table de méthodes, plantage dans AGO3_vBurryDiedParts). Même code PowerPC. */
+#ifdef R3_NATIVE
+#define AGO3_C_ulFistLastIndex (AGO3_C_ulFistNbSprites - 1)
+#define AGO3_M_FistPrev(i) ((i) == 0 ? AGO3_C_ulFistNbSprites - 1 : (i) - 1)
+#define AGO3_M_FistNext(i) ((i) + 1 == AGO3_C_ulFistNbSprites ? 0 : (i) + 1)
+#else
+#define AGO3_C_ulFistLastIndex AGO3_C_ulFistSpriteMask
+#define AGO3_M_FistPrev(i) (((i) + AGO3_C_ulFistSpriteMask) & AGO3_C_ulFistSpriteMask)
+#define AGO3_M_FistNext(i) (((i) + 1) & AGO3_C_ulFistSpriteMask)
+#endif
 #define AGO3_C_ulFistMaxSteps 5
 #define AGO3_C_xFistSpriteUnknown04 300.0f
 #define AGO3_C_xFistSideOffset 0.02f          /* décalage latéral des anneaux, et Z de base des côtés */
@@ -1269,7 +1281,7 @@ void AGO3_FistSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstV
 
     if (p_stThis->a2_ulCount[ulSide] != 0) {
         AGO3_tdstFSSpriteData *p_stPrev = &p_stThis->a2_a50_stSprites[ulSide][0] +
-                                          (ulIndex == 0 ? AGO3_C_ulFistSpriteMask : ulIndex - 1);
+                                          (ulIndex == 0 ? AGO3_C_ulFistLastIndex : ulIndex - 1);
         MTH_tdxReal xDX, xDY, xDZ, xStep, xT;
         ubiU32 ulNb = AGO3_fn_ulFistNbSteps();
 
@@ -1345,7 +1357,7 @@ void AGO3_FistSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstV
     }
 
     p_stThis->a2_ulCurrent[ulSide] = p_stThis->a2_ulCurrent[ulSide] + 1;
-    if (p_stThis->a2_ulCurrent[ulSide] == AGO3_C_ulFistSpriteMask + 1)
+    if (p_stThis->a2_ulCurrent[ulSide] == AGO3_C_ulFistLastIndex + 1)
         p_stThis->a2_ulCurrent[ulSide] = 0;
     p_stThis->a2_ulCount[ulSide] = p_stThis->a2_ulCount[ulSide] + 1;
 }
@@ -1394,7 +1406,7 @@ void AGO3_TurningFistSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3
 
     if (p_stThis->a2_ulCount[ulSide] != 0) {
         AGO3_tdstTFSSpriteData *p_stPrev = &p_stThis->a2_a50_stSprites[ulSide][0] +
-                                           ((ulIndex + AGO3_C_ulFistSpriteMask) & AGO3_C_ulFistSpriteMask);
+                                           AGO3_M_FistPrev(ulIndex);
         MTH_tdxReal xStep, xT;
         ubiU32 ulNb = AGO3_fn_ulFistNbSteps(), i;
 
@@ -1459,7 +1471,7 @@ void AGO3_TurningFistSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3
         p_stSprite->a6_stRing[j].xZ = p_stPos1->xZ + stPoint.xZ;
     }
 
-    p_stThis->a2_ulCurrent[ulSide] = (p_stThis->a2_ulCurrent[ulSide] + 1) & AGO3_C_ulFistSpriteMask;
+    p_stThis->a2_ulCurrent[ulSide] = AGO3_M_FistNext(p_stThis->a2_ulCurrent[ulSide]);
     p_stThis->a2_ulCount[ulSide] = p_stThis->a2_ulCount[ulSide] + 1;
 }
 

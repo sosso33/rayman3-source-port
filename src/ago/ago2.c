@@ -22,6 +22,15 @@ extern ubiU32 AGO2_g_ulNbMemBlocks;
 
 /* ---- AGO2_MEM ---- */
 
+#ifdef R3_NATIVE
+/* mise au point du tas (port/glue/r3_agocheck.c) : tailles demandées, empoisonnement ASan hors des données des blocs */
+void R3N_fn_vAgoMemNoteAlloc(ubiU32 ulHandle, ubiU32 ulSize);
+void R3N_fn_vAgoMemUnpoison(void);
+void R3N_fn_vAgoMemRepoison(void);
+void R3N_fn_vAgoMemNoteShrink(void);
+void R3N_fn_vAgoMemNoteFree(ubiU32 ulHandle, void *p_vCaller);
+#endif
+
 /* 0x21ff0 : données du bloc d'une poignée (après l'en-tête de 16 octets), NULL si la poignée est inconnue */
 void *AGO2_MEM_GetPointerFromHandle(ubiU32 ulHandle)
 {
@@ -45,6 +54,9 @@ ubiU8 *AGO2_MEM_Init(void)
     AGO2_g_a_stFreeZones[0].p_ucStart = AGO2_g_a_ucMemHeap;
     AGO2_g_a_stFreeZones[0].p_ucEnd = AGO2_g_a_ucMemHeap + AGO2_C_ulMemHeapSize;
     AGO2_g_a_stFreeZones[0].ulSize = AGO2_C_ulMemHeapSize;
+#ifdef R3_NATIVE
+    R3N_fn_vAgoMemRepoison();
+#endif
     return AGO2_g_a_ucMemHeap + AGO2_C_ulMemHeapSize;
 }
 
@@ -60,6 +72,9 @@ ubiU8 *AGO2_MEM_Shrink(void)
     ACP_tdxBool bFound;
     ubiU32 i, ulFree;
 
+#ifdef R3_NATIVE
+    R3N_fn_vAgoMemUnpoison();
+#endif
     AGO2_g_ulNbFreeZones = 1;
     p_stZone->p_ucStart = AGO2_g_a_ucMemHeap;
     p_stZone->p_ucEnd = AGO2_g_a_ucMemHeap + AGO2_C_ulMemHeapSize;
@@ -109,6 +124,10 @@ ubiU8 *AGO2_MEM_Shrink(void)
     p_stZone->ulSize = ulFree;
     if (ulFree == 0)
         AGO2_g_ulNbFreeZones = 0;
+#ifdef R3_NATIVE
+    R3N_fn_vAgoMemNoteShrink();
+    R3N_fn_vAgoMemRepoison();
+#endif
     return p_stZone->p_ucStart;
 }
 
@@ -885,6 +904,9 @@ ubiU32 AGO2_MEM_Alloc(ubiU32 ulSize)
         }
     }
     AGO2_g_a_stMemBlocks[AGO2_g_ulNbMemBlocks].p_ucBlock = AGO2_g_a_stFreeZones[ulBest].p_ucStart;
+#ifdef R3_NATIVE
+    R3N_fn_vAgoMemUnpoison();
+#endif
     memset(AGO2_g_a_stFreeZones[ulBest].p_ucStart, 0, ulBlockSize);
     ulNbBlocks = AGO2_g_ulNbMemBlocks;
     ulHandle = AGO2_g_ulNextHandle;
@@ -898,6 +920,10 @@ ubiU32 AGO2_MEM_Alloc(ubiU32 ulSize)
     ulHandle = AGO2_g_ulNextHandle;
     AGO2_g_ulNextHandle = ulHandle + 1;
     AGO2_g_a_stFreeZones[ulBest].ulSize -= ulBlockSize;
+#ifdef R3_NATIVE
+    R3N_fn_vAgoMemNoteAlloc(ulHandle, ulSize);
+    R3N_fn_vAgoMemRepoison();
+#endif
     return ulHandle;
 }
 
@@ -913,6 +939,9 @@ void AGO2_MEM_FreeFromHandle(ubiU32 ulHandle)
     ubiU8 *p_ucStart, *p_ucEnd;
     ubiU32 i, k;
 
+#ifdef R3_NATIVE
+    R3N_fn_vAgoMemNoteFree(ulHandle, __builtin_return_address(0));
+#endif
     for (i = 0; i < ulNbBlocks && ulHandle != AGO2_g_a_stMemBlocks[i].ulHandle; i++)
         ;
     if (i == ulNbBlocks) {
@@ -965,6 +994,9 @@ void AGO2_MEM_FreeFromHandle(ubiU32 ulHandle)
         AGO2_g_a_stMemBlocks[k - 1].p_ucBlock = AGO2_g_a_stMemBlocks[k].p_ucBlock;
     }
     AGO2_g_ulNbMemBlocks = AGO2_g_ulNbMemBlocks - 1;
+#ifdef R3_NATIVE
+    R3N_fn_vAgoMemRepoison();
+#endif
 }
 
 /* ---- AGO3 : objets repérés par leur poignée AGO2_MEM ---- */

@@ -893,6 +893,21 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   tronquée à 32 bits, puis déréférencée par `SND_fn_bIsSoundPlaying`. Elle passe maintenant par `pValue` et un
   `R3_uintptr_t` ; en natif, `SND_fn_bIsSoundPlaying` retrouve l'événement de la colle par `R3_SND_pstEventFromRef`
   (comme les requêtes de son). Assembleur PowerPC inchangé.
+- **Plantage dans `AGO3_vBurryDiedParts`** (Intro_15, adresse fautive 0x100000010) : la table de méthodes d'un objet
+  AGO3 était écrasée par la fumée des poings. Les Init d'`AGO3_FistSmoke` et d'`AGO3_TurningFistSmoke` prennent
+  l'indice des sprites modulo 64 pour 50 sprites par côté (bogue de l'original, `cmplwi 64` à 0x2d6bc) : les sprites 50
+  à 63 du côté 1 sortent de l'objet, et le parcours de Process, qui revient à 0 au rang 50, part au-delà. Les booléens
+  `a6_bBelow` (0 puis 1) tombaient sur la table du bloc voisin (0x100000000), lue au DesInit. En natif, les indices
+  tournent modulo 50 partout (`AGO3_M_FistNext`/`AGO3_M_FistPrev`). Autres écarts natifs dans le tas AGO2_MEM, relevés
+  en comparant les dispositions 64 et 32 bits des vues AGO3 : `AGO3_HurricaneUpper` (0x5d0 octets pour 0x4b0 alloués)
+  et `AGO3_LightExplosion` (+8) reçoivent la place de leur structure native ; les vues d'`AGO3_vAddPart` pour
+  LightExplosion, SnowEffect et LinkChainComputing ignoraient un pointeur placé avant leurs champs. Code PowerPC
+  inchangé. Outils (`port/glue/r3_agocheck.c`) : `R3_AGO_CHECK=1` vérifie la table des blocs AGO2_MEM avant et après
+  chaque étape d'`AGO_vProcessAllParts` et signale la première incohérence (trame, étape, classe du bloc précédent) ;
+  en ASan, le tas est empoisonné hors des données des blocs ; `R3_AGO_TEST=fist` reproduit le débordement. Restent,
+  comme dans l'original : `AGO3_g_p_vTurningFistSmoke` (pointeur brut, périmé après `AGO2_MEM_Shrink`),
+  `AGO3_SimpleSparks_vInit` (garde `this` pendant `AGO2_MEM_Alloc`), et une lecture hors de
+  `AGO3_a10_stScoreDigitUV[10]` dans `AGO3_DigitalScoreDisplay_vDisplayScore`.
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

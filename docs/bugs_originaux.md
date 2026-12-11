@@ -164,7 +164,7 @@ Vague 13 :
 
 | Fonction | Adresse | Fichier | Ce que fait l'original | Ce qui était sans doute voulu |
 |---|---|---|---|---|
-| `AGO3_FistSmoke::Init`, `AGO3_TurningFistSmoke::Init` | 0x2d090, 0x2deb0 | `src/ago/ago3_init_b_v13.c` | l'indice de sprite revient à 0 après 64, mais chaque côté n'a que 50 sprites : les sprites 50 à 63 du côté 0 écrasent ceux du côté 1, ceux du côté 1 dépassent l'objet | revenir après 50 |
+| `AGO3_FistSmoke::Init`, `AGO3_TurningFistSmoke::Init` | 0x2d090, 0x2deb0 | `src/ago/ago3_init_b_v13.c` | l'indice de sprite revient à 0 après 64, mais chaque côté n'a que 50 sprites : les sprites 50 à 63 du côté 0 écrasent ceux du côté 1, ceux du côté 1 dépassent l'objet | revenir après 50 ; **corrigé en natif** (indices modulo 50 : débordement qui écrasait la table de méthodes de l'objet voisin) |
 | `AGO3_DigitalScoreDisplay::Init` | 0x27fd0 | `src/ago/ago3_init_b_v13.c` | +0x48 (`ulNbDigits`) reçoit la coordonnée Z puis est aussitôt écrasé par un drapeau 0/1 : le fond (≥ 3 chiffres) n'est jamais dessiné après Init | deux champs distincts |
 | `AGO3_CustomRipple::Init` | 0x25e80 | `src/ago/ago3_init_a_v13.c` | trois `bt eq` sur le même test `X == 0` : un axe (0, y, z) tue l'effet | tester le vecteur nul (X, Y, Z) |
 | `AGO3_Smoke::Init` | 0x2fe20 | `src/ago/ago3_init_a_v13.c` | `rand()` tiré puis remplacé par la constante 40 | — |

@@ -44,6 +44,15 @@ extern ubiU32 AGO3_g_ulWaveEnvelopedFist2Handle;
 #define AGO3_C_ulFistNbSprites 50             /* sprites de chaque côté */
 #define AGO3_C_ulFistIndexMask 63             /* sic : indices pris modulo 64 par Init et à la mort d'un sprite, mais
                                                * modulo 50 par le parcours (voir AGO3_FistSmoke_vInit) */
+/* Natif : modulo 50 partout (voir AGO3_M_FistNext dans ago3_init_b_v13.c : le débordement de l'original écrasait les
+ * objets voisins du tas). Même code PowerPC. */
+#ifdef R3_NATIVE
+#define AGO3_C_ulFistLastIndex (AGO3_C_ulFistNbSprites - 1)
+#define AGO3_M_FistNext(i) ((i) + 1 == AGO3_C_ulFistNbSprites ? 0 : (i) + 1)
+#else
+#define AGO3_C_ulFistLastIndex AGO3_C_ulFistIndexMask
+#define AGO3_M_FistNext(i) (((i) + 1) & AGO3_C_ulFistIndexMask)
+#endif
 #define AGO3_C_ulFistNbRings 6
 #define AGO3_C_ulFistNbRingPoints 6
 #define AGO3_C_ulFistNbPointsA 3              /* points 0 à 2 poussés par le premier C_Vector, 3 à 5 par le second */
@@ -158,7 +167,7 @@ static void AGO3_fn_vAgeFistSprite(ubiU32 *p_ulCount, ubiU32 *p_ulOldest, AGO3_t
 {
     if (!(p_stSprite->xAlpha > 0.0f)) {
         *p_ulCount = *p_ulCount - 1;
-        *p_ulOldest = (*p_ulOldest + 1) & AGO3_C_ulFistIndexMask;
+        *p_ulOldest = AGO3_M_FistNext(*p_ulOldest);
     } else {
         MTH_tdxReal xRandom = (MTH_tdxReal)rand();
 
@@ -208,7 +217,7 @@ void AGO3_FistSmoke_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *p_stVpt)
                 AGO3_fn_vDrawFistRing(&p_stThis->stPart, p_stSprite, 0, xSize, p_stVpt);
             if (p_stSprite->ulNbRings != 0) {
                 AGO3_tdstFistSprite *p_stPrev =
-                    p_stFirst + (ulIndex == 0 ? AGO3_C_ulFistIndexMask : ulIndex - 1);
+                    p_stFirst + (ulIndex == 0 ? AGO3_C_ulFistLastIndex : ulIndex - 1);
                 MTH_tdxReal xNb = (MTH_tdxReal)p_stSprite->ulNbRings;
                 MTH_tdxReal xAlphaStep = (p_stPrev->xAlpha - xAlpha) / xNb;
                 MTH_tdxReal xSizeStep = (p_stPrev->xSize - xSize) / xNb;

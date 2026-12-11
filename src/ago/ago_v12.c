@@ -268,6 +268,18 @@ ubiU32 AGO2_MEM_Alloc(ubiU32 ulSize);
 #define AGO3_C_ulSizeOrientedTarget 100
 #define AGO3_C_ulSizeTransition 112
 #define AGO3_C_ulSizeLinkChainComputing 1892
+#ifdef R3_NATIVE
+/* natif : les 25 étages de la tornade portent deux pointeurs chacun (AGO3_tdstHurricaneLevel, ago.h) : l'objet fait
+ * 0x5d0 octets au lieu de 0x494 ; la marge de la base (AGO3_fn_p_vAllocPart) ne suffit pas (0x120 octets écrits sur
+ * le bloc suivant). Taille demandée : celle de la structure native, moins la marge déjà ajoutée. */
+#define AGO3_C_ulSizeHurricaneUpperAlloc ((ubiU32)(sizeof(AGO3_tdstHurricaneUpper) - (sizeof(AGO3_tdstObject) - 0x20)))
+/* idem pour l'explosion de lumière : son pointeur p_vMaterial2 (+0x20) décale la suite de 8 octets ; le dernier
+ * rang de a20_ulRays2Group (ago3_init_a_v13.c) tombait sur l'en-tête du bloc suivant */
+#define AGO3_C_ulSizeLightExplosionAlloc (AGO3_C_ulSizeLightExplosion + 8)
+#else
+#define AGO3_C_ulSizeHurricaneUpperAlloc AGO3_C_ulSizeHurricaneUpper
+#define AGO3_C_ulSizeLightExplosionAlloc AGO3_C_ulSizeLightExplosion
+#endif
 
 /* Tableaux d'éléments construits par __construct_array */
 #define AGO3_C_ulSmokeDataOffset 32           /* 8 éléments AGO3Smoke_InternalData_ de 56 octets */
@@ -356,7 +368,9 @@ typedef struct AGO3_tdstSphericalRadiance {
 
 typedef struct AGO3_tdstLightExplosion {
     AGO3_tdstObject stPart;
-    ubiU8 aUnknown20[0x34 - 0x20];
+    void *p_vMaterial2;                       /* +0x20 (pointeur : les champs suivants sont décalés en natif) */
+    MTH3D_tdstVector stCenter;                /* +0x24 */
+    MTH_tdxReal xSize;                        /* +0x30 */
     MTH_tdxReal xUnknown34;                   /* +0x34 */
     ubiU8 aUnknown38[0x3c - 0x38];
     ubiU32 ulUnknown3c;                       /* +0x3c */
@@ -378,7 +392,8 @@ typedef struct AGO3_tdstDigitalScoreView {  /* AGO3_DigitalScoreDisplay (vue d'A
 typedef struct AGO3_tdstSnowEffect {
     AGO3_tdstObject stPart;
     MTH_tdxReal a3_xUnknown20[3];             /* +0x20 */
-    ubiU8 aUnknown2c[0x954 - 0x2c];
+    AGO_tdstMaterial_ *p_stCustomMaterial;    /* +0x2c (pointeur : les champs suivants sont décalés en natif) */
+    ubiU8 aUnknown30[0x954 - 0x30];
     ubiU32 a4_ulUnknown954[4];                /* +0x954 */
     ubiU8 aUnknown964[0x978 - 0x964];
     ubiU32 ulUnknown978;                      /* +0x978 1 à la création */
@@ -404,7 +419,9 @@ typedef struct AGO3_tdstTransitionView {    /* AGO3_Transition (vue d'AGO3_vAddP
 
 typedef struct AGO3_tdstLinkChainComputing {
     AGO3_tdstObject stPart;                   /* base (0x30 octets en natif : champs suivants par leur nom) */
-    ubiU8 aUnknown20[0x75c - 0x20];
+    ubiU8 aUnknown20[0x44 - 0x20];
+    void *p_vMaterial2;                       /* +0x44 (pointeur : les champs suivants sont décalés en natif) */
+    ubiU8 aUnknown48[0x75c - 0x48];
     MTH_tdxReal xUnknown75c;                  /* +0x75c */
 } AGO3_tdstLinkChainComputing;
 
@@ -413,6 +430,8 @@ R3_CHECK_OFFSET(AGO3_tdstCanRipple, ulUnknown8c, 0x8c);
 R3_CHECK_OFFSET(AGO3_tdstSwirlingBubbles, a5_ulUnknown3c, 0x3c);
 R3_CHECK_OFFSET(AGO3_tdstDigitalScoreView, ulScoreIndex, 0x58);
 R3_CHECK_OFFSET(AGO3_tdstSnowEffect, a3_xUnknown97c, 0x97c);
+R3_CHECK_OFFSET(AGO3_tdstLightExplosion, ulUnknown3c, 0x3c);
+R3_CHECK_OFFSET(AGO3_tdstLinkChainComputing, xUnknown75c, 0x75c);
 R3_CHECK_OFFSET(AGO3_tdstTransitionView, ulNbDots, 0x68);
 R3_CHECK_OFFSET(AGO3_tdstFistSmoke, a_ucSprites, 0x40);
 R3_CHECK_OFFSET(AGO3_tdstWaveFist, a6_ulUnknown3c, 0x3c);
@@ -783,7 +802,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
         ubiU32 bHurricane = ulType == AGO3_C_ulTypeHurricaneUpper;
 
         p_stObject = (AGO3_tdstObject *)AGO3_fn_p_vAllocPart(
-            bHurricane ? AGO3_C_ulSizeHurricaneUpper : AGO3_C_ulSizeCustomRipple, &ulHandle, &bNew);
+            bHurricane ? AGO3_C_ulSizeHurricaneUpperAlloc : AGO3_C_ulSizeCustomRipple, &ulHandle, &bNew);
         if (bNew) {
             if (p_stObject != NULL) {
                 if (bHurricane)
@@ -897,7 +916,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
 
     case AGO3_C_ulTypeLightExplosion: {
         AGO3_tdstLightExplosion *p_stExplosion =
-            (AGO3_tdstLightExplosion *)AGO3_fn_p_vAllocPart(AGO3_C_ulSizeLightExplosion, &ulHandle, &bNew);
+            (AGO3_tdstLightExplosion *)AGO3_fn_p_vAllocPart(AGO3_C_ulSizeLightExplosionAlloc, &ulHandle, &bNew);
 
         if (bNew) {
             if (p_stExplosion != NULL) {

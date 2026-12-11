@@ -2221,6 +2221,9 @@ extern MTH_tdxReal GLI_g_xFrameLengthScale;
 
 void AGO2_vProcessAllParts(void);
 void AGO3_vBurryDiedParts(void);
+#ifdef R3_NATIVE
+void R3N_fn_vAgoMemCheck(const char *szWhere); /* port/glue/r3_agocheck.c (R3_AGO_CHECK=1) */
+#endif
 void AGO3_vProcessAll(void);
 void AGO_vProcessPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt);
 void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial,
@@ -2339,13 +2342,31 @@ void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
         }
     }
     GLI_vSetGlobalAlpha(AGO_C_xMaxAlpha);
+#ifdef R3_NATIVE
+    R3N_fn_vAgoMemCheck("avant AGO2_vProcessAllParts");
+#endif
     AGO2_vProcessAllParts();
+#ifdef R3_NATIVE
+    R3N_fn_vAgoMemCheck("après AGO2_vProcessAllParts");
+#endif
     AGO_g_lIconTextureState = 0;
     AGO2_vDisplayAllParts(p_stVpt);
+#ifdef R3_NATIVE
+    R3N_fn_vAgoMemCheck("après AGO2_vDisplayAllParts");
+#endif
     AGO3_vBurryDiedParts();
+#ifdef R3_NATIVE
+    R3N_fn_vAgoMemCheck("après AGO3_vBurryDiedParts");
+#endif
     AGO3_vProcessAll();
+#ifdef R3_NATIVE
+    R3N_fn_vAgoMemCheck("après AGO3_vProcessAll");
+#endif
     AGO_g_lIconTextureState = 0;
     AGO3_vDisplayAll(p_stVpt);
+#ifdef R3_NATIVE
+    R3N_fn_vAgoMemCheck("après AGO3_vDisplayAll");
+#endif
     GLI_v_DisplayTobies(p_stVpt);
     GLI_vEndWorldSprites();
     if (AGO_g_ulUnknown21600 != 0) {
