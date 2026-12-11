@@ -908,6 +908,18 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   comme dans l'original : `AGO3_g_p_vTurningFistSmoke` (pointeur brut, périmé après `AGO2_MEM_Shrink`),
   `AGO3_SimpleSparks_vInit` (garde `this` pendant `AGO2_MEM_Alloc`), et une lecture hors de
   `AGO3_a10_stScoreDigitUV[10]` dans `AGO3_DigitalScoreDisplay_vDisplayScore`.
+- **Poings de Rayman qui traversent les murs** (Intro_17, vitraux et ferronneries de la tour, épreuve du poing courbe) :
+  seul le premier poing lancé après le chargement touchait le décor. À la création d'un « always »,
+  `fn_vCollSetCopyClone` (0x181fc0) recopie l'ensemble de collision du modèle sur 68 octets, soit
+  `offsetof(tdstCollSet, a_hColliderActors)` en 32 bits ; en natif, ces 68 octets s'arrêtaient au milieu des pointeurs :
+  ni les zones privilégiées, ni les drapeaux de collision, ni la fréquence n'étaient recopiés. Au retour, le poing marque
+  sa zone ZDM 0 « privilégiée désactivée » (procédure 357 de la macro de retour de `YAM_Poing`) ; l'original l'efface au
+  lancer suivant en recopiant le modèle, le natif la gardait : objet ZDM vide, aucun obstacle, ni rebond (fonction 298)
+  ni retour sur un mur. La copie utilise `offsetof`. Même défaut corrigé dans `fn_vMSSoundCopyClone`,
+  `fn_vStdGameCopyClone` et `fn_v3dDataCopyClone` (16, 100 et 436 octets codés en dur → `sizeof`, assertions en 32 bits ;
+  assembleur PowerPC inchangé). Mesuré sur la galerie d'Intro_17 : les poings rebondissent sur les vitraux au lieu
+  d'aller jusqu'à 18 m au-delà. Outil : `R3_TRACE_POS_DNM=1` (avec `R3_TRACE_POS=?` pour les « always ») ; pour se
+  placer dans Intro_17, `R3_DEBUG_TP=Rayman:x,y,z@trame` (là où `R3_TELEPORT` provoque souvent un « game over »).
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

@@ -17,6 +17,8 @@
 #include "../../src/cam/cam_types.h"
 #include "../../src/mth/mth.h"
 #include "../../src/mat/mat.h"
+#include "../../src/mec/mec.h"
+#include "../../src/cs/cs_types.h"
 #include <stdint.h>
 #include <string.h>
 
@@ -47,6 +49,7 @@ static char *fn_szFindPersonalTypeNameOfPersonalType(ubiS32 lPersonalType)
     return h ? h->szName : NULL;
 }
 int R3N_fn_bMacOffsetOf(const void *p, int *p_iZone, uint32_t *p_ulOff);
+HIE_tdstSuperObject *fn_h_SectInfoGetCurrentSector(void *p_stSectInfo);
 
 #define R3CT_C_lMax 256
 static struct {
@@ -224,7 +227,9 @@ void R3GLUE_vTraceCamera(void)
 
 /* R3_TRACE_POS=perso1,perso2… : à chaque trame (une fois), durée de la trame (ms), position globale et axes X et Y
  * de la matrice globale, état courant (décalage Mac) et comportement en cours des persos nommés. Pour mesurer un
- * tremblement image par image. */
+ * tremblement image par image. Les « always » (poings, projectiles) n'ont pas de nom : « ? ». R3_TRACE_POS_DNM=1 :
+ * en plus, drapeaux et vitesse de la mécanique, état du compte rendu de collision, secteur et zones ZDM
+ * privilégiées (ulFBZdmPriviligedZones). */
 void R3GLUE_vTracePos(void)
 {
     static const char *szList;
@@ -268,6 +273,20 @@ void R3GLUE_vTracePos(void)
                m->stTransformMatrix.stCol_0.xX, m->stTransformMatrix.stCol_0.xY, m->stTransformMatrix.stCol_0.xZ,
                m->stTransformMatrix.stCol_1.xX, m->stTransformMatrix.stCol_1.xY, m->stTransformMatrix.stCol_1.xZ,
                iZ, (unsigned)ulSt, iZc, (unsigned)ulCp);
+        if (getenv("R3_TRACE_POS_DNM")) {   /* mécanique, compte rendu, secteur, zones ZDM privilégiées */
+            DNM_stDynamics *p_stD = p_stObj->h_Dynam ? fn_p_stDynamGetDynamics(p_stObj->h_Dynam) : NULL;
+            HIE_tdstSuperObject *hS = p_stObj->h_SectInfo ? fn_h_SectInfoGetCurrentSector(p_stObj->h_SectInfo) : NULL;
+            int iZs = -1;
+            uint32_t ulS = 0;
+            if (hS)
+                R3N_fn_bMacOffsetOf(hS->hLinkedObject, &iZs, &ulS);
+            printf("[pos]   dnm fl=%08x end=%08x v=(%.3f %.3f %.3f) rep=%08x sect=z%d:%x zdmpriv=%08x\n",
+                   p_stD ? (unsigned)p_stD->ulFlags : 0u, p_stD ? (unsigned)p_stD->ulEndFlags : 0u,
+                   p_stD ? p_stD->m_stPreviousSpeed.xX : 0.f, p_stD ? p_stD->m_stPreviousSpeed.xY : 0.f,
+                   p_stD ? p_stD->m_stPreviousSpeed.xZ : 0.f,
+                   p_stD && p_stD->m_pstReport ? (unsigned)p_stD->m_pstReport->m_ulCurrSurfaceState : 0xffffffffu, iZs,
+                   (unsigned)ulS, p_stObj->h_CollSet ? (unsigned)p_stObj->h_CollSet->ulFBZdmPriviligedZones : 0u);
+        }
         if (p_stObj->h_3dData)
             printf("[pos]   anim fr=%.3f nfr=%u last=%.3f rate=%u\n", p_stObj->h_3dData->xCurrentFrame,
                    (unsigned)p_stObj->h_3dData->uwFrameNumber, p_stObj->h_3dData->xLastFrame,

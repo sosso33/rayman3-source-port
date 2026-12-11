@@ -5,6 +5,7 @@
  */
 #include "ai_interp.h"
 #include "../platform/r3_port.h"
+#include "../cs/cs_types.h"
 
 /* Types d'initialisation de l'arbre des objets (tdeObjectTreeInit ; noms supposés, d'après Rayman 2) */
 #define AI_C_eOTI_WhenGameStart 0
@@ -83,22 +84,33 @@ static void fn_vCheckBlock(tdstEngineObject *p_stObject, void *const *p_hBlock)
         fn_vEngineObjectError(AI_C_uwErmErrorNoBlock);
 }
 
-/* 0x181fc0 */
+/* Tailles copiées par les fonctions de clonage : celles des structures (32 bits : 68, 16, 100 et 436 octets dans
+ * l'original). En natif les pointeurs font 8 octets et ces tailles codées en dur ne copiaient qu'un début de bloc
+ * (ensemble de collision : ni les zones courantes ZDM/ZDR, ni les zones privilégiées, ni les drapeaux). */
+#define AI_C_ulCollSetCopySize __builtin_offsetof(tdstCollSet, a_hColliderActors)   /* zones à drapeaux, pas les collisionneurs */
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
+_Static_assert(AI_C_ulCollSetCopySize == 68, "copie de tdstCollSet");
+_Static_assert(sizeof(tdstMSSound) == 16, "tdstMSSound");
+_Static_assert(sizeof(tdstStandardGame) == 100, "tdstStandardGame");
+_Static_assert(sizeof(tdst3dData) == 436, "tdst3dData");
+#endif
+
+/* 0x181fc0 — copie l'ensemble de collision jusqu'aux drapeaux (+0x44 en 32 bits), sans les collisionneurs */
 void fn_vCollSetCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
 {
-    R3_MemMove(p_stDst->h_CollSet, p_stSrc->h_CollSet, 68);
+    R3_MemMove(p_stDst->h_CollSet, p_stSrc->h_CollSet, AI_C_ulCollSetCopySize);
 }
 
 /* 0x1868f0 */
 void fn_vMSSoundCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
 {
-    R3_MemMove(p_stDst->h_MSSound, p_stSrc->h_MSSound, 16);
+    R3_MemMove(p_stDst->h_MSSound, p_stSrc->h_MSSound, sizeof(tdstMSSound));
 }
 
 /* 0x189b00 */
 void fn_vStdGameCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
 {
-    R3_MemMove(p_stDst->h_StandardGame, p_stSrc->h_StandardGame, 100);
+    R3_MemMove(p_stDst->h_StandardGame, p_stSrc->h_StandardGame, sizeof(tdstStandardGame));
 }
 
 /* 0x17d750 — copie les données 3D en gardant les tableaux propres au clone (canaux, éléments 3D, morphing) */
@@ -111,7 +123,7 @@ void fn_v3dDataCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
     tdstMorphList *hMorphChannelList = p_stDst3d->hMorphChannelList;
     ubiU16 wSizeOfArrayOfElts3d = p_stDst3d->wSizeOfArrayOfElts3d;
 
-    R3_MemMove(p_stDst3d, p_stSrc->h_3dData, 436);
+    R3_MemMove(p_stDst3d, p_stSrc->h_3dData, sizeof(tdst3dData));
     p_stDst->h_3dData->hArrayOfChannels = hArrayOfChannels;
     p_stDst->h_3dData->p_stArrayOfElts3d = p_stArrayOfElts3d;
     p_stDst->h_3dData->hFirstActiveChannel = hFirstActiveChannel;
