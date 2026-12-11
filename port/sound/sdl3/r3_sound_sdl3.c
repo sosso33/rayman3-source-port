@@ -30,7 +30,9 @@
  * de sa partie, le nouveau prenant la suite sans trou. Arrêter l'un des deux arrête le thème audible (OnStop). Volume
  * du thème : GetThemeVolume. Marqueurs : les repères des parties du thème audible (fondu compris) sont rendus au jeu
  * comme sMarker (R3SND_MARKER_MUSIC, étiquette), quand la lecture les passe ; un thème en attente n'en rend aucun
- * avant son départ. Pas encore : partie de sortie (GetOutroPart).
+ * avant son départ. Partie de sortie (GetOutroPart, 8 thèmes sur 803) : à l'arrêt du thème audible, la partie en
+ * cours va à son terme puis la sortie suit sans trou (OnOutro) ; fini pour le jeu dès l'arrêt ; un thème demandé
+ * pendant la sortie attend sa fin (OnEndOutro).
  * Programme illisible par la VM : première partie en boucle.
  */
 #include <math.h>
@@ -139,6 +141,8 @@ static int32_t r3s3_lThemeCur = -1, r3s3_lThemeNext = -1;
 static uint8_t r3s3_bThemeEndedLog;          /* fin naturelle d'un thème sans successeur (fil audio → R3SND_Update) */
 static uint32_t r3s3_ulThemeEndedId;
 static uint32_t r3s3_ulThemeCurGen, r3s3_ulThemeNextGen;
+static int32_t r3s3_lThemeOutro = -1;       /* thème arrêté qui finit sa partie puis joue sa sortie (GetOutroPart) */
+static uint32_t r3s3_ulThemeOutroGen;
 static struct {
     uint64_t ullPlays, ullRefused, ullSilent, ullStops, ullFrames, ullMarkers, ullUnknown;
 } r3s3_stStats;
@@ -294,7 +298,7 @@ static int r3s3_bFetch(r3s3_tdstVoice *v, int16_t *p_wOut, int *p_bWrapped)
             *p_bWrapped = 1;
             n = R3SD_lRead(&v->stDec, v->a_wSrc, R3S3_C_lSrcChunk);
         }
-        if (n <= 0 && v->bTheme && !v->bThemeEnd && !v->bHandoverAtEnd) {
+        if (n <= 0 && v->bTheme && (!v->bThemeEnd || v->stNext.bReady) && !v->bHandoverAtEnd) {
             /* partie finie avant que le fil du jeu ait préparé la suivante (ou rendu l'ancienne) : le thème n'est pas
              * fini (OnEndPart demanderait la partie suivante), silence le temps d'une image du jeu. Sans cela, une
              * partie très courte (005b0131 de MIt_Con_01ExploInB, Intro_20 : 10 images) arrêtait la musique. */
@@ -363,10 +367,27 @@ static void r3s3_vThemeStartNext(void)
     r3s3_lThemeNext = -1;
 }
 
+/* Thème en sortie (fini pour le jeu, encore mixé) */
+static r3s3_tdstVoice *r3s3_p_stOutroVoice(void)
+{
+    r3s3_tdstVoice *v;
+
+    if (r3s3_lThemeOutro < 0)
+        return NULL;
+    v = &r3s3_a_stVoices[r3s3_lThemeOutro];
+    return (v->ulGeneration == r3s3_ulThemeOutroGen && v->bMixing) ? v : NULL;
+}
+
 static void r3s3_vEndVoice(r3s3_tdstVoice *v)
 {
     v->bMixing = 0;
     v->ucState = R3SND_VOICE_ENDED;
+    if (r3s3_lThemeOutro == (int32_t)(v - r3s3_a_stVoices) && r3s3_ulThemeOutroGen == v->ulGeneration) {
+        r3s3_lThemeOutro = -1;               /* OnEndOutro : un thème demandé pendant la sortie part maintenant */
+        if (r3s3_lThemeCur < 0)
+            r3s3_vThemeStartNext();
+        return;
+    }
     if (v->bTheme && r3s3_lThemeCur == (int32_t)(v - r3s3_a_stVoices) && r3s3_ulThemeCurGen == v->ulGeneration) {
         r3s3_bThemeEndedLog = (uint8_t)(r3s3_p_stThemeVoice(r3s3_lThemeNext, r3s3_ulThemeNextGen) == NULL);
         r3s3_ulThemeEndedId = v->ulEventId;
@@ -934,6 +955,17 @@ static void r3s3_vThemeSetNew(r3s3_tdstVoice *v)
     r3s3_tdstVoice *o = r3s3_p_stThemeVoice(r3s3_lThemeNext, r3s3_ulThemeNextGen);
     int32_t lSlot = (int32_t)(v - r3s3_a_stVoices);
 
+    if ((c == NULL || !c->bMixing) && r3s3_p_stOutroVoice() != NULL) {
+        /* sortie d'un thème arrêté en cours : le nouveau thème attend sa fin (OnEndOutro) */
+        if (o != NULL && o != v && o->bThemeWait)
+            o->ucState = R3SND_VOICE_ENDED;
+        r3s3_lThemeCur = -1;
+        v->bMixing = 0;
+        v->bThemeWait = 1;
+        r3s3_lThemeNext = lSlot;
+        r3s3_ulThemeNextGen = v->ulGeneration;
+        return;
+    }
     if (c == NULL || !c->bMixing) {
         r3s3_lThemeCur = lSlot;
         r3s3_ulThemeCurGen = v->ulGeneration;
@@ -1131,10 +1163,68 @@ R3SND_Voice R3SND_Play(const R3SND_PlayDesc *p_stDesc)
     return (v->ulGeneration << 10) | (ulSlot + 1u);
 }
 
+/* OnStop du gestionnaire, thème audible seul : s'il a une partie de sortie (GetOutroPart), sa partie en cours va à
+ * son terme, la sortie suit sans trou (OnOutro, DoTransition), puis la voix finit (OnEndOutro). Le thème est fini
+ * pour le jeu dès maintenant. Rend 1 si la sortie est engagée (verrou non pris à l'appel). */
+static int r3s3_bThemeOutro(R3SND_Voice hVoice)
+{
+    r3s3_tdstVoice *v, *c;
+    r3s3_tdstPart stPart, stOld;
+    R3SR_Sound stSnd;
+    uint32_t ulRes = 0, ulGeneration;
+    int32_t lSwitch;
+    float xPitchCoef;
+    int bOk = 0;
+
+    r3s3_vLock();
+    v = r3s3_p_stFind(hVoice);
+    c = r3s3_p_stThemeVoice(r3s3_lThemeCur, r3s3_ulThemeCurGen);
+    if (v == NULL || v != c || !v->bTheme || !v->bMixing || v->ucState == R3SND_VOICE_PAUSED
+        || r3s3_p_stThemeVoice(r3s3_lThemeNext, r3s3_ulThemeNextGen) != NULL) {
+        r3s3_vUnlock();
+        return 0;
+    }
+    ulGeneration = v->ulGeneration;
+    lSwitch = v->lSwitch;
+    xPitchCoef = v->xPitchCoef;
+    r3s3_vUnlock();
+    /* stTheme : fil du jeu ; données de la sortie préparées sans verrou */
+    if (!R3ST_bOutroPart(&v->stTheme, &ulRes) || ulRes == 0 || !R3SR_bResolve(ulRes, lSwitch, 0.0f, &stSnd)
+        || stSnd.p_stWave == NULL || !r3s3_bPreparePart(&stSnd, xPitchCoef, &stPart))
+        return 0;
+    stPart.bLoop = 0;
+    memset(&stOld, 0, sizeof stOld);
+    r3s3_vLock();
+    if (v->ulGeneration == ulGeneration && v->bMixing && v == r3s3_p_stThemeVoice(r3s3_lThemeCur, r3s3_ulThemeCurGen)) {
+        stOld = v->stNext;                   /* partie suivante déjà préparée : remplacée par la sortie */
+        v->stNext = stPart;
+        v->stNext.lTransition = 1;
+        v->bThemeEnd = 1;                    /* rien après la sortie */
+        v->bLoop = 0;                        /* la partie en cours doit finir */
+        v->bThemeFading = v->bHandoverAtEnd = 0;
+        v->xMgrGain = v->xThemeGain;         /* fondu en cours annulé (OnStop : KillTimer) */
+        v->ucState = R3SND_VOICE_ENDED;      /* fini pour le jeu, encore mixé (pas de fondu d'arrêt) */
+        r3s3_lThemeCur = -1;
+        r3s3_lThemeOutro = (int32_t)(v - r3s3_a_stVoices);
+        r3s3_ulThemeOutroGen = v->ulGeneration;
+        r3s3_stStats.ullStops++;
+        bOk = 1;
+    } else
+        stOld = stPart;
+    r3s3_vUnlock();
+    r3s3_vFreePart(&stOld);
+    if (bOk && getenv("R3_SOUND_STATS"))
+        fprintf(stderr, "[son sdl3] thème %08x arrêté : partie de sortie %08x après la partie en cours\n",
+                v->ulEventId, ulRes);
+    return bOk;
+}
+
 void R3SND_StopVoiceMode(R3SND_Voice hVoice, int32_t lMode)
 {
     r3s3_tdstVoice *v;
 
+    if (r3s3_bThemeOutro(hVoice))
+        return;
     r3s3_vLock();
     v = r3s3_p_stFind(hVoice);
     if (v != NULL && v->ucState != R3SND_VOICE_ENDED && v->bTheme) {

@@ -276,6 +276,10 @@ int R3ST_bOpen(R3ST_Theme *t, const R3SB_Object *p_stProgram)
                    && memcmp(szName, "GetFadeLength", sizeof "GetFadeLength") == 0) {
             t->ulFadeOff = ulOff;
             t->ulFadeLen = ulLen;
+        } else if (ulName + sizeof "GetOutroPart" <= ulStrSize
+                   && memcmp(szName, "GetOutroPart", sizeof "GetOutroPart") == 0) {
+            t->ulOutroOff = ulOff;
+            t->ulOutroLen = ulLen;
         } else if (ulName + sizeof "GetThemeVolume" <= ulStrSize
                    && memcmp(szName, "GetThemeVolume", sizeof "GetThemeVolume") == 0) {
             t->ulVolOff = ulOff;
@@ -345,4 +349,10 @@ float R3ST_xThemeVolume(R3ST_Theme *t)
         return 0.0f;
     memcpy(&x, &ul, sizeof x);
     return (x == x && x > -100.0f && x < 24.0f) ? x : 0.0f;
+}
+
+int R3ST_bOutroPart(R3ST_Theme *t, uint32_t *p_ulResId)
+{
+    *p_ulResId = 0;
+    return r3st_bRunOut(t, t->ulOutroOff, t->ulOutroLen, p_ulResId);
 }

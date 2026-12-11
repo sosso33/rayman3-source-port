@@ -26,6 +26,7 @@ typedef struct R3ST_Theme {
     uint32_t ulNextOff, ulNextLen;        /* gestionnaire GetNextPart */
     uint32_t ulFadeOff, ulFadeLen;        /* GetFadeLength (0 : absent) */
     uint32_t ulVolOff, ulVolLen;          /* GetThemeVolume (0 : absent) */
+    uint32_t ulOutroOff, ulOutroLen;      /* GetOutroPart (0 : absent) */
     uint32_t ulGlobals;
     uint8_t a_ucGlobals[R3ST_C_lGlobals];
     uint32_t ulParts;                     /* parties rendues */
@@ -41,6 +42,10 @@ int R3ST_bNextPart(R3ST_Theme *p_stTheme, uint32_t *p_ulResId, int32_t *p_lTrans
 
 /* Durée du fondu vers un autre thème, en dixièmes de seconde (GetFadeLength ; 10 si absent ou illisible). */
 int32_t R3ST_lFadeLength(R3ST_Theme *p_stTheme);
+
+/* Partie de sortie (GetOutroPart) : 1 et *p_ulResId (mot bas de la ressource ; 0 : pas de sortie, cas de 795 des
+ * 803 thèmes) ; 0 si absent ou illisible. */
+int R3ST_bOutroPart(R3ST_Theme *p_stTheme, uint32_t *p_ulResId);
 
 /* Volume du thème en dB (GetThemeVolume ; 0 si absent ou illisible). */
 float R3ST_xThemeVolume(R3ST_Theme *p_stTheme);

@@ -1057,8 +1057,9 @@ Endgame 1 658. Environ 380 dessins par image, 30 à 60 pipelines, une seule pass
   GetCPUCounter, GetXBoxRegion), champ `SizeOf` des blocs d'objet jamais appelé, ou fin de
   `AI_g_a_fnOperatorTable` déclarée trop grande (1 164 octets « jusqu'à la table suivante ») qui recouvre des tables
   de sauts et la table des champs, définie ailleurs (`ai_fn2/aides.c`).
-- Restent à faire : ~~la lecture des vidéos~~ (faite le 2026-12-11, section « Vidéos »), la partie de sortie des sons
-  (`GetOutroPart`, dorsal SDL3), les opérations de texture approchées (`PREMODULATE`, `BUMPENVMAP`).
+- Restent à faire : ~~la lecture des vidéos~~ (faite le 2026-12-11, section « Vidéos »), ~~la partie de sortie des
+  sons~~ (`GetOutroPart`, faite le 2026-12-11, docs/son_banques.md), les opérations de texture approchées
+  (`PREMODULATE`, `BUMPENVMAP`).
 
 ## Mémoire (2026-12-11)
 

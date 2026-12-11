@@ -507,6 +507,57 @@ static void test_theme(void)
     free(p_x);
 }
 
+/* Partie de sortie (GetOutroPart) : SWAMP_60, événement 0x000a0024 → thème 0x000a0104 (17 parties, sortie
+ * 0x000a0165). À l'arrêt : fini pour le jeu, la partie en cours va à son terme puis la sortie joue, puis plus rien ;
+ * un thème demandé pendant la sortie attend sa fin (OnEndOutro). */
+static void test_theme_outro(void)
+{
+    R3SND_Voice h, h2;
+    float *p_x = calloc((size_t)RATE * 2u * 2u, sizeof(float));   /* 2 s stéréo */
+    double e = 0;
+    long k, lTenths;
+
+    printf("Thème : partie de sortie (GetOutroPart)\n");
+    R3SND_LoadBank("swamp_60");
+    R3SND_FinishLoad("OUTROTEST");
+    /* 1. sortie seule : durée jusqu'au silence */
+    h = play(0x000a0024, 2, 0);
+    check(h != 0, "Swamp_60 0x000a0024 : thème lancé");
+    render_frames(p_x, RATE * 2);
+    R3SND_StopVoice(h);
+    check(R3SND_VoiceState(h) == R3SND_VOICE_ENDED && R3SND_SDL3_iActiveVoices() == 1,
+          "arrêté : fini pour le jeu, encore mixé (%d voix)", R3SND_SDL3_iActiveVoices());
+    render_frames(p_x, RATE / 2);
+    for (k = 0; k < RATE / 2; k++)
+        e += (double)p_x[2 * k] * p_x[2 * k];
+    check(e > 0.0, "audible 0,5 s après l'arrêt (la partie en cours continue)");
+    for (lTenths = 5; lTenths < 1200 && R3SND_SDL3_iActiveVoices() > 0; lTenths++)
+        render_frames(p_x, RATE / 10);
+    check(lTenths < 1200, "partie en cours puis sortie jouées, puis silence : %.1f s après l'arrêt",
+          (double)lTenths / 10.0);
+    /* 2. thème demandé pendant la sortie : il attend sa fin */
+    h = play(0x000a0024, 2, 0);
+    render_frames(p_x, RATE * 2);
+    R3SND_StopVoice(h);
+    render_frames(p_x, RATE / 2);
+    h2 = play(0x000a0024, 2, 0);
+    render_frames(p_x, RATE / 10);
+    check(R3SND_SDL3_iActiveVoices() == 1 && R3SND_VoiceState(h2) == R3SND_VOICE_PLAYING,
+          "thème demandé pendant la sortie : « en cours » pour le jeu, en attente (une seule voix mixée)");
+    for (k = 6; k < lTenths + 10; k++)
+        render_frames(p_x, RATE / 10);
+    render_frames(p_x, RATE);
+    e = 0;
+    for (k = 0; k < RATE; k++)
+        e += (double)p_x[2 * k] * p_x[2 * k];
+    check(R3SND_VoiceState(h2) == R3SND_VOICE_PLAYING && R3SND_SDL3_iActiveVoices() == 1 && e > 0.0,
+          "après la sortie : le thème en attente est parti et s'entend");
+    R3SND_StopAll();
+    render_frames(p_x, RATE / 10);
+    R3SND_UnloadBank("OUTROTEST");
+    free(p_x);
+}
+
 /* Marqueurs musicaux : MENU_00 Play_MG_Skate (0x0065000f, parties MG_Skate_0?Ska* de 0,92 s, repères « MbackNNN »
  * en 0 et vers le milieu) : rendus comme sMarker, étiquette comprise, au rythme de la lecture ; un thème en attente
  * n'en rend aucun avant son départ. */
@@ -825,6 +876,7 @@ int main(int argc, char **argv)
     test_markers();
     test_random_switch();
     test_theme();
+    test_theme_outro();
     test_theme_markers();
     test_3d();
     test_mix();

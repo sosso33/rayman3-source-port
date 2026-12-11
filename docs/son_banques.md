@@ -406,8 +406,11 @@ byte-code.
 autre joue attend, muet mais en cours pour le jeu. Selon la transition de la partie en cours : fondu (OnTimer :
 100 ms × (GetFadeLength + 1), volume − (5/n·(j−1))² dB, puis arrêt et départ du nouveau) ou relève à la fin de la
 partie (OnEndPart, sans trou). Un thème qui attendait est remplacé par le suivant. Arrêter le thème en attente ou le
-thème audible arrête l'audible (OnStop). GetThemeVolume donne le volume du thème. Restent à faire : GetOutroPart et
-les marqueurs. Exemple : `Play_MIt_Mur_01Flight` (programme de 4 405 octets, hors modèle) enchaîne 27 états puis
+thème audible arrête l'audible (OnStop). GetThemeVolume donne le volume du thème. Marqueurs : faits (sMarker). **Partie de sortie (2026-12-11)** :
+`GetOutroPart` est vide (AssignNULLObj) dans 795 des 803 thèmes ; 8 thèmes (Ship_Map, Swamp_60) créent une sortie.
+À l'arrêt du thème audible, comme `OnStop`/`OnOutro`/`OnEndOutro` de themeprog : le thème est fini pour le jeu, sa
+partie en cours va à son terme, la sortie suit sans trou, puis la voix finit ; un thème demandé pendant la sortie
+attend sa fin. Vérifié par tools/sound/sndtest.c (Swamp_60, 0x000a0024 : silence 7,1 s après l'arrêt). Exemple : `Play_MIt_Mur_01Flight` (programme de 4 405 octets, hors modèle) enchaîne 27 états puis
 revient à l'état 2 ; il ne finit jamais seul.
 ## 5. Lecteur de référence : `tools/sound/hxread.py`
 
