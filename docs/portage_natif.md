@@ -944,6 +944,11 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   inchangé). Vérifié sous ASan : plus de libération invalide, 7 000 trames avec morphing et hoodlums. Au passage, la vue
   `MOR_tdstGeometricObject_` (nombre de points à +0x24) est `GEO_tdstGeometricObject` en natif : les contrôles de
   compatibilité de `MOR_fn_xMorphing` comparaient des moitiés de pointeurs.
+- **Plantage en rechargeant une partie depuis un niveau avec du feu** (Wood_10, menu en jeu F3 → Charger ; signal 10
+  dans `FX_FxList_vDeleteAll` ← `fn_vDesInitLevelLoop`) : la table des méthodes de C_FireFx (`FireFx_g_a_vVtbl`,
+  données+0x10108) générée pour le natif n'avait qu'un mot nul ; la destruction des feux appelait le destructeur
+  (entrée 2) hors du tableau. Tables de C_FireFx et C_BaseFx et leurs destructeurs (0xfc250, 0xfb8a0) écrits en natif
+  dans `src/fx/fx.c` ; assembleur PowerPC inchangé. Reproduit par entrées scriptées (chargement de K, puis rechargement).
 - **Ptizêtres danseurs trop rapides (Menu_00)** : `Mic_mDancingTeen` tourne ses canaux (`fn_p_st3DProc` 240, 243 à 245)
   selon `sin(k·phase)` calculé par le DJ (`Mic_mDJ`). La phase avance de 720° par période de 8 marqueurs musicaux
   (emplacement 1 lu par la fonction 436, vidé par la procédure 812). Sans marqueurs, la période reste à la valeur

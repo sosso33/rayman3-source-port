@@ -525,6 +525,46 @@ void WaterFx_vDesinit(void)
     WaterFx_g_hList = NULL;
 }
 
+#ifdef R3_NATIVE
+/* Tables des méthodes virtuelles de C_FireFx (données+0x10108) et C_BaseFx (données+0x10114), pour le portage natif.
+ * Disposition CodeWarrior : [0] informations de type, [1] décalage, [2] destructeur (appelé par
+ * FX_FxList_vDeleteAll avec FX_C_wDtorDelete). Sur PowerPC, ces tables sont dans les données du fragment ; en natif,
+ * la table générée n'avait qu'un mot nul, et la destruction des feux au changement de niveau sautait à une adresse
+ * au hasard (plantage en rechargeant une partie depuis Wood_10). Destructeurs réécrits d'après 0xfc250 et 0xfb8a0. */
+static FX_tdstFireFx *FX_FireFx_p_stDestruct(FX_tdstFireFx *p_stThis, ubiS16 wFlags);
+static void *FX_BaseFx_p_vDestruct(void *p_vThis, ubiS16 wFlags);
+void *FireFx_g_a_vVtbl[3] = {NULL, NULL, (void *)FX_FireFx_p_stDestruct};
+static void *BaseFx_g_a_vVtbl[3] = {NULL, NULL, (void *)FX_BaseFx_p_vDestruct};
+
+/* 0xfb8a0 __dt__8C_BaseFxFv : remet la table de C_BaseFx ; libère l'objet si wFlags > 0 */
+static void *FX_BaseFx_p_vDestruct(void *p_vThis, ubiS16 wFlags)
+{
+    if (p_vThis != NULL) {
+        ((FX_tdstBaseFx *)p_vThis)->p_stVtbl = (FX_tdstBaseFxVtbl *)BaseFx_g_a_vVtbl;
+        if (wFlags > 0)
+            R3_Delete(p_vThis);
+    }
+    return p_vThis;
+}
+
+/* 0xfc250 __dt__8C_FireFxFv : libère les particules, puis destructeur de C_BaseFx en ligne ; libère l'objet si
+ * wFlags > 0 */
+static FX_tdstFireFx *FX_FireFx_p_stDestruct(FX_tdstFireFx *p_stThis, ubiS16 wFlags)
+{
+    if (p_stThis != NULL) {
+        p_stThis->p_vVtbl = FireFx_g_a_vVtbl;
+        if (p_stThis->d_vParticles != NULL) {
+            HMU_fn_vFree(&p_stThis->d_vParticles, 1);
+            p_stThis->d_vParticles = NULL;
+        }
+        p_stThis->p_vVtbl = BaseFx_g_a_vVtbl;
+        if (wFlags > 0)
+            R3_Delete(p_stThis);
+    }
+    return p_stThis;
+}
+#endif /* R3_NATIVE */
+
 #ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */
 #ifndef R3_ASM_NAME
 #ifdef __APPLE__
@@ -533,7 +573,6 @@ void WaterFx_vDesinit(void)
 #define R3_ASM_NAME(s) s
 #endif
 #endif
-void *FireFx_g_a_vVtbl[1] = {0 /* données+0x10100 : cible sans nom */};   /* données+0x10108 */
 FX_tdstFxList FireFx_g_stList;   /* données+0x18ae38 */
 ubiU32 GrassFx_g_bLayersDone;   /* données+0x18ae78 */
 MTH_tdxReal *J_g_a_xRandomTable;   /* données+0x19b22c */
