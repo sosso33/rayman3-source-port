@@ -67,6 +67,11 @@ void Erm_fn_v_UpdateLastError(ubiU16 uwFatalErrorLast, ubiU8 ucModuleId, ubiU32 
     }
     if (p_stError->uwErrorNumber != 0)
         Erm_fn_v_PrintErrMsg("Strange!\nThe last error was never treated", "");
+#ifdef R3_NATIVE /* messages vides dans cette version : erreur rendue visible dans le journal */
+    printf("[erm] erreur %u module %u canal %u%s%s%s\n", (unsigned)uwErrorNumber, (unsigned)ucModuleId,
+           (unsigned)ulChannel, uwErrorNumber < uwFatalErrorLast ? " : fatale (fin du jeu)" : " : avertissement",
+           szPersonalMsg ? " : " : "", szPersonalMsg ? szPersonalMsg : "");
+#endif
     p_stError->uwErrorNumber = uwErrorNumber;
     p_stError->ucModuleId = ucModuleId;
     p_stError->ulChannel = ulChannel;

@@ -830,6 +830,19 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   1 : X, 2 : Y). Banc (2 504 cas) et greffe sur un instantané d'Intro_15 à nœuds construits (385 cas identiques,
   couverture 97 %). Murfy est immobile devant Rayman, à la position et au cap de l'original (instantanés rppc). Avec
   le dorsal son null, le comportement ne dure que 4 trames : construire avec `R3_SOUND=sdl3` pour le reproduire.
+- **Fermeture du jeu à la première accroche à un rebord** (Intro_15, sortie propre sans signal) : erreur de
+  décompilation dans `fn_p_stAffectOperator` (0x697a0). Après l'écriture d'un champ du moteur, l'original signale
+  l'erreur 34 quand l'écriture rend 0 (champ en lecture seule : `clrlwi. r0,r3,24 ; bf eq` en 0x6a12c) ; le C avait
+  le test inversé : toute écriture réussie d'un champ (manette, ombre) devenait une erreur fatale de l'IA (34 < 67 :
+  `Erm_g_p_fnCallBackForExit`, puis `exit`). Dans le fixe, la première affectation de champ est `PadGlobalVector` dans
+  `YAM_C_AccrocheAuBord` (règle 23 de Rayman) ; suivent les `*=` sur les champs 11 à 16 de `YAM_C_AccrocheRemonte` et
+  `PadSector` dans `YAM_C_AccrocheTentativesZencours`. Corrigé (seule cette fonction change d'assembleur) ; greffe sur
+  `snap_v6b` à nœuds construits (écritures réussies et champ en lecture seule) : nouveau C identique, ancien C en
+  échec. Les écritures de l'orientation, de la date et de l'heure (entrées nulles en natif) rendent 0, 1 et 1 comme
+  l'original. Outils : `[erm] erreur N module M …` dans le journal (les messages d'Erm sont vides dans cette version) ;
+  `R3_TRACE_FIELD=1` (`port/glue/r3_fieldtrace.c`) affiche chaque lecture ou écriture de champ par l'affectation
+  (numéro, valeur rendue, valeur, perso, cible, modèle, règle et réflexe), et la ligne est toujours écrite avant
+  l'erreur de champ. À confirmer en jouant : l'accroche aux rebords.
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

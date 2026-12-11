@@ -185,6 +185,30 @@ ubiU8 fn_ucSetFieldDefaultFunction(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_
     return 0;
 }
 
+/* 0x6c0e0 — écriture de l'orientation : refusée (comme un champ en lecture seule) */
+ubiU8 fn_ucSetFieldOrientation(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    (void)p_stParam;
+    return 0;
+}
+
+/* 0x6b170 — écriture de la date du système : sans effet, acceptée */
+ubiU8 fn_ucSetFieldSystemDate(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    (void)p_stParam;
+    return 1;
+}
+
+/* 0x6b030 — écriture de l'heure du système : sans effet, acceptée */
+ubiU8 fn_ucSetFieldSystemTime(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
+{
+    (void)hSO;
+    (void)p_stParam;
+    return 1;
+}
+
 #endif /* R3_NATIVE */
 
 /* ---- Variables de conception ---- */

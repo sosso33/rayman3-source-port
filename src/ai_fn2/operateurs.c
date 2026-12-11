@@ -356,6 +356,16 @@ ubiS32 fn_GetDsgVarType(ubiS32 eDsgVarTypeId)
 #define AI_C_ucNoDsgVar 255
 #define AI_M_p_stMindOf(hSO) (M_hEngineObject(hSO)->h_Brain->p_stMind)
 
+#ifdef R3_NATIVE /* mise au point : port/glue/r3_fieldtrace.c (R3_TRACE_FIELD=1 ; toujours avant l'erreur) */
+void R3N_fn_vTraceField(const char *szOp, ubiS32 eField, ubiS32 lResult, HIE_tdstSuperObject *hSO,
+                        HIE_tdstSuperObject *hTarget, const tdstGetSetParam *p_stParam, const void *p_vNode,
+                        int bError);
+#define AI_M_vTraceField(szOp, eField, lResult, hTarget, p_stValue, bError) \
+    R3N_fn_vTraceField(szOp, eField, lResult, hSO, hTarget, p_stValue, p_stNode, bError)
+#else
+#define AI_M_vTraceField(szOp, eField, lResult, hTarget, p_stValue, bError) ((void)0)
+#endif
+
 /* Genre du calcul (selon la cible et l'opérande) */
 #define AI_C_ucAffectScalar 0                 /* entiers ou réels */
 #define AI_C_ucAffectVectorScalar 1           /* vecteur et réel (ou composante) */
@@ -475,7 +485,9 @@ tdstNodeInterpret *fn_p_stAffectOperator(HIE_tdstSuperObject *hSO, tdstNodeInter
             if (ucType == AI_C_ucNodeTypeDsgVarRef) {
                 fn_ucGetDsgVar(ucDsgVar, ucIndex, AI_M_p_stMindOf(hTarget), p_stParam);
             } else if (ucType == AI_C_ucNodeTypeField) {
-                if (fn_ucGetFieldValue(eField, hTarget, p_stParam) == 0)   /* erreur si la lecture rend 0 (0x69994, 0x69b20 : bf eq) */
+                ubiU8 ucRes = fn_ucGetFieldValue(eField, hTarget, p_stParam);
+                AI_M_vTraceField("lecture", eField, ucRes, hTarget, p_stParam, ucRes == 0);
+                if (ucRes == 0)   /* erreur si la lecture rend 0 (0x69994, 0x69b20 : bf eq) */
                     fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmFieldNotFound, NULL);
             }
             p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stOperand);
@@ -511,7 +523,9 @@ tdstNodeInterpret *fn_p_stAffectOperator(HIE_tdstSuperObject *hSO, tdstNodeInter
         if (ucType == AI_C_ucNodeTypeDsgVarRef) {
             fn_ucGetDsgVar(ucDsgVar, ucIndex, AI_M_p_stMindOf(hTarget), &stCurrent);
         } else if (ucType == AI_C_ucNodeTypeField) {
-            if (fn_ucGetFieldValue(eField, hTarget, &stCurrent) == 0)   /* erreur si la lecture rend 0 (0x69994, 0x69b20 : bf eq) */
+            ubiU8 ucRes = fn_ucGetFieldValue(eField, hTarget, &stCurrent);
+            AI_M_vTraceField("lecture", eField, ucRes, hTarget, &stCurrent, ucRes == 0);
+            if (ucRes == 0)   /* erreur si la lecture rend 0 (0x69994, 0x69b20 : bf eq) */
                 fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmFieldNotFound, NULL);
         }
         /* opérande : 1 pour « ++ » et « -- », sinon l'argument ; ramené à un vecteur pour une composante */
@@ -679,7 +693,11 @@ tdstNodeInterpret *fn_p_stAffectOperator(HIE_tdstSuperObject *hSO, tdstNodeInter
     if (ucType == AI_C_ucNodeTypeDsgVarRef) {
         fn_ucSetDsgVar(ucDsgVar, ucIndex, AI_M_p_stMindOf(hTarget), p_stParam);
     } else if (ucType == AI_C_ucNodeTypeField) {
-        if (fn_ucSetFieldValue(eField, hTarget, p_stParam) != 0)
+        ubiU8 ucRes = fn_ucSetFieldValue(eField, hTarget, p_stParam);
+        AI_M_vTraceField("ecriture", eField, ucRes, hTarget, p_stParam, ucRes == 0);
+        /* original (0x6a12c : clrlwi. r0,r3,24 ; bf eq) : erreur quand l'écriture rend 0 (champ en lecture seule).
+         * Le C avait le test inversé : toute écriture réussie d'un champ (manette, ombre) était une erreur fatale */
+        if (ucRes == 0)
             fn_vOnAIErm_M_UpdateLastError(AI_C_uwErmFieldNotFound, NULL);
     }
     p_stParam->uParam.lValue = 0;
