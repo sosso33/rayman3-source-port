@@ -231,7 +231,7 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
     uint32_t ulPendingPitch = 0;
     double dPendingTime = 0.0, dAudioEndTime = 0.0;
     int bVideoEnd = 0, bAudioEnd = 0, bArmed = 0, bStopped = 0;
-    uint64_t ullShown = 0;
+    uint64_t ullShown = 0, ullLastCapture = 0;
 
     if (!r3mov_bResolve(szHostPath, szVideo, szAudio, &lTrack))
         return 0;
@@ -316,11 +316,9 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
         r3mov_vDraw(hTex, ulW, ulH, stInfo.dAspect);
         R3REN_Present();
         {   /* mise au point : R3_VIDEO_CAPTURE=<dossier>, une image du tampon arrière toutes les 5 s du film */
-            static uint64_t ullLastCapture;
-            if (ullShown < ullLastCapture)
-                ullLastCapture = 0;
             const char *szCap = getenv("R3_VIDEO_CAPTURE");
-            if (szCap != NULL && ullShown > 0 && (ullShown == 1 || ullShown >= ullLastCapture + 125)) {
+            if (szCap != NULL && ullShown > 0 && ullShown != ullLastCapture &&
+                (ullShown == 1 || ullShown >= ullLastCapture + 125)) {
                 uint8_t *p_ucShot = malloc((size_t)ulW * ulH * 4);
                 char szShot[R3MOV_C_lPath];
                 ullLastCapture = ullShown;

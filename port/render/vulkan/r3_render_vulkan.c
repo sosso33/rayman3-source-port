@@ -1330,8 +1330,15 @@ void R3REN_Clear(uint32_t ulFlags, uint32_t ulColor, float fZ, uint32_t ulStenci
         a2_stAtt[ulNbAtt].clearValue.depthStencil.stencil = ulStencil;
         ulNbAtt++;
     }
-    for (uint32_t i = 0; i < ulNbRects && ulNb < 16; i++) {
-        int32_t x0 = a4_lRects[4 * i], y0 = a4_lRects[4 * i + 1], x1 = a4_lRects[4 * i + 2], y1 = a4_lRects[4 * i + 3];
+    for (uint32_t i = 0; i < (ulNbRects ? ulNbRects : 1u) && ulNb < 16; i++) {
+        /* aucun rectangle : toute la cible (contrat de r3_render.h) */
+        int32_t x0 = 0, y0 = 0, x1 = (int32_t)tw, y1 = (int32_t)th;
+        if (ulNbRects) {
+            x0 = a4_lRects[4 * i];
+            y0 = a4_lRects[4 * i + 1];
+            x1 = a4_lRects[4 * i + 2];
+            y1 = a4_lRects[4 * i + 3];
+        }
         if (x0 < 0) x0 = 0;
         if (y0 < 0) y0 = 0;
         if (x1 > (int32_t)tw) x1 = (int32_t)tw;

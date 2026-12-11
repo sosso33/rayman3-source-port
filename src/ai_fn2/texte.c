@@ -108,6 +108,13 @@ tdstNodeInterpret *fn_p_stTraceProcedure(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode;
 }
 
+/* 0x661f0 — procédure vide : sans effet, rend le nœud tel quel (aucun argument lu) */
+tdstNodeInterpret *fn_p_stNoneProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
+{
+    (void)hSO;
+    return p_stNode;
+}
+
 #define AI_C_eProcChangeCaractere 533         /* change une lettre d'un texte affiché */
 #define AI_C_cTextFormatStart '/'             /* codes de mise en forme en tête de texte : « /…: » */
 #define AI_C_cTextFormatEnd ':'
