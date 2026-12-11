@@ -843,6 +843,21 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   `R3_TRACE_FIELD=1` (`port/glue/r3_fieldtrace.c`) affiche chaque lecture ou écriture de champ par l'affectation
   (numéro, valeur rendue, valeur, perso, cible, modèle, règle et réflexe), et la ligne est toujours écrite avant
   l'erreur de champ. À confirmer en jouant : l'accroche aux rebords.
+- **Bandes noires et compteur pendant les cinématiques (Intro_15)** : les deux dépendent d'un compteur de l'IA, la
+  variable de conception 190 d'`ODA_Director`. Chaque lanceur `ODA_MultiCineTextLcher` y ajoute 1 au départ d'une
+  cinématique et retire 1 à la fin ; l'aide de Murfy (`Trigger_Wait` / `Trigger_Help`), `ODA_DemonStratorTxt`, les
+  « super-animations » d'attente de Rayman et les effets de caméra du Director (bit 29) font de même. La macro
+  0x8817c28 du Director, appelée seulement dans ses règles 2 à 4, lance la procédure 565 et met
+  `YAM_GenGratificator.31` à 0 tant que le compteur est non nul (compteur à chiffres caché par
+  `fn_p_stAGOProcedure 10028`, commande 2) ; au retour à 0, elle lance 566 et remontre le compteur. Signalé en partie :
+  `cine_intro15_02` (porte en bois, lancée par Murfy via `NIN_ODA_MultiCineTextLcher_I3`) sans bandes et avec le
+  compteur, sur une version antérieure aux corrections de `fn_p_stVectorAndAngle` et `fn_p_stAffectOperator`. Non
+  reproduit sur l'arbre actuel (cinématiques 01, 02 et de l'interrupteur, son null et SDL3) : compteur équilibré et
+  bandes présentes. Outils (`port/glue/r3_hudtrace.c`) : `R3_TRACE_HUD=1`, `R3_DEBUG_BIT=perso:bit@trame[;…]`,
+  `R3_DEBUG_TP=perso:x,y,z@trame[;…]`, `R3_DEBUG_WHERE=perso,…`, `R3_DEBUG_NOFN=id` ; Intro_15 :
+  `R3_DEBUG_BIT=NIN_ODA_MultiCineTextLcher_I3:33@N` lance la 02. Pour un état réel en jeu :
+  `R3_TRACE_HUD=1 R3_TRACE_CAM=1 R3_TRACE_CAM_EVERY=0 R3_TRACE_DSG=ODA_Director:189,190`. `R3_TRACE_POS=perso1,perso2`
+  (`port/glue/r3_camtrace.c`) écrit à chaque trame position, axes, état, comportement et image d'animation.
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

@@ -18,10 +18,10 @@
 #include "../../src/mth/mth.h"
 #include "../../src/mat/mat.h"
 #include <stdint.h>
+#include <string.h>
 
 char *getenv(const char *szName);
 int atoi(const char *s);
-char *strchr(const char *s, int c);
 extern HIE_tdstSuperObject *GAM_g_hDynamicWorld;
 /* listes des types d'objets (src/ai_engine/objects.c) : parcours protégé (un perso « always » a un indice >= 0x10000) */
 typedef struct r3ctTypeElement {
@@ -217,6 +217,71 @@ void R3GLUE_vTraceCamera(void)
                 printf("[cam] t%u pos %s (%.2f %.2f %.2f) cible=%s joueur (%.2f %.2f %.2f)\n",
                        (unsigned)GAM_g_stEngineStructure.ulTrameNumber, r3ct_szName(hChild), p->xX, p->xY, p->xZ,
                        hTgt ? r3ct_szName(hTgt) : "-", q ? q->xX : 0.f, q ? q->xY : 0.f, q ? q->xZ : 0.f);
+            }
+        }
+    }
+}
+
+/* R3_TRACE_POS=perso1,perso2… : à chaque trame (une fois), durée de la trame (ms), position globale et axes X et Y
+ * de la matrice globale, état courant (décalage Mac) et comportement en cours des persos nommés. Pour mesurer un
+ * tremblement image par image. */
+void R3GLUE_vTracePos(void)
+{
+    static const char *szList;
+    static int bInit;
+    static ubiU32 ulLast = 0xffffffff;
+    HIE_tdstSuperObject *hChild;
+    if (!bInit) {
+        bInit = 1;
+        szList = getenv("R3_TRACE_POS");
+    }
+    if (szList == NULL || !*szList || GAM_g_hDynamicWorld == NULL || GAM_g_stEngineStructure.eEngineMode != 9
+        || GAM_g_stEngineStructure.ulTrameNumber == ulLast)
+        return;
+    ulLast = GAM_g_stEngineStructure.ulTrameNumber;
+    for (hChild = GAM_g_hDynamicWorld->hFirstElement; hChild != NULL; hChild = hChild->hNextBrother) {
+        tdstEngineObject *p_stObj = M_hEngineObject(hChild);
+        const char *szN = r3ct_szName(hChild), *c = szList;
+        int bMatch = 0;
+        MAT_tdstTransformation *m;
+        int iZ = -1, iZc = -1;
+        uint32_t ulSt = 0, ulCp = 0;
+        while (*c) {
+            const char *e = strchr(c, ',');
+            size_t k = e ? (size_t)(e - c) : strlen(c);
+            if (k && strncmp(szN, c, k) == 0 && szN[k] == 0)
+                bMatch = 1;
+            c += k;
+            if (*c == ',')
+                c++;
+        }
+        if (!bMatch || p_stObj == NULL || hChild->hGlobalMatrix == NULL)
+            continue;
+        m = (MAT_tdstTransformation *)hChild->hGlobalMatrix;
+        if (p_stObj->h_3dData)
+            R3N_fn_bMacOffsetOf(p_stObj->h_3dData->h_CurrentState, &iZ, &ulSt);
+        if (p_stObj->h_Brain && p_stObj->h_Brain->p_stMind && p_stObj->h_Brain->p_stMind->p_stIntelligence)
+            R3N_fn_bMacOffsetOf(p_stObj->h_Brain->p_stMind->p_stIntelligence->p_stCurrentComport, &iZc, &ulCp);
+        printf("[pos] t%u dt=%u %s p=(%.4f %.4f %.4f) x=(%.4f %.4f %.4f) y=(%.4f %.4f %.4f) st=z%d:%x cp=z%d:%x\n",
+               (unsigned)GAM_g_stEngineStructure.ulTrameNumber, (unsigned)GAM_g_stEngineStructure.ulUsefulDeltaTime,
+               szN, m->stTransformMatrix.stCol_3.xX, m->stTransformMatrix.stCol_3.xY, m->stTransformMatrix.stCol_3.xZ,
+               m->stTransformMatrix.stCol_0.xX, m->stTransformMatrix.stCol_0.xY, m->stTransformMatrix.stCol_0.xZ,
+               m->stTransformMatrix.stCol_1.xX, m->stTransformMatrix.stCol_1.xY, m->stTransformMatrix.stCol_1.xZ,
+               iZ, (unsigned)ulSt, iZc, (unsigned)ulCp);
+        if (p_stObj->h_3dData)
+            printf("[pos]   anim fr=%.3f nfr=%u last=%.3f rate=%u\n", p_stObj->h_3dData->xCurrentFrame,
+                   (unsigned)p_stObj->h_3dData->uwFrameNumber, p_stObj->h_3dData->xLastFrame,
+                   (unsigned)p_stObj->h_3dData->ucFrameRate);
+        {
+            HIE_tdstSuperObject *hC = hChild->hFirstElement;
+            int k;
+            for (k = 0; hC != NULL && k < 4; hC = hC->hNextBrother, k++) {
+                MAT_tdstTransformation *mc = (MAT_tdstTransformation *)hC->hGlobalMatrix;
+                if (mc)
+                    printf("[pos]   ch%d p=(%.4f %.4f %.4f) x=(%.4f %.4f %.4f)\n", k, mc->stTransformMatrix.stCol_3.xX,
+                           mc->stTransformMatrix.stCol_3.xY, mc->stTransformMatrix.stCol_3.xZ,
+                           mc->stTransformMatrix.stCol_0.xX, mc->stTransformMatrix.stCol_0.xY,
+                           mc->stTransformMatrix.stCol_0.xZ);
             }
         }
     }

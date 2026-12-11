@@ -59,11 +59,15 @@ static void r3glue_vDebugLevel(void)
 
 /* Appelée par PeekMessageA après chaque pompage des événements de l'hôte */
 void R3GLUE_vTraceCamera(void);
+void R3GLUE_vTracePos(void);
+void R3GLUE_vDebugHud(void);
 void R3GLUE_vSyncHostState(void)
 {
     EngMain_g_stMainInfo.bAppliActive = R3HOST_HasFocus() ? 1 : 0;
     r3glue_vDebugLevel();
     R3GLUE_vTraceCamera();
+    R3GLUE_vTracePos();
+    R3GLUE_vDebugHud();
 }
 
 ubiS32 WinMain(void *hInstance, void *hPrevInstance, char *szCmdLine, ubiS32 lCmdShow);
