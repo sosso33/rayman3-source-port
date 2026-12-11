@@ -545,3 +545,8 @@ de la casse.
 - Le déroulé du byte-code des thèmes à plusieurs parties.
 - L'ordre G/D de la stéréo sur Mac (voir §7).
 - Les noms de banques passés par les procédures d'IA 781 et 782.
+
+## 9. Version HD (PS3)
+
+Les banques `.HX3` de Rayman 3 HD (mêmes objets, gros-boutistes, données en ATRAC3 48 kHz) et leur usage possible
+pour un mode « sons HD » : `docs/son_hd.md`, lecteur `tools/sound/hx3read.py`.
