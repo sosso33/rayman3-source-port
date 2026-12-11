@@ -64,7 +64,8 @@ vec4 op(int o, vec4 a1, vec4 a2, vec4 a0, vec4 diff, vec4 cur, vec4 tex)
     case 24: return vec4(clamp(4.0 * dot(a1.rgb - 0.5, a2.rgb - 0.5), 0.0, 1.0));   // DOTPRODUCT3
     case 25: return a0 + a1 * a2;                              // MULTIPLYADD
     case 26: return mix(a2, a1, a0);                           // LERP
-    default: return a1;                                        // PREMODULATE, BUMPENVMAP… : approximation
+    default: return a1;                                        // PREMODULATE, BUMPENVMAP… : jamais demandées
+                                                               // (le jeu n'emploie que 1 à 5, 7 et 16)
     }
 }
 

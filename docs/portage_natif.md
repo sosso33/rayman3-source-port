@@ -1058,8 +1058,12 @@ Endgame 1 658. Environ 380 dessins par image, 30 à 60 pipelines, une seule pass
   `AI_g_a_fnOperatorTable` déclarée trop grande (1 164 octets « jusqu'à la table suivante ») qui recouvre des tables
   de sauts et la table des champs, définie ailleurs (`ai_fn2/aides.c`).
 - Restent à faire : ~~la lecture des vidéos~~ (faite le 2026-12-11, section « Vidéos »), ~~la partie de sortie des
-  sons~~ (`GetOutroPart`, faite le 2026-12-11, docs/son_banques.md), les opérations de texture approchées
-  (`PREMODULATE`, `BUMPENVMAP`).
+  sons~~ (`GetOutroPart`, faite le 2026-12-11, docs/son_banques.md). Les opérations de texture non traduites
+  (`PREMODULATE`, `BUMPENVMAP`, `BUMPENVMAPLUMINANCE`) ne sont jamais demandées : tout le code du jeu
+  (`src/gli`, `src/wat`) ne pose que des constantes, `DISABLE`, `SELECTARG1/2`, `MODULATE`, `MODULATE2X`, `ADD` et
+  `BLENDCURRENTALPHA`, toutes traduites (r3_fixed.frag). Relevé `R3_D3D_STATS` dans onze niveaux (Wood_10,
+  Swamp_60, Sea_10, Mount_50, Tower_40, Knaar_70, Fact_34, Lept_15, Endgame, Sk8_00, Intro_15) : seules les
+  opérations 1 à 5 apparaissent, aucun état `BUMPENVMAT`.
 
 ## Mémoire (2026-12-11)
 
