@@ -162,6 +162,22 @@ int32_t WritePrivateProfileStringA(const char *szSection, const char *szKey, con
         o += sprintf(o, "%s=%s\r\n", szKey, szValue);
     }
     f = R3SYS_FileOpen(szHost, "wb");
+    if (f == NULL) {
+        /* dossier absent (premier lancement : « \Preferences » du dossier de l'utilisateur) : créé, puis 2e essai */
+        char *szSep = strrchr(szHost, '/');
+        if (szSep && szSep != szHost) {
+            *szSep = '\0';
+            for (char *q = szHost + 1; *q; q++)
+                if (*q == '/') {
+                    *q = '\0';
+                    R3SYS_PathMakeDir(szHost);
+                    *q = '/';
+                }
+            R3SYS_PathMakeDir(szHost);
+            *szSep = '/';
+            f = R3SYS_FileOpen(szHost, "wb");
+        }
+    }
     if (f) {
         R3SYS_FileWrite(f, szOut, (size_t)(o - szOut));
         R3SYS_FileClose(f);
