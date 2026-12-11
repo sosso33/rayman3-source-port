@@ -112,6 +112,7 @@ typedef struct r3d_tdstSurface {
     ubiU8 *p_ucBits;
     ubiU8 bOwnsBits;
     ubiU8 bDirty;                          /* écrit par le jeu depuis le dernier envoi à la couche de rendu */
+    ubiU8 bEvicted;                        /* copie libérée après envoi (r3d_vSyncTexture) : p_ucBits est NULL */
     ubiU32 ulLevel;                        /* niveau dans la texture propriétaire */
     void *p_vContainer;                    /* texture propriétaire (niveau), ou NULL */
 } r3d_tdstSurface;
@@ -135,6 +136,32 @@ static r3d_tdstSurface *r3d_p_stNewSurface(ubiU32 ulWidth, ubiU32 ulHeight, ubiU
         s->bOwnsBits = 1;
     }
     return s;
+}
+
+/* Les niveaux de texture envoyés à la couche de rendu ne gardent pas leur copie en mémoire centrale (le jeu ne relit
+ * jamais une texture : il la réécrit entière par D3DXLoadSurfaceFromMemory ou GLI_fn_vUnLockSurfaceForBlit). Un accès
+ * ultérieur recrée une copie vide ; bNeedOld : l'appelant relit l'image ou n'en réécrit qu'une partie, ce qui n'arrive
+ * pas avec ce jeu (signalé une fois). R3_D3D_KEEPTEX=1 garde les copies. */
+static int r3d_bKeepTextureCopies(void)
+{
+    static int iKeep = -1;
+    if (iKeep < 0)
+        iKeep = getenv("R3_D3D_KEEPTEX") != NULL;
+    return iKeep;
+}
+static ubiU8 *r3d_p_ucSurfBits(r3d_tdstSurface *s, int bNeedOld)
+{
+    if (s->p_ucBits == NULL) {
+        static int bWarned;
+        s->p_ucBits = calloc(1, (R3_size_t)s->ulPitch * s->ulHeight);
+        if (bNeedOld && s->bEvicted && !bWarned) {
+            bWarned = 1;
+            fprintf(stderr, "[d3d] texture %ux%u relue après libération de sa copie : contenu perdu "
+                            "(R3_D3D_KEEPTEX=1 pour garder les copies)\n", (unsigned)s->ulWidth, (unsigned)s->ulHeight);
+        }
+        s->bEvicted = 0;
+    }
+    return s->p_ucBits;
 }
 
 static DX8_HRESULT r3d_lQueryInterfaceFail(void *p_stThis, const void *p_stIID, void **p_pvObject)
@@ -189,12 +216,17 @@ static DX8_HRESULT r3d_lSurfLock(IDirect3DSurface8 *p, void *p_vLocked, const vo
     if (!(ulFlags & 0x10u))                /* D3DLOCK_READONLY */
         s->bDirty = 1;
     l->lPitch = (ubiS32)s->ulPitch;
-    l->p_vBits = s->p_ucBits;
+    l->p_vBits = r3d_p_ucSurfBits(s, a4_lRect != NULL || (ulFlags & 0x10u));
     if (a4_lRect)
         l->p_vBits = s->p_ucBits + (R3_size_t)a4_lRect[1] * s->ulPitch + (R3_size_t)a4_lRect[0] * r3d_ulBpp(s->eFormat);
     return D3D_OK;
 }
-static DX8_HRESULT r3d_lSurfUnlock(IDirect3DSurface8 *p) { (void)p; return D3D_OK; }
+static void r3d_vSyncWrittenTexture(r3d_tdstSurface *s);
+static DX8_HRESULT r3d_lSurfUnlock(IDirect3DSurface8 *p)
+{
+    r3d_vSyncWrittenTexture((r3d_tdstSurface *)p);
+    return D3D_OK;
+}
 
 static const IDirect3DSurface8Vtbl r3d_stSurfaceVtbl = {
     .QueryInterface = (void *)r3d_lQueryInterfaceFail,
@@ -269,7 +301,13 @@ static DX8_HRESULT r3d_lTexLock(IDirect3DTexture8 *p, ubiU32 ulLevel, void *l, c
         return R3D_E_INVALIDCALL;
     return r3d_lSurfLock(&t->a_p_stLevel[ulLevel]->stCom, l, r, f);
 }
-static DX8_HRESULT r3d_lTexUnlock(IDirect3DTexture8 *p, ubiU32 ulLevel) { (void)p; (void)ulLevel; return D3D_OK; }
+static DX8_HRESULT r3d_lTexUnlock(IDirect3DTexture8 *p, ubiU32 ulLevel)
+{
+    r3d_tdstTexture *t = (r3d_tdstTexture *)p;
+    if (ulLevel < t->ulLevels)
+        r3d_vSyncWrittenTexture(t->a_p_stLevel[ulLevel]);
+    return D3D_OK;
+}
 static DX8_HRESULT r3d_lTexAddDirtyRect(IDirect3DTexture8 *p, const void *r) { (void)p; (void)r; return D3D_OK; }
 
 static const IDirect3DTexture8Vtbl r3d_stTextureVtbl = {
@@ -506,6 +544,8 @@ static void r3d_vSyncTexture(r3d_tdstTexture *t)
         if (!s->bDirty)
             continue;
         s->bDirty = 0;
+        if (s->p_ucBits == NULL)           /* marquée modifiée sans avoir été écrite */
+            r3d_p_ucSurfBits(s, 0);
         if (getenv("R3_D3D_TEXDUMP")) {   /* mise au point : chaque niveau de chaque texture envoyée */
             static ubiU32 ulDumped;
             char szPath[1024];
@@ -522,22 +562,35 @@ static void r3d_vSyncTexture(r3d_tdstTexture *t)
                 R3REN_WritePNG(szPath, a_ulDump, s->ulWidth, s->ulHeight, s->ulWidth * 4);
             }
         }
-        if (s->eFormat == 21) {             /* A8R8G8B8 : déjà dans l'ordre B, G, R, A */
+        if (s->eFormat == 21)              /* A8R8G8B8 : déjà dans l'ordre B, G, R, A */
             R3REN_TextureUpdate(t->hRen, l, 0, 0, s->ulWidth, s->ulHeight, s->p_ucBits, s->ulPitch);
-            continue;
+        else {
+            if (n > ulTmpSize) {
+                free(a_ulTmp);
+                a_ulTmp = malloc(n * 4);
+                ulTmpSize = n;
+            }
+            for (ubiU32 y = 0; y < s->ulHeight; y++) {
+                const ubiU8 *p_ucRow = s->p_ucBits + (R3_size_t)y * s->ulPitch;
+                for (ubiU32 x = 0; x < s->ulWidth; x++)
+                    a_ulTmp[(R3_size_t)y * s->ulWidth + x] = r3d_ulReadPixel(p_ucRow + (R3_size_t)x * ulBpp, s->eFormat);
+            }
+            R3REN_TextureUpdate(t->hRen, l, 0, 0, s->ulWidth, s->ulHeight, a_ulTmp, s->ulWidth * 4);
         }
-        if (n > ulTmpSize) {
-            free(a_ulTmp);
-            a_ulTmp = malloc(n * 4);
-            ulTmpSize = n;
+        if (s->bOwnsBits && !r3d_bKeepTextureCopies()) {   /* la couche de rendu a recopié l'image */
+            free(s->p_ucBits);
+            s->p_ucBits = NULL;
+            s->bEvicted = 1;
         }
-        for (ubiU32 y = 0; y < s->ulHeight; y++) {
-            const ubiU8 *p_ucRow = s->p_ucBits + (R3_size_t)y * s->ulPitch;
-            for (ubiU32 x = 0; x < s->ulWidth; x++)
-                a_ulTmp[(R3_size_t)y * s->ulWidth + x] = r3d_ulReadPixel(p_ucRow + (R3_size_t)x * ulBpp, s->eFormat);
-        }
-        R3REN_TextureUpdate(t->hRen, l, 0, 0, s->ulWidth, s->ulHeight, a_ulTmp, s->ulWidth * 4);
     }
+}
+
+/* Niveau de texture que le jeu vient de finir d'écrire (déverrouillage, D3DXLoadSurface…) : envoyé tout de suite à la
+ * couche de rendu, ce qui libère sa copie sans attendre que la texture serve à un dessin */
+static void r3d_vSyncWrittenTexture(r3d_tdstSurface *s)
+{
+    if (s->p_vContainer && s->bDirty && !r3d_bKeepTextureCopies())
+        r3d_vSyncTexture(s->p_vContainer);
 }
 
 /* Disposition des sommets d'un FVF de Direct3D 8 (flux 0, pas ulStride) ; rend la taille d'un sommet */
@@ -1250,8 +1303,8 @@ static DX8_HRESULT r3d_lCopyRects(IDirect3DDevice8 *p, IDirect3DSurface8 *p_stSr
             if (dx + w > (ubiS32)d->ulWidth)
                 w = (ubiS32)d->ulWidth - dx;
             if (w > 0)
-                memcpy(d->p_ucBits + (R3_size_t)(dy + y - y0) * d->ulPitch + (R3_size_t)dx * ulBpp,
-                       s->p_ucBits + (R3_size_t)y * s->ulPitch + (R3_size_t)x0 * ulBpp, (R3_size_t)w * ulBpp);
+                memcpy(r3d_p_ucSurfBits(d, 1) + (R3_size_t)(dy + y - y0) * d->ulPitch + (R3_size_t)dx * ulBpp,
+                       r3d_p_ucSurfBits(s, 1) + (R3_size_t)y * s->ulPitch + (R3_size_t)x0 * ulBpp, (R3_size_t)w * ulBpp);
         }
     }
     return D3D_OK;
@@ -1270,7 +1323,7 @@ static DX8_HRESULT r3d_lGetFrontBuffer(IDirect3DDevice8 *p, IDirect3DSurface8 *p
     if (R3REN_ReadBackbuffer(a_ulPixels, d->ulWidth * 4, d->ulWidth, d->ulHeight))
         for (ubiU32 y = 0; y < s->ulHeight && y < d->ulHeight; y++)
             for (ubiU32 x = 0; x < s->ulWidth && x < d->ulWidth; x++)
-                r3d_vWritePixel(s->p_ucBits + (R3_size_t)y * s->ulPitch + (R3_size_t)x * r3d_ulBpp(s->eFormat), s->eFormat,
+                r3d_vWritePixel(r3d_p_ucSurfBits(s, 0) + (R3_size_t)y * s->ulPitch + (R3_size_t)x * r3d_ulBpp(s->eFormat), s->eFormat,
                                 a_ulPixels[(R3_size_t)y * d->ulWidth + x] | 0xFF000000u);
     s->bDirty = 1;
     free(a_ulPixels);
@@ -2062,6 +2115,7 @@ static ubiS32 r3d_lLoadSurface(int bBigWords, void *p_stDstSurface, const void *
     (void)p_stDstPalette; (void)p_stSrcPalette; (void)ulFilter;
     if (dx1 <= dx0 || dy1 <= dy0 || sx1 <= sx0 || sy1 <= sy0)
         return D3D_OK;
+    r3d_p_ucSurfBits(d, dx0 > 0 || dy0 > 0 || dx1 < (ubiS32)d->ulWidth || dy1 < (ubiS32)d->ulHeight);
     for (ubiS32 y = dy0; y < dy1 && y < (ubiS32)d->ulHeight; y++) {
         ubiS32 sy = sy0 + (ubiS32)((r3d_tdllS64)(y - dy0) * (sy1 - sy0) / (dy1 - dy0));
         for (ubiS32 x = dx0; x < dx1 && x < (ubiS32)d->ulWidth; x++) {
@@ -2081,6 +2135,7 @@ static ubiS32 r3d_lLoadSurface(int bBigWords, void *p_stDstSurface, const void *
         }
     }
     d->bDirty = 1;
+    r3d_vSyncWrittenTexture(d);
     return D3D_OK;
 }
 
@@ -2099,7 +2154,7 @@ ubiS32 D3DXLoadSurfaceFromSurface(void *p_stDstSurface, const void *p_stDstPalet
 {
     r3d_tdstSurface *s = p_stSrcSurface;
     R3D_M_STAT("D3DXLoadSurfaceFromSurface");
-    return r3d_lLoadSurface(0, p_stDstSurface, p_stDstPalette, p_stDstRect, s->p_ucBits, s->eFormat, s->ulPitch,
+    return r3d_lLoadSurface(0, p_stDstSurface, p_stDstPalette, p_stDstRect, r3d_p_ucSurfBits(s, 1), s->eFormat, s->ulPitch,
                                      p_stSrcPalette, p_stSrcRect, ulFilter, ulColorKey);
 }
 

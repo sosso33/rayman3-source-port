@@ -1078,10 +1078,31 @@ cibles de rendu, pilote), 46 Mo de mémoire partagée avec le GPU (anneaux 38 Mo
 copies des textures), le reste en code et données des bibliothèques. Autres niveaux : Knaar_70 224 Mo, Intro_15
 238 Mo, Sea_10 273 Mo. En 4K, le tampon arrière et la profondeur ajoutent ~70 Mo.
 
+**Mesurer** : l'allocateur de macOS rend les pages libérées au système quand il veut (de quelques secondes à plus
+d'une minute après un chargement ; `malloc_zone_pressure_relief` n'y change rien) : `footprint` donne selon l'instant
+245 ou 320 Mo dans Wood_10. La part du jeu se lit dans la colonne ALLOCATED de `vmmap --summary` (mémoire vivante) ;
+la part du GPU (« graphics ») est stable.
+
+**Part du GPU** (Wood_10, 1024×768, hors écran) : 135 Mo = 89 Mo privés (images 37,5 Mo dont ~31 de textures et ~6
+de cibles de rendu ; ~51 Mo internes au pilote Metal et à MoltenVK) + 46 Mo partagés (anneaux 38 Mo, pilote ~8).
+Selon la résolution : 640×480 131 Mo, 800×600 133, 1024×768 135, 1920×1080 148. Avec une vraie fenêtre, la chaîne
+d'échange ajoute ~3 images.
+
+**Copies des textures libérées** (fausse Direct3D, `port/glue/d3d8.c`) : un niveau de texture que le jeu finit
+d'écrire (D3DXLoadSurfaceFromMemory, déverrouillage) est envoyé tout de suite à la couche de rendu et sa copie en
+mémoire centrale est libérée ; un accès ultérieur en recrée une, vide (le jeu réécrit toujours un niveau entier ;
+une relecture serait signalée par `[d3d] texture … relue après libération`, jamais vu dans Wood_10, Knaar_70,
+Sea_10, Intro_15 et le menu). `R3_D3D_KEEPTEX=1` garde les copies. Mémoire vivante du jeu dans Wood_10 : 120 → 95 Mo ;
+pic d'empreinte 382 → 351 Mo. Les textures du jeu sont en 24 et 32 bits (formats 20 et 21) : la piste des textures
+16 bits tombe.
+
+**Pics** (importants pour une machine sans mémoire virtuelle) : à chaque chargement, la mémoire privée du GPU monte
+de ~45 Mo pendant 1 à 2 s puis redescend (87 → 132 → 88 Mo). Ce ne sont ni nos images (le pic des images reste
+37,5 Mo), ni l'effacement des textures à leur création, ni le regroupement des envois (essais sans effet) ; la montée
+coïncide en partie avec la création des pipelines. Interne au pilote Metal : propre à macOS, à revoir sur un autre
+dorsal. Côté jeu, le pic vient des blocs temporaires du chargement et des zones du chargeur.
+
 **Pistes restantes** :
-- copies des surfaces de texture gardées par la fausse Direct3D après envoi au GPU (~30 Mo) : les libérer pour les
-  textures qui ne sont plus verrouillées (le jeu relit rarement une texture) ;
-- textures en 16 bits sur le GPU quand la source l'est (R5G6B5, A4R4G4B4, A1R5G5B5) : ~moitié des 37 Mo ;
 - blocs du moteur : le bloc « binaire » (18 Mo) sert au chargement de l'original ; avec le chargeur natif, une
   partie pourrait ne plus servir (à mesurer avant d'y toucher : ce sont des tailles de l'original) ;
 - les données du niveau sont plus grosses en 64 bits (pointeurs de 8 octets) : inévitable (surcoût non mesuré).
