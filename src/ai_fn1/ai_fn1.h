@@ -51,13 +51,15 @@
 #define M_Abs(x) R3_BitsFloat(R3_FloatBits(x) & 0x7FFFFFFFu)
 #define AI_C_xNullEpsilon 9.999999747378752e-06f
 
-/* Emplacement de marqueur de musique (40 octets) */
+/* Emplacement de marqueur de musique (40 octets ; 48 en natif). Rempli par CMusicMarkerNotifTarget::fv_vVarChanged
+ * (0x1e6ab0) quand le gestionnaire de thème change sMarker : nom = préfixe des marqueurs reçus (strnicmp) */
 typedef struct AI_tdstMusicMarkerSlot {
-    ubiU8 aUnknown00[0x20];
-    char *szMarker;                                /* +0x20 chaîne du marqueur */
-    ubiU8 aUnknown24[4];
+    char szName[0x20];                             /* +0x00 nom de l'emplacement (préfixe des marqueurs) */
+    char *szMarker;                                /* +0x20 tampon : dernier marqueur reçu */
+    ubiS32 lSize;                                  /* +0x24 taille du tampon */
 } AI_tdstMusicMarkerSlot;
 R3_CHECK_OFFSET(AI_tdstMusicMarkerSlot, szMarker, 0x20);
+R3_CHECK_OFFSET(AI_tdstMusicMarkerSlot, lSize, 0x24);
 
 /* Objet de collision (COL_tdstCollideObject, vue partielle) */
 typedef struct AI_tdstCollideObject {

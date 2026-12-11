@@ -4,11 +4,11 @@
 #include "ai_fn1.h"
 #include "../platform/r3_port.h"
 
-#define AI_C_eProcMusicMarkerSlotClear 812    /* efface le nom d'un emplacement de marqueur (supposé) */
+#define AI_C_eProcMusicMarkerSlotClear 812    /* vide le tampon d'un emplacement de marqueur */
 #define AI_C_uwErmBadProcedureId 40           /* identifiant de procédure inattendu (supposé) */
 
-/* 0x4c160 — procédure 812 : vide le nom de l'emplacement de marqueur de musique n (de 1 au nombre
- * d'emplacements) ; un autre identifiant est une erreur de l'IA */
+/* 0x4c160 — procédure 812 : vide le tampon (dernier marqueur reçu) de l'emplacement de marqueur de musique n (de 1
+ * au nombre d'emplacements) ; un autre identifiant est une erreur de l'IA */
 tdstNodeInterpret *fn_p_stMusicMarkerSlotControlProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;

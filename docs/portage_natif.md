@@ -948,8 +948,11 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   selon `sin(k·phase)` calculé par le DJ (`Mic_mDJ`). La phase avance de 720° par période de 8 marqueurs musicaux
   (emplacement 1 lu par la fonction 436, vidé par la procédure 812). Sans marqueurs, la période reste à la valeur
   provisoire de 450 ms au lieu d'environ 3,7 s (marqueurs `MbackNNN` toutes les 0,46 s dans `MG_Skate_01Ska*`) :
-  1 634 °/s mesurés contre environ 195 °/s attendus. Reste à faire côté son : remettre les marqueurs du thème dans les
-  emplacements (`r3snd_vPollMarkers`, voir son_usnd.md, § Marqueurs).
+  1 634 °/s mesurés contre environ 195 °/s attendus. Corrigé le 2026-12-11 : le dorsal SDL 3 rend les repères du
+  thème audible (`R3SND_MARKER_MUSIC`, étiquette), la colle les range dans les emplacements comme
+  `CMusicMarkerNotifTarget::fv_vVarChanged` (voir son_usnd.md, § Marqueurs), et le chargeur copie le nom de
+  l'emplacement comme une chaîne. Menu_00, 60 s : variable 3 du DJ à 3 731 ms (médiane), soit environ 193 °/s ; les
+  `MbackNNN` arrivent dans l'emplacement 1 (« MBack »).
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

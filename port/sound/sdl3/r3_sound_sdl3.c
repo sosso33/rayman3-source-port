@@ -28,7 +28,9 @@
  * attend ; selon le type de transition de la partie en cours (GetNextPart), l'ancien thème est fondu (minuterie de
  * 100 ms, GetFadeLength pas, volume baissé de (5/n · pas)² dB, puis arrêt et départ du nouveau) ou s'arrête à la fin
  * de sa partie, le nouveau prenant la suite sans trou. Arrêter l'un des deux arrête le thème audible (OnStop). Volume
- * du thème : GetThemeVolume. Pas encore : partie de sortie (GetOutroPart), marqueurs musicaux rendus au jeu.
+ * du thème : GetThemeVolume. Marqueurs : les repères des parties du thème audible (fondu compris) sont rendus au jeu
+ * comme sMarker (R3SND_MARKER_MUSIC, étiquette), quand la lecture les passe ; un thème en attente n'en rend aucun
+ * avant son départ. Pas encore : partie de sortie (GetOutroPart).
  * Programme illisible par la VM : première partie en boucle.
  */
 #include <math.h>
@@ -228,22 +230,26 @@ static void r3s3_vPushMarker(r3s3_tdstVoice *v, const R3SB_Marker *m)
     R3SND_Marker *e;
     uint32_t ulNext = (r3s3_ulMarkerHead + 1u) % R3S3_C_lMarkerQueue;
     const char *s = m->szLabel;
+    int bPhoneme = s[0] != '\0' && s[1] == '\0' && ((s[0] >= 'A' && s[0] <= 'Z') || (s[0] >= 'a' && s[0] <= 'z'));
+    size_t n = strlen(s);
 
     if (ulNext == r3s3_ulMarkerTail)
         return;                              /* file pleine : repère perdu */
     e = &r3s3_a_stMarkers[r3s3_ulMarkerHead];
+    memset(e, 0, sizeof *e);
     e->hVoice = (R3SND_Voice)((v->ulGeneration << 10) | (uint32_t)(v - r3s3_a_stVoices + 1));
-    if (s[0] != '\0' && s[1] == '\0' && ((s[0] >= 'A' && s[0] <= 'Z') || (s[0] >= 'a' && s[0] <= 'z'))) {
-        e->lKind = R3SND_MARKER_PHONEME;     /* dialogues : A à F (lèvres) */
-        e->lSlot = 0;
-        e->lValue = (int32_t)(unsigned char)s[0];
-    } else {
-        /* musique (« 1 », « 2 », « Mback001 ») : emplacement inconnu tant que le gestionnaire de thème n'est pas
-         * là (étape 2) : lSlot = -1, que la colle ignore */
+    if (n >= sizeof e->szLabel)
+        n = sizeof e->szLabel - 1u;
+    memcpy(e->szLabel, s, n);
+    /* thème : le gestionnaire (themeprog, SetAllSyncMarkers(hOnMarker)) range chaque repère de la partie jouée dans
+     * sMarker, quelle que soit l'étiquette ; hors thème : phonèmes des dialogues (A à F), autres repères à part */
+    if (v->bTheme)
         e->lKind = R3SND_MARKER_MUSIC;
-        e->lSlot = -1;
-        e->lValue = (int32_t)strtol(s, NULL, 10);
-    }
+    else if (bPhoneme) {
+        e->lKind = R3SND_MARKER_PHONEME;     /* dialogues : A à F (lèvres) */
+        e->lValue = (int32_t)(unsigned char)s[0];
+    } else
+        e->lKind = R3SND_MARKER_OTHER;
     r3s3_ulMarkerHead = ulNext;
     r3s3_stStats.ullMarkers++;
 }
@@ -1113,11 +1119,12 @@ R3SND_Voice R3SND_Play(const R3SND_PlayDesc *p_stDesc)
             v->a_wB[0] = v->a_wA[0];
             v->a_wB[1] = v->a_wA[1];
         }
-        r3s3_vCheckMarkers(v);
     }
     v->bMixing = 1;
     if (bTheme)
         r3s3_vThemeSetNew(v);
+    if (v->bMixing)
+        r3s3_vCheckMarkers(v);               /* repères en 0 ; thème en attente : à son départ (r3s3_bAdvance) */
     r3s3_vUnlock();
     return (v->ulGeneration << 10) | (ulSlot + 1u);
 }

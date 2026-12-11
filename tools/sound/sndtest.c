@@ -14,7 +14,8 @@
  *   - sons isolés (PCM 11 et 22 kHz, mono et stéréo ; ADPCM mono et stéréo M/S ; multilingue fr/en) : les
  *     échantillons rendus aux positions entières égalent la référence de hxread.py au gain près ;
  *   - durées (fin de voix à l'échantillon près), boucle sans trou, pause, arrêt, repères (phonèmes) ;
- *   - tirage aléatoire et commutateur ; thème (parties enchaînées par le programme) ;
+ *   - tirage aléatoire et commutateur ; thème (parties enchaînées par le programme) ; marqueurs musicaux du thème
+ *     audible (étiquettes, rythme) ;
  *   - mixage d'une liste d'événements avec 3D : pas de saturation.
  * Code de sortie : nombre d'échecs.
  */
@@ -506,6 +507,72 @@ static void test_theme(void)
     free(p_x);
 }
 
+/* Marqueurs musicaux : MENU_00 Play_MG_Skate (0x0065000f, parties MG_Skate_0?Ska* de 0,92 s, repères « MbackNNN »
+ * en 0 et vers le milieu) : rendus comme sMarker, étiquette comprise, au rythme de la lecture ; un thème en attente
+ * n'en rend aucun avant son départ. */
+static void test_theme_markers(void)
+{
+    R3SND_Marker m;
+    R3SND_Voice h, h2;
+    float *p_x = calloc(735u * 2u, sizeof(float));
+    long k, lFirst = -1, lLast = -1, lH2First = -1, lHEnd = -1;
+    int nMusic = 0, nOther = 0, nBadLabel = 0, nForeign = 0;
+
+    printf("Marqueurs musicaux (MENU_00 Play_MG_Skate, repères MbackNNN toutes les 0,46 s)\n");
+    R3SND_LoadBank("menu_00");
+    R3SND_FinishLoad("MARKTEST");
+    while (R3SND_PollMarker(&m))
+        ;
+    h = play(0x0065000f, 2, 0);
+    check(h != 0, "Play_MG_Skate lancé");
+    for (k = 0; k < RATE * 8; k += 735) {
+        R3SND_SDL3_lRender(p_x, 735);
+        R3SND_Update();
+        while (R3SND_PollMarker(&m)) {
+            if (m.lKind != R3SND_MARKER_MUSIC) {
+                nOther++;
+                continue;
+            }
+            if (m.hVoice != h)
+                nForeign++;
+            if (strncmp(m.szLabel, "Mback", 5) != 0)
+                nBadLabel++;
+            if (lFirst < 0)
+                lFirst = k;
+            lLast = k;
+            nMusic++;
+        }
+    }
+    check(nMusic >= 16 && nOther == 0 && nForeign == 0 && nBadLabel == 0,
+          "%d marqueurs musicaux en 8 s (attendu 17 ou 18), %d autres, %d d'une autre voix, %d sans « Mback »", nMusic,
+          nOther, nForeign, nBadLabel);
+    if (nMusic > 1) {
+        double x = (double)(lLast - lFirst) / (double)(nMusic - 1) / (double)RATE;
+
+        check(x > 0.40 && x < 0.50, "intervalle moyen %.3f s (attendu ≈ 0,46 s)", x);
+    }
+    /* thème demandé pendant le premier : en attente (fin de partie ou fondu), muet ; ses repères viennent après */
+    h2 = play(0x0065000f, 2, 0);
+    for (k = 0; k < RATE * 3; k += 735) {
+        R3SND_SDL3_lRender(p_x, 735);
+        R3SND_Update();
+        if (lHEnd < 0 && R3SND_VoiceState(h) == R3SND_VOICE_ENDED)
+            lHEnd = k;
+        while (R3SND_PollMarker(&m))
+            if (m.lKind == R3SND_MARKER_MUSIC && m.hVoice == h2 && lH2First < 0)
+                lH2First = k;
+    }
+    check(lHEnd >= 0 && lH2First >= lHEnd, "thème en attente : premier marqueur à %.2f s, après la fin du premier "
+          "thème (%.2f s)", (double)lH2First / RATE, (double)lHEnd / RATE);
+    R3SND_StopVoice(h2);
+    R3SND_SDL3_lRender(p_x, 512);
+    R3SND_Update();
+    while (R3SND_PollMarker(&m))
+        ;
+    R3SND_UnloadBank("MARKTEST");
+    free(p_x);
+}
+
 /* 3D seule : hélice à 6 m à droite (balance), puis à 36 m (atténuation à mi-chemin de 8 → 64 m), puis inaudible */
 static double energy(const float *p_x, long n, int c)
 {
@@ -758,6 +825,7 @@ int main(int argc, char **argv)
     test_markers();
     test_random_switch();
     test_theme();
+    test_theme_markers();
     test_3d();
     test_mix();
     R3SND_Shutdown();

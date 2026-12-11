@@ -481,7 +481,7 @@ Les sons « plats » (menus, musique en partie unique) sont audibles dès l'éta
 ### 6.2 Ce qui manque à `r3_sound.h`
 
 Ajouté le 2026-12-10 : `R3SND_SetLanguage`, `R3SND_StopVoiceMode` (doux / immédiat), `R3SND_StopAll`, contrat
-« banque absente : 0 sans erreur » et règle du dossier `drivers`. Reste ouvert : les marqueurs musicaux (ci-dessous).
+« banque absente : 0 sans erreur » et règle du dossier `drivers`. Marqueurs musicaux faits le 2026-12-11 (ci-dessous).
 
 
 - **Langue des voix** : il faut `R3SND_SetLanguage(fr|en|de|es|it)`, ou que le dorsal lise le réglage du jeu,
@@ -494,9 +494,10 @@ Ajouté le 2026-12-10 : `R3SND_SetLanguage`, `R3SND_StopVoiceMode` (doux / immé
     pouvoir être « doux » ;
   - `ReInit` correspond à l'arrêt général (`SND_fn_vKillAllObjectSound`). Il faut un `R3SND_StopAll`, ou un
     drapeau sur `StopVoice`.
-- **Marqueurs musicaux** : `R3SND_Marker.lValue` est un entier, alors que les marqueurs du thème sont des chaînes
-  (`1`, `2`, `Mback001`) que le gestionnaire range dans `sMarker`. Il faut définir la conversion attendue par le
-  jeu (`SND_fn_p_stSetMusicMarkerSlots`, champ `lMarker`), qui n'a pas été étudiée ici.
+- **Marqueurs musicaux** (fait le 2026-12-11) : `R3SND_Marker` porte l'étiquette (`szLabel`, 32 octets). Tout
+  repère d'une partie du thème audible est un `R3SND_MARKER_MUSIC` (le gestionnaire range chaque repère dans
+  `sMarker`, quelle que soit l'étiquette) ; un thème en attente n'en rend aucun avant son départ. Il n'y a pas de
+  conversion en entier : le jeu reçoit la chaîne dans les tampons des emplacements (son_usnd.md, § Marqueurs).
 - **Volume par événement** : `SND_fn_vChangeVolumeSound` est vide dans le portage Mac. Rien à ajouter.
 - **Taux d'échantillonnage** des sons : interne au dorsal.
 - **Chemins** : `R3SND_LoadBank` reçoit `trans\<niveau>` et des noms sans fichier (`12`, `I34`). Le contrat doit

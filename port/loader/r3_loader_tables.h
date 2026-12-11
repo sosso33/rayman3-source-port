@@ -3,7 +3,7 @@
 #ifndef R3_LOADER_TABLES_H
 #define R3_LOADER_TABLES_H
 
-#define R3L_NTYPES 480
+#define R3L_NTYPES 479
 #define R3L_NRECS 240
 #define R3L_NFIELDS 1467
 #define R3L_NANNS 178
@@ -115,11 +115,11 @@
 #define R3LT_tdstViewportManagement 411  /* struct tdstViewportManagement */
 #define R3LT_unsigned_char 448  /* unsigned char */
 #define R3LT_unsigned_char_P 449  /* unsigned char * */
-#define R3LT_unsigned_int 468  /* unsigned int */
-#define R3LT_unsigned_int_P 469  /* unsigned int * */
-#define R3LT_unsigned_short 473  /* unsigned short */
-#define R3LT_unsigned_short_P 474  /* unsigned short * */
-#define R3LT_void_P 476  /* void * */
+#define R3LT_unsigned_int 467  /* unsigned int */
+#define R3LT_unsigned_int_P 468  /* unsigned int * */
+#define R3LT_unsigned_short 472  /* unsigned short */
+#define R3LT_unsigned_short_P 473  /* unsigned short * */
+#define R3LT_void_P 475  /* void * */
 #define R3LT_ROOT_ENGINE_OBJECT_P 331  /* struct tdstEngineObject * */
 
 #define R3LF_HIE_tdstSuperObject__hLinkedObject 518

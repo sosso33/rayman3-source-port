@@ -155,19 +155,24 @@ void R3SND_SetPan(int bPanOn);                        /* panoramique (CMicroMana
  * ou une reprise : le dorsal y fait avancer l'état de ses voix. */
 void R3SND_Update(void);
 
-/* Marqueurs rencontrés depuis l'appel précédent (si bWantsMarkers) : rend 0 quand il n'y en a plus.
- * Repères des sons (docs/son_banques.md §3.3) : étiquette d'une lettre → PHONEME (lValue = la lettre) ; autres
- * (« 1 », « 2 », « Mback001 », « Region … ») → MUSIC, lValue = valeur numérique de l'étiquette (0 sinon) et, tant que
- * le gestionnaire de thème n'est pas fait, lSlot = -1 (ignoré par la colle). */
+/* Marqueurs rencontrés depuis l'appel précédent (si bWantsMarkers), dans l'ordre : rend 0 quand il n'y en a plus.
+ * Repères des sons (docs/son_banques.md §3.3), rendus quand la position de lecture les passe :
+ *   - MUSIC : repère d'une partie du thème audible (le gestionnaire de thème, drivers/themeprog, les reçoit par
+ *     SetAllSyncMarkers et range l'étiquette dans sMarker) ; szLabel = étiquette (« 1 », « 2 », « Mback001 »…). La
+ *     colle la range dans les emplacements du jeu comme CMusicMarkerNotifTarget::fv_vVarChanged ;
+ *   - PHONEME : repère d'une lettre d'un son hors thème (dialogues : A à F) ; lValue = la lettre (lèvres) ;
+ *   - OTHER : autre repère d'un son hors thème (« 1 » au début et « 2 » à la fin des dialogues) ; szLabel. */
 enum {
     R3SND_MARKER_PHONEME = 0,       /* lèvres : lValue = caractère du phonème */
-    R3SND_MARKER_MUSIC = 1          /* musique : lSlot = emplacement, lValue = marqueur */
+    R3SND_MARKER_MUSIC = 1,         /* musique : szLabel = étiquette du repère */
+    R3SND_MARKER_OTHER = 2          /* autre repère hors thème : szLabel */
 };
+#define R3SND_C_lMarkerLabel 32
 typedef struct R3SND_Marker {
     int32_t lKind;
     R3SND_Voice hVoice;
-    int32_t lSlot;
     int32_t lValue;
+    char szLabel[R3SND_C_lMarkerLabel];  /* terminée par 0 */
 } R3SND_Marker;
 int R3SND_PollMarker(R3SND_Marker *p_stMarker);
 

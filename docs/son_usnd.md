@@ -226,16 +226,23 @@ d'objet sans son est détruit à la synchronisation (`mfn_bSynchroniseActorInsta
 
 - Emplacement de marqueur : 40 octets dans les données, soit un nom de 32 octets, un pointeur vers un tampon et une
   taille. `CMusicMarkerNotifTarget::fv_vVarChanged` (0x1e6ab0), appelé quand `sMarker` du Themeactor change : pour
-  les emplacements 0 à n−2, si le nom de l'emplacement est un préfixe du marqueur (`strncmp` sur la longueur du
-  nom), son tampon est vidé puis reçoit le marqueur (taille − 1) ; le dernier emplacement reçoit toujours le dernier
-  marqueur. En natif : noms retournés par mots sur les données Mac (champ `aUnknown00` traité comme inconnu par le
-  chargeur), et `r3snd_vPollMarkers` est à réécrire (il écrit un entier à la place du pointeur, au pas de 40 octets
-  au lieu de 48).
+  les emplacements 0 à n−2, si le nom de l'emplacement est un préfixe du marqueur (`strnicmp` de la MSL, sans
+  casse, sur la longueur du nom ; nom vide : toujours), son tampon est vidé puis reçoit le marqueur (`strncpy`,
+  taille − 1) ; le dernier emplacement reçoit toujours le dernier marqueur. Appelé à chaque affectation de `sMarker`,
+  même valeur comprise (`CStringVar` ne compare pas).
+- En natif (2026-12-11) : `AI_tdstMusicMarkerSlot` = `szName[0x20]`, `szMarker` (+0x20), `lSize` (+0x24) ; 48
+  octets en natif. Le chargeur copie `szName` comme une chaîne (tables régénérées). Le dorsal SDL 3 rend chaque
+  repère d'une partie du thème audible en `R3SND_MARKER_MUSIC` avec son étiquette (`szLabel`) ; hors thème, les
+  lettres sont des `R3SND_MARKER_PHONEME` et le reste des `R3SND_MARKER_OTHER`. `r3snd_vPollMarkers`
+  (`port/glue/snd.c`) les passe à `r3snd_vMusicMarkerChanged`, réécriture de 0x1e6ab0. Écarts voulus : aucun
+  emplacement (n ≤ 0) ou tampon nul : rien n'est écrit (l'original écrirait hors du tableau). Trace :
+  `R3_TRACE_MARKERS=1`. Exemple Menu_00 : emplacements « MBack », « MFore » et un dernier sans nom ; les `MbackNNN`
+  remplissent le 1 et le 3.
 
 - `SND_g_cLastMarker` : dernier phonème de la voix en cours. `fn_vPlayNewLipsSynchro` (`lips_v7.c`) le lit pour
   **synchroniser les lèvres**. La procédure de son « lèvres » le remet à 42 (aucun) avant chaque réplique.
-- Emplacements de marqueurs musicaux (`SND_fn_p_stSetMusicMarkerSlots`, champ `lMarker` en +0x20) : la fonction
-  d'IA 0x38460 les lit.
+- Emplacements de marqueurs musicaux (`SND_fn_p_stSetMusicMarkerSlots`, tampon `szMarker` en +0x20) : la fonction
+  d'IA 0x38460 les lit, la procédure 812 vide un tampon.
 - Le dorsal les fournit par `R3SND_PollMarker`. La colle les range à la synchronisation.
 
 ### Fin de son

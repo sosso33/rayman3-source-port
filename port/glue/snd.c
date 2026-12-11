@@ -1552,12 +1552,86 @@ static void r3snd_vSynchroActors(void)
     }
 }
 
-/* Marqueurs : phonème de la voix (SND_g_cLastMarker, lèvres), marqueurs musicaux (emplacements du jeu) */
-typedef struct r3snd_tdstMusicMarkerSlot {
-    ubiU8 aUnknown00[0x20];
-    ubiS32 lMarker;                           /* +0x20 (AI_tdstMusicMarkerSlot) */
-    ubiU8 aUnknown24[4];
-} r3snd_tdstMusicMarkerSlot;
+/* Marqueurs : phonème de la voix (SND_g_cLastMarker, lèvres), marqueurs musicaux (emplacements du jeu).
+ * AI_tdstMusicMarkerSlot (src/ai_fn1/ai_fn1.h, dont les déclarations SND_ diffèrent de celles de ce fichier) : 40
+ * octets dans les données, 48 en natif (copie du chargeur) */
+typedef struct AI_tdstMusicMarkerSlot {
+    char szName[0x20];                        /* +0x00 nom de l'emplacement (préfixe des marqueurs) */
+    char *szMarker;                           /* +0x20 tampon : dernier marqueur reçu */
+    ubiS32 lSize;                             /* +0x24 taille du tampon */
+} AI_tdstMusicMarkerSlot;
+
+/* R3_TRACE_MARKERS=1 : phonèmes et marqueurs musicaux reçus, état des emplacements */
+static int r3snd_bTraceMarkers(void)
+{
+    static int iTrace = -1;
+
+    if (iTrace < 0) {
+        const char *sz = getenv("R3_TRACE_MARKERS");
+
+        iTrace = sz != NULL && sz[0] != '\0' && sz[0] != '0';
+    }
+    return iTrace;
+}
+
+/* strnicmp de la bibliothèque C du portage Mac (MSL) : comparaison sans casse (ASCII) des n premiers caractères */
+static int r3snd_iStrnicmp(const char *szA, const char *szB, R3_size_t ulSize)
+{
+    for (; ulSize > 0; ulSize--, szA++, szB++) {
+        int a = (unsigned char)*szA, b = (unsigned char)*szB;
+
+        if (a >= 'A' && a <= 'Z')
+            a += 'a' - 'A';
+        if (b >= 'A' && b <= 'Z')
+            b += 'a' - 'A';
+        if (a != b)
+            return a - b;
+        if (a == 0)
+            break;
+    }
+    return 0;
+}
+
+/* Tampon d'un emplacement : vidé, puis reçoit le marqueur (taille − 1 caractères au plus, strncpy) */
+static void r3snd_vFillMusicMarkerSlot(AI_tdstMusicMarkerSlot *p_stSlot, const char *szMarker)
+{
+    if (p_stSlot->szMarker == NULL || p_stSlot->lSize <= 0)
+        return;                               /* écart : l'original écrirait quand même (aucun cas dans les données) */
+    memset(p_stSlot->szMarker, 0, (R3_size_t)p_stSlot->lSize);
+    strncpy(p_stSlot->szMarker, szMarker, (R3_size_t)(p_stSlot->lSize - 1));
+}
+
+/* 0x1e6ab0 CMusicMarkerNotifTarget::fv_vVarChanged : sMarker du Themeactor vient de recevoir szMarker (à chaque
+ * affectation, même valeur comprise : CStringVar ne compare pas). Emplacements 0 à n−2 : tampon rempli si le nom de
+ * l'emplacement est un préfixe du marqueur (strnicmp sur la longueur du nom ; nom vide : toujours) ; le dernier
+ * emplacement reçoit toujours le marqueur. Sans emplacements (pointeur nul) : rien. */
+static void r3snd_vMusicMarkerChanged(const char *szMarker)
+{
+    AI_tdstMusicMarkerSlot *a_stSlots = (AI_tdstMusicMarkerSlot *)SND_g_p_stMusicMarkerSlots;
+    ubiS32 lNb = SND_g_iNbMusicMarkerSlots, i;
+
+    if (a_stSlots == NULL)
+        return;
+    if (lNb <= 0)
+        return;                               /* écart : l'original écrit l'emplacement −1 (hors du tableau) */
+    for (i = 0; i < lNb - 1; i++) {
+        const char *szName = a_stSlots[i].szName;
+        R3_size_t ulLen = 0;
+
+        while (ulLen < sizeof a_stSlots[i].szName && szName[ulLen] != '\0')
+            ulLen++;
+        if (r3snd_iStrnicmp(szName, szMarker, ulLen) == 0)
+            r3snd_vFillMusicMarkerSlot(&a_stSlots[i], szMarker);
+    }
+    r3snd_vFillMusicMarkerSlot(&a_stSlots[lNb - 1], szMarker);
+    if (r3snd_bTraceMarkers()) {
+        printf("[son] marqueur « %s » :", szMarker);
+        for (i = 0; i < lNb; i++)
+            printf(" %d « %.32s »[%d]=« %s »", (int)i + 1, a_stSlots[i].szName, (int)a_stSlots[i].lSize,
+                   a_stSlots[i].szMarker != NULL ? a_stSlots[i].szMarker : "(nul)");
+        printf("\n");
+    }
+}
 
 static void r3snd_vPollMarkers(void)
 {
@@ -1566,11 +1640,14 @@ static void r3snd_vPollMarkers(void)
     if (!r3snd_stCaps.bWantsMarkers)
         return;
     while (R3SND_PollMarker(&stMarker)) {
-        if (stMarker.lKind == R3SND_MARKER_PHONEME)
+        if (stMarker.lKind == R3SND_MARKER_PHONEME) {
             SND_g_cLastMarker = (ubiS8)stMarker.lValue;
-        else if (stMarker.lKind == R3SND_MARKER_MUSIC && SND_g_p_stMusicMarkerSlots != NULL
-                 && stMarker.lSlot >= 0 && stMarker.lSlot < SND_g_iNbMusicMarkerSlots)
-            ((r3snd_tdstMusicMarkerSlot *)SND_g_p_stMusicMarkerSlots)[stMarker.lSlot].lMarker = stMarker.lValue;
+            if (r3snd_bTraceMarkers())
+                printf("[son] phonème « %c » (voix %08x)\n", (char)stMarker.lValue, (unsigned)stMarker.hVoice);
+        } else if (stMarker.lKind == R3SND_MARKER_MUSIC) {
+            stMarker.szLabel[sizeof stMarker.szLabel - 1] = '\0';
+            r3snd_vMusicMarkerChanged(stMarker.szLabel);
+        }
     }
 }
 
