@@ -114,7 +114,7 @@ typedef struct r3v_tdstFrame {
     int iNbPools, iCurPool;
     r3v_tdstGarbage *a_stGarbage;
     int iNbGarbage;
-    int bUploadUsed, bSubmitted;
+    int bUploadUsed, bSubmitted, bTimed;    /* bTimed : horodatages GPU écrits (R3_RENDER_STATS) */
 } r3v_tdstFrame;
 
 /* Clé de pipeline (octets significatifs seulement : comparée et hachée en entier) */
@@ -197,6 +197,9 @@ static struct {
     R3REN_Stats stStats;
     int bStatsOn;
     double dLastStatTime, dSubmitTime, dPresentTime;
+    VkQueryPool hTimeQueries;                  /* deux horodatages par image en vol : début et fin du travail GPU */
+    double dGpuTime;
+    uint64_t ullGpuFrames, ullPasses;          /* passes de rendu ouvertes (statistiques) */
     uint64_t ullLastStatFrames;
     uint32_t ulDebugMessages;
 } g;
@@ -393,7 +396,17 @@ static void r3v_vBeginRecording(void)
     if (f->bSubmitted) {
         R3V_M_CHECK(vkWaitForFences(g.hDevice, 1, &f->hFence, VK_TRUE, UINT64_MAX));
         f->bSubmitted = 0;
+        if (f->bTimed) {                       /* durée GPU de l'utilisation précédente de cette image */
+            uint64_t a2_ullTicks[2];
+            if (vkGetQueryPoolResults(g.hDevice, g.hTimeQueries, (uint32_t)(2 * g.iFrame), 2, sizeof a2_ullTicks,
+                                      a2_ullTicks, sizeof a2_ullTicks[0], VK_QUERY_RESULT_64_BIT) == VK_SUCCESS &&
+                a2_ullTicks[1] >= a2_ullTicks[0]) {
+                g.dGpuTime += (double)(a2_ullTicks[1] - a2_ullTicks[0]) * g.stProps.limits.timestampPeriod * 1e-9;
+                g.ullGpuFrames++;
+            }
+        }
     }
+    f->bTimed = 0;
     vkResetFences(g.hDevice, 1, &f->hFence);
     r3v_vFreeGarbage(f);
     for (int i = 0; i < f->iNbPools; i++)
@@ -404,6 +417,10 @@ static void r3v_vBeginRecording(void)
     vkResetCommandBuffer(f->hUploadCmd, 0);
     r3v_vBeginCmd(f->hCmd);
     r3v_vBeginCmd(f->hUploadCmd);
+    if (g.hTimeQueries) {
+        vkCmdResetQueryPool(f->hUploadCmd, g.hTimeQueries, (uint32_t)(2 * g.iFrame), 2);
+        vkCmdWriteTimestamp(f->hUploadCmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, g.hTimeQueries, (uint32_t)(2 * g.iFrame));
+    }
     f->bUploadUsed = 0;
     g.bRecording = 1;
     g.bInPass = 0;
@@ -636,6 +653,7 @@ static void r3v_vBeginPass(void)
     stBegin.framebuffer = t ? t->hFramebuffer : g.hBackFramebuffer;
     r3v_vTargetSize(&stBegin.renderArea.extent.width, &stBegin.renderArea.extent.height);
     vkCmdBeginRenderPass(f->hCmd, &stBegin, VK_SUBPASS_CONTENTS_INLINE);
+    g.ullPasses++;
     g.bInPass = 1;
     g.hBoundPipeline = VK_NULL_HANDLE;
     g.hBoundTexSet = VK_NULL_HANDLE;
@@ -1359,13 +1377,15 @@ static void r3v_vStatsTick(void)
     if (g.dLastStatTime > 0.0) {
         double n = (double)(g.stStats.ullFrames - g.ullLastStatFrames);
         fprintf(stderr, "[vulkan] image %llu : %.1f images/s, dorsal %.2f ms/image (dessins %.2f, présentation %.2f), "
-                "%llu dessins, %llu pipelines, %llu envois de texture\n",
+                "GPU %.2f ms/image, %.1f passes/image, %llu dessins, %llu pipelines, %llu envois de texture\n",
                 (unsigned long long)g.stStats.ullFrames, n / (t - g.dLastStatTime),
                 1000.0 * (g.dSubmitTime + g.dPresentTime) / n, 1000.0 * g.dSubmitTime / n, 1000.0 * g.dPresentTime / n,
+                g.ullGpuFrames ? 1000.0 * g.dGpuTime / (double)g.ullGpuFrames : 0.0, (double)g.ullPasses / n,
                 (unsigned long long)g.stStats.ullDraws, (unsigned long long)g.stStats.ullPipelines,
                 (unsigned long long)g.stStats.ullTextureUploads);
     }
-    g.dSubmitTime = g.dPresentTime = 0.0;
+    g.dSubmitTime = g.dPresentTime = g.dGpuTime = 0.0;
+    g.ullGpuFrames = g.ullPasses = 0;
     g.dLastStatTime = t;
     g.ullLastStatFrames = g.stStats.ullFrames;
 }
@@ -1440,6 +1460,10 @@ static void r3v_vPresent(void)
                      VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
         r3v_vBarrier(f->hCmd, hDst, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                      VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+    }
+    if (g.hTimeQueries) {
+        vkCmdWriteTimestamp(f->hCmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g.hTimeQueries, (uint32_t)(2 * g.iFrame + 1));
+        f->bTimed = 1;
     }
     vkEndCommandBuffer(f->hUploadCmd);
     vkEndCommandBuffer(f->hCmd);
@@ -1775,6 +1799,13 @@ static int r3v_bCreateFrames(void)
     stAlloc.commandPool = g.hCmdPool;
     stAlloc.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     stAlloc.commandBufferCount = 1;
+    if (g.bStatsOn && g.stProps.limits.timestampComputeAndGraphics && g.stProps.limits.timestampPeriod > 0.0f) {
+        VkQueryPoolCreateInfo stQuery = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+        stQuery.queryType = VK_QUERY_TYPE_TIMESTAMP;
+        stQuery.queryCount = 2 * R3V_C_lFrames;
+        if (vkCreateQueryPool(g.hDevice, &stQuery, NULL, &g.hTimeQueries) != VK_SUCCESS)
+            g.hTimeQueries = VK_NULL_HANDLE;
+    }
     for (int i = 0; i < R3V_C_lFrames; i++) {
         r3v_tdstFrame *f = &g.a_stFrame[i];
         VkDescriptorSetAllocateInfo stSet = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
@@ -1881,6 +1912,8 @@ void R3REN_Shutdown(void)
         for (int p = 0; p < f->iNbPools; p++)
             vkDestroyDescriptorPool(g.hDevice, f->a_hPools[p], NULL);
         vkDestroyFence(g.hDevice, f->hFence, NULL);
+        if (i == 0 && g.hTimeQueries)
+            vkDestroyQueryPool(g.hDevice, g.hTimeQueries, NULL);
         vkDestroySemaphore(g.hDevice, f->hAcquire, NULL);
     }
     for (uint32_t i = 0; i < g.ulNbTex; i++)

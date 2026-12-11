@@ -90,8 +90,8 @@ void r3l_world_free(r3l_world *w);                 /* libère toutes les zones *
 int r3l_load_fix(r3l_world *w, const r3l_file *fix, char *err, size_t errsz);
 
 /* Charge un niveau (zone 1) et sa transition (zone 2 ; transit NULL ou .lvl de 4 octets : pas de mémoire de
- * transition, fn_bLevelHasTransitionMemory = 0). Le fixe doit être chargé. Les pointeurs externes du niveau ne sont
- * PAS encore écrits : r3l_apply_externals. Rend 0, ou -1 avec un message dans err. */
+ * transition, fn_bLevelHasTransitionMemory = 0). Le fixe doit être chargé. Les pointeurs externes du niveau sont
+ * écrits ensuite par r3l_apply_externals (port/glue/r3_zones.c). Rend 0, ou -1 avec un message dans err. */
 int r3l_load_level(r3l_world *w, const r3l_file *level, const r3l_file *transit, char *err, size_t errsz);
 
 /* Pointeurs externes du niveau (MNC_tdstPtrExternal) : écrit dans le fixe et la transition l'adresse native de

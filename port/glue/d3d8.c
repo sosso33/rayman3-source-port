@@ -474,13 +474,16 @@ static DX8_HRESULT r3d_lGetDirect3D(IDirect3DDevice8 *p, IDirect3D8 **pp);
 static void r3d_vFillCaps(DX8_tdstCaps *c);
 static DX8_HRESULT r3d_lDevGetCaps(IDirect3DDevice8 *p, void *p_vCaps) { (void)p; r3d_vFillCaps(p_vCaps); return D3D_OK; }
 
-/* D3DDISPLAYMODE : largeur, hauteur, fréquence, format */
+/* D3DDISPLAYMODE : largeur, hauteur, fréquence, format. La fréquence règle la synchronisation adaptative du jeu
+ * (GLI_DRV_vFlipDeviceWithSyncro) : 60 Hz, ou R3_REFRESH_HZ (banc de performances : une valeur haute, avec
+ * R3_MAX_FPS=0 et FrameRateLimit=0, laisse le jeu tourner aussi vite qu'il peut). */
 static DX8_HRESULT r3d_lGetDisplayMode(IDirect3DDevice8 *p, void *p_vMode)
 {
     ubiU32 *m = p_vMode;
+    const char *szHz = getenv("R3_REFRESH_HZ");
     m[0] = R3D_M_DEV(p)->ulWidth;
     m[1] = R3D_M_DEV(p)->ulHeight;
-    m[2] = 60;
+    m[2] = szHz && atoi(szHz) > 0 ? (ubiU32)atoi(szHz) : 60;
     m[3] = R3D_M_DEV(p)->eBackFormat;
     return D3D_OK;
 }

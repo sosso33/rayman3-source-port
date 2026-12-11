@@ -975,3 +975,72 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   remplacé par la variable d'environnement `R3_MAX_FPS` ; 60 par défaut, 0 : pas de limite. Appliquée à la fin de
   chaque image (`Present`, `port/glue/d3d8.c`) avec l'horloge monotone de `r3_sys` ; la synchronisation verticale du
   dorsal Vulkan reste active (`R3_VK_NOVSYNC` pour l'ôter). Mesuré : 30,0 images/s avec `R3_MAX_FPS=30`.
+
+## Performances, haute résolution et risques pour la suite du jeu (2026-12-11)
+
+Machine : MacBook Air M3 (GPU à 10 cœurs, MoltenVK), version `-O2`, rendu hors écran (`SDL_VIDEO_DRIVER=dummy`),
+niveau chargé directement (`R3_LEVEL`), Rayman immobile au point de départ.
+
+**Outils du banc** :
+- `R3_RENDER_STATS=1` donne aussi la durée GPU d'une image, mesurée par deux horodatages Vulkan (début du tampon
+  d'envois, fin du tampon de dessin) relus après la barrière de l'image, et le nombre de passes de rendu par image ;
+- `R3_REFRESH_HZ=n` : fréquence d'affichage annoncée au jeu (60 par défaut). La synchronisation adaptative
+  (`GLI_DRV_vFlipDeviceWithSyncro`) attend tant que l'image dépasse 60 % de cette fréquence : avec une valeur haute
+  (100000), `R3_MAX_FPS=0`, `R3_VK_NOVSYNC=1` et `FrameRateLimit=0` dans `Rayman3Port.ini`, le jeu tourne aussi vite
+  qu'il peut (mesure seulement : la logique n'est pas faite pour ces cadences) ;
+- résolution : `Width` et `Height` de `\Preferences\Rayman3Port.ini` (section `Rayman3`).
+
+**Mesures** (images/s sans limite ; GPU en ms par image) :
+
+| niveau | 1024×768 | 1920×1080 | 2560×1440 | 3840×2160 |
+|---|---|---|---|---|
+| Wood_10 | 790 (1,2) | 352 (2,8) | 208 (4,8) | 95 (10,5) |
+| Swamp_60 | 616 (1,6) | 256 (3,9) | 149 (6,7) | 109 (9,2) |
+| Sea_10 | 803 (1,2) | 339 (2,9) | 203 (4,9) | 94 (10,6) |
+| Knaar_70 | 652 (1,5) | 281 (3,6) | 165 (6,1) | 72 (13,8) ; 45 (22,2) en fin de série, machine chaude |
+
+Autres niveaux en 1024×768 : Intro_15 1 299 i/s, Sk8_00 1 608, Mount_50 692, Tower_40 1 253, Fact_34 608, Lept_15 647,
+Endgame 1 658. Environ 380 dessins par image, 30 à 60 pipelines, une seule passe de rendu par image.
+
+- **La 4K tient 60 images/s** sur un M3 d'entrée de gamme, de justesse sur Knaar_70 machine chaude. Le coût est
+  **entièrement au GPU** et suit le nombre de pixels ; le processeur (moteur et traduction Direct3D) reste sous
+  ~1,3 ms par image sur un cœur, quelle que soit la résolution.
+- **Cause principale : le `discard` du test alpha**, présent dans l'unique nuanceur de points pour toutes les
+  pipelines. Sur un GPU à tuiles (Apple, et la plupart des GPU mobiles), un nuanceur qui peut rejeter un point
+  empêche l'élimination des surfaces cachées : chaque couche superposée est calculée en entier. Essai (nuanceur
+  sans `discard`, non gardé : il casse le test alpha) en 4K : Wood_10 10,5 → 3,6 ms, Knaar_70 13,8 → 8,9 ms,
+  Swamp_60 9,2 → 6,4 ms.
+- **Mémoire** : empreinte d'environ 450 Mo (pic 530 Mo) dans Wood_10, dont ~190 Mo côté GPU, presque tous pris par
+  les anneaux de chaque image en vol (sommets 32 Mo, index 8 Mo, constantes 16 Mo, envois 32 Mo, × 2 images) ;
+  toutes les textures sont stockées en BGRA 8 bits, et la fausse Direct3D garde aussi une copie de chaque surface
+  en mémoire centrale.
+
+**Pistes d'optimisation**, par gain attendu (rien n'est fait) :
+1. Deux variantes du nuanceur de points, avec et sans `discard`, choisies par la clé de pipeline selon que le test
+   alpha est actif : gain mesuré ci-dessus, sans changer l'image. Ensuite, des variantes spécialisées (constantes
+   de spécialisation : nombre d'étages, brouillard, spéculaire) à la place de l'interprétation par point des
+   étages de texture de Direct3D 8.
+2. Pour les machines modestes (GPU mobiles, Raspberry Pi 5, consoles portables) : rendu interne à résolution
+   réduite et mise à l'échelle à la présentation (le tampon arrière est déjà séparé de l'image d'échange) ; anneaux
+   dimensionnés au besoin réel (quelques Mo suffisent pour ~380 dessins) ; textures en 16 bits (R5G6B5, A4R4G4B4,
+   A1R5G5B5, formats d'origine des données Mac) ou compressées (BC1-3, ASTC/ETC2 sur mobile) ; libérer la copie en
+   mémoire centrale des textures qui ne sont plus verrouillées.
+3. Attachements de la passe : `loadOp` CLEAR ou DONT_CARE quand le jeu efface tout l'écran en début d'image, et
+   `storeOp` DONT_CARE pour la profondeur (moins de bande passante, surtout sur GPU à tuiles).
+4. Processeur : rien de pressant (≤ 1,3 ms par image sur M3). Sur une machine 5 à 10 fois plus lente, on reste
+   sous 16 ms ; l'attente active de `GLI_DRV_vFlipDeviceWithSyncro` brûle en revanche un cœur à 100 % : la
+   remplacer, dans le portage, par une attente passive économiserait la batterie.
+
+**Risques pour la suite du jeu** (inventaire du 2026-12-11) :
+- Dix niveaux de la suite du jeu chargés directement (Sk8_00, Swamp_60, Sea_10, Mount_50, Tower_40, Knaar_70,
+  Fact_34, Lept_15, Endgame, Intro_15), 35 s chacun : aucun plantage ; messages connus seulement (somme de contrôle,
+  procédure 70), plus un avertissement ERM 73 (« pas dans la liste des objets toujours actifs ») dans Knaar_70.
+  Rayman reste immobile : le jeu réel (ennemis, mécanismes, cinématiques) n'est pas couvert.
+- Les 149 pointeurs de fonction restés nuls dans les tables natives (« pas en C ») sont tous sans effet :
+  fonctions vides dans l'original (`fn_p_stDummy`, procédures 70 et 151 `DeletePersoFromGame`, `LogFile`,
+  `mr r3,r4 ; blr`), fonctions qu'aucun niveau n'utilise (Bézier et interpolation Bt3WP, ProtFunction, NamesFunc,
+  GetCPUCounter, GetXBoxRegion), champ `SizeOf` des blocs d'objet jamais appelé, ou fin de
+  `AI_g_a_fnOperatorTable` déclarée trop grande (1 164 octets « jusqu'à la table suivante ») qui recouvre des tables
+  de sauts et la table des champs, définie ailleurs (`ai_fn2/aides.c`).
+- Restent à faire : la lecture des vidéos (couche vidéo abstraite, `port/cpp_files.c`), la partie de sortie des sons
+  (`GetOutroPart`, dorsal SDL3), les opérations de texture approchées (`PREMODULATE`, `BUMPENVMAP`).
