@@ -724,6 +724,8 @@ static void r3d_vSendState(r3d_tdstDevice *d)
  * (R3_RENDER_CAPTURE), écrit chaque dessin dont un sommet tombe à moins de r pixels du point (texture, matrice du
  * monde, premier sommet dans le monde). R3OBJ_g_pvCurrentSO : super-objet en cours d'affichage (r3_objdiag.c). */
 extern void *R3OBJ_g_pvCurrentSO;
+int R3TP_iMirrorMode(void);
+#define R3D_M_MirrorMode() R3TP_iMirrorMode()
 void R3TP_vEachFrame(unsigned ulFrame);
 void R3TP_vDriverInfo(unsigned ulFrame);
 void R3TP_vMirrors(unsigned ulFrame);
@@ -756,6 +758,26 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
         }
         ulAll++;
         ulNeg += fDet < 0.0f;
+        if (fDet >= 0.0f && getenv("R3_PROBE_MIRROR")[0] == '2')
+            printf("[probe] reflet image %u proche=%g W.t=(%.1f %.1f %.1f) prim=%u nb=%u tex=%p cull=%u zf=%u zen=%u blend=%u stencil=%u clip=%u\n", (unsigned)d->ulFrame + 1,
+                   -P[14] / P[10], W[12], W[13], W[14],
+                   (unsigned)st->ePrimitive, (unsigned)st->ulVertexCount, d->a8_p_vTexture[0], (unsigned)d->a256_ulRenderState[22],
+                   (unsigned)d->a256_ulRenderState[23], (unsigned)d->a256_ulRenderState[7], (unsigned)d->a256_ulRenderState[27],
+                   (unsigned)d->a256_ulRenderState[52], (unsigned)d->a256_ulRenderState[152]);
+        if (R3D_M_MirrorMode() == 3 && l != NULL) {
+            /* objet du miroir (surface de l'eau) : GLI_fn_vDrawMirror(1) en cours */
+            const R3REN_Attrib *pa = &l->a_stAttrib[R3REN_ATTR_POSITION];
+            const float *v0 = st->a2_pvStream[pa->ucStream] ? (const float *)((const ubiU8 *)st->a2_pvStream[pa->ucStream] + (R3_size_t)st->ulFirstVertex * l->a2_uwStride[pa->ucStream] + pa->uwOffset) : NULL;
+            const ubiU32 *rs = d->a256_ulRenderState, *t0 = d->a8_32_ulTSS[0];
+            printf("[probe] miroir-objet image %u prim=%u nb=%u fvf=%x tex=%p fmt=%u W.t=(%.2f %.2f %.2f) v0=(%.2f %.2f %.2f) zen=%u zw=%u zf=%u "
+                   "blend=%u/%u/%u at=%u/%u/%u cull=%u op=%u/%u/%u aop=%u/%u/%u light=%u fog=%u tf=%x stencil=%u\n",
+                   (unsigned)d->ulFrame + 1, (unsigned)st->ePrimitive, (unsigned)st->ulVertexCount, (unsigned)d->ulVertexShader,
+                   d->a8_p_vTexture[0], d->a8_p_vTexture[0] ? (unsigned)((r3d_tdstTexture *)d->a8_p_vTexture[0])->eFormat : 0u,
+                   W[12], W[13], W[14], v0 ? v0[0] : 0.f, v0 ? v0[1] : 0.f, v0 ? v0[2] : 0.f, (unsigned)rs[7], (unsigned)rs[14],
+                   (unsigned)rs[23], (unsigned)rs[27], (unsigned)rs[19], (unsigned)rs[20], (unsigned)rs[15], (unsigned)rs[25],
+                   (unsigned)rs[24], (unsigned)rs[22], (unsigned)t0[1], (unsigned)t0[2], (unsigned)t0[3], (unsigned)t0[4],
+                   (unsigned)t0[5], (unsigned)t0[6], (unsigned)rs[137], (unsigned)rs[28], (unsigned)rs[60], (unsigned)rs[52]);
+        }
     }
     {
         /* R3_PROBE_WORLD=x,y,z,r : dessins de l'image capturée dont la matrice du monde est à moins de r du point */
@@ -1297,6 +1319,10 @@ static DX8_HRESULT r3d_lClear(IDirect3DDevice8 *p, ubiU32 n, const void *r, ubiU
     r3d_tdstDevice *d = R3D_M_DEV(p);
     R3D_M_STAT("Clear");
     r3d_vStat("clear", f, n, c);
+    if (getenv("R3_PROBE_MIRROR") != NULL && r3d_bCaptureFrame(d->ulFrame + 1))
+        printf("[probe] effacement image %u drapeaux=%x couleur=%08x z=%g rects=%u vp=(%u %u %u %u)\n", (unsigned)d->ulFrame + 1,
+               (unsigned)f, (unsigned)c, z, (unsigned)n, (unsigned)d->stViewport.ulX, (unsigned)d->stViewport.ulY,
+               (unsigned)d->stViewport.ulWidth, (unsigned)d->stViewport.ulHeight);
     if (r && n)
         R3REN_Clear(f, c, z, s, n, (const int32_t *)r);
     else {                                 /* sans rectangle : la fenêtre d'affichage */

@@ -865,6 +865,13 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   (la surface de l'eau, une IPO de type 0x40) : le fond restait noir. Corrigé (`GLI_fn_bProjectedBoxIsVisible`) : l'eau
   reflète le ciel. Indices : l'instantané `snap/01012a90_0` d'Intro_15 est pris dans `GLI_fn_vDrawMirror` ; avant
   correction, 0 appel à cette fonction.
+- **Eau d'Intro_15 encore très sombre** (après la correction ci-dessus, signalé en jouant) : l'eau est dessinée à
+  chaque image (lldb : `GLI_fn_vDrawMirror` une fois par image, pas de rendu dans une texture). La surface (29 sommets,
+  texture 32×32 violet foncé, couleur de sommet 7f71e7ff) est mélangée à 50 % sur le reflet ; celui-ci, vu par la
+  caméra symétrique avec le masque `lDrawMask − 0x2100000`, ne contient que quelques objets et sprites, ni décor ni
+  ciel, et l'image est effacée en noir : l'eau paraît violet très sombre (10, 4, 25). Pas de gabarit ni de plan de
+  coupe dans ce chemin (`GLI_vSetWaterplane*` vides dans le binaire Mac). Reste à établir, sur un instantané de
+  l'original pris pendant le rendu du reflet, si l'original y reflétait davantage. Sondes : `R3_PROBE_MIRROR=1|2`.
 - **Passes multiples qui se battent** (piliers de la porte d'Intro_15) : le jeu redessine la même géométrie (texture,
   étage suivant, carte d'éclairage, second maillage) avec ZFUNC LESSEQUAL ou EQUAL. Sous MoltenVK, le nuanceur de
   sommets compilé par pipeline en calcul rapide ne donnait pas toujours la même profondeur : des triangles entiers

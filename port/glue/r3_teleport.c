@@ -106,3 +106,11 @@ void R3TP_vMirrors(unsigned ulFrame)
     }
     fflush(stdout);
 }
+
+/* 3 pendant l'envoi de l'objet d'un miroir (SCT_fn_vSendMirrorObject : HIE_g_bDrawIPOMirrors, liste comprise), pour
+ * les sondes de d3d8.c */
+extern ubiU8 HIE_g_bDrawIPOMirrors;
+int R3TP_iMirrorMode(void)
+{
+    return HIE_g_bDrawIPOMirrors ? 3 : 0;
+}
