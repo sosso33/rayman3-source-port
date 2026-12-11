@@ -92,6 +92,7 @@ typedef struct r3s3_tdstVoice {
     float xCurL, xCurR;                      /* gains appliqués (lissage) */
     float xFade, xFadeStep;                  /* arrêt */
     uint8_t b3D;
+    uint8_t ucResFlags;                      /* drapeaux du son choisi (R3SB_WAVRES_3D… : volume, panoramique) */
     R3SND_Voice3D st3D;
     R3SB_Marker *a_stMarkers;                /* copie (la banque peut être déchargée) */
     uint32_t ulNbMarkers, ulNextMarker;
@@ -133,6 +134,8 @@ static uint32_t r3s3_ulRate = 44100;
 static R3SND_Caps r3s3_stCaps;
 /* gestionnaire de thème : voix du thème audible et du thème en attente (indice, génération ; -1 : aucune) */
 static int32_t r3s3_lThemeCur = -1, r3s3_lThemeNext = -1;
+static uint8_t r3s3_bThemeEndedLog;          /* fin naturelle d'un thème sans successeur (fil audio → R3SND_Update) */
+static uint32_t r3s3_ulThemeEndedId;
 static uint32_t r3s3_ulThemeCurGen, r3s3_ulThemeNextGen;
 static struct {
     uint64_t ullPlays, ullRefused, ullSilent, ullStops, ullFrames, ullMarkers, ullUnknown;
@@ -285,6 +288,15 @@ static int r3s3_bFetch(r3s3_tdstVoice *v, int16_t *p_wOut, int *p_bWrapped)
             *p_bWrapped = 1;
             n = R3SD_lRead(&v->stDec, v->a_wSrc, R3S3_C_lSrcChunk);
         }
+        if (n <= 0 && v->bTheme && !v->bThemeEnd && !v->bHandoverAtEnd) {
+            /* partie finie avant que le fil du jeu ait préparé la suivante (ou rendu l'ancienne) : le thème n'est pas
+             * fini (OnEndPart demanderait la partie suivante), silence le temps d'une image du jeu. Sans cela, une
+             * partie très courte (005b0131 de MIt_Con_01ExploInB, Intro_20 : 10 images) arrêtait la musique. */
+            for (c = 0; c < v->ulChannels; c++)
+                p_wOut[c] = 0;
+            v->ulSrcPos = v->ulSrcLen = 0;
+            return 1;
+        }
         if (n <= 0)
             return 0;
         v->ulSrcLen = (uint32_t)n;
@@ -349,8 +361,11 @@ static void r3s3_vEndVoice(r3s3_tdstVoice *v)
 {
     v->bMixing = 0;
     v->ucState = R3SND_VOICE_ENDED;
-    if (v->bTheme && r3s3_lThemeCur == (int32_t)(v - r3s3_a_stVoices) && r3s3_ulThemeCurGen == v->ulGeneration)
+    if (v->bTheme && r3s3_lThemeCur == (int32_t)(v - r3s3_a_stVoices) && r3s3_ulThemeCurGen == v->ulGeneration) {
+        r3s3_bThemeEndedLog = (uint8_t)(r3s3_p_stThemeVoice(r3s3_lThemeNext, r3s3_ulThemeNextGen) == NULL);
+        r3s3_ulThemeEndedId = v->ulEventId;
         r3s3_vThemeStartNext();              /* fin de partie (ou du thème) : le thème en attente prend la suite */
+    }
 }
 
 /* Minuterie du fondu entre thèmes (OnTimer, toutes les 100 ms) : au pas j (j ≥ 1), volume baissé de
@@ -485,6 +500,18 @@ int R3SND_SDL3_iActiveVoices(void)
     return n;
 }
 
+static int r3s3_bTrace3D(void)
+{
+    static int iTrace = -1;
+
+    if (iTrace < 0) {
+        const char *sz = getenv("R3_SOUND_TRACE");
+
+        iTrace = sz != NULL && sz[0] != '\0' && sz[0] != '0';
+    }
+    return iTrace;
+}
+
 /* ============================================================================================================
  * 3D (fil du jeu, verrou pris)
  * ============================================================================================================ */
@@ -492,7 +519,7 @@ static void r3s3_vCompute3D(r3s3_tdstVoice *v)
 {
     const R3SND_Voice3D *s = &v->st3D;
     const R3SND_Listener *l = NULL;
-    float xBest = 0.0f, dx, dy, dz, xDist, xAtt, xPan = 0.0f;
+    float xBest = 0.0f, dx, dy, dz, xDist, xAtt, xMin, xPan = 0.0f;
     int32_t i;
 
     v->xPanL = v->xPanR = 1.0f;
@@ -518,13 +545,19 @@ static void r3s3_vCompute3D(r3s3_tdstVoice *v)
     if (l == NULL)
         return;                              /* aucun micro : son plat */
     xDist = sqrtf(xBest);
-    if (xDist <= s->xRollOffStart)
+    /* CRolloffParam::f_fGetVolumeFromDistance (0x235160) : plein volume jusqu'à la saturation, plancher
+     * (int2dB du drapeau de l'objet) au-delà du fond, entre les deux linéaire dans l'échelle 0..127 du jeu
+     * (SND_g_a_xIntToDecibel, à peu près linéaire en amplitude) */
+    xMin = s->xRollOffMinGain < 0.0f ? 0.0f : (s->xRollOffMinGain > 1.0f ? 1.0f : s->xRollOffMinGain);
+    if (!(v->ucResFlags & R3SB_WAVRES_3DVOLUME))
+        xAtt = 1.0f;                         /* son sans volume 3D (répliques VD_… 0x6 / 0x16) */
+    else if (xDist <= s->xRollOffStart)
         xAtt = 1.0f;
     else if (xDist >= s->xRollOffEnd || s->xRollOffEnd <= s->xRollOffStart)
-        xAtt = 0.0f;
+        xAtt = xMin;
     else
-        xAtt = 1.0f - (xDist - s->xRollOffStart) / (s->xRollOffEnd - s->xRollOffStart);
-    if (r3s3_bPanOn && xDist > 1e-3f) {
+        xAtt = xMin + (1.0f - xMin) * (1.0f - (xDist - s->xRollOffStart) / (s->xRollOffEnd - s->xRollOffStart));
+    if (r3s3_bPanOn && (v->ucResFlags & R3SB_WAVRES_3DPAN) && xDist > 1e-3f) {
         /* droite = avant × haut */
         float rx = l->stFront.xY * l->stUp.xZ - l->stFront.xZ * l->stUp.xY;
         float ry = l->stFront.xZ * l->stUp.xX - l->stFront.xX * l->stUp.xZ;
@@ -999,6 +1032,9 @@ R3SND_Voice R3SND_Play(const R3SND_PlayDesc *p_stDesc)
     v->ulEventId = p_stDesc->ulEventId;
     v->lBus = p_stDesc->lBus;
     v->b3D = p_stDesc->b3D;
+    v->ucResFlags = stSnd.p_stWavRes != NULL && stSnd.p_stWavRes->lClass == R3SB_CLS_WAVRES
+                        ? stSnd.p_stWavRes->u.stWavRes.ucFlags
+                        : (uint8_t)(R3SB_WAVRES_3DVOLUME | R3SB_WAVRES_3DPAN);
     v->st3D = p_stDesc->st3D;
     v->ucState = R3SND_VOICE_PLAYING;
     v->xFade = 1.0f;
@@ -1023,6 +1059,28 @@ R3SND_Voice R3SND_Play(const R3SND_PlayDesc *p_stDesc)
     v->dStep = (double)w->ulRate * (double)xPitch / (double)r3s3_ulRate;
     v->xGain = r3s3_xDbToLin(stSnd.xGainDb);
     r3s3_vCompute3D(v);
+    if (v->b3D && r3s3_bTrace3D()) {
+        /* R3_SOUND_TRACE=1 : gains 3D au départ de chaque son positionné */
+        const R3SND_Voice3D *s3 = &v->st3D;
+        float xNear = -1.0f;
+        R3SND_Vec3 stMic = {0.0f, 0.0f, 0.0f};
+
+        for (i = 0; i < (uint32_t)r3s3_lNbListeners; i++) {
+            const R3SND_Listener *c = &r3s3_a_stListeners[i];
+            float dx = s3->stPosition.xX - c->stPosition.xX, dy = s3->stPosition.xY - c->stPosition.xY;
+            float dz = s3->stPosition.xZ - c->stPosition.xZ, d = sqrtf(dx * dx + dy * dy + dz * dz);
+
+            if (xNear < 0.0f || d < xNear) {
+                xNear = d;
+                stMic = c->stPosition;
+            }
+        }
+        printf("[son sdl3] 3D évt %08x drapeaux %#x audible %d micros %d distance %.1f atténuation %.1f..%.1f "
+               "plancher %.2f -> gains %.2f %.2f (objet %.1f %.1f %.1f, micro %.1f %.1f %.1f)\n", v->ulEventId,
+               v->ucResFlags, s3->bAudible, (int)r3s3_lNbListeners, xNear, s3->xRollOffStart, s3->xRollOffEnd,
+               s3->xRollOffMinGain, v->xPanL, v->xPanR, s3->stPosition.xX, s3->stPosition.xY, s3->stPosition.xZ,
+               stMic.xX, stMic.xY, stMic.xZ);
+    }
     {
         float xBus = (v->lBus >= 0 && v->lBus < R3S3_C_lNbBuses) ? r3s3_a_xBus[v->lBus] : 1.0f;
         int bWrapped;
@@ -1238,6 +1296,12 @@ void R3SND_Update(void)
             r3s3_vCompute3D(v);
     }
     r3s3_b3DDirty = 0;
+    if (r3s3_bThemeEndedLog) {
+        r3s3_bThemeEndedLog = 0;
+        if (getenv("R3_SOUND_STATS"))
+            fprintf(stderr, "[son sdl3] %.2f s : thème %08x fini (plus de partie), aucun thème en attente\n",
+                    (double)SDL_GetTicks() / 1000.0, r3s3_ulThemeEndedId);
+    }
     r3s3_vUnlock();
     r3s3_vReleaseVoiceData();
     r3s3_vFeedThemes();

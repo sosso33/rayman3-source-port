@@ -42,7 +42,10 @@ enum {
 
 enum {
     R3SB_WAVRES_LOOP = 1,                /* drapeaux de CPCWavResData */
-    R3SB_WAVRES_MULTILANG = 2
+    R3SB_WAVRES_MULTILANG = 2,
+    R3SB_WAVRES_3DVOLUME = 8,            /* f_vSet2DParams (0x26cd30) : volume 3D (distance, micros) appliqué */
+    R3SB_WAVRES_3DPAN = 0x10,            /* panoramique 3D appliqué */
+    R3SB_WAVRES_3DPITCH = 0x20           /* hauteur 3D (Doppler) appliquée */
 };
 
 enum {

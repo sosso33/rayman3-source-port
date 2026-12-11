@@ -550,3 +550,9 @@ de la casse.
 
 Les banques `.HX3` de Rayman 3 HD (mêmes objets, gros-boutistes, données en ATRAC3 48 kHz) et leur usage possible
 pour un mode « sons HD » : `docs/son_hd.md`, lecteur `tools/sound/hx3read.py`.
+
+**Drapeaux 3D de `CPCWavResData`** (`f_vSet2DParams`, 0x26cd30 ; PC vers 0x41C02x) : 8 = volume 3D appliqué (sans lui,
+le son garde son volume à toute distance : répliques `VD_` en 0x6 ou 0x16, `RSb_Helico01` en 0x15) ; 0x10 =
+panoramique 3D ; 0x20 = hauteur 3D (Doppler) sur Mac, appliquée sans condition sur PC. Une partie de thème peut durer
+moins d'une image du jeu (`005b0131`, 10 images, Intro_20) : le dorsal rend du silence en attendant la partie suivante
+au lieu de finir le thème.

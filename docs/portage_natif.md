@@ -920,6 +920,21 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   assembleur PowerPC inchangé). Mesuré sur la galerie d'Intro_17 : les poings rebondissent sur les vitraux au lieu
   d'aller jusqu'à 18 m au-delà. Outil : `R3_TRACE_POS_DNM=1` (avec `R3_TRACE_POS=?` pour les « always ») ; pour se
   placer dans Intro_17, `R3_DEBUG_TP=Rayman:x,y,z@trame` (là où `R3_TELEPORT` provoque souvent un « game over »).
+- **Voix de cinématique muettes au loin** : le micro unique est celui de la caméra (`StdCamer`), qui suit la caméra
+  de cinématique ; ce n'est pas la cause. Trois écarts du dorsal SDL3 et de la colle avec usnd : (1)
+  `CWavResObj::f_vSet2DParams` (0x26cd30, même test sur PC) n'applique le volume 3D qu'aux sons à drapeau 8 et le
+  panoramique qu'à ceux à drapeau 0x10 ; les répliques `VD_` en 0x16 ou 0x6 (toutes celles de Murfy dans Intro_17) ne
+  sont jamais atténuées, le dorsal les coupait au-delà de 64 m ; (2) l'atténuation propre à l'objet (rappel 13,
+  `fn_bObjectTypeAnimationRollOff` : saturation, fond et plancher `int2dB(ucRollOffFlag)` du MSSound) était ignorée ;
+  (3) l'audibilité par secteur se teste sur tous les micros avec le rappel 12 (`mfn_bApplySectorActivation`,
+  0x1e5b30). `R3_SOUND_TRACE=1` affiche les gains 3D de chaque son positionné et les refus du sémaphore d'événement
+  (7 pour les voix : une voix de Rayman en cours refuse une réplique, comme dans l'original). Cas signalé non
+  reproduit : à confirmer en jouant.
+- **Musique arrêtée en cours de jeu (Intro_20)** : `Play_MIt_Con_01ExploInB` (programmes 005b00c0 et 005b0187)
+  contient une partie de 10 images (`005b0131`). Le mixeur finissait le thème quand une partie se terminait avant que
+  le fil du jeu ait préparé la suivante ; il rend maintenant du silence le temps d'une image tant que le thème n'est pas
+  fini (`OnEndPart` de l'original redemande toujours une partie). Sur 799 programmes, ce sont les deux seuls à partie
+  aussi courte. `R3_SOUND_STATS=1` signale un thème fini sans successeur.
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

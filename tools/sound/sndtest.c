@@ -526,15 +526,15 @@ static void test_3d(void)
     float *p_x = calloc(RATE * 2u, sizeof(float));
     double eL, eR, eNear, eFar;
 
-    printf("3D (Play_RSb_Helico01, auditeur à l'origine, avant +Y, haut +Z)\n");
+    printf("3D (Play_RSb_Slide01, drapeaux 0x1d, auditeur à l'origine, avant +Y, haut +Z)\n");
     memset(&stL, 0, sizeof stL);
     stL.stFront.xY = 1.0f;
     stL.stUp.xZ = 1.0f;
     R3SND_SetListener(0, &stL);
     R3SND_SetListenerCount(1);
-    R3SND_GetEventInfo(0x000b0000, &stInfo);
+    R3SND_GetEventInfo(0x000b0014, &stInfo);
     memset(&d, 0, sizeof d);
-    d.ulEventId = 0x000b0000;
+    d.ulEventId = 0x000b0014;
     d.ulResId = stInfo.ulResId;
     d.xPitchCoef = 1.0f;
     d.b3D = 1;
@@ -553,11 +553,19 @@ static void test_3d(void)
     eL = energy(p_x + RATE / 4 * 2, RATE / 4, 0);
     eR = energy(p_x + RATE / 4 * 2, RATE / 4, 1);
     check(fabs(eL - eR) < 1e-6 * eR, "panoramique coupé (R3SND_SetPan(0)) : G = D");
-    eNear = eR;
     R3SND_SetPan(1);
+    /* mesures sur des départs identiques (le son n'est pas stationnaire) : 2 m puis 36 m devant */
+    R3SND_StopVoice(h);
+    R3SND_SDL3_lRender(p_x, 512);
     d.st3D.stPosition.xX = 0.0f;
+    d.st3D.stPosition.xY = 2.0f;
+    h = R3SND_Play(&d);
+    R3SND_SDL3_lRender(p_x, RATE / 2);
+    eNear = energy(p_x + RATE / 4 * 2, RATE / 4, 1);
+    R3SND_StopVoice(h);
+    R3SND_SDL3_lRender(p_x, 512);
     d.st3D.stPosition.xY = 36.0f;
-    R3SND_SetVoice3D(h, &d.st3D);
+    h = R3SND_Play(&d);
     R3SND_SDL3_lRender(p_x, RATE / 2);
     eFar = energy(p_x + RATE / 4 * 2, RATE / 4, 1);
     check(fabs(eFar / eNear - 0.25) < 0.02, "36 m devant : énergie × %.3f (gain 0,5 → 0,25 attendu)", eFar / eNear);
@@ -566,6 +574,36 @@ static void test_3d(void)
     R3SND_SDL3_lRender(p_x, RATE / 2);
     check(energy(p_x + RATE / 4 * 2, RATE / 4, 1) == 0.0 && R3SND_VoiceState(h) == R3SND_VOICE_PLAYING,
           "hors de portée (bAudible = 0) : muet mais toujours en cours");
+    /* plancher de l'objet (int2dB de ucRollOffFlag) : gain 0,5 au-delà de la distance de fond */
+    d.st3D.bAudible = 1;
+    d.st3D.stPosition.xY = 100.0f;
+    d.st3D.xRollOffMinGain = 0.5f;
+    R3SND_StopVoice(h);
+    R3SND_SDL3_lRender(p_x, 512);
+    h = R3SND_Play(&d);
+    R3SND_SDL3_lRender(p_x, RATE / 2);
+    eFar = energy(p_x + RATE / 4 * 2, RATE / 4, 1);
+    check(fabs(eFar / eNear - 0.25) < 0.02, "100 m, plancher 0,5 : énergie × %.3f (0,25 attendu)", eFar / eNear);
+    d.st3D.xRollOffMinGain = 0.0f;
+    R3SND_StopVoice(h);
+    R3SND_SDL3_lRender(p_x, 512);
+    /* son sans drapeau 8 (RSb_Helico01, 0x15) : ni atténuation par la distance (CWavResObj::f_vSet2DParams) */
+    R3SND_GetEventInfo(0x000b0000, &stInfo);
+    d.ulEventId = 0x000b0000;
+    d.ulResId = stInfo.ulResId;
+    d.st3D.stPosition.xX = 0.0f;
+    d.st3D.stPosition.xY = 2.0f;
+    h = R3SND_Play(&d);
+    R3SND_SDL3_lRender(p_x, RATE / 2);
+    eNear = energy(p_x + RATE / 4 * 2, RATE / 4, 1);
+    R3SND_StopVoice(h);
+    R3SND_SDL3_lRender(p_x, 512);
+    d.st3D.stPosition.xY = 100.0f;
+    h = R3SND_Play(&d);
+    R3SND_SDL3_lRender(p_x, RATE / 2);
+    eFar = energy(p_x + RATE / 4 * 2, RATE / 4, 1);
+    check(eNear > 0 && fabs(eFar / eNear - 1.0) < 0.02, "sans drapeau 8 (0x15), 100 m : énergie × %.3f (1 attendu)",
+          eNear > 0 ? eFar / eNear : 0.0);
     R3SND_StopVoice(h);
     R3SND_SDL3_lRender(p_x, 512);
     R3SND_SetListenerCount(0);

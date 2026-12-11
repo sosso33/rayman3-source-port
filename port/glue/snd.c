@@ -1194,10 +1194,57 @@ typedef ubiU8 (*r3snd_tdfnObjectReverb)(R3_intptr_t lObject);
 #define R3SND_C_lRetVelocity 11
 #define R3SND_C_xFixedOne 65536.0f
 
-/* Le premier micro tient lieu de micro le plus proche (l'original choisit selon SND_g_iNearestMicro) */
-static ubiS32 r3snd_lListenerMicro(void)
+#define R3SND_C_lRetLinkBis 12
+#define R3SND_C_lRetRollOff 13
+
+typedef ubiU8 (*r3snd_tdfnObjectLinkBis)(R3_intptr_t lObject, R3_intptr_t lOther, ubiS32 lMicro);
+typedef ubiU8 (*r3snd_tdfnObjectRollOff)(R3_intptr_t lObject, R3_intptr_t lOther, SND_tdstRollOffParam *p_stRollOff);
+
+/* CExtraEventActor::mfn_bApplySectorActivation (0x1e5b30) : l'objet est audible si le rappel 12 (LinkBis) l'est
+ * depuis l'UN des micros (tous essayés, dans l'ordre de la liste), ou s'il n'y a aucun micro ; un objet -1 l'est
+ * toujours. L'ancienne colle n'interrogeait que le premier micro (rappel 9). */
+static ubiU8 r3snd_bObjectAudible(r3snd_tdstType *p_stType, R3_intptr_t lObject, R3_intptr_t lChannel)
 {
-    return r3snd_p_stFirstMicro != NULL ? r3snd_p_stFirstMicro->lId : SND_g_iNearestMicro;
+    r3snd_tdfnObjectLinkBis p_fnLinkBis = (r3snd_tdfnObjectLinkBis)p_stType->a_p_fnRet[R3SND_C_lRetLinkBis];
+    r3snd_tdfnObjectLink p_fnLink = (r3snd_tdfnObjectLink)p_stType->a_p_fnRet[R3SND_C_lRetLink];
+    r3snd_tdstMicro *p_stMicro;
+
+    if (lObject == R3SND_C_lNoObject || r3snd_p_stFirstMicro == NULL)
+        return 1;
+    for (p_stMicro = r3snd_p_stFirstMicro; p_stMicro != NULL; p_stMicro = p_stMicro->p_stNext) {
+        if (p_fnLinkBis != NULL) {
+            if (p_fnLinkBis(lObject, lChannel, p_stMicro->lId))
+                return 1;
+        } else if (p_fnLink == NULL || p_fnLink(lObject, p_stMicro->lId))
+            return 1;                        /* rappels incomplets : l'original prend l'objet fantôme (audible) */
+    }
+    return 0;
+}
+
+/* Atténuation de l'objet : rappel 13 (fn_bObjectTypeAnimationRollOff : celle du MSSound du perso, sinon celle par
+ * défaut), comme CExtraEventActor::mfn_bApplyAllParams (0x1e5890) qui en fait un CRolloffParam(saturation / 65536,
+ * fond / 65536, int2dB(drapeau)) ; sans rappel ou s'il échoue : atténuation par défaut (8, 64, int2dB(0)) */
+static void r3snd_vObjectRollOff(r3snd_tdstType *p_stType, R3_intptr_t lObject, R3_intptr_t lChannel,
+                                 R3SND_Voice3D *p_st3D)
+{
+    r3snd_tdfnObjectRollOff p_fnRollOff = (r3snd_tdfnObjectRollOff)p_stType->a_p_fnRet[R3SND_C_lRetRollOff];
+    SND_tdstRollOffParam stRollOff;
+    ubiU32 ulStart, ulEnd;
+    ubiS32 lFloor;
+
+    memset(&stRollOff, 0, sizeof stRollOff);
+    if (p_fnRollOff == NULL || lObject == R3SND_C_lNoObject || !p_fnRollOff(lObject, lChannel, &stRollOff)) {
+        R3_CopyWord(&stRollOff.xStartDistance, &SND_g_stDefaultRollOff.xStartDistance);
+        R3_CopyWord(&stRollOff.xEndDistance, &SND_g_stDefaultRollOff.xEndDistance);
+        stRollOff.ucFlag = 0;                /* mfn_vSetDefaultRolloff range int2dB(0) */
+    }
+    /* entiers 16.16 rangés dans SND_tdstRollOffParam (voir SND_fn_iInitSound et game.c) */
+    R3_CopyWord(&ulStart, &stRollOff.xStartDistance);
+    R3_CopyWord(&ulEnd, &stRollOff.xEndDistance);
+    p_st3D->xRollOffStart = (float)(ubiS32)ulStart / R3SND_C_xFixedOne;
+    p_st3D->xRollOffEnd = (float)(ubiS32)ulEnd / R3SND_C_xFixedOne;
+    lFloor = stRollOff.ucFlag > 127 ? 127 : stRollOff.ucFlag;      /* int2dB (0x1f41d0) borne à 0..127 */
+    p_st3D->xRollOffMinGain = lFloor == 0 ? 0.0f : __builtin_powf(10.0f, SND_g_a_xIntToDecibel[lFloor] / 20.0f);
 }
 
 /* lChannel : objet du canal (super-objet ou -1), de la taille d'un pointeur ; en ubiS32, l'adresse d'un canal des
@@ -1206,10 +1253,8 @@ static void r3snd_vObject3D(r3snd_tdstType *p_stType, R3_intptr_t lObject, R3_in
 {
     r3snd_tdfnObjectVector p_fnPos = (r3snd_tdfnObjectVector)p_stType->a_p_fnRet[R3SND_C_lRetPosition];
     r3snd_tdfnObjectVector p_fnVel = (r3snd_tdfnObjectVector)p_stType->a_p_fnRet[R3SND_C_lRetVelocity];
-    r3snd_tdfnObjectLink p_fnLink = (r3snd_tdfnObjectLink)p_stType->a_p_fnRet[R3SND_C_lRetLink];
     r3snd_tdfnObjectReverb p_fnReverb = (r3snd_tdfnObjectReverb)p_stType->a_p_fnRet[R3SND_C_lRetReverb];
     r3snd_tdstVector stVector;
-    ubiU32 ulStart, ulEnd;
 
     memset(p_st3D, 0, sizeof *p_st3D);
     stVector.xX = stVector.xY = stVector.xZ = 0.0f;
@@ -1224,13 +1269,9 @@ static void r3snd_vObject3D(r3snd_tdstType *p_stType, R3_intptr_t lObject, R3_in
         p_st3D->stVelocity.xY = stVector.xY;
         p_st3D->stVelocity.xZ = stVector.xZ;
     }
-    p_st3D->bAudible = p_fnLink != NULL ? (ubiU8)(p_fnLink(lObject, r3snd_lListenerMicro()) != 0) : 1;
+    p_st3D->bAudible = r3snd_bObjectAudible(p_stType, lObject, lChannel);
     p_st3D->ucReverb = p_fnReverb != NULL ? p_fnReverb(lObject) : 0;
-    /* atténuation par défaut : entiers 16.16 rangés dans SND_tdstRollOffParam (voir SND_fn_iInitSound) */
-    R3_CopyWord(&ulStart, &SND_g_stDefaultRollOff.xStartDistance);
-    R3_CopyWord(&ulEnd, &SND_g_stDefaultRollOff.xEndDistance);
-    p_st3D->xRollOffStart = (float)(ubiS32)ulStart / R3SND_C_xFixedOne;
-    p_st3D->xRollOffEnd = (float)(ubiS32)ulEnd / R3SND_C_xFixedOne;
+    r3snd_vObjectRollOff(p_stType, lObject, lChannel, p_st3D);
 }
 
 /* ===================================================================================================== *
@@ -1370,8 +1411,13 @@ static ubiS32 r3snd_lSendRequest(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32
         if (p_stEvent->stData.xSemaphore != 0.0f)
             p_stSem = mfn_poAddSoundSemaphore__19CSoundSemaphoreContFll(r3snd_aucSemaphoreCont,
                                                                         (ubiS32)p_stEvent->stData.xSemaphore, 1);
-        if (p_stSem != NULL && r3snd_bSemaphoreFull(p_stSem))
+        if (p_stSem != NULL && r3snd_bSemaphoreFull(p_stSem)) {
+            if (r3snd_bTrace())
+                printf("[son] requête évt %08x refusée : sémaphore d'événement %d plein (poignée %d)\n",
+                       p_stEvent->ulId, (int)p_stSem->lId,
+                       p_stSem->p_stFirst != NULL ? (int)p_stSem->p_stFirst->lHandle : -1);
             break;
+        }
         p_stType = r3snd_p_stFindType(lType);
         if (p_stType == NULL)
             break;

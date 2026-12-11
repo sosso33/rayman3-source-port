@@ -107,7 +107,12 @@ typedef struct R3SND_Voice3D {
     float xRollOffEnd;              /* distance de silence */
     uint8_t bAudible;               /* faux : objet hors de portée du micro (secteurs sans interaction sonore) */
     uint8_t ucReverb;
+    float xRollOffMinGain;          /* gain (linéaire) au-delà de xRollOffEnd : plancher de l'atténuation de l'objet
+                                       (int2dB(ucRollOffFlag) d'usnd ; 0 : silence, valeur par défaut) */
 } R3SND_Voice3D;
+/* Atténuation par la distance et panoramique : comme usnd (CWavResObj::f_vSet2DParams, 0x26cd30), le dorsal ne les
+ * applique qu'aux sons dont la ressource (CPCWavResData) porte le drapeau 8 (volume) ou 0x10 (panoramique). Les
+ * répliques de cinématique sans drapeau 8 (VD_IN17_Murf…, 0x16) s'entendent donc à plein volume à toute distance. */
 typedef struct R3SND_PlayDesc {
     uint32_t ulEventId;
     uint32_t ulResId;

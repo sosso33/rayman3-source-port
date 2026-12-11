@@ -338,3 +338,10 @@ synchronisation suivante et elle est « en cours » dès la requête.
   l'état 2 après un arrêt général.
 - **Choix du micro le plus proche** (`SND_g_iNearestMicro`) : la colle prend le premier micro comme auditeur du
   lien d'audibilité. Le dorsal reçoit tous les micros.
+
+### Micros (portage natif, 2026-12-11)
+
+Un seul micro en pratique, celui de la caméra. Audibilité : rappel 12 (`LinkBis`) vrai depuis l'un des micros, ou aucun
+micro (0x1e5b30). Atténuation : rappel 13, celle du MSSound du perso, sinon 8, 64 et `int2dB(0)` ; usnd en fait un
+`CRolloffParam(saturation, fond, int2dB(drapeau))`, et `f_fGetVolumeFromDistance` (0x235160) interpole dans l'échelle
+0..127 de `SND_g_a_xIntToDecibel`. Plusieurs micros : volume maximal, panoramique pondéré (0x231a30).
