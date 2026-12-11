@@ -1169,7 +1169,15 @@ disque d'origine.
 
 Mise au point : `R3_TRACE_VIDEO=1` (fichiers, format, fin), `R3_NO_VIDEO=1` (films sautés),
 `R3_VIDEO_OVERRIDE=<chemin>` (joue ce film à la place du premier demandé), `R3_VIDEO_CAPTURE=<dossier>` (une image
-toutes les 125 images du film).
+toutes les 125 images du film), `R3_VIDEO_NOW=VideoN` (+ `R3_VIDEO_NOW_TRAME`, 600 par défaut ; noms de la
+liste du jeu, Video1 à Video22, affichés si le nom est inconnu) : en partie, retient le film comme la procédure
+d'IA « VideoNextAfterLevel » et recharge le niveau, le film passe à sa sortie.
+
+**Films en jeu** : `VID_fn_vPlayVideoNow` (procédure d'IA « VideoPlayNow ») est vide dans cette version ; un film
+ne passe qu'à la sortie d'un niveau (`VID_fn_vPlayVideoIfAskedAfterLevel`, fn_vDesInitLevelLoop). Vérifié le
+2026-12-11 dans Wood_10, son du jeu en marche (`R3_VIDEO_NOW=Video5`, menu30.bik) : le jeu met lui-même son thème
+en pause puis l'arrête avant le film, le son du film s'ouvre à côté du mixage du jeu (périphérique logique propre),
+le film s'interrompt au clavier (597 images en 24,4 s), le niveau se recharge et son thème repart.
 
 Vérifié hors écran : les trois films du démarrage (Mac et PC), intro.bik, menu10 en SMIL (langue 2), reprise du
 menu ensuite. Volume des films : réglage « bruitages » du jeu (`VIDSPE_g_stPlayer.ulSoundVolume`, rangé ×206 par

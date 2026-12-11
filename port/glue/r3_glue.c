@@ -12,6 +12,7 @@
  */
 #include "../../src/main/main.h"
 #include "../../src/gam/gam_engine_struct.h"
+#include "../../src/vid/vid.h"
 #include "../host/r3_host.h"
 #include "../sys/r3_sys.h"
 
@@ -57,6 +58,50 @@ static void r3glue_vDebugLevel(void)
     GAM_fn_vAskToChangeLevel(szLevel, 0);
 }
 
+/* Mise au point (R3_VIDEO_NOW=<film>, R3_VIDEO_NOW_TRAME=<n>, 600 par défaut) : en partie, à la trame n, fait ce
+ * que fait la procédure d'IA « VideoNextAfterLevel » (ai_fn2/proc_divers2.c) puis demande de recharger le niveau en
+ * cours : le film passe à la sortie du niveau (VID_fn_vPlayVideoIfAskedAfterLevel), seul chemin des films en jeu
+ * (« VideoPlayNow » est vide dans cette version). Vérifie la lecture pendant que le son du jeu tourne. Une fois. */
+extern VID_tdstVideoList VID_g_stVideoList;
+int atoi(const char *sz);
+static void r3glue_vDebugVideoNow(void)
+{
+    static ubiU8 bDone;
+    static ubiU32 ulTrame;
+    const char *szEnv;
+    ubiU32 i;
+
+    if (bDone)
+        return;
+    szEnv = getenv("R3_VIDEO_NOW");
+    if (szEnv == NULL || szEnv[0] == 0) {
+        bDone = 1;
+        return;
+    }
+    if (ulTrame == 0) {
+        const char *szTrame = getenv("R3_VIDEO_NOW_TRAME");
+        ulTrame = szTrame ? (ubiU32)atoi(szTrame) : 600;
+    }
+    if (GAM_g_stEngineStructure.eEngineMode != R3GLUE_C_ucEngineModePlaying ||
+        GAM_g_stEngineStructure.ulTrameNumber < ulTrame)
+        return;
+    bDone = 1;
+    for (i = 0; i < VID_g_stVideoList.ulNbVideos && stricmp(VID_g_stVideoList.d_stVideos[i].szName, szEnv); i++)
+        ;
+    if (i == VID_g_stVideoList.ulNbVideos) {   /* nom inconnu : VID_fn_vNextVideoToPlay garderait l'ancien choix */
+        printf("[R3_VIDEO_NOW] %s inconnu ; films de la liste :", szEnv);
+        for (i = 0; i < VID_g_stVideoList.ulNbVideos; i++)
+            printf(" %s", VID_g_stVideoList.d_stVideos[i].szName);
+        printf("\n");
+        return;
+    }
+    printf("[R3_VIDEO_NOW] %s dans %s (trame %u)\n", szEnv, GAM_g_stEngineStructure.szLevelName,
+           (unsigned)GAM_g_stEngineStructure.ulTrameNumber);
+    VID_fn_vNextVideoToPlay((char *)szEnv, 1, 0);
+    VID_fn_vPlayVideoAfterLevel();
+    GAM_fn_vAskToChangeLevel(GAM_g_stEngineStructure.szLevelName, 0);
+}
+
 /* Appelée par PeekMessageA après chaque pompage des événements de l'hôte */
 void R3GLUE_vTraceCamera(void);
 void R3GLUE_vTracePos(void);
@@ -65,6 +110,7 @@ void R3GLUE_vSyncHostState(void)
 {
     EngMain_g_stMainInfo.bAppliActive = R3HOST_HasFocus() ? 1 : 0;
     r3glue_vDebugLevel();
+    r3glue_vDebugVideoNow();
     R3GLUE_vTraceCamera();
     R3GLUE_vTracePos();
     R3GLUE_vDebugHud();
