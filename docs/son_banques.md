@@ -410,7 +410,11 @@ thème audible arrête l'audible (OnStop). GetThemeVolume donne le volume du th�
 `GetOutroPart` est vide (AssignNULLObj) dans 795 des 803 thèmes ; 8 thèmes (Ship_Map, Swamp_60) créent une sortie.
 À l'arrêt du thème audible, comme `OnStop`/`OnOutro`/`OnEndOutro` de themeprog : le thème est fini pour le jeu, sa
 partie en cours va à son terme, la sortie suit sans trou, puis la voix finit ; un thème demandé pendant la sortie
-attend sa fin. Vérifié par tools/sound/sndtest.c (Swamp_60, 0x000a0024 : silence 7,1 s après l'arrêt). Exemple : `Play_MIt_Mur_01Flight` (programme de 4 405 octets, hors modèle) enchaîne 27 états puis
+attend sa fin. Vérifié par tools/sound/sndtest.c (Swamp_60, 0x000a0024 : silence 7,1 s après l'arrêt). Pause générale du jeu (`SND_fn_vPauseSound` : menu de pause, perte du
+focus) pendant la sortie : la sortie continue. La pause passe par les instances des acteurs (`r3snd_bExecuteExtra`),
+et l'instance du thème a disparu à l'arrêt ; dans l'original aussi, la sortie appartient au gestionnaire de thème
+et non à un acteur, donc rien n'indique qu'elle y était mise en pause : laissé tel quel (8 thèmes, quelques
+secondes). Exemple : `Play_MIt_Mur_01Flight` (programme de 4 405 octets, hors modèle) enchaîne 27 états puis
 revient à l'état 2 ; il ne finit jamais seul.
 ## 5. Lecteur de référence : `tools/sound/hxread.py`
 

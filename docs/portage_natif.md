@@ -1049,7 +1049,11 @@ Endgame 1 658. Environ 380 dessins par image, 30 à 60 pipelines, une seule pass
 **Risques pour la suite du jeu** (inventaire du 2026-12-11) :
 - Dix niveaux de la suite du jeu chargés directement (Sk8_00, Swamp_60, Sea_10, Mount_50, Tower_40, Knaar_70,
   Fact_34, Lept_15, Endgame, Intro_15), 35 s chacun : aucun plantage ; messages connus seulement (somme de contrôle,
-  procédure 70), plus un avertissement ERM 73 (« pas dans la liste des objets toujours actifs ») dans Knaar_70.
+  procédure 70), plus un avertissement ERM 73 (« pas dans la liste des objets toujours actifs ») dans Knaar_70 :
+  venu des données, pas du portage (relevé du 2026-12-11) : un script y désactive l'état « toujours actif » de
+  `XAP_GlobAccessoire_Bulles`, qui n'est ni dans la liste chargée (15 persos, cohérente : Rayman, caméra, Globox,
+  générateurs…) ni marqué toujours actif dans ses propres drapeaux (`ucMiscFlags` 0x0e, sans 0x40) ;
+  `fn_vChangeDynamicAlwaysActiveState` signale puis efface l'erreur, sans autre effet, comme l'original.
   Rayman reste immobile : le jeu réel (ennemis, mécanismes, cinématiques) n'est pas couvert.
 - Les 149 pointeurs de fonction restés nuls dans les tables natives (« pas en C ») sont tous sans effet :
   fonctions vides dans l'original (`fn_p_stDummy`, procédures 70 et 151 `DeletePersoFromGame`, `LogFile`,
