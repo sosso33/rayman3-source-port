@@ -1499,6 +1499,12 @@ static void r3v_vPresent(void)
     r3v_vReleaseTarget();
     g.hTarget = 0;
     f = &g.a_stFrame[g.iFrame];
+    if (g.hSurface && g.hSwapchain != VK_NULL_HANDLE) {   /* fenêtre redimensionnée (plein écran ↔ fenêtre) */
+        int w = 0, h = 0;
+        R3HOST_WindowPixelSize(&w, &h);
+        if (w > 0 && h > 0 && ((uint32_t)w != g.stSwapExtent.width || (uint32_t)h != g.stSwapExtent.height))
+            g.bSwapchainStale = 1;
+    }
     if (g.hSurface && (g.hSwapchain == VK_NULL_HANDLE || g.bSwapchainStale))
         r3v_bCreateSwapchain();
     if (g.hSwapchain) {

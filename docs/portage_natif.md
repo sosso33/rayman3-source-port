@@ -961,6 +961,15 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).
+- **Plein écran et fenêtre** (2026-12-11) : `FullScreen=1` dans `\Preferences\Rayman3Port.ini` ouvre le jeu en plein
+  écran ; ⌘⌃F ou ⌥↩︎ (Alt+Entrée) bascule en cours de partie, et le choix est enregistré (`PeekMessageA`,
+  port/win32_window.c). Plein écran du bureau (pas de changement de mode de l'écran) : le jeu rend toujours à sa
+  résolution (`Width`×`Height`), et la copie vers l'écran (`r3v_vPresent`) met l'image à l'échelle, proportions
+  gardées, bandes noires. La couche hôte tient une taille logique (la résolution du jeu) : `R3HOST_WindowGetSize`
+  la rend quelle que soit la fenêtre (GetClientRect, GetPortBounds, résolution courante), la souris est convertie
+  en coordonnées logiques (et `MouseWarp` à l'inverse). En fenêtre, une taille plus grande que l'écran utilisable
+  (résolution en pixels d'un écran Retina, comme 3024×1964) donne une fenêtre réduite, proportions gardées, au lieu
+  d'une fenêtre coupée. La chaîne d'échange Vulkan est recréée dès que la taille en pixels de la fenêtre change.
 - **Optimisation de la construction native** : `tools/native/build.sh` compile en `-O2` par défaut (`R3_OPT=-O0` pour
   le débogage), avec des garde-fous pour un code décompilé : `-fno-strict-aliasing` (vues et mots relus sous d'autres
   types), `-fwrapv` (débordement signé comme sur PowerPC), `-fno-delete-null-pointer-checks`, `-ffp-contract=off`

@@ -9,6 +9,8 @@
 
 static SDL_Window *r3h_p_stWindow;
 static int r3h_bQuit, r3h_bFocus = 1;
+static int r3h_iLogW = 1024, r3h_iLogH = 768;       /* taille logique (résolution du jeu) */
+static int r3h_bFullScreenToggled;
 static float r3h_fMouseDx, r3h_fMouseDy, r3h_fWheel;
 
 /* ---- Codes de balayage : SDL (USB HID) → DirectInput (DIK) ---- */
@@ -331,8 +333,58 @@ void R3HOST_Quit(void)
 int R3HOST_WindowCreate(const char *szTitle, int iWidth, int iHeight, int bFullScreen)
 {
     SDL_WindowFlags ulFlags = SDL_WINDOW_HIGH_PIXEL_DENSITY | (bFullScreen ? SDL_WINDOW_FULLSCREEN : 0);
-    r3h_p_stWindow = SDL_CreateWindow(szTitle, iWidth, iHeight, ulFlags);
+    SDL_Rect stUsable;
+    int w = iWidth, h = iHeight;
+    r3h_iLogW = iWidth > 0 ? iWidth : 1024;
+    r3h_iLogH = iHeight > 0 ? iHeight : 768;
+    /* fenêtre : la taille logique en points, réduite (proportions gardées) si elle dépasse l'écran utilisable
+     * (résolution en pixels d'un écran Retina, par exemple) */
+    if (SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &stUsable) && stUsable.w > 0 && stUsable.h > 0) {
+        int iMaxH = stUsable.h - 32;                   /* barre de titre */
+        if (w > stUsable.w || h > iMaxH) {
+            double dScale = SDL_min((double)stUsable.w / w, (double)iMaxH / h);
+            w = (int)(w * dScale);
+            h = (int)(h * dScale);
+        }
+    }
+    r3h_p_stWindow = SDL_CreateWindow(szTitle, w, h, ulFlags);
     return r3h_p_stWindow != NULL;
+}
+
+int R3HOST_WindowIsFullScreen(void)
+{
+    return r3h_p_stWindow != NULL && (SDL_GetWindowFlags(r3h_p_stWindow) & SDL_WINDOW_FULLSCREEN) != 0;
+}
+
+void R3HOST_WindowSetFullScreen(int bFullScreen)
+{
+    if (r3h_p_stWindow == NULL)
+        return;
+    SDL_SetWindowFullscreenMode(r3h_p_stWindow, NULL);   /* plein écran du bureau */
+    SDL_SetWindowFullscreen(r3h_p_stWindow, bFullScreen != 0);
+    SDL_SyncWindow(r3h_p_stWindow);
+}
+
+int R3HOST_WindowTakeFullScreenToggle(void)
+{
+    int b = r3h_bFullScreenToggled;
+    r3h_bFullScreenToggled = 0;
+    return b;
+}
+
+/* Rectangle de l'image logique dans la fenêtre (points) : échelle et décalage, proportions gardées */
+static void r3h_vLogicalRect(float *p_fScale, float *p_fX, float *p_fY)
+{
+    int w = r3h_iLogW, h = r3h_iLogH;
+    float fScale;
+    if (r3h_p_stWindow)
+        SDL_GetWindowSize(r3h_p_stWindow, &w, &h);
+    fScale = SDL_min((float)w / (float)r3h_iLogW, (float)h / (float)r3h_iLogH);
+    if (fScale <= 0.0f)
+        fScale = 1.0f;
+    *p_fScale = fScale;
+    *p_fX = ((float)w - (float)r3h_iLogW * fScale) * 0.5f;
+    *p_fY = ((float)h - (float)r3h_iLogH * fScale) * 0.5f;
 }
 
 void R3HOST_WindowSetTitle(const char *szTitle)
@@ -343,11 +395,8 @@ void R3HOST_WindowSetTitle(const char *szTitle)
 
 void R3HOST_WindowGetSize(int *p_iWidth, int *p_iHeight)
 {
-    int w = 0, h = 0;
-    if (r3h_p_stWindow)
-        SDL_GetWindowSize(r3h_p_stWindow, &w, &h);
-    *p_iWidth = w;
-    *p_iHeight = h;
+    *p_iWidth = r3h_p_stWindow ? r3h_iLogW : 0;
+    *p_iHeight = r3h_p_stWindow ? r3h_iLogH : 0;
 }
 
 void *R3HOST_WindowNative(void) { return r3h_p_stWindow; }
@@ -520,6 +569,14 @@ void R3HOST_PumpEvents(void)
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             r3h_bFocus = 0;
             break;
+        case SDL_EVENT_KEY_DOWN:
+            /* plein écran ↔ fenêtre : ⌘⌃F (Mac), ⌥↩︎ (Alt+Entrée, PC) */
+            if (!e.key.repeat && ((e.key.key == SDLK_F && (e.key.mod & SDL_KMOD_GUI) && (e.key.mod & SDL_KMOD_CTRL)) ||
+                                  ((e.key.key == SDLK_RETURN || e.key.key == SDLK_KP_ENTER) && (e.key.mod & SDL_KMOD_ALT)))) {
+                R3HOST_WindowSetFullScreen(!R3HOST_WindowIsFullScreen());
+                r3h_bFullScreenToggled = 1;
+            }
+            break;
         case SDL_EVENT_MOUSE_MOTION:
             r3h_fMouseDx += e.motion.xrel;
             r3h_fMouseDy += e.motion.yrel;
@@ -610,16 +667,20 @@ uint32_t R3HOST_MouseButtons(void)
 
 void R3HOST_MousePosition(int32_t *p_lX, int32_t *p_lY)
 {
-    float x = 0, y = 0;
+    float x = 0, y = 0, fScale, fX, fY;
     SDL_GetMouseState(&x, &y);
-    *p_lX = (int32_t)x;
-    *p_lY = (int32_t)y;
+    r3h_vLogicalRect(&fScale, &fX, &fY);
+    *p_lX = (int32_t)((x - fX) / fScale);
+    *p_lY = (int32_t)((y - fY) / fScale);
 }
 
 void R3HOST_MouseWarp(int32_t lX, int32_t lY)
 {
-    if (r3h_p_stWindow)
-        SDL_WarpMouseInWindow(r3h_p_stWindow, (float)lX, (float)lY);
+    float fScale, fX, fY;
+    if (r3h_p_stWindow == NULL)
+        return;
+    r3h_vLogicalRect(&fScale, &fX, &fY);
+    SDL_WarpMouseInWindow(r3h_p_stWindow, fX + (float)lX * fScale, fY + (float)lY * fScale);
 }
 
 void R3HOST_MouseSetCaptured(int bCaptured)

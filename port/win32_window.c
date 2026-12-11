@@ -36,6 +36,9 @@ static r3_tdfnWndProc r3_p_fnWndProc;
 static void *r3_hMainWnd;
 
 #define R3_WM_CLOSE 0x0010
+#define R3_C_szPortPrefs "\\Preferences\\Rayman3Port.ini"
+uint32_t GetPrivateProfileIntA(const char *, const char *, int32_t, const char *);
+int32_t WritePrivateProfileStringA(const char *, const char *, const char *, const char *);
 
 /* Pompe les événements de l'hôte. Le focus est reporté par la colle (comme le faisait CMacGame) ; la fermeture de
  * la fenêtre devient un WM_CLOSE rendu au jeu, que DispatchMessageA passe à sa procédure (fin propre). */
@@ -43,6 +46,8 @@ int32_t PeekMessageA(R3_MSG *p_stMsg, void *hWnd, uint32_t uiFilterMin, uint32_t
 {
     (void)hWnd; (void)uiFilterMin; (void)uiFilterMax; (void)uiRemove;
     R3HOST_PumpEvents();
+    if (R3HOST_WindowTakeFullScreenToggle())         /* bascule de l'utilisateur : gardée pour le prochain lancement */
+        WritePrivateProfileStringA("Rayman3", "FullScreen", R3HOST_WindowIsFullScreen() ? "1" : "0", R3_C_szPortPrefs);
     R3GLUE_vSyncHostState();
     if (R3HOST_IsQuitRequested() && !r3_bCloseSent) {
         r3_bCloseSent = 1;
@@ -94,7 +99,9 @@ void *CreateWindowExA(uint32_t ulExStyle, const char *szClassName, const char *s
         lWidth = 1024;
     if (lHeight <= 0 || lHeight == R3_CW_USEDEFAULT)
         lHeight = 768;
-    if (!R3HOST_WindowCreate(szWindowName ? szWindowName : "Rayman 3", lWidth, lHeight, 0))
+    /* plein écran : réglage « FullScreen » des préférences du portage (lu aussi par le jeu, CMacGame::GetFullScreen) */
+    if (!R3HOST_WindowCreate(szWindowName ? szWindowName : "Rayman 3", lWidth, lHeight,
+                             GetPrivateProfileIntA("Rayman3", "FullScreen", 0, R3_C_szPortPrefs) != 0))
         return NULL;
     r3_hMainWnd = R3HOST_WindowNative();
     return r3_hMainWnd;

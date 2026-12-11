@@ -22,9 +22,17 @@ int R3HOST_Init(void);                          /* 1 si réussi */
 void R3HOST_Quit(void);
 
 /* ---- Fenêtre (une seule) ---- */
+/* iWidth × iHeight : taille logique, celle que voit le jeu (sa résolution) ; la fenêtre réelle peut différer (plein
+ * écran du bureau, fenêtre réduite pour tenir dans l'écran) : l'image y est mise à l'échelle, proportions gardées,
+ * et la souris rendue en coordonnées logiques. Plein écran : celui du bureau, sans changement de mode de l'écran. */
 int R3HOST_WindowCreate(const char *szTitle, int iWidth, int iHeight, int bFullScreen);
 void R3HOST_WindowSetTitle(const char *szTitle);
-void R3HOST_WindowGetSize(int *p_iWidth, int *p_iHeight);
+void R3HOST_WindowGetSize(int *p_iWidth, int *p_iHeight);   /* taille logique */
+int R3HOST_WindowIsFullScreen(void);
+void R3HOST_WindowSetFullScreen(int bFullScreen);
+/* Bascule demandée par l'utilisateur (⌘⌃F, ⌥↩︎, appliquée par l'hôte) : 1 une fois après chaque bascule, pour
+ * l'enregistrer */
+int R3HOST_WindowTakeFullScreenToggle(void);
 void *R3HOST_WindowNative(void);                /* objet de fenêtre du dorsal (pour le rendu) */
 void R3HOST_WindowRaise(void);
 void R3HOST_WindowPixelSize(int *p_iWidth, int *p_iHeight);   /* taille en points de l'écran (haute densité) */
