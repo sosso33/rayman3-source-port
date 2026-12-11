@@ -28,7 +28,7 @@ from pefreloc import Pef
 
 CODE, DATA, STUB, EXTRA, STACK, SCRATCH, STOP = (0x10000000, 0x20000000, 0x30000000, 0x30100000, 0x5C000000,
                                                 0x48000000, 0x50000000)
-EXTRA_SIZE = 0x100000
+EXTRA_SIZE = 0x400000   # code recompilé (dépassait 1 Mo après la vague 22)
 SCRATCH_SIZE = 0x10000
 
 
