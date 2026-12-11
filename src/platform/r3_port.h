@@ -553,8 +553,9 @@ ubiS32 D3DXLoadSurfaceFromSurface(void *p_stDstSurface, const void *p_stDstPalet
 /* Vidéos (VIDSPE_fn_vPlayVideoNow, src/vid/vid_play_v14.c, natif seulement). CFile (ZonicLib, 80 octets d'après la
  * pile) : fichier désigné par un chemin ; CMacFilePath (16 octets) : chemin à la Windows converti en chemin Mac.
  * Méthodes qui rendent une CString : adresse du résultat, puis this. Destructeurs : drapeau -1 (ne libère pas
- * l'objet). CQuickTimeUtilities::PlayMovie (statique) : joue la vidéo dans la fenêtre, sur le rectangle, bSkippable
- * vrai si p_fnStop peut l'interrompre (StopMovieOnMouseOrKeyboard : souris ou clavier) ; rend quand elle est finie. */
+ * l'objet). CQuickTimeUtilities::PlayMovie (statique) : joue la vidéo dans la fenêtre, sur le rectangle, booléen
+ * de rôle inconnu (supposé d'abord : lecture interruptible ; démenti : Ubi et feral, à faux, se passent dans
+ * l'original), p_fnStop l'interrompt (StopMovieOnMouseOrKeyboard : souris ou clavier) ; rend quand elle est finie. */
 typedef struct R3_CFile {
     ubiU8 aUnknown00[80];
 } R3_CFile;
@@ -600,7 +601,7 @@ void R3_CMacFilePath_Destroy(R3_CMacFilePath *p_stThis, ubiS16 wFlags);
 const char *R3_CMacFilePath_GetMacPath(const R3_CMacFilePath *p_stThis);
 void R3_CString_Format(R3_CString *p_stThis, const char *szFormat, ...);
 ubiU8 R3_CQuickTimeUtilities_PlayMovie(const R3_CFile *p_stMovie, void *p_stWindow, const void *p_stRect,
-                                        ubiU8 bSkippable, ubiU8 (*p_fnStop)(void));
+                                        ubiU8 bUnknown, ubiU8 (*p_fnStop)(void));
 ubiU8 R3_CQuickTimeUtilities_StopMovieOnMouseOrKeyboard(void);
 /* std::wstring de la bibliothèque standard de CodeWarrior liée au jeu (code du fragment, noms de gabarits sans
  * identifiant C : pas de raccord au banc ; en natif, port/cpp_classes.c) ; la std::wstring est le premier champ de

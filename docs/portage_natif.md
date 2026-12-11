@@ -1112,7 +1112,7 @@ dorsal. Côté jeu, le pic vient des blocs temporaires du chargement et des zone
 **Ce que demande le jeu** : `VIDSPE_fn_vPlayVideoNow` (src/vid/vid_play_v14.c, code Mac) cherche pour « Videos/<nom> »
 un `<nom>_<langue + 1>.smil`, puis `<nom>.mov`, puis `<nom>.mp4`, et appelle `CQuickTimeUtilities::PlayMovie`, qui
 rend la main à la fin du film ou sur un appui (souris, clavier). Au démarrage : Ubi.bik (→ UBI.mp4), feral.mov,
-zonic.mov (non interruptible) ; en fin de niveau, le film retenu par `VID_fn_vNextVideoToPlay`.
+zonic.mov ; en fin de niveau, le film retenu par `VID_fn_vNextVideoToPlay`.
 
 **Données** :
 | Source | Films | Image | Son |
@@ -1136,9 +1136,13 @@ disque d'origine.
   dans le dossier des vidéos PC (`PCVideosDir` de `[Rayman3]` dans Rayman3Port.ini, ou `R3_VIDEO_PC_DIR`) ou à côté
   du film ; `VideoSource=mac` (ou `R3_VIDEO_SOURCE=mac`) garde les films Mac. Affiche au centre, à la forme du film
   (4:3 pour les 320×400 PC, 16:9 pour feral), bandes noires ; horloge = son joué (images en retard sautées), sinon
-  horloge du système ; interruption par `p_fnStop` seulement après que toutes les touches ont été relâchées ;
+  horloge du système ; interruption par `p_fnStop` seulement après que toutes les touches ont été relâchées ; tous les films
+  s'interrompent, comme dans l'original : le booléen de `PlayMovie` (faux pour Ubi et feral, vrai pour zonic) n'a
+  pas de rôle connu (ZonicLib, hors de l'exécutable) et n'est pas lu ;
 - son : flux PCM ajoutés à la couche de son (`R3SND_StreamOpen/Push/Queued/SetVolume/Pause/Close` ; SDL3 : un
-  `SDL_AudioStream` lié au même périphérique ; null : aucun, horloge du système) ;
+  `SDL_AudioStream` par film, lié à un périphérique logique propre aux vidéos, ouvert au premier flux même avant
+  `R3SND_Init` (films du démarrage) et fermé avec le dernier : celui du mixage du jeu, ouvert par
+  `SDL_OpenAudioDeviceStream`, refuse tout autre flux ; null : aucun, horloge du système) ;
 - affichage : `R3D_vBeginExternalDisplay`/`R3D_vEndExternalDisplay` (port/glue/d3d8.c) donnent le tampon arrière
   entier puis remettent la cible et la fenêtre de dessin du jeu ;
 - émulation `CFile` corrigée : un chemin déjà traduit pour l'hôte n'est plus retraduit ; `SpecifyAsParent` garde le

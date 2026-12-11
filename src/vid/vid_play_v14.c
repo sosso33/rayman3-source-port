@@ -132,7 +132,8 @@ static void VIDSPE_fn_vTryExtension(R3_CFile *p_stMovie, R3_CFile *p_stFile, con
 
 /* 0x16f800 — joue la vidéo szName (chemin sous « Videos/ » ; NULL : la vidéo demandée de la liste) dans la fenêtre
  * du jeu, sur toute la fenêtre ; PlayMovie reçoit (iParam == 0) et l'arrêt par la souris ou le clavier (rôle du
- * booléen supposé : lecture interruptible). ucParam et lParam ne sont pas lus sur Mac. */
+ * booléen inconnu : PlayMovie est dans ZonicLib ; pas « interruptible » : Ubi et feral, à faux, se passent dans
+ * l'original). ucParam et lParam ne sont pas lus sur Mac. */
 /* (prototype entre le commentaire et la définition : la fonction, native seulement, n'est pas découverte par le
  * banc ; ses appelants y sont raccordés à l'original) */
 void VIDSPE_fn_vPlayVideoNow(char *szName, ubiU8 ucParam, ubiS32 lParam, ubiS32 iParam);

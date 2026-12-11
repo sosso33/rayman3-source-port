@@ -251,6 +251,8 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
         hStream = R3SND_StreamOpen(stInfo.ulSampleRate, ulCh);
         a_wAudio = malloc((size_t)R3MOV_C_ulAudioChunk * ulCh * sizeof(int16_t));
     }
+    if (stInfo.ulSampleRate != 0 && hStream == 0)
+        fprintf(stderr, "[vidéo] %s : son non joué (aucune sortie de son)\n", szVideo);
     if (hStream == 0 || a_wAudio == NULL)
         bAudioEnd = 1;                   /* sans sortie de son : horloge du système, son non décodé */
     R3D_vBeginExternalDisplay(&ulW, &ulH);

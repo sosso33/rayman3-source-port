@@ -223,11 +223,15 @@ void R3_CMacFilePath_Destroy(r3_tdstCMacFilePath *p, int16_t wFlags)
 }
 const char *R3_CMacFilePath_GetMacPath(const r3_tdstCMacFilePath *p) { return p->szHostPath; }
 
-/* ---- Vidéos : lecteur du portage (port/video/r3_video.h) ; un film illisible est tenu pour joué ---- */
+/* ---- Vidéos : lecteur du portage (port/video/r3_video.h) ; un film illisible est tenu pour joué ----
+ * Le booléen (vrai pour zonic.mov seul au démarrage, faux pour Ubi et feral) n'a pas de rôle connu : PlayMovie est
+ * dans ZonicLib, hors de l'exécutable. Le jeu passe toujours p_fnStop et, dans l'original, tous les films se passent
+ * d'une touche ou d'un clic : le portage fait de même et n'en tient pas compte. */
 uint8_t R3_CQuickTimeUtilities_PlayMovie(const r3_tdstCFile *p_stMovie, void *p_stWindow, const void *p_stRect,
-                                         uint8_t bSkippable, uint8_t (*p_fnStop)(void))
+                                         uint8_t bUnknown, uint8_t (*p_fnStop)(void))
 {
-    (void)p_stWindow; (void)p_stRect;
+    const int bSkippable = 1;
+    (void)p_stWindow; (void)p_stRect; (void)bUnknown;
     if (getenv("R3_TRACE_VIDEO"))
         fprintf(stderr, "[vidéo] demandée : %s\n", p_stMovie->szPath);
     if (getenv("R3_NO_VIDEO") != NULL)
