@@ -145,7 +145,7 @@ ubiS32 WPG_fn_hRecursiveBuildBestOrderedPathFromAtoB(WP_tdstGraphNode *hNodeA, W
                 if (lValue < lBest) {
                     lResult = lSub + 1;
                     lBest = lValue;
-                    WPG_fn_vCopyPath(a_hPath, a_hSubPath, (lResult - 1) * 4);
+                    WPG_fn_vCopyPath(a_hPath, a_hSubPath, (lResult - 1) * (ubiS32)sizeof(WP_tdstGraphNode *));
                 }
                 break;
             }
@@ -345,6 +345,9 @@ WP_tdstGraph *WPG_fn_lShortestPath(WP_tdstGraph *hGraph, WP_tdstWayPoint *hFrom,
                                    ubiU32 ulCapabilities)
 {
     ubiS32 lSize = hGraph->lNumberOfElements * 4;
+    /* tableaux de nœuds : 4 octets par nœud dans l'original, la taille d'un pointeur en natif (avec 4, a_hClosed
+     * et a_hOpen débordaient sur les blocs voisins du tas : objets de morphing écrasés) */
+    ubiS32 lSizeOfNodes = hGraph->lNumberOfElements * (ubiS32)sizeof(WP_tdstGraphNode *);
     WP_tdstGraphNode **a_hClosed;    /* nœuds traités */
     WP_tdstGraphNode **a_hOpen;      /* nœuds atteints, à traiter */
     ubiS32 *a_lClosedParent;         /* indice (dans a_hClosed) du parent d'un nœud traité, -1 pour le départ */
@@ -356,8 +359,8 @@ WP_tdstGraph *WPG_fn_lShortestPath(WP_tdstGraph *hGraph, WP_tdstWayPoint *hFrom,
     ubiS32 bFound = 0;
     ubiS32 lWeight = 0; /* non initialisé dans l'original (lu si l'arc manque) */
 
-    a_hClosed = (WP_tdstGraphNode **)HMU_fn_p_vMalloc((ubiU32)lSize, WPG_C_ucMemoryChannelPath);
-    a_hOpen = (WP_tdstGraphNode **)HMU_fn_p_vMalloc((ubiU32)lSize, WPG_C_ucMemoryChannelPath);
+    a_hClosed = (WP_tdstGraphNode **)HMU_fn_p_vMalloc((ubiU32)lSizeOfNodes, WPG_C_ucMemoryChannelPath);
+    a_hOpen = (WP_tdstGraphNode **)HMU_fn_p_vMalloc((ubiU32)lSizeOfNodes, WPG_C_ucMemoryChannelPath);
     a_lClosedParent = (ubiS32 *)HMU_fn_p_vMalloc((ubiU32)lSize, WPG_C_ucMemoryChannelPath);
     a_lClosedCost = (ubiS32 *)HMU_fn_p_vMalloc((ubiU32)lSize, WPG_C_ucMemoryChannelPath);
     a_lOpenParent = (ubiS32 *)HMU_fn_p_vMalloc((ubiU32)lSize, WPG_C_ucMemoryChannelPath);
@@ -393,7 +396,8 @@ WP_tdstGraph *WPG_fn_lShortestPath(WP_tdstGraph *hGraph, WP_tdstWayPoint *hFrom,
             lMove = (lNbOpen - lBestOpen) * 4;
             WPG_fn_vCopyBlock(&a_lOpenCost[lBestOpen], &a_lOpenCost[lBestOpen + 1], lMove);
             WPG_fn_vCopyBlock(&a_lOpenParent[lBestOpen], &a_lOpenParent[lBestOpen + 1], lMove);
-            WPG_fn_vCopyBlock(&a_hOpen[lBestOpen], &a_hOpen[lBestOpen + 1], lMove);
+            WPG_fn_vCopyBlock(&a_hOpen[lBestOpen], &a_hOpen[lBestOpen + 1],
+                              (lNbOpen - lBestOpen) * (ubiS32)sizeof(WP_tdstGraphNode *));
             lNbOpen--;
             hNode = a_hClosed[lCurrent];
             if (hNode->m_hWayPoint == hTo)

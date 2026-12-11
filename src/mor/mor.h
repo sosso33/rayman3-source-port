@@ -42,10 +42,16 @@ typedef struct MOR_tdstPhysicalObject_ {
 } MOR_tdstPhysicalObject_;
 
 /* Objet géométrique (GEO_tdstGeometricObject), seul le nombre de points — vue partielle de src/geo/geo.h */
+#ifndef R3_NATIVE
 typedef struct MOR_tdstGeometricObject_ {
     ubiU8 aUnknown00[0x24];
     ubiS16 xNbPoints;                     /* +0x24 */
 } MOR_tdstGeometricObject_;
+#else
+/* natif : la vue aux décalages 32 bits lisait le nombre de points dans la moitié haute d'un pointeur (+0x24) ; les
+ * contrôles de MOR_fn_xMorphing et MOR_fn_xPrepareMorph comparaient donc des adresses */
+typedef GEO_tdstGeometricObject MOR_tdstGeometricObject_;
+#endif
 
 /* Objet d'arrivée de MOR_fn_vMorphTo2 : liste de déplacements de points (pas de template ; noms supposés) */
 typedef struct MOR_tdstPointDelta {

@@ -935,6 +935,21 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   le fil du jeu ait préparé la suivante ; il rend maintenant du silence le temps d'une image tant que le thème n'est pas
   fini (`OnEndPart` de l'original redemande toujours une partie). Sur 799 programmes, ce sont les deux seuls à partie
   aussi courte. `R3_SOUND_STATS=1` signale un thème fini sans successeur.
+- **Plantage dans le morphing de Globox (Wood_11, réveil des hoodlums)** (`fn_vStaFree` ← `MOR_fn_vDeleteGeometricObject`
+  ← `MOR_fn_xMorphing2`) : un objet morphé libre gardait un `hVisualSet` qui désignait les données du niveau. Un point
+  d'arrêt matériel sur ce champ a désigné `WPG_fn_lShortestPath` (plus court chemin des hoodlums) : `a_hClosed` et
+  `a_hOpen` (pointeurs) étaient alloués à 4 octets par nœud et débordaient sur les blocs voisins du tas ; le retrait
+  d'un nœud ouvert ne déplaçait que la moitié des octets. Même défaut dans la copie de chemin de
+  `WPG_fn_hRecursiveBuildBestOrderedPathFromAtoB`. Tailles en `sizeof(WP_tdstGraphNode *)` (assembleur PowerPC
+  inchangé). Vérifié sous ASan : plus de libération invalide, 7 000 trames avec morphing et hoodlums. Au passage, la vue
+  `MOR_tdstGeometricObject_` (nombre de points à +0x24) est `GEO_tdstGeometricObject` en natif : les contrôles de
+  compatibilité de `MOR_fn_xMorphing` comparaient des moitiés de pointeurs.
+- **Ptizêtres danseurs trop rapides (Menu_00)** : `Mic_mDancingTeen` tourne ses canaux (`fn_p_st3DProc` 240, 243 à 245)
+  selon `sin(k·phase)` calculé par le DJ (`Mic_mDJ`). La phase avance de 720° par période de 8 marqueurs musicaux
+  (emplacement 1 lu par la fonction 436, vidé par la procédure 812). Sans marqueurs, la période reste à la valeur
+  provisoire de 450 ms au lieu d'environ 3,7 s (marqueurs `MbackNNN` toutes les 0,46 s dans `MG_Skate_01Ska*`) :
+  1 634 °/s mesurés contre environ 195 °/s attendus. Reste à faire côté son : remettre les marqueurs du thème dans les
+  emplacements (`r3snd_vPollMarkers`, voir son_usnd.md, § Marqueurs).
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).
