@@ -962,7 +962,8 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).
 - **Plein écran et fenêtre** (2026-12-11) : `FullScreen=1` dans `\Preferences\Rayman3Port.ini` ouvre le jeu en plein
-  écran ; ⌘⌃F ou ⌥↩︎ (Alt+Entrée) bascule en cours de partie, et le choix est enregistré (`PeekMessageA`,
+  écran ; ⌘⌃F ou ⌥↩︎ (Alt+Entrée) bascule en cours de partie (la touche du raccourci est cachée au jeu jusqu'à
+  son relâchement : Entrée ne valide rien), et le choix est enregistré (`PeekMessageA`,
   port/win32_window.c). Plein écran du bureau (pas de changement de mode de l'écran) : le jeu rend toujours à sa
   résolution (`Width`×`Height`), et la copie vers l'écran (`r3v_vPresent`) met l'image à l'échelle, proportions
   gardées, bandes noires. La couche hôte tient une taille logique (la résolution du jeu) : `R3HOST_WindowGetSize`
@@ -1166,6 +1167,9 @@ Mise au point : `R3_TRACE_VIDEO=1` (fichiers, format, fin), `R3_NO_VIDEO=1` (fil
 toutes les 125 images du film).
 
 Vérifié hors écran : les trois films du démarrage (Mac et PC), intro.bik, menu10 en SMIL (langue 2), reprise du
-menu ensuite. Restent : le volume des films (`VIDSPE_g_stPlayer.ulSoundVolume`, non transmis par `PlayMovie` :
-plein volume), la pause quand la fenêtre perd le focus. Licence : FFmpeg de Homebrew est construit en GPL ; pour une
+menu ensuite. Volume des films : réglage « bruitages » du jeu (`VIDSPE_g_stPlayer.ulSoundVolume`, rangé ×206 par
+`VIDSPE_fn_vSetVideoSoundVolume`, non transmis par `PlayMovie`), lu par `R3GLUE_xVideoVolumeDb` (port/glue/snd.c)
+et converti par la table du son du jeu (`SND_g_a_xIntToDecibel` : 90/127 par défaut = -3 dB, déjà réglé avant les
+films du démarrage). Fenêtre en arrière-plan : film en pause, son compris (flux délié), horloges décalées de la
+durée de la pause ; le clic qui rend le focus ne passe pas le film. Licence : FFmpeg de Homebrew est construit en GPL ; pour une
 distribution, construire FFmpeg en LGPL avec les seuls décodeurs utiles (mpeg4, svq1, aac, mp3, pcm, bink, binkaudio).

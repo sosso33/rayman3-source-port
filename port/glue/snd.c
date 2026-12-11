@@ -19,6 +19,7 @@
 #include "../../src/snd/snd.h"
 #include "../../src/platform/r3_port.h"
 #include "../../src/main/cstring_v11.h"
+#include "../../src/vid/vid.h"
 #include "../sound/r3_sound.h"
 #include "../sys/r3_sys.h"
 
@@ -1813,3 +1814,16 @@ void fn_vInitDefaultValuesForSoundVolumes(void)
     SND_fn_vSetVolumeLineSound(GAM_g_lSoundLineMenu, 90);
 }
 
+
+/* Volume du son des films (port/video/r3_video.h), en dB : réglage « bruitages » du jeu, rangé ×206 par
+ * VIDSPE_fn_vSetVideoSoundVolume (src/vid/vid.c), converti par la table du son du jeu ; rend aussi la valeur brute */
+float R3GLUE_xVideoVolumeDb(uint32_t *p_ulRaw)
+{
+    extern VIDSPE_tdstPlayer VIDSPE_g_stPlayer;
+    ubiU32 ulVolume = VIDSPE_g_stPlayer.ulSoundVolume / 206u;
+    if (p_ulRaw != NULL)
+        *p_ulRaw = VIDSPE_g_stPlayer.ulSoundVolume;
+    if (ulVolume > R3SND_C_lMaxVolume)
+        ulVolume = R3SND_C_lMaxVolume;
+    return SND_g_a_xIntToDecibel[ulVolume];
+}

@@ -251,6 +251,13 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
         hStream = R3SND_StreamOpen(stInfo.ulSampleRate, ulCh);
         a_wAudio = malloc((size_t)R3MOV_C_ulAudioChunk * ulCh * sizeof(int16_t));
     }
+    if (hStream != 0) {
+        uint32_t ulRaw;
+        float xDb = R3GLUE_xVideoVolumeDb(&ulRaw);
+        if (r3mov_bTrace())
+            fprintf(stderr, "[vidéo] volume du jeu %u (%u/127) : %.1f dB\n", ulRaw, ulRaw / 206u, xDb);
+        R3SND_StreamSetVolume(hStream, xDb);
+    }
     if (stInfo.ulSampleRate != 0 && hStream == 0)
         fprintf(stderr, "[vidéo] %s : son non joué (aucune sortie de son)\n", szVideo);
     if (hStream == 0 || a_wAudio == NULL)
@@ -264,6 +271,21 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
         R3HOST_PumpEvents();
         if (R3HOST_IsQuitRequested())
             break;
+        if (!R3HOST_HasFocus()) {               /* fenêtre en arrière-plan : film en pause, son compris */
+            uint64_t ullPauseUs = R3SYS_TimeMonotonicUs(), ullPaused;
+            R3SND_StreamPause(hStream, 1);
+            while (!R3HOST_HasFocus() && !R3HOST_IsQuitRequested()) {
+                R3SYS_SleepMs(10);
+                R3HOST_PumpEvents();
+            }
+            R3SND_StreamPause(hStream, 0);
+            ullPaused = R3SYS_TimeMonotonicUs() - ullPauseUs;
+            ullStartUs += ullPaused;            /* horloges du système décalées d'autant */
+            if (ullAudioEndUs != 0)
+                ullAudioEndUs += ullPaused;
+            bArmed = 0;                         /* le clic qui rend le focus ne passe pas le film */
+            continue;
+        }
         if (bSkippable && p_fnStop != NULL) {   /* touches relâchées d'abord : l'appui qui a lancé le film ne compte pas */
             int bStop = p_fnStop() != 0;
             if (!bArmed)

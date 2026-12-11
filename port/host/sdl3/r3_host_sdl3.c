@@ -11,6 +11,8 @@ static SDL_Window *r3h_p_stWindow;
 static int r3h_bQuit, r3h_bFocus = 1;
 static int r3h_iLogW = 1024, r3h_iLogH = 768;       /* taille logique (résolution du jeu) */
 static int r3h_bFullScreenToggled;
+static SDL_Scancode r3h_eSwallowed = SDL_SCANCODE_UNKNOWN;   /* touche d'un raccourci de l'hôte, cachée au jeu
+                                                               jusqu'à son relâchement */
 static float r3h_fMouseDx, r3h_fMouseDy, r3h_fWheel;
 
 /* ---- Codes de balayage : SDL (USB HID) → DirectInput (DIK) ---- */
@@ -575,7 +577,12 @@ void R3HOST_PumpEvents(void)
                                   ((e.key.key == SDLK_RETURN || e.key.key == SDLK_KP_ENTER) && (e.key.mod & SDL_KMOD_ALT)))) {
                 R3HOST_WindowSetFullScreen(!R3HOST_WindowIsFullScreen());
                 r3h_bFullScreenToggled = 1;
+                r3h_eSwallowed = e.key.scancode;
             }
+            break;
+        case SDL_EVENT_KEY_UP:
+            if (e.key.scancode == r3h_eSwallowed)
+                r3h_eSwallowed = SDL_SCANCODE_UNKNOWN;
             break;
         case SDL_EVENT_MOUSE_MOTION:
             r3h_fMouseDx += e.motion.xrel;
@@ -605,7 +612,7 @@ int R3HOST_KeyIsDown(uint8_t ucDik)
     SDL_Scancode e = r3h_a_eSdlOfDik[ucDik];
     if (r3h_a256_ucScriptKeys[ucDik])
         return 1;
-    if (e == SDL_SCANCODE_UNKNOWN || (int)e >= n)
+    if (e == SDL_SCANCODE_UNKNOWN || (int)e >= n || e == r3h_eSwallowed)
         return 0;
     /* une touche DIK peut venir de deux touches SDL (ex. aucune ici) : la table inverse garde la première */
     return a_bKeys[e];
@@ -617,7 +624,7 @@ void R3HOST_KeyboardState(uint8_t a256_ucKeys[256])
     const bool *a_bKeys = SDL_GetKeyboardState(&n);
     memset(a256_ucKeys, 0, 256);
     for (int i = 0; i < n && i < SDL_SCANCODE_COUNT; i++)
-        if (a_bKeys[i] && r3h_a_ucDikOfSdl[i])
+        if (a_bKeys[i] && r3h_a_ucDikOfSdl[i] && i != (int)r3h_eSwallowed)
             a256_ucKeys[r3h_a_ucDikOfSdl[i]] = 0x80;
     for (int i = 0; i < 256; i++)
         a256_ucKeys[i] |= r3h_a256_ucScriptKeys[i];

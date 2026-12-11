@@ -55,5 +55,7 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
  * Begin : cible = tampon arrière, fenêtre de dessin entière ; rend sa taille. End : état du jeu remis. */
 void R3D_vBeginExternalDisplay(uint32_t *p_ulWidth, uint32_t *p_ulHeight);
 void R3D_vEndExternalDisplay(void);
+/* Colle du son (port/glue/snd.c) : volume des films en dB (réglage « bruitages » du jeu), valeur brute du jeu */
+float R3GLUE_xVideoVolumeDb(uint32_t *p_ulRaw);
 
 #endif
