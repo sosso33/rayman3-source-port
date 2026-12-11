@@ -119,7 +119,9 @@ void main()
         }
         cur.rgb = mix(u.fogColor.rgb, cur.rgb, clamp(f, 0.0, 1.0));
     }
-    if (!alphaPass(cur.a))
-        discard;
+#ifndef R3_NO_DISCARD
+    if (!alphaPass(cur.a))                     // variante sans discard (R3_NO_DISCARD) : test alpha inactif ou
+        discard;                               // toujours vrai ; sur GPU à tuiles, garde l'élimination des surfaces cachées
+#endif
     outColor = cur;
 }

@@ -35,6 +35,9 @@ static const uint32_t r3v_a_ulVertSpv[] = {
 static const uint32_t r3v_a_ulFragSpv[] = {
 #include "r3_fixed_frag.inc"
 };
+static const uint32_t r3v_a_ulFragNoDiscardSpv[] = {   /* même nuanceur sans discard (R3_NO_DISCARD) */
+#include "r3_fixed_frag_nodiscard.inc"
+};
 
 #define R3V_C_lFrames 2
 #define R3V_C_ulVertexRing (32u << 20)
@@ -123,6 +126,7 @@ typedef struct r3v_tdstPipeKey {
     uint16_t a2_uwStride[2];
     uint8_t ucNbStreams, eTopology, bBlend, eSrcBlend, eDestBlend, eBlendOp, ucColorMask, bZTest;
     uint8_t bZWrite, eZFunc, eCull, bStencil, eStencilFunc, eStencilFail, eStencilZFail, eStencilPass;
+    uint8_t bDiscard;                          /* test alpha pouvant rejeter un point : nuanceur avec discard */
 } r3v_tdstPipeKey;
 
 typedef struct r3v_tdstPipeSlot {
@@ -160,7 +164,7 @@ static struct {
     VkRenderPass hRenderPass;
     VkDescriptorSetLayout hUniformLayout, hTextureLayout;
     VkPipelineLayout hPipelineLayout;
-    VkShaderModule hVert, hFrag;
+    VkShaderModule hVert, hFrag, hFragNoDiscard;
     VkDescriptorPool hUniformPool;
     /* tampon arrière */
     uint32_t ulWidth, ulHeight;
@@ -838,7 +842,7 @@ static VkPipeline r3v_hCreatePipeline(const r3v_tdstPipeKey *k)
     a2_stStage[0].module = g.hVert;
     a2_stStage[0].pName = "main";
     a2_stStage[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-    a2_stStage[1].module = g.hFrag;
+    a2_stStage[1].module = k->bDiscard ? g.hFrag : g.hFragNoDiscard;
     a2_stStage[1].pName = "main";
     stInfo.stageCount = 2;
     stInfo.pStages = a2_stStage;
@@ -1104,6 +1108,8 @@ static void r3v_vSubmit(const R3REN_Draw *d)
     k.bZWrite = s->bZTest && s->bZWrite;
     k.eZFunc = s->bZTest ? s->eZFunc : 0;
     k.eCull = s->eCullMode;
+    /* D3DCMP_ALWAYS (8), ou fonction nulle (traitée comme ALWAYS par le nuanceur) : aucun point rejeté */
+    k.bDiscard = s->bAlphaTest && s->eAlphaFunc != 8 && s->eAlphaFunc != 0;
     k.bStencil = s->bStencil;
     if (s->bStencil) {
         k.eStencilFunc = s->eStencilFunc;
@@ -1776,7 +1782,11 @@ static int r3v_bCreateLayouts(void)
         return 0;
     stMod.codeSize = sizeof r3v_a_ulFragSpv;
     stMod.pCode = r3v_a_ulFragSpv;
-    return vkCreateShaderModule(g.hDevice, &stMod, NULL, &g.hFrag) == VK_SUCCESS;
+    if (vkCreateShaderModule(g.hDevice, &stMod, NULL, &g.hFrag) != VK_SUCCESS)
+        return 0;
+    stMod.codeSize = sizeof r3v_a_ulFragNoDiscardSpv;
+    stMod.pCode = r3v_a_ulFragNoDiscardSpv;
+    return vkCreateShaderModule(g.hDevice, &stMod, NULL, &g.hFragNoDiscard) == VK_SUCCESS;
 }
 
 static int r3v_bCreateFrames(void)
@@ -1941,6 +1951,7 @@ void R3REN_Shutdown(void)
     vkDestroyDescriptorPool(g.hDevice, g.hUniformPool, NULL);
     vkDestroyShaderModule(g.hDevice, g.hVert, NULL);
     vkDestroyShaderModule(g.hDevice, g.hFrag, NULL);
+    vkDestroyShaderModule(g.hDevice, g.hFragNoDiscard, NULL);
     vkDestroyPipelineLayout(g.hDevice, g.hPipelineLayout, NULL);
     vkDestroyDescriptorSetLayout(g.hDevice, g.hUniformLayout, NULL);
     vkDestroyDescriptorSetLayout(g.hDevice, g.hTextureLayout, NULL);

@@ -8,5 +8,8 @@ for s in vert frag; do
     "$GLSLC" -O --target-env=vulkan1.1 -mfmt=num "$ROOT/port/render/vulkan/r3_fixed.$s" \
         -o "$O/gen/r3_fixed_$s.inc" 2>>"$O/compile.log" || fail=$((fail+1))
 done
+# variante du nuanceur de points sans discard (pipelines dont le test alpha ne peut rien rejeter)
+"$GLSLC" -O --target-env=vulkan1.1 -mfmt=num -DR3_NO_DISCARD "$ROOT/port/render/vulkan/r3_fixed.frag" \
+    -o "$O/gen/r3_fixed_frag_nodiscard.inc" 2>>"$O/compile.log" || fail=$((fail+1))
 RENDER_CFLAGS="-I$VK_PREFIX/vulkan-headers/include -I$O/gen"
 RENDER_LIBS="-L$VK_PREFIX/vulkan-loader/lib -lvulkan -Wl,-rpath,$VK_PREFIX/vulkan-loader/lib"

@@ -1015,11 +1015,15 @@ Endgame 1 658. Environ 380 dessins par image, 30 à 60 pipelines, une seule pass
   toutes les textures sont stockées en BGRA 8 bits, et la fausse Direct3D garde aussi une copie de chaque surface
   en mémoire centrale.
 
-**Pistes d'optimisation**, par gain attendu (rien n'est fait) :
-1. Deux variantes du nuanceur de points, avec et sans `discard`, choisies par la clé de pipeline selon que le test
-   alpha est actif : gain mesuré ci-dessus, sans changer l'image. Ensuite, des variantes spécialisées (constantes
-   de spécialisation : nombre d'étages, brouillard, spéculaire) à la place de l'interprétation par point des
-   étages de texture de Direct3D 8.
+**Pistes d'optimisation**, par gain attendu :
+1. **Fait (2026-12-11)** : deux variantes du nuanceur de points, compilées du même source (`-DR3_NO_DISCARD`) ;
+   la clé de pipeline (`bDiscard`) prend celle avec `discard` seulement si le test alpha est actif avec une fonction
+   autre que ALWAYS. Image inchangée par construction : sinon le nuanceur reçoit la fonction 8 ou 0, pour laquelle
+   `alphaPass` est toujours vrai (captures de Wood_10 : écarts entre ancien et nouveau rendu du même ordre qu'entre
+   deux lancements de l'ancien, dus à l'horloge ; feuillages découpés intacts). En 4K : Wood_10 10,5 → 5,3 ms
+   (95 → 183 i/s), Sea_10 10,6 → 7,6 ms, Knaar_70 13,8 → 10,5 ms (72 → 95 i/s), Swamp_60 9,2 → 8,6 ms.
+   Ensuite : des variantes spécialisées (constantes de spécialisation : nombre d'étages, brouillard, spéculaire) à
+   la place de l'interprétation par point des étages de texture de Direct3D 8.
 2. Pour les machines modestes (GPU mobiles, Raspberry Pi 5, consoles portables) : rendu interne à résolution
    réduite et mise à l'échelle à la présentation (le tampon arrière est déjà séparé de l'image d'échange) ; anneaux
    dimensionnés au besoin réel (quelques Mo suffisent pour ~380 dessins) ; textures en 16 bits (R5G6B5, A4R4G4B4,
