@@ -126,7 +126,9 @@ typedef struct r3v_tdstFrame {
 } r3v_tdstFrame;
 
 /* Clé de pipeline (octets significatifs seulement : comparée et hachée en entier) */
+#define R3V_C_lFragSpec 14                     /* constantes de spécialisation du nuanceur de points (r3_fixed.frag) */
 typedef struct r3v_tdstPipeKey {
+    uint32_t a_ulFragSpec[R3V_C_lFragSpec];    /* SC_SPEC, SC_C0..3, SC_A0..3, SC_T0..3, SC_F ; tout à 0 : non spécialisé */
     R3REN_Attrib a_stAttrib[R3REN_ATTR_COUNT];
     uint16_t a2_uwStride[2];
     uint8_t ucNbStreams, eTopology, bBlend, eSrcBlend, eDestBlend, eBlendOp, ucColorMask, bZTest;
@@ -167,6 +169,11 @@ static struct {
     int bSwapchainStale;
     VkFormat eDepthFormat;
     VkRenderPass hRenderPass;
+    /* variantes compatibles de la passe (mêmes formats) : bit 0 couleur, 1 profondeur, 2 gabarit effacés au
+     * chargement (loadOp CLEAR) ; [0] = hRenderPass (tout chargé) */
+    VkRenderPass a8_hPass[8];
+    int bNoLoadClear;                          /* R3_VK_NOLOADCLEAR : effacements toujours par vkCmdClearAttachments */
+    int bNoSpec;                               /* R3_VK_NOSPEC : nuanceur de points non spécialisé (étages lus par point) */
     VkDescriptorSetLayout hUniformLayout, hTextureLayout;
     VkPipelineLayout hPipelineLayout;
     VkShaderModule hVert, hFrag, hFragNoDiscard;
@@ -208,7 +215,8 @@ static struct {
     double dLastStatTime, dSubmitTime, dPresentTime;
     VkQueryPool hTimeQueries;                  /* deux horodatages par image en vol : début et fin du travail GPU */
     double dGpuTime;
-    uint64_t ullGpuFrames, ullPasses;
+    uint64_t ullGpuFrames, ullPasses, ullLoadClears;
+    double dPipeTime, dPipeMax;                /* création des pipelines : cumul et plus longue (ms, depuis le début) */
     uint64_t ullImageBytes, ullImagePeak;      /* mémoire des images (textures, cibles), actuelle et au plus haut */          /* passes de rendu ouvertes (statistiques) */
     uint64_t ullLastStatFrames;
     uint32_t ulDebugMessages;
@@ -697,7 +705,9 @@ static void r3v_vSetViewportScissor(void)
     vkCmdSetScissor(hCmd, 0, 1, &r);
 }
 
-static void r3v_vBeginPass(void)
+/* Ouvre la passe sur la cible courante ; iClear (bits de a8_hPass) : parties effacées au chargement, aux valeurs
+ * a2_stClear (couleur, profondeur et gabarit) ; 0 : tout chargé */
+static void r3v_vBeginPassClear(int iClear, const VkClearValue *a2_stClear)
 {
     r3v_tdstFrame *f;
     r3v_tdstTexture *t;
@@ -712,8 +722,12 @@ static void r3v_vBeginPass(void)
                      VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
         t->bAttachmentLayout = 1;
     }
-    stBegin.renderPass = g.hRenderPass;
+    stBegin.renderPass = g.a8_hPass[iClear & 7];
     stBegin.framebuffer = t ? t->hFramebuffer : g.hBackFramebuffer;
+    if (iClear) {
+        stBegin.clearValueCount = 2;
+        stBegin.pClearValues = a2_stClear;
+    }
     r3v_vTargetSize(&stBegin.renderArea.extent.width, &stBegin.renderArea.extent.height);
     vkCmdBeginRenderPass(f->hCmd, &stBegin, VK_SUBPASS_CONTENTS_INLINE);
     g.ullPasses++;
@@ -721,6 +735,11 @@ static void r3v_vBeginPass(void)
     g.hBoundPipeline = VK_NULL_HANDLE;
     g.hBoundTexSet = VK_NULL_HANDLE;
     r3v_vSetViewportScissor();
+}
+
+static void r3v_vBeginPass(void)
+{
+    r3v_vBeginPassClear(0, NULL);
 }
 
 /* Fin d'usage d'une cible de rendu texture : retour à la disposition de lecture */
@@ -830,6 +849,8 @@ static VkPipeline r3v_hCreatePipeline(const r3v_tdstPipeKey *k)
                                  VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK_DYNAMIC_STATE_STENCIL_WRITE_MASK};
     VkPipelineDynamicStateCreateInfo stDyn = {VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
     VkPipelineShaderStageCreateInfo a2_stStage[2];
+    VkSpecializationMapEntry a_stSpecMap[R3V_C_lFragSpec];
+    VkSpecializationInfo stSpec;
     VkGraphicsPipelineCreateInfo stInfo = {VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
     VkStencilOpState stSO;
     VkPipeline hPipe = VK_NULL_HANDLE;
@@ -903,6 +924,18 @@ static VkPipeline r3v_hCreatePipeline(const r3v_tdstPipeKey *k)
     a2_stStage[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
     a2_stStage[1].module = k->bDiscard ? g.hFrag : g.hFragNoDiscard;
     a2_stStage[1].pName = "main";
+    if (k->a_ulFragSpec[0]) {
+        for (uint32_t i = 0; i < R3V_C_lFragSpec; i++) {
+            a_stSpecMap[i].constantID = i;
+            a_stSpecMap[i].offset = i * 4;
+            a_stSpecMap[i].size = 4;
+        }
+        stSpec.mapEntryCount = R3V_C_lFragSpec;
+        stSpec.pMapEntries = a_stSpecMap;
+        stSpec.dataSize = sizeof k->a_ulFragSpec;
+        stSpec.pData = k->a_ulFragSpec;
+        a2_stStage[1].pSpecializationInfo = &stSpec;
+    }
     stInfo.stageCount = 2;
     stInfo.pStages = a2_stStage;
     stInfo.pVertexInputState = &stVI;
@@ -915,7 +948,16 @@ static VkPipeline r3v_hCreatePipeline(const r3v_tdstPipeKey *k)
     stInfo.pDynamicState = &stDyn;
     stInfo.layout = g.hPipelineLayout;
     stInfo.renderPass = g.hRenderPass;
-    R3V_M_CHECK(vkCreateGraphicsPipelines(g.hDevice, VK_NULL_HANDLE, 1, &stInfo, NULL, &hPipe));
+    {
+        double t0 = g.bStatsOn ? r3v_dNow() : 0.0;
+        R3V_M_CHECK(vkCreateGraphicsPipelines(g.hDevice, VK_NULL_HANDLE, 1, &stInfo, NULL, &hPipe));
+        if (g.bStatsOn) {                      /* compilation à la première utilisation (Metal sous MoltenVK) */
+            double dMs = 1000.0 * (r3v_dNow() - t0);
+            g.dPipeTime += dMs;
+            if (dMs > g.dPipeMax)
+                g.dPipeMax = dMs;
+        }
+    }
     g.stStats.ullPipelines++;
     return hPipe;
 }
@@ -1005,6 +1047,44 @@ static void r3v_vColor(float a4[4], uint32_t c)
     a4[1] = (float)((c >> 8) & 255) / 255.0f;
     a4[2] = (float)(c & 255) / 255.0f;
     a4[3] = (float)(c >> 24) / 255.0f;
+}
+
+/* Constantes de spécialisation du nuanceur de points : les mêmes valeurs que r3v_vFillUniforms met dans flags et
+ * stageColor/stageAlpha/stageTex, figées dans la pipeline (r3_fixed.frag, SC_…) */
+static void r3v_vFragSpec(uint32_t *a_ulSpec, const R3REN_VertexLayout *l)
+{
+    const R3REN_State *s = &g.stState;
+    uint32_t ulFog = 0;
+    int bOn = 1;
+    if (g.bNoSpec)
+        return;
+    a_ulSpec[0] = 1;
+    for (int i = 0; i < 4; i++) {
+        const R3REN_Stage *t = &s->a_stStage[i];
+        uint32_t ulOp = bOn ? t->eColorOp : 1;
+        if (ulOp <= 1) {                       /* étage éteint : il arrête la boucle, le reste est sans effet */
+            a_ulSpec[1 + i] = 1;
+            for (int j = i + 1; j < 4; j++)
+                a_ulSpec[1 + j] = 1;
+            break;
+        }
+        a_ulSpec[1 + i] = ulOp | (uint32_t)t->eColorArg1 << 8 | (uint32_t)t->eColorArg2 << 16 |
+                          (uint32_t)t->eColorArg0 << 24;
+        a_ulSpec[5 + i] = (uint32_t)t->eAlphaOp | (uint32_t)t->eAlphaArg1 << 8 | (uint32_t)t->eAlphaArg2 << 16 |
+                          (uint32_t)t->eAlphaArg0 << 24;
+        a_ulSpec[9 + i] = (uint32_t)t->ucTransformFlags | (uint32_t)(t->eResultArg == 5 ? 5 : 1) << 8 |
+                          (t->hTexture ? 1u << 16 : 0u);
+        bOn = t->eColorOp > 1;
+    }
+    if (s->bSpecular)
+        ulFog |= 1;
+    if (s->bFog && (s->eFogTableMode || s->eFogVertexMode || l->bPreTransformed)) {
+        ulFog |= 2;
+        if (s->eFogTableMode)
+            ulFog |= 4;
+    }
+    ulFog |= (uint32_t)(s->eFogTableMode ? s->eFogTableMode : s->eFogVertexMode) << 8;
+    a_ulSpec[13] = ulFog;
 }
 
 static void r3v_vFillUniforms(r3v_tdstUniforms *u, const R3REN_VertexLayout *l)
@@ -1169,6 +1249,7 @@ static void r3v_vSubmit(const R3REN_Draw *d)
     k.eCull = s->eCullMode;
     /* D3DCMP_ALWAYS (8), ou fonction nulle (traitée comme ALWAYS par le nuanceur) : aucun point rejeté */
     k.bDiscard = s->bAlphaTest && s->eAlphaFunc != 8 && s->eAlphaFunc != 0;
+    r3v_vFragSpec(k.a_ulFragSpec, l);
     k.bStencil = s->bStencil;
     if (s->bStencil) {
         k.eStencilFunc = s->eStencilFunc;
@@ -1314,7 +1395,6 @@ void R3REN_Clear(uint32_t ulFlags, uint32_t ulColor, float fZ, uint32_t ulStenci
     uint32_t ulNb = 0;
     if (!g.bReady)
         return;
-    r3v_vBeginPass();
     r3v_vTargetSize(&tw, &th);
     if (ulFlags & 1u) {
         a2_stAtt[ulNbAtt].aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
@@ -1353,6 +1433,23 @@ void R3REN_Clear(uint32_t ulFlags, uint32_t ulColor, float fZ, uint32_t ulStenci
         a_stRect[ulNb].layerCount = 1;
         ulNb++;
     }
+    /* Passe pas encore ouverte et cible entière : effacement au chargement de la passe (loadOp CLEAR). Sur un GPU
+     * à tuiles, la mémoire n'est pas relue ; MoltenVK traduit sinon vkCmdClearAttachments par un dessin plein
+     * écran. Même résultat : rien n'a été dessiné dans cette passe. */
+    if (!g.bInPass && !g.bNoLoadClear && ulNbAtt && ulNb == 1 && a_stRect[0].rect.offset.x == 0 &&
+        a_stRect[0].rect.offset.y == 0 && a_stRect[0].rect.extent.width == tw && a_stRect[0].rect.extent.height == th) {
+        VkClearValue a2_stValue[2];
+        int iClear = (ulFlags & 1u) | (ulFlags & 6u);
+        memset(a2_stValue, 0, sizeof a2_stValue);
+        r3v_vColor(a2_stValue[0].color.float32, ulColor);
+        a2_stValue[1].depthStencil.depth = fZ;
+        a2_stValue[1].depthStencil.stencil = ulStencil;
+        r3v_vBeginPassClear(iClear, a2_stValue);
+        g.ullLoadClears++;
+        g.stStats.ullClears++;
+        return;
+    }
+    r3v_vBeginPass();
     if (ulNbAtt && ulNb)
         vkCmdClearAttachments(g.a_stFrame[g.iFrame].hCmd, ulNbAtt, a2_stAtt, ulNb, a_stRect);
     g.stStats.ullClears++;
@@ -1468,15 +1565,16 @@ static void r3v_vStatsTick(void)
     if (g.dLastStatTime > 0.0) {
         double n = (double)(g.stStats.ullFrames - g.ullLastStatFrames);
         fprintf(stderr, "[vulkan] image %llu : %.1f images/s, dorsal %.2f ms/image (dessins %.2f, présentation %.2f), "
-                "GPU %.2f ms/image, %.1f passes/image, %llu dessins, %llu pipelines, %llu envois de texture\n",
+                "GPU %.2f ms/image, %.1f passes/image (%.1f effacées au chargement), %llu dessins, %llu pipelines (%.0f ms, au plus %.1f), %llu envois de texture\n",
                 (unsigned long long)g.stStats.ullFrames, n / (t - g.dLastStatTime),
                 1000.0 * (g.dSubmitTime + g.dPresentTime) / n, 1000.0 * g.dSubmitTime / n, 1000.0 * g.dPresentTime / n,
                 g.ullGpuFrames ? 1000.0 * g.dGpuTime / (double)g.ullGpuFrames : 0.0, (double)g.ullPasses / n,
-                (unsigned long long)g.stStats.ullDraws, (unsigned long long)g.stStats.ullPipelines,
+                (double)g.ullLoadClears / n,
+                (unsigned long long)g.stStats.ullDraws, (unsigned long long)g.stStats.ullPipelines, g.dPipeTime, g.dPipeMax,
                 (unsigned long long)g.stStats.ullTextureUploads);
     }
     g.dSubmitTime = g.dPresentTime = g.dGpuTime = 0.0;
-    g.ullGpuFrames = g.ullPasses = 0;
+    g.ullGpuFrames = g.ullPasses = g.ullLoadClears = 0;
     g.dLastStatTime = t;
     g.ullLastStatFrames = g.stStats.ullFrames;
 }
@@ -1782,6 +1880,7 @@ static int r3v_bCreateDevice(void)
 static int r3v_bCreateRenderPass(void)
 {
     VkAttachmentDescription a2_stAtt[2];
+    int iClear;
     VkAttachmentReference stColor = {0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
     VkAttachmentReference stDepth = {1, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL};
     VkSubpassDescription stSub;
@@ -1834,7 +1933,15 @@ static int r3v_bCreateRenderPass(void)
     stInfo.pSubpasses = &stSub;
     stInfo.dependencyCount = 2;
     stInfo.pDependencies = a2_stDep;
-    return vkCreateRenderPass(g.hDevice, &stInfo, NULL, &g.hRenderPass) == VK_SUCCESS;
+    for (iClear = 0; iClear < 8; iClear++) {   /* variantes : seuls les loadOp changent (passes compatibles) */
+        a2_stAtt[0].loadOp = (iClear & 1) ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+        a2_stAtt[1].loadOp = (iClear & 2) ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+        a2_stAtt[1].stencilLoadOp = (iClear & 4) ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+        if (vkCreateRenderPass(g.hDevice, &stInfo, NULL, &g.a8_hPass[iClear]) != VK_SUCCESS)
+            return 0;
+    }
+    g.hRenderPass = g.a8_hPass[0];
+    return 1;
 }
 
 static int r3v_bCreateLayouts(void)
@@ -1952,6 +2059,8 @@ int R3REN_Init(void *p_vHostWindow, uint32_t ulWidth, uint32_t ulHeight, int bFu
     g.ulWidth = ulWidth;
     g.ulHeight = ulHeight;
     g.bStatsOn = getenv("R3_RENDER_STATS") != NULL;
+    g.bNoLoadClear = getenv("R3_VK_NOLOADCLEAR") != NULL;
+    g.bNoSpec = getenv("R3_VK_NOSPEC") != NULL;
     /* MoltenVK : sans tampons d'arguments Metal (nos jeux de descripteurs sont petits : 4 textures, 1 bloc de
      * constantes). Mesuré dans Wood_10 : 47 Mo de mémoire graphique en moins et un rendu un peu plus rapide. Une
      * valeur déjà posée par l'utilisateur est gardée ; Apple seulement (MoltenVK). */
@@ -2052,7 +2161,8 @@ void R3REN_Shutdown(void)
     vkDestroyPipelineLayout(g.hDevice, g.hPipelineLayout, NULL);
     vkDestroyDescriptorSetLayout(g.hDevice, g.hUniformLayout, NULL);
     vkDestroyDescriptorSetLayout(g.hDevice, g.hTextureLayout, NULL);
-    vkDestroyRenderPass(g.hDevice, g.hRenderPass, NULL);
+    for (int i = 0; i < 8; i++)
+        vkDestroyRenderPass(g.hDevice, g.a8_hPass[i], NULL);
     vkDestroyDevice(g.hDevice, NULL);
     if (g.hSurface)
         vkDestroySurfaceKHR(g.hInstance, g.hSurface, NULL);

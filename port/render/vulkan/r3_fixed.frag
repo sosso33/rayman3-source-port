@@ -2,7 +2,29 @@
 // port/render/vulkan/r3_fixed.frag — étape des points du pipeline fixe de Direct3D 8 : étages de texture
 // (D3DTOP_…, D3DTA_…), spéculaire, brouillard, test alpha.
 #extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_control_flow_attributes : require
 #include "r3_fixed.glsl"
+
+// Spécialisation par pipeline (r3v_vFragSpec, r3_render_vulkan.c) : avec SC_SPEC non nul, les étages, le spéculaire
+// et le brouillard sont des constantes, et le compilateur ne garde que le chemin utile ; sinon (SC_SPEC = 0,
+// R3_VK_NOSPEC=1), lus dans le bloc de constantes à chaque point comme avant.
+// SC_Cn, SC_An : opération | argument 1 << 8 | argument 2 << 16 | argument 0 << 24 ;
+// SC_Tn : drapeaux de transformation | argument résultat << 8 | texture liée << 16 ;
+// SC_F : spéculaire 1, brouillard 2, brouillard de table 4, mode du brouillard << 8.
+layout(constant_id = 0) const int SC_SPEC = 0;
+layout(constant_id = 1) const int SC_C0 = 0;
+layout(constant_id = 2) const int SC_C1 = 0;
+layout(constant_id = 3) const int SC_C2 = 0;
+layout(constant_id = 4) const int SC_C3 = 0;
+layout(constant_id = 5) const int SC_A0 = 0;
+layout(constant_id = 6) const int SC_A1 = 0;
+layout(constant_id = 7) const int SC_A2 = 0;
+layout(constant_id = 8) const int SC_A3 = 0;
+layout(constant_id = 9) const int SC_T0 = 0;
+layout(constant_id = 10) const int SC_T1 = 0;
+layout(constant_id = 11) const int SC_T2 = 0;
+layout(constant_id = 12) const int SC_T3 = 0;
+layout(constant_id = 13) const int SC_F = 0;
 
 layout(set = 1, binding = 0) uniform sampler2D uTex0;
 layout(set = 1, binding = 1) uniform sampler2D uTex1;
@@ -19,9 +41,44 @@ layout(location = 6) in float vFog;
 
 layout(location = 0) out vec4 outColor;
 
+ivec4 unpack4(int v)
+{
+    return ivec4(v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >> 24) & 0xff);
+}
+
+ivec4 cfgColor(int s)
+{
+    if (SC_SPEC == 0) return u.stageColor[s];
+    return unpack4(s == 0 ? SC_C0 : s == 1 ? SC_C1 : s == 2 ? SC_C2 : SC_C3);
+}
+
+ivec4 cfgAlpha(int s)
+{
+    if (SC_SPEC == 0) return u.stageAlpha[s];
+    return unpack4(s == 0 ? SC_A0 : s == 1 ? SC_A1 : s == 2 ? SC_A2 : SC_A3);
+}
+
+ivec4 cfgTex(int s)                            // .z drapeaux de transformation, .w argument résultat | texture << 8
+{
+    if (SC_SPEC == 0) return u.stageTex[s];
+    int v = s == 0 ? SC_T0 : s == 1 ? SC_T1 : s == 2 ? SC_T2 : SC_T3;
+    return ivec4(0, 0, v & 0xff, ((v >> 8) & 0xff) | (((v >> 16) & 1) << 8));
+}
+
+int cfgFlags()                                 // bits R3F_SPECULAR, R3F_FOG, R3F_TABLEFOG de u.flags.x
+{
+    if (SC_SPEC == 0) return u.flags.x;
+    return ((SC_F & 1) != 0 ? R3F_SPECULAR : 0) | ((SC_F & 2) != 0 ? R3F_FOG : 0) | ((SC_F & 4) != 0 ? R3F_TABLEFOG : 0);
+}
+
+int cfgFogMode()
+{
+    return SC_SPEC == 0 ? u.flags.z : (SC_F >> 8) & 0xff;
+}
+
 vec2 coord(int s, vec4 tc)
 {
-    int fl = u.stageTex[s].z;
+    int fl = cfgTex(s).z;
     int n = fl & 0x7f;
     if ((fl & 0x80) != 0 && n > 1) {           // D3DTTFF_PROJECTED : division par la dernière coordonnée
         float q = n == 2 ? tc.y : n == 3 ? tc.z : tc.w;
@@ -87,8 +144,9 @@ bool alphaPass(float a)
 void main()
 {
     vec4 diff = vDiffuse, cur = vDiffuse, temp = vec4(0.0);
-    for (int s = 0; s < 4; s++) {
-        ivec4 c = u.stageColor[s], a = u.stageAlpha[s], t = u.stageTex[s];
+    int fl = cfgFlags();
+    [[unroll]] for (int s = 0; s < 4; s++) {
+        ivec4 c = cfgColor(s), a = cfgAlpha(s), t = cfgTex(s);
         if (c.x <= 1)                          // D3DTOP_DISABLE : fin des étages
             break;
         vec4 tex = vec4(1.0);
@@ -107,15 +165,16 @@ void main()
         if ((t.w & 0xff) == 5) temp = vec4(rgb, al);   // D3DTA_TEMP
         else cur = vec4(rgb, al);
     }
-    if ((u.flags.x & R3F_SPECULAR) != 0)
+    if ((fl & R3F_SPECULAR) != 0)
         cur.rgb = clamp(cur.rgb + vSpecular.rgb, 0.0, 1.0);
-    if ((u.flags.x & R3F_FOG) != 0) {
+    if ((fl & R3F_FOG) != 0) {
         float f = vFog;
-        if ((u.flags.x & R3F_TABLEFOG) != 0) {
+        if ((fl & R3F_TABLEFOG) != 0) {
             float d = vFog;
-            if (u.flags.z == 3) f = (u.fog.y - d) / max(u.fog.y - u.fog.x, 1e-6);
-            else if (u.flags.z == 1) f = exp(-d * u.fog.z);
-            else if (u.flags.z == 2) f = exp(-(d * u.fog.z) * (d * u.fog.z));
+            int fm = cfgFogMode();
+            if (fm == 3) f = (u.fog.y - d) / max(u.fog.y - u.fog.x, 1e-6);
+            else if (fm == 1) f = exp(-d * u.fog.z);
+            else if (fm == 2) f = exp(-(d * u.fog.z) * (d * u.fog.z));
             else f = 1.0;
         }
         cur.rgb = mix(u.fogColor.rgb, cur.rgb, clamp(f, 0.0, 1.0));

@@ -206,7 +206,9 @@ d'emplacements :
   tampons circulaires de sommets, index et uniformes par image en vol (2) ; textures envoyées par un tampon de
   transit avant l'image ; tampon arrière hors écran à la résolution du jeu, copié à l'échelle dans la chaîne
   d'échange. Variables : `R3_VK_VALIDATION=1` (avec `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` sous Homebrew),
-  `R3_VK_NOVSYNC=1`, `R3_RENDER_STATS=1` (images par seconde, temps du dorsal).
+  `R3_VK_NOVSYNC=1`, `R3_RENDER_STATS=1` (images par seconde, temps du dorsal et du GPU, pipelines et durée de
+  leur création), `R3_VK_NOSPEC=1` (nuanceur de points non spécialisé), `R3_VK_NOLOADCLEAR=1` (effacements par
+  `vkCmdClearAttachments` seulement) ; les deux dernières pour comparer.
 - `port/glue/d3d8.c`, côté jeu : émulation de Direct3D 8 avec les tables de méthodes de `src/gli/gli_dx8.h`,
   traduite vers l'interface (niveaux de texture modifiés convertis et envoyés au premier dessin qui les lie, état
   construit à chaque dessin, déclarations de nuanceur, cibles de rendu texture, `GetFrontBuffer` par relecture).
@@ -1029,15 +1031,33 @@ Endgame 1 658. Environ 380 dessins par image, 30 à 60 pipelines, une seule pass
    `alphaPass` est toujours vrai (captures de Wood_10 : écarts entre ancien et nouveau rendu du même ordre qu'entre
    deux lancements de l'ancien, dus à l'horloge ; feuillages découpés intacts). En 4K : Wood_10 10,5 → 5,3 ms
    (95 → 183 i/s), Sea_10 10,6 → 7,6 ms, Knaar_70 13,8 → 10,5 ms (72 → 95 i/s), Swamp_60 9,2 → 8,6 ms.
-   Ensuite : des variantes spécialisées (constantes de spécialisation : nombre d'étages, brouillard, spéculaire) à
-   la place de l'interprétation par point des étages de texture de Direct3D 8.
+   **Fait (2026-12-12)** : nuanceur de points spécialisé par pipeline. `r3_fixed.frag` lit ses étages de texture
+   (opérations, arguments, drapeaux de transformation, texture liée, argument résultat), le spéculaire et le
+   brouillard dans des constantes de spécialisation (`SC_…`) ; `r3v_vFragSpec` (r3_render_vulkan.c) les calcule
+   comme `r3v_vFillUniforms` remplit le bloc de constantes, et elles entrent dans la clé de pipeline. Le
+   compilateur ne garde que le chemin utile au lieu d'interpréter les quatre étages à chaque point. Même source,
+   même calcul : avec `SC_SPEC` = 0 (`R3_VK_NOSPEC=1`), lecture dans le bloc comme avant. Vérifié par un essai
+   temporaire qui décodait les constantes comme le nuanceur et les comparait au bloc à chaque dessin (Wood_10,
+   Swamp_60, Knaar_70, Sea_10, Mount_50, Fact_34, Endgame et le menu : aucun écart sur des centaines de milliers
+   de dessins) et par captures. Essai préalable : un nuanceur réduit à texture × couleur (faux) ramenait Wood_10
+   en 4K de 13,9 à 1,0 ms, l'interprétation des étages était donc l'essentiel du coût.
+   Mesuré en 4K (GPU en ms par image, machine chargée par un autre programme : valeurs absolues plus hautes que le
+   tableau ci-dessus, comparaison faite en alternant) : Wood_10 14 → 2,1, Swamp_60 7,2 → 2,2, Sea_10 21,8 → 3,2,
+   Knaar_70 24,6 → 4,7. Pipelines : 44 → 65 (Wood_10), 66 → 102 (Sea_10), 42 → 76 (Knaar_70) ; création totale
+   inchangée (Sea_10 : 127 → 134 ms, la plus longue 56 → 41 ms) : un nuanceur spécialisé se compile plus vite.
 2. Pour les machines modestes (GPU mobiles, Raspberry Pi 5, consoles portables) : rendu interne à résolution
    réduite et mise à l'échelle à la présentation (le tampon arrière est déjà séparé de l'image d'échange) ; anneaux
    dimensionnés au besoin réel (fait, voir « Mémoire ») ; textures en 16 bits (R5G6B5, A4R4G4B4,
    A1R5G5B5, formats d'origine des données Mac) ou compressées (BC1-3, ASTC/ETC2 sur mobile) ; libérer la copie en
    mémoire centrale des textures qui ne sont plus verrouillées.
-3. Attachements de la passe : `loadOp` CLEAR ou DONT_CARE quand le jeu efface tout l'écran en début d'image, et
-   `storeOp` DONT_CARE pour la profondeur (moins de bande passante, surtout sur GPU à tuiles).
+3. Attachements de la passe. **Fait (2026-12-12)** : un effacement de toute la cible avant tout dessin ouvre la
+   passe avec `loadOp` CLEAR (huit variantes compatibles de la passe : couleur, profondeur, gabarit) au lieu de
+   `vkCmdClearAttachments`, que MoltenVK traduit par un dessin plein écran ; c'est le cas une fois par image
+   (1,0 passe par image, effacée au chargement). Gain non mesurable sur machine chargée (Wood_10 en 4K, en
+   alternance : 13,8 ms de part et d'autre, avant la spécialisation), image inchangée.
+   Non fait : `storeOp` DONT_CARE pour la profondeur. La passe ne sait pas à son ouverture si elle sera la dernière
+   de l'image sur cette cible (une cible de rendu texture, un miroir peuvent la couper et la rouvrir avec
+   `loadOp` LOAD) ; faux dans ce cas, pour un gain d'environ 33 Mo écrits par image en 4K.
 4. Processeur : rien de pressant (≤ 1,3 ms par image sur M3). Sur une machine 5 à 10 fois plus lente, on reste
    sous 16 ms ; l'attente active de `GLI_DRV_vFlipDeviceWithSyncro` brûlait en revanche du processeur. **Fait
    (2026-12-11)** : `QueryPerformanceCounter` (port/win32_sync.c), que cette boucle relit, reconnaît une série de
