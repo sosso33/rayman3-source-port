@@ -858,6 +858,27 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   `R3_DEBUG_BIT=NIN_ODA_MultiCineTextLcher_I3:33@N` lance la 02. Pour un état réel en jeu :
   `R3_TRACE_HUD=1 R3_TRACE_CAM=1 R3_TRACE_CAM_EVERY=0 R3_TRACE_DSG=ODA_Director:189,190`. `R3_TRACE_POS=perso1,perso2`
   (`port/glue/r3_camtrace.c`) écrit à chaque trame position, axes, état, comportement et image d'animation.
+- **Eau noire autour des plateaux d'Intro_15** (sol « presque noir ») : erreur de décompilation dans
+  `GLI_vAdjustCameraToMirror` (0x173e90, `src/gli/gli.c`). L'aide qui teste la boîte projetée du miroir rendait
+  `minX > maxX && minY > maxY`, toujours faux ; l'original (`fcmpo … bf gt`, 0x1740c0 et 0x1742f8) rend vrai quand la
+  boîte n'est pas vide. `SCT_fn_vSendSectorWhereIAmToViewportWithMirror` coupait alors le reflet et l'objet du miroir
+  (la surface de l'eau, une IPO de type 0x40) : le fond restait noir. Corrigé (`GLI_fn_bProjectedBoxIsVisible`) : l'eau
+  reflète le ciel. Indices : l'instantané `snap/01012a90_0` d'Intro_15 est pris dans `GLI_fn_vDrawMirror` ; avant
+  correction, 0 appel à cette fonction.
+- **Passes multiples qui se battent** (piliers de la porte d'Intro_15) : le jeu redessine la même géométrie (texture,
+  étage suivant, carte d'éclairage, second maillage) avec ZFUNC LESSEQUAL ou EQUAL. Sous MoltenVK, le nuanceur de
+  sommets compilé par pipeline en calcul rapide ne donnait pas toujours la même profondeur : des triangles entiers
+  basculaient d'une image à l'autre. `invariant gl_Position` dans `r3_fixed.vert`. De fines stries restent là où les
+  données ont des faces presque coplanaires distinctes.
+- **Capacités d'IndirectX** (instantanés de l'original) : MaxStreams 8, pas de D3DPTEXTURECAPS_PERSPECTIVE, ni
+  D3DTEXOPCAPS_DISABLE ni ADDSIGNED/SUBTRACT ensemble (`HEA_g_bCapsOk = WAT_g_bCapsOk = 0`, options d'effets
+  0xfffffffc). Le faux Direct3D les reproduit : ronds dans l'eau et reflets de lumière sont coupés comme sur Mac.
+  `R3_CAPS_PC=1` rend les capacités d'un PC. Les réductions des textures Mac (points prélevés, niveau 1×1 vide) restent
+  utilisées comme dans l'original.
+- **Outils** : `R3_TELEPORT=image:x,y,z[;…]` et `R3_TELEPORT_WHO`, `R3_DRIVERINFO=n` (`port/glue/r3_teleport.c`) ;
+  `R3_PROBE_PIXEL`, `R3_PROBE_WORLD`, `R3_PROBE_MIRROR`, `R3_PROBE_ALPHA`, `R3_D3D_TEXDUMP` sur tous les niveaux et
+  formats (`port/glue/d3d8.c`). Lieux d'Intro_15 : plateaux et eau (228, 66, 0), arche de la porte (262, 50, -4), à
+  partir de l'image 4100.
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

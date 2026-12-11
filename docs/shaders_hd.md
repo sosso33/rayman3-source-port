@@ -321,3 +321,8 @@ noire. Le PC/Mac construit un volume voisin par le processeur (`fn_vComputeNewVe
   ou le Mac, pas avec la HD.
 - L'ordre `.gbar` des couleurs de sommets de la PS3 vient de l'ordre gros-boutiste ARGB des `D3DCOLOR` : le même
   problème que celui des données du Mac, déjà réglé chez nous.
+
+**Vérifié (Intro_15)** : le décor n'est pas éclairé (LIGHTING 0) ; sa couleur est RLI × texture sur l'étage 0, puis
+MODULATE2X × rampe de la carte d'éclairage sur l'étage 1 (texture 256×256 noir→blanc, coordonnée V = `d_xLightMapU`) :
+la correction des normales ne le touche pas. La table de surbrillance est identique à l'instantané de l'original.
+Profondeur : D32_SFLOAT sur Apple (pas de D24S8), plan proche 0,25, précision équivalente à 24 bits.

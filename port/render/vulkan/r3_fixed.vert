@@ -21,6 +21,10 @@ layout(location = 3) out vec4 vTex1;
 layout(location = 4) out vec4 vTex2;
 layout(location = 5) out vec4 vTex3;
 layout(location = 6) out float vFog;
+// Position identique d'un pipeline à l'autre : les passes multiples du jeu (texture, étage suivant, carte
+// d'éclairage) redessinent la même géométrie avec ZFUNC LESSEQUAL ou EQUAL ; sans « invariant », MoltenVK
+// (Metal, calcul rapide) peut compiler la transformation différemment selon le pipeline et les passes se battent.
+invariant gl_Position;
 
 // Jeu de coordonnées n, complété comme Direct3D avant une matrice de texture : (u, 1, 0, 0), (u, v, 1, 0), (u, v, w, 1)
 vec4 texSet(int n)

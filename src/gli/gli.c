@@ -3209,10 +3209,12 @@ ubiU8 GLI_vDrawWorldSpriteWithUVsOrientedOpt(MTH3D_tdstVector *p_stPoint, void *
 /* fsel de l'original : xTest >= 0 ? xIfPositive : xOtherwise (NaN -> xOtherwise) */
 #define GLI_M_FSel(xTest, xIfPositive, xOtherwise) (((xTest) >= 0.0f) ? (xIfPositive) : (xOtherwise))
 
-/* Les points projetés sont-ils hors de la fenêtre ? Boîte englobante initialisée aux bornes du viewport ; vrai si
- * elle est vide sur les deux axes (comparaisons de l'original). */
-static ACP_tdxBool GLI_fn_bProjectedBoxIsEmpty(GLI_tdstAligned2DVector *d_stProj, ubiS16 xNb, float fBound3c,
-                                               float fBound40, float fBound44)
+/* Boîte englobante des points projetés, initialisée aux bornes du viewport (minimum X = +0x44, maximum X et Y =
+ * +0x40, minimum Y = +0x3c, comme l'original) ; vrai si elle n'est vide sur aucun des deux axes (fcmpo … bf gt :
+ * une comparaison avec NaN compte comme non vide). L'appelant (SCT_fn_vSendSectorWhereIAmToViewportWithMirror)
+ * coupe le reflet et l'objet du miroir quand c'est faux. */
+static ACP_tdxBool GLI_fn_bProjectedBoxIsVisible(GLI_tdstAligned2DVector *d_stProj, ubiS16 xNb, float fBound3c,
+                                                 float fBound40, float fBound44)
 {
     float fMinX = fBound44, fMaxX = fBound40, fMinY = fBound3c, fMaxY = fBound40;
     ubiS16 i;
@@ -3225,13 +3227,13 @@ static ACP_tdxBool GLI_fn_bProjectedBoxIsEmpty(GLI_tdstAligned2DVector *d_stProj
         fMinY = GLI_M_FSel(fY - fMinY, fMinY, fY);
         fMaxY = GLI_M_FSel(fMaxY - fY, fMaxY, fY);
     }
-    return fMinX > fMaxX && fMinY > fMaxY;
+    return !(fMinX > fMaxX) && !(fMinY > fMaxY);
 }
 
 /* 0x173e90 : prépare la caméra pour un miroir : les 4 derniers points de l'objet (déformés par l'effet
  * sinusoïdal selon son état) sont passés dans le repère de la caméra ; le plan proche est avancé jusqu'au plus
  * proche d'entre eux (sans reculer). Le quadrilatère est ensuite découpé au plan proche et projeté ; rend vrai si
- * sa boîte englobante est vide (au sens des comparaisons de l'original). */
+ * sa boîte englobante n'est pas vide (faux aussi quand les 4 points sont derrière le plan proche). */
 ACP_tdxBool GLI_vAdjustCameraToMirror(GEO_tdstGeometricObject *p_stObj, MAT_tdstTransformation *p_stObjMatrix,
                                       MAT_tdstTransformation *p_stCamMatrix, GLI_tdstCamera *p_stCam,
                                       GLD_tdstViewportAttributes *p_stVpt, ubiS32 lMode)
@@ -3272,7 +3274,7 @@ ACP_tdxBool GLI_vAdjustCameraToMirror(GEO_tdstGeometricObject *p_stObj, MAT_tdst
 
     if (!a4_bBehind[0] && !a4_bBehind[1] && !a4_bBehind[2] && !a4_bBehind[3]) {
         GLI_xSerialProjection(p_stCam, 4, a4_stInCam, d_stProj);
-        return GLI_fn_bProjectedBoxIsEmpty(d_stProj, 4, fBound3c, fBound40, fBound44);
+        return GLI_fn_bProjectedBoxIsVisible(d_stProj, 4, fBound3c, fBound40, fBound44);
     }
     if (a4_bBehind[0] && a4_bBehind[1] && a4_bBehind[2] && a4_bBehind[3])
         return 0;
@@ -3306,7 +3308,7 @@ ACP_tdxBool GLI_vAdjustCameraToMirror(GEO_tdstGeometricObject *p_stObj, MAT_tdst
         }
     }
     GLI_xSerialProjection(p_stCam, xNb, d_stClipped, d_stProj);
-    return GLI_fn_bProjectedBoxIsEmpty(d_stProj, xNb, fBound3c, fBound40, fBound44);
+    return GLI_fn_bProjectedBoxIsVisible(d_stProj, xNb, fBound3c, fBound40, fBound44);
 }
 
 /* ######################################################################################################

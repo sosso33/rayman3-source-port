@@ -15,7 +15,12 @@
  * nuanceur (deux flux), effacement de la fenêtre d'affichage, cibles de rendu texture.
  * Variables : R3_D3D_STATS=1 (relevé des appels, états, formats, primitives, sur la sortie d'erreur),
  * R3_RENDER_CAPTURE=n1,n2,… et R3_RENDER_CAPTURE_DIR (PNG des images n), R3_D3D_TEXDUMP=dossier (PNG des textures
- * 32 et 24 bits envoyées), R3_TEX_NATIVE_WORDS=1 (images source en mots de l'hôte, voir r3d_bSourceWordsBigEndian).
+ * envoyées, chaque niveau), R3_TEX_NATIVE_WORDS=1 (images source en mots de l'hôte, voir
+ * r3d_bSourceWordsBigEndian), R3_CAPS_PC=1 (capacités d'un Direct3D de PC au lieu de celles d'IndirectX : réductions
+ * des textures, ronds dans l'eau, reflets de lumière). Mise au point à l'image capturée : R3_DRAW_PROBE=x,y,r (dessins
+ * dont un sommet tombe près du point), R3_PROBE_PIXEL=x,y (triangles qui couvrent le point, profondeur),
+ * R3_PROBE_WORLD=x,y,z,r (dessins dont un sommet est près du point du monde), R3_PROBE_MIRROR=1 (dessins vus d'une
+ * caméra symétrique) ; R3_TELEPORT, R3_DRIVERINFO : port/glue/r3_teleport.c.
  */
 #include "../../src/gli/gli_dx8.h"
 #include "../../src/platform/r3_port.h"
@@ -498,17 +503,19 @@ static void r3d_vSyncTexture(r3d_tdstTexture *t)
         if (!s->bDirty)
             continue;
         s->bDirty = 0;
-        if (l == 0 && getenv("R3_D3D_TEXDUMP")) {   /* mise au point : niveau 0 de chaque texture envoyée */
+        if (getenv("R3_D3D_TEXDUMP")) {   /* mise au point : chaque niveau de chaque texture envoyée */
             static ubiU32 ulDumped;
             char szPath[1024];
-            snprintf(szPath, sizeof szPath, "%s/tex_%04u_f%u_%ux%u.png", getenv("R3_D3D_TEXDUMP"), (unsigned)ulDumped++,
-                     (unsigned)s->eFormat, (unsigned)s->ulWidth, (unsigned)s->ulHeight);
+            snprintf(szPath, sizeof szPath, "%s/tex_%04u_%p_f%u_%ux%u_n%u.png", getenv("R3_D3D_TEXDUMP"), (unsigned)(l ? ulDumped - 1 : ulDumped++),
+                     (void *)t, (unsigned)s->eFormat, (unsigned)s->ulWidth, (unsigned)s->ulHeight, (unsigned)l);
             if (s->eFormat == 21)
                 R3REN_WritePNG(szPath, s->p_ucBits, s->ulWidth, s->ulHeight, s->ulPitch);
-            else if (s->eFormat == 20 && n <= 512 * 512) {
-                static ubiU32 a_ulDump[512 * 512];
-                for (R3_size_t k = 0; k < n; k++)
-                    a_ulDump[k] = r3d_ulReadPixel(s->p_ucBits + 3 * k, 20);
+            else if (n <= 1024 * 1024) {    /* autres formats : convertis point par point */
+                static ubiU32 a_ulDump[1024 * 1024];
+                for (ubiU32 y = 0; y < s->ulHeight; y++)
+                    for (ubiU32 x = 0; x < s->ulWidth; x++)
+                        a_ulDump[(R3_size_t)y * s->ulWidth + x] =
+                            r3d_ulReadPixel(s->p_ucBits + (R3_size_t)y * s->ulPitch + (R3_size_t)x * ulBpp, s->eFormat);
                 R3REN_WritePNG(szPath, a_ulDump, s->ulWidth, s->ulHeight, s->ulWidth * 4);
             }
         }
@@ -717,6 +724,9 @@ static void r3d_vSendState(r3d_tdstDevice *d)
  * (R3_RENDER_CAPTURE), écrit chaque dessin dont un sommet tombe à moins de r pixels du point (texture, matrice du
  * monde, premier sommet dans le monde). R3OBJ_g_pvCurrentSO : super-objet en cours d'affichage (r3_objdiag.c). */
 extern void *R3OBJ_g_pvCurrentSO;
+void R3TP_vEachFrame(unsigned ulFrame);
+void R3TP_vDriverInfo(unsigned ulFrame);
+void R3TP_vMirrors(unsigned ulFrame);
 float sqrtf(float);
 static int r3d_bCaptureFrame(ubiU32 ulFrame);
 static void r3d_vDebugTakeView(r3d_tdstDevice *d, const R3REN_VertexLayout *l);
@@ -733,6 +743,130 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
         const char *s = getenv("R3_DRAW_PROBE");
         bInit = 1;
         bOn = s != NULL && sscanf(s, "%f,%f,%f", &fX, &fY, &fR) == 3;
+    }
+    if (r3d_bCaptureFrame(d->ulFrame + 1) && getenv("R3_PROBE_MIRROR") != NULL) {
+        /* dessins de l'image capturée vus d'une caméra symétrique (miroir) : déterminant négatif de la vue */
+        float fDet = V[0] * (V[5] * V[10] - V[6] * V[9]) - V[1] * (V[4] * V[10] - V[6] * V[8]) + V[2] * (V[4] * V[9] - V[5] * V[8]);
+        static ubiU32 ulLastFrame, ulNeg, ulAll;
+        if (ulLastFrame != d->ulFrame + 1) {
+            if (ulLastFrame)
+                printf("[probe] image %u : %u dessins dont %u vus en miroir\n", (unsigned)ulLastFrame, (unsigned)ulAll, (unsigned)ulNeg);
+            ulLastFrame = d->ulFrame + 1;
+            ulNeg = ulAll = 0;
+        }
+        ulAll++;
+        ulNeg += fDet < 0.0f;
+    }
+    {
+        /* R3_PROBE_WORLD=x,y,z,r : dessins de l'image capturée dont la matrice du monde est à moins de r du point */
+        static int bWInit, bWOn;
+        static float fWX, fWY, fWZ, fWR;
+        if (!bWInit) {
+            const char *s = getenv("R3_PROBE_WORLD");
+            bWInit = 1;
+            bWOn = s != NULL && sscanf(s, "%f,%f,%f,%f", &fWX, &fWY, &fWZ, &fWR) == 4;
+        }
+        int bNear = 0;
+        if (bWOn && r3d_bCaptureFrame(d->ulFrame + 1) && l != NULL && !l->bPreTransformed
+            && l->a_stAttrib[R3REN_ATTR_POSITION].eType != R3REN_TYPE_NONE
+            && st->a2_pvStream[l->a_stAttrib[R3REN_ATTR_POSITION].ucStream] != NULL) {
+            const R3REN_Attrib *pa = &l->a_stAttrib[R3REN_ATTR_POSITION];
+            for (ubiU32 k = st->ulFirstVertex; k < st->ulFirstVertex + st->ulVertexCount && !bNear; k++) {
+                const float *v = (const float *)((const ubiU8 *)st->a2_pvStream[pa->ucStream] + (R3_size_t)k * l->a2_uwStride[pa->ucStream] + pa->uwOffset);
+                float wx = v[0] * W[0] + v[1] * W[4] + v[2] * W[8] + W[12], wy = v[0] * W[1] + v[1] * W[5] + v[2] * W[9] + W[13],
+                      wz = v[0] * W[2] + v[1] * W[6] + v[2] * W[10] + W[14];
+                bNear = (wx - fWX) * (wx - fWX) + (wy - fWY) * (wy - fWY) + (wz - fWZ) * (wz - fWZ) < fWR * fWR;
+            }
+        }
+        if (bNear) {
+            const ubiU32 *rs = d->a256_ulRenderState, *t0 = d->a8_32_ulTSS[0], *t1 = d->a8_32_ulTSS[1];
+            printf("[probe] monde image %u prim=%u nb=%u prem=%u fvf=%x tex=%p tex1=%p W.t=(%.3f %.3f %.3f) zen=%u zw=%u zf=%u zbias=%u "
+                   "blend=%u/%u/%u at=%u/%u cull=%u etage0=%u/%u/%u tci=%x etage1=%u tci1=%x light=%u\n",
+                   (unsigned)d->ulFrame + 1, (unsigned)st->ePrimitive, (unsigned)st->ulVertexCount, (unsigned)st->ulFirstVertex,
+                   (unsigned)d->ulVertexShader, d->a8_p_vTexture[0], d->a8_p_vTexture[1], W[12], W[13], W[14],
+                   (unsigned)rs[7], (unsigned)rs[14], (unsigned)rs[23], (unsigned)rs[47], (unsigned)rs[27],
+                   (unsigned)rs[19], (unsigned)rs[20], (unsigned)rs[15], (unsigned)rs[24], (unsigned)rs[22],
+                   (unsigned)t0[1], (unsigned)t0[2], (unsigned)t0[3], (unsigned)t0[11], (unsigned)t1[1], (unsigned)t1[11],
+                   (unsigned)rs[137]);
+            {
+                const float *P = d->a512_16_fTransform[3];
+                float n = -P[14] / P[10], f = P[14] / (1.0f - P[10]);
+                printf("[probe]   proj P10=%g P14=%g P11=%g P15=%g proche=%g loin=%g\n", P[10], P[14], P[11], P[15], n, f);
+            }
+            fflush(stdout);
+        }
+    }
+    {
+        /* R3_PROBE_PIXEL=x,y : triangles de l'image capturée qui couvrent ce point (profondeur z/w au point) */
+        static int bPInit, bPOn;
+        static float fPX, fPY;
+        if (!bPInit) {
+            const char *s = getenv("R3_PROBE_PIXEL");
+            bPInit = 1;
+            bPOn = s != NULL && sscanf(s, "%f,%f", &fPX, &fPY) == 2;
+        }
+        if (bPOn && r3d_bCaptureFrame(d->ulFrame + 1) && l != NULL && !l->bPreTransformed
+            && l->a_stAttrib[R3REN_ATTR_POSITION].eType != R3REN_TYPE_NONE
+            && st->a2_pvStream[l->a_stAttrib[R3REN_ATTR_POSITION].ucStream] != NULL
+            && (st->ePrimitive == 4 || st->ePrimitive == 5)) {
+            const R3REN_Attrib *pa = &l->a_stAttrib[R3REN_ATTR_POSITION];
+            ubiU32 nIdx = st->p_uwIndices ? st->ulIndexCount : st->ulVertexCount, nTri = st->ePrimitive == 4 ? nIdx / 3 : (nIdx >= 3 ? nIdx - 2 : 0);
+            for (ubiU32 t = 0; t < nTri; t++) {
+                ubiU32 a3[3];
+                float sx[3], sy[3], sz[3], sw[3];
+                int ok = 1;
+                for (int k = 0; k < 3; k++) {
+                    ubiU32 j = st->ePrimitive == 4 ? 3 * t + (ubiU32)k : t + (ubiU32)k;
+                    a3[k] = st->p_uwIndices ? st->p_uwIndices[j] : st->ulFirstVertex + j;
+                }
+                if (st->ePrimitive == 5 && (t & 1)) { ubiU32 x = a3[0]; a3[0] = a3[1]; a3[1] = x; }
+                for (int k = 0; k < 3 && ok; k++) {
+                    const float *v = (const float *)((const ubiU8 *)st->a2_pvStream[pa->ucStream] + (R3_size_t)a3[k] * l->a2_uwStride[pa->ucStream] + pa->uwOffset);
+                    float w4[4], v4[4], c[4];
+                    for (int q = 0; q < 4; q++)
+                        w4[q] = v[0] * W[q] + v[1] * W[4 + q] + v[2] * W[8 + q] + W[12 + q];
+                    for (int q = 0; q < 4; q++)
+                        v4[q] = w4[0] * V[q] + w4[1] * V[4 + q] + w4[2] * V[8 + q] + w4[3] * V[12 + q];
+                    for (int q = 0; q < 4; q++)
+                        c[q] = v4[0] * P[q] + v4[1] * P[4 + q] + v4[2] * P[8 + q] + v4[3] * P[12 + q];
+                    if (c[3] <= 1e-6f) { ok = 0; break; }
+                    sx[k] = (float)d->stViewport.ulX + (c[0] / c[3] + 1.0f) * 0.5f * (float)d->stViewport.ulWidth;
+                    sy[k] = (float)d->stViewport.ulY + (1.0f - c[1] / c[3]) * 0.5f * (float)d->stViewport.ulHeight;
+                    sz[k] = c[2] / c[3];
+                    sw[k] = c[3];
+                }
+                if (!ok)
+                    continue;
+                {
+                    float d0 = (sx[1] - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (sy[1] - sy[0]);
+                    float b1, b2, b0, z;
+                    if (d0 == 0.0f) continue;
+                    b1 = ((fPX - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (fPY - sy[0])) / d0;
+                    b2 = ((sx[1] - sx[0]) * (fPY - sy[0]) - (fPX - sx[0]) * (sy[1] - sy[0])) / d0;
+                    b0 = 1.0f - b1 - b2;
+                    if (b0 < 0.0f || b1 < 0.0f || b2 < 0.0f) continue;
+                    z = b0 * sz[0] + b1 * sz[1] + b2 * sz[2];
+                    printf("[probe] pixel image %u prim=%u tri=%u idx=(%u %u %u) z=%.9f w=(%.3f %.3f %.3f) tex=%p tex1=%p zf=%u zw=%u blend=%u/%u/%u at=%u cull=%u W.t=(%.2f %.2f %.2f) aire=%.1f\n",
+                           (unsigned)d->ulFrame + 1, (unsigned)st->ePrimitive, (unsigned)t, (unsigned)a3[0], (unsigned)a3[1], (unsigned)a3[2], z,
+                           sw[0], sw[1], sw[2], d->a8_p_vTexture[0], d->a8_p_vTexture[1], (unsigned)d->a256_ulRenderState[23],
+                           (unsigned)d->a256_ulRenderState[14], (unsigned)d->a256_ulRenderState[27], (unsigned)d->a256_ulRenderState[19],
+                           (unsigned)d->a256_ulRenderState[20], (unsigned)d->a256_ulRenderState[15], (unsigned)d->a256_ulRenderState[22],
+                           W[12], W[13], W[14], d0);
+                    fflush(stdout);
+                }
+            }
+        }
+    }
+    if (getenv("R3_PROBE_ALPHA") != NULL && r3d_bCaptureFrame(d->ulFrame + 1) && d->a8_p_vTexture[0] != NULL
+        && ((r3d_tdstTexture *)d->a8_p_vTexture[0])->eFormat == 21 && d->a256_ulRenderState[27] == 0
+        && d->a256_ulRenderState[15] == 0 && d->a8_32_ulTSS[0][1] != 1) {
+        /* texture à alpha dessinée sans mélange ni test alpha (carrés opaques possibles) */
+        printf("[probe] alpha image %u prim=%u nb=%u fvf=%x pretr=%u tex=%p W.t=(%.2f %.2f %.2f) op=%u/%u/%u aop=%u/%u/%u\n",
+               (unsigned)d->ulFrame + 1, (unsigned)st->ePrimitive, (unsigned)st->ulVertexCount, (unsigned)d->ulVertexShader,
+               l ? (unsigned)l->bPreTransformed : 9u, d->a8_p_vTexture[0], W[12], W[13], W[14], (unsigned)d->a8_32_ulTSS[0][1],
+               (unsigned)d->a8_32_ulTSS[0][2], (unsigned)d->a8_32_ulTSS[0][3], (unsigned)d->a8_32_ulTSS[0][4],
+               (unsigned)d->a8_32_ulTSS[0][5], (unsigned)d->a8_32_ulTSS[0][6]);
+        fflush(stdout);
     }
     if (!bOn || !r3d_bCaptureFrame(d->ulFrame + 1) || l == NULL)
         return;
@@ -772,6 +906,36 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
                (unsigned)l->bPreTransformed, d->a8_p_vTexture[0], R3OBJ_g_pvCurrentSO, W[12], W[13], W[14], v[0], v[1], v[2],
                (unsigned)d->a256_ulRenderState[7], (unsigned)d->a256_ulRenderState[14], (unsigned)d->a256_ulRenderState[27],
                (unsigned)d->a256_ulRenderState[19], (unsigned)d->a256_ulRenderState[20], sqrtf(fBest));
+        {
+            /* éclairage, matériau, lumières, étages, couleur du sommet le plus proche */
+            const ubiU32 *rs = d->a256_ulRenderState, *t0 = d->a8_32_ulTSS[0], *t1 = d->a8_32_ulTSS[1];
+            const float *m = (const float *)d->a68_ucMaterial;
+            const R3REN_Attrib *c = &l->a_stAttrib[R3REN_ATTR_DIFFUSE];
+            ubiU32 ulCol = 0xFFFFFFFFu;
+            r3d_tdstTexture *t0x = d->a8_p_vTexture[0], *t1x = d->a8_p_vTexture[1];
+            if (c->eType == R3REN_TYPE_COLOR && st->a2_pvStream[c->ucStream] != NULL)
+                memcpy(&ulCol, (const ubiU8 *)st->a2_pvStream[c->ucStream] + (R3_size_t)n * l->a2_uwStride[c->ucStream] + c->uwOffset, 4);
+            printf("[probe]   light=%u colvtx=%u src d/a/e=%u/%u/%u amb=%08x fog=%u/%08x zf=%u at=%u/%u/%u coul=%08x "
+                   "matD=(%.2f %.2f %.2f %.2f) matA=(%.2f %.2f %.2f) matE=(%.2f %.2f %.2f)\n",
+                   (unsigned)rs[137], (unsigned)rs[141], (unsigned)rs[145], (unsigned)rs[147], (unsigned)rs[148],
+                   (unsigned)rs[139], (unsigned)rs[28], (unsigned)rs[34], (unsigned)rs[23], (unsigned)rs[15],
+                   (unsigned)rs[25], (unsigned)rs[24], (unsigned)ulCol, m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[12],
+                   m[13], m[14]);
+            printf("[probe]   etage0 op=%u/%u/%u a=%u/%u/%u tci=%x fmt=%u | etage1 op=%u/%u/%u a=%u tci=%x fmt=%u tex1=%p\n",
+                   (unsigned)t0[1], (unsigned)t0[2], (unsigned)t0[3], (unsigned)t0[4], (unsigned)t0[5], (unsigned)t0[6],
+                   (unsigned)t0[11], t0x ? (unsigned)t0x->eFormat : 0u, (unsigned)t1[1], (unsigned)t1[2], (unsigned)t1[3],
+                   (unsigned)t1[4], (unsigned)t1[11], t1x ? (unsigned)t1x->eFormat : 0u, (void *)t1x);
+            for (int k = 0; k < R3D_C_lMaxLights; k++) {
+                const float *L = (const float *)d->a32_104_ucLight[k];
+                if (!d->a32_bLightOn[k])
+                    continue;
+                printf("[probe]   lumiere %d type=%u diff=(%.2f %.2f %.2f) amb=(%.2f %.2f %.2f) pos=(%.1f %.1f %.1f) "
+                       "dir=(%.2f %.2f %.2f) portee=%.1f att=(%.3f %.3f %.3f)\n",
+                       k, *(const ubiU32 *)L, L[1], L[2], L[3], L[9], L[10], L[11], L[13], L[14], L[15], L[16], L[17], L[18],
+                       L[19], L[21], L[22], L[23]);
+            }
+        }
+        fflush(stdout);
     }
 }
 
@@ -974,6 +1138,9 @@ static DX8_HRESULT r3d_lPresent(IDirect3DDevice8 *p, const void *a, const void *
     r3d_vLimitFrameRate();
     d->ulFrame++;
     R3OBJ_vEachFrame();        /* R3_OBJ_HIDE (port/glue/r3_objdiag.c) */
+    R3TP_vEachFrame(d->ulFrame);   /* R3_TELEPORT, R3_DRIVERINFO (port/glue/r3_teleport.c) */
+    R3TP_vDriverInfo(d->ulFrame);
+    R3TP_vMirrors(d->ulFrame);
     r3d_vCapture(d);
     r3d_bDebugViewTaken = 0;
     if (d->ulFrame == 60 || d->ulFrame == 600 || d->ulFrame % 3000 == 0)
@@ -1603,6 +1770,8 @@ static DX8_HRESULT r3d_lCheckDepth(IDirect3D8 *p, ubiU32 a, ubiU32 t, ubiU32 af,
 
 static void r3d_vFillCaps(DX8_tdstCaps *c)
 {
+    const char *szPC = getenv("R3_CAPS_PC");
+    int bPC = szPC != NULL && *szPC == '1';
     memset(c, 0, sizeof *c);
     c->eDeviceType = D3DDEVTYPE_HAL;
     c->ulDevCaps = 0x00010000u | 0x00080000u | 0x00100000u;   /* HWTRANSFORMANDLIGHT, PUREDEVICE?, HWRASTERIZATION */
@@ -1613,7 +1782,13 @@ static void r3d_vFillCaps(DX8_tdstCaps *c)
     c->ulDestBlendCaps = 0x1FFF;
     c->ulAlphaCmpCaps = 0xFF;
     c->ulShadeCaps = 0xFFFFFFFFu;
-    c->ulTextureCaps = D3DPTEXTURECAPS_PERSPECTIVE | 0x4 | 0x2 | 0x4000;   /* perspective, alpha, carrées, mipmaps */
+    /* IndirectX (Mac) ne déclarait pas D3DPTEXTURECAPS_PERSPECTIVE : le GLI ne garde alors qu'un niveau par texture
+     * (GLI_fn_ulPrepareTextureForDownload ; ulCapsFlags = 0 dans les instantanés de l'original). Les réductions des
+     * données Mac (points prélevés, dernier niveau vide) donnaient des carrés sombres dans les feuillages testés en
+     * alpha. R3_CAPS_PC=1 : capacités d'un Direct3D de PC (réductions, toutes les opérations de texture). */
+    c->ulTextureCaps = 0x4 | 0x2 | 0x4000;   /* alpha, carrées, mipmaps */
+    if (bPC)
+        c->ulTextureCaps |= D3DPTEXTURECAPS_PERSPECTIVE;
     c->ulTextureFilterCaps = 0x03030300u;
     c->ulTextureAddressCaps = 0x3F;
     c->ulLineCaps = 0xFF;
@@ -1624,7 +1799,12 @@ static void r3d_vFillCaps(DX8_tdstCaps *c)
     c->fMaxVertexW = 1.0e10f;
     c->ulStencilCaps = 0xFF;
     c->ulFVFCaps = 8;                      /* 8 jeux de coordonnées de texture */
-    c->ulTextureOpCaps = 0xFFFFFFFFu;
+    /* IndirectX : ni D3DTEXOPCAPS_DISABLE ni ADDSIGNED et SUBTRACT ensemble (instantanés de l'original : HEA_g_bCapsOk
+     * = WAT_g_bCapsOk = 0, options d'effets 0xfffffffc) ; le jeu coupe alors les ronds dans l'eau et les reflets de
+     * lumière (GLI_DX8_fn_hGetDriverCaps). */
+    c->ulTextureOpCaps = 0xFFFFFFFFu & ~(0x1u | 0x80u | 0x200u);   /* DISABLE, ADDSIGNED, SUBTRACT */
+    if (bPC)
+        c->ulTextureOpCaps = 0xFFFFFFFFu;
     c->ulMaxTextureBlendStages = 4;
     c->ulMaxSimultaneousTextures = 4;
     c->ulVertexProcessingCaps = 0x3F;
@@ -1633,7 +1813,7 @@ static void r3d_vFillCaps(DX8_tdstCaps *c)
     c->fMaxPointSize = 64.0f;
     c->ulMaxPrimitiveCount = 0xFFFFF;
     c->ulMaxVertexIndex = 0xFFFFF;
-    c->ulMaxStreams = 16;
+    c->ulMaxStreams = 8;                   /* valeur d'IndirectX (instantanés de l'original) */
     c->ulMaxStreamStride = 255;
     c->ulVertexShaderVersion = 0xFFFE0101u;
     c->ulMaxVertexShaderConst = 96;
