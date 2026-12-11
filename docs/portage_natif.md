@@ -888,6 +888,11 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   `R3_PROBE_PIXEL`, `R3_PROBE_WORLD`, `R3_PROBE_MIRROR`, `R3_PROBE_ALPHA`, `R3_D3D_TEXDUMP` sur tous les niveaux et
   formats (`port/glue/d3d8.c`). Lieux d'Intro_15 : plateaux et eau (228, 66, 0), arche de la porte (262, 50, -4), à
   partir de l'image 4100.
+- **Plantage dans `fn_p_stIsSoundPlaying`** (condition d'IA « ce son joue-t-il ? », fonction 0x38460, Intro_15) : la
+  référence d'événement sonore passait par `uParam.lValue` et un prototype en `ubiS32` (`ai_fn1.h`) : l'adresse était
+  tronquée à 32 bits, puis déréférencée par `SND_fn_bIsSoundPlaying`. Elle passe maintenant par `pValue` et un
+  `R3_uintptr_t` ; en natif, `SND_fn_bIsSoundPlaying` retrouve l'événement de la colle par `R3_SND_pstEventFromRef`
+  (comme les requêtes de son). Assembleur PowerPC inchangé.
 - **Diagnostic** : `R3_TRACE_EXIT=1` (pile d'appels à la fin du programme et sur signal fatal), `R3_TRACE_EVENTS=1`
   (événements de fenêtre SDL).
 - **Données de transition / plein écran** : le réglage `FullScreen` du portage vaut 0 par défaut (fenêtre).

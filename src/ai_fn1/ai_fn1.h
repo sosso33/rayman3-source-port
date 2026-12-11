@@ -245,7 +245,7 @@ ubiU8 IPT_fn_bIsJustValidatedPadButton(ubiU8 ucPad, ubiU8 ucButton);
 ubiU8 IPT_fn_bIsJustInvalidatedPadButton(ubiU8 ucPad, ubiU8 ucButton);
 ubiS32 SND_fn_iGetNbMusicMarkerSlots(void);
 AI_tdstMusicMarkerSlot *SND_fn_p_stGetMusicMarkerSlots(void);
-ubiU8 SND_fn_bIsSoundPlaying(ubiS32 lRefEvt);
+ubiU8 SND_fn_bIsSoundPlaying(R3_uintptr_t lRefEvt);   /* SND_tduRefEvt : pointeur en natif */
 ubiS32 SND_fn_s32GetVolumeLineSound(ubiS32 lLine);
 ubiS32 SND_fn_s32GetSoundHandleState(R3_intptr_t lIndice, ubiS32 lType, ubiS32 lHandle);
 ubiS32 SND_fn_hGetCurrentSoundHandle(void);

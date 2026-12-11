@@ -58,7 +58,8 @@ tdstNodeInterpret *fn_p_stIsSoundPlaying(HIE_tdstSuperObject *hSO, tdstNodeInter
     tdstGetSetParam stEvent;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stEvent);
-    fn_vSetInteger(p_stParam, SND_fn_bIsSoundPlaying(stEvent.uParam.lValue));
+    /* la référence d'événement est un pointeur en natif : pValue (lValue tronquait l'adresse ; même lwz en 32 bits) */
+    fn_vSetInteger(p_stParam, SND_fn_bIsSoundPlaying((R3_uintptr_t)stEvent.uParam.pValue));
     return p_stNode;
 }
 

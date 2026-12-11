@@ -153,7 +153,13 @@ ubiS32 SND_fn_s32GetLastMarker(void)
 /* 0x1e2d90 : la ressource de l'événement est-elle jouée par un acteur quelconque ? */
 ACP_tdxBool SND_fn_bIsSoundPlaying(SND_tduRefEvt hEvent)
 {
+#ifdef R3_NATIVE
+    /* en natif, la référence désigne l'événement de la colle (port/glue/snd.c), pas une structure usnd en place */
+    SND_tdstEventResData *R3_SND_pstEventFromRef(R3_uintptr_t ulRef);
+    SND_tdstEventResData *p_stEvent = R3_SND_pstEventFromRef(hEvent);
+#else
     SND_tdstEventResData *p_stEvent = (SND_tdstEventResData *)hEvent;
+#endif
     SND_tdstLinkTypeActorCont *pCont;
     SND_tdstTreeNode *pNode;
     SND_tdstLinkActor *pActor;
@@ -162,6 +168,10 @@ ACP_tdxBool SND_fn_bIsSoundPlaying(SND_tduRefEvt hEvent)
 
     if (hEvent == SND_C_EventInvalid || hEvent == 0)
         return 0;
+#ifdef R3_NATIVE
+    if (p_stEvent == NULL)
+        return 0;
+#endif
     pResData = SND_fn_pGetResData(&p_stEvent->stResData);
     if (pResData == NULL)
         return 0;
