@@ -1038,8 +1038,12 @@ Endgame 1 658. Environ 380 dessins par image, 30 à 60 pipelines, une seule pass
 3. Attachements de la passe : `loadOp` CLEAR ou DONT_CARE quand le jeu efface tout l'écran en début d'image, et
    `storeOp` DONT_CARE pour la profondeur (moins de bande passante, surtout sur GPU à tuiles).
 4. Processeur : rien de pressant (≤ 1,3 ms par image sur M3). Sur une machine 5 à 10 fois plus lente, on reste
-   sous 16 ms ; l'attente active de `GLI_DRV_vFlipDeviceWithSyncro` brûle en revanche un cœur à 100 % : la
-   remplacer, dans le portage, par une attente passive économiserait la batterie.
+   sous 16 ms ; l'attente active de `GLI_DRV_vFlipDeviceWithSyncro` brûlait en revanche du processeur. **Fait
+   (2026-12-11)** : `QueryPerformanceCounter` (port/win32_sync.c), que cette boucle relit, reconnaît une série de
+   lectures rapprochées (16 d'affilée à moins de 50 µs) et dort 250 µs avant chacune des suivantes
+   (`R3SYS_SleepUs`) ; le code du jeu est inchangé, l'attente dépasse son terme d'au plus ~0,3 ms, une lecture
+   isolée n'est jamais retardée ; `R3_BUSY_WAIT=1` rend l'attente active. Mesuré dans Wood_10 (13 s, machine
+   chargée par ailleurs) : 3,28 → 1,64 s de processeur (25 → 13 % d'un cœur).
 
 **Risques pour la suite du jeu** (inventaire du 2026-12-11) :
 - Dix niveaux de la suite du jeu chargés directement (Sk8_00, Swamp_60, Sea_10, Mount_50, Tower_40, Knaar_70,

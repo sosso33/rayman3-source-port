@@ -50,6 +50,7 @@ void R3SYS_CondBroadcast(R3SYS_Cond *p_stCond);
 
 /* ---- Attente et temps ---- */
 void R3SYS_SleepMs(uint32_t ulMs);              /* 0 : rend la main aux autres fils */
+void R3SYS_SleepUs(uint32_t ulUs);              /* attente courte, en microsecondes */
 uint64_t R3SYS_TimeMonotonicUs(void);           /* horloge monotone, microsecondes */
 
 typedef struct R3SYS_DateTime {

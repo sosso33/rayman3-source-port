@@ -127,6 +127,14 @@ int R3SYS_CondWaitMs(R3SYS_Cond *p_stCond, R3SYS_Mutex *p_stMutex, uint32_t ulMs
 
 void R3SYS_CondBroadcast(R3SYS_Cond *p_stCond) { pthread_cond_broadcast(&p_stCond->stCond); }
 
+void R3SYS_SleepUs(uint32_t ulUs)
+{
+    struct timespec st;
+    st.tv_sec = ulUs / 1000000u;
+    st.tv_nsec = (long)(ulUs % 1000000u) * 1000L;
+    nanosleep(&st, NULL);
+}
+
 void R3SYS_SleepMs(uint32_t ulMs)
 {
     struct timespec st;

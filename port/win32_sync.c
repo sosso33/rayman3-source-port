@@ -216,9 +216,39 @@ uint32_t timeGetTime(void) { return (uint32_t)(R3SYS_TimeMonotonicUs() / 1000u);
 
 /* Le portage Mac range le compteur de 64 bits mot fort d'abord (_stTimerCount : ulHighPart, ulLowPart ;
  * src/tmr/tmr.h) : on garde cet ordre de mots quel que soit l'hôte. Fréquence : la microseconde. */
+/* Attente passive : le jeu attend en relisant ce compteur en boucle (GLI_DRV_vFlipDeviceWithSyncro, src/gli/gli_v8.c,
+ * jusqu'à la durée d'image visée), ce qui occupait un cœur à 100 %. Une série de lectures rapprochées (moins de
+ * R3_C_ulPollGapUs entre deux, R3_C_ulPollStreak d'affilée, sur le même fil) est une telle attente : chaque lecture
+ * suivante dort d'abord R3_C_ulPollSleepUs. L'attente dépasse son terme d'au plus ~0,3 ms ; une lecture isolée
+ * n'est jamais retardée. R3_BUSY_WAIT=1 rend l'attente active de l'original. */
+#define R3_C_ulPollGapUs 50u
+#define R3_C_ulPollStreak 16u
+#define R3_C_ulPollSleepUs 250u
+static void r3_vThrottlePolling(void)
+{
+    static _Thread_local uint64_t ullLast;
+    static _Thread_local uint32_t ulStreak;
+    static int iBusy = -1;
+    uint64_t ullNow = R3SYS_TimeMonotonicUs();
+    if (iBusy < 0) {
+        const char *sz = getenv("R3_BUSY_WAIT");
+        iBusy = sz != NULL && *sz != '\0' && *sz != '0';
+    }
+    if (iBusy)
+        return;
+    ulStreak = (ullNow - ullLast < R3_C_ulPollGapUs) ? ulStreak + 1 : 0;
+    if (ulStreak >= R3_C_ulPollStreak) {
+        R3SYS_SleepUs(R3_C_ulPollSleepUs);
+        ullNow = R3SYS_TimeMonotonicUs();
+    }
+    ullLast = ullNow;
+}
+
 int32_t QueryPerformanceCounter(void *p_stCount)
 {
-    uint64_t ullUs = R3SYS_TimeMonotonicUs();
+    uint64_t ullUs;
+    r3_vThrottlePolling();
+    ullUs = R3SYS_TimeMonotonicUs();
     ((uint32_t *)p_stCount)[0] = (uint32_t)(ullUs >> 32);
     ((uint32_t *)p_stCount)[1] = (uint32_t)ullUs;
     return 1;
