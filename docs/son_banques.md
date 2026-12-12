@@ -144,9 +144,11 @@ Les drapeaux, par bit :
   16 702 autres. Leurs noms portent un `b` (`RSb_`, `ARb_WindBig`).
 - **2 = multilingue** : le lecteur lit alors la table des langues.
 - **4** : sens non établi.
-- **8 et 0x20** : `CWavResObj::f_vSet2DParams` (0x26cd30) applique, selon le cas, le volume (`C2DParams[2]`) ou
-  la hauteur (`C2DParams[1]`) du jeu. Le détail n'a pas été lu.
-- **0x10** : panoramique ou position, mis à 1 par défaut pour les anciennes versions.
+- **8** : le volume 3D (atténuation par la distance) s'applique au son ; sans lui, le son n'est jamais atténué
+  (`CWavResObj::f_vSet2DParams`, 0x26cd30, même test sur PC ; établi le 2026-12-11, `docs/portage_natif.md`,
+  « Voix de cinématique muettes au loin » : les répliques `VD_` en 0x16 ou 0x6 ne sont pas atténuées).
+- **0x10** : le panoramique s'applique au son (même fonction) ; mis à 1 par défaut pour les anciennes versions.
+- **0x20** : `f_vSet2DParams` l'associe à la hauteur (`C2DParams[1]`) du jeu ; le détail n'a pas été lu.
 
 Valeurs fréquentes : 0x1c (11 464), 0x1e (2 698), 0x14, 0x16, 0x1d…
 
@@ -345,7 +347,7 @@ la même ressource que le « jouer » correspondant. **`mfn_bPlay` (0x1e4aa0) :*
 - `ulResId` : le mot bas de la ressource, qui est unique parmi le genre 3.
 - `bLoop` : bit 1 des drapeaux pour un son. Pour un aléatoire ou un commutateur, il dépend de l'élément tiré.
 - `bIsTheme` : la ressource est un programme qui contient le gestionnaire `OnIsTheme`. C'est le cas des 803
-  programmes de niveau.
+  programmes de niveau (804 programmes en tout : ces 803 et le gestionnaire de `themeprog.hxc`).
 
 ### 4.3 Thèmes musicaux : programmes et gestionnaire
 
@@ -388,7 +390,11 @@ la même ressource que le « jouer » correspondant. **`mfn_bPlay` (0x1e4aa0) :*
 - Méthodes d'objet son que la VM doit fournir : `Play`, `Stop`, `Pause`, `SetVolume`, `SetEndNotif`,
   `SetAllSyncMarkers`, `DoTransition` (enchaînement sans trou) ; et sur `this` : `iSetTimer`, `KillTimer`.
 
-**Les 803 thèmes de niveau** sortent tous d'un **même modèle** :
+**Les 803 thèmes de niveau** (803 programmes répartis dans 59 banques, 264 thèmes distincts : un même thème est
+recopié dans chaque banque qui l'emploie ; recompté le 2026-12-12 avec `hxread.py`) sortent pour la plupart d'un
+**même modèle** : 664 programmes le suivent exactement, 97 en sont une variante de 661 octets (une seule partie,
+aucune donnée de partie dans le corps), et 42 sont écrits à la main, de 3 à 18 Ko (Intro_10 à Intro_20, Sk8_00 à
+Sk8_20, Menu_00, Staff, Tower_40 ; par exemple `Play_MIt_Mur_01Flight`, ci-dessous). Le modèle :
 - mêmes chaînes : `OnIsTheme`, `GetThemeVolume`, `GetFadeLength`, `GetNextPart`, `GetOutroPart`, `OnStop`,
   `oThemeManager`, `SetNewTheme` ;
 - la taille ne dépend que du nombre de parties : 809 octets pour 1 partie, puis 148 octets de plus par partie,
@@ -398,8 +404,8 @@ la même ressource que le « jouer » correspondant. **`mfn_bPlay` (0x1e4aa0) :*
   doute le type de transition.
 - Les parties sont les liens de l'index (des `CPCWavResData`, et 4 fois un aléatoire).
 
-Le déroulé exact de `GetNextPart` pour plusieurs parties (intro, boucle, ordre, sortie) reste à lire dans le
-byte-code.
+Le déroulé de `GetNextPart` pour plusieurs parties n'a pas été lu à la main : la machine virtuelle du dorsal SDL3
+exécute le byte-code tel quel (les 803 programmes, y compris les 42 écrits à la main), ce qui dispense de le lire.
 
 
 **Dorsal SDL3 (2026-12-10)** : il reprend ce gestionnaire. Un seul thème est audible. Un thème demandé pendant qu'un
@@ -483,6 +489,7 @@ Les sons « plats » (menus, musique en partie unique) sont audibles dès l'éta
 - `port/sound/sdl3/` : `R3_SOUND=sdl3`. Mixeur flottant dans le rappel d'un `SDL_AudioStream` ; voir l'en-tête du
   fichier. `port/sound/sdl3/r3snd_common.c` inclut la partie commune (build.sh ne compile que le dossier du dorsal).
 - Thèmes : première partie (premier lien du programme) jouée en boucle jusqu'à l'arrêt. La VM est l'étape 2.
+  **Dépassé** : la VM est faite depuis (§4.3, « Dorsal SDL3 (2026-12-10) » ; partie de sortie le 2026-12-11).
 - Test : `tools/sound/sndtest.sh SORTIE` (hors ligne, sans haut-parleur ; Mac, PC, périphérique SDL `dummy`).
 
 ### 6.2 Ce qui manque à `r3_sound.h`
@@ -543,14 +550,15 @@ de la casse.
 ## 8. Incertitudes
 
 - Rôle exact de plusieurs champs :
-  - drapeaux 4, 8, 0x10 et 0x20 des sons ;
+  - drapeaux 4 et 0x20 des sons (8 et 0x10 sont établis, §2) ;
   - f38 = 0,5 et f1c = 1,0 des sons ;
   - f20 et f24 des événements ;
   - premier flottant des aléatoires.
   Leurs valeurs sont relevées sur toutes les banques, mais leur effet n'est lu qu'en partie.
 - L'aléa des événements est-il une hauteur, un volume, ou les deux ? Le tirage est relu, pas sa destination
   (appel indirect).
-- Le déroulé du byte-code des thèmes à plusieurs parties.
+- Le déroulé du byte-code des thèmes à plusieurs parties n'a pas été lu, mais il est exécuté tel quel par la VM
+  (§4.3) : ce n'est plus un obstacle.
 - L'ordre G/D de la stéréo sur Mac (voir §7).
 - Les noms de banques passés par les procédures d'IA 781 et 782.
 

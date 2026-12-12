@@ -4,7 +4,10 @@ Inventaire du 2026-12-08 sur src/ (95 000 lignes), par compilation clang pour x8
 avertissements de conversion pointeur ↔ entier. Les données de jeu sont traduites au chargement
 (voir `donnees_jeu.md`) ; ce document couvre ce qui reste à adapter dans le code.
 
-**Aujourd'hui, src/ ne compile pas en 64 bits** : 34 `_Static_assert(sizeof)` échouent.
+**Au 2026-12-08, src/ ne compilait pas en 64 bits** : 34 `_Static_assert(sizeof)` échouaient. Depuis la vague 15
+(2026-12-09), il compile et tourne en natif arm64 ; il reste 3 problèmes 64 bits connus, tous dans `src/mnc/mnc.c`
+(`tools/check64_base.txt`). Les sections ci-dessous sont l'inventaire de départ ; leur état est dans les sections
+datées qui suivent.
 
 ## Établi
 
@@ -936,8 +939,8 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
 - **Musique arrêtée en cours de jeu (Intro_20)** : `Play_MIt_Con_01ExploInB` (programmes 005b00c0 et 005b0187)
   contient une partie de 10 images (`005b0131`). Le mixeur finissait le thème quand une partie se terminait avant que
   le fil du jeu ait préparé la suivante ; il rend maintenant du silence le temps d'une image tant que le thème n'est pas
-  fini (`OnEndPart` de l'original redemande toujours une partie). Sur 799 programmes, ce sont les deux seuls à partie
-  aussi courte. `R3_SOUND_STATS=1` signale un thème fini sans successeur.
+  fini (`OnEndPart` de l'original redemande toujours une partie). Sur les 799 programmes de thème relevés alors (803
+  recomptés le 2026-12-12, `docs/son_banques.md` §4.3), ce sont les deux seuls à partie aussi courte. `R3_SOUND_STATS=1` signale un thème fini sans successeur.
 - **Plantage dans le morphing de Globox (Wood_11, réveil des hoodlums)** (`fn_vStaFree` ← `MOR_fn_vDeleteGeometricObject`
   ← `MOR_fn_xMorphing2`) : un objet morphé libre gardait un `hVisualSet` qui désignait les données du niveau. Un point
   d'arrêt matériel sur ce champ a désigné `WPG_fn_lShortestPath` (plus court chemin des hoodlums) : `a_hClosed` et

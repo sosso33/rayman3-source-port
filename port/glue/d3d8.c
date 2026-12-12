@@ -4,7 +4,7 @@
  * Compilé côté jeu (en-têtes de src/, R3_NATIVE) : les tables de méthodes sont celles de src/gli/gli_dx8.h, donc à
  * la place exacte où le code de référence les appelle. Les ressources (textures, surfaces, tampons de sommets et
  * d'index) vivent en mémoire ordinaire : Lock rend un pointeur réel. Les dessins sont transmis à la couche de rendu
- * (port/render/r3_render.h), qui seule parle à une API graphique (dorsal « null » aujourd'hui).
+ * (port/render/r3_render.h), qui seule parle à une API graphique (dorsals : vulkan, par défaut, et null).
  *
  * Capacités annoncées : celles d'une carte avec transformation et éclairage matériels, 4 étages de texture,
  * formats 16 et 32 bits : le chemin de rendu ordinaire du jeu.

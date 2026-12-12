@@ -20,10 +20,11 @@ port/glue/snd.c        côté jeu (en-têtes de src/, R3_NATIVE) : types d'acteu
   ▼
 port/sound/r3_sound.h  couche de son abstraite : banques, événements, bus en dB, voix, 3D, auditeurs, marqueurs
   ▼
-port/sound/<R3_SOUND>/ dorsal : null aujourd'hui (silence, état tenu) ; SDL3 audio, ou une autre bibliothèque, ensuite
+port/sound/<R3_SOUND>/ dorsal : sdl3 (mixeur, 3D, thèmes ; depuis le 2026-12-10) ou null (silence, état tenu)
 ```
 
-- La construction choisit le dorsal avec `R3_SOUND=null tools/native/build.sh`.
+- La construction choisit le dorsal avec `R3_SOUND=sdl3 tools/native/build.sh` (`null` par défaut dans
+  `build.sh`).
 - Hors d'un dorsal, aucun code n'appelle une API audio.
 
 ## Le modèle d'usnd tel que le jeu le voit
@@ -317,8 +318,10 @@ synchronisation suivante et elle est « en cours » dès la requête.
   - valeurs de l'IA (`lValue`) et `SND_g_hCurrentTheme`.
 
   La colle accepte une référence réduite à ses 32 bits bas (`r3snd_p_stEventFromRef`). En revanche,
-  **`SND_fn_bIsSoundPlaying` (`src/snd/snd.c`) convertit la référence en pointeur et la déréférence : plantage en
-  natif**. La colle fournit `R3_SND_pstEventFromRef(uintptr_t)`, que snd.c devrait appeler sous `R3_NATIVE`.
+  `SND_fn_bIsSoundPlaying` (`src/snd/snd.c`) convertissait la référence en pointeur et la déréférençait : plantage en
+  natif. **Corrigé le 2026-12-11** (commit c1bf221) : sous `R3_NATIVE`, snd.c retrouve l'événement par
+  `R3_SND_pstEventFromRef(uintptr_t)` de la colle, et la condition « ce son joue-t-il ? » reçoit la référence en
+  pointeur ; assembleur PowerPC inchangé.
 - **Signatures discordantes entre fichiers.** `uEvent` est déclaré `ubiS32` dans `cine.h` et `gam_dynhie.c`, mais
   `void *` ailleurs ; `lObject` est `HIE_tdstSuperObject *` dans `events.c`. Sous l'ABI arm64, les 32 bits hauts
   d'un `int` passé à la place d'un pointeur sont indéfinis : la colle ne se fie qu'aux 32 bits bas des deux.

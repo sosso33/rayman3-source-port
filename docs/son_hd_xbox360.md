@@ -14,8 +14,9 @@ dans `docs/son_hd.md` (étude PS3), et sinon pourquoi. Les formats Mac/PC sont d
 - Mais **aux fréquences du Mac** (11 025 ou 22 050 Hz, légèrement retouchées, voir §3) : **aucun gain de bande**.
   La bande utile est même un peu plus étroite que sur Mac (≈ 10,3 kHz au lieu de 11 ; ≈ 5,2 au lieu de 5,5), et le
   codage XMA ajoute une erreur de −18 à −26 dB, du même ordre que l'ATRAC3 de la PS3.
-- Seule exception : 10 bruitages à 44 kHz (5 `OI_Diamond*`, montant à **20 kHz**, et 5 autres), dont certains sont
-  d'autres versions que sur Mac.
+- Seule exception : 15 sons à 44 kHz, les 6 déjà à 44 kHz sur Mac et 9 montés à 44 kHz (5 `OI_Diamond*`, montant à
+  **20 kHz**, `AWb_RiverMedium01`, `BA_AirSpray01`, `03` et `04`), dont certains sont d'autres versions que sur Mac
+  (§4).
 - La copie Xbox est **intacte** (index complets, `SoundBin.log` complet, données couvertes à l'octet près), contrairement
   à la copie PS3 déchiffrée.
 - **Recommandation :** la **PS3 reste la source du mode « sons HD »**. La Xbox n'apporte rien de mieux que le Mac,

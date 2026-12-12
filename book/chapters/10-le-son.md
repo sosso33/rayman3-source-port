@@ -119,8 +119,10 @@ le fonctionnement complet :
 - à l'arrêt, il joue la **partie de sortie** si le thème en a une ;
 - un **marqueur** rencontré dans la musique écrit son nom dans une variable du gestionnaire.
 
-Les 803 thèmes des niveaux sortent tous d'un **même modèle** : seuls changent les identifiants de leurs parties, et
-leur taille ne dépend que du nombre de parties.
+Les 803 thèmes des niveaux (264 thèmes distincts, recopiés dans chaque banque qui les emploie) sortent pour la
+plupart d'un **même modèle** : seuls changent les identifiants de leurs parties, et leur taille ne dépend que du
+nombre de parties. Une quarantaine font exception, écrits à la main pour des moments précis (l'introduction, le
+skate, les menus) ; la machine virtuelle du portage les exécute tous tels quels.
 
 > **Depuis Unity :** pensez à un `AudioMixer` piloté par un petit script de musique interactive, à la manière des
 > intergiciels de musique adaptative : un état courant, des transitions, des parties d'intro, de boucle et de

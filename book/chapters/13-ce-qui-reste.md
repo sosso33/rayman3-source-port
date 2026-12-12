@@ -89,20 +89,12 @@ les documents décrivent en leurs propres mots les formules et l'organisation de
 
 ## Les documents ne disent pas encore tout d'une seule voix
 
-En rassemblant ce livre, quelques points sont apparus où deux sources du projet ne s'accordent pas, ou où un en-tête a
-vieilli plus vite que la documentation. Ils sont signalés ici pour être tranchés dans `docs/`, qui fait foi :
-
-- l'ordre des points des images de 24 bits : `docs/bugs_originaux.md` (section sur IndirectX) les dit « en B, G, R »,
-  alors que `docs/portage_natif.md` et la correction du 10 décembre établissent qu'IndirectX les lisait comme un mot
-  gros-boutiste, rouge et bleu échangés si on les traite comme le reste ;
-- le nombre de programmes de thème : 803 thèmes de niveau dans `docs/son_banques.md`, 799 programmes dans le passage
-  de `docs/portage_natif.md` sur la musique d'Intro_20 ;
-- le premier mot de l'en-tête d'un niveau : « lien avec la somme de contrôle du fixe, à établir » dans
-  `docs/donnees_jeu.md`, alors que `docs/bugs_originaux.md` le nomme et décrit sa valeur ;
-- l'ouverture de `docs/portage_natif.md` (« aujourd'hui, `src/` ne compile pas en 64 bits ») date de l'inventaire du
-  8 décembre, et précède tout ce que le même document raconte ensuite ;
-- l'en-tête de `port/glue/d3d8.c` parle encore d'un dorsal de rendu « null aujourd'hui », et le schéma de
-  `docs/son_usnd.md` d'un dorsal de son « null aujourd'hui » : les dorsaux Vulkan et SDL3 existent depuis.
+En rassemblant ce livre, quelques points sont apparus où deux sources du projet ne s'accordaient pas, ou où un
+en-tête avait vieilli plus vite que la documentation : l'ordre des couleurs des images de 24 bits, le nombre de
+programmes de thème, le premier mot de l'en-tête d'un niveau, l'ouverture de `docs/portage_natif.md`, les dorsaux
+« null aujourd'hui » de `port/glue/d3d8.c` et de `docs/son_usnd.md`, le nom du mode « en jeu » du moteur dans
+`src/main/main.c`. Ils ont été tranchés dans `docs/` le 12 décembre, en revenant aux données ou au code pour chacun ;
+c'est là, et non ici, qu'il faut lire la réponse.
 
 ## Le mot de la fin
 

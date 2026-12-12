@@ -393,9 +393,11 @@ void fn_vEmptyFunction(void)
  * Trame du moteur (vague 11)
  * ===================================================================================================== */
 
-#define MAIN_C_ucEngineModeStopped 2          /* mode du moteur sans trame (supposé : arrêt) */
+#define MAIN_C_ucEngineModeStopped 2          /* mode du moteur sans trame : arrêt (même valeur que
+                                               * MAIN_C_ucEngineModeQuit, posée quand la sortie est demandée) */
 #define MAIN_C_ucEngineModePlayerDead 8       /* (supposé, comme src/ai_engine/engine.c) */
-#define MAIN_C_ucEngineModeChangeLevel 9
+#define MAIN_C_ucEngineModePlaying 9          /* en jeu : posé à la fin de chaque initialisation
+                                               * (fn_vChooseTheGoodInit, gam_level.c) */
 #define MAIN_C_ulFrameRateLimitUnread 0xFFFFFFFFu
 #define MAIN_C_ulMicroSecondsPerSecond 1000000u
 #define MAIN_C_ulMaxFrameTime 50000u          /* µs */
@@ -514,7 +516,7 @@ void fn_vOneTrame(void)
     if (GAM_g_ulFrameRateLimit != 0 && ullElapsed < GAM_g_ullMinFrameTime)
         Sleep((ubiU32)((GAM_g_ullMinFrameTime - ullElapsed) / 1000));
     if (GAM_g_ullMaxFrameTime < ullElapsed) {
-        if (GAM_g_stEngineStructure.eEngineMode == MAIN_C_ucEngineModeChangeLevel)
+        if (GAM_g_stEngineStructure.eEngineMode == MAIN_C_ucEngineModePlaying)
             R3_IdxSetMode(MAIN_C_eIdxModeSlowFrame, MAIN_C_eIdxModeNone);
     } else if (R3_IdxIsInMode(MAIN_C_eIdxModeSlowFrame)) {
         R3_IdxSetMode(MAIN_C_eIdxModeNone, MAIN_C_eIdxModeSlowFrame);

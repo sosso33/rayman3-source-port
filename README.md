@@ -343,7 +343,8 @@ coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
   comme au rejeu. Reste non géré : les structures passées par valeur.
 - **Vérification 64 bits** (`tools/check64.py`, lancée aussi à la fin de `suite.py`, ~5 s) : compile src/ pour
   x86_64 et arm64 (conversions pointeur ↔ entier, troncatures, `_Static_assert`) et pour i386 (les `R3_CHECK_OFFSET`
-  doivent tous tenir). Les 229 problèmes 64 bits connus sont dans `tools/check64_base.txt` ; tout NOUVEAU problème est
+  doivent tous tenir). Les problèmes 64 bits connus sont dans `tools/check64_base.txt` (229 à la création
+  de l'outil, 237 au début de la vague 15, 6 après elle, 3 depuis la vague 18, tous dans `src/mnc/mnc.c`) ; tout NOUVEAU problème est
   un échec. Après correction, `--update` récrit la liste.
 - **Données Mac et PC** (`docs/donnees_jeu.md`, `docs/portage_natif.md`, outils `tools/donnees/` : lecture
   .lvl/.ptr, alignement Mac/PC, archives .cnt, images GF, recherche des dépendances 64 bits) : une seule différence de
@@ -458,7 +459,8 @@ coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
 
 Autres outils : `tools/disas.py MOTIF` (désassemblage annoté), `tools/leafdump.py MODULES` (feuilles regroupées
 par code identique), `tools/survey.py` (appels et globales de chaque fonction), `tools/reach.py` (fonctions
-atteignables : 6 234 sur 6 240), `tools/funcindex.py`, `tools/ppcdis.py` (désassemblage llvm-mc mis en cache :
+atteignables : 6 782 sur 6 782 dans `build/functions.tsv` au 2026-12-12 ; 6 234 sur 6 240 avant la reconstruction
+des bornes par `tools/tb_names.py`), `tools/funcindex.py`, `tools/ppcdis.py` (désassemblage llvm-mc mis en cache :
 capstone ignore `fcmpo` et d'autres instructions).
 
 Correspondance d'adresses : section de code IDA = décalage dans la section de code ; données IDA = décalage
@@ -570,7 +572,8 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   préfixe de tous les chemins « %s\\%s ») ; doublon `EngMain_g_stMainInfo` retiré. Échec ouvert :
   `MEC_fn_vDynamicComputeAbsoluteMatrix` (2 cas sur 200 : un mot vaut 0 dans l'original et une adresse de la pile
   dans la version recompilée, copié par un gestionnaire Python depuis la pile ; la mise à zéro de la matrice locale
-  n'y change rien ; cause non établie). Leçons des agents : le banc aléatoire laisse passer les conditions
+  n'y change rien ; cause non établie alors, établie ensuite : mémoire non initialisée dans l'original,
+  `MAT_fn_vCompose` avec un type tiré au hasard par le banc, `docs/bugs_originaux.md`). Leçons des agents : le banc aléatoire laisse passer les conditions
   inversées sur des valeurs rares (types 7/8, souris disponible) — trois lots en ont trouvé et corrigé ; captures en
   jeu prioritaires pour IPT, INO, MEC, AGO. Limites du banc relevées : `GlobalAlloc` rend 0 (Mmg seulement testé
   sur son chemin d'erreur), structures passées par valeur non gérées par les raccords. Restes : caméras shooter
@@ -601,7 +604,7 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   persos « always », animations du menu 2D, boucle principale ; `affsys` — périphériques INO, FIL, dessin 2D et
   brouillard GLI, TFMT, SHW, SAV2, GLD) : ~140 groupes. Avant : structure `CAM_Shooter` déplacée dans
   `src/ai_interp/cam_shooter.h`. Suite : **2 669 fonctions d'origine identiques, 2 en échec, 448 non vérifiées**
-  (échecs : `MEC_fn_vDynamicComputeAbsoluteMatrix`, ouvert ; `GLI_xAdjustCameraToViewport2`, r3 non défini laissé
+  (échecs : `MEC_fn_vDynamicComputeAbsoluteMatrix`, ouvert, expliqué depuis par `MAT_fn_vCompose` ; `GLI_xAdjustCameraToViewport2`, r3 non défini laissé
   par un `sqrt` de la bibliothèque, transmis par ses appelants : indécidable). Rejeu de toutes les captures : un écart
   nouveau sur état réel, **`COL_fn_vAddInStaticCollisionTable`** (vague 6, vu via `CAM_lHaveITakeSThgIntoTheMug` dans
   `snap`) : quatre obstacles insérés des deux côtés, mais l'original décale la table pour trois d'entre eux et la
@@ -635,3 +638,7 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   « Moor_00 » et `MaxIndCurrentEnv` = 4, rangée sous un nouveau nom puis retirée) : le jeu la liste, la charge et
   démarre dans Moor_00 (4e monde). Les bits de `global save` (pouvoirs, événements) restent à identifier pour un état
   pleinement cohérent. Suite : 2 674 identiques, 2 en échec, 448 non vérifiées.
+- Bilans suivants : dans « Bancs » ci-dessus, par vague. Dernière suite complète (vagues 17 et 18, 2026-12-10) :
+  2 929 identiques, 3 en échec, tous expliqués. Depuis, les vagues 21 et 22 et les corrections du portage natif
+  ont été vérifiées fonction par fonction (`tools/difftest2.py`), sans nouvelle suite complète. L'état du portage
+  natif (jouable de bout en bout, rendu Vulkan, son SDL3, vidéos) est dans `docs/portage_natif.md`.

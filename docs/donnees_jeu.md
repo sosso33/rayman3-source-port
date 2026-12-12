@@ -65,7 +65,9 @@ Conséquences :
   ordre diffère entre Mac et PC : à traiter comme un ensemble.
 - Il existe des **tables de décalages non relogés** dans la zone, absentes du `.ptr` (crush, Mac 0xfda88) : en
   64 bits, ces décalages changent aussi et devront être traduits.
-- En-tête de niveau (zone) : +0 mot comparé à une globale (lien avec la somme de contrôle du fix, à établir) ;
+- En-tête de niveau (zone) : +0 `PLD_tdstLevelHeader.ulFixChecksum`, comparé à la somme de contrôle du fixe ; jamais
+  égal dans les niveaux Mac, d'où le message « level checksum doesn't match » sans conséquence
+  (`bugs_originaux.md`, « Données du jeu ») ;
   +4 signature 0x36c, 0x1c3, 0xb2, version 2 ; +0x14 date (44 octets) ; +0x3c tailles de mémoire ; +0x48 chemin.
 
 ## Autres ressources
@@ -76,11 +78,11 @@ Conséquences :
 | Textures | Mac `tex16.cnt`, `tex32.cnt` (2 451 entrées) ; PC une archive par CD, `tex*_1.cnt` (CD 1) et `tex*_2.cnt` (CD 2), 630 doublons identiques, 1 399 noms ; 1 052 entrées en plus sur Mac, aucune visée par les niveaux (relevé partiel) | ouvrir `_1` et `_2` et fusionner ; clé `dossier\nom` sans casse ; 16 ou 32 bits selon la configuration |
 | Images GF | même format ; tramage 32→16 bits refait (±1 à 2 niveaux), quelques retouches | un seul décodeur ; sur hôte petit-boutiste, plans lus dans l'ordre |
 | Sons (`.hxc`, `.bnh`, `.hst`, `.hos`) | identiques, petit-boutistes ; usnd retourne sur Mac ; casse des noms différente | lire tel quel, noms sans casse |
-| Vidéos | PC Bink `.bik` 320×400 (1 ou 5 pistes audio) ; Mac MPEG-4/AAC `.mov`/`.mp4`, 7 vidéos multilingues en image seule + `_1.._5.mp3` + `.smil` | couche vidéo abstraite, nom logique `xxx.bik` résolu selon les fichiers présents (FFmpeg lit Bink) |
+| Vidéos | PC Bink `.bik` 320×400 (1 piste audio, ou 5 pour les films parlés : une par langue, `portage_natif.md`, « Vidéos ») ; Mac MPEG-4/AAC `.mov`/`.mp4`, 7 vidéos multilingues en image seule + `_1.._5.mp3` + `.smil` | couche vidéo abstraite, nom logique `xxx.bik` résolu selon les fichiers présents (FFmpeg lit Bink) |
 | Textes | Windows-1252 dans fix.lvl sur les deux, pas de MacRoman | aucune conversion |
 | `Mac Strings` | interface du portage Zonic (fourche de ressources) | à ignorer |
 | Configuration | PC `Ubi.ini` (`TexturesQuality`…) ; Mac registre émulé `Preferences Data` (XML) | fichier propre au portage |
-| `drivers/themeprog.hxb/.hxc` | Mac seulement ; l'exe PC les réclame (extraction PC incomplète, supposé) | les prendre de l'installation Mac |
+| `drivers/themeprog.hxb/.hxc` | `.hxc` identique sur Mac et PC (dossier `Drivers` de l'installateur PC) ; `.hxb` (source et listing du gestionnaire) sur Mac seulement, inutile au jeu (vérifié le 2026-12-10, `son_banques.md`) | `.hxc` de l'une ou l'autre version |
 
 Les noms de fichiers diffèrent par la casse (`Gamedatabin`/`GAMEDATABIN`) : ouvrir les fichiers sans tenir compte de
 la casse.

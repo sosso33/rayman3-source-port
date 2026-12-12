@@ -292,7 +292,9 @@ l'émulation du portage, `port/glue/d3d8.c`) doit reproduire ces écarts :
   IndirectX prend la taille du format de sommets courant, Direct3D répéterait le premier sommet (quad invisible).
 - `GLI_DX8_bCopyBitmapToSurface` (0xfdd50, `src/gli/gli_dx8.c`) : images 8888 (et 16 bits) des fichiers GF du Mac
   passées à `D3DXLoadSurfaceFromMemory` en **mots du PowerPC** (octets A, R, G, B), alors que Direct3D attend des mots
-  petit-boutistes (B, G, R, A) ; les images 888 sont, elles, en B, G, R.
+  petit-boutistes (B, G, R, A) ; les images 888 aussi, en R, G, B (lues par IndirectX comme un mot gros-boutiste),
+  là où Direct3D attend B, G, R (corrigé le 2026-12-10, commit ef02353 : on les avait d'abord crues en B, G, R, ce
+  qui échangeait rouge et bleu ; `docs/portage_natif.md`, « Lums rouges bleus »).
 
 ## Entrées retirées
 
