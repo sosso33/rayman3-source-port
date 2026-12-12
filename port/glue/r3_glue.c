@@ -118,6 +118,51 @@ void R3GLUE_vSyncHostState(void)
 
 ubiS32 WinMain(void *hInstance, void *hPrevInstance, char *szCmdLine, ubiS32 lCmdShow);
 
+/* --help (ou -h) : aide du portage, écrite avant toute initialisation ; le jeu ne démarre pas */
+static const char r3glue_c_szHelp[] =
+    "Rayman 3 - portage natif (décompilation fonctionnelle de la version Mac 1.0.2)\n"
+    "\n"
+    "Usage : r3 [--help]\n"
+    "  Les autres arguments sont passés au jeu comme sa ligne de commande (sans effet connu : le\n"
+    "  portage Mac ne la lisait pas ; « -level:NOM » ne fait rien, voir R3_LEVEL).\n"
+    "\n"
+    "Dossiers\n"
+    "  R3_DATA_DIR=DIR       données du jeu (dossier « Data » d'une installation Mac, ou données PC) ;\n"
+    "                        par défaut le dossier de l'exécutable\n"
+    "  R3_USER_DIR=DIR       réglages et sauvegardes ; par défaut ~/Library/Application Support/Rayman3\n"
+    "\n"
+    "Réglages : <R3_USER_DIR>/Preferences/Rayman3Port.ini, section [Rayman3]\n"
+    "  Width, Height, BitDepth   résolution (aussi réglable dans le menu du jeu)\n"
+    "  FullScreen=0|1            plein écran (aussi Option+Entrée ou Cmd+Ctrl+F en jeu)\n"
+    "  MaxFPS=N                  images par seconde au plus (60 ; 0 : sans limite)\n"
+    "  FrameRateLimit=N          limiteur de cadence du jeu lui-même (60)\n"
+    "  LanguageCode=NN           langue des textes (00 anglais, 01 français...)\n"
+    "  PCVideosDir=DIR           films .bik de la version PC, préférés à ceux du Mac\n"
+    "  VideoSource=mac           garder les films du Mac même si les .bik sont là\n"
+    "\n"
+    "Variables d'environnement utiles\n"
+    "  R3_LEVEL=NOM            charger ce niveau directement (ex. Wood_10), après le menu\n"
+    "  R3_NO_VIDEO=1           sauter les films\n"
+    "  R3_VIDEO_PC_DIR=DIR     comme PCVideosDir ; R3_VIDEO_SOURCE=mac comme VideoSource\n"
+    "  R3_SOUND_LANG=xx        langue des voix (en, fr, de, es, it ; en par défaut)\n"
+    "  R3_SOUND_3D=0           sons sans spatialisation\n"
+    "  R3_MAX_FPS=N            comme MaxFPS\n"
+    "  R3_VK_NOVSYNC=1         sans synchronisation verticale\n"
+    "  R3_BUSY_WAIT=1          attente active entre les images (passive par défaut)\n"
+    "\n"
+    "Mise au point (liste complète et sorties : docs/portage_natif.md)\n"
+    "  R3_RENDER_STATS=1       images/s, temps du processeur et du GPU, pipelines\n"
+    "  R3_SOUND_STATS=1        thèmes musicaux et voix\n"
+    "  R3_TRACE_VIDEO=1        films : fichiers, format, fin\n"
+    "  R3_TRACE_EXIT=1         cause de la sortie du jeu\n"
+    "  R3_INPUT_SCRIPT=FICHIER entrées scriptées (« 3 press Space », « +1 press Escape »...)\n"
+    "  R3_RENDER_CAPTURE=N,... et R3_RENDER_CAPTURE_DIR=DIR : images N en PNG\n"
+    "  R3_VIDEO_NOW=VideoN     jouer un film à la sortie du niveau (R3_VIDEO_NOW_TRAME=N)\n"
+    "  R3_VK_NOSPEC=1, R3_VK_NOLOADCLEAR=1 : rendu comme avant les optimisations (comparaison)\n"
+    "  R3_VK_VALIDATION=1      couches de validation Vulkan\n"
+    "\n"
+    "Pilotes SDL : SDL_VIDEO_DRIVER=dummy (sans fenêtre), SDL_AUDIO_DRIVER=dummy (sans son).\n";
+
 /* Point d'entrée natif : ce que faisait CMacGame avant d'appeler WinMain (le vrai démarrage du jeu, src/main/
  * main_v16.c : fenêtre, sémaphore de dessin, initialisations, Direct3D, boucle principale, libérations). La ligne
  * de commande reprend les arguments (ex. « -level:<niveau> »). */
@@ -131,6 +176,11 @@ int main(int argc, char **argv)
     int i;
 
     /* sortie par ligne : le journal reste lisible même si le processus est arrêté de force (tools/native/run.sh) */
+    for (i = 1; i < argc; i++)
+        if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
+            printf("%s", r3glue_c_szHelp);
+            return 0;
+        }
     setvbuf(stdout, NULL, _IOLBF, 0);
     R3SYS_InstallExitTrace();
     for (i = 1; i < argc && n + 2 < sizeof szCmdLine; i++) {

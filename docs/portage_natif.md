@@ -209,6 +209,8 @@ d'emplacements :
   tampons circulaires de sommets, index et uniformes par image en vol (2) ; textures envoyées par un tampon de
   transit avant l'image ; tampon arrière hors écran à la résolution du jeu, copié à l'échelle dans la chaîne
   d'échange. Variables : `R3_VK_VALIDATION=1` (avec `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` sous Homebrew),
+  `r3 --help` (ou `-h`, `port/glue/r3_glue.c`) résume dossiers, réglages de l'ini et variables utiles, puis sort
+  sans démarrer le jeu.
   `R3_VK_NOVSYNC=1`, `R3_RENDER_STATS=1` (images par seconde, temps du dorsal et du GPU, pipelines et durée de
   leur création), `R3_VK_NOSPEC=1` (nuanceur de points non spécialisé), `R3_VK_NOLOADCLEAR=1` (effacements par
   `vkCmdClearAttachments` seulement) ; les deux dernières pour comparer.
