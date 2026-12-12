@@ -19,8 +19,10 @@ Les questions ouvertes du projet sont de cinq sortes :
   qu'en natif ;
 * **des choses à confirmer en jouant** : des corrections faites, prouvées sur des instantanés, mais pas encore vues par
   un joueur ;
-* **des contradictions entre documents**, relevées en écrivant ce manuel. Elles ne sont pas tranchées ici : le manuel
-  n'est pas une source, et c'est dans `docs/` qu'elles devront être réglées.
+* **des contradictions entre documents**, relevées en écrivant ce manuel le 12 décembre. Elles ont été **tranchées
+  dans `docs/`** le même jour, chacune en revenant aux données ou au code ; ce chapitre, régénéré après, dit ce qui en
+  est sorti. Les chapitres 1 à 12, eux, restent à l'instantané `cd3b67b` et portent encore certains des anciens
+  énoncés (liste plus bas).
 
 ## En détail
 
@@ -51,16 +53,21 @@ D'après `docs/portage_natif.md` (« Premières parties jouées ») :
 
 ### Rôles devinés et structures incomplètes
 
-* **Les modes du moteur** : leurs valeurs sont celles de l'original, mais leurs noms diffèrent d'un fichier à l'autre
-  (`src/main/main.c` contre `src/gam/gam_level.c`), et plusieurs sont « supposé » (chapitre 2).
+* **Les modes du moteur** : leurs valeurs sont celles de l'original. Le mode 9 est « en jeu » : `fn_vChooseTheGoodInit`
+  (`src/gam/gam_level.c`) y passe à la fin de chaque initialisation, et `src/main/main.c` le nomme désormais ainsi
+  (il l'appelait « changement de niveau »). Les modes 2 (arrêt, posé quand la sortie est demandée), 3, 6, 8 et 10
+  gardent des noms « supposé » (chapitre 2).
 * **L'IA** : types de nœuds et de valeurs « supposé » ; cibles inconnues des nœuds 21, 26, 28, 31, 35 et des variables 14
   et 23 (chapitre 4).
-* **Les données** : le mot +0 de l'en-tête d'un niveau ; `GLI_BIG_GLOBALS->ulUnknown5a594` ; les blocs de dynamique, de
+* **Les données** : `GLI_BIG_GLOBALS->ulUnknown5a594` ; les blocs de dynamique, de
   compte rendu et d'entrée SAI connus seulement par leur taille HD ; 25 en-têtes à vues partielles avec bourrage « à
   revoir » ; plusieurs vues d'une même structure (secteurs, caméras, objets de collision, cinématiques, blocs de
   mémoire, micros) (chapitres 3, 5, 6 ; `README.md`, « Structures »).
-* **Le son** : plusieurs champs des banques ; le déroulé de `GetNextPart` à plusieurs parties ; l'ordre gauche/droite de
-  la stéréo sur Mac ; les noms de banques des procédures 781 et 782 ; le comportement fin d'usnd (canal, sémaphores,
+* **Le son** : plusieurs champs des banques (drapeaux 4 et 0x20 des sons, deux réels des sons, deux champs des
+  événements, premier réel des aléatoires ; les drapeaux 8, volume 3D, et 0x10, panoramique, sont établis,
+  `docs/son_banques.md` §2) ; le déroulé de `GetNextPart` à plusieurs parties, jamais lu à la main mais exécuté tel
+  quel par la machine virtuelle du portage, ce qui ôte l'obstacle (§4.3) ; l'ordre gauche/droite de la stéréo sur
+  Mac ; les noms de banques des procédures 781 et 782 ; le comportement fin d'usnd (canal, sémaphores,
   fonction de fin, vol de voix) (chapitre 9).
 * **Les vidéos** : le rôle du booléen de `PlayMovie` (chapitre 7).
 * **Les sauvegardes** : les bits d'état des niveaux (« très probablement » ceux de `global save`) ; la frontière des
@@ -89,28 +96,35 @@ D'après `docs/portage_natif.md` (« Premières parties jouées ») :
   d'Intro_10, dont la correction n'est pas confirmée ; fines stries sur les faces presque coplanaires (chapitre 8).
 * **Plates-formes** : aucune autre que macOS arm64 n'est construite ni essayée.
 
-### Contradictions et passages périmés relevés entre les sources
+### Contradictions entre les sources : tranchées le 2026-12-12
 
-Aucun n'a été corrigé dans `docs/` pour écrire ce manuel ; ils sont listés pour qu'une prochaine passe les règle à la
-source.
+La première écriture de ce manuel (instantané `cd3b67b`) en avait relevé quinze. Toutes ont été réglées dans
+`docs/`, `README.md` et deux commentaires de code par le commit `98ae07e`, chacune revérifiée sur les données ou le
+code ; aucune n'a été tranchée ici.
 
-| sujet | ce que disent les sources | statut probable |
+| sujet | ce qui est établi | où |
 |---|---|---|
-| nombre de thèmes musicaux | 803 (`docs/son_banques.md` §4.3), 804 programmes de thème (même document, résumé), 799 programmes (`docs/portage_natif.md`, Intro_20) | non réconcilié ; peut-être des ensembles différents (thèmes de niveau, programmes en tout, programmes d'un relevé) |
-| modèle commun des thèmes | « tous sortent d'un même modèle » et un programme « hors modèle » de 4 405 octets, dans la même section | à préciser |
-| images 24 bits d'IndirectX | « en B, G, R » (`docs/bugs_originaux.md` §5) contre « R, V, B, retournées » (`docs/portage_natif.md`, corrigé le 2026-12-10) | `bugs_originaux.md` non mis à jour |
-| `SND_fn_bIsSoundPlaying` en natif | « plantage en natif », « snd.c devrait » (`docs/son_usnd.md`) contre corrigé (`docs/portage_natif.md`, commit `c1bf221`) | `son_usnd.md` non mis à jour |
-| dorsal de son | `docs/son_usnd.md` décrit SDL3 comme « ensuite » ; `docs/son_banques.md` §6.1 bis dit la VM des thèmes « étape 2 » et les thèmes joués en boucle | passages datés, dépassés par la suite des mêmes documents |
-| `drivers/themeprog.hxc` | « Mac seulement ; l'exe PC les réclame (supposé) » (`docs/donnees_jeu.md`) contre identique dans l'installateur PC, seul `.hxb` absent (`docs/son_banques.md`, vérifié le 2026-12-10) | `donnees_jeu.md` non mis à jour |
-| sons à 44 kHz de la Xbox | 10 bruitages (`docs/son_hd_xbox360.md`, résumé) contre 15 sons (même document, tableau §6) | à préciser |
-| rôle des drapeaux des sons | « effet lu en partie » (`docs/son_banques.md` §8) contre rôle établi des drapeaux 8, 0x10, 0x20 (§9) | §8 non mis à jour |
-| problèmes 64 bits connus | 229 (`README.md`, « Vérification 64 bits »), 237 → 6 (vague 15), 3 (vague 18) | chiffres datés différemment, non réconciliés |
-| bilan du banc | la section « État » du README finit à 2 674 / 2 / 448 (2026-12-08) ; la liste des vagues va jusqu'à 2 929 / 3 (2026-12-10) | ordre de la page trompeur |
-| compilation 64 bits | « Aujourd'hui, src/ ne compile pas en 64 bits » (en-tête de `docs/portage_natif.md`) | inventaire du 2026-12-08, dépassé |
-| dorsal de rendu | « dorsal null aujourd'hui » (en-tête de `port/glue/d3d8.c`) | commentaire de code périmé |
-| pistes des `.bik` | « 1 ou 5 pistes audio » (`docs/donnees_jeu.md`) contre « une piste par langue » (`docs/portage_natif.md`) | conciliables, non dit |
-| cause de l'échec de `MEC_fn_vDynamicComputeAbsoluteMatrix` | « non établie » (vague 5) contre « mémoire non initialisée dans l'original » (bilan du chargeur) | la note de la vague 5 n'a pas été reprise |
-| numérotation des modes du moteur | 9 = changement de niveau (`src/main/main.c`) contre 5 = changement de niveau, 9 = en jeu (`src/gam/gam_level.c`) | noms « supposé » des deux côtés |
+| nombre de thèmes musicaux | 804 programmes = 803 thèmes de niveau (répartis dans 59 banques, 264 thèmes distincts, recopiés dans chaque banque qui les emploie) + le gestionnaire de `themeprog.hxc` ; le « 799 » d'Intro_20 était le compte d'un relevé antérieur | `docs/son_banques.md` §4.3 ; `docs/portage_natif.md`, Intro_20 |
+| modèle commun des thèmes | pas tous : 664 suivent le modèle, 97 une variante de 661 octets à une partie, 42 sont écrits à la main (Intro_10 à Intro_20, Sk8, Menu_00, Staff, Tower_40) ; la machine virtuelle exécute les 803 | `docs/son_banques.md` §4.3 |
+| images 24 bits d'IndirectX | en R, G, B, lues comme un mot gros-boutiste ; « B, G, R » était l'hypothèse corrigée le 2026-12-10 (commit `ef02353`) | `docs/bugs_originaux.md` §5 |
+| `SND_fn_bIsSoundPlaying` en natif | corrigé le 2026-12-11 (commit `c1bf221`) | `docs/son_usnd.md`, « Portage 64 bits » |
+| dorsal de son, VM des thèmes | dorsal `sdl3` depuis le 2026-12-10 (`null` reste le défaut de `build.sh`) ; VM des thèmes faite, partie de sortie le 2026-12-11 | `docs/son_usnd.md` ; `docs/son_banques.md` §6.1 bis |
+| `drivers/themeprog.hxc` | identique sur Mac et PC ; seul `themeprog.hxb`, inutile au jeu, est propre au Mac | `docs/donnees_jeu.md` |
+| sons à 44 kHz de la Xbox | 15 : les 6 déjà à 44 kHz sur Mac et 9 montés (5 `OI_Diamond*`, `AWb_RiverMedium01`, trois `BA_AirSpray`) | `docs/son_hd_xbox360.md` |
+| drapeaux des sons | 8 : volume 3D ; 0x10 : panoramique (même test sur PC) ; 4 et 0x20 restent ouverts | `docs/son_banques.md` §2 et §8 |
+| problèmes 64 bits connus | 229 à la création de `check64.py`, 237 au début de la vague 15, 6 après, 3 depuis la vague 18, tous dans `src/mnc/mnc.c` | `README.md`, « Vérification 64 bits » ; `tools/check64_base.txt` |
+| bilan du banc | dernière suite complète : 2 929 identiques, 3 en échec expliqués (2026-12-10) ; les vagues 21, 22 et les corrections natives sont vérifiées fonction par fonction, sans nouvelle suite | `README.md`, fin de « État » |
+| compilation 64 bits | l'en-tête de `docs/portage_natif.md` est daté : `src/` compile et tourne en natif depuis la vague 15 | `docs/portage_natif.md`, en-tête |
+| dorsal de rendu | dorsals `vulkan` (défaut) et `null` | en-tête de `port/glue/d3d8.c` |
+| pistes des `.bik` | 1 piste, ou 5 pour les films parlés (une par langue) | `docs/donnees_jeu.md` |
+| mot +0 de l'en-tête d'un niveau | `PLD_tdstLevelHeader.ulFixChecksum`, jamais égal à la somme du fixe dans les niveaux Mac (message sans conséquence) | `docs/donnees_jeu.md` ; `docs/bugs_originaux.md`, « Données du jeu » |
+| échec de `MEC_fn_vDynamicComputeAbsoluteMatrix` | mémoire non initialisée de l'original (`MAT_fn_vCompose`, type tiré au hasard par le banc) ; la note « non établie » de la vague 5 est annotée | `README.md` ; `docs/bugs_originaux.md` |
+| modes du moteur | 9 = en jeu ; `src/main/main.c` corrigé (nom de macro seulement, valeur inchangée) | `src/main/main.c`, `src/gam/gam_level.c` |
+
+**Ce que les chapitres 1 à 12 disent encore à l'ancienne** (instantané `cd3b67b`, non régénérés) : le chapitre 2 sur
+les noms des modes, le chapitre 3 sur le mot +0 de l'en-tête (« à établir »), le chapitre 8 sur l'ordre des images
+24 bits (signalé comme contradiction), le chapitre 9 sur le nombre et le modèle des thèmes, les drapeaux des sons et
+`SND_fn_bIsSoundPlaying`. Le tableau ci-dessus l'emporte ; une régénération complète les alignera.
 
 ### Ce qui a été écarté
 
