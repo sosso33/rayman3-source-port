@@ -335,6 +335,8 @@ void R3HOST_Quit(void)
 /* Titre : celui du jeu, suivi d'un suffixe du portage (compteur d'images, R3HOST_WindowSetTitleSuffix) */
 static char r3h_szTitle[256], r3h_szTitleSuffix[64];
 
+static int r3h_bLoadVulkan(void);
+
 int R3HOST_WindowCreate(const char *szTitle, int iWidth, int iHeight, int bFullScreen)
 {
     SDL_WindowFlags ulFlags = SDL_WINDOW_HIGH_PIXEL_DENSITY | (bFullScreen ? SDL_WINDOW_FULLSCREEN : 0);
@@ -353,7 +355,12 @@ int R3HOST_WindowCreate(const char *szTitle, int iWidth, int iHeight, int bFullS
         }
     }
     SDL_strlcpy(r3h_szTitle, szTitle ? szTitle : "", sizeof r3h_szTitle);
-    r3h_p_stWindow = SDL_CreateWindow(szTitle, w, h, ulFlags);
+    /* Vulkan d'emblée si le chargeur est là : la recréer pour Vulkan ensuite (R3HOST_VulkanCreateSurface) laissait, en
+     * plein écran, l'espace plein écran de macOS à la première fenêtre (écran gris) et le jeu dans la seconde */
+    if (r3h_bLoadVulkan())
+        r3h_p_stWindow = SDL_CreateWindow(szTitle, w, h, ulFlags | SDL_WINDOW_VULKAN);
+    if (r3h_p_stWindow == NULL)               /* pilote vidéo sans Vulkan (dummy…) */
+        r3h_p_stWindow = SDL_CreateWindow(szTitle, w, h, ulFlags);
     return r3h_p_stWindow != NULL;
 }
 
@@ -550,7 +557,7 @@ int R3HOST_VulkanCreateSurface(void *p_vInstance, uint64_t *p_ullSurface)
     VkSurfaceKHR stSurface = 0;
     if (r3h_p_stWindow == NULL || !r3h_bLoadVulkan())
         return 0;
-    if (!(SDL_GetWindowFlags(r3h_p_stWindow) & SDL_WINDOW_VULKAN)) {
+    if (!(SDL_GetWindowFlags(r3h_p_stWindow) & SDL_WINDOW_VULKAN)) {   /* repli : fenêtre créée sans Vulkan */
         SDL_WindowFlags ulFlags = SDL_GetWindowFlags(r3h_p_stWindow) &
                                   (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_RESIZABLE);
         char szTitle[256];
