@@ -213,11 +213,14 @@ d'emplacements :
   sans démarrer le jeu.
   Réglages du portage (`\Preferences\Rayman3Port.ini` du dossier de l'utilisateur, section `[Rayman3]`,
   `port/win32_config.c`) : créé au premier lancement avec toutes les clés à leur valeur par défaut et commentées
-  (Width, Height, BitDepth, VideoOption0, FullScreen, MaxFPS, FrameRateLimit, LanguageCode, PCVideosDir,
+  (Width, Height, BitDepth, VideoOption0, FullScreen, MaxFPS, ShowFPS, FrameRateLimit, LanguageCode, PCVideosDir,
   VideoSource) ; un fichier existant n'est jamais touché par le portage. `--set Clé=Valeur` (ou `--set=Clé=Valeur`,
   répétable) remplace une valeur pour ce lancement seulement, sans écrire le fichier ; si le jeu écrit la clé pendant
   la partie (menu des options, plein écran), son écriture l'emporte. Une clé inconnue est signalée et appliquée ;
   une option mal formée arrête le lancement (code 2) avant toute création de fichier.
+  `ShowFPS=1` (ou `--set ShowFPS=1`) : images présentées par seconde et durée moyenne d'une image dans le titre de
+  la fenêtre (« Rayman III — 60 images/s (16.7 ms) »), mis à jour deux fois par seconde (`port/glue/d3d8.c`, suffixe
+  du titre tenu par l'hôte : `R3HOST_WindowSetTitleSuffix`).
   `R3_VK_NOVSYNC=1`, `R3_RENDER_STATS=1` (images par seconde, temps du dorsal et du GPU, pipelines et durée de
   leur création), `R3_VK_NOSPEC=1` (nuanceur de points non spécialisé), `R3_VK_NOLOADCLEAR=1` (effacements par
   `vkCmdClearAttachments` seulement) ; les deux dernières pour comparer.

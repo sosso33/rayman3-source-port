@@ -142,6 +142,7 @@ static const char r3glue_c_szHelp[] =
     "  Width, Height, BitDepth   résolution (aussi réglable dans le menu du jeu)\n"
     "  FullScreen=0|1            plein écran (aussi Option+Entrée ou Cmd+Ctrl+F en jeu)\n"
     "  MaxFPS=N                  images par seconde au plus (60 ; 0 : sans limite)\n"
+    "  ShowFPS=0|1               compteur d'images par seconde dans le titre de la fenêtre\n"
     "  FrameRateLimit=N          limiteur de cadence du jeu lui-même (60)\n"
     "  LanguageCode=NN           langue des textes (00 anglais, 01 français...)\n"
     "  PCVideosDir=DIR           films .bik de la version PC, préférés à ceux du Mac\n"

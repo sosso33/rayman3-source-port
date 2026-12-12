@@ -27,6 +27,7 @@ void R3HOST_Quit(void);
  * et la souris rendue en coordonnées logiques. Plein écran : celui du bureau, sans changement de mode de l'écran. */
 int R3HOST_WindowCreate(const char *szTitle, int iWidth, int iHeight, int bFullScreen);
 void R3HOST_WindowSetTitle(const char *szTitle);
+void R3HOST_WindowSetTitleSuffix(const char *szSuffix);   /* ajouté au titre (ex. compteur d'images) ; "" : aucun */
 void R3HOST_WindowGetSize(int *p_iWidth, int *p_iHeight);   /* taille logique */
 int R3HOST_WindowIsFullScreen(void);
 void R3HOST_WindowSetFullScreen(int bFullScreen);

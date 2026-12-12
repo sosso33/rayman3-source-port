@@ -47,6 +47,7 @@ static const r3_tdstSetting r3_a_stSettings[] = {
     {"VideoOption0", "0", "option d'affichage rangée par le menu du jeu (rôle inconnu)"},
     {"FullScreen", "0", "plein écran (1) ou fenêtre (0) ; aussi Option+Entrée ou Cmd+Ctrl+F en jeu"},
     {"MaxFPS", "60", "images par seconde au plus, à la présentation (0 : sans limite)"},
+    {"ShowFPS", "0", "compteur d'images par seconde dans le titre de la fenêtre (1)"},
     {"FrameRateLimit", "60", "limiteur de cadence du jeu lui-même"},
     {"LanguageCode", "00", "langue des textes (00 anglais, 01 français...)"},
     {"PCVideosDir", "", "dossier des films .bik de la version PC, préférés aux films du Mac (vide : aucun ;\r\n"

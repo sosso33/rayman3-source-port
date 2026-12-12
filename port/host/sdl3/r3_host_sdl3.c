@@ -332,6 +332,9 @@ void R3HOST_Quit(void)
     SDL_Quit();
 }
 
+/* Titre : celui du jeu, suivi d'un suffixe du portage (compteur d'images, R3HOST_WindowSetTitleSuffix) */
+static char r3h_szTitle[256], r3h_szTitleSuffix[64];
+
 int R3HOST_WindowCreate(const char *szTitle, int iWidth, int iHeight, int bFullScreen)
 {
     SDL_WindowFlags ulFlags = SDL_WINDOW_HIGH_PIXEL_DENSITY | (bFullScreen ? SDL_WINDOW_FULLSCREEN : 0);
@@ -349,6 +352,7 @@ int R3HOST_WindowCreate(const char *szTitle, int iWidth, int iHeight, int bFullS
             h = (int)(h * dScale);
         }
     }
+    SDL_strlcpy(r3h_szTitle, szTitle ? szTitle : "", sizeof r3h_szTitle);
     r3h_p_stWindow = SDL_CreateWindow(szTitle, w, h, ulFlags);
     return r3h_p_stWindow != NULL;
 }
@@ -389,10 +393,26 @@ static void r3h_vLogicalRect(float *p_fScale, float *p_fX, float *p_fY)
     *p_fY = ((float)h - (float)r3h_iLogH * fScale) * 0.5f;
 }
 
+
+static void r3h_vApplyTitle(void)
+{
+    char sz[sizeof r3h_szTitle + sizeof r3h_szTitleSuffix];
+    if (r3h_p_stWindow == NULL)
+        return;
+    SDL_snprintf(sz, sizeof sz, "%s%s", r3h_szTitle, r3h_szTitleSuffix);
+    SDL_SetWindowTitle(r3h_p_stWindow, sz);
+}
+
 void R3HOST_WindowSetTitle(const char *szTitle)
 {
-    if (r3h_p_stWindow)
-        SDL_SetWindowTitle(r3h_p_stWindow, szTitle);
+    SDL_strlcpy(r3h_szTitle, szTitle ? szTitle : "", sizeof r3h_szTitle);
+    r3h_vApplyTitle();
+}
+
+void R3HOST_WindowSetTitleSuffix(const char *szSuffix)
+{
+    SDL_strlcpy(r3h_szTitleSuffix, szSuffix ? szSuffix : "", sizeof r3h_szTitleSuffix);
+    r3h_vApplyTitle();
 }
 
 void R3HOST_WindowGetSize(int *p_iWidth, int *p_iHeight)

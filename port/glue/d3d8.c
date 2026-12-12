@@ -28,6 +28,7 @@
 #include "../sys/r3_sys.h"
 
 void *R3HOST_WindowNative(void);
+void R3HOST_WindowSetTitleSuffix(const char *szSuffix);
 
 /* <stdio.h> vient de src/platform/r3_port.h (snprintf) */
 void *calloc(R3_size_t ulCount, R3_size_t ulSize);
@@ -1207,6 +1208,34 @@ static void r3d_vLimitFrameRate(void)
     ullNext += ullPeriod;
 }
 
+/* Compteur d'images dans le titre de la fenêtre (réglage « ShowFPS » de Rayman3Port.ini, 0 par défaut ; aussi
+ * r3 --set ShowFPS=1) : images présentées par seconde et durée moyenne, mis à jour deux fois par seconde. */
+static void r3d_vShowFrameRate(void)
+{
+    static int iOn = -1;
+    static uint64_t ullStart;
+    static uint32_t ulFrames;
+    uint64_t ullNow;
+    if (iOn < 0)
+        iOn = GetPrivateProfileIntA("Rayman3", "ShowFPS", 0, "\\Preferences\\Rayman3Port.ini") != 0;
+    if (!iOn)
+        return;
+    ullNow = R3SYS_TimeMonotonicUs();
+    if (ullStart == 0) {
+        ullStart = ullNow;
+        return;
+    }
+    ulFrames++;
+    if (ullNow - ullStart >= 500000u) {
+        char sz[64];
+        double dSec = (double)(ullNow - ullStart) / 1e6;
+        snprintf(sz, sizeof sz, " — %.0f images/s (%.1f ms)", ulFrames / dSec, 1000.0 * dSec / ulFrames);
+        R3HOST_WindowSetTitleSuffix(sz);
+        ullStart = ullNow;
+        ulFrames = 0;
+    }
+}
+
 static DX8_HRESULT r3d_lPresent(IDirect3DDevice8 *p, const void *a, const void *b, void *c, const void *dd)
 {
     r3d_tdstDevice *d = R3D_M_DEV(p);
@@ -1214,6 +1243,7 @@ static DX8_HRESULT r3d_lPresent(IDirect3DDevice8 *p, const void *a, const void *
     R3D_M_STAT("Present");
     R3REN_Present();
     r3d_vLimitFrameRate();
+    r3d_vShowFrameRate();
     d->ulFrame++;
     R3OBJ_vEachFrame();        /* R3_OBJ_HIDE (port/glue/r3_objdiag.c) */
     R3TP_vEachFrame(d->ulFrame);   /* R3_TELEPORT, R3_DRIVERINFO (port/glue/r3_teleport.c) */
