@@ -64,7 +64,7 @@ peut-être déjà :
 Un lieu revient souvent : **Intro_15**, le premier niveau où l'on contrôle vraiment Rayman. On y voit une
 cinématique où Murfy, le petit personnage volant qui sert de guide, explique les commandes ; des plateaux
 entourés d'une eau qui reflète le ciel ; une porte de bois flanquée de piliers ; un tutoriel qui affiche
-« To jump, press the jump button. » et bloque Rayman tant qu'il n'a pas sauté. C'est aussi le niveau où le
+« To jump, press the jump button. », sans empêcher Rayman de se déplacer. C'est aussi le niveau où le
 portage natif a buté le plus souvent, et presque chaque partie du moteur y a laissé une trace : la caméra, l'IA
 de Murfy, le son des répliques, le reflet de l'eau, le chargeur de données. Quand un chapitre présente un
 mécanisme, il dira souvent où on le voit dans Intro_15.

@@ -37,7 +37,8 @@ La structure des entrées du fixe, `IPT_tdstInput`, fait 0x1adc octets (6 876) d
 vague 17 (`docs/portage_natif.md`, « Chargeur natif : étude » et vague 17).
 
 Les noms d'actions sont dans `fix.lvl` : par exemple, la touche de saut est C (DIK 0x2E, `Key_Sauter`), et le tutoriel
-du début d'Intro_15 bloque Rayman tant qu'on n'a pas sauté (`docs/portage_natif.md`, « Vol plané »). La page Options >
+du début d'Intro_15 affiche l'aide au saut sans bloquer Rayman (`docs/portage_natif.md`, « Vol plané », corrigé le
+2026-12-12). La page Options >
 Keyboard de l'original donne : saut C (maintenu en l'air : vol plané), frappe Espace (maintenue : coup chargé), visée
 Ctrl, observation X, roulade W, menu Échap (`README.md`, « Banc sur états de jeu réels »).
 

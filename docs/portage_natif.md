@@ -728,8 +728,9 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   de la mécanique à l'image suivante). Assembleur PowerPC inchangé pour les deux. Fonction 298
   `fn_p_stComputeRebondVector` (0x42180, k·(V − 2(V·N)N), rebond d'une vitesse sur une paroi) écrite et vérifiée au
   banc. Pour les parties
-  scriptées : la touche de saut est C (DIK 0x2E, `Key_Sauter` de `fix.lvl`) ; le tutoriel du début d'Intro_15 bloque
-  Rayman tant qu'on n'a pas sauté.
+  scriptées : la touche de saut est C (DIK 0x2E, `Key_Sauter` de `fix.lvl`) ; le tutoriel du début d'Intro_15 affiche
+  « To jump, press the jump button. » sans bloquer Rayman (corrigé le 2026-12-12 : on l'avait d'abord cru bloquant,
+  d'après une lecture erronée du code ; en jeu, Rayman se déplace pendant l'affichage).
 - **Effets, cibles et score qui ne s'affichaient pas** (objets cassés, tirs des hoodlums, indicateur de visée,
   « +10 », compteur) : les 29 tables de méthodes AGO3 avaient 73 emplacements nuls (Process, Display, DesInit,
   Kill_Enabled non écrits). Sans Process, les cibles (AGO3_Target, AGO3_OrientedTarget), recréées à chaque trame par
