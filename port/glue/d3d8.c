@@ -2114,7 +2114,8 @@ static void r3d_vWritePixel(ubiU8 *p, ubiU32 f, ubiU32 v)
  * A8R8G8B8, R, G, B pour R8G8B8). Le chargeur GF du Mac (FIL_fn_vLoadGFFromConcatFileWithoutInvertPicture) range
  * les plans du fichier (B, V, R[, A]) à rebours dans chaque point : A, R, V, B en 32 bits, R, V, B en 24 bits.
  * Lire le 24 bits en B, V, R échangeait rouge et bleu sur toutes les textures 888 (lums rouges bleus, forêt
- * violette). R3_TEX_NATIVE_WORDS=1 : mots de l'hôte (à confirmer pour les données PC). */
+ * violette). Données PC : même lecture (les GF des archives sont les mêmes octets ; couleurs identiques au Mac,
+ * vérifié le 2026-12-12). R3_TEX_NATIVE_WORDS=1 : mots de l'hôte (mise au point). */
 static int r3d_bSourceWordsBigEndian(void)
 {
     static int iBig = -1;

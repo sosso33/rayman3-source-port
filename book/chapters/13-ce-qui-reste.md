@@ -47,8 +47,10 @@ bibliothèque de Zonic, hors de l'exécutable.
 **Le chargeur.** Une seule zone de transition à la fois ; la restauration des pointeurs externes se fait sans le test
 de plage du déchargement d'origine ; les tailles de la table des types sont reprises du Mac pour les données PC.
 
-**Les données PC.** Les deux archives de textures par CD sont à réunir ; un fichier de carte d'éclairage n'a pas été
-trouvé dans l'arborescence PC ; l'ordre des octets des images source sur données PC est à vérifier.
+**Les données PC.** Réglé le 12 décembre : le jeu se lance sur une installation PC. Les deux archives de textures par
+CD sont réunies à la volée en une archive virtuelle (la carte d'éclairage « introuvable » était dedans), les couleurs
+sont les mêmes qu'avec les données Mac, et les films Bink remplacent les films Mac absents (`docs/portage_natif.md`,
+« Données PC »).
 
 **La mémoire.** Le gros bloc « binaire » de l'original sert peut-être moins avec le chargeur natif : à mesurer avant
 d'y toucher. Le surcoût des données en 64 bits n'a pas été mesuré. Le pic de mémoire du pilote Metal à chaque

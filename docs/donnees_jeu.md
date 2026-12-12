@@ -75,7 +75,7 @@ Conséquences :
 | Ressource | Mac / PC | Chargeur portable |
 |---|---|---|
 | Archives `.cnt` | même format, **petit-boutiste sur les deux** (le Mac retourne à la lecture) | un seul lecteur |
-| Textures | Mac `tex16.cnt`, `tex32.cnt` (2 451 entrées) ; PC une archive par CD, `tex*_1.cnt` (CD 1) et `tex*_2.cnt` (CD 2), 630 doublons identiques, 1 399 noms ; 1 052 entrées en plus sur Mac, aucune visée par les niveaux (relevé partiel) | ouvrir `_1` et `_2` et fusionner ; clé `dossier\nom` sans casse ; 16 ou 32 bits selon la configuration |
+| Textures | Mac `tex16.cnt`, `tex32.cnt` (2 451 entrées) ; PC une archive par CD, `tex*_1.cnt` (CD 1) et `tex*_2.cnt` (CD 2), 630 doublons identiques, 1 399 noms ; 1 052 entrées en plus sur Mac, aucune visée par les niveaux (relevé partiel) | ouvrir `_1` et `_2` et fusionner ; clé `dossier\nom` sans casse ; 16 ou 32 bits selon la configuration. **Fait** (2026-12-12) : archive virtuelle fusionnée, `port/r3_cnt.c` (`portage_natif.md`, « Données PC ») |
 | Images GF | même format ; tramage 32→16 bits refait (±1 à 2 niveaux), quelques retouches | un seul décodeur ; sur hôte petit-boutiste, plans lus dans l'ordre |
 | Sons (`.hxc`, `.bnh`, `.hst`, `.hos`) | identiques, petit-boutistes ; usnd retourne sur Mac ; casse des noms différente | lire tel quel, noms sans casse |
 | Vidéos | PC Bink `.bik` 320×400 (1 piste audio, ou 5 pour les films parlés : une par langue, `portage_natif.md`, « Vidéos ») ; Mac MPEG-4/AAC `.mov`/`.mp4`, 7 vidéos multilingues en image seule + `_1.._5.mp3` + `.smil` | couche vidéo abstraite, nom logique `xxx.bik` résolu selon les fichiers présents (FFmpeg lit Bink) |

@@ -18,6 +18,7 @@
 #include "sys/r3_sys.h"
 
 typedef R3SYS_File R3_FILE;     /* le FILE du jeu est opaque (src/platform/r3_port.h) */
+R3SYS_File *R3_p_stOpenSplitConcatFile(const char *szHost);   /* port/r3_cnt.c */
 
 /* ---- Flux (fopen…) ---- */
 /* R3_TRACE_FILES=1 : chaque ouverture (chemin du jeu → chemin de l'hôte, réussite) sur la sortie d'erreur */
@@ -61,6 +62,8 @@ R3_FILE *R3_fopen(const char *szName, const char *szMode)
         r3_vMakeUserParents(szHost);
         f = R3SYS_FileOpen(szHost, szMode);
     }
+    if (f == NULL && strchr(szMode, 'r') && !strchr(szMode, '+'))
+        f = R3_p_stOpenSplitConcatFile(szHost);   /* données PC : X.cnt absent, X_1.cnt et X_2.cnt fusionnés */
     r3_vTraceOpen("fopen", szName, szHost, f != NULL);
     return f;
 }

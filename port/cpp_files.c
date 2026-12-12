@@ -201,7 +201,11 @@ uint8_t R3_CFile_FileExists(const r3_tdstCFile *f)
     if (!R3_bHostPath(f->szPath, szHost, sizeof szHost))
         return 0;
     R3SYS_PathStat(szHost, &st);
-    return st.bExists && !st.bIsDir;
+    if (st.bExists)
+        return !st.bIsDir;
+    /* film Mac absent (données PC) : le .bik de même nom en tient lieu (VIDSPE_fn_vPlayVideoNow cherche .smil, .mov,
+     * .mp4 avant d'appeler PlayMovie) */
+    return R3MOV_bPcStandIn(f->szPath[0] == '/' ? f->szPath : szHost) != 0;
 }
 
 /* ---- CMacFilePath : chemin du jeu → chemin « Mac » (ici : chemin de l'hôte) ---- */

@@ -600,7 +600,7 @@ Problèmes ouverts :
   `fn_vSectInfoCopyClone`, `fn_ucSetFieldOrientation`, `fn_ucSetFieldSystemDate/Time` ;
 - une seule zone de transition à la fois ; restauration des pointeurs externes sans le test de plage ;
 - données PC : `tex16.cnt` / `tex32.cnt` absents (PC : `tex*_1.cnt`, `tex*_2.cnt`, à réunir) ; `drivers`, `Mac Strings`
-  absents de l'arborescence PC ; `\lightmap\lm.gf` introuvable ;
+  absents de l'arborescence PC ; `\lightmap\lm.gf` introuvable. **Réglé le 2026-12-12**, section « Données PC » ;
 - son : la 3D du dorsal SDL3 attend que les super-objets ne passent plus par des entiers de 32 bits dans les rappels
   du jeu.
 
@@ -1155,6 +1155,35 @@ dorsal. Côté jeu, le pic vient des blocs temporaires du chargement et des zone
 - blocs du moteur : le bloc « binaire » (18 Mo) sert au chargement de l'original ; avec le chargeur natif, une
   partie pourrait ne plus servir (à mesurer avant d'y toucher : ce sont des tailles de l'original) ;
 - les données du niveau sont plus grosses en 64 bits (pointeurs de 8 octets) : inévitable (surcoût non mesuré).
+
+## Données PC (2026-12-12)
+
+Le jeu natif se lance sur une installation PC : `R3_DATA_DIR` = son dossier (celui qui contient `Gamedatabin` et
+`videos`). Rien à recopier ni à convertir, aucun fichier du Mac nécessaire.
+
+- **Archives de textures** : le jeu Mac ouvre `tex16.cnt` ou `tex32.cnt` ; le PC en a deux par profondeur, une par
+  CD (`tex*_1.cnt`, 984 fichiers ; `tex*_2.cnt`, 1 045), qui se recouvrent (630 fichiers en double, identiques ;
+  1 399 au total, tous présents sur Mac). Quand `X.cnt` manque pour une lecture et que `X_1.cnt` et `X_2.cnt` sont
+  là, `R3_fopen` (`port/win32_files.c`) rend un fichier virtuel (`port/r3_cnt.c`) : une table fusionnée construite en
+  mémoire (chemins réunis sans tenir compte de la casse et renumérotés, l'ordre des chemins différant entre les deux
+  archives ; fichiers de la première, puis ceux de la seconde qui n'y sont pas ; positions décalées), suivie des deux
+  archives lues en place. La couche système fournit ces fichiers faits de morceaux (`R3SYS_FileOpenParts`,
+  `port/sys/r3_sys.h`). Message : « [données PC] … : 984 + 1045 fichiers fusionnés en 1399 (21 chemins) ».
+- **Carte d'éclairage** (`lightmap\lm.gf`) : elle est dans ces archives (chemin `lightmap`) ; « introuvable » venait
+  de l'archive manquante.
+- **Couleurs** : les GF des archives PC se lisent comme ceux du Mac (mots du PowerPC dans l'émulation Direct3D) ;
+  l'écran-titre a les mêmes couleurs sur les deux données. `R3_TEX_NATIVE_WORDS` n'est pas nécessaire.
+- **Films** : le code Mac (`VIDSPE_fn_vPlayVideoNow`) cherche `Videos/<nom>_<langue>.smil`, `.mov`, `.mp4` et saute
+  le film s'il n'en trouve aucun. Pour un film Mac absent, `R3_CFile_FileExists` (`port/cpp_files.c`) répond « présent »
+  si un `.bik` de même nom existe (`R3MOV_bPcStandIn`, `port/video/common/r3_movie.c` : dossier `PCVideosDir`, à côté
+  du film, ou `videos` de l'installation PC) ; le lecteur joue alors ce `.bik`, piste de la langue tirée du nom du
+  `.smil` (`menu30_1.smil` → `menu30.bik`, piste 1 sur 5). Feral et Zonic n'existent que sur Mac : sautés.
+- **`drivers\themeprog.hxc`** absent : sans effet, le gestionnaire de thème du dorsal SDL3 est en C et lit les
+  programmes des banques de niveau (musique vérifiée dans le menu et Intro_15). **`Mac Strings`** est vide sur Mac
+  aussi.
+- Vérifié : écran-titre, Intro_15, Wood_10, Knaar_70, Sea_10, Swamp_60 (40 s chacun, captures correctes, aucun
+  message nouveau), 16 bits (`tex16` fusionné), films Ubi et menu30 ; données Mac inchangées (films Mac et `.bik` de
+  `R3_VIDEO_PC_DIR` comme avant).
 
 ## Vidéos (2026-12-11)
 

@@ -183,9 +183,76 @@ void R3SYS_LocalTime(R3SYS_DateTime *p_stDateTime)
 #include <mach-o/dyld.h>
 #endif
 
+/* Morceau d'un fichier virtuel (R3SYS_FileOpenParts) : fichier de l'hôte ouvert ou octets en mémoire */
+typedef struct r3sys_tdstPart {
+    FILE *p_stFile;                            /* NULL : p_ucData */
+    unsigned char *p_ucData;
+    int64_t llOffset, llSize, llStart;         /* llStart : position du morceau dans le fichier virtuel */
+} r3sys_tdstPart;
+
 struct R3SYS_File {
-    FILE *p_stFile;
+    FILE *p_stFile;                            /* NULL pour un fichier virtuel */
+    r3sys_tdstPart *a_stParts;
+    int lNbParts;
+    int64_t llPos, llSize;
+    int bEof;
 };
+
+R3SYS_File *R3SYS_FileOpenParts(const R3SYS_FilePart *a_stParts, int lNbParts)
+{
+    R3SYS_File *p_stFile = calloc(1, sizeof *p_stFile);
+    p_stFile->a_stParts = calloc((size_t)(lNbParts > 0 ? lNbParts : 1), sizeof(r3sys_tdstPart));
+    for (int i = 0; i < lNbParts; i++) {
+        r3sys_tdstPart *p = &p_stFile->a_stParts[i];
+        p->llOffset = a_stParts[i].llOffset;
+        p->llSize = a_stParts[i].llSize;
+        p->llStart = p_stFile->llSize;
+        p_stFile->lNbParts = i + 1;
+        if (a_stParts[i].szHostPath != NULL) {
+            p->p_stFile = fopen(a_stParts[i].szHostPath, "rb");
+            if (p->p_stFile == NULL) {
+                R3SYS_FileClose(p_stFile);
+                return NULL;
+            }
+        } else {
+            p->p_ucData = malloc((size_t)(p->llSize > 0 ? p->llSize : 1));
+            memcpy(p->p_ucData, a_stParts[i].p_vData, (size_t)p->llSize);
+        }
+        p_stFile->llSize += p->llSize;
+    }
+    return p_stFile;
+}
+
+static size_t r3sys_ulReadParts(R3SYS_File *f, void *p_vDst, size_t ulBytes)
+{
+    size_t ulDone = 0;
+    for (int i = 0; i < f->lNbParts && ulDone < ulBytes; i++) {
+        r3sys_tdstPart *p = &f->a_stParts[i];
+        int64_t llIn = f->llPos - p->llStart, llTake;
+        if (llIn < 0 || llIn >= p->llSize)
+            continue;
+        llTake = p->llSize - llIn;
+        if ((uint64_t)llTake > ulBytes - ulDone)
+            llTake = (int64_t)(ulBytes - ulDone);
+        if (p->p_stFile != NULL) {
+            size_t n;
+            if (fseeko(p->p_stFile, (off_t)(p->llOffset + llIn), SEEK_SET) != 0)
+                break;
+            n = fread((char *)p_vDst + ulDone, 1, (size_t)llTake, p->p_stFile);
+            ulDone += n;
+            f->llPos += (int64_t)n;
+            if ((int64_t)n < llTake)
+                break;
+        } else {
+            memcpy((char *)p_vDst + ulDone, p->p_ucData + llIn, (size_t)llTake);
+            ulDone += (size_t)llTake;
+            f->llPos += llTake;
+        }
+    }
+    if (ulDone < ulBytes)
+        f->bEof = 1;
+    return ulDone;
+}
 
 R3SYS_File *R3SYS_FileOpen(const char *szHostPath, const char *szMode)
 {
@@ -193,33 +260,68 @@ R3SYS_File *R3SYS_FileOpen(const char *szHostPath, const char *szMode)
     R3SYS_File *p_stFile;
     if (f == NULL)
         return NULL;
-    p_stFile = malloc(sizeof *p_stFile);
+    p_stFile = calloc(1, sizeof *p_stFile);
     p_stFile->p_stFile = f;
     return p_stFile;
 }
 
 int R3SYS_FileClose(R3SYS_File *p_stFile)
 {
-    int r = fclose(p_stFile->p_stFile);
+    int r = 0;
+    if (p_stFile->p_stFile != NULL)
+        r = fclose(p_stFile->p_stFile);
+    for (int i = 0; i < p_stFile->lNbParts; i++) {
+        if (p_stFile->a_stParts[i].p_stFile != NULL)
+            fclose(p_stFile->a_stParts[i].p_stFile);
+        free(p_stFile->a_stParts[i].p_ucData);
+    }
+    free(p_stFile->a_stParts);
     free(p_stFile);
     return r;
 }
 
-size_t R3SYS_FileRead(R3SYS_File *p_stFile, void *p_vDst, size_t ulBytes) { return fread(p_vDst, 1, ulBytes, p_stFile->p_stFile); }
-size_t R3SYS_FileWrite(R3SYS_File *p_stFile, const void *p_vSrc, size_t ulBytes) { return fwrite(p_vSrc, 1, ulBytes, p_stFile->p_stFile); }
+size_t R3SYS_FileRead(R3SYS_File *p_stFile, void *p_vDst, size_t ulBytes)
+{
+    if (p_stFile->p_stFile == NULL)
+        return r3sys_ulReadParts(p_stFile, p_vDst, ulBytes);
+    return fread(p_vDst, 1, ulBytes, p_stFile->p_stFile);
+}
+size_t R3SYS_FileWrite(R3SYS_File *p_stFile, const void *p_vSrc, size_t ulBytes)
+{
+    if (p_stFile->p_stFile == NULL)
+        return 0;                              /* fichier virtuel : lecture seule */
+    return fwrite(p_vSrc, 1, ulBytes, p_stFile->p_stFile);
+}
 int R3SYS_FileSeek(R3SYS_File *p_stFile, int64_t llOffset, int iOrigin)
 {
     static const int a_iWhence[3] = {SEEK_SET, SEEK_CUR, SEEK_END};
+    if (p_stFile->p_stFile == NULL) {
+        int64_t llBase = iOrigin == 1 ? p_stFile->llPos : iOrigin == 2 ? p_stFile->llSize : 0;
+        if (llBase + llOffset < 0)
+            return -1;
+        p_stFile->llPos = llBase + llOffset;
+        p_stFile->bEof = 0;
+        return 0;
+    }
     return fseeko(p_stFile->p_stFile, (off_t)llOffset, a_iWhence[iOrigin < 0 || iOrigin > 2 ? 0 : iOrigin]);
 }
-int64_t R3SYS_FileTell(R3SYS_File *p_stFile) { return (int64_t)ftello(p_stFile->p_stFile); }
-int R3SYS_FileEof(R3SYS_File *p_stFile) { return feof(p_stFile->p_stFile); }
-int R3SYS_FileFlush(R3SYS_File *p_stFile) { return fflush(p_stFile->p_stFile); }
+int64_t R3SYS_FileTell(R3SYS_File *p_stFile)
+{
+    return p_stFile->p_stFile == NULL ? p_stFile->llPos : (int64_t)ftello(p_stFile->p_stFile);
+}
+int R3SYS_FileEof(R3SYS_File *p_stFile)
+{
+    return p_stFile->p_stFile == NULL ? p_stFile->bEof : feof(p_stFile->p_stFile);
+}
+int R3SYS_FileFlush(R3SYS_File *p_stFile) { return p_stFile->p_stFile == NULL ? 0 : fflush(p_stFile->p_stFile); }
 void *R3SYS_FileNative(R3SYS_File *p_stFile) { return p_stFile->p_stFile; }
 int64_t R3SYS_FileModTime(R3SYS_File *p_stFile)
 {
     struct stat st;
-    return fstat(fileno(p_stFile->p_stFile), &st) == 0 ? (int64_t)st.st_mtime : -1;
+    FILE *f = p_stFile->p_stFile;
+    for (int i = 0; f == NULL && i < p_stFile->lNbParts; i++)
+        f = p_stFile->a_stParts[i].p_stFile;   /* fichier virtuel : date du premier fichier de l'hôte */
+    return f != NULL && fstat(fileno(f), &st) == 0 ? (int64_t)st.st_mtime : -1;
 }
 
 struct R3SYS_Dir {

@@ -72,6 +72,17 @@ int R3SYS_FileFlush(R3SYS_File *p_stFile);
 void *R3SYS_FileNative(R3SYS_File *p_stFile);  /* FILE* de l'hôte si le dorsal en a un (libpng, libjpeg), sinon NULL */
 int64_t R3SYS_FileModTime(R3SYS_File *p_stFile);   /* date de modification (secondes depuis 1970), -1 si inconnue */
 
+/* Fichier virtuel en lecture seule, fait de morceaux mis bout à bout : des octets en mémoire (szHostPath NULL :
+ * p_vData, llSize octets, copiés par l'appel) ou une plage d'un fichier de l'hôte (llOffset, llSize). Il se lit, se
+ * déplace et se ferme comme un autre ; R3SYS_FileNative rend NULL. Sert aux archives découpées des données PC
+ * (port/r3_cnt.c). NULL si un fichier ne s'ouvre pas. */
+typedef struct R3SYS_FilePart {
+    const char *szHostPath;
+    const void *p_vData;
+    int64_t llOffset, llSize;
+} R3SYS_FilePart;
+R3SYS_File *R3SYS_FileOpenParts(const R3SYS_FilePart *a_stParts, int lNbParts);
+
 /* Répertoires : énumération des noms (sans « . » ni « .. »). */
 typedef struct R3SYS_Dir R3SYS_Dir;
 R3SYS_Dir *R3SYS_DirOpen(const char *szHostPath);

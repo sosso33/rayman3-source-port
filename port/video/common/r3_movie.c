@@ -92,6 +92,63 @@ static int r3mov_bFindNoCase(const char *szDir, const char *szName, char *szOut)
     return bFound;
 }
 
+/* Sous-dossier szName de szDir (casse ignorée) ; 1 et le chemin dans szOut si trouvé */
+static int r3mov_bFindDirNoCase(const char *szDir, const char *szName, char *szOut)
+{
+    R3SYS_Dir *p_stDir = szDir[0] ? R3SYS_DirOpen(szDir) : NULL;
+    const char *szEntry;
+    int bIsDir, bFound = 0;
+    if (p_stDir == NULL)
+        return 0;
+    while (!bFound && (szEntry = R3SYS_DirNext(p_stDir, &bIsDir)) != NULL)
+        if (bIsDir && strlen(szEntry) == strlen(szName) && r3mov_bEndsWithNoCase(szEntry, szName)) {
+            snprintf(szOut, R3MOV_C_lPath, "%s/%s", szDir, szEntry);
+            bFound = 1;
+        }
+    R3SYS_DirClose(p_stDir);
+    return bFound;
+}
+
+/* Film PC « szBase.bik » (casse ignorée) : dans le dossier des vidéos PC (PCVideosDir, R3_VIDEO_PC_DIR), à côté du
+ * film demandé (szDir), ou dans le dossier « videos » d'une installation PC (à côté de Gamedatabin, dans le dossier
+ * des données). Sans effet avec VideoSource=mac. 1 et le chemin dans szOut si trouvé. */
+static int r3mov_bFindBik(const char *szDir, const char *szBase, char *szOut)
+{
+    char szSource[16], szPcDir[R3MOV_C_lPath], szBik[R3MOV_C_lPath + 8], szData[R3MOV_C_lPath];
+    r3mov_vSetting("R3_VIDEO_SOURCE", "VideoSource", szSource, sizeof szSource);
+    if (strcmp(szSource, "mac") == 0)
+        return 0;
+    snprintf(szBik, sizeof szBik, "%s.bik", szBase);
+    r3mov_vSetting("R3_VIDEO_PC_DIR", "PCVideosDir", szPcDir, sizeof szPcDir);
+    if (r3mov_bFindNoCase(szPcDir, szBik, szOut) || r3mov_bFindNoCase(szDir, szBik, szOut))
+        return 1;
+    return r3mov_bFindDirNoCase(R3SYS_DataDir(), "videos", szData) && r3mov_bFindNoCase(szData, szBik, szOut);
+}
+
+/* « menu10_3 » : langue 3 (piste 2 d'un .bik), film « menu10 » ; szBase raccourci, piste rendue (0 sinon) */
+static int32_t r3mov_lLanguageTrack(char *szBase)
+{
+    size_t n = strlen(szBase);
+    if (n > 2 && szBase[n - 2] == '_' && isdigit((unsigned char)szBase[n - 1])) {
+        int32_t lTrack = szBase[n - 1] - '1';
+        szBase[n - 2] = '\0';
+        return lTrack;
+    }
+    return 0;
+}
+
+int R3MOV_bPcStandIn(const char *szHostPath)
+{
+    char szDir[R3MOV_C_lPath], szBase[R3MOV_C_lPath], szBik[R3MOV_C_lPath];
+    if (!r3mov_bEndsWithNoCase(szHostPath, ".mov") && !r3mov_bEndsWithNoCase(szHostPath, ".mp4") &&
+        !r3mov_bEndsWithNoCase(szHostPath, ".smil"))
+        return 0;
+    r3mov_vSplit(szHostPath, szDir, szBase);
+    if (r3mov_bEndsWithNoCase(szHostPath, ".smil"))
+        r3mov_lLanguageTrack(szBase);
+    return r3mov_bFindBik(szDir, szBase, szBik);
+}
+
 /* Valeur de l'attribut src du premier élément <szTag …> du texte ; 1 si trouvé */
 static int r3mov_bSmilSource(const char *szText, const char *szTag, char *szOut)
 {
@@ -108,8 +165,7 @@ static int r3mov_bSmilSource(const char *szText, const char *szTag, char *szOut)
 /* Fichiers à jouer pour szHostPath : image, son séparé (ou vide), piste de son ; 1 si résolu */
 static int r3mov_bResolve(const char *szHostPath, char *szVideo, char *szAudio, int32_t *p_lTrack)
 {
-    char szDir[R3MOV_C_lPath], szBase[R3MOV_C_lPath], szSource[16], szPcDir[R3MOV_C_lPath], szBik[R3MOV_C_lPath + 8];
-    size_t n;
+    char szDir[R3MOV_C_lPath], szBase[R3MOV_C_lPath];
     szAudio[0] = '\0';
     *p_lTrack = 0;
     snprintf(szVideo, R3MOV_C_lPath, "%s", szHostPath);
@@ -118,8 +174,10 @@ static int r3mov_bResolve(const char *szHostPath, char *szVideo, char *szAudio, 
         char szText[4096], szSrc[R3MOV_C_lPath];
         R3SYS_File *p_stFile = R3SYS_FileOpen(szHostPath, "rb");
         size_t ulRead;
-        if (p_stFile == NULL)
-            return 0;
+        if (p_stFile == NULL) {                /* données PC : pas de .smil, le .bik qui le remplace (R3MOV_bPcStandIn) */
+            *p_lTrack = r3mov_lLanguageTrack(szBase);
+            return r3mov_bFindBik(szDir, szBase, szVideo);
+        }
         ulRead = R3SYS_FileRead(p_stFile, szText, sizeof szText - 1);
         R3SYS_FileClose(p_stFile);
         szText[ulRead] = '\0';
@@ -128,21 +186,11 @@ static int r3mov_bResolve(const char *szHostPath, char *szVideo, char *szAudio, 
         snprintf(szVideo, R3MOV_C_lPath, "%s%s", szDir, szSrc);
         if (r3mov_bSmilSource(szText, "audio", szSrc))
             snprintf(szAudio, R3MOV_C_lPath, "%s%s", szDir, szSrc);
-        /* « menu10_3 » : langue 3 (piste 2 d'un .bik), film « menu10 » */
-        n = strlen(szBase);
-        if (n > 2 && szBase[n - 2] == '_' && isdigit((unsigned char)szBase[n - 1])) {
-            *p_lTrack = szBase[n - 1] - '1';
-            szBase[n - 2] = '\0';
-        }
+        *p_lTrack = r3mov_lLanguageTrack(szBase);
     }
     /* film PC de même nom */
-    r3mov_vSetting("R3_VIDEO_SOURCE", "VideoSource", szSource, sizeof szSource);
-    if (strcmp(szSource, "mac") != 0) {
-        snprintf(szBik, sizeof szBik, "%s.bik", szBase);
-        r3mov_vSetting("R3_VIDEO_PC_DIR", "PCVideosDir", szPcDir, sizeof szPcDir);
-        if (r3mov_bFindNoCase(szPcDir, szBik, szVideo) || r3mov_bFindNoCase(szDir, szBik, szVideo))
-            szAudio[0] = '\0';
-    }
+    if (r3mov_bFindBik(szDir, szBase, szVideo))
+        szAudio[0] = '\0';
     return 1;
 }
 

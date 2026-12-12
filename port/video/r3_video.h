@@ -50,6 +50,9 @@ void R3VID_Close(R3VID_Movie *p_stMovie);
  * jusqu'à ce que p_fnStop rende vrai (bSkippable : appelée à chaque image, une fois toutes les touches relâchées),
  * ou jusqu'à la fermeture de la fenêtre. Rend 1 si le film a été lu (même interrompu), 0 s'il n'a pas pu l'être. */
 int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void));
+/* Données PC : vrai si un film Mac absent (szHostPath : .mov, .mp4 ou « nom_N.smil ») a un .bik de même nom qui le
+ * remplace (dossier des vidéos PC, à côté, ou « videos » d'une installation PC) ; R3MOV_Play le jouera. */
+int R3MOV_bPcStandIn(const char *szHostPath);
 
 /* Services que le lecteur demande à l'émulation de Direct3D (port/glue/d3d8.c) : affichage hors du jeu.
  * Begin : cible = tampon arrière, fenêtre de dessin entière ; rend sa taille. End : état du jeu remis. */
