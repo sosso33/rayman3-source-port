@@ -151,9 +151,13 @@ son volume et sa durée de fondu ; il joue la partie et enchaîne la suivante sa
 fondu, une minuterie de 100 ms baisse le volume par paliers ; `OnStop` joue la partie de sortie (`GetOutroPart`) si elle
 existe ; un marqueur rencontré écrit son nom dans `sMarker`.
 
-Les thèmes de niveau sortent tous d'un même modèle : 809 octets pour 1 partie, puis 148 de plus par partie, jusqu'à 17
-parties (3 029 octets) ; d'un programme à l'autre de même taille, seuls changent les uuid des parties et un octet de
-paramètre, « sans doute le type de transition » (§4.3).
+Il y a 804 programmes : 803 thèmes de niveau, répartis dans 59 banques (264 thèmes distincts, recopiés dans chaque
+banque qui les emploie), et le gestionnaire. La plupart des thèmes sortent d'un même modèle : 809 octets pour 1
+partie, puis 148 de plus par partie, jusqu'à 17 parties (3 029 octets) ; d'un programme à l'autre de même taille,
+seuls changent les uuid des parties et un octet de paramètre, « sans doute le type de transition ». 664 programmes
+suivent ce modèle, 97 une variante de 661 octets à une partie, et 42 sont écrits à la main, de 3 à 18 Ko (Intro_10
+à Intro_20, Sk8, Menu_00, Staff, Tower_40) ; la machine du portage les exécute tous tels quels (§4.3, recompté le
+2026-12-12).
 
 **Dans le dorsal SDL3** (§4.3 et en-tête de `r3_sound_sdl3.c`) : `GetNextPart` est exécuté par
 `port/sound/common/r3snd_theme.c` ; un seul thème est audible ; un thème demandé pendant qu'un autre joue attend, muet mais
@@ -166,8 +170,8 @@ Deux cas tirés du jeu (`docs/portage_natif.md`, « Premières parties jouées �
 * au début d'un niveau, le thème est demandé deux fois dans la même image ; sans gestionnaire, deux musiques se
   superposaient ;
 * un programme d'Intro_20 contient une partie de 10 images. Le mixeur finissait le thème quand une partie se terminait
-  avant que le fil du jeu ait préparé la suivante ; il rend maintenant du silence le temps d'une image. Sur 799
-  programmes, ce sont les deux seuls à partie aussi courte.
+  avant que le fil du jeu ait préparé la suivante ; il rend maintenant du silence le temps d'une image. Sur les 799
+  programmes de thème relevés alors (803 recomptés depuis), ce sont les deux seuls à partie aussi courte.
 
 ### Les marqueurs
 
@@ -251,12 +255,11 @@ gain de bande**. La PS3 reste la source d'un mode « sons HD » ; la Xbox sert d
 
 ## Ce qui n'est pas établi
 
-* **Plusieurs champs des banques** n'ont pas d'effet connu : drapeaux 4, 8, 0x10 et 0x20 des sons, deux réels des sons,
-  deux champs des événements, premier réel des aléatoires ; l'aléa des événements est-il une hauteur, un volume, ou les
-  deux ? (`docs/son_banques.md` §8). Le §9 du même document établit depuis le rôle des drapeaux 8, 0x10 et 0x20 : la
-  liste du §8 n'a pas été mise à jour.
-* **Le déroulé exact de `GetNextPart`** pour les thèmes à plusieurs parties reste « à lire dans le byte-code » (§4.3),
-  bien que la machine des thèmes l'exécute.
+* **Plusieurs champs des banques** n'ont pas d'effet connu : drapeaux 4 et 0x20 des sons (8 : volume 3D, et 0x10 :
+  panoramique, sont établis, `docs/son_banques.md` §2), deux réels des sons, deux champs des événements, premier réel
+  des aléatoires ; l'aléa des événements est-il une hauteur, un volume, ou les deux ? (§8).
+* **Le déroulé de `GetNextPart`** pour les thèmes à plusieurs parties n'a pas été lu à la main ; la machine des
+  thèmes l'exécute tel quel, ce qui ôte l'obstacle (§4.3).
 * **L'ordre gauche/droite de la stéréo sur Mac** (§7, §8).
 * **Les noms de banques des procédures d'IA 781 et 782** ne sont pas relevés.
 * **Le comportement fin d'usnd** : si un nouveau son coupe le précédent sur un même canal, la condition exacte de
@@ -265,15 +268,5 @@ gain de bande**. La PS3 reste la source d'un mode « sons HD » ; la Xbox sert d
 * **La sortie d'un thème pendant la pause générale** continue ; rien n'indique que l'original la mettait en pause,
   laissé tel quel (`docs/son_banques.md` §4.3).
 * **Les voix de cinématique au loin** : le cas signalé n'a pas été reproduit, « à confirmer en jouant ».
-* **Contradictions entre documents** :
-  * le nombre de thèmes est donné à **803** (`docs/son_banques.md` §4.3), **804 programmes de thème**
-    (`docs/son_banques.md`, résumé) et **799 programmes** (`docs/portage_natif.md`, Intro_20) ; et §4.3 dit que tous
-    sortent d'un même modèle tout en citant un programme « hors modèle » de 4 405 octets ;
-  * `docs/son_usnd.md` (« Portage 64 bits ») dit que `SND_fn_bIsSoundPlaying` plante en natif et que `snd.c` « devrait »
-    appeler la colle ; `docs/portage_natif.md` et le commit `c1bf221` disent la correction faite. Le même document
-    décrit encore SDL3 comme « ensuite » alors que le dorsal existe ;
-  * `docs/donnees_jeu.md` dit `drivers/themeprog.hxb/.hxc` propres au Mac (« supposé ») ; `docs/son_banques.md` a vérifié
-    que `themeprog.hxc` est aussi dans l'installateur PC, identique ;
-  * `docs/son_hd_xbox360.md` parle de 10 bruitages à 44 kHz dans son résumé et de 15 sons à 44 kHz dans son tableau.
 * **Les sons HD** : écoute non faite ; drapeau 4 et bit 0x10 ajoutés des données HD de sens inconnu ; retard du décodeur
   XMA à remesurer si l'on change de décodeur (`docs/son_hd.md` §7, `docs/son_hd_xbox360.md` §7).

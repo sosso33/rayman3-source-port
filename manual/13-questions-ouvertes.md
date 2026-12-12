@@ -20,9 +20,8 @@ Les questions ouvertes du projet sont de cinq sortes :
 * **des choses à confirmer en jouant** : des corrections faites, prouvées sur des instantanés, mais pas encore vues par
   un joueur ;
 * **des contradictions entre documents**, relevées en écrivant ce manuel le 12 décembre. Elles ont été **tranchées
-  dans `docs/`** le même jour, chacune en revenant aux données ou au code ; ce chapitre, régénéré après, dit ce qui en
-  est sorti. Les chapitres 1 à 12, eux, restent à l'instantané `cd3b67b` et portent encore certains des anciens
-  énoncés (liste plus bas).
+  dans `docs/`** le même jour, chacune en revenant aux données ou au code ; ce chapitre dit ce qui en est sorti, et les chapitres
+  qui en portaient les anciens énoncés ont été alignés.
 
 ## En détail
 
@@ -121,10 +120,8 @@ code ; aucune n'a été tranchée ici.
 | échec de `MEC_fn_vDynamicComputeAbsoluteMatrix` | mémoire non initialisée de l'original (`MAT_fn_vCompose`, type tiré au hasard par le banc) ; la note « non établie » de la vague 5 est annotée | `README.md` ; `docs/bugs_originaux.md` |
 | modes du moteur | 9 = en jeu ; `src/main/main.c` corrigé (nom de macro seulement, valeur inchangée) | `src/main/main.c`, `src/gam/gam_level.c` |
 
-**Ce que les chapitres 1 à 12 disent encore à l'ancienne** (instantané `cd3b67b`, non régénérés) : le chapitre 2 sur
-les noms des modes, le chapitre 3 sur le mot +0 de l'en-tête (« à établir »), le chapitre 8 sur l'ordre des images
-24 bits (signalé comme contradiction), le chapitre 9 sur le nombre et le modèle des thèmes, les drapeaux des sons et
-`SND_fn_bIsSoundPlaying`. Le tableau ci-dessus l'emporte ; une régénération complète les alignera.
+Les chapitres qui les signalaient (2, 3, 5, 7, 8, 9, 11 et 12) ont été régénérés au même commit : leurs passages
+« Ce qui n'est pas établi » ne les listent plus, et leurs « En détail » donnent la réponse établie.
 
 ### Ce qui a été écarté
 

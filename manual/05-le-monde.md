@@ -214,9 +214,6 @@ chacune retrouve l'acteur lié du perso visé par l'ultra-opérateur (`src/lnk/l
 * **Les vues partielles restantes** : 25 en-têtes à vues partielles avec bourrage « à revoir », et plusieurs vues
   d'une même structure de secteur coexistent encore (`SECT_tdstSector` contre `GAM_tdstSectorView`, `AI_tdstSector`,
   `RAY_tdstSector`…) (`docs/portage_natif.md`, « Vague 20 » ; `README.md`, « Structures »).
-* **`MEC_fn_vDynamicComputeAbsoluteMatrix`** : la cause de son échec au banc est rapportée de deux façons selon la
-  date — « cause non établie » à la vague 5, puis « mémoire non initialisée dans l'original » au bilan du chargeur
-  natif (`README.md`).
 * **Les collisions et la mécanique rares** n'ont jamais été capturées en jeu (`docs/plan_capture.md`, étape M16,
   « supposé ») ; elles ne sont vérifiées qu'au banc et par greffe.
 * **Le jeu réel au-delà des premiers niveaux** (ennemis, mécanismes) n'est pas couvert par le natif

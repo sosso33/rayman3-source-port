@@ -250,10 +250,5 @@ n'est fait.
 * **Le fond 3D de l'écran-titre** est plus sombre que la référence (couleurs précalculées des sommets, « à étudier côté
   données »).
 * **Les images source des données PC** en mots de l'hôte : « à vérifier » (`R3_TEX_NATIVE_WORDS`).
-* **Contradiction entre documents** : `docs/bugs_originaux.md` §5 dit des images 888 qu'elles sont « en B, G, R » ;
-  `docs/portage_natif.md` établit qu'en 24 bits les points arrivent en R, V, B et qu'il a fallu les retourner. Le
-  second est postérieur et s'appuie sur un défaut visible corrigé ; le premier n'a pas été mis à jour.
-* **Commentaire périmé** : l'en-tête de `port/glue/d3d8.c` parle d'un dorsal « null aujourd'hui », alors que Vulkan est
-  le dorsal par défaut.
 * **Le pic de mémoire du GPU au chargement** est interne au pilote Metal ; il n'a pas été expliqué.
 * **Les mesures du 2026-12-12** sont faites sur machine chargée : ce sont des rapports, pas des valeurs absolues.

@@ -210,11 +210,6 @@ vague 22 : 100 % de couverture de l'original hors code inatteignable).
 
 * **L'état du banc après le 2026-12-10** n'est pas résumé dans les sources lues : les vagues 21 et 22 et les corrections
   natives sont dites « vérifiées au banc » ou « par greffe » une à une, sans nouveau bilan de suite.
-* **La section « État » du README s'arrête au 2026-12-08** (2 674 identiques, 2 en échec, 448 non vérifiées), alors que
-  la liste des vagues sous « Banc sur états de jeu réels » va jusqu'au 2026-12-10 (2 929, 3). Un lecteur qui prend le
-  dernier chiffre de la page prend le plus ancien.
-* **La cause de l'échec de `MEC_fn_vDynamicComputeAbsoluteMatrix`** était « non établie » à la vague 5, puis attribuée à
-  de la mémoire non initialisée de l'original au bilan du chargeur ; la note de la vague 5 n'a pas été reprise.
 * **Les « claviers morts » de rppc** en mode fenêtre : cause non trouvée.
 * **Les 536 fonctions non vérifiées au banc aléatoire** (vague 10) sont « couvertes en partie » par les greffes : la part
   exacte n'est pas donnée.

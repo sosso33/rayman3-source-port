@@ -126,7 +126,7 @@ D'après `docs/portage_natif.md` (« Vidéos », 2026-12-11) et `src/vid/vid_pla
 |---|---|---|---|
 | Mac `.mov`/`.mp4` | intro, trailer, ubi, petits films | MPEG-4 part 2 320×240 (zonic : Sorenson 1), feral.mov 1024×576 | AAC ou PCM dans le fichier |
 | Mac `.smil` | menu10/20/30, fact22, kna60, outro, swamp51 | `data/<nom>.mov` sans son | `data/<nom>_<langue + 1>.mp3` |
-| PC `.bik` | les 20 films sauf feral et zonic (propres au Mac) | Bink 320×400 : image 4:3 de 320×300 au centre, meilleure que le Mac | Bink audio, une piste par langue |
+| PC `.bik` | les 20 films sauf feral et zonic (propres au Mac) | Bink 320×400 : image 4:3 de 320×300 au centre, meilleure que le Mac | Bink audio : 1 piste, ou 5 pour les films parlés (une par langue ; `docs/donnees_jeu.md`) |
 
 (`docs/portage_natif.md`, « Vidéos ».) La piste k d'un `.bik` est la langue k + 1 des `.smil` Mac, vérifié par
 corrélation des enveloppes sur kna60 : 0,997 sur la diagonale, au plus 0,86 ailleurs.
@@ -190,9 +190,6 @@ seuls décodeurs utiles (mpeg4, svq1, aac, mp3, pcm, bink, binkaudio) (même sec
 * **Les pages rares du menu** (photo et album, bonus, fin de partie, options de commandes et de qualité des textures,
   effacer et écraser une sauvegarde) n'ont été capturées que partiellement ou pas du tout (`docs/plan_capture.md`,
   étapes M05, M06, M07, M19) ; certaines sont « établi », d'autres « supposé ».
-* **Le nombre de pistes des `.bik`** est décrit de deux façons : « 1 ou 5 pistes audio » (`docs/donnees_jeu.md`) et
-  « une piste par langue » (`docs/portage_natif.md`). Les deux se concilient si les films non multilingues n'ont qu'une
-  piste, mais aucun document ne le dit.
 * **Le fond 3D de l'écran-titre** est rendu plus sombre que la référence, et selon les lancements le jeu ne le dessine
   pas (déroulement non déterministe, hors rendu) ; constaté le 2026-12-10, non repris depuis dans les sources lues
   (`docs/portage_natif.md`, Rendu).

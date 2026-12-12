@@ -120,7 +120,7 @@ Quelques points de ce code méritent d'être notés :
 * les fenêtres de joueur peuvent être dessinées dans un ordre donné par une table (`GAM_g_a_ucViewportDisplayOrder`),
   sinon dans l'ordre des joueurs ; l'écran partagé existe dans le code (chapitre 12 : il fait partie des étapes de
   capture jamais jouées) ;
-* une trame qui dépasse sa durée maximale **pendant un changement de niveau** est signalée au portage Mac
+* une trame qui dépasse sa durée maximale **en jeu** (mode 9) est signalée au portage Mac
   (`R3_IdxSetMode`, mode « trame lente ») ; ce signal disparaît à la première trame normale. Le rôle exact de ce mode
   côté IndirectX n'est pas décrit dans les sources lues.
 
@@ -208,11 +208,11 @@ Si un niveau est introuvable, l'original attend le CD en boucle sans fin (`MNC_f
 
 * **L'ordre de démarrage de `CMacGame::Run`** n'a pas été comparé à celui de la colle (`port/glue/r3_glue.c`, « À
   FAIRE »).
-* **La numérotation des modes du moteur n'est pas cohérente d'un fichier à l'autre.** `src/main/main.c` nomme 9
-  « changement de niveau » et donne la valeur 2 à la fois au mode « quitter » et au mode « arrêté », tous deux
-  marqués « supposé » ; `src/gam/gam_level.c` nomme 5 « changement de niveau » (`fn_vInitLevelLoop`) et 9 « en jeu
-  après une initialisation (supposé) ». Les valeurs sont celles de l'original ; ce sont les **noms** qui ne sont pas
-  tranchés.
+* **Les noms de plusieurs modes du moteur** restent « supposé » : 2 (arrêt, posé quand la sortie est demandée ;
+  `src/main/main.c` le nomme « quitter » et « arrêté », même valeur et même sens), 3 (début de partie), 6 (fin de
+  niveau), 8 (Rayman mort), 10 (recommencer). Le mode 9 est établi : « en jeu », posé par `fn_vChooseTheGoodInit` à
+  la fin de chaque initialisation ; `src/main/main.c`, qui l'appelait « changement de niveau », a été corrigé le
+  2026-12-12 (nom de macro seulement). Le changement de niveau est le mode 5 (`fn_vInitLevelLoop`).
 * **Le mode « trame lente » d'IndirectX** (`R3_IdxSetMode`) : son effet côté portage Mac n'est pas décrit dans les
   sources lues.
 * **La logique à haute cadence.** Les mesures sans limite servent à mesurer ; le projet note que la logique du jeu

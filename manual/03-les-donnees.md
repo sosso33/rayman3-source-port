@@ -44,7 +44,8 @@ D'après `docs/donnees_jeu.md` (« Format .lvl / .ptr ») et `README.md` (« Don
   triées et leur ordre diffère entre Mac et PC ;
 * il existe dans la zone des **tables de décalages non relogés**, absentes du `.ptr` : identifiants d'événements
   sonores remplacés sur place par une adresse (`PLD_tduSoundEventSlot`). En 64 bits, ces décalages changent aussi ;
-* l'en-tête d'un niveau : mot à +0 comparé à une globale (lien avec la somme de contrôle du fixe, « à établir ») ;
+* l'en-tête d'un niveau : à +0 `ulFixChecksum`, comparé à la somme de contrôle du fixe (jamais égal dans les niveaux
+  Mac, d'où le message « level checksum doesn't match », sans conséquence ; `docs/bugs_originaux.md`) ;
   signature 0x36c, 0x1c3, 0xb2, version 2 ; date à +0x14 ; tailles de mémoire à +0x3c ; chemin à +0x48.
 
 Le **fixe** (`fix.lvl`) porte ce qui reste chargé pendant toute la partie : Rayman, les menus, les entrées, les
@@ -245,8 +246,6 @@ et `savetool.py check` redonne le fichier à l'octet près (`docs/portage_natif.
 
 * **Les gros niveaux Mac et PC n'ont pas pu être réalignés** par `tools/cmp_resync.py` (« à reprendre »,
   `README.md`).
-* **Le mot +0 de l'en-tête d'un niveau** : son lien avec la somme de contrôle du fixe est « à établir »
-  (`docs/donnees_jeu.md`).
 * **`GLI_BIG_GLOBALS->ulUnknown5a594`** : pointeur ou valeur, « à établir » (`docs/portage_natif.md`, relevé de
   `PLD_fn_vLoadLevel`, point 3).
 * **Le chargeur natif n'a qu'une seule zone de transition à la fois**, et la restauration des pointeurs externes se

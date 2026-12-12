@@ -41,9 +41,9 @@ Toute demande moins explicite n'est pas une demande de régénération.
 | | |
 |---|---|
 | **Généré le** | 2026-12-12 |
-| **Commit du dépôt** | `cd3b67b` (« Vulkan : nuanceur de points spécialisé par pipeline, effacement au chargement de la passe », 2026-12-12). Premier instantané : il n'y a pas d'édition précédente. Aucun fichier hors de `manual/` n'a été modifié pour l'écrire ; les contradictions trouvées entre documents sont signalées dans les chapitres et rassemblées au chapitre 13, **pas corrigées** dans `docs/` |
+| **Commit du dépôt** | `cd3b67b` (« Vulkan : nuanceur de points spécialisé par pipeline, effacement au chargement de la passe », 2026-12-12). Premier instantané : il n'y a pas d'édition précédente. Aucun fichier hors de `manual/` n'a été modifié pour l'écrire ; les contradictions trouvées entre documents ont été signalées puis tranchées dans `docs/` par un commit séparé (`98ae07e`), voir la ligne suivante |
 | **Sources lues à ce commit** | `README.md` (toutes ses sections : pourquoi le Mac, rppc, environnement, outils, données Mac et PC, structures, code recompilé et bancs, état) ; `docs/portage_natif.md` par sections (établi, chargement d'un niveau, squelette natif, couche du portage, chargeur natif et vagues 17 à 20, premières parties jouées, performances, mémoire, vidéos) ; `docs/son_usnd.md`, `docs/son_banques.md`, `docs/son_hd.md`, `docs/son_hd_xbox360.md` (résumés, recommandations, incertitudes) ; `docs/format_sauvegarde.md`, `docs/donnees_jeu.md` ; `docs/format_dbg_hd.md`, `docs/hd_xbox360.md`, `docs/shaders_hd.md` (sections utiles) ; `docs/bugs_originaux.md` ; `docs/plan_capture.md` et `docs/couverture_captures.md` (méthode, arrêt, synthèses) ; les en-têtes de fichiers et commentaires de `src/` (main, gam, ai, ai_interp, hie, sect, col, cam, dnm, mec, pla, ago, cine, m2d, ipt, ino, gli, gld) et de `port/` (interfaces `r3_render.h`, `r3_sound.h`, `r3_host.h`, `r3_sys.h`, `r3_video.h`, `r3_loader.h`, colle et dorsals) ; l'arborescence de `tools/` ; les sujets des 80 derniers commits (`git log --oneline`) |
-| **Chapitre 13 régénéré** | le 2026-12-12 au commit `98ae07e`, après que les contradictions qu'il listait eurent été tranchées dans `docs/` ; les chapitres 1 à 12 restent à `cd3b67b` |
+| **Régénération partielle** | le 2026-12-12 au commit `98ae07e`, après que les contradictions relevées par la première écriture eurent été tranchées dans `docs/` : chapitre 13 réécrit, chapitres 2, 3, 5, 7, 8, 9, 11 et 12 alignés là où ils les signalaient ; les chapitres 1, 4, 6 et 10, qui n'en portaient pas, restent à `cd3b67b` |
 | **Chapitres** | 13 |
 | **État du portage** | Un exécutable natif arm64 pour macOS, lié sans symbole manquant depuis le 2026-12-09 (`README.md`, « Exécutable natif »), charge les données Mac et PC par son propre chargeur (`port/loader/`), rend par Vulkan sous MoltenVK, joue le son par SDL3 et les films par FFmpeg (`docs/portage_natif.md`). Une partie scriptée va de la nouvelle partie à Intro_15 ; des corrections ont été faites en jouant dans Intro_10, Intro_15, Intro_17, Intro_20, Wood_10, Wood_11 et Menu_00 (même document, « Premières parties jouées »). Dix niveaux de la suite chargés directement ont tourné 35 s chacun sans plantage, Rayman immobile : **le jeu réel au-delà n'est pas couvert** (« Risques pour la suite du jeu », 2026-12-11). Banc différentiel : 2 929 copies d'origine identiques, 3 en échec, toutes expliquées (`README.md`, « Chargeur natif, 2026-12-09 et 10 ») |
 
@@ -130,8 +130,8 @@ La procédure, pour que deux régénérations à un an d'écart produisent un do
    (`grep -n '^## '`, puis `sed -n`), jamais d'un bloc ; puis les autres documents de `docs/`, par sections ; enfin
    les en-têtes des fichiers de `src/` et de `port/`, sans lire les gros fichiers en entier.
 2. **Prendre l'état du banc dans `README.md`**, au dernier bilan daté, et non dans un résumé, y compris l'édition
-   précédente de ce manuel. Attention : la section « État » du README s'arrête plus tôt que la liste des vagues
-   sous « Banc sur états de jeu réels » ; le dernier bilan est le plus récent par date, pas le dernier de la page.
+   précédente de ce manuel. La dernière entrée de « État » renvoie au dernier bilan de suite ; le plus récent se
+   juge par la date, pas par la place dans la page.
 3. **Prendre l'historique dans `git log --oneline`**, pas dans un document.
 4. **Mettre à jour le tableau « Cet instantané »** : date, commit, sources lues, nombre de chapitres, état du
    portage.

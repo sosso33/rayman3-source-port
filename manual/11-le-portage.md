@@ -227,6 +227,4 @@ pour x86_64, arm64 et i386 (`README.md`). Windows, Linux et les consoles sont no
   déréférencerait un pointeur nul (`docs/portage_natif.md`, « Sauvegardes jamais écrites »).
 * **Débordements ASan listés à la vague 20** (copie de 128 octets dans `GLD_bCreateViewport`, `fn_vInitSoundStruct`,
   `fn_vInitDeadLoop`, entrées souris) : leur état actuel n'est pas repris par les sections suivantes.
-* **L'en-tête de `docs/portage_natif.md`** dit encore « Aujourd'hui, src/ ne compile pas en 64 bits » : c'est
-  l'inventaire du 2026-12-08, dépassé par la suite du même document.
 * **Aucune autre plate-forme** que macOS arm64 n'a été construite ou essayée dans les sources lues.
