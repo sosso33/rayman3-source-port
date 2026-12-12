@@ -83,6 +83,10 @@ static float GLI_fn_xReadFlipDuration(void)
  * minuterie créée. Ensuite, en partie : fréquence d'image mesurée rangée dans la table, et attente active tant que
  * la trame est plus rapide que la plus petite fréquence mesurée (+20 %, bornée). Puis fin de scène, présentation de
  * l'image, nouvelle scène. */
+#ifdef R3_NATIVE
+int R3_bAdaptiveSync(void);                   /* port/glue/d3d8.c : réglage AdaptiveSync de Rayman3Port.ini */
+#endif
+
 void GLI_DRV_vFlipDeviceWithSyncro(void)
 {
     float xMinRate = GLI_C_xDefaultRefreshRate;
@@ -139,8 +143,15 @@ void GLI_DRV_vFlipDeviceWithSyncro(void)
                 }
             }
         }
-        /* attente active tant que la trame est trop rapide */
-        while (1.0f / xDuration > xMinRate && GAM_g_stEngineStructure.eEngineMode == GLI_C_ucEngineModePlaying) {
+        /* attente active tant que la trame est trop rapide. Portage natif : seulement avec le réglage AdaptiveSync=1
+         * (R3_bAdaptiveSync, port/glue/d3d8.c) ; sinon la cadence est tenue par la limite MaxFPS du portage et la
+         * synchronisation verticale. Une seule image lente (moins de 50 images/s, charge de la machine) bride ici le
+         * jeu à 36 images/s pendant les 59 images suivantes (docs/portage_natif.md, « Synchronisation adaptative »). */
+        while (1.0f / xDuration > xMinRate && GAM_g_stEngineStructure.eEngineMode == GLI_C_ucEngineModePlaying
+#ifdef R3_NATIVE
+               && R3_bAdaptiveSync()
+#endif
+               ) {
             xDuration = GLI_fn_xReadFlipDuration();
             GLI_g_bFlipWaited = 1;
         }

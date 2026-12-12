@@ -213,7 +213,7 @@ d'emplacements :
   sans démarrer le jeu.
   Réglages du portage (`\Preferences\Rayman3Port.ini` du dossier de l'utilisateur, section `[Rayman3]`,
   `port/win32_config.c`) : créé au premier lancement avec toutes les clés à leur valeur par défaut et commentées
-  (Width, Height, BitDepth, VideoOption0, FullScreen, MaxFPS, ShowFPS, FrameRateLimit, LanguageCode, PCVideosDir,
+  (Width, Height, BitDepth, VideoOption0, FullScreen, MaxFPS, ShowFPS, AdaptiveSync, FrameRateLimit, LanguageCode, PCVideosDir,
   VideoSource) ; un fichier existant n'est jamais touché par le portage. `--set Clé=Valeur` (ou `--set=Clé=Valeur`,
   répétable) remplace une valeur pour ce lancement seulement, sans écrire le fichier ; si le jeu écrit la clé pendant
   la partie (menu des options, plein écran), son écriture l'emporte. Une clé inconnue est signalée et appliquée ;
@@ -1165,6 +1165,35 @@ dorsal. Côté jeu, le pic vient des blocs temporaires du chargement et des zone
 - blocs du moteur : le bloc « binaire » (18 Mo) sert au chargement de l'original ; avec le chargeur natif, une
   partie pourrait ne plus servir (à mesurer avant d'y toucher : ce sont des tailles de l'original) ;
 - les données du niveau sont plus grosses en 64 bits (pointeurs de 8 octets) : inévitable (surcoût non mesuré).
+
+## Synchronisation adaptative (2026-12-13)
+
+**Symptôme** (signalé en jouant Intro_17) : chutes régulières et passagères de la cadence. **Cause** : la
+synchronisation du jeu d'origine, `GLI_DRV_vFlipDeviceWithSyncro` (0x1008d0, `src/gli/gli_v8.c`). Elle garde la cadence
+des 59 dernières images (mesurée avant son attente) ; sa cadence plancher est la plus basse d'entre elles + 20 %, et
+si ce plancher tombe entre la moitié de la fréquence d'affichage et cette fréquence (30 à 60 images/s), elle le
+fixe à 60 % de la fréquence, 36 images/s : elle attend alors que chaque image dure au moins 27,8 ms. Une seule image
+plus lente que ~50 images/s (20 ms) bride donc le jeu à 36 images/s pendant les 59 images suivantes (~1,6 s), puis
+il repart à 60. Mesuré dans Intro_17 en 3024×1964, machine chargée par un autre programme (~3 cœurs) : 59 images
+à 27,8 ms à chaque fois, déclenchées par des images de ~20 ms (moteur ou limiteur retardés par la charge), sans
+création de pipeline ni envoi de texture.
+
+**Réglage `AdaptiveSync`** (Rayman3Port.ini, 0 par défaut ; `--set AdaptiveSync=1`) : à 0, l'attente du jeu est
+sautée (`#ifdef R3_NATIVE` autour de la condition de la boucle ; assembleur PowerPC inchangé, `asmdiff` : 0 fonction
+modifiée) et la cadence est tenue par la limite `MaxFPS` du portage et la synchronisation verticale ; la mesure des
+cadences et le reste de la fonction ne changent pas. La fréquence d'affichage annoncée n'a pas été touchée : elle
+fixe aussi la durée d'une trame du jeu (`GAM_g_ulFrameLengthTicks`) et le rythme des textures animées. Mesuré (même
+niveau, 45 s, en alternance) : d'origine 542 images ≥ 25 ms (phases à 36 images/s), moyenne 19,5 ms ; par défaut
+3 images ≥ 25 ms, moyenne 17,9 ms.
+
+**Reste** : des images de 15 à 21 ms (moyenne 17,9 ms au lieu de 16,7), comptées dans le temps du jeu : sans doute
+le limiteur du jeu lui-même (`FrameRateLimit`, `Sleep` en millisecondes à la fin de la trame) et la charge de la
+machine. Non traité.
+
+**Outil** : `R3_FRAME_SPIKES=ms` (25 si vide ou 1 ; `port/glue/d3d8.c`) écrit chaque image plus longue que le
+seuil, avec sa répartition (jeu, présentation, attente du limiteur) et ce qui s'est passé pendant l'image
+(pipelines créées et leur durée, textures envoyées) : « [saccade] image 805 : 23.4 ms (jeu 2.4, présentation 0.5,
+attente 20.5) ; pipelines +0 (0.0 ms) ; textures +0 (0 Ko) ».
 
 ## Données PC (2026-12-12)
 

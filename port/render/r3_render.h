@@ -148,6 +148,8 @@ int R3REN_ReadBackbuffer(void *p_vPixels, uint32_t ulPitch, uint32_t ulWidth, ui
 /* ---- Statistiques ---- */
 typedef struct R3REN_Stats {
     uint64_t ullFrames, ullDraws, ullPrimitives, ullClears, ullTextureUploads, ullPipelines;
+    uint64_t ullTextureBytes;                  /* octets de texture envoyés (cumul) */
+    double dPipelineMs;                        /* temps passé à créer les pipelines (cumul, ms) */
 } R3REN_Stats;
 void R3REN_GetStats(R3REN_Stats *p_stStats);
 

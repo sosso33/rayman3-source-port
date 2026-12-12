@@ -640,6 +640,7 @@ void R3REN_TextureUpdate(R3REN_Texture hTex, uint32_t ulLevel, uint32_t ulX, uin
                  VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     f->bUploadUsed = 1;
     g.stStats.ullTextureUploads++;
+    g.stStats.ullTextureBytes += ulSize;
 }
 
 void R3REN_TextureDestroy(R3REN_Texture hTex)
@@ -949,14 +950,13 @@ static VkPipeline r3v_hCreatePipeline(const r3v_tdstPipeKey *k)
     stInfo.layout = g.hPipelineLayout;
     stInfo.renderPass = g.hRenderPass;
     {
-        double t0 = g.bStatsOn ? r3v_dNow() : 0.0;
+        double t0 = r3v_dNow(), dMs;
         R3V_M_CHECK(vkCreateGraphicsPipelines(g.hDevice, VK_NULL_HANDLE, 1, &stInfo, NULL, &hPipe));
-        if (g.bStatsOn) {                      /* compilation à la première utilisation (Metal sous MoltenVK) */
-            double dMs = 1000.0 * (r3v_dNow() - t0);
-            g.dPipeTime += dMs;
-            if (dMs > g.dPipeMax)
-                g.dPipeMax = dMs;
-        }
+        dMs = 1000.0 * (r3v_dNow() - t0);      /* compilation à la première utilisation (Metal sous MoltenVK) */
+        g.stStats.dPipelineMs += dMs;
+        g.dPipeTime += dMs;
+        if (dMs > g.dPipeMax)
+            g.dPipeMax = dMs;
     }
     g.stStats.ullPipelines++;
     return hPipe;

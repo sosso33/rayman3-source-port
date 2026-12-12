@@ -1208,6 +1208,17 @@ static void r3d_vLimitFrameRate(void)
     ullNext += ullPeriod;
 }
 
+/* Synchronisation adaptative du jeu (GLI_DRV_vFlipDeviceWithSyncro, src/gli/gli_v8.c) : réglage « AdaptiveSync » de
+ * Rayman3Port.ini, 0 par défaut (attente du jeu sautée, cadence tenue par MaxFPS et la synchronisation verticale) ;
+ * 1 : comportement d'origine (une image sous 50 images/s bride le jeu à 36 images/s pendant 59 images). */
+int R3_bAdaptiveSync(void)
+{
+    static int iOn = -1;
+    if (iOn < 0)
+        iOn = GetPrivateProfileIntA("Rayman3", "AdaptiveSync", 0, "\\Preferences\\Rayman3Port.ini") != 0;
+    return iOn;
+}
+
 /* Compteur d'images dans le titre de la fenêtre (réglage « ShowFPS » de Rayman3Port.ini, 0 par défaut ; aussi
  * r3 --set ShowFPS=1) : images présentées par seconde et durée moyenne, mis à jour deux fois par seconde. */
 static void r3d_vShowFrameRate(void)
@@ -1236,13 +1247,46 @@ static void r3d_vShowFrameRate(void)
     }
 }
 
+/* Mise au point (R3_FRAME_SPIKES=ms, 25 par défaut si la valeur est vide ou 1) : chaque image plus longue que le
+ * seuil, sur la sortie d'erreur, avec sa répartition (jeu : de la fin de la présentation précédente au début de
+ * celle-ci ; présentation : R3REN_Present ; attente : limiteur MaxFPS) et ce qui s'est passé pendant l'image
+ * (pipelines créées et leur durée, textures envoyées). */
+static double r3d_dSpikeMs(void)
+{
+    static double dMs = -1.0;
+    if (dMs < 0.0) {
+        const char *s = getenv("R3_FRAME_SPIKES");
+        dMs = s == NULL ? 0.0 : (atof(s) > 1.0 ? atof(s) : 25.0);
+    }
+    return dMs;
+}
+
 static DX8_HRESULT r3d_lPresent(IDirect3DDevice8 *p, const void *a, const void *b, void *c, const void *dd)
 {
     r3d_tdstDevice *d = R3D_M_DEV(p);
+    static uint64_t ullLastEnd;
+    static R3REN_Stats stLast;
+    uint64_t ullT0 = R3SYS_TimeMonotonicUs(), ullT1, ullT2;
     (void)a; (void)b; (void)c; (void)dd;
     R3D_M_STAT("Present");
     R3REN_Present();
+    ullT1 = R3SYS_TimeMonotonicUs();
     r3d_vLimitFrameRate();
+    ullT2 = R3SYS_TimeMonotonicUs();
+    if (r3d_dSpikeMs() > 0.0) {
+        R3REN_Stats st;
+        R3REN_GetStats(&st);
+        if (ullLastEnd != 0 && (double)(ullT2 - ullLastEnd) / 1000.0 >= r3d_dSpikeMs())
+            fprintf(stderr, "[saccade] image %u : %.1f ms (jeu %.1f, présentation %.1f, attente %.1f) ; pipelines +%llu "
+                    "(%.1f ms) ; textures +%llu (%llu Ko)\n", (unsigned)d->ulFrame, (double)(ullT2 - ullLastEnd) / 1000.0,
+                    (double)(ullT0 - ullLastEnd) / 1000.0, (double)(ullT1 - ullT0) / 1000.0,
+                    (double)(ullT2 - ullT1) / 1000.0, (unsigned long long)(st.ullPipelines - stLast.ullPipelines),
+                    st.dPipelineMs - stLast.dPipelineMs,
+                    (unsigned long long)(st.ullTextureUploads - stLast.ullTextureUploads),
+                    (unsigned long long)((st.ullTextureBytes - stLast.ullTextureBytes) >> 10));
+        stLast = st;
+        ullLastEnd = ullT2;
+    }
     r3d_vShowFrameRate();
     d->ulFrame++;
     R3OBJ_vEachFrame();        /* R3_OBJ_HIDE (port/glue/r3_objdiag.c) */

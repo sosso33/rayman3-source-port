@@ -143,6 +143,7 @@ static const char r3glue_c_szHelp[] =
     "  FullScreen=0|1            plein écran (aussi Option+Entrée ou Cmd+Ctrl+F en jeu)\n"
     "  MaxFPS=N                  images par seconde au plus (60 ; 0 : sans limite)\n"
     "  ShowFPS=0|1               compteur d'images par seconde dans le titre de la fenêtre\n"
+    "  AdaptiveSync=0|1          synchronisation adaptative d'origine (1 : bride à 36 i/s après une image lente)\n"
     "  FrameRateLimit=N          limiteur de cadence du jeu lui-même (60)\n"
     "  LanguageCode=NN           langue des textes (00 anglais, 01 français...)\n"
     "  PCVideosDir=DIR           films .bik de la version PC, préférés à ceux du Mac\n"
