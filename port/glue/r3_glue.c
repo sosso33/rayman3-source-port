@@ -117,12 +117,17 @@ void R3GLUE_vSyncHostState(void)
 }
 
 ubiS32 WinMain(void *hInstance, void *hPrevInstance, char *szCmdLine, ubiS32 lCmdShow);
+int R3_bIniOverride(const char *szSpec);      /* port/win32_config.c */
+void R3_vIniCreateDefaults(void);
 
 /* --help (ou -h) : aide du portage, écrite avant toute initialisation ; le jeu ne démarre pas */
 static const char r3glue_c_szHelp[] =
     "Rayman 3 - portage natif (décompilation fonctionnelle de la version Mac 1.0.2)\n"
     "\n"
-    "Usage : r3 [--help]\n"
+    "Usage : r3 [--help] [--set Clé=Valeur]...\n"
+    "  --set Clé=Valeur      remplace un réglage de Rayman3Port.ini pour ce lancement seulement (le\n"
+    "                        fichier n'est pas modifié), ex. r3 --set Width=1920 --set Height=1080\n"
+    "                        --set FullScreen=1 ; répétable\n"
     "  Les autres arguments sont passés au jeu comme sa ligne de commande (sans effet connu : le\n"
     "  portage Mac ne la lisait pas ; « -level:NOM » ne fait rien, voir R3_LEVEL).\n"
     "\n"
@@ -132,7 +137,8 @@ static const char r3glue_c_szHelp[] =
     "                        par défaut le dossier de l'exécutable\n"
     "  R3_USER_DIR=DIR       réglages et sauvegardes ; par défaut ~/Library/Application Support/Rayman3\n"
     "\n"
-    "Réglages : <R3_USER_DIR>/Preferences/Rayman3Port.ini, section [Rayman3]\n"
+    "Réglages : <R3_USER_DIR>/Preferences/Rayman3Port.ini, section [Rayman3] ; créé avec les valeurs\n"
+    "  par défaut au premier lancement, jamais modifié ensuite par le portage (le jeu y écrit ses options)\n"
     "  Width, Height, BitDepth   résolution (aussi réglable dans le menu du jeu)\n"
     "  FullScreen=0|1            plein écran (aussi Option+Entrée ou Cmd+Ctrl+F en jeu)\n"
     "  MaxFPS=N                  images par seconde au plus (60 ; 0 : sans limite)\n"
@@ -185,7 +191,17 @@ int main(int argc, char **argv)
     setvbuf(stdout, NULL, _IOLBF, 0);
     R3SYS_InstallExitTrace();
     for (i = 1; i < argc && n + 2 < sizeof szCmdLine; i++) {
-        R3_size_t k = strlen(argv[i]);
+        R3_size_t k;
+        /* --set Clé=Valeur ou --set=Clé=Valeur : réglage du portage remplacé pour ce lancement */
+        if (strcmp(argv[i], "--set") == 0 || strncmp(argv[i], "--set=", 6) == 0) {
+            const char *szSpec = argv[i][5] == '=' ? argv[i] + 6 : (i + 1 < argc ? argv[++i] : "");
+            if (!R3_bIniOverride(szSpec)) {
+                printf("r3 : « --set %s » attend Clé=Valeur (r3 --help)\n", szSpec);
+                return 2;
+            }
+            continue;
+        }
+        k = strlen(argv[i]);
         if (n + k + 2 >= sizeof szCmdLine)
             break;
         if (n)
@@ -193,6 +209,7 @@ int main(int argc, char **argv)
         strcpy(szCmdLine + n, argv[i]);
         n += k;
     }
+    R3_vIniCreateDefaults();                   /* après la ligne de commande : une erreur ne crée rien */
     if (!R3HOST_Init())
         return 1;
     lResult = WinMain(&r3glue_ucInstance, NULL, szCmdLine, 1);   /* HINSTANCE : poignée quelconque non nulle */

@@ -6,6 +6,12 @@
  * est désigné par un chemin du jeu, traduit par port/r3_path.c (un .ini hors du dossier du jeu va dans le dossier
  * de l'utilisateur). Registre : le jeu ne le lit que pour retrouver le navigateur quand ShellExecuteA échoue ;
  * aucune clé n'existe ici (ShellExecuteA réussit par la couche système).
+ *
+ * Réglages du portage (\Preferences\Rayman3Port.ini, section [Rayman3]) : créés au premier lancement avec les
+ * valeurs par défaut (R3_vIniCreateDefaults), et remplaçables pour un lancement par « --set Clé=Valeur »
+ * (R3_bIniOverride, appelé par port/glue/r3_glue.c) : la valeur donnée est rendue à la lecture à la place de celle du
+ * fichier, qui n'est pas modifié ; si le jeu écrit lui-même la clé pendant la partie (menu des options, plein
+ * écran), son écriture l'emporte.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -17,6 +23,77 @@
 #include "sys/r3_sys.h"
 
 #define R3_C_ulMaxIni (64 * 1024)
+#define R3_C_szPortIni "Rayman3Port.ini"
+#define R3_C_szPortIniPath "\\Preferences\\Rayman3Port.ini"
+#define R3_C_szPortSection "Rayman3"
+
+/* ---- Remplacements de la ligne de commande (--set Clé=Valeur) ---- */
+#define R3_C_lMaxOverrides 32
+typedef struct r3_tdstOverride {
+    char szKey[64], szValue[512];
+    int bUsed;
+} r3_tdstOverride;
+static r3_tdstOverride r3_a_stOverrides[R3_C_lMaxOverrides];
+
+/* Réglages du portage et leur valeur par défaut, dans l'ordre du fichier créé */
+typedef struct r3_tdstSetting {
+    const char *szKey, *szDefault, *szComment;
+} r3_tdstSetting;
+static const r3_tdstSetting r3_a_stSettings[] = {
+    {"Width", "1024", "résolution en points et profondeur des couleurs (16 ou 32 : textures tex16 ou tex32) ;\r\n"
+                      "; aussi réglables dans le menu des options du jeu"},
+    {"Height", "768", NULL},
+    {"BitDepth", "32", NULL},
+    {"VideoOption0", "0", "option d'affichage rangée par le menu du jeu (rôle inconnu)"},
+    {"FullScreen", "0", "plein écran (1) ou fenêtre (0) ; aussi Option+Entrée ou Cmd+Ctrl+F en jeu"},
+    {"MaxFPS", "60", "images par seconde au plus, à la présentation (0 : sans limite)"},
+    {"FrameRateLimit", "60", "limiteur de cadence du jeu lui-même"},
+    {"LanguageCode", "00", "langue des textes (00 anglais, 01 français...)"},
+    {"PCVideosDir", "", "dossier des films .bik de la version PC, préférés aux films du Mac (vide : aucun ;\r\n"
+                        "; avec une installation PC, son dossier « videos » est trouvé sans ce réglage)"},
+    {"VideoSource", "", "« mac » : garder les films du Mac même si des .bik sont là"},
+};
+
+static int r3_bIsPortIni(const char *szFileName)
+{
+    size_t n = szFileName ? strlen(szFileName) : 0, k = strlen(R3_C_szPortIni);
+    return n >= k && strcasecmp(szFileName + n - k, R3_C_szPortIni) == 0;
+}
+
+static r3_tdstOverride *r3_p_stOverride(const char *szSection, const char *szKey, const char *szFileName)
+{
+    if (szSection == NULL || szKey == NULL || strcasecmp(szSection, R3_C_szPortSection) != 0 ||
+        !r3_bIsPortIni(szFileName))
+        return NULL;
+    for (int i = 0; i < R3_C_lMaxOverrides; i++)
+        if (r3_a_stOverrides[i].bUsed && strcasecmp(r3_a_stOverrides[i].szKey, szKey) == 0)
+            return &r3_a_stOverrides[i];
+    return NULL;
+}
+
+int R3_bIniOverride(const char *szSpec)
+{
+    const char *szEq = strchr(szSpec, '=');
+    size_t n = szEq ? (size_t)(szEq - szSpec) : 0;
+    int iFree = -1, bKnown = 0;
+    if (n == 0 || n >= sizeof r3_a_stOverrides[0].szKey || strlen(szEq + 1) >= sizeof r3_a_stOverrides[0].szValue)
+        return 0;
+    for (int i = R3_C_lMaxOverrides - 1; i >= 0; i--)
+        if (!r3_a_stOverrides[i].bUsed ||
+            (strlen(r3_a_stOverrides[i].szKey) == n && strncasecmp(r3_a_stOverrides[i].szKey, szSpec, n) == 0))
+            iFree = i;
+    if (iFree < 0)
+        return 0;
+    memcpy(r3_a_stOverrides[iFree].szKey, szSpec, n);
+    r3_a_stOverrides[iFree].szKey[n] = '\0';
+    snprintf(r3_a_stOverrides[iFree].szValue, sizeof r3_a_stOverrides[iFree].szValue, "%s", szEq + 1);
+    r3_a_stOverrides[iFree].bUsed = 1;
+    for (size_t i = 0; i < sizeof r3_a_stSettings / sizeof r3_a_stSettings[0]; i++)
+        bKnown |= strcasecmp(r3_a_stSettings[i].szKey, r3_a_stOverrides[iFree].szKey) == 0;
+    fprintf(stderr, "[réglages] %s=%s pour ce lancement%s\n", r3_a_stOverrides[iFree].szKey,
+            r3_a_stOverrides[iFree].szValue, bKnown ? "" : " (clé inconnue du portage : appliquée telle quelle)");
+    return 1;
+}
 
 /* Lit tout le fichier (texte) ; NULL s'il n'existe pas. */
 static char *r3_szReadAll(const char *szGameFile, char *szHost, size_t ulHost)
@@ -83,8 +160,16 @@ uint32_t GetPrivateProfileStringA(const char *szSection, const char *szKey, cons
                                   uint32_t ulSize, const char *szFileName)
 {
     char szHost[R3_C_ulMaxPath];
-    char *szText = r3_szReadAll(szFileName, szHost, sizeof szHost);
-    int bFound = szText && szSection && szKey && r3_bIniFind(szText, szSection, szKey, szResult, ulSize);
+    r3_tdstOverride *p_stOver = r3_p_stOverride(szSection, szKey, szFileName);
+    char *szText;
+    int bFound;
+    if (p_stOver != NULL) {
+        if (ulSize)
+            snprintf(szResult, ulSize, "%s", p_stOver->szValue);
+        return ulSize ? (uint32_t)strlen(szResult) : 0;
+    }
+    szText = r3_szReadAll(szFileName, szHost, sizeof szHost);
+    bFound = szText && szSection && szKey && r3_bIniFind(szText, szSection, szKey, szResult, ulSize);
     free(szText);
     if (!bFound && ulSize) {
         /* szDefault peut être szResult lui-même (src/gam/gam_load.c) */
@@ -100,10 +185,32 @@ uint32_t GetPrivateProfileIntA(const char *szSection, const char *szKey, int32_t
 {
     char szValue[64];
     char szHost[R3_C_ulMaxPath];
-    char *szText = r3_szReadAll(szFileName, szHost, sizeof szHost);
-    int bFound = szText && r3_bIniFind(szText, szSection, szKey, szValue, sizeof szValue);
+    r3_tdstOverride *p_stOver = r3_p_stOverride(szSection, szKey, szFileName);
+    char *szText;
+    int bFound;
+    if (p_stOver != NULL)
+        return (uint32_t)strtol(p_stOver->szValue, NULL, 10);
+    szText = r3_szReadAll(szFileName, szHost, sizeof szHost);
+    bFound = szText && r3_bIniFind(szText, szSection, szKey, szValue, sizeof szValue);
     free(szText);
     return bFound ? (uint32_t)strtol(szValue, NULL, 10) : (uint32_t)lDefault;
+}
+
+/* Crée les dossiers qui mènent au fichier szHost (chemin de l'hôte) */
+static void r3_vMakeParents(char *szHost)
+{
+    char *szSep = strrchr(szHost, '/');
+    if (szSep == NULL || szSep == szHost)
+        return;
+    *szSep = '\0';
+    for (char *q = szHost + 1; *q; q++)
+        if (*q == '/') {
+            *q = '\0';
+            R3SYS_PathMakeDir(szHost);
+            *q = '/';
+        }
+    R3SYS_PathMakeDir(szHost);
+    *szSep = '/';
 }
 
 /* Écriture : réécrit le fichier en remplaçant (ou ajoutant) la clé dans sa section. */
@@ -118,6 +225,10 @@ int32_t WritePrivateProfileStringA(const char *szSection, const char *szKey, con
     const char *p = szText ? szText : "";
     int bInSection = 0, bDone = 0, bSectionSeen = 0;
     R3SYS_File *f;
+    r3_tdstOverride *p_stOver = r3_p_stOverride(szSection, szKey, szFileName);
+
+    if (p_stOver != NULL)
+        p_stOver->bUsed = 0;                   /* le jeu écrit la clé : son écriture l'emporte sur --set */
 
     while (*p) {
         const char *szEol = strchr(p, '\n');
@@ -164,19 +275,8 @@ int32_t WritePrivateProfileStringA(const char *szSection, const char *szKey, con
     f = R3SYS_FileOpen(szHost, "wb");
     if (f == NULL) {
         /* dossier absent (premier lancement : « \Preferences » du dossier de l'utilisateur) : créé, puis 2e essai */
-        char *szSep = strrchr(szHost, '/');
-        if (szSep && szSep != szHost) {
-            *szSep = '\0';
-            for (char *q = szHost + 1; *q; q++)
-                if (*q == '/') {
-                    *q = '\0';
-                    R3SYS_PathMakeDir(szHost);
-                    *q = '/';
-                }
-            R3SYS_PathMakeDir(szHost);
-            *szSep = '/';
-            f = R3SYS_FileOpen(szHost, "wb");
-        }
+        r3_vMakeParents(szHost);
+        f = R3SYS_FileOpen(szHost, "wb");
     }
     if (f) {
         R3SYS_FileWrite(f, szOut, (size_t)(o - szOut));
@@ -185,6 +285,43 @@ int32_t WritePrivateProfileStringA(const char *szSection, const char *szKey, con
     free(szOut);
     free(szText);
     return f != NULL;
+}
+
+/* Crée \Preferences\Rayman3Port.ini avec les valeurs par défaut s'il n'existe pas (jamais modifié sinon) */
+void R3_vIniCreateDefaults(void)
+{
+    char szHost[R3_C_ulMaxPath];
+    char *szText;
+    szHost[0] = '\0';
+    szText = r3_szReadAll(R3_C_szPortIniPath, szHost, sizeof szHost);
+    if (szText != NULL || szHost[0] == '\0') {
+        free(szText);
+        return;
+    }
+    r3_vMakeParents(szHost);
+    {
+        size_t ulCap = 8192, n = 0;
+        char *szOut = malloc(ulCap);
+        R3SYS_File *f;
+        n += (size_t)snprintf(szOut + n, ulCap - n,
+                              "; Rayman 3, portage natif : réglages, créés au premier lancement avec les valeurs par "
+                              "défaut.\r\n; Le jeu y écrit aussi (menu des options, plein écran). Une valeur peut "
+                              "être remplacée pour un\r\n; seul lancement : r3 --set Clé=Valeur (r3 --help).\r\n"
+                              "[%s]\r\n", R3_C_szPortSection);
+        for (size_t i = 0; i < sizeof r3_a_stSettings / sizeof r3_a_stSettings[0]; i++) {
+            if (r3_a_stSettings[i].szComment != NULL)
+                n += (size_t)snprintf(szOut + n, ulCap - n, "; %s\r\n", r3_a_stSettings[i].szComment);
+            n += (size_t)snprintf(szOut + n, ulCap - n, "%s=%s\r\n", r3_a_stSettings[i].szKey,
+                                  r3_a_stSettings[i].szDefault);
+        }
+        f = R3SYS_FileOpen(szHost, "wb");
+        if (f != NULL) {
+            R3SYS_FileWrite(f, szOut, n);
+            R3SYS_FileClose(f);
+            fprintf(stderr, "[réglages] %s créé avec les valeurs par défaut\n", szHost);
+        }
+        free(szOut);
+    }
 }
 
 /* ---- Registre : aucune clé ---- */
