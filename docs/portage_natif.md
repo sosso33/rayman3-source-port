@@ -1343,7 +1343,18 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
   recopie pas les surfaces dans la mémoire émulée (essayé avec `disable-surface-sync: false`, et avec
   `memory-mapping: disabled` : que des zéros). La vérification de l'image se fait sur la console, ou en regardant
   la fenêtre de Vita3K.
-- Points à vérifier au premier dessin : disposition des niveaux réduits des textures linéaires (`R3_GXM_NOMIPS=1`
+- **Sur la console** (PS Vita 2000, 2026-12-13) : image conforme à la référence macOS. Écart des couleurs sur
+  toute l'image : 1,1 niveau en moyenne ; textures B8G8R8A8, R5G6B5, A4R4G4B4, fusion et deuxième étage à 8 niveaux
+  au plus. Les points des cases à la frontière opaque/transparente de la texture A1R5G5B5 testée en alpha (2,9 % de
+  la zone) passent le test sur la Vita et pas sur le Mac (alpha filtré à ~50 %, de part et d'autre du seuil 128), et
+  le sol lointain est ~10 niveaux plus clair (choix des niveaux réduits en incidence rasante) : différences de
+  matériel, pas d'erreur. Niveaux réduits linéaires, sens des faces, demi-point, formats 16 bits : justes du premier
+  coup (les interrupteurs `R3_GXM_NOMIPS` et `R3_GXM_CULL_SWAP` ne servent pas). L'alpha du tampon arrière garde ce
+  que la fusion y écrit (le Mac relit 255) : sans effet à l'écran. Compilation des 13 nuanceurs sur la console :
+  3,9 s (~0,3 s chacun) ; le jeu en demandera des centaines, d'où des saccades à la première partie tant que le cache
+  se remplit : à prévoir, un préchauffage au chargement ou un cache livré avec le portage (nuanceurs générés,
+  compilés par le compilateur de l'utilisateur).
+- Points vérifiés au premier dessin (voir ci-dessus) : disposition des niveaux réduits des textures linéaires (`R3_GXM_NOMIPS=1`
   pour l'écarter), sens des faces (`R3_GXM_CULL_SWAP=1`), demi-point de Direct3D, couleurs des formats 16 bits.
 
 ## Budget mémoire pour la Vita (2026-12-13)
