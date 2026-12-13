@@ -273,6 +273,23 @@ void R3GLUE_vMmgReport(FILE *f)
  * valeurs courantes : codes DIK et numéros de bouton), écrites une fois à l'image 200, menu chargé. Sert à choisir
  * les touches et boutons que donne un hôte sans clavier (PS Vita). */
 #include "../../src/m2d/m2d_pages.h"
+#include "../../src/ipt/ipt.h"
+
+/* Mise au point (R3_DUMP_IPT=1, image 200) : actions d'entrée du jeu et suite brute de leurs mots-clés (code, puis
+ * paramètres). Codes de IPT_g_a_fnKeyWordValid : 16 JoystickAxeValue, 17 JoystickAngularValue, 18 TrueNorm,
+ * 19 CorrectedNorm, 28 MouseAxeValue, 29 MouseAxePosition ; axes de manette : 4 + numéro d'axe. */
+static void r3g_vDumpIpt(void)
+{
+    for (ubiU32 i = 0; i < IPT_g_stInput.ulNumberOfEntryElement; i++) {
+        IPT_tdstEntryElement *e = &IPT_g_stInput.d_stEntryElementArray[i];
+        printf("[ipt] %3u %-28s %-28s :", (unsigned)i, e->p_szActionName ? e->p_szActionName : "-",
+               e->p_szEntryName ? e->p_szEntryName : "-");
+        for (ubiU32 k = 0; k < e->ulNumberOfKeyWordElement && k < 40; k++)
+            printf(" %d", (int)e->d_stKeyWordElementArray[k].uParam.swValue);
+        printf("\n");
+    }
+    fflush(stdout);
+}
 ubiS16 fn_swGetRedefKeyValue(int iRedef);
 ubiS16 fn_swGetRedefPadValue(int iRedef);
 void R3GLUE_vDumpControls(ubiU32 ulFrame)
@@ -281,6 +298,8 @@ void R3GLUE_vDumpControls(ubiU32 ulFrame)
     void R3N_fn_vDumpTables(ubiU32 ulArea);   /* port/glue/r3_zones.c */
     if (ulFrame == 200 && getenv("R3_DUMP_TABLES") != NULL)
         R3N_fn_vDumpTables(0), R3N_fn_vDumpTables(1);
+    if (ulFrame == 200 && getenv("R3_DUMP_IPT") != NULL)
+        r3g_vDumpIpt();
     if (iOn < 0)
         iOn = getenv("R3_DUMP_CONTROLS") != NULL;
     if (!iOn || ulFrame != 200)

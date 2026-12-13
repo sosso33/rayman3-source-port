@@ -8,7 +8,8 @@
  * R3_DUMP_CONTROLS=1 : Pad_Camera_Look bouton 0, Pad_Affiche_Jauge 1, Pad_Sauter 2, Pad_Tirer 3, Pad_Baisser 4,
  * Pad_Strafe 5, Pad_Help 8, Pad_Start 11) :
  *   △ 0 vue libre      ○ 1 grimace      ✕ 2 saut      □ 3 tir      L 4 roulade      R 5 pas de côté
- *   SELECT 8 aide      START 11 menu ; stick gauche axes X, Y ; stick droit axes Z, Rz ; croix : chapeau (POV).
+ *   SELECT 8 aide      START 11 menu ; stick gauche axes X, Y ; stick droit axes Z, Rz (caméra : Action_Pad0_AxeZ,
+ *   Action_Pad0_AxeV du jeu) ; croix : chapeau (POV).
  * Les menus du jeu se pilotent aussi au clavier : la croix donne en plus les flèches, ✕ la touche Entrée.
  *
  * Journal : la sortie standard et la sortie d'erreur vont dans R3SYS_UserDir()/r3.log.

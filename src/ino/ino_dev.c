@@ -849,6 +849,15 @@ ubiS16 INO_fn_wRealReadJoystick(stDevice *p_stDevice)
     }
     p_stState->a_lAxis[0] = stJoy.lX - p_stCaps->a_stAxis[0].lCenter;
     p_stState->a_lAxis[1] = stJoy.lY - p_stCaps->a_stAxis[1].lCenter;
+#ifdef R3_NATIVE
+    /* Portage : axes 2 à 5 (Z, Rx, Ry, Rz) aussi. L'IA de la caméra lit à chaque image Action_Pad0_AxeZ et
+     * Action_Pad0_AxeV (axes 2 et 5 d'IPT, réglages GAM_g_lIniOption10ba4/10ba8 : stick droit d'une manette PC),
+     * mais cette version Mac ne remplissait que X et Y : le stick droit ne tournait pas la caméra. */
+    p_stState->a_lAxis[2] = stJoy.lZ - p_stCaps->a_stAxis[2].lCenter;
+    p_stState->a3_lOtherAxis[0] = stJoy.lRx - p_stCaps->a_stAxis[3].lCenter;
+    p_stState->a3_lOtherAxis[1] = stJoy.lRy - p_stCaps->a_stAxis[4].lCenter;
+    p_stState->a3_lOtherAxis[2] = stJoy.lRz - p_stCaps->a_stAxis[5].lCenter;
+#endif
     p_stState->ulButtons = 0;
     for (b = 0; b < p_stDevice->p_stCaps->ucNbButtons; b++)
         if (stJoy.a32_ucButtons[b] & 0x80)

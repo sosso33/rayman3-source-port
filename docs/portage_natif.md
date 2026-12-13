@@ -1407,6 +1407,12 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
   `R3VID_NextFrameNative` dans l'interface vidéo, 4 images de sortie au lecteur (lues jusqu'à trois images
   d'affichage plus tard). `R3_AVP_CPU=1` rend la conversion sur le processeur ; événements du lecteur au journal
   avec `R3_TRACE_VIDEO`.
+- **Stick droit : caméra.** Les données du jeu prévoient la caméra au stick droit : l'IA lit à chaque image
+  `Action_Pad0_AxeZ` et `Action_Pad0_AxeV` (axes 2 et 5 d'IPT ; `R3_DUMP_IPT=1` liste les actions d'entrée et leurs
+  mots-clés, image 200), mais `INO_fn_wRealReadJoystick` (Mac) ne rangeait que X et Y. Sous `R3_NATIVE`, Z, Rx, Ry,
+  Rz sont rangés aussi (asmdiff : 0 modifiée) ; l'hôte Vita met le stick droit en Z et Rz. Réglages de la caméra
+  (sensibilité, inversions) : ceux du jeu. Au Mac, l'hôte SDL3 donne les axes bruts de la manette : selon le
+  modèle, Rz peut être une gâchette (à reprendre avec la correspondance des manettes de SDL).
 
 ## Rendu GXM pour la Vita : premier jet (2026-12-13)
 
