@@ -676,7 +676,7 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   nœuds (graphe de 143 nœuds) : `CheckCapabilities(MiscFuncOnTypeOfWP(graphe, point), n)` lance les répliques
   `VD_IN10_Murf_01_xx` et les textes, et le bit 15 (nœud 113) lance `cine_intro10_01` puis la fin. Les deux
   fonctions sont réécrites avec les vrais types (assembleur PowerPC inchangé, asmdiff). La fin demande de piloter
-  Murfy à l'embranchement du nœud 24 : à confirmer en jouant.
+  Murfy à l'embranchement du nœud 24 : à confirmer en jouant. **Confirmé en jouant le 2026-12-13.**
 - **Musiques superposées** : au début d'un niveau, le thème est demandé deux fois dans la même image (boucle
   d'initialisation, puis procédure 758). Le dorsal SDL3 tient maintenant le rôle du gestionnaire de thème (un seul
   thème audible, fondu GetFadeLength ou relève en fin de partie, OnStop).
@@ -701,7 +701,7 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   que le secteur courant, alors que la plupart des lums proches du trajet sont rangés dans un secteur voisin. La même
   vue servait au test de visée (`fn_bPerso1Point1IntersectPerso2Point2`) et à l'identifiant de transition (fonction
   0x39630). Vue réécrite avec des champs typés comme `SECT_tdstSector` (décalages contrôlés en arm64 et i386,
-  assembleur PowerPC inchangé). À confirmer en jouant : un lum manqué au premier tour se reprend ensuite. La remise à
+  assembleur PowerPC inchangé). À confirmer en jouant : un lum manqué au premier tour se reprend ensuite. **Confirmé en jouant le 2026-12-13.** La remise à
   zéro des nœuds marqués « manqué » (type 0x10 → 4) n'est faite que par une macro du comportement initial de Murfy
   (4733576).
 - **Décor et lumières qui n'apparaissent qu'au dernier moment** (Intro_10 et suivants) : `fn_xGetSectorZFar` et
@@ -757,7 +757,7 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   `AGO3_tdstObject` (0x30 octets en natif) : celle de `DisplayScore` lisait l'état, le matériau et la position du
   compteur au mauvais endroit ; idem transition, SphericalRadiance et LinkChainComputing (assembleur PowerPC inchangé).
   Diagnostic : `port/glue/r3_ago3.c` (une ligne par couple classe/méthode nulle, bilan à la sortie). À confirmer en
-  jouant : le compteur à chiffres et l'écran de score de fin de niveau.
+  jouant : le compteur à chiffres et l'écran de score de fin de niveau. **Confirmé en jouant le 2026-12-13.**
 - **Outil** : `build.sh` lance `gen_globals.py --apply` sur l'arbre partagé quand l'édition de liens échoue ; si un
   fichier en cours d'écriture ne compile pas, les blocs de globales générées de dizaines de fichiers sont vidés ou
   régénérés autrement. Avec plusieurs agents, construire dans une copie isolée ou avec `R3_BUILD_PASS=2`.
@@ -860,7 +860,7 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   l'original. Outils : `[erm] erreur N module M …` dans le journal (les messages d'Erm sont vides dans cette version) ;
   `R3_TRACE_FIELD=1` (`port/glue/r3_fieldtrace.c`) affiche chaque lecture ou écriture de champ par l'affectation
   (numéro, valeur rendue, valeur, perso, cible, modèle, règle et réflexe), et la ligne est toujours écrite avant
-  l'erreur de champ. À confirmer en jouant : l'accroche aux rebords.
+  l'erreur de champ. À confirmer en jouant : l'accroche aux rebords. **Confirmé en jouant le 2026-12-13.**
 - **Bandes noires et compteur pendant les cinématiques (Intro_15)** : les deux dépendent d'un compteur de l'IA, la
   variable de conception 190 d'`ODA_Director`. Chaque lanceur `ODA_MultiCineTextLcher` y ajoute 1 au départ d'une
   cinématique et retire 1 à la fin ; l'aide de Murfy (`Trigger_Wait` / `Trigger_Help`), `ODA_DemonStratorTxt`, les
@@ -947,7 +947,7 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   (3) l'audibilité par secteur se teste sur tous les micros avec le rappel 12 (`mfn_bApplySectorActivation`,
   0x1e5b30). `R3_SOUND_TRACE=1` affiche les gains 3D de chaque son positionné et les refus du sémaphore d'événement
   (7 pour les voix : une voix de Rayman en cours refuse une réplique, comme dans l'original). Cas signalé non
-  reproduit : à confirmer en jouant.
+  reproduit : à confirmer en jouant. **Confirmé en jouant le 2026-12-13.**
 - **Musique arrêtée en cours de jeu (Intro_20)** : `Play_MIt_Con_01ExploInB` (programmes 005b00c0 et 005b0187)
   contient une partie de 10 images (`005b0131`). Le mixeur finissait le thème quand une partie se terminait avant que
   le fil du jeu ait préparé la suivante ; il rend maintenant du silence le temps d'une image tant que le thème n'est pas
@@ -1165,6 +1165,15 @@ dorsal. Côté jeu, le pic vient des blocs temporaires du chargement et des zone
 - blocs du moteur : le bloc « binaire » (18 Mo) sert au chargement de l'original ; avec le chargeur natif, une
   partie pourrait ne plus servir (à mesurer avant d'y toucher : ce sont des tailles de l'original) ;
 - les données du niveau sont plus grosses en 64 bits (pointeurs de 8 octets) : inévitable (surcoût non mesuré).
+
+## Parties jouées (2026-12-13)
+
+Confirmé en jouant (version Mac, `build/jouer.sh`) : fin d'Intro_10 (Murfy piloté jusqu'à l'embranchement), lum
+manqué repris au tour suivant, accroche aux rebords, voix de cinématique au loin et bandes noires des cinématiques,
+compteur à chiffres et écran de score de fin de niveau (cages comprises) ; sauvegarde et chargement ; deux pouvoirs
+de Rayman ; film d'introduction d'une nouvelle partie. Pas encore essayés en natif : la manette, les boss, les
+mini-jeux et niveaux bonus, l'album photo, les films de fin de niveau dans leur enchaînement réel, les mondes
+après Wood_11.
 
 ## Synchronisation adaptative (2026-12-13)
 
