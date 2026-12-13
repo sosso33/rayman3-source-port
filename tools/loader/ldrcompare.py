@@ -3,6 +3,8 @@
 octet par octet, adresses rendues relatives à chaque zone.
 
   python3 tools/loader/ldrcompare.py [--pc] [-j 6] [fix] [intro_15 …]     (sans niveau : toutes les zones)
+  python3 tools/loader/ldrcompare.py --cible=armv7 --images=DIR [--pc] …  images C déjà produites ailleurs (Vita :
+      DIR/out_<niveau>.bin, tools/loader/vita3k_ldrtest.sh), comparées à translate.py --cible=armv7
 
 Sortie : une ligne par niveau (IDENTIQUE / DIFFÉRENT + première section qui diffère), temps du chargeur C."""
 import sys, os, subprocess, struct, time
@@ -14,6 +16,8 @@ M = "/Volumes/r3env/pc/Gamedatabin" if PC else "/Volumes/r3env/guest-root/Applic
 TMP = os.environ.get('LDR_TMP', '/tmp/ldrcompare')
 J = int(sys.argv[sys.argv.index('-j') + 1]) if '-j' in sys.argv else 6
 LDR = os.path.join(ROOT, 'build', 'ldrtest')
+CIBLE = next((a for a in sys.argv[1:] if a.startswith('--cible=')), None)
+IMAGES = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--images=')), None)
 
 
 def sections(b):
@@ -36,12 +40,18 @@ def one(lvl):
     os.makedirs(TMP, exist_ok=True)
     c = os.path.join(TMP, f'c_{"pc_" if PC else ""}{lvl}.bin'); p = os.path.join(TMP, f'py_{"pc_" if PC else ""}{lvl}.bin')
     t0 = time.time()
-    r = subprocess.run([LDR] + (['-pc'] if PC else []) + [M] + ([] if lvl == 'fix' else [lvl]) + ['-o', c],
-                       capture_output=True, text=True)
+    if IMAGES:                                     # image produite ailleurs (Vita)
+        c = os.path.join(IMAGES, f'out_{lvl}.bin')
+        if not os.path.exists(c): return lvl, f'ÉCHEC : {c} absent'
+        r = subprocess.CompletedProcess([], 0, '', '')
+    else:
+        r = subprocess.run([LDR] + (['-pc'] if PC else []) + [M] + ([] if lvl == 'fix' else [lvl]) + ['-o', c],
+                           capture_output=True, text=True)
     tc = time.time() - t0
     if r.returncode: return lvl, f'ÉCHEC C : {(r.stderr or r.stdout)[-400:]}'
     rel = 'fix' if lvl == 'fix' else f'{lvl}/{lvl}'
-    r2 = subprocess.run([sys.executable, os.path.join(HERE, 'translate.py'), rel, '--dump', p] + (['--pc'] if PC else []),
+    r2 = subprocess.run([sys.executable, os.path.join(HERE, 'translate.py'), rel, '--dump', p] + (['--pc'] if PC else [])
+                        + ([CIBLE] if CIBLE else []),
                         capture_output=True, text=True)
     if r2.returncode: return lvl, f'ÉCHEC translate.py : {r2.stderr[-400:]}'
     a = open(c, 'rb').read(); b = open(p, 'rb').read()

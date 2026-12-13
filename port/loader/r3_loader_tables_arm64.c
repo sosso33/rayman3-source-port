@@ -4,7 +4,7 @@
 #if !defined(__aarch64__)
 #error "tables du chargeur générées pour arm64"
 #endif
-_Static_assert(sizeof(void *) == 8, "chargeur natif : cible 64 bits");
+_Static_assert(sizeof(void *) == 8, "chargeur natif : pointeurs de 8 octets");
 
 const char r3l_strings[31042] =
     "\0char\0char *\0char **\0char[128]\0char[20]\0char[32]\0char[44]\0float\0float *\0float[2]\0float[8]\0int\0int *\0"

@@ -25,3 +25,17 @@ Certains chemins d'entrée et de sortie visent encore le bloc-notes de la sessio
 - `translate.py ZONE --dump FICHIER` écrit l'image de référence au format de `ldrtest -o` ; `--sans-dsg` sans
   réagencement des tampons de variables de conception (et `R3L_SANS_DSG=1` pour le C) ;
 - `ldrcompare.py [--pc] [-j N] [niveaux…]` compare les deux images octet par octet (toutes les zones par défaut).
+
+## Vita (ARMv7, 32 bits ; 2026-12-13)
+
+- `native_layouts.py --target=armv7a-none-eabi` (en-têtes de newlib de vitasdk) → `build/loader_layouts_armv7.json` ;
+  `gen_loader.py --cible=armv7` → `port/loader/r3_loader_tables_armv7.c` (pointeurs de 4 octets, garde `__arm__`) ;
+- `translate.py --cible=armv7` : référence pour 4 octets par pointeur (tailles des variables de conception, `long`,
+  adresses simulées `(z + 1) << 27`) ; défaut arm64, inchangé ;
+- `build_ldrtest_vita.sh` → `build/ldrtest_vita/ldrtest.vpk` (titre R3LD00001 ; sur la Vita, les invocations sont
+  lues dans `ux0:data/r3/ldrtest.txt` et la sortie va dans `ux0:data/r3/ldrtest.log`) ;
+- `vita3k_ldrtest.sh [--pc] fix NIVEAU…` : installe le paquet dans Vita3K (`~/Applications/Vita3K.app`, stockage
+  émulé `~/Library/Application Support/Vita3K/rayman3-fs`, données reliées par lien symbolique dans
+  `ux0:data/r3/mac` et `pc`), l'exécute, puis `ldrcompare.py --cible=armv7 --images=…` compare chaque image à la
+  référence. Le chemin du stockage est dans la configuration GLOBALE de Vita3K (`pref-path`), reposé à chaque
+  lancement.

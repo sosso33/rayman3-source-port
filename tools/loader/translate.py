@@ -27,13 +27,17 @@ import sys, os, io, json, struct, runpy, bisect, collections, re, types, context
 
 HERE = os.path.dirname(os.path.abspath(__file__)); BUILD = os.path.normpath(os.path.join(HERE, '..', '..', 'build'))
 WALK = os.path.join(HERE, 'walk.py')
-N = json.load(open(os.path.join(BUILD, 'loader_layouts_arm64.json')))   # native_layouts.py
+# cible native : arm64 (défaut), x86_64, armv7 (Vita, pointeurs de 4 octets) ; même règle que r3_loader.c
+CIBLE = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--cible=')), 'arm64')
+P = 4 if CIBLE == 'armv7' else 8                 # sizeof(void *) de la cible
+PF = '<I' if P == 4 else '<Q'                  # format d'un pointeur natif
+N = json.load(open(os.path.join(BUILD, f'loader_layouts_{CIBLE}.json')))   # native_layouts.py
 SCN = {'char': 1, 'signed char': 1, 'unsigned char': 1, '_Bool': 1, 'short': 2, 'unsigned short': 2, 'int': 4,
-       'unsigned int': 4, 'long': 8, 'unsigned long': 8, 'float': 4, 'double': 8, 'long long': 8,
+       'unsigned int': 4, 'long': P, 'unsigned long': P, 'float': 4, 'double': 8, 'long long': 8,
        'unsigned long long': 8}
 SIGNED = {'char', 'signed char', 'short', 'int', 'long', 'long long'}
 UNKNOWN_NAMES = re.compile(r'^(a?Unknown|aPad|a_?ucUnknown|aUnk|pad|a_?cPad)', re.I)
-ZBASE = lambda z: (z + 1) << 36
+ZBASE = lambda z: (z + 1) << (27 if P == 4 else 36)   # adresses simulées : 32 bits sur armv7
 VERB = '-v' in sys.argv
 PC = '--pc' in sys.argv          # données PC (walk.py --pc) ; l'ordre des octets vient du fichier, pas de l'option
 
@@ -165,14 +169,14 @@ class Types:
     def sizeN(s, t):
         if t in s._sn: return s._sn[t]
         p = s.parse(t)
-        r = (s.sizeN(p[1]) * p[2] if p[0] == 'arr' else 8 if p[0] in ('ptr', 'fn') else
+        r = (s.sizeN(p[1]) * p[2] if p[0] == 'arr' else P if p[0] in ('ptr', 'fn') else
              N[s.nk(p[1])][0] if p[0] == 'rec' and s.nk(p[1]) in N else 0 if p[0] == 'rec' else
              SCN.get(s.sc_name(t), p[1]) if p[0] == 'sc' else 0)
         s._sn[t] = r; return r
     def alignN(s, t):
         p = s.parse(t)
         if p[0] == 'arr': return s.alignN(p[1])
-        if p[0] in ('ptr', 'fn'): return 8
+        if p[0] in ('ptr', 'fn'): return P
         if p[0] == 'rec': return N[s.nk(p[1])][2] if s.nk(p[1]) in N else 1
         return max(1, s.sizeN(t))
     def need(s, rec):
@@ -201,9 +205,9 @@ def DSG_SIZEN(tid, nel, T):
     if tid == 8: return 12
     if tid == 9: return T.sizeN('struct tdstList')
     if tid in (5, 6, 7, 12, 21): return 4
-    if tid in (10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23): return 8
-    if tid == 26: return nel * 3 * 8 + 8
-    if 24 <= tid <= 34: return nel * 8 + 8
+    if tid in (10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23): return P
+    if tid == 26: return nel * 3 * P + 8
+    if 24 <= tid <= 34: return nel * P + 8
     return 0
 
 
@@ -351,7 +355,7 @@ class Zone:
         """Décalage natif du mot k des éléments d'un tableau (après l'en-tête) : 8 octets par mot ; pour un tableau de
         vecteurs (26), les 3 réels d'un élément restent contigus au début de ses 3 mots (fn_p_vDsgVarArrayElement,
         fn_ucGetDsgVarVector)."""
-        return (k // 3) * 24 + (k % 3) * 4 if tid == 26 else k * 8
+        return (k // 3) * 3 * P + (k % 3) * 4 if tid == 26 else k * P
 
     def dsg_mapN(s, L, r):
         """→ (décalage natif, mot pointeur natif ?)"""
@@ -372,9 +376,9 @@ class Zone:
             q = rN - v['offN']
             if v['tid'] == 9: return v['off32'] + s.mapI('struct tdstList', q)
             if v['tid'] == 26 and q >= 8:
-                e, r = divmod(q - 8, 24)
+                e, r = divmod(q - 8, 3 * P)
                 return v['off32'] + 8 + e * 12 + min(r, 11)
-            if 24 <= v['tid'] <= 34 and q >= 8: return v['off32'] + 8 + (q - 8) // 8 * 4 + min((q - 8) % 8, 3)
+            if 24 <= v['tid'] <= 34 and q >= 8: return v['off32'] + 8 + (q - 8) // P * 4 + min((q - 8) % P, 3)
             return v['off32'] + q
         return rN
 
@@ -389,14 +393,14 @@ class Zone:
             elif tid == 8:
                 for k in range(3): A[o + 4 * k:o + 4 * k + 4] = s._rd((s.area, s.bo), f + 4 * k).to_bytes(4, 'little')
             elif tid == 9: s.tr('struct tdstList', 'struct tdstList', f, A, o, 'tdstList (variable de conception)')
-            elif tid in D: struct.pack_into('<Q', A, o, s.ptrval(f, 'variable de conception')); s.note('pointeurs traduits')
+            elif tid in D: struct.pack_into(PF, A, o, s.ptrval(f, 'variable de conception')); s.note('pointeurs traduits')
             elif 24 <= tid <= 34:
                 et = s._rd((s.area, s.bo), f); A[o:o + 4] = et.to_bytes(4, 'little'); A[o + 4:o + 8] = s.area[f + 4:f + 8]
                 for k in range(3 * v['nel'] if tid == 26 else v['nel']):
                     fe = f + 8 + 4 * k; oe = o + 8 + s.dsg_word_offN(tid, k)
                     if fe + 4 > s.n: break
                     if tid != 26 and et in D:
-                        struct.pack_into('<Q', A, oe, s.ptrval(fe, 'élément de tableau (variable de conception)')); s.note('pointeurs traduits')
+                        struct.pack_into(PF, A, oe, s.ptrval(fe, 'élément de tableau (variable de conception)')); s.note('pointeurs traduits')
                     else: A[oe:oe + 4] = s._rd((s.area, s.bo), fe).to_bytes(4, 'little')
         s.lim = lim
 
@@ -404,7 +408,7 @@ class Zone:
         """Vérification d'un tampon réagencé : relecture et retraduction vers le fichier (comme chk)."""
         D = s._dsg_ptr(); A = s.arena
         def ptr(fo, oN):
-            a = struct.unpack_from('<Q', A, oN)[0]; v = s.w(fo); checked['pointeurs'] += 1
+            a = struct.unpack_from(PF, A, oN)[0]; v = s.w(fo); checked['pointeurs'] += 1
             if fo in s.PTR:
                 Zt = s.zones.get(s.PTR[fo])
                 if Zt is None: return
@@ -444,7 +448,7 @@ class Zone:
             if p: p[0][p[1]:p[1] + 4] = L['sizeN'].to_bytes(4, 'little')
             p = s._loc(s.addr(desc + 4, count=False))
             if not p: continue
-            infoN = s._loc(struct.unpack_from('<Q', p[0], p[1])[0])
+            infoN = s._loc(struct.unpack_from(PF, p[0], p[1])[0])
             if not infoN: continue
             b, io = infoN
             for j in range(len(L['vars'])):
@@ -457,9 +461,9 @@ class Zone:
         i = s.unit_of(off)
         if i is None: return 4
         st, en, t = s.units[i]
-        if isinstance(t, tuple): return 8 if s.dsg_mapN(s.dsgunits[t[1]][1], off - st)[1] else 4
+        if isinstance(t, tuple): return P if s.dsg_mapN(s.dsgunits[t[1]][1], off - st)[1] else 4
         path = []; rN, ok, ft = s.mapN(t, off - st, want=True, path=path)
-        return 8 if (ft is not None and T_isptr(s.T, ft)) or any(x.startswith('union ') for x in path) else 4
+        return P if (ft is not None and T_isptr(s.T, ft)) or any(x.startswith('union ') for x in path) else 4
 
     def size32_inst(s, t, off):
         """Taille d'une instance dans le fichier : DNM_stDynamics n'a que les blocs annoncés par ulEndFlags
@@ -591,14 +595,14 @@ class Zone:
                     # GEO_tdstElementIndexedTriangles.aPad1c : octets dans geo.h, mais son premier mot est un pointeur
                     # (d_xListOfFacesEdges, vue GLI_tdstIndexedTrianglesView ; cible typée par l'annotation du schéma) :
                     # pointeur natif sur les 8 octets du champ (le second mot est nul) ; r3_loader.c fait de même
-                    if rn + '.' + fn == 'GEO_tdstElementIndexedTriangles.aPad1c' and T.sizeN(ftN) >= 8 \
+                    if rn + '.' + fn == 'GEO_tdstElementIndexedTriangles.aPad1c' and T.sizeN(ftN) >= P \
                             and f + 4 <= s.n and (f in s.PTR or s.w(f) == 0):
-                        struct.pack_into('<Q', buf, no + oN, s.ptrval(f, rn + '.' + fn)); s.note('pointeurs traduits (aPad1c)')
+                        struct.pack_into(PF, buf, no + oN, s.ptrval(f, rn + '.' + fn)); s.note('pointeurs traduits (aPad1c)')
                     continue
                 s.tr(ft32, ftN, f, buf, no + oN, rn + '.' + fn)
             return
         if p[0] in ('ptr', 'fn'):
-            struct.pack_into('<Q', buf, no, s.ptrval(fo, ctx)); s.note('pointeurs traduits'); return
+            struct.pack_into(PF, buf, no, s.ptrval(fo, ctx)); s.note('pointeurs traduits'); return
         if p[0] == 'sc':
             s32 = p[1]; sN = T.sizeN(tN); nm = T.sc_name(t32)
             if s32 == 4 and fo in s.PTR: s.note('mot relogé dans un champ scalaire (non traduit)', ctx)
@@ -731,7 +735,7 @@ class Zone:
                     chk(ft32, ftN, fo + o32, no + oN, fn)
                 return
             if p[0] in ('ptr', 'fn'):
-                a = struct.unpack_from('<Q', s.arena, no)[0]; v = s.w(fo); checked['pointeurs'] += 1
+                a = struct.unpack_from(PF, s.arena, no)[0]; v = s.w(fo); checked['pointeurs'] += 1
                 if fo in s.PTR:
                     Zt = s.zones.get(s.PTR[fo])
                     if Zt is None: return

@@ -1282,6 +1282,23 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
 - pas de fuite : sur 2 minutes de Wood_10, le tas passe de 90,8 à 91,6 Mo par paliers puis reste stable (caches).
 - reste à voir : les petits blocs (45 Mo de pages « Malloc Small »).
 
+## Portage Vita : premiers pas (2026-12-13)
+
+- **Compilation** (vitasdk, arm-vita-eabi-gcc 15.2, ARMv7 32 bits, newlib) : les 279 fichiers de `src/` compilent
+  avec les `_Static_assert` actifs (les dispositions de l'original tiennent en 32 bits) ; la colle aussi depuis que
+  `R3_size_t` est le `size_t` de la cible ; restent la couche système POSIX (`PATH_MAX`, `d_type` : une couche Vita
+  par `sceIo` est prévue), deux outils de mise au point (`dlopen`) et libjpeg (installée depuis par `vdpm` avec
+  zlib et libpng).
+- **Chargeur en 32 bits** : tables ARMv7 (`tools/loader/README.md`, « Vita ») ; banc `ldrtest` empaqueté en `.vpk`
+  et exécuté dans Vita3K (`tools/loader/vita3k_ldrtest.sh`) : **62 zones Mac et 62 zones PC identiques octet pour
+  octet** à la référence `translate.py --cible=armv7` ; arm64 inchangé (62/62). Les temps de Vita3K (traduction à la
+  volée) ne disent rien de la console.
+- Trouvé en route : le banc enchaînait les niveaux sans libérer les fichiers lus (le chargeur les recopie) ; sur le
+  tas de 192 Mo de la Vita, la 15e zone épuisait la mémoire et le chargeur lisait un pointeur nul (`calloc` non
+  vérifié dans `bulk`) : banc corrigé, allocation vérifiée.
+- Vita3K : `~/Applications/Vita3K.app`, firmware 3.74 (liste de mises à jour de Sony), stockage émulé
+  `~/Library/Application Support/Vita3K/rayman3-fs` (chemin dans la configuration globale de Vita3K).
+
 ## Écran large : 3D élargie, 2D gardée en 4:3 (2026-12-13)
 
 - **3D** : déjà correcte. `GLI_xAdjustCameraToViewport2` (src/gli/gli_misc.c) compare le rapport hauteur/largeur de

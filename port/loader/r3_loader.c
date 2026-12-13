@@ -1179,6 +1179,10 @@ static void bulk(r3l_zone *z)
     uint32_t i, off; double t0 = now_ms();
     if (swap_needed(z)) {
         uint8_t *cov = calloc(z->n + 4, 1);
+        if (cov == NULL) {                         /* mémoire épuisée (Vita : tas de 192 Mo) */
+            r3l_fail(z, "zone %d : mémoire insuffisante pour l'ordre des octets du vrac (%u octets)", z->id, z->n + 4);
+            return;
+        }
         for (off = 0; off < z->n; off++) {
             uint32_t s = z->sc[off], k, any = 0;
             if (s == 0xff || s == 0 || z->inunit[off] || off + s > z->n) continue;
