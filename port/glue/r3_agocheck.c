@@ -246,9 +246,15 @@ static void R3N_fn_vAgoTestFist(void)
     MTH3D_tdstVector stPos, stDir = {1.0f, 0.0f, 0.0f}, stFade = {1.0f, 30.0f, 1.0f};
     ubiU32 i;
 
-    if (lStep < 0) {
+    static int iWanted = -1;                   /* R3_AGO_TEST lu une fois (appelé à chaque trame) */
+    if (iWanted < 0) {
         const char *s = getenv("R3_AGO_TEST");
-        if (s == NULL || strcmp(s, "fist") != 0 || GAM_g_stEngineStructure.eEngineMode != 9)
+        iWanted = s != NULL && strcmp(s, "fist") == 0;
+    }
+    if (!iWanted)
+        return;
+    if (lStep < 0) {
+        if (GAM_g_stEngineStructure.eEngineMode != 9)
             return;
         for (i = 0; i < AGO_g_ulNbParts && p_vMaterial == NULL; i++)
             p_vMaterial = AGO_g_a_stParts[i].p_stMaterial;

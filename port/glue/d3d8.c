@@ -39,6 +39,11 @@ typedef long long r3d_tdllS64;
 /* ---- Relevé des appels (R3_D3D_STATS=1) : méthodes, états et valeurs, formats, primitives ; écrit sur la sortie
  * d'erreur aux images 60, 600, 3000 puis toutes les 3000, et à la libération du périphérique. ---- */
 char *getenv(const char *szName);
+/* Variable d'environnement lue une fois par endroit d'appel (l'environnement ne change plus après le démarrage) :
+ * les outils de mise au point ci-dessous sont consultés à chaque dessin, et getenv parcourt l'environnement sous
+ * verrou */
+#define R3D_ENV(szName) ({ static int s_bRead; static const char *s_szValue; \
+                           if (!s_bRead) { s_szValue = getenv(szName); s_bRead = 1; } s_szValue; })
 typedef struct r3d_tdstStat { const char *szTag; ubiU32 a, b, c; ubiU32 ulCount; } r3d_tdstStat;
 #define R3D_C_lStatSize 16384
 static r3d_tdstStat r3d_a_stStat[R3D_C_lStatSize];
@@ -562,10 +567,10 @@ static void r3d_vSyncTexture2(r3d_tdstTexture *t)
         s->bDirty = 0;
         if (s->p_ucBits == NULL)           /* marquée modifiée sans avoir été écrite */
             r3d_p_ucSurfBits(s, 0);
-        if (getenv("R3_D3D_TEXDUMP")) {   /* mise au point : chaque niveau de chaque texture envoyée */
+        if (R3D_ENV("R3_D3D_TEXDUMP")) {   /* mise au point : chaque niveau de chaque texture envoyée */
             static ubiU32 ulDumped;
             char szPath[1024];
-            snprintf(szPath, sizeof szPath, "%s/tex_%04u_%p_f%u_%ux%u_n%u.png", getenv("R3_D3D_TEXDUMP"), (unsigned)(l ? ulDumped - 1 : ulDumped++),
+            snprintf(szPath, sizeof szPath, "%s/tex_%04u_%p_f%u_%ux%u_n%u.png", R3D_ENV("R3_D3D_TEXDUMP"), (unsigned)(l ? ulDumped - 1 : ulDumped++),
                      (void *)t, (unsigned)s->eFormat, (unsigned)s->ulWidth, (unsigned)s->ulHeight, (unsigned)l);
             if (s->eFormat == 21)
                 R3REN_WritePNG(szPath, s->p_ucBits, s->ulWidth, s->ulHeight, s->ulPitch);
@@ -865,11 +870,11 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
     ubiU32 i, n = 0;
     float fBest = 1e30f;
     if (!bInit) {
-        const char *s = getenv("R3_DRAW_PROBE");
+        const char *s = R3D_ENV("R3_DRAW_PROBE");
         bInit = 1;
         bOn = s != NULL && sscanf(s, "%f,%f,%f", &fX, &fY, &fR) == 3;
     }
-    if (r3d_bCaptureFrame(d->ulFrame + 1) && getenv("R3_PROBE_MIRROR") != NULL) {
+    if (r3d_bCaptureFrame(d->ulFrame + 1) && R3D_ENV("R3_PROBE_MIRROR") != NULL) {
         /* dessins de l'image capturée vus d'une caméra symétrique (miroir) : déterminant négatif de la vue */
         float fDet = V[0] * (V[5] * V[10] - V[6] * V[9]) - V[1] * (V[4] * V[10] - V[6] * V[8]) + V[2] * (V[4] * V[9] - V[5] * V[8]);
         static ubiU32 ulLastFrame, ulNeg, ulAll;
@@ -881,7 +886,7 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
         }
         ulAll++;
         ulNeg += fDet < 0.0f;
-        if (fDet >= 0.0f && getenv("R3_PROBE_MIRROR")[0] == '2')
+        if (fDet >= 0.0f && R3D_ENV("R3_PROBE_MIRROR")[0] == '2')
             printf("[probe] reflet image %u proche=%g W.t=(%.1f %.1f %.1f) prim=%u nb=%u tex=%p cull=%u zf=%u zen=%u blend=%u stencil=%u clip=%u\n", (unsigned)d->ulFrame + 1,
                    -P[14] / P[10], W[12], W[13], W[14],
                    (unsigned)st->ePrimitive, (unsigned)st->ulVertexCount, d->a8_p_vTexture[0], (unsigned)d->a256_ulRenderState[22],
@@ -907,7 +912,7 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
         static int bWInit, bWOn;
         static float fWX, fWY, fWZ, fWR;
         if (!bWInit) {
-            const char *s = getenv("R3_PROBE_WORLD");
+            const char *s = R3D_ENV("R3_PROBE_WORLD");
             bWInit = 1;
             bWOn = s != NULL && sscanf(s, "%f,%f,%f,%f", &fWX, &fWY, &fWZ, &fWR) == 4;
         }
@@ -946,7 +951,7 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
         static int bPInit, bPOn;
         static float fPX, fPY;
         if (!bPInit) {
-            const char *s = getenv("R3_PROBE_PIXEL");
+            const char *s = R3D_ENV("R3_PROBE_PIXEL");
             bPInit = 1;
             bPOn = s != NULL && sscanf(s, "%f,%f", &fPX, &fPY) == 2;
         }
@@ -1002,7 +1007,7 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
             }
         }
     }
-    if (getenv("R3_PROBE_ALPHA") != NULL && r3d_bCaptureFrame(d->ulFrame + 1) && d->a8_p_vTexture[0] != NULL
+    if (R3D_ENV("R3_PROBE_ALPHA") != NULL && r3d_bCaptureFrame(d->ulFrame + 1) && d->a8_p_vTexture[0] != NULL
         && ((r3d_tdstTexture *)d->a8_p_vTexture[0])->eFormat == 21 && d->a256_ulRenderState[27] == 0
         && d->a256_ulRenderState[15] == 0 && d->a8_32_ulTSS[0][1] != 1) {
         /* texture à alpha dessinée sans mélange ni test alpha (carrés opaques possibles) */
@@ -1093,7 +1098,7 @@ static void r3d_vTrace2D(r3d_tdstDevice *d, const R3REN_Draw *st)
     const R3REN_Attrib *pa, *pt, *pc;
     r3d_tdstTexture *t = d->a8_p_vTexture[0];
     if (lFrame == -2)
-        lFrame = getenv("R3_TRACE_2D") ? atol(getenv("R3_TRACE_2D")) : -1;
+        lFrame = R3D_ENV("R3_TRACE_2D") ? atol(R3D_ENV("R3_TRACE_2D")) : -1;
     if (lFrame < 0 || d->ulFrame + 1 != (ubiU32)lFrame || l == NULL || !l->bPreTransformed)
         return;
     pa = &l->a_stAttrib[R3REN_ATTR_POSITION];
@@ -1216,7 +1221,7 @@ int R3D_bDebugProject(float x, float y, float z, float *p_fX, float *p_fY)
 /* Vrai si l'image ulFrame est à capturer (R3_RENDER_CAPTURE) */
 static int r3d_bCaptureFrame(ubiU32 ulFrame)
 {
-    const char *szList = getenv("R3_RENDER_CAPTURE");
+    const char *szList = R3D_ENV("R3_RENDER_CAPTURE");
     ubiU32 n = 0;
     if (szList == NULL)
         return 0;
@@ -1235,7 +1240,7 @@ static int r3d_bCaptureFrame(ubiU32 ulFrame)
 /* Captures d'images (R3_RENDER_CAPTURE=n1,n2,… ; dossier R3_RENDER_CAPTURE_DIR) : PNG du tampon arrière */
 static void r3d_vCapture(r3d_tdstDevice *d)
 {
-    const char *szList = getenv("R3_RENDER_CAPTURE"), *szDir = getenv("R3_RENDER_CAPTURE_DIR");
+    const char *szList = R3D_ENV("R3_RENDER_CAPTURE"), *szDir = R3D_ENV("R3_RENDER_CAPTURE_DIR");
     char szPath[1024];
     ubiU32 n = 0;
     int bWanted = 0;
@@ -1366,7 +1371,7 @@ static double r3d_dSpikeMs(void)
 {
     static double dMs = -1.0;
     if (dMs < 0.0) {
-        const char *s = getenv("R3_FRAME_SPIKES");
+        const char *s = R3D_ENV("R3_FRAME_SPIKES");
         dMs = s == NULL ? 0.0 : (atof(s) > 1.0 ? atof(s) : 25.0);
     }
     return dMs;
@@ -1592,7 +1597,7 @@ static DX8_HRESULT r3d_lClear(IDirect3DDevice8 *p, ubiU32 n, const void *r, ubiU
     r3d_tdstDevice *d = R3D_M_DEV(p);
     R3D_M_STAT("Clear");
     r3d_vStat("clear", f, n, c);
-    if (getenv("R3_PROBE_MIRROR") != NULL && r3d_bCaptureFrame(d->ulFrame + 1))
+    if (R3D_ENV("R3_PROBE_MIRROR") != NULL && r3d_bCaptureFrame(d->ulFrame + 1))
         printf("[probe] effacement image %u drapeaux=%x couleur=%08x z=%g rects=%u vp=(%u %u %u %u)\n", (unsigned)d->ulFrame + 1,
                (unsigned)f, (unsigned)c, z, (unsigned)n, (unsigned)d->stViewport.ulX, (unsigned)d->stViewport.ulY,
                (unsigned)d->stViewport.ulWidth, (unsigned)d->stViewport.ulHeight);

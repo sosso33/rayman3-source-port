@@ -189,7 +189,12 @@ static void r3od_vHide(HIE_tdstSuperObject *hSO, const char *szHide)
 
 void R3OBJ_vEachFrame(void)
 {
-    const char *s = getenv("R3_OBJ_HIDE");
+    static int bRead;                          /* R3_OBJ_HIDE lu une fois (appelé à chaque trame) */
+    static const char *s;
+    if (!bRead) {
+        s = getenv("R3_OBJ_HIDE");
+        bRead = 1;
+    }
     if (s != NULL && *s && GAM_g_hDynamicWorld != NULL && GAM_g_stEngineStructure.eEngineMode == 9)
         r3od_vHide(GAM_g_hDynamicWorld->hFirstElement, s);
 }
