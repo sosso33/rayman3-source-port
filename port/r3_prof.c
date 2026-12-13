@@ -121,6 +121,39 @@ static void r3p_vPeakThread(void *p_vUnused)
 /* ---- Zones ---- */
 static void r3p_vWriteSummary(void);
 
+/* Fichier des images (une ligne par image) et nom du bilan (même nom + .txt) */
+static int r3p_bOpenCsv(const char *szPath)
+{
+    r3p_p_stCsv = fopen(szPath, "w");
+    if (r3p_p_stCsv == NULL)
+        return 0;
+    snprintf(r3p_szSummary, sizeof r3p_szSummary, "%s.txt", szPath);
+    fprintf(r3p_p_stCsv, "image,t_s,image_ms");
+    for (int z = 0; z < R3PROF_C_lNbZones; z++)
+        fprintf(r3p_p_stCsv, ",%s_ms", r3p_a_szZone[z]);
+    fprintf(r3p_p_stCsv, ",autre_ms,empreinte_mo,tas_mo,blocs_jeu_mo,gpu_images_mo,gpu_tampons_mo\n");
+    return 1;
+}
+
+/* Nouvelle mesure (phases du banc d'essai) : bilan de la mesure en cours écrit, compteurs remis à zéro, images et
+ * bilan dans szPath (et szPath.txt) */
+static void r3p_vRestart(const char *szPath)
+{
+    if (r3p_iOn <= 0)
+        return;
+    fflush(r3p_p_stCsv);
+    r3p_vWriteSummary();
+    fclose(r3p_p_stCsv);
+    if (!r3p_bOpenCsv(szPath)) {
+        r3p_iOn = 0;
+        return;
+    }
+    r3p_ulFrames = 0;
+    r3p_ulNbSlow = 0;
+    memset(r3p_a_ullAccum, 0, sizeof r3p_a_ullAccum);
+    r3p_ullRunStart = r3p_ullFrameStart = R3SYS_TimeMonotonicUs();
+}
+
 int R3PROF_bOn(void)
 {
     if (r3p_iOn < 0) {
@@ -135,16 +168,10 @@ int R3PROF_bOn(void)
             sz = szBench;
         }
         if (sz != NULL && *sz != '\0') {
-            r3p_p_stCsv = fopen(sz, "w");
-            if (r3p_p_stCsv == NULL)
+            if (!r3p_bOpenCsv(sz))
                 fprintf(stderr, "[profileur] %s : ouverture impossible\n", sz);
             else {
                 r3p_iOn = 1;
-                snprintf(r3p_szSummary, sizeof r3p_szSummary, "%s.txt", sz);
-                fprintf(r3p_p_stCsv, "image,t_s,image_ms");
-                for (int z = 0; z < R3PROF_C_lNbZones; z++)
-                    fprintf(r3p_p_stCsv, ",%s_ms", r3p_a_szZone[z]);
-                fprintf(r3p_p_stCsv, ",autre_ms,empreinte_mo,tas_mo,blocs_jeu_mo,gpu_images_mo,gpu_tampons_mo\n");
                 atexit(r3p_vWriteSummary);
                 {
                     R3SYS_Thread *p_stPeak = R3SYS_ThreadCreate(r3p_vPeakThread, NULL, 64 << 10);
@@ -352,13 +379,66 @@ static void r3p_vWriteSummary(void)
 }
 
 /* Banc d'essai (R3_BENCH=N) : le jeu quitte après N images ; le bilan du profileur (bench_<variante>.csv.txt dans le
- * dossier de l'utilisateur, sans R3_PROF) est écrit à la sortie */
+ * dossier de l'utilisateur, sans R3_PROF) est écrit à la sortie.
+ * Phases (R3_BENCH_PHASES=direct,mt…) : après R3_BENCH_WARMUP images (600 par défaut : chargement), chaque phase dure
+ * N images, avec sa configuration et son bilan (bench_<variante>_<phase>.csv.txt) ; le jeu quitte après la dernière.
+ * Phases connues : direct (appels de rendu directs), mt (fil de rendu, r3_render_mt.c). */
+void R3RENMT_vSetEnabled(int bEnabled) __attribute__((weak));
+
+static void r3p_vApplyPhase(const char *szPhase)
+{
+    if (R3RENMT_vSetEnabled != NULL) {
+        if (strcmp(szPhase, "mt") == 0)
+            R3RENMT_vSetEnabled(1);
+        else if (strcmp(szPhase, "direct") == 0)
+            R3RENMT_vSetEnabled(0);
+    }
+}
+
 void R3PROF_vBenchFrame(unsigned long ulFrame)
 {
-    static long lBench = -2;
-    if (lBench == -2)
+    static long lBench = -2, lWarmup;
+    static char a8_32_szPhase[8][32];
+    static int iNbPhases, iPhase = -1;
+    if (lBench == -2) {
+        const char *s = getenv("R3_BENCH_PHASES");
         lBench = getenv("R3_BENCH") != NULL ? atol(getenv("R3_BENCH")) : -1;
-    if (lBench > 0 && ulFrame >= (unsigned long)lBench) {
+        lWarmup = getenv("R3_BENCH_WARMUP") != NULL ? atol(getenv("R3_BENCH_WARMUP")) : 600;
+        while (s != NULL && *s != '\0' && iNbPhases < 8) {
+            size_t n = strcspn(s, ",");
+            snprintf(a8_32_szPhase[iNbPhases], sizeof a8_32_szPhase[0], "%.*s", (int)(n < 31 ? n : 31), s);
+            if (n > 0)
+                iNbPhases++;
+            s += n;
+            if (*s == ',')
+                s++;
+        }
+    }
+    if (lBench <= 0)
+        return;
+    if (iNbPhases > 0) {
+        long lAt = (long)ulFrame - lWarmup;
+        int iWanted = lAt < 0 ? -1 : (int)(lAt / lBench);
+        if (iWanted != iPhase && iWanted >= 0) {
+            if (iWanted >= iNbPhases) {
+                printf("[banc] %d phases : fin\n", iNbPhases);
+                fflush(stdout);
+                exit(0);
+            }
+            {
+                char szPath[700];
+                snprintf(szPath, sizeof szPath, "%s%cbench_%s_%s.csv", R3SYS_UserDir(), R3SYS_PathSeparator(),
+                         R3_BUILD_TAG, a8_32_szPhase[iWanted]);
+                r3p_vApplyPhase(a8_32_szPhase[iWanted]);
+                r3p_vRestart(szPath);
+                printf("[banc] phase %s, image %lu\n", a8_32_szPhase[iWanted], ulFrame);
+                fflush(stdout);
+            }
+            iPhase = iWanted;
+        }
+        return;
+    }
+    if (ulFrame >= (unsigned long)lBench) {
         printf("[banc] %lu images : fin\n", ulFrame);
         fflush(stdout);
         exit(0);

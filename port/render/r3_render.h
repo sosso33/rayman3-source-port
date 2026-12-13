@@ -162,6 +162,9 @@ void R3REN_Present(void);                       /* fin de l'image : affichage */
 /* Relit la dernière image présentée (tampon arrière) en B8G8R8A8, ulPitch octets par ligne, à la taille du tampon
  * arrière ; synchrone (tests, vignettes). Rend 1 si réussi. */
 int R3REN_ReadBackbuffer(void *p_vPixels, uint32_t ulPitch, uint32_t ulWidth, uint32_t ulHeight);
+/* Attend que tous les appels déjà faits aient été exécutés par le dorsal (fil de rendu : r3_render_mt.c) : avant de
+ * libérer une mémoire qu'un dessin enregistré lit encore (tampons de sommets du jeu). Sans fil de rendu : rien. */
+void R3REN_Finish(void);
 
 /* ---- Statistiques ---- */
 typedef struct R3REN_Stats {

@@ -1656,3 +1656,19 @@ ressource du paramètre, vérifiée au premier usage contre `sceGxmSetUniformDat
 reste) ; un étage de texture inchangé depuis le dessin précédent n'est pas relié (cache vidé à chaque scène) ; un
 tampon dont la version change d'image en image n'entre plus dans le cache (copie de la seule partie dessinée) ;
 étape « programmes » découpée en clés, nuanceurs et programmes.
+
+## Fil de rendu (2026-12-13)
+
+Au banc Wood_10, le temps d'un dessin est surtout dans libgxm (`sceGxmDraw` ≈ 3 µs, réservation des uniformes,
+liaisons ; chaque relevé de `sceKernelGetProcessTimeLow` coûte lui-même ≈ 0,8 µs) : l'écriture directe des uniformes et
+les liaisons évitées n'ont rien changé (23,2 ms par image contre 23,45). Le jeu n'occupe qu'un cœur sur trois :
+`port/render/common/r3_render_mt.c` place un fil de rendu devant le dorsal (compilé sous les noms `R3RENB_…` par
+`-include r3_render_backend.h`, sans retouche). Mode multifil (`R3_RENDER_MT=1`) : le jeu enregistre ses appels dans
+un tampon de commandes, confié au fil de rendu à `R3REN_Present` (une image d'avance au plus) ; état, matrices,
+disposition, rectangles, points des textures, sommets et index transitoires ou de tampons réécrits depuis moins de
+2 images y sont copiés, les tampons stables sont lus sur place ; poignées de texture attribuées par la couche et
+traduites à l'exécution. `R3REN_Finish` (nouveau, vide sans fil de rendu) attend l'exécution de tout ce qui est
+enregistré : avant de libérer la mémoire d'un tampon de sommets (`port/glue/d3d8.c`), avant une relecture de l'image.
+Mode direct par défaut pour l'instant. Banc à phases : `R3_BENCH_PHASES=direct,mt` (après `R3_BENCH_WARMUP` images,
+600 par défaut), `R3_BENCH` images par phase, un bilan par phase (`bench_<variante>_<phase>.csv.txt`). Vita3K : les deux
+modes tournent sans accès invalide.

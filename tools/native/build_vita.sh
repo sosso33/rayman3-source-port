@@ -35,7 +35,7 @@ ARCH="-mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard ${R3_ARCH_EXTRA:-}"
 # (taille réelle dans ulNumber) ; GCC en tirait une borne de boucle (fn_bIsInFix ne regardait que le premier objet)
 OPTSAFE="-fno-strict-aliasing -fwrapv -fno-delete-null-pointer-checks -ffp-contract=off -fno-aggressive-loop-optimizations"
 GAME_FLAGS="$ARCH -c $OPT $OPTSAFE -DR3_NATIVE -funsigned-char -fno-builtin -w -I $ROOT/src"
-PORT_FLAGS="$ARCH -c $OPT $OPTSAFE -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -I $ROOT/port $SND_INC -DR3_BUILD_TAG=\"$TAG\""
+PORT_FLAGS="$ARCH -c $OPT $OPTSAFE -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -I $ROOT/port $SND_INC -DR3_BUILD_TAG=\"$TAG\" -DR3_RENDER_MT_BUILD=1"
 rm -rf "$O"; mkdir -p "$O/obj"
 : > "$O/compile.log"
 
@@ -48,9 +48,12 @@ rm -rf "$O"; mkdir -p "$O/obj"
         echo "colle $f $O/obj/port_glue_$(basename "$f").o"
     done
     for f in "$ROOT"/port/*.c "$ROOT"/port/sys/vita/*.c "$ROOT"/port/host/vita/*.c "$ROOT"/port/render/common/*.c \
-             "$ROOT"/port/render/gxm/*.c "$ROOT"/port/sound/"$R3_SOUND"/*.c "$ROOT"/port/video/common/*.c \
+             "$ROOT"/port/sound/"$R3_SOUND"/*.c "$ROOT"/port/video/common/*.c \
              "$ROOT"/port/video/"$R3_VIDEO"/*.c; do
         echo "portage $f $O/obj/port_$(basename "$(dirname "$f")")_$(basename "$f").o"
+    done
+    for f in "$ROOT"/port/render/gxm/*.c; do   # dorsal renommé derrière le fil de rendu (r3_render_mt.c)
+        echo "rendu $f $O/obj/port_gxm_$(basename "$f").o"
     done
     for f in "$ROOT"/port/loader/r3_loader.c "$ROOT"/port/loader/r3_loader_rules.c "$ROOT"/port/loader/r3_loader_tables_armv7.c; do
         echo "chargeur $f $O/obj/port_loader_$(basename "$f").o"
@@ -63,6 +66,7 @@ xargs -P "$JOBS" -L 1 sh -c '
         jeu) $CC $GAME_FLAGS "$1" -o "$2" ;;
         colle) $CC $GAME_FLAGS "$1" -o "$2" ;;
         portage) $CC $PORT_FLAGS "$1" -o "$2" ;;
+        rendu) $CC $PORT_FLAGS -include "$ROOT/port/render/common/r3_render_backend.h" "$1" -o "$2" ;;
         chargeur) $CC $ARCH -c -O2 -Wall -Wextra -I "$ROOT/port/loader" "$1" -o "$2" ;;
     esac > "$2.log" 2>&1 || echo "ÉCHEC $1"
 ' < "$O/files.txt" > "$O/failures.txt"

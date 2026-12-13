@@ -61,3 +61,6 @@ end:
     free(p_ucZ);
     return bOk;
 }
+
+/* Sans fil de rendu (r3_render_mt.c), tout appel est déjà exécuté au retour */
+__attribute__((weak)) void R3REN_Finish(void) {}

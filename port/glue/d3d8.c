@@ -391,6 +391,7 @@ static ubiU32 r3d_ulBufRelease(void *p)
     r3d_tdstBuffer *b = p;
     if (--b->ulRef)
         return b->ulRef;
+    R3REN_Finish();                        /* fil de rendu : un dessin enregistré peut encore lire ces sommets */
     free(b->p_ucData);
     free(b);
     return 0;
