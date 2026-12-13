@@ -242,6 +242,17 @@ void R3N_fn_vDumpTables(ubiU32 ulArea)
         const FON_tdstGeneral *g = &FON_g_stGeneral;
         printf("[textes] %u langues, table %p, divers %p, langue courante %u\n", (unsigned)g->uwNbLanguages,
                (void *)g->d_stLanguages, (void *)g->p_stMiscTexts, (unsigned)GAM_g_stEngineStructure.ucCurrentLanguage);
+        {   /* objets du fixe (PLD_g_stLevelObjectList : fn_bIsInFix) */
+            extern struct { ubiU32 ulNumber; void *a_hObject[20]; } PLD_g_stLevelObjectList;
+            printf("[fixe] %u objets :", (unsigned)PLD_g_stLevelObjectList.ulNumber);
+            for (unsigned i = 0; i < PLD_g_stLevelObjectList.ulNumber && i < 20; i++) {
+                void **p = PLD_g_stLevelObjectList.a_hObject[i];
+                ubiS32 *p_l = p ? (ubiS32 *)p[1] : NULL;   /* h_StandardGame (+4 en 32 bits, +8 en 64) */
+                p_l = p ? *(ubiS32 **)((char *)p + sizeof(void *)) : NULL;
+                printf(" %p(perso %d)", (void *)p, p_l ? (int)p_l[2] : -9);
+            }
+            printf("\n");
+        }
         for (unsigned i = 0; g->d_stLanguages != NULL && i < g->uwNbLanguages && i < 3; i++) {
             const FON_tdstLanguageTexts *l = &g->d_stLanguages[i];
             printf("[textes]   langue %u : %u textes, texte 0 « %.30s »\n", i, (unsigned)l->uwNbTexts,

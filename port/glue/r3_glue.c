@@ -280,7 +280,7 @@ void R3GLUE_vDumpControls(ubiU32 ulFrame)
     static int iOn = -1;
     void R3N_fn_vDumpTables(ubiU32 ulArea);   /* port/glue/r3_zones.c */
     if (ulFrame == 200 && getenv("R3_DUMP_TABLES") != NULL)
-        R3N_fn_vDumpTables(1);
+        R3N_fn_vDumpTables(0), R3N_fn_vDumpTables(1);
     if (iOn < 0)
         iOn = getenv("R3_DUMP_CONTROLS") != NULL;
     if (!iOn || ulFrame != 200)

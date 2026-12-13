@@ -1349,8 +1349,13 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
 - **Sous Vita3K** : le jeu démarre, charge le fixe et le menu, affiche à ~55–60 images/s émulées (~400 dessins par
   image), 27 nuanceurs compilés puis repris du cache, mémoire vidéo 17 Mo sur 64, principale 21 sur 37. Restant :
   après ~3 000 images au menu, la caméra standard (« StdCamer ») passe dans `fn_vDynamInit` avec une dynamique nulle
-  (lecture et écriture à l'adresse 8 que Vita3K tolère, que la console ne tolérerait pas) ; la dynamique est libérée
-  (`fn_v_DynamicFree`) et pas recréée ; pas reproduit sur macOS en 5 400 images. À suivre.
+  (lecture et écriture à l'adresse 8 que Vita3K tolère, que la console ne tolérerait pas). **Cause** : au changement
+  de niveau, un acteur du fixe est seulement désinitialisé (`fn_bIsInFix`), les autres sont détruits ; la liste des
+  objets du fixe était déclarée `a_hObject[1]` dans `src/ai_engine/engine_object.c`, et GCC (Vita), sachant la taille
+  de la globale, ne regardait que le premier objet (désassemblage : une seule comparaison) : la caméra (rang 1) était
+  détruite puis réinitialisée sans dynamique. Clang (macOS) ne le fait pas. **Correction** : taille réelle (20) sous
+  `R3_NATIVE` (asmdiff : 0 modifiée), et `-fno-aggressive-loop-optimizations` pour toute la construction Vita (le code
+  décompilé a d'autres tableaux de taille 1). Vérifié : 9 600 images en 200 s sous Vita3K, aucun accès invalide.
 
 ## Rendu GXM pour la Vita : premier jet (2026-12-13)
 

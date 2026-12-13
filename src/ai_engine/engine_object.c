@@ -400,7 +400,14 @@ void *fn_vGetBoundingVolumeOfFamily(tdstFamilyList *h_Family)
 /* Liste des objets moteur chargés avec le fixe (PLD_g_stLevelObjectList, vue de src/pld) */
 typedef struct tdstFixObjectList {
     ubiU32 ulNumber;                          /* +0x00 */
+#ifndef R3_NATIVE
     tdstEngineObject *a_hObject[1];           /* +0x04 (taille : ulNumber) */
+#else
+    /* taille réelle de la globale (PLD_tdstLevelObjectList, src/pld/pld.h) : déclarée [1], GCC (PS Vita) bornait la
+     * boucle de fn_bIsInFix au seul premier objet, et la caméra du fixe (rang 1) était détruite au changement de
+     * niveau puis réinitialisée sans dynamique */
+    tdstEngineObject *a_hObject[20];          /* +0x04 (taille : ulNumber) */
+#endif
 } tdstFixObjectList;
 
 extern tdstFixObjectList PLD_g_stLevelObjectList;

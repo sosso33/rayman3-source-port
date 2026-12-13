@@ -15,7 +15,9 @@ TITLE=R3PORT001
 JOBS=${JOBS:-8}
 OPT=${R3_OPT:--O2}
 ARCH="-mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard"
-OPTSAFE="-fno-strict-aliasing -fwrapv -fno-delete-null-pointer-checks -ffp-contract=off"
+# -fno-aggressive-loop-optimizations : le code décompilé déclare des tableaux de taille 1 pour des tables plus longues
+# (taille réelle dans ulNumber) ; GCC en tirait une borne de boucle (fn_bIsInFix ne regardait que le premier objet)
+OPTSAFE="-fno-strict-aliasing -fwrapv -fno-delete-null-pointer-checks -ffp-contract=off -fno-aggressive-loop-optimizations"
 GAME_FLAGS="$ARCH -c $OPT $OPTSAFE -DR3_NATIVE -funsigned-char -fno-builtin -w -I $ROOT/src"
 PORT_FLAGS="$ARCH -c $OPT $OPTSAFE -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -I $ROOT/port"
 rm -rf "$O"; mkdir -p "$O/obj"
