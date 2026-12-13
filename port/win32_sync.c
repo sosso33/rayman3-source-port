@@ -17,6 +17,7 @@
 #include <strings.h>
 
 #include "sys/r3_sys.h"
+#include "r3_prof.h"
 
 #define R3_INFINITE 0xFFFFFFFFu
 #define R3_WAIT_OBJECT_0 0u
@@ -209,7 +210,12 @@ int32_t CloseHandle(void *hObject)
 }
 
 uint32_t GetCurrentThreadId(void) { return R3SYS_ThreadCurrentId(); }
-void Sleep(uint32_t ulMilliseconds) { R3SYS_SleepMs(ulMilliseconds); }
+void Sleep(uint32_t ulMilliseconds)
+{
+    R3PROF_Begin(R3PROF_SOMMEIL_JEU);
+    R3SYS_SleepMs(ulMilliseconds);
+    R3PROF_End(R3PROF_SOMMEIL_JEU);
+}
 
 /* ---- Temps ---- */
 uint32_t timeGetTime(void) { return (uint32_t)(R3SYS_TimeMonotonicUs() / 1000u); }
@@ -238,7 +244,9 @@ static void r3_vThrottlePolling(void)
         return;
     ulStreak = (ullNow - ullLast < R3_C_ulPollGapUs) ? ulStreak + 1 : 0;
     if (ulStreak >= R3_C_ulPollStreak) {
+        R3PROF_Begin(R3PROF_ATTENTE_PASSIVE);
         R3SYS_SleepUs(R3_C_ulPollSleepUs);
+        R3PROF_End(R3PROF_ATTENTE_PASSIVE);
         ullNow = R3SYS_TimeMonotonicUs();
     }
     ullLast = ullNow;
@@ -321,10 +329,13 @@ void OutputDebugStringA(const char *szMessage) { fputs(szMessage, stderr); }
 /* GlobalAlloc : bloc mémoire (le jeu ne s'en sert que pour des tampons ; GMEM_ZEROINIT 0x40 respecté) */
 void *GlobalAlloc(uint32_t ulFlags, uint32_t ulBytes)
 {
-    return (ulFlags & 0x40) ? calloc(1, ulBytes ? ulBytes : 1) : malloc(ulBytes ? ulBytes : 1);
+    void *p = (ulFlags & 0x40) ? calloc(1, ulBytes ? ulBytes : 1) : malloc(ulBytes ? ulBytes : 1);
+    R3PROF_TrackAlloc(p, ulBytes);          /* blocs du jeu, pour le profileur (port/r3_prof.c) */
+    return p;
 }
 void *GlobalFree(void *hMem)
 {
+    R3PROF_TrackFree(hMem);
     free(hMem);
     return NULL;
 }

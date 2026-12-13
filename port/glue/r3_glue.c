@@ -164,6 +164,8 @@ static const char r3glue_c_szHelp[] =
     "  R3_SOUND_STATS=1        thèmes musicaux et voix\n"
     "  R3_TRACE_VIDEO=1        films : fichiers, format, fin\n"
     "  R3_TRACE_EXIT=1         cause de la sortie du jeu\n"
+    "  R3_PROF=FICHIER.csv     profileur : temps par zone et par image, mémoire ; bilan dans FICHIER.csv.txt\n"
+    "  R3_FRAME_SPIKES=MS      images plus longues que MS millisecondes, avec leur répartition\n"
     "  R3_INPUT_SCRIPT=FICHIER entrées scriptées (« 3 press Space », « +1 press Escape »...)\n"
     "  R3_RENDER_CAPTURE=N,... et R3_RENDER_CAPTURE_DIR=DIR : images N en PNG\n"
     "  R3_VIDEO_NOW=VideoN     jouer un film à la sortie du niveau (R3_VIDEO_NOW_TRAME=N)\n"

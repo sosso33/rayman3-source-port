@@ -72,6 +72,11 @@ int R3SYS_FileFlush(R3SYS_File *p_stFile);
 void *R3SYS_FileNative(R3SYS_File *p_stFile);  /* FILE* de l'hôte si le dorsal en a un (libpng, libjpeg), sinon NULL */
 int64_t R3SYS_FileModTime(R3SYS_File *p_stFile);   /* date de modification (secondes depuis 1970), -1 si inconnue */
 
+/* Mémoire du processus (profileur, port/r3_prof.c) : empreinte physique (ce que montre le Moniteur d'activité de macOS,
+ * mémoire du GPU attribuée au processus comprise ; ailleurs, la mémoire résidente) et octets en usage dans le tas de la
+ * bibliothèque C ; 0 si inconnu. */
+void R3SYS_ProcessMemory(uint64_t *p_ullFootprint, uint64_t *p_ullHeapInUse);
+
 /* Fichier virtuel en lecture seule, fait de morceaux mis bout à bout : des octets en mémoire (szHostPath NULL :
  * p_vData, llSize octets, copiés par l'appel) ou une plage d'un fichier de l'hôte (llOffset, llSize). Il se lit, se
  * déplace et se ferme comme un autre ; R3SYS_FileNative rend NULL. Sert aux archives découpées des données PC

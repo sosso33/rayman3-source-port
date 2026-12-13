@@ -26,6 +26,7 @@
 #include "../../src/platform/r3_port.h"
 #include "../render/r3_render.h"
 #include "../sys/r3_sys.h"
+#include "../r3_prof.h"
 
 void *R3HOST_WindowNative(void);
 void R3HOST_WindowSetTitleSuffix(const char *szSuffix);
@@ -532,7 +533,14 @@ static void r3d_vWritePixel(ubiU8 *p, ubiU32 f, ubiU32 v);
 static ubiU32 r3d_ulVertexCount(ubiU32 ePrim, ubiU32 n);
 
 /* Envoie à la couche de rendu les niveaux modifiés d'une texture (convertis en B8G8R8A8) */
+static void r3d_vSyncTexture2(r3d_tdstTexture *t);
 static void r3d_vSyncTexture(r3d_tdstTexture *t)
+{
+    R3PROF_Begin(R3PROF_TEXTURES);
+    r3d_vSyncTexture2(t);
+    R3PROF_End(R3PROF_TEXTURES);
+}
+static void r3d_vSyncTexture2(r3d_tdstTexture *t)
 {
     static ubiU32 *a_ulTmp;
     static R3_size_t ulTmpSize;
@@ -1067,8 +1075,10 @@ static void r3d_vSubmit(r3d_tdstDevice *d, ubiU32 ePrim, ubiU32 ulPrims, const v
         r3d_vStat("ds:fogse", (ubiU32)(r3d_fBits(rs[36])), (ubiU32)(r3d_fBits(rs[37])), d->ulVertexShader);
         r3d_vStat("ds:mat", d->ulVertexShader, *(const ubiU32 *)&d->a68_ucMaterial[0], *(const ubiU32 *)&d->a68_ucMaterial[48]);
     }
+    R3PROF_Begin(R3PROF_DESSINS);
     r3d_vSendState(d);
     R3REN_Submit(&st);
+    R3PROF_End(R3PROF_DESSINS);
 }
 
 void R3OBJ_vDump(ubiU32 ulFrame);
@@ -1269,9 +1279,13 @@ static DX8_HRESULT r3d_lPresent(IDirect3DDevice8 *p, const void *a, const void *
     uint64_t ullT0 = R3SYS_TimeMonotonicUs(), ullT1, ullT2;
     (void)a; (void)b; (void)c; (void)dd;
     R3D_M_STAT("Present");
+    R3PROF_Begin(R3PROF_PRESENTATION);
     R3REN_Present();
+    R3PROF_End(R3PROF_PRESENTATION);
     ullT1 = R3SYS_TimeMonotonicUs();
+    R3PROF_Begin(R3PROF_LIMITEUR);
     r3d_vLimitFrameRate();
+    R3PROF_End(R3PROF_LIMITEUR);
     ullT2 = R3SYS_TimeMonotonicUs();
     if (r3d_dSpikeMs() > 0.0) {
         R3REN_Stats st;
@@ -1297,6 +1311,7 @@ static DX8_HRESULT r3d_lPresent(IDirect3DDevice8 *p, const void *a, const void *
     r3d_bDebugViewTaken = 0;
     if (d->ulFrame == 60 || d->ulFrame == 600 || d->ulFrame % 3000 == 0)
         r3d_vStatDump(d->ulFrame);
+    R3PROF_FrameEnd();
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lGetBackBuffer(IDirect3DDevice8 *p, ubiU32 i, ubiU32 t, IDirect3DSurface8 **pp)

@@ -16,6 +16,7 @@
 
 #include "r3_path.h"
 #include "sys/r3_sys.h"
+#include "r3_prof.h"
 
 typedef R3SYS_File R3_FILE;     /* le FILE du jeu est opaque (src/platform/r3_port.h) */
 R3SYS_File *R3_p_stOpenSplitConcatFile(const char *szHost);   /* port/r3_cnt.c */
@@ -80,9 +81,13 @@ int R3_fclose(R3_FILE *p_stFile)
 
 size_t R3_fread(void *p_vDst, size_t ulSize, size_t ulCount, R3_FILE *p_stFile)
 {
+    size_t n;
     if (ulSize == 0 || ulCount == 0)
         return 0;
-    return R3SYS_FileRead(p_stFile, p_vDst, ulSize * ulCount) / ulSize;
+    R3PROF_Begin(R3PROF_FICHIERS);
+    n = R3SYS_FileRead(p_stFile, p_vDst, ulSize * ulCount) / ulSize;
+    R3PROF_End(R3PROF_FICHIERS);
+    return n;
 }
 
 size_t R3_fwrite(const void *p_vSrc, size_t ulSize, size_t ulCount, R3_FILE *p_stFile)

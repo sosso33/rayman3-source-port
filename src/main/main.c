@@ -468,24 +468,29 @@ void fn_vOneTrame(void)
     GAM_g_stEngineStructure.hDrawSemaphore = fn_hGetDrawSemaphore();
     if (GAM_g_stEngineStructure.eEngineMode == MAIN_C_ucEngineModeStopped)
         return;
+    R3_PROF_BEGIN(MOTEUR);
     GAM_g_p_fnEngineLoop(0);
     AI_vBatchProccessOrder();
+    R3_PROF_END(MOTEUR);
     eMode = GAM_g_stEngineStructure.eEngineMode;
     if (eMode == MAIN_C_ucEngineModeStopped)
         return;
     if (eMode != MAIN_C_ucEngineModePlayerDead) {
         GLI_fn_vDoInstantFadeIn();
+        R3_PROF_BEGIN(ECHANGE);
         if (!GLD_bFlipDeviceWithSynchro(GAM_g_stEngineStructure.swDisplayDevice, MAIN_C_eSynchroFlip)) {
             Erm_fn_ClearLastError(0);
             Erm_fn_v_UpdateLastError(MAIN_C_uwErmCallerEngine, GAM_g_ucModuleId, 0, MAIN_C_uwErmErrorFlip, -1, 255,
                                      255, NULL);
         }
+        R3_PROF_END(ECHANGE);
     }
     fn_vActualizeEngineClock();
     SHW_fn_vGlobalInitShadowCounter();
     GLD_bClearViewportWithChoice(GAM_g_stEngineStructure.swDisplayDevice, 0, 3);
 
     /* fenêtres des joueurs */
+    R3_PROF_BEGIN(AFFICHAGE);
     if (GAM_g_bUseViewportDisplayOrder) {
         for (l = 0; l < MAIN_C_lNbViewportsInOrder; l++) {
             ucViewport = GAM_g_a_ucViewportDisplayOrder[l];
@@ -508,7 +513,10 @@ void fn_vOneTrame(void)
     HIE_fn_bInitCameraMatrixStack(&GAM_g_stEngineStructure.a_stViewportAttributes[MAIN_C_lFixViewport]);
     fn_vDisplayFix(MAIN_C_lFixViewport);
     fn_vClearPlayanimTempGeometricObjects();
+    R3_PROF_END(AFFICHAGE);
+    R3_PROF_BEGIN(ENTREES);
     GAM_g_p_fnReadInputLoop();
+    R3_PROF_END(ENTREES);
     DEMO_fn_vCloseFirstInit();
 
     /* durée de la trame */

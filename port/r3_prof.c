@@ -1,0 +1,299 @@
+/*
+ * port/r3_prof.c — profileur intégré (port/r3_prof.h).
+ *
+ * Temps : horloge monotone (R3SYS_TimeMonotonicUs) ; chaque zone cumule, sur l'image en cours, le temps passé entre
+ * son entrée et sa sortie de plus haut niveau. Mémoire : toutes les 30 images, empreinte physique et tas de la
+ * bibliothèque C (R3SYS_ProcessMemory), blocs du jeu (GlobalAlloc, suivis ici), images et tampons du GPU
+ * (R3REN_GetStats). Fichiers : voir l'en-tête.
+ */
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "r3_prof.h"
+#include "render/r3_render.h"
+#include "sys/r3_sys.h"
+
+static const char *const r3p_a_szZone[R3PROF_C_lNbZones] = {
+    "moteur", "ia", "mecanique", "echange", "sync_jeu", "presentation", "limiteur", "affichage", "dessins",
+    "textures", "pipelines", "entrees", "sommeil_jeu", "attente_passive", "fichiers", "profileur"};
+static const unsigned char r3p_a_bTop[R3PROF_C_lNbZones] = {
+    [R3PROF_MOTEUR] = 1, [R3PROF_ECHANGE] = 1, [R3PROF_AFFICHAGE] = 1, [R3PROF_ENTREES] = 1,
+    [R3PROF_SOMMEIL_JEU] = 1, [R3PROF_PROFILEUR] = 1};
+
+#define R3P_C_lMemEvery 30          /* images entre deux échantillons de mémoire */
+#define R3P_C_lSummaryEvery 600     /* images entre deux bilans */
+#define R3P_C_lSlowest 20           /* images les plus lentes gardées pour le bilan */
+
+typedef struct r3p_tdstMem {
+    uint64_t ullFootprint, ullHeap, ullBlocks, ullGpuImages, ullGpuBuffers;
+} r3p_tdstMem;
+
+typedef struct r3p_tdstSlow {
+    uint32_t ulFrame;
+    float fFrameMs, a_fZoneMs[R3PROF_C_lNbZones];
+} r3p_tdstSlow;
+
+static int r3p_iOn = -1;
+static _Thread_local int r3p_bMainThread;
+static int r3p_bMainKnown;
+static FILE *r3p_p_stCsv;
+static char r3p_szSummary[1024];
+static uint64_t r3p_a_ullStart[R3PROF_C_lNbZones];
+static int r3p_a_iDepth[R3PROF_C_lNbZones];
+static uint64_t r3p_a_ullAccum[R3PROF_C_lNbZones];
+static uint64_t r3p_ullFrameStart, r3p_ullRunStart;
+static uint32_t r3p_ulFrames;
+static float *r3p_a_fFrameMs, *r3p_a_fZoneMs[R3PROF_C_lNbZones];   /* une valeur par image */
+static uint32_t r3p_ulCapacity;
+static r3p_tdstSlow r3p_a_stSlow[R3P_C_lSlowest];
+static uint32_t r3p_ulNbSlow;
+static r3p_tdstMem r3p_stMem, r3p_stPeak;
+static uint32_t r3p_ulPeakFrame;
+
+/* ---- Blocs du jeu (GlobalAlloc) : table ouverte adresse → taille ---- */
+#define R3P_C_lTrack 65536
+static void *r3p_a_pvTrack[R3P_C_lTrack];
+static size_t r3p_a_ulTrack[R3P_C_lTrack];
+static uint64_t r3p_ullBlocks;
+
+static uint32_t r3p_ulHash(void *p) { return (uint32_t)(((uintptr_t)p >> 4) * 2654435761u) & (R3P_C_lTrack - 1); }
+
+void R3PROF_TrackAlloc(void *p_vBlock, size_t ulBytes)
+{
+    if (!R3PROF_bOn() || p_vBlock == NULL)
+        return;
+    for (uint32_t i = 0, h = r3p_ulHash(p_vBlock); i < R3P_C_lTrack; i++, h = (h + 1) & (R3P_C_lTrack - 1))
+        if (r3p_a_pvTrack[h] == NULL || r3p_a_pvTrack[h] == (void *)1) {
+            r3p_a_pvTrack[h] = p_vBlock;
+            r3p_a_ulTrack[h] = ulBytes;
+            r3p_ullBlocks += ulBytes;
+            return;
+        }
+}
+
+void R3PROF_TrackFree(void *p_vBlock)
+{
+    if (!R3PROF_bOn() || p_vBlock == NULL)
+        return;
+    for (uint32_t i = 0, h = r3p_ulHash(p_vBlock); i < R3P_C_lTrack && r3p_a_pvTrack[h] != NULL;
+         i++, h = (h + 1) & (R3P_C_lTrack - 1))
+        if (r3p_a_pvTrack[h] == p_vBlock) {
+            r3p_ullBlocks -= r3p_a_ulTrack[h];
+            r3p_a_pvTrack[h] = (void *)1;   /* place libérée, la chaîne continue */
+            return;
+        }
+}
+
+/* ---- Zones ---- */
+static void r3p_vWriteSummary(void);
+
+int R3PROF_bOn(void)
+{
+    if (r3p_iOn < 0) {
+        const char *sz = getenv("R3_PROF");
+        r3p_iOn = 0;
+        if (sz != NULL && *sz != '\0') {
+            r3p_p_stCsv = fopen(sz, "w");
+            if (r3p_p_stCsv == NULL)
+                fprintf(stderr, "[profileur] %s : ouverture impossible\n", sz);
+            else {
+                r3p_iOn = 1;
+                snprintf(r3p_szSummary, sizeof r3p_szSummary, "%s.txt", sz);
+                fprintf(r3p_p_stCsv, "image,t_s,image_ms");
+                for (int z = 0; z < R3PROF_C_lNbZones; z++)
+                    fprintf(r3p_p_stCsv, ",%s_ms", r3p_a_szZone[z]);
+                fprintf(r3p_p_stCsv, ",autre_ms,empreinte_mo,tas_mo,blocs_jeu_mo,gpu_images_mo,gpu_tampons_mo\n");
+                atexit(r3p_vWriteSummary);
+                fprintf(stderr, "[profileur] images dans %s, bilan dans %s\n", sz, r3p_szSummary);
+            }
+        }
+    }
+    return r3p_iOn;
+}
+
+void R3PROF_Begin(int iZone)
+{
+    if (r3p_iOn <= 0 || !r3p_bMainThread)
+        return;
+    if (r3p_a_iDepth[iZone]++ == 0)
+        r3p_a_ullStart[iZone] = R3SYS_TimeMonotonicUs();
+}
+
+void R3PROF_End(int iZone)
+{
+    if (r3p_iOn <= 0 || !r3p_bMainThread || r3p_a_iDepth[iZone] == 0)
+        return;
+    if (--r3p_a_iDepth[iZone] == 0)
+        r3p_a_ullAccum[iZone] += R3SYS_TimeMonotonicUs() - r3p_a_ullStart[iZone];
+}
+
+static void r3p_vSampleMemory(void)
+{
+    R3REN_Stats st;
+    R3PROF_Begin(R3PROF_PROFILEUR);
+    R3SYS_ProcessMemory(&r3p_stMem.ullFootprint, &r3p_stMem.ullHeap);
+    R3REN_GetStats(&st);
+    r3p_stMem.ullBlocks = r3p_ullBlocks;
+    r3p_stMem.ullGpuImages = st.ullImageBytes;
+    r3p_stMem.ullGpuBuffers = st.ullBufferBytes;
+    if (r3p_stMem.ullFootprint > r3p_stPeak.ullFootprint) {
+        r3p_stPeak = r3p_stMem;
+        r3p_ulPeakFrame = r3p_ulFrames;
+    }
+    R3PROF_End(R3PROF_PROFILEUR);
+}
+
+void R3PROF_FrameEnd(void)
+{
+    uint64_t ullNow;
+    float fFrame, fTop = 0.0f;
+    double dMo = 1.0 / (1024.0 * 1024.0);
+    if (!R3PROF_bOn())
+        return;
+    if (!r3p_bMainKnown) {                     /* premier appel : ce fil est le fil principal */
+        r3p_bMainKnown = 1;
+        r3p_bMainThread = 1;
+        r3p_ullFrameStart = r3p_ullRunStart = R3SYS_TimeMonotonicUs();
+        return;
+    }
+    if (!r3p_bMainThread)
+        return;
+    if (r3p_ulFrames % R3P_C_lMemEvery == 0)
+        r3p_vSampleMemory();
+    ullNow = R3SYS_TimeMonotonicUs();
+    fFrame = (float)(ullNow - r3p_ullFrameStart) / 1000.0f;
+    if (r3p_ulFrames >= r3p_ulCapacity) {
+        r3p_ulCapacity = r3p_ulCapacity ? r3p_ulCapacity * 2 : 4096;
+        r3p_a_fFrameMs = realloc(r3p_a_fFrameMs, r3p_ulCapacity * sizeof(float));
+        for (int z = 0; z < R3PROF_C_lNbZones; z++)
+            r3p_a_fZoneMs[z] = realloc(r3p_a_fZoneMs[z], r3p_ulCapacity * sizeof(float));
+    }
+    r3p_a_fFrameMs[r3p_ulFrames] = fFrame;
+    fprintf(r3p_p_stCsv, "%u,%.3f,%.3f", r3p_ulFrames, (double)(ullNow - r3p_ullRunStart) / 1e6, fFrame);
+    for (int z = 0; z < R3PROF_C_lNbZones; z++) {
+        float f = (float)r3p_a_ullAccum[z] / 1000.0f;
+        r3p_a_fZoneMs[z][r3p_ulFrames] = f;
+        if (r3p_a_bTop[z])
+            fTop += f;
+        fprintf(r3p_p_stCsv, ",%.3f", f);
+    }
+    fprintf(r3p_p_stCsv, ",%.3f", fFrame - fTop > 0.0f ? fFrame - fTop : 0.0f);
+    if (r3p_ulFrames % R3P_C_lMemEvery == 0)
+        fprintf(r3p_p_stCsv, ",%.1f,%.1f,%.1f,%.1f,%.1f\n", r3p_stMem.ullFootprint * dMo, r3p_stMem.ullHeap * dMo,
+                r3p_stMem.ullBlocks * dMo, r3p_stMem.ullGpuImages * dMo, r3p_stMem.ullGpuBuffers * dMo);
+    else
+        fprintf(r3p_p_stCsv, ",,,,,\n");
+
+    /* images les plus lentes */
+    {
+        uint32_t k = r3p_ulNbSlow < R3P_C_lSlowest ? r3p_ulNbSlow++ : R3P_C_lSlowest;
+        if (k == R3P_C_lSlowest) {             /* plein : remplace la plus rapide des lentes si celle-ci est pire */
+            uint32_t iMin = 0;
+            for (uint32_t i = 1; i < R3P_C_lSlowest; i++)
+                if (r3p_a_stSlow[i].fFrameMs < r3p_a_stSlow[iMin].fFrameMs)
+                    iMin = i;
+            k = fFrame > r3p_a_stSlow[iMin].fFrameMs ? iMin : R3P_C_lSlowest;
+        }
+        if (k < R3P_C_lSlowest) {
+            r3p_a_stSlow[k].ulFrame = r3p_ulFrames;
+            r3p_a_stSlow[k].fFrameMs = fFrame;
+            for (int z = 0; z < R3PROF_C_lNbZones; z++)
+                r3p_a_stSlow[k].a_fZoneMs[z] = r3p_a_fZoneMs[z][r3p_ulFrames];
+        }
+    }
+
+    memset(r3p_a_ullAccum, 0, sizeof r3p_a_ullAccum);
+    r3p_ulFrames++;
+    if (r3p_ulFrames % R3P_C_lSummaryEvery == 0) {
+        fflush(r3p_p_stCsv);
+        r3p_vWriteSummary();
+    }
+    r3p_ullFrameStart = R3SYS_TimeMonotonicUs();
+}
+
+/* ---- Bilan ---- */
+static int r3p_iCmp(const void *a, const void *b)
+{
+    float x = *(const float *)a, y = *(const float *)b;
+    return x < y ? -1 : x > y;
+}
+
+static int r3p_iCmpSlow(const void *a, const void *b)
+{
+    float x = ((const r3p_tdstSlow *)a)->fFrameMs, y = ((const r3p_tdstSlow *)b)->fFrameMs;
+    return x > y ? -1 : x < y;
+}
+
+static void r3p_vStats(FILE *f, const char *szName, const float *a_fValues, uint32_t n, float *a_fTmp)
+{
+    double dSum = 0.0;
+    if (n == 0)
+        return;
+    memcpy(a_fTmp, a_fValues, n * sizeof(float));
+    qsort(a_fTmp, n, sizeof(float), r3p_iCmp);
+    for (uint32_t i = 0; i < n; i++)
+        dSum += a_fTmp[i];
+    if (a_fTmp[n - 1] <= 0.0f)
+        return;                                /* zone jamais traversée */
+    fprintf(f, "  %-16s %8.3f %8.3f %8.3f %8.3f %9.2f\n", szName, dSum / n, a_fTmp[n / 2], a_fTmp[(n * 95) / 100],
+            a_fTmp[(n * 99) / 100], a_fTmp[n - 1]);
+}
+
+static void r3p_vWriteSummary(void)
+{
+    FILE *f;
+    float *a_fTmp;
+    uint32_t n = r3p_ulFrames, a5_ulHist[5] = {0};
+    double dMo = 1.0 / (1024.0 * 1024.0);
+    r3p_tdstSlow a_stSlow[R3P_C_lSlowest];
+    if (r3p_iOn <= 0 || n == 0 || (f = fopen(r3p_szSummary, "w")) == NULL)
+        return;
+    a_fTmp = malloc(n * sizeof(float));
+    fprintf(f, "Profileur du portage : %u images en %.1f s (%.1f images/s en moyenne)\n\n", n,
+            (double)(R3SYS_TimeMonotonicUs() - r3p_ullRunStart) / 1e6,
+            n / ((double)(R3SYS_TimeMonotonicUs() - r3p_ullRunStart) / 1e6));
+    fprintf(f, "Temps par image, en ms (zones en retrait : incluses dans celle du dessus)\n");
+    fprintf(f, "  %-16s %8s %8s %8s %8s %9s\n", "zone", "moyenne", "médiane", "95 %", "99 %", "maximum");
+    r3p_vStats(f, "IMAGE", r3p_a_fFrameMs, n, a_fTmp);
+    for (int z = 0; z < R3PROF_C_lNbZones; z++) {
+        char sz[32];
+        snprintf(sz, sizeof sz, "%s%s", r3p_a_bTop[z] ? "" : "  ", r3p_a_szZone[z]);
+        r3p_vStats(f, sz, r3p_a_fZoneMs[z], n, a_fTmp);
+    }
+    for (uint32_t i = 0; i < n; i++) {
+        float t = r3p_a_fFrameMs[i];
+        a5_ulHist[t < 17.5f ? 0 : t < 20.0f ? 1 : t < 25.0f ? 2 : t < 34.0f ? 3 : 4]++;
+    }
+    fprintf(f, "\nRépartition des images : < 17,5 ms %u ; 17,5 à 20 ms %u ; 20 à 25 ms %u ; 25 à 34 ms %u ; ≥ 34 ms %u\n",
+            a5_ulHist[0], a5_ulHist[1], a5_ulHist[2], a5_ulHist[3], a5_ulHist[4]);
+
+    memcpy(a_stSlow, r3p_a_stSlow, sizeof a_stSlow);
+    qsort(a_stSlow, r3p_ulNbSlow, sizeof a_stSlow[0], r3p_iCmpSlow);
+    fprintf(f, "\nImages les plus lentes (ms ; zones non nulles)\n");
+    for (uint32_t i = 0; i < r3p_ulNbSlow; i++) {
+        fprintf(f, "  image %6u : %8.2f :", a_stSlow[i].ulFrame, a_stSlow[i].fFrameMs);
+        for (int z = 0; z < R3PROF_C_lNbZones; z++)
+            if (a_stSlow[i].a_fZoneMs[z] >= 0.05f)
+                fprintf(f, " %s %.2f", r3p_a_szZone[z], a_stSlow[i].a_fZoneMs[z]);
+        fprintf(f, "\n");
+    }
+
+    fprintf(f, "\nMémoire (Mo), échantillonnée toutes les %d images ; « au pic » : répartition au moment de la plus\n"
+               "haute empreinte\n", R3P_C_lMemEvery);
+    fprintf(f, "  %-22s %10s %10s\n", "", "actuelle", "au pic");
+    fprintf(f, "  %-22s %10.1f %10.1f   (image %u)\n", "empreinte du processus", r3p_stMem.ullFootprint * dMo,
+            r3p_stPeak.ullFootprint * dMo, r3p_ulPeakFrame);
+    fprintf(f, "  %-22s %10.1f %10.1f\n", "tas de la bibl. C", r3p_stMem.ullHeap * dMo, r3p_stPeak.ullHeap * dMo);
+    fprintf(f, "  %-22s %10.1f %10.1f\n", "  dont blocs du jeu", r3p_stMem.ullBlocks * dMo, r3p_stPeak.ullBlocks * dMo);
+    fprintf(f, "  %-22s %10.1f %10.1f\n", "images du GPU", r3p_stMem.ullGpuImages * dMo, r3p_stPeak.ullGpuImages * dMo);
+    fprintf(f, "  %-22s %10.1f %10.1f\n", "tampons du GPU", r3p_stMem.ullGpuBuffers * dMo, r3p_stPeak.ullGpuBuffers * dMo);
+    fprintf(f, "  %-22s %10.1f %10.1f\n", "reste (code, pilotes…)",
+            (double)(int64_t)(r3p_stMem.ullFootprint - r3p_stMem.ullHeap - r3p_stMem.ullGpuImages -
+                              r3p_stMem.ullGpuBuffers) * dMo,
+            (double)(int64_t)(r3p_stPeak.ullFootprint - r3p_stPeak.ullHeap - r3p_stPeak.ullGpuImages -
+                              r3p_stPeak.ullGpuBuffers) * dMo);
+    free(a_fTmp);
+    fclose(f);
+}

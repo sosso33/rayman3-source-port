@@ -24,6 +24,7 @@
 
 #include "../r3_render.h"
 #include "../../host/r3_host.h"
+#include "../../r3_prof.h"
 
 #if defined(__GNUC__)
 #pragma GCC diagnostic ignored "-Wmissing-field-initializers"   /* {VK_STRUCTURE_TYPE_…} : le reste à zéro */
@@ -88,6 +89,7 @@ typedef struct r3v_tdstBuffer {
     VkDeviceMemory hMemory;
     uint8_t *p_ucMapped;
     VkDeviceSize ulSize, ulUsed, ulPeak;       /* ulPeak : plus haut remplissage d'une image (statistiques) */
+    VkDeviceSize ulAllocated;                  /* mémoire réservée (statistiques, profileur) */
 } r3v_tdstBuffer;
 
 typedef struct r3v_tdstImage {
@@ -217,7 +219,7 @@ static struct {
     double dGpuTime;
     uint64_t ullGpuFrames, ullPasses, ullLoadClears;
     double dPipeTime, dPipeMax;                /* création des pipelines : cumul et plus longue (ms, depuis le début) */
-    uint64_t ullImageBytes, ullImagePeak;      /* mémoire des images (textures, cibles), actuelle et au plus haut */          /* passes de rendu ouvertes (statistiques) */
+    uint64_t ullImageBytes, ullImagePeak, ullBufferBytes;      /* mémoire des images (textures, cibles), actuelle et au plus haut */          /* passes de rendu ouvertes (statistiques) */
     uint64_t ullLastStatFrames;
     uint32_t ulDebugMessages;
 } g;
@@ -264,6 +266,8 @@ static int r3v_bCreateBuffer(r3v_tdstBuffer *b, VkDeviceSize ulSize, VkBufferUsa
     vkBindBufferMemory(g.hDevice, b->hBuffer, b->hMemory, 0);
     vkMapMemory(g.hDevice, b->hMemory, 0, VK_WHOLE_SIZE, 0, (void **)&b->p_ucMapped);
     b->ulSize = ulSize;
+    b->ulAllocated = stReq.size;
+    g.ullBufferBytes += stReq.size;
     return 1;
 }
 
@@ -273,6 +277,7 @@ static void r3v_vDestroyBuffer(r3v_tdstBuffer *b)
         vkDestroyBuffer(g.hDevice, b->hBuffer, NULL);
     if (b->hMemory)
         vkFreeMemory(g.hDevice, b->hMemory, NULL);
+    g.ullBufferBytes -= b->ulAllocated;
     memset(b, 0, sizeof *b);
 }
 
@@ -951,7 +956,9 @@ static VkPipeline r3v_hCreatePipeline(const r3v_tdstPipeKey *k)
     stInfo.renderPass = g.hRenderPass;
     {
         double t0 = r3v_dNow(), dMs;
+        R3PROF_Begin(R3PROF_PIPELINES);
         R3V_M_CHECK(vkCreateGraphicsPipelines(g.hDevice, VK_NULL_HANDLE, 1, &stInfo, NULL, &hPipe));
+        R3PROF_End(R3PROF_PIPELINES);
         dMs = 1000.0 * (r3v_dNow() - t0);      /* compilation à la première utilisation (Metal sous MoltenVK) */
         g.stStats.dPipelineMs += dMs;
         g.dPipeTime += dMs;
@@ -1731,7 +1738,12 @@ int R3REN_ReadBackbuffer(void *p_vPixels, uint32_t ulPitch, uint32_t ulWidth, ui
     return 1;
 }
 
-void R3REN_GetStats(R3REN_Stats *p_stStats) { *p_stStats = g.stStats; }
+void R3REN_GetStats(R3REN_Stats *p_stStats)
+{
+    *p_stStats = g.stStats;
+    p_stStats->ullImageBytes = g.ullImageBytes;
+    p_stStats->ullBufferBytes = g.ullBufferBytes;
+}
 
 /* ---- Initialisation ---- */
 static VKAPI_ATTR VkBool32 VKAPI_CALL r3v_bDebug(VkDebugUtilsMessageSeverityFlagBitsEXT eSev,

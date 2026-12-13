@@ -53,6 +53,17 @@ int sprintf(char *szDst, const char *szFormat, ...);
 int printf(const char *szFormat, ...);
 int sscanf(const char *szSrc, const char *szFormat, ...);
 
+/* ---- Profileur du portage (port/r3_prof.h) : zones de la trame du jeu, en natif seulement (rien pour le banc :
+ * assembleur PowerPC inchangé) ---- */
+#ifdef R3_NATIVE
+#include "../../port/r3_prof.h"
+#define R3_PROF_BEGIN(zone) R3PROF_Begin(R3PROF_##zone)
+#define R3_PROF_END(zone) R3PROF_End(R3PROF_##zone)
+#else
+#define R3_PROF_BEGIN(zone) ((void)0)
+#define R3_PROF_END(zone) ((void)0)
+#endif
+
 /* ---- Fichiers ---- */
 #ifdef R3_NATIVE
 /* portage natif : fichiers servis par port/win32_files.c (chemins à la Windows, dossier courant virtuel) ; la

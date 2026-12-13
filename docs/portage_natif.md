@@ -1195,6 +1195,37 @@ seuil, avec sa répartition (jeu, présentation, attente du limiteur) et ce qui 
 (pipelines créées et leur durée, textures envoyées) : « [saccade] image 805 : 23.4 ms (jeu 2.4, présentation 0.5,
 attente 20.5) ; pipelines +0 (0.0 ms) ; textures +0 (0 Ko) ».
 
+## Profileur intégré (2026-12-13)
+
+`R3_PROF=FICHIER.csv` (`port/r3_prof.c`, `port/r3_prof.h`) : une ligne par image dans le CSV (durée, temps de chaque
+zone, mémoire toutes les 30 images) et un bilan dans `FICHIER.csv.txt`, récrit toutes les 600 images et à la sortie :
+moyenne, médiane, 95e et 99e centiles et maximum de chaque zone, répartition des durées d'image, 20 images les plus
+lentes avec leur répartition, mémoire actuelle et au pic. Sans `R3_PROF`, un point de mesure coûte un test.
+
+- **Zones** (fil principal seulement ; une zone imbriquée dans elle-même compte une fois) : `moteur` (fn_vEngine et
+  ordres de l'IA ; dedans `ia`, `mecanique`), `echange` (GLD_bFlipDeviceWithSynchro ; dedans `sync_jeu`, l'attente de
+  la synchronisation adaptative, `presentation`, R3REN_Present, et `limiteur`, MaxFPS), `affichage` (fenêtres de
+  joueur et objets superposés ; dedans `dessins`, traduction Direct3D 8 et envoi), `textures` (conversion et envoi
+  des niveaux modifiés), `pipelines` (création Vulkan, compilation Metal), `entrees`, `sommeil_jeu` (Sleep du jeu :
+  limiteur FrameRateLimit de fn_vOneTrame), `attente_passive`, `fichiers` (fread du jeu), `profileur`. Les zones de
+  premier niveau se partagent l'image ; le reste est `autre`. Les points de mesure de `src/` (main.c, gli_v8.c,
+  col_characters_v8.c) passent par `R3_PROF_BEGIN`/`R3_PROF_END` de `src/platform/r3_port.h`, vides hors du natif :
+  assembleur PowerPC inchangé (`asmdiff` : 0 fonction modifiée).
+- **Mémoire** : empreinte physique (`R3SYS_ProcessMemory` : `phys_footprint` sous macOS, le chiffre du Moniteur
+  d'activité, mémoire du GPU comprise ; mémoire résidente sous Linux), tas de la bibliothèque C, blocs du jeu
+  (GlobalAlloc, suivis par le profileur), images et tampons du GPU (`R3REN_GetStats`), et le reste (code, pilotes,
+  MoltenVK, pipelines Metal).
+
+**Premier relevé** (Wood_10, 3024×1964 hors écran, AdaptiveSync=0, 3 000 images, machine peu chargée) :
+- image : moyenne 18,5 ms (54 images/s), médiane 18,3, 95 % 20,3 ; travail du jeu ≈ 2,6 ms (moteur 0,6 dont IA 0,19
+  et mécanique 0,10 ; échange 0,8 dont présentation 0,65 ; affichage 1,2 dont dessins 0,67) ; **sommeil du jeu 15,5 ms**
+  (médiane 15,6, jusqu'à 18,8) : le limiteur FrameRateLimit dort ~1,5 à 2 ms de trop à chaque image, d'où 54 et non
+  60 images/s. Le limiteur MaxFPS du portage n'attend presque jamais (médiane 0).
+- images lentes : seulement au chargement (textures 51 ms et fichiers 18 ms dans une image de 300 ms).
+- mémoire : empreinte 302 Mo (pic 354 au chargement, image 270) ; tas 97 Mo dont blocs du jeu 36 ; images du GPU
+  37,5 ; tampons du GPU 38 ; **reste 130 Mo** (182 au pic : les +50 Mo du chargement sont hors de tout ce qui est
+  compté, du côté du pilote graphique et de MoltenVK).
+
 ## Données PC (2026-12-12)
 
 Le jeu natif se lance sur une installation PC : `R3_DATA_DIR` = son dossier (celui qui contient `Gamedatabin` et

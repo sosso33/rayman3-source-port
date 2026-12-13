@@ -143,6 +143,7 @@ void GLI_DRV_vFlipDeviceWithSyncro(void)
                 }
             }
         }
+        R3_PROF_BEGIN(SYNC_JEU);
         /* attente active tant que la trame est trop rapide. Portage natif : seulement avec le réglage AdaptiveSync=1
          * (R3_bAdaptiveSync, port/glue/d3d8.c) ; sinon la cadence est tenue par la limite MaxFPS du portage et la
          * synchronisation verticale. Une seule image lente (moins de 50 images/s, charge de la machine) bride ici le
@@ -155,6 +156,7 @@ void GLI_DRV_vFlipDeviceWithSyncro(void)
             xDuration = GLI_fn_xReadFlipDuration();
             GLI_g_bFlipWaited = 1;
         }
+        R3_PROF_END(SYNC_JEU);
         GLI_g_stFlipLastCount = GLI_g_stFlipCurrentCount;
     }
     GLI_BIG_GLOBALS->lDrawMirrorMode = 0;

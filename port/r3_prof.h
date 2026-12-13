@@ -1,0 +1,45 @@
+/*
+ * port/r3_prof.h — profileur intégré du portage (port/r3_prof.c) : temps par zone et par image, mémoire du processus.
+ *
+ * Activé par R3_PROF=FICHIER.csv : une ligne par image (durée, temps de chaque zone, mémoire échantillonnée), et
+ * FICHIER.csv.txt, bilan récrit toutes les 600 images et à la sortie (moyenne, médiane, 95e et 99e centiles et maximum
+ * de chaque zone ; images les plus lentes et leur répartition ; mémoire au plus haut et sa répartition). Sans R3_PROF,
+ * chaque point de mesure coûte un test.
+ *
+ * Les zones se placent dans le portage (port/) et, pour la trame du jeu, dans src/ sous #ifdef R3_NATIVE (macros de
+ * src/platform/r3_port.h : rien pour le banc, assembleur PowerPC inchangé). Une zone imbriquée dans elle-même ne compte
+ * qu'une fois ; seul le fil principal (celui qui présente les images) est mesuré.
+ */
+#ifndef R3_PROF_H
+#define R3_PROF_H
+#include <stddef.h>
+
+/* Zones. Les zones « de premier niveau » (R3PROF_ZoneIsTop) se partagent la durée de l'image ; le reste est « autre ».
+ * Les autres sont incluses dans l'une d'elles. */
+enum {
+    R3PROF_MOTEUR,          /* trame du moteur : personnages, hiérarchie, caméras (fn_vEngine) et ordres de l'IA */
+    R3PROF_IA,              /*   dans MOTEUR : réflexion des personnages (fn_vMakeCharacterThink) */
+    R3PROF_MECANIQUE,       /*   dans MOTEUR : mécanique des personnages (COL_fn_vApplyMechanics) */
+    R3PROF_ECHANGE,         /* échange des images (GLD_bFlipDeviceWithSynchro) : synchronisation du jeu et présentation */
+    R3PROF_SYNC_JEU,        /*   dans ECHANGE : attente de la synchronisation adaptative du jeu (AdaptiveSync=1) */
+    R3PROF_PRESENTATION,    /*   dans ECHANGE : R3REN_Present (envoi au GPU, attente d'une image libre) */
+    R3PROF_LIMITEUR,        /*   dans ECHANGE : limite MaxFPS du portage */
+    R3PROF_AFFICHAGE,       /* parcours d'affichage des fenêtres de joueur et des objets superposés */
+    R3PROF_DESSINS,         /*   dans AFFICHAGE : traduction Direct3D 8 et envoi des dessins (DrawPrimitive…) */
+    R3PROF_TEXTURES,        /*   conversion et envoi des niveaux de texture modifiés (r3d_vSyncTexture) */
+    R3PROF_PIPELINES,       /*   création de pipelines Vulkan (compilation Metal sous MoltenVK) */
+    R3PROF_ENTREES,         /* lecture des entrées */
+    R3PROF_SOMMEIL_JEU,     /* Sleep du jeu (limiteur FrameRateLimit de fn_vOneTrame, autres attentes) */
+    R3PROF_ATTENTE_PASSIVE, /*   sommeils de l'attente passive (relectures rapprochées de QueryPerformanceCounter) */
+    R3PROF_FICHIERS,        /*   lectures de fichiers (fread du jeu) */
+    R3PROF_PROFILEUR,       /* échantillonnage de la mémoire par le profileur lui-même */
+    R3PROF_C_lNbZones
+};
+
+int R3PROF_bOn(void);
+void R3PROF_Begin(int iZone);
+void R3PROF_End(int iZone);
+void R3PROF_FrameEnd(void);                          /* fin d'une image (appelé après la présentation) */
+void R3PROF_TrackAlloc(void *p_vBlock, size_t ulBytes);   /* blocs du jeu (GlobalAlloc) suivis par taille */
+void R3PROF_TrackFree(void *p_vBlock);
+#endif

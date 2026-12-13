@@ -226,7 +226,9 @@ void fn_vMakeCharacterReact(HIE_tdstSuperObject *hSO)
         return;
     if (!(ulCustomBits & COL_C_ulCustomBitThinkBlock) &&
         (!(ulCustomBits & COL_C_ulCustomBitThink80000) || !(p_stStdGame->ucMiscFlags & COL_C_ucMiscFlag80))) {
+        R3_PROF_BEGIN(IA);
         fn_vMakeCharacterThink(hSO);
+        R3_PROF_END(IA);
         /* la réflexion a pu changer le jeu standard et ses bits */
         p_stStdGame = M_hEngineObject(hSO)->h_StandardGame;
         if (p_stStdGame != NULL)
@@ -246,7 +248,9 @@ void fn_vMakeCharacterReact(HIE_tdstSuperObject *hSO)
             return;
         p_stObject = M_hEngineObject(hSO);
     }
+    R3_PROF_BEGIN(MECANIQUE);
     COL_fn_vApplyMechanics(hSO, p_stObject->h_Dynam);
+    R3_PROF_END(MECANIQUE);
 }
 
 /* Animation forcée (passée au lecteur d'animation) ? Oui pour un état sans animation. (p_st3dData non nul) */

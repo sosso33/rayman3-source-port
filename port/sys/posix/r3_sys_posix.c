@@ -542,3 +542,40 @@ void R3SYS_InstallExitTrace(void)
         sigaction(a_iSignals[i], &stAction, NULL);
     }
 }
+
+/* ---- Mémoire du processus ---- */
+#if defined(__APPLE__)
+#include <mach/mach.h>
+#include <malloc/malloc.h>
+#elif defined(__linux__)
+#include <malloc.h>
+#endif
+
+void R3SYS_ProcessMemory(uint64_t *p_ullFootprint, uint64_t *p_ullHeapInUse)
+{
+    *p_ullFootprint = *p_ullHeapInUse = 0;
+#if defined(__APPLE__)
+    {
+        task_vm_info_data_t stInfo;
+        mach_msg_type_number_t n = TASK_VM_INFO_COUNT;
+        malloc_statistics_t stMalloc;
+        if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&stInfo, &n) == KERN_SUCCESS)
+            *p_ullFootprint = stInfo.phys_footprint;
+        malloc_zone_statistics(NULL, &stMalloc);
+        *p_ullHeapInUse = stMalloc.size_in_use;
+    }
+#elif defined(__linux__)
+    {
+        FILE *f = fopen("/proc/self/statm", "r");
+        unsigned long ulPages = 0, ulRes = 0;
+        if (f != NULL) {
+            if (fscanf(f, "%lu %lu", &ulPages, &ulRes) == 2)
+                *p_ullFootprint = (uint64_t)ulRes * (uint64_t)sysconf(_SC_PAGESIZE);
+            fclose(f);
+        }
+#if defined(__GLIBC__) && (__GLIBC__ > 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ >= 33))
+        *p_ullHeapInUse = (uint64_t)mallinfo2().uordblks;
+#endif
+    }
+#endif
+}
