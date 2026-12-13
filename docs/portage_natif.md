@@ -1648,3 +1648,11 @@ côte (mêmes données) : `R3_TITLE` (identifiant), `R3_TAG` (nom de la variante
 Thumb 23,45 ms, `-O2` ARM (`-marm`) 24,63 ms. `-O3` devient le défaut de `build_vita.sh`. Sur ce banc, environ 210
 dessins par image coûtent 7,4 ms, soit environ 35 µs par dessin (Vita3K : environ 5 µs). `R3_GXM_TIMING=1`
 chronomètre les étapes de `R3REN_Submit` (un dessin sur quatre, avec `R3_RENDER_STATS`).
+
+**Étapes d'un dessin sur la console** (`R3_GXM_TIMING`, banc Wood_10, environ 270 dessins par image, µs par dessin) :
+programmes 4,7, sommets 4,9, index 0,8, état 1,4, uniformes de sommets 3,6, de points 1,3, textures 1,8,
+`sceGxmDraw` 3,7 (environ 22 µs ; Vita3K environ 5). Corrections : écriture directe des uniformes à l'indice de
+ressource du paramètre, vérifiée au premier usage contre `sceGxmSetUniformDataF` (sinon l'appel de la bibliothèque
+reste) ; un étage de texture inchangé depuis le dessin précédent n'est pas relié (cache vidé à chaque scène) ; un
+tampon dont la version change d'image en image n'entre plus dans le cache (copie de la seule partie dessinée) ;
+étape « programmes » découpée en clés, nuanceurs et programmes.

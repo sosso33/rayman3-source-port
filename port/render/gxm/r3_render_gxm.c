@@ -435,6 +435,8 @@ typedef struct r3g_tdstCached {
     const uint8_t *p_ucLo, *p_ucHi;              /* octets du jeu copiés */
     r3g_tdstBlock stBlk;
     uint64_t ullLastUse;
+    uint64_t ullVersionFrame;                    /* image du dernier changement de version */
+    uint8_t bDynamic;                            /* réécrit d'image en image : laissé aux anneaux */
 } r3g_tdstCached;
 static r3g_tdstCached *r3g_a_stCache;
 static uint32_t r3g_ulCacheUsed;
@@ -498,6 +500,28 @@ static const uint8_t *r3g_p_ucCached(uint32_t ulId, uint32_t ulVersion, const ui
         r3g_ulCacheUsed++;
     }
     c->ullLastUse = g.ullFrame;
+    /* tampon réécrit d'image en image (version changée moins de 4 images après la précédente) : chaque dessin en
+     * copie sa seule partie dans un anneau ; une copie élargie à chaque morceau dessiné coûtait le carré du nombre
+     * de morceaux. Redevient candidat après 120 images sans changement. */
+    if (c->ulVersion != ulVersion || c->p_ucLo == NULL) {
+        if (c->p_ucLo != NULL || c->bDynamic) {
+            if (g.ullFrame - c->ullVersionFrame < 4)
+                c->bDynamic = 1;
+            if (c->ulVersion != ulVersion)
+                c->ullVersionFrame = g.ullFrame;
+        }
+        if (c->bDynamic) {
+            r3g_vCacheDrop(c);
+            c->ulVersion = ulVersion;
+        }
+    } else if (c->bDynamic && g.ullFrame - c->ullVersionFrame > 120)
+        c->bDynamic = 0;
+    if (c->bDynamic) {
+        if (g.ullFrame - c->ullVersionFrame > 120)
+            c->bDynamic = 0;
+        else
+            return NULL;
+    }
     if (c->p_ucLo != NULL && c->ulVersion == ulVersion && p_ucLo >= c->p_ucLo && p_ucHi <= c->p_ucHi) {
         g.ullCachedBytes += (uint64_t)(p_ucHi - p_ucLo);
         return r3g_p_ucBlock(&c->stBlk) + (p_ucLo - c->p_ucLo);
@@ -755,6 +779,15 @@ static void r3g_vTargetSize(uint32_t *w, uint32_t *h)
     *h = t ? t->ulHeight : g.ulHeight;
 }
 
+/* Dernière texture liée à chaque unité, et ses réglages : un étage inchangé n'est pas relié (oubliées au début de
+ * chaque scène) */
+typedef struct r3g_tdstBound {
+    const void *p_vTex, *p_vData;
+    SceGxmTexture stDesc;                      /* descripteur de la texture (une place réutilisée change) */
+    uint8_t a6_uc[6];
+} r3g_tdstBound;
+static r3g_tdstBound r3g_a4_stBound[4];
+
 static void r3g_vBeginScene(void)
 {
     r3g_tdstTexture *t = r3g_p_stTex(g.hTarget);
@@ -768,6 +801,7 @@ static void r3g_vBeginScene(void)
     g.bInScene = 1;
     g.ulScenes++;
     g.stApplied.bValid = 0;
+    memset(r3g_a4_stBound, 0, sizeof r3g_a4_stBound);
     g.p_stBoundVp = NULL;
     g.p_stBoundFp = NULL;
     sceGxmSetWClampEnable(g.p_stContext, SCE_GXM_WCLAMP_MODE_ENABLED);
@@ -1183,10 +1217,33 @@ static void r3g_vColor(float a4[4], uint32_t c)
     a4[3] = (float)(c >> 24) / 255.0f;
 }
 
+/* Écriture d'un uniforme : directe (mot de 32 bits à l'indice de ressource du paramètre) une fois vérifiée. Au
+ * premier usage d'un paramètre, sceGxmSetUniformDataF écrit, puis les mots à cet indice sont comparés à la source :
+ * identiques, le paramètre passe en écriture directe ; sinon (demi-flottants…) il garde l'appel de la bibliothèque.
+ * Une dizaine d'appels de bibliothèque par dessin coûtaient ~3,6 µs sur la console. */
+#define R3G_C_ulUniSlots 1024u
+typedef struct r3g_tdstUniSlot { const SceGxmProgramParameter *p; int32_t lWord; } r3g_tdstUniSlot;   /* -1 : bibliothèque */
+static r3g_tdstUniSlot r3g_a_stUni[R3G_C_ulUniSlots];
+
 static void r3g_vSetU(void *p_vBuf, const SceGxmProgramParameter *p, const float *a_f, unsigned n)
 {
-    if (p != NULL)
-        sceGxmSetUniformDataF(p_vBuf, p, 0, n, a_f);
+    r3g_tdstUniSlot *u;
+    if (p == NULL)
+        return;
+    u = &r3g_a_stUni[((uintptr_t)p >> 2) & (R3G_C_ulUniSlots - 1)];
+    if (u->p == p && u->lWord >= 0) {
+        memcpy((uint32_t *)p_vBuf + u->lWord, a_f, n * sizeof(float));
+        return;
+    }
+    sceGxmSetUniformDataF(p_vBuf, p, 0, n, a_f);
+    if (u->p != p) {
+        int32_t lWord = (int32_t)sceGxmProgramParameterGetResourceIndex(p);
+        u->p = p;
+        u->lWord = lWord >= 0 && memcmp((uint32_t *)p_vBuf + lWord, a_f, n * sizeof(float)) == 0 ? lWord : -1;
+        if (u->lWord < 0)
+            fprintf(stderr, "[gxm] uniforme %s : écriture par la bibliothèque (indice %d)\n",
+                    sceGxmProgramParameterGetName(p), (int)lWord);
+    }
 }
 
 static void r3g_vVertexUniforms(const r3g_tdstVs *v, const R3G_VsKey *k)
@@ -1315,6 +1372,7 @@ static void r3g_vFragmentUniforms(const r3g_tdstFs *f)
     r3g_vSetU(p_vBuf, f->pFogP, a4_f, 4);
 }
 
+
 /* Texture de l'étage s, avec le filtrage et l'adressage de l'état */
 static void r3g_vBindTexture(int s)
 {
@@ -1322,8 +1380,22 @@ static void r3g_vBindTexture(int s)
     r3g_tdstTexture *t = r3g_p_stTex(st->hTexture);
     SceGxmTexture stTex;
     SceGxmTextureAddrMode a2_e[2];
+    r3g_tdstBound stNow;
     if (t == NULL || (t->bTarget && st->hTexture == g.hTarget) || (t->bExternal && t->p_ucData == NULL))
         t = r3g_p_stTex(g.hWhite);   /* cible en cours, ou image externe pas encore donnée : non lisible */
+    memset(&stNow, 0, sizeof stNow);
+    stNow.p_vTex = t;
+    stNow.p_vData = t->p_ucData;
+    stNow.stDesc = t->stTex;
+    stNow.a6_uc[0] = st->eAddressU;
+    stNow.a6_uc[1] = st->eAddressV;
+    stNow.a6_uc[2] = st->eMagFilter;
+    stNow.a6_uc[3] = st->eMinFilter;
+    stNow.a6_uc[4] = st->eMipFilter;
+    stNow.a6_uc[5] = t->ucLevels;
+    if (memcmp(&stNow, &r3g_a4_stBound[s], sizeof stNow) == 0)
+        return;
+    r3g_a4_stBound[s] = stNow;
     stTex = t->stTex;
     if (t->ucLevels > 1 && st->eMipFilter == 0)
         /* D3DTEXF_NONE : niveau 0 seulement (le jeu ne remplit parfois que lui : textes en 2D). Le nombre de niveaux
@@ -1368,7 +1440,7 @@ static uint32_t r3g_ulIndicesOfPrim(uint32_t ePrim, uint32_t n)
 
 /* Chronométrage des étapes d'un dessin (R3_GXM_TIMING=1, un dessin sur quatre ; microsecondes de
  * sceKernelGetProcessTimeLow, moyennées sur les dessins mesurés et rendues par la ligne de R3_RENDER_STATS) */
-enum { R3G_T_PROGRAMMES, R3G_T_SOMMETS, R3G_T_INDEX, R3G_T_ETAT, R3G_T_UNIFS_S, R3G_T_UNIFS_P, R3G_T_TEXTURES,
+enum { R3G_T_CLES, R3G_T_NUANCEURS, R3G_T_PROGRAMMES, R3G_T_SOMMETS, R3G_T_INDEX, R3G_T_ETAT, R3G_T_UNIFS_S, R3G_T_UNIFS_P, R3G_T_TEXTURES,
        R3G_T_DESSIN, R3G_T_NB };
 static int r3g_iTiming = -1, r3g_bTimeThis;
 static uint32_t r3g_ulTimeLast, r3g_ulTimedDraws, r3g_ulDrawCount;
@@ -1421,10 +1493,12 @@ static void r3g_vSubmitDraw(const R3REN_Draw *d)
 
     /* programmes */
     r3g_vKeys(l, &vk, &fk);
+    R3G_TICK(R3G_T_CLES);
     v = r3g_p_stVs(&vk);
     f = v ? r3g_p_stFs(&fk) : NULL;
     if (f == NULL)
         return;
+    R3G_TICK(R3G_T_NUANCEURS);
     memset(&stBlend, 0, sizeof stBlend);
     stBlend.colorMask = (uint8_t)(((s->ucColorWriteMask & 1) ? SCE_GXM_COLOR_MASK_R : 0) |
                                   ((s->ucColorWriteMask & 2) ? SCE_GXM_COLOR_MASK_G : 0) |
@@ -1629,10 +1703,11 @@ static void r3g_vStatsTick(void)
     g.ullCopiedBytes = g.ullCachedBytes = 0;
     if (r3g_iTiming > 0 && r3g_ulTimedDraws > 0) {
         double n = (double)r3g_ulTimedDraws;
-        fprintf(stderr, "[gxm] µs par dessin (%u mesurés) : programmes %.1f, sommets %.1f, index %.1f, état %.1f, "
-                        "uniformes sommets %.1f, points %.1f, textures %.1f, dessin %.1f\n", (unsigned)r3g_ulTimedDraws,
-                r3g_a_ullTime[0] / n, r3g_a_ullTime[1] / n, r3g_a_ullTime[2] / n, r3g_a_ullTime[3] / n,
-                r3g_a_ullTime[4] / n, r3g_a_ullTime[5] / n, r3g_a_ullTime[6] / n, r3g_a_ullTime[7] / n);
+        fprintf(stderr, "[gxm] µs par dessin (%u mesurés) : clés %.1f, nuanceurs %.1f, programmes %.1f, sommets %.1f, "
+                        "index %.1f, état %.1f, uniformes sommets %.1f, points %.1f, textures %.1f, dessin %.1f\n",
+                (unsigned)r3g_ulTimedDraws, r3g_a_ullTime[0] / n, r3g_a_ullTime[1] / n, r3g_a_ullTime[2] / n,
+                r3g_a_ullTime[3] / n, r3g_a_ullTime[4] / n, r3g_a_ullTime[5] / n, r3g_a_ullTime[6] / n,
+                r3g_a_ullTime[7] / n, r3g_a_ullTime[8] / n, r3g_a_ullTime[9] / n);
         memset(r3g_a_ullTime, 0, sizeof r3g_a_ullTime);
         r3g_ulTimedDraws = 0;
     }
