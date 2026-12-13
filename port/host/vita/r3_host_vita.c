@@ -49,17 +49,79 @@ static const unsigned r3hv_a12_ulButton[12] = {
 
 /* Journal. Avec la bibliothèque C de vitasdk, printf écrit sur le stdout du contexte du fil appelant (__getreent),
  * et ces flux standard ne mènent nulle part (stdout sur le descripteur 0, stderr fermé). Fil principal : ses flux
- * deviennent le fichier du journal, sans tampon (complet même si le jeu s'arrête net). Autres fils : leurs écritures
- * sur les descripteurs 0 à 2 sont interceptées (_write_r, éditeur de liens : --wrap=_write_r,
- * tools/native/build_vita.sh) et vont au même fichier. */
+ * deviennent le fichier du journal, sans tampon. Toutes les écritures sur les descripteurs 0 à 2 et sur celui du
+ * journal sont interceptées (_write_r, éditeur de liens : --wrap=_write_r, tools/native/build_vita.sh) et rangées
+ * en mémoire ; un fil à part les écrit sur la carte toutes les 100 ms. Écrire directement coûtait jusqu'à une seconde
+ * par ligne sur la console (gels du jeu à chaque ligne de R3_RENDER_STATS, relevés par le profileur), et les lignes
+ * de plusieurs fils s'entremêlaient. Un arrêt brutal perd au plus les 100 dernières ms ; tampon plein : le texte en
+ * trop est compté et perdu, le jeu n'attend jamais. */
+#define R3HV_C_ulLogBuffer (256u << 10)
 struct _reent *__getreent(void);
 static FILE *r3hv_p_stLog;
+static int r3hv_iLogFd = -1;
+static char *r3hv_p_cLogBuf;
+static uint32_t r3hv_ulLogLen, r3hv_ulLogDropped;
+static R3SYS_Mutex *r3hv_p_stLogLock;
+static R3SYS_Cond *r3hv_p_stLogCond;
+static volatile int r3hv_bLogStop, r3hv_bLogStopped;
 _ssize_t __real__write_r(struct _reent *p_stReent, int iFd, const void *p_vBuf, size_t ulSize);
+
 _ssize_t __wrap__write_r(struct _reent *p_stReent, int iFd, const void *p_vBuf, size_t ulSize)
 {
-    if (iFd >= 0 && iFd <= 2 && r3hv_p_stLog != NULL)
-        return __real__write_r(p_stReent, fileno(r3hv_p_stLog), p_vBuf, ulSize);
+    if (r3hv_iLogFd >= 0 && ((iFd >= 0 && iFd <= 2) || iFd == r3hv_iLogFd)) {
+        if (r3hv_p_cLogBuf == NULL || r3hv_bLogStopped)
+            return __real__write_r(p_stReent, r3hv_iLogFd, p_vBuf, ulSize);
+        R3SYS_MutexLock(r3hv_p_stLogLock);
+        if (r3hv_ulLogLen + ulSize <= R3HV_C_ulLogBuffer) {
+            memcpy(r3hv_p_cLogBuf + r3hv_ulLogLen, p_vBuf, ulSize);
+            r3hv_ulLogLen += (uint32_t)ulSize;
+        } else
+            r3hv_ulLogDropped += (uint32_t)ulSize;
+        R3SYS_MutexUnlock(r3hv_p_stLogLock);
+        return (_ssize_t)ulSize;
+    }
     return __real__write_r(p_stReent, iFd, p_vBuf, ulSize);
+}
+
+static void r3hv_vLogThread(void *p_vUnused)
+{
+    static char a_cOut[R3HV_C_ulLogBuffer];
+    (void)p_vUnused;
+    for (;;) {
+        uint32_t n, ulDropped;
+        int bStop;
+        R3SYS_MutexLock(r3hv_p_stLogLock);
+        if (r3hv_ulLogLen == 0 && !r3hv_bLogStop)
+            R3SYS_CondWaitMs(r3hv_p_stLogCond, r3hv_p_stLogLock, 100);
+        n = r3hv_ulLogLen;
+        memcpy(a_cOut, r3hv_p_cLogBuf, n);
+        r3hv_ulLogLen = 0;
+        ulDropped = r3hv_ulLogDropped;
+        r3hv_ulLogDropped = 0;
+        bStop = r3hv_bLogStop;
+        R3SYS_MutexUnlock(r3hv_p_stLogLock);
+        if (n > 0)
+            __real__write_r(__getreent(), r3hv_iLogFd, a_cOut, n);
+        if (ulDropped > 0) {
+            char szMsg[80];
+            int l = snprintf(szMsg, sizeof szMsg, "[vita] journal : %u octets perdus (tampon plein)\n", (unsigned)ulDropped);
+            __real__write_r(__getreent(), r3hv_iLogFd, szMsg, (size_t)l);
+        }
+        if (bStop && n == 0)
+            break;
+        if (n == 0)
+            R3SYS_SleepMs(100);
+    }
+    r3hv_bLogStopped = 1;
+}
+
+/* Sortie : le fil écrit ce qui reste, puis les écritures repassent en direct */
+static void r3hv_vLogFlushAtExit(void)
+{
+    r3hv_bLogStop = 1;
+    R3SYS_CondBroadcast(r3hv_p_stLogCond);
+    for (int i = 0; i < 500 && !r3hv_bLogStopped; i++)
+        R3SYS_SleepMs(2);
 }
 
 int R3HOST_Init(void)
@@ -72,6 +134,23 @@ int R3HOST_Init(void)
         setvbuf(f, NULL, _IONBF, 0);
         __getreent()->_stdout = __getreent()->_stderr = f;
         r3hv_p_stLog = f;
+        r3hv_iLogFd = fileno(f);
+        r3hv_p_stLogLock = R3SYS_MutexCreate(0);
+        r3hv_p_stLogCond = R3SYS_CondCreate();
+        r3hv_p_cLogBuf = malloc(R3HV_C_ulLogBuffer);
+        if (r3hv_p_stLogLock != NULL && r3hv_p_stLogCond != NULL && r3hv_p_cLogBuf != NULL) {
+            R3SYS_Thread *p_stThread = R3SYS_ThreadCreate(r3hv_vLogThread, NULL, 64u << 10);
+            if (p_stThread != NULL) {
+                R3SYS_ThreadDetach(p_stThread);
+                atexit(r3hv_vLogFlushAtExit);
+            } else {
+                free(r3hv_p_cLogBuf);
+                r3hv_p_cLogBuf = NULL;           /* écritures directes */
+            }
+        } else {
+            free(r3hv_p_cLogBuf);
+            r3hv_p_cLogBuf = NULL;
+        }
     }
     {
         SceKernelFreeMemorySizeInfo stFree;

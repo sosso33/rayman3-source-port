@@ -91,10 +91,21 @@ void R3PROF_TrackFree(void *p_vBlock)
  * donc l'empreinte et le tas toutes les 5 ms et garde les maximums (sans verrou : seul ce fil les écrit). */
 static volatile uint64_t r3p_ullMaxFootprint, r3p_ullMaxHeap;
 
+/* Arrêt du fil des pointes à la sortie : il appelait encore mallinfo pendant qu'exit() démontait le processus
+ * (PS Vita : arrêt sur accès aux données dans __malloc_update_mallinfo, en quittant le jeu par son menu) */
+static volatile int r3p_bPeakStop, r3p_bPeakStopped;
+
+static void r3p_vStopPeakThread(void)
+{
+    r3p_bPeakStop = 1;
+    for (int i = 0; i < 100 && !r3p_bPeakStopped; i++)
+        R3SYS_SleepMs(1);
+}
+
 static void r3p_vPeakThread(void *p_vUnused)
 {
     (void)p_vUnused;
-    for (;;) {
+    while (!r3p_bPeakStop) {
         uint64_t ullFootprint, ullHeap;
         R3SYS_ProcessMemory(&ullFootprint, &ullHeap);
         if (ullFootprint > r3p_ullMaxFootprint)
@@ -103,6 +114,7 @@ static void r3p_vPeakThread(void *p_vUnused)
             r3p_ullMaxHeap = ullHeap;
         R3SYS_SleepMs(5);
     }
+    r3p_bPeakStopped = 1;
 }
 
 /* ---- Zones ---- */
@@ -127,8 +139,10 @@ int R3PROF_bOn(void)
                 atexit(r3p_vWriteSummary);
                 {
                     R3SYS_Thread *p_stPeak = R3SYS_ThreadCreate(r3p_vPeakThread, NULL, 64 << 10);
-                    if (p_stPeak != NULL)
+                    if (p_stPeak != NULL) {
                         R3SYS_ThreadDetach(p_stPeak);
+                        atexit(r3p_vStopPeakThread);   /* inscrit après le bilan : appelé avant lui */
+                    }
                 }
                 fprintf(stderr, "[profileur] images dans %s, bilan dans %s\n", sz, r3p_szSummary);
             }

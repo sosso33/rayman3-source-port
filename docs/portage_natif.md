@@ -1413,6 +1413,16 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
   Rz sont rangés aussi (asmdiff : 0 modifiée) ; l'hôte Vita met le stick droit en Z et Rz. Réglages de la caméra
   (sensibilité, inversions) : ceux du jeu. Au Mac, l'hôte SDL3 donne les axes bruts de la manette : selon le
   modèle, Rz peut être une gâchette (à reprendre avec la correspondance des manettes de SDL).
+- **Gels sur la console : le journal.** Profileur (`R3_PROF`) sur 374 s de jeu : les gels de 370 à 1 250 ms sont
+  tous dans la présentation, aux images multiples de 300, celles de la ligne de `R3_RENDER_STATS`. Le journal était
+  écrit sans tampon sur la carte mémoire : jusqu'à une seconde par ligne. Désormais l'hôte Vita range tout ce qui va
+  au journal (descripteurs 0 à 2 et celui du fichier) en mémoire (256 Ko) et un fil l'écrit toutes les 100 ms ;
+  les lignes de plusieurs fils ne s'entremêlent plus (lignes coupées du fil de SceAvPlayer). Hors gels, le jeu
+  tient 20 ms par image en médiane (dessins 7,7 ms, moteur 3,3 ms), 31 ms au 95e centile.
+- **Arrêt en quittant par le menu, avec `R3_PROF`** (vidage `psp2core` : ELF gzip, notes THREAD_INFO,
+  THREAD_REG_INFO, MODULE_INFO ; décalage de l'adresse dans le segment de code de rayman3.elf, puis addr2line) :
+  accès aux données dans `__malloc_update_mallinfo`, sur le fil des pointes du profileur, qui appelait encore
+  mallinfo pendant qu'exit() démontait le processus. Le fil est arrêté avant la sortie (`atexit`).
 
 ## Rendu GXM pour la Vita : premier jet (2026-12-13)
 
