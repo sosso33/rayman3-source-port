@@ -205,12 +205,15 @@ R3VID_Movie *R3VID_Open(const char *szVideoPath, const char *szAudioPath, int32_
         return NULL;
     }
     if (getenv("R3_TRACE_VIDEO"))
-        fprintf(stderr, "[vidéo] SceAvPlayer : première image en %u ms ; blocs d'images : %u demandés, %u Ko tenus\n",
-                (unsigned)(ulWaited / 1000), (unsigned)r3avp_ulFrameAllocs, (unsigned)(r3avp_ulFrameBytes >> 10));
+        fprintf(stderr, "[vidéo] SceAvPlayer : première image en %u ms, %ux%u, forme %.4f ; blocs d'images : %u demandés, "
+                        "%u Ko tenus\n", (unsigned)(ulWaited / 1000), (unsigned)m->stFirst.details.video.width,
+                (unsigned)m->stFirst.details.video.height, (double)m->stFirst.details.video.aspectRatio,
+                (unsigned)r3avp_ulFrameAllocs, (unsigned)(r3avp_ulFrameBytes >> 10));
     m->stInfo.ulWidth = m->stFirst.details.video.width;
     m->stInfo.ulHeight = m->stFirst.details.video.height;
-    m->stInfo.dAspect = m->stFirst.details.video.aspectRatio > 0.1f ? m->stFirst.details.video.aspectRatio
-                      : (double)m->stInfo.ulWidth / (double)m->stInfo.ulHeight;
+    /* aspectRatio de SceAvPlayer : forme d'UN POINT (136:135 → 1,0074 pour 960×544 noté 16:9), pas de l'image */
+    m->stInfo.dAspect = (m->stFirst.details.video.aspectRatio > 0.1f ? m->stFirst.details.video.aspectRatio : 1.0) *
+                        (double)m->stInfo.ulWidth / (double)m->stInfo.ulHeight;
     m->stInfo.dFrameRate = 30.0;
     m->stInfo.bNativeNV12 = getenv("R3_AVP_CPU") == NULL;   /* R3_AVP_CPU=1 : conversion sur le processeur */
     {
