@@ -18,7 +18,9 @@ CC=arm-vita-eabi-gcc
 TITLE=${R3_TITLE:-R3PORT001}
 TAG=${R3_TAG:-jeu}
 JOBS=${JOBS:-8}
-OPT=${R3_OPT:--O2}
+# -O3 : banc d'essai sur la console (Wood_10, 2 076 images) 23,45 ms par image contre 23,81 en -O2 ; le mode ARM
+# (-marm) était plus lent (24,63)
+OPT=${R3_OPT:--O3}
 R3_SOUND=${R3_SOUND:-sdl3}
 R3_VIDEO=${R3_VIDEO:-avplayer}
 SDL3=$ROOT/build/vita-deps/sdl3

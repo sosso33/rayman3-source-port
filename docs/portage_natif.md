@@ -1643,3 +1643,8 @@ au Mac, n'a rien changé sur la Vita, dont l'environnement est petit). `R3_BENCH
 sans `R3_PROF` le profileur écrit `bench_<variante>.csv(.txt)` dans le dossier de l'utilisateur. Avec `R3_LEVEL` et
 `R3_NO_VIDEO`, le même passage est rejoué à l'identique. `build_vita.sh` produit des variantes installables côte à
 côte (mêmes données) : `R3_TITLE` (identifiant), `R3_TAG` (nom de la variante), `R3_OPT`, `R3_ARCH_EXTRA`.
+
+**Variantes de compilation (banc Wood_10, console, 2 076 images, médiane par image)** : `-O2` Thumb 23,81 ms, `-O3`
+Thumb 23,45 ms, `-O2` ARM (`-marm`) 24,63 ms. `-O3` devient le défaut de `build_vita.sh`. Sur ce banc, environ 210
+dessins par image coûtent 7,4 ms, soit environ 35 µs par dessin (Vita3K : environ 5 µs). `R3_GXM_TIMING=1`
+chronomètre les étapes de `R3REN_Submit` (un dessin sur quatre, avec `R3_RENDER_STATS`).

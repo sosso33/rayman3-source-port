@@ -23,6 +23,7 @@
 #include <psp2/display.h>
 #include <psp2/gxm.h>
 #include <psp2/kernel/sysmem.h>
+#include <psp2/kernel/processmgr.h>
 
 #include "../r3_render.h"
 #include "../../r3_prof.h"
@@ -1365,7 +1366,37 @@ static uint32_t r3g_ulIndicesOfPrim(uint32_t ePrim, uint32_t n)
     }
 }
 
+/* Chronométrage des étapes d'un dessin (R3_GXM_TIMING=1, un dessin sur quatre ; microsecondes de
+ * sceKernelGetProcessTimeLow, moyennées sur les dessins mesurés et rendues par la ligne de R3_RENDER_STATS) */
+enum { R3G_T_PROGRAMMES, R3G_T_SOMMETS, R3G_T_INDEX, R3G_T_ETAT, R3G_T_UNIFS_S, R3G_T_UNIFS_P, R3G_T_TEXTURES,
+       R3G_T_DESSIN, R3G_T_NB };
+static int r3g_iTiming = -1, r3g_bTimeThis;
+static uint32_t r3g_ulTimeLast, r3g_ulTimedDraws, r3g_ulDrawCount;
+static uint64_t r3g_a_ullTime[R3G_T_NB];
+#define R3G_TICK(e)                                                                                                    \
+    do {                                                                                                               \
+        if (r3g_bTimeThis) {                                                                                           \
+            uint32_t ulNow = sceKernelGetProcessTimeLow();                                                             \
+            r3g_a_ullTime[e] += ulNow - r3g_ulTimeLast;                                                                \
+            r3g_ulTimeLast = ulNow;                                                                                    \
+        }                                                                                                              \
+    } while (0)
+
+static void r3g_vSubmitDraw(const R3REN_Draw *d);
 void R3REN_Submit(const R3REN_Draw *d)
+{
+    if (r3g_iTiming < 0)
+        r3g_iTiming = getenv("R3_GXM_TIMING") != NULL;
+    r3g_bTimeThis = r3g_iTiming && (r3g_ulDrawCount++ & 3) == 0;
+    if (r3g_bTimeThis) {
+        r3g_ulTimedDraws++;
+        r3g_ulTimeLast = sceKernelGetProcessTimeLow();
+    }
+    r3g_vSubmitDraw(d);
+    r3g_bTimeThis = 0;
+}
+
+static void r3g_vSubmitDraw(const R3REN_Draw *d)
 {
     const R3REN_State *s = &g.stState;
     const R3REN_VertexLayout *l = d->p_stLayout;
@@ -1415,6 +1446,7 @@ void R3REN_Submit(const R3REN_Draw *d)
     p_stFp = p_stVp ? r3g_p_stFp(f, v, &stBlend) : NULL;
     if (p_stFp == NULL)
         return;
+    R3G_TICK(R3G_T_PROGRAMMES);
 
     /* sommets : ceux de ulFirstVertex à ulFirstVertex + ulVertexCount − 1, recopiés ; le flux pointe sur la place
      * qu'aurait le sommet 0, les index restent ceux du jeu */
@@ -1433,9 +1465,10 @@ void R3REN_Submit(const R3REN_Draw *d)
         r3g_lCheck(sceGxmSetVertexStream(g.p_stContext, i, p - (size_t)d->ulFirstVertex * ulStride), "flux de sommets");
     }
     if (!g.bInScene) {                         /* un anneau a débordé : nouvelle scène, flux à reposer */
-        R3REN_Submit(d);
+        r3g_vSubmitDraw(d);
         return;
     }
+    R3G_TICK(R3G_T_SOMMETS);
 
     /* index */
     ulNbIdx = d->p_uwIndices ? d->ulIndexCount : r3g_ulIndicesOfPrim(d->ePrimitive, d->ulPrimitiveCount);
@@ -1464,9 +1497,10 @@ void R3REN_Submit(const R3REN_Draw *d)
     } else
         p_uwIdx = (const uint16_t *)r3g_p_ucBlock(&g.stSeqIndex) + d->ulFirstVertex;
     if (!g.bInScene) {
-        R3REN_Submit(d);
+        r3g_vSubmitDraw(d);
         return;
     }
+    R3G_TICK(R3G_T_INDEX);
 
     /* état fixe */
     r3g_vViewportRect(a4_ulVp);
@@ -1477,12 +1511,17 @@ void R3REN_Submit(const R3REN_Draw *d)
                     s->bStencil ? (uint8_t)s->ulStencilWriteMask : 0, s->bStencil ? (uint8_t)s->ulStencilRef : 0);
     g.stApplied.bValid = 1;
     r3g_vBind(p_stVp, p_stFp);
+    R3G_TICK(R3G_T_ETAT);
     r3g_vVertexUniforms(v, &vk);
+    R3G_TICK(R3G_T_UNIFS_S);
     r3g_vFragmentUniforms(f);
+    R3G_TICK(R3G_T_UNIFS_P);
     for (int i = 0; i < 4; i++)
         if (fk.ucTexOut & (1 << i))
             r3g_vBindTexture(i);
+    R3G_TICK(R3G_T_TEXTURES);
     r3g_lCheck(sceGxmDraw(g.p_stContext, r3g_ePrim(d->ePrimitive), SCE_GXM_INDEX_FORMAT_U16, p_uwIdx, ulNbIdx), "dessin");
+    R3G_TICK(R3G_T_DESSIN);
     g.stStats.ullDraws++;
     g.stStats.ullPrimitives += d->ulPrimitiveCount;
 }
@@ -1588,6 +1627,15 @@ static void r3g_vStatsTick(void)
     g.dLastStatTime = t;
     g.ullLastStatFrames = g.stStats.ullFrames;
     g.ullCopiedBytes = g.ullCachedBytes = 0;
+    if (r3g_iTiming > 0 && r3g_ulTimedDraws > 0) {
+        double n = (double)r3g_ulTimedDraws;
+        fprintf(stderr, "[gxm] µs par dessin (%u mesurés) : programmes %.1f, sommets %.1f, index %.1f, état %.1f, "
+                        "uniformes sommets %.1f, points %.1f, textures %.1f, dessin %.1f\n", (unsigned)r3g_ulTimedDraws,
+                r3g_a_ullTime[0] / n, r3g_a_ullTime[1] / n, r3g_a_ullTime[2] / n, r3g_a_ullTime[3] / n,
+                r3g_a_ullTime[4] / n, r3g_a_ullTime[5] / n, r3g_a_ullTime[6] / n, r3g_a_ullTime[7] / n);
+        memset(r3g_a_ullTime, 0, sizeof r3g_a_ullTime);
+        r3g_ulTimedDraws = 0;
+    }
 }
 
 void R3REN_Present(void)
