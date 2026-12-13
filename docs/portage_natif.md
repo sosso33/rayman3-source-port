@@ -1315,6 +1315,40 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
 - Avec ce dorsal, tout `port/` (hors rendu, hôte, son et films, à écrire pour la Vita) et la colle compilent pour la
   Vita, sauf les deux outils de mise au point qui chargent l'exécutable d'origine (`dlopen`, macOS seulement).
 
+## Budget mémoire pour la Vita (2026-12-13)
+
+Mesuré sur macOS (arm64), dans les réglages de la Vita (`--set Width=960 --set Height=544 --set BitDepth=16`),
+niveau choisi par `R3_LEVEL` (la ligne de commande « -level: » ne fait rien : un premier relevé fait avec elle
+mesurait sept fois le même écran), profileur `R3_PROF` :
+
+| niveau   | tas en jeu | tas au plus haut (chargement) | textures GPU | tampons GPU | blocs du jeu (réservé / utilisé) |
+|----------|-----------:|------------------------------:|-------------:|------------:|---------------------------------:|
+| intro_15 | 86 Mo      | 119 Mo                        | 34 Mo        | 19 Mo       | 36,4 / 15,6 Mo                   |
+| swamp_50 | 89–91      | 115                           | 34           | 19          | 36,4 / 15,8                      |
+| tower_30 | 84–85      | 113                           | 34           | 19          | 36,4 / 15,4                      |
+| wood_10  | 87–91      | 122                           | 36           | 19          | 36,4 / 15,0                      |
+| mount_50 | 92–93      | 119                           | 34           | 19          | 36,4 / 17,5                      |
+| fact_40  | 87–88      | 124                           | 34           | 19          | 36,4 / 17,3                      |
+| knaar_10 | 85–88      | 121                           | 35           | 19          | 36,4 / 15,0                      |
+
+- **Ça tient** : au pire 124 Mo de tas pendant un chargement et 55 Mo côté GPU, en 64 bits (pointeurs de 8 octets ;
+  moins en 32 bits). La Vita a ~365 Mo de mémoire principale pour une application et 128 Mo de mémoire vidéo : le
+  tas de 192 Mo prévu laisse ~70 Mo de marge au pic. Le reste de l'empreinte macOS (~110–170 Mo : code, MoltenVK,
+  Metal, SDL) n'existe pas sur la console. Pas besoin de rogner les blocs du jeu (36 Mo réservés pour 15–17,5 utilisés,
+  tailles de l'original) : gardés tels quels, ~18 Mo à reprendre si un jour il le faut.
+- **Contenu du tas** (outil `heap` de macOS, Mount_50) : blocs du jeu par `GlobalAlloc` 39,7 Mo ; tampons des zones
+  du chargeur 15,5 Mo (copie du fichier, dont le vrac reste lu en place par le jeu : textures, etc.) et 9 Mo de
+  données traduites ; copie du fixe 4 Mo ; copies des tampons de sommets 6 Mo ; sons 2 Mo.
+- **Textures** : 34 Mo même en 16 bits, car l'interface de rendu ne reçoit que du 32 bits (l'émulation Direct3D
+  convertit avant `R3REN_TextureUpdate`). Le dorsal GXM pourra garder les formats 16 bits (U5U6U5, U4U4U4U4,
+  U1U5U5U5) : il faudra que l'interface les laisse passer ; ~17 Mo de gagnés.
+- **Temps de chargement** : sans les films d'introduction (`R3_NO_VIDEO=1`), le chargeur traduit le fixe en 49 ms
+  et Wood_10 en 111 ms (`R3_LOADER_VERBOSE=1`), image de changement de niveau 130–150 ms sur le M3 ; même 20 fois
+  plus lente, la Vita resterait à quelques secondes, plus la lecture de la carte mémoire.
+- **Profileur** : un fil relève l'empreinte et le tas toutes les 5 ms et le bilan donne leurs maximums
+  (« tas au plus haut », « empreinte au plus haut ») : un chargement tient dans une seule image et l'échantillon
+  toutes les 30 images le ratait. Le maximum que macOS devrait tenir (`max_size_in_use`) y vaut toujours 0.
+
 ## Écran large : 3D élargie, 2D gardée en 4:3 (2026-12-13)
 
 - **3D** : déjà correcte. `GLI_xAdjustCameraToViewport2` (src/gli/gli_misc.c) compare le rapport hauteur/largeur de

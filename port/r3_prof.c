@@ -4,7 +4,7 @@
  * Temps : horloge monotone (R3SYS_TimeMonotonicUs) ; chaque zone cumule, sur l'image en cours, le temps passé entre
  * son entrée et sa sortie de plus haut niveau. Mémoire : toutes les 30 images, empreinte physique et tas de la
  * bibliothèque C (R3SYS_ProcessMemory), blocs du jeu (GlobalAlloc, suivis ici), images et tampons du GPU
- * (R3REN_GetStats). Fichiers : voir l'en-tête.
+ * (R3REN_GetStats) ; pointes de l'empreinte et du tas relevées toutes les 5 ms par un fil. Fichiers : voir l'en-tête.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -86,6 +86,25 @@ void R3PROF_TrackFree(void *p_vBlock)
         }
 }
 
+/* ---- Pointes de mémoire ----
+ * Un chargement de niveau tient dans une seule « image » : l'échantillon toutes les 30 images le rate. Un fil relève
+ * donc l'empreinte et le tas toutes les 5 ms et garde les maximums (sans verrou : seul ce fil les écrit). */
+static volatile uint64_t r3p_ullMaxFootprint, r3p_ullMaxHeap;
+
+static void r3p_vPeakThread(void *p_vUnused)
+{
+    (void)p_vUnused;
+    for (;;) {
+        uint64_t ullFootprint, ullHeap;
+        R3SYS_ProcessMemory(&ullFootprint, &ullHeap);
+        if (ullFootprint > r3p_ullMaxFootprint)
+            r3p_ullMaxFootprint = ullFootprint;
+        if (ullHeap > r3p_ullMaxHeap)
+            r3p_ullMaxHeap = ullHeap;
+        R3SYS_SleepMs(5);
+    }
+}
+
 /* ---- Zones ---- */
 static void r3p_vWriteSummary(void);
 
@@ -106,6 +125,11 @@ int R3PROF_bOn(void)
                     fprintf(r3p_p_stCsv, ",%s_ms", r3p_a_szZone[z]);
                 fprintf(r3p_p_stCsv, ",autre_ms,empreinte_mo,tas_mo,blocs_jeu_mo,gpu_images_mo,gpu_tampons_mo\n");
                 atexit(r3p_vWriteSummary);
+                {
+                    R3SYS_Thread *p_stPeak = R3SYS_ThreadCreate(r3p_vPeakThread, NULL, 64 << 10);
+                    if (p_stPeak != NULL)
+                        R3SYS_ThreadDetach(p_stPeak);
+                }
                 fprintf(stderr, "[profileur] images dans %s, bilan dans %s\n", sz, r3p_szSummary);
             }
         }
@@ -288,6 +312,9 @@ static void r3p_vWriteSummary(void)
     fprintf(f, "  %-22s %10.1f %10.1f   (image %u)\n", "empreinte du processus", r3p_stMem.ullFootprint * dMo,
             r3p_stPeak.ullFootprint * dMo, r3p_ulPeakFrame);
     fprintf(f, "  %-22s %10.1f %10.1f\n", "tas de la bibl. C", r3p_stMem.ullHeap * dMo, r3p_stPeak.ullHeap * dMo);
+    fprintf(f, "  %-22s %10.1f   (relevé toutes les 5 ms, chargements compris)\n", "  tas au plus haut",
+            r3p_ullMaxHeap * dMo);
+    fprintf(f, "  %-22s %10.1f   (idem)\n", "  empreinte au plus haut", r3p_ullMaxFootprint * dMo);
     fprintf(f, "  %-22s %10.1f %10.1f\n", "  dont blocs du jeu", r3p_stMem.ullBlocks * dMo, r3p_stPeak.ullBlocks * dMo);
     fprintf(f, "  %-22s %10.1f %10.1f\n", "images du GPU", r3p_stMem.ullGpuImages * dMo, r3p_stPeak.ullGpuImages * dMo);
     fprintf(f, "  %-22s %10.1f %10.1f\n", "tampons du GPU", r3p_stMem.ullGpuBuffers * dMo, r3p_stPeak.ullGpuBuffers * dMo);
