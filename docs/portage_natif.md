@@ -1396,6 +1396,17 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
   une adresse (au-dessus de 0x80000000 : 0 seul est un échec). Sur la console : copier le dossier produit dans
   `ux0:data/rayman3/films`. Vérifié : Vita3K (qui charge le vrai `libsceavplayer.suprx`) joue ubi (184 images, son
   Ogg), feral, zonic ; Mac (ffmpeg) joue les mêmes fichiers et menu30 en langue 1 pendant Wood_10.
+- **Films sur la console.** (1) Le décodeur ne démarrait pas (lecteur inactif, 0 ms, aucune image ; Vita3K jouait
+  tout) : chaque bloc d'images doit être un bloc CDRAM aligné par le noyau (`SCE_KERNEL_ALLOC_MEMBLOCK_ATTR_HAS_ALIGNMENT`,
+  ≥ 256 Ko) et déclaré à GXM, comme dans le portage de The Nomad Soul ; les blocs non rendus par le lecteur sont
+  libérés à la fermeture (le deuxième film manquait de CDRAM : ~25 Mo libres derrière le rendu, ~16 Mo par film
+  en 960×544). Films réencodés en H.264 Baseline (264 Mo). La poignée de SceAvPlayer est une adresse : 0 seul est un
+  échec. (2) Saccades : la conversion NV12 → B8G8R8A8 lisait la CDRAM, hors cache du processeur. Désormais l'image
+  du décodeur est lue par le GPU sur place : format `R3REN_FMT_NV12` et `R3REN_TextureSetExternal` dans l'interface
+  de rendu (GXM : texture `YUV420P2_CSC0` ; Vulkan, null : refusé, le lecteur garde la conversion),
+  `R3VID_NextFrameNative` dans l'interface vidéo, 4 images de sortie au lecteur (lues jusqu'à trois images
+  d'affichage plus tard). `R3_AVP_CPU=1` rend la conversion sur le processeur ; événements du lecteur au journal
+  avec `R3_TRACE_VIDEO`.
 
 ## Rendu GXM pour la Vita : premier jet (2026-12-13)
 

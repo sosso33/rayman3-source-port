@@ -34,12 +34,16 @@ typedef struct R3VID_Info {
     uint32_t ulSampleRate;          /* 0 : pas de son */
     uint32_t ulChannels;            /* 1 ou 2 */
     uint32_t ulNbAudioTracks;       /* pistes de son du fichier de l'image */
+    uint32_t bNativeNV12;           /* R3VID_NextFrameNative rend des images NV12 lisibles par le GPU (Vita) */
 } R3VID_Info;
 
 R3VID_Movie *R3VID_Open(const char *szVideoPath, const char *szAudioPath, int32_t lAudioTrack);
 void R3VID_GetInfo(const R3VID_Movie *p_stMovie, R3VID_Info *p_stInfo);
 /* Image suivante : 1 et *pp_ucPixels (B8G8R8A8, *p_ulPitch octets par ligne), *p_dTime ; 0 à la fin du film */
 int R3VID_NextFrame(R3VID_Movie *p_stMovie, const uint8_t **pp_ucPixels, uint32_t *p_ulPitch, double *p_dTime);
+/* Image suivante sans conversion (bNativeNV12) : *pp_vData pour R3REN_TextureSetExternal (R3REN_FMT_NV12), valable
+ * jusqu'à quelques images plus loin ; 0 à la fin du film ou si le dorsal n'en a pas */
+int R3VID_NextFrameNative(R3VID_Movie *p_stMovie, const void **pp_vData, double *p_dTime);
 /* Son suivant : jusqu'à ulMaxFrames images de son dans a_wOut ; rend le nombre écrit (0 à la fin du son) */
 uint32_t R3VID_ReadAudio(R3VID_Movie *p_stMovie, int16_t *a_wOut, uint32_t ulMaxFrames);
 void R3VID_Close(R3VID_Movie *p_stMovie);

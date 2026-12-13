@@ -325,7 +325,7 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
     const uint8_t *p_ucPending = NULL;
     uint32_t ulPendingPitch = 0;
     double dPendingTime = 0.0, dAudioEndTime = 0.0;
-    int bVideoEnd = 0, bAudioEnd = 0, bArmed = 0, bStopped = 0;
+    int bVideoEnd = 0, bAudioEnd = 0, bArmed = 0, bStopped = 0, bNative;
     uint64_t ullShown = 0, ullLastCapture = 0;
 
     if (!r3mov_bResolve(szHostPath, szVideo, szAudio, &lTrack))
@@ -358,7 +358,13 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
     if (hStream == 0 || a_wAudio == NULL)
         bAudioEnd = 1;                   /* sans sortie de son : horloge du système, son non décodé */
     R3D_vBeginExternalDisplay(&ulW, &ulH);
-    hTex = R3REN_TextureCreate(stInfo.ulWidth, stInfo.ulHeight, 1, 0);
+    /* images natives (NV12 lu par le GPU sur la mémoire du décodeur, Vita) si le décodeur et le rendu le permettent ;
+     * sinon B8G8R8A8 recopiées */
+    bNative = stInfo.bNativeNV12 && R3REN_TextureFormatSupported(R3REN_FMT_NV12);
+    hTex = R3REN_TextureCreate(stInfo.ulWidth, stInfo.ulHeight, 1,
+                               bNative ? (uint32_t)R3REN_FMT_NV12 << R3REN_TEX_FMT_SHIFT : 0u);
+    if (r3mov_bTrace())
+        fprintf(stderr, "[vidéo] images %s\n", bNative ? "NV12 lues par le GPU" : "converties en B8G8R8A8");
     ullStartUs = R3SYS_TimeMonotonicUs();
 
     for (;;) {
@@ -416,14 +422,18 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
         /* image : la dernière qui est due (les autres sont sautées) */
         for (;;) {
             if (p_ucPending == NULL && !bVideoEnd &&
-                !R3VID_NextFrame(p_stMovie, &p_ucPending, &ulPendingPitch, &dPendingTime)) {
+                !(bNative ? R3VID_NextFrameNative(p_stMovie, (const void **)&p_ucPending, &dPendingTime)
+                          : R3VID_NextFrame(p_stMovie, &p_ucPending, &ulPendingPitch, &dPendingTime))) {
                 bVideoEnd = 1;
                 p_ucPending = NULL;
             }
             if (p_ucPending == NULL || dPendingTime > dClock)
                 break;
             ullShown++;
-            R3REN_TextureUpdate(hTex, 0, 0, 0, stInfo.ulWidth, stInfo.ulHeight, p_ucPending, ulPendingPitch);
+            if (bNative)
+                R3REN_TextureSetExternal(hTex, p_ucPending);
+            else
+                R3REN_TextureUpdate(hTex, 0, 0, 0, stInfo.ulWidth, stInfo.ulHeight, p_ucPending, ulPendingPitch);
             p_ucPending = NULL;
         }
         if (bVideoEnd && (bAudioEnd && (hStream == 0 || R3SND_StreamQueued(hStream) == 0)))

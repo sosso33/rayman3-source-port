@@ -23,3 +23,9 @@ uint32_t R3VID_ReadAudio(R3VID_Movie *p_stMovie, int16_t *a_wOut, uint32_t ulMax
     return 0;
 }
 void R3VID_Close(R3VID_Movie *p_stMovie) { (void)p_stMovie; }
+
+int R3VID_NextFrameNative(R3VID_Movie *p_stMovie, const void **pp_vData, double *p_dTime)
+{
+    (void)p_stMovie; (void)pp_vData; (void)p_dTime;
+    return 0;                               /* images converties seulement (R3VID_NextFrame) */
+}

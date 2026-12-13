@@ -40,8 +40,13 @@ typedef uint32_t R3REN_Texture;                 /* 0 : aucune */
  * U5U6U5, U1U5U5U5, U4U4U4U4) ; les autres répondent 0 et reçoivent du B8G8R8A8. */
 #define R3REN_TEX_FMT_SHIFT 8
 #define R3REN_TEX_FMT_MASK (0xFu << R3REN_TEX_FMT_SHIFT)
-enum { R3REN_FMT_B8G8R8A8, R3REN_FMT_R5G6B5, R3REN_FMT_X1R5G5B5, R3REN_FMT_A1R5G5B5, R3REN_FMT_A4R4G4B4 };
+/* R3REN_FMT_NV12 : texture externe d'images vidéo décodées par le matériel (plan Y de largeur × hauteur octets, puis U
+ * et V entrelacés, BT.601 plage réduite). Elle ne garde aucun point : R3REN_TextureSetExternal la fait pointer sur une
+ * mémoire que le GPU lit déjà (images du décodeur), jusqu'au prochain appel ; R3REN_TextureUpdate l'ignore. Un dorsal
+ * sans lecture YUV répond 0 à R3REN_TextureFormatSupported(R3REN_FMT_NV12). */
+enum { R3REN_FMT_B8G8R8A8, R3REN_FMT_R5G6B5, R3REN_FMT_X1R5G5B5, R3REN_FMT_A1R5G5B5, R3REN_FMT_A4R4G4B4, R3REN_FMT_NV12 };
 int R3REN_TextureFormatSupported(uint32_t eFormat);   /* 1 : R3REN_TextureCreate et R3REN_TextureUpdate l'acceptent */
+int R3REN_TextureSetExternal(R3REN_Texture hTex, const void *p_vData);   /* NV12 seulement ; 0 si refusé */
 R3REN_Texture R3REN_TextureCreate(uint32_t ulWidth, uint32_t ulHeight, uint32_t ulLevels, uint32_t ulFlags);
 /* Remplace un rectangle du niveau ulLevel : points dans le format de la texture, ulPitch octets par ligne. Prise en
  * compte par les dessins qui suivent. */

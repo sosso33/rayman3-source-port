@@ -1,7 +1,8 @@
 #!/bin/sh
 # convert_films.sh SORTIE DOSSIER_HD [DOSSIER_PC] [DOSSIER_MAC] : films du jeu pour la PS Vita (décodage matériel
 # de l'image par SceAvPlayer), lus aussi par le dorsal ffmpeg (Mac).
-#   - image : SORTIE/<nom>.mp4, H.264 Main 3.1, sans son, 30 images/s ;
+#   - image : SORTIE/<nom>.mp4, H.264 Baseline 3.1 (le décodeur de la console ne démarre pas sur du Main avec images
+#             B, que Vita3K accepte ; R3_X264_PROFILE pour un autre profil), sans son, 30 images/s ;
 #   - son   : SORTIE/<nom>_<n>.ogg (Ogg Vorbis, langue n = piste n − 1 du .bik, numérotation des .smil du Mac) pour
 #             les films à plusieurs langues, SORTIE/<nom>.ogg sinon.
 # Côtés multiples de 16 (pas de lignes de bourrage à deviner au décodage) ; 16:9 noté dans le fichier (setdar).
@@ -14,7 +15,7 @@ set -eu
 OUT=$1 HD=$2 PC=${3:-} MAC=${4:-}
 CRF=${R3_CRF:-20} OGGQ=${R3_OGG_Q:-5}
 mkdir -p "$OUT"
-X264="-c:v libx264 -profile:v main -level 3.1 -preset slow -crf $CRF -pix_fmt yuv420p -r 30 -movflags +faststart"
+X264="-c:v libx264 -profile:v ${R3_X264_PROFILE:-baseline} -level 3.1 -preset slow -crf $CRF -pix_fmt yuv420p -r 30 -movflags +faststart"
 
 # chemin du fichier nom.ext du dossier d, casse ignorée (vide si absent)
 find_ci() { [ -n "$1" ] && [ -d "$1" ] && find "$1" -maxdepth 1 -type f -iname "$2" ! -name '._*' | head -1 || true; }

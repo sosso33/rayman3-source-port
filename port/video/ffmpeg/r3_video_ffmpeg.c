@@ -339,3 +339,9 @@ void R3VID_Close(R3VID_Movie *m)
         avformat_close_input(&m->p_stFmt);
     free(m);
 }
+
+int R3VID_NextFrameNative(R3VID_Movie *p_stMovie, const void **pp_vData, double *p_dTime)
+{
+    (void)p_stMovie; (void)pp_vData; (void)p_dTime;
+    return 0;                               /* images converties seulement (R3VID_NextFrame) */
+}

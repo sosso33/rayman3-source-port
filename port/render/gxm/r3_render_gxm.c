@@ -239,7 +239,7 @@ typedef struct r3g_tdstFpKey {
 /* ---- Textures ---- */
 typedef struct r3g_tdstRenderTarget { uint32_t w, h; SceGxmRenderTarget *p_stRt; } r3g_tdstRenderTarget;
 typedef struct r3g_tdstTexture {
-    uint8_t bUsed, eFormat, bTarget, ucLevels;
+    uint8_t bUsed, eFormat, bTarget, ucLevels, bExternal;   /* bExternal : NV12 sur la mémoire du décodeur */
     uint32_t ulWidth, ulHeight, ulBpp;
     r3g_tdstBlock stData;
     uint8_t *p_ucData;
@@ -420,7 +420,7 @@ int R3REN_TextureFormatSupported(uint32_t eFormat)
     static int iTex32 = -1;                    /* R3_GXM_TEX32=1 : formats 16 bits convertis en 32 (mise au point) */
     if (iTex32 < 0)
         iTex32 = getenv("R3_GXM_TEX32") != NULL && getenv("R3_GXM_TEX32")[0] == '1';
-    return iTex32 ? eFormat == R3REN_FMT_B8G8R8A8 : eFormat <= R3REN_FMT_A4R4G4B4;
+    return eFormat == R3REN_FMT_NV12 || (iTex32 ? eFormat == R3REN_FMT_B8G8R8A8 : eFormat <= R3REN_FMT_A4R4G4B4);
 }
 
 static SceGxmTextureFormat r3g_eTexFormat(uint32_t e)
@@ -430,6 +430,9 @@ static SceGxmTextureFormat r3g_eTexFormat(uint32_t e)
     case R3REN_FMT_X1R5G5B5: return SCE_GXM_TEXTURE_FORMAT_X1U5U5U5_1RGB;
     case R3REN_FMT_A1R5G5B5: return SCE_GXM_TEXTURE_FORMAT_U1U5U5U5_ARGB;
     case R3REN_FMT_A4R4G4B4: return SCE_GXM_TEXTURE_FORMAT_U4U4U4U4_ARGB;
+    case R3REN_FMT_NV12:                        /* plan Y, puis U et V entrelacés ; R3_AVP_VU=1 : V puis U */
+        return getenv("R3_AVP_VU") != NULL && getenv("R3_AVP_VU")[0] == '1' ? SCE_GXM_TEXTURE_FORMAT_YVU420P2_CSC0
+                                                                            : SCE_GXM_TEXTURE_FORMAT_YUV420P2_CSC0;
     default: return SCE_GXM_TEXTURE_FORMAT_U8U8U8U8_ARGB;   /* mot 0xAARRGGBB : octets B, G, R, A */
     }
 }
@@ -493,6 +496,17 @@ R3REN_Texture R3REN_TextureCreate(uint32_t ulWidth, uint32_t ulHeight, uint32_t 
         h = g.ulNbTex;
     }
     memset(t, 0, sizeof *t);
+    if (ulFmt == R3REN_FMT_NV12 && !bTarget) {   /* externe : aucun point gardé (R3REN_TextureSetExternal) */
+        t->eFormat = R3REN_FMT_NV12;
+        t->bExternal = 1;
+        t->ulWidth = ulWidth;
+        t->ulHeight = ulHeight;
+        t->ucLevels = 1;
+        t->stData.iPool = -1;
+        t->bUsed = 1;
+        t->p_ucData = NULL;
+        return h;
+    }
     if (bTarget || ulFmt > R3REN_FMT_A4R4G4B4)
         ulFmt = R3REN_FMT_B8G8R8A8;
     t->eFormat = (uint8_t)ulFmt;
@@ -544,7 +558,7 @@ void R3REN_TextureUpdate(R3REN_Texture hTex, uint32_t ulLevel, uint32_t ulX, uin
 {
     r3g_tdstTexture *t = r3g_p_stTex(hTex);
     uint32_t w, h, ulRow;
-    if (t == NULL || ulLevel >= t->ucLevels || p_vPixels == NULL)
+    if (t == NULL || t->bExternal || ulLevel >= t->ucLevels || p_vPixels == NULL)
         return;
     w = t->ulWidth >> ulLevel ? t->ulWidth >> ulLevel : 1;
     h = t->ulHeight >> ulLevel ? t->ulHeight >> ulLevel : 1;
@@ -560,6 +574,17 @@ void R3REN_TextureUpdate(R3REN_Texture hTex, uint32_t ulLevel, uint32_t ulX, uin
                (const uint8_t *)p_vPixels + (size_t)y * ulPitch, ulRow);
     g.stStats.ullTextureUploads++;
     g.stStats.ullTextureBytes += (uint64_t)ulRow * ulHeight;
+}
+
+int R3REN_TextureSetExternal(R3REN_Texture hTex, const void *p_vData)
+{
+    r3g_tdstTexture *t = r3g_p_stTex(hTex);
+    if (t == NULL || !t->bExternal || p_vData == NULL)
+        return 0;
+    if (sceGxmTextureInitLinear(&t->stTex, p_vData, r3g_eTexFormat(R3REN_FMT_NV12), t->ulWidth, t->ulHeight, 0) < 0)
+        return 0;
+    t->p_ucData = (uint8_t *)p_vData;
+    return 1;
 }
 
 void R3REN_TextureDestroy(R3REN_Texture hTex)
@@ -1137,8 +1162,8 @@ static void r3g_vBindTexture(int s)
     r3g_tdstTexture *t = r3g_p_stTex(st->hTexture);
     SceGxmTexture stTex;
     SceGxmTextureAddrMode a2_e[2];
-    if (t == NULL || (t->bTarget && st->hTexture == g.hTarget))   /* cible en cours : non lisible */
-        t = r3g_p_stTex(g.hWhite);
+    if (t == NULL || (t->bTarget && st->hTexture == g.hTarget) || (t->bExternal && t->p_ucData == NULL))
+        t = r3g_p_stTex(g.hWhite);   /* cible en cours, ou image externe pas encore donnée : non lisible */
     stTex = t->stTex;
     if (t->ucLevels > 1 && st->eMipFilter == 0)
         /* D3DTEXF_NONE : niveau 0 seulement (le jeu ne remplit parfois que lui : textes en 2D). Le nombre de niveaux
