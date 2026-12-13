@@ -33,6 +33,10 @@ enum {
     R3PROF_ATTENTE_PASSIVE, /*   sommeils de l'attente passive (relectures rapprochées de QueryPerformanceCounter) */
     R3PROF_FICHIERS,        /*   lectures de fichiers (fread du jeu) */
     R3PROF_PROFILEUR,       /* échantillonnage de la mémoire par le profileur lui-même */
+    R3PROF_MONDE,           /*   dans AFFICHAGE : parcours du monde, objets envoyés à GLI (GAM_MultiVP_fn_bWriteFrameToViewPort) */
+    R3PROF_LISTES,          /*   dans AFFICHAGE : listes de GLI envoyées (GLI_xSendListToViewport), dessins compris */
+    R3PROF_PARTICULES,      /*   dans AFFICHAGE : particules (AGO_vProcessAllParts, AGO_vReDisplayAllParts) */
+    R3PROF_FIXE,            /*   dans AFFICHAGE : objets superposés et 2D (fn_vDisplayFix) */
     R3PROF_C_lNbZones
 };
 

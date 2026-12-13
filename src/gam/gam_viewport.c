@@ -629,8 +629,10 @@ void GAM_MultiVP_fn_vDisplayAllInOneViewPort(ubiU8 ucViewport)
     GLD_tdstViewportAttributes *p_stVpt = &GAM_g_stEngineStructure.a_stViewportAttributes[ucViewport];
     char szText[128];
 
+    R3_PROF_BEGIN(LISTES);
     GLI_xSendListToViewport(p_stVpt);
     GLI_xSendListToViewport(p_stVpt);
+    R3_PROF_END(LISTES);
     if (!GLD_bWriteToViewportFinished(GAM_g_stEngineStructure.swDisplayDevice,
                                       GAM_g_stEngineStructure.a_swViewport[ucViewport])) {
         Erm_fn_ClearLastError(0);
@@ -638,12 +640,16 @@ void GAM_MultiVP_fn_vDisplayAllInOneViewPort(ubiU8 ucViewport)
                                  255, 255, NULL);
     }
     GLI_g_bDrawTransparentSpritesNow = 1;
+    R3_PROF_BEGIN(PARTICULES);
     if (ucViewport == 0)
         AGO_vProcessAllParts(p_stVpt);
     else
         AGO_vReDisplayAllParts(p_stVpt);
+    R3_PROF_END(PARTICULES);
     GLI_g_bDrawTransparentSpritesNow = 0;
+    R3_PROF_BEGIN(LISTES);
     GLI_xSendListToViewport(p_stVpt);
+    R3_PROF_END(LISTES);
     CAM_vDisplayInfo();
     if (GAM_g_cMapNumberToShow > -1) {
         char *szName = GAM_g_a_szBinarizedLevelNames[GAM_g_cMapNumberToShow];

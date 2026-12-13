@@ -92,7 +92,9 @@ void fn_vDisplayAll(ubiU8 ucViewport)
     GLI_vUpdateEffectData(p_stEngine->bEngineFrozen != 0 ? 0 : p_stEngine->ulUsefulDeltaTime);
     CAM_fn_vActualizeAViewport(ucViewport);
     WAT_g_bSpreadRequested = 1;
+    R3_PROF_BEGIN(MONDE);
     GAM_MultiVP_fn_bWriteFrameToViewPort(ucViewport);
+    R3_PROF_END(MONDE);
     GAM_MultiVP_fn_vDisplayAllInOneViewPort(ucViewport);
     if (GAM_g_bDebugCameraActive != 0 && ucViewport == 0) {
         /* reste d'un code de mise au point : les caméras de mise au point sont comptées, sans effet */
