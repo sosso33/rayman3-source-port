@@ -158,6 +158,7 @@ static const char r3glue_c_szHelp[] =
     "  R3_MAX_FPS=N            comme MaxFPS\n"
     "  R3_VK_NOVSYNC=1         sans synchronisation verticale\n"
     "  R3_BUSY_WAIT=1          attente active entre les images (passive par défaut)\n"
+    "  R3_NO_FRAME_PACING=1    sans réveil précis du fil du jeu (macOS : politique temps réel)\n"
     "\n"
     "Mise au point (liste complète et sorties : docs/portage_natif.md)\n"
     "  R3_RENDER_STATS=1       images/s, temps du processeur et du GPU, pipelines\n"
@@ -214,6 +215,9 @@ int main(int argc, char **argv)
         n += k;
     }
     R3_vIniCreateDefaults();                   /* après la ligne de commande : une erreur ne crée rien */
+    /* réveils à l'heure pour le fil du jeu (limiteurs FrameRateLimit et MaxFPS) ; R3_NO_FRAME_PACING=1 : sans */
+    if (getenv("R3_NO_FRAME_PACING") == NULL && !R3SYS_ThreadSetFramePacing(1000000u / 60u))
+        printf("[cadence] politique de réveil précis non appliquée\n");
     if (!R3HOST_Init())
         return 1;
     lResult = WinMain(&r3glue_ucInstance, NULL, szCmdLine, 1);   /* HINSTANCE : poignée quelconque non nulle */

@@ -579,3 +579,30 @@ void R3SYS_ProcessMemory(uint64_t *p_ullFootprint, uint64_t *p_ullHeapInUse)
     }
 #endif
 }
+
+/* ---- Cadence du fil principal ---- */
+#if defined(__APPLE__)
+#include <mach/mach_time.h>
+#include <mach/thread_policy.h>
+#endif
+
+int R3SYS_ThreadSetFramePacing(uint32_t ulPeriodUs)
+{
+#if defined(__APPLE__)
+    mach_timebase_info_data_t stBase;
+    thread_time_constraint_policy_data_t stPolicy;
+    double dTicksPerUs;
+    if (ulPeriodUs == 0 || mach_timebase_info(&stBase) != KERN_SUCCESS)
+        return 0;
+    dTicksPerUs = 1000.0 * (double)stBase.denom / (double)stBase.numer;
+    stPolicy.period = (uint32_t)(ulPeriodUs * dTicksPerUs);
+    stPolicy.computation = (uint32_t)((ulPeriodUs / 3) * dTicksPerUs);   /* travail attendu : bien moins d'une image */
+    stPolicy.constraint = (uint32_t)(ulPeriodUs * dTicksPerUs);
+    stPolicy.preemptible = 1;
+    return thread_policy_set(mach_thread_self(), THREAD_TIME_CONSTRAINT_POLICY, (thread_policy_t)&stPolicy,
+                             THREAD_TIME_CONSTRAINT_POLICY_COUNT) == KERN_SUCCESS;
+#else
+    (void)ulPeriodUs;
+    return 0;
+#endif
+}

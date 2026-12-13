@@ -1226,6 +1226,15 @@ lentes avec leur répartition, mémoire actuelle et au pic. Sans `R3_PROF`, un p
   37,5 ; tampons du GPU 38 ; **reste 130 Mo** (182 au pic : les +50 Mo du chargement sont hors de tout ce qui est
   compté, du côté du pilote graphique et de MoltenVK).
 
+**Cadence corrigée (même jour)** : sous macOS, un sommeil de 14 ms dure ~2 ms de plus (mesuré : 2,3 ms en moyenne,
+3,6 au plus, sur 200 essais ; la classe de qualité de service « interactive » n'y change presque rien : 2,0 ms). Le
+fil du jeu prend désormais la politique « temps réel » de macOS (`THREAD_TIME_CONSTRAINT_POLICY`, période 1/60 s,
+calcul attendu un tiers de période, préemptible ; `R3SYS_ThreadSetFramePacing`, appelé par `port/glue/r3_glue.c` ;
+`R3_NO_FRAME_PACING=1` pour comparer) : dépassement 0,02 ms en moyenne, 0,06 au plus. Le limiteur MaxFPS dort jusqu'à
+0,3 ms de l'échéance (au lieu de 1,5) puis attend activement. Wood_10 en 3024×1964 : image médiane 16,65 ms, 95 %
+16,66 (60 images/s ; avant 18,3 et 20,3, 54 images/s), 2 995 images sur 3 000 sous 17,5 ms (les autres au
+chargement) ; temps processeur inchangé (17,5 % d'un cœur avec, 16,9 % sans, tous fils compris).
+
 ## Données PC (2026-12-12)
 
 Le jeu natif se lance sur une installation PC : `R3_DATA_DIR` = son dossier (celui qui contient `Gamedatabin` et

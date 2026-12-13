@@ -72,6 +72,11 @@ int R3SYS_FileFlush(R3SYS_File *p_stFile);
 void *R3SYS_FileNative(R3SYS_File *p_stFile);  /* FILE* de l'hôte si le dorsal en a un (libpng, libjpeg), sinon NULL */
 int64_t R3SYS_FileModTime(R3SYS_File *p_stFile);   /* date de modification (secondes depuis 1970), -1 si inconnue */
 
+/* Cadence du fil appelant (le fil principal du jeu) : réveils à l'heure pour une boucle d'images de période
+ * ulPeriodUs. macOS : politique « temps réel » (THREAD_TIME_CONSTRAINT_POLICY) ; sans elle, un sommeil de 14 ms y dure
+ * ~2 ms de plus, ce qui faisait 54 images/s au lieu de 60 (mesuré le 2026-12-13). Ailleurs : rien. 1 si appliquée. */
+int R3SYS_ThreadSetFramePacing(uint32_t ulPeriodUs);
+
 /* Mémoire du processus (profileur, port/r3_prof.c) : empreinte physique (ce que montre le Moniteur d'activité de macOS,
  * mémoire du GPU attribuée au processus comprise ; ailleurs, la mémoire résidente) et octets en usage dans le tas de la
  * bibliothèque C ; 0 si inconnu. */

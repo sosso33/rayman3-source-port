@@ -1207,8 +1207,10 @@ static void r3d_vLimitFrameRate(void)
     ullNow = R3SYS_TimeMonotonicUs();
     if (ullNext == 0 || ullNow > ullNext + ullPeriod)   /* premier appel, ou image très en retard : on repart */
         ullNext = ullNow;
-    while (ullNow + 1500 < ullNext) {                    /* attente grossière, puis fine */
-        R3SYS_SleepMs((uint32_t)((ullNext - ullNow - 1000) / 1000));
+    /* attente passive jusqu'à 0,3 ms de l'échéance, puis fine : le fil du jeu se réveille à l'heure
+     * (R3SYS_ThreadSetFramePacing, port/glue/r3_glue.c ; sans elle, ~2 ms de retard sous macOS) */
+    while (ullNow + 300 < ullNext) {
+        R3SYS_SleepUs((uint32_t)(ullNext - ullNow - 200));
         ullNow = R3SYS_TimeMonotonicUs();
     }
     while (ullNow < ullNext) {
