@@ -1362,6 +1362,14 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
   encore libres après le tas). **Correction** : `ATTRIBUTE2=12` dans `param.sfo` (mémoire principale étendue).
   Le journal donne désormais la mémoire libre au départ (principale, cdram, phycont), le code d'erreur de
   `sceGxmInitialize` et tout bloc refusé.
+- **Son : le dorsal SDL3 du Mac, tel quel.** Le vitasdk ne fournit que la SDL2 ; `tools/native/build_sdl3_vita.sh`
+  construit la SDL3 officielle (même version que le Mac, 3.4.18) pour la Vita, statique, réduite au son (pilote
+  `sceAudioOut` ; 44,1 kHz passe par le port BGM, SDL convertit les flottants en 16 bits), dans
+  `build/vita-deps/sdl3`, hors du vitasdk ; `build_vita.sh` la construit si elle manque (`R3_SOUND=null` : silence).
+  Seul changement du dorsal : son résolveur de chemins sans casse passe par la couche système (`R3SYS_PathStat`,
+  `R3SYS_DirOpen`) au lieu du système de fichiers de SDL. Vérifié : sous Vita3K, la musique du menu enchaîne ses
+  parties en temps réel (le rappel audio est tiré), aucun accès invalide, ~56 images/s comme sans son ; Mac
+  inchangé (thèmes de Wood_10). Coût du mixeur sur la console : à mesurer.
 
 ## Rendu GXM pour la Vita : premier jet (2026-12-13)
 

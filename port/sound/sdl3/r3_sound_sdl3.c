@@ -1,6 +1,9 @@
 /*
  * port/sound/sdl3/r3_sound_sdl3.c — dorsal de son SDL3 (étape 1) : banques du jeu, voix mixées en logiciel.
  *
+ * Commun au Mac et à la PS Vita (SDL3 réduite au son, tools/native/build_sdl3_vita.sh ; pilote sceAudioOut, port BGM
+ * à 44,1 kHz, flottants convertis en 16 bits par SDL). Fichiers : couche système (R3SYS), pas le système de fichiers
+ * de SDL.
  * Données et décodage : port/sound/common/ (r3snd_bank, r3snd_dec, r3snd_res ; C standard). Seul ce fichier appelle
  * SDL. Sortie : flux SDL_AudioStream d'un périphérique (SDL_OpenAudioDeviceStream), flottants 32 bits stéréo à
  * 44,1 kHz, rempli par un rappel dans le fil audio de SDL.
@@ -39,11 +42,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include <SDL3/SDL.h>
 
 #include "../r3_sound.h"
 #include "../../r3_path.h"
+#include "../../sys/r3_sys.h"
 #include "../common/r3snd_bank.h"
 #include "../common/r3snd_dec.h"
 #include "../common/r3snd_res.h"
@@ -165,29 +170,34 @@ static float r3s3_xDbToLin(float xDb)
 }
 
 /* ============================================================================================================
- * Chemins sans casse (résolveur de r3snd_bank) : SDL_GlobDirectory composant par composant
+ * Chemins sans casse (résolveur de r3snd_bank) : couche système (R3SYS), composant par composant
  * ============================================================================================================ */
 static int r3s3_bComponent(char *szCur, size_t ulCur, const char *szComp)
 {
     char szTry[R3S3_C_ulPath];
-    SDL_PathInfo stInfo;
-    char **a_szFound;
-    int n = 0;
+    R3SYS_Stat stStat;
+    R3SYS_Dir *p_stDir;
+    const char *szName;
+    int bIsDir, bFound = 0;
 
     snprintf(szTry, sizeof szTry, "%s/%s", szCur, szComp);
-    if (SDL_GetPathInfo(szTry, &stInfo)) {
+    R3SYS_PathStat(szTry, &stStat);
+    if (stStat.bExists) {
         snprintf(szCur, ulCur, "%s", szTry);
         return 1;
     }
-    a_szFound = SDL_GlobDirectory(szCur, szComp, SDL_GLOB_CASEINSENSITIVE, &n);
-    if (a_szFound != NULL && n > 0) {
-        snprintf(szTry, sizeof szTry, "%s/%s", szCur, a_szFound[0]);
-        SDL_free(a_szFound);
-        snprintf(szCur, ulCur, "%s", szTry);
-        return 1;
+    if ((p_stDir = R3SYS_DirOpen(szCur)) == NULL)
+        return 0;
+    while (!bFound && (szName = R3SYS_DirNext(p_stDir, &bIsDir)) != NULL) {
+        if (strcasecmp(szName, szComp) == 0) {
+            snprintf(szTry, sizeof szTry, "%s/%s", szCur, szName);
+            bFound = 1;
+        }
     }
-    SDL_free(a_szFound);
-    return 0;
+    R3SYS_DirClose(p_stDir);
+    if (bFound)
+        snprintf(szCur, ulCur, "%s", szTry);
+    return bFound;
 }
 
 static int r3s3_bResolve(const char *szDir, const char *szRel, char *szOut, size_t ulOut)
@@ -195,7 +205,7 @@ static int r3s3_bResolve(const char *szDir, const char *szRel, char *szOut, size
     char szCur[R3S3_C_ulPath];
     const char *p = szRel;
     size_t ulLen;
-    SDL_PathInfo stInfo;
+    R3SYS_Stat stStat;
 
     snprintf(szCur, sizeof szCur, "%s", szDir);
     ulLen = strlen(szCur);
@@ -220,7 +230,8 @@ static int r3s3_bResolve(const char *szDir, const char *szRel, char *szOut, size
         if (*p != '\0')
             p++;
     }
-    if (!SDL_GetPathInfo(szCur, &stInfo) || stInfo.type != SDL_PATHTYPE_FILE)
+    R3SYS_PathStat(szCur, &stStat);
+    if (!stStat.bExists || stStat.bIsDir)
         return 0;
     snprintf(szOut, ulOut, "%s", szCur);
     return 1;
