@@ -2083,6 +2083,13 @@ static DX8_HRESULT r3d_lCreateDevice(IDirect3D8 *p, ubiU32 a, ubiU32 t, void *hW
     d->eBackFormat = a_ulParams[2] ? a_ulParams[2] : 22;
     d->p_stBackBuffer = r3d_p_stNewSurface(d->ulWidth, d->ulHeight, d->eBackFormat, NULL);
     d->p_stDepth = r3d_p_stNewSurface(d->ulWidth, d->ulHeight, 80, NULL);
+    /* image et profondeur : rendues par le GPU, leur copie en mémoire centrale n'est créée qu'au premier verrouillage
+     * (r3d_p_ucSurfBits) : 34 Mo de moins en 3024×1964 (profileur, 2026-12-13) */
+    for (int i = 0; i < 2; i++) {
+        r3d_tdstSurface *s = i ? d->p_stDepth : d->p_stBackBuffer;
+        free(s->p_ucBits);
+        s->p_ucBits = NULL;
+    }
     d->p_stRenderTarget = d->p_stBackBuffer;
     d->p_stZStencil = d->p_stDepth;
     d->stViewport.ulWidth = d->ulWidth;

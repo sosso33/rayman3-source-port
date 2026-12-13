@@ -1235,6 +1235,38 @@ calcul attendu un tiers de période, préemptible ; `R3SYS_ThreadSetFramePacing`
 16,66 (60 images/s ; avant 18,3 et 20,3, 54 images/s), 2 995 images sur 3 000 sous 17,5 ms (les autres au
 chargement) ; temps processeur inchangé (17,5 % d'un cœur avec, 16,9 % sans, tous fils compris).
 
+## Mémoire, deuxième passe (2026-12-13, avec le profileur)
+
+Wood_10 hors écran, mesures répétées (`R3_PROF`, `footprint`, `malloc_history` avec `MallocStackLogging=lite`).
+Attention : un essai « en 3024×1964 » précédent tournait en 1024×768 (le jeu avait réécrit son ini) ; les chiffres
+ci-dessous sont vérifiés par la taille des images du GPU.
+
+**État avant** (3024×1964) : empreinte 354 Mo (pic 410 au chargement). Tas de la bibliothèque C 126 Mo : blocs du
+moteur 37,9 (`Mmg_fn_vInitSpecificBlock`, tailles de l'original), copies en mémoire centrale de l'image et de la
+profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveaux du chargeur 30,2 (`zone_open`,
+`zone_layout`, `r3l_load_fix`), le reste en petits blocs. GPU : images 84 Mo (textures 37,5 ; image et profondeur
+à la taille de l'écran), tampons 38 Mo (anneaux de 19 Mo par image en vol).
+
+**Fait** :
+- anneaux du GPU au départ 4 Mo de sommets, 0,5 d'index, 1 de constantes, 4 de transit (au lieu de 8, 1, 2, 8) ;
+  plus haut mesuré 2,3, 0,17, 0,8, 4 Mo (le transit se vide avant de grandir) : **tampons du GPU 38 → 19 Mo** ;
+- copies de l'image et de la profondeur créées seulement au premier verrouillage (`r3d_p_ucSurfBits`) : le tas
+  baisse de 34 Mo, mais pas l'empreinte, ces pages n'ayant jamais été écrites (calloc d'un grand bloc : pages nulles
+  à la demande) ; l'espace d'adressage, lui, baisse.
+
+**Après** : empreinte 331 à 335 Mo (pic 385 à 390) en 3024×1964, 284 Mo (pic 334) en 1024×768 ; image 16,65 ms.
+
+**Ce qui reste, et ce qui a été écarté** :
+- ~52 Mo de mémoire privée du GPU hors de nos images (« Owned physical footprint (graphics) » 137 Mo pour 84 d'images
+  en 3024×1964, 89 pour 37,5 en 1024×768) : coût fixe de MoltenVK et du pilote Metal, indépendant de la résolution ;
+  la spécialisation des nuanceurs n'y est pour rien (même empreinte avec `R3_VK_NOSPEC=1`). Seul un dorsal Metal
+  direct l'éviterait.
+- le pic de chargement (+50 Mo) est surtout de la mémoire graphique récupérable (« reclaimable », 44 Mo au pic).
+- rendre au système la mémoire libérée après chaque chargement (`malloc_zone_pressure_relief`) : sans effet (les
+  grands blocs sont vivants, pas en cache) ; essai retiré.
+- pistes suivantes : taille réelle utilisée des blocs du moteur (38 Mo réservés d'après l'original), petits blocs
+  (45 Mo de pages « Malloc Small »).
+
 ## Données PC (2026-12-12)
 
 Le jeu natif se lance sur une installation PC : `R3_DATA_DIR` = son dossier (celui qui contient `Gamedatabin` et

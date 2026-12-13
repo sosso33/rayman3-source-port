@@ -43,11 +43,12 @@ static const uint32_t r3v_a_ulFragNoDiscardSpv[] = {   /* même nuanceur sans di
 #define R3V_C_lFrames 2
 /* Anneaux de chaque image en vol, à leur taille de départ : mesuré au plus haut (onze niveaux, 2026-12-11) 3,2 Mo
  * de sommets, 0,2 Mo d'index, 0,8 Mo de constantes, 7 Mo de transit (chargements). Un anneau plein est agrandi
- * (r3v_ulAllocGrow : taille doublée, l'ancien tampon libéré quand l'image est finie) ; le transit est d'abord vidé. */
-#define R3V_C_ulVertexRing (8u << 20)
-#define R3V_C_ulIndexRing (1u << 20)
-#define R3V_C_ulUniformRing (2u << 20)
-#define R3V_C_ulStagingRing (8u << 20)
+ * (r3v_ulAllocGrow : taille doublée, l'ancien tampon libéré quand l'image est finie) ; le transit est d'abord vidé.
+ * Tailles de départ ramenées de 19 à 9,5 Mo par image en vol le 2026-12-13 (profileur : tampons du GPU 38 Mo). */
+#define R3V_C_ulVertexRing (4u << 20)
+#define R3V_C_ulIndexRing (512u << 10)
+#define R3V_C_ulUniformRing (1u << 20)
+#define R3V_C_ulStagingRing (4u << 20)          /* plein : vidé avant tout agrandissement (chargements) */
 #define R3V_C_lMaxUniformSets 32                /* jeux de constantes : un par image en vol, plus les agrandissements */
 #define R3V_C_lPipelineSlots 4096
 #define R3V_C_lSamplerSlots 256
