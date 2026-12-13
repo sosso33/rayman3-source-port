@@ -1337,6 +1337,12 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
   affichage, relecture et PNG fonctionnent. Aucun dessin n'est encore vérifié : Vita3K n'a pas le compilateur de
   nuanceurs. Il faut copier `ur0:data/libshacccg.suprx` de la console dans le stockage de Vita3K
   (`~/Library/Application Support/Vita3K/rayman3-fs/ur0/data/`) ; ce fichier de Sony ne va jamais dans le dépôt.
+- **Avec le compilateur** (copié de la console dans le stockage de Vita3K, 2026-12-13) : les 13 programmes se
+  compilent (libshacccg du SDK 3.0.0, 1,07 s la première fois, 4 ms ensuite depuis le cache), 27 dessins et 6
+  effacements passent sans erreur. L'image ne peut pas être relue sous Vita3K : il rend sur le GPU de l'hôte et ne
+  recopie pas les surfaces dans la mémoire émulée (essayé avec `disable-surface-sync: false`, et avec
+  `memory-mapping: disabled` : que des zéros). La vérification de l'image se fait sur la console, ou en regardant
+  la fenêtre de Vita3K.
 - Points à vérifier au premier dessin : disposition des niveaux réduits des textures linéaires (`R3_GXM_NOMIPS=1`
   pour l'écarter), sens des faces (`R3_GXM_CULL_SWAP=1`), demi-point de Direct3D, couleurs des formats 16 bits.
 

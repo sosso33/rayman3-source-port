@@ -13,6 +13,11 @@ mkdir -p "$D" "$FS/ux0/app/$TITLE"
 sed -i '' -e "s|^pref-path:.*|pref-path: \"$FS/\"|" "$G"
 rm -rf "$FS/ux0/app/$TITLE"/*; (cd "$FS/ux0/app/$TITLE" && unzip -qo "$R/build/rentest_vita/rentest.vpk")
 rm -f "$D/rentest.log" "$D/rentest.png"
+# Vita3K rend sur le GPU de l'hôte et ne recopie pas les surfaces dans la mémoire émulée (disable-surface-sync) :
+# la relecture de l'image n'y verrait que des zéros. Synchronisation rétablie le temps du banc, valeur remise après.
+SYNC=$(grep '^disable-surface-sync:' "$G" | sed 's/.*: *//')
+sed -i '' -e 's|^disable-surface-sync:.*|disable-surface-sync: false|' "$G"
+trap 'sed -i "" -e "s|^disable-surface-sync:.*|disable-surface-sync: ${SYNC:-true}|" "$G"' EXIT
 "$APP" --frontend sdl -r $TITLE > "$R/build/rentest_vita/vita3k.log" 2>&1 &
 V=$!
 i=0
