@@ -1286,8 +1286,8 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
 
 - **Compilation** (vitasdk, arm-vita-eabi-gcc 15.2, ARMv7 32 bits, newlib) : les 279 fichiers de `src/` compilent
   avec les `_Static_assert` actifs (les dispositions de l'original tiennent en 32 bits) ; la colle aussi depuis que
-  `R3_size_t` est le `size_t` de la cible ; restent la couche système POSIX (`PATH_MAX`, `d_type` : une couche Vita
-  par `sceIo` est prévue), deux outils de mise au point (`dlopen`) et libjpeg (installée depuis par `vdpm` avec
+  `R3_size_t` est le `size_t` de la cible ; restaient la couche système POSIX (`PATH_MAX`, `d_type` : couche Vita
+  écrite depuis, plus bas), deux outils de mise au point (`dlopen`) et libjpeg (installée depuis par `vdpm` avec
   zlib et libpng).
 - **Chargeur en 32 bits** : tables ARMv7 (`tools/loader/README.md`, « Vita ») ; banc `ldrtest` empaqueté en `.vpk`
   et exécuté dans Vita3K (`tools/loader/vita3k_ldrtest.sh`) : **62 zones Mac et 62 zones PC identiques octet pour
@@ -1298,6 +1298,22 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
   vérifié dans `bulk`) : banc corrigé, allocation vérifiée.
 - Vita3K : `~/Applications/Vita3K.app`, firmware 3.74 (liste de mises à jour de Sony), stockage émulé
   `~/Library/Application Support/Vita3K/rayman3-fs` (chemin dans la configuration globale de Vita3K).
+- **Couche système Vita** (`port/sys/vita/r3_sys_vita.c`, `R3_SYS=vita`) : fils du noyau (`sceKernelCreateThread`,
+  détruits en sortant ; ce qu'ils reçoivent est copié sur leur pile, la structure peut être libérée aussitôt), verrous
+  `LwMutex` (récursifs au besoin), conditions `LwCond` créées à la première attente avec le verrou reçu (elles sont
+  liées à leur verrou dès la création ; contrat noté dans le fichier, respecté par `port/win32_sync.c`), temps
+  `sceKernelGetProcessTimeWide` et `SceRtc`, fichiers `sceIo` avec un tampon de lecture de 64 Ko par fichier (newlib
+  n'en a qu'un de 1 Ko, et chaque appel système coûte sur la console) et lectures positionnées (`sceIoPread`), ce qui
+  sert aussi aux fichiers virtuels des données PC. Dossiers : `ux0:data/rayman3` (données), `…/user`, `…/tmp`. Pile
+  minimale des fils 1 Mo sur Vita au lieu de 8 (`R3SYS_C_ulMinThreadStack`).
+- **Banc de la couche système** (`tools/native/systest.c`, le même pour tous les dorsaux) : temps, verrous, 4 fils et
+  conditions (réveil, délai), fichiers (morceaux de 1 octet à 70 Ko, déplacements, `r+b`, ajout, fin de fichier,
+  date), fichiers virtuels, répertoires, mémoire : 77 vérifications, **0 échec sur macOS et sous Vita3K**
+  (`tools/native/build_systest_vita.sh`, `tools/native/vita3k_systest.sh`). Trouvé par le banc : le dorsal POSIX
+  disait réussir `R3SYS_PathMakeDir` sur un *fichier* du même nom (`EEXIST`) ; il vérifie maintenant que c'est un
+  dossier.
+- Avec ce dorsal, tout `port/` (hors rendu, hôte, son et films, à écrire pour la Vita) et la colle compilent pour la
+  Vita, sauf les deux outils de mise au point qui chargent l'exécutable d'origine (`dlopen`, macOS seulement).
 
 ## Écran large : 3D élargie, 2D gardée en 4:3 (2026-12-13)
 

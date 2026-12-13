@@ -385,7 +385,11 @@ void R3SYS_PathStat(const char *szHostPath, R3SYS_Stat *p_stStat)
 int R3SYS_PathRemove(const char *szHostPath) { return remove(szHostPath); }
 int R3SYS_PathMakeDir(const char *szHostPath)
 {
-    return (mkdir(szHostPath, 0755) == 0 || errno == EEXIST) ? 0 : -1;
+    struct stat st;
+    if (mkdir(szHostPath, 0755) == 0)
+        return 0;
+    /* « déjà là » : un dossier, pas un fichier du même nom */
+    return errno == EEXIST && stat(szHostPath, &st) == 0 && S_ISDIR(st.st_mode) ? 0 : -1;
 }
 
 static void r3sys_vDirOf(char *szPath)

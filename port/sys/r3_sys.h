@@ -4,8 +4,9 @@
  * Le reste du portage (émulation Win32 de port/, rendu, son…) n'appelle JAMAIS pthreads ni l'API de fils d'une
  * plate-forme : seulement cette interface. Chaque plate-forme fournit un dorsal (port/sys/<plate-forme>/) :
  *   posix/  : macOS, Linux, BSD (pthreads, clock_gettime) ;
- *   à venir : Windows, et les consoles dont la création de fils passe par une API propriétaire (PS Vita :
- *             sceKernelCreateThread, sceKernelCreateMutex, sceKernelCreateCond…).
+ *   vita/   : PS Vita (SceThreadMgr, LwMutex, LwCond, sceIo) ;
+ *   à venir : Windows, et les autres consoles dont la création de fils passe par une API propriétaire
+ *             (Windows : CreateThread, SRWLock… ; Switch : nn::os).
  * Le dorsal est choisi à la construction (tools/native/build.sh, variable R3_SYS).
  *
  * Contrat :
@@ -34,8 +35,14 @@ void R3SYS_ThreadDetach(R3SYS_Thread *p_stThread);
 uint32_t R3SYS_ThreadCurrentId(void);
 void R3SYS_ThreadYield(void);
 
-/* Pile minimale des fils du jeu : GLI_vSendEITToSpriteGenerator garde 426 Ko sur la pile, comme l'original. */
+/* Pile minimale des fils du jeu : GLI_vSendEITToSpriteGenerator garde 426 Ko sur la pile, comme l'original.
+ * PS Vita : 1 Mo, la mémoire de la console est comptée (le fil principal reçoit la sienne par
+ * sceUserMainThreadStackSize, voir l'hôte Vita). */
+#if defined(__vita__)
+#define R3SYS_C_ulMinThreadStack (1u << 20)
+#else
 #define R3SYS_C_ulMinThreadStack (8u << 20)
+#endif
 
 /* ---- Verrous et conditions ---- */
 R3SYS_Mutex *R3SYS_MutexCreate(int bRecursive);
