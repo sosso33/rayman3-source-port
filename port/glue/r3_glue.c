@@ -13,6 +13,7 @@
 #include "../../src/main/main.h"
 #include "../../src/gam/gam_engine_struct.h"
 #include "../../src/vid/vid.h"
+#include "../../src/mmg/mmg.h"
 #include "../host/r3_host.h"
 #include "../sys/r3_sys.h"
 
@@ -234,4 +235,35 @@ int main(int argc, char **argv)
 void DEMO_fn_vReadAndTreatAllExtendedFlag(ubiU16 uwFlags)
 {
     (void)uwFlags;
+}
+
+/* Profileur (port/r3_prof.c) : blocs du gestionnaire de mémoire du jeu (Mmg), taille réservée et plus haut utilisé
+ * (p_cMaxMem, tenu par l'allocateur du jeu) ; module HMU : fixe, niveau, transitions, binaire */
+extern tdstBlockInfoPriv *MMG_g_a_p_stBlockInfoPriv[];
+extern ubiU8 Mmg_g_a_ucNbBlocksOfModule[];
+extern ubiU8 HMU_g_ucModuleId;
+void R3GLUE_vMmgReport(FILE *f)
+{
+    static const char *const a_szHmu[9] = {"fixe", "fixe temporaire", "niveau", "niveau temporaire", "transition 1",
+                                           "transition 1 temp.", "transition 2", "transition 2 temp.", "binaire"};
+    double dMo = 1.0 / (1024.0 * 1024.0), dTotal = 0.0, dUsed = 0.0;
+    fprintf(f, "\nBlocs du gestionnaire de mémoire du jeu (Mo : réservé, plus haut utilisé)\n");
+    for (int m = 0; m < 255; m++) {
+        tdstBlockInfoPriv *a_stBlocks = MMG_g_a_p_stBlockInfoPriv[m];
+        if (a_stBlocks == NULL)
+            continue;
+        for (int b = 0; b < Mmg_g_a_ucNbBlocksOfModule[m]; b++) {
+            tdstBlockInfoPriv *p = &a_stBlocks[b];
+            double dSize, dMax;
+            if (p->p_cBeginBlock == Mmg_C_p_cNoBlock || p->p_cBeginBlock == NULL)
+                continue;
+            dSize = (double)(p->p_cEndBlock - p->p_cBeginBlock + 1) * dMo;
+            dMax = (double)(p->p_cMaxMem - p->p_cBeginBlock + 1) * dMo;
+            dTotal += dSize;
+            dUsed += dMax;
+            fprintf(f, "  module %3d bloc %d %-20s %8.2f %8.2f  (%3.0f %%)\n", m, b,
+                    m == HMU_g_ucModuleId && b < 9 ? a_szHmu[b] : "", dSize, dMax, 100.0 * dMax / dSize);
+        }
+    }
+    fprintf(f, "  %-36s %8.2f %8.2f\n", "total", dTotal, dUsed);
 }

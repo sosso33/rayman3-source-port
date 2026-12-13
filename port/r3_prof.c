@@ -241,6 +241,8 @@ static void r3p_vStats(FILE *f, const char *szName, const float *a_fValues, uint
             a_fTmp[(n * 99) / 100], a_fTmp[n - 1]);
 }
 
+void R3GLUE_vMmgReport(FILE *f);             /* port/glue/r3_glue.c : blocs du jeu */
+
 static void r3p_vWriteSummary(void)
 {
     FILE *f;
@@ -294,6 +296,7 @@ static void r3p_vWriteSummary(void)
                               r3p_stMem.ullGpuBuffers) * dMo,
             (double)(int64_t)(r3p_stPeak.ullFootprint - r3p_stPeak.ullHeap - r3p_stPeak.ullGpuImages -
                               r3p_stPeak.ullGpuBuffers) * dMo);
+    R3GLUE_vMmgReport(f);
     free(a_fTmp);
     fclose(f);
 }

@@ -1264,8 +1264,14 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
 - le pic de chargement (+50 Mo) est surtout de la mémoire graphique récupérable (« reclaimable », 44 Mo au pic).
 - rendre au système la mémoire libérée après chaque chargement (`malloc_zone_pressure_relief`) : sans effet (les
   grands blocs sont vivants, pas en cache) ; essai retiré.
-- pistes suivantes : taille réelle utilisée des blocs du moteur (38 Mo réservés d'après l'original), petits blocs
-  (45 Mo de pages « Malloc Small »).
+- blocs du moteur (gestionnaire Mmg, module HMU ; bilan du profileur, `R3GLUE_vMmgReport`) : 36,4 Mo réservés, 15,9
+  utilisés au plus haut dans Wood_10, 17,1 dans Knaar_70 (binaire 18 Mo : 7,2 et 6,2 ; fixe temporaire 12 : 6,8 ;
+  niveau temporaire 4,5 : 1,5 et 3,6 ; niveau 1 : 0). Les blocs ne sont pas remplis à la création (modes 12 et 13,
+  sans le bit de remplissage) : seules les pages touchées comptent dans l'empreinte ; réduire les réservations ne
+  gagnerait que de l'espace d'adressage sous macOS. Utile en revanche pour une machine où toute réservation coûte
+  (Vita) : tailles à régler sur ces relevés, avec une marge.
+- pas de fuite : sur 2 minutes de Wood_10, le tas passe de 90,8 à 91,6 Mo par paliers puis reste stable (caches).
+- reste à voir : les petits blocs (45 Mo de pages « Malloc Small »).
 
 ## Données PC (2026-12-12)
 
