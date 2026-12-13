@@ -1084,6 +1084,44 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
     }
 }
 
+/* Mise au point (R3_TRACE_2D=N) : dessins aux sommets transformés (2D) de l'image N, quatre premiers sommets ; sert
+ * à comparer deux plateformes au niveau de la colle, commune aux dorsals de rendu */
+static void r3d_vTrace2D(r3d_tdstDevice *d, const R3REN_Draw *st)
+{
+    static long lFrame = -2;
+    const R3REN_VertexLayout *l = st->p_stLayout;
+    const R3REN_Attrib *pa, *pt, *pc;
+    r3d_tdstTexture *t = d->a8_p_vTexture[0];
+    if (lFrame == -2)
+        lFrame = getenv("R3_TRACE_2D") ? atol(getenv("R3_TRACE_2D")) : -1;
+    if (lFrame < 0 || d->ulFrame + 1 != (ubiU32)lFrame || l == NULL || !l->bPreTransformed)
+        return;
+    pa = &l->a_stAttrib[R3REN_ATTR_POSITION];
+    pt = &l->a_stAttrib[R3REN_ATTR_TEXCOORD0];
+    pc = &l->a_stAttrib[R3REN_ATTR_DIFFUSE];
+    printf("[2d] filtres=%u/%u/%u z=%u/%u/%u at=%u/%u/%u blend=%u/%u/%u cull=%u\n", (unsigned)d->a8_32_ulTSS[0][16],
+           (unsigned)d->a8_32_ulTSS[0][17], (unsigned)d->a8_32_ulTSS[0][18], (unsigned)d->a256_ulRenderState[7],
+           (unsigned)d->a256_ulRenderState[14], (unsigned)d->a256_ulRenderState[23], (unsigned)d->a256_ulRenderState[15],
+           (unsigned)d->a256_ulRenderState[25], (unsigned)d->a256_ulRenderState[24], (unsigned)d->a256_ulRenderState[27],
+           (unsigned)d->a256_ulRenderState[19], (unsigned)d->a256_ulRenderState[20], (unsigned)d->a256_ulRenderState[22]);
+    printf("[2d] prim=%u n=%u sommets=%u+%u idx=%u tex=%ux%u fmt=%u niveaux=%u\n", (unsigned)st->ePrimitive, (unsigned)st->ulPrimitiveCount,
+           (unsigned)st->ulFirstVertex, (unsigned)st->ulVertexCount, (unsigned)st->ulIndexCount,
+           t && t->a_p_stLevel[0] ? (unsigned)t->a_p_stLevel[0]->ulWidth : 0u,
+           t && t->a_p_stLevel[0] ? (unsigned)t->a_p_stLevel[0]->ulHeight : 0u, t ? (unsigned)t->eFormat : 0u, t ? (unsigned)t->ulLevels : 0u);
+    for (ubiU32 k = 0; k < st->ulVertexCount && k < 4; k++) {
+        ubiU32 v = st->p_uwIndices ? st->p_uwIndices[k] : st->ulFirstVertex + k;
+        const ubiU8 *b0 = (const ubiU8 *)st->a2_pvStream[pa->ucStream] + (R3_size_t)v * l->a2_uwStride[pa->ucStream];
+        float x[4] = {0}, u[2] = {0};
+        ubiU32 c = 0;
+        memcpy(x, b0 + pa->uwOffset, sizeof x);
+        if (pt->eType != R3REN_TYPE_NONE)
+            memcpy(u, (const ubiU8 *)st->a2_pvStream[pt->ucStream] + (R3_size_t)v * l->a2_uwStride[pt->ucStream] + pt->uwOffset, sizeof u);
+        if (pc->eType == R3REN_TYPE_COLOR)
+            memcpy(&c, (const ubiU8 *)st->a2_pvStream[pc->ucStream] + (R3_size_t)v * l->a2_uwStride[pc->ucStream] + pc->uwOffset, 4);
+        printf("[2d]   v%u (%.1f %.1f %.3f %.3f) uv (%.4f %.4f) c %08x\n", (unsigned)v, x[0], x[1], x[2], x[3], u[0], u[1], (unsigned)c);
+    }
+}
+
 /* Envoi d'un dessin : flux, disposition, état */
 static void r3d_vSubmit(r3d_tdstDevice *d, ubiU32 ePrim, ubiU32 ulPrims, const void *p_vUP, ubiU32 ulStrideUP,
                         ubiU32 ulFirst, ubiU32 ulCount, const ubiU16 *p_uwIdx, ubiU32 ulIdxCount, r3d_tdstBuffer *p_stIB)
@@ -1121,6 +1159,7 @@ static void r3d_vSubmit(r3d_tdstDevice *d, ubiU32 ePrim, ubiU32 ulPrims, const v
     if (st.a2_pvStream[0] == NULL)
         return;
     r3d_vProbe(d, &st);
+    r3d_vTrace2D(d, &st);
     r3d_vDebugTakeView(d, st.p_stLayout);
     if (r3d_bStatsOn()) {
         const ubiU32 *rs = d->a256_ulRenderState, *t0 = d->a8_32_ulTSS[0], *t1 = d->a8_32_ulTSS[1];

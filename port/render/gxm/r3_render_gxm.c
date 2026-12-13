@@ -314,7 +314,7 @@ static struct {
     /* statistiques */
     R3REN_Stats stStats;
     uint64_t ullTexBytes;
-    uint32_t ulScenes, ulOverflows;
+    uint32_t ulScenes, ulOverflows, ulGxmErrors;
     double dLastStatTime;
     uint64_t ullLastStatFrames;
 } g;
@@ -338,6 +338,20 @@ static int r3g_bAlloc(r3g_tdstBlock *b, uint32_t ulSize, uint32_t ulAlign, int b
 }
 
 static uint8_t *r3g_p_ucBlock(const r3g_tdstBlock *b) { return g.a_stPool[b->iPool].p_ucBase + b->ulOff; }
+
+/* Appels de libgxm en échec : comptés, les 32 premiers au journal (code, image) */
+static int r3g_lCheck(int lErr, const char *szWhat)
+{
+    static uint32_t ulLogged;
+    if (lErr < 0) {
+        g.ulGxmErrors++;
+        if (ulLogged < 32) {
+            ulLogged++;
+            fprintf(stderr, "[gxm] %s : échec 0x%08x (image %llu)\n", szWhat, (unsigned)lErr, (unsigned long long)g.ullFrame);
+        }
+    }
+    return lErr;
+}
 
 /* Libéré quand le GPU a fini l'image en cours */
 static void r3g_vFreeLater(r3g_tdstBlock *b)
@@ -401,7 +415,13 @@ static r3g_tdstTexture *r3g_p_stTex(R3REN_Texture h)
     return (h != 0 && h <= g.ulNbTex && g.a_stTex[h - 1].bUsed) ? &g.a_stTex[h - 1] : NULL;
 }
 
-int R3REN_TextureFormatSupported(uint32_t eFormat) { return eFormat <= R3REN_FMT_A4R4G4B4; }
+int R3REN_TextureFormatSupported(uint32_t eFormat)
+{
+    static int iTex32 = -1;                    /* R3_GXM_TEX32=1 : formats 16 bits convertis en 32 (mise au point) */
+    if (iTex32 < 0)
+        iTex32 = getenv("R3_GXM_TEX32") != NULL && getenv("R3_GXM_TEX32")[0] == '1';
+    return iTex32 ? eFormat == R3REN_FMT_B8G8R8A8 : eFormat <= R3REN_FMT_A4R4G4B4;
+}
 
 static SceGxmTextureFormat r3g_eTexFormat(uint32_t e)
 {
@@ -996,7 +1016,7 @@ static void r3g_vVertexUniforms(const r3g_tdstVs *v, const R3G_VsKey *k)
     void *p_vBuf;
     float a16_fWV[16], a16_fWVP[16], a12_fNrm[12], a4_f[4], a20_fMat[20];
     uint32_t a4_ulVp[4];
-    if (sceGxmReserveVertexDefaultUniformBuffer(g.p_stContext, &p_vBuf) < 0)
+    if (r3g_lCheck(sceGxmReserveVertexDefaultUniformBuffer(g.p_stContext, &p_vBuf), "uniformes de sommets") < 0)
         return;
     r3g_vViewportRect(a4_ulVp);
     a4_f[0] = (float)a4_ulVp[0];
@@ -1009,6 +1029,15 @@ static void r3g_vVertexUniforms(const r3g_tdstVs *v, const R3G_VsKey *k)
     a4_f[2] = s->fScreenXScale > 0.0f ? s->fScreenXScale : 1.0f;
     a4_f[3] = 0.0f;
     r3g_vSetU(p_vBuf, v->pPix, a4_f, 4);
+    /* matrices de texture et brouillard : aussi pour les sommets transformés (la 2D du jeu garde parfois une
+     * transformation de texture posée plus tôt) ; non écrites, le nuanceur lisait les restes d'un autre dessin dans
+     * l'anneau des uniformes : textes, menus et barre de vie en morceaux qui clignotaient */
+    for (int i = 0; i < 4; i++)
+        r3g_vSetU(p_vBuf, v->a4_pTM[i], g.a_16_fXform[R3REN_XF_TEXTURE0 + i], 16);
+    if (v->pFog != NULL) {
+        float a4_fFog[4] = {s->fFogStart, s->fFogEnd, s->fFogDensity, 0.0f};
+        r3g_vSetU(p_vBuf, v->pFog, a4_fFog, 4);
+    }
     if (k->bPre)
         return;
     r3g_vMul(a16_fWV, g.a_16_fXform[R3REN_XF_WORLD], g.a_16_fXform[R3REN_XF_VIEW]);
@@ -1031,12 +1060,6 @@ static void r3g_vVertexUniforms(const r3g_tdstVs *v, const R3G_VsKey *k)
             a12_fNrm[4 * i + 3] = 0.0f;
         }
         r3g_vSetU(p_vBuf, v->pNrm, a12_fNrm, 12);
-    }
-    for (int i = 0; i < 4; i++)
-        r3g_vSetU(p_vBuf, v->a4_pTM[i], g.a_16_fXform[R3REN_XF_TEXTURE0 + i], 16);
-    if (v->pFog != NULL) {
-        float a4_fFog[4] = {s->fFogStart, s->fFogEnd, s->fFogDensity, 0.0f};
-        r3g_vSetU(p_vBuf, v->pFog, a4_fFog, 4);
     }
     if (k->bLight) {
         memcpy(a20_fMat, &g.stMaterial.stDiffuse, 16);
@@ -1094,7 +1117,7 @@ static void r3g_vFragmentUniforms(const r3g_tdstFs *f)
     float a4_f[4];
     if (f->pTF == NULL && f->pFogC == NULL && f->pFogP == NULL)
         return;
-    if (sceGxmReserveFragmentDefaultUniformBuffer(g.p_stContext, &p_vBuf) < 0)
+    if (r3g_lCheck(sceGxmReserveFragmentDefaultUniformBuffer(g.p_stContext, &p_vBuf), "uniformes de points") < 0)
         return;
     r3g_vColor(a4_f, s->ulTextureFactor);
     r3g_vSetU(p_vBuf, f->pTF, a4_f, 4);
@@ -1117,6 +1140,11 @@ static void r3g_vBindTexture(int s)
     if (t == NULL || (t->bTarget && st->hTexture == g.hTarget))   /* cible en cours : non lisible */
         t = r3g_p_stTex(g.hWhite);
     stTex = t->stTex;
+    if (t->ucLevels > 1 && st->eMipFilter == 0)
+        /* D3DTEXF_NONE : niveau 0 seulement (le jeu ne remplit parfois que lui : textes en 2D). Le nombre de niveaux
+         * de libgxm compte le niveau 0 : sceGxmTextureSetMipmapCount(0) ne le bornait pas, et une lettre un peu
+         * réduite (960 × 544) lisait le niveau 1, vide ; même descripteur que les textures à un niveau. */
+        sceGxmTextureInitLinear(&stTex, t->p_ucData, r3g_eTexFormat(t->eFormat), t->ulWidth, t->ulHeight, 0);
     for (int i = 0; i < 2; i++) {
         uint8_t e = i ? st->eAddressV : st->eAddressU;
         a2_e[i] = e == 2 ? SCE_GXM_TEXTURE_ADDR_MIRROR : (e == 3 || e == 4) ? SCE_GXM_TEXTURE_ADDR_CLAMP
@@ -1126,13 +1154,10 @@ static void r3g_vBindTexture(int s)
     sceGxmTextureSetVAddrMode(&stTex, a2_e[1]);
     sceGxmTextureSetMagFilter(&stTex, st->eMagFilter >= 2 ? SCE_GXM_TEXTURE_FILTER_LINEAR : SCE_GXM_TEXTURE_FILTER_POINT);
     sceGxmTextureSetMinFilter(&stTex, st->eMinFilter >= 2 ? SCE_GXM_TEXTURE_FILTER_LINEAR : SCE_GXM_TEXTURE_FILTER_POINT);
-    if (t->ucLevels > 1) {
-        if (st->eMipFilter == 0)               /* D3DTEXF_NONE : niveau 0 seulement */
-            sceGxmTextureSetMipmapCount(&stTex, 0);
+    if (t->ucLevels > 1 && st->eMipFilter != 0)
         sceGxmTextureSetMipFilter(&stTex, st->eMipFilter >= 2 ? SCE_GXM_TEXTURE_MIP_FILTER_ENABLED
                                                                : SCE_GXM_TEXTURE_MIP_FILTER_DISABLED);
-    }
-    sceGxmSetFragmentTexture(g.p_stContext, (unsigned)s, &stTex);
+    r3g_lCheck(sceGxmSetFragmentTexture(g.p_stContext, (unsigned)s, &stTex), "texture");
 }
 
 /* ---- Dessin ---- */
@@ -1215,7 +1240,7 @@ void R3REN_Submit(const R3REN_Draw *d)
         if (p == NULL)
             return;
         memcpy(p, (const uint8_t *)d->a2_pvStream[i] + (size_t)d->ulFirstVertex * ulStride, ulBytes);
-        sceGxmSetVertexStream(g.p_stContext, i, p - (size_t)d->ulFirstVertex * ulStride);
+        r3g_lCheck(sceGxmSetVertexStream(g.p_stContext, i, p - (size_t)d->ulFirstVertex * ulStride), "flux de sommets");
     }
     if (!g.bInScene) {                         /* un anneau a débordé : nouvelle scène, flux à reposer */
         R3REN_Submit(d);
@@ -1261,7 +1286,7 @@ void R3REN_Submit(const R3REN_Draw *d)
     for (int i = 0; i < 4; i++)
         if (fk.ucTexOut & (1 << i))
             r3g_vBindTexture(i);
-    sceGxmDraw(g.p_stContext, r3g_ePrim(d->ePrimitive), SCE_GXM_INDEX_FORMAT_U16, p_uwIdx, ulNbIdx);
+    r3g_lCheck(sceGxmDraw(g.p_stContext, r3g_ePrim(d->ePrimitive), SCE_GXM_INDEX_FORMAT_U16, p_uwIdx, ulNbIdx), "dessin");
     g.stStats.ullDraws++;
     g.stStats.ullPrimitives += d->ulPrimitiveCount;
 }
@@ -1353,12 +1378,12 @@ static void r3g_vStatsTick(void)
     if (g.dLastStatTime > 0.0)
         fprintf(stderr, "[gxm] image %llu : %.1f images/s, %.1f scènes/image, %llu dessins, %llu programmes ; "
                         "nuanceurs %u compilés (%.0f ms), %u du cache ; anneaux au plus haut sommets %u Ko, index %u Ko, "
-                        "%u débordements ; mémoire vidéo %.1f / %.1f Mo, principale %.1f / %.1f Mo\n",
+                        "%u débordements, %u échecs de libgxm ; mémoire vidéo %.1f / %.1f Mo, principale %.1f / %.1f Mo\n",
                 (unsigned long long)g.stStats.ullFrames,
                 (double)(g.stStats.ullFrames - g.ullLastStatFrames) / (t - g.dLastStatTime),
                 (double)g.ulScenes / (double)(g.stStats.ullFrames - g.ullLastStatFrames),
                 (unsigned long long)g.stStats.ullDraws, (unsigned long long)g.stStats.ullPipelines, ulCompiled, dMs,
-                ulCached, g.ulVertexPeak >> 10, g.ulIndexPeak >> 10, g.ulOverflows,
+                ulCached, g.ulVertexPeak >> 10, g.ulIndexPeak >> 10, g.ulOverflows, g.ulGxmErrors,
                 g.a_stPool[0].ulUsed / 1048576.0, g.a_stPool[0].ulSize / 1048576.0,
                 g.a_stPool[1].ulUsed / 1048576.0, g.a_stPool[1].ulSize / 1048576.0);
     g.ulScenes = 0;

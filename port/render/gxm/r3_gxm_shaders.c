@@ -411,7 +411,16 @@ void *R3G_p_vCompile(const char *szSource, size_t ulLen, int bFragment)
     void *p_vProgram = NULL;
     uint64_t t0;
     /* cache : le nom est le hachage du source (et du profil) */
-    r3g_vCachePath(szPath, sizeof szPath, ullHash, 0);
+    r3g_vCachePath(szPath, sizeof szPath, ullHash, getenv("R3_GXM_SRC") != NULL);
+    if (getenv("R3_GXM_SRC") != NULL) {        /* mise au point : source à côté du programme (<hachage>.gxp.cg) */
+        char szSrc[620];
+        R3SYS_File *o;
+        snprintf(szSrc, sizeof szSrc, "%s.cg", szPath);
+        if ((o = R3SYS_FileOpen(szSrc, "wb")) != NULL) {
+            R3SYS_FileWrite(o, szSource, ulLen);
+            R3SYS_FileClose(o);
+        }
+    }
     f = R3SYS_FileOpen(szPath, "rb");
     if (f != NULL) {
         int64_t llSize;

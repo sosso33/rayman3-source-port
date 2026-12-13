@@ -1370,6 +1370,17 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
   `R3SYS_DirOpen`) au lieu du système de fichiers de SDL. Vérifié : sous Vita3K, la musique du menu enchaîne ses
   parties en temps réel (le rappel audio est tiré), aucun accès invalide, ~56 images/s comme sans son ; Mac
   inchangé (thèmes de Wood_10). Coût du mixeur sur la console : à mesurer.
+- **2D en morceaux (console et Vita3K)** : textes réduits à une lettre sur six qui clignotaient, menus
+  méconnaissables, logo du titre absent ; barre de vie juste jusqu'au premier pouvoir (minuteur), fausse ensuite.
+  La colle envoyait pourtant les mêmes dessins qu'au Mac (`R3_TRACE_2D=N` : dessins aux sommets transformés de
+  l'image N, comparés Mac / Vita). **Cause** : une transformation de texture posée par le jeu reste active ; le
+  nuanceur des sommets transformés lit alors `uTM0`, que `r3g_vVertexUniforms` n'écrivait pas pour eux (retour
+  anticipé) : coordonnées de texture prises dans les restes d'un autre dessin. **Correction** : matrices de texture et
+  brouillard écrits aussi pour la 2D (comme le dorsal Vulkan). Au passage : D3DTEXF_NONE sur une texture à niveaux
+  réduits lie un descripteur à un seul niveau (`sceGxmTextureSetMipmapCount(0)` ne bornait pas au niveau 0) ; échecs
+  des appels de libgxm comptés et journalisés ; `R3_GXM_SRC=1` écrit le source des nuanceurs à côté du cache ;
+  `R3_GXM_TEX32=1` force les textures en 32 bits (mise au point). Vérifié par l'utilisateur sous Vita3K : affichage
+  correct.
 
 ## Rendu GXM pour la Vita : premier jet (2026-12-13)
 
