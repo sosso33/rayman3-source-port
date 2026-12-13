@@ -19,7 +19,11 @@
 
 #include "r3_base.h"
 
+#if defined(R3_NATIVE) && defined(__SIZE_TYPE__)
+typedef __SIZE_TYPE__ R3_size_t;            /* natif : le size_t de la cible (unsigned int sur ARM 32 bits, Vita) */
+#else
 typedef unsigned long R3_size_t;
+#endif
 typedef struct R3_FILE_ R3_FILE;            /* FILE de la MSL (contenu non utilisé par le jeu) */
 
 /* ---- Mémoire et chaînes ---- */
