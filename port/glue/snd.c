@@ -472,6 +472,7 @@ typedef struct r3snd_tdstInstance {
     R3SND_Voice hVoice;
     r3snd_tdfnEnd p_fnEnd;
     ubiU8 bPaused;
+    uint64_t ullStartUs;                      /* départ (R3SYS_TimeMonotonicUs) */
     struct r3snd_tdstInstance *p_stNext;
 } r3snd_tdstInstance;
 
@@ -1281,6 +1282,8 @@ static void r3snd_vObject3D(r3snd_tdstType *p_stType, R3_intptr_t lObject, R3_in
 
 /* PostponedPlay::fs_bPlay (0x1f3840) : l'original diffère le départ à la synchronisation suivante ; ici la voix
  * part tout de suite (l'état « en cours » est le même pour le jeu) */
+static int r3snd_bTrace(void);
+
 static ubiS32 r3snd_lPlay(r3snd_tdstType *p_stType, r3snd_tdstActor *p_stActor, r3snd_tdstExtra *p_stExtra,
                           r3snd_tdstEvent *p_stEvent, ubiS32 lPriority, r3snd_tdfnEnd p_fnEnd)
 {
@@ -1310,9 +1313,29 @@ static ubiS32 r3snd_lPlay(r3snd_tdstType *p_stType, r3snd_tdstActor *p_stActor, 
                 / R3SND_C_xFixedOne;
         }
     }
+    /* Portage : un thème redemandé sur le même canal moins de 2 s après son départ garde l'instance qui joue (sa
+     * poignée est rendue). Au début d'un niveau, fn_vInitLevelLoop lance le thème d'ambiance, puis l'IA du niveau le
+     * redemande ; le gestionnaire de thème (themeprog : SetNewTheme) fait alors un fondu et repart du début. Dans
+     * l'original, les deux lectures partent ensemble à la synchronisation suivante (PostponedPlay) et l'ouverture ne
+     * s'entend qu'une fois ; ici la première jouait pendant la fin du chargement (~1 s) : ouverture entendue deux
+     * fois (intro_10). Un thème redemandé plus tard (après une mort…) repart, comme dans l'original. */
+    if (p_stEvent->stInfo.bIsTheme) {
+        r3snd_tdstInstance *p_stOld;
+        uint64_t ullNow = R3SYS_TimeMonotonicUs();
+
+        for (p_stOld = p_stExtra->p_stFirst; p_stOld != NULL; p_stOld = p_stOld->p_stNext)
+            if (p_stOld->p_stEvent == p_stEvent && !p_stOld->bPaused && r3snd_bInstanceAlive(p_stOld)
+                && ullNow - p_stOld->ullStartUs < 2000000u) {
+                if (r3snd_bTrace())
+                    printf("[son] thème %08x redemandé %.2f s après son départ : instance %d gardée\n", p_stEvent->ulId,
+                           (double)(ullNow - p_stOld->ullStartUs) / 1e6, (int)p_stOld->lHandle);
+                return p_stOld->lHandle;
+            }
+    }
     p_stInstance = malloc(sizeof *p_stInstance);
     if (p_stInstance == NULL)
         return R3SND_C_lNoHandle;
+    p_stInstance->ullStartUs = R3SYS_TimeMonotonicUs();
     p_stInstance->hVoice = R3SND_Play(&stDesc);
     if (p_stInstance->hVoice == 0) {
         free(p_stInstance);

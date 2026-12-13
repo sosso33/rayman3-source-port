@@ -1424,6 +1424,18 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
   accès aux données dans `__malloc_update_mallinfo`, sur le fil des pointes du profileur, qui appelait encore
   mallinfo pendant qu'exit() démontait le processus. Le fil est arrêté avant la sortie (`atexit`).
 
+## Thème du début de niveau joué deux fois (2026-12-13)
+
+Au début d'intro_10, l'ouverture du thème (0x005b0000, partie 0x167) s'entendait deux fois. Le jeu demande deux
+fois le même thème : `fn_vInitLevelLoop` lance le thème d'ambiance du niveau, puis l'IA du niveau le redemande
+(`SND_fn_s32SendRequestSemaphoreSound`), 0,04 s plus tard. Le gestionnaire de thème (source de `themeprog.hxb`,
+`SetNewTheme`) n'a pas de cas « même thème » : la nouvelle instance attend la fin d'un fondu (transition 0), puis
+repart du début. usnd crée une instance de programme à chaque lecture (`CExtraEventActor::mfn_bPlay`) ;
+`PostponedPlay` ne fait que limiter le nombre de lectures par image. Dans l'original, rien ne garantit donc une
+seule ouverture ; mais à l'oreille c'est un défaut. Portage (`port/glue/snd.c`, `r3snd_lPlay`) : un thème redemandé
+sur le même canal moins de 2 s après son départ garde l'instance qui joue (sa poignée est rendue) ; plus tard (après
+une mort…), il repart comme dans l'original. `R3_SOUND_TRACE=1` signale chaque cas.
+
 ## Rendu GXM pour la Vita : premier jet (2026-12-13)
 
 - **Textures 16 bits gardées** : l'interface de rendu laisse passer les formats 16 bits de Direct3D (R5G6B5,
