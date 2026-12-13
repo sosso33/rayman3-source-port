@@ -6,7 +6,7 @@
  * ici : une ligne par couple (classe, méthode) à la première rencontre, avec le nom de la table (symbole
  * AGO3_g_stVtbl…) ; le nombre d'appels sautés est donné à la fin du programme.
  */
-#include <dlfcn.h>
+#include "r3_dladdr.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

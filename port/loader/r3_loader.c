@@ -489,7 +489,7 @@ static void zone_free(r3l_zone *z)
     vec_free(&z->dsgbufs);
     for (i = 0; i < z->dsglayouts.n; i++) free(VEC_AT(z->dsglayouts, r3l_dsglayout, i).v);
     vec_free(&z->dsglayouts); vec_free(&z->dsgunits);
-    free(z->units); free(z->arena); vec_free(&z->pslots);
+    free(z->units); free(z->arena); vec_free(&z->pslots); vec_free(&z->inslots);
     free(z->dir_off); free(z->dir_addr); free(z->snd);
     free(z);
 }
@@ -505,6 +505,7 @@ static r3l_zone *zone_open(r3l_world *w, int id, const r3l_file *f, char *err, s
     vec_init(&z->extroots, sizeof(r3l_extroot)); vec_init(&z->slotrecs, sizeof(r3l_slotrec));
     vec_init(&z->dsgbufs, sizeof(r3l_dsgbuf)); vec_init(&z->pslots, 4); vec_init(&z->scarr, 8);
     vec_init(&z->dsglayouts, sizeof(r3l_dsglayout)); vec_init(&z->dsgunits, sizeof(r3l_dsgunit));
+    vec_init(&z->inslots, 4);
     map_init(&z->inst, 1 << 16); map_init(&z->pw, 1 << 12); map_init(&z->un, 1 << 12); map_init(&z->dsgidx, 64);
     if (!f->lvl || f->lvl_size < 4) { r3l_fail(z, "zone %d : .lvl absent ou trop court", id); return z; }
     nbext = rdn(f->lvl, 4, 0, 4, z->be);
@@ -1202,6 +1203,33 @@ static void bulk(r3l_zone *z)
         uint32_t e = z->units[i].en < z->n ? z->units[i].en : z->n;
         if (z->units[i].st < e) memset(z->buf + z->units[i].st, 0, e - z->units[i].st);
     }
+    /* Cible 32 bits (ARMv7, PS Vita) : une structure dont la disposition native est celle du fichier n'est pas
+     * recopiée, le jeu la lit en place dans le tampon (PLD_M_vReadStruct, R3N_fn_pvAddrAt) ; ses mots pointeurs y
+     * gardaient leur valeur du fichier (ou zéro, s'ils étaient devenus des unités de 4 octets) : FON_g_stGeneral
+     * avait une table des langues à 0x520c. Comme le relogement de l'original, chaque mot relogé (.ptr) hors des
+     * unités, ou qui est à lui seul une unité, reçoit en place son adresse native. En 64 bits, toute structure à
+     * pointeurs est recopiée et le tampon n'est pas lu pour eux. */
+    if (sizeof(void *) == 4 && z->pz) {
+        for (off = 0; off + 3 < z->n; off += 4) {
+            int tz = r3l_ptrzone(z, off), u = unit_of(z, off);
+            uint32_t v;
+            uintptr_t a;
+            if (tz < 0)
+                continue;
+            if (u >= 0) {
+                if (z->units[u].st != off || z->units[u].en != off + 4 || z->units[u].dsg >= 0)
+                    continue;                              /* dans une instance recopiée : lue dans l'arène */
+                memcpy(&a, z->arena + z->units[u].unat, sizeof a);
+            } else {
+                const r3l_zone *Zt = z->w->z[tz];
+                memcpy(&v, z->buf + off, 4);               /* ordre de l'hôte (retourné plus haut) */
+                a = Zt ? (uintptr_t)r3l_addr(Zt, v) : 0;
+            }
+            memcpy(z->buf + off, &a, 4);
+            *(uint32_t *)r3l_vec_push(&z->inslots) = off;
+            z->st.inplace++;
+        }
+    }
     z->st.ms_bulk = now_ms() - t0;
 }
 
@@ -1416,6 +1444,7 @@ int r3l_debug_unit(const r3l_zone *z, uint32_t i, uint32_t *st, uint32_t *en, ui
     return 1;
 }
 size_t r3l_debug_pointer_slots(const r3l_zone *z, const uint32_t **slots) { *slots = z->pslots.p; return z->pslots.n; }
+size_t r3l_debug_inplace_slots(const r3l_zone *z, const uint32_t **slots) { *slots = z->inslots.p; return z->inslots.n; }
 size_t r3l_debug_dir(const r3l_zone *z, const uint32_t **offs, void *const **addrs) { *offs = z->dir_off; *addrs = z->dir_addr; return z->ndir; }
 size_t r3l_debug_externals(const r3l_world *w, const uint32_t (**ext)[4], void *const **slots, const uint8_t **sizes)
 {

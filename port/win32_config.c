@@ -39,13 +39,25 @@ static r3_tdstOverride r3_a_stOverrides[R3_C_lMaxOverrides];
 typedef struct r3_tdstSetting {
     const char *szKey, *szDefault, *szComment;
 } r3_tdstSetting;
+/* PS Vita : l'écran (960 × 544) et les textures 16 bits (budget mémoire, docs/portage_natif.md) */
+#if defined(__vita__)
+#define R3_C_szDefaultWidth "960"
+#define R3_C_szDefaultHeight "544"
+#define R3_C_szDefaultDepth "16"
+#define R3_C_szDefaultFullScreen "1"
+#else
+#define R3_C_szDefaultWidth "1024"
+#define R3_C_szDefaultHeight "768"
+#define R3_C_szDefaultDepth "32"
+#define R3_C_szDefaultFullScreen "0"
+#endif
 static const r3_tdstSetting r3_a_stSettings[] = {
-    {"Width", "1024", "résolution en points et profondeur des couleurs (16 ou 32 : textures tex16 ou tex32) ;\r\n"
+    {"Width", R3_C_szDefaultWidth, "résolution en points et profondeur des couleurs (16 ou 32 : textures tex16 ou tex32) ;\r\n"
                       "; aussi réglables dans le menu des options du jeu"},
-    {"Height", "768", NULL},
-    {"BitDepth", "32", NULL},
+    {"Height", R3_C_szDefaultHeight, NULL},
+    {"BitDepth", R3_C_szDefaultDepth, NULL},
     {"VideoOption0", "0", "option d'affichage rangée par le menu du jeu (rôle inconnu)"},
-    {"FullScreen", "0", "plein écran (1) ou fenêtre (0) ; aussi Option+Entrée ou Cmd+Ctrl+F en jeu"},
+    {"FullScreen", R3_C_szDefaultFullScreen, "plein écran (1) ou fenêtre (0) ; aussi Option+Entrée ou Cmd+Ctrl+F en jeu"},
     {"MaxFPS", "60", "limite du portage, images par seconde (0 : aucune ; le jeu garde FrameRateLimit, ci-dessous)"},
     {"ShowFPS", "0", "compteur d'images par seconde dans le titre de la fenêtre (1)"},
     {"Stretch2D", "0", "2D (compteurs, menus, textes) étirée sur écran large comme à l'origine (1) ; 0 : gardée en\r\n"

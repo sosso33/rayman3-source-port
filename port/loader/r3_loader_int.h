@@ -150,6 +150,7 @@ struct r3l_zone {
     uint8_t *arena; size_t arena_size;
     uint8_t *inunit;              /* bitmap par octet */
     r3l_vec pslots;               /* décalages des pointeurs écrits dans l'arène */
+    r3l_vec inslots;            /* cible 32 bits : mots du tampon réécrits en place (décalages ; banc ldrtest) */
     uint32_t *dir_off; void **dir_addr; uint32_t ndir;
     r3l_sound_event *snd; uint32_t nsnd;
     r3l_vec dsglayouts, dsgunits;

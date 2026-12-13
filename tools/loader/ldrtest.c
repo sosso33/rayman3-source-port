@@ -85,7 +85,15 @@ static void dump_zone(FILE *f, r3l_zone *Z, int id)
     const uint32_t *doff; void *const *dad; size_t nd;
     const r3l_sound_event *se; size_t ns;
     u32(f, (uint32_t)id); u32(f, (uint32_t)n); u32(f, (uint32_t)an);
-    fwrite(b, 1, n, f);
+    {   /* cible 32 bits : mots réécrits en place dans le tampon (adresses natives → simulées) */
+        const uint32_t *is; size_t nis = r3l_debug_inplace_slots(Z, &is);
+        uint8_t *bc = malloc(n ? n : 1);
+        memcpy(bc, b, n);
+        for (k = 0; k < nis; k++) {
+            uint32_t a, s; memcpy(&a, bc + is[k], 4); s = (uint32_t)sim((void *)(uintptr_t)a); memcpy(bc + is[k], &s, 4);
+        }
+        fwrite(bc, 1, n, f); free(bc);
+    }
     cp = malloc(an ? an : 1); memcpy(cp, ar, an);
     for (k = 0; k < nps; k++) {                    /* emplacements de pointeurs natifs : sizeof(void *) octets */
         uintptr_t a, s; memcpy(&a, cp + ps[k], sizeof a); s = (uintptr_t)sim((void *)a); memcpy(cp + ps[k], &s, sizeof s);

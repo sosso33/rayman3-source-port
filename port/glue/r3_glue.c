@@ -268,3 +268,27 @@ void R3GLUE_vMmgReport(FILE *f)
     }
     fprintf(f, "  %-36s %8.2f %8.2f\n", "total", dTotal, dUsed);
 }
+
+/* Mise au point (R3_DUMP_CONTROLS=1) : commandes redéfinissables du jeu (nom, action du clavier et de la manette,
+ * valeurs courantes : codes DIK et numéros de bouton), écrites une fois à l'image 200, menu chargé. Sert à choisir
+ * les touches et boutons que donne un hôte sans clavier (PS Vita). */
+#include "../../src/m2d/m2d_pages.h"
+ubiS16 fn_swGetRedefKeyValue(int iRedef);
+ubiS16 fn_swGetRedefPadValue(int iRedef);
+void R3GLUE_vDumpControls(ubiU32 ulFrame)
+{
+    static int iOn = -1;
+    void R3N_fn_vDumpTables(ubiU32 ulArea);   /* port/glue/r3_zones.c */
+    if (ulFrame == 200 && getenv("R3_DUMP_TABLES") != NULL)
+        R3N_fn_vDumpTables(1);
+    if (iOn < 0)
+        iOn = getenv("R3_DUMP_CONTROLS") != NULL;
+    if (!iOn || ulFrame != 200)
+        return;
+    printf("[commandes] nom | action clavier = code | action manette = code | type\n");
+    for (int i = 0; i < M2D_C_lNbKeyRedef; i++) {
+        const M2D_tdstKeyRedef *p = &M2D_g_a_stKeyRedef[i];
+        printf("[commandes] %2d %-24s | %-24s = 0x%02x | %-40s = %d | %d\n", i, p->szName, p->szKeyAction,
+               (unsigned)(ubiU16)fn_swGetRedefKeyValue(i), p->szPadAction, (int)fn_swGetRedefPadValue(i), (int)p->eType);
+    }
+}

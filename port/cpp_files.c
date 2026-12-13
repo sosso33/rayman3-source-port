@@ -193,7 +193,7 @@ uint8_t R3_CFile_FileExists(const r3_tdstCFile *f)
     char szHost[R3_C_ulMaxPath];
     R3SYS_Stat st;
     /* chemin déjà traduit pour l'hôte (les CFile des vidéos viennent de CMacFilePath::GetMacPath) */
-    if (f->szPath[0] == '/') {
+    if (R3SYS_PathIsAbsolute(f->szPath)) {
         R3SYS_PathStat(f->szPath, &st);
         if (st.bExists)
             return !st.bIsDir;
@@ -205,7 +205,7 @@ uint8_t R3_CFile_FileExists(const r3_tdstCFile *f)
         return !st.bIsDir;
     /* film Mac absent (données PC) : le .bik de même nom en tient lieu (VIDSPE_fn_vPlayVideoNow cherche .smil, .mov,
      * .mp4 avant d'appeler PlayMovie) */
-    return R3MOV_bPcStandIn(f->szPath[0] == '/' ? f->szPath : szHost) != 0;
+    return R3MOV_bPcStandIn(R3SYS_PathIsAbsolute(f->szPath) ? f->szPath : szHost) != 0;
 }
 
 /* ---- CMacFilePath : chemin du jeu → chemin « Mac » (ici : chemin de l'hôte) ---- */

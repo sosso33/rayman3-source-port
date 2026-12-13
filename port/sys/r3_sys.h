@@ -122,6 +122,9 @@ const char *R3SYS_DataDir(void);
 const char *R3SYS_UserDir(void);
 const char *R3SYS_TempDir(void);
 char R3SYS_PathSeparator(void);
+/* 1 si szPath est un chemin absolu de l'hôte (POSIX : « /… » ; PS Vita : périphérique en minuscules puis « : »,
+ * « ux0:… », « app0:… » ; un volume Mac du jeu comme « Rayman3: » n'en est pas un) */
+int R3SYS_PathIsAbsolute(const char *szPath);
 
 /* Ouvre une adresse web dans le navigateur de l'hôte (ShellExecute du jeu : site du jeu) ; 1 si lancé */
 int R3SYS_OpenUrl(const char *szUrl);

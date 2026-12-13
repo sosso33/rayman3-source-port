@@ -110,6 +110,18 @@ int R3_bHostPath(const char *szGamePath, char *szHost, size_t ulHost)
 
     if (szGamePath == NULL || ulHost == 0)
         return 0;
+    /* chemin déjà traduit (dans le dossier des données ou de l'utilisateur de l'hôte) : gardé tel quel. Sur la Vita,
+     * « ux0:data/… » serait sinon pris pour un chemin Mac (volume « ux0 ») et redoublé. */
+    {
+        const char *a2_szBase[2] = {R3SYS_DataDir(), R3SYS_UserDir()};
+        for (int i = 0; i < 2; i++) {
+            size_t n = strlen(a2_szBase[i]);
+            if (n > 1 && strncmp(szGamePath, a2_szBase[i], n) == 0 && (szGamePath[n] == '/' || szGamePath[n] == '\0')) {
+                snprintf(szHost, ulHost, "%s", szGamePath);
+                return 1;
+            }
+        }
+    }
     r3_vNormalize(szGamePath, szVirt, sizeof szVirt);
     if (strncasecmp(szVirt, szRoot, ulRoot) == 0 && (szVirt[ulRoot] == '\\' || szVirt[ulRoot] == '\0')) {
         szRest = szVirt + ulRoot;

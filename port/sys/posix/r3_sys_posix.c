@@ -461,6 +461,7 @@ const char *R3SYS_TempDir(void)
 }
 
 char R3SYS_PathSeparator(void) { return '/'; }
+int R3SYS_PathIsAbsolute(const char *szPath) { return szPath != NULL && szPath[0] == '/'; }
 
 /* ---- Navigateur ---- */
 #include <spawn.h>

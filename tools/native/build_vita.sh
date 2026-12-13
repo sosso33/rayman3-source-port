@@ -1,0 +1,66 @@
+#!/bin/sh
+# build_vita.sh [SORTIE] : le jeu natif pour la PS Vita (vitasdk) : SORTIE/rayman3.vpk (titre R3PORT001).
+# Mêmes parties que tools/native/build.sh (macOS), avec les dorsaux de la Vita : couche système vita, hôte vita,
+# rendu gxm, son null (pour l'instant), films null, chargeur aux tables ARMv7. Les _Static_assert de taille restent
+# actifs : les dispositions 32 bits de l'original tiennent sur la Vita. Alias (fonctions de même code) :
+# build/native_aliases.txt, passés à l'éditeur de liens GNU par --defsym.
+# Données : à copier sur la console dans ux0:data/rayman3 (dossier Data du jeu Mac : GAMEDATABIN, Videos…).
+set -u
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+O=${1:-$ROOT/build/vita}
+VITASDK=${VITASDK:-$HOME/vitasdk}
+PATH="$VITASDK/bin:$PATH"
+CC=arm-vita-eabi-gcc
+TITLE=R3PORT001
+JOBS=${JOBS:-8}
+OPT=${R3_OPT:--O2}
+ARCH="-mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard"
+OPTSAFE="-fno-strict-aliasing -fwrapv -fno-delete-null-pointer-checks -ffp-contract=off"
+GAME_FLAGS="$ARCH -c $OPT $OPTSAFE -DR3_NATIVE -funsigned-char -fno-builtin -w -I $ROOT/src"
+PORT_FLAGS="$ARCH -c $OPT $OPTSAFE -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -I $ROOT/port"
+rm -rf "$O"; mkdir -p "$O/obj"
+: > "$O/compile.log"
+
+# une ligne par fichier : drapeaux (jeu, colle, portage, chargeur), source, objet
+{
+    for f in "$ROOT"/src/*/*.c; do
+        rel=${f#$ROOT/}; echo "jeu $f $O/obj/$(echo "$rel" | tr / _).o"
+    done
+    for f in "$ROOT"/port/glue/*.c; do
+        echo "colle $f $O/obj/port_glue_$(basename "$f").o"
+    done
+    for f in "$ROOT"/port/*.c "$ROOT"/port/sys/vita/*.c "$ROOT"/port/host/vita/*.c "$ROOT"/port/render/common/*.c \
+             "$ROOT"/port/render/gxm/*.c "$ROOT"/port/sound/null/*.c "$ROOT"/port/video/common/*.c \
+             "$ROOT"/port/video/null/*.c; do
+        echo "portage $f $O/obj/port_$(basename "$(dirname "$f")")_$(basename "$f").o"
+    done
+    for f in "$ROOT"/port/loader/r3_loader.c "$ROOT"/port/loader/r3_loader_rules.c "$ROOT"/port/loader/r3_loader_tables_armv7.c; do
+        echo "chargeur $f $O/obj/port_loader_$(basename "$f").o"
+    done
+} > "$O/files.txt"
+
+export CC GAME_FLAGS PORT_FLAGS ARCH OPT ROOT O
+xargs -P "$JOBS" -L 1 sh -c '
+    case "$0" in
+        jeu) $CC $GAME_FLAGS "$1" -o "$2" ;;
+        colle) $CC $GAME_FLAGS "$1" -o "$2" ;;
+        portage) $CC $PORT_FLAGS "$1" -o "$2" ;;
+        chargeur) $CC $ARCH -c -O2 -Wall -Wextra -I "$ROOT/port/loader" "$1" -o "$2" ;;
+    esac > "$2.log" 2>&1 || echo "ÉCHEC $1"
+' < "$O/files.txt" > "$O/failures.txt"
+cat "$O"/obj/*.log >> "$O/compile.log" 2>/dev/null; rm -f "$O"/obj/*.log
+echo "compilation : $(grep -c ÉCHEC "$O/failures.txt") échec(s) sur $(wc -l < "$O/files.txt" | tr -d ' ') fichiers"
+[ -s "$O/failures.txt" ] && { head -5 "$O/failures.txt"; exit 1; }
+
+DEFSYM=$(awk '{printf " -Wl,--defsym,%s=%s", $1, $2}' "$ROOT/build/native_aliases.txt")
+LIBS="-lpng -ljpeg -lz -lm -lSceGxm_stub -lSceDisplay_stub -lSceShaccCg_stub_weak -lSceCtrl_stub -lScePower_stub \
+      -lSceRtc_stub -lSceAppMgr_stub -lSceLibKernel_stub"
+# shellcheck disable=SC2086
+$CC $ARCH -Wl,-q -Wl,--wrap=_write_r "$O"/obj/*.o $DEFSYM $LIBS -o "$O/rayman3.elf" 2> "$O/link.log" \
+    || { echo "édition de liens : échec ($O/link.log)"; grep -o "undefined reference to \`[^']*'" "$O/link.log" | sort | uniq -c | sort -rn | head -20; exit 1; }
+echo "édition de liens réussie"
+vita-elf-create "$O/rayman3.elf" "$O/rayman3.velf" > "$O/velf.log" 2>&1 || { echo "vita-elf-create : échec"; tail -5 "$O/velf.log"; exit 1; }
+vita-make-fself -s "$O/rayman3.velf" "$O/eboot.bin" >/dev/null
+vita-mksfoex -s TITLE_ID=$TITLE "Rayman 3 (portage)" "$O/param.sfo"
+vita-pack-vpk -s "$O/param.sfo" -b "$O/eboot.bin" "$O/rayman3.vpk" >/dev/null
+echo "$O/rayman3.vpk ($TITLE, $(($(wc -c < "$O/rayman3.vpk") / 1024)) Ko)"

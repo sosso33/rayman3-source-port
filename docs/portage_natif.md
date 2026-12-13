@@ -1315,6 +1315,43 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
 - Avec ce dorsal, tout `port/` (hors rendu, hôte, son et films, à écrire pour la Vita) et la colle compilent pour la
   Vita, sauf les deux outils de mise au point qui chargent l'exécutable d'origine (`dlopen`, macOS seulement).
 
+## Le jeu sur Vita : hôte, construction, premiers lancements (2026-12-13)
+
+- **Hôte Vita** (`port/host/vita/r3_host_vita.c`) : écran 960 × 544 (l'affichage est fait par le rendu GXM ; la
+  « fenêtre » est un jeton non nul, une poignée nulle étant un échec pour le jeu) ; commandes présentées comme une
+  manette DirectInput dans l'ordre des réglages par défaut du jeu, relevés par `R3_DUMP_CONTROLS=1` : △ 0 vue libre,
+  ○ 1 grimace, ✕ 2 saut, □ 3 tir, L 4 roulade, R 5 pas de côté, SELECT 8 aide, START 11 menu, sticks en axes X/Y et
+  Z/Rz, croix en chapeau ; la croix donne aussi les flèches du clavier et ✕ la touche Entrée (menus). Processeur à
+  444 MHz, GPU à 222 MHz, pas de mise en veille. Tas de 192 Mo, pile du fil principal 4 Mo.
+- **Journal** : `ux0:data/rayman3/user/r3.log`. Avec la bibliothèque C de vitasdk, chaque fil a ses flux standard
+  (`__getreent`) et ils ne mènent nulle part (stdout sur le descripteur 0, stderr fermé) ; rouvrir ou remplacer
+  `stdout` ne change pas ce qu'écrit `printf`. Le fil principal reçoit le fichier comme flux standard, les écritures
+  des autres fils sur les descripteurs 0 à 2 sont interceptées (`--wrap=_write_r`). **Variables d'environnement** :
+  lignes `CLÉ=VALEUR` de `ux0:data/rayman3/user/env.txt` (ex. `R3_RENDER_STATS=1`, `R3_LOADER_VERBOSE=1`).
+- **Réglages par défaut sur Vita** : 960 × 544, textures 16 bits, plein écran (`port/win32_config.c`).
+- **Construction** : `tools/native/build_vita.sh` → `build/vita/rayman3.vpk` (titre R3PORT001, 1,6 Mo) : 314
+  fichiers en 26 s, `_Static_assert` de taille actifs (les dispositions 32 bits tiennent), alias de fonctions par
+  `--defsym`. Les deux diagnostics des objets AGO3 (`r3_ago3.c`, `r3_agocheck.c`) se compilent aussi (`r3_dladdr.h` :
+  sans table des symboles, adresses brutes). Données : dossier `Data` du jeu Mac dans `ux0:data/rayman3`.
+  `tools/native/vita3k_jeu.sh` lance le jeu dans Vita3K (données en liens symboliques, lecture seule).
+- **Chemins** : un chemin déjà traduit pour l'hôte (« ux0:data/… ») était pris pour un chemin Mac (volume « ux0 »)
+  et redoublé (`ux0:data/rayman3/data/rayman3/Videos`) : `R3_bHostPath` garde tel quel un chemin qui commence par le
+  dossier des données ou de l'utilisateur ; `R3SYS_PathIsAbsolute` (couche système) remplace le test `[0] == '/'`.
+- **Chargeur en 32 bits, deux trous comblés** (invisibles au banc des 62 zones, dont la référence avait les mêmes) :
+  une structure dont la disposition native est celle du fichier n'était jamais recopiée sur ARMv7 (0 type à
+  recopier), et le jeu la lit en place dans le tampon de la zone avec ses mots pointeurs du fichier : table des
+  langues de `FON_g_stGeneral` à 0x520c (textes nuls, menus), liste des familles parcourue avec un type aberrant
+  (8,6 millions de lectures nulles). Désormais, sur une cible 32 bits, toute structure qui contient un pointeur est
+  recopiée et traduite comme en 64 bits (`translate.py`, `need` ; 173 types), et chaque mot relogé restant dans le
+  tampon (hors unité, ou unité de 4 octets) y reçoit son adresse native, comme le relogement de l'original
+  (`bulk`, miroir `inplace_ptrs` dans `translate.py`, liste `r3l_debug_inplace_slots` pour le banc). Vérifié :
+  ARMv7 sous Vita3K 62/62 zones Mac identiques à la référence, arm64 inchangé (62/62).
+- **Sous Vita3K** : le jeu démarre, charge le fixe et le menu, affiche à ~55–60 images/s émulées (~400 dessins par
+  image), 27 nuanceurs compilés puis repris du cache, mémoire vidéo 17 Mo sur 64, principale 21 sur 37. Restant :
+  après ~3 000 images au menu, la caméra standard (« StdCamer ») passe dans `fn_vDynamInit` avec une dynamique nulle
+  (lecture et écriture à l'adresse 8 que Vita3K tolère, que la console ne tolérerait pas) ; la dynamique est libérée
+  (`fn_v_DynamicFree`) et pas recréée ; pas reproduit sur macOS en 5 400 images. À suivre.
+
 ## Rendu GXM pour la Vita : premier jet (2026-12-13)
 
 - **Textures 16 bits gardées** : l'interface de rendu laisse passer les formats 16 bits de Direct3D (R5G6B5,

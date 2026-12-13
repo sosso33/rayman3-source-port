@@ -74,10 +74,12 @@ static void r3n_vPrintStats(const char *szName, const r3l_zone *z)
         return;
     st = r3l_zone_stats(z);
     printf("[chargeur] %s : %u octets, %u pointeurs, %u externes, arène %lu, %u unités, %u répertoire, "
-           "%u orphelins, %u événements sonores (%u dans le vrac), %u rejets, %.0f ms\n",
+           "%u orphelins, %u événements sonores (%u dans le vrac), %u rejets, %.0f ms ; pointeurs 0xcdcdcdcd %u, "
+           "non relogés %u, relogés dans un scalaire %u, réécrits en place %u\n",
            szName, st->file_size, st->pointers, st->externals, (unsigned long)st->arena_size, st->units,
            st->dir_pointers, st->orphans, st->sound_events, st->sound_vrac, st->walk_rejects,
-           st->ms_walk + st->ms_units + st->ms_translate + st->ms_bulk);
+           st->ms_walk + st->ms_units + st->ms_translate + st->ms_bulk, st->cdcd, st->unreloc, st->reloc_in_scalar,
+           st->inplace);
 }
 
 void R3N_fn_vCheckFix(void);
@@ -221,6 +223,48 @@ void *R3N_fn_pvAddrAt(const char *p_cCursor)
 
 void R3N_fn_vCheckFixReads(void);
 
+/* Mise au point (R3_DUMP_TABLES=1) : tables lues en place dans les zones, à comparer entre cibles (arm64, ARMv7) :
+ * textes (FON_g_stGeneral) après le fixe, listes des types d'objets (GAM_g_stObjectTypes) après le niveau */
+#include "../../src/fon/fon.h"
+#include "../../src/gam/gam_engine_struct.h"
+extern FON_tdstGeneral FON_g_stGeneral;
+extern char GAM_g_stObjectTypes[];
+typedef struct R3N_tdstTypeElement {          /* tdstObjectTypeElement (src/ai_engine/objects.c) */
+    struct R3N_tdstTypeElement *hNext;
+    void *hPrev, *hFather;
+    char *szName;
+    ubiU8 ucPriority, ucPermanentId;
+} R3N_tdstTypeElement;
+typedef struct { R3N_tdstTypeElement *hFirst, *hLast; ubiS32 lNumber; } R3N_tdstTypeList;
+void R3N_fn_vDumpTables(ubiU32 ulArea)
+{
+    if (ulArea == 0) {
+        const FON_tdstGeneral *g = &FON_g_stGeneral;
+        printf("[textes] %u langues, table %p, divers %p, langue courante %u\n", (unsigned)g->uwNbLanguages,
+               (void *)g->d_stLanguages, (void *)g->p_stMiscTexts, (unsigned)GAM_g_stEngineStructure.ucCurrentLanguage);
+        for (unsigned i = 0; g->d_stLanguages != NULL && i < g->uwNbLanguages && i < 3; i++) {
+            const FON_tdstLanguageTexts *l = &g->d_stLanguages[i];
+            printf("[textes]   langue %u : %u textes, texte 0 « %.30s »\n", i, (unsigned)l->uwNbTexts,
+                   l->d_szTexts && l->d_szTexts[0] ? l->d_szTexts[0] : "");
+        }
+        return;
+    }
+    static const char *const a3_szList[3] = {"familles", "modèles", "personnages"};
+    const R3N_tdstTypeList *a3 = (const R3N_tdstTypeList *)GAM_g_stObjectTypes;
+    for (int k = 0; k < 3; k++) {
+        const R3N_tdstTypeElement *e = a3[k].hFirst;
+        int n = 0;
+        printf("[types] %s : %d annoncés, premier %p", a3_szList[k], (int)a3[k].lNumber, (const void *)e);
+        while (e != NULL && n < 5000) {
+            if (n < 3)
+                printf(" « %.24s »/%u", e->szName ? e->szName : "?", (unsigned)e->ucPermanentId);
+            e = e->hNext;
+            n++;
+        }
+        printf(" ; %d parcourus\n", n);
+    }
+}
+
 /* Événements sonores d'une zone de MNC (0 : fixe ; 1 : niveau, transition comprise) */
 void R3N_fn_vResolveSoundEvents(ubiU32 ulArea)
 {
@@ -244,6 +288,8 @@ void R3N_fn_vResolveSoundEvents(ubiU32 ulArea)
     }
     if (ulArea == 0 && getenv("R3_LOADER_CHECK") != NULL)
         R3N_fn_vCheckFixReads();
+    if (getenv("R3_DUMP_TABLES") != NULL)
+        R3N_fn_vDumpTables(ulArea);
     if (r3n_bVerbose() || nVrac != 0)
         printf("[chargeur] événements sonores (%s) : %lu, %lu sans bloc, %lu non posés (champ de 4 octets)\n",
                ulArea == 0 ? "fixe" : "niveau", (unsigned long)n, (unsigned long)nNull, (unsigned long)nVrac);

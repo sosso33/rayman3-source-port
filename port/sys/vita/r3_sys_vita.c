@@ -542,6 +542,17 @@ const char *R3SYS_TempDir(void)
 }
 
 char R3SYS_PathSeparator(void) { return '/'; }
+int R3SYS_PathIsAbsolute(const char *szPath)
+{
+    const char *p = szPath;
+    if (p == NULL || !(*p >= 'a' && *p <= 'z'))
+        return 0;
+    while (*p >= 'a' && *p <= 'z')
+        p++;
+    while (*p >= '0' && *p <= '9')
+        p++;
+    return *p == ':';
+}
 
 /* Pas de navigateur lancé depuis le jeu (le lien du menu vers le site du jeu ne fait rien) */
 int R3SYS_OpenUrl(const char *szUrl)

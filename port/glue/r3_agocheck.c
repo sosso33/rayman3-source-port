@@ -12,7 +12,7 @@
  * d'arrondi, zones libres) ; un débordement d'objet dans le tas est alors signalé par ASan à l'écriture.
  */
 #include "../../src/ago/ago.h"
-#include <dlfcn.h>
+#include "r3_dladdr.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

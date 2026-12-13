@@ -1292,6 +1292,7 @@ int R3_bAdaptiveSync(void)
 
 /* Compteur d'images dans le titre de la fenêtre (réglage « ShowFPS » de Rayman3Port.ini, 0 par défaut ; aussi
  * r3 --set ShowFPS=1) : images présentées par seconde et durée moyenne, mis à jour deux fois par seconde. */
+void R3GLUE_vDumpControls(ubiU32 ulFrame);
 static void r3d_vShowFrameRate(void)
 {
     static int iOn = -1;
@@ -1368,6 +1369,7 @@ static DX8_HRESULT r3d_lPresent(IDirect3DDevice8 *p, const void *a, const void *
     R3TP_vEachFrame(d->ulFrame);   /* R3_TELEPORT, R3_DRIVERINFO (port/glue/r3_teleport.c) */
     R3TP_vDriverInfo(d->ulFrame);
     R3TP_vMirrors(d->ulFrame);
+    R3GLUE_vDumpControls(d->ulFrame);   /* R3_DUMP_CONTROLS (port/glue/r3_glue.c) */
     r3d_vCapture(d);
     r3d_bDebugViewTaken = 0;
     if (d->ulFrame == 60 || d->ulFrame == 600 || d->ulFrame % 3000 == 0)

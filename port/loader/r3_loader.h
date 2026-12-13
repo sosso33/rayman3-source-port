@@ -74,6 +74,7 @@ typedef struct r3l_stats {
     uint32_t orphans;        /* mots relogés hors unité et hors répertoire (non traduits) */
     uint32_t cdcd;           /* 0xcdcdcdcd dans un champ pointeur → NULL */
     uint32_t unreloc;        /* valeur non relogée non nulle dans un champ pointeur (sentinelles), étendue par zéros */
+    uint32_t inplace;        /* cible 32 bits : mots relogés réécrits en place dans le tampon (adresse native) */
     uint32_t reloc_in_scalar;/* mots relogés dans un champ scalaire ou inconnu (non traduits) */
     uint32_t sound_events, sound_vrac;
     uint32_t walk_rejects;   /* instances rejetées par le contrôle de forme */
@@ -134,6 +135,8 @@ size_t r3l_sound_events(const r3l_zone *z, const r3l_sound_event **out);
 int r3l_debug_unit(const r3l_zone *z, uint32_t i, uint32_t *st, uint32_t *en, uint32_t *unat, const char **type);
 /* Emplacements (décalages dans l'arène) des pointeurs écrits */
 size_t r3l_debug_pointer_slots(const r3l_zone *z, const uint32_t **slots);
+/* cible 32 bits : mots du tampon réécrits en place par l'adresse native (décalages) */
+size_t r3l_debug_inplace_slots(const r3l_zone *z, const uint32_t **slots);
 /* Pointeurs du répertoire : décalage du fichier et adresse native */
 size_t r3l_debug_dir(const r3l_zone *z, const uint32_t **offs, void *const **addrs);
 /* Pointeurs externes du niveau : (zone du mot, décalage, zone cible, décalage cible) ; adresse native du mot et

@@ -180,11 +180,27 @@ class Types:
         if p[0] == 'rec': return N[s.nk(p[1])][2] if s.nk(p[1]) in N else 1
         return max(1, s.sizeN(t))
     def need(s, rec):
-        """Disposition native différente de la disposition 32 bits (taille ou décalages) : à recopier."""
+        """À recopier : disposition native différente de la disposition 32 bits (taille ou décalages) ; sur une
+        cible 32 bits, aussi toute structure qui contient un pointeur. Sans cela, une telle structure restait dans le
+        tampon de la zone avec les mots pointeurs du fichier (le jeu la lit en place : textes, listes des familles
+        sur la Vita) ; recopiée, ses pointeurs sont traduits comme en 64 bits, chemin validé par le jeu."""
         if rec not in s._need:
             r2 = s.parse(rec)[1]; a = s.L.get(r2); b = N.get(s.nk(r2))
-            s._need[rec] = bool(a and b) and (a[0] != b[0] or [f[0] for f in a[1]] != [f[0] for f in b[1]])
+            s._need[rec] = bool(a and b) and (a[0] != b[0] or [f[0] for f in a[1]] != [f[0] for f in b[1]]
+                                               or (P == 4 and s.has_ptr(rec)))
         return s._need[rec]
+    def has_ptr(s, t, seen=None):
+        """Le type t contient-il un pointeur (champ, tableau, structure incluse) ?"""
+        seen = set() if seen is None else seen
+        p = s.parse(t)
+        if p[0] in ('ptr', 'fn'): return True
+        if p[0] == 'arr': return s.has_ptr(p[1], seen)
+        if p[0] == 'rec':
+            r2 = p[1]
+            if r2 in seen or r2 not in s.L: return False
+            seen.add(r2)
+            return any(s.has_ptr(f[1], seen) for f in s.L[r2][1])
+        return False
     def fields(s, rec):
         """Champs appariés (décalage 32, type 32, décalage natif, type natif, nom)."""
         a = s.L[rec][1]; b = N[s.nk(rec)][1]
@@ -706,6 +722,25 @@ class Zone:
             if o < s.dirend or (c and c[1] == 'racine'): s.dirtab[o] = s.ptrval(o, 'répertoire')
             else: s.orphans.append(o)
 
+    # -- cible 32 bits : mots relogés réécrits en place (miroir de la fin de bulk, port/loader/r3_loader.c) --
+    def inplace_ptrs(s):
+        """Chaque mot relogé (.ptr) hors des unités, ou qui est à lui seul une unité de 4 octets, reçoit dans le
+        tampon son adresse native (valeur de l'arène, ou traduction du décalage) : le jeu lit en place les blocs dont
+        la disposition 32 bits est la native."""
+        s.inplace = 0
+        if P != 4: return
+        for o in sorted(s.PTR):
+            if o & 3 or o + 4 > s.n: continue
+            i = s.unit_of(o)
+            if i is not None and i >= 0:
+                st, en, t = s.units[i]
+                if st != o or en != o + 4 or isinstance(t, tuple): continue
+                v = s.arena[s.unat[i]:s.unat[i] + 4]
+            else:
+                v = struct.pack('<I', s.ptrval(o, 'en place') & 0xffffffff)
+            s.native[o:o + 4] = v
+            s.inplace += 1
+
     # -- auto-vérification --
     def verify(s):
         """1) relecture champ par champ de chaque unité ; 2) retraduction native → 32 bits dans l'ordre du fichier."""
@@ -901,7 +936,7 @@ def main():
     for r in order:                       # unités et arènes de toutes les zones d'abord (tables croisées)
         t0 = time.time(); Z.append(Zone(r, zones)); print(f'  {r} : walk + unités {time.time() - t0:.1f} s', file=sys.stderr)
     for z in Z:
-        t0 = time.time(); z.build_bulk(); z.build_arena(); z.verify(); z.dsg_fix_descs(); z.sound_events()
+        t0 = time.time(); z.build_bulk(); z.build_arena(); z.verify(); z.inplace_ptrs(); z.dsg_fix_descs(); z.sound_events()
         print(f'  {z.rel} : traduction + vérification {time.time() - t0:.1f} s', file=sys.stderr)
     if '--dump' in sys.argv: dump(sys.argv[sys.argv.index('--dump') + 1], Z, zones)
     R = Z[-1].report()
