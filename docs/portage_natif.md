@@ -1315,6 +1315,31 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
 - Avec ce dorsal, tout `port/` (hors rendu, hôte, son et films, à écrire pour la Vita) et la colle compilent pour la
   Vita, sauf les deux outils de mise au point qui chargent l'exécutable d'origine (`dlopen`, macOS seulement).
 
+## Rendu GXM pour la Vita : premier jet (2026-12-13)
+
+- **Textures 16 bits gardées** : l'interface de rendu laisse passer les formats 16 bits de Direct3D (R5G6B5,
+  X1R5G5B5, A1R5G5B5, A4R4G4B4 : `R3REN_TEX_FMT_…`, `R3REN_TextureFormatSupported`). L'émulation Direct3D
+  (`port/glue/d3d8.c`) les envoie tels quels quand le dorsal les accepte, sinon les convertit en B8G8R8A8 comme avant
+  (Vulkan, null : inchangés, rendu macOS vérifié). Sur Vita, les textures du mode 16 bits prennent moitié moins de
+  place.
+- **Dorsal** `port/render/gxm/` : `r3_render_gxm.c` (mémoire du GPU en deux bassins découpés par listes de trous,
+  libérations différées de trois images ; anneaux de sommets et d'index par image en vol, attente par notifications ;
+  trois tampons d'affichage et file d'affichage de libgxm ; une scène par cible, profondeur chargée et rangée à chaque
+  scène ; textures linéaires avec niveaux réduits ; cibles de rendu avec leur profondeur ; effacements par
+  quadrilatères ; état fixe appliqué seulement quand il change) et `r3_gxm_shaders.c` (nuanceurs Cg écrits selon
+  l'état, calculs repris de `r3_fixed.vert` et `r3_fixed.frag`, mais tout ce que l'état fixe est écrit en dur ;
+  compilés par `libshacccg.suprx` chargé depuis `ur0:data`, gardés dans `R3SYS_UserDir()/shaders`).
+- **Banc de rendu** `tools/native/rentest.c`, le même pour tous les dorsaux : effacements, sommets transformés ou non,
+  quatre formats de texture, modulation, test alpha, fusion, deuxième étage, éclairage, brouillard, profondeur, sens
+  des faces. Référence macOS (Vulkan hors écran) : `tools/native/build_rentest.sh` → `build/rentest/rentest.png`.
+  Vita : `tools/native/build_rentest_vita.sh`, `tools/native/vita3k_rentest.sh`.
+- **État** : compile et se lie pour la Vita sans avertissement ; sous Vita3K, démarrage de libgxm, mémoire,
+  affichage, relecture et PNG fonctionnent. Aucun dessin n'est encore vérifié : Vita3K n'a pas le compilateur de
+  nuanceurs. Il faut copier `ur0:data/libshacccg.suprx` de la console dans le stockage de Vita3K
+  (`~/Library/Application Support/Vita3K/rayman3-fs/ur0/data/`) ; ce fichier de Sony ne va jamais dans le dépôt.
+- Points à vérifier au premier dessin : disposition des niveaux réduits des textures linéaires (`R3_GXM_NOMIPS=1`
+  pour l'écarter), sens des faces (`R3_GXM_CULL_SWAP=1`), demi-point de Direct3D, couleurs des formats 16 bits.
+
 ## Budget mémoire pour la Vita (2026-12-13)
 
 Mesuré sur macOS (arm64), dans les réglages de la Vita (`--set Width=960 --set Height=544 --set BitDepth=16`),

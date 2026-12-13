@@ -5,13 +5,15 @@
  * (port/glue/d3d8.c) garde les ressources en mémoire et l'état du périphérique, et traduit ses appels vers cette
  * interface. Dorsals (port/render/<R3_RENDER>/, choisi par tools/native/build.sh) :
  *   null   : rien n'est dessiné ; compte les appels (exécution sans affichage) ;
- *   vulkan : Vulkan 1.1 (MoltenVK sous macOS) ; la fenêtre et la surface viennent de l'hôte (port/host/r3_host.h).
+ *   vulkan : Vulkan 1.1 (MoltenVK sous macOS) ; la fenêtre et la surface viennent de l'hôte (port/host/r3_host.h) ;
+ *   gxm    : PS Vita (libgxm), nuanceurs Cg écrits selon l'état et compilés sur la console, gardés en cache.
  * Aucun code hors d'un dorsal n'appelle une API graphique.
  *
  * Conventions :
  *   - matrices de Direct3D (vecteur ligne : v' = v × M), 16 flottants rangés ligne par ligne ;
- *   - couleurs 0xAARRGGBB (D3DCOLOR) ; textures en B8G8R8A8 (octets B, G, R, A : D3DFMT_A8R8G8B8 en mémoire) ;
- *     l'émulation convertit les autres formats avant R3REN_TextureUpdate ;
+ *   - couleurs 0xAARRGGBB (D3DCOLOR) ; textures en B8G8R8A8 (octets B, G, R, A : D3DFMT_A8R8G8B8 en mémoire), ou
+ *     dans un format 16 bits si le dorsal l'accepte (R3REN_TextureFormatSupported) ; l'émulation convertit les
+ *     autres formats avant R3REN_TextureUpdate ;
  *   - énumérations de Direct3D 8 gardées telles quelles dans l'état (D3DBLEND_…, D3DCMP_…, D3DTOP_…, D3DTA_…,
  *     D3DTADDRESS_…, D3DTEXF_…, D3DCULL_…, D3DSTENCILOP_…, D3DPT_…) : leurs valeurs sont celles du SDK ;
  *   - coordonnées d'écran (sommets déjà transformés, rectangles) en points du tampon arrière, origine en haut à
@@ -32,9 +34,17 @@ void R3REN_Shutdown(void);
 /* ---- Textures (et cibles de rendu) ---- */
 typedef uint32_t R3REN_Texture;                 /* 0 : aucune */
 #define R3REN_TEX_RENDERTARGET 0x1u              /* peut servir de cible (R3REN_SetRenderTarget) */
+/* Format des points (bits 8 à 11 de ulFlags ; toujours B8G8R8A8 pour une cible) : les formats 16 bits sont des mots
+ * de 16 bits de l'hôte rangés comme ceux de Direct3D (D3DFMT_R5G6B5, X1R5G5B5, A1R5G5B5, A4R4G4B4 : rouge en haut).
+ * Un dorsal qui garde ces formats tels quels économise la moitié de la mémoire des textures du mode 16 bits (PS Vita :
+ * U5U6U5, U1U5U5U5, U4U4U4U4) ; les autres répondent 0 et reçoivent du B8G8R8A8. */
+#define R3REN_TEX_FMT_SHIFT 8
+#define R3REN_TEX_FMT_MASK (0xFu << R3REN_TEX_FMT_SHIFT)
+enum { R3REN_FMT_B8G8R8A8, R3REN_FMT_R5G6B5, R3REN_FMT_X1R5G5B5, R3REN_FMT_A1R5G5B5, R3REN_FMT_A4R4G4B4 };
+int R3REN_TextureFormatSupported(uint32_t eFormat);   /* 1 : R3REN_TextureCreate et R3REN_TextureUpdate l'acceptent */
 R3REN_Texture R3REN_TextureCreate(uint32_t ulWidth, uint32_t ulHeight, uint32_t ulLevels, uint32_t ulFlags);
-/* Remplace un rectangle du niveau ulLevel : points B8G8R8A8, ulPitch octets par ligne. Prise en compte par les
- * dessins qui suivent. */
+/* Remplace un rectangle du niveau ulLevel : points dans le format de la texture, ulPitch octets par ligne. Prise en
+ * compte par les dessins qui suivent. */
 void R3REN_TextureUpdate(R3REN_Texture hTex, uint32_t ulLevel, uint32_t ulX, uint32_t ulY, uint32_t ulWidth,
                          uint32_t ulHeight, const void *p_vPixels, uint32_t ulPitch);
 void R3REN_TextureDestroy(R3REN_Texture hTex);

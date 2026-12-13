@@ -249,6 +249,7 @@ typedef struct r3d_tdstTexture {
     ubiU32 eFormat, ulUsage, ePool, ulLevels;
     r3d_tdstSurface *a_p_stLevel[R3D_C_lMaxLevels];
     R3REN_Texture hRen;                    /* texture de la couche de rendu */
+    ubiU32 eRenFormat;                     /* R3REN_FMT_… des points envoyés (B8G8R8A8 : convertis) */
 } r3d_tdstTexture;
 
 static const IDirect3DTexture8Vtbl r3d_stTextureVtbl;
@@ -353,8 +354,14 @@ static r3d_tdstTexture *r3d_p_stNewTexture(ubiU32 ulWidth, ubiU32 ulHeight, ubiU
         h = h > 1 ? h / 2 : 1;
     }
     t->ulLevels = n;
+    /* formats 16 bits gardés tels quels si la couche de rendu les accepte (D3DFMT_R5G6B5 23, X1R5G5B5 24,
+     * A1R5G5B5 25, A4R4G4B4 26) */
+    if (!(ulUsage & 1u) && eFormat >= 23 && eFormat <= 26 &&
+        R3REN_TextureFormatSupported(R3REN_FMT_R5G6B5 + (eFormat - 23)))
+        t->eRenFormat = R3REN_FMT_R5G6B5 + (eFormat - 23);
     t->hRen = R3REN_TextureCreate(ulWidth ? ulWidth : 1, ulHeight ? ulHeight : 1, n,
-                                  (ulUsage & 1u) ? R3REN_TEX_RENDERTARGET : 0);   /* D3DUSAGE_RENDERTARGET */
+                                  ((ulUsage & 1u) ? R3REN_TEX_RENDERTARGET : 0) |   /* D3DUSAGE_RENDERTARGET */
+                                  t->eRenFormat << R3REN_TEX_FMT_SHIFT);
     return t;
 }
 
@@ -571,7 +578,7 @@ static void r3d_vSyncTexture2(r3d_tdstTexture *t)
                 R3REN_WritePNG(szPath, a_ulDump, s->ulWidth, s->ulHeight, s->ulWidth * 4);
             }
         }
-        if (s->eFormat == 21)              /* A8R8G8B8 : déjà dans l'ordre B, G, R, A */
+        if (s->eFormat == 21 || t->eRenFormat != R3REN_FMT_B8G8R8A8)   /* A8R8G8B8 (B, G, R, A) ou 16 bits gardés */
             R3REN_TextureUpdate(t->hRen, l, 0, 0, s->ulWidth, s->ulHeight, s->p_ucBits, s->ulPitch);
         else {
             if (n > ulTmpSize) {

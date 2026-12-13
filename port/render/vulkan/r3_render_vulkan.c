@@ -546,6 +546,9 @@ static r3v_tdstTexture *r3v_p_stTex(R3REN_Texture h)
     return &g.a_stTex[h - 1];
 }
 
+/* Seul le B8G8R8A8 : l'émulation convertit les formats 16 bits */
+int R3REN_TextureFormatSupported(uint32_t eFormat) { return eFormat == R3REN_FMT_B8G8R8A8; }
+
 R3REN_Texture R3REN_TextureCreate(uint32_t ulWidth, uint32_t ulHeight, uint32_t ulLevels, uint32_t ulFlags)
 {
     r3v_tdstTexture *t = NULL;
