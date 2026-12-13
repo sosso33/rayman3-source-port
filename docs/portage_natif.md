@@ -1356,6 +1356,12 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
   détruite puis réinitialisée sans dynamique. Clang (macOS) ne le fait pas. **Correction** : taille réelle (20) sous
   `R3_NATIVE` (asmdiff : 0 modifiée), et `-fno-aggressive-loop-optimizations` pour toute la construction Vita (le code
   décompilé a d'autres tableaux de taille 1). Vérifié : 9 600 images en 200 s sous Vita3K, aucun accès invalide.
+- **Premier lancement sur la console : `sceGxmInitialize` en échec** (mémoire insuffisante). Le tas newlib de 192 Mo
+  est réservé au démarrage dans la mémoire principale de l'application ; sans mode étendu, il ne restait pas de quoi
+  loger le tampon de paramètres de GXM (16 Mo) ni les réserves du rendu. Vita3K ne borne pas la mémoire (166 Mo
+  encore libres après le tas). **Correction** : `ATTRIBUTE2=12` dans `param.sfo` (mémoire principale étendue).
+  Le journal donne désormais la mémoire libre au départ (principale, cdram, phycont), le code d'erreur de
+  `sceGxmInitialize` et tout bloc refusé.
 
 ## Rendu GXM pour la Vita : premier jet (2026-12-13)
 

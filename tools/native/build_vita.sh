@@ -63,6 +63,7 @@ $CC $ARCH -Wl,-q -Wl,--wrap=_write_r "$O"/obj/*.o $DEFSYM $LIBS -o "$O/rayman3.e
 echo "édition de liens réussie"
 vita-elf-create "$O/rayman3.elf" "$O/rayman3.velf" > "$O/velf.log" 2>&1 || { echo "vita-elf-create : échec"; tail -5 "$O/velf.log"; exit 1; }
 vita-make-fself -s "$O/rayman3.velf" "$O/eboot.bin" >/dev/null
-vita-mksfoex -s TITLE_ID=$TITLE "Rayman 3 (portage)" "$O/param.sfo"
+# ATTRIBUTE2=12 : mémoire principale étendue (tas de 192 Mo + GXM)
+vita-mksfoex -s TITLE_ID=$TITLE -d ATTRIBUTE2=12 "Rayman 3 (portage)" "$O/param.sfo"
 vita-pack-vpk -s "$O/param.sfo" -b "$O/eboot.bin" "$O/rayman3.vpk" >/dev/null
 echo "$O/rayman3.vpk ($TITLE, $(($(wc -c < "$O/rayman3.vpk") / 1024)) Ko)"

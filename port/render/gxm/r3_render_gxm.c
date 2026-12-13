@@ -59,8 +59,11 @@ static void *r3g_p_vMemBlock(SceKernelMemBlockType eType, uint32_t ulSize, int i
     void *p = NULL;
     ulSize = eType == SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW ? R3G_ALIGN(ulSize, 256u << 10) : R3G_ALIGN(ulSize, 4u << 10);
     *p_uid = sceKernelAllocMemBlock("r3gpu", eType, ulSize, NULL);
-    if (*p_uid < 0)
+    if (*p_uid < 0) {
+        fprintf(stderr, "[gxm] bloc de %u Ko (type 0x%08x) refusé : 0x%08x\n", (unsigned)(ulSize >> 10), (unsigned)eType,
+                (unsigned)*p_uid);
         return NULL;
+    }
     sceKernelGetMemBlockBase(*p_uid, &p);
     if (iGpuAttr && sceGxmMapMemory(p, ulSize, (SceGxmMemoryAttribFlags)iGpuAttr) < 0) {
         sceKernelFreeMemBlock(*p_uid);
@@ -1444,6 +1447,7 @@ static int r3g_bInitContext(void)
 {
     SceGxmInitializeParams stInit;
     SceGxmContextParams stCtx;
+    int lErr;
     SceUID uid;
     unsigned ulUsseOffset;
     void *p_vVdm, *p_vVertex, *p_vFragment, *p_vUsse;
@@ -1453,8 +1457,13 @@ static int r3g_bInitContext(void)
     stInit.displayQueueCallback = r3g_vDisplayCallback;
     stInit.displayQueueCallbackDataSize = sizeof(r3g_tdstDisplayData);
     stInit.parameterBufferSize = SCE_GXM_DEFAULT_PARAMETER_BUFFER_SIZE;
-    if (sceGxmInitialize(&stInit) < 0) {
-        fprintf(stderr, "[gxm] sceGxmInitialize a échoué\n");
+    if ((lErr = sceGxmInitialize(&stInit)) < 0) {
+        SceKernelFreeMemorySizeInfo stFree;
+
+        stFree.size = sizeof stFree;
+        sceKernelGetFreeMemorySize(&stFree);
+        fprintf(stderr, "[gxm] sceGxmInitialize a échoué (0x%08x) ; libre : principale %d Ko, cdram %d Ko, phycont %d Ko\n",
+                (unsigned)lErr, stFree.size_user >> 10, stFree.size_cdram >> 10, stFree.size_phycont >> 10);
         return 0;
     }
     p_vVdm = r3g_p_vMemBlock(SCE_KERNEL_MEMBLOCK_TYPE_USER_RW_UNCACHE, SCE_GXM_DEFAULT_VDM_RING_BUFFER_SIZE,

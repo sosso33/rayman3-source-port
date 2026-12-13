@@ -26,8 +26,12 @@
 
 #include <psp2/ctrl.h>
 #include <psp2/kernel/processmgr.h>
+#include <psp2/kernel/sysmem.h>
 #include <psp2/power.h>
 
+/* tas : pointe mesurée à 113-124 Mo en 64 bits pendant les chargements (docs/portage_natif.md) ; la mémoire étendue
+ * (ATTRIBUTE2=12 dans param.sfo, build_vita.sh) laisse la place au tampon de paramètres de GXM et aux réserves du
+ * rendu. Sans elle, 192 Mo de tas faisaient échouer sceGxmInitialize sur la console (Vita3K ne borne pas la mémoire). */
 int _newlib_heap_size_user = 192 * 1024 * 1024;
 unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
 
@@ -67,6 +71,15 @@ int R3HOST_Init(void)
         setvbuf(f, NULL, _IONBF, 0);
         __getreent()->_stdout = __getreent()->_stderr = f;
         r3hv_p_stLog = f;
+    }
+    {
+        SceKernelFreeMemorySizeInfo stFree;
+
+        stFree.size = sizeof stFree;
+        if (sceKernelGetFreeMemorySize(&stFree) >= 0)
+            fprintf(stderr, "[vita] mémoire libre au départ : principale %d Ko, cdram %d Ko, phycont %d Ko (tas %d Mo)\n",
+                    stFree.size_user >> 10, stFree.size_cdram >> 10, stFree.size_phycont >> 10,
+                    _newlib_heap_size_user >> 20);
     }
     /* variables d'environnement de mise au point (pas d'environnement sur la console) : lignes « CLÉ=VALEUR » de
      * R3SYS_UserDir()/env.txt (« # » : commentaire) */
