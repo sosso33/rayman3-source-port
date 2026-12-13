@@ -1672,3 +1672,13 @@ enregistré : avant de libérer la mémoire d'un tampon de sommets (`port/glue/d
 Mode direct par défaut pour l'instant. Banc à phases : `R3_BENCH_PHASES=direct,mt` (après `R3_BENCH_WARMUP` images,
 600 par défaut), `R3_BENCH` images par phase, un bilan par phase (`bench_<variante>_<phase>.csv.txt`). Vita3K : les deux
 modes tournent sans accès invalide.
+
+**Fil de rendu sur la console** (banc Wood_10, phases direct puis mt) : 23,13 → 18,81 ms par image en médiane
+(−19 %) ; dessins sur le fil du jeu 7,29 → 2,68 ms. (La zone « échange » du profileur chevauche la limite d'image :
+ses valeurs ne disent rien, la durée d'image fait foi.) Désormais : fil de rendu actif par défaut sur la Vita
+(`R3_RENDER_MT=0` pour les appels directs), jeu sur le cœur 0 et fil de rendu sur le cœur 1
+(`R3SYS_ThreadSetCore`, `R3SYS_ThreadSetCurrentCore`, sans effet au Mac), état identique au dernier envoyé non
+renvoyé par la couche D3D. Blocage trouvé sous Vita3K : à la fin d'un film, `R3VID_Close` libérait les images du
+décodeur pendant que le fil de rendu exécutait encore des dessins qui les lisaient (le jeu restait figé au film
+suivant) ; le lecteur appelle `R3REN_Finish` avant. Alerte au journal si le fil de rendu n'a pas fini une image en
+2 s. Variante « fm » (`R3_GLI_EXTRA`) : code d'affichage du jeu (src/gli) en calcul flottant libre.

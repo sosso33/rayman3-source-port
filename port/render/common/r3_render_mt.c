@@ -2,11 +2,11 @@
  * port/render/common/r3_render_mt.c — fil de rendu : la couche de rendu (r3_render.h) devant un dorsal renommé en
  * R3RENB_… (r3_render_backend.h). Construite seulement avec R3_RENDER_MT_BUILD=1 (PS Vita).
  *
- * Mode multifil (R3_RENDER_MT=1, ou R3RENMT_vSetEnabled) : le fil du jeu enregistre ses appels dans un tampon de
+ * Mode multifil (par défaut ; R3_RENDER_MT=0 l'arrête, R3RENMT_vSetEnabled) : le fil du jeu enregistre ses appels dans un tampon de
  * commandes ; à R3REN_Present, le tampon passe au fil de rendu, qui l'exécute sur le dorsal pendant que le jeu
  * prépare l'image suivante (une image d'avance au plus). Sur la Vita, le jeu n'occupe qu'un cœur sur trois : la
  * traduction des dessins et libgxm (~7 ms par image au banc Wood_10) passent sur un autre.
- * Mode direct (défaut, ou R3_RENDER_MT=0) : chaque appel est exécuté tout de suite, comme sans cette couche.
+ * Mode direct (R3_RENDER_MT=0) : chaque appel est exécuté tout de suite, comme sans cette couche.
  *
  * Données : tout ce que le jeu peut réécrire avant l'exécution est copié dans le tampon de commandes (état, matrices,
  * disposition des sommets, rectangles, points des textures, sommets et index transitoires ou de tampons réécrits
@@ -55,6 +55,7 @@ static R3SYS_Mutex *r3rm_p_stLock;
 static R3SYS_Cond *r3rm_p_stCond;
 static volatile int r3rm_iPending = -1;          /* tampon confié au fil de rendu (-1 : aucun) */
 static volatile int r3rm_bStop, r3rm_bStopped;
+static volatile uint32_t r3rm_ulBusyTag;          /* commande en cours dans le fil de rendu (mise au point) */
 
 static void *r3rm_p_vAlloc(size_t ulSize)
 {
@@ -114,6 +115,7 @@ static void r3rm_vReplay(r3rm_tdstArena *a)
     while (o < a->ulUsed) {
         r3rm_tdstCmd *c = (r3rm_tdstCmd *)(a->p + o);
         uint8_t *d = (uint8_t *)(c + 1);
+        r3rm_ulBusyTag = c->ulTag;
         switch (c->ulTag) {
         case R3RM_SETSTATE: r3rm_vState((const R3REN_State *)d); break;
         case R3RM_SETXFORM: R3RENB_SetTransform(*(const uint32_t *)d, (const float *)(d + 8)); break;
@@ -195,20 +197,29 @@ static void r3rm_vThread(void *p_vUnused)
 /* Attend que le fil de rendu ait fini le tampon qu'il exécute */
 static void r3rm_vWaitIdle(void)
 {
+    int iWaits = 0;
     R3SYS_MutexLock(r3rm_p_stLock);
-    while (r3rm_iPending >= 0)
+    while (r3rm_iPending >= 0) {
         R3SYS_CondWaitMs(r3rm_p_stCond, r3rm_p_stLock, 100);
+        if (++iWaits == 20)
+            fprintf(stderr, "[rendu mt] attente du fil de rendu depuis 2 s (commande %u)\n", (unsigned)r3rm_ulBusyTag);
+    }
     R3SYS_MutexUnlock(r3rm_p_stLock);
 }
 
 /* Confie le tampon enregistré au fil de rendu (après la fin du précédent) et enregistre dans l'autre */
 static void r3rm_vHandOff(void)
 {
+    int iWaits = 0;
     if (r3rm_a2_stArena[r3rm_iRec].ulUsed == 0)
         return;
     R3SYS_MutexLock(r3rm_p_stLock);
-    while (r3rm_iPending >= 0)
+    while (r3rm_iPending >= 0) {
         R3SYS_CondWaitMs(r3rm_p_stCond, r3rm_p_stLock, 100);
+        if (++iWaits == 20)
+            fprintf(stderr, "[rendu mt] le fil de rendu n'a pas fini son image depuis 2 s (commande %u)\n",
+                    (unsigned)r3rm_ulBusyTag);
+    }
     r3rm_iPending = r3rm_iRec;
     R3SYS_CondBroadcast(r3rm_p_stCond);
     R3SYS_MutexUnlock(r3rm_p_stLock);
@@ -246,10 +257,13 @@ int R3REN_Init(void *p_vHostWindow, uint32_t ulWidth, uint32_t ulHeight, int bFu
     p_stThread = r3rm_p_stLock && r3rm_p_stCond ? R3SYS_ThreadCreate(r3rm_vThread, NULL, 1u << 20) : NULL;
     if (p_stThread != NULL) {
         extern void (*R3PROF_p_fnSetRenderMT)(int bEnabled);   /* port/r3_prof.c : phases du banc d'essai */
+        R3SYS_ThreadSetCore(p_stThread, 1);   /* le jeu reste sur le cœur 0 */
+        R3SYS_ThreadSetCurrentCore(0);
         R3SYS_ThreadDetach(p_stThread);
         R3PROF_p_fnSetRenderMT = R3RENMT_vSetEnabled;
         r3rm_bStarted = 1;
-        R3RENMT_vSetEnabled(s != NULL && s[0] == '1');
+        /* actif par défaut (banc Wood_10 sur la console : 23,1 → 18,8 ms par image) ; R3_RENDER_MT=0 : appels directs */
+        R3RENMT_vSetEnabled(s == NULL || s[0] != '0');
     } else
         fprintf(stderr, "[rendu mt] fil de rendu non créé : appels directs\n");
     return 1;

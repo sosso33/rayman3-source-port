@@ -28,6 +28,7 @@
 #include <psp2/kernel/error.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/threadmgr.h>
+#include <psp2/kernel/cpu.h>
 #include <psp2/rtc.h>
 
 #define R3SYS_VITA_C_szDataDir "ux0:data/rayman3"
@@ -86,6 +87,16 @@ R3SYS_Thread *R3SYS_ThreadCreate(void (*p_fnEntry)(void *), void *p_vArg, size_t
 void R3SYS_ThreadDetach(R3SYS_Thread *p_stThread) { free(p_stThread); }
 uint32_t R3SYS_ThreadCurrentId(void) { return (uint32_t)sceKernelGetThreadId(); }
 void R3SYS_ThreadYield(void) { sceKernelDelayThread(0); }
+void R3SYS_ThreadSetCore(R3SYS_Thread *p_stThread, int iCore)
+{
+    if (p_stThread != NULL && iCore >= 0 && iCore <= 2)
+        sceKernelChangeThreadCpuAffinityMask(p_stThread->uidThread, SCE_KERNEL_CPU_MASK_USER_0 << iCore);
+}
+void R3SYS_ThreadSetCurrentCore(int iCore)
+{
+    if (iCore >= 0 && iCore <= 2)
+        sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_USER_0 << iCore);
+}
 
 /* ---- Verrous et conditions ----
  * Une condition LwCond est liée à son verrou dès sa création, alors que l'interface crée la condition seule : elle

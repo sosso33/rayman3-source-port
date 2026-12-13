@@ -14,7 +14,8 @@ VITASDK=${VITASDK:-$HOME/vitasdk}
 PATH="$VITASDK/bin:$PATH"
 CC=arm-vita-eabi-gcc
 # Variantes (bancs d'essai côte à côte, mêmes données) : R3_TITLE (identifiant, 9 caractères), R3_TAG (nom des bilans
-# de R3_BENCH : bench_<tag>.csv), R3_OPT, R3_ARCH_EXTRA (ex. -marm)
+# de R3_BENCH : bench_<tag>.csv), R3_OPT, R3_ARCH_EXTRA (ex. -marm), R3_GLI_EXTRA (options du seul code
+# d'affichage du jeu, src/gli : ex. calcul flottant libre, dont les écarts d'arrondi ne touchent que l'image)
 TITLE=${R3_TITLE:-R3PORT001}
 TAG=${R3_TAG:-jeu}
 JOBS=${JOBS:-8}
@@ -60,10 +61,11 @@ rm -rf "$O"; mkdir -p "$O/obj"
     done
 } > "$O/files.txt"
 
-export CC GAME_FLAGS PORT_FLAGS ARCH OPT ROOT O
+R3_GLI_EXTRA=${R3_GLI_EXTRA:-}
+export CC GAME_FLAGS PORT_FLAGS ARCH OPT ROOT O R3_GLI_EXTRA
 xargs -P "$JOBS" -L 1 sh -c '
     case "$0" in
-        jeu) $CC $GAME_FLAGS "$1" -o "$2" ;;
+        jeu) case "$1" in */src/gli/*) $CC $GAME_FLAGS $R3_GLI_EXTRA "$1" -o "$2" ;; *) $CC $GAME_FLAGS "$1" -o "$2" ;; esac ;;
         colle) $CC $GAME_FLAGS "$1" -o "$2" ;;
         portage) $CC $PORT_FLAGS "$1" -o "$2" ;;
         rendu) $CC $PORT_FLAGS -include "$ROOT/port/render/common/r3_render_backend.h" "$1" -o "$2" ;;

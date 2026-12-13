@@ -468,6 +468,7 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
     free(a_wAudio);
     R3REN_TextureDestroy(hTex);
     R3D_vEndExternalDisplay();
+    R3REN_Finish();                      /* fil de rendu : plus aucun dessin ne lit les images du décodeur */
     R3VID_Close(p_stMovie);
     return 1;
 }

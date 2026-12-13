@@ -34,6 +34,10 @@ R3SYS_Thread *R3SYS_ThreadCreate(void (*p_fnEntry)(void *), void *p_vArg, size_t
 void R3SYS_ThreadDetach(R3SYS_Thread *p_stThread);
 uint32_t R3SYS_ThreadCurrentId(void);
 void R3SYS_ThreadYield(void);
+/* Cœur préféré (0, 1, 2…) d'un fil (avant R3SYS_ThreadDetach) ou du fil appelant ; sans effet là où le système ne le
+ * permet pas (macOS). PS Vita : le jeu sur le cœur 0, le fil de rendu sur le 1 (port/render/common/r3_render_mt.c). */
+void R3SYS_ThreadSetCore(R3SYS_Thread *p_stThread, int iCore);
+void R3SYS_ThreadSetCurrentCore(int iCore);
 
 /* Pile minimale des fils du jeu : GLI_vSendEITToSpriteGenerator garde 426 Ko sur la pile, comme l'original.
  * PS Vita : 1 Mo, la mémoire de la console est comptée (le fil principal reçoit la sienne par

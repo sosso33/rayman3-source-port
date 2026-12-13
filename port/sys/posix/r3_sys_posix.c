@@ -72,6 +72,8 @@ uint32_t R3SYS_ThreadCurrentId(void)
 }
 
 void R3SYS_ThreadYield(void) { sched_yield(); }
+void R3SYS_ThreadSetCore(R3SYS_Thread *p_stThread, int iCore) { (void)p_stThread; (void)iCore; }   /* indicatif */
+void R3SYS_ThreadSetCurrentCore(int iCore) { (void)iCore; }
 
 R3SYS_Mutex *R3SYS_MutexCreate(int bRecursive)
 {

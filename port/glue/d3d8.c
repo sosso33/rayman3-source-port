@@ -771,6 +771,9 @@ static float r3d_fXScaleOfDraw(const r3d_tdstDevice *d, const R3REN_Draw *st)
 }
 
 /* État compact (états de rendu et d'étages de texture du périphérique), textures liées envoyées si modifiées */
+static R3REN_State r3d_stLastState;          /* dernier état envoyé par r3d_vSendState */
+static int r3d_bLastStateValid;
+
 static void r3d_vSendState(r3d_tdstDevice *d)
 {
     const ubiU32 *rs = d->a256_ulRenderState;
@@ -846,6 +849,12 @@ static void r3d_vSendState(r3d_tdstDevice *d)
         if (g->eColorOp == 1)              /* D3DTOP_DISABLE : les étages suivants sont ignorés */
             break;
     }
+    /* état identique au dernier envoyé : rien à renvoyer (le dorsal le garde) ; oublié quand un autre appelant pose
+     * son propre état (films : R3D_vBeginExternalDisplay) */
+    if (r3d_bLastStateValid && memcmp(&st, &r3d_stLastState, sizeof st) == 0)
+        return;
+    r3d_stLastState = st;
+    r3d_bLastStateValid = 1;
     R3REN_SetState(&st);
 }
 
@@ -1538,6 +1547,7 @@ void R3D_vBeginExternalDisplay(ubiU32 *p_ulWidth, ubiU32 *p_ulHeight)
     }
     stFull.ulWidth = *p_ulWidth = d->ulWidth;
     stFull.ulHeight = *p_ulHeight = d->ulHeight;
+    r3d_bLastStateValid = 0;               /* le lecteur de films pose son propre état */
     R3REN_SetRenderTarget(0);
     R3REN_SetViewport(&stFull);
 }
