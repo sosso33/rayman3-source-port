@@ -1,7 +1,7 @@
 """Dispositions natives (arm64 macOS, -DR3_NATIVE) de toutes les structures de src/, par clang, comme layouts.py le fait
 pour i386 (mêmes noms de structures, même format : nom -> [taille, [[décalage, type, nom], ...]]), plus l'alignement :
 build/loader_layouts_arm64.json = {nom: [taille, champs, alignement]}.
-  python3 tools/loader/native_layouts.py [--target=x86_64-apple-macos11]
+  python3 tools/loader/native_layouts.py [--target=x86_64-apple-macos11 | --target=armv7a-none-eabi (Vita)]
 Utilisé par translate.py (traducteur de référence des zones vers la disposition native)."""
 import subprocess, re, json, glob, sys, os
 from concurrent.futures import ThreadPoolExecutor
@@ -11,6 +11,11 @@ S = os.path.normpath(os.path.join(ROOT, 'src'))
 SDK = "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk"
 TARGET = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--target=')), 'arm64-apple-macos11')
 ARCH = TARGET.split('-')[0]
+# Vita (ARMv7, 32 bits) : --target=armv7a-none-eabi, en-têtes de vitasdk (newlib) au lieu du SDK de macOS
+if ARCH.startswith('armv7'):
+    ARCH = 'armv7'
+    SDK = os.path.expanduser(os.environ.get('VITASDK', '~/vitasdk')) + '/arm-vita-eabi'
+INCLUDE = ["-I/opt/homebrew/include"] if 'apple' in TARGET else ["-isystem", SDK + "/include"]
 
 
 def parse(text):
@@ -37,7 +42,7 @@ def parse(text):
 
 
 def one(f):
-    r = subprocess.run([CL, f"--target={TARGET}", "-DR3_NATIVE", "-isysroot", SDK, "-I/opt/homebrew/include",
+    r = subprocess.run([CL, f"--target={TARGET}", "-DR3_NATIVE", "-isysroot", SDK, *INCLUDE,
                         "-fsyntax-only", "-funsigned-char", "-w", "-I", S,
                         "-Xclang", "-fdump-record-layouts-complete", "-Xclang", "-fdump-record-layouts-canonical", f],
                        capture_output=True, text=True)

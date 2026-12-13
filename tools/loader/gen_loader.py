@@ -347,10 +347,11 @@ def main():
     h += ['', '#endif', '']
     open(os.path.join(OUT, 'r3_loader_tables.h'), 'w').write('\n'.join(h))
 
-    garde = {'arm64': '__aarch64__', 'x86_64': '__x86_64__'}.get(CIBLE)
+    garde = {'arm64': '__aarch64__', 'x86_64': '__x86_64__', 'armv7': '__arm__'}.get(CIBLE)
+    taille_ptr = 4 if CIBLE == 'armv7' else 8
     c = [f'/* r3_loader_tables_{CIBLE}.c — {gen}. */', '#include "r3_loader_int.h"', '']
     if garde: c += [f'#if !defined({garde})', f'#error "tables du chargeur générées pour {CIBLE}"', '#endif']
-    c += ['_Static_assert(sizeof(void *) == 8, "chargeur natif : cible 64 bits");', '']
+    c += [f'_Static_assert(sizeof(void *) == {taille_ptr}, "chargeur natif : pointeurs de {taille_ptr} octets");', '']
     c.append(f'const char r3l_strings[{len(pool)}] =')
     s = pool.decode('latin-1')
     chunk = 100
