@@ -2,7 +2,8 @@
 # build_vita.sh [SORTIE] : le jeu natif pour la PS Vita (vitasdk) : SORTIE/rayman3.vpk (titre R3PORT001).
 # Mêmes parties que tools/native/build.sh (macOS), avec les dorsaux de la Vita : couche système vita, hôte vita,
 # rendu gxm, son R3_SOUND (sdl3 par défaut : SDL3 réduite au son, construite par build_sdl3_vita.sh ; null : silence),
-# films null, chargeur aux tables ARMv7. Les _Static_assert de taille restent
+# films R3_VIDEO (avplayer par défaut : SceAvPlayer, films de tools/video/convert_films.sh dans
+# ux0:data/rayman3/films ; null : films sautés), chargeur aux tables ARMv7. Les _Static_assert de taille restent
 # actifs : les dispositions 32 bits de l'original tiennent sur la Vita. Alias (fonctions de même code) :
 # build/native_aliases.txt, passés à l'éditeur de liens GNU par --defsym.
 # Données : à copier sur la console dans ux0:data/rayman3 (dossier Data du jeu Mac : GAMEDATABIN, Videos…).
@@ -16,6 +17,7 @@ TITLE=R3PORT001
 JOBS=${JOBS:-8}
 OPT=${R3_OPT:--O2}
 R3_SOUND=${R3_SOUND:-sdl3}
+R3_VIDEO=${R3_VIDEO:-avplayer}
 SDL3=$ROOT/build/vita-deps/sdl3
 SND_INC=""; SND_LIBS=""
 if [ "$R3_SOUND" = sdl3 ]; then
@@ -42,7 +44,7 @@ rm -rf "$O"; mkdir -p "$O/obj"
     done
     for f in "$ROOT"/port/*.c "$ROOT"/port/sys/vita/*.c "$ROOT"/port/host/vita/*.c "$ROOT"/port/render/common/*.c \
              "$ROOT"/port/render/gxm/*.c "$ROOT"/port/sound/"$R3_SOUND"/*.c "$ROOT"/port/video/common/*.c \
-             "$ROOT"/port/video/null/*.c; do
+             "$ROOT"/port/video/"$R3_VIDEO"/*.c; do
         echo "portage $f $O/obj/port_$(basename "$(dirname "$f")")_$(basename "$f").o"
     done
     for f in "$ROOT"/port/loader/r3_loader.c "$ROOT"/port/loader/r3_loader_rules.c "$ROOT"/port/loader/r3_loader_tables_armv7.c; do
@@ -64,7 +66,9 @@ echo "compilation : $(grep -c ÉCHEC "$O/failures.txt") échec(s) sur $(wc -l < 
 [ -s "$O/failures.txt" ] && { head -5 "$O/failures.txt"; exit 1; }
 
 DEFSYM=$(awk '{printf " -Wl,--defsym,%s=%s", $1, $2}' "$ROOT/build/native_aliases.txt")
-LIBS="-lpng -ljpeg -lz -lm -lSceGxm_stub -lSceDisplay_stub -lSceShaccCg_stub_weak -lSceCtrl_stub -lScePower_stub \
+VID_LIBS=""
+[ "$R3_VIDEO" = avplayer ] && VID_LIBS="-lSceAvPlayer_stub -lSceSysmodule_stub"
+LIBS="$VID_LIBS -lpng -ljpeg -lz -lm -lSceGxm_stub -lSceDisplay_stub -lSceShaccCg_stub_weak -lSceCtrl_stub -lScePower_stub \
       -lSceRtc_stub -lSceAppMgr_stub -lSceLibKernel_stub"
 # shellcheck disable=SC2086
 $CC $ARCH -Wl,-q -Wl,--wrap=_write_r "$O"/obj/*.o $DEFSYM $SND_LIBS $LIBS -o "$O/rayman3.elf" 2> "$O/link.log" \

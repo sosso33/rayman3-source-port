@@ -1381,6 +1381,21 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
   des appels de libgxm comptés et journalisés ; `R3_GXM_SRC=1` écrit le source des nuanceurs à côté du cache ;
   `R3_GXM_TEX32=1` force les textures en 32 bits (mise au point). Vérifié par l'utilisateur sous Vita3K : affichage
   correct.
+- **Films : version HD convertie, image décodée par le matériel.** La version HD (PS3/XBLA) a 11 des 20 films en
+  Bink 1280×720 à 30 i/s, cinq pistes de son dans l'ordre du PC (corrélation des enveloppes : 1,000 sur la
+  diagonale, kna60) ; il lui manque les petits films (balloon, brkplier, bulb, crzplier, hammer, harry, james,
+  satyr, toilet), pris du PC (meilleurs que le Mac), et feral, zonic (propres au Mac). `tools/video/convert_films.sh
+  SORTIE HD [PC] [MAC]` produit `<nom>.mp4` (H.264 Main 3.1 sans son, 960×544 noté 16:9 pour la HD et feral, 640×480
+  pour le PC, 320×240 pour zonic ; côtés multiples de 16) et le son en Ogg Vorbis, `<nom>_<langue + 1>.ogg` ou
+  `<nom>.ogg` : 213 Mo pour les 22 films. Le décodeur Bink de ffmpeg signale un bloc inconnu sur la dernière image
+  de quelques films HD (écartée, sans effet). Lecteur commun (`r3_movie.c`) : dossier des films (`FilmsDir` de
+  Rayman3Port.ini, `R3_VIDEO_FILMS_DIR`, ou « films » des données) cherché avant le PC, `.mp4` (+ `.ogg` de la
+  langue) puis `.bik` (les .bik HD s'y lisent tels quels au Mac). Dorsal `port/video/avplayer/` (Vita) : SceAvPlayer
+  pour l'image (NV12 converti en B8G8R8A8 sur le processeur, BT.601 ; `R3_AVP_VU=1` si U et V étaient inversés),
+  stb_vorbis (`port/third_party/stb_vorbis.c`, domaine public ou MIT) pour le son ; la poignée de SceAvPlayer est
+  une adresse (au-dessus de 0x80000000 : 0 seul est un échec). Sur la console : copier le dossier produit dans
+  `ux0:data/rayman3/films`. Vérifié : Vita3K (qui charge le vrai `libsceavplayer.suprx`) joue ubi (184 images, son
+  Ogg), feral, zonic ; Mac (ffmpeg) joue les mêmes fichiers et menu30 en langue 1 pendant Wood_10.
 
 ## Rendu GXM pour la Vita : premier jet (2026-12-13)
 

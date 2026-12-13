@@ -11,7 +11,12 @@
  *   - .bik PC (Bink, 320×400 : image 4:3 de 320×300 au centre ; une piste de son par langue, dans l'ordre des
  *     .smil). Meilleure image que le Mac : jouée à la place du film Mac quand un .bik de même nom (casse ignorée)
  *     se trouve dans le dossier des vidéos PC (réglage PCVideosDir de Rayman3Port.ini, ou variable R3_VIDEO_PC_DIR)
- *     ou à côté du film demandé ; VideoSource=mac (ou R3_VIDEO_SOURCE=mac) garde les films Mac.
+ *     ou à côté du film demandé ; VideoSource=mac (ou R3_VIDEO_SOURCE=mac) garde les films Mac ;
+ *   - films de la version HD ou convertis (prioritaires sur le PC) : dossier FilmsDir de Rayman3Port.ini, ou
+ *     R3_VIDEO_FILMS_DIR, ou dossier « films » des données. Y sont cherchés « <nom>.mp4 » (image ; son à part :
+ *     « <nom>_<langue + 1>.ogg », sinon « <nom>.ogg », sinon celui du .mp4), puis « <nom>.bik » (.bik HD 1280×720,
+ *     une piste par langue, dans l'ordre du PC). tools/video/convert_films.sh les produit pour la Vita (H.264 lu par
+ *     le décodeur matériel, son en Ogg Vorbis).
  * L'image occupe au centre de la fenêtre un rectangle à la forme du film (bandes noires autour) : 4:3 pour les films
  * Mac 320×240 et PC 320×400 (eux-mêmes avec leurs bandes), 16:9 pour feral.mov (1024×576). L'horloge est celle du son joué (images en retard sautées) ; sans son, celle du système.
  */
@@ -137,6 +142,33 @@ static int32_t r3mov_lLanguageTrack(char *szBase)
     return 0;
 }
 
+/* Film HD ou converti « szBase » de langue lTrack + 1 dans le dossier des films (FilmsDir, R3_VIDEO_FILMS_DIR, ou
+ * « films » des données) : image dans szVideo, son à part dans szAudio (vide : celui de l'image) ; 1 si trouvé. Sans
+ * effet avec VideoSource=mac. */
+static int r3mov_bFindFilm(const char *szBase, int32_t lTrack, char *szVideo, char *szAudio)
+{
+    char szSource[16], szDir[R3MOV_C_lPath], szName[R3MOV_C_lPath + 16];
+    r3mov_vSetting("R3_VIDEO_SOURCE", "VideoSource", szSource, sizeof szSource);
+    if (strcmp(szSource, "mac") == 0)
+        return 0;
+    r3mov_vSetting("R3_VIDEO_FILMS_DIR", "FilmsDir", szDir, sizeof szDir);
+    if (szDir[0] == '\0' && !r3mov_bFindDirNoCase(R3SYS_DataDir(), "films", szDir))
+        return 0;
+    szAudio[0] = '\0';
+    snprintf(szName, sizeof szName, "%s.mp4", szBase);
+    if (r3mov_bFindNoCase(szDir, szName, szVideo)) {
+        snprintf(szName, sizeof szName, "%s_%d.ogg", szBase, (int)lTrack + 1);
+        if (!r3mov_bFindNoCase(szDir, szName, szAudio)) {
+            snprintf(szName, sizeof szName, "%s.ogg", szBase);
+            if (!r3mov_bFindNoCase(szDir, szName, szAudio))
+                szAudio[0] = '\0';
+        }
+        return 1;
+    }
+    snprintf(szName, sizeof szName, "%s.bik", szBase);
+    return r3mov_bFindNoCase(szDir, szName, szVideo);
+}
+
 int R3MOV_bPcStandIn(const char *szHostPath)
 {
     char szDir[R3MOV_C_lPath], szBase[R3MOV_C_lPath], szBik[R3MOV_C_lPath];
@@ -146,7 +178,12 @@ int R3MOV_bPcStandIn(const char *szHostPath)
     r3mov_vSplit(szHostPath, szDir, szBase);
     if (r3mov_bEndsWithNoCase(szHostPath, ".smil"))
         r3mov_lLanguageTrack(szBase);
-    return r3mov_bFindBik(szDir, szBase, szBik);
+    if (r3mov_bFindBik(szDir, szBase, szBik))
+        return 1;
+    {
+        char szAudio[R3MOV_C_lPath];
+        return r3mov_bFindFilm(szBase, 0, szBik, szAudio);
+    }
 }
 
 /* Valeur de l'attribut src du premier élément <szTag …> du texte ; 1 si trouvé */
@@ -174,9 +211,9 @@ static int r3mov_bResolve(const char *szHostPath, char *szVideo, char *szAudio, 
         char szText[4096], szSrc[R3MOV_C_lPath];
         R3SYS_File *p_stFile = R3SYS_FileOpen(szHostPath, "rb");
         size_t ulRead;
-        if (p_stFile == NULL) {                /* données PC : pas de .smil, le .bik qui le remplace (R3MOV_bPcStandIn) */
+        if (p_stFile == NULL) {                /* données PC : pas de .smil, le film qui le remplace (R3MOV_bPcStandIn) */
             *p_lTrack = r3mov_lLanguageTrack(szBase);
-            return r3mov_bFindBik(szDir, szBase, szVideo);
+            return r3mov_bFindFilm(szBase, *p_lTrack, szVideo, szAudio) || r3mov_bFindBik(szDir, szBase, szVideo);
         }
         ulRead = R3SYS_FileRead(p_stFile, szText, sizeof szText - 1);
         R3SYS_FileClose(p_stFile);
@@ -188,7 +225,17 @@ static int r3mov_bResolve(const char *szHostPath, char *szVideo, char *szAudio, 
             snprintf(szAudio, R3MOV_C_lPath, "%s%s", szDir, szSrc);
         *p_lTrack = r3mov_lLanguageTrack(szBase);
     }
-    /* film PC de même nom */
+    /* film HD ou converti, puis film PC de même nom */
+    {
+        char szFilmVideo[R3MOV_C_lPath], szFilmAudio[R3MOV_C_lPath];
+        if (r3mov_bFindFilm(szBase, *p_lTrack, szFilmVideo, szFilmAudio)) {
+            snprintf(szVideo, R3MOV_C_lPath, "%s", szFilmVideo);
+            snprintf(szAudio, R3MOV_C_lPath, "%s", szFilmAudio);
+            if (szAudio[0] != '\0')
+                *p_lTrack = 0;
+            return 1;
+        }
+    }
     if (r3mov_bFindBik(szDir, szBase, szVideo))
         szAudio[0] = '\0';
     return 1;
