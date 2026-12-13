@@ -13,7 +13,7 @@ layout(set = 0, binding = 0, std140) uniform R3Uniforms {
     mat4 world, view, proj;
     mat4 texMat[4];
     vec4 viewport;          // x, y, largeur, hauteur (points de la cible)
-    vec4 target;            // largeur, hauteur de la cible
+    vec4 target;            // largeur, hauteur de la cible, facteur des abscisses (2D sur écran large)
     vec4 ambient;           // D3DRS_AMBIENT
     vec4 matDiffuse, matAmbient, matSpecular, matEmissive;   // matSpecular.w : puissance
     vec4 fog;               // début, fin, densité

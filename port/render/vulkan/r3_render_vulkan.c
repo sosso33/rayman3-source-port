@@ -1113,6 +1113,7 @@ static void r3v_vFillUniforms(r3v_tdstUniforms *u, const R3REN_VertexLayout *l)
     u->a4_fViewport[3] = (float)(g.stViewport.ulHeight ? g.stViewport.ulHeight : th);
     u->a4_fTarget[0] = (float)tw;
     u->a4_fTarget[1] = (float)th;
+    u->a4_fTarget[2] = s->fScreenXScale > 0.0f ? s->fScreenXScale : 1.0f;   /* r3_fixed.vert : target.z */
     r3v_vColor(u->a4_fAmbient, s->ulAmbient);
     memcpy(u->a4_fMatDiffuse, &g.stMaterial.stDiffuse, 16);
     memcpy(u->a4_fMatAmbient, &g.stMaterial.stAmbient, 16);

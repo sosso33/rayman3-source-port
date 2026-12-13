@@ -1273,6 +1273,25 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
 - pas de fuite : sur 2 minutes de Wood_10, le tas passe de 90,8 à 91,6 Mo par paliers puis reste stable (caches).
 - reste à voir : les petits blocs (45 Mo de pages « Malloc Small »).
 
+## Écran large : 3D élargie, 2D gardée en 4:3 (2026-12-13)
+
+- **3D** : déjà correcte. `GLI_xAdjustCameraToViewport2` (src/gli/gli_misc.c) compare le rapport hauteur/largeur de
+  la fenêtre à 4:3 (0,75) ; plus large, il garde l'angle vertical et élargit l'horizontal d'autant (« Hor+ ») ; rapports
+  de pixel à 1 (gld.c). Vérifié : l'image en 960×720 est exactement le centre de l'image en 1280×720.
+- **2D et objets superposés** : placés en proportion de l'écran, donc étirés de 33 % en 16:9 (compteur, logo, menus).
+  Presque toute la 2D est dessinée pendant la passe des objets superposés (`fn_vDisplayFix` : objets superposés 3D,
+  jauges, bitmaps, menu en jeu, bandes de cinéma, fondus) : relevé 165 000 dessins 2D dans cette passe contre 159
+  ailleurs au menu, 52 000 contre 1 500 en jeu. Une première correction par chemin 2D (sprites en pourcentage, en
+  pixels, rectangles) déréglait les menus, faits de 2D et d'objets 3D superposés posés dans le même espace étiré :
+  écartée.
+- **Correction** : pendant cette passe (`R3_FIX2D_BEGIN/END` autour de `fn_vDisplayFix`, src/main/main.c, vides hors
+  du natif ; assembleur PowerPC inchangé), la traduction Direct3D (`R3_vFix2DBegin`, `r3d_fXScaleOfDraw`,
+  port/glue/d3d8.c) pose `R3REN_State.fScreenXScale` = (4/3) / (largeur / hauteur), appliqué en fin de nuanceur de
+  sommets (`gl_Position.x *= target.z`, r3_fixed.vert) : 2D et objets superposés gardent ensemble leur composition
+  4:3, centrée ; un aplat sans texture de toute la largeur (fondu, bandes de cinéma) reste pleine largeur. Les menus
+  passent en 4:3 au centre avec des bandes noires ; le décor 3D de l'écran-titre et le jeu restent pleine largeur.
+  Réglage `Stretch2D` (Rayman3Port.ini, 0 par défaut) : 1 rend l'étirement d'origine.
+
 ## Données PC (2026-12-12)
 
 Le jeu natif se lance sur une installation PC : `R3_DATA_DIR` = son dossier (celui qui contient `Gamedatabin` et

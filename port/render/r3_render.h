@@ -80,6 +80,9 @@ typedef struct R3REN_State {
     uint32_t ulAmbient;                         /* D3DRS_AMBIENT */
     uint32_t ulTextureFactor;                   /* D3DRS_TEXTUREFACTOR */
     R3REN_Stage a_stStage[R3REN_C_lMaxStages];
+    /* abscisses d'écran multipliées autour du centre de la cible (2D et objets superposés sur écran large) ;
+     * 0 ou 1 : aucune */
+    float fScreenXScale;
 } R3REN_State;
 void R3REN_SetState(const R3REN_State *p_stState);
 

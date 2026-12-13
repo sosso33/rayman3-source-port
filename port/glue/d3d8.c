@@ -707,6 +707,56 @@ static float r3d_fBits(ubiU32 v)
     return f;
 }
 
+/* 2D sur écran large. Le jeu place sa 2D (compteurs, menus, textes) et ses objets superposés en proportion de
+ * l'écran : sur un écran plus large que 4:3, ils étaient étirés (la 3D, elle, élargit son champ). Pendant la passe des
+ * objets superposés (fn_vDisplayFix, src/main/main.c : R3_vFix2DBegin/End en natif), qui dessine presque toute la
+ * 2D, les abscisses d'écran sont ramenées vers le centre d'un facteur (4/3) / (largeur / hauteur) dans le nuanceur
+ * de sommets (R3REN_State.fScreenXScale) : 2D et objets superposés gardent ensemble leur composition 4:3, centrée.
+ * Exception : un aplat sans texture qui couvre (presque) toute la largeur (fondu, bandes de cinéma) reste pleine
+ * largeur. Réglage « Stretch2D » de Rayman3Port.ini : 1 rend l'étirement d'origine. */
+static int r3d_bInFix2D;
+static float r3d_fFix2DScale = 1.0f, r3d_fDrawXScale = 1.0f;
+
+void R3_vFix2DBegin(void)
+{
+    static int iStretch = -1;
+    const r3d_tdstDevice *d = r3d_p_stDevice ? R3D_M_DEV(r3d_p_stDevice) : NULL;
+    if (iStretch < 0)
+        iStretch = GetPrivateProfileIntA("Rayman3", "Stretch2D", 0, "\\Preferences\\Rayman3Port.ini") != 0;
+    r3d_bInFix2D = 0;
+    if (iStretch || d == NULL || d->ulHeight == 0)
+        return;
+    r3d_fFix2DScale = (4.0f / 3.0f) / ((float)d->ulWidth / (float)d->ulHeight);
+    r3d_bInFix2D = r3d_fFix2DScale < 0.999f;
+}
+
+void R3_vFix2DEnd(void)
+{
+    r3d_bInFix2D = 0;
+}
+
+/* Facteur d'un dessin de la passe des objets superposés : 1 pour un aplat sans texture de toute la largeur */
+static float r3d_fXScaleOfDraw(const r3d_tdstDevice *d, const R3REN_Draw *st)
+{
+    const R3REN_VertexLayout *l = st->p_stLayout;
+    const R3REN_Attrib *a = &l->a_stAttrib[R3REN_ATTR_POSITION];
+    float fMin = 1e30f, fMax = -1e30f;
+    if (!r3d_bInFix2D || d->p_stRenderTarget != d->p_stBackBuffer)
+        return 1.0f;
+    if (l->bPreTransformed && d->a8_p_vTexture[0] == NULL && st->a2_pvStream[a->ucStream] != NULL) {
+        for (ubiU32 i = 0; i < st->ulVertexCount; i++) {
+            float x;
+            memcpy(&x, (const ubiU8 *)st->a2_pvStream[a->ucStream] +
+                           (R3_size_t)(st->ulFirstVertex + i) * l->a2_uwStride[a->ucStream] + a->uwOffset, sizeof x);
+            fMin = x < fMin ? x : fMin;
+            fMax = x > fMax ? x : fMax;
+        }
+        if (fMax - fMin >= 0.98f * (float)d->ulWidth)
+            return 1.0f;
+    }
+    return r3d_fFix2DScale;
+}
+
 /* État compact (états de rendu et d'étages de texture du périphérique), textures liées envoyées si modifiées */
 static void r3d_vSendState(r3d_tdstDevice *d)
 {
@@ -754,6 +804,7 @@ static void r3d_vSendState(r3d_tdstDevice *d)
     st.eEmissiveSource = (ubiU8)rs[148];
     st.ulAmbient = rs[139];
     st.ulTextureFactor = rs[60];
+    st.fScreenXScale = r3d_fDrawXScale;   /* 2D sur écran large (R3_vFix2DBegin) */
     for (int i = 0; i < R3REN_C_lMaxStages; i++) {
         const ubiU32 *t = d->a8_32_ulTSS[i];
         R3REN_Stage *g = &st.a_stStage[i];
@@ -1076,6 +1127,7 @@ static void r3d_vSubmit(r3d_tdstDevice *d, ubiU32 ePrim, ubiU32 ulPrims, const v
         r3d_vStat("ds:mat", d->ulVertexShader, *(const ubiU32 *)&d->a68_ucMaterial[0], *(const ubiU32 *)&d->a68_ucMaterial[48]);
     }
     R3PROF_Begin(R3PROF_DESSINS);
+    r3d_fDrawXScale = r3d_fXScaleOfDraw(d, &st);
     r3d_vSendState(d);
     R3REN_Submit(&st);
     R3PROF_End(R3PROF_DESSINS);

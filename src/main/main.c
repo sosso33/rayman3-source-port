@@ -511,7 +511,9 @@ void fn_vOneTrame(void)
     CAM_fn_vActualizeAViewport(MAIN_C_lFixViewport);
     HIE_fn_vInitMatrixStack();
     HIE_fn_bInitCameraMatrixStack(&GAM_g_stEngineStructure.a_stViewportAttributes[MAIN_C_lFixViewport]);
+    R3_FIX2D_BEGIN();                  /* portage natif : 2D et objets superposés non étirés sur écran large */
     fn_vDisplayFix(MAIN_C_lFixViewport);
+    R3_FIX2D_END();
     fn_vClearPlayanimTempGeometricObjects();
     R3_PROF_END(AFFICHAGE);
     R3_PROF_BEGIN(ENTREES);

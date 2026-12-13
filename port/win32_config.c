@@ -48,6 +48,8 @@ static const r3_tdstSetting r3_a_stSettings[] = {
     {"FullScreen", "0", "plein écran (1) ou fenêtre (0) ; aussi Option+Entrée ou Cmd+Ctrl+F en jeu"},
     {"MaxFPS", "60", "limite du portage, images par seconde (0 : aucune ; le jeu garde FrameRateLimit, ci-dessous)"},
     {"ShowFPS", "0", "compteur d'images par seconde dans le titre de la fenêtre (1)"},
+    {"Stretch2D", "0", "2D (compteurs, menus, textes) étirée sur écran large comme à l'origine (1) ; 0 : gardée en\r\n"
+                       "; 4:3 au centre (la 3D, elle, voit plus large dans tous les cas)"},
     {"AdaptiveSync", "0", "synchronisation adaptative du jeu d'origine (1) : après une image lente, bride à 36 images/s\r\n"
                           "; pendant ~1,6 s ; 0 : cadence tenue par MaxFPS et la synchronisation verticale"},
     {"FrameRateLimit", "60", "limiteur de cadence du jeu lui-même (0 : aucun ; avec MaxFPS=0 : sans limite, pour des\r\n"

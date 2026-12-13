@@ -64,6 +64,17 @@ int sscanf(const char *szSrc, const char *szFormat, ...);
 #define R3_PROF_END(zone) ((void)0)
 #endif
 
+/* ---- 2D sur écran large (port/glue/d3d8.c) : passe des objets superposés, en natif seulement (rien pour le banc) ---- */
+#ifdef R3_NATIVE
+void R3_vFix2DBegin(void);
+void R3_vFix2DEnd(void);
+#define R3_FIX2D_BEGIN() R3_vFix2DBegin()
+#define R3_FIX2D_END() R3_vFix2DEnd()
+#else
+#define R3_FIX2D_BEGIN() ((void)0)
+#define R3_FIX2D_END() ((void)0)
+#endif
+
 /* ---- Fichiers ---- */
 #ifdef R3_NATIVE
 /* portage natif : fichiers servis par port/win32_files.c (chemins à la Windows, dossier courant virtuel) ; la

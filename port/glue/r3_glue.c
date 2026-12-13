@@ -146,6 +146,7 @@ static const char r3glue_c_szHelp[] =
     "                            la sienne, FrameRateLimit, et la synchronisation verticale reste active)\n"
     "  ShowFPS=0|1               compteur d'images par seconde dans le titre de la fenêtre\n"
     "  AdaptiveSync=0|1          synchronisation adaptative d'origine (1 : bride à 36 i/s après une image lente)\n"
+    "  Stretch2D=0|1             2D étirée sur écran large comme à l'origine (1) ; 0 : en 4:3 au centre\n"
     "  FrameRateLimit=N          limiteur de cadence du jeu lui-même (60 ; 0 : aucun). Sans limite du tout :\n"
     "                            --set MaxFPS=0 --set FrameRateLimit=0 et R3_VK_NOVSYNC=1 (mesures seulement :\n"
     "                            la logique du jeu n'est pas faite pour ces cadences)\n"

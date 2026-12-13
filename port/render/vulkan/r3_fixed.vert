@@ -142,6 +142,9 @@ void main()
                 vFog = clamp(exp(-(dist * u.fog.z) * (dist * u.fog.z)), 0.0, 1.0);
         }
     }
+    // abscisses ramenées vers le centre de la cible (2D et objets superposés gardés en 4:3 sur écran large,
+    // R3REN_State.fScreenXScale) ; 1 sinon
+    gl_Position.x *= u.target.z;
     vDiffuse = diff;
     vSpecular = spec;
     vTex0 = stageCoord(0, eyePos, eyeN);
