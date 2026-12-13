@@ -296,6 +296,10 @@ void R3GLUE_vDumpControls(ubiU32 ulFrame)
 {
     static int iOn = -1;
     void R3N_fn_vDumpTables(ubiU32 ulArea);   /* port/glue/r3_zones.c */
+    {
+        void R3PROF_vBenchFrame(unsigned long ulFrame);   /* port/r3_prof.c : banc d'essai (R3_BENCH) */
+        R3PROF_vBenchFrame(ulFrame);
+    }
     if (ulFrame == 200 && getenv("R3_DUMP_TABLES") != NULL)
         R3N_fn_vDumpTables(0), R3N_fn_vDumpTables(1);
     if (ulFrame == 200 && getenv("R3_DUMP_IPT") != NULL)

@@ -125,7 +125,15 @@ int R3PROF_bOn(void)
 {
     if (r3p_iOn < 0) {
         const char *sz = getenv("R3_PROF");
+        static char szBench[600];
         r3p_iOn = 0;
+#ifndef R3_BUILD_TAG
+#define R3_BUILD_TAG "jeu"
+#endif
+        if ((sz == NULL || *sz == '\0') && getenv("R3_BENCH") != NULL) {   /* banc d'essai : bilan par variante */
+            snprintf(szBench, sizeof szBench, "%s%cbench_%s.csv", R3SYS_UserDir(), R3SYS_PathSeparator(), R3_BUILD_TAG);
+            sz = szBench;
+        }
         if (sz != NULL && *sz != '\0') {
             r3p_p_stCsv = fopen(sz, "w");
             if (r3p_p_stCsv == NULL)
@@ -341,4 +349,18 @@ static void r3p_vWriteSummary(void)
     R3GLUE_vMmgReport(f);
     free(a_fTmp);
     fclose(f);
+}
+
+/* Banc d'essai (R3_BENCH=N) : le jeu quitte après N images ; le bilan du profileur (bench_<variante>.csv.txt dans le
+ * dossier de l'utilisateur, sans R3_PROF) est écrit à la sortie */
+void R3PROF_vBenchFrame(unsigned long ulFrame)
+{
+    static long lBench = -2;
+    if (lBench == -2)
+        lBench = getenv("R3_BENCH") != NULL ? atol(getenv("R3_BENCH")) : -1;
+    if (lBench > 0 && ulFrame >= (unsigned long)lBench) {
+        printf("[banc] %lu images : fin\n", ulFrame);
+        fflush(stdout);
+        exit(0);
+    }
 }

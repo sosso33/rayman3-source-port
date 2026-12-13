@@ -1636,3 +1636,10 @@ dorsal GXM :
 - **matrices dérivées** (monde × vue, × projection, normales) recalculées seulement quand monde, vue ou projection
   changent.
 La ligne de `R3_RENDER_STATS` donne les octets recopiés et lus dans le cache par image.
+
+**Banc d'essai (2026-12-13).** Deux parties libres ne se comparent pas à quelques pourcents près (test3 → test4 :
+médiane 17,7 → 18,0 ms sans changement notable ; la lecture unique des `getenv` des outils de mise au point, gênante
+au Mac, n'a rien changé sur la Vita, dont l'environnement est petit). `R3_BENCH=N` : le jeu quitte après N images, et
+sans `R3_PROF` le profileur écrit `bench_<variante>.csv(.txt)` dans le dossier de l'utilisateur. Avec `R3_LEVEL` et
+`R3_NO_VIDEO`, le même passage est rejoué à l'identique. `build_vita.sh` produit des variantes installables côte à
+côte (mêmes données) : `R3_TITLE` (identifiant), `R3_TAG` (nom de la variante), `R3_OPT`, `R3_ARCH_EXTRA`.

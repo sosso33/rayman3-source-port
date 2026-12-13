@@ -13,7 +13,10 @@ O=${1:-$ROOT/build/vita}
 VITASDK=${VITASDK:-$HOME/vitasdk}
 PATH="$VITASDK/bin:$PATH"
 CC=arm-vita-eabi-gcc
-TITLE=R3PORT001
+# Variantes (bancs d'essai côte à côte, mêmes données) : R3_TITLE (identifiant, 9 caractères), R3_TAG (nom des bilans
+# de R3_BENCH : bench_<tag>.csv), R3_OPT, R3_ARCH_EXTRA (ex. -marm)
+TITLE=${R3_TITLE:-R3PORT001}
+TAG=${R3_TAG:-jeu}
 JOBS=${JOBS:-8}
 OPT=${R3_OPT:--O2}
 R3_SOUND=${R3_SOUND:-sdl3}
@@ -25,12 +28,12 @@ if [ "$R3_SOUND" = sdl3 ]; then
     SND_INC="-I $SDL3/include"
     SND_LIBS="$SDL3/lib/libSDL3.a -lSceAudio_stub -lSceAudioIn_stub"
 fi
-ARCH="-mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard"
+ARCH="-mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard ${R3_ARCH_EXTRA:-}"
 # -fno-aggressive-loop-optimizations : le code décompilé déclare des tableaux de taille 1 pour des tables plus longues
 # (taille réelle dans ulNumber) ; GCC en tirait une borne de boucle (fn_bIsInFix ne regardait que le premier objet)
 OPTSAFE="-fno-strict-aliasing -fwrapv -fno-delete-null-pointer-checks -ffp-contract=off -fno-aggressive-loop-optimizations"
 GAME_FLAGS="$ARCH -c $OPT $OPTSAFE -DR3_NATIVE -funsigned-char -fno-builtin -w -I $ROOT/src"
-PORT_FLAGS="$ARCH -c $OPT $OPTSAFE -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -I $ROOT/port $SND_INC"
+PORT_FLAGS="$ARCH -c $OPT $OPTSAFE -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -I $ROOT/port $SND_INC -DR3_BUILD_TAG=\"$TAG\""
 rm -rf "$O"; mkdir -p "$O/obj"
 : > "$O/compile.log"
 
@@ -77,6 +80,8 @@ echo "édition de liens réussie"
 vita-elf-create "$O/rayman3.elf" "$O/rayman3.velf" > "$O/velf.log" 2>&1 || { echo "vita-elf-create : échec"; tail -5 "$O/velf.log"; exit 1; }
 vita-make-fself -s "$O/rayman3.velf" "$O/eboot.bin" >/dev/null
 # ATTRIBUTE2=12 : mémoire principale étendue (tas de 192 Mo + GXM)
-vita-mksfoex -s TITLE_ID=$TITLE -d ATTRIBUTE2=12 "Rayman 3 (portage)" "$O/param.sfo"
+NAME="Rayman 3 (portage)"
+[ "$TAG" != jeu ] && NAME="Rayman 3 ($TAG)"
+vita-mksfoex -s TITLE_ID=$TITLE -d ATTRIBUTE2=12 "$NAME" "$O/param.sfo"
 vita-pack-vpk -s "$O/param.sfo" -b "$O/eboot.bin" "$O/rayman3.vpk" >/dev/null
 echo "$O/rayman3.vpk ($TITLE, $(($(wc -c < "$O/rayman3.vpk") / 1024)) Ko)"
