@@ -1620,3 +1620,19 @@ et converti par la table du son du jeu (`SND_g_a_xIntToDecibel` : 90/127 par dé
 films du démarrage). Fenêtre en arrière-plan : film en pause, son compris (flux délié), horloges décalées de la
 durée de la pause ; le clic qui rend le focus ne passe pas le film. Licence : FFmpeg de Homebrew est construit en GPL ; pour une
 distribution, construire FFmpeg en LGPL avec les seuls décodeurs utiles (mpeg4, svq1, aac, mp3, pcm, bink, binkaudio).
+
+## Fluidité sur Vita, première passe (2026-12-13)
+
+Profil de la console (`R3_PROF`, 8 321 images de jeu) : 20,4 ms par image en médiane (≈ 49 images/s), 63 % des images
+au-delà de 17,5 ms. Processeur : affichage 15,2 ms (dont dessins 7,7 ms : `r3d_vSendState` + `R3REN_Submit`, ≈ 20 µs
+par dessin pour ~400 dessins ; le reste, ≈ 8 ms, est le code d'affichage du jeu), moteur 3,3 ms. Corrections du
+dorsal GXM :
+- **cache des tampons du jeu** : 93 % des octets de sommets d'une image viennent d'un tampon de version déjà vue
+  (mesure au Mac, Wood_10) ; chaque tampon (identité et version de `R3REN_Draw`) garde une copie dans la mémoire du
+  GPU, élargie, refaite à chaque nouvelle version, rendue au besoin (les moins récemment servies). Vita3K, Wood_10 :
+  163 Ko recopiés par image au lieu de ≈ 2,2 Mo (2 016 Ko lus dans le cache), 4 Mo de mémoire vidéo de plus ;
+- **clés des programmes** : hachage par mots de 32 bits (au lieu de FNV 64 bits octet par octet) et dernière clé de
+  chaque table retenue ;
+- **matrices dérivées** (monde × vue, × projection, normales) recalculées seulement quand monde, vue ou projection
+  changent.
+La ligne de `R3_RENDER_STATS` donne les octets recopiés et lus dans le cache par image.

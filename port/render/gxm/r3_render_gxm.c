@@ -160,25 +160,62 @@ static void r3g_vPoolFree(r3g_tdstPool *p, uint32_t ulOff, uint32_t ulSize)
 typedef struct r3g_tdstSlot { uint64_t ullHash; void *p_vKey; uint32_t ulLen; void *p_vVal; } r3g_tdstSlot;
 typedef struct r3g_tdstMap { r3g_tdstSlot *a_stSlot; uint32_t ulCap, ulCount; } r3g_tdstMap;
 
+/* Hachage par mots de 32 bits (une multiplication 32 bits par mot : le processeur de la Vita est 32 bits ; l'ancien
+ * FNV-1a 64 bits octet par octet coûtait des microsecondes par dessin pour les quatre clés) */
 static uint64_t r3g_ullHashBytes(const void *p, uint32_t n)
 {
-    uint64_t h = 0xcbf29ce484222325ull;
-    for (uint32_t i = 0; i < n; i++)
-        h = (h ^ ((const uint8_t *)p)[i]) * 0x100000001b3ull;
-    return h | 1;
+    uint32_t h1 = 0x811c9dc5u, h2 = 0x9e3779b9u, w;
+    uint32_t i = 0;
+    for (; i + 4 <= n; i += 4) {
+        memcpy(&w, (const uint8_t *)p + i, 4);
+        h1 = (h1 ^ w) * 0x01000193u;
+        h2 = (h2 + w) * 0x85ebca6bu;
+        h2 ^= h2 >> 13;
+    }
+    for (; i < n; i++) {
+        h1 = (h1 ^ ((const uint8_t *)p)[i]) * 0x01000193u;
+        h2 = (h2 + ((const uint8_t *)p)[i]) * 0x85ebca6bu;
+    }
+    return ((uint64_t)h2 << 32 | h1) | 1;
 }
+
+/* Dernière clé cherchée dans une table, et sa valeur : des dessins consécutifs partagent souvent leur état */
+typedef struct r3g_tdstMemo { uint8_t a64_ucKey[64]; uint32_t ulLen; void *p_vVal; const void *p_vMap; } r3g_tdstMemo;
+static r3g_tdstMemo r3g_a4_stMemo[4];
 
 static void *r3g_p_vMapGet(const r3g_tdstMap *m, const void *p_vKey, uint32_t ulLen)
 {
-    uint64_t h = r3g_ullHashBytes(p_vKey, ulLen);
+    uint64_t h;
+    r3g_tdstMemo *o = NULL;
+    for (int k = 0; k < 4; k++)
+        if (r3g_a4_stMemo[k].p_vMap == m) {
+            o = &r3g_a4_stMemo[k];
+            break;
+        }
+    if (o != NULL && o->ulLen == ulLen && o->p_vVal != NULL && memcmp(o->a64_ucKey, p_vKey, ulLen) == 0)
+        return o->p_vVal;
+    h = r3g_ullHashBytes(p_vKey, ulLen);
     if (m->ulCap == 0)
         return NULL;
     for (uint32_t i = (uint32_t)h & (m->ulCap - 1);; i = (i + 1) & (m->ulCap - 1)) {
         const r3g_tdstSlot *s = &m->a_stSlot[i];
         if (s->ullHash == 0)
             return NULL;
-        if (s->ullHash == h && s->ulLen == ulLen && memcmp(s->p_vKey, p_vKey, ulLen) == 0)
+        if (s->ullHash == h && s->ulLen == ulLen && memcmp(s->p_vKey, p_vKey, ulLen) == 0) {
+            if (ulLen <= 64) {                 /* retenue pour l'appel suivant */
+                if (o == NULL)
+                    for (int k = 0; k < 4 && o == NULL; k++)
+                        if (r3g_a4_stMemo[k].p_vMap == NULL)
+                            o = &r3g_a4_stMemo[k];
+                if (o != NULL) {
+                    o->p_vMap = m;
+                    o->ulLen = ulLen;
+                    memcpy(o->a64_ucKey, p_vKey, ulLen);
+                    o->p_vVal = s->p_vVal;
+                }
+            }
             return s->p_vVal;
+        }
     }
 }
 
@@ -315,6 +352,7 @@ static struct {
     R3REN_Stats stStats;
     uint64_t ullTexBytes;
     uint32_t ulScenes, ulOverflows, ulGxmErrors;
+    uint64_t ullCopiedBytes, ullCachedBytes;   /* sommets et index : recopiés dans les anneaux, lus dans le cache */
     double dLastStatTime;
     uint64_t ullLastStatFrames;
 } g;
@@ -380,6 +418,110 @@ static void r3g_vCollect(uint64_t ullDone)
             g.a_stGarbage[j++] = *p;
     }
     g.ulNbGarbage = j;
+}
+
+/* ---- Cache des tampons du jeu ----
+ * Les tampons de sommets et d'index du jeu ne changent pas d'une image à l'autre pour la plupart (Wood_10 : 93 % des
+ * octets de sommets d'une image viennent d'un tampon de version déjà vue). Chaque tampon (identité de R3REN_Draw)
+ * garde une copie en mémoire du GPU, de la partie déjà lue par les dessins ; elle est élargie si un dessin lit
+ * au-delà, refaite si la version change (verrou en écriture du jeu), et rendue (après les images en vol) quand la
+ * place manque, en commençant par les copies les moins récemment servies. Recopier tout dans les anneaux à chaque
+ * image coûtait ~2,8 Mo d'écriture en mémoire non cachée par image. */
+#define R3G_C_ulCacheSlots 8192u                 /* puissance de 2 */
+#define R3G_C_ulCacheMaxBuffer (4u << 20)        /* au-delà : anneau */
+typedef struct r3g_tdstCached {
+    uint32_t ulId, ulVersion;
+    const uint8_t *p_ucLo, *p_ucHi;              /* octets du jeu copiés */
+    r3g_tdstBlock stBlk;
+    uint64_t ullLastUse;
+} r3g_tdstCached;
+static r3g_tdstCached *r3g_a_stCache;
+static uint32_t r3g_ulCacheUsed;
+
+static void r3g_vCacheDrop(r3g_tdstCached *c)
+{
+    if (c->stBlk.iPool >= 0)
+        r3g_vFreeLater(&c->stBlk);
+    c->p_ucLo = c->p_ucHi = NULL;
+}
+
+/* Rend de la place : copies non servies depuis 2 images, les plus anciennes d'abord (au plus la moitié) */
+static int r3g_bCacheEvict(void)
+{
+    uint32_t n = 0;
+    for (uint64_t ullAge = 600; ullAge >= 2 && n == 0; ullAge /= 4)
+        for (uint32_t i = 0; i < R3G_C_ulCacheSlots; i++) {
+            r3g_tdstCached *c = &r3g_a_stCache[i];
+            if (c->stBlk.iPool >= 0 && c->p_ucLo != NULL && c->ullLastUse + ullAge < g.ullFrame) {
+                r3g_vCacheDrop(c);
+                n++;
+            }
+        }
+    return n > 0;
+}
+
+/* Adresse dans le GPU des octets [p_ucLo, p_ucHi) du tampon ulId (version ulVersion) ; NULL : à recopier dans un
+ * anneau (tampon trop grand, plus de place) */
+static const uint8_t *r3g_p_ucCached(uint32_t ulId, uint32_t ulVersion, const uint8_t *p_ucLo, const uint8_t *p_ucHi)
+{
+    r3g_tdstCached *c = NULL;
+    const uint8_t *p_ucNewLo, *p_ucNewHi;
+    r3g_tdstBlock stNew;
+    uint32_t i;
+    if (ulId == 0 || p_ucHi <= p_ucLo)
+        return NULL;
+    if (r3g_a_stCache == NULL) {
+        r3g_a_stCache = calloc(R3G_C_ulCacheSlots, sizeof *r3g_a_stCache);
+        if (r3g_a_stCache == NULL)
+            return NULL;
+        for (i = 0; i < R3G_C_ulCacheSlots; i++)
+            r3g_a_stCache[i].stBlk.iPool = -1;
+    }
+    for (i = (ulId * 2654435761u) & (R3G_C_ulCacheSlots - 1);; i = (i + 1) & (R3G_C_ulCacheSlots - 1)) {
+        c = &r3g_a_stCache[i];
+        if (c->ulId == ulId || c->ulId == 0)
+            break;
+    }
+    if (c->ulId == 0) {
+        if (4 * (r3g_ulCacheUsed + 1) > 3 * R3G_C_ulCacheSlots) {   /* table pleine : tout est rendu */
+            for (i = 0; i < R3G_C_ulCacheSlots; i++) {
+                r3g_vCacheDrop(&r3g_a_stCache[i]);
+                memset(&r3g_a_stCache[i], 0, sizeof r3g_a_stCache[i]);
+                r3g_a_stCache[i].stBlk.iPool = -1;
+            }
+            r3g_ulCacheUsed = 0;
+            return NULL;
+        }
+        c->ulId = ulId;
+        c->stBlk.iPool = -1;
+        r3g_ulCacheUsed++;
+    }
+    c->ullLastUse = g.ullFrame;
+    if (c->p_ucLo != NULL && c->ulVersion == ulVersion && p_ucLo >= c->p_ucLo && p_ucHi <= c->p_ucHi) {
+        g.ullCachedBytes += (uint64_t)(p_ucHi - p_ucLo);
+        return r3g_p_ucBlock(&c->stBlk) + (p_ucLo - c->p_ucLo);
+    }
+    p_ucNewLo = p_ucLo;
+    p_ucNewHi = p_ucHi;
+    if (c->p_ucLo != NULL && c->ulVersion == ulVersion) {   /* même version : la copie est élargie */
+        if (c->p_ucLo < p_ucNewLo)
+            p_ucNewLo = c->p_ucLo;
+        if (c->p_ucHi > p_ucNewHi)
+            p_ucNewHi = c->p_ucHi;
+    }
+    if ((uint32_t)(p_ucNewHi - p_ucNewLo) > R3G_C_ulCacheMaxBuffer)
+        return NULL;
+    if (!r3g_bAlloc(&stNew, (uint32_t)(p_ucNewHi - p_ucNewLo), 16, 1) &&
+        !(r3g_bCacheEvict() && r3g_bAlloc(&stNew, (uint32_t)(p_ucNewHi - p_ucNewLo), 16, 1)))
+        return NULL;
+    memcpy(r3g_p_ucBlock(&stNew), p_ucNewLo, (size_t)(p_ucNewHi - p_ucNewLo));
+    r3g_vCacheDrop(c);
+    c->stBlk = stNew;
+    c->ulVersion = ulVersion;
+    c->p_ucLo = p_ucNewLo;
+    c->p_ucHi = p_ucNewHi;
+    g.ullCopiedBytes += (uint64_t)(p_ucNewHi - p_ucNewLo);
+    return r3g_p_ucBlock(&stNew) + (p_ucLo - p_ucNewLo);
 }
 
 /* ---- Anneaux de l'image en cours ---- */
@@ -655,10 +797,18 @@ void R3REN_SetRenderTarget(R3REN_Texture hTex)
 
 /* ---- État ---- */
 void R3REN_SetState(const R3REN_State *p_stState) { g.stState = *p_stState; }
+/* Matrices dérivées (monde × vue, × projection, normales) : recalculées seulement si monde, vue ou projection ont
+ * changé depuis (r3g_bXformDirty) ; le jeu repose ses matrices bien plus souvent qu'il ne les change */
+static int r3g_bXformDirty = 1;
+static float r3g_a16_fWV[16], r3g_a16_fWVP[16], r3g_a12_fNrm[12];
+
 void R3REN_SetTransform(uint32_t eWhich, const float a16_fMatrix[16])
 {
-    if (eWhich < R3REN_XF_COUNT)
+    if (eWhich < R3REN_XF_COUNT && memcmp(g.a_16_fXform[eWhich], a16_fMatrix, 64) != 0) {
         memcpy(g.a_16_fXform[eWhich], a16_fMatrix, 64);
+        if (eWhich == R3REN_XF_WORLD || eWhich == R3REN_XF_VIEW || eWhich == R3REN_XF_PROJECTION)
+            r3g_bXformDirty = 1;
+    }
 }
 void R3REN_SetViewport(const R3REN_Viewport *p_stViewport) { g.stViewport = *p_stViewport; }
 void R3REN_SetLight(uint32_t ulIndex, const R3REN_Light *p_stLight)
@@ -1042,7 +1192,7 @@ static void r3g_vVertexUniforms(const r3g_tdstVs *v, const R3G_VsKey *k)
 {
     const R3REN_State *s = &g.stState;
     void *p_vBuf;
-    float a16_fWV[16], a16_fWVP[16], a12_fNrm[12], a4_f[4], a20_fMat[20];
+    float a4_f[4], a20_fMat[20];
     uint32_t a4_ulVp[4];
     if (r3g_lCheck(sceGxmReserveVertexDefaultUniformBuffer(g.p_stContext, &p_vBuf), "uniformes de sommets") < 0)
         return;
@@ -1068,27 +1218,33 @@ static void r3g_vVertexUniforms(const r3g_tdstVs *v, const R3G_VsKey *k)
     }
     if (k->bPre)
         return;
-    r3g_vMul(a16_fWV, g.a_16_fXform[R3REN_XF_WORLD], g.a_16_fXform[R3REN_XF_VIEW]);
-    r3g_vMul(a16_fWVP, a16_fWV, g.a_16_fXform[R3REN_XF_PROJECTION]);
-    r3g_vSetU(p_vBuf, v->pWVP, a16_fWVP, 16);
-    r3g_vSetU(p_vBuf, v->pWV, a16_fWV, 16);
-    if (v->pNrm != NULL) {
-        /* lignes de l'inverse transposée de la partie 3 × 3 de monde × vue (vecteur ligne) */
-        const float *m = a16_fWV;
-        float c00 = m[5] * m[10] - m[6] * m[9], c01 = m[6] * m[8] - m[4] * m[10], c02 = m[4] * m[9] - m[5] * m[8];
-        float c10 = m[2] * m[9] - m[1] * m[10], c11 = m[0] * m[10] - m[2] * m[8], c12 = m[1] * m[8] - m[0] * m[9];
-        float c20 = m[1] * m[6] - m[2] * m[5], c21 = m[2] * m[4] - m[0] * m[6], c22 = m[0] * m[5] - m[1] * m[4];
-        float det = m[0] * c00 + m[1] * c01 + m[2] * c02, r = det != 0.0f ? 1.0f / det : 0.0f;
-        /* inverse(M)[i][j] = cofacteur[j][i] / det ; transposée : cofacteur[i][j] / det */
-        float a9[9] = {c00 * r, c01 * r, c02 * r, c10 * r, c11 * r, c12 * r, c20 * r, c21 * r, c22 * r};
-        for (int i = 0; i < 3; i++) {
-            a12_fNrm[4 * i] = a9[3 * i];
-            a12_fNrm[4 * i + 1] = a9[3 * i + 1];
-            a12_fNrm[4 * i + 2] = a9[3 * i + 2];
-            a12_fNrm[4 * i + 3] = 0.0f;
+    if (r3g_bXformDirty) {
+        /* monde × vue, × projection ; normales : lignes de l'inverse transposée de la partie 3 × 3 de monde × vue
+         * (vecteur ligne) */
+        const float *m = r3g_a16_fWV;
+        float c00, c01, c02, c10, c11, c12, c20, c21, c22, det, r;
+        r3g_vMul(r3g_a16_fWV, g.a_16_fXform[R3REN_XF_WORLD], g.a_16_fXform[R3REN_XF_VIEW]);
+        r3g_vMul(r3g_a16_fWVP, r3g_a16_fWV, g.a_16_fXform[R3REN_XF_PROJECTION]);
+        c00 = m[5] * m[10] - m[6] * m[9]; c01 = m[6] * m[8] - m[4] * m[10]; c02 = m[4] * m[9] - m[5] * m[8];
+        c10 = m[2] * m[9] - m[1] * m[10]; c11 = m[0] * m[10] - m[2] * m[8]; c12 = m[1] * m[8] - m[0] * m[9];
+        c20 = m[1] * m[6] - m[2] * m[5]; c21 = m[2] * m[4] - m[0] * m[6]; c22 = m[0] * m[5] - m[1] * m[4];
+        det = m[0] * c00 + m[1] * c01 + m[2] * c02;
+        r = det != 0.0f ? 1.0f / det : 0.0f;
+        {
+            /* inverse(M)[i][j] = cofacteur[j][i] / det ; transposée : cofacteur[i][j] / det */
+            float a9[9] = {c00 * r, c01 * r, c02 * r, c10 * r, c11 * r, c12 * r, c20 * r, c21 * r, c22 * r};
+            for (int i = 0; i < 3; i++) {
+                r3g_a12_fNrm[4 * i] = a9[3 * i];
+                r3g_a12_fNrm[4 * i + 1] = a9[3 * i + 1];
+                r3g_a12_fNrm[4 * i + 2] = a9[3 * i + 2];
+                r3g_a12_fNrm[4 * i + 3] = 0.0f;
+            }
         }
-        r3g_vSetU(p_vBuf, v->pNrm, a12_fNrm, 12);
+        r3g_bXformDirty = 0;
     }
+    r3g_vSetU(p_vBuf, v->pWVP, r3g_a16_fWVP, 16);
+    r3g_vSetU(p_vBuf, v->pWV, r3g_a16_fWV, 16);
+    r3g_vSetU(p_vBuf, v->pNrm, r3g_a12_fNrm, 12);
     if (k->bLight) {
         memcpy(a20_fMat, &g.stMaterial.stDiffuse, 16);
         memcpy(a20_fMat + 4, &g.stMaterial.stAmbient, 16);
@@ -1264,10 +1420,16 @@ void R3REN_Submit(const R3REN_Draw *d)
      * qu'aurait le sommet 0, les index restent ceux du jeu */
     for (uint32_t i = 0; i < ulNbStreams; i++) {
         uint32_t ulStride = l->a2_uwStride[i], ulBytes = d->ulVertexCount * ulStride;
-        uint8_t *p = r3g_p_ucRing(0, ulBytes, 16);
-        if (p == NULL)
-            return;
-        memcpy(p, (const uint8_t *)d->a2_pvStream[i] + (size_t)d->ulFirstVertex * ulStride, ulBytes);
+        const uint8_t *p_ucSrc = (const uint8_t *)d->a2_pvStream[i] + (size_t)d->ulFirstVertex * ulStride;
+        const uint8_t *p = r3g_p_ucCached(d->a2_ulBufferId[i], d->a2_ulBufferVersion[i], p_ucSrc, p_ucSrc + ulBytes);
+        if (p == NULL) {                       /* données passagères (ou hors cache) : anneau de l'image */
+            uint8_t *w = r3g_p_ucRing(0, ulBytes, 16);
+            if (w == NULL)
+                return;
+            memcpy(w, p_ucSrc, ulBytes);
+            g.ullCopiedBytes += ulBytes;
+            p = w;
+        }
         r3g_lCheck(sceGxmSetVertexStream(g.p_stContext, i, p - (size_t)d->ulFirstVertex * ulStride), "flux de sommets");
     }
     if (!g.bInScene) {                         /* un anneau a débordé : nouvelle scène, flux à reposer */
@@ -1288,11 +1450,17 @@ void R3REN_Submit(const R3REN_Draw *d)
         p_uwIdx = w;
         ulNbIdx = 2 * d->ulPrimitiveCount;
     } else if (d->p_uwIndices) {
-        uint16_t *w = (uint16_t *)r3g_p_ucRing(1, 2 * ulNbIdx, 4);
-        if (w == NULL)
-            return;
-        memcpy(w, d->p_uwIndices, 2 * ulNbIdx);
-        p_uwIdx = w;
+        p_uwIdx = (const uint16_t *)r3g_p_ucCached(d->ulIndexBufferId, d->ulIndexBufferVersion,
+                                                   (const uint8_t *)d->p_uwIndices,
+                                                   (const uint8_t *)(d->p_uwIndices + ulNbIdx));
+        if (p_uwIdx == NULL) {
+            uint16_t *w = (uint16_t *)r3g_p_ucRing(1, 2 * ulNbIdx, 4);
+            if (w == NULL)
+                return;
+            memcpy(w, d->p_uwIndices, 2 * ulNbIdx);
+            g.ullCopiedBytes += 2u * ulNbIdx;
+            p_uwIdx = w;
+        }
     } else
         p_uwIdx = (const uint16_t *)r3g_p_ucBlock(&g.stSeqIndex) + d->ulFirstVertex;
     if (!g.bInScene) {
@@ -1406,17 +1574,20 @@ static void r3g_vStatsTick(void)
     if (g.dLastStatTime > 0.0)
         fprintf(stderr, "[gxm] image %llu : %.1f images/s, %.1f scènes/image, %llu dessins, %llu programmes ; "
                         "nuanceurs %u compilés (%.0f ms), %u du cache ; anneaux au plus haut sommets %u Ko, index %u Ko, "
-                        "%u débordements, %u échecs de libgxm ; mémoire vidéo %.1f / %.1f Mo, principale %.1f / %.1f Mo\n",
+                        "%u débordements, %u échecs de libgxm ; sommets et index par image : %.0f Ko copiés, %.0f Ko du cache ; mémoire vidéo %.1f / %.1f Mo, principale %.1f / %.1f Mo\n",
                 (unsigned long long)g.stStats.ullFrames,
                 (double)(g.stStats.ullFrames - g.ullLastStatFrames) / (t - g.dLastStatTime),
                 (double)g.ulScenes / (double)(g.stStats.ullFrames - g.ullLastStatFrames),
                 (unsigned long long)g.stStats.ullDraws, (unsigned long long)g.stStats.ullPipelines, ulCompiled, dMs,
                 ulCached, g.ulVertexPeak >> 10, g.ulIndexPeak >> 10, g.ulOverflows, g.ulGxmErrors,
+                (double)g.ullCopiedBytes / 1024.0 / (double)(g.stStats.ullFrames - g.ullLastStatFrames),
+                (double)g.ullCachedBytes / 1024.0 / (double)(g.stStats.ullFrames - g.ullLastStatFrames),
                 g.a_stPool[0].ulUsed / 1048576.0, g.a_stPool[0].ulSize / 1048576.0,
                 g.a_stPool[1].ulUsed / 1048576.0, g.a_stPool[1].ulSize / 1048576.0);
     g.ulScenes = 0;
     g.dLastStatTime = t;
     g.ullLastStatFrames = g.stStats.ullFrames;
+    g.ullCopiedBytes = g.ullCachedBytes = 0;
 }
 
 void R3REN_Present(void)
