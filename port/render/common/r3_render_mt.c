@@ -245,7 +245,9 @@ int R3REN_Init(void *p_vHostWindow, uint32_t ulWidth, uint32_t ulHeight, int bFu
     r3rm_p_stCond = R3SYS_CondCreate();
     p_stThread = r3rm_p_stLock && r3rm_p_stCond ? R3SYS_ThreadCreate(r3rm_vThread, NULL, 1u << 20) : NULL;
     if (p_stThread != NULL) {
+        extern void (*R3PROF_p_fnSetRenderMT)(int bEnabled);   /* port/r3_prof.c : phases du banc d'essai */
         R3SYS_ThreadDetach(p_stThread);
+        R3PROF_p_fnSetRenderMT = R3RENMT_vSetEnabled;
         r3rm_bStarted = 1;
         R3RENMT_vSetEnabled(s != NULL && s[0] == '1');
     } else

@@ -383,15 +383,15 @@ static void r3p_vWriteSummary(void)
  * Phases (R3_BENCH_PHASES=direct,mt…) : après R3_BENCH_WARMUP images (600 par défaut : chargement), chaque phase dure
  * N images, avec sa configuration et son bilan (bench_<variante>_<phase>.csv.txt) ; le jeu quitte après la dernière.
  * Phases connues : direct (appels de rendu directs), mt (fil de rendu, r3_render_mt.c). */
-void R3RENMT_vSetEnabled(int bEnabled) __attribute__((weak));
+void (*R3PROF_p_fnSetRenderMT)(int bEnabled);   /* renseigné par le fil de rendu (r3_render_mt.c), s'il existe */
 
 static void r3p_vApplyPhase(const char *szPhase)
 {
-    if (R3RENMT_vSetEnabled != NULL) {
+    if (R3PROF_p_fnSetRenderMT != NULL) {
         if (strcmp(szPhase, "mt") == 0)
-            R3RENMT_vSetEnabled(1);
+            R3PROF_p_fnSetRenderMT(1);
         else if (strcmp(szPhase, "direct") == 0)
-            R3RENMT_vSetEnabled(0);
+            R3PROF_p_fnSetRenderMT(0);
     }
 }
 
