@@ -2,8 +2,9 @@
  * port/video/avplayer/r3_video_avplayer.c — décodeur de films de la PS Vita (port/video/r3_video.h).
  *
  * Image : SceAvPlayer (décodeur matériel H.264 ; films « <nom>.mp4 » de tools/video/convert_films.sh). Les images
- * sortent en NV12 (plan Y, puis U et V entrelacés ; R3_AVP_VU=1 : V puis U), à la cadence de l'horloge du lecteur,
- * et sont converties ici en B8G8R8A8 (BT.601, plage réduite) pour le lecteur commun (r3_movie.c).
+ * sortent en NV12 (plan Y, puis U et V entrelacés), à la cadence de l'horloge du lecteur ; lues telles quelles par
+ * le GPU (R3VID_NextFrameNative, R3REN_FMT_NV12), ou converties ici en B8G8R8A8 (BT.601, plage réduite ; R3_AVP_CPU=1,
+ * R3_AVP_VU=1 : V puis U) pour le lecteur commun (r3_movie.c).
  * Son : fichier à part (« <nom>_<langue>.ogg ») décodé par stb_vorbis (port/third_party, domaine public) ; sans
  * fichier à part, le son du .mp4 rendu par SceAvPlayer (16 bits entrelacés).
  * R3VID_NextFrame attend l'image suivante (au plus une demi-seconde par appel) ; 0 quand le lecteur a fini.

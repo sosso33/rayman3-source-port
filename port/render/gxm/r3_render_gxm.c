@@ -430,9 +430,12 @@ static SceGxmTextureFormat r3g_eTexFormat(uint32_t e)
     case R3REN_FMT_X1R5G5B5: return SCE_GXM_TEXTURE_FORMAT_X1U5U5U5_1RGB;
     case R3REN_FMT_A1R5G5B5: return SCE_GXM_TEXTURE_FORMAT_U1U5U5U5_ARGB;
     case R3REN_FMT_A4R4G4B4: return SCE_GXM_TEXTURE_FORMAT_U4U4U4U4_ARGB;
-    case R3REN_FMT_NV12:                        /* plan Y, puis U et V entrelacés ; R3_AVP_VU=1 : V puis U */
-        return getenv("R3_AVP_VU") != NULL && getenv("R3_AVP_VU")[0] == '1' ? SCE_GXM_TEXTURE_FORMAT_YVU420P2_CSC0
-                                                                            : SCE_GXM_TEXTURE_FORMAT_YUV420P2_CSC0;
+    case R3REN_FMT_NV12:
+        /* plan Y, puis U et V entrelacés (NV12, U d'abord en mémoire) : YVU420P2 pour libgxm, qui nomme les composantes
+         * du poids fort au poids faible (comme ARGB) ; YUV420P2 échangeait rouge et bleu sur la console.
+         * R3_GXM_YUV_SWAP=1 : l'autre ordre (mise au point). */
+        return getenv("R3_GXM_YUV_SWAP") != NULL && getenv("R3_GXM_YUV_SWAP")[0] == '1'
+                   ? SCE_GXM_TEXTURE_FORMAT_YUV420P2_CSC0 : SCE_GXM_TEXTURE_FORMAT_YVU420P2_CSC0;
     default: return SCE_GXM_TEXTURE_FORMAT_U8U8U8U8_ARGB;   /* mot 0xAARRGGBB : octets B, G, R, A */
     }
 }
