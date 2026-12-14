@@ -82,6 +82,10 @@ def loadarea(rel):
 area,PTR,EXTS=loadarea(rel); nbext=len(EXTS)
 E=ORDRES[rel]; BO='big' if E=='>' else 'little'   # ordre des octets de la zone (struct, int.from_bytes)
 _vn='hd' if HD else 'mac' if E=='>' else 'pc'
+# --variante=mac|pc|hd : variante imposée (fichier d'un autre ordre que sa variante, ex. niveau Mac retourné en
+# petit-boutiste par tools/pack, pour vérifier le retournement seul)
+_vforce=next((a.split('=',1)[1] for a in sys.argv[1:] if a.startswith('--variante=')),None)
+if _vforce: _vn=_vforce
 VARIANTE=dict(VARIANTES[_vn],nom=_vn)
 _U32=struct.Struct(E+'I'); _U16=struct.Struct(E+'H'); _S16=struct.Struct(E+'h')
 EMPTY=not area
@@ -508,10 +512,14 @@ def _ext_in(v,t,n,ctx):
     if n!=1: ARRAYS.setdefault(v,set()).add((t,n,ctx))
     for i in range(n if es else 1):
         if v+i*es<len(area): ROOTS_EXT.append((v+i*es,t,ctx))
-def _opts(): return sorted(a for a in sys.argv[1:] if a in('--strict','--sans-schema','--novalid','--pc','--hd') or a.startswith('--data='))
+def _opts(): return sorted(a for a in sys.argv[1:] if a in('--strict','--sans-schema','--novalid','--pc','--hd') or a.startswith(('--data=','--variante=')))
 def _claims_json(src):
     """build/loader_claims_<zone>.json (Mac) ou build/loader_claims_pc_<zone>.json (--pc)."""
-    return os.path.join(BUILD,f'loader_claims_{"pc_" if PC else "hd_" if HD else "hdmac_" if DATA else ""}{src.replace("/","_")}.json')
+    # autre dossier (--data=) ou variante imposée : préfixe propre à ce couple, pour ne pas écraser les autres caches
+    import zlib
+    k=f'{DATA or ""}|{_vforce or ""}'
+    pre="pc_" if PC else "hd_" if HD else (f"data{zlib.crc32(k.encode()):08x}_" if (DATA or _vforce) else "")
+    return os.path.join(BUILD,f'loader_claims_{pre}{src.replace("/","_")}.json')
 def _fresh_json(src,extra=()):
     """build/loader_claims_<src>.json de walk.py sur la zone src, refait s'il est périmé (ou d'autres options)."""
     import subprocess

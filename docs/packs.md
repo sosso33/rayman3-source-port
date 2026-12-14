@@ -1,0 +1,86 @@
+# Packs de données (tools/pack)
+
+Un pack est un dossier de données pour le portage (`R3_DATA_DIR`), assemblé par `tools/pack/r3pack.py` à partir des
+copies de l'utilisateur (Mac, PC, Xbox 2003, Rayman 3 HD, Better Rayman 3 HD). Il est écrit dans un dossier de
+l'utilisateur, jamais dans le dépôt : il contient des données d'Ubisoft et de tiers. Choix des sources par élément :
+`plan_ameliorations.md` §4.1.
+
+## Utilisation
+
+```
+python3 tools/pack/r3pack.py --sources=SOURCES.json --profil=fidele|restaure|remaster --sortie=DOSSIER \
+        [--ordre=gros|petit|source] [--liens] [--ecrans=mac|br3hd] [--jobs=N] [--verifier[=a,b]] \
+        [--niveaux=a,b] [--sans=niveaux,textures,films,reglages,ecrans]
+```
+
+`SOURCES.json` donne les chemins (voir l'en-tête de `r3pack.py`) ; seule la source `mac` est obligatoire (base du
+pack). `--liens` crée des liens symboliques vers les fichiers inchangés au lieu de les copier. `--niveaux` limite la
+conversion à quelques niveaux (essai : pack incomplet). Le rapport `pack.json` donne la provenance de chaque élément.
+
+| Élément | fidèle | restauré | remaster |
+|---|---|---|---|
+| niveaux | Mac | Mac | Mac |
+| réglages `.spc` | — | Xbox 2003 | Xbox 2003 |
+| textures | Mac | Mac + textures Xbox plus grandes | Better Rayman 3 HD → HD → Xbox → Mac |
+| écrans de chargement | Mac | Mac | Mac (`--ecrans=br3hd` : écrans redessinés en 16:9) |
+| films | PC (`.bik`) | Xbox 2003 (`.xmv`) | HD (`.bik`) → Xbox 2003 → PC |
+| sons | Mac | Mac | Mac (sons HD : à venir, `son_hd.md` §6) |
+
+## Ordre des octets
+
+Seuls les niveaux (`.lvl`/`.ptr`) en dépendent : gros-boutistes sur Mac et HD, petit-boutistes sur PC et Xbox 2003.
+Les archives `.cnt`, les images GF et les banques de sons sont petit-boutistes partout. `--ordre` choisit l'ordre des
+niveaux du pack (`source` : celui du Mac, sans conversion).
+
+Conversion (`tools/pack/niveaux.py`) :
+1. **Retournement** champ par champ, d'après la carte de `tools/pack/carte_ordre.py` : exactement les intervalles
+   que le traducteur de référence (`tools/loader/translate.py`) retourne quand il lit un fichier gros-boutiste
+   (scalaires et pointeurs des instances typées, mots des champs inconnus, vrac typé ou par mot, variables de
+   conception), plus le nombre de 16 bits en tête des listes de faces de l'octree, que le jeu lit dans l'ordre des
+   données (`COL_M_xOctreeNbFaces`). Fichiers `.ptr` : tous leurs mots.
+2. **Variante** : le portage déduit la longueur du chemin de l'en-tête de niveau de l'ordre des octets
+   (`R3N_fn_ulLevelPathSize` : 1024 en gros-boutiste, 260 en petit). Passer d'un ordre à l'autre retire ou ajoute
+   764 octets à cet endroit et recale les mots relogés, les cibles dans la zone niveau, les pointeurs externes et
+   les décalages bruts d'événements sonores. Un chemin de plus de 259 caractères ne passe pas en petit-boutiste
+   (erreur).
+
+Contrôles (`niveaux.py convertir … --verifier`, ou `r3pack.py --verifier`) :
+- **a.** retournement seul, relu par `translate.py --variante=<origine>` : image native identique octet pour octet à
+  celle du fichier d'origine (aux nombres de l'octree près, gardés dans l'ordre du fichier par le chargeur) ;
+- **b.** aller-retour (ordre visé, puis ordre d'origine) : fichiers identiques à l'origine ;
+- **c.** `translate.py` sur le résultat : 0 erreur.
+
+Résultats (14 décembre 2026) : a, b et c justes sur Mac → petit-boutiste (mount_4x, intro_15, crush) et PC →
+gros-boutiste (mount_4x, intro_15), soit jusqu'à 390 000 contrôles par niveau sans erreur ; le portage charge le
+fixe, menumap et mount_4x convertis en petit-boutiste et affiche la même scène qu'avec les données Mac. La carte d'un niveau se calcule
+en 30 à 40 s (cache : `build/pack/`) ; `--jobs` convertit plusieurs niveaux à la fois.
+
+## Textures remplaçantes
+
+`remplacements/tex32/<dossier>/<nom>.gf` (et `remplacements/vignette/…`) : images GF complètes, au format du jeu
+(`tools/pack/gfio.py`) :
+- orientation choisie par comparaison avec la texture du Mac (quelques DDS HD sont retournées) ;
+- points d'alpha nul recolorés par les voisins (pyramide « tirer-pousser »), comme les 108 textures du Mac qui le
+  sont (pas de liseré sombre au filtrage) ;
+- chaîne complète de mipmaps (moyennes 2 × 2), comme les données d'origine.
+
+Choix de la source : la première de l'ordre du profil dont la texture est plus grande que celle du Mac **et**
+ressemble à celle du Mac (écart moyen des couleurs prémultipliées, à la taille du Mac, au plus 20 sur 255) ; sinon la
+suivante, sinon le Mac. Exclusions explicites (`EXCLUSIONS` de `r3pack.py`) : la police HD `texts\typoray3`
+(boutons de manette à la place des symboles du PC). Résultat du profil remaster (14 décembre 2026) : 2 199 textures
+(Better Rayman 3 HD 1 272, HD 926, Xbox 1), 2,1 Go, 15 min ; écart médian 2 ; 147 DDS de la HD retournées par
+rapport au Mac (systématique dans la HD) ; 105 textures où une source est écartée, de vrais autres dessins : lum rouge
+redessiné en étoile dans la HD, livret, balle de Razoff ou langue du chef des Lums noirs remplacés dans Better
+Rayman 3 HD. Ces dessins nouveaux pourraient faire l'objet d'une option à part ; par défaut on garde le dessin
+d'origine.
+
+Le portage ne les lit pas encore : il faut le crochet de textures du plan (§5.3), qui cherchera d'abord
+`remplacements/<archive>/<chemin>` avant l'archive `.cnt`, en gardant les dimensions d'origine dans les structures
+du jeu.
+
+## Films
+
+Copiés dans `films/` du pack, que le portage lit avant les films PC et Mac (`port/video/common/r3_movie.c` : `.mp4`,
+puis `.bik`, puis `.xmv`). Le `.xmv` de la Xbox est lu par ffmpeg (avertissement « version 1 » sans effet ; essayé
+avec `ubi.xmv`). Un film vient entier d'une seule source : les montages diffèrent (intro de 165,8 s sur
+PC/Mac, 158,4 s sur Xbox, 156,7 s en HD).

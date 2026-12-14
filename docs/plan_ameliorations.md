@@ -124,7 +124,7 @@ fois (priorités, contrôles de taille, de format et d'orientation). Sources par
 | Sons | Mac (PCM 16 bits en mémoire, Ubi ADPCM en flux, 11/22 kHz) | Mac | PS3 (ATRAC3 48 kHz, plan `son_hd.md` §6, 17 sons de longueur différente laissés au Mac) | Xbox 2003 (Xbox ADPCM, mêmes fréquences, sons en mémoire compressés) et Xbox 360 (XMA, mêmes fréquences) : rien de mieux |
 | Nuanceurs, effets | notre rendu | nos réécritures des effets Xbox | idem | rien d'Ubisoft n'est copié |
 
-Le pack combiné vaut surtout pour les textures et les vidéos, où plusieurs sources se recouvrent ; pour le reste
+Outil : `tools/pack/r3pack.py`, mode d'emploi et contrôles dans `packs.md` (ordre des octets des niveaux au choix). Le pack combiné vaut surtout pour les textures et les vidéos, où plusieurs sources se recouvrent ; pour le reste
 (une seule source utile par élément), la lecture sur place suffit.
 
 ### 4.2 Effets poussés

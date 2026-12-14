@@ -15,7 +15,8 @@
  *   - films de la version HD ou convertis (prioritaires sur le PC) : dossier FilmsDir de Rayman3Port.ini, ou
  *     R3_VIDEO_FILMS_DIR, ou dossier « films » des données. Y sont cherchés « <nom>.mp4 » (image ; son à part :
  *     « <nom>_<langue + 1>.ogg », sinon « <nom>.ogg », sinon celui du .mp4), puis « <nom>.bik » (.bik HD 1280×720,
- *     une piste par langue, dans l'ordre du PC). tools/video/convert_films.sh les produit pour la Vita (H.264 lu par
+ *     une piste par langue, dans l'ordre du PC), puis « <nom>.xmv » (Xbox 2003, WMV2 640×480, son PCM, une piste
+ *     par langue). tools/pack/r3pack.py remplit ce dossier. tools/video/convert_films.sh les produit pour la Vita (H.264 lu par
  *     le décodeur matériel, son en Ogg Vorbis).
  * L'image occupe au centre de la fenêtre un rectangle à la forme du film (bandes noires autour) : 4:3 pour les films
  * Mac 320×240 et PC 320×400 (eux-mêmes avec leurs bandes), 16:9 pour feral.mov (1024×576). L'horloge est celle du son joué (images en retard sautées) ; sans son, celle du système.
@@ -166,6 +167,9 @@ static int r3mov_bFindFilm(const char *szBase, int32_t lTrack, char *szVideo, ch
         return 1;
     }
     snprintf(szName, sizeof szName, "%s.bik", szBase);
+    if (r3mov_bFindNoCase(szDir, szName, szVideo))
+        return 1;
+    snprintf(szName, sizeof szName, "%s.xmv", szBase);     /* Xbox 2003 : WMV2 640×480, une piste par langue */
     return r3mov_bFindNoCase(szDir, szName, szVideo);
 }
 

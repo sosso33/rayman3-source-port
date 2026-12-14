@@ -42,6 +42,7 @@ VERB = '-v' in sys.argv
 PC = '--pc' in sys.argv          # données PC (walk.py --pc) ; l'ordre des octets vient du fichier, pas de l'option
 HD = '--hd' in sys.argv          # Rayman 3 HD Xbox 360 (walk.py --hd), prototype
 DATA = next((a for a in sys.argv[1:] if a.startswith('--data=')), None)   # autre dossier GAMEDATABIN (walk.py)
+VARIANTE = next((a for a in sys.argv[1:] if a.startswith('--variante=')), None)   # variante imposée (walk.py)
 
 
 # ---- walk.py ----------------------------------------------------------------------------------------------------
@@ -57,7 +58,7 @@ class _Main(types.ModuleType):
 def run_walk(rel):
     """walk.py ZONE (sans le modifier), puis second parcours avec field() enveloppé pour relever le type de chaque
     scalaire et de chaque mot pointeur rencontré (walk ne garde que les débuts d'instances de structures)."""
-    old = sys.argv; sys.argv = ['walk.py', rel] + (['--pc'] if PC else []) + (['--hd'] if HD else []) + ([DATA] if DATA else [])
+    old = sys.argv; sys.argv = ['walk.py', rel] + (['--pc'] if PC else []) + (['--hd'] if HD else []) + ([DATA] if DATA else []) + ([VARIANTE] if VARIANTE else [])
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out): ns = runpy.run_path(WALK, run_name='__main__')
