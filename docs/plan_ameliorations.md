@@ -32,7 +32,7 @@ quel ordre. État au 14 décembre : écran large, résolution libre et vidéos P
 | **Rayman 3 HD Xbox 360** | mêmes textures/vidéos que la PS3, mais fichiers **intacts** (les copies de la démo PS3, nuanceurs compris, ont la fin de chaque fichier abîmée) ; `Default.xex` déchiffré (PowerPC, hors dépôt : `xbox360/Default.exe`), référence du moteur HD ; ombre à 4 cascades ; liste exacte des textures utilisées par niveau ; 12 succès (`ACH_*.png`, `ArcadeInfo.xml`) ; sons XMA2 sans gain | vidéos et textures (copie propre), conception des ombres | `hd_xbox360.md`, `son_hd_xbox360.md` |
 | **Contenu propre à la HD** | `artbook/` (34 images), `keygendoors/`, invites de manette `controller_x360_*`, `controller_ps3`, menus `mnu_gen_*`/`mnu_xb512_*` par langue, écran de chargement à barre | images seulement ; la logique (galerie, succès) n'est pas dans notre code | à inventorier |
 | **Effets de la Xbox 2003**, décrits dans les commentaires des nuanceurs HD | Glow/AutoGlow, Mirrors (reflet flou), relief d'eau (`texbem`), contours, flou, noir et blanc | réécriture de notre côté, comme « restauré » | `shaders_hd.md` §3.5 |
-| **Xbox 2003** (`Rayman 3 - Hoodlum Havoc (Europe)…/extracted`) | 59 fichiers `.spc`, un par niveau : étalonnage RGB de l'éclairage précalculé, 2 réglages du glow, liste des textures lumineuses (65 distinctes actives) ; `Default.xbe` (x86, lisible) ; nuanceurs compilés `.xpu`/`.xvu` (rien de plus que les sources HD) | étalonnage par niveau (« restauré »), liste du glow | `shaders_hd.md` §6 |
+| **Xbox 2003** (`Rayman 3 - Hoodlum Havoc (Europe)…/extracted`) | 59 fichiers `.spc`, un par niveau : étalonnage RGB de l'éclairage précalculé, 2 réglages du glow, liste des textures lumineuses (65 distinctes actives) ; **177 textures deux fois plus fines que sur PC/Mac** (même dessin, DXT sans mipmaps) ; `Default.xbe` (x86, lisible) ; nuanceurs compilés `.xpu`/`.xvu` (rien de plus que les sources HD) | étalonnage par niveau (« restauré »), liste du glow, textures ×2 | `shaders_hd.md` §6, `xbox_2003.md` |
 
 Ce qui **ne se réutilise pas** : les exécutables (HD, PC, mods), les nuanceurs tels quels (réécrits en GLSL, en
 nos mots), les DLL de Better Rayman 3. Les niveaux HD ne se mélangent pas **fichier par fichier** avec ceux du Mac
@@ -133,6 +133,7 @@ reprennent ceux de 2003), le `Default.xex` HD (`shaders_hd.md` §3.5 et §6).
 | **Miroirs flous** (`Mirrors`) | à faire | les miroirs du Mac existent (`hie.c`) : ajouter le flou et la teinte ; retrouver les réglages dans le code Xbox |
 | **Distorsion d'eau et de chaleur** (`effect1`, `texbem`) | à faire | le Mac a des matériaux eau et chaleur (`WAT_bIsWaterMaterial`, `HEA_bIsHeatMaterial`) : point d'accroche |
 | Effets plein écran des séquences (flou, noir et blanc, gris, négatif, contours) | à étudier | trouver dans `Default.xbe` qui les déclenche |
+| **Textures Xbox plus fines** : 177 textures (personnages surtout) en 256 au lieu de 128 sur PC/Mac | à faire | import par le crochet de textures (§4.1) : DXT décodé une fois, mipmaps calculées (`xbox_2003.md` §3) |
 
 ### 4.4 Contenu HD (dernier, facultatif)
 
@@ -283,8 +284,10 @@ Priorités proposées : brouillard par pixel (S, visible tout de suite) ; préci
 ## 7. Questions ouvertes
 
 - Sens des mipmaps Mac (5–9 niveaux) avant de générer les nôtres.
-- Les textures HD sont-elles des refaites ou des agrandissements des originales ? Comparer tailles et images
-  (originale PC/Mac contre DDS HD contre pack) avant de fixer l'ordre de priorité des packs.
+- ~~Les textures HD sont-elles refaites ?~~ Réponse (`xbox_2003.md` §3) : toutes les sources ont le même dessin.
+  La HD est partie des textures Xbox (mêmes choix DXT1/DXT5) en les agrandissant ; le pack Better Rayman 3 HD est
+  plus proche de la HD que de la Xbox, donc probablement tiré de la HD. Ordre de priorité proposé pour le
+  remaster : pack Better Rayman 3 HD (sans DXT) → HD → Xbox ×2 → PC/Mac.
 - Le pack Better Rayman 3 HD visait les données PC de 2003 : vérifier qu'il couvre les textures des niveaux Mac
   (rebinarisés en décembre 2003) et les 1 052 entrées Mac en plus.
 - Les tailles en points des bitmaps 2D et des polices dépendent-elles de la taille de l'image chargée ?
