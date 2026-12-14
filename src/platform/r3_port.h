@@ -113,6 +113,11 @@ void srand(unsigned int uiSeed);
 
 /* ---- Mathématiques (double précision, MSL) ---- */
 double sqrt(double x);
+#if defined(R3_NATIVE) && defined(__arm__)
+/* Portage ARM 32 bits (compilé avec -fno-builtin) : racine en ligne (vsqrt.f64) plutôt que l'appel à la
+ * bibliothèque, même résultat */
+#define sqrt(x) __builtin_sqrt(x)
+#endif
 double sin(double x);
 double cos(double x);
 double tan(double x);

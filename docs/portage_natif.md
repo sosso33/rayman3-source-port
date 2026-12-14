@@ -1727,3 +1727,12 @@ données dans `R3SD_lRead`, appelé par `r3s3_bFetch`, vidage du test12) ; le do
 dessins 1,84, hiérarchie 0,87, objets 0,86, personnages 0,69, modules 0,61. Travaux géométriques découpés
 (anim_deform.c) : skinning (os placés et points déplacés), normales, morphing, recopie dans les tampons de sommets.
 Vita3K : skinning 1,06 ms, sommets 0,45 ms, normales non appelées sur cette scène.
+
+**test14** (mt 18,9 ms de médiane, mt+detail 20,9) : temps propres, éléments 2,35 ms, dessins 1,76, skinning 1,67,
+objets 1,03, clip 1,02, hiérarchie 0,87, sommets 0,75, personnages 0,71. Cause commune : `R3_FMA` (`__builtin_fmaf`)
+n'a pas d'instruction sur le Cortex-A9 (VFPv3, pas de FMA fusionné) et devenait un appel au `fmaf` de newlib
+(1 978 sites : conversions en double, produit et somme en double, retour en float), avec les sauvegardes de
+registres flottants qu'impose l'appel. `src/platform/r3_base.h` fait le même calcul en ligne sur ARM 32 bits
+(`R3_NATIVE`, sans `__ARM_FEATURE_FMA`) : résultats identiques à l'appel, assembleur PowerPC inchangé. De même
+`sqrt` (compilé avec `-fno-builtin`) passe par `__builtin_sqrt` : `vsqrt.f64` en ligne, l'appel ne restant que pour
+un argument négatif (errno).

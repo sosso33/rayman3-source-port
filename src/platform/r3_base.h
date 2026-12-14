@@ -26,10 +26,22 @@ typedef float MTH_tdxReal;
 typedef __UINTPTR_TYPE__ R3_uintptr_t;
 typedef __INTPTR_TYPE__ R3_intptr_t;
 
+#if defined(R3_NATIVE) && defined(__arm__) && !defined(__ARM_FEATURE_FMA)
+/* Portage ARM 32 bits sans FMA matériel (Vita : Cortex-A9, VFPv3) : __builtin_fmaf y devient un appel au fmaf de
+ * newlib, qui calcule en double (produit exact, somme arrondie en double puis en float). Même calcul, en ligne :
+ * résultats identiques à l'appel, sans son coût (docs/portage_natif.md). */
+static inline float R3_fmaf_double(float a, float b, float c)
+{
+    return (float)((double)a * (double)b + (double)c);
+}
+#define R3_FMA(a, b, c) R3_fmaf_double((a), (b), (c))
+#define R3_FMS(a, b, c) R3_fmaf_double((a), (b), -(c))
+#else
 /* a * b + c, un seul arrondi (fmadds) */
 #define R3_FMA(a, b, c) __builtin_fmaf((a), (b), (c))
 /* a * b - c, un seul arrondi (fmsubs) */
 #define R3_FMS(a, b, c) __builtin_fmaf((a), (b), -(c))
+#endif
 
 #ifndef NULL
 #define NULL ((void *)0)
