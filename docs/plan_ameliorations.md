@@ -205,8 +205,9 @@ les nombres d'instances par zone, puis vérification à la main des principaux t
   4 786 ; `ColIndexedTriangles` 36 contre 32 (à confirmer) ; `ZdxList` 16 contre 12 (peut-être un autre type).
   Une même taille ne prouve pas une même disposition : à contrôler au chargement (comme pour les données PC).
 - **Le contenu diffère aussi** : les tailles des niveaux ne s'expliquent pas par ces types. Exemples : mount_4x a
-  la même géométrie (index, couleurs, UV, clés d'animation identiques à quelques octets près) mais une collision
-  reconstruite (octree et triangles de collision) ; snipe_00 +54 %, fact_22 +26 %, menumap +20 %, intro_10 +11 % ;
+  la même géométrie (index, couleurs, UV, clés d'animation identiques à quelques octets près) mais un octree de
+  collision recalculé (la géométrie de collision, elle, ne change que dans quelques niveaux : mesure 2 ci-dessous) ;
+  snipe_00 +54 %, fact_22 +26 %, menumap +20 %, intro_10 +11 % ;
   la plupart des niveaux −5 à −8 %. Un jeu de niveaux HD est donc un autre contenu : pas de comparaison possible
   avec les captures Mac, vérification en jouant.
 
@@ -238,6 +239,11 @@ menumap HD, que le jeu charge avant) se charge et se joue 60 s sans erreur ; ima
 **Jeu complet (14 décembre 2026).** Les 59 niveaux HD se convertissent et se relisent sans erreur ; 10 essais en jeu
 sans plantage ; intégré aux packs (`r3pack.py --jeu=hd`, `packs.md`). Restent les textes, l'ombre des personnages et
 les succès.
+
+**Mesures 3 et suivantes (14 décembre 2026)** : `hd_niveaux.md`. IA : 92 % des comportements identiques, l'essentiel
+des retouches sert les succès et la manette ; collision et géométrie ne changent que dans 5 niveaux (fact_22,
+snipe_00, intro_10, intro_15, menumap), sans différence visible nette aux endroits essayés. Gain faible : option
+expérimentale, pas d'investissement pour l'instant ; les succès HD peuvent inspirer des succès du portage.
 
 **Conclusion provisoire.** Côté IA, le surcoût est petit (recalage d'un identifiant, 4 entrées à écrire d'après le
 `Default.xex`). Côté chargeur, une dizaine de types à variante HD, plus les textures DDS. Le risque restant est
@@ -314,5 +320,5 @@ Priorités proposées : brouillard par pixel (S, visible tout de suite) ; préci
 - Étalonnage Xbox : juste ou non par rapport à une capture de la vraie Xbox (neige violacée avec la retouche seule) ?
 - Rôle exact des deux réels `[Glow]` et des effets plein écran de la Xbox : à lire dans `Default.xbe`.
 - « Mirror mode » du menu de débogage HD : monde inversé ou affichage des miroirs ?
-- Jeu de niveaux HD complet : le gain (géométrie plus riche de quelques niveaux, collision refaite, corrections de
+- Jeu de niveaux HD complet : le gain (géométrie et collision plus riches de quelques niveaux, corrections de
   2012) justifie-t-il le chargeur et les fonctions d'IA à écrire ?
