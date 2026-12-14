@@ -10,12 +10,15 @@ l'utilisateur, jamais dans le dépôt : il contient des données d'Ubisoft et de
 ```
 python3 tools/pack/r3pack.py --sources=SOURCES.json --profil=fidele|restaure|remaster --sortie=DOSSIER \
         [--ordre=gros|petit|source] [--liens] [--ecrans=mac|br3hd] [--jobs=N] [--verifier[=a,b]] \
-        [--niveaux=a,b] [--sans=niveaux,textures,films,reglages,ecrans]
+        [--niveaux=a,b] [--sans=base,niveaux,textures,films,reglages,ecrans]
 ```
 
 `SOURCES.json` donne les chemins (voir l'en-tête de `r3pack.py`) ; seule la source `mac` est obligatoire (base du
 pack). `--liens` crée des liens symboliques vers les fichiers inchangés au lieu de les copier. `--niveaux` limite la
-conversion à quelques niveaux (essai : pack incomplet). Le rapport `pack.json` donne la provenance de chaque élément.
+conversion à quelques niveaux (essai : pack incomplet). `--sans=base` complète un pack existant sans recopier le Mac
+(par exemple `--sans=base,niveaux,textures,reglages,ecrans` n'ajoute que les films) ; son `pack.json` est fusionné. Dans
+`Videos/`, les films Mac remplacés par `films/` (image et pistes `.mp3`) sont retirés ; restent les `.smil` (ouverts par
+le jeu, le portage joue alors `films/`) et feral, zonic (propres au Mac). Le rapport `pack.json` donne la provenance de chaque élément.
 
 | Élément | fidèle | restauré | remaster |
 |---|---|---|---|

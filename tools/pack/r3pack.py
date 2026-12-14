@@ -4,7 +4,8 @@
   r3pack.py --sources=SOURCES.json --profil=fidele|restaure|remaster --sortie=DOSSIER
             [--ordre=gros|petit|source] [--jeu=mac|hd] [--liens] [--ecrans=mac|br3hd] [--niveaux=a,b] [--jobs=N]
             [--verifier]
-            [--sans=niveaux,textures,films,reglages,ecrans]
+            [--sans=base,niveaux,textures,films,reglages,ecrans]
+  --sans=base complète un pack existant (pas de recopie du Mac) ; son pack.json est fusionné.
 
 SOURCES.json (chemins des copies ; seules les entrées utiles au profil sont requises) :
   {"mac": ".../Rayman 3/Data",                  dossier Data du Mac (GAMEDATABIN, drivers, Videos) : base du pack
@@ -271,7 +272,19 @@ class Pack:
                     ext = os.path.splitext(d[n])[1].lower()
                     s.copier(d[n], os.path.join(s.out, 'films', n + ext)); prov[n] = src; break
         if not prov: s.avert('aucun film trouvé (sources pc, xbox, hd_films)')
-        s.rapport['elements']['films'] = dict(detail=prov, note='un film vient entier d\'une source (montages différents)')
+        # Videos/ (copie du Mac) : les films remplacés sont retirés (image .mov/.mp4 et pistes de son .mp3 de data/) ;
+        # les .smil restent (le jeu les ouvre ; le portage joue alors films/), feral et zonic (propres au Mac) aussi.
+        vid = SRC.trouver(s.out, 'Videos') if os.path.isdir(s.out) else None
+        retires = []
+        if vid and os.path.isdir(vid):
+            for racine, _, fs in os.walk(vid):
+                for f in fs:
+                    b, e = os.path.splitext(f.lower())
+                    if e in ('.mov', '.mp4') and b in prov or e == '.mp3' and b.rsplit('_', 1)[0] in prov:
+                        os.remove(os.path.join(racine, f)); retires.append(os.path.relpath(os.path.join(racine, f), vid))
+        print(f'Videos/ : {len(retires)} fichiers Mac remplacés retirés')
+        s.rapport['elements']['films'] = dict(detail=prov, retires_de_Videos=sorted(retires),
+                                              note='un film vient entier d\'une source (montages différents)')
         print(f'films : {len(prov)} ({ {v: list(prov.values()).count(v) for v in set(prov.values())} })')
 
 
@@ -293,7 +306,14 @@ def main():
     if jeu not in ('mac', 'hd'): sys.exit('--jeu=mac|hd')
     P = Pack(sources, o['profil'], sortie, ordre, 'liens' in o, jeu)
     t0 = time.time()
-    P.base()
+    ancien = os.path.join(sortie, 'pack.json')
+    if 'base' in sans:
+        if not os.path.exists(ancien): sys.exit('--sans=base : pas de pack.json dans la sortie (pack à compléter)')
+        a = json.load(open(ancien))
+        if a.get('profil') != o['profil']: P.avert(f'pack existant de profil {a.get("profil")}, complété en {o["profil"]}')
+        P.rapport['elements'] = a.get('elements', {}); P.rapport['avertissements'] = a.get('avertissements', [])
+    else:
+        P.base()
     if 'niveaux' not in sans:
         if 'niveaux' in o and ordre != 'source': P.avert('--niveaux : seuls ces niveaux sont écrits, le pack est incomplet (essai)')
         P.niveaux(o['niveaux'].split(',') if 'niveaux' in o else None, int(o.get('jobs', 4)),
