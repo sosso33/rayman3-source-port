@@ -14,13 +14,18 @@ import sys, json, re, struct, os, collections
 from difflib import SequenceMatcher
 M_MAC="/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
 M_PC="/Volumes/r3env/pc/Gamedatabin"
+M_HD="/Volumes/Crucial_X8/decomp/rayman3/RaymanXBLA_Extracted/GAMEDATABIN"   # Rayman 3 HD Xbox 360 (prototype)
 PC='--pc' in sys.argv
-M=M_PC if PC else M_MAC
+HD='--hd' in sys.argv
+M=M_PC if PC else M_HD if HD else M_MAC
+DATA=next((a.split('=',1)[1] for a in sys.argv[1:] if a.startswith('--data=')),None)   # autre dossier GAMEDATABIN
+if DATA: M=DATA
 # Variantes de disposition des fichiers .lvl (différences de STRUCTURE Mac/PC ; le reste est du contenu) :
 #   chemin_niveau : champ de chemin de l'en-tête de niveau, zone+0x48 (_MAX_PATH : 1024 dans la couche Macdoze du
 #                   Mac, 260 sous Windows ; PLD_fn_vLoadLevel lit 1024 × PLD_g_stBinaryInfo[0x378] octets sur Mac).
 VARIANTES={'mac':{'ordre':'>','chemin_niveau':1024},
-           'pc' :{'ordre':'<','chemin_niveau':260}}
+           'pc' :{'ordre':'<','chemin_niveau':260},
+           'hd' :{'ordre':'>','chemin_niveau':260}}   # HD : prototype (tools/loader/hd_layouts.py)
 _CI={}
 def chemin(rel):
     """Chemin d'un fichier de M sans tenir compte de la casse (PC : BonusTXT, Mac : bonustxt)."""
@@ -46,6 +51,10 @@ def ordre(b):
 ORDRES={}   # zone → ordre détecté
 HERE=os.path.dirname(os.path.abspath(__file__)); BUILD=os.path.join(HERE,'..','..','build')
 L=json.load(open(os.path.join(BUILD,'loader_layouts.json')))  # layouts.py
+L_MAC=None
+if HD:
+    import copy
+    sys.path.insert(0,HERE); import hd_layouts; L_MAC=copy.deepcopy(L); hd_layouts.appliquer(L)
 SC={'char':1,'signed char':1,'unsigned char':1,'_Bool':1,'short':2,'unsigned short':2,'int':4,'unsigned int':4,
     'long':4,'unsigned long':4,'float':4,'double':8,'long long':8,'unsigned long long':8}
 STRICT='--strict' in sys.argv
@@ -72,7 +81,8 @@ def loadarea(rel):
     return area,ints,exts
 area,PTR,EXTS=loadarea(rel); nbext=len(EXTS)
 E=ORDRES[rel]; BO='big' if E=='>' else 'little'   # ordre des octets de la zone (struct, int.from_bytes)
-VARIANTE=dict(VARIANTES['mac' if E=='>' else 'pc'],nom='mac' if E=='>' else 'pc')
+_vn='hd' if HD else 'mac' if E=='>' else 'pc'
+VARIANTE=dict(VARIANTES[_vn],nom=_vn)
 _U32=struct.Struct(E+'I'); _U16=struct.Struct(E+'H'); _S16=struct.Struct(E+'h')
 EMPTY=not area
 AREA_ID=0 if rel=='fix' else 2 if os.path.basename(rel)=='transit' else 1   # zones MNC : fixe 0, niveau 1, transition 2
@@ -228,13 +238,17 @@ OVR={}
 # SENTINELLES = { 'Type.champ' : {valeurs} } : valeurs non relogées admises par le contrôle de forme.
 import importlib.util, glob as _glob
 class Ctx:
-    def __init__(s,base,rec,fo=None,fname=None): s.base=base; s.rec=rec; s.fo=fo; s.fname=fname   # fo : décalage du champ annoté
+    def __init__(s,base,rec,fo=None,fname=None):
+        s.base=base; s.rec=rec; s.fo=fo; s.fname=fname   # fo : décalage du champ annoté
+        s.L=L
+        if HD and rec in hd_layouts.PREFIXE:   # HD : le schéma lit les champs aux décalages Mac, après le nom
+            s.base=base+hd_layouts.PREFIXE[rec]; s.L=L_MAC
     def w(s,o): return w(o)
     def h16(s,o): return _S16.unpack_from(area,o)[0]
     def u16(s,o): return _U16.unpack_from(area,o)[0]
     def b(s,o): return area[o]
     def field(s,name):
-        for fo,ft,fn in L[s.rec][1]:
+        for fo,ft,fn in s.L[s.rec][1]:
             if fn==name:
                 n=size(ft); o=s.base+fo
                 return area[o] if n==1 else _U16.unpack_from(area,o)[0] if n==2 else w(o)
@@ -357,7 +371,8 @@ def _named(R,c,t):
     R.append((c,t)); ROOTS[t.split()[-1]]=c
 def bi(off):  # tailles de PLD_g_stBinaryInfo (valeurs Mac, relevées dans l'instantané)
     return {0x640:20,0x358:6876,0x350:256,0x6b8:220,0x728:4786,0x730:24,0x788:4,0x378:1,0x5c8:20,0x600:28,0x618:36,
-            0x680:12,0x690:12,0x6a0:12,0x6d0:8,0x710:84,0x280:12}[off]
+            0x680:12,0x690:12,0x6a0:12,0x6d0:8,0x710:84,0x280:12,
+            **(hd_layouts.BINARY_INFO if HD else {})}[off]
 def _arr(R,c,et,n):
     """Pointeur lu au curseur vers un tableau de n éléments de type et (comme une annotation (et, n) du schéma) : le
     mot est réclamé tout de suite, les n éléments deviennent des racines (pas d'heuristique T**)."""
@@ -408,12 +423,17 @@ def fix_roots():
     fs=area[c]; nf=area[c+1]; c+=_sc(R,c,'unsigned char',2)            # TXT_g_ucFontState, polices chargées
     for i in range(nf): R.append((c,'struct TXT_tdstFont')); c+=bi(0x728)
     if c&3: c+=_sc(R,c,'unsigned char',4-(c&3))
+    if HD:                                                            # HD : second jeu de polices (FontRay, FontPADRay)
+        nf2=area[c+1]; c+=_sc(R,c,'unsigned char',2)                    # deux octets (02 02 dans le fixe Xbox)
+        for i in range(nf2): R.append((c,'struct TXT_tdstFont')); c+=bi(0x728)
+        if c&3: c+=_sc(R,c,'unsigned char',4-(c&3))
     for i in range(fs): R.append((c,'struct GLI_tdstTexture_ *')); c+=4   # TXT_g_a_p_stFontTextures
     _named(R,c,'struct VID_tdstVideoList'); c+=bi(0x730)
     nm=w(c); c+=_sc(R,c,'unsigned int')                                # marqueurs de musique, utilisés en place
     for i in range(nm): R.append((c,'struct AI_tdstMusicMarkerSlot')); c+=40   # (SND_fn_p_stSetMusicMarkerSlots)
-    c+=_sc(R,c,'int',131)                                             # M2D_g_a_lTextHandles (bi(0x788) = 4)
-    for i in range(4+35): R.append((c,'struct GLI_tdstMaterial_ *')); c+=4   # matériaux du menu, icônes des pages
+    nth,nmat=(hd_layouts.TEXTES_MENU,hd_layouts.MATERIAUX_MENU) if HD else (131,4+35)
+    c+=_sc(R,c,'int',nth)                                             # M2D_g_a_lTextHandles (bi(0x788) = 4)
+    for i in range(nmat): R.append((c,'struct GLI_tdstMaterial_ *')); c+=4   # matériaux du menu, icônes des pages
     ab=c; R.append((c,'struct PLD_tdstAnimSlot *')); c+=4
     return R,c,[(ab,0,1)]
 def _has_transition():
@@ -488,10 +508,10 @@ def _ext_in(v,t,n,ctx):
     if n!=1: ARRAYS.setdefault(v,set()).add((t,n,ctx))
     for i in range(n if es else 1):
         if v+i*es<len(area): ROOTS_EXT.append((v+i*es,t,ctx))
-def _opts(): return sorted(a for a in sys.argv[1:] if a in('--strict','--sans-schema','--novalid','--pc'))
+def _opts(): return sorted(a for a in sys.argv[1:] if a in('--strict','--sans-schema','--novalid','--pc','--hd') or a.startswith('--data='))
 def _claims_json(src):
     """build/loader_claims_<zone>.json (Mac) ou build/loader_claims_pc_<zone>.json (--pc)."""
-    return os.path.join(BUILD,f'loader_claims_{"pc_" if PC else ""}{src.replace("/","_")}.json')
+    return os.path.join(BUILD,f'loader_claims_{"pc_" if PC else "hd_" if HD else "hdmac_" if DATA else ""}{src.replace("/","_")}.json')
 def _fresh_json(src,extra=()):
     """build/loader_claims_<src>.json de walk.py sur la zone src, refait s'il est périmé (ou d'autres options)."""
     import subprocess

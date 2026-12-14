@@ -1870,6 +1870,12 @@ void GLI_vDrawDynamicShadowElem_OnlyLonelyEdges_ForTransparentObject(GEO_tdstEle
     (void)p_xUnused;
     if (!GLI_g_bStencilAvailable || GLI_g_ulNbModifiers >= GLI_C_lMaxModifiers)
         return;
+#ifdef R3_NATIVE
+    /* données de Rayman 3 HD converties (tools/loader/hd_to_mac.py) : pas de liste d'arêtes par face (la HD fait
+     * ses ombres par carte d'ombre) ; jamais nulle dans les données Mac ou PC */
+    if (((GLI_tdstIndexedTrianglesView *)p_stElement)->d_xListOfFacesEdges == NULL)
+        return;
+#endif
     p_stModifier = GLI_fn_p_stNewShadowModifier();
     memset(GLI_BIG_GLOBALS->a_ucShadowEdgeUse, 0,
            (R3_size_t)(GLI_M_OutlineView(GLI_BIG_GLOBALS->p_stCurrentObject)->xNbOutlineEdges * 2));
@@ -1945,6 +1951,12 @@ void GLI_vDrawDynamicShadowElem_OnlyLonelyEdges_ForOpaqueObject(GEO_tdstElementI
     (void)p_xUnused;
     if (!GLI_g_bStencilAvailable || GLI_g_ulNbModifiers >= GLI_C_lMaxModifiers)
         return;
+#ifdef R3_NATIVE
+    /* données de Rayman 3 HD converties (tools/loader/hd_to_mac.py) : pas de liste d'arêtes par face (la HD fait
+     * ses ombres par carte d'ombre) ; jamais nulle dans les données Mac ou PC */
+    if (((GLI_tdstIndexedTrianglesView *)p_stElement)->d_xListOfFacesEdges == NULL)
+        return;
+#endif
     p_stModifier = GLI_fn_p_stNewShadowModifier();
     a_ucUse = GLI_BIG_GLOBALS->a_ucShadowEdgeUse;
     memset(a_ucUse, 0, (R3_size_t)(GLI_M_OutlineView(GLI_BIG_GLOBALS->p_stCurrentObject)->xNbOutlineEdges * 2));

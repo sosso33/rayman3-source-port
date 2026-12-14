@@ -40,6 +40,8 @@ UNKNOWN_NAMES = re.compile(r'^(a?Unknown|aPad|a_?ucUnknown|aUnk|pad|a_?cPad)', r
 ZBASE = lambda z: (z + 1) << (27 if P == 4 else 36)   # adresses simulées : 32 bits sur armv7
 VERB = '-v' in sys.argv
 PC = '--pc' in sys.argv          # données PC (walk.py --pc) ; l'ordre des octets vient du fichier, pas de l'option
+HD = '--hd' in sys.argv          # Rayman 3 HD Xbox 360 (walk.py --hd), prototype
+DATA = next((a for a in sys.argv[1:] if a.startswith('--data=')), None)   # autre dossier GAMEDATABIN (walk.py)
 
 
 # ---- walk.py ----------------------------------------------------------------------------------------------------
@@ -55,7 +57,7 @@ class _Main(types.ModuleType):
 def run_walk(rel):
     """walk.py ZONE (sans le modifier), puis second parcours avec field() enveloppé pour relever le type de chaque
     scalaire et de chaque mot pointeur rencontré (walk ne garde que les débuts d'instances de structures)."""
-    old = sys.argv; sys.argv = ['walk.py', rel] + (['--pc'] if PC else [])
+    old = sys.argv; sys.argv = ['walk.py', rel] + (['--pc'] if PC else []) + (['--hd'] if HD else []) + ([DATA] if DATA else [])
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out): ns = runpy.run_path(WALK, run_name='__main__')
@@ -929,7 +931,9 @@ def main():
     zones = {}
     order = ['fix'] if rel == 'fix' else ['fix', os.path.join(os.path.dirname(rel), 'transit'), rel] \
         if os.path.basename(rel) != 'transit' else ['fix', rel]
-    M = "/Volumes/r3env/pc/Gamedatabin" if PC else "/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
+    M = "/Volumes/r3env/pc/Gamedatabin" if PC else \
+        "/Volumes/Crucial_X8/decomp/rayman3/RaymanXBLA_Extracted/GAMEDATABIN" if HD else \
+        DATA.split('=', 1)[1] if DATA else "/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
     if PC and snap: sys.exit('--snap : instantanés rppc du jeu Mac seulement')
     order = [r for r in order if os.path.exists(os.path.join(M, r + '.lvl')) and os.path.getsize(os.path.join(M, r + '.lvl')) > 4]
     Z = []
@@ -944,7 +948,7 @@ def main():
     if snap:
         zi = {0: 0, 1: 1, 2: 2}[Z[-1].id]
         R['instantane'] = compare_snapshot(rel, snap, zi)
-    json.dump(R, open(os.path.join(BUILD, f'loader_translate_{"pc_" if PC else ""}{rel.replace("/", "_")}.json'), 'w'), indent=1,
+    json.dump(R, open(os.path.join(BUILD, f'loader_translate_{"pc_" if PC else "hd_" if HD else "hdmac_" if DATA else ""}{rel.replace("/", "_")}.json'), 'w'), indent=1,
               ensure_ascii=False, default=str)
     pr(R)
 
