@@ -24,7 +24,7 @@ quel ordre. État au 14 décembre : écran large, résolution libre et vidéos P
 
 | Source | Ce qu'elle apporte | Réutilisable | Étude |
 |---|---|---|---|
-| **Mac 1.0.2** (base) | niveaux de déc. 2003, textures avec mipmaps, menus en 512×384 | base de tout | `donnees_jeu.md` |
+| **Mac 1.0.2** (base) | niveaux de déc. 2003, menus en 512×384 ; textures = celles du PC, sauf 108 dont les zones transparentes sont remplies par prolongement des couleurs (pas de liseré sombre au filtrage) ; mêmes mipmaps que le PC | base de tout | `donnees_jeu.md`, `xbox_2003.md` §3 |
 | **PC (GOG)** | vidéos Bink 320×400 meilleures que le Mac | déjà branché (`PCVideosDir`) | `portage_natif.md` « Vidéos » |
 | **Better Rayman 3** (installateur Inno, mod de RibShark) | d'après ses chaînes : correctif écran large (`Rayman3.WidescreenFix`), pilote `dinput8` qui présente une manette XInput comme un périphérique DirectInput (sticks, gâchettes, boutons), `d3d8` → `d3d9` (dxwrapper), outil de réglage : résolution, qualité et compression des textures, trilinéaire, langue, **inversion des axes de caméra**, **zone morte**, qualité vidéo ; avertit que TnL casse des textures | **idées seulement** (correctifs binaires de l'exe PC) ; écran large déjà fait chez nous | ci-dessous |
 | **Better Rayman 3 HD** (pack de MadderX3M, v1.1.0, 2,7 Go décompressé) | 2 044 images `.gf` rangées comme `tex32_1.cnt`/`tex32_2.cnt` (mêmes fichiers dans les deux), plus `vignette.cnt` (33 : écrans de chargement `loadingb_01…08`, titre, logo, `FRANCAIS`) ; « Rayman HD for PC v2.1 » + packs 4K ; tailles surtout 512 à 1 024, 67 en 2 048, 9 en 3 840 ; en-têtes GF 32 bits (1 155) et 24 bits (889) ; contient des `._*` (métadonnées macOS) à ignorer | **oui** : premier pack de textures du remaster | ci-dessous |
@@ -64,7 +64,7 @@ Classées par rapport gain/coût. « S » = quelques heures, « M » = un ou deu
 | `MSAA` (1/2/4/8) | S–M | cible multi-échantillons résolue en fin de passe ; **alpha-to-coverage** pour les feuillages à test alpha | coût GPU ; le `discard` du test alpha reste à garder hors couverture |
 | `RenderScale` (0,5–2) | S | résolution interne ≠ fenêtre, mise à l'échelle à la présentation (le tampon arrière l'est déjà) | 2D à composer à la taille finale pour rester nette |
 | `UIFilter` | S | filtrage linéaire des bitmaps 2D (polices, compteur) au lieu du plus proche | peut baver sur les polices à trames |
-| `Mipmaps` (générées) | S | générer les mipmaps des textures qui n'en ont qu'un niveau (PC surtout) | vérifier d'abord le sens des 5–9 niveaux Mac |
+| `Mipmaps` (générées) | S | utile seulement pour les textures importées (Xbox ×2 sans mipmaps, packs) : Mac et PC ont déjà une chaîne complète (5 à 9 niveaux, identiques) | aucune pour les données d'origine |
 | `Gamma`, `Saturation`, `RedCorrection` | S | passe plein écran finale (formule `redcorrection` de la HD décrite dans `shaders_hd.md`) | demande la chaîne de passes (§5) |
 | `SkipLogos` | S | sauter Ubi/Feral/Zonic au démarrage | aucune |
 | Manette SDL3 : `InvertCameraX/Y`, `DeadZone`, `Rumble` | M | inspiré de Better Rayman 3 ; vibrations via les fonctions FFB/IPT du jeu | relever d'abord les appels IPT de retour de force |
@@ -283,7 +283,7 @@ Priorités proposées : brouillard par pixel (S, visible tout de suite) ; préci
 
 ## 7. Questions ouvertes
 
-- Sens des mipmaps Mac (5–9 niveaux) avant de générer les nôtres.
+- ~~Sens des mipmaps Mac~~ : chaîne complète jusqu'à 1 × 1, la même sur PC (vérifié le 2026-12-14).
 - ~~Les textures HD sont-elles refaites ?~~ Réponse (`xbox_2003.md` §3) : toutes les sources ont le même dessin.
   La HD est partie des textures Xbox (mêmes choix DXT1/DXT5) en les agrandissant ; le pack Better Rayman 3 HD est
   plus proche de la HD que de la Xbox, donc probablement tiré de la HD. Ordre de priorité proposé pour le
