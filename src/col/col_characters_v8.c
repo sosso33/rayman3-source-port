@@ -294,10 +294,12 @@ static ACP_tdxBool COL_fn_bAnimateAndReact(HIE_tdstSuperObject *hSO, tdst3dData 
         if ((ubiU8)ulSkip == 0 && p_st3dData->ucFlagEndState != 0)
             p_st3dData->xCurrentFrame =
                 (MTH_tdxReal)(ubiU16)(p_st3dData->h_CurrentState->p_stAnim->uwNumberOfFrames - 1);
+        R3_PROF_BEGIN(ANIMATION);
         if ((ubiU8)ulSkip == 0)
             PLA_fn_bDoAnimPlayerForCharacter(hSO, ucForce, 0);
         else
             PLA_fn_vRefreshFrameNumber(hSO);
+        R3_PROF_END(ANIMATION);
     }
     fn_vMakeCharacterReact(hSO);
     return M_hEngineObject(hSO)->h_StandardGame != NULL;

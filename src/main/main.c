@@ -470,7 +470,9 @@ void fn_vOneTrame(void)
         return;
     R3_PROF_BEGIN(MOTEUR);
     GAM_g_p_fnEngineLoop(0);
+    R3_PROF_BEGIN(ORDRES);
     AI_vBatchProccessOrder();
+    R3_PROF_END(ORDRES);
     R3_PROF_END(MOTEUR);
     eMode = GAM_g_stEngineStructure.eEngineMode;
     if (eMode == MAIN_C_ucEngineModeStopped)

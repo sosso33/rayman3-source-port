@@ -149,7 +149,9 @@ void fn_vEngine(ubiU8 ucParam)
     tdstEngineObject *p_stCamObject;
 
     GAM_fn_vInitTableOfMovedOnes();
+    R3_PROF_BEGIN(SON);
     SND_fn_vSynchroSound();
+    R3_PROF_END(SON);
     if (fn_bIsEngineInPause()) {
         hCamera = CAM_fn_hGetActiveCamera(0);
         if (hCamera != NULL && GAM_fn_bCineCameraImposed())
@@ -163,7 +165,9 @@ void fn_vEngine(ubiU8 ucParam)
         MC_fn_vSetCharacterInMainCharacterNode(MC_fn_hGetFirstMainCharNode(), hNewMainChar);
         MC_fn_vSetNewMainCharacter(MC_fn_hGetFirstMainCharNode(), NULL);
     }
+    R3_PROF_BEGIN(HIER_DYN);
     GAM_fn_vUpdateDynamicHierarchy_New();
+    R3_PROF_END(HIER_DYN);
     if (CAM_g_uwEngineMode == GAM_C_uwEngineModeDemo)
         fn_vClearUnusedAlwaysInDemoMode();
     else if (!fn_bIsTransitionInProgress())
@@ -176,10 +180,12 @@ void fn_vEngine(ubiU8 ucParam)
     } else {
         hCamera = CAM_fn_hGetActiveCamera(0);
         hTargeted = CAM_fn_hCineInfoGetSuperObjectTargeted(M_hEngineObject(hCamera)->h_Cineinfo->hCurrent);
+        R3_PROF_BEGIN(ACTEURS);
         fn_vTreatDynamicHierarchyOfPlatForms(GAM_g_hDynamicWorld);
         fn_vTreatDynamicHierarchy(GAM_g_hDynamicWorld, hTargeted,
                                   (MTH3D_tdstVector *)&((MAT_tdstTransformation *)hTargeted->hGlobalMatrix)
                                       ->stTransformMatrix.stCol_3);
+        R3_PROF_END(ACTEURS);
         if (hCamera != NULL && GAM_fn_bCineCameraImposed()) {
             GAM_fn_vImposeCineCamera(hCamera);
             if (COL_g_bNoCollisionForCameras != 0 && CAM_fn_bSuperObjectIsACamera(hCamera)) {
@@ -201,8 +207,10 @@ void fn_vEngine(ubiU8 ucParam)
             }
         }
     }
+    R3_PROF_BEGIN(CAMERAS);
     if (!GAM_fn_bCineCameraImposed())
         CAM_fn_vCameraManagement();
+    R3_PROF_END(CAMERAS);
     GLI_vRefreshAllCyclingTextures((MTH_tdxReal)M_stEngine.ulDeltaTimerCount);
 }
 

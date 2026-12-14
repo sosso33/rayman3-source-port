@@ -56,6 +56,12 @@ enum {
     R3PROF_NORMALES,        /*   normales des points déplacés (fn_vComputeMovedPointsObjectNormals) */
     R3PROF_MORPHING,        /*   morphing d'un canal (MOR_fn_vDoMorph) */
     R3PROF_SOMMETS,         /*   points recopiés dans les tampons de sommets (GLI_vApplyChangesToObjectVertices) */
+    R3PROF_SON,             /*   moteur : synchronisation du son (SND_fn_vSynchroSound) */
+    R3PROF_HIER_DYN,        /*   moteur : hiérarchie dynamique (GAM_fn_vUpdateDynamicHierarchy_New) */
+    R3PROF_ACTEURS,         /*   moteur : traitement des acteurs (plates-formes, fn_vTreatDynamicHierarchy) */
+    R3PROF_ANIMATION,       /*   moteur : lecteur d'animation d'un personnage (PLA_fn_bDoAnimPlayerForCharacter) */
+    R3PROF_CAMERAS,         /*   moteur : caméras (CAM_fn_vCameraManagement, caméra de cinématique imposée) */
+    R3PROF_ORDRES,          /*   moteur : ordres de l'IA en attente (AI_vBatchProccessOrder) */
     R3PROF_C_lNbZones
 };
 

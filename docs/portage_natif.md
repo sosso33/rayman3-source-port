@@ -1736,3 +1736,8 @@ registres flottants qu'impose l'appel. `src/platform/r3_base.h` fait le même ca
 (`R3_NATIVE`, sans `__ARM_FEATURE_FMA`) : résultats identiques à l'appel, assembleur PowerPC inchangé. De même
 `sqrt` (compilé avec `-fno-builtin`) passe par `__builtin_sqrt` : `vsqrt.f64` en ligne, l'appel ne restant que pour
 un argument négatif (errno).
+
+**test15** (fmaf en ligne) : mt 17,7 ms de médiane (18,9 au test14), skinning 1,04 ms (1,67), éléments 1,89 (2,35).
+Le moteur garde 3,2 ms de temps propre hors IA et mécanique : zones de détail ajoutées dans la boucle moteur (son,
+hiérarchie dynamique, acteurs, lecteur d'animation, caméras, ordres de l'IA). Sous Vita3K elles couvrent tout le
+moteur (temps propre restant 0,01 ms), le lecteur d'animation en tête.
