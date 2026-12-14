@@ -20,7 +20,7 @@ static const char *const r3p_a_szZone[R3PROF_C_lNbZones] = {
     "textures", "pipelines", "entrees", "sommeil_jeu", "attente_passive", "fichiers", "profileur", "monde", "listes",
     "particules", "fixe", "statique", "dynamique", "objets", "lumieres", "elements", "clip", "ombres", "personnages", "ombres_simples", "fausses", "hierarchie",
     "deformations", "modules", "skinning", "normales", "morphing", "sommets",
-    "son", "hier_dyn", "acteurs", "animation", "cameras", "ordres"};
+    "son", "hier_dyn", "acteurs", "animation", "cameras", "ordres", "son_acteurs", "son_dorsal", "son_verrou"};
 static const unsigned char r3p_a_bTop[R3PROF_C_lNbZones] = {
     [R3PROF_MOTEUR] = 1, [R3PROF_ECHANGE] = 1, [R3PROF_AFFICHAGE] = 1, [R3PROF_ENTREES] = 1,
     [R3PROF_SOMMEIL_JEU] = 1, [R3PROF_PROFILEUR] = 1};
@@ -428,6 +428,7 @@ static void r3p_vWriteSummary(void)
  * glue/d3d8.c), detail ou nodetail (zones détaillées du parcours du monde, R3_PROF_DETAIL). Un réglage absent garde sa valeur courante. */
 void (*R3PROF_p_fnSetRenderMT)(int bEnabled);   /* renseigné par le fil de rendu (r3_render_mt.c), s'il existe */
 void (*R3PROF_p_fnSetRenderPin)(int bPin);
+void (*R3PROF_p_fnSetSoundBlock)(int lFrames);   /* dorsal SDL3 : images mixées par prise du verrou */
 extern int R3GLUE_bSkipSameState;               /* port/glue/d3d8.c */
 
 static void r3p_vApplyPhase(const char *szPhase)
@@ -450,6 +451,8 @@ static void r3p_vApplyPhase(const char *szPhase)
             R3GLUE_bSkipSameState = 1;
         else if (n == 6 && strncmp(szPhase, "noskip", n) == 0)
             R3GLUE_bSkipSameState = 0;
+        else if (n > 4 && n < 9 && strncmp(szPhase, "bloc", 4) == 0 && R3PROF_p_fnSetSoundBlock != NULL)
+            R3PROF_p_fnSetSoundBlock(atoi(szPhase + 4));      /* bloc128 : mixage par 128 images */
         else if (n > 0)
             fprintf(stderr, "[banc] réglage inconnu : %.*s\n", (int)n, szPhase);
         szPhase += n;

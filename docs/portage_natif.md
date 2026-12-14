@@ -1741,3 +1741,9 @@ un argument négatif (errno).
 Le moteur garde 3,2 ms de temps propre hors IA et mécanique : zones de détail ajoutées dans la boucle moteur (son,
 hiérarchie dynamique, acteurs, lecteur d'animation, caméras, ordres de l'IA). Sous Vita3K elles couvrent tout le
 moteur (temps propre restant 0,01 ms), le lecteur d'animation en tête.
+
+**test16** : moteur entièrement couvert (temps propre 0,03 ms). Son 1,57 ms en moyenne (médiane 1,09, 95 % 3,8),
+acteurs 0,61 ms de temps propre, lecteur d'animation 1,24, IA 1,28, mécanique 1,20. Le dorsal SDL3 mixe sous son
+verrou (blocs de 512 images, lectures de fichiers comprises) et le fil du jeu le prend à chaque réglage de voix :
+zones son_acteurs, son_dorsal et son_verrou (attente du verrou par le fil du jeu, mesurée après un essai sans
+attente), et réglage du banc `blocN` (ou `R3_SOUND_MIXBLOCK`) : images mixées par prise du verrou.

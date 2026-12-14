@@ -62,6 +62,9 @@ enum {
     R3PROF_ANIMATION,       /*   moteur : lecteur d'animation d'un personnage (PLA_fn_bDoAnimPlayerForCharacter) */
     R3PROF_CAMERAS,         /*   moteur : caméras (CAM_fn_vCameraManagement, caméra de cinématique imposée) */
     R3PROF_ORDRES,          /*   moteur : ordres de l'IA en attente (AI_vBatchProccessOrder) */
+    R3PROF_SON_ACTEURS,     /*   son : micros, sons des acteurs, sémaphores, jingles (SND_fn_vSynchroSound) */
+    R3PROF_SON_DORSAL,      /*   son : mise à jour du dorsal (R3SND_Update, marqueurs) */
+    R3PROF_SON_VERROU,      /*   son : attente du verrou du mixeur par le fil du jeu (dorsal SDL3) */
     R3PROF_C_lNbZones
 };
 

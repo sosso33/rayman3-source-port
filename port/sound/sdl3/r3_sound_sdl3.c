@@ -49,6 +49,7 @@
 #include "../r3_sound.h"
 #include "../../r3_path.h"
 #include "../../sys/r3_sys.h"
+#include "../../r3_prof.h"
 #include "../common/r3snd_bank.h"
 #include "../common/r3snd_dec.h"
 #include "../common/r3snd_res.h"
@@ -161,10 +162,22 @@ static struct {
     uint64_t ullPlays, ullRefused, ullSilent, ullStops, ullFrames, ullMarkers, ullUnknown;
 } r3s3_stStats;
 
+/* Images mixées par prise du verrou (au plus R3S3_C_lMixBlock) : R3_SOUND_MIXBLOCK, réglage « blocN » du banc */
+static volatile int r3s3_lMixBlock = R3S3_C_lMixBlock;
+
+static void r3s3_vSetMixBlock(int lFrames)
+{
+    r3s3_lMixBlock = lFrames < 32 ? 32 : lFrames > R3S3_C_lMixBlock ? R3S3_C_lMixBlock : lFrames;
+}
+
+/* Verrou du mixeur ; l'attente du fil du jeu (mixage en cours sur le fil audio) est mesurée par le profileur */
 static void r3s3_vLock(void)
 {
-    if (r3s3_p_stMutex != NULL)
-        SDL_LockMutex(r3s3_p_stMutex);
+    if (r3s3_p_stMutex == NULL || SDL_TryLockMutex(r3s3_p_stMutex))
+        return;
+    R3PROF_Begin(R3PROF_SON_VERROU);
+    SDL_LockMutex(r3s3_p_stMutex);
+    R3PROF_End(R3PROF_SON_VERROU);
 }
 
 static void r3s3_vUnlock(void)
@@ -509,8 +522,8 @@ static void SDLCALL r3s3_vCallback(void *p_vUser, SDL_AudioStream *p_stStream, i
 
         if (n <= 0)
             n = 1;
-        if (n > R3S3_C_lMixBlock)
-            n = R3S3_C_lMixBlock;
+        if (n > r3s3_lMixBlock)
+            n = r3s3_lMixBlock;
         r3s3_vLock();
         r3s3_vMix(a_xBuf, n);
         r3s3_vUnlock();
@@ -670,6 +683,14 @@ int R3SND_Init(const R3SND_InitParams *p_stParams)
     r3s3_stCaps.bWants3D = (uint8_t)(s == NULL || *s == '\0' || *s != '0');
     r3s3_stCaps.bWantsMarkers = 1;
     r3s3_p_stMutex = SDL_CreateMutex();
+    {
+        extern void (*R3PROF_p_fnSetSoundBlock)(int lFrames);   /* port/r3_prof.c : réglages du banc */
+
+        R3PROF_p_fnSetSoundBlock = r3s3_vSetMixBlock;
+        s = getenv("R3_SOUND_MIXBLOCK");
+        if (s != NULL && *s != '\0')
+            r3s3_vSetMixBlock(atoi(s));
+    }
     s = getenv("R3_SOUND_SDL3_OFFLINE");
     if (s != NULL && *s != '\0' && *s != '0') {
         r3s3_bOffline = 1;
@@ -1421,7 +1442,7 @@ void R3SND_Update(void)
         if (ullNow - r3s3_ullLastTicksNs > 1000000000u)
             r3s3_ullLastTicksNs = ullNow;
         while (ullFrames > 0) {
-            int n = ullFrames > R3S3_C_lMixBlock ? R3S3_C_lMixBlock : (int)ullFrames;
+            int n = ullFrames > (uint64_t)r3s3_lMixBlock ? r3s3_lMixBlock : (int)ullFrames;
 
             r3s3_vLock();
             r3s3_vMix(a_xBuf, n);

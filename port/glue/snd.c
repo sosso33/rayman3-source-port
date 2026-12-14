@@ -1681,13 +1681,17 @@ void SND_fn_vSynchroSound(void)
 {
     if (!r3snd_bTryEnter())
         return;
+    R3PROF_Begin(R3PROF_SON_ACTEURS);
     if (r3snd_stCaps.bWants3D)
         r3snd_vSynchroMicros();
     r3snd_vSynchroActors();
     r3snd_vSynchroSemaphores();
     r3snd_vSynchroJingles();
+    R3PROF_End(R3PROF_SON_ACTEURS);
+    R3PROF_Begin(R3PROF_SON_DORSAL);
     R3SND_Update();
     r3snd_vPollMarkers();
+    R3PROF_End(R3PROF_SON_DORSAL);
     r3snd_vLeave();
 }
 
