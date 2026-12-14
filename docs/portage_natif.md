@@ -1722,3 +1722,8 @@ instances, hiérarchie, travaux géométriques (déformations), modules. Sous Vi
 Fin du banc par `exit` : le fil audio de SDL mixait encore pendant le démontage du processus (arrêt sur accès aux
 données dans `R3SD_lRead`, appelé par `r3s3_bFetch`, vidage du test12) ; le dorsal SDL3 ferme ses flux à la sortie
 (`atexit`).
+
+**test13** (fin du banc propre) : travaux géométriques des personnages 2,85 ms de temps propre, éléments 2,24,
+dessins 1,84, hiérarchie 0,87, objets 0,86, personnages 0,69, modules 0,61. Travaux géométriques découpés
+(anim_deform.c) : skinning (os placés et points déplacés), normales, morphing, recopie dans les tampons de sommets.
+Vita3K : skinning 1,06 ms, sommets 0,45 ms, normales non appelées sur cette scène.
