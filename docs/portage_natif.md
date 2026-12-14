@@ -1757,3 +1757,21 @@ chose (ses autres champs ne sont lus que prête) : dorsal 0,142 → 0,017 ms sur
 affichage 12,1 → 11,2 : l'effacement de 1 Mo par image chassait aussi du cache les données du reste de l'image. Son
 0,37 ms (dorsal 0,14). Temps propres en tête : dessins 1,79, éléments 1,46, mécanique 1,11, IA 1,10, animation 1,07,
 clip 1,03.
+
+## Textures remplaçantes des packs (2026-12-14)
+
+Un pack (`tools/pack`, `docs/packs.md`) est un dossier de données (`R3_DATA_DIR`) qui peut contenir
+`remplacements/tex32/<dossier>/<nom>.gf`. À l'envoi d'une texture au pilote (`GLI_DRV_vDownLoadTextures…`,
+`src/gli/gli_tex.c`, code sous `R3_NATIVE`), si l'image du pack existe, est plus grande et de même proportion, elle
+remplace la texture Direct3D, avec ses réductions (aucune si l'original n'en a pas). Le moteur garde les tailles
+d'origine dans ses structures : coordonnées de texture, sprites et lectures du processeur ne changent pas. Réglage
+`TexturePack` (défaut 1, actif si le dossier existe), `R3_TEXPACK=0` pour couper, `R3_TEXPACK_TRACE=1` pour une ligne
+par texture ; bilan `[pack] N textures remplacées` dans le journal.
+
+Piège : le jeu a deux lecteurs de GF qui rangent les composantes en sens inverse (depuis le grand fichier des
+textures : premier plan dans le dernier octet du point ; depuis un fichier : dans le premier). L'image du pack est lue
+par le second puis remise dans l'ordre du premier (sinon rouge et bleu échangés et alpha perdu).
+
+Mesures (Mac, 1280 × 720) : wood_10 avec le pack remaster d'essai, 235 textures remplacées, 342 Mo d'images non
+compressées ; intro_10 du pack HD petit-boutiste chargé et affiché. Vita : rien ne change sans dossier de
+remplacements ; un pack Vita devra plafonner la taille et rester en DXT (mémoire).

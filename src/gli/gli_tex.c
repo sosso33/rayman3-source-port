@@ -232,6 +232,16 @@ static void GLI_fn_vGetPixelFormat(ubiU32 ulFormat, ubiU32 *p_eFormat)
     Erm_fn_v_PrintErrMsg(szMessage, "Unknown texture name");
 }
 
+#ifdef R3_NATIVE
+/* Format Direct3D d'une image d'un pack : celui du jeu (GLI_fn_vGetPixelFormat), 0 si inconnu */
+static void GLI_fn_ulGetPixelFormatForPack(ubiU32 ulFormat, ubiU32 *p_eFormat)
+{
+    if (ulFormat == GLI_C_ulFormat8888 || ulFormat == GLI_C_ulFormat1888 || ulFormat == GLI_C_ulFormat888
+        || ulFormat == GLI_C_ulFormat4444 || ulFormat == GLI_C_ulFormat1555 || ulFormat == GLI_C_ulFormat565)
+        GLI_fn_vGetPixelFormat(ulFormat, p_eFormat);
+}
+#endif
+
 /* Prépare une texture avant son envoi : une seule réduction sans correction de perspective (ou si elle n'en a
  * pas), taille réelle, image chargée dans le champ de texels ; rend le format de l'image */
 static ubiU32 GLI_fn_ulPrepareTextureForDownload(GLI_tdstTexture **p_p_stSlot, ubiS32 lParam)
@@ -277,6 +287,113 @@ static void GLI_fn_vCopyTextureLevel(GLI_tdstTexture *p_stTexture, IDirect3DText
         *p_ulHeight >>= 1;
 }
 
+#ifdef R3_NATIVE
+/* Portage : texture remplaçante d'un pack (docs/packs.md). Après l'envoi de l'image d'origine, si le dossier des
+ * données contient « remplacements\tex32\<chemin de la texture>.gf », cette image (même dessin, plus grande, avec
+ * ses réductions) remplace la texture Direct3D. Les dimensions gardées par le moteur (lWidth, lRealWidth…) restent
+ * celles d'origine : seule l'image échantillonnée change. Réglage et bilan : port/glue/r3_texpack.c. */
+int R3TEX_bPackEnabled(void);
+void R3TEX_vCount(const char *szName, ubiU32 ulOldW, ubiU32 ulOldH, ubiU32 ulNewW, ubiU32 ulNewH, ubiU32 ulBytes,
+                  const char *szSkipped);
+static void GLI_fn_ulGetPixelFormatForPack(ubiU32 ulFormat, ubiU32 *p_eFormat);
+static void GLI_fn_vReplaceFromPack(GLI_tdstTexture *p_stTexture, IDirect3DTexture8 **p_p_stD3DTexture)
+{
+    char szName[GLI_C_lMaxFileNameLength], szDir[GLI_C_lMaxFileNameLength];
+    FIL_tdstPictureDesc_ stPicture;
+    IDirect3DTexture8 *p_stNew = NULL;
+    ubiU32 eFormat = 0, ulLevels, ulLevel, ulW, ulH, ulBytes = 0, ulBpp;
+    char *p_cBits, *p_cDot, *p_cSlash;
+
+    if (!R3TEX_bPackEnabled() || p_stTexture == NULL || *p_p_stD3DTexture == NULL)
+        return;
+    if (!(p_stTexture->lTextureCaps & GLI_C_ulTexCapsTGA) || (p_stTexture->lTextureCaps & GLI_C_ulTexCapsLookup2D))
+        return;
+    snprintf(szDir, sizeof szDir, "remplacements\\tex32\\%s", p_stTexture->a128_cFileName);
+    p_cSlash = strrchr(szDir, '\\');
+    p_cDot = strrchr(szDir, '.');
+    if (p_cSlash == NULL || p_cDot == NULL || p_cDot < p_cSlash)
+        return;
+    strcpy(p_cDot, ".gf");
+    *p_cSlash = '\0';
+    snprintf(szName, sizeof szName, "%s", p_cSlash + 1);
+    FIL_fn_vLoadGFFromFileWithoutInvertPicture(szDir, szName, &stPicture);
+    if (stPicture.ucBytesPerPixel == 0)
+        return;
+    /* le lecteur de fichiers range les plans du GF du premier octet au dernier, celui du grand fichier des textures
+     * (FIL_fn_vLoadGFFromConcatFileWithoutInvertPicture) du dernier au premier : ordre de ce dernier rétabli */
+    if (stPicture.ucBytesPerPixel >= 2 && stPicture.ucBytesPerPixel <= 4) {
+        ubiU32 ulNb = FIL_fn_ulComputeSizeOfData(&stPicture), ulBpp2 = stPicture.ucBytesPerPixel, ulP;
+        ubiU8 *p_ucPixel = stPicture.p_ucData;
+
+        for (ulP = 0; ulP < ulNb; ulP++, p_ucPixel += ulBpp2) {
+            ubiU8 ucT = p_ucPixel[0];
+
+            p_ucPixel[0] = p_ucPixel[ulBpp2 - 1];
+            p_ucPixel[ulBpp2 - 1] = ucT;
+            if (ulBpp2 == 4) {
+                ucT = p_ucPixel[1];
+                p_ucPixel[1] = p_ucPixel[2];
+                p_ucPixel[2] = ucT;
+            }
+        }
+    }
+    /* même taille : rien à gagner (textures que le pack ajoute aux archives, déjà chargées telles quelles) */
+    if (stPicture.ulWidth == (ubiU32)p_stTexture->lRealWidth && stPicture.ulHeight == (ubiU32)p_stTexture->lRealHeight) {
+        FIL_fn_vFreePicture(&stPicture);
+        return;
+    }
+    /* même proportion, plus grande */
+    if (stPicture.ulWidth * (ubiU32)p_stTexture->lRealHeight != stPicture.ulHeight * (ubiU32)p_stTexture->lRealWidth
+        || stPicture.ulWidth < (ubiU32)p_stTexture->lRealWidth) {
+        R3TEX_vCount(p_stTexture->a128_cFileName, p_stTexture->lRealWidth, p_stTexture->lRealHeight,
+                     stPicture.ulWidth, stPicture.ulHeight, 0, "taille");
+        FIL_fn_vFreePicture(&stPicture);
+        return;
+    }
+    /* réductions : aucune si l'original n'en a pas (même filtrage), sinon celles de l'image du pack */
+    ulLevels = p_stTexture->lNumberOfLod <= 1 ? 1 : (stPicture.ucNbLevels != 0 ? stPicture.ucNbLevels : 1);
+    GLI_fn_ulGetPixelFormatForPack(stPicture.ulUnknown10, &eFormat);
+    if (eFormat == 0 || IDirect3DDevice8_CreateTexture(GLI_DX8_g_p_stDevice, stPicture.ulWidth, stPicture.ulHeight,
+                                                       ulLevels, 0, eFormat, D3DPOOL_MANAGED, &p_stNew) < 0) {
+        R3TEX_vCount(p_stTexture->a128_cFileName, p_stTexture->lRealWidth, p_stTexture->lRealHeight,
+                     stPicture.ulWidth, stPicture.ulHeight, 0, "format");
+        FIL_fn_vFreePicture(&stPicture);
+        return;
+    }
+    ulBpp = stPicture.ucBytesPerPixel;
+    ulW = stPicture.ulWidth;
+    ulH = stPicture.ulHeight;
+    p_cBits = (char *)stPicture.p_ucData;
+    for (ulLevel = 0; ulLevel < ulLevels; ulLevel++) {
+        if (!GLI_DX8_bCopyBitmapToSurface(p_cBits, p_stNew, stPicture.ulUnknown10, ulLevel))
+            break;
+        ulBytes += ulW * ulH * ulBpp;
+        p_cBits += ulW * ulH * ulBpp;
+        if (ulW != 1)
+            ulW >>= 1;
+        if (ulH != 1)
+            ulH >>= 1;
+    }
+    if (ulLevel != ulLevels) {
+        IDirect3DTexture8_Release(p_stNew);
+        R3TEX_vCount(p_stTexture->a128_cFileName, p_stTexture->lRealWidth, p_stTexture->lRealHeight,
+                     stPicture.ulWidth, stPicture.ulHeight, 0, "copie");
+    } else {
+        IDirect3DTexture8_Release(*p_p_stD3DTexture);
+        *p_p_stD3DTexture = p_stNew;
+        R3TEX_vCount(p_stTexture->a128_cFileName, p_stTexture->lRealWidth, p_stTexture->lRealHeight,
+                     stPicture.ulWidth, stPicture.ulHeight, ulBytes, NULL);
+    }
+    FIL_fn_vFreePicture(&stPicture);
+}
+#define GLI_M_vReplaceFromPack(p_stTexture) GLI_fn_vReplaceFromPack((p_stTexture), &GLI_M_p_stDX8Texture(p_stTexture))
+void R3TEX_vReport(void);
+#define GLI_M_vReplaceReport() R3TEX_vReport()
+#else
+#define GLI_M_vReplaceFromPack(p_stTexture)
+#define GLI_M_vReplaceReport()
+#endif
+
 /* 0xfd4c0 : envoie au pilote les textures du canal ucChannel : image chargée, texture Direct3D créée (format choisi
  * d'après l'image), niveaux copiés ; drapeau « création de tampon » de *p_ucBufferFlags effacé après chaque case */
 void GLI_DRV_vDownLoadTexturesInChannel(ubiU8 ucChannel, ubiS32 lUnused1, ubiS32 lUnused2, ubiS32 lParam,
@@ -312,6 +429,7 @@ void GLI_DRV_vDownLoadTexturesInChannel(ubiU8 ucChannel, ubiS32 lUnused1, ubiS32
                 GLI_fn_vCopyTextureLevel(p_stTexture, p_stD3DTexture, ulFormat, (ubiU32)lLevel, &p_cBits, &ulWidth,
                                          &ulHeight);
             GLI_M_p_stDX8Texture(p_stTexture) = p_stD3DTexture;
+            GLI_M_vReplaceFromPack(p_stTexture);
             p_stTexture->bIsAvailable = 1;
             GAM_fn_vLeaveTransitionCriticalSection();
             if (i >= lNextStep)
@@ -319,6 +437,7 @@ void GLI_DRV_vDownLoadTexturesInChannel(ubiU8 ucChannel, ubiS32 lUnused1, ubiS32
         }
         *p_ucBufferFlags &= (ubiU8)~GLI_C_ucDX8BufferCreating;
     }
+    GLI_M_vReplaceReport();
 }
 
 /* 0xfd8e0 : envoie au pilote toutes les textures chargées (comme GLI_DRV_vDownLoadTexturesInChannel, sans section
@@ -355,10 +474,12 @@ void GLI_DRV_vDownLoadTextures(ubiS32 lUnused1, ubiS32 lUnused2, ubiS32 lParam)
         for (ulLevel = 0; ulLevel < (ubiU32)p_stTexture->lNumberOfLod; ulLevel++)
             GLI_fn_vCopyTextureLevel(p_stTexture, p_stD3DTexture, ulFormat, ulLevel, &p_cBits, &ulWidth, &ulHeight);
         GLI_M_p_stDX8Texture(p_stTexture) = p_stD3DTexture;
+        GLI_M_vReplaceFromPack(p_stTexture);
         p_stTexture->bIsAvailable = 1;
         if (i >= lNextStep)
             lNextStep += (ubiS32)GLI_g_ulTextReadUnknown / GLI_C_lProgressSteps;
     }
+    GLI_M_vReplaceReport();
     for (ulMat = 0; ulMat < GLI_g_ulNbVisualMaterials; ulMat++) {
         GLI_tdstMaterial *p_stMat = ((GLI_tdstMaterial **)GLI_g_d_hVisualMaterials)[ulMat];
         GLI_tdstTexture *p_stTexture;
