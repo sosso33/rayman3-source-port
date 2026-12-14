@@ -37,6 +37,13 @@ void R3FX_vGlowCompose(float fIntensity, float fAmplitude, int bPaused);
 int R3FX_bMirrorBegin(uint32_t ulBackW, uint32_t ulBackH, uint32_t ulClearColor);
 void R3FX_vMirrorEnd(void);
 
+/* ---- Gouttes sur l'objectif de la Xbox (effect1, docs/xbox_rendu.md §4.2) ----
+ * À appeler une fois par image, avant la présentation, sur le tampon arrière (cible 0, taille ulBackW × ulBackH) :
+ * mise à jour des 60 gouttes (hors pause ; renaissance tant que le nombre de gouttes vivantes reste sous
+ * ulRainDrops × 60 / 100), copie de l'image (R3REN_CAP_COPYBACKBUFFER) et dessin des gouttes qui la déforment.
+ * Sans copie possible, rien n'est dessiné. */
+void R3FX_vDropsFrame(uint32_t ulBackW, uint32_t ulBackH, uint32_t ulRainDrops, int bPaused);
+
 void R3FX_vShutdown(void);
 
 #endif

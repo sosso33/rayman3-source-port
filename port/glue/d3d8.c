@@ -1236,14 +1236,34 @@ void R3D_vMirrorEnd(void)
     R3REN_SetViewport((const R3REN_Viewport *)&d->stViewport);
 }
 
-/* Avant la présentation : flou et ajout du glow sur le tampon arrière, puis cible, fenêtre et état du jeu remis */
+/* ---- Gouttes sur l'objectif (XboxLensDrops ; pluie comptée dans GLI_v_StopDrawingRain, sous R3_NATIVE) ---- */
+int R3XG_bLensDrops(void);
+static ubiU32 r3d_ulRainDrops;
+void R3D_vRainDrawn(ubiU32 ulNbDrops) { r3d_ulRainDrops += ulNbDrops; }
+
+/* Avant la présentation : glow (flou et ajout) et gouttes sur l'objectif, sur le tampon arrière, puis cible, fenêtre
+ * et état du jeu remis */
 static void r3d_vGlowCompose(r3d_tdstDevice *d)
 {
     float xA, xB;
     ubiU32 ulGen;
     r3d_tdstTexture *t;
-    if (!R3XG_bGlowParams(&xA, &xB, &ulGen))
+    int bGlow = R3XG_bGlowParams(&xA, &xB, &ulGen), bDrops = R3XG_bLensDrops();
+    ubiU32 ulRain = r3d_ulRainDrops;
+    r3d_ulRainDrops = 0;
+    if (R3D_ENV("R3_XBOX_DROPS_TRACE") && (d->ulFrame % 300) == 0)
+        fprintf(stderr, "[xbox_drops] image %u : %u gouttes de pluie\n", (unsigned)d->ulFrame, (unsigned)ulRain);
+    if (!bGlow && !bDrops)
         return;
+    if (bDrops)
+        R3FX_vDropsFrame(d->ulWidth, d->ulHeight, ulRain, fn_bIsEngineInPause() != 0);
+    if (!bGlow) {
+        r3d_bLastStateValid = 0;
+        t = d->p_stRenderTarget ? d->p_stRenderTarget->p_vContainer : NULL;
+        R3REN_SetRenderTarget(t ? t->hRen : 0);
+        R3REN_SetViewport((const R3REN_Viewport *)&d->stViewport);
+        return;
+    }
     if (R3D_ENV("R3_XBOX_GLOW_TRACE") && (d->ulFrame % 300) == 0)
         fprintf(stderr, "[xbox_glow] image %u : %u textures nommées, %u dessins à texture nommée, %u dessins sources\n",
                 (unsigned)d->ulFrame, (unsigned)r3d_ulTagged, (unsigned)r3d_ulDrawsNamed, (unsigned)r3d_ulGlowDraws);

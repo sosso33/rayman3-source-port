@@ -584,6 +584,7 @@ static r3g_tdstTexture *r3g_p_stTex(R3REN_Texture h)
 
 /* capacités facultatives : aucune pour l'instant (cibles à profondeur propre) */
 int R3REN_Supports(uint32_t eCap) { (void)eCap; return 0; }
+void R3REN_CopyBackbuffer(R3REN_Texture hDst) { (void)hDst; }
 
 int R3REN_TextureFormatSupported(uint32_t eFormat)
 {

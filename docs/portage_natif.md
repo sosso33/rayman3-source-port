@@ -1810,3 +1810,14 @@ carte) et `_heatfx` ; aucun niveau Mac ne les emploie (relevé des `.lvl` : seul
 les mêmes que sur Xbox). L'eau `waterfx` de la Xbox n'est pas propre à la Xbox : le moteur Mac la fait aussi
 (`src/fx`, `C_WaterFx`, branchée par `GLI_DRV_bCreateVertexBuffersForElementsInObject` et dessinée par
 `WaterFx_vProcessAndDisplayElement`), avec l'herbe (`grassfx`) et le feu (`firefx`) : rien à ajouter.
+
+Gouttes sur l'objectif (`XboxLensDrops=1`, docs/xbox_rendu.md §4.2) : 60 gouttes en coordonnées d'écran, naissance,
+vieillissement et renaissance comme la Xbox (0x44640, 0x446c0), le nombre de gouttes de pluie dessinées à l'image
+(`GLI_v_StopDrawingRain`, accroche sous `R3_NATIVE`) réglant combien renaissent. Dessin : l'image est recopiée
+(`R3REN_CopyBackbuffer`, capacité `R3REN_CAP_COPYBACKBUFFER` : Vulkan oui ; GXM, null et le fil de rendu sans copie
+possible : rien), puis chaque goutte (16 × 24 points à l'échelle 640 × 480) est une grille de 8 × 12 cases dont les
+sommets lisent la copie décalée par le relief de la Xbox (cos(πx/16), cos(πy/16) dans un cercle de rayon 8 de la
+texture 16 × 16, ± 8 points), mélangée à ½ × l'opacité : le `texbem` de la Xbox émulé au sommet, sans nuanceur. Une
+seule soumission pour toutes les gouttes. Essai : Swamp_60 (pluie de 100 gouttes par image, ~55 gouttes à l'écran).
+Écart connu : les gouttes sont dessinées sur l'image finie, interface comprise (sur Xbox, avant l'interface ?).
+`R3_XBOX_DROPS_TRACE=1` compte la pluie et les gouttes.

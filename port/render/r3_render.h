@@ -173,8 +173,11 @@ void R3REN_Finish(void);
 /* ---- Capacités facultatives ----
  * Un dorsal qui ne sait pas faire une chose facultative répond 0 et la demande correspondante reste sans effet ;
  * le code commun interroge la capacité plutôt que le dorsal (docs/portage_natif.md). */
-enum { R3REN_CAP_SHAREDEPTH = 1 };
+enum { R3REN_CAP_SHAREDEPTH = 1, R3REN_CAP_COPYBACKBUFFER = 2 };
 int R3REN_Supports(uint32_t eCap);
+/* Recopie l'image en cours du tampon arrière (dessins déjà faits) dans hDst, de même taille, pour la lire comme
+ * texture (R3REN_CAP_COPYBACKBUFFER ; sinon sans effet). */
+void R3REN_CopyBackbuffer(R3REN_Texture hDst);
 
 /* ---- Statistiques ---- */
 typedef struct R3REN_Stats {

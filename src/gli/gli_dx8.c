@@ -632,9 +632,16 @@ void GLI_fn_vHandleArrayOfGeometricBeforeEnding(void)
 }
 
 /* 0x111e60 : fin du dessin de la pluie : tampon de sommets rendu, gouttes (quads) dessinées s'il y en a */
+#ifdef R3_NATIVE
+void R3D_vRainDrawn(ubiU32 ulNbDrops);    /* port/glue/d3d8.c : intensité de la pluie (gouttes sur l'objectif) */
+#define GLI_M_vRainDrawn(ulNb) R3D_vRainDrawn(ulNb)
+#else
+#define GLI_M_vRainDrawn(ulNb)
+#endif
 void GLI_v_StopDrawingRain(GLD_tdstViewportAttributes *p_stVpt)
 {
     (void)p_stVpt;
+    GLI_M_vRainDrawn(GLI_g_ulNbRainVertices >> 2);
     if (GLI_g_ulNbRainVertices == 0) {
         IDirect3DVertexBuffer8_Unlock(GLI_g_p_stRainVertexBuffer);
         return;

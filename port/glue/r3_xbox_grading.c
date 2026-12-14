@@ -309,3 +309,15 @@ int R3XG_bMirrorBlur(void)
     }
     return iMirror;
 }
+
+/* Gouttes sur l'objectif de la Xbox : XboxLensDrops=0|1 (R3_XBOX_DROPS) ; sans fichier de la Xbox */
+int R3XG_bLensDrops(void)
+{
+    static int iDrops = -1;
+    if (iDrops < 0) {
+        char szValue[16];
+        r3xg_vSetting("R3_XBOX_DROPS", "XboxLensDrops", szValue, sizeof szValue);
+        iDrops = atoi(szValue) != 0;
+    }
+    return iDrops;
+}

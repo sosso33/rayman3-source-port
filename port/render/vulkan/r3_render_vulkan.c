@@ -548,7 +548,7 @@ static r3v_tdstTexture *r3v_p_stTex(R3REN_Texture h)
 
 /* Seul le B8G8R8A8 : l'émulation convertit les formats 16 bits */
 int R3REN_TextureFormatSupported(uint32_t eFormat) { return eFormat == R3REN_FMT_B8G8R8A8; }
-int R3REN_Supports(uint32_t eCap) { return eCap == R3REN_CAP_SHAREDEPTH; }
+int R3REN_Supports(uint32_t eCap) { return eCap == R3REN_CAP_SHAREDEPTH || eCap == R3REN_CAP_COPYBACKBUFFER; }
 int R3REN_TextureSetExternal(R3REN_Texture hTex, const void *p_vData) { (void)hTex; (void)p_vData; return 0; }
 
 R3REN_Texture R3REN_TextureCreate(uint32_t ulWidth, uint32_t ulHeight, uint32_t ulLevels, uint32_t ulFlags)
@@ -1710,6 +1710,36 @@ static void r3v_vPresent(void)
     g.bInPass = 0;
     g.iFrame = (g.iFrame + 1) % R3V_C_lFrames;
     g.stStats.ullFrames++;
+}
+
+void R3REN_CopyBackbuffer(R3REN_Texture hDst)
+{
+    r3v_tdstTexture *t = r3v_p_stTex(hDst);
+    VkCommandBuffer hCmd;
+    VkImageCopy stCopy;
+    if (!g.bReady || t == NULL || t->ulWidth != g.ulWidth || t->ulHeight != g.ulHeight || hDst == g.hTarget)
+        return;
+    r3v_vBeginRecording();
+    r3v_vEndPass();
+    hCmd = g.a_stFrame[g.iFrame].hCmd;
+    r3v_vBarrier(hCmd, g.stBackColor.hImage, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                 VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    r3v_vBarrier(hCmd, t->stColor.hImage, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1,
+                 t->bAttachmentLayout ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                 VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    memset(&stCopy, 0, sizeof stCopy);
+    stCopy.srcSubresource.aspectMask = stCopy.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    stCopy.srcSubresource.layerCount = stCopy.dstSubresource.layerCount = 1;
+    stCopy.extent.width = g.ulWidth;
+    stCopy.extent.height = g.ulHeight;
+    stCopy.extent.depth = 1;
+    vkCmdCopyImage(hCmd, g.stBackColor.hImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, t->stColor.hImage,
+                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &stCopy);
+    r3v_vBarrier(hCmd, g.stBackColor.hImage, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                 VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+    r3v_vBarrier(hCmd, t->stColor.hImage, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                 VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    t->bAttachmentLayout = 0;
 }
 
 int R3REN_ReadBackbuffer(void *p_vPixels, uint32_t ulPitch, uint32_t ulWidth, uint32_t ulHeight)

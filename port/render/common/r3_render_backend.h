@@ -28,6 +28,7 @@
 #define R3REN_ReadBackbuffer R3RENB_ReadBackbuffer
 #define R3REN_GetStats R3RENB_GetStats
 #define R3REN_Supports R3RENB_Supports
+#define R3REN_CopyBackbuffer R3RENB_CopyBackbuffer
 
 #else
 
@@ -53,5 +54,6 @@ void R3RENB_Present(void);
 int R3RENB_ReadBackbuffer(void *p_vPixels, uint32_t ulPitch, uint32_t ulWidth, uint32_t ulHeight);
 void R3RENB_GetStats(R3REN_Stats *p_stStats);
 int R3RENB_Supports(uint32_t eCap);
+void R3RENB_CopyBackbuffer(R3REN_Texture hDst);
 
 #endif

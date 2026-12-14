@@ -1,6 +1,8 @@
 /*
  * port/render/common/r3_fx.c — passes d'effets écrites sur la couche de rendu (r3_fx.h).
  */
+#include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -280,8 +282,203 @@ void R3FX_vMirrorEnd(void)
     R3FX_vFilter4(r3fx_m.hTarget, w, h, w, h, a4_2_fTaps, 1.0f, R3FX_REPLACE);
 }
 
+/* ---- Gouttes sur l'objectif ---- */
+#define R3FX_C_lNbDrops 60
+#define R3FX_C_lDropCellsX 8                   /* cases de la grille d'une goutte (relief interpolé aux sommets) */
+#define R3FX_C_lDropCellsY 12
+#define R3FX_C_lDropVertsX (R3FX_C_lDropCellsX + 1)
+#define R3FX_C_lDropVertsY (R3FX_C_lDropCellsY + 1)
+#define R3FX_C_lDropVerts (R3FX_C_lDropVertsX * R3FX_C_lDropVertsY)
+#define R3FX_C_lDropIndices (R3FX_C_lDropCellsX * R3FX_C_lDropCellsY * 6)
+#define R3FX_D3DBLEND_INVSRCALPHA 6
+#define R3FX_D3DPT_TRIANGLELIST 4
+
+typedef struct r3fx_tdstDrop {
+    uint32_t ulLife, ulAge;                    /* images */
+    int32_t lY, lX;                            /* position dans 640 × 480 */
+    uint8_t ucAlpha;
+} r3fx_tdstDrop;
+
+typedef struct r3fx_tdstDropVertex {
+    float a4_fPos[4];
+    uint32_t ulDiffuse;
+    float a2_fUV[2];
+} r3fx_tdstDropVertex;
+
+static struct {
+    r3fx_tdstDrop a_stDrop[R3FX_C_lNbDrops];
+    R3REN_Texture hScreen;
+    uint32_t ulW, ulH;
+    int bFailed, bIdle;
+    r3fx_tdstDropVertex a_stV[R3FX_C_lNbDrops * R3FX_C_lDropVerts];
+    uint16_t a_uwI[R3FX_C_lNbDrops * R3FX_C_lDropIndices];
+} r3fx_d;
+
+/* naissance d'une goutte (0x44640) */
+static void r3fx_vDropSpawn(r3fx_tdstDrop *p)
+{
+    p->ulLife = (uint32_t)(rand() % 100);
+    p->ulAge = 0;
+    p->lY = (int32_t)(480.0f * (float)(rand() & 0x7fff) / 32767.0f);
+    p->lX = (int32_t)(640.0f * (float)(rand() & 0x7fff) / 32767.0f);
+    p->ucAlpha = 0xff;
+}
+
+/* une image (0x446c0) : vieillissement, opacité, glissement ; renaissance limitée par la pluie */
+static void r3fx_vDropsUpdate(uint32_t ulRainDrops)
+{
+    int32_t lBudget = R3FX_C_lNbDrops;
+    int32_t lLimit = (int32_t)(ulRainDrops * R3FX_C_lNbDrops / 100);
+    if (r3fx_d.bIdle && ulRainDrops == 0)
+        return;
+    r3fx_d.bIdle = 0;
+    for (int i = 0; i < R3FX_C_lNbDrops; i++) {
+        r3fx_tdstDrop *p = &r3fx_d.a_stDrop[i];
+        if (p->ulAge < p->ulLife) {
+            p->ulAge++;
+            p->ucAlpha = (uint8_t)((float)(p->ulLife - p->ulAge) * 255.0f / (float)p->ulLife);
+            if (rand() % 10 > 5)
+                p->lY++;
+        } else if (ulRainDrops != 0 && lBudget < lLimit) {
+            r3fx_vDropSpawn(p);
+        } else {
+            lBudget--;
+        }
+    }
+    if (lBudget == 0)
+        r3fx_d.bIdle = 1;
+}
+
+/* relief de la Xbox (0x444c0) : texture 16 × 16, dans le cercle de rayon 8 (cos(πx/16), cos(πy/16)), 0 dehors */
+static void r3fx_vBump(float fTx, float fTy, float *p_fDu, float *p_fDv)
+{
+    float dx = fTx - 8.0f, dy = fTy - 8.0f;
+    if (dx * dx + dy * dy >= 64.0f) {
+        *p_fDu = *p_fDv = 0.0f;
+        return;
+    }
+    *p_fDu = (float)cos(fTx * 0.19634954f);
+    *p_fDv = (float)cos(fTy * 0.19634954f);
+}
+
+void R3FX_vDropsFrame(uint32_t ulBackW, uint32_t ulBackH, uint32_t ulRainDrops, int bPaused)
+{
+    float kx = (float)ulBackW / 640.0f, ky = (float)ulBackH / 480.0f;
+    uint32_t ulV = 0, ulI = 0;
+    R3REN_State st;
+    R3REN_Draw stDraw;
+    static R3REN_VertexLayout stLayout;
+    R3REN_Viewport stFull = {0, 0, 0, 0, 0.0f, 1.0f};
+
+    if (!bPaused)
+        r3fx_vDropsUpdate(ulRainDrops);
+    if (r3fx_d.bIdle || r3fx_d.bFailed || !R3REN_Supports(R3REN_CAP_COPYBACKBUFFER))
+        return;
+    for (int i = 0; i < R3FX_C_lNbDrops; i++) {
+        const r3fx_tdstDrop *p = &r3fx_d.a_stDrop[i];
+        float x0, y0;
+        uint32_t ulBase = ulV;
+        if (p->ulAge <= 2 || p->ulAge >= p->ulLife)
+            continue;
+        x0 = (float)p->lX * kx;
+        y0 = (float)p->lY * ky;
+        for (int gy = 0; gy < R3FX_C_lDropVertsY; gy++)
+            for (int gx = 0; gx < R3FX_C_lDropVertsX; gx++) {
+                r3fx_tdstDropVertex *v = &r3fx_d.a_stV[ulV++];
+                float fU = (float)gx / R3FX_C_lDropCellsX, fVv = (float)gy / R3FX_C_lDropCellsY;
+                float sx = x0 + 16.0f * kx * fU, sy = y0 + 24.0f * ky * fVv, du, dv;
+                r3fx_vBump(16.0f * fU, 16.0f * fVv, &du, &dv);
+                v->a4_fPos[0] = sx - 0.5f;
+                v->a4_fPos[1] = sy - 0.5f;
+                v->a4_fPos[2] = 0.0f;
+                v->a4_fPos[3] = 1.0f;
+                v->ulDiffuse = (uint32_t)(p->ucAlpha / 2) << 24 | 0xFFFFFFu;
+                v->a2_fUV[0] = (sx + 8.0f * kx * du) / (float)ulBackW;
+                v->a2_fUV[1] = (sy + 8.0f * ky * dv) / (float)ulBackH;
+            }
+        for (int gy = 0; gy < R3FX_C_lDropCellsY; gy++)
+            for (int gx = 0; gx < R3FX_C_lDropCellsX; gx++) {
+                uint16_t a = (uint16_t)(ulBase + gy * R3FX_C_lDropVertsX + gx), b = (uint16_t)(a + 1),
+                         c = (uint16_t)(a + R3FX_C_lDropVertsX), d = (uint16_t)(c + 1);
+                r3fx_d.a_uwI[ulI++] = a; r3fx_d.a_uwI[ulI++] = b; r3fx_d.a_uwI[ulI++] = c;
+                r3fx_d.a_uwI[ulI++] = b; r3fx_d.a_uwI[ulI++] = d; r3fx_d.a_uwI[ulI++] = c;
+            }
+    }
+    {
+        static unsigned long ulFrames;
+        if (getenv("R3_XBOX_DROPS_TRACE") && (++ulFrames % 300) == 0) {
+            int lAlive = 0;
+            for (int i = 0; i < R3FX_C_lNbDrops; i++)
+                lAlive += r3fx_d.a_stDrop[i].ulAge < r3fx_d.a_stDrop[i].ulLife;
+            fprintf(stderr, "[xbox_drops] %d gouttes vivantes, %u dessinées, pluie %u\n", lAlive,
+                    (unsigned)(ulV / R3FX_C_lDropVerts), (unsigned)ulRainDrops);
+        }
+    }
+    if (ulV == 0)
+        return;
+    if (r3fx_d.hScreen == 0 || r3fx_d.ulW != ulBackW || r3fx_d.ulH != ulBackH) {
+        if (r3fx_d.hScreen)
+            R3REN_TextureDestroy(r3fx_d.hScreen);
+        r3fx_d.hScreen = R3REN_TextureCreate(ulBackW, ulBackH, 1, 0);
+        r3fx_d.ulW = ulBackW;
+        r3fx_d.ulH = ulBackH;
+        if (r3fx_d.hScreen == 0) {
+            r3fx_d.bFailed = 1;
+            return;
+        }
+    }
+    R3REN_SetRenderTarget(0);
+    stFull.ulWidth = ulBackW;
+    stFull.ulHeight = ulBackH;
+    R3REN_SetViewport(&stFull);
+    R3REN_CopyBackbuffer(r3fx_d.hScreen);
+
+    memset(&st, 0, sizeof st);
+    st.bBlend = 1;
+    st.eSrcBlend = R3FX_D3DBLEND_SRCALPHA;
+    st.eDestBlend = R3FX_D3DBLEND_INVSRCALPHA;
+    st.eBlendOp = R3FX_D3DBLENDOP_ADD;
+    st.ucColorWriteMask = 0xF;
+    st.eZFunc = R3FX_D3DCMP_ALWAYS;
+    st.eCullMode = R3FX_D3DCULL_NONE;
+    st.eFillMode = R3FX_D3DFILL_SOLID;
+    st.a_stStage[0].eColorOp = R3FX_D3DTOP_SELECTARG1;
+    st.a_stStage[0].eColorArg1 = R3FX_D3DTA_TEXTURE;
+    st.a_stStage[0].eAlphaOp = R3FX_D3DTOP_SELECTARG1;
+    st.a_stStage[0].eAlphaArg1 = R3FX_D3DTA_DIFFUSE;
+    st.a_stStage[0].eResultArg = R3FX_D3DTA_CURRENT;
+    st.a_stStage[0].eAddressU = st.a_stStage[0].eAddressV = R3FX_D3DTADDRESS_CLAMP;
+    st.a_stStage[0].eMagFilter = st.a_stStage[0].eMinFilter = R3FX_D3DTEXF_LINEAR;
+    st.a_stStage[0].hTexture = r3fx_d.hScreen;
+    st.a_stStage[1].eColorOp = 1;              /* D3DTOP_DISABLE */
+    st.a_stStage[1].eAlphaOp = 1;
+    R3REN_SetState(&st);
+    if (stLayout.ucNbStreams == 0) {
+        stLayout.a_stAttrib[R3REN_ATTR_POSITION].eType = R3REN_TYPE_FLOAT4;
+        stLayout.a_stAttrib[R3REN_ATTR_DIFFUSE].eType = R3REN_TYPE_COLOR;
+        stLayout.a_stAttrib[R3REN_ATTR_DIFFUSE].uwOffset = 16;
+        stLayout.a_stAttrib[R3REN_ATTR_TEXCOORD0].eType = R3REN_TYPE_FLOAT2;
+        stLayout.a_stAttrib[R3REN_ATTR_TEXCOORD0].uwOffset = 20;
+        stLayout.bPreTransformed = 1;
+        stLayout.ucNbStreams = 1;
+        stLayout.a2_uwStride[0] = sizeof(r3fx_tdstDropVertex);
+    }
+    memset(&stDraw, 0, sizeof stDraw);
+    stDraw.ePrimitive = R3FX_D3DPT_TRIANGLELIST;
+    stDraw.ulPrimitiveCount = ulI / 3;
+    stDraw.p_stLayout = &stLayout;
+    stDraw.a2_pvStream[0] = r3fx_d.a_stV;
+    stDraw.ulVertexCount = ulV;
+    stDraw.p_uwIndices = r3fx_d.a_uwI;
+    stDraw.ulIndexCount = ulI;
+    R3REN_Submit(&stDraw);
+}
+
 void R3FX_vShutdown(void)
 {
+    if (r3fx_d.hScreen)
+        R3REN_TextureDestroy(r3fx_d.hScreen);
+    memset(&r3fx_d, 0, sizeof r3fx_d);
     if (r3fx_m.hTarget)
         R3REN_TextureDestroy(r3fx_m.hTarget);
     memset(&r3fx_m, 0, sizeof r3fx_m);
