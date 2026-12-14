@@ -1807,4 +1807,6 @@ compte les reflets. Les miroirs du jeu sont rares au départ des niveaux (Intro_
 Au passage : le PC a des effets d'eau et de chaleur (`src/wat`, `src/hea`) que le Mac coupe faute de capacités
 d'IndirectX (`R3_CAPS_PC=1` les rend). Ils visent les textures `watereffect` (ondes simulées dans des textures par la
 carte) et `_heatfx` ; aucun niveau Mac ne les emploie (relevé des `.lvl` : seulement `…_waterfx` et `…_reflect1/2`,
-les mêmes que sur Xbox). L'eau de la Xbox (`waterfx`, grille simulée par le processeur) est donc à écrire à part.
+les mêmes que sur Xbox). L'eau `waterfx` de la Xbox n'est pas propre à la Xbox : le moteur Mac la fait aussi
+(`src/fx`, `C_WaterFx`, branchée par `GLI_DRV_bCreateVertexBuffersForElementsInObject` et dessinée par
+`WaterFx_vProcessAndDisplayElement`), avec l'herbe (`grassfx`) et le feu (`firefx`) : rien à ajouter.

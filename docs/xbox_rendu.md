@@ -81,7 +81,15 @@ aucun niveau.
 
 ### 4.1 Eau `waterfx`
 
-Pour chaque élément marqué, un objet de simulation (0x114 octets, liste en 0x3d6248, création en 0x62540,
+**Commune à la Xbox et au Mac** : le moteur Mac a le même effet (`src/fx/fx_v12.c`, `fx_v13.c` : `C_WaterFx`, appelé
+pour tout élément dont une texture contient `waterfx`), déjà dans le portage. Relevé xemu du 15 décembre (vagues
+dans l'eau d'Intro_15) : la grille remplace l'élément (un seul dessin d'eau par image, bande de triangles, sommets
+de 24 octets position, couleur, coordonnées), texture `…_waterfx` en boucle (WRAP) × couleur des sommets, mélange
+srcA, 1 − srcA, nuanceur de sommets standard ; les coordonnées de texture sont les sommes des hauteurs / 1024 :
+au repos, toute la grille lit un même coin de la texture, les rides font glisser la lecture (palette de rides).
+Ce qui suit est la lecture du code Xbox, conforme au Mac.
+
+Xbox : pour chaque élément marqué, un objet de simulation (0x114 octets, liste en 0x3d6248, création en 0x62540,
 initialisation en 0x61850) : boîte englobante de la surface, grille d'environ une case par 0,65 unité ; chaque point
 de la grille est gardé s'il tombe dans un triangle de l'élément (test en 0x61110, alpha des sommets de la grille :
 masque) ; tampons de sommets (24 octets : position, couleur, deux réels) et d'index propres.
