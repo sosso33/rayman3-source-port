@@ -1,16 +1,21 @@
-# Plan : améliorations simples et mode remaster (2026-12-13)
+# Plan : améliorations simples, restauré et mode remaster (2026-12-13, revu le 2026-12-14)
 
 **But.** Prévoir, sans rien activer par défaut, les options qui viendront une fois le jeu de base stable, sur le
 modèle d'OMK : le jeu exact par défaut, puis des **améliorations simples** (désactivées par défaut), puis un
 **mode remaster** à packs. Ce plan dit ce qu'on peut reprendre des autres versions, ce qu'on peut ajouter, et dans
-quel ordre.
+quel ordre. État au 14 décembre : écran large, résolution libre et vidéos PC faits ; étalonnage Xbox
+« restauré » fait ; chargement d'un niveau HD prouvé par un prototype ; le reste est à faire (§6).
 
 **Règles qui ne changent pas.**
 - Rien d'Ubisoft dans le dépôt : ni textures, ni sons, ni vidéos, ni nuanceurs HD, ni code des mods tiers. Les
   packs sont **importés depuis les copies de l'utilisateur**, par un outil, vers un cache local de l'utilisateur
   (jamais dans le bloc-notes, jamais dans `build/` seul : ce qui est produit pour l'utilisateur doit survivre).
-- Ne pas mélanger les **niveaux** de versions différentes (Mac, PC, HD) : seuls les médias (textures, sons, vidéos)
-  se substituent, par nom.
+- Ne pas mélanger les **niveaux** de versions différentes **fichier par fichier** (un niveau pointe dans son
+  `fix`) : les médias (textures, sons, vidéos) se substituent par nom ; un **jeu de niveaux HD complet** (fix
+  compris) passe par un chargeur à part (§4.5), acceptable si le gain justifie le code.
+- Les données des autres versions (HD, Xbox 2003, PC) sont **lues sur place** dans l'extraction de l'utilisateur
+  (`XboxDataDir`, `PCVideosDir`…) ou importées dans son cache ; leurs exécutables se lisent en référence (hors
+  dépôt), notre code est écrit en nos mots.
 - Chaque option : une clé dans `Rayman3Port.ini`, valeur fidèle par défaut, forçable par `--set`, documentée avec
   ses limites et une paire de captures fidèle/amélioré.
 - Les options lourdes doivent pouvoir être absentes d'une plate-forme (Vita : GXM, peu de mémoire).
@@ -24,10 +29,10 @@ quel ordre.
 | **Better Rayman 3** (installateur Inno, mod de RibShark) | d'après ses chaînes : correctif écran large (`Rayman3.WidescreenFix`), pilote `dinput8` qui présente une manette XInput comme un périphérique DirectInput (sticks, gâchettes, boutons), `d3d8` → `d3d9` (dxwrapper), outil de réglage : résolution, qualité et compression des textures, trilinéaire, langue, **inversion des axes de caméra**, **zone morte**, qualité vidéo ; avertit que TnL casse des textures | **idées seulement** (correctifs binaires de l'exe PC) ; écran large déjà fait chez nous | ci-dessous |
 | **Better Rayman 3 HD** (pack de MadderX3M, v1.1.0, 2,7 Go décompressé) | 2 044 images `.gf` rangées comme `tex32_1.cnt`/`tex32_2.cnt` (mêmes fichiers dans les deux), plus `vignette.cnt` (33 : écrans de chargement `loadingb_01…08`, titre, logo, `FRANCAIS`) ; « Rayman HD for PC v2.1 » + packs 4K ; tailles surtout 512 à 1 024, 67 en 2 048, 9 en 3 840 ; en-têtes GF 32 bits (1 155) et 24 bits (889) ; contient des `._*` (métadonnées macOS) à ignorer | **oui** : premier pack de textures du remaster | ci-dessous |
 | **Rayman 3 HD PS3** (trial déchiffré) | 2 542 DDS (1 458 utilisés, surtout 512), vidéos Bink 1280×720, sons ATRAC3 48 kHz (bande ≈ 15 kHz), nuanceurs HLSL/Cg, `.dbg` | textures, vidéos, **sons** (seule source HD), algorithmes des effets | `format_dbg_hd.md`, `shaders_hd.md`, `son_hd.md` |
-| **Rayman 3 HD Xbox 360** | mêmes textures/vidéos que la PS3, mais fichiers **intacts** ; ombre à 4 cascades ; liste exacte des textures utilisées par niveau ; 12 succès (`ACH_*.png`, `ArcadeInfo.xml`) ; sons XMA2 sans gain | vidéos et textures (copie propre), conception des ombres | `hd_xbox360.md`, `son_hd_xbox360.md` |
+| **Rayman 3 HD Xbox 360** | mêmes textures/vidéos que la PS3, mais fichiers **intacts** (les copies de la démo PS3, nuanceurs compris, ont la fin de chaque fichier abîmée) ; `Default.xex` déchiffré (PowerPC, hors dépôt : `xbox360/Default.exe`), référence du moteur HD ; ombre à 4 cascades ; liste exacte des textures utilisées par niveau ; 12 succès (`ACH_*.png`, `ArcadeInfo.xml`) ; sons XMA2 sans gain | vidéos et textures (copie propre), conception des ombres | `hd_xbox360.md`, `son_hd_xbox360.md` |
 | **Contenu propre à la HD** | `artbook/` (34 images), `keygendoors/`, invites de manette `controller_x360_*`, `controller_ps3`, menus `mnu_gen_*`/`mnu_xb512_*` par langue, écran de chargement à barre | images seulement ; la logique (galerie, succès) n'est pas dans notre code | à inventorier |
 | **Effets de la Xbox 2003**, décrits dans les commentaires des nuanceurs HD | Glow/AutoGlow, Mirrors (reflet flou), relief d'eau (`texbem`), contours, flou, noir et blanc | réécriture de notre côté, comme « restauré » | `shaders_hd.md` §3.5 |
-| **Xbox 2003** (`Rayman 3 - Hoodlum Havoc (Europe)…/extracted`) | 59 fichiers `.spc` par niveau : étalonnage RGB de l'éclairage précalculé, réglages du glow, liste des textures lumineuses ; nuanceurs compilés `.xpu`/`.xvu` | étalonnage par niveau (« restauré »), liste du glow | `shaders_hd.md` §6 |
+| **Xbox 2003** (`Rayman 3 - Hoodlum Havoc (Europe)…/extracted`) | 59 fichiers `.spc`, un par niveau : étalonnage RGB de l'éclairage précalculé, 2 réglages du glow, liste des textures lumineuses (65 distinctes actives) ; `Default.xbe` (x86, lisible) ; nuanceurs compilés `.xpu`/`.xvu` (rien de plus que les sources HD) | étalonnage par niveau (« restauré »), liste du glow | `shaders_hd.md` §6 |
 
 Ce qui **ne se réutilise pas** : les exécutables (HD, PC, mods), les nuanceurs tels quels (réécrits en GLSL, en
 nos mots), les DLL de Better Rayman 3. Les niveaux HD ne se mélangent pas **fichier par fichier** avec ceux du Mac
@@ -46,6 +51,8 @@ ouverte : voir §4.5.
 | Son 3D, interpolation des animations près de la caméra | dans le moteur |
 | Données PC complètes | fait (`R3_DATA_DIR`, `.cnt` fusionnés) |
 | Tampon arrière séparé de l'image d'échange | fait : base pour la résolution interne et les passes plein écran |
+| Étalonnage Xbox de l'éclairage précalculé (restauré) | fait : `XboxGrading=1`, `XboxDataDir` (§4.3) |
+| Chargement d'un niveau HD (mount_4x, fix et menumap HD) | prototype : `tools/loader/hd_to_mac.py` (§4.5) |
 
 ## 3. Palier 1 : améliorations simples (`[Ameliorations]`, tout à 0 par défaut)
 
@@ -96,6 +103,14 @@ Classées par rapport gain/coût. « S » = quelques heures, « M » = un ou deu
 5. **Sons HD.** Plan détaillé dans `son_hd.md` §6 : import ATRAC3 → FLAC 48 kHz dans le cache, substitution de
    l'échantillon seulement, repères gardés du Mac, 17 sons de longueur différente laissés au Mac.
 
+**Pack combiné (possible, pas obligatoire).** Un script peut assembler, à partir des copies que l'utilisateur lui
+indique (Mac, PC, Xbox 2003, HD Xbox 360/PS3, Better Rayman 3 HD), un pack unique qui prend le meilleur de chaque
+source : par exemple textures du pack ou HD, vidéos HD ou PC, sons HD, `.spc` Xbox, niveaux HD convertis. Le pack
+est écrit dans le dossier de l'utilisateur (jamais dans le dépôt) avec un rapport de provenance par fichier. Intérêt :
+un seul dossier à donner au jeu, des choix faits une fois (ordre de priorité, contrôles de taille et de format), un
+chargement plus simple. À faire seulement quand plusieurs sources se recouvrent vraiment (textures, vidéos) ; tant
+qu'une seule source sert par type de média, la lecture sur place suffit.
+
 ### 4.2 Effets poussés
 
 | Effet | Source de l'algorithme | Coût |
@@ -105,15 +120,19 @@ Classées par rapport gain/coût. « S » = quelques heures, « M » = un ou deu
 | Reflets flous des miroirs, relief d'eau | `Mirrors`, `effect1` Xbox 2003 | L : retrouver les drapeaux de matériau (`ulReflectionType`) |
 | Occlusion ambiante, éclairage par point | aucun (création) | L : l'éclairage est précalculé dans les sommets |
 
-### 4.3 « Restauré » (`[Restaure]`, à part)
+### 4.3 « Restauré » (à part : ni amélioration ni remaster)
 
-**Fait** : étalonnage de l'éclairage précalculé de la Xbox (`XboxGrading=1`, `XboxDataDir=`, `port/glue/r3_xbox_grading.c`,
-`shaders_hd.md` §6) : retouche TSL fixe (saturation + 40 %, contraste − 15 %) et courbes par canal lues dans le
-`.spc` du niveau depuis l'extraction Xbox de l'utilisateur. Vérifié sur mount_4x.
+Ce que la version Xbox de 2003 faisait et que le PC/Mac n'a pas. Comme dans OMK, c'est l'intention d'origine d'une
+autre version, désactivée par défaut. Sources : les `.spc` et `Default.xbe` de la Xbox, les nuanceurs HD (qui
+reprennent ceux de 2003), le `Default.xex` HD (`shaders_hd.md` §3.5 et §6).
 
-Ce que la version Xbox de 2003 faisait et que le PC/Mac n'a pas : Glow/AutoGlow sur matériaux marqués, miroirs
-flous, distorsion d'eau. Comme dans OMK, ce n'est ni une amélioration ni le remaster : c'est l'intention d'origine
-d'une autre version. À ouvrir seulement si les drapeaux de matériau existent dans les données Mac.
+| Élément | État | Ce qu'il faut |
+|---|---|---|
+| **Étalonnage de l'éclairage précalculé** : retouche TSL fixe (L' = 0,85 L + 10/255, S' = 1,4 S) puis courbes R, G, B du `.spc` du niveau | **fait** (`XboxGrading`, `XboxDataDir`, `port/glue/r3_xbox_grading.c`), vérifié sur mount_4x | comparer à une capture de la vraie Xbox ; reproduire la conversion Xbox des objets (composantes au carré) si l'écart se voit |
+| **Glow / AutoGlow** sur les textures listées dans les `.spc` (drapeau 0x8000), réglages `[Glow]` du niveau | à faire | chaîne de passes (§5.2) ; confirmer dans le code Xbox le rôle des deux réels (intensité et seuil supposés) |
+| **Miroirs flous** (`Mirrors`) | à faire | les miroirs du Mac existent (`hie.c`) : ajouter le flou et la teinte ; retrouver les réglages dans le code Xbox |
+| **Distorsion d'eau et de chaleur** (`effect1`, `texbem`) | à faire | le Mac a des matériaux eau et chaleur (`WAT_bIsWaterMaterial`, `HEA_bIsHeatMaterial`) : point d'accroche |
+| Effets plein écran des séquences (flou, noir et blanc, gris, négatif, contours) | à étudier | trouver dans `Default.xbe` qui les déclenche |
 
 ### 4.4 Contenu HD (dernier, facultatif)
 
@@ -204,6 +223,13 @@ menumap HD, que le jeu charge avant) se charge et se joue 60 s sans erreur ; ima
 dans le contenu reconstruit (collision, niveaux modifiés) et dans le moteur HD lui-même (rendu 720p, menus) :
 à évaluer avec un premier chargement d'un niveau HD.
 
+**Suite possible, si l'on décide d'aller vers un jeu HD complet** (sinon le prototype reste un outil d'étude) :
+1. polices et textes du menu (second jeu de polices, 207 poignées) ;
+2. listes d'arêtes recalculées au chargement, pour rendre l'ombre d'origine des personnages ;
+3. procédures 97, 877, 878 et fonction 451 écrites d'après le `Default.xex` (probablement succès et statistiques) ;
+4. textures HD (DDS/`.btf`) à leur place native, puis sons HD ;
+5. passage de tous les niveaux par `hd_to_mac.py` et `walk.py`, puis parties de contrôle.
+
 ### 4.6 Au-delà de toutes les versions (idées nouvelles)
 
 Rien de ceci n'existe sur PC, Mac, Xbox ni HD. Chaque idée s'appuie sur ce que l'étude a établi
@@ -239,17 +265,20 @@ Priorités proposées : brouillard par pixel (S, visible tout de suite) ; préci
 
 ## 6. Ordre proposé
 
-| Étape | Contenu | Pourquoi d'abord |
-|---|---|---|
-| A | §5.1, §5.3 + anisotrope, `SkipLogos`, `UIFilter` | coûts minimes, posent les crochets |
-| B | Import du pack Better Rayman 3 HD + écrans de chargement | gain visuel le plus grand pour le moins de code |
-| C | MSAA + alpha-to-coverage, `RenderScale` | qualité d'image générale |
-| D | Manette SDL3 complète (axes, zone morte, vibrations, invites) | confort, attendu par les joueurs |
-| E | Chaîne de passes (§5.2), puis SMAA, gamma/couleur, particules douces | une fois la chaîne en place, chaque effet est court |
-| F | Vidéos HD, sons HD | outils d'import déjà décrits |
-| G | Ombres à cascades, glow | les plus lourds |
-| H | Études : cadence > 60 i/s, interpolation lointaine, distance d'affichage, HUD ancré | demandent de lire le moteur |
-| I | Restauré Xbox, contenu HD | facultatif |
+| Étape | Contenu | État | Pourquoi à ce rang |
+|---|---|---|---|
+| A | §5.1, §5.3 + anisotrope, `SkipLogos`, `UIFilter` | à faire | coûts minimes, posent les crochets |
+| B | Import du pack Better Rayman 3 HD + écrans de chargement | à faire | gain visuel le plus grand pour le moins de code |
+| C | MSAA + alpha-to-coverage, `RenderScale` | à faire | qualité d'image générale |
+| D | Manette SDL3 complète (axes, zone morte, vibrations, invites) | à faire | confort, attendu par les joueurs |
+| E | **Restauré, première part** : étalonnage Xbox | **fait** | sans passe de rendu, données déjà là |
+| F | Brouillard par pixel ; éclairage précalculé en flottant ; étalonnage réglable en direct (§4.6) | à faire | prolongent l'uber-shader et l'étalonnage |
+| G | Chaîne de passes (§5.2), puis SMAA, gamma/couleur, particules douces | à faire | une fois la chaîne en place, chaque effet est court |
+| H | Glow (liste `.spc`, puis bloom guidé par les données), miroirs flous, distorsion d'eau | à faire | demandent la chaîne de passes |
+| I | Vidéos HD, sons HD | à faire | outils d'import déjà décrits |
+| J | Ombres à cascades ; lumières ponctuelles vraies ; reflets plus nets | à faire | les plus lourds |
+| K | Études : cadence par interpolation, interpolation lointaine, distance d'affichage, HUD ancré, champ de vision, « Mirror mode » | à étudier | demandent de lire le moteur |
+| L | Jeu de niveaux HD complet (§4.5, suite) ; contenu HD (§4.4) ; réverbération par secteur | facultatif | prototype fait ; décision à prendre sur le gain |
 
 ## 7. Questions ouvertes
 
@@ -259,3 +288,8 @@ Priorités proposées : brouillard par pixel (S, visible tout de suite) ; préci
 - Le pack Better Rayman 3 HD visait les données PC de 2003 : vérifier qu'il couvre les textures des niveaux Mac
   (rebinarisés en décembre 2003) et les 1 052 entrées Mac en plus.
 - Les tailles en points des bitmaps 2D et des polices dépendent-elles de la taille de l'image chargée ?
+- Étalonnage Xbox : juste ou non par rapport à une capture de la vraie Xbox (neige violacée avec la retouche seule) ?
+- Rôle exact des deux réels `[Glow]` et des effets plein écran de la Xbox : à lire dans `Default.xbe`.
+- « Mirror mode » du menu de débogage HD : monde inversé ou affichage des miroirs ?
+- Jeu de niveaux HD complet : le gain (géométrie plus riche de quelques niveaux, collision refaite, corrections de
+  2012) justifie-t-il le chargeur et les fonctions d'IA à écrire ?
