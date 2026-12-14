@@ -34,8 +34,8 @@ R3SYS_Thread *R3SYS_ThreadCreate(void (*p_fnEntry)(void *), void *p_vArg, size_t
 void R3SYS_ThreadDetach(R3SYS_Thread *p_stThread);
 uint32_t R3SYS_ThreadCurrentId(void);
 void R3SYS_ThreadYield(void);
-/* Cœur préféré (0, 1, 2…) d'un fil (avant R3SYS_ThreadDetach) ou du fil appelant ; sans effet là où le système ne le
- * permet pas (macOS). PS Vita : le jeu sur le cœur 0, le fil de rendu sur le 1 (port/render/common/r3_render_mt.c). */
+/* Cœur préféré (0, 1, 2…) d'un fil (avant R3SYS_ThreadDetach) ou du fil appelant (négatif : tous les cœurs) ; sans
+ * effet là où le système ne le permet pas (macOS). PS Vita : port/render/common/r3_render_mt.c (R3_RENDER_PIN). */
 void R3SYS_ThreadSetCore(R3SYS_Thread *p_stThread, int iCore);
 void R3SYS_ThreadSetCurrentCore(int iCore);
 

@@ -56,6 +56,7 @@ static R3SYS_Cond *r3rm_p_stCond;
 static volatile int r3rm_iPending = -1;          /* tampon confié au fil de rendu (-1 : aucun) */
 static volatile int r3rm_bStop, r3rm_bStopped;
 static volatile uint32_t r3rm_ulBusyTag;          /* commande en cours dans le fil de rendu (mise au point) */
+static volatile int r3rm_iPinWanted, r3rm_iPinDone;        /* cœurs fixés (jeu 0, rendu 1) : voulu, appliqué au fil de rendu */
 
 static void *r3rm_p_vAlloc(size_t ulSize)
 {
@@ -184,6 +185,10 @@ static void r3rm_vThread(void *p_vUnused)
             break;
         i = r3rm_iPending;
         R3SYS_MutexUnlock(r3rm_p_stLock);
+        if (r3rm_iPinDone != r3rm_iPinWanted) {   /* le fil de rendu fixe son propre cœur (R3RENMT_vSetPinning) */
+            r3rm_iPinDone = r3rm_iPinWanted;
+            R3SYS_ThreadSetCurrentCore(r3rm_iPinDone ? 1 : -1);
+        }
         r3rm_vReplay(&r3rm_a2_stArena[i]);
         R3SYS_MutexLock(r3rm_p_stLock);
         r3rm_iPending = -1;
@@ -245,6 +250,19 @@ void R3RENMT_vSetEnabled(int bEnabled)
     fprintf(stderr, "[rendu mt] fil de rendu %s\n", bEnabled ? "actif" : "arrêté (appels directs)");
 }
 
+/* Cœurs fixés : jeu sur le cœur 0 et fil de rendu sur le 1 (bPin), ou laissés au système. Banc Wood_10 sur la
+ * console (test9) : fixés, 32,0 ms par image en direct et 21,4 en multifil, contre 23,1 et 18,8 sans ; donc non fixés
+ * par défaut (R3_RENDER_PIN=1 pour comparer). */
+void R3RENMT_vSetPinning(int bPin)
+{
+    bPin = bPin != 0;
+    if (!r3rm_bStarted || bPin == r3rm_iPinWanted)
+        return;
+    r3rm_iPinWanted = bPin;
+    R3SYS_ThreadSetCurrentCore(bPin ? 0 : -1);
+    fprintf(stderr, "[rendu mt] cœurs %s\n", bPin ? "fixés (jeu 0, rendu 1)" : "laissés au système");
+}
+
 /* ---- Interface ---- */
 int R3REN_Init(void *p_vHostWindow, uint32_t ulWidth, uint32_t ulHeight, int bFullScreen)
 {
@@ -257,12 +275,14 @@ int R3REN_Init(void *p_vHostWindow, uint32_t ulWidth, uint32_t ulHeight, int bFu
     p_stThread = r3rm_p_stLock && r3rm_p_stCond ? R3SYS_ThreadCreate(r3rm_vThread, NULL, 1u << 20) : NULL;
     if (p_stThread != NULL) {
         extern void (*R3PROF_p_fnSetRenderMT)(int bEnabled);   /* port/r3_prof.c : phases du banc d'essai */
-        R3SYS_ThreadSetCore(p_stThread, 1);   /* le jeu reste sur le cœur 0 */
-        R3SYS_ThreadSetCurrentCore(0);
+        extern void (*R3PROF_p_fnSetRenderPin)(int bPin);
+        const char *szPin = getenv("R3_RENDER_PIN");
         R3SYS_ThreadDetach(p_stThread);
         R3PROF_p_fnSetRenderMT = R3RENMT_vSetEnabled;
+        R3PROF_p_fnSetRenderPin = R3RENMT_vSetPinning;
         r3rm_bStarted = 1;
-        /* actif par défaut (banc Wood_10 sur la console : 23,1 → 18,8 ms par image) ; R3_RENDER_MT=0 : appels directs */
+        R3RENMT_vSetPinning(szPin != NULL && szPin[0] == '1');
+        /* actif par défaut (banc Wood_10 sur la console, cœurs non fixés : 23,1 → 18,8 ms par image) ; R3_RENDER_MT=0 : appels directs */
         R3RENMT_vSetEnabled(s == NULL || s[0] != '0');
     } else
         fprintf(stderr, "[rendu mt] fil de rendu non créé : appels directs\n");

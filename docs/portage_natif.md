@@ -1682,3 +1682,13 @@ renvoyé par la couche D3D. Blocage trouvé sous Vita3K : à la fin d'un film, `
 décodeur pendant que le fil de rendu exécutait encore des dessins qui les lisaient (le jeu restait figé au film
 suivant) ; le lecteur appelle `R3REN_Finish` avant. Alerte au journal si le fil de rendu n'a pas fini une image en
 2 s. Variante « fm » (`R3_GLI_EXTRA`) : code d'affichage du jeu (src/gli) en calcul flottant libre.
+
+**Cœurs fixés : régression** (test9, même banc) : direct 23,1 → 32,0 ms par image (dessins 7,3 → 14,9 ms), multifil
+18,8 → 21,4 ms (moteur 5,6 → 7,2 ms). Seuls changements depuis test8 : cœurs fixés et état identique non renvoyé (une
+comparaison de ~150 octets par dessin, négligeable). Le fixage est donc retiré par défaut et devient réglable pendant
+la partie : `R3_RENDER_PIN=1` (jeu sur le cœur 0, fil de rendu sur le 1, qui fixe lui-même son cœur au tampon suivant ;
+`R3SYS_ThreadSetCurrentCore(-1)` : tous les cœurs, et le journal donne l'ancien masque), `R3_STATE_SKIP=0` (état
+toujours renvoyé). Les phases du banc combinent ces réglages par « + » : `direct`/`mt`, `pin`/`nopin`,
+`skip`/`noskip` (ex. `R3_BENCH_PHASES=direct+nopin,direct+pin,mt+nopin,mt+pin,mt+nopin+noskip`), un réglage absent
+gardant sa valeur. Variante « fm » au même banc : −0,5 ms en direct comme en multifil (31,5 contre 32,0 ; 20,7
+contre 21,4), pas retenue pour l'instant (gain faible, résultats flottants du jeu modifiés).

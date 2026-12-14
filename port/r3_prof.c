@@ -382,16 +382,34 @@ static void r3p_vWriteSummary(void)
  * dossier de l'utilisateur, sans R3_PROF) est écrit à la sortie.
  * Phases (R3_BENCH_PHASES=direct,mt…) : après R3_BENCH_WARMUP images (600 par défaut : chargement), chaque phase dure
  * N images, avec sa configuration et son bilan (bench_<variante>_<phase>.csv.txt) ; le jeu quitte après la dernière.
- * Phases connues : direct (appels de rendu directs), mt (fil de rendu, r3_render_mt.c). */
+ * Phases connues, réglages joints par « + » (ex. mt+pin) : direct ou mt (appels de rendu directs ou fil de rendu,
+ * r3_render_mt.c), pin ou nopin (cœurs fixés ou non), skip ou noskip (état de rendu identique non renvoyé ou toujours,
+ * glue/d3d8.c). Un réglage absent garde sa valeur courante. */
 void (*R3PROF_p_fnSetRenderMT)(int bEnabled);   /* renseigné par le fil de rendu (r3_render_mt.c), s'il existe */
+void (*R3PROF_p_fnSetRenderPin)(int bPin);
+extern int R3GLUE_bSkipSameState;               /* port/glue/d3d8.c */
 
 static void r3p_vApplyPhase(const char *szPhase)
 {
-    if (R3PROF_p_fnSetRenderMT != NULL) {
-        if (strcmp(szPhase, "mt") == 0)
+    while (*szPhase != '\0') {
+        size_t n = strcspn(szPhase, "+");
+        if (n == 2 && strncmp(szPhase, "mt", n) == 0 && R3PROF_p_fnSetRenderMT != NULL)
             R3PROF_p_fnSetRenderMT(1);
-        else if (strcmp(szPhase, "direct") == 0)
+        else if (n == 6 && strncmp(szPhase, "direct", n) == 0 && R3PROF_p_fnSetRenderMT != NULL)
             R3PROF_p_fnSetRenderMT(0);
+        else if (n == 3 && strncmp(szPhase, "pin", n) == 0 && R3PROF_p_fnSetRenderPin != NULL)
+            R3PROF_p_fnSetRenderPin(1);
+        else if (n == 5 && strncmp(szPhase, "nopin", n) == 0 && R3PROF_p_fnSetRenderPin != NULL)
+            R3PROF_p_fnSetRenderPin(0);
+        else if (n == 4 && strncmp(szPhase, "skip", n) == 0)
+            R3GLUE_bSkipSameState = 1;
+        else if (n == 6 && strncmp(szPhase, "noskip", n) == 0)
+            R3GLUE_bSkipSameState = 0;
+        else if (n > 0)
+            fprintf(stderr, "[banc] réglage inconnu : %.*s\n", (int)n, szPhase);
+        szPhase += n;
+        if (*szPhase == '+')
+            szPhase++;
     }
 }
 

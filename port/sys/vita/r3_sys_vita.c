@@ -94,8 +94,12 @@ void R3SYS_ThreadSetCore(R3SYS_Thread *p_stThread, int iCore)
 }
 void R3SYS_ThreadSetCurrentCore(int iCore)
 {
-    if (iCore >= 0 && iCore <= 2)
-        sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_USER_0 << iCore);
+    SceUID uid = sceKernelGetThreadId();
+    int iOld = sceKernelGetThreadCpuAffinityMask(uid);
+    int iMask = iCore >= 0 && iCore <= 2 ? SCE_KERNEL_CPU_MASK_USER_0 << iCore : SCE_KERNEL_CPU_MASK_USER_ALL;
+    int iRet = sceKernelChangeThreadCpuAffinityMask(uid, iMask);
+    fprintf(stderr, "[sys] fil %08x : cœurs %08x -> %08x (%08x)\n", (unsigned)uid, (unsigned)iOld, (unsigned)iMask,
+            (unsigned)iRet);
 }
 
 /* ---- Verrous et conditions ----

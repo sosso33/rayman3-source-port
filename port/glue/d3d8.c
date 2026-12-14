@@ -771,6 +771,7 @@ static float r3d_fXScaleOfDraw(const r3d_tdstDevice *d, const R3REN_Draw *st)
 }
 
 /* État compact (états de rendu et d'étages de texture du périphérique), textures liées envoyées si modifiées */
+int R3GLUE_bSkipSameState = -1;              /* état identique non renvoyé (R3_STATE_SKIP=0 : toujours ; banc) */
 static R3REN_State r3d_stLastState;          /* dernier état envoyé par r3d_vSendState */
 static int r3d_bLastStateValid;
 
@@ -851,7 +852,9 @@ static void r3d_vSendState(r3d_tdstDevice *d)
     }
     /* état identique au dernier envoyé : rien à renvoyer (le dorsal le garde) ; oublié quand un autre appelant pose
      * son propre état (films : R3D_vBeginExternalDisplay) */
-    if (r3d_bLastStateValid && memcmp(&st, &r3d_stLastState, sizeof st) == 0)
+    if (R3GLUE_bSkipSameState < 0)
+        R3GLUE_bSkipSameState = R3D_ENV("R3_STATE_SKIP") == NULL || R3D_ENV("R3_STATE_SKIP")[0] != '0';
+    if (R3GLUE_bSkipSameState && r3d_bLastStateValid && memcmp(&st, &r3d_stLastState, sizeof st) == 0)
         return;
     r3d_stLastState = st;
     r3d_bLastStateValid = 1;
