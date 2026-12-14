@@ -34,6 +34,10 @@ void R3REN_Shutdown(void);
 /* ---- Textures (et cibles de rendu) ---- */
 typedef uint32_t R3REN_Texture;                 /* 0 : aucune */
 #define R3REN_TEX_RENDERTARGET 0x1u              /* peut servir de cible (R3REN_SetRenderTarget) */
+/* Cible qui partage la profondeur et le gabarit du tampon arrière (même taille que lui) au lieu des siens : les
+ * dessins y sont cachés par la scène déjà dessinée (sources du glow). Si le dorsal ne sait pas
+ * (R3REN_Supports(R3REN_CAP_SHAREDEPTH) == 0), la cible garde une profondeur à elle. */
+#define R3REN_TEX_SHAREDEPTH 0x2u
 /* Format des points (bits 8 à 11 de ulFlags ; toujours B8G8R8A8 pour une cible) : les formats 16 bits sont des mots
  * de 16 bits de l'hôte rangés comme ceux de Direct3D (D3DFMT_R5G6B5, X1R5G5B5, A1R5G5B5, A4R4G4B4 : rouge en haut).
  * Un dorsal qui garde ces formats tels quels économise la moitié de la mémoire des textures du mode 16 bits (PS Vita :
@@ -165,6 +169,12 @@ int R3REN_ReadBackbuffer(void *p_vPixels, uint32_t ulPitch, uint32_t ulWidth, ui
 /* Attend que tous les appels déjà faits aient été exécutés par le dorsal (fil de rendu : r3_render_mt.c) : avant de
  * libérer une mémoire qu'un dessin enregistré lit encore (tampons de sommets du jeu). Sans fil de rendu : rien. */
 void R3REN_Finish(void);
+
+/* ---- Capacités facultatives ----
+ * Un dorsal qui ne sait pas faire une chose facultative répond 0 et la demande correspondante reste sans effet ;
+ * le code commun interroge la capacité plutôt que le dorsal (docs/portage_natif.md). */
+enum { R3REN_CAP_SHAREDEPTH = 1 };
+int R3REN_Supports(uint32_t eCap);
 
 /* ---- Statistiques ---- */
 typedef struct R3REN_Stats {

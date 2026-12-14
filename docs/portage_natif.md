@@ -1775,3 +1775,24 @@ par le second puis remise dans l'ordre du premier (sinon rouge et bleu échangé
 Mesures (Mac, 1280 × 720) : wood_10 avec le pack remaster d'essai, 235 textures remplacées, 342 Mo d'images non
 compressées ; intro_10 du pack HD petit-boutiste chargé et affiché. Vita : rien ne change sans dossier de
 remplacements ; un pack Vita devra plafonner la taille et rester en DXT (mémoire).
+
+## Passes d'effets et glow de la Xbox (2026-12-14)
+
+`port/render/common/r3_fx.c` : passes écrites sur la couche de rendu seule, donc valables pour tous les dorsals.
+Brique commune : `R3FX_vFilter4`, quad plein écran dont chaque point est la moyenne de 4 lectures bilinéaires décalées,
+pondérée, posée ou ajoutée ; pipeline fixe (4 étages lisant la même texture avec 4 jeux de coordonnées, facteur de
+texture 0,25, « multiplier puis ajouter », poids dans l'alpha des sommets et le mélange). Capacités facultatives :
+`R3REN_Supports` (`R3REN_CAP_SHAREDEPTH` : cible qui partage la profondeur du tampon arrière ; Vulkan oui, GXM et
+null non pour l'instant, la cible garde alors sa profondeur). Un dorsal qui ne sait pas faire une chose facultative
+répond 0 ; le code commun interroge la capacité, jamais le dorsal.
+
+Glow (`XboxGlow=1` avec `XboxDataDir`, docs/xbox_rendu.md §3) : chaque dessin sur le tampon arrière dont la texture
+est dans la liste du `.spc` du niveau (nom retenu au chargement, `R3D_vTagTexture`) est redessiné dans un tampon de
+la taille de l'image qui partage sa profondeur (additif, profondeur testée sans écriture, « plus proche » élargi à
+l'égalité) ; avant la présentation, passes de la Xbox à l'échelle (640 × 480 → taille de l'image) : quart de
+l'image, diagonale ±2,8 puis croix ±4, ajout de son propre flou ±1,4 × g (dans un second quart : pas de lecture et
+d'écriture d'une même cible), puis croix ±2 × g ajoutée à l'image ; g scintille comme sur la Xbox (tirage uniforme
+dans [a − b, a + b] moyenné avec la valeur précédente, figé en pause). Rien n'est créé ni dessiné sans source dans
+l'image. Mise au point : `R3_XBOX_GLOW_TRACE=1` (niveau, liste, compteurs), `R3_XBOX_GLOW_FORCE=texte` (textures dont
+le nom contient ce texte), `R3_FX_DEBUG=1|2` (affiche le tampon source ou le quart flouté). Effet discret par
+construction (poids 0,1 à 0,3), visible sur les lums rouges et les flammes. Reste : comparer à une capture de la Xbox.

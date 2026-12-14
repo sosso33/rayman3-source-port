@@ -27,6 +27,7 @@
 #include "../render/r3_render.h"
 #include "../sys/r3_sys.h"
 #include "../r3_prof.h"
+#include "../render/common/r3_fx.h"
 
 void *R3HOST_WindowNative(void);
 void R3HOST_WindowSetTitleSuffix(const char *szSuffix);
@@ -255,6 +256,9 @@ typedef struct r3d_tdstTexture {
     r3d_tdstSurface *a_p_stLevel[R3D_C_lMaxLevels];
     R3REN_Texture hRen;                    /* texture de la couche de rendu */
     ubiU32 eRenFormat;                     /* R3REN_FMT_… des points envoyés (B8G8R8A8 : convertis) */
+    char *szName;                          /* nom de la texture du jeu (R3D_vTagTexture), NULL si inconnu */
+    ubiU32 ulGlowGen;                      /* génération des réglages du glow pour laquelle bGlow est calculé */
+    ubiU8 bGlow;                           /* brille dans le niveau en cours (.spc de la Xbox) */
 } r3d_tdstTexture;
 
 static const IDirect3DTexture8Vtbl r3d_stTextureVtbl;
@@ -266,6 +270,7 @@ static ubiU32 r3d_ulTexRelease(IDirect3DTexture8 *p)
     if (--t->ulRef)
         return t->ulRef;
     R3REN_TextureDestroy(t->hRen);
+    free(t->szName);
     for (ubiU32 i = 0; i < t->ulLevels; i++) {
         t->a_p_stLevel[i]->p_vContainer = NULL;
         r3d_ulSurfRelease(&t->a_p_stLevel[i]->stCom);
@@ -1141,6 +1146,80 @@ static void r3d_vTrace2D(r3d_tdstDevice *d, const R3REN_Draw *st)
 }
 
 /* Envoi d'un dessin : flux, disposition, état */
+/* ---- Glow de la Xbox (XboxGlow, port/glue/r3_xbox_grading.c ; passes : port/render/common/r3_fx.c) ---- */
+int R3XG_bGlowParams(float *p_xA, float *p_xB, ubiU32 *p_ulGen);
+int R3XG_bIsGlowTexture(const char *szName);
+ubiU8 fn_bIsEngineInPause(void);           /* src/ai_engine/engine.c */
+
+static ubiU32 r3d_ulGlowDraws, r3d_ulTagged, r3d_ulDrawsNamed;
+/* Nom de la texture du jeu d'une texture Direct3D (src/gli/gli_tex.c, sous R3_NATIVE) */
+void R3D_vTagTexture(void *p_vTexture, const char *szName)
+{
+    r3d_tdstTexture *t = p_vTexture;
+    if (t == NULL || szName == NULL)
+        return;
+    free(t->szName);
+    r3d_ulTagged++;
+    t->szName = malloc(strlen(szName) + 1);
+    if (t->szName != NULL)
+        strcpy(t->szName, szName);
+    t->ulGlowGen = 0;
+}
+
+/* Le dessin qui vient d'être fait sur le tampon arrière a-t-il une texture qui brille ? Alors il est redessiné dans
+ * le tampon du glow, additif (srcA, 1), profondeur testée sans écriture, sans brouillard (sources de la Xbox). */
+static void r3d_vGlowSource(r3d_tdstDevice *d, const R3REN_Draw *p_stDraw)
+{
+    r3d_tdstTexture *t = d->a8_p_vTexture[0];
+    float xA, xB;
+    ubiU32 ulGen;
+    R3REN_State st;
+    if (t != NULL && t->szName != NULL)
+        r3d_ulDrawsNamed++;
+    if (t == NULL || t->szName == NULL || !R3XG_bGlowParams(&xA, &xB, &ulGen))
+        return;
+    if (d->p_stRenderTarget != NULL && d->p_stRenderTarget != d->p_stBackBuffer)
+        return;
+    if (t->ulGlowGen != ulGen) {
+        t->bGlow = (ubiU8)R3XG_bIsGlowTexture(t->szName);
+        t->ulGlowGen = ulGen;
+    }
+    if (!t->bGlow || (xA == 0.0f && xB == 0.0f) || !R3FX_bGlowBeginSource(d->ulWidth, d->ulHeight))
+        return;
+    r3d_ulGlowDraws++;
+    st = r3d_stLastState;
+    st.bBlend = 1;
+    st.eSrcBlend = 5;                      /* D3DBLEND_SRCALPHA */
+    st.eDestBlend = 2;                     /* D3DBLEND_ONE */
+    st.eBlendOp = 1;
+    st.bZWrite = 0;
+    st.bFog = 0;
+    if (st.eZFunc == 2)                    /* D3DCMP_LESS : l'objet est déjà à cette profondeur → LESSEQUAL */
+        st.eZFunc = 4;
+    R3REN_SetState(&st);
+    R3REN_Submit(p_stDraw);
+    R3REN_SetRenderTarget(0);
+    R3REN_SetState(&r3d_stLastState);
+}
+
+/* Avant la présentation : flou et ajout du glow sur le tampon arrière, puis cible, fenêtre et état du jeu remis */
+static void r3d_vGlowCompose(r3d_tdstDevice *d)
+{
+    float xA, xB;
+    ubiU32 ulGen;
+    r3d_tdstTexture *t;
+    if (!R3XG_bGlowParams(&xA, &xB, &ulGen))
+        return;
+    if (R3D_ENV("R3_XBOX_GLOW_TRACE") && (d->ulFrame % 300) == 0)
+        fprintf(stderr, "[xbox_glow] image %u : %u textures nommées, %u dessins à texture nommée, %u dessins sources\n",
+                (unsigned)d->ulFrame, (unsigned)r3d_ulTagged, (unsigned)r3d_ulDrawsNamed, (unsigned)r3d_ulGlowDraws);
+    R3FX_vGlowCompose(xA, xB, fn_bIsEngineInPause() != 0);
+    r3d_bLastStateValid = 0;
+    t = d->p_stRenderTarget ? d->p_stRenderTarget->p_vContainer : NULL;
+    R3REN_SetRenderTarget(t ? t->hRen : 0);
+    R3REN_SetViewport((const R3REN_Viewport *)&d->stViewport);
+}
+
 static void r3d_vSubmit(r3d_tdstDevice *d, ubiU32 ePrim, ubiU32 ulPrims, const void *p_vUP, ubiU32 ulStrideUP,
                         ubiU32 ulFirst, ubiU32 ulCount, const ubiU16 *p_uwIdx, ubiU32 ulIdxCount, r3d_tdstBuffer *p_stIB)
 {
@@ -1194,6 +1273,7 @@ static void r3d_vSubmit(r3d_tdstDevice *d, ubiU32 ePrim, ubiU32 ulPrims, const v
     r3d_fDrawXScale = r3d_fXScaleOfDraw(d, &st);
     r3d_vSendState(d);
     R3REN_Submit(&st);
+    r3d_vGlowSource(d, &st);
     R3PROF_End(R3PROF_DESSINS);
 }
 
@@ -1398,6 +1478,7 @@ static DX8_HRESULT r3d_lPresent(IDirect3DDevice8 *p, const void *a, const void *
     uint64_t ullT0 = R3SYS_TimeMonotonicUs(), ullT1, ullT2;
     (void)a; (void)b; (void)c; (void)dd;
     R3D_M_STAT("Present");
+    r3d_vGlowCompose(d);
     R3PROF_Begin(R3PROF_PRESENTATION);
     R3REN_Present();
     R3PROF_End(R3PROF_PRESENTATION);

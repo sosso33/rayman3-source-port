@@ -72,7 +72,10 @@ static const r3_tdstSetting r3_a_stSettings[] = {
     {"VideoSource", "", "« mac » : garder les films du Mac même si des .bik sont là"},
     {"XboxGrading", "0", "« restauré » : étalonnage de l'éclairage précalculé de la version Xbox de 2003 (1) ; avec\r\n"
                          "; XboxDataDir, teinte propre à chaque niveau (fichiers .spc de la Xbox)"},
+    {"XboxGlow", "0", "« restauré » : halo des objets lumineux de la version Xbox de 2003 (1) ; avec XboxDataDir\r\n"
+                      "; (textures et réglages lus dans le .spc de chaque niveau)"},
     {"XboxDataDir", "", "dossier d'une extraction de la version Xbox (celui qui contient gamedatabin) : lu, jamais copié"},
+    {"TexturePack", "1", "textures remplaçantes d'un pack (dossier « remplacements » des données) : 1 si présentes"},
 };
 
 static int r3_bIsPortIni(const char *szFileName)

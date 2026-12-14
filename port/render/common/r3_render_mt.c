@@ -305,6 +305,7 @@ void R3REN_Shutdown(void)
 }
 
 int R3REN_TextureFormatSupported(uint32_t eFormat) { return R3RENB_TextureFormatSupported(eFormat); }
+int R3REN_Supports(uint32_t eCap) { return R3RENB_Supports(eCap); }
 
 R3REN_Texture R3REN_TextureCreate(uint32_t ulWidth, uint32_t ulHeight, uint32_t ulLevels, uint32_t ulFlags)
 {

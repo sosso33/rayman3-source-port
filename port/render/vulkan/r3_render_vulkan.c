@@ -548,6 +548,7 @@ static r3v_tdstTexture *r3v_p_stTex(R3REN_Texture h)
 
 /* Seul le B8G8R8A8 : l'émulation convertit les formats 16 bits */
 int R3REN_TextureFormatSupported(uint32_t eFormat) { return eFormat == R3REN_FMT_B8G8R8A8; }
+int R3REN_Supports(uint32_t eCap) { return eCap == R3REN_CAP_SHAREDEPTH; }
 int R3REN_TextureSetExternal(R3REN_Texture hTex, const void *p_vData) { (void)hTex; (void)p_vData; return 0; }
 
 R3REN_Texture R3REN_TextureCreate(uint32_t ulWidth, uint32_t ulHeight, uint32_t ulLevels, uint32_t ulFlags)
@@ -583,7 +584,12 @@ R3REN_Texture R3REN_TextureCreate(uint32_t ulWidth, uint32_t ulHeight, uint32_t 
         r3v_vDestroyImage(&t->stColor);
         return 0;
     }
-    if (ulFlags & R3REN_TEX_RENDERTARGET) {
+    if ((ulFlags & R3REN_TEX_RENDERTARGET) && (ulFlags & R3REN_TEX_SHAREDEPTH) && ulWidth == g.ulWidth
+        && ulHeight == g.ulHeight) {
+        /* profondeur du tampon arrière (toujours en disposition d'attachement) : rien à créer ni à effacer */
+        t->hFramebuffer = r3v_hFramebuffer(t->stColor.hView, g.stBackDepth.hView, ulWidth, ulHeight);
+    } else if (ulFlags & R3REN_TEX_RENDERTARGET) {
+        t->ulFlags &= ~R3REN_TEX_SHAREDEPTH;
         r3v_bCreateImage(&t->stDepth, ulWidth, ulHeight, 1, g.eDepthFormat, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT |
                          VK_IMAGE_USAGE_TRANSFER_DST_BIT, r3v_ulDepthAspect());
         t->hFramebuffer = r3v_hFramebuffer(t->stColor.hView, t->stDepth.hView, ulWidth, ulHeight);
@@ -598,7 +604,7 @@ R3REN_Texture R3REN_TextureCreate(uint32_t ulWidth, uint32_t ulHeight, uint32_t 
     vkCmdClearColorImage(f->hUploadCmd, t->stColor.hImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &stZero, 1, &stRange);
     r3v_vBarrier(f->hUploadCmd, t->stColor.hImage, VK_IMAGE_ASPECT_COLOR_BIT, 0, t->ulLevels,
                  VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-    if (ulFlags & R3REN_TEX_RENDERTARGET) {
+    if ((ulFlags & R3REN_TEX_RENDERTARGET) && !(t->ulFlags & R3REN_TEX_SHAREDEPTH)) {
         VkClearDepthStencilValue stDS = {1.0f, 0};
         VkImageSubresourceRange stD = {r3v_ulDepthAspect(), 0, 1, 0, 1};
         r3v_vBarrier(f->hUploadCmd, t->stDepth.hImage, r3v_ulDepthAspect(), 0, 1, VK_IMAGE_LAYOUT_UNDEFINED,

@@ -582,6 +582,9 @@ static r3g_tdstTexture *r3g_p_stTex(R3REN_Texture h)
     return (h != 0 && h <= g.ulNbTex && g.a_stTex[h - 1].bUsed) ? &g.a_stTex[h - 1] : NULL;
 }
 
+/* capacités facultatives : aucune pour l'instant (cibles à profondeur propre) */
+int R3REN_Supports(uint32_t eCap) { (void)eCap; return 0; }
+
 int R3REN_TextureFormatSupported(uint32_t eFormat)
 {
     static int iTex32 = -1;                    /* R3_GXM_TEX32=1 : formats 16 bits convertis en 32 (mise au point) */

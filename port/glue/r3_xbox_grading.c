@@ -205,3 +205,95 @@ void R3N_fn_vXboxGradeRLI(ubiU32 *d_ulColors, ubiU32 ulNb)
                         (ubiU32)r3xg_a3_256_ucCurve[2][r3xg_lComponent(xB)];
     }
 }
+
+/* ==== Glow de la Xbox (docs/xbox_rendu.md §3) ==========================================================
+ * Réglage XboxGlow=0|1 (R3_XBOX_GLOW), avec XboxDataDir : section [Glow] du .spc du niveau (intensité, amplitude du
+ * scintillement ; 0 0 coupe l'effet), puis un nombre et autant de noms de textures (« dossier\nom.tga ») qui
+ * brillent ; une ligne qui commence par « ; » est ignorée (comme la Xbox). Sans .spc : 0,3 et 0,12 (défauts de la
+ * Xbox), sans texture. Le niveau est relu à son changement ; R3XG_ulGlowGeneration change alors. */
+#define R3XG_C_lMaxGlowTextures 128
+static int r3xg_iGlow = -1;
+static char r3xg_szGlowLevel[64] = "\1";
+static float r3xg_xGlowA = 0.3f, r3xg_xGlowB = 0.12f;
+static char r3xg_a_szGlowTex[R3XG_C_lMaxGlowTextures][96];
+static int r3xg_lNbGlowTex;
+static ubiU32 r3xg_ulGlowGen = 1;
+
+static void r3xg_vLoadGlow(const char *szLevel)
+{
+    char szPath[R3XG_C_lPath], szLine[256];
+    FILE *p_stFile = NULL;
+    int iStep = 0;                            /* 0 avant [Glow], 1 valeurs, 2 nombre, 3 noms */
+    long lLeft = 0;
+
+    r3xg_xGlowA = 0.3f;
+    r3xg_xGlowB = 0.12f;
+    r3xg_lNbGlowTex = 0;
+    if (r3xg_szDataDir[0] && r3xg_bFindSpc(szLevel, szPath))
+        p_stFile = fopen(szPath, "rb");
+    while (p_stFile != NULL && fgets(szLine, sizeof szLine, p_stFile) != NULL) {
+        char *p = szLine + strlen(szLine);
+        while (p > szLine && (p[-1] == '\n' || p[-1] == '\r' || p[-1] == ' ' || p[-1] == '\t'))
+            *--p = '\0';
+        if (iStep == 0) {
+            if (strncmp(szLine, "[Glow]", 6) == 0)
+                iStep = 1;
+        } else if (iStep == 1) {
+            if (sscanf(szLine, "%f %f", &r3xg_xGlowA, &r3xg_xGlowB) == 2)
+                iStep = 2;
+        } else if (iStep == 2) {
+            lLeft = atol(szLine);
+            iStep = 3;
+        } else if (lLeft-- > 0 && szLine[0] != '\0' && szLine[0] != ';'
+                   && r3xg_lNbGlowTex < R3XG_C_lMaxGlowTextures) {
+            snprintf(r3xg_a_szGlowTex[r3xg_lNbGlowTex++], sizeof r3xg_a_szGlowTex[0], "%s", szLine);
+        }
+    }
+    if (p_stFile != NULL)
+        fclose(p_stFile);
+    snprintf(r3xg_szGlowLevel, sizeof r3xg_szGlowLevel, "%s", szLevel);
+    r3xg_ulGlowGen++;
+    if (r3xg_bTrace || getenv("R3_XBOX_GLOW_TRACE"))
+        fprintf(stderr, "[xbox_glow] niveau %s : %s, intensité %.3g ± %.3g, %d textures\n", szLevel,
+                p_stFile ? szPath : "pas de .spc (défauts)", r3xg_xGlowA, r3xg_xGlowB, r3xg_lNbGlowTex);
+}
+
+/* 1 si le glow est réglé ; *p_xA, *p_xB : intensité et amplitude du niveau en cours (relu s'il a changé) */
+int R3XG_bGlowParams(float *p_xA, float *p_xB, ubiU32 *p_ulGen)
+{
+    const char *szLevel;
+    if (r3xg_iGlow < 0) {
+        char szValue[16];
+        r3xg_vSetting("R3_XBOX_GLOW", "XboxGlow", szValue, sizeof szValue);
+        r3xg_iGlow = atoi(szValue) != 0;
+        if (r3xg_szDataDir[0] == '\0')
+            r3xg_vSetting("R3_XBOX_DATA_DIR", "XboxDataDir", r3xg_szDataDir, sizeof r3xg_szDataDir);
+    }
+    if (!r3xg_iGlow)
+        return 0;
+    szLevel = fn_p_szGetLevelName();
+    if (szLevel == NULL)
+        szLevel = "";
+    if (strcasecmp(szLevel, r3xg_szGlowLevel) != 0)
+        r3xg_vLoadGlow(szLevel);
+    *p_xA = r3xg_xGlowA;
+    *p_xB = r3xg_xGlowB;
+    *p_ulGen = r3xg_ulGlowGen;
+    return 1;
+}
+
+/* La texture szName (« dossier\nom.tga », casse ignorée) brille-t-elle dans le niveau en cours ? */
+int R3XG_bIsGlowTexture(const char *szName)
+{
+    const char *szForce = getenv("R3_XBOX_GLOW_FORCE");   /* mise au point : textures dont le nom contient ce texte */
+    if (szForce != NULL && szForce[0] != '\0') {
+        size_t n = strlen(szForce);
+        for (const char *p = szName; *p; p++)
+            if (strncasecmp(p, szForce, n) == 0)
+                return 1;
+    }
+    for (int i = 0; i < r3xg_lNbGlowTex; i++)
+        if (strcasecmp(r3xg_a_szGlowTex[i], szName) == 0)
+            return 1;
+    return 0;
+}

@@ -386,7 +386,10 @@ static void GLI_fn_vReplaceFromPack(GLI_tdstTexture *p_stTexture, IDirect3DTextu
     }
     FIL_fn_vFreePicture(&stPicture);
 }
-#define GLI_M_vReplaceFromPack(p_stTexture) GLI_fn_vReplaceFromPack((p_stTexture), &GLI_M_p_stDX8Texture(p_stTexture))
+void R3D_vTagTexture(void *p_vTexture, const char *szName);   /* port/glue/d3d8.c : nom pour les effets (glow) */
+#define GLI_M_vReplaceFromPack(p_stTexture)                                                                        \
+    (GLI_fn_vReplaceFromPack((p_stTexture), &GLI_M_p_stDX8Texture(p_stTexture)),                                  \
+     R3D_vTagTexture(GLI_M_p_stDX8Texture(p_stTexture), (p_stTexture)->a128_cFileName))
 void R3TEX_vReport(void);
 #define GLI_M_vReplaceReport() R3TEX_vReport()
 #else

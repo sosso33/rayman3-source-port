@@ -52,8 +52,8 @@ le poids ; décalages en constantes du nuanceur de sommets). Filtrage bilinéair
 intensité *a* et amplitude *b* (0,3 et 0,12 par défaut, si le `.spc` manque ; section `[Glow]` du `.spc` sinon,
 lue en 0x6ccb0 et rangée par 0x6cc70). À chaque image hors pause (0x6c370), le jeu tire un nombre uniforme dans
 [*a* − *b*, *a* + *b*] (`rand()` / 32 767) et le moyenne avec la valeur de l'image précédente : g = (g + tirage) / 2.
-Relevé : poids des passes 3 et 4 entre 0,08 et 0,14 d'une image à l'autre pour *a* = 0,2, *b* = 0,1 (facteur exact
-entre g et le poids à confirmer, ½ probable). [Glow] 0 0 coupe l'effet (BonusTXT, Fact_22, menumap, Sk8).
+g est recopié tel quel dans l'alpha de la couleur des passes 3 et 4 (0x6ca53) : c'est leur poids. Relevé : 0,08 à
+0,14 d'une image à l'autre, au début d'intro_15 (*a* = 0,1, *b* = 0,07). [Glow] 0 0 coupe l'effet (BonusTXT, Fact_22, menumap, Sk8).
 
 **Coût.** Un tampon 640×480, un 320×240, 4 passes plein écran courtes et les objets lumineux dessinés deux fois :
 compatible avec la Vita (objectif remaster ≥ 30 i/s).
