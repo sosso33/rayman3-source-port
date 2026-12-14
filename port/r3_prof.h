@@ -52,6 +52,10 @@ enum {
     R3PROF_HIERARCHIE,      /*   matrices de la hiérarchie d'un personnage (HIE_fn_vRefreshHierarchy) */
     R3PROF_DEFORMATIONS,    /*   travaux géométriques : déformations, morphing (fn_vComputeGeometricJobs) */
     R3PROF_MODULES,         /*   modules d'un personnage (HIE_fn_vSendCharacterModulesToViewPort) */
+    R3PROF_SKINNING,        /*   déformation par os : os placés, points déplacés (fn_vComputeDeformation) */
+    R3PROF_NORMALES,        /*   normales des points déplacés (fn_vComputeMovedPointsObjectNormals) */
+    R3PROF_MORPHING,        /*   morphing d'un canal (MOR_fn_vDoMorph) */
+    R3PROF_SOMMETS,         /*   points recopiés dans les tampons de sommets (GLI_vApplyChangesToObjectVertices) */
     R3PROF_C_lNbZones
 };
 

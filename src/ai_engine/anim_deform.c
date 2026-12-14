@@ -121,6 +121,7 @@ void fn_vComputeDeformation(GEO_tdstGeometricObject *p_stGeo, ubiU32 ulNbPoints,
     ubiU32 ulPoint;
 
     memset(a_cMoved, 0, p_stGeo->xNbPoints);
+    R3_PROF_BEGIN(SKINNING);
     A3D_fn_vComputeBones(ulChannel, p_stDeformation, p_stSet);
     for (ulPoint = 0; ulPoint < (ubiU32)(ubiS32)p_stSet->xNbPoints; ulPoint++) {
         GEO_tdstDeformationPoint *p_stPoint = &p_stSet->d_stPoints[ulPoint];
@@ -140,8 +141,12 @@ void fn_vComputeDeformation(GEO_tdstGeometricObject *p_stGeo, ubiU32 ulNbPoints,
             A3D_fn_vBlendPoint(p_stPoint, p_stVertex);
         }
     }
-    if (bNormals != 0)
+    R3_PROF_END(SKINNING);
+    if (bNormals != 0) {
+        R3_PROF_BEGIN(NORMALES);
         fn_vComputeMovedPointsObjectNormals(p_stGeo, a_cMoved);
+        R3_PROF_END(NORMALES);
+    }
 }
 
 /* Le personnage est-il plus près d'une caméra active que sa distance de déformation (xDistNoDEnv) ? */
@@ -266,7 +271,9 @@ void fn_vComputeGeometricJobs(HIE_tdstSuperObject *hSO)
         if (xTask != A3D_C_xNoMorphTask) {
             tdstPlayanimPhysicalObject *hMorphed;
 
+            R3_PROF_BEGIN(MORPHING);
             MOR_fn_vDoMorph(xTask);
+            R3_PROF_END(MORPHING);
             hMorphed = (tdstPlayanimPhysicalObject *)MOR_fn_hGetMorphedObject(xTask);
             hChannelSO->ulTypeOfLinkedObject = hMorphed != NULL ? HIE_C_ulPhysicalObject : HIE_C_ulTypeUnknown;
             hChannelSO->hLinkedObject = hMorphed;
@@ -280,7 +287,9 @@ void fn_vComputeGeometricJobs(HIE_tdstSuperObject *hSO)
         if (ulTemp < A3D_g_ulNbPlayanimTempGeo) {
             /* déjà remplacé à cette trame */
             *p_hSlot = &A3D_g_a_stPlayanimTempGeo[ulTemp].stPO;
+            R3_PROF_BEGIN(SOMMETS);
             GLI_vApplyChangesToObjectVertices(&A3D_g_a_stPlayanimTempGeo[ulTemp].a2_stGeo[0], (ubiU8)bNormals);
+            R3_PROF_END(SOMMETS);
             continue;
         }
         /* ensemble de déformation de l'objet géométrique */
@@ -299,8 +308,11 @@ void fn_vComputeGeometricJobs(HIE_tdstSuperObject *hSO)
             if (stDeformation.ulNumber != 0)
                 p_stGeo = A3D_fn_p_stDeformCopy(hSO, p_hSlot, xNbPoints, ulChannel, &stDeformation, p_stSet, bNormals);
         }
-        if (p_stGeo != NULL)
+        if (p_stGeo != NULL) {
+            R3_PROF_BEGIN(SOMMETS);
             GLI_vApplyChangesToObjectVertices(p_stGeo, (ubiU8)bNormals);
+            R3_PROF_END(SOMMETS);
+        }
     }
 }
 
