@@ -1,0 +1,117 @@
+# Rendu de Rayman 3 Xbox (2003) : ce que la Xbox fait en plus du PC et du Mac (étude du 2026-12-14)
+
+But : comprendre les effets propres à la version Xbox avant de les reproduire (profil « restauré » de
+`plan_ameliorations.md`). Tout est décrit en nos mots ; rien de l'exécutable ni des données n'est copié dans le dépôt.
+
+## 1. Sources et méthode
+
+- **Exécutable** `default.xbe` (x86 32 bits, base 0x10000) de l'extraction de l'utilisateur, lu par
+  `tools/xbox/xbe.py` (sections, chaînes, références croisées, désassemblage avec capstone). Les adresses citées
+  ici sont des adresses virtuelles de cet exécutable.
+- **Relevés en jeu** : la version Xbox tourne dans xemu (firmware de l'utilisateur, image disque faite par
+  `extract-xiso -c` depuis l'extraction). Le moniteur QEMU de xemu (`-monitor tcp:127.0.0.1:PORT,server,nowait`)
+  active les traces pendant que le jeu tourne : `tools/xbox/xemu_trace.py` relève environ une image de commandes
+  du GPU (`nv2a_pgraph_method`, cibles de rendu), `tools/xbox/nv2a_passes.py` les résume par passe (cible,
+  dessins, textures, mélange, profondeur, étages des combinateurs).
+- **Formules des nuanceurs** : les copies des sources Xbox livrées avec Rayman 3 HD (`psm/*.psh`, `*.vsh`,
+  `shaders_hd.md` §3.5) donnent les calculs ; les relevés donnent les valeurs réellement employées.
+
+Le moniteur de xemu n'a pas `screendump` ; `pmemsave` n'a rien écrit ici. Les relevés ne contiennent pas les
+sommets (tableaux lus par le GPU en mémoire).
+
+## 2. Image Xbox
+
+- 640 × 480, triple tampon, **aucun anticrénelage** (`aa:0`), textures DXT1/DXT5 sans mipmaps.
+- Ordre d'une image : scène opaque → (miroir, §5) → sources du glow dans un tampon à part → objets transparents
+  de la scène → flou du glow → composition → interface.
+- Les ombres des personnages sont des volumes d'ombre au stencil (z-pass, incrément puis décrément, couleur
+  coupée), comme sur Mac (`gli_shadowvol_v9.c`) : pas de différence.
+
+## 3. Glow
+
+**Quoi.** Les objets lumineux (lums, flammes, effets…) reçoivent un halo qui vacille doucement.
+
+**Quelles textures.** Celles listées dans le `.spc` du niveau (`gamedatabin\<niveau>\<niveau>.spc`, troisième
+section ; une ligne commençant par `;` est ignorée) reçoivent au chargement le drapeau 0x8000 de la texture.
+65 textures distinctes sur le jeu, `charact\newredlum.tga` en tête.
+
+**Passes** (cibles et valeurs relevées au début du niveau 2) :
+
+| Passe | Source → cible | Échantillons (décalage en points de la source) | Mélange | Poids |
+|---|---|---|---|---|
+| sources | objets marqués → tampon 640×480 | texture × couleur des sommets | additif (srcA, 1), profondeur de la scène testée, pas écrite | 1 |
+| 1 | tampon 640×480 → 320×240 | 4 en diagonale (±2,8 ; ±2,8) | remplace | moyenne × 1 |
+| 2 | tampon 640×480 → 320×240 | 4 en croix (±4 ; 0), (0 ; ±4) | additif | moyenne × 1 |
+| 3 | 320×240 → lui-même | 4 en diagonale (±1,4) | additif (srcA, 1) | moyenne × g |
+| 4 | 320×240 → écran | 4 en croix (±2) | additif (srcA, 1) | moyenne × g |
+
+Nuanceur des passes 1 à 4 : `Glow` (4 lectures pondérées par 0,5, multipliées par l'alpha des sommets, qui porte
+le poids ; décalages en constantes du nuanceur de sommets). Filtrage bilinéaire.
+
+**Réglages et scintillement.** L'objet glow (pointeur en 0x3d589c, construit en 0x6c130) garde deux réels :
+intensité *a* et amplitude *b* (0,3 et 0,12 par défaut, si le `.spc` manque ; section `[Glow]` du `.spc` sinon,
+lue en 0x6ccb0 et rangée par 0x6cc70). À chaque image hors pause (0x6c370), le jeu tire un nombre uniforme dans
+[*a* − *b*, *a* + *b*] (`rand()` / 32 767) et le moyenne avec la valeur de l'image précédente : g = (g + tirage) / 2.
+Relevé : poids des passes 3 et 4 entre 0,08 et 0,14 d'une image à l'autre pour *a* = 0,2, *b* = 0,1 (facteur exact
+entre g et le poids à confirmer, ½ probable). [Glow] 0 0 coupe l'effet (BonusTXT, Fact_22, menumap, Sk8).
+
+**Coût.** Un tampon 640×480, un 320×240, 4 passes plein écran courtes et les objets lumineux dessinés deux fois :
+compatible avec la Vita (objectif remaster ≥ 30 i/s).
+
+## 4. Effets choisis par le nom des textures
+
+Au chargement, la Xbox cherche des marqueurs dans les noms de textures (casse ignorée, deux graphies testées) :
+
+| Marqueur | Effet | Code |
+|---|---|---|
+| `waterfx` | eau dynamique (§4.1), drapeau 0x1000 de l'élément | test en 0x626d0, appel en 0x5f2bd |
+| `_reflect1` | reflet de type 1 (drapeau 0x10, couche de texture mise à 9) | 0x416d0, appel en 0x417a7 |
+| `_reflect2` | reflet de type 2 (drapeau 0x20) | idem |
+| `_heatfx` | chaleur (drapeau 0x08, couche mise à 9) | idem |
+
+**Les données Mac portent les mêmes marqueurs** : `tex32.cnt` contient `sfx\cartoonwater_waterfx`,
+`factory\fac_waterfx`, `tower\tow_waterfx`, `knagrott\kna_waterfx`, `lande\lan_waterfx`, `sfx\greenblob_waterfx`,
+`sfx\redblood_waterfx`, `factory\fire_heatfx`, `sfx\fire_heatfx`, `maraisbego\mar_eau3_reflect1`,
+`lande\lan_reflect1/2`, `templeptz\ptztow_a_reflect1/2`… (et des variantes `_xb`). Le Mac les dessine sans effet.
+Les effets peuvent donc s'appliquer aux données Mac par la même règle, sans fichier Xbox.
+
+Niveaux Xbox qui les emploient : eau — intro_10, intro_15, wood_11, Wood_19, commando, flash_10, Tower_10/20,
+Fact_22/34/40/50, Knaar_10/30/45, Moor_00/30 ; reflets — Swamp_50/60/81/82/83, Tower_30, moor_60 ; chaleur —
+aucun niveau.
+
+### 4.1 Eau `waterfx`
+
+Pour chaque élément marqué, un objet de simulation (0x114 octets, liste en 0x3d6248, création en 0x62540) :
+boîte englobante de la surface, grille d'environ une case par 0,65 unité, tampons de sommets et d'index propres.
+La grille est mise à jour par le processeur (liste parcourue vers 0x625c6 ; perturbation probable en 0x61110 quand
+un personnage touche l'eau). Le dessin ne change pas d'états : rien de particulier côté GPU. **À lire** : formule
+des ondes, amortissement, couplage avec les personnages.
+
+### 4.2 `effect1` (relief `texbem`)
+
+Nuanceur chargé en 0x4fefdc, utilisé par une passe vers 0x44b70 (primitive en éventail, sommets de 0x34 octets).
+Jamais vu dans les relevés (aucune étape de texture en `texbem`). **À lire** : déclencheur (chaleur ?).
+
+## 5. Reflets (à terminer)
+
+Relevé sur une eau calme du niveau 2 : à chaque image, la scène vue en miroir (faces inversées, 47 dessins :
+décor puis objets lumineux) est dessinée dans le tampon 640×480 du glow après un effacement, puis le z est effacé
+et la scène principale est dessinée dans l'image. Ce tampon est ensuite réeffacé pour les sources du glow et n'est
+relu, dans le relevé, que par les passes du glow. Le Mac dessine ses miroirs directement dans l'image (caméra
+symétrique, plan d'eau comme plan de coupe, `src/sct/sct_mirror.c`). **À établir** : où le reflet Xbox rejoint
+l'image, et ce que les nuanceurs `Mirrors` (moyenne de 4 points, contraste, couleur de correction) y ajoutent.
+
+## 6. Étalonnage
+
+Fait dans le portage (`XboxGrading`, `XboxDataDir`, `shaders_hd.md` §6) : retouche TSL fixe puis courbes par niveau
+du `.spc`, sur l'éclairage précalculé seulement. Les sources lumineuses n'y passent pas : sur un décor assombri
+et plus saturé, elles ressortent davantage (impression confirmée en jeu dans xemu), d'autant plus avec le glow.
+
+## 7. Reste à faire
+
+1. Reflets (§5) et nuanceurs `Mirrors`.
+2. Eau : formule de la grille (§4.1).
+3. `effect1` et chaleur (§4.2).
+4. Effets plein écran `blur`, `bw`, `grey`, `negative`, `Edge*` : déclencheurs (zone 0x43000–0x44c00).
+5. Nuanceurs des personnages (`C_PERSO`, `A_PERSO`, `T_PERSO`, `C_PERSO_AM`, vers 0x67dba) : comparer à
+   l'éclairage du Mac.
