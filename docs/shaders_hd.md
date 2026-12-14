@@ -326,3 +326,62 @@ noire. Le PC/Mac construit un volume voisin par le processeur (`fn_vComputeNewVe
 MODULATE2X × rampe de la carte d'éclairage sur l'étage 1 (texture 256×256 noir→blanc, coordonnée V = `d_xLightMapU`) :
 la correction des normales ne le touche pas. La table de surbrillance est identique à l'instantané de l'original.
 Profondeur : D32_SFLOAT sur Apple (pas de D24S8), plan proche 0,25, précision équivalente à 24 bits.
+
+## 6. Sources Xbox 360 et exécutable déchiffré (14 déc. 2026)
+
+- **Copies Xbox 360 complètes** : `RaymanXBLA_Extracted/psm/` contient les mêmes 128 sources que la PS3 (moins
+  `blendTexs.psh` et `copy_quarter_depth.psh`), en fins de ligne CRLF. Les copies de la démo PS3 sont **tronquées** :
+  quelques octets parasites remplacent la fin de chaque fichier (accolade finale, dernière ligne), défaut du
+  déchiffrement. Prendre les copies Xbox 360 comme référence. `ShadowMap.psh` (4 tranches, § 4.1) et les sources
+  `MLAA_*.psh` existent en texte seulement côté Xbox 360.
+- **Table des nuanceurs chargés** (`Default.exe`, fonction de chargement vers 0x8220f798) : le moteur HD charge
+  par leur nom tous les effets Xbox (Glow, AutoGlow, AutoGlow0, Mirrors, effect1, Edge1/2, Blur, BW, Grey,
+  Negative), les combinaisons de couches, `C_NOOV_SOFT`, `shadowmap`, `shadowblur`, `shadowblendscene`,
+  `redcorrection`, `copy_depth`, `copysceneanddepth`, `loading` et les trois passes MLAA, chacun dans un champ de
+  la même structure. Les effets Xbox de 2003 sont donc présents dans le moteur HD, pas seulement dans les fichiers.
+- **Fichier de réglages par niveau `.spc`** (lecteur HD vers 0x822b1300 ; Xbox 2003 vers 0x6cd00 de `Default.xbe` ;
+  absent du PC et du Mac). Texte : `SPC v2`, une section `[Gamma]` (trois réels, R G B), une section `[Glow]`
+  (deux réels), un nombre puis autant de noms de textures (`dossier\nom.tga`). **Les lignes commençant par `;` sont
+  sautées** (vérifié dans les deux exécutables) : elles servent à désactiver une texture sans la retirer.
+  La HD n'en livre aucun ; la version **Xbox de 2003** (`Rayman 3 - Hoodlum Havoc (Europe)…/extracted/gamedatabin`)
+  en a **59, un par niveau**.
+  - **[Gamma] = étalonnage de l'éclairage précalculé.** Xbox 2003 : valeurs gardées en 0x1f39c4…cc ; si les trois
+    valent 1, tables identité ; sinon trois tables de 256 entrées, table_c[i] = 255 · (i/255)^(1/g_c). Elles sont appliquées
+    dans une conversion des couleurs ISI (4 composantes 16 bits) en ARGB (Xbox vers 0x51800, appelée une fois, à la
+    construction des éléments géométriques, vers 0x5e6e8). Pour chaque sommet :
+    1. R, G, B bornés à [0, 255], puis c²/255 × atténuation (atténuation bornée à 1) : même calcul que
+       `ISI_ColISIToRGBForLightmapWithoutTexture` du Mac (`src/isi/isi.c`) ;
+    2. **retouche TSL fixe** (fonction vers 0x51530, arguments 0,85 ; 10 ; 1,4) : conversion RGB → teinte,
+       saturation, luminosité (formule TSL classique, L = (max + min)/2), puis
+       **L' = borne(0,85 · L + 10/255, 0, 1)** (contraste réduit de 15 %, noirs relevés d'environ 4 %, blancs
+       plafonnés vers 0,89) et **S' = min(1,4 · S, 1)** (saturation + 40 %), teinte inchangée, retour en RGB
+       (fonction vers 0x51490, teinte ± 120°). Cette retouche ne dépend pas du `.spc` : elle s'applique toujours ;
+    3. table gamma du canal ;
+    4. alpha × constante, puis rangement ARGB.
+    La HD garde les mêmes constantes (0,85 ; 10 ; 1,4 dans la fonction vers 0x821e4f10). Effet d'ensemble : un
+    éclairage précalculé **plus saturé, moins contrasté** que sur PC/Mac, puis assombri et teinté par niveau.
+    g < 1 assombrit le canal : 0,8 0,8 0,8 (le cas le plus courant) assombrit les
+    tons moyens ; Swamp_82 (0,3 0,75 0,85) retire presque tout le rouge, d'où une nuit bleue ; BonusTXT et menumap
+    valent 1 1 1. C'est un **étalonnage de couleur par niveau, propre à la Xbox**, que le PC et le Mac n'ont pas. La HD
+    garde le code (valeur en 0x82837fa4, lue vers 0x821e5788) mais, sans fichier, reste neutre.
+  - **[Glow]** : deux réels passés au glow (46 niveaux sur 59 : 0,2 et 0,1 ; 0 0 coupe le glow : BonusTXT, Fact_22,
+    menumap, les trois Sk8 ; HD sans fichier : 0,3 et 0,12). Rôle probable : intensité et seuil de
+    `AutoGlow`/`Glow` (§ 3.5), à confirmer dans le code de la passe.
+  - **Liste** : chaque texture active reçoit le drapeau 0x8000 (champ +0x70 de la texture HD) : ce sont les textures
+    qui « brillent ». **65 textures distinctes actives** sur l'ensemble des niveaux, la plus fréquente étant
+    `charact\newredlum.tga` (lum rouge, 38 niveaux) ; puis les effets du Knaar_60 (rayons, flammes), les sk8, la
+    lune et les vitraux des marais, les étoiles filantes de wood_11, etc. Les noms sont ceux des textures du jeu
+    (même arborescence que le PC/Mac) : la liste peut s'appliquer telle quelle à nos données.
+  - Pour nous : lire les `.spc` **depuis l'extraction Xbox de l'utilisateur** (jamais copiés dans le dépôt), comme
+    les vidéos PC. Le gamma s'applique sans nouvelle passe de rendu (tables dans la conversion des RLI) ; le glow
+    demande la chaîne de passes (`plan_ameliorations.md` § 5).
+  - **Écrit** (`port/glue/r3_xbox_grading.c`, réglages `XboxGrading` et `XboxDataDir`) : retouche TSL puis courbes,
+    appliquées aux couleurs déjà converties par le code du Mac, aux deux endroits où le GLI les calcule
+    (`gli_v7.c`, `gli_v12.c`), **y compris le tableau des couleurs de carte d'éclairage** de `gli_v12.c` : c'est lui
+    qui colore le décor (sans lui, seuls les objets changeaient). Mesure sur mount_4x (moyenne R G B d'une capture) :
+    Mac 95 93 112 ; retouche TSL seule 76 76 112 ; avec `mount_4x.spc` 59 72 111. Écart connu : la Xbox partait
+    d'une seule conversion (composantes au carré × atténuation) ; ici la conversion du Mac est gardée, qui met déjà
+    au carré le tableau des cartes d'éclairage mais pas celui des objets. Pas encore comparé à une capture Xbox.
+- Les noms `g_f…`/`g_v…` (contraste, saturation, profondeur de champ, distorsion, contour, fourrure, rayons X…)
+  présents dans l'exécutable appartiennent à une bibliothèque commune d'Ubisoft : aucun nuanceur de Rayman 3 HD
+  ne s'en sert.

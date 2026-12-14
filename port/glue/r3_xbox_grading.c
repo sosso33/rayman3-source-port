@@ -1,0 +1,207 @@
+/* port/glue/r3_xbox_grading.c — « restauré » (natif seulement) : étalonnage de l'éclairage précalculé de la version
+ * Xbox de 2003 (docs/shaders_hd.md § 6).
+ *
+ * La Xbox (et Rayman 3 HD, mêmes constantes) retouche les couleurs précalculées des sommets (RLI) quand elle
+ * construit la géométrie : passage en teinte, saturation, luminosité (TSL), luminosité ramenée à
+ * 0,85 · L + 10/255, saturation × 1,4 (bornée à 1), puis une courbe par canal, 255 · (i/255)^(1/g), avec les trois
+ * valeurs g de la section [Gamma] du fichier <niveau>.spc du niveau. Sans fichier, la courbe est neutre et seule la
+ * retouche TSL reste (cas de la HD). Le PC et le Mac n'ont ni l'une ni l'autre.
+ *
+ * Ici la retouche s'applique aux couleurs déjà converties par le code du Mac (ISI_ColISIToRGB et voisines), au même
+ * moment (création des tampons de sommets, gli_v7.c et gli_v12.c). La Xbox partait d'une conversion légèrement
+ * différente (composantes au carré × atténuation) : ce n'est pas reproduit, le rendu du Mac reste la base.
+ *
+ * Réglages (Rayman3Port.ini, section [Rayman3], ou variables d'environnement) :
+ *   XboxGrading=0|1      (R3_XBOX_GRADING)   0 par défaut : rien ne change
+ *   XboxDataDir=DOSSIER  (R3_XBOX_DATA_DIR)  extraction de la version Xbox : le dossier qui contient « gamedatabin »,
+ *                                            ou ce dossier lui-même ; les .spc y sont lus, jamais copiés
+ * R3_XBOX_GRADING_TRACE=1 : niveau, fichier trouvé et valeurs, sur la sortie d'erreur. */
+/* sans les en-têtes du jeu : r3_port.h redirige fopen vers ses archives, ici on lit un fichier de l'hôte */
+#include "../sys/r3_sys.h"
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <strings.h>
+#include <stdlib.h>
+#include <math.h>
+
+typedef uint32_t ubiU32;
+
+#define R3XG_C_lPath 1024
+#define R3XG_C_szPrefs "\\Preferences\\Rayman3Port.ini"
+
+uint32_t GetPrivateProfileStringA(const char *szSection, const char *szKey, const char *szDefault, char *szResult,
+                                  uint32_t ulSize, const char *szFileName);
+char *fn_p_szGetLevelName(void);
+
+static int r3xg_iEnabled = -1;              /* -1 : réglages pas encore lus */
+static int r3xg_bTrace;
+static char r3xg_szDataDir[R3XG_C_lPath];
+static char r3xg_szLevel[64] = "\1";        /* niveau des tables en place (valeur impossible au départ) */
+static unsigned char r3xg_a3_256_ucCurve[3][256];
+
+static void r3xg_vSetting(const char *szEnv, const char *szKey, char *szOut, uint32_t ulSize)
+{
+    const char *s = getenv(szEnv);
+    szOut[0] = '\0';
+    if (s != NULL)
+        snprintf(szOut, ulSize, "%s", s);
+    else
+        GetPrivateProfileStringA("Rayman3", szKey, "", szOut, ulSize, R3XG_C_szPrefs);
+}
+
+/* Entrée szName de szDir, casse ignorée (fichier ou dossier selon bWantDir) ; 1 et le chemin dans szOut si trouvée */
+static int r3xg_bFindNoCase(const char *szDir, const char *szName, int bWantDir, char *szOut)
+{
+    R3SYS_Dir *p_stDir = szDir[0] ? R3SYS_DirOpen(szDir) : NULL;
+    const char *szEntry;
+    int bIsDir, bFound = 0;
+    if (p_stDir == NULL)
+        return 0;
+    while (!bFound && (szEntry = R3SYS_DirNext(p_stDir, &bIsDir)) != NULL)
+        if ((bIsDir != 0) == (bWantDir != 0) && strcasecmp(szEntry, szName) == 0) {
+            snprintf(szOut, R3XG_C_lPath, "%s/%s", szDir, szEntry);
+            bFound = 1;
+        }
+    R3SYS_DirClose(p_stDir);
+    return bFound;
+}
+
+/* Chemin du .spc de szLevel : <dir>/[gamedatabin/]<niveau>/<niveau>.spc, casse ignorée partout */
+static int r3xg_bFindSpc(const char *szLevel, char *szOut)
+{
+    char szBin[R3XG_C_lPath], szLevelDir[R3XG_C_lPath], szFile[96];
+    const char *szRoot = r3xg_bFindNoCase(r3xg_szDataDir, "gamedatabin", 1, szBin) ? szBin : r3xg_szDataDir;
+    snprintf(szFile, sizeof szFile, "%s.spc", szLevel);
+    return r3xg_bFindNoCase(szRoot, szLevel, 1, szLevelDir) && r3xg_bFindNoCase(szLevelDir, szFile, 0, szOut);
+}
+
+/* Section [Gamma] d'un .spc (« SPC v2 », puis « [Gamma] » et trois réels) ; 1 si lue */
+static int r3xg_bReadGamma(const char *szPath, float a3_xGamma[3])
+{
+    FILE *p_stFile = fopen(szPath, "rb");
+    char szLine[256];
+    int bInGamma = 0, bRead = 0;
+    if (p_stFile == NULL)
+        return 0;
+    while (!bRead && fgets(szLine, sizeof szLine, p_stFile) != NULL) {
+        if (strncmp(szLine, "[Gamma]", 7) == 0)
+            bInGamma = 1;
+        else if (bInGamma)
+            bRead = sscanf(szLine, "%f %f %f", &a3_xGamma[0], &a3_xGamma[1], &a3_xGamma[2]) == 3;
+    }
+    fclose(p_stFile);
+    return bRead && a3_xGamma[0] > 0.0f && a3_xGamma[1] > 0.0f && a3_xGamma[2] > 0.0f;
+}
+
+/* Courbes du niveau en cours : 255 · (i/255)^(1/g) par canal, tronquées comme l'original ; neutres sans .spc ou
+ * avec g = 1 partout */
+static void r3xg_vLoadLevel(const char *szLevel)
+{
+    char szPath[R3XG_C_lPath];
+    float a3_xGamma[3] = {1.0f, 1.0f, 1.0f};
+    int bFound = r3xg_bFindSpc(szLevel, szPath) && r3xg_bReadGamma(szPath, a3_xGamma);
+    int c, i;
+    for (c = 0; c < 3; c++)
+        for (i = 0; i < 256; i++)
+            r3xg_a3_256_ucCurve[c][i] =
+                a3_xGamma[c] == 1.0f ? (unsigned char)i
+                                     : (unsigned char)(int)(255.0 * pow((double)i / 255.0, 1.0 / (double)a3_xGamma[c]));
+    snprintf(r3xg_szLevel, sizeof r3xg_szLevel, "%s", szLevel);
+    if (r3xg_bTrace)
+        fprintf(stderr, "[xbox_grading] niveau %s : %s, gamma %.3g %.3g %.3g\n", szLevel,
+                bFound ? szPath : "pas de .spc (retouche TSL seule)", a3_xGamma[0], a3_xGamma[1], a3_xGamma[2]);
+}
+
+/* Composante d'une couleur TSL (m1, m2, teinte en degrés) */
+static float r3xg_xHueToComponent(float xM1, float xM2, float xHue)
+{
+    if (xHue > 360.0f)
+        xHue -= 360.0f;
+    else if (xHue < 0.0f)
+        xHue += 360.0f;
+    if (xHue < 60.0f)
+        return xM1 + (xM2 - xM1) * xHue / 60.0f;
+    if (xHue < 180.0f)
+        return xM2;
+    if (xHue < 240.0f)
+        return xM1 + (xM2 - xM1) * (240.0f - xHue) / 60.0f;
+    return xM1;
+}
+
+/* Retouche TSL de la Xbox sur (r, g, b) dans [0, 1] : L' = borne(0,85 L + 10/255), S' = min(1,4 S, 1) */
+static void r3xg_vAdjustHSL(float *p_xR, float *p_xG, float *p_xB)
+{
+    float xR = *p_xR, xG = *p_xG, xB = *p_xB;
+    float xMax = xR > xG ? (xR > xB ? xR : xB) : (xG > xB ? xG : xB);
+    float xMin = xR < xG ? (xR < xB ? xR : xB) : (xG < xB ? xG : xB);
+    float xL = (xMax + xMin) * 0.5f, xS = 0.0f, xH = 0.0f, xM1, xM2;
+    if (xMax != xMin) {
+        float xDelta = xMax - xMin;
+        xS = xL <= 0.5f ? xDelta / (xMax + xMin) : xDelta / (2.0f - xMax - xMin);
+        if (xR == xMax)
+            xH = 60.0f * (xG - xB) / xDelta;
+        else if (xG == xMax)
+            xH = 120.0f + 60.0f * (xB - xR) / xDelta;
+        else
+            xH = 240.0f + 60.0f * (xR - xG) / xDelta;
+    }
+    xL = xL * 0.85f + 10.0f / 255.0f;
+    xL = xL < 0.0f ? 0.0f : (xL > 1.0f ? 1.0f : xL);
+    xS = xS * 1.4f;
+    if (xS > 1.0f)
+        xS = 1.0f;
+    if (xS == 0.0f) {
+        *p_xR = *p_xG = *p_xB = xL;
+        return;
+    }
+    xM2 = xL <= 0.5f ? xL * (1.0f + xS) : xL + xS - xL * xS;
+    xM1 = 2.0f * xL - xM2;
+    *p_xR = r3xg_xHueToComponent(xM1, xM2, xH + 120.0f);
+    *p_xG = r3xg_xHueToComponent(xM1, xM2, xH);
+    *p_xB = r3xg_xHueToComponent(xM1, xM2, xH - 120.0f);
+}
+
+static int r3xg_lComponent(float x)
+{
+    int l = (int)(x * 255.0f);
+    return l < 0 ? 0 : (l > 255 ? 255 : l);
+}
+
+/* Couleurs ARGB 32 bits (A<<24 | R<<16 | G<<8 | B) des RLI d'un élément, retouchées sur place ; alpha inchangé */
+void R3N_fn_vXboxGradeRLI(ubiU32 *d_ulColors, ubiU32 ulNb)
+{
+    const char *szLevel;
+    ubiU32 i;
+    if (r3xg_iEnabled < 0) {
+        char szValue[16];
+        const char *szTrace = getenv("R3_XBOX_GRADING_TRACE");
+        r3xg_vSetting("R3_XBOX_GRADING", "XboxGrading", szValue, sizeof szValue);
+        r3xg_iEnabled = atoi(szValue) != 0;
+        r3xg_vSetting("R3_XBOX_DATA_DIR", "XboxDataDir", r3xg_szDataDir, sizeof r3xg_szDataDir);
+        r3xg_bTrace = szTrace != NULL && szTrace[0] == '1';
+    }
+    if (!r3xg_iEnabled || d_ulColors == NULL)
+        return;
+    szLevel = fn_p_szGetLevelName();
+    if (szLevel == NULL)
+        szLevel = "";
+    if (strcasecmp(szLevel, r3xg_szLevel) != 0)
+        r3xg_vLoadLevel(szLevel);
+    if (r3xg_bTrace) {
+        static unsigned long r3xg_ulCalls, r3xg_ulColors;
+        r3xg_ulCalls++;
+        r3xg_ulColors += ulNb;
+        if ((r3xg_ulCalls & (r3xg_ulCalls - 1)) == 0)
+            fprintf(stderr, "[xbox_grading] %lu éléments, %lu couleurs retouchées\n", r3xg_ulCalls, r3xg_ulColors);
+    }
+    for (i = 0; i < ulNb; i++) {
+        ubiU32 ul = d_ulColors[i];
+        float xR = (float)((ul >> 16) & 0xff) / 255.0f, xG = (float)((ul >> 8) & 0xff) / 255.0f,
+              xB = (float)(ul & 0xff) / 255.0f;
+        r3xg_vAdjustHSL(&xR, &xG, &xB);
+        d_ulColors[i] = (ul & 0xff000000u) | (ubiU32)r3xg_a3_256_ucCurve[0][r3xg_lComponent(xR)] << 16 |
+                        (ubiU32)r3xg_a3_256_ucCurve[1][r3xg_lComponent(xG)] << 8 |
+                        (ubiU32)r3xg_a3_256_ucCurve[2][r3xg_lComponent(xB)];
+    }
+}

@@ -12,6 +12,9 @@
 extern void *GLI_g_p_stCurrentIPO;
 extern ubiU8 GLI_g_bWorldSpritesInDrawing;
 extern float GLI_g_a512_xOverLightCoef[];
+#ifdef R3_NATIVE
+void R3N_fn_vXboxGradeRLI(ubiU32 *d_ulColors, ubiU32 ulNb);
+#endif
 
 /* État du générateur de sprites (rôles supposés ; définitions natives générées par tools/native/gen_globals.py) */
 extern ubiU32 GLI_g_bSpriteGenAnimated;       /* données+0x19a618 */
@@ -548,6 +551,12 @@ ubiS32 GLI_fn_vCreateSpecialValueForElementOfObject(GEO_tdstGeometricObject *p_s
             }
             ISI_ColISIToRGB(d_ulColors, d_stRLI, (ubiU32)(ubiS32)ISI_fn_xGetNbVertexRLI(hISI), NULL);
         }
+#ifdef R3_NATIVE
+        /* « restauré » : étalonnage de la version Xbox (port/glue/r3_xbox_grading.c ; sans effet par défaut) */
+        R3N_fn_vXboxGradeRLI(d_ulColors, (ubiU32)(ubiS32)ISI_fn_xGetNbVertexRLI(hISI));
+        if (d_ulLightMapColors != NULL)
+            R3N_fn_vXboxGradeRLI(d_ulLightMapColors, (ubiU32)(ubiS32)ISI_fn_xGetNbVertexRLI(hISI));
+#endif
     }
     p_stData->ulNbVertices = (ubiU32)(ubiS32)xNbVertices;
 

@@ -70,6 +70,9 @@ static const r3_tdstSetting r3_a_stSettings[] = {
     {"PCVideosDir", "", "dossier des films .bik de la version PC, préférés aux films du Mac (vide : aucun ;\r\n"
                         "; avec une installation PC, son dossier « videos » est trouvé sans ce réglage)"},
     {"VideoSource", "", "« mac » : garder les films du Mac même si des .bik sont là"},
+    {"XboxGrading", "0", "« restauré » : étalonnage de l'éclairage précalculé de la version Xbox de 2003 (1) ; avec\r\n"
+                         "; XboxDataDir, teinte propre à chaque niveau (fichiers .spc de la Xbox)"},
+    {"XboxDataDir", "", "dossier d'une extraction de la version Xbox (celui qui contient gamedatabin) : lu, jamais copié"},
 };
 
 static int r3_bIsPortIni(const char *szFileName)

@@ -27,6 +27,7 @@ quel ordre.
 | **Rayman 3 HD Xbox 360** | mêmes textures/vidéos que la PS3, mais fichiers **intacts** ; ombre à 4 cascades ; liste exacte des textures utilisées par niveau ; 12 succès (`ACH_*.png`, `ArcadeInfo.xml`) ; sons XMA2 sans gain | vidéos et textures (copie propre), conception des ombres | `hd_xbox360.md`, `son_hd_xbox360.md` |
 | **Contenu propre à la HD** | `artbook/` (34 images), `keygendoors/`, invites de manette `controller_x360_*`, `controller_ps3`, menus `mnu_gen_*`/`mnu_xb512_*` par langue, écran de chargement à barre | images seulement ; la logique (galerie, succès) n'est pas dans notre code | à inventorier |
 | **Effets de la Xbox 2003**, décrits dans les commentaires des nuanceurs HD | Glow/AutoGlow, Mirrors (reflet flou), relief d'eau (`texbem`), contours, flou, noir et blanc | réécriture de notre côté, comme « restauré » | `shaders_hd.md` §3.5 |
+| **Xbox 2003** (`Rayman 3 - Hoodlum Havoc (Europe)…/extracted`) | 59 fichiers `.spc` par niveau : étalonnage RGB de l'éclairage précalculé, réglages du glow, liste des textures lumineuses ; nuanceurs compilés `.xpu`/`.xvu` | étalonnage par niveau (« restauré »), liste du glow | `shaders_hd.md` §6 |
 
 Ce qui **ne se réutilise pas** : les exécutables (HD, PC, mods), les nuanceurs tels quels (réécrits en GLSL, en
 nos mots), les DLL de Better Rayman 3. Les niveaux HD ne se mélangent pas **fichier par fichier** avec ceux du Mac
@@ -105,6 +106,10 @@ Classées par rapport gain/coût. « S » = quelques heures, « M » = un ou deu
 | Occlusion ambiante, éclairage par point | aucun (création) | L : l'éclairage est précalculé dans les sommets |
 
 ### 4.3 « Restauré » (`[Restaure]`, à part)
+
+**Fait** : étalonnage de l'éclairage précalculé de la Xbox (`XboxGrading=1`, `XboxDataDir=`, `port/glue/r3_xbox_grading.c`,
+`shaders_hd.md` §6) : retouche TSL fixe (saturation + 40 %, contraste − 15 %) et courbes par canal lues dans le
+`.spc` du niveau depuis l'extraction Xbox de l'utilisateur. Vérifié sur mount_4x.
 
 Ce que la version Xbox de 2003 faisait et que le PC/Mac n'a pas : Glow/AutoGlow sur matériaux marqués, miroirs
 flous, distorsion d'eau. Comme dans OMK, ce n'est ni une amélioration ni le remaster : c'est l'intention d'origine
@@ -198,6 +203,27 @@ menumap HD, que le jeu charge avant) se charge et se joue 60 s sans erreur ; ima
 `Default.xex`). Côté chargeur, une dizaine de types à variante HD, plus les textures DDS. Le risque restant est
 dans le contenu reconstruit (collision, niveaux modifiés) et dans le moteur HD lui-même (rendu 720p, menus) :
 à évaluer avec un premier chargement d'un niveau HD.
+
+### 4.6 Au-delà de toutes les versions (idées nouvelles)
+
+Rien de ceci n'existe sur PC, Mac, Xbox ni HD. Chaque idée s'appuie sur ce que l'étude a établi
+(`shaders_hd.md`, code du GLI). La version PC/Mac du portage a déjà un mode photo : il n'est pas repris ici.
+
+| Idée | Apport | Appui | Coût |
+|---|---|---|---|
+| Éclairage précalculé en précision flottante | toutes les versions réduisent la RLI (16 bits par composante) à 8 bits par sommet avant le × 2 : bandes dans les dégradés sombres ; garder le flottant jusqu'au nuanceur | conversion ISI (`isi.c`), uber-shader | M |
+| Étalonnage réglable en direct | retouche TSL et courbes faites dans le nuanceur : réglage par niveau en jeu, sauvegarde dans un `.spc` à nous, bascule Mac / Xbox sans recharger | `shaders_hd.md` §6, étalonnage Xbox déjà écrit (§4.3) | S–M |
+| Bloom guidé par les données | masque émissif = liste `.spc` + couches additives (`_ad`, couches `A`/`AVT`) ; chaîne de flou à plusieurs niveaux au lieu du flou en croix de 2003 ; couvre aussi les niveaux sans liste | liste `.spc`, nommage des couches | M |
+| Brouillard par pixel | même formule linéaire, sans le « saut » des grands polygones (sols, ciel) dû au calcul par sommet | `shaders_hd.md` §2.3, `r3_fixed.*` | S |
+| Lumières ponctuelles vraies sur les personnages | le moteur ramène chaque ponctuelle à une directionnelle par objet (`GLI_vSendObjectToLights`) ; éclairage par pixel avec portée et atténuation | `gli_v11.c`, uber-shader | M–L |
+| Cadence élevée par interpolation | logique gardée à 60 i/s ; le rendu interpole matrices des objets et caméra entre deux états (120/144 Hz) ; plus sûr que d'accélérer la logique (§3 `FrameRate`) | capture des matrices au niveau du GLI | L |
+| Champ de vision réglable | au-delà du Hor+ : ultra-large, confort | matrice de projection | S |
+| « Mirror mode » | entrée du menu de débogage de l'exécutable HD ; si c'est un monde inversé gauche-droite, mode de jeu tout fait | sens à vérifier (peut être l'affichage des miroirs) | S, à vérifier |
+| Reflets plus nets | miroirs plans à la résolution native, flou croissant avec la distance au lieu du flou fixe Xbox | `Mirrors` 2003, miroirs du Mac (`hie.c`) | M |
+| Réverbération par secteur | réverbération par zone (grottes, intérieurs) à partir des secteurs sonores | secteurs (`sct`) | L |
+
+Priorités proposées : brouillard par pixel (S, visible tout de suite) ; précision flottante et étalonnage réglable
+(dans la suite de l'étalonnage Xbox) ; bloom guidé par les données (le glow de 2003 en mieux).
 
 ## 5. Fondations à poser maintenant (petites, sans rien changer à l'image)
 

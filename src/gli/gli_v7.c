@@ -211,6 +211,9 @@ ACP_tdxBool HEA_bIsHeatMaterial(GEO_tdstElementIndexedTriangles *p_stElement);
 void HEA_vSetTextureSize(ubiU32 ulSize);
 ubiU8 HEA_bInit(GLI_tdstMaterial *p_stMat);
 extern float GLI_g_a512_xOverLightCoef[];
+#ifdef R3_NATIVE
+void R3N_fn_vXboxGradeRLI(ubiU32 *d_ulColors, ubiU32 ulNb);
+#endif
 extern ubiU32 WAT_g_ulWaterTextureStage;
 extern ubiU32 HEA_g_ulHeatTextureStage;
 
@@ -238,6 +241,10 @@ static void GLI_fn_vConvertRLIColors(GEO_tdstGeometricObject *p_stObj, GEO_tdstE
     else
         ISI_ColISIToRGBForLightmapWithoutTexture(d_ulColors, d_stRLI, (ubiU32)ISI_fn_xGetNbVertexRLI(hISI),
                                                  d_xLightMapU);
+#ifdef R3_NATIVE
+    /* « restauré » : étalonnage de la version Xbox (port/glue/r3_xbox_grading.c ; sans effet par défaut) */
+    R3N_fn_vXboxGradeRLI(d_ulColors, (ubiU32)ISI_fn_xGetNbVertexRLI(hISI));
+#endif
 }
 
 /* Cherche parmi les xNbDone sommets déjà écrits celui du même point avec les mêmes index de texture (jeux espacés de

@@ -214,10 +214,14 @@ d'emplacements :
   Réglages du portage (`\Preferences\Rayman3Port.ini` du dossier de l'utilisateur, section `[Rayman3]`,
   `port/win32_config.c`) : créé au premier lancement avec toutes les clés à leur valeur par défaut et commentées
   (Width, Height, BitDepth, VideoOption0, FullScreen, MaxFPS, ShowFPS, AdaptiveSync, FrameRateLimit, LanguageCode, PCVideosDir,
-  VideoSource) ; un fichier existant n'est jamais touché par le portage. `--set Clé=Valeur` (ou `--set=Clé=Valeur`,
+  VideoSource, XboxGrading, XboxDataDir) ; un fichier existant n'est jamais touché par le portage. `--set Clé=Valeur` (ou `--set=Clé=Valeur`,
   répétable) remplace une valeur pour ce lancement seulement, sans écrire le fichier ; si le jeu écrit la clé pendant
   la partie (menu des options, plein écran), son écriture l'emporte. Une clé inconnue est signalée et appliquée ;
   une option mal formée arrête le lancement (code 2) avant toute création de fichier.
+  `XboxGrading=1` (ou `R3_XBOX_GRADING=1`) : étalonnage « restauré » de l'éclairage précalculé de la Xbox ;
+  `XboxDataDir` (ou `R3_XBOX_DATA_DIR`) : extraction de la version Xbox, dont les `.spc` donnent la teinte de chaque
+  niveau ; `R3_XBOX_GRADING_TRACE=1` affiche le fichier lu et le nombre de couleurs retouchées
+  (`port/glue/r3_xbox_grading.c`, `shaders_hd.md` §6).
   `ShowFPS=1` (ou `--set ShowFPS=1`) : images présentées par seconde et durée moyenne d'une image dans le titre de
   la fenêtre (« Rayman III — 60 images/s (16.7 ms) »), mis à jour deux fois par seconde (`port/glue/d3d8.c`, suffixe
   du titre tenu par l'hôte : `R3HOST_WindowSetTitleSuffix`).
