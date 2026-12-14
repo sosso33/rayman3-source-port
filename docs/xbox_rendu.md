@@ -107,21 +107,36 @@ dans le sillage de Rayman (et sous la pluie). Rien de particulier côté GPU : t
 
 Une perturbation directe existe aussi (0x61590, liste parcourue en 0x625c0, position et intensité données) :
 trois cases au hasard dans [−s ; s].
-### 4.2 `effect1` (relief `texbem`)
+### 4.2 `effect1` : gouttes sur l'objectif
 
-Nuanceur chargé en 0x4fefdc, utilisé par la fonction 0x447fb (passe en éventail, sommets de 0x34 octets).
-Jamais vu dans les relevés (aucune étape de texture en `texbem`). **À lire** : déclencheur (chaleur ?).
+`effect1` (relief `texbem`, nuanceur en 0x4fefdc) sert aux **gouttes d'eau sur l'objectif**. Une table de 60 gouttes
+en coordonnées d'écran (0x4ff0c0, 20 octets par goutte) : à la naissance (0x44640), durée de vie au hasard dans
+[0 ; 99] images, position au hasard dans 640 × 480 ; à chaque image (0x446c0), l'opacité décroît de 255 à 0 sur la
+durée de vie et la goutte descend d'un point une image sur deux environ ; une goutte morte renaît tant que le
+nombre de gouttes vivantes reste sous (pluie × 60 / 100). « pluie » est le nombre de gouttes de pluie dessinées à
+l'image (rangé en 0x502d6c par le dessin de la pluie, 0x4efc0) : les gouttes sur l'écran suivent l'averse. Effet
+actif si le drapeau 0x1f0004 est mis (option ou réglage du niveau, à confirmer). Chaque goutte est un quad en
+éventail (0x447b0) dans la fenêtre du joueur, alpha = opacité / 2, qui déforme l'image derrière lui par une
+texture de relief créée au démarrage (0x444c0, réglages 5 et 0,18). Dessiné après les filtres d'écran (§4.3), à
+chaque image (0x44c80).
+### 4.3 Effets d'écran pilotés par le script
 
-### 4.3 Effets plein écran pilotés par le script
+**Filtres.** Un mot de drapeaux par fenêtre de joueur (0x3d5ae8) : 0x100 négatif, 0x200 noir et blanc (seuil de
+luminance 0,5), 0x400 niveaux de gris (luminance 0,3/0,59/0,11), 0x1000 et 0x2000 (contours et flou, à confirmer) ;
+le quartet bas, avec une valeur en 0x3d5ad8, règle un autre mode (0x42b30). Une passe plein écran (0x42cf0) avec le
+nuanceur choisi (0x43070), à chaque image avant les gouttes (0x436b0, qui contient aussi la passe `blur`).
+Posés par 0x42b70 (code 1 à 255 par une table d'aiguillage, 0 efface).
 
-Un objet d'effet d'écran (pointeur en 0x3d59a0, construit en 0x5dc70, réglé par 0x5dba0, dessiné par 0x5c9b0) a
-deux variantes : type 2 (0x5c9d0 : copie de l'image, nuanceurs `Mirrors` puis `Glow`, puis `AutoGlow`) et type 1
-(0x5d270 : `Mirrors` puis `AutoGlow0`). Réglages : une couleur (trois valeurs), une intensité et un contraste ;
-pour le type 1, l'intensité choisit le contraste (0,1 → 0,56 ; 0,2 → 0,5 ; 0,5 → 0,65 ; sinon 0,55) et le second
-réglage est pris négatif. Il est commandé par des **procédures de script propres à la Xbox** (aiguillage vers
-0xa7640 sur les numéros 5001, 5010 à 5013, 7001…, qui appellent aussi un second effet en 0x60780), et une fois au
-changement de niveau (0x8cfe2 : coupé). **À lire** : liste des procédures, présence de ces appels dans les scripts
-des niveaux Mac.
+**Effet réglable.** Un objet d'effet d'écran (pointeur en 0x3d59a0, construit en 0x5dc70, réglé par 0x5dba0,
+dessiné par 0x5c9b0) a deux variantes : type 2 (0x5c9d0 : copie de l'image, nuanceurs `Mirrors` puis `Glow`, puis
+`AutoGlow`) et type 1 (0x5d270 : `Mirrors` puis `AutoGlow0`). Réglages : une couleur (trois valeurs), une
+intensité et un contraste ; pour le type 1, l'intensité choisit le contraste (0,1 → 0,56 ; 0,2 → 0,5 ; 0,5 → 0,65 ;
+sinon 0,55) et le second réglage est pris négatif. Coupé au changement de niveau (0x8cfe2).
+
+**Déclencheurs.** Filtres et effet réglable sont commandés depuis un grand aiguillage (vers 0xa3b1d–0xa7800) sur
+des codes 5001, 5010 à 5013, 7001… ; un second effet (0x60780) y est aussi appelé. Ces codes ne figurent pas dans
+notre décompilation Mac : commandes propres à la Xbox, sans doute des procédures de script. **À lire** : nature de
+l'aiguillage, liste des codes, niveaux et scènes qui les emploient.
 ## 5. Reflets (à terminer)
 
 Relevé sur une eau calme du niveau 2 : à chaque image, la scène vue en miroir (faces inversées, 47 dessins :
@@ -140,8 +155,7 @@ et plus saturé, elles ressortent davantage (impression confirmée en jeu dans x
 ## 7. Reste à faire
 
 1. Reflets (§5) : la passe miroir est-elle visible à l'écran sur Xbox ?
-2. `effect1` et chaleur (§4.2).
-3. Effets d'écran (§4.3) : procédures de script, second effet 0x60780 ; effets `blur`, `bw`, `grey`, `negative`,
-   `Edge*` (zone 0x43000–0x44c00).
+2. Effets d'écran (§4.3) : nature de l'aiguillage et liste des codes, second effet 0x60780, modes 0x1000/0x2000.
+3. Chaleur `_heatfx` (aucun niveau Xbox ne l'emploie) et drapeau 0x1f0004 des gouttes.
 4. Nuanceurs des personnages (`C_PERSO`, `A_PERSO`, `T_PERSO`, `C_PERSO_AM`, vers 0x67dba) : comparer à
    l'éclairage du Mac.
