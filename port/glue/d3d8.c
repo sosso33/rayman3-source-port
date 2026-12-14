@@ -1168,6 +1168,8 @@ void R3D_vTagTexture(void *p_vTexture, const char *szName)
 
 /* Le dessin qui vient d'être fait sur le tampon arrière a-t-il une texture qui brille ? Alors il est redessiné dans
  * le tampon du glow, additif (srcA, 1), profondeur testée sans écriture, sans brouillard (sources de la Xbox). */
+static int r3d_bInMirror;                    /* secteur vu dans un miroir dessiné dans l'image à part (r3_fx.c) */
+static ubiU32 r3d_ulLastClearColor;           /* couleur du dernier effacement de l'image (début du reflet) */
 static void r3d_vGlowSource(r3d_tdstDevice *d, const R3REN_Draw *p_stDraw)
 {
     r3d_tdstTexture *t = d->a8_p_vTexture[0];
@@ -1178,7 +1180,7 @@ static void r3d_vGlowSource(r3d_tdstDevice *d, const R3REN_Draw *p_stDraw)
         r3d_ulDrawsNamed++;
     if (t == NULL || t->szName == NULL || !R3XG_bGlowParams(&xA, &xB, &ulGen))
         return;
-    if (d->p_stRenderTarget != NULL && d->p_stRenderTarget != d->p_stBackBuffer)
+    if (r3d_bInMirror || (d->p_stRenderTarget != NULL && d->p_stRenderTarget != d->p_stBackBuffer))
         return;
     if (t->ulGlowGen != ulGen) {
         t->bGlow = (ubiU8)R3XG_bIsGlowTexture(t->szName);
@@ -1200,6 +1202,38 @@ static void r3d_vGlowSource(r3d_tdstDevice *d, const R3REN_Draw *p_stDraw)
     R3REN_Submit(p_stDraw);
     R3REN_SetRenderTarget(0);
     R3REN_SetState(&r3d_stLastState);
+}
+
+/* ---- Reflets flous (XboxMirrorBlur ; accroches dans src/sct/sct_mirror.c, sous R3_NATIVE) ---- */
+int R3XG_bMirrorBlur(void);
+static ubiU32 r3d_ulMirrorCalls, r3d_ulMirrorDone;
+void R3D_vMirrorBegin(void)
+{
+    r3d_tdstDevice *d = r3d_p_stDevice ? R3D_M_DEV(r3d_p_stDevice) : NULL;
+    r3d_ulMirrorCalls++;
+    if (d != NULL && R3D_ENV("R3_XBOX_MIRROR_TRACE") && (r3d_ulMirrorCalls & (r3d_ulMirrorCalls - 1)) == 0)
+        fprintf(stderr, "[xbox_mirror] image %u : %u reflets, %u recopiés\n", (unsigned)d->ulFrame,
+                (unsigned)r3d_ulMirrorCalls, (unsigned)r3d_ulMirrorDone);
+    if (d == NULL || r3d_bInMirror || !R3XG_bMirrorBlur())
+        return;
+    if (d->p_stRenderTarget != NULL && d->p_stRenderTarget != d->p_stBackBuffer)
+        return;
+    if (!R3FX_bMirrorBegin(d->ulWidth, d->ulHeight, r3d_ulLastClearColor))
+        return;
+    r3d_bInMirror = 1;
+    R3REN_SetViewport((const R3REN_Viewport *)&d->stViewport);
+}
+void R3D_vMirrorEnd(void)
+{
+    r3d_tdstDevice *d = r3d_p_stDevice ? R3D_M_DEV(r3d_p_stDevice) : NULL;
+    if (d == NULL || !r3d_bInMirror)
+        return;
+    r3d_bInMirror = 0;
+    r3d_ulMirrorDone++;
+    R3FX_vMirrorEnd();
+    r3d_bLastStateValid = 0;
+    R3REN_SetRenderTarget(0);
+    R3REN_SetViewport((const R3REN_Viewport *)&d->stViewport);
 }
 
 /* Avant la présentation : flou et ajout du glow sur le tampon arrière, puis cible, fenêtre et état du jeu remis */
@@ -1696,6 +1730,8 @@ static DX8_HRESULT r3d_lClear(IDirect3DDevice8 *p, ubiU32 n, const void *r, ubiU
         printf("[probe] effacement image %u drapeaux=%x couleur=%08x z=%g rects=%u vp=(%u %u %u %u)\n", (unsigned)d->ulFrame + 1,
                (unsigned)f, (unsigned)c, z, (unsigned)n, (unsigned)d->stViewport.ulX, (unsigned)d->stViewport.ulY,
                (unsigned)d->stViewport.ulWidth, (unsigned)d->stViewport.ulHeight);
+    if ((f & 1) && !r3d_bInMirror)
+        r3d_ulLastClearColor = c;
     if (r && n)
         R3REN_Clear(f, c, z, s, n, (const int32_t *)r);
     else {                                 /* sans rectangle : la fenêtre d'affichage */

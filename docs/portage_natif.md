@@ -1796,3 +1796,13 @@ dans [a − b, a + b] moyenné avec la valeur précédente, figé en pause). Rie
 l'image. Mise au point : `R3_XBOX_GLOW_TRACE=1` (niveau, liste, compteurs), `R3_XBOX_GLOW_FORCE=texte` (textures dont
 le nom contient ce texte), `R3_FX_DEBUG=1|2` (affiche le tampon source ou le quart flouté). Effet discret par
 construction (poids 0,1 à 0,3), visible sur les lums rouges et les flammes. Reste : comparer à une capture de la Xbox.
+
+Reflets flous (`XboxMirrorBlur=1`, docs/xbox_rendu.md §5) : accroches dans `src/sct/sct_mirror.c` (sous `R3_NATIVE`)
+autour du secteur vu dans un miroir ; la colle le fait dessiner dans une image à part (profondeur du tampon arrière
+partagée, ou propre et effacée), effacée à la couleur du dernier effacement de l'image, puis recopiée sur l'image par
+le filtre « Mirrors » (le point et trois points à 1,5 point à 120°, à l'échelle), avant l'effacement du z et la scène.
+Constantes de correction de couleur de `Mirrors` non relevées : neutres. Essai : Intro_15,
+`R3_TELEPORT=4100:228,66,0`, capture vers l'image 5000 (plateaux au-dessus de l'eau) ; `R3_XBOX_MIRROR_TRACE=1`
+compte les reflets. Les miroirs du jeu sont rares au départ des niveaux (Intro_15 : l'eau des plateaux).
+Au passage : le PC dessine des effets d'eau et de chaleur (GLI, capacités `WAT`/`HEA`) que le Mac coupe faute de
+capacités d'IndirectX (`R3_CAPS_PC=1` les rend) ; à rapprocher de `waterfx`/`_heatfx` de la Xbox.

@@ -297,3 +297,15 @@ int R3XG_bIsGlowTexture(const char *szName)
             return 1;
     return 0;
 }
+
+/* Reflets flous de la Xbox : XboxMirrorBlur=0|1 (R3_XBOX_MIRROR) ; sans fichier de la Xbox */
+int R3XG_bMirrorBlur(void)
+{
+    static int iMirror = -1;
+    if (iMirror < 0) {
+        char szValue[16];
+        r3xg_vSetting("R3_XBOX_MIRROR", "XboxMirrorBlur", szValue, sizeof szValue);
+        iMirror = atoi(szValue) != 0;
+    }
+    return iMirror;
+}

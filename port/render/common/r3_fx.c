@@ -234,8 +234,57 @@ void R3FX_vGlowCompose(float fIntensity, float fAmplitude, int bPaused)
     R3FX_vFilter4(r3fx_g.a2_hQuarter[1], qw, qh, w, h, a4_2_fCross2, r3fx_g.fCurrent, R3FX_ADD);
 }
 
+/* ---- Reflets flous ---- */
+static struct {
+    R3REN_Texture hTarget;
+    uint32_t ulW, ulH;
+    int bFailed;
+} r3fx_m;
+
+int R3FX_bMirrorBegin(uint32_t ulBackW, uint32_t ulBackH, uint32_t ulClearColor)
+{
+    int bShared;
+    if (r3fx_m.bFailed)
+        return 0;
+    if (r3fx_m.hTarget == 0 || r3fx_m.ulW != ulBackW || r3fx_m.ulH != ulBackH) {
+        if (r3fx_m.hTarget)
+            R3REN_TextureDestroy(r3fx_m.hTarget);
+        r3fx_m.ulW = ulBackW;
+        r3fx_m.ulH = ulBackH;
+        r3fx_m.hTarget = R3REN_TextureCreate(ulBackW, ulBackH, 1, R3REN_TEX_RENDERTARGET | R3REN_TEX_SHAREDEPTH);
+        if (r3fx_m.hTarget == 0) {
+            r3fx_m.bFailed = 1;
+            return 0;
+        }
+    }
+    bShared = R3REN_Supports(R3REN_CAP_SHAREDEPTH);
+    R3REN_SetRenderTarget(r3fx_m.hTarget);
+    R3REN_Clear(bShared ? 1 : 1 | 2 | 4, ulClearColor, 1.0f, 0, 0, NULL);
+    return 1;
+}
+
+void R3FX_vMirrorEnd(void)
+{
+    uint32_t w = r3fx_m.ulW, h = r3fx_m.ulH;
+    float kx = (float)w / 640.0f, ky = (float)h / 480.0f;
+    float a4_2_fTaps[4][2] = {{0.0f, 0.0f}, {0.0f, -1.5f}, {1.299f, 0.75f}, {-1.299f, 0.75f}};
+    R3REN_Viewport stFull = {0, 0, 0, 0, 0.0f, 1.0f};
+    for (int i = 0; i < 4; i++) {
+        a4_2_fTaps[i][0] *= kx;
+        a4_2_fTaps[i][1] *= ky;
+    }
+    stFull.ulWidth = w;
+    stFull.ulHeight = h;
+    R3REN_SetRenderTarget(0);
+    R3REN_SetViewport(&stFull);
+    R3FX_vFilter4(r3fx_m.hTarget, w, h, w, h, a4_2_fTaps, 1.0f, R3FX_REPLACE);
+}
+
 void R3FX_vShutdown(void)
 {
+    if (r3fx_m.hTarget)
+        R3REN_TextureDestroy(r3fx_m.hTarget);
+    memset(&r3fx_m, 0, sizeof r3fx_m);
     r3fx_vGlowFree();
     memset(&r3fx_g, 0, sizeof r3fx_g);
 }

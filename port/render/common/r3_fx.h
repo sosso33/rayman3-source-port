@@ -29,6 +29,14 @@ void R3FX_vFilter4(R3REN_Texture hSrc, uint32_t ulSrcW, uint32_t ulSrcH, uint32_
  * Rend 0 si le glow ne peut pas se faire (cibles refusées). */
 int R3FX_bGlowBeginSource(uint32_t ulBackW, uint32_t ulBackH);
 void R3FX_vGlowCompose(float fIntensity, float fAmplitude, int bPaused);
+/* ---- Reflets flous de la Xbox (docs/xbox_rendu.md §5) ----
+ * R3FX_bMirrorBegin : le secteur vu dans un miroir sera dessiné dans une image à part (taille et profondeur du
+ * tampon arrière si R3REN_CAP_SHAREDEPTH, sinon profondeur propre effacée), effacée à ulClearColor ; l'appelant
+ * garde sa fenêtre. R3FX_vMirrorEnd : cette image recopiée sur le tampon arrière (cible 0) par le filtre « Mirrors »
+ * (le point et trois points à 1,5 point de la Xbox, à 120°), qui la remplace. Rend 0 si la cible est refusée. */
+int R3FX_bMirrorBegin(uint32_t ulBackW, uint32_t ulBackH, uint32_t ulClearColor);
+void R3FX_vMirrorEnd(void);
+
 void R3FX_vShutdown(void);
 
 #endif

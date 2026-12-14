@@ -68,6 +68,18 @@ void fn_vSendOneModuleToViewPort(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSu
 #define SCT_C_lTextureOpRendering 2          /* opération de texture pendant le rendu dans une texture (supposé) */
 #define SCT_C_ulClipMax 0x10000
 
+#ifdef R3_NATIVE
+/* Portage : reflets flous de la Xbox (port/glue/d3d8.c, XboxMirrorBlur) : le secteur vu dans le miroir est dessiné
+ * dans une image à part, recopiée floue avant l'effacement du z ; sans le réglage, rien ne change */
+void R3D_vMirrorBegin(void);
+void R3D_vMirrorEnd(void);
+#define SCT_M_vMirrorBegin() R3D_vMirrorBegin()
+#define SCT_M_vMirrorEnd() R3D_vMirrorEnd()
+#else
+#define SCT_M_vMirrorBegin()
+#define SCT_M_vMirrorEnd()
+#endif
+
 /* Normalise un vecteur (somme z² + (x² + y²), racine en double) */
 static void SCT_fn_vNormalize(MTH3D_tdstVector *p_stV)
 {
@@ -327,6 +339,7 @@ void SCT_fn_vSendSectorWhereIAmToViewportWithMirror(MTH3D_tdstVector *p_stCamera
                 GEO_fn_vComputeCameraParametersForCulling(p_stVpt, fn_xGetSectorZFar(hSector));
                 GLD_fn_vD3DUpdateViewMatrixFromCamera(p_stVpt);
                 if (a_bVisible[w] != 0 && a_bNoReflection[w] == 0) {
+                    SCT_M_vMirrorBegin();
                     p_stMirrorSector = (SECT_tdstSector *)a_hMirrorSector[w]->hLinkedObject;
                     if (a_hMirrorGeo[w]->xNbElements == 1)
                         GLI_vSetWaterplane(p_stVpt, &stNormal,
@@ -411,6 +424,7 @@ void SCT_fn_vSendSectorWhereIAmToViewportWithMirror(MTH3D_tdstVector *p_stCamera
                     GLI_vSetWaterplaneOn();
                 GLI_xSendListToViewport(p_stVpt);
                 GLI_xClearViewingList();
+                SCT_M_vMirrorEnd();
                 GLI_ClearZBufferRegion(0, 0, 0, 0);
             }
             if (hPortalCamera == NULL) {

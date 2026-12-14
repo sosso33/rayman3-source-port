@@ -157,6 +157,7 @@ static const char r3glue_c_szHelp[] =
     "                            contraste) ; avec XboxDataDir, teinte propre à chaque niveau (.spc)\n"
     "  XboxGlow=0|1              « restauré » : halo des objets lumineux de la Xbox (lums, flammes), avec\n"
     "                            XboxDataDir (liste et réglages du .spc de chaque niveau)\n"
+    "  XboxMirrorBlur=0|1        « restauré » : reflets des miroirs et de l'eau légèrement flous, comme sur Xbox\n"
     "  XboxDataDir=DIR           extraction de la version Xbox (dossier qui contient gamedatabin)\n"
     "  TexturePack=0|1           textures remplaçantes du pack (dossier remplacements/ des données ; 1)\n"
     "\n"
