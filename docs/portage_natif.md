@@ -1696,3 +1696,13 @@ toujours renvoyé). Les phases du banc combinent ces réglages par « + » : `di
 `skip`/`noskip` (ex. `R3_BENCH_PHASES=direct+nopin,direct+pin,mt+nopin,mt+pin,mt+nopin+noskip`), un réglage absent
 gardant sa valeur. Variante « fm » au même banc : −0,5 ms en direct comme en multifil (31,5 contre 32,0 ; 20,7
 contre 21,4), pas retenue pour l'instant (gain faible, résultats flottants du jeu modifiés).
+
+**Vraie cause (test10)** : le fixage n'y est pour rien (direct 30,5 ms fixé ou non, multifil 19,9 contre 20,1 ;
+`noskip` sans effet). Le journal de `R3_RENDER_STATS` le montre : 1 940 Ko de sommets et index recopiés par image et
+227 Ko lus dans le cache, contre 176 et 1 935 Ko au test8. Le fil de rendu, actif dès le chargement, passait au dorsal
+les copies transitoires (sommets de tampons réécrits depuis moins de 2 images) avec l'identifiant du tampon
+d'origine : le cache de tampons gxm gardait sous cet identifiant une plage d'adresses du tampon de commandes ; lu
+ensuite sur place, le tampon tombait hors de cette plage, la copie élargie dépassait la taille permise et chaque
+dessin repassait par un anneau, en direct comme sur le fil de rendu. Les copies partent désormais sans identifiant
+(transitoires pour le dorsal). Vita3K, banc direct puis mt : 174 Ko copiés, 2 022 Ko du cache ; mémoire vidéo 26,9 →
+20,7 Mo.

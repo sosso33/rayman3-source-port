@@ -491,10 +491,16 @@ void R3REN_Submit(const R3REN_Draw *p_stDraw)
             memcpy(d + a2_ulOff[i], (const uint8_t *)p_stDraw->a2_pvStream[i] +
                                         (size_t)p_stDraw->ulFirstVertex * l->a2_uwStride[i], a2_ulBytes[i]);
             k->a2_ulStreamOff[i] = (uint32_t)a2_ulOff[i];
+            /* copie transitoire : plus le tampon ulId pour le dorsal. Avec l'identifiant, le cache de tampons du GPU
+             * (gxm) gardait sous ulId/version une plage d'adresses du tampon de commandes ; lu ensuite sur place, le
+             * même tampon tombait hors de cette plage, la copie « élargie » dépassait la taille permise et chaque
+             * dessin repassait par un anneau (banc test9/test10 : dessins 7,3 → 13,9 ms en direct). */
+            k->stDraw.a2_ulBufferId[i] = 0;
         }
     if (bCopyIdx) {
         memcpy(d + ulIdxOff, p_stDraw->p_uwIndices, (size_t)p_stDraw->ulIndexCount * 2);
         k->ulIndexOff = (uint32_t)ulIdxOff;
+        k->stDraw.ulIndexBufferId = 0;
     }
 }
 
