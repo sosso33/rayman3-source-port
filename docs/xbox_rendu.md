@@ -137,14 +137,24 @@ sinon 0,55) et le second réglage est pris négatif. Coupé au changement de niv
 des codes 5001, 5010 à 5013, 7001… ; un second effet (0x60780) y est aussi appelé. Ces codes ne figurent pas dans
 notre décompilation Mac : commandes propres à la Xbox, sans doute des procédures de script. **À lire** : nature de
 l'aiguillage, liste des codes, niveaux et scènes qui les emploient.
-## 5. Reflets (à terminer)
+## 5. Reflets
 
-Relevé sur une eau calme du niveau 2 : à chaque image, la scène vue en miroir (faces inversées, 47 dessins :
-décor puis objets lumineux) est dessinée dans le tampon 640×480 du glow après un effacement, puis le z est effacé
-et la scène principale est dessinée dans l'image. Ce tampon est ensuite réeffacé pour les sources du glow et n'est
-relu, dans le relevé, que par les passes du glow. Le Mac dessine ses miroirs directement dans l'image (caméra
-symétrique, plan d'eau comme plan de coupe, `src/sct/sct_mirror.c`). **À établir** : où le reflet Xbox rejoint
-l'image, et ce que les nuanceurs `Mirrors` (moyenne de 4 points, contraste, couleur de correction) y ajoutent.
+Même principe que le Mac (`src/sct/sct_mirror.c` : caméra symétrique par rapport au plan du miroir, secteur
+redessiné, z effacé, puis objet du miroir et scène), avec une différence : **le reflet est rendu à part puis
+recopié légèrement flou**. Relevé sur une eau calme du niveau 2 (reflet du décor visible à l'écran) :
+
+1. effacement de l'image (couleur, z, stencil) ;
+2. la scène vue en miroir (faces inversées : décor, puis objets lumineux) est dessinée dans le tampon 640×480 que le
+   glow réutilise plus tard ;
+3. effacement du z et du stencil ;
+4. un quad plein écran recopie ce tampon dans l'image, sans mélange, avec le nuanceur `Mirrors` : moyenne de 4
+   lectures (le point lui-même et trois points à 1,5 point de distance, à 120° : (0 ; −1,5), (±1,299 ; 0,75)),
+   puis correction de couleur par les constantes du nuanceur (contraste et couleur de correction ; valeurs de
+   cette scène à décoder) ;
+5. la scène normale est dessinée par-dessus : le reflet reste visible là où l'eau translucide le laisse voir.
+
+Le tampon est ensuite réeffacé pour les sources du glow. Pour nous : rendu du miroir dans une image à part (au lieu
+de l'image finale), recopie floutée par 4 lectures, puis la suite comme le Mac.
 
 ## 6. Étalonnage
 
@@ -154,7 +164,7 @@ et plus saturé, elles ressortent davantage (impression confirmée en jeu dans x
 
 ## 7. Reste à faire
 
-1. Reflets (§5) : la passe miroir est-elle visible à l'écran sur Xbox ?
+1. Reflets (§5) : constantes de correction de `Mirrors`.
 2. Effets d'écran (§4.3) : nature de l'aiguillage et liste des codes, second effet 0x60780, modes 0x1000/0x2000.
 3. Chaleur `_heatfx` (aucun niveau Xbox ne l'emploie) et drapeau 0x1f0004 des gouttes.
 4. Nuanceurs des personnages (`C_PERSO`, `A_PERSO`, `T_PERSO`, `C_PERSO_AM`, vers 0x67dba) : comparer à
