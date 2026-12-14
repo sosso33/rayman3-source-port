@@ -81,17 +81,47 @@ aucun niveau.
 
 ### 4.1 Eau `waterfx`
 
-Pour chaque élément marqué, un objet de simulation (0x114 octets, liste en 0x3d6248, création en 0x62540) :
-boîte englobante de la surface, grille d'environ une case par 0,65 unité, tampons de sommets et d'index propres.
-La grille est mise à jour par le processeur (liste parcourue vers 0x625c6 ; perturbation probable en 0x61110 quand
-un personnage touche l'eau). Le dessin ne change pas d'états : rien de particulier côté GPU. **À lire** : formule
-des ondes, amortissement, couplage avec les personnages.
+Pour chaque élément marqué, un objet de simulation (0x114 octets, liste en 0x3d6248, création en 0x62540,
+initialisation en 0x61850) : boîte englobante de la surface, grille d'environ une case par 0,65 unité ; chaque point
+de la grille est gardé s'il tombe dans un triangle de l'élément (test en 0x61110, alpha des sommets de la grille :
+masque) ; tampons de sommets (24 octets : position, couleur, deux réels) et d'index propres.
 
+Simulation (0x61ed0), hors pause, **une image sur deux** :
+1. échange des deux grilles de hauteurs (entiers 16 bits) ;
+2. la grille suit son objet s'il bouge ;
+3. **sillage** (0x61d60, appelé avec 400) : si le personnage principal (position en 0x531730) est dans la boîte et
+   sous le haut de l'eau, sur une case du masque, trois cases (la sienne, la droite, celle du dessous) reçoivent une
+   valeur au hasard dans [−200 ; 200] ;
+4. **pluie** (si le champ +0x88 est mis) : ⌊0,2 × largeur⌋ gouttes par pas, chacune à une case au hasard hors bords,
+   trois cases augmentées d'un hasard dans [−a ; a] (a en +0x8c) ;
+5. **onde** (MMX, saturé) : h' = (3·(gauche + droite + haut + bas) ≫ 3) + (h ≫ 1) − h_ancien, puis
+   h' ← h' − (h' ≫ 5) (amortissement 31/32) ;
+6. pour chaque point, les deux réels du sommet reçoivent (h[i−1] + h[i]) / 1024 et (h[i] + h[i−L]) / 1024
+   (L : largeur), les coordonnées de texture de la grille ;
+7. bords remis à zéro.
+
+Dessin (0x62340) : la grille, en bandes de triangles, avec la matière de l'élément. Au repos, les coordonnées
+sont nulles ; les rides déplacent la lecture de la texture `…_waterfx` : des reflets de rides qui apparaissent
+dans le sillage de Rayman (et sous la pluie). Rien de particulier côté GPU : tout est calculé par le processeur
+(coût faible, une grille par surface, une image sur deux).
+
+Une perturbation directe existe aussi (0x61590, liste parcourue en 0x625c0, position et intensité données) :
+trois cases au hasard dans [−s ; s].
 ### 4.2 `effect1` (relief `texbem`)
 
-Nuanceur chargé en 0x4fefdc, utilisé par une passe vers 0x44b70 (primitive en éventail, sommets de 0x34 octets).
+Nuanceur chargé en 0x4fefdc, utilisé par la fonction 0x447fb (passe en éventail, sommets de 0x34 octets).
 Jamais vu dans les relevés (aucune étape de texture en `texbem`). **À lire** : déclencheur (chaleur ?).
 
+### 4.3 Effets plein écran pilotés par le script
+
+Un objet d'effet d'écran (pointeur en 0x3d59a0, construit en 0x5dc70, réglé par 0x5dba0, dessiné par 0x5c9b0) a
+deux variantes : type 2 (0x5c9d0 : copie de l'image, nuanceurs `Mirrors` puis `Glow`, puis `AutoGlow`) et type 1
+(0x5d270 : `Mirrors` puis `AutoGlow0`). Réglages : une couleur (trois valeurs), une intensité et un contraste ;
+pour le type 1, l'intensité choisit le contraste (0,1 → 0,56 ; 0,2 → 0,5 ; 0,5 → 0,65 ; sinon 0,55) et le second
+réglage est pris négatif. Il est commandé par des **procédures de script propres à la Xbox** (aiguillage vers
+0xa7640 sur les numéros 5001, 5010 à 5013, 7001…, qui appellent aussi un second effet en 0x60780), et une fois au
+changement de niveau (0x8cfe2 : coupé). **À lire** : liste des procédures, présence de ces appels dans les scripts
+des niveaux Mac.
 ## 5. Reflets (à terminer)
 
 Relevé sur une eau calme du niveau 2 : à chaque image, la scène vue en miroir (faces inversées, 47 dessins :
@@ -109,9 +139,9 @@ et plus saturé, elles ressortent davantage (impression confirmée en jeu dans x
 
 ## 7. Reste à faire
 
-1. Reflets (§5) et nuanceurs `Mirrors`.
-2. Eau : formule de la grille (§4.1).
-3. `effect1` et chaleur (§4.2).
-4. Effets plein écran `blur`, `bw`, `grey`, `negative`, `Edge*` : déclencheurs (zone 0x43000–0x44c00).
-5. Nuanceurs des personnages (`C_PERSO`, `A_PERSO`, `T_PERSO`, `C_PERSO_AM`, vers 0x67dba) : comparer à
+1. Reflets (§5) : la passe miroir est-elle visible à l'écran sur Xbox ?
+2. `effect1` et chaleur (§4.2).
+3. Effets d'écran (§4.3) : procédures de script, second effet 0x60780 ; effets `blur`, `bw`, `grey`, `negative`,
+   `Edge*` (zone 0x43000–0x44c00).
+4. Nuanceurs des personnages (`C_PERSO`, `A_PERSO`, `T_PERSO`, `C_PERSO_AM`, vers 0x67dba) : comparer à
    l'éclairage du Mac.
