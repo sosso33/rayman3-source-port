@@ -891,7 +891,10 @@ static void r3s3_vReleaseVoiceData(void)
                 a_p_ucFree[n] = v->stNext.p_ucData;
                 a_p_stMarkers[n++] = v->stNext.a_stMarkers;
             }
-            memset(&v->stNext, 0, sizeof v->stNext);
+            /* stNext (8 Ko avec le tampon du décodeur) n'est lu au-delà de ces champs que prêt : effacée une fois,
+             * pas à chaque image pour chaque voix finie (1 Mo par image pour 128 voix, ~1 ms sur PS Vita) */
+            if (v->stNext.bReady || v->stNext.p_ucData != NULL || v->stNext.a_stMarkers != NULL)
+                memset(&v->stNext, 0, sizeof v->stNext);
             v->bTheme = 0;
         }
     }

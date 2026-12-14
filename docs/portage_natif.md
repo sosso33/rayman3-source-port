@@ -1747,3 +1747,8 @@ acteurs 0,61 ms de temps propre, lecteur d'animation 1,24, IA 1,28, mécanique 1
 verrou (blocs de 512 images, lectures de fichiers comprises) et le fil du jeu le prend à chaque réglage de voix :
 zones son_acteurs, son_dorsal et son_verrou (attente du verrou par le fil du jeu, mesurée après un essai sans
 attente), et réglage du banc `blocN` (ou `R3_SOUND_MIXBLOCK`) : images mixées par prise du verrou.
+
+**test17** : son 1,59 ms, dont dorsal 1,03 de temps propre et attente du verrou 0,55 ; `bloc128` n'y change rien
+(1,66). Cause : `r3s3_vReleaseVoiceData` effaçait à chaque image la partie suivante (`stNext`, 8 Ko avec le tampon
+du décodeur ADPCM) de chaque voix finie, jusqu'à 1 Mo par image. Effacée seulement si elle porte encore quelque
+chose (ses autres champs ne sont lus que prête) : dorsal 0,142 → 0,017 ms sur le Mac.
