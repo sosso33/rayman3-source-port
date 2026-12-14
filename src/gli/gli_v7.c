@@ -1457,7 +1457,9 @@ void GLI_fn_vSendElementIndexedTriangleToViewportWithLights(ubiS16 xElement)
         GLI_v_AddNodeInList(p_stElement, GLI_C_ulNodeZElement, GLI_BIG_GLOBALS->p_stZList, GLI_g_bSendingACharacter);
         return;
     }
+    R3_PROF_BEGIN(CLIP);
     GLI_DRV_xSendElementTIToClip_TRIANGLES(p_stObj->d_stListOfElements[xElement]);
+    R3_PROF_END(CLIP);
     if ((GLI_BIG_GLOBALS->p_stCurrentObject->ulReflectionType & GLI_C_ulReflectionLight) && GLI_fn_bReflectionAllowed())
         GLI_v_AddNodeInList(p_stElement, GLI_C_ulNodeZElement, GLI_BIG_GLOBALS->p_stZList2, 0);
 }
@@ -1732,6 +1734,7 @@ void GLI_xSendObjectToViewportWithLights(GLD_tdstViewportAttributes *p_stVpt, GE
     if (IDirect3DDevice8_SetTransform(GLI_DX8_g_p_stDevice, D3DTS_WORLD,
                                       &GLI_g_p_stCurrentStackMatrix->stTransformMatrix) < 0)
         return;
+    R3_PROF_BEGIN(OBJETS);
     GLI_DRV_vComputeFogEffect();
     lNbLights = GLI_g_lNbLightsInViewport;
     for (i = 0; i < lNbLights; i++) {
@@ -1747,8 +1750,10 @@ void GLI_xSendObjectToViewportWithLights(GLD_tdstViewportAttributes *p_stVpt, GE
         GLI_g_a_stSavedLightAxisZ[i].xY = p_stLight->stMatrix.stTransformMatrix.stCol_2.xY;
         GLI_g_a_stSavedLightAxisZ[i].xZ = p_stLight->stMatrix.stTransformMatrix.stCol_2.xZ;
     }
+    R3_PROF_BEGIN(LUMIERES);
     GLI_vSendObjectToLights(GLI_g_a_p_stLightsInViewport, GLI_BIG_GLOBALS->p_stCurrentObject,
                             GLI_g_lNbLightsInViewport, 0);
+    R3_PROF_END(LUMIERES);
     if (GLI_g_ucDynShadowState)
         GLI_fn_vSetStencil();
     ucSinusState = GLI_g_ucSinusEffectState;
@@ -1756,11 +1761,15 @@ void GLI_xSendObjectToViewportWithLights(GLD_tdstViewportAttributes *p_stVpt, GE
         || ((ubiS8)ucSinusState == GLI_C_ucSinusStateAlt && (GLI_BIG_GLOBALS->ulDrawMask & GLI_C_ulDrawMaskSinusAlt))
         || (ubiS8)ucSinusState == GLI_C_ucSinusStateAll)
         GLI_vApplySinusToObject(p_stObj);
+    R3_PROF_BEGIN(ELEMENTS);
     GLI_xSendObjectElement(0, p_stVpt);
+    R3_PROF_END(ELEMENTS);
     GLI_vDrawOutline();
     if (GLI_g_ucDynShadowState && ((ubiU32)lDrawMask & GLI_C_ulDrawMaskDynShadow)) {
         GLI_fn_vResetStencil();
+        R3_PROF_BEGIN(OMBRES);
         GLI_vDrawDynamicShadow();
+        R3_PROF_END(OMBRES);
     }
     if (GEO_bIsLookAt(p_stObj))
         *GLI_g_p_stCurrentStackMatrix = stSavedMatrix;
@@ -1776,6 +1785,7 @@ void GLI_xSendObjectToViewportWithLights(GLD_tdstViewportAttributes *p_stVpt, GE
         GLI_g_a_p_stLightsInViewport[i]->stMatrix.stTransformMatrix.stCol_2.xY = GLI_g_a_stSavedLightAxisZ[i].xY;
         GLI_g_a_p_stLightsInViewport[i]->stMatrix.stTransformMatrix.stCol_2.xZ = GLI_g_a_stSavedLightAxisZ[i].xZ;
     }
+    R3_PROF_END(OBJETS);
 }
 
 /* ==== Volumes d'ombre des éléments ======================================================================= */

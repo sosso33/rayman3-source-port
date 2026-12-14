@@ -1706,3 +1706,11 @@ ensuite sur place, le tampon tombait hors de cette plage, la copie élargie dép
 dessin repassait par un anneau, en direct comme sur le fil de rendu. Les copies partent désormais sans identifiant
 (transitoires pour le dorsal). Vita3K, banc direct puis mt : 174 Ko copiés, 2 022 Ko du cache ; mémoire vidéo 26,9 →
 20,7 Mo.
+
+**Console après correction (test11)** : direct 22,6 ms, multifil 18,3 ms (1 628 images sur 1 800 sous 20 ms). Reste,
+sur le fil du jeu en multifil : moteur 5,5 ms et parcours du monde 11,9 ms, dont 2,5 d'enregistrement des dessins et
+0,9 de textures, soit ≈ 8,5 ms de code d'affichage du jeu. **Zones détaillées** pour le localiser (`R3_PROF_DETAIL=1`
+ou phase `detail` du banc ; macros vides sur PowerPC, assembleur inchangé) : statique et dynamique (secteurs,
+sct_v12.c), objets éclairés, lumières, éléments, triangles vers le pilote (clip), ombres (gli_v7.c). Le bilan donne
+aussi le **temps propre** de chaque zone (hors zones ouvertes pendant elle). Mac, Wood_10 : dessins 0,98 ms propres
+sur 1,76 de parcours, personnages (dynamique) 0,38 ms propres ; le reste est épars.

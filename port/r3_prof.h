@@ -37,12 +37,22 @@ enum {
     R3PROF_LISTES,          /*   dans AFFICHAGE : listes de GLI envoyées (GLI_xSendListToViewport), dessins compris */
     R3PROF_PARTICULES,      /*   dans AFFICHAGE : particules (AGO_vProcessAllParts, AGO_vReDisplayAllParts) */
     R3PROF_FIXE,            /*   dans AFFICHAGE : objets superposés et 2D (fn_vDisplayFix) */
+    /* zones détaillées du parcours du monde, mesurées seulement avec R3_PROF_DETAIL=1 (ou la phase « detail » du banc) :
+     * chaque mesure coûte deux lectures d'horloge (≈1,6 µs sur la PS Vita) */
+    R3PROF_STATIQUE,        /*   secteurs : monde statique (SCT_fn_lSendSectorToViewportStatic) */
+    R3PROF_DYNAMIQUE,       /*   secteurs : personnages (SCT_fn_vSendSectorToViewportDynamic) */
+    R3PROF_OBJETS,          /*   objets éclairés (GLI_xSendObjectToViewportWithLights, après ses sorties anticipées) */
+    R3PROF_LUMIERES,        /*   éclairage d'un objet (GLI_vSendObjectToLights) */
+    R3PROF_ELEMENTS,        /*   éléments d'un objet (GLI_xSendObjectElement) */
+    R3PROF_CLIP,            /*   triangles indexés d'un élément vers le pilote (GLI_DRV_xSendElementTIToClip_TRIANGLES) */
+    R3PROF_OMBRES,          /*   ombres dynamiques d'un objet (GLI_vDrawDynamicShadow) */
     R3PROF_C_lNbZones
 };
 
 int R3PROF_bOn(void);
 void R3PROF_Begin(int iZone);
 void R3PROF_End(int iZone);
+void R3PROF_SetDetail(int bOn);                      /* zones détaillées (R3_PROF_DETAIL) */
 void R3PROF_FrameEnd(void);                          /* fin d'une image (appelé après la présentation) */
 void R3PROF_TrackAlloc(void *p_vBlock, size_t ulBytes);   /* blocs du jeu (GlobalAlloc) suivis par taille */
 void R3PROF_TrackFree(void *p_vBlock);

@@ -18,7 +18,7 @@
 static const char *const r3p_a_szZone[R3PROF_C_lNbZones] = {
     "moteur", "ia", "mecanique", "echange", "sync_jeu", "presentation", "limiteur", "affichage", "dessins",
     "textures", "pipelines", "entrees", "sommeil_jeu", "attente_passive", "fichiers", "profileur", "monde", "listes",
-    "particules", "fixe"};
+    "particules", "fixe", "statique", "dynamique", "objets", "lumieres", "elements", "clip", "ombres"};
 static const unsigned char r3p_a_bTop[R3PROF_C_lNbZones] = {
     [R3PROF_MOTEUR] = 1, [R3PROF_ECHANGE] = 1, [R3PROF_AFFICHAGE] = 1, [R3PROF_ENTREES] = 1,
     [R3PROF_SOMMEIL_JEU] = 1, [R3PROF_PROFILEUR] = 1};
@@ -44,6 +44,10 @@ static char r3p_szSummary[1024];
 static uint64_t r3p_a_ullStart[R3PROF_C_lNbZones];
 static int r3p_a_iDepth[R3PROF_C_lNbZones];
 static uint64_t r3p_a_ullAccum[R3PROF_C_lNbZones];
+/* Temps propre : temps d'une zone hors des zones ouvertes pendant elle (pile des zones ouvertes du fil principal) */
+static uint64_t r3p_a_ullSelfRun[R3PROF_C_lNbZones], r3p_ullSelfMark;
+static int r3p_a_iOpen[32], r3p_iNbOpen;
+static int r3p_bDetail = -1;
 static uint64_t r3p_ullFrameStart, r3p_ullRunStart;
 static uint32_t r3p_ulFrames;
 static float *r3p_a_fFrameMs, *r3p_a_fZoneMs[R3PROF_C_lNbZones];   /* une valeur par image */
@@ -151,6 +155,7 @@ static void r3p_vRestart(const char *szPath)
     r3p_ulFrames = 0;
     r3p_ulNbSlow = 0;
     memset(r3p_a_ullAccum, 0, sizeof r3p_a_ullAccum);
+    memset(r3p_a_ullSelfRun, 0, sizeof r3p_a_ullSelfRun);
     r3p_ullRunStart = r3p_ullFrameStart = R3SYS_TimeMonotonicUs();
 }
 
@@ -187,20 +192,49 @@ int R3PROF_bOn(void)
     return r3p_iOn;
 }
 
+void R3PROF_SetDetail(int bOn) { r3p_bDetail = bOn != 0; }
+
 void R3PROF_Begin(int iZone)
 {
+    uint64_t t;
     if (r3p_iOn <= 0 || !r3p_bMainThread)
         return;
-    if (r3p_a_iDepth[iZone]++ == 0)
-        r3p_a_ullStart[iZone] = R3SYS_TimeMonotonicUs();
+    if (iZone >= R3PROF_STATIQUE) {
+        if (r3p_bDetail < 0)
+            r3p_bDetail = getenv("R3_PROF_DETAIL") != NULL && getenv("R3_PROF_DETAIL")[0] == '1';
+        if (!r3p_bDetail)
+            return;
+    }
+    if (r3p_a_iDepth[iZone]++ != 0)
+        return;
+    r3p_a_ullStart[iZone] = t = R3SYS_TimeMonotonicUs();
+    if (r3p_iNbOpen > 0)
+        r3p_a_ullSelfRun[r3p_a_iOpen[r3p_iNbOpen - 1]] += t - r3p_ullSelfMark;
+    if (r3p_iNbOpen < 32)
+        r3p_a_iOpen[r3p_iNbOpen++] = iZone;
+    r3p_ullSelfMark = t;
 }
 
 void R3PROF_End(int iZone)
 {
+    uint64_t t;
     if (r3p_iOn <= 0 || !r3p_bMainThread || r3p_a_iDepth[iZone] == 0)
         return;
-    if (--r3p_a_iDepth[iZone] == 0)
-        r3p_a_ullAccum[iZone] += R3SYS_TimeMonotonicUs() - r3p_a_ullStart[iZone];
+    if (--r3p_a_iDepth[iZone] != 0)
+        return;
+    t = R3SYS_TimeMonotonicUs();
+    r3p_a_ullAccum[iZone] += t - r3p_a_ullStart[iZone];
+    if (r3p_iNbOpen > 0 && r3p_a_iOpen[r3p_iNbOpen - 1] == iZone) {
+        r3p_a_ullSelfRun[iZone] += t - r3p_ullSelfMark;
+        r3p_iNbOpen--;
+        r3p_ullSelfMark = t;
+    } else                                      /* fermée hors d'ordre : retirée de la pile, sans temps propre */
+        for (int i = r3p_iNbOpen - 1; i >= 0; i--)
+            if (r3p_a_iOpen[i] == iZone) {
+                memmove(&r3p_a_iOpen[i], &r3p_a_iOpen[i + 1], (size_t)(r3p_iNbOpen - 1 - i) * sizeof(int));
+                r3p_iNbOpen--;
+                break;
+            }
 }
 
 static void r3p_vSampleMemory(void)
@@ -345,6 +379,11 @@ static void r3p_vWriteSummary(void)
     fprintf(f, "\nRépartition des images : < 17,5 ms %u ; 17,5 à 20 ms %u ; 20 à 25 ms %u ; 25 à 34 ms %u ; ≥ 34 ms %u\n",
             a5_ulHist[0], a5_ulHist[1], a5_ulHist[2], a5_ulHist[3], a5_ulHist[4]);
 
+    fprintf(f, "\nTemps propre par image, en ms (moyenne ; hors zones ouvertes pendant la zone)\n");
+    for (int z = 0; z < R3PROF_C_lNbZones; z++)
+        if (r3p_a_ullSelfRun[z] != 0)
+            fprintf(f, "  %-16s %8.3f\n", r3p_a_szZone[z], (double)r3p_a_ullSelfRun[z] / 1000.0 / n);
+
     memcpy(a_stSlow, r3p_a_stSlow, sizeof a_stSlow);
     qsort(a_stSlow, r3p_ulNbSlow, sizeof a_stSlow[0], r3p_iCmpSlow);
     fprintf(f, "\nImages les plus lentes (ms ; zones non nulles)\n");
@@ -384,7 +423,7 @@ static void r3p_vWriteSummary(void)
  * N images, avec sa configuration et son bilan (bench_<variante>_<phase>.csv.txt) ; le jeu quitte après la dernière.
  * Phases connues, réglages joints par « + » (ex. mt+pin) : direct ou mt (appels de rendu directs ou fil de rendu,
  * r3_render_mt.c), pin ou nopin (cœurs fixés ou non), skip ou noskip (état de rendu identique non renvoyé ou toujours,
- * glue/d3d8.c). Un réglage absent garde sa valeur courante. */
+ * glue/d3d8.c), detail ou nodetail (zones détaillées du parcours du monde, R3_PROF_DETAIL). Un réglage absent garde sa valeur courante. */
 void (*R3PROF_p_fnSetRenderMT)(int bEnabled);   /* renseigné par le fil de rendu (r3_render_mt.c), s'il existe */
 void (*R3PROF_p_fnSetRenderPin)(int bPin);
 extern int R3GLUE_bSkipSameState;               /* port/glue/d3d8.c */
@@ -401,6 +440,10 @@ static void r3p_vApplyPhase(const char *szPhase)
             R3PROF_p_fnSetRenderPin(1);
         else if (n == 5 && strncmp(szPhase, "nopin", n) == 0 && R3PROF_p_fnSetRenderPin != NULL)
             R3PROF_p_fnSetRenderPin(0);
+        else if (n == 6 && strncmp(szPhase, "detail", n) == 0)
+            R3PROF_SetDetail(1);
+        else if (n == 8 && strncmp(szPhase, "nodetail", n) == 0)
+            R3PROF_SetDetail(0);
         else if (n == 4 && strncmp(szPhase, "skip", n) == 0)
             R3GLUE_bSkipSameState = 1;
         else if (n == 6 && strncmp(szPhase, "noskip", n) == 0)

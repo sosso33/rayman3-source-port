@@ -76,6 +76,7 @@ void SCT_fn_vSendSectorWhereIAmToViewport(MTH3D_tdstVector *p_stCameraPos, GLD_t
     }
     HIE_fn_bInitCameraMatrixStack(p_stVpt);
 
+    R3_PROF_BEGIN(STATIQUE);
     if (SCT_g_bOnlySpecialCharacters == 0)
         d_lVisibility[0] = SCT_fn_lSendSectorToViewportStatic(p_stCameraPos, p_stVpt, hSector, lDrawMask);
     if (SCT_g_bOnlySpecialCharacters == 0 && !fn_bIsTransitionInProgress()) {
@@ -88,7 +89,9 @@ void SCT_fn_vSendSectorWhereIAmToViewport(MTH3D_tdstVector *p_stCameraPos, GLD_t
             p_lVisibility++;
         }
     }
+    R3_PROF_END(STATIQUE);
 
+    R3_PROF_BEGIN(DYNAMIQUE);
     SCT_fn_vSendSectorToViewportDynamic(p_stCameraPos, p_stVpt, hSector, lDrawMask, d_lVisibility[0]);
     if (!fn_bIsTransitionInProgress()) {
         p_lVisibility = d_lVisibility;
@@ -100,6 +103,7 @@ void SCT_fn_vSendSectorWhereIAmToViewport(MTH3D_tdstVector *p_stCameraPos, GLD_t
             p_lVisibility++;
         }
     }
+    R3_PROF_END(DYNAMIQUE);
     GLI_vClearListOfLightInViewport(p_stVpt);
 }
 
