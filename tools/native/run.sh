@@ -10,9 +10,12 @@ export R3_USER_DIR=${R3_USER_DIR:-"$O/user"}
 export SDL_VIDEO_DRIVER=${SDL_VIDEO_DRIVER:-dummy}
 export SDL_AUDIO_DRIVER=${SDL_AUDIO_DRIVER:-dummy}   # pas de son sur les haut-parleurs par défaut
 mkdir -p "$R3_USER_DIR"
-env "$@" "$O/r3" ${R3_ARGS:-} 2>&1 | awk -v m=20000000 '{n+=length($0)+1; if (n > m) exit; print; fflush()}' > "$LOG" &
+# numéro du processus du jeu noté par le lancement lui-même (pgrep -n visait le plus récent : avec des lancements en
+# parallèle, les autres n'étaient jamais arrêtés)
+PF=$(mktemp "${TMPDIR:-/tmp}/r3run.XXXXXX")
+{ env "$@" "$O/r3" ${R3_ARGS:-} 2>&1 & echo $! > "$PF"; wait; } | awk -v m=20000000 '{n+=length($0)+1; if (n > m) exit; print; fflush()}' > "$LOG" &
 sleep 1
-PID=$(pgrep -n -f "$O/r3")
+PID=$(cat "$PF"); rm -f "$PF"
 i=0
 while [ $i -lt "$S" ] && kill -0 "$PID" 2>/dev/null; do sleep 1; i=$((i + 1)); done
 if kill -0 "$PID" 2>/dev/null; then kill -9 "$PID" 2>/dev/null; echo "arrêté après $S s"; else wait; echo "terminé"; fi

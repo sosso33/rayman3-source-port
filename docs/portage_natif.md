@@ -1804,5 +1804,7 @@ le filtre « Mirrors » (le point et trois points à 1,5 point à 120°, à l'é
 Constantes de correction de couleur de `Mirrors` non relevées : neutres. Essai : Intro_15,
 `R3_TELEPORT=4100:228,66,0`, capture vers l'image 5000 (plateaux au-dessus de l'eau) ; `R3_XBOX_MIRROR_TRACE=1`
 compte les reflets. Les miroirs du jeu sont rares au départ des niveaux (Intro_15 : l'eau des plateaux).
-Au passage : le PC dessine des effets d'eau et de chaleur (GLI, capacités `WAT`/`HEA`) que le Mac coupe faute de
-capacités d'IndirectX (`R3_CAPS_PC=1` les rend) ; à rapprocher de `waterfx`/`_heatfx` de la Xbox.
+Au passage : le PC a des effets d'eau et de chaleur (`src/wat`, `src/hea`) que le Mac coupe faute de capacités
+d'IndirectX (`R3_CAPS_PC=1` les rend). Ils visent les textures `watereffect` (ondes simulées dans des textures par la
+carte) et `_heatfx` ; aucun niveau Mac ne les emploie (relevé des `.lvl` : seulement `…_waterfx` et `…_reflect1/2`,
+les mêmes que sur Xbox). L'eau de la Xbox (`waterfx`, grille simulée par le processeur) est donc à écrire à part.
