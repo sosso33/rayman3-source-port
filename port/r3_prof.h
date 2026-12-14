@@ -46,6 +46,12 @@ enum {
     R3PROF_ELEMENTS,        /*   éléments d'un objet (GLI_xSendObjectElement) */
     R3PROF_CLIP,            /*   triangles indexés d'un élément vers le pilote (GLI_DRV_xSendElementTIToClip_TRIANGLES) */
     R3PROF_OMBRES,          /*   ombres dynamiques d'un objet (GLI_vDrawDynamicShadow) */
+    R3PROF_PERSONNAGES,     /*   un personnage (HIE_fn_vSendCharacterToViewport, sct.c) */
+    R3PROF_OMBRES_SIMPLES,  /*   ombre simple d'un personnage (SHW_fn_vDrawShadow, sct.c) */
+    R3PROF_FAUSSES,         /*   fausses instances d'un personnage (HIE_fn_SendListOfFakeInstanceToViewport) */
+    R3PROF_HIERARCHIE,      /*   matrices de la hiérarchie d'un personnage (HIE_fn_vRefreshHierarchy) */
+    R3PROF_DEFORMATIONS,    /*   travaux géométriques : déformations, morphing (fn_vComputeGeometricJobs) */
+    R3PROF_MODULES,         /*   modules d'un personnage (HIE_fn_vSendCharacterModulesToViewPort) */
     R3PROF_C_lNbZones
 };
 

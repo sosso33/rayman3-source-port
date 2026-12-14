@@ -18,7 +18,8 @@
 static const char *const r3p_a_szZone[R3PROF_C_lNbZones] = {
     "moteur", "ia", "mecanique", "echange", "sync_jeu", "presentation", "limiteur", "affichage", "dessins",
     "textures", "pipelines", "entrees", "sommeil_jeu", "attente_passive", "fichiers", "profileur", "monde", "listes",
-    "particules", "fixe", "statique", "dynamique", "objets", "lumieres", "elements", "clip", "ombres"};
+    "particules", "fixe", "statique", "dynamique", "objets", "lumieres", "elements", "clip", "ombres", "personnages", "ombres_simples", "fausses", "hierarchie",
+    "deformations", "modules"};
 static const unsigned char r3p_a_bTop[R3PROF_C_lNbZones] = {
     [R3PROF_MOTEUR] = 1, [R3PROF_ECHANGE] = 1, [R3PROF_AFFICHAGE] = 1, [R3PROF_ENTREES] = 1,
     [R3PROF_SOMMEIL_JEU] = 1, [R3PROF_PROFILEUR] = 1};

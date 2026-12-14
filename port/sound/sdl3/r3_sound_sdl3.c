@@ -626,14 +626,39 @@ static void r3s3_vCompute3D(r3s3_tdstVoice *v)
 /* ============================================================================================================
  * Interface r3_sound.h
  * ============================================================================================================ */
+static void r3s3_vClosePcmStreams(void);
+
+/* Sortie du programme sans R3SND_Shutdown (fin du banc d'essai par exit, sortie de secours) : le fil audio de SDL
+ * mixait encore pendant que le système démontait le processus (PS Vita, test12 : arrêt sur accès aux données dans
+ * R3SD_lRead, appelé par r3s3_bFetch, à la fin du banc). Les flux sont fermés d'abord, ce qui arrête ce fil. */
+static void r3s3_vAtExit(void)
+{
+    if (!r3s3_bInit)
+        return;
+    r3s3_vClosePcmStreams();
+    if (r3s3_p_stStream != NULL) {
+        SDL_DestroyAudioStream(r3s3_p_stStream);
+        r3s3_p_stStream = NULL;
+    }
+    if (r3s3_bAudioSub) {
+        SDL_QuitSubSystem(SDL_INIT_AUDIO);
+        r3s3_bAudioSub = 0;
+    }
+}
+
 int R3SND_Init(const R3SND_InitParams *p_stParams)
 {
+    static int s_bAtExit;
     const char *s;
     int i;
 
     if (r3s3_bInit)
         return r3s3_p_stStream != NULL;
     r3s3_bInit = 1;
+    if (!s_bAtExit) {
+        s_bAtExit = 1;
+        atexit(r3s3_vAtExit);
+    }
     for (i = 0; i < R3S3_C_lNbBuses; i++)
         r3s3_a_xBus[i] = 1.0f;
     if (p_stParams != NULL && p_stParams->ulSampleRate >= 8000)
@@ -670,7 +695,6 @@ int R3SND_Init(const R3SND_InitParams *p_stParams)
 }
 
 static void r3s3_vReleaseVoiceData(void);
-static void r3s3_vClosePcmStreams(void);
 
 void R3SND_Shutdown(void)
 {

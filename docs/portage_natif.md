@@ -1714,3 +1714,11 @@ ou phase `detail` du banc ; macros vides sur PowerPC, assembleur inchangé) : st
 sct_v12.c), objets éclairés, lumières, éléments, triangles vers le pilote (clip), ombres (gli_v7.c). Le bilan donne
 aussi le **temps propre** de chaque zone (hors zones ouvertes pendant elle). Mac, Wood_10 : dessins 0,98 ms propres
 sur 1,76 de parcours, personnages (dynamique) 0,38 ms propres ; le reste est épars.
+
+**Console, zones détaillées (test12, multifil)** : personnages (zone dynamique) 5,2 ms de temps propre sur 13,2 ms de
+parcours ; éléments 1,6, clip 1,1, objets 0,9, monde statique 0,5, lumières 0,5. Les mesures coûtent ≈ 1 ms par
+image (19,1 → 20,2 ms). Personnages découpés à leur tour (hie.c, sct.c) : personnage entier, ombre simple, fausses
+instances, hiérarchie, travaux géométriques (déformations), modules. Sous Vita3K, les travaux géométriques dominent.
+Fin du banc par `exit` : le fil audio de SDL mixait encore pendant le démontage du processus (arrêt sur accès aux
+données dans `R3SD_lRead`, appelé par `r3s3_bFetch`, vidage du test12) ; le dorsal SDL3 ferme ses flux à la sortie
+(`atexit`).

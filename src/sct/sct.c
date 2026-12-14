@@ -102,9 +102,13 @@ void SCT_fn_vSendSectorToViewportDynamic(MTH3D_tdstVector *p_stCameraPos, GLD_td
             && (lCharMask & SCT_C_DrawMask_Visible)) {
             ubiU8 ucShadowState = GLI_g_ucDynShadowState;
 
+            R3_PROF_BEGIN(PERSONNAGES);
             HIE_fn_vSendCharacterToViewport(p_stVpt, hChar, lCharMask & lDrawMask, lParam);
+            R3_PROF_END(PERSONNAGES);
             GLI_g_ucDynShadowState = ucShadowState;
+            R3_PROF_BEGIN(OMBRES_SIMPLES);
             SHW_fn_vDrawShadow(p_stVpt, hChar, hSector, lDrawMask);
+            R3_PROF_END(OMBRES_SIMPLES);
         }
     }
     if ((ubiS16)ulNbLights != 0)

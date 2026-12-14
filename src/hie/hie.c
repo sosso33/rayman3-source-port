@@ -1332,10 +1332,15 @@ void HIE_fn_vSendCharacterToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_td
         tdstCheapCharacterList *p_stList = &HIE_g_a_stCheapCharacterLists[i];
 
         if (p_stList->ulNbInstances != 0 && p_stList->hCharacter == hSO
-            && (lVisibleMask != 0 || p_stList->ulFlags == 0))
+            && (lVisibleMask != 0 || p_stList->ulFlags == 0)) {
+            R3_PROF_BEGIN(FAUSSES);
             HIE_fn_SendListOfFakeInstanceToViewport(p_stVpt, p_stList);
+            R3_PROF_END(FAUSSES);
+        }
     }
+    R3_PROF_BEGIN(HIERARCHIE);
     HIE_fn_vRefreshHierarchy(hSO);
+    R3_PROF_END(HIERARCHIE);
     if (hSO->ulFlags & HIE_C_Flag_SuperImposed)
         return;
     if (!(M_hEngineObject(hSO)->h_StandardGame->ucMiscFlags & HIE_C_ucMiscFlagToDisplay))
@@ -1491,14 +1496,18 @@ void HIE_fn_vSendCharacterToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_td
                 GLI_vResetTableOfActiveLightsForChar((ubiS8)(bCanComputeLight != 0));
             }
         }
+        R3_PROF_BEGIN(DEFORMATIONS);
         fn_vComputeGeometricJobs(hSO);
+        R3_PROF_END(DEFORMATIONS);
         if (fn_bIsInFix(hSO->ulTypeOfLinkedObject == HIE_C_ulActor ? hSO->hLinkedObject : NULL))
             GLI_vSetSendingACharacter(2);
         else
             GLI_vSetSendingACharacter(1);
+        R3_PROF_BEGIN(MODULES);
         for (hChild = hSO->hFirstElement; hChild != NULL; hChild = hChild->hNextBrother)
             if (hChild->ulTypeOfLinkedObject != HIE_C_ulActor)
                 HIE_fn_vSendCharacterModulesToViewPort(p_stVpt, hChild, lDrawMask);
+        R3_PROF_END(MODULES);
         GLI_vSetSendingACharacter(0);
         if (ucRLI0 != 0) {
             GLI_xSetViewportLightsOnOff(1);
