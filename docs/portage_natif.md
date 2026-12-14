@@ -1752,3 +1752,8 @@ attente), et réglage du banc `blocN` (ou `R3_SOUND_MIXBLOCK`) : images mixées 
 (1,66). Cause : `r3s3_vReleaseVoiceData` effaçait à chaque image la partie suivante (`stNext`, 8 Ko avec le tampon
 du décodeur ADPCM) de chaque voix finie, jusqu'à 1 Mo par image. Effacée seulement si elle porte encore quelque
 chose (ses autres champs ne sont lus que prête) : dorsal 0,142 → 0,017 ms sur le Mac.
+
+**test18** : mt 16,4 ms de médiane (17,8 au test17), 1 114 images sur 1 200 sous 17,5 ms ; moteur 5,7 → 4,2 ms et
+affichage 12,1 → 11,2 : l'effacement de 1 Mo par image chassait aussi du cache les données du reste de l'image. Son
+0,37 ms (dorsal 0,14). Temps propres en tête : dessins 1,79, éléments 1,46, mécanique 1,11, IA 1,10, animation 1,07,
+clip 1,03.
