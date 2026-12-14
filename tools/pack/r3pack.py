@@ -2,7 +2,8 @@
 """r3pack.py : assemble un pack de données de Rayman 3 pour le portage natif, à partir des copies de l'utilisateur.
 
   r3pack.py --sources=SOURCES.json --profil=fidele|restaure|remaster --sortie=DOSSIER
-            [--ordre=gros|petit|source] [--liens] [--ecrans=mac|br3hd] [--niveaux=a,b] [--jobs=N] [--verifier]
+            [--ordre=gros|petit|source] [--jeu=mac|hd] [--liens] [--ecrans=mac|br3hd] [--niveaux=a,b] [--jobs=N]
+            [--verifier]
             [--sans=niveaux,textures,films,reglages,ecrans]
 
 SOURCES.json (chemins des copies ; seules les entrées utiles au profil sont requises) :
@@ -11,7 +12,13 @@ SOURCES.json (chemins des copies ; seules les entrées utiles au profil sont req
    "xbox": ".../Hoodlum Havoc (Europe)/extracted",  Xbox 2003 extraite (gamedatabin, videos)
    "hd_textures": ".../USRDIR/Gamedata/World/Graphics/TexturesDDS",   DDS de Rayman 3 HD (PS3)
    "hd_films": ".../RaymanXBLA_Extracted/Videos",   films Bink 1280×720 de Rayman 3 HD (Xbox 360 : fichiers intacts)
-   "br3hd": ".../Better Rayman 3 HD/files/added_files"}   pack Better Rayman 3 HD
+   "br3hd": ".../Better Rayman 3 HD/files/added_files",   pack Better Rayman 3 HD
+   "hd_niveaux": ".../RaymanXBLA_Extracted/GAMEDATABIN"}   niveaux de Rayman 3 HD (Xbox 360), pour --jeu=hd
+
+JEU DE NIVEAUX (--jeu) : mac (défaut) ou hd. Avec hd, tout le jeu de niveaux de la HD (fixe compris) remplace celui
+du Mac, converti en disposition Mac par tools/pack/niveaux_hd.py (puis dans l'ordre choisi) ; les 64 textures propres
+à la HD sont ajoutées aux remplacements. Expérimental : textes illisibles, pas d'ombre des personnages (voir
+docs/packs.md).
 
 Sources par élément : docs/plan_ameliorations.md §4.1 (« Pack combiné »).
   | élément            | fidèle         | restauré                        | remaster                                     |
@@ -44,6 +51,7 @@ import concurrent.futures as cf, json, os, shutil, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import niveaux as NV  # noqa: E402
+import niveaux_hd as NHD  # noqa: E402
 import sources as SRC  # noqa: E402
 import gfio  # noqa: E402
 
@@ -65,9 +73,9 @@ def opts():
 
 
 class Pack:
-    def __init__(s, sources, profil, sortie, ordre, liens):
-        s.S, s.profil, s.out, s.ordre, s.liens = sources, profil, sortie, ordre, liens
-        s.rapport = dict(profil=profil, ordre=ordre, sources=sources, elements={}, avertissements=[])
+    def __init__(s, sources, profil, sortie, ordre, liens, jeu='mac'):
+        s.S, s.profil, s.out, s.ordre, s.liens, s.jeu = sources, profil, sortie, ordre, liens, jeu
+        s.rapport = dict(profil=profil, ordre=ordre, jeu=jeu, sources=sources, elements={}, avertissements=[])
 
     def avert(s, m):
         s.rapport['avertissements'].append(m); print('  ATTENTION :', m)
@@ -81,7 +89,7 @@ class Pack:
     # -- base : tout le Data du Mac, sauf les niveaux (réécrits) --
     def base(s):
         mac = s.S['mac']; gdb = SRC.trouver(mac, 'GAMEDATABIN')
-        lv = set(NV.niveaux(gdb)) if s.ordre != 'source' else set()
+        niv_ecrits = s.ordre != 'source' or s.jeu == 'hd'
         n = 0
         for racine, dirs, fichiers in os.walk(mac):
             rel = os.path.relpath(racine, mac)
@@ -89,18 +97,37 @@ class Pack:
                 if f.startswith('._') or f == '.DS_Store': continue
                 r = os.path.normpath(os.path.join(rel, f))
                 parts = r.split(os.sep)
-                if s.ordre != 'source' and parts[0].upper() == 'GAMEDATABIN' and f.lower().endswith(('.lvl', '.ptr')):
+                if niv_ecrits and parts[0].upper() == 'GAMEDATABIN' and f.lower().endswith(('.lvl', '.ptr')):
                     continue                                   # écrits par niveaux()
-                if parts[0] == 'Mac Strings' or parts[0] == 'Icon': continue
+                if parts[0] == 'Mac Strings' or parts[0].startswith('Icon'): continue   # « Icon\r » : icône Mac
                 s.copier(os.path.join(racine, f), os.path.join(s.out, r)); n += 1
         s.rapport['elements']['base'] = dict(source='mac', fichiers=n, mode='liens' if s.liens else 'copie')
         print(f'base Mac : {n} fichiers')
 
     # -- niveaux dans l'ordre choisi --
     def niveaux(s, liste, jobs, verifier):
+        gdb = SRC.trouver(s.S['mac'], 'GAMEDATABIN'); dst = os.path.join(s.out, 'GAMEDATABIN')
+        source = 'mac'
+        if s.jeu == 'hd':
+            hd = s.S.get('hd_niveaux')
+            if not hd: sys.exit('--jeu=hd : source « hd_niveaux » (dossier GAMEDATABIN de Rayman 3 HD) manquante')
+            etape = os.path.join(s.out, '.niveaux_hd_mac')       # disposition Mac gros-boutiste, retirée à la fin
+            print('jeu de niveaux HD : conversion en disposition Mac…')
+            res_hd = NHD.convertir(hd, etape, liste, jobs, bool(verifier))
+            echecs = [n for n, v in res_hd.items() if v.startswith('ÉCHEC') or (verifier and 'erreurs 0' not in v)]
+            for n in echecs: s.avert(f'niveau HD {n} : {res_hd[n]}')
+            s.rapport['elements']['niveaux_hd'] = res_hd
+            gdb = etape; source = 'hd'
+            if s.ordre in ('source', 'gros'):                       # déjà gros-boutiste, disposition Mac
+                for racine, _, fs in os.walk(etape):
+                    for f in fs:
+                        r = os.path.relpath(os.path.join(racine, f), etape)
+                        os.makedirs(os.path.dirname(os.path.join(dst, r)), exist_ok=True)
+                        shutil.move(os.path.join(racine, f), os.path.join(dst, r))
+                shutil.rmtree(etape)
+                s.rapport['elements']['niveaux'] = dict(source='hd', ordre='gros', variante='mac (1024)'); return
         if s.ordre == 'source':
             s.rapport['elements']['niveaux'] = dict(source='mac', ordre='gros (inchangé)'); return
-        gdb = SRC.trouver(s.S['mac'], 'GAMEDATABIN'); dst = os.path.join(s.out, 'GAMEDATABIN')
         e = '<' if s.ordre == 'petit' else '>'
         liste = liste or NV.niveaux(gdb)
         t0 = time.time(); res = {}
@@ -123,8 +150,9 @@ class Pack:
                 ok = ver[n].get('a_image_native_identique', True) and ver[n]['b_aller_retour_identique'] and 'erreurs 0' in ver[n]['c_verification']
                 print(f'  vérification {n} : {"OK" if ok else "ÉCHEC"} {ver[n]}')
                 if not ok: s.avert(f'vérification du niveau {n} en échec')
-        s.rapport['elements']['niveaux'] = dict(source='mac', ordre=s.ordre, variante='mac (1024)' if e == '>' else 'pc (260)',
+        s.rapport['elements']['niveaux'] = dict(source=source, ordre=s.ordre, variante='mac (1024)' if e == '>' else 'pc (260)',
                                                  niveaux=res, verification=ver)
+        if source == 'hd': shutil.rmtree(gdb, ignore_errors=True)
 
     # -- réglages par niveau (.spc de la Xbox) --
     def reglages(s):
@@ -141,6 +169,30 @@ class Pack:
         print(f'réglages .spc : {n}')
 
     # -- textures remplaçantes --
+    def textures_hd(s):
+        """Jeu de niveaux HD : textures que les niveaux HD demandent et que les archives du Mac n'ont pas (menus et
+        galerie d'art de la HD, quelques textures de niveaux), prises dans les DDS de la HD."""
+        if s.jeu != 'hd': return
+        if not s.S.get('hd_textures'): s.avert('--jeu=hd sans « hd_textures » : textures propres à la HD absentes'); return
+        import struct as _st
+        mac = SRC.mac(s.S['mac']); hd = SRC.hd(s.S['hd_textures'])
+        noms = set()
+        for racine, _, fs in os.walk(s.S['hd_niveaux']):
+            for f in fs:
+                if f.lower().endswith('.bhf'):
+                    d = open(os.path.join(racine, f), 'rb').read(); n = _st.unpack_from('>I', d, 0)[0]
+                    noms |= {SRC.cle(d[4 + 276 * i + 16:4 + 276 * i + 276].split(b'\0')[0].decode('latin1')) for i in range(n)}
+        manq = sorted(k for k in noms if k not in mac)
+        dst = os.path.join(s.out, 'remplacements', 'tex32'); ok = []
+        for k in manq:
+            if k not in hd: s.avert(f'texture HD {k} introuvable dans les DDS'); continue
+            im = hd[k].image(); bpp = 4 if gfio.a_alpha(im) else 3
+            if bpp == 4: im = gfio.remplir_transparent(im)
+            p = os.path.join(dst, *k.split('\\')) + '.gf'; os.makedirs(os.path.dirname(p), exist_ok=True)
+            open(p, 'wb').write(gfio.ecrire(im, bpp)); ok.append(k)
+        s.rapport['elements']['textures_hd_propres'] = ok
+        print(f'textures propres à la HD : {len(ok)} / {len(manq)}')
+
     def textures(s):
         if s.profil == 'fidele': return
         print('inventaire des textures…')
@@ -237,7 +289,9 @@ def main():
     if sortie.startswith(racine_depot + os.sep) and not sortie.startswith(os.path.join(racine_depot, 'build') + os.sep):
         sys.exit('la sortie ne doit pas être dans le dépôt (données d\'Ubisoft) ; build/ est toléré')
     sans = set(o.get('sans', '').split(',')) - {''}
-    P = Pack(sources, o['profil'], sortie, ordre, 'liens' in o)
+    jeu = o.get('jeu', 'mac')
+    if jeu not in ('mac', 'hd'): sys.exit('--jeu=mac|hd')
+    P = Pack(sources, o['profil'], sortie, ordre, 'liens' in o, jeu)
     t0 = time.time()
     P.base()
     if 'niveaux' not in sans:
@@ -245,7 +299,7 @@ def main():
         P.niveaux(o['niveaux'].split(',') if 'niveaux' in o else None, int(o.get('jobs', 4)),
                   o.get('verifier'))
     if o['profil'] != 'fidele' and 'reglages' not in sans: P.reglages()
-    if 'textures' not in sans: P.textures()
+    if 'textures' not in sans: P.textures(); P.textures_hd()
     if 'ecrans' not in sans: P.ecrans(o.get('ecrans', 'mac'))
     if 'films' not in sans: P.films()
     if o['profil'] == 'remaster': P.avert('sons HD (PS3) pas encore importés : sons du Mac (docs/son_hd.md §6)')

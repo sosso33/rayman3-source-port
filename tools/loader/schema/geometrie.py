@@ -71,10 +71,16 @@ def _col_elements(ctx):
     return (t[next(iter(ts))], n)
 
 
+def _nombre_octree(ctx, a):
+    """Nombre de faces en tête d'une liste de feuille d'octree : 16 bits dans l'ordre des données, sauf dans la HD
+    Xbox 360, qui l'écrit petit-boutiste dans un fichier gros-boutiste (tools/loader/hd_to_mac.py le retourne)."""
+    return ctx.b(a) | ctx.b(a + 1) << 8 if _variante() == 'hd' else ctx.u16(a)
+
+
 def _octree_list_len(ctx, a):
     """Octets d'une liste de faces de feuille d'octree à l'adresse a : nombre (16 bits, ordre du fichier) puis
     2 index compactés par face (COL_fn_p_ucReadPackedIndex, col.c : un octet < 128, sinon deux)."""
-    n = ctx.u16(a); k = 2
+    n = _nombre_octree(ctx, a); k = 2
     for _ in range(2 * n):
         k += 1 if ctx.b(a + k) < 128 else 2
     return k
@@ -86,6 +92,12 @@ def _octree_faces(ctx):
     if not ctx.inptr(ctx.base + 0x1c):
         return None
     return ('unsigned char', _octree_list_len(ctx, ctx.w(ctx.base + 0x1c)))
+
+
+def _variante():
+    import sys
+    v = getattr(sys.modules.get('__main__'), 'VARIANTE', None)
+    return v.get('nom') if isinstance(v, dict) else None
 
 
 def _octree_bases(ctx):
@@ -102,7 +114,8 @@ def _octree_bases(ctx):
             cl = ctx.w(nd + 0x18)
             pile.extend(ctx.w(cl + 4 * i) for i in range(8) if ctx.inptr(cl + 4 * i))
         if ctx.inptr(nd + 0x1c):
-            a = ctx.w(nd + 0x1c); n = ctx.u16(a); k = 2
+            a = ctx.w(nd + 0x1c); k = 2
+            n = _nombre_octree(ctx, a)
             for f in range(2 * n):
                 v = ctx.b(a + k)
                 if v < 128: k += 1

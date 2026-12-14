@@ -84,3 +84,29 @@ Copiés dans `films/` du pack, que le portage lit avant les films PC et Mac (`po
 puis `.bik`, puis `.xmv`). Le `.xmv` de la Xbox est lu par ffmpeg (avertissement « version 1 » sans effet ; essayé
 avec `ubi.xmv`). Un film vient entier d'une seule source : les montages diffèrent (intro de 165,8 s sur
 PC/Mac, 158,4 s sur Xbox, 156,7 s en HD).
+
+## Jeu de niveaux HD (`--jeu=hd`, expérimental)
+
+Source `hd_niveaux` : le dossier GAMEDATABIN de Rayman 3 HD (Xbox 360). Le jeu de niveaux HD se prend en entier,
+fixe compris (un niveau pointe dans son fixe) ; il remplace celui du Mac. `tools/pack/niveaux_hd.py` enchaîne pour
+chaque niveau le parcours typé HD (`walk.py --hd`, niveau et transition), la conversion en disposition Mac
+(`tools/loader/hd_to_mac.py`) et, avec `--verifier`, la relecture par `translate.py`. Le résultat passe ensuite par
+`niveaux.py` pour l'ordre des octets choisi. Les 64 textures que les niveaux HD demandent et que les archives du Mac
+n'ont pas (menus et galerie d'art de la HD, 4 textures de niveaux) sont ajoutées aux remplacements depuis les DDS.
+
+Mesures du 14 décembre 2026 :
+- les 59 niveaux se convertissent et se relisent sans erreur (corrections en chemin : transitions vides sans `.ptr` ;
+  nombre de l'octree petit-boutiste aussi dans les transitions, lu correctement par le schéma en variante HD) ;
+- en jeu (40 s chacun, sans plantage, rendu juste) : Intro_10, Snipe_00, Fact_22, Knaar_60, Tower_40, Sk8_00,
+  Moor_19 en gros-boutiste ; menumap, Mount_4x et Intro_10 en petit-boutiste depuis un pack (`--jeu=hd --ordre=petit`),
+  contrôles a, b et c justes ;
+- conversion d'un niveau : 30 à 60 s (parcours HD, conversion, relecture), puis la carte d'ordre.
+
+Reste à faire avant un jeu HD présentable :
+1. **textes** : illisibles dans les menus et les niveaux (bulles du didacticiel, consignes). Polices et poignées de
+   textes du fixe HD (second jeu de polices, 207 poignées ramenées aux 131 du Mac par appariement approché) ;
+2. **ombre des personnages** : la HD n'a pas les listes d'arêtes des volumes d'ombre ; les calculer à la conversion
+   (ajout de données dans la zone et de pointeurs au `.ptr`) ;
+3. **succès** : procédures HD 877 et 878 (et 97, fonction 451) vides ; à relier plus tard à des succès du portage ;
+4. **textures** : les remplacements ne sont lus qu'avec le crochet de textures (plan §5.3) ;
+5. **sons** : banques du Mac ; à vérifier que la HD n'appelle pas d'événements absents.

@@ -14,7 +14,7 @@ import sys, json, re, struct, os, collections
 from difflib import SequenceMatcher
 M_MAC="/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
 M_PC="/Volumes/r3env/pc/Gamedatabin"
-M_HD="/Volumes/Crucial_X8/decomp/rayman3/RaymanXBLA_Extracted/GAMEDATABIN"   # Rayman 3 HD Xbox 360 (prototype)
+M_HD=os.environ.get("R3_HD_DATA","/Volumes/Crucial_X8/decomp/rayman3/RaymanXBLA_Extracted/GAMEDATABIN")   # Rayman 3 HD Xbox 360 (prototype ; variable R3_HD_DATA)
 PC='--pc' in sys.argv
 HD='--hd' in sys.argv
 M=M_PC if PC else M_HD if HD else M_MAC

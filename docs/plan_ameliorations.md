@@ -235,6 +235,10 @@ menumap HD, que le jeu charge avant) se charge et se joue 60 s sans erreur ; ima
 4. Limites du prototype : textes du menu illisibles (polices et poignées de textes HD), menus HD non repris,
    correspondance des textes approchée, sons et textures Mac, un seul niveau joué brièvement.
 
+**Jeu complet (14 décembre 2026).** Les 59 niveaux HD se convertissent et se relisent sans erreur ; 10 essais en jeu
+sans plantage ; intégré aux packs (`r3pack.py --jeu=hd`, `packs.md`). Restent les textes, l'ombre des personnages et
+les succès.
+
 **Conclusion provisoire.** Côté IA, le surcoût est petit (recalage d'un identifiant, 4 entrées à écrire d'après le
 `Default.xex`). Côté chargeur, une dizaine de types à variante HD, plus les textures DDS. Le risque restant est
 dans le contenu reconstruit (collision, niveaux modifiés) et dans le moteur HD lui-même (rendu 720p, menus) :

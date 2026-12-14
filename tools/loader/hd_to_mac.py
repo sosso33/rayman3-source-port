@@ -27,7 +27,8 @@ import bisect, os, struct, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'hd')); import dbg  # noqa: E402
 sys.path.insert(0, HERE); import hd_layouts  # noqa: E402
-SRC = '/Volumes/Crucial_X8/decomp/rayman3/RaymanXBLA_Extracted/GAMEDATABIN'
+# dossier GAMEDATABIN de Rayman 3 HD (Xbox 360) : variable R3_HD_DATA, sinon la copie de l'étude
+SRC = os.environ.get('R3_HD_DATA', '/Volumes/Crucial_X8/decomp/rayman3/RaymanXBLA_Extracted/GAMEDATABIN')
 
 PREF = {'eST_State': 80, 'eST_Comport': 256, 'eST_Anim3d': 80, 'eST_TxtFont': 50}
 # (type .dbg, taille HD, début du retrait dans l'instance, longueur retirée, octets à mettre à 0 avant le retrait)
@@ -217,6 +218,10 @@ def main():
     Z = {}
     for zid, rel in enumerate(rels):
         if not os.path.exists(os.path.join(SRC, rel + '.lvl')): continue
+        if os.path.getsize(os.path.join(SRC, rel + '.lvl')) <= 4:     # transition vide (un mot nul, sans .ptr)
+            os.makedirs(os.path.dirname(os.path.join(out, rel)), exist_ok=True)
+            open(os.path.join(out, rel + '.lvl'), 'wb').write(open(os.path.join(SRC, rel + '.lvl'), 'rb').read())
+            continue
         z = Zone(rel); z.id = zid; Z[zid] = z
         z.plan_structures()
         if zid == 0: plan_fix(z)
