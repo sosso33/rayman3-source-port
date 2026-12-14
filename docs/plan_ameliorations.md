@@ -103,13 +103,29 @@ Classées par rapport gain/coût. « S » = quelques heures, « M » = un ou deu
 5. **Sons HD.** Plan détaillé dans `son_hd.md` §6 : import ATRAC3 → FLAC 48 kHz dans le cache, substitution de
    l'échantillon seulement, repères gardés du Mac, 17 sons de longueur différente laissés au Mac.
 
-**Pack combiné (possible, pas obligatoire).** Un script peut assembler, à partir des copies que l'utilisateur lui
-indique (Mac, PC, Xbox 2003, HD Xbox 360/PS3, Better Rayman 3 HD), un pack unique qui prend le meilleur de chaque
-source : par exemple textures du pack ou HD, vidéos HD ou PC, sons HD, `.spc` Xbox, niveaux HD convertis. Le pack
-est écrit dans le dossier de l'utilisateur (jamais dans le dépôt) avec un rapport de provenance par fichier. Intérêt :
-un seul dossier à donner au jeu, des choix faits une fois (ordre de priorité, contrôles de taille et de format), un
-chargement plus simple. À faire seulement quand plusieurs sources se recouvrent vraiment (textures, vidéos) ; tant
-qu'une seule source sert par type de média, la lecture sur place suffit.
+**Pack combiné (possible, pas obligatoire).** Un script assemble, à partir des copies que l'utilisateur lui indique
+(Mac, PC, Xbox 2003, HD Xbox 360/PS3, Better Rayman 3 HD), un pack unique écrit dans son dossier (jamais dans le
+dépôt), avec un rapport de provenance par fichier. Intérêt : un seul dossier à donner au jeu, des choix faits une
+fois (priorités, contrôles de taille, de format et d'orientation). Sources par élément, d'après les comparaisons du
+14 décembre (`xbox_2003.md`, `hd_xbox360.md`, `son_hd.md`, `son_hd_xbox360.md`) :
+
+| Élément | Fidèle (base) | Restauré | Remaster (premier trouvé) | Notes |
+|---|---|---|---|---|
+| Niveaux (`.lvl`/`.ptr`, fixe) | Mac (déc. 2003) | — | Mac ; jeu HD complet plus tard (§4.5) | jamais mélangés fichier par fichier |
+| Réglages par niveau | — | `.spc` Xbox 2003 (étalonnage, glow, textures lumineuses) | idem | lus sur place, déjà branché (`XboxDataDir`) |
+| Textures des niveaux (1 399 noms) | Mac (= PC, mêmes mipmaps, zones transparentes remplies) | Mac + **177 textures Xbox ×2** (personnages surtout) | Better Rayman 3 HD (1 225 plus grandes, sans compression) → HD (DDS) → Xbox ×2 → Mac | même dessin partout ; à l'import : orientation contrôlée (quelques DDS HD retournées), remplissage sous l'alpha nul comme le Mac, mipmaps calculées, compression BC7/BC3 |
+| Icônes des menus (`menu\mnu_*`, 128) | Mac | Mac (Xbox identique) | Better Rayman 3 HD (512) → HD (128 à 512) → Mac | |
+| Cadre de menu `mnu_gen` | Mac (`menupc`, 512) | Mac | HD (1 024) ou Better Rayman 3 HD (1 024) | à comparer à l'œil : découpe identique requise |
+| Polices (`typoray3`, `polices`, `alphabet`, `font1`) | Mac | Mac | HD (`typoray3` 512) → Mac | `polices` et `alphabet` : même taille partout |
+| HUD (`l1`…`l5`, `engmenu`, `overlight`) | Mac | Mac | Mac (aucune source plus fine) | |
+| Écrans de chargement (`loadingb_01…08`, 640×480) | Mac | Mac | Mac ; **option** : Better Rayman 3 HD (3 840×2 160, **redessinés** en 16:9) ou fond unique HD (1 280×720 + barre) | le pack n'agrandit pas : il remplace par de nouvelles images |
+| Écran titre `Rayman3_xx` | Mac (640×480) | Mac | HD (1 280×720, par langue) | |
+| Vidéos | PC Bink 320×400 (mieux que le Mac 320×240) | **Xbox 2003** 640×480 WMV2, son PCM 44,1 kHz non compressé, 5 langues | HD 1 280×720 (12 films, copie Xbox 360 intacte) → Xbox 2003 640×480 (les 9 autres : `balloon`, `brkplier`, `bulb`, `crzplier`, `hammer`, `harry`, `james`, `satyr`, `toilet`) → PC | montages différents : intro 165,8 s (PC/Mac), 158,4 s (Xbox), 156,7 s (HD) ; 25 i/s (Xbox, PC) contre 30 (Mac, HD) ; un film se prend entier (image et pistes de langue d'une même source) |
+| Sons | Mac (PCM 16 bits en mémoire, Ubi ADPCM en flux, 11/22 kHz) | Mac | PS3 (ATRAC3 48 kHz, plan `son_hd.md` §6, 17 sons de longueur différente laissés au Mac) | Xbox 2003 (Xbox ADPCM, mêmes fréquences, sons en mémoire compressés) et Xbox 360 (XMA, mêmes fréquences) : rien de mieux |
+| Nuanceurs, effets | notre rendu | nos réécritures des effets Xbox | idem | rien d'Ubisoft n'est copié |
+
+Le pack combiné vaut surtout pour les textures et les vidéos, où plusieurs sources se recouvrent ; pour le reste
+(une seule source utile par élément), la lecture sur place suffit.
 
 ### 4.2 Effets poussés
 
