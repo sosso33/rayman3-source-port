@@ -284,8 +284,8 @@ void R3FX_vMirrorEnd(void)
 
 /* ---- Gouttes sur l'objectif ---- */
 #define R3FX_C_lNbDrops 60
-#define R3FX_C_lDropCellsX 8                   /* cases de la grille d'une goutte (relief interpolé aux sommets) */
-#define R3FX_C_lDropCellsY 12
+#define R3FX_C_lDropCellsX 16                  /* cases de la grille d'une goutte : un sommet par texel du relief */
+#define R3FX_C_lDropCellsY 24
 #define R3FX_C_lDropVertsX (R3FX_C_lDropCellsX + 1)
 #define R3FX_C_lDropVertsY (R3FX_C_lDropCellsY + 1)
 #define R3FX_C_lDropVerts (R3FX_C_lDropVertsX * R3FX_C_lDropVertsY)
@@ -349,16 +349,42 @@ static void r3fx_vDropsUpdate(uint32_t ulRainDrops)
         r3fx_d.bIdle = 1;
 }
 
-/* relief de la Xbox (0x444c0) : texture 16 × 16, dans le cercle de rayon 8 (cos(πx/16), cos(πy/16)), 0 dehors */
+/* relief de la Xbox (0x444c0) : texture 16 × 16 en V8U8, texel (x, y) dans le cercle (distance entière au point
+ * (8, 8) < 8) : (127 cos(πx/16), 127 cos(πy/16)) tronqués, 0 dehors ; lue en bilinéaire comme le matériel (centres
+ * des texels à +0,5, bords prolongés), rendue dans [-1, 1] */
+static int8_t r3fx_a16_16_2_cBump[16][16][2];
+static void r3fx_vBumpInit(void)
+{
+    static int bDone;
+    if (bDone)
+        return;
+    for (int y = 0; y < 16; y++)
+        for (int x = 0; x < 16; x++) {
+            int lR2 = (x - 8) * (x - 8) + (y - 8) * (y - 8);
+            if ((float)sqrt((double)lR2) < 8.0f) {
+                r3fx_a16_16_2_cBump[y][x][0] = (int8_t)(127.0 * cos(x * 0.19634954084936207));
+                r3fx_a16_16_2_cBump[y][x][1] = (int8_t)(127.0 * cos(y * 0.19634954084936207));
+            }
+        }
+    bDone = 1;
+}
 static void r3fx_vBump(float fTx, float fTy, float *p_fDu, float *p_fDv)
 {
-    float dx = fTx - 8.0f, dy = fTy - 8.0f;
-    if (dx * dx + dy * dy >= 64.0f) {
-        *p_fDu = *p_fDv = 0.0f;
-        return;
+    float fx = fTx - 0.5f, fy = fTy - 0.5f;
+    int x0 = (int)floorf(fx), y0 = (int)floorf(fy);
+    float ax = fx - (float)x0, ay = fy - (float)y0, a2_fOut[2];
+    for (int c = 0; c < 2; c++) {
+        float a4_f[4];
+        for (int k = 0; k < 4; k++) {
+            int x = x0 + (k & 1), y = y0 + (k >> 1);
+            x = x < 0 ? 0 : (x > 15 ? 15 : x);
+            y = y < 0 ? 0 : (y > 15 ? 15 : y);
+            a4_f[k] = (float)r3fx_a16_16_2_cBump[y][x][c] / 127.0f;
+        }
+        a2_fOut[c] = (a4_f[0] * (1.0f - ax) + a4_f[1] * ax) * (1.0f - ay) + (a4_f[2] * (1.0f - ax) + a4_f[3] * ax) * ay;
     }
-    *p_fDu = (float)cos(fTx * 0.19634954f);
-    *p_fDv = (float)cos(fTy * 0.19634954f);
+    *p_fDu = a2_fOut[0];
+    *p_fDv = a2_fOut[1];
 }
 
 void R3FX_vDropsFrame(uint32_t ulBackW, uint32_t ulBackH, uint32_t ulRainDrops, int bPaused)
@@ -370,6 +396,7 @@ void R3FX_vDropsFrame(uint32_t ulBackW, uint32_t ulBackH, uint32_t ulRainDrops, 
     static R3REN_VertexLayout stLayout;
     R3REN_Viewport stFull = {0, 0, 0, 0, 0.0f, 1.0f};
 
+    r3fx_vBumpInit();
     if (!bPaused)
         r3fx_vDropsUpdate(ulRainDrops);
     if (r3fx_d.bIdle || r3fx_d.bFailed || !R3REN_Supports(R3REN_CAP_COPYBACKBUFFER))
