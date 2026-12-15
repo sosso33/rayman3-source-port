@@ -74,6 +74,8 @@ static const r3_tdstSetting r3_a_stSettings[] = {
                          "; XboxDataDir, teinte propre à chaque niveau (fichiers .spc de la Xbox)"},
     {"XboxGlow", "0", "« restauré » : halo des objets lumineux de la version Xbox de 2003 (1) ; avec XboxDataDir\r\n"
                       "; (textures et réglages lus dans le .spc de chaque niveau)"},
+    {"XboxScreenFx", "0", "« restauré » : effets d'écran lancés par les scripts de la version Xbox (contours à la\r\n"
+                          "; libération des cages…) (1)"},
     {"XboxLensDrops", "0", "« restauré » : gouttes d'eau sur l'objectif sous la pluie, comme sur la version Xbox (1)"},
     {"XboxMirrorBlur", "0", "« restauré » : reflets des miroirs et de l'eau rendus à part puis recopiés légèrement flous,\r\n"
                             "; comme sur la version Xbox de 2003 (1)"},

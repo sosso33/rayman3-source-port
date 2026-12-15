@@ -141,10 +141,32 @@ bool alphaPass(float a)
     }
 }
 
+// Filtres d'écran de la Xbox (opérations du portage 200 à 203 sur l'étage 0, r3_render.h) : les 4 étages lisent
+// la même image ; luminance 0,3 / 0,59 / 0,11, intermédiaires bornés à [-1, 1] comme les registres du ps.1.1
+float lum(vec4 c) { return dot(c.rgb, vec3(0.3, 0.59, 0.11)); }
+vec4 xboxFilter(int f)
+{
+    vec4 t0 = texture(uTex0, coord(0, vTex0));
+    if (f == 201) return vec4(vec3(lum(t0)), 1.0);
+    if (f == 202) return vec4(vec3(lum(t0) >= 0.5 ? 1.0 : 0.0), 1.0);
+    if (f == 203) return vec4(1.0 - t0.rgb, 1.0);
+    vec4 t1 = texture(uTex1, coord(1, vTex1)), t2 = texture(uTex2, coord(2, vTex2)), t3 = texture(uTex3, coord(3, vTex3));
+    float l2 = lum(t2);
+    float d1 = clamp(4.0 * (lum(t1) - l2), -1.0, 1.0), d3 = clamp(4.0 * (lum(t3) - l2), -1.0, 1.0);
+    float e = clamp(1.0 - min(4.0 * d1 * d1, 1.0) - min(4.0 * d3 * d3, 1.0), -1.0, 1.0);
+    vec3 base = clamp(vec3(2.0 * l2) + 0.35 * t0.rgb, -1.0, 1.0);
+    return vec4(clamp(e * base, 0.0, 1.0), 1.0);
+}
+
 void main()
 {
     vec4 diff = vDiffuse, cur = vDiffuse, temp = vec4(0.0);
     int fl = cfgFlags();
+    int f0 = cfgColor(0).x;
+    if (f0 >= 200 && f0 <= 203) {
+        outColor = xboxFilter(f0);
+        return;
+    }
     [[unroll]] for (int s = 0; s < 4; s++) {
         ivec4 c = cfgColor(s), a = cfgAlpha(s), t = cfgTex(s);
         if (c.x <= 1)                          // D3DTOP_DISABLE : fin des étages

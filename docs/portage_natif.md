@@ -1822,3 +1822,14 @@ matériel, ± 8 points ; avec 8 × 12 cases et un bord calculé net, le contour 
 seule soumission pour toutes les gouttes. Essai : Swamp_60 (pluie de 100 gouttes par image, ~55 gouttes à l'écran).
 Écart connu : les gouttes sont dessinées sur l'image finie, interface comprise (sur Xbox, avant l'interface ?).
 `R3_XBOX_DROPS_TRACE=1` compte la pluie et les gouttes.
+
+Effets d'écran des scripts de la Xbox (`XboxScreenFx=1`, docs/xbox_rendu.md §4.3) : accroche dans
+`AGO_vAddParticleContd` (sous `R3_NATIVE`) sur les types que le Mac ignore ; pour l'instant le type 5013 (contours
+`Edge2`, à la libération des cages). Rendu : copie de l'image, puis passe plein écran dont l'étage 0 porte une
+opération réservée au portage (`R3REN_TOP_XBOX_EDGE2`, et `GREY`, `BW`, `NEGATIVE` déjà écrites), capacité
+`R3REN_CAP_XBOXFILTERS` (Vulkan : branche de `r3_fixed.frag` ; GXM, null : non). Filtre éteint au changement de
+niveau. `R3_XBOX_SCREENFX_TRACE=1` journalise les effets lancés, `R3_XBOX_SCREENFX_FORCE=200…203` impose un filtre.
+Les effets d'écran (filtre, gouttes, glow) passent maintenant avant la 2D (`R3_vFix2DBegin`) : l'interface n'est
+plus touchée, comme sur Xbox. Gouttes sur l'objectif : fonction coupée de la Xbox (§4.2), option hors fidélité.
+Construction Vita : `vita-elf-create` échouait (« segment 1 overlaps ») quand la fin du code tombait à moins de ses
+tables (~2,8 Ko) de la page des données ; `build_vita.sh` relie alors avec un bourrage en `.rodata`.

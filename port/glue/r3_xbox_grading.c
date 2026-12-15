@@ -321,3 +321,15 @@ int R3XG_bLensDrops(void)
     }
     return iDrops;
 }
+
+/* Effets d'écran de la Xbox lancés par les scripts (filtres) : XboxScreenFx=0|1 (R3_XBOX_SCREENFX) */
+int R3XG_bScreenFx(void)
+{
+    static int iFx = -1;
+    if (iFx < 0) {
+        char szValue[16];
+        r3xg_vSetting("R3_XBOX_SCREENFX", "XboxScreenFx", szValue, sizeof szValue);
+        iFx = atoi(szValue) != 0;
+    }
+    return iFx;
+}

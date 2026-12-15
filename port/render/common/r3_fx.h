@@ -44,6 +44,11 @@ void R3FX_vMirrorEnd(void);
  * Sans copie possible, rien n'est dessiné. */
 void R3FX_vDropsFrame(uint32_t ulBackW, uint32_t ulBackH, uint32_t ulRainDrops, int bPaused);
 
+/* ---- Filtres d'écran de la Xbox (docs/xbox_rendu.md §4.3) ----
+ * L'image en cours est recopiée puis redessinée par le filtre ucOp (R3REN_TOP_XBOX_…), qui la remplace ; rien si le
+ * dorsal ne sait pas (R3REN_CAP_XBOXFILTERS, R3REN_CAP_COPYBACKBUFFER). */
+void R3FX_vScreenFilter(uint32_t ulBackW, uint32_t ulBackH, uint8_t ucOp);
+
 void R3FX_vShutdown(void);
 
 #endif

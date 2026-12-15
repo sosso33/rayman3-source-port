@@ -735,10 +735,14 @@ static float r3d_fBits(ubiU32 v)
 static int r3d_bInFix2D;
 static float r3d_fFix2DScale = 1.0f, r3d_fDrawXScale = 1.0f;
 
+static void r3d_vGlowCompose(r3d_tdstDevice *d);
 void R3_vFix2DBegin(void)
 {
     static int iStretch = -1;
     const r3d_tdstDevice *d = r3d_p_stDevice ? R3D_M_DEV(r3d_p_stDevice) : NULL;
+    /* effets d'écran de la Xbox (filtres, gouttes, glow) : après la 3D, avant la 2D et l'interface, comme sur Xbox */
+    if (d != NULL)
+        r3d_vGlowCompose((r3d_tdstDevice *)d);
     if (iStretch < 0)
         iStretch = GetPrivateProfileIntA("Rayman3", "Stretch2D", 0, "\\Preferences\\Rayman3Port.ini") != 0;
     r3d_bInFix2D = 0;
@@ -1236,6 +1240,24 @@ void R3D_vMirrorEnd(void)
     R3REN_SetViewport((const R3REN_Viewport *)&d->stViewport);
 }
 
+/* ---- Effets d'écran de la Xbox lancés par les scripts (XboxScreenFx ; accroche dans AGO_vAddParticleContd, types
+ * sans effet sur Mac). 5013 : contours (Edge2) allumés si la taille et x de la position sont non nuls, sinon éteints
+ * (filtre 0x2000 de la Xbox, aiguillage vers 0xa780e). Éteints aussi au changement de niveau. ---- */
+int R3XG_bScreenFx(void);
+static ubiU8 r3d_ucScreenFilter;               /* R3REN_TOP_XBOX_… en cours, 0 : aucun */
+char *fn_p_szGetLevelName(void);
+void R3D_vXboxEffect(ubiU32 ulType, const float *p_stPos, const float *p_stVec, float xSize)   /* vecteurs x, y, z */
+{
+    (void)p_stVec;
+    if (R3D_ENV("R3_XBOX_SCREENFX_TRACE"))
+        fprintf(stderr, "[xbox_fx] effet %u : taille %g, position %g %g %g\n", (unsigned)ulType, xSize,
+                p_stPos ? p_stPos[0] : 0.0f, p_stPos ? p_stPos[1] : 0.0f, p_stPos ? p_stPos[2] : 0.0f);
+    if (!R3XG_bScreenFx())
+        return;
+    if (ulType == 5013)
+        r3d_ucScreenFilter = (xSize != 0.0f && p_stPos != NULL && p_stPos[0] != 0.0f) ? R3REN_TOP_XBOX_EDGE2 : 0;
+}
+
 /* ---- Gouttes sur l'objectif (XboxLensDrops ; pluie comptée dans GLI_v_StopDrawingRain, sous R3_NATIVE) ---- */
 int R3XG_bLensDrops(void);
 static ubiU32 r3d_ulRainDrops;
@@ -1251,6 +1273,25 @@ static void r3d_vGlowCompose(r3d_tdstDevice *d)
     int bGlow = R3XG_bGlowParams(&xA, &xB, &ulGen), bDrops = R3XG_bLensDrops();
     ubiU32 ulRain = r3d_ulRainDrops;
     r3d_ulRainDrops = 0;
+    if (R3XG_bScreenFx()) {
+        static char a64_cLevel[64];
+        const char *szLevel = fn_p_szGetLevelName();
+        if (szLevel != NULL && strcmp(szLevel, a64_cLevel) != 0) {   /* changement de niveau : filtres éteints */
+            snprintf(a64_cLevel, sizeof a64_cLevel, "%s", szLevel);
+            r3d_ucScreenFilter = 0;
+        }
+        if (R3D_ENV("R3_XBOX_SCREENFX_FORCE"))  /* mise au point : 200 contours, 201 gris, 202 noir et blanc, 203 négatif */
+            r3d_ucScreenFilter = (ubiU8)atoi(R3D_ENV("R3_XBOX_SCREENFX_FORCE"));
+        if (r3d_ucScreenFilter != 0) {
+            R3FX_vScreenFilter(d->ulWidth, d->ulHeight, r3d_ucScreenFilter);
+            if (!bGlow && !bDrops) {
+                r3d_bLastStateValid = 0;
+                t = d->p_stRenderTarget ? d->p_stRenderTarget->p_vContainer : NULL;
+                R3REN_SetRenderTarget(t ? t->hRen : 0);
+                R3REN_SetViewport((const R3REN_Viewport *)&d->stViewport);
+            }
+        }
+    }
     if (R3D_ENV("R3_XBOX_DROPS_TRACE") && (d->ulFrame % 300) == 0)
         fprintf(stderr, "[xbox_drops] image %u : %u gouttes de pluie\n", (unsigned)d->ulFrame, (unsigned)ulRain);
     if (!bGlow && !bDrops)
@@ -1532,7 +1573,6 @@ static DX8_HRESULT r3d_lPresent(IDirect3DDevice8 *p, const void *a, const void *
     uint64_t ullT0 = R3SYS_TimeMonotonicUs(), ullT1, ullT2;
     (void)a; (void)b; (void)c; (void)dd;
     R3D_M_STAT("Present");
-    r3d_vGlowCompose(d);
     R3PROF_Begin(R3PROF_PRESENTATION);
     R3REN_Present();
     R3PROF_End(R3PROF_PRESENTATION);

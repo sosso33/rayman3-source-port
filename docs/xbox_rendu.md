@@ -117,6 +117,11 @@ Une perturbation directe existe aussi (0x61590, liste parcourue en 0x625c0, posi
 trois cases au hasard dans [−s ; s].
 ### 4.2 `effect1` : gouttes sur l'objectif
 
+**Fonction coupée** : le drapeau qui l'active (0x1f0004) est remis à 0 au changement de niveau (0x41b9d) et à chaque
+passage de 0x9ee20 (`ebx` nul), et rien ne le met à 1 (les deux autres mentions de la valeur sont des identifiants
+d'une table). La version commerciale ne montre donc jamais ces gouttes (vidéo de Swamp_60 sans gouttes). Le portage
+les rétablit en option (`XboxLensDrops`), hors fidélité.
+
 `effect1` (relief `texbem`, nuanceur en 0x4fefdc) sert aux **gouttes d'eau sur l'objectif**. Une table de 60 gouttes
 en coordonnées d'écran (0x4ff0c0, 20 octets par goutte) : à la naissance (0x44640), durée de vie au hasard dans
 [0 ; 99] images, position au hasard dans 640 × 480 ; à chaque image (0x446c0), l'opacité décroît de 255 à 0 sur la
@@ -141,7 +146,21 @@ dessiné par 0x5c9b0) a deux variantes : type 2 (0x5c9d0 : copie de l'image, nua
 intensité et un contraste ; pour le type 1, l'intensité choisit le contraste (0,1 → 0,56 ; 0,2 → 0,5 ; 0,5 → 0,65 ;
 sinon 0,55) et le second réglage est pris négatif. Coupé au changement de niveau (0x8cfe2).
 
-**Déclencheurs.** Filtres et effet réglable sont commandés depuis un grand aiguillage (vers 0xa3b1d–0xa7800) sur
+**Déclencheurs : les types d'effets spéciaux.** L'aiguillage 0xa3a00 est le lanceur d'effets du moteur (numéro,
+position, direction, taille ; équivalent Mac : `AGO_vAddParticleContd`, `src/ago/ago.c`). Les types que le Mac classe
+« sans effet » (5000 à 5013, 7001, 7002, et d'autres plus petits) y sont, sur Xbox, des effets d'écran ; les scripts
+des niveaux, communs, les lancent sur les deux machines. Relevé : 2027 flou de mouvement (intensité = taille) ;
+5002 et 5011 effet réglable (types 2 et 1) ; 5007, 5008, 5010 second effet (0x60780) ; **5013 contours `Edge2`**
+(code 5 de 0x42b70, drapeau 0x2000) si la taille et x de la position sont non nuls, sinon tout est effacé (code 255) ;
+5001, 5004 à 5006, 7001 : rien. Codes de 0x42b70 : 1 négatif, 2 gris, 3 noir et blanc, 4 `Edge1` (0x1000),
+5 `Edge2` (0x2000), 255 effacement. Le répartiteur 0x442da dessine les contours (0x43670 → 0x430c0, 4 lectures aux
+coins à ± ½ point), sinon les gouttes, puis négatif, gris ou noir et blanc (0x43070), puis le flou (bits bas, 0x43a80).
+`Edge2` : e = 1 − min(4·(4ΔL₁)², 1) − min(4·(4ΔL₃)², 1) (luminances 0,3/0,59/0,11 des étages 1 et 3 contre l'étage 2,
+intermédiaires bornés à [−1, 1]) × (2·L₂ + 0,35 × couleur de l'étage 0) : image presque grise, contours sombres.
+Vidéo de la version Xbox : à la libération d'une cage de ptizêtres, l'image passe en contours désaturés pendant
+l'affichage des cages libérées, interface non filtrée (effet appliqué avant la 2D).
+
+**Ancienne note.** Filtres et effet réglable sont commandés depuis un grand aiguillage (vers 0xa3b1d–0xa7800) sur
 des codes 5001, 5010 à 5013, 7001… ; un second effet (0x60780) y est aussi appelé. Ces codes ne figurent pas dans
 notre décompilation Mac : commandes propres à la Xbox, sans doute des procédures de script. **À lire** : nature de
 l'aiguillage, liste des codes, niveaux et scènes qui les emploient.

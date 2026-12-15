@@ -173,7 +173,15 @@ void R3REN_Finish(void);
 /* ---- Capacités facultatives ----
  * Un dorsal qui ne sait pas faire une chose facultative répond 0 et la demande correspondante reste sans effet ;
  * le code commun interroge la capacité plutôt que le dorsal (docs/portage_natif.md). */
-enum { R3REN_CAP_SHAREDEPTH = 1, R3REN_CAP_COPYBACKBUFFER = 2 };
+enum { R3REN_CAP_SHAREDEPTH = 1, R3REN_CAP_COPYBACKBUFFER = 2, R3REN_CAP_XBOXFILTERS = 3 };
+/* Opérations réservées au portage, hors de la plage de Direct3D, pour l'étage 0 (eColorOp) d'un dessin plein écran
+ * dont les 4 étages lisent la même texture (R3REN_CAP_XBOXFILTERS) : filtres d'écran de la version Xbox de 2003
+ * (docs/xbox_rendu.md §4.3). EDGE2 : contours (luminances des étages 1 et 3 comparées à l'étage 2) × (2 × luminance
+ * de l'étage 2 + 0,35 × couleur de l'étage 0) ; GREY, BW (seuil 0,5), NEGATIVE : sur l'étage 0. */
+#define R3REN_TOP_XBOX_EDGE2 200
+#define R3REN_TOP_XBOX_GREY 201
+#define R3REN_TOP_XBOX_BW 202
+#define R3REN_TOP_XBOX_NEGATIVE 203
 int R3REN_Supports(uint32_t eCap);
 /* Recopie l'image en cours du tampon arrière (dessins déjà faits) dans hDst, de même taille, pour la lire comme
  * texture (R3REN_CAP_COPYBACKBUFFER ; sinon sans effet). */

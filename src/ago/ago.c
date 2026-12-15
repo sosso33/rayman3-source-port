@@ -3201,6 +3201,14 @@ static void AGO_fn_vAddType4604(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_s
  * CreateType…AGO), particules AGO2, lumières, jauges, icônes, triangles, fondus, effets d'eau. La position et le
  * vecteur sont copiés au départ (certains types récrivent pourtant les vecteurs de l'appelant). Type inconnu :
  * une particule 0x4010000. */
+#ifdef R3_NATIVE
+/* Portage : types d'effets sans effet sur Mac, qui sont des effets d'écran sur Xbox (filtres, flou : port/glue/d3d8.c,
+ * docs/xbox_rendu.md §4.3) ; sans le réglage XboxScreenFx, rien ne change */
+void R3D_vXboxEffect(ubiU32 ulType, const float *p_xPos, const float *p_xVec, float xSize);
+#define AGO_M_vXboxEffect(ulType, p_stPos, p_stVec, xSize) R3D_vXboxEffect((ulType), &(p_stPos)->xX, &(p_stVec)->xX, (xSize))
+#else
+#define AGO_M_vXboxEffect(ulType, p_stPos, p_stVec, xSize)
+#endif
 void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial,
                            float xSize)
 {
@@ -3706,6 +3714,7 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
     case 3299: case 4500: case 4600: case 4601: case 4603: case 5000: case 5001: case 5002: case 5003: case 5004:
     case 5005: case 5006: case 5007: case 5008: case 5009: case 5010: case 5011: case 5012: case 5013: case 7001:
     case 7002:
+        AGO_M_vXboxEffect(ulType, &stPos, &stVec, xSize);
         break;
     default:
         AGO_vCreatePart(0x4010000, &stPos.xX, NULL, 2.0f, 1.0f, 1.0f, p_vMaterial);
