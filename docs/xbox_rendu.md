@@ -158,7 +158,7 @@ coins à ± ½ point), sinon les gouttes, puis négatif, gris ou noir et blanc (
 `Edge2` : e = 1 − min(4·(4ΔL₁)², 1) − min(4·(4ΔL₃)², 1) (luminances 0,3/0,59/0,11 des étages 1 et 3 contre l'étage 2,
 intermédiaires bornés à [−1, 1]) × (2·L₂ + 0,35 × couleur de l'étage 0) : image presque grise, contours sombres.
 Vidéo de la version Xbox : à la libération d'une cage de ptizêtres, l'image passe en contours désaturés pendant
-l'affichage des cages libérées, interface non filtrée (effet appliqué avant la 2D).
+l'affichage des cages libérées, interface non filtrée (effet appliqué avant la 2D). Le calque bleu additif des versions PC et Mac pour le même moment (`sfx\freeze_back.tga`, 2D plein écran) n'existe pas sur Xbox (absent de son `fix.lvl`) : les contours le remplacent.
 
 **Ancienne note.** Filtres et effet réglable sont commandés depuis un grand aiguillage (vers 0xa3b1d–0xa7800) sur
 des codes 5001, 5010 à 5013, 7001… ; un second effet (0x60780) y est aussi appelé. Ces codes ne figurent pas dans

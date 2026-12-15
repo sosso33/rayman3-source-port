@@ -1829,6 +1829,7 @@ Effets d'écran des scripts de la Xbox (`XboxScreenFx=1`, docs/xbox_rendu.md §4
 opération réservée au portage (`R3REN_TOP_XBOX_EDGE2`, et `GREY`, `BW`, `NEGATIVE` déjà écrites), capacité
 `R3REN_CAP_XBOXFILTERS` (Vulkan : branche de `r3_fixed.frag` ; GXM, null : non). Filtre éteint au changement de
 niveau. `R3_XBOX_SCREENFX_TRACE=1` journalise les effets lancés, `R3_XBOX_SCREENFX_FORCE=200…203` impose un filtre.
+Sur PC et Mac, la libération des cages ajoute à la place un calque bleu additif plein écran en 2D (`sfx\freeze_back.tga`), absent du `fix.lvl` de la Xbox : avec `XboxScreenFx=1` il n'est pas dessiné (sinon, comportement d'origine). `R3_XBOX_SCREENFX_TRACE=1` liste aussi la 2D de la 30e image d'un filtre ([2d]).
 Les effets d'écran (filtre, gouttes, glow) passent maintenant avant la 2D (`R3_vFix2DBegin`) : l'interface n'est
 plus touchée, comme sur Xbox. Gouttes sur l'objectif : fonction coupée de la Xbox (§4.2), option hors fidélité.
 Construction Vita : `vita-elf-create` échouait (« segment 1 overlaps ») quand la fin du code tombait à moins de ses

@@ -1113,6 +1113,7 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
 
 /* Mise au point (R3_TRACE_2D=N) : dessins aux sommets transformés (2D) de l'image N, quatre premiers sommets ; sert
  * à comparer deux plateformes au niveau de la colle, commune aux dorsals de rendu */
+static ubiU32 r3d_ulScreenFilterFrames;       /* images depuis l'allumage du filtre d'écran (R3D_vXboxEffect) */
 static void r3d_vTrace2D(r3d_tdstDevice *d, const R3REN_Draw *st)
 {
     static long lFrame = -2;
@@ -1121,8 +1122,14 @@ static void r3d_vTrace2D(r3d_tdstDevice *d, const R3REN_Draw *st)
     r3d_tdstTexture *t = d->a8_p_vTexture[0];
     if (lFrame == -2)
         lFrame = R3D_ENV("R3_TRACE_2D") ? atol(R3D_ENV("R3_TRACE_2D")) : -1;
-    if (lFrame < 0 || d->ulFrame + 1 != (ubiU32)lFrame || l == NULL || !l->bPreTransformed)
+    /* R3_XBOX_SCREENFX_TRACE : aussi la 2D de la 30e image d'un filtre d'écran de la Xbox */
+    if (!(r3d_ulScreenFilterFrames == 30 && R3D_ENV("R3_XBOX_SCREENFX_TRACE")) &&
+        (lFrame < 0 || d->ulFrame + 1 != (ubiU32)lFrame))
         return;
+    if (l == NULL || !l->bPreTransformed)
+        return;
+    printf("[2d] texture %s, facteur %08x, couleur 2D %d\n", t && t->szName ? t->szName : "-",
+           (unsigned)d->a256_ulRenderState[60], r3d_bInFix2D);
     pa = &l->a_stAttrib[R3REN_ATTR_POSITION];
     pt = &l->a_stAttrib[R3REN_ATTR_TEXCOORD0];
     pc = &l->a_stAttrib[R3REN_ATTR_DIFFUSE];
@@ -1282,6 +1289,7 @@ static void r3d_vGlowCompose(r3d_tdstDevice *d)
         }
         if (R3D_ENV("R3_XBOX_SCREENFX_FORCE"))  /* mise au point : 200 contours, 201 gris, 202 noir et blanc, 203 négatif */
             r3d_ucScreenFilter = (ubiU8)atoi(R3D_ENV("R3_XBOX_SCREENFX_FORCE"));
+        r3d_ulScreenFilterFrames = r3d_ucScreenFilter != 0 ? r3d_ulScreenFilterFrames + 1 : 0;
         if (r3d_ucScreenFilter != 0) {
             R3FX_vScreenFilter(d->ulWidth, d->ulHeight, r3d_ucScreenFilter);
             if (!bGlow && !bDrops) {
@@ -1313,6 +1321,15 @@ static void r3d_vGlowCompose(r3d_tdstDevice *d)
     t = d->p_stRenderTarget ? d->p_stRenderTarget->p_vContainer : NULL;
     R3REN_SetRenderTarget(t ? t->hRen : 0);
     R3REN_SetViewport((const R3REN_Viewport *)&d->stViewport);
+}
+
+/* XboxScreenFx : la version Xbox n'a pas le calque bleu additif plein écran de la libération des cages
+ * (sfx\freeze_back.tga, absent de son fix.lvl) ; elle filtre l'image (contours, R3D_vXboxEffect). Le calque n'est
+ * donc pas dessiné. */
+static int r3d_bXboxSkipsDraw(const r3d_tdstDevice *d)
+{
+    const r3d_tdstTexture *t = d->a8_p_vTexture[0];
+    return t != NULL && t->szName != NULL && R3XG_bScreenFx() && strcmp(t->szName, "sfx\\freeze_back.tga") == 0;
 }
 
 static void r3d_vSubmit(r3d_tdstDevice *d, ubiU32 ePrim, ubiU32 ulPrims, const void *p_vUP, ubiU32 ulStrideUP,
@@ -1352,6 +1369,8 @@ static void r3d_vSubmit(r3d_tdstDevice *d, ubiU32 ePrim, ubiU32 ulPrims, const v
         return;
     r3d_vProbe(d, &st);
     r3d_vTrace2D(d, &st);
+    if (r3d_bXboxSkipsDraw(d))
+        return;
     r3d_vDebugTakeView(d, st.p_stLayout);
     if (r3d_bStatsOn()) {
         const ubiU32 *rs = d->a256_ulRenderState, *t0 = d->a8_32_ulTSS[0], *t1 = d->a8_32_ulTSS[1];
