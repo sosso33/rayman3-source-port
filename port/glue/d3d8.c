@@ -779,6 +779,37 @@ static float r3d_fXScaleOfDraw(const r3d_tdstDevice *d, const R3REN_Draw *st)
     return r3d_fFix2DScale;
 }
 
+/* 2D recadrée : un fond opaque de toute la largeur (menus) laisserait voir, sur les côtés, la couleur d'effacement
+ * de la 3D absente ; les bandes sont alors noires, une fois par image */
+static void r3d_vFix2DBands(const r3d_tdstDevice *d, const R3REN_Draw *st)
+{
+    static ubiU32 ulDoneFrame = ~0u;
+    const R3REN_VertexLayout *l = st->p_stLayout;
+    const R3REN_Attrib *a;
+    float fMin = 1e30f, fMax = -1e30f;
+    int32_t a8_lRect[8];
+    ubiU32 ulBand;
+    if (r3d_fDrawXScale >= 0.999f || d->p_stRenderTarget != d->p_stBackBuffer || d->a256_ulRenderState[27] != 0 ||
+        ulDoneFrame == d->ulFrame || !l->bPreTransformed || st->a2_pvStream[l->a_stAttrib[R3REN_ATTR_POSITION].ucStream] == NULL)
+        return;
+    a = &l->a_stAttrib[R3REN_ATTR_POSITION];
+    for (ubiU32 i = 0; i < st->ulVertexCount; i++) {
+        float x;
+        memcpy(&x, (const ubiU8 *)st->a2_pvStream[a->ucStream] +
+                       (R3_size_t)(st->ulFirstVertex + i) * l->a2_uwStride[a->ucStream] + a->uwOffset, sizeof x);
+        fMin = x < fMin ? x : fMin;
+        fMax = x > fMax ? x : fMax;
+    }
+    if (fMax - fMin < 0.98f * (float)d->ulWidth)
+        return;
+    ulDoneFrame = d->ulFrame;
+    ulBand = (ubiU32)((float)d->ulWidth * (1.0f - r3d_fDrawXScale) * 0.5f + 0.5f);
+    a8_lRect[0] = 0, a8_lRect[1] = 0, a8_lRect[2] = (int32_t)ulBand, a8_lRect[3] = (int32_t)d->ulHeight;
+    a8_lRect[4] = (int32_t)(d->ulWidth - ulBand), a8_lRect[5] = 0;
+    a8_lRect[6] = (int32_t)d->ulWidth, a8_lRect[7] = (int32_t)d->ulHeight;
+    R3REN_Clear(1, 0xFF000000u, 1.0f, 0, 2, a8_lRect);
+}
+
 /* État compact (états de rendu et d'étages de texture du périphérique), textures liées envoyées si modifiées */
 int R3GLUE_bSkipSameState = -1;              /* état identique non renvoyé (R3_STATE_SKIP=0 : toujours ; banc) */
 static R3REN_State r3d_stLastState;          /* dernier état envoyé par r3d_vSendState */
@@ -1385,6 +1416,7 @@ static void r3d_vSubmit(r3d_tdstDevice *d, ubiU32 ePrim, ubiU32 ulPrims, const v
     }
     R3PROF_Begin(R3PROF_DESSINS);
     r3d_fDrawXScale = r3d_fXScaleOfDraw(d, &st);
+    r3d_vFix2DBands(d, &st);
     r3d_vSendState(d);
     R3REN_Submit(&st);
     r3d_vGlowSource(d, &st);

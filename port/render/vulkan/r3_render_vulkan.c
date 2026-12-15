@@ -200,6 +200,8 @@ static struct {
     R3REN_State stState;
     float a_16_fXform[R3REN_XF_COUNT][16];
     R3REN_Viewport stViewport;
+    float fScissorXScale;                    /* 2D recadrée sur écran large (fScreenXScale < 1) : découpe à la bande
+                                              * centrale, comme le bord de l'écran 4:3 ; 0 ou 1 : aucune */
     R3REN_Light a_stLight[R3REN_C_lMaxLights];
     int a_bLightOn[R3REN_C_lMaxLights];
     R3REN_Material stMaterial;
@@ -721,6 +723,13 @@ static void r3v_vSetViewportScissor(void)
         r.extent.width = tw - (uint32_t)r.offset.x;
     if ((uint32_t)r.offset.y + r.extent.height > th)
         r.extent.height = th - (uint32_t)r.offset.y;
+    if (g.fScissorXScale > 0.0f && g.fScissorXScale < 1.0f) {
+        int32_t lLo = (int32_t)((float)tw * (1.0f - g.fScissorXScale) * 0.5f + 0.5f), lHi = (int32_t)tw - lLo;
+        int32_t lX0 = r.offset.x > lLo ? r.offset.x : lLo, lX1 = r.offset.x + (int32_t)r.extent.width;
+        lX1 = lX1 < lHi ? lX1 : lHi;
+        r.offset.x = lX0;
+        r.extent.width = lX1 > lX0 ? (uint32_t)(lX1 - lX0) : 0;
+    }
     vkCmdSetViewport(hCmd, 0, 1, &v);
     vkCmdSetScissor(hCmd, 0, 1, &r);
 }
@@ -1248,6 +1257,13 @@ static void r3v_vSubmit(const R3REN_Draw *d)
     r3v_vBeginPass();
     f = &g.a_stFrame[g.iFrame];
     hCmd = f->hCmd;
+    {
+        float fScale = s->fScreenXScale > 0.0f && s->fScreenXScale < 1.0f ? s->fScreenXScale : 1.0f;
+        if (fScale != (g.fScissorXScale > 0.0f ? g.fScissorXScale : 1.0f)) {
+            g.fScissorXScale = fScale;
+            r3v_vSetViewportScissor();
+        }
+    }
 
     /* pipeline */
     memset(&k, 0, sizeof k);

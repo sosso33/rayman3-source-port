@@ -1834,3 +1834,8 @@ Les effets d'écran (filtre, gouttes, glow) passent maintenant avant la 2D (`R3_
 plus touchée, comme sur Xbox. Gouttes sur l'objectif : fonction coupée de la Xbox (§4.2), option hors fidélité.
 Construction Vita : `vita-elf-create` échouait (« segment 1 overlaps ») quand la fin du code tombait à moins de ses
 tables (~2,8 Ko) de la page des données ; `build_vita.sh` relie alors avec un bourrage en `.rodata`.
+
+2D recadrée sur écran large (`Stretch2D=0`) : le dorsal Vulkan découpe les dessins recadrés (`fScreenXScale` < 1) à
+la bande 4:3 centrale, comme le bord de l'écran d'origine (texte défilant du menu de pause qui débordait) ; un fond
+2D opaque de toute la largeur (menus) fait passer les bandes latérales en noir (au lieu de la couleur d'effacement).
+GXM : pas encore de découpe (à porter).
