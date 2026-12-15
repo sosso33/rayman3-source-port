@@ -55,11 +55,16 @@ import niveaux as NV  # noqa: E402
 import niveaux_hd as NHD  # noqa: E402
 import sources as SRC  # noqa: E402
 import gfio  # noqa: E402
+from PIL import Image  # noqa: E402
 
 PROFILS = ('fidele', 'restaure', 'remaster')
 # Écart moyen maximal (couleurs prémultipliées, sur 255, à la taille du Mac) pour garder une texture d'une autre
 # source : au-delà, c'est un autre dessin (ou une autre disposition), on passe à la source suivante.
 SEUIL_ECART = 20
+# Écart local (gfio.ecart_local, sur 255) au-delà duquel une texture du Mac diffère de celle du PC : Better Rayman 3
+# HD, agrandissement des textures du PC, n'est alors pas pris (menupc\\mnu_gen : touches du Mac, flèches et « esc »,
+# au lieu de « Ctrl left », « Bksp »… ; seule texture concernée sur 1 399 communes, les autres à 0).
+SEUIL_MAC_PC = 10
 # Textures d'une source à ne jamais prendre : disposition différente de celle du Mac.
 EXCLUSIONS = {('hd', 'texts\\typoray3')}   # police de la HD : boutons de manette à la place des symboles du PC
 
@@ -206,16 +211,30 @@ class Pack:
             else: s.avert('pas de source « hd_textures »')
         if s.S.get('xbox'): cands.append(SRC.xbox(s.S['xbox']))
         else: s.avert('pas de source « xbox »')
+        pc = SRC.pc(s.S['pc']) if s.S.get('pc') else {}
+        if s.profil == 'remaster' and not pc: s.avert('pas de source « pc » : textures propres au Mac non détectées')
+        def propre_au_mac(k, ref):                   # le Mac diffère du PC : Better Rayman 3 HD reprend le PC
+            p = pc.get(k)
+            if p is None: return False
+            try:
+                b = gfio.premultiplie(p.image().resize(ref.size, Image.BOX))
+                return gfio.ecart_local(gfio.premultiplie(ref), b) > SEUIL_MAC_PC
+            except Exception:
+                return False
         dst = os.path.join(s.out, 'remplacements', 'tex32')
         prov = {}; stats = {}; rejets = {}
         for k, m in sorted(mac.items()):
-            ref = None; retenu = None
+            ref = None; retenu = None; mac_seul = None
             for c in cands:
                 t = c.get(k)
                 if t is None or t.w * t.h <= m.w * m.h or (t.source, k) in EXCLUSIONS: continue
                 try:
                     ref = ref or m.image()
-                    im, flip, ecart = gfio.orienter(t.image(), ref)
+                    if t.source == 'br3hd':
+                        if mac_seul is None: mac_seul = propre_au_mac(k, ref)
+                        if mac_seul:
+                            rejets.setdefault(k, []).append('br3hd : texture du PC, différente de celle du Mac'); continue
+                    im, flip, ecart, _ = gfio.orienter(t.image(), ref)
                 except Exception as x:
                     rejets.setdefault(k, []).append(f'{t.source} : {x}'); continue
                 if ecart > SEUIL_ECART:              # autre dessin : source suivante
@@ -238,7 +257,7 @@ class Pack:
             if len(prov) % 100 == 0: print(f'  {len(prov)} textures…')
         if rejets: print(f'  sources écartées (autre dessin ou erreur) pour {len(rejets)} textures')
         s.rapport['elements']['textures'] = dict(par_source=stats, total=len(prov), detail=prov, rejets=rejets,
-                                                  seuil_ecart=SEUIL_ECART, exclusions=sorted(f'{a}:{b}' for a, b in EXCLUSIONS),
+                                                  seuil_ecart=SEUIL_ECART, seuil_mac_pc=SEUIL_MAC_PC, exclusions=sorted(f'{a}:{b}' for a, b in EXCLUSIONS),
                                                   note='lues par le crochet de textures du portage (à écrire, plan §5.3)')
         print(f'textures remplaçantes : {stats}')
 

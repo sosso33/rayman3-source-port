@@ -8,12 +8,14 @@ chaque canal (B, G, R, A), les points de TOUTE la chaîne de niveaux (niveau 0 d
 Préparation d'une texture importée (Xbox, HD, packs), comme les textures du Mac :
   - orientation : celle qui ressemble le plus à la texture d'origine réduite (quelques DDS HD sont retournées) ;
   - remplissage des points transparents (alpha nul) par les couleurs voisines (le Mac l'a fait sur 108 textures :
-    pas de liseré sombre au filtrage ni dans les mipmaps) : pyramide « tirer-pousser » ;
+    pas de liseré sombre au filtrage ni dans les mipmaps) : pyramide « tirer-pousser », limitée à une lisière autour
+    des points visibles ; plus loin, les couleurs de la source restent (certaines textures sont dessinées en opaque et
+    montrent ce qui est sous l'alpha nul : fond de pierre du menu, menupc\\mnu_gen) ;
   - mipmaps calculées par moyenne de 2 × 2 (couleur et alpha séparément, comme les données d'origine).
 """
 import os, re, struct, sys
 
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image, ImageChops, ImageFilter, ImageStat
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'donnees'))
 import gf as _gf  # noqa: E402
@@ -77,8 +79,12 @@ def ecrire(im, bpp):
     return struct.pack('<IIIBBB', 8888 if bpp == 4 else 888, w, h, bpp, len(levels), mk) + body
 
 
-def remplir_transparent(im):
-    """Points d'alpha nul recolorés par les voisins (pyramide tirer-pousser) ; points visibles inchangés."""
+LISIERE = 8   # points (niveau 0) recolorés au-delà du bord visible : de quoi couvrir les mipmaps proches
+
+
+def remplir_transparent(im, lisiere=LISIERE):
+    """Points d'alpha nul à moins de « lisiere » points (environ) d'un point visible recolorés par les voisins
+    (pyramide tirer-pousser) ; points visibles et points d'alpha nul plus éloignés inchangés."""
     a = im.getchannel('A')
     if a.getextrema()[0] > 0: return im                     # aucun point transparent
     if a.getextrema()[1] == 0: return im                    # tout transparent : rien à prolonger
@@ -93,7 +99,11 @@ def remplir_transparent(im):
         up = cur.resize(lv.size, Image.BILINEAR); up.putalpha(255)
         cur = Image.alpha_composite(up, lv)
     out = cur.convert('RGB').convert('RGBA'); out.putalpha(a)
-    vis = Image.composite(im, out, mask)                    # couleurs d'origine là où alpha > 0
+    # lisière : cases de lisiere × lisiere contenant un point visible, élargies d'une case
+    w, h = im.size; cw, ch = max(1, w // lisiere), max(1, h // lisiere)
+    pres = mask.resize((cw, ch), Image.BOX).point(lambda v: 255 if v > 0 else 0).filter(ImageFilter.MaxFilter(3))
+    garde = ImageChops.lighter(mask, ImageChops.invert(pres.resize((w, h), Image.NEAREST)))   # visible ou loin
+    vis = Image.composite(im, out, garde)                   # couleurs d'origine là où alpha > 0 et loin du bord
     return vis
 
 
@@ -107,14 +117,28 @@ def premultiplie(im):
     return ImageChops.multiply(im.convert('RGB'), Image.merge('RGB', (a, a, a)))
 
 
+def ecart_local(a, b, grille=16):
+    """Plus grand écart moyen (sur 255) des cases d'une grille × grille : une petite zone redessinée (étiquettes de
+    touches du PC à la place de celles du Mac) passe sous l'écart moyen de toute l'image."""
+    d = ImageChops.difference(a.convert('RGB'), b.convert('RGB'))
+    w, h = d.size; m = 0.0
+    for j in range(grille):
+        for i in range(grille):
+            box = (i * w // grille, j * h // grille, max(i * w // grille + 1, (i + 1) * w // grille),
+                   max(j * h // grille + 1, (j + 1) * h // grille))
+            m = max(m, sum(ImageStat.Stat(d.crop(box)).mean[:3]) / 3)
+    return m
+
+
 def orienter(im, ref):
     """im retournée verticalement si elle ressemble ainsi davantage à ref (couleurs prémultipliées, à la taille de
-    ref). Rend (image, retournée ?, écart moyen sur 255)."""
+    ref). Rend (image, retournée ?, écart moyen sur 255, écart local sur 255 : ecart_local)."""
     r = premultiplie(ref)
     def red(x): return premultiplie(x.resize(ref.size, Image.BOX))
-    d0 = _ecart(red(im), r); d1 = _ecart(red(im.transpose(Image.FLIP_TOP_BOTTOM)), r)
-    if d1 + 0.5 < d0: return im.transpose(Image.FLIP_TOP_BOTTOM), True, d1
-    return im, False, d0
+    i0, i1 = red(im), red(im.transpose(Image.FLIP_TOP_BOTTOM))
+    d0 = _ecart(i0, r); d1 = _ecart(i1, r)
+    if d1 + 0.5 < d0: return im.transpose(Image.FLIP_TOP_BOTTOM), True, d1, ecart_local(i1, r)
+    return im, False, d0, ecart_local(i0, r)
 
 
 def a_alpha(im):
