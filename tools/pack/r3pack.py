@@ -45,11 +45,13 @@ convertir.
 
 Sortie (dossier de données pour R3_DATA_DIR) :
   GAMEDATABIN/            niveaux (ordre choisi), archives de textures et de vignettes, sons (World/Sound), et en
-                          restauré/remaster les .spc de la Xbox (<niveau>/<niveau>.spc : XboxDataDir=DOSSIER)
+                          restauré/remaster/vita les .spc de la Xbox (<niveau>/<niveau>.spc, lus quand XboxDataDir est vide)
   drivers/, Videos/       copiés du Mac
   films/                  films choisis (lus en premier par le portage : port/video/common/r3_movie.c)
   remplacements/tex32/    textures remplaçantes (GF, mipmaps, zones transparentes remplies) — lues par le crochet de
   remplacements/vignette/ textures du portage (plan §5.3, à écrire) ; sans lui, le jeu garde les archives
+  reglages_pack.ini       sauf en fidèle : effets Xbox (et TexturesAlpha32 en vita) activés, sans écraser les choix
+                          de l'utilisateur (lu quand son Rayman3Port.ini ne donne pas la clé ; port/win32_config.c)
   pack.json               provenance de chaque élément, options, avertissements
 Données d'Ubisoft et de tiers : le pack va dans un dossier de l'utilisateur, jamais dans le dépôt.
 """
@@ -177,8 +179,22 @@ class Pack:
             for f in spc:
                 dd = SRC.trouver(os.path.join(s.out, 'GAMEDATABIN'), d) or os.path.join(s.out, 'GAMEDATABIN', d.lower())
                 s.copier(os.path.join(p, f), os.path.join(dd, f.lower())); n += 1
-        s.rapport['elements']['reglages'] = dict(source='xbox', fichiers=n, usage='XboxGrading=1, XboxDataDir=<pack>')
+        s.rapport['elements']['reglages'] = dict(source='xbox', fichiers=n, usage='XboxGrading=1, XboxGlow=1 (XboxDataDir vide)')
         print(f'réglages .spc : {n}')
+
+    # -- réglages du portage activés par le pack (port/win32_config.c : reglages_pack.ini, lu après ceux de l'utilisateur)
+    def ini(s):
+        cles = dict(XboxGrading=1, XboxGlow=1, XboxScreenFx=1, XboxLensDrops=1, XboxMirrorBlur=1)
+        if s.profil == 'vita': cles['TexturesAlpha32'] = 1
+        if 'reglages' not in s.rapport['elements']:
+            cles.pop('XboxGrading'); s.avert('pas de .spc : XboxGrading non activé (XboxGlow garde ses défauts)')
+        texte = ('; Réglages activés par le pack (profil %s) : le portage les lit quand le fichier de l\'utilisateur\r\n'
+                 '; (Preferences/Rayman3Port.ini) ne donne pas la clé, et les reprend en le créant. XboxDataDir vide :\r\n'
+                 '; les .spc du pack (GAMEDATABIN/<niveau>/).\r\n[Rayman3]\r\n' % s.profil)
+        texte += ''.join(f'{k}={v}\r\n' for k, v in cles.items())
+        with open(os.path.join(s.out, 'reglages_pack.ini'), 'w', encoding='utf-8', newline='') as f: f.write(texte)
+        s.rapport['elements']['ini'] = dict(fichier='reglages_pack.ini', cles=cles)
+        print('réglages du pack : ' + ', '.join(cles))
 
     # -- textures remplaçantes --
     def textures_hd(s):
@@ -382,6 +398,7 @@ def main():
             P.avert('écrans remplaçants : pas encore lus par le jeu (remplacements/vignette), écrans du Mac gardés')
         else: P.ecrans(o.get('ecrans', 'mac'))
     if 'films' not in sans: P.films()
+    if o['profil'] != 'fidele' and 'ini' not in sans: P.ini()
     if o['profil'] == 'remaster': P.avert('sons HD (PS3) pas encore importés : sons du Mac (docs/son_hd.md §6)')
     P.rapport['duree_s'] = round(time.time() - t0)
     json.dump(P.rapport, open(os.path.join(sortie, 'pack.json'), 'w'), indent=1, ensure_ascii=False)

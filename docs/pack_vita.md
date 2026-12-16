@@ -34,6 +34,11 @@ Construction (`r3pack.py --profil=vita --jobs=4 --verifier`) : 59 niveaux conver
 59 `.spc` ; 22 films (HD 11, Xbox 9, Mac 2) ; 1,6 Go ; environ 1 h 40, surtout les films. Essai sous Vita3K
 (`R3_VITA_DATA=<pack> tools/native/vita3k_jeu.sh`) : ordre petit-boutiste détecté, 60 images/s, aucun échec de libgxm.
 
+Le pack contient `reglages_pack.ini`, qui active les effets Xbox (`XboxGrading`, `XboxGlow`, `XboxScreenFx`,
+`XboxLensDrops`, `XboxMirrorBlur`) et `TexturesAlpha32`. Le portage le lit quand le `Rayman3Port.ini` de
+l'utilisateur ne donne pas la clé. `XboxDataDir` peut rester vide : les `.spc` sont pris dans le pack. Essai sous
+Vita3K, Swamp_60 : `.spc` du pack lus (gamma 0,75, glow 0,2 ± 0,1), 57 images/s, ini de l'utilisateur intact.
+
 ## Plus tard : demande du travail dans le moteur
 
 1. **Invites de manette PlayStation.** Le Mac montre Échap et les flèches. Rayman 3 HD (PS3) a la police

@@ -12,6 +12,10 @@
  * (R3_bIniOverride, appelé par port/glue/r3_glue.c) : la valeur donnée est rendue à la lecture à la place de celle du
  * fichier, qui n'est pas modifié ; si le jeu écrit lui-même la clé pendant la partie (menu des options, plein
  * écran), son écriture l'emporte.
+ *
+ * Réglages d'un pack (reglages_pack.ini, section [Rayman3], à la racine des données, R3SYS_DataDir) : une clé absente
+ * du fichier de l'utilisateur y est cherchée avant la valeur par défaut, et le fichier créé au premier lancement en
+ * reprend les valeurs. Le pack active ainsi ses améliorations sans jamais écraser un choix de l'utilisateur.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -26,6 +30,7 @@
 #define R3_C_szPortIni "Rayman3Port.ini"
 #define R3_C_szPortIniPath "\\Preferences\\Rayman3Port.ini"
 #define R3_C_szPortSection "Rayman3"
+#define R3_C_szPackIni "reglages_pack.ini"
 
 /* ---- Remplacements de la ligne de commande (--set Clé=Valeur) ---- */
 #define R3_C_lMaxOverrides 32
@@ -81,7 +86,8 @@ static const r3_tdstSetting r3_a_stSettings[] = {
     {"XboxLensDrops", "0", "« restauré » : gouttes d'eau sur l'objectif sous la pluie, comme sur la version Xbox (1)"},
     {"XboxMirrorBlur", "0", "« restauré » : reflets des miroirs et de l'eau rendus à part puis recopiés légèrement flous,\r\n"
                             "; comme sur la version Xbox de 2003 (1)"},
-    {"XboxDataDir", "", "dossier d'une extraction de la version Xbox (celui qui contient gamedatabin) : lu, jamais copié"},
+    {"XboxDataDir", "", "dossier d'une extraction de la version Xbox (celui qui contient gamedatabin) : lu, jamais copié ;\r\n"
+                        "; vide : les .spc rangés dans les données du jeu par un pack"},
     {"TexturesAlpha32", R3_C_szDefaultAlpha32, "en 16 bits : textures à dégradé de transparence (brumes, fumées, ombres)\r\n"
                        "; lues dans tex32.cnt (1), l'alpha 4 bits de tex16 marquant leurs bords ; 0 : comme à l'origine"},
     {"TexturePack", "1", "textures remplaçantes d'un pack (dossier « remplacements » des données) : 1 si présentes"},
@@ -189,6 +195,33 @@ static int r3_bIniFind(const char *szText, const char *szSection, const char *sz
     return 0;
 }
 
+/* Valeur de szKey dans les réglages du pack (reglages_pack.ini des données) ; 1 si trouvée. Seulement pour le
+ * fichier des réglages du portage, section [Rayman3]. */
+static int r3_bPackFind(const char *szSection, const char *szKey, const char *szFileName, char *szValue, size_t ulSize)
+{
+    static char *s_szPack;
+    static int s_bRead;
+    if (szSection == NULL || szKey == NULL || strcasecmp(szSection, R3_C_szPortSection) != 0 ||
+        !r3_bIsPortIni(szFileName))
+        return 0;
+    if (!s_bRead) {
+        char szHost[R3_C_ulMaxPath];
+        R3SYS_File *f;
+        s_bRead = 1;
+        snprintf(szHost, sizeof szHost, "%s%c%s", R3SYS_DataDir(), R3SYS_PathSeparator(), R3_C_szPackIni);
+        f = R3SYS_FileOpen(szHost, "rb");
+        if (f != NULL) {
+            size_t n;
+            s_szPack = malloc(R3_C_ulMaxIni + 1);
+            n = R3SYS_FileRead(f, s_szPack, R3_C_ulMaxIni);
+            s_szPack[n] = '\0';
+            R3SYS_FileClose(f);
+            fprintf(stderr, "[réglages] réglages du pack : %s\n", szHost);
+        }
+    }
+    return s_szPack != NULL && r3_bIniFind(s_szPack, R3_C_szPortSection, szKey, szValue, ulSize);
+}
+
 uint32_t GetPrivateProfileStringA(const char *szSection, const char *szKey, const char *szDefault, char *szResult,
                                   uint32_t ulSize, const char *szFileName)
 {
@@ -204,6 +237,8 @@ uint32_t GetPrivateProfileStringA(const char *szSection, const char *szKey, cons
     szText = r3_szReadAll(szFileName, szHost, sizeof szHost);
     bFound = szText && szSection && szKey && r3_bIniFind(szText, szSection, szKey, szResult, ulSize);
     free(szText);
+    if (!bFound && ulSize)
+        bFound = r3_bPackFind(szSection, szKey, szFileName, szResult, ulSize);
     if (!bFound && ulSize) {
         /* szDefault peut être szResult lui-même (src/gam/gam_load.c) */
         if (szDefault == NULL)
@@ -226,6 +261,8 @@ uint32_t GetPrivateProfileIntA(const char *szSection, const char *szKey, int32_t
     szText = r3_szReadAll(szFileName, szHost, sizeof szHost);
     bFound = szText && r3_bIniFind(szText, szSection, szKey, szValue, sizeof szValue);
     free(szText);
+    if (!bFound)
+        bFound = r3_bPackFind(szSection, szKey, szFileName, szValue, sizeof szValue);
     return bFound ? (uint32_t)strtol(szValue, NULL, 10) : (uint32_t)lDefault;
 }
 
@@ -342,10 +379,13 @@ void R3_vIniCreateDefaults(void)
                               "être remplacée pour un\r\n; seul lancement : r3 --set Clé=Valeur (r3 --help).\r\n"
                               "[%s]\r\n", R3_C_szPortSection);
         for (size_t i = 0; i < sizeof r3_a_stSettings / sizeof r3_a_stSettings[0]; i++) {
+            char szPack[512];
+            int bPack = r3_bPackFind(R3_C_szPortSection, r3_a_stSettings[i].szKey, R3_C_szPortIniPath, szPack,
+                                     sizeof szPack);
             if (r3_a_stSettings[i].szComment != NULL)
                 n += (size_t)snprintf(szOut + n, ulCap - n, "; %s\r\n", r3_a_stSettings[i].szComment);
             n += (size_t)snprintf(szOut + n, ulCap - n, "%s=%s\r\n", r3_a_stSettings[i].szKey,
-                                  r3_a_stSettings[i].szDefault);
+                                  bPack ? szPack : r3_a_stSettings[i].szDefault);
         }
         f = R3SYS_FileOpen(szHost, "wb");
         if (f != NULL) {

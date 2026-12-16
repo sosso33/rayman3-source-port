@@ -14,7 +14,8 @@
  * Réglages (Rayman3Port.ini, section [Rayman3], ou variables d'environnement) :
  *   XboxGrading=0|1      (R3_XBOX_GRADING)   0 par défaut : rien ne change
  *   XboxDataDir=DOSSIER  (R3_XBOX_DATA_DIR)  extraction de la version Xbox : le dossier qui contient « gamedatabin »,
- *                                            ou ce dossier lui-même ; les .spc y sont lus, jamais copiés
+ *                                            ou ce dossier lui-même ; les .spc y sont lus, jamais copiés ; vide :
+ *                                            les données du jeu (pack qui contient les .spc)
  * R3_XBOX_GRADING_TRACE=1 : niveau, fichier trouvé et valeurs, sur la sortie d'erreur. */
 /* sans les en-têtes du jeu : r3_port.h redirige fopen vers ses archives, ici on lit un fichier de l'hôte */
 #include "../sys/r3_sys.h"
@@ -48,6 +49,14 @@ static void r3xg_vSetting(const char *szEnv, const char *szKey, char *szOut, uin
         snprintf(szOut, ulSize, "%s", s);
     else
         GetPrivateProfileStringA("Rayman3", szKey, "", szOut, ulSize, R3XG_C_szPrefs);
+}
+
+/* Dossier des .spc : XboxDataDir, sinon les données du jeu (un pack y range les .spc, GAMEDATABIN/<niveau>/) */
+static void r3xg_vDataDir(void)
+{
+    r3xg_vSetting("R3_XBOX_DATA_DIR", "XboxDataDir", r3xg_szDataDir, sizeof r3xg_szDataDir);
+    if (r3xg_szDataDir[0] == '\0')
+        snprintf(r3xg_szDataDir, sizeof r3xg_szDataDir, "%s", R3SYS_DataDir());
 }
 
 /* Entrée szName de szDir, casse ignorée (fichier ou dossier selon bWantDir) ; 1 et le chemin dans szOut si trouvée */
@@ -178,7 +187,7 @@ void R3N_fn_vXboxGradeRLI(ubiU32 *d_ulColors, ubiU32 ulNb)
         const char *szTrace = getenv("R3_XBOX_GRADING_TRACE");
         r3xg_vSetting("R3_XBOX_GRADING", "XboxGrading", szValue, sizeof szValue);
         r3xg_iEnabled = atoi(szValue) != 0;
-        r3xg_vSetting("R3_XBOX_DATA_DIR", "XboxDataDir", r3xg_szDataDir, sizeof r3xg_szDataDir);
+        r3xg_vDataDir();
         r3xg_bTrace = szTrace != NULL && szTrace[0] == '1';
     }
     if (!r3xg_iEnabled || d_ulColors == NULL)
@@ -267,7 +276,7 @@ int R3XG_bGlowParams(float *p_xA, float *p_xB, ubiU32 *p_ulGen)
         r3xg_vSetting("R3_XBOX_GLOW", "XboxGlow", szValue, sizeof szValue);
         r3xg_iGlow = atoi(szValue) != 0;
         if (r3xg_szDataDir[0] == '\0')
-            r3xg_vSetting("R3_XBOX_DATA_DIR", "XboxDataDir", r3xg_szDataDir, sizeof r3xg_szDataDir);
+            r3xg_vDataDir();
     }
     if (!r3xg_iGlow)
         return 0;
