@@ -45,11 +45,13 @@ typedef struct r3_tdstSetting {
 #define R3_C_szDefaultHeight "544"
 #define R3_C_szDefaultDepth "16"
 #define R3_C_szDefaultFullScreen "1"
+#define R3_C_szDefaultAlpha32 "1"
 #else
 #define R3_C_szDefaultWidth "1024"
 #define R3_C_szDefaultHeight "768"
 #define R3_C_szDefaultDepth "32"
 #define R3_C_szDefaultFullScreen "0"
+#define R3_C_szDefaultAlpha32 "0"
 #endif
 static const r3_tdstSetting r3_a_stSettings[] = {
     {"Width", R3_C_szDefaultWidth, "résolution en points et profondeur des couleurs (16 ou 32 : textures tex16 ou tex32) ;\r\n"
@@ -80,6 +82,8 @@ static const r3_tdstSetting r3_a_stSettings[] = {
     {"XboxMirrorBlur", "0", "« restauré » : reflets des miroirs et de l'eau rendus à part puis recopiés légèrement flous,\r\n"
                             "; comme sur la version Xbox de 2003 (1)"},
     {"XboxDataDir", "", "dossier d'une extraction de la version Xbox (celui qui contient gamedatabin) : lu, jamais copié"},
+    {"TexturesAlpha32", R3_C_szDefaultAlpha32, "en 16 bits : textures à dégradé de transparence (brumes, fumées, ombres)\r\n"
+                       "; lues dans tex32.cnt (1), l'alpha 4 bits de tex16 marquant leurs bords ; 0 : comme à l'origine"},
     {"TexturePack", "1", "textures remplaçantes d'un pack (dossier « remplacements » des données) : 1 si présentes"},
 };
 

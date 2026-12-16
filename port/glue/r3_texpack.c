@@ -64,11 +64,53 @@ void R3TEX_vCount(const char *szName, uint32_t ulOldW, uint32_t ulOldH, uint32_t
                 (unsigned)ulNewH);
 }
 
+/* TexturesAlpha32 (R3_TEX_ALPHA32) : en 16 bits, textures à dégradé de transparence lues dans tex32.cnt
+ * (GLI_fn_vAlpha32, src/gli/gli_tex.c) */
+static int r3tp_iAlpha32 = -1;
+static unsigned long r3tp_ulAlpha32;
+static unsigned long long r3tp_ullAlpha32Bytes;
+
+int R3TEX_bAlpha32Enabled(void)
+{
+    if (r3tp_iAlpha32 < 0) {
+        char szValue[16] = "0";
+        const char *s = getenv("R3_TEX_ALPHA32");
+#if defined(__vita__)
+        const char *szDefault = "1";
+#else
+        const char *szDefault = "0";
+#endif
+        if (s != NULL)
+            snprintf(szValue, sizeof szValue, "%s", s);
+        else
+            GetPrivateProfileStringA("Rayman3", "TexturesAlpha32", szDefault, szValue, sizeof szValue,
+                                     "Rayman3Port.ini");
+        r3tp_iAlpha32 = atoi(szValue) != 0;
+        if (getenv("R3_TEXPACK_TRACE") != NULL && getenv("R3_TEXPACK_TRACE")[0] == '1')
+            r3tp_bTrace = 1;
+    }
+    return r3tp_iAlpha32;
+}
+
+void R3TEX_vCountAlpha32(const char *szName, uint32_t ulW, uint32_t ulH, uint32_t ulBytes)
+{
+    r3tp_ulAlpha32++;
+    r3tp_ullAlpha32Bytes += ulBytes;
+    if (r3tp_bTrace)
+        fprintf(stderr, "[tex] %s : %ux%u lue en 32 bits (dégradé de transparence)\n", szName, (unsigned)ulW,
+                (unsigned)ulH);
+}
+
 /* Bilan cumulé (appelé à la fin de chaque envoi de textures) */
 void R3TEX_vReport(void)
 {
-    static unsigned long ulLast = (unsigned long)-1;
+    static unsigned long ulLast = (unsigned long)-1, ulLastAlpha32 = (unsigned long)-1;
 
+    if (r3tp_ulAlpha32 != ulLastAlpha32 && r3tp_ulAlpha32 != 0) {
+        ulLastAlpha32 = r3tp_ulAlpha32;
+        fprintf(stderr, "[tex] %lu textures à dégradé de transparence lues en 32 bits (%.1f Mo d'images)\n",
+                r3tp_ulAlpha32, (double)r3tp_ullAlpha32Bytes / (1024.0 * 1024.0));
+    }
     if (r3tp_iEnabled <= 0 || r3tp_ulReplaced == ulLast)
         return;
     ulLast = r3tp_ulReplaced;

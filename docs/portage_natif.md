@@ -1851,3 +1851,12 @@ opérations 200 à 203 de l'étage 0 donnent un nuanceur de points à part (mêm
 bleu des cages n'est retiré que si le dorsal sait filtrer (copie et filtres), sinon l'effet d'origine reste.
 Vita3K, Swamp_60, tous les effets : environ 56 images/s ; filtre des cages vérifié à l'écran. Reste : le glow
 change de cible à chaque source (Wood_10 : environ 32 scènes par image au lieu de 5), à regrouper pour la console.
+
+Textures à dégradé de transparence en 16 bits (`TexturesAlpha32`, `R3_TEX_ALPHA32` ; défaut 1 sur Vita, 0 ailleurs) :
+`tex16.cnt` range les textures transparentes en A4R4G4B4 (16 niveaux d'alpha). Les sprites de brume
+(`sfx\brum_spritegen`, tournés vers la caméra par le moteur d'origine, `GLI_vStartDrawWorldSpriteList`) y perdent leur
+lisière douce (alpha 1 à 15 sur 255 en 32 bits) : leurs bords se voient et balaient l'écran quand la caméra tourne. À
+l'envoi au pilote (`GLI_fn_vAlpha32`, src/gli/gli_tex.c, sous `R3_NATIVE`), une texture A4R4G4B4 dont l'image de
+`tex32.cnt` a au moins 10 % de points semi-transparents est prise dans `tex32.cnt` (même taille, mêmes réductions).
+Relevé : 843 textures 4444 dans `tex16.cnt`, 370 à dégradé. Swamp_60 : 62 textures (brume, fumées, ombres, police,
+fonds de menus), 7,8 Mo d'images ; Vita3K : mémoire vidéo 22 → 28,5 Mo sur 64, cadence inchangée.
