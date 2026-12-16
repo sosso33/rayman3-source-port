@@ -56,7 +56,8 @@ typedef struct R3G_FsKey {
     uint8_t eFog;                  /* 0 aucun, 1 facteur du sommet, 2 de table (mode eFogMode) */
     uint8_t eFogMode;              /* D3DFOG_EXP 1, EXP2 2, LINEAR 3 */
     uint8_t eAlphaFunc;            /* D3DCMP_… ; 0 ou 8 : aucun rejet */
-    uint8_t a2_ucPad[2];
+    uint8_t bClipX;                /* 2D recadrée sur écran large : points hors de la bande 4:3 rejetés (uClip) */
+    uint8_t ucPad;
 } R3G_FsKey;
 
 /* Source Cg d'un nuanceur (écrit dans szOut, ulSize octets) ; rend la longueur */
@@ -64,6 +65,8 @@ size_t R3G_ulWriteVertexSource(const R3G_VsKey *k, char *szOut, size_t ulSize);
 size_t R3G_ulWriteFragmentSource(const R3G_FsKey *k, char *szOut, size_t ulSize);
 /* Nuanceurs d'effacement : position en coordonnées normalisées et profondeur, couleur uniforme */
 extern const char R3G_szClearVertex[], R3G_szClearFragment[];
+/* Nuanceurs de recopie de l'image : position normalisée et coordonnées de texture */
+extern const char R3G_szCopyVertex[], R3G_szCopyFragment[];
 
 /* Programme compilé (SceGxmProgram, alloué par malloc) pour le source donné : cache sur la carte mémoire, sinon
  * compilateur de la console. NULL si impossible (message une fois). bFragment : profil des points. */

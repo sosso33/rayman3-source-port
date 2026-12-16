@@ -1356,11 +1356,17 @@ static void r3d_vGlowCompose(r3d_tdstDevice *d)
 
 /* XboxScreenFx : la version Xbox n'a pas le calque bleu additif plein écran de la libération des cages
  * (sfx\freeze_back.tga, absent de son fix.lvl) ; elle filtre l'image (contours, R3D_vXboxEffect). Le calque n'est
- * donc pas dessiné. */
+ * donc pas dessiné, si le dorsal sait faire les filtres (copie de l'image et opérations Xbox) ; sinon il reste,
+ * comme à l'origine, pour ne pas perdre l'effet. */
 static int r3d_bXboxSkipsDraw(const r3d_tdstDevice *d)
 {
+    static int iFilters = -1;
     const r3d_tdstTexture *t = d->a8_p_vTexture[0];
-    return t != NULL && t->szName != NULL && R3XG_bScreenFx() && strcmp(t->szName, "sfx\\freeze_back.tga") == 0;
+    if (t == NULL || t->szName == NULL || !R3XG_bScreenFx() || strcmp(t->szName, "sfx\\freeze_back.tga") != 0)
+        return 0;
+    if (iFilters < 0)
+        iFilters = R3REN_Supports(R3REN_CAP_XBOXFILTERS) && R3REN_Supports(R3REN_CAP_COPYBACKBUFFER);
+    return iFilters;
 }
 
 static void r3d_vSubmit(r3d_tdstDevice *d, ubiU32 ePrim, ubiU32 ulPrims, const void *p_vUP, ubiU32 ulStrideUP,

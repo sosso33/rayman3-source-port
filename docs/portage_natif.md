@@ -1838,4 +1838,16 @@ tables (~2,8 Ko) de la page des données ; `build_vita.sh` relie alors avec un b
 2D recadrée sur écran large (`Stretch2D=0`) : le dorsal Vulkan découpe les dessins recadrés (`fScreenXScale` < 1) à
 la bande 4:3 centrale, comme le bord de l'écran d'origine (texte défilant du menu de pause qui débordait) ; un fond
 2D opaque de toute la largeur (menus) fait passer les bandes latérales en noir (au lieu de la couleur d'effacement).
-GXM : pas encore de découpe (à porter).
+GXM : la découpe se fait dans le nuanceur des points (clé `bClipX`, uniforme `uClip`, rejet hors de la bande), la
+découpe matérielle de libgxm n'allant que par carrés de 32 points.
+
+Effets Xbox sur Vita (2026-12-16) : le dorsal GXM répond maintenant aux trois capacités. `R3REN_CAP_SHAREDEPTH` :
+une cible à la taille de l'image prend la surface de profondeur du tampon arrière (chargée et rangée à chaque
+scène), donc les sources du glow sont cachées par le décor, sans mémoire en plus. `R3REN_CAP_COPYBACKBUFFER` : une
+scène à part dessine l'image affichée (lue comme texture A8B8G8R8, au point) dans la texture ; un transfert de libgxm
+(`sceGxmTransferCopy`) donnait une image noire sous Vita3K, qui ne range pas le rendu du GPU dans la mémoire lue
+par un transfert (les captures `R3_RENDER_CAPTURE` y sont vides pour la même raison). `R3REN_CAP_XBOXFILTERS` : les
+opérations 200 à 203 de l'étage 0 donnent un nuanceur de points à part (même calcul que `r3_fixed.frag`). Le calque
+bleu des cages n'est retiré que si le dorsal sait filtrer (copie et filtres), sinon l'effet d'origine reste.
+Vita3K, Swamp_60, tous les effets : environ 56 images/s ; filtre des cages vérifié à l'écran. Reste : le glow
+change de cible à chaque source (Wood_10 : environ 32 scènes par image au lieu de 5), à regrouper pour la console.

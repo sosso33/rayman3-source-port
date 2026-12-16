@@ -259,7 +259,7 @@ typedef struct r3g_tdstVs {
 typedef struct r3g_tdstFs {
     SceGxmShaderPatcherId id;
     const SceGxmProgram *p_stProgram;
-    const SceGxmProgramParameter *pTF, *pFogC, *pFogP;
+    const SceGxmProgramParameter *pTF, *pFogC, *pFogP, *pClip;
 } r3g_tdstFs;
 typedef struct r3g_tdstVpKey {
     const r3g_tdstVs *p_stVs;
@@ -278,6 +278,7 @@ typedef struct r3g_tdstFpKey {
 typedef struct r3g_tdstRenderTarget { uint32_t w, h; SceGxmRenderTarget *p_stRt; } r3g_tdstRenderTarget;
 typedef struct r3g_tdstTexture {
     uint8_t bUsed, eFormat, bTarget, ucLevels, bExternal;   /* bExternal : NV12 sur la mémoire du décodeur */
+    uint8_t bSharedDepth;                    /* cible : profondeur du tampon arrière (R3REN_TEX_SHAREDEPTH) */
     uint32_t ulWidth, ulHeight, ulBpp;
     r3g_tdstBlock stData;
     uint8_t *p_ucData;
@@ -583,8 +584,118 @@ static r3g_tdstTexture *r3g_p_stTex(R3REN_Texture h)
 }
 
 /* capacités facultatives : aucune pour l'instant (cibles à profondeur propre) */
-int R3REN_Supports(uint32_t eCap) { (void)eCap; return 0; }
-void R3REN_CopyBackbuffer(R3REN_Texture hDst) { (void)hDst; }
+int R3REN_Supports(uint32_t eCap)
+{
+    return eCap == R3REN_CAP_SHAREDEPTH || eCap == R3REN_CAP_COPYBACKBUFFER || eCap == R3REN_CAP_XBOXFILTERS;
+}
+
+static SceGxmRenderTarget *r3g_p_stRenderTarget(uint32_t w, uint32_t h);
+static void r3g_vEndScene(const SceGxmNotification *p_stNotify);
+static int r3g_bRegister(const char *szSource, size_t n, int bFragment, SceGxmShaderPatcherId *p_id,
+                         const SceGxmProgram **p_p_stProgram);
+
+/* Programmes de recopie de l'image (créés au premier usage) : sommet de 4 flottants (position, texture) */
+static SceGxmVertexProgram *r3g_p_stCopyVp;
+static SceGxmFragmentProgram *r3g_p_stCopyFp;
+static int r3g_bInitCopy(void)
+{
+    static int iState;                         /* 0 à faire, 1 prêt, -1 impossible */
+    SceGxmShaderPatcherId idV, idF;
+    const SceGxmProgram *p_stV, *p_stF;
+    SceGxmVertexAttribute a2_stAttr[2];
+    SceGxmVertexStream stStream;
+    SceGxmBlendInfo stBlend;
+    if (iState != 0)
+        return iState > 0;
+    iState = -1;
+    if (!r3g_bRegister(R3G_szCopyVertex, strlen(R3G_szCopyVertex), 0, &idV, &p_stV) ||
+        !r3g_bRegister(R3G_szCopyFragment, strlen(R3G_szCopyFragment), 1, &idF, &p_stF))
+        return 0;
+    for (int i = 0; i < 2; i++) {
+        a2_stAttr[i].streamIndex = 0;
+        a2_stAttr[i].offset = (uint16_t)(8 * i);
+        a2_stAttr[i].format = SCE_GXM_ATTRIBUTE_FORMAT_F32;
+        a2_stAttr[i].componentCount = 2;
+        a2_stAttr[i].regIndex = (uint16_t)sceGxmProgramParameterGetResourceIndex(
+            sceGxmProgramFindParameterByName(p_stV, i ? "aTex" : "aPos"));
+    }
+    stStream.stride = 16;
+    stStream.indexSource = SCE_GXM_INDEX_SOURCE_INDEX_16BIT;
+    memset(&stBlend, 0, sizeof stBlend);
+    stBlend.colorFunc = stBlend.alphaFunc = SCE_GXM_BLEND_FUNC_NONE;
+    stBlend.colorSrc = stBlend.alphaSrc = SCE_GXM_BLEND_FACTOR_ONE;
+    stBlend.colorDst = stBlend.alphaDst = SCE_GXM_BLEND_FACTOR_ZERO;
+    stBlend.colorMask = SCE_GXM_COLOR_MASK_ALL;
+    if (sceGxmShaderPatcherCreateVertexProgram(g.p_stPatcher, idV, a2_stAttr, 2, &stStream, 1, &r3g_p_stCopyVp) < 0 ||
+        sceGxmShaderPatcherCreateFragmentProgram(g.p_stPatcher, idF, SCE_GXM_OUTPUT_REGISTER_FORMAT_UCHAR4,
+                                                 SCE_GXM_MULTISAMPLE_NONE, &stBlend, p_stV, &r3g_p_stCopyFp) < 0)
+        return 0;
+    iState = 1;
+    return 1;
+}
+
+/* Recopie du tampon arrière : scène à part qui dessine l'image affichée (lue comme texture A8B8G8R8) dans la
+ * texture, au point près. Un dessin plutôt qu'un transfert de libgxm : Vita3K suit le rendu vers une texture, pas
+ * la mémoire lue par un transfert (image noire). */
+void R3REN_CopyBackbuffer(R3REN_Texture hDst)
+{
+    r3g_tdstTexture *t = r3g_p_stTex(hDst);
+    SceGxmColorSurface stColor;
+    SceGxmRenderTarget *p_stRt;
+    SceGxmTexture stTex;
+    uint32_t w, h;
+    float *p, u1, v1;
+    if (!g.bReady || t == NULL || t->bExternal || t->ulBpp != 4 || t->p_ucData == NULL || !r3g_bInitCopy())
+        return;
+    if (g.hTarget != 0)
+        R3REN_SetRenderTarget(0);
+    w = t->ulWidth < g.ulWidth ? t->ulWidth : g.ulWidth;
+    h = t->ulHeight < g.ulHeight ? t->ulHeight : g.ulHeight;
+    p_stRt = r3g_p_stRenderTarget(t->ulWidth, t->ulHeight);
+    if (p_stRt == NULL)
+        return;
+    r3g_vEndScene(NULL);                       /* la scène de l'image en cours, avant d'être lue */
+    sceGxmColorSurfaceInit(&stColor, SCE_GXM_COLOR_FORMAT_A8R8G8B8, SCE_GXM_COLOR_SURFACE_LINEAR,
+                           SCE_GXM_COLOR_SURFACE_SCALE_NONE, SCE_GXM_OUTPUT_REGISTER_SIZE_32BIT, t->ulWidth, t->ulHeight,
+                           t->a16_ulStride[0] / 4, t->p_ucData);
+    if (r3g_lCheck(sceGxmBeginScene(g.p_stContext, 0, p_stRt, NULL, NULL, NULL, &stColor, NULL), "scène de copie") < 0)
+        return;
+    g.ulScenes++;
+    g.stApplied.bValid = 0;
+    sceGxmSetViewport(g.p_stContext, 0.5f * (float)t->ulWidth, 0.5f * (float)t->ulWidth, 0.5f * (float)t->ulHeight,
+                      -0.5f * (float)t->ulHeight, 0.0f, 1.0f);
+    sceGxmSetRegionClip(g.p_stContext, SCE_GXM_REGION_CLIP_OUTSIDE, 0, 0, t->ulWidth - 1, t->ulHeight - 1);
+    sceGxmSetFrontDepthFunc(g.p_stContext, SCE_GXM_DEPTH_FUNC_ALWAYS);
+    sceGxmSetFrontDepthWriteEnable(g.p_stContext, SCE_GXM_DEPTH_WRITE_DISABLED);
+    sceGxmSetCullMode(g.p_stContext, SCE_GXM_CULL_NONE);
+    sceGxmSetFrontPolygonMode(g.p_stContext, SCE_GXM_POLYGON_MODE_TRIANGLE_FILL);
+    sceGxmSetFrontStencilFunc(g.p_stContext, SCE_GXM_STENCIL_FUNC_ALWAYS, SCE_GXM_STENCIL_OP_KEEP,
+                              SCE_GXM_STENCIL_OP_KEEP, SCE_GXM_STENCIL_OP_KEEP, 0xFF, 0);
+    sceGxmSetVertexProgram(g.p_stContext, r3g_p_stCopyVp);
+    sceGxmSetFragmentProgram(g.p_stContext, r3g_p_stCopyFp);
+    sceGxmTextureInitLinear(&stTex, g.a3_p_vDisplay[g.ulBack], SCE_GXM_TEXTURE_FORMAT_U8U8U8U8_ABGR, R3G_C_lDisplayW,
+                            R3G_C_lDisplayH, 0);
+    sceGxmTextureSetMinFilter(&stTex, SCE_GXM_TEXTURE_FILTER_POINT);
+    sceGxmTextureSetMagFilter(&stTex, SCE_GXM_TEXTURE_FILTER_POINT);
+    sceGxmTextureSetUAddrMode(&stTex, SCE_GXM_TEXTURE_ADDR_CLAMP);
+    sceGxmTextureSetVAddrMode(&stTex, SCE_GXM_TEXTURE_ADDR_CLAMP);
+    sceGxmSetFragmentTexture(g.p_stContext, 0, &stTex);
+    p = (float *)r3g_p_ucRing(0, 64, 16);
+    if (p != NULL) {
+        /* le rectangle copié (w × h) en haut à gauche de la texture */
+        float x1 = 2.0f * (float)w / (float)t->ulWidth - 1.0f, y1 = 1.0f - 2.0f * (float)h / (float)t->ulHeight;
+        u1 = (float)w / (float)R3G_C_lDisplayW;
+        v1 = (float)h / (float)R3G_C_lDisplayH;
+        p[0] = -1.0f; p[1] = 1.0f;  p[2] = 0.0f;  p[3] = 0.0f;
+        p[4] = x1;    p[5] = 1.0f;  p[6] = u1;    p[7] = 0.0f;
+        p[8] = -1.0f; p[9] = y1;    p[10] = 0.0f; p[11] = v1;
+        p[12] = x1;   p[13] = y1;   p[14] = u1;   p[15] = v1;
+        sceGxmSetVertexStream(g.p_stContext, 0, p);
+        r3g_lCheck(sceGxmDraw(g.p_stContext, SCE_GXM_PRIMITIVE_TRIANGLE_STRIP, SCE_GXM_INDEX_FORMAT_U16,
+                              r3g_p_ucBlock(&g.stSeqIndex), 4), "copie de l'image");
+    }
+    sceGxmEndScene(g.p_stContext, NULL, NULL);
+}
 
 int R3REN_TextureFormatSupported(uint32_t eFormat)
 {
@@ -716,7 +827,14 @@ R3REN_Texture R3REN_TextureCreate(uint32_t ulWidth, uint32_t ulHeight, uint32_t 
         sceGxmColorSurfaceInit(&t->stColor, SCE_GXM_COLOR_FORMAT_A8R8G8B8, SCE_GXM_COLOR_SURFACE_LINEAR,
                                SCE_GXM_COLOR_SURFACE_SCALE_NONE, SCE_GXM_OUTPUT_REGISTER_SIZE_32BIT, ulWidth, ulHeight,
                                R3G_ALIGN(ulWidth, 8), t->p_ucData);
-        if (t->p_stRt == NULL || !r3g_bDepthSurface(&t->stDepth, &t->stDepthData, ulWidth, ulHeight)) {
+        /* R3REN_TEX_SHAREDEPTH à la taille de l'image : la surface de profondeur du tampon arrière (chargée et rangée
+         * à chaque scène, r3g_bDepthSurface), donc les dessins y sont cachés par la scène déjà dessinée */
+        if ((ulFlags & R3REN_TEX_SHAREDEPTH) && ulWidth == g.ulWidth && ulHeight == g.ulHeight) {
+            t->stDepth = g.stDepth;
+            t->bSharedDepth = 1;
+        }
+        if (t->p_stRt == NULL ||
+            (!t->bSharedDepth && !r3g_bDepthSurface(&t->stDepth, &t->stDepthData, ulWidth, ulHeight))) {
             r3g_vFreeLater(&t->stData);
             fprintf(stderr, "[gxm] cible %ux%u impossible\n", ulWidth, ulHeight);
             return 0;
@@ -770,7 +888,7 @@ void R3REN_TextureDestroy(R3REN_Texture hTex)
         R3REN_SetRenderTarget(0);
     g.ullTexBytes -= t->stData.ulSize + (t->bTarget ? t->stDepthData.ulSize : 0);
     r3g_vFreeLater(&t->stData);
-    if (t->bTarget)
+    if (t->bTarget && !t->bSharedDepth)
         r3g_vFreeLater(&t->stDepthData);
     t->bUsed = 0;
 }
@@ -1025,6 +1143,7 @@ static r3g_tdstFs *r3g_p_stFs(const R3G_FsKey *k)
         f->pTF = sceGxmProgramFindParameterByName(f->p_stProgram, "uTF");
         f->pFogC = sceGxmProgramFindParameterByName(f->p_stProgram, "uFogC");
         f->pFogP = sceGxmProgramFindParameterByName(f->p_stProgram, "uFogP");
+        f->pClip = sceGxmProgramFindParameterByName(f->p_stProgram, "uClip");
     }
     r3g_vMapPut(&g.stFsMap, k, sizeof *k, f);
     return f->p_stProgram ? f : NULL;
@@ -1179,6 +1298,7 @@ static void r3g_vKeys(const R3REN_VertexLayout *l, R3G_VsKey *vk, R3G_FsKey *fk)
     }
     fk->bSpecular = s->bSpecular ? 1 : 0;
     fk->eAlphaFunc = (s->bAlphaTest && s->eAlphaFunc != 8) ? s->eAlphaFunc : 0;
+    fk->bClipX = s->fScreenXScale > 0.0f && s->fScreenXScale < 1.0f;   /* 2D recadrée : découpe à la bande 4:3 */
     for (int i = 0; i < 4; i++) {
         const R3REN_Stage *t = &s->a_stStage[i];
         int n;
@@ -1361,7 +1481,7 @@ static void r3g_vFragmentUniforms(const r3g_tdstFs *f)
     const R3REN_State *s = &g.stState;
     void *p_vBuf;
     float a4_f[4];
-    if (f->pTF == NULL && f->pFogC == NULL && f->pFogP == NULL)
+    if (f->pTF == NULL && f->pFogC == NULL && f->pFogP == NULL && f->pClip == NULL)
         return;
     if (r3g_lCheck(sceGxmReserveFragmentDefaultUniformBuffer(g.p_stContext, &p_vBuf), "uniformes de points") < 0)
         return;
@@ -1374,6 +1494,14 @@ static void r3g_vFragmentUniforms(const r3g_tdstFs *f)
     a4_f[2] = s->fFogDensity;
     a4_f[3] = (float)s->ucAlphaRef;
     r3g_vSetU(p_vBuf, f->pFogP, a4_f, 4);
+    if (f->pClip != NULL) {   /* bande centrale gardée, comme le bord de l'écran 4:3 (dorsal Vulkan : découpe) */
+        uint32_t tw, th;
+        r3g_vTargetSize(&tw, &th);
+        a4_f[0] = (float)(uint32_t)((float)tw * (1.0f - s->fScreenXScale) * 0.5f + 0.5f);
+        a4_f[1] = (float)tw - a4_f[0];
+        a4_f[2] = a4_f[3] = 0.0f;
+        r3g_vSetU(p_vBuf, f->pClip, a4_f, 4);
+    }
 }
 
 

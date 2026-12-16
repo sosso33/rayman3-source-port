@@ -11,7 +11,8 @@
  *             l'espace caméra, direction (projecteur : normalisée, vers l'avant ; directionnelle : vers la lumière)
  *             et portée en w, atténuations 0, 1, 2, (cos θ/2, cos φ/2, décroissance)), uFog (début, fin, densité) ;
  *   points  : uTF (facteur de texture), uFogC (couleur du brouillard), uFogP (début, fin, densité, référence du
- *             test alpha 0 à 255), échantillonneurs uTex0 à uTex3 (TEXUNIT0 à 3).
+ *             test alpha 0 à 255), uClip (bornes gauche et droite en points de la bande gardée, clé bClipX),
+ *             échantillonneurs uTex0 à uTex3 (TEXUNIT0 à 3).
  */
 #include <stdarg.h>
 #include <stdio.h>
@@ -290,10 +291,43 @@ size_t R3G_ulWriteFragmentSource(const R3G_FsKey *k, char *szOut, size_t ulSize)
             r3g_vPut(&t, ", float%d vT%d : TEXCOORD%d", (k->ucTexOut & (16 << s)) ? 4 : 2, s, s);
     if (k->eFog)
         r3g_vPut(&t, ", float vFog : TEXCOORD4");
+    if (k->bClipX)
+        r3g_vPut(&t, ", float4 vWpos : WPOS");
     for (int s = 0; s < 4; s++)
         if (k->ucTexOut & (1 << s))
             r3g_vPut(&t, ",\n    uniform sampler2D uTex%d : TEXUNIT%d", s, s);
+    if (k->bClipX)
+        r3g_vPut(&t, ",\n    uniform float4 uClip");
     r3g_vPut(&t, ",\n    uniform float4 uTF, uniform float4 uFogC, uniform float4 uFogP) : COLOR\n{\n");
+    if (k->bClipX)   /* découpe précise au point (celle du matériel va par carrés de 32) */
+        r3g_vPut(&t, "    if (vWpos.x < uClip.x || vWpos.x >= uClip.y)\n        discard;\n");
+    if (k->ucNbStages > 0 && k->a4_4_ucColor[0][0] >= R3REN_TOP_XBOX_EDGE2 &&
+        k->a4_4_ucColor[0][0] <= R3REN_TOP_XBOX_NEGATIVE) {
+        /* Filtres d'écran de la Xbox (opérations du portage 200 à 203 sur l'étage 0, r3_render.h ; même calcul que
+         * r3_fixed.frag) : les 4 étages lisent la même image ; luminance 0,3 / 0,59 / 0,11, intermédiaires bornés à
+         * [-1, 1] comme les registres du ps.1.1 */
+        int f = k->a4_4_ucColor[0][0];
+        for (int s = 0; s < 4; s++)
+            if (k->ucTexOut & (1 << s))
+                r3g_vPut(&t, "    float4 t%d = tex2D(uTex%d, vT%d.xy);\n", s, s, s);
+            else
+                r3g_vPut(&t, "    float4 t%d = %s;\n", s, s ? "t0" : "float4(0.0, 0.0, 0.0, 1.0)");
+        r3g_vPut(&t, "    float3 kL = float3(0.3, 0.59, 0.11);\n");
+        if (f == R3REN_TOP_XBOX_GREY)
+            r3g_vPut(&t, "    return float4(dot(t0.rgb, kL).xxx, 1.0);\n}\n");
+        else if (f == R3REN_TOP_XBOX_BW)
+            r3g_vPut(&t, "    return float4((dot(t0.rgb, kL) >= 0.5 ? 1.0 : 0.0).xxx, 1.0);\n}\n");
+        else if (f == R3REN_TOP_XBOX_NEGATIVE)
+            r3g_vPut(&t, "    return float4(1.0 - t0.rgb, 1.0);\n}\n");
+        else
+            r3g_vPut(&t, "    float l2 = dot(t2.rgb, kL);\n"
+                         "    float d1 = clamp(4.0 * (dot(t1.rgb, kL) - l2), -1.0, 1.0);\n"
+                         "    float d3 = clamp(4.0 * (dot(t3.rgb, kL) - l2), -1.0, 1.0);\n"
+                         "    float e = clamp(1.0 - min(4.0 * d1 * d1, 1.0) - min(4.0 * d3 * d3, 1.0), -1.0, 1.0);\n"
+                         "    float3 base = clamp(2.0 * l2.xxx + 0.35 * t0.rgb, -1.0, 1.0);\n"
+                         "    return float4(saturate(e * base), 1.0);\n}\n");
+        return t.n;
+    }
     r3g_vPut(&t, "    float4 cur = vDif, temp = float4(0.0, 0.0, 0.0, 0.0), tex, r;\n");
     for (int s = 0; s < k->ucNbStages; s++) {
         r3g_vPut(&t, "    {\n");
@@ -343,6 +377,12 @@ const char R3G_szClearVertex[] =
     "{\n    oPos = float4(aPos, uClear.x, 1.0);\n}\n";
 const char R3G_szClearFragment[] =
     "float4 main(uniform float4 uColor) : COLOR\n{\n    return uColor;\n}\n";
+/* Recopie de l'image (R3REN_CopyBackbuffer) : position normalisée et coordonnées de texture, lecture au point */
+const char R3G_szCopyVertex[] =
+    "void main(float2 aPos : POSITION, float2 aTex : TEXCOORD0, out float4 oPos : POSITION, out float2 oTex : TEXCOORD0)\n"
+    "{\n    oPos = float4(aPos, 0.5, 1.0);\n    oTex = aTex;\n}\n";
+const char R3G_szCopyFragment[] =
+    "float4 main(float2 vTex : TEXCOORD0, uniform sampler2D uTex : TEXUNIT0) : COLOR\n{\n    return tex2D(uTex, vTex);\n}\n";
 
 /* ---- compilation et cache ---- */
 static int r3g_iCompiler = -1;   /* -1 inconnu, 0 absent, 1 chargé */
