@@ -1849,8 +1849,11 @@ scène à part dessine l'image affichée (lue comme texture A8B8G8R8, au point) 
 par un transfert (les captures `R3_RENDER_CAPTURE` y sont vides pour la même raison). `R3REN_CAP_XBOXFILTERS` : les
 opérations 200 à 203 de l'étage 0 donnent un nuanceur de points à part (même calcul que `r3_fixed.frag`). Le calque
 bleu des cages n'est retiré que si le dorsal sait filtrer (copie et filtres), sinon l'effet d'origine reste.
-Vita3K, Swamp_60, tous les effets : environ 56 images/s ; filtre des cages vérifié à l'écran. Reste : le glow
-change de cible à chaque source (Wood_10 : environ 32 scènes par image au lieu de 5), à regrouper pour la console.
+Vita3K, Swamp_60, tous les effets : environ 56 images/s ; filtre des cages vérifié à l'écran.
+Sources du glow regroupées (couche D3D, `r3d_vGlowRecord` / `r3d_vGlowFlush`) : chaque source est enregistrée
+(état, matrices, fenêtre, matériau, lumières, sommets et index recopiés) puis toutes sont dessinées ensemble avant la
+composition, au lieu d'un aller-retour de cible par source ; la profondeur testée est celle de toute la 3D. Wood_10
+sous Vita3K : 32 → 5 scènes GXM par image, 60 images/s ; Mac : tampon du glow identique au point près.
 
 Textures à dégradé de transparence en 16 bits (`TexturesAlpha32`, `R3_TEX_ALPHA32` ; défaut 1 sur Vita, 0 ailleurs) :
 `tex16.cnt` range les textures transparentes en A4R4G4B4 (16 niveaux d'alpha). Les sprites de brume

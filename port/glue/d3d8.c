@@ -1212,6 +1212,135 @@ void R3D_vTagTexture(void *p_vTexture, const char *szName)
  * le tampon du glow, additif (srcA, 1), profondeur testée sans écriture, sans brouillard (sources de la Xbox). */
 static int r3d_bInMirror;                    /* secteur vu dans un miroir dessiné dans l'image à part (r3_fx.c) */
 static ubiU32 r3d_ulLastClearColor;           /* couleur du dernier effacement de l'image (début du reflet) */
+
+/* Sources regroupées : chaque source est enregistrée (état, matrices, fenêtre, matériau, lumières, sommets et index
+ * recopiés) et toutes sont dessinées ensemble avant la composition (r3d_vGlowFlush), dans une seule passe sur le
+ * tampon du glow au lieu d'un aller-retour de cible par source (PS Vita : une scène GXM par changement de cible ;
+ * Wood_10 : ~32 scènes par image au lieu de 5). La profondeur testée est alors celle de toute la scène 3D. */
+typedef struct r3d_tdstGlowRec {
+    R3REN_State stState;
+    R3REN_Draw stDraw;                     /* pointeurs : décalages dans r3d_g_p_ucGlowData, corrigés au dessin */
+    R3REN_VertexLayout stLayout;
+    float a7_16_fXform[7][16];             /* monde, vue, projection, textures 0 à 3 */
+    DX8_tdstViewport stViewport;
+    ubiU8 a68_ucMaterial[68];
+    ubiU8 a8_104_ucLight[R3REN_C_lMaxLights][104], a8_bLightOn[R3REN_C_lMaxLights];
+    R3_size_t a2_ulStreamOff[2], ulIndexOff;
+} r3d_tdstGlowRec;
+static r3d_tdstGlowRec *r3d_g_a_stGlowRec;
+static ubiU32 r3d_g_ulGlowRecs, r3d_g_ulGlowRecCap;
+static ubiU8 *r3d_g_p_ucGlowData;
+static R3_size_t r3d_g_ulGlowData, r3d_g_ulGlowDataCap;
+static const ubiU32 r3d_a7_ulGlowXform[7] = {256, 2, 3, 16, 17, 18, 19};
+
+static int r3d_iXform(ubiU32 e);
+static void r3d_vSendLight(r3d_tdstDevice *d, ubiU32 i);
+static R3_size_t r3d_ulGlowAppend(const void *p_vSrc, R3_size_t ulBytes)
+{
+    R3_size_t ulOff = (r3d_g_ulGlowData + 15) & ~(R3_size_t)15;
+    if (ulOff + ulBytes > r3d_g_ulGlowDataCap) {
+        R3_size_t ulCap = r3d_g_ulGlowDataCap ? r3d_g_ulGlowDataCap : 65536;
+        ubiU8 *p;
+        while (ulCap < ulOff + ulBytes)
+            ulCap *= 2;
+        if ((p = realloc(r3d_g_p_ucGlowData, ulCap)) == NULL)
+            return (R3_size_t)-1;
+        r3d_g_p_ucGlowData = p;
+        r3d_g_ulGlowDataCap = ulCap;
+    }
+    memcpy(r3d_g_p_ucGlowData + ulOff, p_vSrc, ulBytes);
+    r3d_g_ulGlowData = ulOff + ulBytes;
+    return ulOff;
+}
+
+static void r3d_vGlowRecord(const r3d_tdstDevice *d, const R3REN_State *p_stState, const R3REN_Draw *p_stDraw)
+{
+    r3d_tdstGlowRec *r;
+    if (r3d_g_ulGlowRecs == r3d_g_ulGlowRecCap) {
+        ubiU32 ulCap = r3d_g_ulGlowRecCap ? 2 * r3d_g_ulGlowRecCap : 32;
+        r3d_tdstGlowRec *p = realloc(r3d_g_a_stGlowRec, ulCap * sizeof *p);
+        if (p == NULL)
+            return;
+        r3d_g_a_stGlowRec = p;
+        r3d_g_ulGlowRecCap = ulCap;
+    }
+    r = &r3d_g_a_stGlowRec[r3d_g_ulGlowRecs];
+    r->stState = *p_stState;
+    r->stDraw = *p_stDraw;
+    r->stLayout = *p_stDraw->p_stLayout;
+    for (int i = 0; i < 7; i++)
+        memcpy(r->a7_16_fXform[i], d->a512_16_fTransform[r3d_a7_ulGlowXform[i]], 64);
+    r->stViewport = d->stViewport;
+    memcpy(r->a68_ucMaterial, d->a68_ucMaterial, 68);
+    for (int i = 0; i < R3REN_C_lMaxLights; i++) {
+        memcpy(r->a8_104_ucLight[i], d->a32_104_ucLight[i], 104);
+        r->a8_bLightOn[i] = d->a32_bLightOn[i];
+    }
+    /* sommets lus (ulFirstVertex à + ulVertexCount − 1) et index recopiés : les tampons du jeu changent dans l'image */
+    for (int i = 0; i < 2; i++) {
+        R3_size_t ulStride = r->stLayout.a2_uwStride[i];
+        r->a2_ulStreamOff[i] = (R3_size_t)-1;
+        if (p_stDraw->a2_pvStream[i] == NULL || i >= r->stLayout.ucNbStreams)
+            continue;
+        r->a2_ulStreamOff[i] = r3d_ulGlowAppend((const ubiU8 *)p_stDraw->a2_pvStream[i] +
+                                                (R3_size_t)p_stDraw->ulFirstVertex * ulStride,
+                                                (R3_size_t)p_stDraw->ulVertexCount * ulStride);
+        if (r->a2_ulStreamOff[i] == (R3_size_t)-1)
+            return;
+    }
+    r->ulIndexOff = (R3_size_t)-1;
+    if (p_stDraw->p_uwIndices != NULL &&
+        (r->ulIndexOff = r3d_ulGlowAppend(p_stDraw->p_uwIndices, (R3_size_t)p_stDraw->ulIndexCount * 2)) == (R3_size_t)-1)
+        return;
+    r3d_g_ulGlowRecs++;
+}
+
+static void r3d_vGlowDiscard(void)
+{
+    r3d_g_ulGlowRecs = 0;
+    r3d_g_ulGlowData = 0;
+}
+
+/* Dessine les sources enregistrées dans le tampon du glow, puis rend au jeu sa cible, ses matrices, sa fenêtre, son
+ * matériau et ses lumières */
+static void r3d_vGlowFlush(r3d_tdstDevice *d)
+{
+    if (r3d_g_ulGlowRecs == 0)
+        return;
+    if (R3FX_bGlowBeginSource(d->ulWidth, d->ulHeight)) {
+        for (ubiU32 n = 0; n < r3d_g_ulGlowRecs; n++) {
+            r3d_tdstGlowRec *r = &r3d_g_a_stGlowRec[n];
+            R3REN_Draw st = r->stDraw;
+            for (int i = 0; i < 7; i++)
+                if (r3d_iXform(r3d_a7_ulGlowXform[i]) >= 0)
+                    R3REN_SetTransform((ubiU32)r3d_iXform(r3d_a7_ulGlowXform[i]), r->a7_16_fXform[i]);
+            R3REN_SetViewport((const R3REN_Viewport *)&r->stViewport);
+            R3REN_SetMaterial((const R3REN_Material *)r->a68_ucMaterial);
+            for (ubiU32 i = 0; i < R3REN_C_lMaxLights; i++)
+                R3REN_SetLight(i, r->a8_bLightOn[i] ? (const R3REN_Light *)r->a8_104_ucLight[i] : NULL);
+            st.p_stLayout = &r->stLayout;
+            for (int i = 0; i < 2; i++) {
+                st.a2_ulBufferId[i] = st.a2_ulBufferVersion[i] = 0;
+                st.a2_pvStream[i] = r->a2_ulStreamOff[i] == (R3_size_t)-1 ? NULL
+                    : r3d_g_p_ucGlowData + r->a2_ulStreamOff[i] - (R3_size_t)st.ulFirstVertex * r->stLayout.a2_uwStride[i];
+            }
+            st.p_uwIndices = r->ulIndexOff == (R3_size_t)-1 ? NULL : (const uint16_t *)(r3d_g_p_ucGlowData + r->ulIndexOff);
+            st.ulIndexBufferId = st.ulIndexBufferVersion = 0;
+            R3REN_SetState(&r->stState);
+            R3REN_Submit(&st);
+        }
+        R3REN_SetRenderTarget(0);
+    }
+    r3d_vGlowDiscard();
+    for (int i = 0; i < 7; i++)
+        if (r3d_iXform(r3d_a7_ulGlowXform[i]) >= 0)
+            R3REN_SetTransform((ubiU32)r3d_iXform(r3d_a7_ulGlowXform[i]), d->a512_16_fTransform[r3d_a7_ulGlowXform[i]]);
+    R3REN_SetViewport((const R3REN_Viewport *)&d->stViewport);
+    R3REN_SetMaterial((const R3REN_Material *)d->a68_ucMaterial);
+    for (ubiU32 i = 0; i < R3REN_C_lMaxLights; i++)
+        r3d_vSendLight(d, i);
+    r3d_bLastStateValid = 0;
+}
 static void r3d_vGlowSource(r3d_tdstDevice *d, const R3REN_Draw *p_stDraw)
 {
     r3d_tdstTexture *t = d->a8_p_vTexture[0];
@@ -1228,7 +1357,7 @@ static void r3d_vGlowSource(r3d_tdstDevice *d, const R3REN_Draw *p_stDraw)
         t->bGlow = (ubiU8)R3XG_bIsGlowTexture(t->szName);
         t->ulGlowGen = ulGen;
     }
-    if (!t->bGlow || (xA == 0.0f && xB == 0.0f) || !R3FX_bGlowBeginSource(d->ulWidth, d->ulHeight))
+    if (!t->bGlow || (xA == 0.0f && xB == 0.0f))
         return;
     r3d_ulGlowDraws++;
     st = r3d_stLastState;
@@ -1240,10 +1369,7 @@ static void r3d_vGlowSource(r3d_tdstDevice *d, const R3REN_Draw *p_stDraw)
     st.bFog = 0;
     if (st.eZFunc == 2)                    /* D3DCMP_LESS : l'objet est déjà à cette profondeur → LESSEQUAL */
         st.eZFunc = 4;
-    R3REN_SetState(&st);
-    R3REN_Submit(p_stDraw);
-    R3REN_SetRenderTarget(0);
-    R3REN_SetState(&r3d_stLastState);
+    r3d_vGlowRecord(d, &st, p_stDraw);
 }
 
 /* ---- Reflets flous (XboxMirrorBlur ; accroches dans src/sct/sct_mirror.c, sous R3_NATIVE) ---- */
@@ -1311,6 +1437,8 @@ static void r3d_vGlowCompose(r3d_tdstDevice *d)
     int bGlow = R3XG_bGlowParams(&xA, &xB, &ulGen), bDrops = R3XG_bLensDrops();
     ubiU32 ulRain = r3d_ulRainDrops;
     r3d_ulRainDrops = 0;
+    if (!bGlow)
+        r3d_vGlowDiscard();
     if (R3XG_bScreenFx()) {
         static char a64_cLevel[64];
         const char *szLevel = fn_p_szGetLevelName();
@@ -1344,6 +1472,7 @@ static void r3d_vGlowCompose(r3d_tdstDevice *d)
         R3REN_SetViewport((const R3REN_Viewport *)&d->stViewport);
         return;
     }
+    r3d_vGlowFlush(d);
     if (R3D_ENV("R3_XBOX_GLOW_TRACE") && (d->ulFrame % 300) == 0)
         fprintf(stderr, "[xbox_glow] image %u : %u textures nommées, %u dessins à texture nommée, %u dessins sources\n",
                 (unsigned)d->ulFrame, (unsigned)r3d_ulTagged, (unsigned)r3d_ulDrawsNamed, (unsigned)r3d_ulGlowDraws);
@@ -1630,6 +1759,7 @@ static DX8_HRESULT r3d_lPresent(IDirect3DDevice8 *p, const void *a, const void *
     uint64_t ullT0 = R3SYS_TimeMonotonicUs(), ullT1, ullT2;
     (void)a; (void)b; (void)c; (void)dd;
     R3D_M_STAT("Present");
+    r3d_vGlowDiscard();                        /* sources non composées (image sans passe 2D) : oubliées */
     R3PROF_Begin(R3PROF_PRESENTATION);
     R3REN_Present();
     R3PROF_End(R3PROF_PRESENTATION);
