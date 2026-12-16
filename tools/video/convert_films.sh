@@ -1,18 +1,20 @@
 #!/bin/sh
-# convert_films.sh SORTIE DOSSIER_HD [DOSSIER_PC] [DOSSIER_MAC] : films du jeu pour la PS Vita (décodage matériel
+# convert_films.sh SORTIE DOSSIER_HD [DOSSIER_PC] [DOSSIER_MAC] [DOSSIER_XBOX] : films du jeu pour la PS Vita (décodage matériel
 # de l'image par SceAvPlayer), lus aussi par le dorsal ffmpeg (Mac).
 #   - image : SORTIE/<nom>.mp4, H.264 Baseline 3.1 (le décodeur de la console ne démarre pas sur du Main avec images
 #             B, que Vita3K accepte ; R3_X264_PROFILE pour un autre profil), sans son, 30 images/s ;
 #   - son   : SORTIE/<nom>_<n>.ogg (Ogg Vorbis, langue n = piste n − 1 du .bik, numérotation des .smil du Mac) pour
 #             les films à plusieurs langues, SORTIE/<nom>.ogg sinon.
 # Côtés multiples de 16 (pas de lignes de bourrage à deviner au décodage) ; 16:9 noté dans le fichier (setdar).
-# Sources, par ordre de préférence : version HD (DOSSIER_HD, .bik 1280×720, réduits à 960×544), PC (DOSSIER_PC,
-# .bik 320×400 dont l'image 4:3 de 320×300 au centre, agrandie à 640×480), Mac (DOSSIER_MAC : feral.mov, zonic.mov,
-# propres au Mac). Les fichiers produits sont des données du jeu : jamais dans le dépôt.
+# Sources, par ordre de préférence : version HD (DOSSIER_HD, .bik 1280×720, réduits à 960×544), Xbox 2003
+# (DOSSIER_XBOX, dossier videos : .xmv WMV2 640×480 gardés tels quels, son PCM ; 9 films que la HD n'a pas),
+# PC (DOSSIER_PC, .bik 320×400 dont l'image 4:3 de 320×300 au centre, agrandie à 640×480), Mac (DOSSIER_MAC :
+# feral.mov, zonic.mov, propres au Mac). Un film vient entier d'une source (montages différents : balloon fait 879
+# images sur Xbox, 917 sur PC). ffmpeg finit la lecture d'un .xmv par « Input/output error » : sans effet. Les fichiers produits sont des données du jeu : jamais dans le dépôt.
 # Variables : R3_CRF (qualité x264, 20 par défaut), R3_OGG_Q (qualité Vorbis, 5 par défaut), JOBS (films en parallèle).
 set -eu
-[ $# -ge 2 ] || { echo "usage : $0 SORTIE DOSSIER_HD [DOSSIER_PC] [DOSSIER_MAC]"; exit 2; }
-OUT=$1 HD=$2 PC=${3:-} MAC=${4:-}
+[ $# -ge 2 ] || { echo "usage : $0 SORTIE DOSSIER_HD [DOSSIER_PC] [DOSSIER_MAC] [DOSSIER_XBOX]"; exit 2; }
+OUT=$1 HD=$2 PC=${3:-} MAC=${4:-} XB=${5:-}
 CRF=${R3_CRF:-20} OGGQ=${R3_OGG_Q:-5}
 mkdir -p "$OUT"
 X264="-c:v libx264 -profile:v ${R3_X264_PROFILE:-baseline} -level 3.1 -preset slow -crf $CRF -pix_fmt yuv420p -r 30 -movflags +faststart"
@@ -42,6 +44,8 @@ for f in $FILMS; do
     s=$(find_ci "$HD" "$f.bik")
     if [ -n "$s" ]; then
         convert "$s" "$f" "scale=960:544:flags=lanczos,setdar=16/9" &
+    elif s=$(find_ci "$XB" "$f.xmv") && [ -n "$s" ]; then
+        convert "$s" "$f" "setsar=1" &
     elif s=$(find_ci "$PC" "$f.bik") && [ -n "$s" ]; then
         convert "$s" "$f" "crop=320:300:0:50,scale=640:480:flags=lanczos,setsar=1" &
     else

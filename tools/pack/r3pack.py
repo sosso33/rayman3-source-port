@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """r3pack.py : assemble un pack de données de Rayman 3 pour le portage natif, à partir des copies de l'utilisateur.
 
-  r3pack.py --sources=SOURCES.json --profil=fidele|restaure|remaster --sortie=DOSSIER
+  r3pack.py --sources=SOURCES.json --profil=fidele|restaure|remaster|vita --sortie=DOSSIER
             [--ordre=gros|petit|source] [--jeu=mac|hd] [--liens] [--ecrans=mac|br3hd] [--niveaux=a,b] [--jobs=N]
             [--verifier]
             [--sans=base,niveaux,textures,films,reglages,ecrans]
@@ -30,6 +30,12 @@ Sources par élément : docs/plan_ameliorations.md §4.1 (« Pack combiné »).
   | films              | PC (.bik)      | Xbox 2003 (.xmv)                | HD (.bik) → Xbox 2003 → PC                   |
   | sons               | Mac            | Mac                             | Mac (sons HD de la PS3 : outil à venir)      |
 
+PROFIL VITA (docs/pack_vita.md) : niveaux du Mac en petit-boutiste (ordre de la console, sauf --ordre), réglages .spc
+de la Xbox, textures du Mac (en 16 bits, la console lit les textures à dégradé de transparence dans tex32.cnt :
+TexturesAlpha32), films convertis pour SceAvPlayer par tools/video/convert_films.sh (H.264 Baseline et son Ogg :
+HD → Xbox 2003 → PC, feral et zonic du Mac). Sans --liens : le dossier se copie tel quel sur la carte mémoire
+(ux0:data/rayman3).
+
 ORDRE DES OCTETS. Seuls les niveaux (.lvl/.ptr) en dépendent : gros-boutistes sur Mac et HD, petit-boutistes sur PC
 et Xbox 2003. --ordre choisit celui du pack (défaut : source, celui du Mac) ; la conversion passe aussi la variante
 de disposition (chemin de l'en-tête de niveau : 1024 octets en gros, 260 en petit, règle du portage
@@ -57,7 +63,7 @@ import sources as SRC  # noqa: E402
 import gfio  # noqa: E402
 from PIL import Image  # noqa: E402
 
-PROFILS = ('fidele', 'restaure', 'remaster')
+PROFILS = ('fidele', 'restaure', 'remaster', 'vita')
 # Écart moyen maximal (couleurs prémultipliées, sur 255, à la taille du Mac) pour garder une texture d'une autre
 # source : au-delà, c'est un autre dessin (ou une autre disposition), on passe à la source suivante.
 SEUIL_ECART = 20
@@ -200,7 +206,7 @@ class Pack:
         print(f'textures propres à la HD : {len(ok)} / {len(manq)}')
 
     def textures(s):
-        if s.profil == 'fidele': return
+        if s.profil in ('fidele', 'vita'): return
         print('inventaire des textures…')
         mac = SRC.mac(s.S['mac'])
         cands = []
@@ -276,7 +282,34 @@ class Pack:
         print(f'écrans de chargement br3hd : {n}')
 
     # -- films --
+    def films_vita(s):
+        """Films pour la Vita : convert_films.sh (H.264 Baseline 3.1, son Ogg par langue) ; même ordre de sources que
+        le script (HD → Xbox 2003 → PC ; feral, zonic du Mac)."""
+        import subprocess
+        pc = SRC.trouver(s.S.get('pc', ''), 'videos') if s.S.get('pc') else ''
+        xb = SRC.trouver(s.S.get('xbox', ''), 'videos') if s.S.get('xbox') else ''
+        mac = SRC.trouver(s.S['mac'], 'Videos') or ''
+        hd = s.S.get('hd_films', '')
+        dst = os.path.join(s.out, 'films')
+        script = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'tools', 'video', 'convert_films.sh')
+        r = subprocess.run(['sh', script, dst, hd or '', pc or '', mac, xb or ''], capture_output=True, text=True)
+        if r.returncode != 0: s.avert('convert_films.sh : ' + (r.stderr.strip().splitlines() or ['échec'])[-1])
+        srcs = [('hd', SRC.films(hd, {'.bik'})), ('xbox', SRC.films(xb, {'.xmv'})), ('pc', SRC.films(pc, {'.bik'})),
+                ('mac', SRC.films(mac, {'.mov'}))]
+        prov = {}
+        for f in sorted(os.listdir(dst)) if os.path.isdir(dst) else []:
+            n, e = os.path.splitext(f)
+            if e != '.mp4': continue
+            prov[n] = next((nom for nom, d in srcs if n in d), '?')
+        return prov
+
     def films(s):
+        if s.profil == 'vita':
+            prov = s.films_vita()
+            s._retirer_videos(prov)
+            s.rapport['elements']['films'] = dict(detail=prov, format='H.264 Baseline 3.1 + Ogg Vorbis (SceAvPlayer)')
+            print(f'films : {len(prov)} ({ {v: list(prov.values()).count(v) for v in set(prov.values())} })')
+            return
         pc = SRC.films(SRC.trouver(s.S.get('pc', ''), 'videos') if s.S.get('pc') else None, {'.bik'})
         xb = SRC.films(SRC.trouver(s.S.get('xbox', ''), 'videos') if s.S.get('xbox') else None, {'.xmv'})
         hd = SRC.films(s.S.get('hd_films'), {'.bik'})
@@ -291,8 +324,15 @@ class Pack:
                     ext = os.path.splitext(d[n])[1].lower()
                     s.copier(d[n], os.path.join(s.out, 'films', n + ext)); prov[n] = src; break
         if not prov: s.avert('aucun film trouvé (sources pc, xbox, hd_films)')
+        retires = s._retirer_videos(prov)
+        s.rapport['elements']['films'] = dict(detail=prov, retires_de_Videos=sorted(retires),
+                                              note='un film vient entier d\'une source (montages différents)')
+        print(f'films : {len(prov)} ({ {v: list(prov.values()).count(v) for v in set(prov.values())} })')
+
+    def _retirer_videos(s, prov):
         # Videos/ (copie du Mac) : les films remplacés sont retirés (image .mov/.mp4 et pistes de son .mp3 de data/) ;
-        # les .smil restent (le jeu les ouvre ; le portage joue alors films/), feral et zonic (propres au Mac) aussi.
+        # les .smil restent (le jeu les ouvre ; le portage joue alors films/) ; feral et zonic (propres au Mac) aussi,
+        # sauf en profil vita (convertis dans films/ comme les autres).
         vid = SRC.trouver(s.out, 'Videos') if os.path.isdir(s.out) else None
         retires = []
         if vid and os.path.isdir(vid):
@@ -302,9 +342,7 @@ class Pack:
                     if e in ('.mov', '.mp4') and b in prov or e == '.mp3' and b.rsplit('_', 1)[0] in prov:
                         os.remove(os.path.join(racine, f)); retires.append(os.path.relpath(os.path.join(racine, f), vid))
         print(f'Videos/ : {len(retires)} fichiers Mac remplacés retirés')
-        s.rapport['elements']['films'] = dict(detail=prov, retires_de_Videos=sorted(retires),
-                                              note='un film vient entier d\'une source (montages différents)')
-        print(f'films : {len(prov)} ({ {v: list(prov.values()).count(v) for v in set(prov.values())} })')
+        return retires
 
 
 def main():
@@ -312,7 +350,7 @@ def main():
     for k in ('sources', 'profil', 'sortie'):
         if k not in o: sys.exit(__doc__)
     if o['profil'] not in PROFILS: sys.exit(f'profil inconnu : {o["profil"]} ({", ".join(PROFILS)})')
-    ordre = o.get('ordre', 'source')
+    ordre = o.get('ordre', 'petit' if o['profil'] == 'vita' else 'source')
     if ordre not in ('gros', 'petit', 'source'): sys.exit('--ordre=gros|petit|source')
     sources = json.load(open(o['sources']))
     if 'mac' not in sources: sys.exit('la source « mac » (dossier Data du Mac) est la base du pack')
@@ -339,7 +377,10 @@ def main():
                   o.get('verifier'))
     if o['profil'] != 'fidele' and 'reglages' not in sans: P.reglages()
     if 'textures' not in sans: P.textures(); P.textures_hd()
-    if 'ecrans' not in sans: P.ecrans(o.get('ecrans', 'mac'))
+    if 'ecrans' not in sans:
+        if o['profil'] == 'vita' and o.get('ecrans', 'mac') != 'mac':
+            P.avert('écrans remplaçants : pas encore lus par le jeu (remplacements/vignette), écrans du Mac gardés')
+        else: P.ecrans(o.get('ecrans', 'mac'))
     if 'films' not in sans: P.films()
     if o['profil'] == 'remaster': P.avert('sons HD (PS3) pas encore importés : sons du Mac (docs/son_hd.md §6)')
     P.rapport['duree_s'] = round(time.time() - t0)
