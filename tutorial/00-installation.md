@@ -25,7 +25,7 @@ Toutes les commandes du cours partent de la racine du dépôt :
 ```
 cd rayman3-source-port
 T=/tmp/r3tuto
-R3ENV=/Volumes/r3env        # point de montage attendu par les outils
+export R3ENV=/Volumes/r3env   # point de montage, lu par les outils (c'est leur valeur par défaut)
 mkdir -p $T
 ```
 

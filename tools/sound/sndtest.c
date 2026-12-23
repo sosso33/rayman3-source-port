@@ -52,6 +52,12 @@
 #include "sound/common/r3snd_res.h"
 #include "sound/sdl3/r3_sound_sdl3.h"
 
+/* profileur du portage (port/r3_prof.c), appelé par le dorsal : sans effet dans ce test
+ * EN: port profiler (port/r3_prof.c), called by the backend: no effect in this test */
+void R3PROF_Begin(int iZone) { (void)iZone; }
+void R3PROF_End(int iZone) { (void)iZone; }
+void (*R3PROF_p_fnSetSoundBlock)(int lFrames);
+
 #define RATE 44100
 
 static int g_iFails, g_iChecks;

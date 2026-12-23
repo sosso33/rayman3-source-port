@@ -2,7 +2,7 @@
 avec les dispositions 32 bits des en-têtes C (layouts.json, layouts.py).
   walk.py fix                 → fix.lvl
   walk.py intro_15/intro_15   → niveau (pointeurs vers le fixe comptés, non suivis)
-  walk.py --pc fix            → données PC (petit-boutistes, /Volumes/r3env/pc/Gamedatabin)
+  walk.py --pc fix            → données PC (petit-boutistes, $R3ENV/pc/Gamedatabin)
 Options : --strict (pas d'heuristique de tableaux), --sans-schema (sans schema/*.py), --diag, --pc.
 
 Ordre des octets : DÉTECTÉ sur chaque .lvl (docs/donnees_jeu.md : premier mot non nul parmi les deux premiers, petit
@@ -15,7 +15,7 @@ EN: Typing of the relocated pointers (.ptr) by traversal of the graph of structu
 the 32-bit layouts of the C headers (layouts.json, layouts.py).
   walk.py fix                 → fix.lvl
   walk.py intro_15/intro_15   → level (pointers to the fix counted, not followed)
-  walk.py --pc fix            → PC data (little-endian, /Volumes/r3env/pc/Gamedatabin)
+  walk.py --pc fix            → PC data (little-endian, $R3ENV/pc/Gamedatabin)
 Options: --strict (no array heuristic), --sans-schema (without schema/*.py), --diag, --pc.
 
 Byte order: DETECTED on each .lvl (docs/donnees_jeu.md: first non-null word among the first two, small in
@@ -25,8 +25,9 @@ Layout variant (VARIANTES): chosen from the detected order (big → mac, little 
 checked on the area; only known layout difference: the path in the level header."""
 import sys, json, re, struct, os, collections
 from difflib import SequenceMatcher
-M_MAC="/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
-M_PC="/Volumes/r3env/pc/Gamedatabin"
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
+M_MAC=R3ENV + "/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
+M_PC=R3ENV + "/pc/Gamedatabin"
 M_HD=os.environ.get("R3_HD_DATA",os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../RaymanXBLA_Extracted/GAMEDATABIN')))   # Rayman 3 HD Xbox 360 (prototype ; variable R3_HD_DATA) | EN: Rayman 3 HD Xbox 360 (prototype; R3_HD_DATA variable)
 PC='--pc' in sys.argv
 HD='--hd' in sys.argv

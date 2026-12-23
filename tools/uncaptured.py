@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 uncaptured.py [--json SORTIE] : pourquoi des fonctions écrites n'ont-elles encore aucune capture en jeu ? Pour chaque
-copie d'origine recompilée (src/) sans instantané dans /Volumes/r3env/snap*, cherche par quels chemins elle peut être
+copie d'origine recompilée (src/) sans instantané dans $R3ENV/snap*, cherche par quels chemins elle peut être
 appelée :
   - « moteur » : atteinte depuis les racines du programme (pointeurs vers le code dans les données, hors tables de
     l'IA) par appels directs (bl) : code du moteur, des menus, du chargement… ;
@@ -14,7 +14,7 @@ Les méta-actions et mots-clés sont comptés comme communs (le repérage des m�
 fiable). Écrit build/uncaptured.json et affiche le bilan.
 
 EN: uncaptured.py [--json OUTPUT]: why do some written functions still have no in-game capture? For each rewritten
-original copy (src/) without a snapshot in /Volumes/r3env/snap*, looks for the paths by which it can be
+original copy (src/) without a snapshot in $R3ENV/snap*, looks for the paths by which it can be
 called:
   - "moteur": reached from the program roots (pointers to code in the data, outside the AI tables) by direct
     calls (bl): code of the engine, menus, loading…;
@@ -43,7 +43,8 @@ import ppcdis  # noqa: E402
 import difftest as dt  # noqa: E402
 
 BASE = 0x0100e4c0
-SNAPS = "/Volumes/r3env"
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
+SNAPS = R3ENV
 
 
 def main():

@@ -5,7 +5,7 @@ l'original et le code recompilé, comme snaptest.py. Sert aux fonctions jamais c
 fonction, pris dans le bon niveau, fournit un état de jeu réel (objets, secteurs, IA, caméra…), et la fonction visée
 y est appelée avec des arguments choisis.
 
-  graft.py --snap /Volumes/r3env/snap_v12 --src ai_engine --build DOSSIER FONCTION INSTANTANÉ… \\
+  graft.py --snap $R3ENV/snap_v12 --src ai_engine --build DOSSIER FONCTION INSTANTANÉ… \\
            [--set 'r3=EXPR' …] [--setup 'CODE PYTHON' …] [--stub NOM[=VAL] …] [--auto-stub] [--off 0x…]
            [--covout FICHIER] [--noret] [-v]
 
@@ -41,7 +41,7 @@ original and the rewritten code, like snaptest.py. Used for functions never capt
 function, taken in the right level, provides a real game state (objects, sectors, AI, camera…), and the
 target function is called there with chosen arguments.
 
-  graft.py --snap /Volumes/r3env/snap_v12 --src ai_engine --build DIR FUNCTION SNAPSHOT… \\
+  graft.py --snap $R3ENV/snap_v12 --src ai_engine --build DIR FUNCTION SNAPSHOT… \\
            [--set 'r3=EXPR' …] [--setup 'PYTHON CODE' …] [--stub NAME[=VAL] …] [--auto-stub] [--off 0x…]
            [--covout FILE] [--noret] [-v]
 

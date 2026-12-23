@@ -3,7 +3,8 @@ EN: Loads a .lvl/.ptr area and relocates it like MNC at the addresses of a snaps
 import sys, struct, os
 sys.path.insert(0,'.')
 from snapmem import Mem
-M="/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
+M=R3ENV + "/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
 def load(rel):
     lv=open(os.path.join(M,rel+'.lvl'),'rb').read(); pt=open(os.path.join(M,rel+'.ptr'),'rb').read()
     nbext=struct.unpack('>I',lv[:4])[0]; area=bytearray(lv[4:])

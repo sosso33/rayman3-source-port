@@ -1,5 +1,6 @@
 import os,struct
-M="/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"; P="/Volumes/r3env/pc/Gamedatabin"
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
+M=R3ENV + "/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"; P=R3ENV + "/pc/Gamedatabin"
 def path(base,rel):
     p=os.path.join(base,rel)
     if os.path.exists(p): return p

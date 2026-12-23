@@ -33,7 +33,8 @@ import dbg  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HDX = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../RaymanXBLA_Extracted/GAMEDATABIN'))
-MAC = "/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
+MAC = R3ENV + "/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
 GENRE = {0: "keyword", 1: "condition", 2: "operator", 3: "function", 4: "procedure", 5: "metaaction", 9: "field"}
 ID_GENRES = {0, 1, 2, 3, 4, 5, 9}
 

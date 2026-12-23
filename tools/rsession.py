@@ -8,7 +8,7 @@ rsession.py — pilote une session rppc (serveur CGS hors écran + ATSServer) po
   rsession.py input 'ligne\\nligne' rejoue un script d'entrées (click X Y, key CODE CAR, text …, wait MS…)
   rsession.py stop                  arrête tous les processus de la session
 
-État dans /Volumes/r3env/run. Domaine de courtier propre : r3-session.
+État dans $R3ENV/run. Domaine de courtier propre : r3-session.
 
 EN: rsession.py — drives an rppc session (offscreen CGS server + ATSServer) for Rayman 3.
 
@@ -19,7 +19,7 @@ EN: rsession.py — drives an rppc session (offscreen CGS server + ATSServer) fo
   rsession.py input 'line\\nline'    replays an input script (click X Y, key CODE CAR, text …, wait MS…)
   rsession.py stop                  stops all processes of the session
 
-State in /Volumes/r3env/run. Own broker domain: r3-session.
+State in $R3ENV/run. Own broker domain: r3-session.
 """
 import os
 import signal
@@ -27,7 +27,7 @@ import subprocess
 import sys
 import time
 
-ENV = "/Volumes/r3env"
+ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
 RPPC = f"{ENV}/rosetta-ppc/build/rppc"
 ROOT = f"{ENV}/guest-root"
 RUN = f"{ENV}/run"

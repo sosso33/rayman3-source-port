@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""snapindex.py : index des instantanés pris en jeu (/Volumes/r3env/snap*) : jeu, instantané, fonction capturée,
+"""snapindex.py : index des instantanés pris en jeu ($R3ENV/snap*) : jeu, instantané, fonction capturée,
 niveau en cours (g_stEngineStructure.szLevelName). Écrit build/snapindex.tsv ; sert à choisir un état réel pour
 graft.py (un instantané du bon niveau).
 
-EN: snapindex.py: index of the snapshots taken in game (/Volumes/r3env/snap*): game, snapshot, captured function,
+EN: snapindex.py: index of the snapshots taken in game ($R3ENV/snap*): game, snapshot, captured function,
 current level (g_stEngineStructure.szLevelName). Writes build/snapindex.tsv; used to choose a real state for
 graft.py (a snapshot of the right level)."""
 import glob, os, re, struct, sys, bisect
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import snaptest as st  # noqa: E402
@@ -16,7 +17,7 @@ names = {}
 for l in open(os.path.join(ROOT, "build/functions.tsv")):
     p = l.split("\t"); names[int(p[0], 16)] = p[2].split("__")[0]
 out = ["jeu\tinstantané\tfonction\tniveau"]
-for s in sorted(glob.glob("/Volumes/r3env/snap*")):
+for s in sorted(glob.glob(R3ENV + "/snap*")):
     if not os.path.isdir(s):
         continue
     for d in sorted(glob.glob(os.path.join(s, "*_*"))):

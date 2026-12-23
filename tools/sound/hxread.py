@@ -38,7 +38,8 @@ in $TMPDIR if a compiler is there); the two are compared by "mesure".
 import os, re, struct, sys, glob, collections, ctypes, subprocess, tempfile, hashlib, math
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_SND = '/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN/World/Sound'
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
+DEFAULT_SND = R3ENV + '/guest-root/Applications/Rayman 3/Data/GAMEDATABIN/World/Sound'
 SND_DIR = os.environ.get('R3_SON', DEFAULT_SND)
 THEMEPROG = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(SND_DIR))), 'drivers', 'themeprog.hxc')
 

@@ -9,6 +9,7 @@ reach: "moteur" (reached from the program roots without going through an AI tabl
 the AI tables used by at least one level), "ia-morte" (only by AI entries that no level uses), "mort" (no
 reachable caller)."""
 import glob, json, os, pickle, re, sys
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
 from collections import defaultdict, deque
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))
@@ -52,7 +53,7 @@ ai_used = {f for f, ids in ai_ids.items() if any(id_levels(k) for k in ids)}
 ai_dead = set(ai_ids) - ai_used
 
 captured = set()
-for d in glob.glob('/Volumes/r3env/snap*'):
+for d in glob.glob(R3ENV + '/snap*'):
     if not os.path.isdir(d):
         continue
     for x in os.listdir(d):

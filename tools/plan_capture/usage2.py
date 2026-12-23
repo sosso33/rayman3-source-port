@@ -7,7 +7,8 @@ fields (type 9). Writes usage2.json: {"type:N" | "operator:N" | "metaaction:N" |
 import glob, json, os, struct
 from collections import defaultdict
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))
-DATA = "/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
+DATA = R3ENV + "/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
 KIND_OF_TYPE = {0: "keyword", 1: "condition", 3: "function", 4: "procedure"}
 idmap = json.load(open(ROOT + '/build/ai_idmap.json'))
 

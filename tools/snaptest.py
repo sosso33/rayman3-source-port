@@ -71,8 +71,9 @@ CODE_BASE = 0x0100E4C0          # adresse de la section de code du fragment prin
                                 # à 0x0100e000, section de code 0x4c0 plus loin ; retrouvée dans un instantané)
                                 # EN: at 0x0100e000, code section 0x4c0 further; found in a snapshot)
 PAGE = 4096
-COMMPAGE = "/Volumes/r3env/guest-root/commpage-10.4.11.bin"
-GL_DISPATCH = "/Volumes/r3env/rosetta-ppc/thunks/gl_dispatch.inc"
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
+COMMPAGE = R3ENV + "/guest-root/commpage-10.4.11.bin"
+GL_DISPATCH = R3ENV + "/rosetta-ppc/thunks/gl_dispatch.inc"
 GL_NATIVE_DISPATCH, GL_NATIVE_END = 0x10000, 0x21000
 
 
@@ -664,7 +665,7 @@ def prepare(m, snap, pef, by_base, idx, image_cache):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--snap", default="/Volumes/r3env/snap")
+    ap.add_argument("--snap", default=R3ENV + "/snap")
     ap.add_argument("--src")
     ap.add_argument("--build", default=os.path.join(dt.ROOT, "build/ppc_snap"))
     ap.add_argument("--json", default=os.path.join(dt.ROOT, "build/snaptest.json"))

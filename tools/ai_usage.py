@@ -24,7 +24,8 @@ import struct
 from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = "/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
+DATA = R3ENV + "/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
 KIND_OF_TYPE = {0: "keyword", 1: "condition", 3: "function", 4: "procedure", 5: "metaaction"}
 VALID_TYPES = set(range(0, 42))
 MIN_NODES = 4

@@ -44,7 +44,8 @@ import sys, os, json, struct, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dbg
 
-MAC = "/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
+MAC = R3ENV + "/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 BUILD = os.path.join(ROOT, 'build')
 OUT = os.path.join(BUILD, 'hd')

@@ -1,7 +1,8 @@
 """Mesures sans types : part des pointeurs, cibles, zones sans pointeurs (données brutes), somme de contrôle.
 EN: Measurements without types: share of pointers, targets, areas without pointers (raw data), checksum."""
 import sys, struct, os
-M="/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
+M=R3ENV + "/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
 def go(rel):
     lv=open(os.path.join(M,rel+'.lvl'),'rb').read(); pt=open(os.path.join(M,rel+'.ptr'),'rb').read()
     a=lv[4:]; n=struct.unpack('>I',pt[:4])[0]

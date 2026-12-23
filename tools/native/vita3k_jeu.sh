@@ -15,7 +15,8 @@ APP="$HOME/Applications/Vita3K.app/Contents/MacOS/Vita3K"
 FS="$HOME/Library/Application Support/Vita3K/rayman3-fs"
 G="$HOME/Library/Application Support/Vita3K/Vita3K/config.yml"
 TITLE=R3PORT001
-SRC=${R3_VITA_DATA:-"/Volumes/r3env/guest-root/Applications/Rayman 3/Data"}
+R3ENV=${R3ENV:-/Volumes/r3env}
+SRC=${R3_VITA_DATA:-"$R3ENV/guest-root/Applications/Rayman 3/Data"}
 D="$FS/ux0/data/rayman3"
 mkdir -p "$D/user" "$FS/ux0/app/$TITLE"
 for e in "$SRC"/*; do ln -sfn "$e" "$D/$(basename "$e")"; done

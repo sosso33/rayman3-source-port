@@ -6,7 +6,8 @@ EN: STR# 1004 table of the Mac application (texts of the Mac port: display optio
 Raw bytes (Mac Roman), as CTextUtilities::GetLocalisedIndString returned them. The Mac port 1.0.2 only has
 English (STR# 1005: "00 English")."""
 import struct, sys, os
-RSRC = "/Volumes/r3env/guest-root/Applications/Rayman 3/Rayman 3/..namedfork/rsrc"
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
+RSRC = R3ENV + "/guest-root/Applications/Rayman 3/Rayman 3/..namedfork/rsrc"
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "port", "mac_str1004.h")
 
 def strlists(path):

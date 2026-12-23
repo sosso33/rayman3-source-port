@@ -22,7 +22,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 PC = '--pc' in sys.argv
-M = "/Volumes/r3env/pc/Gamedatabin" if PC else "/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
+M = R3ENV + "/pc/Gamedatabin" if PC else R3ENV + "/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
 TMP = os.environ.get('LDR_TMP', '/tmp/ldrcompare')
 J = int(sys.argv[sys.argv.index('-j') + 1]) if '-j' in sys.argv else 6
 LDR = os.path.join(ROOT, 'build', 'ldrtest')

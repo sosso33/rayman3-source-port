@@ -1,4 +1,5 @@
 import sys,json,pickle,glob,os,re,struct
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
 sys.path.insert(0,os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../tools')))
 import difftest as dt
 from pefreloc import Pef
@@ -6,7 +7,7 @@ p=Pef(os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '
 G=pickle.load(open('graph.pkl','rb'))
 BASE=0x0100e4c0
 cap=set()
-for d in glob.glob('/Volumes/r3env/snap*'):
+for d in glob.glob(R3ENV + '/snap*'):
     for x in os.listdir(d):
         m=re.match(r'([0-9a-f]{8})_\d+$',x)
         if m: cap.add(int(m.group(1),16)-BASE)

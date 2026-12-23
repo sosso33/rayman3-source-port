@@ -10,7 +10,8 @@
 set -u
 S=${1:-30}; LOG=${2:-/dev/stdout}; shift 2 2>/dev/null || true
 O=${R3_NATIVE_OUT:-${TMPDIR:-/tmp}/r3_native}
-export R3_DATA_DIR=${R3_DATA_DIR:-"/Volumes/r3env/guest-root/Applications/Rayman 3/Data"}
+R3ENV=${R3ENV:-/Volumes/r3env}
+export R3_DATA_DIR=${R3_DATA_DIR:-"$R3ENV/guest-root/Applications/Rayman 3/Data"}
 export R3_USER_DIR=${R3_USER_DIR:-"$O/user"}
 export SDL_VIDEO_DRIVER=${SDL_VIDEO_DRIVER:-dummy}
 export SDL_AUDIO_DRIVER=${SDL_AUDIO_DRIVER:-dummy}   # pas de son sur les haut-parleurs par défaut

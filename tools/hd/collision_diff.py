@@ -23,7 +23,8 @@ and the reverse. Classification: identical (same points), touched up (maximum de
 import collections, json, math, os, struct, sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-MAC = "/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
+MAC = R3ENV + "/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
 HD = os.environ.get('R3_HD_DATA', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../RaymanXBLA_Extracted/GAMEDATABIN')))
 COLTYPE = 'struct COL_tdstCollideObject'
 SEUIL = 0.5

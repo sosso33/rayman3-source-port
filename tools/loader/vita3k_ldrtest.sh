@@ -18,8 +18,9 @@ TITLE=R3LD00001
 PC=""; SRC=mac; [ "${1:-}" = "--pc" ] && { PC="-pc "; SRC=pc; shift; }
 D="$FS/ux0/data/r3"
 mkdir -p "$D" "$FS/ux0/app/$TITLE"
-ln -sfn "/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN" "$D/mac"
-ln -sfn "/Volumes/r3env/pc/Gamedatabin" "$D/pc"
+R3ENV=${R3ENV:-/Volumes/r3env}
+ln -sfn "$R3ENV/guest-root/Applications/Rayman 3/Data/GAMEDATABIN" "$D/mac"
+ln -sfn "$R3ENV/pc/Gamedatabin" "$D/pc"
 sed -i '' -e "s|^pref-path:.*|pref-path: \"$FS/\"|" "$G"
 rm -rf "$FS/ux0/app/$TITLE"/*; (cd "$FS/ux0/app/$TITLE" && unzip -qo "$R/build/ldrtest_vita/ldrtest.vpk")
 : > "$D/ldrtest.txt"

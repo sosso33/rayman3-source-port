@@ -64,10 +64,11 @@ Ce projet s'en sert de trois façons :
 
 La racine invitée et rppc demandent des liens symboliques et des permissions Unix, absents du disque de travail (exFAT) :
 ils vivent dans une image APFS, `r3env.sparsebundle` (40 Go au plus). Dans toute la documentation, `$R3ENV` désigne son
-point de montage. Les outils de `tools/` attendent `/Volumes/r3env` :
+point de montage. Les outils de `tools/` lisent la variable d'environnement `R3ENV` ; sans elle,
+ils prennent `/Volumes/r3env` :
 
 ```sh
-R3ENV=/Volumes/r3env
+export R3ENV=/Volumes/r3env
 hdiutil attach r3env.sparsebundle -nobrowse -mountpoint $R3ENV
 ```
 

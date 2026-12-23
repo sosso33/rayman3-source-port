@@ -19,7 +19,7 @@ mots listés). Option --snap DOSSIER : compare la zone relogée par le .ptr à l
 
   python3 tools/loader/translate.py fix
   python3 tools/loader/translate.py --pc intro_15/intro_15      (données PC : aucun retournement)
-  python3 tools/loader/translate.py intro_15/intro_15 [--snap /Volumes/r3env/snap/01012a90_0]
+  python3 tools/loader/translate.py intro_15/intro_15 [--snap $R3ENV/snap/01012a90_0]
 
 Entrées : walk.py (importé tel quel par runpy, sys.argv réglé ; schéma compris), build/loader_layouts.json (i386) et
 build/loader_layouts_arm64.json (native_layouts.py). Sortie : build/loader_translate_<zone>.json (mesures).
@@ -45,12 +45,13 @@ words). Option --snap DIR: compares the area relocated by the .ptr with the memo
 
   python3 tools/loader/translate.py fix
   python3 tools/loader/translate.py --pc intro_15/intro_15      (PC data: no swapping)
-  python3 tools/loader/translate.py intro_15/intro_15 [--snap /Volumes/r3env/snap/01012a90_0]
+  python3 tools/loader/translate.py intro_15/intro_15 [--snap $R3ENV/snap/01012a90_0]
 
 Inputs: walk.py (imported as is by runpy, sys.argv set; schema included), build/loader_layouts.json (i386) and
 build/loader_layouts_arm64.json (native_layouts.py). Output: build/loader_translate_<zone>.json
 (measurements)."""
 import sys, os, io, json, struct, runpy, bisect, collections, re, types, contextlib, time
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
 
 HERE = os.path.dirname(os.path.abspath(__file__)); BUILD = os.path.normpath(os.path.join(HERE, '..', '..', 'build'))
 WALK = os.path.join(HERE, 'walk.py')
@@ -1059,9 +1060,9 @@ def main():
     zones = {}
     order = ['fix'] if rel == 'fix' else ['fix', os.path.join(os.path.dirname(rel), 'transit'), rel] \
         if os.path.basename(rel) != 'transit' else ['fix', rel]
-    M = "/Volumes/r3env/pc/Gamedatabin" if PC else \
+    M = R3ENV + "/pc/Gamedatabin" if PC else \
         os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../RaymanXBLA_Extracted/GAMEDATABIN')) if HD else \
-        DATA.split('=', 1)[1] if DATA else "/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
+        DATA.split('=', 1)[1] if DATA else R3ENV + "/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
     if PC and snap: sys.exit('--snap : instantanés rppc du jeu Mac seulement')
     order = [r for r in order if os.path.exists(os.path.join(M, r + '.lvl')) and os.path.getsize(os.path.join(M, r + '.lvl')) > 4]
     Z = []

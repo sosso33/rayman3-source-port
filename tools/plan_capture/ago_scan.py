@@ -1,7 +1,8 @@
 import glob, json, os, struct, sys
 from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-DATA = "/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
+R3ENV = os.environ.get("R3ENV") or "/Volumes/r3env"   # environnement de test (docs/decompilation.md) | EN: test environment
+DATA = R3ENV + "/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
 ROOT=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))
 idmap = json.load(open(ROOT + '/build/ai_idmap.json'))
 KIND = {0: "keyword", 1: "condition", 3: "function", 4: "procedure"}
