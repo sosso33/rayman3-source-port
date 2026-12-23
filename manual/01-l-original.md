@@ -30,7 +30,8 @@ possible, et assumé.
 
 Le projet ne s'arrête pas à la décompilation. Son second but est un **portage natif** : faire tourner ce code C sur
 les machines actuelles, avec une fenêtre, un rendu, un son et des vidéos modernes, chacun derrière une interface
-abstraite. Il tourne sur les Mac à puce Apple et sur la console PS Vita, à partir des données Mac ou PC du joueur.
+abstraite. Ce n'est pas une recompilation statique : aucun code machine n'est traduit automatiquement, c'est le C de la
+décompilation qui est compilé. Il tourne sur les Mac à puce Apple et sur la console PS Vita, à partir des données Mac ou PC du joueur.
 
 Deux autres versions renseignent le projet : la version « HD » parue en 2012 sur PS3 et Xbox 360 (noms en clair,
 textures, films et sons de meilleure définition, nuanceurs graphiques), et la version Xbox de 2003 (effets d'image
