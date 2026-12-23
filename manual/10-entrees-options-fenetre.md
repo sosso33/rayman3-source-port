@@ -182,6 +182,7 @@ La table de `port/win32_config.c` :
 | `Stretch2D` | 0 | 1 : 2D étirée sur écran large, comme à l'origine |
 | `AdaptiveSync` | 0 | 1 : synchronisation adaptative d'origine (chapitre 2) |
 | `LanguageCode` | 00 | langue des textes (00 anglais, 01 français…) |
+| `FilmsDir` | vide | dossier de films HD ou convertis, pris en premier ; vide : `films` des données (chapitre 7) |
 | `PCVideosDir`, `VideoSource` | vides | films de la version PC ; `mac` garde ceux du Mac (chapitre 7) |
 | `XboxGrading`, `XboxGlow`, `XboxScreenFx`, `XboxLensDrops`, `XboxMirrorBlur` | 0 | effets de la Xbox (chapitre 8) |
 | `XboxDataDir` | vide | extraction de la version Xbox, lue sur place |
