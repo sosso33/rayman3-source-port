@@ -8,6 +8,15 @@ CodeWarrior place après le code de chaque fonction (longueur sur 16 bits, puis 
   - une entrée sans nom (« ? », « sub_… ») ou au nom tronqué prend celui de sa table.
 Les débuts d'entrée d'IDA sont conservés (le code déjà écrit et le banc s'y réfèrent). Sans --write : bilan seul ;
 avec --write : réécrit build/functions.tsv (original gardé dans build/functions.tsv.ida).
+
+EN: tb_names.py [--write]: rebuilds build/functions.tsv (IDA export) from the traceback tables that CodeWarrior
+places after the code of each function (16-bit length, then ".decorated_name").
+  - IDA merged about 400 functions with their neighbor (one entry covers up to 11 of them): each entry is cut
+    at the end of each traceback table it contains; the next function starts at the first non-null word
+    aligned on 16 bytes;
+  - an entry without a name ("?", "sub_…") or with a truncated name takes that of its table.
+IDA's entry starts are kept (the code already written and the bench refer to them). Without --write: report
+only; with --write: rewrites build/functions.tsv (original kept in build/functions.tsv.ida).
 """
 import bisect
 import os
@@ -25,7 +34,8 @@ TB_NAME = re.compile(rb"\.[A-Za-z_][A-Za-z0-9_<>,:.$~]{2,}")
 
 
 def tracebacks(code):
-    """[(fin de la table, nom décoré)] : nom précédé de sa longueur sur 16 bits."""
+    """[(fin de la table, nom décoré)] : nom précédé de sa longueur sur 16 bits.
+    EN: [(end of the table, decorated name)]: name preceded by its 16-bit length."""
     out = []
     for m in TB_NAME.finditer(code):
         if int.from_bytes(code[m.start() - 2:m.start()], "big") == len(m.group(0)):
@@ -43,7 +53,11 @@ def next_start(code, end, limit):
 def entry_points(p, code):
     """Débuts de fonction certains : cibles des vecteurs de transition (mot vers le code suivi du TOC) et des `bl`,
     quand le mot qui précède est une frontière (remplissage nul, `blr`, ou texte d'une table de traceback) — ce
-    qui écarte les entrées multiples des routines de sauvegarde des registres flottants."""
+    qui écarte les entrées multiples des routines de sauvegarde des registres flottants.
+
+    EN: Certain function starts: targets of the transition vectors (word to code followed by the TOC) and of the
+    `bl`, when the preceding word is a boundary (null padding, `blr`, or text of a traceback table) — which rules
+    out the multiple entries of the floating-point register save routines."""
     import collections
     import struct
     data = p.sections[1]["data"]
@@ -66,7 +80,12 @@ def split_at_entry_points(p, code, out, tbs):
     """Coupe les entrées qui contiennent un point d'entrée certain (fonctions minuscules dont la table de traceback
     déborde sur l'entrée suivante d'IDA). Chaque morceau prend le nom de la première table qui finit après son
     début ; une entrée suivante qui porte ce même nom et commence avant la fin de la table est un faux début
-    (milieu de la table) : elle est rattachée au morceau."""
+    (milieu de la table) : elle est rattachée au morceau.
+
+    EN: Cuts the entries that contain a certain entry point (tiny functions whose traceback table overflows onto the
+    next IDA entry). Each piece takes the name of the first table that ends after its start; a following entry
+    that bears this same name and starts before the end of the table is a false start (middle of the table): it is
+    attached to the piece."""
     ends = [e for e, _ in tbs]
     rows = sorted(out, key=lambda r: int(r[0], 16))
     starts = {int(r[0], 16) for r in rows}
@@ -82,7 +101,7 @@ def split_at_entry_points(p, code, out, tbs):
     allst = sorted(starts | set(new_starts))
     limit = {int(r[0], 16): int(r[0], 16) + int(r[1]) for r in rows}
     info = {int(r[0], 16): r for r in rows}
-    cut = set()                     # entrées d'IDA coupées : leur premier morceau est renommé d'après sa table
+    cut = set()                     # entrées d'IDA coupées : leur premier morceau est renommé d'après sa table | EN: cut IDA entries: their first piece is renamed from its table
     for t in new_starts:
         k = bisect.bisect_right(allst, t) - 1
         while k >= 0 and allst[k] in new_starts:
@@ -96,16 +115,21 @@ def split_at_entry_points(p, code, out, tbs):
         if s in new_starts or s in cut:
             # nom : premier « .nom_décoré » de la table qui suit le code du morceau (sans exiger le mot de longueur,
             # que certaines petites tables n'ont pas au même endroit)
+            # EN: name: first ".decorated_name" of the table that follows the code of the piece (without requiring the
+            # length
+            # word, which some small tables do not have at the same place)
             m = TB_NAME.search(code, s, end + 0x40)
             if m and not (s in cut and m.start() >= end):
-                n = int.from_bytes(code[m.start() - 2:m.start()], "big")    # longueur, quand elle est là
+                n = int.from_bytes(code[m.start() - 2:m.start()], "big")    # longueur, quand elle est là | EN: length, when it is there
                 txt = m.group(0)[:n] if 3 <= n <= len(m.group(0)) else m.group(0)
                 r[2] = txt[1:].decode()
             elif s in new_starts and m is None:
-                r[2] = "?"          # morceau sans table : la fin de la fonction est dans l'entrée suivante d'IDA
+                r[2] = "?"          # morceau sans table : la fin de la fonction est dans l'entrée suivante d'IDA | EN: piece without a table: the end of the function is in the next IDA entry
         r[1] = str(end - s)
         res.append(r)
     # morceau sans table suivi d'une entrée d'IDA : ce début d'IDA était faux (milieu de fonction), on les réunit
+    # EN: piece without a table followed by an IDA entry: this IDA start was wrong (middle of function), they are
+    # joined
     joined = []
     for r in res:
         if joined and joined[-1][2] == "?" and int(joined[-1][0], 16) in new_starts:
@@ -115,6 +139,7 @@ def split_at_entry_points(p, code, out, tbs):
         joined.append(r)
     res = joined
     # faux débuts : même nom que le morceau précédent et commencent avant la fin de sa table
+    # EN: false starts: same name as the previous piece and start before the end of its table
     merged = []
     for r in res:
         s = int(r[0], 16)
@@ -148,6 +173,9 @@ def main():
             start = next_start(code, e, off + size)
         # taille = jusqu'au début de la suivante, remplissage compris (convention d'IDA) ; le dernier morceau va
         # jusqu'à la fin de l'entrée d'IDA (une fin sans table lui reste rattachée)
+        # EN: size = up to the start of the next, padding included (IDA's convention); the last piece goes up to the end
+        # of
+        # the IDA entry (an end without a table stays attached to it)
         bounds = starts[1:] + [off + size]
         pieces = [(s, b - s, n) for s, b, n in zip(starts, bounds, names)]
         if not pieces:

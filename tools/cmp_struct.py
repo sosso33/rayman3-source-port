@@ -5,6 +5,11 @@ différences Mac/PC s'expliquent par l'ordre des octets et les pointeurs seuls.
 
 Pour chaque mot de 32 bits : identique après retournement 32 bits, ou 2×16 bits, ou octets identiques
 (chaînes, octets) ; sinon, est-ce un emplacement de pointeur (listé dans le .ptr) ?
+
+EN: cmp_struct.py MAC_GAMEDATABIN PC_GAMEDATABIN: for each .lvl/.ptr pair of the same size, checks whether
+the Mac/PC differences are explained by byte order and pointers alone.
+For each 32-bit word: identical after a 32-bit swap, or 2×16-bit, or identical bytes (strings, bytes);
+otherwise, is it a pointer location (listed in the .ptr)?
 """
 import os, struct, sys
 from collections import Counter
@@ -16,6 +21,7 @@ def ptr_set(path, be):
     f = '>' if be else '<'
     v = struct.unpack(f + '%dI' % (len(b) // 4), b)
     # .ptr : nombre de paires puis (décalage, bloc) ; on prend tous les décalages plausibles
+    # EN: .ptr: number of pairs then (offset, block); all plausible offsets are taken
     return {v[i] for i in range(0, len(v) - 1)}
 
 def word_ok(x, y):

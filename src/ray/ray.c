@@ -1,18 +1,23 @@
 /*
  * ray.c — module RAY : radiosité précalculée des objets des secteurs (RLI et lightmaps « U »).
  * Globales : src/ray/globals.tsv.
+ * EN: ray.c — RAY module: precomputed radiosity of sector objects (RLI and "U" lightmaps).
+ * Globals: src/ray/globals.tsv.
  */
 #include "ray.h"
 
-/* Couleurs de travail (une par sommet) */
+/* Couleurs de travail (une par sommet) | EN: Working colors (one per vertex) */
 extern GEO_tdstColor RAY_g_a_stVertexColors[];
 
-/* Valeur initiale d'une lightmap « U » (intensité moyenne) */
+/* Valeur initiale d'une lightmap « U » (intensité moyenne) | EN: Initial value of a "U" lightmap (average intensity) */
 #define RAY_C_xDefaultLightMapU 0.5f
 
 /* Lightmaps : la luminosité HSL (moyenne du max et du min des composantes) est mise dans d_xLightMapU (×0.5) ;
  * une couleur trop claire (luminosité > 1) est divisée par sa luminosité. Composantes négatives (bit de signe)
- * ramenées à 0. */
+ * ramenées à 0.
+ * EN: Lightmaps: the HSL lightness (average of the max and min of the components) is put in d_xLightMapU
+ * (×0.5); a color that is too bright (lightness > 1) is divided by its lightness. Negative components (sign
+ * bit) brought to 0. */
 /* 0x1f7030 */
 void RAY_vComputeGEOLighMaps(GEO_tdstColor *d_stColors, float *d_xLightMapU, ubiS16 xNb)
 {
@@ -30,7 +35,8 @@ void RAY_vComputeGEOLighMaps(GEO_tdstColor *d_stColors, float *d_xLightMapU, ubi
         xB = d_stColors->xB;
         xG = d_stColors->xG;
         xR = d_stColors->xR;
-        /* max et min des trois composantes (fsel : B - G >= 0, NaN : G) */
+        /* max et min des trois composantes (fsel : B - G >= 0, NaN : G)
+         * EN: max and min of the three components (fsel: B - G >= 0, NaN: G) */
         xMax = (xB - xG >= 0.0f) ? xB : xG;
         if (xR > xMax)
             xMax = xR;
@@ -48,7 +54,8 @@ void RAY_vComputeGEOLighMaps(GEO_tdstColor *d_stColors, float *d_xLightMapU, ubi
     }
 }
 
-/* 0x1f6ea0 : recalcule les lightmaps « U » des objets d'un secteur (récursif) à partir de leurs RLI */
+/* 0x1f6ea0 : recalcule les lightmaps « U » des objets d'un secteur (récursif) à partir de leurs RLI
+ * EN: recomputes the "U" lightmaps of a sector's objects (recursive) from their RLI */
 void RAY_vComputeAllLightMapUInSector(HIE_tdstSuperObject *hSO, int bComputeLightMaps)
 {
     HIE_tdstSuperObject *hChild;
@@ -66,7 +73,8 @@ void RAY_vComputeAllLightMapUInSector(HIE_tdstSuperObject *hSO, int bComputeLigh
 
             GLI_vGetVisualSetLOD(p_stVisualSet, (ubiS16)lLOD, &xThreshold, &p_stObj);
             xNbVertex = ISI_fn_xGetNbVertexRLILOD(hISI, (ubiS16)lLOD);
-            /* bUsedForShadowDrawing (+0x48) : testé ici comme « objet à lightmap » (supposé) */
+            /* bUsedForShadowDrawing (+0x48) : testé ici comme « objet à lightmap » (supposé)
+             * EN: bUsedForShadowDrawing (+0x48): tested here as "object with lightmap" (assumed) */
             if (bComputeLightMaps != 0 && p_stObj->bUsedForShadowDrawing != 0) {
                 ISI_ColISIToGEO(RAY_g_a_stVertexColors, ISI_fn_dGetVertexRLILOD(hISI, (ubiS16)lLOD),
                                 (ubiU32)(ubiS32)xNbVertex);
@@ -82,7 +90,8 @@ void RAY_vComputeAllLightMapUInSector(HIE_tdstSuperObject *hSO, int bComputeLigh
         RAY_vComputeAllLightMapUInSector(hChild, bComputeLightMaps);
 }
 
-/* 0x1f6c40 : crée au besoin la radiosité (ISI) des objets d'un secteur et la remplit (récursif) */
+/* 0x1f6c40 : crée au besoin la radiosité (ISI) des objets d'un secteur et la remplit (récursif)
+ * EN: creates the radiosity (ISI) of a sector's objects if needed and fills it (recursive) */
 void RAY_vComputeAllIPOInSector(HIE_tdstSuperObject *hSO, int iParam)
 {
     HIE_tdstSuperObject *hChild;
@@ -110,7 +119,8 @@ void RAY_vComputeAllIPOInSector(HIE_tdstSuperObject *hSO, int iParam)
             float *d_xLightMapU;
 
             GLI_vGetVisualSetLOD(p_stVisualSet, (ubiS16)lLOD, &xThreshold, &p_stObj);
-            /* GLI_xComputeRLIForObject(p_stObj, RAY_g_a_stVertexColors, iParam) : fonction vide (0x128980) */
+            /* GLI_xComputeRLIForObject(p_stObj, RAY_g_a_stVertexColors, iParam) : fonction vide (0x128980)
+             * EN: GLI_xComputeRLIForObject(p_stObj, RAY_g_a_stVertexColors, iParam): empty function (0x128980) */
             (void)iParam;
             xNbVertex = ISI_fn_xGetNbVertexRLILOD(hISI, (ubiS16)lLOD);
             d_xLightMapU = (float *)ISI_fn_dGetVertexRLILODLightMapU(hISI, (ubiS16)lLOD);
@@ -128,7 +138,9 @@ void RAY_vComputeAllIPOInSector(HIE_tdstSuperObject *hSO, int iParam)
 }
 
 /* 0x1f6b00 : parcourt la hiérarchie ; dans chaque secteur, allume ses lumières statiques puis calcule la
- * radiosité de ses objets */
+ * radiosité de ses objets
+ * EN: traverses the hierarchy; in each sector, turns on its static lights then computes the radiosity of its
+ * objects */
 void RAY_vComputeAllSectorRec(HIE_tdstSuperObject *hSO, int iParam)
 {
     HIE_tdstSuperObject *hChild;
@@ -164,7 +176,8 @@ void RAY_vComputeAllSectorRec(HIE_tdstSuperObject *hSO, int iParam)
     HIE_fn_bPopMatrix();
 }
 
-/* 0x1f6a60 : radiosité de tout le monde (à partir de la racine des secteurs) */
+/* 0x1f6a60 : radiosité de tout le monde (à partir de la racine des secteurs)
+ * EN: radiosity of the whole world (from the sector root) */
 void RAY_vComputeAllSector(HIE_tdstSuperObject *hSO, int iParam)
 {
     HIE_fn_bLoadIdentity();

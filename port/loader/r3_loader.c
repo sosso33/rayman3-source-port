@@ -13,6 +13,21 @@
  *      → NULL ; répertoire (pointeurs lus au curseur) ; événements sonores ;
  *   5. vrac : retournement des scalaires selon leur type (mots inconnus par 4) si l'ordre du fichier n'est pas
  *      celui de l'hôte ; octets des unités recopiées mis à zéro ; variables de conception (décalages natifs).
+ *
+ * EN: r3_loader.c — engine of the native loader (see r3_loader.h). Standard C library only.
+ *
+ * Passes of a load (mirror of tools/loader/walk.py and translate.py, the reference):
+ *   1. reading of the .lvl and the .ptr (file byte order);
+ *   2. typed walk from the roots (r3_loader_rules.c), twice like translate.py: the first walk fills the known
+ *      design variable buffers (read by the SAI rules), the roots given to the transition and, for the fix, the
+ *      fields of the words that the levels will write (external pointers); the second records the type of each
+ *      scalar, pointer word and union encountered;
+ *   3. copied units (instances with a different native layout, pointer words, design variable buffers), arena
+ *      (file order, native alignments);
+ *   4. field-by-field copy into the arena, pointers retargeted through the offset → native address table,
+ *      0xcdcdcdcd → NULL; directory (pointers read at the cursor); sound events;
+ *   5. bulk: byte-swapping of the scalars according to their type (unknown words by 4) if the file order is not
+ *      that of the host; bytes of the copied units zeroed; design variables (native offsets).
  */
 #include <stdlib.h>
 #include <string.h>
@@ -35,7 +50,8 @@ void r3l_fail(r3l_zone *z, const char *fmt, ...)
     if (z->err && z->errsz) { va_start(ap, fmt); vsnprintf(z->err, z->errsz, fmt, ap); va_end(ap); }
 }
 
-/* ---- vecteurs, tables de hachage ------------------------------------------------------------------------------ */
+/* ---- vecteurs, tables de hachage ------------------------------------------------------------------------------
+ * EN: ---- vectors, hash tables ------------------------------------------------------------------------------------ */
 void *r3l_vec_push(r3l_vec *v)
 {
     if (v->n == v->cap) {
@@ -69,7 +85,7 @@ static uint64_t *map_slot(r3l_map *m, uint64_t key, int *found)
     while (m->k[i] && m->k[i] != k) i = (i + 1) & (m->cap - 1);
     *found = m->k[i] == k;
     if (!*found) {
-        if ((m->n + 1) * 4 > m->cap * 3) {            /* agrandir */
+        if ((m->n + 1) * 4 > m->cap * 3) {            /* agrandir | EN: grow */
             r3l_map o = *m; uint32_t j;
             map_init(m, o.cap * 2);
             for (j = 0; j < o.cap; j++)
@@ -88,10 +104,12 @@ static int map_get(const r3l_map *m, uint64_t key, uint64_t *v)
     return 0;
 }
 
-/* ---- lecture du fichier ---------------------------------------------------------------------------------------- */
+/* ---- lecture du fichier ----------------------------------------------------------------------------------------
+ * EN: ---- reading the file
+ * ------------------------------------------------------------------------------------------ */
 static uint32_t rdn(const uint8_t *a, uint32_t n, uint32_t o, int sz, int be)
 {
-    /* int.from_bytes(a[o:o+sz]) : tronqué en fin de zone */
+    /* int.from_bytes(a[o:o+sz]) : tronqué en fin de zone | EN: int.from_bytes(a[o:o+sz]): truncated at end of zone */
     uint32_t v = 0; int i;
     if (o >= n) return 0;
     if (o + (uint32_t)sz > n) sz = (int)(n - o);
@@ -138,7 +156,9 @@ uint32_t r3l_fld(const r3l_zone *z, uint32_t base, uint32_t fidx)
     return s == 1 ? r3l_b(z, o) : s == 2 ? r3l_u16(z, o) : r3l_w(z, o);
 }
 
-/* ---- contexte ---------------------------------------------------------------------------------------------------- */
+/* ---- contexte ----------------------------------------------------------------------------------------------------
+ * EN: ---- context
+ * ----------------------------------------------------------------------------------------------------- */
 static int ctx_racine(r3l_ctx c) { return c.key == R3L_CTX_RACINE && !c.pre && !c.br && !c.st; }
 static int ctx_unk(r3l_ctx c) { return c.key >= 1 && c.key <= R3L_NFIELDS && (r3l_fields[c.key - 1].flags & R3L_FF_UNKNAME); }
 size_t r3l_ctx_str(r3l_ctx c, char *s, size_t n)
@@ -163,7 +183,9 @@ size_t r3l_ctx_str(r3l_ctx c, char *s, size_t n)
     return k;
 }
 
-/* ---- parcours (walk.py) ----------------------------------------------------------------------------------------- */
+/* ---- parcours (walk.py) -----------------------------------------------------------------------------------------
+ * EN: ---- walk (walk.py)
+ * --------------------------------------------------------------------------------------------- */
 #define CL_CLAIMED 1
 #define CL_TYPED 2
 #define CL_RACINE 4
@@ -209,7 +231,8 @@ static void slot_record(r3l_zone *z, uint32_t off, uint16_t t, r3l_ctx ctx)
 {
     r3l_slotrec *s;
     if (z->pass != 1 || z->id != R3L_ZONE_FIX || !(r3l_types[t].flags & R3L_TF_SLOTROOT)) return;
-    if (off + 4 > z->n || r3l_w(z, off) != 0 || r3l_inptr(z, off)) return;   /* mots nuls du fichier, non relogés */
+    if (off + 4 > z->n || r3l_w(z, off) != 0 || r3l_inptr(z, off)) return;   /* mots nuls du fichier, non relogés
+                                                                              * EN: null words of the file, not relocated */
     s = r3l_vec_push(&z->slotrecs); s->off = off; s->type = t; s->ctx = ctx;
 }
 
@@ -219,7 +242,8 @@ void r3l_field_arr(r3l_zone *z, uint32_t off, uint16_t et, int64_t n, r3l_ctx ct
     uint32_t es = E->size32; int64_t i;
     if (!es) return;
     if (E->kind == R3L_SC) {
-        if (z->pass == 2) {      /* éléments typés (translate.run_walk.wfield, tableau scalaire) */
+        if (z->pass == 2) {      /* éléments typés (translate.run_walk.wfield, tableau scalaire)
+                                  * EN: typed elements (translate.run_walk.wfield, scalar array) */
             uint32_t s = es;
             if (s == 1 && ctx_unk(ctx)) s = 0;
             for (i = 0; s && i < n; i++) {
@@ -251,7 +275,8 @@ void r3l_walk_field(r3l_zone *z, uint32_t off, uint16_t t, r3l_ctx ctx, int rec,
         } else if (T->kind == R3L_PTR) {
             uint64_t *v = map_slot(&z->pw, off, &f);
             if (!f) *v = t | (ctx_racine(ctx) ? 0x10000u : 0);
-            /* chaîne désignée par un char * : octets typés jusqu'au NUL compris (translate.run_walk.wfield) */
+            /* chaîne désignée par un char * : octets typés jusqu'au NUL compris (translate.run_walk.wfield)
+             * EN: string designated by a char *: bytes typed up to the NUL included (translate.run_walk.wfield) */
             if (T->ref == R3LT_char && (uint64_t)off + 4 <= z->n && r3l_ptrzone(z, off) == z->id) {
                 uint32_t s0 = r3l_w(z, off), i;
                 for (i = 0; i < 4096 && (uint64_t)s0 + i < z->n; i++) {
@@ -269,7 +294,8 @@ void r3l_walk_field(r3l_zone *z, uint32_t off, uint16_t t, r3l_ctx ctx, int rec,
         r3l_field_arr(z, off, T->ref, T->count, ctx);
         return;
     case R3L_REC:
-        if (T->flags & R3L_TF_UNION) { scalar(z, off, T->size32, ctx); return; }   /* mots réclamés, union non visitée */
+        if (T->flags & R3L_TF_UNION) { scalar(z, off, T->size32, ctx); return; }   /* mots réclamés, union non visitée
+                                                                                    * EN: words claimed, union not visited */
         push(z, off, t);
         return;
     case R3L_PTR: {
@@ -462,7 +488,9 @@ static void walk_pass(r3l_zone *z, int pass)
     }
 }
 
-/* ---- tampons de variables de conception ------------------------------------------------------------------------- */
+/* ---- tampons de variables de conception -------------------------------------------------------------------------
+ * EN: ---- design variable buffers
+ * ------------------------------------------------------------------------------------ */
 void r3l_dsgbuf_set(r3l_zone *z, uint32_t buf, const r3l_dsgvar *vars, uint32_t n)
 {
     uint64_t idx; r3l_dsgbuf *b;
@@ -494,7 +522,8 @@ static void zone_free(r3l_zone *z)
     free(z);
 }
 
-/* Lecture du .lvl et du .ptr ; zone vide (transition de 4 octets) acceptée. */
+/* Lecture du .lvl et du .ptr ; zone vide (transition de 4 octets) acceptée.
+ * EN: Reading of the .lvl and the .ptr; empty zone (4-byte transition) accepted. */
 static r3l_zone *zone_open(r3l_world *w, int id, const r3l_file *f, char *err, size_t errsz)
 {
     r3l_zone *z = calloc(1, sizeof *z);
@@ -541,7 +570,9 @@ static r3l_zone *zone_open(r3l_world *w, int id, const r3l_file *f, char *err, s
     return z;
 }
 
-/* ---- unités ----------------------------------------------------------------------------------------------------- */
+/* ---- unités -----------------------------------------------------------------------------------------------------
+ * EN: ---- units
+ * ------------------------------------------------------------------------------------------------------ */
 typedef struct cand { uint32_t st, en; uint8_t cat; uint16_t type; int32_t dsg; } cand;
 static int cand_cmp(const void *a, const void *b)
 {
@@ -597,7 +628,8 @@ static void build_units(r3l_zone *z)
         uint32_t off; uint64_t v;
         if (!z->pw.k[i]) continue;
         off = (uint32_t)(z->pw.k[i] - 1); v = z->pw.v[i];
-        if (off < z->dirend && (v & 0x10000)) continue;          /* pointeur du répertoire : lu au curseur */
+        if (off < z->dirend && (v & 0x10000)) continue;          /* pointeur du répertoire : lu au curseur
+                                                                  * EN: directory pointer: read at the cursor */
         { cand *c = r3l_vec_push(&cv); c->st = off; c->en = off + 4; c->cat = 3; c->type = (uint16_t)v; c->dsg = -1; }
     }
     z->st.instances = z->inst.n;
@@ -607,8 +639,9 @@ static void build_units(r3l_zone *z)
         cand *c = &VEC_AT(cv, cand, k);
         if (z->nunits && c->st < z->units[z->nunits - 1].en) {
             r3l_unit *u = &z->units[z->nunits - 1];
-            if (c->en <= u->en) continue;                         /* imbriquée */
-            u->en = c->st;                                       /* recouvrement partiel : tronquée */
+            if (c->en <= u->en) continue;                         /* imbriquée | EN: nested */
+            u->en = c->st;                                       /* recouvrement partiel : tronquée
+                                                                  * EN: partial overlap: truncated */
         }
         z->units[z->nunits].st = c->st; z->units[z->nunits].en = c->en;
         z->units[z->nunits].type = c->type; z->units[z->nunits].dsg = c->dsg; z->units[z->nunits].unat = 0;
@@ -643,7 +676,10 @@ static int unit_of(const r3l_zone *z, uint32_t off)
 
 /* Membre préféré d'une union sans mot relogé : un tableau de pointeurs frère du premier membre quand celui-ci est
  * un tableau de scalaires de 4 octets de même longueur (identifiants d'événements sonores remplacés par des
- * adresses : CINE_tdstCineActor_.a_lBeginSoundEvent / a_hBeginSoundEvent). Le pas natif est celui des pointeurs. */
+ * adresses : CINE_tdstCineActor_.a_lBeginSoundEvent / a_hBeginSoundEvent). Le pas natif est celui des pointeurs.
+ * EN: Preferred member of a union without a relocated word: a pointer array sibling of the first member when the
+ * latter is an array of 4-byte scalars of the same length (sound event identifiers replaced by addresses:
+ * CINE_tdstCineActor_.a_lBeginSoundEvent / a_hBeginSoundEvent). The native stride is that of pointers. */
 static const r3l_field *union_pref(const r3l_rec *R)
 {
     const r3l_field *F0 = &r3l_fields[R->first]; const r3l_type *A = &r3l_types[F0->t32]; uint32_t i;
@@ -656,7 +692,9 @@ static const r3l_field *union_pref(const r3l_rec *R)
 }
 
 /* décalage intérieur 32 → natif (translate.Zone.mapN) ; *ft : type du champ visé (0 : aucun), *viau : passe par
- * une union */
+ * une union
+ * EN: inner offset 32 → native (translate.Zone.mapN); *ft: type of the targeted field (0: none), *viau: goes through
+ * a union */
 static uint32_t mapN(uint16_t t, uint32_t r, int want, int *ok, uint16_t *ft, int *viau)
 {
     const r3l_type *T = &r3l_types[t];
@@ -696,7 +734,7 @@ static uint32_t mapN(uint16_t t, uint32_t r, int want, int *ok, uint16_t *ft, in
 
 static uint32_t dsg_mapN(const r3l_zone *z, int32_t du, uint32_t r, uint16_t *ft, int *isptr);
 
-/* adresse native de la traduction du décalage off */
+/* adresse native de la traduction du décalage off | EN: native address of the translation of offset off */
 void *r3l_addr(const r3l_zone *z, uint32_t off)
 {
     int i, ok, vu = 0; uint16_t ft; const r3l_unit *u;
@@ -709,7 +747,8 @@ void *r3l_addr(const r3l_zone *z, uint32_t off)
     return z->arena + u->unat + mapN(u->type, off - u->st, 0, &ok, &ft, &vu);
 }
 
-/* taille utilisable du champ natif au décalage off : 8 (pointeur, union, variable pointeur), 4 sinon */
+/* taille utilisable du champ natif au décalage off : 8 (pointeur, union, variable pointeur), 4 sinon
+ * EN: usable size of the native field at offset off: 8 (pointer, union, pointer variable), 4 otherwise */
 static int slot_size(const r3l_zone *z, uint32_t off)
 {
     int i = unit_of(z, off), ok, vu = 0; uint16_t ft;
@@ -719,7 +758,9 @@ static int slot_size(const r3l_zone *z, uint32_t off)
     return (ft && r3l_types[ft].kind == R3L_PTR) || vu ? (int)sizeof(void *) : 4;
 }
 
-/* ---- recopie dans l'arène (translate.Zone.tr) ------------------------------------------------------------------ */
+/* ---- recopie dans l'arène (translate.Zone.tr) ------------------------------------------------------------------
+ * EN: ---- copy into the arena (translate.Zone.tr)
+ * ------------------------------------------------------------------- */
 static uint64_t ptrval(r3l_zone *z, uint32_t fo)
 {
     uint32_t v = r3l_w(z, fo); int tz = r3l_ptrzone(z, fo);
@@ -821,7 +862,11 @@ static void tr(r3l_zone *z, uint16_t t32, uint16_t tN, uint32_t fo, uint32_t no,
             else tr(z, F->t32, F->tN, f, no + F->oN, lim);
             /* GEO_tdstElementIndexedTriangles.aPad1c : octets dans geo.h, mais son premier mot est un pointeur
              * (d_xListOfFacesEdges, vue GLI_tdstIndexedTrianglesView ; cible typée par la règle apad1c) : traduit en
-             * pointeur natif, qui occupe les 8 octets du champ (le second mot est nul dans les données) */
+             * pointeur natif, qui occupe les 8 octets du champ (le second mot est nul dans les données)
+             * EN: GEO_tdstElementIndexedTriangles.aPad1c: bytes in geo.h, but its first word is a pointer
+             * (d_xListOfFacesEdges, view GLI_tdstIndexedTrianglesView; target typed by the apad1c rule): translated
+             * into a
+             * native pointer, which occupies the 8 bytes of the field (the second word is null in the data) */
             if (F->ann >= 0 && r3l_anns[F->ann].kind == R3L_ANN_FN && r3l_anns[F->ann].fn == R3L_FN_apad1c
                 && r3l_types[F->tN].sizeN >= sizeof(void *) && (uint64_t)f + 4 <= z->n
                 && (r3l_inptr(z, f) || r3l_w(z, f) == 0))
@@ -849,8 +894,10 @@ static void tr(r3l_zone *z, uint16_t t32, uint16_t tN, uint32_t fo, uint32_t no,
     }
 }
 
-/* ---- variables de conception : disposition native ------------------------------------------------------------- */
-/* Taille native d'une variable (fn_ulSizeOfDsgVar, src/ai_interp/dsgvar.c, en natif) ; nel : éléments d'un tableau */
+/* ---- variables de conception : disposition native -------------------------------------------------------------
+ * EN: ---- design variables: native layout ------------------------------------------------------------------------ */
+/* Taille native d'une variable (fn_ulSizeOfDsgVar, src/ai_interp/dsgvar.c, en natif) ; nel : éléments d'un tableau
+ * EN: Native size of a variable (fn_ulSizeOfDsgVar, src/ai_interp/dsgvar.c, in native); nel: elements of an array */
 static uint32_t dsgvar_sizeN(uint32_t tid, uint32_t nel)
 {
     switch (tid) {
@@ -871,7 +918,11 @@ static int dsg_is_array(uint32_t tid) { return tid >= 24 && tid <= 34; }
 /* Décalage natif du mot k des éléments d'un tableau (après l'en-tête de 8 octets). Un mot par AI_tdxDsgVarWord ;
  * pour un tableau de vecteurs (26), les 3 réels d'un élément restent contigus au début de ses 3 mots, comme les lit
  * et les écrit le jeu (fn_p_vDsgVarArrayElement → &a_ulData[3 i], puis fn_ucGetDsgVarVector : 3 réels qui se
- * suivent) */
+ * suivent)
+ * EN: Native offset of word k of the elements of an array (after the 8-byte header). One word per AI_tdxDsgVarWord;
+ * for an array of vectors (26), the 3 floats of an element stay contiguous at the start of its 3 words, as the
+ * game reads and writes them (fn_p_vDsgVarArrayElement → &a_ulData[3 i], then fn_ucGetDsgVarVector: 3
+ * consecutive floats) */
 static uint32_t dsg_word_offN(uint32_t tid, uint32_t k)
 {
     if (tid == 26) return (k / 3) * 3 * (uint32_t)sizeof(uintptr_t) + (k % 3) * 4;
@@ -879,7 +930,9 @@ static uint32_t dsg_word_offN(uint32_t tid, uint32_t k)
 }
 
 /* disposition d'une description (zone zd, tdstDsgVar à desc) : variables dans l'ordre de leur décalage 32 bits,
- * chacune alignée sur 8 en natif ; nombre d'éléments d'un tableau : écart au décalage suivant (ou à ulSize) */
+ * chacune alignée sur 8 en natif ; nombre d'éléments d'un tableau : écart au décalage suivant (ou à ulSize)
+ * EN: layout of a description (zone zd, tdstDsgVar at desc): variables in the order of their 32-bit offset, each
+ * aligned to 8 in native; number of elements of an array: gap to the next offset (or to ulSize) */
 static int32_t dsg_layout(r3l_zone *owner, const r3l_view *zd, uint8_t zid, uint32_t desc)
 {
     size_t k; r3l_dsglayout *L; uint32_t info, nv, i, cur = 0;
@@ -895,7 +948,7 @@ static int32_t dsg_layout(r3l_zone *owner, const r3l_view *zd, uint8_t zid, uint
         r3l_dsgvarN *v = &L->v[L->nvars++];
         v->off32 = r3l_vw(zd, info + 16 * i); v->tid = r3l_vw(zd, info + 16 * i + 4);
     }
-    /* tri par décalage (insertion : peu de variables) */
+    /* tri par décalage (insertion : peu de variables) | EN: sort by offset (insertion: few variables) */
     for (i = 1; i < L->nvars; i++) {
         r3l_dsgvarN x = L->v[i]; uint32_t j = i;
         while (j > 0 && L->v[j - 1].off32 > x.off32) { L->v[j] = L->v[j - 1]; j--; }
@@ -938,15 +991,18 @@ static uint32_t dsg_mapN(const r3l_zone *z, int32_t du, uint32_t r, uint16_t *ft
         if (v->tid == 9) { int ok, vu = 0; return v->offN + mapN(R3LT_tdstList, q, 0, &ok, ft, &vu); }
         if (dsg_is_array(v->tid) && q >= 8) {
             uint32_t k = (q - 8) / 4;
-            if (q % 4 == 0 && v->tid != 26) *isptr = 1;   /* élément : mot natif (peut porter un pointeur) */
+            if (q % 4 == 0 && v->tid != 26) *isptr = 1;   /* élément : mot natif (peut porter un pointeur)
+                                                           * EN: element: native word (may carry a pointer) */
             return v->offN + 8 + dsg_word_offN(v->tid, k) + (q - 8) % 4;
         }
         return v->offN + q;
     }
-    return r;     /* hors variable : même décalage (ne devrait pas arriver) */
+    return r;     /* hors variable : même décalage (ne devrait pas arriver)
+                   * EN: outside a variable: same offset (should not happen) */
 }
 
-/* recopie d'un tampon de variables de conception, variable par variable */
+/* recopie d'un tampon de variables de conception, variable par variable
+ * EN: copy of a design variable buffer, variable by variable */
 static void tr_dsg(r3l_zone *z, int32_t du, uint32_t st, uint32_t no)
 {
     const r3l_dsglayout *L = dsg_L(z, du); uint32_t i, k;
@@ -965,7 +1021,8 @@ static void tr_dsg(r3l_zone *z, int32_t du, uint32_t st, uint32_t no)
             if (dsg_is_array(v->tid)) {
                 uint32_t et = r3l_w(z, f), nw = v->tid == 26 ? 3 * v->nel : v->nel;
                 put_uint(z->arena + o, et, 4);
-                memcpy(z->arena + o + 4, z->buf + f + 4, 4);         /* nombre (octet) et remplissage */
+                memcpy(z->arena + o + 4, z->buf + f + 4, 4);         /* nombre (octet) et remplissage
+                                                                      * EN: count (byte) and padding */
                 for (k = 0; k < nw; k++) {
                     uint32_t fe = f + 8 + 4 * k, oe = o + 8 + dsg_word_offN(v->tid, k);
                     if (fe + 4 > z->n) break;
@@ -979,7 +1036,9 @@ static void tr_dsg(r3l_zone *z, int32_t du, uint32_t st, uint32_t no)
 }
 
 /* tampons des tdstDsgVar (valeurs par défaut) et tdstDsgMem (valeurs initiales et courantes) de la zone, avec la
- * description qui les dispose (même logique que schema/ia.py : dsg_default, _dsgmem_buf) */
+ * description qui les dispose (même logique que schema/ia.py : dsg_default, _dsgmem_buf)
+ * EN: buffers of the tdstDsgVar (default values) and tdstDsgMem (initial and current values) of the zone, with the
+ * description that lays them out (same logic as schema/ia.py: dsg_default, _dsgmem_buf) */
 static void dsg_add(r3l_zone *z, uint32_t buf, const r3l_view *zd, uint8_t zid, uint32_t desc)
 {
     r3l_zone *owner = zid == z->id ? z : z->w->z[zid];
@@ -990,7 +1049,9 @@ static void dsg_add(r3l_zone *z, uint32_t buf, const r3l_view *zd, uint8_t zid, 
     if (VEC_AT(owner->dsglayouts, r3l_dsglayout, li).size32 == 0) return;
     d = r3l_vec_push(&z->dsgunits); d->buf = buf; d->layout = li; d->lzone = zid;
     {   /* contrôle : les mots réservés (écart des décalages) couvrent ucNbElements éléments (3 mots par vecteur,
-         * fn_p_vDsgVarArrayElement) ; l'écart est souvent plus grand (capacité) */
+         * fn_p_vDsgVarArrayElement) ; l'écart est souvent plus grand (capacité)
+         * EN: check: the reserved words (gap of the offsets) cover ucNbElements elements (3 words per vector,
+         * fn_p_vDsgVarArrayElement); the gap is often larger (capacity) */
         const r3l_dsglayout *L = &VEC_AT(owner->dsglayouts, r3l_dsglayout, li); uint32_t i;
         for (i = 0; i < L->nvars; i++) {
             const r3l_dsgvarN *v = &L->v[i];
@@ -1014,7 +1075,7 @@ static void dsg_prepare(r3l_zone *z)
     uint32_t fPP = r3l_fields[R3LF_tdstDsgMem__p_p_stDsgVar].o32;
     uint32_t fBI = r3l_fields[R3LF_tdstDsgMem__p_cDsgMemBufferInit].o32;
     uint32_t fB = r3l_fields[R3LF_tdstDsgMem__p_cDsgMemBuffer].o32;
-    /* ordre déterministe : décalages croissants */
+    /* ordre déterministe : décalages croissants | EN: deterministic order: increasing offsets */
     r3l_vec ins; vec_init(&ins, 8);
     for (i = 0; i < z->inst.cap; i++) {
         uint64_t key; uint16_t t;
@@ -1022,7 +1083,7 @@ static void dsg_prepare(r3l_zone *z)
         key = z->inst.k[i] - 1; t = (uint16_t)(key & 0xffff);
         if (t == R3LT_tdstDsgVar || t == R3LT_tdstDsgMem) *(uint64_t *)r3l_vec_push(&ins) = key;
     }
-    {   /* tri */
+    {   /* tri | EN: sort */
         size_t a, b;
         for (a = 1; a < ins.n; a++) {
             uint64_t x = VEC_AT(ins, uint64_t, a); b = a;
@@ -1034,7 +1095,8 @@ static void dsg_prepare(r3l_zone *z)
         uint64_t key = VEC_AT(ins, uint64_t, i); uint32_t o = (uint32_t)(key >> 16); uint16_t t = (uint16_t)(key & 0xffff);
         r3l_view cur = {z->buf, z->n, z->be};
         if (t == R3LT_tdstDsgVar) {
-            dsg_layout(z, &cur, (uint8_t)z->id, o);         /* toutes les descriptions de la zone (dsg_fix_descs) */
+            dsg_layout(z, &cur, (uint8_t)z->id, o);         /* toutes les descriptions de la zone (dsg_fix_descs)
+                                                             * EN: all the descriptions of the zone (dsg_fix_descs) */
             if (r3l_ptrzone(z, o + fDef) == z->id) dsg_add(z, r3l_w(z, o + fDef), &cur, (uint8_t)z->id, o);
         } else {
             r3l_view z1, z2; uint32_t pp; int zid2;
@@ -1055,7 +1117,9 @@ static void dsg_prepare(r3l_zone *z)
 }
 
 /* après le vrac : décalages natifs dans les tdstDsgVarInfo (vrac, ordre de l'hôte) et taille native dans les
- * tdstDsgVar (unités) des descriptions de cette zone */
+ * tdstDsgVar (unités) des descriptions de cette zone
+ * EN: after the bulk: native offsets in the tdstDsgVarInfo (bulk, host order) and native size in the tdstDsgVar
+ * (units) of the descriptions of this zone */
 static void dsg_fix_descs(r3l_zone *z)
 {
     size_t k; uint32_t j, m;
@@ -1067,9 +1131,11 @@ static void dsg_fix_descs(r3l_zone *z)
         if (p) put_uint(p, L->sizeN, 4);
         p = r3l_addr(z, L->desc + r3l_fields[R3LF_tdstDsgVar__p_stDsgVarInfo].o32);
         if (!p) continue;
-        memcpy(&a, p, sizeof a); infoN = (uint8_t *)a;      /* pointeur natif de la copie du tdstDsgVar */
+        memcpy(&a, p, sizeof a); infoN = (uint8_t *)a;      /* pointeur natif de la copie du tdstDsgVar
+                                                             * EN: native pointer of the copy of the tdstDsgVar */
         if (!infoN || !r3l_zone_contains(z, infoN)) continue;
-        for (j = 0; j < L->nvars; j++) {                   /* tdstDsgVarInfo dans leur ordre ; même nombre */
+        for (j = 0; j < L->nvars; j++) {                   /* tdstDsgVarInfo dans leur ordre ; même nombre
+                                                            * EN: tdstDsgVarInfo in their order; same number */
             uint32_t off32;
             memcpy(&off32, infoN + 16 * j, 4);
             for (m = 0; m < L->nvars; m++)
@@ -1078,8 +1144,11 @@ static void dsg_fix_descs(r3l_zone *z)
     }
 }
 
-/* ---- étapes du chargement ------------------------------------------------------------------------------------- */
-/* tableaux scalaires lus au curseur, ajoutés au vrac typé (translate.run_walk : banques, décalages sonores) */
+/* ---- étapes du chargement -------------------------------------------------------------------------------------
+ * EN: ---- loading steps
+ * -------------------------------------------------------------------------------------------- */
+/* tableaux scalaires lus au curseur, ajoutés au vrac typé (translate.run_walk : banques, décalages sonores)
+ * EN: scalar arrays read at the cursor, added to the typed bulk (translate.run_walk: banks, sound offsets) */
 static void addarr(r3l_zone *z, uint32_t v, uint16_t et, uint32_t cnt)
 {
     uint32_t es = r3l_types[et].size32, i;
@@ -1105,7 +1174,8 @@ static void walk_extras(r3l_zone *z)
             }
         }
     }
-    /* walk._arr d'un type scalaire hors banques (fixe : PLD_g_d_ulFixSoundEventOffsets), compte au mot précédent */
+    /* walk._arr d'un type scalaire hors banques (fixe : PLD_g_d_ulFixSoundEventOffsets), compte au mot précédent
+     * EN: walk._arr of a scalar type outside banks (fix: PLD_g_d_ulFixSoundEventOffsets), count in the previous word */
     for (k = 0; k < z->scarr.n; k++) {
         uint64_t e = VEC_AT(z->scarr, uint64_t, k); uint32_t o = (uint32_t)(e >> 16); uint16_t et = (uint16_t)e;
         if (bankw[o / 4] || o < 4) continue;
@@ -1124,7 +1194,8 @@ static int walk_alloc(r3l_zone *z)
     return 0;
 }
 
-/* phase A : recopie dans l'arène, répertoire, événements sonores (lit les octets du fichier) */
+/* phase A : recopie dans l'arène, répertoire, événements sonores (lit les octets du fichier)
+ * EN: phase A: copy into the arena, directory, sound events (reads the bytes of the file) */
 static void translate_units(r3l_zone *z)
 {
     uint32_t i, o, nd = 0; double t0 = now_ms();
@@ -1174,13 +1245,15 @@ static void sound_events(r3l_zone *z)
     z->st.sound_events = z->nsnd;
 }
 
-/* phase B : vrac retourné selon les types, unités mises à zéro dans le tampon */
+/* phase B : vrac retourné selon les types, unités mises à zéro dans le tampon
+ * EN: phase B: bulk byte-swapped according to the types, units zeroed in the buffer */
 static void bulk(r3l_zone *z)
 {
     uint32_t i, off; double t0 = now_ms();
     if (swap_needed(z)) {
         uint8_t *cov = calloc(z->n + 4, 1);
-        if (cov == NULL) {                         /* mémoire épuisée (Vita : tas de 192 Mo) */
+        if (cov == NULL) {                         /* mémoire épuisée (Vita : tas de 192 Mo)
+                                                    * EN: out of memory (Vita: 192 MB heap) */
             r3l_fail(z, "zone %d : mémoire insuffisante pour l'ordre des octets du vrac (%u octets)", z->id, z->n + 4);
             return;
         }
@@ -1208,7 +1281,15 @@ static void bulk(r3l_zone *z)
      * gardaient leur valeur du fichier (ou zéro, s'ils étaient devenus des unités de 4 octets) : FON_g_stGeneral
      * avait une table des langues à 0x520c. Comme le relogement de l'original, chaque mot relogé (.ptr) hors des
      * unités, ou qui est à lui seul une unité, reçoit en place son adresse native. En 64 bits, toute structure à
-     * pointeurs est recopiée et le tampon n'est pas lu pour eux. */
+     * pointeurs est recopiée et le tampon n'est pas lu pour eux.
+     *
+     * EN: 32-bit target (ARMv7, PS Vita): a structure whose native layout is that of the file is not copied, the
+     * game
+     * reads it in place in the buffer (PLD_M_vReadStruct, R3N_fn_pvAddrAt); its pointer words kept there their file
+     * value (or zero, if they had become 4-byte units): FON_g_stGeneral had a language table at 0x520c. Like the
+     * original's relocation, each relocated word (.ptr) outside the units, or which is a unit by itself, receives
+     * its native address in place. In 64-bit, every structure with pointers is copied and the buffer is not read for
+     * them. */
     if (sizeof(void *) == 4 && z->pz) {
         for (off = 0; off + 3 < z->n; off += 4) {
             int tz = r3l_ptrzone(z, off), u = unit_of(z, off);
@@ -1218,11 +1299,13 @@ static void bulk(r3l_zone *z)
                 continue;
             if (u >= 0) {
                 if (z->units[u].st != off || z->units[u].en != off + 4 || z->units[u].dsg >= 0)
-                    continue;                              /* dans une instance recopiée : lue dans l'arène */
+                    continue;                              /* dans une instance recopiée : lue dans l'arène
+                                                            * EN: in a copied instance: read from the arena */
                 memcpy(&a, z->arena + z->units[u].unat, sizeof a);
             } else {
                 const r3l_zone *Zt = z->w->z[tz];
-                memcpy(&v, z->buf + off, 4);               /* ordre de l'hôte (retourné plus haut) */
+                memcpy(&v, z->buf + off, 4);               /* ordre de l'hôte (retourné plus haut)
+                                                            * EN: host order (swapped above) */
                 a = Zt ? (uintptr_t)r3l_addr(Zt, v) : 0;
             }
             memcpy(z->buf + off, &a, 4);
@@ -1234,7 +1317,9 @@ static void bulk(r3l_zone *z)
 }
 
 /* libère l'état du parcours, garde ce dont les zones suivantes ont besoin (fixe : octets du fichier, tampons de
- * variables de conception, champs des mots écrits par les niveaux) */
+ * variables de conception, champs des mots écrits par les niveaux)
+ * EN: frees the walk state, keeps what the following zones need (fix: file bytes, design variable buffers, fields of
+ * the words written by the levels) */
 static void walk_release(r3l_zone *z)
 {
     free(z->sc); z->sc = NULL; free(z->inunit); z->inunit = NULL;
@@ -1284,7 +1369,10 @@ void r3l_unload_level(r3l_world *w)
     zone_free(w->z[R3L_ZONE_LEVEL]); w->z[R3L_ZONE_LEVEL] = NULL;
     /* La zone de transition n'est pas libérée tout de suite : le jeu tue ensuite les textures de son canal de
      * mémoire (PLD_fn_vUnLoadTransition → GLI_TEX_vKillMemoryChannel) en relisant ses textures. Elle est gardée
-     * jusqu'au déchargement suivant. */
+     * jusqu'au déchargement suivant.
+     * EN: The transition zone is not freed right away: the game then kills the textures of its memory channel
+     * (PLD_fn_vUnLoadTransition → GLI_TEX_vKillMemoryChannel) by rereading its textures. It is kept until the next
+     * unload. */
     zone_free(w->retired_transit);
     w->retired_transit = w->z[R3L_ZONE_TRANSIT]; w->z[R3L_ZONE_TRANSIT] = NULL;
     free(w->ext_slot); free(w->ext_size); free(w->ext_old); w->ext_slot = NULL; w->ext_size = NULL; w->ext_old = NULL;
@@ -1340,7 +1428,8 @@ int r3l_load_level(r3l_world *w, const r3l_file *level, const r3l_file *transit,
     }
     w->z[R3L_ZONE_LEVEL] = lv; w->z[R3L_ZONE_TRANSIT] = tr_;
     lv->has_transition = tr_ != NULL;
-    /* niveau, premier parcours : racines de la transition (pointeurs typés du niveau vers elle) */
+    /* niveau, premier parcours : racines de la transition (pointeurs typés du niveau vers elle)
+     * EN: level, first walk: roots of the transition (typed pointers from the level to it) */
     r3l_roots_level(lv, fix);
     if (lv->failed) goto ko;
     zone_walk(lv, 1);
@@ -1359,7 +1448,8 @@ int r3l_load_level(r3l_world *w, const r3l_file *level, const r3l_file *transit,
     if (tr_) { bulk(tr_); dsg_fix_descs(tr_); walk_release(tr_); }
     bulk(lv); dsg_fix_descs(lv); walk_release(lv);
     if (lv->failed || (tr_ && tr_->failed)) goto ko;
-    {   /* pointeurs externes : emplacements (écrits par r3l_apply_externals) */
+    {   /* pointeurs externes : emplacements (écrits par r3l_apply_externals)
+         * EN: external pointers: slots (written by r3l_apply_externals) */
         uint32_t i;
         w->next = lv->next;
         w->ext_slot = calloc(lv->next ? lv->next : 1, sizeof(void *));
@@ -1422,12 +1512,14 @@ void *r3l_read_pointer(const r3l_zone *z, uint32_t off)
     while (lo < hi) { uint32_t m = (lo + hi) / 2; if (z->dir_off[m] < off) lo = m + 1; else hi = m; }
     if (lo < z->ndir && z->dir_off[lo] == off) return z->dir_addr[lo];
     i = unit_of(z, off);
-    if (i >= 0) {           /* champ pointeur d'une unité recopiée : valeur native déjà traduite */
+    if (i >= 0) {           /* champ pointeur d'une unité recopiée : valeur native déjà traduite
+                             * EN: pointer field of a copied unit: native value already translated */
         uint8_t *p = r3l_addr(z, off);
         if (slot_size(z, off) < (int)sizeof(void *)) return NULL;
         memcpy(&a, p, sizeof a); return (void *)a;
     }
-    {   /* vrac : mot non relogé (0, 0xcdcdcdcd, sentinelle) dans l'ordre de l'hôte */
+    {   /* vrac : mot non relogé (0, 0xcdcdcdcd, sentinelle) dans l'ordre de l'hôte
+         * EN: bulk: non-relocated word (0, 0xcdcdcdcd, sentinel) in host order */
         uint32_t v; if (off + 4 > z->n) return NULL;
         memcpy(&v, z->buf + off, 4);
         return v == CDCD ? NULL : (void *)(uintptr_t)v;

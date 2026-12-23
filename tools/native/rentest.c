@@ -10,6 +10,18 @@
  *   macOS : voir tools/native/build_rentest.sh (Vulkan hors écran) → build/rentest/rentest.png
  *   Vita  : tools/native/build_rentest_vita.sh, puis tools/native/vita3k_rentest.sh ou la console
  *           → ux0:data/r3/rentest.png et rentest.log (il faut ur0:data/libshacccg.suprx)
+ *
+ * EN: tools/native/rentest.c — test bench of the render layer (port/render/r3_render.h), the same for all backends.
+ *
+ * Draws a 960 × 544 scene that touches the paths of the fixed-function pipeline the game depends on: clears
+ * (full and rectangle), transformed and untransformed vertices, B8G8R8A8 and 16-bit textures (R5G6B5, A1R5G5B5,
+ * A4R4G4B4 if the backend keeps them), modulation by the vertex color, alpha blending, alpha test, directional
+ * lighting, per-vertex linear fog, second texture stage, depth buffer, face winding. Reads back the image and
+ * writes it as PNG: the image of the Vulkan backend (macOS) serves as reference for that of the GXM backend.
+ *
+ *   macOS: see tools/native/build_rentest.sh (offscreen Vulkan) → build/rentest/rentest.png
+ *   Vita : tools/native/build_rentest_vita.sh, then tools/native/vita3k_rentest.sh or the console
+ *          → ux0:data/r3/rentest.png and rentest.log (ur0:data/libshacccg.suprx is required)
  */
 #include "render/r3_render.h"
 #include "sys/r3_sys.h"
@@ -52,7 +64,7 @@ static void rt_vDefaultState(void)
     rt_stState.eDiffuseSource = 1;
     for (int i = 0; i < 4; i++) {
         R3REN_Stage *s = &rt_stState.a_stStage[i];
-        s->eColorOp = i == 0 ? 4 : 1;          /* MODULATE puis DISABLE */
+        s->eColorOp = i == 0 ? 4 : 1;          /* MODULATE puis DISABLE | EN: MODULATE then DISABLE */
         s->eColorArg1 = 2;                     /* TEXTURE */
         s->eColorArg2 = i == 0 ? 0 : 1;        /* DIFFUSE / CURRENT */
         s->eAlphaOp = i == 0 ? 4 : 1;
@@ -87,7 +99,8 @@ static void rt_vLayouts(void)
     rt_stL.a2_uwStride[0] = sizeof(rt_tdstL);
 }
 
-/* Damier 64 × 64 de deux couleurs 0xAARRGGBB, avec niveaux réduits, dans le format eFmt (converti ici) */
+/* Damier 64 × 64 de deux couleurs 0xAARRGGBB, avec niveaux réduits, dans le format eFmt (converti ici)
+ * EN: 64 × 64 checkerboard of two 0xAARRGGBB colors, with reduced levels, in format eFmt (converted here) */
 static R3REN_Texture rt_hChecker(uint32_t eFmt, uint32_t c0, uint32_t c1, int bAlphaRamp)
 {
     static uint32_t a_ul[64 * 64];
@@ -138,11 +151,13 @@ static void rt_vIdentity(float m[16])
     m[0] = m[5] = m[10] = m[15] = 1.0f;
 }
 
-/* Scène 3D : sol damier éclairé, avec brouillard linéaire, et un triangle devant qui le coupe (profondeur) */
+/* Scène 3D : sol damier éclairé, avec brouillard linéaire, et un triangle devant qui le coupe (profondeur)
+ * EN: 3D scene: lit checkerboard floor, with linear fog, and a triangle in front that cuts it (depth) */
 static void rt_v3D(R3REN_Texture hTex)
 {
     float m[16], p[16];
-    float zn = 1.0f, zf = 50.0f, fy = 1.0f / tanf(0.5f), fx = fy * 224.0f / (float)W;   /* fenêtre 960 × 224 */
+    float zn = 1.0f, zf = 50.0f, fy = 1.0f / tanf(0.5f), fx = fy * 224.0f / (float)W;   /* fenêtre 960 × 224
+                                                                                         * EN: 960 × 224 window */
     R3REN_Light L;
     R3REN_Material M;
     R3REN_Viewport vp = {0, 320, W, 224, 0.0f, 1.0f};
@@ -154,7 +169,8 @@ static void rt_v3D(R3REN_Texture hTex)
     rt_vIdentity(m);
     R3REN_SetTransform(R3REN_XF_WORLD, m);
     R3REN_SetTransform(R3REN_XF_VIEW, m);
-    /* perspective de Direct3D (gauche, z dans [0, 1]) : vecteur ligne */
+    /* perspective de Direct3D (gauche, z dans [0, 1]) : vecteur ligne
+     * EN: Direct3D perspective (left-handed, z in [0, 1]): row vector */
     memset(p, 0, sizeof p);
     p[0] = fx;
     p[5] = fy;
@@ -192,7 +208,8 @@ static void rt_v3D(R3REN_Texture hTex)
     d.ulVertexCount = 4;
     R3REN_SetState(&rt_stState);
     R3REN_Submit(&d);
-    /* triangle : sans brouillard, éclairé de face par une lumière ambiante seulement (rouge) */
+    /* triangle : sans brouillard, éclairé de face par une lumière ambiante seulement (rouge)
+     * EN: triangle: without fog, lit head-on by an ambient light only (red) */
     rt_stState.bFog = 0;
     rt_stState.ulAmbient = 0xFFC03030u;
     rt_stState.eCullMode = 1;
@@ -203,7 +220,9 @@ static void rt_v3D(R3REN_Texture hTex)
     R3REN_SetState(&rt_stState);
     R3REN_Submit(&d);
     /* sens des faces : deux triangles identiques de sens opposés, D3DCULL_CCW ; seul celui de gauche (sommets dans
-     * le sens horaire à l'écran) doit rester */
+     * le sens horaire à l'écran) doit rester
+     * EN: face winding: two identical triangles of opposite winding, D3DCULL_CCW; only the left one (vertices
+     * clockwise on screen) must remain */
     {
         rt_tdstL a6_stCull[6] = {{-4.0f, 0.5f, 8, 0, 0, -1, 0, 0}, {-2.5f, 0.5f, 8, 0, 0, -1, 0, 0}, {-4.0f, -0.8f, 8, 0, 0, -1, 0, 0},
                                  {2.5f, 0.5f, 8, 0, 0, -1, 0, 0}, {2.5f, -0.8f, 8, 0, 0, -1, 0, 0}, {4.0f, 0.5f, 8, 0, 0, -1, 0, 0}};
@@ -241,28 +260,32 @@ static int rt_lRun(FILE *log)
     h1555 = rt_hChecker(R3REN_FMT_A1R5G5B5, 0xFFFF8000u, 0x00000000u, 0);
     h4444 = rt_hChecker(R3REN_FMT_A4R4G4B4, 0x80FFFFFFu, 0xFF000000u, 0);
     hRamp = rt_hChecker(R3REN_FMT_B8G8R8A8, 0xFFFF40FFu, 0xFFFF40FFu, 1);
-    for (int iFrame = 0; iFrame < 3; iFrame++) {   /* trois images : la file d'affichage tourne */
+    for (int iFrame = 0; iFrame < 3; iFrame++) {   /* trois images : la file d'affichage tourne
+                                                    * EN: three frames: the display queue rotates */
         R3REN_BeginFrame();
         R3REN_SetRenderTarget(0);
         R3REN_SetViewport(&vp);
         R3REN_Clear(1 | 2 | 4, 0xFF102040u, 1.0f, 0, 0, NULL);
         rt_vDefaultState();
-        /* 1 : B8G8R8A8 modulé par la couleur du sommet (le coin droit teinté) */
+        /* 1 : B8G8R8A8 modulé par la couleur du sommet (le coin droit teinté)
+         * EN: 1: B8G8R8A8 modulated by the vertex color (the right corner tinted) */
         rt_stState.a_stStage[0].hTexture = hRGBA;
         rt_vQuad(20, 20, 220, 220, 0.5f, 0xFFFFC0C0u, 2.0f);
         /* 2 : R5G6B5 */
         rt_stState.a_stStage[0].hTexture = h565;
         rt_vQuad(250, 20, 450, 220, 0.5f, 0xFFFFFFFFu, 1.0f);
-        /* 3 : A1R5G5B5 avec test alpha (les cases transparentes disparaissent) */
+        /* 3 : A1R5G5B5 avec test alpha (les cases transparentes disparaissent)
+         * EN: 3: A1R5G5B5 with alpha test (the transparent squares disappear) */
         rt_stState.a_stStage[0].hTexture = h1555;
         rt_stState.bAlphaTest = 1;
         rt_stState.eAlphaFunc = 5;             /* GREATER */
         rt_stState.ucAlphaRef = 128;
         rt_vQuad(480, 20, 680, 220, 0.5f, 0xFFFFFFFFu, 1.0f);
         rt_stState.bAlphaTest = 0;
-        /* 4 : A4R4G4B4 fondu sur une barre rouge (fusion SRCALPHA, INVSRCALPHA) */
+        /* 4 : A4R4G4B4 fondu sur une barre rouge (fusion SRCALPHA, INVSRCALPHA)
+         * EN: 4: A4R4G4B4 blended over a red bar (SRCALPHA, INVSRCALPHA blending) */
         rt_stState.a_stStage[0].hTexture = 0;
-        rt_stState.a_stStage[0].eColorOp = 3;  /* SELECTARG2 : diffuse */
+        rt_stState.a_stStage[0].eColorOp = 3;  /* SELECTARG2 : diffuse | EN: SELECTARG2: diffuse */
         rt_stState.a_stStage[0].eAlphaOp = 3;
         rt_vQuad(700, 100, 940, 140, 0.5f, 0xFFFF0000u, 1.0f);
         rt_vDefaultState();
@@ -270,7 +293,8 @@ static int rt_lRun(FILE *log)
         rt_stState.bBlend = 1;
         rt_vQuad(710, 20, 930, 220, 0.5f, 0xFFFFFFFFu, 1.0f);
         rt_vDefaultState();
-        /* 5 : rampe d'alpha fondue, deuxième étage ADD d'un facteur de texture vert */
+        /* 5 : rampe d'alpha fondue, deuxième étage ADD d'un facteur de texture vert
+         * EN: 5: blended alpha ramp, second stage ADD of a green texture factor */
         rt_stState.a_stStage[0].hTexture = hRamp;
         rt_stState.bBlend = 1;
         rt_stState.ulTextureFactor = 0xFF004000u;
@@ -281,10 +305,10 @@ static int rt_lRun(FILE *log)
         rt_stState.a_stStage[1].eAlphaArg2 = 1;
         rt_vQuad(20, 240, 940, 300, 0.5f, 0xFFFFFFFFu, 1.0f);
         rt_vDefaultState();
-        /* 6 : 3D éclairée avec brouillard et profondeur */
+        /* 6 : 3D éclairée avec brouillard et profondeur | EN: 6: lit 3D with fog and depth */
         rt_v3D(hRGBA);
         R3REN_SetViewport(&vp);
-        /* 7 : effacement d'un rectangle (vert) */
+        /* 7 : effacement d'un rectangle (vert) | EN: 7: clear of a rectangle (green) */
         R3REN_Clear(1, 0xFF00C000u, 1.0f, 0, 1, a4_lRect);
         R3REN_Present();
     }
@@ -315,7 +339,8 @@ int main(void)
     if (log == NULL)
         sceKernelExitProcess(1);
     setvbuf(log, NULL, _IONBF, 0);
-    stderr = log;                              /* messages des dorsaux dans le journal (freopen est sans effet ici) */
+    stderr = log;                              /* messages des dorsaux dans le journal (freopen est sans effet ici)
+                                                * EN: backend messages in the log (freopen has no effect here) */
     r = rt_lRun(log);
     fclose(log);
     sceKernelExitProcess(r);

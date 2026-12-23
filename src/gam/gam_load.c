@@ -2,13 +2,18 @@
  * gam_load.c — module GAM : section critique du fil de transition, niveaux de chargement (simple, multijoueur),
  * fichier Ubi.ini, étiquette du CD, paramètres de la ligne de commande.
  * Globales : src/gam/globals.tsv.
+ *
+ * EN: gam_load.c — GAM module: critical section of the transition thread, loading levels (single player,
+ * multiplayer), Ubi.ini file, CD label, command line parameters.
+ * Globals: src/gam/globals.tsv.
  */
 #include "gam.h"
 #include "../platform/r3_port.h"
 
 #define GAM_C_lNbLoadingLevels 2
 
-/* Niveau de chargement : drapeaux de GAM_g_uwLoadingLevelFlags et nom (« S » : simple, « M » : multijoueur) */
+/* Niveau de chargement : drapeaux de GAM_g_uwLoadingLevelFlags et nom (« S » : simple, « M » : multijoueur)
+ * EN: Loading level: flags of GAM_g_uwLoadingLevelFlags and name ("S": single player, "M": multiplayer) */
 typedef struct GAM_tdstLoadingLevel {
     ubiU16 uwFlags;                           /* +0x00 */
     char szName[2];                           /* +0x02 */
@@ -28,7 +33,8 @@ extern ubiU8 GAM_g_bFirstLevelFromCommandLine;
 #define GAM_C_ulCDLabelSize 128
 #define GAM_C_ulIniPathSize 1024
 
-/* 0x1a6410 — fil principal en priorité normale, fil de transition au-dessus, puis entrée en section critique */
+/* 0x1a6410 — fil principal en priorité normale, fil de transition au-dessus, puis entrée en section critique
+ * EN: main thread at normal priority, transition thread above, then enter the critical section */
 void GAM_fn_vEnterTransitionCriticalSection(void)
 {
     SetThreadPriority(fn_hGetMainThreadHandle(), GAM_C_lThreadPriorityNormal);
@@ -36,14 +42,15 @@ void GAM_fn_vEnterTransitionCriticalSection(void)
     EnterCriticalSection(&GAM_g_stTransitionCriticalSection);
 }
 
-/* 0x1a6390 — sort de la section critique et cède la main */
+/* 0x1a6390 — sort de la section critique et cède la main | EN: leaves the critical section and yields */
 void GAM_fn_vLeaveTransitionCriticalSection(void)
 {
     LeaveCriticalSection(&GAM_g_stTransitionCriticalSection);
     Sleep(0);
 }
 
-/* 0x196e80 — choisit le niveau de chargement d'après son nom (aucun si le nom est inconnu ou absent) */
+/* 0x196e80 — choisit le niveau de chargement d'après son nom (aucun si le nom est inconnu ou absent)
+ * EN: chooses the loading level from its name (none if the name is unknown or absent) */
 void GAM_fn_vSetLoadingLevel(char *szName)
 {
     ubiS8 i;
@@ -68,7 +75,7 @@ void GAM_fn_vInitLoadingLevels(void)
     strcpy(GAM_g_a_stLoadingLevel[1].szName, "M");
 }
 
-/* 0x196590 — nom du volume du CD (vide si absent) */
+/* 0x196590 — nom du volume du CD (vide si absent) | EN: CD volume name (empty if absent) */
 char *GAM_GetCDLabel(void)
 {
     strcpy(GAM_g_szCDLabel, "");
@@ -76,7 +83,8 @@ char *GAM_GetCDLabel(void)
     return GAM_g_szCDLabel;
 }
 
-/* 0x196b30 — écrit une valeur dans <répertoire du système>/UbiSoft/Ubi.ini */
+/* 0x196b30 — écrit une valeur dans <répertoire du système>/UbiSoft/Ubi.ini
+ * EN: writes a value in <system directory>/UbiSoft/Ubi.ini */
 void GAM_fn_vWriteStringInUbiIniFile(char *szSection, char *szKey, char *szValue)
 {
     char szIniFile[GAM_C_ulIniPathSize];
@@ -86,7 +94,8 @@ void GAM_fn_vWriteStringInUbiIniFile(char *szSection, char *szKey, char *szValue
     WritePrivateProfileStringA(szSection, szKey, szValue, szIniFile);
 }
 
-/* 0x196bf0 — lit une valeur de Ubi.ini dans szResult (son contenu sert de valeur par défaut) */
+/* 0x196bf0 — lit une valeur de Ubi.ini dans szResult (son contenu sert de valeur par défaut)
+ * EN: reads a value of Ubi.ini into szResult (its content serves as the default value) */
 void GAM_fn_vReadStringInUbiIniFile(char *szSection, char *szKey, ubiS32 lSize, char *szResult)
 {
     char szIniFile[GAM_C_ulIniPathSize];
@@ -97,7 +106,8 @@ void GAM_fn_vReadStringInUbiIniFile(char *szSection, char *szKey, ubiS32 lSize, 
 }
 
 /* 0x196cc0 — « -level:<nom> » impose le premier niveau ; quitte si le pilote graphique manque ; données dans
- * « GameData » */
+ * « GameData »
+ * EN: "-level:<nom>" forces the first level; quits if the graphics driver is missing; data in "GameData" */
 void GAM_fn_vTreatExeParameters(void)
 {
     char szGameData[9];
@@ -125,14 +135,15 @@ void GAM_fn_vTreatExeParameters(void)
     fn_vSetGameDataPath(szGameData);
 }
 
-/* ---- photos d'écran ---- */
+/* ---- photos d'écran ---- | EN: ---- screenshots ---- */
 
 #define GAM_C_ulMaxSnapShots 100
 
 ACP_tdxBool FIL_fn_bIsFileExist(char *szName);
 ACP_tdxBool GAM_fn_bGetSnapShotName(char *szBase, char *szName);
 
-/* 0x1a5540 — premier nom libre « szBase00.bmp » à « szBase99.bmp » dans SnapShot\ ; faux si tous sont pris */
+/* 0x1a5540 — premier nom libre « szBase00.bmp » à « szBase99.bmp » dans SnapShot\ ; faux si tous sont pris
+ * EN: first free name "szBase00.bmp" to "szBase99.bmp" in SnapShot\ ; false if all are taken */
 ACP_tdxBool GAM_fn_bGetSnapShotName(char *szBase, char *szName)
 {
     char szPath[72];
@@ -153,20 +164,29 @@ ACP_tdxBool GAM_fn_bGetSnapShotName(char *szBase, char *szName)
 
 /* ======================================================================================================
  * Liste des niveaux (lot systeme)
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * List of levels (systeme batch)
  * ====================================================================================================== */
 
 #include "../fil/fil.h"
 
-#define GAM_C_ulSearchDirectories 16         /* FIL_fn_hSearchFile : répertoires seulement (supposé) */
+#define GAM_C_ulSearchDirectories 16         /* FIL_fn_hSearchFile : répertoires seulement (supposé)
+                                              * EN: FIL_fn_hSearchFile: directories only (assumed) */
 #define GAM_C_lNoSubMap 0x00ff00ff
 
 /* Chaîne à 0x24beb8 (nommée d'après un autre usage par le lot ia) : répertoire de base des niveaux quand
- * fn_szGetLevelsDataPath n'en contient aucun (supposé) */
-extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé) */
+ * fn_szGetLevelsDataPath n'en contient aucun (supposé)
+ * EN: String at 0x24beb8 (named after another use by the ia batch): base directory of the levels when
+ * fn_szGetLevelsDataPath contains none (assumed) */
+extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé)
+                                        * EN: root directory of the game or CD (string; assumed) */
 char *fn_szGetLevelsDataPath(void);
 
 /* Retire de la liste les répertoires sans fichier de description « <nom>/<nom>.dsc » ; szBaseDir : préfixe
- * (NULL : aucun) */
+ * (NULL : aucun)
+ * EN: Removes from the list the directories without description file "<nom>/<nom>.dsc"; szBaseDir: prefix
+ * (NULL: none) */
 static void GAM_fn_vKeepLevelsWithDescription(FIL_tdstFileNameList_ *p_stList, char *szBaseDir)
 {
     char szPath[256];
@@ -188,7 +208,9 @@ static void GAM_fn_vKeepLevelsWithDescription(FIL_tdstFileNameList_ *p_stList, c
 }
 
 /* 0x198020 — liste des niveaux : répertoires du chemin des niveaux qui ont une description (sinon, ceux de
- * <GAM_g_szRootDirectory>\<chemin>) ; pas de sous-carte */
+ * <GAM_g_szRootDirectory>\<chemin>) ; pas de sous-carte
+ * EN: list of levels: directories of the levels path that have a description (otherwise, those of
+ * <GAM_g_szRootDirectory>\<path>); no submap */
 void GAM_fn_vCreateListOfLevel(void)
 {
     char szPattern[256];

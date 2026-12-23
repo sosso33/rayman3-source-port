@@ -3,6 +3,11 @@
  * par défaut d'une méta-action, et « simulation » de l'allocation d'un esprit : découpage d'un tampon déjà
  * réservé en intelligence, réflexe, tables d'actions et variables de conception, recopiés d'un autre esprit.
  * Globales : src/ai_interp/globals.tsv.
+ *
+ * EN: table_actions.c — action table of an intelligence (entries taken and released by the rules), default
+ * parameters of a meta-action, and "simulation" of a mind's allocation: carving an already reserved buffer
+ * into intelligence, reflex, action tables and design variables, copied from another mind.
+ * Globals: src/ai_interp/globals.tsv.
  */
 #include "ai_interp.h"
 #include "../platform/r3_port.h"
@@ -17,7 +22,9 @@ void fn_vSetActionParamp_stVertex(ubiU8 ucParam, HIE_tdstSuperObject *hSO, MTH3D
 void fn_vSetActionParamStateValue(ubiU8 ucParam, HIE_tdstSuperObject *hSO, void *hState);
 
 /* Remet une entrée à l'état « libre » (les deux drapeaux recopiés des globales, nœud et règle nuls) ; l'original
- * relit le tableau des entrées à chaque écriture */
+ * relit le tableau des entrées à chaque écriture
+ * EN: Puts an entry back in the "free" state (both flags copied from the globals, node and rule zero); the
+ * original re-reads the entry array on each write */
 static void fn_vFreeActionTableEntry(tdstIntelligence *p_stIntell, ubiU8 ucEntry)
 {
     p_stIntell->p_stActionTable->d_stActionTableEntry[ucEntry].bNewAction = AI_g_bActionFromTable;
@@ -29,7 +36,7 @@ static void fn_vFreeActionTableEntry(tdstIntelligence *p_stIntell, ubiU8 ucEntry
            sizeof(p_stIntell->p_stActionTable->d_stActionTableEntry[ucEntry].a_uParam));
 }
 
-/* 0x70b40 — libère toutes les entrées de la table d'actions */
+/* 0x70b40 — libère toutes les entrées de la table d'actions | EN: frees all the entries of the action table */
 void fn_vInitActionTable(tdstIntelligence *p_stIntell)
 {
     ubiU8 ucEntry, ucNbEntries;
@@ -43,7 +50,9 @@ void fn_vInitActionTable(tdstIntelligence *p_stIntell)
 
 /* 0x70c70 — libère les entrées prises par l'emploi du temps (règle 0). Le nombre d'entrées utilisées devient le
  * nombre total d'entrées moins les entrées libérées, et la boucle s'arrête d'autant plus tôt (fidèle à
- * l'original) */
+ * l'original)
+ * EN: frees the entries taken by the schedule (rule 0). The number of used entries becomes the total number of
+ * entries minus the freed entries, and the loop stops that much earlier (faithful to the original) */
 void fn_vUnuseAllRulesFromSchedule(tdstIntelligence *p_stIntell)
 {
     tdstActionTable *p_stTable = p_stIntell->p_stActionTable;
@@ -63,7 +72,8 @@ void fn_vUnuseAllRulesFromSchedule(tdstIntelligence *p_stIntell)
     p_stIntell->p_stActionTable->ucNbEntriesUsed = ucCount;
 }
 
-/* 0x70dd0 — libère les entrées prises par les règles de numéro supérieur à ucRule */
+/* 0x70dd0 — libère les entrées prises par les règles de numéro supérieur à ucRule
+ * EN: frees the entries taken by the rules with a number higher than ucRule */
 void fn_vUnuseAllRulesWhichHaveGreaterNumRule(tdstIntelligence *p_stIntell, ubiU8 ucRule)
 {
     tdstActionTable *p_stTable = p_stIntell->p_stActionTable;
@@ -81,7 +91,7 @@ void fn_vUnuseAllRulesWhichHaveGreaterNumRule(tdstIntelligence *p_stIntell, ubiU
     }
 }
 
-/* 0x70f40 — libère l'entrée courante si elle est prise */
+/* 0x70f40 — libère l'entrée courante si elle est prise | EN: frees the current entry if it is taken */
 void fn_vUnuseCurrentActionTableEntry(tdstIntelligence *p_stIntell)
 {
     ubiU8 ucEntry = p_stIntell->p_stActionTable->ucCurrentEntry;
@@ -92,7 +102,8 @@ void fn_vUnuseCurrentActionTableEntry(tdstIntelligence *p_stIntell)
     p_stIntell->p_stActionTable->ucNbEntriesUsed--;
 }
 
-/* 0x71060 — prend l'entrée courante pour l'action p_stNode de la règle ucRule, si elle est libre */
+/* 0x71060 — prend l'entrée courante pour l'action p_stNode de la règle ucRule, si elle est libre
+ * EN: takes the current entry for action p_stNode of rule ucRule, if it is free */
 void fn_vUseCurrentActionTableEntry(tdstIntelligence *p_stIntell, ubiU8 ucRule, tdstNodeInterpret *p_stNode)
 {
     ubiU8 ucEntry = p_stIntell->p_stActionTable->ucCurrentEntry;
@@ -109,14 +120,18 @@ void fn_vUseCurrentActionTableEntry(tdstIntelligence *p_stIntell, ubiU8 ucRule, 
     p_stIntell->p_stActionTable->ucNbEntriesUsed++;
 }
 
-/* Types des paramètres d'une méta-action (chaîne de szGetMetaActionTypeInParamFromId, une lettre par paramètre) */
+/* Types des paramètres d'une méta-action (chaîne de szGetMetaActionTypeInParamFromId, une lettre par paramètre)
+ * EN: Types of a meta-action's parameters (string from szGetMetaActionTypeInParamFromId, one letter per
+ * parameter) */
 #define AI_C_cActionParamLong 'L'
 #define AI_C_cActionParamReal 'X'
 #define AI_C_cActionParamVertex 'V'
 #define AI_C_cActionParamState 'A'
 
 /* 0x702b0 — initialisation par défaut d'une méta-action : évalue un argument par paramètre et le range dans la
- * table d'actions selon le type annoncé (lettre mise en majuscule) */
+ * table d'actions selon le type annoncé (lettre mise en majuscule)
+ * EN: default initialization of a meta-action: evaluates one argument per parameter and stores it in the action
+ * table according to the announced type (letter uppercased) */
 tdstNodeInterpret *fn_p_stDefaultActionInit(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     const char *szTypes = szGetMetaActionTypeInParamFromId(p_stNode[-1].lParam);
@@ -143,16 +158,19 @@ tdstNodeInterpret *fn_p_stDefaultActionInit(HIE_tdstSuperObject *hSO, tdstNodeIn
     return p_stNode;
 }
 
-/* ---- Allocation « simulée » d'un esprit dans un tampon ---- */
+/* ---- Allocation « simulée » d'un esprit dans un tampon ----
+ * EN: ---- "Simulated" allocation of a mind in a buffer ---- */
 
 #ifndef R3_NATIVE
 #define AI_C_ulActionTableHeaderSize 8
 #else
-/* natif : l'en-tête de la table (un pointeur puis trois octets) fait 16 octets */
+/* natif : l'en-tête de la table (un pointeur puis trois octets) fait 16 octets
+ * EN: native: the table header (a pointer then three bytes) is 16 bytes */
 #define AI_C_ulActionTableHeaderSize sizeof(tdstActionTable)
 #endif
 
-/* 0x71a40 — découpe dans *p_p_cBuffer une table d'actions de ucNbEntries entrées libres ; NULL si aucune */
+/* 0x71a40 — découpe dans *p_p_cBuffer une table d'actions de ucNbEntries entrées libres ; NULL si aucune
+ * EN: carves from *p_p_cBuffer an action table of ucNbEntries free entries; NULL if none */
 tdstActionTable *fn_p_stSimulateAllocActionTable(char **p_p_cBuffer, ubiU8 ucNbEntries)
 {
     tdstActionTable *p_stTable;
@@ -179,7 +197,9 @@ tdstActionTable *fn_p_stSimulateAllocActionTable(char **p_p_cBuffer, ubiU8 ucNbE
 }
 
 /* Intelligence (ou réflexe) découpée dans le tampon pour le script *p_p_stScript du modèle ; NULL si le script
- * n'a pas de comportement */
+ * n'a pas de comportement
+ * EN: Intelligence (or reflex) carved from the buffer for script *p_p_stScript of the model; NULL if the script
+ * has no behavior */
 static tdstIntelligence *fn_p_stSimulateAllocIntelligence(char **p_p_cBuffer, void **p_p_stScript)
 {
     tdstScriptAI *p_stScript = (tdstScriptAI *)*p_p_stScript;
@@ -202,7 +222,13 @@ static tdstIntelligence *fn_p_stSimulateAllocIntelligence(char **p_p_cBuffer, vo
  * réservé à sa taille 32 bits, où fn_vSimulateMindAllocationFromAnotherMind découpe intelligence, réflexe, tables
  * d'actions et variables. Le chargeur natif traduit l'esprit seul (20 → 40 octets) : ce qui le suit appartient à
  * d'autres structures, et les structures natives sont plus grandes. Le tampon est donc pris à part, gardé par
- * esprit (un emplacement est réutilisé à chaque création) et agrandi au besoin. */
+ * esprit (un emplacement est réutilisé à chaque création) et agrandi au besoin.
+ *
+ * EN: native: in the original, the mind of an "always" slot is followed, in the level data, by a buffer reserved
+ * at its 32-bit size, where fn_vSimulateMindAllocationFromAnotherMind carves intelligence, reflex, action
+ * tables and variables. The native loader translates the mind alone (20 → 40 bytes): what follows it belongs
+ * to other structures, and the native structures are larger. The buffer is therefore taken separately, kept
+ * per mind (a slot is reused at each creation) and enlarged if needed. */
 #define AI_C_ulNativeMindBuffers 1024
 
 typedef struct AI_tdstNativeMindBuffer {
@@ -256,10 +282,11 @@ static char *AI_fn_p_cNativeMindBuffer(AI_tdstMind *p_stMind, AI_tdstMind *p_stS
         if (p_stSlot == NULL && AI_g_a_stNativeMindBuffers[i].p_stMind == NULL)
             p_stSlot = &AI_g_a_stNativeMindBuffers[i];
     }
-    if (p_stSlot == NULL)                     /* table pleine : tampon non gardé */
+    if (p_stSlot == NULL)                     /* table pleine : tampon non gardé | EN: table full: buffer not kept */
         return AI_fn_p_cNativeZeroAlloc(ulSize);
     if (p_stSlot->ulSize < ulSize) {
-        /* l'ancien tampon n'est pas libéré : l'esprit d'avant peut encore être lu pendant cette trame */
+        /* l'ancien tampon n'est pas libéré : l'esprit d'avant peut encore être lu pendant cette trame
+         * EN: the old buffer is not freed: the previous mind may still be read during this frame */
         p_stSlot->p_cBuffer = AI_fn_p_cNativeZeroAlloc(ulSize);
         p_stSlot->ulSize = p_stSlot->p_cBuffer != NULL ? ulSize : 0;
     }
@@ -270,7 +297,9 @@ static char *AI_fn_p_cNativeMindBuffer(AI_tdstMind *p_stMind, AI_tdstMind *p_stS
 
 /* 0x715d0 — construit l'esprit p_stMind dans le tampon qui le suit, sur le modèle de p_stSrcMind : intelligence,
  * réflexe (comportement initial repris), variables de conception (valeurs initiales recopiées, ou valeurs par
- * défaut du modèle) */
+ * défaut du modèle)
+ * EN: builds mind p_stMind in the buffer that follows it, on the model of p_stSrcMind: intelligence, reflex
+ * (initial behavior taken over), design variables (initial values copied, or the model's default values) */
 void fn_vSimulateMindAllocationFromAnotherMind(AI_tdstMind *p_stSrcMind, AI_tdstMind *p_stMind)
 {
     char *p_cBuffer;
@@ -292,7 +321,8 @@ void fn_vSimulateMindAllocationFromAnotherMind(AI_tdstMind *p_stSrcMind, AI_tdst
     p_stModel = p_stSrcMind->p_stAIModel;
     p_stMind->p_stAIModel = p_stModel;
 
-    /* intelligence (le comportement initial est recopié deux fois quand le modèle a un script) */
+    /* intelligence (le comportement initial est recopié deux fois quand le modèle a un script)
+     * EN: intelligence (the initial behavior is copied twice when the model has a script) */
     if (p_stModel->p_stScriptAIIntell != NULL) {
         p_stMind->p_stIntelligence = fn_p_stSimulateAllocIntelligence(&p_cBuffer, &p_stModel->p_stScriptAIIntell);
         if (p_stSrcMind->p_stIntelligence != NULL)
@@ -303,7 +333,7 @@ void fn_vSimulateMindAllocationFromAnotherMind(AI_tdstMind *p_stSrcMind, AI_tdst
     if (p_stSrcMind->p_stIntelligence != NULL)
         p_stMind->p_stIntelligence->p_stInitComport = p_stSrcMind->p_stIntelligence->p_stInitComport;
 
-    /* réflexe */
+    /* réflexe | EN: reflex */
     if (p_stModel->p_stScriptAIReflex != NULL) {
         p_stMind->p_stReflex = fn_p_stSimulateAllocIntelligence(&p_cBuffer, &p_stModel->p_stScriptAIReflex);
         if (p_stSrcMind->p_stReflex != NULL)
@@ -312,7 +342,7 @@ void fn_vSimulateMindAllocationFromAnotherMind(AI_tdstMind *p_stSrcMind, AI_tdst
         p_stMind->p_stReflex = NULL;
     }
 
-    /* variables de conception */
+    /* variables de conception | EN: design variables */
     p_stMind->p_stDsgMem = NULL;
     p_p_stDsgVar = &p_stMind->p_stAIModel->p_stDsgVar;
     if (*p_p_stDsgVar != NULL && (ulSize = (*p_p_stDsgVar)->ulSize) != 0) {
@@ -338,7 +368,7 @@ void fn_vSimulateMindAllocationFromAnotherMind(AI_tdstMind *p_stSrcMind, AI_tdst
         }
     }
 
-    /* comportements courants = comportement initial */
+    /* comportements courants = comportement initial | EN: current behaviors = initial behavior */
     if (p_stMind->p_stIntelligence != NULL) {
         p_stMind->p_stIntelligence->p_stCurrentComport = p_stMind->p_stIntelligence->p_stInitComport;
         p_stMind->p_stIntelligence->p_stPrevComport = p_stMind->p_stIntelligence->p_stInitComport;
@@ -348,7 +378,8 @@ void fn_vSimulateMindAllocationFromAnotherMind(AI_tdstMind *p_stSrcMind, AI_tdst
         p_stMind->p_stReflex->p_stPrevComport = p_stMind->p_stReflex->p_stInitComport;
     }
 
-    /* valeurs courantes des variables : valeurs initiales, sinon valeurs par défaut du modèle */
+    /* valeurs courantes des variables : valeurs initiales, sinon valeurs par défaut du modèle
+     * EN: current values of the variables: initial values, otherwise the model's default values */
     p_stDsgMem = p_stMind->p_stDsgMem;
     if (p_stDsgMem == NULL)
         return;

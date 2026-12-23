@@ -1,10 +1,10 @@
-import sys,re,pickle,bisect
-sys.path.insert(0,'/Volumes/Crucial_X8/decomp/rayman3/recomp/tools')
+import os,sys,re,pickle,bisect
+sys.path.insert(0,os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../tools')))
 import ppcdis
 from pefreloc import Pef
-ROOT='/Volumes/Crucial_X8/decomp/rayman3/recomp'
+ROOT=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))
 p=Pef(ROOT+'/../mac/fragments/00_Rayman_3.pef'); lst=ppcdis.code_listing(p,ROOT+'/build/code.dis.pkl')
-G=pickle.load(open('/private/tmp/claude-501/s/422019268153/scratchpad/plan_capture/graph.pkl','rb'))
+G=pickle.load(open('graph.pkl','rb'))
 lo,hi=int(sys.argv[1],16),int(sys.argv[2],16) if len(sys.argv)>2 else int(sys.argv[1],16)+1
 for f in G['starts']:
     for ins in ppcdis.insns(p,lst,f,G['size'][f]):

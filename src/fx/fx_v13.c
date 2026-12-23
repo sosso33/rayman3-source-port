@@ -11,6 +11,19 @@
  * décalés par la pente de la nouvelle grille). Les perturbations (personnage, gouttes) écrivent toujours dans la
  * grille 0.
  * Globales : src/fx/globals.tsv.
+ *
+ * EN: fx_v13.c — surface effects, wave 13 (fx_sprites batch): C++ methods of the game written in C for water
+ * (C_WaterFx::Process, ::SetPerturbationMode, ::Perturb, ::GetInterpolatedColor), fire (C_FireFx::Process)
+ * and grass (C_GrassFx::NextLayer).
+ *
+ * Convention (wave 12): readable name FX_<Classe>_<préfixe><Méthode>, this as first parameter, mangled name in
+ * the comment of the definition; the callers in src/fx call the readable name.
+ *
+ * Water: two height grids (16-bit integers, one per vertex) alternated at each step; a step propagates the
+ * wave from the previous grid to the new one, then computes the texture coordinates of the vertices
+ * (refraction: U and V offset by the slope of the new grid). Perturbations (character, drops) always write
+ * into grid 0.
+ * Globals: src/fx/globals.tsv.
  */
 #include "fx.h"
 #include "../isi/isi.h"
@@ -29,18 +42,26 @@ ubiU8 EngineIsFrozen(void);
 void JR_GetABCForInterpolation(MTH_tdxReal *a3_xA, MTH_tdxReal *a3_xB, MTH_tdxReal *a3_xC, MTH_tdxReal *a3_xD,
                                MTH_tdxReal *a3_xABC);
 
-/* ==== Eau =================================================================================================== */
+/* ==== Eau ===================================================================================================
+ * EN: ==== Water =================================================================================================== */
 
-#define FX_C_xWaterUnmovedEpsilon 0.00100000005f  /* écart de position du personnage sous lequel il est immobile */
+#define FX_C_xWaterUnmovedEpsilon 0.00100000005f  /* écart de position du personnage sous lequel il est immobile
+                                                   * EN: position difference of the character below which it is still */
 #define FX_C_xWaterCharacterForce 400.0f
-#define FX_C_xWaterDropsPerColumn 0.200000003f    /* gouttes par pas : 1/5 du nombre de colonnes */
-#define FX_C_xWaterUVScale 0.0009765625f          /* 1/1024 : décalage de texture par unité de hauteur */
+#define FX_C_xWaterDropsPerColumn 0.200000003f    /* gouttes par pas : 1/5 du nombre de colonnes
+                                                   * EN: drops per step: 1/5 of the number of columns */
+#define FX_C_xWaterUVScale 0.0009765625f          /* 1/1024 : décalage de texture par unité de hauteur
+                                                   * EN: 1/1024: texture offset per unit of height */
 #define FX_C_xWaterMaxColor 255.0f
-#define FX_C_ulWaterUVStride 8u                   /* octets d'un couple (U, V) du second flux */
+#define FX_C_ulWaterUVStride 8u                   /* octets d'un couple (U, V) du second flux
+                                                   * EN: bytes of a (U, V) pair of the second stream */
 
 /* 0x123c50 SetPerturbationMode__9C_WaterFxFPfif : eau placée : si le point (X, Y) est dans sa boîte, mode et
  * amplitude des gouttes (amplitude nulle : mode 0), demande en attente effacée et indicateur global recalculé ;
- * rend 0. Eau pas encore placée : garde la demande (si elle n'en a pas déjà une) et rend 1. */
+ * rend 0. Eau pas encore placée : garde la demande (si elle n'en a pas déjà une) et rend 1.
+ * EN: SetPerturbationMode__9C_WaterFxFPfif: water placed: if point (X, Y) is in its box, mode and amplitude of
+ * the drops (zero amplitude: mode 0), pending request cleared and global indicator recomputed; returns 0.
+ * Water not yet placed: keeps the request (if it does not already have one) and returns 1. */
 ubiS32 FX_WaterFx_bSetPerturbationMode(FX_tdstWaterFx *p_stThis, float *p_xPoint, ubiS32 lMode, float xForce)
 {
     FX_tdstWaterFxNode *hNode;
@@ -75,7 +96,9 @@ ubiS32 FX_WaterFx_bSetPerturbationMode(FX_tdstWaterFx *p_stThis, float *p_xPoint
 
 /* 0x123d70 Perturb__9C_WaterFxFPff : point (X, Y) dans la boîte de l'eau placée : hauteurs du sommet le plus proche
  * (en bas à gauche), de son voisin de droite et de celui du dessus tirées au hasard entre -xForce et +xForce
- * (grille 0) */
+ * (grille 0)
+ * EN: Perturb__9C_WaterFxFPff: point (X, Y) in the box of the placed water: heights of the closest vertex
+ * (bottom left), its right neighbor and the one above drawn at random between -xForce and +xForce (grid 0) */
 void FX_WaterFx_vPerturb(FX_tdstWaterFx *p_stThis, float *p_xPoint, float xForce)
 {
     MTH_tdxReal xX, xY, xColumn, xIndex, xTwiceForce, xMinusForce;
@@ -112,7 +135,9 @@ void FX_WaterFx_vPerturb(FX_tdstWaterFx *p_stThis, float *p_xPoint, float xForce
 }
 
 /* Le point P est du même côté de l'arête que le troisième sommet : produits vectoriels de même signe (xArea : aire
- * signée du triangle ; un produit nul passe) */
+ * signée du triangle ; un produit nul passe)
+ * EN: Point P is on the same side of the edge as the third vertex: cross products of the same sign (xArea: signed
+ * area of the triangle; a zero product passes) */
 static ACP_tdxBool FX_fn_bSameSide(MTH_tdxReal xArea, MTH_tdxReal xCross)
 {
     if (xArea > 0.0f && !(xCross < 0.0f))
@@ -123,7 +148,11 @@ static ACP_tdxBool FX_fn_bSameSide(MTH_tdxReal xArea, MTH_tdxReal xCross)
 /* 0x123f90 GetInterpolatedColor__9C_WaterFxFPfP17MTH3D_tdstVector_P14ISI_tdstColor_Ul : couleur (ARGB) au point
  * (X, Y), interpolée entre les sommets de la première face de l'élément qui le contient (en projection sur XY) :
  * couleurs des sommets (RLI ; blanc 1.0 sans RLI) et opacité (transparence des sommets × 255, sinon 255), bornées à
- * 0..255. Aucune face : 0. ulNbPoints n'est pas lu. */
+ * 0..255. Aucune face : 0. ulNbPoints n'est pas lu.
+ * EN: GetInterpolatedColor__9C_WaterFxFPfP17MTH3D_tdstVector_P14ISI_tdstColor_Ul: color (ARGB) at point (X, Y),
+ * interpolated between the vertices of the first face of the element that contains it (projected on XY):
+ * vertex colors (RLI; white 1.0 without RLI) and opacity (vertex transparency × 255, otherwise 255), bounded
+ * to 0..255. No face: 0. ulNbPoints is not read. */
 ubiU32 FX_WaterFx_ulGetInterpolatedColor(FX_tdstWaterFx *p_stThis, float *p_xPoint, MTH3D_tdstVector *d_stPoints,
                                          struct ISI_tdstColor *d_stColors, ubiU32 ulNbPoints)
 {
@@ -207,7 +236,13 @@ ubiU32 FX_WaterFx_ulGetInterpolatedColor(FX_tdstWaterFx *p_stThis, float *p_xPoi
  * de perturbation en attente appliquées ; onde du personnage s'il a bougé ; gouttes au hasard (mode de
  * perturbation) ; propagation de l'onde de la grille précédente vers la nouvelle (lignes intérieures) ; coordonnées
  * de texture de chaque sommet (première ligne non écrite, dernière nulle) ; bords gauche et droit de la nouvelle
- * grille remis à zéro. */
+ * grille remis à zéro.
+ *
+ * EN: Process__9C_WaterFxFPQ29IndirectX10_D3DMATRIX: a water step when its time has come (engine neither frozen
+ * nor paused, buffers created): first step: box moved by the translation of the world matrix and pending
+ * perturbation requests applied; wave of the character if it has moved; random drops (perturbation mode);
+ * propagation of the wave from the previous grid to the new one (inner rows); texture coordinates of each
+ * vertex (first row not written, last one zero); left and right edges of the new grid reset to zero. */
 void FX_WaterFx_vProcess(FX_tdstWaterFx *p_stThis, GLI_tdstD3DMatrix *p_stMatrix)
 {
     MTH_tdxReal xNow;
@@ -268,7 +303,7 @@ void FX_WaterFx_vProcess(FX_tdstWaterFx *p_stThis, GLI_tdstD3DMatrix *p_stMatrix
         FX_WaterFx_vPerturbFromCharacterPosition(p_stThis, &stPosition.xX, FX_C_xWaterCharacterForce);
     }
 
-    /* lignes intérieures : la première ligne est sautée */
+    /* lignes intérieures : la première ligne est sautée | EN: inner rows: the first row is skipped */
     p_wNew += ulNbColumns;
     p_wOld += ulNbColumns;
 
@@ -285,7 +320,8 @@ void FX_WaterFx_vProcess(FX_tdstWaterFx *p_stThis, GLI_tdstD3DMatrix *p_stMatrix
             lRand = rand();
             ulY = FX_fn_ulFloatToU32(1.0f + (MTH_tdxReal)(p_stThis->ulNbRows - 2) * (MTH_tdxReal)lRand
                                                 / FX_C_xRandMax);
-            /* goutte : le sommet, son voisin de droite et celui du dessus (grille 0) */
+            /* goutte : le sommet, son voisin de droite et celui du dessus (grille 0)
+             * EN: drop: the vertex, its right neighbor and the one above (grid 0) */
             xForce = p_stThis->xPerturbationForce;
             ulIndex = ulX + ulNbColumns * ulY;
             lRand = rand();
@@ -306,11 +342,13 @@ void FX_WaterFx_vProcess(FX_tdstWaterFx *p_stThis, GLI_tdstD3DMatrix *p_stMatrix
         }
     }
 
-    /* coordonnées de texture de la première ligne non écrites */
+    /* coordonnées de texture de la première ligne non écrites | EN: texture coordinates of the first row not written */
     p_stThis->p_xLockedUVs += 2 * ulNbColumns;
 
     /* propagation : nouvelle = (précédente / 2 + 3/8 de la somme des quatre voisines précédentes) - nouvelle,
-     * amortie de 1/32 ; chaque ligne intérieure, toutes les colonnes (les bords sont remis à zéro ensuite) */
+     * amortie de 1/32 ; chaque ligne intérieure, toutes les colonnes (les bords sont remis à zéro ensuite)
+     * EN: propagation: new = (previous / 2 + 3/8 of the sum of the four previous neighbors) - new, damped by 1/32;
+     * each inner row, all columns (the edges are reset to zero afterwards) */
     p_wBelow = p_wOld + ulNbColumns;
     for (ulCount = p_stThis->ulNbRows - 2; ulCount != 0; ulCount--)
         for (i = ulNbColumns; i != 0; i--) {
@@ -324,7 +362,9 @@ void FX_WaterFx_vProcess(FX_tdstWaterFx *p_stThis, GLI_tdstD3DMatrix *p_stMatrix
         }
 
     /* coordonnées de texture : U décalé par la somme avec le voisin de gauche, V par celle avec le voisin du
-     * dessous (nouvelle grille) */
+     * dessous (nouvelle grille)
+     * EN: texture coordinates: U offset by the sum with the left neighbor, V by that with the neighbor below (new
+     * grid) */
     ulCount = ulNbColumns * (p_stThis->ulNbRows - 2);
     p_wNew = p_stThis->a2_d_wHeights[p_stThis->ulCurrentHeights] + ulNbColumns;
     p_wUp = p_wNew - ulNbColumns;
@@ -350,17 +390,23 @@ void FX_WaterFx_vProcess(FX_tdstWaterFx *p_stThis, GLI_tdstD3DMatrix *p_stMatrix
     }
 }
 
-/* ==== Feu =================================================================================================== */
+/* ==== Feu ===================================================================================================
+ * EN: ==== Fire =================================================================================================== */
 
-#define FX_C_xFireMaxStepFactor 2.0f          /* pas plus long que deux trames (ou négatif) : une trame */
-#define FX_C_xFireRisePerSecond 50.0f         /* accélération verticale */
-#define FX_C_xFireShrinkPerSecond 1.95000005f /* baisse de la taille */
-#define FX_C_xFirePullPerSecond 31.2499981f   /* attraction horizontale vers le centre du feu ... */
-#define FX_C_xFirePullScale 0.600000024f      /* ... multipliée par 0,6 */
+#define FX_C_xFireMaxStepFactor 2.0f          /* pas plus long que deux trames (ou négatif) : une trame
+                                               * EN: step longer than two frames (or negative): one frame */
+#define FX_C_xFireRisePerSecond 50.0f         /* accélération verticale | EN: vertical acceleration */
+#define FX_C_xFireShrinkPerSecond 1.95000005f /* baisse de la taille | EN: decrease of the size */
+#define FX_C_xFirePullPerSecond 31.2499981f   /* attraction horizontale vers le centre du feu ...
+                                               * EN: horizontal attraction toward the center of the fire ... */
+#define FX_C_xFirePullScale 0.600000024f      /* ... multipliée par 0,6 | EN: ... multiplied by 0.6 */
 
 /* 0xfbdc0 Process__8C_FireFxFf : anime les particules de xDeltaTime secondes (moteur non gelé ; pas borné à une
  * trame) : déplacement, montée, attraction horizontale vers le feu, effacement et rétrécissement ; une particule
- * éteinte (opacité ou taille nulle) repart du feu avec des valeurs tirées au hasard. Heure du moteur gardée. */
+ * éteinte (opacité ou taille nulle) repart du feu avec des valeurs tirées au hasard. Heure du moteur gardée.
+ * EN: Process__8C_FireFxFf: animates the particles by xDeltaTime seconds (engine not frozen; step bounded to one
+ * frame): movement, rise, horizontal attraction toward the fire, fading and shrinking; an extinguished
+ * particle (zero opacity or size) restarts from the fire with randomly drawn values. Engine time saved. */
 void FX_FireFx_vProcess(FX_tdstFireFx *p_stThis, float xDeltaTime)
 {
     FX_tdstFireParticle *p_stParticle;
@@ -392,14 +438,15 @@ void FX_FireFx_vProcess(FX_tdstFireFx *p_stThis, float xDeltaTime)
         xPullY = (p_stThis->a4_xPosition[1] - p_stParticle->a4_xPosition[1]) * xPull;
         p_stParticle->a4_xSpeed[0] = p_stParticle->a4_xSpeed[0] + xPullX;
         p_stParticle->a4_xSpeed[1] = p_stParticle->a4_xSpeed[1] + xPullY;
-        /* attraction horizontale seulement : la composante Z (calculée par l'original) est remplacée par 0 */
+        /* attraction horizontale seulement : la composante Z (calculée par l'original) est remplacée par 0
+         * EN: horizontal attraction only: the Z component (computed by the original) is replaced by 0 */
         p_stParticle->a4_xSpeed[2] = p_stParticle->a4_xSpeed[2] + 0.0f;
         p_stParticle->xAlpha = -R3_FMS(p_stParticle->xFadeRate, xDeltaTime, p_stParticle->xAlpha);
         p_stParticle->xSize = p_stParticle->xSize - xShrink;
         if (p_stParticle->xAlpha > 0.0f && p_stParticle->xSize > 0.0f)
             continue;
 
-        /* particule éteinte : elle repart du feu */
+        /* particule éteinte : elle repart du feu | EN: extinguished particle: it restarts from the fire */
         p_stParticle->a4_xSpeed[0] = FX_fn_xRandom(FX_C_xFireSpeedXYMin, FX_C_xFireSpeedXYRange);
         p_stParticle->a4_xSpeed[1] = FX_fn_xRandom(FX_C_xFireSpeedXYMin, FX_C_xFireSpeedXYRange);
         p_stParticle->a4_xSpeed[2] = FX_fn_xRandom(FX_C_xFireSpeedZMin, FX_C_xFireSpeedZRange);
@@ -421,18 +468,26 @@ void FX_FireFx_vProcess(FX_tdstFireFx *p_stThis, float xDeltaTime)
     }
 }
 
-/* ==== Herbe ================================================================================================= */
+/* ==== Herbe =================================================================================================
+ * EN: ==== Grass ================================================================================================== */
 
-#define FX_C_lGrassFirstLayer 4               /* lLayersLeft au début du dessin */
-#define FX_C_xGrassFirstLayerLift 0.25f       /* première couche (et dernière passe) relevée de 0,25 ... */
-#define FX_C_xGrassLayerStep 0.0500000007f    /* ... puis chaque couche abaissée de 0,05 */
-#define FX_C_xGrassAlphaRefPerLayer 230.0f    /* seuil alpha : 230/4 par couche restante + 10 */
+#define FX_C_lGrassFirstLayer 4               /* lLayersLeft au début du dessin
+                                               * EN: lLayersLeft at the start of drawing */
+#define FX_C_xGrassFirstLayerLift 0.25f       /* première couche (et dernière passe) relevée de 0,25 ...
+                                               * EN: first layer (and last pass) raised by 0.25 ... */
+#define FX_C_xGrassLayerStep 0.0500000007f    /* ... puis chaque couche abaissée de 0,05
+                                               * EN: ... then each layer lowered by 0.05 */
+#define FX_C_xGrassAlphaRefPerLayer 230.0f    /* seuil alpha : 230/4 par couche restante + 10
+                                               * EN: alpha threshold: 230/4 per remaining layer + 10 */
 #define FX_C_xGrassAlphaRefBase 10.0f
-#define FX_C_ulGrassFinalAlphaRef 192u        /* seuil alpha de la dernière passe */
+#define FX_C_ulGrassFinalAlphaRef 192u        /* seuil alpha de la dernière passe
+                                               * EN: alpha threshold of the last pass */
 
 /* 0xfcf70 NextLayer__9C_GrassFxFv : couche d'herbe suivante (matrice de couche déplacée en Z, seuil alpha
  * décroissant) ; plus de couche : dernière passe préparée (rend 0). Dernière passe déjà faite : écriture en
- * profondeur rétablie, rend 0. */
+ * profondeur rétablie, rend 0.
+ * EN: NextLayer__9C_GrassFxFv: next grass layer (layer matrix moved in Z, decreasing alpha threshold); no more
+ * layers: last pass prepared (returns 0). Last pass already done: depth writing restored, returns 0. */
 ubiS32 FX_GrassFx_bNextLayer(FX_tdstGrassFx *p_stThis)
 {
     ubiS32 bMore;

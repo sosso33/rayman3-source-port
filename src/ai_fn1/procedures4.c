@@ -1,11 +1,14 @@
 /*
  * procedures4.c — procédure de l'IA sur les sauvegardes (SAV2) : champs déclarés, valeurs rangées ou relues,
  * tableaux de variables du concepteur, écriture et lecture des parties sur le disque.
+ * EN: procedures4.c — AI procedure on saves (SAV2): declared fields, values stored or reread,
+ * designer variable arrays, writing and reading games on disk.
  */
 #include "ai_fn1.h"
 #include "../platform/r3_port.h"
 
-/* Module SAV2 (src/sav2/sav2.h ne s'inclut pas avec ai_fn1.h) */
+/* Module SAV2 (src/sav2/sav2.h ne s'inclut pas avec ai_fn1.h)
+ * EN: SAV2 module (src/sav2/sav2.h cannot be included with ai_fn1.h) */
 void SAV2_fn_vFindGoodTypeAndOptionsFromString(char *szString, ubiS32 *p_eDataType, ubiU8 *p_ucSave,
                                                ubiU8 *p_ucPersistent);
 void SAV2_fn_vDeclareAField(char *szName, ubiS32 eDataType, ubiU32 ulNumber, ubiU8 ucSave, ubiU8 ucPersistent);
@@ -27,8 +30,9 @@ void fn_vR3StoreInitScore(void);
 extern ubiU8 AI_g_ucR3Value854;
 extern char M2D_g_szPlayerGameName[];
 
-/* Identifiants des procédures (714 à 732) */
-#define AI_C_eProcSAV2DeclareField 714        /* nom, type et options (texte), nombre d'éléments */
+/* Identifiants des procédures (714 à 732) | EN: Procedure identifiers (714 to 732) */
+#define AI_C_eProcSAV2DeclareField 714        /* nom, type et options (texte), nombre d'éléments
+                                               * EN: name, type and options (text), number of elements */
 #define AI_C_eProcSAV2DeleteField 715
 #define AI_C_eProcSAV2DeleteAllPipeline 716
 #define AI_C_eProcSAV2DeleteAllList 717
@@ -36,19 +40,24 @@ extern char M2D_g_szPlayerGameName[];
 #define AI_C_eProcSAV2SetValueAtIndex 719
 #define AI_C_eProcSAV2SetValueInPipeline 720
 #define AI_C_eProcSAV2SetValueForSave 721
-#define AI_C_eProcSAV2GetSingleValue 722      /* relue, puis l'élément est retiré du tuyau */
+#define AI_C_eProcSAV2GetSingleValue 722      /* relue, puis l'élément est retiré du tuyau
+                                               * EN: reread, then the element is removed from the pipe */
 #define AI_C_eProcSAV2GetValueAtIndex 723
-#define AI_C_eProcSAV2PutArray 724            /* tableau d'une variable du concepteur rangé dans un champ */
-#define AI_C_eProcSAV2PutArrayPersistent 725  /* idem, champ persistant */
-#define AI_C_eProcSAV2GetArray 726            /* champ relu dans le tableau, puis retiré du tuyau */
-#define AI_C_eProcSAV2SaveGame 727            /* partie du joueur (si autorisé par AI_g_ucR3Value854) */
+#define AI_C_eProcSAV2PutArray 724            /* tableau d'une variable du concepteur rangé dans un champ
+                                               * EN: array of a designer variable stored in a field */
+#define AI_C_eProcSAV2PutArrayPersistent 725  /* idem, champ persistant | EN: same, persistent field */
+#define AI_C_eProcSAV2GetArray 726            /* champ relu dans le tableau, puis retiré du tuyau
+                                               * EN: field reread into the array, then removed from the pipe */
+#define AI_C_eProcSAV2SaveGame 727            /* partie du joueur (si autorisé par AI_g_ucR3Value854)
+                                               * EN: player's game (if allowed by AI_g_ucR3Value854) */
 #define AI_C_eProcSAV2SaveAllOnDisk 728
 #define AI_C_eProcSAV2ReadAllFromDisk 729
 #define AI_C_eProcSAV2RemoveSave 730
 #define AI_C_eProcSAV2ActualizeSaves 731
-#define AI_C_eProcSAV2GetSaveName 732         /* nom de la sauvegarde n recopié dans un texte */
+#define AI_C_eProcSAV2GetSaveName 732         /* nom de la sauvegarde n recopié dans un texte
+                                               * EN: name of save n copied into a text */
 
-/* Argument entier (un réel est tronqué) */
+/* Argument entier (un réel est tronqué) | EN: Integer argument (a float is truncated) */
 static ubiS32 fn_lParamToLong(tdstGetSetParam *p_stParam)
 {
     if (p_stParam->eType == AI_C_eGetSetTypeReal)
@@ -57,7 +66,9 @@ static ubiS32 fn_lParamToLong(tdstGetSetParam *p_stParam)
 }
 
 /* Variable du concepteur de type tableau, d'un perso (« perso.variable ») ou de hSO : numéro, esprit et
- * nombre d'éléments ; rend le nœud qui suit la référence */
+ * nombre d'éléments ; rend le nœud qui suit la référence
+ * EN: Array-type designer variable, of a character ("character.variable") or of hSO: number, mind and
+ * number of elements; returns the node that follows the reference */
 static tdstNodeInterpret *fn_p_stGetArrayVariable(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                   ubiU8 *p_ucVar, AI_tdstMind **p_p_stMind, ubiU32 *p_ulNb)
 {
@@ -83,7 +94,9 @@ static tdstNodeInterpret *fn_p_stGetArrayVariable(HIE_tdstSuperObject *hSO, tdst
 }
 
 /* 0x4eee0 — sauvegardes (714 à 732) : le premier argument est le nom du champ ou de la partie (sauf 716, 717,
- * 727, 731, 732) ; voir les identifiants ci-dessus */
+ * 727, 731, 732) ; voir les identifiants ci-dessus
+ * EN: saves (714 to 732): the first argument is the name of the field or of the game (except 716, 717,
+ * 727, 731, 732); see the identifiers above */
 tdstNodeInterpret *fn_p_stSAV2SaveProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = p_stNode[-1].lParam;

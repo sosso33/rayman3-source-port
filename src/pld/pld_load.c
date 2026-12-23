@@ -5,13 +5,21 @@
  *
  * Le chargeur lit les zones avec un curseur : mots isolés (PLD_fn_ulReadLong / PLD_fn_pvReadPointer), blocs
  * décrits dans pld.h (PLD_tdst…), et structures incluses copiées avec les tailles de PLD_g_stBinaryInfo.
+ *
+ * EN: pld_load.c — PLD module: loading a level (transition and level areas, engine tables, textures, fix
+ * characters, animation and sound banks).
+ * Globals: src/pld/globals.tsv (and those of the other modules, declared below).
+ *
+ * The loader reads the areas with a cursor: isolated words (PLD_fn_ulReadLong / PLD_fn_pvReadPointer),
+ * blocks described in pld.h (PLD_tdst…), and embedded structures copied with the sizes of
+ * PLD_g_stBinaryInfo.
  */
 #include "pld.h"
 #include "../gli/gli.h"
 #include "../vig/vig.h"
 #include <stdint.h>
 
-/* --- globales d'autres modules --- */
+/* --- globales d'autres modules --- | EN: --- globals of other modules --- */
 extern ubiU32 GAM_g_ulNbLevelsLoaded;
 extern PLD_tdstLevelObjectList PLD_g_stLevelObjectList;
 extern void *PLD_g_p_vFixMemory;
@@ -74,7 +82,9 @@ extern GEO_tdstGeometricObject **GLI_g_d_p_stGeometricArray;
 extern ubiU8 *GLI_g_d_ucGeometricArrayFlags;
 
 /* --- fonctions d'autres modules (fn_bLevelHasTransitionMemory, fn_bLevelHadTransitionMemory et
- *     GLI_vSignalCurrentMemoryChannel : prototypes de gli.h ; leur résultat n'est testé que sur 8 bits) --- */
+ *     GLI_vSignalCurrentMemoryChannel : prototypes de gli.h ; leur résultat n'est testé que sur 8 bits) ---
+ * EN: --- functions of other modules (fn_bLevelHasTransitionMemory, fn_bLevelHadTransitionMemory and
+ *     GLI_vSignalCurrentMemoryChannel: prototypes from gli.h; their result is only tested on 8 bits) --- */
 void fn_vSetLevelHasTransitionMemory(ubiU8 bHas);
 void HMU_fn_vInitNormalLevelMemory(ubiU32 ulSize);
 void HMU_fn_vInitTempLevelMemory(ubiU32 ulSize);
@@ -109,16 +119,25 @@ char *fn_szFindPersonalTypeNameOfPersonalType(ubiS32 lPersonalType);
 #define PLD_C_ulLevelTempMemorySize 0x480000
 #define PLD_C_ulTransitionNormalMemorySize 50000
 #define PLD_C_ulTransitionTempMemorySize 102400
-#define PLD_C_lVignetteNameOffset 1024      /* chemin de la vignette : seconde moitié de szVignetteName (supposé) */
-#define PLD_C_lVignettePathLength 1024      /* _MAX_PATH de la couche Macdoze (260 sur PC) */
+#define PLD_C_lVignetteNameOffset 1024      /* chemin de la vignette : seconde moitié de szVignetteName (supposé)
+                                             * EN: loading picture path: second half of szVignetteName (assumed) */
+#define PLD_C_lVignettePathLength 1024      /* _MAX_PATH de la couche Macdoze (260 sur PC)
+                                             * EN: _MAX_PATH of the Macdoze layer (260 on PC) */
 #define PLD_C_ucOptionalLoadSoundBank 0x01  /* tdstStandardGame.ucOptional : charger la banque de sons du perso
-                                               (supposé ; le déchargement teste le bit 0x02) */
+                                               (supposé ; le déchargement teste le bit 0x02)
+                                               EN: tdstStandardGame.ucOptional: load the character's sound bank
+                                               (assumed; unloading tests bit 0x02) */
 #define PLD_C_ucFamilyPropertyLoaded 1      /* propriété de famille testée avant de charger ses animations
-                                               (supposé, comme au déchargement) */
-#define PLD_C_lAnimAreaHeaderSize 44     /* en-tête d'une zone de banque d'animations, sauté (date, supposé) */
-#define PLD_C_lFirstFixAnimBank 1           /* banques d'animations du fixe : 1 à 4 */
+                                               (supposé, comme au déchargement)
+                                               EN: family property tested before loading its animations
+                                               (assumed, as on unloading) */
+#define PLD_C_lAnimAreaHeaderSize 44     /* en-tête d'une zone de banque d'animations, sauté (date, supposé)
+                                          * EN: header of an animation bank area, skipped (date, assumed) */
+#define PLD_C_lFirstFixAnimBank 1           /* banques d'animations du fixe : 1 à 4
+                                             * EN: animation banks of the fix: 1 to 4 */
 #define PLD_C_lNbFixAnimBanks 4
-/* Barre de progression de la vignette : position en 640 × 480, couleurs en 1/255 */
+/* Barre de progression de la vignette : position en 640 × 480, couleurs en 1/255
+ * EN: Progress bar of the loading picture: position in 640 × 480, colors in 1/255 */
 #define PLD_C_ulBarLeft 151
 #define PLD_C_ulBarTop 412
 #define PLD_C_ulBarRight 501
@@ -127,10 +146,15 @@ char *fn_szFindPersonalTypeNameOfPersonalType(ubiS32 lPersonalType);
 
 /* ===================================================================================================== *
  * Étapes du chargement
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Loading steps
  * ===================================================================================================== */
 
 /* Niveau sans mémoire de transition au chargement précédent : restaure les liens de hiérarchie des objets de
- * PLD_g_stLevelObjectList mis de côté dans PLD_g_p_vFixMemory */
+ * PLD_g_stLevelObjectList mis de côté dans PLD_g_p_vFixMemory
+ * EN: Level without transition memory at the previous loading: restores the hierarchy links of the objects of
+ * PLD_g_stLevelObjectList set aside in PLD_g_p_vFixMemory */
 static void PLD_fn_vRestoreLevelObjectLinks(void)
 {
     HIE_tdstSuperObject *hSO;
@@ -145,7 +169,9 @@ static void PLD_fn_vRestoreLevelObjectLinks(void)
 }
 
 /* Zone de transition (chargée) : tables du moteur, vers les globales du monde courant si le niveau précédent
- * n'avait pas de mémoire de transition, sinon vers celles de la transition */
+ * n'avait pas de mémoire de transition, sinon vers celles de la transition
+ * EN: Transition area (loaded): engine tables, into the globals of the current world if the previous level had
+ * no transition memory, otherwise into those of the transition */
 static void PLD_fn_vReadTransitionArea(char *p_cCursor)
 {
     PLD_tdstTransitionWorlds *p_stWorlds;
@@ -180,7 +206,8 @@ static void PLD_fn_vReadTransitionArea(char *p_cCursor)
     GLI_g_d_p_vTransitionObjectsParams = p_stObjects->d_p_vParams;
 }
 
-/* Affiche la vignette de chargement et prépare sa barre de progression */
+/* Affiche la vignette de chargement et prépare sa barre de progression
+ * EN: Displays the loading picture and prepares its progress bar */
 static void PLD_fn_vShowLoadingVignette(char *szVignette)
 {
     VIG_tdstVignetteStructure *p_stVig = &VIG_g_stVignetteStructure;
@@ -213,7 +240,7 @@ static void PLD_fn_vShowLoadingVignette(char *szVignette)
     }
     p_stVig->ulBarDrawnPos = 0;
     p_stVig->ulBarCurrentValue = 0;
-    /* produits sur 32 bits, divisions non signées */
+    /* produits sur 32 bits, divisions non signées | EN: 32-bit products, unsigned divisions */
     p_stVig->ulBarLeft = (ubiU32)(lWidth * (ubiS32)PLD_C_ulBarLeft) / 640;
     p_stVig->ulBarTop = (ubiU32)(lHeight * (ubiS32)PLD_C_ulBarTop) / 480;
     p_stVig->ulBarRight = (ubiU32)(lWidth * (ubiS32)PLD_C_ulBarRight) / 640;
@@ -227,7 +254,9 @@ static void PLD_fn_vShowLoadingVignette(char *szVignette)
 }
 
 /* Table des textures : les ulNbFixTextures premières restent (fixe), les autres sont lues dans la zone, puis
- * leurs canaux mémoire (ceux des deux blocs de transition deviennent le bloc de transition à venir) */
+ * leurs canaux mémoire (ceux des deux blocs de transition deviennent le bloc de transition à venir)
+ * EN: Texture table: the first ulNbFixTextures stay (fix), the others are read in the area, then their memory
+ * channels (those of the two transition blocks become the upcoming transition block) */
 static void PLD_fn_vReadTextures(char **p_pcCursor)
 {
     ubiU32 ulNbFixTextures;
@@ -255,7 +284,9 @@ static void PLD_fn_vReadTextures(char **p_pcCursor)
 }
 
 /* Mondes du niveau : vers la transition si le niveau précédent avait une mémoire de transition ; sinon, avec
- * une mémoire de transition, seul le monde des secteurs est pris */
+ * une mémoire de transition, seul le monde des secteurs est pris
+ * EN: Worlds of the level: to the transition if the previous level had a transition memory; otherwise, with a
+ * transition memory, only the sector world is taken */
 static void PLD_fn_vReadLevelWorlds(char **p_pcCursor)
 {
     PLD_tdstLevelWorlds *p_stWorlds = (PLD_tdstLevelWorlds *)PLD_M_pvAtCursor(*p_pcCursor);
@@ -273,7 +304,8 @@ static void PLD_fn_vReadLevelWorlds(char **p_pcCursor)
     *p_pcCursor += PLD_M_lFileSizeOf(PLD_tdstLevelWorlds);
 }
 
-/* Persos du fixe : super-objet, matrice initiale, drapeaux et transparence */
+/* Persos du fixe : super-objet, matrice initiale, drapeaux et transparence
+ * EN: Fix characters: superobject, initial matrix, flags and transparency */
 static void PLD_fn_vReadFixCharacters(char **p_pcCursor)
 {
     PLD_tdstFixCharacterPosition *p_stEntry;
@@ -294,7 +326,9 @@ static void PLD_fn_vReadFixCharacters(char **p_pcCursor)
 }
 
 /* Remet chaque perso du fixe à sa matrice initiale, ses drapeaux et sa transparence. Un super-objet qui n'est
- * pas un perso donnerait un objet moteur nul, lu quand même (forme de la macro de l'original). */
+ * pas un perso donnerait un objet moteur nul, lu quand même (forme de la macro de l'original).
+ * EN: Puts each fix character back to its initial matrix, its flags and its transparency. A superobject that is
+ * not a character would give a null engine object, read anyway (form of the original's macro). */
 static void PLD_fn_vApplyFixCharacterPositions(void)
 {
     PLD_tdstFixCharacterPosition *p_stEntry;
@@ -316,7 +350,8 @@ static void PLD_fn_vApplyFixCharacterPositions(void)
     }
 }
 
-/* Retire hSO de son père et l'ajoute en dernier fils de hFather (forme en ligne de l'original) */
+/* Retire hSO de son père et l'ajoute en dernier fils de hFather (forme en ligne de l'original)
+ * EN: Removes hSO from its parent and adds it as last child of hFather (inline form of the original) */
 static void PLD_fn_vMoveToLastChild(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hFather)
 {
     if (hSO->hNextBrother != NULL)
@@ -345,7 +380,10 @@ static void PLD_fn_vMoveToLastChild(HIE_tdstSuperObject *hSO, HIE_tdstSuperObjec
 
 /* Entrée dans la transition : les persos du monde dynamique passent dans celui de la transition (et sont
  * notés dans GAM_g_a_hTransitionCharacters), qui devient le monde dynamique. Le frère suivant est demandé même
- * après le dernier, comme l'original. */
+ * après le dernier, comme l'original.
+ * EN: Entry into the transition: the characters of the dynamic world move into that of the transition (and are
+ * noted in GAM_g_a_hTransitionCharacters), which becomes the dynamic world. The next sibling is requested
+ * even after the last one, like the original. */
 static void PLD_fn_vMoveCharactersToTransitionWorld(void)
 {
     HIE_tdstSuperObject *hSO;
@@ -369,7 +407,9 @@ static void PLD_fn_vMoveCharactersToTransitionWorld(void)
 
 /* Niveau à mémoire de transition après un niveau qui en avait une : les persos du fixe dont le cerveau n'est
  * pas actif pendant la transition reprennent leur matrice initiale ; valeurs SAI de leurs données 3D
- * réinitialisées */
+ * réinitialisées
+ * EN: Level with transition memory after a level that had one: the fix characters whose brain is not active
+ * during the transition get back their initial matrix; SAI values of their 3D data reinitialized */
 static void PLD_fn_vResetFixCharactersAfterTransition(void)
 {
     PLD_tdstFixCharacterPosition *p_stEntry;
@@ -388,7 +428,8 @@ static void PLD_fn_vResetFixCharactersAfterTransition(void)
     }
 }
 
-/* Banques de sons et d'animations des familles chargées, puis banques de sons des acteurs du monde dynamique */
+/* Banques de sons et d'animations des familles chargées, puis banques de sons des acteurs du monde dynamique
+ * EN: Sound and animation banks of the loaded families, then sound banks of the actors of the dynamic world */
 static void PLD_fn_vLoadFamiliesAndActors(void)
 {
     char szAnimName[32];
@@ -403,7 +444,7 @@ static void PLD_fn_vLoadFamiliesAndActors(void)
             continue;
         ucId = fn_ucFindFamilyIdOfFamilyType(hFamily->otObjectFamilyType);
         if (PLD_g_a_ulAnimBankSlotData[(PLD_C_lNbBankSlots - 1) * PLD_C_lMaxAnimBanks + hFamily->ucStorageBank] == 0)
-            GAM_fn_bIsFamilyToLoad(ucId);   /* résultat ignoré */
+            GAM_fn_bIsFamilyToLoad(ucId);   /* résultat ignoré | EN: result ignored */
     }
     GAM_fn_vInitFamiliesToLoad();
     for (hFamily = GAM_g_stEngineStructure.hFirstFamily; hFamily != NULL; hFamily = hFamily->hNextBrother) {
@@ -448,14 +489,21 @@ static void PLD_fn_vLoadFamiliesAndActors(void)
 
 /* ===================================================================================================== *
  * Matériaux après le chargement binaire (module GLI ; rangé ici : seul le chargeur l'appelle)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Materials after the binary loading (GLI module; placed here: only the loader calls it)
  * ===================================================================================================== */
 
-#define GLI_C_ucScrollRotate 0x08             /* c_Flags : rotation des coordonnées de texture (supposé) */
-#define GLI_C_ucNextStageUsed 0x40            /* c_Flags : l'étage suivant est utilisé (supposé) */
+#define GLI_C_ucScrollRotate 0x08             /* c_Flags : rotation des coordonnées de texture (supposé)
+                                               * EN: c_Flags: rotation of texture coordinates (assumed) */
+#define GLI_C_ucNextStageUsed 0x40            /* c_Flags : l'étage suivant est utilisé (supposé)
+                                               * EN: c_Flags: the next stage is used (assumed) */
 #define GLI_C_xPi 3.1415927410125732f
 
 /* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
- * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature. */
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature.
+ * EN: Float -> unsigned integer conversion of the CodeWarrior library (__cvt_fp2unsigned, sub_28FD20):
+ * negative -> 0, >= 2^32 or NaN -> 0xFFFFFFFF, otherwise truncation. */
 static ubiU32 PLD_fn_ulFloatToU32(double dValue)
 {
     if (dValue < 0.0)
@@ -469,7 +517,11 @@ static ubiU32 PLD_fn_ulFloatToU32(double dValue)
 
 /* 0x176f10 — convertit le défilement des étages de texture lus dans le fichier : vitesses U et V (xPosU, xPosV),
  * angle en demi-tours (xSinAngle) ; les champs « courants » du fichier disent si c'est un décalage fixe (0) ou un
- * défilement (non nul). Les étages sont parcourus tant que le précédent signale un étage suivant (au plus 4). */
+ * défilement (non nul). Les étages sont parcourus tant que le précédent signale un étage suivant (au plus 4).
+ * EN: converts the scrolling of the texture stages read in the file: U and V speeds (xPosU, xPosV), angle in
+ * half-turns (xSinAngle); the "current" fields of the file say whether it is a fixed offset (0) or a
+ * scrolling (nonzero). The stages are traversed as long as the previous one signals a next stage (at most
+ * 4). */
 void fn_vInitMaterialAfterBinaryLoad(GLI_tdstMaterial *p_stMaterial)
 {
     GLI_tdstMultiTextureMaterial *p_stStage;
@@ -514,7 +566,7 @@ void fn_vInitMaterialAfterBinaryLoad(GLI_tdstMaterial *p_stMaterial)
             p_stStage->xSinAngle = xSin;
             if (xSin != 0.0f) {
                 if ((MTH_tdxReal)ulRotate != 0.0f) {
-                    /* rotation continue : angle et angle double */
+                    /* rotation continue : angle et angle double | EN: continuous rotation: angle and double angle */
                     p_stStage->xCurrentCosAngle = 1.0f;
                     p_stStage->xCurrentSinAngle = 0.0f;
                     p_stStage->xCosAngle = (MTH_tdxReal)cos((double)xAngle);
@@ -524,7 +576,7 @@ void fn_vInitMaterialAfterBinaryLoad(GLI_tdstMaterial *p_stMaterial)
                     p_stStage->xSinDoubleAngle = (MTH_tdxReal)sin((double)xAngle);
                     p_stStage->c_Flags |= GLI_C_ucScrollRotate;
                 } else {
-                    /* rotation fixe */
+                    /* rotation fixe | EN: fixed rotation */
                     p_stStage->xCosAngle = (MTH_tdxReal)cos((double)xAngle);
                     p_stStage->xCurrentCosAngle = p_stStage->xCosAngle;
                     p_stStage->xCurrentSinAngle = p_stStage->xSinAngle;
@@ -539,10 +591,15 @@ void fn_vInitMaterialAfterBinaryLoad(GLI_tdstMaterial *p_stMaterial)
 
 /* ===================================================================================================== *
  * Chargement du niveau
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Loading the level
  * ===================================================================================================== */
 
 /* 0x160bb0 — charge le niveau szLevelName : zone de transition (si elle existe) et zone du niveau, tables du
- * moteur, vignette, textures, persos du fixe, banques d'animations et de sons, événements sonores */
+ * moteur, vignette, textures, persos du fixe, banques d'animations et de sons, événements sonores
+ * EN: loads level szLevelName: transition area (if it exists) and level area, engine tables, loading picture,
+ * textures, fix characters, animation and sound banks, sound events */
 void PLD_fn_vLoadLevel(char *szLevelName)
 {
     char szMessage[256];
@@ -573,9 +630,10 @@ void PLD_fn_vLoadLevel(char *szLevelName)
     GAM_g_hTransitionInactiveDynamicWorld = NULL;
     GLI_g_lNbGeometricInArray = GLI_g_lNbTransitionObjects;
 
-    /* zone de transition */
+    /* zone de transition | EN: transition area */
 #ifdef R3_NATIVE
-    /* le chargeur natif traduit le niveau et sa transition ensemble : nom du niveau donné d'avance à MNC */
+    /* le chargeur natif traduit le niveau et sa transition ensemble : nom du niveau donné d'avance à MNC
+     * EN: the native loader translates the level and its transition together: level name given to MNC in advance */
     MNC_fn_vSetLevelAreaName(PLD_szLocationFromAreaId(PLD_C_ulLevelArea, szLevelName));
 #endif
     p_cTransition = PLD_fn_pcLoadAreaOf(PLD_C_ulTransition1Area, szLevelName);
@@ -586,7 +644,7 @@ void PLD_fn_vLoadLevel(char *szLevelName)
         fn_vSetLevelHasTransitionMemory(0);
     }
 
-    /* zone du niveau : en-tête, mémoires */
+    /* zone du niveau : en-tête, mémoires | EN: level area: header, memories */
     p_cLevel = PLD_fn_pcLoadAreaOf(PLD_C_ulLevelArea, szLevelName);
     p_stHeader = (PLD_tdstLevelHeader *)p_cLevel;
     if (p_stHeader->ulFixChecksum != PLD_g_ulFixChecksum)
@@ -600,7 +658,8 @@ void PLD_fn_vLoadLevel(char *szLevelName)
     HMU_fn_vInitNormalLevelMemory(PLD_C_ulLevelNormalMemorySize);
     HMU_fn_vSetMemoriesInLevelMode();
     GLI_vSignalCurrentMemoryChannel(HMU_fn_ucGetLevelNormalMemoryBlock());
-    HMU_fn_vInitTempLevelMemory(PLD_C_ulLevelTempMemorySize);   /* p_stHeader->ulTempMemorySize ignoré */
+    HMU_fn_vInitTempLevelMemory(PLD_C_ulLevelTempMemorySize);   /* p_stHeader->ulTempMemorySize ignoré
+                                                                 * EN: p_stHeader->ulTempMemorySize ignored */
     if (p_stHeader->bTransitionMemory != 0) {
         if (fn_lGetTransitionBloc() == 1) {
             HMU_fn_vInitNormalTransition2Memory(PLD_C_ulTransitionNormalMemorySize);
@@ -612,13 +671,14 @@ void PLD_fn_vLoadLevel(char *szLevelName)
     }
     p_cCursor = p_cLevel + PLD_M_lFileSizeOf(PLD_tdstLevelHeader);
 
-    /* vignette */
+    /* vignette | EN: loading picture */
 #ifndef R3_NATIVE
     PLD_fn_vCopyBlock(&VIG_g_stVignetteStructure.szVignetteName[PLD_C_lVignetteNameOffset], p_cCursor,
                       (ubiS32)PLD_g_stBinaryInfo.uwCharSize * PLD_C_lVignettePathLength);
     p_cCursor += (ubiS32)PLD_g_stBinaryInfo.uwCharSize * PLD_C_lVignettePathLength;
 #else
-    /* chemin de 1 024 octets (Mac) ou 260 (PC) selon les données */
+    /* chemin de 1 024 octets (Mac) ou 260 (PC) selon les données
+     * EN: path of 1,024 bytes (Mac) or 260 (PC) depending on the data */
     PLD_fn_vCopyBlock(&VIG_g_stVignetteStructure.szVignetteName[PLD_C_lVignetteNameOffset], p_cCursor,
                       (ubiS32)PLD_g_stBinaryInfo.uwCharSize * (ubiS32)R3N_fn_ulLevelPathSize());
     p_cCursor += (ubiS32)PLD_g_stBinaryInfo.uwCharSize * (ubiS32)R3N_fn_ulLevelPathSize();
@@ -628,7 +688,8 @@ void PLD_fn_vLoadLevel(char *szLevelName)
 
     GAM_g_bFreezeEngineAtReinit = (ubiU8)PLD_fn_ulReadLong(&p_cCursor);
 
-    /* textures (celles du niveau précédent mises de côté pendant une transition) */
+    /* textures (celles du niveau précédent mises de côté pendant une transition)
+     * EN: textures (those of the previous level set aside during a transition) */
     if (fn_bDoTransition()) {
         R3_MemMove(PLD_g_a_p_stSavedTextures, GLI_g_a_p_stTextures, PLD_C_lTextureTableLength * sizeof(void *));
         R3_MemMove(PLD_g_a_ulSavedTextureChannel, GLI_g_a_ulTextureChannel,
@@ -641,14 +702,15 @@ void PLD_fn_vLoadLevel(char *szLevelName)
         GLI_BIG_GLOBALS->p_stTexture5a594 = PLD_fn_pvReadPointer(&p_cCursor);
     GLI_vUpdateInfoForLMOnTransparentFaces(GLI_g_p_stLightMapTexture);
 
-    /* mondes, tables du moteur */
+    /* mondes, tables du moteur | EN: worlds, engine tables */
     PLD_fn_vReadLevelWorlds(&p_cCursor);
     GAM_g_p_stFirstSubMapPosition = PLD_fn_pvReadPointer(&p_cCursor);
     PLD_M_vReadStruct(p_cCursor, &GAM_g_stAlways, uwAlwaysSize);
     #ifndef R3_NATIVE
     PLD_M_vReadStruct(p_cCursor, &GAM_g_stObjectTypes, uwObjectTypesSize);
 #else
-    {   /* tdstObjectType (src/ai_engine/objects.c) : trois ancres (premier, dernier, nombre) */
+    {   /* tdstObjectType (src/ai_engine/objects.c) : trois ancres (premier, dernier, nombre)
+         * EN: tdstObjectType (src/ai_engine/objects.c): three anchors (first, last, count) */
         typedef struct { void *hFirst; void *hLast; ubiS32 lNumber; } PLD_tdstNativeAnchor;
         PLD_M_vReadStructN(p_cCursor, &GAM_g_stObjectTypes, uwObjectTypesSize, 3 * sizeof(PLD_tdstNativeAnchor));
     }
@@ -670,7 +732,7 @@ void PLD_fn_vLoadLevel(char *szLevelName)
         PLD_M_vReadStructN(p_cCursor, GAM_g_stEngineStructure.a_pvList604, uwList604Size,
                            sizeof(GAM_g_stEngineStructure.a_pvList604));
     if ((ubiU8)fn_bLevelHadTransitionMemory())
-        (void)PLD_fn_pvReadPointer(&p_cCursor);     /* caméra de mise au point ignorée */
+        (void)PLD_fn_pvReadPointer(&p_cCursor);     /* caméra de mise au point ignorée | EN: debug camera ignored */
     else
         GAM_g_stEngineStructure.hDebugCamera = PLD_fn_pvReadPointer(&p_cCursor);
 
@@ -701,13 +763,13 @@ void PLD_fn_vLoadLevel(char *szLevelName)
         p_cCursor += PLD_M_lFileSizeOf(PLD_tdstLevelTransitionObjects);
     }
 
-    /* matériaux visuels */
+    /* matériaux visuels | EN: visual materials */
     GLI_g_ulNbVisualMaterials = PLD_fn_ulReadLong(&p_cCursor);
     GLI_g_d_hVisualMaterials = PLD_fn_pvReadPointer(&p_cCursor);
     for (i = 0; i < GLI_g_ulNbVisualMaterials; i++)
         fn_vInitMaterialAfterBinaryLoad(GLI_g_d_hVisualMaterials[i]);
 
-    /* persos du fixe */
+    /* persos du fixe | EN: fix characters */
     PLD_fn_vReadFixCharacters(&p_cCursor);
     if ((ubiU8)fn_bLevelHasTransitionMemory() == 1) {
         if (!(ubiU8)fn_bLevelHadTransitionMemory()) {
@@ -720,7 +782,7 @@ void PLD_fn_vLoadLevel(char *szLevelName)
         PLD_fn_vApplyFixCharacterPositions();
     }
 
-    /* banques d'animations du fixe, sons */
+    /* banques d'animations du fixe, sons | EN: animation banks of the fix, sounds */
     p_cAnimBanks = PLD_fn_pvReadPointer(&p_cCursor);
     PLD_fn_vReadAnimationsBanks(&p_cAnimBanks, PLD_C_lFirstFixAnimBank, PLD_C_lNbFixAnimBanks);
     SND_fn_bInitDataLoadSnd("Rayman3");
@@ -730,13 +792,15 @@ void PLD_fn_vLoadLevel(char *szLevelName)
     PLD_g_szTransitSoundBank[7] = (char)((ubiS8)fn_lGetTransitionBloc() + '0');
     SND_fn_vFinishLoad(PLD_g_szTransitSoundBank);
     strcpy(szLevelBank, fn_p_szGetLevelName());
-    strrchr(szLevelBank, 0);                       /* résultat ignoré */
+    strrchr(szLevelBank, 0);                       /* résultat ignoré | EN: result ignored */
     SND_fn_bLoadBank(szLevelBank);
     PLD_fn_vLoadFamiliesAndActors();
     SND_fn_vFinishLoad("GAME");
 
     /* événements sonores : identifiants remplacés par leurs adresses, dans la zone de transition puis dans
-     * celle du niveau (décalages non relogés de d_ulEventOffsets) */
+     * celle du niveau (décalages non relogés de d_ulEventOffsets)
+     * EN: sound events: identifiers replaced by their addresses, in the transition area then in that of the level
+     * (non-relocated offsets of d_ulEventOffsets) */
     GAM_g_p_stAmbianceBlockEvent = SND_fn_pstGetBlockEventFromId(ulAmbianceId);
     GAM_g_bAmbianceSoundActive = GAM_g_p_stAmbianceBlockEvent != NULL;
 #ifndef R3_NATIVE
@@ -750,7 +814,8 @@ void PLD_fn_vLoadLevel(char *szLevelName)
     }
 #else
     (void)p_uSlot; (void)d_ulEventOffsets; (void)ulNbEvents;
-    R3N_fn_vResolveSoundEvents(PLD_C_ulLevelArea);   /* transition comprise (r3l_sound_events) */
+    R3N_fn_vResolveSoundEvents(PLD_C_ulLevelArea);   /* transition comprise (r3l_sound_events)
+                                                      * EN: transition included (r3l_sound_events) */
 #endif
 
     if (!(ubiU8)fn_bLevelHadTransitionMemory())

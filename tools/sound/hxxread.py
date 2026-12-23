@@ -22,21 +22,51 @@ Usage :
 
 Données : $R3_SON_XBOX (dossier WORLD/SOUND de la version Xbox 360) ; par défaut la copie extraite du XBLA.
 Décodage : ffmpeg (décodeur « xma2 ») doit être dans le PATH. Les WAV vont dans le dossier donné, pas dans le dépôt.
+
+EN: hxxread.py — reader of the Rayman 3 HD sound banks (Xbox 360, "Export project for XBOX" of Hxaudio).
+
+Format: docs/son_hd_xbox360.md. Same big-endian container as the PS3 .HX3 (docs/son_hd.md, read by
+hx3read.py, whose container and common objects are reused), with Xbox classes for the data: CXBoxWavResData
+(= CPS3WavResData), CXBoxStaticHWWaveFileIdObj (Static.hsx, memory) and CXBoxStreamHWWaveFileIdObj
+(Stream.h00 / Stream.h01, stream). "HW" = decoded by the hardware: each object carries a big-endian
+WAVEFORMATEX whose format code is 5 (Hxaudio's numbering: 1 PCM, 2 Ubi ADPCM… 5 XMA), followed by the 34
+bytes of an XMA2WAVEFORMATEX (streams, samples, 0x800-byte blocks, playback and loop, encoder version 4).
+
+Usage:
+  hxxread.py liste BANK [--tout]                index and objects (BANK: name, "fixe", or path of a .hxx)
+  hxxread.py extraire BANK DIR [--filtre PATTERN] [--max N] [--langue fr,en] [--brut]
+                                                16-bit WAV decoded by ffmpeg (xma2) at the object's
+                                                frequency, delay (576 samples) removed, cut at LoopLength: the
+                                                whole sound, same polarity as the Mac (no need to invert it,
+                                                ≠ PS3);
+                                                --brut: XMA stream as is, wrapped in RIFF WAVE 0x0166
+  hxxread.py mesure [--paquets] [--mac] [--ps3] classes, formats, coverage of the data files;
+                                                --paquets: check of the XMA packet headers (reads 336 MB);
+                                                --mac / --ps3: matching by name and language with the Mac
+                                                (hxread.py) or PS3 (hx3read.py) banks, durations and markers
+                                                compared
+
+Data: $R3_SON_XBOX (WORLD/SOUND folder of the Xbox 360 version); by default the copy extracted from the XBLA.
+Decoding: ffmpeg ("xma2" decoder) must be in the PATH. The WAV go into the given folder, not into the repo.
 """
 import os, re, struct, sys, glob, collections, subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import hx3read as hx3                     # conteneur gros-boutiste et objets communs (événements, aléatoires…)
+import hx3read as hx3                     # conteneur gros-boutiste et objets communs (événements, aléatoires…) | EN: big-endian container and common objects (events, randoms…)
 
-DEFAULT_XB = '/Volumes/Crucial_X8/decomp/rayman3/RaymanXBLA_Extracted/GAMEDATAbin/WORLD/SOUND'
+DEFAULT_XB = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../RaymanXBLA_Extracted/GAMEDATAbin/WORLD/SOUND'))
 XB_DIR = os.environ.get('R3_SON_XBOX', DEFAULT_XB)
 
-XMA_PACKET = 0x800                        # paquet XMA : 2 048 octets, 4 octets d'en-tête
-XMA_FRAME = 512                           # échantillons par trame XMA et par canal
+XMA_PACKET = 0x800                        # paquet XMA : 2 048 octets, 4 octets d'en-tête | EN: XMA packet: 2,048 bytes, 4-byte header
+XMA_FRAME = 512                           # échantillons par trame XMA et par canal | EN: samples per XMA frame and per channel
 # Retard : dans la sortie du décodeur xma2 de ffmpeg, le son commence à l'échantillon 576 (= 512 + 64), pour toutes
 # les fréquences ; mesuré par corrélation avec le Mac (149 sons sur 154 ; les 5 autres sont les OI_Diamond*, d'une
 # autre source, docs/son_hd_xbox360.md §3). PlayBegin vaut 0 partout : le décalage n'est pas écrit dans l'en-tête.
+# EN: Delay: in the output of ffmpeg's xma2 decoder, the sound starts at sample 576 (= 512 + 64), for all
+# frequencies; measured by correlation with the Mac (149 sounds out of 154; the other 5 are the OI_Diamond*,
+# from another source, docs/son_hd_xbox360.md §3). PlayBegin is 0 everywhere: the offset is not written in the
+# header.
 XMA_DELAY = 576
 find_nocase = hx3.find_nocase
 R = hx3.R
@@ -52,6 +82,9 @@ def all_banks():
 # ------------------------------------------------------------------------------------------------------------
 # Objets propres à la Xbox
 # ------------------------------------------------------------------------------------------------------------
+# EN: ------------------------------------------------------------------------------------------------------------
+# Xbox-specific objects
+# ------------------------------------------------------------------------------------------------------------
 WAVEFORMAT_FIELDS = ('format', 'channels', 'rate', 'byterate', 'align', 'bits', 'cbsize')
 XMA2_FIELDS = ('num_streams', 'channel_mask', 'samples_encoded', 'bytes_per_block', 'play_begin', 'play_length',
                'loop_begin', 'loop_length', 'loop_count', 'encoder_version', 'block_count')
@@ -60,7 +93,12 @@ def parse_wavefile(r):
     """CXBox{Static,Stream}HWWaveFileIdObj : u32 décalage, u32 taille dans le fichier externe ; u32 version (1) ;
     f32 atténuation en dB ; u8 drapeaux (1 externe, 2 flux, 4 ?) ; WAVEFORMATEX gros-boutiste (18 octets,
     format 5) ; extension XMA2WAVEFORMATEX (cbSize = 34 octets) ; u32 repères présents,
-    [u32 n, {u32 position, str étiquette} × n] ; str fichier (si externe)."""
+    [u32 n, {u32 position, str étiquette} × n] ; str fichier (si externe).
+
+    EN: CXBox{Static,Stream}HWWaveFileIdObj: u32 offset, u32 size in the external file; u32 version (1); f32
+    attenuation in dB; u8 flags (1 external, 2 stream, 4?); big-endian WAVEFORMATEX (18 bytes, format 5);
+    XMA2WAVEFORMATEX extension (cbSize = 34 bytes); u32 markers present,
+    [u32 n, {u32 position, str label} × n]; str file (if external)."""
     o = {'ext_off': r.u32(), 'ext_size': r.u32(), 'version': r.u32(), 'vol_db': r.f32(), 'flags': r.u8()}
     o.update(zip(WAVEFORMAT_FIELDS, struct.unpack_from('>HHIIHHH', r.b, r.p))); r.p += 18
     ext = r.b[r.p:r.p + o['cbsize']]; r.p += o['cbsize']
@@ -83,7 +121,8 @@ PARSERS = {
 WAVE_CLASSES = ('CXBoxStaticHWWaveFileIdObj', 'CXBoxStreamHWWaveFileIdObj')
 
 class Bank(hx3.Bank):
-    """Même lecture que la banque PS3, avec les analyseurs Xbox."""
+    """Même lecture que la banque PS3, avec les analyseurs Xbox.
+    EN: Same reading as the PS3 bank, with the Xbox parsers."""
     def __init__(s, path):
         saved = hx3.PARSERS
         hx3.PARSERS = PARSERS
@@ -106,6 +145,9 @@ def bank_arg(a):
 # ------------------------------------------------------------------------------------------------------------
 # Données XMA
 # ------------------------------------------------------------------------------------------------------------
+# EN: ------------------------------------------------------------------------------------------------------------
+# XMA data
+# ------------------------------------------------------------------------------------------------------------
 _ext = {}
 def ext_file(bank_dir, name):
     path = find_nocase(bank_dir, name) or find_nocase(XB_DIR, name.split('\\')[-1])
@@ -125,11 +167,15 @@ def wave_bytes(e):
 
 def duration(o):
     """Durée en secondes. Le son a été rééchantillonné à LoopLength échantillons (multiple de 128) et la fréquence
-    corrigée en conséquence ; PlayLength garde le nombre d'échantillons d'origine (Mac), à l'ancienne fréquence."""
+    corrigée en conséquence ; PlayLength garde le nombre d'échantillons d'origine (Mac), à l'ancienne fréquence.
+
+    EN: Duration in seconds. The sound was resampled to LoopLength samples (multiple of 128) and the frequency
+    corrected accordingly; PlayLength keeps the original number of samples (Mac), at the old frequency."""
     return o['loop_length'] / o['rate']
 
 def riff_xma2(o, data):
-    """Emballe le flux dans un RIFF WAVE « XMA2 » (0x0166, XMA2WAVEFORMATEX petit-boutiste) que ffmpeg sait lire."""
+    """Emballe le flux dans un RIFF WAVE « XMA2 » (0x0166, XMA2WAVEFORMATEX petit-boutiste) que ffmpeg sait lire.
+    EN: Wraps the stream in an "XMA2" RIFF WAVE (0x0166, little-endian XMA2WAVEFORMATEX) that ffmpeg can read."""
     ext = struct.pack('<HIIIIIIIBBH', *(o[k] for k in XMA2_FIELDS))
     fmt = struct.pack('<HHIIHHH', 0x166, o['channels'], o['rate'], o['byterate'], o['align'], o['bits'],
                       len(ext)) + ext
@@ -137,7 +183,8 @@ def riff_xma2(o, data):
     return b'RIFF' + struct.pack('<I', len(body)) + body
 
 def decode_raw(e):
-    """PCM s16le entrelacé tel que le rend ffmpeg (sans retouche)."""
+    """PCM s16le entrelacé tel que le rend ffmpeg (sans retouche).
+    EN: Interleaved s16le PCM as ffmpeg renders it (no touch-up)."""
     riff = riff_xma2(e.obj, wave_bytes(e))
     p = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'wav', '-i', 'pipe:0', '-f', 's16le', '-acodec', 'pcm_s16le',
                         'pipe:1'], input=riff, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
@@ -145,7 +192,10 @@ def decode_raw(e):
 
 def decode_wave(e, trim=True):
     """Rend (octets PCM s16le entrelacés, canaux, fréquence) ; si trim : retard retiré (576 éch.) et coupe à
-    LoopLength (le son entier, bouclable tel quel ; PlayLength compte des échantillons Mac, pas Xbox)."""
+    LoopLength (le son entier, bouclable tel quel ; PlayLength compte des échantillons Mac, pas Xbox).
+
+    EN: Returns (interleaved s16le PCM bytes, channels, frequency); if trim: delay removed (576 samples) and cut at
+    LoopLength (the whole sound, loopable as is; PlayLength counts Mac samples, not Xbox ones)."""
     o = e.obj; ch = o['channels']
     pcm = decode_raw(e)
     if trim:
@@ -156,6 +206,9 @@ write_wav_bytes = hx3.write_wav_bytes
 
 # ------------------------------------------------------------------------------------------------------------
 # Commandes
+# ------------------------------------------------------------------------------------------------------------
+# EN: ------------------------------------------------------------------------------------------------------------
+# Commands
 # ------------------------------------------------------------------------------------------------------------
 def wave_desc(o):
     return '%s XMA %d Hz %d can. @%#x+%#x %d paquets %d éch. (orig. %d) %.2f s att. %.2f dB drap. %#x%s%s' % (
@@ -227,7 +280,8 @@ def load_all():
     return banks, waves
 
 def pairs_with(banks, other_banks, other_cls, other_get_lang):
-    """Appariement par (banque, nom du son, langue) : {clé Xbox : (nom, langue, donnée Xbox, donnée autre)}."""
+    """Appariement par (banque, nom du son, langue) : {clé Xbox : (nom, langue, donnée Xbox, donnée autre)}.
+    EN: Matching by (bank, sound name, language): {Xbox key: (name, language, Xbox data, other data)}."""
     pairs = {}; miss = []; extra = []
     for b in banks:
         ob = other_banks.get(('trans/' if os.sep + 'trans' + os.sep in b.path.lower() else '') +
@@ -295,6 +349,7 @@ def cmd_mesure(argv):
     print('  BlockCount × 0x800 = taille : %d / %d' % (
         sum(e.obj['block_count'] * XMA_PACKET == e.obj['ext_size'] for e in waves.values()), len(waves)))
     # couverture des fichiers externes
+    # EN: coverage of the external files
     for fname in sorted({k[0] for k in waves}):
         items = sorted((e.obj['ext_off'], e.obj['ext_size'], e) for k, e in waves.items() if k[0] == fname)
         path = find_nocase(XB_DIR, fname); size = os.path.getsize(path)
@@ -314,6 +369,9 @@ def cmd_mesure(argv):
         if '--paquets' in argv:
             # en-tête de paquet XMA (32 bits gros-boutistes) : 6 bits nombre de trames, 15 bits décalage en bits
             # de la première trame, 3 bits métadonnées, 8 bits paquets à sauter
+            # EN: XMA packet header (32 big-endian bits): 6 bits number of frames, 15 bits offset in bits of the first
+            # frame,
+            # 3 bits metadata, 8 bits packets to skip
             f = open(path, 'rb'); st = collections.Counter(); nframes = 0
             for off, sz, e in items:
                 f.seek(off); d = f.read(sz)
@@ -350,10 +408,12 @@ def cmd_mesure(argv):
             d = duration(xo) - n / rate
             if which == 'mac':
                 # même son : PlayLength = nombre d'échantillons Mac, et fréquence = fréq. Mac × LoopLength / PlayLength
-                ok = abs(d) < 0.003 + 3e-5 * n / rate     # arrondi de la fréquence à 1 Hz près : ≤ 23 ppm
+                # EN: same sound: PlayLength = number of Mac samples, and frequency = Mac freq. × LoopLength /
+                # PlayLength
+                ok = abs(d) < 0.003 + 3e-5 * n / rate     # arrondi de la fréquence à 1 Hz près : ≤ 23 ppm | EN: rounding of the frequency to within 1 Hz: ≤ 23 ppm
                 ratios[(xo['play_length'] == n, abs(xo['rate'] - rate * xo['loop_length'] / max(1, n)) < 1)] += 1
             else:
-                ok = -0.05 < d < 0.001                    # PS3 : bourrage ATRAC3 jusqu'à la trame (18 à 42 ms)
+                ok = -0.05 < d < 0.001                    # PS3 : bourrage ATRAC3 jusqu'à la trame (18 à 42 ms) | EN: PS3: ATRAC3 padding up to the frame (18 to 42 ms)
             dd[(lg or '-', ok)] += 1
             if not ok:
                 diff[lg or '-'].append((round(d, 2), name))

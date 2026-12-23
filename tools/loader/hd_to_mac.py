@@ -21,6 +21,29 @@ le tableau des sons du niveau et les listes d'octree, dans le parcours HD (walk.
 Les mots relogés situés dans un intervalle retiré (matériaux et polices en trop) sont retirés du .ptr.
 
 Sortie : SORTIE/<chemins du jeu> (défaut build/hd_mac/GAMEDATABIN). Données dérivées d'Ubisoft : jamais dans le dépôt.
+
+EN: hd_to_mac.py LEVEL [OUTPUT]: converts the areas of a Rayman 3 HD level (Xbox 360: fix, LEVEL/LEVEL,
+LEVEL/transit; 32-bit big-endian .lvl/.ptr) into areas of MAC LAYOUT, which the existing native loader
+(walk.py, translate.py, port/loader) reads without change. Prototype (2026-12-14), HD data read-only.
+
+Differences corrected (tools/loader/hd_layouts.py, docs/plan_ameliorations.md §4.5):
+  - debug names removed: prefix of tdstState (80), tdstComport (256), tdstAnim3d (80), TXT_tdstFont (50);
+    sector name (255 bytes at +133: 3 kept in aAlign85, set to 0), cinematic szName (256 → 32, truncated),
+    texture file name (260 → 128, truncated); 4 trailing bytes of the collision triangles (36 → 32);
+  - level header: path from 260 → 1024 bytes (zeros added);
+  - fix directory: debug input entries 66 → 64, second set of fonts removed, video list 264 → 24, menu text
+    handles 207 → 131 and menu materials 100 → 39 (reordered to the Mac shape: hd_layouts.TEXTES_MENU_MAC,
+    MATERIAUX_MENU_MAC; level writes into this table abandoned);
+  - offsets of the sound events (fix and level, not relocated) realigned;
+  - face lists of the octree leaves: count (u16) written little-endian by HD, swapped back;
+  - AI: procedure identifiers realigned (HD 97 inserted; HD ≥ 98 → −1); the HD-only procedures (97, 877,
+    878) become the dummy procedure 56 (fn_p_stDummy), HD function 451 the dummy function 58
+    (fn_p_stDummyFunction): empty in the native build, which skips the call and its arguments (result 0).
+The instances to fix are taken from the HD .dbg (one entry per allocation, element count included); the level
+sound array and the octree lists, from the HD traversal (walk.py ZONE --hd, to be run before).
+Relocated words located in a removed interval (surplus materials and fonts) are removed from the .ptr.
+
+Output: OUTPUT/<game paths> (default build/hd_mac/GAMEDATABIN). Data derived from Ubisoft: never in the repo.
 """
 import bisect, os, struct, sys
 
@@ -28,20 +51,22 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'hd')); import dbg  # noqa: E402
 sys.path.insert(0, HERE); import hd_layouts  # noqa: E402
 # dossier GAMEDATABIN de Rayman 3 HD (Xbox 360) : variable R3_HD_DATA, sinon la copie de l'étude
-SRC = os.environ.get('R3_HD_DATA', '/Volumes/Crucial_X8/decomp/rayman3/RaymanXBLA_Extracted/GAMEDATABIN')
+# EN: GAMEDATABIN folder of Rayman 3 HD (Xbox 360): R3_HD_DATA variable, else the copy used for the study
+SRC = os.environ.get('R3_HD_DATA', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../RaymanXBLA_Extracted/GAMEDATABIN')))
 
 PREF = {'eST_State': 80, 'eST_Comport': 256, 'eST_Anim3d': 80, 'eST_TxtFont': 50}
 # (type .dbg, taille HD, début du retrait dans l'instance, longueur retirée, octets à mettre à 0 avant le retrait)
+# EN: (.dbg type, HD size, start of the removal in the instance, removed length, bytes to zero before the removal)
 INS = {'eST_Sector': (416, 136, 252, (133, 136)),
-       'eST_Cine': (288, 64, 224, (63, 64)),          # szName tronqué à 31 caractères + 0
-       'eST_Texture': (336, 202, 132, (201, 202)),    # a128_cFileName tronqué à 127 + 0 (+2 de remplissage gardés)
-       'eST_ColIndexedTriangles': (36, 32, 4, (32, 32))}   # 4 octets HD en fin (u16, nombre d'arêtes ?) retirés
+       'eST_Cine': (288, 64, 224, (63, 64)),          # szName tronqué à 31 caractères + 0 | EN: szName truncated to 31 characters + 0
+       'eST_Texture': (336, 202, 132, (201, 202)),    # a128_cFileName tronqué à 127 + 0 (+2 de remplissage gardés) | EN: a128_cFileName truncated to 127 + 0 (+2 padding bytes kept)
+       'eST_ColIndexedTriangles': (36, 32, 4, (32, 32))}   # 4 octets HD en fin (u16, nombre d'arêtes ?) retirés | EN: 4 HD bytes at the end (u16, number of edges?) removed
 NODE_TYPE_PROCEDURE = 4
 PROC_HD_NOUVELLES = {97, 877, 878}
-PROC_MAC_VIDE = 56          # fn_p_stDummy dans la table Mac (vide dans le natif : appel et arguments sautés)
+PROC_MAC_VIDE = 56          # fn_p_stDummy dans la table Mac (vide dans le natif : appel et arguments sautés) | EN: fn_p_stDummy in the Mac table (empty in the native build: call and arguments skipped)
 NODE_TYPE_FUNCTION = 3
-FUNC_HD_NOUVELLES = {451}   # après la fin de la table Mac (452 entrées, la dernière est la marque de fin)
-FUNC_MAC_VIDE = 58          # fn_p_stDummyFunction (vide dans le natif : résultat 0)
+FUNC_HD_NOUVELLES = {451}   # après la fin de la table Mac (452 entrées, la dernière est la marque de fin) | EN: after the end of the Mac table (452 entries, the last one is the end mark)
+FUNC_MAC_VIDE = 58          # fn_p_stDummyFunction (vide dans le natif : résultat 0) | EN: fn_p_stDummyFunction (empty in the native build: result 0)
 
 
 class Zone:
@@ -52,15 +77,15 @@ class Zone:
         pt = open(os.path.join(SRC, rel + '.ptr'), 'rb').read()
         n = struct.unpack('>I', pt[:4])[0]; ne = struct.unpack('>I', s.head)[0]
         assert len(pt) == 4 + 8 * n + 16 * ne, rel
-        s.ints = list(struct.iter_unpack('>II', pt[4:4 + 8 * n]))         # (zone cible, décalage du mot)
+        s.ints = list(struct.iter_unpack('>II', pt[4:4 + 8 * n]))         # (zone cible, décalage du mot) | EN: (target area, word offset)
         s.exts = [struct.unpack_from('>IIII', pt, 4 + 8 * n + 16 * i) for i in range(ne)]
         s.dbg = dbg.Dbg(os.path.join(SRC, rel + '.dbg'))
-        s.edits = []          # (décalage, -longueur retirée | +longueur insérée)
+        s.edits = []          # (décalage, -longueur retirée | +longueur insérée) | EN: (offset, -removed length | +inserted length)
         s.orig = bytes(s.area)
-        s.moves = {}          # mot relogé déplacé : décalage HD d'origine → [décalages HD de destination]
-        s.region = None       # (début, fin) : mots relogés d'origine non déplacés de cet intervalle abandonnés
+        s.moves = {}          # mot relogé déplacé : décalage HD d'origine → [décalages HD de destination] | EN: moved relocated word: original HD offset → [destination HD offsets]
+        s.region = None       # (début, fin) : mots relogés d'origine non déplacés de cet intervalle abandonnés | EN: (start, end): unmoved original relocated words of this interval abandoned
 
-    def w(s, o): return struct.unpack_from('>I', s.orig, o)[0]     # valeurs du fichier HD (avant réordonnements)
+    def w(s, o): return struct.unpack_from('>I', s.orig, o)[0]     # valeurs du fichier HD (avant réordonnements) | EN: values of the HD file (before reorderings)
 
     def instances(s, nom):
         k = [i for i, t in enumerate(s.dbg.types) if t[0] == nom]
@@ -86,7 +111,8 @@ class Zone:
         for o, d in s.edits: cum += d; s.cum.append(cum)
 
     def dest(s, o):
-        """Décalages HD où va le mot relogé d'origine o (vide : abandonné)."""
+        """Décalages HD où va le mot relogé d'origine o (vide : abandonné).
+        EN: HD offsets where the original relocated word o goes (empty: abandoned)."""
         if o in s.moves: return s.moves[o]
         if s.region and s.region[0] <= o < s.region[1]: return []
         return [] if s.removed(o) else [o]
@@ -97,11 +123,14 @@ class Zone:
 
     def remap(s, o):
         """Décalage HD → décalage Mac. Un décalage dans un intervalle retiré va à sa fin (début de la structure Mac
-        pour un nom en préfixe). Une insertion au décalage o est placée AVANT o."""
+        pour un nom en préfixe). Une insertion au décalage o est placée AVANT o.
+
+        EN: HD offset → Mac offset. An offset in a removed interval goes to its end (start of the Mac structure for a
+        prefixed name). An insertion at offset o is placed BEFORE o."""
         k = bisect.bisect_right(s.starts, o) - 1
         if k < 0: return o
         eo, d = s.edits[k]
-        if d < 0 and o < eo - d:                      # dans l'intervalle retiré
+        if d < 0 and o < eo - d:                      # dans l'intervalle retiré | EN: in the removed interval
             return eo + (s.cum[k - 1] if k else 0)
         return o + s.cum[k]
 
@@ -116,35 +145,39 @@ class Zone:
 
 
 def plan_fix(z):
-    """Répertoire du fixe HD lu au curseur (même suite que fix_roots de walk.py, tailles HD)."""
+    """Répertoire du fixe HD lu au curseur (même suite que fix_roots de walk.py, tailles HD).
+    EN: Directory of the HD fix read at the cursor (same sequence as fix_roots of walk.py, HD sizes)."""
     a = z.area; c = 0x48 + 20
     nlev, ndemo = z.w(c), z.w(c + 4); c += 8
     c += 2 * ndemo * 12 + nlev * 30 + 90; c += 4 - (c & 3)
-    c += 4 + 4                                              # nombre de langues, tableau
-    nt = z.w(c); c += 4 + 8 * nt                            # textures et canaux
-    c += 6876 + 4                                           # IPT_tdstInput, noms de touches
-    z.edits.append((c + 256, -8)); c += 264                 # entrées de mise au point : 66 → 64
+    c += 4 + 4                                              # nombre de langues, tableau | EN: number of languages, array
+    nt = z.w(c); c += 4 + 8 * nt                            # textures et canaux | EN: textures and channels
+    c += 6876 + 4                                           # IPT_tdstInput, noms de touches | EN: IPT_tdstInput, key names
+    z.edits.append((c + 256, -8)); c += 264                 # entrées de mise au point : 66 → 64 | EN: debug entries: 66 → 64
     nobj = z.w(c); c += 4 + 4 * nobj
     c += 220                                                # RND_tdstRandomStructure
-    z.snd = (z.w(c), z.w(c + 4), [z])                       # PLD_g_d_ulFixSoundEventOffsets : nombre, tableau
-    c += 4 + 4                                              # sons du fixe
+    z.snd = (z.w(c), z.w(c + 4), [z])                       # PLD_g_d_ulFixSoundEventOffsets : nombre, tableau | EN: PLD_g_d_ulFixSoundEventOffsets: count, array
+    c += 4 + 4                                              # sons du fixe | EN: sounds of the fix
     nf = a[c + 1]; c += 2
-    for i in range(nf): z.edits.append((c + i * 4836, -50))  # nom de 50 octets avant chaque police (absent du .dbg)
+    for i in range(nf): z.edits.append((c + i * 4836, -50))  # nom de 50 octets avant chaque police (absent du .dbg) | EN: 50-byte name before each font (absent from the .dbg)
     c += nf * 4836
     if c & 3: c += 4 - (c & 3)
     d0 = c; nf2 = a[c + 1]; c += 2 + nf2 * 4836
     if c & 3: c += 4 - (c & 3)
     # le second jeu de polices est retiré en entier (avec ses préfixes de nom : retirés d'ici, pas des polices)
+    # EN: the second set of fonts is removed entirely (with its name prefixes: removed from here, not from the fonts)
     z.edits = [e for e in z.edits if not (d0 <= e[0] < c)]
     z.edits.append((d0, -(c - d0)))
-    nfs = 1                                                 # textures des polices (TXT_g_ucFontState du 1er jeu)
+    nfs = 1                                                 # textures des polices (TXT_g_ucFontState du 1er jeu) | EN: textures of the fonts (TXT_g_ucFontState of the 1st set)
     c += 4 * nfs
     z.edits.append((c + 24, -240)); c += 264                # VID_tdstVideoList 264 → 24
-    nm = z.w(c); c += 4 + 40 * nm                           # marqueurs de musique
+    nm = z.w(c); c += 4 + 40 * nm                           # marqueurs de musique | EN: music markers
     # poignées de textes : la table Mac reprise de la table HD (hd_layouts.TEXTES_MENU_MAC → indice HD)
+    # EN: text handles: the Mac table rebuilt from the HD table (hd_layouts.TEXTES_MENU_MAC → HD index)
     for i, j in enumerate(hd_layouts.TEXTES_MENU_MAC): z.area[c + 4 * i:c + 4 * i + 4] = z.orig[c + 4 * j:c + 4 * j + 4]
     z.edits.append((c + 131 * 4, -(207 - 131) * 4)); c += 207 * 4
     # matériaux du menu : même chose, mots relogés (et pointeurs externes des niveaux) déplacés
+    # EN: menu materials: same thing, relocated words (and external pointers of the levels) moved
     for i, j in enumerate(hd_layouts.MATERIAUX_MENU_MAC):
         z.area[c + 4 * i:c + 4 * i + 4] = z.orig[c + 4 * j:c + 4 * j + 4]
         z.moves.setdefault(c + 4 * j, []).append(c + 4 * i)
@@ -154,13 +187,17 @@ def plan_fix(z):
 
 
 def plan_level(z):
-    z.edits.append((0x48 + 260, 1024 - 260))                # chemin de l'en-tête : 260 → 1024
+    z.edits.append((0x48 + 260, 1024 - 260))                # chemin de l'en-tête : 260 → 1024 | EN: header path: 260 → 1024
 
 
 def sound_offsets(Z, lvl):
     """Décalages des champs d'événements sonores (non relogés : décalages de zone bruts) : fixe
     (PLD_g_d_ulFixSoundEventOffsets) et niveau (PLD_tdstLevelMisc.d_ulSoundEventOffsets ; les ulNbTransitionSoundEvents
-    premiers visent la zone de transition). Le tableau du niveau est trouvé par le parcours HD (walk.py --hd)."""
+    premiers visent la zone de transition). Le tableau du niveau est trouvé par le parcours HD (walk.py --hd).
+
+    EN: Offsets of the sound event fields (not relocated: raw area offsets): fix (PLD_g_d_ulFixSoundEventOffsets) and
+    level (PLD_tdstLevelMisc.d_ulSoundEventOffsets; the first ulNbTransitionSoundEvents point into the transition
+    area). The level array is found by the HD traversal (walk.py --hd)."""
     import json
     n = 0
     if 0 in Z:
@@ -183,7 +220,10 @@ def sound_offsets(Z, lvl):
 
 def octree_counts(z, claims):
     """Listes de faces des feuilles d'octree (COL_tdstOctreeNode.d_xFaceIndexList : u16 nombre, puis index
-    compactés) : la HD Xbox écrit le nombre en PETIT-boutiste (tableau d'octets non retourné) ; remis gros-boutiste."""
+    compactés) : la HD Xbox écrit le nombre en PETIT-boutiste (tableau d'octets non retourné) ; remis gros-boutiste.
+
+    EN: Face lists of the octree leaves (COL_tdstOctreeNode.d_xFaceIndexList: u16 count, then compacted indices):
+    HD Xbox writes the count LITTLE-endian (byte array not swapped); put back big-endian."""
     import json
     if not os.path.exists(claims): return 0
     cl = json.load(open(claims))['claim']
@@ -197,7 +237,8 @@ def octree_counts(z, claims):
 
 
 def ai_ids(z):
-    """Recalage des identifiants de procédures dans les nœuds d'IA (localisés par le .dbg)."""
+    """Recalage des identifiants de procédures dans les nœuds d'IA (localisés par le .dbg).
+    EN: Realignment of the procedure identifiers in the AI nodes (located by the .dbg)."""
     n = 0
     for o in z.instances('eST_NodeInterpret'):
         t = z.area[o + 7]
@@ -218,7 +259,7 @@ def main():
     Z = {}
     for zid, rel in enumerate(rels):
         if not os.path.exists(os.path.join(SRC, rel + '.lvl')): continue
-        if os.path.getsize(os.path.join(SRC, rel + '.lvl')) <= 4:     # transition vide (un mot nul, sans .ptr)
+        if os.path.getsize(os.path.join(SRC, rel + '.lvl')) <= 4:     # transition vide (un mot nul, sans .ptr) | EN: empty transition (a null word, without .ptr)
             os.makedirs(os.path.dirname(os.path.join(out, rel)), exist_ok=True)
             open(os.path.join(out, rel + '.lvl'), 'wb').write(open(os.path.join(SRC, rel + '.lvl'), 'rb').read())
             continue
@@ -242,9 +283,10 @@ def main():
                 ints.append((tz, no))
             if not z.dest(o): dropped += 1
         exts = []
-        for o, oz, to, tz in z.exts:          # mot écrit dans la zone oz, cible to dans tz
+        for o, oz, to, tz in z.exts:          # mot écrit dans la zone oz, cible to dans tz | EN: word written in area oz, target to in tz
             dz = Z.get(oz)
             # les niveaux HD écrivent dans la table des matériaux du menu du fixe (pas le Mac) : écritures abandonnées
+            # EN: the HD levels write into the menu material table of the fix (not the Mac): writes abandoned
             ds = [] if dz and dz.region and dz.region[0] <= o < dz.region[1] else dz.dest(o) if dz else [o]
             if not ds: dropped += 1
             for o2 in ds:

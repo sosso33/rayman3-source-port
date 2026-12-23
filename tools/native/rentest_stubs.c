@@ -1,6 +1,9 @@
 /*
  * tools/native/rentest_stubs.c — ce que les dorsaux de rendu demandent hors du jeu, pour le banc tools/native/rentest.c
  * sur macOS : pas de fenêtre (le dorsal Vulkan dessine hors écran), pas de blocs du jeu à décrire au profileur.
+ * EN: tools/native/rentest_stubs.c — what the render backends require outside the game, for the test bench
+ * tools/native/rentest.c on macOS: no window (the Vulkan backend draws offscreen), no game blocks to describe
+ * to the profiler.
  */
 #include <stdint.h>
 #include <stdio.h>

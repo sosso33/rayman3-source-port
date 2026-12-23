@@ -1,6 +1,8 @@
 /*
  * engine_object.c — objet moteur d'un personnage : bloc de jeu standard (capacités, points de vie, valeurs
  * personnalisées, transparence), dynamique, états d'animation.
+ * EN: engine_object.c — engine object of a character: standard game block (abilities, hit points, custom
+ * values, transparency), dynamics, animation states.
  */
 #include "ai_engine.h"
 
@@ -8,7 +10,7 @@
 #define C_ucDefaultTransparencyZoneMax 80
 #define C_ucPlatFormTypePlatform 1
 
-/* ---- Jeu standard ---- */
+/* ---- Jeu standard ---- | EN: ---- Standard game ---- */
 
 /* 0x189a90 */
 HIE_tdstSuperObject *fn_h_StandardGameGetSuperObject(tdstStandardGame *p_stStdGame)
@@ -19,7 +21,9 @@ HIE_tdstSuperObject *fn_h_StandardGameGetSuperObject(tdstStandardGame *p_stStdGa
 }
 
 /* 0x189a10 — rattache le bloc à son super-objet ; la matrice globale du super-objet devient la matrice
- * absolue de l'objet GLI des données 3D */
+ * absolue de l'objet GLI des données 3D
+ * EN: attaches the block to its superobject; the global matrix of the superobject becomes the absolute
+ * matrix of the GLI object of the 3D data */
 void fn_vStandardGameSetSuperObject(tdstStandardGame *p_stStdGame, HIE_tdstSuperObject *hSO)
 {
     p_stStdGame->h_SuperObject = hSO;
@@ -28,7 +32,7 @@ void fn_vStandardGameSetSuperObject(tdstStandardGame *p_stStdGame, HIE_tdstSuper
     M_hEngineObject(hSO)->h_3dData->p_stGLIObjectAbsoluteMatrix = hSO->hGlobalMatrix;
 }
 
-/* 0x189410 — vrai si le personnage a un bloc de jeu standard */
+/* 0x189410 — vrai si le personnage a un bloc de jeu standard | EN: true if the character has a standard game block */
 ubiU8 fn_ucStdGameCheckValidity(HIE_tdstSuperObject *hSO)
 {
     return M_hStdGame(hSO) != NULL;
@@ -72,7 +76,8 @@ void fn_vStandardGameSetCustomBitsSO(HIE_tdstSuperObject *hSO, ubiU32 ulBits)
     M_hStdGame(hSO)->ulCustomBits = ulBits;
 }
 
-/* 0x189750 — réel personnalisé d'indice lIndex (0 hors de [0, 2[) */
+/* 0x189750 — réel personnalisé d'indice lIndex (0 hors de [0, 2[)
+ * EN: custom float of index lIndex (0 outside [0, 2[) */
 MTH_tdxReal fn_xStandardGameGetCustomFloatSO(HIE_tdstSuperObject *hSO, ubiS32 lIndex)
 {
     if (lIndex >= C_lNbCustomValues || lIndex < 0)
@@ -104,7 +109,8 @@ void fn_vStandardGameSetCustomLongSO(HIE_tdstSuperObject *hSO, ubiS32 lIndex, ub
     M_hStdGame(hSO)->a_lCustomLongs[lIndex] = lValue;
 }
 
-/* 0x189520 — copie (mot à mot) du vecteur personnalisé d'indice lIndex */
+/* 0x189520 — copie (mot à mot) du vecteur personnalisé d'indice lIndex
+ * EN: copy (word by word) of the custom vector of index lIndex */
 void fn_vStandardGameGetCustomVectorSO(HIE_tdstSuperObject *hSO, ubiS32 lIndex, MTH3D_tdstVector *p_stVector)
 {
     MTH3D_tdstVector *p_stSrc;
@@ -117,7 +123,7 @@ void fn_vStandardGameGetCustomVectorSO(HIE_tdstSuperObject *hSO, ubiS32 lIndex, 
     R3_CopyWord(&p_stVector->xZ, &p_stSrc->xZ);
 }
 
-/* ---- Capacités ---- */
+/* ---- Capacités ---- | EN: ---- Abilities ---- */
 
 /* 0x1a8390 */
 ubiU32 fn_ulGetCapabilities(tdstEngineObject *p_stObject)
@@ -145,7 +151,7 @@ void fn_vSubCapabilities(tdstEngineObject *p_stObject, ubiU32 ulCapabilities)
     p_stObject->h_StandardGame->ulCapabilities = ulOld - (ulOld & ulCapabilities);
 }
 
-/* ---- Points de vie ---- */
+/* ---- Points de vie ---- | EN: ---- Hit points ---- */
 
 /* 0x1ae440 */
 ubiU8 fn_ucGetHitPoints(tdstEngineObject *p_stObject)
@@ -159,7 +165,7 @@ ubiU8 fn_ucGetHitPointsMax(tdstEngineObject *p_stObject)
     return p_stObject->h_StandardGame->ucHitPointsMax;
 }
 
-/* 0x1ae2d0 — ajoute des points de vie, sans dépasser le maximum */
+/* 0x1ae2d0 — ajoute des points de vie, sans dépasser le maximum | EN: adds hit points, without exceeding the maximum */
 void fn_vAddHitPoints(tdstEngineObject *p_stObject, ubiU8 ucHitPoints)
 {
     tdstStandardGame *p_stStdGame = p_stObject->h_StandardGame;
@@ -171,7 +177,8 @@ void fn_vAddHitPoints(tdstEngineObject *p_stObject, ubiU8 ucHitPoints)
         p_stStdGame->ucHitPoints = (ubiU8)lNew;
 }
 
-/* 0x1ae250 — retire des points de vie (pas en dessous de 0) ; rend les points restants */
+/* 0x1ae250 — retire des points de vie (pas en dessous de 0) ; rend les points restants
+ * EN: removes hit points (not below 0); returns the remaining points */
 ubiU8 fn_ucSubHitPoints(tdstEngineObject *p_stObject, ubiU8 ucHitPoints)
 {
     tdstStandardGame *p_stStdGame = p_stObject->h_StandardGame;
@@ -183,7 +190,8 @@ ubiU8 fn_ucSubHitPoints(tdstEngineObject *p_stObject, ubiU8 ucHitPoints)
     return p_stObject->h_StandardGame->ucHitPoints;
 }
 
-/* 0x1ae0e0 — augmente le maximum de points de vie, sans dépasser le maximum absolu */
+/* 0x1ae0e0 — augmente le maximum de points de vie, sans dépasser le maximum absolu
+ * EN: increases the maximum hit points, without exceeding the absolute maximum */
 void fn_vAddHitPointsMax(tdstEngineObject *p_stObject, ubiU8 ucHitPoints)
 {
     tdstStandardGame *p_stStdGame = p_stObject->h_StandardGame;
@@ -196,7 +204,9 @@ void fn_vAddHitPointsMax(tdstEngineObject *p_stObject, ubiU8 ucHitPoints)
 }
 
 /* 0x1ae040 — diminue le maximum de points de vie (pas en dessous de 0), puis ramène les points de vie sous le
- * nouveau maximum ; rend le nouveau maximum */
+ * nouveau maximum ; rend le nouveau maximum
+ * EN: decreases the maximum hit points (not below 0), then brings the hit points back under the
+ * new maximum; returns the new maximum */
 ubiU8 fn_ucSubHitPointsMax(tdstEngineObject *p_stObject, ubiU8 ucHitPoints)
 {
     tdstStandardGame *p_stStdGame = p_stObject->h_StandardGame;
@@ -262,7 +272,7 @@ void fn_vSetHitPointsToMaxValue(tdstEngineObject *p_stObject)
     p_stStdGame->ucHitPoints = p_stStdGame->ucHitPointsMax;
 }
 
-/* ---- Dynamique ---- */
+/* ---- Dynamique ---- | EN: ---- Dynamics ---- */
 
 /* 0x182760 0x1887d0 0x3a310 0x1868a0 0x67a80 0x1d3a20 0x1d3b20 0x1d5ec0 0x1d5ff0 0x1dbf10 0x1dbfe0 0x1dd1b0
  * 0x1dd2c0 0x1e3d20 0x1e85c0 0x1e90e0 0x1eb3c0 0x1ebf80 0x1ef010 0x1ef120 0x1f15c0 0x1f1e60 0x214ac0 0x215960
@@ -270,13 +280,17 @@ void fn_vSetHitPointsToMaxValue(tdstEngineObject *p_stObject)
  * 0x22cfc0 0x22f0e0 0x22f210 0x232a70 0x232bf0 0x2380d0 0x238de0 0x23a220 0x23a320 0x23ecd0 0x23fa30 0x2425e0
  * 0x242730 0x247100 0x247230 0x248820 0x248920 0x24e9e0 0x24f060 0x255870 0x255a30 0x25af10 0x25b050 0x25d530
  * 0x25d700 0x264c00 0x264d00 0x26acd0 0x26adc0 0x280300 0x283fc0 0x284c20 0x289f60 0x28a070 — premier mot de la
- * structure (code partagé par de nombreuses fonctions d'accès) */
+ * structure (code partagé par de nombreuses fonctions d'accès)
+ *
+ * EN: first word of the
+ * structure (code shared by many accessor functions) */
 DNM_stDynamics *fn_p_stDynamGetDynamics(tdstDynam *p_stDynam)
 {
     return p_stDynam->p_stDynamics;
 }
 
-/* 0x182640 — dynamique du personnage (nul sans objet moteur ou sans bloc de dynamique) */
+/* 0x182640 — dynamique du personnage (nul sans objet moteur ou sans bloc de dynamique)
+ * EN: dynamics of the character (null without an engine object or without a dynamics block) */
 DNM_stDynamics *fn_p_stDynamGetDynamicsSO(HIE_tdstSuperObject *hSO)
 {
     tdstEngineObject *p_stObject = M_hEngineObject(hSO);
@@ -298,7 +312,7 @@ ubiU16 fn_uwGetNbEngineFrameSinceLastMechEvent(HIE_tdstSuperObject *hSO)
     return M_hEngineObject(hSO)->h_3dData->uwNbEngineFrameSinceLastMechEvent;
 }
 
-/* ---- États ---- */
+/* ---- États ---- | EN: ---- States ---- */
 
 /* 0x1b7f80 */
 ubiU8 fn_ucGetStateCustomBits(tdstState *h_State)
@@ -312,7 +326,8 @@ void *fn_hGetStateMechanicsIdCard(tdstState *h_State)
     return h_State->h_LinkedMechanicsIdCard;
 }
 
-/* 0x1b8060 — vitesse (char signé) rendue sans extension de signe, comme l'original */
+/* 0x1b8060 — vitesse (char signé) rendue sans extension de signe, comme l'original
+ * EN: speed (signed char) returned without sign extension, like the original */
 ubiU8 fn_scGetSpeedInState(tdstState *h_State)
 {
     return (ubiU8)h_State->scSpeedAnim;
@@ -348,9 +363,9 @@ ubiU8 fn_ucGetLinkingTypeInTransition(tdstTransition *h_Transition)
     return h_Transition->ucLinkingType;
 }
 
-/* ---- Tables d'objets et familles ---- */
+/* ---- Tables d'objets et familles ---- | EN: ---- Object tables and families ---- */
 
-/* 0x1b5430 — vrai si la table d'objets contient des zones ZDE */
+/* 0x1b5430 — vrai si la table d'objets contient des zones ZDE | EN: true if the object table contains ZDE zones */
 ubiU8 fn_bObjectTableHasZde(tdstObjectsTablesList *p_stTable)
 {
     return (p_stTable->wZDxUsed & C_wZDxUsed_Zde) != 0;
@@ -378,7 +393,8 @@ ubiU8 fn_bGetFamilyProperty(tdstFamilyList *h_Family, ubiU8 ucProperty)
     return h_Family->ucProperties & ucProperty;
 }
 
-/* 0x1aba90 — table d'objets d'indice wIndex de la famille (liste chaînée par le premier mot ; pas de contrôle) */
+/* 0x1aba90 — table d'objets d'indice wIndex de la famille (liste chaînée par le premier mot ; pas de contrôle)
+ * EN: object table of index wIndex of the family (list linked through the first word; no check) */
 void *fn_hGetObjectsTableOfFamilyByIndex(tdstFamilyList *h_Family, ubiS16 wIndex)
 {
     void **p_hTable = (void **)h_Family->hFirstObjectsTable;
@@ -395,18 +411,23 @@ void *fn_vGetBoundingVolumeOfFamily(tdstFamilyList *h_Family)
     return h_Family->hBoundingVolume;
 }
 
-/* ---- Objets du fixe, mode d'allocation ---- */
+/* ---- Objets du fixe, mode d'allocation ---- | EN: ---- Objects of the fix, allocation mode ---- */
 
-/* Liste des objets moteur chargés avec le fixe (PLD_g_stLevelObjectList, vue de src/pld) */
+/* Liste des objets moteur chargés avec le fixe (PLD_g_stLevelObjectList, vue de src/pld)
+ * EN: List of the engine objects loaded with the fix (PLD_g_stLevelObjectList, view of src/pld) */
 typedef struct tdstFixObjectList {
     ubiU32 ulNumber;                          /* +0x00 */
 #ifndef R3_NATIVE
-    tdstEngineObject *a_hObject[1];           /* +0x04 (taille : ulNumber) */
+    tdstEngineObject *a_hObject[1];           /* +0x04 (taille : ulNumber) | EN: +0x04 (size: ulNumber) */
 #else
     /* taille réelle de la globale (PLD_tdstLevelObjectList, src/pld/pld.h) : déclarée [1], GCC (PS Vita) bornait la
      * boucle de fn_bIsInFix au seul premier objet, et la caméra du fixe (rang 1) était détruite au changement de
-     * niveau puis réinitialisée sans dynamique */
-    tdstEngineObject *a_hObject[20];          /* +0x04 (taille : ulNumber) */
+     * niveau puis réinitialisée sans dynamique
+     * EN: actual size of the global (PLD_tdstLevelObjectList, src/pld/pld.h): declared [1], GCC (PS Vita) limited
+     * the
+     * loop of fn_bIsInFix to the first object only, and the camera of the fix (rank 1) was destroyed on level
+     * change then reinitialized without dynamics */
+    tdstEngineObject *a_hObject[20];          /* +0x04 (taille : ulNumber) | EN: +0x04 (size: ulNumber) */
 #endif
 } tdstFixObjectList;
 
@@ -415,9 +436,10 @@ extern tdstFixObjectList PLD_g_stLevelObjectList;
 ubiU16 GAM_fn_uwGetEngineLoading(void);
 
 
-#define C_eLoadingModeFix 0                   /* mode de chargement du fixe (supposé) */
+#define C_eLoadingModeFix 0                   /* mode de chargement du fixe (supposé)
+                                               * EN: load mode of the fix (assumed) */
 
-/* 0x189180 — l'objet moteur fait-il partie du fixe ? */
+/* 0x189180 — l'objet moteur fait-il partie du fixe ? | EN: is the engine object part of the fix? */
 ubiU8 fn_bIsInFix(tdstEngineObject *p_stObject)
 {
     ubiU32 ulI;
@@ -428,7 +450,8 @@ ubiU8 fn_bIsInFix(tdstEngineObject *p_stObject)
     return 0;
 }
 
-/* 0x1a5b40 — empile le mode d'allocation : fixe pour un objet du fixe, mode de chargement courant sinon */
+/* 0x1a5b40 — empile le mode d'allocation : fixe pour un objet du fixe, mode de chargement courant sinon
+ * EN: pushes the allocation mode: fix for an object of the fix, current load mode otherwise */
 void fn_vPushAllocModeAccordingToEngineObject(tdstEngineObject *p_stObject)
 {
     ubiU16 uwLoading = GAM_fn_uwGetEngineLoading();
@@ -440,7 +463,9 @@ void fn_vPushAllocModeAccordingToEngineObject(tdstEngineObject *p_stObject)
 }
 
 /* 0x1a5a80 — même chose pour un super-objet quelconque (objet moteur seulement pour un acteur ; fixe s'il est
- * nul) */
+ * nul)
+ * EN: same for any superobject (engine object only for an actor; fix if it is
+ * null) */
 void fn_vPushAllocModeAccordingToObject(void *hObject)
 {
     HIE_tdstSuperObject *hSO = (HIE_tdstSuperObject *)hObject;
@@ -459,25 +484,29 @@ void fn_vPushAllocModeAccordingToObject(void *hObject)
         GAM_fn_vPushAllocMode(uwLoading);
 }
 
-/* ---- Suite : capacités, dynamique, dernier personnage touché ---- */
+/* ---- Suite : capacités, dynamique, dernier personnage touché ----
+ * EN: ---- Continued: abilities, dynamics, last character touched ---- */
 
 #define C_lCapsModeAdd 0
 #define C_lCapsModeSet 1
-#define C_lCapsModeAdd2 2                     /* (même effet que 0) */
-#define C_lCapsModeSet2 3                     /* (même effet que 1) */
+#define C_lCapsModeAdd2 2                     /* (même effet que 0) | EN: (same effect as 0) */
+#define C_lCapsModeSet2 3                     /* (même effet que 1) | EN: (same effect as 1) */
 #define C_lCapsModeSub 4
 #define C_lCapsModeClear 5
 
 
-#define C_ulDynEndFlag_OwnsDynamics 0x00040000u /* la dynamique a été allouée ici (supposé) */
-#define C_ulDynEndFlag_OwnsReport 0x00004000u /* le compte rendu aussi (supposé) */
-#define C_ulSurfaceStateCharacter 0x00010000u   /* m_ulCurrSurfaceState : contact avec un personnage (supposé) */
+#define C_ulDynEndFlag_OwnsDynamics 0x00040000u /* la dynamique a été allouée ici (supposé)
+                                                 * EN: the dynamics was allocated here (assumed) */
+#define C_ulDynEndFlag_OwnsReport 0x00004000u /* le compte rendu aussi (supposé) | EN: the report too (assumed) */
+#define C_ulSurfaceStateCharacter 0x00010000u   /* m_ulCurrSurfaceState : contact avec un personnage (supposé)
+                                                 * EN: m_ulCurrSurfaceState: contact with a character (assumed) */
 
 extern HIE_tdstSuperObject *GAM_g_hDynamicWorld;
 
 void HMU_fn_vFree(void **p_pvPointer, ubiU8 ucChannel);
 
-/* 0x1a8210 — change les capacités selon lMode : 0 et 2 ajoutent, 1 et 3 remplacent, 4 retirent, 5 effacent */
+/* 0x1a8210 — change les capacités selon lMode : 0 et 2 ajoutent, 1 et 3 remplacent, 4 retirent, 5 effacent
+ * EN: changes the abilities according to lMode: 0 and 2 add, 1 and 3 replace, 4 removes, 5 clears */
 void fn_vChangeCapabilities(tdstEngineObject *p_stObject, ubiU32 ulCapabilities, ubiS32 lMode)
 {
     switch (lMode) {
@@ -498,7 +527,8 @@ void fn_vChangeCapabilities(tdstEngineObject *p_stObject, ubiU32 ulCapabilities,
     }
 }
 
-/* 0x189470 — copie (mot à mot) dans le vecteur personnalisé d'indice lIndex */
+/* 0x189470 — copie (mot à mot) dans le vecteur personnalisé d'indice lIndex
+ * EN: copy (word by word) into the custom vector of index lIndex */
 void fn_vStandardGameSetCustomVectorSO(HIE_tdstSuperObject *hSO, ubiS32 lIndex, MTH3D_tdstVector *p_stVector)
 {
     MTH3D_tdstVector *p_stDst;
@@ -511,7 +541,8 @@ void fn_vStandardGameSetCustomVectorSO(HIE_tdstSuperObject *hSO, ubiS32 lIndex, 
     R3_CopyWord(&p_stDst->xZ, &p_stVector->xZ);
 }
 
-/* 0x182d30 — libère la dynamique (et son compte rendu) si elle a été allouée ici */
+/* 0x182d30 — libère la dynamique (et son compte rendu) si elle a été allouée ici
+ * EN: frees the dynamics (and its report) if it was allocated here */
 void fn_v_DynamicFree(tdstDynam *p_stDynam)
 {
     DNM_stDynamics *p_stDynamics = p_stDynam->p_stDynamics;
@@ -526,7 +557,8 @@ void fn_v_DynamicFree(tdstDynam *p_stDynam)
     p_stDynam->p_stDynamics = NULL;
 }
 
-/* 0x1aea90 — carte d'identité de la mécanique de l'état courant */
+/* 0x1aea90 — carte d'identité de la mécanique de l'état courant
+ * EN: identity card of the mechanics of the current state */
 void *fn_h_GetCurrentDNMIdCard(HIE_tdstSuperObject *hSO)
 {
     tdstState *h_State = M_hEngineObject(hSO)->h_3dData->h_CurrentState;
@@ -536,7 +568,8 @@ void *fn_h_GetCurrentDNMIdCard(HIE_tdstSuperObject *hSO)
     return fn_hGetStateMechanicsIdCard(h_State);
 }
 
-/* Compte rendu de la mécanique du personnage (nul s'il n'en a pas) */
+/* Compte rendu de la mécanique du personnage (nul s'il n'en a pas)
+ * EN: Report of the character's mechanics (null if it has none) */
 static DNM_tdstReport *fn_p_stGetDynReport(HIE_tdstSuperObject *hSO)
 {
     tdstDynam *p_stDynam = M_hEngineObject(hSO)->h_Dynam;
@@ -550,7 +583,8 @@ static DNM_tdstReport *fn_p_stGetDynReport(HIE_tdstSuperObject *hSO)
     return p_stDynamics->m_pstReport;
 }
 
-/* 0x1aecc0 — personnage touché ; sans personnage, l'état « contact avec un personnage » est retiré */
+/* 0x1aecc0 — personnage touché ; sans personnage, l'état « contact avec un personnage » est retiré
+ * EN: character touched; without a character, the state "contact with a character" is removed */
 void fn_vSuperObjectSetLastCollidedCharacter(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hCharacter)
 {
     DNM_tdstReport *p_stReport = fn_p_stGetDynReport(hSO);
@@ -563,7 +597,9 @@ void fn_vSuperObjectSetLastCollidedCharacter(HIE_tdstSuperObject *hSO, HIE_tdstS
 }
 
 /* 0x1aebc0 — dernier personnage touché : premier acteur en remontant la hiérarchie depuis l'objet touché ; un
- * acteur sans jeu standard est oublié */
+ * acteur sans jeu standard est oublié
+ * EN: last character touched: first actor going up the hierarchy from the touched object; an
+ * actor without standard game is forgotten */
 HIE_tdstSuperObject *fn_hSuperObjectGetLastCollidedCharacter(HIE_tdstSuperObject *hSO)
 {
     DNM_tdstReport *p_stReport = fn_p_stGetDynReport(hSO);
@@ -583,7 +619,8 @@ HIE_tdstSuperObject *fn_hSuperObjectGetLastCollidedCharacter(HIE_tdstSuperObject
     return hCharacter;
 }
 
-/* 0x1ad080 — rattache le personnage au monde dynamique (en tête s'il est une plate-forme) */
+/* 0x1ad080 — rattache le personnage au monde dynamique (en tête s'il est une plate-forme)
+ * EN: attaches the character to the dynamic world (at the head if it is a platform) */
 void fn_vReputCharacterSuperObjectAtTheWorld(HIE_tdstSuperObject *hSO)
 {
     HIE_fn_vChangeFather(hSO, GAM_g_hDynamicWorld, M_hStdGame(hSO)->ucPlatFormType);

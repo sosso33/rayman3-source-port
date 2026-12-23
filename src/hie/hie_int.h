@@ -2,6 +2,10 @@
  * hie_int.h — module HIE : déclarations internes (globales du module, fonctions d'autres modules pas encore
  * recompilées). N'est inclus que par les fichiers de src/hie (évite les conflits de prototypes avec les en-têtes
  * des autres modules).
+ *
+ * EN: hie_int.h — HIE module: internal declarations (module globals, functions of other modules not yet
+ * rewritten). Included only by the files of src/hie (avoids prototype conflicts with the headers
+ * of other modules).
  */
 #ifndef R3_HIE_INT_H
 #define R3_HIE_INT_H
@@ -18,7 +22,8 @@
 #define HIE_C_lMatrixStackSize 50
 #define HIE_C_lCameraMatrixStackSize 50
 
-/* ---- globales (src/platform/r3_globals.tsv et src/hie/globals.tsv) ---- */
+/* ---- globales (src/platform/r3_globals.tsv et src/hie/globals.tsv) ----
+ * EN: ---- globals (src/platform/r3_globals.tsv and src/hie/globals.tsv) ---- */
 extern ubiS32 HIE_g_lGlobalMatrixFrameCounter;
 extern MAT_tdstTransformation *HIE_g_p_stCurrentInCamCoordsMatrix;
 extern ubiU32 HIE_g_ulCameraMatrixStackIndex;
@@ -47,8 +52,9 @@ extern MTH_tdxReal HIE_g_xCharacterRLIFactor;
 extern GEO_tdstGeometricObject *HIE_g_hMirrorGeometricObject;
 extern MTH_tdxReal HIE_g_xMirrorLODThreshold;
 
-/* tdstCheapCharacterList.ulFlags (types : hie.h) */
-#define HIE_C_ulCheapListOrient 0x4            /* orienter chaque instance selon sa direction (supposé) */
+/* tdstCheapCharacterList.ulFlags (types : hie.h) | EN: tdstCheapCharacterList.ulFlags (types: hie.h) */
+#define HIE_C_ulCheapListOrient 0x4            /* orienter chaque instance selon sa direction (supposé)
+                                                * EN: orient each instance according to its direction (assumed) */
 
 
 extern HIE_tdstSuperObject *HIE_g_hCurrentFakeInstance;
@@ -57,7 +63,8 @@ extern ubiS32 HIE_g_lFakeInstanceUnknown1;
 extern ubiS32 HIE_g_lFakeInstanceUnknown2;
 extern ubiU32 HIE_g_ulFakeInstanceCondition;
 
-/* Variables statiques de HIE_cDetectObjectIntersectSegmentWithSuperObject (zone du TOC et données) */
+/* Variables statiques de HIE_cDetectObjectIntersectSegmentWithSuperObject (zone du TOC et données)
+ * EN: Static variables of HIE_cDetectObjectIntersectSegmentWithSuperObject (TOC area and data) */
 extern ubiU32 HIE_g_ulDetectType;
 extern void *HIE_g_hDetectCollideObject;
 extern GEO_tdstGeometricObject *HIE_g_hDetectGeometricObject;
@@ -74,59 +81,70 @@ extern MTH3D_tdstVector HIE_g_stDetectBoxMin;
 
 #define HIE_C_lMaxDetectedObjects 50
 
-/* globales d'autres modules (déjà nommées dans leur registre) */
+/* globales d'autres modules (déjà nommées dans leur registre)
+ * EN: globals of other modules (already named in their registry) */
 extern ubiU8 AGO_g_ucCurrentViewportId;
 extern ubiS8 SECT_g_cFogForced;
 extern ubiU8 GLI_g_ucSinusEffectState;
 
-/* Masque de dessin (lDrawModeMask & masque demandé) : bits testés avant d'envoyer un module (rôles supposés) */
+/* Masque de dessin (lDrawModeMask & masque demandé) : bits testés avant d'envoyer un module (rôles supposés)
+ * EN: Draw mask (lDrawModeMask & requested mask): bits tested before sending a module (assumed roles) */
 #define HIE_C_lDrawMaskVisible 0x02000000
 #define HIE_C_lDrawMaskModeA 0x00800000
 #define HIE_C_lDrawMaskModeB 0x01000000
-#define HIE_C_lDrawMaskSPOForced 0xFC67F7FB   /* bits imposés au masque demandé pour un acteur superposé */
+#define HIE_C_lDrawMaskSPOForced 0xFC67F7FB   /* bits imposés au masque demandé pour un acteur superposé
+                                               * EN: bits forced on the requested mask for a superimposed actor */
 
-#define HIE_C_lNoCulling 127                  /* code de découpage : ne plus tester la visibilité */
+#define HIE_C_lNoCulling 127                  /* code de découpage : ne plus tester la visibilité
+                                               * EN: clipping code: no longer test visibility */
 
 extern ubiS32 GLI_g_lNbLightsInViewport;
 extern void *GLI_g_a_p_stLightsInViewport[50];
 extern ubiU32 HIE_g_ulNbCheapCharacterLists;
 
-#define HIE_C_ulCustomBitNotInFixViewport 0x800  /* supposé */
-#define HIE_C_ucMiscFlagInFixViewport 0x20       /* supposé */
+#define HIE_C_ulCustomBitNotInFixViewport 0x800  /* supposé | EN: assumed */
+#define HIE_C_ucMiscFlagInFixViewport 0x20       /* supposé | EN: assumed */
 
 /* Résultat d'une prise par segment (HIE_tdstPickInfo ; disposition d'après HIE_bIntersectSegmentWithFirstSuperObject,
- * taille réelle inconnue : la fonction appelée remplit une zone de la pile de l'appelant, 0x120 octets au plus) */
+ * taille réelle inconnue : la fonction appelée remplit une zone de la pile de l'appelant, 0x120 octets au plus)
+ * EN: Result of a segment hold (HIE_tdstPickInfo; layout according to HIE_bIntersectSegmentWithFirstSuperObject,
+ * real size unknown: the called function fills an area of the caller's stack, 0x120 bytes at most) */
 typedef struct HIE_tdstPickInfo {
-    HIE_tdstSuperObject *hSuperObject;               /* +0x00 objet touché */
+    HIE_tdstSuperObject *hSuperObject;               /* +0x00 objet touché | EN: +0x00 touched object */
 #ifndef R3_NATIVE
     ubiU8 aUnknown04[4];
-    COL_tdstCollideObject *hCollideObject;           /* +0x08 son objet de collision */
+    COL_tdstCollideObject *hCollideObject;           /* +0x08 son objet de collision | EN: +0x08 its collision object */
     ubiU8 aUnknown0c[8];
 #else
     /* natif : même disposition que INT_tdstPickInfo (src/int/int_pick_v7.c), qui la remplit : mot nul, objet de
      * collision, puis PIC_tdstPickedObject (pointeur, nombre, points). Avec les bourrages 32 bits, l'élément et la
-     * face étaient lus 8 octets trop tôt (dans le point touché) et le point touché dans l'en-tête */
+     * face étaient lus 8 octets trop tôt (dans le point touché) et le point touché dans l'en-tête
+     * EN: native: same layout as INT_tdstPickInfo (src/int/int_pick_v7.c), which fills it: zero word, collision
+     * object, then PIC_tdstPickedObject (pointer, count, points). With the 32-bit padding, the element and the
+     * face were read 8 bytes too early (in the touched point) and the touched point in the header */
     ubiU32 ulUnknown04;
     COL_tdstCollideObject *hCollideObject;
     void *p_vPickedObject;
     ubiS16 xNbPicked;
     ubiU8 aPad[2];
 #endif
-    MTH3D_tdstVector stContact;                      /* +0x14 point touché */
+    MTH3D_tdstVector stContact;                      /* +0x14 point touché | EN: +0x14 touched point */
     ubiU8 aUnknown20[4];
-    ubiS16 xElement;                                 /* +0x24 élément touché */
-    ubiS16 xFace;                                    /* +0x26 face (ou sphère) touchée */
+    ubiS16 xElement;                                 /* +0x24 élément touché | EN: +0x24 touched element */
+    ubiS16 xFace;                                    /* +0x26 face (ou sphère) touchée
+                                                      * EN: +0x26 touched face (or sphere) */
     ubiU8 aUnknown28[0x120 - 0x28];
 } HIE_tdstPickInfo;
 R3_CHECK_OFFSET(HIE_tdstPickInfo, xFace, 0x26);
 
-/* ---- fonctions de HIE à types d'autres modules ---- */
+/* ---- fonctions de HIE à types d'autres modules ---- | EN: ---- HIE functions with types from other modules ---- */
 GEO_tdstGeometricObject *HIE_fn_p_stGetGeometricObjectFromSuperObject(HIE_tdstSuperObject *hSO);
 ubiS8 HIE_cDetectObjectIntersectSegmentWithSuperObject(MTH3D_tdstVector *p_stPoint, MTH3D_tdstVector *p_stVector,
                                                        HIE_tdstSuperObject *hSO, ubiS8 cCollectAll,
                                                        void **a_hFound, ubiS16 *p_wNbFound);
 
-/* ---- fonctions d'autres modules pas encore recompilées ---- */
+/* ---- fonctions d'autres modules pas encore recompilées ----
+ * EN: ---- functions of other modules not yet rewritten ---- */
 ubiS16 fn_xIntersectSegmentWithRepositioningSuperObject(MTH3D_tdstVector *p_stStart, MTH3D_tdstVector *p_stVector,
                                                         HIE_tdstSuperObject *hSO, HIE_tdstPickInfo *p_stPickInfo,
                                                         ubiS16 *p_xNb);

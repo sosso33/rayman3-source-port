@@ -1,6 +1,8 @@
 /*
  * mec_obstacles_v7.c — module MEC, grandes fonctions de gestion des obstacles (vague 7) : plafond « Gi »
  * (MEC_fn_vGiObstacleManagement), escalade, sol, et mécanique de base.
+ * EN: mec_obstacles_v7.c — MEC module, large obstacle handling functions (wave 7): "Gi" ceiling
+ * (MEC_fn_vGiObstacleManagement), climbing, ground, and basic mechanics.
  */
 #include "mec.h"
 #include "../platform/r3_port.h"
@@ -12,40 +14,48 @@ extern DNM_stMecObstacle *CAM_g_d_stCollisionObstacles;
 
 #define MEC_C_xZero 0.0f
 #define MEC_C_xOne 1.0f
-#define MEC_C_xNullTranslation 0.0010000000474974513f   /* translation considérée nulle en dessous */
-#define MEC_C_xGiMinStep 0.3499999940395355f            /* décollement minimal du plafond (supposé) */
-#define MEC_C_xGiWallCos 0.7070000171661377f            /* mur : normale à moins de 45° de l'opposée du plafond */
-#define MEC_C_xGiWallMinDepth -0.009999999776482582f    /* mur au-dessous du contact du plafond, à 1 cm près */
-#define MEC_C_lGiMaxRecursion 5                         /* au-delà, la position précédente est gardée */
+#define MEC_C_xNullTranslation 0.0010000000474974513f   /* translation considérée nulle en dessous
+                                                         * EN: translation considered zero below this */
+#define MEC_C_xGiMinStep 0.3499999940395355f            /* décollement minimal du plafond (supposé)
+                                                         * EN: minimum detachment from the ceiling (assumed) */
+#define MEC_C_xGiWallCos 0.7070000171661377f            /* mur : normale à moins de 45° de l'opposée du plafond
+                                                         * EN: wall: normal within 45° of the opposite of the ceiling */
+#define MEC_C_xGiWallMinDepth -0.009999999776482582f    /* mur au-dessous du contact du plafond, à 1 cm près
+                                                         * EN: wall below the ceiling contact, within 1 cm */
+#define MEC_C_lGiMaxRecursion 5                         /* au-delà, la position précédente est gardée
+                                                         * EN: beyond this, the previous position is kept */
 #define MEC_C_lGiAdjustMinRecursion 2
-#define MEC_C_ulEndFlagCollisionPending 0x00000010u   /* (voir mec.c) */
+#define MEC_C_ulEndFlagCollisionPending 0x00000010u   /* (voir mec.c) | EN: (see mec.c) */
 #define MEC_C_ulEndFlagCollideObstacle 0x00010000u
 
-/* |x| par le bit de signe */
+/* |x| par le bit de signe | EN: |x| via the sign bit */
 static inline MTH_tdxReal MEC_M_xAbs(MTH_tdxReal x)
 {
     return R3_BitsFloat(R3_FloatBits(x) & 0x7FFFFFFFu);
 }
 
-/* x vaut-il ±0 ? (test sur les bits) */
+/* x vaut-il ±0 ? (test sur les bits) | EN: is x ±0? (test on the bits) */
 static inline ACP_tdxBool MEC_M_bIsZeroBits(MTH_tdxReal x)
 {
     return (R3_FloatBits(x) & 0x7FFFFFFFu) == 0;
 }
 
-/* Obstacle de type 7 ou 8 ; test sur 16 bits non signés, comme l'original */
+/* Obstacle de type 7 ou 8 ; test sur 16 bits non signés, comme l'original
+ * EN: Obstacle of type 7 or 8; test on unsigned 16 bits, like the original */
 static inline ACP_tdxBool MEC_M_bIsType7Or8(ubiS16 xType)
 {
     return (ubiU16)(xType - DNM_C_xObsType7) <= 1;
 }
 
-/* Le matériau de collision porte-t-il tous les bits xBits ? (faux si le matériau est invalide) */
+/* Le matériau de collision porte-t-il tous les bits xBits ? (faux si le matériau est invalide)
+ * EN: Does the collision material carry all the bits xBits? (false if the material is invalid) */
 static inline ACP_tdxBool MEC_M_bCollideMaterialHas(GMT_tdstCollideMaterial *hCollideMat, GMT_tdxMask xBits)
 {
     return hCollideMat != GMT_C_InvalidCollideMaterial && (hCollideMat->xIdentifier & xBits) == xBits;
 }
 
-/* Une transformation identité devient une translation (avant d'en écrire la translation) */
+/* Une transformation identité devient une translation (avant d'en écrire la translation)
+ * EN: An identity transform becomes a translation (before its translation is written) */
 static inline void MEC_M_IdentityBecomesTranslation(MAT_tdstTransformation *p_stT)
 {
     if (p_stT->eType == MAT_C_ucIdentityMatrix)
@@ -54,7 +64,8 @@ static inline void MEC_M_IdentityBecomesTranslation(MAT_tdstTransformation *p_st
 
 #define MEC_M_Translation(p_stT) ((p_stT)->stTransformMatrix.stCol_3)
 
-/* Écrit la translation (W = 1) de p_stT (identité : devient une translation) ; mots bruts */
+/* Écrit la translation (W = 1) de p_stT (identité : devient une translation) ; mots bruts
+ * EN: Writes the translation (W = 1) of p_stT (identity: becomes a translation); raw words */
 static void MEC_fn_vSetTranslationWords(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stV)
 {
     MEC_M_IdentityBecomesTranslation(p_stT);
@@ -64,14 +75,15 @@ static void MEC_fn_vSetTranslationWords(MAT_tdstTransformation *p_stT, MTH3D_tds
     MEC_M_Translation(p_stT).xW = MEC_C_xOne;
 }
 
-/* La position courante reprend la précédente (le déplacement de l'image est annulé) */
+/* La position courante reprend la précédente (le déplacement de l'image est annulé)
+ * EN: The current position takes back the previous one (the frame's movement is cancelled) */
 static void MEC_fn_vCancelMove(DNM_stDynamics *p_stDyn)
 {
     MEC_fn_vSetTranslationWords(&p_stDyn->m_stCurrentMatrix,
                                 (MTH3D_tdstVector *)&MEC_M_Translation(&p_stDyn->m_stPreviousMatrix));
 }
 
-/* Vitesse précédente nulle */
+/* Vitesse précédente nulle | EN: Zero previous speed */
 static inline void MEC_fn_vResetPreviousSpeed(DNM_stDynamics *p_stDyn)
 {
     p_stDyn->m_stPreviousSpeed.xX = MEC_C_xZero;
@@ -81,7 +93,10 @@ static inline void MEC_fn_vResetPreviousSpeed(DNM_stDynamics *p_stDyn)
 
 /* Fin d'une gestion d'obstacles sans réponse : collision signalée (si aucune gestion de base n'est en cours :
  * « bf eq » sur le bit 0x10, corrigé en vague 8) et, si l'acteur veut le compte rendu, l'état de surface courant
- * reprend le précédent */
+ * reprend le précédent
+ * EN: End of an obstacle handling without response: collision reported (if no basic handling is in progress:
+ * "bf eq" on bit 0x10, fixed in wave 8) and, if the actor wants the report, the current surface state
+ * takes back the previous one */
 static void MEC_fn_vEndWithoutResponse(DNM_stDynamics *p_stDyn)
 {
     if (!(p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollisionPending))
@@ -90,7 +105,8 @@ static void MEC_fn_vEndWithoutResponse(DNM_stDynamics *p_stDyn)
         p_stDyn->m_pstReport->m_ulCurrSurfaceState = p_stDyn->m_pstReport->m_ulPrevSurfaceState;
 }
 
-/* Pas de collision : la matrice courante reprend la précédente, vitesse nulle */
+/* Pas de collision : la matrice courante reprend la précédente, vitesse nulle
+ * EN: No collision: the current matrix takes back the previous one, zero speed */
 static void MEC_fn_vGiNoCollision(DNM_stDynamics *p_stDyn)
 {
     R3_MemMove(&p_stDyn->m_stCurrentMatrix, &p_stDyn->m_stPreviousMatrix, sizeof(MAT_tdstTransformation));
@@ -99,7 +115,9 @@ static void MEC_fn_vGiNoCollision(DNM_stDynamics *p_stDyn)
 }
 
 /* Position courante = position cible + ajustement calculé sur les obstacles (à partir du rang lFirst) ; le
- * déplacement *p_stMove perd ce qui a été fait, et la position précédente devient la courante */
+ * déplacement *p_stMove perd ce qui a été fait, et la position précédente devient la courante
+ * EN: Current position = target position + adjustment computed on the obstacles (from index lFirst); the
+ * movement *p_stMove loses what has been done, and the previous position becomes the current one */
 static void MEC_fn_vGiAdjust(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stTarget, MTH3D_tdstVector *p_stMove,
                              ubiS32 lNbObs, ubiS32 lFirst)
 {
@@ -123,7 +141,9 @@ static void MEC_fn_vGiAdjust(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stTarg
 }
 
 /* Glissement le long du mur p_stWall (sous le plafond de normale p_stCeilNormal) : s'il reste un déplacement, la
- * gestion recommence ; sinon la position précédente est gardée. Puis vitesse recalculée. */
+ * gestion recommence ; sinon la position précédente est gardée. Puis vitesse recalculée.
+ * EN: Slide along wall p_stWall (under the ceiling of normal p_stCeilNormal): if some movement remains, the
+ * handling starts over; otherwise the previous position is kept. Then speed recomputed. */
 static void MEC_fn_vGiSlide(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stMove,
                             MTH3D_tdstVector *p_stCeilNormal, DNM_stMecObstacle *p_stWall, MTH_tdxReal xDT)
 {
@@ -146,7 +166,17 @@ static void MEC_fn_vGiSlide(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, M
  * gardés : le premier plafond « Gi » à une face (p_stCeil), puis un mur sous lui (p_stWall). Plafond seul : la
  * position suit sa translation de collision ; mur : glissement le long du mur (avec ajustement si le choc est
  * antérieur à l'image) ; rien : la matrice précédente est gardée. Au-delà de 5 appels (compteur
- * MEC_g_lWallSlideMode, jamais décrémenté ici), la position précédente est gardée. */
+ * MEC_g_lWallSlideMode, jamais décrémenté ici), la position précédente est gardée.
+ *
+ * EN: obstacle handling of an actor clinging to a "Gi" ceiling. The frame's movement is
+ * projected onto the ceiling plane (ceiling normal of the report, failing that Z); collision is done
+ * between
+ * the projected position detached from the ceiling and the projected position pressed against it. Among the
+ * kept obstacles: the first one-sided "Gi" ceiling (p_stCeil), then a wall under it (p_stWall). Ceiling
+ * only:
+ * the position follows its collision translation; wall: slide along the wall (with adjustment if the impact
+ * is earlier than the frame); nothing: the previous matrix is kept. Beyond 5 calls (counter
+ * MEC_g_lWallSlideMode, never decremented here), the previous position is kept. */
 void MEC_fn_vGiObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT)
 {
     MAT_tdstTransformation *p_stCur = &p_stDyn->m_stCurrentMatrix;
@@ -172,13 +202,17 @@ void MEC_fn_vGiObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *
         return;
     }
 
-    /* écart au plafond : pente limite × longueur du déplacement, au moins 0,35 */
+    /* écart au plafond : pente limite × longueur du déplacement, au moins 0,35
+     * EN: distance to the ceiling: limit slope × movement length, at least 0.35 */
     xStep = xSlopeLimit * (MTH_tdxReal)sqrt((double)(stMove.xZ * stMove.xZ
                                                      + (stMove.xX * stMove.xX + stMove.xY * stMove.xY)));
     if (xStep < MEC_C_xGiMinStep)
         xStep = MEC_C_xGiMinStep;
     /* normale et contact du plafond du compte rendu (l'original teste &m_stCeil, non nul sauf compte rendu à
-     * l'adresse -0xd0) */
+     * l'adresse -0xd0)
+     * EN: normal and contact of the report's ceiling (the original tests &m_stCeil, non-null unless the report is
+     * at
+     * address -0xd0) */
     p_stReportCeil = (DNM_tdstObstacle *)((uintptr_t)p_stDyn->m_pstReport + offsetof(DNM_tdstReport, m_stCeil));
     p_stContact = NULL;
     if (p_stReportCeil != NULL) {
@@ -202,7 +236,8 @@ void MEC_fn_vGiObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *
     stTarget.xY = (xPrevY + stProj.xY) + stOffset.xY;
     stTarget.xZ = (xPrevZ + stProj.xZ) + stOffset.xZ;
     MEC_fn_vSetTranslationWords(&stFrom, &stTarget);
-    /* position projetée plaquée contre le plafond (translation précédente relue) */
+    /* position projetée plaquée contre le plafond (translation précédente relue)
+     * EN: projected position pressed against the ceiling (previous translation reread) */
     stTarget.xY = (MEC_M_Translation(p_stPrev).xY + stProj.xY) - stOffset.xY;
     stTarget.xX = (MEC_M_Translation(p_stPrev).xX + stProj.xX) - stOffset.xX;
     stTarget.xZ = (MEC_M_Translation(p_stPrev).xZ + stProj.xZ) - stOffset.xZ;
@@ -214,7 +249,8 @@ void MEC_fn_vGiObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *
     }
     MEC_fn_vDeleteGiBackFace(lNbObs, CAM_g_d_stCollisionObstacles, p_stDyn, &stMove);
 
-    /* premier plafond « Gi » à une face ; bOtherCeil : un plafond de ce genre n'est pas de type 7 ou 8 */
+    /* premier plafond « Gi » à une face ; bOtherCeil : un plafond de ce genre n'est pas de type 7 ou 8
+     * EN: first one-sided "Gi" ceiling; bOtherCeil: a ceiling of this kind is not of type 7 or 8 */
     for (i = 0; i < lNbObs && (p_stCeil == NULL || !bOtherCeil); i++) {
         p_stObs = &CAM_g_d_stCollisionObstacles[i];
         if (p_stObs->m_xType == DNM_C_xObsDeleted)
@@ -235,7 +271,8 @@ void MEC_fn_vGiObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *
         p_stContact = &p_stCeil->m_stContact;
     }
 
-    /* premier mur (pas un plafond « Gi » à une face) qui fait face au plafond et passe sous son contact */
+    /* premier mur (pas un plafond « Gi » à une face) qui fait face au plafond et passe sous son contact
+     * EN: first wall (not a one-sided "Gi" ceiling) that faces the ceiling and passes under its contact */
     for (j = 0, p_stObs = CAM_g_d_stCollisionObstacles; j < lNbObs && p_stWall == NULL; j++, p_stObs++) {
         if (p_stObs->m_xType == DNM_C_xObsDeleted)
             continue;
@@ -259,7 +296,10 @@ void MEC_fn_vGiObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *
 
     /* plafond de type 7 ou 8 seul (aucun plafond d'un autre type, pas de mur) touché en un seul point : l'acteur
      * reste en place. Vague 10 : test de type inversé corrigé (bt eq : la suite n'est faite que si le type EST 7
-     * ou 8) ; ce n'était pas un bloc inatteignable */
+     * ou 8) ; ce n'était pas un bloc inatteignable
+     * EN: type 7 or 8 ceiling only (no ceiling of another type, no wall) touched at a single point: the actor
+     * stays in place. Wave 10: inverted type test fixed (bt eq: the rest is done only if the type IS 7
+     * or 8); it was not an unreachable block */
     if (p_stCeil != NULL && MEC_M_bIsType7Or8(p_stCeil->m_xType) && p_stWall == NULL && !bOtherCeil) {
         ubiS32 lCount = lNbObs;
 
@@ -286,7 +326,8 @@ void MEC_fn_vGiObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *
 
     if (p_stCeil != NULL) {
         if (p_stWall == NULL) {
-            /* plafond seul : la position plaquée suit sa translation de collision */
+            /* plafond seul : la position plaquée suit sa translation de collision
+             * EN: ceiling only: the pressed position follows its collision translation */
             stTarget.xY = MEC_M_Translation(&stTo).xY + p_stCeil->m_stTranslation.xY;
             stTarget.xZ = MEC_M_Translation(&stTo).xZ + p_stCeil->m_stTranslation.xZ;
             stTarget.xX = MEC_M_Translation(&stTo).xX + p_stCeil->m_stTranslation.xX;
@@ -314,38 +355,46 @@ void MEC_fn_vGiObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *
 
 /* ======================================================================================================
  * Escalade
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * Climbing
  * ====================================================================================================== */
 
-#define MEC_C_xClimbAngle 1.0471975803375244f          /* 60° : écart au mur = tan 60° × déplacement */
-#define MEC_C_xClimbStickStep 0.75f                    /* écart au mur d'un acteur déjà collé (supposé) */
+#define MEC_C_xClimbAngle 1.0471975803375244f          /* 60° : écart au mur = tan 60° × déplacement
+                                                        * EN: 60°: distance to the wall = tan 60° × movement */
+#define MEC_C_xClimbStickStep 0.75f                    /* écart au mur d'un acteur déjà collé (supposé)
+                                                        * EN: distance to the wall of an actor already stuck to it
+                                                        * (assumed) */
 #define MEC_C_xClimbWallCos 0.7070000171661377f
 #define MEC_C_xClimbWallMinDepth 0.10000000149011612f
 #define MEC_C_lClimbMaxRecursion 3
-#define MEC_C_ulSurfaceStateGround 0x00000001u          /* m_ulPrevSurfaceState bit 0 : au sol (supposé) */
+#define MEC_C_ulSurfaceStateGround 0x00000001u          /* m_ulPrevSurfaceState bit 0 : au sol (supposé)
+                                                         * EN: m_ulPrevSurfaceState bit 0: on the ground (assumed) */
 
 extern MTH3D_tdstVector MEC_g_stClimbSlideDirection;
 
-/* Vecteur presque nul (moins de 0,001 sur chaque axe) */
+/* Vecteur presque nul (moins de 0,001 sur chaque axe) | EN: Nearly zero vector (less than 0.001 on each axis) */
 static inline ACP_tdxBool MEC_M_bNearlyNull(MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xZ)
 {
     return MEC_M_xAbs(xX) < MEC_C_xNullTranslation && MEC_M_xAbs(xY) < MEC_C_xNullTranslation
            && MEC_M_xAbs(xZ) < MEC_C_xNullTranslation;
 }
 
-/* Matériau « escalade » à une face */
+/* Matériau « escalade » à une face | EN: One-sided "climbing" material */
 static inline ACP_tdxBool MEC_M_bClimbOneSided(DNM_stMecObstacle *p_stObs)
 {
     return MEC_M_bCollideMaterialHas(p_stObs->m_hCollidedMaterial->hCollideMaterial, GMT_C_xIdClimb)
            && !MEC_M_bCollideMaterialHas(p_stObs->m_hCollidedMaterial->hCollideMaterial, GMT_C_xIdGiTwoSided);
 }
 
-/* Produit scalaire y, puis x, puis z (deux fmadds) */
+/* Produit scalaire y, puis x, puis z (deux fmadds) | EN: Dot product y, then x, then z (two fmadds) */
 static inline MTH_tdxReal MEC_M_xDotFma(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
 {
     return R3_FMA(p_stA->xZ, p_stB->xZ, R3_FMA(p_stA->xX, p_stB->xX, p_stA->xY * p_stB->xY));
 }
 
-/* Pas de collision (escalade) : la matrice courante reprend la précédente, vitesse nulle, collision signalée */
+/* Pas de collision (escalade) : la matrice courante reprend la précédente, vitesse nulle, collision signalée
+ * EN: No collision (climbing): the current matrix takes back the previous one, zero speed, collision reported */
 static void MEC_fn_vClimbNoCollision(DNM_stDynamics *p_stDyn)
 {
     R3_MemMove(&p_stDyn->m_stCurrentMatrix, &p_stDyn->m_stPreviousMatrix, sizeof(MAT_tdstTransformation));
@@ -355,7 +404,8 @@ static void MEC_fn_vClimbNoCollision(DNM_stDynamics *p_stDyn)
         p_stDyn->m_pstReport->m_ulCurrSurfaceState = p_stDyn->m_pstReport->m_ulPrevSurfaceState;
 }
 
-/* Position courante = p_stTarget + translation de collision de p_stObs */
+/* Position courante = p_stTarget + translation de collision de p_stObs
+ * EN: Current position = p_stTarget + collision translation of p_stObs */
 static void MEC_fn_vFollowObstacle(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stTarget, DNM_stMecObstacle *p_stObs)
 {
     MTH3D_tdstVector stPos;
@@ -372,7 +422,19 @@ static void MEC_fn_vFollowObstacle(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_
  * une face (p_stWall), le premier sol (signalé), puis l'obstacle (p_stBlock) le plus opposé à la direction du
  * déplacement qui fait face au mur et le dépasse. Mur seul : l'acteur le suit (sa normale devient la normale de
  * mur) ; mur et obstacle : glissement ; obstacle seul : ajustement et glissement le long de lui. Au-delà de 3
- * appels (compteur MEC_g_lWallSlideMode), la position précédente est gardée. */
+ * appels (compteur MEC_g_lWallSlideMode), la position précédente est gardée.
+ *
+ * EN: obstacle handling of a climbing actor ("climbing" material). The frame's movement is
+ * projected onto the wall plane (wall normal of the dynamics); collision is done between the projected
+ * position
+ * moved away from the wall and the projected position pressed against it. Among the obstacles: the first
+ * one-sided climbing wall (p_stWall), the first ground (reported), then the obstacle (p_stBlock) most
+ * opposed
+ * to the movement direction that faces the wall and goes past it. Wall only: the actor follows it (its
+ * normal
+ * becomes the wall normal); wall and obstacle: slide; obstacle only: adjustment and slide along it. Beyond
+ * 3
+ * calls (counter MEC_g_lWallSlideMode), the previous position is kept. */
 void MEC_fn_vClimbObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT)
 {
     MAT_tdstTransformation *p_stCur = &p_stDyn->m_stCurrentMatrix;
@@ -396,7 +458,7 @@ void MEC_fn_vClimbObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObjec
     stMove.xX = MEC_M_Translation(p_stCur).xX - MEC_M_Translation(p_stPrev).xX;
     stMove.xY = MEC_M_Translation(p_stCur).xY - MEC_M_Translation(p_stPrev).xY;
     stMove.xZ = MEC_M_Translation(p_stCur).xZ - MEC_M_Translation(p_stPrev).xZ;
-    /* longueur calculée mais inutilisée */
+    /* longueur calculée mais inutilisée | EN: length computed but unused */
     if (!MEC_M_bNearlyNull(stMove.xX, stMove.xY, stMove.xZ))
         xUnusedLength = (MTH_tdxReal)sqrt((double)(stMove.xZ * stMove.xZ
                                                    + (stMove.xX * stMove.xX + stMove.xY * stMove.xY)));
@@ -407,7 +469,7 @@ void MEC_fn_vClimbObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObjec
     }
     MAT_fn_vGetRotationVectorBaseJ(p_stCur, &stJ);
 
-    /* déplacement projeté sur le plan du mur */
+    /* déplacement projeté sur le plan du mur | EN: movement projected onto the wall plane */
     xDot = stMove.xZ * p_stNormal->xZ + (stMove.xX * p_stNormal->xX + stMove.xY * p_stNormal->xY);
     stProj.xX = stMove.xX - p_stNormal->xX * xDot;
     stProj.xY = stMove.xY - p_stNormal->xY * xDot;
@@ -426,7 +488,9 @@ void MEC_fn_vClimbObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObjec
         stDir.xY = xInv * stProj.xY;
         stDir.xZ = xInv * stProj.xZ;
     }
-    /* écart au mur : fixe si l'acteur y est déjà collé, sinon tan 60° × déplacement ; au moins 0,35 */
+    /* écart au mur : fixe si l'acteur y est déjà collé, sinon tan 60° × déplacement ; au moins 0,35
+     * EN: distance to the wall: fixed if the actor is already stuck to it, otherwise tan 60° × movement; at least
+     * 0.35 */
     if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollisionPending)
         xStep = MEC_C_xClimbStickStep;
     else
@@ -452,7 +516,7 @@ void MEC_fn_vClimbObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObjec
     }
     MEC_fn_vDeleteClimbBackFace(lNbObs, CAM_g_d_stCollisionObstacles, p_stDyn, &stDir);
 
-    /* premier mur d'escalade à une face */
+    /* premier mur d'escalade à une face | EN: first one-sided climbing wall */
     for (i = 0; i < lNbObs && p_stWall == NULL; i++) {
         p_stObs = &CAM_g_d_stCollisionObstacles[i];
         if (p_stObs->m_xType == DNM_C_xObsDeleted)
@@ -462,7 +526,7 @@ void MEC_fn_vClimbObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObjec
         if (MEC_fn_bWallNormal(p_stDyn, &p_stObs->m_stNorm))
             p_stWall = p_stObs;
     }
-    /* premier sol, signalé */
+    /* premier sol, signalé | EN: first ground, reported */
     for (j = 0; j < lNbObs && p_stGround == NULL; j++) {
         p_stObs = &CAM_g_d_stCollisionObstacles[j];
         if (p_stObs->m_xType == DNM_C_xObsDeleted)
@@ -473,7 +537,9 @@ void MEC_fn_vClimbObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObjec
         }
     }
     /* obstacle face au mur, qui le dépasse, le plus opposé à la direction du déplacement ; un mur d'escalade à
-     * une face arrête la recherche sans obstacle */
+     * une face arrête la recherche sans obstacle
+     * EN: obstacle facing the wall, going past it, most opposed to the movement direction; a one-sided
+     * climbing wall stops the search with no obstacle */
     if (p_stWall != NULL) {
         bStop = 0;
         for (k = 0, p_stObs = CAM_g_d_stCollisionObstacles; k < lNbObs && !bStop; k++, p_stObs++) {
@@ -497,13 +563,17 @@ void MEC_fn_vClimbObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObjec
         }
     }
     /* sic : test sans effet (l'obstacle retenu n'est jamais un mur d'escalade à une face) ; voulu sans doute :
-     * écarter un obstacle non perpendiculaire au mur */
+     * écarter un obstacle non perpendiculaire au mur
+     * EN: sic: test with no effect (the retained obstacle is never a one-sided climbing wall); probably meant:
+     * discard an obstacle not perpendicular to the wall */
     if (p_stBlock != NULL && MEC_M_bClimbOneSided(p_stBlock) && MEC_fn_bWallNormal(p_stDyn, &p_stBlock->m_stNorm)
         && !(MEC_C_xZero == MEC_M_xDotFma(&p_stBlock->m_stNorm, &p_stWall->m_stNorm)))
         p_stBlock = NULL;
 
     /* déplacement vers le bas d'un acteur qui n'était pas au sol et n'est pas collé au mur : un sol (pas « Gi »
-     * à deux faces) l'arrête */
+     * à deux faces) l'arrête
+     * EN: downward movement of an actor that was not on the ground and is not stuck to the wall: a ground (not
+     * two-sided "Gi") stops it */
     if ((p_stDyn->ulEndFlags & DNM_C_ulEndFlagReportCharacter)
         && (p_stDyn->m_pstReport->m_ulPrevSurfaceState & MEC_C_ulSurfaceStateGround) != MEC_C_ulSurfaceStateGround
         && !(p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollisionPending) && stProj.xZ < MEC_C_xZero) {
@@ -534,7 +604,11 @@ void MEC_fn_vClimbObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObjec
         if (p_stBlock == NULL) {
             /* le mur seul : suivre sa translation de collision (mur de type 7 ou 8 : celle du premier mur d'un autre
              * type). Vague 10 : conditions de type 7/8 inversées corrigées ici, dans la recherche et pour
-             * l'orientation finale (bf eq : saut quand le type EST 7 ou 8 ; greffe sur Wood_11) */
+             * l'orientation finale (bf eq : saut quand le type EST 7 ou 8 ; greffe sur Wood_11)
+             * EN: wall only: follow its collision translation (wall of type 7 or 8: that of the first wall of
+             * another
+             * type). Wave 10: inverted type 7/8 conditions fixed here, in the search and for
+             * the final orientation (bf eq: jump when the type IS 7 or 8; graft on Wood_11) */
             if (!MEC_M_bIsType7Or8(p_stWall->m_xType)) {
                 MEC_fn_vFollowObstacle(p_stDyn, (MTH3D_tdstVector *)&MEC_M_Translation(&stTo), p_stWall);
             } else {
@@ -552,7 +626,10 @@ void MEC_fn_vClimbObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObjec
             }
         } else {
             /* mur et obstacle : ajustement (sans sa composante selon le mur, plus la translation du mur) si le choc
-             * est antérieur à l'image, puis glissement le long de l'obstacle */
+             * est antérieur à l'image, puis glissement le long de l'obstacle
+             * EN: wall and obstacle: adjustment (without its component along the wall, plus the wall's translation)
+             * if the
+             * impact is earlier than the frame, then slide along the obstacle */
             if (p_stBlock->m_xRate < MEC_C_xZero
                 && (MEC_g_lWallSlideMode > 2 || (p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollisionPending))) {
                 MEC_fn_vComputeAdjustVector(&stAdjust, p_stDyn, lNbObs, CAM_g_d_stCollisionObstacles, j - 1);
@@ -594,7 +671,8 @@ void MEC_fn_vClimbObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObjec
             MEC_fn_vClimbNoCollision(p_stDyn);
             return;
         }
-        /* sic : p_stBlock n'est cherché que si un mur a été trouvé : branche inatteignable */
+        /* sic : p_stBlock n'est cherché que si un mur a été trouvé : branche inatteignable
+         * EN: sic: p_stBlock is only searched for if a wall was found: unreachable branch */
         MEC_fn_vComputeAdjustVector(&stAdjust, p_stDyn, lNbObs, CAM_g_d_stCollisionObstacles, j);
         stPos.xY = MEC_M_Translation(&stTo).xY + stAdjust.xY;
         stPos.xZ = MEC_M_Translation(&stTo).xZ + stAdjust.xZ;
@@ -622,7 +700,8 @@ void MEC_fn_vClimbObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObjec
         MEC_fn_vSetTranslationWords(p_stCur, &stPos);
     }
 
-    /* mur qui n'est pas de type 7 ou 8 : l'acteur s'oriente face à lui si sa normale n'est pas déjà son axe J */
+    /* mur qui n'est pas de type 7 ou 8 : l'acteur s'oriente face à lui si sa normale n'est pas déjà son axe J
+     * EN: wall not of type 7 or 8: the actor turns to face it if its normal is not already its axis J */
     if (p_stWall != NULL && !MEC_M_bIsType7Or8(p_stWall->m_xType)) {
         stD.xX = p_stWall->m_stNorm.xX - stJ.xX;
         stD.xY = p_stWall->m_stNorm.xY - stJ.xY;

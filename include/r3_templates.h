@@ -1,4 +1,4 @@
-/* Généré par recomp/tools/templates.py depuis les templates de byte-swap du portage Mac (1.0.2).
+/* Généré par tools/templates.py depuis les templates de byte-swap du portage Mac (1.0.2).
  * Décalages calculés (alignement naturel plafonné à 4) : à vérifier contre le code. */
 
 /* template @0x133d0, taille 4 */

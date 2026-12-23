@@ -1,6 +1,8 @@
 /*
  * proc_listes.c — procédures de l'IA sur les listes de personnages (remplissage par famille ou modèle,
  * ajout, tri, sélection), zones ZDD / ZDE des personnages d'une liste, points de vie, caméra.
+ * EN: proc_listes.c — AI procedures on character lists (filling by family or model, adding, sorting,
+ * selection), ZDD / ZDE zones of the characters of a list, hit points, camera.
  */
 #include "ai_fn2.h"
 
@@ -40,14 +42,16 @@
 #define AI_C_xCameraDefaultCoef 0.03f
 #define AI_C_eProcResurrection 107
 
-/* Famille d'un acteur (données 3D) */
+/* Famille d'un acteur (données 3D) | EN: Family of an actor (3D data) */
 static void *fn_hGetActorFamily(HIE_tdstSuperObject *hSO)
 {
     return M_hEngineObject(hSO)->h_3dData->h_Family;
 }
 
 /* 0x67b70 — ajoute à la liste (tant qu'elle n'est pas pleine) les acteurs de la famille donnée parmi hSO et
- * ses descendants (parcours en profondeur ; l'original déroule cinq niveaux avant de s'appeler lui-même) */
+ * ses descendants (parcours en profondeur ; l'original déroule cinq niveaux avant de s'appeler lui-même)
+ * EN: adds to the list (as long as it is not full) the actors of the given family among hSO and its descendants
+ * (depth-first traversal; the original unrolls five levels before calling itself) */
 void fn_vFillListWithAllPersoOfAFamilly(tdstList *p_stList, HIE_tdstSuperObject *hSO, void *hFamily)
 {
     HIE_tdstSuperObject *hChild;
@@ -60,7 +64,7 @@ void fn_vFillListWithAllPersoOfAFamilly(tdstList *p_stList, HIE_tdstSuperObject 
         fn_vFillListWithAllPersoOfAFamilly(p_stList, hChild, hFamily);
 }
 
-/* Modèle d'IA d'un acteur, NULL s'il n'a pas de cerveau */
+/* Modèle d'IA d'un acteur, NULL s'il n'a pas de cerveau | EN: AI model of an actor, NULL if it has no brain */
 static void *fn_p_stGetActorModel(HIE_tdstSuperObject *hSO, ubiU8 *p_bHasBrain)
 {
     tdstBrain *p_stBrain = M_hEngineObject(hSO)->h_Brain;
@@ -69,7 +73,7 @@ static void *fn_p_stGetActorModel(HIE_tdstSuperObject *hSO, ubiU8 *p_bHasBrain)
     return p_stBrain != NULL ? p_stBrain->p_stMind->p_stAIModel : NULL;
 }
 
-/* 0x677a0 — même chose pour les acteurs du modèle d'IA donné */
+/* 0x677a0 — même chose pour les acteurs du modèle d'IA donné | EN: same thing for the actors of the given AI model */
 void fn_vFillListWithAllPersoOfAModel(tdstList *p_stList, HIE_tdstSuperObject *hSO, void *p_stModel)
 {
     HIE_tdstSuperObject *hChild;
@@ -88,7 +92,9 @@ void fn_vFillListWithAllPersoOfAModel(tdstList *p_stList, HIE_tdstSuperObject *h
 }
 
 /* 0x67400 — opérations sur une liste (premier argument) : ajout, insertion, suppression, sélection, tri,
- * remplissage par famille ou modèle (depuis le monde dynamique), retrait d'une famille ou d'un modèle */
+ * remplissage par famille ou modèle (depuis le monde dynamique), retrait d'une famille ou d'un modèle
+ * EN: operations on a list (first argument): add, insert, remove, select, sort, fill by family or model (from
+ * the dynamic world), removal of a family or model */
 tdstNodeInterpret *fn_p_stListProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -148,7 +154,8 @@ tdstNodeInterpret *fn_p_stListProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterp
         fn_vFillListWithAllPersoOfAModel(p_stList, *p_hDynamicWorld, (void *)stParam2.uParam.pValue);
         break;
     case AI_C_eProcListRemoveFamily:
-        /* retire de la liste les personnages de la famille donnée */
+        /* retire de la liste les personnages de la famille donnée
+         * EN: removes from the list the characters of the given family */
         ulIndex = 0;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam2);
         p_vValue = (void *)stParam2.uParam.pValue;
@@ -179,7 +186,9 @@ tdstNodeInterpret *fn_p_stListProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterp
 }
 
 /* 0x67e40 — zones des personnages d'une liste (premier argument) : ZDD actives (20) ou non (21), ZDE de tous
- * types (22, 23) ou d'un masque de types (24, 25), changement de type de ZDE (26) */
+ * types (22, 23) ou d'un masque de types (24, 25), changement de type de ZDE (26)
+ * EN: zones of the characters of a list (first argument): ZDD active (20) or not (21), ZDE of all types (22,
+ * 23) or of a type mask (24, 25), change of ZDE type (26) */
 tdstNodeInterpret *fn_p_stListZDDZDEProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -221,7 +230,9 @@ tdstNodeInterpret *fn_p_stListZDDZDEProcedure(HIE_tdstSuperObject *hSO, tdstNode
 }
 
 /* 0x68010 — points de vie maximaux d'un acteur (premier argument) : valeur (6), initiale (7), maximale (8),
- * ajout (9), retrait (10) */
+ * ajout (9), retrait (10)
+ * EN: maximum hit points of an actor (first argument): value (6), initial (7), maximum (8), add (9), remove
+ * (10) */
 tdstNodeInterpret *fn_p_stHitPointsMaxProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -255,7 +266,9 @@ tdstNodeInterpret *fn_p_stHitPointsMaxProcedure(HIE_tdstSuperObject *hSO, tdstNo
 }
 
 /* 0x68200 — points de vie d'un acteur (premier argument) : valeur (0), valeur initiale (1, entier sans
- * conversion), initiale (2), maximale (3), ajout (4), retrait (5) */
+ * conversion), initiale (2), maximale (3), ajout (4), retrait (5)
+ * EN: hit points of an actor (first argument): value (0), initial value (1, integer without conversion),
+ * initial (2), maximum (3), add (4), remove (5) */
 tdstNodeInterpret *fn_p_stHitPointsProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -293,7 +306,9 @@ tdstNodeInterpret *fn_p_stHitPointsProcedure(HIE_tdstSuperObject *hSO, tdstNodeI
 }
 
 /* 0x684b0 — si la caméra principale vise le personnage (173) : ses huit positions mémorisées sont remises
- * sur lui (coefficient 0.03, vitesse nulle) */
+ * sur lui (coefficient 0.03, vitesse nulle)
+ * EN: if the main camera targets the character (173): its eight stored positions are reset onto it
+ * (coefficient 0.03, zero speed) */
 tdstNodeInterpret *fn_p_stDynamProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = p_stNode[-1].lParam;
@@ -324,7 +339,8 @@ tdstNodeInterpret *fn_p_stDynamProcedure(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode;
 }
 
-/* 0x68680 — résurrection du joueur mort (107 ; arguments : joueur, point de résurrection) */
+/* 0x68680 — résurrection du joueur mort (107 ; arguments : joueur, point de résurrection)
+ * EN: resurrection of the dead player (107; arguments: player, resurrection point) */
 tdstNodeInterpret *fn_p_stMiscMoreProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};

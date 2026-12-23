@@ -1,5 +1,6 @@
 /*
  * pic.c — module PIC : intersection d'un segment avec un objet de collision (sélection).
+ * EN: pic.c — PIC module: intersection of a segment with a collision object (selection).
  */
 #include "pic.h"
 #include "../platform/r3_port.h"
@@ -7,7 +8,9 @@
 extern MAT_tdstTransformation *GLI_g_p_stCurrentStackMatrix;
 
 /* 0x160450 : points où le segment [p_stStart, p_stStart + p_stVector] (repère de l'objet) touche les faces de
- * l'objet (trois au plus) ; ils passent en repère monde par la matrice courante, avec leur distance à l'origine */
+ * l'objet (trois au plus) ; ils passent en repère monde par la matrice courante, avec leur distance à l'origine
+ * EN: points where segment [p_stStart, p_stStart + p_stVector] (object space) touches the object's faces
+ * (three at most); they are moved to world space by the current matrix, with their distance to the origin */
 ACP_tdxBool PIC_bIntersectSegmentWithCollideObject(MTH3D_tdstVector *p_stStart, MTH3D_tdstVector *p_stVector,
                                                    struct COL_tdstCollideObject *p_stObj,
                                                    PIC_tdstPickedObject *p_stPicked)

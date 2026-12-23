@@ -3,26 +3,38 @@
  * tampon stencil, textures de rendu et de copie, lumières.
  * Les appels aux interfaces Direct3D passent par leurs tables de méthodes (src/gli/gli_dx8.h).
  * Globales : src/gli/globals.tsv.
+ *
+ * EN: gli_dx8.c — GLI module, wave 4 (display batch): Direct3D 8 driver of the port (IndirectX), render states,
+ * stencil buffer, render and copy textures, lights.
+ * Calls to the Direct3D interfaces go through their method tables (src/gli/gli_dx8.h).
+ * Globals: src/gli/globals.tsv.
  */
 #include "gli.h"
 #include "gli_dx8.h"
 #include "../platform/r3_port.h"
 
-/* États de rendu mémorisés par le pilote : GLI_tdstDX8RenderStates (gli_dx8.h) */
+/* États de rendu mémorisés par le pilote : GLI_tdstDX8RenderStates (gli_dx8.h)
+ * EN: Render states cached by the driver: GLI_tdstDX8RenderStates (gli_dx8.h) */
 
-/* États des étages de texture mémorisés par le pilote : GLI_tdstDX8TextureStages (gli_dx8.h) */
+/* États des étages de texture mémorisés par le pilote : GLI_tdstDX8TextureStages (gli_dx8.h)
+ * EN: Texture stage states cached by the driver: GLI_tdstDX8TextureStages (gli_dx8.h) */
 
-/* Tampons Direct3D d'un élément de triangles indexés : GLI_tdstDX8ElementData (gli_dx8.h) */
+/* Tampons Direct3D d'un élément de triangles indexés : GLI_tdstDX8ElementData (gli_dx8.h)
+ * EN: Direct3D buffers of an indexed triangles element: GLI_tdstDX8ElementData (gli_dx8.h) */
 
-/* Informations sur le pilote : GLI_tdstDX8DriverInfo (gli_dx8.h) */
+/* Informations sur le pilote : GLI_tdstDX8DriverInfo (gli_dx8.h)
+ * EN: Driver information: GLI_tdstDX8DriverInfo (gli_dx8.h) */
 
 /* GLI_C_ulDriverCapsPerspective : gli_dx8.h */
-#define GLI_C_ulSFXLightReflection 1u        /* options d'effets (GLI_vSetSFXOption) */
+#define GLI_C_ulSFXLightReflection 1u        /* options d'effets (GLI_vSetSFXOption)
+                                              * EN: effect options (GLI_vSetSFXOption) */
 #define GLI_C_ulSFXWater 2u
 
-#define GLI_C_ulStencilShadowRef 160        /* valeur de référence du stencil des volumes d'ombre */
-#define GLI_C_ulStencilClearValue 127       /* valeur d'effacement du stencil */
-#define GLI_C_lMaxShadowedCharacters 10     /* SHW : personnages avec ombre, objets d'ombre */
+#define GLI_C_ulStencilShadowRef 160        /* valeur de référence du stencil des volumes d'ombre
+                                             * EN: stencil reference value of the shadow volumes */
+#define GLI_C_ulStencilClearValue 127       /* valeur d'effacement du stencil | EN: stencil clear value */
+#define GLI_C_lMaxShadowedCharacters 10     /* SHW : personnages avec ombre, objets d'ombre
+                                             * EN: SHW: characters with shadow, shadow objects */
 #define GLI_C_ulDX8ErrorStringSize 512
 
 extern IDirect3DDevice8 *GLI_DX8_g_p_stDevice;
@@ -63,13 +75,16 @@ extern ubiS8 GLI_g_cCurrentGeometricArray;
 extern IDirect3DVertexBuffer8 *GLI_g_a2_p_stGeometricArrayVB[2];
 extern void *GLI_g_a2_p_vGeometricArrayCopy[2];
 extern ubiS32 GLI_g_a2_lGeometricArraySize[2];
-extern R3_uintptr_t GLI_g_ulSpriteEngineUnknown5d0;   /* adresse de la texture des sprites du monde */
+extern R3_uintptr_t GLI_g_ulSpriteEngineUnknown5d0;   /* adresse de la texture des sprites du monde
+                                                       * EN: address of the world sprite texture */
 extern GLI_tdstD3DMatrix GLI_DX8_g_stIdentityMatrix;
-extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé) */
+extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé)
+                                        * EN: root directory of the game or CD (string; assumed) */
 extern char GLI_g_szSnapShotExtension[];
 extern ubiU8 GLI_g_bSinusTableNotComputed;
 
-/* Fonctions d'autres modules (ou de GLI) pas encore recompilées */
+/* Fonctions d'autres modules (ou de GLI) pas encore recompilées
+ * EN: Functions of other modules (or of GLI) not yet rewritten */
 void GLI_vEndWorldSprites(void);
 ubiU8 FIL_fn_bIsFileExist(char *szFileName);
 void GAM_fn_vEnterTransitionCriticalSection(void);
@@ -109,31 +124,36 @@ void FIL_fn_vSaveJPGInFile(char *szFileName, GLI_tdstPicture *p_stPicture);
 void FIL_fn_vSavePNGInFile(char *szFileName, GLI_tdstPicture *p_stPicture);
 void FIL_fn_vSaveGFInFile(char *szFileName, GLI_tdstPicture *p_stPicture);
 
-/* Texture Direct3D associée à une texture du moteur (champ p_stSpecParam) */
+/* Texture Direct3D associée à une texture du moteur (champ p_stSpecParam)
+ * EN: Direct3D texture associated with an engine texture (p_stSpecParam field) */
 #define GLI_M_p_stDX8Texture(p_stTexture) (*(IDirect3DTexture8 **)&(p_stTexture)->p_stSpecParam)
 
-/* ==== Erreurs, capacités, réglages ======================================================================= */
+/* ==== Erreurs, capacités, réglages =======================================================================
+ * EN: ==== Errors, capabilities, settings ===================================================================== */
 
-/* 0xff050 : texte de l'erreur Direct3D (rangé dans un tampon global, non affiché) */
+/* 0xff050 : texte de l'erreur Direct3D (rangé dans un tampon global, non affiché)
+ * EN: Direct3D error text (stored in a global buffer, not displayed) */
 void GLI_DRV_fn_vDX8Error(ubiS32 hResult)
 {
     D3DXGetErrorStringA(hResult, GLI_DX8_g_szErrorString, GLI_C_ulDX8ErrorStringSize);
 }
 
-/* 0xffd40 : transformation et éclairage par le matériel demandés */
+/* 0xffd40 : transformation et éclairage par le matériel demandés | EN: hardware transform and lighting requested */
 ubiS8 GLIDX8_fnc_IsTnLHardware(void)
 {
     return (ubiS8)GLI_g_stDisplayModeConfig.bTnLWanted;
 }
 
-/* 0xec060 : le format de texture est-il accepté par l'adaptateur ? */
+/* 0xec060 : le format de texture est-il accepté par l'adaptateur ?
+ * EN: is the texture format accepted by the adapter? */
 ubiU8 GLI_fn_bIsPixelFormatAvailable(ubiU32 eFormat)
 {
     return IDirect3D8_CheckDeviceFormat(GLI_DX8_g_p_stD3D, GLI_g_stDisplayModeConfig.lAdapter, D3DDEVTYPE_HAL,
                                         GLI_DX8_g_eAdapterFormat, 0, D3DRTYPE_TEXTURE, eFormat) == D3D_OK;
 }
 
-/* 0xffee0 : identifiant de l'adaptateur (GUID) lu dans une chaîne « XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX » */
+/* 0xffee0 : identifiant de l'adaptateur (GUID) lu dans une chaîne « XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX »
+ * EN: adapter identifier (GUID) read from a "XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" string */
 void GLI_fn_vSetAdapterIdentifierByName(char *szName)
 {
     ubiU32 ulData1, ulData2, ulData3, a8_ulData4[8];
@@ -149,7 +169,8 @@ void GLI_fn_vSetAdapterIdentifierByName(char *szName)
         p_stId->a8_ucData4[i] = (ubiU8)a8_ulData4[i];
 }
 
-/* 0xff0b0 : filtrage entre niveaux de mip-map : linéaire en mode trilinéaire, sinon au plus proche */
+/* 0xff0b0 : filtrage entre niveaux de mip-map : linéaire en mode trilinéaire, sinon au plus proche
+ * EN: filtering between mip-map levels: linear in trilinear mode, otherwise nearest */
 void GLI_DRV_fn_vSetMipMapOn(void)
 {
     if (GLI_g_stDisplayModeConfig.bTriLinearWanted != 0)
@@ -164,7 +185,8 @@ void GLI_DRV_fn_vSetMipMapOff(void)
     IDirect3DDevice8_SetTextureStageState(GLI_DX8_g_p_stDevice, 0, D3DTSS_MIPFILTER, D3DTEXF_NONE);
 }
 
-/* 0xff350 : la capture d'écran « SnapShot\<nom>.<extension> » existe-t-elle ? */
+/* 0xff350 : la capture d'écran « SnapShot\<nom>.<extension> » existe-t-elle ?
+ * EN: does the screenshot "SnapShot\<nom>.<extension>" exist? */
 ubiU8 GLI_IsThisPictureExist(char *szName)
 {
     char szPath[256];
@@ -173,7 +195,8 @@ ubiU8 GLI_IsThisPictureExist(char *szName)
     return FIL_fn_bIsFileExist(szPath) != 0;
 }
 
-/* 0x1200e0 : supprime le nuanceur de sommets du pilote (GLI_g_bDriverIsOpen en est la poignée) */
+/* 0x1200e0 : supprime le nuanceur de sommets du pilote (GLI_g_bDriverIsOpen en est la poignée)
+ * EN: delete the driver's vertex shader (GLI_g_bDriverIsOpen is its handle) */
 void GLI_vCleanAllSpecificData(void)
 {
     if (GLI_g_bDriverIsOpen != 0) {
@@ -182,9 +205,11 @@ void GLI_vCleanAllSpecificData(void)
     }
 }
 
-/* ==== Scène, profondeur, découpe ========================================================================= */
+/* ==== Scène, profondeur, découpe =========================================================================
+ * EN: ==== Scene, depth, clipping ============================================================================= */
 
-/* 0xfb200 : début de scène : écriture dans le tampon de profondeur rétablie */
+/* 0xfb200 : début de scène : écriture dans le tampon de profondeur rétablie
+ * EN: scene start: depth buffer writes restored */
 ACP_tdxBool GLI_DRV_bBeginScene(void)
 {
     if (GLI_DX8_g_stRenderStates.ulZWriteEnable != 1) {
@@ -195,7 +220,8 @@ ACP_tdxBool GLI_DRV_bBeginScene(void)
     return 1;
 }
 
-/* 0x10f840 : rétablit le test de profondeur mémorisé par GLI_vDisableDepthTest */
+/* 0x10f840 : rétablit le test de profondeur mémorisé par GLI_vDisableDepthTest
+ * EN: restore the depth test saved by GLI_vDisableDepthTest */
 void GLI_vEnableDepthTest(void)
 {
     GLI_vEndWorldSprites();
@@ -205,7 +231,7 @@ void GLI_vEnableDepthTest(void)
     }
 }
 
-/* 0x10f8e0 : mémorise puis coupe le test de profondeur */
+/* 0x10f8e0 : mémorise puis coupe le test de profondeur | EN: save then disable the depth test */
 void GLI_vDisableDepthTest(void)
 {
     GLI_vEndWorldSprites();
@@ -216,7 +242,8 @@ void GLI_vDisableDepthTest(void)
     }
 }
 
-/* 0x115ab0 : zone de dessin Direct3D = rectangle de découpe de la fenêtre, profondeur de 0 à 1 */
+/* 0x115ab0 : zone de dessin Direct3D = rectangle de découpe de la fenêtre, profondeur de 0 à 1
+ * EN: Direct3D drawing area = window clipping rectangle, depth from 0 to 1 */
 void GLI_DRV_fn_vSetClipping(GLD_tdstViewportAttributes *p_stVpt)
 {
     DX8_tdstViewport stViewport;
@@ -230,7 +257,8 @@ void GLI_DRV_fn_vSetClipping(GLD_tdstViewportAttributes *p_stVpt)
     IDirect3DDevice8_SetViewport(GLI_DX8_g_p_stDevice, &stViewport);
 }
 
-/* ==== Tampon stencil (volumes d'ombre) =================================================================== */
+/* ==== Tampon stencil (volumes d'ombre) ===================================================================
+ * EN: ==== Stencil buffer (shadow volumes) ==================================================================== */
 
 /* 0x115510 */
 void GLI_fn_vResetStencil(void)
@@ -238,7 +266,8 @@ void GLI_fn_vResetStencil(void)
     IDirect3DDevice8_SetRenderState(GLI_DX8_g_p_stDevice, D3DRS_STENCILENABLE, 0);
 }
 
-/* 0x115580 : stencil toujours écrit avec la valeur de référence (mélange coupé) */
+/* 0x115580 : stencil toujours écrit avec la valeur de référence (mélange coupé)
+ * EN: stencil always written with the reference value (blending off) */
 void GLI_fn_vSetStencil(void)
 {
     if (GLI_DX8_g_stRenderStates.ulAlphaBlendEnable != 0) {
@@ -257,7 +286,8 @@ void GLI_fn_vClearStencilBuffer(void)
     IDirect3DDevice8_Clear(GLI_DX8_g_p_stDevice, 0, NULL, D3DCLEAR_STENCIL, 0, 0.0f, GLI_C_ulStencilClearValue);
 }
 
-/* 0x114fd0 : faces arrière des volumes d'ombre : décrémentent le stencil */
+/* 0x114fd0 : faces arrière des volumes d'ombre : décrémentent le stencil
+ * EN: back faces of the shadow volumes: decrement the stencil */
 void GLI_fn_vDisplayShadowVolumeWithStencil_SetBackFaces(GLD_tdstViewportAttributes *p_stVpt)
 {
     (void)p_stVpt;
@@ -268,9 +298,11 @@ void GLI_fn_vDisplayShadowVolumeWithStencil_SetBackFaces(GLD_tdstViewportAttribu
     }
 }
 
-/* ==== Textures de rendu et de copie ===================================================================== */
+/* ==== Textures de rendu et de copie =====================================================================
+ * EN: ==== Render and copy textures ========================================================================== */
 
-/* 0xee010 : fin du rendu dans une texture : retour au tampon d'image et au tampon de profondeur */
+/* 0xee010 : fin du rendu dans une texture : retour au tampon d'image et au tampon de profondeur
+ * EN: end of rendering to a texture: back to the frame buffer and the depth buffer */
 void GLI_fn_vEndTextureRendering(void)
 {
     IDirect3DDevice8_EndScene(GLI_DX8_g_p_stDevice);
@@ -278,7 +310,8 @@ void GLI_fn_vEndTextureRendering(void)
     IDirect3DDevice8_BeginScene(GLI_DX8_g_p_stDevice);
 }
 
-/* 0xedec0 : libère les surfaces et la texture du rendu dans une texture */
+/* 0xedec0 : libère les surfaces et la texture du rendu dans une texture
+ * EN: free the surfaces and texture of render-to-texture */
 void GLI_fn_vFreeTextureForRendering(void)
 {
     if (GLI_DX8_g_p_stRenderTextureZBuffer != NULL) {
@@ -315,7 +348,8 @@ void GLI_xCreateTexture(GLI_tdstTexture **p_p_stTexture)
     TEX_vSetTextureQualityLevel(*p_p_stTexture, 20);
 }
 
-/* 0x12b3c0 : texture temporaire (canal mémoire 1) de la taille donnée */
+/* 0x12b3c0 : texture temporaire (canal mémoire 1) de la taille donnée
+ * EN: temporary texture (memory channel 1) of the given size */
 GLI_tdstTexture *GLI_pstCreateTemporaryTexture(ubiU16 uwHeight, ubiU16 uwWidth)
 {
     GLI_tdstTexture *p_stTexture = (GLI_tdstTexture *)HMU_fn_p_vMalloc(sizeof(GLI_tdstTexture), 1);
@@ -329,7 +363,7 @@ GLI_tdstTexture *GLI_pstCreateTemporaryTexture(ubiU16 uwHeight, ubiU16 uwWidth)
     return p_stTexture;
 }
 
-/* 0x12ab70 : matériau de capture d'écran et sa texture */
+/* 0x12ab70 : matériau de capture d'écran et sa texture | EN: screenshot material and its texture */
 void GLI_vDeleteSnapShotTexture(GLI_tdstMaterial *p_stMaterial)
 {
     GLI_tdstTexture *p_stTexture = GLI_Material_fn_stGetTexture(p_stMaterial, 0);
@@ -347,7 +381,8 @@ void GLI_vDeleteSnapShotTexture(GLI_tdstMaterial *p_stMaterial)
     GLI_xDeleteMaterial(p_stMaterial);
 }
 
-/* 0xfd230 : décharge les textures Direct3D du canal mémoire ucChannel */
+/* 0xfd230 : décharge les textures Direct3D du canal mémoire ucChannel
+ * EN: unload the Direct3D textures of memory channel ucChannel */
 void GLI_DRV_vUnLoadTexturesInChannel(ubiU8 ucChannel)
 {
     ubiS32 i;
@@ -374,7 +409,8 @@ void GLI_DRV_vUnLoadTexturesInChannel(ubiU8 ucChannel)
     }
 }
 
-/* ==== Lumières =========================================================================================== */
+/* ==== Lumières ===========================================================================================
+ * EN: ==== Lights ============================================================================================= */
 
 /* 0x103040 */
 void GLI_vCopyLight(GLI_tdstLight *p_stDst, GLI_tdstLight *p_stSrc)
@@ -382,13 +418,14 @@ void GLI_vCopyLight(GLI_tdstLight *p_stDst, GLI_tdstLight *p_stSrc)
     R3_MemMove(p_stDst, p_stSrc, sizeof(GLI_tdstLight));
 }
 
-/* 0x103570 : même activité pour toutes les lumières (personnage) */
+/* 0x103570 : même activité pour toutes les lumières (personnage) | EN: same activity for all lights (character) */
 void GLI_vResetTableOfActiveLightsForChar(ubiS8 cActive)
 {
     memset(GLI_g_a_ucLightActivityForChar, cActive, GLI_C_lMaxLightsInViewport);
 }
 
-/* 0x1029d0 : angles des cônes (petit, grand) et leurs tangentes de demi-angle */
+/* 0x1029d0 : angles des cônes (petit, grand) et leurs tangentes de demi-angle
+ * EN: cone angles (small, large) and their half-angle tangents */
 void GLI_vSetLightAlphas(GLI_tdstLight *p_stLight, MTH_tdxReal xLittleAlpha, MTH_tdxReal xBigAlpha)
 {
     p_stLight->xLittleAlpha = xLittleAlpha;
@@ -398,7 +435,9 @@ void GLI_vSetLightAlphas(GLI_tdstLight *p_stLight, MTH_tdxReal xLittleAlpha, MTH
 }
 
 /* 0x102510 : la sphère de l'objet courant touche-t-elle la portée de la lumière ? (vrai si l'objet n'a pas de
- * rayon) */
+ * rayon)
+ * EN: does the current object's sphere touch the light's range? (true if the object has no
+ * radius) */
 ACP_tdxBool GLI_bIsObjectIntersectWithHotSpotLight(GLI_tdstLight *p_stLight)
 {
     GLI_tdstInternalGlobalValues *p_stGlobals = GLI_BIG_GLOBALS;
@@ -414,7 +453,8 @@ ACP_tdxBool GLI_bIsObjectIntersectWithHotSpotLight(GLI_tdstLight *p_stLight)
     return xDistance < p_stLight->xFar + GLI_BIG_GLOBALS->xCurrentObjectRadius;
 }
 
-/* 0x128870 : intensité des modificateurs (mémorisée aussi dans une globale) */
+/* 0x128870 : intensité des modificateurs (mémorisée aussi dans une globale)
+ * EN: intensity of the modifiers (also stored in a global) */
 void GLI_vSetModifierIntensity(ubiU32 ulIntensity, ubiU32 ulIntensity2)
 {
     GLI_tdstInternalGlobalValues *p_stGlobals = GLI_BIG_GLOBALS;
@@ -426,13 +466,17 @@ void GLI_vSetModifierIntensity(ubiU32 ulIntensity, ubiU32 ulIntensity2)
     GLI_BIG_GLOBALS->ulModifierIntensity2 = ulIntensity2;
 }
 
-/* ==== Vague 4, suite : capacités, matrices monde, fichier des textures ================================= */
+/* ==== Vague 4, suite : capacités, matrices monde, fichier des textures =================================
+ * EN: ==== Wave 4, continued: capabilities, world matrices, textures file ==================================== */
 
-#define GLI_C_ulInsertCDStyle 0x40035u          /* boîte « réessayer / annuler », au premier plan */
+#define GLI_C_ulInsertCDStyle 0x40035u          /* boîte « réessayer / annuler », au premier plan
+                                                 * EN: "retry / cancel" box, in the foreground */
 #define GLI_C_lMessageBoxCancel 2               /* IDCANCEL */
 
 /* 0xec110 : capacités de l'adaptateur : correction de perspective, nombre de flux, et effets disponibles (eau,
- * reflets de lumière, chaleur) */
+ * reflets de lumière, chaleur)
+ * EN: adapter capabilities: perspective correction, number of streams, and available effects (water,
+ * light reflections, heat) */
 void *GLI_DX8_fn_hGetDriverCaps(void)
 {
     DX8_tdstCaps stCaps;
@@ -455,7 +499,9 @@ void *GLI_DX8_fn_hGetDriverCaps(void)
 }
 
 /* 0x1167c0 : enregistre une matrice monde (l'identité si p_stMatrix est nul) dans les blocs de la liste de tri ;
- * un bloc plein passe au suivant, alloué au besoin */
+ * un bloc plein passe au suivant, alloué au besoin
+ * EN: record a world matrix (identity if p_stMatrix is null) in the sort list blocks;
+ * a full block moves to the next, allocated as needed */
 void GLI_DX8_vRegisterD3DWorldMatrix(GLI_tdstD3DMatrix *p_stMatrix)
 {
     GLI_tdstZListe *p_stList = GLI_BIG_GLOBALS->p_stZList;
@@ -484,7 +530,9 @@ void GLI_DX8_vRegisterD3DWorldMatrix(GLI_tdstD3DMatrix *p_stMatrix)
 }
 
 /* 0x12b570 : ouvre le fichier concaténé des textures ; à défaut, le cherche sur le CD (« <CD>\<nom> ») et
- * réclame le CD jusqu'à l'obtenir (annuler : fin du programme). szName est modifié puis rétabli. */
+ * réclame le CD jusqu'à l'obtenir (annuler : fin du programme). szName est modifié puis rétabli.
+ * EN: open the concatenated textures file; failing that, look for it on the CD ("<CD>\<nom>") and
+ * ask for the CD until it is obtained (cancel: end of the program). szName is modified then restored. */
 void GLI_fn_vOpenBigFileTextures(char *szName)
 {
     char szSavedName[280];
@@ -506,11 +554,13 @@ void GLI_fn_vOpenBigFileTextures(char *szName)
     GAM_fn_vLeaveTransitionCriticalSection();
 }
 
-/* ==== Effacements, capture d'écran ======================================================================= */
+/* ==== Effacements, capture d'écran =======================================================================
+ * EN: ==== Clears, screenshot ================================================================================= */
 
 #define GLI_C_ulAllColorChannels 7              /* D3DCOLORWRITEENABLE_RED | GREEN | BLUE */
 
-/* Écriture des composantes rouge, vert, bleu rétablie après un effacement */
+/* Écriture des composantes rouge, vert, bleu rétablie après un effacement
+ * EN: Writing of the red, green, blue components restored after a clear */
 static void GLI_fn_vRestoreColorWrite(void)
 {
     if (GLI_DX8_g_stRenderStates.ulColorWriteEnable != GLI_C_ulAllColorChannels) {
@@ -519,7 +569,8 @@ static void GLI_fn_vRestoreColorWrite(void)
     }
 }
 
-/* 0x100d10 : efface le tampon de profondeur (et le stencil s'il existe) ; la région demandée est ignorée */
+/* 0x100d10 : efface le tampon de profondeur (et le stencil s'il existe) ; la région demandée est ignorée
+ * EN: clear the depth buffer (and the stencil if it exists); the requested region is ignored */
 void GLI_ClearZBufferRegion(ubiS32 lLeft, ubiS32 lTop, ubiS32 lRight, ubiS32 lBottom)
 {
     (void)lLeft;
@@ -535,7 +586,9 @@ void GLI_ClearZBufferRegion(ubiS32 lLeft, ubiS32 lTop, ubiS32 lRight, ubiS32 lBo
 }
 
 /* 0x100e00 : efface le tampon de profondeur et/ou l'image (couleur ARGB passée en ABGR sans alpha), et le stencil
- * s'il existe */
+ * s'il existe
+ * EN: clear the depth buffer and/or the image (ARGB color passed as ABGR without alpha), and the stencil
+ * if it exists */
 void GLI_DRV_vClearDevice(ubiS32 bZBuffer, ubiS32 bColor, ubiU32 ulColor)
 {
     ubiU32 ulFlags, ulSwappedColor;
@@ -549,7 +602,8 @@ void GLI_DRV_vClearDevice(ubiS32 bZBuffer, ubiS32 bColor, ubiU32 ulColor)
     GLI_fn_vRestoreColorWrite();
 }
 
-/* 0xff230 : enregistre l'image capturée dans « SnapShot\<nom>.<extension> », au format de l'extension */
+/* 0xff230 : enregistre l'image capturée dans « SnapShot\<nom>.<extension> », au format de l'extension
+ * EN: save the captured image in "SnapShot\<nom>.<extension>", in the format of the extension */
 void GLI_vSavePicture(char *szName)
 {
     char szPath[256];
@@ -565,14 +619,17 @@ void GLI_vSavePicture(char *szName)
         FIL_fn_vSaveGFInFile(szPath, &GLI_g_stPicture);
 }
 
-/* ==== Fin du pilote, objets, pluie, volumes d'ombre ===================================================== */
+/* ==== Fin du pilote, objets, pluie, volumes d'ombre =====================================================
+ * EN: ==== Driver shutdown, objects, rain, shadow volumes ==================================================== */
 
-#define GLI_C_ulRainVertexSize 24               /* position, couleur, coordonnées de texture */
+#define GLI_C_ulRainVertexSize 24               /* position, couleur, coordonnées de texture
+                                                 * EN: position, color, texture coordinates */
 #define GLI_C_ulRainFVF 0x142u                  /* D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1 */
 #define D3DPT_TRIANGLELIST 4
 #define D3DLOCK_DISCARD 0x2000u
 
-/* Copie à la façon de CodeWarrior : tailles 1, 2, 4 et 8 en une lecture, les autres par BlockMoveData */
+/* Copie à la façon de CodeWarrior : tailles 1, 2, 4 et 8 en une lecture, les autres par BlockMoveData
+ * EN: CodeWarrior-style copy: sizes 1, 2, 4 and 8 in a single read, the others through BlockMoveData */
 static void GLI_fn_vCopyBlock(void *p_vDst, const void *p_vSrc, ubiS32 lSize)
 {
     switch (lSize) {
@@ -588,7 +645,9 @@ static void GLI_fn_vCopyBlock(void *p_vDst, const void *p_vSrc, ubiS32 lSize)
 }
 
 /* 0x101260 : fin de scène, libération du tampon d'image, des textures posées, du périphérique et de Direct3D.
- * Rend le compte de références laissé par la dernière libération. */
+ * Rend le compte de références laissé par la dernière libération.
+ * EN: end of scene, release of the frame buffer, of the set textures, of the device and of Direct3D.
+ * Returns the reference count left by the last release. */
 ubiU32 GLI_fn_hRelease3DEnvironment(void)
 {
     if (GLI_DX8_g_p_stDevice != NULL)
@@ -610,7 +669,9 @@ ubiU32 GLI_fn_hRelease3DEnvironment(void)
 }
 
 /* 0x100340 : avant la fin du niveau : flux de sommets détachés, tampons des objets libérés (sauf ceux du bloc
- * de transition gardés pour la transition en cours), puis fin des effets eau, herbe, feu */
+ * de transition gardés pour la transition en cours), puis fin des effets eau, herbe, feu
+ * EN: before the level ends: vertex streams detached, object buffers freed (except those of the transition
+ * block kept for the transition in progress), then end of the water, grass, fire effects */
 void GLI_fn_vHandleArrayOfGeometricBeforeEnding(void)
 {
     GEO_tdstGeometricObject **p_p_stObj = GLI_g_d_p_stTransitionObjects;
@@ -631,9 +692,11 @@ void GLI_fn_vHandleArrayOfGeometricBeforeEnding(void)
     FireFx_vDesinit();
 }
 
-/* 0x111e60 : fin du dessin de la pluie : tampon de sommets rendu, gouttes (quads) dessinées s'il y en a */
+/* 0x111e60 : fin du dessin de la pluie : tampon de sommets rendu, gouttes (quads) dessinées s'il y en a
+ * EN: end of rain drawing: vertex buffer returned, drops (quads) drawn if there are any */
 #ifdef R3_NATIVE
-void R3D_vRainDrawn(ubiU32 ulNbDrops);    /* port/glue/d3d8.c : intensité de la pluie (gouttes sur l'objectif) */
+void R3D_vRainDrawn(ubiU32 ulNbDrops);    /* port/glue/d3d8.c : intensité de la pluie (gouttes sur l'objectif)
+                                           * EN: port/glue/d3d8.c: rain intensity (drops on the lens) */
 #define GLI_M_vRainDrawn(ulNb) R3D_vRainDrawn(ulNb)
 #else
 #define GLI_M_vRainDrawn(ulNb)
@@ -655,7 +718,8 @@ void GLI_v_StopDrawingRain(GLD_tdstViewportAttributes *p_stVpt)
     GLI_g_ulNbRainVertices = 0;
 }
 
-/* 0x11a180 : recopie les triangles (index 16 bits) dans le tampon d'index des volumes d'ombre */
+/* 0x11a180 : recopie les triangles (index 16 bits) dans le tampon d'index des volumes d'ombre
+ * EN: copy the triangles (16-bit indices) into the shadow volume index buffer */
 void GLI_vUpdateIndexBufferForShadowVol(IDirect3DIndexBuffer8 *p_stIndexBuffer, GEO_tdstTripledIndex *d_stTriangles,
                                         ubiU32 ulNbTriangles)
 {
@@ -672,20 +736,23 @@ void GLI_vUpdateIndexBufferForShadowVol(IDirect3DIndexBuffer8 *p_stIndexBuffer, 
         GLI_DRV_fn_vDX8Error(hResult);
 }
 
-/* 0x11a300 0x11a7d0 (GLI_DX8_vFreeVertexBufferForShadowVol, même code) : libère le tampon */
+/* 0x11a300 0x11a7d0 (GLI_DX8_vFreeVertexBufferForShadowVol, même code) : libère le tampon
+ * EN: (GLI_DX8_vFreeVertexBufferForShadowVol, same code): free the buffer */
 void GLI_DX8_vFreeIndexBufferForShadowVol(IDirect3DIndexBuffer8 *p_stIndexBuffer)
 {
     IDirect3DIndexBuffer8_Release(p_stIndexBuffer);
 }
 
-/* 0x11a390 : tampon d'index (16 bits) pour ulNbTriangles triangles de volumes d'ombre (NULL en cas d'échec) */
+/* 0x11a390 : tampon d'index (16 bits) pour ulNbTriangles triangles de volumes d'ombre (NULL en cas d'échec)
+ * EN: index buffer (16 bits) for ulNbTriangles shadow volume triangles (NULL on failure) */
 IDirect3DIndexBuffer8 *GLI_lpCreateIndexBufferForShadowVol(ubiU32 ulNbTriangles)
 {
     IDirect3DIndexBuffer8 *p_stIndexBuffer;
     ubiU32 ulUsage = 0x200;                     /* D3DUSAGE_WRITEONLY */
     DX8_HRESULT hResult;
 
-    if (!GLIDX8_fnc_IsTnLHardware())     /* traitement logiciel des sommets sans T&L matériel */
+    if (!GLIDX8_fnc_IsTnLHardware())     /* traitement logiciel des sommets sans T&L matériel
+                                          * EN: software vertex processing without hardware T&L */
         ulUsage |= 0x10;                        /* D3DUSAGE_SOFTWAREPROCESSING */
     hResult = IDirect3DDevice8_CreateIndexBuffer(GLI_DX8_g_p_stDevice, ulNbTriangles * sizeof(GEO_tdstTripledIndex),
                                                  ulUsage, 101 /* D3DFMT_INDEX16 */, 2 /* D3DPOOL_SYSTEMMEM */,
@@ -697,14 +764,16 @@ IDirect3DIndexBuffer8 *GLI_lpCreateIndexBufferForShadowVol(ubiU32 ulNbTriangles)
     return p_stIndexBuffer;
 }
 
-/* 0x11a860 : tampon de sommets (positions seules) pour ulNbVertices sommets de volumes d'ombre */
+/* 0x11a860 : tampon de sommets (positions seules) pour ulNbVertices sommets de volumes d'ombre
+ * EN: vertex buffer (positions only) for ulNbVertices shadow volume vertices */
 IDirect3DVertexBuffer8 *GLI_lpCreateVertexBufferForShadowVol(ubiU32 ulNbVertices)
 {
     IDirect3DVertexBuffer8 *p_stVertexBuffer;
     ubiU32 ulUsage = 0x208;                     /* D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC */
     DX8_HRESULT hResult;
 
-    if (!GLIDX8_fnc_IsTnLHardware())     /* traitement logiciel des sommets sans T&L matériel */
+    if (!GLIDX8_fnc_IsTnLHardware())     /* traitement logiciel des sommets sans T&L matériel
+                                          * EN: software vertex processing without hardware T&L */
         ulUsage |= 0x10;                        /* D3DUSAGE_SOFTWAREPROCESSING */
     hResult = IDirect3DDevice8_CreateVertexBuffer(GLI_DX8_g_p_stDevice, ulNbVertices * sizeof(MTH3D_tdstVector),
                                                   ulUsage, 2 /* D3DFVF_XYZ */, 0 /* D3DPOOL_DEFAULT */,
@@ -716,9 +785,11 @@ IDirect3DVertexBuffer8 *GLI_lpCreateVertexBufferForShadowVol(ubiU32 ulNbVertices
     return p_stVertexBuffer;
 }
 
-/* ==== Volumes d'ombre au stencil, moteur de sprites ====================================================== */
+/* ==== Volumes d'ombre au stencil, moteur de sprites ======================================================
+ * EN: ==== Stencil shadow volumes, sprite engine ============================================================== */
 
-#define GLI_C_ulShadowVolumeBufferSize 5000     /* sommets / triangles des tampons de volumes d'ombre */
+#define GLI_C_ulShadowVolumeBufferSize 5000     /* sommets / triangles des tampons de volumes d'ombre
+                                                 * EN: vertices / triangles of the shadow volume buffers */
 #define GLI_C_ulStencilShadowDrawRef 126
 #define D3DBLEND_ZERO 1
 #define D3DBLEND_ONE 2
@@ -726,7 +797,8 @@ IDirect3DVertexBuffer8 *GLI_lpCreateVertexBufferForShadowVol(ubiU32 ulNbVertices
 #define D3DSTENCILOP_KEEP 1
 #define D3DSHADE_GOURAUD 2
 
-/* 0x114e20 : dessin des volumes d'ombre dans le stencil seulement (ni profondeur ni couleur écrites) */
+/* 0x114e20 : dessin des volumes d'ombre dans le stencil seulement (ni profondeur ni couleur écrites)
+ * EN: drawing of shadow volumes into the stencil only (neither depth nor color written) */
 void GLI_fn_vDisplayShadowVolumeWithStencil_SetDrawing(GLD_tdstViewportAttributes *p_stVpt)
 {
     (void)p_stVpt;
@@ -751,7 +823,8 @@ void GLI_fn_vDisplayShadowVolumeWithStencil_SetDrawing(GLD_tdstViewportAttribute
     IDirect3DDevice8_SetRenderState(GLI_DX8_g_p_stDevice, D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
 }
 
-/* 0x1153b0 : fin des volumes d'ombre : stencil coupé, profondeur écrite, mélange coupé, faces arrière cachées */
+/* 0x1153b0 : fin des volumes d'ombre : stencil coupé, profondeur écrite, mélange coupé, faces arrière cachées
+ * EN: end of shadow volumes: stencil off, depth written, blending off, back faces culled */
 void GLI_fn_vDisableStencil(GLD_tdstViewportAttributes *p_stVpt)
 {
     (void)p_stVpt;
@@ -772,7 +845,9 @@ void GLI_fn_vDisableStencil(GLD_tdstViewportAttributes *p_stVpt)
 }
 
 /* 0x115850 : dessine un volume d'ombre (triangles indexés) avec sa matrice monde ; les tampons sont créés au
- * premier appel et ne sont remplis que si le volume y tient */
+ * premier appel et ne sont remplis que si le volume y tient
+ * EN: draw a shadow volume (indexed triangles) with its world matrix; the buffers are created on the
+ * first call and are only filled if the volume fits in them */
 void GLI_fn_vDrawShadowVolumePrimitive(MTH4D_tdstMatrix *p_stMatrix, MTH3D_tdstVector *d_stVertices,
                                        ubiU32 ulNbVertices, void *d_stTriangles, ubiU32 ulNbTriangles)
 {
@@ -796,7 +871,8 @@ void GLI_fn_vDrawShadowVolumePrimitive(MTH4D_tdstMatrix *p_stMatrix, MTH3D_tdstV
                                           ulNbTriangles);
 }
 
-/* 0x10f230 : libère les tampons du moteur de sprites et remet ses compteurs à zéro */
+/* 0x10f230 : libère les tampons du moteur de sprites et remet ses compteurs à zéro
+ * EN: free the sprite engine buffers and reset its counters to zero */
 void GLI_DX8_DesInitSpriteEngine(void)
 {
     IDirect3DVertexBuffer8_Release(GLI_g_p_stSpriteVertexBuffer);
@@ -821,12 +897,13 @@ void GLI_DX8_DesInitSpriteEngine(void)
     GLI_g_ulSpriteEngineUnknown5d0 = 0;
 }
 
-#define GLI_C_ulMaxVB3DVertices 4000          /* tampon 3D des sprites du monde */
-#define GLI_C_ulMaxSprite2Vertices 64           /* second tampon de sprites */
+#define GLI_C_ulMaxVB3DVertices 4000          /* tampon 3D des sprites du monde | EN: 3D buffer of world sprites */
+#define GLI_C_ulMaxSprite2Vertices 64           /* second tampon de sprites | EN: second sprite buffer */
 #define GLI_C_ulSprite2DFVF 0x144u              /* D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1 */
 #define GLI_C_ulVertex3DFVFDx8 0x142u           /* D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1 */
 
-#define GLI_C_ulNbSpriteQuads 1000             /* quads du tampon d'index créé ici */
+#define GLI_C_ulNbSpriteQuads 1000             /* quads du tampon d'index créé ici
+                                                * EN: quads of the index buffer created here */
 
 extern ubiU32 GLI_g_ulNbSprite2Vertices;
 
@@ -834,7 +911,10 @@ IDirect3DIndexBuffer8 *GLI_lpCreateVertexBufferIndexArrayForSpriteGenQuads(ubiU3
 
 /* 0x10f380 : crée les tampons du moteur de sprites (sommets 3D, sprites 2D, second tampon de sprites), remet les
  * compteurs à zéro, initialise profondeur et 1/w des 1000 sommets de sprites 2D ; tampon d'index des quads créé au
- * besoin. Arrêt à la première erreur. */
+ * besoin. Arrêt à la première erreur.
+ * EN: create the sprite engine buffers (3D vertices, 2D sprites, second sprite buffer), reset the
+ * counters to zero, initialize depth and 1/w of the 1000 2D sprite vertices; quad index buffer created as
+ * needed. Stops at the first error. */
 void GLI_DX8_InitSpriteEngine(void)
 {
     ubiU32 ulUsage = 0x208;                     /* D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC */
@@ -842,7 +922,8 @@ void GLI_DX8_InitSpriteEngine(void)
     DX8_HRESULT hResult;
     ubiU32 i;
 
-    if (!GLIDX8_fnc_IsTnLHardware())     /* traitement logiciel des sommets sans T&L matériel */
+    if (!GLIDX8_fnc_IsTnLHardware())     /* traitement logiciel des sommets sans T&L matériel
+                                          * EN: software vertex processing without hardware T&L */
         ulUsage |= 0x10;                        /* D3DUSAGE_SOFTWAREPROCESSING */
     hResult = IDirect3DDevice8_CreateVertexBuffer(GLI_DX8_g_p_stDevice,
                                                   GLI_C_ulMaxVB3DVertices * sizeof(GLI_tdstVertex3D), ulUsage,
@@ -898,7 +979,8 @@ void GLI_DX8_InitSpriteEngine(void)
         GLI_g_p_stQuadIndexBuffer = GLI_lpCreateVertexBufferIndexArrayForSpriteGenQuads(GLI_C_ulNbSpriteQuads);
 }
 
-/* ==== Surfaces de copie, mode des textures, effet sinusoïdal ============================================= */
+/* ==== Surfaces de copie, mode des textures, effet sinusoïdal =============================================
+ * EN: ==== Copy surfaces, texture mode, sine effect ========================================================== */
 
 #define D3DLOCK_NOSYSLOCK 0x800u
 #define GL_RGBA 0x1908u
@@ -916,7 +998,8 @@ static void GLI_fn_vSetPixelComponent(GLD_tdstPixelComponent *p_stComponent, ubi
     p_stComponent->ulMask = ulMask;
 }
 
-/* 0xeea10 : format de pixel de la texture d'une surface de copie (32 bits xRVB ou 16 bits RVB 5-6-5) */
+/* 0xeea10 : format de pixel de la texture d'une surface de copie (32 bits xRVB ou 16 bits RVB 5-6-5)
+ * EN: pixel format of a copy surface texture (32-bit xRGB or 16-bit RGB 5-6-5) */
 void GLI_fn_vGetSurfacePixelFormat(void *p_vSurface, GLD_stPixelFormat *p_stFormat)
 {
     GLI_tdstSurfaceForBlit *p_stSurface = (GLI_tdstSurfaceForBlit *)p_vSurface;
@@ -938,13 +1021,15 @@ void GLI_fn_vGetSurfacePixelFormat(void *p_vSurface, GLD_stPixelFormat *p_stForm
         p_stFormat->ulPixelMask = 0xFFFFu;
         p_stFormat->lBytesPerPixel = 2;
         GLI_fn_vSetPixelComponent(&p_stFormat->stRed, 5, 11, 0xF800u);
-        GLI_fn_vSetPixelComponent(&p_stFormat->stGreen, 6, 5, 0xF7E0u);   /* sic : 0x07E0 attendu */
+        GLI_fn_vSetPixelComponent(&p_stFormat->stGreen, 6, 5, 0xF7E0u);   /* sic : 0x07E0 attendu
+                                                                           * EN: sic: 0x07E0 expected */
         GLI_fn_vSetPixelComponent(&p_stFormat->stBlue, 5, 0, 0x001Fu);
         GLI_fn_vSetPixelComponent(&p_stFormat->stAlpha, 0, 0, 0);
     }
 }
 
-/* 0xeecb0 : verrouille la texture de la surface ; rend l'image en mémoire (NULL si le verrouillage échoue) */
+/* 0xeecb0 : verrouille la texture de la surface ; rend l'image en mémoire (NULL si le verrouillage échoue)
+ * EN: lock the surface texture; returns the image in memory (NULL if the lock fails) */
 void *GLI_fn_p_vLockSurfaceForBlit(void *p_vSurface)
 {
     GLI_tdstSurfaceForBlit *p_stSurface = (GLI_tdstSurfaceForBlit *)p_vSurface;
@@ -955,7 +1040,8 @@ void *GLI_fn_p_vLockSurfaceForBlit(void *p_vSurface)
     return p_stSurface->p_vBuffer;
 }
 
-/* 0xeeba0 : recopie l'image en mémoire, mise à l'échelle, dans la texture, puis la déverrouille */
+/* 0xeeba0 : recopie l'image en mémoire, mise à l'échelle, dans la texture, puis la déverrouille
+ * EN: copy the in-memory image, scaled, into the texture, then unlock it */
 void GLI_fn_vUnLockSurfaceForBlit(void *p_vSurface, void **p_p_vBuffer)
 {
     GLI_tdstSurfaceForBlit *p_stSurface = (GLI_tdstSurfaceForBlit *)p_vSurface;
@@ -972,7 +1058,8 @@ void GLI_fn_vUnLockSurfaceForBlit(void *p_vSurface, void **p_p_vBuffer)
     *p_p_vBuffer = NULL;
 }
 
-/* 0xeed50 : libère la surface de copie (texture, image en mémoire, structure) */
+/* 0xeed50 : libère la surface de copie (texture, image en mémoire, structure)
+ * EN: free the copy surface (texture, in-memory image, structure) */
 void GLI_fn_vFreeSurfaceForBlit(void **p_p_vSurface)
 {
     GLI_tdstSurfaceForBlit *p_stSurface = (GLI_tdstSurfaceForBlit *)*p_p_vSurface;
@@ -983,7 +1070,8 @@ void GLI_fn_vFreeSurfaceForBlit(void **p_p_vSurface)
     *p_p_vSurface = NULL;
 }
 
-/* 0xfd350 : décharge toutes les textures Direct3D, puis reprend le tampon d'image et rouvre la scène */
+/* 0xfd350 : décharge toutes les textures Direct3D, puis reprend le tampon d'image et rouvre la scène
+ * EN: unload all Direct3D textures, then take back the frame buffer and reopen the scene */
 void GLI_DRV_vUnLoadTextures(void)
 {
     ubiS32 i;
@@ -1011,7 +1099,8 @@ void GLI_DRV_vUnLoadTextures(void)
     IDirect3DDevice8_BeginScene(GLI_DX8_g_p_stDevice);
 }
 
-/* 0x12b8b0 : paramètre de chargement des textures d'après le nom du mode (mémoire vidéo ou AGP) */
+/* 0x12b8b0 : paramètre de chargement des textures d'après le nom du mode (mémoire vidéo ou AGP)
+ * EN: texture loading parameter according to the mode name (video memory or AGP) */
 void GLI_vSetTextureMode(char *szMode)
 {
     if (stricmp(szMode, "Vram") == 0)
@@ -1033,9 +1122,11 @@ void GLI_vSetTextureMode(char *szMode)
 }
 
 #define GLI_C_lSinusTableSize 64
-#define GLI_C_dSinusTableStep 0x1.921fb6p-4     /* 2 pi / 64, arrondi en simple précision */
+#define GLI_C_dSinusTableStep 0x1.921fb6p-4     /* 2 pi / 64, arrondi en simple précision
+                                                 * EN: 2 pi / 64, rounded to single precision */
 
-/* 0x129b60 : effet sinusoïdal (plans d'eau) : table des cosinus (une seule fois), paramètres par défaut */
+/* 0x129b60 : effet sinusoïdal (plans d'eau) : table des cosinus (une seule fois), paramètres par défaut
+ * EN: sine effect (water surfaces): cosine table (only once), default parameters */
 void GLI_vInitWaterplaneModule(void)
 {
     GLI_g_xSinEffetBaseOff = (MTH_tdxReal)(3.0 * pow(2.0, 23.0));
@@ -1069,14 +1160,18 @@ void GLI_vInitWaterplaneModule(void)
     GLI_g_ucSinusEffectFlag = 0;
 }
 
-/* ==== Création des surfaces et de la texture de copie ==================================================== */
+/* ==== Création des surfaces et de la texture de copie ====================================================
+ * EN: ==== Creation of the surfaces and the copy texture ====================================================== */
 
 #define GLI_C_ulBlitTextureSize 512
 #define D3DPOOL_MANAGED 1
 
 /* 0xeedf0 : surface de copie : texture 512 x 512 (16 bits si demandé, sinon 32) et image en mémoire de
  * ulWidth x ulHeight ; rend la profondeur obtenue en bits (0 si format inconnu). *p_p_vSurface est NULL en cas
- * d'échec (la structure n'est alors pas libérée). */
+ * d'échec (la structure n'est alors pas libérée).
+ * EN: copy surface: 512 x 512 texture (16 bits if requested, otherwise 32) and in-memory image of
+ * ulWidth x ulHeight; returns the depth obtained in bits (0 if unknown format). *p_p_vSurface is NULL on
+ * failure (the structure is then not freed). */
 ubiU8 GLI_fn_ucAllocSurfaceForBlit(void **p_p_vSurface, ubiU32 ulWidth, ubiU32 ulHeight, ubiU8 ucBitsPerPixel)
 {
     GLI_tdstSurfaceForBlit *p_stSurface;
@@ -1109,7 +1204,8 @@ ubiU8 GLI_fn_ucAllocSurfaceForBlit(void **p_p_vSurface, ubiU32 ulWidth, ubiU32 u
     return (ubiU8)ulBits;
 }
 
-/* 0xee400 : texture de copie 512 x 512 au format du tampon d'image, et son matériau (créés au premier appel) */
+/* 0xee400 : texture de copie 512 x 512 au format du tampon d'image, et son matériau (créés au premier appel)
+ * EN: 512 x 512 copy texture in the frame buffer format, and its material (created on the first call) */
 void GLI_fn_vCreateTextureForBlit(void)
 {
     GEO_tdstColor stWhite = { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -1133,7 +1229,7 @@ void GLI_fn_vCreateTextureForBlit(void)
         GLI_g_p_stTextureForBlit->lHeight = GLI_C_ulBlitTextureSize;
         GLI_g_p_stTextureForBlit->lRealHeight = GLI_C_ulBlitTextureSize;
         GLI_xCreateMaterial(&GLI_g_p_stMaterialForBlit);
-        GLI_xSetMaterialType(GLI_g_p_stMaterialForBlit, 0xFFFFFFF7u /* tous les types sauf le bit 3 */);
+        GLI_xSetMaterialType(GLI_g_p_stMaterialForBlit, 0xFFFFFFF7u /* tous les types sauf le bit 3 | EN: all types except bit 3 */);
         GLI_xSetMaterialTexture(GLI_g_p_stMaterialForBlit, GLI_g_p_stTextureForBlit);
         GLI_Material_fn_lSetTextureOp(GLI_g_p_stMaterialForBlit, 0, GLI_C_ucTexOpModulate);
         GLI_xSetMaterialAmbientCoef(GLI_g_p_stMaterialForBlit, &stWhite);
@@ -1142,12 +1238,15 @@ void GLI_fn_vCreateTextureForBlit(void)
     GLI_g_p_stTextureForBlit->bIsAvailable = 1;
 }
 
-/* ==== Fondu d'entrée, capture chargée en texture ========================================================= */
+/* ==== Fondu d'entrée, capture chargée en texture =========================================================
+ * EN: ==== Fade-in, screenshot loaded as texture ============================================================== */
 
 #define GLI_C_eSynchroFade 254
 
 /* 0x125100 : fondu d'entrée de l'image de la surface sur ulNbSteps trames (moteur hors pause) : à chaque trame,
- * l'image est recopiée puis assombrie d'un rectangle noir de moins en moins opaque. Sans effet en pause. */
+ * l'image est recopiée puis assombrie d'un rectangle noir de moins en moins opaque. Sans effet en pause.
+ * EN: fade-in of the surface image over ulNbSteps frames (engine not paused): at each frame,
+ * the image is copied again then darkened by a less and less opaque black rectangle. No effect when paused. */
 void GLI_fn_vDoCompleteFadeIn(ubiU32 ulNbSteps, void *p_vSurface)
 {
     GLD_tdstViewportAttributes stViewport;
@@ -1192,7 +1291,9 @@ void GLI_fn_vDoCompleteFadeIn(ubiU32 ulNbSteps, void *p_vSurface)
 }
 
 /* Libère la texture n° 0 du matériau et sa texture Direct3D (existence de celle-ci vérifiée ou non, comme
- * l'original selon le cas) */
+ * l'original selon le cas)
+ * EN: Free texture #0 of the material and its Direct3D texture (the latter's existence checked or not, like
+ * the original depending on the case) */
 static void GLI_fn_vFreeMaterialTexture(GLI_tdstMaterial *p_stMaterial, ACP_tdxBool bCheckDX8Texture)
 {
     GLI_tdstTexture *p_stTexture = GLI_Material_fn_stGetTexture(p_stMaterial, 0);
@@ -1209,7 +1310,9 @@ static void GLI_fn_vFreeMaterialTexture(GLI_tdstMaterial *p_stMaterial, ACP_tdxB
 }
 
 /* 0x12a970 : charge une capture d'écran (fichier image) en texture du matériau *p_p_stMaterial (créé au besoin,
- * ancienne texture libérée) ; en cas d'échec, le matériau et sa texture sont détruits */
+ * ancienne texture libérée) ; en cas d'échec, le matériau et sa texture sont détruits
+ * EN: load a screenshot (image file) as the texture of material *p_p_stMaterial (created as needed,
+ * old texture freed); on failure, the material and its texture are destroyed */
 ACP_tdxBool GLI_bLoadSnapShotTexture(char *szFileName, GLI_tdstMaterial **p_p_stMaterial)
 {
     IDirect3DTexture8 *p_stDX8Texture = NULL;
@@ -1236,7 +1339,8 @@ ACP_tdxBool GLI_bLoadSnapShotTexture(char *szFileName, GLI_tdstMaterial **p_p_st
     uwDescWidth = (ubiU16)stDesc.ulWidth;
     p_stTexture = (GLI_tdstTexture *)HMU_fn_p_vMalloc(sizeof(GLI_tdstTexture), 1);
     memset(p_stTexture, 0, sizeof(GLI_tdstTexture));
-    /* comme GLI_pstCreateTemporaryTexture(largeur, hauteur) : les champs « Height » reçoivent la largeur */
+    /* comme GLI_pstCreateTemporaryTexture(largeur, hauteur) : les champs « Height » reçoivent la largeur
+     * EN: like GLI_pstCreateTemporaryTexture(largeur, hauteur): the "Height" fields receive the width */
     p_stTexture->lRealHeight = uwDescWidth;
     p_stTexture->lHeight = uwDescWidth;
     p_stTexture->lRealWidth = uwDescHeight;
@@ -1248,15 +1352,18 @@ ACP_tdxBool GLI_bLoadSnapShotTexture(char *szFileName, GLI_tdstMaterial **p_p_st
     return 1;
 }
 
-/* ==== Matériaux : multitexture, reflets ================================================================== */
+/* ==== Matériaux : multitexture, reflets ==================================================================
+ * EN: ==== Materials: multitexture, reflections =============================================================== */
 
-#define GLI_C_ucTexOpNone 255                   /* étage de texture inutilisé */
-#define GLI_C_ucTexOpReflection 9               /* étage de reflet (supposé) */
-#define GLI_C_ulReflectionType1 0x10u           /* bits de GEO_tdstGeometricObject.ulReflectionType */
+#define GLI_C_ucTexOpNone 255                   /* étage de texture inutilisé | EN: unused texture stage */
+#define GLI_C_ucTexOpReflection 9               /* étage de reflet (supposé) | EN: reflection stage (assumed) */
+#define GLI_C_ulReflectionType1 0x10u           /* bits de GEO_tdstGeometricObject.ulReflectionType
+                                                 * EN: bits of GEO_tdstGeometricObject.ulReflectionType */
 #define GLI_C_ulReflectionType2 0x20u
 #define GLI_C_ulReflectionHeat 0x08u
 
-/* 0x177460 : étages de multitexture remis à zéro : inutilisés, échelle et cosinus à 1, liste de coordonnées n° i */
+/* 0x177460 : étages de multitexture remis à zéro : inutilisés, échelle et cosinus à 1, liste de coordonnées n° i
+ * EN: multitexture stages reset: unused, scale and cosine at 1, coordinate list #i */
 void GLI_Material_fn_vInitMultiTexturePart(GLI_tdstMaterial *p_stMaterial)
 {
     GLI_tdstMultiTextureMaterial *p_stStage;
@@ -1276,7 +1383,8 @@ void GLI_Material_fn_vInitMultiTexturePart(GLI_tdstMaterial *p_stMaterial)
     }
 }
 
-/* Genre de reflet d'après le nom de la texture : 1 « _reflect1 », 2 « _reflect2 », 3 « _heatfx », 0 aucun */
+/* Genre de reflet d'après le nom de la texture : 1 « _reflect1 », 2 « _reflect2 », 3 « _heatfx », 0 aucun
+ * EN: Kind of reflection according to the texture name: 1 "_reflect1", 2 "_reflect2", 3 "_heatfx", 0 none */
 static ubiS32 GLI_fn_lGetReflectionKind(GLI_tdstTexture *p_stTexture)
 {
     char *szName = p_stTexture->a128_cFileName;
@@ -1293,7 +1401,9 @@ static ubiS32 GLI_fn_lGetReflectionKind(GLI_tdstTexture *p_stTexture)
 }
 
 /* 0x1005c0 : marque l'objet selon le premier élément (triangles) dont une texture porte un suffixe de reflet ou
- * de chaleur ; l'étage concerné passe en opérateur de reflet (sauf « _reflect2 ») */
+ * de chaleur ; l'étage concerné passe en opérateur de reflet (sauf « _reflect2 »)
+ * EN: mark the object according to the first (triangles) element with a texture bearing a reflection or
+ * heat suffix; the stage concerned switches to the reflection operator (except "_reflect2") */
 void GLI_fn_vFindAndFlagLightReflectionObject(GEO_tdstGeometricObject *p_stObj)
 {
     ACP_tdxBool bFound = 0;
@@ -1336,13 +1446,17 @@ void GLI_fn_vFindAndFlagLightReflectionObject(GEO_tdstGeometricObject *p_stObj)
     }
 }
 
-/* ==== Sprites du monde =================================================================================== */
+/* ==== Sprites du monde ===================================================================================
+ * EN: ==== World sprites ====================================================================================== */
 
-#define GLI_C_lMaxQuadsInVB3D 1000              /* au-delà, le tampon 3D repart du début */
+#define GLI_C_lMaxQuadsInVB3D 1000              /* au-delà, le tampon 3D repart du début
+                                                 * EN: beyond this, the 3D buffer starts over from the beginning */
 #define GLI_C_ulVertex3DFVF 0x142u              /* D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1 */
 
 /* 0x10e030 : dessine les sprites du monde accumulés dans le tampon 3D depuis le dernier dessin (quads avec le
- * matériau courant), puis repart du début du tampon s'il est presque plein */
+ * matériau courant), puis repart du début du tampon s'il est presque plein
+ * EN: draw the world sprites accumulated in the 3D buffer since the last draw (quads with the
+ * current material), then start over from the beginning of the buffer if it is almost full */
 void GLI_vEndWorldSprites(void)
 {
     GLI_tdstMaterial *p_stSavedMaterial;
@@ -1384,9 +1498,11 @@ void GLI_vEndWorldSprites(void)
     }
 }
 
-/* ==== Tampons de sommets des éléments ==================================================================== */
+/* ==== Tampons de sommets des éléments ====================================================================
+ * EN: ==== Element vertex buffers ============================================================================= */
 
-/* 0xf8d10 : écriture en profondeur coupée pour les faces transparentes si le masque de dessin le demande */
+/* 0xf8d10 : écriture en profondeur coupée pour les faces transparentes si le masque de dessin le demande
+ * EN: depth write off for transparent faces if the draw mask requests it */
 void GLI_fn_vSetRenderParametersBeforeTransparencyFace(void)
 {
     if (GLI_BIG_GLOBALS->ulCurrentDrawMask & 0x08000000u) {
@@ -1400,7 +1516,8 @@ void GLI_fn_vSetRenderParametersBeforeTransparencyFace(void)
     }
 }
 
-/* 0x11b8b0 : libère les tampons Direct3D des éléments (triangles) d'un objet calculé à chaque trame */
+/* 0x11b8b0 : libère les tampons Direct3D des éléments (triangles) d'un objet calculé à chaque trame
+ * EN: free the Direct3D buffers of the (triangle) elements of an object computed at each frame */
 void GLI_vFreeVertexBufferForRealTimeComputedGeometricObject(GEO_tdstGeometricObject *p_stObj)
 {
     ubiS16 xElem;
@@ -1421,7 +1538,9 @@ void GLI_vFreeVertexBufferForRealTimeComputedGeometricObject(GEO_tdstGeometricOb
 }
 
 /* 0x11be00 : copie les tampons de sommets des éléments de p_stSrc pour p_stDst (un tampon commun préparé
- * d'avance) ; à défaut, ou en cas d'échec, crée des tampons propres à p_stDst (faux après un échec) */
+ * d'avance) ; à défaut, ou en cas d'échec, crée des tampons propres à p_stDst (faux après un échec)
+ * EN: copy the vertex buffers of the elements of p_stSrc for p_stDst (a common buffer prepared
+ * in advance); failing that, or on failure, create buffers specific to p_stDst (false after a failure) */
 ubiU8 GLI_DX8_bDuplicateVertexBuffersForElementsInObject(GEO_tdstGeometricObject *p_stDst,
                                                          GEO_tdstGeometricObject *p_stSrc)
 {
@@ -1452,13 +1571,17 @@ ubiU8 GLI_DX8_bDuplicateVertexBuffersForElementsInObject(GEO_tdstGeometricObject
     return 1;
 }
 
-/* ==== Quads, pluie, tableaux de géométrie ================================================================ */
+/* ==== Quads, pluie, tableaux de géométrie ================================================================
+ * EN: ==== Quads, rain, geometry arrays ======================================================================= */
 
 #define GLI_C_ulNbRainQuads 2000
-#define GLI_C_ulRainBufferSize 48000            /* octets du tampon de sommets de la pluie */
+#define GLI_C_ulRainBufferSize 48000            /* octets du tampon de sommets de la pluie
+                                                 * EN: bytes of the rain vertex buffer */
 
 /* 0x112190 : tampon d'index (16 bits) de ulNbQuads quads, deux triangles (0 1 2, 0 2 3) par quad ; NULL en cas
- * d'échec */
+ * d'échec
+ * EN: index buffer (16 bits) of ulNbQuads quads, two triangles (0 1 2, 0 2 3) per quad; NULL on
+ * failure */
 IDirect3DIndexBuffer8 *GLI_lpCreateVertexBufferIndexArrayForSpriteGenQuads(ubiU32 ulNbQuads)
 {
     IDirect3DIndexBuffer8 *p_stIndexBuffer;
@@ -1467,7 +1590,8 @@ IDirect3DIndexBuffer8 *GLI_lpCreateVertexBufferIndexArrayForSpriteGenQuads(ubiU3
     ubiU32 ulSize = ulNbQuads * 24, ulNb, ulQuad, ulVertex = 0;
     DX8_HRESULT hResult;
 
-    if (!GLIDX8_fnc_IsTnLHardware())     /* traitement logiciel des sommets sans T&L matériel */
+    if (!GLIDX8_fnc_IsTnLHardware())     /* traitement logiciel des sommets sans T&L matériel
+                                          * EN: software vertex processing without hardware T&L */
         ulUsage |= 0x10;                        /* D3DUSAGE_SOFTWAREPROCESSING */
     hResult = IDirect3DDevice8_CreateIndexBuffer(GLI_DX8_g_p_stDevice, (ulSize >> 1) & 0x7FFFFFFEu, ulUsage,
                                                  101 /* D3DFMT_INDEX16 */, 2 /* D3DPOOL_SYSTEMMEM */, &p_stIndexBuffer);
@@ -1501,7 +1625,9 @@ IDirect3DIndexBuffer8 *GLI_lpCreateVertexBufferIndexArrayForSpriteGenQuads(ubiU3
 }
 
 /* 0x111fb0 : début du dessin de la pluie : matrice monde identité, tampons et matériau créés au besoin, tampon
- * de sommets verrouillé (GLI_g_p_ucRainVertices NULL en cas d'échec) */
+ * de sommets verrouillé (GLI_g_p_ucRainVertices NULL en cas d'échec)
+ * EN: start of rain drawing: identity world matrix, buffers and material created as needed, vertex
+ * buffer locked (GLI_g_p_ucRainVertices NULL on failure) */
 void GLI_v_StartDrawingRain(GLD_tdstViewportAttributes *p_stVpt)
 {
     GLI_tdstD3DMatrix stIdentity = { { { 1.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f, 0.0f },
@@ -1515,7 +1641,8 @@ void GLI_v_StartDrawingRain(GLD_tdstViewportAttributes *p_stVpt)
         ubiU32 ulUsage = 0x208;                 /* D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC */
         DX8_HRESULT hResult;
 
-        if (!GLIDX8_fnc_IsTnLHardware())     /* traitement logiciel des sommets sans T&L matériel */
+        if (!GLIDX8_fnc_IsTnLHardware())     /* traitement logiciel des sommets sans T&L matériel
+                                              * EN: software vertex processing without hardware T&L */
             ulUsage |= 0x10;                    /* D3DUSAGE_SOFTWAREPROCESSING */
         hResult = IDirect3DDevice8_CreateVertexBuffer(GLI_DX8_g_p_stDevice, GLI_C_ulRainBufferSize, ulUsage,
                                                       GLI_C_ulRainFVF, 0 /* D3DPOOL_DEFAULT */, &p_stVertexBuffer);
@@ -1539,7 +1666,8 @@ void GLI_v_StartDrawingRain(GLD_tdstViewportAttributes *p_stVpt)
         GLI_g_p_ucRainCurrentVertex = GLI_g_p_ucRainVertices;
 }
 
-/* 0x11f1c0 : relit dans leurs copies en mémoire les deux tampons de sommets du tableau de géométrie courant */
+/* 0x11f1c0 : relit dans leurs copies en mémoire les deux tampons de sommets du tableau de géométrie courant
+ * EN: reread from their in-memory copies the two vertex buffers of the current geometry array */
 void GLI_fn_vFinishInitArrayOfGeometrics(void)
 {
     ubiS32 i;
@@ -1564,7 +1692,10 @@ void GLI_fn_vFinishInitArrayOfGeometrics(void)
 
 /* 0x11bbc0 : libère les tampons Direct3D d'un élément (sauf générateur de sprites) ; avec bFreeShared, aussi les
  * données partagées, dont la référence est effacée dans les éléments des objets du bloc de transition. Ferme
- * l'effet d'eau ou de chaleur si l'élément en porte un. */
+ * l'effet d'eau ou de chaleur si l'élément en porte un.
+ * EN: free the Direct3D buffers of an element (except sprite generator); with bFreeShared, also the
+ * shared data, whose reference is cleared in the elements of the transition block objects. Closes
+ * the water or heat effect if the element carries one. */
 void GLI_DX8_vFreeVertexBufferForIndexedTriangleElement(GEO_tdstGeometricObject *p_stObj, ubiS16 xElement,
                                                         ubiS32 bFreeShared)
 {
@@ -1619,7 +1750,9 @@ void GLI_DX8_vFreeVertexBufferForIndexedTriangleElement(GEO_tdstGeometricObject 
 }
 
 /* 0x119e20 : matrice de vue Direct3D (repère de la caméra, axe X inversé sauf en miroir, faces cachées selon le
- * sens), inverse de la matrice de la caméra, et projection en perspective. Faux si Direct3D refuse une matrice. */
+ * sens), inverse de la matrice de la caméra, et projection en perspective. Faux si Direct3D refuse une matrice.
+ * EN: Direct3D view matrix (camera frame, X axis inverted except in mirror, face culling according to
+ * direction), inverse of the camera matrix, and perspective projection. False if Direct3D refuses a matrix. */
 ACP_tdxBool GLI_DX8_bSetD3DViewMatrixFromCamera(GLI_tdstCamera *p_stCamera)
 {
     MTH4D_tdstMatrix *p_stM = &p_stCamera->stMatrix.stTransformMatrix;
@@ -1671,18 +1804,21 @@ ACP_tdxBool GLI_DX8_bSetD3DViewMatrixFromCamera(GLI_tdstCamera *p_stCamera)
     return IDirect3DDevice8_SetTransform(GLI_DX8_g_p_stDevice, D3DTS_PROJECTION, &stProjection) >= 0;
 }
 
-/* ==== Copie d'images dans les textures, sommets des éléments ============================================== */
+/* ==== Copie d'images dans les textures, sommets des éléments ==============================================
+ * EN: ==== Copying images into textures, element vertices ===================================================== */
 
 #define D3DX_FILTER_POINT 2
 #define GLI_C_ulDX8ErrorStringBufferSize 1024
 
-/* D3DSURFACE_DESC et RECT, vus du code de copie */
+/* D3DSURFACE_DESC et RECT, vus du code de copie | EN: D3DSURFACE_DESC and RECT, as seen by the copy code */
 typedef struct GLI_tdstRect_ {
     ubiS32 lLeft, lTop, lRight, lBottom;
 } GLI_tdstRect;
 
 /* 0xfdd50 : copie une image en mémoire (format codé en décimal : 888, 8888, 1888, 565, 1555, 4444) dans le niveau
- * ulLevel de la texture. Faux si l'image est absente ou le format inconnu. */
+ * ulLevel de la texture. Faux si l'image est absente ou le format inconnu.
+ * EN: copy an in-memory image (format coded in decimal: 888, 8888, 1888, 565, 1555, 4444) into level
+ * ulLevel of the texture. False if the image is absent or the format unknown. */
 ACP_tdxBool GLI_DX8_bCopyBitmapToSurface(char *p_cBits, IDirect3DTexture8 *p_stTexture, ubiU32 ulFormat,
                                          ubiU32 ulLevel)
 {
@@ -1720,13 +1856,16 @@ ACP_tdxBool GLI_DX8_bCopyBitmapToSurface(char *p_cBits, IDirect3DTexture8 *p_stT
     IDirect3DTexture8_GetSurfaceLevel(p_stTexture, ulLevel, &p_stSurface);
     D3DXLoadSurfaceFromMemory(p_stSurface, NULL, NULL, p_cBits, eFormat, stDesc.ulWidth * ulBytesPerPixel, NULL,
                               &stRect, D3DX_FILTER_POINT, 0);
-    /* le compte de références rendu par Release est traduit comme un code d'erreur (sans effet) */
+    /* le compte de références rendu par Release est traduit comme un code d'erreur (sans effet)
+     * EN: the reference count returned by Release is translated as an error code (no effect) */
     D3DXGetErrorStringA((DX8_HRESULT)IDirect3DSurface8_Release(p_stSurface), szError, sizeof(szError));
     return 1;
 }
 
 /* 0x11b380 : recopie dans le tampon de sommets de l'élément les positions (et les normales si bNormals) des points
- * de l'objet ; la taille d'un sommet dépend de son format */
+ * de l'objet ; la taille d'un sommet dépend de son format
+ * EN: copy into the element's vertex buffer the positions (and normals if bNormals) of the object's
+ * points; the size of a vertex depends on its format */
 void GLI_DX8_vApplyChangesToVerticesOfElementIndexedTrianglesOfObject(ubiS16 xElement, GEO_tdstGeometricObject *p_stObj,
                                                                       ubiU8 bNormals)
 {
@@ -1751,7 +1890,8 @@ void GLI_DX8_vApplyChangesToVerticesOfElementIndexedTrianglesOfObject(ubiS16 xEl
     case 0x400: ulNbWords += 8; break;
     default: break;
     }
-    if (!(ulFormat & GLI_C_ulDX8VertexNormal))   /* vague 7 : condition corrigée (bf eq : -3 si le bit est nul) */
+    if (!(ulFormat & GLI_C_ulDX8VertexNormal))   /* vague 7 : condition corrigée (bf eq : -3 si le bit est nul)
+                                                  * EN: wave 7: condition fixed (bf eq: -3 if the bit is zero) */
         ulNbWords -= 3;
     if (IDirect3DVertexBuffer8_Lock(p_stVertexBuffer, (ubiU8)ulNbWords * p_stData->ulFirstVertex * 4,
                                     (ubiU8)ulNbWords * p_stData->ulNbVertices * 4, &p_ucVertex, 0) < 0)
@@ -1775,13 +1915,18 @@ void GLI_DX8_vApplyChangesToVerticesOfElementIndexedTrianglesOfObject(ubiS16 xEl
     IDirect3DVertexBuffer8_Unlock(p_stVertexBuffer);
 }
 
-/* ==== Création des matériaux ============================================================================= */
+/* ==== Création des matériaux =============================================================================
+ * EN: ==== Material creation ================================================================================== */
 
-#define GLI_C_uwMatFlagUnknown1 0x0001          /* uiFlags : bit effacé à la création (rôle inconnu) */
-#define GLI_C_uwMatFlagUnknown2 0x0002          /* uiFlags : bit posé à la création (rôle inconnu) */
+#define GLI_C_uwMatFlagUnknown1 0x0001          /* uiFlags : bit effacé à la création (rôle inconnu)
+                                                 * EN: uiFlags: bit cleared at creation (role unknown) */
+#define GLI_C_uwMatFlagUnknown2 0x0002          /* uiFlags : bit posé à la création (rôle inconnu)
+                                                 * EN: uiFlags: bit set at creation (role unknown) */
 
 /* 0x178910 : nouveau matériau (canal mémoire 0) : ambiante (0 ; 0,1 ; 0,1), diffuse (0,8 ; 0,8 ; 0,8), tous les
- * types, horloge des textures animées, étages de multitexture inutilisés */
+ * types, horloge des textures animées, étages de multitexture inutilisés
+ * EN: new material (memory channel 0): ambient (0; 0.1; 0.1), diffuse (0.8; 0.8; 0.8), all types,
+ * animated texture clock, unused multitexture stages */
 void GLI_xCreateMaterial(GLI_tdstMaterial **p_p_stMaterial)
 {
     GLI_tdstMaterial *p_stMaterial;
@@ -1807,13 +1952,18 @@ void GLI_xCreateMaterial(GLI_tdstMaterial **p_p_stMaterial)
     GLI_Material_fn_vInitMultiTexturePart(p_stMaterial);
 }
 
-/* ==== Listes de tri ====================================================================================== */
+/* ==== Listes de tri ======================================================================================
+ * EN: ==== Sort lists ========================================================================================= */
 
-#define GLI_C_xNoFogFar -10001.0f              /* xFogFar d'un élément sans brouillard */
+#define GLI_C_xNoFogFar -10001.0f              /* xFogFar d'un élément sans brouillard
+                                                * EN: xFogFar of an element without fog */
 
 /* 0x116970 : met un élément à dessiner en attente dans la liste : objet, matrices, jeu de lumières, brouillard,
  * éclairage précalculé et masque courants ; puis l'insère dans la liste triée par clé (après les éléments de même
- * clé). Un bloc plein passe au suivant, alloué au besoin (mode d'allocation fixe). */
+ * clé). Un bloc plein passe au suivant, alloué au besoin (mode d'allocation fixe).
+ * EN: queue an element to draw in the list: current object, matrices, light set, fog,
+ * precomputed lighting and mask; then insert it into the list sorted by key (after elements of the same
+ * key). A full block moves to the next, allocated as needed (fixed allocation mode). */
 void GLI_v_AddNodeInList(void *p_vNode, ubiU32 ulZ, GLI_tdstZListe *p_stList, ubiS32 lType)
 {
     GLI_tdstZListe *p_stMainList;
@@ -1888,7 +2038,8 @@ void GLI_v_AddNodeInList(void *p_vNode, ubiU32 ulZ, GLI_tdstZListe *p_stList, ub
     p_stPrev->p_stNextSorted = p_stNode;
 }
 
-/* ==== Rendu dans une texture, volumes d'ombre (faces avant) ============================================== */
+/* ==== Rendu dans une texture, volumes d'ombre (faces avant) ==============================================
+ * EN: ==== Render to texture, shadow volumes (front faces) ==================================================== */
 
 #define D3DFMT_D16 80
 #define D3DUSAGE_RENDERTARGET 1
@@ -1896,7 +2047,9 @@ void GLI_v_AddNodeInList(void *p_vNode, ubiU32 ulZ, GLI_tdstZListe *p_stList, ub
 #define D3DSTENCILOP_INCR 7
 
 /* 0x1150d0 : faces avant des volumes d'ombre : incrémentent le stencil (sans texture, ni profondeur, ni couleur
- * écrites) */
+ * écrites)
+ * EN: front faces of the shadow volumes: increment the stencil (without texture, depth, or color
+ * writes) */
 void GLI_fn_vDisplayShadowVolumeWithStencil_SetFrontFaces(GLD_tdstViewportAttributes *p_stVpt)
 {
     (void)p_stVpt;
@@ -1936,7 +2089,9 @@ void GLI_fn_vDisplayShadowVolumeWithStencil_SetFrontFaces(GLD_tdstViewportAttrib
 }
 
 /* 0xee0c0 : rendu dans une texture : texture 512 x 512 (cible de rendu si possible) et son tampon de profondeur
- * créés au premier appel, puis la scène passe sur cette cible (profondeur effacée) */
+ * créés au premier appel, puis la scène passe sur cette cible (profondeur effacée)
+ * EN: render to texture: 512 x 512 texture (render target if possible) and its depth buffer
+ * created on the first call, then the scene switches to this target (depth cleared) */
 void GLI_fn_vCreateTextureForRendering(void)
 {
     IDirect3DTexture8 *p_stDX8Texture = NULL;
@@ -1987,14 +2142,19 @@ void GLI_fn_vCreateTextureForRendering(void)
     IDirect3DDevice8_BeginScene(GLI_DX8_g_p_stDevice);
 }
 
-/* ==== Vague 5 (lot affichage) : verrouillage du tampon 3D des sprites ==================================== */
+/* ==== Vague 5 (lot affichage) : verrouillage du tampon 3D des sprites ====================================
+ * EN: ==== Wave 5 (display batch): locking the 3D sprite buffer =============================================== */
 
 #define D3DLOCK_NOOVERWRITE 0x1000u
 #define GLI_C_lVB3DMaxVertices 4000
 
 /* 0x10f6e0 : prépare l'ajout de ulNbVertices sommets au tampon 3D des sprites du monde. Tampon trop plein :
  * les sprites en attente sont dessinés et le tampon repart de zéro (verrou « discard ») ; sinon, si la texture du
- * matériau courant change, ils sont dessinés et le tampon est reverrouillé à la suite (« no overwrite »). */
+ * matériau courant change, ils sont dessinés et le tampon est reverrouillé à la suite (« no overwrite »).
+ * EN: prepare the addition of ulNbVertices vertices to the 3D buffer of world sprites. Buffer too full:
+ * the pending sprites are drawn and the buffer starts over from zero ("discard" lock); otherwise, if the
+ * texture of the current material changes, they are drawn and the buffer is relocked appending
+ * ("no overwrite"). */
 void M_LockVB3DOpt(ubiU32 ulNbVertices)
 {
     DX8_HRESULT hResult;
@@ -2026,14 +2186,16 @@ void M_LockVB3DOpt(ubiU32 ulNbVertices)
     GLI_g_lFirstUndrawnVertexInVB3D = 0;
 }
 
-/* ==== Vague 5 (lot affichage) : bandes cinémascope ======================================================= */
+/* ==== Vague 5 (lot affichage) : bandes cinémascope =======================================================
+ * EN: ==== Wave 5 (display batch): cinemascope bars =========================================================== */
 
 extern GLI_tdstMaterial GLI_g_stCinemascopeMaterial;
 extern ubiS32 GLI_g_bCinemascopeMaterialReady;
 
 #define GLI_C_ulPercent 100
 
-/* 0x104f20 : deux bandes noires, en haut (ulTopPercent % de la hauteur, + 1 ligne) et en bas (ulBottomPercent %) */
+/* 0x104f20 : deux bandes noires, en haut (ulTopPercent % de la hauteur, + 1 ligne) et en bas (ulBottomPercent %)
+ * EN: two black bars, at the top (ulTopPercent % of the height, + 1 line) and at the bottom (ulBottomPercent %) */
 void GLI_fn_vDrawCinemascopeBorders(GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulTopPercent, ubiU32 ulBottomPercent)
 {
     ubiU32 ulHeight, ulTop, ulBottom;
@@ -2052,7 +2214,8 @@ void GLI_fn_vDrawCinemascopeBorders(GLD_tdstViewportAttributes *p_stVpt, ubiU32 
                                   (float)p_stVpt->ulUnknown00, &GLI_g_stCinemascopeMaterial, 0);
 }
 
-/* ==== Lot affsys : listes de sprites générés (feuilles, pluie…) ====================================== */
+/* ==== Lot affsys : listes de sprites générés (feuilles, pluie…) ======================================
+ * EN: ==== Affsys batch: lists of generated sprites (leaves, rain…) ======================================= */
 
 extern MTH3D_tdstVector GLI_g_stSpriteGenUp;
 extern MTH3D_tdstVector GLI_g_stSpriteGenSide;
@@ -2061,12 +2224,17 @@ extern GLI_tdstCamera *GLI_g_p_stSpriteGenCamera;
 void GLI_vDoTransparentTextureSelectionForSpritegen(void);
 void MAT_fn_vFastInvert(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc);
 
-#define GLI_C_ulMaterialCopySize 392        /* octets du matériau recopiés dans le matériau de la liste */
+#define GLI_C_ulMaterialCopySize 392        /* octets du matériau recopiés dans le matériau de la liste
+                                             * EN: material bytes copied into the list material */
 
 /* 0x114b10 : début d'une liste de sprites générés : tampon de sommets (pluie), tampon d'index des quads et matériau
  * de la liste créés au besoin ; matériau courant recopié (défilement remis à 0) et choisi ; axes « largeur » et
  * « hauteur » des sprites d'après l'inverse de (caméra × matrice courante), multipliés par les tailles ; tampon
- * verrouillé (vidé) pour l'écriture des sommets */
+ * verrouillé (vidé) pour l'écriture des sommets
+ * EN: start of a list of generated sprites: vertex buffer (rain), quad index buffer and list
+ * material created as needed; current material copied (scrolling reset to 0) and selected; "width" and
+ * "height" axes of the sprites from the inverse of (camera × current matrix), multiplied by the sizes; buffer
+ * locked (discarded) for writing the vertices */
 void GLI_vStartDrawWorldSpriteList(void *p_vUnused, float xSizeX, float xSizeY, GLD_tdstViewportAttributes *p_stVpt,
                                    ubiU32 ulUnused)
 {

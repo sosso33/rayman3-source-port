@@ -7,9 +7,9 @@ casser une fusion flottante, et voir de ses yeux qu'un banc à 50 cas peut ne ri
 
 ## Lire
 
-* `README.md`, « Bancs » : le premier paragraphe (comment le banc compile, charge et tire ses entrées), puis les
+* `docs/decompilation.md`, « Bancs » : le premier paragraphe (comment le banc compile, charge et tire ses entrées), puis les
   entrées « cache » et « nombre de cas ». Le reste (vitesse, garde-fous) au besoin.
-* `README.md`, « Règles de compilation » : pourquoi `-ffp-contract=off`, `-fwrapv`, `-fno-strict-aliasing`.
+* `docs/decompilation.md`, « Règles de compilation » : pourquoi `-ffp-contract=off`, `-fwrapv`, `-fno-strict-aliasing`.
 * `tools/difftest2.py`, la fonction `main` : les options, la boucle sur `dt.discover()` (c'est là qu'on lit
   les commentaires d'adresse de la leçon 2), la ligne finale.
 
@@ -135,7 +135,7 @@ Deux enseignements, qui valent pour tout le projet :
   instantanés de la mémoire pris dans le jeu original sous rppc, rejoués fonction par fonction
   (`tools/snaptest.py`), et par la **greffe** (`tools/graft.py`), qui appelle n'importe quelle fonction sur la
   mémoire d'un instantané. Ces deux bancs lisent `/Volumes/r3env/snap` ; ce cours ne les lance pas, mais
-  `README.md`, « Banc sur états de jeu réels », et l'entrée « Greffe sur état réel » de la section « État »
+  `docs/decompilation.md`, « Banc sur états de jeu réels », et l'entrée « Greffe sur état réel » de la section « État »
   disent comment.
 
 ## Défaire

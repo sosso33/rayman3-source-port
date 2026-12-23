@@ -1,5 +1,6 @@
 /*
  * ai.c — module AI : interprète des arbres de comportement. Globales : src/ai/globals.tsv.
+ * EN: ai.c — AI module: behavior tree interpreter. Globals: src/ai/globals.tsv.
  */
 #include "ai.h"
 
@@ -34,10 +35,13 @@ void *fn_p_fn_pGetOperatorFunctionPtr(ubiS32 eOperatorId)
     return (void *)AI_g_a_fnOperatorTable[eOperatorId];
 }
 
-/* 0x74eb0 — évalue le nœud selon son type ; rend le nœud qui suit l'expression évaluée */
+/* 0x74eb0 — évalue le nœud selon son type ; rend le nœud qui suit l'expression évaluée
+ * EN: evaluates the node according to its type; returns the node that follows the evaluated expression */
 #ifdef R3_NATIVE
 /* Natif : entrée de table encore nulle (fonction du jeu non écrite) : signalée une fois par (genre, identifiant),
- * puis ses arguments sont sautés (nœuds plus profonds) ; le résultat vaut 0. */
+ * puis ses arguments sont sautés (nœuds plus profonds) ; le résultat vaut 0.
+ * EN: Native: table entry still null (game function not written): reported once per (kind, identifier),
+ * then its arguments are skipped (deeper nodes); the result is 0. */
 void *R3N_fn_pvMissingAIEntry(const char *szKind, ubiS32 lId);
 static tdstNodeInterpret *AI_fn_p_stSkipMissing(const char *szKind, tdstNodeInterpret *p_stNode,
                                                 tdstGetSetParam *p_stParam)
@@ -65,7 +69,8 @@ tdstNodeInterpret *fn_p_stEvalTree(HIE_tdstSuperObject *hSO, tdstNodeInterpret *
     return AI_g_a_fnEvalNode[p_stNode->ucType](hSO, p_stNode, p_stParam);
 }
 
-/* 0x755e0 — condition : ses arguments suivent le nœud ; résultat booléen */
+/* 0x755e0 — condition : ses arguments suivent le nœud ; résultat booléen
+ * EN: condition: its arguments follow the node; boolean result */
 tdstNodeInterpret *fn_p_stEvalCondition(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                         tdstGetSetParam *p_stParam)
 {
@@ -100,7 +105,9 @@ tdstNodeInterpret *fn_p_stEvalFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpr
 }
 
 /* 0x75310 — procédure : AI_g_ucProcedureResult est remis à zéro avant l'appel, et sa valeur après l'appel (bit 2
- * retiré) devient le résultat */
+ * retiré) devient le résultat
+ * EN: procedure: AI_g_ucProcedureResult is reset to zero before the call, and its value after the call (bit 2
+ * removed) becomes the result */
 tdstNodeInterpret *fn_p_stEvalProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                         tdstGetSetParam *p_stParam)
 {
@@ -115,11 +122,12 @@ tdstNodeInterpret *fn_p_stEvalProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterp
     return p_stNext;
 }
 
-/* ---- lot jeu ---- */
+/* ---- lot jeu ---- | EN: ---- game batch ---- */
 extern ubiU8 AI_g_ucErmModuleId;
 ubiU8 Erm_fn_ucInitErrMsg(void);
 
-/* 0x724b0 — identifiant du module auprès du gestionnaire d'erreurs, au premier appel */
+/* 0x724b0 — identifiant du module auprès du gestionnaire d'erreurs, au premier appel
+ * EN: module identifier with the error manager, on the first call */
 void AI_fn_vFirstInit(void)
 {
     if (AI_g_ucErmModuleId == 255)

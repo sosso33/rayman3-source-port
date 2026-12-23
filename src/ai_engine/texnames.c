@@ -1,5 +1,7 @@
 /*
  * texnames.c — liste des noms de textures retirées des matériaux (au plus 50 noms de 255 octets, sans doublon).
+ * EN: texnames.c — list of the texture names removed from the materials (at most 50 names of 255 bytes, without
+ * duplicates).
  */
 #include "../gli/gli.h"
 #include "../tex/tex.h"
@@ -12,7 +14,9 @@ extern ubiU32 GLI_g_ulNbRemovedTextureNames;
 extern char GLI_g_a_szRemovedTextureNames[C_ulMaxRemovedTextures][C_ulTextureNameSize];
 
 /* 0x176de0 — inscrit le nom de fichier de chaque texture du matériau (4 étages) qui n'est pas encore dans la
- * liste */
+ * liste
+ * EN: adds the file name of each texture of the material (4 stages) that is not yet in the
+ * list */
 void fn_RemoveTextureFromMaterial(GLI_tdstMaterial *p_stMaterial)
 {
     ubiU32 ulStage;

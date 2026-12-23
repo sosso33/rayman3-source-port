@@ -1,21 +1,29 @@
 /*
  * sky_v8.c — ciel du secteur : sprite de fond qui couvre le rectangle de découpe de la fenêtre, texturé par le
  * matériau visuel du ciel du secteur, défilant selon l'orientation de la caméra (lot mec_divers, vague 8).
+ * EN: sky_v8.c — sector sky: background sprite covering the window clipping rectangle, textured by the
+ * visual material of the sector sky, scrolling according to the camera orientation (mec_divers batch, wave 8).
  */
 #include "gli.h"
 #include "../sect/sect.h"
 #include "../platform/r3_port.h"
 
-#define GLI_C_xSkyLookUpLimit 0.9f          /* au-delà (axe X de la caméra presque vertical) : U fixe */
+#define GLI_C_xSkyLookUpLimit 0.9f          /* au-delà (axe X de la caméra presque vertical) : U fixe
+                                             * EN: beyond this (camera X axis almost vertical): fixed U */
 #define GLI_C_xSkyPi 3.1415927f
-#define GLI_C_ulSkyDrawMask 0xFFFFFBFFu     /* -1025 : tout sauf le bit 0x400 */
-#define GLI_C_lSkyFogMode 2                 /* bFogIsOn pendant le dessin du ciel (supposé : brouillard spécial) */
+#define GLI_C_ulSkyDrawMask 0xFFFFFBFFu     /* -1025 : tout sauf le bit 0x400
+                                             * EN: -1025: everything except bit 0x400 */
+#define GLI_C_lSkyFogMode 2                 /* bFogIsOn pendant le dessin du ciel (supposé : brouillard spécial)
+                                             * EN: bFogIsOn while drawing the sky (assumed: special fog) */
 
 void GLI_DRV_vSendBackgroundOpaqueSpriteWithUV(GLI_tdstAligned2DVector *a4_stVertex, float *a8_xUV);
 
 /* 0x1055e0 — dessine le ciel du secteur hSector vu par la caméra hCamera dans la fenêtre p_stVpt : U vient du cap
  * de l'axe X de la caméra (atan2 / π, 0 si cet axe est presque vertical), V de la composante Z de son axe Z.
- * Rend 0 si le secteur n'a pas de ciel */
+ * Rend 0 si le secteur n'a pas de ciel
+ * EN: draw the sky of sector hSector seen by camera hCamera in window p_stVpt: U comes from the heading
+ * of the camera X axis (atan2 / π, 0 if this axis is almost vertical), V from the Z component of its Z axis.
+ * Returns 0 if the sector has no sky */
 ACP_tdxBool fn_bDisplaySky(HIE_tdstSuperObject *hSector, HIE_tdstSuperObject *hCamera,
                            GLD_tdstViewportAttributes *p_stVpt)
 {
@@ -38,7 +46,8 @@ ACP_tdxBool fn_bDisplaySky(HIE_tdstSuperObject *hSector, HIE_tdstSuperObject *hC
     xU1 = 1.0f + xU0;
     xV1 = 1.0f + xV0;
 
-    /* X des sommets lu en +0x40/+0x44, Y en +0x38/+0x3c : les noms de gld.h (supposés) semblent décalés */
+    /* X des sommets lu en +0x40/+0x44, Y en +0x38/+0x3c : les noms de gld.h (supposés) semblent décalés
+     * EN: vertex X read at +0x40/+0x44, Y at +0x38/+0x3c: the names in gld.h (assumed) seem shifted */
     xRight = (MTH_tdxReal)p_stVpt->ulClipRightInPix;
     xLeft = (MTH_tdxReal)p_stVpt->ulClipLeftInPix;
     xBottom = (MTH_tdxReal)p_stVpt->ulClipBottomInPix;

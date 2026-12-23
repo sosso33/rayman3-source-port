@@ -1,14 +1,18 @@
 /*
  * menu_v11.c — menu 2D (vague 11) : liste des photos de l'album, options vidéo du portage Mac.
  * Globales : src/ai_engine/globals.tsv.
+ * EN: menu_v11.c — 2D menu (wave 11): list of the album photos, video options of the Mac port.
+ * Globals: src/ai_engine/globals.tsv.
  */
 #include "ai_engine.h"
 #include "../fil/fil.h"
 
 #define GAM_C_lMaxSnapShots 100
 #define GAM_C_lSnapShotNameLength 25
-#define M2D_C_lVideoModeValue 0               /* page des options vidéo : ligne du mode (a_cValues) */
-#define M2D_C_lBitDepthValue 1                /* ligne de la profondeur de couleur (16 ou 32) */
+#define M2D_C_lVideoModeValue 0               /* page des options vidéo : ligne du mode (a_cValues)
+                                               * EN: video options page: mode line (a_cValues) */
+#define M2D_C_lBitDepthValue 1                /* ligne de la profondeur de couleur (16 ou 32)
+                                               * EN: color depth line (16 or 32) */
 
 extern ubiS32 GAM_g_lCurrentSnapShot;
 extern ubiS32 GAM_g_lLastSnapShot;
@@ -20,7 +24,9 @@ extern ubiS32 M2D_g_lPageNoSaveCheck;
 extern ubiU8 M2D_g_bVideoOptionsChanged;
 
 /* 0x1a5400 — liste les photos (« SnapShot\*.Bmp ») dans GAM_g_a_stSnapShotNames ; rend le rang de la dernière
- * (-1 : aucune), qui devient la photo courante s'il n'y en avait pas. La recherche n'est pas refermée. */
+ * (-1 : aucune), qui devient la photo courante s'il n'y en avait pas. La recherche n'est pas refermée.
+ * EN: lists the photos ("SnapShot\*.Bmp") into GAM_g_a_stSnapShotNames; returns the rank of the last one
+ * (-1: none), which becomes the current photo if there was none. The search is not closed. */
 ubiS32 fn_lLoadSnappedPictureFileNames(void)
 {
     _finddata_t stFound;
@@ -41,7 +47,9 @@ ubiS32 fn_lLoadSnappedPictureFileNames(void)
                 break;
             lLast++;
             /* sic : retour au début du tableau quand la photo COURANTE vaut 100, et non quand le tableau est
-             * plein (sans doute voulu : lLast == 100) ; au-delà de 100 photos, écriture hors du tableau */
+             * plein (sans doute voulu : lLast == 100) ; au-delà de 100 photos, écriture hors du tableau
+             * EN: sic: back to the start of the array when the CURRENT photo is 100, and not when the array is
+             * full (probably intended: lLast == 100); beyond 100 photos, writes outside the array */
             if (GAM_g_lCurrentSnapShot == GAM_C_lMaxSnapShots) {
                 p_stName = GAM_g_a_stSnapShotNames;
                 lLast = 0;
@@ -61,7 +69,10 @@ ubiS32 fn_lLoadSnappedPictureFileNames(void)
 
 /* 0x1bfb90 — reporte les choix de la page des options vidéo (mode, profondeur de couleur ; avec bSave, la
  * résolution de la première ligne choisie de la page M2D_g_lPageNoSaveCheck) dans les options vidéo du portage,
- * note s'ils diffèrent des options courantes, et les enregistre */
+ * note s'ils diffèrent des options courantes, et les enregistre
+ * EN: carries over the choices of the video options page (mode, color depth; with bSave, the
+ * resolution of the first chosen line of page M2D_g_lPageNoSaveCheck) into the video options of the port,
+ * notes whether they differ from the current options, and saves them */
 void SaveMacVideoOptions(ubiU8 bSave)
 {
     R3_tdstVideoOptions stOptions;

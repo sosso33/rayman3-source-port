@@ -2,23 +2,29 @@
  * gam_viewport.c — module GAM : fenêtres de rendu du jeu et joueurs en multi-écran, tables du chargement
  * (acteurs, familles), acteurs déplacés, emplacements d'événements sonores, positions des sous-cartes.
  * Globales : src/gam/globals.tsv.
+ *
+ * EN: gam_viewport.c — GAM module: game rendering viewports and multi-screen players, loading tables (actors,
+ * families), moved actors, sound event slots, submap positions.
+ * Globals: src/gam/globals.tsv.
  */
 #include "gam.h"
 #include "../geo/geo.h"
 #include "../cam/cam_types.h"
 #include "../platform/r3_port.h"
 
-/* Liste d'identifiants (types d'acteurs ou familles) à charger */
+/* Liste d'identifiants (types d'acteurs ou familles) à charger
+ * EN: List of identifiers (actor types or families) to load */
 #define GAM_C_lMaxIdsToLoad 16
 typedef struct GAM_tdstIdsToLoad {
-    ubiU8 a_ucId[GAM_C_lMaxIdsToLoad];        /* +0x00 (le nombre n'est pas borné par le code) */
+    ubiU8 a_ucId[GAM_C_lMaxIdsToLoad];        /* +0x00 (le nombre n'est pas borné par le code)
+                                               * EN: +0x00 (the count is not bounded by the code) */
     ubiU32 ulNumber;                          /* +0x10 */
 } GAM_tdstIdsToLoad;
 R3_CHECK_OFFSET(GAM_tdstIdsToLoad, ulNumber, 0x10);
 
-/* Position de sous-carte (liste chaînée) */
+/* Position de sous-carte (liste chaînée) | EN: Submap position (linked list) */
 typedef struct GAM_tdstSubMapPosition {
-    ubiS32 lKey;                              /* +0x00 (carte << 16) + sous-carte */
+    ubiS32 lKey;                              /* +0x00 (carte << 16) + sous-carte | EN: +0x00 (map << 16) + submap */
     void *hPosition;                          /* +0x04 */
     struct GAM_tdstSubMapPosition *p_stNext;  /* +0x08 */
 } GAM_tdstSubMapPosition;
@@ -48,11 +54,13 @@ HIE_tdstSuperObject *MC_fn_hGetCharacterInMainCharacterNode(tdstNodeMainCharacte
 ubiU8 fn_ucFindPersonalIdOfPersonalType(ubiS32 lPersonalType);
 ubiU8 fn_ucFindFamilyIdOfFamilyType(ubiS32 lFamilyType);
 
-/* 0x1b1800 : recale les caméras de toutes les fenêtres de jeu sur leur taille */
+/* 0x1b1800 : recale les caméras de toutes les fenêtres de jeu sur leur taille
+ * EN: realigns the cameras of all game viewports on their size */
 void GAM_fn_vActualizeAllGameViewportSize(void)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
-    GLI_tdstCamera_ *p_stCamera = NULL;   /* même emplacement d'une fenêtre à l'autre, comme l'original */
+    GLI_tdstCamera_ *p_stCamera = NULL;   /* même emplacement d'une fenêtre à l'autre, comme l'original
+                                           * EN: same slot from one viewport to another, like the original */
     ubiU8 i;
 
     for (i = 0; i < p_stEngine->ucNumberOfPlayers; i++) {
@@ -88,7 +96,8 @@ void GAM_fn_vCreateGameDeviceAndViewPorts(void)
     fn_vCreateViewPort(GAM_C_ucMaxNumberOfPlayers);
 }
 
-/* 0x1b2b30 : associe un joueur principal à chaque fenêtre (et le donne pour cible à sa caméra) */
+/* 0x1b2b30 : associe un joueur principal à chaque fenêtre (et le donne pour cible à sa caméra)
+ * EN: associates a main player with each viewport (and gives it as target to its camera) */
 void GAM_MultiVP_fn_vAutoAssociateMainPlayersForViewPorts(void)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -116,7 +125,8 @@ void GAM_MultiVP_fn_vAutoAssociateMainPlayersForViewPorts(void)
     }
 }
 
-/* 0x1b2d90 : fenêtre (à partir de 1) du joueur, 0 s'il n'en a pas (le premier emplacement est toujours lu) */
+/* 0x1b2d90 : fenêtre (à partir de 1) du joueur, 0 s'il n'en a pas (le premier emplacement est toujours lu)
+ * EN: viewport (from 1) of the player, 0 if it has none (the first slot is always read) */
 ubiU8 GAM_MultiVP_fn_vGetViewPortFromPlayer(HIE_tdstSuperObject *hPlayer)
 {
     ubiU8 ucNb = GAM_g_stEngineStructure.ucNumberOfPlayers;
@@ -142,7 +152,7 @@ ubiU8 GAM_MultiVP_fn_ucGetNumberOfPlayers(void)
     return GAM_g_stEngineStructure.ucNumberOfPlayers;
 }
 
-/* Recherche d'un identifiant dans une liste à charger */
+/* Recherche d'un identifiant dans une liste à charger | EN: Search of an identifier in a list to load */
 static ACP_tdxBool GAM_fn_bIsIdInList(GAM_tdstIdsToLoad *p_stList, ubiU8 ucId)
 {
     ubiU32 ulNumber = p_stList->ulNumber;
@@ -158,7 +168,9 @@ static ACP_tdxBool GAM_fn_bIsIdInList(GAM_tdstIdsToLoad *p_stList, ubiU8 ucId)
 }
 
 /* Ajoute un identifiant s'il n'y est pas encore (la valeur écrite est l'octet faible du résultat de la
- * recherche d'identifiant, comme l'original) */
+ * recherche d'identifiant, comme l'original)
+ * EN: Adds an identifier if not there yet (the value written is the low byte of the result of the identifier
+ * search, like the original) */
 static void GAM_fn_vAddIdToList(GAM_tdstIdsToLoad *p_stList, ubiU8 ucId)
 {
     ubiU32 ulNumber = p_stList->ulNumber;
@@ -212,7 +224,7 @@ void GAM_fn_vInitFamiliesToLoad(void)
     GAM_g_stFamiliesToLoad.ulNumber = 0;
 }
 
-/* 0x1b7a50 : position mémorisée d'un acteur déplacé */
+/* 0x1b7a50 : position mémorisée d'un acteur déplacé | EN: memorized position of a moved actor */
 ACP_tdxBool GAM_fn_bIsMovedOne(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stPosition)
 {
     ubiU8 ucNb = GAM_g_ucNbMovedOnes;
@@ -265,7 +277,8 @@ void GAM_fn_vSaveBlockEventSlotMemory(void *p_stBlockEvent, ubiS32 lSlot)
     GAM_g_a_p_stBlockEventSlot[lSlot] = p_stBlockEvent;
 }
 
-/* 0x1a5980 : position associée à (carte, sous-carte), NULL si inconnue */
+/* 0x1a5980 : position associée à (carte, sous-carte), NULL si inconnue
+ * EN: position associated with (map, submap), NULL if unknown */
 void *GAM_fn_hGetSubMapPosition(ubiS32 lMap, ubiS32 lSubMap)
 {
     ubiS32 lKey = (ubiS32)(((ubiU32)lMap << 16) + ((ubiU32)lSubMap & 0xffff));
@@ -278,9 +291,11 @@ void *GAM_fn_hGetSubMapPosition(ubiS32 lMap, ubiS32 lSubMap)
     return NULL;
 }
 
-/* ---- Affichage d'une trame dans la fenêtre d'un joueur ---- */
+/* ---- Affichage d'une trame dans la fenêtre d'un joueur ----
+ * EN: ---- Display of a frame in a player's viewport ---- */
 
-/* Vue partielle d'un secteur : liste des lumières statiques (à déplacer : voir src/sect) */
+/* Vue partielle d'un secteur : liste des lumières statiques (à déplacer : voir src/sect)
+ * EN: Partial view of a sector: list of static lights (to be moved: see src/sect) */
 typedef struct GAM_tdstLightNode {
     struct GLI_tdstLight_ *p_stLight;         /* +0x00 */
     struct GAM_tdstLightNode *p_stNext;       /* +0x04 */
@@ -289,18 +304,21 @@ typedef struct GAM_tdstSectorView {
 #ifndef R3_NATIVE
     ubiU8 aUnknown00[0x0c];
 #else
-    struct { void *hFirst, *hLast; ubiS32 lNumber; } stCharacters00; /* ancre de SECT_tdstSector (natif : 24 octets) */
+    struct { void *hFirst, *hLast; ubiS32 lNumber; } stCharacters00; /* ancre de SECT_tdstSector (natif : 24 octets)
+                                                                      * EN: anchor of SECT_tdstSector (native: 24 bytes) */
 #endif
     GAM_tdstLightNode *p_stFirstStaticLight;  /* +0x0c */
 } GAM_tdstSectorView;
 typedef struct GLI_tdstLight_ GLI_tdstLight_;
 typedef struct GLD_tdstDevice_ GLD_tdstDevice_;
 
-#define GAM_C_lLightTypeBackground 6       /* lumière qui donne la couleur de fond (supposé) */
-#define GAM_C_ucErrWriteToViewport 42      /* code d'erreur (supposé) */
+#define GAM_C_lLightTypeBackground 6       /* lumière qui donne la couleur de fond (supposé)
+                                            * EN: light that gives the background color (assumed) */
+#define GAM_C_ucErrWriteToViewport 42      /* code d'erreur (supposé) | EN: error code (assumed) */
 
 extern ubiU8 GAM_g_ucModuleId;
-extern ubiU8 SCT_g_bOnlySpecialCharacters;   /* non nul (menus) : ciel non affiché */
+extern ubiU8 SCT_g_bOnlySpecialCharacters;   /* non nul (menus) : ciel non affiché
+                                              * EN: nonzero (menus): sky not displayed */
 
 ACP_tdxBool GLD_bBeginWriteToDevice(ubiS16 hDev);
 ACP_tdxBool GLD_bEndWriteToDevice(ubiS16 hDev, GLD_tdstViewportAttributes *p_stVpt);
@@ -332,7 +350,8 @@ ACP_tdxBool fn_bDisplaySky(HIE_tdstSuperObject *hSector, HIE_tdstSuperObject *hC
                            GLD_tdstViewportAttributes *p_stVpt);
 void HIE_fn_vInitMatrixStack(void);
 
-/* Couleur de fond du périphérique d'après la première lumière « de fond » du secteur */
+/* Couleur de fond du périphérique d'après la première lumière « de fond » du secteur
+ * EN: Background color of the device from the first "background" light of the sector */
 static void GAM_fn_vSetBackgroundFromSector(HIE_tdstSuperObject *hSector)
 {
     GAM_tdstLightNode *p_stNode;
@@ -357,7 +376,9 @@ static void GAM_fn_vSetBackgroundFromSector(HIE_tdstSuperObject *hSector)
 
 /* 0x19d5d0 : affiche la trame dans la fenêtre du joueur ucViewport. Renvoie 1 si c'est fait, 0 si la
  * fenêtre est refusée, -1 si elle n'est pas prête. Trois fonctions vides appelées par l'original (0x105890,
- * 0xffd80 : blr seul) sont omises. */
+ * 0xffd80 : blr seul) sont omises.
+ * EN: displays the frame in the window of player ucViewport. Returns 1 if done, 0 if the window is refused, -1
+ * if it is not ready. Three empty functions called by the original (0x105890, 0xffd80: blr only) are omitted. */
 ubiS8 GAM_MultiVP_fn_bWriteFrameToViewPort(ubiU8 ucViewport)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -382,7 +403,8 @@ ubiS8 GAM_MultiVP_fn_bWriteFrameToViewPort(ubiU8 ucViewport)
 
     GEO_fn_vMorphAddInMainLoop();
     hCamera = CAM_fn_hGetActiveCamera(ucViewport);
-    p_stTranslation = (MTH3D_tdstVector *)((ubiU8 *)hCamera->hGlobalMatrix + 0x34);  /* translation de la matrice */
+    p_stTranslation = (MTH3D_tdstVector *)((ubiU8 *)hCamera->hGlobalMatrix + 0x34);  /* translation de la matrice
+                                                                                      * EN: translation of the matrix */
     R3_CopyWord(&stCameraPos.xX, &p_stTranslation->xX);
     R3_CopyWord(&stCameraPos.xY, &p_stTranslation->xY);
     R3_CopyWord(&stCameraPos.xZ, &p_stTranslation->xZ);
@@ -411,13 +433,20 @@ ubiS8 GAM_MultiVP_fn_bWriteFrameToViewPort(ubiU8 ucViewport)
 
 /* ======================================================================================================
  * Multi-écran : disposition des fenêtres (lot systeme)
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * Multi-screen: viewport layout (systeme batch)
  * ====================================================================================================== */
 
 #define GAM_C_xFullPercent 100.0f
 #define GAM_C_ulFullPercent 100
-#define GAM_C_ucStretchedViewports 1          /* ucUnknown0d6 : fenêtres étirées sur tout l'écran (supposé) */
-#define GAM_C_ulChangeSize 1                  /* modes de fn_vChangeViewPortPercent */
-#define GAM_C_ulChangeMode3 3                 /* (rôle inconnu : dernier paramètre 360) */
+#define GAM_C_ucStretchedViewports 1          /* ucUnknown0d6 : fenêtres étirées sur tout l'écran (supposé)
+                                               * EN: ucUnknown0d6: viewports stretched over the whole screen
+                                               * (assumed) */
+#define GAM_C_ulChangeSize 1                  /* modes de fn_vChangeViewPortPercent
+                                               * EN: modes of fn_vChangeViewPortPercent */
+#define GAM_C_ulChangeMode3 3                 /* (rôle inconnu : dernier paramètre 360)
+                                               * EN: (unknown role: last parameter 360) */
 #define GAM_C_ulChangePosition 5
 #define GAM_C_ulInfinite 0xffffffffu
 
@@ -428,7 +457,8 @@ ACP_tdxBool GLD_bSetViewportPosition(ubiS16 hDev, ubiS16 hVpt, GLD_tdstViewportA
 void GAM_MultiVP_fn_vAdjustViewPortSizeAndPosition(ubiU8 ucNbPlayers, ubiU8 ucNbColumns);
 void GAM_MultiVP_fn_vInvertOneVP(ubiU8 bMainViewports, ubiU8 ucViewport1, ubiU8 ucViewport2);
 
-/* Taille (en %) puis position (en %) de la fenêtre principale (bMain = 1) ou fixe (0) */
+/* Taille (en %) puis position (en %) de la fenêtre principale (bMain = 1) ou fixe (0)
+ * EN: Size (in %) then position (in %) of the main (bMain = 1) or fixed (0) viewport */
 static void GAM_fn_vSetViewportPercent(ubiU8 ucViewport, ubiU32 bMain, ubiU32 ulWidth, ubiU32 ulHeight, ubiS32 lX,
                                        ubiS32 lY)
 {
@@ -436,7 +466,8 @@ static void GAM_fn_vSetViewportPercent(ubiU8 ucViewport, ubiU32 bMain, ubiU32 ul
     fn_vChangeViewPortPercent(ucViewport, bMain, GAM_C_ulChangePosition, 0, 0, 0, 0, 0, 0, lX, lY);
 }
 
-/* 0x1b2490 — même taille et même position pour les deux fenêtres (fixe puis principale) de ucViewport */
+/* 0x1b2490 — même taille et même position pour les deux fenêtres (fixe puis principale) de ucViewport
+ * EN: same size and same position for both viewports (fixed then main) of ucViewport */
 void GAM_MultiVP_fn_vChangeOneVPSizeAndPositionPercent(ubiU8 ucViewport, ubiU32 *a2_ulSize, ubiU32 *a2_ulPosition)
 {
     ubiS32 i;
@@ -449,7 +480,9 @@ void GAM_MultiVP_fn_vChangeOneVPSizeAndPositionPercent(ubiU8 ucViewport, ubiU32 
 }
 
 /* 0x1b25b0 — répartit ucNbPlayers fenêtres sur ucNbColumns colonnes : cases étirées (ucUnknown0d6 = 1) ou
- * carrées et centrées ; si toutes les fenêtres suivent le même joueur, la première occupe tout l'écran */
+ * carrées et centrées ; si toutes les fenêtres suivent le même joueur, la première occupe tout l'écran
+ * EN: distributes ucNbPlayers viewports over ucNbColumns columns: cells stretched (ucUnknown0d6 = 1) or square
+ * and centered; if all viewports follow the same player, the first takes the whole screen */
 void GAM_MultiVP_fn_vAdjustViewPortSizeAndPosition(ubiU8 ucNbPlayers, ubiU8 ucNbColumns)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -495,7 +528,8 @@ void GAM_MultiVP_fn_vAdjustViewPortSizeAndPosition(ubiU8 ucNbPlayers, ubiU8 ucNb
     }
 }
 
-/* Nombre de joueurs entre 1 et GAM_C_ucMaxNumberOfPlayers, colonnes au moins 1, puis disposition */
+/* Nombre de joueurs entre 1 et GAM_C_ucMaxNumberOfPlayers, colonnes au moins 1, puis disposition
+ * EN: Number of players between 1 and GAM_C_ucMaxNumberOfPlayers, columns at least 1, then layout */
 static void GAM_fn_vSetPlayersAndColumns(ubiU8 ucNbPlayers, ubiU8 ucNbColumns)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -508,7 +542,9 @@ static void GAM_fn_vSetPlayersAndColumns(ubiU8 ucNbPlayers, ubiU8 ucNbColumns)
 }
 
 /* 0x1b2990 — début du mode multijoueur : plus de joueur associé ; disposition (deux fenêtres l'une sous l'autre
- * si toutes suivent le même joueur), puis association des joueurs principaux */
+ * si toutes suivent le même joueur), puis association des joueurs principaux
+ * EN: start of multiplayer mode: no more associated players; layout (two viewports one above the other if all
+ * follow the same player), then association of the main players */
 void GAM_MultiVP_fn_vInitMultiPlayerMode(void)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -524,16 +560,20 @@ void GAM_MultiVP_fn_vInitMultiPlayerMode(void)
         p_stEngine->ucNumberOfPlayers = 2;
         GAM_MultiVP_fn_vAdjustViewPortSizeAndPosition(2, 1);
     }
-    /* même boucle que GAM_MultiVP_fn_vAutoAssociateMainPlayersForViewPorts (recopiée dans l'original) */
+    /* même boucle que GAM_MultiVP_fn_vAutoAssociateMainPlayersForViewPorts (recopiée dans l'original)
+     * EN: same loop as GAM_MultiVP_fn_vAutoAssociateMainPlayersForViewPorts (copied in the original) */
     GAM_MultiVP_fn_vAutoAssociateMainPlayersForViewPorts();
 }
 
 /* 0x1b22a0 — échange les positions de deux fenêtres principales (bMainViewports = 1) ou fixes, et recale leurs
- * caméras ; sous le sémaphore de dessin */
+ * caméras ; sous le sémaphore de dessin
+ * EN: swaps the positions of two main (bMainViewports = 1) or fixed viewports, and realigns their cameras; under
+ * the drawing semaphore */
 void GAM_MultiVP_fn_vInvertOneVP(ubiU8 bMainViewports, ubiU8 ucViewport1, ubiU8 ucViewport2)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
-    GLI_tdstCamera_ *p_stCamera1 = NULL;     /* non initialisés dans l'original (nuls au banc) */
+    GLI_tdstCamera_ *p_stCamera1 = NULL;     /* non initialisés dans l'original (nuls au banc)
+                                              * EN: uninitialized in the original (zero on the test bench) */
     GLI_tdstCamera_ *p_stCamera2 = NULL;
     GLD_tdstViewportAttributes stAttributes1, stAttributes2;
     ubiS16 *a_swViewport;
@@ -553,7 +593,7 @@ void GAM_MultiVP_fn_vInvertOneVP(ubiU8 bMainViewports, ubiU8 ucViewport1, ubiU8 
     ReleaseSemaphore(p_stEngine->hDrawSemaphore, 1, NULL);
 }
 
-/* 0x1b2c50 — échange deux fenêtres (principales et fixes) */
+/* 0x1b2c50 — échange deux fenêtres (principales et fixes) | EN: swaps two viewports (main and fixed) */
 void GAM_MultiVP_fn_vInvertViewPorts(ubiU8 ucViewport1, ubiU8 ucViewport2)
 {
     ubiU8 ucNb = GAM_g_stEngineStructure.ucNumberOfPlayers;
@@ -575,7 +615,8 @@ void GAM_MultiVP_fn_vSetAspectRatio(ubiU8 ucAspectRatio)
     }
 }
 
-/* 0x1b2e40 — joueur suivi par la fenêtre (et cible de sa caméra) */
+/* 0x1b2e40 — joueur suivi par la fenêtre (et cible de sa caméra)
+ * EN: player followed by the viewport (and target of its camera) */
 void GAM_MultiVP_fn_vSetPlayerForViewPort(ubiU8 ucViewport, HIE_tdstSuperObject *hPlayer)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -598,7 +639,8 @@ void GAM_MultiVP_fn_vSetNumberOfPlayers(ubiU8 ucNbPlayers, ubiU8 ucNbColumns)
     GAM_fn_vSetPlayersAndColumns(ucNbPlayers, ucNbColumns);
 }
 
-/* ==== Lot affsys ===================================================================================== */
+/* ==== Lot affsys =====================================================================================
+ * EN: ==== affsys batch ================================================================================== */
 
 extern ubiU32 GLI_g_bDrawTransparentSpritesNow;
 extern ubiS8 GAM_g_cMapNumberToShow;
@@ -623,7 +665,10 @@ void Erm_fn_v_UpdateLastError(ubiU16 uwModuleError, ubiU8 ucModuleId, ubiU32 ulU
 
 /* 0x19d440 : dessine la fenêtre ucViewport : listes d'affichage (deux fois), fin d'écriture, particules (calculées
  * pour la première fenêtre, seulement redessinées pour les autres) avec les sprites transparents dessinés tout de
- * suite, liste restante, informations de caméra et carte demandée par les touches de mise au point */
+ * suite, liste restante, informations de caméra et carte demandée par les touches de mise au point
+ * EN: draws viewport ucViewport: display lists (twice), end of writing, particles (computed for the first
+ * viewport, only redrawn for the others) with the transparent sprites drawn right away, remaining list,
+ * camera information and map requested by the debug keys */
 void GAM_MultiVP_fn_vDisplayAllInOneViewPort(ubiU8 ucViewport)
 {
     GLD_tdstViewportAttributes *p_stVpt = &GAM_g_stEngineStructure.a_stViewportAttributes[ucViewport];

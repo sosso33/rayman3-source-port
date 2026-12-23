@@ -1,18 +1,26 @@
 /*
  * always.c — persos « toujours actifs » (liste de g_stEngineStructure) et objets « always » (objets générés en
  * cours de jeu, rangés dans les emplacements de GAM_g_stAlways).
+ * EN: always.c — "always active" characters (list of g_stEngineStructure) and "always" objects (objects generated
+ * during the game, stored in the slots of GAM_g_stAlways).
  */
 #include "ai_engine.h"
 
-#define C_ucInitFlagAlwaysOutOfZone 7         /* eInitFlagWhenOutOfZone : détruit hors zone (supposé) */
-#define C_ulCustomBit_KillAtEndOfAction 0x20000u /* ulCustomBits : détruit à la fin de l'action (supposé) */
+#define C_ucInitFlagAlwaysOutOfZone 7         /* eInitFlagWhenOutOfZone : détruit hors zone (supposé)
+                                               * EN: eInitFlagWhenOutOfZone: destroyed out of zone (assumed) */
+#define C_ulCustomBit_KillAtEndOfAction 0x20000u /* ulCustomBits : détruit à la fin de l'action (supposé)
+                                                  * EN: ulCustomBits: destroyed at the end of the action (assumed) */
 #define C_lFamilyTypeNone (-1)
 
-#define C_uwErmCallerAlways 48                /* paramètres de l'erreur « perso absent de la liste » (supposés) */
+#define C_uwErmCallerAlways 48                /* paramètres de l'erreur « perso absent de la liste » (supposés)
+                                               * EN: parameters of the "character missing from the list" error
+                                               * (assumed) */
 #define C_uwErmErrorNotInAlwaysActiveList 73
 
-extern ubiS32 GAM_g_bKeepAlwaysModelsInFix;  /* non nul : les modèles du fixe ne sont pas désinitialisés (supposé) */
-extern ubiS32 GAM_g_lDemoAlwaysIndex;        /* numéro d'objet « always » imposé par la démo (supposé) */
+extern ubiS32 GAM_g_bKeepAlwaysModelsInFix;  /* non nul : les modèles du fixe ne sont pas désinitialisés (supposé)
+                                              * EN: nonzero: the models of the fix are not deinitialized (assumed) */
+extern ubiS32 GAM_g_lDemoAlwaysIndex;        /* numéro d'objet « always » imposé par la démo (supposé)
+                                              * EN: "always" object number forced by the demo (assumed) */
 
 ubiU32 PLA_fn_bTestIfEndOfAction(HIE_tdstSuperObject *hSO);
 void fn_vKillEngineObjectOrAlwaysByPointer(tdstEngineObject *p_stObject);
@@ -20,12 +28,14 @@ void fn_vInitOneObject(tdstEngineObject *p_stObject, ubiU32 eObjectInit);
 void fn_vDesinitOneObject(tdstEngineObject *p_stObject, ubiU32 eObjectInit);
 
 /* Fin du tableau des générateurs, adresse calculée en entier comme l'original (modulo 2^32 sur la cible 32 bits ;
- * et comparée non signée : sans cela, clang suppose que l'arithmétique de pointeurs ne déborde pas) */
+ * et comparée non signée : sans cela, clang suppose que l'arithmétique de pointeurs ne déborde pas)
+ * EN: End of the generator array, address computed as an integer like the original (modulo 2^32 on the 32-bit
+ * target; and compared unsigned: without this, clang assumes pointer arithmetic does not overflow) */
 #define M_p_hAlwaysGeneratorEnd(p_hFirst) \
     ((HIE_tdstSuperObject **)((R3_uintptr_t)(p_hFirst) + \
                               GAM_g_stAlways.ulMaxNumberOfAlways * sizeof(HIE_tdstSuperObject *)))
 
-/* ---- Liste des persos toujours actifs ---- */
+/* ---- Liste des persos toujours actifs ---- | EN: ---- List of always-active characters ---- */
 
 /* 0x1a6d40 */
 tdstAlwaysActiveCharacter *fn_hGetFirstAlwaysActiveCharNode(void)
@@ -33,7 +43,8 @@ tdstAlwaysActiveCharacter *fn_hGetFirstAlwaysActiveCharNode(void)
     return GAM_g_stEngineStructure.hFirstAlwaysActiveCharacter;
 }
 
-/* 0x1a6cc0 — maillon suivant ; avec bOnlyDynamic, le suivant dont l'activité dynamique est posée */
+/* 0x1a6cc0 — maillon suivant ; avec bOnlyDynamic, le suivant dont l'activité dynamique est posée
+ * EN: next link; with bOnlyDynamic, the next one whose dynamic activity is set */
 tdstAlwaysActiveCharacter *fn_hGetNextAlwaysActiveCharNode(tdstAlwaysActiveCharacter *hNode, ubiU8 bOnlyDynamic)
 {
     tdstAlwaysActiveCharacter *hNext = hNode->hNextBrother;
@@ -51,7 +62,8 @@ ubiU8 fn_bGetIfCharacterIsInAlwaysActiveCharacterList(HIE_tdstSuperObject *hChar
     return (M_hStdGame(hCharacter)->ucMiscFlags & C_ucMiscFlag_AlwaysActive) != 0;
 }
 
-/* 0x1a6d90 — dans la liste et activé dynamiquement (activité égale à 1) */
+/* 0x1a6d90 — dans la liste et activé dynamiquement (activité égale à 1)
+ * EN: in the list and dynamically activated (activity equal to 1) */
 ubiU8 fn_bGetIfCharacterIsInAlwaysActiveCharacterListAndDynamicallyActived(HIE_tdstSuperObject *hCharacter)
 {
     tdstAlwaysActiveCharacter *hNode;
@@ -65,7 +77,8 @@ ubiU8 fn_bGetIfCharacterIsInAlwaysActiveCharacterListAndDynamicallyActived(HIE_t
     return bResult;
 }
 
-/* 0x1a6be0 — change l'activité dynamique du perso dans la liste ; erreur s'il n'y est pas */
+/* 0x1a6be0 — change l'activité dynamique du perso dans la liste ; erreur s'il n'y est pas
+ * EN: changes the dynamic activity of the character in the list; error if it is not in it */
 void fn_vChangeDynamicAlwaysActiveState(HIE_tdstSuperObject *hCharacter, ubiU8 bActive)
 {
     tdstAlwaysActiveCharacter *hNode;
@@ -84,7 +97,8 @@ void fn_vChangeDynamicAlwaysActiveState(HIE_tdstSuperObject *hCharacter, ubiU8 b
     }
 }
 
-/* 0x1a6b00 — remet le drapeau « toujours actif » de tous les persos de la liste */
+/* 0x1a6b00 — remet le drapeau « toujours actif » de tous les persos de la liste
+ * EN: restores the "always active" flag of all the characters in the list */
 void fn_vReInitAllMiscFlagForAlwaysActiveState(void)
 {
     tdstAlwaysActiveCharacter *hNode;
@@ -93,7 +107,8 @@ void fn_vReInitAllMiscFlagForAlwaysActiveState(void)
         M_hStdGame(hNode->hAlwActSuperObject)->ucMiscFlags |= C_ucMiscFlag_AlwaysActive;
 }
 
-/* 0x1a6b80 — réactive dynamiquement tous les persos de la liste */
+/* 0x1a6b80 — réactive dynamiquement tous les persos de la liste
+ * EN: dynamically reactivates all the characters in the list */
 void fn_vReInitAllDynamicAlwaysActiveState(void)
 {
     tdstAlwaysActiveCharacter *hNode;
@@ -102,7 +117,7 @@ void fn_vReInitAllDynamicAlwaysActiveState(void)
         hNode->bDynamicAlwaysActive = 1;
 }
 
-/* ---- Objets « always » ---- */
+/* ---- Objets « always » ---- | EN: ---- "Always" objects ---- */
 
 /* 0x1a7dc0 */
 ubiU8 fn_ucIsAnAlwaysObject(tdstEngineObject *p_stObject)
@@ -110,7 +125,8 @@ ubiU8 fn_ucIsAnAlwaysObject(tdstEngineObject *p_stObject)
     return (p_stObject->h_StandardGame->ucMiscFlags & C_ucMiscFlag_AlwaysObject) != 0;
 }
 
-/* 0x1a7d20 — vrai pour un objet « always » ou un modèle d'objet « always » (même type personnel) */
+/* 0x1a7d20 — vrai pour un objet « always » ou un modèle d'objet « always » (même type personnel)
+ * EN: true for an "always" object or an "always" object model (same personal type) */
 ubiU8 fn_ucIsAnAlwaysModel(tdstEngineObject *p_stObject)
 {
     ubiS32 lPersonalType = p_stObject->h_StandardGame->otObjectPersonalType;
@@ -124,7 +140,8 @@ ubiU8 fn_ucIsAnAlwaysModel(tdstEngineObject *p_stObject)
     return 0;
 }
 
-/* 0x1a7050 — l'objet « always » hAlways a-t-il été généré par hGenerator ? (faux si hGenerator est nul) */
+/* 0x1a7050 — l'objet « always » hAlways a-t-il été généré par hGenerator ? (faux si hGenerator est nul)
+ * EN: was the "always" object hAlways generated by hGenerator? (false if hGenerator is null) */
 ubiU8 fn_ucIsAlwaysGeneratedByMe(HIE_tdstSuperObject *hAlways, HIE_tdstSuperObject *hGenerator)
 {
     tdstEngineObject *p_stObject;
@@ -140,7 +157,8 @@ ubiU8 fn_ucIsAlwaysGeneratedByMe(HIE_tdstSuperObject *hAlways, HIE_tdstSuperObje
     return hGenerator == hRealGenerator;
 }
 
-/* 0x1a7230 — nombre d'objets « always » vivants générés par hGenerator */
+/* 0x1a7230 — nombre d'objets « always » vivants générés par hGenerator
+ * EN: number of live "always" objects generated by hGenerator */
 ubiU32 fn_ulGetNumberOfAlwaysBelongingToMe(HIE_tdstSuperObject *hGenerator)
 {
     ubiU32 ulCount = 0;
@@ -156,7 +174,8 @@ ubiU32 fn_ulGetNumberOfAlwaysBelongingToMe(HIE_tdstSuperObject *hGenerator)
     return ulCount;
 }
 
-/* 0x1a6fc0 — en démo : les emplacements sans générateur perdent leur lien (champ +0x14 du super-objet) */
+/* 0x1a6fc0 — en démo : les emplacements sans générateur perdent leur lien (champ +0x14 du super-objet)
+ * EN: in demo: slots without a generator lose their link (field +0x14 of the superobject) */
 void fn_vClearUnusedAlwaysInDemoMode(void)
 {
     HIE_tdstSuperObject *hSO = GAM_g_stAlways.d_stAlwaysSuperObject;
@@ -168,7 +187,8 @@ void fn_vClearUnusedAlwaysInDemoMode(void)
             hSO->hNextBrother = NULL;
 }
 
-/* 0x1a7110 — détruit les objets « always » qui doivent l'être hors des secteurs actifs */
+/* 0x1a7110 — détruit les objets « always » qui doivent l'être hors des secteurs actifs
+ * EN: destroys the "always" objects that must be when outside the active sectors */
 void fn_vKillAllAlwaysInNonActiveSectors(void)
 {
     HIE_tdstSuperObject **p_hGenerator = GAM_g_stAlways.d_hAlwaysGenerator;
@@ -196,7 +216,8 @@ void fn_vKillAllAlwaysInNonActiveSectors(void)
     }
 }
 
-/* 0x1a7e10 — initialise les objets moteur de tous les modèles « always » */
+/* 0x1a7e10 — initialise les objets moteur de tous les modèles « always »
+ * EN: initializes the engine objects of all the "always" models */
 void fn_vInitAlwaysModel(ubiU32 eObjectInit)
 {
     tdstAlwaysModelList *hModel;
@@ -205,7 +226,8 @@ void fn_vInitAlwaysModel(ubiU32 eObjectInit)
         fn_vInitOneObject(hModel->p_stAlwaysObject, eObjectInit);
 }
 
-/* 0x1a7eb0 — désinitialise les modèles « always » chargés avec le fixe */
+/* 0x1a7eb0 — désinitialise les modèles « always » chargés avec le fixe
+ * EN: deinitializes the "always" models loaded with the fix */
 void fn_vKillAllAlwaysModel(void)
 {
     tdstAlwaysModelList *hModel = GAM_g_stAlways.hFirstElement;
@@ -226,7 +248,9 @@ void SND_fn_vKillObjectSound2(R3_intptr_t lObject, ubiS32 lType);
 extern ubiS32 SND_g_lObjectTypeVoice;
 
 /* 0x1a7450 — détruit l'objet « always » de ce type personnel : textes et sons coupés, emplacement libéré,
- * retiré du secteur et de la hiérarchie ; si c'était une plate-forme, ses acteurs reviennent au monde */
+ * retiré du secteur et de la hiérarchie ; si c'était une plate-forme, ses acteurs reviennent au monde
+ * EN: destroys the "always" object of this personal type: texts and sounds cut, slot freed,
+ * removed from the sector and the hierarchy; if it was a platform, its actors return to the world */
 void fn_vKillAlwaysByPersonalType(ubiS32 lPersonalType)
 {
     ubiS32 lSlot = lPersonalType - C_lAlwaysPersonalTypeBase;
@@ -275,6 +299,8 @@ void fn_vLastDesinitAlwaysStructure(void)
 }
 
 /* 0x1a7c70 — allocation d'un objet « always » en démo : le numéro voulu est d'abord rangé dans
+ * GAM_g_lDemoAlwaysIndex
+ * EN: allocation of an "always" object in demo: the wanted number is first stored in
  * GAM_g_lDemoAlwaysIndex */
 HIE_tdstSuperObject *fn_p_stDemoAllocateAlways(ubiS32 lModel, HIE_tdstSuperObject *hFather,
                                                HIE_tdstSuperObject *hGenerator, ubiU16 uwAction,
@@ -284,20 +310,25 @@ HIE_tdstSuperObject *fn_p_stDemoAllocateAlways(ubiS32 lModel, HIE_tdstSuperObjec
     return fn_p_stAllocateAlways(lModel, hFather, hGenerator, uwAction, p_stMatrix);
 }
 
-/* ---- Création et destruction de tous les objets « always » ---- */
+/* ---- Création et destruction de tous les objets « always » ----
+ * EN: ---- Creation and destruction of all the "always" objects ---- */
 
 #include "../mc/mc.h"
 #include "../sect/sect.h"
 
-#define C_lNbEngineObjectBlocks 11            /* blocs de tdstEngineObject (h_3dData … h_MSSound) */
-#define C_eObjectInitAlwaysCreated 5          /* tdeObjectTreeInit passé à l'initialisation des blocs (supposé) */
+#define C_lNbEngineObjectBlocks 11            /* blocs de tdstEngineObject (h_3dData … h_MSSound)
+                                               * EN: blocks of tdstEngineObject (h_3dData … h_MSSound) */
+#define C_eObjectInitAlwaysCreated 5          /* tdeObjectTreeInit passé à l'initialisation des blocs (supposé)
+                                               * EN: tdeObjectTreeInit passed to the block initialization (assumed) */
 #define C_uwErmErrorNoAlwaysModel 54          /* (supposé) */
-#define C_ucMiscFlag_02 0x02                  /* (rôle inconnu) */
-#define C_ucMiscFlag_04 0x04                  /* (rôle inconnu) */
+#define C_ucMiscFlag_02 0x02                  /* (rôle inconnu) | EN: (role unknown) */
+#define C_ucMiscFlag_04 0x04                  /* (rôle inconnu) | EN: (role unknown) */
 
-/* Fonctions de gestion d'un bloc de l'objet moteur (24 octets par bloc ; même table que src/ai_engine/objects.c) */
+/* Fonctions de gestion d'un bloc de l'objet moteur (24 octets par bloc ; même table que src/ai_engine/objects.c)
+ * EN: Management functions of an engine object block (24 bytes per block; same table as src/ai_engine/objects.c) */
 typedef struct tdstAlwaysBlockFunctions {
-    void (*p_fnCopy)(tdstEngineObject *p_stObject, tdstEngineObject *p_stModel); /* +0x00 (supposé) */
+    void (*p_fnCopy)(tdstEngineObject *p_stObject, tdstEngineObject *p_stModel); /* +0x00 (supposé)
+                                                                                  * EN: +0x00 (assumed) */
     void *p_vUnknown04;                       /* +0x04 */
     void (*p_fnAlloc)(tdstEngineObject *p_stObject); /* +0x08 */
     void *p_vFree;                            /* +0x0c */
@@ -322,10 +353,12 @@ HIE_tdstSuperObject *SECT_fn_hResearchInWhatSectorIAm(HIE_tdstSuperObject *hFath
 tdstAnim3d *fn_p_stGetAnimInState(tdstState *h_State);
 void fn_vAllocArrayOfElts3d(tdst3dData *h3dData, ubiU16 uwNbElts);
 
-/* Blocs de l'objet moteur vus comme un tableau (11 pointeurs, h_3dData … h_MSSound) */
+/* Blocs de l'objet moteur vus comme un tableau (11 pointeurs, h_3dData … h_MSSound)
+ * EN: Engine object blocks seen as an array (11 pointers, h_3dData … h_MSSound) */
 #define M_a_pvBlocks(p_stObject) ((void **)(p_stObject))
 
-/* Vide l'objet moteur d'un emplacement réutilisé : fils désinitialisés, morphing libéré, blocs oubliés */
+/* Vide l'objet moteur d'un emplacement réutilisé : fils désinitialisés, morphing libéré, blocs oubliés
+ * EN: Empties the engine object of a reused slot: children deinitialized, morphing freed, blocks forgotten */
 static void fn_vClearAlwaysEngineObject(HIE_tdstSuperObject *hSO, tdstEngineObject *p_stObject)
 {
     if (p_stObject->h_3dData != NULL) {
@@ -337,7 +370,9 @@ static void fn_vClearAlwaysEngineObject(HIE_tdstSuperObject *hSO, tdstEngineObje
 }
 
 /* 0x1a72f0 — détruit tous les objets « always » : ceux affichés en surimpression reviennent dans le secteur du
- * personnage principal ; les emplacements occupés sont vidés */
+ * personnage principal ; les emplacements occupés sont vidés
+ * EN: destroys all the "always" objects: those displayed as overlays return to the sector of the
+ * main character; the occupied slots are emptied */
 void fn_vKillAllAlways(void)
 {
     ubiU32 ulI;
@@ -364,7 +399,8 @@ void fn_vKillAllAlways(void)
 
             if (GAM_g_stAlways.d_hAlwaysGenerator[ulI] != NULL || hSO->hNextBrother != NULL)
                 fn_vKillAlwaysByPersonalType(p_stObject->h_StandardGame->otObjectPersonalType);
-            /* emplacement désigné par le type personnel (le même, normalement) */
+            /* emplacement désigné par le type personnel (le même, normalement)
+             * EN: slot designated by the personal type (the same one, normally) */
             hSlot = &GAM_g_stAlways.d_stAlwaysSuperObject[p_stObject->h_StandardGame->otObjectPersonalType -
                                                            C_lAlwaysPersonalTypeBase];
             p_stSlotObject = M_hEngineObject(hSlot);
@@ -380,7 +416,12 @@ void fn_vKillAllAlways(void)
 /* 0x1a75f0 — crée un objet « always » du modèle lModel, fils de hFather, généré par hGenerator, à la position
  * p_stMatrix (relative au père) : emplacement libre (de préférence un emplacement qui a déjà servi pour la même
  * famille, sinon vidé ; en démo, l'emplacement GAM_g_lDemoAlwaysIndex), blocs copiés du modèle puis initialisés,
- * secteur, hiérarchie. NULL sans emplacement ni secteur ; erreur si le modèle n'existe pas. uwAction n'est pas lu. */
+ * secteur, hiérarchie. NULL sans emplacement ni secteur ; erreur si le modèle n'existe pas. uwAction n'est pas lu.
+ * EN: creates an "always" object of model lModel, child of hFather, generated by hGenerator, at position
+ * p_stMatrix (relative to the parent): free slot (preferably a slot already used for the same
+ * family, otherwise emptied; in demo, the slot GAM_g_lDemoAlwaysIndex), blocks copied from the model then
+ * initialized, sector, hierarchy. NULL without a slot or sector; error if the model does not exist. uwAction
+ * is not read. */
 HIE_tdstSuperObject *fn_p_stAllocateAlways(ubiS32 lModel, HIE_tdstSuperObject *hFather,
                                            HIE_tdstSuperObject *hGenerator, ubiU16 uwAction,
                                            MAT_tdstTransformation *p_stMatrix)
@@ -411,13 +452,14 @@ HIE_tdstSuperObject *fn_p_stAllocateAlways(ubiS32 lModel, HIE_tdstSuperObject *h
             ubiU32 ulMax = GAM_g_stAlways.ulMaxNumberOfAlways;
             tdst3dData *p_stModel3d;
 
-            /* premier emplacement libre */
+            /* premier emplacement libre | EN: first free slot */
             for (ulSlot = 0, hSO = a_stSO; ulSlot < ulMax; ulSlot++, hSO++)
                 if (a_hGenerators[ulSlot] == NULL && hSO->hNextBrother == NULL)
                     break;
             if (ulSlot >= ulMax)
                 return NULL;
-            /* de préférence, un emplacement libre qui a déjà servi pour la même famille (rien à vider) */
+            /* de préférence, un emplacement libre qui a déjà servi pour la même famille (rien à vider)
+             * EN: preferably, a free slot already used for the same family (nothing to empty) */
             p_stModel3d = hModel->p_stAlwaysObject->h_3dData;
             if (p_stModel3d != NULL && ulMax > 0) {
                 ubiU32 ulJ;
@@ -455,7 +497,9 @@ HIE_tdstSuperObject *fn_p_stAllocateAlways(ubiS32 lModel, HIE_tdstSuperObject *h
         }
 
         /* blocs : ceux du modèle, pris dans l'objet d'initialisation de l'emplacement (alloués à la demande),
-         * puis copiés du modèle */
+         * puis copiés du modèle
+         * EN: blocks: those of the model, taken from the initialization object of the slot (allocated on demand),
+         * then copied from the model */
         for (ulK = 0; ulK < C_lNbEngineObjectBlocks; ulK++) {
             tdstEngineObject *p_stInit;
 
@@ -476,7 +520,8 @@ HIE_tdstSuperObject *fn_p_stAllocateAlways(ubiS32 lModel, HIE_tdstSuperObject *h
                         (MAT_tdstTransformation *)hSO->hLocalMatrix);
         hSO->lLastComputeFrame = HIE_g_lGlobalMatrixFrameCounter;
 
-        /* secteur : celui du générateur s'il contient la position, sinon recherché dans le monde */
+        /* secteur : celui du générateur s'il contient la position, sinon recherché dans le monde
+         * EN: sector: that of the generator if it contains the position, otherwise searched in the world */
         p_stPosition = (MTH3D_tdstVector *)&((MAT_tdstTransformation *)hSO->hGlobalMatrix)->stTransformMatrix.stCol_3;
         hSector = GAM_fn_hGetCurrentSector(hGenerator);
         if (!SECT_fn_bIsInBorderBox(p_stPosition, (SECT_tdstSector *)hSector->hLinkedObject))
@@ -491,7 +536,9 @@ HIE_tdstSuperObject *fn_p_stAllocateAlways(ubiS32 lModel, HIE_tdstSuperObject *h
                 GAM_g_a_stEngineObjectBlockFunctions[ulK].p_fnInit(p_stObject, C_eObjectInitAlwaysCreated);
 
         /* hiérarchie : isolé (HIE_fn_vIsolate en ligne), puis premier fils du père pour une plate-forme, dernier
-         * sinon */
+         * sinon
+         * EN: hierarchy: isolated (inline HIE_fn_vIsolate), then first child of the parent for a platform, last
+         * otherwise */
         if (M_hStdGame(hSO)->ucPlatFormType != 0) {
             if (hSO->hNextBrother != NULL)
                 hSO->hNextBrother->hPrevBrother = hSO->hPrevBrother;

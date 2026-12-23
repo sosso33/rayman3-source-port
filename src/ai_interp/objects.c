@@ -1,6 +1,8 @@
 /*
  * objects.c — création, initialisation et destruction des parties « données 3D » et « cerveau » des objets
  * moteur des persos. Globales : src/ai_interp/globals.tsv.
+ * EN: objects.c — creation, initialization and destruction of the "3D data" and "brain" parts of the
+ * characters' engine objects. Globals: src/ai_interp/globals.tsv.
  */
 #include "ai_interp.h"
 
@@ -18,16 +20,16 @@ void fn_v3dDataSetBrainComputationFrequency(tdst3dData *p_st3dData, ubiU8 ucFreq
 void fn_v3dDataSetLightComputationFrequency(tdst3dData *p_st3dData, ubiU8 ucFrequency);
 AI_tdstMind *fn_pstAllocMind(void);
 
-/* Erreurs du module GAM (Erm) */
-#define GAM_C_uwErmCaller 48                 /* identifiant d'appelant (supposé) */
+/* Erreurs du module GAM (Erm) | EN: Errors of the GAM module (Erm) */
+#define GAM_C_uwErmCaller 48                 /* identifiant d'appelant (supposé) | EN: caller identifier (assumed) */
 #define GAM_C_uwErmAlreadyAllocated 13
 #define GAM_C_uwErmNullEngineObject 14
 #define GAM_C_uwErmNotAllocated 15
 
-/* Types d'initialisation d'un objet (tdeObjectTreeInit) */
+/* Types d'initialisation d'un objet (tdeObjectTreeInit) | EN: Initialization types of an object (tdeObjectTreeInit) */
 #define OTI_C_eReinitTheMap 1                /* (supposé) */
 
-#define AI_C_ulUninitialized 0xcdcdcdcdu      /* motif « non initialisé » */
+#define AI_C_ulUninitialized 0xcdcdcdcdu      /* motif « non initialisé » | EN: "uninitialized" pattern */
 #define AI_C_xDefaultShadowScale 1.0f
 #define AI_C_xDefaultSHWHeight 0.2f
 #define AI_C_xDefaultDistNoInterpol 30.0f
@@ -42,7 +44,8 @@ static void fn_vGameError(ubiU16 uwError)
     Erm_fn_v_UpdateLastError(GAM_C_uwErmCaller, GAM_g_ucModuleId, 0, uwError, -1, 255, 255, NULL);
 }
 
-/* Libère toutes les animations secondaires en cours (sans désinitialiser leurs événements) */
+/* Libère toutes les animations secondaires en cours (sans désinitialiser leurs événements)
+ * EN: Frees all running secondary animations (without deinitializing their events) */
 static void fn_vFreeAllSubAnimInUse(tdstEngineObject *p_stEngineObject)
 {
     tdstSubAnimInUse *p_stNode = p_stEngineObject->h_3dData->stSubAnimInUse.hFirstElement;
@@ -69,9 +72,9 @@ static void fn_vFreeAllSubAnimInUse(tdstEngineObject *p_stEngineObject)
     }
 }
 
-/* ---- Données 3D ---- */
+/* ---- Données 3D ---- | EN: ---- 3D data ---- */
 
-/* 0x17e180 — nouvelles données 3D, initialisées */
+/* 0x17e180 — nouvelles données 3D, initialisées | EN: new 3D data, initialized */
 tdst3dData *fn_h_3dDataRealAlloc(void)
 {
     tdst3dData *p_st3dData = HMU_fn_p_vMalloc(sizeof(tdst3dData), 0);
@@ -130,7 +133,8 @@ tdst3dData *fn_h_3dDataRealAlloc(void)
     return p_st3dData;
 }
 
-/* 0x17e350 — alloue les données 3D de l'objet (erreurs si l'objet est nul ou les a déjà) */
+/* 0x17e350 — alloue les données 3D de l'objet (erreurs si l'objet est nul ou les a déjà)
+ * EN: allocates the object's 3D data (errors if the object is null or already has them) */
 void fn_v3dDataAlloc(tdstEngineObject *p_stEngineObject)
 {
     if (p_stEngineObject == NULL)
@@ -141,7 +145,9 @@ void fn_v3dDataAlloc(tdstEngineObject *p_stEngineObject)
 }
 
 /* 0x17d8c0 — désinitialise les données 3D (enfants et morphing pour une réinitialisation de la carte) et libère
- * les animations secondaires en cours */
+ * les animations secondaires en cours
+ * EN: deinitializes the 3D data (children and morphing for a map reinitialization) and frees the running
+ * secondary animations */
 void fn_v3dDataDesinit(tdstEngineObject *p_stEngineObject, ubiU32 eObjectInit)
 {
     if (p_stEngineObject == NULL)
@@ -156,7 +162,7 @@ void fn_v3dDataDesinit(tdstEngineObject *p_stEngineObject, ubiU32 eObjectInit)
     fn_vFreeAllSubAnimInUse(p_stEngineObject);
 }
 
-/* 0x17df90 — libère le contenu des données 3D */
+/* 0x17df90 — libère le contenu des données 3D | EN: frees the content of the 3D data */
 void fn_v3dDataFree(tdstEngineObject *p_stEngineObject)
 {
     if (p_stEngineObject == NULL)
@@ -169,17 +175,19 @@ void fn_v3dDataFree(tdstEngineObject *p_stEngineObject)
     fn_vFreeAllSubAnimInUse(p_stEngineObject);
 }
 
-/* ---- Cerveau ---- */
+/* ---- Cerveau ---- | EN: ---- Brain ---- */
 
-#ifdef R3_NATIVE /* fonction native seulement (table GAM_g_a_stEngineObjectBlockFunctions : « pas en C ») */
-/* 0x17e820 — libération du cerveau : rien (l'original est vide) */
+#ifdef R3_NATIVE /* fonction native seulement (table GAM_g_a_stEngineObjectBlockFunctions : « pas en C »)
+                  * EN: native function only (table GAM_g_a_stEngineObjectBlockFunctions: "not in C") */
+/* 0x17e820 — libération du cerveau : rien (l'original est vide)
+ * EN: freeing the brain: nothing (the original is empty) */
 void fn_vBrainFree(tdstEngineObject *p_stEngineObject)
 {
     (void)p_stEngineObject;
 }
 #endif
 
-/* 0x17e860 — alloue le cerveau de l'objet et son esprit vide */
+/* 0x17e860 — alloue le cerveau de l'objet et son esprit vide | EN: allocates the object's brain and its empty mind */
 void fn_vBrainAlloc(tdstEngineObject *p_stEngineObject)
 {
     tdstBrain *p_stBrain;
@@ -195,7 +203,7 @@ void fn_vBrainAlloc(tdstEngineObject *p_stEngineObject)
     p_stEngineObject->h_Brain = p_stBrain;
 }
 
-/* 0x17e530 — ne fait que vérifier l'objet et son cerveau */
+/* 0x17e530 — ne fait que vérifier l'objet et son cerveau | EN: only checks the object and its brain */
 void fn_vBrainDesinit(tdstEngineObject *p_stEngineObject, ubiU32 eObjectInit)
 {
     if (p_stEngineObject == NULL)
@@ -205,7 +213,9 @@ void fn_vBrainDesinit(tdstEngineObject *p_stEngineObject, ubiU32 eObjectInit)
 }
 
 /* 0x17e4b0 — esprits de deux objets (clone) : fn_vSimulateMindAllocationFromAnotherMind(esprit du second,
- * esprit du premier) */
+ * esprit du premier)
+ * EN: minds of two objects (clone): fn_vSimulateMindAllocationFromAnotherMind(mind of the second, mind of the
+ * first) */
 void fn_vBrainCopyClone(tdstEngineObject *p_stEngineObject1, tdstEngineObject *p_stEngineObject2)
 {
     fn_vSimulateMindAllocationFromAnotherMind(p_stEngineObject2->h_Brain->p_stMind,

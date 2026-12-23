@@ -15,6 +15,24 @@
  *   95 AssignObj, 98 AssignBool, 100 AssignNULLObj, 118 appel intégré (4 : objet son de la ressource empilée),
  *   125 SubInt (a −= b), 129 AddSPImm, 130 SubSPImm, 131 StoreBPImm (BP = SP − n), 135 RetHdlr.
  * Objets : le mot bas de la ressource (0 : NULL).
+ *
+ * EN: port/sound/common/r3snd_theme.c — minimal theme virtual machine (see r3snd_theme.h).
+ *
+ * Program (CProgramResData, version 9), little-endian:
+ *   - 26-word header (the first is the version): [9] size of the globals, [10] byte-code size,
+ *     [11] strings size, [12] length of the initialization section (at the start of the byte-code),
+ *     [18] offset of the handler table (after the byte-code and strings), [19] its size;
+ *   - 8 bytes, then the byte-code, the strings (handler names), the handler table (16 bytes per
+ *     entry: start, length, frame, name offset in the strings), then the links.
+ * Instruction: u16 opcode, then its operands; operand = u16 kind + payload (1 integer, 2 float, 4 boolean
+ * on one byte, 7/8 global written/read, 0x0d/0x0e local written/read at SP − offset, 0x0f/0x10 parameter
+ * written/read).
+ * Opcodes (numbers from the drivers/themeprog.hxb listing, plus those read in the themes):
+ *   3 Jmp, 4 JmpTrue, 5 JmpFalse (jumps relative to the start of the instruction), 16 AssignInt, 18 AssignFloat,
+ *   33 EqInt, 43 LtInt, 53 GtInt (boolean result), 69 pushes a resource uuid (8 raw bytes),
+ *   95 AssignObj, 98 AssignBool, 100 AssignNULLObj, 118 built-in call (4: sound object of the pushed resource),
+ *   125 SubInt (a −= b), 129 AddSPImm, 130 SubSPImm, 131 StoreBPImm (BP = SP − n), 135 RetHdlr.
+ * Objects: the low word of the resource (0: NULL).
  */
 #include <string.h>
 
@@ -51,7 +69,8 @@ static void r3st_vPut32(uint8_t *p, uint32_t v)
     p[3] = (uint8_t)(v >> 24);
 }
 
-/* octets du code à partir de pc ; erreur si hors du gestionnaire */
+/* octets du code à partir de pc ; erreur si hors du gestionnaire
+ * EN: code bytes starting at pc; error if outside the handler */
 static const uint8_t *r3st_p_ucTake(r3st_tdstCtx *c, uint32_t n)
 {
     const uint8_t *p;
@@ -67,11 +86,12 @@ static const uint8_t *r3st_p_ucTake(r3st_tdstCtx *c, uint32_t n)
 
 typedef struct r3st_tdstOpnd {
     uint16_t uwKind;
-    uint32_t ulPayload;                  /* littéral ou décalage */
-    uint8_t *p_ucMem;                    /* mémoire désignée (variables) */
+    uint32_t ulPayload;                  /* littéral ou décalage | EN: literal or offset */
+    uint8_t *p_ucMem;                    /* mémoire désignée (variables) | EN: designated memory (variables) */
 } r3st_tdstOpnd;
 
-/* opérande : genre et charge ; pour une variable, adresse vérifiée pour ulBytes octets */
+/* opérande : genre et charge ; pour une variable, adresse vérifiée pour ulBytes octets
+ * EN: operand: kind and payload; for a variable, address checked for ulBytes bytes */
 static int r3st_bOpnd(r3st_tdstCtx *c, r3st_tdstOpnd *o, uint32_t ulBytes)
 {
     const uint8_t *p = r3st_p_ucTake(c, 2);
@@ -118,7 +138,7 @@ static int r3st_bOpnd(r3st_tdstCtx *c, r3st_tdstOpnd *o, uint32_t ulBytes)
     return 0;
 }
 
-/* valeur de 32 bits (littéral ou variable) */
+/* valeur de 32 bits (littéral ou variable) | EN: 32-bit value (literal or variable) */
 static uint32_t r3st_ulRead(r3st_tdstCtx *c, uint32_t ulBytes)
 {
     r3st_tdstOpnd o;
@@ -130,7 +150,7 @@ static uint32_t r3st_ulRead(r3st_tdstCtx *c, uint32_t ulBytes)
     return ulBytes == 1 ? o.p_ucMem[0] : r3st_ulU32(o.p_ucMem);
 }
 
-/* destination (variable seulement) */
+/* destination (variable seulement) | EN: destination (variable only) */
 static uint8_t *r3st_p_ucDst(r3st_tdstCtx *c, uint32_t ulBytes)
 {
     r3st_tdstOpnd o;
@@ -142,7 +162,8 @@ static uint8_t *r3st_p_ucDst(r3st_tdstCtx *c, uint32_t ulBytes)
     return o.p_ucMem;
 }
 
-/* exécute [ulOff, ulOff + ulLen) du byte-code ; 0 en cas d'erreur */
+/* exécute [ulOff, ulOff + ulLen) du byte-code ; 0 en cas d'erreur
+ * EN: executes [ulOff, ulOff + ulLen) of the byte-code; 0 on error */
 static int r3st_bRun(r3st_tdstCtx *c, uint32_t ulOff, uint32_t ulLen)
 {
     long lSteps = 0;
@@ -199,14 +220,14 @@ static int r3st_bRun(r3st_tdstCtx *c, uint32_t ulOff, uint32_t ulLen)
             if (d != NULL)
                 r3st_vPut32(d, r3st_ulU32(d) - a);
             break;
-        case 69:                             /* uuid de ressource empilé */
+        case 69:                             /* uuid de ressource empilé | EN: pushed resource uuid */
             p = r3st_p_ucTake(c, 8);
             if (p == NULL || c->lSP + 8 > R3ST_C_lStack)
                 return 0;
             memcpy(c->a_ucStack + c->lSP, p, 8);
             c->lSP += 8;
             break;
-        case 118:                            /* appel intégré */
+        case 118:                            /* appel intégré | EN: built-in call */
             a = r3st_ulRead(c, 4);
             d = r3st_p_ucDst(c, 4);
             if (a != 4 || c->lBP < 0 || c->lBP + 8 > R3ST_C_lStack)
@@ -241,7 +262,7 @@ int R3ST_bOpen(R3ST_Theme *t, const R3SB_Object *p_stProgram)
 {
     const uint8_t *p;
     uint32_t ulSize, ulStrings, ulStrSize, ulTable, ulTableSize, i;
-    static r3st_tdstCtx stCtx;               /* fil du jeu seulement */
+    static r3st_tdstCtx stCtx;               /* fil du jeu seulement | EN: game thread only */
 
     memset(t, 0, sizeof *t);
     if (p_stProgram == NULL || p_stProgram->lClass != R3SB_CLS_PROGRAM)
@@ -298,7 +319,7 @@ int R3ST_bOpen(R3ST_Theme *t, const R3SB_Object *p_stProgram)
 
 int R3ST_bNextPart(R3ST_Theme *t, uint32_t *p_ulResId, int32_t *p_lTransition)
 {
-    static r3st_tdstCtx stCtx;               /* fil du jeu seulement */
+    static r3st_tdstCtx stCtx;               /* fil du jeu seulement | EN: game thread only */
 
     *p_ulResId = 0;
     *p_lTransition = 0;
@@ -316,10 +337,11 @@ int R3ST_bNextPart(R3ST_Theme *t, uint32_t *p_ulResId, int32_t *p_lTransition)
     return 1;
 }
 
-/* Gestionnaire sans argument d'entrée qui écrit son paramètre de sortie 0 (4 octets) ; 0 si absent ou en échec */
+/* Gestionnaire sans argument d'entrée qui écrit son paramètre de sortie 0 (4 octets) ; 0 si absent ou en échec
+ * EN: Handler with no input argument that writes its output parameter 0 (4 bytes); 0 if absent or on failure */
 static int r3st_bRunOut(R3ST_Theme *t, uint32_t ulOff, uint32_t ulLen, uint32_t *p_ulOut)
 {
-    static r3st_tdstCtx stCtx;               /* fil du jeu seulement */
+    static r3st_tdstCtx stCtx;               /* fil du jeu seulement | EN: game thread only */
 
     if (!t->bOk || ulLen == 0)
         return 0;

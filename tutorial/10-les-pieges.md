@@ -42,12 +42,12 @@ Quatre-vingts lignes d'une trace qui n'existe plus dans aucun fichier. `git diff
 et l'exécutable de `$T/build` exécute encore le code de la leçon 5. Si la modification avait été un changement de
 comportement plutôt qu'une trace, toute mesure prise ensuite aurait porté sur du code introuvable.
 
-`build.sh` n'utilise pas `make` : il efface son dossier et recompile tout, il n'y a donc pas de piège
+`build.sh` n'utilise pas `make` : il efface ses objets et recompile tout, il n'y a donc pas de piège
 d'horodatage. Le piège, c'est **de ne pas le lancer**. La parade : après chaque retour en arrière, reconstruire,
 et vérifier sur un lancement que l'effet a disparu :
 
 ```
-R3_SOUND=sdl3 R3_BUILD_PASS=2 tools/native/build.sh $T/build
+tools/native/build.sh $T/build
 R3_NATIVE_OUT=$T/build R3_USER_DIR=$T/user tools/native/run.sh 20 $T/propre.log R3_NO_VIDEO=1
 grep -c '^\[proc\]' $T/propre.log
 ```
@@ -56,25 +56,13 @@ grep -c '^\[proc\]' $T/propre.log
 0
 ```
 
-### Piège 2 — la seconde passe sur l'arbre partagé
+### Piège 2 — la régénération des globales dans l'arbre partagé
 
-Les dernières lignes de `tools/native/build.sh` :
-
-```
-if [ -z "${R3_BUILD_PASS:-}" ] && grep -q '^globale	' "$ROOT/build/native_inventory.tsv"; then
-    echo "globales manquantes : génération, puis seconde passe"
-    python3 "$ROOT/tools/native/gen_globals.py" --apply | head -1
-    R3_BUILD_PASS=2 exec "$0" "$O"
-fi
-```
-
-Si l'édition de liens trouve une globale manquante et que `R3_BUILD_PASS` n'est pas mis, le script **récrit les
-blocs de globales générées dans `src/`** (le dépôt, pas ton dossier). Il suffit d'un fichier qui ne compile pas
-pour que ses globales manquent : c'est ce qu'a montré la leçon 5, avec `printf` non déclaré (« 8 symboles non
-définis : {'fonction': 2, 'globale': 6} »). Ce cours ne reproduit pas ce piège-là ; il l'évite en mettant
-`R3_BUILD_PASS=2` à chaque construction. **Le symptôme**, si cela t'arrive : `git status` montre des dizaines de
-fichiers de `src/` modifiés que tu n'as pas ouverts. Ne les « restaure » pas en bloc si d'autres travaillent dans
-le même arbre : demande d'abord.
+`R3_REGEN=1 tools/native/build.sh` sert aux mainteneurs : si l'édition de liens trouve une globale manquante, le script
+**récrit les blocs de globales générées dans `src/`** (`tools/native/gen_globals.py --apply` : le dépôt, pas ton
+dossier). Ce cours ne la met jamais. **Le symptôme**, si cela t'arrive : `git status` montre des dizaines de fichiers de
+`src/` modifiés que tu n'as pas ouverts. Ne les « restaure » pas en bloc si d'autres travaillent dans le même arbre :
+demande d'abord.
 
 ### Piège 3 — des variables qui n'en font qu'une
 
@@ -165,7 +153,7 @@ Reproduis toi-même le piège 1, sur la leçon 4 : ajoute la trace `[tuto]` à l
 (`port/glue/r3_glue.c`), reconstruis, puis restaure le fichier **sans** reconstruire, et lance :
 
 ```
-R3_SOUND=sdl3 R3_BUILD_PASS=2 tools/native/build.sh $T/build
+tools/native/build.sh $T/build
 git checkout -- port/glue/r3_glue.c
 git status --short
 R3_NATIVE_OUT=$T/build R3_USER_DIR=$T/user tools/native/run.sh 30 $T/l10a.log R3_NO_VIDEO=1 R3_TUTO_TRAME=1
@@ -189,7 +177,7 @@ arrêté après 30 s
 Reconstruis, relance la même commande dans `$T/l10b.log`, et compte :
 
 ```
-R3_SOUND=sdl3 R3_BUILD_PASS=2 tools/native/build.sh $T/build
+tools/native/build.sh $T/build
 R3_NATIVE_OUT=$T/build R3_USER_DIR=$T/user tools/native/run.sh 30 $T/l10b.log R3_NO_VIDEO=1 R3_TUTO_TRAME=1
 grep -c '^\[tuto\]' $T/l10b.log
 ```
@@ -205,7 +193,7 @@ passage que, sans `R3_LEVEL`, le jeu reste dans `menumap`, en mode 9 dès l'écr
 
 ```
 git status --short
-R3_SOUND=sdl3 R3_BUILD_PASS=2 tools/native/build.sh $T/build
+tools/native/build.sh $T/build
 ```
 
 Rien dans le dépôt, un exécutable qui correspond au dépôt. Les journaux de cette leçon (`$T/*.log`) peuvent

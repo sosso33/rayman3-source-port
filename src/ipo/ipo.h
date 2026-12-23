@@ -8,6 +8,16 @@
  *    la table cible ;
  *  - ajout (type 2) : ajout pondéré d'une table aux couleurs courantes, jusqu'au rapport cible.
  * Le rapport courant avance à chaque trame (vitesse × temps écoulé).
+ *
+ * EN: ipo.h — IPO module (instantiated physical objects: precomputed "RLI" lighting and transitions between RLI
+ * tables). No template for these structures: layouts from the code's accesses; names marked "assumed"
+ * are inferred from usage.
+ *
+ * RLI transitions: a level has several per-vertex color tables (one ISI per table in each IPO).
+ *  - table change (type 1): interpolation from the current table to the next, table by table up to
+ *    the target table;
+ *  - addition (type 2): weighted addition of a table to the current colors, up to the target ratio.
+ * The current ratio advances every frame (speed × elapsed time).
  */
 #ifndef R3_IPO_H
 #define R3_IPO_H
@@ -17,24 +27,28 @@
 #include "../isi/isi.h"
 #include "../gam/gam_engine_struct.h"
 
-/* Types de transition (IPO_g_cTransitionType) */
+/* Types de transition (IPO_g_cTransitionType) | EN: Transition types (IPO_g_cTransitionType) */
 #define IPO_C_cNoTransition 0
 #define IPO_C_cChangeTable 1
 #define IPO_C_cAddTable 2
 
 typedef struct IPO_tdstInstanciatedPhysicalObject {
     void *hPhysicalObject;              /* +0x00 */
-    void *hRadiosity;                   /* +0x04 ISI courante (couleurs affichées) */
-    void **d_hRadiosityTables;          /* +0x08 une ISI par table RLI (NULL : pas de table) */
-    void *hPortalCamera;                /* +0x0c caméra de portail (fn_hGetPortalCamera) */
-    ubiU32 ulLastChange;                /* +0x10 IPO_g_ulChangeCounter au dernier calcul (-1 : jamais) */
-    MTH_tdxReal xLastRatio;             /* +0x14 rapport au dernier calcul */
+    void *hRadiosity;                   /* +0x04 ISI courante (couleurs affichées)
+                                         * EN: +0x04 current ISI (displayed colors) */
+    void **d_hRadiosityTables;          /* +0x08 une ISI par table RLI (NULL : pas de table)
+                                         * EN: +0x08 one ISI per RLI table (NULL: no table) */
+    void *hPortalCamera;                /* +0x0c caméra de portail (fn_hGetPortalCamera)
+                                         * EN: +0x0c portal camera (fn_hGetPortalCamera) */
+    ubiU32 ulLastChange;                /* +0x10 IPO_g_ulChangeCounter au dernier calcul (-1 : jamais)
+                                         * EN: +0x10 IPO_g_ulChangeCounter at the last computation (-1: never) */
+    MTH_tdxReal xLastRatio;             /* +0x14 rapport au dernier calcul | EN: +0x14 ratio at the last computation */
 } IPO_tdstInstanciatedPhysicalObject;
 R3_CHECK_OFFSET(IPO_tdstInstanciatedPhysicalObject, d_hRadiosityTables, 0x08);
 R3_CHECK_OFFSET(IPO_tdstInstanciatedPhysicalObject, xLastRatio, 0x14);
 
 
-/* Globales (src/ipo/globals.tsv) */
+/* Globales (src/ipo/globals.tsv) | EN: Globals (src/ipo/globals.tsv) */
 extern HIE_tdstSuperObject *IPO_g_hRootSuperObject;
 extern ISI_tdstColor IPO_g_stNullRLIColor;
 extern ubiU8 IPO_g_ucNbRLITables;
@@ -76,7 +90,7 @@ void IPO_fn_vSetRadiosity(IPO_tdstInstanciatedPhysicalObject *hIPO, void *hRadio
 void *IPO_fn_hGetRadiosity(IPO_tdstInstanciatedPhysicalObject *hIPO);
 void *IPO_fn_hGetPhysicalObject(IPO_tdstInstanciatedPhysicalObject *hIPO);
 
-/* ---- Fonctions d'autres modules pas encore recompilées */
+/* ---- Fonctions d'autres modules pas encore recompilées | EN: ---- Functions of other modules not yet rewritten */
 void GLI_vApplyChangesToObjectRLI(IPO_tdstInstanciatedPhysicalObject *hIPO);
 void IPO_fn_vSetRadiosityFromIndex(IPO_tdstInstanciatedPhysicalObject *hIPO, ubiS8 cIndex);
 ubiS32 IPO_fn_vSetRadiosityToArray(IPO_tdstInstanciatedPhysicalObject *hIPO, ubiS8 cIndex);

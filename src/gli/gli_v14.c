@@ -3,6 +3,11 @@
  * initiaux des états de rendu, mode d'affichage pris dans les préférences du portage Mac, copie de l'image affichée
  * (vignette des sauvegardes).
  * Services du portage : src/platform/r3_port.h (section « lot derniers, vague 14 »). Globales : src/gli/globals.tsv.
+ *
+ * EN: gli_v14.c — wave 14 (derniers batch): creation of the Direct3D display (IndirectX) and device, initial
+ * settings of the render states, display mode taken from the Mac port preferences, copy of the displayed image
+ * (save thumbnail).
+ * Port services: src/platform/r3_port.h (section "lot derniers, vague 14"). Globals: src/gli/globals.tsv.
  */
 #include "gli.h"
 #include "gli_dx8.h"
@@ -29,7 +34,8 @@ ACP_tdxBool GLI_DRV_bGetBackBufferInStretched24BppFormat(ubiU32 ulWidth, ubiU32 
 ubiS32 GLI_fn_hInitialize3DEnvironment(void *hWnd, ubiS32 bFullScreen, ubiS32 lWidth, ubiS32 lHeight, ubiS32 lBPP);
 void GLI_DRV_xInitDriver(void *hWnd, ubiS32 bFullScreen, ubiS32 lWidth, ubiS32 lHeight, ubiS32 lBPP);
 
-/* D3DMATERIAL8 (même disposition que dans src/gli/gli_v11.c) */
+/* D3DMATERIAL8 (même disposition que dans src/gli/gli_v11.c)
+ * EN: D3DMATERIAL8 (same layout as in src/gli/gli_v11.c) */
 typedef struct GLI_tdstD3DMaterial_ {
     GEO_tdstColor stDiffuse;                 /* +0x00 */
     GEO_tdstColor stAmbient;                 /* +0x10 */
@@ -47,7 +53,7 @@ typedef struct DX8_tdstDisplayMode {
     ubiU32 eFormat;
 } DX8_tdstDisplayMode;
 
-/* D3DPRESENT_PARAMETERS (52 octets) */
+/* D3DPRESENT_PARAMETERS (52 octets) | EN: D3DPRESENT_PARAMETERS (52 bytes) */
 typedef struct DX8_tdstPresentParameters {
     ubiU32 ulBackBufferWidth;                /* +0x00 */
     ubiU32 ulBackBufferHeight;               /* +0x04 */
@@ -67,7 +73,8 @@ typedef struct DX8_tdstPresentParameters {
 _Static_assert(sizeof(DX8_tdstPresentParameters) == 52, "D3DPRESENT_PARAMETERS");
 #endif
 
-/* Constantes de d3d8.h / d3d8types.h propres à ce fichier */
+/* Constantes de d3d8.h / d3d8types.h propres à ce fichier
+ * EN: Constants of d3d8.h / d3d8types.h specific to this file */
 #define D3D_SDK_VERSION 220
 #define D3DADAPTER_DEFAULT 0
 #define D3DFMT_D32 71
@@ -92,14 +99,21 @@ _Static_assert(sizeof(DX8_tdstPresentParameters) == 52, "D3DPRESENT_PARAMETERS")
 #define D3DCMP_GREATEREQUAL 7
 #define D3DTOP_MODULATE 4
 
-#define GLI_C_lAlphaTestRef 192                  /* seuil du test alpha posé à l'initialisation */
+#define GLI_C_lAlphaTestRef 192                  /* seuil du test alpha posé à l'initialisation
+                                                  * EN: alpha test threshold set at initialization */
 #define GLI_C_lLowBitsPerPixel 16
-#define GLI_C_ulInitErrorDialog 20               /* n° de la boîte d'erreur « Direct3D impossible » du portage */
-#define SPI_SETSCREENSAVERRUNNING 97             /* écran de veille désactivé pendant le jeu */
-#define GLI_C_xTexCoordIndexNone (-1.0f)         /* xTexCoordIndex des étages : inconnu (force le premier envoi) */
+#define GLI_C_ulInitErrorDialog 20               /* n° de la boîte d'erreur « Direct3D impossible » du portage
+                                                  * EN: number of the port's "Direct3D unavailable" error box */
+#define SPI_SETSCREENSAVERRUNNING 97             /* écran de veille désactivé pendant le jeu
+                                                  * EN: screen saver disabled during the game */
+#define GLI_C_xTexCoordIndexNone (-1.0f)         /* xTexCoordIndex des étages : inconnu (force le premier envoi)
+                                                  * EN: xTexCoordIndex of the stages: unknown (forces the first send) */
 
 /* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
- * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature (même code que GLI_fn_ulFloatToU32, gli_v11.c). */
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature (même code que GLI_fn_ulFloatToU32, gli_v11.c).
+ * EN: Float -> unsigned integer conversion of the CodeWarrior library (__cvt_fp2unsigned, sub_28FD20):
+ * negative -> 0, >= 2^32 or NaN -> 0xFFFFFFFF, otherwise truncation (same code as GLI_fn_ulFloatToU32,
+ * gli_v11.c). */
 static ubiU32 GLI_fn_ulFloatToU32V14(double dValue)
 {
     if (dValue < 0.0)
@@ -112,7 +126,9 @@ static ubiU32 GLI_fn_ulFloatToU32V14(double dValue)
 }
 
 /* 0xffff0 — mode d'affichage pris dans les préférences du portage (plein écran, puis largeur, hauteur et
- * profondeur des options vidéo), recopié dans le mode voulu et dans le mode courant. Le texte n'est pas lu. */
+ * profondeur des options vidéo), recopié dans le mode voulu et dans le mode courant. Le texte n'est pas lu.
+ * EN: display mode taken from the port preferences (full screen, then width, height and
+ * depth of the video options), copied into the wanted mode and the current mode. The text is not read. */
 void GLI_fnv_SetModeByString(char *p_szMode)
 {
     R3_CMacGame *p_stGame;
@@ -138,7 +154,14 @@ void GLI_fnv_SetModeByString(char *p_szMode)
  * entre deux bandes de hauteur totale H − H × (hauteur / largeur de l'affichage) (sic : H et non la largeur
  * demandée ; identique pour une vignette carrée) ; la colonne de droite n'est pas couverte (droite = W − 1, bord
  * exclu). Le tampon d'image obtenu par GetBackBuffer n'est jamais rendu (Release). Faux si p_ucBuffer est nul ou si
- * une surface manque. */
+ * une surface manque.
+ *
+ * EN: copy the displayed image (device frame buffer) into p_ucBuffer, ulWidth × ulHeight pixels of
+ * 3 bytes (R, G, B), reduced by D3DX into an ARGB surface of this size. The image is centered vertically
+ * between two bands of total height H − H × (display height / width) (sic: H and not the requested
+ * width; identical for a square thumbnail); the right column is not covered (right = W − 1, edge
+ * excluded). The frame buffer obtained by GetBackBuffer is never returned (Release). False if p_ucBuffer is null
+ * or if a surface is missing. */
 ACP_tdxBool GLI_DRV_bGetBackBufferInStretched24BppFormat(ubiU32 ulWidth, ubiU32 ulHeight, ubiU8 *p_ucBuffer)
 {
     IDirect3DSurface8 *p_stSurface;
@@ -161,7 +184,7 @@ ACP_tdxBool GLI_DRV_bGetBackBufferInStretched24BppFormat(ubiU32 ulWidth, ubiU32 
     }
     xRatio = (MTH_tdxReal)GLI_DX8_g_lScreenHeight / (MTH_tdxReal)GLI_DX8_g_lScreenWidth;
     xHeight = (MTH_tdxReal)ulHeight;
-    /* fnmsubs : H − H × rapport, un seul arrondi */
+    /* fnmsubs : H − H × rapport, un seul arrondi | EN: fnmsubs: H − H × ratio, a single rounding */
     ulBand = GLI_fn_ulFloatToU32V14(-R3_FMS(xHeight, xRatio, (MTH_tdxReal)ulHeight));
     stDstRect.lLeft = 0;
     stDstRect.lTop = (ubiS32)(ulBand >> 1);
@@ -169,7 +192,8 @@ ACP_tdxBool GLI_DRV_bGetBackBufferInStretched24BppFormat(ubiU32 ulWidth, ubiU32 
     stDstRect.lBottom = (ubiS32)((ulBand >> 1) + (ulHeight - ulBand));
     D3DXLoadSurfaceFromSurface(p_stSurface, NULL, &stDstRect, p_stBackBuffer, NULL, NULL, D3DX_DEFAULT, 0);
     if (IDirect3DSurface8_LockRect(p_stSurface, &stLocked, NULL, D3DLOCK_READONLY) == D3D_OK) {
-        /* pixels A, R, V, B (ordre des octets en mémoire) : l'alpha est sauté ; le pas des lignes n'est pas lu */
+        /* pixels A, R, V, B (ordre des octets en mémoire) : l'alpha est sauté ; le pas des lignes n'est pas lu
+         * EN: A, R, G, B pixels (byte order in memory): the alpha is skipped; the line pitch is not read */
         ulNbPixels = ulWidth * ulHeight;
         p_ucSrc = (const ubiU8 *)stLocked.p_vBits;
         p_ucDst = p_ucBuffer;
@@ -186,7 +210,8 @@ ACP_tdxBool GLI_DRV_bGetBackBufferInStretched24BppFormat(ubiU32 ulWidth, ubiU32 
     return 1;
 }
 
-/* Format du tampon de profondeur : D24S8 (avec stencil), sinon D32, sinon D16 sans vérification */
+/* Format du tampon de profondeur : D24S8 (avec stencil), sinon D32, sinon D16 sans vérification
+ * EN: Depth buffer format: D24S8 (with stencil), otherwise D32, otherwise D16 without checking */
 static ubiU32 GLI_fn_ulChooseDepthFormat(ubiU32 eAdapterFormat)
 {
     if (IDirect3D8_CheckDeviceFormat(GLI_DX8_g_p_stD3D, (ubiU32)GLI_g_stDisplayModeConfig.lAdapter, D3DDEVTYPE_HAL,
@@ -212,7 +237,15 @@ static ubiU32 GLI_fn_ulChooseDepthFormat(ubiU32 eAdapterFormat)
  * fréquence de l'affichage. Plein écran : taille et profondeur demandées ; en fenêtre : le mode voulu des
  * préférences (globales de l'affichage), et pour le périphérique les paramètres, ceux qui sont nuls remplacés par le
  * mode voulu (la profondeur est ensuite celle de l'écran). Rend 0 si réussi, 1 si Direct3D, le mode de l'écran ou le périphérique manque. Un échec de GetBackBuffer rend 0
- * sans lire la fréquence ni les capacités (sic : sans doute 1 voulu). */
+ * sans lire la fréquence ni les capacités (sic : sans doute 1 voulu).
+ *
+ * EN: create the Direct3D object and the device for window hWnd, then set the initial render states
+ * (and their copy GLI_DX8_g_stRenderStates / GLI_DX8_g_stTextureStages), the white material, the frame buffer and
+ * the display frequency. Full screen: requested size and depth; windowed: the wanted mode from the
+ * preferences (display globals), and for the device the parameters, those that are zero replaced by the
+ * wanted mode (the depth is then that of the screen). Returns 0 on success, 1 if Direct3D, the screen mode or
+ * the device is missing. A GetBackBuffer failure returns 0 without reading the frequency or the capabilities
+ * (sic: 1 probably intended). */
 ubiS32 GLI_fn_hInitialize3DEnvironment(void *hWnd, ubiS32 bFullScreen, ubiS32 lWidth, ubiS32 lHeight, ubiS32 lBPP)
 {
     DX8_tdstDisplayMode stAdapterMode;
@@ -280,7 +313,8 @@ ubiS32 GLI_fn_hInitialize3DEnvironment(void *hWnd, ubiS32 bFullScreen, ubiS32 lW
                                      eAdapterFormat, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_SURFACE, D3DFMT_D16);
     }
     stParams.ulFlags = D3DPRESENTFLAG_LOCKABLE_BACKBUFFER;
-    /* transformation des sommets par la carte si voulue (et possible), sinon par le logiciel */
+    /* transformation des sommets par la carte si voulue (et possible), sinon par le logiciel
+     * EN: vertex transformation by the card if wanted (and possible), otherwise by software */
     if (GLI_g_stDisplayModeConfig.bTnLWanted != 0) {
         if (GLI_DX8_g_p_stD3D->lpVtbl->CreateDevice(GLI_DX8_g_p_stD3D, (ubiU32)GLI_g_stDisplayModeConfig.lAdapter,
                                                     D3DDEVTYPE_HAL, hWnd,
@@ -320,7 +354,8 @@ ubiS32 GLI_fn_hInitialize3DEnvironment(void *hWnd, ubiS32 bFullScreen, ubiS32 lW
     IDirect3DDevice8_SetTextureStageState(GLI_DX8_g_p_stDevice, 0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
     IDirect3DDevice8_SetTextureStageState(GLI_DX8_g_p_stDevice, 1, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
     IDirect3DDevice8_SetTextureStageState(GLI_DX8_g_p_stDevice, 1, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-    /* filtrage trilinéaire voulu : réductions interpolées, sinon la plus proche */
+    /* filtrage trilinéaire voulu : réductions interpolées, sinon la plus proche
+     * EN: trilinear filtering wanted: interpolated reductions, otherwise the nearest */
     if (GLI_g_stDisplayModeConfig.bTriLinearWanted == 0)
         IDirect3DDevice8_SetTextureStageState(GLI_DX8_g_p_stDevice, 0, D3DTSS_MIPFILTER, D3DTEXF_POINT);
     else
@@ -331,7 +366,8 @@ ubiS32 GLI_fn_hInitialize3DEnvironment(void *hWnd, ubiS32 bFullScreen, ubiS32 lW
     IDirect3DDevice8_SetRenderState(GLI_DX8_g_p_stDevice, D3DRS_CLIPPING, 1);
     IDirect3DDevice8_SetRenderState(GLI_DX8_g_p_stDevice, D3DRS_LIGHTING, 0);
 
-    /* matériau blanc : diffuse et ambiante 1, émission noire opaque, spéculaire inchangée, puissance 0 */
+    /* matériau blanc : diffuse et ambiante 1, émission noire opaque, spéculaire inchangée, puissance 0
+     * EN: white material: diffuse and ambient 1, opaque black emission, specular unchanged, power 0 */
     GLI_DX8_g_stMaterial.stDiffuse.xR = 1.0f;
     GLI_DX8_g_stMaterial.stDiffuse.xG = 1.0f;
     GLI_DX8_g_stMaterial.stDiffuse.xB = 1.0f;
@@ -361,7 +397,11 @@ ubiS32 GLI_fn_hInitialize3DEnvironment(void *hWnd, ubiS32 bFullScreen, ubiS32 lW
 /* 0x100f90 — initialisation du pilote d'affichage : alloue (une fois) et vide les trois listes de tri en Z, crée
  * l'affichage (en cas d'échec : boîte d'erreur du portage, puis fin du programme), donne le focus à la fenêtre,
  * désactive l'écran de veille, prépare les sprites, pose la fenêtre d'affichage lWidth × lHeight (profondeur 0 à 1)
- * et ouvre la première scène. */
+ * et ouvre la première scène.
+ * EN: display driver initialization: allocate (once) and empty the three Z sort lists, create
+ * the display (on failure: port error box, then end of the program), give the window focus,
+ * disable the screen saver, prepare the sprites, set the display window lWidth × lHeight (depth 0 to 1)
+ * and open the first scene. */
 void GLI_DRV_xInitDriver(void *hWnd, ubiS32 bFullScreen, ubiS32 lWidth, ubiS32 lHeight, ubiS32 lBPP)
 {
     DX8_tdstViewport stViewport;

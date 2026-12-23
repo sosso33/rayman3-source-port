@@ -13,6 +13,21 @@ paramètres démêlés, puis l'assembleur annoté :
   - lectures par le TOC : constante (valeurs), globale (« données+0x… », avec son nom si un registre la
     connaît), variable rangée dans la zone du TOC (« zone du TOC, données+0x… »).
 Ordre : les appelées avant les appelantes (dans un même module), pour écrire de bas en haut.
+
+EN: fundump.py [--indirect] [--imports] [--unnamed] [--only FILE] MODULE [MODULE…]: functions of the Mac fragment
+left to rewrite (not yet in src/), with calls and global variables. Imports (system libraries): excluded by
+default, included with --imports ("-> import NAME", C name to write if different; tools/imports.py). Indirect
+calls (function pointer through __ptr_glue, bctrl): excluded by default, included with --indirect (the test
+bench follows them: tools/icall.py). Module "-": functions with no module prefix nor C++ class (interpreter
+and AI functions: fn_…).
+
+Grouped by identical code (call targets are reduced to the name of the called function: the copies of a same
+source function have different call addresses). For each group: offsets, decorated name, demangled
+parameters, then the annotated assembly:
+  - calls: "-> FunctionName" (and "[recompilée]" if it already exists in src/);
+  - reads through the TOC: constant (values), global ("données+0x…", with its name if a registry knows it),
+    variable stored in the TOC area ("zone du TOC, données+0x…").
+Order: callees before callers (within a same module), to write from the bottom up.
 """
 import glob
 import os
@@ -22,7 +37,6 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "../ida"))
 import cw_demangle  # noqa: E402
 import ppcdis  # noqa: E402
 from pefreloc import Pef  # noqa: E402
@@ -33,8 +47,8 @@ funcs = [l.rstrip("\n").split("\t") for l in open(os.path.join(ROOT, "build/func
 name_at = {int(f[0], 16): f[2] for f in funcs}
 size_at = {int(f[0], 16): int(f[1]) for f in funcs}
 starts = sorted(name_at)
-FPR_SAVE, FPR_RESTORE = 0x28FD70, 0x28FDC0   # __save_fpr / __restore_fpr : stfd / lfd f14…f31, entrée au milieu
-PTR_GLUE = 0x2954F0         # __ptr_glue : appel par vecteur de transition (pointeur de fonction CFM)
+FPR_SAVE, FPR_RESTORE = 0x28FD70, 0x28FDC0   # __save_fpr / __restore_fpr : stfd / lfd f14…f31, entrée au milieu | EN: __save_fpr / __restore_fpr: stfd / lfd f14…f31, entry in the middle
+PTR_GLUE = 0x2954F0         # __ptr_glue : appel par vecteur de transition (pointeur de fonction CFM) | EN: __ptr_glue: call through a transition vector (CFM function pointer)
 
 
 def written_offsets():
@@ -59,7 +73,8 @@ def known_globals():
 
 
 def glue_target(off):
-    """Code de raccord CFM (appel inter-fragment) : -> ('import', nom) ou None."""
+    """Code de raccord CFM (appel inter-fragment) : -> ('import', nom) ou None.
+    EN: CFM glue code (inter-fragment call): -> ('import', name) or None."""
     w = p.code[off:off + 8]
     if len(w) == 8 and w[:2] == b"\x81\x82" and w[4:] == b"\x90\x41\x00\x14":
         d = struct.unpack(">h", w[2:4])[0]
@@ -77,7 +92,7 @@ def analyse(o):
     calls, imports, indirect, toc = [], False, False, []
     for a, mn, ops in body:
         if mn == "bl" and ops.startswith("0x") and int(ops, 16) == PTR_GLUE:
-            indirect = True                 # appel par pointeur de fonction (__ptr_glue de CodeWarrior)
+            indirect = True                 # appel par pointeur de fonction (__ptr_glue de CodeWarrior) | EN: call through a function pointer (CodeWarrior's __ptr_glue)
         if mn in ("bl", "b") and ops.startswith("0x"):
             t = int(ops, 16)
             if o <= t < o + size_at[o] and mn == "b":
@@ -88,7 +103,7 @@ def analyse(o):
             elif t in name_at:
                 calls.append(t)
                 if name_at[t].startswith("sub_") and t != PTR_GLUE:
-                    indirect = True         # fonction sans nom : pas de raccord possible pour l'instant
+                    indirect = True         # fonction sans nom : pas de raccord possible pour l'instant | EN: unnamed function: no glue possible for now
         if mn in ("bctrl", "bcctrl") or (mn == "bctr" and any(x[1] == "mtctr" for x in body)):
             indirect = True
         m = re.search(r"(-?0x[0-9a-f]+|-?\d+)\(r2\)", ops)
@@ -101,6 +116,7 @@ def analyse(o):
 
 
 # nom à écrire dans le code de référence pour un import qui n'est pas appelé par son propre nom (tools/imports.py)
+# EN: name to write in the reference code for an import that is not called by its own name (tools/imports.py)
 C_NAME = {"BlockMoveData": "R3_MemMove(destination, source, taille) : ordre inverse", "__nw__FUl": "R3_New",
           "__nwa__FUl": "R3_NewArray", "__dl__FPv": "R3_Delete", "__dla__FPv": "R3_DeleteArray"}
 
@@ -113,16 +129,17 @@ def module_of(nm):
     if m:
         return m.group(1)
     if LIBS.match(nm):
-        return None                         # bibliothèques publiques (libpng, libjpeg), runtime C++
+        return None                         # bibliothèques publiques (libpng, libjpeg), runtime C++ | EN: public libraries (libpng, libjpeg), C++ runtime
     if nm.startswith("sub_") or re.search(r"__(Q\d|\d+[A-Za-z_])", nm.split("__F")[0] + "__"):
-        return None                         # sans nom, ou méthode C++ (Classe::méthode)
+        return None                         # sans nom, ou méthode C++ (Classe::méthode) | EN: unnamed, or C++ method (Class::method)
     if re.search(r"__\d+[A-Za-z_]\w*F", nm) or re.search(r"__Q\d", nm):
         return None
     return "-"
 
 
 def unnamed_ok(calls):
-    """Pas d'appel vers une fonction sans nom (sub_…, hors __ptr_glue) : pas de raccord possible."""
+    """Pas d'appel vers une fonction sans nom (sub_…, hors __ptr_glue) : pas de raccord possible.
+    EN: No call to an unnamed function (sub_…, other than __ptr_glue): no glue possible."""
     return not any(name_at[c].startswith("sub_") and c != PTR_GLUE for c in calls)
 
 
@@ -130,9 +147,9 @@ def main():
     args = sys.argv[1:]
     with_indirect = "--indirect" in args
     with_imports = "--imports" in args
-    with_unnamed = "--unnamed" in args       # garde aussi les fonctions qui appellent une fonction sans nom (sub_…)
+    with_unnamed = "--unnamed" in args       # garde aussi les fonctions qui appellent une fonction sans nom (sub_…) | EN: also keeps the functions that call an unnamed function (sub_…)
     only = None
-    if "--only" in args:                     # --only FICHIER : noms de base à garder (un par ligne)
+    if "--only" in args:                     # --only FICHIER : noms de base à garder (un par ligne) | EN: --only FILE: base names to keep (one per line)
         i = args.index("--only")
         only = {l.split()[0] for l in open(args[i + 1]) if l.strip()}
         del args[i:i + 2]
@@ -156,6 +173,7 @@ def main():
             continue
         sel.append((o, body, calls))
     # ordre : appelées d'abord (tri topologique simple sur les appels internes à la sélection)
+    # EN: order: callees first (simple topological sort over the calls internal to the selection)
     inside = {o for o, _, _ in sel}
     order, seen = [], set()
     deps = {o: [c for c in calls if c in inside and c != o] for o, _, calls in sel}

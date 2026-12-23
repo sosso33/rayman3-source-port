@@ -1,13 +1,17 @@
 /*
  * proc_mecanique.c — procédures de l'IA sur les zones de collision, les fréquences de calcul, l'ombre et la
  * mécanique (dynamique) d'un personnage.
+ * EN: proc_mecanique.c — AI procedures on collision zones, computation frequencies, the shadow and the
+ * mechanics (dynamics) of a character.
  */
 #include "ai_fn2.h"
 #include "../platform/r3_port.h"
 
-#define AI_C_uwErmProcedureNotFound2 40       /* erreur de l'IA : identifiant de procédure inattendu (supposé) */
+#define AI_C_uwErmProcedureNotFound2 40       /* erreur de l'IA : identifiant de procédure inattendu (supposé)
+                                               * EN: AI error: unexpected procedure identifier (assumed) */
 
-#define AI_C_ulSOFlagNoZDR 0x1u               /* drapeau du super-objet : zones ZDR désactivées (supposé) */
+#define AI_C_ulSOFlagNoZDR 0x1u               /* drapeau du super-objet : zones ZDR désactivées (supposé)
+                                               * EN: superobject flag: ZDR zones disabled (assumed) */
 #define AI_C_eProcCollFrequency 371
 #define AI_C_eProcBrainFrequency 372
 #define AI_C_eProcLightFrequency 373
@@ -17,21 +21,24 @@
 #define AI_C_eProcNoCollMainChar 368
 #define AI_C_eProcNoCollOtherSectors 369
 #define AI_C_eProcNoCollZdeProjectile 370
-#define AI_C_eProcPrivilegeFirst 352          /* 352..363 : type de zone (rang modulo 4), mode (1, 2, 0) */
+#define AI_C_eProcPrivilegeFirst 352          /* 352..363 : type de zone (rang modulo 4), mode (1, 2, 0)
+                                               * EN: 352..363: zone type (rank modulo 4), mode (1, 2, 0) */
 #define AI_C_lPrivilegeNbProcs 12
 #define AI_C_eProcShadowCustomBit 349
 #define AI_C_eProcShadowHeight 350
 #define AI_C_eProcShadowDeformation 351
-#define AI_C_ulCustomBitShadow 0x100u         /* bit des « custom bits » : ombre (supposé) */
+#define AI_C_ulCustomBitShadow 0x100u         /* bit des « custom bits » : ombre (supposé)
+                                               * EN: bit of the "custom bits": shadow (assumed) */
 #define AI_C_eProcMechanic3RealA 319
 #define AI_C_eProcMechanic3RealB 320
-#define AI_C_ulDynamicsFlag3RealA 0x1000u     /* drapeau de la mécanique posé avec les trois réels de 319 (supposé) */
+#define AI_C_ulDynamicsFlag3RealA 0x1000u     /* drapeau de la mécanique posé avec les trois réels de 319 (supposé)
+                                               * EN: mechanics flag set with the three floats of 319 (assumed) */
 #define AI_C_eProcResetLastCollided 259
 #define AI_C_eProcResetDNMReport 260
 #define AI_C_eProcMechanicListAddVector 307
 
 
-/* Mécanique du personnage, NULL s'il n'en a pas */
+/* Mécanique du personnage, NULL s'il n'en a pas | EN: Mechanics of the character, NULL if it has none */
 static DNM_stDynamics *fn_p_stGetPersoDynamics(HIE_tdstSuperObject *hPerso)
 {
     void *p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
@@ -41,7 +48,7 @@ static DNM_stDynamics *fn_p_stGetPersoDynamics(HIE_tdstSuperObject *hPerso)
     return fn_p_stDynamGetDynamics(p_stDynam);
 }
 
-/* 0x5e740 — zones ZDR actives (argument non nul) ou non */
+/* 0x5e740 — zones ZDR actives (argument non nul) ou non | EN: ZDR zones active (non-zero argument) or not */
 tdstNodeInterpret *fn_p_stActivationZDR(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -55,7 +62,8 @@ tdstNodeInterpret *fn_p_stActivationZDR(HIE_tdstSuperObject *hSO, tdstNodeInterp
     return p_stNode;
 }
 
-/* 0x5e830 — fréquences de calcul : collisions (371), intelligence (372), éclairage (373) */
+/* 0x5e830 — fréquences de calcul : collisions (371), intelligence (372), éclairage (373)
+ * EN: computation frequencies: collisions (371), intelligence (372), lighting (373) */
 tdstNodeInterpret *fn_p_stSetComputationFrequency(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -82,13 +90,15 @@ tdstNodeInterpret *fn_p_stSetComputationFrequency(HIE_tdstSuperObject *hSO, tdst
     return p_stNode;
 }
 
-/* 0x5e980 — absence de collision avec la carte, les projectiles, les personnages… (365..370) */
+/* 0x5e980 — absence de collision avec la carte, les projectiles, les personnages… (365..370)
+ * EN: no collision with the map, projectiles, characters… (365..370) */
 tdstNodeInterpret *fn_p_stSetCollSetCollisionFlag(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
-    void *p_stCollSet = AI_fn_p_vReadNow((void *const *)&M_hEngineObject(hPerso)->h_CollSet);   /* lu avant le test */
+    void *p_stCollSet = AI_fn_p_vReadNow((void *const *)&M_hEngineObject(hPerso)->h_CollSet);   /* lu avant le test
+                                                                                                 * EN: read before the test */
     ubiU8 ucValue;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -120,14 +130,17 @@ tdstNodeInterpret *fn_p_stSetCollSetCollisionFlag(HIE_tdstSuperObject *hSO, tdst
 }
 
 /* 0x5eaf0 — zone d'activation privilégiée (argument : numéro à partir de 1) ; le rang de la procédure dans
- * 352..363 donne le type de zone (modulo 4) et le mode (1, 2 puis 0 par groupe de quatre) */
+ * 352..363 donne le type de zone (modulo 4) et le mode (1, 2 puis 0 par groupe de quatre)
+ * EN: preferred activation zone (argument: number from 1); the rank of the procedure in 352..363 gives the
+ * zone type (modulo 4) and the mode (1, 2 then 0 per group of four) */
 tdstNodeInterpret *fn_p_stSetPrivilegeActivationZDx(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     static const ubiU8 a_ucMode[AI_C_lPrivilegeNbProcs / 4] = {1, 2, 0};
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
-    void *p_stCollSet = AI_fn_p_vReadNow((void *const *)&M_hEngineObject(hPerso)->h_CollSet);   /* lu avant le test */
+    void *p_stCollSet = AI_fn_p_vReadNow((void *const *)&M_hEngineObject(hPerso)->h_CollSet);   /* lu avant le test
+                                                                                                 * EN: read before the test */
     ubiU32 ulCase;
 
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -141,7 +154,8 @@ tdstNodeInterpret *fn_p_stSetPrivilegeActivationZDx(HIE_tdstSuperObject *hSO, td
     return p_stNode;
 }
 
-/* 0x5ed60 — ombre : bit des « custom bits » (349), hauteur (350), vecteur de déformation (351) */
+/* 0x5ed60 — ombre : bit des « custom bits » (349), hauteur (350), vecteur de déformation (351)
+ * EN: shadow: bit of the "custom bits" (349), height (350), deformation vector (351) */
 tdstNodeInterpret *fn_p_stShadow(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -153,7 +167,7 @@ tdstNodeInterpret *fn_p_stShadow(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_
 
     switch (eProcId) {
     case AI_C_eProcShadowCustomBit:
-        /* « custom bits » lus avant l'évaluation */
+        /* « custom bits » lus avant l'évaluation | EN: "custom bits" read before the evaluation */
         p_stStdGame = M_hEngineObject(hPerso)->h_StandardGame;
         ulCustomBits = p_stStdGame->ulCustomBits;
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -179,7 +193,8 @@ tdstNodeInterpret *fn_p_stShadow(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_
     return p_stNode;
 }
 
-/* 0x5ef00 — limite de vitesse en escalade (réel ; le personnage de l'ultra-opérateur est consommé, sans usage) */
+/* 0x5ef00 — limite de vitesse en escalade (réel ; le personnage de l'ultra-opérateur est consommé, sans usage)
+ * EN: climbing speed limit (float; the ultra-operator's character is consumed, unused) */
 tdstNodeInterpret *fn_p_SetMechanicClimbSpeedLimit(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -190,7 +205,8 @@ tdstNodeInterpret *fn_p_SetMechanicClimbSpeedLimit(HIE_tdstSuperObject *hSO, tds
     return p_stNode;
 }
 
-/* 0x5efd0 — trois réels de la mécanique (319 : vecteur +0x48 et drapeau 0x1000 ; 320 : vecteur +0x160) */
+/* 0x5efd0 — trois réels de la mécanique (319 : vecteur +0x48 et drapeau 0x1000 ; 320 : vecteur +0x160)
+ * EN: three floats of the mechanics (319: vector +0x48 and flag 0x1000; 320: vector +0x160) */
 tdstNodeInterpret *fn_p_SetMechanic3Real(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -218,7 +234,8 @@ tdstNodeInterpret *fn_p_SetMechanic3Real(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode;
 }
 
-/* 0x5f150 — oublie le dernier personnage percuté (259, acteurs seulement) ou le rapport de la mécanique (260) */
+/* 0x5f150 — oublie le dernier personnage percuté (259, acteurs seulement) ou le rapport de la mécanique (260)
+ * EN: forgets the last character bumped into (259, actors only) or the mechanics report (260) */
 tdstNodeInterpret *fn_p_stResetLastCollisionActor(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = p_stNode[-1].lParam;
@@ -237,7 +254,9 @@ tdstNodeInterpret *fn_p_stResetLastCollisionActor(HIE_tdstSuperObject *hSO, tdst
 }
 
 /* 0x5f260 — ajoute un vecteur au vecteur +0x17c de la mécanique de chaque personnage d'une liste (307) ; arrêt
- * au premier personnage sans mécanique */
+ * au premier personnage sans mécanique
+ * EN: adds a vector to vector +0x17c of the mechanics of each character of a list (307); stops at the first
+ * character without mechanics */
 tdstNodeInterpret *fn_p_SetMechanicListParameter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -272,24 +291,28 @@ tdstNodeInterpret *fn_p_SetMechanicListParameter(HIE_tdstSuperObject *hSO, tdstN
 }
 
 /* Procédures de vitesse de la mécanique : nombre de réels lus et première composante écrite (x, y, z, x et
- * y, ou les trois), vecteur visé, drapeaux effacés puis posés */
+ * y, ou les trois), vecteur visé, drapeaux effacés puis posés
+ * EN: Mechanics speed procedures: number of floats read and first component written (x, y, z, x and y, or all
+ * three), target vector, flags cleared then set */
 typedef struct AI_tdstSpeedProc_ {
     ubiU8 bValid;
     ubiU8 ucNbValues;
     ubiU8 ucFirst;                            /* 0 : x, 1 : y, 2 : z */
-    ubiU16 uwOffset;                          /* vecteur visé dans DNM_stDynamics */
+    ubiU16 uwOffset;                          /* vecteur visé dans DNM_stDynamics
+                                               * EN: target vector in DNM_stDynamics */
     ubiU32 ulClear;
     ubiU32 ulSet;
 } AI_tdstSpeedProc_;
 
 #define AI_C_eProcSpeedRealFirst 195          /* 195..326 */
 #define AI_C_lSpeedRealNbProcs 132
-#define AI_C_eProcSpeedEndFlag 326            /* efface le drapeau 0x400000 des seconds drapeaux */
+#define AI_C_eProcSpeedEndFlag 326            /* efface le drapeau 0x400000 des seconds drapeaux
+                                               * EN: clears flag 0x400000 of the second flags */
 #define AI_C_ulDynamicsEndFlagSpeed 0x400000u
 
 #define M_SPEED(nb, first, field, clear, set) \
     {1, nb, first, (ubiU16)__builtin_offsetof(DNM_stDynamics, field), clear, set}
-/* série de cinq : x, y, z, x et y, x y et z */
+/* série de cinq : x, y, z, x et y, x y et z | EN: series of five: x, y, z, x and y, x y and z */
 #define M_SPEED5(first, field, clear, set, x, y, z) \
     [first - AI_C_eProcSpeedRealFirst] = M_SPEED(1, 0, field, clear, (set) | (x)), \
     [first + 1 - AI_C_eProcSpeedRealFirst] = M_SPEED(1, 1, field, clear, (set) | (y)), \
@@ -303,7 +326,8 @@ static const AI_tdstSpeedProc_ AI_a_stSpeedRealProcs[AI_C_lSpeedRealNbProcs] = {
     M_SPEED5(207, m_stProposeSpeed, 0x8000u, 0, 0x100000u, 0x200000u, 0x400000u),
     M_SPEED5(213, m_stProposeSpeed, 0, 0x8000u, 0x100000u, 0x200000u, 0x400000u),
     M_SPEED5(221, m_stAddSpeed, 0x10000u, 0, 0x800000u, 0x1000000u, 0x2000000u),
-    M_SPEED5(227, m_stImposeSpeed, 0, 0x10000u, 0x800000u, 0x1000000u, 0x2000000u),   /* (sic : vecteur +0x24) */
+    M_SPEED5(227, m_stImposeSpeed, 0, 0x10000u, 0x800000u, 0x1000000u, 0x2000000u),   /* (sic : vecteur +0x24)
+                                                                                       * EN: (sic: vector +0x24) */
     [309 - AI_C_eProcSpeedRealFirst] = M_SPEED(1, 0, m_stLimit, 0, 0x4000000u),
     [310 - AI_C_eProcSpeedRealFirst] = M_SPEED(1, 1, m_stLimit, 0, 0x8000000u),
     [311 - AI_C_eProcSpeedRealFirst] = M_SPEED(1, 2, m_stLimit, 0, 0x10000000u),
@@ -314,7 +338,8 @@ static const AI_tdstSpeedProc_ AI_a_stSpeedRealProcs[AI_C_lSpeedRealNbProcs] = {
     [316 - AI_C_eProcSpeedRealFirst] = M_SPEED(0, 0, m_stLimit, 0x1c000000u, 0),
 };
 
-/* Procédures de vitesse par vecteur (194, 200, 206, 212, 220, 226, 308) */
+/* Procédures de vitesse par vecteur (194, 200, 206, 212, 220, 226, 308)
+ * EN: Speed procedures by vector (194, 200, 206, 212, 220, 226, 308) */
 static const struct {
     ubiS32 eProcId;
     AI_tdstSpeedProc_ stProc;
@@ -329,7 +354,8 @@ static const struct {
 };
 
 /* 0x5fa10 — vitesses de la mécanique : un à trois réels rangés dans un vecteur, drapeaux associés ;
- * 313..316 et 326 effacent des drapeaux */
+ * 313..316 et 326 effacent des drapeaux
+ * EN: mechanics speeds: one to three floats stored in a vector, associated flags; 313..316 and 326 clear flags */
 tdstNodeInterpret *fn_p_SetMechanicSpeedReal(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -360,7 +386,8 @@ tdstNodeInterpret *fn_p_SetMechanicSpeedReal(HIE_tdstSuperObject *hSO, tdstNodeI
     return p_stNode;
 }
 
-/* 0x603a0 — vitesse de la mécanique donnée par un vecteur (copié mot à mot), drapeaux associés */
+/* 0x603a0 — vitesse de la mécanique donnée par un vecteur (copié mot à mot), drapeaux associés
+ * EN: mechanics speed given by a vector (copied word by word), associated flags */
 tdstNodeInterpret *fn_p_SetMechanicSpeedVector(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -389,16 +416,19 @@ tdstNodeInterpret *fn_p_SetMechanicSpeedVector(HIE_tdstSuperObject *hSO, tdstNod
     return p_stNode;
 }
 
-#define AI_C_eProcFatherLink 329              /* argument nul : père inchangé ; sinon nouveau père (plate-forme) */
+#define AI_C_eProcFatherLink 329              /* argument nul : père inchangé ; sinon nouveau père (plate-forme)
+                                               * EN: null argument: parent unchanged; otherwise new parent (platform) */
 #define AI_C_eProcFatherUnlink 330
-#define AI_C_eProcListChildActors 331         /* liste des acteurs fils */
+#define AI_C_eProcListChildActors 331         /* liste des acteurs fils | EN: list of child actors */
 #define AI_C_eProcPlatformLink 317
 #define AI_C_eProcPlatformUnlink 318
 #define AI_C_eProcSPOFlagSelf 340
 #define AI_C_eProcSPOFlagSelfAndChildren 341
-#define AI_C_lIdCardTypePlatform 1            /* type de carte d'identité de la mécanique : plate-forme (supposé) */
+#define AI_C_lIdCardTypePlatform 1            /* type de carte d'identité de la mécanique : plate-forme (supposé)
+                                               * EN: type of the mechanics identity card: platform (assumed) */
 
-/* La mécanique a-t-elle une carte d'identité de type plate-forme ? */
+/* La mécanique a-t-elle une carte d'identité de type plate-forme ?
+ * EN: Do the mechanics have a platform-type identity card? */
 static ubiU8 fn_bIsPlatformMechanics(DNM_stDynamics *p_stDynamics)
 {
     void *p_stIdCard = p_stDynamics->m_pCurrentIdCard;
@@ -407,7 +437,9 @@ static ubiU8 fn_bIsPlatformMechanics(DNM_stDynamics *p_stDynamics)
 }
 
 /* 0x5f3d0 — lien hiérarchique : rattache le personnage à un nouveau père (329, par la mécanique s'il s'agit
- * d'une plate-forme), le détache (330), ou range ses fils acteurs dans une liste (331) */
+ * d'une plate-forme), le détache (330), ou range ses fils acteurs dans une liste (331)
+ * EN: hierarchical link: attaches the character to a new parent (329, through the mechanics if it is a
+ * platform), detaches it (330), or stores its child actors in a list (331) */
 tdstNodeInterpret *fn_p_HierFatherLink(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -456,7 +488,8 @@ tdstNodeInterpret *fn_p_HierFatherLink(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     return p_stNode;
 }
 
-/* 0x5f640 — lien de plate-forme par la mécanique : avec un acteur (317) ou libéré (318) */
+/* 0x5f640 — lien de plate-forme par la mécanique : avec un acteur (317) ou libéré (318)
+ * EN: platform link through the mechanics: with an actor (317) or released (318) */
 tdstNodeInterpret *fn_p_PlatformLink(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -476,7 +509,9 @@ tdstNodeInterpret *fn_p_PlatformLink(HIE_tdstSuperObject *hSO, tdstNodeInterpret
 }
 
 /* 0x5f780 — bit n° des drapeaux du super-objet du personnage (arguments : bit, valeur) ; le personnage est
- * mémorisé dans AI_g_hLastSpoFlagPerso */
+ * mémorisé dans AI_g_hLastSpoFlagPerso
+ * EN: bit no. of the flags of the character's superobject (arguments: bit, value); the character is stored in
+ * AI_g_hLastSpoFlagPerso */
 tdstNodeInterpret *fn_p_stChangeActorSpoFlag(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -495,7 +530,9 @@ tdstNodeInterpret *fn_p_stChangeActorSpoFlag(HIE_tdstSuperObject *hSO, tdstNodeI
 }
 
 /* 0x5f890 — bit n° des drapeaux d'un super-objet (340) ou de lui et de ses fils directs (341) ; arguments :
- * super-objet, bit, valeur */
+ * super-objet, bit, valeur
+ * EN: bit no. of the flags of a superobject (340) or of it and its direct children (341); arguments:
+ * superobject, bit, value */
 tdstNodeInterpret *fn_SPO_p_stChangeFlag(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -527,16 +564,19 @@ tdstNodeInterpret *fn_SPO_p_stChangeFlag(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode;
 }
 
-#define AI_C_eProcMechVectorPositive 302      /* composantes strictement positives du vecteur reprises */
+#define AI_C_eProcMechVectorPositive 302      /* composantes strictement positives du vecteur reprises
+                                               * EN: strictly positive components of the vector taken over */
 #define AI_C_eProcMechVectorSet 304
 #define AI_C_eProcMechVectorAdd 306
 #define AI_C_eProcMech3RealParam 298
 #define AI_C_eProcLightIntensity 339
 #define AI_C_eProcMechOptionFirst 272         /* 272..290 */
 #define AI_C_lMechOptionNbProcs 19
-#define AI_C_eProcMechOptionCopy 273          /* posée : recopie aussi le vecteur +0x100 en +0x1a0 */
+#define AI_C_eProcMechOptionCopy 273          /* posée : recopie aussi le vecteur +0x100 en +0x1a0
+                                               * EN: set: also copies vector +0x100 to +0x1a0 */
 
-/* 0x60620 — vecteurs de la mécanique : composantes positives (302), valeur (304), ajout (306) */
+/* 0x60620 — vecteurs de la mécanique : composantes positives (302), valeur (304), ajout (306)
+ * EN: mechanics vectors: positive components (302), value (304), add (306) */
 tdstNodeInterpret *fn_p_SetMechanicVectorParameter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -579,7 +619,8 @@ tdstNodeInterpret *fn_p_SetMechanicVectorParameter(HIE_tdstSuperObject *hSO, tds
     return p_stNode;
 }
 
-/* 0x60830 — trois réels de la mécanique (298 : vecteur +0x14c) ; les arguments sont évalués d'abord */
+/* 0x60830 — trois réels de la mécanique (298 : vecteur +0x14c) ; les arguments sont évalués d'abord
+ * EN: three floats of the mechanics (298: vector +0x14c); the arguments are evaluated first */
 tdstNodeInterpret *fn_p_SetMechanic3RealParameter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -604,7 +645,8 @@ tdstNodeInterpret *fn_p_SetMechanic3RealParameter(HIE_tdstSuperObject *hSO, tdst
     return p_stNode;
 }
 
-/* 0x60bc0 — couleur de la lumière d'un acteur (339 ; arguments : acteur, rouge, vert, bleu, intensité) */
+/* 0x60bc0 — couleur de la lumière d'un acteur (339 ; arguments : acteur, rouge, vert, bleu, intensité)
+ * EN: color of an actor's light (339; arguments: actor, red, green, blue, intensity) */
 tdstNodeInterpret *fn_p_stChangeLigthIntensity(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -628,7 +670,8 @@ tdstNodeInterpret *fn_p_stChangeLigthIntensity(HIE_tdstSuperObject *hSO, tdstNod
     return p_stNode;
 }
 
-/* Options de la mécanique : drapeau posé (argument non nul) ou effacé, dans les drapeaux ou les seconds */
+/* Options de la mécanique : drapeau posé (argument non nul) ou effacé, dans les drapeaux ou les seconds
+ * EN: Mechanics options: flag set (non-zero argument) or cleared, in the flags or the second ones */
 static const struct {
     ubiU8 bEndFlags;
     ubiU32 ulBit;
@@ -639,7 +682,7 @@ static const struct {
     {0, 0x2000u},                                                                       /* 290 */
 };
 
-/* 0x60d20 — options de la mécanique (272..290) */
+/* 0x60d20 — options de la mécanique (272..290) | EN: mechanics options (272..290) */
 tdstNodeInterpret *fn_p_SetMechanicOption(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -669,18 +712,22 @@ tdstNodeInterpret *fn_p_SetMechanicOption(HIE_tdstSuperObject *hSO, tdstNodeInte
     return p_stNode;
 }
 
-/* ---- Paramètres réels de la mécanique (lecture et écriture) ---- */
+/* ---- Paramètres réels de la mécanique (lecture et écriture) ----
+ * EN: ---- Float parameters of the mechanics (read and write) ---- */
 
-#define AI_C_uwErmFunctionNotFound 39         /* erreur de l'IA : identifiant de fonction inattendu (supposé) */
+#define AI_C_uwErmFunctionNotFound 39         /* erreur de l'IA : identifiant de fonction inattendu (supposé)
+                                               * EN: AI error: unexpected function identifier (assumed) */
 #define AI_C_xDegToRad 0.01745329238474369f
-#define AI_C_ulEndFlagHanging 0x00400000u     /* bits posés par le paramètre « accrochage » (supposés) */
+#define AI_C_ulEndFlagHanging 0x00400000u     /* bits posés par le paramètre « accrochage » (supposés)
+                                               * EN: bits set by the "snapping" parameter (assumed) */
 #define AI_C_ulFlagHanging 0x182u
 
 extern MTH_tdxReal MEC_g_xMechanicParam327;
 extern MTH_tdxReal MEC_g_xMechanicParam328;
 void DNM_fn_vSetHangingLimit(DNM_stDynamics *p_stDyn, MTH_tdxReal xLimit);
 
-/* Identifiants : procédures 291 à 328 (écriture), fonctions 313 à 331 (lecture) */
+/* Identifiants : procédures 291 à 328 (écriture), fonctions 313 à 331 (lecture)
+ * EN: Identifiers: procedures 291 to 328 (write), functions 313 to 331 (read) */
 #define AI_C_eProcMecGravity 291
 #define AI_C_eProcMecSlide 292
 #define AI_C_eProcMecRebound 293
@@ -720,12 +767,16 @@ void DNM_fn_vSetHangingLimit(DNM_stDynamics *p_stDyn, MTH_tdxReal xLimit);
 #define AI_C_eFuncMecSpeedAnim 331
 
 /* 0x60990 — fixe un paramètre réel (argument 1) de la mécanique du perso ; la pente est donnée en degrés
- * (tangente et cosinus rangés), l'accrochage pose aussi des drapeaux, glissement 1 et rebond 0 */
+ * (tangente et cosinus rangés), l'accrochage pose aussi des drapeaux, glissement 1 et rebond 0
+ * EN: sets a float parameter (argument 1) of the character's mechanics; the slope is given in degrees (tangent
+ * and cosine stored), snapping also sets flags, slide 1 and rebound 0 */
 tdstNodeInterpret *fn_p_SetMechanicRealParameter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = p_stNode[-1].lParam;
-    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso) */
-    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso)
+                                           * EN: uninitialized in the original (see AI_fn_hGetProcedurePerso) */
+    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx)
+                                           * EN: uninitialized in the original (see fn_p_stCode4LitCentreZDx) */
     DNM_stDynamics *p_stDynamics;
     tdstDynam *p_stDynam;
     MTH_tdxReal xValue, xTan;
@@ -812,7 +863,7 @@ static inline tdstNodeInterpret *AI_fn_p_stReturnReal(tdstNodeInterpret *p_stNod
     return p_stNode;
 }
 
-/* Vecteur lu en entier avant d'être rendu */
+/* Vecteur lu en entier avant d'être rendu | EN: Vector read entirely before being returned */
 static inline tdstNodeInterpret *AI_fn_p_stReturnVector(tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam,
                                                         const MTH3D_tdstVector *p_stVector)
 {
@@ -827,12 +878,14 @@ static inline tdstNodeInterpret *AI_fn_p_stReturnVector(tdstNodeInterpret *p_stN
     return p_stNode;
 }
 
-/* 0x418a0 — paramètre de la mécanique du perso (0 s'il n'en a pas) ; la pente rend tan(pente en degrés) */
+/* 0x418a0 — paramètre de la mécanique du perso (0 s'il n'en a pas) ; la pente rend tan(pente en degrés)
+ * EN: parameter of the character's mechanics (0 if it has none); the slope returns tan(slope in degrees) */
 tdstNodeInterpret *fn_p_GetMechanicParameter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                              tdstGetSetParam *p_stParam)
 {
     ubiS32 eFuncId = p_stNode[-1].lParam;
-    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso) */
+    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso)
+                                           * EN: uninitialized in the original (see AI_fn_hGetProcedurePerso) */
     tdstDynam *p_stDynam;
     DNM_stDynamics *p_stDyn;
 
@@ -878,7 +931,7 @@ tdstNodeInterpret *fn_p_GetMechanicParameter(HIE_tdstSuperObject *hSO, tdstNodeI
     case AI_C_eFuncMecSlideFactorZ:
         return AI_fn_p_stReturnReal(p_stNode, p_stParam, p_stDyn->m_xSlideFactorZ);
     case AI_C_eFuncMecSpeedAnim:
-        /* composantes recopiées une à une (lecture, écriture) */
+        /* composantes recopiées une à une (lecture, écriture) | EN: components copied one by one (read, write) */
         R3_CopyWord(&p_stParam->uParam.stVector.xX, &p_stDyn->m_stSpeedAnim.xX);
         R3_CopyWord(&p_stParam->uParam.stVector.xY, &p_stDyn->m_stSpeedAnim.xY);
         R3_CopyWord(&p_stParam->uParam.stVector.xZ, &p_stDyn->m_stSpeedAnim.xZ);
@@ -890,13 +943,15 @@ tdstNodeInterpret *fn_p_GetMechanicParameter(HIE_tdstSuperObject *hSO, tdstNodeI
     }
 }
 
-/* ---- Impulsion de saut ---- */
+/* ---- Impulsion de saut ---- | EN: ---- Jump impulse ---- */
 
-#define AI_C_xJumpExtraHeightRate 0.07999999821186066f /* hauteur ajoutée, en proportion de la vitesse verticale */
+#define AI_C_xJumpExtraHeightRate 0.07999999821186066f /* hauteur ajoutée, en proportion de la vitesse verticale
+                                                        * EN: added height, in proportion to the vertical speed */
 
-extern ubiS32 AI_g_bJumpExtraHeight;          /* ajoute une marge à la hauteur du saut (supposé ; seul usage ici) */
+extern ubiS32 AI_g_bJumpExtraHeight;          /* ajoute une marge à la hauteur du saut (supposé ; seul usage ici)
+                                               * EN: adds a margin to the jump height (assumed; only use here) */
 
-/* Vecteur nul rendu (recopié mot à mot) */
+/* Vecteur nul rendu (recopié mot à mot) | EN: Null vector returned (copied word by word) */
 static tdstNodeInterpret *AI_fn_p_stReturnZeroVector(tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam,
                                                      const MTH3D_tdstVector *p_stZero)
 {
@@ -905,12 +960,17 @@ static tdstNodeInterpret *AI_fn_p_stReturnZeroVector(tdstNodeInterpret *p_stNode
 
 /* 0x40ce0 — vitesse initiale d'un saut balistique du point A (argument 1) au point B (argument 2) qui monte de h
  * (argument 3) au-dessus du plus haut des deux, d'après la gravité de la mécanique du perso de l'ultra-opérateur ;
- * vecteur nul si h <= 0, sans mécanique, gravité nulle ou point inaccessible */
+ * vecteur nul si h <= 0, sans mécanique, gravité nulle ou point inaccessible
+ * EN: initial velocity of a ballistic jump from point A (argument 1) to point B (argument 2) that rises h
+ * (argument 3) above the higher of the two, according to the gravity of the mechanics of the ultra-operator's
+ * character; null vector if h <= 0, without mechanics, zero gravity or unreachable point */
 tdstNodeInterpret *fn_p_ComputeJumpImpulsion(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                              tdstGetSetParam *p_stParam)
 {
-    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso) */
-    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso)
+                                           * EN: uninitialized in the original (see AI_fn_hGetProcedurePerso) */
+    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx)
+                                           * EN: uninitialized in the original (see fn_p_stCode4LitCentreZDx) */
     MTH3D_tdstVector stZero, stSpeed, stFrom, stTo;
     DNM_stDynamics *p_stDyn;
     tdstDynam *p_stDynam;
@@ -928,7 +988,7 @@ tdstNodeInterpret *fn_p_ComputeJumpImpulsion(HIE_tdstSuperObject *hSO, tdstNodeI
     xHeight = AI_fn_xGetRealParam(&stArg);
     if (!(xHeight > 0.0f))
         return AI_fn_p_stReturnZeroVector(p_stNode, p_stParam, &stZero);
-    /* sommet : h au-dessus du plus haut des deux points */
+    /* sommet : h au-dessus du plus haut des deux points | EN: apex: h above the higher of the two points */
     xTop = (xHeight + stTo.xZ - stFrom.xZ >= 0.0f) ? xHeight + stTo.xZ : xHeight + stFrom.xZ;
     stSpeed.xX = 0.0f;
     stSpeed.xY = 0.0f;
@@ -942,7 +1002,8 @@ tdstNodeInterpret *fn_p_ComputeJumpImpulsion(HIE_tdstSuperObject *hSO, tdstNodeI
         return AI_fn_p_stReturnZeroVector(p_stNode, p_stParam, &stZero);
     xVz = (MTH_tdxReal)sqrt(xGravity * (2.0f * (xTop - stFrom.xZ)));
     stSpeed.xZ = xVz;
-    /* durée du vol : racine de a t² + vz t + (zA - zB) = 0, a = -g / 2 */
+    /* durée du vol : racine de a t² + vz t + (zA - zB) = 0, a = -g / 2
+     * EN: flight duration: root of a t² + vz t + (zA - zB) = 0, a = -g / 2 */
     xA = -0.5f * xGravity;
     xDisc = -R3_FMS(4.0f, xA * (stFrom.xZ - stTo.xZ), xVz * xVz);
     if (xDisc < 0.0f)

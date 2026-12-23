@@ -42,7 +42,7 @@ on en reconstruit un : non pas la liste de ses formats de fichiers, mais la faç
 faut faire pour qu'il tourne de nouveau, à l'identique, sur des machines que ses auteurs n'ont jamais vues.
 
 Ce livre suit un jeu, *Rayman 3*, dans une version précise : celle que Zonic a portée sur Mac à la fin de 2003,
-mise à jour en 1.0.2. Il raconte comment le projet `recomp/` a lu son exécutable PowerPC, l'a réécrit en C
+mise à jour en 1.0.2. Il raconte comment le projet rayman3-source-port a lu son exécutable PowerPC, l'a réécrit en C
 fonction par fonction en prouvant chaque fois que le C fait exactement la même chose, puis a sorti ce C de son
 cocon pour en faire un programme natif 64 bits, avec un rendu Vulkan, un son SDL3 et des films décodés par
 FFmpeg.
@@ -55,7 +55,7 @@ dernière**, chaque chapitre s'appuie sur les précédents, il garde peu de chif
 une idée) et il explique les mécanismes par des schémas et des comparaisons.
 
 Les deux sont des récits **dérivés**. Les constats, avec leurs preuves, sont dans les documents de `../docs/`
-et dans le `../README.md` du projet ; le code de `../src/` et de `../port/` est la vérité dernière. **Si ce livre
+et dans le `../docs/decompilation.md` du projet ; le code de `../src/` et de `../port/` est la vérité dernière. **Si ce livre
 contredit `docs/`, c'est `docs/` qui a raison**, et le livre n'est jamais cité comme preuve de quoi que ce soit.
 Quand les documents disent d'une chose qu'elle est « supposée » ou « à vérifier », le livre le dit aussi.
 
@@ -94,7 +94,7 @@ mécanisme, il dira souvent où on le voit dans Intro_15.
 
 Les noms de fonctions et de structures sont ceux du code (`fn_vOneTrame`, `HIE_tdstSuperObject`) : ils viennent
 pour la plupart de l'exécutable Mac lui-même, qui les a gardés (chapitre 2). Les chemins de fichiers sont
-relatifs au dossier `recomp/`. Les variables d'environnement du portage commencent par `R3_`. Les dates sont
+relatifs à la racine du dépôt. Les variables d'environnement du portage commencent par `R3_`. Les dates sont
 celles du journal du projet, en décembre 2026.
 
 <h1 class="part" id="partie-i">Partie I — Le jeu et la méthode</h1>
@@ -145,7 +145,7 @@ des chemins différents.
 
 Le plan de départ du projet, à la mi-octobre 2026, faisait de la version Mac un simple dictionnaire de noms, et
 de la version Windows la référence de comportement. Le 4 décembre, la version Mac 1.0.2 est devenue la base
-complète, pour la lecture comme pour la vérification. Le `README.md` du projet donne quatre raisons, et chacune
+complète, pour la lecture comme pour la vérification. Le `docs/decompilation.md` du projet donne quatre raisons, et chacune
 revient plus loin dans ce livre.
 
 **Les noms.** L'exécutable Mac garde environ 6 700 noms de fonctions dans son fragment principal, dont environ
@@ -238,7 +238,7 @@ Le projet se sert de rppc de trois façons, que les chapitres suivants détaille
 
 ## Ce que fait le projet
 
-Le dossier `recomp/` poursuit un seul but, écrit en tête de son `README.md` : **un code C au comportement
+Le projet rayman3-source-port poursuit un seul but, écrit en tête de `docs/decompilation.md` : **un code C au comportement
 équivalent à celui du jeu, vérifié contre l'exécutable Mac PowerPC d'origine**. Ce n'est pas une décompilation
 « à l'identique » au sens où l'entendent certains projets, qui cherchent à produire le même binaire avec le même
 compilateur. Ici, on ne cherche pas le même assembleur ; on cherche le même **comportement**, au bit près, sur
@@ -377,7 +377,7 @@ initialiseur dans l'émulateur et décode le résultat dans `include/r3_template
 avec leur type, leurs tableaux et leurs compteurs. C'est une carte des données du moteur qu'aucune autre version
 ne donne.
 
-Le projet a appris à s'en méfier un peu. Le `README.md` le dit en une phrase : **indicatif seulement, le code fait
+Le projet a appris à s'en méfier un peu. Le `docs/decompilation.md` le dit en une phrase : **indicatif seulement, le code fait
 foi**. En recompilant, on a trouvé des champs absents (un tableau manque dans l'objet géométrique, et tout ce qui
 suit est décalé de 4 octets), des listes comptées pour un seul pointeur alors qu'elles en font trois, des
 énumérations comptées pour zéro octet (ce qui décalait toutes les structures contenant une transformation), et
@@ -391,7 +391,7 @@ la compilation si un champ n'est pas à sa place.
 
 ## Ce que le compilateur fait dans votre dos
 
-Lire l'assembleur de CodeWarrior pour en faire du C équivalent oblige à connaître ses habitudes. Le `README.md`
+Lire l'assembleur de CodeWarrior pour en faire du C équivalent oblige à connaître ses habitudes. Le `docs/decompilation.md`
 les a réunies en règles de compilation, qui valent pour tous les compilateurs du projet.
 
 **Les opérations fusionnées.** Le PowerPC sait calculer `a × c + b` en une seule instruction (`fmadds`), avec un
@@ -445,7 +445,7 @@ Avec ces outils, la lecture d'une fonction suit toujours le même chemin :
    puis une ligne qui dit ce qu'elle fait ;
 4. le banc la compare à chacune de ses copies.
 
-Les règles de lisibilité sont écrites dans le `README.md` : à exactitude égale, du C qu'un humain lit sans
+Les règles de lisibilité sont écrites dans le `docs/decompilation.md` : à exactitude égale, du C qu'un humain lit sans
 l'assembleur à côté, des noms explicites (avec « supposé » quand le rôle est deviné), des constantes nommées,
 des structures plutôt que de l'arithmétique de pointeurs, et un commentaire court quand une tournure n'est là que
 pour la fidélité.
@@ -2363,7 +2363,7 @@ les cinématiques de la plus grande partie du jeu n'ont pas encore été joués 
 
 **Dans le code.** Le signe du type `char` sous CodeWarrior, pour les cas que le banc ne couvre pas. Les écarts au
 dernier bit entre la bibliothèque mathématique de l'hôte et celle de CodeWarrior (une centaine d'appels à `sin`,
-`cos`, `atan2`, `pow`…) : le `README.md` note dès le 4 décembre qu'il faudra décider de la bibliothèque
+`cos`, `atan2`, `pow`…) : le `docs/decompilation.md` note dès le 4 décembre qu'il faudra décider de la bibliothèque
 mathématique pour rester exact d'une plate-forme à l'autre.
 
 **Dans les données.** Le rôle exact de plusieurs champs des banques de sons (des drapeaux, des réels de valeur fixe) ;

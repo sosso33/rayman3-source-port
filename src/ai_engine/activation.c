@@ -1,14 +1,17 @@
 /*
  * activation.c — listes d'activation des zones (une entrée par état de la famille, chacune pointant l'ensemble de
  * zones actives dans cet état) : correction après chargement, choix des zones actives selon l'état courant.
+ * EN: activation.c — zone activation lists (one entry per family state, each pointing to the set of zones
+ * active in that state): fix-up after loading, choice of the active zones according to the current state.
  */
 #include "ai_engine.h"
 
-#define C_uwErmErrorActivationList 64         /* liste d'activation plus longue que la liste des états (supposé) */
+#define C_uwErmErrorActivationList 64         /* liste d'activation plus longue que la liste des états (supposé)
+                                               * EN: activation list longer than the state list (assumed) */
 
 void *CS_fn_hGetActivationList(ubiU8 ucType, HIE_tdstSuperObject *hCharacter);
 
-/* Nouvelle entrée vide pour l'état uwState */
+/* Nouvelle entrée vide pour l'état uwState | EN: New empty entry for state uwState */
 static tdstCsaNode *fn_hNewCsaNode(ubiU16 uwState, tdstCsaNode *hNext)
 {
     tdstCsaNode *hNode = (tdstCsaNode *)HMU_fn_p_vMalloc(sizeof(tdstCsaNode), 0);
@@ -19,7 +22,7 @@ static tdstCsaNode *fn_hNewCsaNode(ubiU16 uwState, tdstCsaNode *hNext)
     return hNode;
 }
 
-/* Ajoute une entrée vide en fin de liste */
+/* Ajoute une entrée vide en fin de liste | EN: Appends an empty entry at the end of the list */
 static void fn_vAppendCsaNode(tdstCsaList *hList, ubiU16 uwState)
 {
     tdstCsaNode *hNode = (tdstCsaNode *)HMU_fn_p_vMalloc(sizeof(tdstCsaNode), 0);
@@ -37,7 +40,10 @@ static void fn_vAppendCsaNode(tdstCsaList *hList, ubiU16 uwState)
 
 /* 0x1bd440 — complète la liste d'activation pour qu'elle ait une entrée par état (lNbStates) : entrées vides
  * ajoutées avant la première, dans les trous de numérotation et après la dernière ; une liste de la bonne longueur
- * est seulement renumérotée. Rend vrai si la liste n'avait pas la bonne longueur. */
+ * est seulement renumérotée. Rend vrai si la liste n'avait pas la bonne longueur.
+ * EN: completes the activation list so that it has one entry per state (lNbStates): empty entries
+ * added before the first, in the numbering gaps and after the last; a list of the right length
+ * is only renumbered. Returns true if the list did not have the right length. */
 ubiS32 fn_bHadToCorrectActivationList(tdstCsaList *hList, ubiS32 lNbStates)
 {
     ubiS32 bCorrected;
@@ -65,7 +71,7 @@ ubiS32 fn_bHadToCorrectActivationList(tdstCsaList *hList, ubiS32 lNbStates)
         tdstCsaNode *hNext;
         ubiU32 ulState = hFirst->uwState;
 
-        /* entrées des états qui précèdent la première */
+        /* entrées des états qui précèdent la première | EN: entries of the states preceding the first */
         while ((ubiU16)ulState != 0) {
             tdstCsaNode *hNode;
 
@@ -78,7 +84,7 @@ ubiS32 fn_bHadToCorrectActivationList(tdstCsaList *hList, ubiS32 lNbStates)
             hList->lNumberOfElements++;
         }
 
-        /* trous entre deux entrées */
+        /* trous entre deux entrées | EN: gaps between two entries */
         hPrevious = hFirst;
         for (hNext = hFirst->hNextBrother; hNext != NULL; hPrevious = hNext, hNext = hNext->hNextBrother) {
             ubiU16 uwEnd = hNext->uwState;
@@ -97,7 +103,7 @@ ubiS32 fn_bHadToCorrectActivationList(tdstCsaList *hList, ubiS32 lNbStates)
             }
         }
 
-        /* entrées des états qui suivent la dernière */
+        /* entrées des états qui suivent la dernière | EN: entries of the states following the last */
         for (ulState = (ubiU16)(hList->hLastElement->uwState + 1); (ubiU16)ulState < lNbStates; ulState++)
             fn_vAppendCsaNode(hList, (ubiU16)ulState);
     }
@@ -110,7 +116,8 @@ ubiS32 fn_bHadToCorrectActivationList(tdstCsaList *hList, ubiS32 lNbStates)
     return bCorrected;
 }
 
-/* 0x181040 — corrige les quatre listes d'activation du personnage (erreur si l'une a dû l'être) */
+/* 0x181040 — corrige les quatre listes d'activation du personnage (erreur si l'une a dû l'être)
+ * EN: fixes the character's four activation lists (error if any of them had to be) */
 void fn_vCorrectAllActivationLists(tdstEngineObject *p_stObject)
 {
     tdstCollSet *p_stCollSet = p_stObject->h_CollSet;
@@ -138,7 +145,8 @@ void fn_vCorrectAllActivationLists(tdstEngineObject *p_stObject)
     }
 }
 
-/* Ensemble de zones de l'entrée wState de la liste d'activation du type (nul sans liste) */
+/* Ensemble de zones de l'entrée wState de la liste d'activation du type (nul sans liste)
+ * EN: Zone set of entry wState of the activation list of the type (null without a list) */
 static void fn_vSetZoneSetOfState(ubiU8 ucType, HIE_tdstSuperObject *hCharacter, tdstCollSet *p_stCollSet,
                                   ubiS16 wState)
 {
@@ -156,7 +164,8 @@ static void fn_vSetZoneSetOfState(ubiU8 ucType, HIE_tdstSuperObject *hCharacter,
     fn_vSetCurrentZoneSetOfType(ucType, p_stCollSet, hNode->hZoneSet);
 }
 
-/* 0x1bd710 — zones actives selon l'état courant (rien pendant une animation intermédiaire) */
+/* 0x1bd710 — zones actives selon l'état courant (rien pendant une animation intermédiaire)
+ * EN: active zones according to the current state (nothing during an intermediate animation) */
 void fn_vUpdateCurrentActivationForCharacter(HIE_tdstSuperObject *hCharacter)
 {
     tdstEngineObject *p_stObject = M_hEngineObject(hCharacter);

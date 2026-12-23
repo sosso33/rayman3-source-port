@@ -14,6 +14,22 @@
  *   données du jeu   ux0:data/rayman3
  *   utilisateur      ux0:data/rayman3/user
  *   temporaires      ux0:data/rayman3/tmp
+ *
+ * EN: port/sys/vita/r3_sys_vita.c — PS Vita backend of the system layer (port/sys/r3_sys.h).
+ *
+ * Kernel threads, locks and conditions (SceThreadMgr: threads, LwMutex, LwCond), time
+ * (sceKernelGetProcessTimeWide, SceRtc), files through sceIo with a read buffer of our own.
+ *
+ * Why not the C library streams: newlib also goes through sceIo, but with a 1 KB buffer; each
+ * system call costs several microseconds on the console, and the game reads its files in small pieces
+ * (texture archive headers, level file entries). Here, a 64 KB buffer per file, and large
+ * reads go straight to the caller's memory.
+ *
+ * Default locations (R3_DATA_DIR and R3_USER_DIR are still read if they exist, but there is no
+ * environment on the console):
+ *   game data        ux0:data/rayman3
+ *   user             ux0:data/rayman3/user
+ *   temporary        ux0:data/rayman3/tmp
  */
 #include "../r3_sys.h"
 
@@ -34,12 +50,15 @@
 #define R3SYS_VITA_C_szDataDir "ux0:data/rayman3"
 #define R3SYS_VITA_C_lPathMax 512
 #define R3SYS_VITA_C_ulReadBuffer (64u << 10)
-#define R3SYS_VITA_C_lPriority 0x10000100   /* priorité par défaut des fils d'application */
+#define R3SYS_VITA_C_lPriority 0x10000100   /* priorité par défaut des fils d'application
+                                             * EN: default priority of application threads */
 
-/* ---- Fils ---- */
+/* ---- Fils ---- | EN: ---- Threads ---- */
 
 /* Ce que le nouveau fil reçoit : sceKernelStartThread en copie les octets sur sa pile, si bien que le fil n'a plus
- * besoin de la structure R3SYS_Thread (que R3SYS_ThreadDetach peut libérer aussitôt). */
+ * besoin de la structure R3SYS_Thread (que R3SYS_ThreadDetach peut libérer aussitôt).
+ * EN: What the new thread receives: sceKernelStartThread copies its bytes onto the thread's stack, so the thread
+ * no longer needs the R3SYS_Thread structure (which R3SYS_ThreadDetach may free immediately). */
 typedef struct r3sys_tdstStart {
     void (*p_fnEntry)(void *);
     void *p_vArg;
@@ -56,7 +75,8 @@ static int r3sys_iThreadMain(SceSize ulArgs, void *p_vArgs)
         return sceKernelExitDeleteThread(0);
     memcpy(&stStart, p_vArgs, sizeof stStart);
     stStart.p_fnEntry(stStart.p_vArg);
-    return sceKernelExitDeleteThread(0);   /* fil détaché : le noyau le détruit en sortant */
+    return sceKernelExitDeleteThread(0);   /* fil détaché : le noyau le détruit en sortant
+                                            * EN: detached thread: the kernel destroys it on exit */
 }
 
 R3SYS_Thread *R3SYS_ThreadCreate(void (*p_fnEntry)(void *), void *p_vArg, size_t ulStackSize)
@@ -106,13 +126,20 @@ void R3SYS_ThreadSetCurrentCore(int iCore)
  * Une condition LwCond est liée à son verrou dès sa création, alors que l'interface crée la condition seule : elle
  * est donc créée au premier R3SYS_CondWaitMs, avec le verrou reçu. Contrat (respecté par port/win32_sync.c, le seul
  * utilisateur) : une condition sert toujours avec le même verrou, et on la réveille verrou tenu. Avant toute attente,
- * personne n'attend : un réveil ne fait rien. */
+ * personne n'attend : un réveil ne fait rien.
+ *
+ * EN: ---- Locks and conditions ----
+ * An LwCond condition is bound to its lock at creation, whereas the interface creates the condition alone: it
+ * is therefore created at the first R3SYS_CondWaitMs, with the lock received. Contract (respected by
+ * port/win32_sync.c, the only user): a condition is always used with the same lock, and is signaled with the lock
+ * held. Before any wait, nobody is waiting: a signal does nothing. */
 struct R3SYS_Mutex {
-    SceKernelLwMutexWork stWork;   /* 32 octets alignés sur 8, exigés par le noyau */
+    SceKernelLwMutexWork stWork;   /* 32 octets alignés sur 8, exigés par le noyau
+                                    * EN: 32 bytes aligned on 8, required by the kernel */
 };
 struct R3SYS_Cond {
     SceKernelLwCondWork stWork;
-    R3SYS_Mutex *p_stMutex;        /* NULL tant que personne n'a attendu */
+    R3SYS_Mutex *p_stMutex;        /* NULL tant que personne n'a attendu | EN: NULL as long as nobody has waited */
 };
 
 R3SYS_Mutex *R3SYS_MutexCreate(int bRecursive)
@@ -156,7 +183,8 @@ int R3SYS_CondWaitMs(R3SYS_Cond *p_stCond, R3SYS_Mutex *p_stMutex, uint32_t ulMs
     unsigned int ulTimeoutUs;
     if (p_stCond->p_stMutex == NULL) {
         if (sceKernelCreateLwCond(&p_stCond->stWork, "r3", 0, &p_stMutex->stWork, NULL) < 0) {
-            /* sans condition, on attend en relâchant le verrou : l'appelant reteste sa condition */
+            /* sans condition, on attend en relâchant le verrou : l'appelant reteste sa condition
+             * EN: without a condition, wait by releasing the lock: the caller rechecks its condition */
             R3SYS_MutexUnlock(p_stMutex);
             sceKernelDelayThread(1000);
             R3SYS_MutexLock(p_stMutex);
@@ -176,9 +204,9 @@ void R3SYS_CondBroadcast(R3SYS_Cond *p_stCond)
         sceKernelSignalLwCondAll(&p_stCond->stWork);
 }
 
-/* ---- Attente et temps ---- */
+/* ---- Attente et temps ---- | EN: ---- Waiting and time ---- */
 void R3SYS_SleepUs(uint32_t ulUs) { sceKernelDelayThread(ulUs); }
-void R3SYS_SleepMs(uint32_t ulMs) { sceKernelDelayThread(ulMs * 1000u); }   /* 0 : rend la main */
+void R3SYS_SleepMs(uint32_t ulMs) { sceKernelDelayThread(ulMs * 1000u); }   /* 0 : rend la main | EN: 0: yields */
 uint64_t R3SYS_TimeMonotonicUs(void) { return (uint64_t)sceKernelGetProcessTimeWide(); }
 
 void R3SYS_LocalTime(R3SYS_DateTime *p_stDateTime)
@@ -199,22 +227,28 @@ void R3SYS_LocalTime(R3SYS_DateTime *p_stDateTime)
 /* ---- Fichiers ----
  * Un fichier est soit un descripteur sceIo, soit un fichier virtuel fait de morceaux (R3SYS_FileOpenParts). Les deux
  * se lisent par r3sys_lRawRead (lecture à une position donnée, sans état) ; le tampon de lecture est au-dessus, commun.
- * Les écritures (sauvegardes, options) vont directement au descripteur et vident le tampon. */
+ * Les écritures (sauvegardes, options) vont directement au descripteur et vident le tampon.
+ * EN: ---- Files ----
+ * A file is either an sceIo descriptor or a virtual file made of pieces (R3SYS_FileOpenParts). Both are read
+ * through r3sys_lRawRead (stateless read at a given position); the read buffer sits above, common to both.
+ * Writes (saves, options) go straight to the descriptor and empty the buffer. */
 typedef struct r3sys_tdstPart {
-    SceUID fd;                                 /* < 0 : p_ucData */
+    SceUID fd;                                 /* < 0 : p_ucData | EN: < 0: p_ucData */
     unsigned char *p_ucData;
-    int64_t llOffset, llSize, llStart;         /* llStart : position du morceau dans le fichier virtuel */
+    int64_t llOffset, llSize, llStart;         /* llStart : position du morceau dans le fichier virtuel
+                                                * EN: llStart: position of the piece in the virtual file */
 } r3sys_tdstPart;
 
 struct R3SYS_File {
-    SceUID fd;                                 /* < 0 pour un fichier virtuel */
+    SceUID fd;                                 /* < 0 pour un fichier virtuel | EN: < 0 for a virtual file */
     int bAppend;
     r3sys_tdstPart *a_stParts;
     int lNbParts;
-    int64_t llPos;                             /* position logique */
+    int64_t llPos;                             /* position logique | EN: logical position */
     int64_t llVirtualSize;
     int bEof;
-    unsigned char *p_ucBuffer;                 /* tampon de lecture, alloué à la première lecture */
+    unsigned char *p_ucBuffer;                 /* tampon de lecture, alloué à la première lecture
+                                                * EN: read buffer, allocated at the first read */
     int64_t llBufferStart;
     uint32_t ulBufferLen;
 };
@@ -356,7 +390,8 @@ size_t R3SYS_FileRead(R3SYS_File *f, void *p_vDst, size_t ulBytes)
             f->llPos += (int64_t)n;
             continue;
         }
-        if (ulLeft >= R3SYS_VITA_C_ulReadBuffer) {  /* grande lecture : directement chez l'appelant */
+        if (ulLeft >= R3SYS_VITA_C_ulReadBuffer) {  /* grande lecture : directement chez l'appelant
+                                                     * EN: large read: straight to the caller */
             int64_t n = r3sys_lRawRead(f, f->llPos, (char *)p_vDst + ulDone, (uint32_t)ulLeft);
             ulDone += (size_t)n;
             f->llPos += n;
@@ -384,7 +419,7 @@ size_t R3SYS_FileWrite(R3SYS_File *f, const void *p_vSrc, size_t ulBytes)
 {
     int n;
     if (f->fd < 0)
-        return 0;                              /* fichier virtuel : lecture seule */
+        return 0;                              /* fichier virtuel : lecture seule | EN: virtual file: read-only */
     f->ulBufferLen = 0;
     if (f->bAppend) {
         n = sceIoWrite(f->fd, p_vSrc, (SceSize)ulBytes);
@@ -417,13 +452,15 @@ int R3SYS_FileSeek(R3SYS_File *f, int64_t llOffset, int iOrigin)
 
 int64_t R3SYS_FileTell(R3SYS_File *f) { return f->llPos; }
 int R3SYS_FileEof(R3SYS_File *f) { return f->bEof; }
-int R3SYS_FileFlush(R3SYS_File *f) { (void)f; return 0; }   /* les écritures ne sont pas retenues */
+int R3SYS_FileFlush(R3SYS_File *f) { (void)f; return 0; }   /* les écritures ne sont pas retenues
+                                                             * EN: writes are not buffered */
 void *R3SYS_FileNative(R3SYS_File *f) { (void)f; return NULL; }
 
-/* Date SceRtc (UTC) en secondes depuis 1970 */
+/* Date SceRtc (UTC) en secondes depuis 1970 | EN: SceRtc date (UTC) as seconds since 1970 */
 static int64_t r3sys_llUnixTime(const SceDateTime *d)
 {
-    /* jours depuis le 1970-01-01 (algorithme « days from civil » de H. Hinnant) */
+    /* jours depuis le 1970-01-01 (algorithme « days from civil » de H. Hinnant)
+     * EN: days since 1970-01-01 (H. Hinnant's "days from civil" algorithm) */
     int y = (int)d->year - (d->month <= 2), m = (int)d->month;
     int era = (y >= 0 ? y : y - 399) / 400;
     unsigned yoe = (unsigned)(y - era * 400);
@@ -438,11 +475,12 @@ int64_t R3SYS_FileModTime(R3SYS_File *f)
     SceIoStat st;
     SceUID fd = f->fd;
     for (int i = 0; fd < 0 && i < f->lNbParts; i++)
-        fd = f->a_stParts[i].fd;               /* fichier virtuel : date du premier fichier de la console */
+        fd = f->a_stParts[i].fd;               /* fichier virtuel : date du premier fichier de la console
+                                                * EN: virtual file: date of the first file on the console */
     return fd >= 0 && sceIoGetstatByFd(fd, &st) >= 0 ? r3sys_llUnixTime(&st.st_mtime) : -1;
 }
 
-/* ---- Répertoires et chemins ---- */
+/* ---- Répertoires et chemins ---- | EN: ---- Directories and paths ---- */
 struct R3SYS_Dir {
     SceUID fd;
     SceIoDirent stEntry;
@@ -499,7 +537,8 @@ int R3SYS_PathRemove(const char *szHostPath)
 {
     if (sceIoRemove(szHostPath) >= 0)
         return 0;
-    return sceIoRmdir(szHostPath) >= 0 ? 0 : -1;   /* remove() de la bibliothèque C : fichier ou dossier vide */
+    return sceIoRmdir(szHostPath) >= 0 ? 0 : -1;   /* remove() de la bibliothèque C : fichier ou dossier vide
+                                                    * EN: C library remove(): file or empty directory */
 }
 
 int R3SYS_PathMakeDir(const char *szHostPath)
@@ -511,7 +550,8 @@ int R3SYS_PathMakeDir(const char *szHostPath)
     return st.bIsDir ? 0 : -1;
 }
 
-/* Crée les dossiers intermédiaires de szPath (« ux0:a/b/c ») puis szPath lui-même */
+/* Crée les dossiers intermédiaires de szPath (« ux0:a/b/c ») puis szPath lui-même
+ * EN: Creates the intermediate directories of szPath ("ux0:a/b/c") then szPath itself */
 static void r3sys_vMakeDirs(char *szPath)
 {
     char *p = strchr(szPath, ':');
@@ -569,17 +609,20 @@ int R3SYS_PathIsAbsolute(const char *szPath)
     return *p == ':';
 }
 
-/* Pas de navigateur lancé depuis le jeu (le lien du menu vers le site du jeu ne fait rien) */
+/* Pas de navigateur lancé depuis le jeu (le lien du menu vers le site du jeu ne fait rien)
+ * EN: No browser launched from the game (the menu link to the game's website does nothing) */
 int R3SYS_OpenUrl(const char *szUrl)
 {
     (void)szUrl;
     return 0;
 }
 
-/* Les plantages se lisent dans les rapports de la console (fichiers .psp2dmp), pas sur une sortie d'erreur */
+/* Les plantages se lisent dans les rapports de la console (fichiers .psp2dmp), pas sur une sortie d'erreur
+ * EN: Crashes are read in the console's reports (.psp2dmp files), not on an error output */
 void R3SYS_InstallExitTrace(void) {}
 
-/* Pas de politique « temps réel » à choisir : la console n'a pas d'autres applications au premier plan */
+/* Pas de politique « temps réel » à choisir : la console n'a pas d'autres applications au premier plan
+ * EN: No "real time" policy to choose: the console has no other foreground applications */
 int R3SYS_ThreadSetFramePacing(uint32_t ulPeriodUs)
 {
     (void)ulPeriodUs;
@@ -588,7 +631,10 @@ int R3SYS_ThreadSetFramePacing(uint32_t ulPeriodUs)
 
 /* Empreinte : tout le tas de newlib (réservé d'un bloc au démarrage, _newlib_heap_size_user) n'est pas une mesure
  * utile ; on rend la part du tas déjà découpée (arena) et la part en usage (uordblks). La mémoire du GPU est comptée
- * à part par le dorsal de rendu. */
+ * à part par le dorsal de rendu.
+ * EN: Footprint: the whole newlib heap (reserved in one block at startup, _newlib_heap_size_user) is not a useful
+ * measure; we return the part of the heap already carved (arena) and the part in use (uordblks). GPU memory is
+ * counted separately by the render backend. */
 void R3SYS_ProcessMemory(uint64_t *p_ullFootprint, uint64_t *p_ullHeapInUse)
 {
     struct mallinfo st = mallinfo();

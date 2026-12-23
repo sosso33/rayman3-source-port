@@ -19,6 +19,25 @@
  * La casse est résolue composant par composant (systèmes de fichiers sensibles à la casse) : un composant absent
  * sous ce nom exact prend le nom d'une entrée qui ne diffère que par la casse ; sinon il est gardé tel quel (fichier
  * à créer).
+ *
+ * EN: port/r3_path.c — game paths → host paths.
+ *
+ * The game handles Windows-style paths, sometimes mixed with "/" ("%s\%s/(étoile)"):
+ *   - optional drive ("C:"), "\" or "/" separators, paths relative to the current directory;
+ *   - the current directory is VIRTUAL (chdir, getcwd, SetCurrentDirectoryA): the game never changes the host's;
+ *   - Mac paths ("Volume:Folder:File"): the Mac port derives the game directory from GetModuleFileNameA by
+ *     cutting at the last ":"; the virtual executable is therefore "Rayman3:Rayman 3", and the volume "Rayman3"
+ *     (alone, or at the head of a ":" path) designates the virtual game directory (R3_C_szVirtualRoot).
+ *
+ * Mapping (normalized virtual path, without drive, components separated by "\"):
+ *   \Rayman3\SaveGame\…, \Rayman3\Options\…  → user directory (R3SYS_UserDir): the game's writes;
+ *   \Rayman3\GameData\SaveGame\…           → <user directory>\SaveGame\… (saves; the Mac puts them in
+ *                                             ~/Library/Preferences/UbiSoft/Rayman 3/Saved);
+ *   \Rayman3\…                                → data directory (R3SYS_DataDir);
+ *   other absolute paths: CD root (GAM_g_szRootDirectory, "\GAMEDATABIN\…") → data directory;
+ *   except the write directories \SaveGame, \Options, \Preferences, \UbiSoft, \Temp, \Windows → user directory.
+ * Case is resolved component by component (case-sensitive file systems): a component absent under this exact
+ * name takes the name of an entry that differs only by case; otherwise it is kept as is (file to be created).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,7 +49,8 @@
 
 static char r3_szCwd[R3_C_ulMaxPath] = "C:" R3_C_szVirtualRoot;
 
-/* Chemin virtuel absolu normalisé (« \a\b », sans lecteur, sans « . » ni « .. »). */
+/* Chemin virtuel absolu normalisé (« \a\b », sans lecteur, sans « . » ni « .. »).
+ * EN: Normalized absolute virtual path ("\a\b", without drive, without "." or ".."). */
 static void r3_vNormalize(const char *szGamePath, char *szOut, size_t ulOut)
 {
     char szAll[2 * R3_C_ulMaxPath];
@@ -42,7 +62,8 @@ static void r3_vNormalize(const char *szGamePath, char *szOut, size_t ulOut)
     char szMac[R3_C_ulMaxPath];
     const char *pColon = strchr(p, ':');
     if (strcmp(p, R3_C_szVolume) == 0 || (pColon && pColon - p > 1)) {
-        /* chemin Mac : volume (le dossier du jeu) puis dossiers séparés par « : » */
+        /* chemin Mac : volume (le dossier du jeu) puis dossiers séparés par « : »
+         * EN: Mac path: volume (the game directory) then folders separated by ":" */
         size_t i, j = 0;
         j += (size_t)snprintf(szMac, sizeof szMac, "%s", R3_C_szVirtualRoot);
         for (i = pColon ? (size_t)(pColon - p) : strlen(p); p[i] && j + 1 < sizeof szMac; i++)
@@ -51,7 +72,8 @@ static void r3_vNormalize(const char *szGamePath, char *szOut, size_t ulOut)
         p = szMac;
     }
     if (((p[0] >= 'A' && p[0] <= 'Z') || (p[0] >= 'a' && p[0] <= 'z')) && p[1] == ':')
-        p += 2;                                          /* lecteur : un seul volume virtuel */
+        p += 2;                                          /* lecteur : un seul volume virtuel
+                                                          * EN: drive: a single virtual volume */
     if (*p == '\\' || *p == '/')
         snprintf(szAll, sizeof szAll, "%s", p);
     else {
@@ -79,7 +101,8 @@ static void r3_vNormalize(const char *szGamePath, char *szOut, size_t ulOut)
         snprintf(szOut, ulOut, "\\");
 }
 
-/* Ajoute le composant szPart à szHost en résolvant la casse. */
+/* Ajoute le composant szPart à szHost en résolvant la casse.
+ * EN: Appends component szPart to szHost, resolving case. */
 static void r3_vAppendResolved(char *szHost, size_t ulHost, const char *szPart)
 {
     char szTry[R3_C_ulMaxPath];
@@ -111,7 +134,10 @@ int R3_bHostPath(const char *szGamePath, char *szHost, size_t ulHost)
     if (szGamePath == NULL || ulHost == 0)
         return 0;
     /* chemin déjà traduit (dans le dossier des données ou de l'utilisateur de l'hôte) : gardé tel quel. Sur la Vita,
-     * « ux0:data/… » serait sinon pris pour un chemin Mac (volume « ux0 ») et redoublé. */
+     * « ux0:data/… » serait sinon pris pour un chemin Mac (volume « ux0 ») et redoublé.
+     * EN: path already translated (in the host's data or user directory): kept as is. On the Vita, "ux0:data/…"
+     * would
+     * otherwise be taken for a Mac path (volume "ux0") and duplicated. */
     {
         const char *a2_szBase[2] = {R3SYS_DataDir(), R3SYS_UserDir()};
         for (int i = 0; i < 2; i++) {
@@ -128,7 +154,11 @@ int R3_bHostPath(const char *szGamePath, char *szHost, size_t ulHost)
         if (strncasecmp(szRest, "\\GameData\\SaveGame", 18) == 0 && (szRest[18] == '\\' || szRest[18] == '\0')) {
             /* dossier des sauvegardes du jeu (fn_vSetDataPathsInBinaryMode : « GAMEDATA\SaveGame ») ; le portage
              * Mac le détourne vers ~/Library/Preferences/UbiSoft/Rayman 3/Saved (CRayman3Game::
-             * GetDirectoryMappings : « GameData:SaveGame » → « Saved ») : ici, <dossier de l'utilisateur>/SaveGame */
+             * GetDirectoryMappings : « GameData:SaveGame » → « Saved ») : ici, <dossier de l'utilisateur>/SaveGame
+             * EN: directory of the game's saves (fn_vSetDataPathsInBinaryMode: "GAMEDATA\SaveGame"); the Mac port
+             * redirects it
+             * to ~/Library/Preferences/UbiSoft/Rayman 3/Saved (CRayman3Game::
+             * GetDirectoryMappings: "GameData:SaveGame" → "Saved"): here, <user directory>/SaveGame */
             szRest += 9;
             szBase = R3SYS_UserDir();
         } else if (strncasecmp(szRest, "\\SaveGame", 9) == 0 || strncasecmp(szRest, "\\Options", 8) == 0)
@@ -139,7 +169,7 @@ int R3_bHostPath(const char *szGamePath, char *szHost, size_t ulHost)
         static const char *const a_szUserDirs[] = {"\\SaveGame", "\\Options", "\\Preferences", "\\UbiSoft",
                                                    "\\Temp", "\\Windows"};
         szRest = szVirt;
-        szBase = R3SYS_DataDir();                        /* racine du CD */
+        szBase = R3SYS_DataDir();                        /* racine du CD | EN: CD root */
         for (size_t i = 0; i < sizeof a_szUserDirs / sizeof a_szUserDirs[0]; i++) {
             size_t n = strlen(a_szUserDirs[i]);
             if (strncasecmp(szVirt, a_szUserDirs[i], n) == 0 && (szVirt[n] == '\\' || szVirt[n] == '\0'))

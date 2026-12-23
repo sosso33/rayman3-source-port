@@ -21,7 +21,7 @@ on en reconstruit un : non pas la liste de ses formats de fichiers, mais la faç
 faut faire pour qu'il tourne de nouveau, à l'identique, sur des machines que ses auteurs n'ont jamais vues.
 
 Ce livre suit un jeu, *Rayman 3*, dans une version précise : celle que Zonic a portée sur Mac à la fin de 2003,
-mise à jour en 1.0.2. Il raconte comment le projet `recomp/` a lu son exécutable PowerPC, l'a réécrit en C
+mise à jour en 1.0.2. Il raconte comment le projet rayman3-source-port a lu son exécutable PowerPC, l'a réécrit en C
 fonction par fonction en prouvant chaque fois que le C fait exactement la même chose, puis a sorti ce C de son
 cocon pour en faire un programme natif 64 bits, avec un rendu Vulkan, un son SDL3 et des films décodés par
 FFmpeg.
@@ -34,7 +34,7 @@ dernière**, chaque chapitre s'appuie sur les précédents, il garde peu de chif
 une idée) et il explique les mécanismes par des schémas et des comparaisons.
 
 Les deux sont des récits **dérivés**. Les constats, avec leurs preuves, sont dans les documents de `../docs/`
-et dans le `../README.md` du projet ; le code de `../src/` et de `../port/` est la vérité dernière. **Si ce livre
+et dans le `../docs/decompilation.md` du projet ; le code de `../src/` et de `../port/` est la vérité dernière. **Si ce livre
 contredit `docs/`, c'est `docs/` qui a raison**, et le livre n'est jamais cité comme preuve de quoi que ce soit.
 Quand les documents disent d'une chose qu'elle est « supposée » ou « à vérifier », le livre le dit aussi.
 
@@ -73,5 +73,5 @@ mécanisme, il dira souvent où on le voit dans Intro_15.
 
 Les noms de fonctions et de structures sont ceux du code (`fn_vOneTrame`, `HIE_tdstSuperObject`) : ils viennent
 pour la plupart de l'exécutable Mac lui-même, qui les a gardés (chapitre 2). Les chemins de fichiers sont
-relatifs au dossier `recomp/`. Les variables d'environnement du portage commencent par `R3_`. Les dates sont
+relatifs à la racine du dépôt. Les variables d'environnement du portage commencent par `R3_`. Les dates sont
 celles du journal du projet, en décembre 2026.

@@ -1,17 +1,21 @@
 /*
  * gam_engine.c — module GAM : état de chargement du moteur.
  * Globales : src/platform/r3_globals.tsv.
+ * EN: gam_engine.c — GAM module: engine loading state.
+ * Globals: src/platform/r3_globals.tsv.
  */
 #include "gam.h"
 
-/* Modes de chargement du moteur (GAM_g_ulEngineLoadingMode) */
-#define GAM_C_ulLoadingFix 0          /* chargement de la partie fixe (fix.lvl) */
-#define GAM_C_ulLoadingTransition 2   /* chargement d'un niveau avec transition */
+/* Modes de chargement du moteur (GAM_g_ulEngineLoadingMode) | EN: Engine loading modes (GAM_g_ulEngineLoadingMode) */
+#define GAM_C_ulLoadingFix 0          /* chargement de la partie fixe (fix.lvl) | EN: loading of the fix (fix.lvl) */
+#define GAM_C_ulLoadingTransition 2   /* chargement d'un niveau avec transition
+                                       * EN: loading of a level with transition */
 
 extern ubiU32 GAM_g_ulEngineLoadingMode;
 extern char GAM_g_szVignetteCntName[];   /* "Vignette.cnt" */
 #ifdef R3_NATIVE
-char GAM_g_szVignetteCntName[] = "Vignette.cnt";   /* constante de la section de code (code:0x29c5c7) */
+char GAM_g_szVignetteCntName[] = "Vignette.cnt";   /* constante de la section de code (code:0x29c5c7)
+                                                    * EN: code section constant (code:0x29c5c7) */
 #endif
 
 /* 0x197340 */
@@ -32,29 +36,32 @@ ubiU16 GAM_fn_uwGetEngineLoading(void)
     return (ubiU16)GAM_g_ulEngineLoadingMode;
 }
 
-/* 0x196930 : nom du fichier des vignettes de chargement */
+/* 0x196930 : nom du fichier des vignettes de chargement | EN: name of the loading vignettes file */
 char *GAM_fn_p_szGetVignettesCntNameUsed(void)
 {
     return GAM_g_szVignetteCntName;
 }
 
-/* ---- Modes de chargement et canal mémoire courant ---- */
+/* ---- Modes de chargement et canal mémoire courant ---- | EN: ---- Loading modes and current memory channel ---- */
 
-#define GAM_C_ulLoadingLevel 1        /* chargement d'un niveau */
-#define GAM_C_lTransitionBloc2 1      /* fn_lGetTransitionBloc : second bloc de transition */
+#define GAM_C_ulLoadingLevel 1        /* chargement d'un niveau | EN: loading of a level */
+#define GAM_C_lTransitionBloc2 1      /* fn_lGetTransitionBloc : second bloc de transition
+                                       * EN: fn_lGetTransitionBloc: second transition block */
 
 extern ubiU16 GAM_g_uwLoadingLevelFlags;
 extern ubiU32 GAM_g_ulAllocModeStackIndex;
 extern ubiU32 GAM_g_a_ulAllocModeStack[];
 extern ubiU8 GAM_g_bTransitionMemoryAvailable;
 
-/* 0x196e30 : vrai si un des bits demandés est levé (nommée « v » mais renvoie un booléen) */
+/* 0x196e30 : vrai si un des bits demandés est levé (nommée « v » mais renvoie un booléen)
+ * EN: true if one of the requested bits is set (named "v" but returns a boolean) */
 ACP_tdxBool GAM_fn_vGetLoadingLevel(ubiU32 ulMask)
 {
     return (GAM_g_uwLoadingLevelFlags & ulMask) != 0;
 }
 
-/* 0x197170 : passe en mode transition (si la mémoire de transition existe) */
+/* 0x197170 : passe en mode transition (si la mémoire de transition existe)
+ * EN: switches to transition mode (if the transition memory exists) */
 void GAM_fn_vSetEngineInTransitionMode(void)
 {
     if (GAM_g_bTransitionMemoryAvailable == 0)
@@ -85,7 +92,8 @@ void GAM_fn_vSetEngineInFixMode(void)
     GLI_vSignalCurrentMemoryChannel(HMU_fn_ucGetFixNormalMemoryBlock());
 }
 
-/* Passe dans le mode demandé s'il diffère du mode courant (code recopié en ligne dans l'original) */
+/* Passe dans le mode demandé s'il diffère du mode courant (code recopié en ligne dans l'original)
+ * EN: Switches to the requested mode if it differs from the current mode (code copied inline in the original) */
 static void GAM_fn_vChangeLoadingMode(ubiU32 ulMode)
 {
     if (GAM_g_ulEngineLoadingMode == ulMode)
@@ -105,7 +113,7 @@ static void GAM_fn_vChangeLoadingMode(ubiU32 ulMode)
     }
 }
 
-/* 0x196f40 : revient au mode de chargement empilé */
+/* 0x196f40 : revient au mode de chargement empilé | EN: returns to the stacked loading mode */
 void GAM_fn_vPopAllocMode(void)
 {
     ubiU32 ulIndex = GAM_g_ulAllocModeStackIndex - 1;
@@ -114,7 +122,8 @@ void GAM_fn_vPopAllocMode(void)
     GAM_fn_vChangeLoadingMode(GAM_g_a_ulAllocModeStack[ulIndex] & 0xffff);
 }
 
-/* 0x197050 : empile le mode courant et passe dans le mode demandé */
+/* 0x197050 : empile le mode courant et passe dans le mode demandé
+ * EN: pushes the current mode and switches to the requested mode */
 void GAM_fn_vPushAllocMode(ubiU32 eMode)
 {
     ubiU32 ulIndex = GAM_g_ulAllocModeStackIndex;

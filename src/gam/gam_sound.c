@@ -1,15 +1,19 @@
 /*
  * gam_sound.c — module GAM (vague 7) : types d'objets sonores du jeu et leurs lignes de volume.
  * Globales : src/gam/globals.tsv.
+ * EN: gam_sound.c — GAM module (wave 7): sound object types of the game and their volume lines.
+ * Globals: src/gam/globals.tsv.
  */
 #include "gam.h"
 #include "../platform/r3_port.h"
 
 #define GAM_C_lNbObjectSoundCallbacks 15
 #define GAM_C_lVolumeMax 127
-#define GAM_C_ulBlockEventSlotsCleared 40     /* octets remis à zéro dans GAM_g_a_p_stBlockEventSlot (10 emplacements) */
+#define GAM_C_ulBlockEventSlotsCleared 40     /* octets remis à zéro dans GAM_g_a_p_stBlockEventSlot (10 emplacements)
+                                               * EN: bytes reset to zero in GAM_g_a_p_stBlockEventSlot (10 slots) */
 
-/* Fonctions de rappel d'un type d'objet sonore (_tdstAllRetObjectSound : position, vitesse… ; 60 octets) */
+/* Fonctions de rappel d'un type d'objet sonore (_tdstAllRetObjectSound : position, vitesse… ; 60 octets)
+ * EN: Callback functions of a sound object type (_tdstAllRetObjectSound: position, speed…; 60 bytes) */
 typedef struct GAM_tdstRetObjectSound {
     void *a_p_fnCallback[GAM_C_lNbObjectSoundCallbacks];
 } GAM_tdstRetObjectSound;
@@ -31,7 +35,8 @@ ubiS32 SND_fn_s32AddVolumeLineSound(void);
 ubiS32 SND_fn_lAddObjectTypeSound2(const void *p_stRetObjectSound, ubiS32 lTypeId);
 void SND_fn_vSetVolumeLineSound(ubiS32 lLine, ubiS32 lVolume);
 
-/* Copie des fonctions de rappel (l'original passe des copies faites sur la pile) */
+/* Copie des fonctions de rappel (l'original passe des copies faites sur la pile)
+ * EN: Copy of the callback functions (the original passes copies made on the stack) */
 static void GAM_fn_vCopyRetObjectSound(GAM_tdstRetObjectSound *p_stDst, const GAM_tdstRetObjectSound *p_stSrc)
 {
     ubiS32 lI;
@@ -40,7 +45,8 @@ static void GAM_fn_vCopyRetObjectSound(GAM_tdstRetObjectSound *p_stDst, const GA
         p_stDst->a_p_fnCallback[lI] = p_stSrc->a_p_fnCallback[lI];
 }
 
-/* Crée la ligne de volume *p_lLine (au maximum) et le type d'objet sonore *p_lType qui l'utilise */
+/* Crée la ligne de volume *p_lLine (au maximum) et le type d'objet sonore *p_lType qui l'utilise
+ * EN: Creates volume line *p_lLine (at maximum) and the sound object type *p_lType that uses it */
 static void GAM_fn_vAddSoundType(ubiS32 *p_lLine, ubiS32 *p_lType, const GAM_tdstRetObjectSound *p_stCallbacks)
 {
     *p_lLine = SND_fn_s32AddVolumeLineSound();
@@ -50,7 +56,10 @@ static void GAM_fn_vAddSoundType(ubiS32 *p_lLine, ubiS32 *p_lType, const GAM_tds
 
 /* 0x1aff60 — types d'objets sonores du jeu. Les couples ligne / type sont croisés par rapport à leurs noms
  * (ligne « bruitages » pour le type « voix », etc.), et le type « menu » reprend les rappels du troisième jeu :
- * reproduit tel quel (noms des globales supposés) */
+ * reproduit tel quel (noms des globales supposés)
+ * EN: sound object types of the game. The line / type pairs are crossed relative to their names ("sound effects"
+ * line for the "voice" type, etc.), and the "menu" type reuses the callbacks of the third game: reproduced
+ * as is (names of the globals assumed) */
 ubiU8 GAM_fn_bInitSoundTypes(void)
 {
     GAM_tdstRetObjectSound a_stCallbacks[4];

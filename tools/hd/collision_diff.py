@@ -8,12 +8,23 @@ plus proche (grille), et l'inverse. Classement : identique (mêmes points), reto
 refait (≥ 0,5 m), HD seul, Mac seul.
 
   collision_diff.py [zone…]   → build/hd/collision_diff.json et résumé
+
+EN: collision_diff.py: collision of Rayman 3 HD against Mac, level by level (measure 2 of the plan, §4.5).
+
+Collision objects (COL_tdstCollideObject): instances typed by walk.py (Mac: build/loader_claims_<zone>.json;
+HD: build/loader_claims_hd_<zone>.json, big-endian Xbox 360 data). For each object: number of points, of faces
+("indexed triangles" elements, type 1), bounding sphere. HD ↔ Mac matching by sphere (closest center and
+radius, greedy); for a pair, geometric deviation: distance from each HD point to the closest Mac point (grid),
+and the reverse. Classification: identical (same points), touched up (maximum deviation < 0.5 m), redone
+(≥ 0.5 m), HD only, Mac only.
+
+  collision_diff.py [zone…]   → build/hd/collision_diff.json and summary
 """
 import collections, json, math, os, struct, sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 MAC = "/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
-HD = os.environ.get('R3_HD_DATA', '/Volumes/Crucial_X8/decomp/rayman3/RaymanXBLA_Extracted/GAMEDATABIN')
+HD = os.environ.get('R3_HD_DATA', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../RaymanXBLA_Extracted/GAMEDATABIN')))
 COLTYPE = 'struct COL_tdstCollideObject'
 SEUIL = 0.5
 
@@ -61,7 +72,8 @@ def grille(pts, t=0.5):
 
 
 def dist_max(src, dst):
-    """Écart maximal et moyen des points de src au plus proche de dst (recherche dans la grille, puis exhaustive)."""
+    """Écart maximal et moyen des points de src au plus proche de dst (recherche dans la grille, puis exhaustive).
+    EN: Maximum and mean deviation of the points of src to the closest in dst (grid search, then exhaustive)."""
     if not src or not dst: return None, None
     g = grille(dst); mx = 0; tot = 0
     for p in src:

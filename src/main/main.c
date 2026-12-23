@@ -1,13 +1,15 @@
 /*
  * main.c — module MAIN (EngMain) : état d'activation de l'application, perte et reprise du focus, boucle des
  * messages de fenêtre, taille du périphérique d'affichage.
+ * EN: main.c — MAIN module (EngMain): activation state of the application, loss and recovery of focus, window
+ * message loop, display device size.
  */
 #include "main.h"
 #include "cstring_v11.h"
 
 #define MAIN_C_ulPeekRemove 1               /* PM_REMOVE */
 
-/* 0x17ad40 — application active et avec le focus */
+/* 0x17ad40 — application active et avec le focus | EN: application active and with focus */
 ACP_tdxBool MAIN_fn_bIsAppliActiveAndReady(void)
 {
     ACP_tdxBool bResult = 0;
@@ -36,7 +38,8 @@ void MAIN_fn_vSetDeviceWidthAndHeight(ubiU32 ulWidth, ubiU32 ulHeight)
     EngMain_g_stMainInfo.ulDeviceHeight = ulHeight;
 }
 
-/* 0x17a800 — suit l'activation de la fenêtre : perte (pause, curseur rendu) ou reprise du focus */
+/* 0x17a800 — suit l'activation de la fenêtre : perte (pause, curseur rendu) ou reprise du focus
+ * EN: follows window activation: loss (pause, cursor given back) or recovery of focus */
 void MAIN_fn_vCheckForEvent(void)
 {
     if (EngMain_g_stMainInfo.bAppliActive == 0) {
@@ -53,7 +56,8 @@ void MAIN_fn_vCheckForEvent(void)
     }
 }
 
-/* 0x17b6e0 — traite les messages en attente ; cède la main (Sleep(0)) tant que l'application est inactive */
+/* 0x17b6e0 — traite les messages en attente ; cède la main (Sleep(0)) tant que l'application est inactive
+ * EN: processes pending messages; yields (Sleep(0)) while the application is inactive */
 void MAIN_fn_vTreatWindowsMessages(void)
 {
     R3_MSG stMsg;
@@ -69,11 +73,12 @@ void MAIN_fn_vTreatWindowsMessages(void)
     }
 }
 
-/* ---- Boucle principale ---- */
+/* ---- Boucle principale ---- | EN: ---- Main loop ---- */
 
 #include "../gam/gam_engine_struct.h"
 
-#define MAIN_C_ucEngineModeQuit 2           /* fn_vChangeEngineMode quand la sortie est demandée (supposé) */
+#define MAIN_C_ucEngineModeQuit 2           /* fn_vChangeEngineMode quand la sortie est demandée (supposé)
+                                             * EN: fn_vChangeEngineMode when exit is requested (assumed) */
 #define MAIN_C_ucNoModuleId 255
 #define MAIN_C_ucMmgMaxChannels 10
 #define MAIN_C_ulPathSize 256
@@ -85,7 +90,9 @@ ubiS16 fn_hGetGLDDevice(ubiU32 ulIndex);
 void *fn_hGetDrawSemaphore(void);
 
 /* 0x17a6a0 — boucle principale : une initialisation (fn_vChooseTheGoodInit), puis des trames jusqu'à la fin de
- * l'étape (ou la sortie demandée), une désinitialisation ; recommence jusqu'à la fin du jeu */
+ * l'étape (ou la sortie demandée), une désinitialisation ; recommence jusqu'à la fin du jeu
+ * EN: main loop: one initialization (fn_vChooseTheGoodInit), then frames until the end of
+ * the stage (or the requested exit), one deinitialization; starts over until the end of the game */
 void fn_v_EngMain_MainLoop(void)
 {
     GLI_fn_vNonOptimizedWindowedMode();
@@ -106,7 +113,7 @@ void fn_v_EngMain_MainLoop(void)
             GAM_g_stEngineStructure.swDisplayDevice = fn_hGetGLDDevice(0);
             GAM_g_stEngineStructure.hDrawSemaphore = fn_hGetDrawSemaphore();
             MAIN_fn_vTreatWindowsMessages();
-            MAIN_fn_vCheckForEvent(); /* en ligne dans l'original */
+            MAIN_fn_vCheckForEvent(); /* en ligne dans l'original | EN: inline in the original */
             if (GAM_g_stEngineStructure.bEngineIsInPaused == 0)
                 fn_vOneTrame();
         }
@@ -116,7 +123,9 @@ void fn_v_EngMain_MainLoop(void)
 }
 
 /* 0x17a990 — initialisations d'avant la fenêtre : identifiants Erm, Mmg, répertoire courant = celui de
- * l'application (chemin jusqu'au dernier « : »), puis initialisation du moteur */
+ * l'application (chemin jusqu'au dernier « : »), puis initialisation du moteur
+ * EN: initializations before the window: Erm identifiers, Mmg, current directory = that of the
+ * application (path up to the last ":"), then engine initialization */
 void fn_v_EngMain_GlobalInitBeforeCreateFrame(void)
 {
     char szModule[MAIN_C_ulPathSize];
@@ -140,17 +149,21 @@ void fn_v_EngMain_GlobalInitBeforeCreateFrame(void)
     fn_vInitEngineWhenInitApplication();
 }
 
-/* ---- Focus de la fenêtre et vue du moteur (couche MFC/Win32 imitée par le portage) ---- */
+/* ---- Focus de la fenêtre et vue du moteur (couche MFC/Win32 imitée par le portage) ----
+ * EN: ---- Window focus and engine view (MFC/Win32 layer imitated by the port) ---- */
 
-#define MAIN_C_ulRestoreWaitMs 500          /* attente du sémaphore de dessin avant de tout recharger */
+#define MAIN_C_ulRestoreWaitMs 500          /* attente du sémaphore de dessin avant de tout recharger
+                                             * EN: wait for the drawing semaphore before reloading everything */
 #define MAIN_C_ulWaitTimeout 258            /* WAIT_TIMEOUT */
-#define MAIN_C_ulRestoreTextColor 0x0000ff  /* rouge (COLORREF 0x00bbggrr) */
+#define MAIN_C_ulRestoreTextColor 0x0000ff  /* rouge (COLORREF 0x00bbggrr) | EN: red (COLORREF 0x00bbggrr) */
 #define MAIN_C_ulDrawTextCenter 1           /* DT_CENTER */
 #define MAIN_C_ulSrcCopy 0x00cc0020         /* SRCCOPY */
-#define MAIN_C_lRestoreBitmapHalfWidth 160  /* image « restauration » centrée : 320 × 240 (supposé) */
+#define MAIN_C_lRestoreBitmapHalfWidth 160  /* image « restauration » centrée : 320 × 240 (supposé)
+                                             * EN: centered "restore" image: 320 × 240 (assumed) */
 #define MAIN_C_lRestoreBitmapHalfHeight 120
-#define MAIN_C_ucModeInitApplication 1      /* modes du moteur où la vignette est affichée (supposé : */
-#define MAIN_C_ucModeEnterGame 3            /* écrans de chargement) */
+#define MAIN_C_ucModeInitApplication 1      /* modes du moteur où la vignette est affichée (supposé :
+                                             * EN: engine modes where the thumbnail is displayed (assumed: */
+#define MAIN_C_ucModeEnterGame 3            /* écrans de chargement) | EN: loading screens) */
 #define MAIN_C_ucModeChangeLevel 5
 #define MAIN_C_ulDeviceBitsPerPixel 16
 #define MAIN_C_ulDeviceUnknown34 10
@@ -173,7 +186,8 @@ void IPT_fn_vResetInputEntry(void);
 ubiS32 GLI_fn_lIsFullScreenMode(void);
 ubiS32 GLI_fn_lDisplayModeWidth(void);
 ubiS32 GLI_fn_lDisplayModeHeight(void);
-ubiS32 GLI_fn_vLoadDisplayMode(void);       /* rend 1 malgré son préfixe (li r3,1) */
+ubiS32 GLI_fn_vLoadDisplayMode(void);       /* rend 1 malgré son préfixe (li r3,1)
+                                             * EN: returns 1 despite its prefix (li r3,1) */
 ubiS32 GLI_fn_lChooseDisplayMode(void);
 void GLI_DX8_DesInitSpriteEngine(void);
 void GLI_fn_vHandleArrayOfGeometricBeforeEnding(void);
@@ -206,7 +220,9 @@ ACP_tdxBool GLD_bGiveSpecificAttributesToViewport(ubiS16 hDev, ubiS16 hVp, void 
 ubiS16 GLI_xAdjustCameraToViewport(ubiS16 hDev, ubiS16 hVpt, GLD_tdstCamera_ *p_stCam);
 
 /* 0x17b7d0 — dessine l'image « restauration des données » au centre de l'écran et le texte localisé n° 1 en
- * rouge, centré en haut (pendant le rechargement qui suit la reprise du focus en plein écran) */
+ * rouge, centré en haut (pendant le rechargement qui suit la reprise du focus en plein écran)
+ * EN: draws the "restoring data" image at the center of the screen and localized text no. 1 in
+ * red, centered at the top (during the reload that follows recovery of focus in full screen) */
 void fn_vDisplayRestoringDataBitmap(void *hWnd)
 {
     void *hBitmap = MAIN_g_hRestoringDataBitmap;
@@ -239,7 +255,12 @@ void fn_vDisplayRestoringDataBitmap(void *hWnd)
 
 /* 0x17b150 — reprise du focus : titre « restauration », boucles d'affichage et de lecture des entrées rétablies ;
  * en plein écran, tout l'affichage est réinitialisé et les textures rechargées (sous le sémaphore de dessin ; rien
- * de plus si on ne l'obtient pas en 500 ms) ; puis titre normal, vidéo, son, curseur. Rend toujours 0 */
+ * de plus si on ne l'obtient pas en 500 ms) ; puis titre normal, vidéo, son, curseur. Rend toujours 0
+ * EN: focus recovery: "restore" title, display and input read loops reestablished;
+ * in full screen, the whole display is reinitialized and the textures reloaded (under the drawing
+ * semaphore;
+ * nothing more if it is not obtained within 500 ms); then normal title, video, sound, cursor. Always
+ * returns 0 */
 ubiS32 fn_b_MFCWinCm_GainFocus(ubiS32 lParam)
 {
     EngMain_tdstMainInfo *p_stInfo = &EngMain_g_stMainInfo;
@@ -308,7 +329,9 @@ ubiS32 fn_b_MFCWinCm_GainFocus(ubiS32 lParam)
 }
 
 /* 0x17b380 — perte du focus : plus d'affichage ni de lecture des entrées, entrées désactivées, titre « pause »,
- * vidéo et son en pause, curseur rendu. Rend toujours 0 */
+ * vidéo et son en pause, curseur rendu. Rend toujours 0
+ * EN: focus loss: no more display or input reading, inputs deactivated, "pause" title,
+ * video and sound paused, cursor given back. Always returns 0 */
 ubiS32 fn_b_MFCWinCm_LooseFocus(ubiS32 lParam)
 {
     EngMain_tdstMainInfo *p_stInfo = &EngMain_g_stMainInfo;
@@ -337,7 +360,11 @@ ubiS32 fn_b_MFCWinCm_LooseFocus(ubiS32 lParam)
 
 /* 0x17b960 — crée le périphérique d'affichage (taille du mode d'affichage, fenêtre de l'application, 16 bits),
  * une fenêtre de rendu sur tout le périphérique et lui donne sa partie propre au pilote ; ajuste la caméra s'il y
- * en a une. Quitte le programme si aucun mode d'affichage n'est disponible. Rend 0 en cas d'échec */
+ * en a une. Quitte le programme si aucun mode d'affichage n'est disponible. Rend 0 en cas d'échec
+ * EN: creates the display device (display mode size, application window, 16 bits),
+ * a render window over the whole device and gives it its driver-specific part; adjusts the camera if there
+ * is
+ * one. Quits the program if no display mode is available. Returns 0 on failure */
 ACP_tdxBool fn_b_WinMain_CreateEngineView(void)
 {
     EngMain_tdstMainInfo *p_stInfo = &EngMain_g_stMainInfo;
@@ -346,7 +373,8 @@ ACP_tdxBool fn_b_WinMain_CreateEngineView(void)
     R3_RECT stClientRect;
     ubiS32 lHeight;
 
-    /* champs non écrits ici, laissés non initialisés par l'original et lus par GLD : mis à zéro */
+    /* champs non écrits ici, laissés non initialisés par l'original et lus par GLD : mis à zéro
+     * EN: fields not written here, left uninitialized by the original and read by GLD: zeroed */
     memset(&stDevice, 0, sizeof(stDevice));
     memset(&stViewport, 0, sizeof(stViewport));
     if (GLI_fn_vLoadDisplayMode() == 0)
@@ -355,9 +383,10 @@ ACP_tdxBool fn_b_WinMain_CreateEngineView(void)
         exit(-1);
     lHeight = GLI_fn_lDisplayModeHeight();
     MAIN_fn_vSetDeviceWidthAndHeight((ubiU32)GLI_fn_lDisplayModeWidth(), (ubiU32)lHeight);
-    GetClientRect(p_stInfo->hApplicationWindow, &stClientRect); /* résultat non utilisé */
+    GetClientRect(p_stInfo->hApplicationWindow, &stClientRect); /* résultat non utilisé | EN: result not used */
     stDevice.bExclusive = 1;
-    stDevice.ulRequestedHeight = MAIN_fn_ulGetDeviceWidth(); /* sic : nom du champ supposé (gld.h) */
+    stDevice.ulRequestedHeight = MAIN_fn_ulGetDeviceWidth(); /* sic : nom du champ supposé (gld.h)
+                                                              * EN: sic: field name assumed (gld.h) */
     stDevice.ulRequestedWidth = MAIN_fn_ulGetDeviceHeight();
     stDevice.ulBitsPerPixel = MAIN_C_ulDeviceBitsPerPixel;
     stDevice.ulUnknown28 = p_stInfo->hApplicationWindow;
@@ -384,31 +413,43 @@ ACP_tdxBool fn_b_WinMain_CreateEngineView(void)
     return 1;
 }
 
-/* 0x15f0f0 — boucle de lecture des entrées pendant la perte du focus : ne fait rien */
+/* 0x15f0f0 — boucle de lecture des entrées pendant la perte du focus : ne fait rien
+ * EN: input read loop during focus loss: does nothing */
 void fn_vEmptyFunction(void)
 {
 }
 
 /* ===================================================================================================== *
  * Trame du moteur (vague 11)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Engine frame (wave 11)
  * ===================================================================================================== */
 
 #define MAIN_C_ucEngineModeStopped 2          /* mode du moteur sans trame : arrêt (même valeur que
-                                               * MAIN_C_ucEngineModeQuit, posée quand la sortie est demandée) */
-#define MAIN_C_ucEngineModePlayerDead 8       /* (supposé, comme src/ai_engine/engine.c) */
+                                               * MAIN_C_ucEngineModeQuit, posée quand la sortie est demandée)
+                                               * EN: engine mode without a frame: stop (same value as
+                                               * MAIN_C_ucEngineModeQuit, set when exit is requested) */
+#define MAIN_C_ucEngineModePlayerDead 8       /* (supposé, comme src/ai_engine/engine.c)
+                                               * EN: (assumed, like src/ai_engine/engine.c) */
 #define MAIN_C_ucEngineModePlaying 9          /* en jeu : posé à la fin de chaque initialisation
+                                               * (fn_vChooseTheGoodInit, gam_level.c)
+                                               * EN: in game: set at the end of each initialization
                                                * (fn_vChooseTheGoodInit, gam_level.c) */
 #define MAIN_C_ulFrameRateLimitUnread 0xFFFFFFFFu
 #define MAIN_C_ulMicroSecondsPerSecond 1000000u
 #define MAIN_C_ulMaxFrameTime 50000u          /* µs */
-#define MAIN_C_lFixViewport 4                 /* fenêtre des objets superposés */
+#define MAIN_C_lFixViewport 4                 /* fenêtre des objets superposés | EN: viewport of the overlaid objects */
 #define MAIN_C_lNbViewportsInOrder 4
 #define MAIN_C_ucNoViewport 255
 #define MAIN_C_uwErmCallerEngine 48
-#define MAIN_C_uwErmErrorFlip 44              /* échec de l'échange des tampons (supposé) */
+#define MAIN_C_uwErmErrorFlip 44              /* échec de l'échange des tampons (supposé)
+                                               * EN: failure of the buffer swap (assumed) */
 #define MAIN_C_eSynchroFlip ((GLD_tdeSynchro)254)
 #define MAIN_C_eIdxModeSlowFrame 1            /* mode IndirectX posé quand une trame de changement de niveau est
-                                                 trop longue (supposé) */
+                                                 trop longue (supposé)
+                                                 EN: IndirectX mode set when a level change frame is
+                                                 too long (assumed) */
 #define MAIN_C_eIdxModeNone 0
 
 extern void (*GAM_g_p_fnEngineLoop)(ubiU8 ucParam);
@@ -436,7 +477,8 @@ void fn_vDisplayFix(ubiU8 ucPlayer);
 void fn_vClearPlayanimTempGeometricObjects(void);
 void DEMO_fn_vCloseFirstInit(void);
 
-/* Limite de trames par seconde du portage (réglage « FrameRateLimit »), lue une fois */
+/* Limite de trames par seconde du portage (réglage « FrameRateLimit »), lue une fois
+ * EN: Frames per second limit of the port ("FrameRateLimit" setting), read once */
 static void MAIN_fn_vReadFrameRateLimit(void)
 {
     R3_CString stName;
@@ -446,14 +488,19 @@ static void MAIN_fn_vReadFrameRateLimit(void)
     MAIN_fn_vDestroyCString(&stName);
     GAM_g_ullMaxFrameTime = MAIN_C_ulMaxFrameTime;
     /* divwu : une limite nulle donne une division par zéro (résultat non défini sur PowerPC, 0 sur le G4 émulé ;
-     * gardée ici pour un hôte où elle ferait une exception) */
+     * gardée ici pour un hôte où elle ferait une exception)
+     * EN: divwu: a zero limit gives a division by zero (undefined result on PowerPC, 0 on the emulated G4;
+     * kept here for a host where it would raise an exception) */
     GAM_g_ullMinFrameTime = GAM_g_ulFrameRateLimit != 0 ? MAIN_C_ulMicroSecondsPerSecond / GAM_g_ulFrameRateLimit
                                                         : 0;
 }
 
 /* 0x15e950 — une trame du moteur : boucle du moteur, ordres de l'IA, échange des tampons, horloge, affichage de
  * chaque fenêtre de joueur puis des objets superposés, lecture des entrées ; attend ensuite le reste de la durée
- * minimale d'une trame, et signale au portage les trames trop longues d'un changement de niveau */
+ * minimale d'une trame, et signale au portage les trames trop longues d'un changement de niveau
+ * EN: one engine frame: engine loop, AI commands, buffer swap, clock, display of
+ * each player window then of the overlaid objects, input reading; then waits out the rest of the minimum
+ * duration of a frame, and reports to the port the too-long frames of a level change */
 void fn_vOneTrame(void)
 {
     unsigned long long ullStart, ullElapsed;
@@ -491,7 +538,7 @@ void fn_vOneTrame(void)
     SHW_fn_vGlobalInitShadowCounter();
     GLD_bClearViewportWithChoice(GAM_g_stEngineStructure.swDisplayDevice, 0, 3);
 
-    /* fenêtres des joueurs */
+    /* fenêtres des joueurs | EN: player windows */
     R3_PROF_BEGIN(AFFICHAGE);
     if (GAM_g_bUseViewportDisplayOrder) {
         for (l = 0; l < MAIN_C_lNbViewportsInOrder; l++) {
@@ -509,11 +556,12 @@ void fn_vOneTrame(void)
     }
     AGO_g_ucCurrentViewportId = MAIN_C_ucNoViewport;
 
-    /* objets superposés, entrées */
+    /* objets superposés, entrées | EN: overlaid objects, inputs */
     CAM_fn_vActualizeAViewport(MAIN_C_lFixViewport);
     HIE_fn_vInitMatrixStack();
     HIE_fn_bInitCameraMatrixStack(&GAM_g_stEngineStructure.a_stViewportAttributes[MAIN_C_lFixViewport]);
-    R3_FIX2D_BEGIN();                  /* portage natif : 2D et objets superposés non étirés sur écran large */
+    R3_FIX2D_BEGIN();                  /* portage natif : 2D et objets superposés non étirés sur écran large
+                                        * EN: native port: 2D and overlaid objects not stretched on widescreen */
     R3_PROF_BEGIN(FIXE);
     fn_vDisplayFix(MAIN_C_lFixViewport);
     R3_PROF_END(FIXE);
@@ -525,7 +573,7 @@ void fn_vOneTrame(void)
     R3_PROF_END(ENTREES);
     DEMO_fn_vCloseFirstInit();
 
-    /* durée de la trame */
+    /* durée de la trame | EN: frame duration */
     ullElapsed = R3_GetTimeInUS() - ullStart;
     if (GAM_g_ulFrameRateLimit != 0 && ullElapsed < GAM_g_ullMinFrameTime)
         Sleep((ubiU32)((GAM_g_ullMinFrameTime - ullElapsed) / 1000));

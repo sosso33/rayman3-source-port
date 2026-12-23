@@ -1,19 +1,25 @@
 /*
  * texte.c — fonctions et procédures de l'IA sur les textes : conversion en entier, comparaison, nombre de
  * lignes, recherche sans casse ; trace de mise au point.
+ * EN: texte.c — AI functions and procedures on texts: conversion to integer, comparison, number of lines,
+ * case-insensitive search; debugging trace.
  */
 #include "ai_fn2.h"
 #include "../platform/r3_port.h"
 #include "../ai_interp/msl_locale.h"
 
-#define AI_C_eFuncTextNbLines 122             /* nombre de lignes d'un texte (supposé) */
-#define AI_C_eFuncTextCompare 240             /* comparaison de deux textes sans casse */
-#define AI_C_uwErmBadId 40                    /* erreur de l'IA : identifiant inattendu (supposé) */
-#define AI_C_szTextLineBreak "\\l"            /* saut de ligne dans les textes du jeu */
+#define AI_C_eFuncTextNbLines 122             /* nombre de lignes d'un texte (supposé)
+                                               * EN: number of lines of a text (assumed) */
+#define AI_C_eFuncTextCompare 240             /* comparaison de deux textes sans casse
+                                               * EN: case-insensitive comparison of two texts */
+#define AI_C_uwErmBadId 40                    /* erreur de l'IA : identifiant inattendu (supposé)
+                                               * EN: AI error: unexpected identifier (assumed) */
+#define AI_C_szTextLineBreak "\\l"            /* saut de ligne dans les textes du jeu
+                                               * EN: line break in the game's texts */
 
 extern ubiS32 AI_g_bTraceOn;
 
-/* 0x40670 — fonction : entier écrit dans un texte (atoi) */
+/* 0x40670 — fonction : entier écrit dans un texte (atoi) | EN: function: integer written in a text (atoi) */
 tdstNodeInterpret *fn_p_stTextToInt(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam)
 {
     tdstGetSetParam stText;
@@ -25,7 +31,9 @@ tdstNodeInterpret *fn_p_stTextToInt(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
 }
 
 /* 0x44760 — fonction 240 : comparaison sans casse de deux textes (résultat de stricmp ; 0 pour un autre
- * identifiant, arguments non évalués) */
+ * identifiant, arguments non évalués)
+ * EN: function 240: case-insensitive comparison of two texts (result of stricmp; 0 for another identifier,
+ * arguments not evaluated) */
 tdstNodeInterpret *fn_p_stTextComparison(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                          tdstGetSetParam *p_stParam)
 {
@@ -43,7 +51,8 @@ tdstNodeInterpret *fn_p_stTextComparison(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode;
 }
 
-/* 0x39880 — fonction 122 : nombre de lignes d'un texte (sauts « \l » + 1) ; rien pour un autre identifiant */
+/* 0x39880 — fonction 122 : nombre de lignes d'un texte (sauts « \l » + 1) ; rien pour un autre identifiant
+ * EN: function 122: number of lines of a text ("\l" breaks + 1); nothing for another identifier */
 tdstNodeInterpret *fn_p_st_TXT_Function(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                         tdstGetSetParam *p_stParam)
 {
@@ -72,7 +81,10 @@ tdstNodeInterpret *fn_p_st_TXT_Function(HIE_tdstSuperObject *hSO, tdstNodeInterp
 
 /* 0x172430 — recherche de szSearched dans szString sans tenir compte de la casse. Version simple de l'original :
  * après un échec la comparaison reprend au caractère suivant sans revenir en arrière, et le résultat vaut
- * szString si la correspondance commence au premier caractère. NULL si rien n'est trouvé. */
+ * szString si la correspondance commence au premier caractère. NULL si rien n'est trouvé.
+ * EN: case-insensitive search for szSearched in szString. Simple version of the original: after a failure the
+ * comparison resumes at the next character without going back, and the result is szString if the match
+ * starts at the first character. NULL if nothing is found. */
 char *stristr(const char *szString, const char *szSearched)
 {
     const MSL_tdstCtypeComponent *p_stCtype = MSL_g_p_stCurrentLocale->p_stCtypeComponent;
@@ -96,7 +108,8 @@ char *stristr(const char *szString, const char *szSearched)
     return *p_cSearched == 0 ? (char *)p_cFound : NULL;
 }
 
-/* 0x66120 — procédure de trace : affiche la valeur entière (ou réelle tronquée) si la trace est active */
+/* 0x66120 — procédure de trace : affiche la valeur entière (ou réelle tronquée) si la trace est active
+ * EN: trace procedure: displays the integer value (or truncated float) if the trace is active */
 tdstNodeInterpret *fn_p_stTraceProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stValue;
@@ -108,28 +121,32 @@ tdstNodeInterpret *fn_p_stTraceProcedure(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode;
 }
 
-/* 0x661f0 — procédure vide : sans effet, rend le nœud tel quel (aucun argument lu) */
+/* 0x661f0 — procédure vide : sans effet, rend le nœud tel quel (aucun argument lu)
+ * EN: empty procedure: no effect, returns the node as is (no argument read) */
 tdstNodeInterpret *fn_p_stNoneProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     (void)hSO;
     return p_stNode;
 }
 
-#define AI_C_eProcChangeCaractere 533         /* change une lettre d'un texte affiché */
-#define AI_C_cTextFormatStart '/'             /* codes de mise en forme en tête de texte : « /…: » */
+#define AI_C_eProcChangeCaractere 533         /* change une lettre d'un texte affiché
+                                               * EN: changes one letter of a displayed text */
+#define AI_C_cTextFormatStart '/'             /* codes de mise en forme en tête de texte : « /…: »
+                                               * EN: formatting codes at the start of a text: "/…:" */
 #define AI_C_cTextFormatEnd ':'
 
 
 void TFMT_vChangeLetter(HIE_tdstSuperObject *hSO, ubiU8 ucIndex, ubiU8 ucLetter);
 
-/* Valeur entière d'un argument (réel tronqué) */
+/* Valeur entière d'un argument (réel tronqué) | EN: Integer value of an argument (float truncated) */
 static ubiS32 fn_lParamToInt(tdstGetSetParam *p_stParam)
 {
     return p_stParam->eType == AI_C_eGetSetTypeReal ? R3_FloatToS32(p_stParam->uParam.xValue)
                                                      : p_stParam->uParam.lValue;
 }
 
-/* 0x64e80 — procédure : écrit un entier (réel tronqué) en décimal dans un texte */
+/* 0x64e80 — procédure : écrit un entier (réel tronqué) en décimal dans un texte
+ * EN: procedure: writes an integer (truncated float) in decimal into a text */
 tdstNodeInterpret *fn_p_stIntToText(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;
@@ -142,7 +159,8 @@ tdstNodeInterpret *fn_p_stIntToText(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
     return p_stNode;
 }
 
-/* 0x64d10 — procédure : écrit un réel dans un texte avec n décimales (format « %.nf » construit d'abord) */
+/* 0x64d10 — procédure : écrit un réel dans un texte avec n décimales (format « %.nf » construit d'abord)
+ * EN: procedure: writes a float into a text with n decimals ("%.nf" format built first) */
 tdstNodeInterpret *fn_p_stRealToText(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;
@@ -161,7 +179,9 @@ tdstNodeInterpret *fn_p_stRealToText(HIE_tdstSuperObject *hSO, tdstNodeInterpret
 }
 
 /* 0x5ab30 — procédure 533 : remplace la lettre n (comptée après les codes de mise en forme « /…: » du début ; la
- * dernière lettre si n dépasse) d'un texte, et la lettre affichée par le perso */
+ * dernière lettre si n dépasse) d'un texte, et la lettre affichée par le perso
+ * EN: procedure 533: replaces letter n (counted after the "/…:" formatting codes at the start; the last letter
+ * if n exceeds) of a text, and the letter displayed by the character */
 tdstNodeInterpret *fn_p_stCode4ChangeCaractere(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = p_stNode[-1].lParam;
@@ -196,22 +216,26 @@ tdstNodeInterpret *fn_p_stCode4ChangeCaractere(HIE_tdstSuperObject *hSO, tdstNod
     return p_stNode;
 }
 
-/* ---- Formatage de textes (534 : concaténation ; 535 : date et heure) ---- */
+/* ---- Formatage de textes (534 : concaténation ; 535 : date et heure) ----
+ * EN: ---- Text formatting (534: concatenation; 535: date and time) ---- */
 
 #define AI_C_eProcConcatTexts 534
 #define AI_C_eProcFormatDate 535
-#define AI_C_szTextEmpty "\\0"                /* texte « vide » des scripts : rien à concaténer */
+#define AI_C_szTextEmpty "\\0"                /* texte « vide » des scripts : rien à concaténer
+                                               * EN: "empty" text of the scripts: nothing to concatenate */
 #define AI_C_cTextFormatField '%'
 
-/* Champs d'une valeur « date » de l'IA (entier non signé, interprété deux fois : en jours et en millisecondes) */
+/* Champs d'une valeur « date » de l'IA (entier non signé, interprété deux fois : en jours et en millisecondes)
+ * EN: Fields of an AI "date" value (unsigned integer, interpreted two ways: in days and in milliseconds) */
 typedef struct AI_tdstDateFields {
-    ubiU32 ulYear;                            /* valeur / 372 (12 mois de 31) */
-    ubiU32 ulMonth;                           /* (valeur / 31) % 12 */
-    ubiU32 ulDay;                             /* valeur % 31 */
-    ubiU32 ulHours;                           /* (valeur / 1000) / 3600, sans modulo 24 */
-    ubiU32 ulMinutes;                         /* ((valeur / 1000) % 3600) / 60 */
-    ubiU32 ulSeconds;                         /* (valeur / 1000) % 60 */
-    ubiU32 ulMilliseconds;                    /* valeur % 1000 */
+    ubiU32 ulYear;                            /* valeur / 372 (12 mois de 31) | EN: value / 372 (12 months of 31) */
+    ubiU32 ulMonth;                           /* (valeur / 31) % 12 | EN: (value / 31) % 12 */
+    ubiU32 ulDay;                             /* valeur % 31 | EN: value % 31 */
+    ubiU32 ulHours;                           /* (valeur / 1000) / 3600, sans modulo 24
+                                               * EN: (value / 1000) / 3600, without modulo 24 */
+    ubiU32 ulMinutes;                         /* ((valeur / 1000) % 3600) / 60 | EN: ((value / 1000) % 3600) / 60 */
+    ubiU32 ulSeconds;                         /* (valeur / 1000) % 60 | EN: (value / 1000) % 60 */
+    ubiU32 ulMilliseconds;                    /* valeur % 1000 | EN: value % 1000 */
 } AI_tdstDateFields;
 
 static void fn_vSplitDate(ubiU32 ulValue, AI_tdstDateFields *p_stFields)
@@ -234,7 +258,10 @@ static ubiU8 fn_bIsLetter(char cChar, char cLower)
 }
 
 /* Écrit ulValue avec szFormat et en recopie lNbChars caractères (à partir de lFirst) sur le champ « %… ».
- * Tampon de 8 octets dans l'original : un nombre plus long y débordait sur l'argument évalué (plus lu ensuite) */
+ * Tampon de 8 octets dans l'original : un nombre plus long y débordait sur l'argument évalué (plus lu ensuite)
+ * EN: Writes ulValue with szFormat and copies lNbChars characters of it (from lFirst) onto the "%…" field.
+ * 8-byte buffer in the original: a longer number overflowed there onto the evaluated argument (not read
+ * afterwards) */
 static void fn_vWriteField(char *szField, const char *szFormat, ubiU32 ulValue, ubiS32 lFirst, ubiS32 lNbChars)
 {
     char a_cBuffer[16];
@@ -247,7 +274,10 @@ static void fn_vWriteField(char *szField, const char *szFormat, ubiU32 ulValue, 
 
 /* Remplace sur place les champs « %… » d'un texte : %yyy (année sur 4 chiffres, suivi de 3 lettres y),
  * %y (année sur 2 chiffres), %n (mois), %d (jour), %h, %m, %s, %ii (millisecondes sur 3 chiffres), %i (sur 2).
- * Les chiffres écrasent le « % » et les lettres du champ. */
+ * Les chiffres écrasent le « % » et les lettres du champ.
+ * EN: Replaces in place the "%…" fields of a text: %yyy (4-digit year, followed by 3 letters y), %y (2-digit
+ * year), %n (month), %d (day), %h, %m, %s, %ii (milliseconds on 3 digits), %i (on 2).
+ * The digits overwrite the "%" and the letters of the field. */
 static void fn_vFormatDateText(char *szText, const AI_tdstDateFields *p_stFields)
 {
     char cField;
@@ -257,7 +287,8 @@ static void fn_vFormatDateText(char *szText, const AI_tdstDateFields *p_stFields
             continue;
         if (fn_bIsLetter(szText[1], 'y') && fn_bIsLetter(szText[2], 'y') && fn_bIsLetter(szText[3], 'y'))
             fn_vWriteField(szText, "%04d", p_stFields->ulYear, 0, 4);
-        cField = szText[1];                   /* relu : le champ précédent a pu l'écraser */
+        cField = szText[1];                   /* relu : le champ précédent a pu l'écraser
+                                               * EN: re-read: the previous field may have overwritten it */
         if (fn_bIsLetter(cField, 'y'))
             fn_vWriteField(szText, "%04d", p_stFields->ulYear, 2, 2);
         else if (fn_bIsLetter(cField, 'n'))
@@ -278,12 +309,15 @@ static void fn_vFormatDateText(char *szText, const AI_tdstDateFields *p_stFields
 }
 
 /* 0x5acb0 — formatage de textes : 534 : texte 3 = texte 1 + texte 2 (sauf si le texte 2 est « \0 ») ;
- * 535 : texte 3 = texte 1 dont les champs « %… » reçoivent la date de l'argument 2 */
+ * 535 : texte 3 = texte 1 dont les champs « %… » reçoivent la date de l'argument 2
+ * EN: text formatting: 534: text 3 = text 1 + text 2 (unless text 2 is "\0"); 535: text 3 = text 1 whose "%…"
+ * fields receive the date of argument 2 */
 tdstNodeInterpret *fn_p_stCode4FormateTexte(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
     AI_tdstDateFields stFields;
-    char a_cBuffer[272];                      /* place disponible dans la pile de l'original */
+    char a_cBuffer[272];                      /* place disponible dans la pile de l'original
+                                               * EN: room available in the original's stack */
     char *szFirst, *szSecond, *szDst;
     ubiU32 ulDate;
 
@@ -317,7 +351,8 @@ tdstNodeInterpret *fn_p_stCode4FormateTexte(HIE_tdstSuperObject *hSO, tdstNodeIn
 
 #define AI_C_eProcShellExecute 397
 
-/* 0x5ba70 — procédure 397 : ouvre un document ou lance un programme (ShellExecute) */
+/* 0x5ba70 — procédure 397 : ouvre un document ou lance un programme (ShellExecute)
+ * EN: procedure 397: opens a document or launches a program (ShellExecute) */
 tdstNodeInterpret *fn_p_stShellExecuteProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;
@@ -331,21 +366,27 @@ tdstNodeInterpret *fn_p_stShellExecuteProcedure(HIE_tdstSuperObject *hSO, tdstNo
     return p_stNode;
 }
 
-/* ---- Édition de chaînes, texte formaté ---- */
+/* ---- Édition de chaînes, texte formaté ---- | EN: ---- String editing, formatted text ---- */
 
-#define AI_C_eProcStringInsertChar 266        /* insère un caractère à une position */
-#define AI_C_eProcStringReplaceChar 267       /* remplace le caractère d'une position */
-#define AI_C_eProcStringDeleteChar 268        /* supprime le caractère d'une position */
-#define AI_C_eProcSetLanguage 269             /* langue courante, écrite dans le fichier ini */
-#define AI_C_eProcTextFormat1 264             /* texte formaté à un argument */
-#define AI_C_eProcTextFormat2 265             /* à deux arguments */
+#define AI_C_eProcStringInsertChar 266        /* insère un caractère à une position
+                                               * EN: inserts a character at a position */
+#define AI_C_eProcStringReplaceChar 267       /* remplace le caractère d'une position
+                                               * EN: replaces the character of a position */
+#define AI_C_eProcStringDeleteChar 268        /* supprime le caractère d'une position
+                                               * EN: removes the character of a position */
+#define AI_C_eProcSetLanguage 269             /* langue courante, écrite dans le fichier ini
+                                               * EN: current language, written into the ini file */
+#define AI_C_eProcTextFormat1 264             /* texte formaté à un argument | EN: formatted text with one argument */
+#define AI_C_eProcTextFormat2 265             /* à deux arguments | EN: with two arguments */
 #define AI_C_lTextFormatBufferSize 200
 #define AI_C_lTextFormatNumberSize 24
 
 void GAM_fn_vWriteStringInUbiIniFile(char *szSection, char *szKey, char *szValue);
 
 /* Copie de lSize octets qui se recouvrent peut-être, telle que CodeWarrior la développe : 1, 2, 4 ou 8 octets d'un
- * coup (lecture puis écriture), sinon BlockMoveData */
+ * coup (lecture puis écriture), sinon BlockMoveData
+ * EN: Copy of lSize bytes that may overlap, as CodeWarrior expands it: 1, 2, 4 or 8 bytes in one go (read
+ * then write), otherwise BlockMoveData */
 static inline void AI_fn_vMoveBySize(void *p_vDst, const void *p_vSrc, ubiS32 lSize)
 {
     switch (lSize) {
@@ -369,11 +410,14 @@ static inline void AI_fn_vMoveBySize(void *p_vDst, const void *p_vSrc, ubiS32 lS
 
 /* 0x64f70 — édition d'une chaîne (argument 1) : insertion (266), remplacement (267) ou suppression (268) du
  * caractère à la position donnée (argument 2) ; 269 : choix de la langue (argument 1), mémorisée dans le
- * fichier ini */
+ * fichier ini
+ * EN: editing a string (argument 1): insertion (266), replacement (267) or removal (268) of the character at
+ * the given position (argument 2); 269: choice of the language (argument 1), stored in the ini file */
 tdstNodeInterpret *fn_p_stStringProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = p_stNode[-1].lParam;
-    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx)
+                                           * EN: uninitialized in the original (see fn_p_stCode4LitCentreZDx) */
     char *szString = NULL;
     char *p_cChar;
     ubiS16 wLength = 0;
@@ -419,11 +463,15 @@ tdstNodeInterpret *fn_p_stStringProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret
 
 /* 0x651e0 — texte formaté : la chaîne de format (argument 2) reçoit à chaque « % » (suivi d'un caractère sauté)
  * la valeur d'un argument suivant (entier « %d », réel « %.3f », chaîne ou texte) ; 264 : un argument, 265 :
- * deux ; le résultat est recopié dans la chaîne de l'argument 1 */
+ * deux ; le résultat est recopié dans la chaîne de l'argument 1
+ * EN: formatted text: the format string (argument 2) receives at each "%" (followed by a skipped character) the
+ * value of a following argument (integer "%d", float "%.3f", string or text); 264: one argument, 265: two;
+ * the result is copied into the string of argument 1 */
 tdstNodeInterpret *fn_p_stCreateTextWithFormat(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiU8 ucNbArgs = 0;
-    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx)
+                                           * EN: uninitialized in the original (see fn_p_stCode4LitCentreZDx) */
     char a_cNumber[AI_C_lTextFormatNumberSize];
     char a_cResult[AI_C_lTextFormatBufferSize];
     char *szDest, *szFormat, *p_cPercent;
@@ -466,13 +514,20 @@ tdstNodeInterpret *fn_p_stCreateTextWithFormat(HIE_tdstSuperObject *hSO, tdstNod
     return p_stNode;
 }
 
-/* ---- Table d'objets construite d'après un texte, texte mis en forme par des modules ---- */
+/* ---- Table d'objets construite d'après un texte, texte mis en forme par des modules ----
+ * EN: ---- Object table built from a text, text laid out by modules ---- */
 
-#define AI_C_eProcBuildObjectTableFromText 111 /* table d'objets du perso remplie d'après les lettres d'un texte */
-#define AI_C_eProcPositionModulesFromText 112  /* modules du perso placés selon un texte (TFMT) */
-#define AI_C_cFirstTableCharacter ' '          /* le caractère ' ' est l'objet 0 de la table source */
+#define AI_C_eProcBuildObjectTableFromText 111 /* table d'objets du perso remplie d'après les lettres d'un texte
+                                                * EN: character's object table filled according to the letters of a
+                                                * text */
+#define AI_C_eProcPositionModulesFromText 112  /* modules du perso placés selon un texte (TFMT)
+                                                * EN: character's modules placed according to a text (TFMT) */
+#define AI_C_cFirstTableCharacter ' '          /* le caractère ' ' est l'objet 0 de la table source
+                                                * EN: the character ' ' is object 0 of the source table */
 #define AI_C_lTfmtStatusWords 12               /* stTfmtStatus : 0x30 octets (src/tfmt/tfmt.h, qui ne s'inclut pas
-                                                  avec ai_fn2.h) */
+                                                  avec ai_fn2.h)
+                                                  EN: stTfmtStatus: 0x30 bytes (src/tfmt/tfmt.h, which cannot be
+                                                  included together with ai_fn2.h) */
 
 struct stTfmtStatus;
 struct stTfmtLineResults;
@@ -486,12 +541,17 @@ void fn_vCopyObjectFromObjectTabletoAnother(tdstObjectsTablesList *p_stDst, tdst
 /* 0x66e90 — 111 : la table d'objets courante du perso reçoit, pour chaque lettre du texte (argument 2, en
  * majuscule), l'objet de la table source (argument 1) de rang « lettre - ' ' » (0 hors de la table), puis l'objet
  * 0 jusqu'au bout ; 112 : modules du perso placés d'après le texte (argument 1), avec une largeur (argument 2) et
- * les bornes (arguments 3 et 4, la première ramenée à 0 si négative) */
+ * les bornes (arguments 3 et 4, la première ramenée à 0 si négative)
+ * EN: 111: the character's current object table receives, for each letter of the text (argument 2, uppercased),
+ * the object of the source table (argument 1) of rank "letter - ' '" (0 outside the table), then object 0
+ * up to the end; 112: character's modules placed according to the text (argument 1), with a width
+ * (argument 2) and the bounds (arguments 3 and 4, the first brought to 0 if negative) */
 tdstNodeInterpret *fn_p_stBuildObjectTableFromTableAndStringProcedure(HIE_tdstSuperObject *hSO,
                                                                       tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = p_stNode[-1].lParam;
-    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx)
+                                           * EN: uninitialized in the original (see fn_p_stCode4LitCentreZDx) */
     ubiU32 a_ulStatus[AI_C_lTfmtStatusWords];
     tdstObjectsTablesList *p_stDst, *p_stSrc;
     MSL_tdstLocale *p_stLocale;

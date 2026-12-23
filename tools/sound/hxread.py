@@ -16,6 +16,24 @@ Usage :
 Données : $R3_SON (dossier World/Sound) ; par défaut l'installation Mac de r3env.
 Le décodeur ADPCM existe en Python (référence lisible) et en C (tools/sound/ubiadpcm.c, compilé à la volée dans
 $TMPDIR si un compilateur est là) ; les deux sont comparés par « mesure ».
+
+EN: hxread.py — reference reader of the Rayman 3 sound banks (Ubisoft's usnd / Hxaudio engine).
+
+Format: docs/son_banques.md. Everything is little-endian (the files are identical on Mac and PC).
+
+Usage:
+  hxread.py liste BANK.HXC [--tout]         index and objects of the bank (events, sounds, randoms…)
+  hxread.py evenements BANK.HXC             events: type, resource played, parameters, resolution chain
+  hxread.py extraire BANK.HXC [DIR] [--filtre PATTERN] [--max N]
+                                            decodes the referenced sounds to 16-bit WAV (default folder:
+                                            $R3_SON_SORTIE, else ./son_wav)
+  hxread.py programme BANK.HXC [ID]         programs (music themes): header, chains, raw disassembly
+  hxread.py mesure [--decoder N|--tout]     share of objects understood and sounds decoded over all banks
+  hxread.py bnh FILE.BNH                    text manifest of a bank
+
+Data: $R3_SON (World/Sound folder); by default the Mac installation of r3env.
+The ADPCM decoder exists in Python (readable reference) and in C (tools/sound/ubiadpcm.c, compiled on the fly
+in $TMPDIR if a compiler is there); the two are compared by "mesure".
 """
 import os, re, struct, sys, glob, collections, ctypes, subprocess, tempfile, hashlib, math
 
@@ -27,9 +45,13 @@ THEMEPROG = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(SND_DIR
 # ------------------------------------------------------------------------------------------------------------
 # Fichiers : noms sans casse (Mac « Data.hst », banques « DATA.HST », PC en minuscules…)
 # ------------------------------------------------------------------------------------------------------------
+# EN: ------------------------------------------------------------------------------------------------------------
+# Files: names without case (Mac "Data.hst", banks "DATA.HST", PC in lowercase…)
+# ------------------------------------------------------------------------------------------------------------
 _dircache = {}
 def find_nocase(directory, name):
-    """Résout un nom relatif à la Windows (« ..\\DATA.HST ») sans tenir compte de la casse."""
+    """Résout un nom relatif à la Windows (« ..\\DATA.HST ») sans tenir compte de la casse.
+    EN: Resolves a Windows-style relative name ("..\\DATA.HST") ignoring case."""
     parts = [p for p in re.split(r'[\\/]', name) if p not in ('', '.')]
     cur = directory
     for p in parts:
@@ -55,8 +77,11 @@ def all_banks():
 # ------------------------------------------------------------------------------------------------------------
 # Conteneur .hxc
 # ------------------------------------------------------------------------------------------------------------
+# EN: ------------------------------------------------------------------------------------------------------------
+# .hxc container
+# ------------------------------------------------------------------------------------------------------------
 class R:
-    """Curseur petit-boutiste."""
+    """Curseur petit-boutiste. | EN: Little-endian cursor."""
     def __init__(s, b, p=0): s.b, s.p = b, p
     def u8(s): v = s.b[s.p]; s.p += 1; return v
     def u16(s): v, = struct.unpack_from('<H', s.b, s.p); s.p += 2; return v
@@ -76,7 +101,8 @@ class Entry:
     __slots__ = ('cls', 'id', 'off', 'size', 'reserved', 'links', 'langs', 'obj', 'bank')
 
 def read_index(data):
-    """Index en fin de fichier : u32 (début) → « INDX », version 2, nombre d'entrées, entrées."""
+    """Index en fin de fichier : u32 (début) → « INDX », version 2, nombre d'entrées, entrées.
+    EN: Index at end of file: u32 (start) → "INDX", version 2, number of entries, entries."""
     io, = struct.unpack_from('<I', data, 0)
     if data[io:io + 4] != b'INDX':
         raise ValueError('pas de signature INDX à %#x' % io)
@@ -98,15 +124,16 @@ def read_index(data):
     return io, out
 
 # --- objets ---------------------------------------------------------------------------------------------------
+# EN: --- objects --------------------------------------------------------------------------------------------------
 LANG_NAMES = {'de': 'allemand', 'en': 'anglais', 'es': 'espagnol', 'fr': 'français', 'it': 'italien'}
 
 def parse_event(r):
     o = {'version': r.u32()}
     o['name'] = r.str() if o['version'] > 1 else ''
-    o['type'] = r.u32()                 # +0x28 lType : 0,2,3,4,6 jouer ; 1 arrêter ; 5 tout arrêter
-    o['res'] = r.uuid()                 # +0x2c ressource (CIdObjPtr<CResData>)
-    o['random'] = r.f32()               # +0x18 amplitude d'une variation aléatoire (rand) à la lecture
-    o['f1c'] = r.f32()                  # +0x1c « xSemaphore » de snd.h
+    o['type'] = r.u32()                 # +0x28 lType : 0,2,3,4,6 jouer ; 1 arrêter ; 5 tout arrêter | EN: +0x28 lType: 0,2,3,4,6 play; 1 stop; 5 stop everything
+    o['res'] = r.uuid()                 # +0x2c ressource (CIdObjPtr<CResData>) | EN: +0x2c resource (CIdObjPtr<CResData>)
+    o['random'] = r.f32()               # +0x18 amplitude d'une variation aléatoire (rand) à la lecture | EN: +0x18 amplitude of a random variation (rand) at playback
+    o['f1c'] = r.f32()                  # +0x1c « xSemaphore » de snd.h | EN: +0x1c "xSemaphore" of snd.h
     o['f20'] = r.f32()                  # +0x20
     o['f24'] = r.f32()                  # +0x24
     return o
@@ -117,8 +144,8 @@ def parse_wavres(r):
     o['vol_db'] = r.f32()               # +0x18
     o['f38'] = r.f32()                  # +0x38
     o['f1c'] = r.f32()                  # +0x1c
-    o['flags'] = r.u8()                 # +0x3c : 1 boucle, 2 multilingue, 4, 8 volume, 0x10, 0x20 hauteur
-    o['wave'] = r.uuid()                # +0x20 CIdObjPtr<CWaveFileIdObj> (son par défaut)
+    o['flags'] = r.u8()                 # +0x3c : 1 boucle, 2 multilingue, 4, 8 volume, 0x10, 0x20 hauteur | EN: +0x3c: 1 loop, 2 multilingual, 4, 8 volume, 0x10, 0x20 pitch
+    o['wave'] = r.uuid()                # +0x20 CIdObjPtr<CWaveFileIdObj> (son par défaut) | EN: +0x20 CIdObjPtr<CWaveFileIdObj> (default sound)
     o['langs'] = {}
     if o['flags'] & 2:
         for _ in range(r.u32()):
@@ -166,7 +193,8 @@ def parse_riff(b):
     return o
 
 def parse_markers(ch):
-    """Repères (« cue ») et régions nommées (LIST/adtl : labl, ltxt) d'un RIFF."""
+    """Repères (« cue ») et régions nommées (LIST/adtl : labl, ltxt) d'un RIFF.
+    EN: Markers ("cue") and named regions (LIST/adtl: labl, ltxt) of a RIFF."""
     out = []
     if 'cue ' in ch:
         c = ch['cue ']; n, = struct.unpack_from('<I', c, 0)
@@ -226,6 +254,7 @@ class Bank:
                 raise ValueError('%s %s %s : %d octets non lus' % (s.name, cls, fmt_id(e.id), r.left()))
             s.by_id[e.id] = e
         # contrôle : les objets se suivent de l'octet 4 jusqu'à l'index
+        # EN: check: the objects follow one another from byte 4 up to the index
         pos = 4
         for e in sorted(s.entries, key=lambda e: e.off):
             if e.off != pos:
@@ -240,6 +269,9 @@ class Bank:
 # ------------------------------------------------------------------------------------------------------------
 # Données des sons : Data.hos (PCM) et Data.hst (Ubi ADPCM 4 bits), RIFF concaténés
 # ------------------------------------------------------------------------------------------------------------
+# EN: ------------------------------------------------------------------------------------------------------------
+# Sound data: Data.hos (PCM) and Data.hst (4-bit Ubi ADPCM), concatenated RIFFs
+# ------------------------------------------------------------------------------------------------------------
 _ext = {}
 def ext_file(bank_dir, name):
     path = find_nocase(bank_dir, name) or find_nocase(SND_DIR, name.split('\\')[-1])
@@ -250,7 +282,8 @@ def ext_file(bank_dir, name):
     return _ext[path]
 
 def wave_bytes(e):
-    """Octets du bloc « data » d'un CPCWaveFileIdObj (externe : décalage et taille du bloc datx)."""
+    """Octets du bloc « data » d'un CPCWaveFileIdObj (externe : décalage et taille du bloc datx).
+    EN: Bytes of the "data" block of a CPCWaveFileIdObj (external: offset and size of the datx block)."""
     o = e.obj
     if o['file']:
         f = ext_file(os.path.dirname(e.bank.path), o['file'])
@@ -263,6 +296,9 @@ def wave_bytes(e):
 # --- Ubi ADPCM (TAdpcm d'usnd) : G.721 modifié, 4 bits ----------------------------------------------------------
 # Tables relevées dans les données du fragment Mac (données+0x1b278…0x1b538). Les index |code-7| du 4 bits vont
 # de 0 à 8 ; la table de pas (8 entrées) déborde sur la suivante, d'où les 9ᵉ valeurs.
+# EN: --- Ubi ADPCM (usnd's TAdpcm): modified G.721, 4 bits ----------------------------------------------------------
+# Tables read in the data of the Mac fragment (données+0x1b278…0x1b538). The |code-7| indices of the 4-bit
+# codec go from 0 to 8; the step table (8 entries) overflows onto the next one, hence the 9th values.
 T_STEP4 = [-100000000, 8, 269, 425, 545, 645, 745, 850, -1536]
 T_ADAPT4 = [-1536, 2314, 5243, 8192, 14336, 25354, 45445, 143626, -100000000]
 T_MANT = [1024, 1031, 1053, 1076, 1099, 1123, 1148, 1172, 1198, 1224, 1251, 1278, 1306, 1334, 1363, 1393, 1423,
@@ -273,7 +309,8 @@ def _s16(x):
     return x - 0x10000 if x & 0x8000 else x
 
 class AdpcmState:
-    """État d'un canal : copie de l'en-tête de canal de 0x34 octets (my_g721_dec_mac_nonASM, 0x210370)."""
+    """État d'un canal : copie de l'en-tête de canal de 0x34 octets (my_g721_dec_mac_nonASM, 0x210370).
+    EN: State of a channel: copy of the 0x34-byte channel header (my_g721_dec_mac_nonASM, 0x210370)."""
     __slots__ = ('step', 'sez1', 'sez2', 'a1', 'a2', 'b', 'sr1', 'sr2', 'dq')
     def load(s, h):
         s.step, s.sez1, s.sez2 = struct.unpack_from('<iii', h, 4)
@@ -313,7 +350,7 @@ def g721_decode(c, s):
         s.a1 = _s16((255 * s.a1) >> 8); s.a2 = _s16((254 * s.a2) >> 8)
     if s.a2 > 768: s.a2 = 768
     elif s.a2 < -768: s.a2 = -768
-    if s.a1 > 960 - s.a2: s.a1 = _s16(960 - s.a2)   # la borne basse de l'original est sans effet (a2 < a2-960)
+    if s.a1 > 960 - s.a2: s.a1 = _s16(960 - s.a2)   # la borne basse de l'original est sans effet (a2 < a2-960) | EN: the lower bound of the original has no effect (a2 < a2-960)
     sg = (-1 if s.dq[0] < 0 else 1) << 11
     s.sez2 = s.sez1; s.sez1 = sez
     for k in range(4):
@@ -326,7 +363,12 @@ def unpack_codes(buf, bits, n):
     """Codes rangés dans des mots de 32 bits petit-boutistes, lus depuis le bit de poids fort ; un mot final
     incomplet de r octets est pris dans les r octets de poids fort du mot de 4 octets qui commence là, puis les
     octets suivants sont lus tels quels (unpack_input_mac, 0x210220, vérifié par émulation ; d'où l'octet de
-    réserve en fin de sous-trame). buf : octets de la sous-trame (réserve comprise) ; au-delà, zéros."""
+    réserve en fin de sous-trame). buf : octets de la sous-trame (réserve comprise) ; au-delà, zéros.
+
+    EN: Codes stored in little-endian 32-bit words, read from the most significant bit; an incomplete final word of r
+    bytes is taken from the r most significant bytes of the 4-byte word starting there, then the following bytes
+    are read as is (unpack_input_mac, 0x210220, verified by emulation; hence the spare byte at the end of a
+    subframe). buf: bytes of the subframe (spare included); beyond, zeros."""
     nb = (n * bits) >> 3
     b = bytes(buf) + bytes(4)
     full = nb & ~3
@@ -335,7 +377,7 @@ def unpack_codes(buf, bits, n):
         stream += b[i:i + 4][::-1]
     if nb - full:
         stream += b[full:full + 4][::-1][:nb - full]
-    stream += b[nb:nb + 4]   # au-delà : octets bruts (le dernier code d'un nombre impair de codes vient de là)
+    stream += b[nb:nb + 4]   # au-delà : octets bruts (le dernier code d'un nombre impair de codes vient de là) | EN: beyond: raw bytes (the last code of an odd number of codes comes from there)
     out = []; v = 0; have = 0; p = 0; mask = (1 << bits) - 1
     for _ in range(n):
         if have < bits:
@@ -358,7 +400,10 @@ def adpcm_layout_size(h):
 
 def adpcm_decode_py(data, check=None):
     """Décode un bloc « data » Ubi ADPCM ; rend (échantillons entrelacés int16, canaux). check : liste où ranger
-    les écarts entre l'état du décodeur et les en-têtes de trame suivants (le codeur y a écrit son état)."""
+    les écarts entre l'état du décodeur et les en-têtes de trame suivants (le codeur y a écrit son état).
+
+    EN: Decodes a Ubi ADPCM "data" block; returns (interleaved int16 samples, channels). check: list where to put
+    the differences between the decoder state and the following frame headers (the encoder wrote its state there)."""
     h = adpcm_header(data)
     if h['signature'] != 8 or h['bits'] != 4 or h['mode'] != 1 or h['channels'] not in (1, 2):
         raise ValueError('ADPCM non géré : %r' % h)
@@ -375,7 +420,7 @@ def adpcm_decode_py(data, check=None):
                     t = AdpcmState(); t.load(hdr)
                     if t.tup() != st[c].tup():
                         check.append((i, c))
-            if i == 0:   # GetDataSample : 1er échantillon de chaque canal remplacé par le mot +8 du 1er en-tête
+            if i == 0:   # GetDataSample : 1er échantillon de chaque canal remplacé par le mot +8 du 1er en-tête | EN: GetDataSample: 1st sample of each channel replaced by the word +8 of the 1st header
                 first = [_s16(struct.unpack_from('<i', data, p + 52 * c + 8)[0]) for c in range(ch)]
             p += 52 * ch
         n = h['codes_per_subframe'] if i < h['subframes'] - 1 else h['last_codes']
@@ -398,6 +443,7 @@ def adpcm_decode_py(data, check=None):
     return out, ch
 
 # --- version C (rapide) -------------------------------------------------------------------------------------
+# EN: --- C version (fast) ---------------------------------------------------------------------------------------
 _clib = None
 def clib():
     global _clib
@@ -420,7 +466,8 @@ def clib():
     return _clib or None
 
 def adpcm_decode_c(data, check=None):
-    """Version C : rend (tampon ctypes int16, nombre de valeurs, canaux) ou None sans compilateur."""
+    """Version C : rend (tampon ctypes int16, nombre de valeurs, canaux) ou None sans compilateur.
+    EN: C version: returns (ctypes int16 buffer, number of values, channels) or None without a compiler."""
     lib = clib()
     if lib is None:
         return None
@@ -443,7 +490,8 @@ def adpcm_decode(data, check=None, force_py=False):
     return list(buf[:got]), ch
 
 def decode_wave(e):
-    """Rend (échantillons int16 entrelacés, canaux, fréquence) d'un CPCWaveFileIdObj."""
+    """Rend (échantillons int16 entrelacés, canaux, fréquence) d'un CPCWaveFileIdObj.
+    EN: Returns (interleaved int16 samples, channels, frequency) of a CPCWaveFileIdObj."""
     o = e.obj; b = wave_bytes(e)
     if o['codec'] == 1:
         n = len(b) // 2
@@ -466,6 +514,9 @@ def write_wav(path, samples, ch, rate):
 
 # ------------------------------------------------------------------------------------------------------------
 # Résolution d'un événement : événement → ressource (son, aléatoire, commutateur, programme) → fichiers
+# ------------------------------------------------------------------------------------------------------------
+# EN: ------------------------------------------------------------------------------------------------------------
+# Resolution of an event: event → resource (sound, random, switch, program) → files
 # ------------------------------------------------------------------------------------------------------------
 EVT_TYPES = {0: 'jouer', 1: 'arrêter', 2: 'jouer(2)', 3: 'jouer(3)', 4: 'jouer(4)', 5: 'tout arrêter', 6: 'jouer(6)'}
 
@@ -506,6 +557,9 @@ def describe(bank, uid, depth=0, lang='fr'):
 
 # ------------------------------------------------------------------------------------------------------------
 # Commandes
+# ------------------------------------------------------------------------------------------------------------
+# EN: ------------------------------------------------------------------------------------------------------------
+# Commands
 # ------------------------------------------------------------------------------------------------------------
 def bank_arg(a):
     if os.path.exists(a):
@@ -621,7 +675,7 @@ def cmd_mesure(argv):
     ndec = int(argv[argv.index('--decoder') + 1]) if '--decoder' in argv else 300
     banks = all_banks()
     cls_tot = collections.Counter(); cls_ok = collections.Counter(); errors = []
-    waves = {}   # (fichier, décalage) → (entrée, ensemble de banques)
+    waves = {}   # (fichier, décalage) → (entrée, ensemble de banques) | EN: (file, offset) → (entry, set of banks)
     unresolved = 0; links = 0
     evt_types = collections.Counter(); evt_target = collections.Counter()
     loaded = []
@@ -654,6 +708,7 @@ def cmd_mesure(argv):
     print('Liens (index et langues) : %d, non résolus dans la banque : %d' % (links, unresolved))
     print('Événements par type :', dict(evt_types), ' cible :', dict(evt_target))
     # données
+    # EN: data
     codecs = collections.Counter((e.obj['codec'], e.obj['channels'], e.obj['rate']) for e, _ in waves.values())
     print('Sons distincts (données) : %d ; (codec, canaux, Hz) : %s' % (len(waves), dict(codecs)))
     items = sorted(waves.values(), key=lambda v: (v[0].obj['codec'], v[0].obj.get('ext_off', 0)))
@@ -674,6 +729,7 @@ def cmd_mesure(argv):
             buf, got, ch = r; s = buf if got == len(buf) else (ctypes.c_short * got).from_buffer(buf)
         mism_tot += len(chk); mism_snd += bool(chk)
         # « samples » compte les valeurs int16 (tous canaux) ; ump3 = (0, échantillons par canal)
+        # EN: "samples" counts the int16 values (all channels); ump3 = (0, samples per channel)
         if len(s) != h['samples'] or ('ump3' in e.obj and e.obj['ump3'][1] * ch != h['samples']):
             nlen_bad += 1
         sat, peak, rms, ratio = stats(s, ch)

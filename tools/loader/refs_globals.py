@@ -1,11 +1,12 @@
-"""Globales de l'original (section de données) qui désignent une zone chargée, dans un instantané."""
-import sys, struct, glob, bisect, collections
+"""Globales de l'original (section de données) qui désignent une zone chargée, dans un instantané.
+EN: Globals of the original (data section) that point to a loaded area, in a snapshot."""
+import os, sys, struct, glob, bisect, collections
 sys.path.insert(0,'.')
 from snapmem import Mem
 from relog import zones
 m=Mem(sys.argv[1]); B,E=zones(m); d=m.data
 G=[]
-for f in glob.glob('/Volumes/Crucial_X8/decomp/rayman3/recomp/src/*/globals.tsv'):
+for f in glob.glob(os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src/*/globals.tsv'))):
     for line in open(f):
         p=line.rstrip('\n').split('\t')
         if len(p)>=3 and p[1].startswith('0x'):

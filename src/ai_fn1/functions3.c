@@ -1,6 +1,8 @@
 /*
  * functions3.c — fonctions de l'IA (suite) : matériaux de jeu, divers (persos « toujours »), entrées, listes,
  * temps.
+ * EN: functions3.c — AI functions (continued): game materials, miscellaneous ("always" characters), inputs, lists,
+ * time.
  */
 #include "ai_fn1.h"
 
@@ -8,7 +10,8 @@
 #define M_SuperObjectOfPerso(lValue) \
     fn_h_StandardGameGetSuperObject(((tdstEngineObject *)(lValue))->h_StandardGame)
 
-/* Valeur de remplissage de la mémoire non initialisée (rangée telle quelle par l'original) */
+/* Valeur de remplissage de la mémoire non initialisée (rangée telle quelle par l'original)
+ * EN: Fill value of uninitialized memory (stored as is by the original) */
 #define AI_C_ulUninitializedFill 0xCDCDCDCDu
 
 extern HIE_tdstSuperObject *GAM_g_hDynamicWorld;
@@ -25,7 +28,8 @@ static void fn_vSetReal(tdstGetSetParam *p_stParam, MTH_tdxReal xValue)
     p_stParam->eType = AI_C_eGetSetTypeReal;
 }
 
-/* Valeur d'un paramètre tronquée en entier ; un entier passe par un réel (arrondi au réel le plus proche) */
+/* Valeur d'un paramètre tronquée en entier ; un entier passe par un réel (arrondi au réel le plus proche)
+ * EN: Value of a parameter truncated to an integer; an integer goes through a float (rounded to the nearest float) */
 static ubiS32 fn_lGetParamThroughReal(tdstGetSetParam *p_stParam)
 {
     MTH_tdxReal xValue;
@@ -38,7 +42,9 @@ static ubiS32 fn_lGetParamThroughReal(tdstGetSetParam *p_stParam)
 }
 
 /* 0x3aec0 — matériau de jeu traversé en dernier par le perso : identifiant de collision (290), rien de plus que
- * le type (291) ; matériau du sol heurté (292). Autres identifiants : la valeur de remplissage 0xCDCDCDCD. */
+ * le type (291) ; matériau du sol heurté (292). Autres identifiants : la valeur de remplissage 0xCDCDCDCD.
+ * EN: game material last traversed by the character: collision identifier (290), nothing more than
+ * the type (291); material of the ground hit (292). Other identifiers: the fill value 0xCDCDCDCD. */
 tdstNodeInterpret *fn_p_stGameMaterialFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                tdstGetSetParam *p_stParam)
 {
@@ -81,7 +87,10 @@ tdstNodeInterpret *fn_p_stGameMaterialFunction(HIE_tdstSuperObject *hSO, tdstNod
 
 /* 0x3b310 — divers : numéro de sous-carte (81, mot haut), octet +0x1b38 du moteur (80), nombre de persos
  * « toujours » du perso donné (79), type 22 pour la valeur donnée (305), création d'un perso « toujours » du
- * modèle donné à la position donnée (78) */
+ * modèle donné à la position donnée (78)
+ * EN: miscellaneous: submap number (81, high word), byte +0x1b38 of the engine (80), number of
+ * "always" characters of the given character (79), type 22 for the given value (305), creation of an "always"
+ * character of the given model at the given position (78) */
 tdstNodeInterpret *fn_p_stMiscFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                        tdstGetSetParam *p_stParam)
 {
@@ -132,7 +141,8 @@ tdstNodeInterpret *fn_p_stMiscFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     return p_stNode;
 }
 
-/* Valeur analogique d'une entrée, en entier (tronquée) ou en réel */
+/* Valeur analogique d'une entrée, en entier (tronquée) ou en réel
+ * EN: Analog value of an input, as an integer (truncated) or a float */
 static void fn_vSetAnalogicValue(tdstGetSetParam *p_stParam, void *p_stEntry, ubiU8 bAsInteger)
 {
     if (bAsInteger) {
@@ -146,7 +156,10 @@ static void fn_vSetAnalogicValue(tdstGetSetParam *p_stParam, void *p_stEntry, ub
 
 /* 0x3b530 — entrées : première manette valide (70) ; axes de la manette n (71/72 horizontal, 73/74 vertical ;
  * second jeu d'axes : 124/125, 126/127, 123 lecture seule) en entier puis en réel ; valeur analogique d'une
- * entrée (75 entier, 76 réel) ; valeur unique d'une entrée (121) */
+ * entrée (75 entier, 76 réel) ; valeur unique d'une entrée (121)
+ * EN: inputs: first valid gamepad (70); axes of gamepad n (71/72 horizontal, 73/74 vertical;
+ * second set of axes: 124/125, 126/127, 123 read only) as integer then float; analog value of an
+ * input (75 integer, 76 float); single value of an input (121) */
 tdstNodeInterpret *fn_p_stInputFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                         tdstGetSetParam *p_stParam)
 {
@@ -214,7 +227,8 @@ tdstNodeInterpret *fn_p_stInputFunction(HIE_tdstSuperObject *hSO, tdstNodeInterp
     return p_stNode;
 }
 
-/* 0x3b9c0 — listes : nombre d'éléments (52), perso d'indice donné (53 ; 0 si absent ou pas un acteur) */
+/* 0x3b9c0 — listes : nombre d'éléments (52), perso d'indice donné (53 ; 0 si absent ou pas un acteur)
+ * EN: lists: number of elements (52), character of given index (53; 0 if absent or not an actor) */
 tdstNodeInterpret *fn_p_stListFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                        tdstGetSetParam *p_stParam)
 {
@@ -241,13 +255,15 @@ tdstNodeInterpret *fn_p_stListFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpr
         p_stParam->eType = AI_C_eGetSetTypePerso;
         break;
     case 52:
-        fn_vSetInteger(p_stParam, *p_stList); /* premier octet de la liste : nombre d'éléments */
+        fn_vSetInteger(p_stParam, *p_stList); /* premier octet de la liste : nombre d'éléments
+                                               * EN: first byte of the list: number of elements */
         break;
     }
     return p_stNode;
 }
 
-/* 0x3bb30 — temps : temps courant du moteur, ou écart (absolu, non signé) avec l'instant donné (67) */
+/* 0x3bb30 — temps : temps courant du moteur, ou écart (absolu, non signé) avec l'instant donné (67)
+ * EN: time: current engine time, or difference (absolute, unsigned) from the given instant (67) */
 tdstNodeInterpret *fn_p_stTimeFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                        tdstGetSetParam *p_stParam)
 {

@@ -2,6 +2,10 @@
  * fx.c — effets de surface : reconnaissance des matériaux d'eau, de feu et d'herbe (nom de texture), boîte des
  * objets d'eau, dessin des couches d'herbe, particules semées sur les faces.
  * Globales : src/fx/globals.tsv.
+ *
+ * EN: fx.c — surface effects: recognition of water, fire and grass materials (texture name), box of the water
+ * objects, drawing of the grass layers, particles sown on faces.
+ * Globals: src/fx/globals.tsv.
  */
 #include "fx.h"
 #include "../gam/gam_engine_struct.h"
@@ -16,13 +20,15 @@ extern IDirect3DDevice8 *GLI_DX8_g_p_stDevice;
 
 void HMU_fn_vFree(void **p_p_vBlock, ubiU8 ucChannel);
 
-#define FX_C_ulGrassAlphaRef 192              /* seuil alpha rétabli après les couches d'herbe */
+#define FX_C_ulGrassAlphaRef 192              /* seuil alpha rétabli après les couches d'herbe
+                                               * EN: alpha threshold restored after the grass layers */
 #define FX_C_ulGrassFirstLayerMode 4
 #define J_C_xSameSpriteEpsilon 1.00000001e-07f
 
-/* ---- reconnaissance par le nom de texture ---- */
+/* ---- reconnaissance par le nom de texture ---- | EN: ---- recognition by the texture name ---- */
 
-/* Une des textures du matériau de l'élément porte-t-elle szTag dans son nom ? (toutes les étapes examinées) */
+/* Une des textures du matériau de l'élément porte-t-elle szTag dans son nom ? (toutes les étapes examinées)
+ * EN: Does one of the textures of the element's material carry szTag in its name? (all stages examined) */
 static ubiS32 FX_fn_bMaterialHasTag(GEO_tdstElementIndexedTriangles *p_stElement, const char *szTag)
 {
     GLI_tdstMaterial *p_stMat = (GLI_tdstMaterial *)p_stElement->hMaterial;
@@ -56,10 +62,11 @@ ubiS32 WaterFx_bIsWaterMaterial(void *p_stElement)
     return FX_fn_bMaterialHasTag((GEO_tdstElementIndexedTriangles *)p_stElement, "waterfx");
 }
 
-/* ---- eau ---- */
+/* ---- eau ---- | EN: ---- water ---- */
 
 /* 0x1221b0 : chaque objet d'eau dont la boîte d'origine contient strictement le point (en X et Y) est déplacé de
- * p_xOffset */
+ * p_xOffset
+ * EN: each water object whose original box strictly contains the point (in X and Y) is moved by p_xOffset */
 void WaterFx_SetPosition(float *p_xPoint, float *p_xOffset)
 {
     FX_tdstWaterFxNode *hNode;
@@ -82,9 +89,9 @@ void WaterFx_SetPosition(float *p_xPoint, float *p_xOffset)
     }
 }
 
-/* ---- herbe ---- */
+/* ---- herbe ---- | EN: ---- grass ---- */
 
-/* 0xfc880 : détruit les objets d'herbe et libère la liste */
+/* 0xfc880 : détruit les objets d'herbe et libère la liste | EN: destroys the grass objects and frees the list */
 void GrassFx_vDesinit(void)
 {
     FX_tdstGrassFxNode *hNode = GrassFx_g_hList;
@@ -94,7 +101,7 @@ void GrassFx_vDesinit(void)
         FX_tdstGrassFxNode *hNext = hNode->hNext;
 
         if (hGrass != NULL) {
-            hGrass->hElement = NULL;      /* destructeur en ligne */
+            hGrass->hElement = NULL;      /* destructeur en ligne | EN: inline destructor */
             R3_Delete(hGrass);
         }
         HMU_fn_vFree((void **)&hNode, 1);
@@ -104,7 +111,9 @@ void GrassFx_vDesinit(void)
 }
 
 /* 0xfcae0 : début du dessin de l'herbe courante. Première couche : matrice monde gardée deux fois, seuil alpha nul ;
- * couches suivantes : écriture en profondeur coupée (état d'avant gardé). */
+ * couches suivantes : écriture en profondeur coupée (état d'avant gardé).
+ * EN: start of drawing of the current grass. First layer: world matrix saved twice, alpha threshold zero;
+ * following layers: depth writing turned off (previous state saved). */
 void GrassFX_vStartDrawing(GLI_tdstD3DMatrix *p_stMatrix)
 {
     FX_tdstGrassFx *hGrass = GrassFx_g_hCurrentGrass;
@@ -131,7 +140,8 @@ void GrassFX_vStartDrawing(GLI_tdstD3DMatrix *p_stMatrix)
     GrassFx_g_bLayersDone = 0;
 }
 
-/* 0xfc980 : fin du dessin de l'herbe courante : matrice monde et seuil alpha rétablis */
+/* 0xfc980 : fin du dessin de l'herbe courante : matrice monde et seuil alpha rétablis
+ * EN: end of drawing of the current grass: world matrix and alpha threshold restored */
 void GrassFX_vEndLayer(void)
 {
     FX_tdstGrassFx *hGrass = GrassFx_g_hCurrentGrass;
@@ -146,16 +156,18 @@ void GrassFX_vEndLayer(void)
     GrassFx_g_bInProgress = 0;
 }
 
-/* ---- particules sur les faces ---- */
+/* ---- particules sur les faces ---- | EN: ---- particles on faces ---- */
 
-/* Valeur absolue comme fsel (le signe de -0 et d'un NaN ne compte pas dans les comparaisons qui suivent) */
+/* Valeur absolue comme fsel (le signe de -0 et d'un NaN ne compte pas dans les comparaisons qui suivent)
+ * EN: Absolute value like fsel (the sign of -0 and of a NaN does not matter in the comparisons that follow) */
 static MTH_tdxReal J_fn_xAbs(MTH_tdxReal x)
 {
     return x >= 0.0f ? x : -x;
 }
 
 /* 0x126280 : marque redondant tout sprite vivant confondu (à 1e-7 près sur chaque axe) avec un sprite vivant
- * précédent */
+ * précédent
+ * EN: marks as redundant any live sprite coinciding (within 1e-7 on each axis) with a previous live sprite */
 void J_RemoveRedundantSprites(J_ParticleSprite *d_stSprites, ubiU32 ulNb)
 {
     ubiU32 i, j;
@@ -179,7 +191,9 @@ void J_RemoveRedundantSprites(J_ParticleSprite *d_stSprites, ubiU32 ulNb)
 }
 
 /* 0x125eb0 : point de l'arête ulEdge (0 : sommets 0-1, 1 : 1-2, 2 : 2-0, sinon 0-1) dont la clé vaut xKey ;
- * sommet, attribut et valeur interpolés linéairement */
+ * sommet, attribut et valeur interpolés linéairement
+ * EN: point of edge ulEdge (0: vertices 0-1, 1: 1-2, 2: 2-0, otherwise 0-1) whose key is xKey; vertex, attribute
+ * and value interpolated linearly */
 void J_GetInterpolPointOnEdge(J_ParticleFace *p_stFace, J_InterpolPoint *p_stOut, ubiU32 ulEdge, float xKey)
 {
     ubiU32 ulA, ulB, i;
@@ -209,12 +223,15 @@ void J_GetInterpolPointOnEdge(J_ParticleFace *p_stFace, J_InterpolPoint *p_stOut
     p_stOut->xValue = R3_FMA(xS, p_stFace->a3_stKey[ulA].xValue, xT * p_stFace->a3_stKey[ulB].xValue);
 }
 
-/* ==== Lot affsys ===================================================================================== */
+/* ==== Lot affsys =====================================================================================
+ * EN: ==== affsys batch ================================================================================== */
 
 void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
 
 /* 0xfcd40 : crée l'objet d'herbe de l'élément s'il n'existe pas encore et l'ajoute en fin de liste (l'élément est
- * écrit même si la création a échoué, sic : écriture à l'adresse 0) */
+ * écrit même si la création a échoué, sic : écriture à l'adresse 0)
+ * EN: creates the element's grass object if it does not exist yet and appends it to the list (the element is
+ * written even if creation failed, sic: write to address 0) */
 void GrassFx_vCreateEffectFromEIT(void *p_vElement)
 {
     GEO_tdstElementIndexedTriangles *p_stElement = (GEO_tdstElementIndexedTriangles *)p_vElement;
@@ -229,7 +246,7 @@ void GrassFx_vCreateEffectFromEIT(void *p_vElement)
         return;
     hGrass = (FX_tdstGrassFx *)R3_New(sizeof(FX_tdstGrassFx));
     if (hGrass != NULL) {
-        hGrass->hElement = NULL;              /* constructeur en ligne */
+        hGrass->hElement = NULL;              /* constructeur en ligne | EN: inline constructor */
         hGrass->ulLayer = 0;
     }
     hGrass->hElement = p_stElement;
@@ -245,7 +262,8 @@ void GrassFx_vCreateEffectFromEIT(void *p_vElement)
     hLast->hNext = hNode;
 }
 
-/* ==== Vague 7 (lot fx) : particules semées sur une face ================================================= */
+/* ==== Vague 7 (lot fx) : particules semées sur une face =================================================
+ * EN: ==== Wave 7 (fx batch): particles sown on a face ====================================================== */
 
 extern MTH_tdxReal *J_g_a_xRandomTable;
 extern MTH_tdxReal J_g_xSpriteParam1;
@@ -257,19 +275,22 @@ void J_GetParticleSpriteFromInterpolatedPoints(J_ParticleSprite *p_stSprite, J_I
                                                J_InterpolPoint *p_stB, float xValue);
 
 #define J_C_ulNbRandomValues 2052
-#define J_C_xRandomRange 10.0f                /* table aléatoire : de -5 à 5 */
+#define J_C_xRandomRange 10.0f                /* table aléatoire : de -5 à 5 | EN: random table: from -5 to 5 */
 #define J_C_xRandomOffset 5.0f
 #define J_C_xRandMax 32767.0f
-#define J_C_lAllocModeFix 0                   /* GAM_eLoadingMode (supposé : allocation fixe) */
+#define J_C_lAllocModeFix 0                   /* GAM_eLoadingMode (supposé : allocation fixe)
+                                               * EN: GAM_eLoadingMode (assumed: fixed allocation) */
 
-/* fsel : a >= 0 (ni NaN) ? b : c */
+/* fsel : a >= 0 (ni NaN) ? b : c | EN: fsel: a >= 0 (and not NaN) ? b : c */
 static MTH_tdxReal J_fn_xSel(MTH_tdxReal xA, MTH_tdxReal xB, MTH_tdxReal xC)
 {
     return xA >= 0.0f ? xB : xC;
 }
 
 /* La clé x est-elle sur l'arête de clés xA, xB (bornes comprises, dans un sens ou dans l'autre) ? Une arête dont
- * les deux clés valent x ne compte pas. */
+ * les deux clés valent x ne compte pas.
+ * EN: Is key x on the edge with keys xA, xB (bounds included, in either direction)? An edge whose two keys equal
+ * x does not count. */
 static ubiU8 J_fn_bKeyOnEdge(MTH_tdxReal x, MTH_tdxReal xA, MTH_tdxReal xB)
 {
     if (x == xA && x == xB)
@@ -282,7 +303,9 @@ static ubiU8 J_fn_bKeyOnEdge(MTH_tdxReal x, MTH_tdxReal xA, MTH_tdxReal xB)
 }
 
 /* Premier multiple du pas qui n'est pas sous xMin (calculé depuis la troncature de xMin / pas), et le dernier
- * multiple suivant tel que le suivant dépasse xMax, plus un demi-pas */
+ * multiple suivant tel que le suivant dépasse xMax, plus un demi-pas
+ * EN: First multiple of the step that is not below xMin (computed from the truncation of xMin / step), and the
+ * last following multiple such that the next one exceeds xMax, plus a half step */
 static MTH_tdxReal J_fn_xFirstStep(MTH_tdxReal xMin, MTH_tdxReal xStep, MTH_tdxReal xInvStep)
 {
     MTH_tdxReal xValue = xStep * (MTH_tdxReal)R3_FloatToS32(xMin * xInvStep);
@@ -302,7 +325,10 @@ static MTH_tdxReal J_fn_xLastStep(MTH_tdxReal xFirst, MTH_tdxReal xMax, MTH_tdxR
 /* 0x125960 : sème des sprites sur la face, sur une grille de pas xKeyStep (le long des clés des sommets) et
  * xValueStep (le long des valeurs) ; au plus ulMax sprites, tous avec la normale de la face ; seul le premier est
  * marqué « premier ». Rend le nombre de sprites (0 pour une face dégénérée). La première fois, crée la table de
- * réels aléatoires. */
+ * réels aléatoires.
+ * EN: sows sprites on the face, on a grid of step xKeyStep (along the vertex keys) and xValueStep (along the
+ * values); at most ulMax sprites, all with the face normal; only the first is marked "first". Returns the
+ * number of sprites (0 for a degenerate face). The first time, creates the table of random floats. */
 ubiU32 J_CreateParticlesOnFace(J_ParticleSprite *d_stSprites, ubiU32 ulMax, J_ParticleFace *p_stFace,
                                float xKeyStep, float xValueStep, float xParam1, float xParam2)
 {
@@ -327,7 +353,7 @@ ubiU32 J_CreateParticlesOnFace(J_ParticleSprite *d_stSprites, ubiU32 ulMax, J_Pa
         GAM_fn_vPopAllocMode();
     }
 
-    /* normale de la face : (P1 - P0) ^ (P2 - P1), normée */
+    /* normale de la face : (P1 - P0) ^ (P2 - P1), normée | EN: face normal: (P1 - P0) ^ (P2 - P1), normalized */
     xAX = p_stFace->a3_a4_xPoint[1][0] - p_stFace->a3_a4_xPoint[0][0];
     xAY = p_stFace->a3_a4_xPoint[1][1] - p_stFace->a3_a4_xPoint[0][1];
     xAZ = p_stFace->a3_a4_xPoint[1][2] - p_stFace->a3_a4_xPoint[0][2];
@@ -347,7 +373,7 @@ ubiU32 J_CreateParticlesOnFace(J_ParticleSprite *d_stSprites, ubiU32 ulMax, J_Pa
     xNY = xNY * xInvLength;
     xNZ = xNZ * xInvLength;
 
-    /* clés extrêmes de la face */
+    /* clés extrêmes de la face | EN: extreme keys of the face */
     xMin = J_fn_xSel(p_stFace->a3_stKey[1].xKey - p_stFace->a3_stKey[0].xKey, p_stFace->a3_stKey[0].xKey,
                      p_stFace->a3_stKey[1].xKey);
     xMax = J_fn_xSel(p_stFace->a3_stKey[0].xKey - p_stFace->a3_stKey[1].xKey, p_stFace->a3_stKey[0].xKey,
@@ -408,7 +434,8 @@ ubiU32 J_CreateParticlesOnFace(J_ParticleSprite *d_stSprites, ubiU32 ulMax, J_Pa
     return ulCount;
 }
 
-/* ==== Vague 11 (lot effets) ============================================================================== */
+/* ==== Vague 11 (lot effets) ==============================================================================
+ * EN: ==== Wave 11 (effects batch) ========================================================================== */
 
 extern FX_tdstFxList FireFx_g_stList;
 extern void *FireFx_g_a_vVtbl[];
@@ -418,14 +445,17 @@ void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
 #ifndef R3_NATIVE
 #define FX_C_ulFireFxSize 44
 #else
-#define FX_C_ulFireFxSize sizeof(FX_tdstFireFx)   /* natif : taille native (pointeurs de 8 octets) */
+#define FX_C_ulFireFxSize sizeof(FX_tdstFireFx)   /* natif : taille native (pointeurs de 8 octets)
+                                                   * EN: native: native size (8-byte pointers) */
 #endif
 #define FX_C_ulFireFxUnknown24Init 1
 
-/* ---- feu ---- */
+/* ---- feu ---- | EN: ---- fire ---- */
 
 /* 0xfb790 : crée l'objet de feu de l'élément s'il n'en a pas encore (30 particules, heure du moteur) et l'ajoute à
- * la liste. Un échec de l'allocation ajoute un objet nul (sic : vAddElement l'accepte). */
+ * la liste. Un échec de l'allocation ajoute un objet nul (sic : vAddElement l'accepte).
+ * EN: creates the element's fire object if it does not have one yet (30 particles, engine time) and adds it to
+ * the list. A failed allocation adds a null object (sic: vAddElement accepts it). */
 void FireFx_vAddObject(void *p_stElement)
 {
     FX_tdstFireFx *p_stFire;
@@ -433,7 +463,7 @@ void FireFx_vAddObject(void *p_stElement)
     if (FX_FxList_p_stSearchElement(&FireFx_g_stList, p_stElement) != NULL)
         return;
     p_stFire = (FX_tdstFireFx *)R3_New(FX_C_ulFireFxSize);
-    if (p_stFire != NULL) {               /* constructeur en ligne */
+    if (p_stFire != NULL) {               /* constructeur en ligne | EN: inline constructor */
         p_stFire->p_vVtbl = FireFx_g_a_vVtbl;
         p_stFire->ulNbParticles = FX_C_ulFireFxNbParticles;
         p_stFire->hElement = p_stElement;
@@ -444,15 +474,16 @@ void FireFx_vAddObject(void *p_stElement)
     FX_FxList_vAddElement(&FireFx_g_stList, p_stFire);
 }
 
-/* 0xfb910 : détruit tous les objets de feu */
+/* 0xfb910 : détruit tous les objets de feu | EN: destroys all fire objects */
 void FireFx_vDesinit(void)
 {
     FX_FxList_vDeleteAll(&FireFx_g_stList);
 }
 
-/* ---- eau (objets C_WaterFx) ---- */
+/* ---- eau (objets C_WaterFx) ---- | EN: ---- water (C_WaterFx objects) ---- */
 
-/* Objet d'eau dont le champ choisi (élément ou objet géométrique) vaut p_vKey, NULL sinon */
+/* Objet d'eau dont le champ choisi (élément ou objet géométrique) vaut p_vKey, NULL sinon
+ * EN: Water object whose chosen field (element or geometric object) equals p_vKey, NULL otherwise */
 FX_tdstWaterFx *FX_fn_p_stFindWaterByElement(void *p_vKey)
 {
     FX_tdstWaterFxNode *hNode = WaterFx_g_hList;
@@ -471,7 +502,8 @@ static FX_tdstWaterFx *FX_fn_p_stFindWaterByObject(GEO_tdstGeometricObject *p_st
     return (hNode != NULL && hNode->hWater->hGeoObj == p_stObj) ? hNode->hWater : NULL;
 }
 
-/* 0x122400 : réinitialise l'objet d'eau de l'objet géométrique (s'il en a un) */
+/* 0x122400 : réinitialise l'objet d'eau de l'objet géométrique (s'il en a un)
+ * EN: reinitializes the water object of the geometric object (if it has one) */
 void WaterFx_vReinitObject(GEO_tdstGeometricObject *p_stObj)
 {
     FX_tdstWaterFx *p_stWater = FX_fn_p_stFindWaterByObject(p_stObj);
@@ -481,7 +513,9 @@ void WaterFx_vReinitObject(GEO_tdstGeometricObject *p_stObj)
 }
 
 /* 0x1224c0 : crée l'objet d'eau de l'élément s'il n'en a pas encore, l'initialise et l'ajoute en fin de liste.
- * Pas de test de l'allocation avant l'écriture des champs (sic). */
+ * Pas de test de l'allocation avant l'écriture des champs (sic).
+ * EN: creates the element's water object if it does not have one yet, initializes it and appends it to the list.
+ * No allocation test before writing the fields (sic). */
 void WaterFx_vAddObjectEIT(GEO_tdstGeometricObject *p_stObj, void *p_stElement, void *p_vParam)
 {
     FX_tdstWaterFx *p_stWater;
@@ -510,7 +544,7 @@ void WaterFx_vAddObjectEIT(GEO_tdstGeometricObject *p_stObj, void *p_stElement, 
 }
 
 
-/* 0x122620 : détruit les objets d'eau et libère la liste */
+/* 0x122620 : détruit les objets d'eau et libère la liste | EN: destroys the water objects and frees the list */
 void WaterFx_vDesinit(void)
 {
     FX_tdstWaterFxNode *hNode = WaterFx_g_hList;
@@ -530,13 +564,20 @@ void WaterFx_vDesinit(void)
  * Disposition CodeWarrior : [0] informations de type, [1] décalage, [2] destructeur (appelé par
  * FX_FxList_vDeleteAll avec FX_C_wDtorDelete). Sur PowerPC, ces tables sont dans les données du fragment ; en natif,
  * la table générée n'avait qu'un mot nul, et la destruction des feux au changement de niveau sautait à une adresse
- * au hasard (plantage en rechargeant une partie depuis Wood_10). Destructeurs réécrits d'après 0xfc250 et 0xfb8a0. */
+ * au hasard (plantage en rechargeant une partie depuis Wood_10). Destructeurs réécrits d'après 0xfc250 et 0xfb8a0.
+ *
+ * EN: Virtual method tables of C_FireFx (data+0x10108) and C_BaseFx (data+0x10114), for the native port.
+ * CodeWarrior layout: [0] type information, [1] offset, [2] destructor (called by FX_FxList_vDeleteAll with
+ * FX_C_wDtorDelete). On PowerPC, these tables are in the fragment's data; in the native port, the generated
+ * table only had a null word, and destroying the fires on a level change jumped to a random address (crash
+ * when reloading a saved game from Wood_10). Destructors rewritten from 0xfc250 and 0xfb8a0. */
 static FX_tdstFireFx *FX_FireFx_p_stDestruct(FX_tdstFireFx *p_stThis, ubiS16 wFlags);
 static void *FX_BaseFx_p_vDestruct(void *p_vThis, ubiS16 wFlags);
 void *FireFx_g_a_vVtbl[3] = {NULL, NULL, (void *)FX_FireFx_p_stDestruct};
 static void *BaseFx_g_a_vVtbl[3] = {NULL, NULL, (void *)FX_BaseFx_p_vDestruct};
 
-/* 0xfb8a0 __dt__8C_BaseFxFv : remet la table de C_BaseFx ; libère l'objet si wFlags > 0 */
+/* 0xfb8a0 __dt__8C_BaseFxFv : remet la table de C_BaseFx ; libère l'objet si wFlags > 0
+ * EN: __dt__8C_BaseFxFv: restores the C_BaseFx table; frees the object if wFlags > 0 */
 static void *FX_BaseFx_p_vDestruct(void *p_vThis, ubiS16 wFlags)
 {
     if (p_vThis != NULL) {
@@ -548,7 +589,8 @@ static void *FX_BaseFx_p_vDestruct(void *p_vThis, ubiS16 wFlags)
 }
 
 /* 0xfc250 __dt__8C_FireFxFv : libère les particules, puis destructeur de C_BaseFx en ligne ; libère l'objet si
- * wFlags > 0 */
+ * wFlags > 0
+ * EN: __dt__8C_FireFxFv: frees the particles, then C_BaseFx destructor inline; frees the object if wFlags > 0 */
 static FX_tdstFireFx *FX_FireFx_p_stDestruct(FX_tdstFireFx *p_stThis, ubiS16 wFlags)
 {
     if (p_stThis != NULL) {

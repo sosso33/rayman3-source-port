@@ -1,4 +1,5 @@
-"""Charge une zone .lvl/.ptr et la reloge comme MNC aux adresses d'un instantané ; compare à la mémoire."""
+"""Charge une zone .lvl/.ptr et la reloge comme MNC aux adresses d'un instantané ; compare à la mémoire.
+EN: Loads a .lvl/.ptr area and relocates it like MNC at the addresses of a snapshot; compares with memory."""
 import sys, struct, os
 sys.path.insert(0,'.')
 from snapmem import Mem
@@ -27,6 +28,7 @@ if __name__=='__main__':
     B,E=zones(m)
     area,ints,exts=load(rel)
     # bloc de transition : déduit (zone 2 ou 3 non nulle)
+    # EN: transition block: deduced (area 2 or 3 non-null)
     bloc=int(sys.argv[4]) if len(sys.argv)>4 else 1
     relocate(area,ints,B,bloc)
     mem=m.read(B[z],len(area))

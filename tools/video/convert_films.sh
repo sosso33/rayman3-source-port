@@ -12,6 +12,21 @@
 # feral.mov, zonic.mov, propres au Mac). Un film vient entier d'une source (montages différents : balloon fait 879
 # images sur Xbox, 917 sur PC). ffmpeg finit la lecture d'un .xmv par « Input/output error » : sans effet. Les fichiers produits sont des données du jeu : jamais dans le dépôt.
 # Variables : R3_CRF (qualité x264, 20 par défaut), R3_OGG_Q (qualité Vorbis, 5 par défaut), JOBS (films en parallèle).
+# EN: convert_films.sh OUTPUT HD_DIR [PC_DIR] [MAC_DIR] [XBOX_DIR]: movies of the game for the PS Vita (hardware
+# decoding of the picture by SceAvPlayer), also read by the ffmpeg backend (Mac).
+# - picture: OUTPUT/<nom>.mp4, H.264 Baseline 3.1 (the console decoder does not start on Main with B-frames,
+# which Vita3K accepts; R3_X264_PROFILE for another profile), without sound, 30 frames/s;
+# - sound  : OUTPUT/<nom>_<n>.ogg (Ogg Vorbis, language n = track n − 1 of the .bik, numbering of the Mac .smil)
+# for movies with several languages, OUTPUT/<nom>.ogg otherwise.
+# Sides multiple of 16 (no padding lines to guess at decoding); 16:9 noted in the file (setdar).
+# Sources, in order of preference: HD version (HD_DIR, 1280×720 .bik, reduced to 960×544), Xbox 2003
+# (XBOX_DIR, videos folder: 640×480 WMV2 .xmv kept as is, PCM sound; 9 movies that HD does not have), PC
+# (PC_DIR, 320×400 .bik of which the 320×300 4:3 picture in the center, upscaled to 640×480), Mac (MAC_DIR:
+# feral.mov, zonic.mov, Mac-specific). A movie comes entirely from one source (different edits: balloon has 879
+# frames on Xbox, 917 on PC). ffmpeg ends the reading of an .xmv with "Input/output error": no effect. The files
+# produced are game data: never in the repo.
+# Variables: R3_CRF (x264 quality, 20 by default), R3_OGG_Q (Vorbis quality, 5 by default), JOBS (movies in
+# parallel).
 set -eu
 [ $# -ge 2 ] || { echo "usage : $0 SORTIE DOSSIER_HD [DOSSIER_PC] [DOSSIER_MAC] [DOSSIER_XBOX]"; exit 2; }
 OUT=$1 HD=$2 PC=${3:-} MAC=${4:-} XB=${5:-}
@@ -20,6 +35,7 @@ mkdir -p "$OUT"
 X264="-c:v libx264 -profile:v ${R3_X264_PROFILE:-baseline} -level 3.1 -preset slow -crf $CRF -pix_fmt yuv420p -r 30 -movflags +faststart"
 
 # chemin du fichier nom.ext du dossier d, casse ignorée (vide si absent)
+# EN: path of the file nom.ext of folder d, case ignored (empty if absent)
 find_ci() { [ -n "$1" ] && [ -d "$1" ] && find "$1" -maxdepth 1 -type f -iname "$2" ! -name '._*' | head -1 || true; }
 
 convert() {   # source, nom, filtre d'image

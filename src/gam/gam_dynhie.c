@@ -2,12 +2,16 @@
  * gam_dynhie.c — module GAM : hiérarchie dynamique (acteurs actifs selon les secteurs), changement de secteur
  * des acteurs, drapeau « trop loin ».
  * Globales : src/gam/globals.tsv.
+ *
+ * EN: gam_dynhie.c — GAM module: dynamic hierarchy (active actors according to the sectors), sector change of
+ * actors, "too far" flag.
+ * Globals: src/gam/globals.tsv.
  */
 #include "gam.h"
 #include "../mat/mat.h"
 #include "../sect/sect.h"
 
-/* tdstStandardGame.ucMiscFlags (noms supposés) */
+/* tdstStandardGame.ucMiscFlags (noms supposés) | EN: tdstStandardGame.ucMiscFlags (assumed names) */
 #define GAM_C_ucFlagDesactivated 0x01
 #define GAM_C_ucFlagActive 0x02
 #define GAM_C_ucFlagInActiveWorld 0x04
@@ -17,24 +21,28 @@
 _Static_assert(sizeof(HIE_tdstSuperObject) == 0x80, "HIE_tdstSuperObject");
 #endif
 
-/* Nœud de liste de secteurs (interaction d'activité) */
+/* Nœud de liste de secteurs (interaction d'activité) | EN: Sector list node (activity interaction) */
 typedef struct GAM_tdstSectorNode {
     HIE_tdstSuperObject *hSector;             /* +0x00 */
     struct GAM_tdstSectorNode *p_stNext;      /* +0x04 */
 } GAM_tdstSectorNode;
 
-/* Nœud de la liste des événements sonores d'un secteur */
+/* Nœud de la liste des événements sonores d'un secteur | EN: Node of the list of sound events of a sector */
 typedef struct GAM_tdstSoundEventNode {
-    HIE_tdstSuperObject *hSectorFrom;         /* +0x00 secteur d'où l'on vient (NULL : tous) */
+    HIE_tdstSuperObject *hSectorFrom;         /* +0x00 secteur d'où l'on vient (NULL : tous)
+                                               * EN: +0x00 sector we come from (NULL: all) */
     union {                                   /* +0x04 identifiant dans le fichier, adresse de l'événement sonore
-                                                 après la retouche du chargement (voir SECT_tdstSoundEventNode) */
+                                                 après la retouche du chargement (voir SECT_tdstSoundEventNode)
+                                                 EN: +0x04 identifier in the file, address of the sound event after
+                                                 the load-time fixup (see
+                                                 SECT_tdstSoundEventNode) */
         ubiS32 lSoundEvent;
         void *hSoundEvent;
     };
     struct GAM_tdstSoundEventNode *p_stNext;  /* +0x08 */
 } GAM_tdstSoundEventNode;
 
-/* Ancre de liste (premier, dernier, nombre) */
+/* Ancre de liste (premier, dernier, nombre) | EN: List anchor (first, last, count) */
 typedef struct GAM_tdstAnchor {
     void *p_vFirst;
     void *p_vLast;
@@ -46,8 +54,10 @@ typedef struct GAM_tdstAnchor {
 #define GAM_M_ActivityList(p_stSector) ((GAM_tdstAnchor *)(p_stSector)->stListOfSectorsInActivityInteraction)
 #define GAM_M_SoundEventList(p_stSector) ((GAM_tdstAnchor *)(p_stSector)->stListOfSoundEvent)
 
-#define HIE_C_Flag_OnlyLocalLight 0x00020000u   /* ulFlags : l'acteur n'est éclairé que par sa lumière (supposé) */
-#define GAM_C_xLookAheadFactor 0.2f   /* anticipation de la position pour le test de changement de secteur */
+#define HIE_C_Flag_OnlyLocalLight 0x00020000u   /* ulFlags : l'acteur n'est éclairé que par sa lumière (supposé)
+                                                 * EN: ulFlags: the actor is only lit by its own light (assumed) */
+#define GAM_C_xLookAheadFactor 0.2f   /* anticipation de la position pour le test de changement de secteur
+                                       * EN: anticipation of the position for the sector change test */
 #define GAM_C_cSectorActive 1
 
 typedef struct tdstNodeMainCharacter_ tdstNodeMainCharacter_;
@@ -89,9 +99,10 @@ void fn_vInitObjectsWhenPlayerChangeSector(HIE_tdstSuperObject *hSO, HIE_tdstSup
 ubiS32 SND_fn_s32SendRequestSound(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType, void *hEvent, ubiS32 lPriority,
                                   void (*p_fnCallback)(ubiS32));
 
-/* ---- Outils ---- */
+/* ---- Outils ---- | EN: ---- Tools ---- */
 
-/* Détache un super-objet de son père (recopie en ligne de HIE_fn_vIsolate dans l'original) */
+/* Détache un super-objet de son père (recopie en ligne de HIE_fn_vIsolate dans l'original)
+ * EN: Detaches a superobject from its father (inline copy of HIE_fn_vIsolate in the original) */
 static void GAM_fn_vIsolateInline(HIE_tdstSuperObject *hSO)
 {
     if (hSO->hNextBrother != NULL)
@@ -111,7 +122,9 @@ static void GAM_fn_vIsolateInline(HIE_tdstSuperObject *hSO)
 }
 
 /* Rattache un acteur au monde dynamique inactif : en tête ou en queue selon son jeu standard (code recopié en
- * ligne dans l'original, après un appel à HIE_fn_vIsolate) */
+ * ligne dans l'original, après un appel à HIE_fn_vIsolate)
+ * EN: Attaches an actor to the inactive dynamic world: at the head or tail according to its standard game (code
+ * copied inline in the original, after a call to HIE_fn_vIsolate) */
 static void GAM_fn_vMoveToInactiveWorld(HIE_tdstSuperObject *hSO)
 {
     HIE_tdstSuperObject *hWorld;
@@ -142,7 +155,8 @@ static void GAM_fn_vMoveToInactiveWorld(HIE_tdstSuperObject *hSO)
     M_hStdGame(hSO)->ucMiscFlags &= (ubiU8)~GAM_C_ucFlagInActiveWorld;
 }
 
-/* Place le nœud de l'acteur dans la liste des personnages de son secteur */
+/* Place le nœud de l'acteur dans la liste des personnages de son secteur
+ * EN: Places the actor's node in the list of characters of its sector */
 static void GAM_fn_vPutInSectorCharList(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hSector)
 {
     tdstSectInfo *p_stSectInfo = GAM_M_SectInfo(hSO);
@@ -154,7 +168,8 @@ static void GAM_fn_vPutInSectorCharList(HIE_tdstSuperObject *hSO, HIE_tdstSuperO
         SECT_fn_vAddTailCharListNode(hSector, (SECT_tdstListOfSOCharacters *)p_stSectInfo->hNodeInSector);
 }
 
-/* Lumière portée par l'acteur : drapeau « lumière seulement locale », ou nœud déplacé dans le secteur */
+/* Lumière portée par l'acteur : drapeau « lumière seulement locale », ou nœud déplacé dans le secteur
+ * EN: Light carried by the actor: "local light only" flag, or node moved into the sector */
 static void GAM_fn_vUpdateActorLight(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hSector)
 {
     tdstMSLight *p_stMSLight = M_hEngineObject(hSO)->h_MSLight;
@@ -172,7 +187,8 @@ static void GAM_fn_vUpdateActorLight(HIE_tdstSuperObject *hSO, HIE_tdstSuperObje
     }
 }
 
-/* Demande l'activité voulue à un secteur et à ceux de sa liste d'interaction d'activité */
+/* Demande l'activité voulue à un secteur et à ceux de sa liste d'interaction d'activité
+ * EN: Requests the wanted activity from a sector and those of its activity interaction list */
 static void GAM_fn_vSetWantedActivityAround(HIE_tdstSuperObject *hSector, ubiS8 cActivity)
 {
     GAM_tdstAnchor *p_stList;
@@ -188,7 +204,7 @@ static void GAM_fn_vSetWantedActivityAround(HIE_tdstSuperObject *hSector, ubiS8 
     }
 }
 
-/* Secteur courant d'un personnage principal */
+/* Secteur courant d'un personnage principal | EN: Current sector of a main character */
 static HIE_tdstSuperObject *GAM_fn_hMainCharSector(tdstNodeMainCharacter_ *hNode)
 {
     HIE_tdstSuperObject *hChar = MC_fn_hGetCharacterInMainCharacterNode(hNode);
@@ -196,7 +212,8 @@ static HIE_tdstSuperObject *GAM_fn_hMainCharSector(tdstNodeMainCharacter_ *hNode
     return fn_h_SectInfoGetCurrentSector(GAM_M_SectInfo(hChar));
 }
 
-/* Nombre d'acteurs « actifs » (drapeau 0x02) dans la liste des personnages d'un secteur */
+/* Nombre d'acteurs « actifs » (drapeau 0x02) dans la liste des personnages d'un secteur
+ * EN: Number of "active" actors (flag 0x02) in the list of characters of a sector */
 static ubiS32 GAM_fn_lCountActiveChars(SECT_tdstSector *p_stSector)
 {
     SECT_tdstListOfSOCharacters *p_stNode;
@@ -209,11 +226,14 @@ static ubiS32 GAM_fn_lCountActiveChars(SECT_tdstSector *p_stSector)
     return lCount;
 }
 
-/* ---- Fonctions ---- */
+/* ---- Fonctions ---- | EN: ---- Functions ---- */
 
 /* 0x1abe00 : insère dans la hiérarchie dynamique les acteurs toujours actifs, les « toujours là » (quand
  * bCheckSector est faux, actifs seulement si le compteur de leur secteur diffère de celui du moteur) et les
- * objets de la fenêtre fixe */
+ * objets de la fenêtre fixe
+ * EN: inserts into the dynamic hierarchy the always-active actors, the "always there" ones (when bCheckSector is
+ * false, active only if the counter of their sector differs from the engine's) and the objects of the fixed
+ * window */
 void GAM_fn_vAddAlwaysActiveActors(ubiU8 bCheckSector)
 {
     ubiS8 cCounter = (ubiS8)GAM_g_stEngineStructure.ulTrameNumber;
@@ -225,7 +245,8 @@ void GAM_fn_vAddAlwaysActiveActors(ubiU8 bCheckSector)
     for (hNode = fn_hGetFirstAlwaysActiveCharNode(); hNode != NULL; hNode = fn_hGetNextAlwaysActiveCharNode(hNode, 1))
         fn_vInsertActorInDynamicHierarchy(fn_hGetCharacterInAlwaysActiveCharacterNode(hNode), bCheckSector);
 
-    /* parcours borné par la fin du tableau parallèle (comparaison d'adresses, comme l'original) */
+    /* parcours borné par la fin du tableau parallèle (comparaison d'adresses, comme l'original)
+     * EN: traversal bounded by the end of the parallel array (address comparison, like the original) */
     ulEntry = (R3_uintptr_t)GAM_g_stAlways.d_hAlwaysGenerator;
     hAlways = GAM_g_stAlways.d_stAlwaysSuperObject;
     ulEnd = ulEntry + GAM_g_stAlways.ulMaxNumberOfAlways * 4;
@@ -236,7 +257,8 @@ void GAM_fn_vAddAlwaysActiveActors(ubiU8 bCheckSector)
         if (p_stObject->h_StandardGame == NULL)
             continue;
         if (!bCheckSector) {
-            /* sans vérification demandée, l'acteur n'est actif que si son secteur a un compteur différent */
+            /* sans vérification demandée, l'acteur n'est actif que si son secteur a un compteur différent
+             * EN: without the requested check, the actor is active only if its sector has a different counter */
             ubiU8 bOtherCounter = 0;
             ubiU8 bHasSector = 0;
 
@@ -259,7 +281,8 @@ void GAM_fn_vAddAlwaysActiveActors(ubiU8 bCheckSector)
         fn_vInsertActorInDynamicHierarchy(HIE_fn_hGetElementFormFixViewport(w), bCheckSector);
 }
 
-/* 0x1abf90 : insère (actifs) les personnages des secteurs qui viennent de devenir actifs */
+/* 0x1abf90 : insère (actifs) les personnages des secteurs qui viennent de devenir actifs
+ * EN: inserts (active) the characters of the sectors that have just become active */
 void GAM_fn_vAddActorsFromNewlyActiveSectors(void)
 {
     HIE_tdstSuperObject *hSector;
@@ -278,7 +301,10 @@ void GAM_fn_vAddActorsFromNewlyActiveSectors(void)
 
 /* 0x1ac060 : passe dans le monde inactif les acteurs dont le secteur vient de devenir inactif. Le frère
  * suivant est demandé même après le dernier (lecture de la page 0 par HIE_fn_hForceGetSuperObjectNextBrother,
- * comme l'original). */
+ * comme l'original).
+ * EN: moves into the inactive world the actors whose sector has just become inactive. The next brother is
+ * requested even after the last one (read of page 0 by HIE_fn_hForceGetSuperObjectNextBrother, like the
+ * original). */
 void GAM_fn_vRemoveActorsFromNewlyInactiveSectors(void)
 {
     HIE_tdstSuperObject *hSO = GAM_g_hDynamicWorld->hFirstElement;
@@ -303,12 +329,15 @@ void GAM_fn_vApplyChangesInDynamicHierarchy(ubiU8 bCheckSector)
 }
 
 /* 0x1ac380 : quand un personnage principal change de secteur, désactive l'ancien voisinage, active le nouveau
- * et met la hiérarchie dynamique à jour (rien pendant une transition) */
+ * et met la hiérarchie dynamique à jour (rien pendant une transition)
+ * EN: when a main character changes sector, deactivates the old neighborhood, activates the new one and updates
+ * the dynamic hierarchy (nothing during a transition) */
 void GAM_fn_vUpdateDynamicHierarchy_New(void)
 {
     tdstNodeMainCharacter_ *hNode = MC_fn_hGetFirstMainCharNode();
     ubiU8 bSectorChanged = 0;
-    ubiU8 bFirstTime = 0;    /* un personnage n'avait pas encore de secteur mémorisé */
+    ubiU8 bFirstTime = 0;    /* un personnage n'avait pas encore de secteur mémorisé
+                              * EN: a character did not yet have a memorized sector */
     HIE_tdstSuperObject *hActive;
     ubiU32 i;
 
@@ -351,7 +380,8 @@ void GAM_fn_vUpdateDynamicHierarchy_New(void)
         ;
 }
 
-/* 0x1accb0 : acteur rattaché (directement ou par son père) au monde dynamique et marqué actif */
+/* 0x1accb0 : acteur rattaché (directement ou par son père) au monde dynamique et marqué actif
+ * EN: actor attached (directly or through its father) to the dynamic world and marked active */
 ACP_tdxBool GAM_fn_bIsCharacterActive(HIE_tdstSuperObject *hSO)
 {
     HIE_tdstSuperObject *hDynamicWorld = GAM_g_hDynamicWorld;
@@ -363,7 +393,8 @@ ACP_tdxBool GAM_fn_bIsCharacterActive(HIE_tdstSuperObject *hSO)
     return ((p_stObject->h_StandardGame->ucMiscFlags >> 2) & 1) == 1;
 }
 
-/* 0x1acd70 : acteurs actifs dans le secteur du premier personnage principal et dans son voisinage d'activité */
+/* 0x1acd70 : acteurs actifs dans le secteur du premier personnage principal et dans son voisinage d'activité
+ * EN: active actors in the sector of the first main character and in its activity neighborhood */
 ubiS32 GAM_fn_lGetNbPersoActive(void)
 {
     HIE_tdstSuperObject *hSector = GAM_fn_hMainCharSector(MC_fn_hGetFirstMainCharNode());
@@ -381,7 +412,9 @@ ubiS32 GAM_fn_lGetNbPersoActive(void)
 }
 
 /* 0x1ada90 : « trop loin » si l'acteur est à plus de sa limite (distance de Manhattan) de chaque personnage
- * principal actif ; jamais pour un personnage principal lui-même */
+ * principal actif ; jamais pour un personnage principal lui-même
+ * EN: "too far" if the actor is further than its limit (Manhattan distance) from each active main character;
+ * never for a main character itself */
 void GAM_fn_vUpdateTooFarFlag(HIE_tdstSuperObject *hSO)
 {
     tdstStandardGame *p_stStdGame = M_hStdGame(hSO);
@@ -415,7 +448,9 @@ void GAM_fn_vUpdateTooFarFlag(HIE_tdstSuperObject *hSO)
 }
 
 /* 0x187fd0 : synchronise le secteur d'un objet sur celui d'un autre personnage ; sans personnage de
- * synchronisation, place l'objet dans le secteur où il se trouve */
+ * synchronisation, place l'objet dans le secteur où il se trouve
+ * EN: synchronizes the sector of an object with that of another character; without a synchronization character,
+ * places the object in the sector where it is */
 void GAM_fn_vSetObjectSectorSynchro(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hSynchro)
 {
     tdstEngineObject *p_stObject;
@@ -429,7 +464,8 @@ void GAM_fn_vSetObjectSectorSynchro(HIE_tdstSuperObject *hSO, HIE_tdstSuperObjec
         return;
     p_stObject = (tdstEngineObject *)hSO->hLinkedObject;
     p_stSectInfo = p_stObject->h_SectInfo;
-    /* position : translation de la matrice de l'objet 3D (tdst3dData.stGLIObjectMatrix, +0x18) */
+    /* position : translation de la matrice de l'objet 3D (tdst3dData.stGLIObjectMatrix, +0x18)
+     * EN: position: translation of the 3D object's matrix (tdst3dData.stGLIObjectMatrix, +0x18) */
     p_stPosition = (MTH3D_tdstVector *)&p_stObject->h_3dData->stGLIObjectMatrix.stTransformMatrix.stCol_3;
     hSector = SECT_fn_hResearchInWhatSectorIAm(GAM_g_hSectorWorld, p_stPosition);
     if (hSector == NULL)
@@ -453,7 +489,10 @@ void GAM_fn_vSetObjectSectorSynchro(HIE_tdstSuperObject *hSO, HIE_tdstSuperObjec
 
 /* 0x1881d0 : cherche si l'acteur a changé de secteur (position anticipée, ou secteur de l'acteur de
  * synchronisation) ; si oui : sons d'entrée du secteur (personnage principal), passage dans le monde inactif
- * si le nouveau secteur l'est, listes de personnages et lumières du secteur. Mémorise la position. */
+ * si le nouveau secteur l'est, listes de personnages et lumières du secteur. Mémorise la position.
+ * EN: checks whether the actor has changed sector (anticipated position, or sector of the synchronization
+ * actor); if so: entry sounds of the sector (main character), move into the inactive world if the new sector
+ * is inactive, character lists and lights of the sector. Memorizes the position. */
 void GAM_fn_vSectInfoTestChangeSectorForCharacter(HIE_tdstSuperObject *hSO)
 {
     tdstSectInfo *p_stSectInfo = GAM_M_SectInfo(hSO);
@@ -472,7 +511,7 @@ void GAM_fn_vSectInfoTestChangeSectorForCharacter(HIE_tdstSuperObject *hSO)
         MTH3D_tdstVector stI, stJ, stK, stNewPos, stOldPos;
 
         MAT_fn_vGetRotationVectors((MAT_tdstTransformation *)hSO->hGlobalMatrix, &stI, &stJ, &stK);
-        /* anticipation : 0,2 × troisième vecteur de base */
+        /* anticipation : 0,2 × troisième vecteur de base | EN: anticipation: 0.2 × third basis vector */
         stK.xY = GAM_C_xLookAheadFactor * stK.xY;
         stK.xX = stK.xX * GAM_C_xLookAheadFactor;
         stK.xZ = GAM_C_xLookAheadFactor * stK.xZ;
@@ -495,7 +534,10 @@ void GAM_fn_vSectInfoTestChangeSectorForCharacter(HIE_tdstSuperObject *hSO)
     if (hNewSector != hOldSector) {
         if (hSO == GAM_g_hMainCharacter) {
             /* sons d'entrée du nouveau secteur (ceux qui ne dépendent pas d'un secteur de départ, ou qui viennent
-             * de l'ancien) */
+             * de l'ancien)
+             * EN: entry sounds of the new sector (those that do not depend on a departure sector, or that come from
+             * the old
+             * one) */
             GAM_tdstAnchor *p_stEvents = GAM_M_SoundEventList(SECT_M_Sector(hNewSector));
             ubiU32 ulCount = (ubiU32)p_stEvents->lNumber;
             GAM_tdstSoundEventNode *p_stEvent = (GAM_tdstSoundEventNode *)p_stEvents->p_vFirst;

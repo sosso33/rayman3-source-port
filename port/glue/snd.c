@@ -15,6 +15,25 @@
  * Ce qui relève du son lui-même (banques, voix, volumes en dB, positions, auditeurs) passe par r3_sound.h.
  *
  * Pas d'en-tête de la bibliothèque C de l'hôte : src/platform/r3_port.h déclare ce que le jeu emploie.
+ *
+ * EN: port/glue/snd.c — the usnd layer as seen by the game, on top of the port's sound layer
+ * (port/sound/r3_sound.h).
+ *
+ * Project decision: Ubisoft's sound engine (usnd, C++ of the Mac port) is not decompiled; its interface is kept.
+ * This file defines the 53 SND_… functions and C++ methods that the code of src/ calls without writing them
+ * (catalog, behaviors to preserve and deviations: docs/son_usnd.md).
+ *
+ * Compiled on the game side (src/ headers, R3_NATIVE): the objects that src/snd/snd.c walks itself are well
+ * formed at the places it reads (src/snd/snd.h):
+ *   - actor type container: usnd::stree tree (header, sentinel SND_g_stTreeNilNode, nodes sorted by identifier,
+ *     type at pTypeActor); here a right-leaning chain, which the walk of snd.c accepts;
+ *   - type → actors (pFirstActor, pNext) → channels (CExtraEventActor: pFirstExtraEvent, pNext, and at +0x24 the
+ *     type of the channel's event, named lPaused in snd.h: see docs/son_usnd.md);
+ *   - events (CEventResData): xSemaphore, lType, stResData → object → resource.
+ * What pertains to the sound itself (banks, voices, volumes in dB, positions, listeners) goes through
+ * r3_sound.h.
+ *
+ * No host C library header: src/platform/r3_port.h declares what the game uses.
  */
 #include "../../src/snd/snd.h"
 #include "../../src/platform/r3_port.h"
@@ -26,7 +45,7 @@
 #define R3SND_OFFSETOF(T, f) __builtin_offsetof(T, f)
 #define R3SND_CONTAINER(p, T, f) ((T *)(void *)((char *)(p) - R3SND_OFFSETOF(T, f)))
 
-/* ---- Données du jeu ---- */
+/* ---- Données du jeu ---- | EN: ---- Game data ---- */
 extern SND_tdstRollOffParam SND_g_stDefaultRollOff;
 extern ubiU8 SND_g_bSoundInitialized;
 extern ubiS32 SND_g_lCurrentSoundHandle;
@@ -42,7 +61,7 @@ extern MTH_tdxReal SND_g_a_xIntToDecibel[128];
 extern ubiS32 GAM_g_lSoundLineSound, GAM_g_lSoundLineVoice, GAM_g_lSoundLineMusic, GAM_g_lSoundLineAmbiance,
     GAM_g_lSoundLineMenu;
 
-/* GAM_tdstOptions (src/gam/gam_options.c, vue partielle) */
+/* GAM_tdstOptions (src/gam/gam_options.c, vue partielle) | EN: GAM_tdstOptions (src/gam/gam_options.c, partial view) */
 typedef struct r3snd_tdstOptions {
     ubiU8 aUnknown00[0x10];
     ubiS32 lSoundVolume;                      /* +0x10 */
@@ -58,31 +77,39 @@ ubiS32 SND_fn_s32GetVolumeLineSound(ubiS32 lLine);
 void SND_fn_vSetVolumeLineSound(ubiS32 lLine, ubiS32 lVolume);
 void VID_fn_vSetVideoSoundVolume(ubiU32 ulVolume);
 
-/* Valeurs de l'original */
-#define R3SND_C_lFirstHandle 2                /* compteur des poignées de sons (TOC 0x45dc) */
-#define R3SND_C_lFirstMicroCounter 1          /* compteur des micros (TOC 0x45e8) : premier micro = 2 */
+/* Valeurs de l'original | EN: Values of the original */
+#define R3SND_C_lFirstHandle 2                /* compteur des poignées de sons (TOC 0x45dc)
+                                               * EN: sound handle counter (TOC 0x45dc) */
+#define R3SND_C_lFirstMicroCounter 1          /* compteur des micros (TOC 0x45e8) : premier micro = 2
+                                               * EN: microphone counter (TOC 0x45e8): first microphone = 2 */
 #define R3SND_C_lNoHandle (-2)
 #define R3SND_C_lNoObject (-1)
-#define R3SND_C_lAll (-2)                     /* tous les types / tous les acteurs */
+#define R3SND_C_lAll (-2)                     /* tous les types / tous les acteurs | EN: all types / all actors */
 #define R3SND_C_lMaxVolume 127
 #define R3SND_C_xJingleAttenuation 0.5f       /* données+0x128e8 : ligne d'un jingle réduite de moitié */
 #define R3SND_C_lNbObjectCallbacks 15
 #define R3SND_C_lNbMicroCallbacks 17
-#define R3SND_C_lMicroFilterCallback 12       /* RetMicroSonoreFILTRE : non recopiée par l'original */
+#define R3SND_C_lMicroFilterCallback 12       /* RetMicroSonoreFILTRE : non recopiée par l'original
+                                               * EN: RetMicroSonoreFILTRE: not copied by the original */
 #define R3SND_C_lModifierNameSize 256
 
 /* ===================================================================================================== *
  * Verrous : section du module (essai sans attente, comme usnd_uiTryToEnterCritSect) et verrou « STL »
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Locks: module section (try without waiting, like usnd_uiTryToEnterCritSect) and "STL" lock
  * ===================================================================================================== */
 
 /* Le fil de transition fait une image pendant que le fil principal est suspendu, peut-être au milieu d'un appel
- * au son : l'original n'attend jamais la section du module (requête refusée, image de synchronisation sautée). */
+ * au son : l'original n'attend jamais la section du module (requête refusée, image de synchronisation sautée).
+ * EN: The transition thread renders a frame while the main thread is suspended, possibly in the middle of a sound
+ * call: the original never waits for the module section (request refused, sync frame skipped). */
 static ubiU32 r3snd_ulOwner;
 static ubiS32 r3snd_lDepth;
 
 static ubiU32 r3snd_ulThreadKey(void)
 {
-    return R3SYS_ThreadCurrentId() | 0x80000000u;   /* jamais nul */
+    return R3SYS_ThreadCurrentId() | 0x80000000u;   /* jamais nul | EN: never null */
 }
 
 static int r3snd_bTryEnter(void)
@@ -109,7 +136,8 @@ static void r3snd_vLeave(void)
 static R3SYS_Mutex *r3snd_p_stStlMutex;
 
 /* 0x1e2530 : verrou des conteneurs de la bibliothèque (pris par le fil de transition autour de la suspension du
- * fil principal) */
+ * fil principal)
+ * EN: lock of the library containers (taken by the transition thread around the suspension of the main thread) */
 void usnd_vLockSTL(void)
 {
     if (r3snd_p_stStlMutex == NULL)
@@ -126,6 +154,9 @@ void usnd_vUnlockSTL(void)
 
 /* ===================================================================================================== *
  * Événements et ressources (CIdObjPtrMgr, CEventResData, CResData)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Events and resources (CIdObjPtrMgr, CEventResData, CResData)
  * ===================================================================================================== */
 
 typedef struct r3snd_tdstRes {
@@ -134,8 +165,10 @@ typedef struct r3snd_tdstRes {
 } r3snd_tdstRes;
 
 typedef struct r3snd_tdstEvent {
-    SND_tdstEventResData stData;              /* vu par le jeu (SND_tduRefEvt) : en tête */
-    SND_tdstIdObj stResObj;                   /* stData.stResData.pObj → ici ; pData → r3snd_tdstRes */
+    SND_tdstEventResData stData;              /* vu par le jeu (SND_tduRefEvt) : en tête
+                                               * EN: seen by the game (SND_tduRefEvt): at the head */
+    SND_tdstIdObj stResObj;                   /* stData.stResData.pObj → ici ; pData → r3snd_tdstRes
+                                               * EN: stData.stResData.pObj → here; pData → r3snd_tdstRes */
     ubiU32 ulId;
     R3SND_EventInfo stInfo;
     struct r3snd_tdstEvent *p_stNextById;
@@ -148,7 +181,9 @@ static r3snd_tdstEvent *r3snd_a_p_stEventsByRef[R3SND_C_ulNbBuckets];
 static r3snd_tdstRes *r3snd_p_stFirstRes;
 
 /* Une référence d'événement est rangée par le jeu sur 32 bits (SND_tduRefEvt, emplacements des données, valeurs
- * de l'IA) et passée tantôt comme pointeur, tantôt comme entier : seuls les 32 bits bas sont sûrs. */
+ * de l'IA) et passée tantôt comme pointeur, tantôt comme entier : seuls les 32 bits bas sont sûrs.
+ * EN: An event reference is stored by the game in 32 bits (SND_tduRefEvt, data slots, AI values) and passed
+ * sometimes as a pointer, sometimes as an integer: only the low 32 bits are reliable. */
 static ubiU32 r3snd_ulRefBucket(uintptr_t ulRef)
 {
     return ((ubiU32)ulRef >> 4) & (R3SND_C_ulNbBuckets - 1u);
@@ -173,7 +208,10 @@ static r3snd_tdstEvent *r3snd_p_stEventFromRef(uintptr_t ulRef)
 
 /* Pour le portage natif : événement désigné par une référence de 32 bits (SND_tduRefEvt) ou un pointeur entier ;
  * NULL si inconnu. À employer par src/snd/snd.c (SND_fn_bIsSoundPlaying, sous R3_NATIVE) au lieu de convertir la
- * référence en pointeur : voir docs/son_usnd.md, « Portage 64 bits ». */
+ * référence en pointeur : voir docs/son_usnd.md, « Portage 64 bits ».
+ * EN: For the native port: event designated by a 32-bit reference (SND_tduRefEvt) or an integer pointer; NULL if
+ * unknown. To be used by src/snd/snd.c (SND_fn_bIsSoundPlaying, under R3_NATIVE) instead of converting the
+ * reference to a pointer: see docs/son_usnd.md, "Portage 64 bits". */
 SND_tdstEventResData *R3_SND_pstEventFromRef(uintptr_t ulRef)
 {
     r3snd_tdstEvent *p_stEvent = r3snd_p_stEventFromRef(ulRef);
@@ -207,7 +245,9 @@ static void r3snd_vFillEvent(r3snd_tdstEvent *p_stEvent, const R3SND_EventInfo *
 }
 
 /* Les événements ne sont jamais libérés : les emplacements du jeu peuvent garder leur adresse d'un niveau à l'autre.
- * Leur description est relue à chaque demande (banques rechargées). */
+ * Leur description est relue à chaque demande (banques rechargées).
+ * EN: Events are never freed: the game's slots may keep their address from one level to another. Their description
+ * is reread on each request (banks reloaded). */
 static r3snd_tdstEvent *r3snd_p_stGetEvent(ubiU32 ulId)
 {
     ubiU32 ulBucket = ulId & (R3SND_C_ulNbBuckets - 1u);
@@ -252,14 +292,16 @@ static r3snd_tdstRes *r3snd_p_stEventRes(r3snd_tdstEvent *p_stEvent)
 
 static ubiU8 r3snd_aucIdObjPtrMgr[16];
 
-/* 0x227480 : singleton du gestionnaire d'objets identifiés */
+/* 0x227480 : singleton du gestionnaire d'objets identifiés | EN: singleton of the identified objects manager */
 void *fs_roGetInst__Q24usnd12CIdObjPtrMgrFv(void)
 {
     return r3snd_aucIdObjPtrMgr;
 }
 
 /* 0x227040 : objet d'identifiant donné ; genre 1 = événement (seul genre demandé par le jeu) ; NULL si inconnu.
- * Appelé pendant les chargements seulement (pas de verrou, comme l'original) */
+ * Appelé pendant les chargements seulement (pas de verrou, comme l'original)
+ * EN: object with the given identifier; kind 1 = event (the only kind requested by the game); NULL if unknown.
+ * Called during loading only (no lock, like the original) */
 void *f_poGetIdObj__Q24usnd12CIdObjPtrMgrFRCQ24usnd5CUUID(void *pThis, const SND_tdstUUID *p_stId)
 {
     (void)pThis;
@@ -270,13 +312,17 @@ void *f_poGetIdObj__Q24usnd12CIdObjPtrMgrFRCQ24usnd5CUUID(void *pThis, const SND
 
 /* ===================================================================================================== *
  * Modificateurs de volume (lignes) et jingles
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Volume modifiers (lines) and jingles
  * ===================================================================================================== */
 
 typedef struct r3snd_tdstModifier {
     char szName[R3SND_C_lModifierNameSize];
     float xDecibel;
     struct r3snd_tdstModifier *p_stNext;
-    ubiS32 lBus;                              /* numéro de bus du dorsal (ordre de création) */
+    ubiS32 lBus;                              /* numéro de bus du dorsal (ordre de création)
+                                               * EN: backend bus number (creation order) */
 } r3snd_tdstModifier;
 
 static r3snd_tdstModifier *r3snd_p_stFirstModifier;
@@ -300,7 +346,8 @@ static void r3snd_vApplyModifier(r3snd_tdstModifier *p_stModifier, float xDecibe
     R3SND_SetBusVolume(p_stModifier->lBus, xDecibel);
 }
 
-/* 0x1f4110 : crée le modificateur szName au volume xDecibel ; vrai s'il existe ensuite */
+/* 0x1f4110 : crée le modificateur szName au volume xDecibel ; vrai s'il existe ensuite
+ * EN: creates modifier szName at volume xDecibel; true if it exists afterwards */
 ubiU8 fn_bCreateVolumeModifier(const char *szName, float xDecibel)
 {
     r3snd_tdstModifier *p_stModifier = r3snd_p_stFindModifier(szName);
@@ -322,7 +369,9 @@ ubiU8 fn_bCreateVolumeModifier(const char *szName, float xDecibel)
 }
 
 /* 0x1f3f60 : règle le modificateur (volume 0 à 127 borné, converti par SND_g_a_xIntToDecibel) ; faux s'il
- * n'existe pas */
+ * n'existe pas
+ * EN: sets the modifier (volume clamped to 0 to 127, converted by SND_g_a_xIntToDecibel); false if it does not
+ * exist */
 ubiU8 fn_bSetVolumeModifier(const char *szName, ubiS32 lVolume)
 {
     r3snd_tdstModifier *p_stModifier = r3snd_p_stFindModifier(szName);
@@ -338,7 +387,9 @@ ubiU8 fn_bSetVolumeModifier(const char *szName, ubiS32 lVolume)
 }
 
 /* 0x1f4020 : volume (0 à 127) du modificateur, -1 s'il n'existe pas : premier rang k tel que dB < table[k + 1]
- * (l'original lit encore table[128], valeur énorme des données suivantes : rang 127 au-delà) */
+ * (l'original lit encore table[128], valeur énorme des données suivantes : rang 127 au-delà)
+ * EN: volume (0 to 127) of the modifier, -1 if it does not exist: first index k such that dB < table[k + 1]
+ * (the original also reads table[128], a huge value from the following data: index 127 beyond) */
 ubiS32 fn_s32GetVolumeModifier(const char *szName)
 {
     r3snd_tdstModifier *p_stModifier = r3snd_p_stFindModifier(szName);
@@ -353,7 +404,9 @@ ubiS32 fn_s32GetVolumeModifier(const char *szName)
 }
 
 /* Jingles (class Jingle) : tant qu'un jingle joue sur une ligne, la ligne est à moitié de son volume demandé ;
- * le volume demandé est retenu et rendu à la fin du dernier jingle de la ligne. */
+ * le volume demandé est retenu et rendu à la fin du dernier jingle de la ligne.
+ * EN: Jingles (class Jingle): while a jingle plays on a line, the line is at half its requested volume; the
+ * requested volume is remembered and restored at the end of the line's last jingle. */
 typedef struct r3snd_tdstJingle {
     R3_intptr_t lObject;
     ubiS32 lType, lHandle;
@@ -362,7 +415,7 @@ typedef struct r3snd_tdstJingle {
 
 typedef struct r3snd_tdstJingleLine {
     ubiS32 lLine;
-    ubiS32 lVolume;                           /* volume demandé pour la ligne */
+    ubiS32 lVolume;                           /* volume demandé pour la ligne | EN: requested volume for the line */
     r3snd_tdstJingle *p_stFirst;
     struct r3snd_tdstJingleLine *p_stNext;
 } r3snd_tdstJingleLine;
@@ -379,7 +432,8 @@ static r3snd_tdstJingleLine *r3snd_p_stFindJingleLine(ubiS32 lLine)
     return NULL;
 }
 
-/* 0x1e6db0 : volume à rendre pour la ligne : celui retenu si un jingle la réduit, sinon lModifier */
+/* 0x1e6db0 : volume à rendre pour la ligne : celui retenu si un jingle la réduit, sinon lModifier
+ * EN: volume to restore for the line: the remembered one if a jingle reduces it, otherwise lModifier */
 ubiS32 fs_uGetOldVolume__6JingleFll(ubiS32 lModifier, ubiS32 lLine)
 {
     r3snd_tdstJingleLine *p_stLine = r3snd_p_stFindJingleLine(lLine);
@@ -388,7 +442,9 @@ ubiS32 fs_uGetOldVolume__6JingleFll(ubiS32 lModifier, ubiS32 lLine)
 }
 
 /* 0x1e6e20 : volume à appliquer : lVolume, ou (si un jingle réduit la ligne) lVolume retenu et sa moitié rendue
- * (octet bas de la conversion, comme l'original) */
+ * (octet bas de la conversion, comme l'original)
+ * EN: volume to apply: lVolume, or (if a jingle reduces the line) lVolume remembered and its half returned
+ * (low byte of the conversion, like the original) */
 ubiS32 fs_uGetVolume__6JingleFll(ubiS32 lVolume, ubiS32 lLine)
 {
     r3snd_tdstJingleLine *p_stLine = r3snd_p_stFindJingleLine(lLine);
@@ -416,7 +472,8 @@ static void r3snd_vAddJingle(R3_intptr_t lObject, ubiS32 lType, ubiS32 lHandle, 
         p_stLine->p_stFirst = NULL;
         p_stLine->p_stNext = r3snd_p_stFirstJingleLine;
         r3snd_p_stFirstJingleLine = p_stLine;
-        SND_fn_vSetVolumeLineSound(lLine, lVolume);   /* passe par fs_uGetVolume : ligne réduite */
+        SND_fn_vSetVolumeLineSound(lLine, lVolume);   /* passe par fs_uGetVolume : ligne réduite
+                                                       * EN: goes through fs_uGetVolume: line reduced */
     }
     p_stJingle = malloc(sizeof *p_stJingle);
     if (p_stJingle == NULL)
@@ -429,7 +486,9 @@ static void r3snd_vAddJingle(R3_intptr_t lObject, ubiS32 lType, ubiS32 lHandle, 
 }
 
 /* 0x1e6ec0 Jingle::fs_vSynchronise : un jingle fini (état autre que 0 ou 1) est retiré, un par ligne et par image
- * comme l'original ; une ligne sans jingle retrouve son volume */
+ * comme l'original ; une ligne sans jingle retrouve son volume
+ * EN: Jingle::fs_vSynchronise: a finished jingle (state other than 0 or 1) is removed, one per line per frame like
+ * the original; a line without a jingle gets its volume back */
 static void r3snd_vSynchroJingles(void)
 {
     r3snd_tdstJingleLine **p_pstLine = &r3snd_p_stFirstJingleLine;
@@ -461,6 +520,9 @@ static void r3snd_vSynchroJingles(void)
 
 /* ===================================================================================================== *
  * Types d'acteurs, acteurs, canaux et sons en cours
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Actor types, actors, channels and playing sounds
  * ===================================================================================================== */
 
 typedef void (*r3snd_tdfnEnd)(ubiS32 lHandle);
@@ -472,33 +534,37 @@ typedef struct r3snd_tdstInstance {
     R3SND_Voice hVoice;
     r3snd_tdfnEnd p_fnEnd;
     ubiU8 bPaused;
-    uint64_t ullStartUs;                      /* départ (R3SYS_TimeMonotonicUs) */
+    uint64_t ullStartUs;                      /* départ (R3SYS_TimeMonotonicUs) | EN: start (R3SYS_TimeMonotonicUs) */
     struct r3snd_tdstInstance *p_stNext;
 } r3snd_tdstInstance;
 
 struct r3snd_tdstActor;
 typedef struct r3snd_tdstExtra {
-    SND_tdstExtraEventActor stGame;           /* vu par le jeu : en tête (pNext, type d'événement en +0x24) */
-    R3_intptr_t lChannel;                         /* objet du canal (lVoice des requêtes), -1 : aucun */
+    SND_tdstExtraEventActor stGame;           /* vu par le jeu : en tête (pNext, type d'événement en +0x24)
+                                               * EN: seen by the game: at the head (pNext, event type at +0x24) */
+    R3_intptr_t lChannel;                         /* objet du canal (lVoice des requêtes), -1 : aucun
+                                                   * EN: channel object (lVoice of the requests), -1: none */
     struct r3snd_tdstActor *p_stActor;
     r3snd_tdstInstance *p_stFirst;
 } r3snd_tdstExtra;
 
 struct r3snd_tdstType;
 typedef struct r3snd_tdstActor {
-    SND_tdstLinkActor stGame;                 /* vu par le jeu : en tête (pFirstExtraEvent, pNext) */
+    SND_tdstLinkActor stGame;                 /* vu par le jeu : en tête (pFirstExtraEvent, pNext)
+                                               * EN: seen by the game: at the head (pFirstExtraEvent, pNext) */
     R3_intptr_t lObject;
     struct r3snd_tdstType *p_stType;
 } r3snd_tdstActor;
 
 typedef struct r3snd_tdstType {
-    SND_tdstTreeNode stNode;                  /* nœud de l'arbre du conteneur ; stNode.pTypeActor = &stGame */
-    SND_tdstLinkTypeActor stGame;             /* vu par le jeu (pFirstActor) */
+    SND_tdstTreeNode stNode;                  /* nœud de l'arbre du conteneur ; stNode.pTypeActor = &stGame
+                                               * EN: container tree node; stNode.pTypeActor = &stGame */
+    SND_tdstLinkTypeActor stGame;             /* vu par le jeu (pFirstActor) | EN: seen by the game (pFirstActor) */
     ubiS32 lId;
     ubiS32 lLine;
     ubiS32 lBus;
     void *a_p_fnRet[R3SND_C_lNbObjectCallbacks];   /* _tdstAllRetObjectSound */
-    struct r3snd_tdstType *p_stNext;          /* par identifiant croissant */
+    struct r3snd_tdstType *p_stNext;          /* par identifiant croissant | EN: by increasing identifier */
 } r3snd_tdstType;
 
 static SND_tdstTreeNode r3snd_stTreeHeader;
@@ -509,7 +575,9 @@ static ubiS32 r3snd_lNextHandle = R3SND_C_lFirstHandle;
 static R3SND_Caps r3snd_stCaps;
 
 /* Arbre vu par snd.c : chaîne à droite (gauche = sentinelle), en-tête : pLeft = premier, pRight = dernier,
- * pParent = racine ; un nœud seul a l'en-tête pour parent */
+ * pParent = racine ; un nœud seul a l'en-tête pour parent
+ * EN: Tree seen by snd.c: right-leaning chain (left = sentinel), header: pLeft = first, pRight = last, pParent =
+ * root; a lone node has the header as parent */
 static void r3snd_vRebuildTree(void)
 {
     SND_tdstTreeNode *p_stNil = &SND_g_stTreeNilNode;
@@ -565,7 +633,10 @@ static r3snd_tdstActor *r3snd_p_stFindActor(r3snd_tdstType *p_stType, R3_intptr_
 
 /* CLinkTypeActor::mfn_poAddActorInTypeActorInstance (0x1eacf0) : acteur de l'objet, créé au besoin, en tête de
  * liste comme l'original (CLinkActor::f_vInsertAfter sur le type). L'acteur « sans objet », créé avec le type, reste
- * donc le dernier : mfn_bSoundPlaying arrête son parcours sur lui. */
+ * donc le dernier : mfn_bSoundPlaying arrête son parcours sur lui.
+ * EN: CLinkTypeActor::mfn_poAddActorInTypeActorInstance (0x1eacf0): actor of the object, created if needed, at the
+ * head of the list like the original (CLinkActor::f_vInsertAfter on the type). The "no object" actor, created
+ * with the type, therefore stays last: mfn_bSoundPlaying stops its walk on it. */
 static r3snd_tdstActor *r3snd_p_stGetActor(r3snd_tdstType *p_stType, R3_intptr_t lObject)
 {
     r3snd_tdstActor *p_stActor = r3snd_p_stFindActor(p_stType, lObject);
@@ -584,7 +655,8 @@ static r3snd_tdstActor *r3snd_p_stGetActor(r3snd_tdstType *p_stType, R3_intptr_t
 }
 
 /* CLinkActor::mfn_poGetExtraEventActorInstance (0x1e7770) : canal (objet du canal, type de l'événement ; NULL :
- * type 0) */
+ * type 0)
+ * EN: CLinkActor::mfn_poGetExtraEventActorInstance (0x1e7770): channel (channel object, event type; NULL: type 0) */
 static r3snd_tdstExtra *r3snd_p_stFindExtra(r3snd_tdstActor *p_stActor, R3_intptr_t lChannel, r3snd_tdstEvent *p_stEvent)
 {
     ubiS32 lEventType = p_stEvent != NULL ? p_stEvent->stData.lType : 0;
@@ -596,7 +668,8 @@ static r3snd_tdstExtra *r3snd_p_stFindExtra(r3snd_tdstActor *p_stActor, R3_intpt
     return NULL;
 }
 
-/* CLinkActor::mfn_poAddExtraEventActorInstance (0x1e75e0) : canal, créé au besoin (en tête de liste) */
+/* CLinkActor::mfn_poAddExtraEventActorInstance (0x1e75e0) : canal, créé au besoin (en tête de liste)
+ * EN: CLinkActor::mfn_poAddExtraEventActorInstance (0x1e75e0): channel, created if needed (at the head of the list) */
 static r3snd_tdstExtra *r3snd_p_stGetExtra(r3snd_tdstActor *p_stActor, R3_intptr_t lChannel, r3snd_tdstEvent *p_stEvent)
 {
     r3snd_tdstExtra *p_stExtra = r3snd_p_stFindExtra(p_stActor, lChannel, p_stEvent);
@@ -620,7 +693,8 @@ static int r3snd_bInstanceAlive(const r3snd_tdstInstance *p_stInstance)
     return R3SND_VoiceState(p_stInstance->hVoice) != R3SND_VOICE_ENDED;
 }
 
-/* Retire un son du canal (fin, arrêt) ; la fonction de fin de la requête reçoit la poignée */
+/* Retire un son du canal (fin, arrêt) ; la fonction de fin de la requête reçoit la poignée
+ * EN: Removes a sound from the channel (end, stop); the request's end function receives the handle */
 static void r3snd_vRemoveInstance(r3snd_tdstExtra *p_stExtra, r3snd_tdstInstance *p_stInstance)
 {
     r3snd_tdstInstance **p_pstInstance;
@@ -637,7 +711,9 @@ static void r3snd_vRemoveInstance(r3snd_tdstExtra *p_stExtra, r3snd_tdstInstance
 }
 
 /* Commandes d'usnd (CExtraEventActor::mfn_bExecute) : 1 arrêt, 2 pause, 3 reprise ; p_stRes : seulement cette
- * ressource. Rend vrai si au moins un son est concerné. */
+ * ressource. Rend vrai si au moins un son est concerné.
+ * EN: usnd commands (CExtraEventActor::mfn_bExecute): 1 stop, 2 pause, 3 resume; p_stRes: only this resource.
+ * Returns true if at least one sound is concerned. */
 static int r3snd_bExecuteExtra(r3snd_tdstExtra *p_stExtra, ubiS32 lAction, r3snd_tdstRes *p_stRes)
 {
     r3snd_tdstInstance *p_stInstance = p_stExtra->p_stFirst;
@@ -689,7 +765,8 @@ static void r3snd_vExecuteType(r3snd_tdstType *p_stType, ubiS32 lAction)
         r3snd_vExecuteActor((r3snd_tdstActor *)pActor, lAction);
 }
 
-/* 0x1eb0f0 : singleton du conteneur des types d'acteurs (arbre vide au premier appel) */
+/* 0x1eb0f0 : singleton du conteneur des types d'acteurs (arbre vide au premier appel)
+ * EN: singleton of the actor type container (empty tree on the first call) */
 SND_tdstLinkTypeActorCont *mfn_roGetInstance__18CLinkTypeActorContFv(void)
 {
     if (r3snd_stTypeCont.pHeader == NULL)
@@ -697,7 +774,8 @@ SND_tdstLinkTypeActorCont *mfn_roGetInstance__18CLinkTypeActorContFv(void)
     return &r3snd_stTypeCont;
 }
 
-/* 0x1ec8d0 : atténuation par défaut (statique lue par SND_fn_vGetDefaultRollOff) */
+/* 0x1ec8d0 : atténuation par défaut (statique lue par SND_fn_vGetDefaultRollOff)
+ * EN: default rolloff (static read by SND_fn_vGetDefaultRollOff) */
 void mfn_vSetDefaultRolloff__18CLinkTypeActorContFPC13_RollOffParam(SND_tdstLinkTypeActorCont *pThis,
                                                                     const SND_tdstRollOffParam *p_stParam)
 {
@@ -709,7 +787,7 @@ void mfn_vSetDefaultRolloff__18CLinkTypeActorContFPC13_RollOffParam(SND_tdstLink
     SND_g_stDefaultRollOff.ucFlag = p_stParam->ucFlag;
 }
 
-/* 0x1ed8c0 : type d'identifiant donné, NULL sinon */
+/* 0x1ed8c0 : type d'identifiant donné, NULL sinon | EN: type with the given identifier, NULL otherwise */
 SND_tdstLinkTypeActor *mfn_poGetActorTypeFromId__18CLinkTypeActorContFl(SND_tdstLinkTypeActorCont *pThis,
                                                                         ubiS32 lTypeId)
 {
@@ -721,7 +799,10 @@ SND_tdstLinkTypeActor *mfn_poGetActorTypeFromId__18CLinkTypeActorContFl(SND_tdst
 
 /* 0x1ecf90 : nouveau type d'objet sonore joué sur la ligne de volume lLine (le modificateur « volume line
  * modifier = <lLine> » doit exister) ; rend son identifiant (compteur commun, avancé même en cas d'échec) ou -1.
- * L'original remplace des rappels incomplets par ceux d'un objet fantôme ; ici un rappel nul n'est pas appelé. */
+ * L'original remplace des rappels incomplets par ceux d'un objet fantôme ; ici un rappel nul n'est pas appelé.
+ * EN: new sound object type played on volume line lLine (the modifier "volume line modifier = <lLine>" must exist);
+ * returns its identifier (shared counter, advanced even on failure) or -1. The original replaces incomplete
+ * callbacks with those of a phantom object; here a null callback is not called. */
 ubiS32 mfn_s32AddActorType__18CLinkTypeActorContFlPC22_tdstAllRetObjectSound(SND_tdstLinkTypeActorCont *pThis,
                                                                               ubiS32 lLine, const void *p_stRet)
 {
@@ -751,7 +832,8 @@ ubiS32 mfn_s32AddActorType__18CLinkTypeActorContFlPC22_tdstAllRetObjectSound(SND
             p_stType->p_stNext = *p_pstType;
             *p_pstType = p_stType;
             r3snd_vRebuildTree();
-            r3snd_p_stGetActor(p_stType, R3SND_C_lNoObject);   /* acteur « sans objet », toujours présent */
+            r3snd_p_stGetActor(p_stType, R3SND_C_lNoObject);   /* acteur « sans objet », toujours présent
+                                                                * EN: "no object" actor, always present */
             lId = r3snd_lNextTypeId;
         }
     }
@@ -759,7 +841,8 @@ ubiS32 mfn_s32AddActorType__18CLinkTypeActorContFlPC22_tdstAllRetObjectSound(SND
     return lId;
 }
 
-/* 0x1ecb70 : commande (1 arrêt, 2 pause, 3 reprise) sur tous les sons d'un type, ou de tous (-2) */
+/* 0x1ecb70 : commande (1 arrêt, 2 pause, 3 reprise) sur tous les sons d'un type, ou de tous (-2)
+ * EN: command (1 stop, 2 pause, 3 resume) on all the sounds of a type, or of all (-2) */
 ubiU8 mfn_bExecuteActorType__18CLinkTypeActorContFll(SND_tdstLinkTypeActorCont *pThis, ubiS32 lAction,
                                                      ubiS32 lTypeId)
 {
@@ -779,7 +862,9 @@ ubiU8 mfn_bExecuteActorType__18CLinkTypeActorContFll(SND_tdstLinkTypeActorCont *
 }
 
 /* Nombre de sons en cours sur un canal (pause comprise) : ce que l'objet usnd du canal tient pour « en cours »
- * (CActorProgramContext, liste des objets courants, hors programmes résidents) */
+ * (CActorProgramContext, liste des objets courants, hors programmes résidents)
+ * EN: Number of sounds playing on a channel (paused included): what the channel's usnd object considers "playing"
+ * (CActorProgramContext, list of current objects, excluding resident programs) */
 static ubiS32 r3snd_lExtraRunningCount(const r3snd_tdstExtra *p_stExtra)
 {
     const r3snd_tdstInstance *p_stInstance;
@@ -802,7 +887,20 @@ static ubiS32 r3snd_lExtraRunningCount(const r3snd_tdstExtra *p_stExtra)
  *    de thème) : « au moins 2 » veut dire « au moins un son ».
  * La version PC (même bibliothèque) fait de même (méthodes 7 et 3 de sa table, « > 1 »). Ici les canaux ne portent
  * que des sons (pas de résident) : un son en cours suffit dans les deux cas. NULL (type inconnu) : faux ; l'original
- * lirait l'adresse 0x74. */
+ * lirait l'adresse 0x74.
+ *
+ * EN: is a sound of the type playing? Each channel (CExtraEventActor) has its usnd object (CActorResObj, +0x0c),
+ * whose program context (CActorProgramContext, +172) holds the list of current objects. The original:
+ *  - walks the actors from the first, to the end or up to the "no object" actor (identifier -1, created with the
+ *    type and therefore last), excluded; for each channel, method 9 of the context (fv_bAreThereRunningObjs: the
+ *    most recent current object exists and is not resident); true at the first one found;
+ *  - otherwise, on the "no object" actor, only its first channel (the most recently created) counts: method 5
+ *    (fv_uiGetAllRunningObjs(NULL, 0), number of current objects, residents included) at least 2. The usnd object
+ *    of a channel without an object is the "Themeactor" (themeprog.hxc), which always carries a resident object
+ *    (the theme manager): "at least 2" means "at least one sound".
+ * The PC version (same library) does the same (methods 7 and 3 of its table, "> 1"). Here channels only carry
+ * sounds (no resident): one playing sound is enough in both cases. NULL (unknown type): false; the original
+ * would read address 0x74. */
 ubiU8 mfn_bSoundPlaying__14CLinkTypeActorFv(SND_tdstLinkTypeActor *pThis)
 {
     SND_tdstLinkActor *pActor;
@@ -820,7 +918,7 @@ ubiU8 mfn_bSoundPlaying__14CLinkTypeActorFv(SND_tdstLinkTypeActor *pThis)
     return r3snd_lExtraRunningCount((r3snd_tdstExtra *)pActor->pFirstExtraEvent) != 0;
 }
 
-/* 0x1eadd0 : acteur de l'objet lActorId, NULL sinon */
+/* 0x1eadd0 : acteur de l'objet lActorId, NULL sinon | EN: actor of object lActorId, NULL otherwise */
 SND_tdstLinkActor *mfn_poGetActorFromIdInTypeActorInstance__14CLinkTypeActorFl(SND_tdstLinkTypeActor *pThis,
                                                                                R3_intptr_t lActorId)
 {
@@ -833,7 +931,8 @@ SND_tdstLinkActor *mfn_poGetActorFromIdInTypeActorInstance__14CLinkTypeActorFl(S
     return p_stActor != NULL ? &p_stActor->stGame : NULL;
 }
 
-/* 0x1eab10 : commande sur les sons de l'acteur lActorId du type (-2 : tous les acteurs) ; vrai si trouvé */
+/* 0x1eab10 : commande sur les sons de l'acteur lActorId du type (-2 : tous les acteurs) ; vrai si trouvé
+ * EN: command on the sounds of actor lActorId of the type (-2: all actors); true if found */
 ubiU8 mfn_bExecuteActorInTypeActorInstance__14CLinkTypeActorFll(SND_tdstLinkTypeActor *pThis, ubiS32 lAction,
                                                                R3_intptr_t lActorId)
 {
@@ -853,7 +952,8 @@ ubiU8 mfn_bExecuteActorInTypeActorInstance__14CLinkTypeActorFll(SND_tdstLinkType
     return 1;
 }
 
-/* 0x1e5130 : le son de poignée lHandle est-il en cours sur ce canal (pause comprise) ? */
+/* 0x1e5130 : le son de poignée lHandle est-il en cours sur ce canal (pause comprise) ?
+ * EN: is the sound with handle lHandle playing on this channel (paused included)? */
 ubiU8 fn_bIsSoundPlaying__16CExtraEventActorFl(SND_tdstExtraEventActor *pThis, ubiS32 lHandle)
 {
     r3snd_tdstInstance *p_stInstance;
@@ -867,7 +967,7 @@ ubiU8 fn_bIsSoundPlaying__16CExtraEventActorFl(SND_tdstExtraEventActor *pThis, u
     return 0;
 }
 
-/* 0x1e5260 : la ressource est-elle en cours sur ce canal ? */
+/* 0x1e5260 : la ressource est-elle en cours sur ce canal ? | EN: is the resource playing on this channel? */
 ubiU8 fn_bIsSoundPlaying__16CExtraEventActorFPQ24usnd8CResData(SND_tdstExtraEventActor *pThis, void *pResData)
 {
     r3snd_tdstInstance *p_stInstance;
@@ -882,7 +982,9 @@ ubiU8 fn_bIsSoundPlaying__16CExtraEventActorFPQ24usnd8CResData(SND_tdstExtraEven
 }
 
 /* 0x1e43d0 : revue des acteurs (après un arrêt général) : canaux sans son libérés. Les acteurs restent : l'état
- * d'une poignée arrêtée reste 2 (arrêté) et non 3 (acteur inconnu), comme avec les acteurs durables d'usnd. */
+ * d'une poignée arrêtée reste 2 (arrêté) et non 3 (acteur inconnu), comme avec les acteurs durables d'usnd.
+ * EN: review of the actors (after a general stop): channels without a sound freed. The actors remain: the state of
+ * a stopped handle stays 2 (stopped) and not 3 (unknown actor), as with usnd's durable actors. */
 void SND_fn_vScanActor(void)
 {
     r3snd_tdstType *p_stType;
@@ -907,6 +1009,9 @@ void SND_fn_vScanActor(void)
 
 /* ===================================================================================================== *
  * Sémaphores (au plus lMax sons simultanés par sémaphore)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Semaphores (at most lMax simultaneous sounds per semaphore)
  * ===================================================================================================== */
 
 typedef struct r3snd_tdstRequest {
@@ -941,7 +1046,8 @@ static int r3snd_bSemaphoreFull(const SND_tdstSoundSemaphore *p_stSem)
     return p_stSem->lCount == p_stSem->lMax;
 }
 
-/* CSoundSemaphore::mfn_bAddSoundRequest (0x1ee2d0) : refusé si plein ou si la poignée y est déjà */
+/* CSoundSemaphore::mfn_bAddSoundRequest (0x1ee2d0) : refusé si plein ou si la poignée y est déjà
+ * EN: CSoundSemaphore::mfn_bAddSoundRequest (0x1ee2d0): refused if full or if the handle is already in it */
 static int r3snd_bAddRequest(SND_tdstSoundSemaphore *p_stSem, R3_intptr_t lObject, ubiS32 lType, ubiS32 lHandle)
 {
     r3snd_tdstRequest *p_stRequest;
@@ -975,7 +1081,9 @@ static void r3snd_vFreeSemaphore(SND_tdstSoundSemaphore *p_stSem)
 }
 
 /* CSoundSemaphoreCont::mfn_bSynchroSoundSemaphore (0x1f0a00) : les requêtes dont le son n'est plus en cours
- * libèrent leur place */
+ * libèrent leur place
+ * EN: CSoundSemaphoreCont::mfn_bSynchroSoundSemaphore (0x1f0a00): requests whose sound is no longer playing free
+ * their slot */
 static void r3snd_vSynchroSemaphores(void)
 {
     SND_tdstSoundSemaphore *p_stSem;
@@ -1004,7 +1112,8 @@ void *mfn_roGetInstance__19CSoundSemaphoreContFv(void)
     return r3snd_aucSemaphoreCont;
 }
 
-/* 0x1f0b00 : sémaphore lId (lMax sons) ; -3, -2, -1 refusés ; existant : son maximum devient lMax */
+/* 0x1f0b00 : sémaphore lId (lMax sons) ; -3, -2, -1 refusés ; existant : son maximum devient lMax
+ * EN: semaphore lId (lMax sounds); -3, -2, -1 refused; existing: its maximum becomes lMax */
 SND_tdstSoundSemaphore *mfn_poAddSoundSemaphore__19CSoundSemaphoreContFll(void *pThis, ubiS32 lId, ubiS32 lMax)
 {
     SND_tdstSoundSemaphore *p_stSem;
@@ -1045,7 +1154,7 @@ ubiU8 mfn_bRemoveSoundSemaphore__19CSoundSemaphoreContFl(void *pThis, ubiS32 lId
     return 0;
 }
 
-/* 0x1f18d0 : tous les sémaphores détruits */
+/* 0x1f18d0 : tous les sémaphores détruits | EN: all semaphores destroyed */
 void mfn_vDelete__19CSoundSemaphoreContFv(void *pThis)
 {
     (void)pThis;
@@ -1059,6 +1168,9 @@ void mfn_vDelete__19CSoundSemaphoreContFv(void *pThis)
 
 /* ===================================================================================================== *
  * Micros (auditeurs)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Microphones (listeners)
  * ===================================================================================================== */
 
 typedef struct r3snd_tdstVector {
@@ -1085,7 +1197,8 @@ void *mfn_roGetInstance__14CLinkMicroContFv(void)
     return r3snd_aucMicroCont;
 }
 
-/* 0x1e9ac0 : fonctions de micro du jeu (17 ; la 13e, filtre, n'est pas recopiée par l'original) */
+/* 0x1e9ac0 : fonctions de micro du jeu (17 ; la 13e, filtre, n'est pas recopiée par l'original)
+ * EN: the game's microphone functions (17; the 13th, filter, is not copied by the original) */
 ubiU8 mfn_bSetMicroInterface__14CLinkMicroContFPC21_tdstAllRetMicroSound(void *pThis, const void *p_stRet)
 {
     ubiS32 i;
@@ -1099,7 +1212,8 @@ ubiU8 mfn_bSetMicroInterface__14CLinkMicroContFPC21_tdstAllRetMicroSound(void *p
     return 1;
 }
 
-/* 0x1ea150 : nouveau micro ; identifiant = compteur + 1 (premier : 2) */
+/* 0x1ea150 : nouveau micro ; identifiant = compteur + 1 (premier : 2)
+ * EN: new microphone; identifier = counter + 1 (first: 2) */
 ubiS32 mfn_s32AddMicroInstance__14CLinkMicroContFv(void *pThis)
 {
     r3snd_tdstMicro *p_stMicro = malloc(sizeof *p_stMicro);
@@ -1159,7 +1273,9 @@ static void r3snd_vMicroVector(ubiS32 lIndex, ubiS32 lMicro, R3SND_Vec3 *p_stOut
 }
 
 /* CLinkMicroCont::mfn_bSynchroMicroInstance (0x1e99b0) : micros → auditeurs du dorsal (position 13, vitesse 14,
- * normale 15, tangente 16 : fn_bGetMicro…) */
+ * normale 15, tangente 16 : fn_bGetMicro…)
+ * EN: CLinkMicroCont::mfn_bSynchroMicroInstance (0x1e99b0): microphones → backend listeners (position 13,
+ * velocity 14, normal 15, tangent 16: fn_bGetMicro…) */
 static void r3snd_vSynchroMicros(void)
 {
     r3snd_tdstMicro *p_stMicro;
@@ -1179,6 +1295,9 @@ static void r3snd_vSynchroMicros(void)
 
 /* ===================================================================================================== *
  * Objets sonores : paramètres 3D par les rappels du jeu (_tdstAllRetObjectSound)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Sound objects: 3D parameters through the game callbacks (_tdstAllRetObjectSound)
  * ===================================================================================================== */
 
 typedef ubiU8 (*r3snd_tdfnObjectVector)(R3_intptr_t lObject, R3_intptr_t lOther, r3snd_tdstVector *p_stVector);
@@ -1204,7 +1323,10 @@ typedef ubiU8 (*r3snd_tdfnObjectRollOff)(R3_intptr_t lObject, R3_intptr_t lOther
 
 /* CExtraEventActor::mfn_bApplySectorActivation (0x1e5b30) : l'objet est audible si le rappel 12 (LinkBis) l'est
  * depuis l'UN des micros (tous essayés, dans l'ordre de la liste), ou s'il n'y a aucun micro ; un objet -1 l'est
- * toujours. L'ancienne colle n'interrogeait que le premier micro (rappel 9). */
+ * toujours. L'ancienne colle n'interrogeait que le premier micro (rappel 9).
+ * EN: CExtraEventActor::mfn_bApplySectorActivation (0x1e5b30): the object is audible if callback 12 (LinkBis) says
+ * so from ONE of the microphones (all tried, in list order), or if there is no microphone; an object -1 always
+ * is. The old glue only queried the first microphone (callback 9). */
 static ubiU8 r3snd_bObjectAudible(r3snd_tdstType *p_stType, R3_intptr_t lObject, R3_intptr_t lChannel)
 {
     r3snd_tdfnObjectLinkBis p_fnLinkBis = (r3snd_tdfnObjectLinkBis)p_stType->a_p_fnRet[R3SND_C_lRetLinkBis];
@@ -1218,14 +1340,20 @@ static ubiU8 r3snd_bObjectAudible(r3snd_tdstType *p_stType, R3_intptr_t lObject,
             if (p_fnLinkBis(lObject, lChannel, p_stMicro->lId))
                 return 1;
         } else if (p_fnLink == NULL || p_fnLink(lObject, p_stMicro->lId))
-            return 1;                        /* rappels incomplets : l'original prend l'objet fantôme (audible) */
+            return 1;                        /* rappels incomplets : l'original prend l'objet fantôme (audible)
+                                              * EN: incomplete callbacks: the original takes the phantom object
+                                              * (audible) */
     }
     return 0;
 }
 
 /* Atténuation de l'objet : rappel 13 (fn_bObjectTypeAnimationRollOff : celle du MSSound du perso, sinon celle par
  * défaut), comme CExtraEventActor::mfn_bApplyAllParams (0x1e5890) qui en fait un CRolloffParam(saturation / 65536,
- * fond / 65536, int2dB(drapeau)) ; sans rappel ou s'il échoue : atténuation par défaut (8, 64, int2dB(0)) */
+ * fond / 65536, int2dB(drapeau)) ; sans rappel ou s'il échoue : atténuation par défaut (8, 64, int2dB(0))
+ * EN: Object rolloff: callback 13 (fn_bObjectTypeAnimationRollOff: that of the character's MSSound, otherwise the
+ * default one), like CExtraEventActor::mfn_bApplyAllParams (0x1e5890) which makes it a
+ * CRolloffParam(saturation / 65536, background / 65536, int2dB(flag)); without a callback or if it fails:
+ * default rolloff (8, 64, int2dB(0)) */
 static void r3snd_vObjectRollOff(r3snd_tdstType *p_stType, R3_intptr_t lObject, R3_intptr_t lChannel,
                                  R3SND_Voice3D *p_st3D)
 {
@@ -1238,19 +1366,24 @@ static void r3snd_vObjectRollOff(r3snd_tdstType *p_stType, R3_intptr_t lObject, 
     if (p_fnRollOff == NULL || lObject == R3SND_C_lNoObject || !p_fnRollOff(lObject, lChannel, &stRollOff)) {
         R3_CopyWord(&stRollOff.xStartDistance, &SND_g_stDefaultRollOff.xStartDistance);
         R3_CopyWord(&stRollOff.xEndDistance, &SND_g_stDefaultRollOff.xEndDistance);
-        stRollOff.ucFlag = 0;                /* mfn_vSetDefaultRolloff range int2dB(0) */
+        stRollOff.ucFlag = 0;                /* mfn_vSetDefaultRolloff range int2dB(0)
+                                              * EN: mfn_vSetDefaultRolloff stores int2dB(0) */
     }
-    /* entiers 16.16 rangés dans SND_tdstRollOffParam (voir SND_fn_iInitSound et game.c) */
+    /* entiers 16.16 rangés dans SND_tdstRollOffParam (voir SND_fn_iInitSound et game.c)
+     * EN: 16.16 integers stored in SND_tdstRollOffParam (see SND_fn_iInitSound and game.c) */
     R3_CopyWord(&ulStart, &stRollOff.xStartDistance);
     R3_CopyWord(&ulEnd, &stRollOff.xEndDistance);
     p_st3D->xRollOffStart = (float)(ubiS32)ulStart / R3SND_C_xFixedOne;
     p_st3D->xRollOffEnd = (float)(ubiS32)ulEnd / R3SND_C_xFixedOne;
-    lFloor = stRollOff.ucFlag > 127 ? 127 : stRollOff.ucFlag;      /* int2dB (0x1f41d0) borne à 0..127 */
+    lFloor = stRollOff.ucFlag > 127 ? 127 : stRollOff.ucFlag;      /* int2dB (0x1f41d0) borne à 0..127
+                                                                    * EN: int2dB (0x1f41d0) clamps to 0..127 */
     p_st3D->xRollOffMinGain = lFloor == 0 ? 0.0f : __builtin_powf(10.0f, SND_g_a_xIntToDecibel[lFloor] / 20.0f);
 }
 
 /* lChannel : objet du canal (super-objet ou -1), de la taille d'un pointeur ; en ubiS32, l'adresse d'un canal des
- * lèvres (voix des cinématiques d'Intro_15) était tronquée puis déréférencée par fn_bObjectTypeAnimationPosition */
+ * lèvres (voix des cinématiques d'Intro_15) était tronquée puis déréférencée par fn_bObjectTypeAnimationPosition
+ * EN: lChannel: channel object (superobject or -1), pointer-sized; as ubiS32, the address of a lip channel
+ * (voices of the Intro_15 cinematics) was truncated then dereferenced by fn_bObjectTypeAnimationPosition */
 static void r3snd_vObject3D(r3snd_tdstType *p_stType, R3_intptr_t lObject, R3_intptr_t lChannel, R3SND_Voice3D *p_st3D)
 {
     r3snd_tdfnObjectVector p_fnPos = (r3snd_tdfnObjectVector)p_stType->a_p_fnRet[R3SND_C_lRetPosition];
@@ -1278,10 +1411,15 @@ static void r3snd_vObject3D(r3snd_tdstType *p_stType, R3_intptr_t lObject, R3_in
 
 /* ===================================================================================================== *
  * Requêtes de son
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Sound requests
  * ===================================================================================================== */
 
 /* PostponedPlay::fs_bPlay (0x1f3840) : l'original diffère le départ à la synchronisation suivante ; ici la voix
- * part tout de suite (l'état « en cours » est le même pour le jeu) */
+ * part tout de suite (l'état « en cours » est le même pour le jeu)
+ * EN: PostponedPlay::fs_bPlay (0x1f3840): the original defers the start to the next sync; here the voice starts
+ * right away (the "playing" state is the same for the game) */
 static int r3snd_bTrace(void);
 
 static ubiS32 r3snd_lPlay(r3snd_tdstType *p_stType, r3snd_tdstActor *p_stActor, r3snd_tdstExtra *p_stExtra,
@@ -1318,7 +1456,16 @@ static ubiS32 r3snd_lPlay(r3snd_tdstType *p_stType, r3snd_tdstActor *p_stActor, 
      * redemande ; le gestionnaire de thème (themeprog : SetNewTheme) fait alors un fondu et repart du début. Dans
      * l'original, les deux lectures partent ensemble à la synchronisation suivante (PostponedPlay) et l'ouverture ne
      * s'entend qu'une fois ; ici la première jouait pendant la fin du chargement (~1 s) : ouverture entendue deux
-     * fois (intro_10). Un thème redemandé plus tard (après une mort…) repart, comme dans l'original. */
+     * fois (intro_10). Un thème redemandé plus tard (après une mort…) repart, comme dans l'original.
+     *
+     * EN: Port: a theme requested again on the same channel less than 2 s after it started keeps the instance that
+     * is
+     * playing (its handle is returned). At the start of a level, fn_vInitLevelLoop starts the ambient theme, then
+     * the
+     * level AI requests it again; the theme manager (themeprog: SetNewTheme) then does a fade and starts over. In
+     * the original, both playbacks start together at the next sync (PostponedPlay) and the opening is heard only
+     * once; here the first one played during the end of loading (~1 s): opening heard twice (intro_10). A theme
+     * requested again later (after a death…) restarts, as in the original. */
     if (p_stEvent->stInfo.bIsTheme) {
         r3snd_tdstInstance *p_stOld;
         uint64_t ullNow = R3SYS_TimeMonotonicUs();
@@ -1351,14 +1498,16 @@ static ubiS32 r3snd_lPlay(r3snd_tdstType *p_stType, r3snd_tdstActor *p_stActor, 
     return p_stInstance->lHandle;
 }
 
-/* 0x1e3950 : retient le thème musical (événement « jouer » dont la ressource est un thème) */
+/* 0x1e3950 : retient le thème musical (événement « jouer » dont la ressource est un thème)
+ * EN: remembers the music theme ("play" event whose resource is a theme) */
 static void r3snd_vStoreCurrentTheme(r3snd_tdstEvent *p_stEvent)
 {
     if (p_stEvent != NULL && p_stEvent->stData.lType == R3SND_EVT_PLAY && p_stEvent->stInfo.bIsTheme)
         SND_g_hCurrentTheme = (SND_tduRefEvt)(uintptr_t)p_stEvent;
 }
 
-/* R3_SOUND_TRACE=1 : chaque requête (événement, type d'objet sonore, objet, canal, résultat) sur la sortie */
+/* R3_SOUND_TRACE=1 : chaque requête (événement, type d'objet sonore, objet, canal, résultat) sur la sortie
+ * EN: R3_SOUND_TRACE=1: each request (event, sound object type, object, channel, result) on the output */
 char *getenv(const char *szName);
 static int r3snd_bTrace(void)
 {
@@ -1378,7 +1527,12 @@ static ubiS32 r3snd_lSendRequest(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32
  * lType : type d'objet sonore (SND_g_lObjectType…) ; hEvent : événement (pointeur rendu par
  * SND_fn_pstGetBlockEventFromId, éventuellement réduit à 32 bits) ; p_fnEnd : appelée avec la poignée à la fin.
  * Rend la poignée du son (>= 2), 1 pour un événement d'arrêt exécuté, -2 sinon ; la retient dans
- * SND_g_lCurrentSoundHandle (sauf si la section du module est occupée). */
+ * SND_g_lCurrentSoundHandle (sauf si la section du module est occupée).
+ *
+ * EN: sound request. lObject: sound object (superobject, -1: none); lVoice: channel object (-1); lType: sound
+ * object type (SND_g_lObjectType…); hEvent: event (pointer returned by SND_fn_pstGetBlockEventFromId, possibly
+ * reduced to 32 bits); p_fnEnd: called with the handle at the end. Returns the sound handle (>= 2), 1 for an
+ * executed stop event, -2 otherwise; keeps it in SND_g_lCurrentSoundHandle (unless the module section is busy). */
 ubiS32 SND_fn_s32SendRequestSound(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType, void *hEvent, ubiS32 lPriority,
                                   void (*p_fnEnd)(ubiS32))
 {
@@ -1416,7 +1570,8 @@ static ubiS32 r3snd_lSendRequest(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32
     switch (p_stEvent->stData.lType) {
     case R3SND_EVT_STOP_ALL:
         SND_fn_vKillAllObjectTypeSound(R3SND_C_lAll);
-        R3SND_StopAll();                     /* et le thème (ReInit du gestionnaire de thème) */
+        R3SND_StopAll();                     /* et le thème (ReInit du gestionnaire de thème)
+                                              * EN: and the theme (ReInit of the theme manager) */
         lResult = 1;
         break;
     case R3SND_EVT_STOP:
@@ -1431,7 +1586,8 @@ static ubiS32 r3snd_lSendRequest(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32
     case 0: case 2: case 3: case 4: case 6: {
         SND_tdstSoundSemaphore *p_stSem = NULL;
 
-        /* sémaphore de l'événement : créé au besoin, maximum forcé à 1 */
+        /* sémaphore de l'événement : créé au besoin, maximum forcé à 1
+         * EN: event semaphore: created if needed, maximum forced to 1 */
         if (p_stEvent->stData.xSemaphore != 0.0f)
             p_stSem = mfn_poAddSoundSemaphore__19CSoundSemaphoreContFll(r3snd_aucSemaphoreCont,
                                                                         (ubiS32)p_stEvent->stData.xSemaphore, 1);
@@ -1463,7 +1619,8 @@ done:
     return lResult;
 }
 
-/* 0x1e3380 : requête limitée par le sémaphore lSemaphore (refusée s'il est plein) */
+/* 0x1e3380 : requête limitée par le sémaphore lSemaphore (refusée s'il est plein)
+ * EN: request limited by semaphore lSemaphore (refused if it is full) */
 ubiS32 SND_fn_s32SendRequestSemaphoreSound(ubiS32 lSemaphore, R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType,
                                            void *hEvent, ubiS32 lPriority, void (*p_fnEnd)(ubiS32))
 {
@@ -1487,7 +1644,8 @@ ubiS32 SND_fn_s32SendRequestSemaphoreSound(ubiS32 lSemaphore, R3_intptr_t lObjec
     return lHandle;
 }
 
-/* 0x1e3270 : jingle sur la ligne lLine (réduite de moitié tant qu'il joue) */
+/* 0x1e3270 : jingle sur la ligne lLine (réduite de moitié tant qu'il joue)
+ * EN: jingle on line lLine (reduced by half while it plays) */
 ubiS32 SND_fn_s32SendRequestJingle(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32 lType, void *hEvent, ubiS32 lPriority,
                                    void (*p_fnEnd)(ubiS32), ubiS32 lLine)
 {
@@ -1503,7 +1661,9 @@ ubiS32 SND_fn_s32SendRequestJingle(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS
 }
 
 /* 0x1e2d50, 0x1e2a40, 0x1e2a00, 0x1e28c0, 0x1e1380 : fonctions vides dans le portage Mac (volume d'un événement,
- * effet Doppler, stéréo, fondu de la musique, dossier du logiciel) */
+ * effet Doppler, stéréo, fondu de la musique, dossier du logiciel)
+ * EN: empty functions in the Mac port (volume of an event,
+ * Doppler effect, stereo, music fade, software directory) */
 void SND_fn_vChangeVolumeSound(R3_intptr_t lObject, ubiS32 lEvent, ubiS32 lType, ubiS32 lVolume)
 {
     (void)lObject; (void)lEvent; (void)lType; (void)lVolume;
@@ -1514,7 +1674,9 @@ void SND_fn_vSetMusicFadeOut(MTH_tdxReal xFadeOut) { (void)xFadeOut; }
 void SND_fn_vSetSoftDirectory(const char *szPath) { (void)szPath; }
 
 /* 0x1e3810 : met de côté le thème en cours s'il joue encore sur le canal « sans objet » du type ambiance ;
- * sinon l'oublie */
+ * sinon l'oublie
+ * EN: sets aside the current theme if it is still playing on the "no object" channel of the ambient type; otherwise
+ * forgets it */
 void SND_fn_vSaveLastTheme(void)
 {
     r3snd_tdstEvent *p_stTheme;
@@ -1541,7 +1703,8 @@ void SND_fn_vSaveLastTheme(void)
         SND_g_hCurrentTheme = 0;
 }
 
-/* Sons finis : retirés de leur canal (fonction de fin appelée) ; positions 3D mises à jour */
+/* Sons finis : retirés de leur canal (fonction de fin appelée) ; positions 3D mises à jour
+ * EN: Finished sounds: removed from their channel (end function called); 3D positions updated */
 static void r3snd_vSynchroActors(void)
 {
     r3snd_tdstType *p_stType;
@@ -1578,14 +1741,20 @@ static void r3snd_vSynchroActors(void)
 
 /* Marqueurs : phonème de la voix (SND_g_cLastMarker, lèvres), marqueurs musicaux (emplacements du jeu).
  * AI_tdstMusicMarkerSlot (src/ai_fn1/ai_fn1.h, dont les déclarations SND_ diffèrent de celles de ce fichier) : 40
- * octets dans les données, 48 en natif (copie du chargeur) */
+ * octets dans les données, 48 en natif (copie du chargeur)
+ * EN: Markers: voice phoneme (SND_g_cLastMarker, lips), music markers (game slots).
+ * AI_tdstMusicMarkerSlot (src/ai_fn1/ai_fn1.h, whose SND_ declarations differ from those of this file): 40
+ * bytes in the data, 48 in native (loader copy) */
 typedef struct AI_tdstMusicMarkerSlot {
-    char szName[0x20];                        /* +0x00 nom de l'emplacement (préfixe des marqueurs) */
-    char *szMarker;                           /* +0x20 tampon : dernier marqueur reçu */
-    ubiS32 lSize;                             /* +0x24 taille du tampon */
+    char szName[0x20];                        /* +0x00 nom de l'emplacement (préfixe des marqueurs)
+                                               * EN: +0x00 slot name (marker prefix) */
+    char *szMarker;                           /* +0x20 tampon : dernier marqueur reçu
+                                               * EN: +0x20 buffer: last marker received */
+    ubiS32 lSize;                             /* +0x24 taille du tampon | EN: +0x24 buffer size */
 } AI_tdstMusicMarkerSlot;
 
-/* R3_TRACE_MARKERS=1 : phonèmes et marqueurs musicaux reçus, état des emplacements */
+/* R3_TRACE_MARKERS=1 : phonèmes et marqueurs musicaux reçus, état des emplacements
+ * EN: R3_TRACE_MARKERS=1: phonemes and music markers received, state of the slots */
 static int r3snd_bTraceMarkers(void)
 {
     static int iTrace = -1;
@@ -1598,7 +1767,8 @@ static int r3snd_bTraceMarkers(void)
     return iTrace;
 }
 
-/* strnicmp de la bibliothèque C du portage Mac (MSL) : comparaison sans casse (ASCII) des n premiers caractères */
+/* strnicmp de la bibliothèque C du portage Mac (MSL) : comparaison sans casse (ASCII) des n premiers caractères
+ * EN: strnicmp of the Mac port's C library (MSL): case-insensitive (ASCII) comparison of the first n characters */
 static int r3snd_iStrnicmp(const char *szA, const char *szB, R3_size_t ulSize)
 {
     for (; ulSize > 0; ulSize--, szA++, szB++) {
@@ -1616,11 +1786,13 @@ static int r3snd_iStrnicmp(const char *szA, const char *szB, R3_size_t ulSize)
     return 0;
 }
 
-/* Tampon d'un emplacement : vidé, puis reçoit le marqueur (taille − 1 caractères au plus, strncpy) */
+/* Tampon d'un emplacement : vidé, puis reçoit le marqueur (taille − 1 caractères au plus, strncpy)
+ * EN: Buffer of a slot: cleared, then receives the marker (size − 1 characters at most, strncpy) */
 static void r3snd_vFillMusicMarkerSlot(AI_tdstMusicMarkerSlot *p_stSlot, const char *szMarker)
 {
     if (p_stSlot->szMarker == NULL || p_stSlot->lSize <= 0)
-        return;                               /* écart : l'original écrirait quand même (aucun cas dans les données) */
+        return;                               /* écart : l'original écrirait quand même (aucun cas dans les données)
+                                               * EN: deviation: the original would write anyway (no case in the data) */
     memset(p_stSlot->szMarker, 0, (R3_size_t)p_stSlot->lSize);
     strncpy(p_stSlot->szMarker, szMarker, (R3_size_t)(p_stSlot->lSize - 1));
 }
@@ -1628,7 +1800,11 @@ static void r3snd_vFillMusicMarkerSlot(AI_tdstMusicMarkerSlot *p_stSlot, const c
 /* 0x1e6ab0 CMusicMarkerNotifTarget::fv_vVarChanged : sMarker du Themeactor vient de recevoir szMarker (à chaque
  * affectation, même valeur comprise : CStringVar ne compare pas). Emplacements 0 à n−2 : tampon rempli si le nom de
  * l'emplacement est un préfixe du marqueur (strnicmp sur la longueur du nom ; nom vide : toujours) ; le dernier
- * emplacement reçoit toujours le marqueur. Sans emplacements (pointeur nul) : rien. */
+ * emplacement reçoit toujours le marqueur. Sans emplacements (pointeur nul) : rien.
+ * EN: CMusicMarkerNotifTarget::fv_vVarChanged: sMarker of the Themeactor has just received szMarker (at each
+ * assignment, even of the same value: CStringVar does not compare). Slots 0 to n−2: buffer filled if the slot
+ * name is a prefix of the marker (strnicmp over the length of the name; empty name: always); the last slot
+ * always receives the marker. Without slots (null pointer): nothing. */
 static void r3snd_vMusicMarkerChanged(const char *szMarker)
 {
     AI_tdstMusicMarkerSlot *a_stSlots = (AI_tdstMusicMarkerSlot *)SND_g_p_stMusicMarkerSlots;
@@ -1637,7 +1813,8 @@ static void r3snd_vMusicMarkerChanged(const char *szMarker)
     if (a_stSlots == NULL)
         return;
     if (lNb <= 0)
-        return;                               /* écart : l'original écrit l'emplacement −1 (hors du tableau) */
+        return;                               /* écart : l'original écrit l'emplacement −1 (hors du tableau)
+                                               * EN: deviation: the original writes slot −1 (outside the array) */
     for (i = 0; i < lNb - 1; i++) {
         const char *szName = a_stSlots[i].szName;
         R3_size_t ulLen = 0;
@@ -1676,7 +1853,9 @@ static void r3snd_vPollMarkers(void)
 }
 
 /* 0x1e2a80 : synchronisation d'une image (début de fn_vEngine) : micros, sons des acteurs, sémaphores, jingles,
- * puis le dorsal ; sautée si la section du module est occupée */
+ * puis le dorsal ; sautée si la section du module est occupée
+ * EN: sync of one frame (start of fn_vEngine): microphones, actor sounds, semaphores, jingles, then the backend;
+ * skipped if the module section is busy */
 void SND_fn_vSynchroSound(void)
 {
     if (!r3snd_bTryEnter())
@@ -1695,15 +1874,21 @@ void SND_fn_vSynchroSound(void)
     r3snd_vLeave();
 }
 
-/* 0x1f3440 : requêtes différées vidées (aucune ici : les voix partent à la requête) */
+/* 0x1f3440 : requêtes différées vidées (aucune ici : les voix partent à la requête)
+ * EN: deferred requests flushed (none here: voices start at the request) */
 void fs_vEmpty__13PostponedPlayFv(void) {}
 
 /* ===================================================================================================== *
  * Initialisation, données, banques
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Initialization, data, banks
  * ===================================================================================================== */
 
 /* Langue des voix d'après le code du portage Mac (même table que PLD_fn_vLoadFix : 00 et 99 anglais, 01 français,
- * 02 allemand, 03 italien, 06 espagnol) */
+ * 02 allemand, 03 italien, 06 espagnol)
+ * EN: Voice language from the Mac port's code (same table as PLD_fn_vLoadFix: 00 and 99 English, 01 French,
+ * 02 German, 03 Italian, 06 Spanish) */
 const char *R3_szLanguageCode(void);
 static const char *r3snd_szVoiceLanguage(const char *szCode)
 {
@@ -1716,7 +1901,9 @@ static const char *r3snd_szVoiceLanguage(const char *szCode)
 }
 
 /* 0x1db640 : une seule fois : sortie 44,1 kHz stéréo 16 bits, atténuation par défaut (8 et 64 en 16.16 ;
- * l'original les relit dans dll\SND_CPA.INI, [Options] SXD_DIST_SATUR et SXD_DIST_BACK) ; rend 3 */
+ * l'original les relit dans dll\SND_CPA.INI, [Options] SXD_DIST_SATUR et SXD_DIST_BACK) ; rend 3
+ * EN: only once: output 44.1 kHz stereo 16-bit, default rolloff (8 and 64 in 16.16; the original rereads them from
+ * dll\SND_CPA.INI, [Options] SXD_DIST_SATUR and SXD_DIST_BACK); returns 3 */
 ubiS32 SND_fn_iInitSound(const void *p_stInit)
 {
     R3SND_InitParams stParams;
@@ -1742,19 +1929,20 @@ ubiS32 SND_fn_iInitSound(const void *p_stInit)
     return SND_C_iSoundOk;
 }
 
-/* 0x28fab0 (CL2PCCoreMgr) : arrêt du moteur */
+/* 0x28fab0 (CL2PCCoreMgr) : arrêt du moteur | EN: (CL2PCCoreMgr): engine shutdown */
 void fs_vDesInit__Q24usnd12CL2PCCoreMgrFv(void)
 {
     R3SND_Shutdown();
 }
 
-/* 0x28fa50 (CL2PCCoreMgr) : applique tout de suite les changements (pause, reprise) */
+/* 0x28fa50 (CL2PCCoreMgr) : applique tout de suite les changements (pause, reprise)
+ * EN: (CL2PCCoreMgr): applies the changes right away (pause, resume) */
 void fs_vUpdate__Q24usnd12CL2PCCoreMgrFv(void)
 {
     R3SND_Update();
 }
 
-/* 0x1e1760 : dossier de données sonores ajouté */
+/* 0x1e1760 : dossier de données sonores ajouté | EN: sound data directory added */
 ubiU8 SND_fn_bAddDataDirectory(const char *szDirectory)
 {
     if (szDirectory == NULL)
@@ -1763,14 +1951,15 @@ ubiU8 SND_fn_bAddDataDirectory(const char *szDirectory)
     return 1;
 }
 
-/* 0x1e13c0 : dossiers oubliés, « . » remis */
+/* 0x1e13c0 : dossiers oubliés, « . » remis | EN: directories forgotten, "." restored */
 void SND_fn_vPurgeDataDirectory(void)
 {
     R3SND_ClearDataDirectories();
     R3SND_AddDataDirectory(".");
 }
 
-/* 0x1dfee0 : début d'un chargement (index du projet « Rayman3 ») */
+/* 0x1dfee0 : début d'un chargement (index du projet « Rayman3 »)
+ * EN: start of a loading (index of the "Rayman3" project) */
 ubiU8 SND_fn_bInitDataLoadSnd(const char *szName)
 {
     return (ubiU8)(R3SND_BeginDataLoad(szName) != 0);
@@ -1782,13 +1971,14 @@ ubiU8 SND_fn_bLoadBank(const char *szBank)
     return (ubiU8)(R3SND_LoadBank(szBank) != 0);
 }
 
-/* 0x1db930 : fin du chargement des banques (l'original vide aussi cache et index du chargeur) */
+/* 0x1db930 : fin du chargement des banques (l'original vide aussi cache et index du chargeur)
+ * EN: end of bank loading (the original also empties the loader's cache and index) */
 void SND_fn_vFinishLoad(const char *szBank)
 {
     R3SND_FinishLoad(szBank);
 }
 
-/* 0x1de650 : banque déchargée ; caches vidés et thème oublié */
+/* 0x1de650 : banque déchargée ; caches vidés et thème oublié | EN: bank unloaded; caches emptied and theme forgotten */
 ubiU8 SND_fn_bUnloadBank(const char *szBank)
 {
     ubiU8 bDone = (ubiU8)(R3SND_UnloadBank(szBank) != 0);
@@ -1798,7 +1988,8 @@ ubiU8 SND_fn_bUnloadBank(const char *szBank)
     return bDone;
 }
 
-/* 0x21e950, 0x21c020 (CIdObjLoader) : cache vidé (fin du chargement), index effacé (rien de plus ici) */
+/* 0x21e950, 0x21c020 (CIdObjLoader) : cache vidé (fin du chargement), index effacé (rien de plus ici)
+ * EN: (CIdObjLoader): cache emptied (end of loading), index cleared (nothing more here) */
 void fv_FlushCache__Q24usnd12CIdObjLoaderFv(void *pThis)
 {
     (void)pThis;
@@ -1812,7 +2003,10 @@ void f_vClearIndex__Q24usnd12CIdObjLoaderFv(void *pThis)
 
 /* 0x19dd00 — volumes par défaut des lignes et des options. L'original demande à CMacGame (méthode virtuelle 13,
  * code « nomu ») si la musique est coupée : ici le réglage « NoMusic » des préférences. Musique et voix à 0 dans
- * ce cas, sinon 90 et 127 ; bruitages, ambiance et menu à 90 ; volume des vidéos = bruitages. */
+ * ce cas, sinon 90 et 127 ; bruitages, ambiance et menu à 90 ; volume des vidéos = bruitages.
+ * EN: default volumes of lines and options. The original asks CMacGame (virtual method 13, code "nomu") whether
+ * music is turned off: here the "NoMusic" preferences setting. Music and voices at 0 in that case, otherwise 90
+ * and 127; sound effects, ambience and menu at 90; video volume = sound effects. */
 void fn_vInitDefaultValuesForSoundVolumes(void)
 {
     R3_CString stName;
@@ -1843,7 +2037,9 @@ void fn_vInitDefaultValuesForSoundVolumes(void)
 
 
 /* Volume du son des films (port/video/r3_video.h), en dB : réglage « bruitages » du jeu, rangé ×206 par
- * VIDSPE_fn_vSetVideoSoundVolume (src/vid/vid.c), converti par la table du son du jeu ; rend aussi la valeur brute */
+ * VIDSPE_fn_vSetVideoSoundVolume (src/vid/vid.c), converti par la table du son du jeu ; rend aussi la valeur brute
+ * EN: Movie sound volume (port/video/r3_video.h), in dB: the game's "sound effects" setting, stored ×206 by
+ * VIDSPE_fn_vSetVideoSoundVolume (src/vid/vid.c), converted by the game's sound table; also returns the raw value */
 float R3GLUE_xVideoVolumeDb(uint32_t *p_ulRaw)
 {
     extern VIDSPE_tdstPlayer VIDSPE_g_stPlayer;

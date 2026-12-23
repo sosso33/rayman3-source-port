@@ -13,6 +13,21 @@
  *   points  : uTF (facteur de texture), uFogC (couleur du brouillard), uFogP (début, fin, densité, référence du
  *             test alpha 0 à 255), uClip (bornes gauche et droite en points de la bande gardée, clé bClipX),
  *             échantillonneurs uTex0 à uTex3 (TEXUNIT0 à 3).
+ *
+ * EN: port/render/gxm/r3_gxm_shaders.c — Cg shaders of the GXM backend: writing according to the key, compilation on
+ * the console (libshacccg.suprx), cache on the memory card. See r3_gxm.h.
+ *
+ * Uniform conventions (filled in by r3_render_gxm.c):
+ *   vertices: uWVP[4], uWV[4] (world × view × projection, world × view: rows, row vector like Direct3D),
+ *             uNrm[3] (rows of the inverse transpose of world × view 3×3), uPix (1/width, −1/height of the
+ *             viewport, abscissa factor, 0), uVp (x, y, width, height of the viewport),
+ *             uTMs[4] (texture matrix of stage s), uMat[5] (diffuse, ambient, specular (w: power),
+ *             emissive, global ambient), uL[7 × n] (per light: diffuse, specular, ambient, position in camera
+ *             space, direction (spot: normalized, forward; directional: toward the light)
+ *             and range in w, attenuations 0, 1, 2, (cos θ/2, cos φ/2, falloff)), uFog (start, end, density);
+ *   pixels  : uTF (texture factor), uFogC (fog color), uFogP (start, end, density, alpha test reference 0 to
+ *             255), uClip (left and right bounds in pixels of the kept band, key bClipX), samplers uTex0 to
+ *             uTex3 (TEXUNIT0 to 3).
  */
 #include <stdarg.h>
 #include <stdio.h>
@@ -26,7 +41,7 @@
 #include <psp2/kernel/modulemgr.h>
 #include <psp2/shacccg.h>
 
-/* ---- écriture du source ---- */
+/* ---- écriture du source ---- | EN: ---- writing the source ---- */
 typedef struct {
     char *p;
     size_t n, cap;
@@ -51,7 +66,8 @@ static int r3g_lDims(uint8_t eType)
          : eType == R3REN_TYPE_COLOR ? 4 : 0;
 }
 
-/* Jeu de coordonnées n complété comme Direct3D avant une matrice : (u, 1, 0, 0), (u, v, 1, 0), (u, v, w, 1) */
+/* Jeu de coordonnées n complété comme Direct3D avant une matrice : (u, 1, 0, 0), (u, v, 1, 0), (u, v, w, 1)
+ * EN: Coordinate set n completed like Direct3D before a matrix: (u, 1, 0, 0), (u, v, 1, 0), (u, v, w, 1) */
 static void r3g_vTexSet(r3g_tdstText *t, const R3G_VsKey *k, int n)
 {
     int d = n < 4 ? r3g_lDims(k->a8_ucAttr[R3REN_ATTR_TEXCOORD0 + n]) : 0;
@@ -64,7 +80,8 @@ static void r3g_vTexSet(r3g_tdstText *t, const R3G_VsKey *k, int n)
     }
 }
 
-/* Couleur de matériau : couleur du sommet si COLORVERTEX et la source la désigne (et le sommet l'a) */
+/* Couleur de matériau : couleur du sommet si COLORVERTEX et la source la désigne (et le sommet l'a)
+ * EN: Material color: vertex color if COLORVERTEX and the source designates it (and the vertex has it) */
 static const char *r3g_szMat(const R3G_VsKey *k, int iWhich, const char *szMat)
 {
     int src = k->a4_ucMatSrc[iWhich];
@@ -129,7 +146,8 @@ size_t R3G_ulWriteVertexSource(const R3G_VsKey *k, char *szOut, size_t ulSize)
     r3g_vPut(&t, "    float4 dif = vd, spe = vs;\n");
     r3g_vPut(&t, "    float3 ep = float3(0.0, 0.0, 0.0), en = float3(0.0, 0.0, 0.0);\n");
     if (k->bPre) {
-        /* x, y en points de la cible (centres aux coordonnées entières), z dans [0, 1], 1/w */
+        /* x, y en points de la cible (centres aux coordonnées entières), z dans [0, 1], 1/w
+         * EN: x, y in target pixels (centers at integer coordinates), z in [0, 1], 1/w */
         if (r3g_lDims(k->a8_ucAttr[R3REN_ATTR_POSITION]) >= 4)
             r3g_vPut(&t, "    float w = aPos.w != 0.0 ? 1.0 / aPos.w : 1.0;\n");
         else
@@ -138,7 +156,8 @@ size_t R3G_ulWriteVertexSource(const R3G_VsKey *k, char *szOut, size_t ulSize)
                      "    nd.y = -nd.y;\n"
                      "    oPos = float4(nd * w, aPos.z * w, w);\n");
     } else {
-        /* toujours la même expression : les passes multiples du jeu (ZFUNC EQUAL) redessinent la même géométrie */
+        /* toujours la même expression : les passes multiples du jeu (ZFUNC EQUAL) redessinent la même géométrie
+         * EN: always the same expression: the game's multiple passes (ZFUNC EQUAL) redraw the same geometry */
         r3g_vPut(&t, "    float4 p = float4(aPos.xyz, 1.0);\n"
                      "    oPos = p.x * uWVP[0] + p.y * uWVP[1] + p.z * uWVP[2] + uWVP[3];\n"
                      "    oPos.xy += oPos.w * uPix.xy;\n");
@@ -224,7 +243,7 @@ size_t R3G_ulWriteVertexSource(const R3G_VsKey *k, char *szOut, size_t ulSize)
     return t.n;
 }
 
-/* Argument d'un étage (D3DTA_… et modificateurs) */
+/* Argument d'un étage (D3DTA_… et modificateurs) | EN: Argument of a stage (D3DTA_… and modifiers) */
 static void r3g_vArg(r3g_tdstText *t, int a)
 {
     static const char *const a6_sz[6] = {"vDif", "cur", "tex", "uTF", "vSpe", "temp"};
@@ -237,7 +256,8 @@ static void r3g_vArg(r3g_tdstText *t, int a)
         r3g_vPut(t, ")");
 }
 
-/* Résultat d'une opération D3DTOP_… sur A1, A2, A0 (déjà déclarés) */
+/* Résultat d'une opération D3DTOP_… sur A1, A2, A0 (déjà déclarés)
+ * EN: Result of a D3DTOP_… operation on A1, A2, A0 (already declared) */
 static void r3g_vOp(r3g_tdstText *t, int o)
 {
     switch (o) {
@@ -263,7 +283,8 @@ static void r3g_vOp(r3g_tdstText *t, int o)
     case 24: r3g_vPut(t, "saturate(4.0 * dot(A1.rgb - 0.5, A2.rgb - 0.5)).xxxx"); break;
     case 25: r3g_vPut(t, "A0 + A1 * A2"); break;
     case 26: r3g_vPut(t, "lerp(A2, A1, A0)"); break;
-    default: r3g_vPut(t, "A1"); break;   /* PREMODULATE, BUMPENVMAP… : jamais demandées par le jeu */
+    default: r3g_vPut(t, "A1"); break;   /* PREMODULATE, BUMPENVMAP… : jamais demandées par le jeu
+                                          * EN: PREMODULATE, BUMPENVMAP…: never requested by the game */
     }
 }
 
@@ -299,13 +320,17 @@ size_t R3G_ulWriteFragmentSource(const R3G_FsKey *k, char *szOut, size_t ulSize)
     if (k->bClipX)
         r3g_vPut(&t, ",\n    uniform float4 uClip");
     r3g_vPut(&t, ",\n    uniform float4 uTF, uniform float4 uFogC, uniform float4 uFogP) : COLOR\n{\n");
-    if (k->bClipX)   /* découpe précise au point (celle du matériel va par carrés de 32) */
+    if (k->bClipX)   /* découpe précise au point (celle du matériel va par carrés de 32)
+                      * EN: pixel-precise clipping (the hardware one works in squares of 32) */
         r3g_vPut(&t, "    if (vWpos.x < uClip.x || vWpos.x >= uClip.y)\n        discard;\n");
     if (k->ucNbStages > 0 && k->a4_4_ucColor[0][0] >= R3REN_TOP_XBOX_EDGE2 &&
         k->a4_4_ucColor[0][0] <= R3REN_TOP_XBOX_NEGATIVE) {
         /* Filtres d'écran de la Xbox (opérations du portage 200 à 203 sur l'étage 0, r3_render.h ; même calcul que
          * r3_fixed.frag) : les 4 étages lisent la même image ; luminance 0,3 / 0,59 / 0,11, intermédiaires bornés à
-         * [-1, 1] comme les registres du ps.1.1 */
+         * [-1, 1] comme les registres du ps.1.1
+         * EN: Xbox screen filters (port operations 200 to 203 on stage 0, r3_render.h; same computation as
+         * r3_fixed.frag): the 4 stages read the same image; luminance 0.3 / 0.59 / 0.11, intermediates clamped to
+         * [-1, 1] like the ps.1.1 registers */
         int f = k->a4_4_ucColor[0][0];
         for (int s = 0; s < 4; s++)
             if (k->ucTexOut & (1 << s))
@@ -333,7 +358,8 @@ size_t R3G_ulWriteFragmentSource(const R3G_FsKey *k, char *szOut, size_t ulSize)
         r3g_vPut(&t, "    {\n");
         if (k->ucTexOut & (1 << s)) {
             int n = k->a4_ucProjN[s];
-            if (n > 1)   /* D3DTTFF_PROJECTED : division par la dernière coordonnée */
+            if (n > 1)   /* D3DTTFF_PROJECTED : division par la dernière coordonnée
+                          * EN: D3DTTFF_PROJECTED: division by the last coordinate */
                 r3g_vPut(&t, "        float q = vT%d.%c;\n        tex = tex2D(uTex%d, vT%d.xy / (q != 0.0 ? q : 1.0));\n",
                          s, n == 2 ? 'y' : n == 3 ? 'z' : 'w', s, s);
             else
@@ -377,15 +403,16 @@ const char R3G_szClearVertex[] =
     "{\n    oPos = float4(aPos, uClear.x, 1.0);\n}\n";
 const char R3G_szClearFragment[] =
     "float4 main(uniform float4 uColor) : COLOR\n{\n    return uColor;\n}\n";
-/* Recopie de l'image (R3REN_CopyBackbuffer) : position normalisée et coordonnées de texture, lecture au point */
+/* Recopie de l'image (R3REN_CopyBackbuffer) : position normalisée et coordonnées de texture, lecture au point
+ * EN: Image copy (R3REN_CopyBackbuffer): normalized position and texture coordinates, point sampling */
 const char R3G_szCopyVertex[] =
     "void main(float2 aPos : POSITION, float2 aTex : TEXCOORD0, out float4 oPos : POSITION, out float2 oTex : TEXCOORD0)\n"
     "{\n    oPos = float4(aPos, 0.5, 1.0);\n    oTex = aTex;\n}\n";
 const char R3G_szCopyFragment[] =
     "float4 main(float2 vTex : TEXCOORD0, uniform sampler2D uTex : TEXUNIT0) : COLOR\n{\n    return tex2D(uTex, vTex);\n}\n";
 
-/* ---- compilation et cache ---- */
-static int r3g_iCompiler = -1;   /* -1 inconnu, 0 absent, 1 chargé */
+/* ---- compilation et cache ---- | EN: ---- compilation and cache ---- */
+static int r3g_iCompiler = -1;   /* -1 inconnu, 0 absent, 1 chargé | EN: -1 unknown, 0 absent, 1 loaded */
 static uint32_t r3g_ulCompiled, r3g_ulFromCache;
 static double r3g_dCompileMs;
 
@@ -425,7 +452,8 @@ static uint64_t r3g_ullHash(const char *p, size_t n, uint64_t h)
     return h;
 }
 
-/* Source unique d'une compilation : le compilateur le demande par son nom */
+/* Source unique d'une compilation : le compilateur le demande par son nom
+ * EN: Single source of a compilation: the compiler requests it by its name */
 static SceShaccCgSourceFile r3g_stSource;
 static SceShaccCgSourceFile *r3g_p_stOpen(const char *szName, const SceShaccCgSourceLocation *p_stFrom,
                                           const SceShaccCgCompileOptions *p_stOptions, const char **p_szError)
@@ -450,9 +478,11 @@ void *R3G_p_vCompile(const char *szSource, size_t ulLen, int bFragment)
     R3SYS_File *f;
     void *p_vProgram = NULL;
     uint64_t t0;
-    /* cache : le nom est le hachage du source (et du profil) */
+    /* cache : le nom est le hachage du source (et du profil)
+     * EN: cache: the name is the hash of the source (and of the profile) */
     r3g_vCachePath(szPath, sizeof szPath, ullHash, getenv("R3_GXM_SRC") != NULL);
-    if (getenv("R3_GXM_SRC") != NULL) {        /* mise au point : source à côté du programme (<hachage>.gxp.cg) */
+    if (getenv("R3_GXM_SRC") != NULL) {        /* mise au point : source à côté du programme (<hachage>.gxp.cg)
+                                                * EN: debugging: source next to the program (<hash>.gxp.cg) */
         char szSrc[620];
         R3SYS_File *o;
         snprintf(szSrc, sizeof szSrc, "%s.cg", szPath);

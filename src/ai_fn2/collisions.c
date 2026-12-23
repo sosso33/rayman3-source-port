@@ -1,6 +1,8 @@
 /*
  * collisions.c — fonctions de l'IA sur les collisions : valeurs de communication de l'ensemble de collision
  * (type, acteur, vecteur, réel du collisionneur), lancer de rayon avec normale du point touché.
+ * EN: collisions.c — AI functions on collisions: communication values of the collision set (type, actor,
+ * vector, float of the collider), ray cast with the normal of the hit point.
  */
 #include "ai_fn2.h"
 #include "../platform/r3_port.h"
@@ -9,9 +11,11 @@
 #define AI_C_eFuncColliderActor 294
 #define AI_C_eFuncColliderVector 295
 #define AI_C_eFuncColliderReal 296
-#define AI_C_ulSOTypeActor 2                  /* super-objet d'un perso */
-#define AI_C_lCollideRayDoneFlags 64          /* valeur rangée dans AI_g_lMiscNo95 après un lancer (supposé) */
-#define AI_C_uwErmBadFunctionId 39            /* erreur de l'IA : identifiant de fonction inattendu (supposé) */
+#define AI_C_ulSOTypeActor 2                  /* super-objet d'un perso | EN: superobject of a character */
+#define AI_C_lCollideRayDoneFlags 64          /* valeur rangée dans AI_g_lMiscNo95 après un lancer (supposé)
+                                               * EN: value stored in AI_g_lMiscNo95 after a cast (assumed) */
+#define AI_C_uwErmBadFunctionId 39            /* erreur de l'IA : identifiant de fonction inattendu (supposé)
+                                               * EN: AI error: unexpected function identifier (assumed) */
 
 ubiU8 fn_ucCollSetGetColliderType(tdstCollSet *p_stCollSet);
 HIE_tdstSuperObject *fn_stCollSetGetColliderActor(tdstCollSet *p_stCollSet, ubiS16 wIndex);
@@ -29,7 +33,9 @@ extern ubiU32 AI_g_ulCollideRayDone;
 extern ubiU32 INT_g_ulFaceIdentifierMask;
 
 /* 0x43d80 — fonctions 293 à 296 : type, acteur (objet moteur d'un perso), vecteur et réel du collisionneur
- * d'indice donné, dans l'ensemble de collision du perso de l'ultra-opérateur (valeurs nulles sans ensemble) */
+ * d'indice donné, dans l'ensemble de collision du perso de l'ultra-opérateur (valeurs nulles sans ensemble)
+ * EN: functions 293 to 296: type, actor (engine object of a character), vector and float of the collider of
+ * the given index, in the collision set of the ultra-operator's character (null values without a set) */
 tdstNodeInterpret *fn_p_stCollideCommunicationFunc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                    tdstGetSetParam *p_stParam)
 {
@@ -90,7 +96,9 @@ tdstNodeInterpret *fn_p_stCollideCommunicationFunc(HIE_tdstSuperObject *hSO, tds
 }
 
 /* Recopie le vecteur dans la globale s'il en diffère (une composante NaN compte comme différente) ; vrai si
- * elle a changé */
+ * elle a changé
+ * EN: Copies the vector into the global if it differs (a NaN component counts as different); true if it
+ * changed */
 static ubiU8 fn_bUpdateRayVector(MTH3D_tdstVector *p_stGlobal, MTH3D_tdstVector *p_stValue)
 {
     if (p_stGlobal->xX == p_stValue->xX && p_stGlobal->xY == p_stValue->xY && p_stGlobal->xZ == p_stValue->xZ)
@@ -102,7 +110,9 @@ static ubiU8 fn_bUpdateRayVector(MTH3D_tdstVector *p_stGlobal, MTH3D_tdstVector 
 }
 
 /* 0x426f0 — fonction : normale du point de collision du rayon (origine, direction, drapeaux, masque des faces) ;
- * le lancer n'est refait que si le rayon, l'heure ou les drapeaux ont changé, et jamais pendant une transition */
+ * le lancer n'est refait que si le rayon, l'heure ou les drapeaux ont changé, et jamais pendant une transition
+ * EN: function: normal of the ray's collision point (origin, direction, flags, face mask); the ray is cast
+ * again only if the ray, the time or the flags changed, and never during a transition */
 tdstNodeInterpret *fn_p_stGetCollisionWithCollideMaterial(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                           tdstGetSetParam *p_stParam)
 {
@@ -141,16 +151,22 @@ tdstNodeInterpret *fn_p_stGetCollisionWithCollideMaterial(HIE_tdstSuperObject *h
     return p_stNode;
 }
 
-#define AI_C_eFuncCollisionNormal 285         /* normale du point touché par le rayon */
-#define AI_C_eFuncObstacleNormal 286          /* normale du dernier obstacle de la caméra */
-#define AI_C_eFuncCollisionActor 287          /* perso touché par le rayon */
-#define AI_C_ulCollideRayDoneNoMask 2         /* AI_g_ulCollideRayDone : lancer sans masque de faces */
+#define AI_C_eFuncCollisionNormal 285         /* normale du point touché par le rayon
+                                               * EN: normal of the point hit by the ray */
+#define AI_C_eFuncObstacleNormal 286          /* normale du dernier obstacle de la caméra
+                                               * EN: normal of the camera's last obstacle */
+#define AI_C_eFuncCollisionActor 287          /* perso touché par le rayon | EN: character hit by the ray */
+#define AI_C_ulCollideRayDoneNoMask 2         /* AI_g_ulCollideRayDone : lancer sans masque de faces
+                                               * EN: AI_g_ulCollideRayDone: cast without a face mask */
 
 extern MTH3D_tdstVector CSH_g_stObstacleNormal;
-extern HIE_tdstSuperObject *AI_g_ulCollideRayResultB; /* super-objet touché par le rayon (supposé) */
+extern HIE_tdstSuperObject *AI_g_ulCollideRayResultB; /* super-objet touché par le rayon (supposé)
+                                                       * EN: superobject hit by the ray (assumed) */
 
 /* 0x42960 — fonctions 285 à 287 : lancer de rayon (origine, direction, drapeaux ; refait seulement si quelque
- * chose a changé), puis normale du point touché, normale de l'obstacle de la caméra, ou perso touché */
+ * chose a changé), puis normale du point touché, normale de l'obstacle de la caméra, ou perso touché
+ * EN: functions 285 to 287: ray cast (origin, direction, flags; redone only if something changed), then
+ * normal of the hit point, normal of the camera's obstacle, or hit character */
 tdstNodeInterpret *fn_p_stGetCollision(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                        tdstGetSetParam *p_stParam)
 {
@@ -206,20 +222,27 @@ tdstNodeInterpret *fn_p_stGetCollision(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     return p_stNode;
 }
 
-#define AI_C_eFuncZddMainAxis 254             /* 254 à 256 : axe principal d'une zone ZDD, ZDE, ZDM (supposé) */
+#define AI_C_eFuncZddMainAxis 254             /* 254 à 256 : axe principal d'une zone ZDD, ZDE, ZDM (supposé)
+                                               * EN: 254 to 256: main axis of a ZDD, ZDE, ZDM zone (assumed) */
 #define AI_C_eFuncZdeMainAxis 255
 #define AI_C_eFuncZdmMainAxis 256
-#define AI_C_ucZdxTypeZdm 0                   /* types de zone de fn_hGetCollideZdxOfTypeAtIndex (supposé) */
+#define AI_C_ucZdxTypeZdm 0                   /* types de zone de fn_hGetCollideZdxOfTypeAtIndex (supposé)
+                                               * EN: zone types of fn_hGetCollideZdxOfTypeAtIndex (assumed) */
 #define AI_C_ucZdxTypeZdd 1
 #define AI_C_ucZdxTypeZde 2
-#define AI_C_wElementAlignedBox 8             /* type d'élément : boîte alignée indexée */
+#define AI_C_wElementAlignedBox 8             /* type d'élément : boîte alignée indexée
+                                               * EN: element type: indexed aligned box */
 
-/* fn_hGetCollideZdxOfTypeAtIndex, COL_vGetMinMaxPointOfIndexedAlignedBox, COL_vGetPointOfObject : ai_fn2.h */
+/* fn_hGetCollideZdxOfTypeAtIndex, COL_vGetMinMaxPointOfIndexedAlignedBox, COL_vGetPointOfObject : ai_fn2.h
+ * EN: fn_hGetCollideZdxOfTypeAtIndex, COL_vGetMinMaxPointOfIndexedAlignedBox, COL_vGetPointOfObject: ai_fn2.h */
 void MAT_fn_vRotateVector(MTH3D_tdstVector *p_stDst, MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stSrc);
 
 /* 0x4aa10 — fonctions 254 à 256 : axe (X, Y ou Z, vecteur unitaire) selon lequel la boîte de la zone n (à partir
  * de 1) du perso de l'ultra-opérateur est la plus longue ; vecteur nul si la zone n'est pas une boîte. Tourné par
- * la matrice du perso courant si le second argument vaut 1. */
+ * la matrice du perso courant si le second argument vaut 1.
+ * EN: functions 254 to 256: axis (X, Y or Z, unit vector) along which the box of zone n (from 1) of the
+ * ultra-operator's character is longest; null vector if the zone is not a box. Rotated by the current
+ * character's matrix if the second argument is 1. */
 tdstNodeInterpret *fn_p_stCode4LitAxeZDx(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                          tdstGetSetParam *p_stParam)
 {
@@ -227,11 +250,14 @@ tdstNodeInterpret *fn_p_stCode4LitAxeZDx(HIE_tdstSuperObject *hSO, tdstNodeInter
     HIE_tdstSuperObject *hPerso = AI_fn_hGetFunctionPerso(hSO, eFuncId);
     AI_tdstCollideObject_ *p_stZdx;
     /* non initialisé dans l'original, mais fn_p_stEvalTree en lit le contenu de départ : à zéro (voir
+     * fn_p_stCode4LitCentreZDx)
+     * EN: uninitialized in the original, but fn_p_stEvalTree reads its initial content: zeroed (see
      * fn_p_stCode4LitCentreZDx) */
     tdstGetSetParam stArg = {0};
     MTH3D_tdstVector stAxis, stA, stB;
     MTH_tdxReal xX, xY, xZ;
-    ubiS16 wMax = 0, wMin = 0;             /* pile à zéro du banc si COL ne les écrit pas */
+    ubiS16 wMax = 0, wMin = 0;             /* pile à zéro du banc si COL ne les écrit pas
+                                            * EN: test bench's zeroed stack if COL does not write them */
     ubiS32 lIndex, lRotate;
     ubiU8 ucType;
 
@@ -278,19 +304,23 @@ tdstNodeInterpret *fn_p_stCode4LitAxeZDx(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode;
 }
 
-#define AI_C_eFuncZddDimension 257            /* 257 à 259 : dimensions d'une zone ZDD, ZDE, ZDM (supposé) */
+#define AI_C_eFuncZddDimension 257            /* 257 à 259 : dimensions d'une zone ZDD, ZDE, ZDM (supposé)
+                                               * EN: 257 to 259: dimensions of a ZDD, ZDE, ZDM zone (assumed) */
 #define AI_C_eFuncZdeDimension 258
 #define AI_C_eFuncZdmDimension 259
-#define AI_C_eFuncZddCenter 251               /* 251 à 253 : centre d'une zone ZDD, ZDE, ZDM (supposé) */
+#define AI_C_eFuncZddCenter 251               /* 251 à 253 : centre d'une zone ZDD, ZDE, ZDM (supposé)
+                                               * EN: 251 to 253: center of a ZDD, ZDE, ZDM zone (assumed) */
 #define AI_C_eFuncZdeCenter 252
 #define AI_C_eFuncZdmCenter 253
-#define AI_C_wElementSphere 7                 /* type d'élément : sphère indexée */
+#define AI_C_wElementSphere 7                 /* type d'élément : sphère indexée | EN: element type: indexed sphere */
 
 void COL_fn_vGetInfoFromGeometricSphere(MTH3D_tdstVector *p_stCenter, MTH_tdxReal *p_xRadius,
                                         AI_tdstCollideObject_ *p_stObject);
 
 /* Zone n (à partir de 1) du perso de l'ultra-opérateur, de type choisi par l'identifiant (ZDD, ZDE, ZDM : trois
- * identifiants consécutifs à partir de eFirstId) ; faux si l'identifiant est inattendu (erreur signalée) */
+ * identifiants consécutifs à partir de eFirstId) ; faux si l'identifiant est inattendu (erreur signalée)
+ * EN: Zone n (from 1) of the ultra-operator's character, of the type chosen by the identifier (ZDD, ZDE, ZDM:
+ * three consecutive identifiers starting at eFirstId); false if the identifier is unexpected (error reported) */
 static ubiU8 fn_bGetZdxOfFunction(HIE_tdstSuperObject *hPerso, ubiS32 eFuncId, ubiS32 eFirstId, ubiS32 lIndex,
                                   AI_tdstCollideObject_ **p_p_stZdx)
 {
@@ -304,10 +334,11 @@ static ubiU8 fn_bGetZdxOfFunction(HIE_tdstSuperObject *hPerso, ubiS32 eFuncId, u
     return 1;
 }
 
-/* Extrémités de la boîte (premier élément) de la zone */
+/* Extrémités de la boîte (premier élément) de la zone | EN: Ends of the zone's box (first element) */
 static void fn_vGetBoxPoints(AI_tdstCollideObject_ *p_stZdx, MTH3D_tdstVector *p_stMax, MTH3D_tdstVector *p_stMin)
 {
-    ubiS16 wMax = 0, wMin = 0;             /* pile à zéro du banc si COL ne les écrit pas */
+    ubiS16 wMax = 0, wMin = 0;             /* pile à zéro du banc si COL ne les écrit pas
+                                            * EN: test bench's zeroed stack if COL does not write them */
 
     COL_vGetMinMaxPointOfIndexedAlignedBox(p_stZdx, 0, 0, &wMax, &wMin);
     COL_vGetPointOfObject(p_stZdx, p_stMax, wMax);
@@ -315,7 +346,9 @@ static void fn_vGetBoxPoints(AI_tdstCollideObject_ *p_stZdx, MTH3D_tdstVector *p
 }
 
 /* 0x4acc0 — fonctions 257 à 259 : dimensions de la zone n du perso de l'ultra-opérateur (côtés d'une boîte,
- * rayon répété d'une sphère ; vecteur nul sinon) */
+ * rayon répété d'une sphère ; vecteur nul sinon)
+ * EN: functions 257 to 259: dimensions of zone n of the ultra-operator's character (sides of a box, repeated
+ * radius of a sphere; null vector otherwise) */
 tdstNodeInterpret *fn_p_stCode4LitDimensionZDx(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                tdstGetSetParam *p_stParam)
 {
@@ -323,6 +356,8 @@ tdstNodeInterpret *fn_p_stCode4LitDimensionZDx(HIE_tdstSuperObject *hSO, tdstNod
     HIE_tdstSuperObject *hPerso = AI_fn_hGetFunctionPerso(hSO, eFuncId);
     AI_tdstCollideObject_ *p_stZdx;
     /* non initialisé dans l'original, mais fn_p_stEvalTree en lit le contenu de départ : à zéro (voir
+     * fn_p_stCode4LitCentreZDx)
+     * EN: uninitialized in the original, but fn_p_stEvalTree reads its initial content: zeroed (see
      * fn_p_stCode4LitCentreZDx) */
     tdstGetSetParam stArg = {0};
     MTH3D_tdstVector stResult, stMin;
@@ -353,7 +388,9 @@ tdstNodeInterpret *fn_p_stCode4LitDimensionZDx(HIE_tdstSuperObject *hSO, tdstNod
 }
 
 /* 0x4af60 — fonctions 251 à 253 : centre de la zone n du perso de l'ultra-opérateur (milieu d'une boîte, premier
- * point d'une sphère ; vecteur nul sinon) */
+ * point d'une sphère ; vecteur nul sinon)
+ * EN: functions 251 to 253: center of zone n of the ultra-operator's character (middle of a box, first point
+ * of a sphere; null vector otherwise) */
 tdstNodeInterpret *fn_p_stCode4LitCentreZDx(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                             tdstGetSetParam *p_stParam)
 {
@@ -361,7 +398,9 @@ tdstNodeInterpret *fn_p_stCode4LitCentreZDx(HIE_tdstSuperObject *hSO, tdstNodeIn
     HIE_tdstSuperObject *hPerso = AI_fn_hGetFunctionPerso(hSO, eFuncId);
     AI_tdstCollideObject_ *p_stZdx;
     /* stArg n'est pas initialisé dans l'original, mais fn_p_stEvalTree en lit le contenu de départ : à zéro, au
-     * lieu de restes de pile qui dépendent du compilateur (clang y laissait hPerso, emplacement réutilisé) */
+     * lieu de restes de pile qui dépendent du compilateur (clang y laissait hPerso, emplacement réutilisé)
+     * EN: stArg is not initialized in the original, but fn_p_stEvalTree reads its initial content: zeroed, instead
+     * of compiler-dependent stack leftovers (clang left hPerso there, a reused slot) */
     tdstGetSetParam stArg = {0};
     MTH3D_tdstVector stMax, stMin;
 
@@ -386,16 +425,20 @@ tdstNodeInterpret *fn_p_stCode4LitCentreZDx(HIE_tdstSuperObject *hSO, tdstNodeIn
     return p_stNode;
 }
 
-/* ---- Premier point de collision d'un rayon, rangé dans des variables de conception ---- */
+/* ---- Premier point de collision d'un rayon, rangé dans des variables de conception ----
+ * EN: ---- First collision point of a ray, stored in design variables ---- */
 
 #define AI_C_ulInvalidCollideMaterial 0xFFFFFFFFu
 #define AI_M_p_stPersoMind(hSO) (M_hEngineObject(hSO)->h_Brain->p_stMind)
 
-extern void *AI_g_ulCollideRayResultA; /* matériau de collision touché par le rayon (supposé) */
+extern void *AI_g_ulCollideRayResultA; /* matériau de collision touché par le rayon (supposé)
+                                        * EN: collision material hit by the ray (assumed) */
 ubiU32 GMT_fn_hGetCollideMaterialIdentifier(void *hCollideMaterial);
 
 /* Range la valeur dans la variable de conception désignée par le nœud (précédé ou non de « perso. ») ; rend le nœud
- * qui suit la variable */
+ * qui suit la variable
+ * EN: Stores the value in the design variable designated by the node (with or without "perso." before it);
+ * returns the node that follows the variable */
 static tdstNodeInterpret *AI_fn_p_stSetDsgVarArg(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                  HIE_tdstSuperObject **p_hPerso, tdstGetSetParam *p_stValue)
 {
@@ -406,11 +449,15 @@ static tdstNodeInterpret *AI_fn_p_stSetDsgVarArg(HIE_tdstSuperObject *hSO, tdstN
 
 /* 0x42310 — lance un rayon (origine, direction, drapeaux) et range dans quatre variables de conception :
  * l'identifiant du matériau touché, la normale du point touché, la normale de l'obstacle de la caméra, le perso
- * touché ; rend vrai si un objet a été touché */
+ * touché ; rend vrai si un objet a été touché
+ * EN: casts a ray (origin, direction, flags) and stores in four design variables: the identifier of the hit
+ * material, the normal of the hit point, the normal of the camera's obstacle, the hit character; returns true
+ * if an object was hit */
 tdstNodeInterpret *fn_p_stGetFirstCollisionInfo(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                 tdstGetSetParam *p_stParam)
 {
-    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx)
+                                           * EN: uninitialized in the original (see fn_p_stCode4LitCentreZDx) */
     HIE_tdstSuperObject *a_hPerso[4] = {NULL, NULL, NULL, NULL};
     HIE_tdstSuperObject *hTouched;
     MTH3D_tdstVector stDirection;
@@ -462,14 +509,20 @@ tdstNodeInterpret *fn_p_stGetFirstCollisionInfo(HIE_tdstSuperObject *hSO, tdstNo
     return p_stNode + 1;
 }
 
-/* ---- Normale de collision du compte rendu de la mécanique ---- */
+/* ---- Normale de collision du compte rendu de la mécanique ----
+ * EN: ---- Collision normal from the mechanics report ---- */
 
-#define AI_C_eFuncNormalSum 271               /* somme normée des normales des surfaces touchées */
-#define AI_C_eFuncNormalSumSlopeArg 272       /* … et pente (variable de conception) ; un argument de plus */
+#define AI_C_eFuncNormalSum 271               /* somme normée des normales des surfaces touchées
+                                               * EN: normalized sum of the normals of the touched surfaces */
+#define AI_C_eFuncNormalSumSlopeArg 272       /* … et pente (variable de conception) ; un argument de plus
+                                               * EN: … and slope (design variable); one more argument */
 #define AI_C_eFuncNormalSumSlope 273
-#define AI_C_eFuncNormalOfType 274            /* normale d'un type d'obstacle (argument 1) */
-#define AI_C_lNoObstacleType 0xFFFF           /* type pendant une transition : aucun */
-#define AI_C_ulSurfaceGround 0x00000001u      /* bits de m_ulCurrSurfaceState (noms supposés) */
+#define AI_C_eFuncNormalOfType 274            /* normale d'un type d'obstacle (argument 1)
+                                               * EN: normal of an obstacle type (argument 1) */
+#define AI_C_lNoObstacleType 0xFFFF           /* type pendant une transition : aucun
+                                               * EN: type during a transition: none */
+#define AI_C_ulSurfaceGround 0x00000001u      /* bits de m_ulCurrSurfaceState (noms supposés)
+                                               * EN: bits of m_ulCurrSurfaceState (assumed names) */
 #define AI_C_ulSurfaceWall 0x00000004u
 #define AI_C_ulSurfaceCeiling 0x00000010u
 #define AI_C_ulSurfaceWater 0x00000040u
@@ -491,7 +544,7 @@ static inline void AI_fn_vAddNormal(MTH3D_tdstVector *p_stSum, const DNM_tdstObs
     p_stSum->xX = p_stSum->xX + p_stObstacle->m_stNorm.xX;
 }
 
-/* Norme le vecteur s'il n'est pas nul */
+/* Norme le vecteur s'il n'est pas nul | EN: Normalizes the vector if it is not null */
 static inline void AI_fn_vNormalizeIfNotNull(MTH3D_tdstVector *p_stV)
 {
     MTH_tdxReal xInv;
@@ -507,15 +560,21 @@ static inline void AI_fn_vNormalizeIfNotNull(MTH3D_tdstVector *p_stV)
 /* 0x43fe0 — normale de collision du perso de l'ultra-opérateur, d'après le compte rendu de sa mécanique : normale
  * d'un type d'obstacle (274 : 0 obstacle, 1 sol, 2 mur, 3 perso, 4 eau, 5 plafond), ou somme normée des normales
  * des surfaces touchées (271) ; 272 et 273 rangent en plus la pente (angle avec Z, en degrés) dans une variable
- * de conception et rendent la direction de la ligne de plus grande pente */
+ * de conception et rendent la direction de la ligne de plus grande pente
+ * EN: collision normal of the ultra-operator's character, from its mechanics report: normal of an obstacle
+ * type (274: 0 obstacle, 1 ground, 2 wall, 3 character, 4 water, 5 ceiling), or normalized sum of the normals
+ * of the touched surfaces (271); 272 and 273 also store the slope (angle with Z, in degrees) in a design
+ * variable and return the direction of the line of steepest slope */
 tdstNodeInterpret *fn_p_stGetNormalCollideVector(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                  tdstGetSetParam *p_stParam)
 {
     static const MTH3D_tdstVector c_stUp = {0.0f, 0.0f, 1.0f};
     ubiS32 eFuncId = p_stNode[-1].lParam;
-    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso) */
+    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso)
+                                           * EN: uninitialized in the original (see AI_fn_hGetProcedurePerso) */
     HIE_tdstSuperObject *hVarPerso = NULL;
-    tdstGetSetParam stSlope = {0};        /* seuls la valeur et le type sont écrits dans l'original */
+    tdstGetSetParam stSlope = {0};        /* seuls la valeur et le type sont écrits dans l'original
+                                           * EN: only the value and the type are written in the original */
     MTH3D_tdstVector stNormal, stUp, stCross;
     DNM_tdstReport *p_stReport;
     DNM_tdstObstacle *p_stObstacle;
@@ -591,7 +650,7 @@ tdstNodeInterpret *fn_p_stGetNormalCollideVector(HIE_tdstSuperObject *hSO, tdstN
         p_stMind = AI_M_p_stPersoMind(hVarPerso);
         xSlope = AI_C_xRadToDeg *
                  (MTH_tdxReal)acos(R3_FMA(stUp.xZ, stNormal.xZ, R3_FMA(stUp.xX, stNormal.xX, stUp.xY * stNormal.xY)));
-        /* ligne de plus grande pente : (N × Z) × N */
+        /* ligne de plus grande pente : (N × Z) × N | EN: line of steepest slope: (N × Z) × N */
         stCross.xZ = R3_FMS(stNormal.xX, stUp.xY, stNormal.xY * stUp.xX);
         stCross.xY = R3_FMS(stNormal.xZ, stUp.xX, stNormal.xX * stUp.xZ);
         stCross.xX = R3_FMS(stNormal.xY, stUp.xZ, stNormal.xZ * stUp.xY);

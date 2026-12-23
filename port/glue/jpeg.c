@@ -1,6 +1,9 @@
 /* Colle côté jeu : sources et destinations de la libjpeg de l'hôte sur un fichier du jeu (FIL_tdstFileFormat_ :
  * fichier ou tampon en mémoire). Équivalents de jpeg_stdio_src / jpeg_stdio_dest de l'original (0xb62a0, 0xb5f30),
- * qui lisaient et écrivaient par FIL_fn_xReadFile / FIL_fn_xWriteFile avec un tampon de 4 096 octets. */
+ * qui lisaient et écrivaient par FIL_fn_xReadFile / FIL_fn_xWriteFile avec un tampon de 4 096 octets.
+ * EN: Game-side glue: sources and destinations of the host's libjpeg on a game file (FIL_tdstFileFormat_: file or
+ * memory buffer). Equivalents of the original's jpeg_stdio_src / jpeg_stdio_dest (0xb62a0, 0xb5f30), which read
+ * and wrote through FIL_fn_xReadFile / FIL_fn_xWriteFile with a 4096-byte buffer. */
 #include "../../src/fil/fil.h"
 #include <jerror.h>
 
@@ -18,7 +21,8 @@ static void r3_init_source(j_decompress_ptr p_stInfo)
     ((r3_tdstJpegSource *)p_stInfo->src)->bStartOfFile = 1;
 }
 
-/* Comme la libjpeg : fichier vide → erreur ; fin prématurée → avertissement et marqueur de fin inséré */
+/* Comme la libjpeg : fichier vide → erreur ; fin prématurée → avertissement et marqueur de fin inséré
+ * EN: Like libjpeg: empty file → error; premature end → warning and end marker inserted */
 static boolean r3_fill_input_buffer(j_decompress_ptr p_stInfo)
 {
     r3_tdstJpegSource *p_stSrc = (r3_tdstJpegSource *)p_stInfo->src;

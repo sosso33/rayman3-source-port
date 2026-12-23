@@ -6,6 +6,14 @@ test. Seules les fonctions dont l'empreinte a changé sont rejouées (benchcache
 l'original : chaque fonction est vérifiée contre les fonctions d'origine qu'elle appelle.
 Écrit build/suite/<module>.log et build/suite/<module>.json, puis le bilan build/suite/bilan.txt et la fusion
 build/difftest.json.
+
+EN: suite.py [-n CASES] [-j MODULES] [--jt PROCESSES] [--no-cache]: runs the whole rewrite through the
+differential test bench (difftest2.py), module by module (folder of src/): -j modules at a time, each spread
+over --jt test processes. Only the functions whose fingerprint has changed are replayed (benchcache.py),
+except with --no-cache. Calls to another module go through glue to the original: each function is verified
+against the original functions it calls.
+Writes build/suite/<module>.log and build/suite/<module>.json, then the report build/suite/bilan.txt and the
+merge build/difftest.json.
 """
 import argparse, concurrent.futures as cf, glob, json, os, re, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -34,17 +42,18 @@ def main():
     ap.add_argument("--cov", action="store_true", help="mesure aussi la couverture de l'original (difftest2 --cov)")
     o = ap.parse_args()
     os.makedirs(OUT, exist_ok=True)
-    import shutil   # repères « en cours » laissés par un passage interrompu
+    import shutil   # repères « en cours » laissés par un passage interrompu | EN: "in progress" markers left by an interrupted run
     for d in glob.glob(os.path.join(OUT, "ppc_*", "en_cours")):
         shutil.rmtree(d, ignore_errors=True)
     mods = sorted(d for d in os.listdir(os.path.join(ROOT, "src"))
                   if d != "platform" and glob.glob(os.path.join(ROOT, "src", d, "*.c")))
     # les gros modules d'abord
+    # EN: the big modules first
     mods.sort(key=lambda d: -sum(os.path.getsize(f) for f in glob.glob(os.path.join(ROOT, "src", d, "*.c"))))
     lines = []
     with cf.ThreadPoolExecutor(o.j) as ex:
         futs = [ex.submit(run, m, o.n, o.jt, o.no_cache, o.cov) for m in mods]
-        for fut in cf.as_completed(futs):          # affiché dès qu'un module finit
+        for fut in cf.as_completed(futs):          # affiché dès qu'un module finit | EN: printed as soon as a module finishes
             mod, res, dt = fut.result()
             line = f"{mod:6s} {res}  ({dt:.0f} s)"
             print(line, flush=True)
@@ -62,6 +71,7 @@ def main():
     import benchcache
     benchcache.compact()
     # portage natif : pas de nouveau pointeur rangé en 32 bits, disposition i386 identique (tools/check64.py)
+    # EN: native port: no new pointer stored in 32 bits, identical i386 layout (tools/check64.py)
     r64 = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check64.py")], capture_output=True, text=True)
     out64 = r64.stdout.strip()
     print(out64)

@@ -1,12 +1,14 @@
 /*
  * collset.c — accesseurs de l'ensemble de collision d'un personnage (tdstCollSet) : drapeaux de non-collision,
  * fréquence de calcul, « collisionneurs » (acteurs, vecteurs, réels rangés par l'IA), zones courantes.
+ * EN: collset.c — accessors of a character's collision set (tdstCollSet): non-collision flags,
+ * computation frequency, "colliders" (actors, vectors, floats stored by the AI), current zones.
  */
 #include "ai_engine.h"
 
 #define C_ucDefaultCollComputeFrequency 1
 
-/* ---- Drapeaux de non-collision (ucCollisionFlag) ---- */
+/* ---- Drapeaux de non-collision (ucCollisionFlag) ---- | EN: ---- Non-collision flags (ucCollisionFlag) ---- */
 
 /* 0x181900 */
 ubiU8 fn_bCollSetGetCharacterNoCollisionWithMap(tdstCollSet *p_stCollSet)
@@ -44,7 +46,7 @@ ubiU8 fn_bCollSetGetCharacterNoCollisionZdeWithProjectile(tdstCollSet *p_stCollS
     return p_stCollSet->ucCollisionFlag & C_ucNoCollisionZdeWithProjectile;
 }
 
-/* Pose ou retire un bit de ucCollisionFlag */
+/* Pose ou retire un bit de ucCollisionFlag | EN: Sets or clears a bit of ucCollisionFlag */
 static void fn_vCollSetSetCollisionFlag(tdstCollSet *p_stCollSet, ubiU8 ucFlag, ubiU8 bSet)
 {
     if (bSet)
@@ -89,7 +91,8 @@ void fn_vCollSetSetCharacterNoCollisionZdeWithProjectile(tdstCollSet *p_stCollSe
     fn_vCollSetSetCollisionFlag(p_stCollSet, C_ucNoCollisionZdeWithProjectile, bNoCollision);
 }
 
-/* 0x181300 — bit 0x10 de l'ensemble de collision du personnage (0 sans personnage ou sans ensemble) */
+/* 0x181300 — bit 0x10 de l'ensemble de collision du personnage (0 sans personnage ou sans ensemble)
+ * EN: bit 0x10 of the character's collision set (0 without a character or set) */
 ubiU8 fn_bGetCharacterForceCollisionWhenNotMoving(HIE_tdstSuperObject *hCharacter)
 {
     tdstCollSet *p_stCollSet = hCharacter != NULL ? M_hEngineObject(hCharacter)->h_CollSet : NULL;
@@ -99,7 +102,7 @@ ubiU8 fn_bGetCharacterForceCollisionWhenNotMoving(HIE_tdstSuperObject *hCharacte
     return p_stCollSet->ucCollisionFlag & C_ucForceCollisionWhenNotMoving;
 }
 
-/* ---- Fréquence de calcul des collisions ---- */
+/* ---- Fréquence de calcul des collisions ---- | EN: ---- Collision computation frequency ---- */
 
 /* 0x181230 */
 ubiU8 fn_ucCollSetGetCollComputeFrequency(tdstCollSet *p_stCollSet)
@@ -125,7 +128,7 @@ void fn_vCollSetSetCollComputeFrequency(tdstCollSet *p_stCollSet, ubiU8 ucFreque
     p_stCollSet->ucCollComputeFrequency = ucFrequency;
 }
 
-/* ---- Collisionneurs ---- */
+/* ---- Collisionneurs ---- | EN: ---- Colliders ---- */
 
 /* 0x181f70 */
 ubiU8 fn_ucCollSetGetColliderPriority(tdstCollSet *p_stCollSet)
@@ -151,7 +154,8 @@ void fn_vCollSetSetColliderType(tdstCollSet *p_stCollSet, ubiU8 ucType)
     p_stCollSet->ucColliderType = ucType;
 }
 
-/* 0x181eb0 — acteur collisionneur d'indice wIndex (nul hors de [0, 2[ ; indice comparé non signé) */
+/* 0x181eb0 — acteur collisionneur d'indice wIndex (nul hors de [0, 2[ ; indice comparé non signé)
+ * EN: collider actor of index wIndex (null outside [0, 2[; index compared unsigned) */
 HIE_tdstSuperObject *fn_stCollSetGetColliderActor(tdstCollSet *p_stCollSet, ubiS16 wIndex)
 {
     if ((ubiU16)wIndex >= C_lNbColliders)
@@ -159,7 +163,8 @@ HIE_tdstSuperObject *fn_stCollSetGetColliderActor(tdstCollSet *p_stCollSet, ubiS
     return p_stCollSet->a_hColliderActors[wIndex];
 }
 
-/* 0x181e10 — vecteur collisionneur d'indice wIndex (nul hors de [0, 2[) */
+/* 0x181e10 — vecteur collisionneur d'indice wIndex (nul hors de [0, 2[)
+ * EN: collider vector of index wIndex (null outside [0, 2[) */
 MTH3D_tdstVector fn_stCollSetGetColliderVector(tdstCollSet *p_stCollSet, ubiS16 wIndex)
 {
     MTH3D_tdstVector stNull = { 0.0f, 0.0f, 0.0f };
@@ -173,7 +178,8 @@ MTH3D_tdstVector fn_stCollSetGetColliderVector(tdstCollSet *p_stCollSet, ubiS16 
     return stResult;
 }
 
-/* 0x181da0 — réel collisionneur d'indice wIndex (0 hors de [0, 2[) */
+/* 0x181da0 — réel collisionneur d'indice wIndex (0 hors de [0, 2[)
+ * EN: collider float of index wIndex (0 outside [0, 2[) */
 MTH_tdxReal fn_xCollSetGetColliderReal(tdstCollSet *p_stCollSet, ubiS16 wIndex)
 {
     if ((ubiU16)wIndex >= C_lNbColliders)
@@ -207,9 +213,10 @@ void fn_vCollSetSetColliderReal(tdstCollSet *p_stCollSet, ubiS16 wIndex, MTH_tdx
     p_stCollSet->a_xColliderReals[wIndex] = xValue;
 }
 
-/* ---- Activations courantes des zones ---- */
+/* ---- Activations courantes des zones ---- | EN: ---- Current zone activations ---- */
 
-/* 0x180ef0 — activation courante des zones du type donné (nul pour un type inconnu) */
+/* 0x180ef0 — activation courante des zones du type donné (nul pour un type inconnu)
+ * EN: current activation of the zones of the given type (null for an unknown type) */
 tdstZoneSet *fn_hGetCurrentZoneSetOfType(ubiU8 ucType, tdstCollSet *p_stCollSet)
 {
     switch (ucType) {
@@ -247,7 +254,8 @@ void fn_vSetCurrentZoneSetOfType(ubiU8 ucType, tdstCollSet *p_stCollSet, tdstZon
 
 /* ---- Allocation ---- */
 
-/* 0x1823e0 — alloue un ensemble de collision vide (fréquence de calcul 1) */
+/* 0x1823e0 — alloue un ensemble de collision vide (fréquence de calcul 1)
+ * EN: allocates an empty collision set (computation frequency 1) */
 tdstCollSet *fn_h_CollSetRealAlloc(void)
 {
     tdstCollSet *p_stCollSet = (tdstCollSet *)HMU_fn_p_vMalloc(sizeof(tdstCollSet), 0);

@@ -2,17 +2,23 @@
  * ino.c — module INO : axes, directions, historique des états, périphériques, retour de force.
  * Globales : src/ino/globals.tsv (et src/ipt/globals.tsv pour IPT_g_stInput).
  * Commentaire avant chaque fonction : décalages des copies d'origine dans la section de code du fragment Mac.
+ *
+ * EN: ino.c — INO module: axes, directions, state history, devices, force feedback.
+ * Globals: src/ino/globals.tsv (and src/ipt/globals.tsv for IPT_g_stInput).
+ * Comment before each function: offsets of the original copies in the code section of the Mac fragment.
  */
 #include "ino.h"
 #include "../ipt/ipt.h"
 
-/* Opposé d'un entier sur 32 bits avec débordement (neg du PowerPC : -0x80000000 reste 0x80000000) */
+/* Opposé d'un entier sur 32 bits avec débordement (neg du PowerPC : -0x80000000 reste 0x80000000)
+ * EN: Negation of a 32-bit integer with overflow (PowerPC neg: -0x80000000 stays 0x80000000) */
 static ubiS32 INO_fn_lNegate(ubiS32 lValue)
 {
     return (ubiS32)(0u - (ubiU32)lValue);
 }
 
-/* Index dans l'historique de l'état d'il y a swAge lectures (reste de la division signée, comme l'original) */
+/* Index dans l'historique de l'état d'il y a swAge lectures (reste de la division signée, comme l'original)
+ * EN: Index in the history of the state from swAge reads ago (remainder of signed division, like the original) */
 static ubiS32 INO_fn_lHistoricIndex(stDevice *p_stDevice, ubiS16 swAge)
 {
     ubiS32 lSize = p_stDevice->swHistoricSize;
@@ -20,7 +26,8 @@ static ubiS32 INO_fn_lHistoricIndex(stDevice *p_stDevice, ubiS16 swAge)
     return (p_stDevice->swHistoricIndex - swAge + lSize) % lSize;
 }
 
-/* 0x135a20 : position de l'axe rapportée à son amplitude (0 si l'amplitude n'est pas positive) */
+/* 0x135a20 : position de l'axe rapportée à son amplitude (0 si l'amplitude n'est pas positive)
+ * EN: axis position relative to its amplitude (0 if the amplitude is not positive) */
 float INO_M_fGetJoyPos(stDevice *p_stDevice, ubiS32 lAxis)
 {
     float fRange = (float)p_stDevice->p_stCaps->a_stAxis[lAxis].lRange;
@@ -30,20 +37,22 @@ float INO_M_fGetJoyPos(stDevice *p_stDevice, ubiS32 lAxis)
     return (float)p_stDevice->p_stState->a_lAxis[lAxis] / fRange;
 }
 
-/* 0x135ac0 : boutons d'il y a swAge lectures */
+/* 0x135ac0 : boutons d'il y a swAge lectures | EN: buttons from swAge reads ago */
 ubiU32 INO_fn_ulJoyPreviousButtons(stDevice *p_stDevice, ubiS16 swAge)
 {
     return p_stDevice->d_stHistoric[INO_fn_lHistoricIndex(p_stDevice, swAge)].ulButtons;
 }
 
-/* 0x135b30 : directions d'il y a swAge lectures */
+/* 0x135b30 : directions d'il y a swAge lectures | EN: directions from swAge reads ago */
 ubiU16 INO_fn_uwJoyPreviousDirections(stDevice *p_stDevice, ubiS16 swAge)
 {
     return p_stDevice->d_stHistoric[INO_fn_lHistoricIndex(p_stDevice, swAge)].uwDirections;
 }
 
 /* 0x134a30 : ajoute l'état courant à l'historique circulaire. Les champs de la manette sont relus après chaque
- * écriture dans l'historique, comme l'original (les zones peuvent se recouvrir). */
+ * écriture dans l'historique, comme l'original (les zones peuvent se recouvrir).
+ * EN: adds the current state to the circular history. The gamepad fields are reread after each
+ * write to the history, like the original (the areas may overlap). */
 void INO_fn_vActualizeHistoricJoystick(stDevice *p_stDevice)
 {
     INO_tdstJoyState *p_stState = p_stDevice->p_stState;
@@ -68,7 +77,8 @@ void INO_fn_vActualizeHistoricJoystick(stDevice *p_stDevice)
     d_stHistoric[p_stDevice->swHistoricIndex].uwDirections = p_stState->uwDirections;
 }
 
-/* 0x134b30 : bits de direction d'après la position des trois axes et leur zone morte */
+/* 0x134b30 : bits de direction d'après la position des trois axes et leur zone morte
+ * EN: direction bits from the position of the three axes and their dead zone */
 void INO_fn_vUpDateDirectionJoystick(stDevice *p_stDevice)
 {
     INO_tdstJoyState *p_stState = p_stDevice->p_stState;
@@ -97,20 +107,27 @@ void INO_fn_vUpDateDirectionJoystick(stDevice *p_stDevice)
 }
 
 /* ==== Périphériques : activation, lecture, historique du clavier et de la souris, retour de force,
- * raccordement d'une manette à un emplacement d'IPT. */
-/* Gestionnaire d'erreurs : code d'erreur du module INO et erreurs signalées */
+ * raccordement d'une manette à un emplacement d'IPT.
+ * EN: ==== Devices: activation, reading, keyboard and mouse history, force feedback,
+ * linking a gamepad to an IPT slot. */
+/* Gestionnaire d'erreurs : code d'erreur du module INO et erreurs signalées
+ * EN: Error handler: INO module error code and reported errors */
 #define INO_C_uwErmModuleError 6
 #define INO_C_uwErrNotInitialized 4
 
-#define INO_C_uwTypeJoystickToCreate 20   /* type demandé par INO_fn_hConnectThisDevice */
+#define INO_C_uwTypeJoystickToCreate 20   /* type demandé par INO_fn_hConnectThisDevice
+                                           * EN: type requested by INO_fn_hConnectThisDevice */
 #define INO_C_uwTypeMouse 18
 #define INO_C_swJoystickHistoricSize 2
-#define INO_C_xFFBMagnitudeScale 10000.0f /* force d'un effet : 10000 = 1 */
-#define IPT_C_scDefaultAxisMin (-50)       /* bornes par défaut des axes d'une manette raccordée */
+#define INO_C_xFFBMagnitudeScale 10000.0f /* force d'un effet : 10000 = 1 | EN: force of an effect: 10000 = 1 */
+#define IPT_C_scDefaultAxisMin (-50)       /* bornes par défaut des axes d'une manette raccordée
+                                            * EN: default bounds of the axes of a linked gamepad */
 #define IPT_C_scDefaultAxisMax 50
 
 /* Ajoute un élément à l'historique circulaire et renvoie son index (champs relus après chaque écriture, comme
- * l'original) */
+ * l'original)
+ * EN: Adds an element to the circular history and returns its index (fields reread after each write, like
+ * the original) */
 static ubiS16 INO_fn_swNextHistoricIndex(stDevice *p_stDevice)
 {
     ubiS16 swIndex = p_stDevice->swHistoricIndex + 1;
@@ -129,7 +146,8 @@ void INO_fn_vUpdateLastError(ubiU16 uwError)
     Erm_fn_v_UpdateLastError(INO_C_uwErmModuleError, INO_g_ucErmModuleId, 0, uwError, -1, 255, 255, NULL);
 }
 
-/* 0x133780 : marque actif un périphérique créé par INO (le test d'initialisation est fait deux fois) */
+/* 0x133780 : marque actif un périphérique créé par INO (le test d'initialisation est fait deux fois)
+ * EN: marks as active a device created by INO (the initialization test is done twice) */
 ubiS16 INO_fn_wActivateDevice(stDevice *p_stDevice)
 {
     if (!INO_fn_bCheckInit())
@@ -180,7 +198,7 @@ stDevice *INO_fn_hCreateMouseDevice(ubiS16 swHistoricSize)
     return INO_fn_hCreateDevice(INO_C_uwTypeMouse, swHistoricSize);
 }
 
-/* 0x134680 : libère tous les périphériques */
+/* 0x134680 : libère tous les périphériques | EN: frees all devices */
 void INO_fn_vRelease(void)
 {
     ubiS32 i;
@@ -195,9 +213,10 @@ void INO_fn_vRelease(void)
     INO_g_swInitDone = 0;
 }
 
-/* ---- Lecture */
+/* ---- Lecture | EN: ---- Reading */
 
-/* 0x1355b0 : lecture (réelle ou simulée) puis directions et historique */
+/* 0x1355b0 : lecture (réelle ou simulée) puis directions et historique
+ * EN: read (real or simulated) then directions and history */
 ubiS16 INO_fn_wReadJoystick(stDevice *p_stDevice)
 {
     ubiS16 swResult;
@@ -213,7 +232,8 @@ ubiS16 INO_fn_wReadJoystick(stDevice *p_stDevice)
     return swResult;
 }
 
-/* 0x1362d0 : lecture du clavier ; en lecture simulée, on bascule seulement de tampon */
+/* 0x1362d0 : lecture du clavier ; en lecture simulée, on bascule seulement de tampon
+ * EN: keyboard read; in simulated read, only the buffer is switched */
 ubiS16 INO_fn_wReadKeyboard(stDevice *p_stDevice)
 {
     ubiS16 swResult;
@@ -234,7 +254,9 @@ ubiS16 INO_fn_wReadKeyboard(stDevice *p_stDevice)
 }
 
 /* 0x137770 : lecture de la souris (une lecture réelle avec un bouton enfoncé arrête la lecture simulée), puis
- * historique */
+ * historique
+ * EN: mouse read (a real read with a button pressed stops the simulated read), then
+ * history */
 ubiS16 INO_fn_wReadMouse(stDevice *p_stDevice)
 {
     ubiS16 swResult;
@@ -271,7 +293,9 @@ ubiS16 INO_fn_wReadMouse(stDevice *p_stDevice)
 }
 
 /* 0x135c30 : après une lecture du clavier : dernière touche enfoncée et son caractère (ajouté aux caractères
- * tapés), touches enfoncées dans l'historique si l'état d'une touche a changé */
+ * tapés), touches enfoncées dans l'historique si l'état d'une touche a changé
+ * EN: after a keyboard read: last key pressed and its character (added to the typed
+ * characters), keys pressed into the history if the state of a key changed */
 ubiS16 INO_fn_wUpdataDataForKeyBoard(stDevice *p_stDevice)
 {
     INO_tdstKeyboardState *p_stState = INO_M_p_stKeyboardState(p_stDevice);
@@ -302,7 +326,8 @@ ubiS16 INO_fn_wUpdataDataForKeyBoard(stDevice *p_stDevice)
         p_stState->swAscii = swAscii;
         if (swAscii != 0) {
             if (p_stState->swNbTyped == INO_C_lTypedBufferSize) {
-                /* tampon plein : on décale et on met le caractère à la fin */
+                /* tampon plein : on décale et on met le caractère à la fin
+                 * EN: buffer full: shift and put the character at the end */
                 ubiU16 j;
                 for (j = 0; j < INO_C_lTypedBufferSize - 1; j++)
                     p_stState->a32_cTyped[j] = p_stState->a32_cTyped[j + 1];
@@ -334,10 +359,12 @@ ubiS16 INO_fn_wUpdataDataForKeyBoard(stDevice *p_stDevice)
     return 1;
 }
 
-/* ---- Raccordement d'une manette (emplacement lPad d'IPT) */
+/* ---- Raccordement d'une manette (emplacement lPad d'IPT) | EN: ---- Linking a gamepad (IPT slot lPad) */
 
 /* 0x140260 : crée la manette lPad ; si elle est présente, l'emplacement d'IPT est réinitialisé (actions des axes
- * et des boutons aussi, sauf si ulKeepActions), sinon elle est aussitôt libérée */
+ * et des boutons aussi, sauf si ulKeepActions), sinon elle est aussitôt libérée
+ * EN: creates gamepad lPad; if it is present, the IPT slot is reset (axis and button actions
+ * too, unless ulKeepActions), otherwise it is immediately freed */
 stDevice *INO_fn_hConnectThisDevice(ubiS32 lPad, ubiU32 ulKeepActions)
 {
     stDevice *p_stDevice = INO_fn_hCreateDevice(INO_C_uwTypeJoystickToCreate, INO_C_swJoystickHistoricSize);
@@ -360,7 +387,9 @@ stDevice *INO_fn_hConnectThisDevice(ubiS32 lPad, ubiU32 ulKeepActions)
     p_stSlot->scCenterX = 0;
     p_stSlot->scCenterY = 0;
     /* vague 10 : condition inversée corrigée (relue sur l'assembleur, 0x1402e8 : bf eq = ulKeepActions non nul →
-     * actions gardées) */
+     * actions gardées)
+     * EN: wave 10: inverted condition fixed (reread in the assembly, 0x1402e8: bf eq = ulKeepActions non-zero →
+     * actions kept) */
     if (ulKeepActions == 0) {
         p_stSlot->hJoyAxeX = NULL;
         p_stSlot->hJoyAxeY = NULL;
@@ -371,7 +400,7 @@ stDevice *INO_fn_hConnectThisDevice(ubiS32 lPad, ubiU32 ulKeepActions)
     p_stSlot->hKeyDown = NULL;
     p_stSlot->hKeySpeed = NULL;
     p_stSlot->bKeyboardCancelInertia = 0;
-    if (ulKeepActions == 0) {   /* vague 10 : idem (0x140318) */
+    if (ulKeepActions == 0) {   /* vague 10 : idem (0x140318) | EN: wave 10: same (0x140318) */
         for (i = 0; i < IPT_C_lNbPadButtons; i++) {
             p_stSlot->a_hKeyButton[i] = NULL;
             p_stSlot->a_hPadButton[i] = NULL;
@@ -381,9 +410,11 @@ stDevice *INO_fn_hConnectThisDevice(ubiS32 lPad, ubiU32 ulKeepActions)
     return p_stDevice;
 }
 
-/* ---- Retour de force */
+/* ---- Retour de force | EN: ---- Force feedback */
 
 /* 0x131220 : arrête l'effet scEffect en le relançant avec une atténuation (rend le numéro du nouvel effet, -1 si
+ * impossible)
+ * EN: stops effect scEffect by restarting it with an attenuation (returns the number of the new effect, -1 if
  * impossible) */
 char INO_fn_cStopFFBEffectWithFade(ubiU32 ulTime, stDevice *p_stDevice, ubiS8 scEffect, MTH_tdxReal xFadeIn,
                                    MTH_tdxReal xFadeOut)
@@ -409,7 +440,7 @@ char INO_fn_cStopFFBEffectWithFade(ubiU32 ulTime, stDevice *p_stDevice, ubiS8 sc
     return cResult;
 }
 
-/* Arrête les effets d'un périphérique à retour de force */
+/* Arrête les effets d'un périphérique à retour de force | EN: Stops the effects of a force-feedback device */
 static void INO_fn_vStopAllEffects(ubiU32 ulTime, stDevice *p_stDevice)
 {
     ubiS8 scEffect;
@@ -440,6 +471,9 @@ void INO_fn_vStopAllFFBEffectForDevice(ubiU32 ulTime, stDevice *p_stDevice)
 
 /* ===================================================================================================== *
  * Nombre de périphériques, lecture de tous les périphériques, souris et fenêtre d'affichage (lot jeu)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Number of devices, reading all devices, mouse and display window (game batch)
  * ===================================================================================================== */
 #include "../gld/gld.h"
 #include "../platform/r3_port.h"
@@ -452,7 +486,9 @@ extern ubiU8 GLD_g_ucErmModuleId;
 #define INO_C_swReadAndTestConnection 1
 
 /* 0x132c60 — nombre de périphériques disponibles du type demandé (INO_C_uwTypeAnyJoystick : toutes les
- * manettes) ; 0 si DirectInput n'est pas créé */
+ * manettes) ; 0 si DirectInput n'est pas créé
+ * EN: number of available devices of the requested type (INO_C_uwTypeAnyJoystick: all
+ * gamepads); 0 if DirectInput is not created */
 ubiS16 INO_fn_wGetNbDevices(ubiU16 uwType)
 {
     INO_tdstDeviceDesc *p_stDesc = INO_g_a_stDeviceDesc;
@@ -475,7 +511,9 @@ ubiS16 INO_fn_wGetNbDevices(ubiU16 uwType)
 }
 
 /* 0x1339c0 — lit tous les périphériques actifs du type demandé (swMode 1 : connexion testée d'abord) ; vrai si
- * toutes les lectures ont réussi */
+ * toutes les lectures ont réussi
+ * EN: reads all active devices of the requested type (swMode 1: connection tested first); true if
+ * all reads succeeded */
 ubiS16 INO_fn_wReadAllDevices(ubiU16 uwType, ubiS16 swMode)
 {
     ubiS16 swResult = 1;
@@ -503,7 +541,8 @@ ubiS16 INO_fn_wReadAllDevices(ubiU16 uwType, ubiS16 swMode)
     return swResult;
 }
 
-/* 0x137b50 — associe la souris au périphérique d'affichage swGLDDevice (pointeur ramené en haut à gauche) */
+/* 0x137b50 — associe la souris au périphérique d'affichage swGLDDevice (pointeur ramené en haut à gauche)
+ * EN: associates the mouse with display device swGLDDevice (pointer moved back to the top left) */
 ubiS16 INO_fn_wLinkMouseWithGLD(stDevice *p_stDevice, ubiS16 swGLDDevice)
 {
     INO_tdstMouseState *p_stState = INO_M_p_stMouseState(p_stDevice);
@@ -529,7 +568,8 @@ ubiS16 INO_fn_wLinkMouseWithGLD(stDevice *p_stDevice, ubiS16 swGLDDevice)
     return 1;
 }
 
-/* Position du pointeur sur un axe, rapportée à la taille de la fenêtre et bornée à [0, 1] */
+/* Position du pointeur sur un axe, rapportée à la taille de la fenêtre et bornée à [0, 1]
+ * EN: Pointer position on one axis, relative to the window size and clamped to [0, 1] */
 static void INO_fn_vSetMouseAxis(MTH_tdxReal *p_xAxis, ubiS32 lOffset, ubiU32 ulSize)
 {
     *p_xAxis = (MTH_tdxReal)lOffset / (MTH_tdxReal)(ulSize - 1);
@@ -539,7 +579,8 @@ static void INO_fn_vSetMouseAxis(MTH_tdxReal *p_xAxis, ubiS32 lOffset, ubiU32 ul
         *p_xAxis = 1.0f;
 }
 
-/* 0x136e80 — position de la souris dans la fenêtre d'affichage associée */
+/* 0x136e80 — position de la souris dans la fenêtre d'affichage associée
+ * EN: mouse position in the associated display window */
 void INO_fn_vActualizeDeviceValueMouse(stDevice *p_stDevice)
 {
     INO_tdstMouseState *p_stState = INO_M_p_stMouseState(p_stDevice);
@@ -554,7 +595,8 @@ void INO_fn_vActualizeDeviceValueMouse(stDevice *p_stDevice)
         INO_fn_vUpdateLastError(INO_C_uwErrMouseNoGLDAttributes);
         return;
     }
-    /* l'original divise x par le champ +4 et y par le champ +0 des attributs */
+    /* l'original divise x par le champ +4 et y par le champ +0 des attributs
+     * EN: the original divides x by field +4 and y by field +0 of the attributes */
     INO_fn_vSetMouseAxis(&p_stState->xX, a2_lCursor[0] - stAttributes.lWindowLeft, stAttributes.ulHeight);
     INO_fn_vSetMouseAxis(&p_stState->xY, a2_lCursor[1] - stAttributes.lWindowTop, stAttributes.ulWidth);
 }

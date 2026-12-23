@@ -1,15 +1,19 @@
 /*
  * functions6.c — fonctions de l'IA (suite) : opérations sur les entiers, variables exécutables, données
  * standard, sons du perso, affichage, textes.
+ * EN: functions6.c — AI functions (continued): operations on integers, executable variables, standard
+ * data, character sounds, display, texts.
  */
 #include "ai_fn1.h"
 
 #define M_FuncId(p_stNode) ((p_stNode)[-1].lParam)
 
-extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé) */
-extern char AI_g_szDisplayModeName[];      /* tampon du nom du mode d'affichage */
+extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé)
+                                        * EN: root directory of the game or CD (string; assumed) */
+extern char AI_g_szDisplayModeName[];      /* tampon du nom du mode d'affichage | EN: buffer of the display mode name */
 
-/* Fonction rangée dans une variable de conception (vecteur de transition dans la mémoire de l'IA) */
+/* Fonction rangée dans une variable de conception (vecteur de transition dans la mémoire de l'IA)
+ * EN: Function stored in a design variable (transition vector in the AI memory) */
 typedef ubiS32 (*AI_tdfnExecuteVariable)(void *p_vVariable, AI_tdstLoaderHandler *p_stLoaderHandler);
 
 static void fn_vSetInteger(tdstGetSetParam *p_stParam, ubiS32 lValue)
@@ -24,7 +28,7 @@ static void fn_vSetString(tdstGetSetParam *p_stParam, char *szValue)
     p_stParam->eType = AI_C_eGetSetTypeString;
 }
 
-/* Valeur entière d'un paramètre : un réel est tronqué */
+/* Valeur entière d'un paramètre : un réel est tronqué | EN: Integer value of a parameter: a float is truncated */
 static ubiS32 fn_lGetParamAsInteger(tdstGetSetParam *p_stParam)
 {
     if (p_stParam->eType == AI_C_eGetSetTypeReal)
@@ -33,7 +37,9 @@ static ubiS32 fn_lGetParamAsInteger(tdstGetSetParam *p_stParam)
 }
 
 /* Adresse de la variable de conception d'un perso (soi-même, ou un perso donné par un opérateur), plus 8 ;
- * *p_p_stNode est avancé au nœud de la variable (non consommé) */
+ * *p_p_stNode est avancé au nœud de la variable (non consommé)
+ * EN: Address of the design variable of a character (oneself, or a character given by an operator), plus 8;
+ * *p_p_stNode is advanced to the variable's node (not consumed) */
 static void *fn_p_vGetDsgVarAddressPlus8(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p_p_stNode,
                                          HIE_tdstSuperObject **p_hPerso)
 {
@@ -49,7 +55,7 @@ static void *fn_p_vGetDsgVarAddressPlus8(HIE_tdstSuperObject *hSO, tdstNodeInter
            + ((*p_stDsgMem->p_p_stDsgVar)->p_stDsgVarInfo[(ubiU8)(*p_p_stNode)->lParam].ulOffsetInDsgMem + 8);
 }
 
-/* 0x3f8a0 — complément binaire */
+/* 0x3f8a0 — complément binaire | EN: binary complement */
 tdstNodeInterpret *fn_p_stComputeNot(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                      tdstGetSetParam *p_stParam)
 {
@@ -61,7 +67,8 @@ tdstNodeInterpret *fn_p_stComputeNot(HIE_tdstSuperObject *hSO, tdstNodeInterpret
     return p_stNode;
 }
 
-/* 0x3fab0 — clé de protection : toujours 0 (l'argument est évalué) */
+/* 0x3fab0 — clé de protection : toujours 0 (l'argument est évalué)
+ * EN: protection key: always 0 (the argument is evaluated) */
 tdstNodeInterpret *fn_p_stComputeProtectKey(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                             tdstGetSetParam *p_stParam)
 {
@@ -76,7 +83,10 @@ tdstNodeInterpret *fn_p_stComputeProtectKey(HIE_tdstSuperObject *hSO, tdstNodeIn
 
 /* 0x3fba0 — exécute la fonction rangée dans une variable de conception (365) sur une autre variable ; si le
  * troisième argument est non nul, la seconde variable reçoit d'abord GAM_g_szRootDirectory. Fonction
- * absente (premier octet nul) : les deux arguments suivants sont sautés, résultat 0. */
+ * absente (premier octet nul) : les deux arguments suivants sont sautés, résultat 0.
+ * EN: executes the function stored in a design variable (365) on another variable; if the
+ * third argument is nonzero, the second variable first receives GAM_g_szRootDirectory. Function
+ * absent (first byte zero): the following two arguments are skipped, result 0. */
 tdstNodeInterpret *fn_p_ExecuteVariable(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                         tdstGetSetParam *p_stParam)
 {
@@ -97,7 +107,9 @@ tdstNodeInterpret *fn_p_ExecuteVariable(HIE_tdstSuperObject *hSO, tdstNodeInterp
             fn_vInitLoaderHandler(&stLoaderHandler);
             p_stNode = fn_p_stEvalTree(hSO, p_stNode + 1, p_stParam);
             if (fn_lGetParamAsInteger(p_stParam) != 0)
-                *p_ucVariable = (ubiU8)GAM_g_szRootDirectory[0];   /* premier octet du répertoire racine (rôle de cette lecture inconnu) */
+                *p_ucVariable = (ubiU8)GAM_g_szRootDirectory[0];   /* premier octet du répertoire racine (rôle de cette lecture inconnu)
+                                                                    * EN: first byte of the root directory (role of
+                                                                    * this read unknown) */
             lResult = p_fnFunction(p_ucVariable, &stLoaderHandler);
         }
     }
@@ -105,7 +117,8 @@ tdstNodeInterpret *fn_p_ExecuteVariable(HIE_tdstSuperObject *hSO, tdstNodeInterp
     return p_stNode;
 }
 
-/* 0x3fdd0 — trame courante de l'animation du perso (364 ; 0 sans données 3D) */
+/* 0x3fdd0 — trame courante de l'animation du perso (364 ; 0 sans données 3D)
+ * EN: current frame of the character's animation (364; 0 without 3D data) */
 tdstNodeInterpret *fn_p_stGetCurrentFrame(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                           tdstGetSetParam *p_stParam)
 {
@@ -126,7 +139,8 @@ tdstNodeInterpret *fn_p_stGetCurrentFrame(HIE_tdstSuperObject *hSO, tdstNodeInte
     return p_stNode;
 }
 
-/* 0x3fee0 — limites des données standard du perso : 361 (octet +0x37), 362 (+0x2a), 363 (+0x2b) */
+/* 0x3fee0 — limites des données standard du perso : 361 (octet +0x37), 362 (+0x2a), 363 (+0x2b)
+ * EN: limits of the character's standard data: 361 (byte +0x37), 362 (+0x2a), 363 (+0x2b) */
 tdstNodeInterpret *fn_p_stGetStdGameLimit(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                           tdstGetSetParam *p_stParam)
 {
@@ -150,7 +164,9 @@ tdstNodeInterpret *fn_p_stGetStdGameLimit(HIE_tdstSuperObject *hSO, tdstNodeInte
 }
 
 /* 0x40010 — distances du son du perso (partie entière d'un réel à virgule fixe 16.16) : saturation (359),
- * fond (360) */
+ * fond (360)
+ * EN: distances of the character's sound (integer part of a 16.16 fixed-point float): saturation (359),
+ * background (360) */
 tdstNodeInterpret *fn_p_stGetMSSoundValues(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                            tdstGetSetParam *p_stParam)
 {
@@ -182,7 +198,8 @@ tdstNodeInterpret *fn_p_stGetBrightness(HIE_tdstSuperObject *hSO, tdstNodeInterp
     return p_stNode;
 }
 
-/* 0x40280 — nom du mode d'affichage donné (dans un tampon global) */
+/* 0x40280 — nom du mode d'affichage donné (dans un tampon global)
+ * EN: name of the given display mode (in a global buffer) */
 tdstNodeInterpret *fn_p_stGetNameResolution(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                             tdstGetSetParam *p_stParam)
 {
@@ -228,7 +245,8 @@ tdstNodeInterpret *fn_p_stGetNbAvailableResolution(HIE_tdstSuperObject *hSO, tds
     return p_stNode;
 }
 
-/* 0x40740 — nom de la langue n (entrées de 40 octets, nom à +20, dans la table du moteur) */
+/* 0x40740 — nom de la langue n (entrées de 40 octets, nom à +20, dans la table du moteur)
+ * EN: name of language n (40-byte entries, name at +20, in the engine table) */
 tdstNodeInterpret *fn_p_stGetLanguageText(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                           tdstGetSetParam *p_stParam)
 {
@@ -239,7 +257,7 @@ tdstNodeInterpret *fn_p_stGetLanguageText(HIE_tdstSuperObject *hSO, tdstNodeInte
     return p_stNode;
 }
 
-/* 0x409b0 — nom de l'entrée (bouton) donnée */
+/* 0x409b0 — nom de l'entrée (bouton) donnée | EN: name of the given input (button) */
 tdstNodeInterpret *fn_p_stGetButtonName(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                         tdstGetSetParam *p_stParam)
 {

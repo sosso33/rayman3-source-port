@@ -1,12 +1,16 @@
 /*
  * channel_v7.c — canaux d'animation créés à la volée : nouveau super-objet fils du perso, placé au hasard autour
  * d'une position, avec un objet de la table d'objets.
+ * EN: channel_v7.c — animation channels created on the fly: new superobject, child of the character, placed at
+ * random
+ * around a position, with an object of the object table.
  */
 #include "ai_engine.h"
 
 #define C_xOpaque 255.0f
 #define C_xHalf 0.5f
-#define C_xScaleEpsilon 9.999999747378752e-05f /* échelle différente de 1 au-delà de cet écart */
+#define C_xScaleEpsilon 9.999999747378752e-05f /* échelle différente de 1 au-delà de cet écart
+                                                * EN: scale differs from 1 beyond this difference */
 
 extern ubiU32 TFMT_g_ulRandomChannel;
 
@@ -16,7 +20,10 @@ void MAT_fn_vSetScale(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stScale
 
 /* 0x1b8c70 — met dans le canal wChannel un nouveau super-objet portant l'objet wObject de la table d'objets
  * courante, à la position (xX + xWidth/2 + aléa, 0, xZ + aléa) (aléa dans ±xRandom), à l'échelle xScale ; le
- * canal précédent pointe sur ce canal comme canal actif suivant */
+ * canal précédent pointe sur ce canal comme canal actif suivant
+ * EN: puts into channel wChannel a new superobject carrying object wObject of the current object table,
+ * at position (xX + xWidth/2 + random, 0, xZ + random) (random in ±xRandom), at scale xScale; the
+ * previous channel points to this channel as next active channel */
 void fn_vImplementChannelUpdate(HIE_tdstSuperObject *hSO, ubiS16 wChannel, ubiS16 wObject, MTH_tdxReal xX,
                                 MTH_tdxReal xZ, MTH_tdxReal xWidth, MTH_tdxReal xRandom, MTH_tdxReal xScale)
 {
@@ -27,7 +34,8 @@ void fn_vImplementChannelUpdate(HIE_tdstSuperObject *hSO, ubiS16 wChannel, ubiS1
     tdstObjectsTableElement *p_stObject;
     HIE_tdstSuperObject *hNew = PLA_fn_hFindNextFreeSupObj();
 
-    /* nouveau super-objet détaché puis ajouté en queue des fils du perso (macros LST2 en ligne) */
+    /* nouveau super-objet détaché puis ajouté en queue des fils du perso (macros LST2 en ligne)
+     * EN: new superobject detached then appended to the tail of the character's children (inline LST2 macros) */
     if (hNew->hNextBrother != NULL)
         hNew->hNextBrother->hPrevBrother = hNew->hPrevBrother;
     if (hNew->hPrevBrother != NULL)
@@ -71,7 +79,7 @@ void fn_vImplementChannelUpdate(HIE_tdstSuperObject *hSO, ubiS16 wChannel, ubiS1
                                                                                   xRandom));
         stPosition.xY = 0.0f;
         stPosition.xZ = xZ + RND_fn_xGetRealRandomValue(TFMT_g_ulRandomChannel, -xRandom, xRandom);
-        /* translation posée en ligne (MAT_fn_vSetTranslation) */
+        /* translation posée en ligne (MAT_fn_vSetTranslation) | EN: translation set inline (MAT_fn_vSetTranslation) */
         if (p_stMatrix->eType == MAT_C_ucIdentityMatrix)
             p_stMatrix->eType = MAT_C_ucTranslation;
         R3_CopyWord(&p_stMatrix->stTransformMatrix.stCol_3.xX, &stPosition.xX);

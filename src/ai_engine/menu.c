@@ -1,25 +1,30 @@
 /*
  * menu.c — menu du jeu (Menu 2D de Rayman 3) : sons, réglages des volumes, redéfinition des touches, album,
  * confirmation ; et quelques accesseurs d'effets (herbe, matériaux, formats de texture).
+ * EN: menu.c — game menu (Rayman 3 2D menu): sounds, volume settings, key redefinition, album,
+ * confirmation; and a few accessors of effects (grass, materials, texture formats).
  */
 #include "ai_engine.h"
 
 #define C_ulNbMenuSounds 11
 #define C_lNbKeyRedef 13
-#define C_ucMaxGrad 10                        /* graduations d'un réglage de volume */
-#define C_lMenuPageAudio 8                    /* page des options audio (supposé) */
+#define C_ucMaxGrad 10                        /* graduations d'un réglage de volume
+                                               * EN: graduations of a volume setting */
+#define C_lMenuPageAudio 8                    /* page des options audio (supposé) | EN: audio options page (assumed) */
 
-/* Événements sonores du menu (indices de M2D_g_a_hMenuSoundEvents) */
+/* Événements sonores du menu (indices de M2D_g_a_hMenuSoundEvents)
+ * EN: Menu sound events (indices of M2D_g_a_hMenuSoundEvents) */
 #define C_ulMenuSoundAmbiance 6
 #define C_ulMenuSoundVoice 7
 #define C_ulMenuSoundEffect 5
 
-/* Redéfinition d'une commande (204 octets) */
+/* Redéfinition d'une commande (204 octets) | EN: Redefinition of a command (204 bytes) */
 typedef struct tdstKeyRedef {
     ubiU8 aUnknown00[50];
-    char szKeyAction[50];                     /* +0x32 action du clavier */
-    char szPadAction[100];                    /* +0x64 action de la manette */
-    ubiS32 eType;                             /* +0xc8 1 : clavier seul, 2 : manette seule (supposé) */
+    char szKeyAction[50];                     /* +0x32 action du clavier | EN: +0x32 keyboard action */
+    char szPadAction[100];                    /* +0x64 action de la manette | EN: +0x64 gamepad action */
+    ubiS32 eType;                             /* +0xc8 1 : clavier seul, 2 : manette seule (supposé)
+                                               * EN: +0xc8 1: keyboard only, 2: gamepad only (assumed) */
 } tdstKeyRedef;
 R3_CHECK_OFFSET(tdstKeyRedef, szPadAction, 0x64);
 _Static_assert(sizeof(tdstKeyRedef) == 204, "tdstKeyRedef");
@@ -27,7 +32,7 @@ _Static_assert(sizeof(tdstKeyRedef) == 204, "tdstKeyRedef");
 #define C_eKeyRedefKeyOnly 1
 #define C_eKeyRedefPadOnly 2
 
-/* Page du menu (tdstMenuPage) : ai_engine.h */
+/* Page du menu (tdstMenuPage) : ai_engine.h | EN: Menu page (tdstMenuPage): ai_engine.h */
 
 typedef struct IPT_tdstEntryElement IPT_tdstEntryElement;
 typedef struct GLI_tdstMaterial GLI_tdstMaterial;
@@ -45,7 +50,7 @@ extern GLI_tdstMaterial *M2D_g_a_hAlbumSnapShots[2];
 extern ubiS32 M2D_g_iAreYouSure;
 extern MTH_tdxReal M2D_g_xSpriteScale;
 
-/* Herbe (GrassFX) */
+/* Herbe (GrassFX) | EN: Grass (GrassFX) */
 typedef struct tdstGrassFx {
     void *hElement;                           /* +0x00 GEO_tdstElementIndexedTriangles* */
 } tdstGrassFx;
@@ -73,9 +78,10 @@ void GLI_vDeleteSnapShotTexture(GLI_tdstMaterial *hMaterial);
 void fn_vInitMenuPages(void);
 void fn_vInitKeyRedef(void);
 
-/* ---- Sons ---- */
+/* ---- Sons ---- | EN: ---- Sounds ---- */
 
-/* 0x1cd950 — joue le son de menu numéro ulSound sur la ligne de volume correspondante */
+/* 0x1cd950 — joue le son de menu numéro ulSound sur la ligne de volume correspondante
+ * EN: plays menu sound number ulSound on the corresponding volume line */
 void fn_vPlaySoundInGameMenu2D(ubiU32 ulSound)
 {
     void *hEvent;
@@ -103,7 +109,8 @@ void fn_vPlaySoundInGameMenu2D(ubiU32 ulSound)
     SND_fn_s32SendRequestSound(-1, -1, lType, hEvent, 0, NULL);
 }
 
-/* 0x1cda30 — joue les sons de fermeture du menu (1 et 9) ; reprend les sons du jeu si bResume vaut 1 */
+/* 0x1cda30 — joue les sons de fermeture du menu (1 et 9) ; reprend les sons du jeu si bResume vaut 1
+ * EN: plays the menu closing sounds (1 and 9); resumes the game sounds if bResume is 1 */
 void fn_vDeinitSoundInGameMenu2D(ubiU32 bResume)
 {
     if (M2D_g_a_hMenuSoundEvents[1] != NULL)
@@ -114,7 +121,8 @@ void fn_vDeinitSoundInGameMenu2D(ubiU32 bResume)
         SND_fn_vResumeSound();
 }
 
-/* 0x1c86a0 — baisse d'une graduation le réglage courant (mise à jour de la ligne de volume sur la page audio) */
+/* 0x1c86a0 — baisse d'une graduation le réglage courant (mise à jour de la ligne de volume sur la page audio)
+ * EN: lowers the current setting by one graduation (update of the volume line on the audio page) */
 void fn_vDecreaseGrad(void)
 {
     ubiU32 ulGrad = M2D_g_ulCurrentGrad;
@@ -126,7 +134,7 @@ void fn_vDecreaseGrad(void)
         fn_vUpdateVolumeLineGameMenu2D(ulGrad, M2D_g_a_ucGrads[ulGrad], C_ucMaxGrad);
 }
 
-/* 0x1c8730 — monte d'une graduation le réglage courant */
+/* 0x1c8730 — monte d'une graduation le réglage courant | EN: raises the current setting by one graduation */
 void fn_vIncreaseGrad(void)
 {
     ubiU32 ulGrad = M2D_g_ulCurrentGrad;
@@ -137,9 +145,9 @@ void fn_vIncreaseGrad(void)
         fn_vUpdateVolumeLineGameMenu2D(M2D_g_ulCurrentGrad, M2D_g_a_ucGrads[ulGrad], C_ucMaxGrad);
 }
 
-/* ---- Redéfinition des touches ---- */
+/* ---- Redéfinition des touches ---- | EN: ---- Key redefinition ---- */
 
-/* 0x1c9590 — remet toutes les commandes à leurs valeurs par défaut */
+/* 0x1c9590 — remet toutes les commandes à leurs valeurs par défaut | EN: resets all commands to their default values */
 void fn_vResetAllKeyRedef(void)
 {
     tdstKeyRedef *p_stRedef = M2D_g_a_stKeyRedef;
@@ -193,7 +201,7 @@ ubiS16 fn_swGetRedefKeyValue(int iRedef)
     return IPT_fn_swGetRedefKeyValue(IPT_fn_hGetEntryActionHandleForOptions(p_stRedef->szKeyAction));
 }
 
-/* ---- Divers ---- */
+/* ---- Divers ---- | EN: ---- Miscellaneous ---- */
 
 /* 0x1c14f0 */
 void fn_vInitInGameMenu2D(void)
@@ -202,7 +210,7 @@ void fn_vInitInGameMenu2D(void)
     fn_vInitKeyRedef();
 }
 
-/* 0x1c6270 — libère les deux textures de photo de l'album */
+/* 0x1c6270 — libère les deux textures de photo de l'album | EN: frees the two photo textures of the album */
 void fn_vDesInitAlbumPage(void)
 {
     if (M2D_g_a_hAlbumSnapShots[0] != NULL) {
@@ -215,7 +223,7 @@ void fn_vDesInitAlbumPage(void)
     }
 }
 
-/* 0x1cb6e0 — bascule la réponse de la boîte « êtes-vous sûr ? » */
+/* 0x1cb6e0 — bascule la réponse de la boîte « êtes-vous sûr ? » | EN: toggles the answer of the "are you sure?" box */
 void fn_vChangeAreYouSureValue(void)
 {
     M2D_g_iAreYouSure = 1 - M2D_g_iAreYouSure;
@@ -240,7 +248,9 @@ void fn_vReinitSpriteScale(void)
 }
 
 /* 0x1cd1e0 — chiffre (ou déchiffre) le tampon en place par « ou exclusif » avec une clé évolutive ; parcours
- * vers l'avant (iStep positif) ou depuis la fin (iStep négatif) */
+ * vers l'avant (iStep positif) ou depuis la fin (iStep négatif)
+ * EN: encrypts (or decrypts) the buffer in place by "exclusive or" with a rolling key; traversal
+ * forward (iStep positive) or from the end (iStep negative) */
 void fn_vXorEncrypt(ubiU8 *p_ucBuffer, int iLength, int iStep)
 {
     ubiU8 *p_ucByte;
@@ -270,7 +280,8 @@ void fn_vXorEncrypt(ubiU8 *p_ucBuffer, int iLength, int iStep)
     }
 }
 
-/* 0x1b7410 — l'objet figure-t-il parmi les iNb premiers du tableau ? */
+/* 0x1b7410 — l'objet figure-t-il parmi les iNb premiers du tableau ?
+ * EN: is the object among the first iNb of the array? */
 ubiS32 fn_b_ObjectAlreadyTreatedWithSPO(int iNb, void **a_pvObjects, void *p_vObject)
 {
     ubiS32 bFound = 0;
@@ -282,7 +293,8 @@ ubiS32 fn_b_ObjectAlreadyTreatedWithSPO(int iNb, void **a_pvObjects, void *p_vOb
     return bFound;
 }
 
-/* 0xeef90 — bits par pixel d'un format de texture Direct3D (16 ou 32 pour les formats connus, 0 sinon) */
+/* 0xeef90 — bits par pixel d'un format de texture Direct3D (16 ou 32 pour les formats connus, 0 sinon)
+ * EN: bits per pixel of a Direct3D texture format (16 or 32 for the known formats, 0 otherwise) */
 ubiU32 fn_uiReturnBppFromD3DFORMAT(ubiS32 eFormat)
 {
     switch (eFormat) {
@@ -303,7 +315,7 @@ void *fn_hGetVisualMaterialFromIndex(ubiU16 uwIndex)
     return GLI_g_d_hVisualMaterials[uwIndex];
 }
 
-/* ---- Herbe ---- */
+/* ---- Herbe ---- | EN: ---- Grass ---- */
 
 /* 0xfc940 */
 ubiU32 GrassFX_bInProgress(void)
@@ -311,7 +323,8 @@ ubiU32 GrassFX_bInProgress(void)
     return GrassFx_g_bInProgress;
 }
 
-/* 0xfcc70 — l'herbe associée à l'élément devient l'herbe courante (si l'effet est actif et qu'elle existe) */
+/* 0xfcc70 — l'herbe associée à l'élément devient l'herbe courante (si l'effet est actif et qu'elle existe)
+ * EN: the grass associated with the element becomes the current grass (if the effect is active and it exists) */
 void GrassFx_vSetCurrentGrass(void *hElement)
 {
     tdstGrassFxNode *hNode;
@@ -329,19 +342,24 @@ void GrassFx_vSetCurrentGrass(void *hElement)
 
 /* ===================================================================================================== *
  * Sons du menu, lignes de volume, attente d'une touche à redéfinir (lot jeu, vague 5)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Menu sounds, volume lines, waiting for a key to redefine (game batch, wave 5)
  * ===================================================================================================== */
 
-#define C_ulMenuSoundOpenA 3                  /* sons joués à l'ouverture du menu (supposé) */
+#define C_ulMenuSoundOpenA 3                  /* sons joués à l'ouverture du menu (supposé)
+                                               * EN: sounds played when the menu opens (assumed) */
 #define C_ulMenuSoundOpenB 8
 #define C_lNoObject (-1)
 #define C_lVolumeMax 127
 
-/* Lignes de volume (fn_vUpdateVolumeLineGameMenu2D) */
+/* Lignes de volume (fn_vUpdateVolumeLineGameMenu2D) | EN: Volume lines (fn_vUpdateVolumeLineGameMenu2D) */
 #define C_ulVolumeLineMusic 0
-#define C_ulVolumeLineSound 1                 /* règle aussi l'ambiance et le menu */
+#define C_ulVolumeLineSound 1                 /* règle aussi l'ambiance et le menu
+                                               * EN: also sets the ambience and the menu */
 #define C_ulVolumeLineVoice 2
 
-/* Type de redéfinition (tdstKeyRedef.eType) */
+/* Type de redéfinition (tdstKeyRedef.eType) | EN: Redefinition type (tdstKeyRedef.eType) */
 #define C_eKeyRedefBoth 3
 
 extern ubiU32 M2D_g_bMenuSoundEventsLoaded;
@@ -361,7 +379,9 @@ void SND_fn_vSetVolumeLineSound(ubiS32 lLine, ubiS32 lVolume);
 void IPT_fn_vReadInput(ubiU32 ulTime);
 
 /* 0x1cdb00 — événements sonores du menu (cherchés une fois), pause des autres sons si ulPause vaut 1, sons
- * d'ouverture */
+ * d'ouverture
+ * EN: menu sound events (looked up once), pause of the other sounds if ulPause is 1, opening
+ * sounds */
 void fn_vInitSoundInGameMenu2D(ubiU32 ulPause)
 {
     ubiS32 i;
@@ -381,7 +401,8 @@ void fn_vInitSoundInGameMenu2D(ubiU32 ulPause)
                                    M2D_g_a_hMenuSoundEvents[C_ulMenuSoundOpenB], 0, NULL);
 }
 
-/* 0x1cd7c0 — volume d'une ligne (ulValue sur ulMax, ramené à 0..127) et son de contrôle */
+/* 0x1cd7c0 — volume d'une ligne (ulValue sur ulMax, ramené à 0..127) et son de contrôle
+ * EN: volume of a line (ulValue out of ulMax, scaled to 0..127) and check sound */
 void fn_vUpdateVolumeLineGameMenu2D(ubiU32 ulLine, ubiU32 ulValue, ubiU32 ulMax)
 {
     ubiS32 lSoundLine;
@@ -436,7 +457,9 @@ void fn_vUpdateVolumeLineGameMenu2D(ubiU32 ulLine, ubiU32 ulValue, ubiU32 ulMax)
 }
 
 /* 0x1c9430 — bascule l'attente d'une touche à redéfinir : entrées clavier et manette de la commande choisie, ou
- * fin d'attente (deux lectures des entrées pour vider l'état des touches) */
+ * fin d'attente (deux lectures des entrées pour vider l'état des touches)
+ * EN: toggles the wait for a key to redefine: keyboard and gamepad entries of the chosen command, or
+ * end of wait (two reads of the inputs to clear the key state) */
 void ChangeWaitForPressAKeyToRedef(void)
 {
     tdstKeyRedef *p_stRedef;
@@ -464,19 +487,21 @@ void ChangeWaitForPressAKeyToRedef(void)
     IPT_fn_vReadInput(GAM_g_stEngineStructure.ulCurrentTimerCount);
 }
 
-/* ---- Code de fin de partie (page récapitulative) ---- */
+/* ---- Code de fin de partie (page récapitulative) ---- | EN: ---- End of game code (summary page) ---- */
 
-#define C_ulKeyMaxCages 60                    /* bornes des valeurs codées */
+#define C_ulKeyMaxCages 60                    /* bornes des valeurs codées | EN: bounds of the encoded values */
 #define C_ulKeyMaxScore 3500000
 #define C_ulKeyScoreFactor 61
-#define C_ulKeyMultiplier 0x1234567u          /* brouillage de la clé (20 bits) */
+#define C_ulKeyMultiplier 0x1234567u          /* brouillage de la clé (20 bits) | EN: scrambling of the key (20 bits) */
 #define C_ulKeyMask25 0x1ffffffu
-#define C_ulMixPair 0xabcdu                   /* multiplicateurs des passes de fn_vEncrypt */
+#define C_ulMixPair 0xabcdu                   /* multiplicateurs des passes de fn_vEncrypt
+                                               * EN: multipliers of the fn_vEncrypt passes */
 #define C_ulMixQuad 0x1b3c5d7u
-#define C_iKeyBufferSize 256                  /* tampon des valeurs sur 5 bits */
-#define C_iAppendSaveSize 288                 /* copie locale de fn_iAppendKey */
+#define C_iKeyBufferSize 256                  /* tampon des valeurs sur 5 bits | EN: buffer of the 5-bit values */
+#define C_iAppendSaveSize 288                 /* copie locale de fn_iAppendKey | EN: local copy of fn_iAppendKey */
 
-/* memcpy de CodeWarrior : tailles 1, 2, 4 et 8 copiées directement, les autres par BlockMoveData */
+/* memcpy de CodeWarrior : tailles 1, 2, 4 et 8 copiées directement, les autres par BlockMoveData
+ * EN: CodeWarrior memcpy: sizes 1, 2, 4 and 8 copied directly, the others through BlockMoveData */
 static void fn_vKeyCopy(void *p_vDst, const void *p_vSrc, int iSize)
 {
     switch (iSize) {
@@ -498,7 +523,8 @@ static void fn_vKeyCopy(void *p_vDst, const void *p_vSrc, int iSize)
     }
 }
 
-/* Écrit les ulNb valeurs de 5 bits de poids faible de *p_lBits (consommées) à partir de *p_p_ucDst */
+/* Écrit les ulNb valeurs de 5 bits de poids faible de *p_lBits (consommées) à partir de *p_p_ucDst
+ * EN: Writes the ulNb low 5-bit values of *p_lBits (consumed) starting at *p_p_ucDst */
 static void fn_vEmitQuintets(ubiU8 **p_p_ucDst, ubiS32 *p_lBits, ubiU32 ulNb)
 {
     while (ulNb-- != 0) {
@@ -509,7 +535,10 @@ static void fn_vEmitQuintets(ubiU8 **p_p_ucDst, ubiS32 *p_lBits, ubiU32 ulNb)
 
 /* 0x1cd280 — ajoute en tête du tampon (les iLength octets déjà présents sont décalés derrière) les iBits bits de
  * p_ucKey découpés en valeurs de 5 bits ; rend la nouvelle longueur. Octets lus : un par tour tant qu'il reste
- * plus de 8 bits (cmpwi 8 ; bt gt), puis le dernier sans condition, soit (iBits + 7) / 8 octets pour iBits >= 1. */
+ * plus de 8 bits (cmpwi 8 ; bt gt), puis le dernier sans condition, soit (iBits + 7) / 8 octets pour iBits >= 1.
+ * EN: adds at the head of the buffer (the iLength bytes already present are shifted behind) the iBits bits of
+ * p_ucKey cut into 5-bit values; returns the new length. Bytes read: one per turn while more than
+ * 8 bits remain (cmpwi 8; bt gt), then the last one unconditionally, i.e. (iBits + 7) / 8 bytes for iBits >= 1. */
 int fn_iAppendKey(ubiU8 *p_ucBuffer, int iLength, const ubiU8 *p_ucKey, int iBits)
 {
     ubiU8 a_ucSave[C_iAppendSaveSize];
@@ -541,7 +570,9 @@ int fn_iAppendKey(ubiU8 *p_ucBuffer, int iLength, const ubiU8 *p_ucKey, int iBit
 }
 
 /* 0x1ccbe0 — brouille le tampon de valeurs sur 5 bits : chiffrements « ou exclusif » alternés avec des mélanges
- * par paires, triplets et quadruplets (produit par une constante, réparti sur les 5 bits de chaque valeur) */
+ * par paires, triplets et quadruplets (produit par une constante, réparti sur les 5 bits de chaque valeur)
+ * EN: scrambles the buffer of 5-bit values: "exclusive or" encryptions alternated with shuffles
+ * by pairs, triplets and quadruplets (product by a constant, spread over the 5 bits of each value) */
 void fn_vEncrypt(ubiU8 *p_ucBuffer, int iLength)
 {
     ubiU8 *p_ucByte;
@@ -583,7 +614,10 @@ void fn_vEncrypt(ubiU8 *p_ucBuffer, int iLength)
 
 /* 0x1cc990 — code de fin de partie : nombre de cages (60 au plus), score (3 500 000 au plus) et clé (20 bits)
  * codés sur 5 bits, brouillés, suivis d'une somme de contrôle, écrits avec l'alphabet du code par groupes de 3
- * séparés d'une espace */
+ * séparés d'une espace
+ * EN: end of game code: number of cages (60 at most), score (3,500,000 at most) and key (20 bits)
+ * encoded on 5 bits, scrambled, followed by a checksum, written with the code alphabet in groups of 3
+ * separated by a space */
 void fn_vEncodeKey(ubiU8 *p_szCode, ubiU32 ulScore, ubiU32 ulNbCages, ubiU32 ulKey)
 {
     static const char a_cAlphabet[] = "134M568Q9BC+=DFNG7H-JKPW2RSTLVXZ";

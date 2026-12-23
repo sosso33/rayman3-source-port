@@ -13,6 +13,22 @@
  *   3. « Videos/<nom> » avec l'extension .mov, puis 4. sous le dossier des vidéos, .mov ;
  *   5. et 6. idem avec .mp4.
  * Aucun : message de débogage (sans effet dans la version livrée).
+ *
+ * EN: vid_play_v14.c — VIDSPE_fn_vPlayVideoNow, wave 14 (batch derniers): choosing the file of a movie (Mac
+ * port) and playback by CQuickTimeUtilities::PlayMovie (port service, src/platform/r3_port.h).
+ *
+ * NATIVE ONLY: the function manipulates std::wstring through the code of CodeWarrior's standard library
+ * linked to the game (constructors, operator+, assign), whose template names are not C identifiers: the
+ * test bench cannot hook them up (R3_WString_*, provided in native by port/cpp_classes.c). The rest goes
+ * through imports (CFile, CMacFilePath, CString, CQuickTimeUtilities) declared in r3_port.h.
+ *
+ * Paths tried, in this order (the first existing file is played):
+ *   1. <folder of "Videos/<name>">/<name without extension>_<language + 1>.smil (path relative to the
+ *   game);
+ *   2. the same thing under the application's video folder (CMacGame, type "cdpt");
+ *   3. "Videos/<name>" with the .mov extension, then 4. under the video folder, .mov;
+ *   5. and 6. likewise with .mp4.
+ * None: debug message (no effect in the shipped version).
  */
 #include "vid.h"
 #include "../main/cstring_v11.h"
@@ -22,32 +38,39 @@ extern VID_tdstVideoList VID_g_stVideoList;
 ubiU32 fn_dwGetCurrentLanguage(void);
 void SAM_fn_vUDebug(const char *szFormat, ...);
 
-#define VIDSPE_C_ulVideoFolderType 0x63647074u  /* 'cdpt' : dossier des vidéos de l'application (supposé) */
-#define VIDSPE_C_eConvertPath 1                 /* CMacFilePath::ConvertPathMode : chemin à la Windows -> Mac */
-#define VIDSPE_C_eHFSPathStyle 1                /* CFURLPathStyle : kCFURLHFSPathStyle */
+#define VIDSPE_C_ulVideoFolderType 0x63647074u  /* 'cdpt' : dossier des vidéos de l'application (supposé)
+                                                 * EN: 'cdpt': the application's video folder (assumed) */
+#define VIDSPE_C_eConvertPath 1                 /* CMacFilePath::ConvertPathMode : chemin à la Windows -> Mac
+                                                 * EN: CMacFilePath::ConvertPathMode: Windows-style path -> Mac */
+#define VIDSPE_C_eHFSPathStyle 1                /* CFURLPathStyle : kCFURLHFSPathStyle
+                                                 * EN: CFURLPathStyle: kCFURLHFSPathStyle */
 #define VIDSPE_C_ulNoPos 0xFFFFFFFFu            /* std::wstring::npos */
-#define VIDSPE_C_wDtorKeep (-1)                 /* drapeau des destructeurs : ne pas libérer l'objet */
+#define VIDSPE_C_wDtorKeep (-1)                 /* drapeau des destructeurs : ne pas libérer l'objet
+                                                 * EN: destructor flag: do not free the object */
 
 #ifdef R3_NATIVE
 
 static const ubiU16 VIDSPE_a_wVideoDir[] = {'V', 'i', 'd', 'e', 'o', 's', '/', 0};
 static const ubiU16 VIDSPE_a_wSlash[] = {'/', 0};
 
-/* CString temporaire bâtie en ligne sur une std::wstring (table de méthodes de CString, champs suivants nuls) */
+/* CString temporaire bâtie en ligne sur une std::wstring (table de méthodes de CString, champs suivants nuls)
+ * EN: temporary CString built inline on a std::wstring (CString method table, following fields null) */
 static void VIDSPE_fn_vFinishCString(R3_CString *p_stThis)
 {
     p_stThis->p_vVTable = R3_g_stCStringVTable;
     memset(p_stThis->aUnknown08, 0, sizeof(p_stThis->aUnknown08));
 }
 
-/* CString::operator=(const CString &) en ligne : ReleaseBuffer, puis assign(source, 0, npos) */
+/* CString::operator=(const CString &) en ligne : ReleaseBuffer, puis assign(source, 0, npos)
+ * EN: CString::operator=(const CString &) inline: ReleaseBuffer, then assign(source, 0, npos) */
 static void VIDSPE_fn_vAssignCString(R3_CString *p_stThis, const R3_CString *p_stSource)
 {
     R3_CString_ReleaseBuffer(p_stThis);
     R3_WString_Assign(p_stThis, p_stSource, 0, VIDSPE_C_ulNoPos);
 }
 
-/* p_stThis = p_stThis + p_stRight (std::wstring temporaire, puis CString temporaire) */
+/* p_stThis = p_stThis + p_stRight (std::wstring temporaire, puis CString temporaire)
+ * EN: p_stThis = p_stThis + p_stRight (temporary std::wstring, then temporary CString) */
 static void VIDSPE_fn_vAppendCString(R3_CString *p_stThis, const R3_CString *p_stRight)
 {
     R3_CString stSum, stTemp;
@@ -75,7 +98,8 @@ static void VIDSPE_fn_vSetConcatenation(R3_CString *p_stThis, const R3_CString *
     MAIN_fn_vDestroyCString(&stRight);
 }
 
-/* Fichier du chemin (à la Windows) p_stPath : conversion en chemin Mac gardée dans p_stMacPath */
+/* Fichier du chemin (à la Windows) p_stPath : conversion en chemin Mac gardée dans p_stMacPath
+ * EN: File of path (Windows-style) p_stPath: conversion to Mac path kept in p_stMacPath */
 static void VIDSPE_fn_vConstructFile(R3_CFile *p_stFile, R3_CMacFilePath *p_stMacPath, const R3_CString *p_stPath)
 {
     R3_CString stMacPath;
@@ -88,7 +112,9 @@ static void VIDSPE_fn_vConstructFile(R3_CFile *p_stFile, R3_CMacFilePath *p_stMa
 }
 
 /* p_stSmil = fichier « <dossier de p_stFile>/<nom de p_stFile>_<langue + 1>.smil » (p_stFile perd son extension) ;
- * p_stFullPath reçoit le chemin */
+ * p_stFullPath reçoit le chemin
+ * EN: p_stSmil = file "<folder of p_stFile>/<name of p_stFile>_<language + 1>.smil" (p_stFile loses its
+ * extension); p_stFullPath receives the path */
 static void VIDSPE_fn_vMakeSmilFile(R3_CFile *p_stSmil, R3_CFile *p_stFile, R3_CString *p_stFullPath, ubiU8 bFirst)
 {
     R3_CString stPath, stName;
@@ -115,7 +141,8 @@ static void VIDSPE_fn_vMakeSmilFile(R3_CFile *p_stSmil, R3_CFile *p_stFile, R3_C
     R3_CFile_SetFullPath(p_stSmil, p_stFullPath);
 }
 
-/* Si la vidéo n'est pas encore trouvée : p_stFile avec l'extension szExtension, retenu s'il existe */
+/* Si la vidéo n'est pas encore trouvée : p_stFile avec l'extension szExtension, retenu s'il existe
+ * EN: If the movie is not found yet: p_stFile with extension szExtension, retained if it exists */
 static void VIDSPE_fn_vTryExtension(R3_CFile *p_stMovie, R3_CFile *p_stFile, const char *szExtension)
 {
     R3_CString stExtension;
@@ -133,9 +160,15 @@ static void VIDSPE_fn_vTryExtension(R3_CFile *p_stMovie, R3_CFile *p_stFile, con
 /* 0x16f800 — joue la vidéo szName (chemin sous « Videos/ » ; NULL : la vidéo demandée de la liste) dans la fenêtre
  * du jeu, sur toute la fenêtre ; PlayMovie reçoit (iParam == 0) et l'arrêt par la souris ou le clavier (rôle du
  * booléen inconnu : PlayMovie est dans ZonicLib ; pas « interruptible » : Ubi et feral, à faux, se passent dans
- * l'original). ucParam et lParam ne sont pas lus sur Mac. */
+ * l'original). ucParam et lParam ne sont pas lus sur Mac.
+ * EN: plays movie szName (path under "Videos/"; NULL: the requested movie of the list) in the game window, over
+ * the whole window; PlayMovie receives (iParam == 0) and the stop by mouse or keyboard (role of the boolean
+ * unknown: PlayMovie is in ZonicLib; not "interruptible": Ubi and feral, with false, can be skipped in the
+ * original). ucParam and lParam are not read on Mac. */
 /* (prototype entre le commentaire et la définition : la fonction, native seulement, n'est pas découverte par le
- * banc ; ses appelants y sont raccordés à l'original) */
+ * banc ; ses appelants y sont raccordés à l'original)
+ * EN: (prototype between the comment and the definition: the function, native only, is not discovered by the
+ * test bench; its callers there are hooked up to the original) */
 void VIDSPE_fn_vPlayVideoNow(char *szName, ubiU8 ucParam, ubiS32 lParam, ubiS32 iParam);
 void VIDSPE_fn_vPlayVideoNow(char *szName, ubiU8 ucParam, ubiS32 lParam, ubiS32 iParam)
 {
@@ -143,7 +176,8 @@ void VIDSPE_fn_vPlayVideoNow(char *szName, ubiU8 ucParam, ubiS32 lParam, ubiS32 
     R3_CFile stMovie, stFile, stFolderFile, stSmil, stFolderSmil;
     R3_CMacFilePath stMacPath, stFolderMacPath;
     R3_CMacGame *p_stGame;
-    ubiS16 a4_wBounds[4];                     /* Rect Mac : haut, gauche, bas, droite */
+    ubiS16 a4_wBounds[4];                     /* Rect Mac : haut, gauche, bas, droite
+                                               * EN: Mac Rect: top, left, bottom, right */
     void *p_stWindow;
 
     (void)ucParam;
@@ -157,7 +191,7 @@ void VIDSPE_fn_vPlayVideoNow(char *szName, ubiU8 ucParam, ubiS32 lParam, ubiS32 
     VIDSPE_fn_vSetConcatenation(&stPath, &stPath, szName);
     VIDSPE_fn_vConstructFile(&stFile, &stMacPath, &stPath);
 
-    /* même chemin sous le dossier des vidéos de l'application */
+    /* même chemin sous le dossier des vidéos de l'application | EN: same path under the application's video folder */
     R3_WString_ConstructEmpty(&stFolder);
     VIDSPE_fn_vFinishCString(&stFolder);
     p_stGame = R3_GetMacGame();

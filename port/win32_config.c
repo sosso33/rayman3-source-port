@@ -16,6 +16,24 @@
  * Réglages d'un pack (reglages_pack.ini, section [Rayman3], à la racine des données, R3SYS_DataDir) : une clé absente
  * du fichier de l'utilisateur y est cherchée avant la valeur par défaut, et le fichier créé au premier lancement en
  * reprend les valeurs. Le pack active ainsi ses améliorations sans jamais écraser un choix de l'utilisateur.
+ *
+ * EN: port/win32_config.c — Win32 configuration seen by the game: .ini files (GetPrivateProfile…), registry, opening
+ * a link (ShellExecuteA) and a program (WinExec).
+ *
+ * .ini: Windows-style reading and writing ("[Name]" sections, "key=value" lines, case-insensitive names). The
+ * file is designated by a game path, translated by port/r3_path.c (an .ini outside the game folder goes into the
+ * user folder). Registry: the game only reads it to find the browser when ShellExecuteA fails;
+ * no key exists here (ShellExecuteA succeeds through the system layer).
+ *
+ * Port settings (\Preferences\Rayman3Port.ini, [Rayman3] section): created at first launch with the
+ * default values (R3_vIniCreateDefaults), and overridable for one launch with "--set Key=Value"
+ * (R3_bIniOverride, called by port/glue/r3_glue.c): the given value is returned on reads instead of that of the
+ * file, which is not modified; if the game itself writes the key during the session (options menu,
+ * full screen), its write wins.
+ *
+ * Pack settings (reglages_pack.ini, [Rayman3] section, at the data root, R3SYS_DataDir): a key missing
+ * from the user's file is looked up there before the default value, and the file created at first launch takes
+ * its values. The pack thus enables its enhancements without ever overwriting a user's choice.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -32,7 +50,8 @@
 #define R3_C_szPortSection "Rayman3"
 #define R3_C_szPackIni "reglages_pack.ini"
 
-/* ---- Remplacements de la ligne de commande (--set Clé=Valeur) ---- */
+/* ---- Remplacements de la ligne de commande (--set Clé=Valeur) ----
+ * EN: ---- Command-line overrides (--set Key=Value) ---- */
 #define R3_C_lMaxOverrides 32
 typedef struct r3_tdstOverride {
     char szKey[64], szValue[512];
@@ -40,11 +59,13 @@ typedef struct r3_tdstOverride {
 } r3_tdstOverride;
 static r3_tdstOverride r3_a_stOverrides[R3_C_lMaxOverrides];
 
-/* Réglages du portage et leur valeur par défaut, dans l'ordre du fichier créé */
+/* Réglages du portage et leur valeur par défaut, dans l'ordre du fichier créé
+ * EN: Port settings and their default values, in the order of the created file */
 typedef struct r3_tdstSetting {
     const char *szKey, *szDefault, *szComment;
 } r3_tdstSetting;
-/* PS Vita : l'écran (960 × 544) et les textures 16 bits (budget mémoire, docs/portage_natif.md) */
+/* PS Vita : l'écran (960 × 544) et les textures 16 bits (budget mémoire, docs/portage_natif.md)
+ * EN: PS Vita: the screen (960 × 544) and 16-bit textures (memory budget, docs/portage_natif.md) */
 #if defined(__vita__)
 #define R3_C_szDefaultWidth "960"
 #define R3_C_szDefaultHeight "544"
@@ -134,7 +155,8 @@ int R3_bIniOverride(const char *szSpec)
     return 1;
 }
 
-/* Lit tout le fichier (texte) ; NULL s'il n'existe pas. */
+/* Lit tout le fichier (texte) ; NULL s'il n'existe pas.
+ * EN: Reads the whole file (text); NULL if it does not exist. */
 static char *r3_szReadAll(const char *szGameFile, char *szHost, size_t ulHost)
 {
     R3SYS_File *f;
@@ -160,7 +182,8 @@ static void r3_vTrim(char **p_szStart, char **p_szEnd)
         (*p_szEnd)--;
 }
 
-/* Cherche la clé ; rend 1 et la valeur (copiée, tronquée à ulSize - 1) si trouvée. */
+/* Cherche la clé ; rend 1 et la valeur (copiée, tronquée à ulSize - 1) si trouvée.
+ * EN: Looks for the key; returns 1 and the value (copied, truncated to ulSize - 1) if found. */
 static int r3_bIniFind(const char *szText, const char *szSection, const char *szKey, char *szValue, size_t ulSize)
 {
     int bInSection = 0;
@@ -196,7 +219,9 @@ static int r3_bIniFind(const char *szText, const char *szSection, const char *sz
 }
 
 /* Valeur de szKey dans les réglages du pack (reglages_pack.ini des données) ; 1 si trouvée. Seulement pour le
- * fichier des réglages du portage, section [Rayman3]. */
+ * fichier des réglages du portage, section [Rayman3].
+ * EN: Value of szKey in the pack settings (reglages_pack.ini of the data); 1 if found. Only for the
+ * port settings file, [Rayman3] section. */
 static int r3_bPackFind(const char *szSection, const char *szKey, const char *szFileName, char *szValue, size_t ulSize)
 {
     static char *s_szPack;
@@ -240,7 +265,8 @@ uint32_t GetPrivateProfileStringA(const char *szSection, const char *szKey, cons
     if (!bFound && ulSize)
         bFound = r3_bPackFind(szSection, szKey, szFileName, szResult, ulSize);
     if (!bFound && ulSize) {
-        /* szDefault peut être szResult lui-même (src/gam/gam_load.c) */
+        /* szDefault peut être szResult lui-même (src/gam/gam_load.c)
+         * EN: szDefault may be szResult itself (src/gam/gam_load.c) */
         if (szDefault == NULL)
             szResult[0] = '\0';
         else if (szDefault != szResult)
@@ -266,7 +292,8 @@ uint32_t GetPrivateProfileIntA(const char *szSection, const char *szKey, int32_t
     return bFound ? (uint32_t)strtol(szValue, NULL, 10) : (uint32_t)lDefault;
 }
 
-/* Crée les dossiers qui mènent au fichier szHost (chemin de l'hôte) */
+/* Crée les dossiers qui mènent au fichier szHost (chemin de l'hôte)
+ * EN: Creates the folders leading to the file szHost (host path) */
 static void r3_vMakeParents(char *szHost)
 {
     char *szSep = strrchr(szHost, '/');
@@ -283,7 +310,8 @@ static void r3_vMakeParents(char *szHost)
     *szSep = '/';
 }
 
-/* Écriture : réécrit le fichier en remplaçant (ou ajoutant) la clé dans sa section. */
+/* Écriture : réécrit le fichier en remplaçant (ou ajoutant) la clé dans sa section.
+ * EN: Write: rewrites the file, replacing (or adding) the key in its section. */
 int32_t WritePrivateProfileStringA(const char *szSection, const char *szKey, const char *szValue,
                                    const char *szFileName)
 {
@@ -298,7 +326,8 @@ int32_t WritePrivateProfileStringA(const char *szSection, const char *szKey, con
     r3_tdstOverride *p_stOver = r3_p_stOverride(szSection, szKey, szFileName);
 
     if (p_stOver != NULL)
-        p_stOver->bUsed = 0;                   /* le jeu écrit la clé : son écriture l'emporte sur --set */
+        p_stOver->bUsed = 0;                   /* le jeu écrit la clé : son écriture l'emporte sur --set
+                                                * EN: the game writes the key: its write wins over --set */
 
     while (*p) {
         const char *szEol = strchr(p, '\n');
@@ -307,14 +336,16 @@ int32_t WritePrivateProfileStringA(const char *szSection, const char *szKey, con
         int bSkip = 0;
         r3_vTrim(&s, &e);
         if (s < e && *s == '[') {
-            if (bInSection && !bDone && szKey && szValue) {      /* fin de la section : clé ajoutée */
+            if (bInSection && !bDone && szKey && szValue) {      /* fin de la section : clé ajoutée
+                                                                  * EN: end of section: key added */
                 o += sprintf(o, "%s=%s\r\n", szKey, szValue);
                 bDone = 1;
             }
             char *c = memchr(s, ']', (size_t)(e - s));
             bInSection = c && (size_t)(c - s - 1) == strlen(szSection) && strncasecmp(s + 1, szSection, (size_t)(c - s - 1)) == 0;
             bSectionSeen |= bInSection;
-            bSkip = bInSection && szKey == NULL;                 /* clé NULL : section supprimée */
+            bSkip = bInSection && szKey == NULL;                 /* clé NULL : section supprimée
+                                                                  * EN: NULL key: section removed */
         } else if (bInSection) {
             char *q = memchr(s, '=', (size_t)(e - s));
             if (szKey == NULL)
@@ -323,7 +354,7 @@ int32_t WritePrivateProfileStringA(const char *szSection, const char *szKey, con
                 char *ks = s, *ke = q;
                 r3_vTrim(&ks, &ke);
                 if ((size_t)(ke - ks) == strlen(szKey) && strncasecmp(ks, szKey, (size_t)(ke - ks)) == 0) {
-                    bSkip = 1;                                   /* ancienne valeur */
+                    bSkip = 1;                                   /* ancienne valeur | EN: old value */
                     if (szValue && !bDone) {
                         o += sprintf(o, "%s=%s\r\n", szKey, szValue);
                         bDone = 1;
@@ -344,7 +375,8 @@ int32_t WritePrivateProfileStringA(const char *szSection, const char *szKey, con
     }
     f = R3SYS_FileOpen(szHost, "wb");
     if (f == NULL) {
-        /* dossier absent (premier lancement : « \Preferences » du dossier de l'utilisateur) : créé, puis 2e essai */
+        /* dossier absent (premier lancement : « \Preferences » du dossier de l'utilisateur) : créé, puis 2e essai
+         * EN: missing folder (first launch: "\Preferences" of the user folder): created, then second try */
         r3_vMakeParents(szHost);
         f = R3SYS_FileOpen(szHost, "wb");
     }
@@ -357,7 +389,8 @@ int32_t WritePrivateProfileStringA(const char *szSection, const char *szKey, con
     return f != NULL;
 }
 
-/* Crée \Preferences\Rayman3Port.ini avec les valeurs par défaut s'il n'existe pas (jamais modifié sinon) */
+/* Crée \Preferences\Rayman3Port.ini avec les valeurs par défaut s'il n'existe pas (jamais modifié sinon)
+ * EN: Creates \Preferences\Rayman3Port.ini with the default values if it does not exist (never modified otherwise) */
 void R3_vIniCreateDefaults(void)
 {
     char szHost[R3_C_ulMaxPath];
@@ -397,7 +430,7 @@ void R3_vIniCreateDefaults(void)
     }
 }
 
-/* ---- Registre : aucune clé ---- */
+/* ---- Registre : aucune clé ---- | EN: ---- Registry: no key ---- */
 #define R3_ERROR_FILE_NOT_FOUND 2
 int32_t RegOpenKeyExA(void *hKey, const char *szSubKey, uint32_t ulOptions, uint32_t ulSam, void **p_hResult)
 {
@@ -415,9 +448,12 @@ int32_t RegQueryValueA(void *hKey, const char *szSubKey, char *szValue, int32_t 
 }
 int32_t RegCloseKey(void *hKey) { (void)hKey; return 0; }
 
-/* ---- Lancements ---- */
+/* ---- Lancements ---- | EN: ---- Launches ---- */
 /* ShellExecuteA : seul usage, ouvrir le site du jeu (verbe « open », adresse sans « http:// » : on l'ajoute). Rend une
- * valeur > 32 si lancé, comme Windows. */
+ * valeur > 32 si lancé, comme Windows.
+ * EN: ShellExecuteA: only use, open the game's website ("open" verb, address without "http://": we add it). Returns
+ * a
+ * value > 32 if launched, like Windows. */
 void *ShellExecuteA(void *hWnd, const char *szOperation, const char *szFile, const char *szParameters,
                     const char *szDirectory, int32_t lShowCmd)
 {
@@ -433,7 +469,9 @@ void *ShellExecuteA(void *hWnd, const char *szOperation, const char *szFile, con
 }
 
 /* WinExec : lancement d'un programme (navigateur retrouvé par le registre) : jamais atteint, le registre étant
- * vide ; refusé. */
+ * vide ; refusé.
+ * EN: WinExec: launching a program (browser found through the registry): never reached, the registry being
+ * empty; refused. */
 uint32_t WinExec(const char *szCmdLine, uint32_t ulShowCmd)
 {
     (void)szCmdLine; (void)ulShowCmd;

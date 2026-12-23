@@ -73,7 +73,7 @@ void R3REN_Present(void)
 Construis avec ce dorsal, et ferme le jeu proprement par un script pour obtenir le bilan de fermeture :
 
 ```
-R3_RENDER=journal R3_SOUND=sdl3 R3_BUILD_PASS=2 tools/native/build.sh $T/build
+R3_RENDER=journal tools/native/build.sh $T/build
 ls $T/build/obj | grep -i render
 printf '30 quit\n' > $T/quit.txt
 R3_NATIVE_OUT=$T/build R3_USER_DIR=$T/user tools/native/run.sh 45 $T/l09.log \
@@ -84,10 +84,9 @@ cat $T/l09.log
 ## Vérifier
 
 ```
-compilation : 0 échec(s) ; tailles 32 bits figées : 0
-39 alias
-édition de liens réussie
-port_journal_r3_render_journal.c.o
+compiled 318 files, 0 failure(s)
+linked: /tmp/r3tuto/build/r3 (arm64; render journal, sound sdl3, video ffmpeg)
+port_render_journal_r3_render_journal.c.o
 ```
 
 Un seul objet de rendu, le tien : `build.sh` n'a compilé ni `vulkan` ni `null`. Le journal du jeu :
@@ -138,7 +137,7 @@ Un dossier nouveau n'apparaît pas dans `git diff` : il faut le supprimer, et v�
 ```
 rm -r port/render/journal
 git status --short
-R3_SOUND=sdl3 R3_BUILD_PASS=2 tools/native/build.sh $T/build
+tools/native/build.sh $T/build
 ```
 
 Sans `R3_RENDER`, `build.sh` revient au dorsal `vulkan`. Vérifie-le au prochain lancement : la ligne `[vulkan]`

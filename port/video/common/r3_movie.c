@@ -20,6 +20,29 @@
  *     le décodeur matériel, son en Ogg Vorbis).
  * L'image occupe au centre de la fenêtre un rectangle à la forme du film (bandes noires autour) : 4:3 pour les films
  * Mac 320×240 et PC 320×400 (eux-mêmes avec leurs bandes), 16:9 pour feral.mov (1024×576). L'horloge est celle du son joué (images en retard sautées) ; sans son, celle du système.
+ *
+ * EN: port/video/common/r3_movie.c — movie player of the port (R3MOV_Play, port/video/r3_video.h): serves
+ * CQuickTimeUtilities::PlayMovie (port/cpp_files.c). Standard C; talks only to the port's layers:
+ * decoding (r3_video.h), display (r3_render.h, through the Direct3D emulation for the target), sound (r3_sound.h),
+ * window and input (r3_host.h), time and files (r3_sys.h).
+ *
+ * Files:
+ *   - .smil of the Mac videos ("<name>_<language + 1>.smil"): small SMIL document with two elements, <audio src>
+ *     (the language's mp3) and <video src> (.mov without sound), paths relative to the .smil;
+ *   - Mac .mov and .mp4 (MPEG-4 or Sorenson, 320×240, AAC or PCM sound);
+ *   - PC .bik (Bink, 320×400: 320×300 4:3 image in the center; one sound track per language, in the order of the
+ *     .smil files). Better picture than the Mac: played instead of the Mac movie when a .bik of the same name
+ *     (case ignored) is in the PC video folder (PCVideosDir setting of Rayman3Port.ini, or R3_VIDEO_PC_DIR
+ *     variable) or next to the requested movie; VideoSource=mac (or R3_VIDEO_SOURCE=mac) keeps the Mac movies;
+ *   - movies from the HD version or converted ones (priority over PC): FilmsDir folder of Rayman3Port.ini, or
+ *     R3_VIDEO_FILMS_DIR, or "films" folder of the data. Looked for there: "<name>.mp4" (picture; separate sound:
+ *     "<name>_<language + 1>.ogg", else "<name>.ogg", else that of the .mp4), then "<name>.bik" (HD .bik 1280×720,
+ *     one track per language, in the PC order), then "<name>.xmv" (Xbox 2003, WMV2 640×480, PCM sound, one track
+ *     per language). tools/pack/r3pack.py fills this folder. tools/video/convert_films.sh produces them for the
+ *     Vita (H.264 read by the hardware decoder, Ogg Vorbis sound).
+ * The picture occupies in the center of the window a rectangle with the movie's shape (black bars around): 4:3 for
+ * the Mac 320×240 and PC 320×400 movies (themselves with their bars), 16:9 for feral.mov (1024×576). The clock is
+ * that of the sound played (late frames skipped); without sound, the system's.
  */
 #include "../r3_video.h"
 
@@ -37,12 +60,13 @@ uint32_t GetPrivateProfileStringA(const char *, const char *, const char *, char
 
 #define R3MOV_C_lPath 1024
 #define R3MOV_C_szPrefsFile "\\Preferences\\Rayman3Port.ini"
-#define R3MOV_C_dAudioAhead 0.25        /* secondes de son poussées d'avance */
-#define R3MOV_C_ulAudioChunk 2048       /* images de son lues à la fois */
+#define R3MOV_C_dAudioAhead 0.25        /* secondes de son poussées d'avance | EN: seconds of sound pushed ahead */
+#define R3MOV_C_ulAudioChunk 2048       /* images de son lues à la fois | EN: sound frames read at once */
 
 static int r3mov_bTrace(void) { return getenv("R3_TRACE_VIDEO") != NULL; }
 
-/* Réglage : variable d'environnement, sinon clé de [Rayman3] dans Rayman3Port.ini */
+/* Réglage : variable d'environnement, sinon clé de [Rayman3] dans Rayman3Port.ini
+ * EN: Setting: environment variable, else key of [Rayman3] in Rayman3Port.ini */
 static void r3mov_vSetting(const char *szEnv, const char *szKey, char *szOut, uint32_t ulSize)
 {
     const char *s = getenv(szEnv);
@@ -53,7 +77,8 @@ static void r3mov_vSetting(const char *szEnv, const char *szKey, char *szOut, ui
         GetPrivateProfileStringA("Rayman3", szKey, "", szOut, ulSize, R3MOV_C_szPrefsFile);
 }
 
-/* Dossier (avec « / » final) et nom sans extension d'un chemin */
+/* Dossier (avec « / » final) et nom sans extension d'un chemin
+ * EN: Folder (with trailing "/") and name without extension of a path */
 static void r3mov_vSplit(const char *szPath, char *szDir, char *szBase)
 {
     const char *p_cSlash = strrchr(szPath, '/'), *p_cName = p_cSlash ? p_cSlash + 1 : szPath, *p_cDot;
@@ -77,7 +102,8 @@ static int r3mov_bEndsWithNoCase(const char *s, const char *szEnd)
     return 1;
 }
 
-/* Cherche szName (casse ignorée) dans szDir ; 1 et le chemin dans szOut si trouvé */
+/* Cherche szName (casse ignorée) dans szDir ; 1 et le chemin dans szOut si trouvé
+ * EN: Looks for szName (case ignored) in szDir; 1 and the path in szOut if found */
 static int r3mov_bFindNoCase(const char *szDir, const char *szName, char *szOut)
 {
     R3SYS_Dir *p_stDir;
@@ -98,7 +124,8 @@ static int r3mov_bFindNoCase(const char *szDir, const char *szName, char *szOut)
     return bFound;
 }
 
-/* Sous-dossier szName de szDir (casse ignorée) ; 1 et le chemin dans szOut si trouvé */
+/* Sous-dossier szName de szDir (casse ignorée) ; 1 et le chemin dans szOut si trouvé
+ * EN: Subfolder szName of szDir (case ignored); 1 and the path in szOut if found */
 static int r3mov_bFindDirNoCase(const char *szDir, const char *szName, char *szOut)
 {
     R3SYS_Dir *p_stDir = szDir[0] ? R3SYS_DirOpen(szDir) : NULL;
@@ -117,7 +144,10 @@ static int r3mov_bFindDirNoCase(const char *szDir, const char *szName, char *szO
 
 /* Film PC « szBase.bik » (casse ignorée) : dans le dossier des vidéos PC (PCVideosDir, R3_VIDEO_PC_DIR), à côté du
  * film demandé (szDir), ou dans le dossier « videos » d'une installation PC (à côté de Gamedatabin, dans le dossier
- * des données). Sans effet avec VideoSource=mac. 1 et le chemin dans szOut si trouvé. */
+ * des données). Sans effet avec VideoSource=mac. 1 et le chemin dans szOut si trouvé.
+ * EN: PC movie "szBase.bik" (case ignored): in the PC video folder (PCVideosDir, R3_VIDEO_PC_DIR), next to the
+ * requested movie (szDir), or in the "videos" folder of a PC installation (next to Gamedatabin, in the data
+ * folder). No effect with VideoSource=mac. 1 and the path in szOut if found. */
 static int r3mov_bFindBik(const char *szDir, const char *szBase, char *szOut)
 {
     char szSource[16], szPcDir[R3MOV_C_lPath], szBik[R3MOV_C_lPath + 8], szData[R3MOV_C_lPath];
@@ -131,7 +161,8 @@ static int r3mov_bFindBik(const char *szDir, const char *szBase, char *szOut)
     return r3mov_bFindDirNoCase(R3SYS_DataDir(), "videos", szData) && r3mov_bFindNoCase(szData, szBik, szOut);
 }
 
-/* « menu10_3 » : langue 3 (piste 2 d'un .bik), film « menu10 » ; szBase raccourci, piste rendue (0 sinon) */
+/* « menu10_3 » : langue 3 (piste 2 d'un .bik), film « menu10 » ; szBase raccourci, piste rendue (0 sinon)
+ * EN: "menu10_3": language 3 (track 2 of a .bik), movie "menu10"; szBase shortened, track returned (0 otherwise) */
 static int32_t r3mov_lLanguageTrack(char *szBase)
 {
     size_t n = strlen(szBase);
@@ -145,7 +176,10 @@ static int32_t r3mov_lLanguageTrack(char *szBase)
 
 /* Film HD ou converti « szBase » de langue lTrack + 1 dans le dossier des films (FilmsDir, R3_VIDEO_FILMS_DIR, ou
  * « films » des données) : image dans szVideo, son à part dans szAudio (vide : celui de l'image) ; 1 si trouvé. Sans
- * effet avec VideoSource=mac. */
+ * effet avec VideoSource=mac.
+ * EN: HD or converted movie "szBase" of language lTrack + 1 in the movies folder (FilmsDir, R3_VIDEO_FILMS_DIR, or
+ * "films" of the data): picture in szVideo, separate sound in szAudio (empty: that of the picture); 1 if found.
+ * No effect with VideoSource=mac. */
 static int r3mov_bFindFilm(const char *szBase, int32_t lTrack, char *szVideo, char *szAudio)
 {
     char szSource[16], szDir[R3MOV_C_lPath], szName[R3MOV_C_lPath + 16];
@@ -169,7 +203,8 @@ static int r3mov_bFindFilm(const char *szBase, int32_t lTrack, char *szVideo, ch
     snprintf(szName, sizeof szName, "%s.bik", szBase);
     if (r3mov_bFindNoCase(szDir, szName, szVideo))
         return 1;
-    snprintf(szName, sizeof szName, "%s.xmv", szBase);     /* Xbox 2003 : WMV2 640×480, une piste par langue */
+    snprintf(szName, sizeof szName, "%s.xmv", szBase);     /* Xbox 2003 : WMV2 640×480, une piste par langue
+                                                            * EN: Xbox 2003: WMV2 640×480, one track per language */
     return r3mov_bFindNoCase(szDir, szName, szVideo);
 }
 
@@ -190,7 +225,8 @@ int R3MOV_bPcStandIn(const char *szHostPath)
     }
 }
 
-/* Valeur de l'attribut src du premier élément <szTag …> du texte ; 1 si trouvé */
+/* Valeur de l'attribut src du premier élément <szTag …> du texte ; 1 si trouvé
+ * EN: Value of the src attribute of the first <szTag …> element of the text; 1 if found */
 static int r3mov_bSmilSource(const char *szText, const char *szTag, char *szOut)
 {
     char szOpen[32];
@@ -203,7 +239,8 @@ static int r3mov_bSmilSource(const char *szText, const char *szTag, char *szOut)
     return 1;
 }
 
-/* Fichiers à jouer pour szHostPath : image, son séparé (ou vide), piste de son ; 1 si résolu */
+/* Fichiers à jouer pour szHostPath : image, son séparé (ou vide), piste de son ; 1 si résolu
+ * EN: Files to play for szHostPath: picture, separate sound (or empty), sound track; 1 if resolved */
 static int r3mov_bResolve(const char *szHostPath, char *szVideo, char *szAudio, int32_t *p_lTrack)
 {
     char szDir[R3MOV_C_lPath], szBase[R3MOV_C_lPath];
@@ -215,7 +252,9 @@ static int r3mov_bResolve(const char *szHostPath, char *szVideo, char *szAudio, 
         char szText[4096], szSrc[R3MOV_C_lPath];
         R3SYS_File *p_stFile = R3SYS_FileOpen(szHostPath, "rb");
         size_t ulRead;
-        if (p_stFile == NULL) {                /* données PC : pas de .smil, le film qui le remplace (R3MOV_bPcStandIn) */
+        if (p_stFile == NULL) {                /* données PC : pas de .smil, le film qui le remplace (R3MOV_bPcStandIn)
+                                                * EN: PC data: no .smil, the movie that replaces it
+                                                * (R3MOV_bPcStandIn) */
             *p_lTrack = r3mov_lLanguageTrack(szBase);
             return r3mov_bFindFilm(szBase, *p_lTrack, szVideo, szAudio) || r3mov_bFindBik(szDir, szBase, szVideo);
         }
@@ -229,7 +268,7 @@ static int r3mov_bResolve(const char *szHostPath, char *szVideo, char *szAudio, 
             snprintf(szAudio, R3MOV_C_lPath, "%s%s", szDir, szSrc);
         *p_lTrack = r3mov_lLanguageTrack(szBase);
     }
-    /* film HD ou converti, puis film PC de même nom */
+    /* film HD ou converti, puis film PC de même nom | EN: HD or converted movie, then PC movie of the same name */
     {
         char szFilmVideo[R3MOV_C_lPath], szFilmAudio[R3MOV_C_lPath];
         if (r3mov_bFindFilm(szBase, *p_lTrack, szFilmVideo, szFilmAudio)) {
@@ -245,7 +284,8 @@ static int r3mov_bResolve(const char *szHostPath, char *szVideo, char *szAudio, 
     return 1;
 }
 
-/* Sommet déjà transformé (XYZRHW) avec une coordonnée de texture */
+/* Sommet déjà transformé (XYZRHW) avec une coordonnée de texture
+ * EN: Already transformed vertex (XYZRHW) with a texture coordinate */
 typedef struct r3mov_tdstVertex {
     float x, y, z, rhw, u, v;
 } r3mov_tdstVertex;
@@ -258,9 +298,9 @@ static void r3mov_vDraw(R3REN_Texture hTex, uint32_t ulW, uint32_t ulH, double d
     r3mov_tdstVertex a4_stQuad[4];
     float x0, y0, x1, y1;
     uint32_t ulDw = ulW, ulDh = ulH;
-    if (dAspect < 1.0)                    /* Bink PC 320×400 : 4:3 */
+    if (dAspect < 1.0)                    /* Bink PC 320×400 : 4:3 | EN: PC Bink 320×400: 4:3 */
         dAspect = 4.0 / 3.0;
-    if ((double)ulW > (double)ulH * dAspect)   /* à sa forme, au centre */
+    if ((double)ulW > (double)ulH * dAspect)   /* à sa forme, au centre | EN: in its own shape, centered */
         ulDw = (uint32_t)((double)ulH * dAspect + 0.5);
     else
         ulDh = (uint32_t)((double)ulW / dAspect + 0.5);
@@ -360,10 +400,13 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
     if (stInfo.ulSampleRate != 0 && hStream == 0)
         fprintf(stderr, "[vidéo] %s : son non joué (aucune sortie de son)\n", szVideo);
     if (hStream == 0 || a_wAudio == NULL)
-        bAudioEnd = 1;                   /* sans sortie de son : horloge du système, son non décodé */
+        bAudioEnd = 1;                   /* sans sortie de son : horloge du système, son non décodé
+                                          * EN: without sound output: system clock, sound not decoded */
     R3D_vBeginExternalDisplay(&ulW, &ulH);
     /* images natives (NV12 lu par le GPU sur la mémoire du décodeur, Vita) si le décodeur et le rendu le permettent ;
-     * sinon B8G8R8A8 recopiées */
+     * sinon B8G8R8A8 recopiées
+     * EN: native frames (NV12 read by the GPU from the decoder's memory, Vita) if the decoder and renderer allow it;
+     * otherwise copied B8G8R8A8 */
     bNative = stInfo.bNativeNV12 && R3REN_TextureFormatSupported(R3REN_FMT_NV12);
     hTex = R3REN_TextureCreate(stInfo.ulWidth, stInfo.ulHeight, 1,
                                bNative ? (uint32_t)R3REN_FMT_NV12 << R3REN_TEX_FMT_SHIFT : 0u);
@@ -376,7 +419,8 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
         R3HOST_PumpEvents();
         if (R3HOST_IsQuitRequested())
             break;
-        if (!R3HOST_HasFocus()) {               /* fenêtre en arrière-plan : film en pause, son compris */
+        if (!R3HOST_HasFocus()) {               /* fenêtre en arrière-plan : film en pause, son compris
+                                                 * EN: window in the background: movie paused, sound included */
             uint64_t ullPauseUs = R3SYS_TimeMonotonicUs(), ullPaused;
             R3SND_StreamPause(hStream, 1);
             while (!R3HOST_HasFocus() && !R3HOST_IsQuitRequested()) {
@@ -385,13 +429,17 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
             }
             R3SND_StreamPause(hStream, 0);
             ullPaused = R3SYS_TimeMonotonicUs() - ullPauseUs;
-            ullStartUs += ullPaused;            /* horloges du système décalées d'autant */
+            ullStartUs += ullPaused;            /* horloges du système décalées d'autant
+                                                 * EN: system clocks shifted by as much */
             if (ullAudioEndUs != 0)
                 ullAudioEndUs += ullPaused;
-            bArmed = 0;                         /* le clic qui rend le focus ne passe pas le film */
+            bArmed = 0;                         /* le clic qui rend le focus ne passe pas le film
+                                                 * EN: the click that gives back focus does not skip the movie */
             continue;
         }
-        if (bSkippable && p_fnStop != NULL) {   /* touches relâchées d'abord : l'appui qui a lancé le film ne compte pas */
+        if (bSkippable && p_fnStop != NULL) {   /* touches relâchées d'abord : l'appui qui a lancé le film ne compte pas
+                                                 * EN: keys released first: the press that started the movie does not
+                                                 * count */
             int bStop = p_fnStop() != 0;
             if (!bArmed)
                 bArmed = !bStop;
@@ -400,7 +448,7 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
                 break;
             }
         }
-        /* son poussé d'avance */
+        /* son poussé d'avance | EN: sound pushed ahead */
         while (!bAudioEnd && (double)R3SND_StreamQueued(hStream) < R3MOV_C_dAudioAhead * stInfo.ulSampleRate) {
             uint32_t n = R3VID_ReadAudio(p_stMovie, a_wAudio, R3MOV_C_ulAudioChunk);
             if (n == 0) {
@@ -410,7 +458,8 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
             R3SND_StreamPush(hStream, a_wAudio, n);
             ullPushed += n;
         }
-        /* horloge : son joué, puis le système après la fin du son */
+        /* horloge : son joué, puis le système après la fin du son
+         * EN: clock: sound played, then the system after the sound ends */
         if (hStream != 0 && a_wAudio != NULL) {
             uint32_t ulQueued = R3SND_StreamQueued(hStream);
             dClock = (double)(ullPushed - ulQueued) / stInfo.ulSampleRate;
@@ -423,7 +472,8 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
             }
         } else
             dClock = (double)(R3SYS_TimeMonotonicUs() - ullStartUs) / 1e6;
-        /* image : la dernière qui est due (les autres sont sautées) */
+        /* image : la dernière qui est due (les autres sont sautées)
+         * EN: picture: the last one that is due (the others are skipped) */
         for (;;) {
             if (p_ucPending == NULL && !bVideoEnd &&
                 !(bNative ? R3VID_NextFrameNative(p_stMovie, (const void **)&p_ucPending, &dPendingTime)
@@ -446,7 +496,8 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
         R3REN_Clear(1, 0xFF000000u, 1.0f, 0, 0, NULL);
         r3mov_vDraw(hTex, ulW, ulH, stInfo.dAspect);
         R3REN_Present();
-        {   /* mise au point : R3_VIDEO_CAPTURE=<dossier>, une image du tampon arrière toutes les 5 s du film */
+        {   /* mise au point : R3_VIDEO_CAPTURE=<dossier>, une image du tampon arrière toutes les 5 s du film
+             * EN: debugging: R3_VIDEO_CAPTURE=<folder>, a back buffer capture every 5 s of the movie */
             const char *szCap = getenv("R3_VIDEO_CAPTURE");
             if (szCap != NULL && ullShown > 0 && ullShown != ullLastCapture &&
                 (ullShown == 1 || ullShown >= ullLastCapture + 125)) {
@@ -472,7 +523,8 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
     free(a_wAudio);
     R3REN_TextureDestroy(hTex);
     R3D_vEndExternalDisplay();
-    R3REN_Finish();                      /* fil de rendu : plus aucun dessin ne lit les images du décodeur */
+    R3REN_Finish();                      /* fil de rendu : plus aucun dessin ne lit les images du décodeur
+                                          * EN: render thread: no draw reads the decoder's frames anymore */
     R3VID_Close(p_stMovie);
     return 1;
 }

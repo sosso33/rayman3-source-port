@@ -1,6 +1,8 @@
 /*
  * functions7.c — fonctions de l'IA (suite) : tableaux de booléens, valeurs personnalisées, fréquences de
  * calcul, zones d'activation, hiérarchie, super-objets heurtés.
+ * EN: functions7.c — AI functions (continued): boolean arrays, custom values, computation
+ * frequencies, activation zones, hierarchy, superobjects hit.
  */
 #include "ai_fn1.h"
 
@@ -20,7 +22,9 @@ static void fn_vSetFrequency(tdstGetSetParam *p_stParam, ubiU8 ucValue)
 }
 
 /* 0x40a80 — tableau de booléens rangé dans une variable de conception (mots de 32 bits) : bit n (340, n à
- * partir de 1) ; nombre de bits posés entre n1 et n2 inclus (341) */
+ * partir de 1) ; nombre de bits posés entre n1 et n2 inclus (341)
+ * EN: boolean array stored in a design variable (32-bit words): bit n (340, n starting
+ * at 1); number of bits set between n1 and n2 inclusive (341) */
 tdstNodeInterpret *fn_p_GetBooleanInArray(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                           tdstGetSetParam *p_stParam)
 {
@@ -73,7 +77,8 @@ tdstNodeInterpret *fn_p_GetBooleanInArray(HIE_tdstSuperObject *hSO, tdstNodeInte
     return p_stNode;
 }
 
-/* 0x41090 — valeurs personnalisées des données standard du perso : réel (343), entier (344), vecteur (345) */
+/* 0x41090 — valeurs personnalisées des données standard du perso : réel (343), entier (344), vecteur (345)
+ * EN: custom values of the character's standard data: float (343), integer (344), vector (345) */
 tdstNodeInterpret *fn_p_GetCustomValuesFunc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                             tdstGetSetParam *p_stParam)
 {
@@ -107,7 +112,9 @@ tdstNodeInterpret *fn_p_GetCustomValuesFunc(HIE_tdstSuperObject *hSO, tdstNodeIn
 }
 
 /* 0x41220 — fréquences de calcul du perso : collisions (337), données 3D +0x156 (338), +0x16a (339) ; 1 sans
- * données 3D */
+ * données 3D
+ * EN: computation frequencies of the character: collisions (337), 3D data +0x156 (338), +0x16a (339); 1 without
+ * 3D data */
 tdstNodeInterpret *fn_p_GetComputationFrequency(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                 tdstGetSetParam *p_stParam)
 {
@@ -133,7 +140,8 @@ tdstNodeInterpret *fn_p_GetComputationFrequency(HIE_tdstSuperObject *hSO, tdstNo
     return p_stNode;
 }
 
-/* 0x413c0 — zone d'activation privilégiée n (n à partir de 1) des zones de type 0 à 3 (333 à 336) */
+/* 0x413c0 — zone d'activation privilégiée n (n à partir de 1) des zones de type 0 à 3 (333 à 336)
+ * EN: privileged activation zone n (n starting at 1) of the zones of type 0 to 3 (333 to 336) */
 tdstNodeInterpret *fn_p_GetPriviligedActivationZdx(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                    tdstGetSetParam *p_stParam)
 {
@@ -155,7 +163,8 @@ tdstNodeInterpret *fn_p_GetPriviligedActivationZdx(HIE_tdstSuperObject *hSO, tds
     return p_stNode;
 }
 
-/* 0x415b0 — premier acteur parmi les pères du perso (332) ; rien si le perso n'a pas de mécanique */
+/* 0x415b0 — premier acteur parmi les pères du perso (332) ; rien si le perso n'a pas de mécanique
+ * EN: first actor among the parents of the character (332); nothing if the character has no mechanics */
 tdstNodeInterpret *fn_p_GetHierarchyLink(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                          tdstGetSetParam *p_stParam)
 {
@@ -186,7 +195,9 @@ tdstNodeInterpret *fn_p_GetHierarchyLink(HIE_tdstSuperObject *hSO, tdstNodeInter
 }
 
 /* 0x41730 — super-objet heurté au sol (63), au mur (64), au plafond (65) par un perso sans mécanique
- * (ultra-opérateur de la fonction 63) ; rien si le perso a une mécanique */
+ * (ultra-opérateur de la fonction 63) ; rien si le perso a une mécanique
+ * EN: superobject hit on the ground (63), on the wall (64), on the ceiling (65) by a character without mechanics
+ * (ultra-operator of function 63); nothing if the character has mechanics */
 tdstNodeInterpret *fn_p_GetCollidedSPO(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                        tdstGetSetParam *p_stParam)
 {

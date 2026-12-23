@@ -5,6 +5,13 @@
  * NULL. AGO3_vProcessAll, AGO3_vDisplayAll et la destruction (src/ago/ago2.c) sautent alors l'appel et le signalent
  * ici : une ligne par couple (classe, méthode) à la première rencontre, avec le nom de la table (symbole
  * AGO3_g_stVtbl…) ; le nombre d'appels sautés est donné à la fin du programme.
+ *
+ * EN: r3_ago3.c: port diagnostics for AGO3 objects (C++ classes of the game, methods called through their table).
+ *
+ * The AGO3 class tables are generated (tools/native/gen_globals.py): a method not yet written in C is NULL
+ * there. AGO3_vProcessAll, AGO3_vDisplayAll and destruction (src/ago/ago2.c) then skip the call and report it
+ * here: one line per (class, method) pair at first encounter, with the table name (symbol AGO3_g_stVtbl…); the
+ * number of skipped calls is given at the end of the program.
  */
 #include "r3_dladdr.h"
 #include <stdio.h>
@@ -32,7 +39,8 @@ static void R3N_fn_vPrintMissingAGO3(void)
     fflush(stdout);
 }
 
-/* lSlot : rang de la méthode dans la table (2 DesInit, 3 Kill_Enabled, 4 Process, 5 Display) ; lPart : emplacement */
+/* lSlot : rang de la méthode dans la table (2 DesInit, 3 Kill_Enabled, 4 Process, 5 Display) ; lPart : emplacement
+ * EN: lSlot: index of the method in the table (2 DesInit, 3 Kill_Enabled, 4 Process, 5 Display); lPart: slot */
 void R3N_fn_vMissingAGO3Method(const void *p_vVTable, int lSlot, int lPart)
 {
     Dl_info stInfo;

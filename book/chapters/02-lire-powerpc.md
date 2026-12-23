@@ -102,7 +102,7 @@ initialiseur dans l'émulateur et décode le résultat dans `include/r3_template
 avec leur type, leurs tableaux et leurs compteurs. C'est une carte des données du moteur qu'aucune autre version
 ne donne.
 
-Le projet a appris à s'en méfier un peu. Le `README.md` le dit en une phrase : **indicatif seulement, le code fait
+Le projet a appris à s'en méfier un peu. Le `docs/decompilation.md` le dit en une phrase : **indicatif seulement, le code fait
 foi**. En recompilant, on a trouvé des champs absents (un tableau manque dans l'objet géométrique, et tout ce qui
 suit est décalé de 4 octets), des listes comptées pour un seul pointeur alors qu'elles en font trois, des
 énumérations comptées pour zéro octet (ce qui décalait toutes les structures contenant une transformation), et
@@ -116,7 +116,7 @@ la compilation si un champ n'est pas à sa place.
 
 ## Ce que le compilateur fait dans votre dos
 
-Lire l'assembleur de CodeWarrior pour en faire du C équivalent oblige à connaître ses habitudes. Le `README.md`
+Lire l'assembleur de CodeWarrior pour en faire du C équivalent oblige à connaître ses habitudes. Le `docs/decompilation.md`
 les a réunies en règles de compilation, qui valent pour tous les compilateurs du projet.
 
 **Les opérations fusionnées.** Le PowerPC sait calculer `a × c + b` en une seule instruction (`fmadds`), avec un
@@ -170,7 +170,7 @@ Avec ces outils, la lecture d'une fonction suit toujours le même chemin :
    puis une ligne qui dit ce qu'elle fait ;
 4. le banc la compare à chacune de ses copies.
 
-Les règles de lisibilité sont écrites dans le `README.md` : à exactitude égale, du C qu'un humain lit sans
+Les règles de lisibilité sont écrites dans le `docs/decompilation.md` : à exactitude égale, du C qu'un humain lit sans
 l'assembleur à côté, des noms explicites (avec « supposé » quand le rôle est deviné), des constantes nommées,
 des structures plutôt que de l'arithmétique de pointeurs, et un commentaire court quand une tournure n'est là que
 pour la fidélité.

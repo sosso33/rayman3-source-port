@@ -35,6 +35,42 @@ y est appelée avec des arguments choisis.
 
 Affiche OK / ÉCHEC / NON VÉRIFIÉE par instantané, et la couverture de l'original : part de ses instructions exécutées
 sur l'ensemble des greffes menées sans faute (blocs jamais atteints listés avec -v).
+
+EN: graft.py: calls any function on the real memory of a snapshot taken in game ("graft") and compares the
+original and the rewritten code, like snaptest.py. Used for functions never captured: the snapshot of another
+function, taken in the right level, provides a real game state (objects, sectors, AI, camera…), and the
+target function is called there with chosen arguments.
+
+  graft.py --snap /Volumes/r3env/snap_v12 --src ai_engine --build DIR FUNCTION SNAPSHOT… \\
+           [--set 'r3=EXPR' …] [--setup 'PYTHON CODE' …] [--stub NAME[=VAL] …] [--auto-stub] [--off 0x…]
+           [--covout FILE] [--noret] [-v]
+
+  SNAPSHOT: name of a snapshot folder (e.g. 0105b700_1), or glob pattern (e.g. '*': all those in the folder).
+  --set rN=EXPR / fN=EXPR: argument register (CFM convention, as on entry to the original), evaluated in Python.
+  --stub NAME[=VAL]: function NAME (base name) returns at once with r3 = VAL (0 by default), in both runs:
+               the original, and the rewritten copy if NAME is also in --src (e.g. SND_fn_vSynchroSound:
+               the sound engine takes a system lock, which the replay does not serve).
+  --auto-stub: when the original makes a kernel call (lock, clock, sound…), the game function that called the
+               library gets a stub, and the graft starts over (added stubs listed at the end).
+  --setup CODE: run before each pair of runs (after the registers are loaded), to patch memory.
+               Repeatable: each --setup is a distinct case, played on each snapshot (cumulative coverage).
+  --off 0x…   : target copy when the function has several copies in the original (default: the first).
+  --covout F  : cumulative coverage across invocations (executed addresses kept in the JSON file F).
+  --noret     : r3/f1 not compared ("void" function in C whose original leaves a leftover in r3).
+
+  WARNING: snaptest.compare does not compare writes between sp − 1 MB and sp (stack). Constructed inputs and
+  outputs go in the auxiliary page (m.aux) or elsewhere outside that area.
+
+  Names usable in EXPR and CODE:
+    D          base of the fragment's data section (r2 - 0x8000)
+    r          snapshot registers (dict: r['r3'], r['r1']…)
+    rd(a), rd8(a), rd16(a)     reads; w32(a, v), w8(a, v), wr(a, bytes): writes (undone after the test)
+    g('Name')  real address of a global declared in src/*/globals.tsv
+    fn('Name') real address of a function of the original (base name, e.g. fn('fn_vReinitTheMap'))
+    m          the machine (snaptest.Machine)
+
+Prints OK / ÉCHEC / NON VÉRIFIÉE per snapshot, and the coverage of the original: share of its instructions
+executed over all the grafts run without fault (blocks never reached listed with -v).
 """
 import argparse
 import bisect
@@ -157,14 +193,14 @@ def main():
         def setup(stubs, case):
             platform_handlers.reset()
             m.load_regs()
-            for n in stubs:                    # écritures annulées par m.restore
+            for n in stubs:                    # écritures annulées par m.restore | EN: writes undone by m.restore
                 code = stub_code(stub_vals.get(n, 0))
                 targets = [st.CODE_BASE + by_base[n][0]]
                 if n in syms and n != o.function:
-                    targets.append(syms[n])    # copie recompilée appelée directement par le code recompilé
+                    targets.append(syms[n])    # copie recompilée appelée directement par le code recompilé | EN: rewritten copy called directly by the rewritten code
                 for at in targets:
                     m.write(at, code)
-                    m.mu.ctl_remove_cache(at, at + len(code))   # sinon Unicorn garde sa traduction du code
+                    m.mu.ctl_remove_cache(at, at + len(code))   # sinon Unicorn garde sa traduction du code | EN: otherwise Unicorn keeps its translation of the code
             for s in o.set:
                 reg, expr = s.split("=", 1)
                 v = eval(expr, env)
@@ -186,7 +222,10 @@ def main():
 
         def caller_into_system():
             """Fonction du jeu qui a appelé la bibliothèque du système où l'original vient de faire un appel au
-            noyau : la plus profonde dont une adresse de retour est dans le code du jeu."""
+            noyau : la plus profonde dont une adresse de retour est dans le code du jeu.
+
+            EN: Game function that called the system library where the original has just made a kernel call: the
+            deepest one with a return address in the game code."""
             code_end = st.CODE_BASE + len(pef.code)
             rets = [m.mu.reg_read(P.UC_PPC_REG_LR)]
             sp = m.mu.reg_read(P.UC_PPC_REG_1)
@@ -206,7 +245,8 @@ def main():
         stubs = list(stub_vals)
 
         def run_case(case):
-            """Une paire d'exécutions (original, recompilé) ; bouchons automatiques au besoin."""
+            """Une paire d'exécutions (original, recompilé) ; bouchons automatiques au besoin.
+            EN: One pair of runs (original, rewritten); automatic stubs if needed."""
             nonlocal stubs
             while True:
                 run_cov.clear()

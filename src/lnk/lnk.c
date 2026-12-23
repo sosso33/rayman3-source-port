@@ -3,27 +3,33 @@
  * Chaque procédure retrouve l'acteur lié du personnage visé par l'ultra-opérateur, évalue ses arguments
  * (fn_p_stEvalTree) et renvoie le nœud suivant de l'arbre interprété.
  * Globales : src/lnk/globals.tsv.
+ *
+ * EN: lnk.c — LNK module: AI procedures and functions of the links between characters.
+ * Each procedure finds the linked actor of the character targeted by the ultra-operator, evaluates its
+ * arguments (fn_p_stEvalTree) and returns the next node of the interpreted tree.
+ * Globals: src/lnk/globals.tsv.
  */
 #include "lnk.h"
 #include "../platform/r3_port.h"
 
-/* États d'un acteur lié (lState, supposés) */
+/* États d'un acteur lié (lState, supposés) | EN: States of a linked actor (lState, assumed) */
 #define LNK_C_lStateIdle 0
 #define LNK_C_lStateUnlaunched 2
 #define LNK_C_lStateKilled 4
 
-/* Valeurs par défaut */
+/* Valeurs par défaut | EN: Default values */
 #define LNK_C_lDefaultSendStatusPeriod 2000
 #define LNK_C_lDefaultSendDataRate 166      /* ≈ 1000 / 6 */
 #define LNK_C_xDefaultLaunchSpeed 5.0f
 
 extern LNK_tdstLinkActor LNK_g_a_stLinkActors[LNK_C_ucNbLinkActors];
 extern MTH3D_tdstVector LNK_g_stDefaultCutPoint;
-extern void *LNK_g_a_lInitParams[3];   /* matériaux (pointeurs) donnés à LNK_fn_p_Init */
+extern void *LNK_g_a_lInitParams[3];   /* matériaux (pointeurs) donnés à LNK_fn_p_Init
+                                        * EN: materials (pointers) given to LNK_fn_p_Init */
 extern ubiS32 LNK_g_lAgo;
 extern MTH_tdxReal LNK_g_xAgo;
 
-/* Acteur lié d'un personnage (NULL s'il n'en a pas) */
+/* Acteur lié d'un personnage (NULL s'il n'en a pas) | EN: Linked actor of a character (NULL if it has none) */
 static LNK_tdstLinkActor *LNK_fn_p_stFindActor(HIE_tdstSuperObject *hPerso)
 {
     ubiU8 i;
@@ -34,7 +40,8 @@ static LNK_tdstLinkActor *LNK_fn_p_stFindActor(HIE_tdstSuperObject *hPerso)
     return NULL;
 }
 
-/* Acteur du personnage visé par l'ultra-opérateur de la procédure (identifiant dans le nœud précédent) */
+/* Acteur du personnage visé par l'ultra-opérateur de la procédure (identifiant dans le nœud précédent)
+ * EN: Actor of the character targeted by the procedure's ultra-operator (identifier in the previous node) */
 static LNK_tdstLinkActor *LNK_fn_p_stProcedureActor(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     HIE_tdstSuperObject *hPerso;
@@ -43,7 +50,7 @@ static LNK_tdstLinkActor *LNK_fn_p_stProcedureActor(HIE_tdstSuperObject *hSO, td
     return LNK_fn_p_stFindActor(hPerso);
 }
 
-/* Même chose pour une fonction d'IA */
+/* Même chose pour une fonction d'IA | EN: Same thing for an AI function */
 static LNK_tdstLinkActor *LNK_fn_p_stFunctionActor(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     HIE_tdstSuperObject *hPerso;
@@ -52,14 +59,14 @@ static LNK_tdstLinkActor *LNK_fn_p_stFunctionActor(HIE_tdstSuperObject *hSO, tds
     return LNK_fn_p_stFindActor(hPerso);
 }
 
-/* Valeur entière rendue à l'IA */
+/* Valeur entière rendue à l'IA | EN: Integer value returned to the AI */
 static void LNK_fn_vReturnInteger(tdstGetSetParam *p_stParam, ubiS32 lValue)
 {
     p_stParam->uParam.lValue = lValue;
     p_stParam->eType = AI_C_eGetSetTypeInteger;
 }
 
-/* 0x8fd50 : période d'envoi de l'état (0 : valeur par défaut) */
+/* 0x8fd50 : période d'envoi de l'état (0 : valeur par défaut) | EN: state sending period (0: default value) */
 tdstNodeInterpret *LNK_fn_SetSendStatusPeriod(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     LNK_tdstLinkActor *p_stActor = LNK_fn_p_stProcedureActor(hSO, p_stNode);
@@ -75,7 +82,8 @@ tdstNodeInterpret *LNK_fn_SetSendStatusPeriod(HIE_tdstSuperObject *hSO, tdstNode
     return p_stNode;
 }
 
-/* 0x8fe90 : débit d'envoi en envois par seconde (octet ; 0 : valeur par défaut), rangé en délai (ms) */
+/* 0x8fe90 : débit d'envoi en envois par seconde (octet ; 0 : valeur par défaut), rangé en délai (ms)
+ * EN: send rate in sends per second (byte; 0: default value), stored as a delay (ms) */
 tdstNodeInterpret *LNK_fn_SetSendDataRate(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     LNK_tdstLinkActor *p_stActor = LNK_fn_p_stProcedureActor(hSO, p_stNode);
@@ -94,7 +102,7 @@ tdstNodeInterpret *LNK_fn_SetSendDataRate(HIE_tdstSuperObject *hSO, tdstNodeInte
     return p_stNode;
 }
 
-/* 0x92620 : passe l'acteur à l'état « non lancé » */
+/* 0x92620 : passe l'acteur à l'état « non lancé » | EN: sets the actor to the "not launched" state */
 tdstNodeInterpret *LNK_fn_SetUnlaunch(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     LNK_tdstLinkActor *p_stActor = LNK_fn_p_stProcedureActor(hSO, p_stNode);
@@ -106,7 +114,8 @@ tdstNodeInterpret *LNK_fn_SetUnlaunch(HIE_tdstSuperObject *hSO, tdstNodeInterpre
     return p_stNode;
 }
 
-/* 0x92730 : drapeau « tout droit » ; la valeur associée vaut 30 sans le drapeau, 0 avec */
+/* 0x92730 : drapeau « tout droit » ; la valeur associée vaut 30 sans le drapeau, 0 avec
+ * EN: "straight" flag; the associated value is 30 without the flag, 0 with it */
 tdstNodeInterpret *LNK_fn_SetFlagStraight(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     LNK_tdstLinkActor *p_stActor = LNK_fn_p_stProcedureActor(hSO, p_stNode);
@@ -123,7 +132,8 @@ tdstNodeInterpret *LNK_fn_SetFlagStraight(HIE_tdstSuperObject *hSO, tdstNodeInte
     return p_stNode;
 }
 
-/* 0x92890 : vitesse de lancement (entier non signé) ; 5 si elle n'est pas positive */
+/* 0x92890 : vitesse de lancement (entier non signé) ; 5 si elle n'est pas positive
+ * EN: launch speed (unsigned integer); 5 if it is not positive */
 tdstNodeInterpret *LNK_fn_SetLaunchSpeed(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     LNK_tdstLinkActor *p_stActor = LNK_fn_p_stProcedureActor(hSO, p_stNode);
@@ -141,7 +151,7 @@ tdstNodeInterpret *LNK_fn_SetLaunchSpeed(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode;
 }
 
-/* 0x929d0 : vitesse de la jauge (réel, ou entier converti) */
+/* 0x929d0 : vitesse de la jauge (réel, ou entier converti) | EN: gauge speed (float, or converted integer) */
 tdstNodeInterpret *LNK_fn_p_SetGaugeSpeed(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     LNK_tdstLinkActor *p_stActor = LNK_fn_p_stProcedureActor(hSO, p_stNode);
@@ -160,7 +170,8 @@ tdstNodeInterpret *LNK_fn_p_SetGaugeSpeed(HIE_tdstSuperObject *hSO, tdstNodeInte
     return p_stNode;
 }
 
-/* 0x92b20 : position du point de coupure demandé (point par défaut hors limites ou sans acteur) */
+/* 0x92b20 : position du point de coupure demandé (point par défaut hors limites ou sans acteur)
+ * EN: position of the requested cut point (default point if out of bounds or without an actor) */
 tdstNodeInterpret *LNK_fn_p_GetCutPoint(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                             tdstGetSetParam *p_stParam)
 {
@@ -185,7 +196,7 @@ tdstNodeInterpret *LNK_fn_p_GetCutPoint(HIE_tdstSuperObject *hSO, tdstNodeInterp
     return p_stNode;
 }
 
-/* 0x92cd0 : nombre de points de coupure */
+/* 0x92cd0 : nombre de points de coupure | EN: number of cut points */
 tdstNodeInterpret *LNK_fn_p_GetNoCutPoints(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                tdstGetSetParam *p_stParam)
 {
@@ -195,7 +206,7 @@ tdstNodeInterpret *LNK_fn_p_GetNoCutPoints(HIE_tdstSuperObject *hSO, tdstNodeInt
     return p_stNode;
 }
 
-/* 0x92e10 : tue le lien ; rend 1 si l'acteur existe */
+/* 0x92e10 : tue le lien ; rend 1 si l'acteur existe | EN: kills the link; returns 1 if the actor exists */
 tdstNodeInterpret *LNK_fn_p_Kill(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                      tdstGetSetParam *p_stParam)
 {
@@ -211,7 +222,8 @@ tdstNodeInterpret *LNK_fn_p_Kill(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_
     return p_stNode;
 }
 
-/* 0x93860 : deux arguments globaux (entier ramené à 0 s'il est négatif, réel) */
+/* 0x93860 : deux arguments globaux (entier ramené à 0 s'il est négatif, réel)
+ * EN: two global arguments (integer brought back to 0 if negative, float) */
 tdstNodeInterpret *LNK_fn_p_SetAgo(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;
@@ -225,7 +237,8 @@ tdstNodeInterpret *LNK_fn_p_SetAgo(HIE_tdstSuperObject *hSO, tdstNodeInterpret *
     return p_stNode;
 }
 
-/* Position (translation de la matrice globale) du super-objet, copiée mot à mot */
+/* Position (translation de la matrice globale) du super-objet, copiée mot à mot
+ * EN: Position (translation of the global matrix) of the superobject, copied word by word */
 static void LNK_fn_vCopyPosition(MTH3D_tdstVector *p_stDst, HIE_tdstSuperObject *const *p_hSO)
 {
     R3_CopyWord(&p_stDst->xX, &((MAT_tdstTransformation *)(*p_hSO)->hGlobalMatrix)->stTransformMatrix.stCol_3.xX);
@@ -234,7 +247,9 @@ static void LNK_fn_vCopyPosition(MTH3D_tdstVector *p_stDst, HIE_tdstSuperObject 
 }
 
 /* 0x93930 : crée le lien du personnage dans le premier emplacement libre (rend 1, 0 s'il n'y en a pas).
- * Arguments : objet de départ, objet d'arrivée, partenaire, trois entiers. */
+ * Arguments : objet de départ, objet d'arrivée, partenaire, trois entiers.
+ * EN: creates the character's link in the first free slot (returns 1, 0 if there is none).
+ * Arguments: start object, end object, partner, three integers. */
 tdstNodeInterpret *LNK_fn_p_Init(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                      tdstGetSetParam *p_stParam)
 {
@@ -324,16 +339,23 @@ tdstNodeInterpret *LNK_fn_p_Init(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_
 
 /* ===================================================================================================== *
  * Vague 5
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Wave 5
  * ===================================================================================================== */
 
 #define LNK_C_ulNbNetEvents 1000
-#define LNK_C_ulNetEventNoTime 30000000u     /* date d'un événement vide (supposé : « jamais ») */
-#define LNK_C_lInitialAgo 21                 /* valeur de LNK_g_lAgo après LNK_fn_p_InitAll */
+#define LNK_C_ulNetEventNoTime 30000000u     /* date d'un événement vide (supposé : « jamais »)
+                                              * EN: date of an empty event (assumed: "never") */
+#define LNK_C_lInitialAgo 21                 /* valeur de LNK_g_lAgo après LNK_fn_p_InitAll
+                                              * EN: value of LNK_g_lAgo after LNK_fn_p_InitAll */
 #define LNK_C_ucNoIndex 0xff
-#define LNK_C_xSpeedScale 1000.0f            /* ulFrameDuration : millièmes */
-#define LNK_C_xNearDistance 5.0f             /* sous cette longueur, le lien à deux points ralentit (supposé) */
+#define LNK_C_xSpeedScale 1000.0f            /* ulFrameDuration : millièmes | EN: ulFrameDuration: thousandths */
+#define LNK_C_xNearDistance 5.0f             /* sous cette longueur, le lien à deux points ralentit (supposé)
+                                              * EN: below this length, the two-point link slows down (assumed) */
 
-/* Vue de l'événement réseau (28 octets) : définition complète LNK_tdstNetEvent dans src/ai_interp/link.c */
+/* Vue de l'événement réseau (28 octets) : définition complète LNK_tdstNetEvent dans src/ai_interp/link.c
+ * EN: View of the network event (28 bytes): full definition LNK_tdstNetEvent in src/ai_interp/link.c */
 typedef struct LNK_tdstNetEventView {
     ubiU8 aUnknown00[8];
     ubiU32 ulTime;                           /* +0x08 */
@@ -347,14 +369,15 @@ extern ubiU16 LNK_g_uwNetEventCount;
 extern ubiS32 LNK_g_bNetEventAllowed;
 extern ubiS32 LNK_g_bNetEventSent;
 
-/* 0x8ffd0 : procédure sans effet */
+/* 0x8ffd0 : procédure sans effet | EN: procedure with no effect */
 tdstNodeInterpret *LNK_fn_p_SetLag(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     (void)hSO;
     return p_stNode;
 }
 
-/* 0x93d70 : vide les huit emplacements d'acteurs liés et la file des événements réseau */
+/* 0x93d70 : vide les huit emplacements d'acteurs liés et la file des événements réseau
+ * EN: empties the eight linked actor slots and the network event queue */
 tdstNodeInterpret *LNK_fn_p_InitAll(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiU32 i;
@@ -378,7 +401,11 @@ tdstNodeInterpret *LNK_fn_p_InitAll(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
 
 /* 0x922f0 : direction du lien depuis son dernier point de coupure (vers l'avant-dernier), mise à la longueur
  * vitesse / distance ; argument : vitesse (sinon xLaunchSpeed). Lien réduit à moins de deux points : état
- * « décroché ». Distance nulle : l'avant-dernier point est supprimé (s'il en reste plus de deux), vecteur nul. */
+ * « décroché ». Distance nulle : l'avant-dernier point est supprimé (s'il en reste plus de deux), vecteur nul.
+ * EN: direction of the link from its last cut point (toward the second to last), set to length
+ * speed / distance; argument: speed (otherwise xLaunchSpeed). Link reduced to fewer than two points:
+ * "detached" state. Zero distance: the second to last point is removed (if more than two remain), null
+ * vector. */
 tdstNodeInterpret *LNK_fn_p_FollowLinkDirection(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                 tdstGetSetParam *p_stParam)
 {
@@ -393,7 +420,8 @@ tdstNodeInterpret *LNK_fn_p_FollowLinkDirection(HIE_tdstSuperObject *hSO, tdstNo
     stDir.xX = 0.0f;
     stDir.xY = 0.0f;
     stDir.xZ = 0.0f;
-    /* l'original cherche l'acteur de hSO lui-même : le personnage de l'ultra-opérateur n'est pas utilisé */
+    /* l'original cherche l'acteur de hSO lui-même : le personnage de l'ultra-opérateur n'est pas utilisé
+     * EN: the original looks up the actor of hSO itself: the ultra-operator's character is not used */
     p_stActor = LNK_fn_p_stFindActor(hSO);
     if (p_stActor != NULL) {
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
@@ -421,7 +449,8 @@ tdstNodeInterpret *LNK_fn_p_FollowLinkDirection(HIE_tdstSuperObject *hSO, tdstNo
                 xSpeed = 1.0f;
             if (xDist > 0.0f) {
                 if (ucNb == 2) {
-                    /* lien direct : longueur entre les deux extrémités, adoucie de près */
+                    /* lien direct : longueur entre les deux extrémités, adoucie de près
+                     * EN: direct link: length between the two ends, smoothed when close */
                     MTH3D_tdstVector *p_stA = &p_stActor->a_stCutPoints[0].stPosition;
                     MTH3D_tdstVector *p_stB = &p_stActor->a_stCutPoints[1].stPosition;
                     MTH_tdxReal xAX = p_stA->xX - p_stB->xX;
@@ -453,15 +482,22 @@ tdstNodeInterpret *LNK_fn_p_FollowLinkDirection(HIE_tdstSuperObject *hSO, tdstNo
     return p_stNode;
 }
 
-#define LNK_C_lStateLaunched 1               /* lien tendu entre ses deux objets (supposé) */
-#define LNK_C_lStateCrunchStart 2            /* lien qui se replie vers l'objet de départ (supposé) */
-#define LNK_C_lStateCrunchEnd 3              /* lien qui se replie vers l'objet d'arrivée (supposé) */
-#define LNK_C_ulNetEventCutPoints 107        /* événement réseau envoyé après le déplacement des points (supposé) */
-#define LNK_C_xStartHeight 1.2f              /* hauteur du point de départ au-dessus de son objet */
-#define LNK_C_xEndHeight 0.05f               /* hauteur du point d'arrivée au-dessus de son objet */
-#define LNK_C_xStraightMax 60.0f             /* xStraightValue au-delà de laquelle le lien droit cède (supposé) */
+#define LNK_C_lStateLaunched 1               /* lien tendu entre ses deux objets (supposé)
+                                              * EN: link taut between its two objects (assumed) */
+#define LNK_C_lStateCrunchStart 2            /* lien qui se replie vers l'objet de départ (supposé)
+                                              * EN: link retracting toward the start object (assumed) */
+#define LNK_C_lStateCrunchEnd 3              /* lien qui se replie vers l'objet d'arrivée (supposé)
+                                              * EN: link retracting toward the end object (assumed) */
+#define LNK_C_ulNetEventCutPoints 107        /* événement réseau envoyé après le déplacement des points (supposé)
+                                              * EN: network event sent after the points are moved (assumed) */
+#define LNK_C_xStartHeight 1.2f              /* hauteur du point de départ au-dessus de son objet
+                                              * EN: height of the start point above its object */
+#define LNK_C_xEndHeight 0.05f               /* hauteur du point d'arrivée au-dessus de son objet
+                                              * EN: height of the end point above its object */
+#define LNK_C_xStraightMax 60.0f             /* xStraightValue au-delà de laquelle le lien droit cède (supposé)
+                                              * EN: xStraightValue beyond which the straight link gives way (assumed) */
 
-/* Résultats de LNK_fn_p_DoBehaviour (supposés) */
+/* Résultats de LNK_fn_p_DoBehaviour (supposés) | EN: Results of LNK_fn_p_DoBehaviour (assumed) */
 #define LNK_C_ulBehaviourIdle 0
 #define LNK_C_ulBehaviourActive 1
 #define LNK_C_ulBehaviourLaunching 2
@@ -469,20 +505,24 @@ tdstNodeInterpret *LNK_fn_p_FollowLinkDirection(HIE_tdstSuperObject *hSO, tdstNo
 #define LNK_C_ulBehaviourCrunchedEnd 4
 #define LNK_C_ulBehaviourStraightBroken 5
 
-/* Envoi autorisé 9 fois sur 10 (supposé : perte de paquets simulée) */
+/* Envoi autorisé 9 fois sur 10 (supposé : perte de paquets simulée)
+ * EN: Sending allowed 9 times out of 10 (assumed: simulated packet loss) */
 static ubiS32 LNK_fn_bRandomSend(void)
 {
     return (rand() % 10) < 9;
 }
 
-/* Point de coupure placé sur l'objet (translation de sa matrice globale), relevé de xHeight */
+/* Point de coupure placé sur l'objet (translation de sa matrice globale), relevé de xHeight
+ * EN: Cut point placed on the object (translation of its global matrix), raised by xHeight */
 static void LNK_fn_vPlaceCutPoint(LNK_tdstCutPoint *p_stCut, HIE_tdstSuperObject *const *p_hSO, MTH_tdxReal xHeight)
 {
     LNK_fn_vCopyPosition(&p_stCut->stPosition, p_hSO);
     p_stCut->stPosition.xZ = p_stCut->stPosition.xZ + xHeight;
 }
 
-/* Suivant d'un objet de départ dans la chaîne des liens : objet d'arrivée du premier acteur placé qui part de lui */
+/* Suivant d'un objet de départ dans la chaîne des liens : objet d'arrivée du premier acteur placé qui part de lui
+ * EN: Successor of a start object in the chain of links: end object of the first placed actor that starts from
+ * it */
 static HIE_tdstSuperObject *LNK_fn_hNextInChain(HIE_tdstSuperObject *hObject)
 {
     ubiU8 i;
@@ -496,7 +536,10 @@ static HIE_tdstSuperObject *LNK_fn_hNextInChain(HIE_tdstSuperObject *hObject)
 }
 
 /* 0x92f60 : une trame du lien du personnage : horloges et envois réseau, puis selon l'état : lancement,
- * suivi des objets et des points de coupure, repli. Rend à l'IA un entier décrivant la situation. */
+ * suivi des objets et des points de coupure, repli. Rend à l'IA un entier décrivant la situation.
+ * EN: one frame of the character's link: network clocks and sends, then depending on the state: launch,
+ * following of the objects and cut points, retraction. Returns to the AI an integer describing the
+ * situation. */
 tdstNodeInterpret *LNK_fn_p_DoBehaviour(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                         tdstGetSetParam *p_stParam)
 {
@@ -512,7 +555,9 @@ tdstNodeInterpret *LNK_fn_p_DoBehaviour(HIE_tdstSuperObject *hSO, tdstNodeInterp
     lOldState = p_stActor->lState;
     p_stActor->ulCurrentTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
     /* vague 10 : condition inversée corrigée (greffe sur Wood_19) : les envois sont tirés quand l'acteur n'a PAS
-     * de partenaire (bf eq après cmpwi bHasPartner, 0) */
+     * de partenaire (bf eq après cmpwi bHasPartner, 0)
+     * EN: wave 10: inverted condition fixed (graft on Wood_19): sends are drawn when the actor has NO
+     * partner (bf eq after cmpwi bHasPartner, 0) */
     if (p_stActor->bHasPartner == 0) {
         if (p_stActor->ulCurrentTime - (ubiU32)p_stActor->lValue14ac > (ubiU32)p_stActor->lSendDataRate) {
             p_stActor->lValue14ac = (ubiS32)p_stActor->ulCurrentTime;
@@ -564,7 +609,8 @@ tdstNodeInterpret *LNK_fn_p_DoBehaviour(HIE_tdstSuperObject *hSO, tdstNodeInterp
                     fn_NetSendEvent(p_stActor, LNK_C_ulNetEventCutPoints, 0, &LNK_g_stDefaultCutPoint, 0.0f);
             }
         }
-        /* position de chaque point (sauf le dernier) mémorisée */
+        /* position de chaque point (sauf le dernier) mémorisée
+         * EN: position of each point (except the last) memorized */
         {
             ubiS32 lNb = (ubiS32)p_stActor->ucNbCutPoints - 1;
 
@@ -584,16 +630,19 @@ tdstNodeInterpret *LNK_fn_p_DoBehaviour(HIE_tdstSuperObject *hSO, tdstNodeInterp
         LNK_fn_vPlaceCutPoint(&p_stActor->a_stCutPoints[1], &p_stActor->hEndObject, LNK_C_xEndHeight);
         switch (fn_Launch(p_stActor)) {
         case 0:
-            fn_DisplayLink(p_stActor, 0);   /* affiché deux fois dans l'original */
+            fn_DisplayLink(p_stActor, 0);   /* affiché deux fois dans l'original
+                                             * EN: displayed twice in the original */
             break;
         case 1: {
-            /* chaîne des liens refermée sur l'objet de départ : repli ; chaîne ouverte : lien tendu */
+            /* chaîne des liens refermée sur l'objet de départ : repli ; chaîne ouverte : lien tendu
+             * EN: chain of links closed back on the start object: retraction; open chain: taut link */
             HIE_tdstSuperObject *hObject = p_stActor->hStartObject;
 
             do
                 hObject = LNK_fn_hNextInChain(hObject);
             while (hObject != NULL && hObject != p_stActor->hStartObject);
-            /* vague 10 : condition inversée corrigée (greffe sur Wood_19) : bf eq après cmplwi r5, 0 */
+            /* vague 10 : condition inversée corrigée (greffe sur Wood_19) : bf eq après cmplwi r5, 0
+             * EN: wave 10: inverted condition fixed (graft on Wood_19): bf eq after cmplwi r5, 0 */
             p_stActor->lState = (hObject != NULL) ? LNK_C_lStateCrunchEnd : LNK_C_lStateLaunched;
             fn_StateConstructor(p_stActor);
             break;

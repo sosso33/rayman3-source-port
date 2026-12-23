@@ -1,6 +1,8 @@
 #!/bin/sh
 # Lance le banc de la couche système (build/systest_vita/systest.vpk) dans Vita3K et affiche son journal.
 # Vita3K et son stockage : voir tools/loader/vita3k_ldrtest.sh (pref-path reposé ici avant le lancement).
+# EN: Launches the test bench of the system layer (build/systest_vita/systest.vpk) in Vita3K and prints its log.
+# Vita3K and its storage: see tools/loader/vita3k_ldrtest.sh (pref-path set back here before the launch).
 set -e
 R=$(cd "$(dirname "$0")/../.." && pwd)
 APP="$HOME/Applications/Vita3K.app/Contents/MacOS/Vita3K"

@@ -2,14 +2,19 @@
  * systeme.c — services du système vus du moteur : chemins de données (module DPT : écriture, dossier temporaire,
  * dossier des sauvegardes), chronomètres, heure et date, et quelques aides (strchr du portage Mac, « plantage »
  * volontaire). Globales : src/ai_interp/globals.tsv.
+ *
+ * EN: systeme.c — system services as seen by the engine: data paths (DPT module: writing, temporary folder, save
+ * folder), timers, time and date, and a few helpers (strchr of the Mac port, deliberate "crash").
+ * Globals: src/ai_interp/globals.tsv.
  */
 #include "ai_interp.h"
 #include "../platform/r3_port.h"
 #include "../tmr/tmr.h"
 
-/* ---- Chemins de données (module DPT) ---- */
+/* ---- Chemins de données (module DPT) ---- | EN: ---- Data paths (DPT module) ---- */
 
-/* Chemins rangés dans un même tampon de 1 Ko par chemin (voir aussi misc.c) */
+/* Chemins rangés dans un même tampon de 1 Ko par chemin (voir aussi misc.c)
+ * EN: Paths stored in one 1 KB buffer per path (see also misc.c) */
 #define DPT_C_lGameDataPath 0
 #define DPT_C_lEngineDLLPath 1024
 #define DPT_C_lSaveGameDataPath 2048
@@ -25,7 +30,8 @@
 extern char DPT_g_a_cDataPaths[];
 extern char DPT_g_szSaveGameDataPath[];
 
-/* 0x9f990 — dossier temporaire du système, sans séparateur final */
+/* 0x9f990 — dossier temporaire du système, sans séparateur final
+ * EN: temporary folder of the system, without a trailing separator */
 void fn_vComputeTempDataPath(void)
 {
     char *szPath = &DPT_g_a_cDataPaths[DPT_C_lTempDataPath];
@@ -72,7 +78,9 @@ void fn_vSetVideoDataPath(char *szPath)
 }
 
 /* 0x9fd20 — dossier des sauvegardes : entrée « SaveDir » de la section « Rayman3 » de Ubi.ini (dans le dossier
- * Windows), par défaut le chemin déjà connu (« SaveGame » s'il est vide) */
+ * Windows), par défaut le chemin déjà connu (« SaveGame » s'il est vide)
+ * EN: save folder: "SaveDir" entry of the "Rayman3" section of Ubi.ini (in the Windows folder), by default the
+ * already known path ("SaveGame" if it is empty) */
 char *fn_szGetSaveGameDataPath(void)
 {
     char szIniFile[DPT_C_ulPathSize];
@@ -93,7 +101,7 @@ void fn_vSetSaveGameDataPath(char *szPath)
     strcpy(&DPT_g_a_cDataPaths[DPT_C_lSaveGameDataPath], szPath);
 }
 
-/* 0x9fe90 — chemin du jeu, mis en majuscules */
+/* 0x9fe90 — chemin du jeu, mis en majuscules | EN: game path, uppercased */
 void fn_vSetGameDataPath(char *szPath)
 {
     char *szGamePath = &DPT_g_a_cDataPaths[DPT_C_lGameDataPath];
@@ -108,11 +116,12 @@ void fn_vSetEngineDLLPath(char *szPath)
     strcpy(&DPT_g_a_cDataPaths[DPT_C_lEngineDLLPath], szPath);
 }
 
-/* ---- Chronomètres ---- */
+/* ---- Chronomètres ---- | EN: ---- Timers ---- */
 
-#define TMR_C_wHighResolutionTimer 1        /* seul chronomètre géré : compteur de performance */
+#define TMR_C_wHighResolutionTimer 1        /* seul chronomètre géré : compteur de performance
+                                             * EN: only timer handled: performance counter */
 
-/* 0x1697f0 — attente active de ulMilliseconds */
+/* 0x1697f0 — attente active de ulMilliseconds | EN: busy wait of ulMilliseconds */
 void fn_vTimerWait(ubiU32 ulMilliseconds)
 {
     ubiU32 ulStart = timeGetTime();
@@ -128,7 +137,8 @@ void fn_vTimerGetCounter(ubiS16 wTimer, _stTimerCount *p_stCount)
         QueryPerformanceCounter(p_stCount);
 }
 
-/* 0x169950 — fréquence du compteur (mot faible du compteur de 64 bits), 0 si indisponible */
+/* 0x169950 — fréquence du compteur (mot faible du compteur de 64 bits), 0 si indisponible
+ * EN: counter frequency (low word of the 64-bit counter), 0 if unavailable */
 ubiU32 fn_ulTimerTickPerSecond(ubiS16 wTimer)
 {
     _stTimerCount stFrequency;
@@ -138,7 +148,7 @@ ubiU32 fn_ulTimerTickPerSecond(ubiS16 wTimer)
     return 0;
 }
 
-/* ---- Divers ---- */
+/* ---- Divers ---- | EN: ---- Miscellaneous ---- */
 
 /* 0x714b0 */
 char *mac_strchr(char *szString, int iChar)
@@ -146,12 +156,15 @@ char *mac_strchr(char *szString, int iChar)
     return strchr(szString, iChar);
 }
 
-#define AI_C_ulCustomBitNoCrash 0x00010000u   /* bit personnalisé : perso épargné (supposé) */
+#define AI_C_ulCustomBitNoCrash 0x00010000u   /* bit personnalisé : perso épargné (supposé)
+                                               * EN: custom bit: character spared (assumed) */
 
 extern HIE_tdstSuperObject *GAM_g_hDynamicWorld;
 
 /* 0x71500 — « plante » le jeu : décale les pointeurs d'intelligence et de variables de conception du n-ième perso
- * (n tiré au hasard) du monde dynamique qui ne porte pas le bit 16 ; reboucle sur les fils jusqu'à le trouver */
+ * (n tiré au hasard) du monde dynamique qui ne porte pas le bit 16 ; reboucle sur les fils jusqu'à le trouver
+ * EN: "crashes" the game: shifts the intelligence and design variable pointers of the n-th character (n drawn at
+ * random) of the dynamic world that does not carry bit 16; loops back over the children until it is found */
 void fn_vCrashTheGame(void)
 {
     ubiS32 lCount = rand();
@@ -177,11 +190,12 @@ void fn_vCrashTheGame(void)
     }
 }
 
-/* ---- Heure et date (champs « SystemTime » et « SystemDate » de l'IA) ---- */
+/* ---- Heure et date (champs « SystemTime » et « SystemDate » de l'IA) ----
+ * EN: ---- Time and date (AI "SystemTime" and "SystemDate" fields) ---- */
 
 #define AI_C_ucFieldDone 1
 
-/* 0x6b090 — heure locale en millisecondes depuis minuit */
+/* 0x6b090 — heure locale en millisecondes depuis minuit | EN: local time in milliseconds since midnight */
 ubiU8 fn_ucGetFieldSystemTime(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
 {
     R3_SYSTEMTIME stTime;
@@ -194,7 +208,8 @@ ubiU8 fn_ucGetFieldSystemTime(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stPar
     return AI_C_ucFieldDone;
 }
 
-/* 0x6b1d0 — date locale en jours (mois de 31 jours, années de 372) */
+/* 0x6b1d0 — date locale en jours (mois de 31 jours, années de 372)
+ * EN: local date in days (31-day months, 372-day years) */
 ubiU8 fn_ucGetFieldSystemDate(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
 {
     R3_SYSTEMTIME stTime;

@@ -1,4 +1,5 @@
-/* port/render/null/r3_render_null.c — dorsal de rendu « null » : rien n'est dessiné, les appels sont comptés. */
+/* port/render/null/r3_render_null.c — dorsal de rendu « null » : rien n'est dessiné, les appels sont comptés.
+ * EN: port/render/null/r3_render_null.c — "null" render backend: nothing is drawn, calls are counted. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,7 +26,8 @@ void R3REN_Shutdown(void)
                 (unsigned long long)r3r_stStats.ullTextureUploads);
 }
 
-/* Seul le B8G8R8A8 : l'émulation convertit les formats 16 bits */
+/* Seul le B8G8R8A8 : l'émulation convertit les formats 16 bits
+ * EN: Only B8G8R8A8: the emulation converts 16-bit formats */
 int R3REN_TextureFormatSupported(uint32_t eFormat) { return eFormat == R3REN_FMT_B8G8R8A8; }
 int R3REN_Supports(uint32_t eCap) { (void)eCap; return 0; }
 void R3REN_CopyBackbuffer(R3REN_Texture hDst) { (void)hDst; }

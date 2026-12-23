@@ -72,20 +72,18 @@ La déclaration de `printf` n'est pas une coquetterie : le code du jeu n'inclut 
 (leçon 1), et `ai.h` ne déclare pas `printf`. Sans elle, la compilation native échoue :
 
 ```
-compilation : 1 échec(s) ; tailles 32 bits figées : 0
-39 alias
-8 symboles non définis : {'fonction': 2, 'globale': 6}
+compiled 318 files, 1 failure(s)
+src/ai/ai.c
+details: /tmp/r3tuto/build/compile.log
 ```
 
 avec, dans `$T/build/compile.log` :
 
 ```
-/Volumes/Crucial_X8/decomp/rayman3/recomp/src/ai/ai.c:116:13: error: call to undeclared function 'printf'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+src/ai/ai.c:116:13: error: call to undeclared function 'printf'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
 ```
 
-Remarque le bilan : un seul fichier en échec, et l'édition de liens signale huit symboles manquants, dont six
-« globales ». Ce sont les définitions que ce fichier aurait dû fournir. C'est exactement le cas où, sans
-`R3_BUILD_PASS=2`, `build.sh` aurait régénéré les globales de l'arbre partagé.
+Remarque le bilan : un seul fichier en échec, et le script s'arrête avant l'édition de liens.
 
 ## Vérifier
 
@@ -103,7 +101,7 @@ asmdiff.OUT = '$T/asmsnap'; asmdiff.snap('apres'); sys.exit(asmdiff.diff('avant'
 ```
 
 Zéro fonction modifiée sur 3 695 : le bloc `#ifdef R3_NATIVE` n'existe pas pour la cible du banc. C'est le
-garde-fou de toutes les passes de portage (`README.md`, « Passe 64 bits ») : « assembleur PowerPC
+garde-fou de toutes les passes de portage (`docs/decompilation.md`, « Passe 64 bits ») : « assembleur PowerPC
 inchangé ». Pour voir qu'il mord, retire les deux lignes `#ifdef R3_NATIVE` / `#endif` (garde le reste) et refais
 une photo :
 
@@ -135,7 +133,7 @@ ce genre de fonction, la vraie preuve est celle de la photo `asmdiff` : le code 
 ### 2. Le jeu, lui, parle
 
 ```
-R3_SOUND=sdl3 R3_BUILD_PASS=2 tools/native/build.sh $T/build
+tools/native/build.sh $T/build
 R3_NATIVE_OUT=$T/build R3_USER_DIR=$T/user tools/native/run.sh 40 $T/l05.log R3_NO_VIDEO=1
 grep -c '^\[proc\]' $T/l05.log
 ```
@@ -190,7 +188,7 @@ identifiants de procédure, fonction et condition les arbres de comportement uti
 ```
 git checkout -- src/ai/ai.c
 git status --short
-R3_SOUND=sdl3 R3_BUILD_PASS=2 tools/native/build.sh $T/build
+tools/native/build.sh $T/build
 ```
 
 Garde `$T/procnames.py` : la leçon 11 s'en sert. Et ne saute pas la reconstruction : la leçon 10 montre ce que

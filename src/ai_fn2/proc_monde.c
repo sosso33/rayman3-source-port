@@ -2,25 +2,36 @@
  * proc_monde.c — procédures de l'IA sur le monde et les objets : limites d'éloignement, démos, zones de
  * collision, manette, objets superposés (affichés par-dessus le décor), animation, points de passage,
  * éclairage, matériaux défilants, capacités, points de magie et d'air, paramètres des textes.
+ *
+ * EN: proc_monde.c — AI procedures on the world and objects: distance limits, demos, collision zones, gamepad,
+ * superimposed objects (displayed on top of the scenery), animation, waypoints, lighting, scrolling
+ * materials, capabilities, magic and air points, text parameters.
  */
 #include "ai_fn2.h"
 
-#define AI_C_uwErmProcedureNotFound 39        /* erreur de l'IA : identifiant de procédure inattendu (supposé) */
-#define AI_C_uwErmZdxProcNotFound 40          /* même erreur, procédures des zones (supposé) */
+#define AI_C_uwErmProcedureNotFound 39        /* erreur de l'IA : identifiant de procédure inattendu (supposé)
+                                               * EN: AI error: unexpected procedure identifier (assumed) */
+#define AI_C_uwErmZdxProcNotFound 40          /* même erreur, procédures des zones (supposé)
+                                               * EN: same error, zone procedures (assumed) */
 
-#define AI_C_eProcZdxSizeZdm 531              /* zone de type 1 */
-#define AI_C_eProcZdxSizeZdd 532              /* zone de type 0 : non gérée (erreur) */
+#define AI_C_eProcZdxSizeZdm 531              /* zone de type 1 | EN: zone of type 1 */
+#define AI_C_eProcZdxSizeZdd 532              /* zone de type 0 : non gérée (erreur)
+                                               * EN: zone of type 0: not handled (error) */
 #define AI_C_eProcJoystickAnalogOn 529
 #define AI_C_eProcJoystickAnalogOff 530
 #define AI_C_eProcFreezeAnim 456
 #define AI_C_eProcUnfreezeAnim 457
 #define AI_C_eProcTractionFactor 525
-#define AI_C_eProcWPSetVertexLocal 441        /* coordonnées dans le repère de l'objet du point de passage */
+#define AI_C_eProcWPSetVertexLocal 441        /* coordonnées dans le repère de l'objet du point de passage
+                                               * EN: coordinates in the frame of the waypoint's object */
 #define AI_C_eProcWPSetVertex 442
-#define AI_C_eProcSuperImposedViewport 459    /* superposé dans le viewport par défaut */
-#define AI_C_eProcSuperImposedInViewport 460  /* superposé dans le viewport donné (1 à 4 ; 0 : par défaut) */
-#define AI_C_eProcSuperImposedPos3D 461       /* position 3D donnée */
-#define AI_C_eProcSuperImposedClear 462       /* retour dans le secteur du personnage principal */
+#define AI_C_eProcSuperImposedViewport 459    /* superposé dans le viewport par défaut
+                                               * EN: superimposed in the default viewport */
+#define AI_C_eProcSuperImposedInViewport 460  /* superposé dans le viewport donné (1 à 4 ; 0 : par défaut)
+                                               * EN: superimposed in the given viewport (1 to 4; 0: default) */
+#define AI_C_eProcSuperImposedPos3D 461       /* position 3D donnée | EN: given 3D position */
+#define AI_C_eProcSuperImposedClear 462       /* retour dans le secteur du personnage principal
+                                               * EN: return to the main character's sector */
 #define AI_C_eProcSuperImposedClipping 463
 #define AI_C_eProcSuperImposedNoClipping 464
 #define AI_C_eProcSuperImposedSwitchTab 493
@@ -48,16 +59,20 @@
 #define AI_C_eProcAirFirst 421                /* 421..428 */
 
 #define AI_C_lCurrFrameNone ((ubiS16)-32768)
-#define AI_C_ucDemoCurrentLevel '*'           /* nom de niveau « * » : le niveau courant */
-#define AI_C_ulSOFlagOnlyLocalLight 0x20000u  /* drapeau du super-objet : seulement l'éclairage local (supposé) */
+#define AI_C_ucDemoCurrentLevel '*'           /* nom de niveau « * » : le niveau courant
+                                               * EN: level name "*": the current level */
+#define AI_C_ulSOFlagOnlyLocalLight 0x20000u  /* drapeau du super-objet : seulement l'éclairage local (supposé)
+                                               * EN: superobject flag: local lighting only (assumed) */
 #define AI_C_lNbTextParameters 10
 #define AI_C_xPercent 100.0f
-#define AI_C_xFixScaleWidth 640.0f            /* largeur de référence des objets fixes */
-#define AI_C_xScreenPosScaleXY 100.0f         /* objets fixes : abscisse et ordonnée en centièmes */
-#define AI_C_xScreenPosScaleZ 1000.0f         /* profondeur en millièmes */
+#define AI_C_xFixScaleWidth 640.0f            /* largeur de référence des objets fixes
+                                               * EN: reference width of the fixed objects */
+#define AI_C_xScreenPosScaleXY 100.0f         /* objets fixes : abscisse et ordonnée en centièmes
+                                               * EN: fixed objects: x and y coordinates in hundredths */
+#define AI_C_xScreenPosScaleZ 1000.0f         /* profondeur en millièmes | EN: depth in thousandths */
 #define AI_C_xPerThousand 1000.0f
 
-/* Objet moteur d'un super-objet acteur, NULL sinon */
+/* Objet moteur d'un super-objet acteur, NULL sinon | EN: Engine object of an actor superobject, else NULL */
 static tdstEngineObject *fn_p_stGetActorObject(HIE_tdstSuperObject *hPerso)
 {
     if (hPerso->ulTypeOfLinkedObject == HIE_C_ulActor)
@@ -65,7 +80,8 @@ static tdstEngineObject *fn_p_stGetActorObject(HIE_tdstSuperObject *hPerso)
     return NULL;
 }
 
-/* Place la transformation à la position donnée (le type « identité » devient « translation ») */
+/* Place la transformation à la position donnée (le type « identité » devient « translation »)
+ * EN: Places the transform at the given position (the "identity" type becomes "translation") */
 static void fn_vSetMatrixTranslation(MAT_tdstTransformation *p_stMatrix, MTH3D_tdstVector *p_stPos)
 {
     if (p_stMatrix->eType == MAT_C_ucIdentityMatrix)
@@ -76,13 +92,14 @@ static void fn_vSetMatrixTranslation(MAT_tdstTransformation *p_stMatrix, MTH3D_t
     p_stMatrix->stTransformMatrix.stCol_3.xW = 1.0f;
 }
 
-/* Coordonnée d'écran : origine + taille × (valeur en millièmes), tronquée */
+/* Coordonnée d'écran : origine + taille × (valeur en millièmes), tronquée
+ * EN: Screen coordinate: origin + size × (value in thousandths), truncated */
 static ubiS32 fn_lScreenCoord(ubiU32 ulSize, ubiU32 ulOrigin, ubiS32 lValue)
 {
     return R3_FloatToS32(R3_FMA((MTH_tdxReal)ulSize, (MTH_tdxReal)lValue / AI_C_xPerThousand, (MTH_tdxReal)ulOrigin));
 }
 
-/* 0x58010 — limite d'éloignement d'un acteur */
+/* 0x58010 — limite d'éloignement d'un acteur | EN: distance limit of an actor */
 tdstNodeInterpret *fn_p_stSetTooFarLimit(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -95,7 +112,8 @@ tdstNodeInterpret *fn_p_stSetTooFarLimit(HIE_tdstSuperObject *hSO, tdstNodeInter
 }
 
 /* 0x58480 — lance une démo choisie au hasard (arguments : test des touches, niveau à charger ensuite ; « * » :
- * le niveau courant) */
+ * le niveau courant)
+ * EN: starts a randomly chosen demo (arguments: key test, level to load next; "*": the current level) */
 tdstNodeInterpret *fn_p_stPlayAutoDemo(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -119,7 +137,8 @@ tdstNodeInterpret *fn_p_stPlayAutoDemo(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     return p_stNode;
 }
 
-/* 0x585a0 — rayon de la sphère d'une zone de collision (531 : zone de type 1, numérotée à partir de 1) */
+/* 0x585a0 — rayon de la sphère d'une zone de collision (531 : zone de type 1, numérotée à partir de 1)
+ * EN: radius of the sphere of a collision zone (531: zone of type 1, numbered from 1) */
 tdstNodeInterpret *fn_p_stSetZDxSize(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -149,7 +168,8 @@ tdstNodeInterpret *fn_p_stSetZDxSize(HIE_tdstSuperObject *hSO, tdstNodeInterpret
     return p_stNode;
 }
 
-/* 0x58750 — commande analogique de la manette (529) ou rien (530) */
+/* 0x58750 — commande analogique de la manette (529) ou rien (530)
+ * EN: analog gamepad control (529) or nothing (530) */
 tdstNodeInterpret *fn_p_stActiveJoystickAnal(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     (void)hSO;
@@ -169,7 +189,9 @@ tdstNodeInterpret *fn_p_stActiveJoystickAnal(HIE_tdstSuperObject *hSO, tdstNodeI
 }
 
 /* 0x58b40 — fixe un super-objet à l'écran (superposé) : position d'écran en centièmes, profondeur en millièmes,
- * échelle selon la largeur de l'écran */
+ * échelle selon la largeur de l'écran
+ * EN: fixes a superobject to the screen (superimposed): screen position in hundredths, depth in thousandths,
+ * scale according to the screen width */
 tdstNodeInterpret *fn_p_stFixePositionFade(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -202,7 +224,7 @@ tdstNodeInterpret *fn_p_stFixePositionFade(HIE_tdstSuperObject *hSO, tdstNodeInt
     return p_stNode;
 }
 
-/* 0x58d10 — fige (456) ou relance (457) l'animation */
+/* 0x58d10 — fige (456) ou relance (457) l'animation | EN: freezes (456) or restarts (457) the animation */
 tdstNodeInterpret *fn_p_stFreezeAnim(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = p_stNode[-1].lParam;
@@ -222,7 +244,8 @@ tdstNodeInterpret *fn_p_stFreezeAnim(HIE_tdstSuperObject *hSO, tdstNodeInterpret
     return p_stNode;
 }
 
-/* 0x590b0 — facteur de traction (525) ; l'objet n'est pas testé (acteur supposé) */
+/* 0x590b0 — facteur de traction (525) ; l'objet n'est pas testé (acteur supposé)
+ * EN: traction factor (525); the object is not tested (actor assumed) */
 tdstNodeInterpret *fn_p_stTractionFactorProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -238,7 +261,11 @@ tdstNodeInterpret *fn_p_stTractionFactorProcedure(HIE_tdstSuperObject *hSO, tdst
 /* 0x591c0 — types des nœuds d'un graphe (arguments : graphe, point de passage, masque, mode). Mode 2 : masque retiré
  * de tous les nœuds ; 3 : tous remis à zéro ; puis, pour le nœud du point : 0 et 2 ajoutent le masque, 1 et 3 le
  * posent, 4 le retirent, 5 remet à zéro. Comme fn_p_stMiscFuncOnTypeOfWP, l'original parcourt les nœuds du graphe
- * (suivant en +0, point en +0x0c, type en +0x10). */
+ * (suivant en +0, point en +0x0c, type en +0x10).
+ * EN: types of the nodes of a graph (arguments: graph, waypoint, mask, mode). Mode 2: mask removed from all
+ * nodes; 3: all reset to zero; then, for the point's node: 0 and 2 add the mask, 1 and 3 set it, 4 removes it,
+ * 5 resets to zero. Like fn_p_stMiscFuncOnTypeOfWP, the original walks the nodes of the graph (next at +0,
+ * point at +0x0c, type at +0x10). */
 tdstNodeInterpret *fn_p_stMiscProcOnTypeOfWP(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -289,7 +316,8 @@ tdstNodeInterpret *fn_p_stMiscProcOnTypeOfWP(HIE_tdstSuperObject *hSO, tdstNodeI
     return p_stNode;
 }
 
-/* 0x593b0 — distances minimale et maximale des points de passage (réels) */
+/* 0x593b0 — distances minimale et maximale des points de passage (réels)
+ * EN: minimum and maximum distances of the waypoints (floats) */
 tdstNodeInterpret *fn_p_stWPSetRangeValue(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -301,7 +329,8 @@ tdstNodeInterpret *fn_p_stWPSetRangeValue(HIE_tdstSuperObject *hSO, tdstNodeInte
     return p_stNode;
 }
 
-/* 0x59470 — distances minimale et maximale d'activation (réels) */
+/* 0x59470 — distances minimale et maximale d'activation (réels)
+ * EN: minimum and maximum activation distances (floats) */
 tdstNodeInterpret *fn_p_stACTSetRangeValue(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -315,7 +344,10 @@ tdstNodeInterpret *fn_p_stACTSetRangeValue(HIE_tdstSuperObject *hSO, tdstNodeInt
 
 /* 0x59530 — position d'un point de passage. S'il est dynamique, la variante est lue dans le nœud qui précède
  * celui rendu par la seconde évaluation (et non dans celui de la procédure) : 442 position absolue, 441
- * position ramenée dans le repère de son objet (dont la matrice est inversée sur place). */
+ * position ramenée dans le repère de son objet (dont la matrice est inversée sur place).
+ * EN: position of a waypoint. If it is dynamic, the variant is read in the node preceding the one returned by
+ * the second evaluation (and not in the procedure's): 442 absolute position, 441 position brought into the
+ * frame of its object (whose matrix is inverted in place). */
 tdstNodeInterpret *fn_p_stSetCoordWP(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stWayPointParam = {{0}, 0};
@@ -348,7 +380,7 @@ tdstNodeInterpret *fn_p_stSetCoordWP(HIE_tdstSuperObject *hSO, tdstNodeInterpret
     return p_stNode;
 }
 
-/* 0x59690 — rayon d'un point de passage */
+/* 0x59690 — rayon d'un point de passage | EN: radius of a waypoint */
 tdstNodeInterpret *fn_p_stSetRadiusWP(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stWayPointParam = {{0}, 0};
@@ -360,7 +392,8 @@ tdstNodeInterpret *fn_p_stSetRadiusWP(HIE_tdstSuperObject *hSO, tdstNodeInterpre
     return p_stNode;
 }
 
-/* Position 3D d'un personnage superposé (mécanique avertie, matrice relative recalculée) */
+/* Position 3D d'un personnage superposé (mécanique avertie, matrice relative recalculée)
+ * EN: 3D position of a superimposed character (mechanics warned, relative matrix recomputed) */
 static void fn_vSetSuperImposedPosition(HIE_tdstSuperObject *hPerso, void *p_stDynam,
                                         MAT_tdstTransformation *p_stMatrix, MTH3D_tdstVector *p_stPos)
 {
@@ -377,14 +410,18 @@ static void fn_vSetSuperImposedPosition(HIE_tdstSuperObject *hPerso, void *p_stD
 
 /* 0x59740 — personnage superposé (dessiné par-dessus le décor, hors des secteurs) : viewport et position
  * d'écran (459, 460 : millièmes), position 3D (461), retour dans le décor (462), découpage (463, 464),
- * tableau des superposés (493) */
+ * tableau des superposés (493)
+ * EN: superimposed character (drawn on top of the scenery, outside sectors): viewport and screen position (459,
+ * 460: thousandths), 3D position (461), return into the scenery (462), clipping (463, 464), table of the
+ * superimposed ones (493) */
 tdstNodeInterpret *fn_p_stSPOSuperimpoed(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
-    ubiU8 ucViewportFlag = 0xff;             /* valeur rangée dans le super-objet (0xff : par défaut) */
+    ubiU8 ucViewportFlag = 0xff;             /* valeur rangée dans le super-objet (0xff : par défaut)
+                                              * EN: value stored in the superobject (0xff: default) */
     ubiU8 ucViewport = AI_C_lViewportSuperImposed;
     void *p_stDynam;
     MAT_tdstTransformation *p_stMatrix;
@@ -483,7 +520,8 @@ tdstNodeInterpret *fn_p_stSPOSuperimpoed(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode;
 }
 
-/* 0x59ce0 — image courante de l'animation (454 ; -32768 devient -1) ou libre (455) */
+/* 0x59ce0 — image courante de l'animation (454 ; -32768 devient -1) ou libre (455)
+ * EN: current frame of the animation (454; -32768 becomes -1) or free (455) */
 tdstNodeInterpret *fn_p_stManageFrame(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -509,7 +547,8 @@ tdstNodeInterpret *fn_p_stManageFrame(HIE_tdstSuperObject *hSO, tdstNodeInterpre
     return p_stNode;
 }
 
-/* 0x59e10 — paramètres de l'éclairage RLI : coupé (437), un paramètre (438), trois (439), autre : -1 partout */
+/* 0x59e10 — paramètres de l'éclairage RLI : coupé (437), un paramètre (438), trois (439), autre : -1 partout
+ * EN: RLI lighting parameters: cut off (437), one parameter (438), three (439), other: -1 everywhere */
 tdstNodeInterpret *fn_p_stRLIProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -544,7 +583,9 @@ tdstNodeInterpret *fn_p_stRLIProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpr
 }
 
 /* 0x59f90 — défilement de la texture d'un matériau : vitesse (450) ou décalage (452) en centièmes, marche /
- * arrêt (451 : valeur, 453 : 3 ou 1) */
+ * arrêt (451 : valeur, 453 : 3 ou 1)
+ * EN: scrolling of a material's texture: speed (450) or offset (452) in hundredths, start / stop (451: value,
+ * 453: 3 or 1) */
 tdstNodeInterpret *fn_p_stSetScrollSpeed(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -576,7 +617,7 @@ tdstNodeInterpret *fn_p_stSetScrollSpeed(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode;
 }
 
-/* 0x5a180 — réinitialise un graphe de points de passage */
+/* 0x5a180 — réinitialise un graphe de points de passage | EN: resets a waypoint graph */
 tdstNodeInterpret *fn_p_stReinitGraphProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -586,7 +627,8 @@ tdstNodeInterpret *fn_p_stReinitGraphProcedure(HIE_tdstSuperObject *hSO, tdstNod
     return p_stNode;
 }
 
-/* 0x5a220 — capacités d'un acteur : poser (444), ajouter (445), retirer (446), changer (447, deux arguments) */
+/* 0x5a220 — capacités d'un acteur : poser (444), ajouter (445), retirer (446), changer (447, deux arguments)
+ * EN: capabilities of an actor: set (444), add (445), remove (446), change (447, two arguments) */
 tdstNodeInterpret *fn_p_stCapabilityProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -615,7 +657,9 @@ tdstNodeInterpret *fn_p_stCapabilityProcedure(HIE_tdstSuperObject *hSO, tdstNode
 }
 
 /* 0x5a390 — lumière (premier argument, sauf 435 / 436) : état (432), distances (433), couleur (434) ; calcul
- * de tous les secteurs (435 : 0, 436 : 1) */
+ * de tous les secteurs (435 : 0, 436 : 1)
+ * EN: light (first argument, except 435 / 436): state (432), distances (433), color (434); computation of all
+ * sectors (435: 0, 436: 1) */
 tdstNodeInterpret *fn_p_stSetLight(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -661,7 +705,7 @@ tdstNodeInterpret *fn_p_stSetLight(HIE_tdstSuperObject *hSO, tdstNodeInterpret *
     return p_stNode;
 }
 
-/* 0x5a590 — allume ou éteint la lumière locale d'un acteur (431) */
+/* 0x5a590 — allume ou éteint la lumière locale d'un acteur (431) | EN: turns an actor's local light on or off (431) */
 tdstNodeInterpret *fn_p_stSetLocalLightOnOff(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -680,7 +724,9 @@ tdstNodeInterpret *fn_p_stSetLocalLightOnOff(HIE_tdstSuperObject *hSO, tdstNodeI
 }
 
 /* 0x5a6a0 — lumière locale d'un acteur (430 ; arguments : acteur, locale, seulement locale). Locale : la lumière
- * quitte la liste de son secteur ; sinon elle est rangée dans celle du secteur courant de l'acteur. */
+ * quitte la liste de son secteur ; sinon elle est rangée dans celle du secteur courant de l'acteur.
+ * EN: local light of an actor (430; arguments: actor, local, local only). Local: the light leaves its sector's
+ * list; otherwise it is stored in that of the actor's current sector. */
 tdstNodeInterpret *fn_p_stSetLocalLight(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -723,7 +769,8 @@ tdstNodeInterpret *fn_p_stSetLocalLight(HIE_tdstSuperObject *hSO, tdstNodeInterp
 }
 
 /* 0x5a870 — points de magie (413..420) : valeur ou maximum (deux fois), ajout (borné au maximum) ou retrait
- * (borné à 0) */
+ * (borné à 0)
+ * EN: magic points (413..420): value or maximum (twice), add (capped at the maximum) or remove (floored at 0) */
 tdstNodeInterpret *fn_p_stCode4MagicPointsProcedures(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -767,7 +814,9 @@ tdstNodeInterpret *fn_p_stCode4MagicPointsProcedures(HIE_tdstSuperObject *hSO, t
 }
 
 /* 0x5a9d0 — points d'air (421..428, réels) : valeur ou maximum (deux fois), ajout ou retrait (valeur bornée
- * à [0, maximum] ; maximum borné à 0, la valeur suit) */
+ * à [0, maximum] ; maximum borné à 0, la valeur suit)
+ * EN: air points (421..428, floats): value or maximum (twice), add or remove (value clamped to [0, maximum];
+ * maximum floored at 0, the value follows) */
 tdstNodeInterpret *fn_p_stCode4AirPointsProcedures(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -812,7 +861,8 @@ tdstNodeInterpret *fn_p_stCode4AirPointsProcedures(HIE_tdstSuperObject *hSO, tds
     return p_stNode;
 }
 
-/* 0x5b1a0 — paramètre réel n° (premier argument, au plus 9) des textes */
+/* 0x5b1a0 — paramètre réel n° (premier argument, au plus 9) des textes
+ * EN: float parameter no. (first argument, at most 9) of the texts */
 tdstNodeInterpret *fn_p_stTextRealParameter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -827,7 +877,8 @@ tdstNodeInterpret *fn_p_stTextRealParameter(HIE_tdstSuperObject *hSO, tdstNodeIn
     return p_stNode;
 }
 
-/* 0x5b270 — paramètre entier n° (premier argument, au plus 9) des textes */
+/* 0x5b270 — paramètre entier n° (premier argument, au plus 9) des textes
+ * EN: integer parameter no. (first argument, at most 9) of the texts */
 tdstNodeInterpret *fn_p_stTextIntegerParameter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};

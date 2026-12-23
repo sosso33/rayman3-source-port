@@ -1,20 +1,25 @@
 /*
  * zone_v7.c — réunion des zones actives (ZDx) d'un perso en un seul objet de collision.
+ * EN: zone_v7.c — merging of the active zones (ZDx) of a character into a single collision object.
  */
 #include "ai_engine.h"
 
 #define C_lMaxMergedZones 10
 #define C_uwNoZone 0xffffu
-/* Privilège d'une zone d'activation (CS_tdeZonePrivilege de src/cs/cs.h) */
-#define C_ucZoneNotPrivileged 0               /* zone retenue si elle est dans l'ensemble des zones actives */
-#define C_ucZonePrivilegedActivated 1         /* zone toujours retenue */
-#define C_ucZonePrivilegeUnknown 3            /* valeur prise à défaut d'ensemble de collision */
+/* Privilège d'une zone d'activation (CS_tdeZonePrivilege de src/cs/cs.h)
+ * EN: Privilege of an activation zone (CS_tdeZonePrivilege of src/cs/cs.h) */
+#define C_ucZoneNotPrivileged 0               /* zone retenue si elle est dans l'ensemble des zones actives
+                                               * EN: zone retained if it is in the set of active zones */
+#define C_ucZonePrivilegedActivated 1         /* zone toujours retenue | EN: zone always retained */
+#define C_ucZonePrivilegeUnknown 3            /* valeur prise à défaut d'ensemble de collision
+                                               * EN: value taken in the absence of a collision set */
 
 COL_tdstCollideObject *COL_fn_hTransformTableOfObjectInOneObjectForGAM(COL_tdstCollideObject *hDst,
                                                                     COL_tdstCollideObject **a_hObjects,
                                                                     ubiS16 xNbObjects);
 
-/* Objet de collision de la zone uwIndex de la liste des zones de ce type */
+/* Objet de collision de la zone uwIndex de la liste des zones de ce type
+ * EN: Collision object of zone uwIndex of the zone list of this type */
 static COL_tdstCollideObject *fn_hZdxOfIndex(ubiU8 ucType, HIE_tdstSuperObject *hSO, ubiU16 uwIndex)
 {
     tdstZdxListNode *p_stNode = ((tdstZdxList *)CS_fn_hGetZdxList(ucType, hSO))->hFirstElement;
@@ -27,7 +32,10 @@ static COL_tdstCollideObject *fn_hZdxOfIndex(ubiU8 ucType, HIE_tdstSuperObject *
 
 /* 0x1bb490 — réunit dans hCollideObject les zones de type ucType du perso hSO : les zones de l'ensemble des zones
  * actives, ou, si l'ensemble de collision a des zones d'activation privilégiées, les zones toujours actives et
- * celles de l'ensemble (10 au plus) ; rend hCollideObject */
+ * celles de l'ensemble (10 au plus) ; rend hCollideObject
+ * EN: gathers into hCollideObject the zones of type ucType of character hSO: the zones of the set of active
+ * zones, or, if the collision set has privileged activation zones, the always active zones and
+ * those of the set (10 at most); returns hCollideObject */
 COL_tdstCollideObject *fn_hMakeOneObjectFromManyOthers(ubiU8 ucType, HIE_tdstSuperObject *hSO,
                                                        COL_tdstCollideObject *hCollideObject)
 {

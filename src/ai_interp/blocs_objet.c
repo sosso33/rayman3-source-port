@@ -2,12 +2,17 @@
  * blocs_objet.c — blocs de l'objet moteur d'un perso (données 3D, jeu standard, mécanique, ensemble de
  * collision, chemin, lumière, son) : copie d'un perso vers son clone, initialisations.
  * Les fonctions de copie reçoivent (destination, source).
+ *
+ * EN: blocs_objet.c — blocks of a character's engine object (3D data, standard game, mechanics, collision set,
+ * path, light, sound): copy from a character to its clone, initializations.
+ * The copy functions receive (destination, source).
  */
 #include "ai_interp.h"
 #include "../platform/r3_port.h"
 #include "../cs/cs_types.h"
 
-/* Types d'initialisation de l'arbre des objets (tdeObjectTreeInit ; noms supposés, d'après Rayman 2) */
+/* Types d'initialisation de l'arbre des objets (tdeObjectTreeInit ; noms supposés, d'après Rayman 2)
+ * EN: Initialization types of the object tree (tdeObjectTreeInit; assumed names, after Rayman 2) */
 #define AI_C_eOTI_WhenGameStart 0
 #define AI_C_eOTI_MapLoaded 1
 #define AI_C_eOTI_ReinitTheMap 2
@@ -15,8 +20,9 @@
 #define AI_C_eOTI_PlayerDead 4
 #define AI_C_eOTI_AlwaysCreated 5
 
-#define AI_C_lMSWayNoIndex (-1)               /* chemin : pas de point courant */
-#define AI_C_eObjectInitLast 5                /* types d'initialisation 0 à 4 : mécanique réinitialisée */
+#define AI_C_lMSWayNoIndex (-1)               /* chemin : pas de point courant | EN: path: no current point */
+#define AI_C_eObjectInitLast 5                /* types d'initialisation 0 à 4 : mécanique réinitialisée
+                                               * EN: initialization types 0 to 4: mechanics reset */
 
 extern ubiU8 DNM_g_bNoMechanicInit;
 
@@ -65,7 +71,9 @@ extern ubiU8 GAM_g_ucModuleId;
 extern HIE_tdstSuperObject *GAM_g_hSectorWorld;
 
 /* Contrôles communs des blocs de l'objet moteur (comme src/ai_engine) : erreur 14 sans objet moteur, 15 sans
- * bloc ; le bloc est lu même sans objet moteur */
+ * bloc ; le bloc est lu même sans objet moteur
+ * EN: Common checks of the engine object's blocks (like src/ai_engine): error 14 without an engine object, 15
+ * without a block; the block is read even without an engine object */
 #define AI_C_uwErmCallerEngineObject 48
 #define AI_C_uwErmErrorNoEngineObject 14
 #define AI_C_uwErmErrorNoBlock 15
@@ -86,8 +94,12 @@ static void fn_vCheckBlock(tdstEngineObject *p_stObject, void *const *p_hBlock)
 
 /* Tailles copiées par les fonctions de clonage : celles des structures (32 bits : 68, 16, 100 et 436 octets dans
  * l'original). En natif les pointeurs font 8 octets et ces tailles codées en dur ne copiaient qu'un début de bloc
- * (ensemble de collision : ni les zones courantes ZDM/ZDR, ni les zones privilégiées, ni les drapeaux). */
-#define AI_C_ulCollSetCopySize __builtin_offsetof(tdstCollSet, a_hColliderActors)   /* zones à drapeaux, pas les collisionneurs */
+ * (ensemble de collision : ni les zones courantes ZDM/ZDR, ni les zones privilégiées, ni les drapeaux).
+ * EN: Sizes copied by the cloning functions: those of the structures (32-bit: 68, 16, 100 and 436 bytes in the
+ * original). In native, pointers are 8 bytes and these hardcoded sizes only copied the beginning of a block
+ * (collision set: neither the current ZDM/ZDR zones, nor the preferred zones, nor the flags). */
+#define AI_C_ulCollSetCopySize __builtin_offsetof(tdstCollSet, a_hColliderActors)   /* zones à drapeaux, pas les collisionneurs
+                                                                                     * EN: zones with flags, not the colliders */
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(AI_C_ulCollSetCopySize == 68, "copie de tdstCollSet");
 _Static_assert(sizeof(tdstMSSound) == 16, "tdstMSSound");
@@ -95,7 +107,8 @@ _Static_assert(sizeof(tdstStandardGame) == 100, "tdstStandardGame");
 _Static_assert(sizeof(tdst3dData) == 436, "tdst3dData");
 #endif
 
-/* 0x181fc0 — copie l'ensemble de collision jusqu'aux drapeaux (+0x44 en 32 bits), sans les collisionneurs */
+/* 0x181fc0 — copie l'ensemble de collision jusqu'aux drapeaux (+0x44 en 32 bits), sans les collisionneurs
+ * EN: copies the collision set up to the flags (+0x44 in 32-bit), without the colliders */
 void fn_vCollSetCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
 {
     R3_MemMove(p_stDst->h_CollSet, p_stSrc->h_CollSet, AI_C_ulCollSetCopySize);
@@ -113,7 +126,8 @@ void fn_vStdGameCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
     R3_MemMove(p_stDst->h_StandardGame, p_stSrc->h_StandardGame, sizeof(tdstStandardGame));
 }
 
-/* 0x17d750 — copie les données 3D en gardant les tableaux propres au clone (canaux, éléments 3D, morphing) */
+/* 0x17d750 — copie les données 3D en gardant les tableaux propres au clone (canaux, éléments 3D, morphing)
+ * EN: copies the 3D data while keeping the clone's own arrays (channels, 3D elements, morphing) */
 void fn_v3dDataCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
 {
     tdst3dData *p_stDst3d = p_stDst->h_3dData;
@@ -131,7 +145,8 @@ void fn_v3dDataCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
     p_stDst->h_3dData->wSizeOfArrayOfElts3d = wSizeOfArrayOfElts3d;
 }
 
-/* 0x185bf0 — copie la lumière en gardant la lumière GLI (recopiée à part) et le maillon de secteur du clone */
+/* 0x185bf0 — copie la lumière en gardant la lumière GLI (recopiée à part) et le maillon de secteur du clone
+ * EN: copies the light while keeping the GLI light (copied separately) and the clone's sector link */
 void fn_vLightCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
 {
     tdstMSLight *p_stDstLight = p_stDst->h_MSLight;
@@ -144,7 +159,8 @@ void fn_vLightCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
     p_stDst->h_MSLight->hLightInSector = hLightInSector;
 }
 
-/* Oublie le chemin (graphe détruit si la désallocation est permise) : MSWay_fn_vDesinitPath développé */
+/* Oublie le chemin (graphe détruit si la désallocation est permise) : MSWay_fn_vDesinitPath développé
+ * EN: Forgets the path (graph destroyed if deallocation is allowed): MSWay_fn_vDesinitPath expanded */
 static void fn_vDesinitPath(tdstMSWay *p_stMSWay)
 {
     if (p_stMSWay == NULL)
@@ -157,7 +173,9 @@ static void fn_vDesinitPath(tdstMSWay *p_stMSWay)
 }
 
 /* 0x187970 — chemin du clone : oublié, recopié, puis oublié à nouveau (le chemin copié est donc perdu, et son
- * graphe détruit si la désallocation est permise ; fidèle à l'original) */
+ * graphe détruit si la désallocation est permise ; fidèle à l'original)
+ * EN: path of the clone: forgotten, copied, then forgotten again (the copied path is therefore lost, and its
+ * graph destroyed if deallocation is allowed; faithful to the original) */
 void fn_vMSWayCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
 {
     fn_vDesinitPath(p_stDst->h_MSWay);
@@ -166,7 +184,8 @@ void fn_vMSWayCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
 }
 
 /* 0x182b30 — initialisations 0 à 4 : mécanique de base et données de lecture remises à zéro, sauf si
- * DNM_g_bNoMechanicInit */
+ * DNM_g_bNoMechanicInit
+ * EN: initializations 0 to 4: basic mechanics and read data reset to zero, unless DNM_g_bNoMechanicInit */
 void fn_vDynamInit(tdstEngineObject *p_stObject, ubiS32 eObjectInit)
 {
     fn_vPushAllocModeAccordingToEngineObject(p_stObject);
@@ -177,14 +196,18 @@ void fn_vDynamInit(tdstEngineObject *p_stObject, ubiS32 eObjectInit)
     GAM_fn_vPopAllocMode();
 }
 
-#define AI_C_uwSaiLightFlags 50               /* drapeaux de sauvegarde des valeurs de la lumière */
-#define AI_C_lLightTypeSpot 3                 /* type de lumière GLI « spot » (supposé) : cône */
+#define AI_C_uwSaiLightFlags 50               /* drapeaux de sauvegarde des valeurs de la lumière
+                                               * EN: save flags of the light's values */
+#define AI_C_lLightTypeSpot 3                 /* type de lumière GLI « spot » (supposé) : cône
+                                               * EN: GLI light type "spot" (assumed): cone */
 #define AI_C_xLightSphereRadius 0.2f
 #define AI_C_xLightConeSize 1.0f
 
 /* 0x185dc0 — initialisation de la lumière du perso : à la première (1), valeurs sauvegardées ; à 0 et 1,
  * forme visible (cône pour un spot, sphère sinon) ; de 0 à 5, matrice de la lumière = inverse de la rotation
- * locale du perso */
+ * locale du perso
+ * EN: initialization of the character's light: on the first (1), values saved; at 0 and 1, visible shape (cone
+ * for a spot, sphere otherwise); from 0 to 5, light matrix = inverse of the character's local rotation */
 void fn_vLightInit(tdstEngineObject *p_stObject, ubiS32 eObjectInit)
 {
     tdstMSLight *p_stLight;
@@ -227,19 +250,23 @@ void fn_vLightInit(tdstEngineObject *p_stObject, ubiS32 eObjectInit)
     GLI_xSetLightMatrix(p_stObject->h_MSLight->p_stLight, &stMatrix);
 }
 
-/* Drapeaux de taille et d'allocation de la mécanique (DNM_stDynamics.ulEndFlags ; noms supposés) */
+/* Drapeaux de taille et d'allocation de la mécanique (DNM_stDynamics.ulEndFlags ; noms supposés)
+ * EN: Size and allocation flags of the mechanics (DNM_stDynamics.ulEndFlags; assumed names) */
 #define AI_C_ulDynamicsSizeBase 0x00000001u
 #define AI_C_ulDynamicsSizeAdvanced 0x00000002u
 #define AI_C_ulDynamicsSizeComplex 0x00000004u
-#define AI_C_ulDynamicsReport 0x00004000u      /* compte rendu alloué */
-#define AI_C_ulDynamicsOwnMemory 0x00040000u   /* mécanique allouée pour un objet « always » */
+#define AI_C_ulDynamicsReport 0x00004000u      /* compte rendu alloué | EN: report allocated */
+#define AI_C_ulDynamicsOwnMemory 0x00040000u   /* mécanique allouée pour un objet « always »
+                                                * EN: mechanics allocated for an "always" object */
 #define AI_C_ucDynamicsReportShift 14
 #define AI_C_eDynamicSizeBase 0
 #define AI_C_eDynamicSizeAdvanced 1
 #define AI_C_eDynamicSizeComplex 2
 
 /* 0x1827b0 — mécanique du clone : réallouée si sa taille ou la présence du compte rendu diffère de la source,
- * puis copiée (mécanique, données de lecture, mécanique utilisée) */
+ * puis copiée (mécanique, données de lecture, mécanique utilisée)
+ * EN: mechanics of the clone: reallocated if its size or the presence of the report differs from the source,
+ * then copied (mechanics, read data, mechanics used) */
 void fn_vDynamCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
 {
     tdstDynam *p_stSrcDynam = p_stSrc->h_Dynam;
@@ -251,7 +278,8 @@ void fn_vDynamCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
     ubiU32 ulSrcFlags;
     ubiS32 eSize;
 
-    AI_M_Materialize(p_stDstDynamics);     /* lue par l'original avant le test */
+    AI_M_Materialize(p_stDstDynamics);     /* lue par l'original avant le test
+                                            * EN: read by the original before the test */
     if (p_stSrcDynamics == NULL)
         return;
     bAlways = fn_ucIsAnAlwaysObject(p_stDst);
@@ -297,17 +325,21 @@ void fn_vDynamCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
         p_stDstDynam->p_stDynamics->ulEndFlags &= ~AI_C_ulDynamicsOwnMemory;
 }
 
-/* Jeu standard : bits de ucMiscFlags et de ulCustomBits utilisés ici (noms supposés) */
+/* Jeu standard : bits de ucMiscFlags et de ulCustomBits utilisés ici (noms supposés)
+ * EN: Standard game: bits of ucMiscFlags and ulCustomBits used here (assumed names) */
 #define AI_C_ucMiscFlagDesactivated 0x01
 #define AI_C_ucMiscFlagOutOfZone 0x02
-#define AI_C_ucMiscFlagNoSaveInit 0x08        /* valeurs initiales déjà figées */
-#define AI_C_ucMiscFlagsSaved 0x07            /* bits repris de ucSaveMiscFlags */
-#define AI_C_ulCustomBitKeepHitPoints 0x80000000u /* points de vie gardés d'une carte à l'autre (supposé) */
-#define AI_C_ucInitFlagAlways 5               /* eInitFlagWhenDeadOrTaken : toujours réinitialisé (supposé) */
+#define AI_C_ucMiscFlagNoSaveInit 0x08        /* valeurs initiales déjà figées | EN: initial values already frozen */
+#define AI_C_ucMiscFlagsSaved 0x07            /* bits repris de ucSaveMiscFlags | EN: bits taken from ucSaveMiscFlags */
+#define AI_C_ulCustomBitKeepHitPoints 0x80000000u /* points de vie gardés d'une carte à l'autre (supposé)
+                                                   * EN: hit points kept from one map to the next (assumed) */
+#define AI_C_ucInitFlagAlways 5               /* eInitFlagWhenDeadOrTaken : toujours réinitialisé (supposé)
+                                               * EN: eInitFlagWhenDeadOrTaken: always reinitialized (assumed) */
 #define AI_C_uwSaiStdGameFlags 512
 #define AI_C_uwSaiHitPointsFlags 128
 
-/* Repositionne le perso dans son secteur d'après sa matrice globale */
+/* Repositionne le perso dans son secteur d'après sa matrice globale
+ * EN: Repositions the character in its sector according to its global matrix */
 static void fn_vStdGameReinitSector(tdstEngineObject *p_stObject)
 {
     MTH3D_tdstVector stPosition =
@@ -318,7 +350,9 @@ static void fn_vStdGameReinitSector(tdstEngineObject *p_stObject)
 }
 
 /* 0x189d70 — initialisation du jeu standard selon le type d'initialisation : bits personnalisés repris,
- * activation, secteur, valeurs sauvegardées (points de vie, drapeaux) */
+ * activation, secteur, valeurs sauvegardées (points de vie, drapeaux)
+ * EN: initialization of the standard game according to the initialization type: custom bits restored,
+ * activation, sector, saved values (hit points, flags) */
 void fn_vStdGameInit(tdstEngineObject *p_stObject, ubiS32 eObjectInit)
 {
     tdstStandardGame *p_stStdGame;
@@ -381,7 +415,8 @@ void fn_vStdGameInit(tdstEngineObject *p_stObject, ubiS32 eObjectInit)
             SAI_fn_bInsertCharInTable(&p_stStdGame->ucHitPointsMax, AI_C_uwSaiHitPointsFlags);
             SAI_fn_bInsertCharInTable(&p_stStdGame->ucHitPointsMaxMax, AI_C_uwSaiHitPointsFlags);
         }
-        /* suite commune avec l'initialisation de début de partie */
+        /* suite commune avec l'initialisation de début de partie
+         * EN: continuation shared with the start-of-game initialization */
     case AI_C_eOTI_WhenGameStart:
         p_stStdGame = p_stObject->h_StandardGame;
         if (p_stStdGame->ucMiscFlags & AI_C_ucMiscFlagNoSaveInit)
@@ -396,7 +431,7 @@ void fn_vStdGameInit(tdstEngineObject *p_stObject, ubiS32 eObjectInit)
         break;
     }
 
-    /* points de vie initiaux ; drapeaux initiaux */
+    /* points de vie initiaux ; drapeaux initiaux | EN: initial hit points; initial flags */
     p_stStdGame = p_stObject->h_StandardGame;
     if (p_stStdGame->ulCustomBits & AI_C_ulCustomBitKeepHitPoints) {
         if (eObjectInit == AI_C_eOTI_WhenGameStart)
@@ -409,10 +444,13 @@ void fn_vStdGameInit(tdstEngineObject *p_stObject, ubiS32 eObjectInit)
         p_stStdGame->ucMiscFlags = (p_stStdGame->ucMiscFlags & ~AI_C_ucMiscFlagsSaved) | p_stStdGame->ucSaveMiscFlags;
 }
 
-#define AI_C_ulSOFlagOnlyLocalLight 0x00020000u /* drapeau du super-objet : éclairé par sa seule lumière (supposé) */
+#define AI_C_ulSOFlagOnlyLocalLight 0x00020000u /* drapeau du super-objet : éclairé par sa seule lumière (supposé)
+                                                 * EN: superobject flag: lit by its own light only (assumed) */
 
 /* Lumière du perso dans son secteur : drapeau « seulement sa lumière » du super-objet, ou maillon de la liste des
- * lumières déplacé dans le secteur */
+ * lumières déplacé dans le secteur
+ * EN: Character's light in its sector: "only its light" flag of the superobject, or link of the light list moved
+ * into the sector */
 static void fn_vSectInfoPlaceLight(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hSector)
 {
     tdstMSLight *p_stMSLight = M_hEngineObject(hSO)->h_MSLight;
@@ -430,7 +468,8 @@ static void fn_vSectInfoPlaceLight(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject
     }
 }
 
-/* Lumière GLI du perso rangée dans son maillon de liste des lumières */
+/* Lumière GLI du perso rangée dans son maillon de liste des lumières
+ * EN: Character's GLI light stored in its light list link */
 static void fn_vSectInfoSetLightHandle(HIE_tdstSuperObject *hSO)
 {
     tdstMSLight *p_stMSLight = M_hEngineObject(hSO)->h_MSLight;
@@ -442,7 +481,8 @@ static void fn_vSectInfoSetLightHandle(HIE_tdstSuperObject *hSO)
     SECT_fn_vSetHandleOfLightsInDNMLightsList(fn_hMSLightGetLightNodeInSector(p_stMSLight), p_stLight);
 }
 
-/* Maillon du perso inséré dans la liste des persos du secteur (en tête pour une plate-forme) */
+/* Maillon du perso inséré dans la liste des persos du secteur (en tête pour une plate-forme)
+ * EN: Character's link inserted into the sector's character list (at the head for a platform) */
 static void fn_vSectInfoInsertInSector(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hSector)
 {
     tdstSectInfo *p_stSectInfo = M_hEngineObject(hSO)->h_SectInfo;
@@ -456,7 +496,10 @@ static void fn_vSectInfoInsertInSector(HIE_tdstSuperObject *hSO, HIE_tdstSuperOb
 
 /* 0x188da0 — secteur du perso : recherché d'après sa position (dernier secteur à défaut) aux initialisations 1
  * à 4 (oublié d'abord à la première), gardé à la mort du joueur (5) ; listes de persos et de lumières du secteur,
- * position précédente */
+ * position précédente
+ * EN: character's sector: searched according to its position (last sector failing that) at initializations 1 to
+ * 4 (forgotten first on the first one), kept on player death (5); sector's character and light lists,
+ * previous position */
 void fn_vSectInfoInit(tdstEngineObject *p_stObject, ubiS32 eObjectInit)
 {
     HIE_tdstSuperObject **p_hSectorWorld = &GAM_g_hSectorWorld;

@@ -3,35 +3,42 @@
  * portage Mac (src/platform/r3_port.h) : création des pages du menu, sous-menus (liste des résolutions de
  * l'écran), page des options vidéo, informations générales (score, cages, aide, version du jeu).
  * Globales : src/ai_engine/globals.tsv, src/m2d/globals.tsv.
+ *
+ * EN: m2d_v12.c — M2D module (2D menu), wave 12 (menus_barres batch): functions that call the C++ classes of
+ * the
+ * Mac port (src/platform/r3_port.h): creation of the menu pages, submenus (list of screen
+ * resolutions), video options page, general information (score, cages, help, game version).
+ * Globals: src/ai_engine/globals.tsv, src/m2d/globals.tsv.
  */
 #include "../platform/r3_port.h"
 #include "../main/cstring_v11.h"
 #include "m2d_pages.h"
 
-/* Types de page (tdstMenuPage.lPageType ; ceux de m2d_display.c, plus ceux que seule l'initialisation nomme) */
+/* Types de page (tdstMenuPage.lPageType ; ceux de m2d_display.c, plus ceux que seule l'initialisation nomme)
+ * EN: Page types (tdstMenuPage.lPageType; those of m2d_display.c, plus those only the initialization names) */
 #define M2D_C_lPageTypeSave 0
 #define M2D_C_lPageTypeLoad 1
 #define M2D_C_lPageTypeLevel 2
-#define M2D_C_lPageTypeInGame 3               /* menu en jeu (supposé) */
-#define M2D_C_lPageTypeMain 4                 /* menu principal (supposé) */
+#define M2D_C_lPageTypeInGame 3               /* menu en jeu (supposé) | EN: in-game menu (assumed) */
+#define M2D_C_lPageTypeMain 4                 /* menu principal (supposé) | EN: main menu (assumed) */
 #define M2D_C_lPageTypeKeys 5
 #define M2D_C_lPageTypeOnOff 6
 #define M2D_C_lPageTypeControls 7
 #define M2D_C_lPageTypeAudio 8
 #define M2D_C_lPageTypeVideo 9
 #define M2D_C_lPageTypeList 10
-#define M2D_C_lPageTypeBonusMenu 11           /* menu des bonus (supposé) */
+#define M2D_C_lPageTypeBonusMenu 11           /* menu des bonus (supposé) | EN: bonus menu (assumed) */
 #define M2D_C_lPageTypeArcade 12
 #define M2D_C_lPageTypeCinematics 13
 #define M2D_C_lPageTypeBonus 14
 #define M2D_C_lPageTypeAlbum 15
 #define M2D_C_lPageTypeEndCode 16
-#define M2D_C_lPageTypeStart 17               /* menu de démarrage (supposé) */
+#define M2D_C_lPageTypeStart 17               /* menu de démarrage (supposé) | EN: startup menu (assumed) */
 #define M2D_C_lPageTypeMessage 18
 #define M2D_C_lPageTypeRecap 25
 
-/* Pages créées par fn_vInitMenuPages (rangs fixes) */
-#define M2D_C_lNbLevelPages 9                 /* pages 0 à 8 : environnements */
+/* Pages créées par fn_vInitMenuPages (rangs fixes) | EN: Pages created by fn_vInitMenuPages (fixed indices) */
+#define M2D_C_lNbLevelPages 9                 /* pages 0 à 8 : environnements | EN: pages 0 to 8: environments */
 #define M2D_C_lPageBonus 9
 #define M2D_C_lPageInGame 10
 #define M2D_C_lPageMain 11
@@ -55,27 +62,32 @@
 #define M2D_C_lFirstArcadeText 18
 #define M2D_C_lPageAnimBegin 3
 
-/* Textes localisés du portage (CTextUtilities::GetLocalisedIndString, ressource 1004) */
+/* Textes localisés du portage (CTextUtilities::GetLocalisedIndString, ressource 1004)
+ * EN: Localized texts of the port (CTextUtilities::GetLocalisedIndString, resource 1004) */
 #define M2D_C_wMacTextTable 1004
-#define M2D_C_wMacTextResolution 32           /* « %d x %d » (STR# 1004 de l'application) */
-#define M2D_C_wMacTextOptionsChanged 38       /* « These changes require the application to be restarted » */
-#define M2D_C_wMacTextAntiAliasing 39        /* « FSAA » */
-#define M2D_C_wMacTextBitDepth 40            /* « Colour Depth » */
-#define M2D_C_wMacText16Bits 41              /* « Low » (16 bits) */
-#define M2D_C_wMacText32Bits 45              /* « High » (32 bits) */
-#define M2D_C_wMacTextResolutionLine 55      /* « Resolution » */
+#define M2D_C_wMacTextResolution 32           /* « %d x %d » (STR# 1004 de l'application)
+                                               * EN: "%d x %d" (STR# 1004 of the application) */
+#define M2D_C_wMacTextOptionsChanged 38       /* « These changes require the application to be restarted »
+                                               * EN: "These changes require the application to be restarted" */
+#define M2D_C_wMacTextAntiAliasing 39        /* « FSAA » | EN: "FSAA" */
+#define M2D_C_wMacTextBitDepth 40            /* « Colour Depth » | EN: "Colour Depth" */
+#define M2D_C_wMacText16Bits 41              /* « Low » (16 bits) | EN: "Low" (16 bits) */
+#define M2D_C_wMacText32Bits 45              /* « High » (32 bits) | EN: "High" (32 bits) */
+#define M2D_C_wMacTextResolutionLine 55      /* « Resolution » | EN: "Resolution" */
 
-/* Sons du menu (fn_vPlaySoundInGameMenu2D) */
+/* Sons du menu (fn_vPlaySoundInGameMenu2D) | EN: Menu sounds (fn_vPlaySoundInGameMenu2D) */
 #define M2D_C_ulSoundEnterSubMenu 4
 #define M2D_C_lMaxSubMenuDepth 4
 
-/* Couleurs (0xAARRGGBB) */
+/* Couleurs (0xAARRGGBB) | EN: Colors (0xAARRGGBB) */
 #define M2D_C_ulColorInfo 0xFF7A7777u
 #define M2D_C_ulColorHelp 0xFFED9E4Fu
 #define M2D_C_ulColorVersion 0xFF8C4E1Au
-#define M2D_C_ulColorUnselected 0xFF003264u   /* choix d'une ligne autre que le choix courant */
+#define M2D_C_ulColorUnselected 0xFF003264u   /* choix d'une ligne autre que le choix courant
+                                               * EN: choice of a line other than the current choice */
 
-/* Mise en page (millièmes de l'écran ; tailles de texte de 0 à 250) */
+/* Mise en page (millièmes de l'écran ; tailles de texte de 0 à 250)
+ * EN: Layout (thousandths of the screen; text sizes from 0 to 250) */
 #define M2D_C_lTextSize 250
 #define M2D_C_xNoSize 0.0f
 #define M2D_C_xPercent 100.0f
@@ -88,13 +100,15 @@
 #define M2D_C_xSelectionU2 0.64f
 #define M2D_C_xSelectionV1 0.42f
 #define M2D_C_xSelectionV2 0.56f
-#define M2D_C_lVideoLineLeft 100              /* lignes de la page vidéo : à gauche de la position de la page */
-#define M2D_C_lVideoChoiceLeft 50             /* choix : à droite */
+#define M2D_C_lVideoLineLeft 100              /* lignes de la page vidéo : à gauche de la position de la page
+                                               * EN: lines of the video page: left of the page position */
+#define M2D_C_lVideoChoiceLeft 50             /* choix : à droite | EN: choices: on the right */
 #define M2D_C_lVideoFirstLineY 400
 #define M2D_C_lVideoLineSpacing 120
 #define M2D_C_lVideoMessageSpacing 110
-#define M2D_C_lVideoSplitLength 17            /* au-delà, la ligne est coupée en deux au premier espace */
-#define M2D_C_lVideoSplitShift (-30)          /* et remontée */
+#define M2D_C_lVideoSplitLength 17            /* au-delà, la ligne est coupée en deux au premier espace
+                                               * EN: beyond this, the line is cut in two at the first space */
+#define M2D_C_lVideoSplitShift (-30)          /* et remontée | EN: and moved up */
 #define M2D_C_cAntiAliasingOff 0
 #define M2D_C_cAntiAliasing2x 2
 #define M2D_C_cAntiAliasing4x 4
@@ -102,7 +116,7 @@
 #define M2D_C_cBitDepth32 32
 #define M2D_C_lNbScoreDigits 6
 
-/* Textes du menu (indices de M2D_g_a_lTextHandles) */
+/* Textes du menu (indices de M2D_g_a_lTextHandles) | EN: Menu texts (indices of M2D_g_a_lTextHandles) */
 #define M2D_C_lTextOff 69
 #define M2D_C_lTextScore 61
 #define M2D_C_lTextCages 42
@@ -136,7 +150,8 @@ extern ubiU8 M2D_g_bGameVersionRead;
 extern R3_CString M2D_g_stGameVersion;
 extern ubiU8 M2D_g_a12_ucGameVersionRecord[12];
 extern struct GLI_tdstMaterial_ *M2D_g_p_stRectangleMaterial;
-extern ubiU32 M2D_g_a_stEnvScore[20];         /* tdstR3EnvScore[10] (src/ai_engine/r3score.c), vu en mots */
+extern ubiU32 M2D_g_a_stEnvScore[20];         /* tdstR3EnvScore[10] (src/ai_engine/r3score.c), vu en mots
+                                               * EN: tdstR3EnvScore[10] (src/ai_engine/r3score.c), seen as words */
 extern ubiU32 M2D_g_ulRevisitScore;
 extern ubiU32 M2D_g_ulStoredTotalScore;
 extern ubiU32 M2D_g_ulCurrentEnvScore;
@@ -167,12 +182,17 @@ void GLI_xSetMaterialAmbientCoef(struct GLI_tdstMaterial_ *p_stMat, GEO_tdstColo
 void GLI_xSetMaterialDiffuseCoef(struct GLI_tdstMaterial_ *p_stMat, GEO_tdstColor *p_stColor);
 ubiS32 GLI_Material_fn_lSetTextureOp(struct GLI_tdstMaterial_ *p_stMat, ubiS32 lStage, ubiS32 lOp);
 
-/* ==== Sous-menus ======================================================================================== */
+/* ==== Sous-menus ========================================================================================
+ * EN: ==== Submenus ========================================================================================== */
 
 /* 0x1c0770 — entre dans le sous-menu lPage (quatre niveaux au plus) : son, animation de sortie vers la droite,
  * page courante empilée ; page particulière notée. Pour la page des résolutions, ses lignes sont refaites d'après
  * les résolutions du portage (doublons consécutifs écartés), la résolution courante sélectionnée et visible.
- * Lignes grisées de la page suivante remises. */
+ * Lignes grisées de la page suivante remises.
+ * EN: enters submenu lPage (four levels at most): sound, exit animation to the right,
+ * current page pushed; special page noted. For the resolutions page, its lines are rebuilt from
+ * the port's resolutions (consecutive duplicates discarded), the current resolution selected and visible.
+ * Grayed lines of the next page restored. */
 void fn_vGotoSubMenu(int iPage)
 {
     R3_tdstVideoOptions stOptions;
@@ -231,7 +251,8 @@ void fn_vGotoSubMenu(int iPage)
         p_stPage->ulNbEntries = ulNbLines;
         if (ulNbLines < p_stPage->ulNbLines)
             p_stPage->ulNbLines = ulNbLines;
-        /* première ligne affichée : la ligne choisie doit être visible */
+        /* première ligne affichée : la ligne choisie doit être visible
+         * EN: first displayed line: the chosen line must be visible */
         ulFirst = M2D_g_ulCurrentGrad - p_stPage->ulNbLines + 1;
         if ((ubiS32)ulFirst < 0)
             ulFirst = 0;
@@ -241,15 +262,17 @@ void fn_vGotoSubMenu(int iPage)
     fn_vReinitGrayedEntries(M2D_g_lNextPage);
 }
 
-/* ==== Création des pages ================================================================================ */
+/* ==== Création des pages ================================================================================
+ * EN: ==== Page creation ===================================================================================== */
 
-/* Texte n° lText du menu recopié en szDst */
+/* Texte n° lText du menu recopié en szDst | EN: Text no. lText of the menu copied into szDst */
 static void M2D_fn_vCopyMenuText(char *szDst, ubiS32 lText)
 {
     strcpy(szDst, FON_fn_szGetTextPointerForHandle(M2D_g_a_lTextHandles[lText]));
 }
 
-/* Nombre de lignes affichées et de lignes de la page lPage */
+/* Nombre de lignes affichées et de lignes de la page lPage
+ * EN: Number of displayed lines and of lines of page lPage */
 static void M2D_fn_vSetPageLines(ubiS32 lPage, ubiU32 ulNbLines, ubiU32 ulNbEntries)
 {
     M2D_g_a_stPages[lPage].ulNbLines = ulNbLines;
@@ -258,7 +281,10 @@ static void M2D_fn_vSetPageLines(ubiS32 lPage, ubiU32 ulNbLines, ubiU32 ulNbEntr
 
 /* 0x1c1540 — création des pages du menu : générateur aléatoire, matériau des rectangles, scores remis à zéro,
  * puis type, titre et lignes de chaque page (rangs retenus dans les globales M2D_g_lPage…) ; la page des options
- * vidéo prend ses choix dans les options du portage */
+ * vidéo prend ses choix dans les options du portage
+ * EN: creation of the menu pages: random generator, rectangle material, scores reset,
+ * then type, title and lines of each page (indices retained in the globals M2D_g_lPage…); the video options
+ * page takes its choices from the port's options */
 void fn_vInitMenuPages(void)
 {
     R3_tdstVideoOptions stOptions;
@@ -291,14 +317,15 @@ void fn_vInitMenuPages(void)
     M2D_g_ulEndOfGame = 0;
     M2D_g_lLastEnvNumber = 1;
 
-    /* pages des environnements : titre seul */
+    /* pages des environnements : titre seul | EN: environment pages: title only */
     for (lPage = 0; lPage < M2D_C_lNbLevelPages; lPage++) {
         M2D_g_a_stPages[lPage].lPageType = M2D_C_lPageTypeLevel;
         M2D_fn_vCopyMenuText(M2D_g_a_stPages[lPage].szTitle, lPage);
         M2D_fn_vSetPageLines(lPage, 0, 0);
     }
 
-    /* menu des bonus (quatrième ligne grisée avant la fin du jeu) */
+    /* menu des bonus (quatrième ligne grisée avant la fin du jeu)
+     * EN: bonus menu (fourth line grayed before the end of the game) */
     M2D_g_lPageBonus = M2D_C_lPageBonus;
     M2D_g_a_stPages[M2D_C_lPageBonus].lPageType = M2D_C_lPageTypeBonusMenu;
     M2D_fn_vCopyMenuText(M2D_g_a_stPages[M2D_g_lPageBonus].szTitle, 43);
@@ -310,7 +337,7 @@ void fn_vInitMenuPages(void)
     if (M2D_g_ulEndOfGame == 0)
         M2D_g_a_stPages[M2D_g_lPageBonus].a_cGrayed[3] = 1;
 
-    /* menu en jeu */
+    /* menu en jeu | EN: in-game menu */
     p_stPage = &M2D_g_a_stPages[M2D_C_lPageInGame];
     p_stPage->lPageType = M2D_C_lPageTypeInGame;
     M2D_g_lPageInGame = M2D_C_lPageInGame;
@@ -322,7 +349,7 @@ void fn_vInitMenuPages(void)
     p_stPage->ulNbLines = 4;
     p_stPage->ulNbEntries = 4;
 
-    /* menu principal */
+    /* menu principal | EN: main menu */
     M2D_g_lPageMain = M2D_C_lPageMain;
     M2D_g_lNbEnvPages = M2D_C_lPageMain;
     M2D_g_lPageAnimState = M2D_C_lPageAnimBegin;
@@ -333,7 +360,7 @@ void fn_vInitMenuPages(void)
     M2D_fn_vCopyMenuText(M2D_g_a_stPages[M2D_g_lPageMain].a_szEntries[2], 105);
     M2D_fn_vCopyMenuText(M2D_g_a_stPages[M2D_g_lPageMain].a_szEntries[3], 54);
 
-    /* chargement, photo (et fin de partie) */
+    /* chargement, photo (et fin de partie) | EN: loading, photo (and end of game) */
     M2D_g_lPageLoad = M2D_C_lPageLoad;
     M2D_fn_vSetPageLines(M2D_g_lPageMain, 4, 4);
     M2D_g_a_stPages[M2D_C_lPageLoad].lPageType = M2D_C_lPageTypeLoad;
@@ -343,7 +370,7 @@ void fn_vInitMenuPages(void)
     M2D_g_a_stPages[M2D_C_lPagePhoto].lPageType = M2D_C_lPageTypeSave;
     strcpy(M2D_g_a_stPages[M2D_C_lPagePhoto].szTitle, "");
 
-    /* touches, commandes */
+    /* touches, commandes | EN: keys, controls */
     M2D_g_lPageKeyRedef = M2D_C_lPageKeyRedef;
     M2D_g_a_stPages[M2D_C_lPageKeyRedef].lPageType = M2D_C_lPageTypeKeys;
     M2D_fn_vCopyMenuText(M2D_g_a_stPages[M2D_g_lPageKeyRedef].szTitle, 124);
@@ -356,7 +383,7 @@ void fn_vInitMenuPages(void)
     M2D_fn_vCopyMenuText(M2D_g_a_stPages[M2D_g_lPageControls].a_szEntries[1], 125);
     M2D_fn_vCopyMenuText(M2D_g_a_stPages[M2D_g_lPageControls].a_szEntries[2], 126);
 
-    /* choix marche / arrêt */
+    /* choix marche / arrêt | EN: on / off choice */
     M2D_g_lPageLockedEntry = M2D_C_lPageLockedEntry;
     M2D_g_a_stPages[M2D_C_lPageLockedEntry].lPageType = M2D_C_lPageTypeOnOff;
     M2D_fn_vCopyMenuText(M2D_g_a_stPages[M2D_g_lPageLockedEntry].szTitle, 52);
@@ -365,7 +392,7 @@ void fn_vInitMenuPages(void)
     M2D_fn_vCopyMenuText(M2D_g_a_stPages[M2D_g_lPageLockedEntry].a_szEntries[1], 66);
     M2D_fn_vCopyMenuText(M2D_g_a_stPages[M2D_g_lPageLockedEntry].a_szEntries[2], 67);
 
-    /* options audio */
+    /* options audio | EN: audio options */
     M2D_g_lPageAudioOptions = M2D_C_lPageAudioOptions;
     M2D_g_a_stPages[M2D_C_lPageAudioOptions].lPageType = M2D_C_lPageTypeAudio;
     M2D_fn_vCopyMenuText(M2D_g_a_stPages[M2D_g_lPageAudioOptions].szTitle, 53);
@@ -373,7 +400,8 @@ void fn_vInitMenuPages(void)
     M2D_fn_vCopyMenuText(M2D_g_a_stPages[M2D_g_lPageAudioOptions].a_szEntries[1], 63);
     M2D_fn_vCopyMenuText(M2D_g_a_stPages[M2D_g_lPageAudioOptions].a_szEntries[2], 64);
 
-    /* options vidéo du portage : anticrénelage, profondeur de couleur, résolution */
+    /* options vidéo du portage : anticrénelage, profondeur de couleur, résolution
+     * EN: port video options: antialiasing, color depth, resolution */
     M2D_g_lPageSpecial1 = M2D_C_lPageVideoOptions;
     M2D_fn_vSetPageLines(M2D_g_lPageAudioOptions, 3, 3);
     M2D_g_a_stPages[M2D_C_lPageVideoOptions].lPageType = M2D_C_lPageTypeVideo;
@@ -387,17 +415,18 @@ void fn_vInitMenuPages(void)
     M2D_g_a_stPages[M2D_g_lPageSpecial1].a_cValues[1] = (signed char)stOptions.ulBitDepth;
     strcpy(M2D_g_a_stPages[M2D_g_lPageSpecial1].a_szEntries[1], R3_CString_GetISO_8859_1(&stBitDepth));
     R3_GetLocalisedIndString(&stResolution, M2D_C_wMacTextTable, M2D_C_wMacTextResolutionLine);
-    /* valeur de la ligne des résolutions : la profondeur de couleur, comme l'original (sans usage connu) */
+    /* valeur de la ligne des résolutions : la profondeur de couleur, comme l'original (sans usage connu)
+     * EN: value of the resolutions line: the color depth, like the original (no known use) */
     M2D_g_a_stPages[M2D_g_lPageSpecial1].a_cValues[2] = (signed char)stOptions.ulBitDepth;
     strcpy(M2D_g_a_stPages[M2D_g_lPageSpecial1].a_szEntries[2], R3_CString_GetISO_8859_1(&stResolution));
 
-    /* liste des résolutions (remplie par fn_vGotoSubMenu) */
+    /* liste des résolutions (remplie par fn_vGotoSubMenu) | EN: list of resolutions (filled by fn_vGotoSubMenu) */
     M2D_g_lPageNoSaveCheck = M2D_C_lPageResolutions;
     M2D_fn_vSetPageLines(M2D_g_lPageSpecial1, 3, 3);
     M2D_g_a_stPages[M2D_C_lPageResolutions].lPageType = M2D_C_lPageTypeList;
     strcpy(M2D_g_a_stPages[M2D_g_lPageNoSaveCheck].szTitle, R3_CString_GetISO_8859_1(&stResolution));
 
-    /* arcade, cinématiques, vidéos, pages particulières */
+    /* arcade, cinématiques, vidéos, pages particulières | EN: arcade, cinematics, videos, special pages */
     M2D_g_lPageArcade = M2D_C_lPageArcade;
     M2D_fn_vSetPageLines(M2D_g_lPageNoSaveCheck, 4, 0);
     M2D_g_a_stPages[M2D_C_lPageArcade].lPageType = M2D_C_lPageTypeArcade;
@@ -417,7 +446,7 @@ void fn_vInitMenuPages(void)
     M2D_g_a_stPages[M2D_C_lPageSpecial3].lPageType = M2D_C_lPageTypeEndCode;
     M2D_fn_vCopyMenuText(M2D_g_a_stPages[M2D_g_lPageSpecial3].szTitle, 49);
 
-    /* menu de démarrage */
+    /* menu de démarrage | EN: startup menu */
     M2D_g_lPageStart = M2D_C_lPageStart;
     M2D_g_a_stPages[M2D_C_lPageStart].lPageType = M2D_C_lPageTypeStart;
     strcpy(M2D_g_a_stPages[M2D_C_lPageStart].szTitle, "");
@@ -427,7 +456,7 @@ void fn_vInitMenuPages(void)
     M2D_fn_vCopyMenuText(M2D_g_a_stPages[M2D_g_lPageStart].a_szEntries[3], 46);
     M2D_fn_vCopyMenuText(M2D_g_a_stPages[M2D_g_lPageStart].a_szEntries[4], 56);
 
-    /* message, récapitulatif de fin de partie */
+    /* message, récapitulatif de fin de partie | EN: message, end-of-game summary */
     M2D_g_lPageMessage = M2D_C_lPageMessage;
     M2D_fn_vSetPageLines(M2D_g_lPageStart, 5, 5);
     M2D_g_a_stPages[M2D_C_lPageMessage].lPageType = M2D_C_lPageTypeMessage;
@@ -438,7 +467,9 @@ void fn_vInitMenuPages(void)
     strcpy(M2D_g_a_stPages[M2D_C_lPageEndOfGameRecap].szTitle, "");
     M2D_g_a_stPages[M2D_g_lPageEndOfGameRecap].lPageType = M2D_C_lPageTypeRecap;
     /* sic : lignes affichées de la page du message remises à 0 une seconde fois, celles du récapitulatif jamais
-     * (sans doute voulu : M2D_g_a_stPages[M2D_g_lPageEndOfGameRecap].ulNbLines = 0) */
+     * (sans doute voulu : M2D_g_a_stPages[M2D_g_lPageEndOfGameRecap].ulNbLines = 0)
+     * EN: sic: displayed lines of the message page reset to 0 a second time, those of the summary never
+     * (probably intended: M2D_g_a_stPages[M2D_g_lPageEndOfGameRecap].ulNbLines = 0) */
     M2D_g_a_stPages[M2D_g_lPageMessage].ulNbLines = 0;
     M2D_g_a_stPages[M2D_g_lPageEndOfGameRecap].ulNbEntries = 0;
 
@@ -447,10 +478,13 @@ void fn_vInitMenuPages(void)
     MAIN_fn_vDestroyCString(&stAntiAliasing);
 }
 
-/* ==== Informations générales ============================================================================ */
+/* ==== Informations générales ============================================================================
+ * EN: ==== General information =============================================================================== */
 
 /* 0x1c5d40 — score (six chiffres) et cages de l'environnement 0 (total), aides des touches selon la page et le
- * contexte, version du jeu (lue une fois dans un objet CString statique) */
+ * contexte, version du jeu (lue une fois dans un objet CString statique)
+ * EN: score (six digits) and cages of environment 0 (total), key help according to the page and
+ * context, game version (read once into a static CString object) */
 void fn_vDrawGlobalInfo(void)
 {
     static const ubiU32 a5_ulDivisors[M2D_C_lNbScoreDigits - 1] = { 100000, 10000, 1000, 100, 10 };
@@ -486,7 +520,7 @@ void fn_vDrawGlobalInfo(void)
     sprintf(szDigit, "\\jc\\z%d:%d", M2D_C_lTextSize, ulNbCages - ulTens * 10);
     TXT_vAfficheSimpleWithShadow(TXT_g_p_stCurrentViewport, szDigit, 890.0f, 422.0f, M2D_C_xNoSize, M2D_C_ulColorInfo);
 
-    /* aides des touches */
+    /* aides des touches | EN: key help */
     if (M2D_g_lSubMenuDepth > -1) {
         TXT_vAfficheSimpleWithShadow(TXT_g_p_stCurrentViewport,
                                      FON_fn_szGetTextPointerForHandle(M2D_g_a_lTextHandles[M2D_C_lTextHelpSubMenu]),
@@ -514,7 +548,7 @@ void fn_vDrawGlobalInfo(void)
                 M2D_C_xNoSize, M2D_C_ulColorHelp);
     }
 
-    /* version du jeu */
+    /* version du jeu | EN: game version */
     if (M2D_g_bGameVersionRead == 0) {
         R3_GetGameVersion(&M2D_g_stGameVersion);
         R3_RegisterGlobalObject(&M2D_g_stGameVersion, R3_g_p_fnCStringDestructor, M2D_g_a12_ucGameVersionRecord);
@@ -525,9 +559,11 @@ void fn_vDrawGlobalInfo(void)
                                  M2D_C_ulColorVersion);
 }
 
-/* ==== Page des options vidéo ============================================================================ */
+/* ==== Page des options vidéo ============================================================================
+ * EN: ==== Video options page ================================================================================ */
 
-/* Largeur et hauteur du texte en pour cent de la fenêtre de rendu courante */
+/* Largeur et hauteur du texte en pour cent de la fenêtre de rendu courante
+ * EN: Width and height of the text in percent of the current render window */
 static void M2D_fn_vVideoTextSize(char *szText, MTH_tdxReal *p_xWidth, MTH_tdxReal *p_xHeight)
 {
     GLD_tdstViewportAttributes *p_stVpt;
@@ -538,14 +574,16 @@ static void M2D_fn_vVideoTextSize(char *szText, MTH_tdxReal *p_xWidth, MTH_tdxRe
     *p_xHeight = M2D_C_xPercent * (*p_xHeight / (MTH_tdxReal)p_stVpt->ulHeight);
 }
 
-/* Choix d'une ligne affiché en *p_xX (couleur du choix courant ou non) */
+/* Choix d'une ligne affiché en *p_xX (couleur du choix courant ou non)
+ * EN: Choice of a line displayed at *p_xX (color of the current choice or not) */
 static void M2D_fn_vDrawVideoChoice(const char *szText, MTH_tdxReal xX, MTH_tdxReal xY, ACP_tdxBool bCurrent)
 {
     TXT_vAfficheSimpleWithShadow(TXT_g_p_stCurrentViewport, (char *)szText, xX, xY, M2D_C_xNoSize,
                                  bCurrent ? M2D_C_ulColorTextSelected : M2D_C_ulColorUnselected);
 }
 
-/* Avance de l'abscisse de la largeur du texte (pour cent → millièmes) */
+/* Avance de l'abscisse de la largeur du texte (pour cent → millièmes)
+ * EN: Advances the abscissa by the text width (percent → thousandths) */
 static MTH_tdxReal M2D_fn_xAdvanceVideoChoice(char *szText, MTH_tdxReal xX, MTH_tdxReal *p_xWidth,
                                               MTH_tdxReal *p_xHeight)
 {
@@ -555,7 +593,10 @@ static MTH_tdxReal M2D_fn_xAdvanceVideoChoice(char *szText, MTH_tdxReal xX, MTH_
 
 /* 0x1c9c20 — page des options vidéo : chaque ligne (coupée en deux au premier espace si elle est longue), la
  * ligne sélectionnée sur le fond de sélection ; à droite, les choix de l'anticrénelage (arrêt, 2x, 4x) et de la
- * profondeur de couleur (16, 32 bits), le choix courant en couleur ; message si les options ont changé */
+ * profondeur de couleur (16, 32 bits), le choix courant en couleur ; message si les options ont changé
+ * EN: video options page: each line (cut in two at the first space if long), the
+ * selected line on the selection background; on the right, the choices of antialiasing (off, 2x, 4x) and of
+ * color depth (16, 32 bits), the current choice in color; message if the options have changed */
 void fn_vDrawVideoOptionPage(void)
 {
     char szLine[200];
@@ -576,7 +617,8 @@ void fn_vDrawVideoOptionPage(void)
         if (strlen(szLine) > M2D_C_lVideoSplitLength) {
             p_cSpace = strstr(szLine, " ");
             if (p_cSpace != NULL) {
-                /* l'espace devient « \l » (retour à la ligne) : la fin de la ligne recule d'un caractère */
+                /* l'espace devient « \l » (retour à la ligne) : la fin de la ligne recule d'un caractère
+                 * EN: the space becomes "\l" (line break): the end of the line moves back one character */
                 for (p_cEnd = szLine + strlen(szLine) + 1; p_cEnd > p_cSpace + 1; p_cEnd--)
                     p_cEnd[0] = p_cEnd[-1];
                 p_cSpace[0] = '\\';
@@ -588,7 +630,8 @@ void fn_vDrawVideoOptionPage(void)
         if (i == M2D_g_ulCurrentGrad) {
             sprintf(szText, "%s", szLine);
             M2D_fn_vVideoTextSize(szText, &xWidth, &xHeight);
-            (void)strstr(szText, "\\l");      /* résultat inutilisé, comme dans l'original */
+            (void)strstr(szText, "\\l");      /* résultat inutilisé, comme dans l'original
+                                               * EN: result unused, as in the original */
             xLineX = (MTH_tdxReal)(lX - M2D_C_lVideoLineLeft);
             dX = M2D_C_dSpriteScale * xLineX;
             dY = M2D_C_dSpriteScale * (MTH_tdxReal)ulY;
@@ -597,7 +640,8 @@ void fn_vDrawVideoOptionPage(void)
                                                (float)(M2D_C_dSpriteMarginRight + (dX + xWidth)), (float)(dY + xHeight),
                                                M2D_C_xSelectionU1, M2D_C_xSelectionU2, M2D_C_xSelectionV1,
                                                M2D_C_xSelectionV2, M2D_g_p_stSelectionMaterial);
-            /* alignement en tête de la ligne retiré : la ligne sélectionnée est toujours centrée */
+            /* alignement en tête de la ligne retiré : la ligne sélectionnée est toujours centrée
+             * EN: alignment at the head of the line removed: the selected line is always centered */
             sprintf(szSelected, "\\jc\\z%d:%s", M2D_g_lSelectedTextSize,
                     szText + ((szText[0] == '\\' && szText[1] == 'j') ? 3 : 0));
             TXT_vAfficheSimpleWithShadow(TXT_g_p_stCurrentViewport, szSelected, xLineX, (MTH_tdxReal)ulY, M2D_C_xNoSize,
@@ -608,7 +652,8 @@ void fn_vDrawVideoOptionPage(void)
                                          (MTH_tdxReal)ulY, M2D_C_xNoSize, M2D_C_ulColorText);
         }
 
-        /* choix, à droite de la ligne (sans le décalage d'une ligne coupée) */
+        /* choix, à droite de la ligne (sans le décalage d'une ligne coupée)
+         * EN: choices, to the right of the line (without the offset of a cut line) */
         ulChoiceY = (ubiU32)((ubiS32)i * M2D_C_lVideoLineSpacing + M2D_C_lVideoFirstLineY);
         if (i == 0) {
             xX = (MTH_tdxReal)(lX + M2D_C_lVideoChoiceLeft);

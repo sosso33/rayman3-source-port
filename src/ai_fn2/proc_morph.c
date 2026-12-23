@@ -1,18 +1,22 @@
 /*
  * proc_morph.c — procédures et condition de l'IA pour le morphing (passage d'un objet à un autre) d'un
  * canal d'animation, à une ou plusieurs cibles.
+ * EN: proc_morph.c — AI procedures and condition for morphing (transition from one object to another) of an
+ * animation channel, to one or several targets.
  */
 #include "ai_fn2.h"
 
 #define AI_C_lMaxMorphTargets 10
 #define AI_C_xPercentToUnit 0.01f
 #define AI_C_xPercent 100.0f
-#define AI_C_uwErmMorphModule 67              /* paramètres de l'erreur Erm signalée en cas d'échec (supposés) */
+#define AI_C_uwErmMorphModule 67              /* paramètres de l'erreur Erm signalée en cas d'échec (supposés)
+                                               * EN: parameters of the Erm error reported on failure (assumed) */
 #define AI_C_uwErmMorphError 77
-#define AI_C_eProcStopMorph 234               /* un canal */
-#define AI_C_eProcStopAllMorphs 235           /* tous les canaux en morphing */
+#define AI_C_eProcStopMorph 234               /* un canal | EN: one channel */
+#define AI_C_eProcStopAllMorphs 235           /* tous les canaux en morphing | EN: all channels being morphed */
 
-/* Échec d'un morphing : erreur signalée au gestionnaire Erm puis effacée */
+/* Échec d'un morphing : erreur signalée au gestionnaire Erm puis effacée
+ * EN: Failure of a morphing: error reported to the Erm manager then cleared */
 static void fn_vMorphError(char *szMessage)
 {
     Erm_fn_v_UpdateLastError(AI_C_uwErmMorphModule, AI_g_ucErmModuleId, 0, AI_C_uwErmMorphError, -1, 255, 0,
@@ -20,7 +24,8 @@ static void fn_vMorphError(char *szMessage)
     Erm_fn_ClearLastError(0);
 }
 
-/* Nombre d'éléments de la variable tableau n° ucDsgVar (octet +4 de la variable), au plus 10 */
+/* Nombre d'éléments de la variable tableau n° ucDsgVar (octet +4 de la variable), au plus 10
+ * EN: Number of elements of array variable no. ucDsgVar (byte +4 of the variable), at most 10 */
 static ubiU8 fn_ucGetArraySize(AI_tdstMind *p_stMind, ubiU8 ucDsgVar)
 {
     ubiU8 ucNb = ((ubiU8 *)p_stMind->p_stDsgMem->p_cDsgMemBuffer +
@@ -30,7 +35,9 @@ static ubiU8 fn_ucGetArraySize(AI_tdstMind *p_stMind, ubiU8 ucDsgVar)
 }
 
 /* 0x6c770 — morphing vers plusieurs cibles (arguments : canal, tableau des cibles, tableau des taux en
- * pour cent, durée) */
+ * pour cent, durée)
+ * EN: morphing toward several targets (arguments: channel, array of targets, array of rates in percent,
+ * duration) */
 tdstNodeInterpret *fn_p_stMorphingMT(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stChannel = {{0}, 0};
@@ -67,7 +74,9 @@ tdstNodeInterpret *fn_p_stMorphingMT(HIE_tdstSuperObject *hSO, tdstNodeInterpret
 }
 
 /* 0x6ca30 — morphing vers une cible (arguments : canal, cible, taux en pour cent, durée) ; le morphing en
- * cours est arrêté si le personnage est trop loin (supposé) */
+ * cours est arrêté si le personnage est trop loin (supposé)
+ * EN: morphing toward one target (arguments: channel, target, rate in percent, duration); the current morphing
+ * is stopped if the character is too far (assumed) */
 tdstNodeInterpret *fn_p_stMorphing(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stA = {{0}, 0}, stB = {{0}, 0}, stC = {{0}, 0}, stD = {{0}, 0};
@@ -90,7 +99,8 @@ tdstNodeInterpret *fn_p_stMorphing(HIE_tdstSuperObject *hSO, tdstNodeInterpret *
     return p_stNode;
 }
 
-/* 0x6cc00 — condition : le canal (argument) est-il en morphing ? */
+/* 0x6cc00 — condition : le canal (argument) est-il en morphing ?
+ * EN: condition: is the channel (argument) being morphed? */
 tdstNodeInterpret *fn_p_stIsMorphing(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, ubiS32 *p_lResult)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -102,7 +112,8 @@ tdstNodeInterpret *fn_p_stIsMorphing(HIE_tdstSuperObject *hSO, tdstNodeInterpret
     return p_stNode;
 }
 
-/* 0x6cce0 — arrête le morphing d'un canal (234) ou de tous ceux en cours (235) */
+/* 0x6cce0 — arrête le morphing d'un canal (234) ou de tous ceux en cours (235)
+ * EN: stops the morphing of one channel (234) or of all those in progress (235) */
 tdstNodeInterpret *fn_p_stStopMorph(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -114,7 +125,8 @@ tdstNodeInterpret *fn_p_stStopMorph(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         MOR_fn_xStopMorph(hSO, (ubiS16)stParam.uParam.lValue);
     } else if (eProcId == AI_C_eProcStopAllMorphs) {
-        /* le suivant est lu avant l'arrêt (qui peut retirer l'élément de la liste) */
+        /* le suivant est lu avant l'arrêt (qui peut retirer l'élément de la liste)
+         * EN: the next one is read before the stop (which can remove the element from the list) */
         p_stChannel = M_hEngineObject(hSO)->h_3dData->hMorphChannelList->hFirstElement;
         p_stNext = p_stChannel != NULL ? p_stChannel->hNextBrother : NULL;
         while (p_stChannel != NULL) {
@@ -127,7 +139,9 @@ tdstNodeInterpret *fn_p_stStopMorph(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
 }
 
 /* 0x6ce30 — prépare un morphing à plusieurs cibles (arguments : canal, tableau des cibles, tableau des taux,
- * durée, mode, valeur). Les deux tableaux sont lus avec le « mind » du second personnage (sic). */
+ * durée, mode, valeur). Les deux tableaux sont lus avec le « mind » du second personnage (sic).
+ * EN: prepares a morphing with several targets (arguments: channel, array of targets, array of rates, duration,
+ * mode, value). Both arrays are read with the "mind" of the second character (sic). */
 tdstNodeInterpret *fn_p_stPrepareMorphMT(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stChannel = {{0}, 0}, stB = {{0}, 0}, stC = {{0}, 0}, stD = {{0}, 0};
@@ -165,7 +179,8 @@ tdstNodeInterpret *fn_p_stPrepareMorphMT(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode;
 }
 
-/* 0x6d120 — prépare un morphing vers une cible (arguments : canal, cible, durée, mode, valeur) */
+/* 0x6d120 — prépare un morphing vers une cible (arguments : canal, cible, durée, mode, valeur)
+ * EN: prepares a morphing toward one target (arguments: channel, target, duration, mode, value) */
 tdstNodeInterpret *fn_p_stPrepareMorph(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stA = {{0}, 0}, stB = {{0}, 0}, stC = {{0}, 0}, stD = {{0}, 0}, stE = {{0}, 0};

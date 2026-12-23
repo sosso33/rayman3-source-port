@@ -5,11 +5,19 @@
  * recopiées des Init (ago3_init_a_v13.c, ago3_init_b_v13.c) et complétées.
  *
  * Noms C : AGO3_<Classe>_v<Méthode>, this : void * en premier paramètre.
+ *
+ * EN: ago3_meth_a_v22.c — AGO3, wave 22 (batch a): Process and Display methods of targets (aiming indicator),
+ * floating
+ * scores, duration and zoom sprites, and Process of the transition. Called through their table
+ * (AGO3_vProcessAll, AGO3_vDisplayAll; src/ago/ago2.c). Views of the objects: Mac version layout (32 bits),
+ * copied from the Inits (ago3_init_a_v13.c, ago3_init_b_v13.c) and completed.
+ *
+ * C names: AGO3_<Class>_v<Method>, this: void * as first parameter.
  */
 #include "ago.h"
 #include "../platform/r3_port.h"
 
-/* ---- fonctions d'autres modules ---- */
+/* ---- fonctions d'autres modules ---- | EN: ---- functions of other modules ---- */
 ubiU8 GLI_vDrawWorldSpriteWithUVs(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY, float xU0,
                                   float xV0, float xU1, float xV1, GLD_tdstViewportAttributes *p_stVpt,
                                   ubiU32 ulParam);
@@ -36,20 +44,26 @@ extern MTH_tdxReal GLI_g_xCurrentTime;
 extern char AGO3_g_szTransitionDots[];
 
 #define AGO3_C_xAlphaMax 255.0f
-#define AGO3_C_ulSpriteFlags 1                /* dernier paramètre des sprites du monde */
+#define AGO3_C_ulSpriteFlags 1                /* dernier paramètre des sprites du monde
+                                               * EN: last parameter of world sprites */
 
-/* ==== AGO3_Target : cible tournante (indicateur de visée) ================================================= */
+/* ==== AGO3_Target : cible tournante (indicateur de visée) =================================================
+ * EN: ==== AGO3_Target: rotating target (aiming indicator) ==================================================== */
 
 typedef struct AGO3_tdstTarget {
     AGO3_tdstObject stPart;
-    MTH_tdxReal xRadius;                      /* +0x20 taille × (k + 0,25 cos(3 t)) : pulsation (supposé) */
-    MTH_tdxReal xSpinSpeed;                   /* +0x24 X du second vecteur : vitesse de rotation (× 5 rad/s) */
+    MTH_tdxReal xRadius;                      /* +0x20 taille × (k + 0,25 cos(3 t)) : pulsation (supposé)
+                                               * EN: +0x20 size × (k + 0.25 cos(3 t)): pulsation (assumed) */
+    MTH_tdxReal xSpinSpeed;                   /* +0x24 X du second vecteur : vitesse de rotation (× 5 rad/s)
+                                               * EN: +0x24 X of the second vector: rotation speed (× 5 rad/s) */
 } AGO3_tdstTarget;
 
 #define AGO3_C_xTargetSpin 5.0f
 
 /* 0x301e0 Display__11AGO3_TargetFP27GLD_tdstViewportAttributes_ : sprite opaque, sans test de profondeur, qui
- * tourne avec le temps (angle 5 × temps × xSpinSpeed) */
+ * tourne avec le temps (angle 5 × temps × xSpinSpeed)
+ * EN: Display__11AGO3_TargetFP27GLD_tdstViewportAttributes_: opaque sprite, without depth test, that
+ * rotates with time (angle 5 × time × xSpinSpeed) */
 void AGO3_Target_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *p_stVpt)
 {
     AGO3_tdstTarget *p_stThis = (AGO3_tdstTarget *)p_vThis;
@@ -63,28 +77,38 @@ void AGO3_Target_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *p_stVpt)
     GLI_vEnableDepthTest();
 }
 
-/* ==== AGO3_OrientedTarget : cible posée face à la caméra et tournée vers le personnage principal =========== */
+/* ==== AGO3_OrientedTarget : cible posée face à la caméra et tournée vers le personnage principal ===========
+ * EN: ==== AGO3_OrientedTarget: target placed facing the camera and turned toward the main character =========== */
 
 typedef struct AGO3_tdstOrientedTarget {
     AGO3_tdstObject stPart;
     MTH3D_tdstVector stMainCharacter;         /* +0x20 second vecteur reçu ; remplacé à chaque affichage par la
-                                                 position du personnage principal */
+                                                 position du personnage principal
+                                                 EN: +0x20 second vector received; replaced at each display by the
+                                                 position of the main character */
     MTH_tdxReal xAngle;                       /* +0x2c 30° à la construction ; AGO_g_xUnknown28cb4 degrés si les
-                                                 UV d'icône sont imposées : inclinaison vers la caméra */
+                                                 UV d'icône sont imposées : inclinaison vers la caméra
+                                                 EN: +0x2c 30° at construction; AGO_g_xUnknown28cb4 degrees if the
+                                                 icon UVs are imposed: tilt toward the camera */
     MTH_tdxReal xSize;                        /* +0x30 */
-    MTH3D_tdstVector a4_stCorners[4];         /* +0x34 coins du quadrilatère dessiné */
+    MTH3D_tdstVector a4_stCorners[4];         /* +0x34 coins du quadrilatère dessiné
+                                               * EN: +0x34 corners of the drawn quadrilateral */
 } AGO3_tdstOrientedTarget;
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(AGO3_tdstOrientedTarget) == 100, "AGO3_tdstOrientedTarget");
 #endif
 
 #define AGO3_C_xHalfPi 1.57079637f
-#define AGO3_C_xCosAlmostOne 0.999998987f     /* au-delà, angle nul (acos évité) */
+#define AGO3_C_xCosAlmostOne 0.999998987f     /* au-delà, angle nul (acos évité)
+                                               * EN: beyond, zero angle (acos avoided) */
 #define AGO3_C_xPi 3.14159274f
-#define AGO3_C_ulMatrixType 5                 /* MAT_fn_vInitTransformationAndType : rotation (supposé) */
+#define AGO3_C_ulMatrixType 5                 /* MAT_fn_vInitTransformationAndType : rotation (supposé)
+                                               * EN: MAT_fn_vInitTransformationAndType: rotation (assumed) */
 
 /* Coins d'un quadrilatère centré en p_stCenter, de demi-axes stX et stY (ordre des écritures de l'original ; le
- * centre est relu à chaque fois) */
+ * centre est relu à chaque fois)
+ * EN: Corners of a quadrilateral centered at p_stCenter, of half-axes stX and stY (order of the original's writes;
+ * the center is reread each time) */
 static void AGO3_fn_vOrientedTargetCorners(AGO3_tdstOrientedTarget *p_stThis, MTH3D_tdstVector *p_stX,
                                            MTH3D_tdstVector *p_stY)
 {
@@ -108,7 +132,11 @@ static void AGO3_fn_vOrientedTargetCorners(AGO3_tdstOrientedTarget *p_stThis, MT
 /* 0x25520 Display__19AGO3_OrientedTargetFP27GLD_tdstViewportAttributes_ : repère tourné vers la caméra (axes
  * orthogonaux à la direction cible → caméra, renversés), incliné de π/2 − xAngle autour de X, puis tourné autour
  * de Z de l'angle horizontal entre la caméra et le personnage principal vus de la cible ; quadrilatère opaque de
- * demi-côté xSize dessiné sans test de profondeur. */
+ * demi-côté xSize dessiné sans test de profondeur.
+ * EN: Display__19AGO3_OrientedTargetFP27GLD_tdstViewportAttributes_: basis turned toward the camera (axes
+ * orthogonal to the target → camera direction, reversed), tilted by π/2 − xAngle around X, then turned around
+ * Z by the horizontal angle between the camera and the main character seen from the target; opaque quadrilateral
+ * of half-side xSize drawn without depth test. */
 void AGO3_OrientedTarget_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *p_stVpt)
 {
     AGO3_tdstOrientedTarget *p_stThis = (AGO3_tdstOrientedTarget *)p_vThis;
@@ -131,7 +159,8 @@ void AGO3_OrientedTarget_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *p_s
     xToCharY = p_stThis->stMainCharacter.xY - p_stThis->stPart.stPosition.xY;
     xHorizontal2 = xToCamX * xToCamX + xToCamY * xToCamY;
 
-    /* repère : axe Z vers la caméra, axes X et Y renversés */
+    /* repère : axe Z vers la caméra, axes X et Y renversés
+     * EN: basis: Z axis toward the camera, X and Y axes reversed */
     xInvLength = 1.0f / (MTH_tdxReal)sqrt(xToCamZ * xToCamZ + xHorizontal2);
     stDir.xX = xInvLength * xToCamX;
     stDir.xY = xInvLength * xToCamY;
@@ -146,7 +175,8 @@ void AGO3_OrientedTarget_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *p_s
     MAT_fn_vInitTransformationAndType(&stFrame, AGO3_C_ulMatrixType, &stOrtho1, &stOrtho2, &stDir, NULL);
     fn_vTurnMatrixX(&stFrame, AGO3_C_xHalfPi - p_stThis->xAngle);
 
-    /* rotation autour de Z : angle signé entre (cible → caméra) et (cible → personnage), à plat */
+    /* rotation autour de Z : angle signé entre (cible → caméra) et (cible → personnage), à plat
+     * EN: rotation around Z: signed angle between (target → camera) and (target → character), flattened */
     if (xHorizontal2 != 0.0f) {
         MTH_tdxReal xCamLength = (MTH_tdxReal)sqrt(xHorizontal2);
         MTH_tdxReal xChar2 = R3_FMA(xToCharX, xToCharX, xToCharY * xToCharY);
@@ -167,7 +197,7 @@ void AGO3_OrientedTarget_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *p_s
         }
     }
 
-    /* coins : colonnes X et Y du repère × xSize */
+    /* coins : colonnes X et Y du repère × xSize | EN: corners: columns X and Y of the basis × xSize */
     p_stM = &stFrame.stTransformMatrix;
     xSize = p_stThis->xSize;
     stX.xX = p_stM->stCol_0.xX * xSize;
@@ -186,34 +216,41 @@ void AGO3_OrientedTarget_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *p_s
     GLI_vEnableDepthTest();
 }
 
-/* ==== Sprites qui s'effacent après un délai (AGO3_SpriteDurationFade2, AGO3_ScoreDisplay) ================== */
+/* ==== Sprites qui s'effacent après un délai (AGO3_SpriteDurationFade2, AGO3_ScoreDisplay) ==================
+ * EN: ==== Sprites that fade out after a delay (AGO3_SpriteDurationFade2, AGO3_ScoreDisplay) ================== */
 
-/* Partie commune aux deux classes (même Process) */
+/* Partie commune aux deux classes (même Process) | EN: Part common to the two classes (same Process) */
 typedef struct AGO3_tdstDelayedFade {
     AGO3_tdstObject stPart;
-    MTH_tdxReal xSize;                        /* +0x20 X du second vecteur */
-    MTH_tdxReal xDelay;                       /* +0x24 Y du second vecteur : durée avant l'effacement */
-    MTH_tdxReal xFadeDuration;                /* +0x28 Z du second vecteur */
+    MTH_tdxReal xSize;                        /* +0x20 X du second vecteur | EN: +0x20 X of the second vector */
+    MTH_tdxReal xDelay;                       /* +0x24 Y du second vecteur : durée avant l'effacement
+                                               * EN: +0x24 Y of the second vector: duration before the fade-out */
+    MTH_tdxReal xFadeDuration;                /* +0x28 Z du second vecteur | EN: +0x28 Z of the second vector */
     MTH_tdxReal xElapsed;                     /* +0x2c 0 */
     MTH_tdxReal xAlpha;                       /* +0x30 255 */
     MTH_tdxReal xFadeElapsed;                 /* +0x34 0 */
 } AGO3_tdstDelayedFade;
 
-/* AGO3_SpriteDurationFade2 (72 octets) */
+/* AGO3_SpriteDurationFade2 (72 octets) | EN: AGO3_SpriteDurationFade2 (72 bytes) */
 typedef struct AGO3_tdstSpriteDurationFade2 {
     AGO3_tdstDelayedFade stFade;              /* +0x00 */
-    MTH3D_tdstVector stStart;                 /* +0x38 point reçu abaissé de la taille : bas du sprite */
+    MTH3D_tdstVector stStart;                 /* +0x38 point reçu abaissé de la taille : bas du sprite
+                                               * EN: +0x38 point received lowered by the size: bottom of the sprite */
     MTH_tdxReal xUnknown44;                   /* +0x44 1 */
 } AGO3_tdstSpriteDurationFade2;
 
-/* AGO3_ScoreDisplay (60 octets) : « +10 », « +100 »… flottant au-dessus d'un objet ramassé */
+/* AGO3_ScoreDisplay (60 octets) : « +10 », « +100 »… flottant au-dessus d'un objet ramassé
+ * EN: AGO3_ScoreDisplay (60 bytes): "+10", "+100"… floating above a picked-up object */
 typedef struct AGO3_tdstScoreDisplay {
     AGO3_tdstDelayedFade stFade;              /* +0x00 */
-    ubiU32 ulValueIndex;                      /* +0x38 rang de la valeur dans la planche (Init) */
+    ubiU32 ulValueIndex;                      /* +0x38 rang de la valeur dans la planche (Init)
+                                               * EN: +0x38 rank of the value in the sheet (Init) */
 } AGO3_tdstScoreDisplay;
 
 /* 0x263e0 0x28df0 Process__24AGO3_SpriteDurationFade2Fv (aussi Process__17AGO3_ScoreDisplayFv) : passé le délai,
- * l'alpha décroît linéairement de 255 à 0 en xFadeDuration secondes */
+ * l'alpha décroît linéairement de 255 à 0 en xFadeDuration secondes
+ * EN: Process__24AGO3_SpriteDurationFade2Fv (also Process__17AGO3_ScoreDisplayFv): past the delay,
+ * alpha decreases linearly from 255 to 0 in xFadeDuration seconds */
 void AGO3_DelayedFade_vProcess(void *p_vThis)
 {
     AGO3_tdstDelayedFade *p_stThis = (AGO3_tdstDelayedFade *)p_vThis;
@@ -228,7 +265,9 @@ void AGO3_DelayedFade_vProcess(void *p_vThis)
 }
 
 /* 0x262f0 Display__24AGO3_SpriteDurationFade2FP27GLD_tdstViewportAttributes_ : sprite tourné vers la caméra autour
- * de l'axe stStart → position (texture animée rafraîchie) ; mort quand l'alpha est épuisé */
+ * de l'axe stStart → position (texture animée rafraîchie) ; mort quand l'alpha est épuisé
+ * EN: Display__24AGO3_SpriteDurationFade2FP27GLD_tdstViewportAttributes_: sprite turned toward the camera around
+ * the stStart → position axis (animated texture refreshed); dead when alpha is exhausted */
 void AGO3_SpriteDurationFade2_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *p_stVpt)
 {
     AGO3_tdstSpriteDurationFade2 *p_stThis = (AGO3_tdstSpriteDurationFade2 *)p_vThis;
@@ -244,7 +283,9 @@ void AGO3_SpriteDurationFade2_vDisplay(void *p_vThis, GLD_tdstViewportAttributes
 }
 
 /* Planche des scores (code+0x295ee0) : coin (U, V) de chaque valeur de AGO3_ScoreDisplay (ordre des valeurs de
- * l'Init : -1, 10, 30, 100, 250, 1500, -2, 20, 60, 200, 500, 3000) ; une case fait 1/2 × 1/6 (code+0x295f40) */
+ * l'Init : -1, 10, 30, 100, 250, 1500, -2, 20, 60, 200, 500, 3000) ; une case fait 1/2 × 1/6 (code+0x295f40)
+ * EN: Score sheet (code+0x295ee0): corner (U, V) of each value of AGO3_ScoreDisplay (order of the Init's
+ * values: -1, 10, 30, 100, 250, 1500, -2, 20, 60, 200, 500, 3000); a cell is 1/2 × 1/6 (code+0x295f40) */
 #define AGO3_C_ulNbScoreValues 12
 static const MTH_tdxReal AGO3_a12_a2_xScoreUV[AGO3_C_ulNbScoreValues][2] = {
     { 0.5f, 0.833333373f }, { 0.5f, 0.666666687f }, { 0.5f, 0.5f }, { 0.5f, 0.333333343f },
@@ -252,10 +293,12 @@ static const MTH_tdxReal AGO3_a12_a2_xScoreUV[AGO3_C_ulNbScoreValues][2] = {
     { 0.0f, 0.5f }, { 0.0f, 0.333333343f }, { 0.0f, 0.166666672f }, { 0.0f, 0.0f },
 };
 static const MTH_tdxReal AGO3_a2_xScoreCellSize[2] = { 0.5f, 0.166666672f };
-#define AGO3_C_xScoreHeightRatio 0.333333343f /* hauteur = largeur / 3 */
+#define AGO3_C_xScoreHeightRatio 0.333333343f /* hauteur = largeur / 3 | EN: height = width / 3 */
 
 /* 0x28d00 Display__17AGO3_ScoreDisplayFP27GLD_tdstViewportAttributes_ : case de la valeur, face à la caméra,
- * avec l'alpha de l'effacement ; mort quand il est épuisé */
+ * avec l'alpha de l'effacement ; mort quand il est épuisé
+ * EN: Display__17AGO3_ScoreDisplayFP27GLD_tdstViewportAttributes_: cell of the value, facing the camera,
+ * with the fade-out alpha; dead when it is exhausted */
 void AGO3_ScoreDisplay_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *p_stVpt)
 {
     AGO3_tdstScoreDisplay *p_stThis = (AGO3_tdstScoreDisplay *)p_vThis;
@@ -275,20 +318,25 @@ void AGO3_ScoreDisplay_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *p_stV
                                 AGO3_C_ulSpriteFlags);
 }
 
-/* ==== AGO3_SpriteZoom : sprite dont la taille passe de 1 à Z fois X en Y secondes ========================= */
+/* ==== AGO3_SpriteZoom : sprite dont la taille passe de 1 à Z fois X en Y secondes =========================
+ * EN: ==== AGO3_SpriteZoom: sprite whose size goes from 1 to Z times X in Y seconds =========================== */
 
 typedef struct AGO3_tdstSpriteZoom {
     AGO3_tdstObject stPart;
-    MTH_tdxReal xBaseSize;                    /* +0x20 X du second vecteur */
+    MTH_tdxReal xBaseSize;                    /* +0x20 X du second vecteur | EN: +0x20 X of the second vector */
     MTH_tdxReal xDuration;                    /* +0x24 Y */
-    MTH_tdxReal xEndScale;                    /* +0x28 Z : facteur atteint à la fin */
+    MTH_tdxReal xEndScale;                    /* +0x28 Z : facteur atteint à la fin
+                                               * EN: +0x28 Z: factor reached at the end */
     MTH_tdxReal xElapsed;                     /* +0x2c 0 */
     MTH_tdxReal xScale;                       /* +0x30 1 */
-    MTH_tdxReal xSize;                        /* +0x34 X du second vecteur, puis xBaseSize × xScale */
+    MTH_tdxReal xSize;                        /* +0x34 X du second vecteur, puis xBaseSize × xScale
+                                               * EN: +0x34 X of the second vector, then xBaseSize × xScale */
 } AGO3_tdstSpriteZoom;
 
 /* 0x2c540 Process__15AGO3_SpriteZoomFv : facteur interpolé de 1 à xEndScale selon le temps écoulé (rien à la
- * première trame, temps nul) ; mort une fois la durée atteinte */
+ * première trame, temps nul) ; mort une fois la durée atteinte
+ * EN: Process__15AGO3_SpriteZoomFv: factor interpolated from 1 to xEndScale according to elapsed time (nothing at
+ * the first frame, zero time); dead once the duration is reached */
 void AGO3_SpriteZoom_vProcess(void *p_vThis)
 {
     AGO3_tdstSpriteZoom *p_stThis = (AGO3_tdstSpriteZoom *)p_vThis;
@@ -310,7 +358,8 @@ void AGO3_SpriteZoom_vProcess(void *p_vThis)
     p_stThis->xElapsed = p_stThis->xElapsed + AGO_g_xFrameParam;
 }
 
-/* 0x2c490 Display__15AGO3_SpriteZoomFP27GLD_tdstViewportAttributes_ : sprite opaque de taille xSize */
+/* 0x2c490 Display__15AGO3_SpriteZoomFP27GLD_tdstViewportAttributes_ : sprite opaque de taille xSize
+ * EN: Display__15AGO3_SpriteZoomFP27GLD_tdstViewportAttributes_: opaque sprite of size xSize */
 void AGO3_SpriteZoom_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *p_stVpt)
 {
     AGO3_tdstSpriteZoom *p_stThis = (AGO3_tdstSpriteZoom *)p_vThis;
@@ -320,24 +369,31 @@ void AGO3_SpriteZoom_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *p_stVpt
                          p_stThis->xSize, p_stVpt, AGO3_C_ulSpriteFlags);
 }
 
-/* ==== AGO3_SpriteDurationFade : apparition, maintien, puis effacement ===================================== */
+/* ==== AGO3_SpriteDurationFade : apparition, maintien, puis effacement =====================================
+ * EN: ==== AGO3_SpriteDurationFade: fade-in, hold, then fade-out ============================================== */
 
 typedef struct AGO3_tdstSpriteDurationFade {
     AGO3_tdstObject stPart;
-    MTH_tdxReal xSize;                        /* +0x20 X du second vecteur */
-    MTH_tdxReal xEndTime;                     /* +0x24 Y du second vecteur + durée : début de l'effacement */
-    MTH_tdxReal xDuration;                    /* +0x28 taille reçue : durée de l'apparition */
-    MTH_tdxReal xFadeDuration;                /* +0x2c Z du second vecteur */
+    MTH_tdxReal xSize;                        /* +0x20 X du second vecteur | EN: +0x20 X of the second vector */
+    MTH_tdxReal xEndTime;                     /* +0x24 Y du second vecteur + durée : début de l'effacement
+                                               * EN: +0x24 Y of the second vector + duration: start of the fade-out */
+    MTH_tdxReal xDuration;                    /* +0x28 taille reçue : durée de l'apparition
+                                               * EN: +0x28 size received: duration of the fade-in */
+    MTH_tdxReal xFadeDuration;                /* +0x2c Z du second vecteur | EN: +0x2c Z of the second vector */
     MTH_tdxReal xElapsed;                     /* +0x30 0 */
     MTH_tdxReal xAlpha;                       /* +0x34 255 */
     ubiU8 aUnknown38[0x3c - 0x38];
     MTH_tdxReal xFadeElapsed;                 /* +0x3c 0 */
-    MTH_tdxReal xAlphaPerSecond;              /* +0x40 255 / durée (non posé si la durée est nulle) */
-    MTH_tdxReal xFadePerSecond;               /* +0x44 255 / xFadeDuration (non posé si nulle) */
+    MTH_tdxReal xAlphaPerSecond;              /* +0x40 255 / durée (non posé si la durée est nulle)
+                                               * EN: +0x40 255 / duration (not set if the duration is zero) */
+    MTH_tdxReal xFadePerSecond;               /* +0x44 255 / xFadeDuration (non posé si nulle)
+                                               * EN: +0x44 255 / xFadeDuration (not set if zero) */
 } AGO3_tdstSpriteDurationFade;
 
 /* 0x2c7b0 Process__23AGO3_SpriteDurationFadeFv : alpha croissant pendant xDuration, 255 jusqu'à xEndTime, puis
- * décroissant (négatif une fois xFadeDuration écoulée : Display tue alors l'objet) */
+ * décroissant (négatif une fois xFadeDuration écoulée : Display tue alors l'objet)
+ * EN: Process__23AGO3_SpriteDurationFadeFv: alpha increasing during xDuration, 255 until xEndTime, then
+ * decreasing (negative once xFadeDuration has elapsed: Display then kills the object) */
 void AGO3_SpriteDurationFade_vProcess(void *p_vThis)
 {
     AGO3_tdstSpriteDurationFade *p_stThis = (AGO3_tdstSpriteDurationFade *)p_vThis;
@@ -357,7 +413,9 @@ void AGO3_SpriteDurationFade_vProcess(void *p_vThis)
 }
 
 /* 0x2c6e0 Display__23AGO3_SpriteDurationFadeFP27GLD_tdstViewportAttributes_ : sprite de taille xSize avec l'alpha
- * courant ; mort quand il est épuisé */
+ * courant ; mort quand il est épuisé
+ * EN: Display__23AGO3_SpriteDurationFadeFP27GLD_tdstViewportAttributes_: sprite of size xSize with the current
+ * alpha; dead when it is exhausted */
 void AGO3_SpriteDurationFade_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *p_stVpt)
 {
     AGO3_tdstSpriteDurationFade *p_stThis = (AGO3_tdstSpriteDurationFade *)p_vThis;
@@ -371,31 +429,41 @@ void AGO3_SpriteDurationFade_vDisplay(void *p_vThis, GLD_tdstViewportAttributes 
                          p_stThis->xSize, p_stVpt, AGO3_C_ulSpriteFlags);
 }
 
-/* ==== AGO3_Transition : message de chargement entre deux niveaux ======================================== */
+/* ==== AGO3_Transition : message de chargement entre deux niveaux ========================================
+ * EN: ==== AGO3_Transition: loading message between two levels ================================================ */
 
 typedef struct AGO3_tdstTransition {
     AGO3_tdstObject stPart;
     MTH_tdxReal xFadeLength;                  /* +0x20 1 à la création ; AGO_g_a2_xIconUV1[0] s'il est imposé :
-                                                 longueur du fondu (particule 262) au premier Process */
-    MTH_tdxReal xMessageDelay;                /* +0x24 2 à la création : le message apparaît ensuite */
+                                                 longueur du fondu (particule 262) au premier Process
+                                                 EN: +0x20 1 at creation; AGO_g_a2_xIconUV1[0] if it is imposed:
+                                                 length of the fade (particle 262) at the first Process */
+    MTH_tdxReal xMessageDelay;                /* +0x24 2 à la création : le message apparaît ensuite
+                                               * EN: +0x24 2 at creation: the message appears afterwards */
     MTH_tdxReal xElapsed;                     /* +0x28 */
-    MTH_tdxReal xDotTimer;                    /* +0x2c un point de suspension de plus toutes les 1/3 s */
+    MTH_tdxReal xDotTimer;                    /* +0x2c un point de suspension de plus toutes les 1/3 s
+                                               * EN: +0x2c one more ellipsis dot every 1/3 s */
     MTH_tdxReal xMessageX, xMessageY;         /* +0x30 (ago3_v11.c) */
     MTH_tdxReal xDotsX, xDotsY;               /* +0x38 */
-    char szMessage[0x5c - 0x40];              /* +0x40 « \z306:<texte> » */
-    char szDots[0x68 - 0x5c];                 /* +0x5c « \z306: » suivi de 0 à ulNbDots points */
-    ubiU32 ulNbDots;                          /* +0x68 longueur de AGO3_g_szTransitionDots (« ... ») */
-    ubiU32 ulDotCount;                        /* +0x6c points affichés */
+    char szMessage[0x5c - 0x40];              /* +0x40 « \z306:<texte> » | EN: +0x40 "\z306:<text>" */
+    char szDots[0x68 - 0x5c];                 /* +0x5c « \z306: » suivi de 0 à ulNbDots points
+                                               * EN: +0x5c "\z306:" followed by 0 to ulNbDots dots */
+    ubiU32 ulNbDots;                          /* +0x68 longueur de AGO3_g_szTransitionDots (« ... »)
+                                               * EN: +0x68 length of AGO3_g_szTransitionDots ("...") */
+    ubiU32 ulDotCount;                        /* +0x6c points affichés | EN: +0x6c dots displayed */
 } AGO3_tdstTransition;
 R3_CHECK_OFFSET(AGO3_tdstTransition, szDots, 0x5c);
 R3_CHECK_OFFSET(AGO3_tdstTransition, ulDotCount, 0x6c);
 
-#define AGO3_C_ulParticleCompleteFade 262     /* AGO_vAddParticle : GLI_vDoCompleteFade */
+#define AGO3_C_ulParticleCompleteFade 262     /* AGO_vAddParticle : GLI_vDoCompleteFade
+                                               * EN: AGO_vAddParticle: GLI_vDoCompleteFade */
 #define AGO3_C_xDotPeriod 0.333333343f
-#define AGO3_C_ulDotsStyleLength 6            /* longueur de « \z306: » */
+#define AGO3_C_ulDotsStyleLength 6            /* longueur de « \z306: » | EN: length of "\z306:" */
 
 /* 0x25340 Process__15AGO3_TransitionFv : au premier Process (temps nul), fondu complet de l'écran ; une fois le
- * délai du message écoulé, les points de suspension s'allongent d'un point toutes les 1/3 s, en boucle */
+ * délai du message écoulé, les points de suspension s'allongent d'un point toutes les 1/3 s, en boucle
+ * EN: Process__15AGO3_TransitionFv: at the first Process (zero time), complete screen fade; once the
+ * message delay has elapsed, the ellipsis grows by one dot every 1/3 s, looping */
 void AGO3_Transition_vProcess(void *p_vThis)
 {
     AGO3_tdstTransition *p_stThis = (AGO3_tdstTransition *)p_vThis;
@@ -404,7 +472,8 @@ void AGO3_Transition_vProcess(void *p_vThis)
     if (0.0f == p_stThis->xElapsed) {
         MTH3D_tdstVector stFadeIn, stColor;
 
-        /* seul X du premier vecteur est lu pour le type 262 ; l'original laisse Y et Z indéfinis */
+        /* seul X du premier vecteur est lu pour le type 262 ; l'original laisse Y et Z indéfinis
+         * EN: only X of the first vector is read for type 262; the original leaves Y and Z undefined */
         stFadeIn.xX = 1.0f;
         stFadeIn.xY = 0.0f;
         stFadeIn.xZ = 0.0f;

@@ -1,5 +1,6 @@
 /*
  * procedures2.c — procédures de l'IA (suite) : son, menus 2D, effets spéciaux, eau.
+ * EN: procedures2.c — AI procedures (continued): sound, 2D menus, special effects, water.
  */
 #include "ai_fn1.h"
 
@@ -7,12 +8,14 @@
 #define M_SuperObjectOfPerso(lValue) \
     fn_h_StandardGameGetSuperObject(((tdstEngineObject *)(lValue))->h_StandardGame)
 
-/* Type « tous les sons » des procédures de pause, reprise et arrêt (supposé) */
+/* Type « tous les sons » des procédures de pause, reprise et arrêt (supposé)
+ * EN: "All sounds" type of the pause, resume and stop procedures (assumed) */
 #define AI_C_lSoundTypeAll (-2)
-/* Option d'effet spécial (GLI_vSetSFXOption) */
+/* Option d'effet spécial (GLI_vSetSFXOption) | EN: Special effect option (GLI_vSetSFXOption) */
 #define AI_C_ulSFXLightReflection 1
 #define AI_C_ulSFXWaterCircles 2
-/* Super-objet : recalcul des normales autorisé (supposé) */
+/* Super-objet : recalcul des normales autorisé (supposé)
+ * EN: Superobject: recomputation of normals allowed (assumed) */
 #define AI_C_ulFlagAllowNormalsRecomputing 0x00200000u
 
 extern ubiS32 SND_g_lObjectTypeVoice;
@@ -21,7 +24,7 @@ extern ubiS32 SND_g_lObjectTypeMenu;
 extern ubiS32 SND_g_lObjectTypeAmbiance;
 extern ubiS32 SND_g_lObjectTypeMusic;
 
-/* Valeur entière d'un paramètre : un réel est tronqué */
+/* Valeur entière d'un paramètre : un réel est tronqué | EN: Integer value of a parameter: a float is truncated */
 static ubiS32 fn_lGetParamAsInteger(tdstGetSetParam *p_stParam)
 {
     if (p_stParam->eType == AI_C_eGetSetTypeReal)
@@ -29,7 +32,7 @@ static ubiS32 fn_lGetParamAsInteger(tdstGetSetParam *p_stParam)
     return p_stParam->uParam.lValue;
 }
 
-/* Valeur réelle d'un paramètre : un entier est converti */
+/* Valeur réelle d'un paramètre : un entier est converti | EN: Float value of a parameter: an integer is converted */
 static MTH_tdxReal fn_xGetParamAsReal(tdstGetSetParam *p_stParam)
 {
     if (p_stParam->eType == AI_C_eGetSetTypeReal)
@@ -38,7 +41,9 @@ static MTH_tdxReal fn_xGetParamAsReal(tdstGetSetParam *p_stParam)
 }
 
 /* Type de son des procédures de pause, reprise et arrêt : voix, bruitage, ambiance, musique, menus, tous (de
- * lFirstId à lFirstId + 5 ; ordre de la reprise et de la pause), sinon -1 */
+ * lFirstId à lFirstId + 5 ; ordre de la reprise et de la pause), sinon -1
+ * EN: Sound type of the pause, resume and stop procedures: voice, sound effect, ambience, music, menus, all (from
+ * lFirstId to lFirstId + 5; order of resume and pause), otherwise -1 */
 static ubiS32 fn_lGetSoundType(ubiS32 lIndex)
 {
     switch (lIndex) {
@@ -53,7 +58,9 @@ static ubiS32 fn_lGetSoundType(ubiS32 lIndex)
 }
 
 /* 0x4cb10 — son : perso mécanique du son (750), activation du micro (751), sauvegarde (752) et reprise (753) du
- * dernier thème, sémaphores (779 ajout, 780 retrait), banques nommées (781 chargement, 782 libération) */
+ * dernier thème, sémaphores (779 ajout, 780 retrait), banques nommées (781 chargement, 782 libération)
+ * EN: sound: mechanical character of the sound (750), microphone activation (751), save (752) and resume (753) of
+ * the last theme, semaphores (779 add, 780 remove), named banks (781 load, 782 release) */
 tdstNodeInterpret *fn_p_stSoundProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);
@@ -112,7 +119,8 @@ tdstNodeInterpret *fn_p_stSoundProcedure(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode;
 }
 
-/* 0x4cd80 — reprise des sons d'un type (799 à 803), ou de tous (804) */
+/* 0x4cd80 — reprise des sons d'un type (799 à 803), ou de tous (804)
+ * EN: resume of the sounds of a type (799 to 803), or of all (804) */
 tdstNodeInterpret *fn_p_stSoundProcedureResume(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);
@@ -128,7 +136,8 @@ tdstNodeInterpret *fn_p_stSoundProcedureResume(HIE_tdstSuperObject *hSO, tdstNod
     return p_stNode;
 }
 
-/* 0x4ceb0 — pause des sons d'un type (793 à 797), ou de tous (798) */
+/* 0x4ceb0 — pause des sons d'un type (793 à 797), ou de tous (798)
+ * EN: pause of the sounds of a type (793 to 797), or of all (798) */
 tdstNodeInterpret *fn_p_stSoundProcedurePause(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);
@@ -144,7 +153,8 @@ tdstNodeInterpret *fn_p_stSoundProcedurePause(HIE_tdstSuperObject *hSO, tdstNode
     return p_stNode;
 }
 
-/* 0x4cfe0 — arrêt des sons d'un type (771 à 775), ou de tous (776) */
+/* 0x4cfe0 — arrêt des sons d'un type (771 à 775), ou de tous (776)
+ * EN: stop of the sounds of a type (771 to 775), or of all (776) */
 tdstNodeInterpret *fn_p_stSoundProcedureStopRequest(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);
@@ -154,7 +164,8 @@ tdstNodeInterpret *fn_p_stSoundProcedureStopRequest(HIE_tdstSuperObject *hSO, td
     return p_stNode;
 }
 
-/* 0x4d700 — autorise (valeur non nulle) ou interdit le recalcul des normales du super-objet */
+/* 0x4d700 — autorise (valeur non nulle) ou interdit le recalcul des normales du super-objet
+ * EN: allows (nonzero value) or forbids the recomputation of the superobject's normals */
 tdstNodeInterpret *fn_p_stAllowNormalsRecomputing(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;
@@ -167,7 +178,8 @@ tdstNodeInterpret *fn_p_stAllowNormalsRecomputing(HIE_tdstSuperObject *hSO, tdst
     return p_stNode;
 }
 
-/* 0x4d7e0 — menus 2D en jeu : principal (870), départ (871), photo (872), bonus (873, 874) */
+/* 0x4d7e0 — menus 2D en jeu : principal (870), départ (871), photo (872), bonus (873, 874)
+ * EN: in-game 2D menus: main (870), start (871), photo (872), bonus (873, 874) */
 tdstNodeInterpret *fn_p_st2DMenuProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     (void)hSO;
@@ -181,7 +193,8 @@ tdstNodeInterpret *fn_p_st2DMenuProcedure(HIE_tdstSuperObject *hSO, tdstNodeInte
     return p_stNode;
 }
 
-/* 0x4d920 0x4e290 0x5b3d0 0x5bd20 0x5bee0 0x68430 — procédure sans effet ici : l'argument est évalué */
+/* 0x4d920 0x4e290 0x5b3d0 0x5bd20 0x5bee0 0x68430 — procédure sans effet ici : l'argument est évalué
+ * EN: procedure with no effect here: the argument is evaluated */
 tdstNodeInterpret *fn_p_stGcSetActiveMcSlot(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;
@@ -209,7 +222,7 @@ tdstNodeInterpret *fn_p_stSFX_ActivateLightReflection(HIE_tdstSuperObject *hSO, 
     return p_stNode;
 }
 
-/* 0x4db40 — éclaboussure à la position donnée (force, nombre) */
+/* 0x4db40 — éclaboussure à la position donnée (force, nombre) | EN: splash at the given position (strength, count) */
 tdstNodeInterpret *fn_p_stWaterEffect_GenerateSplash(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;
@@ -227,7 +240,7 @@ tdstNodeInterpret *fn_p_stWaterEffect_GenerateSplash(HIE_tdstSuperObject *hSO, t
     return p_stNode;
 }
 
-/* 0x4dc90 — impulsion à la position donnée */
+/* 0x4dc90 — impulsion à la position donnée | EN: impulse at the given position */
 tdstNodeInterpret *fn_p_stWaterEffect_GenerateImpulse(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;

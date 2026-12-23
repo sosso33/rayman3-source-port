@@ -3,7 +3,15 @@
  * R3_TELEPORT=image:x,y,z[;image:x,y,z…] : de l'image n (compteur des Present, celui de R3_RENDER_CAPTURE) à n + 600, le
  * perso nommé R3_TELEPORT_WHO (défaut Rayman) est déplacé en (x, y, z) dans le monde s'il en est à plus de 15 m, mécanique comprise
  * (fn_v_TranslateOneCharacterWithMechanicsImmediateTeleportation, comme les téléportations des scripts). La caméra
- * suit d'elle-même. Rien ne change dans src/. */
+ * suit d'elle-même. Rien ne change dans src/.
+ *
+ * EN: port/glue/r3_teleport.c — debugging (native only): teleporting a character to reach a place in a level
+ * without playing it.
+ * R3_TELEPORT=frame:x,y,z[;frame:x,y,z…]: from frame n (Present counter, that of R3_RENDER_CAPTURE) to
+ * n + 600, the character named R3_TELEPORT_WHO (default Rayman) is moved to (x, y, z) in the world if it is
+ * more than 15 m from it, mechanics included
+ * (fn_v_TranslateOneCharacterWithMechanicsImmediateTeleportation, like script teleportations). The camera
+ * follows by itself. Nothing changes in src/. */
 #include "../../src/platform/r3_base.h"
 #include "../../src/platform/r3_port.h"
 #include "../../src/gam/gam_engine_struct.h"
@@ -31,7 +39,9 @@ void R3TP_vEachFrame(unsigned ulFrame)
         unsigned n;
         float x, y, z;
         /* de l'image n à n + 600 : Rayman (re)placé tant qu'il est à plus de 15 m du point (une cinématique en cours
-         * peut le ramener à sa place) */
+         * peut le ramener à sa place)
+         * EN: from frame n to n + 600: Rayman (re)placed as long as he is more than 15 m from the point (a running
+         * cinematic may bring him back to his place) */
         if (sscanf(s, "%u:%f,%f,%f", &n, &x, &y, &z) == 4 && ulFrame >= n && ulFrame <= n + 600) {
             for (hSO = GAM_g_hDynamicWorld->hFirstElement; hSO != NULL; hSO = hSO->hNextBrother) {
                 tdstEngineObject *p_stObj = M_hEngineObject(hSO);
@@ -63,7 +73,8 @@ void R3TP_vEachFrame(unsigned ulFrame)
     }
 }
 
-/* R3_DRIVERINFO=n : à l'image n, mots de GLI_DX8_g_stDriverInfo (à comparer à un instantané de l'original) */
+/* R3_DRIVERINFO=n : à l'image n, mots de GLI_DX8_g_stDriverInfo (à comparer à un instantané de l'original)
+ * EN: R3_DRIVERINFO=n: at frame n, words of GLI_DX8_g_stDriverInfo (to compare with a snapshot of the original) */
 #include "../../src/gli/gli_dx8.h"
 #include "../../src/gli/gli.h"
 void R3TP_vDriverInfo(unsigned ulFrame)
@@ -82,7 +93,8 @@ void R3TP_vDriverInfo(unsigned ulFrame)
     fflush(stdout);
 }
 
-/* R3_DRIVERINFO, suite : miroirs de chaque secteur (types 0x10, 0x40, 0x200) et bit « sans miroir » */
+/* R3_DRIVERINFO, suite : miroirs de chaque secteur (types 0x10, 0x40, 0x200) et bit « sans miroir »
+ * EN: R3_DRIVERINFO, continued: mirrors of each sector (types 0x10, 0x40, 0x200) and "no mirror" bit */
 extern HIE_tdstSuperObject *GAM_g_hSectorWorld;
 static int r3tp_iCountMirrors(HIE_tdstSuperObject *hSO, int iDepth)
 {
@@ -108,7 +120,9 @@ void R3TP_vMirrors(unsigned ulFrame)
 }
 
 /* 3 pendant l'envoi de l'objet d'un miroir (SCT_fn_vSendMirrorObject : HIE_g_bDrawIPOMirrors, liste comprise), pour
- * les sondes de d3d8.c */
+ * les sondes de d3d8.c
+ * EN: 3 while sending the object of a mirror (SCT_fn_vSendMirrorObject: HIE_g_bDrawIPOMirrors, list included), for
+ * the probes of d3d8.c */
 extern ubiU8 HIE_g_bDrawIPOMirrors;
 int R3TP_iMirrorMode(void)
 {

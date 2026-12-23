@@ -8,7 +8,8 @@ def path(base,rel):
         if x.lower()==d.lower(): return os.path.join(base,x,f)
     return p
 def load(rel,mac):
-    """rel sans extension ; rend (area bytes, nbExt, internal list[(area,off)], external list, endian char)"""
+    """rel sans extension ; rend (area bytes, nbExt, internal list[(area,off)], external list, endian char)
+    EN: rel without extension; returns (area bytes, nbExt, internal list[(area,off)], external list, endian char)"""
     e='>' if mac else '<'
     base=M if mac else P
     lv=open(path(base,rel+'.lvl'),'rb').read()

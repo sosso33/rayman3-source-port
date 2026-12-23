@@ -5,6 +5,13 @@
  * identifiant est le paramètre du nœud précédent (p_stNode[-1].lParam). Elle évalue ses arguments par
  * fn_p_stEvalTree et rend le nœud qui suit le dernier.
  * Globales : src/ai_fn2/globals.tsv (et celles des autres modules réutilisées).
+ *
+ * EN: ai_fn2.h — AI procedures, operators and variable access (ai_fn2 batch) and their helpers.
+ *
+ * An AI procedure receives the superobject that runs the script and the node that follows its own; its
+ * identifier is the parameter of the preceding node (p_stNode[-1].lParam). It evaluates its arguments with
+ * fn_p_stEvalTree and returns the node that follows the last one.
+ * Globals: src/ai_fn2/globals.tsv (and those of the other reused modules).
  */
 #ifndef R3_AI_FN2_H
 #define R3_AI_FN2_H
@@ -21,24 +28,29 @@
 #include "../gam/gam_engine_struct.h"
 #include "../wp/wp_types.h"
 
-/* ======== Types propres à ce lot (types partagés : src/ai/ai.h, src/gam, src/dnm, src/wp, src/hie…) ======== */
-#define AI_C_lViewportSuperImposed 4          /* fenêtre des objets superposés (par défaut) */
+/* ======== Types propres à ce lot (types partagés : src/ai/ai.h, src/gam, src/dnm, src/wp, src/hie…) ========
+ * EN: ======== Types specific to this batch (shared types: src/ai/ai.h, src/gam, src/dnm, src/wp, src/hie…) ======== */
+#define AI_C_lViewportSuperImposed 4          /* fenêtre des objets superposés (par défaut)
+                                               * EN: overlaid objects window (by default) */
 
 typedef struct GLI_tdstMaterial_ GLI_tdstMaterial;
 #define AI_M_hGlobalMatrix(hSO) ((MAT_tdstTransformation *)(hSO)->hGlobalMatrix)
-/* translation d'une transformation (vue comme un vecteur 3D) */
+/* translation d'une transformation (vue comme un vecteur 3D)
+ * EN: translation of a transformation (seen as a 3D vector) */
 #define AI_M_pstTranslation(p_stT) ((MTH3D_tdstVector *)&(p_stT)->stTransformMatrix.stCol_3)
 
 
-/* Objet de collision (zone ZDx) : vue partielle */
-#define AI_C_wZdxTypeSphere 7                 /* type d'élément : sphère indexée (supposé) */
+/* Objet de collision (zone ZDx) : vue partielle | EN: Collision object (ZDx zone): partial view */
+#define AI_C_wZdxTypeSphere 7                 /* type d'élément : sphère indexée (supposé)
+                                               * EN: element type: indexed sphere (assumed) */
 typedef struct AI_tdstCollideObject_ {
     ubiU8 aUnknown00[0x08];
     MTH3D_tdstVector *d_stListOfPoints;       /* +0x08 */
-    ubiS16 *p_wType;                          /* +0x0c type du premier élément (supposé) */
+    ubiS16 *p_wType;                          /* +0x0c type du premier élément (supposé)
+                                               * EN: +0x0c type of the first element (assumed) */
 } AI_tdstCollideObject_;
 
-/* Points de magie et d'air (0x16fca0) */
+/* Points de magie et d'air (0x16fca0) | EN: Magic and air points (0x16fca0) */
 typedef struct AI_tdstMagicAndAirPoints_ {
     ubiS32 lMagicPoints;                      /* +0x00 */
     ubiS32 lMagicPointsMax;                   /* +0x04 */
@@ -48,9 +60,11 @@ typedef struct AI_tdstMagicAndAirPoints_ {
 
 typedef struct IPT_tdstEntryElement_ IPT_tdstEntryElement_;
 
-#define AI_C_ulDynamicsFlagLinkControl 0x40000000u /* drapeau de DNM_stDynamics (+0x08) : commande liée (supposé) */
+#define AI_C_ulDynamicsFlagLinkControl 0x40000000u /* drapeau de DNM_stDynamics (+0x08) : commande liée (supposé)
+                                                    * EN: flag of DNM_stDynamics (+0x08): linked command (assumed) */
 
-/* Déplacement différé (« batch ») d'un personnage : table de 20 entrées de 36 octets */
+/* Déplacement différé (« batch ») d'un personnage : table de 20 entrées de 36 octets
+ * EN: Deferred move ("batch") of a character: table of 20 entries of 36 bytes */
 #define AI_C_ucBatchModulePosition 0
 #define AI_C_ucBatchOrientation 1
 #define AI_C_ucBatchSynchro 2
@@ -59,14 +73,14 @@ typedef struct AI_tdstBatchEntry_ {
     union {
         struct {
             HIE_tdstSuperObject *hTarget;     /* +0x04 */
-            ubiU8 ucChannel;                  /* +0x08 255 : aucun */
+            ubiU8 ucChannel;                  /* +0x08 255 : aucun | EN: +0x08 255: none */
             ubiU8 aPad09[3];
             MTH3D_tdstVector stPosition;      /* +0x0c */
         } stSynchro;
         struct {
             MTH3D_tdstVector stA;             /* +0x04 */
             MTH3D_tdstVector stB;             /* +0x10 */
-            ubiU16 uwDuration;                /* +0x1c (supposé) */
+            ubiU16 uwDuration;                /* +0x1c (supposé) | EN: +0x1c (assumed) */
             ubiU8 ucMode;                     /* +0x1e */
             ubiU8 aPad1f;
         } stOrientation;
@@ -80,16 +94,18 @@ _Static_assert(sizeof(AI_tdstBatchEntry_) == 36, "AI_tdstBatchEntry_");
 R3_CHECK_OFFSET(AI_tdstBatchEntry_, uData.stOrientation.ucMode, 0x1e);
 R3_CHECK_OFFSET(AI_tdstBatchEntry_, ucType, 0x20);
 
-/* Entrée des tables de champs (0xf280) et de types de champs (0xf370) : type, lecture, écriture */
+/* Entrée des tables de champs (0xf280) et de types de champs (0xf370) : type, lecture, écriture
+ * EN: Entry of the field tables (0xf280) and field type tables (0xf370): type, read, write */
 typedef struct AI_tdstFieldTableEntry_ {
     ubiS32 eType;                             /* +0x00 */
     void *p_fnGet;                            /* +0x04 */
     void *p_fnSet;                            /* +0x08 */
 } AI_tdstFieldTableEntry_;
 
-/* Entrée de la table des types de variables du concepteur (0xf3ac) */
+/* Entrée de la table des types de variables du concepteur (0xf3ac)
+ * EN: Entry of the designer variable type table (0xf3ac) */
 typedef struct AI_tdstDsgVarTypeEntry_ {
-    ubiS32 eGetSetType;                       /* +0x00 type de valeur (supposé) */
+    ubiS32 eGetSetType;                       /* +0x00 type de valeur (supposé) | EN: +0x00 value type (assumed) */
     void *p_fnGet;                            /* +0x04 */
     void *p_fnSet;                            /* +0x08 */
 } AI_tdstDsgVarTypeEntry_;
@@ -100,9 +116,16 @@ typedef struct AI_tdstDsgVarTypeEntry_ {
  * définition : tools/check64.py identifie les problèmes connus par le texte de la ligne signalée, et un décalage
  * des lignes de cet en-tête ferait apparaître comme nouveaux des problèmes déjà connus des fichiers qui
  * l'incluent.
+ *
+ * EN: Cheat commands (0x255cc8): the type AI_tdstCheatCodes_ is now in src/ai/ai.h (wave 7), so that the
+ * engine side (src/ai_engine/clock_v7.c, engine clock) can read the bCheat676 flag without including
+ * this header (prototypes incompatible with ai_engine.h). Comment kept on as many lines as the old
+ * definition: tools/check64.py identifies known problems by the text of the reported line, and a shift
+ * of the lines of this header would make already known problems of the files that include it appear
+ * as new.
  */
 
-/* ======== Globales ======== */
+/* ======== Globales ======== | EN: ======== Globals ======== */
 extern HIE_tdstSuperObject *AI_g_hUltraOperatorPerso;
 extern AI_tdstDsgVarTypeEntry_ AI_g_a_stDsgVarTypeTable[];
 extern AI_tdstCheatCodes_ AI_g_stCheatCodes;
@@ -140,7 +163,7 @@ extern ubiU8 GLI_g_ucSinusEffectFlag;
 extern ubiU8 GLI_g_ucSinusEffectState;
 extern GLI_tdstMaterial *AI_g_hCurrentSkinMaterial;
 
-/* ======== Fonctions du lot ======== */
+/* ======== Fonctions du lot ======== | EN: ======== Functions of this batch ======== */
 void fn_vGetUltraOperatorPerso(ubiU8 ucOperator, HIE_tdstSuperObject *hSO, HIE_tdstSuperObject **p_hPerso);
 void fn_vSetUltraOperatorPerso(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hPerso);
 tdstNodeInterpret *fn_p_stOperatorGetPerso(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
@@ -176,7 +199,9 @@ void *fn_p_fn_pGetFieldTypeGetFunctionPtr(ubiS32 eFieldTypeId);
 void fn_vInternalChangeComportProcedure(tdstIntelligence *p_stIntell, tdstComport *p_stComport, ubiU8 bKeepGoing);
 
 /* ======== Fonctions d'autres modules (recompilées ailleurs ou non) ========
- * Celles qui rendent un octet sont déclarées rendre un mot : le code convertit. */
+ * Celles qui rendent un octet sont déclarées rendre un mot : le code convertit.
+ * EN: ======== Functions from other modules (rewritten elsewhere or not) ========
+ * Those that return a byte are declared as returning a word: the code converts. */
 HIE_tdstSuperObject *fn_h_StandardGameGetSuperObject(tdstStandardGame *p_stStdGame);
 ubiU32 fn_ucChangeComportIntell(tdstIntelligence *p_stIntell, tdstComport *p_stComport);
 void fn_vSetProcedureActionReturn(ubiU8 ucReturn);
@@ -373,7 +398,9 @@ void fn_vChangeViewportRatio(ubiU8 ucDevice, ubiU32 ulViewport, MTH_tdxReal xRat
 tdstNodeInterpret *fn_p_stSwapNextParameter(tdstNodeInterpret *p_stNode);
 void MEC_vImposeRotationMatrix(void *p_stDynamics, MAT_tdstTransformation *p_stT);
 /* Les deux vecteurs sont passés par valeur : trois mots chacun dans les registres (ABI CFM) ; déclarés ici
- * mot par mot pour que l'appel garde cette disposition — à revoir à la fusion */
+ * mot par mot pour que l'appel garde cette disposition — à revoir à la fusion
+ * EN: Both vectors are passed by value: three words each in the registers (CFM ABI); declared here
+ * word by word so the call keeps this layout — to be revisited at merge time */
 void AI_vComputeNewRotationMatrix(MAT_tdstTransformation *p_stT, ubiU32 ulAX, ubiU32 ulAY, ubiU32 ulAZ, ubiU32 ulBX,
                                   ubiU32 ulBY, ubiU32 ulBZ, ubiU16 uwMode);
 void fn_vCollSetSetColliderType(void *p_stCollSet, ubiU8 ucType);
@@ -472,15 +499,16 @@ void AGO3_vKill(ubiS32 lId);
 void AGO3_ReInit(ubiU32 ulA, ubiU32 ulB, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, void *p_stMaterial,
                  MTH_tdxReal xValue);
 
-/* ======== Aides communes (en ligne) ======== */
+/* ======== Aides communes (en ligne) ======== | EN: ======== Common helpers (inline) ======== */
 
-/* Décalage à gauche comme slw : décalage pris sur 6 bits, 0 au-delà de 31 (en C, indéfini) */
+/* Décalage à gauche comme slw : décalage pris sur 6 bits, 0 au-delà de 31 (en C, indéfini)
+ * EN: Left shift like slw: shift amount taken on 6 bits, 0 beyond 31 (undefined in C) */
 static inline ubiU32 AI_fn_ulShiftLeft(ubiU32 ulValue, ubiU32 ulShift)
 {
     return (ulShift & 0x20) ? 0 : ulValue << (ulShift & 0x1f);
 }
 
-/* Valeur réelle d'un paramètre (un entier est converti) */
+/* Valeur réelle d'un paramètre (un entier est converti) | EN: Float value of a parameter (an integer is converted) */
 static inline MTH_tdxReal AI_fn_xGetRealParam(tdstGetSetParam *p_stParam)
 {
     if (p_stParam->eType == AI_C_eGetSetTypeReal)
@@ -488,7 +516,7 @@ static inline MTH_tdxReal AI_fn_xGetRealParam(tdstGetSetParam *p_stParam)
     return (MTH_tdxReal)p_stParam->uParam.lValue;
 }
 
-/* Valeur entière d'un paramètre (un réel est tronqué) */
+/* Valeur entière d'un paramètre (un réel est tronqué) | EN: Integer value of a parameter (a float is truncated) */
 static inline ubiS32 AI_fn_lGetIntegerParam(tdstGetSetParam *p_stParam)
 {
     if (p_stParam->eType == AI_C_eGetSetTypeReal)
@@ -496,19 +524,21 @@ static inline ubiS32 AI_fn_lGetIntegerParam(tdstGetSetParam *p_stParam)
     return p_stParam->uParam.lValue;
 }
 
-/* Mémoire des variables du concepteur d'un personnage */
+/* Mémoire des variables du concepteur d'un personnage | EN: Memory of a character's designer variables */
 static inline tdstDsgMem *AI_fn_p_stGetDsgMem(HIE_tdstSuperObject *hPerso)
 {
     return M_hEngineObject(hPerso)->h_Brain->p_stMind->p_stDsgMem;
 }
 
-/* Description de la variable du concepteur n° (lParam & 0xff) */
+/* Description de la variable du concepteur n° (lParam & 0xff)
+ * EN: Description of designer variable no. (lParam & 0xff) */
 static inline tdstDsgVarInfo *AI_fn_p_stGetDsgVarInfo(tdstDsgMem *p_stDsgMem, ubiS32 lParam)
 {
     return &(*p_stDsgMem->p_p_stDsgVar)->p_stDsgVarInfo[lParam & 0xff];
 }
 
-/* Adresse d'une variable du concepteur d'un personnage (index : octet de poids faible du paramètre) */
+/* Adresse d'une variable du concepteur d'un personnage (index : octet de poids faible du paramètre)
+ * EN: Address of a character's designer variable (index: low byte of the parameter) */
 static inline void *AI_fn_p_vGetDsgVarAddress(HIE_tdstSuperObject *hPerso, ubiS32 lParam)
 {
     tdstDsgMem *p_stDsgMem = AI_fn_p_stGetDsgMem(hPerso);
@@ -517,7 +547,9 @@ static inline void *AI_fn_p_vGetDsgVarAddress(HIE_tdstSuperObject *hPerso, ubiS3
 }
 
 /* Référence à une variable du concepteur, précédée ou non d'un opérateur « perso. » : rend le nœud de la
- * variable et le personnage qui la porte (le super-objet courant sans opérateur) */
+ * variable et le personnage qui la porte (le super-objet courant sans opérateur)
+ * EN: Reference to a designer variable, with or without a "perso." operator before it: returns the variable's
+ * node and the character that owns it (the current superobject without an operator) */
 static inline tdstNodeInterpret *AI_fn_p_stGetDsgVarRefPerso(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                              HIE_tdstSuperObject **p_hPerso)
 {
@@ -531,7 +563,9 @@ static inline tdstNodeInterpret *AI_fn_p_stGetDsgVarRefPerso(HIE_tdstSuperObject
 }
 
 /* Personnage de l'ultra-opérateur d'une procédure ou d'une fonction (NULL comme la pile à zéro du banc si
- * fn_vGetUltraOperatorPerso ne l'écrit pas) */
+ * fn_vGetUltraOperatorPerso ne l'écrit pas)
+ * EN: Character of the ultra-operator of a procedure or function (NULL like the test bench's zeroed stack if
+ * fn_vGetUltraOperatorPerso does not write it) */
 static inline HIE_tdstSuperObject *AI_fn_hGetProcedurePerso(HIE_tdstSuperObject *hSO, ubiS32 eProcId)
 {
     HIE_tdstSuperObject *hPerso = NULL;
@@ -549,13 +583,16 @@ static inline HIE_tdstSuperObject *AI_fn_hGetFunctionPerso(HIE_tdstSuperObject *
 }
 
 /* Données 3D d'un personnage, lues tout de suite : l'original les lit avant de tester l'identifiant de la
- * procédure (une faute y est possible), le compilateur pourrait sinon déplacer la lecture */
+ * procédure (une faute y est possible), le compilateur pourrait sinon déplacer la lecture
+ * EN: 3D data of a character, read right away: the original reads it before testing the procedure identifier
+ * (a fault there is possible), the compiler could otherwise move the read */
 static inline tdst3dData *AI_fn_p_stRead3dData(HIE_tdstSuperObject *hPerso)
 {
     return *(tdst3dData *volatile *)&M_hEngineObject(hPerso)->h_3dData;
 }
 
-/* Lecture immédiate d'un pointeur ou d'un mot (même raison : lecture faite par l'original avant un test) */
+/* Lecture immédiate d'un pointeur ou d'un mot (même raison : lecture faite par l'original avant un test)
+ * EN: Immediate read of a pointer or a word (same reason: the original reads it before a test) */
 static inline void *AI_fn_p_vReadNow(void *const *pp_v)
 {
     return *(void *const volatile *)pp_v;
@@ -571,7 +608,7 @@ static inline void AI_fn_vCopyVectorNow(MTH3D_tdstVector *p_stDst, const MTH3D_t
     p_ulDst[2] = p_ulSrc[2];
 }
 
-/* Super-objet d'un paramètre « objet moteur » */
+/* Super-objet d'un paramètre « objet moteur » | EN: Superobject of an "engine object" parameter */
 static inline HIE_tdstSuperObject *AI_fn_hGetParamSuperObject(tdstGetSetParam *p_stParam)
 {
     return fn_h_StandardGameGetSuperObject(((tdstEngineObject *)p_stParam->uParam.hSuperObject)->h_StandardGame);

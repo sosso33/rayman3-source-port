@@ -1,6 +1,8 @@
 /*
  * functions2.c — fonctions de l'IA (suite) : personnages principaux, multijoueur, réinitialisation des acteurs,
  * super-objets, couleurs.
+ * EN: functions2.c — AI functions (continued): main characters, multiplayer, actor reinitialization,
+ * superobjects, colors.
  */
 #include "ai_fn1.h"
 
@@ -20,14 +22,16 @@ static void fn_vSetInteger(tdstGetSetParam *p_stParam, ubiS32 lValue)
     p_stParam->eType = AI_C_eGetSetTypeBoolean;
 }
 
-/* Objet moteur d'un super-objet acteur, sinon NULL */
+/* Objet moteur d'un super-objet acteur, sinon NULL | EN: Engine object of an actor superobject, otherwise NULL */
 static tdstEngineObject *fn_p_stActorOf(HIE_tdstSuperObject *hSO)
 {
     return hSO->ulTypeOfLinkedObject == HIE_C_ulActor ? M_hEngineObject(hSO) : NULL;
 }
 
 /* 0x39de0 — range dans a4_hActors (4 places, remises à zéro) les personnages principaux actifs (bit 2 de l'octet
- * +0x29 des données standard) ; rend leur nombre */
+ * +0x29 des données standard) ; rend leur nombre
+ * EN: stores into a4_hActors (4 slots, zeroed) the active main characters (bit 2 of byte
+ * +0x29 of the standard data); returns their number */
 ubiS32 fn_iGetActiveMainActors(HIE_tdstSuperObject **a4_hActors)
 {
     HIE_tdstSuperObject **p_hOut = a4_hActors;
@@ -55,7 +59,9 @@ ubiS32 fn_iGetActiveMainActors(HIE_tdstSuperObject **a4_hActors)
 }
 
 /* 0x39c40 — personnages principaux actifs (110) : chacun des 4 est rangé dans la variable de conception donnée
- * (de soi-même ou d'un perso donné) si sa lecture réussit ; rend leur nombre */
+ * (de soi-même ou d'un perso donné) si sa lecture réussit ; rend leur nombre
+ * EN: active main characters (110): each of the 4 is stored into the given design variable
+ * (of oneself or of a given character) if reading it succeeds; returns their number */
 tdstNodeInterpret *fn_p_st_GetActiveMainActors(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                tdstGetSetParam *p_stParam)
 {
@@ -92,7 +98,8 @@ tdstNodeInterpret *fn_p_st_GetActiveMainActors(HIE_tdstSuperObject *hSO, tdstNod
     return p_stNode;
 }
 
-/* 0x39f00 — multijoueur : nombre de joueurs (107), nombre maximal (108), fenêtre du joueur donné (109) */
+/* 0x39f00 — multijoueur : nombre de joueurs (107), nombre maximal (108), fenêtre du joueur donné (109)
+ * EN: multiplayer: number of players (107), maximum number (108), window of the given player (109) */
 tdstNodeInterpret *fn_p_st_MultiPlayerFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                tdstGetSetParam *p_stParam)
 {
@@ -114,7 +121,9 @@ tdstNodeInterpret *fn_p_st_MultiPlayerFunction(HIE_tdstSuperObject *hSO, tdstNod
 }
 
 /* 0x3a030 — réinitialise l'IA de chaque acteur de la hiérarchie (l'original déroule la récursion sur quatre
- * niveaux ; le frère suivant est lu avant de descendre dans un fils) */
+ * niveaux ; le frère suivant est lu avant de descendre dans un fils)
+ * EN: reinitializes the AI of every actor of the hierarchy (the original unrolls the recursion over four
+ * levels; the next sibling is read before descending into a child) */
 void fn_vReinitActors(HIE_tdstSuperObject *hSO)
 {
     HIE_tdstSuperObject *hChild;
@@ -144,7 +153,9 @@ void fn_vReInitAllDynamicActors(void)
 }
 
 /* 0x3a500 — bit n (0 à 31) du masque d'affichage du super-objet donné ; -1 si pas de super-objet ou n hors
- * limites */
+ * limites
+ * EN: bit n (0 to 31) of the display mask of the given superobject; -1 if no superobject or n out of
+ * bounds */
 tdstNodeInterpret *fn_p_st_SPO_GetDrawFlag(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                            tdstGetSetParam *p_stParam)
 {
@@ -163,7 +174,7 @@ tdstNodeInterpret *fn_p_st_SPO_GetDrawFlag(HIE_tdstSuperObject *hSO, tdstNodeInt
     return p_stNode;
 }
 
-/* Composante de couleur ramenée dans [0, 100] */
+/* Composante de couleur ramenée dans [0, 100] | EN: Color component brought into [0, 100] */
 static ubiS32 fn_lClampColorComponent(ubiS32 lValue)
 {
     if (lValue < 0)
@@ -174,7 +185,9 @@ static ubiS32 fn_lClampColorComponent(ubiS32 lValue)
 }
 
 /* 0x3aba0 — somme de deux couleurs (4 composantes d'un octet, dans l'ordre de la mémoire), chaque somme
- * ramenée dans [0, 100]. Les composantes 1 et 2 du second terme sont croisées dans l'original (gardé). */
+ * ramenée dans [0, 100]. Les composantes 1 et 2 du second terme sont croisées dans l'original (gardé).
+ * EN: sum of two colors (4 one-byte components, in memory order), each sum
+ * brought into [0, 100]. Components 1 and 2 of the second term are crossed in the original (kept). */
 ubiS32 fn_lAddColor(ubiS32 lColorA, ubiS32 lColorB)
 {
     AI_tdstColor stA, stB, stSum;
@@ -190,7 +203,7 @@ ubiS32 fn_lAddColor(ubiS32 lColorA, ubiS32 lColorB)
     return lSum;
 }
 
-/* Valeur entière d'un paramètre : un réel est tronqué */
+/* Valeur entière d'un paramètre : un réel est tronqué | EN: Integer value of a parameter: a float is truncated */
 static ubiS32 fn_lGetParamAsInteger(tdstGetSetParam *p_stParam)
 {
     if (p_stParam->eType == AI_C_eGetSetTypeReal)
@@ -198,7 +211,8 @@ static ubiS32 fn_lGetParamAsInteger(tdstGetSetParam *p_stParam)
     return p_stParam->uParam.lValue;
 }
 
-/* Composante ramenée dans [0, 100], le dépassement testé d'abord */
+/* Composante ramenée dans [0, 100], le dépassement testé d'abord
+ * EN: Component brought into [0, 100], overflow tested first */
 static ubiU8 fn_ucColorComponentOfParam(tdstGetSetParam *p_stParam)
 {
     ubiS32 lValue = fn_lGetParamAsInteger(p_stParam);
@@ -213,7 +227,9 @@ static ubiU8 fn_ucColorComponentOfParam(tdstGetSetParam *p_stParam)
 #define M_ParamColor(p_stParam) ((AI_tdstColor *)&(p_stParam)->uParam)
 
 /* 0x3a620 — couleurs : somme de deux couleurs (87), ajout à une composante (88 à 91), couleur RVBA (92) ou RVB
- * (93) à partir de ses composantes, lecture d'une composante (94 à 97) */
+ * (93) à partir de ses composantes, lecture d'une composante (94 à 97)
+ * EN: colors: sum of two colors (87), addition to a component (88 to 91), RGBA (92) or RGB
+ * (93) color from its components, reading of a component (94 to 97) */
 tdstNodeInterpret *fn_p_stColorFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                         tdstGetSetParam *p_stParam)
 {

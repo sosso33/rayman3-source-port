@@ -10,6 +10,17 @@ inventory.py JOURNAL_DE_LIEN : classe les symboles non définis d'une édition d
   portage     R3_… (src/platform/r3_port.h) ;
   autre       le reste (à examiner).
 Écrit build/native_inventory.tsv et affiche le bilan.
+
+EN: inventory.py LINK_LOG: classifies the undefined symbols of a native link of all of src/
+(clang arm64, see docs/portage_natif.md, « Squelette natif »). Categories:
+  globale     global variable of the original (src/*/globals.tsv): to be defined, with its initial value read
+              in the data section of the fragment;
+  fonction    game function (build/functions.tsv) not yet written in C;
+  système     import of the fragment (Mac libraries, Win32 services imitated by the port, C++ of the port
+              libraries) not provided by the host C library;
+  portage     R3_… (src/platform/r3_port.h);
+  autre       the rest (to examine).
+Writes build/native_inventory.tsv and prints the report.
 """
 import glob, os, re, sys, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -66,7 +77,8 @@ for cat in ("fonction", "système", "portage", "autre"):
 
 
 def family(name):
-    """Famille d'une fonction du jeu non écrite : bibliothèque à lier, couche du portage, ou logique du jeu."""
+    """Famille d'une fonction du jeu non écrite : bibliothèque à lier, couche du portage, ou logique du jeu.
+    EN: Family of an unwritten game function: library to link, port layer, or game logic."""
     if re.match(r"(png|jpeg)_", name):
         return "bibliothèque (libpng, libjpeg : à lier, pas à décompiler)"
     if (re.match(r"(SND_|mfn_|fs_|f_|fv_)", name) or "usnd" in name or "Sound" in name or "Jingle" in name

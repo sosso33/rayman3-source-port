@@ -1,12 +1,14 @@
 /*
  * procedures.c — méta-actions (actions bloquantes des scripts) et procédures de l'IA : son.
  * Une procédure fn_p_stXxx(hSO, p_stNode) rend le nœud qui suit ses arguments.
+ * EN: procedures.c — AI meta-actions (blocking script actions) and procedures: sound.
+ * A procedure fn_p_stXxx(hSO, p_stNode) returns the node that follows its arguments.
  */
 #include "ai_fn1.h"
 
 #define M_ProcId(p_stNode) ((p_stNode)[-1].lParam)
 
-/* Résultats d'une méta-action (supposés) */
+/* Résultats d'une méta-action (supposés) | EN: Results of a meta-action (assumed) */
 #define AI_C_ucMetaActionContinue 1
 #define AI_C_ucMetaActionEnd 4
 
@@ -19,7 +21,7 @@ extern ubiS32 GAM_g_lSoundLineMusic;
 extern ubiS32 GAM_g_lSoundLineAmbiance;
 extern ubiS32 GAM_g_lSoundLineMenu;
 
-/* Valeur réelle d'un paramètre : un entier est converti */
+/* Valeur réelle d'un paramètre : un entier est converti | EN: Float value of a parameter: an integer is converted */
 static MTH_tdxReal fn_xGetParamAsReal(tdstGetSetParam *p_stParam)
 {
     if (p_stParam->eType == AI_C_eGetSetTypeReal)
@@ -27,7 +29,8 @@ static MTH_tdxReal fn_xGetParamAsReal(tdstGetSetParam *p_stParam)
     return (MTH_tdxReal)p_stParam->uParam.lValue;
 }
 
-/* 0x4b8f0 — attente figée : jusqu'à l'instant rangé dans le paramètre 0 de l'action */
+/* 0x4b8f0 — attente figée : jusqu'à l'instant rangé dans le paramètre 0 de l'action
+ * EN: frozen wait: until the instant stored in parameter 0 of the action */
 ubiU8 fn_ucFrozenWait(HIE_tdstSuperObject *hSO)
 {
     ubiS32 lEnd = fn_lGetActionParamlValue(0, hSO);
@@ -36,7 +39,8 @@ ubiU8 fn_ucFrozenWait(HIE_tdstSuperObject *hSO)
                                                                        : AI_C_ucMetaActionEnd;
 }
 
-/* 0x4b970 — début de l'attente figée : le paramètre 0 (durée) devient l'instant de fin */
+/* 0x4b970 — début de l'attente figée : le paramètre 0 (durée) devient l'instant de fin
+ * EN: start of the frozen wait: parameter 0 (duration) becomes the end instant */
 tdstNodeInterpret *fn_p_stFrozenWaitInit(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstNodeInterpret *p_stNext = fn_p_stDefaultActionInit(hSO, p_stNode);
@@ -59,7 +63,9 @@ ubiU8 fn_ucWaitEndOfAction(HIE_tdstSuperObject *hSO)
 }
 
 /* 0x4bb20 — exécution d'une action : finie si l'état n'a pas pu être posé (paramètre 0 nul), si l'action
- * courante n'est plus celle demandée (paramètre 1), ou à la fin de l'action */
+ * courante n'est plus celle demandée (paramètre 1), ou à la fin de l'action
+ * EN: execution of an action: finished if the state could not be set (parameter 0 zero), if the current
+ * action is no longer the requested one (parameter 1), or at the end of the action */
 ubiU8 fn_ucExecuteAction(HIE_tdstSuperObject *hSO)
 {
     void *hState = fn_xGetActionParamStateValue(1, hSO);
@@ -72,7 +78,9 @@ ubiU8 fn_ucExecuteAction(HIE_tdstSuperObject *hSO)
 }
 
 /* 0x4bbf0 — début de l'exécution d'une action (1 ; 2 : avec le paramètre 1 de l'action) : l'état du paramètre 0
- * est posé, le succès rangé dans le paramètre 0, l'état dans le paramètre 1 */
+ * est posé, le succès rangé dans le paramètre 0, l'état dans le paramètre 1
+ * EN: start of the execution of an action (1; 2: with parameter 1 of the action): the state of parameter 0
+ * is set, success stored in parameter 0, the state in parameter 1 */
 tdstNodeInterpret *fn_p_stExecuteActionInit(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eMetaActionId = p_stNode[-1].lParam;
@@ -110,7 +118,8 @@ char *szGetMetaActionTypeInParamFromId(ubiS32 eMetaActionId)
     return AI_g_a_stMetaActionTable[eMetaActionId].szTypeInParam;
 }
 
-/* 0x4bf70 — réverbération PS2 (814) : sans objet ici, les arguments sont évalués */
+/* 0x4bf70 — réverbération PS2 (814) : sans objet ici, les arguments sont évalués
+ * EN: PS2 reverb (814): not applicable here, the arguments are evaluated */
 tdstNodeInterpret *fn_p_stSoundProcedurePS2SetReverbOn(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);
@@ -123,7 +132,8 @@ tdstNodeInterpret *fn_p_stSoundProcedurePS2SetReverbOn(HIE_tdstSuperObject *hSO,
     return p_stNode;
 }
 
-/* 0x4c050 — changement de réverbération PS2 (813) : sans objet ici, les arguments sont évalués */
+/* 0x4c050 — changement de réverbération PS2 (813) : sans objet ici, les arguments sont évalués
+ * EN: PS2 reverb change (813): not applicable here, the arguments are evaluated */
 tdstNodeInterpret *fn_p_stSoundProcedurePS2ChangeReverb(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);
@@ -137,13 +147,14 @@ tdstNodeInterpret *fn_p_stSoundProcedurePS2ChangeReverb(HIE_tdstSuperObject *hSO
     return p_stNode;
 }
 
-/* 0x4d620 — « ultra-opérateur » de la procédure */
+/* 0x4d620 — « ultra-opérateur » de la procédure | EN: "ultra-operator" of the procedure */
 ubiU8 fn_ucGetProcedureUltraOperator(ubiS32 eProcId)
 {
     return AI_g_a_stProcedureTable[eProcId].ucFlags;
 }
 
-/* 0x4c260 — canal des lèvres : libère le canal donné (777) ou celui de la famille du perso (778, sauf -1) */
+/* 0x4c260 — canal des lèvres : libère le canal donné (777) ou celui de la famille du perso (778, sauf -1)
+ * EN: lip channel: releases the given channel (777) or that of the character's family (778, unless -1) */
 tdstNodeInterpret *fn_p_stLipsChannelControl(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);
@@ -170,6 +181,8 @@ tdstNodeInterpret *fn_p_stLipsChannelControl(HIE_tdstSuperObject *hSO, tdstNodeI
 }
 
 /* 0x4c3b0 — mémorise le dernier événement sonore d'ambiance dans l'emplacement donné (810), ou le rejoue
+ * (811)
+ * EN: memorizes the last ambience sound event in the given slot (810), or replays it
  * (811) */
 tdstNodeInterpret *fn_p_stSaveCurrentSoundRequest(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
@@ -195,7 +208,9 @@ tdstNodeInterpret *fn_p_stSaveCurrentSoundRequest(HIE_tdstSuperObject *hSO, tdst
 }
 
 /* 0x4c4d0 — distances d'atténuation (saturation, fond ; réels convertis en virgule fixe 16.16) : du son du perso
- * (808) ou par défaut (809) */
+ * (808) ou par défaut (809)
+ * EN: attenuation distances (saturation, background; floats converted to 16.16 fixed point): of the character's
+ * sound (808) or the default ones (809) */
 tdstNodeInterpret *fn_p_stSetRollOffDistances(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);
@@ -230,7 +245,8 @@ tdstNodeInterpret *fn_p_stSetRollOffDistances(HIE_tdstSuperObject *hSO, tdstNode
     return p_stNode;
 }
 
-/* 0x4c8a0 — volume des options : bruitages (783), voix (784), musique (785), ambiance (786), menus (787) */
+/* 0x4c8a0 — volume des options : bruitages (783), voix (784), musique (785), ambiance (786), menus (787)
+ * EN: option volume: sound effects (783), voices (784), music (785), ambience (786), menus (787) */
 tdstNodeInterpret *fn_p_stSoundProcedureSetVolume(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);
@@ -249,7 +265,9 @@ tdstNodeInterpret *fn_p_stSoundProcedureSetVolume(HIE_tdstSuperObject *hSO, tdst
 }
 
 /* 0x4c9c0 — volume d'une ligne de son : bruitages (788), voix (789), musique (790), ambiance (791),
- * menus (792), sinon ligne -1 */
+ * menus (792), sinon ligne -1
+ * EN: volume of a sound line: sound effects (788), voices (789), music (790), ambience (791),
+ * menus (792), otherwise line -1 */
 tdstNodeInterpret *fn_p_stSoundProcedureChangeVolume(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);

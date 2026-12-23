@@ -8,6 +8,16 @@
  *
  * GDI : le jeu ne s'en sert que pour l'image « restauration des données » à la reprise du focus en plein écran
  * (fn_vDisplayRestoringDataBitmap) ; sans effet ici (le rendu passera par la couche de rendu).
+ *
+ * EN: port/win32_window.c — Win32 window, messages, keyboard, cursor and GDI seen by the game, served by the host
+ * interface (port/host/r3_host.h; SDL3 backend). Game-side declarations: src/platform/r3_port.h.
+ *
+ * Messages: the window and its procedure belonged to the C++ layer of the Mac port (CMacGame). Here, PeekMessageA
+ * pumps the host events and lets the game glue (port/glue/) report focus and closing into the game's
+ * structure (EngMain_g_stMainInfo); no message is returned to the game.
+ *
+ * GDI: the game only uses it for the "restoring data" image when focus returns in full screen
+ * (fn_vDisplayRestoringDataBitmap); no effect here (rendering will go through the render layer).
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -17,7 +27,7 @@
 #include "host/r3_host.h"
 #include "r3_path.h"
 
-void R3GLUE_vSyncHostState(void);     /* port/glue/r3_glue.c (côté jeu) */
+void R3GLUE_vSyncHostState(void);     /* port/glue/r3_glue.c (côté jeu) | EN: port/glue/r3_glue.c (game side) */
 
 /* ---- Messages ---- */
 typedef struct R3_MSG {               /* = src/platform/r3_port.h */
@@ -30,7 +40,8 @@ typedef struct R3_MSG {               /* = src/platform/r3_port.h */
 
 static int r3_bQuitPosted, r3_bCloseSent;
 
-/* Procédure de la fenêtre enregistrée par le jeu (RegisterClassA : fn_l_WinMain_WndProc) */
+/* Procédure de la fenêtre enregistrée par le jeu (RegisterClassA : fn_l_WinMain_WndProc)
+ * EN: Window procedure registered by the game (RegisterClassA: fn_l_WinMain_WndProc) */
 typedef int32_t (*r3_tdfnWndProc)(void *hWnd, uint32_t uiMessage, uint32_t wParam, int32_t lParam);
 static r3_tdfnWndProc r3_p_fnWndProc;
 static void *r3_hMainWnd;
@@ -41,12 +52,15 @@ uint32_t GetPrivateProfileIntA(const char *, const char *, int32_t, const char *
 int32_t WritePrivateProfileStringA(const char *, const char *, const char *, const char *);
 
 /* Pompe les événements de l'hôte. Le focus est reporté par la colle (comme le faisait CMacGame) ; la fermeture de
- * la fenêtre devient un WM_CLOSE rendu au jeu, que DispatchMessageA passe à sa procédure (fin propre). */
+ * la fenêtre devient un WM_CLOSE rendu au jeu, que DispatchMessageA passe à sa procédure (fin propre).
+ * EN: Pumps the host events. Focus is reported by the glue (as CMacGame did); closing
+ * the window becomes a WM_CLOSE returned to the game, which DispatchMessageA passes to its procedure (clean exit). */
 int32_t PeekMessageA(R3_MSG *p_stMsg, void *hWnd, uint32_t uiFilterMin, uint32_t uiFilterMax, uint32_t uiRemove)
 {
     (void)hWnd; (void)uiFilterMin; (void)uiFilterMax; (void)uiRemove;
     R3HOST_PumpEvents();
-    if (R3HOST_WindowTakeFullScreenToggle())         /* bascule de l'utilisateur : gardée pour le prochain lancement */
+    if (R3HOST_WindowTakeFullScreenToggle())         /* bascule de l'utilisateur : gardée pour le prochain lancement
+                                                      * EN: user toggle: kept for the next launch */
         WritePrivateProfileStringA("Rayman3", "FullScreen", R3HOST_WindowIsFullScreen() ? "1" : "0", R3_C_szPortPrefs);
     R3GLUE_vSyncHostState();
     if (R3HOST_IsQuitRequested() && !r3_bCloseSent) {
@@ -67,7 +81,8 @@ int32_t DispatchMessageA(const R3_MSG *p_stMsg)
     return 0;
 }
 
-/* ---- Classe et création de la fenêtre (WinMain, fn_b_WinMain_CreateMainWindow) ---- */
+/* ---- Classe et création de la fenêtre (WinMain, fn_b_WinMain_CreateMainWindow) ----
+ * EN: ---- Window class and creation (WinMain, fn_b_WinMain_CreateMainWindow) ---- */
 typedef struct R3_WNDCLASSA {         /* = src/platform/r3_port.h */
     uint32_t ulStyle;
     r3_tdfnWndProc p_fnWndProc;
@@ -99,7 +114,8 @@ void *CreateWindowExA(uint32_t ulExStyle, const char *szClassName, const char *s
         lWidth = 1024;
     if (lHeight <= 0 || lHeight == R3_CW_USEDEFAULT)
         lHeight = 768;
-    /* plein écran : réglage « FullScreen » des préférences du portage (lu aussi par le jeu, CMacGame::GetFullScreen) */
+    /* plein écran : réglage « FullScreen » des préférences du portage (lu aussi par le jeu, CMacGame::GetFullScreen)
+     * EN: full screen: "FullScreen" setting of the port preferences (also read by the game, CMacGame::GetFullScreen) */
     if (!R3HOST_WindowCreate(szWindowName ? szWindowName : "Rayman 3", lWidth, lHeight,
                              GetPrivateProfileIntA("Rayman3", "FullScreen", 0, R3_C_szPortPrefs) != 0))
         return NULL;
@@ -116,7 +132,10 @@ int R3_bQuitPosted(void) { return r3_bQuitPosted || R3HOST_IsQuitRequested(); }
 
 /* Fichier de données introuvable (appelé par le jeu en natif, src/mnc/mnc.c : MNC_fn_hOpenAreaFile). Sur PC, le jeu
  * attend le CD en boucle (fn_TestTheCDLabel) ; le portage Mac fait demander le CD par une fenêtre. Ici les données
- * sont installées : il n'y a pas de CD à attendre ; message (sortie d'erreur et boîte) puis fin du programme. */
+ * sont installées : il n'y a pas de CD à attendre ; message (sortie d'erreur et boîte) puis fin du programme.
+ * EN: Data file not found (called by the game natively, src/mnc/mnc.c: MNC_fn_hOpenAreaFile). On PC, the game
+ * waits for the CD in a loop (fn_TestTheCDLabel); the Mac port has a window ask for the CD. Here the data
+ * are installed: there is no CD to wait for; message (standard error and box) then program exit. */
 void R3_vFatalMissingDataFile(const char *szGameFile)
 {
     char szHost[R3_C_ulMaxPath], szText[2 * R3_C_ulMaxPath + 256];
@@ -138,7 +157,7 @@ int32_t MessageBoxA(void *hWnd, const char *szText, const char *szCaption, uint3
     return 1;                                     /* IDOK */
 }
 
-/* ---- Fenêtre ---- */
+/* ---- Fenêtre ---- | EN: ---- Window ---- */
 typedef struct R3_RECT {
     int32_t lLeft, lTop, lRight, lBottom;
 } R3_RECT;
@@ -171,7 +190,7 @@ int32_t GetWindowRect(void *hWnd, int32_t *a4_lRect)
 
 void *GetModuleHandleA(const char *szModule) { (void)szModule; return (void *)(intptr_t)0x400000; }
 
-/* ---- Curseur ---- */
+/* ---- Curseur ---- | EN: ---- Cursor ---- */
 int32_t GetCursorPos(int32_t *a2_lPoint)
 {
     R3HOST_MousePosition(&a2_lPoint[0], &a2_lPoint[1]);
@@ -179,7 +198,7 @@ int32_t GetCursorPos(int32_t *a2_lPoint)
 }
 int32_t SetCursorPos(int32_t lX, int32_t lY) { R3HOST_MouseWarp(lX, lY); return 1; }
 
-/* ---- Clavier : touches virtuelles (VK) ↔ codes DIK ---- */
+/* ---- Clavier : touches virtuelles (VK) ↔ codes DIK ---- | EN: ---- Keyboard: virtual keys (VK) ↔ DIK codes ---- */
 #define VK_BACK 0x08
 #define VK_TAB 0x09
 #define VK_RETURN 0x0D
@@ -194,7 +213,9 @@ int32_t SetCursorPos(int32_t lX, int32_t lY) { R3HOST_MouseWarp(lX, lY); return 
 #define VK_SCROLL 0x91
 
 /* VK d'un code DIK (MapVirtualKeyEx, type 1 : code de balayage → touche virtuelle, sans distinguer gauche et
- * droite), disposition QWERTY des codes de balayage */
+ * droite), disposition QWERTY des codes de balayage
+ * EN: VK of a DIK code (MapVirtualKeyEx, type 1: scan code → virtual key, without telling left and
+ * right apart), QWERTY layout of the scan codes */
 static uint8_t r3_a256_ucVkOfDik[256];
 
 static void r3_vInitVkTable(void)
@@ -239,12 +260,13 @@ static void r3_vInitVkTable(void)
     t[0x3A] = VK_CAPITAL;
     t[0x45] = VK_NUMLOCK;
     t[0x46] = VK_SCROLL;
-    t[0x47] = 0x24; t[0x48] = 0x26; t[0x49] = 0x21;   /* pavé sans verrouillage : début, haut, page haut */
+    t[0x47] = 0x24; t[0x48] = 0x26; t[0x49] = 0x21;   /* pavé sans verrouillage : début, haut, page haut
+                                                       * EN: keypad with Num Lock off: home, up, page up */
     t[0x4A] = 0x6D;                               /* VK_SUBTRACT */
-    t[0x4B] = 0x25; t[0x4C] = 0x0C; t[0x4D] = 0x27;   /* gauche, VK_CLEAR, droite */
+    t[0x4B] = 0x25; t[0x4C] = 0x0C; t[0x4D] = 0x27;   /* gauche, VK_CLEAR, droite | EN: left, VK_CLEAR, right */
     t[0x4E] = 0x6B;                               /* VK_ADD */
-    t[0x4F] = 0x23; t[0x50] = 0x28; t[0x51] = 0x22;   /* fin, bas, page bas */
-    t[0x52] = 0x2D; t[0x53] = 0x2E;                   /* insertion, suppression */
+    t[0x4F] = 0x23; t[0x50] = 0x28; t[0x51] = 0x22;   /* fin, bas, page bas | EN: end, down, page down */
+    t[0x52] = 0x2D; t[0x53] = 0x2E;                   /* insertion, suppression | EN: insert, delete */
     t[0x56] = 0xE2;                               /* VK_OEM_102 */
     t[0x9C] = VK_RETURN;
     t[0x9D] = VK_CONTROL;
@@ -270,7 +292,8 @@ uint32_t MapVirtualKeyExA(uint32_t ulCode, uint32_t ulMapType, void *hKeyboardLa
     return 0;
 }
 
-/* Une touche virtuelle est enfoncée si l'une des touches DIK qui la produisent l'est. */
+/* Une touche virtuelle est enfoncée si l'une des touches DIK qui la produisent l'est.
+ * EN: A virtual key is down if one of the DIK keys that produce it is. */
 static int r3_bVkDown(int32_t lVk)
 {
     r3_vInitVkTable();
@@ -288,12 +311,14 @@ int16_t GetKeyState(int32_t lVirtualKey)
     int16_t w = r3_bVkDown(lVirtualKey) ? (int16_t)0x8000 : 0;
     R3HOST_LockState(&bCaps, &bNum);
     if ((lVirtualKey == VK_CAPITAL && bCaps) || (lVirtualKey == VK_NUMLOCK && bNum))
-        w |= 1;                                   /* bit de basculement */
+        w |= 1;                                   /* bit de basculement | EN: toggle bit */
     return w;
 }
 
 /* ToAsciiEx : caractère de la touche (code DIK ulScanCode) d'après la disposition de l'hôte ; Maj (et le
- * verrouillage des majuscules pour les lettres) d'après l'état de touches passé par le jeu. */
+ * verrouillage des majuscules pour les lettres) d'après l'état de touches passé par le jeu.
+ * EN: ToAsciiEx: character of the key (DIK code ulScanCode) according to the host layout; Shift (and
+ * Caps Lock for letters) according to the key state passed by the game. */
 int32_t ToAsciiEx(uint32_t ulVirtualKey, uint32_t ulScanCode, const uint8_t *p_ucKeyState, uint16_t *p_uwChar,
                   uint32_t ulFlags, void *hKeyboardLayout)
 {
@@ -317,7 +342,7 @@ void *LoadKeyboardLayoutA(const char *szLayoutName, uint32_t ulFlags)
     return (void *)(intptr_t)0x04090409;
 }
 
-/* ---- GDI (image de restauration : sans effet) ---- */
+/* ---- GDI (image de restauration : sans effet) ---- | EN: ---- GDI (restore image: no effect) ---- */
 typedef struct R3_PAINTSTRUCT {
     void *hDC;
     int32_t bErase;
@@ -356,6 +381,7 @@ int32_t GetObjectA(void *hObject, int32_t lSize, void *p_vObject)
 {
     (void)hObject;
     if (p_vObject && lSize > 0)
-        memset(p_vObject, 0, (size_t)lSize);     /* BITMAP vide : l'appelant ne dessine rien */
+        memset(p_vObject, 0, (size_t)lSize);     /* BITMAP vide : l'appelant ne dessine rien
+                                                  * EN: empty BITMAP: the caller draws nothing */
     return 0;
 }

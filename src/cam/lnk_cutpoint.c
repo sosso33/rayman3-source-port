@@ -2,17 +2,23 @@
  * lnk_cutpoint.c — liens entre deux persos (module LNK) : gestion des points de coupure (insertion, suppression,
  * lissage d'un point, découpe d'un segment qui traverse un obstacle). Rangé dans src/cam (lot « cameras » de la
  * vague 7) ; à déplacer dans src/lnk ou à côté de src/ai_interp/link.c. LNK_tdstLinkActor : src/lnk/lnk.h.
+ *
+ * EN: lnk_cutpoint.c — links between two characters (LNK module): management of cut points (insertion, removal,
+ * smoothing of a point, splitting of a segment that crosses an obstacle). Filed in src/cam ("cameras" batch
+ * of wave 7); to be moved to src/lnk or next to src/ai_interp/link.c. LNK_tdstLinkActor: src/lnk/lnk.h.
  */
 #include "../lnk/lnk.h"
 #include "../platform/r3_port.h"
 #include <stdint.h>
 
-/* Lancer de rayon de l'IA (fn_vComputeCollideResult ; globales de src/ai_interp et src/ai_fn2) */
+/* Lancer de rayon de l'IA (fn_vComputeCollideResult ; globales de src/ai_interp et src/ai_fn2)
+ * EN: AI ray cast (fn_vComputeCollideResult; globals of src/ai_interp and src/ai_fn2) */
 extern MTH3D_tdstVector AI_g_stCollideRayOrigin;
 extern MTH3D_tdstVector AI_g_stCollideRayDirection;
 extern ubiU32 AI_g_ulCollideRayFlags;
 extern ubiU32 AI_g_ulCollideRayTime;
-extern HIE_tdstSuperObject *AI_g_ulCollideRayResultB; /* super-objet touché par le rayon (supposé) */
+extern HIE_tdstSuperObject *AI_g_ulCollideRayResultB; /* super-objet touché par le rayon (supposé)
+                                                       * EN: superobject hit by the ray (assumed) */
 extern MTH3D_tdstVector AI_g_stCollideRayNormal;
 extern MTH3D_tdstVector CSH_g_stObstacleNormal;
 extern MTH3D_tdstVector LNK_g_stDefaultCutPoint;
@@ -24,7 +30,7 @@ void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *
 void fn_InsertCutPoint(LNK_tdstLinkActor *p_stActor, MTH3D_tdstVector *p_stPosition, MTH3D_tdstVector *p_stDirection,
                        MTH3D_tdstVector *p_stSpeed, int iIndex);
 
-/* Événements réseau (LinkNetEventType) */
+/* Événements réseau (LinkNetEventType) | EN: Network events (LinkNetEventType) */
 #define LNK_C_eNetEventInsertPosition 100
 #define LNK_C_eNetEventInsertDirection 101
 #define LNK_C_eNetEventInsertSpeed 102
@@ -33,14 +39,18 @@ void fn_InsertCutPoint(LNK_tdstLinkActor *p_stActor, MTH3D_tdstVector *p_stPosit
 #define LNK_C_lStateReverse 3
 #define LNK_C_ulParticleType 45
 #define LNK_C_xParticleSize 4.0f
-#define LNK_C_ucMaxCutPoints 100          /* capacité de a_stCutPoints */
-#define LNK_C_ulRayFlagsCut 2            /* drapeaux du rayon de fn_CheckNewCutPoint (rôle inconnu) */
-#define LNK_C_xMinInsertDistance 0.001   /* distance minimale à chaque voisin pour insérer un point */
-#define LNK_C_xBendThreshold 0.125f      /* somme des cosinus au-delà de laquelle le point avance avec sa vitesse */
+#define LNK_C_ucMaxCutPoints 100          /* capacité de a_stCutPoints | EN: capacity of a_stCutPoints */
+#define LNK_C_ulRayFlagsCut 2            /* drapeaux du rayon de fn_CheckNewCutPoint (rôle inconnu)
+                                          * EN: ray flags of fn_CheckNewCutPoint (unknown role) */
+#define LNK_C_xMinInsertDistance 0.001   /* distance minimale à chaque voisin pour insérer un point
+                                          * EN: minimum distance to each neighbor to insert a point */
+#define LNK_C_xBendThreshold 0.125f      /* somme des cosinus au-delà de laquelle le point avance avec sa vitesse
+                                          * EN: sum of cosines beyond which the point advances with its speed */
 #define LNK_C_xSpeedStep 0.5f
 #define LNK_C_xSmoothFactor 0.33329999446868896f   /* 0x3eaaa64c */
 
-/* Vecteur nul au sens du bit de signe près (±0 sur les trois composantes) */
+/* Vecteur nul au sens du bit de signe près (±0 sur les trois composantes)
+ * EN: Zero vector up to the sign bit (±0 on all three components) */
 static int LNK_fn_bIsNullVector(const MTH3D_tdstVector *p_stV)
 {
     return (R3_FloatBits(p_stV->xX) & 0x7fffffffu) == 0 && (R3_FloatBits(p_stV->xY) & 0x7fffffffu) == 0
@@ -54,7 +64,8 @@ static void LNK_fn_vCopyVector(MTH3D_tdstVector *p_stDst, const MTH3D_tdstVector
     R3_CopyWord(&p_stDst->xZ, &p_stSrc->xZ);
 }
 
-/* Prépare le lancer de rayon (origine, direction, drapeaux, heure) puis le lance depuis le perso du lien */
+/* Prépare le lancer de rayon (origine, direction, drapeaux, heure) puis le lance depuis le perso du lien
+ * EN: Prepares the ray cast (origin, direction, flags, time) then casts it from the link's character */
 static void LNK_fn_vCastRay(LNK_tdstLinkActor *p_stActor, MTH_tdxReal xDX, MTH_tdxReal xDY, MTH_tdxReal xDZ,
                             ubiU32 ulFlags)
 {
@@ -68,7 +79,9 @@ static void LNK_fn_vCastRay(LNK_tdstLinkActor *p_stActor, MTH_tdxReal xDX, MTH_t
 }
 
 /* 0x91a60 — retire les points de coupure ucFrom … ucTo (événement réseau pour chacun), décale la suite et remet
- * à zéro la position du premier emplacement libéré */
+ * à zéro la position du premier emplacement libéré
+ * EN: removes cut points ucFrom … ucTo (network event for each), shifts the following ones and resets the
+ * position of the first freed slot */
 void fn_DeleteCutPoint(LNK_tdstLinkActor *p_stActor, ubiU8 ucFrom, ubiU8 ucTo)
 {
     LNK_tdstCutPoint *a_stCut = p_stActor->a_stCutPoints;
@@ -89,7 +102,8 @@ void fn_DeleteCutPoint(LNK_tdstLinkActor *p_stActor, ubiU8 ucFrom, ubiU8 ucTo)
     a_stCut[p_stActor->ucNbCutPoints].stPosition.xZ = 0.0f;
 }
 
-/* Distance de p_stA au point de coupure (racine de la bibliothèque, ramenée en simple précision) */
+/* Distance de p_stA au point de coupure (racine de la bibliothèque, ramenée en simple précision)
+ * EN: Distance from p_stA to the cut point (library square root, brought back to single precision) */
 static MTH_tdxReal LNK_fn_xDistance(const MTH3D_tdstVector *p_stA, const MTH3D_tdstVector *p_stB)
 {
     MTH_tdxReal xDX = p_stA->xX - p_stB->xX;
@@ -108,7 +122,9 @@ static void LNK_fn_vSetCutPoint(LNK_tdstCutPoint *p_stCut, MTH3D_tdstVector *p_s
 }
 
 /* 0x91bb0 — insère un point de coupure au rang iIndex (en fin de liste, ou entre deux points s'il n'est pas
- * confondu avec l'un d'eux) et envoie position, direction et vitesse sur le réseau */
+ * confondu avec l'un d'eux) et envoie position, direction et vitesse sur le réseau
+ * EN: inserts a cut point at rank iIndex (at the end of the list, or between two points if it does not
+ * coincide with one of them) and sends position, direction and speed over the network */
 void fn_InsertCutPoint(LNK_tdstLinkActor *p_stActor, MTH3D_tdstVector *p_stPosition, MTH3D_tdstVector *p_stDirection,
                        MTH3D_tdstVector *p_stSpeed, int iIndex)
 {
@@ -128,7 +144,9 @@ void fn_InsertCutPoint(LNK_tdstLinkActor *p_stActor, MTH3D_tdstVector *p_stPosit
                 bInsert = LNK_fn_xDistance(p_stPosition, &a_stCut[iIndex].stPosition) > LNK_C_xMinInsertDistance;
             if (bInsert) {
                 /* sic : compteur sur 8 bits ; avec iIndex == 0 il repasse de 0 à 255 et la boucle ne finit pas
-                 * (décalage au-delà du tableau) : le premier point n'est sans doute jamais inséré ainsi */
+                 * (décalage au-delà du tableau) : le premier point n'est sans doute jamais inséré ainsi
+                 * EN: sic: 8-bit counter; with iIndex == 0 it wraps from 0 to 255 and the loop does not end
+                 * (shift past the array): the first point is probably never inserted this way */
                 for (i = (ubiU8)(p_stActor->ucNbCutPoints - 1); !(i < iIndex); i--)
                     R3_MemMove(&a_stCut[i + 1], &a_stCut[i], sizeof(LNK_tdstCutPoint));
                 LNK_fn_vSetCutPoint(&a_stCut[iIndex], p_stPosition, p_stDirection, p_stSpeed);
@@ -146,13 +164,18 @@ void fn_InsertCutPoint(LNK_tdstLinkActor *p_stActor, MTH3D_tdstVector *p_stPosit
 /* 0x90a00 — lisse le point de coupure uwIndex + 1 entre ses voisins : s'il a une vitesse et que le lien y est
  * assez plié (somme des cosinus entre la vitesse et les directions des voisins), il avance d'une demi-vitesse
  * dans un sens ou dans l'autre, sauf obstacle ; puis, si ses deux voisins se voient, il est rapproché du milieu
- * de leur segment, sauf obstacle sur sa direction */
+ * de leur segment, sauf obstacle sur sa direction
+ * EN: smooths cut point uwIndex + 1 between its neighbors: if it has a speed and the link is bent enough there
+ * (sum of cosines between the speed and the directions of the neighbors), it advances by half the speed one
+ * way or the other, unless there is an obstacle; then, if its two neighbors see each other, it is moved
+ * toward the middle of their segment, unless there is an obstacle in its direction */
 void fn_MoveCutPoint(LNK_tdstLinkActor *p_stActor, ubiU16 uwIndex)
 {
     LNK_tdstCutPoint *p_stPrev = &p_stActor->a_stCutPoints[uwIndex];
     LNK_tdstCutPoint *p_stCut = &p_stActor->a_stCutPoints[uwIndex + 1];
     LNK_tdstCutPoint *p_stNext = &p_stActor->a_stCutPoints[uwIndex + 2];
-    MTH3D_tdstVector stNew = { 0.0f, 0.0f, 0.0f };   /* lu seulement s'il a été calculé */
+    MTH3D_tdstVector stNew = { 0.0f, 0.0f, 0.0f };   /* lu seulement s'il a été calculé
+                                                      * EN: read only if it was computed */
     ubiS32 bMoved = 0;
     MTH_tdxReal xDX, xDY, xDZ, xInv, xDot;
 
@@ -189,7 +212,7 @@ void fn_MoveCutPoint(LNK_tdstLinkActor *p_stActor, ubiU16 uwIndex)
         }
     }
 
-    /* les deux voisins se voient-ils ? */
+    /* les deux voisins se voient-ils ? | EN: do the two neighbors see each other? */
     LNK_fn_vCopyVector(&AI_g_stCollideRayOrigin, &p_stNext->stPosition);
     LNK_fn_vCastRay(p_stActor, p_stPrev->stPosition.xX - p_stNext->stPosition.xX,
                     p_stPrev->stPosition.xY - p_stNext->stPosition.xY,
@@ -207,7 +230,8 @@ void fn_MoveCutPoint(LNK_tdstLinkActor *p_stActor, ubiU16 uwIndex)
                                      * (((p_stPrev->stPosition.xY - p_stPos->xY) + p_stNext->stPosition.xY) - p_stPos->xY);
         stNew.xZ = p_stPos->xZ + LNK_C_xSmoothFactor
                                      * (((p_stPrev->stPosition.xZ - p_stPos->xZ) + p_stNext->stPosition.xZ) - p_stPos->xZ);
-        /* rayon de part et d'autre du point le long de sa direction */
+        /* rayon de part et d'autre du point le long de sa direction
+         * EN: ray on either side of the point along its direction */
         stA.xX = p_stPos->xX + p_stDir->xX;
         stA.xY = p_stPos->xY + p_stDir->xY;
         stA.xZ = p_stPos->xZ + p_stDir->xZ;
@@ -224,7 +248,11 @@ void fn_MoveCutPoint(LNK_tdstLinkActor *p_stActor, ubiU16 uwIndex)
 /* 0x91260 — le segment uwIndex → uwIndex + 1 traverse-t-il un obstacle (autre que les deux extrémités du lien) ?
  * Lien droit : particule et retour. Sinon un point de coupure est inséré au rang uwIndex + 1, au point de
  * contact écarté de l'obstacle (contact unique), ou entre les deux contacts aller et retour (direction
- * moyenne des deux obstacles, ou leur produit vectoriel quand elles s'annulent) */
+ * moyenne des deux obstacles, ou leur produit vectoriel quand elles s'annulent)
+ * EN: does segment uwIndex → uwIndex + 1 cross an obstacle (other than the two ends of the link)?
+ * Straight link: particle and return. Otherwise a cut point is inserted at rank uwIndex + 1, at the contact
+ * point moved away from the obstacle (single contact), or between the forward and return contacts (mean
+ * direction of the two obstacles, or their cross product when they cancel out) */
 void fn_CheckNewCutPoint(LNK_tdstLinkActor *p_stActor, ubiU16 uwIndex)
 {
     LNK_tdstCutPoint *p_stCut = &p_stActor->a_stCutPoints[uwIndex];
@@ -251,7 +279,7 @@ void fn_CheckNewCutPoint(LNK_tdstLinkActor *p_stActor, ubiU16 uwIndex)
         return;
     }
 
-    /* rayon retour */
+    /* rayon retour | EN: return ray */
     lNewIndex = uwIndex + 1;
     LNK_fn_vCopyVector(&stHit1, &AI_g_stCollideRayNormal);
     LNK_fn_vCopyVector(&stNormal1, &CSH_g_stObstacleNormal);
@@ -260,7 +288,7 @@ void fn_CheckNewCutPoint(LNK_tdstLinkActor *p_stActor, ubiU16 uwIndex)
                     p_stCut->stPosition.xY - p_stNextCut->stPosition.xY,
                     p_stCut->stPosition.xZ - p_stNextCut->stPosition.xZ, LNK_C_ulRayFlagsCut);
     if (LNK_fn_bIsNullVector(&AI_g_stCollideRayNormal)) {
-        /* contact unique : point écarté de l'obstacle */
+        /* contact unique : point écarté de l'obstacle | EN: single contact: point moved away from the obstacle */
         xScale = p_stActor->xValue2c;
         stNormal1.xX = stNormal1.xX * xScale;
         stNormal1.xY = xScale * stNormal1.xY;
@@ -274,7 +302,8 @@ void fn_CheckNewCutPoint(LNK_tdstLinkActor *p_stActor, ubiU16 uwIndex)
 
     LNK_fn_vCopyVector(&stHit2, &AI_g_stCollideRayNormal);
     LNK_fn_vCopyVector(&stNormal2, &CSH_g_stObstacleNormal);
-    /* produit vectoriel des deux normales (MTH3D_M_vCrossProductVector) */
+    /* produit vectoriel des deux normales (MTH3D_M_vCrossProductVector)
+     * EN: cross product of the two normals (MTH3D_M_vCrossProductVector) */
     stCross.xX = R3_FMS(stNormal1.xY, stNormal2.xZ, stNormal1.xZ * stNormal2.xY);
     stCross.xY = R3_FMS(stNormal1.xZ, stNormal2.xX, stNormal1.xX * stNormal2.xZ);
     stCross.xZ = R3_FMS(stNormal1.xX, stNormal2.xY, stNormal1.xY * stNormal2.xX);
@@ -285,7 +314,8 @@ void fn_CheckNewCutPoint(LNK_tdstLinkActor *p_stActor, ubiU16 uwIndex)
         stCross.xY = xInv * stCross.xY;
         stCross.xZ = xInv * stCross.xZ;
     }
-    /* milieu des contacts, direction moyenne des obstacles */
+    /* milieu des contacts, direction moyenne des obstacles
+     * EN: middle of the contacts, mean direction of the obstacles */
     stPos.xX = (stHit1.xX + stHit2.xX) * LNK_C_xSpeedStep;
     stPos.xY = LNK_C_xSpeedStep * (stHit1.xY + stHit2.xY);
     stPos.xZ = LNK_C_xSpeedStep * (stHit1.xZ + stHit2.xZ);
@@ -293,7 +323,8 @@ void fn_CheckNewCutPoint(LNK_tdstLinkActor *p_stActor, ubiU16 uwIndex)
     stDir.xY = LNK_C_xSpeedStep * (stNormal1.xY + stNormal2.xY);
     stDir.xZ = LNK_C_xSpeedStep * (stNormal1.xZ + stNormal2.xZ);
     if (LNK_fn_bIsNullVector(&stDir)) {
-        /* obstacles opposés : rayon de part et d'autre du milieu, d'après les autres positions des extrémités */
+        /* obstacles opposés : rayon de part et d'autre du milieu, d'après les autres positions des extrémités
+         * EN: opposite obstacles: ray on either side of the middle, from the other positions of the ends */
         MTH_tdxReal xEX, xEY, xEZ, xRX, xRY, xRZ;
 
         xEX = ((p_stNextCut->stOtherPosition.xX - p_stCut->stPosition.xX) + p_stCut->stOtherPosition.xX)
@@ -327,7 +358,8 @@ void fn_CheckNewCutPoint(LNK_tdstLinkActor *p_stActor, ubiU16 uwIndex)
             stDir.xY = xInv * xRY;
             stDir.xZ = xInv * xRZ;
         }
-        /* les deux extrémités du segment reviennent à leur autre position */
+        /* les deux extrémités du segment reviennent à leur autre position
+         * EN: both ends of the segment return to their other position */
         LNK_fn_vCopyVector(&p_stCut->stPosition, &p_stCut->stOtherPosition);
         LNK_fn_vCopyVector(&p_stActor->a_stCutPoints[lNewIndex].stPosition,
                            &p_stActor->a_stCutPoints[lNewIndex].stOtherPosition);
@@ -345,12 +377,16 @@ void fn_CheckNewCutPoint(LNK_tdstLinkActor *p_stActor, ubiU16 uwIndex)
     fn_InsertCutPoint(p_stActor, &stPos, &stDir, &stCross, lNewIndex);
 }
 
-/* ---- Vague 11 : distance entre deux segments, suppression d'un point inutile ---- */
+/* ---- Vague 11 : distance entre deux segments, suppression d'un point inutile ----
+ * EN: ---- Wave 11: distance between two segments, removal of a useless point ---- */
 
-/* Résultat de fn_stSegmentDistance (même disposition que la vue de src/ai_interp/link.c, son appelant) */
+/* Résultat de fn_stSegmentDistance (même disposition que la vue de src/ai_interp/link.c, son appelant)
+ * EN: Result of fn_stSegmentDistance (same layout as the view in src/ai_interp/link.c, its caller) */
 typedef struct LNK_tdstSegmentDistance {
-    MTH_tdxReal xDistance;                 /* +0x00 carré de la distance ; -1 : pas de rapprochement intérieur */
-    MTH3D_tdstVector stPoint;              /* +0x04 milieu des deux points les plus proches */
+    MTH_tdxReal xDistance;                 /* +0x00 carré de la distance ; -1 : pas de rapprochement intérieur
+                                            * EN: +0x00 squared distance; -1: no interior closest approach */
+    MTH3D_tdstVector stPoint;              /* +0x04 milieu des deux points les plus proches
+                                            * EN: +0x04 middle of the two closest points */
 } LNK_tdstSegmentDistance;
 
 extern LNK_tdstSegmentDistance LNK_g_stSegmentDistance;
@@ -358,13 +394,18 @@ extern LNK_tdstSegmentDistance LNK_g_stSegmentDistance;
 LNK_tdstSegmentDistance *fn_stSegmentDistance(LNK_tdstLinkActor *p_stActor, ubiU16 uwSegA, ubiU16 uwSegB);
 ubiS32 fn_CheckDeletedCutPoint(LNK_tdstLinkActor *p_stActor, ubiS32 lIndex);
 
-#define LNK_C_xNoDistance (-1.0f)                /* segments parallèles, ou plus proches hors des segments */
+#define LNK_C_xNoDistance (-1.0f)                /* segments parallèles, ou plus proches hors des segments
+                                                  * EN: parallel segments, or closest outside the segments */
 #define LNK_C_xHalf 0.5f
-#define LNK_C_dMinSegmentLength 0.1              /* longueur (double) en dessous de laquelle le point est retiré */
+#define LNK_C_dMinSegmentLength 0.1              /* longueur (double) en dessous de laquelle le point est retiré
+                                                  * EN: length (double) below which the point is removed */
 
 /* 0x907c0 — rapprochement de deux segments du lien (points uwSegA → uwSegA + 1 et uwSegB → uwSegB + 1) :
  * paramètres s, t des points les plus proches ; s'ils sont tous deux dans [0, 1], carré de la distance et
- * milieu de ces deux points, sinon distance -1. Rend un résultat statique. */
+ * milieu de ces deux points, sinon distance -1. Rend un résultat statique.
+ * EN: closest approach of two segments of the link (points uwSegA → uwSegA + 1 and uwSegB → uwSegB + 1):
+ * parameters s, t of the closest points; if both are in [0, 1], squared distance and middle of these two
+ * points, otherwise distance -1. Returns a static result. */
 LNK_tdstSegmentDistance *fn_stSegmentDistance(LNK_tdstLinkActor *p_stActor, ubiU16 uwSegA, ubiU16 uwSegB)
 {
     LNK_tdstSegmentDistance *p_stResult = &LNK_g_stSegmentDistance;
@@ -401,7 +442,7 @@ LNK_tdstSegmentDistance *fn_stSegmentDistance(LNK_tdstLinkActor *p_stActor, ubiU
         p_stResult->xDistance = LNK_C_xNoDistance;
         return p_stResult;
     }
-    /* |W + sU - tV|² développé */
+    /* |W + sU - tV|² développé | EN: |W + sU - tV|² expanded */
     xSum = R3_FMA(-xVW, xT, R3_FMA(xT, (-xUV) * xS, xUW * xS));
     xSum = 2.0f * xSum;
     xSum = R3_FMA(xS, xUU * xS, xSum);
@@ -416,7 +457,11 @@ LNK_tdstSegmentDistance *fn_stSegmentDistance(LNK_tdstLinkActor *p_stActor, ubiU
 /* 0x90fc0 — le point lIndex + 1 est-il inutile ? Oui si l'un des segments qui le touchent mesure moins de 0,1,
  * ou si la direction du point ne revient pas en arrière (somme des cosinus avec les deux segments non
  * négative). Dans ce cas le point lIndex prend le milieu (position et direction) des points lIndex et
- * lIndex + 1, et ce dernier est retiré. */
+ * lIndex + 1, et ce dernier est retiré.
+ * EN: is point lIndex + 1 useless? Yes if one of the segments touching it is shorter than 0.1, or if the point's
+ * direction does not turn back (sum of the cosines with both segments non-negative). In that case point
+ * lIndex takes the middle (position and direction) of points lIndex and lIndex + 1, and the latter is
+ * removed. */
 ubiS32 fn_CheckDeletedCutPoint(LNK_tdstLinkActor *p_stActor, ubiS32 lIndex)
 {
     LNK_tdstCutPoint *p_stCut = &p_stActor->a_stCutPoints[lIndex];

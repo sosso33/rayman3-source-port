@@ -8,6 +8,17 @@
     xbe.py XBE func ADRESSE             désassemble une fonction jusqu'au premier ret hors des sauts internes
 
 Rien de l'exécutable n'est écrit dans le dépôt : les sorties vont où l'on veut (hors dépôt).
+
+EN: xbe.py — reading of an Xbox executable (XBE) for the study of the rendering of the 2003 Xbox version
+(read-only).
+
+    xbe.py XBE sections                 header and sections
+    xbe.py XBE strings [MIN]            ASCII strings with their virtual address
+    xbe.py XBE xrefs ADDRESS…           instructions that cite these addresses (immediates, displacements)
+    xbe.py XBE dis ADDRESS [N]          disassembles N instructions (32-bit x86, capstone)
+    xbe.py XBE func ADDRESS             disassembles a function up to the first ret outside internal jumps
+
+Nothing from the executable is written into the repo: the outputs go wherever wanted (outside the repo).
 """
 import struct
 import sys
@@ -31,6 +42,7 @@ class Xbe:
             name = d[nameaddr - self.base:].split(b'\0', 1)[0].decode('latin-1')
             self.sections.append((name, va, vsz, raw, rsz, flags))
         # adresse d'entrée chiffrée (XOR débogage ou détail) : on tente les deux clés connues
+        # EN: encrypted entry address (XOR debug or retail): both known keys are tried
         self.entry = None
         for key in (0xA8FC57AB, 0x94859D4B):
             e = self.entry_raw ^ key
@@ -101,6 +113,7 @@ def cmd_xrefs(x, args):
         n, va, vsz, raw, rsz, fl = s
         code = x.data[raw:raw + rsz]
         # balayage linéaire ; resynchronisation octet par octet si capstone échoue
+        # EN: linear sweep; byte-by-byte resynchronization if capstone fails
         off = 0
         while off < len(code):
             got = False

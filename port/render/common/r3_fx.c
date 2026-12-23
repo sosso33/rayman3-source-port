@@ -1,5 +1,6 @@
 /*
  * port/render/common/r3_fx.c — passes d'effets écrites sur la couche de rendu (r3_fx.h).
+ * EN: port/render/common/r3_fx.c — effect passes written on the render layer (r3_fx.h).
  */
 #include <math.h>
 #include <stdio.h>
@@ -8,7 +9,8 @@
 
 #include "r3_fx.h"
 
-/* valeurs des énumérations de Direct3D 8 gardées dans R3REN_State (r3_render.h) */
+/* valeurs des énumérations de Direct3D 8 gardées dans R3REN_State (r3_render.h)
+ * EN: values of the Direct3D 8 enumerations kept in R3REN_State (r3_render.h) */
 #define R3FX_D3DBLEND_ZERO 1
 #define R3FX_D3DBLEND_ONE 2
 #define R3FX_D3DBLEND_SRCALPHA 5
@@ -28,10 +30,10 @@
 #define R3FX_D3DTEXF_LINEAR 2
 #define R3FX_D3DPT_TRIANGLESTRIP 5
 
-/* ---- Filtre à 4 lectures ---- */
+/* ---- Filtre à 4 lectures ---- | EN: ---- 4-read filter ---- */
 typedef struct r3fx_tdstVertex {
-    float a4_fPos[4];                          /* x, y écran, z, 1/w */
-    uint32_t ulDiffuse;                        /* alpha : poids */
+    float a4_fPos[4];                          /* x, y écran, z, 1/w | EN: screen x, y, z, 1/w */
+    uint32_t ulDiffuse;                        /* alpha : poids | EN: alpha: weight */
     float a4_2_fUV[4][2];
 } r3fx_tdstVertex;
 
@@ -65,7 +67,8 @@ void R3FX_vFilter4(R3REN_Texture hSrc, uint32_t ulSrcW, uint32_t ulSrcH, uint32_
     r3fx_vQuad4(hSrc, ulSrcW, ulSrcH, ulDstW, ulDstH, a4_2_fOffset, fWeight, eBlend, 0);
 }
 
-/* quad plein écran à 4 lectures ; ucStage0Op : opération de l'étage 0 imposée (filtres de la Xbox), 0 : moyenne */
+/* quad plein écran à 4 lectures ; ucStage0Op : opération de l'étage 0 imposée (filtres de la Xbox), 0 : moyenne
+ * EN: full-screen quad with 4 reads; ucStage0Op: imposed operation of stage 0 (Xbox filters), 0: average */
 static void r3fx_vQuad4(R3REN_Texture hSrc, uint32_t ulSrcW, uint32_t ulSrcH, uint32_t ulDstW, uint32_t ulDstH,
                         const float a4_2_fOffset[4][2], float fWeight, int eBlend, uint8_t ucStage0Op)
 {
@@ -84,7 +87,7 @@ static void r3fx_vQuad4(R3REN_Texture hSrc, uint32_t ulSrcW, uint32_t ulSrcH, ui
     st.eZFunc = R3FX_D3DCMP_ALWAYS;
     st.eCullMode = R3FX_D3DCULL_NONE;
     st.eFillMode = R3FX_D3DFILL_SOLID;
-    st.ulTextureFactor = 0x40404040u;          /* 0,25 : moyenne des 4 lectures */
+    st.ulTextureFactor = 0x40404040u;          /* 0,25 : moyenne des 4 lectures | EN: 0.25: average of the 4 reads */
     for (i = 0; i < 4; i++) {
         R3REN_Stage *s = &st.a_stStage[i];
         s->eColorOp = i == 0 ? R3FX_D3DTOP_MODULATE : R3FX_D3DTOP_MULTIPLYADD;
@@ -109,7 +112,8 @@ static void r3fx_vQuad4(R3REN_Texture hSrc, uint32_t ulSrcW, uint32_t ulSrcH, ui
     ulAlpha = (uint32_t)(fWeight * 255.0f + 0.5f);
     if (ulAlpha > 255)
         ulAlpha = 255;
-    for (v = 0; v < 4; v++) {                  /* bande : (0,0) (1,0) (0,1) (1,1) */
+    for (v = 0; v < 4; v++) {                  /* bande : (0,0) (1,0) (0,1) (1,1)
+                                                * EN: strip: (0,0) (1,0) (0,1) (1,1) */
         float fU = (float)(v & 1), fV = (float)(v >> 1);
         a4_stV[v].a4_fPos[0] = fU * (float)ulDstW - 0.5f;
         a4_stV[v].a4_fPos[1] = fV * (float)ulDstH - 0.5f;
@@ -136,7 +140,8 @@ static struct {
     R3REN_Texture hSource, a2_hQuarter[2];
     uint32_t ulW, ulH;
     int bFailed, bUsedThisFrame;
-    float fCurrent;                            /* intensité de l'image (moyenne glissante du tirage) */
+    float fCurrent;                            /* intensité de l'image (moyenne glissante du tirage)
+                                                * EN: intensity of the frame (running average of the random draw) */
     int bCurrentValid;
     float fLastIntensity, fLastAmplitude;
 } r3fx_g;
@@ -170,7 +175,8 @@ int R3FX_bGlowBeginSource(uint32_t ulBackW, uint32_t ulBackH)
     }
     R3REN_SetRenderTarget(r3fx_g.hSource);
     if (!r3fx_g.bUsedThisFrame) {
-        R3REN_Clear(1, 0, 1.0f, 0, 0, NULL);   /* couleur seulement : la profondeur est celle de la scène */
+        R3REN_Clear(1, 0, 1.0f, 0, 0, NULL);   /* couleur seulement : la profondeur est celle de la scène
+                                                * EN: color only: the depth is that of the scene */
         r3fx_g.bUsedThisFrame = 1;
     }
     return 1;
@@ -179,12 +185,15 @@ int R3FX_bGlowBeginSource(uint32_t ulBackW, uint32_t ulBackH)
 void R3FX_vGlowCompose(float fIntensity, float fAmplitude, int bPaused)
 {
     uint32_t w = r3fx_g.ulW, h = r3fx_g.ulH, qw = w / 2, qh = h / 2;
-    float kx = (float)w / 640.0f, ky = (float)h / 480.0f;   /* décalages de la Xbox (640 × 480) mis à l'échelle */
+    float kx = (float)w / 640.0f, ky = (float)h / 480.0f;   /* décalages de la Xbox (640 × 480) mis à l'échelle
+                                                             * EN: Xbox offsets (640 × 480) scaled */
     R3REN_Viewport stQ = {0, 0, 0, 0, 0.0f, 1.0f}, stFull = {0, 0, 0, 0, 0.0f, 1.0f};
     float a4_2_fDiag28[4][2], a4_2_fCross4[4][2], a4_2_fDiag14[4][2], a4_2_fCross2[4][2];
     static const float a4_2_fZero[4][2] = {{0, 0}, {0, 0}, {0, 0}, {0, 0}};
 
-    /* intensité : hors pause, moyenne de l'ancienne et d'un tirage uniforme dans [a − b, a + b] (0x6c370) */
+    /* intensité : hors pause, moyenne de l'ancienne et d'un tirage uniforme dans [a − b, a + b] (0x6c370)
+     * EN: intensity: when not paused, average of the old one and of a uniform random draw in [a − b, a + b]
+     * (0x6c370) */
     if (!r3fx_g.bCurrentValid || fIntensity != r3fx_g.fLastIntensity || fAmplitude != r3fx_g.fLastAmplitude) {
         r3fx_g.fCurrent = fIntensity;
         r3fx_g.bCurrentValid = 1;
@@ -220,21 +229,24 @@ void R3FX_vGlowCompose(float fIntensity, float fAmplitude, int bPaused)
     stFull.ulWidth = w;
     stFull.ulHeight = h;
 
-    /* passes 1 et 2 : source → quart, diagonale ±2,8 puis croix ±4 ajoutée */
+    /* passes 1 et 2 : source → quart, diagonale ±2,8 puis croix ±4 ajoutée
+     * EN: passes 1 and 2: source → quarter, ±2.8 diagonal then ±4 cross added */
     R3REN_SetRenderTarget(r3fx_g.a2_hQuarter[0]);
     R3REN_SetViewport(&stQ);
     R3FX_vFilter4(r3fx_g.hSource, w, h, qw, qh, a4_2_fDiag28, 1.0f, R3FX_REPLACE);
     R3FX_vFilter4(r3fx_g.hSource, w, h, qw, qh, a4_2_fCross4, 1.0f, R3FX_ADD);
-    /* passe 3 : la Xbox ajoute au quart son propre flou (diagonale ±1,4) × g ; ici dans le second quart */
+    /* passe 3 : la Xbox ajoute au quart son propre flou (diagonale ±1,4) × g ; ici dans le second quart
+     * EN: pass 3: the Xbox adds to the quarter its own blur (±1.4 diagonal) × g; here into the second quarter */
     R3REN_SetRenderTarget(r3fx_g.a2_hQuarter[1]);
     R3REN_SetViewport(&stQ);
     R3FX_vFilter4(r3fx_g.a2_hQuarter[0], qw, qh, qw, qh, a4_2_fZero, 1.0f, R3FX_REPLACE);
     R3FX_vFilter4(r3fx_g.a2_hQuarter[0], qw, qh, qw, qh, a4_2_fDiag14, r3fx_g.fCurrent, R3FX_ADD);
-    /* passe 4 : quart → tampon arrière, croix ±2, × g */
+    /* passe 4 : quart → tampon arrière, croix ±2, × g | EN: pass 4: quarter → back buffer, ±2 cross, × g */
     R3REN_SetRenderTarget(0);
     R3REN_SetViewport(&stFull);
     {
-        const char *szDebug = getenv("R3_FX_DEBUG");   /* mise au point : 1 source du glow, 2 quart flouté */
+        const char *szDebug = getenv("R3_FX_DEBUG");   /* mise au point : 1 source du glow, 2 quart flouté
+                                                        * EN: debugging: 1 glow source, 2 blurred quarter */
         if (szDebug != NULL && szDebug[0] == '1') {
             R3FX_vFilter4(r3fx_g.hSource, w, h, w, h, a4_2_fZero, 1.0f, R3FX_REPLACE);
             return;
@@ -247,7 +259,7 @@ void R3FX_vGlowCompose(float fIntensity, float fAmplitude, int bPaused)
     R3FX_vFilter4(r3fx_g.a2_hQuarter[1], qw, qh, w, h, a4_2_fCross2, r3fx_g.fCurrent, R3FX_ADD);
 }
 
-/* ---- Reflets flous ---- */
+/* ---- Reflets flous ---- | EN: ---- Blurred reflections ---- */
 static struct {
     R3REN_Texture hTarget;
     uint32_t ulW, ulH;
@@ -293,11 +305,13 @@ void R3FX_vMirrorEnd(void)
     R3FX_vFilter4(r3fx_m.hTarget, w, h, w, h, a4_2_fTaps, 1.0f, R3FX_REPLACE);
 }
 
-/* ---- Copie de l'image (gouttes, filtres) ---- */
+/* ---- Copie de l'image (gouttes, filtres) ---- | EN: ---- Copy of the image (drops, filters) ---- */
 static R3REN_Texture r3fx_hScreen;
 static uint32_t r3fx_ulScreenW, r3fx_ulScreenH;
 
 /* Recopie le tampon arrière dans r3fx_hScreen (créée à sa taille) ; cible 0 et fenêtre pleine posées ; 0 si
+ * impossible
+ * EN: Copies the back buffer into r3fx_hScreen (created at its size); target 0 and full viewport set; 0 if
  * impossible */
 static int r3fx_bScreenCopy(uint32_t ulBackW, uint32_t ulBackH)
 {
@@ -323,16 +337,17 @@ static int r3fx_bScreenCopy(uint32_t ulBackW, uint32_t ulBackH)
 
 void R3FX_vScreenFilter(uint32_t ulBackW, uint32_t ulBackH, uint8_t ucOp)
 {
-    /* lectures aux coins à ± ½ point (Xbox, 0x430c0) */
+    /* lectures aux coins à ± ½ point (Xbox, 0x430c0) | EN: reads at the corners at ± ½ pixel (Xbox, 0x430c0) */
     static const float a4_2_fCorners[4][2] = {{-0.5f, -0.5f}, {0.5f, -0.5f}, {-0.5f, 0.5f}, {0.5f, 0.5f}};
     if (!R3REN_Supports(R3REN_CAP_XBOXFILTERS) || !r3fx_bScreenCopy(ulBackW, ulBackH))
         return;
     r3fx_vQuad4(r3fx_hScreen, ulBackW, ulBackH, ulBackW, ulBackH, a4_2_fCorners, 1.0f, R3FX_REPLACE, ucOp);
 }
 
-/* ---- Gouttes sur l'objectif ---- */
+/* ---- Gouttes sur l'objectif ---- | EN: ---- Drops on the lens ---- */
 #define R3FX_C_lNbDrops 60
-#define R3FX_C_lDropCellsX 16                  /* cases de la grille d'une goutte : un sommet par texel du relief */
+#define R3FX_C_lDropCellsX 16                  /* cases de la grille d'une goutte : un sommet par texel du relief
+                                                * EN: cells of a drop's grid: one vertex per texel of the relief */
 #define R3FX_C_lDropCellsY 24
 #define R3FX_C_lDropVertsX (R3FX_C_lDropCellsX + 1)
 #define R3FX_C_lDropVertsY (R3FX_C_lDropCellsY + 1)
@@ -342,8 +357,8 @@ void R3FX_vScreenFilter(uint32_t ulBackW, uint32_t ulBackH, uint8_t ucOp)
 #define R3FX_D3DPT_TRIANGLELIST 4
 
 typedef struct r3fx_tdstDrop {
-    uint32_t ulLife, ulAge;                    /* images */
-    int32_t lY, lX;                            /* position dans 640 × 480 */
+    uint32_t ulLife, ulAge;                    /* images | EN: frames */
+    int32_t lY, lX;                            /* position dans 640 × 480 | EN: position in 640 × 480 */
     uint8_t ucAlpha;
 } r3fx_tdstDrop;
 
@@ -360,7 +375,7 @@ static struct {
     uint16_t a_uwI[R3FX_C_lNbDrops * R3FX_C_lDropIndices];
 } r3fx_d;
 
-/* naissance d'une goutte (0x44640) */
+/* naissance d'une goutte (0x44640) | EN: birth of a drop (0x44640) */
 static void r3fx_vDropSpawn(r3fx_tdstDrop *p)
 {
     p->ulLife = (uint32_t)(rand() % 100);
@@ -370,7 +385,8 @@ static void r3fx_vDropSpawn(r3fx_tdstDrop *p)
     p->ucAlpha = 0xff;
 }
 
-/* une image (0x446c0) : vieillissement, opacité, glissement ; renaissance limitée par la pluie */
+/* une image (0x446c0) : vieillissement, opacité, glissement ; renaissance limitée par la pluie
+ * EN: one frame (0x446c0): aging, opacity, sliding; rebirth limited by the rain */
 static void r3fx_vDropsUpdate(uint32_t ulRainDrops)
 {
     int32_t lBudget = R3FX_C_lNbDrops;
@@ -397,7 +413,10 @@ static void r3fx_vDropsUpdate(uint32_t ulRainDrops)
 
 /* relief de la Xbox (0x444c0) : texture 16 × 16 en V8U8, texel (x, y) dans le cercle (distance entière au point
  * (8, 8) < 8) : (127 cos(πx/16), 127 cos(πy/16)) tronqués, 0 dehors ; lue en bilinéaire comme le matériel (centres
- * des texels à +0,5, bords prolongés), rendue dans [-1, 1] */
+ * des texels à +0,5, bords prolongés), rendue dans [-1, 1]
+ * EN: Xbox relief (0x444c0): 16 × 16 V8U8 texture, texel (x, y) inside the circle (integer distance to point
+ * (8, 8) < 8): (127 cos(πx/16), 127 cos(πy/16)) truncated, 0 outside; read bilinearly like the hardware (texel
+ * centers at +0.5, edges extended), returned in [-1, 1] */
 static int8_t r3fx_a16_16_2_cBump[16][16][2];
 static void r3fx_vBumpInit(void)
 {

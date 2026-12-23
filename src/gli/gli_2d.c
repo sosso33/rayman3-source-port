@@ -4,6 +4,12 @@
  * Comportement Direct3D 8 exact (macros IDirect3DDevice8_… de gli_dx8.h) : la future couche d'abstraction du rendu
  * reprendra ces appels.
  * Globales : src/gli/globals.tsv, src/txt/globals.tsv.
+ *
+ * EN: gli_2d.c — GLI module, affsys batch: 2D sprites and rectangles (transformed vertex buffer of the sprites,
+ * 4 vertices per quad, drawn immediately through the quad index buffer).
+ * Exact Direct3D 8 behavior (IDirect3DDevice8_… macros of gli_dx8.h): the future rendering abstraction layer
+ * will take over these calls.
+ * Globals: src/gli/globals.tsv, src/txt/globals.tsv.
  */
 #include "gli.h"
 #include "gli_dx8.h"
@@ -23,16 +29,22 @@ void GLI_fn_vSetRenderParametersBeforeTransparencyFace(void);
 #define GLI_C_xPercent 100.0f
 #define GLI_C_xSpriteZ 0.0f
 #define GLI_C_xSpriteRHW 0.99999f
-#define GLI_C_ulDrawMask2DSprite 0xFFFFFBF7u    /* -1033 : masque de dessin des sprites 2D (supposé) */
+#define GLI_C_ulDrawMask2DSprite 0xFFFFFBF7u    /* -1033 : masque de dessin des sprites 2D (supposé)
+                                                 * EN: -1033: draw mask of 2D sprites (assumed) */
 #define GLI_C_ulDrawMask2DRectangle 0xFFFFFBFFu /* -1025 */
-#define GLI_C_ulRenderFlagTransparent 0x8000u   /* BIG->ulRenderFlags : rendu transparent */
+#define GLI_C_ulRenderFlagTransparent 0x8000u   /* BIG->ulRenderFlags : rendu transparent
+                                                 * EN: BIG->ulRenderFlags: transparent rendering */
 #define GLI_C_xHalf 0.5f
-#define GLI_C_xRotatePi 3.1416f                 /* valeur approchée de pi du code */
+#define GLI_C_xRotatePi 3.1416f                 /* valeur approchée de pi du code
+                                                 * EN: approximate value of pi in the code */
 #define GLI_C_xColorScale 255.0f
 
 /* Verrouille le tampon des sprites pour 4 sommets de plus : à la suite (D3DLOCK_NOOVERWRITE) s'il reste de la
  * place, sinon tampon vidé (D3DLOCK_DISCARD) et profondeur des 1000 sommets remise. Faux (sommets à NULL) si le
- * verrouillage échoue */
+ * verrouillage échoue
+ * EN: Lock the sprite buffer for 4 more vertices: appending (D3DLOCK_NOOVERWRITE) if there is room left,
+ * otherwise buffer discarded (D3DLOCK_DISCARD) and depth of the 1000 vertices set again. False (vertices NULL)
+ * if the lock fails */
 static ACP_tdxBool GLI_fn_bLockSpriteVertices(void)
 {
     ubiU32 i;
@@ -58,10 +70,12 @@ static ACP_tdxBool GLI_fn_bLockSpriteVertices(void)
     return 1;
 }
 
-/* Sommet k du quad en cours (relu à chaque accès, comme l'original) */
+/* Sommet k du quad en cours (relu à chaque accès, comme l'original)
+ * EN: Vertex k of the current quad (reread at each access, like the original) */
 #define GLI_M_stQuadVertex(k) (GLI_g_p_vSpriteVertices[GLI_g_ulNbSpriteVertices + (k)])
 
-/* Déverrouille le tampon et dessine le quad en cours (brouillard coupé le temps du dessin) */
+/* Déverrouille le tampon et dessine le quad en cours (brouillard coupé le temps du dessin)
+ * EN: Unlock the buffer and draw the current quad (fog off while drawing) */
 static void GLI_fn_vDrawSpriteQuad(void)
 {
     ubiS32 bFog;
@@ -79,14 +93,16 @@ static void GLI_fn_vDrawSpriteQuad(void)
         GLI_vFogOn();
 }
 
-/* Pourcentage de la fenêtre de rendu -> pixels */
+/* Pourcentage de la fenêtre de rendu -> pixels | EN: Percentage of the rendering window -> pixels */
 static void GLI_fn_vPercentToPixel(float *p_xValue, ubiU32 ulSize, ubiS32 lOffset)
 {
     *p_xValue = R3_FMA(*p_xValue / GLI_C_xPercent, (float)ulSize, (float)lOffset);
 }
 
 /* 0x1091a0 : début d'un sprite 2D : coordonnées en pourcentage converties en pixels de la fenêtre, matériau choisi
- * (masque de dessin des sprites 2D), tampon verrouillé, couleur des quatre sommets (dégradé si TXT_g_ucDrawState) */
+ * (masque de dessin des sprites 2D), tampon verrouillé, couleur des quatre sommets (dégradé si TXT_g_ucDrawState)
+ * EN: start of a 2D sprite: percentage coordinates converted to window pixels, material selected
+ * (2D sprite draw mask), buffer locked, color of the four vertices (gradient if TXT_g_ucDrawState) */
 void GLI_vBegin2DSpriteWithPercent(GLD_tdstViewportAttributes *p_stVpt, float *p_xX1, float *p_xY1, float *p_xX2,
                                    float *p_xY2, GLI_tdstMaterial *p_stMaterial)
 {
@@ -96,7 +112,7 @@ void GLI_vBegin2DSpriteWithPercent(GLD_tdstViewportAttributes *p_stVpt, float *p
     GLI_fn_vPercentToPixel(p_xY1, p_stVpt->ulHeight, p_stVpt->lTop);
     GLI_fn_vPercentToPixel(p_xX1, p_stVpt->ulWidth, p_stVpt->lLeft);
     GLI_fn_vPercentToPixel(p_xY2, p_stVpt->ulHeight, p_stVpt->lTop);
-    *p_xY1 = *p_xY1 * 1.0f;       /* sans effet, comme l'original */
+    *p_xY1 = *p_xY1 * 1.0f;       /* sans effet, comme l'original | EN: no effect, like the original */
     *p_xY2 = *p_xY2 * 1.0f;
     GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = p_stMaterial;
     GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->xMaterialType = GLI_C_ulDrawMask2DSprite;
@@ -113,7 +129,8 @@ void GLI_vBegin2DSpriteWithPercent(GLD_tdstViewportAttributes *p_stVpt, float *p
         GLI_vDoTransparentTextureSelection();
     }
     if (TXT_g_ucDrawState != 0) {
-        /* dégradé : haut blanc, bas de la couleur du texte (alpha du matériau) */
+        /* dégradé : haut blanc, bas de la couleur du texte (alpha du matériau)
+         * EN: gradient: white top, text color bottom (material alpha) */
         ulColor = GLI_BIG_GLOBALS->ulCurrentMaterialColor;
         ulBottomColor = (ulColor & 0xFF000000u) | 0x00FFFFFFu;
         GLI_M_stQuadVertex(1).ulColor = ulBottomColor;
@@ -131,7 +148,8 @@ void GLI_vBegin2DSpriteWithPercent(GLD_tdstViewportAttributes *p_stVpt, float *p
     }
 }
 
-/* Positions du quad : sommets 0 (X1, Y1), 1 (X2, Y1), 2 (X2, Y2), 3 (X1, Y2) */
+/* Positions du quad : sommets 0 (X1, Y1), 1 (X2, Y1), 2 (X2, Y2), 3 (X1, Y2)
+ * EN: Quad positions: vertices 0 (X1, Y1), 1 (X2, Y1), 2 (X2, Y2), 3 (X1, Y2) */
 static void GLI_fn_vSetQuadPositions(float xX1, float xY1, float xX2, float xY2)
 {
     GLI_M_stQuadVertex(2).fX = xX2;
@@ -144,7 +162,8 @@ static void GLI_fn_vSetQuadPositions(float xX1, float xY1, float xX2, float xY2)
     GLI_M_stQuadVertex(2).fY = xY2;
 }
 
-/* 0x108ec0 : sprite 2D (coordonnées en pourcentage de la fenêtre), texture entière retournée verticalement */
+/* 0x108ec0 : sprite 2D (coordonnées en pourcentage de la fenêtre), texture entière retournée verticalement
+ * EN: 2D sprite (coordinates in percentage of the window), whole texture flipped vertically */
 void GLI_vDraw2DSpriteWithPercent(GLD_tdstViewportAttributes *p_stVpt, float xX1, float xY1, float xX2, float xY2,
                                   GLI_tdstMaterial *p_stMaterial)
 {
@@ -161,7 +180,8 @@ void GLI_vDraw2DSpriteWithPercent(GLD_tdstViewportAttributes *p_stVpt, float xX1
     GLI_fn_vDrawSpriteQuad();
 }
 
-/* 0x108bb0 : sprite 2D (pourcentages) avec coordonnées de texture : U de xU1 à xU2, V de 1 - xV1 à 1 - xV2 */
+/* 0x108bb0 : sprite 2D (pourcentages) avec coordonnées de texture : U de xU1 à xU2, V de 1 - xV1 à 1 - xV2
+ * EN: 2D sprite (percentages) with texture coordinates: U from xU1 to xU2, V from 1 - xV1 to 1 - xV2 */
 void GLI_vDraw2DSpriteWithPercentAndUVs(GLD_tdstViewportAttributes *p_stVpt, float xX1, float xY1, float xX2,
                                         float xY2, float xU1, float xU2, float xV1, float xV2,
                                         GLI_tdstMaterial *p_stMaterial)
@@ -184,7 +204,9 @@ void GLI_vDraw2DSpriteWithPercentAndUVs(GLD_tdstViewportAttributes *p_stVpt, flo
 }
 
 /* 0x1087a0 : sprite 2D (pourcentages, coordonnées de texture) tourné de xAngle autour de son centre : sommets sur
- * le cercle circonscrit, aux angles pi - xAngle ± a et -xAngle ± a (a : angle de la diagonale) */
+ * le cercle circonscrit, aux angles pi - xAngle ± a et -xAngle ± a (a : angle de la diagonale)
+ * EN: 2D sprite (percentages, texture coordinates) rotated by xAngle around its center: vertices on
+ * the circumscribed circle, at angles pi - xAngle ± a and -xAngle ± a (a: angle of the diagonal) */
 void GLI_vDraw2DSpriteAndRotateWithPercentAndUVs(GLD_tdstViewportAttributes *p_stVpt, float xX1, float xY1,
                                                  float xX2, float xY2, float xU1, float xU2, float xV1, float xV2,
                                                  float xAngle, GLI_tdstMaterial *p_stMaterial)
@@ -227,7 +249,7 @@ void GLI_vDraw2DSpriteAndRotateWithPercentAndUVs(GLD_tdstViewportAttributes *p_s
     GLI_fn_vDrawSpriteQuad();
 }
 
-/* État de rendu mémorisé : posé seulement s'il change */
+/* État de rendu mémorisé : posé seulement s'il change | EN: Cached render state: set only if it changes */
 static void GLI_fn_vSetRenderState(ubiU32 *p_ulCached, ubiU32 eState, ubiU32 ulValue)
 {
     if (*p_ulCached != ulValue) {
@@ -236,7 +258,7 @@ static void GLI_fn_vSetRenderState(ubiU32 *p_ulCached, ubiU32 eState, ubiU32 ulV
     }
 }
 
-/* État de l'étage 0 mémorisé : posé seulement s'il change */
+/* État de l'étage 0 mémorisé : posé seulement s'il change | EN: Cached stage 0 state: set only if it changes */
 static void GLI_fn_vSetStage0State(ubiU32 *p_ulCached, ubiU32 eType, ubiU32 ulValue)
 {
     if (*p_ulCached != ulValue) {
@@ -247,7 +269,10 @@ static void GLI_fn_vSetStage0State(ubiU32 *p_ulCached, ubiU32 eType, ubiU32 ulVa
 
 /* 0x107ed0 : rectangle 2D en pixels (abscisses xX1, xX2, ordonnées xY1, xY2, tronquées à l'entier), d'une couleur
  * ARGB ; sans matériau, couleur des sommets seule (sans texture) mélangée par son alpha ; sans profondeur ni
- * brouillard */
+ * brouillard
+ * EN: 2D rectangle in pixels (x values xX1, xX2, y values xY1, xY2, truncated to integer), of an ARGB
+ * color; without a material, vertex color only (no texture) blended by its alpha; no depth or
+ * fog */
 void GLI_vDraw2DRectangleWithColor(float xX1, float xX2, float xY1, float xY2, GLI_tdstMaterial *p_stMaterial,
                                    ubiU32 ulColor)
 {
@@ -323,7 +348,7 @@ void GLI_vDraw2DRectangleWithColor(float xX1, float xX2, float xY1, float xY2, G
         GLI_vFogOn();
 }
 
-/* Composante de couleur 0-255 (tronquée) */
+/* Composante de couleur 0-255 (tronquée) | EN: Color component 0-255 (truncated) */
 static ubiU32 GLI_fn_ulColorByte(float xValue)
 {
     return (ubiU32)R3_FloatToS32(GLI_C_xColorScale * xValue) & 0xFFu;
@@ -331,11 +356,15 @@ static ubiU32 GLI_fn_ulColorByte(float xValue)
 
 /* 0x10ab60 : sprite 2D en pixels (décalés de l'origine de la fenêtre) : abscisses xX1, xX2, ordonnées xY1, xY2,
  * coordonnées de texture données ; couleur ambiante du matériau, alpha pondéré par l'alpha global ; transformation
- * des coordonnées de texture de l'étage 0 coupée si elle était posée */
+ * des coordonnées de texture de l'étage 0 coupée si elle était posée
+ * EN: 2D sprite in pixels (offset from the window origin): x values xX1, xX2, y values xY1, xY2,
+ * given texture coordinates; material ambient color, alpha weighted by the global alpha; stage 0 texture
+ * coordinate transform turned off if it was set */
 void GLI_vDraw2DSpriteWithUV(GLD_tdstViewportAttributes *p_stVpt, float xX1, float xX2, float xY1, float xY2,
                              float xU1, float xU2, float xV1, float xV2, GLI_tdstMaterial *p_stMaterial)
 {
-    float xLeft = (float)p_stVpt->lLeft;     /* lus avant toute écriture, comme l'original */
+    float xLeft = (float)p_stVpt->lLeft;     /* lus avant toute écriture, comme l'original
+                                              * EN: read before any write, like the original */
     float xTop = (float)p_stVpt->lTop;
     float xLeft1, xLeft2, xTop1, xTop2;
     float xAlpha;
@@ -399,7 +428,8 @@ void GLI_vDraw2DSpriteWithUV(GLD_tdstViewportAttributes *p_stVpt, float xX1, flo
         GLI_vFogOn();
 }
 
-/* ==== Quads du monde dessinés aussitôt (tampon 3D des sprites du monde) ============================== */
+/* ==== Quads du monde dessinés aussitôt (tampon 3D des sprites du monde) ==============================
+ * EN: ==== World quads drawn immediately (3D buffer of world sprites) ==================================== */
 
 extern IDirect3DVertexBuffer8 *GLI_g_p_stVB3DVertexBuffer;
 extern ubiS32 GLI_g_lFirstUndrawnVertexInVB3D;
@@ -411,7 +441,8 @@ void GLI_vEndWorldSprites(void);
 #define GLI_C_ulMaxWorldQuads 1000
 #define GLI_C_ulVertex3DFVF 0x142u          /* D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1 */
 
-/* Coupe la transformation des coordonnées de texture de l'étage 0 si elle a été posée */
+/* Coupe la transformation des coordonnées de texture de l'étage 0 si elle a été posée
+ * EN: Turn off the stage 0 texture coordinate transform if it has been set */
 static void GLI_fn_vResetTextureTransform(void)
 {
     GLI_tdstDX8StageState *p_stStage0;
@@ -426,11 +457,13 @@ static void GLI_fn_vResetTextureTransform(void)
     }
 }
 
-/* Sommet k du quad du monde en cours */
+/* Sommet k du quad du monde en cours | EN: Vertex k of the current world quad */
 #define GLI_M_stWorldVertex(k) (GLI_g_d_stVB3D[GLI_g_lNbVerticesInVB3D + (k)])
 
 /* 0x10c350 : dessine tout de suite le quad (p_xP1 … p_xP4, coordonnées du monde) d'une couleur ARGB, matrice monde
- * identité, après les sprites du monde en attente ; tampon 3D vidé (et alterné) quand il est plein */
+ * identité, après les sprites du monde en attente ; tampon 3D vidé (et alterné) quand il est plein
+ * EN: immediately draw the quad (p_xP1 … p_xP4, world coordinates) of an ARGB color, identity world
+ * matrix, after the queued world sprites; 3D buffer emptied (and alternated) when full */
 void GLI_vDrawWorldQuadNow(float *p_xP1, float *p_xP2, float *p_xP3, float *p_xP4, ubiU32 ulColor)
 {
     GLI_vEndWorldSprites();
@@ -489,12 +522,15 @@ void GLI_vDrawWorldQuadNow(float *p_xP1, float *p_xP2, float *p_xP3, float *p_xP
     }
 }
 
-/* ==== Quads du monde (vague 7) ========================================================================== */
+/* ==== Quads du monde (vague 7) ==========================================================================
+ * EN: ==== World quads (wave 7) ============================================================================== */
 
 extern ubiU8 GLI_g_bWorldSpritesInDrawing;
 
 /* Verrouille le tampon 3D pour ulNbNew sommets de plus : à la suite s'il reste de la place (compte en quads),
- * sinon tampon alterné et vidé. Faux (sommets à NULL) si le verrouillage échoue */
+ * sinon tampon alterné et vidé. Faux (sommets à NULL) si le verrouillage échoue
+ * EN: Lock the 3D buffer for ulNbNew more vertices: appending if there is room left (count in quads),
+ * otherwise buffer alternated and emptied. False (vertices NULL) if the lock fails */
 static ACP_tdxBool GLI_fn_bLockWorldVertices(ubiU32 ulNbNew)
 {
     if ((ubiU32)(GLI_g_lNbVerticesInVB3D + ulNbNew) >> 2 <= GLI_C_ulMaxWorldQuads) {
@@ -516,7 +552,8 @@ static ACP_tdxBool GLI_fn_bLockWorldVertices(ubiU32 ulNbNew)
     return 1;
 }
 
-/* Le tampon 3D est-il plein ? Il est alors vidé avant le quad suivant */
+/* Le tampon 3D est-il plein ? Il est alors vidé avant le quad suivant
+ * EN: Is the 3D buffer full? It is then emptied before the next quad */
 static void GLI_fn_vResetWorldQuadsIfFull(void)
 {
     if ((ubiU32)(GLI_g_lNbVerticesInVB3D + 4) >> 2 >= GLI_C_ulMaxWorldQuads) {
@@ -525,7 +562,8 @@ static void GLI_fn_vResetWorldQuadsIfFull(void)
     }
 }
 
-/* Coordonnées de texture du quad en cours : (1,0) (0,0) (0,1) (1,1) */
+/* Coordonnées de texture du quad en cours : (1,0) (0,0) (0,1) (1,1)
+ * EN: Texture coordinates of the current quad: (1,0) (0,0) (0,1) (1,1) */
 static void GLI_fn_vSetWorldQuadUVs(void)
 {
     GLI_M_stWorldVertex(0).fU = 1.0f;
@@ -538,7 +576,7 @@ static void GLI_fn_vSetWorldQuadUVs(void)
     GLI_M_stWorldVertex(3).fV = 1.0f;
 }
 
-/* Couleur des quatre sommets (du dernier au premier) */
+/* Couleur des quatre sommets (du dernier au premier) | EN: Color of the four vertices (from last to first) */
 static void GLI_fn_vSetWorldQuadColor(ubiU32 ulColor)
 {
     GLI_M_stWorldVertex(3).ulColor = ulColor;
@@ -547,7 +585,8 @@ static void GLI_fn_vSetWorldQuadColor(ubiU32 ulColor)
     GLI_M_stWorldVertex(0).ulColor = ulColor;
 }
 
-/* Déverrouille le tampon 3D et dessine le quad en cours (deux triangles du tampon d'index des quads) */
+/* Déverrouille le tampon 3D et dessine le quad en cours (deux triangles du tampon d'index des quads)
+ * EN: Unlock the 3D buffer and draw the current quad (two triangles of the quad index buffer) */
 static void GLI_fn_vDrawWorldQuad(void)
 {
     IDirect3DVertexBuffer8_Unlock(GLI_g_p_stVB3DVertexBuffer);
@@ -558,7 +597,7 @@ static void GLI_fn_vDrawWorldQuad(void)
     IDirect3DDevice8_DrawIndexedPrimitive(GLI_DX8_g_p_stDevice, D3DPT_TRIANGLELIST, 0, 4, 0, 2);
 }
 
-/* Compte le quad dessiné */
+/* Compte le quad dessiné | EN: Count the drawn quad */
 static void GLI_fn_vCountWorldQuad(void)
 {
     ubiS32 lNb = GLI_g_lNbVerticesInVB3D + 4;
@@ -568,11 +607,15 @@ static void GLI_fn_vCountWorldQuad(void)
     GLI_g_lFirstUndrawnVertexInVB3D = lFirst;
 }
 
-/* ==== Sprites indexés des objets (vague 7) =============================================================== */
+/* ==== Sprites indexés des objets (vague 7) ===============================================================
+ * EN: ==== Indexed sprites of objects (wave 7) ================================================================ */
 
 /* 0x10ea40 : dessine un sprite indexé de p_stObj : p_stMatrix (orientation) reçoit en translation le point du
  * sprite transformé par la matrice des sprites ; quad de 2 demi-tailles dans le plan XZ, blanc ou de la couleur du
- * matériau, dans le tampon 3D (vidé et alterné quand il est plein) */
+ * matériau, dans le tampon 3D (vidé et alterné quand il est plein)
+ * EN: draw an indexed sprite of p_stObj: p_stMatrix (orientation) receives as translation the sprite's
+ * point transformed by the sprite matrix; quad of 2 half-sizes in the XZ plane, white or of the material
+ * color, in the 3D buffer (emptied and alternated when full) */
 void GLI_vDrawIndexedSprite(GLD_tdstViewportAttributes *p_stVpt, GEO_tdstGeometricObject *p_stObj,
                             GLI_tdstIndexedSpriteView *p_stSprite, GLI_tdstD3DMatrix *p_stMatrix)
 {
@@ -623,10 +666,13 @@ void GLI_vDrawIndexedSprite(GLD_tdstViewportAttributes *p_stVpt, GEO_tdstGeometr
     GLI_fn_vCountWorldQuad();
 }
 
-/* ==== Sprites du monde dessinés tout de suite (vague 7) ================================================== */
+/* ==== Sprites du monde dessinés tout de suite (vague 7) ==================================================
+ * EN: ==== World sprites drawn immediately (wave 7) =========================================================== */
 
 /* 0x10d260 : sprite du monde dans le plan XY (matrice monde identité) : quad de demi-tailles fSizeX, fSizeY autour
- * de p_xPoint, d'une couleur ARGB, après les sprites en attente (rendu transparent) */
+ * de p_xPoint, d'une couleur ARGB, après les sprites en attente (rendu transparent)
+ * EN: world sprite in the XY plane (identity world matrix): quad of half-sizes fSizeX, fSizeY around
+ * p_xPoint, of an ARGB color, after the queued sprites (transparent rendering) */
 void GLI_vDrawWorldPlanarSpriteNow(float *p_xPoint, float fSizeX, float fSizeY, GLD_tdstViewportAttributes *p_stVpt,
                                    ubiU32 ulColor)
 {
@@ -666,7 +712,9 @@ void GLI_vDrawWorldPlanarSpriteNow(float *p_xPoint, float fSizeX, float fSizeY, 
 }
 
 /* 0x10c760 : sprite du monde dans le plan des axes p_stAxis1, p_stAxis2 (matrice des sprites : axes, leur produit
- * vectoriel, translation p_xPoint) : quad de demi-tailles fSizeX, fSizeY d'une couleur ARGB */
+ * vectoriel, translation p_xPoint) : quad de demi-tailles fSizeX, fSizeY d'une couleur ARGB
+ * EN: world sprite in the plane of axes p_stAxis1, p_stAxis2 (sprite matrix: axes, their cross
+ * product, translation p_xPoint): quad of half-sizes fSizeX, fSizeY of an ARGB color */
 void GLI_vDrawWorldOrthoPlanarSpriteNow(float *p_xPoint, float fSizeX, float fSizeY,
                                         GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulColor,
                                         MTH3D_tdstVector *p_stAxis1, MTH3D_tdstVector *p_stAxis2)
@@ -730,7 +778,9 @@ void GLI_vDrawWorldOrthoPlanarSpriteNow(float *p_xPoint, float fSizeX, float fSi
 }
 
 /* 0x10e670 : triangle du monde (trois points, coordonnées de texture), blanc, matrice monde identité : matériau
- * choisi avec le masque de dessin des sprites, dessiné tout de suite dans le tampon 3D */
+ * choisi avec le masque de dessin des sprites, dessiné tout de suite dans le tampon 3D
+ * EN: world triangle (three points, texture coordinates), white, identity world matrix: material
+ * selected with the sprite draw mask, drawn immediately in the 3D buffer */
 void GLI_DX8_vDisplayWorldTriangle(GLD_tdstViewportAttributes *p_stVpt, float (*a3_xPoints)[3], float (*a2_xUV)[2],
                                    void *p_vMaterial)
 {
@@ -775,7 +825,8 @@ void GLI_DX8_vDisplayWorldTriangle(GLD_tdstViewportAttributes *p_stVpt, float (*
     }
 }
 
-/* ==== Copie d'une surface dans le tampon arrière (vague 7) ============================================== */
+/* ==== Copie d'une surface dans le tampon arrière (vague 7) ==============================================
+ * EN: ==== Copying a surface to the back buffer (wave 7) ===================================================== */
 
 #define D3DPT_TRIANGLESTRIP 5
 #define D3DTOP_MODULATE 4
@@ -783,7 +834,10 @@ void GLI_DX8_vDisplayWorldTriangle(GLD_tdstViewportAttributes *p_stVpt, float (*
 
 /* 0xee5c0 : affiche la texture de la surface de copie en un quad écran (abscisses ulLeft..ulRight… en pixels, en
  * pile de triangles), sans test alpha, mélange, profondeur ni écriture de profondeur ; texture × couleur des sommets
- * (blancs). ulUnused1, ulUnused2 et bUnused ne sont pas lus. */
+ * (blancs). ulUnused1, ulUnused2 et bUnused ne sont pas lus.
+ * EN: display the copy surface texture as a screen quad (x values ulLeft..ulRight… in pixels, as a
+ * triangle stack), without alpha test, blending, depth or depth write; texture × vertex color
+ * (white). ulUnused1, ulUnused2 and bUnused are not read. */
 void GLI_fn_vBlitSurfaceForBlitInBackBuffer(void *p_vSurface, ubiU32 ulUnused1, ubiU32 ulUnused2, ubiU32 ulX1,
                                             ubiU32 ulY1, ubiU32 ulX2, ubiU32 ulY2, ubiU8 bUnused)
 {
@@ -835,7 +889,10 @@ void GLI_fn_vBlitSurfaceForBlitInBackBuffer(void *p_vSurface, ubiU32 ulUnused1, 
     IDirect3DDevice8_SetVertexShader(GLI_DX8_g_p_stDevice, GLI_C_ulSpriteVertexFVF);
     /* sic : l'original passe un pas de 0 (et non sizeof(GLI_tdstSpriteVertex)) ; IndirectX prend alors la taille
      * du format de sommets courant. Rendu identique sous IndirectX, mais en Direct3D un pas nul répéterait le
-     * premier sommet. */
+     * premier sommet.
+     * EN: sic: the original passes a stride of 0 (and not sizeof(GLI_tdstSpriteVertex)); IndirectX then takes the
+     * size of the current vertex format. Identical rendering under IndirectX, but in Direct3D a zero stride would
+     * repeat the first vertex. */
     IDirect3DDevice8_DrawPrimitiveUP(GLI_DX8_g_p_stDevice, D3DPT_TRIANGLESTRIP, 2, a4_stQuad, 0);
 }
 

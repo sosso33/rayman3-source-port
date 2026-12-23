@@ -1,6 +1,8 @@
 /*
  * procedures3.c — procédures de l'IA (suite) : eau, Toby, moniteur, chargements, retour de force, portails,
  * secteurs, cinématiques, cerveau, éclairage (RLI).
+ * EN: procedures3.c — AI procedures (continued): water, Toby, monitor, loadings, force feedback, portals,
+ * sectors, cinematics, brain, lighting (RLI).
  */
 #include "ai_fn1.h"
 
@@ -10,10 +12,11 @@
 
 #define AI_C_ulCinematicErrorBoxStyle 0x40030u
 
-extern ubiS32 AI_g_lScreenFrequency;        /* 50 ou 60 (Hz, supposé) ; zone du TOC */
+extern ubiS32 AI_g_lScreenFrequency;        /* 50 ou 60 (Hz, supposé) ; zone du TOC
+                                             * EN: 50 or 60 (Hz, assumed); TOC area */
 extern ubiS32 AI_g_bGameDataPathSet;
 
-/* Valeur entière d'un paramètre : un réel est tronqué */
+/* Valeur entière d'un paramètre : un réel est tronqué | EN: Integer value of a parameter: a float is truncated */
 static ubiS32 fn_lGetParamAsInteger(tdstGetSetParam *p_stParam)
 {
     if (p_stParam->eType == AI_C_eGetSetTypeReal)
@@ -21,7 +24,7 @@ static ubiS32 fn_lGetParamAsInteger(tdstGetSetParam *p_stParam)
     return p_stParam->uParam.lValue;
 }
 
-/* Valeur réelle d'un paramètre : un entier est converti */
+/* Valeur réelle d'un paramètre : un entier est converti | EN: Float value of a parameter: an integer is converted */
 static MTH_tdxReal fn_xGetParamAsReal(tdstGetSetParam *p_stParam)
 {
     if (p_stParam->eType == AI_C_eGetSetTypeReal)
@@ -29,7 +32,7 @@ static MTH_tdxReal fn_xGetParamAsReal(tdstGetSetParam *p_stParam)
     return (MTH_tdxReal)p_stParam->uParam.lValue;
 }
 
-/* 0x4dd50 — génération aléatoire d'impulsions sur l'eau */
+/* 0x4dd50 — génération aléatoire d'impulsions sur l'eau | EN: random generation of impulses on the water */
 tdstNodeInterpret *fn_p_stWaterEffect_SetRandomPerturbationGeneration(HIE_tdstSuperObject *hSO,
                                                                      tdstNodeInterpret *p_stNode)
 {
@@ -43,7 +46,8 @@ tdstNodeInterpret *fn_p_stWaterEffect_SetRandomPerturbationGeneration(HIE_tdstSu
     return p_stNode;
 }
 
-/* 0x4de70 — valeur courante prise comme valeur initiale : sans effet ici, seul l'argument perso est lu */
+/* 0x4de70 — valeur courante prise comme valeur initiale : sans effet ici, seul l'argument perso est lu
+ * EN: current value taken as initial value: no effect here, only the character argument is read */
 tdstNodeInterpret *fn_p_stSetCurrentValueAsInit(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     HIE_tdstSuperObject *hPerso;
@@ -59,7 +63,7 @@ tdstNodeInterpret *fn_p_stSetCurrentValueAsInit(HIE_tdstSuperObject *hSO, tdstNo
     return p_stNode + 1;
 }
 
-/* 0x4df60 — démo (834) : l'argument est évalué */
+/* 0x4df60 — démo (834) : l'argument est évalué | EN: demo (834): the argument is evaluated */
 tdstNodeInterpret *fn_p_stDemoProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;
@@ -69,7 +73,7 @@ tdstNodeInterpret *fn_p_stDemoProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *
     return p_stNode;
 }
 
-/* 0x4dff0 — temps ralenti (833) : l'argument est évalué */
+/* 0x4dff0 — temps ralenti (833) : l'argument est évalué | EN: slowed time (833): the argument is evaluated */
 tdstNodeInterpret *fn_p_stBulletTimeProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;
@@ -79,7 +83,7 @@ tdstNodeInterpret *fn_p_stBulletTimeProc(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode;
 }
 
-/* 0x4e090 — carte mémoire (832) : l'argument est évalué */
+/* 0x4e090 — carte mémoire (832) : l'argument est évalué | EN: memory card (832): the argument is evaluated */
 tdstNodeInterpret *fn_p_stMCProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;
@@ -89,7 +93,8 @@ tdstNodeInterpret *fn_p_stMCProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_
     return p_stNode;
 }
 
-/* 0x4e120 — fréquence de l'écran (831) : 50 si la valeur vaut 50, sinon 60 */
+/* 0x4e120 — fréquence de l'écran (831) : 50 si la valeur vaut 50, sinon 60
+ * EN: screen frequency (831): 50 if the value is 50, otherwise 60 */
 tdstNodeInterpret *fn_p_stScreenProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;
@@ -101,7 +106,8 @@ tdstNodeInterpret *fn_p_stScreenProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret
     return p_stNode;
 }
 
-/* 0x4e1e0 — chaîne de la carte mémoire : sans effet ici (arguments évalués, chaîne lue) */
+/* 0x4e1e0 — chaîne de la carte mémoire : sans effet ici (arguments évalués, chaîne lue)
+ * EN: memory card string: no effect here (arguments evaluated, string read) */
 tdstNodeInterpret *fn_p_stAddMemoryCardString(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;
@@ -135,7 +141,8 @@ tdstNodeInterpret *fn_p_stTobyDestroy(HIE_tdstSuperObject *hSO, tdstNodeInterpre
     return p_stNode;
 }
 
-/* 0x4e4a0 — la transparence est lue comme réel, quel que soit son type */
+/* 0x4e4a0 — la transparence est lue comme réel, quel que soit son type
+ * EN: the transparency is read as a float, whatever its type */
 tdstNodeInterpret *fn_p_stTobySetTransparency(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;
@@ -202,7 +209,7 @@ tdstNodeInterpret *fn_p_stMonitoringStart(HIE_tdstSuperObject *hSO, tdstNodeInte
     return p_stNode;
 }
 
-/* 0x4e920 — acteur à charger (821) */
+/* 0x4e920 — acteur à charger (821) | EN: actor to load (821) */
 tdstNodeInterpret *fn_p_stHandleActorDynamicLoad(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);
@@ -214,7 +221,7 @@ tdstNodeInterpret *fn_p_stHandleActorDynamicLoad(HIE_tdstSuperObject *hSO, tdstN
     return p_stNode;
 }
 
-/* 0x4e9d0 — famille à charger (820) */
+/* 0x4e9d0 — famille à charger (820) | EN: family to load (820) */
 tdstNodeInterpret *fn_p_stHandleFamilyDynamicLoad(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);
@@ -227,7 +234,9 @@ tdstNodeInterpret *fn_p_stHandleFamilyDynamicLoad(HIE_tdstSuperObject *hSO, tdst
 }
 
 /* 0x4ea80 — retour de force (740 à 749) ; la manette (au-delà de 15 : 0) est le premier argument, sauf pour les
- * procédures qui valent pour toutes les manettes (743, 744, 745, 748) */
+ * procédures qui valent pour toutes les manettes (743, 744, 745, 748)
+ * EN: force feedback (740 to 749); the gamepad (above 15: 0) is the first argument, except for the
+ * procedures that apply to all gamepads (743, 744, 745, 748) */
 tdstNodeInterpret *fn_p_stFFBProcedures(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiU32 ulTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
@@ -280,7 +289,8 @@ tdstNodeInterpret *fn_p_stFFBProcedures(HIE_tdstSuperObject *hSO, tdstNodeInterp
     return p_stNode;
 }
 
-/* 0x4ecf0 — active (735 : 64) ou désactive (736 : 32) le portail donné (premier mot ; valeurs supposées) */
+/* 0x4ecf0 — active (735 : 64) ou désactive (736 : 32) le portail donné (premier mot ; valeurs supposées)
+ * EN: activates (735: 64) or deactivates (736: 32) the given portal (first word; values assumed) */
 tdstNodeInterpret *fn_p_stPortalActivationProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);
@@ -294,7 +304,8 @@ tdstNodeInterpret *fn_p_stPortalActivationProcedure(HIE_tdstSuperObject *hSO, td
     return p_stNode;
 }
 
-/* 0x4edc0 — synchronisation de secteur du perso : sur le perso donné (733), aucune (734) */
+/* 0x4edc0 — synchronisation de secteur du perso : sur le perso donné (733), aucune (734)
+ * EN: sector synchronization of the character: on the given character (733), none (734) */
 tdstNodeInterpret *fn_p_stSCT_UltraProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);
@@ -311,7 +322,7 @@ tdstNodeInterpret *fn_p_stSCT_UltraProcedure(HIE_tdstSuperObject *hSO, tdstNodeI
     return p_stNode;
 }
 
-/* 0x4f4b0 — textures du perso donné inutilisées (818) */
+/* 0x4f4b0 — textures du perso donné inutilisées (818) | EN: textures of the given character unused (818) */
 tdstNodeInterpret *fn_p_stDoNotLoadTextures(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);
@@ -323,7 +334,7 @@ tdstNodeInterpret *fn_p_stDoNotLoadTextures(HIE_tdstSuperObject *hSO, tdstNodeIn
     return p_stNode;
 }
 
-/* 0x4f610 — chemin des données du jeu (713) */
+/* 0x4f610 — chemin des données du jeu (713) | EN: game data path (713) */
 tdstNodeInterpret *fn_p_stDataPath(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;
@@ -336,7 +347,8 @@ tdstNodeInterpret *fn_p_stDataPath(HIE_tdstSuperObject *hSO, tdstNodeInterpret *
     return p_stNode;
 }
 
-/* 0x4f6d0 — niveau de chargement (712) : "S" (1), "M" (2), aucun sinon */
+/* 0x4f6d0 — niveau de chargement (712) : "S" (1), "M" (2), aucun sinon
+ * EN: loading level (712): "S" (1), "M" (2), none otherwise */
 tdstNodeInterpret *fn_p_stLoadingLevel(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;
@@ -352,7 +364,8 @@ tdstNodeInterpret *fn_p_stLoadingLevel(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     return p_stNode;
 }
 
-/* 0x4f7f0 — cinématique nommée : lancement (710 ; message d'erreur si elle n'existe pas), arrêt (711) */
+/* 0x4f7f0 — cinématique nommée : lancement (710 ; message d'erreur si elle n'existe pas), arrêt (711)
+ * EN: named cinematic: start (710; error message if it does not exist), stop (711) */
 tdstNodeInterpret *fn_p_stStartCine(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);
@@ -383,7 +396,8 @@ tdstNodeInterpret *fn_p_stEndTransitionProcedure(HIE_tdstSuperObject *hSO, tdstN
     return p_stNode;
 }
 
-/* 0x4f9a0 — affichage d'un segment (708) : sans effet ici, les trois arguments sont évalués */
+/* 0x4f9a0 — affichage d'un segment (708) : sans effet ici, les trois arguments sont évalués
+ * EN: display of a segment (708): no effect here, the three arguments are evaluated */
 tdstNodeInterpret *fn_p_stDisplaySegment(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;
@@ -395,7 +409,8 @@ tdstNodeInterpret *fn_p_stDisplaySegment(HIE_tdstSuperObject *hSO, tdstNodeInter
     return fn_p_stEvalTree(hSO, p_stNode, &stParam);
 }
 
-/* 0x4fa60 — active (706) ou désactive (707) le cerveau du perso (octet +9 ; supposé) */
+/* 0x4fa60 — active (706) ou désactive (707) le cerveau du perso (octet +9 ; supposé)
+ * EN: activates (706) or deactivates (707) the brain of the character (byte +9; assumed) */
 tdstNodeInterpret *fn_p_stBrainActivationProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);
@@ -410,7 +425,8 @@ tdstNodeInterpret *fn_p_stBrainActivationProcedure(HIE_tdstSuperObject *hSO, tds
     return p_stNode;
 }
 
-/* 0x4fb40 — attente de la synchronisation verticale (705) : l'argument est évalué */
+/* 0x4fb40 — attente de la synchronisation verticale (705) : l'argument est évalué
+ * EN: wait for vertical sync (705): the argument is evaluated */
 tdstNodeInterpret *fn_p_stSetVSyncWait(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;
@@ -420,7 +436,8 @@ tdstNodeInterpret *fn_p_stSetVSyncWait(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     return p_stNode;
 }
 
-/* 0x4fdb0 — éclairage (RLI) : changement de table (698), ajout de table (699), transitions bloquantes (700) */
+/* 0x4fdb0 — éclairage (RLI) : changement de table (698), ajout de table (699), transitions bloquantes (700)
+ * EN: lighting (RLI): table change (698), table addition (699), blocking transitions (700) */
 tdstNodeInterpret *fn_p_stRLIProcedure2(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = M_ProcId(p_stNode);

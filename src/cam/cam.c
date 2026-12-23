@@ -3,11 +3,17 @@
  * fonctions de l'IA, viewports, mise à jour des caméras.
  * Tout le module tient dans ce fichier : le banc relie à l'original tout appel qui sort d'un fichier.
  * Globales : src/cam/globals.tsv.
+ *
+ * EN: cam.c — CAM module: accessors of the camera information, angles, projection, transparent objects
+ * AI functions, viewports, camera updates.
+ * The whole module is in this file: the test bench links to the original any call that leaves a file.
+ * Globals: src/cam/globals.tsv.
  */
 #include "cam.h"
 #include "../platform/r3_port.h"
 
-/* Fonctions et globales d'autres modules (déclarées ici et non dans l'en-tête partagé) */
+/* Fonctions et globales d'autres modules (déclarées ici et non dans l'en-tête partagé)
+ * EN: Functions and globals of other modules (declared here and not in the shared header) */
 ubiU32 fn_ucGetConditionUltraOperator(ubiS32 eCondId);
 #include "../wp/wp_types.h"
 ubiS32 MSWay_fn_lGetCurrentIndexInPath(tdstMSWay *p_stMSWay);
@@ -29,7 +35,9 @@ ACP_tdxBool CAM_fn_bCineInfoGetIsDebugCamera(tdstInternalStructurCineinfo *p_stI
 }
 
 /* 0x8bad0 : les deux points sont-ils à une distance au plus égale à xEpsilon ? (comparaison des carrés ;
- * vrai aussi si la distance est NaN) */
+ * vrai aussi si la distance est NaN)
+ * EN: are the two points at a distance of at most xEpsilon? (comparison of the squares; also true if the
+ * distance is NaN) */
 ACP_tdxBool CAM_fn_bEqualVectorWithEpsilon(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, MTH_tdxReal xEpsilon)
 {
     MTH_tdxReal xDX = p_stA->xX - p_stB->xX;
@@ -52,7 +60,8 @@ ACP_tdxBool CAM_fn_bGetMirrorFlag(tdstCineinfo *p_stCineInfo)
     return p_stCineInfo->bCameraIsMirrored;
 }
 
-/* 0x1ba9b0 : un super-objet est une caméra si c'est un acteur doté d'informations de caméra */
+/* 0x1ba9b0 : un super-objet est une caméra si c'est un acteur doté d'informations de caméra
+ * EN: a superobject is a camera if it is an actor with camera information */
 ACP_tdxBool CAM_fn_bSuperObjectIsACamera(HIE_tdstSuperObject *hSO)
 {
     if (hSO->ulTypeOfLinkedObject != HIE_C_ulActor)
@@ -85,7 +94,9 @@ void CAM_fn_vCineInfoSetSuperObjectTargeted(tdstInternalStructurCineinfo *p_stIn
 }
 
 /* 0x8beb0 : projection du vecteur sur le plan de normale (unitaire) p_stNormal : V - (V.N) N.
- * Si V.N vaut ±0, V est recopié tel quel (bits, composante par composante). */
+ * Si V.N vaut ±0, V est recopié tel quel (bits, composante par composante).
+ * EN: projection of the vector onto the plane of (unit) normal p_stNormal: V - (V.N) N.
+ * If V.N is ±0, V is copied as is (bits, component by component). */
 void CAM_fn_vComputeProjection(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stVector, MTH3D_tdstVector *p_stNormal)
 {
     MTH_tdxReal xVX = p_stVector->xX, xVY = p_stVector->xY, xVZ = p_stVector->xZ;
@@ -103,7 +114,8 @@ void CAM_fn_vComputeProjection(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_st
     p_stDst->xZ = xVZ - xDot * xNZ;
 }
 
-/* 0x17ee10 : remet à zéro l'indicateur « transparence croissante » de chaque objet transparent */
+/* 0x17ee10 : remet à zéro l'indicateur « transparence croissante » de chaque objet transparent
+ * EN: resets the "increasing transparency" indicator of each transparent object */
 void CAM_fn_vResetArrayOfTransparentSuperObject(tdstCineinfo *p_stCineInfo)
 {
     tdstTransparentSuperObjectForCamera *p_stItem = p_stCineInfo->a10_stTransparentSuperObjectForCamera;
@@ -114,7 +126,9 @@ void CAM_fn_vResetArrayOfTransparentSuperObject(tdstCineinfo *p_stCineInfo)
 }
 
 /* 0x17ec00 : rend aux objets rendus transparents leur masque d'affichage et leur transparence d'origine.
- * Le super-objet est relu après la première écriture (elle pourrait le recouvrir). */
+ * Le super-objet est relu après la première écriture (elle pourrait le recouvrir).
+ * EN: gives the objects made transparent their original display mask and transparency back.
+ * The superobject is re-read after the first write (it could overlap it). */
 void CAM_fn_vRestoreTransparencyOnSuperObject(tdstCineinfo *p_stCineInfo)
 {
     tdstTransparentSuperObjectForCamera *p_stItem = p_stCineInfo->a10_stTransparentSuperObjectForCamera;
@@ -146,7 +160,8 @@ void CAM_fn_vSetTransparencyFlag(tdstCineinfo *p_stCineInfo, ubiU8 ucFlag)
     p_stCineInfo->ucTransparencyFlag = ucFlag;
 }
 
-/* 0x8b820 : ramène un angle dans [0, 2π[ (une seule correction de 2π) */
+/* 0x8b820 : ramène un angle dans [0, 2π[ (une seule correction de 2π)
+ * EN: brings an angle into [0, 2π[ (a single 2π correction) */
 MTH_tdxReal CAM_fn_xSetAngleInInterval02Pi(MTH_tdxReal xAngle)
 {
     if (xAngle < CAM_C_xZero)
@@ -156,7 +171,8 @@ MTH_tdxReal CAM_fn_xSetAngleInInterval02Pi(MTH_tdxReal xAngle)
     return xAngle - CAM_C_x2Pi;
 }
 
-/* 0x8b890 : ramène un angle dans ]-π, π] (une seule correction de 2π) */
+/* 0x8b890 : ramène un angle dans ]-π, π] (une seule correction de 2π)
+ * EN: brings an angle into ]-π, π] (a single 2π correction) */
 MTH_tdxReal CAM_fn_xSetAngleInIntervalPiPi(MTH_tdxReal xAngle)
 {
     if (xAngle > CAM_C_xPi)
@@ -169,7 +185,11 @@ MTH_tdxReal CAM_fn_xSetAngleInIntervalPiPi(MTH_tdxReal xAngle)
 /* 0x8c730 : copie par mots de 32 bits, puis les 0 à 3 octets restants. Défaut de l'original conservé :
  * les octets restants sont pris de 4 en 4 (source et destination avancent de 4 par octet copié).
  * Une taille négative n'est pas prévue (elle copie « (ubiU32)lSize » octets de 4 en 4).
- * L'original laisse dans r3 le pointeur de destination à la fin de la copie : on le renvoie. */
+ * L'original laisse dans r3 le pointeur de destination à la fin de la copie : on le renvoie.
+ * EN: copy by 32-bit words, then the 0 to 3 remaining bytes. Defect of the original preserved:
+ * the remaining bytes are taken 4 apart (source and destination advance by 4 per copied byte).
+ * A negative size is not expected (it copies "(ubiU32)lSize" bytes 4 apart).
+ * The original leaves in r3 the destination pointer at the end of the copy: we return it. */
 void *CAM_memcpy(void *p_vDst, void *p_vSrc, ubiS32 lSize)
 {
     ubiU32 *p_ulDst = p_vDst, *p_ulSrc = p_vSrc;
@@ -195,16 +215,22 @@ void *CAM_memcpy(void *p_vDst, void *p_vSrc, ubiS32 lSize)
 
 /* ======== Fonctions et procédures de l'IA ========
  * Une fonction de l'IA reçoit le super-objet qui l'exécute et le nœud qui suit le sien ; elle évalue ses
- * paramètres (fn_p_stEvalTree) et rend le nœud suivant. La caméra visée est « l'ultra-opérateur » du nœud. */
-/* Identifiants des fonctions et procédures traitées ici (valeur du nœud précédent) */
-#define CAM_C_eFuncSetMirrorFlag 411          /* écriture du drapeau de miroir */
-#define CAM_C_eFuncGetMirrorFlag 412          /* lecture du drapeau de miroir */
-#define CAM_C_eProcSaveConstants 617          /* constantes courantes -> sauvegarde */
-#define CAM_C_eProcRestoreConstants 618       /* sauvegarde -> constantes courantes */
+ * paramètres (fn_p_stEvalTree) et rend le nœud suivant. La caméra visée est « l'ultra-opérateur » du nœud.
+ * EN: ======== AI functions and procedures ========
+ * An AI function receives the superobject that executes it and the node that follows its own; it evaluates
+ * its parameters (fn_p_stEvalTree) and returns the next node. The targeted camera is the node's
+ * "ultra-operator". */
+/* Identifiants des fonctions et procédures traitées ici (valeur du nœud précédent)
+ * EN: Identifiers of the functions and procedures handled here (value of the preceding node) */
+#define CAM_C_eFuncSetMirrorFlag 411          /* écriture du drapeau de miroir | EN: write of the mirror flag */
+#define CAM_C_eFuncGetMirrorFlag 412          /* lecture du drapeau de miroir | EN: read of the mirror flag */
+#define CAM_C_eProcSaveConstants 617          /* constantes courantes -> sauvegarde | EN: current constants -> save */
+#define CAM_C_eProcRestoreConstants 618       /* sauvegarde -> constantes courantes | EN: save -> current constants */
 
 #define CAM_C_lConstantsSize ((ubiS32)sizeof(CAM_tdstCameraConstants))
 
-/* Super-objet désigné par l'ultra-opérateur d'une fonction de l'IA */
+/* Super-objet désigné par l'ultra-opérateur d'une fonction de l'IA
+ * EN: Superobject designated by the ultra-operator of an AI function */
 static HIE_tdstSuperObject *CAM_fn_hGetFunctionPerso(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     HIE_tdstSuperObject *hPerso;
@@ -213,7 +239,7 @@ static HIE_tdstSuperObject *CAM_fn_hGetFunctionPerso(HIE_tdstSuperObject *hSO, t
     return hPerso;
 }
 
-/* Même chose pour une procédure */
+/* Même chose pour une procédure | EN: Same thing for a procedure */
 static HIE_tdstSuperObject *CAM_fn_hGetProcedurePerso(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     HIE_tdstSuperObject *hPerso;
@@ -228,7 +254,7 @@ static void CAM_fn_vSetIntegerResult(tdstGetSetParam *p_stParam, ubiS32 lValue)
     p_stParam->eType = AI_C_eGetSetTypeInteger;
 }
 
-/* Copie d'un vecteur mot à mot */
+/* Copie d'un vecteur mot à mot | EN: Word-by-word copy of a vector */
 static void CAM_fn_vCopyVectorBits(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc)
 {
     R3_CopyWord(&p_stDst->xX, &p_stSrc->xX);
@@ -236,17 +262,20 @@ static void CAM_fn_vCopyVectorBits(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *
     R3_CopyWord(&p_stDst->xZ, &p_stSrc->xZ);
 }
 
-/* 0x7f0b0 : mode de caméra du moteur = valeur du paramètre */
+/* 0x7f0b0 : mode de caméra du moteur = valeur du paramètre | EN: camera mode of the engine = value of the parameter */
 tdstNodeInterpret *CAM_fn_p_stCameraMode(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
-    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas */
+    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas
+                                           * EN: zeroed stack on the test bench: value read if the evaluation does
+                                           * not write it */
     tdstNodeInterpret *p_stNext = fn_p_stEvalTree(hSO, p_stNode, &stParam);
 
     GAM_g_stEngineStructure.ucCameraMode = (ubiU8)stParam.uParam.lValue;
     return p_stNext;
 }
 
-/* 0x7fa00 : réinitialise complètement les informations de la caméra */
+/* 0x7fa00 : réinitialise complètement les informations de la caméra
+ * EN: completely reinitializes the camera information */
 tdstNodeInterpret *CAM_fn_p_stReset(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     HIE_tdstSuperObject *hCamera = CAM_fn_hGetProcedurePerso(hSO, p_stNode);
@@ -255,7 +284,8 @@ tdstNodeInterpret *CAM_fn_p_stReset(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
     return p_stNode;
 }
 
-/* 0x7fcb0 : sauvegarde (617) ou restaure (618) les constantes des caméras */
+/* 0x7fcb0 : sauvegarde (617) ou restaure (618) les constantes des caméras
+ * EN: saves (617) or restores (618) the camera constants */
 tdstNodeInterpret *CAM_fn_p_stConstants(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = p_stNode[-1].lParam;
@@ -267,7 +297,7 @@ tdstNodeInterpret *CAM_fn_p_stConstants(HIE_tdstSuperObject *hSO, tdstNodeInterp
     return p_stNode;
 }
 
-/* 0x7d9c0 : rend le drapeau de transparence de la caméra */
+/* 0x7d9c0 : rend le drapeau de transparence de la caméra | EN: returns the camera's transparency flag */
 tdstNodeInterpret *CAM_fn_p_stGetSetTransparencyFlag(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                      tdstGetSetParam *p_stParam)
 {
@@ -277,7 +307,8 @@ tdstNodeInterpret *CAM_fn_p_stGetSetTransparencyFlag(HIE_tdstSuperObject *hSO, t
     return p_stNode;
 }
 
-/* 0x7e100 : rend le type de caméra du secteur où se trouve l'acteur */
+/* 0x7e100 : rend le type de caméra du secteur où se trouve l'acteur
+ * EN: returns the camera type of the sector where the actor is */
 tdstNodeInterpret *CAM_fn_p_stGetSectorCameraType(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                   tdstGetSetParam *p_stParam)
 {
@@ -288,10 +319,12 @@ tdstNodeInterpret *CAM_fn_p_stGetSectorCameraType(HIE_tdstSuperObject *hSO, tdst
     return p_stNode;
 }
 
-/* 0x7efc0 : drapeau de transparence = paramètre */
+/* 0x7efc0 : drapeau de transparence = paramètre | EN: transparency flag = parameter */
 tdstNodeInterpret *CAM_fn_p_stCameraSetTransparencyFlag(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
-    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas */
+    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas
+                                           * EN: zeroed stack on the test bench: value read if the evaluation does
+                                           * not write it */
     tdstCineinfo *p_stCineinfo = CAM_M_hCineinfo(CAM_fn_hGetProcedurePerso(hSO, p_stNode));
     tdstNodeInterpret *p_stNext = fn_p_stEvalTree(hSO, p_stNode, &stParam);
 
@@ -299,7 +332,8 @@ tdstNodeInterpret *CAM_fn_p_stCameraSetTransparencyFlag(HIE_tdstSuperObject *hSO
     return p_stNext;
 }
 
-/* 0x7f750 : revient à l'état normal (en reprenant les paramètres de visibilité s'ils étaient en vigueur) */
+/* 0x7f750 : revient à l'état normal (en reprenant les paramètres de visibilité s'ils étaient en vigueur)
+ * EN: returns to the normal state (restoring the visibility parameters if they were in force) */
 tdstNodeInterpret *CAM_fn_p_stForceNormalState(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstCineinfo *p_stCineinfo = CAM_M_hCineinfo(CAM_fn_hGetProcedurePerso(hSO, p_stNode));
@@ -311,10 +345,13 @@ tdstNodeInterpret *CAM_fn_p_stForceNormalState(HIE_tdstSuperObject *hSO, tdstNod
     return p_stNode;
 }
 
-/* 0x7ffa0 : affichage des informations de la caméra (1 : oui, 0 : non, autre : inchangé) */
+/* 0x7ffa0 : affichage des informations de la caméra (1 : oui, 0 : non, autre : inchangé)
+ * EN: display of the camera information (1: yes, 0: no, other: unchanged) */
 tdstNodeInterpret *CAM_fn_p_stShowInfo(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
-    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas */
+    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas
+                                           * EN: zeroed stack on the test bench: value read if the evaluation does
+                                           * not write it */
     tdstCineinfo *p_stCineinfo = CAM_M_hCineinfo(CAM_fn_hGetProcedurePerso(hSO, p_stNode));
     tdstNodeInterpret *p_stNext = fn_p_stEvalTree(hSO, p_stNode, &stParam);
 
@@ -325,7 +362,8 @@ tdstNodeInterpret *CAM_fn_p_stShowInfo(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     return p_stNext;
 }
 
-/* 0x7dcd0 : cible courante de la caméra (celle de ses données de pilotage), si elle a une mécanique */
+/* 0x7dcd0 : cible courante de la caméra (celle de ses données de pilotage), si elle a une mécanique
+ * EN: current target of the camera (that of its piloting data), if it has mechanics */
 tdstNodeInterpret *CAM_fn_p_stComputeCurrentTarget(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                    tdstGetSetParam *p_stParam)
 {
@@ -343,10 +381,13 @@ tdstNodeInterpret *CAM_fn_p_stComputeCurrentTarget(HIE_tdstSuperObject *hSO, tds
     return p_stNode;
 }
 
-/* 0x807d0 : active ou désactive la caméra (paramètres : mode, activation) */
+/* 0x807d0 : active ou désactive la caméra (paramètres : mode, activation)
+ * EN: activates or deactivates the camera (parameters: mode, activation) */
 tdstNodeInterpret *CAM_fn_p_stActivate(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
-    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas */
+    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas
+                                           * EN: zeroed stack on the test bench: value read if the evaluation does
+                                           * not write it */
     tdstCineinfo *p_stCineinfo = CAM_M_hCineinfo(CAM_fn_hGetProcedurePerso(hSO, p_stNode));
     ubiS32 lMode;
 
@@ -357,7 +398,8 @@ tdstNodeInterpret *CAM_fn_p_stActivate(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     return p_stNode;
 }
 
-/* 0x7d880 : lit (412) ou écrit (411) le drapeau de miroir de la caméra ; l'écriture le rend aussi */
+/* 0x7d880 : lit (412) ou écrit (411) le drapeau de miroir de la caméra ; l'écriture le rend aussi
+ * EN: reads (412) or writes (411) the camera's mirror flag; the write also returns it */
 tdstNodeInterpret *CAM_fn_p_stGetSetMirrorFlag(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                tdstGetSetParam *p_stParam)
 {
@@ -379,11 +421,13 @@ tdstNodeInterpret *CAM_fn_p_stGetSetMirrorFlag(HIE_tdstSuperObject *hSO, tdstNod
 
 /* ======== Viewports ======== */
 
-#define CAM_C_lGLICameraMode 103             /* mode des caméras GLI créées pour les viewports */
+#define CAM_C_lGLICameraMode 103             /* mode des caméras GLI créées pour les viewports
+                                              * EN: mode of the GLI cameras created for the viewports */
 #define CAM_C_xViewportAspect 1.5f
 #define CAM_C_xViewportRatio 0.75f
 
-/* Gestion d'un viewport ; NULL hors de 0 … CAM_C_lMaxViewport (l'original la déréférence quand même) */
+/* Gestion d'un viewport ; NULL hors de 0 … CAM_C_lMaxViewport (l'original la déréférence quand même)
+ * EN: Management of a viewport; NULL outside 0 … CAM_C_lMaxViewport (the original dereferences it anyway) */
 static tdstViewportManagement *CAM_fn_p_stGetViewport(ubiS32 lViewport)
 {
     if (lViewport > CAM_C_lMaxViewport || lViewport < 0)
@@ -406,7 +450,8 @@ void CAM_fn_vAssignCameraToAViewport(ubiS32 lViewport, HIE_tdstSuperObject *hCam
     p_stViewport->bValid = 1;
 }
 
-/* 0x1ba8d0 : invalide les viewports 3 … 0 dont la caméra n'est pas dans la partie fixe */
+/* 0x1ba8d0 : invalide les viewports 3 … 0 dont la caméra n'est pas dans la partie fixe
+ * EN: invalidates viewports 3 … 0 whose camera is not in the fixed part */
 void CAM_fn_vInvalidateViewports(void)
 {
     ubiS32 lViewport;
@@ -424,7 +469,8 @@ void CAM_fn_vInvalidateViewports(void)
     }
 }
 
-/* 0x1baa30 : crée les caméras GLI des viewports et charge les constantes des caméras */
+/* 0x1baa30 : crée les caméras GLI des viewports et charge les constantes des caméras
+ * EN: creates the GLI cameras of the viewports and loads the camera constants */
 void CAM_fn_vInitCameras(void)
 {
     ubiS32 lViewport;
@@ -452,9 +498,9 @@ void CAM_fn_vInitCameras(void)
         GAM_fn_vSetEngineInLevelMode();
 }
 
-/* ======== Accès à la mécanique des acteurs ======== */
+/* ======== Accès à la mécanique des acteurs ======== | EN: ======== Access to the actors' mechanics ======== */
 
-/* Mécanique d'un acteur (NULL s'il n'en a pas) */
+/* Mécanique d'un acteur (NULL s'il n'en a pas) | EN: Mechanics of an actor (NULL if it has none) */
 static DNM_stDynamics *CAM_fn_p_stGetDynamics(HIE_tdstSuperObject *hSO)
 {
     tdstDynam *p_stDynam = M_hEngineObject(hSO)->h_Dynam;
@@ -464,7 +510,8 @@ static DNM_stDynamics *CAM_fn_p_stGetDynamics(HIE_tdstSuperObject *hSO)
     return fn_p_stDynamGetDynamics(p_stDynam);
 }
 
-/* Compte rendu de la mécanique d'un acteur (NULL s'il n'en a pas) */
+/* Compte rendu de la mécanique d'un acteur (NULL s'il n'en a pas)
+ * EN: Report of an actor's mechanics (NULL if it has none) */
 static DNM_tdstReport *CAM_fn_p_stGetReport(HIE_tdstSuperObject *hSO)
 {
     DNM_stDynamics *p_stDynamics = CAM_fn_p_stGetDynamics(hSO);
@@ -474,7 +521,8 @@ static DNM_tdstReport *CAM_fn_p_stGetReport(HIE_tdstSuperObject *hSO)
     return p_stDynamics->m_pstReport;
 }
 
-/* 0x8bfa0 : plate-forme qui porte l'acteur, s'il est sur une plate-forme */
+/* 0x8bfa0 : plate-forme qui porte l'acteur, s'il est sur une plate-forme
+ * EN: platform that carries the actor, if it is on a platform */
 HIE_tdstSuperObject *CAM_fn_hGetFather(HIE_tdstSuperObject *hSO)
 {
     DNM_stDynamics *p_stDynamics;
@@ -489,7 +537,8 @@ HIE_tdstSuperObject *CAM_fn_hGetFather(HIE_tdstSuperObject *hSO)
     return p_stDynamics->m_hPlatform;
 }
 
-/* 0x8c050 : l'acteur est-il au sol ? Si oui, rend la normale du sol */
+/* 0x8c050 : l'acteur est-il au sol ? Si oui, rend la normale du sol
+ * EN: is the actor on the ground? If so, returns the ground normal */
 ACP_tdxBool CAM_fn_bPersoOnFace(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stNormal)
 {
     DNM_tdstReport *p_stReport = CAM_fn_p_stGetReport(hSO);
@@ -502,7 +551,8 @@ ACP_tdxBool CAM_fn_bPersoOnFace(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_st
     return 1;
 }
 
-/* 0x8c140 : l'acteur tourne-t-il (vitesse angulaire au-delà du seuil) ? Rend la vitesse si oui, 0 sinon */
+/* 0x8c140 : l'acteur tourne-t-il (vitesse angulaire au-delà du seuil) ? Rend la vitesse si oui, 0 sinon
+ * EN: is the actor turning (angular speed above the threshold)? Returns the speed if so, 0 otherwise */
 ACP_tdxBool CAM_fn_bPersoIsTurning(HIE_tdstSuperObject *hSO, MTH_tdxReal *p_xSpeed)
 {
     DNM_tdstReport *p_stReport;
@@ -521,7 +571,8 @@ ACP_tdxBool CAM_fn_bPersoIsTurning(HIE_tdstSuperObject *hSO, MTH_tdxReal *p_xSpe
     return 1;
 }
 
-/* Place la translation d'une matrice (une matrice identité devient une simple translation) */
+/* Place la translation d'une matrice (une matrice identité devient une simple translation)
+ * EN: Sets the translation of a matrix (an identity matrix becomes a simple translation) */
 static void CAM_fn_vSetMatrixPosition(MAT_tdstTransformation *p_stMatrix, MTH3D_tdstVector *p_stPos)
 {
     if (p_stMatrix->eType == MAT_C_ucIdentityMatrix)
@@ -533,7 +584,9 @@ static void CAM_fn_vSetMatrixPosition(MAT_tdstTransformation *p_stMatrix, MTH3D_
 }
 
 /* 0x8c4d0 : place la caméra (matrices globale et locale), annule sa vitesse ; hors transition, met à jour
- * son secteur */
+ * son secteur
+ * EN: places the camera (global and local matrices), cancels its speed; outside a transition, updates its
+ * sector */
 void CAM_fn_vForceCameraPos(HIE_tdstSuperObject *hCamera, MTH3D_tdstVector *p_stPos)
 {
     DNM_tdstReport *p_stReport = fn_pstGetDNMReport(hCamera);
@@ -547,7 +600,8 @@ void CAM_fn_vForceCameraPos(HIE_tdstSuperObject *hCamera, MTH3D_tdstVector *p_st
         fn_vSectInfoInitForSingleCharacter(hCamera, p_stPos);
 }
 
-/* 0x8c360 : oriente la caméra vers la cible (axes recalculés, matrices locale et globale) */
+/* 0x8c360 : oriente la caméra vers la cible (axes recalculés, matrices locale et globale)
+ * EN: orients the camera toward the target (axes recomputed, local and global matrices) */
 void CAM_fn_vForceCameraTgt(HIE_tdstSuperObject *hCamera, MTH3D_tdstVector *p_stTarget, MTH3D_tdstVector *p_stRefAxisZ)
 {
     tdstDynam *p_stDynam = M_hEngineObject(hCamera)->h_Dynam;
@@ -569,9 +623,9 @@ void CAM_fn_vForceCameraTgt(HIE_tdstSuperObject *hCamera, MTH3D_tdstVector *p_st
     p_stReport->m_stAbsolutePrevPosition.m_stLinear.xZ = 0.0f;
 }
 
-/* ======== Initialisation et libération ======== */
+/* ======== Initialisation et libération ======== | EN: ======== Initialization and freeing ======== */
 
-/* Codes d'erreur du module CAM (Erm) */
+/* Codes d'erreur du module CAM (Erm) | EN: Error codes of the CAM module (Erm) */
 #define CAM_C_uwErmModule 48
 #define CAM_C_uwErrNoEngineObject 14
 #define CAM_C_uwErrNoCineinfo 15
@@ -582,7 +636,8 @@ static void CAM_fn_vReportError(ubiU16 uwError)
     Erm_fn_v_UpdateLastError(CAM_C_uwErmModule, GAM_g_ucModuleId, 0, uwError, -1, 255, 255, NULL);
 }
 
-/* 0x17fcb0 : désinitialisation : ne fait que signaler un objet ou des informations de caméra absents */
+/* 0x17fcb0 : désinitialisation : ne fait que signaler un objet ou des informations de caméra absents
+ * EN: deinitialization: only reports a missing object or camera information */
 void CAM_fn_vCineinfoDesinit(tdstEngineObject *p_stObject, ubiS32 eInit)
 {
     (void)eInit;
@@ -592,11 +647,14 @@ void CAM_fn_vCineinfoDesinit(tdstEngineObject *p_stObject, ubiS32 eInit)
         CAM_fn_vReportError(CAM_C_uwErrNoCineinfo);
 }
 
-/* ======== Paramètres de la caméra ======== */
+/* ======== Paramètres de la caméra ======== | EN: ======== Camera parameters ======== */
 
 /* 0x81520 : active ou désactive la caméra. lMode 1 : seulement les paramètres de travail (recopiés d'abord
  * des paramètres courants) ; sinon les paramètres courants, de visibilité et de travail. Une caméra
- * désactivée perd son viewport. */
+ * désactivée perd son viewport.
+ * EN: activates or deactivates the camera. lMode 1: only the working parameters (copied first from the current
+ * parameters); otherwise the current, visibility and working parameters. A deactivated camera loses its
+ * viewport. */
 void CAM_fn_vActivateCamera(tdstCineinfo *p_stCineinfo, ubiS32 lMode, ubiU8 bActive)
 {
     tdstInternalStructurCineinfo *p_stTarget, *p_stTested;
@@ -624,7 +682,9 @@ void CAM_fn_vActivateCamera(tdstCineinfo *p_stCineinfo, ubiS32 lMode, ubiU8 bAct
 }
 
 /* 0x8c610 : pose (lSet) ou retire des bits dans des drapeaux de la caméra. lMode 1 : seulement dans
- * p_uwWork (après recopie des paramètres courants dans les paramètres de travail) ; sinon dans les trois. */
+ * p_uwWork (après recopie des paramètres courants dans les paramètres de travail) ; sinon dans les trois.
+ * EN: sets (lSet) or removes bits in flags of the camera. lMode 1: only in p_uwWork (after copying the current
+ * parameters into the working parameters); otherwise in all three. */
 void CAM_fn_vSetResetInternalFlag(tdstCineinfo *p_stCineinfo, ubiU16 *p_uwCurrent, ubiU16 *p_uwVisibility,
                                   ubiU16 *p_uwWork, ubiS32 lMode, ubiS32 lSet, ubiU16 uwFlags)
 {
@@ -647,13 +707,15 @@ void CAM_fn_vSetResetInternalFlag(tdstCineinfo *p_stCineinfo, ubiU16 *p_uwCurren
     }
 }
 
-/* Changement d'un paramètre réel (lHow) */
-#define CAM_C_lChangeRestoreInit (-1)        /* valeur initiale */
-#define CAM_C_lChangeAdd 0                   /* valeur en vigueur + xValue */
+/* Changement d'un paramètre réel (lHow) | EN: Change of a float parameter (lHow) */
+#define CAM_C_lChangeRestoreInit (-1)        /* valeur initiale | EN: initial value */
+#define CAM_C_lChangeAdd 0                   /* valeur en vigueur + xValue | EN: value in force + xValue */
 #define CAM_C_lChangeSet 1                   /* xValue */
 
 /* 0x81630 : change un paramètre réel de la caméra. lMode 1 : seulement le paramètre de travail ; sinon le
- * courant, celui de visibilité et celui de travail. Un lHow inconnu donne 0. */
+ * courant, celui de visibilité et celui de travail. Un lHow inconnu donne 0.
+ * EN: changes a float parameter of the camera. lMode 1: only the working parameter; otherwise the current one,
+ * the visibility one and the working one. An unknown lHow gives 0. */
 void CAM_fn_vChangeARealParameter(tdstCineinfo *p_stCineinfo, MTH_tdxReal *p_xInit, MTH_tdxReal *p_xCurrent,
                                   MTH_tdxReal *p_xVisibility, MTH_tdxReal *p_xWork, ubiS32 lMode, ubiS32 lHow,
                                   MTH_tdxReal xValue)
@@ -686,15 +748,18 @@ void CAM_fn_vChangeARealParameter(tdstCineinfo *p_stCineinfo, MTH_tdxReal *p_xIn
     }
 }
 
-/* ======== Mise à jour d'une caméra (CAM_tdstUpdateCamera) ======== */
+/* ======== Mise à jour d'une caméra (CAM_tdstUpdateCamera) ========
+ * EN: ======== Updating a camera (CAM_tdstUpdateCamera) ======== */
 
-/* Options de la recherche d'une nouvelle position idéale (CAM_fn_cFindNewGoodIdealPos ; rôles inconnus) */
+/* Options de la recherche d'une nouvelle position idéale (CAM_fn_cFindNewGoodIdealPos ; rôles inconnus)
+ * EN: Options of the search for a new ideal position (CAM_fn_cFindNewGoodIdealPos; unknown roles) */
 #define CAM_C_cFindPos_01 0x01
 #define CAM_C_cFindPos_02 0x02
 #define CAM_C_cFindPos_04 0x04
 #define CAM_C_cFindPos_08 0x08
 
-/* Inverse le signe des trois composantes (bit de signe, sans calcul flottant) */
+/* Inverse le signe des trois composantes (bit de signe, sans calcul flottant)
+ * EN: Inverts the sign of the three components (sign bit, without floating-point computation) */
 static void CAM_fn_vNegateVectorBits(MTH3D_tdstVector *p_stVector)
 {
     *(ubiU32 *)&p_stVector->xX ^= 0x80000000u;
@@ -702,7 +767,8 @@ static void CAM_fn_vNegateVectorBits(MTH3D_tdstVector *p_stVector)
     *(ubiU32 *)&p_stVector->xZ ^= 0x80000000u;
 }
 
-/* 0x8cdf0 : comme CAM_fn_vComputeCineinfoWorkForAPosition, mais sur les paramètres courants */
+/* 0x8cdf0 : comme CAM_fn_vComputeCineinfoWorkForAPosition, mais sur les paramètres courants
+ * EN: like CAM_fn_vComputeCineinfoWorkForAPosition, but on the current parameters */
 void CAM_fn_vComputeCineinfoCurrentForAPosition(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stPos)
 {
     tdstInternalStructurCineinfo *hSavedWork = p_stUpdate->hWork;
@@ -712,7 +778,8 @@ void CAM_fn_vComputeCineinfoCurrentForAPosition(CAM_tdstUpdateCamera *p_stUpdate
     p_stUpdate->hWork = hSavedWork;
 }
 
-/* 0x7bb30 : position de déplacement, recalculée si theta a dû changer (cible présente, changement permis) */
+/* 0x7bb30 : position de déplacement, recalculée si theta a dû changer (cible présente, changement permis)
+ * EN: movement position, recomputed if theta had to change (target present, change allowed) */
 void CAM_fn_vComputeMovePosWithDynTheta(CAM_tdstUpdateCamera *p_stUpdate)
 {
     CAM_fn_vComputeMovePos(p_stUpdate);
@@ -726,7 +793,8 @@ void CAM_fn_vComputeMovePosWithDynTheta(CAM_tdstUpdateCamera *p_stUpdate)
         CAM_fn_vComputeMovePos(p_stUpdate);
 }
 
-/* 0x8e700 : la caméra ne voit-elle pas de p_stA à p_stB ? (faisceau de segments) */
+/* 0x8e700 : la caméra ne voit-elle pas de p_stA à p_stB ? (faisceau de segments)
+ * EN: does the camera fail to see from p_stA to p_stB? (bundle of segments) */
 ubiS8 CAM_fn_cCameraCantSee(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
 {
     if (CAM_g_bTestStaticWorld)
@@ -737,7 +805,8 @@ ubiS8 CAM_fn_cCameraCantSee(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *
 }
 
 /* 0x8d7f0 : cherche une nouvelle position idéale ; trouvée, la caméra passe en échec de visibilité et la
- * retient */
+ * retient
+ * EN: looks for a new ideal position; if found, the camera switches to visibility failure and retains it */
 void CAM_fn_vForceFailureVisibility(CAM_tdstUpdateCamera *p_stUpdate)
 {
     MTH3D_tdstVector stPos;
@@ -753,7 +822,8 @@ void CAM_fn_vForceFailureVisibility(CAM_tdstUpdateCamera *p_stUpdate)
     R3_CopyWord(&p_stUpdate->p_stCineinfo->stLastFailedWanted.xZ, &stPos.xZ);
 }
 
-/* 0x8d710 : en échec de visibilité, place la caméra à la position retenue et en fait la position idéale */
+/* 0x8d710 : en échec de visibilité, place la caméra à la position retenue et en fait la position idéale
+ * EN: in visibility failure, places the camera at the retained position and makes it the ideal position */
 void CAM_fn_vComputeFailureVisibility(CAM_tdstUpdateCamera *p_stUpdate)
 {
     tdstCineinfo *p_stCineinfo = p_stUpdate->p_stCineinfo;
@@ -768,7 +838,8 @@ void CAM_fn_vComputeFailureVisibility(CAM_tdstUpdateCamera *p_stUpdate)
     CAM_fn_vMakeAsNewIdealPosition(p_stUpdate, &p_stUpdate->p_stCineinfo->stLastFailedWanted);
 }
 
-/* 0x8e460 : position = point de référence + direction, si elle est correcte */
+/* 0x8e460 : position = point de référence + direction, si elle est correcte
+ * EN: position = reference point + direction, if it is correct */
 ubiS8 CAM_fn_cFindCorrectPosWithDir(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stDir,
                                     MTH3D_tdstVector *p_stPos, ubiS8 cFlags)
 {
@@ -784,7 +855,9 @@ ubiS8 CAM_fn_cFindCorrectPosWithDir(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdst
 }
 
 /* Calcul complet de la position voulue d'une caméra (structure de mise à jour initialisée sur les paramètres
- * de travail, recopiés des paramètres courants) */
+ * de travail, recopiés des paramètres courants)
+ * EN: Complete computation of the wanted position of a camera (update structure initialized on the working
+ * parameters, copied from the current parameters) */
 static void CAM_fn_vComputeBestPosition(HIE_tdstSuperObject *hCamera, CAM_tdstUpdateCamera *p_stUpdate)
 {
     ubiU16 uwIAFlags;
@@ -801,7 +874,8 @@ static void CAM_fn_vComputeBestPosition(HIE_tdstSuperObject *hCamera, CAM_tdstUp
     CAM_fn_vComputeMovePosWithDynTheta(p_stUpdate);
 }
 
-/* 0x8a910 : place immédiatement la caméra à sa meilleure position */
+/* 0x8a910 : place immédiatement la caméra à sa meilleure position
+ * EN: immediately places the camera at its best position */
 void CAM_fn_vForceBestPosition(HIE_tdstSuperObject *hCamera)
 {
     CAM_tdstUpdateCamera stUpdate;
@@ -813,7 +887,8 @@ void CAM_fn_vForceBestPosition(HIE_tdstSuperObject *hCamera)
     }
 }
 
-/* 0x7ab70 : contraintes de déplacement (après échec de visibilité, ou coupure d'angle) */
+/* 0x7ab70 : contraintes de déplacement (après échec de visibilité, ou coupure d'angle)
+ * EN: movement constraints (after visibility failure, or angle cut) */
 void CAM_fn_vConstraintMove(CAM_tdstUpdateCamera *p_stUpdate)
 {
     tdstCineinfo *p_stCineinfo;
@@ -835,7 +910,8 @@ void CAM_fn_vConstraintMove(CAM_tdstUpdateCamera *p_stUpdate)
         p_stCineinfo->cLastCutAngleSens = CAM_C_cCutAngleNone;
 }
 
-/* 0x8cff0 : la caméra est-elle prise entre deux obstacles opposés ? Si oui, cherche une autre position idéale */
+/* 0x8cff0 : la caméra est-elle prise entre deux obstacles opposés ? Si oui, cherche une autre position idéale
+ * EN: is the camera caught between two opposite obstacles? If so, looks for another ideal position */
 void CAM_fn_vTestOppositeCollision(CAM_tdstUpdateCamera *p_stUpdate)
 {
     tdstCineinfo *p_stCineinfo = p_stUpdate->p_stCineinfo;
@@ -867,7 +943,8 @@ void CAM_fn_vTestOppositeCollision(CAM_tdstUpdateCamera *p_stUpdate)
 
 #define CAM_C_ucNoChannel 255
 
-/* Super-objet d'un canal d'animation de l'acteur (NULL s'il n'a pas de canaux) */
+/* Super-objet d'un canal d'animation de l'acteur (NULL s'il n'a pas de canaux)
+ * EN: Superobject of an animation channel of the actor (NULL if it has no channels) */
 static HIE_tdstSuperObject *CAM_fn_hGetChannelSuperObject(HIE_tdstSuperObject *hPerso, ubiU8 ucChannel)
 {
     tdstAChannel *d_stChannels = M_hEngineObject(hPerso)->h_3dData->hArrayOfChannels;
@@ -876,7 +953,9 @@ static HIE_tdstSuperObject *CAM_fn_hGetChannelSuperObject(HIE_tdstSuperObject *h
 }
 
 /* 0x8b6c0 : axes de l'acteur visé (ou de son canal) : p_stSight = -(axe Y de sa matrice globale),
- * p_stUp (facultatif) = axe Z */
+ * p_stUp (facultatif) = axe Z
+ * EN: axes of the aimed actor (or of its channel): p_stSight = -(Y axis of its global matrix),
+ * p_stUp (optional) = Z axis */
 void CAM_fn_vGetPersoSightAxis(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stSight, MTH3D_tdstVector *p_stUp)
 {
     HIE_tdstSuperObject *hTarget = p_stUpdate->hWork->hSuperObjectTargeted;
@@ -894,7 +973,9 @@ void CAM_fn_vGetPersoSightAxis(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVecto
 }
 
 /* 0x8f1e0 : le segment de p_stA à p_stB touche-t-il un acteur du secteur qui fait obstacle à la caméra
- * (même priorité de collision que la caméra, ou marqué comme obstacle) ? */
+ * (même priorité de collision que la caméra, ou marqué comme obstacle) ?
+ * EN: does the segment from p_stA to p_stB touch an actor of the sector that is an obstacle to the camera
+ * (same collision priority as the camera, or marked as an obstacle)? */
 ubiS8 CAM_fn_cSendSegmentInDynamicWorld(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, HIE_tdstSuperObject *hSector,
                                         HIE_tdstSuperObject *hCamera, tdstCineinfo *p_stCineinfo)
 {
@@ -925,13 +1006,16 @@ ubiS8 CAM_fn_cSendSegmentInDynamicWorld(MTH3D_tdstVector *p_stA, MTH3D_tdstVecto
     return 0;
 }
 
-/* ======== Fonctions de l'IA (suite) ======== */
+/* ======== Fonctions de l'IA (suite) ======== | EN: ======== AI functions (continued) ======== */
 
-/* 0x7d540 : coordonnées dans le viewport de la caméra d'un point du monde */
+/* 0x7d540 : coordonnées dans le viewport de la caméra d'un point du monde
+ * EN: coordinates in the camera's viewport of a world point */
 tdstNodeInterpret *CAM_fn_p_GetViewportCoordinates(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                    tdstGetSetParam *p_stParam)
 {
-    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas */
+    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas
+                                           * EN: zeroed stack on the test bench: value read if the evaluation does
+                                           * not write it */
     tdstCineinfo *p_stCineinfo = CAM_M_hCineinfo(CAM_fn_hGetFunctionPerso(hSO, p_stNode));
     tdstNodeInterpret *p_stNext = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     MTH3D_tdstVector stPoint, stResult;
@@ -945,7 +1029,9 @@ tdstNodeInterpret *CAM_fn_p_GetViewportCoordinates(HIE_tdstSuperObject *hSO, tds
 }
 
 /* Jeu de paramètres désigné par lWhich : 1 = en vigueur (travail ou courant), -1 = initial, autre = visibilité
- * (si elle est en vigueur) ou courant */
+ * (si elle est en vigueur) ou courant
+ * EN: Parameter set designated by lWhich: 1 = in force (working or current), -1 = initial, other = visibility
+ * (if it is in force) or current */
 static tdstInternalStructurCineinfo *CAM_fn_p_stSelectInternal(tdstCineinfo *p_stCineinfo, ubiS32 lWhich)
 {
     if (lWhich == 1)
@@ -956,7 +1042,8 @@ static tdstInternalStructurCineinfo *CAM_fn_p_stSelectInternal(tdstCineinfo *p_s
                                                                        : p_stCineinfo->hCurrent;
 }
 
-/* 0x7e1f0 : viewport de la caméra (paramètre : jeu de paramètres, voir CAM_fn_p_stSelectInternal) */
+/* 0x7e1f0 : viewport de la caméra (paramètre : jeu de paramètres, voir CAM_fn_p_stSelectInternal)
+ * EN: viewport of the camera (parameter: parameter set, see CAM_fn_p_stSelectInternal) */
 tdstNodeInterpret *CAM_fn_p_stGetTypeOfViewport(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                 tdstGetSetParam *p_stParam)
 {
@@ -968,7 +1055,7 @@ tdstNodeInterpret *CAM_fn_p_stGetTypeOfViewport(HIE_tdstSuperObject *hSO, tdstNo
     return p_stNext;
 }
 
-/* Objet moteur d'un super-objet acteur (NULL sinon) */
+/* Objet moteur d'un super-objet acteur (NULL sinon) | EN: Engine object of an actor superobject (NULL otherwise) */
 static tdstEngineObject *CAM_fn_p_stGetActorObject(HIE_tdstSuperObject *hSO)
 {
     if (hSO == NULL || hSO->ulTypeOfLinkedObject != HIE_C_ulActor)
@@ -976,7 +1063,8 @@ static tdstEngineObject *CAM_fn_p_stGetActorObject(HIE_tdstSuperObject *hSO)
     return M_hEngineObject(hSO);
 }
 
-/* 0x7e350 : acteur visé par la caméra (paramètre : jeu de paramètres) */
+/* 0x7e350 : acteur visé par la caméra (paramètre : jeu de paramètres)
+ * EN: actor aimed at by the camera (parameter: parameter set) */
 tdstNodeInterpret *CAM_fn_p_stGetTargetedSuperObject(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                      tdstGetSetParam *p_stParam)
 {
@@ -990,10 +1078,14 @@ tdstNodeInterpret *CAM_fn_p_stGetTargetedSuperObject(HIE_tdstSuperObject *hSO, t
 }
 
 /* 0x808e0 : change le canal visé (paramètres : mode, comment, canal). Comment : 0 = aucun canal (-1),
- * -1 = canal initial, > 0 = canal donné. Mode 1 : paramètres de travail seulement. */
+ * -1 = canal initial, > 0 = canal donné. Mode 1 : paramètres de travail seulement.
+ * EN: changes the aimed channel (parameters: mode, how, channel). How: 0 = no channel (-1), -1 = initial
+ * channel, > 0 = given channel. Mode 1: working parameters only. */
 tdstNodeInterpret *CAM_fn_p_stChangeChannel(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
-    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas */
+    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas
+                                           * EN: zeroed stack on the test bench: value read if the evaluation does
+                                           * not write it */
     tdstCineinfo *p_stCineinfo = CAM_M_hCineinfo(CAM_fn_hGetProcedurePerso(hSO, p_stNode));
     tdstInternalStructurCineinfo *p_stTarget;
     ubiS32 lMode, lHow;
@@ -1025,7 +1117,10 @@ tdstNodeInterpret *CAM_fn_p_stChangeChannel(HIE_tdstSuperObject *hSO, tdstNodeIn
 
 /* 0x7ddf0 : cible que calculerait la caméra pour son acteur visé (calcul sur une copie des paramètres de
  * travail, cible dynamique interdite le temps du calcul). Sans acteur visé, l'original lit le vecteur à
- * l'adresse 0 : reproduit. */
+ * l'adresse 0 : reproduit.
+ * EN: target that the camera would compute for its aimed actor (computed on a copy of the working parameters,
+ * dynamic target forbidden during the computation). Without an aimed actor, the original reads the vector at
+ * address 0: reproduced. */
 tdstNodeInterpret *CAM_fn_p_stComputeTargetWithTgtPerso(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                         tdstGetSetParam *p_stParam)
 {
@@ -1051,12 +1146,13 @@ tdstNodeInterpret *CAM_fn_p_stComputeTargetWithTgtPerso(HIE_tdstSuperObject *hSO
     return p_stNode;
 }
 
-/* Identifiants de CAM_fn_p_stGetCameraOfViewport */
-#define CAM_C_eFuncGetCameraOfViewport 404    /* viewport en paramètre */
+/* Identifiants de CAM_fn_p_stGetCameraOfViewport | EN: Identifiers of CAM_fn_p_stGetCameraOfViewport */
+#define CAM_C_eFuncGetCameraOfViewport 404    /* viewport en paramètre | EN: viewport as parameter */
 #define CAM_C_eFuncGetMainCamera 405          /* viewport 0 */
 #define CAM_C_uwAIErrUnknownFunction 39
 
-/* Acteur caméra d'un viewport (NULL si pas de caméra, ou si ce n'est pas un acteur) */
+/* Acteur caméra d'un viewport (NULL si pas de caméra, ou si ce n'est pas un acteur)
+ * EN: Camera actor of a viewport (NULL if no camera, or if it is not an actor) */
 static tdstEngineObject *CAM_fn_p_stGetViewportCameraObject(ubiS32 lViewport)
 {
     if (CAM_fn_hGetActiveCamera(lViewport) == NULL)
@@ -1066,7 +1162,8 @@ static tdstEngineObject *CAM_fn_p_stGetViewportCameraObject(ubiS32 lViewport)
     return M_hEngineObject(CAM_fn_hGetActiveCamera(lViewport));
 }
 
-/* 0x7df70 : caméra d'un viewport (404 : viewport en paramètre ; 405 : viewport 0) */
+/* 0x7df70 : caméra d'un viewport (404 : viewport en paramètre ; 405 : viewport 0)
+ * EN: camera of a viewport (404: viewport as parameter; 405: viewport 0) */
 tdstNodeInterpret *CAM_fn_p_stGetCameraOfViewport(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                   tdstGetSetParam *p_stParam)
 {
@@ -1085,15 +1182,18 @@ tdstNodeInterpret *CAM_fn_p_stGetCameraOfViewport(HIE_tdstSuperObject *hSO, tdst
     return p_stNode;
 }
 
-/* Identifiants de CAM_fn_p_stChangeVectorParameter */
+/* Identifiants de CAM_fn_p_stChangeVectorParameter | EN: Identifiers of CAM_fn_p_stChangeVectorParameter */
 #define CAM_C_eProcChangeShiftTarget 570
 #define CAM_C_eProcChangeShiftPos 571
 
-/* 0x81190 : change le décalage de cible (570) ou de position (571) ; paramètres : mode, comment, vecteur */
+/* 0x81190 : change le décalage de cible (570) ou de position (571) ; paramètres : mode, comment, vecteur
+ * EN: changes the target offset (570) or position offset (571); parameters: mode, how, vector */
 tdstNodeInterpret *CAM_fn_p_stChangeVectorParameter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = p_stNode[-1].lParam;
-    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas */
+    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas
+                                           * EN: zeroed stack on the test bench: value read if the evaluation does
+                                           * not write it */
     tdstCineinfo *p_stCineinfo = CAM_M_hCineinfo(CAM_fn_hGetProcedurePerso(hSO, p_stNode));
     ubiS32 lMode, lHow;
 
@@ -1114,10 +1214,14 @@ tdstNodeInterpret *CAM_fn_p_stChangeVectorParameter(HIE_tdstSuperObject *hSO, td
 }
 
 /* 0x80c00 : change l'acteur visé (paramètres : mode, comment, acteur). Comment : 0 = aucun, -1 = acteur
- * initial, > 0 = acteur donné. Mode 1 : paramètres de travail seulement. */
+ * initial, > 0 = acteur donné. Mode 1 : paramètres de travail seulement.
+ * EN: changes the aimed actor (parameters: mode, how, actor). How: 0 = none, -1 = initial actor, > 0 = given
+ * actor. Mode 1: working parameters only. */
 tdstNodeInterpret *CAM_fn_p_stChangeTgtPerso(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
-    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas */
+    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas
+                                           * EN: zeroed stack on the test bench: value read if the evaluation does
+                                           * not write it */
     tdstCineinfo *p_stCineinfo = CAM_M_hCineinfo(CAM_fn_hGetProcedurePerso(hSO, p_stNode));
     tdstInternalStructurCineinfo *p_stTarget;
     HIE_tdstSuperObject *hTargeted;
@@ -1148,10 +1252,12 @@ tdstNodeInterpret *CAM_fn_p_stChangeTgtPerso(HIE_tdstSuperObject *hSO, tdstNodeI
     return p_stNode;
 }
 
-/* ======== Liste des caméras, gestion par trame ======== */
+/* ======== Liste des caméras, gestion par trame ======== | EN: ======== Camera list, per-frame management ======== */
 
 /* 0x17f740 : ajoute la caméra en fin de la liste des caméras du moteur. (L'original isole d'abord le maillon,
- * qu'il vient de remettre à zéro : sans effet, omis.) */
+ * qu'il vient de remettre à zéro : sans effet, omis.)
+ * EN: adds the camera at the end of the engine's camera list. (The original first isolates the link, which it
+ * has just reset to zero: no effect, omitted.) */
 void CAM_fn_vSetCameraInList(HIE_tdstSuperObject *hCamera)
 {
     tdstNodeCameraList *p_stList = &GAM_g_stEngineStructure.stCameraList;
@@ -1174,7 +1280,9 @@ void CAM_fn_vSetCameraInList(HIE_tdstSuperObject *hCamera)
 #define CAM_C_uwEngineModeNoCameras 2
 
 /* 0x1ba4e0 : traite la hiérarchie de chaque caméra active (ou dotée d'un viewport), puis met à jour les
- * viewports valides 3 … 0 */
+ * viewports valides 3 … 0
+ * EN: processes the hierarchy of each active camera (or one with a viewport), then updates the valid viewports
+ * 3 … 0 */
 void CAM_fn_vCameraManagement(void)
 {
     tdstNodeCamera *p_stNode;
@@ -1199,13 +1307,17 @@ void CAM_fn_vCameraManagement(void)
     }
 }
 
-/* ======== Transparence des objets masquants ======== */
+/* ======== Transparence des objets masquants ======== | EN: ======== Transparency of occluding objects ======== */
 
 #define CAM_C_xOpaqueLevel 255.0f
-#define CAM_C_lDrawMaskTransparencyBit 0x8   /* bit de lDrawModeMask retiré pour rendre l'objet transparent */
+#define CAM_C_lDrawMaskTransparencyBit 0x8   /* bit de lDrawModeMask retiré pour rendre l'objet transparent
+                                              * EN: bit of lDrawModeMask removed to make the object transparent */
 
 /* 0x17ecb0 : fait évoluer la transparence des objets masquants (vers fTransparency s'ils masquent encore,
- * vers l'opacité sinon) et l'applique. Un objet redevenu opaque est retiré, et le traitement s'arrête là. */
+ * vers l'opacité sinon) et l'applique. Un objet redevenu opaque est retiré, et le traitement s'arrête là.
+ * EN: evolves the transparency of the occluding objects (toward fTransparency if they still occlude, toward
+ * opacity otherwise) and applies it. An object that has become opaque again is removed, and processing stops
+ * there. */
 void CAM_fn_vApplyTransparencyOnSuperObject(tdstCineinfo *p_stCineinfo)
 {
     tdstTransparentSuperObjectForCamera *p_stItem = p_stCineinfo->a10_stTransparentSuperObjectForCamera;
@@ -1241,10 +1353,12 @@ void CAM_fn_vApplyTransparencyOnSuperObject(tdstCineinfo *p_stCineinfo)
     }
 }
 
-/* ======== Mise à jour d'une caméra (suite) ======== */
+/* ======== Mise à jour d'une caméra (suite) ======== | EN: ======== Updating a camera (continued) ======== */
 
 /* 0x8cc70 : fait de p_stPos la nouvelle position idéale : angles et distances courants recalculés pour elle
- * et recopiés dans les paramètres de travail, position de déplacement recalculée, échec mémorisé */
+ * et recopiés dans les paramètres de travail, position de déplacement recalculée, échec mémorisé
+ * EN: makes p_stPos the new ideal position: current angles and distances recomputed for it and copied into the
+ * working parameters, movement position recomputed, failure stored */
 void CAM_fn_vMakeAsNewIdealPosition(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stPos)
 {
     p_stUpdate->p_stCineinfo->cLastCutAngleSens = CAM_C_cCutAngleNone;
@@ -1266,7 +1380,9 @@ void CAM_fn_vMakeAsNewIdealPosition(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdst
 }
 
 /* 0x7c530 : angles alpha et theta de la caméra entre deux vecteurs, bornés autour des angles voulus (avec les
- * décalages d'angle s'ils s'appliquent) ; bAlphaBounded indique si alpha a été borné */
+ * décalages d'angle s'ils s'appliquent) ; bAlphaBounded indique si alpha a été borné
+ * EN: alpha and theta angles of the camera between two vectors, bounded around the wanted angles (with the
+ * angle offsets if they apply); bAlphaBounded tells whether alpha was bounded */
 void CAM_fn_vComputeCameraAxisAngles(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB,
                                      MTH_tdxReal *p_xAlpha, MTH_tdxReal *p_xTheta)
 {
@@ -1292,12 +1408,14 @@ void CAM_fn_vComputeCameraAxisAngles(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tds
     CAM_fn_vBoundAngleWithTolerance(p_stUpdate, p_xTheta, &xUnused, &xUnused, xWantedTheta, xShiftTheta);
 }
 
-/* ======== Angles et moyennes ======== */
+/* ======== Angles et moyennes ======== | EN: ======== Angles and averages ======== */
 
 #define CAM_C_xPiOver2 1.5707963705062866f     /* 0x3fc90fdb */
 
 /* 0x8b910 : angles horizontal (alpha) et vertical (theta) de B vu de A, ramenés dans [0, 2π[ ; un theta au-delà
- * de ±π/2 est replié (π - theta ou -π - theta) */
+ * de ±π/2 est replié (π - theta ou -π - theta)
+ * EN: horizontal (alpha) and vertical (theta) angles of B seen from A, brought into [0, 2π[; a theta beyond
+ * ±π/2 is folded (π - theta or -π - theta) */
 void CAM_fn_vComputeAnglesBetweenTwoVectors(tdstInternalStructurCineinfo *p_stInternal, MTH3D_tdstVector *p_stA,
                                             MTH3D_tdstVector *p_stB, MTH_tdxReal *p_xAlpha, MTH_tdxReal *p_xTheta,
                                             MTH3D_tdstVector *p_stRefAxisZ)
@@ -1319,7 +1437,9 @@ void CAM_fn_vComputeAnglesBetweenTwoVectors(tdstInternalStructurCineinfo *p_stIn
 }
 
 /* 0x7ca80 : point de référence = position de l'acteur visé ; avec un second acteur visé, points
- * interpolés entre les deux selon xApexRatio */
+ * interpolés entre les deux selon xApexRatio
+ * EN: reference point = position of the aimed actor; with a second aimed actor, points interpolated between
+ * the two according to xApexRatio */
 void CAM_fn_vComputeReferencePoint(CAM_tdstUpdateCamera *p_stUpdate)
 {
     HIE_tdstSuperObject *hSecond;
@@ -1346,7 +1466,9 @@ void CAM_fn_vComputeReferencePoint(CAM_tdstUpdateCamera *p_stUpdate)
 }
 
 /* Moyenne des vecteurs mémorisés, pondérée par leur durée, sur les plus récents jusqu'à une durée totale
- * xMaxTime (les vecteurs nuls et les durées nulles sont ignorés) */
+ * xMaxTime (les vecteurs nuls et les durées nulles sont ignorés)
+ * EN: Average of the stored vectors, weighted by their duration, over the most recent ones up to a total
+ * duration xMaxTime (null vectors and zero durations are ignored) */
 static void CAM_fn_vAverageVectors(tdstCineinfo *p_stCineinfo, MTH3D_tdstVector *a_stVectors, MTH_tdxReal xMaxTime,
                                    MTH3D_tdstVector *p_stResult)
 {
@@ -1368,7 +1490,8 @@ static void CAM_fn_vAverageVectors(tdstCineinfo *p_stCineinfo, MTH3D_tdstVector 
             && (R3_FloatBits(p_stVector->xZ) & 0x7FFFFFFFu) == 0)
             continue;
         xTotal = xTotal + xTime;
-        /* tout est lu avant d'écrire (le résultat peut recouvrir les vecteurs mémorisés) */
+        /* tout est lu avant d'écrire (le résultat peut recouvrir les vecteurs mémorisés)
+         * EN: everything is read before writing (the result may overlap the stored vectors) */
         stVector = *p_stVector;
         stSum = *p_stResult;
         stSum.xX = R3_FMA(xTime, stVector.xX, stSum.xX);
@@ -1387,19 +1510,20 @@ static void CAM_fn_vAverageVectors(tdstCineinfo *p_stCineinfo, MTH3D_tdstVector 
     *p_stResult = stSum;
 }
 
-/* 0x17efa0 : position moyenne récente de l'acteur visé */
+/* 0x17efa0 : position moyenne récente de l'acteur visé | EN: recent average position of the aimed actor */
 void CAM_fn_vAveragePosition(tdstCineinfo *p_stCineinfo, MTH_tdxReal xMaxTime, MTH3D_tdstVector *p_stResult)
 {
     CAM_fn_vAverageVectors(p_stCineinfo, p_stCineinfo->AveragePosition.a_CheckedPos, xMaxTime, p_stResult);
 }
 
-/* 0x17f130 : vitesse moyenne récente de l'acteur visé */
+/* 0x17f130 : vitesse moyenne récente de l'acteur visé | EN: recent average speed of the aimed actor */
 void CAM_fn_vAverageSpeed(tdstCineinfo *p_stCineinfo, MTH_tdxReal xMaxTime, MTH3D_tdstVector *p_stResult)
 {
     CAM_fn_vAverageVectors(p_stCineinfo, p_stCineinfo->AveragePosition.a_CheckedSpeed, xMaxTime, p_stResult);
 }
 
-/* 0x81300 : change un paramètre vectoriel de la caméra (comme CAM_fn_vChangeARealParameter) */
+/* 0x81300 : change un paramètre vectoriel de la caméra (comme CAM_fn_vChangeARealParameter)
+ * EN: changes a vector parameter of the camera (like CAM_fn_vChangeARealParameter) */
 void CAM_fn_vChangeAVectorParameter(tdstCineinfo *p_stCineinfo, MTH3D_tdstVector *p_stInit, MTH3D_tdstVector *p_stCurrent,
                                     MTH3D_tdstVector *p_stVisibility, MTH3D_tdstVector *p_stWork, ubiS32 lMode,
                                     ubiS32 lHow, MTH3D_tdstVector *p_stValue)
@@ -1437,14 +1561,16 @@ void CAM_fn_vChangeAVectorParameter(tdstCineinfo *p_stCineinfo, MTH3D_tdstVector
     }
 }
 
-/* ======== Initialisation (suite) ======== */
+/* ======== Initialisation (suite) ======== | EN: ======== Initialization (continued) ======== */
 
 #define CAM_C_uwErrNoCameraSuperObject 16
 #define CAM_C_eObjectTreeInitFirstLoad 1       /* (supposé) */
 #define CAM_C_eObjectTreeInitLast 5
 
 /* 0x17fdb0 : initialisation des informations de caméra d'un acteur. Premier chargement : la caméra entre dans
- * la liste des caméras. Puis, pour les modes 1 … 5, elle vise le personnage principal et est réinitialisée. */
+ * la liste des caméras. Puis, pour les modes 1 … 5, elle vise le personnage principal et est réinitialisée.
+ * EN: initialization of an actor's camera information. First load: the camera enters the camera list. Then, for
+ * modes 1 … 5, it aims at the main character and is reinitialized. */
 void CAM_fn_vCineinfoInit(tdstEngineObject *p_stObject, ubiS32 eInit)
 {
     tdstCineinfo *p_stCineinfo;
@@ -1467,13 +1593,17 @@ void CAM_fn_vCineinfoInit(tdstEngineObject *p_stObject, ubiS32 eInit)
     CAM_fn_vInitCompleteCineinfo(p_stCineinfo);
 }
 
-/* ======== Fonctions de l'IA (suite) ======== */
+/* ======== Fonctions de l'IA (suite) ======== | EN: ======== AI functions (continued) ======== */
 
 /* 0x80a40 : change le second acteur visé (paramètres : mode, comment, acteur, rapport d'apex). Défaut de
- * l'original conservé : « -1 » reprend le premier acteur visé initial, pas le second. */
+ * l'original conservé : « -1 » reprend le premier acteur visé initial, pas le second.
+ * EN: changes the second aimed actor (parameters: mode, how, actor, apex ratio). Defect of the original
+ * preserved: "-1" takes the first initial aimed actor, not the second. */
 tdstNodeInterpret *CAM_fn_p_stChangeSecondTgtPerso(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
-    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas */
+    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas
+                                           * EN: zeroed stack on the test bench: value read if the evaluation does
+                                           * not write it */
     tdstCineinfo *p_stCineinfo = CAM_M_hCineinfo(CAM_fn_hGetProcedurePerso(hSO, p_stNode));
     tdstInternalStructurCineinfo *p_stTarget;
     HIE_tdstSuperObject *hTargeted;
@@ -1514,10 +1644,15 @@ tdstNodeInterpret *CAM_fn_p_stChangeSecondTgtPerso(HIE_tdstSuperObject *hSO, tds
 
 /* 0x80600 : associe une caméra à un viewport (paramètres : viewport 0 … 2, mode, acteur caméra). La nouvelle
  * caméra est activée sur ce viewport ; l'ancienne (sauf la caméra protégée) perd son viewport et, en mode 1,
- * est désactivée. */
+ * est désactivée.
+ * EN: associates a camera with a viewport (parameters: viewport 0 … 2, mode, camera actor). The new camera is
+ * activated on this viewport; the old one (except the protected camera) loses its viewport and, in mode 1,
+ * is deactivated. */
 tdstNodeInterpret *CAM_fn_p_stAssociateViewport(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
-    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas */
+    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas
+                                           * EN: zeroed stack on the test bench: value read if the evaluation does
+                                           * not write it */
     HIE_tdstSuperObject *hNewCamera, *hOldCamera;
     tdstCineinfo *p_stNewCineinfo = NULL, *p_stOldCineinfo = NULL;
     ubiS32 lViewport, lMode;
@@ -1555,12 +1690,14 @@ tdstNodeInterpret *CAM_fn_p_stAssociateViewport(HIE_tdstSuperObject *hSO, tdstNo
     return p_stNode;
 }
 
-/* ======== Mise à jour d'une caméra (suite) ======== */
+/* ======== Mise à jour d'une caméra (suite) ======== | EN: ======== Updating a camera (continued) ======== */
 
 #define CAM_C_cFindPosBetter (CAM_C_cFindPos_01 | CAM_C_cFindPos_02 | CAM_C_cFindPos_08)
-#define CAM_C_cFoundVisibilityPos 1            /* résultat : la position de visibilité convient (supposé) */
+#define CAM_C_cFoundVisibilityPos 1            /* résultat : la position de visibilité convient (supposé)
+                                                * EN: result: the visibility position is suitable (assumed) */
 
-/* 0x8c8f0 : passé un délai, cherche une meilleure position idéale */
+/* 0x8c8f0 : passé un délai, cherche une meilleure position idéale
+ * EN: after a delay, looks for a better ideal position */
 void CAM_fn_vCheckForABetterPos(CAM_tdstUpdateCamera *p_stUpdate)
 {
     MTH3D_tdstVector stPos;
@@ -1596,7 +1733,9 @@ void CAM_fn_vCheckForABetterPos(CAM_tdstUpdateCamera *p_stUpdate)
 }
 
 /* 0x7c8c0 : cible de la caméra : cible imposée, rien (pas d'acteur visé), point de référence (deux acteurs
- * visés) ou point de référence + décalage de cible tourné selon l'acteur visé (ou son canal) */
+ * visés) ou point de référence + décalage de cible tourné selon l'acteur visé (ou son canal)
+ * EN: target of the camera: forced target, nothing (no aimed actor), reference point (two aimed actors) or
+ * reference point + target offset rotated according to the aimed actor (or its channel) */
 void CAM_fn_vComputeTarget(CAM_tdstUpdateCamera *p_stUpdate)
 {
     tdstInternalStructurCineinfo *p_stWork = p_stUpdate->hWork;
@@ -1626,16 +1765,20 @@ void CAM_fn_vComputeTarget(CAM_tdstUpdateCamera *p_stUpdate)
         hTarget = CAM_fn_hGetChannelSuperObject(hTarget, ucChannel);
     CAM_fn_vCopyVectorBits(&stShift, &p_stUpdate->hWork->stShiftTarget);
     MAT_fn_vRotateVector(&stShift, (MAT_tdstTransformation *)hTarget->hGlobalMatrix, &stShift);
-    /* l'original fait ce calcul deux fois de suite, au même résultat */
+    /* l'original fait ce calcul deux fois de suite, au même résultat
+     * EN: the original does this computation twice in a row, with the same result */
     p_stUpdate->stTarget.xX = p_stUpdate->stReferencePoint.xX + stShift.xX;
     p_stUpdate->stTarget.xY = p_stUpdate->stReferencePoint.xY + stShift.xY;
     p_stUpdate->stTarget.xZ = p_stUpdate->stReferencePoint.xZ + stShift.xZ;
 }
 
-#define CAM_C_uwDNMFlagsBestPos 0x0005u         /* uwDNMFlags posés après une meilleure position (rôle inconnu) */
+#define CAM_C_uwDNMFlagsBestPos 0x0005u         /* uwDNMFlags posés après une meilleure position (rôle inconnu)
+                                                 * EN: uwDNMFlags set after a better position (unknown role) */
 
 /* 0x7f830 : meilleure position. Si la caméra ne peut pas encore la chercher, la position courante devient la
- * position imposée (sans inertie de cible) ; sinon elle est calculée et appliquée immédiatement. */
+ * position imposée (sans inertie de cible) ; sinon elle est calculée et appliquée immédiatement.
+ * EN: better position. If the camera cannot look for it yet, the current position becomes the forced position
+ * (without target inertia); otherwise it is computed and applied immediately. */
 tdstNodeInterpret *CAM_fn_p_stForceBestPos(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     HIE_tdstSuperObject *hCamera = CAM_fn_hGetProcedurePerso(hSO, p_stNode);
@@ -1665,7 +1808,8 @@ tdstNodeInterpret *CAM_fn_p_stForceBestPos(HIE_tdstSuperObject *hSO, tdstNodeInt
     return p_stNode;
 }
 
-/* 0x1bab50 : vide les viewports, puis y replace les caméras actives d'après leurs paramètres initiaux */
+/* 0x1bab50 : vide les viewports, puis y replace les caméras actives d'après leurs paramètres initiaux
+ * EN: empties the viewports, then puts the active cameras back into them according to their initial parameters */
 void CAM_fn_vReInitCameras(void)
 {
     tdstNodeCamera *p_stNode, *p_stNext;
@@ -1677,7 +1821,8 @@ void CAM_fn_vReInitCameras(void)
         p_stViewport->hTempCamera = NULL;
         p_stViewport->bValid = 0;
     }
-    /* le maillon suivant est lu avant de traiter le maillon courant */
+    /* le maillon suivant est lu avant de traiter le maillon courant
+     * EN: the next link is read before processing the current link */
     p_stNode = GAM_g_stEngineStructure.stCameraList.hFirstElement;
     p_stNext = p_stNode != NULL ? p_stNode->hNextBrother : NULL;
     while (p_stNode != NULL) {
@@ -1696,7 +1841,8 @@ void CAM_fn_vReInitCameras(void)
 }
 
 /* 0x180340 : libération : ne fait que signaler un objet, des informations de caméra ou des jeux de paramètres
- * absents */
+ * absents
+ * EN: freeing: only reports a missing object, camera information or parameter sets */
 void CAM_fn_vCineinfoFree(tdstEngineObject *p_stObject)
 {
     if (p_stObject == NULL)
@@ -1718,7 +1864,11 @@ void CAM_fn_vCineinfoFree(tdstEngineObject *p_stObject)
 /* 0x7c6c0 : borne l'angle *p_xAngle dans [xWanted - xTolerance, xWanted + xTolerance] (modulo 2π ; une
  * tolérance d'au moins π laisse l'angle libre). *p_xGap reçoit l'écart signé de l'angle borné à l'angle
  * d'origine ; *p_xBounded l'angle borné, ou l'angle d'origine rapproché de xMaxAngleGap si l'écart est grand.
- * *p_xAngle devient l'angle borné. */
+ * *p_xAngle devient l'angle borné.
+ * EN: bounds angle *p_xAngle in [xWanted - xTolerance, xWanted + xTolerance] (modulo 2π; a tolerance of at
+ * least π leaves the angle free). *p_xGap receives the signed difference between the bounded angle and the
+ * original angle; *p_xBounded the bounded angle, or the original angle brought closer by xMaxAngleGap if
+ * the difference is large. *p_xAngle becomes the bounded angle. */
 void CAM_fn_vBoundAngleWithTolerance(CAM_tdstUpdateCamera *p_stUpdate, MTH_tdxReal *p_xAngle, MTH_tdxReal *p_xBounded,
                                      MTH_tdxReal *p_xGap, MTH_tdxReal xWanted, MTH_tdxReal xTolerance)
 {
@@ -1741,7 +1891,7 @@ void CAM_fn_vBoundAngleWithTolerance(CAM_tdstUpdateCamera *p_stUpdate, MTH_tdxRe
         xAngle = *p_xAngle;
         if (xMax > xMin)
             bInside = !(xAngle < xMin) && !(xAngle > xMax);
-        else    /* intervalle à cheval sur 0 */
+        else    /* intervalle à cheval sur 0 | EN: interval straddling 0 */
             bInside = !(xAngle > xMax && xAngle < xMin);
         if (bInside)
             xBound = xAngle;
@@ -1766,7 +1916,9 @@ void CAM_fn_vBoundAngleWithTolerance(CAM_tdstUpdateCamera *p_stUpdate, MTH_tdxRe
 }
 
 /* 0x81750 : mise à jour complète de la caméra pour la trame (mémorisation des mouvements de l'acteur visé,
- * calcul général, envoi à la mécanique) */
+ * calcul général, envoi à la mécanique)
+ * EN: complete update of the camera for the frame (storing the movements of the aimed actor, general
+ * computation, sending to the mechanics) */
 tdstNodeInterpret *CAM_fn_p_stUpdatePosition(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     HIE_tdstSuperObject *hCamera = CAM_fn_hGetProcedurePerso(hSO, p_stNode);
@@ -1801,17 +1953,21 @@ tdstNodeInterpret *CAM_fn_p_stUpdatePosition(HIE_tdstSuperObject *hSO, tdstNodeI
     return p_stNode;
 }
 
-/* Identifiants de CAM_fn_p_stSetForce */
+/* Identifiants de CAM_fn_p_stSetForce | EN: Identifiers of CAM_fn_p_stSetForce */
 #define CAM_C_eProcSetForceTarget 620
 #define CAM_C_eProcSetForcePosition 621
 #define CAM_C_eProcSetForceAxis 622
 
 /* 0x7fab0 : impose (ou libère) la cible, la position ou les axes de la caméra. Paramètres : mode, imposer (1),
- * vecteur (et second vecteur pour les axes). Le drapeau correspondant est posé ou retiré. */
+ * vecteur (et second vecteur pour les axes). Le drapeau correspondant est posé ou retiré.
+ * EN: forces (or releases) the target, position or axes of the camera. Parameters: mode, force (1), vector
+ * (and second vector for the axes). The corresponding flag is set or removed. */
 tdstNodeInterpret *CAM_fn_p_stSetForce(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = p_stNode[-1].lParam;
-    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas */
+    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas
+                                           * EN: zeroed stack on the test bench: value read if the evaluation does
+                                           * not write it */
     tdstCineinfo *p_stCineinfo = CAM_M_hCineinfo(CAM_fn_hGetProcedurePerso(hSO, p_stNode));
     MTH3D_tdstVector stVector;
     ubiS32 lMode, lSet;
@@ -1849,7 +2005,9 @@ tdstNodeInterpret *CAM_fn_p_stSetForce(HIE_tdstSuperObject *hSO, tdstNodeInterpr
 }
 
 /* 0x7cbf0 : position de l'acteur visé (ou de son canal) décalée de stShiftPos tourné selon lui : exacte dans
- * p_stRealPos, moyennée sur les dernières trames dans p_stPos quand la moyenne s'applique. Sans acteur : 0. */
+ * p_stRealPos, moyennée sur les dernières trames dans p_stPos quand la moyenne s'applique. Sans acteur : 0.
+ * EN: position of the aimed actor (or of its channel) offset by stShiftPos rotated according to it: exact in
+ * p_stRealPos, averaged over the last frames in p_stPos when averaging applies. Without an actor: 0. */
 void CAM_fn_vComputeTargetedPersoPos(CAM_tdstUpdateCamera *p_stUpdate, HIE_tdstSuperObject *hPerso,
                                      MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stRealPos)
 {
@@ -1886,7 +2044,9 @@ void CAM_fn_vComputeTargetedPersoPos(CAM_tdstUpdateCamera *p_stUpdate, HIE_tdstS
 }
 
 /* 0x7dab0 : meilleure position de la caméra : position actuelle si elle ne peut pas encore la chercher ; sinon
- * la position retenue après échec de visibilité (0 sinon). Sans acteur visé, rien n'est rendu. */
+ * la position retenue après échec de visibilité (0 sinon). Sans acteur visé, rien n'est rendu.
+ * EN: better position of the camera: current position if it cannot look for it yet; otherwise the position
+ * retained after a visibility failure (0 otherwise). Without an aimed actor, nothing is returned. */
 tdstNodeInterpret *CAM_fn_p_stGetBestPos(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                          tdstGetSetParam *p_stParam)
 {
@@ -1921,18 +2081,23 @@ tdstNodeInterpret *CAM_fn_p_stGetBestPos(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode;
 }
 
-/* Index de CAM_fn_p_stChangeConstants */
-#define CAM_C_lConstSetFlags 39                 /* bit 0x2 de la valeur : retirer les bits ; sinon les poser */
+/* Index de CAM_fn_p_stChangeConstants | EN: Index of CAM_fn_p_stChangeConstants */
+#define CAM_C_lConstSetFlags 39                 /* bit 0x2 de la valeur : retirer les bits ; sinon les poser
+                                                 * EN: bit 0x2 of the value: remove the bits; otherwise set them */
 #define CAM_C_lConstClearFlags 40
-#define CAM_C_lConstCanDoBestPos 44             /* agit sur la caméra : peut chercher sa meilleure position */
+#define CAM_C_lConstCanDoBestPos 44             /* agit sur la caméra : peut chercher sa meilleure position
+                                                 * EN: acts on the camera: may look for its better position */
 
-/* 0x7fd80 : change une constante des caméras (paramètres : index, valeur réelle) */
+/* 0x7fd80 : change une constante des caméras (paramètres : index, valeur réelle)
+ * EN: changes a camera constant (parameters: index, float value) */
 tdstNodeInterpret *CAM_fn_p_stChangeConstants(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     HIE_tdstSuperObject *hCamera = CAM_fn_hGetProcedurePerso(hSO, p_stNode);
     MTH_tdxReal *a_xConst = (MTH_tdxReal *)&CAM_g_stCameraConstants;
     ubiS16 *a_swConst = (ubiS16 *)&CAM_g_stCameraConstants;
-    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas */
+    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas
+                                           * EN: zeroed stack on the test bench: value read if the evaluation does
+                                           * not write it */
     ubiS32 lIndex, lValue;
     MTH_tdxReal xValue;
 
@@ -1949,17 +2114,18 @@ tdstNodeInterpret *CAM_fn_p_stChangeConstants(HIE_tdstSuperObject *hSO, tdstNode
             CAM_g_stCameraConstants.swFlags = (ubiS16)(CAM_g_stCameraConstants.swFlags | lValue);
         }
     } else if (lIndex < 17) {
-        a_xConst[lIndex - 1] = xValue;                   /* réels 1 … 16 : +0x00 */
+        a_xConst[lIndex - 1] = xValue;                   /* réels 1 … 16 : +0x00 | EN: floats 1 … 16: +0x00 */
     } else if (lIndex < 23) {
-        a_swConst[lIndex + 15] = (ubiS16)R3_FloatToS32(xValue);   /* courts 17 … 22 : +0x40 */
+        a_swConst[lIndex + 15] = (ubiS16)R3_FloatToS32(xValue);   /* courts 17 … 22 : +0x40
+                                                                   * EN: shorts 17 … 22: +0x40 */
     } else if (lIndex < 30) {
-        /* sans effet */
+        /* sans effet | EN: no effect */
     } else if (lIndex < 39) {
-        a_xConst[lIndex - 11] = xValue;                  /* réels 30 … 38 : +0x4c */
+        a_xConst[lIndex - 11] = xValue;                  /* réels 30 … 38 : +0x4c | EN: floats 30 … 38: +0x4c */
     } else if (lIndex == CAM_C_lConstClearFlags) {
         CAM_g_stCameraConstants.swFlags = (ubiS16)(CAM_g_stCameraConstants.swFlags & ~R3_FloatToS32(xValue));
     } else if (lIndex < 44) {
-        a_xConst[lIndex - 13] = xValue;                  /* réels 41 … 43 : +0x70 */
+        a_xConst[lIndex - 13] = xValue;                  /* réels 41 … 43 : +0x70 | EN: floats 41 … 43: +0x70 */
     } else if (lIndex == CAM_C_lConstCanDoBestPos) {
         CAM_M_hCineinfo(hCamera)->bCanDoBestPos = !(xValue == 0.0f);
     }
@@ -1967,7 +2133,9 @@ tdstNodeInterpret *CAM_fn_p_stChangeConstants(HIE_tdstSuperObject *hSO, tdstNode
 }
 
 /* 0x7e920 : paramètre vectoriel de la caméra : décalage de cible (380) ou de position (381) du jeu de
- * paramètres désigné (voir CAM_fn_p_stSelectInternal). L'identifiant inconnu fait lire l'adresse 0 : reproduit. */
+ * paramètres désigné (voir CAM_fn_p_stSelectInternal). L'identifiant inconnu fait lire l'adresse 0 : reproduit.
+ * EN: vector parameter of the camera: target offset (380) or position offset (381) of the designated parameter
+ * set (see CAM_fn_p_stSelectInternal). An unknown identifier causes address 0 to be read: reproduced. */
 #define CAM_C_eFuncGetShiftTarget 380
 #define CAM_C_eFuncGetShiftPos 381
 
@@ -1989,7 +2157,8 @@ tdstNodeInterpret *CAM_fn_p_stGetVectorParameter(HIE_tdstSuperObject *hSO, tdstN
     ubiS32 lWhich = p_stParam->uParam.lValue;
 
     /* le jeu de paramètres est redésigné pour chaque composante (l'écriture du résultat peut changer les
-     * drapeaux) */
+     * drapeaux)
+     * EN: the parameter set is designated again for each component (writing the result may change the flags) */
     R3_CopyWord(&p_stParam->uParam.stVector.xX,
                 &CAM_fn_p_stGetVectorOf(CAM_fn_p_stSelectInternal(p_stCineinfo, lWhich), eFuncId)->xX);
     R3_CopyWord(&p_stParam->uParam.stVector.xY,
@@ -2000,13 +2169,15 @@ tdstNodeInterpret *CAM_fn_p_stGetVectorParameter(HIE_tdstSuperObject *hSO, tdstN
     return p_stNext;
 }
 
-/* Angle ramené dans [0, π] par symétrie (2π - a au-delà de π) */
+/* Angle ramené dans [0, π] par symétrie (2π - a au-delà de π)
+ * EN: Angle brought into [0, π] by symmetry (2π - a beyond π) */
 static MTH_tdxReal CAM_fn_xFoldAngle(MTH_tdxReal xAngle)
 {
     return xAngle > CAM_C_xPi ? CAM_C_x2Pi - xAngle : xAngle;
 }
 
-/* Écart quantifié : (int)(2 × 100 |x|) - (int)(100 |x|), en réel */
+/* Écart quantifié : (int)(2 × 100 |x|) - (int)(100 |x|), en réel
+ * EN: Quantized difference: (int)(2 × 100 |x|) - (int)(100 |x|), as a float */
 static MTH_tdxReal CAM_fn_xPoundGap(MTH_tdxReal xGap)
 {
     MTH_tdxReal xScaled = 100.0f * R3_BitsFloat(R3_FloatBits(xGap) & 0x7FFFFFFFu);
@@ -2016,7 +2187,10 @@ static MTH_tdxReal CAM_fn_xPoundGap(MTH_tdxReal xGap)
 
 /* 0x8e1b0 : poids d'une position candidate (point de référence + p_stDir) : écarts quantifiés de ses angles et
  * de sa distance avec les paramètres voulus. Défaut de l'original conservé : le theta candidat au-delà de π
- * devient theta - 2π (et non 2π - theta). */
+ * devient theta - 2π (et non 2π - theta).
+ * EN: weight of a candidate position (reference point + p_stDir): quantized differences of its angles and
+ * distance from the wanted parameters. Defect of the original preserved: the candidate theta beyond π
+ * becomes theta - 2π (and not 2π - theta). */
 MTH_tdxReal CAM_fnx_ComputePosPound(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stDir)
 {
     tdstInternalStructurCineinfo *hSavedWork = p_stUpdate->hWork;
@@ -2028,7 +2202,8 @@ MTH_tdxReal CAM_fnx_ComputePosPound(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdst
     stPos.xX = p_stUpdate->stReferencePoint.xX + p_stDir->xX;
     stPos.xY = p_stUpdate->stReferencePoint.xY + p_stDir->xY;
     stPos.xZ = p_stUpdate->stReferencePoint.xZ + p_stDir->xZ;
-    /* la structure locale n'est pas initialisée par l'original (pile à zéro au banc) */
+    /* la structure locale n'est pas initialisée par l'original (pile à zéro au banc)
+     * EN: the local structure is not initialized by the original (zeroed stack on the test bench) */
     for (p_ulWord = (ubiU32 *)&stCandidate; p_ulWord < (ubiU32 *)(&stCandidate + 1); p_ulWord++)
         *(volatile ubiU32 *)p_ulWord = 0;
     stCandidate.hSuperObjectTargeted = hSavedWork->hSuperObjectTargeted;
@@ -2048,7 +2223,8 @@ MTH_tdxReal CAM_fnx_ComputePosPound(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdst
                   CAM_fn_xPoundGap(xAlphaGap) * 0.01f + CAM_fn_xPoundGap(xThetaGap) * 0.1f);
 }
 
-/* Angle alpha borné décalé de ±2 xMaxAngleGap (signe : bits), ramené dans [0, 2π[ */
+/* Angle alpha borné décalé de ±2 xMaxAngleGap (signe : bits), ramené dans [0, 2π[
+ * EN: Bounded alpha angle offset by ±2 xMaxAngleGap (sign: bits), brought into [0, 2π[ */
 static MTH_tdxReal CAM_fn_xCutAngle(CAM_tdstUpdateCamera *p_stUpdate, ACP_tdxBool bPositive)
 {
     MTH_tdxReal xShift = 2.0f * CAM_g_stCameraConstants.xMaxAngleGap;
@@ -2059,7 +2235,9 @@ static MTH_tdxReal CAM_fn_xCutAngle(CAM_tdstUpdateCamera *p_stUpdate, ACP_tdxBoo
 }
 
 /* 0x7ac80 : coupure d'angle : quand l'acteur visé tourne trop loin de l'angle voulu, la caméra « coupe » de
- * l'autre côté si la position y est possible. cLastCutAngleSens : 0 aucun, ±1 sens de la coupure, -2 désactivée. */
+ * l'autre côté si la position y est possible. cLastCutAngleSens : 0 aucun, ±1 sens de la coupure, -2 désactivée.
+ * EN: angle cut: when the aimed actor turns too far from the wanted angle, the camera "cuts" to the other side
+ * if the position is possible there. cLastCutAngleSens: 0 none, ±1 direction of the cut, -2 disabled. */
 void CAM_fn_vConstraintMoveCutAngles(CAM_tdstUpdateCamera *p_stUpdate)
 {
     tdstCineinfo *p_stCineinfo = p_stUpdate->p_stCineinfo;
@@ -2077,7 +2255,9 @@ void CAM_fn_vConstraintMoveCutAngles(CAM_tdstUpdateCamera *p_stUpdate)
         if (R3_BitsFloat(R3_FloatBits(xGap) & 0x7FFFFFFFu) < xLimit)
             p_stUpdate->p_stCineinfo->cLastCutAngleSens = CAM_C_cCutAngleNone;
     }
-    /* pas de coupure en cours : on retient l'écart courant (son signe sert au test ci-dessus à l'image suivante) */
+    /* pas de coupure en cours : on retient l'écart courant (son signe sert au test ci-dessus à l'image suivante)
+     * EN: no cut in progress: the current difference is retained (its sign is used in the test above on the next
+     * frame) */
     if (p_stUpdate->p_stCineinfo->cLastCutAngleSens == CAM_C_cCutAngleNone)
         p_stUpdate->p_stCineinfo->xLastDeltaCut = p_stUpdate->xAlphaGap;
     xAngle = p_stUpdate->xBoundedAlpha;
@@ -2107,11 +2287,15 @@ void CAM_fn_vConstraintMoveCutAngles(CAM_tdstUpdateCamera *p_stUpdate)
     p_stUpdate->p_stCineinfo->cLastCutAngleSens = CAM_C_cCutAngleDisabled;
 }
 
-#define CAM_C_xMinSpeedChange 0.00100000005f    /* 0x3a83126f : remplace une accélération nulle */
+#define CAM_C_xMinSpeedChange 0.00100000005f    /* 0x3a83126f : remplace une accélération nulle
+                                                 * EN: replaces a zero acceleration */
 
 /* 0x8aa10 : transmet à la mécanique de la caméra les paramètres calculés (cible, vitesses, point de référence,
  * drapeaux). Défauts de l'original conservés : une accélération angulaire nulle corrige l'accélération
- * linéaire, puis l'accélération de cible. */
+ * linéaire, puis l'accélération de cible.
+ * EN: passes the computed parameters to the camera's mechanics (target, speeds, reference point, flags).
+ * Defects of the original preserved: a zero angular acceleration corrects the linear acceleration, then the
+ * target acceleration. */
 void CAM_fn_vSendParametersToParsing(CAM_tdstUpdateCamera *p_stUpdate)
 {
     DNM_stDynamics *p_stDynamics = CAM_fn_p_stGetDynamics(p_stUpdate->hCamera);
@@ -2189,12 +2373,15 @@ void CAM_fn_vSendParametersToParsing(CAM_tdstUpdateCamera *p_stUpdate)
     }
 }
 
-/* ======== Collision de la caméra ======== */
+/* ======== Collision de la caméra ======== | EN: ======== Camera collision ======== */
 
 #define CAM_C_xMaxObstacleNormalDot (-0.00499999989f)   /* 0xbba3d70a */
-#define CAM_C_uwCollideIdCameraIgnored 0xC000u          /* bits d'identifiant de matériau que la caméra traverse (supposé) */
+#define CAM_C_uwCollideIdCameraIgnored 0xC000u          /* bits d'identifiant de matériau que la caméra traverse (supposé)
+                                                         * EN: material identifier bits that the camera goes through
+                                                         * (assumed) */
 
-/* Copie d'un obstacle mot à mot (l'original copie champ par champ) */
+/* Copie d'un obstacle mot à mot (l'original copie champ par champ)
+ * EN: Word-by-word copy of an obstacle (the original copies field by field) */
 static void CAM_fn_vCopyObstacle(DNM_stMecObstacle *p_stDst, DNM_stMecObstacle *p_stSrc)
 {
     volatile ubiU32 *p_ulDst = (volatile ubiU32 *)p_stDst;
@@ -2206,7 +2393,10 @@ static void CAM_fn_vCopyObstacle(DNM_stMecObstacle *p_stDst, DNM_stMecObstacle *
 }
 
 /* La caméra traverse-t-elle ce matériau ? Vrai seulement pour un matériau valide, avec matériau de collision, dont
- * l'identifiant porte un des bits CAM_C_uwCollideIdCameraIgnored ; sans matériau, l'obstacle compte. */
+ * l'identifiant porte un des bits CAM_C_uwCollideIdCameraIgnored ; sans matériau, l'obstacle compte.
+ * EN: Does the camera go through this material? True only for a valid material, with a collision material, whose
+ * identifier carries one of the CAM_C_uwCollideIdCameraIgnored bits; without a material, the obstacle
+ * counts. */
 static ACP_tdxBool CAM_fn_bIsMaterialIgnoredByCamera(GMT_tdstGameMaterial *hMaterial)
 {
     GMT_tdstCollideMaterial *hCollide;
@@ -2214,7 +2404,8 @@ static ACP_tdxBool CAM_fn_bIsMaterialIgnoredByCamera(GMT_tdstGameMaterial *hMate
     if (!GMT_fn_b_ulIsValid(hMaterial))
         return 0;
     hCollide = GMT_fn_hGetCollideMaterial(hMaterial);
-    if (hCollide == GMT_C_InvalidCollideMaterial)   /* 0xFFFFFFFF : -1 étendu en 64 bits ne lui est pas égal */
+    if (hCollide == GMT_C_InvalidCollideMaterial)   /* 0xFFFFFFFF : -1 étendu en 64 bits ne lui est pas égal
+                                                     * EN: -1 extended to 64 bits is not equal to it */
         return 0;
     return (GMT_fn_hGetCollideMaterialIdentifier(hCollide) & CAM_C_uwCollideIdCameraIgnored) != 0;
 }
@@ -2222,7 +2413,11 @@ static ACP_tdxBool CAM_fn_bIsMaterialIgnoredByCamera(GMT_tdstGameMaterial *hMate
 /* 0x148d50 : collision de la caméra : parmi les obstacles trouvés par COL_lHaveITakeSThgIntoTheMug, le premier
  * que la caméra ne traverse pas, est devant elle (point de contact du côté de la normale) et rencontré à un instant
  * positif, à condition que sa normale s'oppose assez au déplacement ; à défaut, le dernier rencontré à un
- * instant négatif. Il est copié dans p_stObstacle (1), sinon 0. */
+ * instant négatif. Il est copié dans p_stObstacle (1), sinon 0.
+ * EN: camera collision: among the obstacles found by COL_lHaveITakeSThgIntoTheMug, the first one that the
+ * camera does not go through, is in front of it (contact point on the normal's side) and is met at a
+ * positive time, provided its normal opposes the movement enough; failing that, the last one met at a
+ * negative time. It is copied into p_stObstacle (1), otherwise 0. */
 ubiS32 CAM_lHaveITakeSThgIntoTheMug(DNM_stMecObstacle *p_stObstacle, HIE_tdstSuperObject *hCamera,
                                     MAT_tdstTransformation *p_stT1, MAT_tdstTransformation *p_stT0)
 {
@@ -2282,7 +2477,9 @@ ubiS32 CAM_lHaveITakeSThgIntoTheMug(DNM_stMecObstacle *p_stObstacle, HIE_tdstSup
 #define CAM_C_xDefaultTransparency 128.0f
 
 /* 0x180510 : alloue les informations de caméra de l'acteur et ses quatre jeux de paramètres ; le jeu initial
- * reçoit les valeurs par défaut (chaque écriture repasse par l'objet, comme l'original) */
+ * reçoit les valeurs par défaut (chaque écriture repasse par l'objet, comme l'original)
+ * EN: allocates the actor's camera information and its four parameter sets; the initial set receives the
+ * default values (each write goes through the object again, like the original) */
 void CAM_fn_vCineinfoAlloc(tdstEngineObject *p_stObject)
 {
 #define CAM_M_Init (p_stObject->h_Cineinfo->hInit)
@@ -2349,7 +2546,9 @@ void CAM_fn_vCineinfoAlloc(tdstEngineObject *p_stObject)
 }
 
 /* Maillon d'une liste de secteurs en interaction (SECT_tdstSector.stListOfSectorsIn…Interaction) — à déplacer
- * dans src/sect */
+ * dans src/sect
+ * EN: Link of a list of interacting sectors (SECT_tdstSector.stListOfSectorsIn…Interaction) — to be moved into
+ * src/sect */
 typedef struct CAM_tdstSectorNode_ CAM_tdstSectorNode_;
 struct CAM_tdstSectorNode_ {
     HIE_tdstSuperObject *hSector;         /* +0x00 */
@@ -2366,7 +2565,7 @@ static CAM_tdstSectorList_ *CAM_fn_p_stCollisionInteractionList(HIE_tdstSuperObj
     return (CAM_tdstSectorList_ *)SECT_M_Sector(hSector)->stListOfSectorsInCollisionInteraction;
 }
 
-/* Le secteur est-il dans la liste de collision de hSector ? */
+/* Le secteur est-il dans la liste de collision de hSector ? | EN: Is the sector in hSector's collision list? */
 static ACP_tdxBool CAM_fn_bIsInCollisionInteraction(HIE_tdstSuperObject *hSector, HIE_tdstSuperObject *hOther)
 {
     CAM_tdstSectorList_ *p_stList = CAM_fn_p_stCollisionInteractionList(hSector);
@@ -2381,13 +2580,14 @@ static ACP_tdxBool CAM_fn_bIsInCollisionInteraction(HIE_tdstSuperObject *hSector
     return 0;
 }
 
-/* Coordonnée arrondie au millième (vers zéro) */
+/* Coordonnée arrondie au millième (vers zéro) | EN: Coordinate rounded to the thousandth (toward zero) */
 static MTH_tdxReal CAM_fn_xQuantize(MTH_tdxReal x)
 {
     return (MTH_tdxReal)R3_FloatToS32(1000.0f * x) / 1000.0f;
 }
 
-/* Le segment touche-t-il le décor (si demandé) ou un acteur faisant obstacle dans ce secteur ? */
+/* Le segment touche-t-il le décor (si demandé) ou un acteur faisant obstacle dans ce secteur ?
+ * EN: Does the segment touch the scenery (if requested) or an obstructing actor in this sector? */
 static ACP_tdxBool CAM_fn_bSegmentHitsSector(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, MTH3D_tdstVector *p_stAB,
                                              HIE_tdstSuperObject *hSector, ACP_tdxBool bDynamic,
                                              HIE_tdstSuperObject *hCamera, tdstCineinfo *p_stCineinfo)
@@ -2401,7 +2601,10 @@ static ACP_tdxBool CAM_fn_bSegmentHitsSector(MTH3D_tdstVector *p_stA, MTH3D_tdst
 
 /* 0x8ed00 : le segment de A à B (arrondis au millième) est-il coupé ? Secteurs testés : celui de l'acteur visé,
  * celui de la caméra, les secteurs en interaction de collision avec le premier, puis ceux du second qui ne
- * sont pas dans la liste du premier. */
+ * sont pas dans la liste du premier.
+ * EN: is the segment from A to B (rounded to the thousandth) cut? Sectors tested: that of the aimed actor, that
+ * of the camera, the sectors in collision interaction with the first, then those of the second that are not
+ * in the first's list. */
 ubiS8 CAM_fn_cSendSegment(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB,
                           tdstCineinfo *p_stCineinfo)
 {
@@ -2458,14 +2661,17 @@ ubiS8 CAM_fn_cSendSegment(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_
     return 0;
 }
 
-/* ---- Informations de caméra : mémoire des dernières positions, copies des jeux de paramètres (vague 4) ---- */
+/* ---- Informations de caméra : mémoire des dernières positions, copies des jeux de paramètres (vague 4) ----
+ * EN: ---- Camera information: memory of the last positions, copies of the parameter sets (wave 4) ---- */
 
 extern ubiU8 COL_g_bNoCollisionForCameras;
 
-#define CAM_C_xTransparencyOpaque 255.0f   /* niveau de transparence initial d'un objet masquant (opaque) */
+#define CAM_C_xTransparencyOpaque 255.0f   /* niveau de transparence initial d'un objet masquant (opaque)
+                                            * EN: initial transparency level of an occluding object (opaque) */
 #define CAM_C_xMinusOne (-1.0f)
 
-/* 0x17f2c0 : mémorise un instant : les 8 derniers temps décalés d'un cran, xTime dans le dernier */
+/* 0x17f2c0 : mémorise un instant : les 8 derniers temps décalés d'un cran, xTime dans le dernier
+ * EN: stores a time: the last 8 times shifted by one notch, xTime in the last */
 void CAM_fn_vRemindTime(tdstCineinfo *p_stCineinfo, MTH_tdxReal xTime)
 {
     tdstAveragePosition *p_stAverage = &p_stCineinfo->AveragePosition;
@@ -2475,7 +2681,8 @@ void CAM_fn_vRemindTime(tdstCineinfo *p_stCineinfo, MTH_tdxReal xTime)
     p_stAverage->a_CheckedTime[CAM_C_lNbAveragePositions - 1] = xTime;
 }
 
-/* 0x17f350 : mémorise une position (partie linéaire du mouvement), comme CAM_fn_vRemindTime */
+/* 0x17f350 : mémorise une position (partie linéaire du mouvement), comme CAM_fn_vRemindTime
+ * EN: stores a position (linear part of the movement), like CAM_fn_vRemindTime */
 void CAM_fn_vRemindPos(tdstCineinfo *p_stCineinfo, DNM_tdstMove *p_stMove)
 {
     tdstAveragePosition *p_stAverage = &p_stCineinfo->AveragePosition;
@@ -2488,7 +2695,8 @@ void CAM_fn_vRemindPos(tdstCineinfo *p_stCineinfo, DNM_tdstMove *p_stMove)
     R3_CopyWord(&p_stLast->xZ, &p_stMove->m_stLinear.xZ);
 }
 
-/* 0x17f400 : mémorise une vitesse (partie linéaire du mouvement), comme CAM_fn_vRemindTime */
+/* 0x17f400 : mémorise une vitesse (partie linéaire du mouvement), comme CAM_fn_vRemindTime
+ * EN: stores a speed (linear part of the movement), like CAM_fn_vRemindTime */
 void CAM_fn_vRemindSpeed(tdstCineinfo *p_stCineinfo, DNM_tdstMove *p_stMove)
 {
     tdstAveragePosition *p_stAverage = &p_stCineinfo->AveragePosition;
@@ -2501,20 +2709,22 @@ void CAM_fn_vRemindSpeed(tdstCineinfo *p_stCineinfo, DNM_tdstMove *p_stMove)
     R3_CopyWord(&p_stLast->xZ, &p_stMove->m_stLinear.xZ);
 }
 
-/* 0x17f890 : paramètres de travail := paramètres de visibilité */
+/* 0x17f890 : paramètres de travail := paramètres de visibilité | EN: working parameters := visibility parameters */
 void CAM_fn_vSetCineinfoWorkFromVisibility(tdstCineinfo *p_stCineinfo)
 {
     R3_MemMove(p_stCineinfo->hWork, p_stCineinfo->hVisibility, sizeof(tdstInternalStructurCineinfo));
 }
 
-/* 0x17f910 : paramètres courants := paramètres de visibilité, qui ne sont plus en vigueur */
+/* 0x17f910 : paramètres courants := paramètres de visibilité, qui ne sont plus en vigueur
+ * EN: current parameters := visibility parameters, which are no longer in force */
 void CAM_fn_vSetCineinfoCurrentFromVisibility(tdstCineinfo *p_stCineinfo)
 {
     R3_MemMove(p_stCineinfo->hCurrent, p_stCineinfo->hVisibility, sizeof(tdstInternalStructurCineinfo));
     p_stCineinfo->ucPerIAFlags &= (ubiU8)~CAM_C_ucPerIAFlag_Visibility;
 }
 
-/* 0x17f9b0 : si les paramètres de visibilité ne sont pas en vigueur, les prend des paramètres courants */
+/* 0x17f9b0 : si les paramètres de visibilité ne sont pas en vigueur, les prend des paramètres courants
+ * EN: if the visibility parameters are not in force, takes them from the current parameters */
 void CAM_fn_vSetCineinfoVisibilityFromCurrent(tdstCineinfo *p_stCineinfo)
 {
     if (!(p_stCineinfo->ucPerIAFlags & CAM_C_ucPerIAFlag_Visibility)) {
@@ -2523,7 +2733,8 @@ void CAM_fn_vSetCineinfoVisibilityFromCurrent(tdstCineinfo *p_stCineinfo)
     }
 }
 
-/* 0x17fa60 : une fois par trame (drapeau volatil), paramètres de travail := paramètres courants */
+/* 0x17fa60 : une fois par trame (drapeau volatil), paramètres de travail := paramètres courants
+ * EN: once per frame (volatile flag), working parameters := current parameters */
 void CAM_fn_vSetCineinfoWorkFromCurrent(tdstCineinfo *p_stCineinfo)
 {
     ubiU8 ucFlags = p_stCineinfo->ucVolIAFlags;
@@ -2534,13 +2745,15 @@ void CAM_fn_vSetCineinfoWorkFromCurrent(tdstCineinfo *p_stCineinfo)
     }
 }
 
-/* 0x17fc20 : copie les paramètres initiaux de caméra d'un objet (clone) */
+/* 0x17fc20 : copie les paramètres initiaux de caméra d'un objet (clone)
+ * EN: copies the initial camera parameters of an object (clone) */
 void CAM_fn_vCineinfoCopyClone(tdstEngineObject *p_stDst, tdstEngineObject *p_stSrc)
 {
     R3_MemMove(p_stDst->h_Cineinfo->hInit, p_stSrc->h_Cineinfo->hInit, sizeof(tdstInternalStructurCineinfo));
 }
 
-/* 0x17ff50 : nouvelle cible : oublie les positions mémorisées et remet le repère de visée par défaut */
+/* 0x17ff50 : nouvelle cible : oublie les positions mémorisées et remet le repère de visée par défaut
+ * EN: new target: forgets the stored positions and restores the default aiming frame */
 void CAM_fn_vUpdateTargetPosition(tdstCineinfo *p_stCineinfo)
 {
     tdstSightAxisSystem *p_stAxis = &p_stCineinfo->stSightAxisSystem;
@@ -2557,7 +2770,10 @@ void CAM_fn_vUpdateTargetPosition(tdstCineinfo *p_stCineinfo)
 
 /* 0x180080 : réinitialise les données de travail de la caméra et ses paramètres courants (copie des
  * paramètres initiaux). Rien si COL_g_bNoCollisionForCameras est posé ; les relectures de ce drapeau
- * (garder la cible courante) sont celles de l'original. */
+ * (garder la cible courante) sont celles de l'original.
+ * EN: reinitializes the camera's working data and current parameters (copy of the initial parameters). Nothing
+ * if COL_g_bNoCollisionForCameras is set; the re-reads of this flag (keep the current target) are the
+ * original's. */
 void CAM_fn_vInitCompleteCineinfo(tdstCineinfo *p_stCineinfo)
 {
     HIE_tdstSuperObject *hSavedTarget;
@@ -2602,14 +2818,16 @@ void CAM_fn_vInitCompleteCineinfo(tdstCineinfo *p_stCineinfo)
         p_stCineinfo->hCurrent->hSuperObjectTargeted = hSavedTarget;
 }
 
-/* ---- Mise à jour des caméras (vague 4) ---- */
+/* ---- Mise à jour des caméras (vague 4) ---- | EN: ---- Camera updates (wave 4) ---- */
 
 extern CAM_tdstCameraConstants CAM_g_stCameraConstants;
 extern tdstInternalStructurCineinfo CAM_g_stWantedInternal;
 extern ubiS8 CAM_g_bNoDynChangeTheta;
 
 /* 0x8c230 : l'acteur visé bouge-t-il (vitesse moyenne au-delà du seuil) ? *p_stSpeed (s'il est donné) reçoit
- * la vitesse moyenne, ou zéro */
+ * la vitesse moyenne, ou zéro
+ * EN: is the aimed actor moving (average speed above the threshold)? *p_stSpeed (if given) receives the average
+ * speed, or zero */
 ACP_tdxBool CAM_fn_bPersoIsMoving(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stSpeed)
 {
     MTH3D_tdstVector stSpeed;
@@ -2630,7 +2848,8 @@ ACP_tdxBool CAM_fn_bPersoIsMoving(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVe
     return 0;
 }
 
-/* 0x8cea0 : paramètres de travail (distances, angles) qui placeraient la caméra en *p_stPosition */
+/* 0x8cea0 : paramètres de travail (distances, angles) qui placeraient la caméra en *p_stPosition
+ * EN: working parameters (distances, angles) that would place the camera at *p_stPosition */
 void CAM_fn_vComputeCineinfoWorkForAPosition(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stPosition)
 {
     MTH3D_tdstVector stRefAxis, stDir;
@@ -2650,7 +2869,8 @@ void CAM_fn_vComputeCineinfoWorkForAPosition(CAM_tdstUpdateCamera *p_stUpdate, M
 }
 
 /* 0x7c3c0 : tourne le vecteur *p_stV de xAlpha autour de *p_stAxis, puis de xTheta autour de l'axe
- * v ∧ axe (normé) */
+ * v ∧ axe (normé)
+ * EN: rotates vector *p_stV by xAlpha around *p_stAxis, then by xTheta around the axis v ∧ axis (normalized) */
 void CAM_fn_vRotateCameraAxis(MTH3D_tdstVector *p_stV, MTH_tdxReal xAlpha, MTH_tdxReal xTheta,
                               MTH3D_tdstVector *p_stAxis)
 {
@@ -2676,7 +2896,10 @@ void CAM_fn_vRotateCameraAxis(MTH3D_tdstVector *p_stV, MTH_tdxReal xAlpha, MTH_t
 /* 0x7c260 : position voulue « réelle » : calculée sur une copie de la mise à jour dont les paramètres de
  * travail sont ceux de la visibilité (distances de travail gardées) s'ils sont en vigueur, sinon ceux de
  * travail ; sans décalage tant que la position n'est pas atteinte ; puis changement dynamique de theta si
- * permis. Résultat dans stRealWantedPos. */
+ * permis. Résultat dans stRealWantedPos.
+ * EN: "real" wanted position: computed on a copy of the update whose working parameters are the visibility
+ * ones (working distances kept) if they are in force, otherwise the working ones; without offset until the
+ * position is reached; then dynamic change of theta if allowed. Result in stRealWantedPos. */
 void CAM_fn_vComputeRealWantedPos(CAM_tdstUpdateCamera *p_stUpdate)
 {
     CAM_tdstUpdateCamera stCopy;
@@ -2703,15 +2926,22 @@ void CAM_fn_vComputeRealWantedPos(CAM_tdstUpdateCamera *p_stUpdate)
     R3_CopyWord(&p_stUpdate->stRealWantedPos.xZ, &stCopy.stMovePos.xZ);
 }
 
-/* Bits de cFlags de CAM_fn_cIsWantedPosIncorrect (noms supposés) */
-#define CAM_C_cWantedTestVisibility 0x01   /* tester la visibilité depuis le point de référence */
-#define CAM_C_cWantedTestCanGo 0x02        /* tester le trajet depuis la position de la caméra */
-#define CAM_C_cWantedVisibilityByGo 0x04   /* visibilité testée par CAM_fn_cCameraCantGoFailure */
+/* Bits de cFlags de CAM_fn_cIsWantedPosIncorrect (noms supposés)
+ * EN: Bits of cFlags of CAM_fn_cIsWantedPosIncorrect (assumed names) */
+#define CAM_C_cWantedTestVisibility 0x01   /* tester la visibilité depuis le point de référence
+                                            * EN: test visibility from the reference point */
+#define CAM_C_cWantedTestCanGo 0x02        /* tester le trajet depuis la position de la caméra
+                                            * EN: test the path from the camera position */
+#define CAM_C_cWantedVisibilityByGo 0x04   /* visibilité testée par CAM_fn_cCameraCantGoFailure
+                                            * EN: visibility tested by CAM_fn_cCameraCantGoFailure */
 
-#define CAM_C_xCantGoExtension 0.3499999940395355f /* allongement du segment testé (supposé) */
+#define CAM_C_xCantGoExtension 0.3499999940395355f /* allongement du segment testé (supposé)
+                                                    * EN: extension of the tested segment (assumed) */
 
 /* 0x8e570 : la position voulue *p_stPos est-elle incorrecte ? Trop près du point de référence, invisible
- * depuis lui (selon cFlags), ou inaccessible depuis la caméra (faisceau de segments). */
+ * depuis lui (selon cFlags), ou inaccessible depuis la caméra (faisceau de segments).
+ * EN: is the wanted position *p_stPos incorrect? Too close to the reference point, invisible from it (according
+ * to cFlags), or unreachable from the camera (bundle of segments). */
 ubiS32 CAM_fn_cIsWantedPosIncorrect(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stPos, ubiS8 cFlags)
 {
     MTH3D_tdstVector *p_stRef = &p_stUpdate->stReferenceRealPoint;
@@ -2739,7 +2969,9 @@ ubiS32 CAM_fn_cIsWantedPosIncorrect(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdst
 }
 
 /* 0x8e7f0 : la caméra ne peut-elle pas aller de *p_stA vers *p_stB ? Faisceau de segments de A jusqu'un
- * peu au-delà de B (allongé de CAM_C_xCantGoExtension) */
+ * peu au-delà de B (allongé de CAM_C_xCantGoExtension)
+ * EN: can the camera not go from *p_stA to *p_stB? Bundle of segments from A to slightly beyond B (extended by
+ * CAM_C_xCantGoExtension) */
 ubiS8 CAM_fn_cCameraCantGoFailure(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
 {
     MTH3D_tdstVector stEnd;
@@ -2765,14 +2997,20 @@ ubiS8 CAM_fn_cCameraCantGoFailure(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVe
                                            CAM_g_stCameraConstants.swNbSegmentsA, NULL);
 }
 
-#define CAM_C_xDelayUnit 1000.0f              /* unité de swVisFailureDelay (supposé) */
-#define CAM_C_xResetMargin 0.5f               /* marge de remise à zéro de la contrainte (supposé) */
-#define CAM_C_xMinAngleRange 0.05000000074505806f /* écart d'angle minimal (supposé) */
+#define CAM_C_xDelayUnit 1000.0f              /* unité de swVisFailureDelay (supposé)
+                                               * EN: unit of swVisFailureDelay (assumed) */
+#define CAM_C_xResetMargin 0.5f               /* marge de remise à zéro de la contrainte (supposé)
+                                               * EN: margin for resetting the constraint (assumed) */
+#define CAM_C_xMinAngleRange 0.05000000074505806f /* écart d'angle minimal (supposé)
+                                                   * EN: minimum angle difference (assumed) */
 
 /* 0x8caa0 : la contrainte de déplacement après échec de visibilité peut-elle cesser pour la position
  * *p_stPos ? Oui si la caméra est en état normal, si la contrainte dure depuis assez longtemps, si elle
  * n'est pas en vigueur, ou si la position est plus loin de l'origine de l'échec que la position voulue alors
- * (plus une marge). */
+ * (plus une marge).
+ * EN: can the movement constraint after a visibility failure stop for position *p_stPos? Yes if the camera is
+ * in the normal state, if the constraint has lasted long enough, if it is not in force, or if the position
+ * is farther from the origin of the failure than the position wanted then (plus a margin). */
 ubiS32 CAM_fn_cCanResetConstraintMoveVisFailure(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stPos)
 {
     tdstCineinfo *p_stCineinfo = p_stUpdate->p_stCineinfo;
@@ -2800,14 +3038,22 @@ ubiS32 CAM_fn_cCanResetConstraintMoveVisFailure(CAM_tdstUpdateCamera *p_stUpdate
     return xDist > CAM_C_xResetMargin + xFailedDist;
 }
 
-/* Bits de cFlags de CAM_fnc_IsDirectionCorrect (noms supposés) */
+/* Bits de cFlags de CAM_fnc_IsDirectionCorrect (noms supposés)
+ * EN: Bits of cFlags of CAM_fnc_IsDirectionCorrect (assumed names) */
 #define CAM_C_cDirNoMovePosTest 0x04          /* ne pas comparer à la position calculée (sauf contrainte : seule
-                                                 la position de la caméra est alors comparée) */
-#define CAM_C_cDirTestConstraint 0x08         /* tenir compte de la contrainte après échec de visibilité */
+                                                 la position de la caméra est alors comparée)
+                                                 EN: do not compare with the computed position (except under
+                                                 constraint: only
+                                                 the camera position is then compared) */
+#define CAM_C_cDirTestConstraint 0x08         /* tenir compte de la contrainte après échec de visibilité
+                                               * EN: take into account the constraint after visibility failure */
 
 /* 0x8dff0 : la direction *p_stDir (depuis le point de référence) donne-t-elle une position acceptable ?
  * Selon cFlags : intervalle d'angle [xAngle, xLimit] assez large et contrainte levée ; puis distance
- * suffisante, position différente de la position calculée et (ou) de la position de la caméra. */
+ * suffisante, position différente de la position calculée et (ou) de la position de la caméra.
+ * EN: does direction *p_stDir (from the reference point) give an acceptable position? According to cFlags:
+ * angle interval [xAngle, xLimit] wide enough and constraint lifted; then sufficient distance, position
+ * different from the computed position and (or) from the camera position. */
 ubiS32 CAM_fnc_IsDirectionCorrect(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stDir, MTH_tdxReal xAngle,
                                   MTH_tdxReal xLimit, ubiS8 cFlags)
 {
@@ -2841,14 +3087,18 @@ ubiS32 CAM_fnc_IsDirectionCorrect(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVe
     return 1;
 }
 
-/* Bit de DNM_tdstReport.m_cBitField : (rôle supposé) contact */
+/* Bit de DNM_tdstReport.m_cBitField : (rôle supposé) contact
+ * EN: Bit of DNM_tdstReport.m_cBitField: (assumed role) contact */
 #define CAM_C_cReportBitContact 0x01
 #define CAM_C_ucVolIAFlag_04 0x04
-#define CAM_C_cIdealPosTestAll 3              /* tests de CAM_fn_cIsWantedPosIncorrect : visibilité et trajet */
+#define CAM_C_cIdealPosTestAll 3              /* tests de CAM_fn_cIsWantedPosIncorrect : visibilité et trajet
+                                               * EN: tests of CAM_fn_cIsWantedPosIncorrect: visibility and path */
 #define CAM_C_cIdealPosTestVisibility 0x01
 
 /* 0x8d560 : caméra trop près du point de référence (sans position ni cible imposées) : si la position
- * voulue est incorrecte, cherche une nouvelle position idéale, sinon force l'échec de visibilité */
+ * voulue est incorrecte, cherche une nouvelle position idéale, sinon force l'échec de visibilité
+ * EN: camera too close to the reference point (without forced position or target): if the wanted position is
+ * incorrect, looks for a new ideal position, otherwise forces the visibility failure */
 void CAM_fn_vTestBadDistance(CAM_tdstUpdateCamera *p_stUpdate)
 {
     tdstCineinfo *p_stCineinfo = p_stUpdate->p_stCineinfo;
@@ -2885,11 +3135,16 @@ void CAM_fn_vTestBadDistance(CAM_tdstUpdateCamera *p_stUpdate)
     }
 }
 
-#define CAM_C_xCullingZFar 10000.0f            /* plan lointain du découpage (supposé) */
+#define CAM_C_xCullingZFar 10000.0f            /* plan lointain du découpage (supposé)
+                                                * EN: far clipping plane (assumed) */
 
 /* 0x1ba6f0 : met à jour la caméra GLI de la fenêtre lViewport d'après sa caméra : matrice (repère caméra :
  * axes I, K, -J, inversé), mode miroir, focale (celle de travail, sinon la courante) ; si la focale a changé,
- * caméra réajustée à la fenêtre, sinon paramètres de découpage recalculés. Indice hors de [0, 4] : faute. */
+ * caméra réajustée à la fenêtre, sinon paramètres de découpage recalculés. Indice hors de [0, 4] : faute.
+ * EN: updates the GLI camera of window lViewport according to its camera: matrix (camera frame: axes I, K, -J,
+ * inverted), mirror mode, focal length (the working one, else the current one); if the focal length
+ * changed, camera refitted to the window, otherwise clipping parameters recomputed. Index outside [0, 4]:
+ * fault. */
 void CAM_fn_vActualizeAViewport(ubiS32 lViewport)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -2934,7 +3189,8 @@ void CAM_fn_vActualizeAViewport(ubiS32 lViewport)
 
 extern CAM_tdstCameraConstants CAM_g_stSavedCameraConstants;
 
-/* 0x1809d0 : constantes des caméras par défaut, et leur copie de sauvegarde */
+/* 0x1809d0 : constantes des caméras par défaut, et leur copie de sauvegarde
+ * EN: default camera constants, and their backup copy */
 void CAM_fn_vLoadCameraConstants(void)
 {
     CAM_tdstCameraConstants *p_stConst = &CAM_g_stCameraConstants;
@@ -2979,7 +3235,7 @@ void CAM_fn_vLoadCameraConstants(void)
 
 #define CAM_C_xAxisEpsilon 9.999999747378752e-05f
 
-/* *p_stDst := vecteur normé (1 / norme × v) */
+/* *p_stDst := vecteur normé (1 / norme × v) | EN: *p_stDst := normalized vector (1 / norm × v) */
 static void CAM_fn_vNormalizeInto(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc)
 {
     MTH_tdxReal xInv = 1.0f / (MTH_tdxReal)sqrt((double)(p_stSrc->xZ * p_stSrc->xZ
@@ -2993,7 +3249,10 @@ static void CAM_fn_vNormalizeInto(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p
 
 /* 0x7ce40 : axe de référence de la caméra (*p_stAxis) et axe vertical de référence (stRefAxisZ). Axes
  * imposés : ceux des informations de caméra, normés (nuls : remplacés par -Y et Z) ; second acteur visé :
- * direction du point de référence vers le second point, Z ; sinon opposé de l'axe de visée de l'acteur. */
+ * direction du point de référence vers le second point, Z ; sinon opposé de l'axe de visée de l'acteur.
+ * EN: reference axis of the camera (*p_stAxis) and vertical reference axis (stRefAxisZ). Forced axes: those of
+ * the camera information, normalized (null: replaced by -Y and Z); second aimed actor: direction from the
+ * reference point to the second point, Z; otherwise the opposite of the actor's sight axis. */
 void CAM_fn_vComputeRefAxis(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stAxis)
 {
     MTH3D_tdstVector stZero;
@@ -3034,16 +3293,19 @@ void CAM_fn_vComputeRefAxis(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *
     p_stAxis->xZ = -p_stAxis->xZ;
 }
 
-/* ======== Vague 5 ======== */
+/* ======== Vague 5 ======== | EN: ======== Wave 5 ======== */
 
-/* 0x180990 : taille des données de travail d'une caméra (tdstCineinfo) */
+/* 0x180990 : taille des données de travail d'une caméra (tdstCineinfo)
+ * EN: size of a camera's working data (tdstCineinfo) */
 ubiU32 CAM_fn_ulCineinfoSizeOf(void)
 {
     return 600;
 }
 
 /* 0x8df80 : comparaison de deux directions candidates par leur poids, pour qsort (ordre croissant ; un poids
- * NaN compte comme plus grand) */
+ * NaN compte comme plus grand)
+ * EN: comparison of two candidate directions by their weight, for qsort (ascending order; a NaN weight counts
+ * as greater) */
 int CAM_fni_ComparePositions(const void *p_vA, const void *p_vB)
 {
     const CAM_tdstPositionCandidate *p_stA = (const CAM_tdstPositionCandidate *)p_vA;
@@ -3057,7 +3319,11 @@ int CAM_fni_ComparePositions(const void *p_vA, const void *p_vB)
 /* 0x8d8d0 : cherche une nouvelle position idéale parmi les directions candidates (remplies par
  * CAM_fn_vFillVectorArray, triées par poids). Avec CAM_C_cFindPos_08, le poids de la position actuelle (de la
  * caméra si CAM_C_cFindPos_04, sinon calculée) sert de limite. Rend 1 si la première direction convient, 2 si
- * c'est une autre, 0 sinon (*p_stPos reste nul). */
+ * c'est une autre, 0 sinon (*p_stPos reste nul).
+ * EN: looks for a new ideal position among the candidate directions (filled by CAM_fn_vFillVectorArray, sorted
+ * by weight). With CAM_C_cFindPos_08, the weight of the current position (of the camera if
+ * CAM_C_cFindPos_04, otherwise computed) is used as a limit. Returns 1 if the first direction is suitable,
+ * 2 if it is another, 0 otherwise (*p_stPos stays null). */
 ubiS32 CAM_fn_cFindNewGoodIdealPos(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stPos, ubiS8 cFlags)
 {
     CAM_tdstPositionCandidate *p_stCandidate = CAM_g_a_stPositionCandidates;
@@ -3091,10 +3357,13 @@ ubiS32 CAM_fn_cFindNewGoodIdealPos(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstV
     return 0;
 }
 
-#define CAM_C_xNoRail 3.4028220466166163e+38f   /* « +infini » : rail de longueur nulle */
+#define CAM_C_xNoRail 3.4028220466166163e+38f   /* « +infini » : rail de longueur nulle
+                                                 * EN: "+infinity": zero-length rail */
 
 /* 0x8b4c0 : distance de p_stPos au rail [A, B] : à la projection sur la droite (A, B) si elle tombe du côté
- * de B (paramètre >= 0, sans borne au-delà de B), sinon à l'extrémité la plus proche */
+ * de B (paramètre >= 0, sans borne au-delà de B), sinon à l'extrémité la plus proche
+ * EN: distance from p_stPos to rail [A, B]: to the projection on line (A, B) if it falls on B's side
+ * (parameter >= 0, unbounded beyond B), otherwise to the nearest end */
 MTH_tdxReal Cam_fn_xComputeProjectionRail(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
 {
     MTH_tdxReal xABx = p_stB->xX - p_stA->xX;
@@ -3128,13 +3397,14 @@ MTH_tdxReal Cam_fn_xComputeProjectionRail(MTH3D_tdstVector *p_stPos, MTH3D_tdstV
 
 #define CAM_C_xOne 1.0f
 
-/* Norme d'un vecteur (somme des carrés dans l'ordre de l'original : z² + (x² + y²)) */
+/* Norme d'un vecteur (somme des carrés dans l'ordre de l'original : z² + (x² + y²))
+ * EN: Magnitude of a vector (sum of squares in the original's order: z² + (x² + y²)) */
 static inline MTH_tdxReal CAM_fn_xNormV5(MTH3D_tdstVector *p_stV)
 {
     return (MTH_tdxReal)sqrt((double)(p_stV->xZ * p_stV->xZ + (p_stV->xX * p_stV->xX + p_stV->xY * p_stV->xY)));
 }
 
-/* Copie mot à mot d'un vecteur */
+/* Copie mot à mot d'un vecteur | EN: Word-by-word copy of a vector */
 static inline void CAM_fn_vCopyWordsV5(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc)
 {
     R3_CopyWord(&p_stDst->xX, &p_stSrc->xX);
@@ -3142,13 +3412,14 @@ static inline void CAM_fn_vCopyWordsV5(MTH3D_tdstVector *p_stDst, MTH3D_tdstVect
     R3_CopyWord(&p_stDst->xZ, &p_stSrc->xZ);
 }
 
-/* x vaut-il ±0 ? (test sur les bits) */
+/* x vaut-il ±0 ? (test sur les bits) | EN: is x ±0? (test on the bits) */
 static inline ACP_tdxBool CAM_fn_bIsZeroV5(MTH_tdxReal x)
 {
     return (R3_FloatBits(x) & 0x7FFFFFFFu) == 0;
 }
 
-/* p_stUpdate->stUnknownAc := position calculée - position de la caméra */
+/* p_stUpdate->stUnknownAc := position calculée - position de la caméra
+ * EN: p_stUpdate->stUnknownAc := computed position - camera position */
 static void CAM_fn_vSetMoveFromCameraV5(CAM_tdstUpdateCamera *p_stUpdate)
 {
     MTH3D_tdstVector stMove;
@@ -3159,7 +3430,8 @@ static void CAM_fn_vSetMoveFromCameraV5(CAM_tdstUpdateCamera *p_stUpdate)
     p_stUpdate->stUnknownAc = stMove;
 }
 
-/* Axe vertical de référence : axe Z imposé (normé) si CAM_g_bForceAxis, sinon (0, 0, 1) */
+/* Axe vertical de référence : axe Z imposé (normé) si CAM_g_bForceAxis, sinon (0, 0, 1)
+ * EN: Vertical reference axis: forced Z axis (normalized) if CAM_g_bForceAxis, otherwise (0, 0, 1) */
 static void CAM_fn_vSetRefAxisZV5(CAM_tdstUpdateCamera *p_stUpdate)
 {
     MTH3D_tdstVector *p_stAxis;
@@ -3178,12 +3450,18 @@ static void CAM_fn_vSetRefAxisZV5(CAM_tdstUpdateCamera *p_stUpdate)
     }
 }
 
-#define CAM_C_xShiftSameAxis 0.5f              /* décalage en X quand l'écart est aligné sur l'axe (supposé) */
-#define CAM_C_xMinMoveDist 0.009999999776482582f /* distance minimale au point de référence */
+#define CAM_C_xShiftSameAxis 0.5f              /* décalage en X quand l'écart est aligné sur l'axe (supposé)
+                                                * EN: offset in X when the difference is aligned with the axis
+                                                * (assumed) */
+#define CAM_C_xMinMoveDist 0.009999999776482582f /* distance minimale au point de référence
+                                                  * EN: minimum distance to the reference point */
 
 /* 0x7bc00 : position calculée de la caméra : position imposée (CAM_C_uwIAFlag_ForcePosition), position
  * actuelle sans acteur visé, sinon point de référence + axe de la caméra (angles voulus) × distance actuelle
- * bornée par [xDistMin, xDistMax], hauteur bornée par [xZMin, xZMax] */
+ * bornée par [xDistMin, xDistMax], hauteur bornée par [xZMin, xZMax]
+ * EN: computed position of the camera: forced position (CAM_C_uwIAFlag_ForcePosition), current position without
+ * an aimed actor, otherwise reference point + camera axis (wanted angles) × current distance bounded by
+ * [xDistMin, xDistMax], height bounded by [xZMin, xZMax] */
 void CAM_fn_vComputeMovePos(CAM_tdstUpdateCamera *p_stUpdate)
 {
     MTH3D_tdstVector stAxis, stDir;
@@ -3231,7 +3509,8 @@ void CAM_fn_vComputeMovePos(CAM_tdstUpdateCamera *p_stUpdate)
     p_stUpdate->stMovePos.xY = p_stUpdate->stReferencePoint.xY + stAxis.xY;
     xZ = p_stUpdate->stReferencePoint.xZ + stAxis.xZ;
     p_stUpdate->stMovePos.xZ = xZ;
-    /* hauteur bornée : les deux tests portent sur la hauteur calculée */
+    /* hauteur bornée : les deux tests portent sur la hauteur calculée
+     * EN: bounded height: both tests apply to the computed height */
     xLimit = p_stUpdate->p_stCineinfo->hWork->xZMax;
     if (xZ > xLimit)
         p_stUpdate->stMovePos.xZ = xLimit;
@@ -3245,7 +3524,10 @@ MTH_tdxReal CAM_fn_xComputeRotation(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p
 
 /* 0x7bfe0 : changement dynamique de theta quand l'acteur visé est face à une paroi (normale p_stNormal) :
  * écart d'angle entre la normale projetée et la verticale, pondéré par l'alignement de la direction
- * position -> point de référence. Rend 1 si theta a été modifié. */
+ * position -> point de référence. Rend 1 si theta a été modifié.
+ * EN: dynamic change of theta when the aimed actor faces a wall (normal p_stNormal): angle difference between
+ * the projected normal and the vertical, weighted by the alignment of the direction position -> reference
+ * point. Returns 1 if theta was modified. */
 ubiS32 CAM_fn_cDynChangeTheta(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stPos)
 {
     MTH3D_tdstVector stNormal, stAxis, stProj, stVertical, stDir;
@@ -3277,7 +3559,8 @@ ubiS32 CAM_fn_cDynChangeTheta(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector
     else
         xTheta = p_stUpdate->hWork->xAngleTheta;
     if (!(xTheta * xDelta < CAM_C_xZero)) {
-        /* même sens : seulement si l'écart dépasse theta, et de la différence */
+        /* même sens : seulement si l'écart dépasse theta, et de la différence
+         * EN: same direction: only if the difference exceeds theta, and by the difference */
         if (R3_BitsFloat(R3_FloatBits(xTheta) & 0x7FFFFFFFu) > R3_BitsFloat(R3_FloatBits(xDelta) & 0x7FFFFFFFu))
             return 0;
         xDelta = xDelta - xTheta;
@@ -3291,7 +3574,11 @@ ubiS32 CAM_fn_cDynChangeTheta(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector
 /* 0x7af60 : la position obtenue en coupant l'angle (alpha = xAngle) est-elle acceptable ? Calcul complet sur
  * une copie des paramètres de travail ; si oui (rend 1), position calculée et déplacement sont repris dans
  * p_stUpdate. Après un échec de visibilité, la nouvelle position ne doit pas être plus loin du dernier point
- * d'échec que la caméra. */
+ * d'échec que la caméra.
+ * EN: is the position obtained by cutting the angle (alpha = xAngle) acceptable? Complete computation on a copy
+ * of the working parameters; if so (returns 1), computed position and movement are taken into p_stUpdate.
+ * After a visibility failure, the new position must not be farther from the last failure point than the
+ * camera. */
 ubiS32 CAM_fn_cConstraintMoveCutTestAngle(CAM_tdstUpdateCamera *p_stUpdate, MTH_tdxReal xAngle)
 {
     tdstInternalStructurCineinfo stWork;
@@ -3341,7 +3628,10 @@ ubiS32 CAM_fn_cConstraintMoveCutTestAngle(CAM_tdstUpdateCamera *p_stUpdate, MTH_
 
 /* 0x7b1b0 : contrainte de déplacement après un échec de visibilité : la position voulue est le dernier point
  * d'échec, déplacé de la projection de (position calculée - point d'échec) sur la direction (point de
- * référence - point d'échec) ; elle devient la position calculée et le nouveau point d'échec */
+ * référence - point d'échec) ; elle devient la position calculée et le nouveau point d'échec
+ * EN: movement constraint after a visibility failure: the wanted position is the last failure point, moved by
+ * the projection of (computed position - failure point) onto the direction (reference point - failure
+ * point); it becomes the computed position and the new failure point */
 void CAM_fn_vConstraintMoveAfterVisFailure(CAM_tdstUpdateCamera *p_stUpdate)
 {
     MTH3D_tdstVector stNew, stDir, *p_stFailed;
@@ -3363,7 +3653,8 @@ void CAM_fn_vConstraintMoveAfterVisFailure(CAM_tdstUpdateCamera *p_stUpdate)
             stDir.xY = stDir.xY * xInv;
             stDir.xX = stDir.xX * xInv;
             stDir.xZ = stDir.xZ * xInv;
-            /* projection écrite composante par composante, chacune relue après sa mise à jour */
+            /* projection écrite composante par composante, chacune relue après sa mise à jour
+             * EN: projection written component by component, each one re-read after its update */
             stNew.xX = stDir.xX * R3_FMA(stNew.xZ, stDir.xZ, R3_FMA(stNew.xX, stDir.xX, stNew.xY * stDir.xY));
             stNew.xY = stDir.xY * R3_FMA(stNew.xZ, stDir.xZ, R3_FMA(stNew.xX, stDir.xX, stNew.xY * stDir.xY));
             stNew.xZ = stDir.xZ * R3_FMA(stNew.xZ, stDir.xZ, R3_FMA(stNew.xX, stDir.xX, stNew.xY * stDir.xY));
@@ -3386,7 +3677,9 @@ void CAM_fn_vConstraintMoveAfterVisFailure(CAM_tdstUpdateCamera *p_stUpdate)
 }
 
 /* Dynamique (bloc DNM) de l'acteur visé, si elle existe et que l'acteur est posé sur une plate-forme :
- * rend la plate-forme, sinon NULL */
+ * rend la plate-forme, sinon NULL
+ * EN: Dynamics (DNM block) of the aimed actor, if it exists and the actor rests on a platform: returns the
+ * platform, otherwise NULL */
 static HIE_tdstSuperObject *CAM_fn_hGetTargetPlatformV5(HIE_tdstSuperObject *hTarget)
 {
     DNM_stDynamics *p_stDyn;
@@ -3401,7 +3694,10 @@ static HIE_tdstSuperObject *CAM_fn_hGetTargetPlatformV5(HIE_tdstSuperObject *hTa
 
 /* 0x8ad60 : remplit la structure de mise à jour de la caméra hCamera (remise à zéro, dynamique, paramètres,
  * position) ; avec un acteur visé, vitesse moyenne de l'acteur (gardée si elle dépasse le seuil) et, s'il est
- * sur une plate-forme, déplacement de celle-ci (gardé s'il dépasse le seuil) */
+ * sur une plate-forme, déplacement de celle-ci (gardé s'il dépasse le seuil)
+ * EN: fills the update structure of camera hCamera (reset to zero, dynamics, parameters, position); with an
+ * aimed actor, average speed of the actor (kept if it exceeds the threshold) and, if it is on a platform,
+ * movement of the latter (kept if it exceeds the threshold) */
 void CAM_fn_vInitCameraStructure(HIE_tdstSuperObject *hCamera, CAM_tdstUpdateCamera *p_stUpdate)
 {
     MTH3D_tdstVector stSpeed, stPlatformPos;
@@ -3438,7 +3734,8 @@ void CAM_fn_vInitCameraStructure(HIE_tdstSuperObject *hCamera, CAM_tdstUpdateCam
         CAM_fn_vCopyWordsV5(&p_stUpdate->stUnknown94, &p_stUpdate->stUnknown84);
         return;
     }
-    /* déplacement de l'acteur porté : translation de la seconde matrice complexe - translation précédente */
+    /* déplacement de l'acteur porté : translation de la seconde matrice complexe - translation précédente
+     * EN: movement of the carried actor: translation of the second complex matrix - previous translation */
     p_stDyn = fn_p_stDynamGetDynamics(M_hEngineObject(p_stUpdate->hWork->hSuperObjectTargeted)->h_Dynam);
     CAM_fn_vCopyWordsV5(&stPlatformPos, (MTH3D_tdstVector *)&p_stDyn->m_stComplexMatrix2.stTransformMatrix.stCol_3);
     CAM_fn_vCopyWordsV5(&p_stUpdate->stUnknown94, (MTH3D_tdstVector *)&p_stDyn->m_stPreviousMatrix.stTransformMatrix.stCol_3);
@@ -3453,7 +3750,10 @@ void CAM_fn_vInitCameraStructure(HIE_tdstSuperObject *hCamera, CAM_tdstUpdateCam
 
 /* 0x8e9c0 : lance lNb segments de visibilité de A vers B, répartis en couronne : départs à x1 et arrivées à
  * x2 de l'axe (A, B), selon une direction perpendiculaire qui tourne de 2π / lNb à chaque segment. Rend 1 dès
- * qu'un segment touche (lNb = 1 : un seul segment, A -> B). */
+ * qu'un segment touche (lNb = 1 : un seul segment, A -> B).
+ * EN: casts lNb visibility segments from A to B, spread in a ring: starts at x1 and ends at x2 from axis
+ * (A, B), along a perpendicular direction that turns by 2π / lNb for each segment. Returns 1 as soon as a
+ * segment hits (lNb = 1: a single segment, A -> B). */
 ubiS32 CAM_fn_cSendMultiSegment(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB,
                                 MTH_tdxReal x1, MTH_tdxReal x2, ubiS32 lNb, tdstCineinfo *p_stCineinfo)
 {
@@ -3471,7 +3771,8 @@ ubiS32 CAM_fn_cSendMultiSegment(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVect
     stDir.xY = xInv * stDir.xY;
     stDir.xZ = xInv * stDir.xZ;
     stDir.xX = stDir.xX * xInv;
-    /* perpendiculaire : axe × Z, ou axe × X si l'axe est vertical (produits écrits avec les zéros) */
+    /* perpendiculaire : axe × Z, ou axe × X si l'axe est vertical (produits écrits avec les zéros)
+     * EN: perpendicular: axis × Z, or axis × X if the axis is vertical (products written with the zeros) */
     xDyO = stDir.xY * CAM_C_xOne;
     xDzZ = stDir.xZ * CAM_C_xZero;
     xDyZ = stDir.xY * CAM_C_xZero;
@@ -3507,7 +3808,8 @@ ubiS32 CAM_fn_cSendMultiSegment(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVect
 #define CAM_C_xAxisNullEpsilon 0.0010000000474974513f
 #define CAM_C_xMinProjectedLength 0.20000000298023224f
 
-/* Les trois composantes sont-elles inférieures à 0,001 en valeur absolue ? */
+/* Les trois composantes sont-elles inférieures à 0,001 en valeur absolue ?
+ * EN: Are all three components below 0.001 in absolute value? */
 static ACP_tdxBool CAM_fn_bIsNearlyNullV5(MTH3D_tdstVector *p_stV)
 {
     return R3_BitsFloat(R3_FloatBits(p_stV->xX) & 0x7FFFFFFFu) < CAM_C_xAxisNullEpsilon
@@ -3515,7 +3817,8 @@ static ACP_tdxBool CAM_fn_bIsNearlyNullV5(MTH3D_tdstVector *p_stV)
            && R3_BitsFloat(R3_FloatBits(p_stV->xZ) & 0x7FFFFFFFu) < CAM_C_xAxisNullEpsilon;
 }
 
-/* Normalise *p_stV sur place (composantes relues après la racine) */
+/* Normalise *p_stV sur place (composantes relues après la racine)
+ * EN: Normalizes *p_stV in place (components re-read after the square root) */
 static void CAM_fn_vNormalizeInPlaceV5(MTH3D_tdstVector *p_stV)
 {
     MTH_tdxReal xInv = CAM_C_xOne / CAM_fn_xNormV5(p_stV);
@@ -3527,7 +3830,8 @@ static void CAM_fn_vNormalizeInPlaceV5(MTH3D_tdstVector *p_stV)
     *p_stV = stR;
 }
 
-/* *p_stDst = *p_stA × *p_stB, les six composantes lues avant d'écrire */
+/* *p_stDst = *p_stA × *p_stB, les six composantes lues avant d'écrire
+ * EN: *p_stDst = *p_stA × *p_stB, all six components read before writing */
 static void CAM_fn_vCrossV5(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
 {
     MTH3D_tdstVector stR;
@@ -3540,7 +3844,10 @@ static void CAM_fn_vCrossV5(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stA, 
 
 /* 0x147770 : repère de la caméra : Y = position - cible (normé s'il n'est pas nul) ; si Y projeté sur le plan
  * de l'axe *p_stZ est trop court (< 0,2), l'axe Z devient l'axe K de la caméra ; X = Y × Z normé (axe K
- * aussi si X est nul) ; Z = X × Y normé */
+ * aussi si X est nul) ; Z = X × Y normé
+ * EN: camera frame: Y = position - target (normalized if not null); if Y projected onto the plane of axis
+ * *p_stZ is too short (< 0.2), axis Z becomes the camera's K axis; X = Y × Z normalized (K axis too if X is
+ * null); Z = X × Y normalized */
 void CAM_fn_vComputeCameraSystemAxis(DNM_stDynamics *p_stDynamics, HIE_tdstSuperObject *hCamera,
                                      MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stTarget,
                                      MTH3D_tdstVector *p_stX, MTH3D_tdstVector *p_stY, MTH3D_tdstVector *p_stZ)
@@ -3571,7 +3878,7 @@ void CAM_fn_vComputeCameraSystemAxis(DNM_stDynamics *p_stDynamics, HIE_tdstSuper
     p_stX->xX = xXx;
     p_stX->xY = xXy;
     p_stX->xZ = xXz;
-    /* Z = X × Y : X pris dans les registres, Y relu */
+    /* Z = X × Y : X pris dans les registres, Y relu | EN: Z = X × Y: X taken from the registers, Y re-read */
     stY = *p_stY;
     p_stZ->xX = R3_FMS(xXy, stY.xZ, xXz * stY.xY);
     p_stZ->xY = R3_FMS(xXz, stY.xX, xXx * stY.xZ);
@@ -3581,7 +3888,8 @@ void CAM_fn_vComputeCameraSystemAxis(DNM_stDynamics *p_stDynamics, HIE_tdstSuper
 
 #define CAM_C_xRightAngle 1.5707963705062866f
 
-/* Normalise *p_stV si l'une de ses composantes dépasse 0,001 ; rend 0 sinon (vecteur quasi nul) */
+/* Normalise *p_stV si l'une de ses composantes dépasse 0,001 ; rend 0 sinon (vecteur quasi nul)
+ * EN: Normalizes *p_stV if one of its components exceeds 0.001; returns 0 otherwise (nearly null vector) */
 static ACP_tdxBool CAM_fn_bNormalizeIfNotNullV5(MTH3D_tdstVector *p_stV)
 {
     MTH_tdxReal xInv;
@@ -3598,7 +3906,9 @@ static ACP_tdxBool CAM_fn_bNormalizeIfNotNullV5(MTH3D_tdstVector *p_stV)
 }
 
 /* 0x14a240 : angle horizontal (autour de l'axe *p_stRef) de *p_stA à *p_stB, signé selon le sens de
- * rotation ; 0 si l'un des vecteurs projetés est quasi nul */
+ * rotation ; 0 si l'un des vecteurs projetés est quasi nul
+ * EN: horizontal angle (around axis *p_stRef) from *p_stA to *p_stB, signed according to the direction of
+ * rotation; 0 if one of the projected vectors is nearly null */
 MTH_tdxReal CAM_fn_xComputeHorizontalAngle(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, MTH3D_tdstVector *p_stRef)
 {
     MTH3D_tdstVector stA, stB, stRef;
@@ -3622,7 +3932,10 @@ MTH_tdxReal CAM_fn_xComputeHorizontalAngle(MTH3D_tdstVector *p_stA, MTH3D_tdstVe
 
 /* Élévation de *p_stV au-dessus du plan de normale *p_stRef (négative au-delà de l'angle droit avec l'axe) ;
  * 0 si le vecteur est orthogonal à l'axe (produit scalaire < 0,001 en valeur absolue avec bQuasi, nul sinon :
- * l'original ne fait pas le même test pour A et pour B) ou si sa projection est quasi nulle */
+ * l'original ne fait pas le même test pour A et pour B) ou si sa projection est quasi nulle
+ * EN: Elevation of *p_stV above the plane of normal *p_stRef (negative beyond a right angle with the axis); 0
+ * if the vector is orthogonal to the axis (dot product < 0.001 in absolute value with bQuasi, zero
+ * otherwise: the original does not do the same test for A and for B) or if its projection is nearly null */
 static MTH_tdxReal CAM_fn_xElevationV5(MTH3D_tdstVector *p_stV, MTH3D_tdstVector *p_stRef, ACP_tdxBool bQuasi)
 {
     MTH3D_tdstVector stV, stProj;
@@ -3654,7 +3967,9 @@ static MTH_tdxReal CAM_fn_xElevationV5(MTH3D_tdstVector *p_stV, MTH3D_tdstVector
 }
 
 /* 0x149d80 : angle vertical de *p_stA à *p_stB (différence de leurs élévations par rapport au plan de
- * normale *p_stRef) */
+ * normale *p_stRef)
+ * EN: vertical angle from *p_stA to *p_stB (difference of their elevations relative to the plane of normal
+ * *p_stRef) */
 MTH_tdxReal CAM_fn_xComputeVerticalAngle(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, MTH3D_tdstVector *p_stRef)
 {
     MTH3D_tdstVector stRef;
@@ -3665,13 +3980,16 @@ MTH_tdxReal CAM_fn_xComputeVerticalAngle(MTH3D_tdstVector *p_stA, MTH3D_tdstVect
     return CAM_fn_xElevationV5(p_stB, &stRef, 0) - xA;
 }
 
-/* ======== Vague 5 : conditions et procédures de drapeaux ======== */
+/* ======== Vague 5 : conditions et procédures de drapeaux ========
+ * EN: ======== Wave 5: flag conditions and procedures ======== */
 
-/* Identifiants de CAM_fn_p_stIs */
+/* Identifiants de CAM_fn_p_stIs | EN: Identifiers of CAM_fn_p_stIs */
 #define CAM_C_eCondIsActive 153
 #define CAM_C_eCondIsViewportOfType 154
-#define CAM_C_eCondIAFlagFirst 155      /* 155 … 162 : bits 0x01 … 0x80 de uwIAFlags */
-#define CAM_C_eCondDNMFlagFirst 163     /* 163 … 170 : bits 0x01 … 0x80 de uwDNMFlags */
+#define CAM_C_eCondIAFlagFirst 155      /* 155 … 162 : bits 0x01 … 0x80 de uwIAFlags
+                                         * EN: 155 … 162: bits 0x01 … 0x80 of uwIAFlags */
+#define CAM_C_eCondDNMFlagFirst 163     /* 163 … 170 : bits 0x01 … 0x80 de uwDNMFlags
+                                         * EN: 163 … 170: bits 0x01 … 0x80 of uwDNMFlags */
 #define CAM_C_eCondForcePosition 171
 #define CAM_C_eCondForceTarget 172
 #define CAM_C_eCondForceAxis 173
@@ -3679,11 +3997,16 @@ MTH_tdxReal CAM_fn_xComputeVerticalAngle(MTH3D_tdstVector *p_stA, MTH3D_tdstVect
 
 /* 0x7d1c0 : conditions sur les paramètres d'une caméra. Premier paramètre : mode (1 : paramètres de travail
  * s'ils priment, sinon courants ; -1 : initiaux ; autre : de visibilité s'ils s'appliquent, sinon courants).
- * Le résultat est le bit lui-même (non ramené à 1). */
+ * Le résultat est le bit lui-même (non ramené à 1).
+ * EN: conditions on a camera's parameters. First parameter: mode (1: working parameters if they take
+ * precedence, otherwise current ones; -1: initial; other: visibility ones if they apply, otherwise current
+ * ones). The result is the bit itself (not reduced to 1). */
 tdstNodeInterpret *CAM_fn_p_stIs(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, ubiS32 *p_lResult)
 {
     ubiS32 eCondId = p_stNode[-1].lParam;
-    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas */
+    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas
+                                           * EN: zeroed stack on the test bench: value read if the evaluation does
+                                           * not write it */
     HIE_tdstSuperObject *hPerso;
     tdstCineinfo *p_stCineinfo;
     tdstInternalStructurCineinfo *p_stInternal;
@@ -3734,12 +4057,17 @@ tdstNodeInterpret *CAM_fn_p_stIs(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_
 
 /* Pose ou retire (paramètres : mode, valeur ; valeur -1 : celle des paramètres initiaux) un drapeau de
  * caméra choisi par l'identifiant de procédure : premier identifiant = tous les drapeaux initiaux, puis un
- * bit par identifiant (a_uwBits). p_uwInit… sont des décalages de champ (uwIAFlags ou uwDNMFlags). */
+ * bit par identifiant (a_uwBits). p_uwInit… sont des décalages de champ (uwIAFlags ou uwDNMFlags).
+ * EN: Sets or removes (parameters: mode, value; value -1: that of the initial parameters) a camera flag chosen
+ * by the procedure identifier: first identifier = all the initial flags, then one bit per identifier
+ * (a_uwBits). p_uwInit… are field offsets (uwIAFlags or uwDNMFlags). */
 static tdstNodeInterpret *CAM_fn_p_stSetFlagsV5(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, ubiS32 eFirst,
                                                const ubiU16 *a_uwBits, ubiS32 lNbBits, ubiU32 ulFieldOffset)
 {
     ubiS32 eProcId = p_stNode[-1].lParam;
-    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas */
+    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas
+                                           * EN: zeroed stack on the test bench: value read if the evaluation does
+                                           * not write it */
     tdstCineinfo *p_stCineinfo = CAM_M_hCineinfo(CAM_fn_hGetProcedurePerso(hSO, p_stNode));
     ubiS32 lMode, lSet;
     ubiU16 uwFlag = 0, uwInit;
@@ -3765,10 +4093,12 @@ static tdstNodeInterpret *CAM_fn_p_stSetFlagsV5(HIE_tdstSuperObject *hSO, tdstNo
     return p_stNode;
 }
 
-#define CAM_C_eProcSetIAFlagsFirst 597    /* 597 : drapeaux initiaux ; 598 … 605 : bits 0x01 … 0x80 */
-#define CAM_C_eProcSetDNMFlagsFirst 606   /* 606 : drapeaux initiaux ; 607 … 615 : bits ci-dessous */
+#define CAM_C_eProcSetIAFlagsFirst 597    /* 597 : drapeaux initiaux ; 598 … 605 : bits 0x01 … 0x80
+                                           * EN: 597: initial flags; 598 … 605: bits 0x01 … 0x80 */
+#define CAM_C_eProcSetDNMFlagsFirst 606   /* 606 : drapeaux initiaux ; 607 … 615 : bits ci-dessous
+                                           * EN: 606: initial flags; 607 … 615: bits below */
 
-/* 0x80360 : pose ou retire un drapeau d'IA de la caméra */
+/* 0x80360 : pose ou retire un drapeau d'IA de la caméra | EN: sets or removes an AI flag of the camera */
 tdstNodeInterpret *CAM_fn_p_stSetIAFlags(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     static const ubiU16 a_uwBits[8] = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80 };
@@ -3778,7 +4108,8 @@ tdstNodeInterpret *CAM_fn_p_stSetIAFlags(HIE_tdstSuperObject *hSO, tdstNodeInter
 }
 
 /* 0x800a0 : pose ou retire un drapeau de mécanique de la caméra (0x80 avant 0x40 dans l'ordre des
- * identifiants) */
+ * identifiants)
+ * EN: sets or removes a mechanics flag of the camera (0x80 before 0x40 in the order of the identifiers) */
 tdstNodeInterpret *CAM_fn_p_stSetDNMFlags(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     static const ubiU16 a_uwBits[9] = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x80, 0x40, 0x100 };
@@ -3787,9 +4118,10 @@ tdstNodeInterpret *CAM_fn_p_stSetDNMFlags(HIE_tdstSuperObject *hSO, tdstNodeInte
                                  __builtin_offsetof(tdstInternalStructurCineinfo, uwDNMFlags));
 }
 
-/* ======== Vague 5 : paramètres réels ======== */
+/* ======== Vague 5 : paramètres réels ======== | EN: ======== Wave 5: float parameters ======== */
 
-/* Les paramètres réels de la caméra, de xDistMin (+0x18) à xZMax (+0x64), sont désignés par leur rang */
+/* Les paramètres réels de la caméra, de xDistMin (+0x18) à xZMax (+0x64), sont désignés par leur rang
+ * EN: The float parameters of the camera, from xDistMin (+0x18) to xZMax (+0x64), are designated by their rank */
 #define CAM_C_ulFirstRealParameter __builtin_offsetof(tdstInternalStructurCineinfo, xDistMin)
 #define CAM_C_lNbRealParameters 20
 #define CAM_M_p_xRealParameter(p_stInternal, lRank) \
@@ -3799,7 +4131,9 @@ tdstNodeInterpret *CAM_fn_p_stSetDNMFlags(HIE_tdstSuperObject *hSO, tdstNodeInte
 #define CAM_C_eProcChangeFirstRealParameter 572 /* 572 … 591 */
 
 /* 0x7e4e0 : valeur d'un paramètre réel de la caméra (premier paramètre : mode, comme CAM_fn_p_stIs).
- * Identifiant inconnu : lecture à l'adresse nulle, comme l'original. */
+ * Identifiant inconnu : lecture à l'adresse nulle, comme l'original.
+ * EN: value of a float parameter of the camera (first parameter: mode, like CAM_fn_p_stIs).
+ * Unknown identifier: read at the null address, like the original. */
 tdstNodeInterpret *CAM_fn_p_stGetRealParameter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                tdstGetSetParam *p_stParam)
 {
@@ -3829,11 +4163,15 @@ tdstNodeInterpret *CAM_fn_p_stGetRealParameter(HIE_tdstSuperObject *hSO, tdstNod
 }
 
 /* 0x80d70 : change un paramètre réel de la caméra (paramètres : mode, comment, valeur) ; identifiant
- * inconnu : pointeurs nuls transmis */
+ * inconnu : pointeurs nuls transmis
+ * EN: changes a float parameter of the camera (parameters: mode, how, value); unknown identifier: null pointers
+ * passed on */
 tdstNodeInterpret *CAM_fn_p_stChangeRealParameter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = p_stNode[-1].lParam;
-    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas */
+    tdstGetSetParam stParam = {{0}, 0};   /* pile à zéro au banc : valeur lue si l'évaluation ne l'écrit pas
+                                           * EN: zeroed stack on the test bench: value read if the evaluation does
+                                           * not write it */
     tdstCineinfo *p_stCineinfo = CAM_M_hCineinfo(CAM_fn_hGetProcedurePerso(hSO, p_stNode));
     MTH_tdxReal *p_xInit = NULL, *p_xCurrent = NULL, *p_xVisibility = NULL, *p_xWork = NULL;
     ubiS32 lMode, lHow, lRank;
@@ -3860,7 +4198,11 @@ tdstNodeInterpret *CAM_fn_p_stChangeRealParameter(HIE_tdstSuperObject *hSO, tdst
 /* 0x8b080 : déplacement de la caméra sur le rail [A, B] (position actuelle C sur le rail, supposé) :
  * paramètre t de la projection du point de référence sur le rail depuis C (vers A, ou vers B — sens
  * inverse — si C est en A). La caméra avance vers une extrémité jusqu'au point où le point de référence est à
- * xDist, sans dépasser l'extrémité. *p_stOut reçoit la nouvelle position (inchangée si t est quasi nul). */
+ * xDist, sans dépasser l'extrémité. *p_stOut reçoit la nouvelle position (inchangée si t est quasi nul).
+ * EN: movement of the camera on rail [A, B] (current position C on the rail, assumed): parameter t of the
+ * projection of the reference point onto the rail from C (toward A, or toward B — reverse direction — if C
+ * is at A). The camera moves toward an end up to the point where the reference point is at xDist, without
+ * going past the end. *p_stOut receives the new position (unchanged if t is nearly zero). */
 void Cam_fn_vComputeMovingOnRail(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVector *p_stOut, MTH3D_tdstVector *p_stA,
                                  MTH3D_tdstVector *p_stB, MTH_tdxReal xDist)
 {
@@ -3907,7 +4249,8 @@ void Cam_fn_vComputeMovingOnRail(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVec
     xDy = xT * xDy;
     xDz = xT * xDz;
     xSqDist = xDist * xDist;
-    /* projection P = C + t × d ; écart du point de référence à P */
+    /* projection P = C + t × d ; écart du point de référence à P
+     * EN: projection P = C + t × d; difference from the reference point to P */
     xEx = xRx - xDx;
     xEy = xRy - xDy;
     xEz = xRz - xDz;
@@ -3960,7 +4303,8 @@ void Cam_fn_vComputeMovingOnRail(CAM_tdstUpdateCamera *p_stUpdate, MTH3D_tdstVec
 
 #define CAM_C_xRailDistTolerance 0.10000000149011612f
 
-/* Point de passage lIndex du chemin, ou *p_stDefault s'il n'existe pas ; rend le point de passage */
+/* Point de passage lIndex du chemin, ou *p_stDefault s'il n'existe pas ; rend le point de passage
+ * EN: Waypoint lIndex of the path, or *p_stDefault if it does not exist; returns the waypoint */
 static WP_tdstWayPoint *CAM_fn_hGetRailVertexV5(tdstMSWay *p_stMSWay, ubiS32 lIndex, MTH3D_tdstVector *p_stVertex,
                                                MTH3D_tdstVector *p_stDefault)
 {
@@ -3976,7 +4320,11 @@ static WP_tdstWayPoint *CAM_fn_hGetRailVertexV5(tdstMSWay *p_stMSWay, ubiS32 lIn
 /* 0x7f140 : fait avancer la caméra sur le chemin (rail) de son objet moteur, à la distance voulue de
  * l'acteur visé (xDistMin = xDistMax : cette distance, à 0,1 près ; sinon bornée par [xDistMin, xDistMax]),
  * et impose le résultat comme position (CAM_C_uwIAFlag_ForcePosition). Sans chemin : rien. Si la distance
- * convient déjà, la caméra reste sur place. */
+ * convient déjà, la caméra reste sur place.
+ * EN: moves the camera along the path (rail) of its engine object, to the wanted distance from the aimed actor
+ * (xDistMin = xDistMax: that distance, within 0.1; otherwise bounded by [xDistMin, xDistMax]), and forces
+ * the result as position (CAM_C_uwIAFlag_ForcePosition). Without a path: nothing. If the distance is
+ * already suitable, the camera stays in place. */
 tdstNodeInterpret *CAM_fn_p_stForceMovingOnRail(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     HIE_tdstSuperObject *hCamera = CAM_fn_hGetProcedurePerso(hSO, p_stNode);
@@ -4029,13 +4377,14 @@ tdstNodeInterpret *CAM_fn_p_stForceMovingOnRail(HIE_tdstSuperObject *hSO, tdstNo
         MSWay_fn_lGetNumberWayPointInPath(p_stMSWay);
         WP_fnv_WayPoint_GetVertex(hWP, &stCur);
         if (CAM_fn_bEqualVectorWithEpsilon(&stCur, p_stCameraPos, WP_fnx_WayPoint_GetRadius(hWP))) {
-            /* la caméra est sur le point de passage courant : part vers le plus proche des deux segments */
+            /* la caméra est sur le point de passage courant : part vers le plus proche des deux segments
+             * EN: the camera is on the current waypoint: leaves toward the nearer of the two segments */
             CAM_fn_hGetRailVertexV5(p_stMSWay, lIndex - 1, &stPrev, &stCur);
             hBack = MSWay_fn_hGetWayPointOfPath(p_stMSWay, lIndex + 1);
             CAM_fn_vCopyWordsV5(&stNext, &stCur);
             if (hBack != NULL)
                 WP_fnv_WayPoint_GetVertex(hBack, &stCur);
-            /* stNext : point courant ; stCur : point suivant */
+            /* stNext : point courant ; stCur : point suivant | EN: stNext: current point; stCur: next point */
             xDBack = Cam_fn_xComputeProjectionRail(&stUpdate.stReferencePoint, &stNext, &stPrev);
             if (xDBack > Cam_fn_xComputeProjectionRail(&stUpdate.stReferencePoint, &stNext, &stCur)) {
                 CAM_g_lRailDirection = 1;
@@ -4047,7 +4396,8 @@ tdstNodeInterpret *CAM_fn_p_stForceMovingOnRail(HIE_tdstSuperObject *hSO, tdstNo
                 Cam_fn_vComputeMovingOnRail(&stUpdate, &stOut, &stNext, &stPrev, xWanted);
             }
         } else {
-            /* entre deux points : stCur = point courant, stNext = point précédent dans le sens de parcours */
+            /* entre deux points : stCur = point courant, stNext = point précédent dans le sens de parcours
+             * EN: between two points: stCur = current point, stNext = previous point in the direction of travel */
             hBack = CAM_fn_hGetRailVertexV5(p_stMSWay, lIndex - CAM_g_lRailDirection, &stNext, &stCur);
             if (hBack == NULL)
                 hBack = hWP;
@@ -4096,7 +4446,10 @@ tdstNodeInterpret *CAM_fn_p_stForceMovingOnRail(HIE_tdstSuperObject *hSO, tdstNo
 
 /* 0x7ebf0 : place la caméra hSO à sa position imposée, regardant sa cible imposée (axe vertical imposé, à
  * défaut Z), tournée de xAngleShiftAlpha (en degrés) des paramètres courants autour de -Y ; met à jour la
- * matrice globale, la mécanique (bit 0x80 des drapeaux de fin) et le secteur */
+ * matrice globale, la mécanique (bit 0x80 des drapeaux de fin) et le secteur
+ * EN: places camera hSO at its forced position, looking at its forced target (forced vertical axis, else Z),
+ * rotated by xAngleShiftAlpha (in degrees) of the current parameters around -Y; updates the global matrix,
+ * the mechanics (bit 0x80 of the end flags) and the sector */
 tdstNodeInterpret *CAM_fn_p_stUpdatePosition2(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstCineinfo *p_stCineinfo = M_hEngineObject(hSO)->h_Cineinfo;
@@ -4139,7 +4492,7 @@ tdstNodeInterpret *CAM_fn_p_stUpdatePosition2(HIE_tdstSuperObject *hSO, tdstNode
     xBx = stSight.xX;
     xBy = stSight.xY;
     xBz = stSight.xZ;
-    /* côté = haut × visée, normé ; haut = visée × côté */
+    /* côté = haut × visée, normé ; haut = visée × côté | EN: side = up × sight, normalized; up = sight × side */
     stSide.xX = R3_FMS(stUp.xY, xBz, stUp.xZ * xBy);
     stSide.xY = R3_FMS(stUp.xZ, xBx, stUp.xX * xBz);
     stSide.xZ = R3_FMS(stUp.xX, xBy, stUp.xY * xBx);
@@ -4174,15 +4527,23 @@ tdstNodeInterpret *CAM_fn_p_stUpdatePosition2(HIE_tdstSuperObject *hSO, tdstNode
 
 /* ======================================================================================================
  * Vague 6 : test de visibilité, vitesse, mise à jour générale
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * Wave 6: visibility test, speed, general update
  * ====================================================================================================== */
 
-#define CAM_C_xEqualSpeedEpsilon 9.999999747378752e-05f /* tolérance « vecteur nul » (supposé) */
-#define CAM_C_xStaticWorldDotLimit 0.8999999761581421f  /* au-delà, déplacement aligné sur la visée (supposé) */
+#define CAM_C_xEqualSpeedEpsilon 9.999999747378752e-05f /* tolérance « vecteur nul » (supposé)
+                                                         * EN: "null vector" tolerance (assumed) */
+#define CAM_C_xStaticWorldDotLimit 0.8999999761581421f  /* au-delà, déplacement aligné sur la visée (supposé)
+                                                         * EN: beyond it, movement aligned with the sight (assumed) */
 #define CAM_C_xStaticWorldDelayUnit 10000.0f
 
 /* 0x8d120 : la caméra voit-elle encore le point de référence ? Passé un délai, lance un faisceau de segments
  * (avec le décor statique, sauf si la cible bouge longtemps dans l'axe de la visée) ; masquée trop longtemps,
- * force l'échec de visibilité, ou cherche une nouvelle position idéale si la position voulue est incorrecte */
+ * force l'échec de visibilité, ou cherche une nouvelle position idéale si la position voulue est incorrecte
+ * EN: does the camera still see the reference point? After a delay, casts a bundle of segments (with the static
+ * scenery, unless the target moves for a long time along the sight axis); hidden for too long, forces the
+ * visibility failure, or looks for a new ideal position if the wanted position is incorrect */
 void CAM_fn_vTestBadVisibility(CAM_tdstUpdateCamera *p_stUpdate)
 {
     tdstCineinfo *p_stCineinfo = p_stUpdate->p_stCineinfo;
@@ -4198,7 +4559,8 @@ void CAM_fn_vTestBadVisibility(CAM_tdstUpdateCamera *p_stUpdate)
     if (p_stCineinfo->ucVolIAFlags & CAM_C_ucVolIAFlag_02)
         return;
 
-    /* pas plus d'un test tous les swConst19 milliers de trames */
+    /* pas plus d'un test tous les swConst19 milliers de trames
+     * EN: no more than one test every swConst19 thousands of frames */
     p_stCineinfo->xCounter2 = p_stCineinfo->xCounter2 + (MTH_tdxReal)GAM_g_stEngineStructure.ulUsefulDeltaTime;
     if (p_stUpdate->p_stCineinfo->xCounter2
         < 1000.0f * (MTH_tdxReal)CAM_g_stCameraConstants.swConst19 * GAM_g_stEngineStructure.xFrameLength)
@@ -4206,7 +4568,9 @@ void CAM_fn_vTestBadVisibility(CAM_tdstUpdateCamera *p_stUpdate)
     p_stUpdate->p_stCineinfo->xCounter2 = CAM_C_xZero;
 
     /* caméra non masquée : décor statique ignoré si l'acteur visé est immobile depuis longtemps (xCounter4), ou
-     * s'il se déplace dans l'axe caméra → point de référence */
+     * s'il se déplace dans l'axe caméra → point de référence
+     * EN: camera not hidden: static scenery ignored if the aimed actor has been still for a long time (xCounter4),
+     * or if it moves along the camera → reference point axis */
     p_stCineinfo = p_stUpdate->p_stCineinfo;
     if (CAM_fn_bIsZeroV5(p_stCineinfo->xCounter3)) {
         if (p_stCineinfo->xCounter4 > CAM_C_xStaticWorldDelayUnit * GAM_g_stEngineStructure.xFrameLength) {
@@ -4242,11 +4606,13 @@ void CAM_fn_vTestBadVisibility(CAM_tdstUpdateCamera *p_stUpdate)
                                         CAM_g_stCameraConstants.xSegmentParam2,
                                         CAM_g_stCameraConstants.swNbSegments, p_stUpdate->p_stCineinfo)
         == 0) {
-        p_stUpdate->p_stCineinfo->xCounter3 = CAM_C_xZero;  /* rien ne masque le point de référence */
+        p_stUpdate->p_stCineinfo->xCounter3 = CAM_C_xZero;  /* rien ne masque le point de référence
+                                                             * EN: nothing hides the reference point */
         return;
     }
 
-    /* masquée : au-delà de swConst22 milliers de trames, échec de visibilité */
+    /* masquée : au-delà de swConst22 milliers de trames, échec de visibilité
+     * EN: hidden: beyond swConst22 thousands of frames, visibility failure */
     p_stCineinfo = p_stUpdate->p_stCineinfo;
     p_stCineinfo->xCounter3 = p_stCineinfo->xCounter3 + (MTH_tdxReal)GAM_g_stEngineStructure.ulUsefulDeltaTime;
     p_stCineinfo = p_stUpdate->p_stCineinfo;
@@ -4273,7 +4639,8 @@ void CAM_fn_vTestBadVisibility(CAM_tdstUpdateCamera *p_stUpdate)
     }
 }
 
-/* min(x, xMax) comme l'instruction fsel de l'original : x si xMax - x >= 0, sinon xMax (NaN : xMax) */
+/* min(x, xMax) comme l'instruction fsel de l'original : x si xMax - x >= 0, sinon xMax (NaN : xMax)
+ * EN: min(x, xMax) like the original's fsel instruction: x if xMax - x >= 0, otherwise xMax (NaN: xMax) */
 static inline MTH_tdxReal CAM_fn_xSelMin(MTH_tdxReal x, MTH_tdxReal xMax)
 {
     return (xMax - x >= CAM_C_xZero) ? x : xMax;
@@ -4287,13 +4654,14 @@ static inline void CAM_fn_vSubV6(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_
     p_stDst->xZ = p_stA->xZ - p_stB->xZ;
 }
 
-/* Le vecteur est-il nul (test des bits) ? */
+/* Le vecteur est-il nul (test des bits) ? | EN: Is the vector null (bit test)? */
 static inline ACP_tdxBool CAM_fn_bIsNullV6(MTH3D_tdstVector *p_stV)
 {
     return CAM_fn_bIsZeroV5(p_stV->xX) && CAM_fn_bIsZeroV5(p_stV->xY) && CAM_fn_bIsZeroV5(p_stV->xZ);
 }
 
-/* Normalise le vecteur s'il n'est pas nul (MTH3D_M_vNormalizeVector) */
+/* Normalise le vecteur s'il n'est pas nul (MTH3D_M_vNormalizeVector)
+ * EN: Normalizes the vector if it is not null (MTH3D_M_vNormalizeVector) */
 static void CAM_fn_vNormalizeIfNotNullV6(MTH3D_tdstVector *p_stV)
 {
     MTH_tdxReal xInv;
@@ -4306,13 +4674,18 @@ static void CAM_fn_vNormalizeIfNotNullV6(MTH3D_tdstVector *p_stV)
     p_stV->xZ = xInv * p_stV->xZ;
 }
 
-#define CAM_C_xTargetBackDot (-0.8999999761581421f) /* cible qui repart en sens inverse (supposé) */
+#define CAM_C_xTargetBackDot (-0.8999999761581421f) /* cible qui repart en sens inverse (supposé)
+                                                     * EN: target heading back in the opposite direction (assumed) */
 #define CAM_C_xTargetBackAccel 40.0f
-#define CAM_C_ucPerIAFlag_1000 0x1000          /* bit hors d'un octet : jamais posé (voir CAM_fn_vComputeSpeed) */
+#define CAM_C_ucPerIAFlag_1000 0x1000          /* bit hors d'un octet : jamais posé (voir CAM_fn_vComputeSpeed)
+                                                * EN: bit outside a byte: never set (see CAM_fn_vComputeSpeed) */
 
 /* 0x7b470 : vitesses de la caméra (linéaire, angulaire, de cible) transmises à la mécanique : celles des
  * paramètres de travail, ou calculées d'après les distances à parcourir et les mouvements de l'acteur visé
- * (constantes 30 à 38 : facteurs et bornes) */
+ * (constantes 30 à 38 : facteurs et bornes)
+ * EN: speeds of the camera (linear, angular, target) passed to the mechanics: those of the working parameters,
+ * or computed from the distances to cover and the movements of the aimed actor (constants 30 to 38: factors
+ * and bounds) */
 void CAM_fn_vComputeSpeed(CAM_tdstUpdateCamera *p_stUpdate)
 {
     tdstInternalStructurCineinfo *p_stWork = p_stUpdate->hWork;
@@ -4330,12 +4703,13 @@ void CAM_fn_vComputeSpeed(CAM_tdstUpdateCamera *p_stUpdate)
         return;
     }
 
-    /* vitesses linéaire et angulaire */
+    /* vitesses linéaire et angulaire | EN: linear and angular speeds */
     if ((uwIAFlags & CAM_C_uwIAFlag_ForcePosition) || p_stWork->hSuperObjectTargeted == NULL) {
         p_stUpdate->xLinearSpeed = p_stWork->xLinearSpeed;
         p_stUpdate->xAngularSpeed = p_stUpdate->hWork->xAngularSpeed;
     } else {
-        /* linéaire : distance à parcourir × facteur, bornée, au moins la vitesse de l'acteur × facteur */
+        /* linéaire : distance à parcourir × facteur, bornée, au moins la vitesse de l'acteur × facteur
+         * EN: linear: distance to cover × factor, bounded, at least the actor's speed × factor */
         xSpeed = CAM_C_xZero;
         if (!(p_stWork->uwDNMFlags & CAM_C_uwDNMFlag_01)) {
             CAM_fn_vSubV6(&stA, &p_stUpdate->stMovePos, &p_stUpdate->stCameraPos);
@@ -4351,7 +4725,11 @@ void CAM_fn_vComputeSpeed(CAM_tdstUpdateCamera *p_stUpdate)
         /* angulaire : angle entre caméra → référence et position voulue → référence, × facteur, borné ;
          * pas moins que la vitesse de rotation de l'acteur ; corrigée par l'écart à la distance minimale.
          * sic : avec le drapeau DNM 0x04, la vitesse linéaire calculée ci-dessus sert de vitesse angulaire
-         * (la remise à zéro n'est faite que dans l'autre branche ; une vitesse nulle était sans doute voulue) */
+         * (la remise à zéro n'est faite que dans l'autre branche ; une vitesse nulle était sans doute voulue)
+         * EN: angular: angle between camera → reference and wanted position → reference, × factor, bounded; no less
+         * than the actor's rotation speed; corrected by the difference from the minimum distance.
+         * sic: with DNM flag 0x04, the linear speed computed above is used as the angular speed (the reset to zero
+         * is only done in the other branch; a zero speed was probably intended) */
         if (!(p_stUpdate->hWork->uwDNMFlags & CAM_C_uwDNMFlag_04)) {
             CAM_fn_vSubV6(&stA, &p_stUpdate->stReferencePoint, &p_stUpdate->stCameraPos);
             xSpeed = CAM_C_xZero;
@@ -4371,15 +4749,18 @@ void CAM_fn_vComputeSpeed(CAM_tdstUpdateCamera *p_stUpdate)
             if (xGap > CAM_C_xOne) {
                 xSpeed = xSpeed / xGap;
             } else if (xGap < -CAM_C_xOne) {
-                /* (multiplié par |écart| quand la caméra est trop loin ; division attendue ? non tranché) */
+                /* (multiplié par |écart| quand la caméra est trop loin ; division attendue ? non tranché)
+                 * EN: (multiplied by |difference| when the camera is too far; division expected? undecided) */
                 xSpeed = xSpeed * R3_BitsFloat(R3_FloatBits(xGap) & 0x7FFFFFFFu);
             }
         }
         p_stUpdate->xAngularSpeed = xSpeed;
     }
 
-    /* vitesse de cible. sic : le test porte sur le bit 0x1000 d'un octet (ucPerIAFlags), toujours nul */
-    ucPerIAFlags = *(volatile ubiU8 *)&p_stUpdate->p_stCineinfo->ucPerIAFlags; /* lu comme dans l'original */
+    /* vitesse de cible. sic : le test porte sur le bit 0x1000 d'un octet (ucPerIAFlags), toujours nul
+     * EN: target speed. sic: the test is on bit 0x1000 of a byte (ucPerIAFlags), always zero */
+    ucPerIAFlags = *(volatile ubiU8 *)&p_stUpdate->p_stCineinfo->ucPerIAFlags; /* lu comme dans l'original
+                                                                                * EN: read as in the original */
     p_stWork = p_stUpdate->hWork;
     if ((ucPerIAFlags & CAM_C_ucPerIAFlag_1000) || p_stWork->hSuperObjectTargeted == NULL) {
         p_stUpdate->xTargetSpeed = p_stUpdate->hWork->xTargetSpeed;
@@ -4390,7 +4771,8 @@ void CAM_fn_vComputeSpeed(CAM_tdstUpdateCamera *p_stUpdate)
     stTargetMove.xY = CAM_C_xZero;
     stTargetMove.xZ = CAM_C_xZero;
     if (!(p_stWork->uwDNMFlags & CAM_C_uwDNMFlag_10)) {
-        /* chemin de la cible actuelle de la mécanique à la cible voulue */
+        /* chemin de la cible actuelle de la mécanique à la cible voulue
+         * EN: path from the mechanics' current target to the wanted target */
         p_stCamDynam = M_hEngineObject(p_stUpdate->hCamera)->h_Dynam;
         R3_CopyWord(&stA.xX, &fn_p_stDynamGetParsingDatas(p_stCamDynam)->stVector.xX);
         p_stCamDynam = M_hEngineObject(p_stUpdate->hCamera)->h_Dynam;
@@ -4408,7 +4790,8 @@ void CAM_fn_vComputeSpeed(CAM_tdstUpdateCamera *p_stUpdate)
         xSpeed = CAM_g_stCameraConstants.a9_xConst30[8] * CAM_fn_xNormV5(&stA);
     p_stUpdate->xTargetSpeed = xSpeed;
 
-    /* cible qui repart en sens inverse du dernier déplacement : accélérations de cible relevées */
+    /* cible qui repart en sens inverse du dernier déplacement : accélérations de cible relevées
+     * EN: target heading back opposite to the last movement: target accelerations raised */
     if (CAM_fn_bIsNullV6(&stTargetMove))
         return;
     p_stReport = p_stUpdate->p_stReport;
@@ -4426,18 +4809,26 @@ void CAM_fn_vComputeSpeed(CAM_tdstUpdateCamera *p_stUpdate)
 
 extern ubiU8 COL_g_bNoCollisionForCameras;
 
-#define CAM_C_lState3 3                        /* (rôle inconnu : rien à faire) */
-#define CAM_C_lStateNoCollision 4              /* caméras sans collision (COL_g_bNoCollisionForCameras ; supposé) */
-#define CAM_C_lStateTwoTargets 5               /* deux acteurs visés (supposé) ; ramené à l'état normal */
-#define CAM_C_xNoCollisionDist 2.0f            /* distances min et max imposées sans collision */
+#define CAM_C_lState3 3                        /* (rôle inconnu : rien à faire) | EN: (unknown role: nothing to do) */
+#define CAM_C_lStateNoCollision 4              /* caméras sans collision (COL_g_bNoCollisionForCameras ; supposé)
+                                                * EN: cameras without collision (COL_g_bNoCollisionForCameras;
+                                                * assumed) */
+#define CAM_C_lStateTwoTargets 5               /* deux acteurs visés (supposé) ; ramené à l'état normal
+                                                * EN: two aimed actors (assumed); brought back to the normal state */
+#define CAM_C_xNoCollisionDist 2.0f            /* distances min et max imposées sans collision
+                                                * EN: min and max distances forced without collision */
 #define CAM_C_uwNoCollisionDNMFlags 85         /* 0x01 | 0x04 | 0x10 | 0x40 */
 #define CAM_C_uwNoCollisionIAFlags 10          /* NoAverageMoveTgtPerso | NoVisibility */
-#define CAM_C_swConstFlag_0010 0x0010          /* état « nouvelle position idéale » abandonné une fois atteinte */
+#define CAM_C_swConstFlag_0010 0x0010          /* état « nouvelle position idéale » abandonné une fois atteinte
+                                                * EN: "new ideal position" state abandoned once reached */
 #define CAM_C_ucVolIAFlag_Work_Mask 0x01
 
 /* 0x7a520 : mise à jour générale d'une caméra : compteurs d'immobilité de l'acteur visé, mode sans collision,
  * point de référence, cible, position voulue réelle (calculée sur une copie avec les paramètres voulus),
- * position calculée, tests de visibilité et de distance, traitement selon l'état, vitesses */
+ * position calculée, tests de visibilité et de distance, traitement selon l'état, vitesses
+ * EN: general update of a camera: stillness counters of the aimed actor, mode without collision, reference
+ * point, target, real wanted position (computed on a copy with the wanted parameters), computed position,
+ * visibility and distance tests, processing according to the state, speeds */
 void CAM_fn_vUpdateGeneralCamera(CAM_tdstUpdateCamera *p_stUpdate)
 {
     CAM_tdstUpdateCamera stWanted;
@@ -4451,7 +4842,8 @@ void CAM_fn_vUpdateGeneralCamera(CAM_tdstUpdateCamera *p_stUpdate)
         CAM_g_bTestStaticWorld = 1;
         CAM_fn_hGetFather(p_stUpdate->hWork->hSuperObjectTargeted);
 
-        /* acteur visé presque immobile : compteur xCounter4 (borné par swVisFailureDelay milliers de trames) */
+        /* acteur visé presque immobile : compteur xCounter4 (borné par swVisFailureDelay milliers de trames)
+         * EN: aimed actor almost still: counter xCounter4 (bounded by swVisFailureDelay thousands of frames) */
         CAM_fn_vCopyWordsV5(&stSpeed, &p_stUpdate->p_stReport->m_stAbsolutePrevSpeed.m_stLinear);
         if (CAM_fn_xNormV5(&stSpeed) < CAM_g_stCameraConstants.xConst9) {
             p_stUpdate->p_stCineinfo->ucVolIAFlags |= CAM_C_ucVolIAFlag_04;
@@ -4464,7 +4856,8 @@ void CAM_fn_vUpdateGeneralCamera(CAM_tdstUpdateCamera *p_stUpdate)
             p_stUpdate->p_stCineinfo->xCounter4 = CAM_C_xZero;
         }
 
-        /* caméras sans collision : paramètres courants, distance fixe, pas d'angles */
+        /* caméras sans collision : paramètres courants, distance fixe, pas d'angles
+         * EN: cameras without collision: current parameters, fixed distance, no angles */
         if (COL_g_bNoCollisionForCameras != 0) {
             CAM_fn_vInitCompleteCineinfo(p_stUpdate->p_stCineinfo);
             R3_MemMove(p_stUpdate->p_stCineinfo->hWork, p_stUpdate->p_stCineinfo->hCurrent,
@@ -4482,7 +4875,7 @@ void CAM_fn_vUpdateGeneralCamera(CAM_tdstUpdateCamera *p_stUpdate)
             p_stUpdate->p_stCineinfo->eState = CAM_C_lStateNoCollision;
         }
 
-        /* deux acteurs visés : pas de visibilité */
+        /* deux acteurs visés : pas de visibilité | EN: two aimed actors: no visibility */
         p_stWork = p_stUpdate->hWork;
         if (p_stWork->hSuperObjectTargeted != NULL && p_stWork->hSecondSuperObjectTargeted != NULL) {
             p_stUpdate->p_stCineinfo->ucPerIAFlags &= (ubiU8)~CAM_C_ucPerIAFlag_VisFailure;
@@ -4495,7 +4888,9 @@ void CAM_fn_vUpdateGeneralCamera(CAM_tdstUpdateCamera *p_stUpdate)
         CAM_fn_vComputeTarget(p_stUpdate);
 
         /* position voulue réelle : sur une copie, avec les paramètres voulus (de visibilité s'ils sont en
-         * vigueur, distances de travail) et sans décalage jusqu'à la position atteinte */
+         * vigueur, distances de travail) et sans décalage jusqu'à la position atteinte
+         * EN: real wanted position: on a copy, with the wanted parameters (visibility ones if they are in force,
+         * working distances) and without offset until the position is reached */
         R3_MemMove(&stWanted, p_stUpdate, sizeof(CAM_tdstUpdateCamera));
         if (p_stUpdate->p_stCineinfo->ucPerIAFlags & CAM_C_ucPerIAFlag_Visibility) {
             R3_MemMove(&CAM_g_stWantedInternal, p_stUpdate->hVisibility, sizeof(tdstInternalStructurCineinfo));
@@ -4515,7 +4910,7 @@ void CAM_fn_vUpdateGeneralCamera(CAM_tdstUpdateCamera *p_stUpdate)
             CAM_fn_vComputeMovePos(&stWanted);
         CAM_fn_vCopyWordsV5(&p_stUpdate->stRealWantedPos, &stWanted.stMovePos);
 
-        /* position calculée */
+        /* position calculée | EN: computed position */
         CAM_fn_vComputeMovePos(p_stUpdate);
         p_stCineinfo = p_stUpdate->p_stCineinfo;
         if (!(p_stCineinfo->ucVolIAFlags & CAM_C_ucVolIAFlag_02)
@@ -4525,7 +4920,8 @@ void CAM_fn_vUpdateGeneralCamera(CAM_tdstUpdateCamera *p_stUpdate)
             && (ubiS8)CAM_fn_cDynChangeTheta(p_stUpdate, &p_stUpdate->stMovePos) != 0)
             CAM_fn_vComputeMovePos(p_stUpdate);
 
-        /* fin du décalage différé : position imposée, ou position atteinte */
+        /* fin du décalage différé : position imposée, ou position atteinte
+         * EN: end of the deferred offset: forced position, or position reached */
         p_stCineinfo = p_stUpdate->p_stCineinfo;
         if ((p_stCineinfo->ucPerIAFlags & CAM_C_ucPerIAFlag_NewIdealPos)
             || (p_stUpdate->hWork->uwIAFlags & CAM_C_uwIAFlag_NoShiftUntilPosReached)) {
@@ -4541,7 +4937,8 @@ void CAM_fn_vUpdateGeneralCamera(CAM_tdstUpdateCamera *p_stUpdate)
             }
         }
 
-        /* nouvelle position idéale atteinte : retour à l'état normal, et tout recommence */
+        /* nouvelle position idéale atteinte : retour à l'état normal, et tout recommence
+         * EN: new ideal position reached: return to the normal state, and everything starts over */
         if (!(CAM_g_stCameraConstants.swFlags & CAM_C_swConstFlag_0010))
             break;
         if (p_stUpdate->p_stCineinfo->eState != CAM_C_lStateNewIdealPos)
@@ -4586,7 +4983,8 @@ void CAM_fn_vUpdateGeneralCamera(CAM_tdstUpdateCamera *p_stUpdate)
     }
     CAM_fn_vComputeSpeed(p_stUpdate);
 
-    /* hors contrainte d'échec (ou position / cible imposée) : souvenirs de l'échec effacés */
+    /* hors contrainte d'échec (ou position / cible imposée) : souvenirs de l'échec effacés
+     * EN: outside the failure constraint (or forced position / target): memories of the failure erased */
     uwIAFlags = p_stUpdate->hWork->uwIAFlags;
     p_stCineinfo = p_stUpdate->p_stCineinfo;
     if ((uwIAFlags & CAM_C_uwIAFlag_ForceTarget) || (uwIAFlags & CAM_C_uwIAFlag_ForcePosition)
@@ -4606,22 +5004,30 @@ void CAM_fn_vUpdateGeneralCamera(CAM_tdstUpdateCamera *p_stUpdate)
 
 /* ======================================================================================================
  * Vague 11 : angle entre deux vecteurs, directions candidates d'une nouvelle position idéale
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * Wave 11: angle between two vectors, candidate directions of a new ideal position
  * ====================================================================================================== */
 
-#define CAM_C_xNearScale 0.5f                  /* longueur des candidates proches : 0,5 × distance voulue */
-#define CAM_C_xFarScale 0.33000001311302185f   /* 0x3ea8f5c3 : longueur des candidates lointaines */
+#define CAM_C_xNearScale 0.5f                  /* longueur des candidates proches : 0,5 × distance voulue
+                                                * EN: length of the near candidates: 0.5 × wanted distance */
+#define CAM_C_xFarScale 0.33000001311302185f   /* 0x3ea8f5c3 : longueur des candidates lointaines
+                                                * EN: length of the far candidates */
 #define CAM_C_xThetaUp 0.7853981852531433f     /* π/4 */
 #define CAM_C_xThetaDown -0.7853981852531433f  /* -π/4 */
-#define CAM_C_swConstFlag_NoScaledCandidates 0x0040 /* pas de candidates proches ni lointaines (supposé) */
+#define CAM_C_swConstFlag_NoScaledCandidates 0x0040 /* pas de candidates proches ni lointaines (supposé)
+                                                     * EN: neither near nor far candidates (assumed) */
 
-/* x vaut-il ±0 ? (test sur les bits) */
+/* x vaut-il ±0 ? (test sur les bits) | EN: is x ±0? (test on the bits) */
 static inline ACP_tdxBool CAM_fn_bIsZeroBits(MTH_tdxReal x)
 {
     return (R3_FloatBits(x) & 0x7FFFFFFFu) == 0;
 }
 
 /* 0x8bb90 : angle (acos du cosinus borné à [-1, 1]) entre A et B ; 0 si l'un est nul. Si p_stAxis n'est pas
- * nul, il reçoit l'axe de rotation B × A, normalisé s'il n'est pas nul. */
+ * nul, il reçoit l'axe de rotation B × A, normalisé s'il n'est pas nul.
+ * EN: angle (acos of the cosine clamped to [-1, 1]) between A and B; 0 if either is null. If p_stAxis is not
+ * null, it receives the rotation axis B × A, normalized if it is not null. */
 MTH_tdxReal CAM_fn_xComputeRotation(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, MTH3D_tdstVector *p_stAxis)
 {
     MTH_tdxReal xCos, xX, xY, xZ, xInvNorm;
@@ -4634,7 +5040,8 @@ MTH_tdxReal CAM_fn_xComputeRotation(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p
          / (MTH_tdxReal)sqrt((p_stB->xZ * p_stB->xZ + (p_stB->xX * p_stB->xX + p_stB->xY * p_stB->xY))
                              * (p_stA->xZ * p_stA->xZ + (p_stA->xX * p_stA->xX + p_stA->xY * p_stA->xY)));
     if (p_stAxis != NULL) {
-        /* B × A (calculé avant d'écrire : l'axe peut être A ou B) */
+        /* B × A (calculé avant d'écrire : l'axe peut être A ou B)
+         * EN: B × A (computed before writing: the axis may be A or B) */
         xX = R3_FMS(p_stB->xY, p_stA->xZ, p_stB->xZ * p_stA->xY);
         xY = R3_FMS(p_stB->xZ, p_stA->xX, p_stB->xX * p_stA->xZ);
         xZ = R3_FMS(p_stB->xX, p_stA->xY, p_stB->xY * p_stA->xX);
@@ -4658,7 +5065,9 @@ MTH_tdxReal CAM_fn_xComputeRotation(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p
 }
 
 /* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
- * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature (même code que AGO_fn_ulFloatToU32, src/ago) */
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature (même code que AGO_fn_ulFloatToU32, src/ago)
+ * EN: Float -> unsigned integer conversion of the CodeWarrior library (__cvt_fp2unsigned, sub_28FD20):
+ * negative -> 0, >= 2^32 or NaN -> 0xFFFFFFFF, otherwise truncation (same code as AGO_fn_ulFloatToU32, src/ago) */
 static ubiU32 CAM_fn_ulFloatToU32(double dValue)
 {
     if (dValue < 0.0)
@@ -4670,7 +5079,8 @@ static ubiU32 CAM_fn_ulFloatToU32(double dValue)
     return (ubiU32)R3_FloatToS32(dValue - 2147483648.0) + 0x80000000u;
 }
 
-/* Candidate : direction de la position calculée (stMovePos) depuis le point de référence, et son poids */
+/* Candidate : direction de la position calculée (stMovePos) depuis le point de référence, et son poids
+ * EN: Candidate: direction of the computed position (stMovePos) from the reference point, and its weight */
 static void CAM_fn_vAddCandidate(CAM_tdstUpdateCamera *p_stUpdate, CAM_tdstUpdateCamera *p_stLocal,
                                  CAM_tdstPositionCandidate *p_stCandidate)
 {
@@ -4680,7 +5090,7 @@ static void CAM_fn_vAddCandidate(CAM_tdstUpdateCamera *p_stUpdate, CAM_tdstUpdat
     p_stCandidate->xPound = CAM_fnx_ComputePosPound(p_stUpdate, &p_stCandidate->stDir);
 }
 
-/* Même direction, ramenée à la longueur xLength */
+/* Même direction, ramenée à la longueur xLength | EN: Same direction, brought to length xLength */
 static void CAM_fn_vAddScaledCandidate(CAM_tdstUpdateCamera *p_stUpdate, CAM_tdstUpdateCamera *p_stLocal,
                                        CAM_tdstPositionCandidate *p_stCandidate, MTH_tdxReal xLength)
 {
@@ -4699,7 +5109,8 @@ static void CAM_fn_vAddScaledCandidate(CAM_tdstUpdateCamera *p_stUpdate, CAM_tds
     p_stCandidate->xPound = CAM_fnx_ComputePosPound(p_stUpdate, &p_stCandidate->stDir);
 }
 
-/* Position calculée pour l'angle theta (alpha déjà posé dans les paramètres de travail locaux) */
+/* Position calculée pour l'angle theta (alpha déjà posé dans les paramètres de travail locaux)
+ * EN: Computed position for angle theta (alpha already set in the local working parameters) */
 static void CAM_fn_vComputeMovePosForTheta(CAM_tdstUpdateCamera *p_stLocal, tdstInternalStructurCineinfo *p_stInternal,
                                            MTH_tdxReal xTheta)
 {
@@ -4712,7 +5123,14 @@ static void CAM_fn_vComputeMovePosForTheta(CAM_tdstUpdateCamera *p_stLocal, tdst
  * CAM_C_cFindPos_04, sinon constante 5, sur un tour), la direction de la position calculée avec le theta voulu
  * (plus, sans le drapeau 0x40 des constantes et avec CAM_C_cFindPos_04, la même direction à 0,5 × la distance voulue,
  * et à 0,33 × avec CAM_C_cFindPos_08), puis avec theta = 0, π/4 et -π/4. Calcul sur une copie des paramètres
- * voulus (CAM_g_stWantedInternal), état de la caméra remis à l'état normal le temps du calcul. */
+ * voulus (CAM_g_stWantedInternal), état de la caméra remis à l'état normal le temps du calcul.
+ *
+ * EN: fills CAM_g_a_stPositionCandidates: for each alpha step (step: constant 6 with CAM_C_cFindPos_04,
+ * otherwise constant 5, over one turn), the direction of the computed position with the wanted theta (plus,
+ * without flag 0x40 of the constants and with CAM_C_cFindPos_04, the same direction at 0.5 × the wanted
+ * distance, and at 0.33 × with CAM_C_cFindPos_08), then with theta = 0, π/4 and -π/4. Computed on a copy of
+ * the wanted parameters (CAM_g_stWantedInternal), camera state put back to the normal state during the
+ * computation. */
 void CAM_fn_vFillVectorArray(CAM_tdstUpdateCamera *p_stUpdate, ubiS8 cFlags)
 {
     CAM_tdstUpdateCamera stLocal;
@@ -4731,7 +5149,8 @@ void CAM_fn_vFillVectorArray(CAM_tdstUpdateCamera *p_stUpdate, ubiS8 cFlags)
     xDZ = p_stUpdate->stRealWantedPos.xZ - p_stUpdate->stReferencePoint.xZ;
     xDist = (MTH_tdxReal)sqrt(xDX * xDX + xDY * xDY + xDZ * xDZ);
     if (!CAM_fn_bPersoOnFace(p_stUpdate->hWork->hSuperObjectTargeted, &stNormal)) {
-        /* pas de face : normale verticale ; inutilisée ensuite (comme dans l'original) */
+        /* pas de face : normale verticale ; inutilisée ensuite (comme dans l'original)
+         * EN: no face: vertical normal; unused afterwards (as in the original) */
         stNormal.xX = CAM_C_xZero;
         stNormal.xY = CAM_C_xZero;
         stNormal.xZ = CAM_C_xOne;

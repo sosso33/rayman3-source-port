@@ -10,6 +10,19 @@
  * Vague 2 (fonctions avec appels et globales) : sections « Vague 2 » en fin de fichier, globales dans
  * src/gli/globals.tsv. Tout est dans ce seul fichier : le banc relie chaque fichier objet séparément, et un appel
  * vers une fonction recompilée d'un autre fichier .c du module y serait pris pour un appel à l'original.
+ *
+ * EN: gli.c — GLI module: accessors of materials, lights, cameras, visual sets, and vertex transformation and
+ * projection loops (leaves).
+ * Comment before each function: offsets of the original copies in the code section of the Mac fragment.
+ *
+ * "x" functions: many return nothing useful, but the original leaves a value in f1; we return it to keep the
+ * same state (see GEO_xComputeNormalWeightedBySurf). When the original does not touch f1, the function is
+ * declared void.
+ *
+ * Wave 2 (functions with calls and globals): "Wave 2" sections at the end of the file, globals in
+ * src/gli/globals.tsv. Everything is in this single file: the test bench links each object file separately,
+ * and a call to a rewritten function of another .c file of the module would be taken there for a call to the
+ * original.
  */
 #include "gli.h"
 #include "../platform/r3_port.h"
@@ -20,15 +33,21 @@ extern MTH_tdxReal GLI_g_xSinEffetBase;
 extern ubiS32 GLI_DX8_g_bReflectionCapsTested;
 extern ubiS32 GLI_DX8_g_bLightReflectionCaps;
 
-/* Constantes lues par le TOC */
-#define GLI_C_xOoZScale 0.25f              /* mise à l'échelle de 1/z en perspective */
-#define GLI_C_xDefaultNear 0.25f           /* plan proche imposé par GLI_xSetCameraNearFar */
-#define GLI_C_xDefaultFar 100000.0f        /* plan lointain quand on passe 0 */
-#define GLI_C_xAttenuationScale 40.0f      /* atténuation quadratique = 40 / far² */
-#define GLI_C_xNoFarAttenuation 10000.0f   /* atténuation quadratique quand far <= 0 */
-#define GLI_C_lMaxLog2n 13                 /* GLI_lGetLog2n : textures de 8192 au plus */
+/* Constantes lues par le TOC | EN: Constants read through the TOC */
+#define GLI_C_xOoZScale 0.25f              /* mise à l'échelle de 1/z en perspective
+                                            * EN: scaling of 1/z in perspective */
+#define GLI_C_xDefaultNear 0.25f           /* plan proche imposé par GLI_xSetCameraNearFar
+                                            * EN: near plane imposed by GLI_xSetCameraNearFar */
+#define GLI_C_xDefaultFar 100000.0f        /* plan lointain quand on passe 0 | EN: far plane when 0 is passed */
+#define GLI_C_xAttenuationScale 40.0f      /* atténuation quadratique = 40 / far²
+                                            * EN: quadratic attenuation = 40 / far² */
+#define GLI_C_xNoFarAttenuation 10000.0f   /* atténuation quadratique quand far <= 0
+                                            * EN: quadratic attenuation when far <= 0 */
+#define GLI_C_lMaxLog2n 13                 /* GLI_lGetLog2n : textures de 8192 au plus
+                                            * EN: GLI_lGetLog2n: textures of 8192 at most */
 
-/* Double dont les 32 bits de poids fort valent ulHigh (mot de plus petite adresse en mémoire). */
+/* Double dont les 32 bits de poids fort valent ulHigh (mot de plus petite adresse en mémoire).
+ * EN: Double whose 32 high-order bits equal ulHigh (word at the lowest address in memory). */
 static double GLI_fn_dDoubleFromWords(ubiU32 ulHigh, ubiU32 ulLow)
 {
     union { double d; unsigned long long u; } v;
@@ -38,7 +57,10 @@ static double GLI_fn_dDoubleFromWords(ubiU32 ulHigh, ubiU32 ulLow)
 
 /* Copie de la matrice et de l'échelle d'une transformation (20 flottants) telle que la fait CodeWarrior :
  * par paires de doubles (lfd, lfd, stfd, stfd), donc 4 mots lus avant d'en écrire aucun (les zones peuvent
- * se recouvrir). Rend le dernier double chargé dans f1 (mots 16 et 17 de la source). */
+ * se recouvrir). Rend le dernier double chargé dans f1 (mots 16 et 17 de la source).
+ * EN: Copy of the matrix and scale of a transformation (20 floats) as CodeWarrior does it: by pairs of doubles
+ * (lfd, lfd, stfd, stfd), so 4 words read before writing any (the areas may overlap). Returns the last
+ * double loaded into f1 (words 16 and 17 of the source). */
 static double GLI_fn_dCopyTransformationData(MTH_tdxReal *a20_xDst, const MTH_tdxReal *a20_xSrc)
 {
     ubiU32 ul0, ul1, ul2, ul3, ulLastHigh = 0, ulLastLow = 0;
@@ -60,11 +82,14 @@ static double GLI_fn_dCopyTransformationData(MTH_tdxReal *a20_xDst, const MTH_td
 }
 
 
-/* Premier flottant des 20 (matrice puis échelle) d'une transformation */
+/* Premier flottant des 20 (matrice puis échelle) d'une transformation
+ * EN: First float of the 20 (matrix then scale) of a transformation */
 #define GLI_M_TransformationData(p_stMat) (&(p_stMat)->stTransformMatrix.stCol_0.xX)
 
 /* Copie de trois flottants par mots, comme l'original : les deux premiers lus avant d'être écrits, puis le
- * troisième (ordre qui compte si source et destination se recouvrent). */
+ * troisième (ordre qui compte si source et destination se recouvrent).
+ * EN: Copy of three floats by words, like the original: the first two read before being written, then the third
+ * (order that matters if source and destination overlap). */
 #define GLI_M_CopyThreeWords(p_stDst, p_stSrc, A, B, C)                 \
     do {                                                                \
         ubiU32 ulA_ = R3_FloatBits((p_stSrc)->A);                       \
@@ -76,34 +101,38 @@ static double GLI_fn_dCopyTransformationData(MTH_tdxReal *a20_xDst, const MTH_td
 #define GLI_M_CopyVector(p_stDst, p_stSrc) GLI_M_CopyThreeWords(p_stDst, p_stSrc, xX, xY, xZ)
 #define GLI_M_Copy2DVertex(p_stDst, p_stSrc) GLI_M_CopyThreeWords(p_stDst, p_stSrc, xX, xY, xOoZ)
 
-/* ==== Pilote et état global ============================================================================= */
+/* ==== Pilote et état global =============================================================================
+ * EN: ==== Driver and global state =========================================================================== */
 
 /* 0xfb1d0 0x1000a0 0x124df0 0x124e40 0x124e80 0x124f00 0x124f40 0x1253b0 0x1253f0 0x178290 : fonctions de
- * pilote sans effet sur Mac, qui renvoient toujours « réussi » */
+ * pilote sans effet sur Mac, qui renvoient toujours « réussi »
+ * EN: driver functions with no effect on Mac, which always return "success" */
 ACP_tdxBool GLI_DRV_bEndScene(void)
 {
     return 1;
 }
 
-/* 0x125340 : luminosité fixe (100 %) */
+/* 0x125340 : luminosité fixe (100 %) | EN: fixed brightness (100%) */
 ubiS32 GLI_fn_lGetBrightness(void)
 {
     return 100;
 }
 
-/* 0x124ec0 : un seul mode d'affichage */
+/* 0x124ec0 : un seul mode d'affichage | EN: a single display mode */
 ubiS32 GLI_fn_lGetCurrentDisplayMode(void)
 {
     return 0;
 }
 
-/* 0x4d40 : GLI initialisée ? Malgré le préfixe x, le résultat est dans r3 (f1 n'est pas touché). */
+/* 0x4d40 : GLI initialisée ? Malgré le préfixe x, le résultat est dans r3 (f1 n'est pas touché).
+ * EN: GLI initialized? Despite the x prefix, the result is in r3 (f1 is not touched). */
 ACP_tdxBool GLI_xIsGliInit(void)
 {
     return GLI_g_lIsGliInit == 1;
 }
 
-/* 0x10f690 : vide la liste des sprites transparents du monde */
+/* 0x10f690 : vide la liste des sprites transparents du monde
+ * EN: empties the list of transparent sprites of the world */
 void GLI_vClearTransparentWorldSpritesList(void)
 {
     GLI_g_lNbTransparentWorldSprites = 0;
@@ -116,7 +145,9 @@ void GLI_vSetSinEffetBase(MTH_tdxReal xBase)
 }
 
 /* 0xec230 : la carte gère-t-elle l'opérateur de texture utilisé pour les reflets ? Lu une seule fois dans les
- * capacités Direct3D, puis gardé en cache. */
+ * capacités Direct3D, puis gardé en cache.
+ * EN: does the card support the texture operator used for reflections? Read once from the Direct3D
+ * capabilities, then kept cached. */
 ACP_tdxBool GLI_DX8_fn_bLightReflectionTestCaps(void *p_vCaps)
 {
     if (!GLI_DX8_g_bReflectionCapsTested) {
@@ -128,7 +159,10 @@ ACP_tdxBool GLI_DX8_fn_bLightReflectionTestCaps(void *p_vCaps)
 
 /* 0xebfc0 : taille d'une texture et de ses niveaux de mipmap (dimensions divisées par 2 à chaque niveau).
  * Bogue d'origine : la hauteur n'est divisée que si la largeur, déjà divisée, dépasse encore 1.
- * Paramètres « char » signés chez CodeWarrior ; calcul modulo 2^32 comme l'original. */
+ * Paramètres « char » signés chez CodeWarrior ; calcul modulo 2^32 comme l'original.
+ * EN: size of a texture and its mipmap levels (dimensions divided by 2 at each level). Original bug: the height
+ * is only divided if the width, already divided, still exceeds 1. Signed "char" parameters in CodeWarrior;
+ * computation modulo 2^32 like the original. */
 ubiS32 GLI_DX8_fn_lGetPrecalculatedTextureSize(ubiS8 cBytesPerPixel, ubiS8 cNbLod, ubiS32 lWidth,
                                                ubiS32 lHeight)
 {
@@ -138,14 +172,15 @@ ubiS32 GLI_DX8_fn_lGetPrecalculatedTextureSize(ubiS8 cBytesPerPixel, ubiS8 cNbLo
         ulSize += (ubiU32)cBytesPerPixel * (ubiU32)lWidth * (ubiU32)lHeight;
         if (lWidth > 1)
             lWidth /= 2;
-        if (lWidth > 1) /* sic : lWidth */
+        if (lWidth > 1) /* sic : lWidth | EN: sic: lWidth */
             lHeight /= 2;
     }
     return (ubiS32)ulSize;
 }
 
 /* 0x12b6f0 : plus grand n tel que 2^n < l (0 si l <= 2), borné à 13 : nombre de réductions de moitié d'une
- * dimension de texture */
+ * dimension de texture
+ * EN: largest n such that 2^n < l (0 if l <= 2), bounded to 13: number of halvings of a texture dimension */
 ubiS32 GLI_lGetLog2n(ubiS32 l)
 {
     ubiS32 lLog;
@@ -162,16 +197,19 @@ void GLI_fn_vFreeTextureForBlit(void **p_pvTexture)
     *p_pvTexture = NULL;
 }
 
-/* ==== Matériaux ========================================================================================= */
+/* ==== Matériaux =========================================================================================
+ * EN: ==== Materials ========================================================================================= */
 
 /* 0x177210 : le matériau génère-t-il des sprites ? (CodeWarrior lit uiFlags avant le test du pointeur nul,
- * ce qui ne change rien au résultat ; ici le test vient d'abord, comme dans la source.) */
+ * ce qui ne change rien au résultat ; ici le test vient d'abord, comme dans la source.)
+ * EN: does the material generate sprites? (CodeWarrior reads uiFlags before the null pointer test, which changes
+ * nothing in the result; here the test comes first, as in the source.) */
 ACP_tdxBool GLI_Material_IsSpriteGenerator(GLI_tdstMaterial *p_stMat)
 {
     return p_stMat != NULL && (p_stMat->uiFlags & GLI_C_uwMatSpriteGenerator) != 0;
 }
 
-/* 0x177280 : générateur de sprites 3D */
+/* 0x177280 : générateur de sprites 3D | EN: 3D sprite generator */
 ACP_tdxBool GLI_Material_Is3DSpriteGenerator(GLI_tdstMaterial *p_stMat)
 {
     ubiU16 uwMask = GLI_C_uwMatSpriteGenerator | GLI_C_uwMat3DSprite;
@@ -179,7 +217,7 @@ ACP_tdxBool GLI_Material_Is3DSpriteGenerator(GLI_tdstMaterial *p_stMat)
     return p_stMat != NULL && (p_stMat->uiFlags & uwMask) == uwMask;
 }
 
-/* 0x177300 : générateur de sprites animés */
+/* 0x177300 : générateur de sprites animés | EN: animated sprite generator */
 ACP_tdxBool GLI_Material_IsAnimatedSpriteGenerator(GLI_tdstMaterial *p_stMat)
 {
     ubiU16 uwMask = GLI_C_uwMatSpriteGenerator | GLI_C_uwMatAnimatedSprite;
@@ -187,13 +225,13 @@ ACP_tdxBool GLI_Material_IsAnimatedSpriteGenerator(GLI_tdstMaterial *p_stMat)
     return p_stMat != NULL && (p_stMat->uiFlags & uwMask) == uwMask;
 }
 
-/* 0x1771b0 : pas de contrôle de l'étage */
+/* 0x1771b0 : pas de contrôle de l'étage | EN: no check of the stage */
 ubiS32 GLI_Material_fn_lGetTextureOp(GLI_tdstMaterial *p_stMat, ubiS32 lStage)
 {
     return p_stMat->a_stMultiMaterial[lStage].c_Operator;
 }
 
-/* 0x177380 : renvoie 0 si l'étage n'existe pas */
+/* 0x177380 : renvoie 0 si l'étage n'existe pas | EN: returns 0 if the stage does not exist */
 ubiS32 GLI_Material_fn_lSetTextureOp(GLI_tdstMaterial *p_stMat, ubiS32 lStage, ubiS32 lOp)
 {
     if (lStage < 0 || lStage >= GLI_C_lNbMaxTextureStages)
@@ -214,7 +252,7 @@ void GLI_xSetMaterialType(GLI_tdstMaterial *p_stMat, ubiU32 ulType)
     p_stMat->xMaterialType = ulType;
 }
 
-/* 0x178400 : le bit est « non chromé », d'où l'inversion */
+/* 0x178400 : le bit est « non chromé », d'où l'inversion | EN: the bit is "not chromed", hence the inversion */
 void GLI_vSetMaterialAsChromed(GLI_tdstMaterial *p_stMat, ubiS32 bChromed)
 {
     if (bChromed)
@@ -223,7 +261,8 @@ void GLI_vSetMaterialAsChromed(GLI_tdstMaterial *p_stMat, ubiS32 bChromed)
         p_stMat->xMaterialType |= GLI_C_ulMatNotChromed;
 }
 
-/* 0xede40 : le premier étage passe en ajout de couleur ; le matériau ne garde que son bit « texturé » */
+/* 0xede40 : le premier étage passe en ajout de couleur ; le matériau ne garde que son bit « texturé »
+ * EN: the first stage switches to color add; the material only keeps its "textured" bit */
 void GLI_fn_vApplyAddColorToMaterial(GLI_tdstMaterial *p_stMat)
 {
     p_stMat->a_stMultiMaterial[0].c_Operator = GLI_C_ucTexOpAddColor;
@@ -232,7 +271,9 @@ void GLI_fn_vApplyAddColorToMaterial(GLI_tdstMaterial *p_stMat)
 }
 
 /* 0x178300 : texture unique du matériau ; l'opérateur dépend des propriétés de l'étage, puis des capacités de
- * la texture */
+ * la texture
+ * EN: single texture of the material; the operator depends on the stage properties, then on the texture's
+ * capabilities */
 void GLI_xSetMaterialTexture(GLI_tdstMaterial *p_stMat, GLI_tdstTexture *p_stTexture)
 {
     GLI_tdstMultiTextureMaterial *p_stStage = &p_stMat->a_stMultiMaterial[0];
@@ -273,7 +314,8 @@ void GLI_xGetMaterialAmbientCoef(GLI_tdstMaterial *p_stMat, GEO_tdstColor *p_stC
     p_stColor->xA = p_stMat->stAmbient.xA;
 }
 
-/* 0x178810 : chaque modification du matériau incrémente son compteur */
+/* 0x178810 : chaque modification du matériau incrémente son compteur
+ * EN: each modification of the material increments its counter */
 void GLI_xSetMaterialAmbientCoef(GLI_tdstMaterial *p_stMat, GEO_tdstColor *p_stColor)
 {
     p_stMat->stAmbient.xR = p_stColor->xR;
@@ -322,7 +364,9 @@ void GLI_xSetMaterialColor(GLI_tdstMaterial *p_stMat, GEO_tdstColor *p_stColor)
 }
 
 /* 0x178090 : vitesses de défilement du premier étage et mode (aucun, défilement, décalage fixe) ; l'étage
- * demandé est ignoré. Les drapeaux lus restent dans r3 à la sortie. */
+ * demandé est ignoré. Les drapeaux lus restent dans r3 à la sortie.
+ * EN: scrolling speeds of the first stage and mode (none, scrolling, fixed offset); the requested stage is
+ * ignored. The flags read remain in r3 on exit. */
 ubiS16 GLI_xGetMaterialTextureScrollingCoef(GLI_tdstMaterial *p_stMat, ubiS32 lStage, ubiS32 *p_lMode,
                                           MTH_tdxReal *p_xU, MTH_tdxReal *p_xV)
 {
@@ -340,7 +384,8 @@ ubiS16 GLI_xGetMaterialTextureScrollingCoef(GLI_tdstMaterial *p_stMat, ubiS32 lS
     return ucFlags;
 }
 
-/* 0x1781c0 : vitesse de défilement nulle sur un axe = décalage fixe ; f1 (xU) est rendu tel quel */
+/* 0x1781c0 : vitesse de défilement nulle sur un axe = décalage fixe ; f1 (xU) est rendu tel quel
+ * EN: zero scrolling speed on one axis = fixed offset; f1 (xU) is returned as is */
 MTH_tdxReal GLI_xSetMaterialTextureScrollingCoef(GLI_tdstMaterial *p_stMat, ubiS32 lStage, ubiS32 lUnused,
                                                  MTH_tdxReal xU, MTH_tdxReal xV)
 {
@@ -360,7 +405,9 @@ MTH_tdxReal GLI_xSetMaterialTextureScrollingCoef(GLI_tdstMaterial *p_stMat, ubiS
 }
 
 /* 0x178130 : décalage fixe des coordonnées (valeur de départ et courante) ; ne fait rien si lApply est nul.
- * f1 (xU) est rendu tel quel. */
+ * f1 (xU) est rendu tel quel.
+ * EN: fixed offset of the coordinates (start and current value); does nothing if lApply is zero. f1 (xU) is
+ * returned as is. */
 MTH_tdxReal GLI_xSetMaterialTextureDecalage(GLI_tdstMaterial *p_stMat, ubiS32 lStage, ubiS32 lApply,
                                             MTH_tdxReal xU, MTH_tdxReal xV)
 {
@@ -378,7 +425,9 @@ MTH_tdxReal GLI_xSetMaterialTextureDecalage(GLI_tdstMaterial *p_stMat, ubiS32 lS
 }
 
 /* 0x177fc0 : coupe le défilement (0 : tout, 1 : décalage fixe, 2 : défilement en U et V) ; ne fait rien si le décalage est
- * nul. L'original laisse 0.0 dans f1 si lMode != 0, sinon ne touche pas à f1 (valeur indéfinie ici). */
+ * nul. L'original laisse 0.0 dans f1 si lMode != 0, sinon ne touche pas à f1 (valeur indéfinie ici).
+ * EN: stops the scrolling (0: all, 1: fixed offset, 2: scrolling in U and V); does nothing if the offset is
+ * zero. The original leaves 0.0 in f1 if lMode != 0, otherwise does not touch f1 (undefined value here). */
 MTH_tdxReal GLI_xSetMaterialTextureScrollingOnOff(GLI_tdstMaterial *p_stMat, ubiS32 lMode)
 {
     GLI_tdstMultiTextureMaterial *p_stStage = &p_stMat->a_stMultiMaterial[0];
@@ -421,7 +470,8 @@ ubiS32 GLI_lGetMaterialNumberOfAnimatedTexture(GLI_tdstMaterial *p_stMat)
     return p_stMat->lNumberOfDisplayNode;
 }
 
-/* 0x177ed0 : rang (à partir de 1) de l'image courante dans la liste des images de la texture animée */
+/* 0x177ed0 : rang (à partir de 1) de l'image courante dans la liste des images de la texture animée
+ * EN: rank (from 1) of the current image in the image list of the animated texture */
 ubiS32 GLI_lGetCurrentAnimatedTextureNumber(GLI_tdstMaterial *p_stMat)
 {
     GLI_tdstAnimatedTextureNode *p_stNode = p_stMat->p_stFirstAnimatedTextureNode;
@@ -435,7 +485,8 @@ ubiS32 GLI_lGetCurrentAnimatedTextureNumber(GLI_tdstMaterial *p_stMat)
     return lNumber;
 }
 
-/* La texture du premier étage se prête-t-elle à la multitexture optimisée ? */
+/* La texture du premier étage se prête-t-elle à la multitexture optimisée ?
+ * EN: Is the first stage's texture suitable for optimized multitexture? */
 static ACP_tdxBool GLI_fn_bStageCanBeOptimized(GLI_tdstMultiTextureMaterial *p_stStage)
 {
     ubiU8 ucOp = p_stStage->c_Operator;
@@ -448,7 +499,9 @@ static ACP_tdxBool GLI_fn_bStageCanBeOptimized(GLI_tdstMultiTextureMaterial *p_s
 }
 
 /* 0xf5520 : un élément dont le matériau n'a qu'un étage peut être dessiné en multitexture optimisée si la
- * liste de coordonnées de son étage n'est pas déjà fournie et si sa texture s'y prête */
+ * liste de coordonnées de son étage n'est pas déjà fournie et si sa texture s'y prête
+ * EN: an element whose material has only one stage can be drawn in optimized multitexture if the coordinate list
+ * of its stage is not already provided and its texture is suitable */
 void GLI_fn_vOptimizeMultiTexture(GEO_tdstElementIndexedTriangles *p_stElement, MTH_tdxReal **d_p_xVertexUV)
 {
     GLI_tdstIndexedTrianglesView *p_stElem = (GLI_tdstIndexedTrianglesView *)p_stElement;
@@ -463,7 +516,8 @@ void GLI_fn_vOptimizeMultiTexture(GEO_tdstElementIndexedTriangles *p_stElement, 
         p_stElem->ulMultiTextureMode = GLI_C_ulMultiTextureNone;
 }
 
-/* 0xf5460 : même chose pour les personnages ; rien n'est écrit si le matériau a plusieurs étages */
+/* 0xf5460 : même chose pour les personnages ; rien n'est écrit si le matériau a plusieurs étages
+ * EN: same thing for characters; nothing is written if the material has several stages */
 void GLI_fn_vOptimizeMultiTextureForCharacters(GEO_tdstElementIndexedTriangles *p_stElement)
 {
     GLI_tdstIndexedTrianglesView *p_stElem = (GLI_tdstIndexedTrianglesView *)p_stElement;
@@ -477,9 +531,11 @@ void GLI_fn_vOptimizeMultiTextureForCharacters(GEO_tdstElementIndexedTriangles *
         p_stElem->ulMultiTextureMode = GLI_C_ulMultiTextureNone;
 }
 
-/* ==== Lumières ========================================================================================== */
+/* ==== Lumières ==========================================================================================
+ * EN: ==== Lights ============================================================================================ */
 
-/* 0x102d20 : allumée ? (0 ou 1). L'octet lu reste dans r3 à la sortie. */
+/* 0x102d20 : allumée ? (0 ou 1). L'octet lu reste dans r3 à la sortie.
+ * EN: lit? (0 or 1). The byte read remains in r3 on exit. */
 ubiS16 GLI_xGetLightState(GLI_tdstLight *p_stLight, ubiS32 *p_lOnOff)
 {
     ubiU8 ucOnOff = p_stLight->b_lOnOff;
@@ -533,7 +589,9 @@ void GLI_vGetLightNearFar(GLI_tdstLight *p_stLight, MTH_tdxReal *p_xNear, MTH_td
 }
 
 /* 0x102af0 : pour une lumière sphérique, recalcule l'atténuation : constante 1, quadratique 40 / far²
- * (10000 si far <= 0), linéaire = quadratique * (far - near) */
+ * (10000 si far <= 0), linéaire = quadratique * (far - near)
+ * EN: for a spherical light, recompute the attenuation: constant 1, quadratic 40 / far²
+ * (10000 if far <= 0), linear = quadratic * (far - near) */
 void GLI_vSetLightNearFar(GLI_tdstLight *p_stLight, MTH_tdxReal xNear, MTH_tdxReal xFar)
 {
     p_stLight->xNear = xNear;
@@ -605,7 +663,8 @@ void GLI_xGetLightBackgroundColor(GLI_tdstLight *p_stLight, GEO_tdstColor *p_stC
     p_stColor->xA = p_stLight->stBackgroundColor.xA;
 }
 
-/* 0x102b90 : copie de la transformation ; rend le double laissé dans f1 par la copie */
+/* 0x102b90 : copie de la transformation ; rend le double laissé dans f1 par la copie
+ * EN: copy of the transformation; returns the double left in f1 by the copy */
 double GLI_xSetLightMatrix(GLI_tdstLight *p_stLight, MAT_tdstTransformation *p_stMatrix)
 {
     p_stLight->stMatrix.eType = p_stMatrix->eType;
@@ -614,7 +673,9 @@ double GLI_xSetLightMatrix(GLI_tdstLight *p_stLight, MAT_tdstTransformation *p_s
 }
 
 /* 0x1033e0 : la sphère (centre, rayon) est-elle à portée de la lumière ? Les lumières sans portée (parallèles,
- * ambiantes…) touchent tout. */
+ * ambiantes…) touchent tout.
+ * EN: is the sphere (center, radius) within range of the light? Lights without a range (parallel,
+ * ambient…) reach everything. */
 ACP_tdxBool GLI_bDoesLightAffectBV(GLI_tdstLight *p_stLight, MTH3D_tdstVector *p_stCenter, MTH_tdxReal xRadius)
 {
     MTH4D_tdstVector *p_stPosition = &p_stLight->stMatrix.stTransformMatrix.stCol_3;
@@ -638,7 +699,8 @@ ACP_tdxBool GLI_bDoesLightAffectBV(GLI_tdstLight *p_stLight, MTH3D_tdstVector *p
     return xDX * xDX + xDY * xDY + xDZ * xDZ < xReach * xReach;
 }
 
-/* ==== Caméras =========================================================================================== */
+/* ==== Caméras ===========================================================================================
+ * EN: ==== Cameras =========================================================================================== */
 
 /* 0x173810 */
 void GLI_fn_vSetCameraMirrorMode(GLI_tdstCamera *p_stCam, ubiU8 ucMirrored)
@@ -653,7 +715,7 @@ void GLI_xGetCameraAspectAndRatio(GLI_tdstCamera *p_stCam, MTH_tdxReal *p_xAspec
     *p_xRatio = p_stCam->xRatio;
 }
 
-/* 0x173ab0 : f1 (xAspect) est rendu tel quel */
+/* 0x173ab0 : f1 (xAspect) est rendu tel quel | EN: f1 (xAspect) is returned as is */
 MTH_tdxReal GLI_xSetCameraAspectAndRatio(GLI_tdstCamera *p_stCam, MTH_tdxReal xAspect, MTH_tdxReal xRatio)
 {
     p_stCam->xAlphaX = xAspect;
@@ -662,7 +724,7 @@ MTH_tdxReal GLI_xSetCameraAspectAndRatio(GLI_tdstCamera *p_stCam, MTH_tdxReal xA
     return xAspect;
 }
 
-/* 0x173a00 : f1 (xRatio) est rendu tel quel */
+/* 0x173a00 : f1 (xRatio) est rendu tel quel | EN: f1 (xRatio) is returned as is */
 MTH_tdxReal GLI_xSetCameraRatio(GLI_tdstCamera *p_stCam, MTH_tdxReal xRatio)
 {
     p_stCam->xRatio = xRatio;
@@ -670,7 +732,8 @@ MTH_tdxReal GLI_xSetCameraRatio(GLI_tdstCamera *p_stCam, MTH_tdxReal xRatio)
     return xRatio;
 }
 
-/* 0x173c90 : le plan proche demandé est ignoré (toujours 0.25) ; plan lointain par défaut si 0 */
+/* 0x173c90 : le plan proche demandé est ignoré (toujours 0.25) ; plan lointain par défaut si 0
+ * EN: the requested near plane is ignored (always 0.25); default far plane if 0 */
 MTH_tdxReal GLI_xSetCameraNearFar(GLI_tdstCamera *p_stCam, MTH_tdxReal xNear, MTH_tdxReal xFar)
 {
     p_stCam->xNear = GLI_C_xDefaultNear;
@@ -681,7 +744,7 @@ MTH_tdxReal GLI_xSetCameraNearFar(GLI_tdstCamera *p_stCam, MTH_tdxReal xNear, MT
     return GLI_C_xDefaultNear;
 }
 
-/* 0x173bd0 : rend le double laissé dans f1 par la copie */
+/* 0x173bd0 : rend le double laissé dans f1 par la copie | EN: returns the double left in f1 by the copy */
 double GLI_xGetCameraMatrix(GLI_tdstCamera *p_stCam, MAT_tdstTransformation *p_stMatrix)
 {
     p_stMatrix->eType = p_stCam->stMatrix.eType;
@@ -697,13 +760,16 @@ double GLI_xSetCameraMatrix(GLI_tdstCamera *p_stCam, MAT_tdstTransformation *p_s
                                           GLI_M_TransformationData(p_stMatrix));
 }
 
-/* 0x173d00 : copie champ par champ, avec les mêmes groupes de lectures et d'écritures que l'original */
+/* 0x173d00 : copie champ par champ, avec les mêmes groupes de lectures et d'écritures que l'original
+ * EN: field-by-field copy, with the same groups of reads and writes as the original */
 void GLI_vCopyCamera(GLI_tdstCamera *p_stDst, GLI_tdstCamera *p_stSrc)
 {
     p_stDst->lCameraMode = p_stSrc->lCameraMode;
     {
         /* eType, matrice et échelle : 21 mots copiés par paires (lwz, lwz, stw, stw), la première paire étant
-         * (eType, premier flottant) et le dernier mot copié seul */
+         * (eType, premier flottant) et le dernier mot copié seul
+         * EN: eType, matrix and scale: 21 words copied in pairs (lwz, lwz, stw, stw), the first pair being
+         * (eType, first float) and the last word copied alone */
         MTH_tdxReal *a20_xDst = GLI_M_TransformationData(&p_stDst->stMatrix);
         MTH_tdxReal *a20_xSrc = GLI_M_TransformationData(&p_stSrc->stMatrix);
         ubiU32 ul0 = p_stSrc->stMatrix.eType;
@@ -743,10 +809,13 @@ void GLI_vCopyCamera(GLI_tdstCamera *p_stDst, GLI_tdstCamera *p_stSrc)
     p_stDst->bCameraIsMirrored = p_stSrc->bCameraIsMirrored;
 }
 
-/* ==== Sommets =========================================================================================== */
+/* ==== Sommets ===========================================================================================
+ * EN: ==== Vertices ========================================================================================== */
 
 /* 0x127ef0 : la face (A, B, C) est-elle tournée à l'opposé de la direction ? Vrai si
- * ((B - A) ^ (C - B)) . D <= 0 (ou NaN). */
+ * ((B - A) ^ (C - B)) . D <= 0 (ou NaN).
+ * EN: is the face (A, B, C) turned away from the direction? True if
+ * ((B - A) ^ (C - B)) . D <= 0 (or NaN). */
 ACP_tdxBool GLI_bTestFaceOrientation(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, MTH3D_tdstVector *p_stC,
                                      MTH3D_tdstVector *p_stDirection)
 {
@@ -762,7 +831,9 @@ ACP_tdxBool GLI_bTestFaceOrientation(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *
 
 
 /* 0x1294a0 : projette lNb points sur l'écran de la caméra (perspective ou orthographique). Rend dans f1 la
- * dernière valeur intermédiaire de l'original ; si rien n'est projeté, f1 n'est pas touché (indéfini ici). */
+ * dernière valeur intermédiaire de l'original ; si rien n'est projeté, f1 n'est pas touché (indéfini ici).
+ * EN: project lNb points onto the camera screen (perspective or orthographic). Returns in f1 the
+ * last intermediate value of the original; if nothing is projected, f1 is not touched (undefined here). */
 MTH_tdxReal GLI_xSerialProjection(GLI_tdstCamera *p_stCam, ubiS32 lNb, MTH4D_tdstVector *p_stIn,
                                   GLI_tdstAligned2DVector *p_stOut)
 {
@@ -773,7 +844,8 @@ MTH_tdxReal GLI_xSerialProjection(GLI_tdstCamera *p_stCam, ubiS32 lNb, MTH4D_tds
 
     if (lMode == GLI_C_lPerspectiveCamera || lMode == GLI_C_lPerspectiveCameraBis) {
         for (; p_stOut < p_stEnd; p_stIn++, p_stOut++) {
-            /* division en double précision puis arrondi (fdiv + frsp), comme l'original */
+            /* division en double précision puis arrondi (fdiv + frsp), comme l'original
+             * EN: double-precision division then rounding (fdiv + frsp), like the original */
             xOoZ = (MTH_tdxReal)(1.0 / (double)p_stIn->xZ);
             p_stOut->xOoZ = xOoZ * GLI_C_xOoZScale;
             xScale = p_stCam->xScreen * xOoZ;
@@ -792,7 +864,8 @@ MTH_tdxReal GLI_xSerialProjection(GLI_tdstCamera *p_stCam, ubiS32 lNb, MTH4D_tds
     return xF1;
 }
 
-/* ==== Jeux visuels (niveaux de détail) ================================================================== */
+/* ==== Jeux visuels (niveaux de détail) ==================================================================
+ * EN: ==== Visual sets (levels of detail) ==================================================================== */
 
 /* 0x12cab0 */
 ubiS32 GLI_lGetVisualSetNumbertOfLOD(GEO_tdstVisualSet *p_stVisualSet)
@@ -800,7 +873,8 @@ ubiS32 GLI_lGetVisualSetNumbertOfLOD(GEO_tdstVisualSet *p_stVisualSet)
     return p_stVisualSet->xNbLodDefinitions;
 }
 
-/* 0x12c150 : éclairage précalculé n° ucIndex, NULL s'il n'existe pas */
+/* 0x12c150 : éclairage précalculé n° ucIndex, NULL s'il n'existe pas
+ * EN: precomputed lighting #ucIndex, NULL if it does not exist */
 void *GLI_hGetRLI(GEO_tdstVisualSet *p_stVisualSet, ubiU8 ucIndex)
 {
     if (ucIndex < p_stVisualSet->lNumberOfRLI)
@@ -809,7 +883,9 @@ void *GLI_hGetRLI(GEO_tdstVisualSet *p_stVisualSet, ubiU8 ucIndex)
 }
 
 /* 0x12c9f0 : objet du niveau de détail correspondant à la distance (dernier niveau dont le seuil suivant
- * n'est pas dépassé) ; NULL si le jeu n'est pas de type LOD */
+ * n'est pas dépassé) ; NULL si le jeu n'est pas de type LOD
+ * EN: object of the level of detail matching the distance (last level whose next threshold
+ * is not exceeded); NULL if the set is not of LOD type */
 void *GLI_hGetVisualSetGeometricForADistance(GEO_tdstVisualSet *p_stVisualSet, MTH_tdxReal xDistance)
 {
     ubiS32 lLod;
@@ -823,7 +899,9 @@ void *GLI_hGetVisualSetGeometricForADistance(GEO_tdstVisualSet *p_stVisualSet, M
 }
 
 /* 0x12cb00 : seuil et objet du niveau lLod ; hors jeu LOD, la liste pointe sur des descripteurs dont le
- * premier champ est l'objet */
+ * premier champ est l'objet
+ * EN: threshold and object of level lLod; outside a LOD set, the list points to descriptors whose
+ * first field is the object */
 void GLI_vGetVisualSetLOD(GEO_tdstVisualSet *p_stVisualSet, ubiS32 lLod, MTH_tdxReal *p_xThreshold,
                           GEO_tdstGeometricObject **p_hObject)
 {
@@ -838,7 +916,10 @@ void GLI_vGetVisualSetLOD(GEO_tdstVisualSet *p_stVisualSet, ubiS32 lLod, MTH_tdx
 
 /* Nombre de tours des boucles de l'original « pour p de d_Début à d_Début + lNb » (pas ulStride octets) : la fin
  * est calculée modulo 2^32 et comparée sans signe au début (adresses 32 bits du Mac). En C, la comparaison de
- * pointeurs supposerait au contraire que la fin ne déborde pas. */
+ * pointeurs supposerait au contraire que la fin ne déborde pas.
+ * EN: Iteration count of the original's loops "for p from d_Début to d_Début + lNb" (not ulStride bytes): the end
+ * is computed modulo 2^32 and compared unsigned with the start (Mac 32-bit addresses). In C, pointer
+ * comparison would instead assume that the end does not overflow. */
 static ubiU32 GLI_fn_ulNbLoopIterations(const void *p_vBegin, ubiS32 lNb, ubiU32 ulStride)
 {
     ubiU32 ulBegin = (ubiU32)(unsigned long)p_vBegin;
@@ -852,15 +933,23 @@ static ubiU32 GLI_fn_ulNbLoopIterations(const void *p_vBegin, ubiS32 lNb, ubiU32
 /* ######################################################################################################
  * Vague 2 : petits accesseurs de l'état global (grosses globales, réglages du pilote,
  * effet sinusoïdal, contour, barres de vie) et enveloppes d'appels.
+ * ######################################################################################################
+ * EN: ######################################################################################################
+ * Wave 2: small accessors of the global state (big globals, driver settings,
+ * sine effect, outline, health bars) and call wrappers.
  * ###################################################################################################### */
 
-/* Alpha global rendu sur 0..255 */
+/* Alpha global rendu sur 0..255 | EN: Global alpha returned on 0..255 */
 #define GLI_C_xAlphaToByte 255.0f
-#define GLI_C_xByteToAlpha 0.003921568859368563f   /* 1/255 arrondi en simple précision */
-#define GLI_C_xMaxCyclingDT 167.0f                 /* pas de temps maximal des textures cycliques */
+#define GLI_C_xByteToAlpha 0.003921568859368563f   /* 1/255 arrondi en simple précision
+                                                    * EN: 1/255 rounded to single precision */
+#define GLI_C_xMaxCyclingDT 167.0f                 /* pas de temps maximal des textures cycliques
+                                                    * EN: maximum time step of cyclic textures */
 
 /* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned) : négatif -> 0,
- * >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature. */
+ * >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature.
+ * EN: Float -> unsigned integer conversion of the CodeWarrior library (__cvt_fp2unsigned): negative -> 0,
+ * >= 2^32 or NaN -> 0xFFFFFFFF, otherwise truncation. */
 static ubiU32 GLI_fn_ulFloatToU32(double dValue)
 {
     if (dValue < 0.0)
@@ -872,7 +961,8 @@ static ubiU32 GLI_fn_ulFloatToU32(double dValue)
     return (ubiU32)R3_FloatToS32(dValue - 2147483648.0) + 0x80000000u;
 }
 
-/* ==== Grosses globales ================================================================================== */
+/* ==== Grosses globales ==================================================================================
+ * EN: ==== Big globals ======================================================================================= */
 
 /* 0x4580 */
 void GLI_fn_vResetBigGlobalCamera(void)
@@ -880,7 +970,7 @@ void GLI_fn_vResetBigGlobalCamera(void)
     GLI_BIG_GLOBALS->p_stCurrentCamera = NULL;
 }
 
-/* 0x45d0 : active (mode 3) ou coupe le dessin du miroir */
+/* 0x45d0 : active (mode 3) ou coupe le dessin du miroir | EN: enable (mode 3) or disable mirror drawing */
 void GLI_fn_vDrawMirror(ubiS32 bDraw)
 {
     GLI_BIG_GLOBALS->lDrawMirrorMode = bDraw != 0 ? GLI_C_lDrawMirrorOn : 0;
@@ -910,7 +1000,8 @@ void GLI_vFogOn(void)
     GLI_BIG_GLOBALS->bFogIsOn = 1;
 }
 
-/* 0x1255b0 : relit le pointeur des grosses globales avant chaque écriture, comme l'original */
+/* 0x1255b0 : relit le pointeur des grosses globales avant chaque écriture, comme l'original
+ * EN: reread the big globals pointer before each write, like the original */
 void GLI_vFogOff(void)
 {
     GLI_BIG_GLOBALS->p_stAppliedFogParams = NULL;
@@ -924,13 +1015,15 @@ float GLI_fGetGlobalAlpha_Normalized(void)
     return GLI_BIG_GLOBALS->xGlobalAlpha;
 }
 
-/* 0x129020 : alpha global sur 0..255 (rendu dans f1 malgré le préfixe v) */
+/* 0x129020 : alpha global sur 0..255 (rendu dans f1 malgré le préfixe v)
+ * EN: global alpha on 0..255 (returned in f1 despite the v prefix) */
 float GLI_vGetGlobalAlpha(void)
 {
     return GLI_C_xAlphaToByte * GLI_BIG_GLOBALS->xGlobalAlpha;
 }
 
-/* ==== Réglages du pilote ================================================================================ */
+/* ==== Réglages du pilote ================================================================================
+ * EN: ==== Driver settings =================================================================================== */
 
 /* 0x125430 */
 ubiS32 GLI_fn_lDisplayModeBPP(void)
@@ -980,16 +1073,18 @@ void GLI_fn_vSetTnLWanted(ubiU8 bWanted)
     GLI_g_stDisplayModeConfig.bTnLWanted = bWanted;
 }
 
-/* 0x100f30 : ferme le pilote puis libère l'environnement 3D */
+/* 0x100f30 : ferme le pilote puis libère l'environnement 3D | EN: close the driver then free the 3D environment */
 void GLI_DRV_vCloseDriver(void)
 {
     GLI_g_bDriverIsOpen = 0;
     GLI_fn_hRelease3DEnvironment();
 }
 
-/* ==== Lumières du viewport ============================================================================== */
+/* ==== Lumières du viewport ==============================================================================
+ * EN: ==== Viewport lights =================================================================================== */
 
-/* 0x103350 : ajoute la lumière à la liste (50 au plus ; au-delà, ignorée) */
+/* 0x103350 : ajoute la lumière à la liste (50 au plus ; au-delà, ignorée)
+ * EN: add the light to the list (50 at most; beyond that, ignored) */
 void GLI_vAddLightToViewport(GLD_tdstViewportAttributes *p_stVpt, GLI_tdstLight *p_stLight)
 {
     ubiS32 lNb = GLI_g_lNbLightsInViewport;
@@ -1001,7 +1096,7 @@ void GLI_vAddLightToViewport(GLD_tdstViewportAttributes *p_stVpt, GLI_tdstLight 
     GLI_g_a_p_stLightsInViewport[lNb] = p_stLight;
 }
 
-/* 0x103200 : allume ou éteint toutes les lumières de la liste */
+/* 0x103200 : allume ou éteint toutes les lumières de la liste | EN: turn all the lights of the list on or off */
 void GLI_xSetViewportLightsOnOff(ubiU8 ucOnOff)
 {
     ubiS32 i;
@@ -1017,7 +1112,8 @@ void GLI_vClearListOfLightInViewport(GLD_tdstViewportAttributes *p_stVpt)
     GLI_g_lNbLightsInViewport = 0;
 }
 
-/* 0x1032e0 : retire les ulNb dernières lumières (le compte ne descend pas sous 0) */
+/* 0x1032e0 : retire les ulNb dernières lumières (le compte ne descend pas sous 0)
+ * EN: remove the last ulNb lights (the count does not go below 0) */
 void GLI_vPopLightsInViewport(GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulNb)
 {
     ubiS32 lNb = GLI_g_lNbLightsInViewport - (ubiS32)ulNb;
@@ -1034,7 +1130,8 @@ void GLI_vSetLightActivityForChar(ubiS32 lLight, ubiU8 ucActive)
     GLI_g_a_ucLightActivityForChar[lLight] = ucActive;
 }
 
-/* ==== Divers ============================================================================================ */
+/* ==== Divers ============================================================================================
+ * EN: ==== Miscellaneous ===================================================================================== */
 
 /* 0x12b860 */
 void GLI_TEX_vSignalCurrentMemoryChannel(ubiU8 ucChannel)
@@ -1060,7 +1157,7 @@ void GLI_vSetSendingACharacter(ubiU8 bSending)
     GLI_g_bSendingACharacter = bSending;
 }
 
-/* 0x119db0 : l'objet n'est pas utilisé */
+/* 0x119db0 : l'objet n'est pas utilisé | EN: the object is not used */
 void GLI_xSetRLIForNextObjectToDraw(ISI_tdstColor_GLI *p_stRLI, GEO_tdstGeometricObject *p_stObj)
 {
     (void)p_stObj;
@@ -1100,7 +1197,7 @@ void GLI_vSetOutlineMode(ubiU8 ucMode, ubiU32 ulColor, float fWidth)
     GLI_g_xOutlineWidth = fWidth;
 }
 
-/* 0x107600 : alpha nul : barres cachées */
+/* 0x107600 : alpha nul : barres cachées | EN: zero alpha: bars hidden */
 void GLI_vDesinitBigBossLifeBars(void)
 {
     GLI_g_ulBigBossLifeBarsAlpha = 0;
@@ -1113,7 +1210,8 @@ void GLI_vDesinitLifeBars(void)
 }
 
 
-/* ==== Effet sinusoïdal ================================================================================== */
+/* ==== Effet sinusoïdal ==================================================================================
+ * EN: ==== Sine effect ======================================================================================= */
 
 /* 0x12a370 */
 void GLI_fn_vSetSinusPreMultiplier(MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xZ)
@@ -1123,7 +1221,8 @@ void GLI_fn_vSetSinusPreMultiplier(MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal x
     GLI_g_xSinusPreMultiplierZ = xZ;
 }
 
-/* 0x12a670 : copie par mots ; r3 garde l'adresse passée, que le banc compare (préfixe « fn_ » sans type) */
+/* 0x12a670 : copie par mots ; r3 garde l'adresse passée, que le banc compare (préfixe « fn_ » sans type)
+ * EN: word copy; r3 keeps the address passed in, which the test bench compares ("fn_" prefix without a type) */
 MTH3D_tdstVector *GLI_fn_SinusEffect_vSetAmplitude(MTH3D_tdstVector *p_stAmplitude)
 {
     R3_CopyWord(&GLI_g_stSinusAmplitude.xX, &p_stAmplitude->xX);
@@ -1148,7 +1247,7 @@ void GLI_fn_SinusEffect_vSetFreqMesh(ubiS32 lX, ubiS32 lY, ubiS32 lZ)
     GLI_g_a3_lSinusFreqMesh[2] = lZ;
 }
 
-/* 0x12a780 : bit 0 des drapeaux */
+/* 0x12a780 : bit 0 des drapeaux | EN: bit 0 of the flags */
 ubiS8 GLI_fn_SinusEffect_cIsSecondViewportAffected(void)
 {
     return (ubiS8)(GLI_g_ucSinusEffectFlag & 1);
@@ -1166,7 +1265,8 @@ ubiU8 GLI_fn_SinusEffect_vGetState(void)
     return GLI_g_ucSinusEffectState;
 }
 
-/* ==== Enveloppes ======================================================================================== */
+/* ==== Enveloppes ========================================================================================
+ * EN: ==== Wrappers ========================================================================================== */
 
 /* 0x12b350 */
 void GLI_vFreeTemporaryTexture(GLI_tdstTexture *p_stTexture)
@@ -1205,7 +1305,7 @@ void GLI_vApplyChangesToObjectVertices(GEO_tdstGeometricObject *p_stObj, ubiU8 u
     GLI_DX8_vApplyChangesToVerticesOfObject(p_stObj, ucFlags);
 }
 
-/* 0x118e40 : le dernier paramètre est ignoré */
+/* 0x118e40 : le dernier paramètre est ignoré | EN: the last parameter is ignored */
 void GLI_xSendObjectToViewportWithLightsFlag(GLD_tdstViewportAttributes *p_stVpt, GEO_tdstGeometricObject *p_stObj,
                                              ubiS32 lDrawMask, ubiU32 ulFlags)
 {
@@ -1213,9 +1313,10 @@ void GLI_xSendObjectToViewportWithLightsFlag(GLD_tdstViewportAttributes *p_stVpt
     GLI_xSendObjectToViewportWithLights(p_stVpt, p_stObj, lDrawMask);
 }
 
-/* ==== Vague 2, suite =================================================================================== */
+/* ==== Vague 2, suite ===================================================================================
+ * EN: ==== Wave 2, continued ================================================================================ */
 
-/* 0x4a10 : ferme GLI (état 3 pendant la fermeture du pilote) */
+/* 0x4a10 : ferme GLI (état 3 pendant la fermeture du pilote) | EN: close GLI (state 3 while the driver is closing) */
 void GLI_vCloseGli(void)
 {
     if (GLI_g_lIsGliInit != 1)
@@ -1226,7 +1327,7 @@ void GLI_vCloseGli(void)
     GLI_g_lIsGliInit = 0;
 }
 
-/* 0x4cd0 : met ou enlève des bits d'options d'effets */
+/* 0x4cd0 : met ou enlève des bits d'options d'effets | EN: set or clear effect option bits */
 void GLI_vSetSFXOption(ubiU32 ulOptions, ubiS32 bSet)
 {
     if (bSet)
@@ -1235,7 +1336,8 @@ void GLI_vSetSFXOption(ubiU32 ulOptions, ubiS32 bSet)
         GLI_BIG_GLOBALS->ulSFXOptions &= ~ulOptions;
 }
 
-/* 0xfb2a0 : brouillard allumé et paramètres demandés différents de ceux déjà transmis : les transmet au pilote */
+/* 0xfb2a0 : brouillard allumé et paramètres demandés différents de ceux déjà transmis : les transmet au pilote
+ * EN: fog on and requested parameters differ from those already sent: send them to the driver */
 void GLI_DRV_vComputeFogEffect(void)
 {
     GLI_tdstInternalGlobalValues *p_stGlobals = GLI_BIG_GLOBALS;
@@ -1248,7 +1350,7 @@ void GLI_DRV_vComputeFogEffect(void)
     GLI_BIG_GLOBALS->p_stAppliedFogParams = GLI_BIG_GLOBALS->p_stFogParams;
 }
 
-/* 0x129070 : alpha global, borné à [0, 1] */
+/* 0x129070 : alpha global, borné à [0, 1] | EN: global alpha, clamped to [0, 1] */
 void GLI_vSetGlobalAlpha_Normalized(float fAlpha)
 {
     if (fAlpha > 1.0f)
@@ -1259,7 +1361,7 @@ void GLI_vSetGlobalAlpha_Normalized(float fAlpha)
         GLI_BIG_GLOBALS->xGlobalAlpha = fAlpha;
 }
 
-/* 0x129100 : alpha global donné sur 0..255 */
+/* 0x129100 : alpha global donné sur 0..255 | EN: global alpha given on 0..255 */
 void GLI_vSetGlobalAlpha(float fAlpha)
 {
     if (fAlpha > GLI_C_xAlphaToByte)
@@ -1270,7 +1372,8 @@ void GLI_vSetGlobalAlpha(float fAlpha)
         GLI_BIG_GLOBALS->xGlobalAlpha = GLI_C_xByteToAlpha * fAlpha;
 }
 
-/* 0x111dc0 : rafraîchit la texture animée d'un matériau qui a plusieurs images ; rend toujours 0 */
+/* 0x111dc0 : rafraîchit la texture animée d'un matériau qui a plusieurs images ; rend toujours 0
+ * EN: refresh the animated texture of a material that has several images; always returns 0 */
 ubiS32 GLI_xRefreshAnimatedTextureIfNeeded(GLI_tdstMaterial *p_stMat)
 {
     if (p_stMat == NULL)
@@ -1282,7 +1385,7 @@ ubiS32 GLI_xRefreshAnimatedTextureIfNeeded(GLI_tdstMaterial *p_stMat)
     return 0;
 }
 
-/* 0x1157a0 : libère les tampons des volumes d'ombre */
+/* 0x1157a0 : libère les tampons des volumes d'ombre | EN: free the shadow volume buffers */
 void GLI_fn_vDeleteVertexBufferForShadowVol(void)
 {
     if (GLI_g_p_stVertexBufferForShadowVol != NULL) {
@@ -1295,7 +1398,7 @@ void GLI_fn_vDeleteVertexBufferForShadowVol(void)
     }
 }
 
-/* 0x1165d0 : ajoute une lumière au jeu courant (8 au plus) */
+/* 0x1165d0 : ajoute une lumière au jeu courant (8 au plus) | EN: add a light to the current set (8 at most) */
 void GLI_DX8_vAddLightInCurrentLightSet(GLI_tdstLight *p_stLight)
 {
     GLI_tdstLightSet *p_stSet = GLI_BIG_GLOBALS->p_stZList->p_stCurrentLightSet;
@@ -1319,7 +1422,8 @@ void GLI_v_AddNodeInZList(void *p_vNode, ubiU32 ulZ, ubiS32 lType)
     GLI_v_AddNodeInList(p_vNode, ulZ, GLI_BIG_GLOBALS->p_stZList, lType);
 }
 
-/* 0x1287d0 : mémorise un modificateur (100 au plus) ; 0 si la liste est pleine */
+/* 0x1287d0 : mémorise un modificateur (100 au plus) ; 0 si la liste est pleine
+ * EN: store a modifier (100 at most); 0 if the list is full */
 ACP_tdxBool GLI_fn_bAddModifierInList(void *p_vData, ubiU32 ulType)
 {
     ubiU32 ulNb = GLI_g_ulNbModifiers;
@@ -1339,7 +1443,8 @@ ACP_tdxBool GLI_fn_bAddModifierInList(void *p_vData, ubiU32 ulType)
     return 1;
 }
 
-/* 0x126a00 : remet à zéro les compteurs des ombres dynamiques (si le stencil existe) */
+/* 0x126a00 : remet à zéro les compteurs des ombres dynamiques (si le stencil existe)
+ * EN: reset the dynamic shadow counters (if the stencil exists) */
 void GLI_fn_vReInitDynamicShadows(void)
 {
     if (!GLI_g_bStencilAvailable)
@@ -1352,14 +1457,16 @@ void GLI_fn_vReInitDynamicShadows(void)
     GLI_g_ulNbModifiers = 0;
 }
 
-/* 0x12b7f0 : décharge du pilote puis libère les textures du canal */
+/* 0x12b7f0 : décharge du pilote puis libère les textures du canal
+ * EN: unload from the driver then free the channel's textures */
 void GLI_TEX_vKillMemoryChannel(ubiU8 ucChannel)
 {
     GLI_DRV_vUnLoadTexturesInChannel(ucChannel);
     GLI_fn_vUnallocTextureInChannel(ucChannel);
 }
 
-/* 0x12c0a0 : mélange de deux éclairages précalculés du jeu visuel ; NULL si un index est hors liste */
+/* 0x12c0a0 : mélange de deux éclairages précalculés du jeu visuel ; NULL si un index est hors liste
+ * EN: blend of two precomputed lightings of the visual set; NULL if an index is out of the list */
 void *GLI_hComputeBlendRLI(GEO_tdstVisualSet *p_stVisualSet, ubiU8 ucRLI1, ubiU8 ucRLI2, ubiS16 xLevel,
                            float fBlend)
 {
@@ -1368,19 +1475,22 @@ void *GLI_hComputeBlendRLI(GEO_tdstVisualSet *p_stVisualSet, ubiU8 ucRLI1, ubiU8
     return ISI_hComputeBlendRLI(p_stVisualSet->d_hRLI[ucRLI1], p_stVisualSet->d_hRLI[ucRLI2], xLevel, fBlend);
 }
 
-/* 0x173860 : caméra d'une fenêtre de rendu (inchangée si la fenêtre n'existe pas) */
+/* 0x173860 : caméra d'une fenêtre de rendu (inchangée si la fenêtre n'existe pas)
+ * EN: camera of a rendering window (unchanged if the window does not exist) */
 void GLI_xGetViewportCamera(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera **p_p_stCam)
 {
     union {
         GLD_tdstViewportAttributes st;
-        ubiU8 a_ucRaw[0x70];   /* GLD_bGetViewportAttributes copie 0x70 octets */
+        ubiU8 a_ucRaw[0x70];   /* GLD_bGetViewportAttributes copie 0x70 octets
+                                * EN: GLD_bGetViewportAttributes copies 0x70 bytes */
     } uVpt;
 
     if (GLD_bGetViewportAttributes(hDev, hVpt, &uVpt.st))
         *p_p_stCam = (GLI_tdstCamera *)uVpt.st.p_vSpecificToXD->p_stCam;
 }
 
-/* 0x177ca0 : avance l'horloge des textures cycliques (pas mémorisé borné à 167) */
+/* 0x177ca0 : avance l'horloge des textures cycliques (pas mémorisé borné à 167)
+ * EN: advance the cyclic texture clock (stored step capped at 167) */
 void GLI_vRefreshAllCyclingTextures(float fDT)
 {
     float fBoundedDT = GLI_C_xMaxCyclingDT;
@@ -1396,7 +1506,8 @@ void GLI_vRefreshAllCyclingTextures(float fDT)
     GLI_g_xCyclingTexturesTime = fTime + fDT;
 }
 
-/* Prépare une lumière interne allumée, de couleur stColor (alpha nul), éclairant les objets de type 2 */
+/* Prépare une lumière interne allumée, de couleur stColor (alpha nul), éclairant les objets de type 2
+ * EN: Prepare a lit internal light, of color stColor (zero alpha), lighting type 2 objects */
 static void GLI_fn_vInitInternalLight(GLI_tdstLight *p_stLight, MTH3D_tdstVector *p_stColor)
 {
     p_stLight->b_lOnOff = 1;
@@ -1412,7 +1523,9 @@ static void GLI_fn_vInitInternalLight(GLI_tdstLight *p_stLight, MTH3D_tdstVector
 }
 
 /* 0x1f8300 : ajoute au viewport une lumière ambiante (couleur p_stAmbient) et une lumière parallèle (direction
- * p_stDirection, couleur p_stColor), dans la limite de 50 lumières */
+ * p_stDirection, couleur p_stColor), dans la limite de 50 lumières
+ * EN: add to the viewport an ambient light (color p_stAmbient) and a parallel light (direction
+ * p_stDirection, color p_stColor), within the limit of 50 lights */
 void GLI_vAddInternalLightToViewport(GLD_tdstViewportAttributes *p_stVpt, MTH3D_tdstVector *p_stAmbient,
                                      MTH3D_tdstVector *p_stDirection, MTH3D_tdstVector *p_stColor)
 {
@@ -1448,19 +1561,29 @@ void GLI_vAddInternalLightToViewport(GLD_tdstViewportAttributes *p_stVpt, MTH3D_
 /* ######################################################################################################
  * Vague 2 : parcours des éléments des objets géométriques, lumières des AGO, contour,
  * ombres dynamiques, capture d'écran et tampon de texels des textures.
+ * ######################################################################################################
+ * EN: ######################################################################################################
+ * Wave 2: traversal of geometric object elements, AGO lights, outline,
+ * dynamic shadows, screenshot and texture texel buffer.
  * ###################################################################################################### */
 
-#define GLI_C_lPictureSize 512               /* capture d'écran : 512 x 512, 3 octets par pixel */
+#define GLI_C_lPictureSize 512               /* capture d'écran : 512 x 512, 3 octets par pixel
+                                              * EN: screenshot: 512 x 512, 3 bytes per pixel */
 #define GLI_C_ucPictureBytesPerPixel 3
-#define GLI_C_ulPictureUnknown10 888         /* valeur écrite à +0x10 (rôle inconnu) */
-#define GLI_C_ucTexOpShadow 3                /* opérateur du matériau d'ombre (GLI_C_ucTexOpModulateAlpha) */
+#define GLI_C_ulPictureUnknown10 888         /* valeur écrite à +0x10 (rôle inconnu)
+                                              * EN: value written at +0x10 (role unknown) */
+#define GLI_C_ucTexOpShadow 3                /* opérateur du matériau d'ombre (GLI_C_ucTexOpModulateAlpha)
+                                              * EN: shadow material operator (GLI_C_ucTexOpModulateAlpha) */
 #define GLI_C_xShadowAlpha 0.7f
 
-/* Champs du contour d'un objet géométrique : GLI_M_OutlineView (gli.h) */
+/* Champs du contour d'un objet géométrique : GLI_M_OutlineView (gli.h)
+ * EN: Outline fields of a geometric object: GLI_M_OutlineView (gli.h) */
 
-/* ==== Éléments des objets géométriques ================================================================== */
+/* ==== Éléments des objets géométriques ==================================================================
+ * EN: ==== Geometric object elements ========================================================================= */
 
-/* 0x11bad0 : libère le tampon de sommets de chaque élément « triangles indexés » */
+/* 0x11bad0 : libère le tampon de sommets de chaque élément « triangles indexés »
+ * EN: free the vertex buffer of each "indexed triangles" element */
 void GLI_DRV_vFreeVertexBuffersForElementsInObject(GEO_tdstGeometricObject *p_stObj, ubiS32 lParam)
 {
     ubiS16 xElement;
@@ -1490,7 +1613,7 @@ void GLI_vCreateVertexBufferForRealTimeComputedGeometricObject(GEO_tdstGeometric
             GLI_DX8_bCreateVertexBuffersForRealTimeComputedEIT(p_stObj, xElement);
 }
 
-/* 0x11d770 : rend 1 (dans r3, malgré le préfixe v) */
+/* 0x11d770 : rend 1 (dans r3, malgré le préfixe v) | EN: returns 1 (in r3, despite the v prefix) */
 ubiS32 GLI_fn_vInitGeometricObjectFromArray(GEO_tdstGeometricObject *p_stObj, void *p_vArray, ubiS32 lParam1,
                                             ubiS32 lParam2)
 {
@@ -1502,7 +1625,8 @@ ubiS32 GLI_fn_vInitGeometricObjectFromArray(GEO_tdstGeometricObject *p_stObj, vo
     return 1;
 }
 
-/* 0x100810 : drapeau de l'objet s'il fait partie du bloc de transition, 0 sinon */
+/* 0x100810 : drapeau de l'objet s'il fait partie du bloc de transition, 0 sinon
+ * EN: object flag if it belongs to the transition block, 0 otherwise */
 ACP_tdxBool GLI_fn_bIsObjectInTransitionBloc(GEO_tdstGeometricObject *p_stObj)
 {
     GEO_tdstGeometricObject **d_p_stObj = GLI_g_d_p_stTransitionObjects;
@@ -1515,9 +1639,10 @@ ACP_tdxBool GLI_fn_bIsObjectInTransitionBloc(GEO_tdstGeometricObject *p_stObj)
     return 0;
 }
 
-/* ==== Lumières ========================================================================================== */
+/* ==== Lumières ==========================================================================================
+ * EN: ==== Lights ============================================================================================ */
 
-/* 0xebdf0 : ajoute au viewport toutes les lumières des AGO */
+/* 0xebdf0 : ajoute au viewport toutes les lumières des AGO | EN: add all the AGO lights to the viewport */
 void GLI_vSendAGOLightsToViewport(GLD_tdstViewportAttributes *p_stVpt)
 {
     ubiU32 i;
@@ -1526,10 +1651,13 @@ void GLI_vSendAGOLightsToViewport(GLD_tdstViewportAttributes *p_stVpt)
         GLI_vAddLightToViewport(p_stVpt, &GLI_g_a_stAGOLights[i]);
 }
 
-/* ==== Contour et ombres ================================================================================= */
+/* ==== Contour et ombres =================================================================================
+ * EN: ==== Outline and shadows =============================================================================== */
 
 /* 0x129310 : contour de l'objet courant. Mode coupé : efface le drapeau de l'objet et met à jour l'éclairage de
- * l'objet physique courant ; mode actif : met le drapeau et calcule les arêtes s'il n'y en a pas encore. */
+ * l'objet physique courant ; mode actif : met le drapeau et calcule les arêtes s'il n'y en a pas encore.
+ * EN: outline of the current object. Off mode: clear the object flag and update the lighting of
+ * the current physical object; on mode: set the flag and compute the edges if there are none yet. */
 void GLI_vDrawOutline(void)
 {
     GLI_tdstGeometricObjectOutlineView *p_stObj;
@@ -1548,7 +1676,8 @@ void GLI_vDrawOutline(void)
     }
 }
 
-/* 0x126a90 : crée le matériau des ombres dynamiques (noir, alpha 0,7) */
+/* 0x126a90 : crée le matériau des ombres dynamiques (noir, alpha 0,7)
+ * EN: create the dynamic shadow material (black, alpha 0.7) */
 void GLI_fn_vInitDynamicShadows(void)
 {
     GEO_tdstColor stColor;
@@ -1563,7 +1692,8 @@ void GLI_fn_vInitDynamicShadows(void)
     GLI_g_p_stShadowMaterial->a_stMultiMaterial[0].c_Operator = GLI_C_ucTexOpShadow;
 }
 
-/* 0x126b40 : ombre dynamique du premier niveau de détail d'un jeu visuel */
+/* 0x126b40 : ombre dynamique du premier niveau de détail d'un jeu visuel
+ * EN: dynamic shadow of the first level of detail of a visual set */
 void GLI_vDrawVisualSetDynamicShadow(GEO_tdstVisualSet *p_stVisualSet)
 {
     GEO_tdstGeometricObject *p_stObj;
@@ -1580,9 +1710,10 @@ void GLI_vDrawVisualSetDynamicShadow(GEO_tdstVisualSet *p_stVisualSet)
     GLI_vDrawDynamicShadow();
 }
 
-/* ==== Capture d'écran =================================================================================== */
+/* ==== Capture d'écran ===================================================================================
+ * EN: ==== Screenshot ======================================================================================== */
 
-/* 0xff3d0 : capture le tampon arrière en 512 x 512, 24 bits */
+/* 0xff3d0 : capture le tampon arrière en 512 x 512, 24 bits | EN: capture the back buffer in 512 x 512, 24 bits */
 void GLI_vTakePicture(void)
 {
     GLI_tdstPicture *p_stPicture = &GLI_g_stPicture;
@@ -1603,7 +1734,8 @@ void GLI_vTakePicture(void)
 
 /* ==== Textures ========================================================================================== */
 
-/* 0x12be00 : vide la table des textures (parcourue de la fin vers le début) */
+/* 0x12be00 : vide la table des textures (parcourue de la fin vers le début)
+ * EN: empty the texture table (walked from the end to the start) */
 void GLI_fn_vUnallocAllTextures(void)
 {
     ubiS32 i;
@@ -1614,14 +1746,15 @@ void GLI_fn_vUnallocAllTextures(void)
     }
 }
 
-/* 0x12b690 : vide la table des textures avant la lecture des textures */
+/* 0x12b690 : vide la table des textures avant la lecture des textures
+ * EN: empty the texture table before reading the textures */
 void GLI_vIniTextRead(void)
 {
     GLI_fn_vUnallocAllTextures();
     GLI_g_ulTextReadUnknown = 0;
 }
 
-/* 0x12bd40 : taille totale des textures d'un canal */
+/* 0x12bd40 : taille totale des textures d'un canal | EN: total size of a channel's textures */
 ubiS32 GLI_lComputeTexturesSizeInChannel(ubiU8 ucChannel)
 {
     ubiS32 lSize = 0;
@@ -1633,7 +1766,8 @@ ubiS32 GLI_lComputeTexturesSizeInChannel(ubiU8 ucChannel)
     return lSize;
 }
 
-/* 0x12ae60 : charge une texture TGA dans le tampon de texels ; 0 si pas de texture ou pas TGA */
+/* 0x12ae60 : charge une texture TGA dans le tampon de texels ; 0 si pas de texture ou pas TGA
+ * EN: load a TGA texture into the texel buffer; 0 if no texture or not TGA */
 ubiU32 GLI_ulLoadTextureInTexelField(GLI_tdstTexture *p_stTex, ubiS32 *p_lTexelField, ubiS32 lUnused)
 {
     ubiU32 ulResult;
@@ -1649,7 +1783,8 @@ ubiU32 GLI_ulLoadTextureInTexelField(GLI_tdstTexture *p_stTex, ubiS32 *p_lTexelF
     return ulResult;
 }
 
-/* 0x12ac30 : recharge toutes les textures dans le pilote, à travers un tampon de texels temporaire */
+/* 0x12ac30 : recharge toutes les textures dans le pilote, à travers un tampon de texels temporaire
+ * EN: reload all textures into the driver, through a temporary texel buffer */
 void GLI_vReloadTextures(void)
 {
     ubiS32 lParam;
@@ -1664,12 +1799,14 @@ void GLI_vReloadTextures(void)
         HMU_fn_vFree(&GLI_g_p_vTexelField, 1);
 }
 
-/* ==== Pile de matrices, AGO, fondu ====================================================================== */
+/* ==== Pile de matrices, AGO, fondu ======================================================================
+ * EN: ==== Matrix stack, AGO, fade =========================================================================== */
 
 #define GLI_C_lMatrixStackSize 100
 #define GLI_C_xColorScale 255.0f
 
-/* 0x126760 : remet la pile à l'identité et empile la première matrice */
+/* 0x126760 : remet la pile à l'identité et empile la première matrice
+ * EN: reset the stack to identity and push the first matrix */
 void GLI_xInitMatrixStack(void)
 {
     ubiS16 i;
@@ -1683,7 +1820,8 @@ void GLI_xInitMatrixStack(void)
     GLI_g_p_stCurrentStackMatrix = &GLI_g_a_stMatrixStack[lIndex];
 }
 
-/* 0xedcc0 : inverse de la matrice caméra du viewport, et ses deux premières colonnes (W = 0) pour les AGO */
+/* 0xedcc0 : inverse de la matrice caméra du viewport, et ses deux premières colonnes (W = 0) pour les AGO
+ * EN: inverse of the viewport camera matrix, and its first two columns (W = 0) for the AGOs */
 void GLI_vPrepareDisplayingAGOs(GLD_tdstViewportAttributes *p_stVpt)
 {
     MAT_tdstTransformation *p_stInv = &GLI_g_stInvertedCameraMatrix;
@@ -1709,7 +1847,8 @@ void GLI_vPrepareDisplayingAGOs(GLD_tdstViewportAttributes *p_stVpt)
     GLI_g_stAGOCameraAxisX.xW = 0.0f;
 }
 
-/* 0x100250 : libère les tampons de sommets des objets géométriques marqués */
+/* 0x100250 : libère les tampons de sommets des objets géométriques marqués
+ * EN: free the vertex buffers of the marked geometric objects */
 void GLI_fn_vHandleArrayOfGeometricBeforeEndingPart2(void)
 {
     GEO_tdstGeometricObject **d_p_stObj = GLI_g_d_p_stGeometricArray;
@@ -1721,7 +1860,8 @@ void GLI_fn_vHandleArrayOfGeometricBeforeEndingPart2(void)
             GLI_DRV_vFreeVertexBuffersForElementsInObject(d_p_stObj[i], 1);
 }
 
-/* 0x103d90 : lance un fondu complet (vers le noir si bFadeIn est nul) d'une durée fDuration, couleur aRGB */
+/* 0x103d90 : lance un fondu complet (vers le noir si bFadeIn est nul) d'une durée fDuration, couleur aRGB
+ * EN: start a full fade (to black if bFadeIn is zero) of duration fDuration, color aRGB */
 void GLI_vDoCompleteFade(ubiS32 bFadeIn, float *a3_fRGB, float fDuration)
 {
     MTH_tdxReal xValue;
@@ -1745,7 +1885,8 @@ void GLI_vDoCompleteFade(ubiS32 bFadeIn, float *a3_fRGB, float fDuration)
                         | ((ubiU32)lB & 0xff);
 }
 
-/* 0x1054e0 : dessine le cadre (matériau noir) avec l'alpha donné, puis rétablit l'alpha global */
+/* 0x1054e0 : dessine le cadre (matériau noir) avec l'alpha donné, puis rétablit l'alpha global
+ * EN: draw the frame (black material) with the given alpha, then restore the global alpha */
 void GLI_vDisplayFrame(float *a2_fTopLeft, float *a2_fBottomRight, float fAlpha, GLD_tdstViewportAttributes *p_stVpt)
 {
     float fSavedAlpha = GLI_fGetGlobalAlpha_Normalized();
@@ -1760,7 +1901,9 @@ void GLI_vDisplayFrame(float *a2_fTopLeft, float *a2_fBottomRight, float fAlpha,
 }
 
 /* 0x128140 : dessine les volumes d'ombre de tous les modificateurs (effet sinusoïdal suspendu pendant ce temps) ;
- * si bCompute, recalcule d'abord leurs sommets */
+ * si bCompute, recalcule d'abord leurs sommets
+ * EN: draw the shadow volumes of all modifiers (sine effect suspended meanwhile);
+ * if bCompute, first recompute their vertices */
 void GLI_fn_vDrawAllDynamicModifierVolumes(ubiU8 bCompute)
 {
     ubiU8 ucSavedSinusState = GLI_g_ucSinusEffectState;
@@ -1784,7 +1927,8 @@ void GLI_fn_vDrawAllDynamicModifierVolumes(ubiU8 bCompute)
     GLI_g_ucSinusEffectState = ucSavedSinusState;
 }
 
-/* ==== Caméra et texture animée ========================================================================== */
+/* ==== Caméra et texture animée ==========================================================================
+ * EN: ==== Camera and animated texture ======================================================================= */
 
 #define GLI_C_xDefaultOrthoAlpha 1.0f
 #define GLI_C_xDefaultPerspectiveAlpha 0.7853981852531433f   /* pi / 4 */
@@ -1793,7 +1937,9 @@ void GLI_fn_vDrawAllDynamicModifierVolumes(ubiU8 bCompute)
 #define GLI_C_ulCameraAllocSize 220
 
 /* 0x174c60 : alloue une caméra du mode donné, avec ouverture, plans et rapport par défaut. Pour un mode inconnu,
- * les ouvertures restent telles que l'allocation les a laissées. Rend dans f1 l'ouverture verticale. */
+ * les ouvertures restent telles que l'allocation les a laissées. Rend dans f1 l'ouverture verticale.
+ * EN: allocate a camera of the given mode, with default opening, planes and ratio. For an unknown mode,
+ * the openings stay as the allocation left them. Returns the vertical opening in f1. */
 MTH_tdxReal GLI_xCreateCamera(GLI_tdstCamera **p_p_stCam, ubiS32 lMode)
 {
     GLI_tdstCamera *p_stCam;
@@ -1801,7 +1947,7 @@ MTH_tdxReal GLI_xCreateCamera(GLI_tdstCamera **p_p_stCam, ubiS32 lMode)
 
     *p_p_stCam = p_stCam = (GLI_tdstCamera *)HMU_fn_p_vMalloc(GLI_C_ulCameraAllocSize, 0);
     if (p_stCam == NULL)
-        return 0.0f; /* l'original laisse f1 tel quel */
+        return 0.0f; /* l'original laisse f1 tel quel | EN: the original leaves f1 as is */
     p_stCam->lCameraMode = lMode;
     lCamMode = (*p_p_stCam)->lCameraMode;
     if (lCamMode == GLI_C_lOrthoCamera || lCamMode == GLI_C_lOrthoCameraBis) {
@@ -1819,7 +1965,9 @@ MTH_tdxReal GLI_xCreateCamera(GLI_tdstCamera **p_p_stCam, ubiS32 lMode)
 }
 
 /* 0x177de0 : passe à l'image n° lNumber (à partir de 1) de la texture animée, ou à la première si elle n'existe
- * pas ; le type du matériau est conservé */
+ * pas ; le type du matériau est conservé
+ * EN: switch to image #lNumber (from 1) of the animated texture, or to the first if it does not
+ * exist; the material type is kept */
 void GLI_vSetCurrentAnimatedTextureNumber(GLI_tdstMaterial *p_stMat, ubiS32 lNumber)
 {
     GLI_tdstAnimatedTextureNode *p_stNode = p_stMat->p_stFirstAnimatedTextureNode;
@@ -1841,12 +1989,18 @@ void GLI_vSetCurrentAnimatedTextureNumber(GLI_tdstMaterial *p_stMat, ubiS32 lNum
 /* ######################################################################################################
  * Vague 2 : effet sinusoïdal (déformation des sommets), sauvegarde de son contexte,
  * création des lumières et jeux visuels temporaires, listes de tri.
+ * ######################################################################################################
+ * EN: ######################################################################################################
+ * Wave 2: sine effect (vertex deformation), saving of its context,
+ * creation of temporary lights and visual sets, sort lists.
  * ###################################################################################################### */
 
-#define GLI_C_lSinusTableMask 63    /* table de 64 valeurs */
+#define GLI_C_lSinusTableMask 63    /* table de 64 valeurs | EN: table of 64 values */
 
 /* L'index dans la table est pris dans les bits bas de la mantisse : la base ajoutée (grande constante) aligne
- * la partie entière sur le bit 0. */
+ * la partie entière sur le bit 0.
+ * EN: The table index is taken from the low bits of the mantissa: the added base (large constant) aligns
+ * the integer part on bit 0. */
 static MTH_tdxReal GLI_fn_xSinusFromTable(MTH_tdxReal xAngle)
 {
     return GLI_g_a64_xSinusTable[R3_FloatBits(xAngle) & GLI_C_lSinusTableMask];
@@ -1857,7 +2011,8 @@ static MTH_tdxReal GLI_fn_xSinusBase(void)
     return GLI_BIG_GLOBALS->bSinusEffectOn != 0 ? GLI_g_xSinEffetBase : GLI_g_xSinEffetBaseOff;
 }
 
-/* 0x12a060 : déplace le sommet selon la table de sinus (chaque axe dépend des deux autres coordonnées) */
+/* 0x12a060 : déplace le sommet selon la table de sinus (chaque axe dépend des deux autres coordonnées)
+ * EN: move the vertex according to the sine table (each axis depends on the other two coordinates) */
 void GLI_vSinusEffetOn3DVertex(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc)
 {
     MTH_tdxReal xBase = GLI_fn_xSinusBase();
@@ -1876,7 +2031,8 @@ void GLI_vSinusEffetOn3DVertex(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_st
     p_stDst->xZ = R3_FMA(GLI_g_stSinusAmplitude.xZ, xSinZ, xZ);
 }
 
-/* 0x129ce0 : même chose, déplacement multiplié par xAttenuation */
+/* 0x129ce0 : même chose, déplacement multiplié par xAttenuation
+ * EN: same thing, displacement multiplied by xAttenuation */
 void GLI_vSinusEffetOn3DVertexWithAttenuation(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc,
                                               MTH_tdxReal xAttenuation)
 {
@@ -1898,7 +2054,7 @@ void GLI_vSinusEffetOn3DVertexWithAttenuation(MTH3D_tdstVector *p_stDst, MTH3D_t
     p_stDst->xZ = R3_FMA(GLI_g_stSinusAmplitude.xZ, xSinZ, xZ);
 }
 
-/* 0x12a500 : sauve le contexte de l'effet sinusoïdal */
+/* 0x12a500 : sauve le contexte de l'effet sinusoïdal | EN: save the sine effect context */
 void GLI_vSaveSinusContext(void)
 {
     GLI_g_stSavedSinusPhase = GLI_g_stSinusPhase;
@@ -1916,7 +2072,7 @@ void GLI_vSaveSinusContext(void)
     GLI_g_ucSavedSinusEffectFlag = GLI_g_ucSinusEffectFlag;
 }
 
-/* 0x12a3d0 : rétablit le contexte sauvé */
+/* 0x12a3d0 : rétablit le contexte sauvé | EN: restore the saved context */
 void GLI_vRestoreSinusContext(void)
 {
     GLI_g_stSinusPhase = GLI_g_stSavedSinusPhase;
@@ -1934,20 +2090,22 @@ void GLI_vRestoreSinusContext(void)
     GLI_g_ucSinusEffectFlag = GLI_g_ucSavedSinusEffectFlag;
 }
 
-/* ==== Lumières : création et sauvegarde pour la réinitialisation ======================================== */
+/* ==== Lumières : création et sauvegarde pour la réinitialisation ========================================
+ * EN: ==== Lights: creation and saving for reinitialization =================================================== */
 
-#define GLI_C_ulLightAllocSize sizeof(GLI_tdstLight)   /* 272 octets en 32 bits */
+#define GLI_C_ulLightAllocSize sizeof(GLI_tdstLight)   /* 272 octets en 32 bits | EN: 272 bytes in 32 bits */
 #define GLI_C_xDefaultLightIntensity 0.8f
 #define GLI_C_ucDefaultObjectLighted 3
 
-/* 0x1030c0 : alloue une lumière allumée, gris 0,8, sans atténuation ; rend 0 dans f1 */
+/* 0x1030c0 : alloue une lumière allumée, gris 0,8, sans atténuation ; rend 0 dans f1
+ * EN: allocate a lit light, gray 0.8, without attenuation; returns 0 in f1 */
 MTH_tdxReal GLI_xCreateLight(GLI_tdstLight **p_p_stLight, ubiS32 lType)
 {
     GLI_tdstLight *p_stLight;
 
     *p_p_stLight = p_stLight = (GLI_tdstLight *)HMU_fn_p_vMalloc(GLI_C_ulLightAllocSize, 0);
     if (p_stLight == NULL)
-        return 0.0f; /* l'original laisse f1 tel quel */
+        return 0.0f; /* l'original laisse f1 tel quel | EN: the original leaves f1 as is */
     p_stLight->lTypeOfLight = (ubiU16)lType;
     MAT_fn_vSetIdentity(&(*p_p_stLight)->stMatrix);
     (*p_p_stLight)->b_lOnOff = 1;
@@ -1968,7 +2126,8 @@ MTH_tdxReal GLI_xCreateLight(GLI_tdstLight **p_p_stLight, ubiS32 lType)
     return 0.0f;
 }
 
-/* 0x102f00 : enregistre les champs modifiables de la lumière pour pouvoir les rétablir */
+/* 0x102f00 : enregistre les champs modifiables de la lumière pour pouvoir les rétablir
+ * EN: record the light's modifiable fields so they can be restored */
 void GLI_vStoreLightForInit(GLI_tdstLight *p_stLight, ubiU16 uwFlags)
 {
     SAI_fn_bInsertCharInTable(&p_stLight->b_lOnOff, uwFlags);
@@ -1989,7 +2148,7 @@ void GLI_vStoreLightForInit(GLI_tdstLight *p_stLight, ubiU16 uwFlags)
     SAI_fn_bInsertMTHRealInTable(&p_stLight->xIntensity_Max, uwFlags);
 }
 
-/* 0x102dd0 : retire ces mêmes champs de la table */
+/* 0x102dd0 : retire ces mêmes champs de la table | EN: remove those same fields from the table */
 void GLI_vRemoveLightForInit(GLI_tdstLight *p_stLight, ubiU16 uwFlags)
 {
     SAI_fn_bRemoveValueFromTable(&p_stLight->b_lOnOff, uwFlags);
@@ -2010,9 +2169,11 @@ void GLI_vRemoveLightForInit(GLI_tdstLight *p_stLight, ubiU16 uwFlags)
     SAI_fn_bRemoveValueFromTable(&p_stLight->xIntensity_Max, uwFlags);
 }
 
-/* ==== Jeux visuels, textures, listes ==================================================================== */
+/* ==== Jeux visuels, textures, listes ====================================================================
+ * EN: ==== Visual sets, textures, lists ====================================================================== */
 
-/* 0x12cbc0 : jeu visuel temporaire de lNb niveaux (seuils nuls, objets vides) ; NULL si une allocation échoue */
+/* 0x12cbc0 : jeu visuel temporaire de lNb niveaux (seuils nuls, objets vides) ; NULL si une allocation échoue
+ * EN: temporary visual set of lNb levels (zero thresholds, empty objects); NULL if an allocation fails */
 GEO_tdstVisualSet *GLI_p_stCreateTMPVisualSet(ubiS32 lNb)
 {
     GEO_tdstVisualSet *p_stVisualSet = (GEO_tdstVisualSet *)HMU_fn_p_vMalloc(sizeof(GEO_tdstVisualSet), 1);
@@ -2029,7 +2190,8 @@ GEO_tdstVisualSet *GLI_p_stCreateTMPVisualSet(ubiS32 lNb)
     if (p_stVisualSet->d_p_stLodDefinitions == NULL)
         return NULL;
     p_stVisualSet->xNbLodDefinitions = (ubiS16)lNb;
-    for (i = 0; (ubiS16)i < lNb; i++) { /* compteur comparé sur 16 bits, comme l'original */
+    for (i = 0; (ubiS16)i < lNb; i++) { /* compteur comparé sur 16 bits, comme l'original
+                                         * EN: counter compared on 16 bits, like the original */
         p_stVisualSet->d_xThresholdsTable[i] = 0.0f;
         p_stVisualSet->d_p_stLodDefinitions[i] = NULL;
     }
@@ -2037,7 +2199,7 @@ GEO_tdstVisualSet *GLI_p_stCreateTMPVisualSet(ubiS32 lNb)
     return p_stVisualSet;
 }
 
-/* 0x12bef0 : libère les cases de texture du canal */
+/* 0x12bef0 : libère les cases de texture du canal | EN: free the channel's texture slots */
 void GLI_fn_vUnallocTextureInChannel(ubiU8 ucChannel)
 {
     ubiS32 i;
@@ -2051,7 +2213,9 @@ void GLI_fn_vUnallocTextureInChannel(ubiU8 ucChannel)
 }
 
 /* 0x100490 : crée les tampons de sommets des objets du bloc de transition (le moteur passe en mode transition
- * pour les objets marqués), et marque les objets à reflets si l'effet est actif et disponible */
+ * pour les objets marqués), et marque les objets à reflets si l'effet est actif et disponible
+ * EN: create the vertex buffers of the transition block objects (the engine switches to transition mode
+ * for the marked objects), and mark the reflective objects if the effect is active and available */
 void GLI_fn_vHandleArrayOfGeometricAfterLoading(void)
 {
     GEO_tdstGeometricObject **d_p_stObj = GLI_g_d_p_stTransitionObjects;
@@ -2076,7 +2240,7 @@ void GLI_fn_vHandleArrayOfGeometricAfterLoading(void)
     }
 }
 
-/* Remet à zéro une liste de tri en Z */
+/* Remet à zéro une liste de tri en Z | EN: Reset a Z sort list */
 static void GLI_fn_vClearZList(GLI_tdstZListe *p_stList)
 {
     p_stList->ulNbNodesInBlock = 0;
@@ -2086,14 +2250,17 @@ static void GLI_fn_vClearZList(GLI_tdstZListe *p_stList)
     p_stList->ulNbMatricesInBlock = 0;
     p_stList->ulCurrentMatrixBlock = 0;
     p_stList->p_stCurrentMatrixBlock = &p_stList->stFirstMatrixBlock;
-    /* la case qui précède le premier bloc : GLI_DX8_vRegisterD3DWorldMatrix avance avant d'écrire */
+    /* la case qui précède le premier bloc : GLI_DX8_vRegisterD3DWorldMatrix avance avant d'écrire
+     * EN: the slot preceding the first block: GLI_DX8_vRegisterD3DWorldMatrix advances before writing */
     p_stList->p_stCurrentMatrix =
         (GLI_tdstD3DMatrix *)((ubiU8 *)p_stList->stFirstMatrixBlock.a_stMatrices - sizeof(GLI_tdstD3DMatrix));
     p_stList->p_stFirstSortedNode = NULL;
 }
 
 /* 0x116c90 : vide les trois listes de tri (s'arrête à la première absente), puis réinitialise les jeux de
- * lumières de la première et la liste des sprites transparents */
+ * lumières de la première et la liste des sprites transparents
+ * EN: empty the three sort lists (stops at the first missing one), then reinitialize the light sets
+ * of the first and the transparent sprite list */
 void GLI_xClearViewingList(void)
 {
     GLI_tdstZListe *p_stList;
@@ -2125,23 +2292,32 @@ void GLI_xClearViewingList(void)
  * Vague 2 : table des textures chargées (tailles, niveaux de mipmap), création des tampons
  * de sommets des objets, jeux de lumières du pilote, atténuation des lumières sphériques, animation de l'effet
  * sinusoïdal.
+ * ######################################################################################################
+ *
+ * EN: ######################################################################################################
+ * Wave 2: table of loaded textures (sizes, mipmap levels), creation of object vertex
+ * buffers, driver light sets, attenuation of spherical lights, animation of the sine
+ * effect.
  * ###################################################################################################### */
 
-/* Bits de ulTextureProperties du premier étage posés à la création des effets (noms supposés) */
+/* Bits de ulTextureProperties du premier étage posés à la création des effets (noms supposés)
+ * EN: ulTextureProperties bits of the first stage set when the effects are created (assumed names) */
 #define GLI_C_ulTexPropWaterFx 0x1000u
 #define GLI_C_ulTexPropGrassFx 0x2000u
 #define GLI_C_ulTexPropFireFx 0x4000u
 
-#define GLI_C_lTexelBytes 8          /* octets réservés par texel dans le tampon de chargement */
+#define GLI_C_lTexelBytes 8          /* octets réservés par texel dans le tampon de chargement
+                                      * EN: bytes reserved per texel in the loading buffer */
 #define GLI_C_xSinusSpeedScale 0.0128f
 
-/* Taille du tampon de texels pour une texture */
+/* Taille du tampon de texels pour une texture | EN: Size of the texel buffer for a texture */
 static ubiS32 GLI_fn_lTexelFieldSize(GLI_tdstTexture *p_stTex)
 {
     return (ubiS32)(p_stTex->lRealHeight * p_stTex->lRealWidth) * GLI_C_lTexelBytes;
 }
 
-/* 0x12bbf0 : plus grand tampon de texels nécessaire parmi les textures chargées */
+/* 0x12bbf0 : plus grand tampon de texels nécessaire parmi les textures chargées
+ * EN: largest texel buffer needed among the loaded textures */
 ubiS32 GLI_lGetBigestSizeOfTexture(void)
 {
     ubiS32 lMax = 0, lSize, i;
@@ -2156,7 +2332,7 @@ ubiS32 GLI_lGetBigestSizeOfTexture(void)
     return lMax;
 }
 
-/* 0x12baa0 : même chose pour les textures d'un canal */
+/* 0x12baa0 : même chose pour les textures d'un canal | EN: same thing for a channel's textures */
 ubiS32 GLI_lGetBigestSizeOfTextureInChannel(ubiU8 ucChannel)
 {
     ubiS32 lMax = 0, lSize, i;
@@ -2171,7 +2347,8 @@ ubiS32 GLI_lGetBigestSizeOfTextureInChannel(ubiU8 ucChannel)
     return lMax;
 }
 
-/* 0x12acf0 : recalcule les textures d'un canal (nombre de niveaux de mipmap) et les recharge dans le pilote */
+/* 0x12acf0 : recalcule les textures d'un canal (nombre de niveaux de mipmap) et les recharge dans le pilote
+ * EN: recompute a channel's textures (number of mipmap levels) and reload them into the driver */
 void GLI_vComputeTexturesInChannel(ubiU8 ucChannel)
 {
     GLI_tdstTexture *p_stTex;
@@ -2202,7 +2379,9 @@ void GLI_vComputeTexturesInChannel(ubiU8 ucChannel)
 }
 
 /* 0x11bfb0 : crée les tampons de sommets des éléments « triangles indexés » et branche les effets d'eau, d'herbe
- * et de feu selon leur matériau ; rend toujours 1 */
+ * et de feu selon leur matériau ; rend toujours 1
+ * EN: create the vertex buffers of the "indexed triangles" elements and hook up the water, grass
+ * and fire effects according to their material; always returns 1 */
 ACP_tdxBool GLI_DRV_bCreateVertexBuffersForElementsInObject(GEO_tdstGeometricObject *p_stObj, void *p_vParam)
 {
     GEO_tdstElementIndexedTriangles *p_stElement;
@@ -2231,7 +2410,9 @@ ACP_tdxBool GLI_DRV_bCreateVertexBuffersForElementsInObject(GEO_tdstGeometricObj
 }
 
 /* 0x116660 : passe au jeu de lumières suivant si le courant a servi (bloc suivant, alloué au besoin, quand le
- * bloc est plein), puis le vide et y note l'alpha global et le masque de dessin */
+ * bloc est plein), puis le vide et y note l'alpha global et le masque de dessin
+ * EN: move to the next light set if the current one has been used (next block, allocated as needed, when the
+ * block is full), then empty it and record the global alpha and draw mask in it */
 void GLI_DRV_vBeginNewLightSet(void)
 {
     GLI_tdstZListe *p_stList = GLI_BIG_GLOBALS->p_stZList;
@@ -2268,7 +2449,10 @@ void GLI_DRV_vBeginNewLightSet(void)
 
 /* 0x1023a0 : atténuation d'une lumière sphérique au centre de l'objet courant : échelle maximale de la matrice
  * courante en deçà du rayon proche (1 au centre exact), décroissance linéaire en distance au carré jusqu'au
- * rayon lointain, 0 au-delà. L'objet passé n'est pas utilisé. */
+ * rayon lointain, 0 au-delà. L'objet passé n'est pas utilisé.
+ * EN: attenuation of a spherical light at the center of the current object: maximum scale of the current
+ * matrix inside the near radius (1 at the exact center), linear decrease in squared distance up to the
+ * far radius, 0 beyond. The object passed is not used. */
 MTH_tdxReal GLI_fGetAttenuationFromSphericalLight(GLI_tdstLight *p_stLight, GEO_tdstGeometricObject *p_stObj)
 {
     MTH_tdxReal xNear2 = p_stLight->xNear * p_stLight->xNear;
@@ -2300,7 +2484,8 @@ MTH_tdxReal GLI_fGetAttenuationFromSphericalLight(GLI_tdstLight *p_stLight, GEO_
     return xResult;
 }
 
-/* 0x12a1a0 : avance les phases de l'effet sinusoïdal (sommets et couleurs) de fréquence × 0,0128 × ulDT */
+/* 0x12a1a0 : avance les phases de l'effet sinusoïdal (sommets et couleurs) de fréquence × 0,0128 × ulDT
+ * EN: advance the sine effect phases (vertices and colors) by frequency × 0.0128 × ulDT */
 void GLI_vUpdateEffectData(ubiU32 ulDT)
 {
     MTH_tdxReal xStep = GLI_C_xSinusSpeedScale * (MTH_tdxReal)ulDT;
@@ -2324,20 +2509,31 @@ void GLI_vUpdateEffectData(ubiU32 ulDT)
 /* ######################################################################################################
  * Vague 2 : sprites du monde, sélection du matériau des générateurs de sprites, volumes
  * d'ombre et fondu instantané.
+ * ######################################################################################################
+ * EN: ######################################################################################################
+ * Wave 2: world sprites, material selection of sprite generators, shadow
+ * volumes and instant fade.
  * ###################################################################################################### */
 
-#define GLI_C_ulMatTypeNoSort 0x00000400u        /* bit du type de matériau retiré pour les sprites transparents */
-#define GLI_C_ulSpriteDrawMask 0xFFFFFBF7u       /* masque de dessin d'un sprite du monde : sans 0x400 ni 0x8 */
-#define GLI_C_ulDrawMaskSpriteGenerator 0x100u   /* le matériau courant des sprites est valable (supposé) */
-#define GLI_C_ulDrawMaskNoAlpha 0x8u             /* alpha global ignoré (supposé) */
+#define GLI_C_ulMatTypeNoSort 0x00000400u        /* bit du type de matériau retiré pour les sprites transparents
+                                                  * EN: material type bit removed for transparent sprites */
+#define GLI_C_ulSpriteDrawMask 0xFFFFFBF7u       /* masque de dessin d'un sprite du monde : sans 0x400 ni 0x8
+                                                  * EN: draw mask of a world sprite: without 0x400 or 0x8 */
+#define GLI_C_ulDrawMaskSpriteGenerator 0x100u   /* le matériau courant des sprites est valable (supposé)
+                                                  * EN: the current sprite material is valid (assumed) */
+#define GLI_C_ulDrawMaskNoAlpha 0x8u             /* alpha global ignoré (supposé)
+                                                  * EN: global alpha ignored (assumed) */
 #define GLI_C_ulRenderTransparent 0x8000u
 #define GLI_C_xOpaqueAlphaLimit 0.98f
-#define GLI_C_ulShadowColor 0x55000000u          /* noir, alpha 0x55 */
+#define GLI_C_ulShadowColor 0x55000000u          /* noir, alpha 0x55 | EN: black, alpha 0x55 */
 
 
 /* 0x10e370 : dessine tout de suite un sprite du monde avec le matériau donné (blanc opaque) ; rend
  * GLI_g_ucWorldSpriteResult (lbz r3 en fin de fonction : mis à 1 par l'animation de texture quand elle s'arrête sur sa
- * dernière image, testé par AGO_vDisplayPart) */
+ * dernière image, testé par AGO_vDisplayPart)
+ * EN: immediately draw a world sprite with the given material (opaque white); returns
+ * GLI_g_ucWorldSpriteResult (lbz r3 at function end: set to 1 by the texture animation when it stops on its
+ * last image, tested by AGO_vDisplayPart) */
 ubiU8 GLI_vDrawWorldSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
                           GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam)
 {
@@ -2358,7 +2554,8 @@ ubiU8 GLI_vDrawWorldSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, flo
     return GLI_g_ucWorldSpriteResult;
 }
 
-/* 0x10e240 : même chose avec une couleur ; le masque de dessin est le type du matériau */
+/* 0x10e240 : même chose avec une couleur ; le masque de dessin est le type du matériau
+ * EN: same thing with a color; the draw mask is the material type */
 void GLI_vDrawWorldSpriteColor(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
                                GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam, ubiU32 ulColor)
 {
@@ -2378,7 +2575,8 @@ void GLI_vDrawWorldSpriteColor(float *p_fPoint, void *p_vMaterial, float fSizeX,
     GLI_g_bDrawingWorldSprite = 0;
 }
 
-/* 0x10f0c0 : dessine un sprite transparent mis en attente (le type de son matériau est rétabli ensuite) */
+/* 0x10f0c0 : dessine un sprite transparent mis en attente (le type de son matériau est rétabli ensuite)
+ * EN: draw a queued transparent sprite (its material type is restored afterwards) */
 void GLI_vDrawTransparentWorldSprites(GLI_tdstTransparentWorldSprite *p_stSprite)
 {
     GLI_tdstMaterial *p_stMat;
@@ -2415,7 +2613,9 @@ void GLI_vDrawTransparentWorldSprites(GLI_tdstTransparentWorldSprite *p_stSprite
 }
 
 /* 0x128e50 : matériau courant des générateurs de sprites (le matériau par défaut s'il n'y en a pas), puis
- * passage en rendu transparent si son opérateur de texture ou l'alpha global l'exigent */
+ * passage en rendu transparent si son opérateur de texture ou l'alpha global l'exigent
+ * EN: current material of the sprite generators (the default material if there is none), then
+ * switch to transparent rendering if its texture operator or the global alpha require it */
 void GLI_vDoMaterialSelectionForSpriteGenerator(void)
 {
     GLI_tdstInternalGlobalValues *p_stGlobals = GLI_BIG_GLOBALS;
@@ -2444,14 +2644,17 @@ void GLI_vDoMaterialSelectionForSpriteGenerator(void)
         return;
 transparent:
     p_stGlobals->ulRenderFlags |= GLI_C_ulRenderTransparent;
-    /* texture transparente sans couleur de transparence (chromakey) */
+    /* texture transparente sans couleur de transparence (chromakey)
+     * EN: transparent texture without a transparency color (chromakey) */
     if (bTextured && !(GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->a_stMultiMaterial[0].pst_Texture->lTextureCaps
                        & TEX_C_ulCapsChromakey))
         GLI_BIG_GLOBALS->bTextureWithAlpha = 1;
 }
 
 /* 0x1268a0 : dessine les volumes d'ombre au stencil (faces avant puis arrière), puis assombrit l'écran là où
- * le stencil est marqué */
+ * le stencil est marqué
+ * EN: draw the shadow volumes to the stencil (front then back faces), then darken the screen where
+ * the stencil is marked */
 void GLI_fn_vDisplayShadowVolume(GLD_tdstViewportAttributes *p_stVpt)
 {
     GLD_tdstSpecificAttributes *p_stSpecific = p_stVpt->p_vSpecificToXD;
@@ -2465,7 +2668,8 @@ void GLI_fn_vDisplayShadowVolume(GLD_tdstViewportAttributes *p_stVpt)
     GLI_fn_vDisplayShadowVolumeWithStencil_SetBackFaces(p_stVpt);
     GLI_fn_vDrawAllDynamicModifierVolumes(0);
     GLI_fn_vDisplayShadowVolumeWithStencil_SetDrawing(p_stVpt);
-    GLI_g_p_stRLIForNextObject = (ISI_tdstColor_GLI *)1; /* valeur écrite par l'original */
+    GLI_g_p_stRLIForNextObject = (ISI_tdstColor_GLI *)1; /* valeur écrite par l'original
+                                                          * EN: value written by the original */
     GLI_vSetSendingACharacter(0);
     GLI_BIG_GLOBALS->p_stCurrentCamera = (GLI_tdstCamera *)p_stSpecific->p_stCam;
     GLI_vDraw2DRectangleWithColor(0.0f, (float)p_stVpt->ulWidth, 0.0f,
@@ -2475,12 +2679,15 @@ void GLI_fn_vDisplayShadowVolume(GLD_tdstViewportAttributes *p_stVpt)
 }
 
 /* 0x124f80 : fondu d'entrée instantané : pendant les ulParam premières trames (hors pause), recouvre l'écran
- * d'un noir de moins en moins opaque ; ne fait que compter si le niveau garde la mémoire de transition */
+ * d'un noir de moins en moins opaque ; ne fait que compter si le niveau garde la mémoire de transition
+ * EN: instant fade-in: during the first ulParam frames (excluding pause), cover the screen
+ * with a less and less opaque black; only counts if the level keeps the transition memory */
 void GLI_fn_vDoInstantFadeIn(void)
 {
     union {
         GLD_tdstViewportAttributes st;
-        ubiU8 a_ucRaw[0x70];   /* GLD_bGetViewportAttributes copie 0x70 octets */
+        ubiU8 a_ucRaw[0x70];   /* GLD_bGetViewportAttributes copie 0x70 octets
+                                * EN: GLD_bGetViewportAttributes copies 0x70 bytes */
     } uVpt;
     ubiU32 ulCounter, ulTotal, ulAlpha;
 
@@ -2504,16 +2711,23 @@ void GLI_fn_vDoInstantFadeIn(void)
 
 /* ######################################################################################################
  * Vague 2 : conversion écran -> monde, sprites transparents des éléments
+ * ######################################################################################################
+ * EN: ######################################################################################################
+ * Wave 2: screen -> world conversion, transparent sprites of elements
  * ###################################################################################################### */
 
-#define GLI_C_xReferenceWidth 640.0f    /* coordonnées écran de référence : 640 x 480 */
+#define GLI_C_xReferenceWidth 640.0f    /* coordonnées écran de référence : 640 x 480
+                                         * EN: reference screen coordinates: 640 x 480 */
 #define GLI_C_xReferenceHeight 480.0f
 #define GLI_C_xReferenceCenterX 320.0f
 #define GLI_C_xReferenceCenterY 240.0f
-#define GLI_C_xOrthoScreen 0.1f         /* distance de l'écran d'une caméra orthographique */
+#define GLI_C_xOrthoScreen 0.1f         /* distance de l'écran d'une caméra orthographique
+                                         * EN: screen distance of an orthographic camera */
 
 /* 0x174940 : point du monde vu à la position écran (xX, xY) (référence 640 x 480) à la profondeur xZ, d'après
- * la caméra du viewport ; (0, 0, 0) pour un mode de caméra inconnu */
+ * la caméra du viewport ; (0, 0, 0) pour un mode de caméra inconnu
+ * EN: world point seen at screen position (xX, xY) (640 x 480 reference) at depth xZ, according to
+ * the viewport camera; (0, 0, 0) for an unknown camera mode */
 void GLI_vGet3DVertexFromScreenPos(GLD_tdstViewportAttributes *p_stVpt, MTH3D_tdstVector *p_stOut, float xX,
                                    float xY, float xZ)
 {
@@ -2548,7 +2762,8 @@ void GLI_vGet3DVertexFromScreenPos(GLD_tdstViewportAttributes *p_stVpt, MTH3D_td
         stLocal.xY = (fRefY - GLI_C_xReferenceCenterY) / p_stCam->stScale.xY / xZ;
         stLocal.xZ = fScreen * ((1.0f + xZ) / xZ) / (fRatio * fRatio);
     }
-    /* copie de la transformation de la caméra (l'original inverse une copie) */
+    /* copie de la transformation de la caméra (l'original inverse une copie)
+     * EN: copy of the camera transformation (the original inverts a copy) */
     stCamMatrix.eType = p_stCam->stMatrix.eType;
     GLI_fn_dCopyTransformationData(GLI_M_TransformationData(&stCamMatrix),
                                    GLI_M_TransformationData(&p_stCam->stMatrix));
@@ -2557,7 +2772,9 @@ void GLI_vGet3DVertexFromScreenPos(GLD_tdstViewportAttributes *p_stVpt, MTH3D_td
 }
 
 /* 0x118c00 : dessine les sprites transparents d'un élément ; la matrice des sprites (orientée comme la caméra,
- * mise à l'échelle X de la matrice courante pour certains types) est calculée au premier sprite dessiné */
+ * mise à l'échelle X de la matrice courante pour certains types) est calculée au premier sprite dessiné
+ * EN: draw the transparent sprites of an element; the sprite matrix (oriented like the camera,
+ * scaled by the X scale of the current matrix for some types) is computed at the first sprite drawn */
 void GLI_fn_vSendTransparentSpriteElement(GLI_tdstElementSpriteView *p_stElement)
 {
     GLI_tdstIndexedSpriteView *p_stSprite, *p_stEnd;
@@ -2569,7 +2786,8 @@ void GLI_fn_vSendTransparentSpriteElement(GLI_tdstElementSpriteView *p_stElement
     float fScale;
     ubiS32 i, j;
 
-    /* la dernière ligne (sauf m[3][3]) n'est jamais écrite par l'original : pile à zéro */
+    /* la dernière ligne (sauf m[3][3]) n'est jamais écrite par l'original : pile à zéro
+     * EN: the last row (except m[3][3]) is never written by the original: stack at zero */
     for (i = 0; i < 4; i++)
         for (j = 0; j < 4; j++)
             stMatrix.m[i][j] = 0.0f;
@@ -2583,10 +2801,12 @@ void GLI_fn_vSendTransparentSpriteElement(GLI_tdstElementSpriteView *p_stElement
     p_stSprite = p_stElement->d_stListOfSprites;
     p_stEnd = p_stSprite + p_stElement->xNbSprites;
     for (; p_stSprite != p_stEnd; p_stSprite++) {
-        GLI_tdstMaterial *p_stMat = *p_stSprite->p_stSprite->p_hVisualMaterial; /* vague 7 : corrigé */
+        GLI_tdstMaterial *p_stMat = *p_stSprite->p_stSprite->p_hVisualMaterial; /* vague 7 : corrigé
+                                                                                 * EN: wave 7: fixed */
 
         GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = p_stMat;
-        GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = p_stMat; /* écrit deux fois par l'original */
+        GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = p_stMat; /* écrit deux fois par l'original
+                                                                 * EN: written twice by the original */
         GLI_DRV_vBeginNewLightSet();
         GLI_vDoMaterialSelection();
         if (!(GLI_BIG_GLOBALS->ulRenderFlags & GLI_C_ulRenderTransparent))
@@ -2597,7 +2817,7 @@ void GLI_fn_vSendTransparentSpriteElement(GLI_tdstElementSpriteView *p_stElement
             ulType = (ubiU32)p_stCurrent->eType;
             p_stCamMatrix = &((GLI_tdstCamera *)GLI_BIG_GLOBALS->p_stCurrentViewport->p_vSpecificToXD->p_stCam)
                                  ->stMatrix.stTransformMatrix;
-            /* types de matrice 3, 4, 6, 7 et 8 : avec échelle */
+            /* types de matrice 3, 4, 6, 7 et 8 : avec échelle | EN: matrix types 3, 4, 6, 7 and 8: with scale */
             bScaled = ulType - 3 <= 5 && ((1u << (ulType - 3)) & 0x3b) != 0;
             if (bScaled) {
                 fScale = MAT_fn_xGetXScale(p_stCurrent);
@@ -2635,13 +2855,20 @@ void GLI_fn_vSendTransparentSpriteElement(GLI_tdstElementSpriteView *p_stElement
 
 /* ######################################################################################################
  * Vague 2 : volumes d'ombre dynamiques
+ * ######################################################################################################
+ * EN: ######################################################################################################
+ * Wave 2: dynamic shadow volumes
  * ###################################################################################################### */
 
-#define GLI_C_lMaxShadowFaces 15000            /* faces d'ombre au plus par trame */
-#define GLI_C_uwMatShadowPriority 0x0020       /* uiFlags : élément traité en premier, seul (supposé) */
-#define GLI_C_ulMatCastShadow 0x00004000u      /* xMaterialType : l'élément projette une ombre (supposé) */
+#define GLI_C_lMaxShadowFaces 15000            /* faces d'ombre au plus par trame
+                                                * EN: maximum shadow faces per frame */
+#define GLI_C_uwMatShadowPriority 0x0020       /* uiFlags : élément traité en premier, seul (supposé)
+                                                * EN: uiFlags: element processed first, alone (assumed) */
+#define GLI_C_ulMatCastShadow 0x00004000u      /* xMaterialType : l'élément projette une ombre (supposé)
+                                                * EN: xMaterialType: the element casts a shadow (assumed) */
 
-/* Dessine le volume d'ombre d'un élément et compte ses faces */
+/* Dessine le volume d'ombre d'un élément et compte ses faces
+ * EN: Draw the shadow volume of an element and count its faces */
 static void GLI_fn_vDrawShadowElement(GEO_tdstElementIndexedTriangles *p_stElement, ubiS32 lNewCount)
 {
     GLI_g_ulNbShadowFaces = lNewCount;
@@ -2654,7 +2881,10 @@ static void GLI_fn_vDrawShadowElement(GEO_tdstElementIndexedTriangles *p_stEleme
 
 /* 0x126c00 : volume d'ombre de l'objet courant. La direction des ombres est ramenée dans le repère de l'objet ;
  * si un élément est prioritaire, lui seul est dessiné, sinon tous ceux qui projettent une ombre, dans la limite de
- * 15 000 faces par trame. */
+ * 15 000 faces par trame.
+ * EN: shadow volume of the current object. The shadow direction is brought into the object's frame of
+ * reference; if an element has priority, only it is drawn, otherwise all those casting a shadow, within the
+ * limit of 15,000 faces per frame. */
 void GLI_vDrawDynamicShadow(void)
 {
     MAT_tdstTransformation stInvMatrix;
@@ -2687,7 +2917,8 @@ void GLI_vDrawDynamicShadow(void)
     GLI_g_stLocalShadowDirection.xY = 0.0f;
     GLI_g_stLocalShadowDirection.xZ = 0.0f;
 
-    /* élément prioritaire : comparé au compte du début, dessiné seul */
+    /* élément prioritaire : comparé au compte du début, dessiné seul
+     * EN: priority element: compared with the count at the start, drawn alone */
     ulCount = GLI_g_ulNbShadowFaces;
     p_stObj = GLI_BIG_GLOBALS->p_stCurrentObject;
     xNbElements = p_stObj->xNbElements;
@@ -2704,7 +2935,7 @@ void GLI_vDrawDynamicShadow(void)
         return;
     }
 
-    /* sinon : tous les éléments qui projettent une ombre */
+    /* sinon : tous les éléments qui projettent une ombre | EN: otherwise: all the elements that cast a shadow */
     for (i = 0; (ubiS16)i < GLI_BIG_GLOBALS->p_stCurrentObject->xNbElements; i++) {
         p_stObj = GLI_BIG_GLOBALS->p_stCurrentObject;
         if (p_stObj->d_xListOfElementsTypes[i] != GEO_C_xElementIndexedTriangles)
@@ -2721,15 +2952,23 @@ void GLI_vDrawDynamicShadow(void)
 
 /* ######################################################################################################
  * Vague 2 : tampons de sommets
+ * ######################################################################################################
+ * EN: ######################################################################################################
+ * Wave 2: vertex buffers
  * ###################################################################################################### */
 
 /* 0x11fee0 : nombre de sommets distincts du tampon de sommets d'un élément : un sommet de face est nouveau si
  * aucun sommet déjà retenu n'a le même point et les mêmes index de texture dans tous les jeux. Table
- * temporaire : pour chaque sommet retenu, le point puis ses xNbUVSets index de texture. */
+ * temporaire : pour chaque sommet retenu, le point puis ses xNbUVSets index de texture.
+ * EN: number of distinct vertices in an element's vertex buffer: a face vertex is new if
+ * no vertex already kept has the same point and the same texture indices in all sets. Temporary
+ * table: for each kept vertex, the point then its xNbUVSets texture indices. */
 ubiU32 GLI_DX8_ulNbOfDifferentPointsForVB(GEO_tdstElementIndexedTriangles *p_stElement)
 {
-    ubiS16 *d_xPoints = (ubiS16 *)p_stElement->d_stListOfFacesTripled;          /* 3 index de point par face */
-    ubiS16 *d_xUVs = (ubiS16 *)p_stElement->d_stListOfFacesTripledIndexOfUV;     /* un bloc de 3 × xNbFaces par jeu */
+    ubiS16 *d_xPoints = (ubiS16 *)p_stElement->d_stListOfFacesTripled;          /* 3 index de point par face
+                                                                                 * EN: 3 point indices per face */
+    ubiS16 *d_xUVs = (ubiS16 *)p_stElement->d_stListOfFacesTripledIndexOfUV;     /* un bloc de 3 × xNbFaces par jeu
+                                                                                  * EN: a block of 3 × xNbFaces per set */
     ubiS16 *d_xTable;
     ubiU32 ulNbDifferent = 0, ulVertex, ulStride, ulNbVertices, j, k;
     ubiS32 bFound;
@@ -2764,16 +3003,22 @@ ubiU32 GLI_DX8_ulNbOfDifferentPointsForVB(GEO_tdstElementIndexedTriangles *p_stE
 
 /* ######################################################################################################
  * Vague 2 : caméras des viewports
+ * ######################################################################################################
+ * EN: ######################################################################################################
+ * Wave 2: viewport cameras
  * ###################################################################################################### */
 
-/* Attributs de viewport : GLD_bGetViewportAttributes en copie 0x70 octets */
+/* Attributs de viewport : GLD_bGetViewportAttributes en copie 0x70 octets
+ * EN: Viewport attributes: GLD_bGetViewportAttributes copies 0x70 bytes of them */
 typedef union GLI_tduViewportCopy {
     GLD_tdstViewportAttributes st;
     ubiU8 a_ucRaw[0x70];
 } GLI_tduViewportCopy;
 
 /* 0x174b80 : adapte la caméra (la dernière donnée si NULL) au viewport. Résultat sur 16 bits : celui de
- * GLI_xAdjustCameraToViewport2, ou 0 si le périphérique ou le viewport n'existe pas. */
+ * GLI_xAdjustCameraToViewport2, ou 0 si le périphérique ou le viewport n'existe pas.
+ * EN: fit the camera (the last one given if NULL) to the viewport. 16-bit result: that of
+ * GLI_xAdjustCameraToViewport2, or 0 if the device or viewport does not exist. */
 ubiS16 GLI_xAdjustCameraToViewport(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera *p_stCam)
 {
     GLI_tdstDeviceAttributesView stDev;
@@ -2791,7 +3036,9 @@ ubiS16 GLI_xAdjustCameraToViewport(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera *p_s
 }
 
 /* 0x1738f0 : donne une caméra au viewport et l'y adapte. Résultat sur 16 bits comme ci-dessus ; si la caméra
- * était déjà en place, l'original rend les 16 bits bas de l'adresse des attributs propres au pilote. */
+ * était déjà en place, l'original rend les 16 bits bas de l'adresse des attributs propres au pilote.
+ * EN: give a camera to the viewport and fit it there. 16-bit result as above; if the camera
+ * was already in place, the original returns the low 16 bits of the address of the driver's own attributes. */
 ubiS16 GLI_xSetViewportCamera(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera *p_stCam)
 {
     GLI_tduViewportCopy uVpt, uVpt2;
@@ -2803,7 +3050,7 @@ ubiS16 GLI_xSetViewportCamera(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera *p_stCam)
         return 0;
     p_stSpecific = uVpt.st.p_vSpecificToXD;
     if ((GLI_tdstCamera *)p_stSpecific->p_stCam == p_stCam)
-        return (ubiS16)(R3_uintptr_t)p_stSpecific; /* valeur laissée dans r3 */
+        return (ubiS16)(R3_uintptr_t)p_stSpecific; /* valeur laissée dans r3 | EN: value left in r3 */
     p_stSpecific->p_stCam = (GLD_tdstCamera_ *)p_stCam;
     if (!GLD_bGetDeviceAttributes(hDev, &stDev))
         return 0;
@@ -2818,14 +3065,20 @@ ubiS16 GLI_xSetViewportCamera(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera *p_stCam)
 
 /* ######################################################################################################
  * Vague 2 : sélection du matériau courant
+ * ######################################################################################################
+ * EN: ######################################################################################################
+ * Wave 2: current material selection
  * ###################################################################################################### */
 
 #define GLI_C_ulTexCapsUseMaterialColor 0x200u   /* lTextureCaps : la couleur du matériau teinte la texture
-                                                    (supposé) */
-#define GLI_C_ulTexCapsNoLighting 0x20u          /* lTextureCaps (supposé) */
-#define GLI_C_ulDrawMaskLighted 0x04000000u      /* ulCurrentDrawMask (supposé) */
+                                                    (supposé)
+                                                    EN: lTextureCaps: the material color tints the texture
+                                                    (assumed) */
+#define GLI_C_ulTexCapsNoLighting 0x20u          /* lTextureCaps (supposé) | EN: lTextureCaps (assumed) */
+#define GLI_C_ulDrawMaskLighted 0x04000000u      /* ulCurrentDrawMask (supposé) | EN: ulCurrentDrawMask (assumed) */
 
-/* Couleur RVB du matériau sur 0..255 dans les trois octets bas (l'octet haut est nul) */
+/* Couleur RVB du matériau sur 0..255 dans les trois octets bas (l'octet haut est nul)
+ * EN: RGB color of the material on 0..255 in the low three bytes (the high byte is zero) */
 static ubiU32 GLI_fn_ulMaterialRGB(GLI_tdstMaterial *p_stMat)
 {
     ubiS32 lR = R3_FloatToS32(GLI_C_xAlphaToByte * p_stMat->stAmbient.xR);
@@ -2836,7 +3089,9 @@ static ubiU32 GLI_fn_ulMaterialRGB(GLI_tdstMaterial *p_stMat)
 }
 
 /* Début commun des sélections de matériau : matériau courant (le matériau par défaut s'il n'y en a pas, ou si
- * le masque de dessin ne l'autorise pas), masque combiné, rafraîchissement de la texture animée */
+ * le masque de dessin ne l'autorise pas), masque combiné, rafraîchissement de la texture animée
+ * EN: Common start of material selections: current material (the default material if there is none, or if
+ * the draw mask does not allow it), combined mask, animated texture refresh */
 static void GLI_fn_vSelectCurrentMaterial(void)
 {
     GLI_tdstInternalGlobalValues *p_stGlobals = GLI_BIG_GLOBALS;
@@ -2848,7 +3103,8 @@ static void GLI_fn_vSelectCurrentMaterial(void)
     GLI_xRefreshAnimatedTexture(GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial);
 }
 
-/* Couleur ARGB : si la texture du premier étage le demande, la couleur du matériau remplace le RVB */
+/* Couleur ARGB : si la texture du premier étage le demande, la couleur du matériau remplace le RVB
+ * EN: ARGB color: if the first stage texture requires it, the material color replaces the RGB */
 static void GLI_fn_vStoreCurrentMaterialColor(GLI_tdstInternalGlobalValues *p_stGlobals, ubiU32 ulColor)
 {
     GLI_tdstMaterial *p_stMat = p_stGlobals->p_stCurrentAnimatedMaterial;
@@ -2860,13 +3116,16 @@ static void GLI_fn_vStoreCurrentMaterialColor(GLI_tdstInternalGlobalValues *p_st
 }
 
 /* Fin commune : couleurs ambiante et diffuse du matériau courant pour le pilote. xHalfAlpha : alpha de l'ambiante
- * pour les matériaux éclairés et les textures non éclairées. */
+ * pour les matériaux éclairés et les textures non éclairées.
+ * EN: Common end: ambient and diffuse colors of the current material for the driver. xHalfAlpha: ambient alpha
+ * for lit materials and unlit textures. */
 static void GLI_fn_vComputeCurrentMaterialColors(MTH_tdxReal xHalfAlpha)
 {
     GLI_tdstInternalGlobalValues *p_stGlobals;
     GLI_tdstTexture *p_stTex;
 
-    /* copiées du matériau, ambiante += ambiante des lumières × diffuse */
+    /* copiées du matériau, ambiante += ambiante des lumières × diffuse
+     * EN: copied from the material, ambient += light ambient × diffuse */
     GLI_BIG_GLOBALS->stCurrentAmbient = GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->stAmbient;
     GLI_BIG_GLOBALS->stCurrentDiffuse = GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->stDiffuse;
     GLI_BIG_GLOBALS->stCurrentAmbient.xR = R3_FMA(GLI_BIG_GLOBALS->stLightsAmbientColor.xR,
@@ -2882,7 +3141,7 @@ static void GLI_fn_vComputeCurrentMaterialColors(MTH_tdxReal xHalfAlpha)
                                                   GLI_BIG_GLOBALS->stCurrentDiffuse.xA,
                                                   GLI_BIG_GLOBALS->stCurrentAmbient.xA);
 
-    /* alpha des couleurs */
+    /* alpha des couleurs | EN: alpha of the colors */
     p_stGlobals = GLI_BIG_GLOBALS;
     if (p_stGlobals->ulCurrentDrawMask & GLI_C_ulDrawMaskNoAlpha) {
         p_stGlobals->stCurrentDiffuse.xA = 0.0f;
@@ -2892,7 +3151,7 @@ static void GLI_fn_vComputeCurrentMaterialColors(MTH_tdxReal xHalfAlpha)
         GLI_BIG_GLOBALS->stCurrentAmbient.xA = xHalfAlpha;
     }
 
-    /* texture non éclairée : diffuse nulle, ambiante uniforme */
+    /* texture non éclairée : diffuse nulle, ambiante uniforme | EN: unlit texture: zero diffuse, uniform ambient */
     p_stGlobals = GLI_BIG_GLOBALS;
     p_stTex = p_stGlobals->p_stCurrentAnimatedMaterial->a_stMultiMaterial[0].pst_Texture;
     if (p_stTex != (GLI_tdstTexture *)1 && p_stTex != NULL && (p_stTex->lTextureCaps & GLI_C_ulTexCapsNoLighting)
@@ -2916,7 +3175,9 @@ static void GLI_fn_vComputeCurrentMaterialColors(MTH_tdxReal xHalfAlpha)
 }
 
 /* 0x1289e0 : prépare le matériau courant pour un rendu opaque : texture, couleur ARGB (alpha global), couleurs
- * ambiante et diffuse */
+ * ambiante et diffuse
+ * EN: prepare the current material for opaque rendering: texture, ARGB color (global alpha), ambient
+ * and diffuse colors */
 void GLI_vDoMaterialSelection(void)
 {
     GLI_tdstInternalGlobalValues *p_stGlobals;
@@ -2947,7 +3208,9 @@ void GLI_vDoMaterialSelection(void)
 }
 
 /* 0xf15a0 : même chose pour un rendu multitexture ; l'octet d'alpha est pris dans les bits bas de
- * 49152 + alpha (arrondi de alpha × 256) */
+ * 49152 + alpha (arrondi de alpha × 256)
+ * EN: same thing for multitexture rendering; the alpha byte is taken from the low bits of
+ * 49152 + alpha (rounding of alpha × 256) */
 void GLI_DRV_vDoMultiTextureSelection(ubiU32 ulMode)
 {
     GLI_tdstInternalGlobalValues *p_stGlobals;
@@ -2977,13 +3240,19 @@ void GLI_DRV_vDoMultiTextureSelection(ubiU32 ulMode)
 
 /* ######################################################################################################
  * Vague 2 : sprites du monde, dessin immédiat
+ * ######################################################################################################
+ * EN: ######################################################################################################
+ * Wave 2: world sprites, immediate drawing
  * ###################################################################################################### */
 
-/* Sommet n° lIndex après ceux déjà écrits (les globales sont relues à chaque accès, comme l'original) */
+/* Sommet n° lIndex après ceux déjà écrits (les globales sont relues à chaque accès, comme l'original)
+ * EN: Vertex #lIndex after those already written (the globals are reread at each access, like the original) */
 #define GLI_M_VB3DVertex(lIndex) (&GLI_g_d_stVB3D[GLI_g_lNbVerticesInVB3D + (lIndex)])
 
 /* Écrit la position et la couleur des quatre sommets d'un sprite face à la caméra : centre p_fPoint,
- * demi-axes stX (axe X de la caméra × taille X) et stY (axe Y × taille Y). Ordre des écritures de l'original. */
+ * demi-axes stX (axe X de la caméra × taille X) et stY (axe Y × taille Y). Ordre des écritures de l'original.
+ * EN: Write the position and color of the four vertices of a camera-facing sprite: center p_fPoint,
+ * half-axes stX (camera X axis × X size) and stY (Y axis × Y size). Write order of the original. */
 static void GLI_fn_vWriteWorldSpritePositions(float *p_fPoint, MTH3D_tdstVector *p_stX, MTH3D_tdstVector *p_stY,
                                               ubiU32 ulColor)
 {
@@ -3006,7 +3275,9 @@ static void GLI_fn_vWriteWorldSpritePositions(float *p_fPoint, MTH3D_tdstVector 
 }
 
 /* Coordonnées de texture des quatre sommets (rectangle (fU0, fV0) - (fU1, fV1), le sommet 0 en (fU0, fV1)),
- * puis les quatre sommets sont comptés */
+ * puis les quatre sommets sont comptés
+ * EN: Texture coordinates of the four vertices (rectangle (fU0, fV0) - (fU1, fV1), vertex 0 at (fU0, fV1)),
+ * then the four vertices are counted */
 static void GLI_fn_vWriteWorldSpriteUVs(float fU0, float fV0, float fU1, float fV1)
 {
     GLI_M_VB3DVertex(0)->fU = fU0;
@@ -3020,7 +3291,8 @@ static void GLI_fn_vWriteWorldSpriteUVs(float fU0, float fV0, float fU1, float f
     GLI_g_lNbVerticesInVB3D += 4;
 }
 
-/* Demi-axes du sprite : colonnes X et Y de l'inverse de la caméra, mises à l'échelle */
+/* Demi-axes du sprite : colonnes X et Y de l'inverse de la caméra, mises à l'échelle
+ * EN: Sprite half-axes: X and Y columns of the camera inverse, scaled */
 static void GLI_fn_vWorldSpriteAxes(float fSizeX, float fSizeY, MTH3D_tdstVector *p_stX, MTH3D_tdstVector *p_stY)
 {
     MTH4D_tdstMatrix *p_stInv = &GLI_g_stInvertedCameraMatrix.stTransformMatrix;
@@ -3033,7 +3305,8 @@ static void GLI_fn_vWorldSpriteAxes(float fSizeX, float fSizeY, MTH3D_tdstVector
     p_stY->xZ = p_stInv->stCol_1.xZ * fSizeY;
 }
 
-/* 0x10dcb0 : sprite blanc face à la caméra, alpha global ; le viewport et la couleur passés sont ignorés */
+/* 0x10dcb0 : sprite blanc face à la caméra, alpha global ; le viewport et la couleur passés sont ignorés
+ * EN: white camera-facing sprite, global alpha; the viewport and color passed are ignored */
 void GLI_vDrawWorldSpriteNow(float *p_fPoint, float fSizeX, float fSizeY, GLD_tdstViewportAttributes *p_stVpt,
                              ubiU32 ulColor)
 {
@@ -3049,7 +3322,7 @@ void GLI_vDrawWorldSpriteNow(float *p_fPoint, float fSizeX, float fSizeY, GLD_td
     GLI_fn_vWriteWorldSpriteUVs(0.0f, 0.0f, 1.0f, 1.0f);
 }
 
-/* 0x10d950 : même chose avec la couleur donnée */
+/* 0x10d950 : même chose avec la couleur donnée | EN: same thing with the given color */
 void GLI_vDrawWorldSpriteColorNow(float *p_fPoint, float fSizeX, float fSizeY, GLD_tdstViewportAttributes *p_stVpt,
                                   ubiU32 ulColor)
 {
@@ -3062,21 +3335,25 @@ void GLI_vDrawWorldSpriteColorNow(float *p_fPoint, float fSizeX, float fSizeY, G
     GLI_fn_vWriteWorldSpriteUVs(0.0f, 0.0f, 1.0f, 1.0f);
 }
 
-/* Couleur blanche avec l'alpha global */
+/* Couleur blanche avec l'alpha global | EN: White color with the global alpha */
 static ubiU32 GLI_fn_ulWhiteWithGlobalAlpha(void)
 {
     return ((ubiU32)R3_FloatToS32(GLI_C_xAlphaToByte * GLI_BIG_GLOBALS->xGlobalAlpha) << 24) | 0x00FFFFFFu;
 }
 
 
-#define GLI_C_lSpriteAnimGrid 4                 /* planche d'animation : 4 x 4 images */
+#define GLI_C_lSpriteAnimGrid 4                 /* planche d'animation : 4 x 4 images
+                                                 * EN: animation sheet: 4 x 4 images */
 #define GLI_C_xSpriteAnimCell 0.25f
 #define GLI_C_xSpriteAnimDefaultPeriod 0.05f
 #define GLI_C_xSpriteAnimTimeScale 0.001f
 
 /* 0x104a10 : sprite animé : le matériau porte une planche de 4 x 4 images ; son diffus R donne le nombre
  * d'images, son diffus G la durée d'une image (0,05 si nulle). L'image dépend du temps écoulé depuis xStartTime
- * et reste sur la dernière une fois l'animation finie. */
+ * et reste sur la dernière une fois l'animation finie.
+ * EN: animated sprite: the material holds a sheet of 4 x 4 images; its diffuse R gives the number
+ * of images, its diffuse G the duration of an image (0.05 if zero). The image depends on the time elapsed
+ * since xStartTime and stays on the last one once the animation is over. */
 ubiU8 GLI_vDrawWorldSpriteWithUVAnimation(GLI_tdstMaterial *p_stMat, MTH3D_tdstVector *p_stPoint, float fSizeX,
                                          float fSizeY, float xStartTime)
 {
@@ -3101,7 +3378,7 @@ ubiU8 GLI_vDrawWorldSpriteWithUVAnimation(GLI_tdstMaterial *p_stMat, MTH3D_tdstV
     M_LockVB3DOpt(4);
     GLI_fn_vWriteWorldSpritePositions(&p_stPoint->xX, &stX, &stY, ulWhite);
 
-    /* image courante */
+    /* image courante | EN: current image */
     ulNbFrames = GLI_fn_ulFloatToU32(p_stMat->stDiffuse.xR);
     fPeriod = p_stMat->stDiffuse.xG;
     if (0.0f == fPeriod)
@@ -3109,7 +3386,8 @@ ubiU8 GLI_vDrawWorldSpriteWithUVAnimation(GLI_tdstMaterial *p_stMat, MTH3D_tdstV
     ulFrame = GLI_fn_ulFloatToU32(GLI_C_xSpriteAnimTimeScale
                                   * ((GLI_g_xCyclingTexturesTime - xStartTime) / (fPeriod * GLI_g_xFrameLengthScale)));
     fFrame = (float)ulFrame;
-    if ((float)ulFrame - (float)ulNbFrames >= 0.0f) /* fsel : dernière image une fois l'animation finie */
+    if ((float)ulFrame - (float)ulNbFrames >= 0.0f) /* fsel : dernière image une fois l'animation finie
+                                                     * EN: fsel: last image once the animation is over */
         fFrame = (float)(ulNbFrames - 1);
     ulRow = GLI_fn_ulFloatToU32(GLI_C_xSpriteAnimCell * fFrame);
     fRowV = GLI_C_xSpriteAnimCell * (float)ulRow;
@@ -3117,12 +3395,17 @@ ubiU8 GLI_vDrawWorldSpriteWithUVAnimation(GLI_tdstMaterial *p_stMat, MTH3D_tdstV
     ulColumn = GLI_fn_ulFloatToU32(fFrame) - ulRow * GLI_C_lSpriteAnimGrid;
     fColumnU = GLI_C_xSpriteAnimCell * (float)ulColumn;
     GLI_fn_vWriteWorldSpriteUVs(fColumnU, 1.0f - fRowV, GLI_C_xSpriteAnimCell + fColumnU, 1.0f - fRowV1);
-    return GLI_g_ucWorldSpriteResult;   /* lbz r3 en fin de fonction, comme GLI_vDrawWorldSprite */
+    return GLI_g_ucWorldSpriteResult;   /* lbz r3 en fin de fonction, comme GLI_vDrawWorldSprite
+                                         * EN: lbz r3 at function end, like GLI_vDrawWorldSprite */
 }
 
 /* 0x1050c0 : sprite blanc face à la caméra (alpha global) avec ses coordonnées de texture : rectangle (xU0, xV0) -
  * (xU1, xV1), le sommet 0 en (xU0, xV1). Matériau et masque de dessin posés puis aussitôt rétablis, comme
  * GLI_vDrawWorldSpriteWithUVAnimation ; écrit dans le tampon 3D (dessin plus tard). p_stVpt n'est pas lu. Rend
+ * GLI_g_ucWorldSpriteResult.
+ * EN: white camera-facing sprite (global alpha) with its texture coordinates: rectangle (xU0, xV0) -
+ * (xU1, xV1), vertex 0 at (xU0, xV1). Material and draw mask set then immediately restored, like
+ * GLI_vDrawWorldSpriteWithUVAnimation; written to the 3D buffer (drawn later). p_stVpt is not read. Returns
  * GLI_g_ucWorldSpriteResult. */
 ubiU8 GLI_vDrawWorldSpriteWithUVs(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY, float xU0,
                                   float xV0, float xU1, float xV1, GLD_tdstViewportAttributes *p_stVpt,
@@ -3155,7 +3438,12 @@ ubiU8 GLI_vDrawWorldSpriteWithUVs(float *p_fPoint, void *p_vMaterial, float fSiz
 /* 0x104570 GLI_vDrawWorldSpriteWithUVsOrientedOpt__FP17MTH3D_tdstVector_P17GLI_tdstMaterial_ffffffP27GLD_tdstViewportAttributes_Ulf
  * (vague 22) : comme GLI_vDrawWorldSpriteWithUVs, mais le sprite tourne de xAngle (radians) dans le plan de
  * l'écran : ses demi-axes X et Y sont tournés avant l'écriture des sommets. p_stVpt n'est pas lu. Rend
- * GLI_g_ucWorldSpriteResult. Appelée par les cibles AGO3 (indicateur de visée). */
+ * GLI_g_ucWorldSpriteResult. Appelée par les cibles AGO3 (indicateur de visée).
+ * EN:
+ * GLI_vDrawWorldSpriteWithUVsOrientedOpt__FP17MTH3D_tdstVector_P17GLI_tdstMaterial_ffffffP27GLD_tdstViewportAttributes_Ulf
+ * (wave 22): like GLI_vDrawWorldSpriteWithUVs, but the sprite is rotated by xAngle (radians) in the screen
+ * plane: its X and Y half-axes are rotated before the vertices are written. p_stVpt is not read. Returns
+ * GLI_g_ucWorldSpriteResult. Called by the AGO3 targets (aiming indicator). */
 ubiU8 GLI_vDrawWorldSpriteWithUVsOrientedOpt(MTH3D_tdstVector *p_stPoint, void *p_vMaterial, float fSizeX,
                                              float fSizeY, float xU0, float xV0, float xU1, float xV1,
                                              GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam, float xAngle)
@@ -3180,7 +3468,8 @@ ubiU8 GLI_vDrawWorldSpriteWithUVsOrientedOpt(MTH3D_tdstVector *p_stPoint, void *
     GLI_fn_vWorldSpriteAxes(fSizeX, fSizeY, &stX, &stY);
     ulWhite = GLI_fn_ulWhiteWithGlobalAlpha();
 
-    /* rotation des demi-axes : X' = cos·X − sin·Y, Y' = sin·X + cos·Y */
+    /* rotation des demi-axes : X' = cos·X − sin·Y, Y' = sin·X + cos·Y
+     * EN: rotation of the half-axes: X' = cos·X − sin·Y, Y' = sin·X + cos·Y */
     fCos = (float)cos(xAngle);
     fSin = (float)sin(xAngle);
     stCosY.xX = fCos * stY.xX;
@@ -3204,15 +3493,23 @@ ubiU8 GLI_vDrawWorldSpriteWithUVsOrientedOpt(MTH3D_tdstVector *p_stPoint, void *
 
 /* ######################################################################################################
  * Vague 2 : miroirs
+ * ######################################################################################################
+ * EN: ######################################################################################################
+ * Wave 2: mirrors
  * ###################################################################################################### */
 
-/* fsel de l'original : xTest >= 0 ? xIfPositive : xOtherwise (NaN -> xOtherwise) */
+/* fsel de l'original : xTest >= 0 ? xIfPositive : xOtherwise (NaN -> xOtherwise)
+ * EN: fsel of the original: xTest >= 0 ? xIfPositive : xOtherwise (NaN -> xOtherwise) */
 #define GLI_M_FSel(xTest, xIfPositive, xOtherwise) (((xTest) >= 0.0f) ? (xIfPositive) : (xOtherwise))
 
 /* Boîte englobante des points projetés, initialisée aux bornes du viewport (minimum X = +0x44, maximum X et Y =
  * +0x40, minimum Y = +0x3c, comme l'original) ; vrai si elle n'est vide sur aucun des deux axes (fcmpo … bf gt :
  * une comparaison avec NaN compte comme non vide). L'appelant (SCT_fn_vSendSectorWhereIAmToViewportWithMirror)
- * coupe le reflet et l'objet du miroir quand c'est faux. */
+ * coupe le reflet et l'objet du miroir quand c'est faux.
+ * EN: Bounding box of the projected points, initialized to the viewport bounds (minimum X = +0x44, maximum X and Y =
+ * +0x40, minimum Y = +0x3c, like the original); true if it is empty on neither of the two axes (fcmpo … bf gt:
+ * a comparison with NaN counts as non-empty). The caller (SCT_fn_vSendSectorWhereIAmToViewportWithMirror)
+ * turns off the reflection and the mirror object when it is false. */
 static ACP_tdxBool GLI_fn_bProjectedBoxIsVisible(GLI_tdstAligned2DVector *d_stProj, ubiS16 xNb, float fBound3c,
                                                  float fBound40, float fBound44)
 {
@@ -3233,7 +3530,11 @@ static ACP_tdxBool GLI_fn_bProjectedBoxIsVisible(GLI_tdstAligned2DVector *d_stPr
 /* 0x173e90 : prépare la caméra pour un miroir : les 4 derniers points de l'objet (déformés par l'effet
  * sinusoïdal selon son état) sont passés dans le repère de la caméra ; le plan proche est avancé jusqu'au plus
  * proche d'entre eux (sans reculer). Le quadrilatère est ensuite découpé au plan proche et projeté ; rend vrai si
- * sa boîte englobante n'est pas vide (faux aussi quand les 4 points sont derrière le plan proche). */
+ * sa boîte englobante n'est pas vide (faux aussi quand les 4 points sont derrière le plan proche).
+ * EN: prepare the camera for a mirror: the object's last 4 points (deformed by the sine
+ * effect according to its state) are brought into the camera frame; the near plane is moved forward to the
+ * closest of them (without moving back). The quadrilateral is then clipped at the near plane and projected;
+ * returns true if its bounding box is not empty (also false when all 4 points are behind the near plane). */
 ACP_tdxBool GLI_vAdjustCameraToMirror(GEO_tdstGeometricObject *p_stObj, MAT_tdstTransformation *p_stObjMatrix,
                                       MAT_tdstTransformation *p_stCamMatrix, GLI_tdstCamera *p_stCam,
                                       GLD_tdstViewportAttributes *p_stVpt, ubiS32 lMode)
@@ -3242,7 +3543,9 @@ ACP_tdxBool GLI_vAdjustCameraToMirror(GEO_tdstGeometricObject *p_stObj, MAT_tdst
     MTH3D_tdstVector a4_stPoints[4];
     MTH4D_tdstVector a4_stInCam[4];
     /* points découpés puis projections, à cheval comme dans la pile de l'original : la projection n° k écrase le
-     * point découpé n° k + 5 */
+     * point découpé n° k + 5
+     * EN: clipped points then projections, overlapping as on the original's stack: projection #k overwrites
+     * clipped point #k + 5 */
     MTH4D_tdstVector a16_stWork[16];
     MTH4D_tdstVector *d_stClipped = a16_stWork;
     GLI_tdstAligned2DVector *d_stProj = (GLI_tdstAligned2DVector *)&a16_stWork[5];
@@ -3280,7 +3583,9 @@ ACP_tdxBool GLI_vAdjustCameraToMirror(GEO_tdstGeometricObject *p_stObj, MAT_tdst
         return 0;
 
     /* découpe au plan proche : un point derrière est remplacé par ses intersections avec les côtés vers ses
-     * voisins visibles */
+     * voisins visibles
+     * EN: clipping at the near plane: a point behind is replaced by its intersections with the sides toward its
+     * visible neighbors */
     xNb = 0;
     for (i = 0; i < 4; i++) {
         if (!a4_bBehind[i]) {
@@ -3313,11 +3618,17 @@ ACP_tdxBool GLI_vAdjustCameraToMirror(GEO_tdstGeometricObject *p_stObj, MAT_tdst
 
 /* ######################################################################################################
  * Vague 2 : transformation de points
+ * ######################################################################################################
+ * EN: ######################################################################################################
+ * Wave 2: point transformation
  * ###################################################################################################### */
 
 /* 0x126420 : applique la transformation à lNb points (sortie en 4D, W non écrit). Le nombre de tours est celui de
  * l'original (fin du tableau calculée modulo 2^32). Rend dans f1 le dernier Y calculé ; si rien n'est
- * transformé, f1 n'est pas touché (indéfini ici). */
+ * transformé, f1 n'est pas touché (indéfini ici).
+ * EN: apply the transformation to lNb points (4D output, W not written). The iteration count is that of
+ * the original (end of the array computed modulo 2^32). Returns in f1 the last Y computed; if nothing is
+ * transformed, f1 is not touched (undefined here). */
 MTH_tdxReal GLI_xSerialLinearOp(ubiS32 lNb, MTH3D_tdstVector *p_stIn, MTH4D_tdstVector *p_stOut,
                                 MAT_tdstTransformation *p_stMatrix)
 {
@@ -3327,11 +3638,13 @@ MTH_tdxReal GLI_xSerialLinearOp(ubiS32 lNb, MTH3D_tdstVector *p_stIn, MTH4D_tdst
     ubiU32 i;
 
     for (i = 0; i < ulNb; i++, p_stIn++, p_stOut++) {
-        /* les trois coordonnées sont lues avant toute écriture (entrée et sortie peuvent se recouvrir) */
+        /* les trois coordonnées sont lues avant toute écriture (entrée et sortie peuvent se recouvrir)
+         * EN: all three coordinates are read before any write (input and output may overlap) */
         xY = p_stIn->xY;
         xX = p_stIn->xX;
         xZ = p_stIn->xZ;
-        /* toute la matrice est lue avant les écritures, comme l'original */
+        /* toute la matrice est lue avant les écritures, comme l'original
+         * EN: the whole matrix is read before the writes, like the original */
         xOutX = p_stM->stCol_3.xX
                 + R3_FMA(p_stM->stCol_2.xX, xZ, R3_FMA(p_stM->stCol_0.xX, xX, p_stM->stCol_1.xX * xY));
         xF1 = p_stM->stCol_3.xY + R3_FMA(p_stM->stCol_2.xY, xZ, R3_FMA(p_stM->stCol_0.xY, xX, p_stM->stCol_1.xY * xY));
@@ -3344,9 +3657,11 @@ MTH_tdxReal GLI_xSerialLinearOp(ubiS32 lNb, MTH3D_tdstVector *p_stIn, MTH4D_tdst
     return xF1;
 }
 
-/* ==== Vague 4 (lot affichage) : normales de l'effet sinusoïdal ========================================== */
+/* ==== Vague 4 (lot affichage) : normales de l'effet sinusoïdal ==========================================
+ * EN: ==== Wave 4 (display batch): sine effect normals ======================================================= */
 
-/* Normale unitaire (les composantes sont relues en mémoire, comme dans l'original) */
+/* Normale unitaire (les composantes sont relues en mémoire, comme dans l'original)
+ * EN: Unit normal (the components are reread from memory, as in the original) */
 static void GLI_fn_vNormalizeInPlace(MTH3D_tdstVector *p_stVector)
 {
     MTH_tdxReal xY = p_stVector->xY, xX = p_stVector->xX, xZ = p_stVector->xZ;
@@ -3358,7 +3673,9 @@ static void GLI_fn_vNormalizeInPlace(MTH3D_tdstVector *p_stVector)
 }
 
 /* 0x1299a0 : normale déformée par l'effet sinusoïdal en un point (dérivée des déplacements), normée.
- * p_stPoint et p_stNormal peuvent se recouvrir : chaque composante est relue après l'écriture de la précédente. */
+ * p_stPoint et p_stNormal peuvent se recouvrir : chaque composante est relue après l'écriture de la précédente.
+ * EN: normal deformed by the sine effect at a point (derivative of the displacements), normalized.
+ * p_stPoint and p_stNormal may overlap: each component is reread after the previous one is written. */
 void GLI_vSinusEffectOnNormals(MTH3D_tdstVector *p_stPoint, MTH3D_tdstVector *p_stNormal)
 {
     MTH_tdxReal xBase = GLI_fn_xSinusBase();
@@ -3375,7 +3692,8 @@ void GLI_vSinusEffectOnNormals(MTH3D_tdstVector *p_stPoint, MTH3D_tdstVector *p_
     GLI_fn_vNormalizeInPlace(p_stNormal);
 }
 
-/* 0x129e40 : sommet déplacé par l'effet sinusoïdal (p_stDst) et normale déformée en ce point (p_stNormal, normée) */
+/* 0x129e40 : sommet déplacé par l'effet sinusoïdal (p_stDst) et normale déformée en ce point (p_stNormal, normée)
+ * EN: vertex moved by the sine effect (p_stDst) and normal deformed at that point (p_stNormal, normalized) */
 void GLI_vSinusEffetOn3DVertexDstSrcNormal(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc,
                                            MTH3D_tdstVector *p_stNormal)
 {
@@ -3403,17 +3721,20 @@ void GLI_vSinusEffetOn3DVertexDstSrcNormal(MTH3D_tdstVector *p_stDst, MTH3D_tdst
     GLI_fn_vNormalizeInPlace(p_stNormal);
 }
 
-/* ==== Vague 4 (lot affichage) : sprites du monde mis en attente ========================================= */
+/* ==== Vague 4 (lot affichage) : sprites du monde mis en attente =========================================
+ * EN: ==== Wave 4 (display batch): queued world sprites ====================================================== */
 
 #define GLI_C_lMaxTransparentWorldSprites 1024
-#define GLI_C_ulRenderTransparent 0x8000u       /* ulRenderFlags : rendu transparent (supposé) */
+#define GLI_C_ulRenderTransparent 0x8000u       /* ulRenderFlags : rendu transparent (supposé)
+                                                 * EN: ulRenderFlags: transparent rendering (assumed) */
 #define GLI_C_ulZListSpritePriority 128
 
 extern GLI_tdstTransparentWorldSprite GLI_g_a_stTransparentWorldSprites[];
 extern ubiU32 GLI_g_bDrawTransparentSpritesNow;
 void GLI_vDoTransparentTextureSelection(void);
 
-/* Sprite transparent suivant de la liste d'attente (NULL si elle est pleine) */
+/* Sprite transparent suivant de la liste d'attente (NULL si elle est pleine)
+ * EN: Next transparent sprite of the queue (NULL if it is full) */
 static GLI_tdstTransparentWorldSprite *GLI_fn_p_stNewTransparentWorldSprite(void)
 {
     ubiS32 lNb = GLI_g_lNbTransparentWorldSprites;
@@ -3425,7 +3746,9 @@ static GLI_tdstTransparentWorldSprite *GLI_fn_p_stNewTransparentWorldSprite(void
 }
 
 /* 0x10d720 : sprite plan du monde : dessiné tout de suite s'il est opaque, sinon mis en attente dans la liste
- * de tri (ou dessiné tout de suite si GLI_g_bDrawTransparentSpritesNow) ; rend GLI_g_ucWorldSpriteResult */
+ * de tri (ou dessiné tout de suite si GLI_g_bDrawTransparentSpritesNow) ; rend GLI_g_ucWorldSpriteResult
+ * EN: flat world sprite: drawn immediately if opaque, otherwise queued in the sort
+ * list (or drawn immediately if GLI_g_bDrawTransparentSpritesNow); returns GLI_g_ucWorldSpriteResult */
 ubiU8 GLI_vDrawWorldPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
                                 GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam)
 {
@@ -3465,10 +3788,11 @@ ubiU8 GLI_vDrawWorldPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSize
     GLI_BIG_GLOBALS->ulDrawMask = ulSavedMask;
     GLI_g_bWorldSpriteFlag = 0;
     GLI_g_bDrawingWorldSprite = 0;
-    return GLI_g_ucWorldSpriteResult;   /* lbz r3 en fin de fonction */
+    return GLI_g_ucWorldSpriteResult;   /* lbz r3 en fin de fonction | EN: lbz r3 at function end */
 }
 
-/* 0x10e490 : quadrilatère du monde (quatre sommets) : comme GLI_vDrawWorldPlanarSprite */
+/* 0x10e490 : quadrilatère du monde (quatre sommets) : comme GLI_vDrawWorldPlanarSprite
+ * EN: world quadrilateral (four vertices): like GLI_vDrawWorldPlanarSprite */
 void GLI_vDrawWorldQuad(GLD_tdstViewportAttributes *p_stVpt, float *p_fA, float *p_fB, float *p_fC, float *p_fD,
                         void *p_vMaterial)
 {
@@ -3511,7 +3835,9 @@ void GLI_vDrawWorldQuad(GLD_tdstViewportAttributes *p_stVpt, float *p_fA, float 
 void GLI_fn_vSetRenderParametersBeforeTransparencyFace(void);
 
 /* Partie commune des deux sprites plans orientés (le masque de dessin est déjà posé) : dessin tout de suite ou mise
- * en attente avec ses deux axes ; bColorFromMaterial : couleur du matériau au lieu de ulColor */
+ * en attente avec ses deux axes ; bColorFromMaterial : couleur du matériau au lieu de ulColor
+ * EN: Common part of the two oriented flat sprites (the draw mask is already set): immediate drawing or queuing
+ * with its two axes; bColorFromMaterial: material color instead of ulColor */
 static void GLI_fn_vDrawWorldOrthoPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
                                                GLD_tdstViewportAttributes *p_stVpt, MTH3D_tdstVector *p_stAxis1,
                                                MTH3D_tdstVector *p_stAxis2, ubiU32 ulColor,
@@ -3543,7 +3869,8 @@ static void GLI_fn_vDrawWorldOrthoPlanarSprite(float *p_fPoint, void *p_vMateria
             p_stSprite->p_stMaterial = (GLI_tdstMaterial *)p_vMaterial;
             p_stSprite->a3_fPoint2[0] = fSizeX;
             p_stSprite->a3_fPoint2[1] = fSizeY;
-            /* les deux axes suivent la taille (mêmes emplacements que dans GLI_vDrawTransparentWorldSprites) */
+            /* les deux axes suivent la taille (mêmes emplacements que dans GLI_vDrawTransparentWorldSprites)
+             * EN: both axes follow the size (same locations as in GLI_vDrawTransparentWorldSprites) */
             R3_MemMove(&p_stSprite->a3_fPoint2[2], p_stAxis1, sizeof(MTH3D_tdstVector));
             R3_MemMove(&p_stSprite->a3_fPoint3[2], p_stAxis2, sizeof(MTH3D_tdstVector));
             p_stSprite->ulColor = ulColor;
@@ -3552,7 +3879,8 @@ static void GLI_fn_vDrawWorldOrthoPlanarSprite(float *p_fPoint, void *p_vMateria
     }
 }
 
-/* 0x10cd30 : sprite plan orienté par deux axes, de couleur donnée, masque de dessin sans les bits 0x408 */
+/* 0x10cd30 : sprite plan orienté par deux axes, de couleur donnée, masque de dessin sans les bits 0x408
+ * EN: flat sprite oriented by two axes, of given color, draw mask without the 0x408 bits */
 void GLI_vDrawWorldOrthoPlanarSpriteColor(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
                                           GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam,
                                           MTH3D_tdstVector *p_stAxis1, MTH3D_tdstVector *p_stAxis2, ubiU32 ulColor)
@@ -3575,7 +3903,8 @@ void GLI_vDrawWorldOrthoPlanarSpriteColor(float *p_fPoint, void *p_vMaterial, fl
     GLI_g_bDrawingWorldSprite = 0;
 }
 
-/* 0x10cfc0 : même chose, couleur du matériau, masque de dessin = type du matériau ; rend GLI_g_ucWorldSpriteResult */
+/* 0x10cfc0 : même chose, couleur du matériau, masque de dessin = type du matériau ; rend GLI_g_ucWorldSpriteResult
+ * EN: same thing, material color, draw mask = material type; returns GLI_g_ucWorldSpriteResult */
 ubiU8 GLI_vDrawWorldOrthoPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
                                       GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam,
                                       MTH3D_tdstVector *p_stAxis1, MTH3D_tdstVector *p_stAxis2)
@@ -3595,14 +3924,16 @@ ubiU8 GLI_vDrawWorldOrthoPlanarSprite(float *p_fPoint, void *p_vMaterial, float 
     GLI_BIG_GLOBALS->ulDrawMask = ulSavedMask;
     GLI_g_bWorldSpriteFlag = 0;
     GLI_g_bDrawingWorldSprite = 0;
-    return GLI_g_ucWorldSpriteResult;   /* lbz r3 en fin de fonction */
+    return GLI_g_ucWorldSpriteResult;   /* lbz r3 en fin de fonction | EN: lbz r3 at function end */
 }
 
-/* ==== Vague 5 (lot affichage) ============================================================================ */
+/* ==== Vague 5 (lot affichage) ============================================================================
+ * EN: ==== Wave 5 (display batch) ============================================================================= */
 
 extern ubiU8 GLI_g_ucDynShadowParam;
 
-/* 0x128000 : état des ombres dynamiques, direction (normée) et longueur d'extrusion ; ulUnused ignoré */
+/* 0x128000 : état des ombres dynamiques, direction (normée) et longueur d'extrusion ; ulUnused ignoré
+ * EN: dynamic shadow state, direction (normalized) and extrusion length; ulUnused ignored */
 void GLI_vSetDynShadowParam(ubiU8 ucState, MTH3D_tdstVector *p_stDirection, ubiU32 ulUnused, MTH_tdxReal xLength,
                             ubiU8 ucParam)
 {
@@ -3630,7 +3961,9 @@ void GLI_vApplyChangesToRLIOfElementIndexedTrianglesOfObject(ubiS16 wElement, GE
 #define GLI_C_wElementIndexedTriangles 1
 
 /* 0x11ac90 : recopie l'éclairage précalculé (RLI) de l'objet instancié dans chaque élément de triangles indexés de
- * son objet géométrique au niveau de détail 0 */
+ * son objet géométrique au niveau de détail 0
+ * EN: copy the precomputed lighting (RLI) of the instanced object into each indexed triangles element of
+ * its geometric object at level of detail 0 */
 void GLI_vApplyChangesToObjectRLI(void *hIPO)
 {
     GEO_tdstGeometricObject *p_stObj;
@@ -3660,7 +3993,9 @@ void GLI_fn_SinusEffect_vSetState(char cState)
 
 /* 0xebf00 0x1c630 0x20010 0xffd80 0x1000d0 0x100140 0x100110 0x100170 0x1001d0 0x100210 0x105890 0x10f060 0x10f090 0x115a70 0x11ada0
  * 0x125300 0x128980 0x129210 0x129250 0x12a2f0 0x12a330 0x1784c0 0x178520 0x1f84e0 : fonction vide (même code pour
- * d'autres fonctions vides du jeu) */
+ * d'autres fonctions vides du jeu)
+ * EN: empty function (same code for
+ * other empty functions of the game) */
 void GLI_vRemoveLights(void)
 {
 }
@@ -3671,7 +4006,9 @@ extern MTH3D_tdstVector GLI_g_stSpriteGenUp;
 extern MTH3D_tdstVector GLI_g_stSpriteGenSide;
 
 /* 0x114330 : axes d'un sprite posé sur une face : hauteur = normale × xSizeY, largeur = normale ^ (axe -Z de la
- * matrice), normée, × xSizeX */
+ * matrice), normée, × xSizeX
+ * EN: axes of a sprite laid on a face: height = normal × xSizeY, width = normal ^ (matrix -Z
+ * axis), normalized, × xSizeX */
 void GLI_v_CalculateVectorsFor3DSpriteGen(MAT_tdstTransformation *p_stMatrix, J_ParticleSprite *p_stSprite,
                                           float xSizeX, float xSizeY)
 {
@@ -3700,15 +4037,18 @@ void GLI_v_CalculateVectorsFor3DSpriteGen(MAT_tdstTransformation *p_stMatrix, J_
     GLI_g_stSpriteGenUp.xZ = GLI_g_stSpriteGenUp.xZ * xSizeY;
 }
 
-/* ---- envoi d'un jeu visuel (niveau de détail choisi d'après la distance) ---- */
+/* ---- envoi d'un jeu visuel (niveau de détail choisi d'après la distance) ----
+ * EN: ---- sending a visual set (level of detail chosen according to distance) ---- */
 
-#define GLI_C_xFogTestMinFar 50000.0f        /* brouillard plus proche : le jeu à un seul niveau est testé aussi */
+#define GLI_C_xFogTestMinFar 50000.0f        /* brouillard plus proche : le jeu à un seul niveau est testé aussi
+                                              * EN: closer fog: the single-level set is tested too */
 
 ubiS16 ISI_fn_xGetNbLOD(void *hISI);
 void *ISI_fn_dGetVertexRLILOD(void *hISI, ubiS16 xLOD);
 void *ISI_fn_dGetVertexRLILODLightMapU(void *hISI, ubiS16 xLOD);
 
-/* Distance du centre (repère de la pile de matrices) à l'origine */
+/* Distance du centre (repère de la pile de matrices) à l'origine
+ * EN: Distance from the center (matrix stack frame) to the origin */
 static MTH_tdxReal GLI_fn_xDistanceInStack(MTH3D_tdstVector *p_stCenter)
 {
     MTH3D_tdstVector stPoint;
@@ -3717,7 +4057,7 @@ static MTH_tdxReal GLI_fn_xDistanceInStack(MTH3D_tdstVector *p_stCenter)
     return (MTH_tdxReal)sqrt(stPoint.xZ * stPoint.xZ + (stPoint.xX * stPoint.xX + stPoint.xY * stPoint.xY));
 }
 
-/* Distance du centre à la caméra de la fenêtre */
+/* Distance du centre à la caméra de la fenêtre | EN: Distance from the center to the window camera */
 static MTH_tdxReal GLI_fn_xDistanceToCamera(GLD_tdstViewportAttributes *p_stVpt, MTH3D_tdstVector *p_stCenter)
 {
     MTH3D_tdstVector stPoint;
@@ -3727,7 +4067,8 @@ static MTH_tdxReal GLI_fn_xDistanceToCamera(GLD_tdstViewportAttributes *p_stVpt,
     return (MTH_tdxReal)sqrt(stPoint.xZ * stPoint.xZ + (stPoint.xX * stPoint.xX + stPoint.xY * stPoint.xY));
 }
 
-/* Niveau de détail d'une distance : dernier niveau dont le seuil suivant ne la dépasse pas */
+/* Niveau de détail d'une distance : dernier niveau dont le seuil suivant ne la dépasse pas
+ * EN: Level of detail for a distance: last level whose next threshold does not exceed it */
 static ubiS16 GLI_fn_xLodForDistance(GEO_tdstVisualSet *p_stVS, MTH_tdxReal xDistance)
 {
     ubiS16 xLod = 0;
@@ -3737,7 +4078,8 @@ static ubiS16 GLI_fn_xLodForDistance(GEO_tdstVisualSet *p_stVS, MTH_tdxReal xDis
     return xLod;
 }
 
-/* Brouillard actif avec des paramètres ? (*p_p_stFog reçoit les paramètres) */
+/* Brouillard actif avec des paramètres ? (*p_p_stFog reçoit les paramètres)
+ * EN: Fog active with parameters? (*p_p_stFog receives the parameters) */
 static ACP_tdxBool GLI_fn_bFogParams(tdstFogParams **p_p_stFog)
 {
     if (GLI_BIG_GLOBALS->bFogIsOn == 0)
@@ -3747,7 +4089,9 @@ static ACP_tdxBool GLI_fn_bFogParams(tdstFogParams **p_p_stFog)
 }
 
 /* Choix du niveau de détail commun aux envois avec brouillard : -1 si le jeu est au-delà du brouillard. Un jeu à un
- * seul niveau n'est testé que si le brouillard est plus proche que 50000. */
+ * seul niveau n'est testé que si le brouillard est plus proche que 50000.
+ * EN: Level of detail choice common to sends with fog: -1 if the set is beyond the fog. A single-level
+ * set is only tested if the fog is closer than 50000. */
 static ubiS16 GLI_fn_xLodWithFog(GLD_tdstViewportAttributes *p_stVpt, GEO_tdstVisualSet *p_stVS,
                                  MTH3D_tdstVector *p_stCenter)
 {
@@ -3767,7 +4111,8 @@ static ubiS16 GLI_fn_xLodWithFog(GLD_tdstViewportAttributes *p_stVpt, GEO_tdstVi
     return GLI_fn_xLodForDistance(p_stVS, xDistance);
 }
 
-/* 0x12c1b0 : jeu visuel sans niveaux de détail particuliers (xType nul) : niveau d'après la distance, sans RLI */
+/* 0x12c1b0 : jeu visuel sans niveaux de détail particuliers (xType nul) : niveau d'après la distance, sans RLI
+ * EN: visual set without particular levels of detail (zero xType): level according to distance, without RLI */
 void GLI_lSendVisualSetToViewport2(GLD_tdstViewportAttributes *p_stVpt, GEO_tdstVisualSet *p_stVS,
                                    MTH3D_tdstVector *p_stCenter, ubiS32 lDrawMask)
 {
@@ -3784,7 +4129,8 @@ void GLI_lSendVisualSetToViewport2(GLD_tdstViewportAttributes *p_stVpt, GEO_tdst
         GLI_xSendObjectToViewportWithLights(p_stVpt, p_stObj, lDrawMask);
 }
 
-/* 0x12c330 : même chose, distance prise à la caméra, rien au-delà du brouillard ; xUnused ignoré */
+/* 0x12c330 : même chose, distance prise à la caméra, rien au-delà du brouillard ; xUnused ignoré
+ * EN: same thing, distance taken to the camera, nothing beyond the fog; xUnused ignored */
 void GLI_lSendVisualSetToViewportBV2(GLD_tdstViewportAttributes *p_stVpt, GEO_tdstVisualSet *p_stVS,
                                      MTH3D_tdstVector *p_stCenter, MTH_tdxReal xUnused, ubiS32 lDrawMask)
 {
@@ -3802,7 +4148,8 @@ void GLI_lSendVisualSetToViewportBV2(GLD_tdstViewportAttributes *p_stVpt, GEO_td
         GLI_xSendObjectToViewportWithLights(p_stVpt, p_stObj, lDrawMask);
 }
 
-/* Éclairage précalculé du niveau xLod (s'il existe dans l'ISI) pour le prochain objet */
+/* Éclairage précalculé du niveau xLod (s'il existe dans l'ISI) pour le prochain objet
+ * EN: Precomputed lighting of level xLod (if it exists in the ISI) for the next object */
 static void GLI_fn_vSetRLIOfLod(void *hISI, GEO_tdstVisualSet *p_stVS, ubiS16 xLod)
 {
     if (hISI == NULL || xLod > ISI_fn_xGetNbLOD(hISI))
@@ -3812,7 +4159,8 @@ static void GLI_fn_vSetRLIOfLod(void *hISI, GEO_tdstVisualSet *p_stVS, ubiS16 xL
     GLI_xSetRLILightMapUForNextObjectToDraw((MTH_tdxReal *)ISI_fn_dGetVertexRLILODLightMapU(hISI, xLod));
 }
 
-/* 0x12c790 : comme GLI_lSendVisualSetToViewportBV2, avec l'éclairage précalculé hISI */
+/* 0x12c790 : comme GLI_lSendVisualSetToViewportBV2, avec l'éclairage précalculé hISI
+ * EN: like GLI_lSendVisualSetToViewportBV2, with the precomputed lighting hISI */
 void GLI_lSendVisualSetToViewportWithRLI2(GLD_tdstViewportAttributes *p_stVpt, GEO_tdstVisualSet *p_stVS,
                                           MTH3D_tdstVector *p_stCenter, ubiS32 lDrawMask, void *hISI)
 {
@@ -3830,7 +4178,7 @@ void GLI_lSendVisualSetToViewportWithRLI2(GLD_tdstViewportAttributes *p_stVpt, G
         GLI_xSendObjectToViewportWithLights(p_stVpt, p_stObj, lDrawMask);
 }
 
-/* 0x12c530 : même chose, avec des drapeaux d'affichage */
+/* 0x12c530 : même chose, avec des drapeaux d'affichage | EN: same thing, with display flags */
 void GLI_lSendVisualSetToViewportWithRLI2Flag(GLD_tdstViewportAttributes *p_stVpt, GEO_tdstVisualSet *p_stVS,
                                               MTH3D_tdstVector *p_stCenter, ubiS32 lDrawMask, void *hISI,
                                               ubiU32 ulFlags)
@@ -3849,14 +4197,16 @@ void GLI_lSendVisualSetToViewportWithRLI2Flag(GLD_tdstViewportAttributes *p_stVp
         GLI_xSendObjectToViewportWithLightsFlag(p_stVpt, p_stObj, lDrawMask, ulFlags);
 }
 
-/* ---- taille d'une texture ---- */
+/* ---- taille d'une texture ---- | EN: ---- size of a texture ---- */
 
-#define GLI_C_ulTexFormatPaletted 8          /* 1 octet par pixel */
+#define GLI_C_ulTexFormatPaletted 8          /* 1 octet par pixel | EN: 1 byte per pixel */
 
 void Erm_fn_v_PrintErrMsg(char *szMessage, char *szName);
 
 /* 0xfdf20 : taille en mémoire de la texture dans le format ulFormat (8 : palette, 1 octet par pixel ; 1888, 8888,
- * 4444, 1555, 888, 565 : 2 octets ; autre : message d'erreur, 0 octet) */
+ * 4444, 1555, 888, 565 : 2 octets ; autre : message d'erreur, 0 octet)
+ * EN: in-memory size of the texture in format ulFormat (8: palette, 1 byte per pixel; 1888, 8888,
+ * 4444, 1555, 888, 565: 2 bytes; other: error message, 0 bytes) */
 ubiS32 GLI_DRV_lGetTextureSize(GLI_tdstTexture *p_stTexture, ubiU32 ulFormat)
 {
     ubiS8 cBytesPerPixel = 0;
@@ -3880,7 +4230,9 @@ ubiS32 GLI_DRV_lGetTextureSize(GLI_tdstTexture *p_stTexture, ubiU32 ulFormat)
 }
 
 /* 0x111bf0 : axes d'une goutte de pluie : hauteur = direction normée × xSizeY, largeur = direction ^ (axe -Z de la
- * matrice), normée, × xSizeX ; xUnused ignoré */
+ * matrice), normée, × xSizeX ; xUnused ignoré
+ * EN: axes of a raindrop: height = normalized direction × xSizeY, width = direction ^ (matrix -Z
+ * axis), normalized, × xSizeX; xUnused ignored */
 void GLI_v_CalculateVectorsFor3DRain(MAT_tdstTransformation *p_stMatrix, float *p_xDirection, float xSizeX,
                                      float xSizeY, float xUnused)
 {

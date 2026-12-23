@@ -2,6 +2,10 @@
  * sct_mirror.c — module SCT : envoi du secteur courant au viewport avec ses miroirs (reflet par caméra
  * symétrique) et ses portails à caméra (vue d'une autre caméra, éventuellement rendue dans une texture).
  * Globales : src/sct/globals.tsv.
+ *
+ * EN: sct_mirror.c — SCT module: sending the current sector to the viewport with its mirrors (reflection by
+ * mirrored camera) and its camera portals (view from another camera, possibly rendered into a texture).
+ * Globals: src/sct/globals.tsv.
  */
 #include "sct.h"
 #include "../platform/r3_port.h"
@@ -21,7 +25,7 @@ extern MTH_tdxReal SECT_g_xForcedFogInfinite;
 extern GEO_tdstColor SECT_g_stForcedFogColor;
 extern GLI_tdstInternalGlobalValues *GLI_BIG_GLOBALS;
 
-/* --- fonctions d'autres modules --- */
+/* --- fonctions d'autres modules --- | EN: --- functions of other modules --- */
 HIE_tdstSuperObject *CAM_fn_hGetActiveCamera(ubiS32 lViewport);
 void GEO_fn_vComputeCameraParametersForCulling(GLD_tdstViewportAttributes *p_stVpt, MTH_tdxReal xZFar);
 void GLI_vSetFog2(float xBlendNear, float xDistanceA, float xBlendFar, float xDistanceB, float xFarDistance,
@@ -58,19 +62,30 @@ GLI_tdstMaterial *GEO_hGetVisualMaterialOfGeometricObjectElement(GEO_tdstGeometr
 void fn_vSendOneModuleToViewPort(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSuperObject *hSO, ubiS32 lDrawMask);
 
 #define SCT_C_wMaxMirrors 6
-#define SCT_C_wNbReflectedMirrors 1          /* seul le premier miroir trouvé est rendu par reflet */
-#define SCT_C_wMaxPortalPoints 12            /* points de l'objet d'un portail à caméra (triangles indexés) */
-#define SCT_C_ulSFXMirror 0x8                /* GLI_BIG_GLOBALS : bit des options et des capacités d'effets */
-#define SCT_C_ulCustomBitRenderToTexture 0x4 /* portail à caméra rendu dans une texture (supposé) */
-#define SCT_C_lMirrorDrawMaskDelta 0x2100000 /* retranché du masque d'affichage pour le secteur vu dans un miroir */
-#define SCT_C_lPortalDrawMaskDelta 0x100000  /* … pour le secteur vu par un portail */
-#define SCT_C_lDrawMaskNoMirrorObject 0x08000000 /* retiré du masque pour afficher l'objet du miroir */
-#define SCT_C_lTextureOpRendering 2          /* opération de texture pendant le rendu dans une texture (supposé) */
+#define SCT_C_wNbReflectedMirrors 1          /* seul le premier miroir trouvé est rendu par reflet
+                                              * EN: only the first mirror found is rendered by reflection */
+#define SCT_C_wMaxPortalPoints 12            /* points de l'objet d'un portail à caméra (triangles indexés)
+                                              * EN: points of the object of a camera portal (indexed triangles) */
+#define SCT_C_ulSFXMirror 0x8                /* GLI_BIG_GLOBALS : bit des options et des capacités d'effets
+                                              * EN: GLI_BIG_GLOBALS: bit of the effect options and capabilities */
+#define SCT_C_ulCustomBitRenderToTexture 0x4 /* portail à caméra rendu dans une texture (supposé)
+                                              * EN: camera portal rendered into a texture (assumed) */
+#define SCT_C_lMirrorDrawMaskDelta 0x2100000 /* retranché du masque d'affichage pour le secteur vu dans un miroir
+                                              * EN: subtracted from the display mask for the sector seen in a mirror */
+#define SCT_C_lPortalDrawMaskDelta 0x100000  /* … pour le secteur vu par un portail
+                                              * EN: … for the sector seen through a portal */
+#define SCT_C_lDrawMaskNoMirrorObject 0x08000000 /* retiré du masque pour afficher l'objet du miroir
+                                                  * EN: removed from the mask to display the mirror's object */
+#define SCT_C_lTextureOpRendering 2          /* opération de texture pendant le rendu dans une texture (supposé)
+                                              * EN: texture operation during rendering into a texture (assumed) */
 #define SCT_C_ulClipMax 0x10000
 
 #ifdef R3_NATIVE
 /* Portage : reflets flous de la Xbox (port/glue/d3d8.c, XboxMirrorBlur) : le secteur vu dans le miroir est dessiné
- * dans une image à part, recopiée floue avant l'effacement du z ; sans le réglage, rien ne change */
+ * dans une image à part, recopiée floue avant l'effacement du z ; sans le réglage, rien ne change
+ * EN: Port: blurred reflections of the Xbox (port/glue/d3d8.c, XboxMirrorBlur): the sector seen in the mirror
+ * is drawn into a separate image, copied back blurred before the z clear; without the setting, nothing
+ * changes */
 void R3D_vMirrorBegin(void);
 void R3D_vMirrorEnd(void);
 #define SCT_M_vMirrorBegin() R3D_vMirrorBegin()
@@ -80,7 +95,8 @@ void R3D_vMirrorEnd(void);
 #define SCT_M_vMirrorEnd()
 #endif
 
-/* Normalise un vecteur (somme z² + (x² + y²), racine en double) */
+/* Normalise un vecteur (somme z² + (x² + y²), racine en double)
+ * EN: Normalizes a vector (sum z² + (x² + y²), square root in double) */
 static void SCT_fn_vNormalize(MTH3D_tdstVector *p_stV)
 {
     MTH_tdxReal xY2 = p_stV->xY * p_stV->xY;
@@ -93,7 +109,8 @@ static void SCT_fn_vNormalize(MTH3D_tdstVector *p_stV)
     p_stV->xZ = xInv * p_stV->xZ;
 }
 
-/* Remet la caméra hCamera en p_stPos avec les axes p_stI, p_stJ, p_stK, puis actualise le viewport 0 */
+/* Remet la caméra hCamera en p_stPos avec les axes p_stI, p_stJ, p_stK, puis actualise le viewport 0
+ * EN: Puts camera hCamera back at p_stPos with axes p_stI, p_stJ, p_stK, then updates viewport 0 */
 static void SCT_fn_vPlaceCamera(HIE_tdstSuperObject *hCamera, MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xZ,
                                 MTH3D_tdstVector *p_stI, MTH3D_tdstVector *p_stJ, MTH3D_tdstVector *p_stK,
                                 GLD_tdstViewportAttributes *p_stVpt)
@@ -115,7 +132,9 @@ static void SCT_fn_vPlaceCamera(HIE_tdstSuperObject *hCamera, MTH_tdxReal xX, MT
 }
 
 /* Portail à caméra sans rendu dans une texture : repère du portail (arête de ses deux premiers points triés,
- * normale de l'objet), position et axes de la caméra vue à travers le portail (p_stPos, p_stI/J/K) */
+ * normale de l'objet), position et axes de la caméra vue à travers le portail (p_stPos, p_stI/J/K)
+ * EN: Camera portal without rendering into a texture: frame of the portal (edge of its first two sorted points,
+ * object normal), position and axes of the camera seen through the portal (p_stPos, p_stI/J/K) */
 static void SCT_fn_vComputePortalView(GEO_tdstGeometricObject *p_stGeo, HIE_tdstSuperObject *hPortalCamera,
                                       MAT_tdstTransformation *p_stCameraMatrix, MTH3D_tdstVector *p_stCameraI,
                                       MTH3D_tdstVector *p_stSavedPos, MTH3D_tdstVector *p_stPos,
@@ -146,7 +165,7 @@ static void SCT_fn_vComputePortalView(GEO_tdstGeometricObject *p_stGeo, HIE_tdst
     }
     qsort(a_stPoints, (R3_size_t)wNbPoints, sizeof(MTH3D_tdstVector), fn_iZCompare);
 
-    /* arête orientée vers l'axe I de la caméra */
+    /* arête orientée vers l'axe I de la caméra | EN: edge oriented toward the camera's I axis */
     stEdge.xX = a_stPoints[1].xX - a_stPoints[0].xX;
     stEdge.xY = a_stPoints[1].xY - a_stPoints[0].xY;
     stEdge.xZ = a_stPoints[1].xZ - a_stPoints[0].xZ;
@@ -166,7 +185,8 @@ static void SCT_fn_vComputePortalView(GEO_tdstGeometricObject *p_stGeo, HIE_tdst
     MAT_fn_vSetRotationVectors(&stPortal, &stEdge, &stNormal, &stCross);
     if (stPortal.eType == 1)
         stPortal.eType = 2;
-    /* origine du repère : le premier point si l'arête n'a pas été retournée, sinon le second */
+    /* origine du repère : le premier point si l'arête n'a pas été retournée, sinon le second
+     * EN: origin of the frame: the first point if the edge was not flipped, otherwise the second */
     stPortal.stTransformMatrix.stCol_3.xX = (xDot < 0.0f) ? a_stPoints[0].xX : a_stPoints[1].xX;
     stPortal.stTransformMatrix.stCol_3.xZ = (xDot < 0.0f) ? a_stPoints[0].xZ : a_stPoints[1].xZ;
     stPortal.stTransformMatrix.stCol_3.xY = (xDot < 0.0f) ? a_stPoints[0].xY : a_stPoints[1].xY;
@@ -190,7 +210,9 @@ static void SCT_fn_vComputePortalView(GEO_tdstGeometricObject *p_stGeo, HIE_tdst
 }
 
 /* Affiche l'objet du miroir j (après le rendu du reflet) ; avec rendu dans une texture, la texture de rendu
- * remplace un temps celle du premier matériau de l'objet du portail hIPO */
+ * remplace un temps celle du premier matériau de l'objet du portail hIPO
+ * EN: Displays the object of mirror j (after rendering the reflection); with rendering into a texture, the
+ * render texture temporarily replaces that of the first material of the object of portal hIPO */
 static void SCT_fn_vSendMirrorObject(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSuperObject *hMirror,
                                      HIE_tdstSuperObject *hSector, void *hIPO, ubiU8 bRenderToTexture,
                                      ubiS32 lDrawMask)
@@ -232,7 +254,10 @@ static void SCT_fn_vSendMirrorObject(GLD_tdstViewportAttributes *p_stVpt, HIE_td
 }
 
 /* 0x167330 — envoie au viewport le secteur hSector vu de p_stCameraPos, précédé du reflet du premier miroir
- * visible (caméra symétrique) ou de la vue d'un portail à caméra ; les objets miroirs sont affichés ensuite */
+ * visible (caméra symétrique) ou de la vue d'un portail à caméra ; les objets miroirs sont affichés ensuite
+ * EN: sends to the viewport sector hSector seen from p_stCameraPos, preceded by the reflection of the first
+ * visible mirror (mirrored camera) or the view of a camera portal; the mirror objects are displayed
+ * afterwards */
 void SCT_fn_vSendSectorWhereIAmToViewportWithMirror(MTH3D_tdstVector *p_stCameraPos, ubiS16 swDevice,
                                                     ubiS16 swViewport, GLD_tdstViewportAttributes *p_stVpt,
                                                     HIE_tdstSuperObject *hSector, ubiS32 lDrawMask)
@@ -299,7 +324,7 @@ void SCT_fn_vSendSectorWhereIAmToViewportWithMirror(MTH3D_tdstVector *p_stCamera
             if ((GLI_BIG_GLOBALS->ulSFXCaps & SCT_C_ulSFXMirror) != SCT_C_ulSFXMirror)
                 break;
 
-            /* plan du miroir : point et normale, côté de la caméra */
+            /* plan du miroir : point et normale, côté de la caméra | EN: mirror plane: point and normal, camera side */
             a_bVisible[w] = 1;
             a_pMirrorMatrix[w] = a_hMirrorSO[w]->hGlobalMatrix;
             GEO_vGetPointOfObject(a_hMirrorGeo[w], &stPoint, 0);
@@ -320,7 +345,7 @@ void SCT_fn_vSendSectorWhereIAmToViewportWithMirror(MTH3D_tdstVector *p_stCamera
             hIPO = a_hMirrorSO[w]->hLinkedObject;
             hPortalCamera = (HIE_tdstSuperObject *)fn_hGetPortalCamera(hIPO);
             if (hPortalCamera == NULL) {
-                /* miroir : caméra symétrique par rapport au plan */
+                /* miroir : caméra symétrique par rapport au plan | EN: mirror: camera mirrored about the plane */
                 GLI_xGetViewportCamera(swDevice, swViewport, &p_stViewportCamera);
                 GLI_vCopyCamera(&stCamera, p_stViewportCamera);
                 GLI_vCopyCamera(&stSavedCamera, p_stViewportCamera);
@@ -358,7 +383,8 @@ void SCT_fn_vSendSectorWhereIAmToViewportWithMirror(MTH3D_tdstVector *p_stCamera
                     GLI_g_bDrawTransparentSpritesNow = 0;
                 }
             } else {
-                /* portail à caméra : la caméra active est déplacée le temps du rendu */
+                /* portail à caméra : la caméra active est déplacée le temps du rendu
+                 * EN: camera portal: the active camera is moved for the time of the rendering */
                 bRenderToTexture = (fn_ulStandardGameGetCustomBitsSO(hPortalCamera) & SCT_C_ulCustomBitRenderToTexture) != 0;
                 GLI_xGetViewportCamera(swDevice, swViewport, &p_stViewportCamera);
                 p_stCameraMatrix = hCamera->hGlobalMatrix;
@@ -405,7 +431,8 @@ void SCT_fn_vSendSectorWhereIAmToViewportWithMirror(MTH3D_tdstVector *p_stCamera
 
             if (a_bVisible[w] == 0)
                 continue;
-            /* union des rectangles de découpe (calculée mais jamais utilisée), puis rectangle d'origine */
+            /* union des rectangles de découpe (calculée mais jamais utilisée), puis rectangle d'origine
+             * EN: union of the clipping rectangles (computed but never used), then original rectangle */
             if (ulMinRight > p_stVpt->ulClipRightInPix)
                 ulMinRight = p_stVpt->ulClipRightInPix;
             if (ulMinLeft > p_stVpt->ulClipLeftInPix)
@@ -438,7 +465,7 @@ void SCT_fn_vSendSectorWhereIAmToViewportWithMirror(MTH3D_tdstVector *p_stCamera
             }
         }
 
-        /* objets des miroirs */
+        /* objets des miroirs | EN: mirror objects */
         for (w = 0; w < wNbMirrors; w++) {
             if (a_bNoReflection[w] == 0)
                 SCT_fn_vSendMirrorObject(p_stVpt, a_hMirrorSO[w], a_hMirrorSector[w], hIPO, bRenderToTexture,

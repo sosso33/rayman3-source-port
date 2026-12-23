@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
 """Plan de capture : affecte chaque fonction de v9_reste.txt à une étape (ou à une raison d'inatteignabilité),
 à partir d'analyse.json (graphe d'appels), usage2.json / ai_usage.json (identifiants de l'IA par niveau),
-ago_types.json (types de particules par niveau) et de règles écrites à la main (ci-dessous). Écrit plan.json."""
+ago_types.json (types de particules par niveau) et de règles écrites à la main (ci-dessous). Écrit plan.json.
+
+EN: Capture plan: assigns each function of v9_reste.txt to a step (or to a reason for unreachability), from
+analyse.json (call graph), usage2.json / ai_usage.json (AI identifiers per level), ago_types.json (particle
+types per level) and hand-written rules (below). Writes plan.json."""
 import json, os
 from collections import defaultdict, Counter
 HERE = os.path.dirname(os.path.abspath(__file__))
 A = json.load(open(HERE + '/analyse.json'))
-LV = json.load(open('/Volumes/Crucial_X8/decomp/rayman3/recomp/build/levels_for_capture.json'))
+LV = json.load(open(os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../build/levels_for_capture.json'))))
 ORDER = LV['ordre']
 WORLD = LV['monde']
 
 # ---------------------------------------------------------------- étapes (moteur et menus)
 # statut : E = établi (code lu / données relevées), S = supposé
+# EN: ---------------------------------------------------------------- steps (engine and menus)
+# status: E = established (code read / data observed), S = assumed
 STEPS = {
  'M01': ('Quitter le jeu par le menu, capture armée jusqu\'à la fin du processus',
          'Menu pause > Quitter, puis menu principal > Quitter ; ne pas tuer rppc avant la fin.', 'E'),
@@ -80,10 +86,12 @@ INAT = {
             'par le pilote son du portage',
 }
 # statut des raisons d'inatteignabilité
+# EN: status of the reasons for unreachability
 INAT_ST = {'I-IA': 'E', 'I-DEMO': 'E', 'I-DEBUG': 'S', 'I-NONBIN': 'S', 'I-NEVERSET': 'E', 'I-FORMAT': 'S',
            'I-ERR': 'S', 'I-SND3D': 'S', 'I-IPT': 'S'}
 
 # ---------------------------------------------------------------- règles par nom (ou par décalage)
+# EN: ---------------------------------------------------------------- rules by name (or by offset)
 N = {}
 def put(code, *names):
     for n in names:
@@ -233,6 +241,7 @@ put('I-SND3D', 'fn_rGetMicroTangentZ', 'fn_rGetMicroTangentY', 'fn_rGetMicroTang
     'fn_vDynamSetUsedMechanics')
 put('M15', 'HMU_fn_p_vSndRealloc', 'HMU_fn_p_vRealloc', 'fn_p_vGenRealloc', 'fn_p_vStaRealloc', 'fn_p_vDynRealloc')
 # règles par décalage (doublons de nom ; copies d'accesseurs)
+# EN: rules by offset (duplicate names; copies of accessors)
 O = {}
 for o in ('0x3a310', '0x3a350', '0x3a3b0'):
     O[o] = 'I-NEVERSET'
@@ -246,11 +255,13 @@ O['0xffd80'] = 'M18'        # GLI_vRemoveLights <- GAM_MultiVP_fn_bWriteFrameToV
 O['0x100110'] = 'M12'       # GLI_vRemoveLights <- SCT_fn_vSendSectorWhereIAmToViewportWithMirror
 
 # particules : type -> niveaux où l'IA crée ce type en constante (ago_types.json)
+# EN: particles: type -> levels where the AI creates this type as a constant (ago_types.json)
 AGO = json.load(open(HERE + '/ago_types.json'))
 def ago_levels(t):
     return sorted(AGO.get(f'653:{t}', {}))
 
 # ---------------------------------------------------------------- affectation
+# EN: ---------------------------------------------------------------- assignment
 plan = []
 for x in A:
     name, off = x['name'], hex(int(x['off'], 16))
@@ -284,13 +295,15 @@ for x in A:
     plan.append(rec)
 
 # ---------------------------------------------------------------- IA : couverture gloutonne par niveau
+# EN: ---------------------------------------------------------------- AI: greedy coverage per level
 ia = [r for r in plan if r['step'] == 'IA']
 def cand(r):
-    """identifiants candidats : ceux jamais vus exécutés s'il y en a, sinon tous"""
+    """identifiants candidats : ceux jamais vus exécutés s'il y en a, sinon tous
+    EN: candidate identifiers: those never seen executed if any, otherwise all"""
     ids = r['ai']
     un = {k: v for k, v in ids.items() if not v['seen']}
     return un or ids
-lvl_of = defaultdict(set)    # niveau -> fonctions couvertes
+lvl_of = defaultdict(set)    # niveau -> fonctions couvertes | EN: level -> covered functions
 for r in ia:
     for k, v in cand(r).items():
         for l in v['levels']:

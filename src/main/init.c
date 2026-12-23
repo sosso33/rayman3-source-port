@@ -1,10 +1,13 @@
 /*
  * init.c — initialisations du moteur (EngMain) : textes localisés des messages système.
  * Globales : src/main/globals.tsv.
+ * EN: init.c — engine initializations (EngMain): localized texts of the system messages.
+ * Globals: src/main/globals.tsv.
  */
 #include "main.h"
 
-#define C_lTextLocalizationBase 130           /* M2D_g_a_lTextHandles : premier texte localisé (supposé) */
+#define C_lTextLocalizationBase 130           /* M2D_g_a_lTextHandles : premier texte localisé (supposé)
+                                               * EN: M2D_g_a_lTextHandles: first localized text (assumed) */
 
 extern ubiS32 M2D_g_a_lTextHandles[];
 extern char GAM_g_szLocalizedText1[];
@@ -18,7 +21,9 @@ extern char GAM_g_szLocalizedText7[];
 char *FON_fn_szGetTextPointerForHandle(ubiS32 hText);
 
 /* 0x15e690 — copie les textes localisés des messages système, si le texte témoin vaut « AA » ; sinon les textes 4
- * à 7 sont vidés */
+ * à 7 sont vidés
+ * EN: copies the localized texts of the system messages, if the marker text is "AA"; otherwise texts 4
+ * to 7 are emptied */
 void fn_vInitTextForLocalization(void)
 {
     ubiS32 hText = M2D_g_a_lTextHandles[C_lTextLocalizationBase] + 1;

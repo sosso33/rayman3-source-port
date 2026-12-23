@@ -1,8 +1,8 @@
 import sys,json,pickle,glob,os,re,struct
-sys.path.insert(0,'/Volumes/Crucial_X8/decomp/rayman3/recomp/tools')
+sys.path.insert(0,os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../tools')))
 import difftest as dt
 from pefreloc import Pef
-p=Pef('/Volumes/Crucial_X8/decomp/rayman3/recomp/../mac/fragments/00_Rayman_3.pef')
+p=Pef(os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../mac/fragments/00_Rayman_3.pef')))
 G=pickle.load(open('graph.pkl','rb'))
 BASE=0x0100e4c0
 cap=set()

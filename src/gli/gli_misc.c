@@ -2,24 +2,30 @@
  * gli_misc.c — module GLI, lot affsys : adaptation d'une caméra à sa fenêtre de rendu (projection, plans de
  * découpe), textures animées et défilement des coordonnées de texture.
  * Globales : src/gli/globals.tsv.
+ *
+ * EN: gli_misc.c — GLI module, affsys batch: fitting a camera to its rendering window (projection, clipping
+ * planes), animated textures and texture coordinate scrolling.
+ * Globals: src/gli/globals.tsv.
  */
 #include "gli.h"
 #include "gli_dx8.h"
 #include "../platform/r3_port.h"
 
-/* ==== Caméra ======================================================================================== */
+/* ==== Caméra ========================================================================================
+ * EN: ==== Camera ======================================================================================== */
 
 #define GLI_C_xHalf 0.5f
-#define GLI_C_xReferenceRatio 0.75f          /* rapport hauteur / largeur de référence (4/3) */
-#define GLI_C_lPerspectiveMode GLI_C_lPerspectiveCameraBis   /* seul mode traité (103) */
+#define GLI_C_xReferenceRatio 0.75f          /* rapport hauteur / largeur de référence (4/3)
+                                              * EN: reference height / width ratio (4/3) */
+#define GLI_C_lPerspectiveMode GLI_C_lPerspectiveCameraBis   /* seul mode traité (103) | EN: only mode handled (103) */
 
-/* 1 / tan(xAngle / 2), en double précision puis arrondi */
+/* 1 / tan(xAngle / 2), en double précision puis arrondi | EN: 1 / tan(xAngle / 2), in double precision then rounded */
 static float GLI_fn_xCotHalf(float xAngle)
 {
     return (float)(1.0 / tan((double)(GLI_C_xHalf * xAngle)));
 }
 
-/* Inverse de la norme du vecteur (xA, b), b² donné */
+/* Inverse de la norme du vecteur (xA, b), b² donné | EN: Inverse of the norm of the vector (xA, b), b² given */
 static float GLI_fn_xInvNorm(float xA, float xBSquare)
 {
     return 1.0f / (float)sqrt(R3_FMA(xA, xA, xBSquare));
@@ -29,11 +35,16 @@ static float GLI_fn_xInvNorm(float xA, float xBSquare)
  * projection d'après les ouvertures et le rapport hauteur / largeur (référence 0,75), distance de l'écran,
  * échelles, et les quatre plans de découpe (normales unitaires, distances nulles) d'après le rectangle de
  * découpe. Le résultat n'a pas de sens : c'est la valeur laissée dans r3 par l'original (hauteur de la fenêtre,
- * ou dernière différence calculée avant l'appel de sqrt) */
+ * ou dernière différence calculée avant l'appel de sqrt)
+ *
+ * EN: fit the camera to the window: screen center; perspective camera (mode 103): projection ratios
+ * from the openings and the height / width ratio (reference 0.75), screen distance, scales, and the four
+ * clipping planes (unit normals, zero distances) from the clipping rectangle. The result is meaningless: it
+ * is the value left in r3 by the original (window height, or last difference computed before the sqrt call) */
 ubiS32 GLI_xAdjustCameraToViewport2(GLD_tdstDeviceAttributes *p_stDev, GLD_tdstViewportAttributes *p_stVpt,
                                     GLI_tdstCamera *p_stCam)
 {
-    /* lus avant la première écriture, comme l'original */
+    /* lus avant la première écriture, comme l'original | EN: read before the first write, like the original */
     float xWidth = (float)p_stVpt->ulWidth;
     float xLeft = (float)p_stVpt->lLeft;
     float xHeight = (float)p_stVpt->ulHeight;
@@ -50,7 +61,7 @@ ubiS32 GLI_xAdjustCameraToViewport2(GLD_tdstDeviceAttributes *p_stDev, GLD_tdstV
     if (p_stCam->lCameraMode != GLI_C_lPerspectiveMode)
         return (ubiS32)p_stVpt->ulHeight;
 
-    /* rapports de projection */
+    /* rapports de projection | EN: projection ratios */
     if (!(xRatio < GLI_C_xReferenceRatio)) {
         p_stCam->xXProjectionRatio = GLI_fn_xCotHalf(p_stCam->xAlphaX);
         p_stCam->xYProjectionRatio = (GLI_C_xReferenceRatio * GLI_fn_xCotHalf(p_stCam->xAlphaY)) / xRatio;
@@ -62,7 +73,7 @@ ubiS32 GLI_xAdjustCameraToViewport2(GLD_tdstDeviceAttributes *p_stDev, GLD_tdstV
     p_stCam->stScale.xX = -(1.0f / p_stDev->xPixelRatioX);
     p_stCam->stScale.xY = -(xHeight / ((2.0f * p_stCam->xScreen) / p_stCam->xYProjectionRatio));
 
-    /* plans gauche et droit */
+    /* plans gauche et droit | EN: left and right planes */
     xSide = (float)(ubiS32)(p_stVpt->ulClipBottomInPix - p_stVpt->lLeft - (p_stVpt->ulWidth >> 1));
     xHalfSize = (float)(p_stVpt->ulWidth >> 1);
     if (!(xRatio < GLI_C_xReferenceRatio))
@@ -81,7 +92,7 @@ ubiS32 GLI_xAdjustCameraToViewport2(GLD_tdstDeviceAttributes *p_stDev, GLD_tdstV
     p_stCam->stNormPlaneRight.xY = 0.0f;
     p_stCam->stNormPlaneRight.xZ = -xSide * xInv;
 
-    /* plans bas et haut */
+    /* plans bas et haut | EN: bottom and top planes */
     xSide = (float)(ubiS32)(p_stVpt->ulClipTopInPix - p_stVpt->lTop - (p_stVpt->ulHeight >> 1));
     xHalfSize = (float)(p_stVpt->ulHeight >> 1);
     if (!(xRatio < GLI_C_xReferenceRatio))
@@ -107,7 +118,8 @@ ubiS32 GLI_xAdjustCameraToViewport2(GLD_tdstDeviceAttributes *p_stDev, GLD_tdstV
     return lLastDifference;
 }
 
-/* ==== Textures animées ================================================================================ */
+/* ==== Textures animées ================================================================================
+ * EN: ==== Animated textures =============================================================================== */
 
 extern ubiU32 GLI_g_ulCyclingTexturesFrame;
 extern MTH_tdxReal GLI_g_xCyclingTexturesTime;
@@ -118,12 +130,15 @@ extern ubiU8 GLI_g_bDrawingWorldSprite;
 extern ubiU8 GLI_g_bWorldSpriteFlag;
 extern ubiU8 GLI_g_ucWorldSpriteResult;
 
-#define GLI_C_ucRotate 0x08                  /* c_Flags : rotation des coordonnées de texture (supposé) */
-#define GLI_C_ucNextStageAnimated 0x40       /* c_Flags : l'étage suivant est aussi à animer (supposé) */
+#define GLI_C_ucRotate 0x08                  /* c_Flags : rotation des coordonnées de texture (supposé)
+                                              * EN: c_Flags: rotation of texture coordinates (assumed) */
+#define GLI_C_ucNextStageAnimated 0x40       /* c_Flags : l'étage suivant est aussi à animer (supposé)
+                                              * EN: c_Flags: the next stage is also to be animated (assumed) */
 #define GLI_C_xRoundHalf 0.5f
 #define GLI_C_xWorldSpriteTimeScale 0.75f
 
-/* (xCos, xSin) multiplié par (xStepCos, xStepSin) : rotation d'un angle de plus */
+/* (xCos, xSin) multiplié par (xStepCos, xStepSin) : rotation d'un angle de plus
+ * EN: (xCos, xSin) multiplied by (xStepCos, xStepSin): rotation by one more angle */
 static void GLI_fn_vRotate(float *p_xCos, float *p_xSin, float xStepCos, float xStepSin)
 {
     float xCos = *p_xCos;
@@ -134,7 +149,9 @@ static void GLI_fn_vRotate(float *p_xCos, float *p_xSin, float xStepCos, float x
 }
 
 /* Fait défiler et tourner les coordonnées de texture d'un étage selon le dernier pas de temps (rotation : angle
- * de l'étage multiplié par le pas arrondi, par doubles pas puis pas simples) */
+ * de l'étage multiplié par le pas arrondi, par doubles pas puis pas simples)
+ * EN: Scroll and rotate the texture coordinates of a stage according to the last time step (rotation: stage
+ * angle multiplied by the rounded step, by double steps then single steps) */
 static void GLI_fn_vAnimateStage(GLI_tdstMultiTextureMaterial *p_stStage)
 {
     if (p_stStage->c_Flags & GLI_C_ucScrollU)
@@ -154,7 +171,8 @@ static void GLI_fn_vAnimateStage(GLI_tdstMultiTextureMaterial *p_stStage)
         } else {
             xCos = 1.0f;
             xSin = 0.0f;
-            /* (pas non signé : un pas négatif ferait tourner la boucle environ 2^31 fois, comme l'original) */
+            /* (pas non signé : un pas négatif ferait tourner la boucle environ 2^31 fois, comme l'original)
+             * EN: (unsigned step: a negative step would make the loop run about 2^31 times, like the original) */
             for (; ulSteps >= 2; ulSteps -= 2)
                 GLI_fn_vRotate(&xCos, &xSin, p_stStage->xCosDoubleAngle, p_stStage->xSinDoubleAngle);
             for (; ulSteps >= 1; ulSteps--)
@@ -167,7 +185,8 @@ static void GLI_fn_vAnimateStage(GLI_tdstMultiTextureMaterial *p_stStage)
     }
 }
 
-/* Saute d'un coup les cycles complets écoulés : *p_xStart avance de floor(écart / durée du cycle) cycles */
+/* Saute d'un coup les cycles complets écoulés : *p_xStart avance de floor(écart / durée du cycle) cycles
+ * EN: Skip all elapsed complete cycles at once: *p_xStart advances by floor(difference / cycle duration) cycles */
 static void GLI_fn_vSkipWholeCycles(GLI_tdstMaterial *p_stMat, float *p_xStart, float xNodeTime)
 {
     float xElapsed = GLI_g_xCyclingTexturesTime - *p_xStart;
@@ -184,7 +203,13 @@ static void GLI_fn_vSkipWholeCycles(GLI_tdstMaterial *p_stMat, float *p_xStart, 
  * rotation des coordonnées de texture des étages animés, puis texture animée : avance d'autant de textures que le
  * temps écoulé le demande (durées multipliées par le facteur du pilote) et la pose dans le matériau (type
  * conservé). Sprite du monde : animation repartie de la première texture, durées en plus multipliées par
- * l'échelle de trame ; arrêt sur la dernière texture pendant le dessin (GLI_g_ucWorldSpriteResult à 1) */
+ * l'échelle de trame ; arrêt sur la dernière texture pendant le dessin (GLI_g_ucWorldSpriteResult à 1)
+ *
+ * EN: once per frame and per material (except while drawing a world sprite): scrolling and rotation
+ * of the texture coordinates of animated stages, then animated texture: advance by as many textures as the
+ * elapsed time requires (durations multiplied by the driver factor) and set it in the material (type
+ * kept). World sprite: animation restarted from the first texture, durations also multiplied by
+ * the frame scale; stops on the last texture during drawing (GLI_g_ucWorldSpriteResult to 1) */
 void GLI_xRefreshAnimatedTexture(GLI_tdstMaterial *p_stMat)
 {
     GLI_tdstMultiTextureMaterial *p_stStage;
@@ -221,7 +246,8 @@ void GLI_xRefreshAnimatedTexture(GLI_tdstMaterial *p_stMat)
                     } else {
                         p_stMat->p_stActualAnimatedTextureNode = p_stMat->p_stFirstAnimatedTextureNode;
                     }
-                    /* sic : le facteur 0,75 ne s'applique qu'à partir de la deuxième texture */
+                    /* sic : le facteur 0,75 ne s'applique qu'à partir de la deuxième texture
+                     * EN: sic: the 0.75 factor only applies from the second texture on */
                     xNodeTime = GLI_g_xFrameLengthScale
                                 * (GLI_C_xWorldSpriteTimeScale
                                    * (p_stMat->p_stActualAnimatedTextureNode->xDisplayTime

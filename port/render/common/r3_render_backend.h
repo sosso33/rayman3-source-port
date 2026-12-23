@@ -5,6 +5,14 @@
  * compilés avec « -include » de cet en-tête ; leurs fonctions R3REN_… deviennent R3RENB_…, et r3_render_mt.c fournit
  * les R3REN_… que le reste du portage appelle. Avec R3_RENDER_BACKEND_PROTOTYPES défini, cet en-tête déclare les
  * R3RENB_… (pour r3_render_mt.c) au lieu de renommer.
+ *
+ * EN: port/render/common/r3_render_backend.h — renaming of a backend behind the multithreaded layer
+ * (r3_render_mt.c).
+ *
+ * Build with a render thread (tools/native/build_vita.sh, R3_RENDER_MT_BUILD=1): the backend files are compiled
+ * with "-include" of this header; their R3REN_… functions become R3RENB_…, and r3_render_mt.c provides the
+ * R3REN_… that the rest of the port calls. With R3_RENDER_BACKEND_PROTOTYPES defined, this header declares the
+ * R3RENB_… (for r3_render_mt.c) instead of renaming.
  */
 #ifndef R3_RENDER_BACKEND_PROTOTYPES
 

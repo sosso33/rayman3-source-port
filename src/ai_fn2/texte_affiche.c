@@ -1,30 +1,37 @@
 /*
  * texte_affiche.c — fonction de l'IA qui affiche un texte par un acteur « lettres » (TFMT) : création de
  * l'acteur texte (un « always »), substitution des paramètres de texte, apparition progressive des lettres.
+ * EN: texte_affiche.c — AI function that displays a text through a "letters" actor (TFMT): creation of the text
+ * actor (an "always"), substitution of the text parameters, progressive appearance of the letters.
  */
 #include "ai_fn2.h"
 #include "../platform/r3_port.h"
 
-/* tfmt.h ne s'inclut pas avec ai_fn2.h (prototypes de pla.h en conflit) : vue de son état de lecture */
+/* tfmt.h ne s'inclut pas avec ai_fn2.h (prototypes de pla.h en conflit) : vue de son état de lecture
+ * EN: tfmt.h cannot be included with ai_fn2.h (conflicting prototypes from pla.h): view of its read state */
 #define TFMT_C_ucNbTextSlots 30
-typedef struct AI_tdstTfmtStatus {           /* stTfmtStatus de src/tfmt/tfmt.h (0x30 octets) */
-    MTH_tdxReal xMaxLineWidth;                /* +0x00 (largeur du texte après TEXT_vComputeLengthOgString) */
+typedef struct AI_tdstTfmtStatus {           /* stTfmtStatus de src/tfmt/tfmt.h (0x30 octets)
+                                              * EN: stTfmtStatus of src/tfmt/tfmt.h (0x30 bytes) */
+    MTH_tdxReal xMaxLineWidth;                /* +0x00 (largeur du texte après TEXT_vComputeLengthOgString)
+                                               * EN: +0x00 (width of the text after TEXT_vComputeLengthOgString) */
     ubiU8 aUnknown04[0x2c - 0x04];
-    ubiU8 ucUnknown2c;                        /* +0x2c alignement (« c » : centré, supposé) */
+    ubiU8 ucUnknown2c;                        /* +0x2c alignement (« c » : centré, supposé)
+                                               * EN: +0x2c alignment ("c": centered, assumed) */
     ubiU8 aUnknown2d[3];
 } AI_tdstTfmtStatus;
 typedef AI_tdstTfmtStatus stTfmtStatus;
 void TFMT_vUpdateScaleTable(char *szValues);
 void TFMT_vUpdateSpacingTable(char *szValues);
 
-/* Fonctions d'autres modules */
+/* Fonctions d'autres modules | EN: Functions from other modules */
 ubiU8 fn_ucIsAnAlwaysModel(tdstEngineObject *p_stModel);
 HIE_tdstSuperObject *fn_p_stAllocateAlways(ubiS32 lModelType, HIE_tdstSuperObject *hFather,
                                            HIE_tdstSuperObject *hGenerator, ubiU16 uwAction,
                                            MAT_tdstTransformation *p_stMatrix);
 ubiU8 TFMT_ucSetNumber4CurrentTextAffiche(void);
 ubiU8 TFMT_ucNumberOfCurrentTextAffiche(HIE_tdstSuperObject *hSO);
-/* rend un mot court, mais l'original range le registre entier : déclarée sur 32 bits */
+/* rend un mot court, mais l'original range le registre entier : déclarée sur 32 bits
+ * EN: returns a short word, but the original stores the whole register: declared on 32 bits */
 ubiS32 TFMT_wPositionModulesAccordingToText2(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hTextSO, char *szText,
                                              ubiS32 lFirst, ubiS32 lLast, ubiU8 *p_ucState, ubiS16 *p_wPosition,
                                              ubiU32 *p_ulDelay);
@@ -33,31 +40,39 @@ void PLA_fn_vRefreshGlobalMatrixUnderCharacter(HIE_tdstSuperObject *hSO);
 
 extern HIE_tdstSuperObject *TFMT_g_a_hTextSuperObject[TFMT_C_ucNbTextSlots];
 
-/* Emplacement de texte affiché (TFMT_tdstTextAffiche, 20 octets ; vue complète de ce qu'utilise l'IA) */
+/* Emplacement de texte affiché (TFMT_tdstTextAffiche, 20 octets ; vue complète de ce qu'utilise l'IA)
+ * EN: Displayed text slot (TFMT_tdstTextAffiche, 20 bytes; full view of what the AI uses) */
 typedef struct AI_tdstTextSlot {
-    ubiU32 ulState;                           /* +0x00 état de l'apparition (octet ; 1 au départ, supposé) */
-    ubiS32 lDelay;                            /* +0x04 délai entre deux lettres (ms ; supposé) */
-    ubiU32 ulLastTime;                        /* +0x08 heure du moteur de la dernière lettre */
-    ubiS32 lResult;                           /* +0x0c dernier résultat de TFMT_wPositionModulesAccordingToText2 */
-    ubiS16 wPosition;                         /* +0x10 lettres déjà placées */
+    ubiU32 ulState;                           /* +0x00 état de l'apparition (octet ; 1 au départ, supposé)
+                                               * EN: +0x00 state of the appearance (byte; 1 at start, assumed) */
+    ubiS32 lDelay;                            /* +0x04 délai entre deux lettres (ms ; supposé)
+                                               * EN: +0x04 delay between two letters (ms; assumed) */
+    ubiU32 ulLastTime;                        /* +0x08 heure du moteur de la dernière lettre
+                                               * EN: +0x08 engine time of the last letter */
+    ubiS32 lResult;                           /* +0x0c dernier résultat de TFMT_wPositionModulesAccordingToText2
+                                               * EN: +0x0c last result of TFMT_wPositionModulesAccordingToText2 */
+    ubiS16 wPosition;                         /* +0x10 lettres déjà placées | EN: +0x10 letters already placed */
     ubiU8 aPad12[2];
 } AI_tdstTextSlot;
 _Static_assert(sizeof(AI_tdstTextSlot) == 20, "AI_tdstTextSlot");
 extern AI_tdstTextSlot TFMT_g_a_stTextAffiche[TFMT_C_ucNbTextSlots];
 
-#define AI_C_eFuncTextAfficheViewport 232     /* variante avec un numéro de fenêtre en premier argument */
-#define AI_C_ucNoViewport 255                 /* pas de superposition */
+#define AI_C_eFuncTextAfficheViewport 232     /* variante avec un numéro de fenêtre en premier argument
+                                               * EN: variant with a window number as first argument */
+#define AI_C_ucNoViewport 255                 /* pas de superposition | EN: no superimposition */
 #define AI_C_ucMaxViewport 4
 #define AI_C_xScreenRefWidth 640.0f
 #define AI_C_xScreenRefHeight 480.0f
-#define AI_C_xScreenUnit 1000.0f              /* position à l'écran en millièmes */
+#define AI_C_xScreenUnit 1000.0f              /* position à l'écran en millièmes | EN: screen position in thousandths */
 #define AI_C_xHalf 0.5f
-#define AI_C_ucTextAlignCentered 'c'          /* alignement lu dans l'état de mise en forme (+0x2c ; supposé) */
+#define AI_C_ucTextAlignCentered 'c'          /* alignement lu dans l'état de mise en forme (+0x2c ; supposé)
+                                               * EN: alignment read in the formatting state (+0x2c; assumed) */
 #define AI_C_cTextCommand '/'
 #define AI_C_szNoText "No Text"
 #define AI_C_szRealFormat "%.3f"
 
-/* Argument texte « /-w… » (largeurs) ou « /-z… » (échelles) : met à jour les tables de mise en forme */
+/* Argument texte « /-w… » (largeurs) ou « /-z… » (échelles) : met à jour les tables de mise en forme
+ * EN: Text argument "/-w…" (widths) or "/-z…" (scales): updates the formatting tables */
 static ubiU8 fn_bTextFormatCommand(char *szText)
 {
     if (szText[0] != AI_C_cTextCommand || szText[1] != '-')
@@ -75,13 +90,15 @@ static ubiU8 fn_bTextFormatCommand(char *szText)
     return 1;
 }
 
-/* Copie le texte en remplaçant « /%iN: » et « /%fN: » par le paramètre de texte entier ou réel N */
+/* Copie le texte en remplaçant « /%iN: » et « /%fN: » par le paramètre de texte entier ou réel N
+ * EN: Copies the text, replacing "/%iN:" and "/%fN:" with integer or float text parameter N */
 static void fn_vSubstituteTextParameters(char *szDst, const char *szSrc)
 {
     char a_cValue[160];
     char cKind = 0;
 
-    strcpy(szDst, szSrc);                     /* recopié d'abord (puis réécrit), comme l'original */
+    strcpy(szDst, szSrc);                     /* recopié d'abord (puis réécrit), comme l'original
+                                               * EN: copied first (then rewritten), like the original */
     while (*szSrc != '\0') {
         if (szSrc[0] == AI_C_cTextCommand && szSrc[1] == '%')
             cKind = szSrc[2];
@@ -105,7 +122,9 @@ static void fn_vSubstituteTextParameters(char *szDst, const char *szSrc)
 }
 
 /* Délai rendu par TFMT_wPositionModulesAccordingToText2 : s'il a changé, positif = nouveau délai de
- * l'emplacement, négatif = gardé (en valeur absolue) pour la variable de résultat */
+ * l'emplacement, négatif = gardé (en valeur absolue) pour la variable de résultat
+ * EN: Delay returned by TFMT_wPositionModulesAccordingToText2: if it changed, positive = new delay of the slot,
+ * negative = kept (as an absolute value) for the result variable */
 static void fn_vUpdateDelay(ubiU32 *p_ulDelay, ubiU32 ulOld, AI_tdstTextSlot *p_stSlot)
 {
     if (*p_ulDelay == ulOld)
@@ -116,7 +135,8 @@ static void fn_vUpdateDelay(ubiU32 *p_ulDelay, ubiU32 ulOld, AI_tdstTextSlot *p_
         *p_ulDelay = (ubiU32)-(ubiS32)*p_ulDelay;
 }
 
-/* Place l'acteur texte : à l'écran (superposé, fenêtre ucViewport) ou à la position donnée dans le monde */
+/* Place l'acteur texte : à l'écran (superposé, fenêtre ucViewport) ou à la position donnée dans le monde
+ * EN: Places the text actor: on screen (superimposed, window ucViewport) or at the given position in the world */
 static void fn_vPlaceTextActor(HIE_tdstSuperObject *hTextSO, char *szText, stTfmtStatus *p_stStatus,
                                ubiU8 ucViewport, ubiS32 lX, ubiS32 lY, ubiS32 lZ, MTH3D_tdstVector *p_stWorldPos)
 {
@@ -139,7 +159,8 @@ static void fn_vPlaceTextActor(HIE_tdstSuperObject *hTextSO, char *szText, stTfm
         xY = (MTH_tdxReal)lY / AI_C_xScreenUnit;
         xZ = (MTH_tdxReal)lZ / AI_C_xScreenUnit;
         if (p_stStatus->ucUnknown2c == AI_C_ucTextAlignCentered) {
-            /* centré : position du milieu de l'écran, décalée de la demi-largeur du texte */
+            /* centré : position du milieu de l'écran, décalée de la demi-largeur du texte
+             * EN: centered: position of the middle of the screen, offset by half the width of the text */
             GLI_vGet3DVertexFromScreenPos(p_stViewport, &stPosition, AI_C_xHalf, xY, xZ);
             stPosition.xX = -R3_FMS(p_stStatus->xMaxLineWidth, AI_C_xHalf, stPosition.xX) * stScale.xX;
         } else {
@@ -170,12 +191,21 @@ static void fn_vPlaceTextActor(HIE_tdstSuperObject *hTextSO, char *szText, stTfm
  * d'« always » à créer, position (dans le monde, ou à l'écran en millièmes), texte, variable recevant le délai.
  * Au premier appel l'acteur est créé et placé ; ensuite une lettre de plus apparaît à chaque délai écoulé.
  * Rend le résultat de TFMT_wPositionModulesAccordingToText2 (entier). Un texte « /-w… » ou « /-z… » met à jour
- * les tables de mise en forme (la dernière variable n'est pas évaluée). */
+ * les tables de mise en forme (la dernière variable n'est pas évaluée).
+ *
+ * EN: displays a text (231; 232: window number 1 to 4 as first argument, 0 = not superimposed) through a
+ * "letters" actor. Arguments: variable receiving the text actor, already created text actor (or null),
+ * "always" model to create, position (in the world, or on screen in thousandths), text, variable receiving
+ * the delay. On the first call the actor is created and placed; then one more letter appears at each elapsed
+ * delay. Returns the result of TFMT_wPositionModulesAccordingToText2 (integer). A "/-w…" or "/-z…" text
+ * updates the formatting tables (the last variable is not evaluated). */
 tdstNodeInterpret *fn_p_stCode4TextAffiche(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                            tdstGetSetParam *p_stParam)
 {
     tdstGetSetParam stParam = {{0}, 0};
-    stTfmtStatus stStatus = {0};              /* lu sans avoir été rempli dans certains cas : à zéro (pile du banc) */
+    stTfmtStatus stStatus = {0};              /* lu sans avoir été rempli dans certains cas : à zéro (pile du banc)
+                                               * EN: read without having been filled in some cases: zeroed (test
+                                               * bench's stack) */
     MAT_tdstTransformation stMatrix;
     MTH3D_tdstVector stWorldPos;
     char a_cText[600];
@@ -205,7 +235,8 @@ tdstNodeInterpret *fn_p_stCode4TextAffiche(HIE_tdstSuperObject *hSO, tdstNodeInt
             }
         }
     }
-    ucVarTextSO = (ubiU8)p_stNode->lParam;    /* variable du concepteur (nœud non évalué pour ce numéro) */
+    ucVarTextSO = (ubiU8)p_stNode->lParam;    /* variable du concepteur (nœud non évalué pour ce numéro)
+                                               * EN: designer variable (node not evaluated for this number) */
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
     hTextSO = stParam.uParam.pValue != NULL
                   ? fn_h_StandardGameGetSuperObject(((tdstEngineObject *)stParam.uParam.pValue)->h_StandardGame)
@@ -234,8 +265,10 @@ tdstNodeInterpret *fn_p_stCode4TextAffiche(HIE_tdstSuperObject *hSO, tdstNodeInt
     ulDelay = (ubiU32)stParam.uParam.lValue;
 
     if (hTextSO != NULL) {
-        /* texte déjà affiché : rien à faire s'il est entièrement apparu */
-        ucSlot = TFMT_ucNumberOfCurrentTextAffiche(hTextSO);   /* 30 (hors de la table) si absent : non testé */
+        /* texte déjà affiché : rien à faire s'il est entièrement apparu
+         * EN: text already displayed: nothing to do if it has fully appeared */
+        ucSlot = TFMT_ucNumberOfCurrentTextAffiche(hTextSO);   /* 30 (hors de la table) si absent : non testé
+                                                                * EN: 30 (outside the table) if absent: not tested */
         p_stSlot = &TFMT_g_a_stTextAffiche[ucSlot];
         ucState = (ubiU8)p_stSlot->ulState;
         wPosition = p_stSlot->wPosition;
@@ -248,7 +281,8 @@ tdstNodeInterpret *fn_p_stCode4TextAffiche(HIE_tdstSuperObject *hSO, tdstNodeInt
     }
 
     if (hTextSO == NULL) {
-        /* création de l'acteur texte (un « always » du modèle donné), placé puis rangé dans la variable */
+        /* création de l'acteur texte (un « always » du modèle donné), placé puis rangé dans la variable
+         * EN: creation of the text actor (an "always" of the given model), placed then stored in the variable */
         if (p_stModel != NULL && fn_ucIsAnAlwaysModel(p_stModel)) {
             MAT_fn_vSetIdentity(&stMatrix);
             if (stMatrix.eType == MAT_C_ucIdentityMatrix)
@@ -273,7 +307,7 @@ tdstNodeInterpret *fn_p_stCode4TextAffiche(HIE_tdstSuperObject *hSO, tdstNodeInt
                 stParam.eType = AI_C_eGetSetTypePerso;
                 fn_ucSetDsgVar(ucVarTextSO, 0, M_hEngineObject(hSO)->h_Brain->p_stMind, &stParam);
                 if (ulDelay == 0) {
-                    /* sans délai : tout le texte d'un coup */
+                    /* sans délai : tout le texte d'un coup | EN: without delay: the whole text at once */
                     wPosition = -1;
                     lResult = TFMT_wPositionModulesAccordingToText2(&stStatus, hNewTextSO, a_cText, 0, -1, &ucState,
                                                                     &wPosition, &ulDelay);
@@ -287,14 +321,16 @@ tdstNodeInterpret *fn_p_stCode4TextAffiche(HIE_tdstSuperObject *hSO, tdstNodeInt
             }
         }
     } else {
-        /* une lettre de plus quand le délai de l'emplacement est écoulé */
+        /* une lettre de plus quand le délai de l'emplacement est écoulé
+         * EN: one more letter when the slot's delay has elapsed */
         p_stSlot = &TFMT_g_a_stTextAffiche[ucSlot];
         ucState = (ubiU8)p_stSlot->ulState;
         if (GAM_g_stEngineStructure.ulCurrentTimerCount - p_stSlot->ulLastTime >= ulDelay) {
             ulOldDelay = (ubiU32)p_stSlot->lDelay;
             ulDelay = ulOldDelay;
             if (ulOldDelay == 0) {
-                /* sans délai : toutes les lettres restantes, sauf si la mise en forme en impose un */
+                /* sans délai : toutes les lettres restantes, sauf si la mise en forme en impose un
+                 * EN: without delay: all the remaining letters, unless the formatting imposes one */
                 while (wPosition < (ubiS16)strlen(a_cText) && ulDelay == 0)
                     lResult = TFMT_wPositionModulesAccordingToText2(&stStatus, hTextSO, a_cText, 0, -1, &ucState,
                                                                     &wPosition, &ulDelay);
@@ -305,7 +341,8 @@ tdstNodeInterpret *fn_p_stCode4TextAffiche(HIE_tdstSuperObject *hSO, tdstNodeInt
             ulTime = GAM_g_stEngineStructure.ulCurrentTimerCount;
             p_stSlot->ulLastTime = ulTime;
             fn_vUpdateDelay(&ulDelay, ulOldDelay, p_stSlot);
-            p_stSlot->ulLastTime = ulTime;    /* écrit deux fois, comme l'original */
+            p_stSlot->ulLastTime = ulTime;    /* écrit deux fois, comme l'original
+                                               * EN: written twice, like the original */
         } else if (lResult != 0) {
             ulOldDelay = (ubiU32)p_stSlot->lDelay;
             ulDelay2 = ulOldDelay;
@@ -318,7 +355,8 @@ tdstNodeInterpret *fn_p_stCode4TextAffiche(HIE_tdstSuperObject *hSO, tdstNodeInt
         }
     }
 
-    /* état de l'emplacement (l'emplacement 0 si l'acteur n'a pas pu être créé) et variable du délai */
+    /* état de l'emplacement (l'emplacement 0 si l'acteur n'a pas pu être créé) et variable du délai
+     * EN: state of the slot (slot 0 if the actor could not be created) and delay variable */
     p_stSlot = &TFMT_g_a_stTextAffiche[ucSlot];
     stParam.uParam.lValue = (ubiS32)ulDelay;
     p_stSlot->ulState = ucState;

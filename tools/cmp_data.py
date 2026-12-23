@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""cmp_data.py MAC_GAMEDATABIN PC_GAMEDATABIN : compare les fichiers communs (noms sans casse)."""
+"""cmp_data.py MAC_GAMEDATABIN PC_GAMEDATABIN : compare les fichiers communs (noms sans casse).
+EN: cmp_data.py MAC_GAMEDATABIN PC_GAMEDATABIN: compares the common files (case-insensitive names)."""
 import hashlib, os, sys
 from collections import Counter
 def index(root):

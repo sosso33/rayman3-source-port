@@ -1,12 +1,16 @@
 /*
  * shapes_v7.c — objets géométriques simples créés à la volée (cône, sphère) avec leur matériau (outils de mise au
  * point, supposé).
+ * EN: shapes_v7.c — simple geometric objects created on the fly (cone, sphere) with their material (debug
+ * tools, assumed).
  */
 #include "../geo/geo.h"
 #include "../gli/gli.h"
 
-#define C_xConeLength 0.1f                    /* le cône va de (x - 0,1, y, z) à (x, y, z) */
-#define C_ulShapeMaterialType 2042            /* GLI_xSetMaterialType (supposé : couleur, éclairage, faces) */
+#define C_xConeLength 0.1f                    /* le cône va de (x - 0,1, y, z) à (x, y, z)
+                                               * EN: the cone goes from (x - 0.1, y, z) to (x, y, z) */
+#define C_ulShapeMaterialType 2042            /* GLI_xSetMaterialType (supposé : couleur, éclairage, faces)
+                                               * EN: GLI_xSetMaterialType (assumed: color, lighting, faces) */
 
 void GEO_vCreateGeometricObject(GEO_tdstGeometricObject **p_hObj, ubiS16 xNbPoints, ubiS16 xNbElements);
 void GEO_vSetPointOfObject(GEO_tdstGeometricObject *p_stObj, MTH3D_tdstVector *p_stPoint, ubiS16 xIndex);
@@ -31,7 +35,7 @@ void GLI_xSetMaterialSpecularCoef(GLI_tdstMaterial *p_stMat, ubiS32 lExponent, G
 void GLI_xSetMaterialColor(GLI_tdstMaterial *p_stMat, GEO_tdstColor *p_stColor);
 void GLI_xSetMaterialType(GLI_tdstMaterial *p_stMat, ubiU32 ulType);
 
-/* Couleur (gris, alpha) */
+/* Couleur (gris, alpha) | EN: Color (gray, alpha) */
 static void fn_vSetGrey(GEO_tdstColor *p_stColor, MTH_tdxReal xGrey, MTH_tdxReal xAlpha)
 {
     p_stColor->xR = xGrey;
@@ -40,7 +44,8 @@ static void fn_vSetGrey(GEO_tdstColor *p_stColor, MTH_tdxReal xGrey, MTH_tdxReal
     p_stColor->xA = xAlpha;
 }
 
-/* 0x186330 — cône court (de x - 0,1 à x) de rayon xRadius au point (xX, xY, xZ), matériau noir */
+/* 0x186330 — cône court (de x - 0,1 à x) de rayon xRadius au point (xX, xY, xZ), matériau noir
+ * EN: short cone (from x - 0.1 to x) of radius xRadius at point (xX, xY, xZ), black material */
 GEO_tdstGeometricObject *fn_pCreateCone(MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xZ, MTH_tdxReal xRadius)
 {
     GEO_tdstGeometricObject *p_stGeo;
@@ -76,7 +81,8 @@ GEO_tdstGeometricObject *fn_pCreateCone(MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxR
     return p_stGeo;
 }
 
-/* 0x1864e0 — sphère de rayon xRadius centrée en (xX, xY, xZ), matériau gris */
+/* 0x1864e0 — sphère de rayon xRadius centrée en (xX, xY, xZ), matériau gris
+ * EN: sphere of radius xRadius centered at (xX, xY, xZ), gray material */
 GEO_tdstGeometricObject *fn_pCreateSphere(MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xZ, MTH_tdxReal xRadius)
 {
     GEO_tdstGeometricObject *p_stGeo;

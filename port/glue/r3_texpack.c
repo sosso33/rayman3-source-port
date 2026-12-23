@@ -8,6 +8,16 @@
  *
  * Réglage : TexturePack (Rayman3Port.ini, défaut 1 : actif si le dossier existe) ; R3_TEXPACK=0 le coupe.
  * Bilan : une ligne par lot de textures envoyé, et R3_TEXPACK_TRACE=1 : une ligne par texture.
+ *
+ * EN: port/glue/r3_texpack.c — replacement textures of a pack (docs/packs.md, plan_ameliorations.md §4.1).
+ *
+ * A pack is a data directory (R3_DATA_DIR) that may contain "remplacements/tex32/<directory>/<name>.gf":
+ * GF images in the game's format, same artwork as the original texture, larger, with their mipmaps. The game
+ * always loads the original texture (sizes kept in its structures); when it is sent to the driver, the pack's
+ * image replaces it (GLI_fn_vReplaceFromPack, src/gli/gli_tex.c, under R3_NATIVE).
+ *
+ * Setting: TexturePack (Rayman3Port.ini, default 1: active if the directory exists); R3_TEXPACK=0 turns it off.
+ * Summary: one line per batch of textures sent, and R3_TEXPACK_TRACE=1: one line per texture.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -65,6 +75,8 @@ void R3TEX_vCount(const char *szName, uint32_t ulOldW, uint32_t ulOldH, uint32_t
 }
 
 /* TexturesAlpha32 (R3_TEX_ALPHA32) : en 16 bits, textures à dégradé de transparence lues dans tex32.cnt
+ * (GLI_fn_vAlpha32, src/gli/gli_tex.c)
+ * EN: TexturesAlpha32 (R3_TEX_ALPHA32): in 16-bit, textures with a transparency gradient read from tex32.cnt
  * (GLI_fn_vAlpha32, src/gli/gli_tex.c) */
 static int r3tp_iAlpha32 = -1;
 static unsigned long r3tp_ulAlpha32;
@@ -101,7 +113,8 @@ void R3TEX_vCountAlpha32(const char *szName, uint32_t ulW, uint32_t ulH, uint32_
                 (unsigned)ulH);
 }
 
-/* Bilan cumulé (appelé à la fin de chaque envoi de textures) */
+/* Bilan cumulé (appelé à la fin de chaque envoi de textures)
+ * EN: Cumulative summary (called at the end of each texture upload) */
 void R3TEX_vReport(void)
 {
     static unsigned long ulLast = (unsigned long)-1, ulLastAlpha32 = (unsigned long)-1;

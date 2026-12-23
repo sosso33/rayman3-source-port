@@ -1,18 +1,21 @@
 /*
  * pla.c — module PLA : tests sur l'état d'animation d'un acteur, propagation de sa transparence (feuilles).
+ * EN: pla.c — PLA module: tests on an actor's animation state, propagation of its transparency (leaves).
  */
 #include "pla.h"
 
-/* Données 3D de l'acteur porté par le super-objet */
+/* Données 3D de l'acteur porté par le super-objet | EN: 3D data of the actor carried by the superobject */
 #define PLA_M_3dData(hSO) (M_hEngineObject(hSO)->h_3dData)
 
-/* 0x1901c0 : l'acteur joue-t-il l'action qui commence par cet état ? */
+/* 0x1901c0 : l'acteur joue-t-il l'action qui commence par cet état ?
+ * EN: is the actor playing the action that starts with this state? */
 ACP_tdxBool PLA_fn_bTestCurrentAction(HIE_tdstSuperObject *hSO, tdstState *hAction)
 {
     return PLA_M_3dData(hSO)->h_FirstStateOfAction == hAction;
 }
 
-/* 0x18f9b0 : l'animation de l'état courant est-elle lissée ? (0 si l'état n'a pas d'animation) */
+/* 0x18f9b0 : l'animation de l'état courant est-elle lissée ? (0 si l'état n'a pas d'animation)
+ * EN: is the animation of the current state smoothed? (0 if the state has no animation) */
 ACP_tdxBool PLA_fn_bTestIfActorIsInSmoothAnim(HIE_tdstSuperObject *hSO)
 {
     tdstState *hState = PLA_M_3dData(hSO)->h_CurrentState;
@@ -22,7 +25,8 @@ ACP_tdxBool PLA_fn_bTestIfActorIsInSmoothAnim(HIE_tdstSuperObject *hSO)
     return hState->p_stAnim->bIsInterAnim;
 }
 
-/* 0x18fa90 : fin d'action : fin d'état signalée et l'état voulu est atteint (état courant) */
+/* 0x18fa90 : fin d'action : fin d'état signalée et l'état voulu est atteint (état courant)
+ * EN: end of action: end of state signaled and the wanted state is reached (current state) */
 ACP_tdxBool PLA_fn_bTestIfEndOfAction(HIE_tdstSuperObject *hSO)
 {
     tdst3dData *h3dData = PLA_M_3dData(hSO);
@@ -36,7 +40,8 @@ ACP_tdxBool PLA_fn_bTestIfEndOfAnim(HIE_tdstSuperObject *hSO)
     return PLA_M_3dData(hSO)->ucFlagEndOfAnim != 0;
 }
 
-/* 0x1904b0 : nombre d'images de l'animation de l'état courant */
+/* 0x1904b0 : nombre d'images de l'animation de l'état courant
+ * EN: number of frames of the current state's animation */
 ubiU16 PLA_fn_uwGetNbFrameInCurrAnim(HIE_tdstSuperObject *hSO)
 {
     return PLA_M_3dData(hSO)->h_CurrentState->p_stAnim->uwNumberOfFrames;
@@ -44,7 +49,10 @@ ubiU16 PLA_fn_uwGetNbFrameInCurrAnim(HIE_tdstSuperObject *hSO)
 
 /* 0x191ea0 : recopie la transparence de l'acteur (niveau et bit du masque d'affichage) sur les super-objets
  * de ses canaux actifs, sauf ceux qui gèrent leur transparence eux-mêmes. Niveau et masque de l'acteur sont
- * lus une fois avant la boucle. */
+ * lus une fois avant la boucle.
+ * EN: copies the actor's transparency (level and display mask bit) to the superobjects of its active channels,
+ * except those that manage their transparency themselves. The actor's level and mask are read once before
+ * the loop. */
 void PLA_fn_vUpdateTransparencyForModules(HIE_tdstSuperObject *hSO)
 {
     tdstEngineObject *p_stEngineObject = hSO->hLinkedObject;

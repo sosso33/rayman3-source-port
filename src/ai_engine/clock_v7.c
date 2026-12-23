@@ -1,15 +1,20 @@
 /*
  * clock_v7.c — horloge du moteur (avance d'une trame : heure en millisecondes, compteurs cycliques, heure locale
  * relue toutes les 60 trames).
+ * EN: clock_v7.c — engine clock (advance by one frame: time in milliseconds, cyclic counters, local time
+ * reread every 60 frames).
  */
 #include "ai_engine.h"
 #include "../platform/r3_port.h"
 #include "../ai/ai.h"
 
-#define C_lLocalTimeRefreshTrames 60          /* l'heure locale est relue toutes les 60 trames */
-#define C_lFirstCyclicCounter 1               /* a_ulClockCounters[i] compte de 0 à i (i = 1 à 14) */
+#define C_lLocalTimeRefreshTrames 60          /* l'heure locale est relue toutes les 60 trames
+                                               * EN: the local time is reread every 60 frames */
+#define C_lFirstCyclicCounter 1               /* a_ulClockCounters[i] compte de 0 à i (i = 1 à 14)
+                                               * EN: a_ulClockCounters[i] counts from 0 to i (i = 1 to 14) */
 #define C_ulClockMixFactor 5
-#define C_lCheatIncDeltaTime 1                /* AI_g_a_p_fnCheatFunctions[1] : fnIncDeltaTime */
+#define C_lCheatIncDeltaTime 1                /* AI_g_a_p_fnCheatFunctions[1] : fnIncDeltaTime
+                                               * EN: AI_g_a_p_fnCheatFunctions[1]: fnIncDeltaTime */
 
 typedef void (*tdfnCheatFunction)(void);
 ubiU32 fn_ulDetermineUsefulDT(void);
@@ -23,7 +28,9 @@ extern tdfnCheatFunction AI_g_a_p_fnCheatFunctions[];
 
 
 /* 0x1aa620 — avance l'horloge du moteur d'une trame : numéro de trame, heure en ms d'après le chronomètre (reste
- * des tics gardé pour la trame suivante), durée utile de la trame, compteurs cycliques */
+ * des tics gardé pour la trame suivante), durée utile de la trame, compteurs cycliques
+ * EN: advances the engine clock by one frame: frame number, time in ms from the timer (remainder
+ * of the ticks kept for the next frame), useful duration of the frame, cyclic counters */
 void fn_vActualizeEngineClock(void)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -46,7 +53,8 @@ void fn_vActualizeEngineClock(void)
         AI_g_a_p_fnCheatFunctions[C_lCheatIncDeltaTime]();
 
     TMR_fn_wReadTimer(p_stEngine->wEngineTimer, &stCount);
-    /* les deux branches de l'original (mot fort égal ou non) calculent la même chose */
+    /* les deux branches de l'original (mot fort égal ou non) calculent la même chose
+     * EN: both branches of the original (high word equal or not) compute the same thing */
     ulTicks = stCount.ulLowPart - p_stEngine->stLastCount.ulLowPart + GAM_g_ulClockTickRemainder;
     ulMilliSeconds = ulTicks / p_stEngine->ulTicksPerMilliSecond;
     p_stEngine->stLastCount.ulHighPart = stCount.ulHighPart;

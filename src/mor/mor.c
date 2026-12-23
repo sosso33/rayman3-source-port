@@ -1,16 +1,20 @@
 /*
  * mor.c — module MOR : tâches de morphing (recherche, arrêt) et remplacement de l'objet morphé dans la
  * hiérarchie. Globales : src/mor/globals.tsv.
+ * EN: mor.c — MOR module: morphing tasks (search, stop) and replacement of the morphed object in the
+ * hierarchy. Globals: src/mor/globals.tsv.
  */
 #include "mor.h"
 #include "../platform/r3_port.h"
 
-/* Données 3D et table d'objets courante de l'acteur porté par le super-objet */
+/* Données 3D et table d'objets courante de l'acteur porté par le super-objet
+ * EN: 3D data and current object table of the actor carried by the superobject */
 #define MOR_M_3dData(hSO) (M_hEngineObject(hSO)->h_3dData)
 #define MOR_M_hObjectOfTable(hSO, xIndex) \
     (MOR_M_3dData(hSO)->h_CurrentObjectsTable->d_stObjectsTable[xIndex].h_Target)
 
-/* 0x15f1a0 : libère les objets géométriques de chaque niveau de détail, les tables, puis l'objet physique */
+/* 0x15f1a0 : libère les objets géométriques de chaque niveau de détail, les tables, puis l'objet physique
+ * EN: frees the geometric objects of each level of detail, the tables, then the physical object */
 void MOR_fn_vDeletePhysicalObject(MOR_tdstPhysicalObject_ *hPO)
 {
     ubiS16 xLod;
@@ -24,7 +28,9 @@ void MOR_fn_vDeletePhysicalObject(MOR_tdstPhysicalObject_ *hPO)
 }
 
 /* 0x1f44f0 : cherche dans le sous-arbre le super-objet qui porte hOld et lui donne hNew (super-objet vide si
- * hNew est nul). L'original déroule six niveaux de récursion ; le résultat est le même. */
+ * hNew est nul). L'original déroule six niveaux de récursion ; le résultat est le même.
+ * EN: searches the subtree for the superobject that carries hOld and gives it hNew (empty superobject if
+ * hNew is null). The original unrolls six levels of recursion; the result is the same. */
 ACP_tdxBool MOR_fn_bRemoveMorphedObjectFromHierarchy(HIE_tdstSuperObject *hSO, MOR_tdstPhysicalObject_ *hOld,
                                                     MOR_tdstPhysicalObject_ *hNew)
 {
@@ -41,7 +47,8 @@ ACP_tdxBool MOR_fn_bRemoveMorphedObjectFromHierarchy(HIE_tdstSuperObject *hSO, M
     return 0;
 }
 
-/* 0x1f4320 : arrête toutes les tâches de type 2 de l'acteur et remet l'objet de départ en place */
+/* 0x1f4320 : arrête toutes les tâches de type 2 de l'acteur et remet l'objet de départ en place
+ * EN: stops all type 2 tasks of the actor and puts the start object back in place */
 void MOR_fn_vRemoveMorph2(HIE_tdstSuperObject *hCharacter)
 {
     MOR_stMorphStruct *p_stTask = MOR_g_a_stMorphTasks;
@@ -59,7 +66,7 @@ void MOR_fn_vRemoveMorph2(HIE_tdstSuperObject *hCharacter)
     }
 }
 
-/* 0x1f4430 : une étape de la tâche */
+/* 0x1f4430 : une étape de la tâche | EN: one step of the task */
 void MOR_fn_vDoMorph(ubiS16 xTask)
 {
     MOR_stMorphStruct *p_stTask = &MOR_g_a_stMorphTasks[xTask];
@@ -76,7 +83,8 @@ MOR_tdstPhysicalObject_ *MOR_fn_hGetMorphedObject(ubiS16 xTask)
     return MOR_g_a_stMorphTasks[xTask].hMorphedObject;
 }
 
-/* 0x1f4980 : index de la tâche en cours sur ce canal de l'acteur, -1 s'il n'y en a pas */
+/* 0x1f4980 : index de la tâche en cours sur ce canal de l'acteur, -1 s'il n'y en a pas
+ * EN: index of the task running on this channel of the actor, -1 if there is none */
 ubiS32 MOR_fn_xGetMorphTaskIndex(HIE_tdstSuperObject *hCharacter, ubiS16 xChannel)
 {
     MOR_stMorphStruct *p_stTask = MOR_g_a_stMorphTasks;
@@ -88,7 +96,7 @@ ubiS32 MOR_fn_xGetMorphTaskIndex(HIE_tdstSuperObject *hCharacter, ubiS16 xChanne
     return -1;
 }
 
-/* 0x1f4a30 : une tâche au moins est-elle en cours sur l'acteur ? */
+/* 0x1f4a30 : une tâche au moins est-elle en cours sur l'acteur ? | EN: is at least one task running on the actor? */
 ACP_tdxBool MOR_fn_bIsCharacterMorphed(HIE_tdstSuperObject *hCharacter)
 {
     MOR_stMorphStruct *p_stTask = MOR_g_a_stMorphTasks;
@@ -101,7 +109,9 @@ ACP_tdxBool MOR_fn_bIsCharacterMorphed(HIE_tdstSuperObject *hCharacter)
 }
 
 /* 0x1f4ad0 : le canal est-il morphé ? Vrai pour une tâche de type « 3 », ou si une étape au moins n'est pas
- * finie (valeur courante encore du même côté de l'arrivée que le départ). */
+ * finie (valeur courante encore du même côté de l'arrivée que le départ).
+ * EN: is the channel morphed? True for a type "3" task, or if at least one step is not finished (current
+ * value still on the same side of the end value as the start). */
 ACP_tdxBool MOR_fn_bIsChannelMorphed(HIE_tdstSuperObject *hCharacter, ubiS16 xChannel)
 {
     MOR_stMorphStruct *p_stTask = MOR_g_a_stMorphTasks;
@@ -125,7 +135,9 @@ ACP_tdxBool MOR_fn_bIsChannelMorphed(HIE_tdstSuperObject *hCharacter, ubiS16 xCh
 }
 
 /* 0x1f62d0 : arrête la tâche du canal (remet l'objet d'arrivée dans la hiérarchie) ; -1 si le canal n'est pas
- * dans la liste de morphing de l'acteur, si la tâche de ce rang est libre, ou si aucune tâche ne correspond */
+ * dans la liste de morphing de l'acteur, si la tâche de ce rang est libre, ou si aucune tâche ne correspond
+ * EN: stops the channel's task (puts the end object back in the hierarchy); -1 if the channel is not in the
+ * actor's morph list, if the task of this rank is free, or if no task matches */
 ubiS32 MOR_fn_xStopMorph(HIE_tdstSuperObject *hCharacter, ubiS16 xChannel)
 {
     MOR_stMorphStruct *p_stTask = MOR_g_a_stMorphTasks;
@@ -154,7 +166,8 @@ ubiS32 MOR_fn_xStopMorph(HIE_tdstSuperObject *hCharacter, ubiS16 xChannel)
     return 0;
 }
 
-/* Rayon le plus grand des deux volumes (un volume nul est ignoré ; aucun si les deux sont nuls) */
+/* Rayon le plus grand des deux volumes (un volume nul est ignoré ; aucun si les deux sont nuls)
+ * EN: Larger radius of the two volumes (a null volume is ignored; none if both are null) */
 static void MOR_fn_vKeepLargestVolume(MOR_tdstBoundingVolume_ **p_hDst, MOR_tdstBoundingVolume_ *hA,
                                       MOR_tdstBoundingVolume_ *hB)
 {
@@ -174,7 +187,13 @@ static void MOR_fn_vKeepLargestVolume(MOR_tdstBoundingVolume_ **p_hDst, MOR_tdst
  * d_xEndObjects (index à partir de 1, ramenés à 0 sur place), sur le canal xChannel. Tous les objets doivent
  * avoir les mêmes niveaux de détail et le même nombre de points par niveau. Crée l'objet morphé (copie de
  * l'objet de départ) et le met dans le canal. Renvoie l'index de la tâche, -1 en cas d'échec (canal déjà
- * morphé, plus de tâche libre, objets incompatibles). */
+ * morphé, plus de tâche libre, objets incompatibles).
+ *
+ * EN: prepares a task morphing object xStartObject (1-based index) toward objects d_xEndObjects (1-based
+ * indices, brought to 0-based in place), on channel xChannel. All objects must have the same levels of
+ * detail and the same number of points per level. Creates the morphed object (copy of the start object)
+ * and puts it in the channel. Returns the task index, -1 on failure (channel already morphed, no free
+ * task, incompatible objects). */
 ubiS32 MOR_fn_xPrepareMorph(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject, ubiS16 *d_xEndObjects,
                             ubiU8 ucNbSteps, ubiS32 lUnknown, MTH_tdxReal *d_xStart, MTH_tdxReal *d_xEnd,
                             ubiU8 ucMorphType, ubiS16 xChannel)
@@ -206,7 +225,8 @@ ubiS32 MOR_fn_xPrepareMorph(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject
     if ((ubiS16)lTask == -1)
         return -1;
 
-    /* compatibilité des objets d'arrivée avec l'objet de départ */
+    /* compatibilité des objets d'arrivée avec l'objet de départ
+     * EN: compatibility of the end objects with the start object */
     lStartIndex = xStartObject - 1;
     hStart = MOR_M_hObjectOfTable(hCharacter, (ubiS16)lStartIndex);
     for (ucStep = 0; ucStep < ucNbSteps; ucStep++) {
@@ -242,7 +262,8 @@ ubiS32 MOR_fn_xPrepareMorph(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject
     p_stTask->ucMorphType = ucMorphType;
     p_stTask->hStartObject = hStart;
 
-    /* objet morphé : mêmes niveaux de détail que l'objet de départ */
+    /* objet morphé : mêmes niveaux de détail que l'objet de départ
+     * EN: morphed object: same levels of detail as the start object */
     fn_vPushAllocModeAccordingToObject(hCharacter);
     hMorphed = HMU_fn_p_vMalloc(sizeof(MOR_tdstPhysicalObject_), 1);
     p_stTask->hMorphedObject = hMorphed;
@@ -252,7 +273,8 @@ ubiS32 MOR_fn_xPrepareMorph(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject
     hMorphed->hVisualSet->xNbLodDefinitions = (ubiS16)GLI_lGetVisualSetNumbertOfLOD(hStart->hVisualSet);
     GAM_fn_vPopAllocMode();
     hMorphed->hCollideSet = hStart->hCollideSet;
-    /* volumes englobants : le plus grand de l'objet de départ et du premier objet d'arrivée */
+    /* volumes englobants : le plus grand de l'objet de départ et du premier objet d'arrivée
+     * EN: bounding volumes: the larger of the start object and the first end object */
     hEnd = MOR_M_hObjectOfTable(hCharacter, d_xEndObjects[0]);
     MOR_fn_vKeepLargestVolume(&hMorphed->hCollideBoundingVolume, hEnd->hCollideBoundingVolume,
                               hStart->hCollideBoundingVolume);
@@ -274,9 +296,12 @@ ubiS32 MOR_fn_xPrepareMorph(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject
 }
 
 /* Fonctions de PLA qui appellent MOR_fn_xStopMorph : placées dans ce fichier parce que le banc
- * (tools/difftest2.py) ne relie pas un appel à une fonction recompilée d'un autre fichier. */
+ * (tools/difftest2.py) ne relie pas un appel à une fonction recompilée d'un autre fichier.
+ * EN: PLA functions that call MOR_fn_xStopMorph: placed in this file because the test bench
+ * (tools/difftest2.py) does not link a call to a rewritten function of another file. */
 
-/* 0x1946d0 : arrête le morphing de chaque canal de l'image courante */
+/* 0x1946d0 : arrête le morphing de chaque canal de l'image courante
+ * EN: stops the morphing of each channel of the current frame */
 void PLA_fn_vStopCurrentMorphAnim(HIE_tdstSuperObject *hSO)
 {
     tdst3dData *h3dData = MOR_M_3dData(hSO);
@@ -289,11 +314,14 @@ void PLA_fn_vStopCurrentMorphAnim(HIE_tdstSuperObject *hSO)
         MOR_fn_xStopMorph(hSO, h3dData->p_stArrayOfElts3d[iElt].ucMorphChannel);
 }
 
-/* Taille d'un canal du tableau hArrayOfChannels (tdstAChannel) */
+/* Taille d'un canal du tableau hArrayOfChannels (tdstAChannel)
+ * EN: Size of a channel of the hArrayOfChannels array (tdstAChannel) */
 #define PLA_C_lSizeOfChannel 140
 
 /* 0x191140 : défait les canaux de l'acteur (morphing arrêté, super-objets rendus au tas), ses événements,
- * son tableau d'éléments 3D et ses sous-animations */
+ * son tableau d'éléments 3D et ses sous-animations
+ * EN: tears down the actor's channels (morphing stopped, superobjects returned to the heap), its events,
+ * its 3D element array and its sub-animations */
 void PLA_fn_vDesInitAllChildOfCharacter(HIE_tdstSuperObject *hSO, tdstEngineObject *p_stEngineObject)
 {
     tdst3dData *h3dData;
@@ -339,10 +367,12 @@ void PLA_fn_vDesInitAllChildOfCharacter(HIE_tdstSuperObject *hSO, tdstEngineObje
         fn_vRemoveAllSubAnimations(hSO);
 }
 
-/* ---- vague 4 ---- */
+/* ---- vague 4 ---- | EN: ---- wave 4 ---- */
 
 /* 0x1f4870 : arrête toutes les tâches de morphing : objet interpolé retiré de la hiérarchie (l'objet de
- * départ y revient) et détruit, canal retiré de la liste de morphing de l'acteur, tâche remise à zéro */
+ * départ y revient) et détruit, canal retiré de la liste de morphing de l'acteur, tâche remise à zéro
+ * EN: stops all morph tasks: interpolated object removed from the hierarchy (the start object comes back
+ * there) and destroyed, channel removed from the actor's morph list, task reset */
 void MOR_fn_vRemoveAllMorphedObjects(void)
 {
     MOR_stMorphStruct *p_stTask = MOR_g_a_stMorphTasks;
@@ -369,16 +399,20 @@ void MOR_fn_vRemoveAllMorphedObjects(void)
 #include "../geo/geo.h"
 
 #define MOR_C_ucMemoryChannel 1
-#define MOR_C_xLastElementTypeToFree 13 /* types d'élément 1 à 9, 12 et 13 : données allouées à libérer */
+#define MOR_C_xLastElementTypeToFree 13 /* types d'élément 1 à 9, 12 et 13 : données allouées à libérer
+                                         * EN: element types 1 to 9, 12 and 13: allocated data to free */
 
-/* L'élément de ce type a-t-il des données allouées (types 0, 10 et 11 : non) ? */
+/* L'élément de ce type a-t-il des données allouées (types 0, 10 et 11 : non) ?
+ * EN: Does an element of this type have allocated data (types 0, 10 and 11: no)? */
 static ACP_tdxBool MOR_fn_bElementHasData(ubiS16 xType)
 {
     return (ubiU32)xType <= MOR_C_xLastElementTypeToFree && xType != 0 && xType != 10 && xType != 11;
 }
 
 /* 0x15f290 : détruit un objet géométrique créé pour le morphing (tampons de sommets, éléments, points,
- * normales, types, arêtes) ; *p_hGeometricObject := NULL */
+ * normales, types, arêtes) ; *p_hGeometricObject := NULL
+ * EN: destroys a geometric object created for morphing (vertex buffers, elements, points, normals, types,
+ * edges); *p_hGeometricObject := NULL */
 void MOR_fn_vDeleteGeometricObject(void **p_hGeometricObject)
 {
     GEO_tdstGeometricObject *hGeo = (GEO_tdstGeometricObject *)*p_hGeometricObject;
@@ -401,11 +435,12 @@ void MOR_fn_vDeleteGeometricObject(void **p_hGeometricObject)
     *p_hGeometricObject = NULL;
 }
 
-/* ---- vague 6 ---- */
+/* ---- vague 6 ---- | EN: ---- wave 6 ---- */
 
 #define MOR_C_ucMemoryChannelElements 1
 
-/* Copie mémoire en ligne de CodeWarrior (tailles 1, 2, 4 et 8 copiées directement, sinon BlockMoveData) */
+/* Copie mémoire en ligne de CodeWarrior (tailles 1, 2, 4 et 8 copiées directement, sinon BlockMoveData)
+ * EN: CodeWarrior's inline memory copy (sizes 1, 2, 4 and 8 copied directly, otherwise BlockMoveData) */
 static void MOR_fn_vCopyBlock(void *p_vDst, void *p_vSrc, ubiS32 lSize)
 {
     switch (lSize) {
@@ -428,7 +463,8 @@ static void MOR_fn_vCopyBlock(void *p_vDst, void *p_vSrc, ubiS32 lSize)
     }
 }
 
-/* Taille des éléments copiés par type (0 : non copié, liste inchangée ; -1 : élément mis à NULL) */
+/* Taille des éléments copiés par type (0 : non copié, liste inchangée ; -1 : élément mis à NULL)
+ * EN: Size of the elements copied per type (0: not copied, list unchanged; -1: element set to NULL) */
 static ubiS32 MOR_fn_lElementSize(ubiS16 xType)
 {
 #ifndef R3_NATIVE
@@ -437,7 +473,11 @@ static ubiS32 MOR_fn_lElementSize(ubiS16 xType)
     /* natif : tailles natives des éléments (les tailles 32 bits laisseraient la fin de l'élément copié indéfinie :
      * ulMultiTextureMode, lValue4c des triangles indexés…) ; sprites : 16 octets natifs + le pointeur que
      * l'original range en +0x0c ; types 4 et 12 sans pointeur connu : taille 32 bits arrondie ; 13 : ensemble de
-     * déformation (src/ai_engine/anim_geo.h, 24 octets natifs) */
+     * déformation (src/ai_engine/anim_geo.h, 24 octets natifs)
+     * EN: native: native sizes of the elements (the 32-bit sizes would leave the end of the copied element
+     * undefined: ulMultiTextureMode, lValue4c of indexed triangles…); sprites: 16 native bytes + the pointer
+     * that the original stores at +0x0c; types 4 and 12 with no known pointer: 32-bit size rounded up; 13:
+     * deformation set (src/ai_engine/anim_geo.h, 24 native bytes) */
     static const ubiS32 a_lSizes[14] = { 0, (ubiS32)sizeof(GEO_tdstElementIndexedTriangles),
                                          (ubiS32)sizeof(GEO_tdstElementFaceMaps), 24, 32,
                                          (ubiS32)sizeof(GEO_tdstElementPoints), (ubiS32)sizeof(GEO_tdstElementLines),
@@ -453,7 +493,10 @@ static ubiS32 MOR_fn_lElementSize(ubiS16 xType)
 
 /* 0x15f4e0 : copie temporaire d'un objet géométrique pour le morphing : points, normales, types, arêtes et une
  * copie de chaque élément (types connus ; les triangles indexés perdent leurs tampons DX8, dupliqués à la fin).
- * NULL si une allocation échoue. */
+ * NULL si une allocation échoue.
+ * EN: temporary copy of a geometric object for morphing: points, normals, types, edges and a copy of each
+ * element (known types; indexed triangles lose their DX8 buffers, duplicated at the end). NULL if an
+ * allocation fails. */
 GEO_tdstGeometricObject *MOR_fn_xCopyGeometricObjectForMorph(GEO_tdstGeometricObject *hGeometricObject)
 {
     GEO_tdstGeometricObject *hNew;
@@ -491,7 +534,7 @@ GEO_tdstGeometricObject *MOR_fn_xCopyGeometricObjectForMorph(GEO_tdstGeometricOb
                 return NULL;
             hNew->d_xListOfElementsTypes[xElem] = hGeometricObject->d_xListOfElementsTypes[xElem];
             if (lSize == 8) {
-                /* copie en ligne de 8 octets (lfd / stfd) */
+                /* copie en ligne de 8 octets (lfd / stfd) | EN: inline 8-byte copy (lfd / stfd) */
                 ubiU32 *p_ulSrc = (ubiU32 *)hGeometricObject->d_stListOfElements[xElem];
                 ubiU32 *p_ulDst = (ubiU32 *)hNew->d_stListOfElements[xElem];
 
@@ -503,7 +546,8 @@ GEO_tdstGeometricObject *MOR_fn_xCopyGeometricObjectForMorph(GEO_tdstGeometricOb
             }
         }
         if (hGeometricObject->d_xListOfElementsTypes[xElem] == GEO_C_xElementIndexedTriangles) {
-            /* tampons DX8 propres à la copie ; deux mots (+0x1c, +0x20) relus dans l'original */
+            /* tampons DX8 propres à la copie ; deux mots (+0x1c, +0x20) relus dans l'original
+             * EN: DX8 buffers belonging to the copy; two words (+0x1c, +0x20) reread in the original */
             ((GEO_tdstElementIndexedTriangles *)hNew->d_stListOfElements[xElem])->p_stDX8Data = NULL;
             R3_CopyWord(&((GEO_tdstElementIndexedTriangles *)hNew->d_stListOfElements[xElem])->aPad1c[0],
                         &((GEO_tdstElementIndexedTriangles *)hGeometricObject->d_stListOfElements[xElem])->aPad1c[0]);
@@ -519,7 +563,10 @@ GEO_tdstGeometricObject *MOR_fn_xCopyGeometricObjectForMorph(GEO_tdstGeometricOb
 #define MOR_C_lNoTask (-1)
 
 /* Tâche libre pour l'objet de départ hStart : d'abord une tâche libre qui portait déjà cet objet (son objet morphé
- * est réutilisé), sinon la première tâche libre, vidée (*p_bNewObject = 1 : objet morphé à recréer). -1 si aucune. */
+ * est réutilisé), sinon la première tâche libre, vidée (*p_bNewObject = 1 : objet morphé à recréer). -1 si aucune.
+ * EN: Free task for start object hStart: first a free task that already carried this object (its morphed
+ * object is reused), otherwise the first free task, emptied (*p_bNewObject = 1: morphed object to be
+ * recreated). -1 if none. */
 static ubiS32 MOR_fn_lFindFreeTask(MOR_tdstPhysicalObject_ *hStart, ACP_tdxBool *p_bNewObject)
 {
     ubiS32 i;
@@ -544,7 +591,10 @@ static ubiS32 MOR_fn_lFindFreeTask(MOR_tdstPhysicalObject_ *hStart, ACP_tdxBool 
 
 /* Remplit la tâche lTask (étapes : objets d'arrivée et valeurs bornées à 1, départ = arrivée = courante), crée si
  * besoin l'objet morphé (copie des niveaux de détail de l'objet de départ ; volumes englobants : le plus grand de
- * l'objet de départ et de chaque objet d'arrivée, le dernier l'emporte) et met la tâche dans le canal si besoin */
+ * l'objet de départ et de chaque objet d'arrivée, le dernier l'emporte) et met la tâche dans le canal si besoin
+ * EN: Fills task lTask (steps: end objects and values clamped to 1, start = end = current), creates the morphed
+ * object if needed (copy of the start object's levels of detail; bounding volumes: the larger of the start
+ * object and each end object, the last one wins) and puts the task in the channel if needed */
 static void MOR_fn_vFillMorphTask(ubiS32 lTask, HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject,
                                   ubiS16 *d_xEndObjects, ubiU8 ucNbSteps, MTH_tdxReal *d_xValues, ubiS16 xChannel,
                                   ubiU8 ucMorphType, MOR_tdstPhysicalObject_ *hStart, ACP_tdxBool bNewObject,
@@ -623,7 +673,11 @@ static void MOR_fn_vFillMorphTask(ubiS32 lTask, HIE_tdstSuperObject *hCharacter,
 /* 0x1f5de0 : morphing de l'objet xStartObject vers les objets d_xEndObjects (index de la table d'objets, sans
  * décalage) avec les valeurs d_xValues (bornées à 1), sur le canal xChannel. Tous les objets doivent avoir les
  * mêmes niveaux de détail et le même nombre de points par niveau. La tâche déjà liée au canal est reprise si elle
- * est en cours, sinon une tâche libre est prise. Renvoie l'index de la tâche, -1 en cas d'échec. */
+ * est en cours, sinon une tâche libre est prise. Renvoie l'index de la tâche, -1 en cas d'échec.
+ * EN: morphing of object xStartObject toward objects d_xEndObjects (object table indices, without offset)
+ * with values d_xValues (clamped to 1), on channel xChannel. All objects must have the same levels of
+ * detail and the same number of points per level. The task already bound to the channel is reused if it
+ * is running, otherwise a free task is taken. Returns the task index, -1 on failure. */
 ubiS32 MOR_fn_xMorphing(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject, ubiS16 *d_xEndObjects,
                         ubiU8 ucNbSteps, MTH_tdxReal *d_xValues, ubiS16 xChannel, ubiU8 ucMorphType)
 {
@@ -661,7 +715,9 @@ ubiS32 MOR_fn_xMorphing(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject, ub
 }
 
 /* 0x1f59a0 : comme MOR_fn_xMorphing, sans contrôle des objets ; la tâche du canal n'est reprise que si elle est
- * en cours sur le même objet de départ */
+ * en cours sur le même objet de départ
+ * EN: like MOR_fn_xMorphing, without checking the objects; the channel's task is reused only if it is
+ * running on the same start object */
 ubiS32 MOR_fn_xMorphing2(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject, ubiS16 *d_xEndObjects,
                          ubiU8 ucNbSteps, MTH_tdxReal *d_xValues, ubiS16 xChannel, ubiU8 ucMorphType)
 {
@@ -684,18 +740,21 @@ ubiS32 MOR_fn_xMorphing2(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject, u
     return lTask;
 }
 
-/* Objet physique de la table d'objets courante */
+/* Objet physique de la table d'objets courante | EN: Physical object of the current object table */
 #define MOR_M_hPOOfTable(hSO, xIndex) ((MOR_tdstPhysicalObject_ *)MOR_M_hObjectOfTable(hSO, xIndex))
-/* Objet géométrique du niveau de détail xLod d'un objet physique */
+/* Objet géométrique du niveau de détail xLod d'un objet physique
+ * EN: Geometric object of level of detail xLod of a physical object */
 #define MOR_M_hLodObject(hPO, xLod) ((GEO_tdstGeometricObject *)(hPO)->hVisualSet->d_p_stLodDefinitions[(xLod)])
 
-/* Copie les points de l'objet source dans l'objet morphé (autant de points que celui-ci) */
+/* Copie les points de l'objet source dans l'objet morphé (autant de points que celui-ci)
+ * EN: Copies the points of the source object into the morphed object (as many points as the latter) */
 static void MOR_fn_vCopyPoints(GEO_tdstGeometricObject *p_stDst, GEO_tdstGeometricObject *p_stSrc)
 {
     MOR_fn_vCopyBlock(p_stDst->d_stListOfPoints, p_stSrc->d_stListOfPoints, p_stDst->xNbPoints * 12);
 }
 
-/* Sphère englobante de l'objet morphé = celle de l'objet source */
+/* Sphère englobante de l'objet morphé = celle de l'objet source
+ * EN: Bounding sphere of the morphed object = that of the source object */
 static void MOR_fn_vCopyBoundingSphere(GEO_tdstGeometricObject *p_stDst, GEO_tdstGeometricObject *p_stSrc)
 {
     R3_CopyWord(&p_stDst->xBoundingSphereRadius, &p_stSrc->xBoundingSphereRadius);
@@ -706,7 +765,10 @@ static void MOR_fn_vCopyBoundingSphere(GEO_tdstGeometricObject *p_stDst, GEO_tds
 
 /* 0x1f54c0 : calcule l'objet morphé de la tâche : objet d'arrivée tel quel pour une seule étape à 1, objet de
  * départ tel quel si toutes les étapes sont à 0, sinon départ + somme des (arrivée - départ) × valeur (points et
- * sphère englobante), pour chaque niveau de détail */
+ * sphère englobante), pour chaque niveau de détail
+ * EN: computes the task's morphed object: end object as is for a single step at 1, start object as is if all
+ * steps are at 0, otherwise start + sum of the (end - start) × value (points and bounding sphere), for each
+ * level of detail */
 void MOR_fn_vMorphTo(MOR_stMorphStruct *p_stTask)
 {
     MOR_tdstPhysicalObject_ *hStart = MOR_M_hObjectOfTable(p_stTask->hCharacter, p_stTask->xStartObjectIndex);
@@ -769,7 +831,9 @@ void MOR_fn_vMorphTo(MOR_stMorphStruct *p_stTask)
 }
 
 /* 0x1f5280 : calcule l'objet morphé de la tâche par déplacements : départ (points et sphère englobante), puis
- * pour chaque étape, chaque point listé par l'objet d'arrivée avance de son déplacement × valeur */
+ * pour chaque étape, chaque point listé par l'objet d'arrivée avance de son déplacement × valeur
+ * EN: computes the task's morphed object by displacements: start (points and bounding sphere), then for each
+ * step, each point listed by the end object advances by its displacement × value */
 void MOR_fn_vMorphTo2(MOR_stMorphStruct *p_stTask)
 {
     MOR_tdstPhysicalObject_ *hMorphed = p_stTask->hMorphedObject;
@@ -805,13 +869,18 @@ void MOR_fn_vMorphTo2(MOR_stMorphStruct *p_stTask)
     }
 }
 
-/* Types de morphing animés par GEO_fn_vMorphAddInMainLoop (noms supposés d'après l'effet) */
-#define MOR_C_ucMorphTypeOnce 1       /* aller simple : la tâche est détruite à l'arrivée */
-#define MOR_C_ucMorphTypeHold 2       /* aller simple : la valeur reste à l'arrivée */
-#define MOR_C_ucMorphTypeBackAndHold 3 /* aller puis retour (devient le type 2 à l'arrivée) */
-#define MOR_C_ucMorphTypeStatic 4     /* pas d'animation */
+/* Types de morphing animés par GEO_fn_vMorphAddInMainLoop (noms supposés d'après l'effet)
+ * EN: Morph types animated by GEO_fn_vMorphAddInMainLoop (names assumed from the effect) */
+#define MOR_C_ucMorphTypeOnce 1       /* aller simple : la tâche est détruite à l'arrivée
+                                       * EN: one way: the task is destroyed on arrival */
+#define MOR_C_ucMorphTypeHold 2       /* aller simple : la valeur reste à l'arrivée
+                                       * EN: one way: the value stays at the end value */
+#define MOR_C_ucMorphTypeBackAndHold 3 /* aller puis retour (devient le type 2 à l'arrivée)
+                                        * EN: there and back (becomes type 2 on arrival) */
+#define MOR_C_ucMorphTypeStatic 4     /* pas d'animation | EN: no animation */
 
-/* Applique l'objet morphé (MOR_fn_vMorphTo) et signale ses sommets modifiés */
+/* Applique l'objet morphé (MOR_fn_vMorphTo) et signale ses sommets modifiés
+ * EN: Applies the morphed object (MOR_fn_vMorphTo) and flags its vertices as modified */
 static void MOR_fn_vMorphAndApply(MOR_stMorphStruct *p_stTask)
 {
     ubiS32 lLod;
@@ -824,11 +893,16 @@ static void MOR_fn_vMorphAndApply(MOR_stMorphStruct *p_stTask)
 /* 0x1f4d30 : avance d'une trame toutes les tâches de morphing animées (durée lUnknown20 en ms, non nulle) :
  * chaque valeur courante avance de (arrivée - départ) × durée de trame / durée. À l'arrivée de la première étape,
  * selon le type : tâche détruite (1), valeurs fixées à l'arrivée et animation arrêtée (2), départ et arrivée
- * échangés pour le retour (3). */
+ * échangés pour le retour (3).
+ * EN: advances all animated morph tasks by one frame (duration lUnknown20 in ms, nonzero): each current value
+ * advances by (end - start) × frame time / duration. When the first step arrives, depending on the type:
+ * task destroyed (1), values fixed at the end value and animation stopped (2), start and end swapped for
+ * the return (3). */
 void GEO_fn_vMorphAddInMainLoop(void)
 {
     MOR_stMorphStruct *p_stTask = MOR_g_a_stMorphTasks;
-    MTH_tdxReal a_xSpeed[MOR_C_lMaxMorphVectors] = { 0 }; /* a_xSpeed[0] lu non initialisé si aucune étape */
+    MTH_tdxReal a_xSpeed[MOR_C_lMaxMorphVectors] = { 0 }; /* a_xSpeed[0] lu non initialisé si aucune étape
+                                                           * EN: a_xSpeed[0] read uninitialized if there is no step */
     MTH_tdxReal a_xSaved[MOR_C_lMaxMorphVectors];
     ubiS32 i, lSize;
     ubiS16 xStep;

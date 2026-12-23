@@ -12,6 +12,19 @@ Sorties :
   - types de nœuds inconnus (≥ 42) ;
   - contrôle de numérotation : arbres de même forme (suite profondeur/type), uniques dans leur zone des deux côtés,
     comparés paramètre par paramètre pour les genres à identifiant.
+
+EN: ia_hd.py [--json OUTPUT]: AI identifiers used by the Rayman 3 HD levels (Xbox 360) compared with the Mac.
+
+On the HD side, nodes are located exactly by the .dbg (one eST_NodeInterpret entry per node); on the Mac side
+by the typed arrays of walk.py (build/loader_claims_<zone>.json, struct tdstNodeInterpret). Big-endian 8-byte
+nodes (parameter, uwNodeToSkip, depth, type); offsets relative to the area (.lvl without its first word).
+
+Outputs:
+  - per kind (keyword, condition, operator, function, procedure, meta-action, field): HD identifiers outside
+    the Mac tables (build/ai_idmap.json), identifiers of the Mac tables used by HD but by no Mac level;
+  - unknown node types (≥ 42);
+  - numbering check: trees of the same shape (depth/type sequence), unique in their area on both sides,
+    compared parameter by parameter for the kinds with identifiers.
 """
 import argparse, collections, json, os, struct, sys
 
@@ -19,7 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dbg  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-HDX = "/Volumes/Crucial_X8/decomp/rayman3/RaymanXBLA_Extracted/GAMEDATABIN"
+HDX = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../RaymanXBLA_Extracted/GAMEDATABIN'))
 MAC = "/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
 GENRE = {0: "keyword", 1: "condition", 2: "operator", 3: "function", 4: "procedure", 5: "metaaction", 9: "field"}
 ID_GENRES = {0, 1, 2, 3, 4, 5, 9}
@@ -36,7 +49,8 @@ def zones_hd():
 
 
 def arbres(z, offs):
-    """offs triés (décalages de nœuds) -> [[(param, depth, type)]] : suites contiguës closes par une fin d'arbre."""
+    """offs triés (décalages de nœuds) -> [[(param, depth, type)]] : suites contiguës closes par une fin d'arbre.
+    EN: sorted offs (node offsets) -> [[(param, depth, type)]]: contiguous runs closed by an end of tree."""
     out, cur, prev = [], [], None
     for o in offs:
         if o + 8 > len(z):
@@ -68,6 +82,7 @@ def noeuds_mac(zone):
     c = json.load(open(cl))
     d, f = (zone.split("_", 1) if zone != "fix" else ("", "fix"))
     # le nom de zone est <dossier>_<fichier> ; dossier lui-même peut contenir « _ » (fact_22_transit)
+    # EN: the area name is <folder>_<file>; the folder itself may contain "_" (fact_22_transit)
     for i in range(len(zone)):
         if zone[i] == "_" and os.path.exists(os.path.join(MAC, zone[:i], zone[i + 1:] + ".lvl")):
             d, f = zone[:i], zone[i + 1:]
@@ -149,6 +164,7 @@ def main():
     res["types_inconnus"] = sorted([[k[1], v] for k, v in hd_use.items() if k[0] == "type_inconnu"])
     res["ecarts_frequents"] = [[g, m, h, n] for (g, m, h), n in ecarts.most_common() if m != h][:40]
     # correspondance Mac -> HD par genre : pour chaque identifiant Mac, l'identifiant HD le plus fréquent en face
+    # EN: Mac -> HD mapping per kind: for each Mac identifier, the most frequent HD identifier opposite it
     corr = collections.defaultdict(collections.Counter)
     for (g, m, h), n in ecarts.items():
         corr[(g, m)][h] += n

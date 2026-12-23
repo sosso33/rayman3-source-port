@@ -2,6 +2,10 @@
  * mnc.c — module MNC : chargement d'une zone binaire (.lvl) d'un bloc, relogement de ses pointeurs (.ptr),
  * déchargement (restauration des pointeurs écrits dans les autres zones).
  * Globales : src/mnc/globals.tsv.
+ *
+ * EN: mnc.c — MNC module: loading of a binary area (.lvl) in one block, relocation of its pointers (.ptr),
+ * unloading (restoration of the pointers written into the other areas).
+ * Globals: src/mnc/globals.tsv.
  */
 #include "mnc.h"
 
@@ -9,13 +13,17 @@ extern MNC_tdstAreaPointers MNC_g_a_stAreaPointers[];
 extern char *MNC_g_a_pvAreaEnd[];
 extern char *MNC_g_a_pvAreaBegin[];
 extern ubiU32 MNC_g_ulLastChecksum;
-/* Répertoire du CD (supposé) : l'adresse est enregistrée sous ce nom par src/ai_fn1 (un seul nom par adresse) */
-extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé) */
-#define MNC_C_lOpenMode 0x8002              /* mode de _open : binaire, lecture et écriture */
-#define MNC_C_ulInsertCdStyle 0x40035       /* style de la boîte « insérer le CD » */
-#define MNC_C_iMessageBoxCancel 2           /* réponse qui quitte le jeu */
+/* Répertoire du CD (supposé) : l'adresse est enregistrée sous ce nom par src/ai_fn1 (un seul nom par adresse)
+ * EN: CD directory (assumed): the address is recorded under this name by src/ai_fn1 (a single name per address) */
+extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé)
+                                        * EN: root directory of the game or CD (string; assumed) */
+#define MNC_C_lOpenMode 0x8002              /* mode de _open : binaire, lecture et écriture
+                                             * EN: _open mode: binary, read and write */
+#define MNC_C_ulInsertCdStyle 0x40035       /* style de la boîte « insérer le CD »
+                                             * EN: style of the "insert the CD" box */
+#define MNC_C_iMessageBoxCancel 2           /* réponse qui quitte le jeu | EN: answer that quits the game */
 
-/* 0x15e870 — allocateur par défaut : bloc normal de HMU */
+/* 0x15e870 — allocateur par défaut : bloc normal de HMU | EN: default allocator: HMU normal block */
 void *MNC_fn_pvDefaultAllocator(ubiU32 ulSize)
 {
     return HMU_fn_p_vMalloc(ulSize, 0);
@@ -27,7 +35,8 @@ void MNC_fn_vDefaultDeallocator(void *p_vBlock)
     HMU_fn_vFree(&p_vBlock, 0);
 }
 
-/* Zone désignée par une entrée du .ptr : les zones de transition 2 et 3 suivent le bloc de transition courant */
+/* Zone désignée par une entrée du .ptr : les zones de transition 2 et 3 suivent le bloc de transition courant
+ * EN: Area designated by a .ptr entry: transition areas 2 and 3 follow the current transition block */
 static ubiU32 MNC_fn_ulResolveArea(ubiU32 ulArea)
 {
     if (ulArea == MNC_C_ulTransition1Area || ulArea == MNC_C_ulTransition2Area)
@@ -37,7 +46,9 @@ static ubiU32 MNC_fn_ulResolveArea(ubiU32 ulArea)
 
 #ifndef R3_NATIVE
 /* 0x15d9d0 — décharge une zone : restaure les pointeurs qu'elle avait écrits ailleurs (seulement ceux qui
- * désignent encore la zone, quand le niveau a une mémoire de transition), puis libère la zone et sa table */
+ * désignent encore la zone, quand le niveau a une mémoire de transition), puis libère la zone et sa table
+ * EN: unloads an area: restores the pointers it had written elsewhere (only those that
+ * still point to the area, when the level has a transition memory), then frees the area and its table */
 void MNC_fn_vUnLoadAreaWithDeallocator(ubiU32 ulArea, MNC_tdfnDeallocator p_fnDeallocator)
 {
     MNC_tdstAreaPointers *p_stArea = &MNC_g_a_stAreaPointers[ulArea];
@@ -66,7 +77,9 @@ void MNC_fn_vUnLoadAreaWithDeallocator(ubiU32 ulArea, MNC_tdfnDeallocator p_fnDe
 #endif /* !R3_NATIVE */
 
 /* 0x15d8e0 — décharge une zone avec le désallocateur par défaut. Malgré son nom, ne rend rien (r3 : reste du
- * dernier appel). */
+ * dernier appel).
+ * EN: unloads an area with the default deallocator. Despite its name, returns nothing (r3: leftover of the
+ * last call). */
 void MNC_fn_pcUnLoadArea(ubiU32 ulArea)
 {
     HMU_fn_vSetMemoriesInBinaryMode();
@@ -78,7 +91,9 @@ void R3_vFatalMissingDataFile(const char *szGameFile);   /* port/win32_window.c 
 #endif
 
 /* Ouvre szFile, sinon le même nom dans le répertoire du CD, en insistant tant que le fichier manque :
- * bAskForCd : boîte « insérer le CD » (Annuler quitte le jeu), sinon nouveau contrôle du CD */
+ * bAskForCd : boîte « insérer le CD » (Annuler quitte le jeu), sinon nouveau contrôle du CD
+ * EN: Opens szFile, otherwise the same name in the CD directory, insisting as long as the file is missing:
+ * bAskForCd: "insert the CD" box (Cancel quits the game), otherwise new check of the CD */
 static ubiS32 MNC_fn_hOpenAreaFile(char *szFile, ACP_tdxBool bAskForCd)
 {
     char szName[256];
@@ -90,7 +105,8 @@ static ubiS32 MNC_fn_hOpenAreaFile(char *szFile, ACP_tdxBool bAskForCd)
         sprintf(szFile, "%s\\%s", GAM_g_szRootDirectory, szName);
         hFile = _open(szFile, MNC_C_lOpenMode);
 #ifdef R3_NATIVE
-        /* portage : pas de CD à attendre (l'original boucle ici sans fin, en relisant Ubi.ini) ; message, puis fin */
+        /* portage : pas de CD à attendre (l'original boucle ici sans fin, en relisant Ubi.ini) ; message, puis fin
+         * EN: port: no CD to wait for (the original loops here forever, rereading Ubi.ini); message, then end */
         if (hFile == -1)
             R3_vFatalMissingDataFile(szFile);
 #endif
@@ -110,7 +126,10 @@ static ubiS32 MNC_fn_hOpenAreaFile(char *szFile, ACP_tdxBool bAskForCd)
 
 #ifndef R3_NATIVE
 /* 0x15dbb0 — charge la zone ulArea depuis « szName.lvl » (premier mot : nombre de pointeurs écrits ailleurs),
- * calcule sa somme de contrôle, puis reloge ses pointeurs d'après « szName.ptr ». Rend le début de la zone. */
+ * calcule sa somme de contrôle, puis reloge ses pointeurs d'après « szName.ptr ». Rend le début de la zone.
+ * EN: loads area ulArea from "szName.lvl" (first word: number of pointers written elsewhere),
+ * computes its checksum, then relocates its pointers according to "szName.ptr". Returns the start of the
+ * area. */
 char *MNC_fn_pcLoadAreaWithAllocator(char *szName, ubiU32 ulArea, MNC_tdfnAllocator p_fnAllocator)
 {
     char szFile[256];
@@ -156,7 +175,7 @@ char *MNC_fn_pcLoadAreaWithAllocator(char *szName, ubiU32 ulArea, MNC_tdfnAlloca
         return NULL;
     _close(hFile);
 
-    /* somme de contrôle : mots, puis octets restants */
+    /* somme de contrôle : mots, puis octets restants | EN: checksum: words, then remaining bytes */
     ulSum = 0;
     p_ulWord = (ubiU32 *)MNC_g_a_pvAreaBegin[ulArea];
     for (i = 0; i < (ubiU32)lSize >> 2; i++)
@@ -179,7 +198,10 @@ char *MNC_fn_pcLoadAreaWithAllocator(char *szName, ubiU32 ulArea, MNC_tdfnAlloca
 
     /* pointeurs internes à la zone chargée : on y ajoute le début de la zone désignée.
      * 64 bits : relogement sur des mots de 32 bits du fichier ; le chargeur natif traduira les structures
-     * (avertissements laissés exprès, voir docs/portage_natif.md) */
+     * (avertissements laissés exprès, voir docs/portage_natif.md)
+     * EN: pointers internal to the loaded area: the start of the designated area is added to them.
+     * 64-bit: relocation on 32-bit words of the file; the native loader will translate the structures
+     * (warnings left on purpose, see docs/portage_natif.md) */
     p_stPatched = MNC_g_a_stAreaPointers[ulArea].d_stPointers;
     ulNbInternal = *(ubiU32 *)p_vPtrFile;
     p_stInternal = (MNC_tdstPtrInternal *)((ubiU32 *)p_vPtrFile + 1);
@@ -189,7 +211,8 @@ char *MNC_fn_pcLoadAreaWithAllocator(char *szName, ubiU32 ulArea, MNC_tdfnAlloca
         p_ulPointer = (ubiU32 *)(p_cArea + p_stInternal->ulOffset);
         *p_ulPointer += (ubiU32)MNC_g_a_pvAreaBegin[MNC_fn_ulResolveArea(p_stInternal->ulTargetArea)];
     }
-    /* pointeurs écrits dans les autres zones : ancienne valeur mise de côté pour le déchargement */
+    /* pointeurs écrits dans les autres zones : ancienne valeur mise de côté pour le déchargement
+     * EN: pointers written into the other areas: old value set aside for unloading */
     for (i = 0; i < ulNbExternal; i++, p_stExternal++) {
         p_ulPointer = (ubiU32 *)(MNC_g_a_pvAreaBegin[MNC_fn_ulResolveArea(p_stExternal->ulArea)]
                                  + p_stExternal->ulOffset);
@@ -210,6 +233,18 @@ char *MNC_fn_pcLoadAreaWithAllocator(char *szName, ubiU32 ulArea, MNC_tdfnAlloca
  * du niveau) : la demande de la zone de transition, qui vient la première (PLD_fn_vLoadLevel), charge aussi le
  * niveau dont PLD a donné le nom (MNC_fn_vSetLevelAreaName) ; la demande du niveau rend alors la zone déjà prête.
  * Les fichiers sont lus ici (mêmes ouvertures que l'original), le chargeur n'en garde qu'une copie.
+ * ----------------------------------------------------------------------------------------------------------------
+ *
+ * EN:
+ * ---------------------------------------------------------------------------------------------------------------- *
+ * Native: the areas are translated by the C loader (port/loader, glue port/glue/r3_zones.c) instead of
+ * being
+ * relocated in place. The level and its transition are translated together (the transition is typed by the
+ * level's pointers): the request for the transition area, which comes first (PLD_fn_vLoadLevel), also loads
+ * the
+ * level whose name PLD has given (MNC_fn_vSetLevelAreaName); the level request then returns the area
+ * already
+ * ready. The files are read here (same opens as the original), the loader only keeps a copy of them.
  * ---------------------------------------------------------------------------------------------------------------- */
 char *R3N_fn_pcLoadFixArea(const void *p_vLvl, ubiU32 ulLvlSize, const void *p_vPtr, ubiU32 ulPtrSize,
                            ubiU32 *p_ulSize, ubiU32 *p_ulChecksum);
@@ -227,7 +262,8 @@ void MNC_fn_vSetLevelAreaName(const char *szName)
     strcpy(MNC_g_szNativeLevelName, szName);
 }
 
-/* Lit « szName.ext » en entier (tampon de HMU_fn_p_vMalloc, à libérer) ; *p_ulSize : taille (0 : fichier vide) */
+/* Lit « szName.ext » en entier (tampon de HMU_fn_p_vMalloc, à libérer) ; *p_ulSize : taille (0 : fichier vide)
+ * EN: Reads "szName.ext" in full (buffer from HMU_fn_p_vMalloc, to be freed); *p_ulSize: size (0: empty file) */
 static void *MNC_fn_pvReadWholeFile(char *szName, const char *szExt, ubiU32 *p_ulSize, ACP_tdxBool bAskForCd)
 {
     char szFile[256];
@@ -249,7 +285,8 @@ static void *MNC_fn_pvReadWholeFile(char *szName, const char *szExt, ubiU32 *p_u
     return p_vData;
 }
 
-/* Zone du chargeur pour une zone de MNC : 0 fixe, 1 niveau, 2 transition (zones 2 et 3) */
+/* Zone du chargeur pour une zone de MNC : 0 fixe, 1 niveau, 2 transition (zones 2 et 3)
+ * EN: Loader area for an MNC area: 0 fix, 1 level, 2 transition (areas 2 and 3) */
 static ubiU32 MNC_fn_ulNativeZone(ubiU32 ulArea)
 {
     return ulArea == MNC_C_ulFixArea ? 0 : (ulArea == MNC_C_ulTransition1Area || ulArea == MNC_C_ulTransition2Area) ? 2 : 1;
@@ -263,7 +300,8 @@ static char *MNC_fn_pcSetNativeArea(ubiU32 ulArea)
 
     MNC_g_a_pvAreaBegin[ulArea] = p_cArea;
     MNC_g_a_pvAreaEnd[ulArea] = p_cArea != NULL ? p_cArea + ulSize : NULL;
-    MNC_g_a_stAreaPointers[ulArea].d_stPointers = NULL;   /* pointeurs externes : tenus par le chargeur */
+    MNC_g_a_stAreaPointers[ulArea].d_stPointers = NULL;   /* pointeurs externes : tenus par le chargeur
+                                                           * EN: external pointers: held by the loader */
     MNC_g_a_stAreaPointers[ulArea].ulNumberOfPointers = 0;
     if (p_cArea != NULL)
         MNC_g_ulLastChecksum = ulSum;
@@ -287,7 +325,8 @@ char *MNC_fn_pcLoadAreaWithAllocator(char *szName, ubiU32 ulArea, MNC_tdfnAlloca
         printf("[mnc] zone %u (%s) : non gérée par le chargeur natif\n", (unsigned)ulArea, szName);
         return NULL;
     }
-    if (ulZone == 1 && MNC_g_bNativeLevelReady) {   /* traduite avec la transition */
+    if (ulZone == 1 && MNC_g_bNativeLevelReady) {   /* traduite avec la transition
+                                                     * EN: translated with the transition */
         MNC_g_bNativeLevelReady = 0;
         return MNC_fn_pcSetNativeArea(ulArea);
     }
@@ -306,7 +345,8 @@ char *MNC_fn_pcLoadAreaWithAllocator(char *szName, ubiU32 ulArea, MNC_tdfnAlloca
             return NULL;
         return MNC_fn_pcSetNativeArea(ulArea);
     }
-    /* transition (puis le niveau, nom donné par PLD), ou niveau seul */
+    /* transition (puis le niveau, nom donné par PLD), ou niveau seul
+     * EN: transition (then the level, name given by PLD), or level alone */
     if (ulZone == 2) {
         p_vTrLvl = MNC_fn_pvReadWholeFile(szName, ".lvl", &ulTrLvl, 0);
         if (ulTrLvl > 4)
@@ -335,7 +375,9 @@ char *MNC_fn_pcLoadAreaWithAllocator(char *szName, ubiU32 ulArea, MNC_tdfnAlloca
 }
 
 /* Déchargement : niveau et transition ensemble (pointeurs externes restaurés par le chargeur) ; la demande de la
- * zone de transition seule ne fait qu'oublier ses limites */
+ * zone de transition seule ne fait qu'oublier ses limites
+ * EN: Unloading: level and transition together (external pointers restored by the loader); the request for the
+ * transition area alone only forgets its bounds */
 void MNC_fn_vUnLoadAreaWithDeallocator(ubiU32 ulArea, MNC_tdfnDeallocator p_fnDeallocator)
 {
     (void)p_fnDeallocator;
@@ -349,7 +391,7 @@ void MNC_fn_vUnLoadAreaWithDeallocator(ubiU32 ulArea, MNC_tdfnDeallocator p_fnDe
 }
 #endif /* R3_NATIVE */
 
-/* 0x15d950 — charge une zone avec l'allocateur par défaut */
+/* 0x15d950 — charge une zone avec l'allocateur par défaut | EN: loads an area with the default allocator */
 char *MNC_fn_pcLoadArea(char *szName, ubiU32 ulArea)
 {
     HMU_fn_vSetMemoriesInBinaryMode();

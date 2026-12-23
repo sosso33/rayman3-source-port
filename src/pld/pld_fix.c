@@ -1,6 +1,8 @@
 /*
  * pld_fix.c — module PLD : chargement du fixe (tables générales, textures du fixe, entrées, langue, sons,
  * polices, vidéos, menu). Vague 11. Globales : src/pld/globals.tsv (et celles des autres modules, ci-dessous).
+ * EN: pld_fix.c — PLD module: loading the fix (general tables, fix textures, inputs, language, sounds, fonts,
+ * movies, menu). Wave 11. Globals: src/pld/globals.tsv (and those of the other modules, below).
  */
 #include "pld.h"
 #include "../ai_engine/ai_engine.h"
@@ -8,7 +10,8 @@
 #include "../txt/txt.h"
 #include "../main/cstring_v11.h"
 #include <stdint.h>
-#ifdef R3_NATIVE /* tailles natives des structures copiées au curseur */
+#ifdef R3_NATIVE /* tailles natives des structures copiées au curseur
+                  * EN: native sizes of the structures copied at the cursor */
 #include "../fon/fon.h"
 #include "../ipt/ipt.h"
 #include "../vid/vid.h"
@@ -29,6 +32,9 @@ void *SND_fn_pstGetBlockEventFromId(ubiU32 ulId);
 
 /* ===================================================================================================== *
  * Chargement du fixe
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Loading the fix
  * ===================================================================================================== */
 
 extern struct FON_tdstGeneral FON_g_stGeneral;
@@ -62,19 +68,24 @@ void SHW_fn_vInitShadow(ubiS16 swDisplayDevice, ubiS32 lUnknown);
 #define PLD_C_lDemoNameLength 12              /* GAM_C_lDemoNameLength */
 #define PLD_C_lLevelNameLength 30             /* C_lLevelNameLength */
 #define PLD_C_lNbMenuTextHandles 131
-#define PLD_C_lNbMenuPages 35                 /* pages du menu dont l'icône du titre est lue */
+#define PLD_C_lNbMenuPages 35                 /* pages du menu dont l'icône du titre est lue
+                                               * EN: menu pages whose title icon is read */
 #define PLD_C_lMusicMarkerSlotSize 40
 #define PLD_C_lLanguageNameLength 64
-#define PLD_C_ucHMUFixChannel 1               /* canal de HMU_fn_p_vMalloc pour PLD_g_p_vFixMemory */
+#define PLD_C_ucHMUFixChannel 1               /* canal de HMU_fn_p_vMalloc pour PLD_g_p_vFixMemory
+                                               * EN: HMU_fn_p_vMalloc channel for PLD_g_p_vFixMemory */
 
-/* Langue du jeu d'après le code de langue du portage Mac (« 00 » et « 99 » : anglais ; code inconnu : anglais) */
+/* Langue du jeu d'après le code de langue du portage Mac (« 00 » et « 99 » : anglais ; code inconnu : anglais)
+ * EN: Game language from the Mac port's language code ("00" and "99": English; unknown code: English) */
 static const char *const PLD_a2_szLanguageCodes[][2] = {
     { "00", "English" }, { "99", "English" }, { "02", "German" },
     { "01", "French" },  { "03", "Italian" }, { "06", "Spanish" },
 };
 
 /* Le code de langue p_stCode vaut-il szCode ? (comparaison de std::wstring en ligne dans l'original : tailles,
- * puis CFUlUlPCwUl(this, 0, n1, s, n2) du fragment) */
+ * puis CFUlUlPCwUl(this, 0, n1, s, n2) du fragment)
+ * EN: Is the language code p_stCode equal to szCode? (inline std::wstring comparison in the original: sizes,
+ * then the fragment's CFUlUlPCwUl(this, 0, n1, s, n2)) */
 static ubiU8 PLD_fn_bIsLanguageCode(R3_CString *p_stCode, const char *szCode)
 {
     R3_CString stLiteral;
@@ -90,7 +101,9 @@ static ubiU8 PLD_fn_bIsLanguageCode(R3_CString *p_stCode, const char *szCode)
     return bEqual;
 }
 
-/* Langue courante : celle du portage Mac, cherchée par son nom anglais parmi les langues du jeu (0 si absente) */
+/* Langue courante : celle du portage Mac, cherchée par son nom anglais parmi les langues du jeu (0 si absente)
+ * EN: Current language: that of the Mac port, looked up by its English name among the game's languages (0 if
+ * absent) */
 static void PLD_fn_vSelectLanguage(void)
 {
     char szLanguage[PLD_C_lLanguageNameLength];
@@ -118,11 +131,15 @@ static void PLD_fn_vSelectLanguage(void)
 
 /* 0x1629a0 — charge le fixe (zone « fixe ») : en-tête, tables générales (textes, démos, noms de niveaux,
  * langues), textures du fixe, entrées, liens de hiérarchie des objets du niveau mis de côté, table aléatoire,
- * langue, sons, polices, vidéos, menu, banque d'animations 0 et ombres */
+ * langue, sons, polices, vidéos, menu, banque d'animations 0 et ombres
+ * EN: loads the fix ("fix" area): header, general tables (texts, demos, level names, languages), fix textures,
+ * inputs, hierarchy links of level objects set aside, random table, language, sounds, fonts, movies, menu,
+ * animation bank 0 and shadows */
 void PLD_fn_vLoadFix(void)
 {
     char szMessage[256];
-    char a_cUnusedName[32];                   /* nom lu puis ignoré (30 caractères) */
+    char a_cUnusedName[32];                   /* nom lu puis ignoré (30 caractères)
+                                               * EN: name read then ignored (30 characters) */
     char *p_cFix;
     char *p_cCursor;
     char *p_cAnimBanks;
@@ -149,7 +166,7 @@ void PLD_fn_vLoadFix(void)
     p_cCursor = p_cFix + sizeof(PLD_tdstFixHeader);
     PLD_g_ulFixUnknown44 = p_stHeader->ulUnknown44;
 
-    /* textes, démos, niveaux */
+    /* textes, démos, niveaux | EN: texts, demos, levels */
     PLD_M_vReadStruct(p_cCursor, &FON_g_stGeneral, uwFonGeneralSize);
     GAM_g_stEngineStructure.ucNbLevelNames = (ubiU8)PLD_fn_ulReadLong(&p_cCursor);
     GAM_g_stEngineStructure.ucNumberOfDemos = (ubiU8)PLD_fn_ulReadLong(&p_cCursor);
@@ -179,7 +196,8 @@ void PLD_fn_vLoadFix(void)
     p_cCursor += (ubiS32)PLD_g_stBinaryInfo.uwCharSize * PLD_C_lLevelNameLength;
     fnv_GetFirstLevelIniFile();
 
-    /* langues, textures du fixe (le curseur avance toujours jusqu'au mot suivant, même aligné) */
+    /* langues, textures du fixe (le curseur avance toujours jusqu'au mot suivant, même aligné)
+     * EN: languages, fix textures (the cursor always advances to the next word, even if aligned) */
     p_cCursor += 4 - ((uintptr_t)p_cCursor & 3);
     GAM_g_stEngineStructure.ucNbLanguages = (ubiU8)PLD_fn_ulReadLong(&p_cCursor);
     GAM_g_stEngineStructure.d_stLanguages = PLD_fn_pvReadPointer(&p_cCursor);
@@ -189,13 +207,13 @@ void PLD_fn_vLoadFix(void)
     for (i = 0; i < ulNb; i++)
         GLI_g_a_ulTextureChannel[i] = PLD_fn_ulReadLong(&p_cCursor);
 
-    /* entrées */
+    /* entrées | EN: inputs */
     PLD_M_vReadStruct(p_cCursor, &IPT_g_stInput, uwInputSize);
     IPT_g_d_stKeyNames = PLD_fn_pvReadPointer(&p_cCursor);
 #ifndef R3_NATIVE
     PLD_M_vReadStruct(p_cCursor, GAM_g_a_hDebugInputEntries, uwDebugInputEntriesSize);
 #else
-    {   /* tableau de pointeurs : un mot du fichier par entrée */
+    {   /* tableau de pointeurs : un mot du fichier par entrée | EN: array of pointers: one file word per entry */
         char *p_cEntries = p_cCursor;
         for (i = 0; i < (ubiU32)PLD_g_stBinaryInfo.uwDebugInputEntriesSize / 4; i++)
             GAM_g_a_hDebugInputEntries[i] = PLD_fn_pvReadPointer(&p_cEntries);
@@ -203,7 +221,8 @@ void PLD_fn_vLoadFix(void)
     }
 #endif
 
-    /* objets du niveau : leurs liens de hiérarchie sont mis de côté dans PLD_g_p_vFixMemory */
+    /* objets du niveau : leurs liens de hiérarchie sont mis de côté dans PLD_g_p_vFixMemory
+     * EN: level objects: their hierarchy links are set aside in PLD_g_p_vFixMemory */
     PLD_g_stLevelObjectList.ulNumber = PLD_fn_ulReadLong(&p_cCursor);
     if (PLD_g_stLevelObjectList.ulNumber != 0) {
         PLD_g_p_vFixMemory = HMU_fn_p_vMalloc(PLD_g_stLevelObjectList.ulNumber * PLD_C_ulSavedLinksSize,
@@ -221,12 +240,12 @@ void PLD_fn_vLoadFix(void)
                        PLD_C_ulSavedLinksSize);
     }
 
-    /* table aléatoire (la position du canal 0 est gardée) */
+    /* table aléatoire (la position du canal 0 est gardée) | EN: random table (the position of channel 0 is kept) */
     ulSavedIndex0 = RND_g_stRandomStructure.a_ulIndex[0];
     PLD_M_vReadStruct(p_cCursor, &RND_g_stRandomStructure, uwRandomStructureSize);
     RND_g_stRandomStructure.a_ulIndex[0] = ulSavedIndex0;
 
-    /* langue, sons du fixe */
+    /* langue, sons du fixe | EN: language, fix sounds */
     PLD_fn_vSelectLanguage();
     SND_fn_bInitDataLoadSnd("Rayman3");
     SND_fn_bLoadBank("fixe");
@@ -240,10 +259,11 @@ void PLD_fn_vLoadFix(void)
     }
 #else
     (void)p_uSlot;
-    R3N_fn_vResolveSoundEvents(PLD_C_ulFixArea);   /* champs traduits par le chargeur (r3l_sound_events) */
+    R3N_fn_vResolveSoundEvents(PLD_C_ulFixArea);   /* champs traduits par le chargeur (r3l_sound_events)
+                                                    * EN: fields translated by the loader (r3l_sound_events) */
 #endif
 
-    /* polices (le curseur est ensuite réaligné sur un mot) */
+    /* polices (le curseur est ensuite réaligné sur un mot) | EN: fonts (the cursor is then realigned on a word) */
     TXT_g_ucFontState = (ubiU8)*p_cCursor++;
     ucNbFonts = (ubiU8)*p_cCursor++;
     TXT_g_ucFontLoaded = ucNbFonts;
@@ -261,7 +281,7 @@ void PLD_fn_vLoadFix(void)
     for (i = 0; i < ulNb; i++)
         TXT_g_a_p_stFontTextures[i] = PLD_fn_pvReadPointer(&p_cCursor);
 
-    /* vidéos, marqueurs de musique */
+    /* vidéos, marqueurs de musique | EN: movies, music markers */
     PLD_M_vReadStruct(p_cCursor, &VID_g_stVideoList, uwVideoListSize);
     lNbMarkers = (ubiS32)PLD_fn_ulReadLong(&p_cCursor);
     SND_fn_iSetNbMusicMarkerSlots(lNbMarkers);
@@ -270,7 +290,7 @@ void PLD_fn_vLoadFix(void)
         p_cCursor += lNbMarkers * PLD_C_lMusicMarkerSlotSize;
     }
 
-    /* menu : textes, matériaux, icônes des titres des pages */
+    /* menu : textes, matériaux, icônes des titres des pages | EN: menu: texts, materials, page title icons */
     PLD_fn_vCopyBlock(M2D_g_a_lTextHandles, p_cCursor,
                       (ubiS32)PLD_g_stBinaryInfo.uwTextHandleSize * PLD_C_lNbMenuTextHandles);
     p_cCursor += (ubiS32)PLD_g_stBinaryInfo.uwTextHandleSize * PLD_C_lNbMenuTextHandles;
@@ -281,7 +301,7 @@ void PLD_fn_vLoadFix(void)
     for (i = 0; i < PLD_C_lNbMenuPages; i++)
         M2D_g_a_stPages[i].p_stTitleIcon = PLD_fn_pvReadPointer(&p_cCursor);
 
-    /* banque d'animations 0, ombres */
+    /* banque d'animations 0, ombres | EN: animation bank 0, shadows */
     p_cAnimBanks = PLD_fn_pvReadPointer(&p_cCursor);
     PLD_fn_vReadAnimationsBanks(&p_cAnimBanks, 0, 1);
     SHW_fn_vInitShadow(GAM_g_stEngineStructure.swDisplayDevice, 1);

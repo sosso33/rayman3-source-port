@@ -36,7 +36,7 @@ Le plan, en cinq étapes :
    Échap à 15 s, Bas, Entrée, `quit` à 40 s) :
 
    ```
-   R3_SOUND=sdl3 R3_BUILD_PASS=2 tools/native/build.sh $T/build
+   tools/native/build.sh $T/build
    R3_NATIVE_OUT=$T/build R3_USER_DIR=$T/user tools/native/run.sh 50 $T/l11.log \
        R3_NO_VIDEO=1 R3_INPUT_SCRIPT=$T/options.txt
    ```
@@ -147,7 +147,7 @@ Pour pousser plus loin, au choix :
 ```
 git checkout -- src/ai/ai.c
 git status --short
-R3_SOUND=sdl3 R3_BUILD_PASS=2 tools/native/build.sh $T/build
+tools/native/build.sh $T/build
 R3_NATIVE_OUT=$T/build R3_USER_DIR=$T/user tools/native/run.sh 20 $T/final.log R3_NO_VIDEO=1
 grep -c '^\[proc\]' $T/final.log
 ```

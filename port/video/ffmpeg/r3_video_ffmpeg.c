@@ -5,6 +5,14 @@
  *
  * Un seul fil : l'appelant tire images et son ; les paquets du fichier lus en avance pour l'autre flux sont rangés
  * dans une file (bornée par la nature des films : son et image entrelacés de près).
+ *
+ * EN: port/video/ffmpeg/r3_video_ffmpeg.c — FFmpeg backend of the video layer (port/video/r3_video.h): libavformat
+ * to
+ * read containers (.mov, .mp4, .mp3, .bik), libavcodec to decode (MPEG-4 part 2, Sorenson 1, AAC, MP3, PCM,
+ * Bink and its audio), libswscale to B8G8R8A8, libswresample to interleaved 16-bit.
+ *
+ * A single thread: the caller pulls pictures and sound; file packets read ahead for the other stream are put
+ * in a queue (bounded by the nature of the movies: sound and picture closely interleaved).
  */
 #include "../r3_video.h"
 
@@ -19,7 +27,7 @@
 #include <libswresample/swresample.h>
 #include <libswscale/swscale.h>
 
-/* ---- File de paquets ---- */
+/* ---- File de paquets ---- | EN: ---- Packet queue ---- */
 typedef struct r3vf_tdstQueue {
     AVPacket **a_p_stPkt;
     int iHead, iCount, iCap;
@@ -64,18 +72,18 @@ static void r3vf_vQueueFree(r3vf_tdstQueue *q)
     memset(q, 0, sizeof *q);
 }
 
-/* ---- Film ---- */
+/* ---- Film ---- | EN: ---- Movie ---- */
 typedef struct r3vf_tdstDecoder {
-    AVFormatContext *p_stFmt;       /* fichier d'où viennent ses paquets */
+    AVFormatContext *p_stFmt;       /* fichier d'où viennent ses paquets | EN: file its packets come from */
     int iStream;
     AVCodecContext *p_stCtx;
-    r3vf_tdstQueue stQueue;         /* paquets lus d'avance (fichier partagé) */
+    r3vf_tdstQueue stQueue;         /* paquets lus d'avance (fichier partagé) | EN: packets read ahead (shared file) */
     int bFlushSent, bDone;
 } r3vf_tdstDecoder;
 
 struct R3VID_Movie {
-    AVFormatContext *p_stFmt;       /* fichier de l'image */
-    AVFormatContext *p_stAudioFmt;  /* fichier de son séparé, ou NULL */
+    AVFormatContext *p_stFmt;       /* fichier de l'image | EN: picture file */
+    AVFormatContext *p_stAudioFmt;  /* fichier de son séparé, ou NULL | EN: separate sound file, or NULL */
     int bEof, bAudioEof;
     r3vf_tdstDecoder stVideo, stAudio;
     AVFrame *p_stFrame;
@@ -84,7 +92,7 @@ struct R3VID_Movie {
     uint32_t ulPitch;
     int64_t llFrameCount;
     SwrContext *p_stSwr;
-    int16_t *a_wAudio;              /* son converti pas encore rendu */
+    int16_t *a_wAudio;              /* son converti pas encore rendu | EN: converted sound not yet returned */
     uint32_t ulAudioCap, ulAudioPos, ulAudioLen;
     R3VID_Info stInfo;
 };
@@ -113,7 +121,7 @@ static void r3vf_vCloseDecoder(r3vf_tdstDecoder *d)
     d->iStream = -1;
 }
 
-/* Paquet suivant du décodeur d (NULL : fin de son fichier) */
+/* Paquet suivant du décodeur d (NULL : fin de son fichier) | EN: Next packet of decoder d (NULL: end of its file) */
 static AVPacket *r3vf_p_stNextPacket(R3VID_Movie *m, r3vf_tdstDecoder *d)
 {
     AVPacket *p = r3vf_p_stQueuePop(&d->stQueue);
@@ -129,7 +137,8 @@ static AVPacket *r3vf_p_stNextPacket(R3VID_Movie *m, r3vf_tdstDecoder *d)
         }
         if (p->stream_index == d->iStream)
             return p;
-        /* paquet de l'autre décodeur du même fichier : rangé ; sinon jeté (pistes de langue non choisies…) */
+        /* paquet de l'autre décodeur du même fichier : rangé ; sinon jeté (pistes de langue non choisies…)
+         * EN: packet of the other decoder of the same file: queued; otherwise dropped (unchosen language tracks…) */
         if (d->p_stFmt == m->p_stFmt) {
             r3vf_tdstDecoder *o = d == &m->stVideo ? &m->stAudio : &m->stVideo;
             if (o->p_stCtx != NULL && o->p_stFmt == m->p_stFmt && p->stream_index == o->iStream &&
@@ -141,7 +150,8 @@ static AVPacket *r3vf_p_stNextPacket(R3VID_Movie *m, r3vf_tdstDecoder *d)
     return NULL;
 }
 
-/* Trame décodée suivante de d dans m->p_stFrame : 1, ou 0 à la fin */
+/* Trame décodée suivante de d dans m->p_stFrame : 1, ou 0 à la fin
+ * EN: Next decoded frame of d in m->p_stFrame: 1, or 0 at the end */
 static int r3vf_bDecode(R3VID_Movie *m, r3vf_tdstDecoder *d)
 {
     if (d->p_stCtx == NULL || d->bDone)
@@ -151,7 +161,7 @@ static int r3vf_bDecode(R3VID_Movie *m, r3vf_tdstDecoder *d)
         AVPacket *p;
         if (r == 0)
             return 1;
-        if (r != AVERROR(EAGAIN)) {        /* AVERROR_EOF, ou erreur : fin */
+        if (r != AVERROR(EAGAIN)) {        /* AVERROR_EOF, ou erreur : fin | EN: AVERROR_EOF, or error: end */
             d->bDone = 1;
             return 0;
         }
@@ -165,7 +175,8 @@ static int r3vf_bDecode(R3VID_Movie *m, r3vf_tdstDecoder *d)
             avcodec_send_packet(d->p_stCtx, NULL);
             continue;
         }
-        avcodec_send_packet(d->p_stCtx, p);   /* données abîmées : le décodeur saute, on continue */
+        avcodec_send_packet(d->p_stCtx, p);   /* données abîmées : le décodeur saute, on continue
+                                               * EN: damaged data: the decoder skips, we continue */
         av_packet_free(&p);
     }
 }
@@ -197,7 +208,8 @@ R3VID_Movie *R3VID_Open(const char *szVideoPath, const char *szAudioPath, int32_
     iVideo = av_find_best_stream(m->p_stFmt, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0);
     if (iVideo < 0 || !r3vf_bOpenDecoder(&m->stVideo, m->p_stFmt, iVideo))
         goto fail;
-    /* son : fichier séparé (SMIL), sinon la piste lAudioTrack du film */
+    /* son : fichier séparé (SMIL), sinon la piste lAudioTrack du film
+     * EN: sound: separate file (SMIL), else track lAudioTrack of the movie */
     for (unsigned i = 0; i < m->p_stFmt->nb_streams; i++)
         if (m->p_stFmt->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) {
             if (n <= lAudioTrack || iAudio < 0)
@@ -282,7 +294,7 @@ uint32_t R3VID_ReadAudio(R3VID_Movie *m, int16_t *a_wOut, uint32_t ulMaxFrames)
         return 0;
     while (ulDone < ulMaxFrames) {
         uint32_t n;
-        if (m->ulAudioPos == m->ulAudioLen) {   /* trame suivante, convertie */
+        if (m->ulAudioPos == m->ulAudioLen) {   /* trame suivante, convertie | EN: next frame, converted */
             AVFrame *f = m->p_stFrame;
             int iOut;
             if (!r3vf_bDecode(m, &m->stAudio))
@@ -343,5 +355,6 @@ void R3VID_Close(R3VID_Movie *m)
 int R3VID_NextFrameNative(R3VID_Movie *p_stMovie, const void **pp_vData, double *p_dTime)
 {
     (void)p_stMovie; (void)pp_vData; (void)p_dTime;
-    return 0;                               /* images converties seulement (R3VID_NextFrame) */
+    return 0;                               /* images converties seulement (R3VID_NextFrame)
+                                             * EN: converted frames only (R3VID_NextFrame) */
 }

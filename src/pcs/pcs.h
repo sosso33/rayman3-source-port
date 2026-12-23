@@ -1,6 +1,8 @@
 /*
  * pcs.h — module PCS (ensembles de collision physiques : un objet géométrique par type de zone).
  * Pas de template ; disposition d'après les accès du code (ordre ZDM, ZDD, ZDE, ZDR).
+ * EN: pcs.h — PCS module (physical collision sets: one geometric object per zone type).
+ * No template; layout based on the code's accesses (order ZDM, ZDD, ZDE, ZDR).
  */
 #ifndef R3_PCS_H
 #define R3_PCS_H

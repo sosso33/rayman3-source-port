@@ -2,6 +2,10 @@
  * gam_level.c — module GAM (vague 7) : initialisation et désinitialisation d'un niveau (boucle du niveau, reprise
  * après la mort, chargement du fichier de niveau), tableaux de géométrie des familles et des secteurs.
  * Globales : src/gam/globals.tsv.
+ *
+ * EN: gam_level.c — GAM module (wave 7): initialization and deinitialization of a level (level loop, restart
+ * after death, loading of the level file), geometry arrays of families and sectors.
+ * Globals: src/gam/globals.tsv.
  */
 #include "gam.h"
 #include "../platform/r3_port.h"
@@ -9,33 +13,38 @@
 #include "../geo/geo.h"
 #include "../sect/sect.h"
 
-#define GAM_C_lMaxGeometrics 512              /* taille des tableaux de géométrie */
-#define GAM_C_lNbDynSpoMatrices 300           /* objets dynamiques dont la matrice est mise de côté */
-#define GAM_C_lMaxTransitionCharacters 30     /* (taille d'après l'écart avec la globale suivante) */
+#define GAM_C_lMaxGeometrics 512              /* taille des tableaux de géométrie | EN: size of the geometry arrays */
+#define GAM_C_lNbDynSpoMatrices 300           /* objets dynamiques dont la matrice est mise de côté
+                                               * EN: dynamic objects whose matrix is set aside */
+#define GAM_C_lMaxTransitionCharacters 30     /* (taille d'après l'écart avec la globale suivante)
+                                               * EN: (size from the gap to the next global) */
 #define GAM_C_lNbGameViewports 4
-#define GAM_C_lSuperimposedViewport 4         /* fenêtre des objets superposés */
+#define GAM_C_lSuperimposedViewport 4         /* fenêtre des objets superposés | EN: viewport of the overlaid objects */
 
-/* eEngineMode (d'après l'aiguillage de fn_vChooseTheGoodInit et les noms de src/ai_fn1) */
-#define GAM_C_ucEngineModeEnterGame 3         /* fn_vInitGameLoop (supposé) */
+/* eEngineMode (d'après l'aiguillage de fn_vChooseTheGoodInit et les noms de src/ai_fn1)
+ * EN: eEngineMode (from the switch of fn_vChooseTheGoodInit and the names of src/ai_fn1) */
+#define GAM_C_ucEngineModeEnterGame 3         /* fn_vInitGameLoop (supposé) | EN: fn_vInitGameLoop (assumed) */
 #define GAM_C_ucEngineModeChangeLevel 5       /* fn_vInitLevelLoop */
-#define GAM_C_ucEngineModeEndLevel 6          /* supposé */
+#define GAM_C_ucEngineModeEndLevel 6          /* supposé | EN: assumed */
 #define GAM_C_ucEngineModeDeadLoop 7          /* fn_vInitDeadLoop */
 
-/* Bits « quand » de SAI */
-#define GAM_C_uwSaiWhenMapLoaded 2            /* supposé */
-#define GAM_C_uwSaiWhenPlayerDead 32          /* supposé */
-#define GAM_C_uwSaiWhenMatrix 50              /* matrice des données 3D (voir gam_objinit.c) */
+/* Bits « quand » de SAI | EN: SAI "when" bits */
+#define GAM_C_uwSaiWhenMapLoaded 2            /* supposé | EN: assumed */
+#define GAM_C_uwSaiWhenPlayerDead 32          /* supposé | EN: assumed */
+#define GAM_C_uwSaiWhenMatrix 50              /* matrice des données 3D (voir gam_objinit.c)
+                                               * EN: matrix of the 3D data (see gam_objinit.c) */
 
-/* Matrice d'un objet dynamique mise de côté (88 octets) */
+/* Matrice d'un objet dynamique mise de côté (88 octets) | EN: Matrix of a dynamic object set aside (88 bytes) */
 typedef struct GAM_tdstDynSpoMatrix {
-    HIE_tdstSuperObject *hSuperObject;        /* +0x00 nul : entrée libre */
+    HIE_tdstSuperObject *hSuperObject;        /* +0x00 nul : entrée libre | EN: +0x00 null: free entry */
     MAT_tdstTransformation stLocalMatrix;     /* +0x04 */
 } GAM_tdstDynSpoMatrix;
 
-/* Bloc de rappel (même forme que PLA_g_stHeapsCallback ; rôle inconnu) */
+/* Bloc de rappel (même forme que PLA_g_stHeapsCallback ; rôle inconnu)
+ * EN: Callback block (same form as PLA_g_stHeapsCallback; unknown role) */
 typedef struct GAM_tdstCallbackBlock {
     ubiU32 ulUnknown00;                       /* +0x00 */
-    ubiU32 ulUnknown04;                       /* +0x04 nul : appeler p_fnCallback */
+    ubiU32 ulUnknown04;                       /* +0x04 nul : appeler p_fnCallback | EN: +0x04 zero: call p_fnCallback */
     ubiU32 ulUnknown08;                       /* +0x08 */
     void (*p_fnCallback)(void);               /* +0x0c */
 } GAM_tdstCallbackBlock;
@@ -57,7 +66,7 @@ extern ubiS32 SND_g_lObjectTypeAmbiance;
 extern ubiS32 GLI_g_lNbTransitionObjects;
 extern GEO_tdstGeometricObject **GLI_g_d_p_stTransitionObjects;
 extern void **GLI_g_d_p_vTransitionObjectsParams;
-/* globales nommées par ce fichier (src/gam/globals.tsv) */
+/* globales nommées par ce fichier (src/gam/globals.tsv) | EN: globals named by this file (src/gam/globals.tsv) */
 extern ubiU8 GAM_g_bGeometricsOfFamilies;
 extern ubiS32 GAM_g_a_bGeometricInTransition[GAM_C_lMaxGeometrics];
 extern void *GAM_g_a_hGeometricRLI[GAM_C_lMaxGeometrics];
@@ -79,7 +88,7 @@ extern MAT_tdstTransformation GAM_g_stSavedMainCharLocalMatrix;
 extern MAT_tdstTransformation GAM_g_stSavedCameraGlobalMatrix;
 extern MAT_tdstTransformation GAM_g_stSavedCameraLocalMatrix;
 
-/* ---- Autres modules ---- */
+/* ---- Autres modules ---- | EN: ---- Other modules ---- */
 void GEO_vGetGeometricObjectsFromSector(HIE_tdstSuperObject *hSector, GEO_tdstGeometricObject **a_hObjects,
                                         void **a_hRLI, ubiS32 *a_bInTransition, ubiS32 *p_lNbObjects,
                                         ubiS32 lMax);
@@ -199,14 +208,16 @@ void DEMO_fn_vLoadDemoIfNeeded(void);
 
 #define M_stEngine GAM_g_stEngineStructure
 
-/* Personnage principal (premier de la liste) */
+/* Personnage principal (premier de la liste) | EN: Main character (first of the list) */
 static HIE_tdstSuperObject *GAM_fn_hMainCharacter(void)
 {
     return MC_fn_hGetCharacterInMainCharacterNode(MC_fn_hGetFirstMainCharNode());
 }
 
 /* 0x1a4940 — tableaux de géométrie des objets des familles : bTransition choisit les familles du bloc de
- * transition (premier objet de la famille) ; remplit aussi la radiosité des objets du bloc de transition */
+ * transition (premier objet de la famille) ; remplit aussi la radiosité des objets du bloc de transition
+ * EN: geometry arrays of the objects of the families: bTransition chooses the families of the transition block
+ * (first object of the family); also fills the radiosity of the objects of the transition block */
 void fn_vInitArrayOfGeometricsForAllFamilies(ubiS32 bTransition)
 {
     tdstFamilyList *p_stFamily;
@@ -228,7 +239,8 @@ void fn_vInitArrayOfGeometricsForAllFamilies(ubiS32 bTransition)
         lNbObjects = 0;
         GEO_vGetGeometricObjectsFromFamily(p_stFamily, NULL, GAM_g_a_hGeometricObjects, GAM_g_a_bGeometricInTransition,
                                            &lNbObjects, GAM_C_lMaxGeometrics);
-        /* famille traitée si son premier objet est du bloc demandé */
+        /* famille traitée si son premier objet est du bloc demandé
+         * EN: family processed if its first object is from the requested block */
         if ((bTransition != 0) == (GAM_g_a_bGeometricInTransition[0] != 0)) {
             for (lI = 0; lI < lNbObjects; lI++)
                 GAM_g_a_hGeometricRLI[lI] = NULL;
@@ -240,7 +252,10 @@ void fn_vInitArrayOfGeometricsForAllFamilies(ubiS32 bTransition)
                     p_stVisualSet = PO_fn_hGetVisualSet(p_stElement->h_Target);
                     GLI_vGetVisualSetLOD(p_stVisualSet, 0, &xThreshold, &p_stObject);
                     /* recherche de l'objet parmi ceux du bloc de transition (sic : la première entrée est lue
-                     * même si le bloc est vide) */
+                     * même si le bloc est vide)
+                     * EN: search of the object among those of the transition block (sic: the first entry is read
+                     * even if the block
+                     * is empty) */
                     d_p_stTransitionObjects = GLI_g_d_p_stTransitionObjects;
                     lNbTransitionObjects = GLI_g_lNbTransitionObjects;
                     for (lK = 0; p_stObject != d_p_stTransitionObjects[lK] && (ubiU32)lK < (ubiU32)lNbTransitionObjects;
@@ -251,7 +266,8 @@ void fn_vInitArrayOfGeometricsForAllFamilies(ubiS32 bTransition)
                 }
             }
             for (lI = 0; lI < lNbObjects; lI++) {
-                /* le cinquième paramètre est l'appartenance du PREMIER objet (lue à chaque tour) */
+                /* le cinquième paramètre est l'appartenance du PREMIER objet (lue à chaque tour)
+                 * EN: the fifth parameter is the membership of the FIRST object (read on each iteration) */
                 GLI_fn_vPrepareInitArrayOfGeometrics(&GAM_g_a_hGeometricObjects[lI], &GAM_g_a_hGeometricRLI[lI],
                                                      &GAM_g_a_bGeometricInTransition[lI], 1,
                                                      GAM_g_a_bGeometricInTransition[0], 0);
@@ -267,7 +283,9 @@ void fn_vInitArrayOfGeometricsForAllFamilies(ubiS32 bTransition)
 }
 
 /* 0x1a4710 — tableaux de géométrie des objets des secteurs, du bloc de transition (bTransition) ou du niveau ;
- * pour le niveau, les objets déformables (sinus de transparence ou déformation) ont chacun leur tableau */
+ * pour le niveau, les objets déformables (sinus de transparence ou déformation) ont chacun leur tableau
+ * EN: geometry arrays of the objects of the sectors, of the transition block (bTransition) or of the level; for
+ * the level, deformable objects (transparency sine or deformation) each have their own array */
 void fn_vInitArrayOfGeometricsForAllSectors(ubiS32 bTransition)
 {
     HIE_tdstSuperObject *hSector;
@@ -314,7 +332,9 @@ void fn_vInitArrayOfGeometricsForAllSectors(ubiS32 bTransition)
 }
 
 /* 0x1a4490 — reprise du niveau (au chargement et après la mort du joueur) : horloge, matrices des objets
- * dynamiques, fenêtres, activation des secteurs, réinitialisation des objets */
+ * dynamiques, fenêtres, activation des secteurs, réinitialisation des objets
+ * EN: level restart (at loading and after player death): clock, matrices of the dynamic objects, viewports,
+ * sector activation, object reinitialization */
 void fn_vInitDeadLoop(void)
 {
     GAM_tdstDynSpoMatrix *a_stDynSpo = (GAM_tdstDynSpoMatrix *)GAM_g_a_ucDynSpoMatrices;
@@ -351,7 +371,8 @@ void fn_vInitDeadLoop(void)
             fn_vInitAllObjectsWhenMapJustLoaded();
         }
         if (M_stEngine.ucUnknown1b3d != 0) {
-            /* les matrices de départ du personnage et de la caméra remplacent celles enregistrées */
+            /* les matrices de départ du personnage et de la caméra remplacent celles enregistrées
+             * EN: the start matrices of the character and camera replace the recorded ones */
             if (hMainChar != NULL)
                 R3_MemMove(SAI_fn_p_vGetTableValuePointerOf(&M_hEngineObject(hMainChar)->h_3dData->stGLIObjectMatrix,
                                                             GAM_C_uwSaiWhenMatrix),
@@ -380,7 +401,8 @@ void fn_vInitDeadLoop(void)
         GAM_g_stDeadLoopCallback.p_fnCallback();
 }
 
-/* Mémoire de transition : textures calculées dans le bloc de la transition courante */
+/* Mémoire de transition : textures calculées dans le bloc de la transition courante
+ * EN: Transition memory: textures computed in the block of the current transition */
 static void GAM_fn_vComputeTransitionTextures(void)
 {
     if (fn_lGetTransitionBloc() == 1) {
@@ -393,7 +415,8 @@ static void GAM_fn_vComputeTransitionTextures(void)
     HMU_fn_vSetMemoriesInLevelMode();
 }
 
-/* 0x1a2d30 — initialisation d'un niveau : chargement, textures, objets, caméras, entrées, géométrie */
+/* 0x1a2d30 — initialisation d'un niveau : chargement, textures, objets, caméras, entrées, géométrie
+ * EN: initialization of a level: loading, textures, objects, cameras, inputs, geometry */
 void fn_vInitLevelLoop(void)
 {
     char szEnter[1024];
@@ -428,7 +451,7 @@ void fn_vInitLevelLoop(void)
     if (fn_bLevelHasTransitionMemory())
         GAM_fn_vComputeTransitionTextures();
     if (fn_bLevelHadTransitionMemory()) {
-        /* le fil de transition doit avoir fini */
+        /* le fil de transition doit avoir fini | EN: the transition thread must have finished */
         fn_vSetLoadIsInProgress(0);
         while (fn_bIsTransitionRunning())
             Sleep(0);
@@ -482,7 +505,8 @@ void fn_vInitLevelLoop(void)
     GLI_fn_vCloseBigFileTextures();
 }
 
-/* Détache le super-objet de son père et de ses frères (HIE_fn_vIsolate en ligne) */
+/* Détache le super-objet de son père et de ses frères (HIE_fn_vIsolate en ligne)
+ * EN: Detaches the superobject from its father and brothers (HIE_fn_vIsolate inline) */
 static void GAM_fn_vIsolateInline(HIE_tdstSuperObject *hSO)
 {
     if (hSO->hNextBrother != NULL)
@@ -502,7 +526,9 @@ static void GAM_fn_vIsolateInline(HIE_tdstSuperObject *hSO)
 }
 
 /* 0x1a2980 — fin d'un niveau : sauvegarde demandée, sons, persos « always », familles, hiérarchie (détruite, ou
- * en partie seulement quand une transition garde des persos), listes du moteur, mémoire */
+ * en partie seulement quand une transition garde des persos), listes du moteur, mémoire
+ * EN: end of a level: requested save, sounds, "always" characters, families, hierarchy (destroyed, or only
+ * partly when a transition keeps characters), engine lists, memory */
 void fn_vDesInitLevelLoop(void)
 {
     char szEnter[1024];
@@ -538,7 +564,8 @@ void fn_vDesInitLevelLoop(void)
     if (!fn_bDoTransition()) {
         fn_vDestroyAllHierarchy(IPO_g_hRootSuperObject);
     } else {
-        /* transition : les persos hors des secteurs de transition quittent leurs listes de secteur */
+        /* transition : les persos hors des secteurs de transition quittent leurs listes de secteur
+         * EN: transition: characters outside the transition sectors leave their sector lists */
         CAM_fn_vInvalidateViewports();
         hSO = GAM_g_hDynamicWorld->hFirstElement;
         for (hNext = HIE_fn_hForceGetSuperObjectNextBrother(hSO); hSO != NULL;
@@ -550,7 +577,8 @@ void fn_vDesInitLevelLoop(void)
         fn_vPartiallyDestroyHierarchy(IPO_g_hRootSuperObject);
         for (lI = 0; lI < GAM_g_lNbTransitionCharacters; lI++)
             HIE_fn_vIsolate(GAM_g_a_hTransitionCharacters[lI]);
-        /* les persos de la transition sont remis en queue du monde dynamique */
+        /* les persos de la transition sont remis en queue du monde dynamique
+         * EN: the transition characters are put back at the tail of the dynamic world */
         for (lI = 0; lI < GAM_g_lNbTransitionCharacters; lI++) {
             hSO = GAM_g_a_hTransitionCharacters[lI];
             hWorld = GAM_g_hDynamicWorld;
@@ -564,7 +592,8 @@ void fn_vDesInitLevelLoop(void)
             hWorld->hLastElement = hSO;
             hWorld->lNumberOfElements++;
         }
-        /* matrices du personnage principal et de la caméra mises de côté */
+        /* matrices du personnage principal et de la caméra mises de côté
+         * EN: matrices of the main character and camera set aside */
         hMainChar = GAM_fn_hMainCharacter();
         R3_MemMove(&GAM_g_stSavedMainCharGlobalMatrix, hMainChar->hGlobalMatrix, sizeof(MAT_tdstTransformation));
         R3_MemMove(&GAM_g_stSavedMainCharLocalMatrix, hMainChar->hLocalMatrix, sizeof(MAT_tdstTransformation));
@@ -601,11 +630,15 @@ void fn_vDesInitLevelLoop(void)
 }
 
 /* 0x1a3050 — charge le niveau szLevelName en préservant des champs de la structure moteur (mode, noms des
- * niveaux, horloge, sémaphore, carte du monde, liste des niveaux, parties propres des fenêtres fixes) */
+ * niveaux, horloge, sémaphore, carte du monde, liste des niveaux, parties propres des fenêtres fixes)
+ * EN: loads level szLevelName while preserving fields of the engine structure (mode, level names, clock,
+ * semaphore, world map, level list, specific parts of the fixed viewports) */
 void fn_vBinary_LoadLevelFileAndSetEngineFields(void)
 {
     /* sic : l'original relit la partie propre de la fenêtre 4 (objets superposés) dans a_xSaved[4], qui n'est
-     * écrite que s'il y a plus de 4 joueurs : lecture d'un emplacement de pile non initialisé (0 ici) */
+     * écrite que s'il y a plus de 4 joueurs : lecture d'un emplacement de pile non initialisé (0 ici)
+     * EN: sic: the original rereads the specific part of viewport 4 (overlaid objects) from a_xSaved[4], which is
+     * only written if there are more than 4 players: read of an uninitialized stack slot (0 here) */
     MTH_tdxReal a_xSaved[GAM_C_lMaxViewport] = {0};
     ubiU8 a_ucSavedClock[0x70];
     char szFirstLevelName[1024];
@@ -626,7 +659,8 @@ void fn_vBinary_LoadLevelFileAndSetEngineFields(void)
     ucWorldMapValueB = M_stEngine.ucWorldMapValueB;
     for (ucI = 0; ucI < M_stEngine.ucNumberOfPlayers; ucI++)
         a_xSaved[ucI] = M_stEngine.a_stFixViewportAttributes[ucI].p_vSpecificToXD->xUnknown04;
-    /* horloge et compteurs (de ulTrameNumber à ulTicksPerMilliSecond) */
+    /* horloge et compteurs (de ulTrameNumber à ulTicksPerMilliSecond)
+     * EN: clock and counters (from ulTrameNumber to ulTicksPerMilliSecond) */
     R3_MemMove(a_ucSavedClock, &M_stEngine.ulTrameNumber, sizeof(a_ucSavedClock));
 
     if (fn_bLevelHadTransitionMemory()) {
@@ -661,13 +695,17 @@ void fn_vBinary_LoadLevelFileAndSetEngineFields(void)
     M_stEngine.eEngineMode = ucEngineMode;
 }
 
-/* ---- Choix de l'initialisation, hiérarchie de transition ---- */
+/* ---- Choix de l'initialisation, hiérarchie de transition ----
+ * EN: ---- Choice of initialization, transition hierarchy ---- */
 
 #define GAM_C_ucEngineModeInitApplication 1
-#define GAM_C_ucEngineModePlaying 9           /* mode après une initialisation (supposé) */
-#define GAM_C_ucEngineModeRestart 10          /* repasse par la première initialisation (supposé) */
+#define GAM_C_ucEngineModePlaying 9           /* mode après une initialisation (supposé)
+                                               * EN: mode after an initialization (assumed) */
+#define GAM_C_ucEngineModeRestart 10          /* repasse par la première initialisation (supposé)
+                                               * EN: goes through the first initialization again (assumed) */
 #define GAM_C_ucImportanceLimitDefault 10
-#define GAM_C_ulFadeInFrames 4                /* paramètre de GLI_fn_vInitInstantFadeIn (supposé) */
+#define GAM_C_ulFadeInFrames 4                /* paramètre de GLI_fn_vInitInstantFadeIn (supposé)
+                                               * EN: parameter of GLI_fn_vInitInstantFadeIn (assumed) */
 #define GAM_C_uwErmBadEngineMode 17           /* (supposé) */
 #define GAM_C_uwErmCallerEngine 48
 
@@ -688,7 +726,8 @@ void fn_vInitGameLoop(void);
 ubiU8 fn_bIsEngineInPause(void);
 void fn_vEngine(ubiU8 ucParam);
 void fn_vDisplayAll(ubiU8 ucParam);
-/* 0x15f0c0 — affichage pendant la pause (GAM_g_p_fnDisplayLoop) : rien (vecteur données+0x6740) */
+/* 0x15f0c0 — affichage pendant la pause (GAM_g_p_fnDisplayLoop) : rien (vecteur données+0x6740)
+ * EN: display during pause (GAM_g_p_fnDisplayLoop): nothing (vector data+0x6740) */
 void fn_vEmptyFunction2(ubiU8 ucParam)
 {
     (void)ucParam;
@@ -721,7 +760,8 @@ extern ubiU8 GAM_g_ucModuleId;
 void HIE_fn_vApplyFunctionOnHierarchy(HIE_tdstSuperObject *hSO, void (*p_fnFunction)(HIE_tdstSuperObject *));
 void fn_vPlugMicroOnSO(HIE_tdstSuperObject *hSO);
 
-/* Boucle du moteur et affichage (rien à afficher pendant la pause) */
+/* Boucle du moteur et affichage (rien à afficher pendant la pause)
+ * EN: Engine loop and display (nothing to display during pause) */
 static void GAM_fn_vSetEngineLoops(void)
 {
     GAM_g_p_fnEngineLoop = fn_vEngine;
@@ -729,7 +769,8 @@ static void GAM_fn_vSetEngineLoops(void)
 }
 
 /* 0x15ed60 — initialisation demandée par le mode du moteur (première, début de partie, changement de niveau,
- * reprise après la mort) */
+ * reprise après la mort)
+ * EN: initialization requested by the engine mode (first, start of game, level change, restart after death) */
 void fn_vChooseTheGoodInit(void)
 {
     char szFixPath[256];
@@ -739,12 +780,12 @@ void fn_vChooseTheGoodInit(void)
     switch (M_stEngine.eEngineMode) {
     case GAM_C_ucEngineModeRestart:
         M_stEngine.eEngineMode = GAM_C_ucEngineModeInitApplication;
-        /* puis comme la première initialisation */
+        /* puis comme la première initialisation | EN: then like the first initialization */
     case GAM_C_ucEngineModeInitApplication:
         fn_vFirstInitEngine();
         fn_vFreeNextLevelName();
         fn_vChangeEngineMode(GAM_C_ucEngineModeEnterGame);
-        /* puis comme le début de partie */
+        /* puis comme le début de partie | EN: then like the start of game */
     case GAM_C_ucEngineModeEnterGame:
         GAM_fn_vActualizeAllGameViewportSize();
         fn_vInitGameLoop();
@@ -763,7 +804,8 @@ void fn_vChooseTheGoodInit(void)
         break;
     case GAM_C_ucEngineModeChangeLevel:
         if (AI_g_bGameDataPathSet != 0) {
-            /* un script a changé le chemin des données : nouvelle partie fixe si ce n'est plus la même */
+            /* un script a changé le chemin des données : nouvelle partie fixe si ce n'est plus la même
+             * EN: a script changed the data path: new fix if it is no longer the same */
             AI_g_bGameDataPathSet = 0;
             sprintf(szFixPath, "%sBIN/fix.lvl", DPT_g_a_cDataPaths);
             if (stricmp(GAM_g_szLoadedFixPath, szFixPath) != 0) {
@@ -808,7 +850,8 @@ void fn_vChooseTheGoodInit(void)
     }
 }
 
-/* Détache hSO (en ligne) et l'ajoute en dernier fils de hFather */
+/* Détache hSO (en ligne) et l'ajoute en dernier fils de hFather
+ * EN: Detaches hSO (inline) and adds it as the last child of hFather */
 static void GAM_fn_vMoveToTail(HIE_tdstSuperObject *hFather, HIE_tdstSuperObject *hSO)
 {
     GAM_fn_vIsolateInline(hSO);
@@ -823,7 +866,9 @@ static void GAM_fn_vMoveToTail(HIE_tdstSuperObject *hFather, HIE_tdstSuperObject
 }
 
 /* 0x1a5fe0 — hiérarchie pendant le chargement d'une transition : la racine ne garde que les mondes dynamique et
- * inactif et le secteur courant de la caméra ; micros branchés, musique de la transition lancée */
+ * inactif et le secteur courant de la caméra ; micros branchés, musique de la transition lancée
+ * EN: hierarchy during the loading of a transition: the root only keeps the dynamic and inactive worlds and the
+ * current sector of the camera; microphones plugged in, transition music started */
 void fn_vInitTransitionHierarchy(void)
 {
     HIE_tdstSuperObject *hSector = GAM_fn_hGetCurrentSector(M_stEngine.hDebugCamera);
@@ -844,7 +889,9 @@ void fn_vInitTransitionHierarchy(void)
 }
 
 /* 0x1af730 — lecture du fichier .ini du premier niveau (dialogue de choix du niveau de l'éditeur, LevelDlg.c) :
- * vide dans la version Mac (appelée par PLD_fn_vLoadFix) */
+ * vide dans la version Mac (appelée par PLD_fn_vLoadFix)
+ * EN: reading of the .ini file of the first level (level selection dialog of the editor, LevelDlg.c): empty in
+ * the Mac version (called by PLD_fn_vLoadFix) */
 void fnv_GetFirstLevelIniFile(void)
 {
 }

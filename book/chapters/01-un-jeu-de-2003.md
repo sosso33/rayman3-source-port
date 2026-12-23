@@ -44,7 +44,7 @@ des chemins différents.
 
 Le plan de départ du projet, à la mi-octobre 2026, faisait de la version Mac un simple dictionnaire de noms, et
 de la version Windows la référence de comportement. Le 4 décembre, la version Mac 1.0.2 est devenue la base
-complète, pour la lecture comme pour la vérification. Le `README.md` du projet donne quatre raisons, et chacune
+complète, pour la lecture comme pour la vérification. Le `docs/decompilation.md` du projet donne quatre raisons, et chacune
 revient plus loin dans ce livre.
 
 **Les noms.** L'exécutable Mac garde environ 6 700 noms de fonctions dans son fragment principal, dont environ
@@ -137,7 +137,7 @@ Le projet se sert de rppc de trois façons, que les chapitres suivants détaille
 
 ## Ce que fait le projet
 
-Le dossier `recomp/` poursuit un seul but, écrit en tête de son `README.md` : **un code C au comportement
+Le projet rayman3-source-port poursuit un seul but, écrit en tête de `docs/decompilation.md` : **un code C au comportement
 équivalent à celui du jeu, vérifié contre l'exécutable Mac PowerPC d'origine**. Ce n'est pas une décompilation
 « à l'identique » au sens où l'entendent certains projets, qui cherchent à produire le même binaire avec le même
 compilateur. Ici, on ne cherche pas le même assembleur ; on cherche le même **comportement**, au bit près, sur

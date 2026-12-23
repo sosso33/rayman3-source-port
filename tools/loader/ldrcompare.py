@@ -6,7 +6,17 @@ octet par octet, adresses rendues relatives à chaque zone.
   python3 tools/loader/ldrcompare.py --cible=armv7 --images=DIR [--pc] …  images C déjà produites ailleurs (Vita :
       DIR/out_<niveau>.bin, tools/loader/vita3k_ldrtest.sh), comparées à translate.py --cible=armv7
 
-Sortie : une ligne par niveau (IDENTIQUE / DIFFÉRENT + première section qui diffère), temps du chargeur C."""
+Sortie : une ligne par niveau (IDENTIQUE / DIFFÉRENT + première section qui diffère), temps du chargeur C.
+
+EN: Compares the native C loader (build/ldrtest, tools/loader/build_ldrtest.sh) with the reference translator
+(translate.py --dump): native image (buffer, arena, units, directory, sound events, external pointers) byte
+by byte, addresses made relative to each area.
+
+  python3 tools/loader/ldrcompare.py [--pc] [-j 6] [fix] [intro_15 …]     (without a level: all areas)
+  python3 tools/loader/ldrcompare.py --cible=armv7 --images=DIR [--pc] …  C images already produced elsewhere
+      (Vita: DIR/out_<niveau>.bin, tools/loader/vita3k_ldrtest.sh), compared with translate.py --cible=armv7
+
+Output: one line per level (IDENTIQUE / DIFFÉRENT + first differing section), time of the C loader."""
 import sys, os, subprocess, struct, time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -21,7 +31,8 @@ IMAGES = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--image
 
 
 def sections(b):
-    """Découpe une image en sections nommées (pour situer une différence)."""
+    """Découpe une image en sections nommées (pour situer une différence).
+    EN: Splits an image into named sections (to locate a difference)."""
     out = []; o = 8; nz = struct.unpack_from('<I', b, 4)[0]
     for _ in range(nz):
         zid, n, an = struct.unpack_from('<III', b, o); o += 12
@@ -40,7 +51,7 @@ def one(lvl):
     os.makedirs(TMP, exist_ok=True)
     c = os.path.join(TMP, f'c_{"pc_" if PC else ""}{lvl}.bin'); p = os.path.join(TMP, f'py_{"pc_" if PC else ""}{lvl}.bin')
     t0 = time.time()
-    if IMAGES:                                     # image produite ailleurs (Vita)
+    if IMAGES:                                     # image produite ailleurs (Vita) | EN: image produced elsewhere (Vita)
         c = os.path.join(IMAGES, f'out_{lvl}.bin')
         if not os.path.exists(c): return lvl, f'ÉCHEC : {c} absent'
         r = subprocess.CompletedProcess([], 0, '', '')

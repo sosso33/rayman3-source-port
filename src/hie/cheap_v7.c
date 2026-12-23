@@ -1,5 +1,6 @@
 /*
  * cheap_v7.c — fausses instances (« cheap characters », src/hie/hie.h) : auras (lot moteur, vague 7).
+ * EN: cheap_v7.c — fake instances ("cheap characters", src/hie/hie.h): auras (moteur batch, wave 7).
  */
 #include "hie.h"
 #include "../gld/gld.h"
@@ -16,7 +17,8 @@ void GLI_vSetGlobalAlpha(MTH_tdxReal xAlpha);
 ubiU8 GLI_vDrawWorldSprite(MTH_tdxReal *p_xPoint, void *p_vMaterial, MTH_tdxReal xSizeX, MTH_tdxReal xSizeY,
                           GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam);
 
-/* Valeur tirée autour de xCenter : xCenter + (-xAmplitude + 2 xAmplitude rand() / 32767) */
+/* Valeur tirée autour de xCenter : xCenter + (-xAmplitude + 2 xAmplitude rand() / 32767)
+ * EN: Value drawn around xCenter: xCenter + (-xAmplitude + 2 xAmplitude rand() / 32767) */
 static MTH_tdxReal CHEAP_fn_xJitter(MTH_tdxReal xCenter, MTH_tdxReal xAmplitude)
 {
     MTH_tdxReal xRand = (MTH_tdxReal)rand();
@@ -25,7 +27,9 @@ static MTH_tdxReal CHEAP_fn_xJitter(MTH_tdxReal xCenter, MTH_tdxReal xAmplitude)
 }
 
 /* 0xec320 — aura de chaque fausse instance active des listes qui en ont une à envoyer (taille et transparence
- * tirées au hasard autour des valeurs de la liste) */
+ * tirées au hasard autour des valeurs de la liste)
+ * EN: aura of each active fake instance of the lists that have one to send (size and transparency
+ * drawn at random around the list values) */
 void CHEAP_DisplayAllAuras(GLD_tdstViewportAttributes *p_stVpt)
 {
     tdstCheapCharacterList *p_stList;

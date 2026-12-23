@@ -9,6 +9,17 @@
  *   macOS / Linux : cc -O2 -Iport tools/native/systest.c port/sys/posix/r3_sys_posix.c -o build/systest
  *   PS Vita      : tools/native/build_systest_vita.sh puis tools/native/vita3k_systest.sh (journal :
  *                  ux0:data/r3/systest.log)
+ *
+ * EN: tools/native/systest.c — test bench of the system layer (port/sys/r3_sys.h), the same for all backends.
+ *
+ * Checks the contract of the interface: time and waiting, locks (recursive), threads and conditions (wakeup,
+ * timeout), files (writing, rereading by small and large chunks, seeks, appending, r+b, end of file, date),
+ * virtual files in pieces, directories and paths, memory. Everything happens in R3SYS_TempDir()/r3systest,
+ * erased at the end. One line per check; "TERMINÉ : n échec(s)" at the end.
+ *
+ *   macOS / Linux: cc -O2 -Iport tools/native/systest.c port/sys/posix/r3_sys_posix.c -o build/systest
+ *   PS Vita      : tools/native/build_systest_vita.sh then tools/native/vita3k_systest.sh (log:
+ *                  ux0:data/r3/systest.log)
  */
 #include "sys/r3_sys.h"
 
@@ -48,7 +59,7 @@ static void st_vLog(const char *szFormat, ...)
 
 static unsigned char st_ucPattern(int64_t i) { return (unsigned char)((i * 2654435761u) >> 13); }
 
-/* ---- temps ---- */
+/* ---- temps ---- | EN: ---- time ---- */
 static void st_vTime(void)
 {
     uint64_t t0 = R3SYS_TimeMonotonicUs(), t1, t2;
@@ -71,7 +82,7 @@ static void st_vTime(void)
             d.uwDayOfWeek);
 }
 
-/* ---- fils, verrous, conditions ---- */
+/* ---- fils, verrous, conditions ---- | EN: ---- threads, locks, conditions ---- */
 #define ST_NB_THREADS 4
 #define ST_NB_INCREMENTS 20000
 typedef struct {
@@ -90,7 +101,8 @@ static void st_vWorker(void *p_v)
     st_tdstWorker *w = p_v;
     st_tdstShared *s = w->p_stShared;
     R3SYS_MutexLock(s->p_stLock);
-    while (!s->bGo)                          /* départ commun : attente sans délai */
+    while (!s->bGo)                          /* départ commun : attente sans délai
+                                              * EN: common start: wait without timeout */
         R3SYS_CondWaitMs(s->p_stCond, s->p_stLock, R3SYS_INFINITE);
     s->a_ulIds[w->lIndex] = R3SYS_ThreadCurrentId();
     R3SYS_MutexUnlock(s->p_stLock);
@@ -115,7 +127,7 @@ static void st_vThreads(void)
     uint64_t t0, t1;
     int r;
     memset(&s, 0, sizeof s);
-    /* verrou récursif */
+    /* verrou récursif | EN: recursive lock */
     CHECK(p_stRec != NULL, "MutexCreate(1)");
     R3SYS_MutexLock(p_stRec);
     R3SYS_MutexLock(p_stRec);
@@ -126,11 +138,11 @@ static void st_vThreads(void)
     s.p_stLock = R3SYS_MutexCreate(0);
     s.p_stCond = R3SYS_CondCreate();
     CHECK(s.p_stLock != NULL && s.p_stCond != NULL, "verrou ou condition");
-    /* réveil avant toute attente : sans effet */
+    /* réveil avant toute attente : sans effet | EN: wakeup before any wait: no effect */
     R3SYS_MutexLock(s.p_stLock);
     R3SYS_CondBroadcast(s.p_stCond);
     R3SYS_MutexUnlock(s.p_stLock);
-    /* délai : personne ne réveille */
+    /* délai : personne ne réveille | EN: timeout: nobody wakes */
     R3SYS_MutexLock(s.p_stLock);
     t0 = R3SYS_TimeMonotonicUs();
     r = R3SYS_CondWaitMs(s.p_stCond, s.p_stLock, 50);
@@ -167,12 +179,13 @@ static void st_vThreads(void)
             CHECK(s.a_ulIds[i] != s.a_ulIds[j], "fils %d et %d : même identifiant", i, j);
     }
     st_vLog("fils : %d × %d prises de verrou en %.1f ms\n", ST_NB_THREADS, ST_NB_INCREMENTS, (t1 - t0) / 1000.0);
-    R3SYS_SleepMs(20);                       /* les fils sortent de leur dernier déverrouillage */
+    R3SYS_SleepMs(20);                       /* les fils sortent de leur dernier déverrouillage
+                                              * EN: the threads leave their last unlock */
     R3SYS_CondDestroy(s.p_stCond);
     R3SYS_MutexDestroy(s.p_stLock);
 }
 
-/* ---- fichiers ---- */
+/* ---- fichiers ---- | EN: ---- files ---- */
 #define ST_FILE_SIZE (300 * 1024 + 123)
 
 static int st_bSame(const unsigned char *p, int64_t llAt, size_t n)
@@ -197,7 +210,7 @@ static void st_vFiles(const char *szDir)
         a_ucData[i] = st_ucPattern(i);
     snprintf(szPath, sizeof szPath, "%s%cdonnees.bin", szDir, R3SYS_PathSeparator());
 
-    /* écriture en trois morceaux */
+    /* écriture en trois morceaux | EN: writing in three pieces */
     f = R3SYS_FileOpen(szPath, "wb");
     CHECK(f != NULL, "ouverture en écriture de %s", szPath);
     if (f == NULL)
@@ -213,7 +226,7 @@ static void st_vFiles(const char *szDir)
     CHECK(st.bExists && !st.bIsDir && st.llSize == ST_FILE_SIZE, "stat : %d %d %lld", st.bExists, st.bIsDir,
           (long long)st.llSize);
 
-    /* relecture par morceaux de tailles variées */
+    /* relecture par morceaux de tailles variées | EN: rereading by pieces of various sizes */
     f = R3SYS_FileOpen(szPath, "rb");
     CHECK(f != NULL, "ouverture en lecture");
     if (f == NULL)
@@ -238,7 +251,7 @@ static void st_vFiles(const char *szDir)
     }
     st_vLog("fichiers : relecture de %d octets par morceaux en %.2f ms\n", ST_FILE_SIZE,
             (R3SYS_TimeMonotonicUs() - t0) / 1000.0);
-    /* déplacements */
+    /* déplacements | EN: seeks */
     CHECK(R3SYS_FileSeek(f, 0, 2) == 0 && R3SYS_FileTell(f) == ST_FILE_SIZE, "Seek fin : %lld",
           (long long)R3SYS_FileTell(f));
     CHECK(R3SYS_FileRead(f, a_ucRead, 1) == 0 && R3SYS_FileEof(f), "lecture à la fin");
@@ -260,18 +273,20 @@ static void st_vFiles(const char *szDir)
         int64_t llTime = R3SYS_FileModTime(f);
         R3SYS_DateTime d;
         R3SYS_LocalTime(&d);
-        /* année de la date du fichier, à un an près de l'heure locale */
+        /* année de la date du fichier, à un an près de l'heure locale
+         * EN: year of the file date, within one year of the local time */
         CHECK(llTime > 0 && (int)(1970 + llTime / 31556952) >= d.uwYear - 1 && (int)(1970 + llTime / 31556952) <= d.uwYear,
               "date du fichier %lld", (long long)llTime);
     }
     R3SYS_FileClose(f);
 
-    /* r+b : écrasement au milieu, puis relecture dans le même flux */
+    /* r+b : écrasement au milieu, puis relecture dans le même flux
+     * EN: r+b: overwrite in the middle, then reread in the same stream */
     f = R3SYS_FileOpen(szPath, "r+b");
     CHECK(f != NULL, "ouverture r+b");
     if (f != NULL) {
         static const unsigned char a_ucNew[4] = {0xDE, 0xAD, 0xBE, 0xEF};
-        n = R3SYS_FileRead(f, a_ucRead, 64);   /* remplit le tampon de lecture */
+        n = R3SYS_FileRead(f, a_ucRead, 64);   /* remplit le tampon de lecture | EN: fills the read buffer */
         CHECK(R3SYS_FileSeek(f, 32, 0) == 0 && R3SYS_FileWrite(f, a_ucNew, 4) == 4, "écriture r+b");
         CHECK(R3SYS_FileTell(f) == 36, "Tell après écriture r+b : %lld", (long long)R3SYS_FileTell(f));
         R3SYS_FileSeek(f, 30, 0);
@@ -281,7 +296,7 @@ static void st_vFiles(const char *szDir)
               "relecture après écriture r+b");
         R3SYS_FileClose(f);
     }
-    /* ajout */
+    /* ajout | EN: appending */
     f = R3SYS_FileOpen(szPath, "ab");
     CHECK(f != NULL, "ouverture ab");
     if (f != NULL) {
@@ -291,11 +306,12 @@ static void st_vFiles(const char *szDir)
     }
     R3SYS_PathStat(szPath, &st);
     CHECK(st.llSize == ST_FILE_SIZE + 3, "taille après ajout : %lld", (long long)st.llSize);
-    /* ouverture d'un fichier absent */
+    /* ouverture d'un fichier absent | EN: opening a missing file */
     snprintf(szPath2, sizeof szPath2, "%s%cabsent.bin", szDir, R3SYS_PathSeparator());
     CHECK(R3SYS_FileOpen(szPath2, "rb") == NULL, "ouverture d'un fichier absent");
 
-    /* fichier virtuel : [100..50099] du fichier, 3 octets en mémoire, [200000..fin) */
+    /* fichier virtuel : [100..50099] du fichier, 3 octets en mémoire, [200000..fin)
+     * EN: virtual file: [100..50099] of the file, 3 bytes in memory, [200000..end) */
     {
         static const unsigned char a_ucMem[3] = {1, 2, 3};
         R3SYS_FilePart a_stParts[3];
@@ -353,7 +369,7 @@ static void st_vFiles(const char *szDir)
     CHECK(!st.bExists, "fichier supprimé encore là");
 }
 
-/* ---- répertoires ---- */
+/* ---- répertoires ---- | EN: ---- directories ---- */
 static void st_vDirs(const char *szDir)
 {
     char szSub[600], szFile[600];
@@ -391,7 +407,8 @@ static void st_vDirs(const char *szDir)
     }
     CHECK(bSeenSub == 1 && bSeenFile == 1 && lOthers == 0, "énumération : dossier %d, fichier %d, autres %d", bSeenSub,
           bSeenFile, lOthers);
-    CHECK(R3SYS_DirOpen(szFile) == NULL || 1, "DirOpen sur un fichier");   /* non spécifié, seulement sans plantage */
+    CHECK(R3SYS_DirOpen(szFile) == NULL || 1, "DirOpen sur un fichier");   /* non spécifié, seulement sans plantage
+                                                                            * EN: unspecified, only without crashing */
     CHECK(R3SYS_PathRemove(szFile) == 0, "suppression du fichier");
     CHECK(R3SYS_PathRemove(szSub) == 0, "suppression du dossier vide");
     R3SYS_PathStat(szSub, &st);

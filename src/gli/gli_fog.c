@@ -2,6 +2,10 @@
  * gli_fog.c — module GLI, lot affsys : brouillard (paramètres rangés dans une réserve circulaire, transmis au
  * pilote Direct3D 8 en brouillard linéaire).
  * Globales : src/gli/globals.tsv.
+ *
+ * EN: gli_fog.c — GLI module, affsys batch: fog (parameters stored in a circular pool, sent to the
+ * Direct3D 8 driver as linear fog).
+ * Globals: src/gli/globals.tsv.
  */
 #include "gli.h"
 #include "gli_dx8.h"
@@ -15,8 +19,10 @@ extern tdstFogParams *GLI_g_p_stFogParamsEnd;
 extern tdstFogParams GLI_g_a_stFogParams[];
 
 #define GLI_C_xFogColorScale 255.0f
-#define GLI_C_xCharacterFogColorScale 0.5f   /* personnage : couleur du brouillard atténuée de moitié */
-#define GLI_C_xRandomFogNearRange 40.0f       /* brouillard tiré au hasard (mise au point, supposé) */
+#define GLI_C_xCharacterFogColorScale 0.5f   /* personnage : couleur du brouillard atténuée de moitié
+                                              * EN: character: fog color attenuated by half */
+#define GLI_C_xRandomFogNearRange 40.0f       /* brouillard tiré au hasard (mise au point, supposé)
+                                               * EN: randomly drawn fog (debugging, assumed) */
 #define GLI_C_xRandomFogNearMin 60.0f
 #define GLI_C_xRandomFogBlendNear 10.0f
 #define GLI_C_xRandomFogBlendFarRange 55.0f
@@ -24,7 +30,8 @@ extern tdstFogParams GLI_g_a_stFogParams[];
 #define GLI_C_xRandMax 32767.0f
 #define GLI_C_xMaxBlend 255.0f
 
-/* Composante de couleur bornée à [0, 1] (écrite seulement si elle est hors bornes) */
+/* Composante de couleur bornée à [0, 1] (écrite seulement si elle est hors bornes)
+ * EN: Color component clamped to [0, 1] (written only if out of bounds) */
 static void GLI_fn_vClampColorComponent(MTH_tdxReal *p_xValue)
 {
     if (*p_xValue < 0.0f)
@@ -33,7 +40,8 @@ static void GLI_fn_vClampColorComponent(MTH_tdxReal *p_xValue)
         *p_xValue = 1.0f;
 }
 
-/* Couleur RVB 0x00RRVVBB d'après des composantes de 0 à 1 (tronquées) */
+/* Couleur RVB 0x00RRVVBB d'après des composantes de 0 à 1 (tronquées)
+ * EN: RGB color 0x00RRVVBB from components from 0 to 1 (truncated) */
 static ubiU32 GLI_fn_ulFogColor(float xR, float xG, float xB)
 {
     ubiU32 ulG = (ubiU32)R3_FloatToS32(GLI_C_xFogColorScale * xG);
@@ -45,7 +53,10 @@ static ubiU32 GLI_fn_ulFogColor(float xR, float xG, float xB)
 
 /* 0xfb330 : transmet les paramètres au pilote : début du brouillard ramené à une densité nulle (extrapolation
  * linéaire des densités proche et lointaine), fin, couleur (bornée à [0, 1] dans les paramètres ; atténuée de
- * moitié pour un personnage, sauf matériau à placage d'environnement) ; états posés seulement s'ils changent */
+ * moitié pour un personnage, sauf matériau à placage d'environnement) ; états posés seulement s'ils changent
+ * EN: send the parameters to the driver: fog start brought back to zero density (linear
+ * extrapolation of the near and far densities), end, color (clamped to [0, 1] in the parameters; attenuated by
+ * half for a character, except environment-mapped material); states set only if they change */
 void GLI_vSetFogParams(tdstFogParams *p_stFog)
 {
     GLI_tdstDX8RenderStates *p_stRS = &GLI_DX8_g_stRenderStates;
@@ -102,7 +113,7 @@ static float GLI_fn_xRand01(void)
     return (float)rand() / GLI_C_xRandMax;
 }
 
-/* Densité bornée à [0, 255] */
+/* Densité bornée à [0, 255] | EN: Density clamped to [0, 255] */
 static float GLI_fn_xClampBlend(float xBlend)
 {
     if (xBlend < 0.0f)
@@ -114,7 +125,10 @@ static float GLI_fn_xClampBlend(float xBlend)
 
 /* 0x125650 : nouveaux paramètres de brouillard (couleur, distances, densités ; tirés au hasard si
  * GLI_g_bRandomFog) écrits dans la case suivante de la réserve ; si une case précédente est identique, elle devient
- * le brouillard demandé (case suivante inchangée), sinon la nouvelle case, et la réserve avance (circulaire) */
+ * le brouillard demandé (case suivante inchangée), sinon la nouvelle case, et la réserve avance (circulaire)
+ * EN: new fog parameters (color, distances, densities; drawn at random if
+ * GLI_g_bRandomFog) written into the next slot of the pool; if a previous slot is identical, it becomes
+ * the requested fog (next slot unchanged), otherwise the new slot, and the pool advances (circular) */
 void GLI_vSetFog2(float xBlendNear, float xDistanceA, float xBlendFar, float xDistanceB, float xFarDistance,
                   GEO_tdstColor *p_stColor)
 {
@@ -144,7 +158,8 @@ void GLI_vSetFog2(float xBlendNear, float xDistanceA, float xBlendFar, float xDi
         GLI_g_p_stNextFogParams->xFar = xDistanceB;
     }
     p_stFog = GLI_g_p_stNextFogParams;
-    /* sic : quand xFarDistance est en deçà de la fin, c'est xDistanceB (et non la fin) qui est retenu */
+    /* sic : quand xFarDistance est en deçà de la fin, c'est xDistanceB (et non la fin) qui est retenu
+     * EN: sic: when xFarDistance is short of the end, it is xDistanceB (and not the end) that is kept */
     if (xFarDistance < p_stFog->xFar)
         p_stFog->xFarDistance = xDistanceB;
     else

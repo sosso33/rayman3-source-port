@@ -2,6 +2,10 @@
  * txt_v12.c — module TXT, vague 12 (lot menus_barres) : affichage direct d'un texte dans une couleur, avec le
  * contournement du portage Mac (réglage « TextWorkaround » : police déjà teintée, texture choisie par couleur).
  * Globales : src/txt/globals.tsv.
+ *
+ * EN: txt_v12.c — TXT module, wave 12 (batch menus_barres): direct display of a text in a color, with the Mac
+ * port's workaround ("TextWorkaround" setting: font already tinted, texture chosen by color).
+ * Globals: src/txt/globals.tsv.
  */
 #include "txt.h"
 #include "../tex/tex.h"
@@ -15,15 +19,20 @@ extern ubiS32 TXT_g_bMeasureOnly;
 extern ubiU8 TXT_g_bTextWorkaroundRead;
 extern ubiU8 TXT_g_bTextWorkaround;
 
-/* Texture de pilote de la police déjà teintée dans la couleur 0x00RRGGBB (portage Mac ; NULL si aucune) */
+/* Texture de pilote de la police déjà teintée dans la couleur 0x00RRGGBB (portage Mac ; NULL si aucune)
+ * EN: Driver texture of the font already tinted in color 0x00RRGGBB (Mac port; NULL if none) */
 void *GetDXTextureForFontColour(ubiU32 ulColor);   /* src/txt/txt_v14.c */
 
 #define TXT_C_ucOpaque 255
-#define TXT_C_ulNoTint 0xFFFFFFFFu      /* couleur par défaut « sans teinte » (police déjà teintée) */
+#define TXT_C_ulNoTint 0xFFFFFFFFu      /* couleur par défaut « sans teinte » (police déjà teintée)
+                                         * EN: "untinted" default color (font already tinted) */
 
 /* 0x169bd0 — texte dans la couleur ulColor (couleur par défaut le temps du dessin) ; avec le réglage
  * « TextWorkaround » du portage (lu une fois), la texture de la police est remplacée par celle de cette couleur
- * et le texte dessiné sans teinte. Couleur par défaut et texture de la police rétablies ensuite. */
+ * et le texte dessiné sans teinte. Couleur par défaut et texture de la police rétablies ensuite.
+ * EN: text in color ulColor (default color for the time of the drawing); with the port's "TextWorkaround"
+ * setting (read once), the font texture is replaced by that of this color and the text drawn without tint.
+ * Default color and font texture restored afterwards. */
 void TXT_vAfficheSimpleWithColor(GLD_tdstViewportAttributes *p_stVpt, char *p_szText, MTH_tdxReal xX,
                                  MTH_tdxReal xY, MTH_tdxReal xSize, ubiU32 ulColor)
 {
@@ -50,7 +59,8 @@ void TXT_vAfficheSimpleWithColor(GLD_tdstViewportAttributes *p_stVpt, char *p_sz
         TXT_g_ulDefaultColor = ulColor;
     }
     if (p_szText != NULL) {
-        /* champs que l'original laisse indéfinis : mis à 0 (comme TXT_vAfficheSimple) */
+        /* champs que l'original laisse indéfinis : mis à 0 (comme TXT_vAfficheSimple)
+         * EN: fields the original leaves undefined: set to 0 (like TXT_vAfficheSimple) */
         stString.ucUnknown19 = 0;
         stString.ulUnknown1c = 0;
         stString.ucViewport = 0;

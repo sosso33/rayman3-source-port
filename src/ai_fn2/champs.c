@@ -1,6 +1,8 @@
 /*
  * champs.c — champs du moteur lus ou écrits par l'IA (« perso.champ ») : manette courante (secteur, angle,
  * forces, axes, vecteur global), axe Z absolu, vitesse. Chaque fonction rend 1 (champ traité).
+ * EN: champs.c — engine fields read or written by the AI ("perso.field"): current gamepad (sector, angle,
+ * forces, axes, global vector), absolute Z axis, speed. Each function returns 1 (field handled).
  */
 #include "ai_fn2.h"
 #include "../platform/r3_port.h"
@@ -132,7 +134,9 @@ ubiU8 fn_ucGetFieldPadGlobalVector(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_
 }
 
 /* 0x6bb50 0x6bc10 0x6bcd0 — axe absolu (trois copies identiques) : l'original demande les vecteurs de rotation
- * dans des pointeurs nuls, puis lit le « vecteur » à l'adresse 0 (mémoire basse du Mac) */
+ * dans des pointeurs nuls, puis lit le « vecteur » à l'adresse 0 (mémoire basse du Mac)
+ * EN: absolute axis (three identical copies): the original requests the rotation vectors into null pointers,
+ * then reads the "vector" at address 0 (Mac low memory) */
 ubiU8 fn_ucGetFieldAbsoluteAxisZ(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
 {
     const volatile ubiU32 *p_ulLowMemory = (const volatile ubiU32 *)0;
@@ -146,7 +150,8 @@ ubiU8 fn_ucGetFieldAbsoluteAxisZ(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_st
     return AI_C_ucFieldDone;
 }
 
-/* 0x6be80 — vitesse de la mécanique (vecteur nul sans mécanique) */
+/* 0x6be80 — vitesse de la mécanique (vecteur nul sans mécanique)
+ * EN: speed from the mechanics (null vector without mechanics) */
 ubiU8 fn_ucGetFieldSpeed(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
 {
     void *p_stDynam = M_hEngineObject(hSO)->h_Dynam;
@@ -156,7 +161,8 @@ ubiU8 fn_ucGetFieldSpeed(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
     if (p_stDynam != NULL) {
         p_stDynamics = fn_p_stDynamGetDynamics(p_stDynam);
         if (p_stDynamics != NULL) {
-            /* vitesse précédente (+0x3c en 32 bits) : par le champ, le décalage change en natif */
+            /* vitesse précédente (+0x3c en 32 bits) : par le champ, le décalage change en natif
+             * EN: previous speed (+0x3c in 32-bit): by field, the offset changes in native */
             p_stParam->uParam.stVector.xX = p_stDynamics->m_stPreviousSpeed.xX;
             p_stParam->uParam.stVector.xY = p_stDynamics->m_stPreviousSpeed.xY;
             p_stParam->uParam.stVector.xZ = p_stDynamics->m_stPreviousSpeed.xZ;
@@ -169,13 +175,16 @@ ubiU8 fn_ucGetFieldSpeed(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
     return AI_C_ucFieldDone;
 }
 
-/* ---- Lecture générique d'un champ, vitesse et orientation ---- */
+/* ---- Lecture générique d'un champ, vitesse et orientation ----
+ * EN: ---- Generic read of a field, speed and orientation ---- */
 
 typedef ubiU8 (*AI_tdfnFieldGet)(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam);
 typedef void (*AI_tdfnFieldTypeGet)(tdstGetSetParam *p_stParam);
 
 /* 0x741a0 — lit le champ eFieldId du perso dans p_stParam (valeur remise à zéro d'abord) ; si la lecture rend 1,
- * la fonction du type du champ complète la valeur. Rend le résultat de la lecture. */
+ * la fonction du type du champ complète la valeur. Rend le résultat de la lecture.
+ * EN: reads field eFieldId of the character into p_stParam (value reset to zero first); if the read returns 1,
+ * the function of the field's type completes the value. Returns the read result. */
 ubiU8 fn_ucGetFieldValue(ubiS32 eFieldId, HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
 {
     ubiS32 eFieldType = fn_eGetEngineFieldType(eFieldId);
@@ -191,7 +200,8 @@ ubiU8 fn_ucGetFieldValue(ubiS32 eFieldId, HIE_tdstSuperObject *hSO, tdstGetSetPa
     return (ubiU8)cResult;
 }
 
-/* 0x6bd90 — norme de la vitesse (vitesse précédente de la mécanique ; 0 sans mécanique) */
+/* 0x6bd90 — norme de la vitesse (vitesse précédente de la mécanique ; 0 sans mécanique)
+ * EN: magnitude of the speed (previous speed of the mechanics; 0 without mechanics) */
 ubiU8 fn_ucGetFieldNormSpeed(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
 {
     tdstDynam *p_stDynam = M_hEngineObject(hSO)->h_Dynam;
@@ -209,7 +219,8 @@ ubiU8 fn_ucGetFieldNormSpeed(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stPara
     return AI_C_ucFieldDone;
 }
 
-/* 0x6bf60 — orientation : direction normée de la position du perso vers le point (0, -1, 0) de son repère */
+/* 0x6bf60 — orientation : direction normée de la position du perso vers le point (0, -1, 0) de son repère
+ * EN: orientation: normalized direction from the character's position to point (0, -1, 0) of its frame */
 ubiU8 fn_ucGetFieldOrientation(HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam)
 {
     MTH3D_tdstVector stDir = {0.0f, -1.0f, 0.0f};

@@ -1,6 +1,8 @@
 /*
  * txt.c — module TXT : affichage direct de textes, chaînes numérotées (couleur, fondu, cadre), boîte englobante.
  * Globales : src/txt/globals.tsv.
+ * EN: txt.c — TXT module: direct display of texts, numbered strings (color, fade, frame), bounding box.
+ * Globals: src/txt/globals.tsv.
  */
 #include "txt.h"
 
@@ -19,13 +21,17 @@ extern _JFFTXT TXT_g_a_stStrings[TXT_C_lMaxStrings];
 extern ubiS32 TXT_g_bMeasureOnly;
 extern ubiU8 TXT_g_bNotYetInitialized;
 
-#define TXT_C_xShadowOffset 2.0f        /* décalage de l'ombre, en unités d'écran */
+#define TXT_C_xShadowOffset 2.0f        /* décalage de l'ombre, en unités d'écran
+                                         * EN: shadow offset, in screen units */
 #define TXT_C_ulShadowColor 0xff010101u
-#define TXT_C_xReferenceAspect 0.75f    /* rapport largeur / hauteur de référence (supposé) */
-#define TXT_C_xScreenUnitsPerPixel 10.0f /* coordonnées des chaînes : dixièmes (supposé) */
+#define TXT_C_xReferenceAspect 0.75f    /* rapport largeur / hauteur de référence (supposé)
+                                         * EN: reference width / height ratio (assumed) */
+#define TXT_C_xScreenUnitsPerPixel 10.0f /* coordonnées des chaînes : dixièmes (supposé)
+                                          * EN: string coordinates: tenths (assumed) */
 #define TXT_C_ucDefaultViewport 255
 
-/* 0x169a50 : texte avec ombre portée (ombre décalée de 2, puis texte) */
+/* 0x169a50 : texte avec ombre portée (ombre décalée de 2, puis texte)
+ * EN: text with drop shadow (shadow offset by 2, then text) */
 void TXT_vAfficheSimpleWithShadow(GLD_tdstViewportAttributes *p_stVpt, char *p_szText, MTH_tdxReal xX,
                                   MTH_tdxReal xY, MTH_tdxReal xSize, ubiU32 ulColor)
 {
@@ -34,7 +40,8 @@ void TXT_vAfficheSimpleWithShadow(GLD_tdstViewportAttributes *p_stVpt, char *p_s
     TXT_vAfficheSimpleWithColor(p_stVpt, p_szText, xX, xY, xSize, ulColor);
 }
 
-/* 0x169b50 : texte dans la première fenêtre de rendu, si la police est chargée */
+/* 0x169b50 : texte dans la première fenêtre de rendu, si la police est chargée
+ * EN: text in the first rendering window, if the font is loaded */
 ACP_tdxBool TXT_vAfficheSimple2(char *p_szText, MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xSize, ubiU32 ulColor)
 {
     if (TXT_g_p_stFontMaterial == NULL)
@@ -44,7 +51,7 @@ ACP_tdxBool TXT_vAfficheSimple2(char *p_szText, MTH_tdxReal xX, MTH_tdxReal xY, 
     return 1;
 }
 
-/* 0x169d90 : texte dans la couleur par défaut */
+/* 0x169d90 : texte dans la couleur par défaut | EN: text in the default color */
 void TXT_vAfficheSimple(GLD_tdstViewportAttributes *p_stVpt, char *p_szText, MTH_tdxReal xX, MTH_tdxReal xY,
                         MTH_tdxReal xSize)
 {
@@ -52,7 +59,8 @@ void TXT_vAfficheSimple(GLD_tdstViewportAttributes *p_stVpt, char *p_szText, MTH
 
     if (p_szText == NULL)
         return;
-    /* champs que l'original laisse indéfinis : mis à 0 (pile remise à zéro par le banc) */
+    /* champs que l'original laisse indéfinis : mis à 0 (pile remise à zéro par le banc)
+     * EN: fields the original leaves undefined: set to 0 (stack zeroed by the test bench) */
     stString.ucUnknown19 = 0;
     stString.ulUnknown1c = 0;
     stString.ucViewport = 0;
@@ -80,14 +88,17 @@ void TXT_vReinitStates(void)
     TXT_g_ucCurrentFont = 0;
 }
 
-/* Abscisse de départ d'une chaîne alignée à droite de lX (ou centrée : facteur 50 au lieu de 100) */
+/* Abscisse de départ d'une chaîne alignée à droite de lX (ou centrée : facteur 50 au lieu de 100)
+ * EN: Start abscissa of a string right-aligned at lX (or centered: factor 50 instead of 100) */
 static ubiS32 TXT_fn_lAlignedStart(ubiS32 lX, MTH_tdxReal xFactor, MTH_tdxReal xWidth, ubiU32 ulScreenSize)
 {
     return R3_FloatToS32((MTH_tdxReal)lX - xFactor * xWidth / (MTH_tdxReal)ulScreenSize);
 }
 
 /* 0x169fb0 : boîte englobante d'un texte affiché en (lX, lY) ; « \jc » / « \jr » en tête : centré / à droite.
- * Renvoie (reste de r3 dans l'original) le bord gauche, ou la fenêtre si le texte est absent. */
+ * Renvoie (reste de r3 dans l'original) le bord gauche, ou la fenêtre si le texte est absent.
+ * EN: bounding box of a text displayed at (lX, lY); leading "\jc" / "\jr": centered / right.
+ * Returns (leftover of r3 in the original) the left edge, or the window if the text is absent. */
 ubiS32 TXT_GetBoundingBox2(GLD_tdstViewportAttributes *p_stVpt, ubiU8 *p_szText, ubiS32 *p_lLeft, ubiS32 *p_lTop,
                          ubiS32 *p_lRight, ubiS32 *p_lBottom, ubiS32 lX, ubiS32 lY)
 {
@@ -95,7 +106,8 @@ ubiS32 TXT_GetBoundingBox2(GLD_tdstViewportAttributes *p_stVpt, ubiU8 *p_szText,
     ubiS32 lLeft;
 
     if (p_szText == NULL)
-        return (ubiS32)(R3_intptr_t)p_stVpt;   /* reste de r3 : tronqué en 64 bits */
+        return (ubiS32)(R3_intptr_t)p_stVpt;   /* reste de r3 : tronqué en 64 bits
+                                                * EN: leftover of r3: truncated to 64 bits */
     TXT_g_xRatioX = 1.0f;
     TXT_g_xRatioY = 1.0f;
     TXT_g_p_stCurrentViewport = p_stVpt;
@@ -129,14 +141,17 @@ ubiS32 TXT_GetBoundingBox2(GLD_tdstViewportAttributes *p_stVpt, ubiU8 *p_szText,
 }
 
 /* 0x169ec0 : boîte englobante d'une chaîne numérotée (l'index n'est pas vérifié). Renvoie le résultat de
- * TXT_GetBoundingBox2, ou l'adresse du tableau des chaînes (reste de r3) si la chaîne est vide. */
+ * TXT_GetBoundingBox2, ou l'adresse du tableau des chaînes (reste de r3) si la chaîne est vide.
+ * EN: bounding box of a numbered string (the index is not checked). Returns the result of
+ * TXT_GetBoundingBox2, or the address of the string array (leftover of r3) if the string is empty. */
 ubiS32 TXT_GetBoundingBox(ubiS32 lString, ubiS32 *p_lLeft, ubiS32 *p_lTop, ubiS32 *p_lRight, ubiS32 *p_lBottom)
 {
     _JFFTXT *p_stString = &TXT_g_a_stStrings[lString];
     GLD_tdstViewportAttributes *p_stVpt;
 
     if (p_stString->p_szText == NULL)
-        return (ubiS32)(R3_intptr_t)TXT_g_a_stStrings;   /* reste de r3 : tronqué en 64 bits */
+        return (ubiS32)(R3_intptr_t)TXT_g_a_stStrings;   /* reste de r3 : tronqué en 64 bits
+                                                          * EN: leftover of r3: truncated to 64 bits */
     if (p_stString->ucViewport != TXT_C_ucDefaultViewport)
         p_stVpt = &GAM_g_stEngineStructure.a_stViewportAttributes[0] + p_stString->ucViewport;
     else
@@ -152,7 +167,8 @@ MTH_tdxReal TXT_fn_fComputePixelLengthOfString(char *p_szText, MTH_tdxReal *p_xW
     return ComputePixelWidthAndHeightOfString((ubiU8 *)p_szText, p_xWidth, p_xHeight);
 }
 
-/* 0x16cae0 : couleur par défaut à partir de composantes entre 0 et 1 (renvoie, reste de r3, rouge et vert) */
+/* 0x16cae0 : couleur par défaut à partir de composantes entre 0 et 1 (renvoie, reste de r3, rouge et vert)
+ * EN: default color from components between 0 and 1 (returns, leftover of r3, red and green) */
 ubiU32 TXT_ChangeDefaultColor(MTH_tdxReal xRed, MTH_tdxReal xGreen, MTH_tdxReal xBlue)
 {
     ubiU32 ulRed = (ubiU32)R3_FloatToS32(255.0f * xRed);
@@ -164,7 +180,8 @@ ubiU32 TXT_ChangeDefaultColor(MTH_tdxReal xRed, MTH_tdxReal xGreen, MTH_tdxReal 
 }
 
 /* 0x16d070 : vide les chaînes numérotées (les deux branches de l'original, premier appel ou non, sont
- * identiques) */
+ * identiques)
+ * EN: empties the numbered strings (the two branches of the original, first call or not, are identical) */
 void TXT_vInit(void)
 {
     ubiS32 i;
@@ -184,7 +201,7 @@ void TXT_vInit(void)
     TXT_g_ulDefaultColor = 0xffffffffu;
 }
 
-/* 0x16d880 (index négatif non refusé, comme l'original) */
+/* 0x16d880 (index négatif non refusé, comme l'original) | EN: (negative index not refused, like the original) */
 void TXT_vSetFrameMode(ubiS32 lString, ubiU8 bFrame)
 {
     if (lString >= TXT_C_lMaxStrings)
@@ -203,7 +220,7 @@ void TXT_vDoFadeOut(ubiS32 lString)
     TXT_g_a_stStrings[lString].ucMode = TXT_C_ucModeFadeOut;
 }
 
-/* 0x16d940 : le fondu d'entrée part d'une transparence de 1 */
+/* 0x16d940 : le fondu d'entrée part d'une transparence de 1 | EN: the fade-in starts from a transparency of 1 */
 void TXT_vDoFadeIn(ubiS32 lString)
 {
     if (lString >= TXT_C_lMaxStrings)
@@ -234,7 +251,7 @@ ubiS32 TXT_PauseInvIWantToDrawThisStringNumber(ubiS32 lString)
     if (lString < 0 || lString >= TXT_C_lMaxStrings)
         return lString;
     TXT_g_a_stStrings[lString].bDrawDuringPauseInventory = 1;
-    return lString * (ubiS32)sizeof(_JFFTXT);   /* reste de r3 dans l'original */
+    return lString * (ubiS32)sizeof(_JFFTXT);   /* reste de r3 dans l'original | EN: leftover of r3 in the original */
 }
 
 /* 0x16dcd0 */
@@ -243,7 +260,7 @@ ubiS32 TXT_PauseGameIWantToDrawThisStringNumber(ubiS32 lString)
     if (lString < 0 || lString >= TXT_C_lMaxStrings)
         return lString;
     TXT_g_a_stStrings[lString].bDrawDuringPauseGame = 1;
-    return lString * (ubiS32)sizeof(_JFFTXT);   /* reste de r3 dans l'original */
+    return lString * (ubiS32)sizeof(_JFFTXT);   /* reste de r3 dans l'original | EN: leftover of r3 in the original */
 }
 
 /* 0x16f660 */
@@ -254,9 +271,12 @@ void TXT_fn_vLoadInit(void)
 
 /* ===================================================================================================== *
  * Chaînes numérotées : ajout, modification d'un caractère, réglages (lot jeu)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Numbered strings: adding, changing a character, settings (batch jeu)
  * ===================================================================================================== */
 
-/* Commandes de JFFTXT_vExtendText */
+/* Commandes de JFFTXT_vExtendText | EN: Commands of JFFTXT_vExtendText */
 #define JFFTXT_C_lSetTransparence 0
 #define JFFTXT_C_lNothing 1
 #define JFFTXT_C_lFadeIn 2
@@ -268,13 +288,14 @@ void TXT_fn_vLoadInit(void)
 #define JFFTXT_C_lSetMode80 8
 #define JFFTXT_C_lLastCommand 8
 
-#define TXT_C_ucModeFrameValue 0x04         /* cadre de valeur _JFFTXT.ulUnknown1c (supposé) */
+#define TXT_C_ucModeFrameValue 0x04         /* cadre de valeur _JFFTXT.ulUnknown1c (supposé)
+                                             * EN: frame of value _JFFTXT.ulUnknown1c (assumed) */
 #define TXT_C_ucModeShadow 0x10             /* (supposé) */
-#define TXT_C_ucMode80 0x80                 /* (rôle inconnu) */
-#define TXT_C_ucMode3D 0x60                 /* texte 3D (MJ_JFFTXT_vAddText3D) */
+#define TXT_C_ucMode80 0x80                 /* (rôle inconnu) | EN: (role unknown) */
+#define TXT_C_ucMode3D 0x60                 /* texte 3D (MJ_JFFTXT_vAddText3D) | EN: 3D text (MJ_JFFTXT_vAddText3D) */
 #define TXT_C_ucDefaultViewport 255
 
-/* 0x16d640 — remplace un caractère d'une chaîne numérotée */
+/* 0x16d640 — remplace un caractère d'une chaîne numérotée | EN: replaces a character of a numbered string */
 void JFFTXT_vModifyCaracter(ubiS32 lString, ubiS32 lIndex, ubiS32 lChar)
 {
     char *p_szText;
@@ -286,7 +307,8 @@ void JFFTXT_vModifyCaracter(ubiS32 lString, ubiS32 lIndex, ubiS32 lChar)
         p_szText[lIndex] = (char)lChar;
 }
 
-/* 0x16d6a0 — réglage d'une chaîne numérotée (transparence, fondus, taille, cadre, ombre…) */
+/* 0x16d6a0 — réglage d'une chaîne numérotée (transparence, fondus, taille, cadre, ombre…)
+ * EN: setting of a numbered string (transparency, fades, size, frame, shadow…) */
 void JFFTXT_vExtendText(ubiS32 lString, ubiS32 lCommand, MTH_tdxReal xValue)
 {
     _JFFTXT *p_stString;
@@ -349,7 +371,8 @@ void JFFTXT_vExtendText(ubiS32 lString, ubiS32 lCommand, MTH_tdxReal xValue)
     }
 }
 
-/* 0x16da40 — place une chaîne numérotée (position x, y et taille dans p_stPosition) */
+/* 0x16da40 — place une chaîne numérotée (position x, y et taille dans p_stPosition)
+ * EN: places a numbered string (x, y position and size in p_stPosition) */
 void JFFTXT_vAddText(ubiS32 lString, MTH3D_tdstVector *p_stPosition, ubiU8 *p_szText, ubiU8 ucTransparence)
 {
     _JFFTXT *p_stString;
@@ -369,7 +392,8 @@ void JFFTXT_vAddText(ubiS32 lString, MTH3D_tdstVector *p_stPosition, ubiU8 *p_sz
     p_stString->ucViewport = TXT_C_ucDefaultViewport;
 }
 
-/* 0x16dae0 — idem en 3D, dans la fenêtre lViewport (0 : fenêtre par défaut, sinon numéro + 1) */
+/* 0x16dae0 — idem en 3D, dans la fenêtre lViewport (0 : fenêtre par défaut, sinon numéro + 1)
+ * EN: likewise in 3D, in window lViewport (0: default window, otherwise number + 1) */
 void MJ_JFFTXT_vAddText3D(ubiS32 lViewport, ubiS32 lString, MTH3D_tdstVector *p_stPosition, MTH_tdxReal xSize3D,
                           ubiU8 *p_szText, ubiU8 ucTransparence, MTH3D_tdstVector *p_stUnused)
 {
@@ -390,7 +414,8 @@ void MJ_JFFTXT_vAddText3D(ubiS32 lViewport, ubiS32 lString, MTH3D_tdstVector *p_
     p_stString->ucViewport = (lViewport == 0) ? TXT_C_ucDefaultViewport : (ubiU8)(lViewport - 1);
 }
 
-/* 0x16dbb0 — JFFTXT_vAddText dans la fenêtre lViewport (0 : fenêtre par défaut, sinon numéro + 1) */
+/* 0x16dbb0 — JFFTXT_vAddText dans la fenêtre lViewport (0 : fenêtre par défaut, sinon numéro + 1)
+ * EN: JFFTXT_vAddText in window lViewport (0: default window, otherwise number + 1) */
 void MJ_JFFTXT_vAddText(ubiS32 lViewport, ubiS32 lString, MTH3D_tdstVector *p_stPosition, ubiU8 *p_szText,
                         ubiU8 ucTransparence)
 {

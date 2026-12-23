@@ -5,14 +5,23 @@
  * Zones « actives » d'un type : une zone privilégiée activée l'est toujours ; une zone non privilégiée l'est si
  * elle figure dans l'ensemble de zones courant (liste triée par indice) ; une zone privilégiée désactivée ne l'est
  * jamais. Les zones des modules (canaux d'animation) s'y ajoutent.
+ *
+ * EN: zdx.c — tests on the collision zones of characters (ZDD: detection, ZDE: contact between characters),
+ * for the AI: is a character in another's zone, which characters touch a zone…
+ *
+ * "Active" zones of a type: an activated privileged zone always is; a non-privileged zone is if
+ * it appears in the current zone set (list sorted by index); a deactivated privileged zone never
+ * is. The zones of the modules (animation channels) are added to them.
  */
 #include "ai_engine.h"
 
 #define C_eZoneNotPrivileged 0
 #define C_eZonePrivilegedActivated 1
-#define C_eZonePrivilegeNoCollSet 3           /* valeur prise sans ensemble de collision */
+#define C_eZonePrivilegeNoCollSet 3           /* valeur prise sans ensemble de collision
+                                               * EN: value taken without a collision set */
 #define C_uwNoZoneIndex 0xFFFFu
-#define C_ulCustomBit_Projectile 0x00000008u  /* ulCustomBits : le personnage est un projectile (supposé) */
+#define C_ulCustomBit_Projectile 0x00000008u  /* ulCustomBits : le personnage est un projectile (supposé)
+                                               * EN: ulCustomBits: the character is a projectile (assumed) */
 #define C_ulPhysicalObjectTypes HIE_C_ulPhysicalObjectTypes
 
 void MAT_fn_vApplyOnVertex(MTH3D_tdstVector *p_stDst, MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stSrc);
@@ -20,11 +29,12 @@ void MAT_fn_vApplyOnVertex(MTH3D_tdstVector *p_stDst, MAT_tdstTransformation *p_
 extern COL_tdstCollideObject *GAM_g_hStaticZdxObject;
 extern COL_tdstCollideObject *GAM_g_hZdxObject;
 
-/* ---- Listes de zones ---- */
+/* ---- Listes de zones ---- | EN: ---- Zone lists ---- */
 
 #define M_hGetZdxList(ucType, hCharacter) ((tdstZdxList *)CS_fn_hGetZdxList((ucType), (hCharacter)))
 
-/* Zone d'indice uwIndex dans la liste des zones du type (maillon cherché depuis le début, sans contrôle) */
+/* Zone d'indice uwIndex dans la liste des zones du type (maillon cherché depuis le début, sans contrôle)
+ * EN: Zone of index uwIndex in the zone list of the type (link searched from the start, without check) */
 static COL_tdstCollideObject *fn_hGetZdxGeoObjAtIndex(ubiU8 ucType, HIE_tdstSuperObject *hCharacter, ubiU16 uwIndex)
 {
     tdstZdxListNode *hNode = M_hGetZdxList(ucType, hCharacter)->hFirstElement;
@@ -51,7 +61,8 @@ COL_tdstCollideObject *fn_hGetCollideZdxOfTypeAtIndex(ubiU8 ucType, ubiU16 uwInd
     return fn_hGetZdxGeoObjAtIndex(ucType, hCharacter, uwIndex);
 }
 
-/* 0x1bdb30 — zone d'indice ucIndex si elle est active (nul sinon) */
+/* 0x1bdb30 — zone d'indice ucIndex si elle est active (nul sinon)
+ * EN: zone of index ucIndex if it is active (null otherwise) */
 COL_tdstCollideObject *fn_hIsThisZoneActive(HIE_tdstSuperObject *hCharacter, ubiU8 ucType, ubiU8 ucIndex)
 {
     tdstCollSet *p_stCollSet = M_hEngineObject(hCharacter)->h_CollSet;
@@ -92,17 +103,21 @@ COL_tdstCollideObject *fn_hIsThisZoneActive(HIE_tdstSuperObject *hCharacter, ubi
     }
 }
 
-/* ---- Parcours des zones actives d'un type ---- */
+/* ---- Parcours des zones actives d'un type ---- | EN: ---- Traversal of the active zones of a type ---- */
 
 /* Parcours des zones actives quand l'ensemble de collision a des zones privilégiées : toutes les zones de la
- * liste sont passées en revue, la zone suivante de l'ensemble courant étant suivie en parallèle. */
+ * liste sont passées en revue, la zone suivante de l'ensemble courant étant suivie en parallèle.
+ * EN: Traversal of the active zones when the collision set has privileged zones: all the zones of the
+ * list are reviewed, the next zone of the current set being followed in parallel. */
 typedef struct tdstActiveZdxWalk {
     HIE_tdstSuperObject *hCharacter;
     ubiU8 ucType;
     ubiU8 bStarted;
-    ubiS16 wIndex;                            /* indice de la zone examinée */
-    tdstZoneSetNode *hNode;                   /* prochaine zone de l'ensemble courant */
-    ubiU16 uwNodeIndex;                       /* son indice (0xFFFF s'il n'y en a plus) */
+    ubiS16 wIndex;                            /* indice de la zone examinée | EN: index of the zone examined */
+    tdstZoneSetNode *hNode;                   /* prochaine zone de l'ensemble courant
+                                               * EN: next zone of the current set */
+    ubiU16 uwNodeIndex;                       /* son indice (0xFFFF s'il n'y en a plus)
+                                               * EN: its index (0xFFFF if there are no more) */
 } tdstActiveZdxWalk;
 
 static void fn_vActiveZdxWalkStart(tdstActiveZdxWalk *p_stWalk, ubiU8 ucType, HIE_tdstSuperObject *hCharacter,
@@ -117,7 +132,9 @@ static void fn_vActiveZdxWalkStart(tdstActiveZdxWalk *p_stWalk, ubiU8 ucType, HI
 }
 
 /* Zone active suivante (non nulle), nul à la fin. L'avance sur la zone précédente n'est faite qu'à l'appel
- * suivant, comme dans l'original (qui teste la zone avant de lire le maillon suivant). */
+ * suivant, comme dans l'original (qui teste la zone avant de lire le maillon suivant).
+ * EN: Next active zone (non-null), null at the end. The advance past the previous zone is made only on the next
+ * call, as in the original (which tests the zone before reading the next link). */
 static COL_tdstCollideObject *fn_hActiveZdxWalkNext(tdstActiveZdxWalk *p_stWalk)
 {
     for (;;) {
@@ -153,7 +170,9 @@ static COL_tdstCollideObject *fn_hActiveZdxWalkNext(tdstActiveZdxWalk *p_stWalk)
 }
 
 /* Ensemble de zones courant du type, et vrai si l'ensemble de collision n'a aucune zone privilégiée de ce type
- * (ou s'il n'y a pas d'ensemble de collision) */
+ * (ou s'il n'y a pas d'ensemble de collision)
+ * EN: Current zone set of the type, and true if the collision set has no privileged zone of this type
+ * (or if there is no collision set) */
 static tdstZoneSet *fn_hGetZoneSetAndNoPrivilege(ubiU8 ucType, HIE_tdstSuperObject *hCharacter, ubiU8 *p_bNoPrivilege)
 {
     tdstCollSet *p_stCollSet = M_hEngineObject(hCharacter)->h_CollSet;
@@ -165,14 +184,17 @@ static tdstZoneSet *fn_hGetZoneSetAndNoPrivilege(ubiU8 ucType, HIE_tdstSuperObje
     return hZoneSet;
 }
 
-/* Objet physique d'un canal d'animation : l'objet courant s'il y en a un, sinon l'objet initial */
+/* Objet physique d'un canal d'animation : l'objet courant s'il y en a un, sinon l'objet initial
+ * EN: Physical object of an animation channel: the current object if there is one, otherwise the initial object */
 static HIE_tdstSuperObject *fn_hChannelObject(tdstAChannel *hChannel)
 {
     return hChannel->hZoomSuperObject != NULL ? hChannel->hZoomSuperObject : hChannel->hSuperObject;
 }
 
 /* Variante : l'objet initial est pris pour le premier canal, et chaque fois que le canal précédent n'avait pas
- * d'objet (hPrevious nul) */
+ * d'objet (hPrevious nul)
+ * EN: Variant: the initial object is taken for the first channel, and whenever the previous channel had no
+ * object (hPrevious null) */
 static HIE_tdstSuperObject *fn_hChannelObjectAfter(tdstAChannel *hChannel, HIE_tdstSuperObject *hPrevious)
 {
     if (hPrevious != NULL && hChannel->hZoomSuperObject != NULL)
@@ -180,9 +202,10 @@ static HIE_tdstSuperObject *fn_hChannelObjectAfter(tdstAChannel *hChannel, HIE_t
     return hChannel->hSuperObject;
 }
 
-/* ---- Zones ZDE ---- */
+/* ---- Zones ZDE ---- | EN: ---- ZDE zones ---- */
 
-/* 0x1bd970 — matériau d'un élément de la zone qui porte l'identifiant de collision uwType (nul si aucun) */
+/* 0x1bd970 — matériau d'un élément de la zone qui porte l'identifiant de collision uwType (nul si aucun)
+ * EN: material of an element of the zone that has collision identifier uwType (null if none) */
 GMT_tdstGameMaterial *fn_hIsTypeExistsInGeoObj(COL_tdstCollideObject *p_stGeoObj, ubiU16 uwType)
 {
     ubiS16 wNbElements = COL_xGetCollideObjectNumberOfElementsMax(p_stGeoObj);
@@ -221,7 +244,9 @@ GMT_tdstGameMaterial *fn_hIsTypeExistsInGeoObj(COL_tdstCollideObject *p_stGeoObj
 }
 
 /* Contact de la zone p_stZde (matrice p_stMatrix) avec la zone hGeoObj (matrice p_stGeoMatrix), restreint à
- * l'identifiant de collision uwType s'il est non nul */
+ * l'identifiant de collision uwType s'il est non nul
+ * EN: Contact of zone p_stZde (matrix p_stMatrix) with zone hGeoObj (matrix p_stGeoMatrix), restricted to
+ * collision identifier uwType if nonzero */
 static ubiU8 fn_bZdeClash(COL_tdstCollideObject *p_stZde, MAT_tdstTransformation *p_stMatrix,
                           COL_tdstCollideObject *hGeoObj, MAT_tdstTransformation *p_stGeoMatrix, ubiU16 uwType,
                           GMT_tdstGameMaterial **p_hMaterial1, GMT_tdstGameMaterial **p_hMaterial2)
@@ -234,7 +259,8 @@ static ubiU8 fn_bZdeClash(COL_tdstCollideObject *p_stZde, MAT_tdstTransformation
     return uwType == 0 || GMT_fn_xMultipleTestCollideIdentifierFromGameMaterial(*p_hMaterial2, uwType);
 }
 
-/* 0x1bc9c0 — la zone touche-t-elle une zone ZDE active du personnage (ou des objets de ses canaux) ? */
+/* 0x1bc9c0 — la zone touche-t-elle une zone ZDE active du personnage (ou des objets de ses canaux) ?
+ * EN: does the zone touch an active ZDE zone of the character (or of the objects of its channels)? */
 ubiU8 fn_bIsThisZdeInClashWithCharacterZdeOfTypes(COL_tdstCollideObject *p_stZde, MAT_tdstTransformation *p_stMatrix,
                                                   HIE_tdstSuperObject *hCharacter, ubiU16 uwType)
 {
@@ -302,7 +328,9 @@ ubiU8 fn_bIsThisZdeInClashWithCharacterZdeOfTypes(COL_tdstCollideObject *p_stZde
 }
 
 /* 0x1bc080 — une zone ZDE du premier personnage portant l'identifiant uwType1 touche-t-elle une zone ZDE du
- * second portant uwType2 ? */
+ * second portant uwType2 ?
+ * EN: does a ZDE zone of the first character with identifier uwType1 touch a ZDE zone of the
+ * second with uwType2? */
 ubiU8 fn_bThisTypeFromOneVsThisTypeFromTwo(HIE_tdstSuperObject *hCharacter1, ubiU16 uwType1,
                                            HIE_tdstSuperObject *hCharacter2, ubiU16 uwType2)
 {
@@ -360,7 +388,8 @@ ubiU8 fn_bThisTypeFromOneVsThisTypeFromTwo(HIE_tdstSuperObject *hCharacter1, ubi
     return 0;
 }
 
-/* 0x1bc600 — contact entre une zone ZDE précise de chacun des deux personnages */
+/* 0x1bc600 — contact entre une zone ZDE précise de chacun des deux personnages
+ * EN: contact between a specific ZDE zone of each of the two characters */
 ubiU8 fn_bThisZdeFromOneVsThisZdeFromTwo(HIE_tdstSuperObject *hCharacter1, ubiU8 ucZdx1, ubiU8 ucParam1,
                                          HIE_tdstSuperObject *hCharacter2, ubiU8 ucZdx2, ubiU8 ucParam2)
 {
@@ -379,7 +408,8 @@ ubiU8 fn_bThisZdeFromOneVsThisZdeFromTwo(HIE_tdstSuperObject *hCharacter1, ubiU8
                                                      &hMaterial2) != 0;
 }
 
-/* 0x1bc730 — contact entre une zone ZDE précise du premier personnage et les zones ZDE du second */
+/* 0x1bc730 — contact entre une zone ZDE précise du premier personnage et les zones ZDE du second
+ * EN: contact between a specific ZDE zone of the first character and the ZDE zones of the second */
 ubiU8 fn_bThisZdeFromOneVsAllZdeFromTwo(HIE_tdstSuperObject *hCharacter1, ubiU8 ucZdx1, ubiU8 ucParam1,
                                         HIE_tdstSuperObject *hCharacter2, ubiU16 uwType)
 {
@@ -393,7 +423,9 @@ ubiU8 fn_bThisZdeFromOneVsAllZdeFromTwo(HIE_tdstSuperObject *hCharacter1, ubiU8 
 }
 
 /* Personnage candidat aux contacts ZDE de hCharacter : zones testables ; un projectile ne touche pas un
- * personnage qui ignore les projectiles, et réciproquement */
+ * personnage qui ignore les projectiles, et réciproquement
+ * EN: Candidate character for the ZDE contacts of hCharacter: testable zones; a projectile does not touch a
+ * character that ignores projectiles, and vice versa */
 static ubiU8 fn_bZdeCandidate(HIE_tdstSuperObject *hOther, ubiU32 ulProjectile, ubiU8 bNoZdeWithProjectile)
 {
     tdstEngineObject *p_stOther = M_hEngineObject(hOther);
@@ -409,7 +441,9 @@ static ubiU8 fn_bZdeCandidate(HIE_tdstSuperObject *hOther, ubiU32 ulProjectile, 
 }
 
 /* 0x1bcfa0 — range dans a_hList (jusqu'à lMax) les personnages du secteur courant et des secteurs en
- * interaction de collision dont une zone ZDE touche la zone donnée */
+ * interaction de collision dont une zone ZDE touche la zone donnée
+ * EN: stores in a_hList (up to lMax) the characters of the current sector and of the sectors in
+ * collision interaction of which a ZDE zone touches the given zone */
 void fn_vGetAllCharacterInContactWithThisGeoObj(HIE_tdstSuperObject *hCharacter, COL_tdstCollideObject *p_stGeoObj,
                                                 MAT_tdstTransformation *p_stMatrix, HIE_tdstSuperObject **a_hList,
                                                 ubiU16 uwType, ubiS32 lMax, ubiS32 *p_lCount)
@@ -458,7 +492,9 @@ void fn_vGetAllCharacterInContactWithThisGeoObj(HIE_tdstSuperObject *hCharacter,
 }
 
 /* Objet physique du canal ucChannel s'il s'agit d'un objet physique (l'objet initial d'abord, sinon l'objet
- * courant) */
+ * courant)
+ * EN: Physical object of channel ucChannel if it is a physical object (the initial object first, otherwise the
+ * current object) */
 static HIE_tdstSuperObject *fn_hGetChannelPhysicalObject(HIE_tdstSuperObject *hCharacter, ubiU8 ucChannel)
 {
     tdstAChannel *a_stChannels = M_hEngineObject(hCharacter)->h_3dData->hArrayOfChannels;
@@ -473,7 +509,8 @@ static HIE_tdstSuperObject *fn_hGetChannelPhysicalObject(HIE_tdstSuperObject *hC
     return NULL;
 }
 
-/* 0x1bce30 — personnages touchés par la zone ZDE de l'objet du canal ucChannel */
+/* 0x1bce30 — personnages touchés par la zone ZDE de l'objet du canal ucChannel
+ * EN: characters touched by the ZDE zone of the object of channel ucChannel */
 void fn_vGetAllCharactersInContactWithThisModuleZde(HIE_tdstSuperObject *hCharacter, ubiU8 ucChannel,
                                                     HIE_tdstSuperObject **a_hList, ubiU16 uwType, ubiS32 lMax,
                                                     ubiS32 *p_lCount)
@@ -496,7 +533,10 @@ void fn_vGetAllCharactersInContactWithThisModuleZde(HIE_tdstSuperObject *hCharac
 
 /* 0x1bd270 — personnages touchés par une zone ZDE du personnage (bModule : zone de l'objet du canal ucZde,
  * sinon zone ZDE numéro ucZde, à partir de 1) ; *p_uwNb : capacité de la liste en entrée, nombre trouvé en
- * sortie */
+ * sortie
+ * EN: characters touched by a ZDE zone of the character (bModule: zone of the object of channel ucZde,
+ * otherwise ZDE zone number ucZde, starting at 1); *p_uwNb: capacity of the list on input, number found on
+ * output */
 void fn_vGetAllCharactersInContactWithThisZde(HIE_tdstSuperObject *hCharacter, ubiU8 bModule, ubiU8 ucZde,
                                               HIE_tdstSuperObject **a_hList, ubiU16 *p_uwNb, ubiU16 uwType)
 {
@@ -517,7 +557,9 @@ void fn_vGetAllCharactersInContactWithThisZde(HIE_tdstSuperObject *hCharacter, u
 }
 
 /* 0x1bc410 — personnages (secteur courant et secteurs en interaction de collision) dont une zone ZDE de type
- * uwType2 touche une zone ZDE de type uwType1 du personnage ; *p_uwNb : capacité en entrée, nombre en sortie */
+ * uwType2 touche une zone ZDE de type uwType1 du personnage ; *p_uwNb : capacité en entrée, nombre en sortie
+ * EN: characters (current sector and sectors in collision interaction) of which a ZDE zone of type
+ * uwType2 touches a ZDE zone of type uwType1 of the character; *p_uwNb: capacity on input, number on output */
 void fn_vThisTypeVsThisType(HIE_tdstSuperObject *hCharacter, ubiU16 uwType1, ubiU16 uwType2,
                             HIE_tdstSuperObject **a_hList, ubiU16 *p_uwNb)
 {
@@ -565,10 +607,12 @@ void fn_vThisTypeVsThisType(HIE_tdstSuperObject *hCharacter, ubiU16 uwType1, ubi
     *p_uwNb = uwCount;
 }
 
-/* ---- Zones ZDD (détection) ---- */
+/* ---- Zones ZDD (détection) ---- | EN: ---- ZDD zones (detection) ---- */
 
 /* Le point d'origine de hOther est-il dans la zone (de matrice p_stMatrix) ? (faux si hOther n'est pas
- * détectable) */
+ * détectable)
+ * EN: Is the origin point of hOther in the zone (of matrix p_stMatrix)? (false if hOther is not
+ * detectable) */
 static ubiU8 fn_bIsCharacterInZone(HIE_tdstSuperObject *hOther, COL_tdstCollideObject *p_stGeoObj,
                                    MAT_tdstTransformation *p_stMatrix)
 {
@@ -584,7 +628,8 @@ static ubiU8 fn_bIsCharacterInZone(HIE_tdstSuperObject *hOther, COL_tdstCollideO
     return INT_fn_bGetInclusionPointInCollideObject(&stPoint, p_stGeoObj);
 }
 
-/* 0x1bbf60 — le second personnage est-il dans la zone ZDD donnée du premier ? */
+/* 0x1bbf60 — le second personnage est-il dans la zone ZDD donnée du premier ?
+ * EN: is the second character in the given ZDD zone of the first? */
 ubiU8 fn_bIsCharacterTWODetectedByThisZddOfCharacterOne(HIE_tdstSuperObject *hCharacter1, ubiU8 ucZdx, ubiU8 ucParam,
                                                          HIE_tdstSuperObject *hCharacter2)
 {
@@ -597,7 +642,8 @@ ubiU8 fn_bIsCharacterTWODetectedByThisZddOfCharacterOne(HIE_tdstSuperObject *hCh
     return fn_bIsCharacterInZone(hCharacter2, hGeoObj, p_stMatrix);
 }
 
-/* 0x1bbc60 — le second personnage est-il dans une zone ZDD active du premier (ou de ses canaux) ? */
+/* 0x1bbc60 — le second personnage est-il dans une zone ZDD active du premier (ou de ses canaux) ?
+ * EN: is the second character in an active ZDD zone of the first (or of its channels)? */
 ubiU8 fn_bIsCharacterTWODetectedByCharacterOne(HIE_tdstSuperObject *hCharacter1, HIE_tdstSuperObject *hCharacter2)
 {
     tdstCollSet *p_stCollSet = M_hEngineObject(hCharacter1)->h_CollSet;
@@ -632,7 +678,9 @@ ubiU8 fn_bIsCharacterTWODetectedByCharacterOne(HIE_tdstSuperObject *hCharacter1,
 }
 
 /* 0x1bb9d0 — range dans a_hList (jusqu'à lMax) les personnages du secteur courant et des secteurs en
- * interaction d'activité dont l'origine est dans la zone */
+ * interaction d'activité dont l'origine est dans la zone
+ * EN: stores in a_hList (up to lMax) the characters of the current sector and of the sectors in
+ * activity interaction whose origin is in the zone */
 void fn_vDetectAllObjectsInThisModule(HIE_tdstSuperObject *hCharacter, COL_tdstCollideObject *p_stGeoObj,
                                       MAT_tdstTransformation *p_stMatrix, HIE_tdstSuperObject **a_hList, ubiS32 lMax,
                                       ubiS32 *p_lCount)
@@ -680,7 +728,9 @@ void fn_vDetectAllObjectsInThisModule(HIE_tdstSuperObject *hCharacter, COL_tdstC
 }
 
 /* 0x1bb850 — personnages détectés par une zone ZDD du personnage (bModule : zone de l'objet du canal ucZdd,
- * sinon zone ZDD numéro ucZdd, à partir de 1) ; *p_uwNb : capacité en entrée, nombre en sortie */
+ * sinon zone ZDD numéro ucZdd, à partir de 1) ; *p_uwNb : capacité en entrée, nombre en sortie
+ * EN: characters detected by a ZDD zone of the character (bModule: zone of the object of channel ucZdd,
+ * otherwise ZDD zone number ucZdd, starting at 1); *p_uwNb: capacity on input, number on output */
 void fn_vGetAllObjectsInZdd(HIE_tdstSuperObject *hCharacter, ubiU8 bModule, ubiU8 ucZdd,
                             HIE_tdstSuperObject **a_hList, ubiU16 *p_uwNb)
 {
@@ -696,7 +746,8 @@ void fn_vGetAllObjectsInZdd(HIE_tdstSuperObject *hCharacter, ubiU8 bModule, ubiU
         if (hModule == NULL)
             goto end;
         if (hModule->ulTypeOfLinkedObject != HIE_C_ulPhysicalObject) {
-            /* indice 16 bits (ucZdd + 0x8000) tel que l'original le calcule */
+            /* indice 16 bits (ucZdd + 0x8000) tel que l'original le calcule
+             * EN: 16-bit index (ucZdd + 0x8000) as the original computes it */
             hObject = a_stChannels != NULL ? a_stChannels[(ubiU16)(ucZdd + 0x8000)].hSuperObject : NULL;
             if (hObject == NULL)
                 goto end;
@@ -716,15 +767,17 @@ end:
     *p_uwNb = (ubiU16)lCount;
 }
 
-/* ---- Objets réunissant plusieurs zones ---- */
+/* ---- Objets réunissant plusieurs zones ---- | EN: ---- Objects gathering several zones ---- */
 
-/* 0x1bb750 — réunit les zones du type dans l'objet statique de travail */
+/* 0x1bb750 — réunit les zones du type dans l'objet statique de travail
+ * EN: gathers the zones of the type into the static work object */
 COL_tdstCollideObject *fn_hStaticMakeOneObjectFromManyZdx(ubiU8 ucType, HIE_tdstSuperObject *hCharacter)
 {
     return fn_hMakeOneObjectFromManyOthers(ucType, hCharacter, GAM_g_hStaticZdxObject);
 }
 
-/* 0x1bb7d0 — réunit les zones du type dans l'objet de travail */
+/* 0x1bb7d0 — réunit les zones du type dans l'objet de travail
+ * EN: gathers the zones of the type into the work object */
 COL_tdstCollideObject *fn_hMakeOneObjectFromManyZdx(ubiU8 ucType, HIE_tdstSuperObject *hCharacter)
 {
     return fn_hMakeOneObjectFromManyOthers(ucType, hCharacter, GAM_g_hZdxObject);
@@ -735,7 +788,8 @@ COL_tdstCollideObject *fn_hMakeOneObjectFromManyZdx(ubiU8 ucType, HIE_tdstSuperO
 #define C_xZdxObjectNbSpheres 10
 #define C_xZdxObjectNbBoxes 10
 
-/* Crée un objet de collision de travail : 30 points, un élément de 10 sphères et un de 10 boîtes */
+/* Crée un objet de collision de travail : 30 points, un élément de 10 sphères et un de 10 boîtes
+ * EN: Creates a collision work object: 30 points, one element of 10 spheres and one of 10 boxes */
 static void fn_vCreateZdxWorkObject(COL_tdstCollideObject **p_hObject)
 {
     ubiS16 xElement;
@@ -746,7 +800,8 @@ static void fn_vCreateZdxWorkObject(COL_tdstCollideObject **p_hObject)
     COL_vEndModifyObject(*p_hObject);
 }
 
-/* 0x1bb3a0 — crée les deux objets de travail qui réunissent des zones */
+/* 0x1bb3a0 — crée les deux objets de travail qui réunissent des zones
+ * EN: creates the two work objects that gather zones */
 void fn_vFirstTimeInitCollisionGeometricObject(void)
 {
     fn_vCreateZdxWorkObject(&GAM_g_hZdxObject);

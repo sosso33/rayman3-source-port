@@ -2,6 +2,11 @@
  * ipt_keys.c — module IPT (lot jeu) : caractère tapé, recherche d'une action par nom, évaluation des mots-clés
  * composés (non, ou, et, séquence) et d'une action, remise à zéro des entrées.
  * Globales : src/ipt/globals.tsv.
+ *
+ * EN: ipt_keys.c — IPT module (game batch): typed character, search of an action by name, evaluation of
+ * compound
+ * keywords (not, or, and, sequence) and of an action, reset of the inputs.
+ * Globals: src/ipt/globals.tsv.
  */
 #include "ipt.h"
 #include "../ino/ino.h"
@@ -9,10 +14,12 @@
 
 typedef ubiU8 (*IPT_tdfnKeyWordValid)(IPT_tdstKeyWordElement *p_stKeyWord);
 
-/* Rappel appelé après la remise à zéro des entrées (vue partielle, rôle supposé) */
+/* Rappel appelé après la remise à zéro des entrées (vue partielle, rôle supposé)
+ * EN: Callback called after the inputs are reset (partial view, assumed role) */
 typedef struct IPT_tdstResetHook {
     ubiU32 ulUnknown00;
-    ubiU32 bInhibited;                        /* +0x04 non nul : pas de rappel (supposé) */
+    ubiU32 bInhibited;                        /* +0x04 non nul : pas de rappel (supposé)
+                                               * EN: +0x04 non-zero: no callback (assumed) */
     ubiU32 ulUnknown08;
     void (*p_fnCallback)(void);               /* +0x0c */
 } IPT_tdstResetHook;
@@ -45,7 +52,9 @@ ubiU8 IPT_fn_bIsEntryActionValid(IPT_tdstEntryElement *hEntry);
 void IPT_fn_vResetInputEntry(void);
 
 /* Évalue le mot-clé p_stKeyWord par la table des mots-clés (indexée par l'octet de poids faible du code) ;
- * code inconnu : erreur signalée, faux. Rend le registre r3 de la fonction appelée tel quel. */
+ * code inconnu : erreur signalée, faux. Rend le registre r3 de la fonction appelée tel quel.
+ * EN: Evaluates keyword p_stKeyWord through the keyword table (indexed by the low byte of the code);
+ * unknown code: error reported, false. Returns register r3 of the called function as is. */
 static ubiU32 IPT_fn_ulEvalKeyWord(IPT_tdstKeyWordElement *p_stKeyWord)
 {
     IPT_tdfnKeyWordValid p_fnValid = IPT_g_a_fnKeyWordValid[p_stKeyWord->uParam.swValue & 0xff];
@@ -57,13 +66,14 @@ static ubiU32 IPT_fn_ulEvalKeyWord(IPT_tdstKeyWordElement *p_stKeyWord)
     return 0;
 }
 
-/* Caractère de la dernière touche du clavier */
+/* Caractère de la dernière touche du clavier | EN: Character of the last keyboard key */
 static char IPT_fn_cGetKeyboardAscii(void)
 {
     return (char)INO_M_p_stKeyboardState(IPT_g_stInput.a_stSlot[IPT_C_lKeyboardSlot].hDevice)->swAscii;
 }
 
-/* 0x13fab0 — caractère tapé s'il fait partie de szValidKeys, 0 sinon */
+/* 0x13fab0 — caractère tapé s'il fait partie de szValidKeys, 0 sinon
+ * EN: typed character if it is part of szValidKeys, 0 otherwise */
 char IPT_fn_cGetValidAsciiKey(char *szValidKeys)
 {
     char cKey = IPT_fn_cGetKeyboardAscii();
@@ -73,7 +83,8 @@ char IPT_fn_cGetValidAsciiKey(char *szValidKeys)
     return cKey;
 }
 
-/* 0x13ed30 — caractère tapé : Échap, Entrée et retour arrière toujours, les autres s'ils sont admis */
+/* 0x13ed30 — caractère tapé : Échap, Entrée et retour arrière toujours, les autres s'ils sont admis
+ * EN: typed character: Escape, Enter and Backspace always, the others if they are allowed */
 ubiU8 IPT_fn_ucScanForAnASCIIKey(void)
 {
     char cKey = IPT_fn_cGetKeyboardAscii();
@@ -85,7 +96,8 @@ ubiU8 IPT_fn_ucScanForAnASCIIKey(void)
     return (ubiU8)cKey;
 }
 
-/* 0x13fd80 — action d'entrée de nom szName (la dernière trouvée), NULL si aucune */
+/* 0x13fd80 — action d'entrée de nom szName (la dernière trouvée), NULL si aucune
+ * EN: input action named szName (the last one found), NULL if none */
 IPT_tdstEntryElement *IPT_fn_hGetEntryActionHandleForOptions(char *szName)
 {
     IPT_tdstEntryElement *hFound = NULL;
@@ -99,7 +111,7 @@ IPT_tdstEntryElement *IPT_fn_hGetEntryActionHandleForOptions(char *szName)
     return hFound;
 }
 
-/* 0x13e110 — non : le mot-clé suivant est faux */
+/* 0x13e110 — non : le mot-clé suivant est faux | EN: not: the next keyword is false */
 ubiU8 IPT_fn_bIsKeyWordValid_Not(IPT_tdstKeyWordElement *p_stKeyWord)
 {
     ubiU32 ulResult;
@@ -109,7 +121,8 @@ ubiU8 IPT_fn_bIsKeyWordValid_Not(IPT_tdstKeyWordElement *p_stKeyWord)
     return (ubiU8)ulResult == 0;
 }
 
-/* 0x13e200 — ou des deux mots-clés suivants (tous deux évalués) */
+/* 0x13e200 — ou des deux mots-clés suivants (tous deux évalués)
+ * EN: or of the two following keywords (both evaluated) */
 ubiU8 IPT_fn_bIsKeyWordValid_Or(IPT_tdstKeyWordElement *p_stKeyWord)
 {
     ubiU32 ulFirst, ulSecond;
@@ -120,7 +133,8 @@ ubiU8 IPT_fn_bIsKeyWordValid_Or(IPT_tdstKeyWordElement *p_stKeyWord)
     return (((ubiU8)ulFirst == 1) | ((ubiU8)ulSecond == 1)) != 0;
 }
 
-/* 0x13e380 — et des deux mots-clés suivants (tous deux évalués) */
+/* 0x13e380 — et des deux mots-clés suivants (tous deux évalués)
+ * EN: and of the two following keywords (both evaluated) */
 ubiU8 IPT_fn_bIsKeyWordValid_And(IPT_tdstKeyWordElement *p_stKeyWord)
 {
     ubiU32 ulFirst, ulSecond;
@@ -131,7 +145,8 @@ ubiU8 IPT_fn_bIsKeyWordValid_And(IPT_tdstKeyWordElement *p_stKeyWord)
     return (((ubiU8)ulFirst == 1) & ((ubiU8)ulSecond == 1)) != 0;
 }
 
-/* 0x13b8d0 — séquence : les N mots-clés suivants (N : paramètre 1) tant qu'ils sont vrais */
+/* 0x13b8d0 — séquence : les N mots-clés suivants (N : paramètre 1) tant qu'ils sont vrais
+ * EN: sequence: the following N keywords (N: parameter 1) as long as they are true */
 ubiU8 IPT_fn_bIsKeyWordValid_Sequence(IPT_tdstKeyWordElement *p_stKeyWord)
 {
     ubiU8 bValid = 1;
@@ -148,7 +163,8 @@ ubiU8 IPT_fn_bIsKeyWordValid_Sequence(IPT_tdstKeyWordElement *p_stKeyWord)
     return bValid;
 }
 
-/* 0x13e500 — évalue la condition d'une action (valeur analogique remise à 0) */
+/* 0x13e500 — évalue la condition d'une action (valeur analogique remise à 0)
+ * EN: evaluates the condition of an action (analog value reset to 0) */
 ubiU8 IPT_fn_bIsEntryActionValid(IPT_tdstEntryElement *hEntry)
 {
     IPT_g_hCurrentEntry = hEntry;
@@ -159,7 +175,8 @@ ubiU8 IPT_fn_bIsEntryActionValid(IPT_tdstEntryElement *hEntry)
     return (ubiU8)IPT_fn_ulEvalKeyWord(hEntry->d_stKeyWordElementArray);
 }
 
-/* 0x13fe90 — toutes les actions désactivées, axes et forces des manettes à zéro */
+/* 0x13fe90 — toutes les actions désactivées, axes et forces des manettes à zéro
+ * EN: all actions deactivated, gamepad axes and forces at zero */
 void IPT_fn_vResetInputEntry(void)
 {
     IPT_tdstDeviceSlot *p_stSlot;

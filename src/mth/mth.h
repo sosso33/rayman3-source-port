@@ -1,6 +1,8 @@
 /*
  * mth.h — module MTH (mathématiques) : types et fonctions non inlinées.
  * Types d'après les templates de byte-swap (include/r3_templates.h).
+ * EN: mth.h — MTH (math) module: types and non-inlined functions.
+ * Types based on the byte-swap templates (include/r3_templates.h).
  */
 #ifndef R3_MTH_H
 #define R3_MTH_H
@@ -20,7 +22,7 @@ typedef struct MTH4D_tdstVector {
     MTH_tdxReal xW;
 } MTH4D_tdstVector;
 
-/* matrices rangées par colonnes */
+/* matrices rangées par colonnes | EN: column-major matrices */
 typedef struct MTH3D_tdstMatrix {
     MTH3D_tdstVector stCol_0;
     MTH3D_tdstVector stCol_1;
@@ -34,7 +36,7 @@ typedef struct MTH4D_tdstMatrix {
     MTH4D_tdstVector stCol_3;
 } MTH4D_tdstMatrix;
 
-/* Rotation : angle autour d'un axe (normé) */
+/* Rotation : angle autour d'un axe (normé) | EN: Rotation: angle around a (normalized) axis */
 typedef struct MTH_stRotation {
     MTH_tdxReal xAngle;          /* +0x00 */
     MTH3D_tdstVector stAxis;     /* +0x04 */
@@ -59,13 +61,13 @@ void MTH_fn_vVectorPlaneProjection(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *
 
 void MTH_fn_vInit(void);
 
-/* Fonctions recompilées (vague 4) */
+/* Fonctions recompilées (vague 4) | EN: Rewritten functions (wave 4) */
 MTH3D_tdstVector *MTH_p_stRotationMulVector(MTH_stRotation *p_stRot, MTH3D_tdstVector *p_stSrc,
                                             MTH3D_tdstVector *p_stDst);
 MTH_stRotation *MTH_p_stRotationComputeRotationWith2Vectors(MTH_stRotation *p_stRot, MTH3D_tdstVector *p_stA,
                                                             MTH3D_tdstVector *p_stB);
 
-/* Vague 7 */
+/* Vague 7 | EN: Wave 7 */
 MTH_tdxReal fn_xAngleVectorVertical(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB);
 MTH_tdxReal fn_xAngleVectorXOY(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB);
 void JR_GetABCForInterpolation(MTH_tdxReal *a3_xA, MTH_tdxReal *a3_xB, MTH_tdxReal *a3_xC, MTH_tdxReal *a3_xD,

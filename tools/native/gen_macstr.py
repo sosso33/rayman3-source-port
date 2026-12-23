@@ -1,6 +1,10 @@
 """Table STR# 1004 de l'application Mac (textes du portage Mac : options d'affichage…) → port/mac_str1004.h.
 Octets bruts (Mac Roman), comme les rendait CTextUtilities::GetLocalisedIndString. Le portage Mac 1.0.2 n'a que
-l'anglais (STR# 1005 : « 00 English »)."""
+l'anglais (STR# 1005 : « 00 English »).
+
+EN: STR# 1004 table of the Mac application (texts of the Mac port: display options…) → port/mac_str1004.h.
+Raw bytes (Mac Roman), as CTextUtilities::GetLocalisedIndString returned them. The Mac port 1.0.2 only has
+English (STR# 1005: "00 English")."""
 import struct, sys, os
 RSRC = "/Volumes/r3env/guest-root/Applications/Rayman 3/Rayman 3/..namedfork/rsrc"
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "port", "mac_str1004.h")

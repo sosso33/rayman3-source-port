@@ -1,6 +1,8 @@
 /*
  * vig.h — module VIG (vignette de chargement et sa barre de progression).
  * Dispositions d'après les accès du code.
+ * EN: vig.h — VIG module (loading picture and its progress bar).
+ * Layouts based on the code's accesses.
  */
 #ifndef R3_VIG_H
 #define R3_VIG_H
@@ -10,27 +12,32 @@
 #include "../geo/geo.h"
 
 
-/* Coins de la barre de progression (dégradé bilinéaire) */
+/* Coins de la barre de progression (dégradé bilinéaire) | EN: Corners of the progress bar (bilinear gradient) */
 #define VIG_C_lCornerTopLeft 0
 #define VIG_C_lCornerTopRight 1
 #define VIG_C_lCornerBottomLeft 2
 #define VIG_C_lCornerBottomRight 3
 
-/* La vignette (g_stVignetteStructure) */
+/* La vignette (g_stVignetteStructure) | EN: The loading picture (g_stVignetteStructure) */
 typedef struct VIG_tdstVignetteStructure {
-    char szVignetteName[0x800];               /* +0x000 (supposé) */
-    ubiU8 ucBitsPerPixel;                     /* +0x800 32 ou 16 */
+    char szVignetteName[0x800];               /* +0x000 (supposé) | EN: +0x000 (assumed) */
+    ubiU8 ucBitsPerPixel;                     /* +0x800 32 ou 16 | EN: +0x800 32 or 16 */
     ubiU8 aUnknown801[3];
-    void *p_vSurface;                         /* +0x804 surface de blit */
-    void *p_vBuffer;                          /* +0x808 pixels (surface verrouillée) */
+    void *p_vSurface;                         /* +0x804 surface de blit | EN: +0x804 blit surface */
+    void *p_vBuffer;                          /* +0x808 pixels (surface verrouillée)
+                                               * EN: +0x808 pixels (locked surface) */
     ubiS32 lWidth;                            /* +0x80c */
     ubiS32 lHeight;                           /* +0x810 */
-    ubiU8 bLoaded;                            /* +0x814 (supposé) */
+    ubiU8 bLoaded;                            /* +0x814 (supposé) | EN: +0x814 (assumed) */
     ubiU8 aUnknown815[3];
-    ubiU32 ulBarMaxValue;                     /* +0x818 (supposé ; mis à 100 s'il est nul) */
-    ubiU32 ulBarAccumulatedValue;             /* +0x81c somme des avancées demandées */
-    ubiU32 ulBarDrawnPos;                     /* +0x820 position (en pixels) déjà dessinée */
-    ubiU32 ulBarCurrentValue;                 /* +0x824 position (en pixels) à atteindre (supposé) */
+    ubiU32 ulBarMaxValue;                     /* +0x818 (supposé ; mis à 100 s'il est nul)
+                                               * EN: +0x818 (assumed; set to 100 if it is zero) */
+    ubiU32 ulBarAccumulatedValue;             /* +0x81c somme des avancées demandées
+                                               * EN: +0x81c sum of the requested advances */
+    ubiU32 ulBarDrawnPos;                     /* +0x820 position (en pixels) déjà dessinée
+                                               * EN: +0x820 position (in pixels) already drawn */
+    ubiU32 ulBarCurrentValue;                 /* +0x824 position (en pixels) à atteindre (supposé)
+                                               * EN: +0x824 position (in pixels) to reach (assumed) */
     ubiU32 ulBarLeft;                         /* +0x828 */
     ubiU32 ulBarTop;                          /* +0x82c */
     ubiU32 ulBarRight;                        /* +0x830 */
@@ -45,10 +52,12 @@ R3_CHECK_OFFSET(VIG_tdstVignetteStructure, ulBarCurrentValue, 0x824);
 R3_CHECK_OFFSET(VIG_tdstVignetteStructure, stBarOutlineColor, 0x838);
 R3_CHECK_OFFSET(VIG_tdstVignetteStructure, a_stBarCornerColor, 0x858);
 
-/* Rappel appelé après le dessin de la barre (vecteur de transition CFM) */
+/* Rappel appelé après le dessin de la barre (vecteur de transition CFM)
+ * EN: Callback called after drawing the bar (CFM transition vector) */
 typedef struct VIG_tdstCallback {
     ubiU8 aUnknown00[4];
-    ubiU32 bDisabled;                         /* +0x04 le rappel n'est fait que si ce mot est nul (supposé) */
+    ubiU32 bDisabled;                         /* +0x04 le rappel n'est fait que si ce mot est nul (supposé)
+                                               * EN: +0x04 the callback is made only if this word is null (assumed) */
     ubiU8 aUnknown08[4];
     void (*p_fnCallback)(void);               /* +0x0c */
 } VIG_tdstCallback;
@@ -67,7 +76,7 @@ void VIG_fn_vFirstInit(void);
 
 void VIG_fn_vLoadBMPVignette(char *p_szName);
 
-/* Fonctions d'autres modules pas encore recompilées */
+/* Fonctions d'autres modules pas encore recompilées | EN: Functions of other modules not yet rewritten */
 void GLI_fn_vFreeSurfaceForBlit(void **p_p_vSurface);
 void *GLI_fn_p_vLockSurfaceForBlit(void *p_vSurface);
 void GLI_fn_vUnLockSurfaceForBlit(void *p_vSurface, void **p_p_vBuffer);

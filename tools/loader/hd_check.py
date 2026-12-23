@@ -1,10 +1,15 @@
 """hd_check.py ZONE : contrôle d'un parcours HD (build/loader_claims_hd_<zone>.json) par le .dbg de la zone (oracle des
 allocations HD) : type .dbg des mots relogés non atteints et de leurs cibles ; instances typées par walk.py dont le
-début ne tombe pas sur une allocation .dbg du type attendu (échantillon). Prototype (2026-12-14)."""
+début ne tombe pas sur une allocation .dbg du type attendu (échantillon). Prototype (2026-12-14).
+
+EN: hd_check.py ZONE: check of an HD traversal (build/loader_claims_hd_<zone>.json) by the .dbg of the area
+(oracle of the HD allocations): .dbg type of the relocated words not reached and of their targets; instances
+typed by walk.py whose start does not fall on a .dbg allocation of the expected type (sample). Prototype
+(2026-12-14)."""
 import sys, os, json, struct, bisect, collections
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'hd')); import dbg  # noqa: E402
-X = '/Volumes/Crucial_X8/decomp/rayman3/RaymanXBLA_Extracted/GAMEDATABIN/'
+X = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../RaymanXBLA_Extracted/GAMEDATABIN')) + '/'
 z = sys.argv[1]
 base = X + z
 d = dbg.Dbg(base + '.dbg')
@@ -33,6 +38,7 @@ print(f'{z} : {len(un)} mots relogés non atteints (type .dbg du mot → type .d
 for k, v in c.most_common(30): print('  ', v, k, ex[k])
 
 # concordance des types : cible de chaque pointeur typé (interne à la zone) contre l'allocation .dbg qui commence là
+# EN: type agreement: target of each typed pointer (internal to the area) against the .dbg allocation starting there
 byStart = collections.defaultdict(set)
 for a0, a1, t in allocs: byStart[a0].add(t)
 area_id = 0 if z == 'fix' else 1

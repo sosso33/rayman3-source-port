@@ -4,6 +4,11 @@
 # Données : dossier ux0:data/rayman3 réel dans le stockage de Vita3K, dont les entrées (GAMEDATABIN, Videos…) sont
 # des liens symboliques vers les données du Mac, en lecture seule ; le dossier user (réglages, sauvegardes, cache
 # des nuanceurs, journal) est réel. R3_VITA_DATA : autre dossier de données (ex. installation PC).
+# EN: Launches the Vita game (build/vita/rayman3.vpk, tools/native/build_vita.sh) in Vita3K for SECONDS (90 by
+# default) and prints its log (ux0:data/rayman3/user/r3.log). tools/native/vita3k_jeu.sh [SECONDS]
+# Data: a real ux0:data/rayman3 folder in the Vita3K storage, whose entries (GAMEDATABIN, Videos…) are
+# symbolic links to the Mac data, read-only; the user folder (settings, saves, shader cache, log) is real.
+# R3_VITA_DATA: other data folder (e.g. PC installation).
 set -e
 R=$(cd "$(dirname "$0")/../.." && pwd)
 APP="$HOME/Applications/Vita3K.app/Contents/MacOS/Vita3K"

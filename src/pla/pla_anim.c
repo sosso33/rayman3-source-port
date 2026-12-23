@@ -2,9 +2,15 @@
  * pla_anim.c — module PLA : mise en place d'une nouvelle animation sur un acteur (canaux, super-objets des
  * modules pris dans le tas, hiérarchie des canaux) et calcul d'une image.
  * Globales : src/pla/globals.tsv.
+ *
+ * EN: pla_anim.c — PLA module: setting up a new animation on an actor (channels, module superobjects taken
+ * from the heap, channel hierarchy) and computing a frame.
+ * Globals: src/pla/globals.tsv.
  */
 /* pla.h n'est pas inclus : ses prototypes d'autres modules (fn_bIsInFix…) diffèrent de ceux de ai_engine.h,
- * dont il faut ici tdstFrame3d et fn_vUpdateFrame. Déclarations de PLA reprises ci-dessous. */
+ * dont il faut ici tdstFrame3d et fn_vUpdateFrame. Déclarations de PLA reprises ci-dessous.
+ * EN: pla.h is not included: its prototypes of other modules (fn_bIsInFix…) differ from those of
+ * ai_engine.h, from which tdstFrame3d and fn_vUpdateFrame are needed here. PLA declarations repeated below. */
 #include "../ai_engine/ai_engine.h"
 #include "../cine/cine.h"
 #include "../platform/r3_port.h"
@@ -20,9 +26,12 @@ void PLA_fn_vRefreshGlobalMatrixOfAnimsHierarchy(HIE_tdstSuperObject *hSO);
 HIE_tdstSuperObject *CAM_fn_hGetActiveCamera(ubiS32 lViewport);
 ubiU32 fn_ulStandardGameGetCustomBitsSO(HIE_tdstSuperObject *hSO);
 void fn_vPlayNewLipsSynchro(tdstAChannel *p_stChannel, tdstFamilyList *hFamily);
-/* src/mor/mor.h ne s'inclut pas avec ai_engine.h (prototypes de listes de morphing différents) */
-#define MOR_C_ucMorphType2 5            /* morphing par MOR_fn_vMorphTo2 (déplacements de points) */
-#define PLA_C_ucMorphTypeGeometric 4    /* morphing d'objets géométriques (supposé) */
+/* src/mor/mor.h ne s'inclut pas avec ai_engine.h (prototypes de listes de morphing différents)
+ * EN: src/mor/mor.h cannot be included along with ai_engine.h (different morph list prototypes) */
+#define MOR_C_ucMorphType2 5            /* morphing par MOR_fn_vMorphTo2 (déplacements de points)
+                                         * EN: morphing by MOR_fn_vMorphTo2 (point displacements) */
+#define PLA_C_ucMorphTypeGeometric 4    /* morphing d'objets géométriques (supposé)
+                                         * EN: morphing of geometric objects (assumed) */
 void *MOR_fn_hGetMorphedObject(ubiS16 xTask);
 ubiS32 MOR_fn_xStopMorph(HIE_tdstSuperObject *hCharacter, ubiS16 xChannel);
 ubiS32 MOR_fn_xMorphing(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject, ubiS16 *d_xEndObjects,
@@ -31,20 +40,24 @@ ubiS32 MOR_fn_xMorphing2(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject, u
                          ubiU8 ucNbSteps, MTH_tdxReal *d_xValues, ubiS16 xChannel, ubiU8 ucMorphType);
 
 /* Objet physique et jeu visuel : vues partielles de PO_tdstPhysicalObject (src/po/po.h) et de
- * GEO_tdstVisualSet (src/gli/gli.h), en-têtes qui ne s'incluent pas avec ai_engine.h */
+ * GEO_tdstVisualSet (src/gli/gli.h), en-têtes qui ne s'incluent pas avec ai_engine.h
+ * EN: Physical object and visual set: partial views of PO_tdstPhysicalObject (src/po/po.h) and
+ * GEO_tdstVisualSet (src/gli/gli.h), headers that cannot be included along with ai_engine.h */
 typedef struct PLA_tdstVisualSetView_ {
     ubiU8 aUnknown00[6];
-    ubiS16 xType;                             /* +0x06 GEO_C_xVisualSetLOD (0) : niveaux de détail */
+    ubiS16 xType;                             /* +0x06 GEO_C_xVisualSetLOD (0) : niveaux de détail
+                                               * EN: +0x06 GEO_C_xVisualSetLOD (0): levels of detail */
 } PLA_tdstVisualSetView_;
 typedef struct PLA_tdstPhysicalObjectView_ {
     PLA_tdstVisualSetView_ *hVisualSet;       /* +0x00 */
 } PLA_tdstPhysicalObjectView_;
 #define GEO_C_xVisualSetLOD 0
 
-/* Canal absent dans un élément 3D */
+/* Canal absent dans un élément 3D | EN: Absent channel in a 3D element */
 #define PLA_C_ucNoChannel 255
 
-/* Canal de l'élément 3D courant, nul en fin de tableau ou si l'élément n'a pas de canal */
+/* Canal de l'élément 3D courant, nul en fin de tableau ou si l'élément n'a pas de canal
+ * EN: Channel of the current 3D element, null at the end of the array or if the element has no channel */
 static tdstAChannel *PLA_fn_hChannelOfElement(tdstElement3d *p_stElt, tdstElement3d *p_stEnd,
                                               tdstAChannel *hChannels)
 {
@@ -55,7 +68,8 @@ static tdstAChannel *PLA_fn_hChannelOfElement(tdstElement3d *p_stElt, tdstElemen
     return &hChannels[p_stElt->ucMorphChannel];
 }
 
-/* Accroche le super-objet en dernier fils de hFather (après l'avoir détaché et vidé) */
+/* Accroche le super-objet en dernier fils de hFather (après l'avoir détaché et vidé)
+ * EN: Attaches the superobject as last child of hFather (after detaching and emptying it) */
 static void PLA_fn_vMoveAsLastChild(HIE_tdstSuperObject *hChild, HIE_tdstSuperObject *hFather)
 {
     if (hChild->hNextBrother != NULL)
@@ -82,7 +96,9 @@ static void PLA_fn_vMoveAsLastChild(HIE_tdstSuperObject *hChild, HIE_tdstSuperOb
     hFather->lNumberOfElements++;
 }
 
-/* Rend au tas le super-objet rangé dans *p_hSO (le lien est relu après chaque écriture, comme l'original) */
+/* Rend au tas le super-objet rangé dans *p_hSO (le lien est relu après chaque écriture, comme l'original)
+ * EN: Returns the superobject stored in *p_hSO to the heap (the link is reread after each write, like the
+ * original) */
 static void PLA_fn_vReleaseChannelSupObj(HIE_tdstSuperObject **p_hSO)
 {
     if ((*p_hSO)->hNextBrother != NULL)
@@ -106,7 +122,9 @@ static void PLA_fn_vReleaseChannelSupObj(HIE_tdstSuperObject **p_hSO)
 }
 
 /* Accroche le super-objet du canal sous celui de son canal père (pris dans le tas au besoin), ou sous le
- * super-objet de l'acteur s'il n'a pas de père */
+ * super-objet de l'acteur s'il n'a pas de père
+ * EN: Attaches the channel's superobject under that of its parent channel (taken from the heap if needed), or
+ * under the actor's superobject if it has no parent */
 static void PLA_fn_vAttachChannelToFather(tdstAChannel *hChannel, HIE_tdstSuperObject *hSO)
 {
     if (hChannel->hFatherChannel != NULL) {
@@ -121,7 +139,11 @@ static void PLA_fn_vAttachChannelToFather(tdstAChannel *hChannel, HIE_tdstSuperO
 /* 0x1914c0 : prépare les canaux de l'acteur pour l'image uwFrame de la nouvelle animation : calcule l'image,
  * crée les canaux au besoin, refait la hiérarchie des canaux si elle a changé, puis fusionne la liste des
  * canaux actifs (triée par adresse) avec les canaux de l'image : un canal nouveau reçoit un super-objet du tas
- * accroché sous son père, un canal qui disparaît rend les siens */
+ * accroché sous son père, un canal qui disparaît rend les siens
+ * EN: prepares the actor's channels for frame uwFrame of the new animation: computes the frame, creates the
+ * channels if needed, rebuilds the channel hierarchy if it changed, then merges the list of active channels
+ * (sorted by address) with the channels of the frame: a new channel receives a heap superobject attached
+ * under its parent, a channel that disappears returns its own */
 void PLA_fn_vInitAllChildInHeapNewAnim(HIE_tdstSuperObject *hSO, tdstAnim3d *p_stAnim, ubiU16 uwFrame)
 {
     tdst3dData *h3dData;
@@ -143,7 +165,8 @@ void PLA_fn_vInitAllChildInHeapNewAnim(HIE_tdstSuperObject *hSO, tdstAnim3d *p_s
     p_stElt = p_stFrame->p_stArrayOfElts3d;
     p_stNewCouples = p_stFrame->p_stHierarchies;
 
-    /* Premiers canaux de l'acteur : alloués dans la mémoire du fixe si l'acteur en fait partie */
+    /* Premiers canaux de l'acteur : alloués dans la mémoire du fixe si l'acteur en fait partie
+     * EN: First channels of the actor: allocated in the fix memory if the actor is part of it */
     if (hChannels == NULL) {
         if (fn_bIsInFix(hSO->ulTypeOfLinkedObject == HIE_C_ulActor ? M_hEngineObject(hSO) : NULL))
             GAM_fn_vSetEngineInFixMode();
@@ -154,7 +177,8 @@ void PLA_fn_vInitAllChildInHeapNewAnim(HIE_tdstSuperObject *hSO, tdstAnim3d *p_s
         h3dData->hFirstActiveChannel = NULL;
     }
 
-    /* Hiérarchie des canaux : défaite d'après les anciens couples, refaite d'après ceux de l'image */
+    /* Hiérarchie des canaux : défaite d'après les anciens couples, refaite d'après ceux de l'image
+     * EN: Channel hierarchy: torn down from the old pairs, rebuilt from those of the frame */
     if (p_stOldCouples == p_stNewCouples) {
         bHierarchyChanged = 0;
     } else {
@@ -171,14 +195,16 @@ void PLA_fn_vInitAllChildInHeapNewAnim(HIE_tdstSuperObject *hSO, tdstAnim3d *p_s
             hChannels[p_stNewCouples[i].uwChild].hFatherChannel = &hChannels[p_stNewCouples[i].uwFather];
     }
 
-    /* Fusion des canaux de l'image (dans l'ordre des éléments) et des canaux actifs (par adresse croissante) */
+    /* Fusion des canaux de l'image (dans l'ordre des éléments) et des canaux actifs (par adresse croissante)
+     * EN: Merge of the frame's channels (in element order) and the active channels (by increasing address) */
     p_stEnd = p_stElt + p_stAnim->ucNumberOfChannels;
     hChannel = PLA_fn_hChannelOfElement(p_stElt, p_stEnd, hChannels);
     hActive = h3dData->hFirstActiveChannel;
     hPrevActive = NULL;
     while (hChannel != NULL || hActive != NULL) {
         if (hChannel == hActive) {
-            /* Canal déjà actif : raccroché seulement si la hiérarchie a changé */
+            /* Canal déjà actif : raccroché seulement si la hiérarchie a changé
+             * EN: Channel already active: reattached only if the hierarchy changed */
             if (bHierarchyChanged)
                 PLA_fn_vAttachChannelToFather(hActive, hSO);
             p_stElt++;
@@ -186,7 +212,8 @@ void PLA_fn_vInitAllChildInHeapNewAnim(HIE_tdstSuperObject *hSO, tdstAnim3d *p_s
             hActive = hActive->hNextActiveChannel;
             hChannel = PLA_fn_hChannelOfElement(p_stElt, p_stEnd, hChannels);
         } else if (hActive == NULL || (hChannel != NULL && hActive > hChannel)) {
-            /* Canal nouveau : super-objet pris dans le tas, inséré dans la liste des actifs */
+            /* Canal nouveau : super-objet pris dans le tas, inséré dans la liste des actifs
+             * EN: New channel: superobject taken from the heap, inserted in the active list */
             if (hChannel->hSuperObject == NULL)
                 hChannel->hSuperObject = PLA_fn_hFindNextFreeSupObj();
             PLA_fn_vAttachChannelToFather(hChannel, hSO);
@@ -201,7 +228,9 @@ void PLA_fn_vInitAllChildInHeapNewAnim(HIE_tdstSuperObject *hSO, tdstAnim3d *p_s
             hPrevActive = hChannel;
             hChannel = PLA_fn_hChannelOfElement(p_stElt, p_stEnd, hChannels);
         } else if (hChannel == NULL || hActive < hChannel) {
-            /* Canal qui n'est plus dans l'image : ses super-objets rendus au tas, retiré des actifs */
+            /* Canal qui n'est plus dans l'image : ses super-objets rendus au tas, retiré des actifs
+             * EN: Channel no longer in the frame: its superobjects returned to the heap, removed from the active
+             * ones */
             if (hActive->hZoomSuperObject != NULL)
                 PLA_fn_vReleaseChannelSupObj(&hActive->hZoomSuperObject);
             PLA_fn_vReleaseChannelSupObj(&hActive->hSuperObject);
@@ -220,54 +249,73 @@ void PLA_fn_vInitAllChildInHeapNewAnim(HIE_tdstSuperObject *hSO, tdstAnim3d *p_s
 
 /* ======================================================================================================
  * Calcul d'une image (PLA_fn_vDoFrame)
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * Computing a frame (PLA_fn_vDoFrame)
  * ====================================================================================================== */
 
-/* Trame courante calculée des données 3D (tdst3dData.stFrame3d) */
+/* Trame courante calculée des données 3D (tdst3dData.stFrame3d)
+ * EN: Computed current frame of the 3D data (tdst3dData.stFrame3d) */
 #define PLA_M_p_stFrame3d(h3dData) ((tdstFrame3d *)&(h3dData)->p_stArrayOfElts3d)
 
-/* Types d'objet d'un élément 3D (tdstElement3d.ucObjectType) */
-#define PLA_C_ucEltObjectNormal 0      /* objet de la table d'objets (bit 0 de uwObjectAndFlag : à jour) */
-#define PLA_C_ucEltObjectNone2 2       /* rien à afficher (supposé) */
-#define PLA_C_ucEltObjectNone3 3       /* rien à afficher (supposé) */
-#define PLA_C_ucEltObjectNone5 5       /* rien à afficher (supposé) */
-#define PLA_C_ucEltObjectCineChannel 6 /* canal dont la matrice est donnée à la liste des cinématiques */
-/* tdstElement3d.ucObjectByte4 : transparence de l'élément, 255 = celle de l'acteur */
+/* Types d'objet d'un élément 3D (tdstElement3d.ucObjectType)
+ * EN: Object types of a 3D element (tdstElement3d.ucObjectType) */
+#define PLA_C_ucEltObjectNormal 0      /* objet de la table d'objets (bit 0 de uwObjectAndFlag : à jour)
+                                        * EN: object of the object table (bit 0 of uwObjectAndFlag: up to date) */
+#define PLA_C_ucEltObjectNone2 2       /* rien à afficher (supposé) | EN: nothing to display (assumed) */
+#define PLA_C_ucEltObjectNone3 3       /* rien à afficher (supposé) | EN: nothing to display (assumed) */
+#define PLA_C_ucEltObjectNone5 5       /* rien à afficher (supposé) | EN: nothing to display (assumed) */
+#define PLA_C_ucEltObjectCineChannel 6 /* canal dont la matrice est donnée à la liste des cinématiques
+                                        * EN: channel whose matrix is given to the cinematics list */
+/* tdstElement3d.ucObjectByte4 : transparence de l'élément, 255 = celle de l'acteur
+ * EN: tdstElement3d.ucObjectByte4: transparency of the element, 255 = that of the actor */
 #define PLA_C_ucEltTransparencyOfActor 255
 
 /* tdstObjectsTableElement.wTypeOfTarget */
-#define PLA_C_uwTargetNone 0xFFFF      /* aucun objet */
-#define PLA_C_uwTargetPhysicalObject 0 /* objet physique (peut être morphé) */
-#define PLA_C_uwTargetPOMirror 4       /* objet physique miroir (supposé) */
+#define PLA_C_uwTargetNone 0xFFFF      /* aucun objet | EN: no object */
+#define PLA_C_uwTargetPhysicalObject 0 /* objet physique (peut être morphé) | EN: physical object (may be morphed) */
+#define PLA_C_uwTargetPOMirror 4       /* objet physique miroir (supposé) | EN: mirror physical object (assumed) */
 
-/* Bit de lDrawModeMask */
+/* Bit de lDrawModeMask | EN: Bit of lDrawModeMask */
 #define PLA_C_lDrawMask_Transparent 0x00000008
-#define PLA_C_lDrawMask_NoBackfaceInversion 0x00080000 /* effacé quand le zoom retourne l'objet (supposé) */
-/* Bit de ulFlags : la transparence de l'acteur n'est pas propagée à ce module */
+#define PLA_C_lDrawMask_NoBackfaceInversion 0x00080000 /* effacé quand le zoom retourne l'objet (supposé)
+                                                        * EN: cleared when the zoom flips the object (assumed) */
+/* Bit de ulFlags : la transparence de l'acteur n'est pas propagée à ce module
+ * EN: Bit of ulFlags: the actor's transparency is not propagated to this module */
 #define PLA_C_ulFlag_NotAffectedByActorTransparency 0x00010000u
-/* Bit des bits personnalisés de l'acteur : rafraîchir les matrices des modules (supposé) */
+/* Bit des bits personnalisés de l'acteur : rafraîchir les matrices des modules (supposé)
+ * EN: Bit of the actor's custom bits: refresh the module matrices (assumed) */
 #define PLA_C_ulCustomBitRefreshModules 0x2
 
 #define PLA_C_lMaxMorphTargets 10
 #define PLA_C_xPercent 100.0f
-#define PLA_C_xLastFrameMargin 1e-5f   /* image ramenée juste avant la fin de l'animation */
+#define PLA_C_xLastFrameMargin 1e-5f   /* image ramenée juste avant la fin de l'animation
+                                        * EN: frame brought back just before the end of the animation */
 
 /* Tâche de morphing d'une animation (38 octets, table tdstAnim3d.p_stMorphData triée par canal puis trame).
  * Vue complète de tdstInterAnimMorph (src/ai_engine/ai_engine.h, vue partielle : ucActive = nombre de cibles,
- * uwObjectIndex = première cible, ucPercent = premier pourcentage) ; à réunir. */
+ * uwObjectIndex = première cible, ucPercent = premier pourcentage) ; à réunir.
+ * EN: Morph task of an animation (38 bytes, table tdstAnim3d.p_stMorphData sorted by channel then frame).
+ * Full view of tdstInterAnimMorph (src/ai_engine/ai_engine.h, partial view: ucActive = number of targets,
+ * uwObjectIndex = first target, ucPercent = first percentage); to be merged. */
 typedef struct PLA_tdstMorphTask {
     ubiU16 uwChannel;                         /* +0x00 */
     ubiU16 uwFrame;                           /* +0x02 */
     ubiU8 ucNbTargets;                        /* +0x04 */
     ubiU8 aPad05[3];
-    ubiS16 a_wTargets[PLA_C_lMaxMorphTargets]; /* +0x08 objets cibles (table d'objets) */
-    ubiU8 a_ucPercent[PLA_C_lMaxMorphTargets]; /* +0x1c avancement vers chaque cible, en pour cent */
+    ubiS16 a_wTargets[PLA_C_lMaxMorphTargets]; /* +0x08 objets cibles (table d'objets)
+                                                * EN: +0x08 target objects (object table) */
+    ubiU8 a_ucPercent[PLA_C_lMaxMorphTargets]; /* +0x1c avancement vers chaque cible, en pour cent
+                                                * EN: +0x1c progress toward each target, in percent */
 } PLA_tdstMorphTask;
 _Static_assert(sizeof(PLA_tdstMorphTask) == sizeof(tdstInterAnimMorph), "PLA_tdstMorphTask");
 
 int fn_iCompareMorphData(const void *p_vA, const void *p_vB); /* src/ai_engine/divers.c */
 
 /* Tâche de morphing du canal à la trame donnée : recherche dichotomique (animation normale) ou linéaire
- * (animation intermédiaire, table des transitions) ; nulle si aucune */
+ * (animation intermédiaire, table des transitions) ; nulle si aucune
+ * EN: Morph task of the channel at the given frame: binary search (normal animation) or linear search
+ * (intermediate animation, transition table); null if none */
 static PLA_tdstMorphTask *PLA_fn_p_stFindMorphTask(tdstAnim3d *p_stAnim, ubiU16 uwChannel, ubiU16 uwFrame)
 {
     PLA_tdstMorphTask stKey;
@@ -291,7 +339,9 @@ static PLA_tdstMorphTask *PLA_fn_p_stFindMorphTask(tdstAnim3d *p_stAnim, ubiU16 
 }
 
 /* Poids de chaque cible : pourcentages de la trame et de la suivante (même cible) interpolés selon la partie
- * fractionnaire de l'image */
+ * fractionnaire de l'image
+ * EN: Weight of each target: percentages of this frame and the next (same target) interpolated according to
+ * the fractional part of the frame */
 static void PLA_fn_vComputeMorphValues(MTH_tdxReal *a_xValues, PLA_tdstMorphTask *p_stTask,
                                        PLA_tdstMorphTask *p_stNextTask, MTH_tdxReal xFrame, ubiU16 uwFrame)
 {
@@ -316,17 +366,20 @@ static void PLA_fn_vComputeMorphValues(MTH_tdxReal *a_xValues, PLA_tdstMorphTask
     }
 }
 
-/* Objet donné au super-objet d'un canal (type ulType, ou « inconnu » si l'objet est nul) */
+/* Objet donné au super-objet d'un canal (type ulType, ou « inconnu » si l'objet est nul)
+ * EN: Object given to a channel's superobject (type ulType, or "unknown" if the object is null) */
 static void PLA_fn_vSetChannelObject(HIE_tdstSuperObject *hChannelSO, void *hObject, ubiU32 ulType)
 {
     hChannelSO->ulTypeOfLinkedObject = hObject != NULL ? ulType : HIE_C_ulTypeUnknown;
     hChannelSO->hLinkedObject = hObject;
 }
 
-/* Distance de l'acteur à la caméra active la plus proche (presque FLT_MAX sans joueur) */
+/* Distance de l'acteur à la caméra active la plus proche (presque FLT_MAX sans joueur)
+ * EN: Distance from the actor to the nearest active camera (almost FLT_MAX with no player) */
 static MTH_tdxReal PLA_fn_xDistanceToNearestCamera(HIE_tdstSuperObject *hSO)
 {
-    MTH_tdxReal xMin = 0x1.fffffp+127f, xDist;   /* 0x7f7ffff8 : un peu moins que FLT_MAX */
+    MTH_tdxReal xMin = 0x1.fffffp+127f, xDist;   /* 0x7f7ffff8 : un peu moins que FLT_MAX
+                                                  * EN: a bit less than FLT_MAX */
     MTH3D_tdstVector stDiff;
     MAT_tdstTransformation *p_stActor, *p_stCamera;
     ubiU8 ucPlayer;
@@ -347,7 +400,9 @@ static MTH_tdxReal PLA_fn_xDistanceToNearestCamera(HIE_tdstSuperObject *hSO)
 }
 
 /* Élément d'objet physique avec morphing : cherche la tâche de morphing du canal à la trame (et à la suivante)
- * et lance le morphing si l'acteur est assez près d'une caméra, sinon montre la cible */
+ * et lance le morphing si l'acteur est assez près d'une caméra, sinon montre la cible
+ * EN: Physical object element with morphing: finds the channel's morph task at the frame (and at the next one)
+ * and starts the morphing if the actor is close enough to a camera, otherwise shows the target */
 static void PLA_fn_vMorphElement(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hChannelSO, tdstElement3d *p_stElt,
                                  tdstObjectsTableElement *p_stObjTable, tdstObjectsTableElement *p_stTableElt,
                                  ubiS16 wObject, tdstAnim3d *p_stAnim, MTH_tdxReal xFrame, ubiU16 uwFrame)
@@ -371,7 +426,8 @@ static void PLA_fn_vMorphElement(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *
         if (xDistance < h3dData->xDistNoMorphing) {
             hTarget = (PLA_tdstPhysicalObjectView_ *)p_stObjTable[p_stTask->a_wTargets[0]].h_Target;
             if (hTarget->hVisualSet->xType != GEO_C_xVisualSetLOD) {
-                /* Cible qui n'est pas une liste de niveaux de détail : morphing par déplacements de points */
+                /* Cible qui n'est pas une liste de niveaux de détail : morphing par déplacements de points
+                 * EN: Target that is not a list of levels of detail: morphing by point displacements */
                 PLA_fn_vComputeMorphValues(a_xValues, p_stTask, p_stNextTask, xFrame, uwFrame);
                 MOR_fn_xMorphing2(hSO, wObject, p_stTask->a_wTargets, p_stTask->ucNbTargets, a_xValues,
                                   p_stElt->ucMorphChannel, MOR_C_ucMorphType2);
@@ -387,7 +443,8 @@ static void PLA_fn_vMorphElement(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *
                 else
                     PLA_fn_vSetChannelObject(hChannelSO, p_stTableElt->h_Target, HIE_C_ulPhysicalObject);
             } else {
-                /* Cible atteinte (100 %) : plus de morphing, la cible est montrée telle quelle */
+                /* Cible atteinte (100 %) : plus de morphing, la cible est montrée telle quelle
+                 * EN: Target reached (100%): no more morphing, the target is shown as is */
                 MOR_fn_xStopMorph(hSO, p_stElt->ucMorphChannel);
                 PLA_fn_vSetChannelObject(hChannelSO, p_stObjTable[p_stTask->a_wTargets[0]].h_Target,
                                          HIE_C_ulPhysicalObject);
@@ -400,7 +457,10 @@ static void PLA_fn_vMorphElement(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *
 }
 
 /* Élément « objet de la table » : zoom éventuel (super-objet intermédiaire portant l'échelle), puis objet
- * physique (morphé ou non) ou miroir donné au super-objet du canal ; rend le super-objet qui porte l'objet */
+ * physique (morphé ou non) ou miroir donné au super-objet du canal ; rend le super-objet qui porte l'objet
+ * EN: "Table object" element: possible zoom (intermediate superobject carrying the scale), then physical
+ * object (morphed or not) or mirror given to the channel's superobject; returns the superobject that
+ * carries the object */
 static HIE_tdstSuperObject *PLA_fn_hSetElementObject(HIE_tdstSuperObject *hSO, tdstAChannel *hChannel,
                                                      HIE_tdstSuperObject *hChannelSO, tdstElement3d *p_stElt,
                                                      tdstObjectsTableElement *p_stObjTable, tdst3dData *h3dData,
@@ -464,7 +524,8 @@ static HIE_tdstSuperObject *PLA_fn_hSetElementObject(HIE_tdstSuperObject *hSO, t
     return hChannelSO;
 }
 
-/* Transparence du module : celle de l'élément, ou celle de l'acteur s'il est transparent */
+/* Transparence du module : celle de l'élément, ou celle de l'acteur s'il est transparent
+ * EN: Transparency of the module: that of the element, or that of the actor if it is transparent */
 static void PLA_fn_vSetElementTransparency(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hChannelSO,
                                            tdstElement3d *p_stElt, MTH_tdxReal xActorTransparency)
 {
@@ -484,7 +545,8 @@ static void PLA_fn_vSetElementTransparency(HIE_tdstSuperObject *hSO, HIE_tdstSup
     }
 }
 
-/* Raccroche les fils du super-objet et rafraîchit leurs matrices globales */
+/* Raccroche les fils du super-objet et rafraîchit leurs matrices globales
+ * EN: Reattaches the superobject's children and refreshes their global matrices */
 static void PLA_fn_vRefreshChildren(HIE_tdstSuperObject *hSO)
 {
     HIE_tdstSuperObject *hChild;
@@ -497,7 +559,10 @@ static void PLA_fn_vRefreshChildren(HIE_tdstSuperObject *hSO)
 
 /* 0x193620 : calcule l'image xFrame de l'animation de l'acteur (et de ses animations secondaires) : objet de
  * chaque canal (zoom, morphing, miroir), transparence, matrices des canaux, objets attachés par la
- * cinématique en cours, synchronisation labiale, puis matrices globales des modules */
+ * cinématique en cours, synchronisation labiale, puis matrices globales des modules
+ * EN: computes frame xFrame of the actor's animation (and of its secondary animations): object of each channel
+ * (zoom, morphing, mirror), transparency, channel matrices, objects attached by the running cinematic, lip
+ * sync, then global matrices of the modules */
 void PLA_fn_vDoFrame(tdstAnim3d *p_stAnim, MTH_tdxReal xFrame, HIE_tdstSuperObject *hSO)
 {
     ubiS32 lCineChannel = -1;
@@ -530,13 +595,15 @@ void PLA_fn_vDoFrame(tdstAnim3d *p_stAnim, MTH_tdxReal xFrame, HIE_tdstSuperObje
         fn_vUpdateFrameForSubAnim(hSO, p_stFrame, p_stSub->hSubAnim->p_stAnim,
                                   (ubiU16)R3_FloatToS32(p_stSub->xCurrentFrame), (ubiU8)(ucIndex + 1));
 
-    /* Objet de chaque canal */
+    /* Objet de chaque canal | EN: Object of each channel */
     p_stElt = p_stFrame->p_stArrayOfElts3d;
     p_stEnd = p_stElt + p_stAnim->ucNumberOfChannels;
     for (; p_stElt != p_stEnd; p_stElt++) {
         if (p_stElt->ucMorphChannel == PLA_C_ucNoChannel)
             continue;
-        /* Animation de l'élément : animation secondaire n° ucSubAnimParam (1 : la première), sinon la principale */
+        /* Animation de l'élément : animation secondaire n° ucSubAnimParam (1 : la première), sinon la principale
+         * EN: Animation of the element: secondary animation no. ucSubAnimParam (1: the first), otherwise the main
+         * one */
         ucParam = p_stElt->ucSubAnimParam;
         if (ucParam != 0) {
             p_stSub = h3dData->stSubAnimInUse.hFirstElement;
@@ -547,7 +614,8 @@ void PLA_fn_vDoFrame(tdstAnim3d *p_stAnim, MTH_tdxReal xFrame, HIE_tdstSuperObje
                 p_stEltAnim = p_stAnim;
                 uwEltFrame = (ubiU16)lFrame;
             } else {
-                xEltFrame = p_stSub->xCurrentFrame;   /* gardée pour les éléments suivants (comme l'original) */
+                xEltFrame = p_stSub->xCurrentFrame;   /* gardée pour les éléments suivants (comme l'original)
+                                                       * EN: kept for the following elements (like the original) */
                 uwEltFrame = (ubiU16)R3_FloatToS32(xEltFrame);
                 p_stEltAnim = p_stSub->hSubAnim->p_stAnim;
             }
@@ -585,7 +653,7 @@ void PLA_fn_vDoFrame(tdstAnim3d *p_stAnim, MTH_tdxReal xFrame, HIE_tdstSuperObje
                                                  hChannel->bActive);
     }
 
-    /* Matrices des canaux */
+    /* Matrices des canaux | EN: Channel matrices */
     if (!(xFrame < (MTH_tdxReal)p_stAnim->uwNumberOfFrames))
         xFrame = (MTH_tdxReal)p_stAnim->uwNumberOfFrames - PLA_C_xLastFrameMargin;
     fn_vUpdateFrameMatrix(hSO, p_stFrame, p_stAnim, xFrame, h3dData->bAnimMatrixChanged, h3dData->hArrayOfChannels);
@@ -596,7 +664,8 @@ void PLA_fn_vDoFrame(tdstAnim3d *p_stAnim, MTH_tdxReal xFrame, HIE_tdstSuperObje
     fn_vComputeFinalFrameMatrix(hSO, p_stAnim, xFrame);
     h3dData->bAnimMatrixChanged = 0;
 
-    /* Objets attachés aux canaux par la cinématique en cours : placés sur la matrice globale du canal */
+    /* Objets attachés aux canaux par la cinématique en cours : placés sur la matrice globale du canal
+     * EN: Objects attached to channels by the running cinematic: placed on the channel's global matrix */
     if (h3dData->h_CurrentCineActor != NULL) {
         p_stElt = p_stFrame->p_stArrayOfElts3d;
         p_stEnd = p_stElt + p_stAnim->ucNumberOfChannels;
@@ -624,7 +693,8 @@ void PLA_fn_vDoFrame(tdstAnim3d *p_stAnim, MTH_tdxReal xFrame, HIE_tdstSuperObje
         fn_vPlayNewLipsSynchro(hLipsChannel, h3dData->h_Family);
 
     if (lCineChannel >= 0) {
-        /* Canal de la cinématique : sa matrice globale est donnée à la liste des cinématiques */
+        /* Canal de la cinématique : sa matrice globale est donnée à la liste des cinématiques
+         * EN: Cinematic channel: its global matrix is given to the cinematics list */
         PLA_fn_vRefreshChildren(hSO);
         p_stCineList = GAM_g_stEngineStructure.p_stCineList;
         R3_MemMove(&p_stCineList->stChannelMatrix,

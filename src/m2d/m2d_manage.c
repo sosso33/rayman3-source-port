@@ -7,6 +7,16 @@
  * Découpage : une aide statique par bloc logique de l'original (l'ordre des accès et des appels est le sien).
  * Pages, sélection, sous-menus : src/ai_engine/menu2d.c ; affichage : m2d_display.c, m2d_pages.c ; scores :
  * m2d_score.c. Globales propres : src/m2d/globals.tsv.
+ *
+ * EN: m2d_manage.c — M2D module (2D menu): main loop of the menu (fn_vManageMenu2D, called every frame as long
+ * as the menu is open): waiting for a key to redefine, confirmation and message boxes, keyboard entry
+ * in the character grid, back, shortcuts to the bonus and environment pages,
+ * movements (left, right, up, down) and validation according to the type of the current page.
+ *
+ * Breakdown: one static helper per logical block of the original (the order of accesses and calls is its
+ * own).
+ * Pages, selection, submenus: src/ai_engine/menu2d.c; display: m2d_display.c, m2d_pages.c; scores:
+ * m2d_score.c. Own globals: src/m2d/globals.tsv.
  */
 #include "../ai_engine/ai_engine.h"
 #include "../ai_interp/msl_locale.h"
@@ -14,53 +24,66 @@
 #include "../ino/ino.h"
 #include "../platform/r3_port.h"
 
-/* ---- Entrées du menu (indices dans GAM_g_a_hDebugInputEntries ; rôles d'après le code) ---- */
+/* ---- Entrées du menu (indices dans GAM_g_a_hDebugInputEntries ; rôles d'après le code) ----
+ * EN: ---- Menu inputs (indices into GAM_g_a_hDebugInputEntries; roles from the code) ---- */
 #define M2D_C_lEntryBack 42
 #define M2D_C_lEntryValidate 43
 #define M2D_C_lEntryUp 44
 #define M2D_C_lEntryDown 45
 #define M2D_C_lEntryLeft 46
 #define M2D_C_lEntryRight 47
-#define M2D_C_lEntryBonusPage 50             /* raccourci vers la page des bonus (supposé) */
-#define M2D_C_lEntryInGamePage 51            /* raccourci vers la page du jeu (supposé) */
-#define M2D_C_lEntryCloseBox 52              /* ferme la boîte de confirmation ou de message (supposé) */
+#define M2D_C_lEntryBonusPage 50             /* raccourci vers la page des bonus (supposé)
+                                              * EN: shortcut to the bonus page (assumed) */
+#define M2D_C_lEntryInGamePage 51            /* raccourci vers la page du jeu (supposé)
+                                              * EN: shortcut to the game page (assumed) */
+#define M2D_C_lEntryCloseBox 52              /* ferme la boîte de confirmation ou de message (supposé)
+                                              * EN: closes the confirmation or message box (assumed) */
 
-/* ---- États de l'animation des pages (M2D_g_lPageAnimState) ---- */
+/* ---- États de l'animation des pages (M2D_g_lPageAnimState) ----
+ * EN: ---- States of the page animation (M2D_g_lPageAnimState) ---- */
 #define M2D_C_lPageAnimNone 0
-#define M2D_C_lPageAnimFixed 1               /* après un enregistrement (supposé) */
-#define M2D_C_lPageAnimChange 2              /* passage à M2D_g_lNextPage */
-#define M2D_C_lPageAnimBegin 3               /* ouverture du menu */
-#define M2D_C_lPageAnimAreYouSure 7          /* boîte de confirmation (M2D_g_szAreYouSureText) */
-#define M2D_C_lPageAnimMessage 8             /* boîte de message (M2D_g_szMessageText) */
+#define M2D_C_lPageAnimFixed 1               /* après un enregistrement (supposé) | EN: after a save (assumed) */
+#define M2D_C_lPageAnimChange 2              /* passage à M2D_g_lNextPage | EN: switch to M2D_g_lNextPage */
+#define M2D_C_lPageAnimBegin 3               /* ouverture du menu | EN: menu opening */
+#define M2D_C_lPageAnimAreYouSure 7          /* boîte de confirmation (M2D_g_szAreYouSureText)
+                                              * EN: confirmation box (M2D_g_szAreYouSureText) */
+#define M2D_C_lPageAnimMessage 8             /* boîte de message (M2D_g_szMessageText)
+                                              * EN: message box (M2D_g_szMessageText) */
 
-/* ---- Sons du menu (fn_vPlaySoundInGameMenu2D) ---- */
+/* ---- Sons du menu (fn_vPlaySoundInGameMenu2D) ---- | EN: ---- Menu sounds (fn_vPlaySoundInGameMenu2D) ---- */
 #define M2D_C_ulSoundMove 2
 #define M2D_C_ulSoundValidate 3
 #define M2D_C_ulSoundPage 4
 #define M2D_C_ulSoundBlocked 10
 
-/* ---- Types de page (tdstMenuPage.lPageType ; d'après fn_vInitMenuPages et les traitements ci-dessous) ---- */
-#define M2D_C_lPageTypeNameInput 0           /* grille de saisie du nom (partie ou photo) */
-#define M2D_C_lPageTypeLoad 1                /* liste des sauvegardes */
-#define M2D_C_lPageTypeEnvironment 2         /* page d'un environnement (revisite) */
-#define M2D_C_lPageTypeInGame 3              /* menu en jeu (supposé) */
+/* ---- Types de page (tdstMenuPage.lPageType ; d'après fn_vInitMenuPages et les traitements ci-dessous) ----
+ * EN: ---- Page types (tdstMenuPage.lPageType; from fn_vInitMenuPages and the processing below) ---- */
+#define M2D_C_lPageTypeNameInput 0           /* grille de saisie du nom (partie ou photo)
+                                              * EN: name entry grid (game or photo) */
+#define M2D_C_lPageTypeLoad 1                /* liste des sauvegardes | EN: list of saves */
+#define M2D_C_lPageTypeEnvironment 2         /* page d'un environnement (revisite)
+                                              * EN: page of an environment (revisit) */
+#define M2D_C_lPageTypeInGame 3              /* menu en jeu (supposé) | EN: in-game menu (assumed) */
 #define M2D_C_lPageTypeOptions 4
 #define M2D_C_lPageTypeKeyRedef 5
-#define M2D_C_lPageTypePadOptions 6          /* inversion des axes, vibrations */
+#define M2D_C_lPageTypePadOptions 6          /* inversion des axes, vibrations | EN: axis inversion, vibrations */
 #define M2D_C_lPageTypeControls 7
 #define M2D_C_lPageTypeAudio 8
 #define M2D_C_lPageTypeVideoMode 9           /* (supposé) */
-#define M2D_C_lPageTypeVideoChoice 10        /* une seule valeur retenue parmi les lignes (supposé) */
-#define M2D_C_lPageTypeExtras 11             /* jeux d'arcade, cinématiques, vidéos, … */
+#define M2D_C_lPageTypeVideoChoice 10        /* une seule valeur retenue parmi les lignes (supposé)
+                                              * EN: a single value retained among the lines (assumed) */
+#define M2D_C_lPageTypeExtras 11             /* jeux d'arcade, cinématiques, vidéos, …
+                                              * EN: arcade games, cinematics, videos, … */
 #define M2D_C_lPageTypeArcade 12
 #define M2D_C_lPageTypeCinematics 13
 #define M2D_C_lPageTypeVideos 14
-#define M2D_C_lPageTypeStart 17              /* menu de démarrage */
-#define M2D_C_lPageTypeBack18 18             /* validation = retour (supposé) */
+#define M2D_C_lPageTypeStart 17              /* menu de démarrage | EN: startup menu */
+#define M2D_C_lPageTypeBack18 18             /* validation = retour (supposé) | EN: validation = back (assumed) */
 #define M2D_C_lPageTypeBack25 25
 
-/* ---- Textes (indices dans M2D_g_a_lTextHandles) ---- */
-#define M2D_C_lTextKeyboardChars 39          /* caractères de la grille de saisie, dans l'ordre de la grille */
+/* ---- Textes (indices dans M2D_g_a_lTextHandles) ---- | EN: ---- Texts (indices into M2D_g_a_lTextHandles) ---- */
+#define M2D_C_lTextKeyboardChars 39          /* caractères de la grille de saisie, dans l'ordre de la grille
+                                              * EN: characters of the entry grid, in grid order */
 #define M2D_C_lTextConfirmArcade 74
 #define M2D_C_lTextConfirmCinematic 75
 #define M2D_C_lTextConfirmVideo 76
@@ -74,38 +97,46 @@
 #define M2D_C_lTextDiskFull 128
 #define M2D_C_lTextConfirmQuit 129
 
-/* ---- Grille de saisie ---- */
+/* ---- Grille de saisie ---- | EN: ---- Entry grid ---- */
 #define M2D_C_cBackSpace 8
-#define M2D_C_lBackSpaceColumn 10            /* touche d'effacement de la grille */
+#define M2D_C_lBackSpaceColumn 10            /* touche d'effacement de la grille | EN: erase key of the grid */
 #define M2D_C_lBackSpaceRow 3
 #define M2D_C_lNameGridColumns 10
 #define M2D_C_lNameGridRows 5
 #define M2D_C_lNameInputLength 10
-#define M2D_C_lCineGridSize 3                /* vignettes des cinématiques : 3 × 3 */
+#define M2D_C_lCineGridSize 3                /* vignettes des cinématiques : 3 × 3 | EN: cinematic thumbnails: 3 × 3 */
 
-/* ---- Divers ---- */
-#define M2D_C_ucChangeIPTMode 3              /* mode de IPT_fn_bChangeIPTValue pour la redéfinition (supposé) */
-#define M2D_C_lMenuContextStart 1            /* M2D_g_lMenuContext : menu de démarrage */
-#define M2D_C_lMenuContextPicture 2          /* photo (saisie du nom de la photo) */
+/* ---- Divers ---- | EN: ---- Miscellaneous ---- */
+#define M2D_C_ucChangeIPTMode 3              /* mode de IPT_fn_bChangeIPTValue pour la redéfinition (supposé)
+                                              * EN: mode of IPT_fn_bChangeIPTValue for redefinition (assumed) */
+#define M2D_C_lMenuContextStart 1            /* M2D_g_lMenuContext : menu de démarrage
+                                              * EN: M2D_g_lMenuContext: startup menu */
+#define M2D_C_lMenuContextPicture 2          /* photo (saisie du nom de la photo)
+                                              * EN: photo (entry of the photo name) */
 #define M2D_C_lMenuContextBonus 3
 #define M2D_C_lNoFFBEffect (-1)
 #define M2D_C_lVolumeMax 127
 #define M2D_C_lGradMax 10
-#define M2D_C_lVolumeRound 6                 /* arrondi du volume (0 à 127) vers une graduation (0 à 10) */
-#define M2D_C_lLastEnvironmentPage 8         /* pages 0 à 8 : environnements 1 à 9 */
+#define M2D_C_lVolumeRound 6                 /* arrondi du volume (0 à 127) vers une graduation (0 à 10)
+                                              * EN: rounding of the volume (0 to 127) to a notch (0 to 10) */
+#define M2D_C_lLastEnvironmentPage 8         /* pages 0 à 8 : environnements 1 à 9
+                                              * EN: pages 0 to 8: environments 1 to 9 */
 #define M2D_C_lPageAfterEnvironments 9
 #define M2D_C_ulNbEnvironments 10
 #define M2D_C_ulNbEnvScoreWords 20
-#define M2D_C_ulPictureDiskSpace 800000u     /* octets libres exigés pour une photo (supposé) */
-#define M2D_C_ulSaveGameDiskSpace 2000u      /* … pour une sauvegarde (supposé) */
+#define M2D_C_ulPictureDiskSpace 800000u     /* octets libres exigés pour une photo (supposé)
+                                              * EN: free bytes required for a photo (assumed) */
+#define M2D_C_ulSaveGameDiskSpace 2000u      /* … pour une sauvegarde (supposé) | EN: … for a save (assumed) */
 #define M2D_C_lPathLength 1024
-#define M2D_C_ucEngineModeQuit 2             /* fn_vChangeEngineMode : quitter le jeu (supposé) */
+#define M2D_C_ucEngineModeQuit 2             /* fn_vChangeEngineMode : quitter le jeu (supposé)
+                                              * EN: fn_vChangeEngineMode: quit the game (assumed) */
 
 #define M2D_M_ulScore(ulEnv) M2D_g_a_stEnvScore[2 * (ulEnv) + 1]
 #define M2D_M_lGradToVolume(ucGrad) ((ubiS32)(ucGrad) * M2D_C_lVolumeMax / M2D_C_lGradMax)
 #define M2D_M_ucVolumeToGrad(lVolume) ((ubiU8)(((lVolume) + M2D_C_lVolumeRound) * M2D_C_lGradMax / M2D_C_lVolumeMax))
 
-/* Options du jeu (GAM_g_stOptions ; même vue que src/gam/gam_options.c et src/ai_engine/menu2d.c) */
+/* Options du jeu (GAM_g_stOptions ; même vue que src/gam/gam_options.c et src/ai_engine/menu2d.c)
+ * EN: Game options (GAM_g_stOptions; same view as src/gam/gam_options.c and src/ai_engine/menu2d.c) */
 typedef struct M2D_tdstGameOptions {
     ubiU8 aUnknown00[0x10];
     ubiS32 lSoundVolume;                     /* +0x10 */
@@ -114,7 +145,7 @@ typedef struct M2D_tdstGameOptions {
 } M2D_tdstGameOptions;
 R3_CHECK_OFFSET(M2D_tdstGameOptions, lMusicVolume, 0x18);
 
-/* ---- Globales ---- */
+/* ---- Globales ---- | EN: ---- Globals ---- */
 extern IPT_tdstInput IPT_g_stInput;
 extern IPT_tdstEntryElement *GAM_g_a_hDebugInputEntries[];
 extern IPT_tdstEntryElement *M2D_g_hRedefKeyEntry;
@@ -170,7 +201,7 @@ extern ubiS32 M2D_g_lPageNoSaveCheck;
 extern ubiS32 M2D_g_lPageSpecial1;
 extern ubiS32 M2D_g_lPageSpecial2;
 extern ubiS32 M2D_g_lPageSpecial3;
-/* Grille de saisie */
+/* Grille de saisie | EN: Entry grid */
 extern ubiS32 M2D_g_lKeyboardRow;
 extern ubiS32 M2D_g_lKeyboardColumn;
 extern ubiS32 M2D_g_lKeyboardNbColumns;
@@ -182,7 +213,8 @@ extern char M2D_g_szCurrentDirectory[M2D_C_lPathLength];
 /* Bonus */
 extern ubiU8 M2D_g_ucNbCineOpen;
 extern ubiU8 M2D_g_ucNbBonusOpen;
-extern char *M2D_g_szEndVideo[];             /* (vidéos des cinématiques débloquées, une par vignette) */
+extern char *M2D_g_szEndVideo[];             /* (vidéos des cinématiques débloquées, une par vignette)
+                                              * EN: (videos of the unlocked cinematics, one per thumbnail) */
 extern char *M2D_g_a_szArcadeLevels[];
 extern char *M2D_g_a_szBonusVideos[];
 extern char M2D_g_szBonusLevel[];
@@ -206,7 +238,7 @@ extern ubiU32 M2D_g_a4_ulEndCodeInfo[4];
 extern char GAM_g_szPlayerGameName[];
 extern char GAM_g_szSaveLevelName[];
 
-/* ---- Fonctions d'autres modules ---- */
+/* ---- Fonctions d'autres modules ---- | EN: ---- Functions from other modules ---- */
 char *FON_fn_szGetTextPointerForHandle(ubiS32 lHandle);
 void fn_vSpecificManageMenu2D(void);
 void ChangeWaitForPressAKeyToRedef(void);
@@ -253,14 +285,16 @@ void IPT_fn_vPauseAllConstantFFBEffectForAllDevices(ubiU32 ulTime);
 
 #define M_stCurrentPage() (M2D_g_a_stPages[M2D_g_lCurrentPage])
 
-/* Entrée du menu tout juste validée */
+/* Entrée du menu tout juste validée | EN: Menu input just validated */
 static ACP_tdxBool M2D_fn_bJustValidated(ubiS32 lEntry)
 {
     return (ubiU8)IPT_fn_bIsJustValidated(GAM_g_a_hDebugInputEntries[lEntry]) == 1;
 }
 
 /* Ferme le menu : horloge du moteur rendue, vibrations reprises selon l'option (comme fn_vCloseMenu2D de
- * src/ai_engine/menu2d.c, développé en ligne dans l'original) */
+ * src/ai_engine/menu2d.c, développé en ligne dans l'original)
+ * EN: Closes the menu: engine clock given back, vibrations restored according to the option (like
+ * fn_vCloseMenu2D of src/ai_engine/menu2d.c, expanded inline in the original) */
 static void M2D_fn_vCloseMenu(void)
 {
     ubiS32 bVibrations;
@@ -277,14 +311,14 @@ static void M2D_fn_vCloseMenu(void)
         IPT_fn_vPauseAllConstantFFBEffectForAllDevices(GAM_g_stEngineStructure.ulCurrentTimerCount);
 }
 
-/* Ferme le menu puis change de niveau */
+/* Ferme le menu puis change de niveau | EN: Closes the menu then changes level */
 static void M2D_fn_vCloseMenuAndChangeLevel(char *szLevel)
 {
     M2D_fn_vCloseMenu();
     GAM_fn_vAskToChangeLevel(szLevel, 0);
 }
 
-/* Lance une vidéo puis le niveau des bonus */
+/* Lance une vidéo puis le niveau des bonus | EN: Plays a video then the bonus level */
 static void M2D_fn_vPlayBonusVideo(char *szVideo)
 {
     VID_fn_vNextVideoToPlay(szVideo, 1, 0);
@@ -292,7 +326,8 @@ static void M2D_fn_vPlayBonusVideo(char *szVideo)
     M2D_fn_vCloseMenuAndChangeLevel(M2D_g_szBonusLevel);
 }
 
-/* Ouvre la boîte de confirmation ; l'état est écrit avant la lecture du texte */
+/* Ouvre la boîte de confirmation ; l'état est écrit avant la lecture du texte
+ * EN: Opens the confirmation box; the state is written before the text is read */
 static void M2D_fn_vAskAreYouSure(ubiS32 lText)
 {
     M2D_g_lPageAnimState = M2D_C_lPageAnimAreYouSure;
@@ -300,7 +335,7 @@ static void M2D_fn_vAskAreYouSure(ubiS32 lText)
     SetAreYouSureValue(0);
 }
 
-/* Même boîte, texte lu avant l'écriture de l'état */
+/* Même boîte, texte lu avant l'écriture de l'état | EN: Same box, text read before the state is written */
 static void M2D_fn_vAskAreYouSureWithText(char *szText)
 {
     M2D_g_szAreYouSureText = szText;
@@ -308,7 +343,7 @@ static void M2D_fn_vAskAreYouSureWithText(char *szText)
     SetAreYouSureValue(0);
 }
 
-/* Ouvre la boîte de message */
+/* Ouvre la boîte de message | EN: Opens the message box */
 static void M2D_fn_vShowMessage(ubiS32 lText)
 {
     M2D_g_lPageAnimState = M2D_C_lPageAnimMessage;
@@ -316,7 +351,9 @@ static void M2D_fn_vShowMessage(ubiS32 lText)
 }
 
 /* Total des environnements 1 à 9 rangé dans l'entrée 0 et dans M2D_g_ulTotalScore (développé en ligne,
- * comme dans m2d_score.c) */
+ * comme dans m2d_score.c)
+ * EN: Total of environments 1 to 9 stored in entry 0 and in M2D_g_ulTotalScore (expanded inline,
+ * as in m2d_score.c) */
 static void M2D_fn_vComputeTotalScore(void)
 {
     ubiU32 ulEnv;
@@ -327,7 +364,7 @@ static void M2D_fn_vComputeTotalScore(void)
     M2D_g_ulTotalScore = M2D_M_ulScore(0);
 }
 
-/* Arrête l'effet de vibration du menu */
+/* Arrête l'effet de vibration du menu | EN: Stops the menu's vibration effect */
 static void M2D_fn_vStopMenuFFBEffect(void)
 {
     if (M2D_g_lFFBEffect != M2D_C_lNoFFBEffect) {
@@ -338,10 +375,15 @@ static void M2D_fn_vStopMenuFFBEffect(void)
 
 /* ======================================================================================================
  * Confirmation (« oui » dans la boîte de confirmation), selon le type de la page courante
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * Confirmation ("yes" in the confirmation box), according to the type of the current page
  * ====================================================================================================== */
 
 /* Page d'un environnement : retour de la revisite (M2D_g_lMenuState non nul) ou revisite de l'environnement de la
- * page (scores mis de côté, niveau d'origine retenu à la première revisite) */
+ * page (scores mis de côté, niveau d'origine retenu à la première revisite)
+ * EN: Page of an environment: return from the revisit (M2D_g_lMenuState non-zero) or revisit of the page's
+ * environment (scores set aside, origin level retained on the first revisit) */
 static void M2D_fn_vConfirmEnvironment(void)
 {
     ubiU32 ulEnv;
@@ -355,7 +397,8 @@ static void M2D_fn_vConfirmEnvironment(void)
         ulEnv = M2D_g_ulUnknown2572a0;
         M2D_g_ulRevisitEnvironmentNumber = 0;
         M2D_g_lLastEnvNumber = (ubiS32)ulEnv;
-        ulScore = M2D_M_ulScore(ulEnv);     /* sans contrôle de l'indice (l'environnement d'origine, enregistré) */
+        ulScore = M2D_M_ulScore(ulEnv);     /* sans contrôle de l'indice (l'environnement d'origine, enregistré)
+                                             * EN: without index check (the origin environment, saved) */
         M2D_g_ulInitRevisitScore = ulScore;
         M2D_g_ulRevisitScore = ulScore;
         M2D_g_ulCurrentEnvScore = ulScore;
@@ -367,7 +410,8 @@ static void M2D_fn_vConfirmEnvironment(void)
         M2D_g_ulRevisitScore = ulScore;
         M2D_g_ulTotalScore = M2D_g_ulInitTotalScore;
     }
-    /* score de l'environnement courant ramené à celui de son entrée */
+    /* score de l'environnement courant ramené à celui de son entrée
+     * EN: score of the current environment brought back to that of its entry */
     ulEnv = (ubiU32)M2D_g_lCurrentEnvNumber;
     ulScore = M2D_g_ulCurrentEnvScore;
     M2D_fn_vComputeTotalScore();
@@ -392,14 +436,16 @@ static void M2D_fn_vConfirmEnvironment(void)
     M2D_fn_vCloseMenuAndChangeLevel(szLevel);
 }
 
-/* Menu en jeu, ligne 2 : nouvelle partie (scores et revisite remis à zéro, premier niveau du menu) */
+/* Menu en jeu, ligne 2 : nouvelle partie (scores et revisite remis à zéro, premier niveau du menu)
+ * EN: In-game menu, line 2: new game (scores and revisit reset, first level of the menu) */
 static void M2D_fn_vConfirmNewGame(void)
 {
     char *szLevel = M2D_g_a_szMenuLevels[0];
     ubiU32 i;
 
     for (i = 0; i < M2D_C_ulNbEnvScoreWords; i++)
-        ((volatile ubiU32 *)M2D_g_a_stEnvScore)[i] = 0;   /* volatile : pas d'appel à memset */
+        ((volatile ubiU32 *)M2D_g_a_stEnvScore)[i] = 0;   /* volatile : pas d'appel à memset
+                                                           * EN: volatile: no call to memset */
     M2D_g_ulInitRevisitScore = 0;
     M2D_g_ulRevisitScore = 0;
     M2D_g_bInRevisitMode = 0;
@@ -421,7 +467,7 @@ static void M2D_fn_vConfirm(void)
 
     switch ((ubiU32)p_stPage->lPageType) {
     case M2D_C_lPageTypeNameInput:
-        /* nom déjà pris : on écrase (photo ou sauvegarde) */
+        /* nom déjà pris : on écrase (photo ou sauvegarde) | EN: name already taken: overwrite (photo or save) */
         lContext = M2D_g_lMenuContext;
         M2D_g_lMenuContext2 = 1;
         if (lContext == M2D_C_lMenuContextPicture) {
@@ -462,7 +508,8 @@ static void M2D_fn_vConfirm(void)
     }
 }
 
-/* Boîte de confirmation ouverte : fermeture, choix du oui ou du non, validation */
+/* Boîte de confirmation ouverte : fermeture, choix du oui ou du non, validation
+ * EN: Confirmation box open: closing, choice of yes or no, validation */
 static void M2D_fn_vManageAreYouSure(void)
 {
     if (M2D_fn_bJustValidated(M2D_C_lEntryCloseBox)) {
@@ -485,7 +532,8 @@ static void M2D_fn_vManageAreYouSure(void)
     M2D_fn_vConfirm();
 }
 
-/* Caractère tapé au clavier : la grille de saisie se place sur lui (effacement : sur la touche d'effacement) */
+/* Caractère tapé au clavier : la grille de saisie se place sur lui (effacement : sur la touche d'effacement)
+ * EN: Character typed on the keyboard: the entry grid moves to it (erase: to the erase key) */
 static void M2D_fn_vSelectTypedChar(ubiS16 swAscii, ubiS8 cKey)
 {
     char *szChars = FON_fn_szGetTextPointerForHandle(M2D_g_a_lTextHandles[M2D_C_lTextKeyboardChars]);
@@ -512,10 +560,15 @@ static void M2D_fn_vSelectTypedChar(ubiS16 swAscii, ubiS8 cKey)
 
 /* ======================================================================================================
  * Retour, raccourcis, déplacements
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * Back, shortcuts, movements
  * ====================================================================================================== */
 
 /* Retour : les options de la manette et du son reprennent leurs valeurs d'avant la page ; page de départ : ferme
- * le menu si c'est permis ; sinon page précédente */
+ * le menu si c'est permis ; sinon page précédente
+ * EN: Back: the gamepad and sound options take back their values from before the page; start page: closes
+ * the menu if allowed; otherwise previous page */
 static void M2D_fn_vBack(void)
 {
     if (M2D_g_lCurrentPage == M2D_g_lPageLockedEntry) {
@@ -550,7 +603,8 @@ static void M2D_fn_vBack(void)
     M2D_fn_vCloseMenu();
 }
 
-/* Raccourci vers une page (bonus ou jeu) : animation de changement de page, sous-menus oubliés */
+/* Raccourci vers une page (bonus ou jeu) : animation de changement de page, sous-menus oubliés
+ * EN: Shortcut to a page (bonus or game): page change animation, submenus forgotten */
 static void M2D_fn_vJumpToPage(ubiS32 lPage)
 {
     if (M2D_g_lCurrentPage == lPage) {
@@ -570,7 +624,8 @@ static void M2D_fn_vJumpToPage(ubiS32 lPage)
     fn_vReinitGrayedEntries(lPage);
 }
 
-/* Page des options vidéo (supposé), ligne 0 : mode suivant ou précédent (valeurs 0, 2 et 4) */
+/* Page des options vidéo (supposé), ligne 0 : mode suivant ou précédent (valeurs 0, 2 et 4)
+ * EN: Video options page (assumed), line 0: next or previous mode (values 0, 2 and 4) */
 static void M2D_fn_vChangeVideoMode(ubiS32 lPage, ACP_tdxBool bNext)
 {
     signed char *p_cValue = &M2D_g_a_stPages[lPage].a_cValues[0];
@@ -590,7 +645,7 @@ static void M2D_fn_vChangeVideoMode(ubiS32 lPage, ACP_tdxBool bNext)
     *p_cValue = cValue;
 }
 
-/* Gauche */
+/* Gauche | EN: Left */
 static void M2D_fn_vLeft(void)
 {
     ubiS32 lPage = M2D_g_lCurrentPage;
@@ -620,7 +675,8 @@ static void M2D_fn_vLeft(void)
     } else if (lPage == M2D_g_lPageSpecial2) {
         fn_vPreviousSnapShot();
     } else if (M2D_g_bStartFlag288 == 0) {
-        /* environnement précédent (de la première page à la dernière) */
+        /* environnement précédent (de la première page à la dernière)
+         * EN: previous environment (from the first page to the last) */
         fn_vPlaySoundInGameMenu2D(M2D_C_ulSoundPage);
         lPage = M2D_g_lCurrentPage;
         M2D_g_lPageAnimState = M2D_C_lPageAnimChange;
@@ -629,7 +685,8 @@ static void M2D_fn_vLeft(void)
         M2D_g_lNextPage = lNext;
         lMax = M2D_g_lMaxEnvNumber - 1;
         if (lNext > lMax && lNext <= M2D_C_lLastEnvironmentPage) {
-            /* environnement pas encore atteint : dernier atteint (menu des bonus : page du jeu) */
+            /* environnement pas encore atteint : dernier atteint (menu des bonus : page du jeu)
+             * EN: environment not yet reached: last one reached (bonus menu: game page) */
             if (M2D_g_lMenuContext == M2D_C_lMenuContextBonus)
                 M2D_g_lNextPage = M2D_g_lPageInGame;
             else
@@ -639,7 +696,7 @@ static void M2D_fn_vLeft(void)
     }
 }
 
-/* Droite */
+/* Droite | EN: Right */
 static void M2D_fn_vRight(void)
 {
     ubiS32 lPage = M2D_g_lCurrentPage;
@@ -668,7 +725,8 @@ static void M2D_fn_vRight(void)
     } else if (lPage == M2D_g_lPageSpecial2) {
         fn_vNextSnapShot();
     } else if (M2D_g_bStartFlag28c == 0) {
-        /* environnement suivant (de la dernière page à la première, ou à la page des bonus) */
+        /* environnement suivant (de la dernière page à la première, ou à la page des bonus)
+         * EN: next environment (from the last page to the first, or to the bonus page) */
         fn_vPlaySoundInGameMenu2D(M2D_C_ulSoundPage);
         lPage = M2D_g_lCurrentPage;
         M2D_g_lPageAnimState = M2D_C_lPageAnimChange;
@@ -679,12 +737,13 @@ static void M2D_fn_vRight(void)
             M2D_g_lNextPage = lPage + 1;
         lNext = M2D_g_lNextPage;
         if (lNext > M2D_g_lMaxEnvNumber - 1 && lNext <= M2D_C_lLastEnvironmentPage)
-            M2D_g_lNextPage = M2D_C_lPageAfterEnvironments;   /* environnement pas encore atteint : sauté */
+            M2D_g_lNextPage = M2D_C_lPageAfterEnvironments;   /* environnement pas encore atteint : sauté
+                                                               * EN: environment not yet reached: skipped */
         fn_vReinitGrayedEntries(M2D_g_lNextPage);
     }
 }
 
-/* Haut */
+/* Haut | EN: Up */
 static void M2D_fn_vUp(void)
 {
     ubiS32 lPage = M2D_g_lCurrentPage;
@@ -704,7 +763,7 @@ static void M2D_fn_vUp(void)
     }
 }
 
-/* Bas */
+/* Bas | EN: Down */
 static void M2D_fn_vDown(void)
 {
     ubiS32 lPage = M2D_g_lCurrentPage;
@@ -726,10 +785,15 @@ static void M2D_fn_vDown(void)
 
 /* ======================================================================================================
  * Validation, selon le type de la page courante
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * Validation, according to the type of the current page
  * ====================================================================================================== */
 
 /* Grille de saisie : caractère choisi, ou nom terminé (dernière ligne de la grille) : sauvegarde de la partie sous ce
- * nom, ou photo enregistrée sous ce nom ; nom déjà pris : confirmation */
+ * nom, ou photo enregistrée sous ce nom ; nom déjà pris : confirmation
+ * EN: Entry grid: character chosen, or name finished (last line of the grid): save of the game under this
+ * name, or photo saved under this name; name already taken: confirmation */
 static void M2D_fn_vValidateNameInput(void)
 {
     char szPath[M2D_C_lPathLength];
@@ -750,7 +814,8 @@ static void M2D_fn_vValidateNameInput(void)
         }
         fn_vPlaySoundInGameMenu2D(M2D_C_ulSoundValidate);
         if (M2D_g_lMenuContext == M2D_C_lMenuContextStart) {
-            /* nouvelle partie : elle commencera au niveau qui suit la saisie du nom */
+            /* nouvelle partie : elle commencera au niveau qui suit la saisie du nom
+             * EN: new game: it will start at the level that follows the name entry */
             fn_uiGetSomeBytes(M2D_g_a4_ulEndCodeInfo, 4, 0);
             strcpy(GAM_g_stEngineStructure.szLevelName, M2D_g_a_szMenuLevels[1]);
             strcpy(GAM_g_szSaveLevelName, M2D_g_a_szMenuLevels[1]);
@@ -789,7 +854,8 @@ static void M2D_fn_vValidateNameInput(void)
     }
 }
 
-/* Liste des sauvegardes : chargement (menu de démarrage) ou confirmation (la partie en cours sera perdue) */
+/* Liste des sauvegardes : chargement (menu de démarrage) ou confirmation (la partie en cours sera perdue)
+ * EN: List of saves: loading (startup menu) or confirmation (the current game will be lost) */
 static void M2D_fn_vValidateLoad(tdstMenuPage *p_stPage)
 {
     if (M2D_g_lMenuContext == M2D_C_lMenuContextStart) {
@@ -802,7 +868,9 @@ static void M2D_fn_vValidateLoad(tdstMenuPage *p_stPage)
 }
 
 /* Page d'un environnement : confirmation de la revisite (dernier environnement atteint : seulement après la fin du
- * jeu, ou pour sortir de la revisite) */
+ * jeu, ou pour sortir de la revisite)
+ * EN: Page of an environment: confirmation of the revisit (last environment reached: only after the end of the
+ * game, or to leave the revisit) */
 static void M2D_fn_vValidateEnvironment(ubiS32 lPage)
 {
     ubiS32 lMax = M2D_g_lMaxEnvNumber;
@@ -822,7 +890,7 @@ static void M2D_fn_vValidateEnvironment(ubiS32 lPage)
     M2D_fn_vAskAreYouSureWithText(szText);
 }
 
-/* Menu en jeu */
+/* Menu en jeu | EN: In-game menu */
 static void M2D_fn_vValidateInGame(void)
 {
     switch ((ubiS32)M2D_g_ulCurrentGrad) {
@@ -842,7 +910,8 @@ static void M2D_fn_vValidateInGame(void)
     }
 }
 
-/* Options : commandes, son (graduations prises des volumes courants et mises de côté), enregistrement, vidéo */
+/* Options : commandes, son (graduations prises des volumes courants et mises de côté), enregistrement, vidéo
+ * EN: Options: controls, sound (notches taken from the current volumes and set aside), save, video */
 static void M2D_fn_vValidateOptions(void)
 {
     switch ((ubiS32)M2D_g_ulCurrentGrad) {
@@ -875,7 +944,9 @@ static void M2D_fn_vValidateOptions(void)
 }
 
 /* Commandes : redéfinition des touches, options de la manette (valeurs courantes mises de côté pour le retour),
- * touches par défaut */
+ * touches par défaut
+ * EN: Controls: key redefinition, gamepad options (current values set aside for going back),
+ * default keys */
 static void M2D_fn_vValidateControls(void)
 {
     switch ((ubiS32)M2D_g_ulCurrentGrad) {
@@ -906,7 +977,9 @@ static void M2D_fn_vValidateControls(void)
 }
 
 /* Choix exclusif : toutes les autres lignes de la page M2D_g_lPageNoSaveCheck passent à -1 (supposé : aucune
- * valeur), puis enregistrement des options vidéo et retour */
+ * valeur), puis enregistrement des options vidéo et retour
+ * EN: Exclusive choice: all the other lines of page M2D_g_lPageNoSaveCheck go to -1 (assumed: no
+ * value), then video options saved and back */
 static void M2D_fn_vValidateVideoChoice(void)
 {
     ubiU32 ulGrad = M2D_g_ulCurrentGrad;
@@ -921,7 +994,8 @@ static void M2D_fn_vValidateVideoChoice(void)
     ReturnFromSubMenu();
 }
 
-/* Bonus : jeux d'arcade, cinématiques (grille de 3 × 3), vidéos, page Special3 */
+/* Bonus : jeux d'arcade, cinématiques (grille de 3 × 3), vidéos, page Special3
+ * EN: Bonus: arcade games, cinematics (3 × 3 grid), videos, Special3 page */
 static void M2D_fn_vValidateExtras(void)
 {
     switch ((ubiS32)M2D_g_ulCurrentGrad) {
@@ -946,7 +1020,8 @@ static void M2D_fn_vValidateExtras(void)
     }
 }
 
-/* Jeu d'arcade débloqué : lancé (sortie du menu interdite : on vient du menu des bonus) ou confirmation */
+/* Jeu d'arcade débloqué : lancé (sortie du menu interdite : on vient du menu des bonus) ou confirmation
+ * EN: Unlocked arcade game: launched (leaving the menu forbidden: we come from the bonus menu) or confirmation */
 static void M2D_fn_vValidateArcade(tdstMenuPage *p_stPage)
 {
     ubiU32 ulIndex = M2D_g_ulCurrentGrad + p_stPage->ulFirstEntry;
@@ -960,7 +1035,7 @@ static void M2D_fn_vValidateArcade(tdstMenuPage *p_stPage)
     M2D_fn_vCloseMenuAndChangeLevel(M2D_g_a_szArcadeLevels[ulIndex]);
 }
 
-/* Cinématique débloquée */
+/* Cinématique débloquée | EN: Unlocked cinematic */
 static void M2D_fn_vValidateCinematic(void)
 {
     ubiS32 lIndex = M2D_g_lKeyboardColumn + M2D_g_lKeyboardNbColumns * M2D_g_lKeyboardRow;
@@ -974,7 +1049,8 @@ static void M2D_fn_vValidateCinematic(void)
     M2D_fn_vPlayBonusVideo(M2D_g_szEndVideo[lIndex]);
 }
 
-/* Vidéo débloquée (le nombre comparé est celui des bonus) */
+/* Vidéo débloquée (le nombre comparé est celui des bonus)
+ * EN: Unlocked video (the number compared is that of the bonuses) */
 static void M2D_fn_vValidateVideo(tdstMenuPage *p_stPage)
 {
     ubiU32 ulIndex = M2D_g_ulCurrentGrad + p_stPage->ulFirstEntry;
@@ -989,7 +1065,9 @@ static void M2D_fn_vValidateVideo(tdstMenuPage *p_stPage)
 }
 
 /* Menu de démarrage : nouvelle partie (grille de saisie du nom remise à zéro), chargement, options, album,
- * quitter */
+ * quitter
+ * EN: Startup menu: new game (name entry grid reset), loading, options, album,
+ * quit */
 static void M2D_fn_vValidateStart(void)
 {
     ubiS32 i;
@@ -1087,7 +1165,8 @@ static void M2D_fn_vValidate(void)
     }
 }
 
-/* Touches du menu hors des boîtes : retour, raccourcis, déplacements, validation */
+/* Touches du menu hors des boîtes : retour, raccourcis, déplacements, validation
+ * EN: Menu keys outside the boxes: back, shortcuts, movements, validation */
 static void M2D_fn_vManageKeys(void)
 {
     if (M2D_fn_bJustValidated(M2D_C_lEntryBack)) {
@@ -1109,11 +1188,12 @@ static void M2D_fn_vManageKeys(void)
     } else if (M2D_fn_bJustValidated(M2D_C_lEntryValidate)) {
         M2D_fn_vValidate();
     } else {
-        IPT_fn_bIsJustValidated(GAM_g_a_hDebugInputEntries[M2D_C_lEntryCloseBox]);   /* résultat non utilisé */
+        IPT_fn_bIsJustValidated(GAM_g_a_hDebugInputEntries[M2D_C_lEntryCloseBox]);   /* résultat non utilisé
+                                                                                      * EN: result not used */
     }
 }
 
-/* 0x1bdec0 — boucle du menu 2D (une trame) */
+/* 0x1bdec0 — boucle du menu 2D (une trame) | EN: 2D menu loop (one frame) */
 void fn_vManageMenu2D(void)
 {
     ubiS32 lAnimState;
@@ -1122,13 +1202,15 @@ void fn_vManageMenu2D(void)
     ACP_tdxBool bKey;
 
     if (M2D_g_bWaitForKeyToRedef != 0) {
-        /* redéfinition : la touche ou le bouton suivant devient celui de la commande */
+        /* redéfinition : la touche ou le bouton suivant devient celui de la commande
+         * EN: redefinition: the next key or button becomes that of the command */
         if (IPT_fn_bChangeIPTValue(M2D_g_hRedefKeyEntry, M2D_C_ucChangeIPTMode) != 0 ||
             IPT_fn_bChangeIPTValue(M2D_g_hRedefPadEntry, M2D_C_ucChangeIPTMode) != 0)
             ChangeWaitForPressAKeyToRedef();
         return;
     }
-    fn_vSpecificManageMenu2D();               /* l'original sort si elle rend 0 : elle rend toujours 1 */
+    fn_vSpecificManageMenu2D();               /* l'original sort si elle rend 0 : elle rend toujours 1
+                                               * EN: the original exits if it returns 0: it always returns 1 */
     lAnimState = M2D_g_lPageAnimState;
     if ((lAnimState == M2D_C_lPageAnimChange || lAnimState == M2D_C_lPageAnimBegin) &&
         !M2D_fn_bJustValidated(M2D_C_lEntryRight) && !M2D_fn_bJustValidated(M2D_C_lEntryLeft))
@@ -1140,7 +1222,7 @@ void fn_vManageMenu2D(void)
             M2D_g_lPageAnimState = M2D_C_lPageAnimNone;
         return;
     }
-    /* caractère tapé au clavier (ou effacement) */
+    /* caractère tapé au clavier (ou effacement) | EN: character typed on the keyboard (or erase) */
     swAscii = INO_M_p_stKeyboardState(IPT_g_stInput.a_stSlot[IPT_C_lKeyboardSlot].hDevice)->swAscii;
     bKey = (ubiS8)swAscii == M2D_C_cBackSpace;
     if (!bKey) {

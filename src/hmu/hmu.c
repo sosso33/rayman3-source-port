@@ -1,20 +1,28 @@
 /*
  * hmu.c — module HMU : création, destruction et choix des blocs de mémoire par phase de chargement.
  * Globales : src/hmu/globals.tsv. Chaque fonction publique travaille en section critique.
+ * EN: hmu.c — HMU module: creation, destruction and choice of memory blocks per loading phase.
+ * Globals: src/hmu/globals.tsv. Each public function works in a critical section.
  */
 #include "hmu.h"
 
-/* Paramètres passés à Mmg_fn_vInitSpecificBlock pour tous les blocs HMU */
-#define HMU_C_ulMaxNbFree 0x18600           /* 99 840 : nombre maximal de zones libres (supposé) */
-/* 4 sur l'original ; en natif, taille d'un pointeur (données des blocs alignées) */
+/* Paramètres passés à Mmg_fn_vInitSpecificBlock pour tous les blocs HMU
+ * EN: Parameters passed to Mmg_fn_vInitSpecificBlock for all HMU blocks */
+#define HMU_C_ulMaxNbFree 0x18600           /* 99 840 : nombre maximal de zones libres (supposé)
+                                             * EN: 99,840: maximum number of free areas (assumed) */
+/* 4 sur l'original ; en natif, taille d'un pointeur (données des blocs alignées)
+ * EN: 4 on the original; in native, size of a pointer (block data aligned) */
 #define HMU_C_ucAlignment ((ubiU8)sizeof(void *))
-#define HMU_C_ucModeNormal 13               /* mode d'un bloc normal (supposé) */
-#define HMU_C_ucModeTemp 12                 /* mode d'un bloc temporaire ou binaire (supposé) */
+#define HMU_C_ucModeNormal 13               /* mode d'un bloc normal (supposé) | EN: mode of a normal block (assumed) */
+#define HMU_C_ucModeTemp 12                 /* mode d'un bloc temporaire ou binaire (supposé)
+                                             * EN: mode of a temporary or binary block (assumed) */
 
 extern ubiU8 HMU_g_bIsInitialized;
-extern ubiU8 HMU_g_ucModuleId;              /* identifiant du module auprès de Mmg/Erm */
+extern ubiU8 HMU_g_ucModuleId;              /* identifiant du module auprès de Mmg/Erm
+                                             * EN: module identifier with Mmg/Erm */
 extern HMU_tdstMemoryInfo HMU_g_stMemoryInfo;
-extern tdstBlockInfoPriv *MMG_g_a_p_stBlockInfoPriv[]; /* descriptions des blocs, par module */
+extern tdstBlockInfoPriv *MMG_g_a_p_stBlockInfoPriv[]; /* descriptions des blocs, par module
+                                                        * EN: block descriptions, per module */
 
 /* 0x130c10 */
 ACP_tdxBool HMU_fn_bIsInitialized(void)
@@ -22,7 +30,7 @@ ACP_tdxBool HMU_fn_bIsInitialized(void)
     return HMU_g_bIsInitialized;
 }
 
-/* 0x130490 : bloc des allocations temporaires courantes */
+/* 0x130490 : bloc des allocations temporaires courantes | EN: block of the current temporary allocations */
 ubiU8 HMU_fn_ucGetActualTempMemoryBlockUsed(void)
 {
     ubiU8 ucBlock;
@@ -33,7 +41,7 @@ ubiU8 HMU_fn_ucGetActualTempMemoryBlockUsed(void)
     return ucBlock;
 }
 
-/* 0x130510 : bloc des allocations normales courantes */
+/* 0x130510 : bloc des allocations normales courantes | EN: block of the current normal allocations */
 ubiU8 HMU_fn_ucGetActualNormalMemoryBlockUsed(void)
 {
     ubiU8 ucBlock;
@@ -44,7 +52,8 @@ ubiU8 HMU_fn_ucGetActualNormalMemoryBlockUsed(void)
     return ucBlock;
 }
 
-/* Les numéros de blocs normaux sont des constantes ; l'original passe quand même par la section critique. */
+/* Les numéros de blocs normaux sont des constantes ; l'original passe quand même par la section critique.
+ * EN: The normal block numbers are constants; the original still goes through the critical section. */
 
 /* 0x12fd60 */
 ubiU8 HMU_fn_ucGetTransition2NormalMemoryBlock(void)
@@ -94,7 +103,7 @@ void HMU_fn_vSetActualNormalMemoryBlock(ubiU8 ucBlock)
     HMU_fn_vLeaveCriticalSection();
 }
 
-/* Choisit les blocs normal et temporaire courants */
+/* Choisit les blocs normal et temporaire courants | EN: Choose the current normal and temporary blocks */
 static void HMU_fn_vSetActualBlocks(ubiU32 ulNormalBlock, ubiU32 ulTempBlock)
 {
     HMU_tdstMemoryInfo *p_stInfo = &HMU_g_stMemoryInfo;
@@ -105,7 +114,7 @@ static void HMU_fn_vSetActualBlocks(ubiU32 ulNormalBlock, ubiU32 ulTempBlock)
     HMU_fn_vLeaveCriticalSection();
 }
 
-/* 0x12fc40 : mode binaire : seul le bloc normal change */
+/* 0x12fc40 : mode binaire : seul le bloc normal change | EN: binary mode: only the normal block changes */
 void HMU_fn_vSetMemoriesInBinaryMode(void)
 {
     HMU_fn_vEnterCriticalSection();
@@ -137,7 +146,8 @@ void HMU_fn_vSetMemoriesInFixMode(void)
     HMU_fn_vSetActualBlocks(HMU_C_ucBlockFixNormal, HMU_C_ucBlockFixTemp);
 }
 
-/* Crée le bloc Mmg ucBlock de ulSize octets et le marque créé */
+/* Crée le bloc Mmg ucBlock de ulSize octets et le marque créé
+ * EN: Create Mmg block ucBlock of ulSize bytes and mark it created */
 static void HMU_fn_vInitBlock(ubiU8 ucBlock, ubiU32 ulSize, ubiU8 ucMode)
 {
     ubiU8 ucModuleId;
@@ -151,7 +161,7 @@ static void HMU_fn_vInitBlock(ubiU8 ucBlock, ubiU32 ulSize, ubiU8 ucMode)
     HMU_fn_vLeaveCriticalSection();
 }
 
-/* Détruit les blocs normal et temporaire d'une phase */
+/* Détruit les blocs normal et temporaire d'une phase | EN: Destroy the normal and temporary blocks of a phase */
 static void HMU_fn_vDeleteBlocks(ubiU8 ucNormalBlock, ubiU8 ucTempBlock)
 {
     ubiU8 ucModuleId;
@@ -240,9 +250,13 @@ void HMU_fn_vDeleteLevelMemories(void)
 
 /* ======================================================================================================
  * Section critique et blocs du son
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * Critical section and sound blocks
  * ====================================================================================================== */
 
-#define HMU_C_ulErrSndTableFull 9           /* numéro d'erreur Erm : HMU_g_a_p_vSndBlocks plein (supposé) */
+#define HMU_C_ulErrSndTableFull 9           /* numéro d'erreur Erm : HMU_g_a_p_vSndBlocks plein (supposé)
+                                             * EN: Erm error number: HMU_g_a_p_vSndBlocks full (assumed) */
 
 extern R3_CRITICAL_SECTION HMU_g_stCriticalSection;
 extern ubiU8 HMU_g_bCriticalSectionCreated;
@@ -250,7 +264,7 @@ extern void *HMU_g_a_p_vSndBlocks[HMU_C_ulNbSndBlocks];
 extern ubiU32 HMU_g_ulSndBlocksMaxIndex;
 extern ubiU8 HMU_g_bSndBlocksToClear;
 
-/* 0x130dd0 — initialise la section critique une seule fois */
+/* 0x130dd0 — initialise la section critique une seule fois | EN: initialize the critical section only once */
 void HMU_fn_vCreateCriticalSection(void)
 {
     if (HMU_g_bCriticalSectionCreated == 0) {
@@ -259,7 +273,8 @@ void HMU_fn_vCreateCriticalSection(void)
     }
 }
 
-/* 0x130d30 — entre en section critique (la crée au premier appel) */
+/* 0x130d30 — entre en section critique (la crée au premier appel)
+ * EN: enter the critical section (creates it on the first call) */
 void HMU_fn_vEnterCriticalSection(void)
 {
     if (HMU_g_bCriticalSectionCreated == 0) {
@@ -276,7 +291,9 @@ void HMU_fn_vLeaveCriticalSection(void)
 }
 
 /* 0x12f4f0 — allocation pour le son : par malloc (rangé dans HMU_g_a_p_vSndBlocks) tant que HMU n'est pas
- * initialisé, sinon dans le bloc temporaire 1 */
+ * initialisé, sinon dans le bloc temporaire 1
+ * EN: allocation for sound: through malloc (stored in HMU_g_a_p_vSndBlocks) as long as HMU is not
+ * initialized, otherwise in temporary block 1 */
 void *HMU_fn_pvSndMalloc(ubiU32 ulSize)
 {
     void *p_vBlock;
@@ -298,7 +315,8 @@ void *HMU_fn_pvSndMalloc(ubiU32 ulSize)
             if (ulIndex > HMU_g_ulSndBlocksMaxIndex)
                 HMU_g_ulSndBlocksMaxIndex = ulIndex;
         } else {
-            /* table pleine : le bloc reste alloué, mais n'est pas suivi */
+            /* table pleine : le bloc reste alloué, mais n'est pas suivi
+             * EN: table full: the block stays allocated, but is not tracked */
             Erm_fn_ClearLastError(0);
             Erm_fn_v_UpdateLastError(10, HMU_g_ucModuleId, 0, HMU_C_ulErrSndTableFull, -1, 255, 255, NULL);
         }
@@ -313,7 +331,9 @@ void *HMU_fn_pvSndMalloc(ubiU32 ulSize)
 }
 
 /* 0x12f2a0 — réallocation pour le son. Un bloc hors de Mmg cherché dans HMU_g_a_p_vSndBlocks est réalloué par
- * realloc ; dans ce cas, la fonction rend la main SANS quitter la section critique (comme l'original) */
+ * realloc ; dans ce cas, la fonction rend la main SANS quitter la section critique (comme l'original)
+ * EN: reallocation for sound. A block outside Mmg looked up in HMU_g_a_p_vSndBlocks is reallocated by
+ * realloc; in that case, the function returns WITHOUT leaving the critical section (like the original) */
 void *HMU_fn_p_vSndRealloc(void *p_vBlock, ubiU32 ulSize)
 {
     void *p_vNewBlock = NULL;
@@ -344,7 +364,9 @@ void *HMU_fn_p_vSndRealloc(void *p_vBlock, ubiU32 ulSize)
 }
 
 /* 0x12f3d0 — libération pour le son : free si le bloc est dans HMU_g_a_p_vSndBlocks, HMU_fn_vFree sinon ;
- * *p_p_vBlock mis à NULL */
+ * *p_p_vBlock mis à NULL
+ * EN: release for sound: free if the block is in HMU_g_a_p_vSndBlocks, HMU_fn_vFree otherwise;
+ * *p_p_vBlock set to NULL */
 void HMU_fn_vSndFree(void **p_p_vBlock)
 {
     ACP_tdxBool bFreed = 0;
@@ -376,17 +398,25 @@ void HMU_fn_vSndFree(void **p_p_vBlock)
 
 /* ======================================================================================================
  * Allocation, réallocation, libération ; initialisation
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * Allocation, reallocation, release; initialization
  * ====================================================================================================== */
 
-#define HMU_C_uwFatalErrorLast 10           /* erreurs HMU de numéro inférieur : fatales (Erm) */
-#define HMU_C_uwErrNullSize 4               /* allocation de taille nulle (supposé) */
-#define HMU_C_uwErrReallocNullSize 5        /* réallocation à la taille nulle (supposé) */
-#define HMU_C_uwErrTempAndDynamicFull 6     /* bloc temporaire plein et allocation dynamique impossible (supposé) */
-#define HMU_C_uwErrNormalFull 8             /* bloc normal plein (supposé) */
-#define HMU_C_ucNbMmgBlocks 9               /* blocs inscrits auprès de Mmg */
-#define HMU_C_ulMmgUnused 100000            /* troisième argument de Mmg_fn_v_InitMmg (inutilisé) */
+#define HMU_C_uwFatalErrorLast 10           /* erreurs HMU de numéro inférieur : fatales (Erm)
+                                             * EN: HMU errors with a lower number: fatal (Erm) */
+#define HMU_C_uwErrNullSize 4               /* allocation de taille nulle (supposé)
+                                             * EN: zero-size allocation (assumed) */
+#define HMU_C_uwErrReallocNullSize 5        /* réallocation à la taille nulle (supposé)
+                                             * EN: reallocation to zero size (assumed) */
+#define HMU_C_uwErrTempAndDynamicFull 6     /* bloc temporaire plein et allocation dynamique impossible (supposé)
+                                             * EN: temporary block full and dynamic allocation impossible (assumed) */
+#define HMU_C_uwErrNormalFull 8             /* bloc normal plein (supposé) | EN: normal block full (assumed) */
+#define HMU_C_ucNbMmgBlocks 9               /* blocs inscrits auprès de Mmg | EN: blocks registered with Mmg */
+#define HMU_C_ulMmgUnused 100000            /* troisième argument de Mmg_fn_v_InitMmg (inutilisé)
+                                             * EN: third argument of Mmg_fn_v_InitMmg (unused) */
 
-/* Signale l'erreur uwError de HMU sur le canal 0 */
+/* Signale l'erreur uwError de HMU sur le canal 0 | EN: Report HMU error uwError on channel 0 */
 static void HMU_fn_vError(ubiU16 uwError)
 {
     Erm_fn_ClearLastError(0);
@@ -394,7 +424,9 @@ static void HMU_fn_vError(ubiU16 uwError)
 }
 
 /* 0x12f9f0 — alloue ulSize octets dans le bloc normal ou temporaire courant. Bloc temporaire plein : le bloc est
- * marqué débordé et l'allocation se fait en mémoire dynamique. La mémoire normale est remise à zéro */
+ * marqué débordé et l'allocation se fait en mémoire dynamique. La mémoire normale est remise à zéro
+ * EN: allocate ulSize bytes in the current normal or temporary block. Temporary block full: the block is
+ * marked overflowed and the allocation is made in dynamic memory. Normal memory is zeroed */
 void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 bTemporary)
 {
     void *p_vBlock;
@@ -432,7 +464,9 @@ void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 bTemporary)
 }
 
 /* 0x12f670 — libère *p_p_vBlock (rien si HMU n'est pas initialisé, ou si son bloc a été détruit) et le met à NULL.
- * Un bloc hors des blocs Mmg est compté dans le bloc courant (normal ou temporaire) */
+ * Un bloc hors des blocs Mmg est compté dans le bloc courant (normal ou temporaire)
+ * EN: free *p_p_vBlock (nothing if HMU is not initialized, or if its block has been destroyed) and set it to NULL.
+ * A block outside the Mmg blocks is counted in the current block (normal or temporary) */
 void HMU_fn_vFree(void **p_p_vBlock, ubiU8 bTemporary)
 {
     ubiU16 uwBlockId;
@@ -466,7 +500,9 @@ void HMU_fn_vFree(void **p_p_vBlock, ubiU8 bTemporary)
 }
 
 /* 0x12f7b0 — réalloue p_vBlock dans son bloc. Échec (ou bloc hors Mmg) en mémoire temporaire : nouveau bloc en
- * mémoire dynamique, l'ancien contenu y est recopié sur ulSize octets (l'ancien bloc n'est pas libéré) */
+ * mémoire dynamique, l'ancien contenu y est recopié sur ulSize octets (l'ancien bloc n'est pas libéré)
+ * EN: reallocate p_vBlock in its block. Failure (or block outside Mmg) in temporary memory: new block in
+ * dynamic memory, the old content is copied into it over ulSize bytes (the old block is not freed) */
 void *HMU_fn_p_vRealloc(void *p_vBlock, ubiU32 ulSize, ubiU8 bTemporary)
 {
     void *p_vNewBlock = NULL;
@@ -509,7 +545,8 @@ void *HMU_fn_p_vRealloc(void *p_vBlock, ubiU32 ulSize, ubiU8 bTemporary)
                     *(ubiU16 *)p_vNewBlock = *(ubiU16 *)p_vBlock;
                     break;
                 case 8:
-                    *(double *)p_vNewBlock = *(double *)p_vBlock;   /* lfd / stfd : copie des bits */
+                    *(double *)p_vNewBlock = *(double *)p_vBlock;   /* lfd / stfd : copie des bits
+                                                                     * EN: lfd / stfd: bit copy */
                     break;
                 default:
                     R3_MemMove(p_vNewBlock, p_vBlock, ulSize);
@@ -526,7 +563,9 @@ void *HMU_fn_p_vRealloc(void *p_vBlock, ubiU32 ulSize, ubiU8 bTemporary)
 }
 
 /* 0x130b20 — première initialisation : inscription auprès d'Erm et de Mmg (9 blocs), blocs courants fixes,
- * aucun bloc créé */
+ * aucun bloc créé
+ * EN: first initialization: registration with Erm and Mmg (9 blocks), fixed current blocks,
+ * no block created */
 void HMU_fn_vFirstInit(void)
 {
     ubiU8 i;

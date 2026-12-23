@@ -14,6 +14,22 @@
  * Poignées de texture : attribuées ici, traduites à l'exécution en poignées du dorsal.
  * Appels synchrones (R3REN_ReadBackbuffer, R3REN_Finish, R3REN_Shutdown, changement de mode) : le fil de rendu
  * termine d'abord tout ce qui est enregistré.
+ *
+ * EN: port/render/common/r3_render_mt.c — render thread: the render layer (r3_render.h) in front of a backend
+ * renamed to R3RENB_… (r3_render_backend.h). Built only with R3_RENDER_MT_BUILD=1 (PS Vita).
+ *
+ * Multithreaded mode (default; R3_RENDER_MT=0 stops it, R3RENMT_vSetEnabled): the game thread records its calls
+ * into a command buffer; at R3REN_Present, the buffer goes to the render thread, which executes it on the
+ * backend while the game prepares the next frame (at most one frame ahead). On the Vita, the game only occupies
+ * one core out of three: draw translation and libgxm (~7 ms per frame on the Wood_10 bench) move to another.
+ * Direct mode (R3_RENDER_MT=0): each call is executed right away, as without this layer.
+ *
+ * Data: everything the game may rewrite before execution is copied into the command buffer (state, matrices,
+ * vertex layout, rectangles, texture pixels, transient vertices and indices or those of buffers rewritten less
+ * than 2 frames ago); stable buffers are read in place (R3REN_Finish before freeing their memory).
+ * Texture handles: assigned here, translated at execution into backend handles.
+ * Synchronous calls (R3REN_ReadBackbuffer, R3REN_Finish, R3REN_Shutdown, mode change): the render thread first
+ * finishes everything recorded.
  */
 #ifdef R3_RENDER_MT_BUILD
 #include <stdio.h>
@@ -25,10 +41,13 @@
 #define R3_RENDER_BACKEND_PROTOTYPES
 #include "r3_render_backend.h"
 
-/* ---- Poignées ---- */
-#define R3RM_C_ulMaxHandles 65536u              /* table fixe : lue par le fil de rendu pendant que le jeu attribue */
-static R3REN_Texture r3rm_a_hBackend[R3RM_C_ulMaxHandles];   /* poignée de la couche → poignée du dorsal */
-static uint8_t r3rm_a_ucBpp[R3RM_C_ulMaxHandles];            /* octets par point (copie des mises à jour) */
+/* ---- Poignées ---- | EN: ---- Handles ---- */
+#define R3RM_C_ulMaxHandles 65536u              /* table fixe : lue par le fil de rendu pendant que le jeu attribue
+                                                 * EN: fixed table: read by the render thread while the game assigns */
+static R3REN_Texture r3rm_a_hBackend[R3RM_C_ulMaxHandles];   /* poignée de la couche → poignée du dorsal
+                                                              * EN: layer handle → backend handle */
+static uint8_t r3rm_a_ucBpp[R3RM_C_ulMaxHandles];            /* octets par point (copie des mises à jour)
+                                                              * EN: bytes per pixel (copy of updates) */
 static uint32_t r3rm_a_ulFree[R3RM_C_ulMaxHandles];
 static uint32_t r3rm_ulNbFree, r3rm_ulNextHandle = 1;
 
@@ -40,23 +59,28 @@ static uint32_t r3rm_ulNewHandle(void)
 }
 static R3REN_Texture r3rm_hB(R3REN_Texture h) { return h < R3RM_C_ulMaxHandles ? r3rm_a_hBackend[h] : 0; }
 
-/* ---- Tampons de commandes ---- */
+/* ---- Tampons de commandes ---- | EN: ---- Command buffers ---- */
 enum {
     R3RM_SETSTATE = 1, R3RM_SETXFORM, R3RM_SETVP, R3RM_SETLIGHT, R3RM_SETMAT, R3RM_SETRT, R3RM_CLEAR, R3RM_SUBMIT,
     R3RM_TEXCREATE, R3RM_TEXUPDATE, R3RM_TEXDESTROY, R3RM_TEXEXT, R3RM_BEGINFRAME, R3RM_PRESENT
 };
-typedef struct r3rm_tdstCmd { uint32_t ulTag, ulSize; } r3rm_tdstCmd;   /* suivi de ulSize octets */
+typedef struct r3rm_tdstCmd { uint32_t ulTag, ulSize; } r3rm_tdstCmd;   /* suivi de ulSize octets
+                                                                         * EN: followed by ulSize bytes */
 typedef struct r3rm_tdstArena { uint8_t *p; size_t ulUsed, ulCap; } r3rm_tdstArena;
 
 static r3rm_tdstArena r3rm_a2_stArena[2];
-static int r3rm_iRec;                            /* tampon en cours d'enregistrement */
+static int r3rm_iRec;                            /* tampon en cours d'enregistrement | EN: buffer being recorded */
 static int r3rm_bEnabled, r3rm_bStarted;
 static R3SYS_Mutex *r3rm_p_stLock;
 static R3SYS_Cond *r3rm_p_stCond;
-static volatile int r3rm_iPending = -1;          /* tampon confié au fil de rendu (-1 : aucun) */
+static volatile int r3rm_iPending = -1;          /* tampon confié au fil de rendu (-1 : aucun)
+                                                  * EN: buffer handed to the render thread (-1: none) */
 static volatile int r3rm_bStop, r3rm_bStopped;
-static volatile uint32_t r3rm_ulBusyTag;          /* commande en cours dans le fil de rendu (mise au point) */
-static volatile int r3rm_iPinWanted, r3rm_iPinDone;        /* cœurs fixés (jeu 0, rendu 1) : voulu, appliqué au fil de rendu */
+static volatile uint32_t r3rm_ulBusyTag;          /* commande en cours dans le fil de rendu (mise au point)
+                                                   * EN: command in progress in the render thread (debugging) */
+static volatile int r3rm_iPinWanted, r3rm_iPinDone;        /* cœurs fixés (jeu 0, rendu 1) : voulu, appliqué au fil de rendu
+                                                            * EN: pinned cores (game 0, render 1): wanted, applied to
+                                                            * the render thread */
 
 static void *r3rm_p_vAlloc(size_t ulSize)
 {
@@ -82,7 +106,9 @@ static void *r3rm_p_vAlloc(size_t ulSize)
 }
 
 /* Commande de ulSize octets de données, réservée d'un seul bloc (en-tête de 8 octets, puis les données) : rend
- * l'adresse des données, valable jusqu'à la réservation suivante (le tampon peut être réalloué) */
+ * l'adresse des données, valable jusqu'à la réservation suivante (le tampon peut être réalloué)
+ * EN: Command with ulSize bytes of data, reserved as a single block (8-byte header, then the data): returns the
+ * address of the data, valid until the next reservation (the buffer may be reallocated) */
 static void *r3rm_p_vCmd(uint32_t ulTag, size_t ulSize)
 {
     r3rm_tdstCmd *c = r3rm_p_vAlloc(sizeof *c + ulSize);
@@ -91,11 +117,13 @@ static void *r3rm_p_vCmd(uint32_t ulTag, size_t ulSize)
     return c + 1;
 }
 
-/* ---- Exécution (fil de rendu, ou fil du jeu en mode direct) ---- */
+/* ---- Exécution (fil de rendu, ou fil du jeu en mode direct) ----
+ * EN: ---- Execution (render thread, or game thread in direct mode) ---- */
 typedef struct r3rm_tdstTexUpdate { R3REN_Texture h; uint32_t ulLevel, ulX, ulY, ulW, ulH, ulPitch; } r3rm_tdstTexUpdate;
 typedef struct r3rm_tdstTexCreate { R3REN_Texture h; uint32_t ulW, ulH, ulLevels, ulFlags; } r3rm_tdstTexCreate;
 typedef struct r3rm_tdstClear { uint32_t ulFlags, ulColor, ulStencil, ulNbRects; float fZ; } r3rm_tdstClear;
-/* Dessin : données copiées à la suite de la commande, repérées par leur décalage (0 : lues sur place) */
+/* Dessin : données copiées à la suite de la commande, repérées par leur décalage (0 : lues sur place)
+ * EN: Draw: data copied after the command, located by their offset (0: read in place) */
 typedef struct r3rm_tdstSubmit {
     R3REN_Draw stDraw;
     R3REN_VertexLayout stLayout;
@@ -138,7 +166,7 @@ static void r3rm_vReplay(r3rm_tdstArena *a)
             r3rm_tdstSubmit *k = (r3rm_tdstSubmit *)d;
             k->stDraw.p_stLayout = &k->stLayout;
             for (int i = 0; i < 2; i++)
-                if (k->a2_ulStreamOff[i])   /* place qu'aurait le sommet 0 */
+                if (k->a2_ulStreamOff[i])   /* place qu'aurait le sommet 0 | EN: where vertex 0 would be */
                     k->stDraw.a2_pvStream[i] = d + k->a2_ulStreamOff[i] -
                                                (size_t)k->stDraw.ulFirstVertex * k->stLayout.a2_uwStride[i];
             if (k->ulIndexOff)
@@ -172,7 +200,7 @@ static void r3rm_vReplay(r3rm_tdstArena *a)
     a->ulUsed = 0;
 }
 
-/* ---- Fil de rendu ---- */
+/* ---- Fil de rendu ---- | EN: ---- Render thread ---- */
 static void r3rm_vThread(void *p_vUnused)
 {
     (void)p_vUnused;
@@ -185,7 +213,8 @@ static void r3rm_vThread(void *p_vUnused)
             break;
         i = r3rm_iPending;
         R3SYS_MutexUnlock(r3rm_p_stLock);
-        if (r3rm_iPinDone != r3rm_iPinWanted) {   /* le fil de rendu fixe son propre cœur (R3RENMT_vSetPinning) */
+        if (r3rm_iPinDone != r3rm_iPinWanted) {   /* le fil de rendu fixe son propre cœur (R3RENMT_vSetPinning)
+                                                   * EN: the render thread pins its own core (R3RENMT_vSetPinning) */
             r3rm_iPinDone = r3rm_iPinWanted;
             R3SYS_ThreadSetCurrentCore(r3rm_iPinDone ? 1 : -1);
         }
@@ -199,7 +228,8 @@ static void r3rm_vThread(void *p_vUnused)
     R3SYS_MutexUnlock(r3rm_p_stLock);
 }
 
-/* Attend que le fil de rendu ait fini le tampon qu'il exécute */
+/* Attend que le fil de rendu ait fini le tampon qu'il exécute
+ * EN: Waits for the render thread to finish the buffer it is executing */
 static void r3rm_vWaitIdle(void)
 {
     int iWaits = 0;
@@ -212,7 +242,8 @@ static void r3rm_vWaitIdle(void)
     R3SYS_MutexUnlock(r3rm_p_stLock);
 }
 
-/* Confie le tampon enregistré au fil de rendu (après la fin du précédent) et enregistre dans l'autre */
+/* Confie le tampon enregistré au fil de rendu (après la fin du précédent) et enregistre dans l'autre
+ * EN: Hands the recorded buffer to the render thread (after the previous one ends) and records into the other */
 static void r3rm_vHandOff(void)
 {
     int iWaits = 0;
@@ -239,7 +270,8 @@ void R3REN_Finish(void)
     r3rm_vWaitIdle();
 }
 
-/* Change de mode (bancs d'essai : R3_BENCH_PHASES) ; tout ce qui est enregistré est exécuté d'abord */
+/* Change de mode (bancs d'essai : R3_BENCH_PHASES) ; tout ce qui est enregistré est exécuté d'abord
+ * EN: Changes mode (benchmarks: R3_BENCH_PHASES); everything recorded is executed first */
 void R3RENMT_vSetEnabled(int bEnabled)
 {
     bEnabled = bEnabled && r3rm_bStarted;
@@ -252,7 +284,10 @@ void R3RENMT_vSetEnabled(int bEnabled)
 
 /* Cœurs fixés : jeu sur le cœur 0 et fil de rendu sur le 1 (bPin), ou laissés au système. Banc Wood_10 sur la
  * console (test9) : fixés, 32,0 ms par image en direct et 21,4 en multifil, contre 23,1 et 18,8 sans ; donc non fixés
- * par défaut (R3_RENDER_PIN=1 pour comparer). */
+ * par défaut (R3_RENDER_PIN=1 pour comparer).
+ * EN: Pinned cores: game on core 0 and render thread on 1 (bPin), or left to the system. Wood_10 bench on the
+ * console (test9): pinned, 32.0 ms per frame in direct mode and 21.4 multithreaded, versus 23.1 and 18.8
+ * without; so not pinned by default (R3_RENDER_PIN=1 to compare). */
 void R3RENMT_vSetPinning(int bPin)
 {
     bPin = bPin != 0;
@@ -274,7 +309,8 @@ int R3REN_Init(void *p_vHostWindow, uint32_t ulWidth, uint32_t ulHeight, int bFu
     r3rm_p_stCond = R3SYS_CondCreate();
     p_stThread = r3rm_p_stLock && r3rm_p_stCond ? R3SYS_ThreadCreate(r3rm_vThread, NULL, 1u << 20) : NULL;
     if (p_stThread != NULL) {
-        extern void (*R3PROF_p_fnSetRenderMT)(int bEnabled);   /* port/r3_prof.c : phases du banc d'essai */
+        extern void (*R3PROF_p_fnSetRenderMT)(int bEnabled);   /* port/r3_prof.c : phases du banc d'essai
+                                                                * EN: port/r3_prof.c: benchmark phases */
         extern void (*R3PROF_p_fnSetRenderPin)(int bPin);
         const char *szPin = getenv("R3_RENDER_PIN");
         R3SYS_ThreadDetach(p_stThread);
@@ -282,7 +318,9 @@ int R3REN_Init(void *p_vHostWindow, uint32_t ulWidth, uint32_t ulHeight, int bFu
         R3PROF_p_fnSetRenderPin = R3RENMT_vSetPinning;
         r3rm_bStarted = 1;
         R3RENMT_vSetPinning(szPin != NULL && szPin[0] == '1');
-        /* actif par défaut (banc Wood_10 sur la console, cœurs non fixés : 23,1 → 18,8 ms par image) ; R3_RENDER_MT=0 : appels directs */
+        /* actif par défaut (banc Wood_10 sur la console, cœurs non fixés : 23,1 → 18,8 ms par image) ; R3_RENDER_MT=0 : appels directs
+         * EN: on by default (Wood_10 bench on the console, cores not pinned: 23.1 → 18.8 ms per frame);
+         * R3_RENDER_MT=0: direct calls */
         R3RENMT_vSetEnabled(s == NULL || s[0] != '0');
     } else
         fprintf(stderr, "[rendu mt] fil de rendu non créé : appels directs\n");
@@ -306,7 +344,8 @@ void R3REN_Shutdown(void)
 
 int R3REN_TextureFormatSupported(uint32_t eFormat) { return R3RENB_TextureFormatSupported(eFormat); }
 int R3REN_Supports(uint32_t eCap) { return R3RENB_Supports(eCap); }
-/* recopie du tampon arrière : après l'exécution des appels déjà enregistrés (ordre des dessins gardé) */
+/* recopie du tampon arrière : après l'exécution des appels déjà enregistrés (ordre des dessins gardé)
+ * EN: copy of the back buffer: after executing the calls already recorded (draw order preserved) */
 void R3REN_CopyBackbuffer(R3REN_Texture hDst)
 {
     if (!R3RENB_Supports(R3REN_CAP_COPYBACKBUFFER) || hDst == 0)
@@ -320,7 +359,8 @@ R3REN_Texture R3REN_TextureCreate(uint32_t ulWidth, uint32_t ulHeight, uint32_t 
     uint32_t h = r3rm_ulNewHandle(), ulFmt = (ulFlags & R3REN_TEX_FMT_MASK) >> R3REN_TEX_FMT_SHIFT;
     if (h == 0)
         return 0;
-    /* octets par point des mises à jour : B8G8R8A8 (cibles et formats refusés compris), 16 bits gardés */
+    /* octets par point des mises à jour : B8G8R8A8 (cibles et formats refusés compris), 16 bits gardés
+     * EN: bytes per pixel of the updates: B8G8R8A8 (targets and refused formats included), kept 16-bit */
     r3rm_a_ucBpp[h] = (uint8_t)((ulFmt >= R3REN_FMT_R5G6B5 && ulFmt <= R3REN_FMT_A4R4G4B4 && !(ulFlags & R3REN_TEX_RENDERTARGET)
                                  && R3RENB_TextureFormatSupported(ulFmt)) ? 2 : 4);
     if (r3rm_bEnabled) {
@@ -371,7 +411,8 @@ void R3REN_TextureDestroy(R3REN_Texture hTex)
         R3RENB_TextureDestroy(r3rm_hB(hTex));
         r3rm_a_hBackend[hTex] = 0;
     }
-    r3rm_a_ulFree[r3rm_ulNbFree++] = hTex;   /* réattribuée après la destruction enregistrée : ordre gardé */
+    r3rm_a_ulFree[r3rm_ulNbFree++] = hTex;   /* réattribuée après la destruction enregistrée : ordre gardé
+                                              * EN: reassigned after the recorded destruction: order preserved */
 }
 
 int R3REN_TextureSetExternal(R3REN_Texture hTex, const void *p_vData)
@@ -439,13 +480,15 @@ void R3REN_SetMaterial(const R3REN_Material *p_stMaterial)
         R3RENB_SetMaterial(p_stMaterial);
 }
 
-/* Tampons du jeu : version vue au dernier dessin et image de son dernier changement (fil du jeu) */
+/* Tampons du jeu : version vue au dernier dessin et image de son dernier changement (fil du jeu)
+ * EN: Game buffers: version seen at the last draw and frame of its last change (game thread) */
 #define R3RM_C_ulBufSlots 8192u
 typedef struct r3rm_tdstBuf { uint32_t ulId, ulVersion; uint64_t ullChanged; } r3rm_tdstBuf;
 static r3rm_tdstBuf r3rm_a_stBuf[R3RM_C_ulBufSlots];
 static uint64_t r3rm_ullFrame;
 
-/* Vrai si le tampon ulId n'a pas changé de version depuis au moins 2 images : lu sur place par le fil de rendu */
+/* Vrai si le tampon ulId n'a pas changé de version depuis au moins 2 images : lu sur place par le fil de rendu
+ * EN: True if buffer ulId has not changed version for at least 2 frames: read in place by the render thread */
 static int r3rm_bStable(uint32_t ulId, uint32_t ulVersion)
 {
     r3rm_tdstBuf *b = &r3rm_a_stBuf[(ulId * 2654435761u) & (R3RM_C_ulBufSlots - 1)];
@@ -503,7 +546,14 @@ void R3REN_Submit(const R3REN_Draw *p_stDraw)
             /* copie transitoire : plus le tampon ulId pour le dorsal. Avec l'identifiant, le cache de tampons du GPU
              * (gxm) gardait sous ulId/version une plage d'adresses du tampon de commandes ; lu ensuite sur place, le
              * même tampon tombait hors de cette plage, la copie « élargie » dépassait la taille permise et chaque
-             * dessin repassait par un anneau (banc test9/test10 : dessins 7,3 → 13,9 ms en direct). */
+             * dessin repassait par un anneau (banc test9/test10 : dessins 7,3 → 13,9 ms en direct).
+             * EN: transient copy: no longer buffer ulId for the backend. With the identifier, the GPU buffer cache
+             * (gxm) kept
+             * under ulId/version a range of command buffer addresses; then read in place, the same buffer fell
+             * outside this
+             * range, the "widened" copy exceeded the allowed size and every draw went through a ring again
+             * (test9/test10
+             * bench: draws 7.3 → 13.9 ms in direct mode). */
             k->stDraw.a2_ulBufferId[i] = 0;
         }
     if (bCopyIdx) {
@@ -555,7 +605,8 @@ int R3REN_ReadBackbuffer(void *p_vPixels, uint32_t ulPitch, uint32_t ulWidth, ui
 
 void R3REN_GetStats(R3REN_Stats *p_stStats)
 {
-    R3RENB_GetStats(p_stStats);   /* lecture sans attente : compteurs indicatifs */
+    R3RENB_GetStats(p_stStats);   /* lecture sans attente : compteurs indicatifs
+                                   * EN: read without waiting: indicative counters */
 }
 
 #endif /* R3_RENDER_MT_BUILD */

@@ -2,7 +2,7 @@ import glob, json, os, struct, sys
 from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 DATA = "/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
-ROOT='/Volumes/Crucial_X8/decomp/rayman3/recomp'
+ROOT=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))
 idmap = json.load(open(ROOT + '/build/ai_idmap.json'))
 KIND = {0: "keyword", 1: "condition", 3: "function", 4: "procedure"}
 def trees(buf):

@@ -3,6 +3,10 @@
 # Tables : port/loader/r3_loader_tables_armv7.c (python3 tools/loader/gen_loader.py --cible=armv7).
 # Exécution dans Vita3K : tools/loader/vita3k_ldrtest.sh ; sur la console : installer le .vpk, écrire
 # ux0:data/r3/ldrtest.txt (une invocation par ligne, comme la ligne de commande de ldrtest) et lancer.
+# EN: Builds the loader test bench for the Vita (ARMv7): build/ldrtest_vita/ldrtest.vpk (title R3LD00001), with
+# vitasdk. Tables: port/loader/r3_loader_tables_armv7.c (python3 tools/loader/gen_loader.py --cible=armv7).
+# Running in Vita3K: tools/loader/vita3k_ldrtest.sh; on the console: install the .vpk, write
+# ux0:data/r3/ldrtest.txt (one invocation per line, like the ldrtest command line) and launch.
 set -e
 R=$(cd "$(dirname "$0")/../.." && pwd)
 VITASDK=${VITASDK:-$HOME/vitasdk}

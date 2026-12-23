@@ -9,10 +9,23 @@
  *    l'heure : la première dans le plan perpendiculaire au segment, les deux autres face à la caméra et décalées
  *    sur un cercle (sin/cos d'un angle tiré de la position).
  * Le tout est dessiné aussitôt (liste de triangles).
+ *
+ * EN: toby_v12.c — GLI module, wave 12 (ago_fx batch): drawing of a Toby ribbon segment (DrawToby, called by
+ * GLI_v_DisplayTobies, src/gli/gli_v7.c) in the 3D sprite buffer.
+ *
+ * A segment A-B gives:
+ *  - three crosses of 18 vertices (two triangles per axis Z, Y, X: quadrilateral A±d, B±d), U = fractional part
+ *    of s × |time| (s = 1; 0.8; 1.5) and U + N at the other end, N = 1 + length / 20 as integer;
+ *  - three series of quadrilaterals along the segment (step 0.2; 0.3; 0.25), in a window that slides with
+ *    time: the first in the plane perpendicular to the segment, the other two facing the camera and offset
+ *    on a circle (sin/cos of an angle derived from the position).
+ * The whole is drawn immediately (triangle list).
  */
 #include "gli.h"
 #include "gli_dx8.h"
-/* ai_fn1.h (rubans Toby) redéclare GLI_DX8_fn_bLightReflectionTestCaps avec un autre type de retour (comme gli_v7.c) */
+/* ai_fn1.h (rubans Toby) redéclare GLI_DX8_fn_bLightReflectionTestCaps avec un autre type de retour (comme gli_v7.c)
+ * EN: ai_fn1.h (Toby ribbons) redeclares GLI_DX8_fn_bLightReflectionTestCaps with another return type (like
+ * gli_v7.c) */
 #define GLI_DX8_fn_bLightReflectionTestCaps AI_FN1_GLI_DX8_fn_bLightReflectionTestCaps
 #include "../ai_fn1/ai_fn1.h"
 #undef GLI_DX8_fn_bLightReflectionTestCaps
@@ -24,17 +37,19 @@ extern ubiS32 GLI_g_lFirstUndrawnVertexInVB3D;
 extern ubiU32 GLI_g_bTextureTransformUsed;
 extern IDirect3DDevice8 *GLI_DX8_g_p_stDevice;
 
-#define GLI_C_ulTobyVB3DLimit 1000            /* (sommets + 4000) / 4 au-delà : tampon repris de zéro (dès 4 sommets) */
+#define GLI_C_ulTobyVB3DLimit 1000            /* (sommets + 4000) / 4 au-delà : tampon repris de zéro (dès 4 sommets)
+                                               * EN: (vertices + 4000) / 4 beyond this: buffer restarted from zero
+                                               * (from 4 vertices) */
 #define GLI_C_ulTobyVB3DBias 4000
 #define GLI_C_ulTobyFVF 0x142u                /* D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1 */
 #define GLI_C_ulTobyPrimTriangleList 4u
 #define GLI_C_ulTobyCrossColor 0x30101010u
 #define GLI_C_ulTobyLoopAColor 0x20808080u
 #define GLI_C_ulTobyLoopBCColor 0x80404040u
-#define GLI_C_ulTobyNbCrossTriangles 18       /* trois croix de 6 triangles */
+#define GLI_C_ulTobyNbCrossTriangles 18       /* trois croix de 6 triangles | EN: three crosses of 6 triangles */
 
-/* Réels (code+0x29a988) */
-#define GLI_C_xTobyLengthScale 0.0500000007f  /* N = 1 + 0,05 × longueur */
+/* Réels (code+0x29a988) | EN: Floats (code+0x29a988) */
+#define GLI_C_xTobyLengthScale 0.0500000007f  /* N = 1 + 0,05 × longueur | EN: N = 1 + 0.05 × length */
 #define GLI_C_xTobyCross1VA 0.75f
 #define GLI_C_xTobyCross1D 1.0f
 #define GLI_C_xTobyCross1VB 1.0f
@@ -61,7 +76,9 @@ extern IDirect3DDevice8 *GLI_DX8_g_p_stDevice;
 #define GLI_C_xTobyLoopCAngleScale 1.53999996f
 
 /* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
- * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature. */
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature.
+ * EN: Float -> unsigned integer conversion of the CodeWarrior library (__cvt_fp2unsigned, sub_28FD20):
+ * negative -> 0, >= 2^32 or NaN -> 0xFFFFFFFF, otherwise truncation. */
 static ubiU32 GLI_fn_ulTobyFloatToU32(double dValue)
 {
     if (dValue < 0.0)
@@ -73,20 +90,23 @@ static ubiU32 GLI_fn_ulTobyFloatToU32(double dValue)
     return (ubiU32)R3_FloatToS32(dValue - 2147483648.0) + 0x80000000u;
 }
 
-/* Partie « fractionnaire » de x par la conversion non signée : x - (float)ulx */
+/* Partie « fractionnaire » de x par la conversion non signée : x - (float)ulx
+ * EN: "Fractional" part of x through unsigned conversion: x - (float)ulx */
 static MTH_tdxReal GLI_fn_xTobyFrac(MTH_tdxReal x)
 {
     return x - (MTH_tdxReal)GLI_fn_ulTobyFloatToU32(x);
 }
 
-/* |heure| (relue à chaque usage, comme l'original) */
+/* |heure| (relue à chaque usage, comme l'original) | EN: |time| (reread at each use, like the original) */
 static MTH_tdxReal GLI_fn_xTobyAbsTime(void)
 {
     return __builtin_fabsf(GLI_g_xCurrentTime);
 }
 
 /* Sommet d'une croix : couleur, (U, V), puis la position p_stP décalée de xOffset sur l'axe ulAxis (0 : X, 1 : Y,
- * 2 : Z) ; chaque coordonnée lue juste avant d'être écrite */
+ * 2 : Z) ; chaque coordonnée lue juste avant d'être écrite
+ * EN: Vertex of a cross: color, (U, V), then position p_stP offset by xOffset on axis ulAxis (0: X, 1: Y,
+ * 2: Z); each coordinate read just before being written */
 static void GLI_fn_vTobyCrossVertex(GLI_tdstVertex3D *p_stV, MTH_tdxReal xU, MTH_tdxReal xV, const MTH4D_tdstVector *p_stP,
                                     ubiU32 ulAxis, MTH_tdxReal xOffset)
 {
@@ -98,7 +118,8 @@ static void GLI_fn_vTobyCrossVertex(GLI_tdstVertex3D *p_stV, MTH_tdxReal xU, MTH
     p_stV->fZ = ulAxis == 2 ? p_stP->xZ + xOffset : p_stP->xZ;
 }
 
-/* Croix de 18 sommets : pour les axes Z, Y puis X, triangles (A-d, A+d, B+d) et (A-d, B+d, B-d) */
+/* Croix de 18 sommets : pour les axes Z, Y puis X, triangles (A-d, A+d, B+d) et (A-d, B+d, B-d)
+ * EN: Cross of 18 vertices: for axes Z, Y then X, triangles (A-d, A+d, B+d) and (A-d, B+d, B-d) */
 static void GLI_fn_vTobyCross(GLI_tdstVertex3D *p_stV, AI_tdstTobySegment *p_stSeg, MTH_tdxReal xU0, MTH_tdxReal xU1,
                               MTH_tdxReal xVA, MTH_tdxReal xVB, MTH_tdxReal xD)
 {
@@ -115,7 +136,9 @@ static void GLI_fn_vTobyCross(GLI_tdstVertex3D *p_stV, AI_tdstTobySegment *p_stS
 }
 
 /* Fenêtre d'une suite de quadrilatères : t = s × |heure| ramené dans [0, 1[ (+ xOffset si bAddOffset), puis dans
- * [0, pas[ ; la suite couvre [début, début + N] avec des positions multiples du pas jusqu'à N / pas */
+ * [0, pas[ ; la suite couvre [début, début + N] avec des positions multiples du pas jusqu'à N / pas
+ * EN: Window of a series of quadrilaterals: t = s × |time| brought into [0, 1[ (+ xOffset if bAddOffset), then into
+ * [0, step[; the series covers [start, start + N] with positions that are multiples of the step up to N / step */
 typedef struct GLI_tdstTobyWindow {
     MTH_tdxReal xStart, xEnd, xLimit, xRange;
 } GLI_tdstTobyWindow;
@@ -136,7 +159,9 @@ static void GLI_fn_vTobyWindow(GLI_tdstTobyWindow *p_stW, MTH_tdxReal xScale, ub
 }
 
 /* Base d'une suite : direction B - A divisée par le CARRÉ de sa longueur (sic : sans doute voulu, la longueur ; le
- * ruban n'en dépend pas, seuls v1 et v2 s'en servent), v1 = d ^ Z, v2 = d ^ v1, tous deux mis à l'échelle xScale */
+ * ruban n'en dépend pas, seuls v1 et v2 s'en servent), v1 = d ^ Z, v2 = d ^ v1, tous deux mis à l'échelle xScale
+ * EN: Basis of a series: direction B - A divided by the SQUARE of its length (sic: probably intended, the length;
+ * the ribbon does not depend on it, only v1 and v2 use it), v1 = d ^ Z, v2 = d ^ v1, both scaled by xScale */
 static void GLI_fn_vTobyBasis(AI_tdstTobySegment *p_stSeg, MTH_tdxReal xScale, MTH3D_tdstVector *p_stV1,
                               MTH3D_tdstVector *p_stV2)
 {
@@ -163,7 +188,7 @@ static void GLI_fn_vTobyBasis(AI_tdstTobySegment *p_stSeg, MTH_tdxReal xScale, M
     p_stV1->xZ = stV1.xZ * xScale;
 }
 
-/* Point du segment au paramètre xT : (B - A) × t + A */
+/* Point du segment au paramètre xT : (B - A) × t + A | EN: Point of the segment at parameter xT: (B - A) × t + A */
 static void GLI_fn_vTobyLerp(AI_tdstTobySegment *p_stSeg, MTH_tdxReal xT, MTH3D_tdstVector *p_stM)
 {
     p_stM->xX = (p_stSeg->stB.xX - p_stSeg->stA.xX) * xT + p_stSeg->stA.xX;
@@ -171,7 +196,8 @@ static void GLI_fn_vTobyLerp(AI_tdstTobySegment *p_stSeg, MTH_tdxReal xT, MTH3D_
     p_stM->xZ = (p_stSeg->stB.xZ - p_stSeg->stA.xZ) * xT + p_stSeg->stA.xZ;
 }
 
-/* Quadrilatère de centre C : triangles (C-P, C+Q, C+P) et (C-P, C+P, C-Q) ; UV (U0,V0) (U0,V1) (U1,V1) … (U1,V0) */
+/* Quadrilatère de centre C : triangles (C-P, C+Q, C+P) et (C-P, C+P, C-Q) ; UV (U0,V0) (U0,V1) (U1,V1) … (U1,V0)
+ * EN: Quadrilateral of center C: triangles (C-P, C+Q, C+P) and (C-P, C+P, C-Q); UV (U0,V0) (U0,V1) (U1,V1) … (U1,V0) */
 static void GLI_fn_vTobyQuad(GLI_tdstVertex3D *p_stV, ubiU32 ulColor, const MTH3D_tdstVector *p_stC,
                              const MTH3D_tdstVector *p_stP, const MTH3D_tdstVector *p_stQ, MTH_tdxReal xU0,
                              MTH_tdxReal xU1, MTH_tdxReal xV0, MTH_tdxReal xV1)
@@ -204,7 +230,8 @@ static void GLI_fn_vTobyQuad(GLI_tdstVertex3D *p_stV, ubiU32 ulColor, const MTH3
     }
 }
 
-/* Demi-diagonales face à la caméra : P = (X + Y) × s, Q = (X - Y) × s */
+/* Demi-diagonales face à la caméra : P = (X + Y) × s, Q = (X - Y) × s
+ * EN: Camera-facing half-diagonals: P = (X + Y) × s, Q = (X - Y) × s */
 static void GLI_fn_vTobyFacing(MTH_tdxReal xSize, MTH3D_tdstVector *p_stP, MTH3D_tdstVector *p_stQ)
 {
     MTH_tdxReal xXx = GLI_g_stAGOCameraAxisX.xX * xSize, xYx = GLI_g_stAGOCameraAxisY.xX * xSize;
@@ -219,7 +246,8 @@ static void GLI_fn_vTobyFacing(MTH_tdxReal xSize, MTH3D_tdstVector *p_stP, MTH3D
     p_stQ->xZ = xXz - xYz;
 }
 
-/* 0xec5c0 : segment de ruban Toby écrit dans le tampon 3D puis dessiné (rien si le verrouillage échoue) */
+/* 0xec5c0 : segment de ruban Toby écrit dans le tampon 3D puis dessiné (rien si le verrouillage échoue)
+ * EN: Toby ribbon segment written to the 3D buffer then drawn (nothing if the lock fails) */
 void DrawToby(AI_tdstTobySegment *p_stSegment)
 {
     GLI_tdstVertex3D *p_stV;
@@ -228,7 +256,7 @@ void DrawToby(AI_tdstTobySegment *p_stSegment)
     MTH_tdxReal xLen2, xN, xAbsTime, xU0, xX;
     ubiU32 ulNbTriangles;
 
-    /* N : nombre entier 1 + longueur / 20 */
+    /* N : nombre entier 1 + longueur / 20 | EN: N: integer 1 + length / 20 */
     {
         MTH_tdxReal xDY = p_stSegment->stA.xY - p_stSegment->stB.xY;
         MTH_tdxReal xDX = p_stSegment->stA.xX - p_stSegment->stB.xX;
@@ -244,7 +272,8 @@ void DrawToby(AI_tdstTobySegment *p_stSegment)
     xAbsTime = GLI_fn_xTobyAbsTime();
     xU0 = GLI_fn_xTobyFrac(xAbsTime);
 
-    /* verrouillage du tampon 3D : à la suite, ou repris de zéro dans l'autre tampon */
+    /* verrouillage du tampon 3D : à la suite, ou repris de zéro dans l'autre tampon
+     * EN: lock of the 3D buffer: appending, or restarted from zero in the other buffer */
     if (((ubiU32)GLI_g_lNbVerticesInVB3D + GLI_C_ulTobyVB3DBias) >> 2 <= GLI_C_ulTobyVB3DLimit) {
         if (IDirect3DVertexBuffer8_Lock(GLI_g_p_stVB3DVertexBuffer, 0, 0, (ubiU8 **)&GLI_g_d_stVB3D,
                                         D3DLOCK_NOOVERWRITE) < 0) {
@@ -263,7 +292,7 @@ void DrawToby(AI_tdstTobySegment *p_stSegment)
     }
     p_stV = &GLI_g_d_stVB3D[GLI_g_lNbVerticesInVB3D];
 
-    /* trois croix */
+    /* trois croix | EN: three crosses */
     GLI_fn_vTobyCross(p_stV, p_stSegment, xU0, xU0 + xN, GLI_C_xTobyCross1VA, GLI_C_xTobyCross1VB, GLI_C_xTobyCross1D);
     xU0 = GLI_fn_xTobyFrac(GLI_C_xTobyCross2Scale * GLI_fn_xTobyAbsTime());
     GLI_fn_vTobyCross(p_stV + 18, p_stSegment, xU0, xU0 + xN, GLI_C_xTobyCross2VA, GLI_C_xTobyCross2VB,
@@ -274,7 +303,8 @@ void DrawToby(AI_tdstTobySegment *p_stSegment)
     p_stV += 54;
     ulNbTriangles = GLI_C_ulTobyNbCrossTriangles;
 
-    /* suite A : quadrilatères perpendiculaires au segment */
+    /* suite A : quadrilatères perpendiculaires au segment
+     * EN: series A: quadrilaterals perpendicular to the segment */
     GLI_fn_vTobyWindow(&stW, GLI_C_xTobyLoopAScale, 0, 0.0f, GLI_C_xTobyLoopAStep, xN);
     GLI_fn_vTobyBasis(p_stSegment, GLI_C_xTobyLoopAWidth, &stV1, &stV2);
     stP.xX = stV1.xX + stV2.xX;
@@ -292,7 +322,8 @@ void DrawToby(AI_tdstTobySegment *p_stSegment)
         p_stV += 6;
     }
 
-    /* suite B : face à la caméra, centre tournant (cos, sin de Mz + (Mx + My)) */
+    /* suite B : face à la caméra, centre tournant (cos, sin de Mz + (Mx + My))
+     * EN: series B: facing the camera, rotating center (cos, sin of Mz + (Mx + My)) */
     GLI_fn_vTobyWindow(&stW, GLI_C_xTobyLoopBScale, 1, GLI_C_xTobyLoopBOffset, GLI_C_xTobyLoopBStep, xN);
     GLI_fn_vTobyBasis(p_stSegment, GLI_C_xTobyLoopBCRadius, &stV1, &stV2);
     GLI_fn_vTobyFacing(GLI_C_xTobyLoopBSize, &stP, &stQ);
@@ -313,7 +344,8 @@ void DrawToby(AI_tdstTobySegment *p_stSegment)
         p_stV += 6;
     }
 
-    /* suite C : face à la caméra, centre tournant (sin, cos de 1,54 × (Mz + (Mx + My))) */
+    /* suite C : face à la caméra, centre tournant (sin, cos de 1,54 × (Mz + (Mx + My)))
+     * EN: series C: facing the camera, rotating center (sin, cos of 1.54 × (Mz + (Mx + My))) */
     GLI_fn_vTobyWindow(&stW, GLI_C_xTobyLoopCScale, 1, GLI_C_xTobyLoopCOffset, GLI_C_xTobyLoopCStep, xN);
     GLI_fn_vTobyBasis(p_stSegment, GLI_C_xTobyLoopBCRadius, &stV1, &stV2);
     GLI_fn_vTobyFacing(GLI_C_xTobyLoopCSize, &stP, &stQ);
@@ -334,7 +366,7 @@ void DrawToby(AI_tdstTobySegment *p_stSegment)
         p_stV += 6;
     }
 
-    /* dessin */
+    /* dessin | EN: drawing */
     IDirect3DVertexBuffer8_Unlock(GLI_g_p_stVB3DVertexBuffer);
     if (GLI_g_bTextureTransformUsed != 0) {
         if (GLI_DX8_g_stTextureStages.a_stStages[0].xTextureTransformFlags != 0.0f) {

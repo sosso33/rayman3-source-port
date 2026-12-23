@@ -5,6 +5,13 @@ Chaque schéma illustre ce que le texte affirme, rien de plus. Aucun contenu du 
 et des noms de fichiers ou de fonctions du projet.
 
     python3 -I book/figures/make_figures.py
+
+EN: Draws the book's diagrams in SVG (standard library only).
+
+Each diagram illustrates what the text states, nothing more. No game content: boxes, arrows and names of
+files or functions of the project.
+
+    python3 -I book/figures/make_figures.py
 """
 import os
 
@@ -12,8 +19,8 @@ SORTIE = os.path.dirname(os.path.abspath(__file__))
 POLICE = "Helvetica, Arial, sans-serif"
 ENCRE = "#1d1d1f"
 TEINTE = {
-    "orig": "#e8eefc",    # l'original (PowerPC, données)
-    "recomp": "#e9f6ec",  # le code recompilé, le portage
+    "orig": "#e8eefc",    # l'original (PowerPC, données) | EN: the original (PowerPC, data)
+    "recomp": "#e9f6ec",  # le code recompilé, le portage | EN: the rewritten code, the port
     "donnees": "#fdf1e3",
     "gris": "#f2f2f4",
     "alerte": "#fdecec",
@@ -30,7 +37,7 @@ def _esc(t):
 class Svg:
     def __init__(self, l, h):
         self.l, self.h = l, h
-        self.dessus = []  # titres des cadres, écrits en dernier
+        self.dessus = []  # titres des cadres, écrits en dernier | EN: box titles, written last
         self.morceaux = [
             '<defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
             'orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="%s"/></marker></defs>' % ENCRE]
@@ -38,7 +45,7 @@ class Svg:
     def texte(self, x, y, t, taille=12, gras=False, ancre="middle", couleur=ENCRE, italique=False, halo=False,
               dest=None):
         attrs = ' font-style="italic"' if italique else ""
-        if halo:  # liseré blanc : le texte reste lisible quand une flèche passe dessous
+        if halo:  # liseré blanc : le texte reste lisible quand une flèche passe dessous | EN: white outline: the text stays readable when an arrow passes underneath
             attrs += ' stroke="white" stroke-width="5" paint-order="stroke"'
         (self.morceaux if dest is None else dest).append(
             '<text x="%g" y="%g" font-family="%s" font-size="%g" font-weight="%s" text-anchor="%s" fill="%s"%s>'
@@ -88,7 +95,7 @@ class Svg:
 
 
 def fig01_banc():
-    """Chapitre 3 : le banc différentiel."""
+    """Chapitre 3 : le banc différentiel. | EN: Chapter 3: the differential test bench."""
     s = Svg(820, 470)
     s.boite(210, 20, 400, 62, ["Tirage d'un cas", "zone de test de 4 Ko, arguments d'après le nom décoré,",
                                 "globales lues par la fonction"], TEINTE["gris"])
@@ -111,7 +118,7 @@ def fig01_banc():
 
 
 def fig02_trame():
-    """Chapitre 4 : une trame du moteur."""
+    """Chapitre 4 : une trame du moteur. | EN: Chapter 4: one engine frame."""
     s = Svg(820, 600)
     etapes = [
         ("Boucle du moteur (fn_vEngine)", "son synchronisé, hiérarchie dynamique, caméras, textures animées"),
@@ -144,7 +151,7 @@ def fig02_trame():
 
 
 def fig03_chargement():
-    """Chapitre 5 : deux façons de charger une zone."""
+    """Chapitre 5 : deux façons de charger une zone. | EN: Chapter 5: two ways of loading an area."""
     s = Svg(860, 470)
     s.boite(20, 30, 200, 70, ["fichier .lvl", "vidage de la mémoire du moteur", "(pointeurs sur 32 bits)"],
             TEINTE["donnees"])
@@ -173,7 +180,7 @@ def fig03_chargement():
 
 
 def fig04_couches():
-    """Chapitre 12 : les couches du portage."""
+    """Chapitre 12 : les couches du portage. | EN: Chapter 12: the layers of the port."""
     s = Svg(860, 520)
     s.boite(30, 20, 800, 60, ["src/ : code de référence", "le moteur réécrit en C, vérifié au banc ; ne connaît que Win32, "
                               "Direct3D 8, DirectInput 8, usnd, QuickTime"], TEINTE["orig"])

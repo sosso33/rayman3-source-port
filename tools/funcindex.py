@@ -3,6 +3,10 @@
 funcindex.py PSEUDO_C SORTIE.tsv : index des fonctions du fragment Mac principal d'après l'export Hex-Rays
 (marqueurs « //----- (DÉCALAGE) ----- » suivis de la définition). Colonnes : décalage dans la section de code,
 taille (jusqu'au marqueur suivant, tables de traceback comprises), nom décoré, prototype.
+
+EN: funcindex.py PSEUDO_C OUTPUT.tsv: index of the functions of the main Mac fragment from the Hex-Rays export
+(markers "//----- (OFFSET) -----" followed by the definition). Columns: offset in the code section,
+size (up to the next marker, traceback tables included), decorated name, prototype.
 """
 import re, sys
 lines = open(sys.argv[1], encoding='utf-8', errors='replace').read().split('\n')

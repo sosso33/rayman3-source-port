@@ -14,6 +14,22 @@ retour comparé, zones de globales tirées.
 
 Stockage : build/bench_cache/*.jsonl, un fichier par processus (ajout ligne à ligne : rien de perdu si le
 processus est tué ; pas de verrou entre processus parallèles). compact() les fusionne (suite.py, en fin de passage).
+
+EN: benchcache.py — cache of the differential test bench results (difftest2.py): a function is only replayed
+if something its result depends on has changed.
+
+Fingerprint of a rewritten function (fingerprints): its assembly as the test bench assembles it (after
+icall_asm), normalized (comments removed, internal labels renumbered, local data — floating constants,
+strings, tables — replaced by the fingerprint of their contents), plus, transitively, that of all the
+rewritten functions it calls directly. Calls through pointers always go to the original (icall.py:
+`__tv_NAME` designates the game's vector), they add no rewritten dependency. External symbols (registry
+globals, original functions) enter by their name and their address.
+The cache key adds: test bench version (contents of its tools), number of cases, seed, signature,
+compared return register, global areas drawn.
+
+Storage: build/bench_cache/*.jsonl, one file per process (appended line by line: nothing lost if the
+process is killed; no lock between parallel processes). compact() merges them (suite.py, at the end of a
+run).
 """
 import glob
 import hashlib
@@ -48,7 +64,8 @@ def _clean(line):
 
 
 def _parse(path):
-    """-> (fonctions {nom: [lignes]}, données {étiquette: [lignes]}, noms globaux définis)"""
+    """-> (fonctions {nom: [lignes]}, données {étiquette: [lignes]}, noms globaux définis)
+    EN: -> (functions {name: [lines]}, data {label: [lines]}, defined global names)"""
     funcs, data, globl = {}, {}, set()
     cur_f, cur_d = None, None
     fnames = set(re.findall(r"^\s*\.type\s+([\w.$]+),@function", open(path).read(), re.M))
@@ -84,7 +101,8 @@ def _parse(path):
 
 class Fingerprints:
     def __init__(self, asm_paths, externals):
-        """externals(nom) -> représentation stable de l'adresse d'un symbole extérieur (ou None)."""
+        """externals(nom) -> représentation stable de l'adresse d'un symbole extérieur (ou None).
+        EN: externals(name) -> stable representation of the address of an external symbol (or None)."""
         self.files = {}
         self.global_def = {}
         for p in asm_paths:
@@ -111,17 +129,19 @@ class Fingerprints:
         if tok in self.files[path][1] and depth < 4:
             return "D:" + self._data_hash(path, tok, depth + 1)
         if tok.startswith(".LBB"):
-            return ".LBB"            # table de sauts : cibles internes à la fonction (contenu déjà dans le corps)
+            return ".LBB"            # table de sauts : cibles internes à la fonction (contenu déjà dans le corps) | EN: jump table: targets internal to the function (contents already in the body)
         return tok
 
     def _resolve(self, path, name):
-        """Fichier qui définit la fonction recompilée `name` vue depuis `path`, ou None (extérieure)."""
+        """Fichier qui définit la fonction recompilée `name` vue depuis `path`, ou None (extérieure).
+        EN: File that defines the rewritten function `name` as seen from `path`, or None (external)."""
         if name in self.files[path][0]:
             return path
         return self.global_def.get(name)
 
     def body(self, path, name):
-        """(texte normalisé, dépendances recompilées [(fichier, nom)], symboles extérieurs)"""
+        """(texte normalisé, dépendances recompilées [(fichier, nom)], symboles extérieurs)
+        EN: (normalized text, rewritten dependencies [(file, name)], external symbols)"""
         k = (path, name)
         if k in self._body:
             return self._body[k]
@@ -159,7 +179,10 @@ class Fingerprints:
 
     def closure(self, path, name):
         """Empreinte de la fonction et de toutes les fonctions recompilées qu'elle appelle ; None si la fonction est
-        absente de la construction PowerPC (ex. écrite seulement pour le natif, sous #ifdef R3_NATIVE)."""
+        absente de la construction PowerPC (ex. écrite seulement pour le natif, sous #ifdef R3_NATIVE).
+
+        EN: Fingerprint of the function and of all the rewritten functions it calls; None if the function is absent
+        from the PowerPC build (e.g. written only for native, under #ifdef R3_NATIVE)."""
         if path not in self.files or name not in self.files[path][0]:
             return None
         seen, todo = set(), [(path, name)]
@@ -195,7 +218,7 @@ class Cache:
                         e = json.loads(line)
                         self.entries[e["key"]] = e
                     except (ValueError, KeyError):
-                        pass        # ligne tronquée (processus tué pendant l'écriture)
+                        pass        # ligne tronquée (processus tué pendant l'écriture) | EN: truncated line (process killed during the write)
             except OSError:
                 pass
 
@@ -214,7 +237,8 @@ class Cache:
 
 
 def compact():
-    """Fusionne les fichiers du cache en un seul (à appeler quand aucun banc ne tourne)."""
+    """Fusionne les fichiers du cache en un seul (à appeler quand aucun banc ne tourne).
+    EN: Merges the cache files into one (to be called when no test bench is running)."""
     files = glob.glob(os.path.join(CACHE_DIR, "*.jsonl"))
     if len(files) <= 1:
         return

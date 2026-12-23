@@ -10,6 +10,16 @@ Les fonctions à nombre variable d'arguments (sprintf, printf…) ne sont pas se
 Mathématiques : calculées par la libm de l'hôte, en double. Les deux versions reçoivent le même résultat (le
 banc compare la logique, pas la bibliothèque). La bibliothèque mathématique du code de référence est une
 décision à part (README).
+
+EN: platform_handlers.py — library functions served identically to the original code (CFM imports) and to the
+rewritten code (symbols of the same name), under Unicorn. Integer arguments in r3…, floats in f1… (the two
+ABIs coincide for these functions: no integer/float mix before a float).
+
+HANDLERS: name -> function(emu). The state (rand seed) is reset to zero by reset() before each run.
+Functions with a variable number of arguments (sprintf, printf…) are not served: different conventions.
+
+Mathematics: computed by the host libm, in double. Both versions receive the same result (the bench compares
+the logic, not the library). The math library of the reference code is a separate decision (README).
 """
 import math
 import struct
@@ -23,7 +33,7 @@ _state = {}
 
 def reset():
     _state.clear()
-    _state["rand"] = 1          # MSL : graine initiale 1
+    _state["rand"] = 1          # MSL : graine initiale 1 | EN: MSL: initial seed 1
 
 
 def _r(e, k):
@@ -58,6 +68,7 @@ def _s32(v):
 
 
 # --- mémoire et chaînes --------------------------------------------------------------------------
+# EN: --- memory and strings --------------------------------------------------------------------------
 def memmove(e):
     d, s, n = _r(e, 0), _r(e, 1), _r(e, 2)
     pefemu.copy_mem(e, d, s, n)
@@ -73,7 +84,7 @@ def memset(e):
 def memcmp(e):
     a, b, n = _r(e, 0), _r(e, 1), _r(e, 2)
     r = 0
-    for k in range(0, n, pefemu.CHUNK):           # par blocs : n aléatoire jusqu'à 4 Go
+    for k in range(0, n, pefemu.CHUNK):           # par blocs : n aléatoire jusqu'à 4 Go | EN: by blocks: random n up to 4 GB
         c = min(pefemu.CHUNK, n - k)
         x, y = e.read(a + k, c), e.read(b + k, c)
         if x != y:
@@ -98,7 +109,7 @@ def strncpy(e):
     src = _cstr(e, s)[:n]
     e.write(d, src[:n])
     if n > len(src):
-        pefemu.fill_mem(e, d + len(src), 0, n - len(src))   # complété par des zéros, par blocs
+        pefemu.fill_mem(e, d + len(src), 0, n - len(src))   # complété par des zéros, par blocs | EN: padded with zeros, by blocks
     _ret(e, d)
 
 
@@ -163,6 +174,7 @@ def labs(e):
 
 
 # --- rand de MSL ---------------------------------------------------------------------------------------
+# EN: --- MSL rand ------------------------------------------------------------------------------------------
 def rand(e):
     _state["rand"] = (_state["rand"] * 1103515245 + 12345) & 0xFFFFFFFF
     _ret(e, (_state["rand"] >> 16) & 0x7FFF)
@@ -173,6 +185,7 @@ def srand(e):
 
 
 # --- mathématiques (double) ----------------------------------------------------------------------------
+# EN: --- mathematics (double) ------------------------------------------------------------------------------
 def _m1(fn):
     def h(e):
         x = _fget(e, 0)
@@ -202,6 +215,7 @@ def _fmod(e):
 
 
 # --- Win32 émulé (Macdoze) : sans effet dans le banc ----------------------------------------------------
+# EN: --- emulated Win32 (Macdoze): no effect on the bench ---------------------------------------------------
 def _nop(e):
     _ret(e, 0)
 

@@ -17,10 +17,30 @@ Usage :
   dbg.py --resume SORTIE             JSON {fichier: {type: [entrées, éléments]}} de tous les .dbg (compact)
   dbg.py --tailles                   tailles eST_* (fix.dbg) comparées aux structures C (build/loader_layouts.json,
                                      i386, = 32 bits Mac) par nom normalisé
+
+EN: Reading of the Rayman 3 HD .dbg files (PS3, NPUB30714): typed map of the allocations of an HD .lvl area.
+
+Format (little-endian, unlike the HD .lvl/.ptr which are big-endian) — see docs/format_dbg_hd.md:
+  header 0x18: u32 nb_types (242), u32 off_types (0x18), u32 off_index (0xb70), u32 off_donnees (0x1300),
+               u32 off_chaines, u32 fin_chaines
+  types  : nb_types × (u32 size, u32 alignment, u32 offset of the name in the string table)  — "eST_*"
+  index  : nb_types × (u32 start in bytes within the data, u32 number of entries)
+  data   : 8-byte entries (u32 offset in the area, u32 number of elements)
+  strings: type names separated by 0 (the last one without 0), then 4 bytes (checksum?).
+The offset of an entry is relative to the AREA (the .lvl without its first word, like MNC and walk.py).
+
+Usage:
+  dbg.py FILE.dbg                    summary per type (size, alignment, entries, elements)
+  dbg.py FILE.dbg --liste            all entries sorted by offset (offset, type, elements, bytes)
+  dbg.py FILE.dbg --json OUTPUT      JSON {types:[...], entrees:[[offset, type, n], ...]}
+  dbg.py --tout [--json-dir DIR]     all the .dbg of the HD game (summary; one JSON per file if --json-dir)
+  dbg.py --resume OUTPUT             JSON {file: {type: [entries, elements]}} of all the .dbg (compact)
+  dbg.py --tailles                   eST_* sizes (fix.dbg) compared with the C structures
+                                     (build/loader_layouts.json, i386, = 32-bit Mac) by normalized name
 """
 import sys, os, struct, json
 
-HD = "/Volumes/Crucial_X8/decomp/rayman3/Rayman 3 HD (Trial)/NPUB30714_dec/USRDIR/GamedataBIN"
+HD = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../Rayman 3 HD (Trial)/NPUB30714_dec/USRDIR/GamedataBIN'))
 
 
 class Dbg:
@@ -30,17 +50,17 @@ class Dbg:
         n, ot, oi, od, os_, fs = struct.unpack_from('<6I', d, 0)
         if ot != 0x18 or oi != ot + 12 * n or od != oi + 8 * n or os_ > len(d) or (os_ - od) % 8:
             raise ValueError(f'{chemin} : en-tête .dbg inattendu')
-        self.types = []          # [(nom, taille, alignement)]
+        self.types = []          # [(nom, taille, alignement)] | EN: [(name, size, alignment)]
         for i in range(n):
             t, a, no = struct.unpack_from('<3I', d, ot + 12 * i)
             e = d.find(b'\0', os_ + no, fs)
-            e = fs if e < 0 else e      # dernier nom : sans 0 final, borné par fin_chaines
+            e = fs if e < 0 else e      # dernier nom : sans 0 final, borné par fin_chaines | EN: last name: without final 0, bounded by fin_chaines
             nm = d[os_ + no:e].decode('latin1')
             k = 0
             while k < len(nm) and (nm[k].isalnum() or nm[k] == '_'):
                 k += 1
-            self.types.append((nm[:k], t, a))      # dernier nom parfois suivi d'octets hors table
-        self.par_type = []       # [[(décalage, n)]] dans l'ordre du fichier
+            self.types.append((nm[:k], t, a))      # dernier nom parfois suivi d'octets hors table | EN: last name sometimes followed by bytes outside the table
+        self.par_type = []       # [[(décalage, n)]] dans l'ordre du fichier | EN: [[(offset, n)]] in file order
         for i in range(n):
             deb, cnt = struct.unpack_from('<2I', d, oi + 8 * i)
             p = od + deb
@@ -50,7 +70,8 @@ class Dbg:
             raise ValueError(f'{chemin} : {tot} entrées, données de {os_ - od} octets')
 
     def entrees(self):
-        """[(décalage, nom du type, n, octets)] triées par décalage."""
+        """[(décalage, nom du type, n, octets)] triées par décalage.
+        EN: [(offset, type name, n, bytes)] sorted by offset."""
         r = []
         for i, lst in enumerate(self.par_type):
             nom, t, _ = self.types[i]

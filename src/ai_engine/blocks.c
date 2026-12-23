@@ -1,40 +1,53 @@
 /*
  * blocks.c — allocation, initialisation, désinitialisation et libération des blocs de l'objet moteur : jeu
  * standard, ensemble de collision, dynamique, informations de secteur.
+ * EN: blocks.c — allocation, initialization, deinitialization and release of the engine object blocks: standard
+ * game, collision set, dynamics, sector information.
  */
 #include "ai_engine.h"
 
-#define C_uwSaiFlagsCollSet 19                /* drapeaux SAI des valeurs de l'ensemble de collision */
-#define C_uwSaiFlagsMiscFlags 512             /* drapeaux SAI des drapeaux divers du jeu standard */
-#define C_uwSaiFlagsHitPoints 128             /* drapeaux SAI des points de vie du personnage principal */
+#define C_uwSaiFlagsCollSet 19                /* drapeaux SAI des valeurs de l'ensemble de collision
+                                               * EN: SAI flags of the collision set values */
+#define C_uwSaiFlagsMiscFlags 512             /* drapeaux SAI des drapeaux divers du jeu standard
+                                               * EN: SAI flags of the standard game misc flags */
+#define C_uwSaiFlagsHitPoints 128             /* drapeaux SAI des points de vie du personnage principal
+                                               * EN: SAI flags of the main character's hit points */
 
-#define C_ucInitFlagDefaultOutOfZone 5        /* eInitFlagWhenOutOfZone à la création (supposé) */
-#define C_ucInitFlagDefaultDeadOrTaken 2      /* eInitFlagWhenDeadOrTaken à la création (supposé) */
-#define C_ucInitFlagSaveMiscFlags 5           /* eInitFlagWhenDeadOrTaken : drapeaux divers sauvegardés (supposé) */
+#define C_ucInitFlagDefaultOutOfZone 5        /* eInitFlagWhenOutOfZone à la création (supposé)
+                                               * EN: eInitFlagWhenOutOfZone at creation (assumed) */
+#define C_ucInitFlagDefaultDeadOrTaken 2      /* eInitFlagWhenDeadOrTaken à la création (supposé)
+                                               * EN: eInitFlagWhenDeadOrTaken at creation (assumed) */
+#define C_ucInitFlagSaveMiscFlags 5           /* eInitFlagWhenDeadOrTaken : drapeaux divers sauvegardés (supposé)
+                                               * EN: eInitFlagWhenDeadOrTaken: saved misc flags (assumed) */
 #define C_ucDefaultTooFarLimit 70
-#define C_ucMiscFlagsSavedMask 0x07           /* drapeaux divers recopiés dans ucSaveMiscFlags */
+#define C_ucMiscFlagsSavedMask 0x07           /* drapeaux divers recopiés dans ucSaveMiscFlags
+                                               * EN: misc flags copied into ucSaveMiscFlags */
 
-/* Tailles des structures de dynamique selon eDynamicSize (base, avancée, complexe) */
+/* Tailles des structures de dynamique selon eDynamicSize (base, avancée, complexe)
+ * EN: Sizes of the dynamics structures according to eDynamicSize (base, advanced, complex) */
 #ifndef R3_NATIVE
 #define C_ulDynamicsBaseSize 332
 #define C_ulDynamicsAdvancedSize 468
 #define C_ulDynamicsComplexSize 808
 #define C_ulDynamicsReportSize 364
 #else
-/* natif : DNM_stDynamics et DNM_tdstReport ont des pointeurs (blocs décalés) ; mêmes bornes de blocs que dnm.c */
+/* natif : DNM_stDynamics et DNM_tdstReport ont des pointeurs (blocs décalés) ; mêmes bornes de blocs que dnm.c
+ * EN: native: DNM_stDynamics and DNM_tdstReport have pointers (offset blocks); same block bounds as dnm.c */
 #define C_ulDynamicsBaseSize __builtin_offsetof(DNM_stDynamics, m_xInertiaX)
 #define C_ulDynamicsAdvancedSize __builtin_offsetof(DNM_stDynamics, m_xTiltIntensity)
 #define C_ulDynamicsComplexSize sizeof(DNM_stDynamics)
 #define C_ulDynamicsReportSize sizeof(DNM_tdstReport)
 #endif
-#define C_ulDynEndFlag_SizeMask 0x00000007u    /* type de la dynamique (1, 3 ou 7) */
+#define C_ulDynEndFlag_SizeMask 0x00000007u    /* type de la dynamique (1, 3 ou 7)
+                                                * EN: type of the dynamics (1, 3 or 7) */
 #define C_ulDynEndFlag_Base 0x00000001u
 #define C_ulDynEndFlag_Advanced 0x00000003u
 #define C_ulDynEndFlag_Complex 0x00000007u
-#define C_ulDynEndFlag_HasReport 0x00004000u   /* un compte rendu a été alloué */
-#define C_ulDynEndFlag_Always 0x00040000u      /* allouée pour un objet « always » (canal 1) */
+#define C_ulDynEndFlag_HasReport 0x00004000u   /* un compte rendu a été alloué | EN: a report was allocated */
+#define C_ulDynEndFlag_Always 0x00040000u      /* allouée pour un objet « always » (canal 1)
+                                                * EN: allocated for an "always" object (channel 1) */
 
-/* Vue de la dynamique (DNM_stDynamics) */
+/* Vue de la dynamique (DNM_stDynamics) | EN: View of the dynamics (DNM_stDynamics) */
 
 ubiU8 SAI_fn_bInsertCharInTable(void *p_vData, ubiU16 uwFlags);
 ubiU8 SAI_fn_bRemoveValueFromTable(void *p_vData, ubiU16 uwFlags);
@@ -47,9 +60,10 @@ void SECT_fn_vIsolateCharListNode(SECT_tdstListOfSOCharacters *hNode);
 
 extern HIE_tdstSuperObject *GAM_g_hSectorWorld;
 
-/* ---- Jeu standard ---- */
+/* ---- Jeu standard ---- | EN: ---- Standard game ---- */
 
-/* 0x18a310 — crée le bloc de jeu standard avec ses valeurs par défaut (et leurs copies de réinitialisation) */
+/* 0x18a310 — crée le bloc de jeu standard avec ses valeurs par défaut (et leurs copies de réinitialisation)
+ * EN: creates the standard game block with its default values (and their reinitialization copies) */
 void fn_vStdGameAlloc(tdstEngineObject *p_stObject)
 {
     tdstStandardGame *p_stStdGame;
@@ -58,7 +72,8 @@ void fn_vStdGameAlloc(tdstEngineObject *p_stObject)
 #ifndef R3_NATIVE
     p_stStdGame = (tdstStandardGame *)HMU_fn_p_vMalloc(100, 0);
 #else
-    p_stStdGame = (tdstStandardGame *)HMU_fn_p_vMalloc(sizeof(tdstStandardGame), 0);   /* natif : 112 octets */
+    p_stStdGame = (tdstStandardGame *)HMU_fn_p_vMalloc(sizeof(tdstStandardGame), 0);   /* natif : 112 octets
+                                                                                        * EN: native: 112 bytes */
 #endif
     p_stStdGame->ulAICustomBits = 0;
     p_stStdGame->ucTransparencyZoneMin = 70;
@@ -77,7 +92,8 @@ void fn_vStdGameAlloc(tdstEngineObject *p_stObject)
     p_stStdGame->ulSaveAICustomBits = p_stStdGame->ulAICustomBits;
 }
 
-/* 0x189c50 — aux désinitialisations 1 à 5, retire le drapeau divers 0x02 */
+/* 0x189c50 — aux désinitialisations 1 à 5, retire le drapeau divers 0x02
+ * EN: on deinitializations 1 to 5, removes misc flag 0x02 */
 void fn_vStdGameDesinit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
 {
     fn_vCheckBlock(p_stObject, (void *const *)&p_stObject->h_StandardGame);
@@ -86,7 +102,8 @@ void fn_vStdGameDesinit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
     p_stObject->h_StandardGame->ucMiscFlags &= (ubiU8)~0x02;
 }
 
-/* 0x18a1e0 — retire les valeurs sauvegardées du bloc (points de vie : seulement pour le personnage principal) */
+/* 0x18a1e0 — retire les valeurs sauvegardées du bloc (points de vie : seulement pour le personnage principal)
+ * EN: removes the saved values of the block (hit points: only for the main character) */
 void fn_vStdGameFree(tdstEngineObject *p_stObject)
 {
     tdstStandardGame *p_stStdGame;
@@ -103,7 +120,7 @@ void fn_vStdGameFree(tdstEngineObject *p_stObject)
     SAI_fn_bRemoveValueFromTable(&p_stStdGame->ucHitPointsMaxMax, C_uwSaiFlagsHitPoints);
 }
 
-/* ---- Ensemble de collision ---- */
+/* ---- Ensemble de collision ---- | EN: ---- Collision set ---- */
 
 /* 0x182480 */
 void fn_vCollSetAlloc(tdstEngineObject *p_stObject)
@@ -117,7 +134,8 @@ void fn_vCollSetAlloc(tdstEngineObject *p_stObject)
     SAI_fn_bInsertCharInTable(&p_stCollSet->ucCollComputeFrequency, C_uwSaiFlagsCollSet);
 }
 
-/* Remise à zéro de la priorité du collisionneur et des zones privilégiées */
+/* Remise à zéro de la priorité du collisionneur et des zones privilégiées
+ * EN: Reset of the collider priority and of the privileged zones */
 static void fn_vCollSetReset(tdstEngineObject *p_stObject)
 {
     p_stObject->h_CollSet->ucColliderPriority = 0;
@@ -127,7 +145,8 @@ static void fn_vCollSetReset(tdstEngineObject *p_stObject)
     p_stObject->h_CollSet->ulFBZdrPriviligedZones = 0;
 }
 
-/* 0x182140 — initialisations 0, 1 et 3 : valeurs sauvegardées et remise à zéro ; 2 et 4 : remise à zéro */
+/* 0x182140 — initialisations 0, 1 et 3 : valeurs sauvegardées et remise à zéro ; 2 et 4 : remise à zéro
+ * EN: initializations 0, 1 and 3: saved values and reset; 2 and 4: reset */
 void fn_vCollSetInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
 {
     fn_vCheckBlock(p_stObject, (void *const *)&p_stObject->h_CollSet);
@@ -163,10 +182,12 @@ void fn_vCollSetFree(tdstEngineObject *p_stObject)
     SAI_fn_bRemoveValueFromTable(&p_stCollSet->ucCollComputeFrequency, C_uwSaiFlagsCollSet);
 }
 
-/* ---- Dynamique ---- */
+/* ---- Dynamique ---- | EN: ---- Dynamics ---- */
 
 /* 0x182de0 — alloue la dynamique de la taille demandée (0 : base, 1 : avancée, 2 : complexe), dans le canal des
- * objets « always » si bAlways, avec un compte rendu si bReport */
+ * objets « always » si bAlways, avec un compte rendu si bReport
+ * EN: allocates the dynamics of the requested size (0: base, 1: advanced, 2: complex), in the channel of the
+ * "always" objects if bAlways, with a report if bReport */
 void fn_v_DynamicAlloc(tdstDynam *p_stDynam, ubiS32 eDynamicSize, ubiU8 bReport, ubiU8 bAlways)
 {
     DNM_stDynamics *p_stDynamics = NULL;
@@ -203,7 +224,8 @@ void fn_v_DynamicAlloc(tdstDynam *p_stDynam, ubiS32 eDynamicSize, ubiU8 bReport,
         p_stDynamics->ulEndFlags &= ~C_ulDynEndFlag_HasReport;
 }
 
-/* 0x183030 — crée le bloc de dynamique (dynamique de base, sans compte rendu) */
+/* 0x183030 — crée le bloc de dynamique (dynamique de base, sans compte rendu)
+ * EN: creates the dynamics block (base dynamics, without report) */
 void fn_vDynamAlloc(tdstEngineObject *p_stObject)
 {
     tdstDynam *p_stDynam;
@@ -215,7 +237,8 @@ void fn_vDynamAlloc(tdstEngineObject *p_stObject)
     fn_v_DynamicAlloc(p_stObject->h_Dynam, 0, 0, fn_ucIsAnAlwaysObject(p_stObject));
 }
 
-/* 0x1829c0 — à la désinitialisation 1, libère la dynamique d'un objet « always » */
+/* 0x1829c0 — à la désinitialisation 1, libère la dynamique d'un objet « always »
+ * EN: on deinitialization 1, frees the dynamics of an "always" object */
 void fn_vDynamDesinit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
 {
     DNM_stDynamics *p_stDynamics;
@@ -236,7 +259,7 @@ void fn_vDynamFree(tdstEngineObject *p_stObject)
     fn_v_DynamicFree(p_stObject->h_Dynam);
 }
 
-/* ---- Informations de secteur ---- */
+/* ---- Informations de secteur ---- | EN: ---- Sector information ---- */
 
 /* 0x189250 */
 void fn_vSectInfoAlloc(tdstEngineObject *p_stObject)
@@ -249,7 +272,8 @@ void fn_vSectInfoAlloc(tdstEngineObject *p_stObject)
     p_stObject->h_SectInfo = p_stSectInfo;
 }
 
-/* 0x188c40 — aux désinitialisations 1 à 5, retire le personnage des listes de son secteur */
+/* 0x188c40 — aux désinitialisations 1 à 5, retire le personnage des listes de son secteur
+ * EN: on deinitializations 1 to 5, removes the character from the lists of its sector */
 void fn_vSectInfoDesinit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
 {
     HIE_tdstSuperObject *hSO;
@@ -263,7 +287,8 @@ void fn_vSectInfoDesinit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
     fn_vRemoveObjectInSectorList(hSO);
 }
 
-/* 0x188a10 — place le personnage dans le secteur où se trouve le point (le dernier secteur à défaut) */
+/* 0x188a10 — place le personnage dans le secteur où se trouve le point (le dernier secteur à défaut)
+ * EN: places the character in the sector where the point is (the last sector failing that) */
 void fn_vSectInfoInitForSingleCharacter(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stPosition)
 {
     tdstSectInfo *p_stSectInfo = M_hEngineObject(hSO)->h_SectInfo;

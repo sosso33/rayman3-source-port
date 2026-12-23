@@ -1,12 +1,15 @@
 /*
  * morph_list_v7.c — liste de morphing d'un personnage (tdstMorphList, src/gam/gam_object.h) : maillons triés par
  * canal croissant, chacun associant un canal à une tâche de morphing (src/mor).
+ * EN: morph_list_v7.c — morphing list of a character (tdstMorphList, src/gam/gam_object.h): links sorted by
+ * increasing channel, each associating a channel with a morphing task (src/mor).
  */
 #include "ai_engine.h"
 
-#define C_ucMorphListBlock 1                  /* bloc de mémoire HMU des maillons */
+#define C_ucMorphListBlock 1                  /* bloc de mémoire HMU des maillons | EN: HMU memory block of the links */
 
-/* Détache un maillon de sa liste (recopie en ligne de la macro LST2 dans l'original) */
+/* Détache un maillon de sa liste (recopie en ligne de la macro LST2 dans l'original)
+ * EN: Detaches a link from its list (inline copy of the LST2 macro in the original) */
 static void fn_vMorphElementIsolate(tdstMorphElement *hElement)
 {
     if (hElement->hNextBrother != NULL)
@@ -22,7 +25,7 @@ static void fn_vMorphElementIsolate(tdstMorphElement *hElement)
     }
 }
 
-/* Nouveau maillon (canal, tâche), détaché */
+/* Nouveau maillon (canal, tâche), détaché | EN: New link (channel, task), detached */
 static tdstMorphElement *fn_hNewMorphElement(ubiU16 uwChannel, ubiS16 wIndex)
 {
     tdstMorphElement *hNew = (tdstMorphElement *)HMU_fn_p_vMalloc(sizeof(tdstMorphElement), C_ucMorphListBlock);
@@ -38,7 +41,8 @@ static tdstMorphElement *fn_hNewMorphElement(ubiU16 uwChannel, ubiS16 wIndex)
     return hNew;
 }
 
-/* 0x1a8660 — retire et libère le maillon du canal uwChannel (s'il existe et que la liste n'est pas vide) */
+/* 0x1a8660 — retire et libère le maillon du canal uwChannel (s'il existe et que la liste n'est pas vide)
+ * EN: removes and frees the link of channel uwChannel (if it exists and the list is not empty) */
 void fn_vRemoveChannelFromMorphList(tdstMorphList *hList, ubiU16 uwChannel)
 {
     tdstMorphElement *hElement;
@@ -68,7 +72,9 @@ void fn_vRemoveChannelFromMorphList(tdstMorphList *hList, ubiU16 uwChannel)
 }
 
 /* 0x1a87e0 — associe la tâche wIndex au canal uwChannel : maillon existant mis à jour, sinon nouveau maillon
- * inséré à sa place (ordre croissant des canaux) */
+ * inséré à sa place (ordre croissant des canaux)
+ * EN: associates task wIndex with channel uwChannel: existing link updated, otherwise new link
+ * inserted in its place (increasing channel order) */
 void fn_vPutMorphElementInChannel(tdstMorphList *hList, ubiU16 uwChannel, ubiS16 wIndex)
 {
     tdstMorphElement *hElement;
@@ -86,7 +92,7 @@ void fn_vPutMorphElementInChannel(tdstMorphList *hList, ubiU16 uwChannel, ubiS16
     }
 
     if (hElement == NULL) {
-        /* en queue */
+        /* en queue | EN: at the tail */
         hNew = fn_hNewMorphElement(uwChannel, wIndex);
         hNew->hNextBrother = NULL;
         hNew->hPrevBrother = hList->hLastElement;
@@ -102,7 +108,8 @@ void fn_vPutMorphElementInChannel(tdstMorphList *hList, ubiU16 uwChannel, ubiS16
     if (hElement->uwChannel == uwChannel)
         return;
 
-    /* avant hElement (macro LST2 d'insertion avant un maillon, tests de l'original compris) */
+    /* avant hElement (macro LST2 d'insertion avant un maillon, tests de l'original compris)
+     * EN: before hElement (LST2 macro for insertion before a link, including the original's tests) */
     hNew = fn_hNewMorphElement(uwChannel, wIndex);
     hNew->hNextBrother = hElement;
     hNew->hPrevBrother = hElement->hPrevBrother;

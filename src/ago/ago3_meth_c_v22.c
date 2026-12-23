@@ -6,6 +6,14 @@
  * (décalages de la version Mac, 32 bits).
  *
  * Noms C : AGO3_<Classe>_v<Méthode>, this : void * en premier paramètre.
+ *
+ * EN: ago3_meth_c_v22.c — AGO3, wave 22 (batch c): Process / Display / DesInit methods of AGO3 explosions and
+ * radiances (AGO3_LightExplosion, AGO3_SphericalRadiance, AGO3_SwirlingBubbles), called through their table
+ * (AGO3_vProcessAll, AGO3_vDisplayAll, object destruction). The Inits and constructors are in
+ * ago3_init_a_v13.c; the object views below take up their fields, completed with those read here
+ * (Mac version offsets, 32 bits).
+ *
+ * C names: AGO3_<Class>_v<Method>, this: void * as first parameter.
  */
 #include "ago.h"
 #include "../platform/r3_port.h"
@@ -15,7 +23,7 @@ extern MTH_tdxReal AGO_g_xFrameParam;
 extern MTH_tdxReal *AGO3_g_p_xCosTable;
 extern ubiU32 AGO3_g_a10_ulSphericalRadianceHandles[10];
 
-/* ---- fonctions d'autres modules ---- */
+/* ---- fonctions d'autres modules ---- | EN: ---- functions of other modules ---- */
 ubiU8 GLI_vDrawWorldSpriteWithUVs(float *p_xPosition, void *p_vMaterial, float xSizeX, float xSizeY, float xU1,
                                   float xV1, float xU2, float xV2, GLD_tdstViewportAttributes *p_stVpt,
                                   ubiU32 ulFlags);
@@ -29,16 +37,19 @@ void GLI_vDrawWorldQuadWithUVsAndFade(GLD_tdstViewportAttributes *p_stVpt, float
                                       float *p_xD, float xU0, float xV0, float xU1, float xV1, void *p_vMaterial,
                                       float xFade1, float xFade2);
 
-/* Réels de la table code+0x296304 */
+/* Réels de la table code+0x296304 | EN: Floats of the table code+0x296304 */
 #define AGO3_C_xRandMax 32767.0f
 #define AGO3_C_xAlphaMax 255.0f
 #define AGO3_C_xTwoPi 6.2831854820251465f
-#define AGO3_C_xCosTableScale 81.4873275756836f /* 512 / 2π : radians -> indice de AGO3_g_p_xCosTable */
+#define AGO3_C_xCosTableScale 81.4873275756836f /* 512 / 2π : radians -> indice de AGO3_g_p_xCosTable
+                                                 * EN: 512 / 2π: radians -> index of AGO3_g_p_xCosTable */
 #define AGO3_C_ulCosTableMask 511u
 #define AGO3_C_lCosQuarterTurn 128            /* cos(θ + π/2) = -sin θ */
 
 /* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
- * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature. */
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature.
+ * EN: Float -> unsigned integer conversion of the CodeWarrior library (__cvt_fp2unsigned, sub_28FD20):
+ * negative -> 0, >= 2^32 or NaN -> 0xFFFFFFFF, otherwise truncation. */
 static ubiU32 AGO3_fn_ulFloatToU32(double dValue)
 {
     if (dValue < 0.0)
@@ -50,14 +61,17 @@ static ubiU32 AGO3_fn_ulFloatToU32(double dValue)
     return (ubiU32)R3_FloatToS32(dValue - 2147483648.0) + 0x80000000u;
 }
 
-/* Valeur de la table des cosinus pour l'indice l (modulo 512) */
+/* Valeur de la table des cosinus pour l'indice l (modulo 512)
+ * EN: Value of the cosine table for index l (modulo 512) */
 static MTH_tdxReal AGO3_fn_xCos(ubiS32 lIndex)
 {
     return AGO3_g_p_xCosTable[(ubiU32)lIndex & AGO3_C_ulCosTableMask];
 }
 
 /* Direction d'angles (A, B) (indices de la table des cosinus), même formule que les rayons de
- * AGO3_LightExplosion::Init, multipliée par xScale */
+ * AGO3_LightExplosion::Init, multipliée par xScale
+ * EN: Direction of angles (A, B) (indices of the cosine table), same formula as the rays of
+ * AGO3_LightExplosion::Init, multiplied by xScale */
 static void AGO3_fn_vAnglesDirection(ubiS32 lA, ubiS32 lB, MTH_tdxReal xScale, MTH3D_tdstVector *p_stDir)
 {
     MTH_tdxReal xCosA = AGO3_fn_xCos(lA);
@@ -70,51 +84,65 @@ static void AGO3_fn_vAnglesDirection(ubiS32 lA, ubiS32 lB, MTH_tdxReal xScale, M
     p_stDir->xZ = xScale * (-xMSinB + xCosB);
 }
 
-/* ==== AGO3_LightExplosion : rayons lumineux autour d'un centre ============================================ */
+/* ==== AGO3_LightExplosion : rayons lumineux autour d'un centre ============================================
+ * EN: ==== AGO3_LightExplosion: light rays around a center ===================================================== */
 
 #define AGO3_C_ulLightNbRays 12
 #define AGO3_C_ulLightNbRays2 20
-#define AGO3_C_ulLightRaysTableSize 10        /* courbes d'éloignement des rayons, échantillonnées sur 10 points */
-#define AGO3_C_xLightDuration 1.0f            /* l'explosion meurt à 1 s */
-#define AGO3_C_xLightCurveDuration 0.75f      /* durée de parcours des courbes et de l'animation */
+#define AGO3_C_ulLightRaysTableSize 10        /* courbes d'éloignement des rayons, échantillonnées sur 10 points
+                                               * EN: ray spreading curves, sampled on 10 points */
+#define AGO3_C_xLightDuration 1.0f            /* l'explosion meurt à 1 s | EN: the explosion dies at 1 s */
+#define AGO3_C_xLightCurveDuration 0.75f      /* durée de parcours des courbes et de l'animation
+                                               * EN: traversal duration of the curves and animation */
 #define AGO3_C_xLightCurveSteps 10.0f
 #define AGO3_C_xLightCurveMax 9.0f
-#define AGO3_C_xLightFadeStart 0.55f          /* première série : s'éteint de 0,55 s à 0,75 s */
+#define AGO3_C_xLightFadeStart 0.55f          /* première série : s'éteint de 0,55 s à 0,75 s
+                                               * EN: first series: fades out from 0.55 s to 0.75 s */
 #define AGO3_C_xLightFadeLength 0.19999998807907104f
-#define AGO3_C_xLightGrowth 0.2f              /* taille × (1 + 0,2 × avancement) */
-#define AGO3_C_xLightSpin 0.25f               /* rotation des sprites (sens alterné d'un rayon à l'autre) */
-#define AGO3_C_xLightOddSizeScale 0.5f        /* rayons impairs deux fois plus petits */
-#define AGO3_C_xLightRays2Start 0.15f         /* seconde série : invisible avant 0,15 s, s'éteint de 0,65 s à 1 s */
+#define AGO3_C_xLightGrowth 0.2f              /* taille × (1 + 0,2 × avancement) | EN: size × (1 + 0.2 × progress) */
+#define AGO3_C_xLightSpin 0.25f               /* rotation des sprites (sens alterné d'un rayon à l'autre)
+                                               * EN: sprite rotation (direction alternating from one ray to the next) */
+#define AGO3_C_xLightOddSizeScale 0.5f        /* rayons impairs deux fois plus petits | EN: odd rays twice as small */
+#define AGO3_C_xLightRays2Start 0.15f         /* seconde série : invisible avant 0,15 s, s'éteint de 0,65 s à 1 s
+                                               * EN: second series: invisible before 0.15 s, fades out from 0.65 s to
+                                               * 1 s */
 #define AGO3_C_xLightRays2FadeStart 0.65f
 #define AGO3_C_xLightRays2FadeLength 0.3500000238418579f
 #define AGO3_C_xLightRays2Speed 2.5f
-#define AGO3_C_xLightRays2Fall 2.0f           /* chute des rayons de la seconde série */
+#define AGO3_C_xLightRays2Fall 2.0f           /* chute des rayons de la seconde série
+                                               * EN: fall of the rays of the second series */
 #define AGO3_C_xLightRays2FallScale 0.25f
 #define AGO3_C_xLightRays2CenterZ 0.5f
-#define AGO3_C_xLightNbFrames 12.0f           /* images de l'animation (UV) */
+#define AGO3_C_xLightNbFrames 12.0f           /* images de l'animation (UV) | EN: animation frames (UV) */
 #define AGO3_C_ulLightLastFrame 11u
 #define AGO3_C_ulLightSpriteFlags 1
 
 typedef struct AGO3_tdstLightRay {
     MTH_tdxReal xSize;                        /* +0x00 */
-    MTH_tdxReal xAlpha;                       /* +0x04 0 : pas dessiné */
-    MTH_tdxReal xAngle;                       /* +0x08 orientation du sprite */
-    MTH3D_tdstVector stOrigin;                /* +0x0c position du sprite */
+    MTH_tdxReal xAlpha;                       /* +0x04 0 : pas dessiné | EN: +0x04 0: not drawn */
+    MTH_tdxReal xAngle;                       /* +0x08 orientation du sprite | EN: +0x08 sprite orientation */
+    MTH3D_tdstVector stOrigin;                /* +0x0c position du sprite | EN: +0x0c sprite position */
     MTH3D_tdstVector stEnd;                   /* +0x18 direction (Init : centre + direction normée), lue par
-                                                 Process comme une direction (supposé : centre nul) */
+                                                 Process comme une direction (supposé : centre nul)
+                                                 EN: +0x18 direction (Init: center + normalized direction), read by
+                                                 Process as a direction (assumed: zero center) */
 } AGO3_tdstLightRay;
 
 typedef struct AGO3_tdstLightExplosion {
     AGO3_tdstObject stPart;                   /* +0x00 */
-    void *p_vMaterial2;                       /* +0x20 AGO_g_p_vCustomIconMaterial si les UV sont imposées */
+    void *p_vMaterial2;                       /* +0x20 AGO_g_p_vCustomIconMaterial si les UV sont imposées
+                                               * EN: +0x20 AGO_g_p_vCustomIconMaterial if the UVs are imposed */
     MTH3D_tdstVector stCenter;                /* +0x24 p_stPos2 */
     MTH_tdxReal xSize;                        /* +0x30 */
-    MTH_tdxReal xTime;                        /* +0x34 temps écoulé depuis la première trame */
-    ubiU32 bFirstFrame;                       /* +0x38 1 à l'Init */
-    ubiU32 ulFrame;                           /* +0x3c image de l'animation (0 à 11) */
+    MTH_tdxReal xTime;                        /* +0x34 temps écoulé depuis la première trame
+                                               * EN: +0x34 time elapsed since the first frame */
+    ubiU32 bFirstFrame;                       /* +0x38 1 à l'Init | EN: +0x38 1 at Init */
+    ubiU32 ulFrame;                           /* +0x3c image de l'animation (0 à 11)
+                                               * EN: +0x3c animation frame (0 to 11) */
     AGO3_tdstLightRay a12_stRays[AGO3_C_ulLightNbRays];    /* +0x40 */
     AGO3_tdstLightRay a20_stRays2[AGO3_C_ulLightNbRays2];  /* +0x1f0 */
-    ubiU32 a20_ulRays2Group[AGO3_C_ulLightNbRays2];        /* +0x4c0 rang des UV (0 à 3) */
+    ubiU32 a20_ulRays2Group[AGO3_C_ulLightNbRays2];        /* +0x4c0 rang des UV (0 à 3)
+                                                            * EN: +0x4c0 rank of the UVs (0 to 3) */
 } AGO3_tdstLightExplosion;
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 R3_CHECK_OFFSET(AGO3_tdstLightExplosion, a20_stRays2, 0x1f0);
@@ -122,24 +150,29 @@ R3_CHECK_OFFSET(AGO3_tdstLightExplosion, a20_ulRays2Group, 0x4c0);
 _Static_assert(sizeof(AGO3_tdstLightExplosion) == 1296, "AGO3_tdstLightExplosion");
 #endif
 
-/* code+0x295d90 : éloignement des rayons pairs (× xSize) selon l'avancement */
+/* code+0x295d90 : éloignement des rayons pairs (× xSize) selon l'avancement
+ * EN: code+0x295d90: spreading of the even rays (× xSize) according to progress */
 static const MTH_tdxReal AGO3_g_a10_xLightEvenDistance[AGO3_C_ulLightRaysTableSize] = {
     0.2807999849319458f, 0.43199998140335083f, 0.5831999778747559f, 0.6696000099182129f, 0.7128000259399414f,
     0.7343999743461609f, 0.7559999227523804f, 0.7559999227523804f, 0.7776000499725342f, 0.7776000499725342f};
-/* code+0x295db8 : idem pour les rayons impairs */
+/* code+0x295db8 : idem pour les rayons impairs | EN: code+0x295db8: same for the odd rays */
 static const MTH_tdxReal AGO3_g_a10_xLightOddDistance[AGO3_C_ulLightRaysTableSize] = {
     0.07200000435113907f, 0.1728000044822693f, 0.36000001430511475f, 0.4752000570297241f, 0.7056000232696533f,
     0.8495999574661255f, 0.9504001140594482f, 1.0080000162124634f, 1.0368001461029053f, 1.0224000215530396f};
-/* code+0x295de0 : UV (u1, v1, u2, v2) des 12 images de l'animation de la première série */
+/* code+0x295de0 : UV (u1, v1, u2, v2) des 12 images de l'animation de la première série
+ * EN: code+0x295de0: UV (u1, v1, u2, v2) of the 12 animation frames of the first series */
 static const MTH_tdxReal AGO3_g_a12_a4_xLightFrameUVs[AGO3_C_ulLightNbRays][4] = {
     {0.0f, 0.75f, 0.25f, 1.0f}, {0.25f, 0.75f, 0.5f, 1.0f}, {0.5f, 0.75f, 0.75f, 1.0f}, {0.75f, 0.75f, 1.0f, 1.0f},
     {0.0f, 0.5f, 0.25f, 0.75f}, {0.25f, 0.5f, 0.5f, 0.75f}, {0.5f, 0.5f, 0.75f, 0.75f}, {0.75f, 0.5f, 1.0f, 0.75f},
     {0.0f, 0.25f, 0.25f, 0.5f}, {0.25f, 0.25f, 0.5f, 0.5f}, {0.5f, 0.25f, 0.75f, 0.5f}, {0.75f, 0.25f, 1.0f, 0.5f}};
-/* code+0x295ea0 : UV des quatre groupes de la seconde série */
+/* code+0x295ea0 : UV des quatre groupes de la seconde série
+ * EN: code+0x295ea0: UVs of the four groups of the second series */
 static const MTH_tdxReal AGO3_g_a4_a4_xLightGroupUVs[4][4] = {
     {0.0f, 0.0f, 0.25f, 0.25f}, {0.25f, 0.0f, 0.5f, 0.25f}, {0.5f, 0.0f, 0.75f, 0.25f}, {0.75f, 0.0f, 1.0f, 0.25f}};
 
 /* Éloignement des rayons à l'avancement xProgress (temps / 0,75) : interpolation linéaire dans une table de 10
+ * points, × xSize
+ * EN: Spreading of the rays at progress xProgress (time / 0.75): linear interpolation in a table of 10
  * points, × xSize */
 static MTH_tdxReal AGO3_fn_xLightDistance(const MTH_tdxReal *p_xTable, MTH_tdxReal xProgress, MTH_tdxReal xSize)
 {
@@ -160,7 +193,10 @@ static MTH_tdxReal AGO3_fn_xLightDistance(const MTH_tdxReal *p_xTable, MTH_tdxRe
 
 /* 0x291b0 Process__19AGO3_LightExplosionFv : avance le temps (meurt à 1 s) ; première série : rayons placés sur
  * leur direction à une distance tirée des tables (pairs, impairs), qui grossissent, tournent (sens alterné) et
- * s'éteignent ; seconde série : rayons qui filent le long de leur direction et retombent ; image de l'animation */
+ * s'éteignent ; seconde série : rayons qui filent le long de leur direction et retombent ; image de l'animation
+ * EN: Process__19AGO3_LightExplosionFv: advances time (dies at 1 s); first series: rays placed on
+ * their direction at a distance taken from the tables (even, odd), growing, rotating (alternating direction) and
+ * fading; second series: rays that shoot along their direction and fall back; animation frame */
 void AGO3_LightExplosion_vProcess(void *p_vThis)
 {
     AGO3_tdstLightExplosion *p_stThis = (AGO3_tdstLightExplosion *)p_vThis;
@@ -181,14 +217,16 @@ void AGO3_LightExplosion_vProcess(void *p_vThis)
     }
 
     xProgress = xTime / AGO3_C_xLightCurveDuration;
-    /* au-delà de 0,75 s l'alpha devient négatif (le rayon reste dessiné, alpha ≠ 0) */
+    /* au-delà de 0,75 s l'alpha devient négatif (le rayon reste dessiné, alpha ≠ 0)
+     * EN: beyond 0.75 s alpha becomes negative (the ray remains drawn, alpha ≠ 0) */
     xAlpha2 = AGO3_C_xAlphaMax;
     if (!(xTime < AGO3_C_xLightFadeStart))
         xAlpha = xAlpha2 * ((AGO3_C_xLightCurveDuration - xTime) / AGO3_C_xLightFadeLength);
     else
         xAlpha = xAlpha2;
 
-    /* première série, rayons pairs puis impairs (sens de rotation alterné d'un rayon au suivant de même parité) */
+    /* première série, rayons pairs puis impairs (sens de rotation alterné d'un rayon au suivant de même parité)
+     * EN: first series, even rays then odd (rotation direction alternating from one ray to the next of same parity) */
     xDist = AGO3_fn_xLightDistance(AGO3_g_a10_xLightEvenDistance, xProgress, p_stThis->xSize);
     xGrowth = 1.0f + AGO3_C_xLightGrowth * xProgress;
     xSpin = AGO3_C_xLightSpin;
@@ -215,7 +253,7 @@ void AGO3_LightExplosion_vProcess(void *p_vThis)
         xSpin = xSpin * -1.0f;
     }
 
-    /* seconde série */
+    /* seconde série | EN: second series */
     if (xTime < AGO3_C_xLightRays2Start)
         xAlpha2 = 0.0f;
     else if (!(xTime < AGO3_C_xLightRays2FadeStart))
@@ -244,7 +282,10 @@ void AGO3_LightExplosion_vProcess(void *p_vThis)
 
 /* 0x29040 Display__19AGO3_LightExplosionFP27GLD_tdstViewportAttributes_ : rayons d'alpha non nul, première série
  * en sprites orientés (UV de l'image courante), seconde en sprites simples (UV de leur groupe) ; l'alpha global
- * n'est pas rétabli */
+ * n'est pas rétabli
+ * EN: Display__19AGO3_LightExplosionFP27GLD_tdstViewportAttributes_: rays of non-zero alpha, first series
+ * as oriented sprites (UVs of the current frame), second as simple sprites (UVs of their group); global alpha
+ * is not restored */
 void AGO3_LightExplosion_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *p_stVpt)
 {
     AGO3_tdstLightExplosion *p_stThis = (AGO3_tdstLightExplosion *)p_vThis;
@@ -273,27 +314,34 @@ void AGO3_LightExplosion_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *p_s
     }
 }
 
-/* ==== AGO3_SphericalRadiance : rayons en quadrilatères autour d'un point ================================== */
+/* ==== AGO3_SphericalRadiance : rayons en quadrilatères autour d'un point ==================================
+ * EN: ==== AGO3_SphericalRadiance: quadrilateral rays around a point =========================================== */
 
 #define AGO3_C_ulRadianceMaxRays 25
-#define AGO3_C_ulRadianceModeZero 0           /* ulMode : exposant 0, 0,5, 1, ou entier stCurve.xZ + 1 */
+#define AGO3_C_ulRadianceModeZero 0           /* ulMode : exposant 0, 0,5, 1, ou entier stCurve.xZ + 1
+                                               * EN: ulMode: exponent 0, 0.5, 1, or integer stCurve.xZ + 1 */
 #define AGO3_C_ulRadianceModeSqrt 1
 #define AGO3_C_ulRadianceModeLinear 2
 #define AGO3_C_ulRadianceModePower 3
-#define AGO3_C_xRadianceTimeScale 0.1f        /* vitesse de rotation des rayons */
+#define AGO3_C_xRadianceTimeScale 0.1f        /* vitesse de rotation des rayons | EN: ray rotation speed */
 #define AGO3_C_xRadianceSpeedA 0.9f
 #define AGO3_C_xRadianceSpeedB 0.8111199736595154f
-#define AGO3_C_xRadianceStepA 0.13539999723434448f /* décalage des paramètres d'un rayon au suivant */
+#define AGO3_C_xRadianceStepA 0.13539999723434448f /* décalage des paramètres d'un rayon au suivant
+                                                    * EN: parameter offset from one ray to the next */
 #define AGO3_C_xRadianceStepB 0.2320999950170517f
-#define AGO3_C_xRadianceWobble 0.03500000014901161f /* écart des deux bords du rayon */
-#define AGO3_C_xRadianceTwoPi 6.2829999923706055f   /* 2π arrondi (sic) pour les angles des rayons */
+#define AGO3_C_xRadianceWobble 0.03500000014901161f /* écart des deux bords du rayon
+                                                     * EN: spread of the two edges of the ray */
+#define AGO3_C_xRadianceTwoPi 6.2829999923706055f   /* 2π arrondi (sic) pour les angles des rayons
+                                                     * EN: 2π rounded (sic) for the ray angles */
 #define AGO3_C_xRadianceInvSqrt3 0.5773502588272095f
 #define AGO3_C_xRadianceFade1 1.0f
 #define AGO3_C_xRadianceFade2 0.1f
 
 typedef struct AGO3_tdstRadianceQuad {
-    MTH3D_tdstVector stOuter1;                /* +0x00 extrémité extérieure, premier bord */
-    MTH3D_tdstVector stOuter2;                /* +0x0c extrémité extérieure, second bord */
+    MTH3D_tdstVector stOuter1;                /* +0x00 extrémité extérieure, premier bord
+                                               * EN: +0x00 outer end, first edge */
+    MTH3D_tdstVector stOuter2;                /* +0x0c extrémité extérieure, second bord
+                                               * EN: +0x0c outer end, second edge */
     MTH3D_tdstVector stInner1;                /* +0x18 */
     MTH3D_tdstVector stInner2;                /* +0x24 */
 } AGO3_tdstRadianceQuad;
@@ -304,18 +352,30 @@ typedef struct AGO3_tdstSphericalRadiance {
     AGO3_tdstRadianceQuad a25_stQuads[AGO3_C_ulRadianceMaxRays]; /* +0x50 */
     ubiU8 aUnknown500[0x510 - 0x500];
     MTH3D_tdstVector stCurve;                 /* +0x510 (début, fin, exposant) de la courbe de V (AGO_g_a2_xIconUV2,
-                                                 sinon (0, 0, 1)) */
-    ubiU32 ulMode;                            /* +0x51c 0, 1, 2 selon l'exposant (0 ; 0,5 ; 1), sinon 3 */
-    MTH_tdxReal xElapsed;                     /* +0x520 temps écoulé (0 : première trame) */
-    MTH_tdxReal xRemaining;                   /* +0x524 durée de vie restante (AGO_g_xUnknown28cb4, sinon 1) */
-    MTH_tdxReal xInvDuration;                 /* +0x528 1 / durée de vie */
-    MTH_tdxReal xU;                           /* +0x52c U des quadrilatères (jamais écrit par ces méthodes) */
-    MTH_tdxReal xV;                           /* +0x530 V des quadrilatères, suit la courbe */
-    ubiU32 ulNbRays;                          /* +0x534 25 au plus */
-    MTH_tdxReal xInnerRadius;                 /* +0x538 (supposé : retranché du rayon pour les points intérieurs) */
+                                                 sinon (0, 0, 1))
+                                                 EN: +0x510 (start, end, exponent) of the V curve (AGO_g_a2_xIconUV2,
+                                                 otherwise (0, 0, 1)) */
+    ubiU32 ulMode;                            /* +0x51c 0, 1, 2 selon l'exposant (0 ; 0,5 ; 1), sinon 3
+                                               * EN: +0x51c 0, 1, 2 according to the exponent (0; 0.5; 1), otherwise
+                                               * 3 */
+    MTH_tdxReal xElapsed;                     /* +0x520 temps écoulé (0 : première trame)
+                                               * EN: +0x520 elapsed time (0: first frame) */
+    MTH_tdxReal xRemaining;                   /* +0x524 durée de vie restante (AGO_g_xUnknown28cb4, sinon 1)
+                                               * EN: +0x524 remaining lifetime (AGO_g_xUnknown28cb4, otherwise 1) */
+    MTH_tdxReal xInvDuration;                 /* +0x528 1 / durée de vie | EN: +0x528 1 / lifetime */
+    MTH_tdxReal xU;                           /* +0x52c U des quadrilatères (jamais écrit par ces méthodes)
+                                               * EN: +0x52c U of the quadrilaterals (never written by these methods) */
+    MTH_tdxReal xV;                           /* +0x530 V des quadrilatères, suit la courbe
+                                               * EN: +0x530 V of the quadrilaterals, follows the curve */
+    ubiU32 ulNbRays;                          /* +0x534 25 au plus | EN: +0x534 25 at most */
+    MTH_tdxReal xInnerRadius;                 /* +0x538 (supposé : retranché du rayon pour les points intérieurs)
+                                               * EN: +0x538 (assumed: subtracted from the radius for the inner
+                                               * points) */
     MTH_tdxReal xOuterRadius;                 /* +0x53c */
-    ubiU32 bCustomU1;                         /* +0x540 Z des directions rendu positif */
-    ubiU32 ulIndex;                           /* +0x544 rang dans AGO3_g_a10_ulSphericalRadianceHandles */
+    ubiU32 bCustomU1;                         /* +0x540 Z des directions rendu positif
+                                               * EN: +0x540 Z of the directions made positive */
+    ubiU32 ulIndex;                           /* +0x544 rang dans AGO3_g_a10_ulSphericalRadianceHandles
+                                               * EN: +0x544 rank in AGO3_g_a10_ulSphericalRadianceHandles */
 } AGO3_tdstSphericalRadiance;
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 R3_CHECK_OFFSET(AGO3_tdstSphericalRadiance, stCurve, 0x510);
@@ -325,7 +385,9 @@ _Static_assert(sizeof(AGO3_tdstSphericalRadiance) == 1352, "AGO3_tdstSphericalRa
 #endif
 
 /* Angle tiré de la partie fractionnaire de xParam (l'entier tronqué est reconverti comme non signé), en indice de
- * la table des cosinus */
+ * la table des cosinus
+ * EN: Angle drawn from the fractional part of xParam (the truncated integer is converted back as unsigned), as an
+ * index of the cosine table */
 static ubiS32 AGO3_fn_lRadianceAngle(MTH_tdxReal xParam)
 {
     MTH_tdxReal xAngle = (xParam - (MTH_tdxReal)(ubiU32)R3_FloatToS32(xParam)) * AGO3_C_xRadianceTwoPi;
@@ -333,7 +395,8 @@ static ubiS32 AGO3_fn_lRadianceAngle(MTH_tdxReal xParam)
     return R3_FloatToS32(AGO3_C_xCosTableScale * xAngle);
 }
 
-/* 0x24190 DesInit__22AGO3_SphericalRadianceFv : objet marqué mort et oublié de la table des rayonnements */
+/* 0x24190 DesInit__22AGO3_SphericalRadianceFv : objet marqué mort et oublié de la table des rayonnements
+ * EN: DesInit__22AGO3_SphericalRadianceFv: object marked dead and forgotten from the radiance table */
 void AGO3_SphericalRadiance_vDesInit(void *p_vThis)
 {
     AGO3_tdstSphericalRadiance *p_stThis = (AGO3_tdstSphericalRadiance *)p_vThis;
@@ -345,7 +408,11 @@ void AGO3_SphericalRadiance_vDesInit(void *p_vThis)
 /* 0x29d60 Process__22AGO3_SphericalRadianceFv : décompte la durée de vie, fait suivre à V la courbe
  * début + (fin - début) × avancement^exposant, puis place les quadrilatères des rayons : trois directions par
  * rayon tirées d'angles qui tournent avec l'heure, extrémités extérieures à xOuterRadius, points intérieurs
- * reculés le long de la troisième */
+ * reculés le long de la troisième
+ * EN: Process__22AGO3_SphericalRadianceFv: counts down the lifetime, makes V follow the curve
+ * start + (end - start) × progress^exponent, then places the quadrilaterals of the rays: three directions per
+ * ray drawn from angles that rotate with time, outer ends at xOuterRadius, inner points
+ * set back along the third */
 void AGO3_SphericalRadiance_vProcess(void *p_vThis)
 {
     AGO3_tdstSphericalRadiance *p_stThis = (AGO3_tdstSphericalRadiance *)p_vThis;
@@ -397,7 +464,8 @@ void AGO3_SphericalRadiance_vProcess(void *p_vThis)
     xRay = 0.0f;
     p_stQuad = p_stThis->a25_stQuads;
     for (i = 0; i < p_stThis->ulNbRays; i++) {
-        /* paramètres des deux bords du rayon et de leur milieu */
+        /* paramètres des deux bords du rayon et de leur milieu
+         * EN: parameters of the two edges of the ray and of their middle */
         lWobble = R3_FloatToS32(AGO3_C_xCosTableScale * (xT + xRay));
         xA = R3_FMA(AGO3_C_xRadianceStepA, xRay, xSpeedA);
         xB = R3_FMA(AGO3_C_xRadianceStepB, xRay, xSpeedB);
@@ -439,7 +507,9 @@ void AGO3_SphericalRadiance_vProcess(void *p_vThis)
 }
 
 /* 0x29c70 Display__22AGO3_SphericalRadianceFP27GLD_tdstViewportAttributes_ : quadrilatères des rayons, alpha
- * plein, UV (U, V) - (U + 1, V + 1) */
+ * plein, UV (U, V) - (U + 1, V + 1)
+ * EN: Display__22AGO3_SphericalRadianceFP27GLD_tdstViewportAttributes_: ray quadrilaterals, full
+ * alpha, UV (U, V) - (U + 1, V + 1) */
 void AGO3_SphericalRadiance_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *p_stVpt)
 {
     AGO3_tdstSphericalRadiance *p_stThis = (AGO3_tdstSphericalRadiance *)p_vThis;
@@ -455,41 +525,46 @@ void AGO3_SphericalRadiance_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *
     }
 }
 
-/* ==== AGO3_SwirlingBubbles : traînée de bulles qui tourbillonnent autour d'une direction ================== */
+/* ==== AGO3_SwirlingBubbles : traînée de bulles qui tourbillonnent autour d'une direction ==================
+ * EN: ==== AGO3_SwirlingBubbles: trail of bubbles swirling around a direction ================================== */
 
-#define AGO3_C_ulBubblesMax 512               /* file circulaire de bulles */
+#define AGO3_C_ulBubblesMax 512               /* file circulaire de bulles | EN: circular queue of bubbles */
 #define AGO3_C_ulBubblesMask 511u
-#define AGO3_C_ulBubblesFirstMask 0x200u      /* sic : masque de la tête quand une bulle meurt (511 voulu) */
-#define AGO3_C_xBubblesSpin 25.132741928100586f /* 8π : tours par seconde × 2π */
+#define AGO3_C_ulBubblesFirstMask 0x200u      /* sic : masque de la tête quand une bulle meurt (511 voulu)
+                                               * EN: sic: head mask when a bubble dies (511 intended) */
+#define AGO3_C_xBubblesSpin 25.132741928100586f /* 8π : tours par seconde × 2π | EN: 8π: turns per second × 2π */
 #define AGO3_C_xBubblesRadius 0.9f
-#define AGO3_C_xBubblesSizeMin 0.5f           /* taille 0,04 × (0,5 à 2) */
+#define AGO3_C_xBubblesSizeMin 0.5f           /* taille 0,04 × (0,5 à 2) | EN: size 0.04 × (0.5 to 2) */
 #define AGO3_C_xBubblesSizeRange 1.5f
 #define AGO3_C_xBubblesSizeScale 0.04f
-#define AGO3_C_xBubblesLife 1.0f              /* xLife à la naissance */
-#define AGO3_C_xBubblesDuration 10.0f         /* durée de vie en secondes */
-#define AGO3_C_xBubblesJitterMin -0.02f       /* bruit horizontal -0,02 à 0,02 */
+#define AGO3_C_xBubblesLife 1.0f              /* xLife à la naissance | EN: xLife at birth */
+#define AGO3_C_xBubblesDuration 10.0f         /* durée de vie en secondes | EN: lifetime in seconds */
+#define AGO3_C_xBubblesJitterMin -0.02f       /* bruit horizontal -0,02 à 0,02 | EN: horizontal noise -0.02 to 0.02 */
 #define AGO3_C_xBubblesJitterRange 0.04f
-#define AGO3_C_xBubblesRise 0.1f              /* montée proportionnelle à la taille */
+#define AGO3_C_xBubblesRise 0.1f              /* montée proportionnelle à la taille | EN: rise proportional to size */
 #define AGO3_C_ulBubblesSpriteFlags 1
 
 typedef struct AGO3_tdstBubble {
     MTH3D_tdstVector stPosition;              /* +0x00 */
-    MTH3D_tdstVector stSpeed;                 /* +0x0c -stDirection à la naissance */
+    MTH3D_tdstVector stSpeed;                 /* +0x0c -stDirection à la naissance | EN: +0x0c -stDirection at birth */
     MTH_tdxReal xSize;                        /* +0x18 */
-    MTH_tdxReal xLife;                        /* +0x1c 1 à la naissance, décroît : la bulle ralentit et monte */
+    MTH_tdxReal xLife;                        /* +0x1c 1 à la naissance, décroît : la bulle ralentit et monte
+                                               * EN: +0x1c 1 at birth, decreases: the bubble slows down and rises */
     MTH_tdxReal xTimeLeft;                    /* +0x20 */
 } AGO3_tdstBubble;
 
 typedef struct AGO3_tdstSwirlingBubbles {
     AGO3_tdstObject stPart;                   /* +0x00 */
-    MTH3D_tdstVector stDirection;             /* +0x20 p_stPos2 (axe du tourbillon) */
-    MTH3D_tdstVector stPrevPosition;          /* +0x2c position précédente */
-    MTH_tdxReal xAngle;                       /* +0x38 angle du tourbillon */
+    MTH3D_tdstVector stDirection;             /* +0x20 p_stPos2 (axe du tourbillon) | EN: +0x20 p_stPos2 (swirl axis) */
+    MTH3D_tdstVector stPrevPosition;          /* +0x2c position précédente | EN: +0x2c previous position */
+    MTH_tdxReal xAngle;                       /* +0x38 angle du tourbillon | EN: +0x38 swirl angle */
     ubiU32 ulNbBubbles;                       /* +0x3c */
-    ubiU32 ulNextBubble;                      /* +0x40 case de la prochaine bulle */
-    ubiU32 ulFirstBubble;                     /* +0x44 case de la plus ancienne */
-    ubiU32 bNewPosition;                      /* +0x48 1 à chaque Init : émettre cette trame */
-    ubiU32 bHasPosition;                      /* +0x4c position précédente valable */
+    ubiU32 ulNextBubble;                      /* +0x40 case de la prochaine bulle | EN: +0x40 slot of the next bubble */
+    ubiU32 ulFirstBubble;                     /* +0x44 case de la plus ancienne | EN: +0x44 slot of the oldest */
+    ubiU32 bNewPosition;                      /* +0x48 1 à chaque Init : émettre cette trame
+                                               * EN: +0x48 1 at each Init: emit this frame */
+    ubiU32 bHasPosition;                      /* +0x4c position précédente valable
+                                               * EN: +0x4c previous position valid */
     AGO3_tdstBubble a512_stBubbles[AGO3_C_ulBubblesMax]; /* +0x50 */
 } AGO3_tdstSwirlingBubbles;
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
@@ -497,7 +572,8 @@ R3_CHECK_OFFSET(AGO3_tdstSwirlingBubbles, a512_stBubbles, 0x50);
 _Static_assert(sizeof(AGO3_tdstSwirlingBubbles) == 18512, "AGO3_tdstSwirlingBubbles");
 #endif
 
-/* Bulle émise en p_stPoint, vitesse -stDirection, taille au hasard ; avance l'indice d'écriture */
+/* Bulle émise en p_stPoint, vitesse -stDirection, taille au hasard ; avance l'indice d'écriture
+ * EN: Bubble emitted at p_stPoint, velocity -stDirection, random size; advances the write index */
 static void AGO3_fn_vBubblesEmit(AGO3_tdstSwirlingBubbles *p_stThis, MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xZ)
 {
     AGO3_tdstBubble *p_stBubble = &p_stThis->a512_stBubbles[p_stThis->ulNextBubble];
@@ -520,7 +596,10 @@ static void AGO3_fn_vBubblesEmit(AGO3_tdstSwirlingBubbles *p_stThis, MTH_tdxReal
 
 /* 0x2a640 Process__20AGO3_SwirlingBubblesFv : si l'objet a été relancé cette trame, émet des paires de bulles
  * opposées autour de l'axe stDirection (le long du trajet depuis la position précédente, par sous-pas) en faisant
- * tourner l'angle ; puis fait vieillir les bulles (déplacement, bruit, montée), meurt quand il n'y en a plus */
+ * tourner l'angle ; puis fait vieillir les bulles (déplacement, bruit, montée), meurt quand il n'y en a plus
+ * EN: Process__20AGO3_SwirlingBubblesFv: if the object was relaunched this frame, emits pairs of opposite
+ * bubbles around the stDirection axis (along the path from the previous position, by substeps) while
+ * rotating the angle; then ages the bubbles (movement, noise, rise), dies when there are none left */
 void AGO3_SwirlingBubbles_vProcess(void *p_vThis)
 {
     AGO3_tdstSwirlingBubbles *p_stThis = (AGO3_tdstSwirlingBubbles *)p_vThis;
@@ -534,7 +613,8 @@ void AGO3_SwirlingBubbles_vProcess(void *p_vThis)
         stStep.xX = stStep.xY = stStep.xZ = 0.0f;
         xSpin = AGO3_C_xBubblesSpin * AGO_g_xFrameParam;
         if (p_stThis->bHasPosition != 0) {
-            /* 2 × (nombre de trames moteur écoulées) sous-pas entre la position précédente et la nouvelle */
+            /* 2 × (nombre de trames moteur écoulées) sous-pas entre la position précédente et la nouvelle
+             * EN: 2 × (number of engine frames elapsed) substeps between the previous position and the new one */
             ulNbSteps = (ubiU32)R3_FloatToS32(0.5f + AGO_g_xFrameParam / GAM_g_stEngineStructure.xFrameLength) << 1;
             xInv = 1.0f / (MTH_tdxReal)ulNbSteps;
             stStep.xX = xInv * (p_stThis->stPart.stPosition.xX - p_stThis->stPrevPosition.xX);
@@ -550,7 +630,8 @@ void AGO3_SwirlingBubbles_vProcess(void *p_vThis)
             stCur.xZ = p_stThis->stPart.stPosition.xZ;
             ulNbSteps = 1;
         }
-        /* place pour 4 bulles par sous-pas (2 seulement sont émises) : les plus anciennes sont oubliées */
+        /* place pour 4 bulles par sous-pas (2 seulement sont émises) : les plus anciennes sont oubliées
+         * EN: room for 4 bubbles per substep (only 2 are emitted): the oldest are forgotten */
         ulReserve = ulNbSteps << 2;
         if (p_stThis->ulNbBubbles + ulReserve >= AGO3_C_ulBubblesMax) {
             p_stThis->ulFirstBubble = (p_stThis->ulFirstBubble + ulReserve) & AGO3_C_ulBubblesMask;
@@ -559,7 +640,8 @@ void AGO3_SwirlingBubbles_vProcess(void *p_vThis)
         while (ulNbSteps-- != 0) {
             p_stThis->xAngle = p_stThis->xAngle + xSpin;
             p_stThis->xAngle = p_stThis->xAngle - (p_stThis->xAngle < AGO3_C_xTwoPi ? 0.0f : AGO3_C_xTwoPi);
-            /* repère (u, stDirection × u) perpendiculaire à l'axe, u horizontal */
+            /* repère (u, stDirection × u) perpendiculaire à l'axe, u horizontal
+             * EN: basis (u, stDirection × u) perpendicular to the axis, u horizontal */
             xMTY = -p_stThis->stDirection.xY;
             xUY = p_stThis->stDirection.xX;
             xUZ = 0.0f;
@@ -579,7 +661,10 @@ void AGO3_SwirlingBubbles_vProcess(void *p_vThis)
             AGO3_fn_vBubblesEmit(p_stThis, stCur.xX + xOffX, stCur.xY + xOffY, stCur.xZ + xOffZ);
             AGO3_fn_vBubblesEmit(p_stThis, stCur.xX + -xOffX, stCur.xY + -xOffY, stCur.xZ + -xOffZ);
             /* sic : ET bit à bit avec le nombre de sous-pas restants : la position n'avance qu'un sous-pas sur
-             * deux et ne parcourt que la moitié du trajet */
+             * deux et ne parcourt que la moitié du trajet
+             * EN: sic: bitwise AND with the number of remaining substeps: the position only advances one substep out
+             * of
+             * two and only covers half of the path */
             if ((p_stThis->bHasPosition & ulNbSteps) != 0) {
                 stCur.xX = stCur.xX + stStep.xX;
                 stCur.xY = stCur.xY + stStep.xY;
@@ -599,7 +684,9 @@ void AGO3_SwirlingBubbles_vProcess(void *p_vThis)
             p_stBubble->xTimeLeft = p_stBubble->xTimeLeft - AGO_g_xFrameParam;
             if (!(p_stBubble->xTimeLeft > 0.0f)) {
                 /* bulle morte : la tête de file avance (sic : masque 0x200 au lieu de 0x1ff, l'indice de tête
-                 * retombe à 0 ou vaut 512) */
+                 * retombe à 0 ou vaut 512)
+                 * EN: dead bubble: the queue head advances (sic: mask 0x200 instead of 0x1ff, the head index
+                 * falls back to 0 or equals 512) */
                 ulIndex = (ulIndex + 1) & AGO3_C_ulBubblesMask;
                 p_stThis->ulFirstBubble = (p_stThis->ulFirstBubble + 1) & AGO3_C_ulBubblesFirstMask;
                 p_stBubble = &p_stThis->a512_stBubbles[ulIndex];
@@ -631,7 +718,9 @@ void AGO3_SwirlingBubbles_vProcess(void *p_vThis)
 }
 
 /* 0x2a550 Display__20AGO3_SwirlingBubblesFP27GLD_tdstViewportAttributes_ : un sprite par bulle vivante, de la plus
- * ancienne à la plus récente (la première case n'est pas ramenée dans la file : voir le masque 0x200 de Process) */
+ * ancienne à la plus récente (la première case n'est pas ramenée dans la file : voir le masque 0x200 de Process)
+ * EN: Display__20AGO3_SwirlingBubblesFP27GLD_tdstViewportAttributes_: one sprite per living bubble, from the
+ * oldest to the most recent (the first slot is not brought back into the queue: see Process's 0x200 mask) */
 void AGO3_SwirlingBubbles_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *p_stVpt)
 {
     AGO3_tdstSwirlingBubbles *p_stThis = (AGO3_tdstSwirlingBubbles *)p_vThis;

@@ -17,6 +17,25 @@ un accès au réseau à la lecture).
 
 PDF : livre.html imprimé par Chrome sans interface (--headless, profil jetable dans un dossier temporaire),
 avec la mise en page d'impression de la feuille de style (A4, un chapitre par page). Voir README.md.
+
+EN: Assembles the book: the .md files of chapters/ -> livre.md (a single file, table of contents) -> livre.html.
+
+Standard library only. The chapters' Markdown is converted right here, with no dependency: headings
+(# to ####), paragraphs, **bold**, *italic*, `code`, links, images, fenced code blocks, quotes,
+bulleted and numbered lists (nested by indentation), pipe tables, rules (---), and raw HTML lines passed
+through as is (a line that starts with "<").
+
+Diagrams: those of the book are in ASCII (```text blocks) or SVG (figures/, drawn by
+figures/make_figures.py). A ```mermaid block is also accepted: it comes out as <pre class="mermaid">, readable
+as text; with --mermaid, the page loads the Mermaid script from a CDN and draws it (network access is then
+needed when reading).
+
+    python3 -I book/build.py              # livre.md + livre.html
+    python3 -I book/build.py --mermaid    # same, with the Mermaid script in the page
+    python3 -I book/build.py --pdf        # same, then livre.pdf (headless Chrome or Chromium)
+
+PDF: livre.html printed by headless Chrome (--headless, throwaway profile in a temporary directory),
+with the style sheet's print layout (A4, one chapter per page). See README.md.
 """
 import html
 import os
@@ -36,7 +55,8 @@ MERMAID_CDN = ("<script type=\"module\">import mermaid from "
 
 
 def ancre(texte):
-    """Identifiant d'ancre : minuscules sans accents, mots séparés par des tirets."""
+    """Identifiant d'ancre : minuscules sans accents, mots séparés par des tirets.
+    EN: Anchor id: lowercase without accents, words separated by hyphens."""
     t = unicodedata.normalize("NFKD", texte)
     t = "".join(c for c in t if not unicodedata.combining(c))
     t = re.sub(r"[`*_]", "", t.lower())
@@ -48,7 +68,8 @@ def esc(t):
 
 
 def en_ligne(t):
-    """Balisage en ligne sur un texte déjà échappé ; le code est mis à l'abri d'abord."""
+    """Balisage en ligne sur un texte déjà échappé ; le code est mis à l'abri d'abord.
+    EN: Inline markup on already escaped text; code is set aside first."""
     codes = []
 
     def garde(m):
@@ -68,7 +89,8 @@ RE_ELEMENT = re.compile(r"^(\s*)([-*]|\d+\.)\s+(.*)$")
 
 
 def liste(lignes, i):
-    """Lit une liste (imbriquée par l'indentation) à partir de la ligne i ; rend (html, ligne suivante)."""
+    """Lit une liste (imbriquée par l'indentation) à partir de la ligne i ; rend (html, ligne suivante).
+    EN: Reads a list (nested by indentation) from line i; returns (html, next line)."""
     m = RE_ELEMENT.match(lignes[i])
     retrait = len(m.group(1))
     balise = "ol" if m.group(2)[0].isdigit() else "ul"
@@ -239,7 +261,8 @@ def lire_chapitres():
 
 
 def titres_un(md):
-    """Titres de niveau 1 et parties, hors des blocs de code : [(niveau, texte, ancre)]."""
+    """Titres de niveau 1 et parties, hors des blocs de code : [(niveau, texte, ancre)].
+    EN: Level 1 headings and parts, outside code blocks: [(level, text, anchor)]."""
     res, dans_code = [], False
     for ln in md.split("\n"):
         s = ln.strip()
@@ -269,6 +292,7 @@ def main():
     entrees = [e for e in titres_un(md) if e[1] not in (TITRE, "Table des matières")]
 
     # livre.md : table des matières en Markdown (liens vers les ancres des titres)
+    # EN: livre.md: table of contents in Markdown (links to the heading anchors)
     tdm_md = ["# Table des matières", ""]
     dans_partie = False
     for niveau, texte, ident in entrees:
@@ -278,6 +302,7 @@ def main():
         else:
             tdm_md.append("%s- [%s](#%s)" % ("  " if dans_partie else "", texte.replace("`", ""), ident))
     # une ancre explicite devant chaque titre de niveau 1 : les liens marchent quel que soit le lecteur de Markdown
+    # EN: an explicit anchor before each level 1 heading: links work whatever the Markdown reader
     lignes, dans_code = [], False
     for ln in md.split("\n"):
         if ln.strip().startswith("```"):
@@ -293,6 +318,7 @@ def main():
     print("écrit livre.md")
 
     # livre.html : la table des matières est refaite en HTML
+    # EN: livre.html: the table of contents is rebuilt in HTML
     corps, _ = md_vers_html(md)
     tdm = ['<div class="tdm"><h1 id="table-des-matieres">Table des matières</h1><ul>']
     for niveau, texte, ident in entrees:
@@ -324,7 +350,10 @@ NAVIGATEURS = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 
 def faire_pdf():
     """livre.html -> livre.pdf par un Chrome sans interface, avec un profil jetable (le profil de l'utilisateur
-    n'est jamais ouvert)."""
+    n'est jamais ouvert).
+
+    EN: livre.html -> livre.pdf with headless Chrome, using a throwaway profile (the user's profile is never
+    opened)."""
     exe = next((n for n in NAVIGATEURS if os.path.exists(n) or shutil.which(n)), None)
     if exe is None:
         sys.exit("pas de Chrome ni de Chromium : imprimer livre.html depuis un navigateur (voir README.md)")

@@ -1,13 +1,15 @@
 /*
  * divers.c — petites fonctions du jeu : table des sinus en virgule fixe, tri des données de morphing, langue
  * lue dans Ubi.ini, taille d'un fichier de protection, réinitialisation des acteurs au changement de secteur.
+ * EN: divers.c — small game functions: fixed-point sine table, sorting of morphing data, language
+ * read from Ubi.ini, size of a protection file, reinitialization of actors on sector change.
  */
 #include "ai_engine.h"
 #include "../platform/r3_port.h"
 #include "../gam/gam.h"
 #include "../mc/mc.h"
 
-#define C_lSinTabSize 8192                    /* entrées pour un tour */
+#define C_lSinTabSize 8192                    /* entrées pour un tour | EN: entries for one turn */
 #define C_xTwoPi 6.2831854820251465f
 #define C_xSinScale 32767.0f
 #define C_xHalf 0.5f
@@ -21,7 +23,8 @@ extern ubiS16 GAM_g_a_wSinTab[C_lSinTabSize];
 extern R3_FILE *GAM_g_p_stProtectionFile;
 extern ubiS32 GAM_g_lProtectionValue;
 
-/* 0x18aa30 — table des sinus : 8192 valeurs sur 16 bits (32767 * sin), arrondies au plus proche */
+/* 0x18aa30 — table des sinus : 8192 valeurs sur 16 bits (32767 * sin), arrondies au plus proche
+ * EN: sine table: 8192 16-bit values (32767 * sin), rounded to nearest */
 void fn_v_InitSinTab(void)
 {
     ubiS32 i;
@@ -37,13 +40,15 @@ void fn_v_InitSinTab(void)
     }
 }
 
-/* Données de morphing triées par canal puis par indice (vue partielle) */
+/* Données de morphing triées par canal puis par indice (vue partielle)
+ * EN: Morphing data sorted by channel then by index (partial view) */
 typedef struct stMorphData {
     ubiU16 uwChannel;                         /* +0x00 */
     ubiU16 uwIndex;                           /* +0x02 */
 } stMorphData;
 
-/* 0x1947b0 — comparaison pour qsort : canal puis indice, croissants */
+/* 0x1947b0 — comparaison pour qsort : canal puis indice, croissants
+ * EN: comparison for qsort: channel then index, ascending */
 int fn_iCompareMorphData(stMorphData *p_stA, stMorphData *p_stB)
 {
     if (p_stA->uwChannel < p_stB->uwChannel)
@@ -55,7 +60,8 @@ int fn_iCompareMorphData(stMorphData *p_stA, stMorphData *p_stB)
     return p_stA->uwIndex > p_stB->uwIndex;
 }
 
-/* 0x15e5f0 — lit la langue dans Ubi.ini (résultat inutilisé) ; rend toujours 0 */
+/* 0x15e5f0 — lit la langue dans Ubi.ini (résultat inutilisé) ; rend toujours 0
+ * EN: reads the language from Ubi.ini (result unused); always returns 0 */
 int fn_TestTheCDLabel(void)
 {
     char szLanguage[C_ulLanguageSize + 1];
@@ -67,12 +73,14 @@ int fn_TestTheCDLabel(void)
     return 0;
 }
 
-/* ---- Protection contre la copie (supposé) : noms de fichiers brouillés (±1 par caractère) ---------------- */
+/* ---- Protection contre la copie (supposé) : noms de fichiers brouillés (±1 par caractère) ----------------
+ * EN: ---- Copy protection (assumed): scrambled file names (±1 per character) ------------------------------- */
 
-/* Entrée de la table des valeurs attendues (8 octets) */
+/* Entrée de la table des valeurs attendues (8 octets) | EN: Entry of the expected values table (8 bytes) */
 typedef struct tdstProtectionEntry {
     ubiS32 lUnknown00;
-    ubiS32 lValue;                            /* +0x04 taille attendue du fichier (supposé) */
+    ubiS32 lValue;                            /* +0x04 taille attendue du fichier (supposé)
+                                               * EN: +0x04 expected file size (assumed) */
 } tdstProtectionEntry;
 
 #define C_ulProtectionNameSize 255
@@ -81,10 +89,13 @@ typedef struct tdstProtectionEntry {
 extern char GAM_g_szProtectionName[];
 extern tdstProtectionEntry GAM_g_a_stProtectionTable[10];
 extern ubiS32 GAM_g_lProtectionExpected;
-extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé) */
+extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé)
+                                        * EN: root directory of the game or CD (string; assumed) */
 
 /* Brouille ou débrouille une chaîne en place : -1 sur les rangs pairs, +1 sur les impairs (involution à un
- * décalage près : l'original l'applique dans les deux sens) */
+ * décalage près : l'original l'applique dans les deux sens)
+ * EN: Scrambles or unscrambles a string in place: -1 on even positions, +1 on odd ones (involution up to
+ * an offset: the original applies it in both directions) */
 static void fn_vScrambleName(char *szName)
 {
     ubiS32 i;
@@ -98,7 +109,9 @@ static void fn_vScrambleName(char *szName)
 }
 
 /* 0x15e3a0 — choisit au hasard un fichier du CD (selon l'étiquette du disque) et la taille attendue ; 0 si le
- * disque n'est pas reconnu (rend une valeur malgré son « v ») */
+ * disque n'est pas reconnu (rend une valeur malgré son « v »)
+ * EN: picks a file of the CD at random (according to the disc label) and the expected size; 0 if the
+ * disc is not recognized (returns a value despite its "v") */
 ubiS32 fn_vNomALaCon(void)
 {
     char *szLabel = GAM_GetCDLabel();
@@ -157,7 +170,8 @@ ubiS32 fn_vNomALaCon(void)
     return 1;
 }
 
-/* 0x15e230 — débrouille le nom et ouvre le fichier (sinon dans le répertoire du jeu), puis efface le nom */
+/* 0x15e230 — débrouille le nom et ouvre le fichier (sinon dans le répertoire du jeu), puis efface le nom
+ * EN: unscrambles the name and opens the file (otherwise in the game directory), then erases the name */
 void fn_vNomALaCon2(void)
 {
     char szName[C_ulProtectionNameSize + 1];
@@ -176,7 +190,9 @@ void fn_vNomALaCon2(void)
 }
 
 /* 0x15e180 — taille du fichier ouvert par fn_vNomALaCon2, qui est fermé ; rendue et gardée dans
- * GAM_g_lProtectionValue (rend une valeur malgré son « v ») */
+ * GAM_g_lProtectionValue (rend une valeur malgré son « v »)
+ * EN: size of the file opened by fn_vNomALaCon2, which is closed; returned and kept in
+ * GAM_g_lProtectionValue (returns a value despite its "v") */
 ubiS32 fn_vNomALaCon3(void)
 {
     if (GAM_g_p_stProtectionFile != NULL) {
@@ -189,7 +205,8 @@ ubiS32 fn_vNomALaCon3(void)
     return GAM_g_lProtectionValue;
 }
 
-/* Liste des secteurs en interaction d'activité d'un secteur (SECT_tdstSector.stListOfSectorsInActivity…) */
+/* Liste des secteurs en interaction d'activité d'un secteur (SECT_tdstSector.stListOfSectorsInActivity…)
+ * EN: List of the sectors in activity interaction of a sector (SECT_tdstSector.stListOfSectorsInActivity…) */
 typedef struct tdstActivityInteractionNode {
     HIE_tdstSuperObject *hSector;             /* +0x00 */
     struct tdstActivityInteractionNode *hNextBrother; /* +0x04 */
@@ -206,7 +223,8 @@ typedef struct tdstActivityInteractionList {
 
 void fn_vReInitActorsWhenSectorBecomesActive(HIE_tdstSuperObject *hSector);
 
-/* Le secteur hSector est-il dans la liste d'activité de hOwner ? (toute la liste est parcourue) */
+/* Le secteur hSector est-il dans la liste d'activité de hOwner ? (toute la liste est parcourue)
+ * EN: Is sector hSector in the activity list of hOwner? (the whole list is traversed) */
 static ubiU8 fn_bIsInActivityList(HIE_tdstSuperObject *hOwner, HIE_tdstSuperObject *hSector)
 {
     tdstActivityInteractionList *p_stList = M_p_stActivityList(hOwner);
@@ -224,7 +242,10 @@ static ubiU8 fn_bIsInActivityList(HIE_tdstSuperObject *hOwner, HIE_tdstSuperObje
 
 /* 0x1b3a80 — changement de secteur du joueur : réinitialise les acteurs des secteurs d'activité de l'ancien
  * secteur qui ne sont ni le nouveau ni dans ses secteurs d'activité, puis l'ancien s'il n'est pas dans ceux du
- * nouveau */
+ * nouveau
+ * EN: change of the player's sector: reinitializes the actors of the activity sectors of the old
+ * sector that are neither the new one nor in its activity sectors, then the old one if it is not in those of
+ * the new one */
 void fn_vInitObjectsWhenPlayerChangeSector(HIE_tdstSuperObject *hPlayer, HIE_tdstSuperObject *hOldSector,
                                            HIE_tdstSuperObject *hNewSector)
 {
@@ -241,7 +262,8 @@ void fn_vInitObjectsWhenPlayerChangeSector(HIE_tdstSuperObject *hPlayer, HIE_tds
             bFound = 1;
         else
             bFound = fn_bIsInActivityList(hNewSector, hSector);
-        if (!bFound)                       /* bf eq après clrlwi. : appel quand le secteur n'a PAS été trouvé */
+        if (!bFound)                       /* bf eq après clrlwi. : appel quand le secteur n'a PAS été trouvé
+                                            * EN: bf eq after clrlwi.: called when the sector was NOT found */
             fn_vReInitActorsWhenSectorBecomesActive(hSector);
         hNode = hNode->hNextBrother;
     }
@@ -249,18 +271,23 @@ void fn_vInitObjectsWhenPlayerChangeSector(HIE_tdstSuperObject *hPlayer, HIE_tds
         fn_vReInitActorsWhenSectorBecomesActive(hOldSector);
 }
 
-/* ---- Hiérarchie dynamique ------------------------------------------------------------------------------ */
+/* ---- Hiérarchie dynamique ------------------------------------------------------------------------------
+ * EN: ---- Dynamic hierarchy --------------------------------------------------------------------------------- */
 
-#define C_ulPersoTypeDivers 2                 /* HIE_tdstSuperObject.ulTypeOfLinkedObject d'un perso */
+#define C_ulPersoTypeDivers 2                 /* HIE_tdstSuperObject.ulTypeOfLinkedObject d'un perso
+                                               * EN: HIE_tdstSuperObject.ulTypeOfLinkedObject of a character */
 
 extern HIE_tdstSuperObject *GAM_g_hDynamicWorld;
 extern HIE_tdstSuperObject *GAM_g_hInactiveDynamicWorld;
 HIE_tdstSuperObject *MC_fn_hGetCharacterInMainCharacterNode(tdstNodeMainCharacter *p_stNode);
 
-#define C_lStaticHierarchyDrawMask ((ubiS32)0xee7fffff) /* bits ajoutés au masque d'affichage (supposé) */
+#define C_lStaticHierarchyDrawMask ((ubiS32)0xee7fffff) /* bits ajoutés au masque d'affichage (supposé)
+                                                         * EN: bits added to the display mask (assumed) */
 
 /* 0x1a3f30 — ajoute les bits du masque d'affichage à tout le sous-arbre (l'original appelle les accesseurs de
- * HIE au-delà de quelques niveaux d'appels en ligne : même effet) */
+ * HIE au-delà de quelques niveaux d'appels en ligne : même effet)
+ * EN: adds the bits of the display mask to the whole subtree (the original calls the HIE accessors
+ * beyond a few levels of inline calls: same effect) */
 void fn_vReinitTheStaticHierarchie(HIE_tdstSuperObject *hSO)
 {
     HIE_tdstSuperObject *hChild;
@@ -270,7 +297,8 @@ void fn_vReinitTheStaticHierarchie(HIE_tdstSuperObject *hSO)
         fn_vReinitTheStaticHierarchie(hChild);
 }
 
-/* Rattache à hNewFather les persos fils de hFather (sans fils en premier) */
+/* Rattache à hNewFather les persos fils de hFather (sans fils en premier)
+ * EN: Attaches to hNewFather the characters that are children of hFather (childless ones first) */
 static void fn_vMovePersoChildren(HIE_tdstSuperObject *hFather, HIE_tdstSuperObject *hNewFather)
 {
     HIE_tdstSuperObject *hChild = hFather->hFirstElement;
@@ -285,7 +313,9 @@ static void fn_vMovePersoChildren(HIE_tdstSuperObject *hFather, HIE_tdstSuperObj
 }
 
 /* Défait les liens père-fils des persos plates-formes de hWorld ; s'arrête au premier perso qui n'est pas une
- * plate-forme */
+ * plate-forme
+ * EN: Undoes the parent-child links of the platform characters of hWorld; stops at the first character that is not
+ * a platform */
 static void fn_vDestructFatherSonLinksInWorld(HIE_tdstSuperObject *hWorld)
 {
     HIE_tdstSuperObject *hSO = hWorld->hFirstElement;
@@ -303,7 +333,9 @@ static void fn_vDestructFatherSonLinksInWorld(HIE_tdstSuperObject *hWorld)
 }
 
 /* 0x1ace80 — les persos fils du personnage principal et des plates-formes redeviennent fils du monde
- * dynamique (ou du monde dynamique inactif) */
+ * dynamique (ou du monde dynamique inactif)
+ * EN: the characters that are children of the main character and of platforms become children of the
+ * dynamic world (or of the inactive dynamic world) again */
 void fn_vDestructAllFatherSonLinks(void)
 {
     HIE_tdstSuperObject *hSO;

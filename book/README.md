@@ -1,7 +1,7 @@
 # Le moteur de Rayman 3, lu et reconstruit — le livre
 
 Un livre pour développeurs, en français, sur le moteur de *Rayman 3* dans sa version Mac 1.0.2 (PowerPC), et sur
-le projet `recomp/` qui l'a décompilé fonction par fonction puis porté en natif. Il se lit **dans l'ordre**, de la
+le projet rayman3-source-port qui l'a décompilé fonction par fonction puis porté en natif. Il se lit **dans l'ordre**, de la
 première page à la dernière : chaque chapitre s'appuie sur les précédents, explique les mécanismes par des schémas
 et des comparaisons (Unity, OpenGL, Vulkan), et garde peu de chiffres, seulement ceux qui portent une idée.
 
@@ -17,7 +17,7 @@ et des comparaisons (Unity, OpenGL, Vulkan), et garde peu de chiffres, seulement
 
 - Le **manuel** (`../manual/`), rédigé en parallèle, est l'ouvrage de référence : on l'ouvre avec une question
   précise. Ce livre est le compagnon qu'on lit avant, d'un bout à l'autre.
-- La **documentation** (`../docs/`, et `../README.md`) porte les constats et leurs preuves. Le livre en est un
+- La **documentation** (`../docs/`, et `../docs/decompilation.md`) porte les constats et leurs preuves. Le livre en est un
   récit **dérivé** : en cas de désaccord, **`docs/` a raison**, et le livre n'est **jamais** cité comme preuve.
   Quand un document dit d'une chose qu'elle est « supposée » ou « à vérifier », le livre le dit aussi.
 - Contrairement au manuel, le livre est un **brouillon** qu'on modifie normalement : quand un constat change dans

@@ -1,5 +1,6 @@
 /*
  * functions4.c — fonctions de l'IA (suite) : points de vie, calculs sur les réels et les entiers, repères.
+ * EN: functions4.c — AI functions (continued): hit points, computations on floats and integers, frames.
  */
 #include "ai_fn1.h"
 
@@ -17,7 +18,7 @@ static void fn_vSetReal(tdstGetSetParam *p_stParam, MTH_tdxReal xValue)
     p_stParam->eType = AI_C_eGetSetTypeReal;
 }
 
-/* Valeur entière d'un paramètre : un réel est tronqué */
+/* Valeur entière d'un paramètre : un réel est tronqué | EN: Integer value of a parameter: a float is truncated */
 static ubiS32 fn_lGetParamAsInteger(tdstGetSetParam *p_stParam)
 {
     if (p_stParam->eType == AI_C_eGetSetTypeReal)
@@ -25,7 +26,7 @@ static ubiS32 fn_lGetParamAsInteger(tdstGetSetParam *p_stParam)
     return p_stParam->uParam.lValue;
 }
 
-/* Valeur réelle d'un paramètre : un entier est converti */
+/* Valeur réelle d'un paramètre : un entier est converti | EN: Float value of a parameter: an integer is converted */
 static MTH_tdxReal fn_xGetParamAsReal(tdstGetSetParam *p_stParam)
 {
     if (p_stParam->eType == AI_C_eGetSetTypeReal)
@@ -34,7 +35,9 @@ static MTH_tdxReal fn_xGetParamAsReal(tdstGetSetParam *p_stParam)
 }
 
 /* 0x3bc20 — points de vie du perso donné : lecture (46), ajout (47), retrait (48) ; maximum : lecture (49),
- * ajout (50), retrait (51). Rend la nouvelle valeur. */
+ * ajout (50), retrait (51). Rend la nouvelle valeur.
+ * EN: hit points of the given character: read (46), add (47), remove (48); maximum: read (49),
+ * add (50), remove (51). Returns the new value. */
 tdstNodeInterpret *fn_p_stHitPointsAndHitPointsMaxFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                            tdstGetSetParam *p_stParam)
 {
@@ -77,7 +80,8 @@ tdstNodeInterpret *fn_p_stHitPointsAndHitPointsMaxFunction(HIE_tdstSuperObject *
     return p_stNode;
 }
 
-/* 0x3be90 — c + (a - c) * b^n, n = durée de la trame / (1000 * échelle de temps) arrondie (1 à 5 ; sinon 6) */
+/* 0x3be90 — c + (a - c) * b^n, n = durée de la trame / (1000 * échelle de temps) arrondie (1 à 5 ; sinon 6)
+ * EN: c + (a - c) * b^n, n = frame duration / (1000 * time scale) rounded (1 to 5; otherwise 6) */
 tdstNodeInterpret *fn_p_stRealFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                        tdstGetSetParam *p_stParam)
 {
@@ -90,7 +94,8 @@ tdstNodeInterpret *fn_p_stRealFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     xB = fn_xGetParamAsReal(p_stParam);
     p_stNode = fn_p_stEvalTree(hSO, p_stNode, p_stParam);
     xC = fn_xGetParamAsReal(p_stParam);
-    /* fdivs d'un entier non signé (en double) par un réel : une seule division, arrondie en simple */
+    /* fdivs d'un entier non signé (en double) par un réel : une seule division, arrondie en simple
+     * EN: fdivs of an unsigned integer (in double) by a float: a single division, rounded to single */
     lExponent = R3_FloatToS32(0.5f + (MTH_tdxReal)((double)GAM_g_stEngineStructure.ulUsefulDeltaTime
                                                     / (double)(1000.0f * GAM_g_stEngineStructure.xFrameLength)));
     switch (lExponent) {
@@ -106,7 +111,8 @@ tdstNodeInterpret *fn_p_stRealFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     return p_stNode;
 }
 
-/* 0x3c7b0 — vecteur donné ramené dans le repère du perso (rotation inverse de sa matrice globale) */
+/* 0x3c7b0 — vecteur donné ramené dans le repère du perso (rotation inverse de sa matrice globale)
+ * EN: given vector brought into the frame of the character (inverse rotation of its global matrix) */
 tdstNodeInterpret *fn_p_stGlobalToLocal(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                         tdstGetSetParam *p_stParam)
 {
@@ -120,7 +126,8 @@ tdstNodeInterpret *fn_p_stGlobalToLocal(HIE_tdstSuperObject *hSO, tdstNodeInterp
     return p_stNode;
 }
 
-/* 0x3c930 — vecteur donné du repère du perso vers le repère global (rotation de sa matrice globale) */
+/* 0x3c930 — vecteur donné du repère du perso vers le repère global (rotation de sa matrice globale)
+ * EN: given vector from the character frame to the global frame (rotation of its global matrix) */
 tdstNodeInterpret *fn_p_stLocalToGlobal(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                         tdstGetSetParam *p_stParam)
 {
@@ -133,7 +140,7 @@ tdstNodeInterpret *fn_p_stLocalToGlobal(HIE_tdstSuperObject *hSO, tdstNodeInterp
     return p_stNode;
 }
 
-/* 0x3cef0 — valeur absolue (bit de signe effacé) */
+/* 0x3cef0 — valeur absolue (bit de signe effacé) | EN: absolute value (sign bit cleared) */
 tdstNodeInterpret *fn_p_stMathAbsoluteValue(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                             tdstGetSetParam *p_stParam)
 {
@@ -142,7 +149,8 @@ tdstNodeInterpret *fn_p_stMathAbsoluteValue(HIE_tdstSuperObject *hSO, tdstNodeIn
     return p_stNode;
 }
 
-/* 0x3cff0 — entier : tirage aléatoire entre les deux valeurs (23), sinon la valeur elle-même */
+/* 0x3cff0 — entier : tirage aléatoire entre les deux valeurs (23), sinon la valeur elle-même
+ * EN: integer: random draw between the two values (23), otherwise the value itself */
 tdstNodeInterpret *fn_p_stMathFunctionInt(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                           tdstGetSetParam *p_stParam)
 {
@@ -163,7 +171,10 @@ tdstNodeInterpret *fn_p_stMathFunctionInt(HIE_tdstSuperObject *hSO, tdstNodeInte
 
 /* 0x3d140 — réel conditionnel : selon la comparaison des deux premiers arguments (< 39, > 40, == 41, <= 42,
  * >= 43 ; <= et >= calculés comme « non > » et « non < ») ou selon l'octet bas du premier (44), rend le
- * troisième argument (le quatrième est sauté) ou le quatrième (le troisième est sauté) */
+ * troisième argument (le quatrième est sauté) ou le quatrième (le troisième est sauté)
+ * EN: conditional float: according to the comparison of the first two arguments (< 39, > 40, == 41, <= 42,
+ * >= 43; <= and >= computed as "not >" and "not <") or according to the low byte of the first (44), returns the
+ * third argument (the fourth is skipped) or the fourth (the third is skipped) */
 tdstNodeInterpret *fn_p_stMathTernarReal(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                          tdstGetSetParam *p_stParam)
 {

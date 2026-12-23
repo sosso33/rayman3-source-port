@@ -3,6 +3,11 @@
  * trame par les procédures fn_p_…Mode : visée latérale bloquée (fn_StrafeLockMode), dos (fn_BackMode), Mario
  * (fn_MarioMode).
  * Globales : src/cam/globals.tsv.
+ *
+ * EN: cam_shooter_modes.c — modes of the "shooter" camera (CAM_Shooter: src/ai_interp/cam_shooter.h) called
+ * each frame by the fn_p_…Mode procedures: strafe lock (fn_StrafeLockMode), back (fn_BackMode), Mario
+ * (fn_MarioMode).
+ * Globals: src/cam/globals.tsv.
  */
 #include "../ai_interp/cam_shooter.h"
 #include "../gam/gam_engine_struct.h"
@@ -36,17 +41,20 @@ MTH_tdxReal fn_xAngleVectorVertical(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p
 MTH_tdxReal fn_xAngleVectorXOY(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB);
 
 extern MTH3D_tdstVector CSH_g_stUpAxis;
-extern MTH3D_tdstVector AI_g_stCollideRayNormal;   /* point touché par fn_CollisionRayCast (nul : rien) */
-extern void *AI_g_ulCollideRayResultA;             /* matériau touché (supposé) */
+extern MTH3D_tdstVector AI_g_stCollideRayNormal;   /* point touché par fn_CollisionRayCast (nul : rien)
+                                                    * EN: point hit by fn_CollisionRayCast (null: nothing) */
+extern void *AI_g_ulCollideRayResultA;             /* matériau touché (supposé) | EN: hit material (assumed) */
 extern ubiS32 CSH_g_lJoyX, CSH_g_lJoyY, CSH_g_lJoy2X, CSH_g_lJoy2Y;
 extern ubiS32 CSH_g_bJoyXActive, CSH_g_bJoyYActive, CSH_g_bJoy2XActive, CSH_g_bJoy2YActive;
 
-/* Résultats des modes */
+/* Résultats des modes | EN: Results of the modes */
 #define CSH_C_lModeDone 0
 #define CSH_C_lModeInactive 2
 
 /* Procédures de paramètres de la caméra (fn_ChangeCameraRealParameter : 572 + rang du champ réel de
- * tdstInternalStructurCineinfo, src/cam/cam.c ; fn_ChangeCameraVectorParameter : 570 et 571) */
+ * tdstInternalStructurCineinfo, src/cam/cam.c ; fn_ChangeCameraVectorParameter : 570 et 571)
+ * EN: Camera parameter procedures (fn_ChangeCameraRealParameter: 572 + rank of the float field of
+ * tdstInternalStructurCineinfo, src/cam/cam.c; fn_ChangeCameraVectorParameter: 570 and 571) */
 #define CSH_C_eProcShiftTarget 570
 #define CSH_C_eProcShiftPos 571
 #define CSH_C_eProcDistMin 572
@@ -58,15 +66,20 @@ extern ubiS32 CSH_g_bJoyXActive, CSH_g_bJoyYActive, CSH_g_bJoy2XActive, CSH_g_bJ
 #define CSH_C_eProcAngSpeed 583
 #define CSH_C_eProcTgtSpeed 586
 
-#define CSH_C_lDeadZone 25                 /* zone morte des axes des joysticks */
-#define CSH_C_xJoyRange 75.0f              /* course utile au-delà de la zone morte */
+#define CSH_C_lDeadZone 25                 /* zone morte des axes des joysticks | EN: dead zone of the stick axes */
+#define CSH_C_xJoyRange 75.0f              /* course utile au-delà de la zone morte
+                                            * EN: useful range beyond the dead zone */
 #define CSH_C_dJoyAngleFactor 0.45
-#define CSH_C_xResetDistance 1.0f          /* hTarget à moins de cette distance de la variable [4][1] : réinitialisation */
+#define CSH_C_xResetDistance 1.0f          /* hTarget à moins de cette distance de la variable [4][1] : réinitialisation
+                                            * EN: hTarget less than this distance from variable [4][1]:
+                                            * reinitialization */
 #define CSH_C_xStrafeHeight (-0.8f)
 #define CSH_C_xStrafeHeightFactor 1.2f
 #define CSH_C_xThetaOffset 0.15000000596046448f
-#define CSH_C_dMinAngleStep 0.001          /* pas d'angle minimal par ms (supposé) */
-#define CSH_C_xAimHeight 1.0f              /* hauteur de la visée au-dessus des persos */
+#define CSH_C_dMinAngleStep 0.001          /* pas d'angle minimal par ms (supposé)
+                                            * EN: minimum angle step per ms (assumed) */
+#define CSH_C_xAimHeight 1.0f              /* hauteur de la visée au-dessus des persos
+                                            * EN: height of the aim above the characters */
 #define CSH_C_xSightDistance 5.0f
 #define CSH_C_xViewportMin (-5.0f)
 #define CSH_C_xViewportMax 105.0f
@@ -84,7 +97,7 @@ extern ubiS32 CSH_g_bJoyXActive, CSH_g_bJoyYActive, CSH_g_bJoy2XActive, CSH_g_bJ
 #define CSH_C_xTurnMinSpeed 6.0f
 #define CSH_C_ulAgoParticleAim 50
 
-/* Drapeaux (uwIAFlags / uwDNMFlags) touchés ici */
+/* Drapeaux (uwIAFlags / uwDNMFlags) touchés ici | EN: Flags (uwIAFlags / uwDNMFlags) touched here */
 #define CSH_C_uwIAFlagForceRefAxis 0x4000u
 #define CSH_C_uwIAFlag80 0x0080u
 #define CSH_C_uwDNMFlag04 0x0004u
@@ -92,7 +105,8 @@ extern ubiS32 CSH_g_bJoyXActive, CSH_g_bJoyYActive, CSH_g_bJoy2XActive, CSH_g_bJ
 #define CSH_C_uwDNMFlag20 0x0020u
 
 #define CSH_M_pDsg(p, k, i) ((p)->a_a_pDsgVar[k][i])
-/* Pointeur rangé sur 32 bits dans un paramètre réel (indices 10 et 11 : fn_p_GetViewFinderVMT) */
+/* Pointeur rangé sur 32 bits dans un paramètre réel (indices 10 et 11 : fn_p_GetViewFinderVMT)
+ * EN: Pointer stored on 32 bits in a float parameter (indices 10 and 11: fn_p_GetViewFinderVMT) */
 #define CSH_M_pParamPointer(i) ((void *)(uintptr_t)*(ubiU32 *)&CSH_M_xParam(i))
 
 static void CSH_fn_vSetDNMFlag(ubiS32 lMode, ubiS32 lSet, ubiU16 uwFlag)
@@ -116,19 +130,21 @@ static int CSH_fn_bIsNull(MTH_tdxReal x)
     return (R3_FloatBits(x) & 0x7fffffffu) == 0;
 }
 
-/* Le comportement en cours de l'intelligence du perso est-il p_stComport ? (fn_ACT_IsInComport en ligne) */
+/* Le comportement en cours de l'intelligence du perso est-il p_stComport ? (fn_ACT_IsInComport en ligne)
+ * EN: Is the current behavior of the character's intelligence p_stComport? (fn_ACT_IsInComport inline) */
 static int CSH_fn_bIsInComport(tdstIntelligence *p_stIntell, tdstComport *p_stComport)
 {
     return p_stIntell != NULL ? p_stIntell->p_stCurrentComport == p_stComport : 0;
 }
 
-/* Hors de la zone morte ? */
+/* Hors de la zone morte ? | EN: Outside the dead zone? */
 static ubiU8 CSH_fn_bOutOfDeadZone(ubiS32 lAxis)
 {
     return lAxis < -CSH_C_lDeadZone || lAxis > CSH_C_lDeadZone;
 }
 
-/* Angle voulu d'après un axe de joystick : ±0.45 · ((|axe| − 25) / 75)², du signe opposé à l'axe */
+/* Angle voulu d'après un axe de joystick : ±0.45 · ((|axe| − 25) / 75)², du signe opposé à l'axe
+ * EN: Wanted angle from a stick axis: ±0.45 · ((|axis| − 25) / 75)², with the opposite sign to the axis */
 static MTH_tdxReal CSH_fn_xJoyAngle(ubiS32 lAxis)
 {
     MTH_tdxReal xT;
@@ -144,7 +160,7 @@ static MTH_tdxReal CSH_fn_xJoyAngle(ubiS32 lAxis)
     return 0.0f;
 }
 
-/* Rapproche *p_xAngle de xWanted d'au plus xStep */
+/* Rapproche *p_xAngle de xWanted d'au plus xStep | EN: Brings *p_xAngle closer to xWanted by at most xStep */
 static void CSH_fn_vMoveAngle(MTH_tdxReal *p_xAngle, MTH_tdxReal xWanted, MTH_tdxReal xStep)
 {
     MTH_tdxReal xCurrent = *p_xAngle;
@@ -156,7 +172,8 @@ static void CSH_fn_vMoveAngle(MTH_tdxReal *p_xAngle, MTH_tdxReal xWanted, MTH_td
         *p_xAngle = xCurrent + (xDiff >= 0.0f ? -xStep : xStep);
 }
 
-/* Direction horizontale de la caméra : arrière de hTarget à plat, normalisé (relu s'il est nul) */
+/* Direction horizontale de la caméra : arrière de hTarget à plat, normalisé (relu s'il est nul)
+ * EN: Horizontal direction of the camera: back of hTarget flattened, normalized (re-read if it is null) */
 static void CSH_fn_vFlatBackDirection(CAM_Shooter *p_stShooter)
 {
     MTH3D_tdstVector stBack;
@@ -174,7 +191,7 @@ static void CSH_fn_vFlatBackDirection(CAM_Shooter *p_stShooter)
     }
 }
 
-/* Norme d'après MTH_M_xSqrOpt (carrés y, x, puis z) */
+/* Norme d'après MTH_M_xSqrOpt (carrés y, x, puis z) | EN: Magnitude per MTH_M_xSqrOpt (squares y, x, then z) */
 static MTH_tdxReal CSH_fn_xNormSqrOpt(MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xZ)
 {
     MTH_tdxReal xSum = MTH_M_xSqrOpt(xY);
@@ -190,7 +207,9 @@ static int CSH_fn_bRayHit(void)
 }
 
 /* Rayon de l'origine vers le décalage : si un obstacle (autre que le matériau du viseur) est plus proche que
- * *p_xDistance, retient sa distance (au point origine + décalage) et le point touché */
+ * *p_xDistance, retient sa distance (au point origine + décalage) et le point touché
+ * EN: Ray from the origin toward the offset: if an obstacle (other than the viewfinder material) is closer than
+ * *p_xDistance, retains its distance (to point origin + offset) and the hit point */
 static void CSH_fn_vCastWallRay(CAM_Shooter *p_stShooter, MTH3D_tdstVector *p_stOrigin, MTH3D_tdstVector *p_stOffset,
                                 MTH3D_tdstVector *p_stBack, MTH_tdxReal *p_xDistance, MTH3D_tdstVector *p_stHit)
 {
@@ -219,7 +238,10 @@ static void CSH_fn_vCastWallRay(CAM_Shooter *p_stShooter, MTH3D_tdstVector *p_st
 
 /* 0x819d0 — mode « visée latérale bloquée » : la caméra reste derrière hTarget (ou dans l'axe du perso visé),
  * les axes du second joystick la décalent en angle ; viseur à l'écran ; distance réduite contre les murs et
- * vitesse ralentie dans les virages. Rend 2 si le mode n'est pas actif (variable de conception [3][0]). */
+ * vitesse ralentie dans les virages. Rend 2 si le mode n'est pas actif (variable de conception [3][0]).
+ * EN: "strafe lock" mode: the camera stays behind hTarget (or in line with the aimed character), the second
+ * stick's axes offset it in angle; viewfinder on screen; distance reduced against walls and speed slowed in
+ * turns. Returns 2 if the mode is not active (design variable [3][0]). */
 ubiS32 fn_StrafeLockMode(CAM_Shooter *p_stShooter)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -233,7 +255,8 @@ ubiS32 fn_StrafeLockMode(CAM_Shooter *p_stShooter)
     if (*(ubiS8 *)CSH_M_pDsg(p_stShooter, 3, 0) == 0)
         return CSH_C_lModeInactive;
 
-    /* réinitialisation demandée (variable [3][3]) quand hTarget est arrivé à la position [4][1] */
+    /* réinitialisation demandée (variable [3][3]) quand hTarget est arrivé à la position [4][1]
+     * EN: reinitialization requested (variable [3][3]) when hTarget has arrived at position [4][1] */
     if (*(ubiS8 *)CSH_M_pDsg(p_stShooter, 3, 3) != 0) {
         MTH3D_tdstVector *p_stPos = p_stShooter->p_stTargetPosition;
         MTH3D_tdstVector *p_stWanted = (MTH3D_tdstVector *)CSH_M_pDsg(p_stShooter, 4, 1);
@@ -268,7 +291,7 @@ ubiS32 fn_StrafeLockMode(CAM_Shooter *p_stShooter)
     p_stShooter->xSpeed = CSH_M_xParam(1);
     p_stShooter->xSpeed2 = CSH_M_xParam(1);
 
-    /* axes des joysticks (variables de conception [0][0…3]) */
+    /* axes des joysticks (variables de conception [0][0…3]) | EN: stick axes (design variables [0][0…3]) */
     CSH_g_lJoyX = *(ubiS32 *)CSH_M_pDsg(p_stShooter, 0, 0);
     CSH_g_lJoyY = *(ubiS32 *)CSH_M_pDsg(p_stShooter, 0, 1);
     lJoy2X = p_stShooter->a_ulFlags228[CSH_C_lFlag11] != 0 ? 0 : *(ubiS32 *)CSH_M_pDsg(p_stShooter, 0, 2);
@@ -285,7 +308,9 @@ ubiS32 fn_StrafeLockMode(CAM_Shooter *p_stShooter)
     }
 
     /* direction de la caméra : du perso visé (variable [2][0], si [3][1]) vers hTarget, angle thêta d'après sa
-     * hauteur ; sinon arrière de hTarget */
+     * hauteur ; sinon arrière de hTarget
+     * EN: camera direction: from the aimed character (variable [2][0], if [3][1]) toward hTarget, theta angle
+     * according to its height; otherwise back of hTarget */
     if (*(ubiS8 *)CSH_M_pDsg(p_stShooter, 3, 1) != 0) {
         p_stShooter->hAimedPerso = *(HIE_tdstSuperObject **)CSH_M_pDsg(p_stShooter, 2, 0);
         if (fn_bIsValidObject(p_stShooter->hAimedPerso) != 0) {
@@ -319,7 +344,7 @@ ubiS32 fn_StrafeLockMode(CAM_Shooter *p_stShooter)
         fn_ChangeCameraRealParameter(CSH_g_p_stCurrentCineInfo, CSH_C_eProcTheta, 0, 1, CSH_C_xThetaOffset);
     }
 
-    /* axes de référence imposés : direction et verticale */
+    /* axes de référence imposés : direction et verticale | EN: forced reference axes: direction and vertical */
     {
         tdstCineinfo *p_stCI = CSH_g_p_stCurrentCineInfo;
 
@@ -332,7 +357,8 @@ ubiS32 fn_StrafeLockMode(CAM_Shooter *p_stShooter)
     }
     CSH_fn_vSetIAFlag(0, 1, CSH_C_uwIAFlagForceRefAxis);
 
-    /* décalages d'angle par le second joystick, d'un pas borné par la vitesse (variable [1][0]) */
+    /* décalages d'angle par le second joystick, d'un pas borné par la vitesse (variable [1][0])
+     * EN: angle offsets from the second stick, by a step bounded by the speed (variable [1][0]) */
     if (CSH_g_lGCubeVersion == 0) {
         MTH_tdxReal *p_xSpeed = (MTH_tdxReal *)CSH_M_pDsg(p_stShooter, 1, 0);
         MTH_tdxReal xStep;
@@ -354,7 +380,10 @@ ubiS32 fn_StrafeLockMode(CAM_Shooter *p_stShooter)
     }
 
     /* point visé : au-dessus de hTarget ; position de la caméra (viseur) dans l'axe du perso visé ou devant
-     * hTarget, tournée des décalages d'angle */
+     * hTarget, tournée des décalages d'angle
+     * EN: aimed point: above hTarget; camera position (crosshair) along the axis of the aimed character or in front
+     * of
+     * hTarget, rotated by the angle offsets */
     R3_CopyWord(&stTarget.xX, &p_stShooter->p_stTargetPosition->xX);
     R3_CopyWord(&stTarget.xY, &p_stShooter->p_stTargetPosition->xY);
     R3_CopyWord(&stTarget.xZ, &p_stShooter->p_stTargetPosition->xZ);
@@ -373,7 +402,8 @@ ubiS32 fn_StrafeLockMode(CAM_Shooter *p_stShooter)
             R3_CopyWord(&stAimed.xZ, &MAT_fn_p_stGetTranslation_Handle(p_stShooter->hAimedPerso->hGlobalMatrix)->xZ);
             stOffset.xX = stAimed.xX - stTarget.xX;
             stAimed.xZ = stAimed.xZ + CSH_C_xAimHeight;
-            /* distance à plat (la composante verticale est remplacée par 0) */
+            /* distance à plat (la composante verticale est remplacée par 0)
+             * EN: horizontal distance (the vertical component is replaced by 0) */
             xFlatDistance = CSH_fn_xNormSqrOpt(stOffset.xX, stAimed.xY - stTarget.xY, 0.0f);
             fn_GetPersoSighting(&stSight, p_stShooter->hTarget);
             stOffset.xX = xFlatDistance * stSight.xX;
@@ -405,7 +435,8 @@ ubiS32 fn_StrafeLockMode(CAM_Shooter *p_stShooter)
     p_stShooter->stCameraPosition.xZ = stTarget.xZ + stOffset.xZ;
 
 L_Viewport:
-    /* viseur : position à l'écran ; hors de l'écran (ou derrière), icône cachée et visée de hTarget */
+    /* viseur : position à l'écran ; hors de l'écran (ou derrière), icône cachée et visée de hTarget
+     * EN: crosshair: screen position; off screen (or behind), icon hidden and hTarget's aim */
     fn_vGetViewportCoordAntibug(&p_stShooter->stViewportCoord, &p_stShooter->stCameraPosition,
                                 (GLD_tdstViewportAttributes_ *)p_stShooter->p_stViewport);
     if (p_stShooter->stViewportCoord.xX < CSH_C_xViewportMin || p_stShooter->stViewportCoord.xX > CSH_C_xViewportMax
@@ -426,7 +457,8 @@ L_Viewport:
         ((MTH3D_tdstVector *)CSH_M_pDsg(p_stShooter, 4, 0))->xZ = xInv * xDZ;
     }
     {
-        float a_xMin[3], a_xMax[3];   /* coins de l'icône du viseur (seuls x et y servent) */
+        float a_xMin[3], a_xMax[3];   /* coins de l'icône du viseur (seuls x et y servent)
+                                       * EN: crosshair icon corners (only x and y are used) */
 
         a_xMax[0] = p_stShooter->stViewportCoord.xX;
         a_xMax[1] = p_stShooter->stViewportCoord.xY;
@@ -441,7 +473,9 @@ L_Viewport:
     }
 
     /* hors des deux comportements (variables 0x1fc, 0x20c), distance réduite quand thêta est sous le thêta par
-     * défaut (xDistance) */
+     * défaut (xDistance)
+     * EN: outside the two behaviors (variables 0x1fc, 0x20c), distance reduced when theta is below the default
+     * theta (xDistance) */
     p_stShooter->xUnknown1c8 = CSH_g_p_stCurrentCineInfo->hCurrent->xAngleTheta;
     p_stIntell = AI_M_p_stMind(p_stShooter->hTarget)->p_stIntelligence;
     if (!CSH_fn_bIsInComport(p_stIntell, p_stShooter->hComport1fc)
@@ -456,7 +490,8 @@ L_Viewport:
             p_stShooter->xSpeed2 = xLimit;
     }
 
-    /* murs : rayons de part et d'autre de l'horizon de la caméra ; distance limitée au mur le plus proche */
+    /* murs : rayons de part et d'autre de l'horizon de la caméra ; distance limitée au mur le plus proche
+     * EN: walls: rays on either side of the camera's horizon; distance limited to the nearest wall */
     fn_GetPersoSighting(&stSight, p_stShooter->hTarget);
     p_stShooter->xShiftAngle = fn_xAngleVectorXOY(&p_stShooter->stShiftDirection, &stSight);
     xDistance = p_stShooter->xSpeed2;
@@ -489,7 +524,8 @@ L_Viewport:
         }
     }
 
-    /* virage : hTarget ne regarde plus dans l'axe de la caméra (hors des deux comportements) */
+    /* virage : hTarget ne regarde plus dans l'axe de la caméra (hors des deux comportements)
+     * EN: turn: hTarget no longer looks along the camera axis (outside the two behaviors) */
     fn_GetPersoSighting(&stSight, p_stShooter->hTarget);
     p_stShooter->xShiftAngle = fn_xAngleVectorXOY(&p_stShooter->stShiftDirection, &stSight);
     if (__builtin_fabsf(p_stShooter->xShiftAngle) > CSH_C_dTurnAngle) {
@@ -532,6 +568,9 @@ L_Viewport:
 
 /* ===================================================================================================== *
  * Vague 8 : mode « dos » (fn_BackMode)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Wave 8: "back" mode (fn_BackMode)
  * ===================================================================================================== */
 
 ubiU8 fn_bCollideWithGround(HIE_tdstSuperObject *hSO);
@@ -543,10 +582,13 @@ ubiU8 INT_fn_bIntersectSemiAxeWithSphere(MTH3D_tdstVector *p_stStart, MTH3D_tdst
                                         MTH_tdxReal *p_xT, MTH3D_tdstVector *p_stHit, MTH3D_tdstVector *p_stNormal);
 ubiS32 fn_BackMode(CAM_Shooter *p_stShooter);
 
-extern HIE_tdstSuperObject *AI_g_ulCollideRayResultB;   /* perso touché par fn_CollisionRayCast (NULL : aucun) */
+extern HIE_tdstSuperObject *AI_g_ulCollideRayResultB;   /* perso touché par fn_CollisionRayCast (NULL : aucun)
+                                                         * EN: character hit by fn_CollisionRayCast (NULL: none) */
 
-#define CSH_C_ulTypeActor 2                /* ulTypeOfLinkedObject d'un perso */
-#define CSH_C_ulRayFlagCharacters 2        /* fn_CollisionRayCast : les persos arrêtent aussi le rayon (supposé) */
+#define CSH_C_ulTypeActor 2                /* ulTypeOfLinkedObject d'un perso
+                                            * EN: ulTypeOfLinkedObject of a character */
+#define CSH_C_ulRayFlagCharacters 2        /* fn_CollisionRayCast : les persos arrêtent aussi le rayon (supposé)
+                                            * EN: fn_CollisionRayCast: characters also stop the ray (assumed) */
 #define CSH_C_ulComportDelay 1000          /* ms */
 #define CSH_C_ulComportDelay2 2000
 #define CSH_C_xSlowTargetSpeed 0.1f
@@ -554,30 +596,37 @@ extern HIE_tdstSuperObject *AI_g_ulCollideRayResultB;   /* perso touché par fn_
 #define CSH_C_xComportLinSpeedFast 16.0f
 #define CSH_C_xComportAngSpeedSlow 1.0f
 #define CSH_C_xComportAngSpeedFast 2.0f
-#define CSH_C_lJoyCurveShift 12            /* décalage de l'axe avant la courbe quadratique (joystick à courbe) */
+#define CSH_C_lJoyCurveShift 12            /* décalage de l'axe avant la courbe quadratique (joystick à courbe)
+                                            * EN: axis offset before the quadratic curve (curved joystick) */
 #define CSH_C_dJoyThetaDivisor 11000.0
 #define CSH_C_dJoyAlphaDivisor 13000.0
-#define CSH_C_xAimRayLength 200.0f         /* longueur du rayon de visée */
-#define CSH_C_xActorSphereRadius 2.0f      /* sphère de visée autour des acteurs principaux */
-#define CSH_C_xViewportJump 3.0f           /* en deçà, le viseur ne rattrape que la moitié de l'écart */
+#define CSH_C_xAimRayLength 200.0f         /* longueur du rayon de visée | EN: length of the aiming ray */
+#define CSH_C_xActorSphereRadius 2.0f      /* sphère de visée autour des acteurs principaux
+                                            * EN: aiming sphere around the main actors */
+#define CSH_C_xViewportJump 3.0f           /* en deçà, le viseur ne rattrape que la moitié de l'écart
+                                            * EN: below this, the crosshair only makes up half of the gap */
 #define CSH_C_dViewportSmoothing 0.5
-#define CSH_C_xShiftSpeedLimit 4.0f        /* en dessous de cette distance, la position est relevée */
+#define CSH_C_xShiftSpeedLimit 4.0f        /* en dessous de cette distance, la position est relevée
+                                            * EN: below this distance, the position is raised */
 #define CSH_C_xShiftSpeedDivisor 3.0f
-#define CSH_C_xJoyFastTurn 400.0f          /* second axe au-delà : position imposée, rotation rapide */
+#define CSH_C_xJoyFastTurn 400.0f          /* second axe au-delà : position imposée, rotation rapide
+                                            * EN: second axis beyond this: forced position, fast rotation */
 #define CSH_C_xFastTurnSpeed 290.0f
 
-/* Le comportement en cours du perso suivi est-il hComport ? */
+/* Le comportement en cours du perso suivi est-il hComport ?
+ * EN: Is the followed character's current behavior hComport? */
 static int CSH_fn_bTargetIsInComport(CAM_Shooter *p_stShooter, tdstComport *hComport)
 {
     return CSH_fn_bIsInComport(AI_M_p_stMind(p_stShooter->hTarget)->p_stIntelligence, hComport);
 }
 
-/* Variable de conception [2][1] : acteur principal visé */
+/* Variable de conception [2][1] : acteur principal visé | EN: Design variable [2][1]: aimed main actor */
 #define CSH_M_phAimedActor(p) ((HIE_tdstSuperObject **)CSH_M_pDsg(p, 2, 1))
-/* Variable de conception [4][0] : direction de visée */
+/* Variable de conception [4][0] : direction de visée | EN: Design variable [4][0]: aiming direction */
 #define CSH_M_p_stAimDirection(p) ((MTH3D_tdstVector *)CSH_M_pDsg(p, 4, 0))
 
-/* Réinitialisation de la caméra quand hTarget est arrivé à la position [4][1] (variable [3][3]) */
+/* Réinitialisation de la caméra quand hTarget est arrivé à la position [4][1] (variable [3][3])
+ * EN: Camera reset when hTarget has reached position [4][1] (variable [3][3]) */
 static void CSH_fn_vBackResetIfArrived(CAM_Shooter *p_stShooter)
 {
     MTH3D_tdstVector *p_stPos, *p_stWanted;
@@ -611,7 +660,9 @@ static void CSH_fn_vBackResetIfArrived(CAM_Shooter *p_stShooter)
 }
 
 /* Axes des joysticks (variables de conception [0][0…3]) et leur activité (zone morte, sauf pour le second joystick
- * d'une manette à courbe, lUnknown220) */
+ * d'une manette à courbe, lUnknown220)
+ * EN: Joystick axes (design variables [0][0…3]) and their activity (dead zone, except for the second joystick
+ * of a curved gamepad, lUnknown220) */
 static void CSH_fn_vBackReadJoysticks(CAM_Shooter *p_stShooter)
 {
     ubiS32 lJoy2X;
@@ -633,7 +684,9 @@ static void CSH_fn_vBackReadJoysticks(CAM_Shooter *p_stShooter)
 }
 
 /* Comportement hComport1fc (et les deux secondes qui suivent sa fin, ou une seconde au sol) : distances
- * propres ; à l'entrée, l'heure est notée ; pendant la première seconde, vitesses selon celle de la cible */
+ * propres ; à l'entrée, l'heure est notée ; pendant la première seconde, vitesses selon celle de la cible
+ * EN: Behavior hComport1fc (and the two seconds following its end, or one second on the ground): its own
+ * distances; on entry, the time is recorded; during the first second, speeds follow that of the target */
 static void CSH_fn_vBackComportSpeeds(CAM_Shooter *p_stShooter)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -684,7 +737,9 @@ static void CSH_fn_vBackComportSpeeds(CAM_Shooter *p_stShooter)
 }
 
 /* Pas d'un axe du second joystick, pour la durée de la trame : manette à courbe (lUnknown220) : axe × durée /
- * xDivisor ; sinon ((axe ∓ 12) × durée / dDivisor)², du signe de l'axe */
+ * xDivisor ; sinon ((axe ∓ 12) × durée / dDivisor)², du signe de l'axe
+ * EN: Step of one second-joystick axis, for the frame duration: curved gamepad (lUnknown220): axis × duration /
+ * xDivisor; otherwise ((axis ∓ 12) × duration / dDivisor)², with the sign of the axis */
 static MTH_tdxReal CSH_fn_xBackJoyStep(ubiS32 lAxis, MTH_tdxReal xDivisor, double dDivisor, ubiU8 bCurve)
 {
     MTH_tdxReal xDelta = (MTH_tdxReal)GAM_g_stEngineStructure.ulUsefulDeltaTime;
@@ -701,7 +756,9 @@ static MTH_tdxReal CSH_fn_xBackJoyStep(ubiS32 lAxis, MTH_tdxReal xDivisor, doubl
 }
 
 /* Second axe vertical : décalage de l'angle thêta (xUnknown1d0, borné par xHeight et xHeightFactor), sauf en
- * poussant vers le haut sous un plafond ; variable [3][2] : thêta remis à la distance */
+ * poussant vers le haut sous un plafond ; variable [3][2] : thêta remis à la distance
+ * EN: Second vertical axis: offset of the theta angle (xUnknown1d0, bounded by xHeight and xHeightFactor), except
+ * when pushing up under a ceiling; variable [3][2]: theta reset to the distance */
 static void CSH_fn_vBackJoyTheta(CAM_Shooter *p_stShooter)
 {
     ubiS8 cLock = *(ubiS8 *)CSH_M_pDsg(p_stShooter, 3, 2);
@@ -733,7 +790,9 @@ static void CSH_fn_vBackJoyTheta(CAM_Shooter *p_stShooter)
 }
 
 /* Second axe horizontal (seulement dans les comportements hComport20c et hComport1fc) : angle alpha
- * (xUnknown1d8) dans [-1, 1] ; ailleurs remis à 0 */
+ * (xUnknown1d8) dans [-1, 1] ; ailleurs remis à 0
+ * EN: Second horizontal axis (only in behaviors hComport20c and hComport1fc): alpha angle
+ * (xUnknown1d8) in [-1, 1]; reset to 0 elsewhere */
 static void CSH_fn_vBackJoyAlpha(CAM_Shooter *p_stShooter)
 {
     MTH_tdxReal xValue;
@@ -758,7 +817,9 @@ static void CSH_fn_vBackJoyAlpha(CAM_Shooter *p_stShooter)
 }
 
 /* Perso touché par le rayon de visée : la caméra vise sa position relevée de 1 ; l'acteur principal dont il est
- * l'apparence devient l'acteur visé (le résultat du rayon est relu à chaque fois, comme l'original) */
+ * l'apparence devient l'acteur visé (le résultat du rayon est relu à chaque fois, comme l'original)
+ * EN: Character hit by the aiming ray: the camera aims at its position raised by 1; the main actor whose
+ * appearance it is becomes the aimed actor (the ray result is reread each time, like the original) */
 static void CSH_fn_vBackAimAtHitActor(CAM_Shooter *p_stShooter)
 {
     R3_CopyWord(&p_stShooter->stCameraPosition.xX,
@@ -779,7 +840,9 @@ static void CSH_fn_vCopyRayHit(MTH3D_tdstVector *p_stDst)
 }
 
 /* Le rayon a touché le décor : l'acteur principal dont la sphère (rayon 2, au-dessus de lui) coupe le rayon le
- * plus près de l'origine, avant le décor, devient la visée. Rend 1 si un acteur est retenu. */
+ * plus près de l'origine, avant le décor, devient la visée. Rend 1 si un acteur est retenu.
+ * EN: The ray hit the scenery: the main actor whose sphere (radius 2, above it) cuts the ray closest to the
+ * origin, before the scenery, becomes the aim. Returns 1 if an actor is selected. */
 static ubiU8 CSH_fn_bBackAimAtActorSphere(CAM_Shooter *p_stShooter, MTH3D_tdstVector *p_stOrigin,
                                           MTH3D_tdstVector *p_stDir)
 {
@@ -815,7 +878,9 @@ static ubiU8 CSH_fn_bBackAimAtActorSphere(CAM_Shooter *p_stShooter, MTH3D_tdstVe
 }
 
 /* Direction de visée (variable [4][0]) : de l'origine du rayon vers le point visé, unitaire ; puis particule et
- * icône du viseur (matériaux selon qu'un acteur est visé) */
+ * icône du viseur (matériaux selon qu'un acteur est visé)
+ * EN: Aiming direction (variable [4][0]): from the ray origin to the aimed point, unit length; then crosshair
+ * particle and icon (materials depend on whether an actor is aimed at) */
 static void CSH_fn_vBackAimDirectionAndIcon(CAM_Shooter *p_stShooter, MTH3D_tdstVector *p_stOrigin, float *a_xMin,
                                             float *a_xMax, ubiU8 bFound)
 {
@@ -843,7 +908,10 @@ static void CSH_fn_vBackAimDirectionAndIcon(CAM_Shooter *p_stShooter, MTH3D_tdst
 }
 
 /* Visée à la manette à courbe : rayon de 200 depuis le dessus de hTarget, dans la direction de stShiftDirection
- * à plat, relevée de xDistance + l'angle vertical de stShiftDirection ; le viseur à l'écran est lissé */
+ * à plat, relevée de xDistance + l'angle vertical de stShiftDirection ; le viseur à l'écran est lissé
+ * EN: Aiming with the curved gamepad: ray of 200 from above hTarget, in the horizontal direction of
+ * stShiftDirection, raised by xDistance + the vertical angle of stShiftDirection; the on-screen crosshair is
+ * smoothed */
 static void CSH_fn_vBackAimCurve(CAM_Shooter *p_stShooter)
 {
     MTH3D_tdstVector stDir, stOrigin, stVC, *p_stPos;
@@ -885,7 +953,9 @@ static void CSH_fn_vBackAimCurve(CAM_Shooter *p_stShooter)
     }
 
     /* viseur : position à l'écran ; un écart de plus de 3 est rattrapé d'un coup, un écart plus petit de moitié
-     * (d'un coup si la moitié est sous 0,5) */
+     * (d'un coup si la moitié est sous 0,5)
+     * EN: crosshair: screen position; a gap greater than 3 is closed at once, a smaller gap by half
+     * (at once if the half is below 0.5) */
     fn_vGetViewportCoordAntibug(&stVC, &p_stShooter->stCameraPosition,
                                 (GLD_tdstViewportAttributes_ *)p_stShooter->p_stViewport);
     xDY = stVC.xY - p_stShooter->stViewportCoord.xY;
@@ -910,7 +980,9 @@ static void CSH_fn_vBackAimCurve(CAM_Shooter *p_stShooter)
         }
     }
     /* icône : coin haut gauche d'après la position non lissée stVC, coin bas droit d'après la position lissée
-     * (sic : les deux coins devaient sans doute partir de la même position) */
+     * (sic : les deux coins devaient sans doute partir de la même position)
+     * EN: icon: top left corner from the unsmoothed position stVC, bottom right corner from the smoothed position
+     * (sic: both corners were probably meant to start from the same position) */
     R3_CopyWord(&a_xMax[0], &p_stShooter->stViewportCoord.xX);
     R3_CopyWord(&a_xMax[1], &p_stShooter->stViewportCoord.xY);
     R3_CopyWord(&a_xMax[2], &p_stShooter->stViewportCoord.xZ);
@@ -922,7 +994,9 @@ static void CSH_fn_vBackAimCurve(CAM_Shooter *p_stShooter)
 }
 
 /* Visée ordinaire : rayon de 200 depuis le dessus de hTarget, dans sa direction de visée relevée de
- * xDistance - xAngle ; viseur à l'écran sans lissage */
+ * xDistance - xAngle ; viseur à l'écran sans lissage
+ * EN: Ordinary aiming: ray of 200 from above hTarget, in its aiming direction raised by
+ * xDistance - xAngle; on-screen crosshair without smoothing */
 static void CSH_fn_vBackAimDefault(CAM_Shooter *p_stShooter)
 {
     MTH3D_tdstVector stDir, stOrigin, *p_stPos;
@@ -970,7 +1044,9 @@ static void CSH_fn_vBackAimDefault(CAM_Shooter *p_stShooter)
 }
 
 /* Virage : hTarget ne regarde plus dans l'axe de stShiftDirection (hors des deux comportements) ; la distance
- * est réduite pendant le virage (même calcul que fn_StrafeLockMode) */
+ * est réduite pendant le virage (même calcul que fn_StrafeLockMode)
+ * EN: Turn: hTarget no longer looks along the axis of stShiftDirection (outside the two behaviors); the distance
+ * is reduced during the turn (same computation as fn_StrafeLockMode) */
 static void CSH_fn_vBackTurn(CAM_Shooter *p_stShooter)
 {
     MTH3D_tdstVector stSight;
@@ -1009,7 +1085,9 @@ static void CSH_fn_vBackTurn(CAM_Shooter *p_stShooter)
 }
 
 /* Murs : rayons de part et d'autre de l'horizon de la caméra ; distance limitée au mur le plus proche (même
- * calcul que fn_StrafeLockMode) */
+ * calcul que fn_StrafeLockMode)
+ * EN: Walls: rays on either side of the camera's horizon; distance limited to the nearest wall (same
+ * computation as fn_StrafeLockMode) */
 static void CSH_fn_vBackWalls(CAM_Shooter *p_stShooter)
 {
     MTH3D_tdstVector stBack, stHit, stOrigin, stHorizon;
@@ -1046,7 +1124,9 @@ static void CSH_fn_vBackWalls(CAM_Shooter *p_stShooter)
 }
 
 /* Second axe horizontal poussé à fond (manette à courbe) : position imposée, tournée autour de hTarget des
- * angles thêta et alpha */
+ * angles thêta et alpha
+ * EN: Second horizontal axis pushed fully (curved gamepad): forced position, rotated around hTarget by the
+ * theta and alpha angles */
 static void CSH_fn_vBackFastTurn(CAM_Shooter *p_stShooter)
 {
     MTH3D_tdstVector stPos, stBack, stHorizon, *p_stTarget, *p_stShift;
@@ -1079,7 +1159,10 @@ static void CSH_fn_vBackFastTurn(CAM_Shooter *p_stShooter)
 
 /* 0x867a0 — mode « dos » : la caméra suit hTarget par derrière (distances propres dans le comportement
  * hComport1fc), le second joystick décale les angles thêta et alpha ; viseur : rayon de visée depuis hTarget,
- * acteur principal visé ; distance réduite contre les murs et dans les virages. Rend toujours 0. */
+ * acteur principal visé ; distance réduite contre les murs et dans les virages. Rend toujours 0.
+ * EN: "back" mode: the camera follows hTarget from behind (its own distances in behavior
+ * hComport1fc), the second joystick offsets the theta and alpha angles; crosshair: aiming ray from hTarget,
+ * aimed main actor; distance reduced against walls and in turns. Always returns 0. */
 ubiS32 fn_BackMode(CAM_Shooter *p_stShooter)
 {
     tdstCineinfo *p_stCI;
@@ -1095,7 +1178,8 @@ ubiS32 fn_BackMode(CAM_Shooter *p_stShooter)
     p_stShooter->xSpeed2 = CSH_M_xParam(1);
     CSH_fn_vBackComportSpeeds(p_stShooter);
 
-    /* axes de référence imposés : arrière de hTarget et verticale */
+    /* axes de référence imposés : arrière de hTarget et verticale
+     * EN: forced reference axes: back of hTarget and vertical */
     fn_GetPersoNegativeSighting(&p_stShooter->stDirection, p_stShooter->hTarget);
     p_stCI = CSH_g_p_stCurrentCineInfo;
     R3_CopyWord(&p_stCI->stForceRefAxisY.xX, &p_stShooter->stDirection.xX);
@@ -1107,7 +1191,7 @@ ubiS32 fn_BackMode(CAM_Shooter *p_stShooter)
     CAM_fn_vSetResetInternalFlag(p_stCI, &p_stCI->hCurrent->uwIAFlags, &p_stCI->hVisibility->uwIAFlags,
                                  &p_stCI->hWork->uwIAFlags, 0, 1, CSH_C_uwIAFlagForceRefAxis);
 
-    /* plafond au-dessus de la caméra */
+    /* plafond au-dessus de la caméra | EN: ceiling above the camera */
     fn_CollisionRayCast(p_stShooter->hCamera, p_stShooter->p_stCameraRealPosition, &CSH_g_stUpAxis, 0);
     CSH_fn_vCopyRayHit(&p_stShooter->stUpRayHit);
 
@@ -1123,7 +1207,8 @@ ubiS32 fn_BackMode(CAM_Shooter *p_stShooter)
         CSH_fn_vBackTurn(p_stShooter);
     CSH_fn_vBackWalls(p_stShooter);
 
-    /* hors des deux comportements, distance réduite quand thêta est sous xDistance */
+    /* hors des deux comportements, distance réduite quand thêta est sous xDistance
+     * EN: outside the two behaviors, distance reduced when theta is below xDistance */
     if (!CSH_fn_bTargetIsInComport(p_stShooter, p_stShooter->hComport1fc) &&
         !CSH_fn_bTargetIsInComport(p_stShooter, p_stShooter->hComport20c) &&
         p_stShooter->xUnknown1c8 < p_stShooter->xDistance) {
@@ -1134,7 +1219,8 @@ ubiS32 fn_BackMode(CAM_Shooter *p_stShooter)
         if (p_stShooter->xSpeed2 > xLimit)
             p_stShooter->xSpeed2 = xLimit;
     }
-    /* caméra rapprochée contre un sol en pente : position relevée */
+    /* caméra rapprochée contre un sol en pente : position relevée
+     * EN: camera brought close against sloping ground: position raised */
     if (p_stShooter->xSpeed2 < CSH_C_xShiftSpeedLimit && p_stShooter->stLastObstacleNormal.xZ > 0.0f) {
         MTH3D_tdstVector stShift;
         MTH3D_tdstVector *p_stShift = &CSH_g_p_stCurrentCineInfo->hCurrent->stShiftPos;
@@ -1156,6 +1242,9 @@ ubiS32 fn_BackMode(CAM_Shooter *p_stShooter)
 
 /* ===================================================================================================== *
  * Vague 9 : mode « Mario » (fn_MarioMode)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Wave 9: "Mario" mode (fn_MarioMode)
  * ===================================================================================================== */
 
 void fn_GetPersoBanking(MTH3D_tdstVector *p_stBanking, HIE_tdstSuperObject *hSO);
@@ -1172,24 +1261,34 @@ ubiU8 fn_ACT_IsInComport(HIE_tdstSuperObject *hSO, tdstComport *p_stComport);
 ubiU8 GAM_MultiVP_fn_ucGetNumberOfPlayers(void);
 ubiS32 fn_MarioMode(CAM_Shooter *p_stShooter);
 
-/* Résultat : la visée latérale bloquée est demandée (variable [3][0]), le mode doit changer (supposé) */
+/* Résultat : la visée latérale bloquée est demandée (variable [3][0]), le mode doit changer (supposé)
+ * EN: Result: the blocked side view is requested (variable [3][0]), the mode must change (assumed) */
 #define CSH_C_lModeToStrafeLock 3
 
-/* Indices de a_ulFlags228 lus ou écrits par fn_MarioMode (rôles supposés) */
-#define CSH_C_lFlagBehind 0          /* la caméra revient (ou est) derrière hTarget */
-#define CSH_C_lFlagGoBehind 1        /* demande de retour derrière hTarget */
-#define CSH_C_lFlagIdle 2            /* retour demandé faute d'action aux joysticks */
-#define CSH_C_lFlagRayHit 3          /* un des deux rayons contre les murs a touché */
-#define CSH_C_lFlagKeepDirection 5   /* direction de la caméra gardée (pas recalée sur la caméra au repos) */
-#define CSH_C_lFlag6 6               /* (rôle inconnu) avec le drapeau 7 : thêta adapté au mur */
-#define CSH_C_lFlagNoAutoSpeed 9     /* vitesse angulaire non réglée d'après la distance */
-#define CSH_C_lFlagLowTheta 10       /* thêta par défaut forcé à 0,1 hors du comportement hComport1fc */
+/* Indices de a_ulFlags228 lus ou écrits par fn_MarioMode (rôles supposés)
+ * EN: a_ulFlags228 indices read or written by fn_MarioMode (assumed roles) */
+#define CSH_C_lFlagBehind 0          /* la caméra revient (ou est) derrière hTarget
+                                      * EN: the camera returns (or is) behind hTarget */
+#define CSH_C_lFlagGoBehind 1        /* demande de retour derrière hTarget | EN: request to return behind hTarget */
+#define CSH_C_lFlagIdle 2            /* retour demandé faute d'action aux joysticks
+                                      * EN: return requested for lack of joystick action */
+#define CSH_C_lFlagRayHit 3          /* un des deux rayons contre les murs a touché
+                                      * EN: one of the two wall rays hit */
+#define CSH_C_lFlagKeepDirection 5   /* direction de la caméra gardée (pas recalée sur la caméra au repos)
+                                      * EN: camera direction kept (not realigned on the camera at rest) */
+#define CSH_C_lFlag6 6               /* (rôle inconnu) avec le drapeau 7 : thêta adapté au mur
+                                      * EN: (unknown role) with flag 7: theta adapted to the wall */
+#define CSH_C_lFlagNoAutoSpeed 9     /* vitesse angulaire non réglée d'après la distance
+                                      * EN: angular speed not set from the distance */
+#define CSH_C_lFlagLowTheta 10       /* thêta par défaut forcé à 0,1 hors du comportement hComport1fc
+                                      * EN: default theta forced to 0.1 outside behavior hComport1fc */
 #define CSH_C_lFlagFalling 12
 
 #define CSH_C_xMarioThetaMin (-0.6f)
 #define CSH_C_xMarioThetaMax 1.2999999523162842f
 #define CSH_C_xLowTheta 0.10000000149011612f
-#define CSH_C_dFallSpeed (-0.2)              /* vitesse verticale de chute (hTarget hors du sol) */
+#define CSH_C_dFallSpeed (-0.2)              /* vitesse verticale de chute (hTarget hors du sol)
+                                              * EN: vertical fall speed (hTarget off the ground) */
 #define CSH_C_dFallSpeedFactor 1.1
 #define CSH_C_lMarioDeadZone 25
 #define CSH_C_dMinShiftDelta 0.01
@@ -1214,15 +1313,15 @@ ubiS32 fn_MarioMode(CAM_Shooter *p_stShooter);
 #define CSH_C_dTargetHeightComport 3.5
 #define CSH_C_dTargetHeight 1.5
 #define CSH_C_dDotLimit 0.95
-#define CSH_C_xRayAngle 0.6435009837150574f       /* ≈ 36,87° (atan(3/4)) */
+#define CSH_C_xRayAngle 0.6435009837150574f       /* ≈ 36,87° (atan(3/4)) | EN: ≈ 36.87° (atan(3/4)) */
 #define CSH_C_dMinTargetSpeed 0.1
 #define CSH_C_lJoyUpLimit 25
 #define CSH_C_dBehindAngle 0.1
 #define CSH_C_xIdleShiftAlpha 3.200000047683716f
 #define CSH_C_dFlatThetaDistance 0.5
 #define CSH_C_xMinTheta 0.20000000298023224f
-#define CSH_C_dDistanceLow 4.5                     /* distance à thêta minimal */
-#define CSH_C_xDistanceHigh 2.0f                   /* distance à thêta maximal */
+#define CSH_C_dDistanceLow 4.5                     /* distance à thêta minimal | EN: distance at minimum theta */
+#define CSH_C_xDistanceHigh 2.0f                   /* distance à thêta maximal | EN: distance at maximum theta */
 #define CSH_C_dDistanceJump 0.2
 #define CSH_C_xJumpSpeed 180.0f
 #define CSH_C_xAngSpeedDivisor 10.0f
@@ -1231,7 +1330,8 @@ ubiS32 fn_MarioMode(CAM_Shooter *p_stShooter);
 #define CSH_C_xAngSpeedMin 1.0f
 #define CSH_C_xMinusHalfPi (-1.5707963705062866f)
 #define CSH_C_xIconAlphaNoTarget 140.0f
-#define CSH_C_ulRayFlagGCube 1               /* fn_CollisionRayCast en version GameCube (supposé) */
+#define CSH_C_ulRayFlagGCube 1               /* fn_CollisionRayCast en version GameCube (supposé)
+                                              * EN: fn_CollisionRayCast in the GameCube version (assumed) */
 
 static void CSH_fn_vCopyVector(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc)
 {
@@ -1245,7 +1345,8 @@ static int CSH_fn_bIsZeroOpt(MTH3D_tdstVector *p_stV)
     return MTH_M_bEqualZeroOpt(p_stV->xX) && MTH_M_bEqualZeroOpt(p_stV->xY) && MTH_M_bEqualZeroOpt(p_stV->xZ);
 }
 
-/* *p_stDst = *p_stSrc rendu unitaire (norme d'après MTH_M_xSqrOpt) */
+/* *p_stDst = *p_stSrc rendu unitaire (norme d'après MTH_M_xSqrOpt)
+ * EN: *p_stDst = *p_stSrc made unit length (norm from MTH_M_xSqrOpt) */
 static void CSH_fn_vNormalizeTo(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc)
 {
     MTH_tdxReal xInv = 1.0f / CSH_fn_xNormSqrOpt(p_stSrc->xX, p_stSrc->xY, p_stSrc->xZ);
@@ -1255,7 +1356,7 @@ static void CSH_fn_vNormalizeTo(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_s
     p_stDst->xZ = xInv * p_stSrc->xZ;
 }
 
-/* Norme de la vitesse de hTarget (carrés directs) */
+/* Norme de la vitesse de hTarget (carrés directs) | EN: Norm of hTarget's speed (direct squares) */
 static MTH_tdxReal CSH_fn_xTargetSpeed(CAM_Shooter *p_stShooter)
 {
     MTH3D_tdstVector *p_stSpeed = p_stShooter->p_stTargetSpeed;
@@ -1265,7 +1366,9 @@ static MTH_tdxReal CSH_fn_xTargetSpeed(CAM_Shooter *p_stShooter)
 }
 
 /* Décalage voulu au second joystick (stJoyShift) : horizontale de la caméra × axe X, inclinaison × axe Y (au-delà
- * de la zone morte), rendu unitaire s'il n'est pas nul */
+ * de la zone morte), rendu unitaire s'il n'est pas nul
+ * EN: Offset wanted by the second joystick (stJoyShift): camera horizontal × X axis, tilt × Y axis (beyond the
+ * dead zone), made unit length if nonzero */
 static void CSH_fn_vMarioJoyShift(CAM_Shooter *p_stShooter)
 {
     MTH3D_tdstVector stHorizon, stBanking;
@@ -1301,7 +1404,9 @@ static void CSH_fn_vMarioJoyShift(CAM_Shooter *p_stShooter)
 
 /* Variation de direction (stShiftDelta) : derrière hTarget, horizontale de la caméra (opposée si l'angle de
  * décalage est positif) ; sinon variation de stShiftDirection depuis la trame précédente, unitaire (nulle sous
- * 0,01) */
+ * 0,01)
+ * EN: Direction change (stShiftDelta): behind hTarget, camera horizontal (opposite if the offset angle is
+ * positive); otherwise change of stShiftDirection since the previous frame, unit length (zero below 0.01) */
 static void CSH_fn_vMarioShiftDelta(CAM_Shooter *p_stShooter)
 {
     MTH3D_tdstVector *p_stDelta = &p_stShooter->stShiftDelta;
@@ -1328,7 +1433,9 @@ static void CSH_fn_vMarioShiftDelta(CAM_Shooter *p_stShooter)
 }
 
 /* Comportement hComport1fc : distance propre (paramètre 5) ; sinon thêta forcé bas (drapeau 10), ou en chute
- * (hors du sol, vitesse verticale sous -0,2) vitesses de la caméra d'après celle de hTarget */
+ * (hors du sol, vitesse verticale sous -0,2) vitesses de la caméra d'après celle de hTarget
+ * EN: Behavior hComport1fc: its own distance (parameter 5); otherwise theta forced low (flag 10), or when
+ * falling (off the ground, vertical speed below -0.2) camera speeds follow that of hTarget */
 static void CSH_fn_vMarioComport(CAM_Shooter *p_stShooter)
 {
     if (CSH_fn_bTargetIsInComport(p_stShooter, p_stShooter->hComport1fc)) {
@@ -1347,7 +1454,7 @@ static void CSH_fn_vMarioComport(CAM_Shooter *p_stShooter)
         CSH_g_bJoy2YActive = 0;
     } else if (fn_bCollideWithGround(p_stShooter->hSecondTarget) == 0
                && p_stShooter->p_stTargetSpeed->xZ < CSH_C_dFallSpeed
-               /* (toujours vrai ici : déjà testé plus haut) */
+               /* (toujours vrai ici : déjà testé plus haut) | EN: (always true here: already tested above) */
                && !CSH_fn_bTargetIsInComport(p_stShooter, p_stShooter->hComport1fc)) {
         MTH_tdxReal xSpeed;
 
@@ -1363,7 +1470,9 @@ static void CSH_fn_vMarioComport(CAM_Shooter *p_stShooter)
 }
 
 /* Décalage de la cible (procédure 570) dans les virages : selon l'angle entre la visée de hTarget et la direction
- * vers la caméra (version GameCube) ou l'angle de décalage, proportionnel à la vitesse de hTarget */
+ * vers la caméra (version GameCube) ou l'angle de décalage, proportionnel à la vitesse de hTarget
+ * EN: Target offset (procedure 570) in turns: according to the angle between hTarget's aim and the direction to
+ * the camera (GameCube version) or the offset angle, proportional to hTarget's speed */
 static void CSH_fn_vMarioShiftTarget(CAM_Shooter *p_stShooter)
 {
     MTH3D_tdstVector stSight, stShift;
@@ -1408,7 +1517,9 @@ static void CSH_fn_vMarioShiftTarget(CAM_Shooter *p_stShooter)
 }
 
 /* Thêta au second axe vertical (hors version GameCube) : décalage xUnknown1d0 amorti au repos, piloté par l'axe
- * sinon ; xAngle = thêta par défaut + décalage, borné par xHeight et xHeightFactor */
+ * sinon ; xAngle = thêta par défaut + décalage, borné par xHeight et xHeightFactor
+ * EN: Theta on the second vertical axis (except GameCube version): offset xUnknown1d0 damped at rest, driven by
+ * the axis otherwise; xAngle = default theta + offset, bounded by xHeight and xHeightFactor */
 static void CSH_fn_vMarioJoyTheta(CAM_Shooter *p_stShooter)
 {
     if (p_stShooter->lUnknown224 == 0) {
@@ -1446,7 +1557,9 @@ static void CSH_fn_vMarioJoyTheta(CAM_Shooter *p_stShooter)
 }
 
 /* Second axe horizontal (caméra pas derrière hTarget) : la direction tourne autour de la verticale ; au repos,
- * sans le drapeau 5, direction = arrière de la caméra à plat */
+ * sans le drapeau 5, direction = arrière de la caméra à plat
+ * EN: Second horizontal axis (camera not behind hTarget): the direction rotates around the vertical; at rest,
+ * without flag 5, direction = horizontal back of the camera */
 static void CSH_fn_vMarioJoyTurn(CAM_Shooter *p_stShooter)
 {
     MTH3D_tdstVector *p_stDir = &p_stShooter->stDirection;
@@ -1483,7 +1596,9 @@ static void CSH_fn_vMarioJoyTurn(CAM_Shooter *p_stShooter)
 }
 
 /* Horizontales des deux rayons contre les murs : horizontale de la caméra tournée autour de stShiftDirection
- * de l'angle vertical du décalage (en quarts de tour) ± 0,6435 ; doublées en hauteur à deux joueurs */
+ * de l'angle vertical du décalage (en quarts de tour) ± 0,6435 ; doublées en hauteur à deux joueurs
+ * EN: Horizontals of the two wall rays: camera horizontal rotated around stShiftDirection by the vertical angle
+ * of the offset (in quarter turns) ± 0.6435; height doubled with two players */
 static void CSH_fn_vMarioRayHorizons(CAM_Shooter *p_stShooter, MTH3D_tdstVector *p_stDir, MTH3D_tdstVector *p_stHorizon)
 {
     MTH_tdxReal xQ;
@@ -1506,7 +1621,9 @@ static void CSH_fn_vMarioRayHorizons(CAM_Shooter *p_stShooter, MTH3D_tdstVector 
 }
 
 /* Deux rayons de la cible vers la position théorique : le plus court qui touche est retenu (origine stRayOrigin,
- * direction stUnknown190, normale et point de l'obstacle) ; drapeau 3 : un rayon a touché */
+ * direction stUnknown190, normale et point de l'obstacle) ; drapeau 3 : un rayon a touché
+ * EN: Two rays from the target to the theoretical position: the shortest one that hits is kept (origin
+ * stRayOrigin, direction stUnknown190, obstacle normal and point); flag 3: a ray hit */
 static void CSH_fn_vMarioCastRays(CAM_Shooter *p_stShooter, MTH3D_tdstVector *p_stTarget, MTH3D_tdstVector *p_stDiff)
 {
     MTH3D_tdstVector stDir1, stDir2, stOrigin1, stOrigin2;
@@ -1539,7 +1656,8 @@ static void CSH_fn_vMarioCastRays(CAM_Shooter *p_stShooter, MTH3D_tdstVector *p_
     }
 }
 
-/* Plus de mur : retour derrière hTarget demandé s'il n'est pas en cours (drapeau 0) */
+/* Plus de mur : retour derrière hTarget demandé s'il n'est pas en cours (drapeau 0)
+ * EN: No more wall: return behind hTarget requested if not already in progress (flag 0) */
 static void CSH_fn_vMarioLeaveWall(CAM_Shooter *p_stShooter)
 {
     if (p_stShooter->a_ulFlags228[CSH_C_lFlagBehind] == 0)
@@ -1549,7 +1667,10 @@ static void CSH_fn_vMarioLeaveWall(CAM_Shooter *p_stShooter)
 
 /* Un rayon a touché : rayon de retour depuis l'obstacle ; la caméra est rapprochée du mur
  * (fn_PutCameraAgainstWall, distance projetée), sauf si elle s'en éloigne (mur vertical et hTarget en mouvement,
- * ou plus rien derrière hTarget) */
+ * ou plus rien derrière hTarget)
+ * EN: A ray hit: return ray from the obstacle; the camera is brought closer to the wall
+ * (fn_PutCameraAgainstWall, projected distance), unless it is moving away from it (vertical wall and hTarget
+ * moving, or nothing left behind hTarget) */
 static void CSH_fn_vMarioWall(CAM_Shooter *p_stShooter, MTH3D_tdstVector *p_stTarget)
 {
     MTH3D_tdstVector stV, stBack;
@@ -1581,7 +1702,8 @@ static void CSH_fn_vMarioWall(CAM_Shooter *p_stShooter, MTH3D_tdstVector *p_stTa
             fn_PutCameraAgainstWall(p_stShooter, p_stTarget, xLength);
         return;
     }
-    /* (résultat inutilisé, comme l'écart du point touché à la caméra que l'original calcule ici) */
+    /* (résultat inutilisé, comme l'écart du point touché à la caméra que l'original calcule ici)
+     * EN: (unused result, like the gap from the hit point to the camera that the original computes here) */
     (void)MTH_M_xAbs(fn_xAngleVectorVertical(&CSH_g_stObstacleNormal, &CSH_g_stUpAxis));
     if (CSH_g_lJoy2Y > CSH_C_lJoyUpLimit || p_stShooter->a_ulFlags228[CSH_C_lFlagAgainstWall] != 0) {
         fn_PutCameraAgainstWall(p_stShooter, p_stTarget, xLength);
@@ -1598,7 +1720,8 @@ static void CSH_fn_vMarioWall(CAM_Shooter *p_stShooter, MTH3D_tdstVector *p_stTa
         fn_PutCameraAgainstWall(p_stShooter, p_stTarget, xLength);
 }
 
-/* Murs : point visé (cible + décalage, relevé de 1,5 ou 3,5 dans les comportements), rayons, rapprochement */
+/* Murs : point visé (cible + décalage, relevé de 1,5 ou 3,5 dans les comportements), rayons, rapprochement
+ * EN: Walls: aimed point (target + offset, raised by 1.5 or 3.5 in the behaviors), rays, moving closer */
 static void CSH_fn_vMarioWalls(CAM_Shooter *p_stShooter)
 {
     MTH3D_tdstVector stTarget, stShift, stDiff, stDir, stHorizon;
@@ -1628,7 +1751,9 @@ static void CSH_fn_vMarioWalls(CAM_Shooter *p_stShooter)
     }
 
     /* direction du décalage voulu (joystick, sinon variation de direction) : les horizontales des rayons ne
-     * suivent que si elle n'est pas presque dans l'axe de stShiftDirection */
+     * suivent que si elle n'est pas presque dans l'axe de stShiftDirection
+     * EN: direction of the wanted offset (joystick, otherwise direction change): the ray horizontals only
+     * follow if it is not almost along the axis of stShiftDirection */
     if (!CSH_fn_bIsZeroOpt(&p_stShooter->stJoyShift)) {
         CSH_fn_vNormalizeTo(&stDir, &p_stShooter->stJoyShift);
         bTurn = 1;
@@ -1656,7 +1781,9 @@ static void CSH_fn_vMarioWalls(CAM_Shooter *p_stShooter)
 }
 
 /* Retour derrière hTarget : sans action aux joysticks pendant CSH_g_xGCubeDistance ms (ou variable [3][2]),
- * demandé ; la caméra tourne jusqu'à être dans l'axe (à 0,1 près) */
+ * demandé ; la caméra tourne jusqu'à être dans l'axe (à 0,1 près)
+ * EN: Return behind hTarget: with no joystick action for CSH_g_xGCubeDistance ms (or variable [3][2]),
+ * requested; the camera rotates until aligned (within 0.1) */
 static void CSH_fn_vMarioGoBehind(CAM_Shooter *p_stShooter)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -1700,7 +1827,10 @@ static void CSH_fn_vMarioGoBehind(CAM_Shooter *p_stShooter)
 
 /* Thêta retenu (xUnknown1c8) : xAngle hors des drapeaux 6 et 7 (mur) ; sinon, sous le thêta par défaut, angle vertical
  * de la cible vers la position théorique (si elle est à moins de 0,5) ou dernier thêta + écart, au moins 0,2 ;
- * au-dessus, le plus grand de xAngle et du dernier thêta */
+ * au-dessus, le plus grand de xAngle et du dernier thêta
+ * EN: Selected theta (xUnknown1c8): xAngle without flags 6 and 7 (wall); otherwise, below the default theta,
+ * vertical angle from the target to the theoretical position (if it is less than 0.5 away) or last theta +
+ * difference, at least 0.2; above it, the larger of xAngle and the last theta */
 static void CSH_fn_vMarioTheta(CAM_Shooter *p_stShooter)
 {
     if (p_stShooter->a_ulFlags228[CSH_C_lFlag6] == 0 && p_stShooter->a_ulFlags228[CSH_C_lFlagAgainstWall] == 0) {
@@ -1737,7 +1867,9 @@ static void CSH_fn_vMarioTheta(CAM_Shooter *p_stShooter)
 }
 
 /* Distance retenue d'après thêta : de 4,5 (thêta minimal) à xSpeed (thêta par défaut) puis à 2 (thêta maximal),
- * jamais au-delà de xSpeed */
+ * jamais au-delà de xSpeed
+ * EN: Distance selected from theta: from 4.5 (minimum theta) to xSpeed (default theta) then to 2 (maximum
+ * theta), never beyond xSpeed */
 static void CSH_fn_vMarioDistance(CAM_Shooter *p_stShooter)
 {
     MTH_tdxReal xTheta = p_stShooter->xDistance;
@@ -1761,7 +1893,9 @@ static void CSH_fn_vMarioDistance(CAM_Shooter *p_stShooter)
 }
 
 /* Paramètres de la caméra : thêta, axes imposés, distances ; saut de distance (ou mur) : vitesses rapides ;
- * vitesse angulaire d'après la distance (3,5 si un second axe est actif) */
+ * vitesse angulaire d'après la distance (3,5 si un second axe est actif)
+ * EN: Camera parameters: theta, forced axes, distances; distance jump (or wall): fast speeds;
+ * angular speed from the distance (3.5 if a second axis is active) */
 static void CSH_fn_vMarioSetParameters(CAM_Shooter *p_stShooter)
 {
     tdstCineinfo *p_stCI;
@@ -1794,7 +1928,9 @@ static void CSH_fn_vMarioSetParameters(CAM_Shooter *p_stShooter)
 }
 
 /* Viseur : rayon de 200 depuis le dessus de hTarget dans sa visée relevée de xDistance - xAngle ; perso touché
- * (acteur visé), point touché ou bout du rayon ; direction de visée (variable [4][0]), particule et icône */
+ * (acteur visé), point touché ou bout du rayon ; direction de visée (variable [4][0]), particule et icône
+ * EN: Crosshair: ray of 200 from above hTarget in its aim raised by xDistance - xAngle; character hit
+ * (aimed actor), hit point or end of ray; aiming direction (variable [4][0]), particle and icon */
 static void CSH_fn_vMarioAim(CAM_Shooter *p_stShooter)
 {
     MTH3D_tdstVector stDir, stOrigin, stVC, stD;
@@ -1826,7 +1962,8 @@ static void CSH_fn_vMarioAim(CAM_Shooter *p_stShooter)
         *CSH_M_phAimedActor(p_stShooter) = NULL;
     }
 
-    /* viseur à l'écran ; hors de l'écran, icône cachée et visée de hTarget */
+    /* viseur à l'écran ; hors de l'écran, icône cachée et visée de hTarget
+     * EN: on-screen crosshair; off screen, icon hidden and hTarget's aim */
     fn_vGetViewportCoordAntibug(&stVC, &p_stShooter->stCameraPosition,
                                 (GLD_tdstViewportAttributes_ *)p_stShooter->p_stViewport);
     if (stVC.xX < CSH_C_xViewportMin || stVC.xX > CSH_C_xViewportMax || stVC.xY < 0.0f) {
@@ -1868,7 +2005,11 @@ static void CSH_fn_vMarioAim(CAM_Shooter *p_stShooter)
 /* 0x83aa0 — mode « Mario » : caméra libre derrière hTarget ; le second joystick décale la position (et thêta,
  * la direction), rayons contre les murs de part et d'autre, retour derrière hTarget au repos, distance et
  * vitesses d'après thêta ; viseur (hTarget regardant vers la caméra : icône cachée). Rend 3 si la visée latérale
- * bloquée est demandée (variable [3][0]), 0 sinon. */
+ * bloquée est demandée (variable [3][0]), 0 sinon.
+ * EN: "Mario" mode: free camera behind hTarget; the second joystick offsets the position (and theta,
+ * the direction), rays against the walls on either side, return behind hTarget at rest, distance and
+ * speeds from theta; crosshair (hTarget looking toward the camera: icon hidden). Returns 3 if the blocked
+ * side view is requested (variable [3][0]), 0 otherwise. */
 ubiS32 fn_MarioMode(CAM_Shooter *p_stShooter)
 {
     CSH_fn_vBackResetIfArrived(p_stShooter);

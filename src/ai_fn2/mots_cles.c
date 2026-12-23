@@ -2,15 +2,22 @@
  * mots_cles.c — mots-clés de boucle de l'IA : « boucle n fois » (89) … « fin de boucle » (90), « sortir ».
  * Les boucles en cours sont empilées dans trois tables indexées par AI_g_lLoopDepth : nœud du mot-clé,
  * premier nœud du corps, nombre de tours.
+ *
+ * EN: mots_cles.c — AI loop keywords: "loop n times" (89) … "end loop" (90), "break".
+ * Running loops are stacked in three tables indexed by AI_g_lLoopDepth: keyword node, first node of the
+ * body, number of iterations.
  */
 #include "ai_fn2.h"
 
-/* Les « mots-clés » de boucle sont des procédures (nœuds de type AI_C_ucNodeTypeProcedure) */
-#define AI_C_lKeyWordLoop 89                  /* début de boucle */
-#define AI_C_lKeyWordEndLoop 90               /* fin de boucle */
+/* Les « mots-clés » de boucle sont des procédures (nœuds de type AI_C_ucNodeTypeProcedure)
+ * EN: The loop "keywords" are procedures (nodes of type AI_C_ucNodeTypeProcedure) */
+#define AI_C_lKeyWordLoop 89                  /* début de boucle | EN: start of loop */
+#define AI_C_lKeyWordEndLoop 90               /* fin de boucle | EN: end of loop */
 
 /* 0x52040 — rend le nœud qui suit la fin de la boucle commencée au mot-clé p_stLoop ; la distance est
- * mémorisée dans le nœud du mot-clé (+4) au premier passage */
+ * mémorisée dans le nœud du mot-clé (+4) au premier passage
+ * EN: returns the node that follows the end of the loop started at keyword p_stLoop; the distance is stored
+ * in the keyword node (+4) on the first pass */
 tdstNodeInterpret *fn_p_stSkipLoop(tdstNodeInterpret *p_stLoop)
 {
     tdstNodeInterpret *p_stNode = p_stLoop;
@@ -35,7 +42,8 @@ tdstNodeInterpret *fn_p_stSkipLoop(tdstNodeInterpret *p_stLoop)
     return p_stNode;
 }
 
-/* 0x51dd0 — sort de n + 1 boucles (n borné au nombre de boucles en cours moins un) */
+/* 0x51dd0 — sort de n + 1 boucles (n borné au nombre de boucles en cours moins un)
+ * EN: breaks out of n + 1 loops (n capped at the number of running loops minus one) */
 tdstNodeInterpret *fn_p_stBreakKeyword(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -53,7 +61,8 @@ tdstNodeInterpret *fn_p_stBreakKeyword(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     return p_stNode;
 }
 
-/* 0x51f60 — début de boucle : le nombre de tours est évalué ; zéro tour : saut après la fin de boucle */
+/* 0x51f60 — début de boucle : le nombre de tours est évalué ; zéro tour : saut après la fin de boucle
+ * EN: start of loop: the number of iterations is evaluated; zero iterations: jump past the end of loop */
 tdstNodeInterpret *fn_p_stLoopKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -72,7 +81,9 @@ tdstNodeInterpret *fn_p_stLoopKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpre
 }
 
 /* 0x51eb0 — fin de boucle « n fois » : un tour de moins ; s'il en reste, on repart au début du corps, sinon la
- * boucle est dépilée */
+ * boucle est dépilée
+ * EN: end of "n times" loop: one iteration less; if some remain, restart at the beginning of the body,
+ * otherwise the loop is popped */
 tdstNodeInterpret *fn_p_stEndLoopKeyWord(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 lDepth = AI_g_lLoopDepth;

@@ -1,12 +1,16 @@
 /*
  * display_v7.c — affichage des objets fixes (superposés, jauges, images, menu 2D en jeu, fondus) dans la fenêtre
  * des objets fixes d'un joueur.
+ * EN: display_v7.c — display of the fixed objects (overlays, gauges, images, in-game 2D menu, fades) in the
+ * fixed objects window of a player.
  */
 #include "ai_engine.h"
 
 #define C_uwErmCallerEngine 48
-#define C_uwErmErrorRequestWrite 42           /* écriture dans la fenêtre refusée (supposé) */
-#define C_uwErmErrorWriteFinished 43          /* fin d'écriture refusée (supposé) */
+#define C_uwErmErrorRequestWrite 42           /* écriture dans la fenêtre refusée (supposé)
+                                               * EN: writing to the window refused (assumed) */
+#define C_uwErmErrorWriteFinished 43          /* fin d'écriture refusée (supposé)
+                                               * EN: end of writing refused (assumed) */
 
 extern ubiU8 GAM_g_bDisplayVignette;
 extern ubiS32 GAM_g_lCinemascopeState;
@@ -31,7 +35,8 @@ void GLI_xSendListToViewport(GLD_tdstViewportAttributes *p_stVpt);
 ACP_tdxBool GLD_bWriteToViewportFinished(ubiS16 hDev, ubiS16 hVp);
 void GLI_vProcessColoredFade(GLD_tdstViewportAttributes *p_stVpt);
 
-/* 0x19d220 — affiche les objets fixes du joueur ucPlayer (si l'application est active) */
+/* 0x19d220 — affiche les objets fixes du joueur ucPlayer (si l'application est active)
+ * EN: displays the fixed objects of player ucPlayer (if the application is active) */
 void fn_vDisplayFix(ubiU8 ucPlayer)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -58,7 +63,8 @@ void fn_vDisplayFix(ubiU8 ucPlayer)
     AGO_vDisplayGAUGES(&p_stEngine->a_stFixViewportAttributes[ucPlayer]);
     AGO_fn_vDisplayBitmaps(&p_stEngine->a_stFixViewportAttributes[ucPlayer]);
     if (M2D_g_bInGameMenuActive != 0)
-        fn_vDisplayInGameMenu2D(&p_stEngine->a_stViewportAttributes[ucPlayer]); /* fenêtre du jeu, pas des fixes */
+        fn_vDisplayInGameMenu2D(&p_stEngine->a_stViewportAttributes[ucPlayer]); /* fenêtre du jeu, pas des fixes
+                                                                                 * EN: game window, not the fixed objects one */
     GLI_xSendListToViewport(p_stVpt);
     if (!GLD_bWriteToViewportFinished(p_stEngine->swDisplayDevice, p_stEngine->a_swFixViewport[ucPlayer])) {
         Erm_fn_ClearLastError(0);

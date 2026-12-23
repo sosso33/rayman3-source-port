@@ -4,6 +4,11 @@ hfs_extract.py — copie récursive d'un dossier d'un volume HFS standard (hfsut
 et le type/créateur, vers un système de fichiers macOS.
 
   hfs_extract.py IMAGE ":Dossier" DESTINATION
+
+EN: hfs_extract.py — recursive copy of a folder from a standard HFS volume (hfsutils), with both forks and the
+type/creator, to a macOS file system.
+
+  hfs_extract.py IMAGE ":Folder" DESTINATION
 """
 import os
 import struct

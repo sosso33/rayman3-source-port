@@ -1,6 +1,8 @@
 /*
  * points.c — fonctions de l'IA des points de magie (entiers) et des points d'air (réels) du joueur :
  * lecture, ajout, retrait, borné par le maximum et par 0 ; opérations sur les vecteurs.
+ * EN: points.c — AI functions for the player's magic points (integers) and air points (floats): read, add,
+ * remove, bounded by the maximum and by 0; operations on vectors.
  */
 #include "ai_fn2.h"
 #include "../platform/r3_port.h"
@@ -18,14 +20,14 @@
 #define AI_C_eFuncAirSub 152
 #define AI_C_eFuncAirSubMax 153
 
-/* Valeur entière d'un argument (réel tronqué) */
+/* Valeur entière d'un argument (réel tronqué) | EN: Integer value of an argument (float truncated) */
 static ubiS32 fn_lArgToInt(tdstGetSetParam *p_stParam)
 {
     return p_stParam->eType == AI_C_eGetSetTypeReal ? R3_FloatToS32(p_stParam->uParam.xValue)
                                                      : p_stParam->uParam.lValue;
 }
 
-/* Valeur réelle d'un argument (entier converti) */
+/* Valeur réelle d'un argument (entier converti) | EN: Float value of an argument (integer converted) */
 static MTH_tdxReal fn_xArgToReal(tdstGetSetParam *p_stParam)
 {
     return p_stParam->eType == AI_C_eGetSetTypeReal ? p_stParam->uParam.xValue
@@ -33,7 +35,9 @@ static MTH_tdxReal fn_xArgToReal(tdstGetSetParam *p_stParam)
 }
 
 /* 0x49310 — fonctions 142 à 147 : points de magie (lire, maximum ; ajouter, borné par le maximum ; augmenter le
- * maximum ; retirer, borné par 0 ; diminuer le maximum, borné par 0). Rien pour un autre identifiant. */
+ * maximum ; retirer, borné par 0 ; diminuer le maximum, borné par 0). Rien pour un autre identifiant.
+ * EN: functions 142 to 147: magic points (read, maximum; add, capped at the maximum; increase the maximum;
+ * remove, floored at 0; decrease the maximum, floored at 0). Nothing for another identifier. */
 tdstNodeInterpret *fn_p_stCode4PointsDeMagie(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                              tdstGetSetParam *p_stParam)
 {
@@ -85,7 +89,9 @@ tdstNodeInterpret *fn_p_stCode4PointsDeMagie(HIE_tdstSuperObject *hSO, tdstNodeI
 }
 
 /* 0x49550 — fonctions 148 à 153 : points d'air, mêmes opérations en réels (le maximum diminué abaisse aussi les
- * points d'air au-dessus de lui) */
+ * points d'air au-dessus de lui)
+ * EN: functions 148 to 153: air points, same operations in floats (a decreased maximum also lowers the air
+ * points above it) */
 tdstNodeInterpret *fn_p_stCode4PointsDair(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                           tdstGetSetParam *p_stParam)
 {
@@ -103,7 +109,7 @@ tdstNodeInterpret *fn_p_stCode4PointsDair(HIE_tdstSuperObject *hSO, tdstNodeInte
         break;
     case AI_C_eFuncAirSub:
         xSign = -1.0f;
-        /* suite commune avec l'ajout */
+        /* suite commune avec l'ajout | EN: continuation shared with the addition */
     case AI_C_eFuncAirAdd:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
         xResult = p_stPoints->xAirPoints + xSign * fn_xArgToReal(&stArg);
@@ -115,7 +121,7 @@ tdstNodeInterpret *fn_p_stCode4PointsDair(HIE_tdstSuperObject *hSO, tdstNodeInte
         break;
     case AI_C_eFuncAirSubMax:
         xSign = -1.0f;
-        /* suite commune avec l'augmentation */
+        /* suite commune avec l'augmentation | EN: continuation shared with the increase */
     case AI_C_eFuncAirAddMax:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stArg);
         xResult = p_stPoints->xAirPointsMax + xSign * fn_xArgToReal(&stArg);
@@ -133,12 +139,15 @@ tdstNodeInterpret *fn_p_stCode4PointsDair(HIE_tdstSuperObject *hSO, tdstNodeInte
     return p_stNode;
 }
 
-#define AI_C_eFuncVectorCross 220             /* produit vectoriel */
-#define AI_C_eFuncVectorNormalize 221         /* vecteur normé (inchangé s'il est presque nul) */
-#define AI_C_uwErmBadFunctionId 39            /* erreur de l'IA : identifiant de fonction inattendu (supposé) */
+#define AI_C_eFuncVectorCross 220             /* produit vectoriel | EN: cross product */
+#define AI_C_eFuncVectorNormalize 221         /* vecteur normé (inchangé s'il est presque nul)
+                                               * EN: normalized vector (unchanged if nearly null) */
+#define AI_C_uwErmBadFunctionId 39            /* erreur de l'IA : identifiant de fonction inattendu (supposé)
+                                               * EN: AI error: unexpected function identifier (assumed) */
 #define AI_C_xVectorNullEpsilon 9.999999717180685e-10f
 
-/* 0x45ca0 — fonctions 220 (produit vectoriel de deux vecteurs) et 221 (vecteur normé) */
+/* 0x45ca0 — fonctions 220 (produit vectoriel de deux vecteurs) et 221 (vecteur normé)
+ * EN: functions 220 (cross product of two vectors) and 221 (normalized vector) */
 tdstNodeInterpret *fn_p_stVectorOperations(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                            tdstGetSetParam *p_stParam)
 {

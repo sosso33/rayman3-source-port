@@ -1,23 +1,29 @@
 /*
  * tfmt.c — module TFMT : emplacements des textes affichés, lettres des acteurs « texte », largeur d'une ligne.
  * Globales : src/tfmt/globals.tsv.
+ * EN: tfmt.c — TFMT module: slots of displayed texts, letters of "text" actors, width of a line.
+ * Globals: src/tfmt/globals.tsv.
  */
 #include "tfmt.h"
 #include <stdint.h>
 
-/* Types de l'objet lié à un super-objet « lettre » (supposés) */
-#define TFMT_C_ulTypeEmpty 1                  /* pas d'objet physique */
+/* Types de l'objet lié à un super-objet « lettre » (supposés)
+ * EN: Types of the object linked to a "letter" superobject (assumed) */
+#define TFMT_C_ulTypeEmpty 1                  /* pas d'objet physique | EN: no physical object */
 #define TFMT_C_ulTypePhysicalObject 8
 
 #define TFMT_C_xUnlimitedLineWidth 1000.0f
 
-extern ubiS32 TFMT_g_a_bTextSlotFree[TFMT_C_ucNbTextSlots];         /* supposé : non nul = libre */
+extern ubiS32 TFMT_g_a_bTextSlotFree[TFMT_C_ucNbTextSlots];         /* supposé : non nul = libre
+                                                                     * EN: assumed: non-null = free */
 extern HIE_tdstSuperObject *TFMT_g_a_hTextSuperObject[TFMT_C_ucNbTextSlots];
-extern ubiS32 TFMT_g_lFirstLetterIndex;       /* index de la première lettre dans la table d'objets */
+extern ubiS32 TFMT_g_lFirstLetterIndex;       /* index de la première lettre dans la table d'objets
+                                               * EN: index of the first letter in the object table */
 extern TFMT_tdstDefaultCharacter TFMT_g_stDefaultCharacter;
-extern MTH_tdxReal TFMT_g_a_xCharacterWidth[TFMT_C_ulNbCharacters]; /* supposé */
+extern MTH_tdxReal TFMT_g_a_xCharacterWidth[TFMT_C_ulNbCharacters]; /* supposé | EN: assumed */
 
-/* 0x1b85e0 : prend le premier emplacement libre et renvoie son numéro (30 s'il n'y en a pas) */
+/* 0x1b85e0 : prend le premier emplacement libre et renvoie son numéro (30 s'il n'y en a pas)
+ * EN: takes the first free slot and returns its number (30 if there is none) */
 ubiU8 TFMT_ucSetNumber4CurrentTextAffiche(void)
 {
     ubiU8 ucSlot;
@@ -31,7 +37,8 @@ ubiU8 TFMT_ucSetNumber4CurrentTextAffiche(void)
     return ucSlot;
 }
 
-/* 0x1b8660 : emplacement du texte affiché par hSO (30 s'il n'y en a pas) */
+/* 0x1b8660 : emplacement du texte affiché par hSO (30 s'il n'y en a pas)
+ * EN: slot of the text displayed by hSO (30 if there is none) */
 ubiU8 TFMT_ucNumberOfCurrentTextAffiche(HIE_tdstSuperObject *hSO)
 {
     ubiU8 ucSlot;
@@ -44,7 +51,9 @@ ubiU8 TFMT_ucNumberOfCurrentTextAffiche(HIE_tdstSuperObject *hSO)
 }
 
 /* Rang d'un caractère dans la table des lettres : minuscules et majuscules confondues, les caractères
- * étendus (>= 160) rapprochés des lettres, -1 pour un caractère de contrôle. */
+ * étendus (>= 160) rapprochés des lettres, -1 pour un caractère de contrôle.
+ * EN: Rank of a character in the letter table: lowercase and uppercase merged, extended characters (>= 160)
+ * brought close to the letters, -1 for a control character. */
 static ubiS16 TFMT_fn_wLetterIndex(ubiU8 ucLetter)
 {
     ubiU8 ucRank;
@@ -52,7 +61,7 @@ static ubiS16 TFMT_fn_wLetterIndex(ubiU8 ucLetter)
     if (ucLetter < ' ')
         return -1;
     if (ucLetter >= 'a' && ucLetter <= 'z')
-        ucRank = ucLetter - 64;               /* 'a' -> 33, comme 'A' */
+        ucRank = ucLetter - 64;               /* 'a' -> 33, comme 'A' | EN: 'a' -> 33, like 'A' */
     else if (ucLetter >= 'A' && ucLetter <= 'Z')
         ucRank = ucLetter - 32;
     else if (ucLetter >= 160)
@@ -62,7 +71,8 @@ static ubiS16 TFMT_fn_wLetterIndex(ubiU8 ucLetter)
     return (ubiS16)(ucRank + TFMT_g_lFirstLetterIndex);
 }
 
-/* 0x1b87a0 : la lettre numéro ucCharIndex de l'acteur texte hSO devient l'objet de la lettre ucLetter */
+/* 0x1b87a0 : la lettre numéro ucCharIndex de l'acteur texte hSO devient l'objet de la lettre ucLetter
+ * EN: letter number ucCharIndex of text actor hSO becomes the object of letter ucLetter */
 void TFMT_vChangeLetter(HIE_tdstSuperObject *hSO, ubiU8 ucCharIndex, ubiU8 ucLetter)
 {
     tdst3dData *p_st3dData = M_hEngineObject(hSO)->h_3dData;
@@ -84,7 +94,8 @@ void TFMT_vChangeLetter(HIE_tdstSuperObject *hSO, ubiU8 ucCharIndex, ubiU8 ucLet
     d_stChannels[ucCharIndex].hSuperObject->hLinkedObject = d_stElements[wIndex].h_Target;
 }
 
-/* Copie champ par champ d'un état de lecture (sans memcpy, absent du banc) */
+/* Copie champ par champ d'un état de lecture (sans memcpy, absent du banc)
+ * EN: Field-by-field copy of a reading state (without memcpy, absent from the test bench) */
 static void TFMT_fn_vCopyStatus(stTfmtStatus *p_stDst, const stTfmtStatus *p_stSrc)
 {
 
@@ -103,7 +114,9 @@ static void TFMT_fn_vCopyStatus(stTfmtStatus *p_stDst, const stTfmtStatus *p_stS
 }
 
 /* 0x1b9dd0 : nombre de caractères de szText qui tiennent sur une ligne, et leur largeur (*p_xWidth) ;
- * l'état de lecture est rendu inchangé. */
+ * l'état de lecture est rendu inchangé.
+ * EN: number of characters of szText that fit on a line, and their width (*p_xWidth); the reading state is
+ * returned unchanged. */
 ubiU16 TFMT_uwGetNbCharsFillingALine(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, char *szText,
                                      MTH_tdxReal *p_xWidth)
 {
@@ -134,7 +147,8 @@ ubiU16 TFMT_uwGetNbCharsFillingALine(stTfmtStatus *p_stStatus, HIE_tdstSuperObje
     return (ubiU16)ulNbChars;
 }
 
-/* 0x1ba330 : valeurs par défaut des caractères (tailles négatives ignorées) et largeur commune xWidth */
+/* 0x1ba330 : valeurs par défaut des caractères (tailles négatives ignorées) et largeur commune xWidth
+ * EN: default values of characters (negative sizes ignored) and common width xWidth */
 void TFMT_vSetDefaultValuesCharacter(MTH_tdxReal xWidth, MTH_tdxReal xLineHeight, MTH_tdxReal xSize)
 {
     ubiS32 i;
@@ -150,6 +164,9 @@ void TFMT_vSetDefaultValuesCharacter(MTH_tdxReal xWidth, MTH_tdxReal xLineHeight
 
 /* ===================================================================================================== *
  * Tables d'échelle et d'espacement, emplacements des textes affichés (lot jeu)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Scale and spacing tables, slots of displayed texts (batch jeu)
  * ===================================================================================================== */
 
 extern MTH_tdxReal TFMT_g_a_xScale[TFMT_C_ulNbCharacters];
@@ -159,7 +176,9 @@ extern TFMT_tdstTextAffiche TFMT_g_a_stTextAffiche[TFMT_C_ucNbTextSlots];
 #define TFMT_C_xThousand 1000.0f
 
 /* Lit « v0:v1:… » (millièmes) dans a_xTable ; le séparateur est remis après chaque valeur sauf la première.
- * Rend le nombre de valeurs lues. */
+ * Rend le nombre de valeurs lues.
+ * EN: Reads "v0:v1:…" (thousandths) into a_xTable; the separator is put back after each value except the first.
+ * Returns the number of values read. */
 static ubiS32 TFMT_fn_lReadTable(char *szValues, MTH_tdxReal *a_xTable)
 {
     char *szToken;
@@ -179,20 +198,24 @@ static ubiS32 TFMT_fn_lReadTable(char *szValues, MTH_tdxReal *a_xTable)
     return lCount;
 }
 
-/* 0x1b82a0 — échelles par caractère (millièmes séparés par « : ») */
+/* 0x1b82a0 — échelles par caractère (millièmes séparés par « : »)
+ * EN: per-character scales (thousandths separated by ":") */
 void TFMT_vUpdateScaleTable(char *szValues)
 {
     TFMT_g_lNbScales = TFMT_fn_lReadTable(szValues, TFMT_g_a_xScale);
 }
 
-/* 0x1b83d0 — largeurs des caractères (millièmes séparés par « : ») */
+/* 0x1b83d0 — largeurs des caractères (millièmes séparés par « : »)
+ * EN: character widths (thousandths separated by ":") */
 void TFMT_vUpdateSpacingTable(char *szValues)
 {
     TFMT_fn_lReadTable(szValues, TFMT_g_a_xCharacterWidth);
 }
 
 /* 0x1b84f0 — libère l'emplacement du texte affiché par hSuperObject. r3 en sortie (rien d'utile) : le résultat de
- * memset (l'adresse de l'emplacement libéré), ou hSuperObject s'il n'y en a pas ; l'octet de poids faible est rendu tel quel. */
+ * memset (l'adresse de l'emplacement libéré), ou hSuperObject s'il n'y en a pas ; l'octet de poids faible est rendu tel quel.
+ * EN: frees the slot of the text displayed by hSuperObject. r3 on output (nothing useful): the result of memset
+ * (the address of the freed slot), or hSuperObject if there is none; the low byte is returned as is. */
 ubiU8 TFMT_ucClearNumberOfCurrentTextAffiche(HIE_tdstSuperObject *hSuperObject)
 {
     TFMT_tdstTextAffiche *p_stText;
@@ -212,7 +235,7 @@ ubiU8 TFMT_ucClearNumberOfCurrentTextAffiche(HIE_tdstSuperObject *hSuperObject)
     return (ubiU8)(R3_uintptr_t)hSuperObject;
 }
 
-/* 0x1b86f0 — tous les emplacements libres */
+/* 0x1b86f0 — tous les emplacements libres | EN: all slots free */
 void TFMT_vInitTextAfficheStructure(void)
 {
     ubiS32 i;
@@ -227,6 +250,9 @@ void TFMT_vInitTextAfficheStructure(void)
 
 /* ======================================================================================================
  * Lot affsys : lecture des commandes de mise en forme (« /X…: ») et des caractères
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * Batch affsys: reading formatting commands ("/X…:") and characters
  * ====================================================================================================== */
 #include "../gam/gam_object.h"
 
@@ -240,13 +266,14 @@ void RDN_fn_vSetRandomSeed(ubiU32 ulChannel, ubiS32 lSeed);
 #define TFMT_C_xDefaultScale 1.0f
 #define TFMT_C_ucLowerCase 'c'
 
-/* Millièmes lus en décimal */
+/* Millièmes lus en décimal | EN: Thousandths read in decimal */
 static MTH_tdxReal TFMT_fn_xReadThousandths(char *szValue)
 {
     return (MTH_tdxReal)atoi(szValue) / TFMT_C_xThousandth;
 }
 
-/* Retour à la ligne : abscisse et avance à 0, ordonnée diminuée de la hauteur de ligne */
+/* Retour à la ligne : abscisse et avance à 0, ordonnée diminuée de la hauteur de ligne
+ * EN: New line: abscissa and advance at 0, ordinate decreased by the line height */
 static void TFMT_fn_vNewLine(stTfmtStatus *p_stStatus)
 {
     p_stStatus->xAdvance = 0.0f;
@@ -256,7 +283,10 @@ static void TFMT_fn_vNewLine(stTfmtStatus *p_stStatus)
 
 /* 0x1b96e0 : traite la commande de mise en forme qui suit « / » (lettre puis valeur jusqu'au « : ») : C casse,
  * H hauteur de ligne, L nouvelle ligne, O première lettre, W largeur, Z taille (millièmes). Rend le nombre de
- * caractères lus, « : » compris */
+ * caractères lus, « : » compris
+ * EN: processes the formatting command following "/" (letter then value up to ":"): C case, H line height, L
+ * new line, O first letter, W width, Z size (thousandths). Returns the number of characters read, ":"
+ * included */
 ubiS32 TFMT_lProcessFormater(stTfmtStatus *p_stStatus, char *szCommand, ubiU8 *p_bNewLine, ubiU8 *p_bEndOfLine)
 {
     char *p_cValue = szCommand + 1;
@@ -300,7 +330,9 @@ ubiS32 TFMT_lProcessFormater(stTfmtStatus *p_stStatus, char *szCommand, ubiU8 *p
 }
 
 /* Rang du caractère dans la table des largeurs : 0 sous l'espace, minuscules ramenées sur les majuscules
- * (−64), accentués (à partir de 160) −64, autres −32 */
+ * (−64), accentués (à partir de 160) −64, autres −32
+ * EN: Rank of the character in the width table: 0 below space, lowercase mapped to uppercase (−64), accented
+ * (from 160) −64, others −32 */
 static ubiU8 TFMT_fn_ucWidthIndex(ubiU8 ucChar)
 {
     ubiS32 lChar = ucChar;
@@ -319,7 +351,12 @@ static ubiU8 TFMT_fn_ucWidthIndex(ubiU8 ucChar)
 /* 0x1b9f40 : lit le caractère suivant de szText après les commandes « /X…: » (L nouvelle ligne, Z taille, W et H
  * largeur et hauteur multipliées par la taille, C table d'objets de la famille, O première lettre, J caractère
  * imposé, R paramètre et graine du hasard) ; espaces sautés en début de ligne ; avance l'abscisse de la largeur
- * du caractère précédent et calcule celle du caractère lu. Rend la suite du texte, NULL à la fin (fin de ligne) */
+ * du caractère précédent et calcule celle du caractère lu. Rend la suite du texte, NULL à la fin (fin de ligne)
+ * EN: reads the next character of szText after the "/X…:" commands (L new line, Z size, W and H width and
+ * height multiplied by the size, C object table of the family, O first letter, J imposed character, R
+ * random parameter and seed); spaces skipped at the start of a line; advances the abscissa by the width of
+ * the previous character and computes that of the character read. Returns the rest of the text, NULL at the
+ * end (end of line) */
 char *TFMT_pszReadNextChar(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, char *szText, ubiU8 *p_ucChar,
                            ubiU8 *p_bEndOfLine)
 {
@@ -393,7 +430,14 @@ char *TFMT_pszReadNextChar(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, c
          * ligne (lbz ; cmplwi 0 ; bf eq : l'incrément est sauté quand la fin de ligne est posée), le pointeur
          * passe ce caractère : une commande qui suit est lue normalement. Après « /L », il reste sur ce
          * caractère (rendu de nouveau à l'appel suivant) ; sic : si c'est le « / » d'une autre commande, elle
-         * est lue avec « / » pour lettre et sa valeur est sautée sans être traitée */
+         * est lue avec « / » pour lettre et sa valeur est sautée sans être traitée
+         *
+         * EN: up to ":" (searched from the next character), then the character following it. Without end of line
+         * (lbz ;
+         * cmplwi 0 ; bf eq: the increment is skipped when the end of line is set), the pointer passes this
+         * character: a following command is read normally. After "/L", it stays on this character (returned again
+         * on the next call); sic: if it is the "/" of another command, that one is read with "/" as letter and its
+         * value is skipped without being processed */
         do
             p_cNext++;
         while (*p_cNext != ':');
@@ -426,6 +470,9 @@ char *TFMT_pszReadNextChar(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, c
 
 /* ======================================================================================================
  * Lot menus : longueur d'un texte, mise en place des lettres d'un acteur texte (lignes, défilement)
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * Batch menus: length of a text, placing the letters of a text actor (lines, scrolling)
  * ====================================================================================================== */
 
 #define TFMT_C_cAlignRight 'r'
@@ -436,14 +483,19 @@ char *TFMT_pszReadNextChar(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, c
 
 /* p_cText + lOffset calculé sur des entiers : la fin du texte (début + longueur) est comparée aux adresses sans
  * signe comme dans l'original, même pour une longueur ou un début négatifs (sur des pointeurs, le compilateur
- * réduirait la comparaison à celle des décalages) */
+ * réduirait la comparaison à celle des décalages)
+ * EN: p_cText + lOffset computed on integers: the end of the text (start + length) is compared with addresses
+ * unsigned as in the original, even for a negative length or start (on pointers, the compiler would reduce
+ * the comparison to that of the offsets) */
 static char *TFMT_fn_pcOffset(char *p_cText, ubiS32 lOffset)
 {
     return (char *)((uintptr_t)p_cText + (uintptr_t)(intptr_t)lOffset);
 }
 
 /* Échelle du caractère numéro ulRank : la taille si elle est non nulle (±0 compris comme nul), sinon la table
- * des échelles parcourue en boucle (1 si elle est vide) */
+ * des échelles parcourue en boucle (1 si elle est vide)
+ * EN: Scale of character number ulRank: the size if it is nonzero (±0 both counted as zero), otherwise the
+ * scale table traversed cyclically (1 if it is empty) */
 static MTH_tdxReal TFMT_fn_xCharScale(const stTfmtStatus *p_stStatus, ubiU32 ulRank)
 {
     if ((R3_FloatBits(p_stStatus->xSize) & 0x7FFFFFFFu) != 0)
@@ -453,7 +505,8 @@ static MTH_tdxReal TFMT_fn_xCharScale(const stTfmtStatus *p_stStatus, ubiU32 ulR
     return TFMT_C_xDefaultScale;
 }
 
-/* Largeur d'un caractère : largeur imposée, sinon celle de la table */
+/* Largeur d'un caractère : largeur imposée, sinon celle de la table
+ * EN: Width of a character: imposed width, otherwise that of the table */
 static MTH_tdxReal TFMT_fn_xCharWidth(const stTfmtStatus *p_stStatus, ubiU8 ucIndex)
 {
     if (p_stStatus->xCharacterWidth != 0.0f)
@@ -462,7 +515,9 @@ static MTH_tdxReal TFMT_fn_xCharWidth(const stTfmtStatus *p_stStatus, ubiU8 ucIn
 }
 
 /* 0x1b94f0 — largeur du texte (la plus longue ligne), rangée dans p_stStatus->xMaxLineWidth, qui sert aussi
- * d'accumulateur ; commandes « /X…: » appliquées */
+ * d'accumulateur ; commandes « /X…: » appliquées
+ * EN: width of the text (the longest line), stored in p_stStatus->xMaxLineWidth, which also serves as
+ * accumulator; "/X…:" commands applied */
 void TEXT_vComputeLengthOgString(char *szText, stTfmtStatus *p_stStatus)
 {
     MTH_tdxReal xMaxWidth = 0.0f;
@@ -482,7 +537,8 @@ void TEXT_vComputeLengthOgString(char *szText, stTfmtStatus *p_stStatus)
             }
         } else {
             MTH_tdxReal xScale = TFMT_fn_xCharScale(p_stStatus, ulRank);
-            /* caractère signé ici : les caractères >= 128 sont pris pour des caractères de contrôle (rang 0) */
+            /* caractère signé ici : les caractères >= 128 sont pris pour des caractères de contrôle (rang 0)
+             * EN: signed character here: characters >= 128 are taken for control characters (rank 0) */
             ubiU8 ucIndex = ((signed char)*szText < ' ') ? 0 : TFMT_fn_ucWidthIndex((ubiU8)*szText);
 
             ulRank++;
@@ -495,7 +551,8 @@ void TEXT_vComputeLengthOgString(char *szText, stTfmtStatus *p_stStatus)
                                                                               : p_stStatus->xMaxLineWidth;
 }
 
-/* Passe jusqu'au « : » qui termine un paramètre (index post-incrémenté, sur 16 bits) */
+/* Passe jusqu'au « : » qui termine un paramètre (index post-incrémenté, sur 16 bits)
+ * EN: Skips up to the ":" that ends a parameter (post-incremented index, on 16 bits) */
 static void TFMT_fn_vSkipParameter(char *szText, ubiS16 *p_wIndex)
 {
     ubiS16 wChar;
@@ -513,7 +570,17 @@ static void TFMT_fn_vSkipParameter(char *szText, ubiS16 *p_wIndex)
  *   il est remis à 0 et rien n'est lu ; sinon, à la position *p_wIndex, commandes « /E…: » (valeur rangée dans
  *   *p_ulCommandValue), « /D…: » et « /P…: » (délai **pp_ulDelay, négatif pour P), autres commandes sautées ;
  *   puis état (abscisse, avance, échelle) recalculé depuis le début jusqu'à *p_wIndex et *p_wCount caractères.
- *   Après E, D ou P, ou quand rien n'est lu, rend la fin du texte et le caractère 0. */
+ *   Après E, D ou P, ou quand rien n'est lu, rend la fin du texte et le caractère 0.
+ *
+ * EN: reading for the progressive display of a text.
+ * bFirstCall non-null: reads the next character of szText after its commands (like TFMT_pszReadNextChar),
+ *   *p_uwCharCount characters already read.
+ * bFirstCall null: whole text; if *p_ulCommandValue is nonzero ("/E…:" command read on the previous call),
+ *   it is reset to 0 and nothing is read; otherwise, at position *p_wIndex, "/E…:" commands (value stored
+ *   in
+ *   *p_ulCommandValue), "/D…:" and "/P…:" (delay **pp_ulDelay, negative for P), other commands skipped;
+ *   then state (abscissa, advance, scale) recomputed from the beginning up to *p_wIndex and *p_wCount
+ *   characters. After E, D or P, or when nothing is read, returns the end of the text and character 0. */
 char *TFMT_pszReadNextChar2(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, char *szText, ubiU8 *p_ucChar,
                             ubiU8 *p_bEndOfLine, int bFirstCall, ubiS16 *p_wIndex, ubiU32 *p_ulCommandValue,
                             ubiU32 **pp_ulDelay, ubiS16 *p_wCount, ubiU16 *p_uwCharCount)
@@ -531,9 +598,13 @@ char *TFMT_pszReadNextChar2(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, 
         uwLength = (ubiU16)strlen(szText);
         ucChar = (ubiU8)szText[*p_wIndex];
         if (*p_ulCommandValue != 0) {
-            /* valeur d'une commande « /E…: » lue à l'appel précédent : effacée, rien n'est lu cette fois */
+            /* valeur d'une commande « /E…: » lue à l'appel précédent : effacée, rien n'est lu cette fois
+             * EN: value of an "/E…:" command read on the previous call: cleared, nothing is read this time */
             /* sic : teste le caractère suivant le « / » par ucChar + 1 au lieu de szText[*p_wIndex + 1] ; comme
-             * ucChar vaut '/', la commande E n'est jamais reconnue ici */
+             * ucChar vaut '/', la commande E n'est jamais reconnue ici
+             * EN: sic: tests the character following "/" through ucChar + 1 instead of szText[*p_wIndex + 1]; since
+             * ucChar
+             * is '/', command E is never recognized here */
             if (ucChar == '/' && ((ubiU8)(ucChar + 1) == 'E' || (ubiU8)(ucChar + 1) == 'e')) {
                 *p_wIndex = (ubiS16)(*p_wIndex + 2);
                 *p_ulCommandValue = (ubiU32)atoi(szText + *p_wIndex);
@@ -567,7 +638,7 @@ char *TFMT_pszReadNextChar2(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, 
             ucChar = (ubiU8)szText[*p_wIndex];
         }
 
-        /* état recalculé depuis le début du texte */
+        /* état recalculé depuis le début du texte | EN: state recomputed from the beginning of the text */
         *p_wCount = -1;
         for (i = 0; i <= *p_wIndex; i++) {
             ucChar = (ubiU8)szText[i];
@@ -613,7 +684,9 @@ char *TFMT_pszReadNextChar2(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, 
 }
 
 /* État de lecture remis aux valeurs par défaut (largeur maximale xMaxLineWidth) ; table des lettres : la
- * première de la famille de l'acteur ; canal de hasard réservé au premier usage */
+ * première de la famille de l'acteur ; canal de hasard réservé au premier usage
+ * EN: Reading state reset to default values (maximum width xMaxLineWidth); letter table: the first of the
+ * actor's family; random channel reserved on first use */
 static void TFMT_fn_vInitStatus(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, MTH_tdxReal xMaxLineWidth)
 {
     if (TFMT_g_ulRandomChannel == TFMT_C_ulNoRandomChannel)
@@ -634,7 +707,11 @@ static void TFMT_fn_vInitStatus(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *h
 /* 0x1b8920 — affichage progressif : place les lettres du texte (à partir de lStart, lLength caractères, tout le
  * texte si lLength < 0) sur les canaux de l'acteur hSO, un caractère de plus à chaque appel (*p_wIndex : -1 au
  * premier appel) ; *p_bInitChannels à 1 : liste des canaux à créer. Rend la valeur de la commande « /E…: » lue
- * (0 sinon) ; l'original range le mot entier, d'où un résultat sur 32 bits. */
+ * (0 sinon) ; l'original range le mot entier, d'où un résultat sur 32 bits.
+ * EN: progressive display: places the letters of the text (from lStart, lLength characters, the whole text if
+ * lLength < 0) on the channels of actor hSO, one more character on each call (*p_wIndex: -1 on the first
+ * call); *p_bInitChannels at 1: list of channels to create. Returns the value of the "/E…:" command read (0
+ * otherwise); the original stores the whole word, hence a 32-bit result. */
 ubiS32 TFMT_wPositionModulesAccordingToText2(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, char *szText,
                                              ubiS32 lStart, ubiS32 lLength, ubiU8 *p_bInitChannels,
                                              ubiS16 *p_wIndex, ubiU32 *p_ulDelay)
@@ -696,7 +773,11 @@ ubiS32 TFMT_wPositionModulesAccordingToText2(stTfmtStatus *p_stStatus, HIE_tdstS
 /* 0x1b98c0 — place les lettres du texte (à partir de lStart, lLength caractères, tout le texte si lLength < 0)
  * sur les canaux de l'acteur hSO, ligne par ligne (largeur xMaxLineWidth, alignement « /C » à gauche, à droite
  * ou au centre, hasard « /R »). Avec d_stLines, les lettres ne sont pas placées : la position de chaque ligne y
- * est rangée (wNbLines lignes au plus). Les canaux restants reçoivent l'objet 0. Rend le nombre de lignes. */
+ * est rangée (wNbLines lignes au plus). Les canaux restants reçoivent l'objet 0. Rend le nombre de lignes.
+ * EN: places the letters of the text (from lStart, lLength characters, the whole text if lLength < 0) on the
+ * channels of actor hSO, line by line (width xMaxLineWidth, "/C" alignment left, right or centered, "/R"
+ * randomness). With d_stLines, the letters are not placed: the position of each line is stored there
+ * (wNbLines lines at most). The remaining channels receive object 0. Returns the number of lines. */
 ubiS16 TFMT_wPositionModulesAccordingToText(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, char *szText,
                                             ubiS32 lStart, ubiS32 lLength, MTH_tdxReal xMaxLineWidth,
                                             stTfmtLineResults *d_stLines, ubiS16 wNbLines)

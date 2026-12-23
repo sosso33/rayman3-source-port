@@ -1,15 +1,19 @@
 /*
  * snapshot_v7.c — copie d'écran enregistrée dans SnapShot\SnapNNNN.ext (format choisi dans le fichier .ini :
  * Bmp, Jpg, Png ou Gf).
+ * EN: snapshot_v7.c — screen copy saved to SnapShot\SnapNNNN.ext (format chosen in the .ini file:
+ * Bmp, Jpg, Png or Gf).
  */
 #include "ai_engine.h"
 #include "../platform/r3_port.h"
 #include "../fil/fil.h"
 
 #define C_ulMaxSnapShots 10000
-#define C_ucSnapViewport 4                    /* fenêtre copiée (supposé : fenêtre principale) */
+#define C_ucSnapViewport 4                    /* fenêtre copiée (supposé : fenêtre principale)
+                                               * EN: window copied (assumed: main window) */
 #define C_ucSnapBytesPerPixel 3
-#define C_ulSnapUnknown10 888                 /* FIL_tdstPictureDesc_.ulUnknown10 (rôle inconnu) */
+#define C_ulSnapUnknown10 888                 /* FIL_tdstPictureDesc_.ulUnknown10 (rôle inconnu)
+                                               * EN: FIL_tdstPictureDesc_.ulUnknown10 (role unknown) */
 #define C_lSnapFormatSize 4
 #define C_ucSnapBlock 1
 
@@ -25,7 +29,8 @@ void FIL_fn_vSaveJPGInFile(char *szName, FIL_tdstPictureDesc_ *p_stDesc);
 void FIL_fn_vSavePNGInFile(char *szName, FIL_tdstPictureDesc_ *p_stDesc);
 void FIL_fn_vSaveGFInFile(char *szName, FIL_tdstPictureDesc_ *p_stDesc);
 
-/* 0x1a5670 — copie l'écran (24 bits) et l'enregistre sous le premier numéro libre (aucun des quatre formats) */
+/* 0x1a5670 — copie l'écran (24 bits) et l'enregistre sous le premier numéro libre (aucun des quatre formats)
+ * EN: copies the screen (24 bits) and saves it under the first free number (none of the four formats) */
 void fn_vGetAndSaveSnapShotOfScreenAsBMP(void)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -44,7 +49,8 @@ void fn_vGetAndSaveSnapShotOfScreenAsBMP(void)
     GLD_vGetFrontBufferIn24BitsAA(p_stEngine->swDisplayDevice, p_stEngine->a_swViewport[C_ucSnapViewport],
                                   stDesc.ulWidth, stDesc.ulHeight, stDesc.p_ucData);
 
-    /* premier numéro qui n'existe dans aucun format (le compteur est laissé sur ce numéro) */
+    /* premier numéro qui n'existe dans aucun format (le compteur est laissé sur ce numéro)
+     * EN: first number that exists in none of the formats (the counter is left on this number) */
     bFree = 0;
     while (!bFree && GAM_g_ulSnapShotNumber < C_ulMaxSnapShots) {
         bFree = 1;

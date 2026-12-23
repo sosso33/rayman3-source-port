@@ -1,10 +1,12 @@
-"""Aligne Mac/PC d'une zone via les pointeurs internes (.ptr) : k-grammes uniques des (zone cible, écart) + LIS."""
+"""Aligne Mac/PC d'une zone via les pointeurs internes (.ptr) : k-grammes uniques des (zone cible, écart) + LIS.
+EN: Aligns Mac/PC of an area via the internal pointers (.ptr): unique k-grams of (target area, delta) + LIS."""
 import sys, bisect
 from collections import Counter
 from lvl import *
 K=6
 def lis(pairs):
     # pairs triées par i ; LIS strict sur j
+    # EN: pairs sorted by i; strict LIS on j
     tails=[];idx=[];prev=[None]*len(pairs)
     for n,(i,j) in enumerate(pairs):
         k=bisect.bisect_left(tails,j)
@@ -30,6 +32,7 @@ def segments(rel):
     for i,j in L:
         for k in range(K): s.add((i+k,j+k))
     # étendre : entre ancres, appariement séquentiel quand les écarts coïncident
+    # EN: extend: between anchors, sequential matching when the deltas coincide
     anchors=sorted(s)
     return am,ap,em,ep,[(sm[i][1],sp[j][1]) for i,j in anchors],(A,B,anchors)
 if __name__=='__main__':

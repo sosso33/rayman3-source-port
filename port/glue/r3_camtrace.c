@@ -8,6 +8,16 @@
  * 0 : jamais) leur position et celle du joueur principal. R3_TRACE_DSG=perso:i,j,… : variables de conception i, j…
  * d'un perso (8 octets bruts) à chaque changement. Noms des comportements : script de post-traitement qui lit
  * build/hd/noms_<zone>.json (« modele=zZONE:DÉCALAGE regle|reflexe INDICE »). Rien ne change dans src/.
+ *
+ * EN: port/glue/r3_camtrace.c — debugging (R3_TRACE_CAM=1): at each engine frame (call before the frame, at
+ * message pumping), for each active actor of the dynamic world, one line when its AI behavior changes:
+ * frame, character name, Mac offset of its AI model (key of build/hd/noms_<zone>.json), behavior index.
+ * For cameras (non-null h_Cineinfo), one line when the AI flags (uwIAFlags of hCurrent / hWork, ucVolIAFlags,
+ * eState) or their design variables 25, 26, 27, 28, 64, 75 (StdCam: 25 "Mario mode active", 64 requested mode,
+ * 17 = CHR_Mario, 3 = ODA_Mario) change, and every R3_TRACE_CAM_EVERY frames (60 by default; 0: never) their
+ * position and that of the main player. R3_TRACE_DSG=character:i,j,…: design variables i, j… of a character
+ * (8 raw bytes) at each change. Behavior names: post-processing script that reads build/hd/noms_<zone>.json
+ * ("modele=zZONE:OFFSET regle|reflexe INDEX"). Nothing changes in src/.
  */
 #include "../../src/platform/r3_base.h"
 #include "../../src/platform/r3_port.h"
@@ -25,7 +35,8 @@
 char *getenv(const char *szName);
 int atoi(const char *s);
 extern HIE_tdstSuperObject *GAM_g_hDynamicWorld;
-/* listes des types d'objets (src/ai_engine/objects.c) : parcours protégé (un perso « always » a un indice >= 0x10000) */
+/* listes des types d'objets (src/ai_engine/objects.c) : parcours protégé (un perso « always » a un indice >= 0x10000)
+ * EN: object type lists (src/ai_engine/objects.c): protected walk (an "always" character has an index >= 0x10000) */
 typedef struct r3ctTypeElement {
     struct r3ctTypeElement *hNextBrother;
     void *hPrevBrother;
@@ -90,7 +101,9 @@ static void r3ct_vComport(const char *szKind, HIE_tdstSuperObject *hSO, AI_tdstM
 }
 
 /* R3_TRACE_DSG=perso:i,j,… : variables de conception i, j… du perso (8 octets bruts, ordre de l'hôte), à chaque
- * changement */
+ * changement
+ * EN: R3_TRACE_DSG=character:i,j,…: design variables i, j… of the character (8 raw bytes, host order), at each
+ * change */
 static void r3ct_vTraceDsg(HIE_tdstSuperObject *hSO, AI_tdstMind *p_stMind)
 {
     static char szSpec[256];
@@ -229,7 +242,13 @@ void R3GLUE_vTraceCamera(void)
  * de la matrice globale, état courant (décalage Mac) et comportement en cours des persos nommés. Pour mesurer un
  * tremblement image par image. Les « always » (poings, projectiles) n'ont pas de nom : « ? ». R3_TRACE_POS_DNM=1 :
  * en plus, drapeaux et vitesse de la mécanique, état du compte rendu de collision, secteur et zones ZDM
- * privilégiées (ulFBZdmPriviligedZones). */
+ * privilégiées (ulFBZdmPriviligedZones).
+ *
+ * EN: R3_TRACE_POS=character1,character2…: at each frame (once), frame duration (ms), global position and X and Y
+ * axes of the global matrix, current state (Mac offset) and current behavior of the named characters. To measure
+ * jitter frame by frame. "Always" objects (fists, projectiles) have no name: "?". R3_TRACE_POS_DNM=1: in
+ * addition, flags and speed of the mechanics, state of the collision report, sector and privileged ZDM zones
+ * (ulFBZdmPriviligedZones). */
 void R3GLUE_vTracePos(void)
 {
     static const char *szList;
@@ -273,7 +292,8 @@ void R3GLUE_vTracePos(void)
                m->stTransformMatrix.stCol_0.xX, m->stTransformMatrix.stCol_0.xY, m->stTransformMatrix.stCol_0.xZ,
                m->stTransformMatrix.stCol_1.xX, m->stTransformMatrix.stCol_1.xY, m->stTransformMatrix.stCol_1.xZ,
                iZ, (unsigned)ulSt, iZc, (unsigned)ulCp);
-        if (getenv("R3_TRACE_POS_DNM")) {   /* mécanique, compte rendu, secteur, zones ZDM privilégiées */
+        if (getenv("R3_TRACE_POS_DNM")) {   /* mécanique, compte rendu, secteur, zones ZDM privilégiées
+                                             * EN: mechanics, report, sector, privileged ZDM zones */
             DNM_stDynamics *p_stD = p_stObj->h_Dynam ? fn_p_stDynamGetDynamics(p_stObj->h_Dynam) : NULL;
             HIE_tdstSuperObject *hS = p_stObj->h_SectInfo ? fn_h_SectInfoGetCurrentSector(p_stObj->h_SectInfo) : NULL;
             int iZs = -1;

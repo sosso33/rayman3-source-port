@@ -4,6 +4,12 @@ nv2a_pgraph_surface_target) : pour chaque changement de cible couleur, nombre de
 (adresse, taille, format), mélange, profondeur, test alpha, combinateurs (nombre d'étages).
 
     nv2a_passes.py JOURNAL [PREMIERE_LIGNE [DERNIERE_LIGNE]]
+
+EN: nv2a_passes.py — per-pass summary of a xemu log (trace-event nv2a_pgraph_method and
+nv2a_pgraph_surface_target): for each color target change, number of draws, bound textures (address, size,
+format), blending, depth, alpha test, combiners (number of stages).
+
+    nv2a_passes.py LOG [FIRST_LINE [LAST_LINE]]
 """
 import re
 import sys

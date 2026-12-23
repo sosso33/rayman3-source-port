@@ -1,6 +1,8 @@
 /*
  * proc_divers.c — procédures de l'IA diverses : réinitialisation du comportement, carte d'identité de la
  * mécanique, mort du joueur, priorité de collision, cadence d'animation, valeurs de la progression (R3).
+ * EN: proc_divers.c — miscellaneous AI procedures: behavior reset, identity card of the mechanics, player
+ * death, collision priority, animation rate, progress values (R3).
  */
 #include "ai_fn2.h"
 
@@ -8,18 +10,22 @@
 #define AI_C_eProcResetIdCard 93
 #define AI_C_eProcRestartComport 94
 #define AI_C_eProcMiscNo95 95
-#define AI_C_ucProcedureReturnRestart 11      /* le comportement repart du début (supposé) */
+#define AI_C_ucProcedureReturnRestart 11      /* le comportement repart du début (supposé)
+                                               * EN: the behavior starts over from the beginning (assumed) */
 #define AI_C_eProcFrameRate 103
 #define AI_C_eProcCharacterPriority 104
 #define AI_C_eProcAlwaysActive 106
 #define AI_C_eProcWarnMechanics 261
 #define AI_C_eProcResetGoThroughMaterial 262
-#define AI_C_ulInvalidPointer 0xcdcdcdcdu     /* motif « mémoire non initialisée » */
+#define AI_C_ulInvalidPointer 0xcdcdcdcdu     /* motif « mémoire non initialisée »
+                                               * EN: "uninitialized memory" pattern */
 #define AI_C_eProcR3First 849                 /* 849..855 */
-#define AI_C_eProcR3TwoArgsLast 850           /* 849, 850 : deux arguments */
+#define AI_C_eProcR3TwoArgsLast 850           /* 849, 850 : deux arguments | EN: 849, 850: two arguments */
 
 /* 0x68e40 — mort du joueur (92), carte d'identité courante de la mécanique (93), comportement repris au
- * début (94), drapeau remis à zéro (95) */
+ * début (94), drapeau remis à zéro (95)
+ * EN: player death (92), current identity card of the mechanics (93), behavior restarted from the beginning
+ * (94), flag reset to zero (95) */
 tdstNodeInterpret *fn_p_stMiscNoProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     AI_tdstMind *p_stMind;
@@ -62,7 +68,9 @@ tdstNodeInterpret *fn_p_stMiscNoProcedure(HIE_tdstSuperObject *hSO, tdstNodeInte
 }
 
 /* 0x68fd0 — réglages du personnage de l'ultra-opérateur : cadence d'animation (103), priorité de collision
- * (104), toujours actif (106), avertissement de la mécanique (261), matériau traversé oublié (262) */
+ * (104), toujours actif (106), avertissement de la mécanique (261), matériau traversé oublié (262)
+ * EN: settings of the ultra-operator's character: animation rate (103), collision priority (104), always
+ * active (106), mechanics warning (261), traversed material forgotten (262) */
 tdstNodeInterpret *fn_p_stMiscUltraProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -94,7 +102,9 @@ tdstNodeInterpret *fn_p_stMiscUltraProcedure(HIE_tdstSuperObject *hSO, tdstNodeI
 }
 
 /* 0x691e0 — valeurs de la progression (849..855) : score d'un environnement, nombre de cages (deux
- * arguments), environnement courant, cinématiques et bonus ouverts, octet, fin du jeu */
+ * arguments), environnement courant, cinématiques et bonus ouverts, octet, fin du jeu
+ * EN: progress values (849..855): score of an environment, number of cages (two arguments), current
+ * environment, unlocked cinematics and bonuses, byte, end of game */
 tdstNodeInterpret *fn_p_stR3SetValue(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};

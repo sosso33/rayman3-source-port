@@ -5,15 +5,24 @@
  * Coordonnées : les textes sont placés en millièmes de l'écran, les sprites en pour cent (d'où les facteurs 10 et
  * 0,1). La ligne sélectionnée est dessinée sur un fond (sprite du matériau M2D_g_p_stSelectionMaterial), centrée,
  * à la taille animée M2D_g_lSelectedTextSize.
+ *
+ * EN: m2d_pages.c — M2D module (2D menu): special menu pages (confirmation, photo album, cinematics,
+ * bonus, arcade, level…), drawn by DrawCurrentPage according to the page type.
+ *
+ * Coordinates: texts are placed in thousandths of the screen, sprites in percent (hence the factors 10 and
+ * 0.1). The selected line is drawn on a background (sprite of material M2D_g_p_stSelectionMaterial),
+ * centered,
+ * at the animated size M2D_g_lSelectedTextSize.
  */
 #include "../platform/r3_port.h"
 #include "m2d_pages.h"
 
 #define M2D_C_xPercent 100.0f
-#define M2D_C_xThousandthsPerPercent 10.0f     /* millièmes → pour cent : × 0,1 */
+#define M2D_C_xThousandthsPerPercent 10.0f     /* millièmes → pour cent : × 0,1 | EN: thousandths → percent: × 0.1 */
 #define M2D_C_dPercentPerThousandth 0.1
 
-/* Fond de la ligne sélectionnée : marges autour du texte (pour cent) et coordonnées dans la texture */
+/* Fond de la ligne sélectionnée : marges autour du texte (pour cent) et coordonnées dans la texture
+ * EN: Background of the selected line: margins around the text (percent) and texture coordinates */
 #define M2D_C_dSelectionMarginLeft 2.0
 #define M2D_C_dSelectionMarginTop 7.0
 #define M2D_C_dSelectionMarginRight 1.0
@@ -22,7 +31,8 @@
 #define M2D_C_xSelectionV1 0.42f
 #define M2D_C_xSelectionV2 0.56f
 
-/* Flèches de défilement d'une liste (pour cent ; coordonnées dans la texture du fond de sélection) */
+/* Flèches de défilement d'une liste (pour cent ; coordonnées dans la texture du fond de sélection)
+ * EN: Scroll arrows of a list (percent; coordinates in the selection background texture) */
 #define M2D_C_xArrowX1 37.0f
 #define M2D_C_xArrowX2 42.0f
 #define M2D_C_xArrowUpY1 26.0f
@@ -37,13 +47,16 @@
 #define M2D_C_xArrowDownV1 0.007f
 #define M2D_C_xArrowDownV2 0.086f
 
-/* Listes (bonus, arcade) : première ligne et interligne (millièmes) */
+/* Listes (bonus, arcade) : première ligne et interligne (millièmes)
+ * EN: Lists (bonus, arcade): first line and line spacing (thousandths) */
 #define M2D_C_ulListFirstLineY 380
 #define M2D_C_ulListLineSpacing 100
 
-/* ---- Aides communes ------------------------------------------------------------------------------------ */
+/* ---- Aides communes ------------------------------------------------------------------------------------
+ * EN: ---- Common helpers ------------------------------------------------------------------------------------ */
 
-/* Largeur et hauteur d'un texte en pour cent de la fenêtre de rendu courante */
+/* Largeur et hauteur d'un texte en pour cent de la fenêtre de rendu courante
+ * EN: Width and height of a text in percent of the current render window */
 void M2D_fn_vTextSizeInPercent(char *szText, MTH_tdxReal *p_xWidth, MTH_tdxReal *p_xHeight)
 {
     GLD_tdstViewportAttributes *p_stVpt;
@@ -55,7 +68,10 @@ void M2D_fn_vTextSizeInPercent(char *szText, MTH_tdxReal *p_xWidth, MTH_tdxReal 
 }
 
 /* Ligne sélectionnée : fond, puis le texte centré en (xX, xY) à la taille animée (un alignement « \j? » en tête
- * du texte est retiré) */
+ * du texte est retiré)
+ * EN: Selected line: background, then the text centered at (xX, xY) at the animated size (a "\j?" alignment at
+ * the
+ * head of the text is removed) */
 void M2D_fn_vDrawSelectedText(char *szText, MTH_tdxReal xX, MTH_tdxReal xY)
 {
     char szSelected[100];
@@ -63,7 +79,8 @@ void M2D_fn_vDrawSelectedText(char *szText, MTH_tdxReal xX, MTH_tdxReal xY)
     double dX, dY;
 
     M2D_fn_vTextSizeInPercent(szText, &xWidth, &xHeight);
-    (void)strstr(szText, "\\l");              /* résultat inutilisé, comme dans l'original */
+    (void)strstr(szText, "\\l");              /* résultat inutilisé, comme dans l'original
+                                               * EN: result unused, as in the original */
     dX = M2D_C_dPercentPerThousandth * xX;
     dY = M2D_C_dPercentPerThousandth * xY;
     GLI_vDraw2DSpriteWithPercentAndUVs(TXT_g_p_stCurrentViewport, (float)(dX - xWidth - M2D_C_dSelectionMarginLeft),
@@ -77,7 +94,9 @@ void M2D_fn_vDrawSelectedText(char *szText, MTH_tdxReal xX, MTH_tdxReal xY)
 }
 
 /* Flèches de défilement d'une page dont toutes les lignes ne tiennent pas : vers le haut si la première ligne
- * n'est pas affichée, vers le bas si la dernière ne l'est pas */
+ * n'est pas affichée, vers le bas si la dernière ne l'est pas
+ * EN: Scroll arrows of a page whose lines do not all fit: up if the first line
+ * is not displayed, down if the last one is not */
 void M2D_fn_vDrawScrollArrows(void)
 {
     tdstMenuPage *p_stPage = &M2D_g_a_stPages[M2D_g_lCurrentPage];
@@ -95,7 +114,7 @@ void M2D_fn_vDrawScrollArrows(void)
                                            M2D_C_xArrowDownV1, M2D_C_xArrowDownV2, M2D_g_p_stSelectionMaterial);
 }
 
-/* Ligne non sélectionnée centrée en (xX, xY) */
+/* Ligne non sélectionnée centrée en (xX, xY) | EN: Unselected line centered at (xX, xY) */
 static void M2D_fn_vDrawText(char *szText, MTH_tdxReal xX, MTH_tdxReal xY)
 {
     char szLine[100];
@@ -104,22 +123,23 @@ static void M2D_fn_vDrawText(char *szText, MTH_tdxReal xX, MTH_tdxReal xY)
     TXT_vAfficheSimpleWithShadow(TXT_g_p_stCurrentViewport, szLine, xX, xY, 0.0f, M2D_C_ulColorText);
 }
 
-/* Texte localisé lTextIndex du menu */
+/* Texte localisé lTextIndex du menu | EN: Localized text lTextIndex of the menu */
 static char *M2D_fn_szText(ubiS32 lTextIndex)
 {
     return FON_fn_szGetTextPointerForHandle(M2D_g_a_lTextHandles[lTextIndex]);
 }
 
-/* ---- Confirmation (« oui » / « non ») ------------------------------------------------------------------- */
+/* ---- Confirmation (« oui » / « non ») -------------------------------------------------------------------
+ * EN: ---- Confirmation ("yes" / "no") ----------------------------------------------------------------------- */
 
 #define M2D_C_xAreYouSureAlpha 187.0f
 #define M2D_C_xOpaque 255.0f
-#define M2D_C_xAreYouSureCenterX 40.0f         /* pour cent */
+#define M2D_C_xAreYouSureCenterX 40.0f         /* pour cent | EN: percent */
 #define M2D_C_xAreYouSureHalfWidthMargin 5.0f
 #define M2D_C_xAreYouSureTop 30.0f
 #define M2D_C_xAreYouSureMiddle 50.0f
 #define M2D_C_xAreYouSureAnswerGap 5.0f
-#define M2D_C_xAreYouSureQuestionPos 400.0f    /* millièmes */
+#define M2D_C_xAreYouSureQuestionPos 400.0f    /* millièmes | EN: thousandths */
 #define M2D_C_xAreYouSureYesX 350.0f
 #define M2D_C_xAreYouSureNoX 450.0f
 #define M2D_C_ulAreYouSureBackground 0xBB000000u
@@ -129,7 +149,9 @@ extern struct GLI_tdstMaterial_ *M2D_g_p_stRectangleMaterial;
 extern int M2D_g_iAreYouSure;
 
 /* 0x1cb1b0 — boîte de confirmation : fond semi-transparent ajusté à la question, la question, puis « oui » et
- * « non », la réponse courante sélectionnée (M2D_g_iAreYouSure non nul : oui) */
+ * « non », la réponse courante sélectionnée (M2D_g_iAreYouSure non nul : oui)
+ * EN: confirmation box: semi-transparent background fitted to the question, the question, then "yes" and
+ * "no", the current answer selected (M2D_g_iAreYouSure non-zero: yes) */
 void fn_vDrawAreYouSurePage(void)
 {
     MTH_tdxReal xWidth, xHeight, xHalfWidth, xRight, xLeft, xBottom, xY;
@@ -166,10 +188,11 @@ void fn_vDrawAreYouSurePage(void)
     }
 }
 
-/* ---- Album des photos ---------------------------------------------------------------------------------- */
+/* ---- Album des photos ----------------------------------------------------------------------------------
+ * EN: ---- Photo album --------------------------------------------------------------------------------------- */
 
 #define M2D_C_xAlbumScrollSpeed 2.0f
-#define M2D_C_xAlbumPhotoLeft 17.3f            /* pour cent */
+#define M2D_C_xAlbumPhotoLeft 17.3f            /* pour cent | EN: percent */
 #define M2D_C_xAlbumPhotoWidth 44.7f
 #define M2D_C_xAlbumPhotoRight 62.0f
 #define M2D_C_xAlbumPhotoTop 30.4f
@@ -188,7 +211,10 @@ void fn_vNextSnapShot(void);
 void fn_vPreviousSnapShot(void);
 
 /* 0x1c6300 — album : flèches, rechargement de la photo courante à l'ouverture, défilement vers la photo suivante
- * (xScroll de 1 à 0) ou précédente (de 0 à 1), puis les deux photos côte à côte selon le défilement */
+ * (xScroll de 1 à 0) ou précédente (de 0 à 1), puis les deux photos côte à côte selon le défilement
+ * EN: album: arrows, reload of the current photo on opening, scrolling to the next photo
+ * (xScroll from 1 to 0) or previous one (from 0 to 1), then the two photos side by side according to the
+ * scroll */
 void fn_vDrawAlbumPage(void)
 {
     MTH_tdxReal xScroll, xRest;
@@ -211,7 +237,7 @@ void fn_vDrawAlbumPage(void)
     if (M2D_g_stAlbum.bScrollToNext != 0) {
         M2D_g_stAlbum.xScroll = -R3_FMS(M2D_C_xAlbumScrollSpeed, AGO_g_xFrameParam, M2D_g_stAlbum.xScroll);
         if (!(M2D_g_stAlbum.xScroll > 0.0f)) {
-            /* arrivé : la photo suivante passe en première place */
+            /* arrivé : la photo suivante passe en première place | EN: arrived: the next photo moves to first place */
             ubiS32 lCounter = M2D_g_stAlbum.lScrollCounter;
             struct GLI_tdstMaterial_ *p_stNext = M2D_g_a_hAlbumSnapShots[1];
 
@@ -221,7 +247,8 @@ void fn_vDrawAlbumPage(void)
             M2D_g_a_hAlbumSnapShots[0] = p_stNext;
             M2D_g_stAlbum.lScrollCounter = lCounter - 1;
             if (lCounter - 1 > 0) {
-                /* demandes en attente : la suivante (fn_vNextSnapShot, développée dans l'original) */
+                /* demandes en attente : la suivante (fn_vNextSnapShot, développée dans l'original)
+                 * EN: pending requests: the next one (fn_vNextSnapShot, expanded in the original) */
                 fn_vNextSnapShot();
                 M2D_g_stAlbum.lScrollCounter--;
             }
@@ -256,18 +283,22 @@ void fn_vDrawAlbumPage(void)
                                            M2D_g_a_hAlbumSnapShots[1]);
 }
 
-/* ---- Cinématiques -------------------------------------------------------------------------------------- */
+/* ---- Cinématiques --------------------------------------------------------------------------------------
+ * EN: ---- Cinematics ---------------------------------------------------------------------------------------- */
 
-/* Grille des vignettes : la sélection est celle du clavier de saisie (M2D_g_lKeyboard…) */
-#define M2D_C_xThumbLeft 22.0f                 /* pour cent */
+/* Grille des vignettes : la sélection est celle du clavier de saisie (M2D_g_lKeyboard…)
+ * EN: Thumbnail grid: the selection is that of the entry keyboard (M2D_g_lKeyboard…) */
+#define M2D_C_xThumbLeft 22.0f                 /* pour cent | EN: percent */
 #define M2D_C_xThumbColumnStep 11.0f
-#define M2D_C_xThumbWidth 10.0f                /* gauche de la colonne suivante moins l'écart d'une colonne */
+#define M2D_C_xThumbWidth 10.0f                /* gauche de la colonne suivante moins l'écart d'une colonne
+                                                * EN: left of the next column minus the gap of one column */
 #define M2D_C_xThumbTop 28.0f
 #define M2D_C_xThumbRowStep 17.0f
 #define M2D_C_xThumbHeight 16.0f
 #define M2D_C_xThumbBottomGap 1.5f
-#define M2D_C_xThumbUVStep 0.33f               /* vignettes de 3 × 3 dans la texture */
-#define M2D_C_xCineTitleX 120.0f               /* millièmes */
+#define M2D_C_xThumbUVStep 0.33f               /* vignettes de 3 × 3 dans la texture
+                                                * EN: 3 × 3 thumbnails in the texture */
+#define M2D_C_xCineTitleX 120.0f               /* millièmes | EN: thousandths */
 #define M2D_C_xCineTitleY 825.0f
 
 extern ubiS32 M2D_g_lKeyboardNbRows;
@@ -280,7 +311,9 @@ extern struct GLI_tdstMaterial_ *M2D_g_p_stLockedThumbMaterial;
 extern struct GLI_tdstMaterial_ *M2D_g_p_stCineThumbsMaterial;
 
 /* 0x1c6ec0 — grille des cinématiques : vignette de chaque cinématique débloquée (sinon vignette verrouillée), la
- * sélection agrandie ; titre de la cinématique sélectionnée (ou texte « verrouillé ») */
+ * sélection agrandie ; titre de la cinématique sélectionnée (ou texte « verrouillé »)
+ * EN: cinematics grid: thumbnail of each unlocked cinematic (otherwise locked thumbnail), the
+ * selection enlarged; title of the selected cinematic (or "locked" text) */
 void fn_vDrawCinematicPage(void)
 {
     ubiS32 lRow, lColumn, lIndex = 0;
@@ -331,7 +364,8 @@ void fn_vDrawCinematicPage(void)
                                      M2D_C_xCineTitleX, M2D_C_xCineTitleY, 0.0f, M2D_C_ulColorText);
 }
 
-/* ---- Bonus (XTra) et arcade ---------------------------------------------------------------------------- */
+/* ---- Bonus (XTra) et arcade ----------------------------------------------------------------------------
+ * EN: ---- Bonus (XTra) and arcade --------------------------------------------------------------------------- */
 
 #define M2D_C_lTextBonus 48
 #define M2D_C_ucMaxBonus 9
@@ -341,7 +375,9 @@ extern char M2D_g_a_szBonusNumbers[][4];
 extern ubiS32 M2D_g_lFirstArcadeText;
 
 /* 0x1c6940 — liste des bonus (9 au plus) : « bonus <numéro> » pour chaque bonus débloqué, sinon texte
- * « verrouillé » ; défilement */
+ * « verrouillé » ; défilement
+ * EN: list of bonuses (9 at most): "bonus <number>" for each unlocked bonus, otherwise "locked"
+ * text; scrolling */
 void fn_vDrawXTraPage(void)
 {
     ubiU32 ulNbOpen = M2D_g_ucNbBonusOpen;
@@ -376,7 +412,9 @@ void fn_vDrawXTraPage(void)
 }
 
 /* 0x1c7320 — liste des jeux d'arcade : le titre de chacun (débloqué avec les bonus), sinon texte « verrouillé » ;
- * défilement */
+ * défilement
+ * EN: list of arcade games: the title of each (unlocked with the bonuses), otherwise "locked" text;
+ * scrolling */
 void fn_vDrawArcadePage(void)
 {
     ubiU32 ulEntry = M2D_g_a_stPages[M2D_g_lCurrentPage].ulFirstEntry;
@@ -398,14 +436,15 @@ void fn_vDrawArcadePage(void)
     M2D_fn_vDrawScrollArrows();
 }
 
-/* ---- Niveau (environnement) ---------------------------------------------------------------------------- */
+/* ---- Niveau (environnement) ----------------------------------------------------------------------------
+ * EN: ---- Level (environment) ------------------------------------------------------------------------------- */
 
-#define M2D_C_lTextPlayNext 32                 /* (supposé : « continuer ») */
-#define M2D_C_lTextRevisit 31                  /* (supposé : « revisiter ») */
+#define M2D_C_lTextPlayNext 32                 /* (supposé : « continuer ») | EN: (assumed: "continue") */
+#define M2D_C_lTextRevisit 31                  /* (supposé : « revisiter ») | EN: (assumed: "revisit") */
 #define M2D_C_lTextScore 28
 #define M2D_C_lTextCages 42
 #define M2D_C_lTextEnvironment 29
-#define M2D_C_xLevelButtonX 280.0f             /* millièmes */
+#define M2D_C_xLevelButtonX 280.0f             /* millièmes | EN: thousandths */
 #define M2D_C_xLevelButtonY 20.0f
 #define M2D_C_xLevelInfoY 450.0f
 
@@ -415,7 +454,9 @@ extern ubiS32 M2D_g_bInRevisitMode;
 extern ubiU32 M2D_g_a_ulEnvMaxCages[];
 
 /* 0x1cb7b0 — page d'un environnement (page n : environnement n + 1) : bouton (continuer, ou revisiter le dernier
- * environnement atteint), cages libérées sur le total et score */
+ * environnement atteint), cages libérées sur le total et score
+ * EN: page of an environment (page n: environment n + 1): button (continue, or revisit the last
+ * environment reached), cages freed out of the total and score */
 void fn_vDrawLevelPage(void)
 {
     char szLine[100];
@@ -443,10 +484,12 @@ void fn_vDrawLevelPage(void)
                                  M2D_C_xLevelInfoY, 0.0f, M2D_C_ulColorText);
 }
 
-/* ---- Options audio -------------------------------------------------------------------------------------- */
+/* ---- Options audio --------------------------------------------------------------------------------------
+ * EN: ---- Audio options -------------------------------------------------------------------------------------- */
 
 #define M2D_C_ucNbGradBars 10
-#define M2D_C_xGradBarsLeft 13.0f              /* pour cent, à partir de M2D_g_xPagePos */
+#define M2D_C_xGradBarsLeft 13.0f              /* pour cent, à partir de M2D_g_xPagePos
+                                                * EN: percent, from M2D_g_xPagePos */
 #define M2D_C_xGradBarStep 2.0f
 #define M2D_C_xGradBarWidth 1.5f
 #define M2D_C_ulColorGradOff 0xFF9597B0u
@@ -455,7 +498,8 @@ extern ubiU8 M2D_g_a_ucGrads[];
 void fn_vDrawClassicPage(void);
 
 /* Jauge d'un réglage : 10 barres, allumées jusqu'à la graduation ucGrad, entre les ordonnées xTop et xBottom (pour
- * cent) */
+ * cent)
+ * EN: Gauge of a setting: 10 bars, lit up to notch ucGrad, between ordinates xTop and xBottom (percent) */
 static void M2D_fn_vDrawGradBars(ubiU8 ucGrad, MTH_tdxReal xTop, MTH_tdxReal xBottom)
 {
     MTH_tdxReal xLeft = M2D_C_xGradBarsLeft + M2D_g_xPagePos;
@@ -478,7 +522,8 @@ static void M2D_fn_vDrawGradBars(ubiU8 ucGrad, MTH_tdxReal xTop, MTH_tdxReal xBo
     }
 }
 
-/* 0x1c87d0 — options audio : page classique, puis la jauge des trois premiers réglages de volume */
+/* 0x1c87d0 — options audio : page classique, puis la jauge des trois premiers réglages de volume
+ * EN: audio options: classic page, then the gauge of the first three volume settings */
 void fn_vDrawAudioOptionPage(void)
 {
     fn_vDrawClassicPage();
@@ -488,9 +533,11 @@ void fn_vDrawAudioOptionPage(void)
     M2D_fn_vDrawGradBars(M2D_g_a_ucGrads[2], 58.0f, 62.0f);
 }
 
-/* ---- Redéfinition des touches ---------------------------------------------------------------------------- */
+/* ---- Redéfinition des touches ----------------------------------------------------------------------------
+ * EN: ---- Key redefinition ------------------------------------------------------------------------------------ */
 
-#define M2D_C_ulCursorBlinkTime 500            /* ms entre deux caractères du message d'attente */
+#define M2D_C_ulCursorBlinkTime 500            /* ms entre deux caractères du message d'attente
+                                                * EN: ms between two characters of the waiting message */
 
 typedef struct IPT_tdstEntryElement IPT_tdstEntryElement;
 extern ubiU32 M2D_g_bWaitForKeyToRedef;
@@ -501,7 +548,9 @@ IPT_tdstEntryElement *IPT_fn_hGetEntryActionHandleForOptions(char *szName);
 char *fn_szGetStringOfKey(void *hEntry);
 
 /* « nom : touche », « nom : bouton » ou « nom : touche / bouton » selon le type de la commande ; autre type : szLine
- * inchangée */
+ * inchangée
+ * EN: "name: key", "name: button" or "name: key / button" according to the command type; other type: szLine
+ * unchanged */
 static void M2D_fn_vKeyRedefLine(char *szLine, M2D_tdstKeyRedef *p_stKey)
 {
     char *szPad;
@@ -526,11 +575,15 @@ static void M2D_fn_vKeyRedefLine(char *szLine, M2D_tdstKeyRedef *p_stKey)
 }
 
 /* 0x1c8dc0 — liste des commandes et de leurs touches ; sur la ligne sélectionnée, pendant l'attente d'une touche,
- * le message d'attente s'écrit caractère par caractère (un toutes les 500 ms, puis recommence) ; défilement */
+ * le message d'attente s'écrit caractère par caractère (un toutes les 500 ms, puis recommence) ; défilement
+ * EN: list of commands and their keys; on the selected line, while waiting for a key,
+ * the waiting message is written character by character (one every 500 ms, then starts over); scrolling */
 void fn_vDrawKeyRedefinitionPage(void)
 {
     /* non initialisée dans l'original : une commande d'un autre type reprend la ligne précédente (ou le contenu de
-     * la pile pour la première) ; mise à zéro ici */
+     * la pile pour la première) ; mise à zéro ici
+     * EN: not initialized in the original: a command of another type takes over the previous line (or the stack
+     * content for the first); zeroed here */
     char szLine[100] = { 0 };
     ubiU32 ulEntry = M2D_g_a_stPages[M2D_g_lCurrentPage].ulFirstEntry;
     ubiU32 ulLine = 0, ulY = M2D_C_ulListFirstLineY;
@@ -567,19 +620,21 @@ void fn_vDrawKeyRedefinitionPage(void)
     M2D_fn_vDrawScrollArrows();
 }
 
-/* ---- Saisie du nom de la sauvegarde ------------------------------------------------------------------- */
+/* ---- Saisie du nom de la sauvegarde -------------------------------------------------------------------
+ * EN: ---- Entry of the save name --------------------------------------------------------------------------- */
 
-#define M2D_C_lTextKeyboardChars 39            /* caractères du clavier, ligne après ligne */
+#define M2D_C_lTextKeyboardChars 39            /* caractères du clavier, ligne après ligne
+                                                * EN: characters of the keyboard, line after line */
 #define M2D_C_lTextNameLabel 40
 #define M2D_C_lTextValidate 58
-#define M2D_C_xNameY 250.0f                    /* millièmes */
+#define M2D_C_xNameY 250.0f                    /* millièmes | EN: thousandths */
 #define M2D_C_xNameCharStep 49.0f
-#define M2D_C_xKeyColumnStep 4.9f              /* pour cent */
-#define M2D_C_lKeyFirstRowY 40                 /* pour cent ; ×10 : millièmes */
+#define M2D_C_xKeyColumnStep 4.9f              /* pour cent | EN: percent */
+#define M2D_C_lKeyFirstRowY 40                 /* pour cent ; ×10 : millièmes | EN: percent; ×10: thousandths */
 #define M2D_C_lKeyRowStep 8
 #define M2D_C_lValidateRowOffset 3
 #define M2D_C_xValidateX 390.0f
-/* Cadre du nom (pour cent) */
+/* Cadre du nom (pour cent) | EN: Name frame (percent) */
 #define M2D_C_xFrameLeftMargin 5.0f
 #define M2D_C_xFrameWidth 50.0f
 #define M2D_C_xFrameBorder 3.0f
@@ -599,7 +654,11 @@ static void M2D_fn_vFramePiece(MTH_tdxReal xX1, MTH_tdxReal xY1, MTH_tdxReal xX2
 }
 
 /* Cadre de 3 × 3 morceaux de la texture du fond de sélection (coins, bords, centre), délimité par les abscisses
- * xLeft < xLeftInner < xRightInner < xRight et les ordonnées xTop < xTopInner < xBottomInner < xBottom (pour cent) */
+ * xLeft < xLeftInner < xRightInner < xRight et les ordonnées xTop < xTopInner < xBottomInner < xBottom (pour cent)
+ * EN: Frame of 3 × 3 pieces of the selection background texture (corners, edges, center), delimited by
+ * abscissas
+ * xLeft < xLeftInner < xRightInner < xRight and ordinates xTop < xTopInner < xBottomInner < xBottom
+ * (percent) */
 void M2D_fn_vDrawFrame(MTH_tdxReal xLeft, MTH_tdxReal xLeftInner, MTH_tdxReal xRightInner, MTH_tdxReal xRight,
                        MTH_tdxReal xTop, MTH_tdxReal xTopInner, MTH_tdxReal xBottomInner, MTH_tdxReal xBottom)
 {
@@ -617,7 +676,11 @@ void M2D_fn_vDrawFrame(MTH_tdxReal xLeft, MTH_tdxReal xLeftInner, MTH_tdxReal xR
 /* 0x1c7890 — saisie du nom : cadre, « nom : » puis les caractères saisis et des tirets jusqu'à la longueur
  * maximale (le curseur, ou le dernier caractère quand le nom est plein, sélectionné), le clavier (grille de
  * M2D_g_lKeyboardNbColumns caractères par ligne, la touche M2D_g_lKeyboardRow / Column sélectionnée) et, sous lui,
- * « valider » (sélectionné quand la sélection est sur la dernière ligne) */
+ * « valider » (sélectionné quand la sélection est sur la dernière ligne)
+ * EN: name entry: frame, "name:" then the typed characters and dashes up to the maximum
+ * length (the cursor, or the last character when the name is full, selected), the keyboard (grid of
+ * M2D_g_lKeyboardNbColumns characters per line, key M2D_g_lKeyboardRow / Column selected) and, below it,
+ * "confirm" (selected when the selection is on the last line) */
 void fn_vDrawSavePage(void)
 {
     char *szChars = M2D_fn_szText(M2D_C_lTextKeyboardChars);
@@ -633,7 +696,7 @@ void fn_vDrawSavePage(void)
     M2D_fn_vDrawFrame(xLeft, xLeftInner, xRight - M2D_C_xFrameBorder, xRight, M2D_C_xFrameTop, M2D_C_xFrameTopInner,
                       M2D_C_xFrameBottomInner, M2D_C_xFrameBottom);
 
-    /* « nom : », puis le nom saisi à sa suite */
+    /* « nom : », puis le nom saisi à sa suite | EN: "name:", then the typed name after it */
     sprintf(szLine, "\\z300:%s  ", M2D_fn_szText(M2D_C_lTextNameLabel));
     TXT_vAfficheSimpleWithShadow(TXT_g_p_stCurrentViewport, szLine, M2D_C_xThousandthsPerPercent * M2D_g_xPagePos,
                                  M2D_C_xNameY, 0.0f, M2D_C_ulColorText);
@@ -672,7 +735,8 @@ void fn_vDrawSavePage(void)
         }
     }
 
-    /* la sélection ne dépasse pas le dernier caractère de l'avant-dernière ligne (la dernière : « valider ») */
+    /* la sélection ne dépasse pas le dernier caractère de l'avant-dernière ligne (la dernière : « valider »)
+     * EN: the selection does not go past the last character of the second to last line (the last one: "confirm") */
     if (M2D_g_lKeyboardRow < M2D_g_lKeyboardNbRows - 1) {
         ubiS32 lRowStart = M2D_g_lKeyboardRow * M2D_g_lKeyboardNbColumns;
 
@@ -681,7 +745,9 @@ void fn_vDrawSavePage(void)
     }
 
     /* clavier ; une ligne commencée est finie même au-delà de la fin de szChars (sic : caractères lus après le zéro
-     * final quand leur nombre n'est pas un multiple de la largeur) */
+     * final quand leur nombre n'est pas un multiple de la largeur)
+     * EN: keyboard; a started line is finished even past the end of szChars (sic: characters read after the final
+     * zero when their number is not a multiple of the width) */
     lY = (M2D_C_lKeyRowStep * lRow + M2D_C_lKeyFirstRowY) * 10;
     for (; lChar < lNbChars; lRow++, lY += M2D_C_lKeyRowStep * 10) {
         char *p_cChar = &szChars[lChar];
@@ -708,7 +774,7 @@ void fn_vDrawSavePage(void)
         }
     }
 
-    /* « valider » */
+    /* « valider » | EN: "confirm" */
     lY = (M2D_C_lKeyRowStep * lRow + M2D_C_lKeyFirstRowY + M2D_C_lValidateRowOffset) * 10;
     if (M2D_g_lKeyboardRow < M2D_g_lKeyboardNbRows - 1) {
         sprintf(szLine, "\\jc\\z300:%s", M2D_fn_szText(M2D_C_lTextValidate));

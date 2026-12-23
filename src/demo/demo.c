@@ -1,6 +1,8 @@
 /*
  * demo.c — module DEMO : état du lecteur de démos, recherche d'un état d'acteur par son rang.
  * Globales : src/demo/globals.tsv.
+ * EN: demo.c — DEMO module: state of the demo player, search of an actor state by its rank.
+ * Globals: src/demo/globals.tsv.
  */
 #include "demo.h"
 
@@ -13,7 +15,7 @@ extern struct DEMO_tdstSOList *DEMO_g_p_stSOList;
 extern void *DEMO_g_p_vDemoBuffer;
 
 #define DEMO_C_ulDemoBufferSize 0x1f4000
-#define DEMO_C_ucMemoryBlockDemo 1      /* bloc mémoire de HMU (supposé) */
+#define DEMO_C_ucMemoryBlockDemo 1      /* bloc mémoire de HMU (supposé) | EN: HMU memory block (assumed) */
 
 /* 0x198270 */
 void DEMO_fn_vDesInitGame(void)
@@ -21,7 +23,8 @@ void DEMO_fn_vDesInitGame(void)
     DEMO_g_p_stSOList = NULL;
 }
 
-/* 0x19b2c0 : état de rang lIndex dans la famille de l'acteur (NULL hors de la liste ; rang <= 0 : premier) */
+/* 0x19b2c0 : état de rang lIndex dans la famille de l'acteur (NULL hors de la liste ; rang <= 0 : premier)
+ * EN: state of rank lIndex in the actor's family (NULL outside the list; rank <= 0: first) */
 tdstState *DEMO_fn_hGetSOStateFromIndex(HIE_tdstSuperObject *hSO, ubiS32 lIndex)
 {
     tdstEngineObject *p_stEngine = (tdstEngineObject *)hSO->hLinkedObject;
@@ -67,11 +70,15 @@ void DEMO_fn_vAllocateMemory(void)
 
 /* ===================================================================================================== *
  * Demande de démo, niveau de fin de démo, préparation de la lecture (lot jeu)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Demo request, demo end level, playback preparation (game batch)
  * ===================================================================================================== */
 #include "../platform/r3_port.h"
 
 extern tdstEngineStructure GAM_g_stEngineStructure;
-extern ubiU16 CAM_g_uwEngineMode;           /* mode des démos (nom donné par src/cam ; 2 : lecture) */
+extern ubiU16 CAM_g_uwEngineMode;           /* mode des démos (nom donné par src/cam ; 2 : lecture)
+                                             * EN: demo mode (name given by src/cam; 2: playback) */
 extern ubiS32 DEMO_g_lReadMode;
 extern ubiU32 DEMO_g_ulReadPosition;
 extern void *DEMO_g_p_vReadPointer;
@@ -88,14 +95,16 @@ void DEMO_fn_vAskToLoadDemo(char *szName)
     DEMO_g_uwLoadDemoRequested = 1;
 }
 
-/* 0x19b380 — niveau à charger à la fin de la démo (20 caractères au plus) */
+/* 0x19b380 — niveau à charger à la fin de la démo (20 caractères au plus)
+ * EN: level to load at the end of the demo (20 characters at most) */
 void DEMO_fn_vSetMapToLoadWhenDemoFinished(char *szName)
 {
     strncpy(DEMO_g_szMapToLoad, szName, DEMO_C_ulMapNameSize);
     DEMO_g_szMapToLoad[DEMO_C_ulMapNameSize - 1] = '\0';
 }
 
-/* 0x19b770 — passe en lecture ; lMode nul : relecture depuis le début du tampon (position, horloge) */
+/* 0x19b770 — passe en lecture ; lMode nul : relecture depuis le début du tampon (position, horloge)
+ * EN: switches to playback; lMode zero: replay from the start of the buffer (position, clock) */
 void DEMO_fn_vPrepareForRead(ubiS32 lMode)
 {
     CAM_g_uwEngineMode = DEMO_C_uwModeRead;
@@ -112,21 +121,28 @@ void DEMO_fn_vPrepareForRead(ubiS32 lMode)
 
 /* ===================================================================================================== *
  * Chargement d'une démo, persos « always » activés ou détruits pendant la lecture (lot jeu, vague 5)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Loading a demo, "always" characters activated or destroyed during playback (game batch, wave 5)
  * ===================================================================================================== */
 #include "../mat/mat.h"
 #include "../mc/mc.h"
 
 #define DEMO_C_ulPathSize 256
-#define DEMO_C_ulMessageBoxStyle 0x40035   /* MB_RETRYCANCEL | MB_ICONEXCLAMATION | MB_TOPMOST (supposé) */
+#define DEMO_C_ulMessageBoxStyle 0x40035   /* MB_RETRYCANCEL | MB_ICONEXCLAMATION | MB_TOPMOST (supposé)
+                                            * EN: MB_RETRYCANCEL | MB_ICONEXCLAMATION | MB_TOPMOST (assumed) */
 #define DEMO_C_iMessageBoxCancel 2
 #define DEMO_C_uwFlagActivate 0x100
 #define DEMO_C_uwFlagDesactivate 0x200
-#define DEMO_C_ucMiscFlagDemoAlways 0x02    /* tdstStandardGame.ucMiscFlags : perso créé par la démo (supposé) */
+#define DEMO_C_ucMiscFlagDemoAlways 0x02    /* tdstStandardGame.ucMiscFlags : perso créé par la démo (supposé)
+                                             * EN: tdstStandardGame.ucMiscFlags: character created by the demo
+                                             * (assumed) */
 #define DEMO_C_lMatrixTypeIdentity 1
 #define DEMO_C_lMatrixTypeTranslation 2
 
 extern ubiU32 DEMO_g_ulDemoHeader;
-extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé) */
+extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé)
+                                        * EN: root directory of the game or CD (string; assumed) */
 extern HIE_tdstSuperObject *GAM_g_hDynamicWorld;
 
 ubiS32 fn_lGetSubMapNumber(void);
@@ -140,7 +156,9 @@ void fn_vKillEngineObjectOrAlwaysByPointer(tdstEngineObject *p_stObject);
 void MAT_fn_vSetIdentity(MAT_tdstTransformation *p_stT);
 
 /* 0x19b550 — charge le fichier de démo du niveau (et du sous-niveau) dans le tampon des démos ; sinon dans le
- * répertoire du jeu, en demandant le CD tant qu'il manque */
+ * répertoire du jeu, en demandant le CD tant qu'il manque
+ * EN: loads the demo file of the level (and sublevel) into the demo buffer; otherwise into the game directory,
+ * asking for the CD as long as it is missing */
 void DEMO_fn_vLoadFromFile(char *szFileName)
 {
     char szPath[DEMO_C_ulPathSize];
@@ -177,7 +195,9 @@ void DEMO_fn_vLoadFromFile(char *szFileName)
 }
 
 /* 0x199300 — lit dans la démo les drapeaux d'activation du perso « always » hSO : création d'un perso (modèle et
- * position lus dans la démo) ou destruction */
+ * position lus dans la démo) ou destruction
+ * EN: reads from the demo the activation flags of "always" character hSO: creation of a character (model and
+ * position read from the demo) or destruction */
 void DEMO_fn_vReadAlwaysActivationDesactivation(HIE_tdstSuperObject *hSO)
 {
     ubiU16 uwFlags = 0;
@@ -229,16 +249,24 @@ void DEMO_fn_vReadAlwaysActivationDesactivation(HIE_tdstSuperObject *hSO)
 
 /* ===================================================================================================== *
  * Vague 7 (lot fx) : drapeaux d'activation des persos et des canaux lus dans la démo
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Wave 7 (fx batch): activation flags of characters and channels read from the demo
  * ===================================================================================================== */
 #include "../pla/pla.h"
 
 #define DEMO_C_uwFlagActivateChannel 0x400
 #define DEMO_C_uwFlagDesactivateChannel 0x800
-#define DEMO_C_ucMiscFlagDemoActive 0x04      /* tdstStandardGame.ucMiscFlags : perso activé par la démo (supposé) */
+#define DEMO_C_ucMiscFlagDemoActive 0x04      /* tdstStandardGame.ucMiscFlags : perso activé par la démo (supposé)
+                                               * EN: tdstStandardGame.ucMiscFlags: character activated by the demo
+                                               * (assumed) */
 #define DEMO_C_ulChannelSOFlags 0x83          /* HIE_tdstSuperObject.ulFlags : bits du super-objet d'un canal
-                                                 (supposé : non affiché, non collisionnable…) */
+                                                 (supposé : non affiché, non collisionnable…)
+                                                 EN: HIE_tdstSuperObject.ulFlags: bits of a channel's superobject
+                                                 (assumed: not displayed, not collidable…) */
 
-/* Super-objet du canal ucChannel du perso (NULL sans tableau de canaux) */
+/* Super-objet du canal ucChannel du perso (NULL sans tableau de canaux)
+ * EN: Superobject of channel ucChannel of the character (NULL without a channel array) */
 static HIE_tdstSuperObject *DEMO_fn_hGetChannelSuperObject(HIE_tdstSuperObject *hSO, ubiU8 ucChannel)
 {
     tdstAChannel *hChannels = M_hEngineObject(hSO)->h_3dData->hArrayOfChannels;
@@ -248,7 +276,10 @@ static HIE_tdstSuperObject *DEMO_fn_hGetChannelSuperObject(HIE_tdstSuperObject *
 
 /* 0x199520 — lit dans la démo (en lecture seulement) les drapeaux du perso hSO : activation (animation forcée),
  * désactivation (fils désinitialisés), activation ou désactivation d'un canal (numéro lu à la suite).
- * Lectures dans l'ordre des octets de l'hôte (comme l'original). */
+ * Lectures dans l'ordre des octets de l'hôte (comme l'original).
+ * EN: reads from the demo (in playback only) the flags of character hSO: activation (forced animation),
+ * deactivation (children deinitialized), activation or deactivation of a channel (number read next).
+ * Reads in host byte order (like the original). */
 void DEMO_fn_vReadAndChangeActivationDesactivation(HIE_tdstSuperObject *hSO)
 {
     ubiU16 uwFlags = 0;
@@ -301,15 +332,18 @@ void DEMO_fn_vReadAndChangeActivationDesactivation(HIE_tdstSuperObject *hSO)
 
 /* ===================================================================================================== *
  * Vague 7 (lot fx) : transformations compressées (demi-flottants) des démos
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Wave 7 (fx batch): compressed transformations (half floats) of the demos
  * ===================================================================================================== */
 
-#define DEMO_C_wHalfOne 0x3c00                /* 1,0 en demi-flottant */
+#define DEMO_C_wHalfOne 0x3c00                /* 1,0 en demi-flottant | EN: 1.0 as a half float */
 #define DEMO_C_ulHalfExpBias 112              /* 127 - 15 */
 #define DEMO_C_lHalfMinExp (-15)
 #define DEMO_C_lHalfMaxExp 16
 #define DEMO_C_ulDebugSize 80
 
-/* Types de transformation compressée */
+/* Types de transformation compressée | EN: Compressed transformation types */
 #define DEMO_C_uwCTIdentity 1
 #define DEMO_C_uwCTTranslation 2
 #define DEMO_C_uwCTZoom 3
@@ -320,7 +354,8 @@ void DEMO_fn_vReadAndChangeActivationDesactivation(HIE_tdstSuperObject *hSO)
 #define DEMO_C_uwCTRaw2 8
 #define DEMO_C_uwCTLastType 9
 
-/* Demi-flottant -> flottant (bits recomposés ; exposant nul : mantisse gardée telle quelle) */
+/* Demi-flottant -> flottant (bits recomposés ; exposant nul : mantisse gardée telle quelle)
+ * EN: Half float -> float (bits reassembled; zero exponent: mantissa kept as is) */
 static MTH_tdxReal DEMO_fn_xHalfToFloat(ubiS16 wHalf)
 {
     ubiU32 ulExp = ((ubiU32)wHalf >> 10) & 0x1f;
@@ -333,7 +368,8 @@ static MTH_tdxReal DEMO_fn_xHalfToFloat(ubiS16 wHalf)
     return xValue;
 }
 
-/* Quatre demi-flottants -> vecteur (les quatre lus avant d'écrire : la destination peut recouvrir la source) */
+/* Quatre demi-flottants -> vecteur (les quatre lus avant d'écrire : la destination peut recouvrir la source)
+ * EN: Four half floats -> vector (all four read before writing: the destination may overlap the source) */
 static void DEMO_fn_vHalfToVector(MTH4D_tdstVector *p_stDst, ubiS16 *a4_wHalf)
 {
     MTH_tdxReal xW = DEMO_fn_xHalfToFloat(a4_wHalf[3]);
@@ -347,7 +383,8 @@ static void DEMO_fn_vHalfToVector(MTH4D_tdstVector *p_stDst, ubiS16 *a4_wHalf)
     p_stDst->xW = xW;
 }
 
-/* 0x19ca70 — décompresse une transformation de démo (p_stT peut être p_stCT : ordre des lectures conservé) */
+/* 0x19ca70 — décompresse une transformation de démo (p_stT peut être p_stCT : ordre des lectures conservé)
+ * EN: decompresses a demo transformation (p_stT may be p_stCT: order of reads preserved) */
 void fn_vDecompressTransform(MAT_tdstTransformation *p_stT, tdstDemoCompressedTransform *p_stCT)
 {
     p_stT->eType = p_stCT->uwType;
@@ -359,7 +396,9 @@ void fn_vDecompressTransform(MAT_tdstTransformation *p_stT, tdstDemoCompressedTr
 }
 
 /* Flottant -> demi-flottant. Trop petit : message, et le plafond (exposant 16) donne une mantisse nulle : les
- * mantisses de repli (1 et 1023) sont décalées comme une mantisse de flottant (sic : 1023 voulu tel quel) */
+ * mantisses de repli (1 et 1023) sont décalées comme une mantisse de flottant (sic : 1023 voulu tel quel)
+ * EN: Float -> half float. Too small: message, and the ceiling (exponent 16) gives a zero mantissa: the fallback
+ * mantissas (1 and 1023) are shifted like a float mantissa (sic: 1023 intended as is) */
 static ubiS16 DEMO_fn_wFloatToHalf(MTH_tdxReal xValue)
 {
     ubiU32 ulBits;
@@ -388,13 +427,14 @@ static ubiS16 DEMO_fn_wFloatToHalf(MTH_tdxReal xValue)
     return (ubiS16)(((ulBits & 0x80000000u) >> 16) | ulHalfExp | (ulMantissa >> 13));
 }
 
-/* Avance du pointeur de lecture de la démo */
+/* Avance du pointeur de lecture de la démo | EN: Advance of the demo read pointer */
 static void DEMO_fn_vSkip(ubiU32 ulSize)
 {
     DEMO_g_p_vReadPointer = (ubiU8 *)DEMO_g_p_vReadPointer + ulSize;
 }
 
-/* Copie de la démo : quatre demi-flottants (copiés par 8 octets d'un coup dans l'original) */
+/* Copie de la démo : quatre demi-flottants (copiés par 8 octets d'un coup dans l'original)
+ * EN: Demo copy: four half floats (copied 8 bytes at once in the original) */
 static void DEMO_fn_vReadQuaternion(tdstDemoCompressedTransform *p_stCT)
 {
     ubiS16 *p_wRead = (ubiS16 *)DEMO_g_p_vReadPointer;
@@ -405,7 +445,7 @@ static void DEMO_fn_vReadQuaternion(tdstDemoCompressedTransform *p_stCT)
     DEMO_fn_vSkip(4 * sizeof(ubiS16));
 }
 
-/* Compresse les colonnes 0 à 2 (W compris) de la matrice */
+/* Compresse les colonnes 0 à 2 (W compris) de la matrice | EN: Compresses columns 0 to 2 (W included) of the matrix */
 static void DEMO_fn_vCompressRotation(tdstDemoCompressedTransform *p_stCT, MTH4D_tdstMatrix *p_stM)
 {
     MTH4D_tdstVector *a3_stCol[3];
@@ -422,7 +462,8 @@ static void DEMO_fn_vCompressRotation(tdstDemoCompressedTransform *p_stCT, MTH4D
     }
 }
 
-/* Unités de la diagonale (colonnes 0 à 3) et de l'échelle */
+/* Unités de la diagonale (colonnes 0 à 3) et de l'échelle
+ * EN: Ones of the diagonal (columns 0 to 3) and of the scale */
 static void DEMO_fn_vSetIdentityHalves(tdstDemoCompressedTransform *p_stCT)
 {
     p_stCT->a4_wScale[3] = DEMO_C_wHalfOne;
@@ -435,7 +476,8 @@ static void DEMO_fn_vSetIdentityHalves(tdstDemoCompressedTransform *p_stCT)
     p_stCT->a4_a4_wMatrix[0][0] = DEMO_C_wHalfOne;
 }
 
-/* Translation (3 demi-flottants) lue dans la colonne 3, W = 1 */
+/* Translation (3 demi-flottants) lue dans la colonne 3, W = 1
+ * EN: Translation (3 half floats) read into column 3, W = 1 */
 static void DEMO_fn_vReadTranslation(tdstDemoCompressedTransform *p_stCT)
 {
     R3_MemMove(p_stCT->a4_a4_wMatrix[3], DEMO_g_p_vReadPointer, 3 * sizeof(ubiS16));
@@ -445,7 +487,10 @@ static void DEMO_fn_vReadTranslation(tdstDemoCompressedTransform *p_stCT)
 
 /* 0x19b8a0 — lit dans la démo une transformation, stockée selon son type (identité, translation, zoom, échelle,
  * rotation en quaternion, rotation et zoom, ou brute), et la remet sous forme compressée complète.
- * Lectures dans l'ordre des octets de l'hôte (comme l'original). */
+ * Lectures dans l'ordre des octets de l'hôte (comme l'original).
+ * EN: reads from the demo a transformation, stored according to its type (identity, translation, zoom, scale,
+ * quaternion rotation, rotation and zoom, or raw), and restores it to the full compressed form.
+ * Reads in host byte order (like the original). */
 void fn_vDemoReadCompressedTransform(tdstDemoCompressedTransform *p_stCT)
 {
     MTH4D_tdstMatrix stMatrix;
@@ -474,7 +519,8 @@ void fn_vDemoReadCompressedTransform(tdstDemoCompressedTransform *p_stCT)
         p_stCT->a4_wScale[2] = wZoom;
         p_stCT->a4_wScale[1] = wZoom;
         p_stCT->a4_wScale[0] = wZoom;
-        p_stCT->a4_a4_wMatrix[3][3] = wZoom;  /* W de la translation = zoom (écrase le 1 posé avant) */
+        p_stCT->a4_a4_wMatrix[3][3] = wZoom;  /* W de la translation = zoom (écrase le 1 posé avant)
+                                               * EN: W of the translation = zoom (overwrites the 1 set before) */
         p_stCT->a4_a4_wMatrix[2][2] = wZoom;
         p_stCT->a4_a4_wMatrix[1][1] = wZoom;
         break;
@@ -541,6 +587,9 @@ void fn_vDemoReadCompressedTransform(tdstDemoCompressedTransform *p_stCT)
 
 /* ===================================================================================================== *
  * Vague 7 (lot fx) : lecture d'une trame de démo
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Wave 7 (fx batch): reading of a demo frame
  * ===================================================================================================== */
 #include "../hie/hie.h"
 
@@ -561,17 +610,22 @@ void DEMO_fn_vReadAndTreatAllExtendedFlag(ubiU16 uwFlags);
 #define DEMO_C_uwFlagExtended 0x8000
 #define DEMO_C_uwFlagCompressActorNumber 0x2000
 #define DEMO_C_uwFlagIsAnAlways 0x1000
-#define DEMO_C_uwFlagNewEngineFrame 0x0001    /* avec DEMO_C_uwFlagExtended : fin de la trame du moteur */
-#define DEMO_C_uwActorSuperimposed 0x4000     /* rang + 0x4000 : perso superposé */
-#define DEMO_C_ulTestInputMinPosition 60      /* la démo ne s'interrompt pas avant cette position */
-#define DEMO_C_ucMiscFlagDemoTreated 0x04     /* tdstStandardGame.ucMiscFlags (même bit que DEMO_C_ucMiscFlagDemoActive) */
-#define DEMO_C_uwChannelTranslation 8         /* types d'une relecture de canal */
+#define DEMO_C_uwFlagNewEngineFrame 0x0001    /* avec DEMO_C_uwFlagExtended : fin de la trame du moteur
+                                               * EN: with DEMO_C_uwFlagExtended: end of the engine frame */
+#define DEMO_C_uwActorSuperimposed 0x4000     /* rang + 0x4000 : perso superposé
+                                               * EN: rank + 0x4000: superimposed character */
+#define DEMO_C_ulTestInputMinPosition 60      /* la démo ne s'interrompt pas avant cette position
+                                               * EN: the demo is not interrupted before this position */
+#define DEMO_C_ucMiscFlagDemoTreated 0x04     /* tdstStandardGame.ucMiscFlags (même bit que DEMO_C_ucMiscFlagDemoActive)
+                                               * EN: tdstStandardGame.ucMiscFlags (same bit as
+                                               * DEMO_C_ucMiscFlagDemoActive) */
+#define DEMO_C_uwChannelTranslation 8         /* types d'une relecture de canal | EN: types of a channel replay */
 #define DEMO_C_uwChannelNoMatrix 9
 #define DEMO_C_uwChannelCompressed 26
 #define DEMO_C_uwChannelTypeMask 0x7fff
 #define DEMO_C_ucEngineModeAfterDemo 2
 
-/* Perso de rang uwIndex dans la liste de la démo */
+/* Perso de rang uwIndex dans la liste de la démo | EN: Character of rank uwIndex in the demo list */
 static DEMO_tdstSONode *DEMO_fn_p_stGetNode(ubiU16 uwIndex)
 {
     DEMO_tdstSONode *p_stNode = DEMO_g_p_stSOList->p_stFirst;
@@ -584,7 +638,10 @@ static DEMO_tdstSONode *DEMO_fn_p_stGetNode(ubiU16 uwIndex)
 
 /* 0x1982b0 — lit une trame de la démo : drapeaux de chaque perso jusqu'au marqueur de fin de trame (les trames en
  * retard sur l'horloge sont enchaînées), puis les canaux à relire. Fin de la démo (ou touche pressée si les entrées
- * sont testées) : retour au jeu normal, rend 0. Lectures dans l'ordre des octets de l'hôte (comme l'original). */
+ * sont testées) : retour au jeu normal, rend 0. Lectures dans l'ordre des octets de l'hôte (comme l'original).
+ * EN: reads a demo frame: flags of each character up to the end-of-frame marker (frames behind the clock are
+ * chained), then the channels to replay. End of the demo (or key pressed if inputs are tested): return to
+ * normal game, returns 0. Reads in host byte order (like the original). */
 ubiU32 DEMO_fn_bUpdateDynamicHierarchy(void)
 {
     ubiU16 uwFlags = 0;
@@ -699,7 +756,7 @@ ubiU32 DEMO_fn_bUpdateDynamicHierarchy(void)
             break;
     }
 
-    /* canaux à relire */
+    /* canaux à relire | EN: channels to replay */
     memset(&stPosition, 0, sizeof(stPosition));
     p_vSavedRead = DEMO_g_p_vReadPointer;
     for (i = 0; i < DEMO_g_lNbDeferredReads; i++) {
@@ -757,6 +814,9 @@ ubiU32 DEMO_fn_bUpdateDynamicHierarchy(void)
 
 /* ===================================================================================================== *
  * Vague 7 (lot fx) : position complète d'un perso lue dans la démo
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Wave 7 (fx batch): full position of a character read from the demo
  * ===================================================================================================== */
 #include "../cam/cam_types.h"
 
@@ -776,10 +836,12 @@ ubiU32 PLA_fn_bSetNewState(HIE_tdstSuperObject *hSO, tdstState *p_stState, ubiU8
 #define DEMO_C_xTranslationDeltaUnit 0.0078125f   /* 1/128 */
 #define DEMO_C_wCurrentState 32767
 #define DEMO_C_ucOpaque 255
-#define DEMO_C_lDrawMaskNoTransparency 8      /* HIE_tdstSuperObject.lDrawModeMask (supposé) */
+#define DEMO_C_lDrawMaskNoTransparency 8      /* HIE_tdstSuperObject.lDrawModeMask (supposé)
+                                               * EN: HIE_tdstSuperObject.lDrawModeMask (assumed) */
 #define DEMO_C_ulDebugLineSize 16
 
-/* Translation (W = 1) d'une matrice qui n'est plus l'identité */
+/* Translation (W = 1) d'une matrice qui n'est plus l'identité
+ * EN: Translation (W = 1) of a matrix that is no longer the identity */
 static void DEMO_fn_vSetTranslation(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stV)
 {
     if (p_stT->eType == DEMO_C_lMatrixTypeIdentity)
@@ -800,7 +862,10 @@ static void DEMO_fn_vCopyVector(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_s
 /* 0x198990 — lit dans la démo (en lecture seulement) la position complète du perso hSO : nouvelle trame,
  * translation (complète ou par écarts de 1/128), transformation compressée (complète ou relative), matrice
  * orthonormée pour une caméra, état et image d'animation, transparence. Lectures dans l'ordre des octets de
- * l'hôte (comme l'original). */
+ * l'hôte (comme l'original).
+ * EN: reads from the demo (in playback only) the full position of character hSO: new frame, translation (full or
+ * by deltas of 1/128), compressed transformation (full or relative), orthonormalized matrix for a camera,
+ * animation state and frame, transparency. Reads in host byte order (like the original). */
 void DEMO_fn_vGetACompleteCharacterPosition(HIE_tdstSuperObject *hSO)
 {
     ubiS16 wState = 0;
@@ -889,7 +954,8 @@ void DEMO_fn_vGetACompleteCharacterPosition(HIE_tdstSuperObject *hSO)
         DEMO_fn_vCopyVector(&p_stNode->stPosition, (MTH3D_tdstVector *)&p_stLocal->stTransformMatrix.stCol_3);
     }
     if (bCamera) {
-        /* caméra : colonne 0 normée, colonne 2 = 0 ^ (1 normée), colonne 1 = 2 ^ 0 */
+        /* caméra : colonne 0 normée, colonne 2 = 0 ^ (1 normée), colonne 1 = 2 ^ 0
+         * EN: camera: column 0 normalized, column 2 = 0 ^ (1 normalized), column 1 = 2 ^ 0 */
         MTH4D_tdstVector *p_stC0 = &p_stLocal->stTransformMatrix.stCol_0;
         MTH4D_tdstVector *p_stC1 = &p_stLocal->stTransformMatrix.stCol_1;
         MTH4D_tdstVector *p_stC2 = &p_stLocal->stTransformMatrix.stCol_2;

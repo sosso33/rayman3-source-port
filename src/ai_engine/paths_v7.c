@@ -1,6 +1,8 @@
 /*
  * paths_v7.c — chemins des données en mode binaire (DLL, données du jeu, monde, niveaux, sauvegardes, vignettes,
  * vidéos, options, sons) et réouverture des gros fichiers de vignettes et de textures.
+ * EN: paths_v7.c — data paths in binary mode (DLL, game data, world, levels, saves, vignettes,
+ * videos, options, sounds) and reopening of the big vignette and texture files.
  */
 #include "ai_engine.h"
 #include "../platform/r3_port.h"
@@ -27,14 +29,14 @@ char *GAM_fn_p_szGetTexturesCntNameUsed(void);
 void GLI_fn_vCloseBigFileTextures(void);
 void GLI_fn_vOpenBigFileTextures(char *szName);
 
-/* Chemin = répertoire des données du jeu + suffixe */
+/* Chemin = répertoire des données du jeu + suffixe | EN: Path = game data directory + suffix */
 static void fn_vMakeGameDataPath(char *szPath, const char *szSuffix)
 {
     strcpy(szPath, fn_szGetGameDataPath());
     strcat(szPath, szSuffix);
 }
 
-/* 0x1a3c20 — fixe les chemins des données pour le chargement binaire */
+/* 0x1a3c20 — fixe les chemins des données pour le chargement binaire | EN: sets the data paths for binary loading */
 void fn_vSetDataPathsInBinaryMode(void)
 {
     char szPath[C_lPathBufferSize];
@@ -42,7 +44,9 @@ void fn_vSetDataPathsInBinaryMode(void)
 
     fn_vSetEngineDLLPath("DLL");
     /* sic : l'adresse du tableau DPT_g_a_cDataPaths est comparée à NULL (jamais nulle) : le répertoire des données
-     * n'est jamais remis à « GameData » ici (sans doute le premier chemin, DPT_g_a_cDataPaths[0] == 0, voulu) */
+     * n'est jamais remis à « GameData » ici (sans doute le premier chemin, DPT_g_a_cDataPaths[0] == 0, voulu)
+     * EN: sic: the address of the array DPT_g_a_cDataPaths is compared to NULL (never null): the data directory
+     * is never reset to "GameData" here (probably the first path, DPT_g_a_cDataPaths[0] == 0, was intended) */
     if (p_cDataPaths == NULL)
         fn_vSetGameDataPath("GameData");
     fn_vMakeGameDataPath(szPath, "\\World");

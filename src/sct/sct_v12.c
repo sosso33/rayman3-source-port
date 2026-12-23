@@ -3,6 +3,11 @@
  * ses voisins graphiques ; résultats des tests de visibilité gardés dans un tampon CMemBuffer du portage (objet
  * statique construit au premier appel).
  * Globales : src/sct/globals.tsv.
+ *
+ * EN: sct_v12.c — SCT module, wave 12 (batch menus_barres): sending to the viewport the sector where the camera
+ * is and its graphic neighbors; results of the visibility tests kept in a CMemBuffer buffer of the port
+ * (static object built on the first call).
+ * Globals: src/sct/globals.tsv.
  */
 #include "sct.h"
 #include "../platform/r3_port.h"
@@ -21,11 +26,15 @@ ubiS32 SCT_fn_lSendSectorToViewportStatic(MTH3D_tdstVector *p_stCameraPos, GLD_t
 void SCT_fn_vSendSectorToViewportDynamic(MTH3D_tdstVector *p_stCameraPos, GLD_tdstViewportAttributes *p_stVpt,
                                          HIE_tdstSuperObject *hSector, ubiS32 lDrawMask, ubiS32 lParam);
 
-#define SCT_C_ucInteractionNoDisplay 2     /* ucInteractionType : voisin non envoyé (sauf caméra de mode 1) */
-#define SCT_C_ucCameraModeAll 1            /* ucCameraMode : tous les voisins envoyés (supposé) */
+#define SCT_C_ucInteractionNoDisplay 2     /* ucInteractionType : voisin non envoyé (sauf caméra de mode 1)
+                                            * EN: ucInteractionType: neighbor not sent (except camera of mode 1) */
+#define SCT_C_ucCameraModeAll 1            /* ucCameraMode : tous les voisins envoyés (supposé)
+                                            * EN: ucCameraMode: all neighbors sent (assumed) */
 
 /* Lumières dynamiques d'un secteur ajoutées au viewport (celles qui éclairent les objets) ; la liste s'arrête aussi
- * sur un nœud qui pointe sur lui-même */
+ * sur un nœud qui pointe sur lui-même
+ * EN: Dynamic lights of a sector added to the viewport (those that light the objects); the list also stops on a
+ * node that points to itself */
 static void SCT_fn_vAddSectorLightsToViewport(GLD_tdstViewportAttributes *p_stVpt, SECT_tdstSector *p_stSector)
 {
     SECT_tdstListOfDNMLights *p_stNode = p_stSector->stListOfDNMLights.hFirstElement;
@@ -36,7 +45,8 @@ static void SCT_fn_vAddSectorLightsToViewport(GLD_tdstViewportAttributes *p_stVp
         ucLighted = GLI_ucGetObjectLighted(p_stNode->hDNMLights);
         if (ucLighted & SCT_C_ucLightLightsObjects)
             GLI_vAddLightToViewport(p_stVpt, p_stNode->hDNMLights);
-        /* (ucLighted & SCT_C_ucLightIsCartoon) : GLI_vAddCartoonLight(lumière), fonction vide (0x1f84e0) */
+        /* (ucLighted & SCT_C_ucLightIsCartoon) : GLI_vAddCartoonLight(lumière), fonction vide (0x1f84e0)
+         * EN: (ucLighted & SCT_C_ucLightIsCartoon): GLI_vAddCartoonLight(light), empty function (0x1f84e0) */
         p_stPrevious = p_stNode;
         p_stNode = p_stNode->hNextBrother;
     }
@@ -44,7 +54,10 @@ static void SCT_fn_vAddSectorLightsToViewport(GLD_tdstViewportAttributes *p_stVp
 
 /* 0x165d00 — secteur hSector vu de p_stCameraPos : intensité des modificateurs, lumières du secteur (et de ses
  * voisins graphiques hors transition, avec les lumières AGO), partie statique du secteur puis des voisins (sauf
- * menus : seulement les personnages marqués), partie dynamique de chacun avec son résultat de visibilité */
+ * menus : seulement les personnages marqués), partie dynamique de chacun avec son résultat de visibilité
+ * EN: sector hSector seen from p_stCameraPos: intensity of the modifiers, lights of the sector (and of its
+ * graphic neighbors outside transition, with the AGO lights), static part of the sector then of the
+ * neighbors (except menus: only the marked characters), dynamic part of each with its visibility result */
 void SCT_fn_vSendSectorWhereIAmToViewport(MTH3D_tdstVector *p_stCameraPos, GLD_tdstViewportAttributes *p_stVpt,
                                           HIE_tdstSuperObject *hSector, ubiS32 lDrawMask)
 {
@@ -61,7 +74,7 @@ void SCT_fn_vSendSectorWhereIAmToViewport(MTH3D_tdstVector *p_stCameraPos, GLD_t
                                 SCT_g_a12_ucVisibilityBufferRecord);
         SCT_g_bVisibilityBufferBuilt = 1;
     }
-    /* un résultat pour le secteur, un par voisin graphique */
+    /* un résultat pour le secteur, un par voisin graphique | EN: one result for the sector, one per graphic neighbor */
     if (!R3_CMemBuffer_GrowBufferToSize(&SCT_g_stVisibilityBuffer,
                                         (ubiU32)(p_stSector->lNbGraphicInteraction + 1) * sizeof(ubiS32), 0))
         return;

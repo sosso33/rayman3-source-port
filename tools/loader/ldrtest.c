@@ -10,6 +10,18 @@
  * tools/loader/build_ldrtest_vita.sh. Sur la Vita, sans ligne de commande : chaque ligne de ux0:data/r3/ldrtest.txt
  * est une invocation (mêmes arguments), la sortie va dans ux0:data/r3/ldrtest.log. Adresses simulées : zone z à
  * (z + 1) << 36 en 64 bits, << 27 en 32 bits (comme translate.py --cible=armv7).
+ *
+ * EN: ldrtest.c — test bench of the native loader (port/loader): loads the fix, then a level and its transition,
+ * like the game, and writes the native image in the format of `translate.py --dump` (addresses made relative:
+ * area z at (z + 1) << 36, buffer then arena aligned on 16), for a byte-by-byte comparison.
+ *
+ *   ldrtest [-pc] GAMEDATABIN_DIR [LEVEL] [-o image.bin] [-q]
+ *   (LEVEL: folder name, e.g. intro_15; without LEVEL: the fix alone)
+ *
+ * Build: tools/loader/build_ldrtest.sh (AddressSanitizer); for the Vita (ARMv7, Vita3K or console):
+ * tools/loader/build_ldrtest_vita.sh. On the Vita, without a command line: each line of ux0:data/r3/ldrtest.txt
+ * is an invocation (same arguments), the output goes to ux0:data/r3/ldrtest.log. Simulated addresses: area z at
+ * (z + 1) << 36 in 64 bits, << 27 in 32 bits (like translate.py --cible=armv7).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,7 +33,8 @@
 
 #define LDR_ZSHIFT (sizeof(void *) == 4 ? 27 : 36)
 #ifdef __vita__
-static FILE *g_log;                                /* sortie de la Vita (pas de console) */
+static FILE *g_log;                                /* sortie de la Vita (pas de console)
+                                                    * EN: output of the Vita (no console) */
 #define printf(...) (fprintf(g_log, __VA_ARGS__), fflush(g_log))
 #define LDR_ERR g_log
 #else
@@ -38,7 +51,8 @@ static uint8_t *slurp(const char *p, size_t *n)
     fclose(f); *n = (size_t)s; return b;
 }
 
-/* chemin d'un fichier sans tenir compte de la casse (données PC : BonusTXT, Transit.lvl…) */
+/* chemin d'un fichier sans tenir compte de la casse (données PC : BonusTXT, Transit.lvl…)
+ * EN: path of a file ignoring case (PC data: BonusTXT, Transit.lvl…) */
 static int find_ci(const char *dir, const char *name, char *out, size_t outsz)
 {
     DIR *d = opendir(dir); struct dirent *e;
@@ -71,7 +85,7 @@ static uint64_t sim(const void *a)
             return ((uint64_t)(z + 1) << LDR_ZSHIFT) + ((n + 15) & ~(size_t)15) + (uint64_t)((const uint8_t *)a - ar);
         if ((const uint8_t *)a >= b && (const uint8_t *)a <= b + n) return ((uint64_t)(z + 1) << LDR_ZSHIFT) + (uint64_t)((const uint8_t *)a - b);
     }
-    return (uint64_t)(uintptr_t)a;    /* valeur non relogée (sentinelle) */
+    return (uint64_t)(uintptr_t)a;    /* valeur non relogée (sentinelle) | EN: non-relocated value (sentinel) */
 }
 
 static void u32(FILE *f, uint32_t v) { fwrite(&v, 4, 1, f); }
@@ -85,7 +99,8 @@ static void dump_zone(FILE *f, r3l_zone *Z, int id)
     const uint32_t *doff; void *const *dad; size_t nd;
     const r3l_sound_event *se; size_t ns;
     u32(f, (uint32_t)id); u32(f, (uint32_t)n); u32(f, (uint32_t)an);
-    {   /* cible 32 bits : mots réécrits en place dans le tampon (adresses natives → simulées) */
+    {   /* cible 32 bits : mots réécrits en place dans le tampon (adresses natives → simulées)
+         * EN: 32-bit target: words rewritten in place in the buffer (native addresses → simulated) */
         const uint32_t *is; size_t nis = r3l_debug_inplace_slots(Z, &is);
         uint8_t *bc = malloc(n ? n : 1);
         memcpy(bc, b, n);
@@ -95,7 +110,8 @@ static void dump_zone(FILE *f, r3l_zone *Z, int id)
         fwrite(bc, 1, n, f); free(bc);
     }
     cp = malloc(an ? an : 1); memcpy(cp, ar, an);
-    for (k = 0; k < nps; k++) {                    /* emplacements de pointeurs natifs : sizeof(void *) octets */
+    for (k = 0; k < nps; k++) {                    /* emplacements de pointeurs natifs : sizeof(void *) octets
+                                                    * EN: native pointer slots: sizeof(void *) bytes */
         uintptr_t a, s; memcpy(&a, cp + ps[k], sizeof a); s = (uintptr_t)sim((void *)a); memcpy(cp + ps[k], &s, sizeof s);
     }
     fwrite(cp, 1, an, f); free(cp);
@@ -179,7 +195,9 @@ static int run(int argc, char **argv)
     }
     r3l_world_free(W);
     /* le chargeur recopie chaque fichier : les tampons lus sont à l'appelant (sur la Vita, les invocations
-     * s'enchaînent dans un même processus) */
+     * s'enchaînent dans un même processus)
+     * EN: the loader copies each file: the buffers read belong to the caller (on the Vita, invocations run one after
+     * another in a same process) */
     free((void *)ffix.lvl); free((void *)ffix.ptr);
     if (lvl) { free((void *)flv.lvl); free((void *)flv.ptr); if (has_tr) { free((void *)ftr.lvl); free((void *)ftr.ptr); } }
     return 0;

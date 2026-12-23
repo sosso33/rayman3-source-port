@@ -1,6 +1,8 @@
 /*
  * ago2.c — modules AGO2 et AGO3 : particules à fonctions de rappel, allocateur de blocs à poignées (AGO2_MEM, voir
  * ago.h). Globales : src/ago/globals.tsv.
+ * EN: ago2.c — AGO2 and AGO3 modules: particles with callback functions, handle-based block allocator (AGO2_MEM, see
+ * ago.h). Globals: src/ago/globals.tsv.
  */
 #include "ago.h"
 
@@ -10,7 +12,9 @@ extern GLD_tdstViewportAttributes *AGO2_g_p_stCurrentViewport;
 extern AGO2_tdstMemBlock AGO2_g_a_stMemBlocks[];
 #ifdef R3_NATIVE
 /* natif : tas aligné sur 16 (s'applique à la définition générée plus bas), pour que les données des blocs
- * (bloc + 16, tailles multiples de 16) soient alignées pour les pointeurs et les vecteurs */
+ * (bloc + 16, tailles multiples de 16) soient alignées pour les pointeurs et les vecteurs
+ * EN: native: heap aligned on 16 (applies to the definition generated below), so that block data
+ * (block + 16, sizes multiple of 16) is aligned for pointers and vectors */
 extern ubiU8 AGO2_g_a_ucMemHeap[] __attribute__((aligned(16)));
 #else
 extern ubiU8 AGO2_g_a_ucMemHeap[];
@@ -23,7 +27,8 @@ extern ubiU32 AGO2_g_ulNbMemBlocks;
 /* ---- AGO2_MEM ---- */
 
 #ifdef R3_NATIVE
-/* mise au point du tas (port/glue/r3_agocheck.c) : tailles demandées, empoisonnement ASan hors des données des blocs */
+/* mise au point du tas (port/glue/r3_agocheck.c) : tailles demandées, empoisonnement ASan hors des données des blocs
+ * EN: heap debugging (port/glue/r3_agocheck.c): requested sizes, ASan poisoning outside block data */
 void R3N_fn_vAgoMemNoteAlloc(ubiU32 ulHandle, ubiU32 ulSize);
 void R3N_fn_vAgoMemUnpoison(void);
 void R3N_fn_vAgoMemRepoison(void);
@@ -31,7 +36,8 @@ void R3N_fn_vAgoMemNoteShrink(void);
 void R3N_fn_vAgoMemNoteFree(ubiU32 ulHandle, void *p_vCaller);
 #endif
 
-/* 0x21ff0 : données du bloc d'une poignée (après l'en-tête de 16 octets), NULL si la poignée est inconnue */
+/* 0x21ff0 : données du bloc d'une poignée (après l'en-tête de 16 octets), NULL si la poignée est inconnue
+ * EN: data of a handle's block (after the 16-byte header), NULL if the handle is unknown */
 void *AGO2_MEM_GetPointerFromHandle(ubiU32 ulHandle)
 {
     ubiU32 ulNb = AGO2_g_ulNbMemBlocks;
@@ -45,7 +51,9 @@ void *AGO2_MEM_GetPointerFromHandle(ubiU32 ulHandle)
 }
 
 /* 0x21f90 : tas vide, une seule zone libre (tout le tas). Fonction sans résultat dans l'original : r3 y vaut la
- * fin du tas, que le banc compare, d'où le résultat. */
+ * fin du tas, que le banc compare, d'où le résultat.
+ * EN: empty heap, a single free zone (the whole heap). Function with no result in the original: r3 holds the
+ * end of the heap there, which the test bench compares, hence the result. */
 ubiU8 *AGO2_MEM_Init(void)
 {
     AGO2_g_ulNbMemBlocks = 0;
@@ -62,13 +70,17 @@ ubiU8 *AGO2_MEM_Init(void)
 
 /* 0x21d50 : compactage du tas. Les blocs sont recopiés, par adresse croissante, à la suite les uns des autres
  * depuis le début du tas ; il reste une seule zone libre (aucune si le tas est plein).
- * Fonction sans résultat dans l'original : r3 y vaut le début de la zone libre, que le banc compare. */
+ * Fonction sans résultat dans l'original : r3 y vaut le début de la zone libre, que le banc compare.
+ * EN: heap compaction. Blocks are copied, by increasing address, one after the other
+ * from the start of the heap; a single free zone remains (none if the heap is full).
+ * Function with no result in the original: r3 holds the start of the free zone there, which the bench compares. */
 ubiU8 *AGO2_MEM_Shrink(void)
 {
     AGO2_tdstFreeZone *p_stZone = &AGO2_g_a_stFreeZones[0];
     ubiU32 ulNb = AGO2_g_ulNbMemBlocks;
     ubiU8 *p_ucDest = AGO2_g_a_ucMemHeap;
-    ubiU8 *p_ucNone = AGO2_g_a_ucMemHeap + AGO2_C_ulMemHeapSize + 1;   /* au-delà de toute adresse de bloc */
+    ubiU8 *p_ucNone = AGO2_g_a_ucMemHeap + AGO2_C_ulMemHeapSize + 1;   /* au-delà de toute adresse de bloc
+                                                                        * EN: beyond any block address */
     ACP_tdxBool bFound;
     ubiU32 i, ulFree;
 
@@ -83,7 +95,7 @@ ubiU8 *AGO2_MEM_Shrink(void)
         AGO2_g_a_stMemBlocks[i].bPlaced = 0;
 
     do {
-        /* bloc non encore placé de plus petite adresse */
+        /* bloc non encore placé de plus petite adresse | EN: not-yet-placed block of smallest address */
         ubiU8 *p_ucLowest = p_ucNone;
         ubiU32 ulLowest = 0;
 
@@ -131,9 +143,10 @@ ubiU8 *AGO2_MEM_Shrink(void)
     return p_stZone->p_ucStart;
 }
 
-/* ---- particules ---- */
+/* ---- particules ---- | EN: ---- particles ---- */
 
-/* 0x20a80 : marque à détruire les particules d'un type et d'un canal */
+/* 0x20a80 : marque à détruire les particules d'un type et d'un canal
+ * EN: marks for destruction the particles of a type and a channel */
 void AGO2_vClearParticlesOfThatTypeWithChannel(ubiU32 ulType, ubiU32 ulChannel)
 {
     ubiU32 ulNb = AGO2_g_ulNbParts;
@@ -144,7 +157,7 @@ void AGO2_vClearParticlesOfThatTypeWithChannel(ubiU32 ulType, ubiU32 ulChannel)
             p_stPart->ulFlags |= AGO2_C_ulFlagDead;
 }
 
-/* 0x20b10 : marque à détruire les particules d'un type */
+/* 0x20b10 : marque à détruire les particules d'un type | EN: marks for destruction the particles of a type */
 void AGO2_vClearParticlesOfThatType(ubiU32 ulType)
 {
     ubiU32 ulNb = AGO2_g_ulNbParts;
@@ -155,7 +168,8 @@ void AGO2_vClearParticlesOfThatType(ubiU32 ulType)
             p_stPart->ulFlags |= AGO2_C_ulFlagDead;
 }
 
-/* 0x20b90 : première particule du type, ou NULL (le « b » du nom ment : c'est un pointeur) */
+/* 0x20b90 : première particule du type, ou NULL (le « b » du nom ment : c'est un pointeur)
+ * EN: first particle of the type, or NULL (the "b" in the name lies: it is a pointer) */
 AGO2_tdstPart *AGO2_bIsTypeAlreadyExists(ubiU32 ulType)
 {
     ubiU32 ulNb = AGO2_g_ulNbParts;
@@ -169,7 +183,9 @@ AGO2_tdstPart *AGO2_bIsTypeAlreadyExists(ubiU32 ulType)
 }
 
 /* 0x1ff80 : éclair entre la position et l'extrémité, puis la particule meurt.
- * Résultat : ce que GLI_v_DisplayLightning laisse dans r3 (l'original le laisse à son appelant). */
+ * Résultat : ce que GLI_v_DisplayLightning laisse dans r3 (l'original le laisse à son appelant).
+ * EN: lightning between the position and the end, then the particle dies.
+ * Result: what GLI_v_DisplayLightning leaves in r3 (the original leaves it to its caller). */
 ubiU32 AGO2_DisplayLightning(AGO2_tdstPart *p_stPart)
 {
     ubiU32 ulRet = GLI_v_DisplayLightning(AGO2_g_p_stCurrentViewport, &p_stPart->stPosition, &p_stPart->stEnd,
@@ -179,7 +195,8 @@ ubiU32 AGO2_DisplayLightning(AGO2_tdstPart *p_stPart)
     return ulRet;
 }
 
-/* 0x209d0 : sprite simple ; la particule meurt si le tracé le demande. Résultat : celui du tracé. */
+/* 0x209d0 : sprite simple ; la particule meurt si le tracé le demande. Résultat : celui du tracé.
+ * EN: simple sprite; the particle dies if the draw asks for it. Result: that of the draw. */
 ubiS32 AGO2_DisplayOrdinarySprite(AGO2_tdstPart *p_stPart)
 {
     ubiS32 lRet;
@@ -193,7 +210,9 @@ ubiS32 AGO2_DisplayOrdinarySprite(AGO2_tdstPart *p_stPart)
 }
 
 /* Base d'un éclat de glace tournée d'un angle fixe (supposé : pour que les éclats ne soient pas alignés sur les
- * axes) : rotation dans le plan YZ (cos ≈ 0,532, sin ≈ 0,847) puis dans le plan XZ (cos ≈ -0,444, sin ≈ -0,896) */
+ * axes) : rotation dans le plan YZ (cos ≈ 0,532, sin ≈ 0,847) puis dans le plan XZ (cos ≈ -0,444, sin ≈ -0,896)
+ * EN: Basis of an ice shard rotated by a fixed angle (assumed: so that the shards are not aligned with the
+ * axes): rotation in the YZ plane (cos ≈ 0.532, sin ≈ 0.847) then in the XZ plane (cos ≈ -0.444, sin ≈ -0.896) */
 #define AGO2_C_xIceRotSinA 0.846831858f
 #define AGO2_C_xIceRotCosA 0.531860709f
 #define AGO2_C_xIceRotCosB -0.444130599f
@@ -210,7 +229,10 @@ static void AGO2_fn_vRotateIceVector(MTH3D_tdstVector *p_stOut, const MTH3D_tdst
 
 /* 0x1a0f0 : un éclat de glace : deux quadrilatères croisés (UV 0..1) de la position de la particule à la pointe
  * position + xLength × axe, de demi-largeur xWidth le long des deux orthogonales (les trois vecteurs tournés par
- * AGO2_fn_vRotateIceVector). Résultat : ce que le second tracé laisse dans r3. */
+ * AGO2_fn_vRotateIceVector). Résultat : ce que le second tracé laisse dans r3.
+ * EN: an ice shard: two crossed quadrilaterals (UV 0..1) from the particle position to the tip
+ * position + xLength × axis, of half-width xWidth along the two orthogonals (the three vectors rotated by
+ * AGO2_fn_vRotateIceVector). Result: what the second draw leaves in r3. */
 ubiU32 DisplayIcePic(AGO2_tdstPart *p_stPart, float xLength, float xWidth, MTH3D_tdstVector *p_stAxis,
                      MTH3D_tdstVector *p_stOrtho1, MTH3D_tdstVector *p_stOrtho2)
 {
@@ -244,7 +266,7 @@ ubiU32 DisplayIcePic(AGO2_tdstPart *p_stPart, float xLength, float xWidth, MTH3D
                                      1.0f, 1.0f, p_stPart->p_stMaterial);
 }
 
-/* Un éclat de glace dans la direction (x, y, z) */
+/* Un éclat de glace dans la direction (x, y, z) | EN: An ice shard in direction (x, y, z) */
 static ubiU32 AGO2_fn_ulIcePic(AGO2_tdstPart *p_stPart, float xLength, float xWidth, MTH3D_tdstVector *p_stAxis,
                                MTH3D_tdstVector *p_stOrtho1, MTH3D_tdstVector *p_stOrtho2, float x, float y, float z)
 {
@@ -255,13 +277,17 @@ static ubiU32 AGO2_fn_ulIcePic(AGO2_tdstPart *p_stPart, float xLength, float xWi
     return DisplayIcePic(p_stPart, xLength, xWidth, p_stAxis, p_stOrtho1, p_stOrtho2);
 }
 
-#define AGO2_C_xIceDiag 0.707f                 /* composante d'une diagonale (≈ 1/√2) */
+#define AGO2_C_xIceDiag 0.707f                 /* composante d'une diagonale (≈ 1/√2)
+                                                * EN: component of a diagonal (≈ 1/√2) */
 
 /* 0x19d90 : bloc de glace = 11 éclats : 5 axes (±X, ±Y, +Z) longs, puis 4 diagonales hautes et 2 basses.
- * Résultat : celui du dernier DisplayIcePic (laissé dans r3). */
+ * Résultat : celui du dernier DisplayIcePic (laissé dans r3).
+ * EN: ice block = 11 shards: 5 long axes (±X, ±Y, +Z), then 4 upper diagonals and 2 lower ones.
+ * Result: that of the last DisplayIcePic (left in r3). */
 ubiU32 AGO2_DisplayIce(AGO2_tdstPart *p_stPart)
 {
-    /* vecteurs de pile réutilisés d'un éclat à l'autre ; nuls au départ comme la pile du banc */
+    /* vecteurs de pile réutilisés d'un éclat à l'autre ; nuls au départ comme la pile du banc
+     * EN: stack vectors reused from one shard to the next; zero at the start like the bench's stack */
     MTH3D_tdstVector stAxis = { 0 }, stOrtho1 = { 0 }, stOrtho2 = { 0 };
     float xLength = 1.5f * p_stPart->xScale;
     float xWidth = 0.25f * xLength;
@@ -285,6 +311,10 @@ ubiU32 AGO2_DisplayIce(AGO2_tdstPart *p_stPart)
 /* ======================================================================================================
  * AGO3 (dans ce fichier : le banc ne relie pas les appels entre deux fichiers recompilés, et AGO3 appelle
  * AGO2_MEM_GetPointerFromHandle)
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * AGO3 (in this file: the test bench does not link calls between two rewritten files, and AGO3 calls
+ * AGO2_MEM_GetPointerFromHandle)
  * ====================================================================================================== */
 
 extern ubiU32 AGO3_g_ulLastHandle;
@@ -297,7 +327,7 @@ ubiU32 AGO3_dwGetLastHandle(void)
     return AGO3_g_ulLastHandle;
 }
 
-/* 0x28c70 : affiche le score numérique s'il existe */
+/* 0x28c70 : affiche le score numérique s'il existe | EN: displays the digital score if it exists */
 void AGO3_DisplayDigitalScore(GLD_tdstViewportAttributes *p_stVpt)
 {
     ubiU32 ulHandle = AGO3_g_stDigitalScore.ulHandle;
@@ -305,7 +335,8 @@ void AGO3_DisplayDigitalScore(GLD_tdstViewportAttributes *p_stVpt)
     if (ulHandle == 0)
         return;
 #ifdef R3_NATIVE
-    if (AGO2_MEM_GetPointerFromHandle(ulHandle) == NULL) {   /* détruit sans DesInit (non écrite) */
+    if (AGO2_MEM_GetPointerFromHandle(ulHandle) == NULL) {   /* détruit sans DesInit (non écrite)
+                                                              * EN: destroyed without DesInit (not written) */
         AGO3_g_stDigitalScore.ulHandle = 0;
         return;
     }
@@ -314,7 +345,8 @@ void AGO3_DisplayDigitalScore(GLD_tdstViewportAttributes *p_stVpt)
         (struct AGO3_tdstDigitalScoreDisplay *)AGO2_MEM_GetPointerFromHandle(ulHandle), p_stVpt);
 }
 
-/* 0x25480 : affiche le message de chargement de la transition en cours, s'il y en a une */
+/* 0x25480 : affiche le message de chargement de la transition en cours, s'il y en a une
+ * EN: displays the loading message of the current transition, if there is one */
 void AGO3_DisplayTransitionMessage(GLD_tdstViewportAttributes *p_stVpt)
 {
     ubiU32 ulHandle = AGO3_g_ulTransitionHandle;
@@ -327,6 +359,9 @@ void AGO3_DisplayTransitionMessage(GLD_tdstViewportAttributes *p_stVpt)
 
 /* ===================================================================================================== *
  * Affichage des groupes de particules AGO2 (feuilles, abeilles, flot, pluie) — lot jeu
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Display of AGO2 particle groups (leaves, bees, stream, rain) — game batch
  * ===================================================================================================== */
 #include "../platform/r3_port.h"
 
@@ -346,7 +381,8 @@ void AGO2_DisplayFlow(AGO2_Part_ *p_stPart);
 void AGO2_DisplayBees(AGO2_Part_ *p_stPart);
 void AGO2_DisplayRainParticleSpriteGroup(AGO2_Part_ *p_stPart);
 
-/* 0x20250 — flou de mouvement du flot : rien d'affiché ; message si la poignée des particules est perdue */
+/* 0x20250 — flou de mouvement du flot : rien d'affiché ; message si la poignée des particules est perdue
+ * EN: stream motion blur: nothing displayed; message if the particle handle is lost */
 void AGO2_DisplayFlowMotionBlur(AGO2_Part_ *p_stPart)
 {
     if (p_stPart->ulMemHandle != 0 && AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle) == NULL)
@@ -401,7 +437,7 @@ void AGO2_DisplayBees(AGO2_Part_ *p_stPart)
                            p_stPart->p_vMaterial2, p_stPart->xSizeX, p_stPart->xSizeY);
 }
 
-/* 0x1f2e0 — pluie (rien si le groupe est vide) */
+/* 0x1f2e0 — pluie (rien si le groupe est vide) | EN: rain (nothing if the group is empty) */
 void AGO2_DisplayRainParticleSpriteGroup(AGO2_Part_ *p_stPart)
 {
     void *d_vParticles;
@@ -421,6 +457,9 @@ void AGO2_DisplayRainParticleSpriteGroup(AGO2_Part_ *p_stPart)
 
 /* ===================================================================================================== *
  * Réinitialisations AGO2 et AGO3 (lot jeu)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * AGO2 and AGO3 reinitializations (game batch)
  * ===================================================================================================== */
 
 #define AGO2_C_lNbCosValues 512
@@ -441,7 +480,8 @@ void AGO2_vReInit(void);
 void AGO3_ReInit(ubiU32 ulId, ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *p_stPos2,
                  void *p_stMaterial, MTH_tdxReal xSize);
 
-/* 0x217a0 — aucune particule, tas vidé, table des cosinus (512 pas sur un tour) */
+/* 0x217a0 — aucune particule, tas vidé, table des cosinus (512 pas sur un tour)
+ * EN: no particles, heap emptied, cosine table (512 steps per turn) */
 void AGO2_vReInit(void)
 {
     MTH_tdxReal xAngle = 0.0f;
@@ -455,7 +495,8 @@ void AGO2_vReInit(void)
     }
 }
 
-/* 0x22340 — recrée la particule AGO3 d'identifiant ulId si elle existe (type - 10000) */
+/* 0x22340 — recrée la particule AGO3 d'identifiant ulId si elle existe (type - 10000)
+ * EN: recreates the AGO3 particle of identifier ulId if it exists (type - 10000) */
 void AGO3_ReInit(ubiU32 ulId, ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *p_stPos2,
                  void *p_stMaterial, MTH_tdxReal xSize)
 {
@@ -476,22 +517,29 @@ void AGO3_ReInit(ubiU32 ulId, ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_t
 
 /* ===================================================================================================== *
  * Traitement de toutes les particules AGO2, ballons (lot jeu)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Processing of all AGO2 particles, balloons (game batch)
  * ===================================================================================================== */
 
 typedef void (*AGO2_tdfnPartCallback)(AGO2_Part_ *p_stPart);
 
-/* Ballon d'un groupe (116 octets) ; même disposition pour les éclats du champ de force */
+/* Ballon d'un groupe (116 octets) ; même disposition pour les éclats du champ de force
+ * EN: Balloon of a group (116 bytes); same layout for the force field shards */
 typedef struct AGO2_tdstBalloon {
     MTH3D_tdstVector stCenter;                /* +0x00 */
-    MTH3D_tdstVector a4_stCorner[4];          /* +0x0c coins du quadrilatère */
-    MTH3D_tdstVector stAngularSpeed;          /* +0x3c vitesses de rotation autour de X, Y, Z (ballon) */
+    MTH3D_tdstVector a4_stCorner[4];          /* +0x0c coins du quadrilatère | EN: +0x0c quadrilateral corners */
+    MTH3D_tdstVector stAngularSpeed;          /* +0x3c vitesses de rotation autour de X, Y, Z (ballon)
+                                               * EN: +0x3c rotation speeds around X, Y, Z (balloon) */
     MTH3D_tdstVector stSpeed;                 /* +0x48 */
-    MTH_tdxReal a4_xUV[4];                    /* +0x54 coordonnées de texture */
+    MTH_tdxReal a4_xUV[4];                    /* +0x54 coordonnées de texture | EN: +0x54 texture coordinates */
     MTH_tdxReal xAlpha;                       /* +0x64 */
     MTH_tdxReal xFadeSpeed;                   /* +0x68 */
     ubiU32 bDisplayed;                        /* +0x6c */
     MTH_tdxReal xGravityOrSpin;               /* +0x70 facteur de gravité (ballon), vitesse de rotation autour
-                                               * de Z (champ de force) */
+                                               * de Z (champ de force)
+                                               * EN: +0x70 gravity factor (balloon), rotation speed around
+                                               * Z (force field) */
 } AGO2_tdstBalloon;
 _Static_assert(sizeof(AGO2_tdstBalloon) == 116, "AGO2_tdstBalloon");
 
@@ -504,7 +552,8 @@ void AGO2_vDestroyAllParts(void);
 void AGO2_vProcessAllParts(void);
 void AGO2_DisplayBalloon(AGO2_Part_ *p_stPart);
 
-/* 0x21070 — retire les particules mortes (leurs blocs libérés) en tassant le tableau */
+/* 0x21070 — retire les particules mortes (leurs blocs libérés) en tassant le tableau
+ * EN: removes dead particles (their blocks freed) by compacting the array */
 void AGO2_vDestroyAllParts(void)
 {
     AGO2_Part_ *p_stPart = AGO2_g_a_stParts;
@@ -527,7 +576,8 @@ void AGO2_vDestroyAllParts(void)
     AGO2_g_ulNbParts -= ulNbDead;
 }
 
-/* 0x20f90 — retire les mortes, puis appelle les trois rappels de traitement de chaque particule */
+/* 0x20f90 — retire les mortes, puis appelle les trois rappels de traitement de chaque particule
+ * EN: removes the dead ones, then calls the three processing callbacks of each particle */
 void AGO2_vProcessAllParts(void)
 {
     AGO2_Part_ *p_stPart;
@@ -546,7 +596,8 @@ void AGO2_vProcessAllParts(void)
     }
 }
 
-/* 0x1a440 — ballons visibles (transparence non nulle) ; poignée perdue : message et particule tuée */
+/* 0x1a440 — ballons visibles (transparence non nulle) ; poignée perdue : message et particule tuée
+ * EN: visible balloons (non-zero transparency); lost handle: message and particle killed */
 void AGO2_DisplayBalloon(AGO2_Part_ *p_stPart)
 {
     AGO2_tdstBalloon *p_stBalloon;
@@ -573,12 +624,17 @@ void AGO2_DisplayBalloon(AGO2_Part_ *p_stPart)
 
 /* ===================================================================================================== *
  * Champ de force, extinction du feu et du flot (lot jeu)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Force field, fade-out of fire and stream (game batch)
  * ===================================================================================================== */
 
-/* Particule de feu ou de flot (64 octets, vue d'après les fondus) */
+/* Particule de feu ou de flot (64 octets, vue d'après les fondus)
+ * EN: Fire or stream particle (64 bytes, view from the fades) */
 typedef struct AGO2_tdstFadingParticle {
     ubiU8 aUnknown00[0x20];
-    MTH_tdxReal xLife;                        /* +0x20 décrémentée à chaque trame, la particule s'éteint à 0 */
+    MTH_tdxReal xLife;                        /* +0x20 décrémentée à chaque trame, la particule s'éteint à 0
+                                               * EN: +0x20 decremented each frame, the particle goes out at 0 */
     ubiU32 ulFlags;                           /* +0x24 AGO2_C_ulFlagDead */
     ubiU8 aUnknown28[0x18];
 } AGO2_tdstFadingParticle;
@@ -592,7 +648,7 @@ void AGO2_DisplayForceField(AGO2_Part_ *p_stPart);
 void AGO2_FadeFire(AGO2_Part_ *p_stPart);
 void AGO2_FadeFlow(AGO2_Part_ *p_stPart);
 
-/* 0x1a540 — comme AGO2_DisplayBalloon, transparence × 255 */
+/* 0x1a540 — comme AGO2_DisplayBalloon, transparence × 255 | EN: like AGO2_DisplayBalloon, transparency × 255 */
 void AGO2_DisplayForceField(AGO2_Part_ *p_stPart)
 {
     AGO2_tdstBalloon *p_stQuad;
@@ -617,7 +673,9 @@ void AGO2_DisplayForceField(AGO2_Part_ *p_stPart)
 }
 
 /* Extinction commune au feu et au flot : la vie de chaque particule baisse de (trame × vitesse en +0x5c) ; le
- * groupe meurt quand plus aucune particule ne vit (ou s'il n'a pas de bloc) */
+ * groupe meurt quand plus aucune particule ne vit (ou s'il n'a pas de bloc)
+ * EN: Fade-out common to fire and stream: the life of each particle drops by (frame × speed at +0x5c); the
+ * group dies when no particle is alive anymore (or if it has no block) */
 static void AGO2_fn_vFade(AGO2_Part_ *p_stPart)
 {
     AGO2_tdstFadingParticle *p_stParticle;
@@ -667,9 +725,13 @@ void AGO2_FadeFlow(AGO2_Part_ *p_stPart)
 
 /* ===================================================================================================== *
  * Mouvement du feu et du flot (lot jeu)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Movement of fire and stream (game batch)
  * ===================================================================================================== */
 
-/* Particule de feu ou de flot en mouvement (mêmes 64 octets que AGO2_tdstFadingParticle) */
+/* Particule de feu ou de flot en mouvement (mêmes 64 octets que AGO2_tdstFadingParticle)
+ * EN: Moving fire or stream particle (same 64 bytes as AGO2_tdstFadingParticle) */
 typedef struct AGO2_tdstMovingParticle {
     MTH3D_tdstVector stPosition;              /* +0x00 */
     ubiU32 ulUnknown0c;
@@ -678,7 +740,8 @@ typedef struct AGO2_tdstMovingParticle {
     MTH_tdxReal xLife;                        /* +0x20 (= AGO2_tdstFadingParticle.xLife) */
     ubiU32 ulFlags;                           /* +0x24 AGO2_C_ulFlagDead */
     ubiU8 aUnknown28[8];
-    MTH3D_tdstVector stPreviousPosition;      /* +0x30 position de la trame précédente (flot) */
+    MTH3D_tdstVector stPreviousPosition;      /* +0x30 position de la trame précédente (flot)
+                                               * EN: +0x30 previous frame's position (stream) */
     ubiU32 ulUnknown3c;
 } AGO2_tdstMovingParticle;
 _Static_assert(sizeof(AGO2_tdstMovingParticle) == 64, "AGO2_tdstMovingParticle");
@@ -690,7 +753,8 @@ _Static_assert(sizeof(AGO2_tdstMovingParticle) == 64, "AGO2_tdstMovingParticle")
 void AGO2_ProcessFire(AGO2_Part_ *p_stPart);
 void AGO2_ProcessFlow(AGO2_Part_ *p_stPart);
 
-/* Bloc des particules d'un groupe ; groupe sans bloc : tué ; poignée perdue : message (NULL dans les deux cas) */
+/* Bloc des particules d'un groupe ; groupe sans bloc : tué ; poignée perdue : message (NULL dans les deux cas)
+ * EN: Block of a group's particles; group without a block: killed; lost handle: message (NULL in both cases) */
 static AGO2_tdstMovingParticle *AGO2_fn_p_stGetMovingParticles(AGO2_Part_ *p_stPart)
 {
     AGO2_tdstMovingParticle *d_stParticles;
@@ -706,7 +770,8 @@ static AGO2_tdstMovingParticle *AGO2_fn_p_stGetMovingParticles(AGO2_Part_ *p_stP
     return d_stParticles;
 }
 
-/* 0x1c820 — flammes : montent (vitesse verticale + 9,81 × durée), durée de trame bornée à 1/30 s */
+/* 0x1c820 — flammes : montent (vitesse verticale + 9,81 × durée), durée de trame bornée à 1/30 s
+ * EN: flames: rise (vertical velocity + 9.81 × duration), frame duration capped at 1/30 s */
 void AGO2_ProcessFire(AGO2_Part_ *p_stPart)
 {
     AGO2_tdstMovingParticle *p_stParticle;
@@ -731,7 +796,8 @@ void AGO2_ProcessFire(AGO2_Part_ *p_stPart)
     }
 }
 
-/* 0x20380 — flot : chute (2 × 9,81 × durée) ; la position d'avant le pas (calculée à rebours) est gardée */
+/* 0x20380 — flot : chute (2 × 9,81 × durée) ; la position d'avant le pas (calculée à rebours) est gardée
+ * EN: stream: fall (2 × 9.81 × duration); the pre-step position (computed backwards) is kept */
 void AGO2_ProcessFlow(AGO2_Part_ *p_stPart)
 {
     AGO2_tdstMovingParticle *p_stParticle;
@@ -751,7 +817,7 @@ void AGO2_ProcessFlow(AGO2_Part_ *p_stPart)
             continue;
         xSpeedZ = p_stParticle->stSpeed.xZ - xFall;
         p_stParticle->stSpeed.xZ = xSpeedZ;
-        /* fnmsubs : -(v × t - p) */
+        /* fnmsubs : -(v × t - p) | EN: fnmsubs: -(v × t - p) */
         xPrevX = -R3_FMS(p_stParticle->stSpeed.xX, xFrame, p_stParticle->stPosition.xX);
         xPrevZ = -R3_FMS(xSpeedZ, xFrame, p_stParticle->stPosition.xZ);
         p_stParticle->stPreviousPosition.xX = xPrevX;
@@ -765,21 +831,27 @@ void AGO2_ProcessFlow(AGO2_Part_ *p_stPart)
 
 /* ===================================================================================================== *
  * Vague 5 : créateurs et traitements simples, allocation et libération AGO2_MEM, boucles AGO3
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Wave 5: simple creators and processing, AGO2_MEM allocation and freeing, AGO3 loops
  * ===================================================================================================== */
 
 #define AGO2_C_xAlphaMax 255.0f
-#define AGO2_C_xMinShrinkSize 0.01f           /* taille sous laquelle une flamme rétrécie meurt */
-#define AGO2_C_xLightningWidth 2.5f           /* largeur d'un éclair (supposé) */
+#define AGO2_C_xMinShrinkSize 0.01f           /* taille sous laquelle une flamme rétrécie meurt
+                                               * EN: size below which a shrunk flame dies */
+#define AGO2_C_xLightningWidth 2.5f           /* largeur d'un éclair (supposé)
+                                               * EN: width of a lightning bolt (assumed) */
 #define AGO2_C_xLightningHeight 2.0f
-#define AGO2_C_ulNoZone 1000                  /* indice « aucune zone libre » (= nombre maximal de zones) */
+#define AGO2_C_ulNoZone 1000                  /* indice « aucune zone libre » (= nombre maximal de zones)
+                                               * EN: "no free zone" index (= maximum number of zones) */
 
-/* 0x20870 : particule ordinaire, rien à préparer */
+/* 0x20870 : particule ordinaire, rien à préparer | EN: ordinary particle, nothing to prepare */
 ubiU32 AGO2_CreateOrdinaryParticle(AGO2_M_CREATE_PARAMS)
 {
     return 1;
 }
 
-/* 0x195f0 : cylindre (deux dimensions) */
+/* 0x195f0 : cylindre (deux dimensions) | EN: cylinder (two dimensions) */
 ubiU32 AGO2_CreateCylinder(AGO2_M_CREATE_PARAMS)
 {
     p_stPart->xScale = xParam1;
@@ -787,14 +859,14 @@ ubiU32 AGO2_CreateCylinder(AGO2_M_CREATE_PARAMS)
     return 1;
 }
 
-/* 0x1a3a0 : bloc de glace (taille des éclats) */
+/* 0x1a3a0 : bloc de glace (taille des éclats) | EN: ice block (shard size) */
 ubiU32 AGO2_CreateIce(AGO2_M_CREATE_PARAMS)
 {
     p_stPart->xScale = xParam1;
     return 1;
 }
 
-/* 0x1bd90 : anneau de champ de force, opaque */
+/* 0x1bd90 : anneau de champ de force, opaque | EN: force field ring, opaque */
 ubiU32 AGO2_CreateFFRing(AGO2_M_CREATE_PARAMS)
 {
     p_stPart->xSizeX = xParam1;
@@ -803,7 +875,7 @@ ubiU32 AGO2_CreateFFRing(AGO2_M_CREATE_PARAMS)
     return 1;
 }
 
-/* 0x20050 : éclair, taille fixe, opaque */
+/* 0x20050 : éclair, taille fixe, opaque | EN: lightning, fixed size, opaque */
 ubiU32 AGO2_CreateLightning(AGO2_M_CREATE_PARAMS)
 {
     p_stPart->xFadeSpeed = 0.0f;
@@ -814,13 +886,14 @@ ubiU32 AGO2_CreateLightning(AGO2_M_CREATE_PARAMS)
     return 1;
 }
 
-/* 0x195a0 0x1a350 : la particule meurt tout de suite */
+/* 0x195a0 0x1a350 : la particule meurt tout de suite | EN: the particle dies right away */
 void AGO2_ProcessDieAtOnce(AGO2_Part_ *p_stPart)
 {
     p_stPart->ulFlags |= AGO2_C_ulFlagDead;
 }
 
-/* 0x1c670 : la flamme rétrécit proportionnellement (facteur 1 - vitesse × durée) ; trop petite, elle meurt */
+/* 0x1c670 : la flamme rétrécit proportionnellement (facteur 1 - vitesse × durée) ; trop petite, elle meurt
+ * EN: the flame shrinks proportionally (factor 1 - speed × duration); too small, it dies */
 void AGO2_ShrinkFire(AGO2_Part_ *p_stPart)
 {
     MTH_tdxReal xFactor = -R3_FMS(AGO_g_xFrameParam, p_stPart->xShrinkSpeed, 1.0f);
@@ -832,7 +905,8 @@ void AGO2_ShrinkFire(AGO2_Part_ *p_stPart)
         p_stPart->ulFlags |= AGO2_C_ulFlagDead;
 }
 
-/* 0x207e0 : extinction linéaire ; à 0 la particule meurt ; bornée à 255 */
+/* 0x207e0 : extinction linéaire ; à 0 la particule meurt ; bornée à 255
+ * EN: linear fade-out; at 0 the particle dies; capped at 255 */
 void AGO2_FadeNormal(AGO2_Part_ *p_stPart)
 {
     MTH_tdxReal xAlpha = -R3_FMS(AGO_g_xFrameParam, p_stPart->xFadeSpeed, p_stPart->xAlpha);
@@ -846,7 +920,8 @@ void AGO2_FadeNormal(AGO2_Part_ *p_stPart)
     }
 }
 
-/* 0x20750 : rétrécissement linéaire des deux dimensions ; la particule meurt quand l'une n'est plus positive */
+/* 0x20750 : rétrécissement linéaire des deux dimensions ; la particule meurt quand l'une n'est plus positive
+ * EN: linear shrinking of both dimensions; the particle dies when one is no longer positive */
 void AGO2_ShrinkNormal(AGO2_Part_ *p_stPart)
 {
     MTH_tdxReal xSizeX = -R3_FMS(AGO_g_xFrameParam, p_stPart->xShrinkSpeed, p_stPart->xSizeX);
@@ -857,7 +932,7 @@ void AGO2_ShrinkNormal(AGO2_Part_ *p_stPart)
         p_stPart->ulFlags |= AGO2_C_ulFlagDead;
 }
 
-/* 0x20920 : chute libre ; stEnd sert ici de vitesse */
+/* 0x20920 : chute libre ; stEnd sert ici de vitesse | EN: free fall; stEnd serves here as velocity */
 void AGO2_ProcessSimpleParticleWithSpeedAndGravity(AGO2_Part_ *p_stPart)
 {
     MTH_tdxReal xSpeedZ = -R3_FMS(AGO2_C_xGravity, AGO_g_xFrameParam, p_stPart->stEnd.xZ);
@@ -870,7 +945,10 @@ void AGO2_ProcessSimpleParticleWithSpeedAndGravity(AGO2_Part_ *p_stPart)
 
 /* 0x22080 : bloc de ulSize octets (mis à zéro) dans la première zone libre assez grande (voir la recherche du
  * « meilleur » reste ci-dessous, faussée dans l'original) ; rend sa poignée
- * (0 : plus de descripteur, ou pas de place même après compactage) */
+ * (0 : plus de descripteur, ou pas de place même après compactage)
+ * EN: block of ulSize bytes (zeroed) in the first free zone large enough (see the search for the
+ * "best" remainder below, broken in the original); returns its handle
+ * (0: no more descriptors, or no room even after compaction) */
 ubiU32 AGO2_MEM_Alloc(ubiU32 ulSize)
 {
     ubiU32 ulNbZones, ulBlockSize, ulBest, ulRest, i;
@@ -897,7 +975,9 @@ ubiU32 AGO2_MEM_Alloc(ubiU32 ulSize)
         ubiU32 ulZoneSize = AGO2_g_a_stFreeZones[i].ulSize;
 
         /* sic : la condition de l'original retient une zone TROP PETITE dont l'écart (négatif, donc énorme en
-         * non signé) est inférieur au reste ; en pratique la première zone assez grande est presque toujours gardée */
+         * non signé) est inférieur au reste ; en pratique la première zone assez grande est presque toujours gardée
+         * EN: sic: the original's condition keeps a zone that is TOO SMALL whose difference (negative, hence huge as
+         * unsigned) is less than the remainder; in practice the first large enough zone is almost always kept */
         if (ulZoneSize < ulBlockSize && ulZoneSize - ulBlockSize < ulRest) {
             ulRest = ulZoneSize - ulBlockSize;
             ulBest = i;
@@ -928,13 +1008,17 @@ ubiU32 AGO2_MEM_Alloc(ubiU32 ulSize)
 }
 
 /* 0x218d0 : libère le bloc d'une poignée ; sa place rejoint la zone libre voisine (avant, après ou les deux), ou
- * devient une nouvelle zone (compactage si le tableau des zones est plein) */
+ * devient une nouvelle zone (compactage si le tableau des zones est plein)
+ * EN: frees the block of a handle; its space joins the neighboring free zone (before, after or both), or
+ * becomes a new zone (compaction if the zone array is full) */
 void AGO2_MEM_FreeFromHandle(ubiU32 ulHandle)
 {
     ubiU32 ulNbBlocks = AGO2_g_ulNbMemBlocks;
     ubiU32 ulNbZones;
-    ubiU32 ulAfter = AGO2_C_ulNoZone;          /* zone qui commence à la fin du bloc */
-    ubiU32 ulBefore = AGO2_C_ulNoZone;         /* zone qui finit au début du bloc */
+    ubiU32 ulAfter = AGO2_C_ulNoZone;          /* zone qui commence à la fin du bloc
+                                                * EN: zone that starts at the end of the block */
+    ubiU32 ulBefore = AGO2_C_ulNoZone;         /* zone qui finit au début du bloc
+                                                * EN: zone that ends at the start of the block */
     AGO2_tdstMemBlock *p_stBlock;
     ubiU8 *p_ucStart, *p_ucEnd;
     ubiU32 i, k;
@@ -968,7 +1052,7 @@ void AGO2_MEM_FreeFromHandle(ubiU32 ulHandle)
         if (AGO2_g_ulNbFreeZones == AGO2_C_ulNoZone)
             AGO2_MEM_Shrink();
     } else if (ulAfter != AGO2_C_ulNoZone && ulBefore != AGO2_C_ulNoZone) {
-        /* les deux zones et le bloc n'en font plus qu'une */
+        /* les deux zones et le bloc n'en font plus qu'une | EN: the two zones and the block become one */
         AGO2_tdstFreeZone *p_stZone = &AGO2_g_a_stFreeZones[ulBefore];
         ubiU8 *p_ucNewEnd = AGO2_g_a_stFreeZones[ulAfter].p_ucEnd;
 
@@ -987,7 +1071,7 @@ void AGO2_MEM_FreeFromHandle(ubiU32 ulHandle)
         AGO2_g_a_stFreeZones[ulBefore].p_ucEnd = p_ucEnd;
         AGO2_g_a_stFreeZones[ulBefore].ulSize += p_stBlock->ulSize;
     }
-    /* retrait du descripteur (bPlaced n'est pas recopié) */
+    /* retrait du descripteur (bPlaced n'est pas recopié) | EN: removal of the descriptor (bPlaced is not copied) */
     for (k = i + 1; k < AGO2_g_ulNbMemBlocks; k++) {
         AGO2_g_a_stMemBlocks[k - 1].ulHandle = AGO2_g_a_stMemBlocks[k].ulHandle;
         AGO2_g_a_stMemBlocks[k - 1].ulSize = AGO2_g_a_stMemBlocks[k].ulSize;
@@ -999,7 +1083,8 @@ void AGO2_MEM_FreeFromHandle(ubiU32 ulHandle)
 #endif
 }
 
-/* ---- AGO3 : objets repérés par leur poignée AGO2_MEM ---- */
+/* ---- AGO3 : objets repérés par leur poignée AGO2_MEM ----
+ * EN: ---- AGO3: objects identified by their AGO2_MEM handle ---- */
 
 extern ubiU32 AGO3_g_ulNbParts;
 extern ubiU32 AGO3_g_bFakeInstanceDisplay;
@@ -1008,7 +1093,7 @@ extern ubiU32 HIE_g_ulFakeInstanceCondition;
 float GLI_vGetGlobalAlpha(void);
 ubiU8 EngineIsFrozen(void);
 
-/* Objet d'une poignée */
+/* Objet d'une poignée | EN: Object of a handle */
 static AGO3_tdstObject *AGO3_fn_p_stObject(ubiU32 ulHandle)
 {
     return (AGO3_tdstObject *)AGO2_MEM_GetPointerFromHandle(ulHandle);
@@ -1018,11 +1103,11 @@ static AGO3_tdstObject *AGO3_fn_p_stObject(ubiU32 ulHandle)
 void R3N_fn_vMissingAGO3Method(const void *p_vVTable, int lSlot, int lPart); /* port/glue/r3_ago3.c */
 #endif
 
-/* Détruit l'objet de l'emplacement i et libère son bloc */
+/* Détruit l'objet de l'emplacement i et libère son bloc | EN: Destroys the object in slot i and frees its block */
 static void AGO3_fn_vDestroySlot(AGO3_tdstObject *p_stObject, ubiU32 i)
 {
 #ifdef R3_NATIVE
-    if (p_stObject->p_stVTable->p_fnDestroy == NULL)   /* méthode non écrite */
+    if (p_stObject->p_stVTable->p_fnDestroy == NULL)   /* méthode non écrite | EN: method not written */
         R3N_fn_vMissingAGO3Method(p_stObject->p_stVTable, 2, (int)i);
     else
 #endif
@@ -1032,7 +1117,8 @@ static void AGO3_fn_vDestroySlot(AGO3_tdstObject *p_stObject, ubiU32 i)
     AGO3_g_ulNbParts = AGO3_g_ulNbParts - 1;
 }
 
-/* 0x22440 : demande à l'objet de poignée ulHandle de mourir ; marqué mort s'il accepte */
+/* 0x22440 : demande à l'objet de poignée ulHandle de mourir ; marqué mort s'il accepte
+ * EN: asks the object of handle ulHandle to die; marked dead if it accepts */
 void AGO3_vKill(ubiS32 lHandle)
 {
     ubiU32 i;
@@ -1042,7 +1128,8 @@ void AGO3_vKill(ubiS32 lHandle)
             AGO3_tdstObject *p_stObject = AGO3_fn_p_stObject(AGO3_g_a_ulPartHandles[i]);
 
 #ifdef R3_NATIVE
-            if (p_stObject != NULL && p_stObject->p_stVTable->p_fnKill == NULL) {   /* méthode non écrite */
+            if (p_stObject != NULL && p_stObject->p_stVTable->p_fnKill == NULL) {   /* méthode non écrite
+                                                                                     * EN: method not written */
                 R3N_fn_vMissingAGO3Method(p_stObject->p_stVTable, 3, (int)i);
                 p_stObject->bDead = 1;
                 return;
@@ -1055,7 +1142,8 @@ void AGO3_vKill(ubiS32 lHandle)
     }
 }
 
-/* 0x31330 : détruit tous les objets AGO3 et vide la table des poignées */
+/* 0x31330 : détruit tous les objets AGO3 et vide la table des poignées
+ * EN: destroys all AGO3 objects and empties the handle table */
 void AGO3_vInit(void)
 {
     ubiU32 i;
@@ -1072,7 +1160,7 @@ void AGO3_vInit(void)
     memset(AGO3_g_a_ulPartHandles, 0, sizeof(AGO3_g_a_ulPartHandles));
 }
 
-/* 0x31280 : traite chaque objet une fois par trame du moteur */
+/* 0x31280 : traite chaque objet une fois par trame du moteur | EN: processes each object once per engine frame */
 void AGO3_vProcessAll(void)
 {
     ubiU32 i;
@@ -1085,7 +1173,8 @@ void AGO3_vProcessAll(void)
             AGO3_tdstObject *p_stObject = AGO3_fn_p_stObject(AGO3_g_a_ulPartHandles[i]);
 
 #ifdef R3_NATIVE
-            if (p_stObject->p_stVTable->p_fnProcess == NULL)   /* méthode non écrite (table « pas en C ») */
+            if (p_stObject->p_stVTable->p_fnProcess == NULL)   /* méthode non écrite (table « pas en C »)
+                                                                * EN: method not written ("not in C" table) */
                 R3N_fn_vMissingAGO3Method(p_stObject->p_stVTable, 4, (int)i);
             else
 #endif
@@ -1094,7 +1183,8 @@ void AGO3_vProcessAll(void)
     }
 }
 
-/* 0x31190 : affiche chaque objet (alpha global rétabli après chacun) */
+/* 0x31190 : affiche chaque objet (alpha global rétabli après chacun)
+ * EN: displays each object (global alpha restored after each) */
 void AGO3_vDisplayAll(GLD_tdstViewportAttributes *p_stVpt)
 {
     MTH_tdxReal xAlpha = GLI_vGetGlobalAlpha();
@@ -1105,7 +1195,8 @@ void AGO3_vDisplayAll(GLD_tdstViewportAttributes *p_stVpt)
             AGO3_tdstObject *p_stObject = AGO3_fn_p_stObject(AGO3_g_a_ulPartHandles[i]);
 
 #ifdef R3_NATIVE
-            if (p_stObject->p_stVTable->p_fnDisplay == NULL)   /* méthode non écrite (table « pas en C ») */
+            if (p_stObject->p_stVTable->p_fnDisplay == NULL)   /* méthode non écrite (table « pas en C »)
+                                                                * EN: method not written ("not in C" table) */
                 R3N_fn_vMissingAGO3Method(p_stObject->p_stVTable, 5, (int)i);
             else
 #endif
@@ -1117,6 +1208,8 @@ void AGO3_vDisplayAll(GLD_tdstViewportAttributes *p_stVpt)
 }
 
 /* 0x31090 : détruit les objets marqués morts (pas pendant la pause, le gel du moteur ni l'affichage des fausses
+ * instances)
+ * EN: destroys objects marked dead (not during pause, engine freeze or display of fake
  * instances) */
 void AGO3_vBurryDiedParts(void)
 {
@@ -1134,24 +1227,31 @@ void AGO3_vBurryDiedParts(void)
     }
 }
 
-/* ---- créateurs et traitements de groupes ---- */
+/* ---- créateurs et traitements de groupes ---- | EN: ---- group creators and processing ---- */
 
-#define AGO2_C_xRandMax 32767.0f              /* RAND_MAX de la bibliothèque C */
+#define AGO2_C_xRandMax 32767.0f              /* RAND_MAX de la bibliothèque C | EN: RAND_MAX of the C library */
 #define AGO2_C_xFlowFadeSpeed 100.0f
-#define AGO2_C_xFlowSpread 10.0f              /* vitesse horizontale : -5 + 10 × hasard */
+#define AGO2_C_xFlowSpread 10.0f              /* vitesse horizontale : -5 + 10 × hasard
+                                               * EN: horizontal velocity: -5 + 10 × random */
 #define AGO2_C_xFlowSpreadMin -5.0f
-#define AGO2_C_xFlowRise 32.0f                /* vitesse verticale : -6,5 + 32 × hasard */
+#define AGO2_C_xFlowRise 32.0f                /* vitesse verticale : -6,5 + 32 × hasard
+                                               * EN: vertical velocity: -6.5 + 32 × random */
 #define AGO2_C_xFlowRiseMin -6.5f
 #define AGO2_C_xFireFadeSpeed 400.0f
 #define AGO2_C_xFireSize 0.3f
-#define AGO2_C_xFireSpread 2.6f               /* position : ±1,3 autour du centre */
+#define AGO2_C_xFireSpread 2.6f               /* position : ±1,3 autour du centre
+                                               * EN: position: ±1.3 around the center */
 #define AGO2_C_xFireSpreadMin -1.3f
-#define AGO2_C_xFireSpeedMin -0.5f            /* vitesse horizontale : -0,5 + hasard */
-#define AGO2_C_xFireRise 0.100000024f         /* vitesse verticale : 1,5 + 0,1 × hasard */
+#define AGO2_C_xFireSpeedMin -0.5f            /* vitesse horizontale : -0,5 + hasard
+                                               * EN: horizontal velocity: -0.5 + random */
+#define AGO2_C_xFireRise 0.100000024f         /* vitesse verticale : 1,5 + 0,1 × hasard
+                                               * EN: vertical velocity: 1.5 + 0.1 × random */
 #define AGO2_C_xFireRiseMin 1.5f
-#define AGO2_C_xGroupSize 0.1f                /* taille et rétrécissement initiaux d'un groupe de flot */
+#define AGO2_C_xGroupSize 0.1f                /* taille et rétrécissement initiaux d'un groupe de flot
+                                               * EN: initial size and shrinking of a stream group */
 
-/* Bloc des particules d'un nouveau groupe ; groupe tué sans bloc, message si la poignée est perdue */
+/* Bloc des particules d'un nouveau groupe ; groupe tué sans bloc, message si la poignée est perdue
+ * EN: Block of a new group's particles; group killed without a block, message if the handle is lost */
 static AGO2_tdstMovingParticle *AGO2_fn_p_stAllocParticles(AGO2_Part_ *p_stPart, ubiU32 ulNb)
 {
     AGO2_tdstMovingParticle *d_stParticles;
@@ -1170,7 +1270,9 @@ static AGO2_tdstMovingParticle *AGO2_fn_p_stAllocParticles(AGO2_Part_ *p_stPart,
 }
 
 /* 0x1c480 : mur de feu. Si une particule du même type porte déjà cet identifiant, elle reprend la position et
- * l'extrémité de la nouvelle (qui n'est pas créée : résultat 0) ; la particule retenue est remise à neuf. */
+ * l'extrémité de la nouvelle (qui n'est pas créée : résultat 0) ; la particule retenue est remise à neuf.
+ * EN: fire wall. If a particle of the same type already carries this identifier, it takes the position and
+ * end of the new one (which is not created: result 0); the retained particle is reset to new. */
 ubiU32 AGO2_CreateFireWall(AGO2_M_CREATE_PARAMS)
 {
     ubiS32 lId = R3_FloatToS32(xParam1);
@@ -1201,7 +1303,8 @@ ubiU32 AGO2_CreateFireWall(AGO2_M_CREATE_PARAMS)
     return bFound ? 0 : 1;
 }
 
-/* 0x204d0 : flot de ulParam gouttes parties de V1, vitesses tirées au hasard autour de V2 */
+/* 0x204d0 : flot de ulParam gouttes parties de V1, vitesses tirées au hasard autour de V2
+ * EN: stream of ulParam drops starting from V1, velocities drawn at random around V2 */
 ubiU32 AGO2_CreateFlow(AGO2_M_CREATE_PARAMS)
 {
     AGO2_tdstMovingParticle *p_stDrop;
@@ -1215,7 +1318,7 @@ ubiU32 AGO2_CreateFlow(AGO2_M_CREATE_PARAMS)
     p_stPart->xSizeY = AGO2_C_xGroupSize;
     p_stPart->xShrinkSpeed = AGO2_C_xGroupSize;
     for (i = 0; i < ulParam; i++, p_stDrop++) {
-        /* trois tirages perdus */
+        /* trois tirages perdus | EN: three lost draws */
         rand();
         rand();
         rand();
@@ -1231,7 +1334,8 @@ ubiU32 AGO2_CreateFlow(AGO2_M_CREATE_PARAMS)
     return 1;
 }
 
-/* 0x1c950 : feu de 2 × ulParam flammes autour de V1, montant au hasard */
+/* 0x1c950 : feu de 2 × ulParam flammes autour de V1, montant au hasard
+ * EN: fire of 2 × ulParam flames around V1, rising at random */
 ubiU32 AGO2_CreateFire(AGO2_M_CREATE_PARAMS)
 {
     AGO2_tdstMovingParticle *p_stFlame;
@@ -1258,7 +1362,8 @@ ubiU32 AGO2_CreateFire(AGO2_M_CREATE_PARAMS)
     return 1;
 }
 
-/* Bloc des quadrilatères d'un groupe ; groupe tué et message si la poignée est perdue */
+/* Bloc des quadrilatères d'un groupe ; groupe tué et message si la poignée est perdue
+ * EN: Block of a group's quadrilaterals; group killed and message if the handle is lost */
 static AGO2_tdstBalloon *AGO2_fn_p_stGetQuads(AGO2_Part_ *p_stPart)
 {
     AGO2_tdstBalloon *d_stQuads = (AGO2_tdstBalloon *)AGO2_MEM_GetPointerFromHandle(p_stPart->ulMemHandle);
@@ -1271,7 +1376,9 @@ static AGO2_tdstBalloon *AGO2_fn_p_stGetQuads(AGO2_Part_ *p_stPart)
 }
 
 /* 0x196a0 : éclats du champ de force : s'éteignent et tournent autour de la position du groupe (axe Z) ; le groupe
- * meurt quand tous sont éteints */
+ * meurt quand tous sont éteints
+ * EN: force field shards: fade out and rotate around the group position (Z axis); the group
+ * dies when all are out */
 void AGO2_ProcessForceField(AGO2_Part_ *p_stPart)
 {
     AGO2_tdstBalloon *p_stQuad = AGO2_fn_p_stGetQuads(p_stPart);
@@ -1310,7 +1417,9 @@ void AGO2_ProcessForceField(AGO2_Part_ *p_stPart)
 }
 
 /* 0x1a650 : ballons : s'éteignent, tombent (gravité × facteur), se déplacent et tournent sur eux-mêmes (X, Y puis
- * Z) ; le groupe meurt quand tous sont éteints */
+ * Z) ; le groupe meurt quand tous sont éteints
+ * EN: balloons: fade out, fall (gravity × factor), move and spin on themselves (X, Y then
+ * Z); the group dies when all are out */
 void AGO2_ProcessBalloon(AGO2_Part_ *p_stPart)
 {
     AGO2_tdstBalloon *p_stBalloon = AGO2_fn_p_stGetQuads(p_stPart);
@@ -1342,19 +1451,19 @@ void AGO2_ProcessBalloon(AGO2_Part_ *p_stPart)
             MTH_tdxReal xX = a4_stRel[j].xX, xY = a4_stRel[j].xY, xZ = a4_stRel[j].xZ;
             MTH_tdxReal xAngle, xCos, xSin, xY1, xZ1, xX2, xZ2;
 
-            /* autour de X */
+            /* autour de X | EN: around X */
             xAngle = p_stBalloon->stAngularSpeed.xX * AGO_g_xFrameParam;
             xCos = (MTH_tdxReal)cos((double)xAngle);
             xSin = (MTH_tdxReal)sin((double)xAngle);
             xY1 = R3_FMA(xCos, xY, xSin * xZ);
             xZ1 = R3_FMA(-xSin, xY, xCos * xZ);
-            /* autour de Y */
+            /* autour de Y | EN: around Y */
             xAngle = p_stBalloon->stAngularSpeed.xY * AGO_g_xFrameParam;
             xCos = (MTH_tdxReal)cos((double)xAngle);
             xSin = (MTH_tdxReal)sin((double)xAngle);
             xX2 = R3_FMA(xCos, xX, xSin * xZ1);
             xZ2 = R3_FMA(-xSin, xX, xCos * xZ1);
-            /* autour de Z */
+            /* autour de Z | EN: around Z */
             xAngle = p_stBalloon->stAngularSpeed.xZ * AGO_g_xFrameParam;
             xCos = (MTH_tdxReal)cos((double)xAngle);
             xSin = (MTH_tdxReal)sin((double)xAngle);
@@ -1372,7 +1481,7 @@ void AGO2_ProcessBalloon(AGO2_Part_ *p_stPart)
         p_stPart->ulFlags |= AGO2_C_ulFlagDead;
 }
 
-/* ---- affichage de toutes les particules ---- */
+/* ---- affichage de toutes les particules ---- | EN: ---- display of all particles ---- */
 
 extern AGO2_tdstTypeDesc AGO2_g_a_stTypes[AGO2_C_ulNbTypes];
 extern ubiU8 AGO2_g_a_ucTypeDisplayed[AGO2_C_ulNbTypes];
@@ -1381,7 +1490,10 @@ void GLI_vEndWorldSprites(void);
 
 /* 0x20c20 : affiche les particules type par type (dans l'ordre de la première particule de chaque type), et dans un
  * type par matériau : chaque passe encadrée par les fonctions de début et de fin du type affiche les particules du
- * matériau de la première non encore affichée. */
+ * matériau de la première non encore affichée.
+ * EN: displays particles type by type (in the order of the first particle of each type), and within a
+ * type by material: each pass, framed by the type's begin and end functions, displays the particles with the
+ * material of the first not yet displayed. */
 void AGO2_vDisplayAllParts(GLD_tdstViewportAttributes *p_stVpt)
 {
     MTH_tdxReal xAlpha;
@@ -1447,29 +1559,37 @@ void AGO2_vDisplayAllParts(GLD_tdstViewportAttributes *p_stVpt)
     GLI_vSetGlobalAlpha(xAlpha);
 }
 
-/* ---- cylindre, abeilles ---- */
+/* ---- cylindre, abeilles ---- | EN: ---- cylinder, bees ---- */
 
-#define AGO2_C_xCylinderStep 0.628000021f     /* pas angulaire d'une facette (≈ 2 pi / 10) */
-#define AGO2_C_xCylinderEnd 6.0f              /* angle au-delà duquel la dernière facette referme le cylindre */
-#define AGO2_C_xCylinderUStep 0.1f            /* coordonnée de texture U par facette */
-#define AGO2_C_xBeeDistanceScale 150.0f       /* distance² au but / 150 … */
-#define AGO2_C_xBeeDistanceMax 3.0f           /* … bornée à 3 */
-#define AGO2_C_xBeeJitterMin -2.0f            /* écart aléatoire : -2 + 4 × hasard */
+#define AGO2_C_xCylinderStep 0.628000021f     /* pas angulaire d'une facette (≈ 2 pi / 10)
+                                               * EN: angular step of a face (≈ 2 pi / 10) */
+#define AGO2_C_xCylinderEnd 6.0f              /* angle au-delà duquel la dernière facette referme le cylindre
+                                               * EN: angle beyond which the last face closes the cylinder */
+#define AGO2_C_xCylinderUStep 0.1f            /* coordonnée de texture U par facette
+                                               * EN: U texture coordinate per face */
+#define AGO2_C_xBeeDistanceScale 150.0f       /* distance² au but / 150 … | EN: distance² to target / 150 … */
+#define AGO2_C_xBeeDistanceMax 3.0f           /* … bornée à 3 | EN: … capped at 3 */
+#define AGO2_C_xBeeJitterMin -2.0f            /* écart aléatoire : -2 + 4 × hasard
+                                               * EN: random spread: -2 + 4 × random */
 #define AGO2_C_xBeeJitter 4.0f
 #define AGO2_C_xBeeJitterBase 0.3f
 #define AGO2_C_ulBeeDead 1u
 
-/* Abeille (80 octets) */
+/* Abeille (80 octets) | EN: Bee (80 bytes) */
 typedef struct AGO2_tdstBee {
     MTH3D_tdstVector stPosition;              /* +0x00 */
     ubiU32 ulUnknown0c;
-    MTH3D_tdstVector stSpeed;                 /* +0x10 direction du vol (normée) */
+    MTH3D_tdstVector stSpeed;                 /* +0x10 direction du vol (normée)
+                                               * EN: +0x10 flight direction (normalized) */
     ubiU32 ulUnknown1c;
-    MTH_tdxReal xOffsetZ;                     /* +0x20 décalage vertical propre à l'abeille */
+    MTH_tdxReal xOffsetZ;                     /* +0x20 décalage vertical propre à l'abeille
+                                               * EN: +0x20 vertical offset specific to the bee */
     ubiU32 ulFlags;                           /* +0x24 AGO2_C_ulBeeDead */
-    ubiS32 lOffsetX;                          /* +0x28 décalages horizontaux propres à l'abeille */
+    ubiS32 lOffsetX;                          /* +0x28 décalages horizontaux propres à l'abeille
+                                               * EN: +0x28 horizontal offsets specific to the bee */
     ubiS32 lOffsetY;                          /* +0x2c */
-    MTH3D_tdstVector stToTarget;              /* +0x30 direction du but (normée) */
+    MTH3D_tdstVector stToTarget;              /* +0x30 direction du but (normée)
+                                               * EN: +0x30 direction to the target (normalized) */
     ubiU32 ulUnknown3c;
     MTH_tdxReal xSpeed;                       /* +0x40 */
     ubiU8 aUnknown44[0xc];
@@ -1479,7 +1599,8 @@ _Static_assert(sizeof(AGO2_tdstBee) == 80, "AGO2_tdstBee");
 extern AGO_V4D AGO2_g_stBeesTarget;
 void AGO_Define_OrthogonalVectors(MTH3D_tdstVector *p_stV1, MTH3D_tdstVector *p_stV2, MTH3D_tdstVector *p_stV3);
 
-/* Point du cercle de rayon xRadius autour de p_stCenter (xCos et xSin déjà multipliés par le rayon) */
+/* Point du cercle de rayon xRadius autour de p_stCenter (xCos et xSin déjà multipliés par le rayon)
+ * EN: Point of the circle of radius xRadius around p_stCenter (xCos and xSin already multiplied by the radius) */
 static void AGO2_fn_vCirclePoint(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stCenter, MTH_tdxReal xRCos,
                                  MTH_tdxReal xRSin, MTH3D_tdstVector *p_stO1, MTH3D_tdstVector *p_stO2)
 {
@@ -1488,7 +1609,8 @@ static void AGO2_fn_vCirclePoint(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_
     p_stDst->xZ = R3_FMA(xRSin, p_stO2->xZ, R3_FMA(xRCos, p_stO1->xZ, p_stCenter->xZ));
 }
 
-/* 0x19250 : cylindre de rayon xScale entre la position et l'extrémité, en facettes de 0,628 rad */
+/* 0x19250 : cylindre de rayon xScale entre la position et l'extrémité, en facettes de 0,628 rad
+ * EN: cylinder of radius xScale between the position and the end, in faces of 0.628 rad */
 void AGO2_DisplayCylinder(AGO2_Part_ *p_stPart)
 {
     GLD_tdstViewportAttributes *p_stVpt;
@@ -1507,7 +1629,8 @@ void AGO2_DisplayCylinder(AGO2_Part_ *p_stPart)
     stAxis.xZ = xInv * stAxis.xZ;
     AGO_Define_OrthogonalVectors(&stAxis, &stO1, &stO2);
 
-    /* première arête (angle 0), gardée pour refermer le cylindre */
+    /* première arête (angle 0), gardée pour refermer le cylindre
+     * EN: first edge (angle 0), kept to close the cylinder */
     xRCos = xRadius * (MTH_tdxReal)cos(0.0);
     xRSin = xRadius * (MTH_tdxReal)sin(0.0);
     stA.xX = p_stPart->stPosition.xX + xRCos * stO1.xX + xRSin * stO2.xX;
@@ -1538,7 +1661,8 @@ void AGO2_DisplayCylinder(AGO2_Part_ *p_stPart)
                               0.0f, xU, 1.0f, p_stPart->p_stMaterial);
 }
 
-/* Écart aléatoire d'une abeille sur un axe : décalage propre × xNear + (0,3 + xNear) × (-2 + 4 × hasard) */
+/* Écart aléatoire d'une abeille sur un axe : décalage propre × xNear + (0,3 + xNear) × (-2 + 4 × hasard)
+ * EN: Random spread of a bee on one axis: own offset × xNear + (0.3 + xNear) × (-2 + 4 × random) */
 static MTH_tdxReal AGO2_fn_xBeeJitter(MTH_tdxReal xOffset, MTH_tdxReal xNear, MTH_tdxReal xSpread)
 {
     MTH_tdxReal xRandom = (MTH_tdxReal)rand();
@@ -1546,7 +1670,8 @@ static MTH_tdxReal AGO2_fn_xBeeJitter(MTH_tdxReal xOffset, MTH_tdxReal xNear, MT
     return R3_FMA(xOffset, xNear, xSpread * (AGO2_C_xBeeJitterMin + AGO2_C_xBeeJitter * xRandom / AGO2_C_xRandMax));
 }
 
-/* 0x1cd00 : chaque abeille vise un point tiré autour du but (plus large de loin), accélère vers lui et avance */
+/* 0x1cd00 : chaque abeille vise un point tiré autour du but (plus large de loin), accélère vers lui et avance
+ * EN: each bee aims at a point drawn around the target (wider when far), accelerates toward it and advances */
 void AGO2_ProcessBees(AGO2_Part_ *p_stPart)
 {
     AGO2_tdstBee *p_stBee;
@@ -1613,25 +1738,27 @@ void AGO2_ProcessBees(AGO2_Part_ *p_stPart)
     }
 }
 
-/* ---- pluie autour de la caméra ---- */
+/* ---- pluie autour de la caméra ---- | EN: ---- rain around the camera ---- */
 
-#define AGO2_C_xRainMaxFrame 0.0333333351f    /* durée de trame bornée à 1/30 s */
-#define AGO2_C_xRainMinDot 0.85f              /* goutte relancée hors de ce cône de vision */
+#define AGO2_C_xRainMaxFrame 0.0333333351f    /* durée de trame bornée à 1/30 s | EN: frame duration capped at 1/30 s */
+#define AGO2_C_xRainMinDot 0.85f              /* goutte relancée hors de ce cône de vision
+                                               * EN: drop relaunched if outside this cone of vision */
 #define AGO2_C_xRainLife 85.0f
 
-/* Goutte de pluie (48 octets) */
+/* Goutte de pluie (48 octets) | EN: Raindrop (48 bytes) */
 typedef struct AGO2_tdstRainDrop {
     MTH3D_tdstVector stPosition;              /* +0x00 */
     ubiU32 ulUnknown0c;
     MTH3D_tdstVector stSpeed;                 /* +0x10 */
     ubiU32 ulUnknown1c;
     MTH_tdxReal xLife;                        /* +0x20 */
-    ubiU32 ulFlags;                           /* +0x24 bit 0 : morte */
+    ubiU32 ulFlags;                           /* +0x24 bit 0 : morte | EN: +0x24 bit 0: dead */
     ubiU8 aUnknown28[8];
 } AGO2_tdstRainDrop;
 _Static_assert(sizeof(AGO2_tdstRainDrop) == 48, "AGO2_tdstRainDrop");
 
-/* Réglages d'une pluie : distance de relance et vitesses de relance (base + amplitude × hasard) */
+/* Réglages d'une pluie : distance de relance et vitesses de relance (base + amplitude × hasard)
+ * EN: Settings of a rain: relaunch distance and relaunch velocities (base + amplitude × random) */
 typedef struct AGO2_tdstRainSettings {
     MTH_tdxReal xDistBase, xDistRange;
     MTH_tdxReal xSpeedXYBase, xSpeedXYRange;
@@ -1641,7 +1768,7 @@ typedef struct AGO2_tdstRainSettings {
 extern AGO_V4D AGO2_g_stCameraDirection;
 extern AGO_V4D AGO2_g_stCameraPosition;
 
-/* Base + amplitude × hasard */
+/* Base + amplitude × hasard | EN: Base + amplitude × random */
 static MTH_tdxReal AGO2_fn_xRandomIn(MTH_tdxReal xBase, MTH_tdxReal xRange)
 {
     MTH_tdxReal xRandom = (MTH_tdxReal)rand();
@@ -1650,7 +1777,9 @@ static MTH_tdxReal AGO2_fn_xRandomIn(MTH_tdxReal xBase, MTH_tdxReal xRange)
 }
 
 /* Gouttes qui tombent ; celle qui passe sous xLowerZLimit ou sort du cône de vision est relancée devant la caméra, à
- * une distance et avec une vitesse tirées au hasard */
+ * une distance et avec une vitesse tirées au hasard
+ * EN: Falling drops; one that goes below xLowerZLimit or leaves the cone of vision is relaunched in front of the
+ * camera, at a distance and with a velocity drawn at random */
 static void AGO2_fn_vProcessRain(AGO2_Part_ *p_stPart, const AGO2_tdstRainSettings *p_stSet)
 {
     AGO2_tdstRainDrop *p_stDrop;
@@ -1707,7 +1836,8 @@ static void AGO2_fn_vProcessRain(AGO2_Part_ *p_stPart, const AGO2_tdstRainSettin
     }
 }
 
-/* 0x1f7a0 : pluie lointaine (relance de 10 à 100 devant la caméra) */
+/* 0x1f7a0 : pluie lointaine (relance de 10 à 100 devant la caméra)
+ * EN: far rain (relaunch from 10 to 100 in front of the camera) */
 void AGO2_ProcessRainParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit(AGO2_Part_ *p_stPart)
 {
     static const AGO2_tdstRainSettings stSettings = { 10.0f, 90.0f, 0.5f, 30.0f, -60.0f, 30.0f };
@@ -1715,7 +1845,7 @@ void AGO2_ProcessRainParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit(AGO2
     AGO2_fn_vProcessRain(p_stPart, &stSettings);
 }
 
-/* 0x1f3a0 : pluie proche de la caméra (relance de 3 à 50) */
+/* 0x1f3a0 : pluie proche de la caméra (relance de 3 à 50) | EN: rain close to the camera (relaunch from 3 to 50) */
 void AGO2_ProcessRainNearCameraParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit(AGO2_Part_ *p_stPart)
 {
     static const AGO2_tdstRainSettings stSettings = { 3.0f, 47.0f, -1.5f, 3.0f, -45.0f, 25.0f };
@@ -1723,16 +1853,19 @@ void AGO2_ProcessRainNearCameraParticleGroupWithSpeedAndGravityAndKillWithLowerZ
     AGO2_fn_vProcessRain(p_stPart, &stSettings);
 }
 
-/* ---- créateurs de groupes uniques (pluie autour de la caméra, essaim) ---- */
+/* ---- créateurs de groupes uniques (pluie autour de la caméra, essaim) ----
+ * EN: ---- creators of single groups (rain around the camera, swarm) ---- */
 
 #define AGO2_C_xRainSizeX 0.15f
-#define AGO2_C_xRainZLimitBelowCamera 6.0f    /* hauteur sous la caméra où les gouttes sont relancées */
-#define AGO2_C_xRainSpawnHeight 15.0f         /* gouttes créées 15 au-dessus du point visé */
+#define AGO2_C_xRainZLimitBelowCamera 6.0f    /* hauteur sous la caméra où les gouttes sont relancées
+                                               * EN: height below the camera where drops are relaunched */
+#define AGO2_C_xRainSpawnHeight 15.0f         /* gouttes créées 15 au-dessus du point visé
+                                               * EN: drops created 15 above the aimed point */
 #define AGO2_C_xBeesFade 100.0f
 #define AGO2_C_xBeeSize 0.03f
 #define AGO2_C_xBeesTargetHeight 1.0f
 
-/* Une particule de ce type existe-t-elle déjà ? */
+/* Une particule de ce type existe-t-elle déjà ? | EN: Does a particle of this type already exist? */
 static ACP_tdxBool AGO2_fn_bTypeExists(ubiU32 ulType)
 {
     ubiU32 ulNb = AGO2_g_ulNbParts;
@@ -1744,7 +1877,9 @@ static ACP_tdxBool AGO2_fn_bTypeExists(ubiU32 ulType)
 }
 
 /* 0x1fb90 : pluie autour de la caméra (une seule à la fois). V1 : position de la caméra, V2 : direction de visée ;
- * gouttes semées devant elle à une distance de 10 à 50. */
+ * gouttes semées devant elle à une distance de 10 à 50.
+ * EN: rain around the camera (only one at a time). V1: camera position, V2: aiming direction;
+ * drops seeded in front of it at a distance of 10 to 50. */
 ubiU32 AGO2_CreateSerialCameraParticleRain(AGO2_M_CREATE_PARAMS)
 {
     AGO2_tdstRainDrop *p_stDrop;
@@ -1788,7 +1923,8 @@ ubiU32 AGO2_CreateSerialCameraParticleRain(AGO2_M_CREATE_PARAMS)
     return 1;
 }
 
-/* 0x1d100 : essaim d'abeilles (un seul à la fois) autour de V1, dont le but est V1 relevé de 1 (V1 est modifié) */
+/* 0x1d100 : essaim d'abeilles (un seul à la fois) autour de V1, dont le but est V1 relevé de 1 (V1 est modifié)
+ * EN: bee swarm (only one at a time) around V1, whose target is V1 raised by 1 (V1 is modified) */
 ubiU32 AGO2_CreateBees(AGO2_M_CREATE_PARAMS)
 {
     AGO2_tdstBee *p_stBee;
@@ -1835,20 +1971,23 @@ ubiU32 AGO2_CreateBees(AGO2_M_CREATE_PARAMS)
     return 1;
 }
 
-/* ---- anneau de champ de force ---- */
+/* ---- anneau de champ de force ---- | EN: ---- force field ring ---- */
 
-#define AGO2_C_ulFFRingNbFaces 12.0f          /* facettes par tour (12 × π/6) */
+#define AGO2_C_ulFFRingNbFaces 12.0f          /* facettes par tour (12 × π/6) | EN: faces per turn (12 × π/6) */
 #define AGO2_C_xFFRingStep 0.52359879f        /* π / 6 */
 #define AGO2_C_xFFRingRadiusScale 0.25f
-#define AGO2_C_xFFRingSpin1 5.0f              /* vitesse de rotation de la première couronne */
-#define AGO2_C_xFFRingSpin2 -5.65498686f      /* … de la deuxième */
-#define AGO2_C_xFFRingSpin3 30.75f            /* … des rubans montants (sens inverse) */
+#define AGO2_C_xFFRingSpin1 5.0f              /* vitesse de rotation de la première couronne
+                                               * EN: rotation speed of the first crown */
+#define AGO2_C_xFFRingSpin2 -5.65498686f      /* … de la deuxième | EN: … of the second */
+#define AGO2_C_xFFRingSpin3 30.75f            /* … des rubans montants (sens inverse)
+                                               * EN: … of the rising ribbons (opposite direction) */
 #define AGO2_C_xFFRingOuter 1.1f
 #define AGO2_C_xFFRingOuter2 0.3f
 #define AGO2_C_xFFRingHeightScale 2.0f
 #define AGO2_C_xFFRingNbRibbons 5.0f
-#define AGO2_C_xFFRingRibbonStart -1.0f       /* hauteur du premier ruban */
-#define AGO2_C_xFFRingRibbonStep 0.2f         /* montée d'un ruban à chaque facette */
+#define AGO2_C_xFFRingRibbonStart -1.0f       /* hauteur du premier ruban | EN: height of the first ribbon */
+#define AGO2_C_xFFRingRibbonStep 0.2f         /* montée d'un ruban à chaque facette
+                                               * EN: rise of a ribbon at each face */
 #define AGO2_C_xFFRingRibbonHeight 2.3f
 #define AGO2_C_xFFRingAlphaStep 5.0f
 
@@ -1858,7 +1997,10 @@ void GLI_vDrawWorldQuad(GLD_tdstViewportAttributes *p_stVpt, float *p_fA, float 
 
 /* 0x1b870 : anneau de champ de force autour de la position : deux couronnes qui tournent (rayon intérieur
  * stEnd.xY, extérieur stEnd.xZ ; hauteur stEnd.xX, divisée par deux à chaque affichage), puis des rubans montants de
- * plus en plus transparents. La particule meurt après un affichage. */
+ * plus en plus transparents. La particule meurt après un affichage.
+ * EN: force field ring around the position: two rotating crowns (inner radius stEnd.xY, outer stEnd.xZ; height
+ * stEnd.xX, halved at each display), then rising ribbons more and more transparent. The particle dies after
+ * one display. */
 void AGO2_DisplayFFRing(AGO2_Part_ *p_stPart)
 {
     GLD_tdstViewportAttributes **p_p_stVpt = &AGO2_g_p_stCurrentViewport;
@@ -1866,7 +2008,7 @@ void AGO2_DisplayFFRing(AGO2_Part_ *p_stPart)
     MTH_tdxReal xAngle, xRCos, xRSin, xCos, xSin, xHeight, xAlpha;
     ubiS32 i, j;
 
-    /* première couronne */
+    /* première couronne | EN: first crown */
     xAngle = AGO2_C_xFFRingSpin1 * GLI_g_xCurrentTime;
     p_stPart->stEnd.xX = p_stPart->stEnd.xX * 0.5f;
     xRCos = AGO2_C_xFFRingRadiusScale * (MTH_tdxReal)cos((double)xAngle);
@@ -1890,7 +2032,7 @@ void AGO2_DisplayFFRing(AGO2_Part_ *p_stPart)
         GLI_vDrawWorldQuad(*p_p_stVpt, &stP2.xX, &stP0.xX, &stP1.xX, &stP3.xX, p_stPart->p_stMaterial);
     }
 
-    /* deuxième couronne */
+    /* deuxième couronne | EN: second crown */
     xAngle = AGO2_C_xFFRingSpin2 * GLI_g_xCurrentTime;
     xCos = (MTH_tdxReal)cos((double)xAngle);
     xSin = (MTH_tdxReal)sin((double)xAngle);
@@ -1917,7 +2059,7 @@ void AGO2_DisplayFFRing(AGO2_Part_ *p_stPart)
         GLI_vDrawWorldQuad(*p_p_stVpt, &stP2.xX, &stP0.xX, &stP1.xX, &stP3.xX, p_stPart->p_stMaterial);
     }
 
-    /* rubans montants, de plus en plus transparents */
+    /* rubans montants, de plus en plus transparents | EN: rising ribbons, more and more transparent */
     xAngle = AGO2_C_xFFRingSpin3 * -GLI_g_xCurrentTime;
     xHeight = AGO2_C_xFFRingRibbonStart;
     xAlpha = AGO2_C_xAlphaMax;
@@ -1953,10 +2095,15 @@ void AGO2_DisplayFFRing(AGO2_Part_ *p_stPart)
 
 /* ===================================================================================================== *
  * Vague 7 (lot fx) : enregistrement des types AGO2
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Wave 7 (fx batch): registration of AGO2 types
  * ===================================================================================================== */
 
 /* Fonctions des types pas encore déclarées (certaines laissent un résultat dans r3 : déclarées comme telles plus
- * haut, d'où les conversions dans la table) */
+ * haut, d'où les conversions dans la table)
+ * EN: Functions of types not yet declared (some leave a result in r3: declared as such above, hence the
+ * conversions in the table) */
 void AGO2_ProcessLightning(AGO2_Part_ *p_stPart);
 ubiU32 AGO2_CreateSerialCameraParticleSnow(AGO2_M_CREATE_PARAMS);
 void AGO2_ProcessSnowParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit(AGO2_Part_ *p_stPart);
@@ -1973,7 +2120,7 @@ void AGO2_DisplayAuraStorm(AGO2_Part_ *p_stPart);
 void GLI_v_StartDrawingRain(GLD_tdstViewportAttributes *p_stVpt);
 void GLI_v_StopDrawingRain(GLD_tdstViewportAttributes *p_stVpt);
 
-/* Types AGO2 */
+/* Types AGO2 | EN: AGO2 types */
 #define AGO2_C_ulTypeOrdinary 1
 #define AGO2_C_ulTypeRain 2
 #define AGO2_C_ulTypeLightning 3
@@ -1994,7 +2141,7 @@ void GLI_v_StopDrawingRain(GLD_tdstViewportAttributes *p_stVpt);
 #define AGO2_C_ulTypeAuraStorm 18
 #define AGO2_C_ulTypeRainNearCamera 19
 
-/* Remplit une entrée de la table des types */
+/* Remplit une entrée de la table des types | EN: Fills an entry of the type table */
 static void AGO2_fn_vSetType(ubiU32 ulType, AGO2_tdfnCreate p_fnCreate, AGO2_tdfnViewportFunction p_fnBegin,
                              AGO2_tdfnPartFunction p_fnDisplay, AGO2_tdfnViewportFunction p_fnEnd,
                              AGO2_tdfnPartFunction p_fnProcess, AGO2_tdfnPartFunction p_fnFade,
@@ -2013,7 +2160,10 @@ static void AGO2_fn_vSetType(ubiU32 ulType, AGO2_tdfnCreate p_fnCreate, AGO2_tdf
 
 /* 0x213d0 — première initialisation : table des types vidée puis remplie (types 0 à 19), aucune particule, tas
  * vidé, table des cosinus. Les types de pluie (et feu, flots, neige, feuilles) encadrent leur affichage par le début
- * et la fin du dessin de la pluie. */
+ * et la fin du dessin de la pluie.
+ * EN: first initialization: type table emptied then filled (types 0 to 19), no particles, heap
+ * emptied, cosine table. The rain types (and fire, streams, snow, leaves) frame their display with the begin
+ * and end of the rain drawing. */
 void AGO2_vFirstInitAndRegisterAGO2Types(void)
 {
     MTH_tdxReal xAngle = 0.0f;
@@ -2075,38 +2225,54 @@ void AGO2_vFirstInitAndRegisterAGO2Types(void)
 
 /* ===================================================================================================== *
  * Vague 8 : feuilles qui tombent autour de la caméra (lot cameras_ago)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Wave 8: leaves falling around the camera (cameras_ago batch)
  * ===================================================================================================== */
 
 /* Feuille (144 octets) : elle se balance (angle xAngle, rayon xSwingRadius) autour d'un point qui tombe ; ses deux
- * axes (normale et côté, unitaires) tournent avec le balancement */
+ * axes (normale et côté, unitaires) tournent avec le balancement
+ * EN: Leaf (144 bytes): it sways (angle xAngle, radius xSwingRadius) around a falling point; its two
+ * axes (normal and side, unit) rotate with the swaying */
 typedef struct AGO2_tdstLeaf {
-    MTH3D_tdstVector stPosition;              /* +0x00 position affichée */
+    MTH3D_tdstVector stPosition;              /* +0x00 position affichée | EN: +0x00 displayed position */
     ubiU32 ulUnknown0c;
     MTH3D_tdstVector stSpeed;                 /* +0x10 */
     ubiU32 ulUnknown1c;
-    MTH3D_tdstVector stCenter;                /* +0x20 point de chute autour duquel la feuille se balance */
+    MTH3D_tdstVector stCenter;                /* +0x20 point de chute autour duquel la feuille se balance
+                                               * EN: +0x20 falling point around which the leaf sways */
     ubiU32 ulUnknown2c;
-    MTH4D_tdstVector stAxis;                  /* +0x30 normale tirée au hasard (W jamais écrit) */
-    MTH4D_tdstVector stSide;                  /* +0x40 axe perpendiculaire (W jamais écrit) */
-    MTH4D_tdstVector stTurnedAxis;            /* +0x50 normale après balancement */
-    MTH4D_tdstVector stTurnedSide;            /* +0x60 côté après balancement */
+    MTH4D_tdstVector stAxis;                  /* +0x30 normale tirée au hasard (W jamais écrit)
+                                               * EN: +0x30 normal drawn at random (W never written) */
+    MTH4D_tdstVector stSide;                  /* +0x40 axe perpendiculaire (W jamais écrit)
+                                               * EN: +0x40 perpendicular axis (W never written) */
+    MTH4D_tdstVector stTurnedAxis;            /* +0x50 normale après balancement | EN: +0x50 normal after swaying */
+    MTH4D_tdstVector stTurnedSide;            /* +0x60 côté après balancement | EN: +0x60 side after swaying */
     MTH_tdxReal xSwingRadius;                 /* +0x70 */
-    MTH_tdxReal xUnknown74;                   /* +0x74 tiré au hasard dans [-2, 2] (non utilisé ici) */
-    MTH_tdxReal xUnknown78;                   /* +0x78 tiré au hasard dans [-1, 0,5] (non utilisé ici) */
-    MTH_tdxReal xDrag;                        /* +0x7c freinage de la chute (supposé) */
-    MTH_tdxReal xUnknown80;                   /* +0x80 150 (non utilisé ici) */
+    MTH_tdxReal xUnknown74;                   /* +0x74 tiré au hasard dans [-2, 2] (non utilisé ici)
+                                               * EN: +0x74 drawn at random in [-2, 2] (not used here) */
+    MTH_tdxReal xUnknown78;                   /* +0x78 tiré au hasard dans [-1, 0,5] (non utilisé ici)
+                                               * EN: +0x78 drawn at random in [-1, 0.5] (not used here) */
+    MTH_tdxReal xDrag;                        /* +0x7c freinage de la chute (supposé)
+                                               * EN: +0x7c braking of the fall (assumed) */
+    MTH_tdxReal xUnknown80;                   /* +0x80 150 (non utilisé ici) | EN: +0x80 150 (not used here) */
     ubiU32 ulFlags;                           /* +0x84 AGO2_C_ulFlagDead */
     MTH_tdxReal xAngle;                       /* +0x88 */
-    MTH_tdxReal xUnknown8c;                   /* +0x8c tiré au hasard dans [-10, 10] (non utilisé ici) */
+    MTH_tdxReal xUnknown8c;                   /* +0x8c tiré au hasard dans [-10, 10] (non utilisé ici)
+                                               * EN: +0x8c drawn at random in [-10, 10] (not used here) */
 } AGO2_tdstLeaf;
 _Static_assert(sizeof(AGO2_tdstLeaf) == 144, "AGO2_tdstLeaf");
 
-#define AGO2_C_xLeavesZLimitBelowCamera 20.0f /* hauteur sous la caméra où les feuilles sont relancées */
+#define AGO2_C_xLeavesZLimitBelowCamera 20.0f /* hauteur sous la caméra où les feuilles sont relancées
+                                               * EN: height below the camera where leaves are relaunched */
 #define AGO2_C_xLeavesSize 0.5f
-#define AGO2_C_xLeavesSpawnHeight 15.0f       /* à la création, feuilles semées 15 au-dessus du point visé */
-#define AGO2_C_xLeavesMinDot 0.8f             /* hors de ce cône devant la caméra, la feuille est relancée */
+#define AGO2_C_xLeavesSpawnHeight 15.0f       /* à la création, feuilles semées 15 au-dessus du point visé
+                                               * EN: at creation, leaves seeded 15 above the aimed point */
+#define AGO2_C_xLeavesMinDot 0.8f             /* hors de ce cône devant la caméra, la feuille est relancée
+                                               * EN: outside this cone in front of the camera, the leaf is relaunched */
 #define AGO2_C_xLeavesDragScale 3.5f
-#define AGO2_C_xLeavesSwingSpeed 2.0f         /* vitesse angulaire du balancement (radians par seconde) */
+#define AGO2_C_xLeavesSwingSpeed 2.0f         /* vitesse angulaire du balancement (radians par seconde)
+                                               * EN: angular speed of the swaying (radians per second) */
 #define AGO2_C_xLeavesMinAxisNorm2 0.0001f
 #define AGO2_C_xLeavesMinSideNorm2 0.01f
 
@@ -2114,7 +2280,9 @@ void AGO2_ProcessLeavesParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit(AG
 ubiU32 AGO2_CreateSerialCameraParticleLeaves(AGO2_M_CREATE_PARAMS);
 
 /* Tirages d'une feuille relancée ou créée, après sa position : vitesse, balancement, axes. Les normes sont
- * relues dans la feuille, dans l'ordre de l'original. */
+ * relues dans la feuille, dans l'ordre de l'original.
+ * EN: Draws of a relaunched or created leaf, after its position: velocity, swaying, axes. The norms are
+ * reread from the leaf, in the original's order. */
 static void AGO2_fn_vInitLeaf(AGO2_tdstLeaf *p_stLeaf)
 {
     MTH_tdxReal xA, xB, xC, xNorm2, xInv;
@@ -2127,7 +2295,8 @@ static void AGO2_fn_vInitLeaf(AGO2_tdstLeaf *p_stLeaf)
     p_stLeaf->xUnknown74 = AGO2_fn_xRandomIn(-2.0f, 4.0f);
     p_stLeaf->xUnknown78 = AGO2_fn_xRandomIn(-1.0f, 1.5f);
     p_stLeaf->xDrag = AGO2_fn_xRandomIn(0.01f, 0.99f);
-    /* normale : tirée dans le cube [-1, 1]³ jusqu'à ce qu'elle ne soit pas nulle */
+    /* normale : tirée dans le cube [-1, 1]³ jusqu'à ce qu'elle ne soit pas nulle
+     * EN: normal: drawn in the cube [-1, 1]³ until it is not zero */
     do {
         p_stLeaf->stAxis.xX = AGO2_fn_xRandomIn(-1.0f, 2.0f);
         p_stLeaf->stAxis.xY = AGO2_fn_xRandomIn(-1.0f, 2.0f);
@@ -2135,7 +2304,7 @@ static void AGO2_fn_vInitLeaf(AGO2_tdstLeaf *p_stLeaf)
     } while (!(p_stLeaf->stAxis.xZ * p_stLeaf->stAxis.xZ +
                    (p_stLeaf->stAxis.xX * p_stLeaf->stAxis.xX + p_stLeaf->stAxis.xY * p_stLeaf->stAxis.xY) >
                AGO2_C_xLeavesMinAxisNorm2));
-    /* second vecteur au hasard, pour le côté */
+    /* second vecteur au hasard, pour le côté | EN: second random vector, for the side */
     do {
         xA = AGO2_fn_xRandomIn(-1.0f, 2.0f);
         xB = AGO2_fn_xRandomIn(-1.0f, 2.0f);
@@ -2152,7 +2321,7 @@ static void AGO2_fn_vInitLeaf(AGO2_tdstLeaf *p_stLeaf)
     xB = xB * xInv;
     xC = xC * xInv;
     xA = xA * xInv;
-    /* côté = normale ^ (A, B, C), normalisé */
+    /* côté = normale ^ (A, B, C), normalisé | EN: side = normal ^ (A, B, C), normalized */
     p_stLeaf->stSide.xX = R3_FMS(p_stLeaf->stAxis.xY, xC, p_stLeaf->stAxis.xZ * xB);
     p_stLeaf->stSide.xY = R3_FMS(p_stLeaf->stAxis.xZ, xA, p_stLeaf->stAxis.xX * xC);
     p_stLeaf->stSide.xZ = R3_FMS(p_stLeaf->stAxis.xX, xB, p_stLeaf->stAxis.xY * xA);
@@ -2170,7 +2339,7 @@ static void AGO2_fn_vInitLeaf(AGO2_tdstLeaf *p_stLeaf)
     p_stLeaf->stCenter = p_stLeaf->stPosition;
 }
 
-/* Rend un vecteur (X, Y, Z) unitaire */
+/* Rend un vecteur (X, Y, Z) unitaire | EN: Makes a vector (X, Y, Z) unit */
 static void AGO2_fn_vNormalizeLeafVector(MTH4D_tdstVector *p_stV)
 {
     MTH_tdxReal xInv = 1.0f / (MTH_tdxReal)sqrt(p_stV->xZ * p_stV->xZ + (p_stV->xX * p_stV->xX + p_stV->xY * p_stV->xY));
@@ -2182,7 +2351,10 @@ static void AGO2_fn_vNormalizeLeafVector(MTH4D_tdstVector *p_stV)
 
 /* 0x1d690 — chute des feuilles : freinage de la vitesse verticale, chute du centre (moins vite quand la feuille est
  * à plat), balancement autour du centre ; une feuille trop basse ou sortie du cône de vue est relancée devant la
- * caméra, à une distance de 10 à 100 */
+ * caméra, à une distance de 10 à 100
+ * EN: fall of the leaves: braking of the vertical velocity, fall of the center (slower when the leaf is
+ * flat), swaying around the center; a leaf too low or out of the view cone is relaunched in front of the
+ * camera, at a distance of 10 to 100 */
 void AGO2_ProcessLeavesParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit(AGO2_Part_ *p_stPart)
 {
     AGO2_tdstLeaf *p_stLeaf;
@@ -2206,7 +2378,7 @@ void AGO2_ProcessLeavesParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit(AG
         if (p_stLeaf->ulFlags & AGO2_C_ulFlagDead)
             continue;
         p_stLeaf->stSpeed.xZ = -R3_FMS(AGO2_C_xLeavesDragScale * p_stLeaf->xDrag, xFrame, p_stLeaf->stSpeed.xZ);
-        /* normale de la feuille balancée : axe ^ côté, unitaire */
+        /* normale de la feuille balancée : axe ^ côté, unitaire | EN: normal of the swayed leaf: axis ^ side, unit */
         xNY = R3_FMS(p_stLeaf->stTurnedAxis.xZ, p_stLeaf->stTurnedSide.xX,
                      p_stLeaf->stTurnedAxis.xX * p_stLeaf->stTurnedSide.xZ);
         xNX = R3_FMS(p_stLeaf->stTurnedAxis.xY, p_stLeaf->stTurnedSide.xZ,
@@ -2217,7 +2389,8 @@ void AGO2_ProcessLeavesParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit(AG
         xNY = xNY * xInv;
         xNX = xNX * xInv;
         xNZ = xNZ * xInv;
-        /* composante verticale (Z vers le bas) : une feuille à plat tombe moins vite */
+        /* composante verticale (Z vers le bas) : une feuille à plat tombe moins vite
+         * EN: vertical component (Z downward): a flat leaf falls more slowly */
         xDot = R3_FMA(xNZ, -1.0f, R3_FMA(xNX, 0.0f, xNY * 0.0f));
         xDot = xDot * xDot;
         p_stLeaf->stCenter.xX = R3_FMA(xDot, p_stLeaf->stSpeed.xX * xFrame, p_stLeaf->stCenter.xX);
@@ -2231,7 +2404,8 @@ void AGO2_ProcessLeavesParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit(AG
         p_stLeaf->stPosition.xX = R3_FMA(p_stLeaf->xSwingRadius, xSin, p_stLeaf->stCenter.xX);
         p_stLeaf->stPosition.xY = R3_FMA(p_stLeaf->xSwingRadius, xCos, p_stLeaf->stCenter.xY);
         p_stLeaf->stPosition.xZ = p_stLeaf->stCenter.xZ;
-        /* axes balancés : X par le sinus, Y par le cosinus, Z par les deux */
+        /* axes balancés : X par le sinus, Y par le cosinus, Z par les deux
+         * EN: swayed axes: X by the sine, Y by the cosine, Z by both */
         p_stLeaf->stTurnedAxis.xX = p_stLeaf->stAxis.xX * xSin;
         p_stLeaf->stTurnedAxis.xY = p_stLeaf->stAxis.xY * xCos;
         p_stLeaf->stTurnedAxis.xZ = xCos * (p_stLeaf->stAxis.xZ * xSin);
@@ -2240,7 +2414,7 @@ void AGO2_ProcessLeavesParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit(AG
         p_stLeaf->stTurnedSide.xZ = xCos * (p_stLeaf->stSide.xZ * xSin);
         AGO2_fn_vNormalizeLeafVector(&p_stLeaf->stTurnedAxis);
         AGO2_fn_vNormalizeLeafVector(&p_stLeaf->stTurnedSide);
-        /* direction caméra -> feuille */
+        /* direction caméra -> feuille | EN: direction camera -> leaf */
         xDX = p_stLeaf->stPosition.xX - AGO2_g_stCameraPosition.xX;
         xDY = p_stLeaf->stPosition.xY - AGO2_g_stCameraPosition.xY;
         xDZ = p_stLeaf->stPosition.xZ - AGO2_g_stCameraPosition.xZ;
@@ -2254,7 +2428,7 @@ void AGO2_ProcessLeavesParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit(AG
             if (!(xDot < AGO2_C_xLeavesMinDot))
                 continue;
         }
-        /* relance devant la caméra */
+        /* relance devant la caméra | EN: relaunch in front of the camera */
         xDist = AGO2_fn_xRandomIn(10.0f, 90.0f);
         xJX = AGO2_fn_xRandomIn(-xDist, xDist + xDist);
         xJY = AGO2_fn_xRandomIn(-xDist, xDist + xDist);
@@ -2269,7 +2443,9 @@ void AGO2_ProcessLeavesParticleGroupWithSpeedAndGravityAndKillWithLowerZLimit(AG
 }
 
 /* 0x1e130 : feuilles autour de la caméra (un seul groupe à la fois). V1 : position de la caméra, V2 : direction de
- * visée ; ulParam feuilles semées devant elle à une distance de 10 à 100. */
+ * visée ; ulParam feuilles semées devant elle à une distance de 10 à 100.
+ * EN: leaves around the camera (only one group at a time). V1: camera position, V2: aiming
+ * direction; ulParam leaves seeded in front of it at a distance of 10 to 100. */
 ubiU32 AGO2_CreateSerialCameraParticleLeaves(AGO2_M_CREATE_PARAMS)
 {
     AGO2_tdstLeaf *p_stLeaf;
@@ -2312,22 +2488,28 @@ ubiU32 AGO2_CreateSerialCameraParticleLeaves(AGO2_M_CREATE_PARAMS)
     return 1;
 }
 
-/* ---- ballon (sphère découpée en quadrilatères qui s'envolent) ---- */
+/* ---- ballon (sphère découpée en quadrilatères qui s'envolent) ----
+ * EN: ---- balloon (sphere cut into quadrilaterals that fly off) ---- */
 
-#define AGO2_C_xBalloonStepScale 0.02f        /* pas en hauteur : 0,02 × (25 - nombre de tranches), 0,1 au moins */
+#define AGO2_C_xBalloonStepScale 0.02f        /* pas en hauteur : 0,02 × (25 - nombre de tranches), 0,1 au moins
+                                               * EN: height step: 0.02 × (25 - number of slices), 0.1 at least */
 #define AGO2_C_xBalloonStepBase 25.0f
 #define AGO2_C_xBalloonMinStep 0.1f
-#define AGO2_C_xBalloonBottom (-0.9f)         /* hauteurs relatives parcourues : de -0,9 à 0,8 */
+#define AGO2_C_xBalloonBottom (-0.9f)         /* hauteurs relatives parcourues : de -0,9 à 0,8
+                                               * EN: relative heights traversed: from -0.9 to 0.8 */
 #define AGO2_C_xBalloonTop 0.8f
 #define AGO2_C_xBalloonKeepScale 10.0f
-#define AGO2_C_xBalloonKeepChance 3.0f        /* un morceau est gardé si 10 × hasard < 3 */
+#define AGO2_C_xBalloonKeepChance 3.0f        /* un morceau est gardé si 10 × hasard < 3
+                                               * EN: a piece is kept if 10 × random < 3 */
 #define AGO2_C_xBalloonAlpha 512.0f
 #define AGO2_C_xTwoPi 6.28318548f
 
 ubiU32 AGO2_CreateBalloon(AGO2_M_CREATE_PARAMS);
 
 /* Coordonnées de texture d'un morceau selon le mode (xParam2 du créateur) : 0 : sous-carré de 0,1 au hasard ;
- * 1 : toute la texture ; 2 et 3 : une case d'une grille 2 × 2 ou 4 × 4 au hasard ; autre : non écrites */
+ * 1 : toute la texture ; 2 et 3 : une case d'une grille 2 × 2 ou 4 × 4 au hasard ; autre : non écrites
+ * EN: Texture coordinates of a piece according to the mode (xParam2 of the creator): 0: random 0.1 sub-square;
+ * 1: whole texture; 2 and 3: a random cell of a 2 × 2 or 4 × 4 grid; other: not written */
 static void AGO2_fn_vBalloonUVs(AGO2_tdstBalloon *p_stBalloon, MTH_tdxReal xMode)
 {
     MTH_tdxReal xCell;
@@ -2367,7 +2549,11 @@ static void AGO2_fn_vBalloonUVs(AGO2_tdstBalloon *p_stBalloon, MTH_tdxReal xMode
 /* 0x1a9f0 : ballon qui éclate. Sphère de rayon xParam1 autour de la position de la particule, découpée en V2.z
  * tranches et en bandes de hauteur ; environ 30 % des quadrilatères sont gardés (ulParam au plus), resserrés vers
  * leur centre par V2.y, et partent du centre de la sphère à une vitesse de (0,5 à 3) × xParam3 en tournant.
- * Résultat 1, avec le nombre de morceaux gardés ; 0 sans mémoire. */
+ * Résultat 1, avec le nombre de morceaux gardés ; 0 sans mémoire.
+ * EN: bursting balloon. Sphere of radius xParam1 around the particle position, cut into V2.z
+ * slices and height bands; about 30% of the quadrilaterals are kept (ulParam at most), tightened toward
+ * their center by V2.y, and leave the center of the sphere at a speed of (0.5 to 3) × xParam3 while spinning.
+ * Result 1, with the number of pieces kept; 0 without memory. */
 ubiU32 AGO2_CreateBalloon(AGO2_M_CREATE_PARAMS)
 {
     AGO2_tdstBalloon *p_stBalloon;
@@ -2411,7 +2597,9 @@ ubiU32 AGO2_CreateBalloon(AGO2_M_CREATE_PARAMS)
             xCos1 = (MTH_tdxReal)cos(xNextAngle);
             xSin1 = (MTH_tdxReal)sin(xNextAngle);
             /* quadrilatère entre les deux bandes et les deux angles ; centre : milieu des coins 0 et 1 en X et
-             * en Y, des coins 0 et 2 en Z (sic, sans conséquence : les coins 0 et 1 ont la même hauteur) */
+             * en Y, des coins 0 et 2 en Z (sic, sans conséquence : les coins 0 et 1 ont la même hauteur)
+             * EN: quadrilateral between the two bands and the two angles; center: middle of corners 0 and 1 in X and
+             * in Y, of corners 0 and 2 in Z (sic, harmless: corners 0 and 1 have the same height) */
             p_stBalloon->a4_stCorner[0].xX = R3_FMA(xParam1, xCos0 * xR0, p_stPart->stPosition.xX);
             p_stBalloon->a4_stCorner[0].xY = R3_FMA(xParam1, xSin0 * xR0, p_stPart->stPosition.xY);
             p_stBalloon->a4_stCorner[0].xZ = p_stPart->stPosition.xZ + xH0;
@@ -2427,7 +2615,8 @@ ubiU32 AGO2_CreateBalloon(AGO2_M_CREATE_PARAMS)
             p_stBalloon->stCenter.xX = 0.5f * (p_stBalloon->a4_stCorner[0].xX + p_stBalloon->a4_stCorner[1].xX);
             p_stBalloon->stCenter.xY = 0.5f * (p_stBalloon->a4_stCorner[0].xY + p_stBalloon->a4_stCorner[1].xY);
             p_stBalloon->stCenter.xZ = 0.5f * (p_stBalloon->a4_stCorner[0].xZ + p_stBalloon->a4_stCorner[2].xZ);
-            /* coins resserrés vers le centre (facteur V2.y, relu à chaque coordonnée) */
+            /* coins resserrés vers le centre (facteur V2.y, relu à chaque coordonnée)
+             * EN: corners tightened toward the center (factor V2.y, reread at each coordinate) */
             for (k = 0, p_stCorner = p_stBalloon->a4_stCorner; k < 4; k++, p_stCorner++) {
                 p_stCorner->xX = R3_FMA(p_stV2->xY, p_stCorner->xX - p_stBalloon->stCenter.xX, p_stBalloon->stCenter.xX);
                 p_stCorner->xY = R3_FMA(p_stV2->xY, p_stCorner->xY - p_stBalloon->stCenter.xY, p_stBalloon->stCenter.xY);
@@ -2437,7 +2626,8 @@ ubiU32 AGO2_CreateBalloon(AGO2_M_CREATE_PARAMS)
             p_stBalloon->stAngularSpeed.xX = AGO2_fn_xRandomIn(-5.0f, 10.0f);
             p_stBalloon->stAngularSpeed.xY = AGO2_fn_xRandomIn(-5.0f, 10.0f);
             p_stBalloon->stAngularSpeed.xZ = AGO2_fn_xRandomIn(-5.0f, 10.0f);
-            /* vitesse : du centre de la sphère vers le morceau */
+            /* vitesse : du centre de la sphère vers le morceau
+             * EN: velocity: from the center of the sphere toward the piece */
             xSpeed = xParam3 * AGO2_fn_xRandomIn(0.5f, 2.5f);
             xDX = p_stBalloon->stCenter.xX - p_stPart->stPosition.xX;
             p_stBalloon->stSpeed.xX = xDX;

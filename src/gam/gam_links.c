@@ -1,13 +1,17 @@
 /*
  * gam_links.c — module GAM (lot jeu) : objets liés à une plate-forme (tdstSuperObjectLinks) : ajout, retrait,
  * agrandissement des tableaux.
+ * EN: gam_links.c — GAM module (game batch): objects linked to a platform (tdstSuperObjectLinks): addition,
+ * removal, enlargement of the arrays.
  */
 #include "gam.h"
 #include "../platform/r3_port.h"
 
-/* Persistance d'un objet lié (tdeSOL_ObjPersistence, noms supposés) */
-#define GAM_C_eSOLPersistenceTemporary 1      /* tableaux agrandis d'une place */
-#define GAM_C_eSOLPersistencePreallocated 2   /* place déjà réservée (refusé si les tableaux sont pleins) */
+/* Persistance d'un objet lié (tdeSOL_ObjPersistence, noms supposés)
+ * EN: Persistence of a linked object (tdeSOL_ObjPersistence, assumed names) */
+#define GAM_C_eSOLPersistenceTemporary 1      /* tableaux agrandis d'une place | EN: arrays enlarged by one slot */
+#define GAM_C_eSOLPersistencePreallocated 2   /* place déjà réservée (refusé si les tableaux sont pleins)
+                                               * EN: slot already reserved (refused if the arrays are full) */
 
 void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 bTemp);
 void HMU_fn_vFree(void **p_p_vBlock, ubiU8 ucChannel);
@@ -18,7 +22,8 @@ void GAM_fn_vAddObjetToSOLinks(tdstSuperObjectLinks *p_stLinks, void *hObject, u
 
 #define M_a_lPersistence(p_stLinks) ((ubiS32 *)(p_stLinks)->d_ePersistenceOfLinkedObj)
 
-/* 0x1b7520 — retire l'objet de rang ulIndex (compté à partir de 1 ; 0 : rien) en décalant les suivants */
+/* 0x1b7520 — retire l'objet de rang ulIndex (compté à partir de 1 ; 0 : rien) en décalant les suivants
+ * EN: removes the object of rank ulIndex (counted from 1; 0: nothing) by shifting the following ones */
 void GAM_fn_vDeleteObjetFromSOLinks(tdstSuperObjectLinks *p_stLinks, ubiU32 ulIndex)
 {
     ubiU32 i;
@@ -35,7 +40,8 @@ void GAM_fn_vDeleteObjetFromSOLinks(tdstSuperObjectLinks *p_stLinks, ubiU32 ulIn
     p_stLinks->ulNbLinkedObjects--;
 }
 
-/* 0x1b7640 — ajoute un objet (s'il n'y est pas déjà) avec son type, sa matrice initiale et sa persistance */
+/* 0x1b7640 — ajoute un objet (s'il n'y est pas déjà) avec son type, sa matrice initiale et sa persistance
+ * EN: adds an object (if not already there) with its type, initial matrix and persistence */
 void GAM_fn_vAddObjetToSOLinks(tdstSuperObjectLinks *p_stLinks, void *hObject, ubiS32 eType,
                                MAT_tdstTransformation *p_stMatrix, ubiS32 ePersistence)
 {
@@ -62,7 +68,9 @@ void GAM_fn_vAddObjetToSOLinks(tdstSuperObjectLinks *p_stLinks, void *hObject, u
 }
 
 /* 0x1b78a0 — agrandit les quatre tableaux de ulNbMore places (copie, libération des anciens) ; le nombre
- * d'objets augmente d'autant */
+ * d'objets augmente d'autant
+ * EN: enlarges the four arrays by ulNbMore slots (copy, freeing of the old ones); the number of objects
+ * increases accordingly */
 void GAM_fn_vReAllocSOL(tdstSuperObjectLinks *p_stLinks, ubiU32 ulNbMore)
 {
     void **d_hObj;

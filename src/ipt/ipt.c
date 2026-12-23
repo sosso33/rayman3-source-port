@@ -2,11 +2,16 @@
  * ipt.c — module IPT : état des actions, évaluation des mots-clés, noms des touches, redéfinition des touches.
  * Globales : src/ipt/globals.tsv.
  * Commentaire avant chaque fonction : décalages des copies d'origine dans la section de code du fragment Mac.
+ *
+ * EN: ipt.c — IPT module: action states, keyword evaluation, key names, key redefinition.
+ * Globals: src/ipt/globals.tsv.
+ * Comment before each function: offsets of the original copies in the code section of the Mac fragment.
  */
 #include "ipt.h"
 #include "../ino/ino.h"
 
-/* Mots-clés dont la combinaison se résume par une « valeur unique » (code + un ou deux paramètres) */
+/* Mots-clés dont la combinaison se résume par une « valeur unique » (code + un ou deux paramètres)
+ * EN: Keywords whose combination is summed up by a "unique value" (code + one or two parameters) */
 static ACP_tdxBool IPT_fn_bHasUniqueValue(ubiS16 swKeyWord)
 {
     switch (swKeyWord) {
@@ -21,7 +26,8 @@ static ACP_tdxBool IPT_fn_bHasUniqueValue(ubiS16 swKeyWord)
     }
 }
 
-/* 0x139f80 : action invalidée (une action absente compte comme invalidée) */
+/* 0x139f80 : action invalidée (une action absente compte comme invalidée)
+ * EN: action invalidated (a missing action counts as invalidated) */
 ubiU8 IPT_fn_bIsInvalidated(IPT_tdstEntryElement *hEntry)
 {
     return hEntry == NULL || hEntry->lState < 0;
@@ -46,7 +52,9 @@ ubiU8 IPT_fn_bIsValidated(IPT_tdstEntryElement *hEntry)
 }
 
 /* 0x13f6e0 : remplace l'action référencée par le premier mot-clé « action validée » de la suite ; 0 s'il n'y en a
- * pas */
+ * pas
+ * EN: replaces the referenced action with the first "validated action" keyword of the sequence; 0 if there is
+ * none */
 ubiU8 IPT_fn_bModifyIPTAction(IPT_tdstEntryElement *hEntry, IPT_tdstEntryElement *hNewAction)
 {
     ubiS32 lNb = (ubiS32)hEntry->ulNumberOfKeyWordElement;
@@ -61,7 +69,8 @@ ubiU8 IPT_fn_bModifyIPTAction(IPT_tdstEntryElement *hEntry, IPT_tdstEntryElement
     return 0;
 }
 
-/* 0x13f660 : touche d'une action redéfinissable (0 si la combinaison n'est pas une touche) */
+/* 0x13f660 : touche d'une action redéfinissable (0 si la combinaison n'est pas une touche)
+ * EN: key of a redefinable action (0 if the combination is not a key) */
 ubiS16 IPT_fn_swGetRedefKeyValue(IPT_tdstEntryElement *hEntry)
 {
     IPT_tdstKeyWordElement *d_stKeyWord = hEntry->d_stKeyWordElementArray;
@@ -87,7 +96,9 @@ void IPT_fn_vSetRedefKeyValue(IPT_tdstEntryElement *hEntry, ubiS16 swKey)
 }
 
 /* 0x13ef20 : résume la combinaison en un mot (pour la sauvegarde des touches) : numéro du mot-clé sur l'octet
- * fort, puis le ou les paramètres. Les paramètres sont combinés étendus avec leur signe, comme l'original. */
+ * fort, puis le ou les paramètres. Les paramètres sont combinés étendus avec leur signe, comme l'original.
+ * EN: sums up the combination in one word (for saving the keys): keyword number in the high
+ * byte, then the parameter(s). Parameters are combined sign-extended, like the original. */
 ubiU32 IPT_fn_ulGetUniqueValueForHandle(IPT_tdstEntryElement *hEntry)
 {
     IPT_tdstKeyWordElement *p_stKeyWord;
@@ -110,7 +121,9 @@ ubiU32 IPT_fn_ulGetUniqueValueForHandle(IPT_tdstEntryElement *hEntry)
 }
 
 /* 0x13ede0 : réciproque de IPT_fn_ulGetUniqueValueForHandle (ignorée pour 0, la valeur « pas de touche » ou une
- * combinaison d'un autre genre) */
+ * combinaison d'un autre genre)
+ * EN: inverse of IPT_fn_ulGetUniqueValueForHandle (ignored for 0, the "no key" value or a
+ * combination of another kind) */
 void IPT_fn_vSetUniqueValueForHandle(IPT_tdstEntryElement *hEntry, ubiU32 ulValue)
 {
     IPT_tdstKeyWordElement *p_stKeyWord;
@@ -138,18 +151,21 @@ void IPT_fn_vDesactivateEntryElement(IPT_tdstEntryElement *hEntry)
     hEntry->lState = IPT_C_lStateDesactivated;
 }
 
-/* 0x13f1e0 : rend à chaque mot-clé sa valeur par défaut (le nombre et le tableau sont relus à chaque tour) */
+/* 0x13f1e0 : rend à chaque mot-clé sa valeur par défaut (le nombre et le tableau sont relus à chaque tour)
+ * EN: gives each keyword back its default value (the count and the array are reread on each iteration) */
 void IPT_fn_vResetIPTValueToDefault(IPT_tdstEntryElement *hEntry)
 {
     ubiU32 i;
 
     for (i = 0; i < hEntry->ulNumberOfKeyWordElement; i++) {
         IPT_tdstKeyWordElement *p_stKeyWord = &hEntry->d_stKeyWordElementArray[i];
-        p_stKeyWord->uParam = p_stKeyWord->uParamDefault;   /* union entière (pointeur compris en 64 bits) */
+        p_stKeyWord->uParam = p_stKeyWord->uParamDefault;   /* union entière (pointeur compris en 64 bits)
+                                                             * EN: integer union (pointer included on 64 bits) */
     }
 }
 
-/* 0x139f10 : valeur analogique de l'action (0 pour une action absente) */
+/* 0x139f10 : valeur analogique de l'action (0 pour une action absente)
+ * EN: analog value of the action (0 for a missing action) */
 MTH_tdxReal IPT_fn_xGetAnalogicValue(IPT_tdstEntryElement *hEntry)
 {
     if (hEntry == NULL)
@@ -160,25 +176,35 @@ MTH_tdxReal IPT_fn_xGetAnalogicValue(IPT_tdstEntryElement *hEntry)
 /* ==== Évaluation des mots-clés de manette et d'action, noms des touches, recherche et redéfinition des
  * actions, activation des actions. Évaluation d'un mot-clé : la fonction reçoit le mot-clé (code), lit ses
  * paramètres dans les éléments suivants et laisse IPT_g_p_stCurrentKeyWord sur l'élément qui suit son dernier
- * paramètre. */
+ * paramètre.
+ * EN: ==== Evaluation of gamepad and action keywords, key names, search and redefinition of
+ * actions, action activation. Evaluating a keyword: the function receives the keyword (code), reads its
+ * parameters in the following elements and leaves IPT_g_p_stCurrentKeyWord on the element that follows its
+ * last parameter. */
 /* Numéro d'une action dans le tableau des actions dont l'activation est toujours refusée (supposé : actions
- * réservées au menu) */
+ * réservées au menu)
+ * EN: Number of an action in the array of actions whose activation is always refused (assumed: actions
+ * reserved for the menu) */
 #define IPT_C_lFirstLockedEntry 5
 #define IPT_C_lSecondLockedEntry 6
 
-/* Touche « Échap » (code de clavier DirectInput 1) : annule la redéfinition */
+/* Touche « Échap » (code de clavier DirectInput 1) : annule la redéfinition
+ * EN: "Escape" key (DirectInput keyboard code 1): cancels the redefinition */
 #define IPT_C_swKeyEscape 1
 
-/* Modes de IPT_fn_bChangeIPTValue quand la nouvelle touche est déjà prise par une autre action (supposés) */
-#define IPT_C_ucChangeAlways 0      /* accepter sans rien vérifier */
-#define IPT_C_ucChangeSwap 1        /* l'autre action reçoit l'ancienne touche */
-#define IPT_C_ucChangeIfFree 2      /* refuser */
-#define IPT_C_ucChangeUnassign 3    /* l'autre action perd sa touche (255) */
+/* Modes de IPT_fn_bChangeIPTValue quand la nouvelle touche est déjà prise par une autre action (supposés)
+ * EN: Modes of IPT_fn_bChangeIPTValue when the new key is already taken by another action (assumed) */
+#define IPT_C_ucChangeAlways 0      /* accepter sans rien vérifier | EN: accept without checking anything */
+#define IPT_C_ucChangeSwap 1        /* l'autre action reçoit l'ancienne touche
+                                     * EN: the other action receives the old key */
+#define IPT_C_ucChangeIfFree 2      /* refuser | EN: refuse */
+#define IPT_C_ucChangeUnassign 3    /* l'autre action perd sa touche (255) | EN: the other action loses its key (255) */
 #define IPT_C_swNoKey 255
 
 #define IPT_M_p_stSlotOfPad(lPad) (&IPT_g_stInput.a_stSlot[IPT_C_lFirstPadSlot + (lPad)])
 
-/* ---- Mots-clés d'action : un paramètre, l'action testée */
+/* ---- Mots-clés d'action : un paramètre, l'action testée
+ * EN: ---- Action keywords: one parameter, the action tested */
 
 /* 0x13ba00 */
 ubiU8 IPT_fn_bIsKeyWordValid_ActionInvalidated(IPT_tdstKeyWordElement *p_stKeyWord)
@@ -228,10 +254,13 @@ ubiU8 IPT_fn_bIsKeyWordValid_ActionJustValidated(IPT_tdstKeyWordElement *p_stKey
     return bResult == 1;
 }
 
-/* ---- Mots-clés de manette : paramètre 1 = manette, paramètre 2 = direction ou bouton */
+/* ---- Mots-clés de manette : paramètre 1 = manette, paramètre 2 = direction ou bouton
+ * EN: ---- Gamepad keywords: parameter 1 = gamepad, parameter 2 = direction or button */
 
 /* Bouton enfoncé (bPressed) ou relâché à l'instant : comparaison de l'état courant et de la lecture
- * précédente */
+ * précédente
+ * EN: Button just pressed (bPressed) or released: comparison of the current state and the previous
+ * read */
 static ubiU8 IPT_fn_bJoyButtonEdge(stDevice *p_stDevice, ubiU32 ulMask, ubiU8 bPressed)
 {
     ubiU8 bNow = (ulMask & p_stDevice->p_stState->ulButtons) == ulMask;
@@ -241,7 +270,7 @@ static ubiU8 IPT_fn_bJoyButtonEdge(stDevice *p_stDevice, ubiU32 ulMask, ubiU8 bP
     return ((ulMask & INO_fn_ulJoyPreviousButtons(p_stDevice, 1)) == ulMask) != bPressed;
 }
 
-/* Directions et boutons 12 à 43 */
+/* Directions et boutons 12 à 43 | EN: Directions and buttons 12 to 43 */
 static ubiU8 IPT_fn_bJoystickOrPadEdge(IPT_tdstKeyWordElement *p_stKeyWord, ubiU8 bPressed)
 {
     IPT_tdstKeyWordElement *p_stPad = p_stKeyWord + 1;
@@ -296,7 +325,7 @@ ubiU8 IPT_fn_bIsKeyWordValid_JoystickOrPadJustPressed(IPT_tdstKeyWordElement *p_
     return IPT_fn_bJoystickOrPadEdge(p_stKeyWord, 1);
 }
 
-/* Boutons 44 à 75 seulement */
+/* Boutons 44 à 75 seulement | EN: Buttons 44 to 75 only */
 static ubiU8 IPT_fn_bJoystickEdge(IPT_tdstKeyWordElement *p_stKeyWord, ubiU8 bPressed)
 {
     IPT_tdstKeyWordElement *p_stPad = p_stKeyWord + 1;
@@ -329,7 +358,8 @@ ubiU8 IPT_fn_bIsKeyWordValid_JoystickJustPressed(IPT_tdstKeyWordElement *p_stKey
     return IPT_fn_bJoystickEdge(p_stKeyWord, 1);
 }
 
-/* 0x139d60 : un bouton d'une manette au moins (emplacements 2 à 18) vient d'être enfoncé */
+/* 0x139d60 : un bouton d'une manette au moins (emplacements 2 à 18) vient d'être enfoncé
+ * EN: a button of at least one gamepad (slots 2 to 18) has just been pressed */
 ubiU8 IPT_fn_bAButtonPadJustPressed(void)
 {
     ubiS32 lSlot, lButton;
@@ -346,15 +376,17 @@ ubiU8 IPT_fn_bAButtonPadJustPressed(void)
     return 0;
 }
 
-/* ---- Clavier et noms des touches */
+/* ---- Clavier et noms des touches | EN: ---- Keyboard and key names */
 
-/* Touche enfoncée à la lecture courante et relâchée à la précédente */
+/* Touche enfoncée à la lecture courante et relâchée à la précédente
+ * EN: Key pressed on the current read and released on the previous one */
 static ubiU8 IPT_fn_bKeyJustPressed(INO_tdstKeyboardState *p_stKeyboard, ubiS32 lBuffer, ubiS32 lKey)
 {
     return p_stKeyboard->a2_256_ucKeys[lBuffer][lKey] != 0 && p_stKeyboard->a2_256_ucKeys[1 - lBuffer][lKey] == 0;
 }
 
-/* Nom d'une touche dans la table des noms (NULL si elle n'y est pas) */
+/* Nom d'une touche dans la table des noms (NULL si elle n'y est pas)
+ * EN: Name of a key in the name table (NULL if it is not there) */
 static IPT_tdstKeyName *IPT_fn_p_stFindKeyName(IPT_tdstKeyName *d_stNames, ubiU16 uwKey)
 {
     IPT_tdstKeyName *p_stName = d_stNames;
@@ -364,7 +396,8 @@ static IPT_tdstKeyName *IPT_fn_p_stFindKeyName(IPT_tdstKeyName *d_stNames, ubiU1
     return p_stName->uwKey == IPT_C_uwEndOfKeyNames ? NULL : p_stName;
 }
 
-/* 0x139e40 : une touche de la liste, qui a un nom, vient d'être enfoncée */
+/* 0x139e40 : une touche de la liste, qui a un nom, vient d'être enfoncée
+ * EN: a key of the list, which has a name, has just been pressed */
 ubiU8 IPT_fn_bAKeyJustPressed(void)
 {
     stDevice *p_stKeyboard = IPT_g_stInput.a_stSlot[IPT_C_lKeyboardSlot].hDevice;
@@ -380,7 +413,8 @@ ubiU8 IPT_fn_bAKeyJustPressed(void)
     return 0;
 }
 
-/* 0x13f060 : nom de la touche d'une action « touche » ou « touche avec modificateur » (NULL sinon) */
+/* 0x13f060 : nom de la touche d'une action « touche » ou « touche avec modificateur » (NULL sinon)
+ * EN: name of the key of a "key" or "key with modifier" action (NULL otherwise) */
 char *IPT_fn_szGetStringOf(IPT_tdstEntryElement *hEntry)
 {
     IPT_tdstKeyWordElement *d_stKeyWord = hEntry->d_stKeyWordElementArray;
@@ -400,7 +434,8 @@ char *IPT_fn_szGetStringOf(IPT_tdstEntryElement *hEntry)
     return NULL;
 }
 
-/* 0x1417a0 : touche QWERTY correspondant à une touche AZERTY (inchangée si absente de la table) */
+/* 0x1417a0 : touche QWERTY correspondant à une touche AZERTY (inchangée si absente de la table)
+ * EN: QWERTY key corresponding to an AZERTY key (unchanged if absent from the table) */
 ubiS16 IPT_fn_swConvertAZERTYtoQWERTY(ubiS16 swKey)
 {
     IPT_tdstKeyConversion *p_stConv = IPT_g_a_stAzertyToQwerty;
@@ -412,10 +447,12 @@ ubiS16 IPT_fn_swConvertAZERTYtoQWERTY(ubiS16 swKey)
     return p_stConv->swQwerty;
 }
 
-/* ---- Recherche et redéfinition des actions */
+/* ---- Recherche et redéfinition des actions | EN: ---- Search and redefinition of actions */
 
 /* 0x13f7a0 : dernière action nommée dont la combinaison est « touche swParam2 » (swKeyWord = touche) ou
- * « manette swParam1, bouton swParam2 » (swKeyWord = touche avec modificateur) */
+ * « manette swParam1, bouton swParam2 » (swKeyWord = touche avec modificateur)
+ * EN: last named action whose combination is "key swParam2" (swKeyWord = key) or
+ * "gamepad swParam1, button swParam2" (swKeyWord = key with modifier) */
 IPT_tdstEntryElement *IPT_fn_hSearchElementInOptionWithKeyWord(ubiS16 swKeyWord, ubiS16 swParam1, ubiS16 swParam2)
 {
     ubiU32 ulNb = IPT_g_stInput.ulNumberOfEntryElement;
@@ -443,7 +480,9 @@ IPT_tdstEntryElement *IPT_fn_hSearchElementInOptionWithKeyWord(ubiS16 swKeyWord,
 }
 
 /* Conflit avec l'action hOther qui utilise déjà la nouvelle valeur du paramètre lParam : 1 si la redéfinition
- * de hEntry (mots-clés d_stKeyWord) est acceptée */
+ * de hEntry (mots-clés d_stKeyWord) est acceptée
+ * EN: Conflict with action hOther which already uses the new value of parameter lParam: 1 if the redefinition
+ * of hEntry (keywords d_stKeyWord) is accepted */
 static ubiU8 IPT_fn_bResolveConflict(ubiU8 ucMode, IPT_tdstEntryElement *hEntry, IPT_tdstKeyWordElement *d_stKeyWord,
                                      IPT_tdstEntryElement *hOther, ubiS32 lParam)
 {
@@ -468,7 +507,9 @@ static ubiU8 IPT_fn_bResolveConflict(ubiU8 ucMode, IPT_tdstEntryElement *hEntry,
 }
 
 /* 0x13f270 : redéfinition interactive d'une action d'après la touche (ou le bouton) enfoncé à l'instant. 1 si
- * la saisie est terminée (nouvelle valeur prise, ou Échap) */
+ * la saisie est terminée (nouvelle valeur prise, ou Échap)
+ * EN: interactive redefinition of an action from the key (or button) just pressed. 1 if
+ * input is finished (new value taken, or Escape) */
 ubiU8 IPT_fn_bChangeIPTValue(IPT_tdstEntryElement *hEntry, ubiU8 ucMode)
 {
     stDevice *p_stKeyboardDevice = IPT_g_stInput.a_stSlot[IPT_C_lKeyboardSlot].hDevice;
@@ -488,7 +529,8 @@ ubiU8 IPT_fn_bChangeIPTValue(IPT_tdstEntryElement *hEntry, ubiU8 ucMode)
 
     swKeyWord = d_stKeyWord[0].uParam.swValue;
     if (swKeyWord == IPT_C_swKeyWordKeyPressed) {
-        /* nouvelle touche : la première de la liste enfoncée à l'instant, si elle a un nom */
+        /* nouvelle touche : la première de la liste enfoncée à l'instant, si elle a un nom
+         * EN: new key: the first of the list just pressed, if it has a name */
         IPT_tdstKeyToTest *p_stKey = IPT_g_a_stKeysToTest;
         while (p_stKey->swKey != -1 && !IPT_fn_bKeyJustPressed(p_stKeyboard, lBuffer, p_stKey->swKey))
             p_stKey++;
@@ -506,7 +548,8 @@ ubiU8 IPT_fn_bChangeIPTValue(IPT_tdstEntryElement *hEntry, ubiU8 ucMode)
         return 1;
     }
     if (swKeyWord == IPT_C_swKeyWordKeyWithModifier) {
-        /* nouveau bouton : le premier bouton de la manette (paramètre 1) enfoncé à l'instant */
+        /* nouveau bouton : le premier bouton de la manette (paramètre 1) enfoncé à l'instant
+         * EN: new button: the first button of the gamepad (parameter 1) just pressed */
         ubiS16 swPad = d_stKeyWord[1].uParam.swValue;
         stDevice *p_stPad = IPT_M_p_stSlotOfPad(swPad)->hDevice;
         ubiU32 ulButton;
@@ -532,9 +575,10 @@ ubiU8 IPT_fn_bChangeIPTValue(IPT_tdstEntryElement *hEntry, ubiU8 ucMode)
     return 0;
 }
 
-/* ---- Activation des actions */
+/* ---- Activation des actions | EN: ---- Action activation */
 
-/* Active une action (les deux actions verrouillées restent inactives) ; son état repart de « désactivée » */
+/* Active une action (les deux actions verrouillées restent inactives) ; son état repart de « désactivée »
+ * EN: Activates an action (the two locked actions stay inactive); its state restarts from "deactivated" */
 static void IPT_fn_vActivateOne(IPT_tdstEntryElement *hEntry, IPT_tdstEntryElement *d_stEntries)
 {
     if (hEntry == &d_stEntries[IPT_C_lFirstLockedEntry] || hEntry == &d_stEntries[IPT_C_lSecondLockedEntry]) {
@@ -552,7 +596,8 @@ void IPT_fn_vActivateEntryElement(IPT_tdstEntryElement *hEntry)
     IPT_fn_vActivateOne(hEntry, IPT_g_stInput.d_stEntryElementArray);
 }
 
-/* 0x13fc50 : le nombre d'actions est relu à chaque tour, pas le tableau */
+/* 0x13fc50 : le nombre d'actions est relu à chaque tour, pas le tableau
+ * EN: the number of actions is reread on each iteration, not the array */
 void IPT_fn_vDesactivateAllEntryElements(void)
 {
     IPT_tdstEntryElement *p_stEntry = IPT_g_stInput.d_stEntryElementArray;
@@ -566,7 +611,8 @@ void IPT_fn_vDesactivateAllEntryElements(void)
     }
 }
 
-/* 0x13fcd0 : le nombre d'actions et le tableau (pour les actions verrouillées) sont relus à chaque tour */
+/* 0x13fcd0 : le nombre d'actions et le tableau (pour les actions verrouillées) sont relus à chaque tour
+ * EN: the number of actions and the array (for the locked actions) are reread on each iteration */
 void IPT_fn_vActivateAllEntryElements(void)
 {
     IPT_tdstEntryElement *p_stEntry = IPT_g_stInput.d_stEntryElementArray;

@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """reach.py : fonctions atteignables du fragment Mac. Racines : vecteurs de transition et pointeurs vers le code
 dans la section de données (point d'entrée, initialiseurs, pointeurs de fonction, tables). Arêtes : bl directs,
-et pointeurs vers le code chargés par le TOC. Écrit build/reach.tsv (décalage, nom, atteint, nb d'appelants)."""
+et pointeurs vers le code chargés par le TOC. Écrit build/reach.tsv (décalage, nom, atteint, nb d'appelants).
+
+EN: reach.py: reachable functions of the Mac fragment. Roots: transition vectors and pointers to code in the data
+section (entry point, initializers, function pointers, tables). Edges: direct bl, and pointers to code loaded
+through the TOC. Writes build/reach.tsv (offset, name, reached, number of callers)."""
 import os, re, sys
 from collections import defaultdict
 sys.path.insert(0, os.path.dirname(__file__))
@@ -27,7 +31,7 @@ for o in starts:
             if t is not None and t != o:
                 edges[o].add(t); callers[t].add(o)
 roots = set()
-for off, (kind, val) in p.relocs.items():      # tout pointeur vers le code dans les données
+for off, (kind, val) in p.relocs.items():      # tout pointeur vers le code dans les données | EN: every pointer to code in the data
     if kind == 'code':
         t = owner(val)
         if t is not None and val == t:

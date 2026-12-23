@@ -1,6 +1,8 @@
 /*
  * proc_comport.c — procédures de l'IA : changements de comportement, clavier, lumière d'un personnage,
  * canaux d'animation, sauvegarde, tables d'objets, opérations sur les listes.
+ * EN: proc_comport.c — AI procedures: behavior changes, keyboard, a character's light, animation channels,
+ * saving, object tables, operations on lists.
  */
 #include "ai_fn2.h"
 
@@ -11,10 +13,11 @@
 #define AI_C_eProcChannelActivate 117
 #define AI_C_eProcChannelDeactivate 118
 #define AI_C_eProcSaveGame 116
-#define AI_C_ucEngineModeSaveGame 2           /* mode du moteur : sauvegarde (supposé) */
+#define AI_C_ucEngineModeSaveGame 2           /* mode du moteur : sauvegarde (supposé)
+                                               * EN: engine mode: save (assumed) */
 #define AI_C_ucProcedureReturnSaveGame 3
 #define AI_C_eProcTakeChannel 113
-#define AI_C_eProcTakeChannels 114            /* les n premiers canaux */
+#define AI_C_eProcTakeChannels 114            /* les n premiers canaux | EN: the first n channels */
 #define AI_C_eProcReleaseChannel 115
 #define AI_C_eProcReleaseAllChannels 238
 #define AI_C_uwAllChannels 0xffff
@@ -26,7 +29,8 @@
 #define AI_C_eProcListDiff 42
 #define AI_C_eProcListAdd 43
 
-/* 0x65a90 — change les comportements d'intelligence et de réflexe du super-objet courant */
+/* 0x65a90 — change les comportements d'intelligence et de réflexe du super-objet courant
+ * EN: changes the intelligence and reflex behaviors of the current superobject */
 tdstNodeInterpret *fn_p_stChangeMyComportIntelligenceAndReflexProcedure(HIE_tdstSuperObject *hSO,
                                                                        tdstNodeInterpret *p_stNode)
 {
@@ -52,7 +56,8 @@ tdstNodeInterpret *fn_p_stChangeMyComportIntelligenceAndReflexProcedure(HIE_tdst
     return p_stNode;
 }
 
-/* 0x65bd0 — change le comportement de réflexe du super-objet courant */
+/* 0x65bd0 — change le comportement de réflexe du super-objet courant
+ * EN: changes the reflex behavior of the current superobject */
 tdstNodeInterpret *fn_p_stChangeMyComportReflexProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -64,7 +69,8 @@ tdstNodeInterpret *fn_p_stChangeMyComportReflexProcedure(HIE_tdstSuperObject *hS
     return p_stNode;
 }
 
-/* 0x65cd0 — change le comportement d'intelligence du super-objet courant */
+/* 0x65cd0 — change le comportement d'intelligence du super-objet courant
+ * EN: changes the intelligence behavior of the current superobject */
 tdstNodeInterpret *fn_p_stChangeMyComportIntelligenceProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -76,7 +82,8 @@ tdstNodeInterpret *fn_p_stChangeMyComportIntelligenceProcedure(HIE_tdstSuperObje
     return p_stNode;
 }
 
-/* 0x65de0 — change le comportement de réflexe d'un acteur (arguments : acteur, comportement) */
+/* 0x65de0 — change le comportement de réflexe d'un acteur (arguments : acteur, comportement)
+ * EN: changes the reflex behavior of an actor (arguments: actor, behavior) */
 tdstNodeInterpret *fn_p_stChangeComportReflexProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -94,7 +101,9 @@ tdstNodeInterpret *fn_p_stChangeComportReflexProcedure(HIE_tdstSuperObject *hSO,
 }
 
 /* 0x65f20 — change le comportement d'intelligence d'un acteur (arguments : acteur, comportement ; acteur nul :
- * second argument évalué seulement) */
+ * second argument évalué seulement)
+ * EN: changes the intelligence behavior of an actor (arguments: actor, behavior; null actor: second argument
+ * only evaluated) */
 tdstNodeInterpret *fn_p_stChangeComportIntelligenceProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -114,7 +123,7 @@ tdstNodeInterpret *fn_p_stChangeComportIntelligenceProcedure(HIE_tdstSuperObject
     return p_stNode;
 }
 
-/* 0x66250 — active (69) ou désactive (68) une entrée du clavier */
+/* 0x66250 — active (69) ou désactive (68) une entrée du clavier | EN: enables (69) or disables (68) a keyboard entry */
 tdstNodeInterpret *fn_p_stKeyboardProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -129,14 +138,17 @@ tdstNodeInterpret *fn_p_stKeyboardProcedure(HIE_tdstSuperObject *hSO, tdstNodeIn
 }
 
 /* 0x66320 — lumière d'un acteur (119..129) : allumée, éteinte, couleur, distances, transparences, gyrophare,
- * pulsation, type ; sans lumière : arguments sautés */
+ * pulsation, type ; sans lumière : arguments sautés
+ * EN: light of an actor (119..129): on, off, color, distances, transparencies, rotating beacon, pulse, type;
+ * without a light: arguments skipped */
 tdstNodeInterpret *fn_p_stPersoLightProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
     ubiS32 eProcId = p_stNode[-1].lParam;
     HIE_tdstSuperObject *hPerso = AI_fn_hGetProcedurePerso(hSO, eProcId);
     tdstEngineObject *p_stObject = hPerso->ulTypeOfLinkedObject == HIE_C_ulActor ? M_hEngineObject(hPerso) : NULL;
-    void *p_stMSLight = p_stObject->h_MSLight;   /* (objet nul : lu à l'adresse 0x1c, comme l'original) */
+    void *p_stMSLight = p_stObject->h_MSLight;   /* (objet nul : lu à l'adresse 0x1c, comme l'original)
+                                                  * EN: (null object: read at address 0x1c, like the original) */
     GEO_tdstColor stColor = {0, 0, 0, 0};
     MTH_tdxReal xA;
     ubiU8 bOn;
@@ -191,7 +203,8 @@ tdstNodeInterpret *fn_p_stPersoLightProcedure(HIE_tdstSuperObject *hSO, tdstNode
     return p_stNode;
 }
 
-/* 0x66b40 — active (117) ou désactive (118) un canal d'animation */
+/* 0x66b40 — active (117) ou désactive (118) un canal d'animation
+ * EN: activates (117) or deactivates (118) an animation channel */
 tdstNodeInterpret *fn_p_stChangeActivationChannelProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -206,7 +219,7 @@ tdstNodeInterpret *fn_p_stChangeActivationChannelProcedure(HIE_tdstSuperObject *
     return p_stNode;
 }
 
-/* 0x66c60 — demande une sauvegarde (116) */
+/* 0x66c60 — demande une sauvegarde (116) | EN: requests a save (116) */
 tdstNodeInterpret *fn_p_stSaveGameProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     (void)hSO;
@@ -218,7 +231,9 @@ tdstNodeInterpret *fn_p_stSaveGameProcedure(HIE_tdstSuperObject *hSO, tdstNodeIn
 }
 
 /* 0x66d10 — prise de contrôle de canaux par l'IA : un canal (113), les n premiers (114), relâche d'un canal
- * (115) ou de tous (238, sans argument) */
+ * (115) ou de tous (238, sans argument)
+ * EN: AI takes control of channels: one channel (113), the first n (114), release of one channel (115) or of
+ * all (238, no argument) */
 tdstNodeInterpret *fn_p_stModuleControlProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -246,7 +261,8 @@ tdstNodeInterpret *fn_p_stModuleControlProcedure(HIE_tdstSuperObject *hSO, tdstN
 }
 
 /* 0x67150 — tables d'objets : échange de deux objets (108), réinitialisation (109, avec arrêt des
- * morphings), table courante (110) */
+ * morphings), table courante (110)
+ * EN: object tables: swap of two objects (108), reset (109, with morphings stopped), current table (110) */
 tdstNodeInterpret *fn_p_stLinkTableProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -277,7 +293,9 @@ tdstNodeInterpret *fn_p_stLinkTableProcedure(HIE_tdstSuperObject *hSO, tdstNodeI
 }
 
 /* 0x672b0 — opérations sur les listes : ajout (43 : liste 1 += liste 2), union (40), intersection (41),
- * différence (42) dans une troisième liste */
+ * différence (42) dans une troisième liste
+ * EN: operations on lists: add (43: list 1 += list 2), union (40), intersection (41), difference (42) into a
+ * third list */
 tdstNodeInterpret *fn_p_stListEnsembleProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -308,7 +326,7 @@ tdstNodeInterpret *fn_p_stListEnsembleProcedure(HIE_tdstSuperObject *hSO, tdstNo
     return p_stNode;
 }
 
-/* 0x67e00 — famille des données 3D */
+/* 0x67e00 — famille des données 3D | EN: 3D data family */
 void *fn_h3dDataGetFamily(tdst3dData *p_st3dData)
 {
     return p_st3dData->h_Family;

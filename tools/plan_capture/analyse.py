@@ -2,11 +2,16 @@
 """Pour chaque fonction de v9_reste.txt : remonte les appelants jusqu'aux déclencheurs. Écrit analyse.json.
 reach : « moteur » (atteinte depuis les racines du programme sans passer par une table de l'IA), « ia » (seulement
 par des fonctions des tables de l'IA utilisées par au moins un niveau), « ia-morte » (seulement par des entrées de
-l'IA qu'aucun niveau n'utilise), « mort » (aucun appelant atteignable)."""
+l'IA qu'aucun niveau n'utilise), « mort » (aucun appelant atteignable).
+
+EN: For each function of v9_reste.txt: goes up the callers to the triggers. Writes analyse.json.
+reach: "moteur" (reached from the program roots without going through an AI table), "ia" (only by functions of
+the AI tables used by at least one level), "ia-morte" (only by AI entries that no level uses), "mort" (no
+reachable caller)."""
 import glob, json, os, pickle, re, sys
 from collections import defaultdict, deque
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = '/Volumes/Crucial_X8/decomp/rayman3/recomp'
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))
 G = pickle.load(open(HERE + '/graph.pkl', 'rb'))
 name, direct, fptr, table, ai_ids = G['name'], G['direct'], G['fptr'], G['table'], G['ai_ids']
 for f, n in list(name.items()):
@@ -33,6 +38,7 @@ seen_ids = set(json.load(open(ROOT + '/build/ai_ids_seen.json')))
 seen_ids |= set(json.load(open(ROOT + '/build/ai_ids_seen_v7.json')))
 
 # types de champ et de variable de conception : usage non mesuré (supposé utilisé)
+# EN: field and design variable types: use not measured (assumed used)
 FT_USED = {'fieldtype:%d' % i for i in range(5)}
 
 
@@ -92,6 +98,7 @@ for o, cname, fname in targets:
     t = int(o, 16)
     cl = classify(t)
     # 1) frontière : appelants capturés les plus proches (remontée arrêtée aux fonctions capturées et à l'IA)
+    # EN: 1) frontier: closest captured callers (upward walk stopped at captured functions and at the AI)
     dist, parent = {t: 0}, {}
     q = deque([t])
     frontier, ai_anc = [], []
@@ -108,7 +115,7 @@ for o, cname, fname in targets:
             if c in dist:
                 continue
             if cl != 'moteur' and c in reach_eng and c not in ai_ids:
-                continue          # (ne remonte pas dans le moteur depuis du code propre à l'IA)
+                continue          # (ne remonte pas dans le moteur depuis du code propre à l'IA) | EN: (does not go up into the engine from AI-specific code)
             dist[c] = dist[f] + 1
             parent[c] = (f, k)
             q.append(c)

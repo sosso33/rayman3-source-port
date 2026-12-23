@@ -1,5 +1,6 @@
 /*
  * geo_normals_v7.c — normales des sommets déplacés d'un objet géométrique (code+0x18f4c0, vague 7).
+ * EN: geo_normals_v7.c — normals of the moved vertices of a geometric object (code+0x18f4c0, wave 7).
  */
 #include "geo_int.h"
 #include "../platform/r3_port.h"
@@ -10,16 +11,19 @@ MTH_tdxReal GEO_xComputeNormalWeightedBySurf(MTH3D_tdstVector *p_stNormal, MTH3D
 #define GEO_C_xZero 0.0f
 #define GEO_C_xOne 1.0f
 #define GEO_C_xHalf 0.5f
-#define GEO_C_lMaxMovedPoints 5000   /* taille du tableau de marques de l'original (pile) */
+#define GEO_C_lMaxMovedPoints 5000   /* taille du tableau de marques de l'original (pile)
+                                      * EN: size of the original's mark array (stack) */
 
-/* x vaut-il ±0 ? (test sur les bits) */
+/* x vaut-il ±0 ? (test sur les bits) | EN: is x ±0? (test on the bits) */
 static inline ACP_tdxBool GEO_M_bIsZeroBits(MTH_tdxReal x)
 {
     return (R3_FloatBits(x) & 0x7FFFFFFFu) == 0;
 }
 
 /* Facteur de normalisation en ligne de CodeWarrior : 1/racine(x) (estimation et deux itérations de Newton),
- * sauf pour 0 et 1 où le facteur vaut x. L'estimation du 7447A n'est pas reproduite (voir mat.c). */
+ * sauf pour 0 et 1 où le facteur vaut x. L'estimation du 7447A n'est pas reproduite (voir mat.c).
+ * EN: CodeWarrior inline normalization factor: 1/sqrt(x) (estimate and two Newton iterations), except for 0 and
+ * 1 where the factor is x. The 7447A estimate is not reproduced (see mat.c). */
 static MTH_tdxReal GEO_fn_xInvNormFactor(MTH_tdxReal xSq)
 {
     MTH_tdxReal xEst, xT, xHalfEst;
@@ -37,7 +41,7 @@ static MTH_tdxReal GEO_fn_xInvNormFactor(MTH_tdxReal xSq)
     return R3_FMA(xHalfEst, xT, xEst);
 }
 
-/* La face touche-t-elle un sommet déplacé ? */
+/* La face touche-t-elle un sommet déplacé ? | EN: Does the face touch a moved vertex? */
 static inline ACP_tdxBool GEO_M_bFaceMoved(const char *a_cMoved, GEO_tdstTripledIndex *p_stFace)
 {
     return a_cMoved[p_stFace->a3_xIndex[0]] != 0 || a_cMoved[p_stFace->a3_xIndex[1]] != 0
@@ -46,11 +50,15 @@ static inline ACP_tdxBool GEO_M_bFaceMoved(const char *a_cMoved, GEO_tdstTripled
 
 /* 0x18f4c0 : recalcule les normales des sommets des faces (éléments à triangles indexés) qui touchent un sommet
  * déplacé (a_cMoved[sommet] non nul) : normales de ces sommets remises à zéro, somme des normales des faces
- * (pondérées par leur surface), puis normalisation ; une somme nulle donne (0, 0, 1). */
+ * (pondérées par leur surface), puis normalisation ; une somme nulle donne (0, 0, 1).
+ * EN: recomputes the normals of the vertices of faces (indexed-triangle elements) that touch a moved vertex
+ * (a_cMoved[vertex] nonzero): normals of these vertices reset to zero, sum of the face normals (weighted by
+ * their area), then normalization; a zero sum gives (0, 0, 1). */
 void fn_vComputeMovedPointsObjectNormals(GEO_tdstGeometricObject *p_stObj, char *a_cMoved)
 {
     MTH3D_tdstVector *d_stNormals = p_stObj->d_stListOfPointsNormals;
-    char a_cReset[GEO_C_lMaxMovedPoints];   /* sommets dont la normale est recalculée */
+    char a_cReset[GEO_C_lMaxMovedPoints];   /* sommets dont la normale est recalculée
+                                             * EN: vertices whose normal is recomputed */
     GEO_tdstElementIndexedTriangles *p_stElement;
     GEO_tdstTripledIndex *p_stFace, *p_stEnd;
     MTH3D_tdstVector stNormal, *p_stN, *p_stNEnd;
@@ -63,7 +71,8 @@ void fn_vComputeMovedPointsObjectNormals(GEO_tdstGeometricObject *p_stObj, char 
         return;
     memset(a_cReset, 0, (ubiU32)(ubiS32)p_stObj->xNbPoints);
 
-    /* normales des sommets concernés remises à zéro (indices relus à chaque écriture) */
+    /* normales des sommets concernés remises à zéro (indices relus à chaque écriture)
+     * EN: normals of the concerned vertices reset to zero (indices reread at each write) */
     for (xElem = 0; xElem < p_stObj->xNbElements; xElem++) {
         if (p_stObj->d_xListOfElementsTypes[xElem] != GEO_C_xElementIndexedTriangles)
             continue;
@@ -84,7 +93,7 @@ void fn_vComputeMovedPointsObjectNormals(GEO_tdstGeometricObject *p_stObj, char 
         }
     }
 
-    /* somme des normales des faces */
+    /* somme des normales des faces | EN: sum of the face normals */
     for (xElem = 0; xElem < p_stObj->xNbElements; xElem++) {
         if (p_stObj->d_xListOfElementsTypes[xElem] != GEO_C_xElementIndexedTriangles)
             continue;
@@ -113,7 +122,8 @@ void fn_vComputeMovedPointsObjectNormals(GEO_tdstGeometricObject *p_stObj, char 
         }
     }
 
-    /* normalisation (pointeur de normales relu, comme l'original) */
+    /* normalisation (pointeur de normales relu, comme l'original)
+     * EN: normalization (normals pointer reread, like the original) */
     p_stN = p_stObj->d_stListOfPointsNormals;
     p_stNEnd = p_stN + p_stObj->xNbPoints;
     for (p_cReset = a_cReset; p_stN < p_stNEnd; p_stN++, p_cReset++) {

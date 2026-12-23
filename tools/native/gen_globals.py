@@ -16,6 +16,23 @@ tools/native/build.sh) :
     NULL avec un commentaire.
 Les définitions vont en fin de fichier hôte, dans un bloc `#ifdef R3_NATIVE` (invisible au banc, qui relie les
 globales aux données de l'original). Sans --apply : écrit build/native_globals/<fichier>.inc et le bilan.
+
+EN: gen_globals.py [--apply SRC] [--report]: native definitions of the global variables of the original.
+
+In the reference code, globals are only declared (`extern`): on the bench, each is linked to its address in
+the data section of the Mac fragment (src/*/globals.tsv). The native port must define them, with their initial
+value. For each undefined global of the native link (build/native_inventory.tsv, tools/native/build.sh):
+  - host file: a .c that declares it (the type is known there);
+  - type: read by clang (i386 layout = layout of the original, `-fdump-record-layouts-canonical` on a probe
+    structure `__typeof__(global)`), field by field;
+  - value: bytes of the data section (big-endian) decoded according to the type, field by field: the C
+    initializer is therefore correct in 64 bits too;
+  - relocated pointers: to code → the C function at the same offset (assembler alias, no prototype
+    conflict); to data → the global containing the target (+ offset), or a string literal; otherwise NULL
+    with a comment.
+The definitions go at the end of the host file, in an `#ifdef R3_NATIVE` block (invisible to the bench, which
+links the globals to the data of the original). Without --apply: writes build/native_globals/<fichier>.inc
+and the report.
 """
 import argparse
 import collections
@@ -48,8 +65,9 @@ class Ctx:
         self.relocs = self.pef.relocs
         import icall
         # vecteur de transition (données) -> fonction (code) : sous CFM, un pointeur de fonction désigne le vecteur
+        # EN: transition vector (data) -> function (code): under CFM, a function pointer designates the vector
         self.tv_code = {tv: code for code, tv in icall.original_tvs(self.pef).items()}
-        self.globs = {}                       # nom -> (décalage, taille)
+        self.globs = {}                       # nom -> (décalage, taille) | EN: name -> (offset, size)
         for f in glob.glob(os.path.join(src, "*", "*.tsv")):
             for line in open(f):
                 p = line.rstrip("\n").split("\t")
@@ -59,16 +77,18 @@ class Ctx:
                     except ValueError:
                         self.globs.setdefault(p[0], (int(p[1], 16), 0))
         self.by_off = sorted((o, s, n) for n, (o, s) in self.globs.items())
-        self.funcs = {}                       # décalage de code -> nom de base
+        self.funcs = {}                       # décalage de code -> nom de base | EN: code offset -> base name
         for line in open(os.path.join(ROOT, "build/functions.tsv")):
             p = line.split("\t")
             self.funcs.setdefault(int(p[0], 16), dt.base_name(p[2]))
-        self.defined_c = set()                # fonctions définies dans src/
+        self.defined_c = set()                # fonctions définies dans src/ | EN: functions defined in src/
         for f in glob.glob(os.path.join(src, "*", "*.c")):
             for m in re.finditer(r"^[A-Za-z_][\w \*]*?\b(\w+)\s*\([^;]*?\)\s*\{", open(f).read(), re.M):
                 self.defined_c.add(m.group(1))
         # décalage de code -> fonction écrite de même code (décalages du commentaire d'en-tête, comme
         # tools/native/gen_aliases.py : « /* 0x1752d0 0x175360 0x1753f0 — … */ »)
+        # EN: code offset -> written function with the same code (offsets of the header comment, like
+        # tools/native/gen_aliases.py: "/* 0x1752d0 0x175360 0x1753f0 — … */")
         self.same_code = {}
         pat = re.compile(r"/\*\s*((?:0x[0-9a-f]+(?:[ ,]|\n\s*\*\s*)*)+)[^*]*(?:\*(?!/)[^*]*)*\*/\s*\n"
                          r"(?:static\s+)?[A-Za-z_][\w \*]*?\b([A-Za-z_]\w*)\s*\([^;{]*\)\s*\{", re.S)
@@ -77,8 +97,8 @@ class Ctx:
                 if m.group(2) in self.defined_c:
                     for x in re.findall(r"0x[0-9a-f]+", m.group(1)):
                         self.same_code.setdefault(int(x, 16), m.group(2))
-        self.aliases = {}                     # nom C -> nom d'alias déclaré dans le bloc
-        self.anon = {}                        # tableaux anonymes du bloc : nom -> définition
+        self.aliases = {}                     # nom C -> nom d'alias déclaré dans le bloc | EN: C name -> alias name declared in the block
+        self.anon = {}                        # tableaux anonymes du bloc : nom -> définition | EN: anonymous arrays of the block: name -> definition
         self.problems = None
 
     def alias(self, sym):
@@ -106,7 +126,10 @@ class Ctx:
 
     def anon_array(self, target, pointee):
         """Données sans nom désignées par un pointeur (ex. gabarits d'en-têtes de fichiers) : tableau statique du
-        type pointé, jusqu'à la globale ou au mot relogé suivant (64 éléments au plus)."""
+        type pointé, jusqu'à la globale ou au mot relogé suivant (64 éléments au plus).
+
+        EN: Unnamed data designated by a pointer (e.g. file header templates): static array of the pointed type, up to
+        the global or the next relocated word (64 elements at most)."""
         base = pointee.replace("const ", "").strip()
         if base not in SCALARS:
             return None
@@ -135,7 +158,8 @@ class Ctx:
         return name
 
     def code_string(self, target):
-        """Chaîne constante de la section de code (tables de chaînes de CodeWarrior) : littéral C, ou None."""
+        """Chaîne constante de la section de code (tables de chaînes de CodeWarrior) : littéral C, ou None.
+        EN: Constant string of the code section (CodeWarrior string tables): C literal, or None."""
         code = self.pef.code
         if target <= 0 or target >= len(code):
             return None
@@ -148,7 +172,8 @@ class Ctx:
         return '"' + "".join(f"\\x{c:02x}" if c < 32 or c in (34, 92) or c > 126 else chr(c) for c in b) + '"'
 
     def pointer(self, off, ty="void *"):
-        """Expression C d'un mot de 32 bits relogé (ou non) à off dans les données ; ty : type C du champ."""
+        """Expression C d'un mot de 32 bits relogé (ou non) à off dans les données ; ty : type C du champ.
+        EN: C expression of a relocated (or not) 32-bit word at off in the data; ty: C type of the field."""
         word = struct.unpack(">I", self.data[off:off + 4])[0]
         r = self.relocs.get(off)
         if r is None:
@@ -189,16 +214,20 @@ class Ctx:
             return f"0 /* données+{target:#x} : cible sans nom */"
         if kind == "import" and isinstance(r[1], str):
             # donnée ou fonction d'une bibliothèque du portage Mac lue par son entrée du TOC (_ftype,
+            # EN: data or function of a library of the Mac port read through its TOC entry (_ftype,
             # CString::smDefaultTextEncoding, destructeurs importés…) : fournie en natif par port/ sous le nom
             # R3_IMP_<nom de l'import> (port/imports_data.c)
+            # EN: R3_IMP_<import name> (port/imports_data.c)
             return f"(void *){self.alias('R3_IMP_' + re.sub(r'[^A-Za-z0-9_]', '_', r[1]))}"
         return f"0 /* import {r} */"
 
 
 # --- disposition des types (clang) -------------------------------------------------------------------------------
+# EN: --- type layout (clang) -----------------------------------------------------------------------------------------
 
 def parse_layouts(text):
-    """Records : nom -> (taille, [(profondeur, décalage, type, nom)])."""
+    """Records : nom -> (taille, [(profondeur, décalage, type, nom)]).
+    EN: Records: name -> (size, [(depth, offset, type, name)])."""
     recs = {}
     for block in text.split("*** Dumping AST Record Layout")[1:]:
         lines = [l for l in block.splitlines() if "|" in l]
@@ -215,7 +244,7 @@ def parse_layouts(text):
             depth = (len(right) - len(right.lstrip(" "))) // 2
             off = left.strip()
             if ":" in off:
-                fields.append((depth, None, right.strip(), ""))      # champ de bits
+                fields.append((depth, None, right.strip(), ""))      # champ de bits | EN: bit field
                 continue
             body = right.strip()
             mm = re.match(r"(.*?)\s*(\w+)$", body)
@@ -246,7 +275,7 @@ class Typer:
 
 
 def split_array(ty):
-    """« T[3][4] » -> (« T[4] », 3) ; sinon None."""
+    """« T[3][4] » -> (« T[4] », 3) ; sinon None. | EN: "T[3][4]" -> ("T[4]", 3); otherwise None."""
     m = re.match(r"(.*?)\[(\d+)\]((?:\[\d+\])*)$", ty.strip())
     if not m:
         return None
@@ -293,6 +322,7 @@ def init_of(ctx, typer, ty, off, problems):
         size, fields = typer.recs[t]
         if t.startswith("union "):
             # premier membre seulement ; signale des octets non nuls au-delà
+            # EN: first member only; reports non-null bytes beyond
             first = next((f for f in fields if f[0] == 1), None)
             if first is None:
                 return "{0}"
@@ -316,6 +346,7 @@ def init_of(ctx, typer, ty, off, problems):
 
 
 # --- hôtes et déclarations ---------------------------------------------------------------------------------------
+# EN: --- hosts and declarations --------------------------------------------------------------------------------------
 
 def find_hosts(src, names):
     files = {f: open(f).read() for f in glob.glob(os.path.join(src, "*", "*.[ch]"))}
@@ -336,6 +367,7 @@ def find_hosts(src, names):
         cs = [c for c in cands if c[0].endswith(".c")]
         if not cs and cands:
             # déclarée dans un en-tête seulement : un .c du même dossier qui l'inclut
+            # EN: declared in a header only: a .c of the same folder that includes it
             h = cands[0][0]
             hb = os.path.basename(h)
             inc = [f for f in files if f.endswith(".c") and f'"{hb}"' in files[f] or f.endswith(".c") and
@@ -344,6 +376,8 @@ def find_hosts(src, names):
             cs = [((same or inc or [None])[0], cands[0][1])] if (same or inc) else []
         if cs:
             # de préférence un fichier du dossier qui enregistre la globale (son globals.tsv) : le type y est complet
+            # EN: preferably a file of the folder that registers the global (its globals.tsv): the type is complete
+            # there
             home = tsv_dir.get(n)
             cs.sort(key=lambda c: (os.path.dirname(c[0]) != home, c[0]))
             decl[n] = cs[0]
@@ -359,11 +393,13 @@ def main():
     ctx = Ctx(o.src)
     names = [l.split("\t")[1] for l in open(o.names) if l.startswith("globale\t")]
     # globales déjà générées (blocs R3_NATIVE existants) : gardées, sinon une nouvelle passe les retirerait
+    # EN: already generated globals (existing R3_NATIVE blocks): kept, otherwise a new pass would remove them
     for f in glob.glob(os.path.join(o.src, "*", "*.c")):
         t = open(f).read()
         i = t.find(BEGIN)
         if i >= 0:
             # chaque définition finit par « /* données+0x… */ » : la globale se retrouve par son décalage
+            # EN: each definition ends with "/* données+0x… */": the global is found again by its offset
             by_off = collections.defaultdict(list)
             for n_, (o_, _s) in ctx.globs.items():
                 by_off[o_].append(n_)
@@ -378,6 +414,7 @@ def main():
         by_host[h].append((n, d))
     if o.apply:
         # blocs générés retirés partout d'abord : une globale peut changer de fichier hôte d'une passe à l'autre
+        # EN: generated blocks removed everywhere first: a global may change host file from one pass to the next
         for f in glob.glob(os.path.join(o.src, "*", "*.c")):
             t = open(f).read()
             i = t.find(BEGIN)
@@ -394,6 +431,7 @@ def main():
         for n, d in items:
             is_arr = re.search(r"\b" + re.escape(n) + r"\s*\[", d) is not None
             # sizeof force le calcul de la disposition (sinon -fsyntax-only ne la vide pas)
+            # EN: sizeof forces the computation of the layout (otherwise -fsyntax-only does not dump it)
             lines.append(f"struct r3p_{n} {{ __typeof__({n}{'[0]' if is_arr else ''}) v; }};"
                          f" int r3s_{n} = sizeof(struct r3p_{n});")
         open(probe, "w").write("\n".join(lines) + "\n")
@@ -421,6 +459,8 @@ def main():
                 dims = dims.replace("[]", f"[{count}]", 1)
             full_ty = vty + "".join(re.findall(r"\[[^\]]*\]", dims)) if is_arr else vty
             # le type de la définition reprend la déclaration (sans « extern »), avec la taille si elle manquait
+            # EN: the type of the definition takes up the declaration (without "extern"), with the size if it was
+            # missing
             decl_txt = re.sub(r"^extern\s+", "", d).rstrip(";")
             decl_txt = re.sub(r"\b" + re.escape(n) + r"\s*\[\]", f"{n}[{dims[1:dims.index(']')]}]", decl_txt) \
                 if is_arr and "[]" in decl_txt else decl_txt
@@ -432,10 +472,15 @@ def main():
                 else:
                     # taille donnée par une macro (ex. [GAM_C_lNbBlockChecks]) : nombre d'éléments d'après la taille
                     # enregistrée (registre, en octets 32 bits ; même élément en 32 et 64 bits pour les scalaires)
+                    # EN: size given by a macro (e.g. [GAM_C_lNbBlockChecks]): number of elements from the registered
+                    # size (registry,
+                    # in 32-bit bytes; same element in 32 and 64 bits for scalars)
                     count = max(1, size // esz) if size else 1
                 if "[]" in d:
                     # taille inconnue dans le C : celle du registre est une borne ; on s'arrête au premier élément
                     # dont les octets ne collent pas au type (pointeur relogé dans un champ entier)
+                    # EN: size unknown in the C: that of the registry is a bound; stop at the first element
+                    # whose bytes do not fit the type (relocated pointer in an integer field)
                     for k in range(count):
                         pk = []
                         ctx.problems = pk
@@ -444,6 +489,8 @@ def main():
                             if k == 0:
                                 # le premier élément déjà ne colle pas : vue C à revoir ; taille du registre gardée,
                                 # valeur initiale NON reprise (zéros)
+                                # EN: already the first element does not fit: C view to review; registry size kept,
+                                # initial value NOT taken (zeros)
                                 problems.append(f"tableau de taille inconnue : vue C incompatible dès le premier "
                                                 f"élément, {count} éléments à zéro (VALEUR NON REPRISE)")
                                 count = -count
@@ -468,6 +515,7 @@ def main():
             init = "" if val in ("{0}", "0") else f" = {val}"
             defs.append(f"{decl_txt}{init};   /* données+{off:#x} */")
         # R3_ASM_NAME : préfixe des symboles C de la plate-forme (« _ » sous Mach-O, rien sous ELF)
+        # EN: R3_ASM_NAME: prefix of the platform's C symbols ("_" under Mach-O, nothing under ELF)
         alias_lines = ['#ifndef R3_ASM_NAME', '#ifdef __APPLE__', '#define R3_ASM_NAME(s) "_" s', '#else',
                        '#define R3_ASM_NAME(s) s', '#endif', '#endif']
         alias_lines += [f'extern char {a}[] __asm__(R3_ASM_NAME("{s}"));' for a, s in sorted(ctx.aliases.items())]

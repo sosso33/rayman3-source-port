@@ -5,18 +5,28 @@
  * Les fonctions d'allocation, d'initialisation, de désinitialisation et de libération de ces blocs vérifient
  * d'abord l'objet moteur (erreur 14 s'il est nul) puis le bloc (erreur 15 s'il manque, 13 s'il existe déjà à
  * l'allocation).
+ *
+ * EN: ms.c — "MS" blocks of the engine object: path (MSWay), light (MSLight), sound (MSSound), microphone
+ * (tdstMicro), and insertion of characters into the lists of their sector.
+ *
+ * The allocation, initialization, deinitialization and release functions of these blocks first check
+ * the engine object (error 14 if null) then the block (error 15 if missing, 13 if it already exists at
+ * allocation).
  */
 #include "ai_engine.h"
 #include "../platform/r3_port.h"
 
 
-#define C_uwSaiFlags 50                       /* drapeaux passés à SAI (sauvegarde des valeurs au réinit) */
+#define C_uwSaiFlags 50                       /* drapeaux passés à SAI (sauvegarde des valeurs au réinit)
+                                               * EN: flags passed to SAI (saving of the values on reinit) */
 #define C_lMSWayNoIndex (-1)
-#define C_lLightTypeCone 3                    /* (supposé : lumière de type spot) */
+#define C_lLightTypeCone 3                    /* (supposé : lumière de type spot) | EN: (assumed: spot-type light) */
 #define C_xRLIBlendPercentScale 100.0f
-#define C_xMicroCoordinateScale 65536.0f      /* coordonnées du micro rendues en 16.16 */
+#define C_xMicroCoordinateScale 65536.0f      /* coordonnées du micro rendues en 16.16
+                                               * EN: microphone coordinates returned in 16.16 */
 
-/* Ancre de la liste des micros actifs (GAM_g_stMicroList) et ses maillons (20 octets) */
+/* Ancre de la liste des micros actifs (GAM_g_stMicroList) et ses maillons (20 octets)
+ * EN: Anchor of the list of active microphones (GAM_g_stMicroList) and its links (20 bytes) */
 typedef struct tdstMicroNode tdstMicroNode;
 typedef struct tdstMicroList {
     tdstMicroNode *hFirstElement;             /* +0x00 */
@@ -28,8 +38,9 @@ struct tdstMicroNode {
     tdstMicroNode *hNextBrother;              /* +0x00 */
     tdstMicroNode *hPrevBrother;              /* +0x04 */
     tdstMicroList *hFather;                   /* +0x08 */
-    ubiS32 lMicroSound;                       /* +0x0c micro du module son */
-    tdstEngineObject *p_stObject;             /* +0x10 personnage qui porte le micro */
+    ubiS32 lMicroSound;                       /* +0x0c micro du module son | EN: +0x0c microphone of the sound module */
+    tdstEngineObject *p_stObject;             /* +0x10 personnage qui porte le micro
+                                               * EN: +0x10 character carrying the microphone */
 };
 
 
@@ -68,10 +79,14 @@ void fn_vPushAllocModeAccordingToEngineObject(tdstEngineObject *p_stObject);
 
 /* ====================================================================================================== */
 /* Chemin (MSWay) : graphe de points de passage parcouru dans l'ordre ; l'indice 0 est le DERNIER nœud de la
- * liste du graphe (les nœuds sont comptés depuis la fin). */
+ * liste du graphe (les nœuds sont comptés depuis la fin).
+ * EN: Path (MSWay): graph of waypoints traversed in order; index 0 is the LAST node of the graph's
+ * list (nodes are counted from the end). */
 
 /* Ramène l'indice dans [0, lNb[ pour un chemin circulaire (diviseur nul : indice inchangé, le résultat est alors
- * rejeté par les contrôles qui suivent dans tous les appelants) */
+ * rejeté par les contrôles qui suivent dans tous les appelants)
+ * EN: Brings the index back into [0, lNb[ for a circular path (zero divisor: index unchanged, the result is then
+ * rejected by the checks that follow in all callers) */
 static ubiS32 MSWay_fn_lWrapIndex(ubiS32 lIndex, ubiS32 lNb)
 {
     if (lNb == 0)
@@ -114,7 +129,8 @@ ubiS32 MSWay_fn_lGetNumberWayPointInPath(tdstMSWay *p_stMSWay)
     return p_stMSWay->m_hPath->lNumberOfElements;
 }
 
-/* 0x1875a0 — fixe le point courant (ramené dans le chemin) ; rend l'indice retenu */
+/* 0x1875a0 — fixe le point courant (ramené dans le chemin) ; rend l'indice retenu
+ * EN: sets the current point (brought back into the path); returns the index retained */
 ubiS32 MSWay_fn_lSetCurrentIndexInPath(tdstMSWay *p_stMSWay, ubiS32 lIndex)
 {
     ubiS32 lNb;
@@ -135,7 +151,8 @@ ubiS32 MSWay_fn_lSetCurrentIndexInPath(tdstMSWay *p_stMSWay, ubiS32 lIndex)
     return lIndex;
 }
 
-/* 0x187410 — avance le point courant de iIncrement ; -1 si l'on sort d'un chemin non circulaire */
+/* 0x187410 — avance le point courant de iIncrement ; -1 si l'on sort d'un chemin non circulaire
+ * EN: advances the current point by iIncrement; -1 if it leaves a non-circular path */
 ubiS32 MSWay_fn_lIncrementCurrentIndexInPath(tdstMSWay *p_stMSWay, int iIncrement)
 {
     ubiS32 lNb;
@@ -157,7 +174,8 @@ ubiS32 MSWay_fn_lIncrementCurrentIndexInPath(tdstMSWay *p_stMSWay, int iIncremen
     return lNew;
 }
 
-/* 0x187300 — point de passage d'indice iIndex (nul hors du chemin) */
+/* 0x187300 — point de passage d'indice iIndex (nul hors du chemin)
+ * EN: waypoint of index iIndex (null outside the path) */
 WP_tdstWayPoint *MSWay_fn_hGetWayPointOfPath(tdstMSWay *p_stMSWay, int iIndex)
 {
     WP_tdstGraph *hPath;
@@ -181,7 +199,8 @@ WP_tdstWayPoint *MSWay_fn_hGetWayPointOfPath(tdstMSWay *p_stMSWay, int iIndex)
     return hNode->m_hWayPoint;
 }
 
-/* 0x1874f0 — indice d'un point de passage dans le chemin (-1 s'il n'y est pas) */
+/* 0x1874f0 — indice d'un point de passage dans le chemin (-1 s'il n'y est pas)
+ * EN: index of a waypoint in the path (-1 if not in it) */
 ubiS32 MSWay_fn_lLookForWPInMSWay(tdstMSWay *p_stMSWay, WP_tdstWayPoint *hWayPoint)
 {
     WP_tdstGraph *hPath;
@@ -196,7 +215,8 @@ ubiS32 MSWay_fn_lLookForWPInMSWay(tdstMSWay *p_stMSWay, WP_tdstWayPoint *hWayPoi
     return C_lMSWayNoIndex;
 }
 
-/* Arc entre le point iIndex et le suivant : rend vrai et les deux points s'ils existent */
+/* Arc entre le point iIndex et le suivant : rend vrai et les deux points s'ils existent
+ * EN: Arc between point iIndex and the next: returns true and the two points if they exist */
 static ubiU8 MSWay_fn_bGetArcOfPath(tdstMSWay *p_stMSWay, int iIndex, WP_tdstWayPoint **p_hFrom,
                                     WP_tdstWayPoint **p_hTo)
 {
@@ -214,7 +234,8 @@ static ubiU8 MSWay_fn_bGetArcOfPath(tdstMSWay *p_stMSWay, int iIndex, WP_tdstWay
     return *p_hTo != NULL;
 }
 
-/* 0x1871e0 — capacités de l'arc vers le point suivant (0 si pas d'arc) */
+/* 0x1871e0 — capacités de l'arc vers le point suivant (0 si pas d'arc)
+ * EN: abilities of the arc to the next point (0 if no arc) */
 ubiU32 MSWay_fn_ulGetCapsForNextWayPointOfPath(tdstMSWay *p_stMSWay, int iIndex)
 {
     WP_tdstWayPoint *hFrom;
@@ -240,7 +261,8 @@ ubiS32 MSWay_fn_lChangeCapsForNextWayPointOfPath(tdstMSWay *p_stMSWay, int iInde
     return WPG_fn_lChangeLinkCapabilities(p_stMSWay->m_hPath, hFrom, hTo, ulCapabilities, lMode);
 }
 
-/* 0x186fb0 — poids de l'arc vers le point suivant (0 si pas d'arc) */
+/* 0x186fb0 — poids de l'arc vers le point suivant (0 si pas d'arc)
+ * EN: weight of the arc to the next point (0 if no arc) */
 ubiS32 MSWay_fn_lGetWeightForNextWayPointOfPath(tdstMSWay *p_stMSWay, int iIndex)
 {
     WP_tdstWayPoint *hFrom;
@@ -265,7 +287,7 @@ ubiS32 MSWay_fn_lChangeWeightForNextWayPointOfPath(tdstMSWay *p_stMSWay, int iIn
     return WPG_fn_lChangeLinkWeight(p_stMSWay->m_hPath, hFrom, hTo, lWeight);
 }
 
-/* 0x187810 — remplace le chemin (l'ancien graphe est détruit) */
+/* 0x187810 — remplace le chemin (l'ancien graphe est détruit) | EN: replaces the path (the old graph is destroyed) */
 void MSWay_fn_vSetPath(tdstMSWay *p_stMSWay, WP_tdstGraph *hPath, char bIsCircular)
 {
     if (p_stMSWay == NULL || hPath == NULL)
@@ -277,7 +299,8 @@ void MSWay_fn_vSetPath(tdstMSWay *p_stMSWay, WP_tdstGraph *hPath, char bIsCircul
     p_stMSWay->m_bIsCircular = bIsCircular;
 }
 
-/* 0x1878d0 — oublie le chemin (graphe détruit si la désallocation est permise) */
+/* 0x1878d0 — oublie le chemin (graphe détruit si la désallocation est permise)
+ * EN: forgets the path (graph destroyed if deallocation is allowed) */
 void MSWay_fn_vDesinitPath(tdstMSWay *p_stMSWay)
 {
     if (p_stMSWay == NULL)
@@ -302,7 +325,8 @@ void fn_vMSWayDesinit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
     MSWay_fn_vDesinitPath(p_stMSWay);
 }
 
-/* 0x187bc0 — même effet que la désinitialisation, dans le mode d'allocation du personnage */
+/* 0x187bc0 — même effet que la désinitialisation, dans le mode d'allocation du personnage
+ * EN: same effect as deinitialization, in the character's allocation mode */
 void fn_vMSWayInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
 {
     tdstMSWay *p_stMSWay;
@@ -329,7 +353,7 @@ void fn_vMSWayAlloc(tdstEngineObject *p_stObject)
 }
 
 /* ====================================================================================================== */
-/* Lumière (MSLight) */
+/* Lumière (MSLight) | EN: Light (MSLight) */
 
 /* 0x185580 */
 ubiU8 fn_bMSLightGetPulse(tdstMSLight *p_stMSLight)
@@ -394,7 +418,7 @@ SECT_tdstListOfDNMLights *fn_hMSLightGetLightNodeInSector(tdstMSLight *p_stMSLig
     return p_stMSLight->hLightInSector;
 }
 
-/* 0x185ac0 — lumière allumée ? (octet de poids faible de l'état GLI) */
+/* 0x185ac0 — lumière allumée ? (octet de poids faible de l'état GLI) | EN: light on? (low byte of the GLI state) */
 ubiU8 fn_ucMSLightGetOnOff(tdstMSLight *p_stMSLight)
 {
     ubiS32 lOnOff;
@@ -434,7 +458,8 @@ void fn_vMSLightSetColorRGBA(tdstMSLight *p_stMSLight, MTH_tdxReal xR, MTH_tdxRe
     GLI_xSetLightColor(p_stMSLight->p_stLight, &stColor);
 }
 
-/* 0x185950 — change le petit angle du cône (le grand est conservé) */
+/* 0x185950 — change le petit angle du cône (le grand est conservé)
+ * EN: changes the small angle of the cone (the large one is kept) */
 void fn_vMSLightSetLittleAlpha(tdstMSLight *p_stMSLight, MTH_tdxReal xLittleAlpha)
 {
     MTH_tdxReal xOldLittle;
@@ -444,7 +469,8 @@ void fn_vMSLightSetLittleAlpha(tdstMSLight *p_stMSLight, MTH_tdxReal xLittleAlph
     GLI_vSetLightAlphas(p_stMSLight->p_stLight, xLittleAlpha, xBig);
 }
 
-/* 0x1858c0 — change le grand angle du cône (le petit est conservé) */
+/* 0x1858c0 — change le grand angle du cône (le petit est conservé)
+ * EN: changes the large angle of the cone (the small one is kept) */
 void fn_vMSLightSetBigAlpha(tdstMSLight *p_stMSLight, MTH_tdxReal xBigAlpha)
 {
     MTH_tdxReal xLittle;
@@ -454,7 +480,8 @@ void fn_vMSLightSetBigAlpha(tdstMSLight *p_stMSLight, MTH_tdxReal xBigAlpha)
     GLI_vSetLightAlphas(p_stMSLight->p_stLight, xLittle, xBigAlpha);
 }
 
-/* 0x184d10 — paramètres d'éclairage précalculé (RLI) : nombre, premier, second, pourcentage de mélange */
+/* 0x184d10 — paramètres d'éclairage précalculé (RLI) : nombre, premier, second, pourcentage de mélange
+ * EN: precomputed lighting parameters (RLI): count, first, second, blend percentage */
 void fn_vMSLightSetRLIParameter(tdstMSLight *p_stMSLight, ubiS32 lNbRLI, ubiS32 lFirst, ubiS32 lSecond,
                                 ubiS32 lBlendPercent)
 {
@@ -466,7 +493,8 @@ void fn_vMSLightSetRLIParameter(tdstMSLight *p_stMSLight, ubiS32 lNbRLI, ubiS32 
     p_stMSLight->xBlendPercent = (MTH_tdxReal)(ubiU8)lBlendPercent;
 }
 
-/* 0x184d90 — paramètres RLI de la lumière d'un personnage ; rend le nombre de RLI (0 sans lumière) */
+/* 0x184d90 — paramètres RLI de la lumière d'un personnage ; rend le nombre de RLI (0 sans lumière)
+ * EN: RLI parameters of a character's light; returns the number of RLIs (0 without a light) */
 ubiU8 fn_ucGetNumberOfRLIFromCharacter(HIE_tdstSuperObject *hSO, ubiU8 *p_ucFirst, ubiU8 *p_ucSecond,
                                        MTH_tdxReal *p_xBlend)
 {
@@ -489,7 +517,8 @@ void fn_vLightDesinit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
     fn_vCheckBlock(p_stObject, (void *const *)&p_stObject->h_MSLight);
 }
 
-/* Valeurs de la lumière sauvegardées (SAI) pour la réinitialisation */
+/* Valeurs de la lumière sauvegardées (SAI) pour la réinitialisation
+ * EN: Light values saved (SAI) for reinitialization */
 static void fn_vMSLightInsertInSaiTables(tdstMSLight *p_stMSLight)
 {
     GLI_vStoreLightForInit(p_stMSLight->p_stLight, C_uwSaiFlags);
@@ -505,7 +534,8 @@ static void fn_vMSLightInsertInSaiTables(tdstMSLight *p_stMSLight)
     SAI_fn_bInsertMTHRealInTable(&p_stMSLight->xGiroAngle, C_uwSaiFlags);
 }
 
-/* 0x186000 — retire les valeurs de la lumière des tables de sauvegarde */
+/* 0x186000 — retire les valeurs de la lumière des tables de sauvegarde
+ * EN: removes the light values from the save tables */
 void fn_vLightFree(tdstEngineObject *p_stObject)
 {
     tdstMSLight *p_stMSLight;
@@ -525,7 +555,8 @@ void fn_vLightFree(tdstEngineObject *p_stObject)
     SAI_fn_bRemoveValueFromTable(&p_stMSLight->xGiroAngle, C_uwSaiFlags);
 }
 
-/* 0x186160 — crée le bloc lumière : lumière GLI de type 1, maillon de secteur, valeurs sauvegardées */
+/* 0x186160 — crée le bloc lumière : lumière GLI de type 1, maillon de secteur, valeurs sauvegardées
+ * EN: creates the light block: GLI light of type 1, sector link, saved values */
 void fn_vLightAlloc(tdstEngineObject *p_stObject)
 {
     tdstMSLight *p_stMSLight;
@@ -543,9 +574,10 @@ void fn_vLightAlloc(tdstEngineObject *p_stObject)
 }
 
 /* ====================================================================================================== */
-/* Son (MSSound) */
+/* Son (MSSound) | EN: Sound (MSSound) */
 
-/* 0x186800 0x18d910 0x182710 0x1b81e0 — deuxième mot de la structure (code partagé par d'autres accesseurs) */
+/* 0x186800 0x18d910 0x182710 0x1b81e0 — deuxième mot de la structure (code partagé par d'autres accesseurs)
+ * EN: second word of the structure (code shared by other accessors) */
 ubiS32 fn_xMSSoundGetBackGroundDistance(tdstMSSound *p_stMSSound)
 {
     return p_stMSSound->lBackGroundDistance;
@@ -576,7 +608,7 @@ void fn_vMSSoundDesinit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
     fn_vCheckBlock(p_stObject, (void *const *)&p_stObject->h_MSSound);
 }
 
-/* Valeurs du son sauvegardées (SAI) pour la réinitialisation */
+/* Valeurs du son sauvegardées (SAI) pour la réinitialisation | EN: Sound values saved (SAI) for reinitialization */
 static void fn_vMSSoundInsertInSaiTables(tdstMSSound *p_stMSSound)
 {
     SAI_fn_bInsertLongInTable(&p_stMSSound->lSaturationDistance, C_uwSaiFlags);
@@ -584,7 +616,8 @@ static void fn_vMSSoundInsertInSaiTables(tdstMSSound *p_stMSSound)
     SAI_fn_bInsertCharInTable(&p_stMSSound->ucRollOffFlag, C_uwSaiFlags);
 }
 
-/* 0x186a70 — à la première initialisation (eObjectInit 1) : valeurs sauvegardées, pas de personnage mécanique */
+/* 0x186a70 — à la première initialisation (eObjectInit 1) : valeurs sauvegardées, pas de personnage mécanique
+ * EN: on the first initialization (eObjectInit 1): saved values, no mechanical character */
 void fn_vMSSoundInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
 {
     fn_vCheckBlock(p_stObject, (void *const *)&p_stObject->h_MSSound);
@@ -620,9 +653,10 @@ void fn_vMSSoundAlloc(tdstEngineObject *p_stObject)
 }
 
 /* ====================================================================================================== */
-/* Micros */
+/* Micros | EN: Microphones */
 
-/* Retire un maillon de sa liste (LST2) et remet ses liens à zéro */
+/* Retire un maillon de sa liste (LST2) et remet ses liens à zéro
+ * EN: Removes a link from its list (LST2) and resets its links to zero */
 static void fn_vMicroNodeIsolate(tdstMicroNode *hNode)
 {
     tdstMicroList *hList;
@@ -641,7 +675,8 @@ static void fn_vMicroNodeIsolate(tdstMicroNode *hNode)
     }
 }
 
-/* Personnage dont le micro a le numéro de son lMicro (nul si aucun) */
+/* Personnage dont le micro a le numéro de son lMicro (nul si aucun)
+ * EN: Character whose microphone has sound number lMicro (null if none) */
 static tdstEngineObject *fn_p_stFindMicroObject(ubiS32 lMicro)
 {
     tdstMicroNode *hNode;
@@ -652,7 +687,8 @@ static tdstEngineObject *fn_p_stFindMicroObject(ubiS32 lMicro)
     return NULL;
 }
 
-/* 0x1835e0 — ajoute un micro au personnage (en fin de liste) */
+/* 0x1835e0 — ajoute un micro au personnage (en fin de liste)
+ * EN: adds a microphone to the character (at the end of the list) */
 void fn_vAddMicro(tdstEngineObject *p_stObject)
 {
     tdstMicroList *hList = &GAM_g_stMicroList;
@@ -679,7 +715,8 @@ void fn_vAddMicro(tdstEngineObject *p_stObject)
     p_stObject->h_Micro->bIsActive = 1;
 }
 
-/* 0x1834b0 — enlève le micro du personnage (le dernier trouvé ; le maillon n'est pas libéré) */
+/* 0x1834b0 — enlève le micro du personnage (le dernier trouvé ; le maillon n'est pas libéré)
+ * EN: removes the character's microphone (the last one found; the link is not freed) */
 void fn_vDeleteMicro(tdstEngineObject *p_stObject)
 {
     tdstMicroNode *hFound = NULL;
@@ -698,7 +735,7 @@ void fn_vDeleteMicro(tdstEngineObject *p_stObject)
     p_stObject->h_Micro->bIsActive = 0;
 }
 
-/* 0x183370 — enlève tous les micros */
+/* 0x183370 — enlève tous les micros | EN: removes all microphones */
 void fn_vRemoveAllMicros(void)
 {
     tdstMicroList *hList = &GAM_g_stMicroList;
@@ -719,7 +756,7 @@ void fn_vRemoveAllMicros(void)
     hList->lNumberOfElements = 0;
 }
 
-/* 0x184620 — active ou coupe le micro du personnage */
+/* 0x184620 — active ou coupe le micro du personnage | EN: activates or cuts the character's microphone */
 void fn_vMicroSetActivationFlag(tdstEngineObject *p_stObject, tdstMicro *p_stMicro, ubiU8 bActive)
 {
     if (bActive) {
@@ -738,7 +775,8 @@ tdstEngineObject *fn_hReturnHandleMicroFromIndex(ubiS32 lMicro)
     return fn_p_stFindMicroObject(lMicro);
 }
 
-/* 0x1844a0 — position (translation de la matrice globale) du personnage qui porte le micro */
+/* 0x1844a0 — position (translation de la matrice globale) du personnage qui porte le micro
+ * EN: position (translation of the global matrix) of the character carrying the microphone */
 ubiU8 fn_bGetMicroPosition(ubiS32 lMicro, MTH3D_tdstVector *p_stPosition)
 {
     tdstEngineObject *p_stObject;
@@ -762,7 +800,7 @@ ubiU8 fn_bGetMicroPosition(ubiS32 lMicro, MTH3D_tdstVector *p_stPosition)
     return 1;
 }
 
-/* Composante d'un vecteur du micro en 16.16 */
+/* Composante d'un vecteur du micro en 16.16 | EN: Component of a microphone vector in 16.16 */
 static ubiS32 fn_lToFixed16(MTH_tdxReal xValue)
 {
     return R3_FloatToS32(C_xMicroCoordinateScale * xValue);
@@ -798,7 +836,8 @@ ubiS32 fn_rGetMicroCoordinateZ(ubiS32 lMicro)
     return fn_lToFixed16(stVector.xZ);
 }
 
-/* Axe iAxis du repère du micro exprimé dans le repère global du personnage */
+/* Axe iAxis du repère du micro exprimé dans le repère global du personnage
+ * EN: Axis iAxis of the microphone frame expressed in the global frame of the character */
 static ubiU8 fn_bGetMicroAxis(ubiS32 lMicro, MTH3D_tdstVector *p_stResult, int iAxis)
 {
     tdstEngineObject *p_stObject;
@@ -834,19 +873,22 @@ static ubiU8 fn_bGetMicroAxis(ubiS32 lMicro, MTH3D_tdstVector *p_stResult, int i
     return 1;
 }
 
-/* 0x183940 — tangente du micro (deuxième axe de sa matrice) dans le repère global */
+/* 0x183940 — tangente du micro (deuxième axe de sa matrice) dans le repère global
+ * EN: tangent of the microphone (second axis of its matrix) in the global frame */
 ubiU8 fn_bGetMicroTangent(ubiS32 lMicro, MTH3D_tdstVector *p_stTangent)
 {
     return fn_bGetMicroAxis(lMicro, p_stTangent, 1);
 }
 
-/* 0x183c60 — normale du micro (premier axe de sa matrice) dans le repère global */
+/* 0x183c60 — normale du micro (premier axe de sa matrice) dans le repère global
+ * EN: normal of the microphone (first axis of its matrix) in the global frame */
 ubiU8 fn_bGetMicroNormal(ubiS32 lMicro, MTH3D_tdstVector *p_stNormal)
 {
     return fn_bGetMicroAxis(lMicro, p_stNormal, 0);
 }
 
-/* 0x183f70 — vitesse du personnage qui porte le micro (unités par seconde, supposé) */
+/* 0x183f70 — vitesse du personnage qui porte le micro (unités par seconde, supposé)
+ * EN: speed of the character carrying the microphone (units per second, assumed) */
 ubiU8 fn_bGetMicroVelocity(ubiS32 lMicro, MTH3D_tdstVector *p_stVelocity)
 {
     tdstEngineObject *p_stObject;
@@ -979,7 +1021,8 @@ void fn_vMicroDesinit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
     fn_vCheckBlock(p_stObject, (void *const *)&p_stObject->h_Micro);
 }
 
-/* 0x184840 — aux initialisations 1 et 2, rebranche le micro s'il était actif */
+/* 0x184840 — aux initialisations 1 et 2, rebranche le micro s'il était actif
+ * EN: on initializations 1 and 2, reconnects the microphone if it was active */
 void fn_vMicroInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
 {
     fn_vCheckBlock(p_stObject, (void *const *)&p_stObject->h_Micro);
@@ -988,6 +1031,8 @@ void fn_vMicroInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
 }
 
 /* 0x184a50 — crée le micro ; sa matrice a pour axes I = -Y si le personnage a des infos de caméra (+Y sinon),
+ * J = -X, K = +Z
+ * EN: creates the microphone; its matrix has as axes I = -Y if the character has camera info (+Y otherwise),
  * J = -X, K = +Z */
 void fn_vMicroAlloc(tdstEngineObject *p_stObject)
 {
@@ -1013,9 +1058,10 @@ void fn_vMicroAlloc(tdstEngineObject *p_stObject)
 }
 
 /* ====================================================================================================== */
-/* Listes du secteur */
+/* Listes du secteur | EN: Sector lists */
 
-/* 0x188820 — retire le personnage des listes de son secteur (personnages, et lumières s'il en porte une) */
+/* 0x188820 — retire le personnage des listes de son secteur (personnages, et lumières s'il en porte une)
+ * EN: removes the character from the lists of its sector (characters, and lights if it carries one) */
 void fn_vRemoveObjectInSectorList(HIE_tdstSuperObject *hCharacter)
 {
     SECT_fn_vIsolateCharListNode(M_hEngineObject(hCharacter)->h_SectInfo->hNodeInSector);
@@ -1025,7 +1071,10 @@ void fn_vRemoveObjectInSectorList(HIE_tdstSuperObject *hCharacter)
 
 /* 0x1888c0 — insère le personnage dans les listes du secteur hSector (en tête s'il est une plate-forme) ; sa
  * lumière va dans la liste des lumières du secteur, sauf lumière locale (drapeau 0x20000 du super-objet posé
- * pour une lumière uniquement locale) */
+ * pour une lumière uniquement locale)
+ * EN: inserts the character into the lists of sector hSector (at the head if it is a platform); its
+ * light goes into the sector's light list, except a local light (flag 0x20000 of the superobject set
+ * for a purely local light) */
 void fn_vInsertObjectInSectorList(HIE_tdstSuperObject *hSector, HIE_tdstSuperObject *hCharacter)
 {
     tdstSectInfo *p_stSectInfo = M_hEngineObject(hCharacter)->h_SectInfo;
@@ -1051,7 +1100,8 @@ void fn_vInsertObjectInSectorList(HIE_tdstSuperObject *hSector, HIE_tdstSuperObj
     SECT_fn_vAddTailDNMLightsListNode(hSector, fn_hMSLightGetLightNodeInSector(p_stMSLight));
 }
 
-/* Fonctions de micro données au module son (template _tdstAllRetMicroSound, 17 pointeurs) */
+/* Fonctions de micro données au module son (template _tdstAllRetMicroSound, 17 pointeurs)
+ * EN: Microphone functions given to the sound module (template _tdstAllRetMicroSound, 17 pointers) */
 typedef struct tdstAllRetMicroSound {
     void *a_p_fnFunctions[17];
 } tdstAllRetMicroSound;
@@ -1060,7 +1110,9 @@ ubiS32 RetMicroSonoreFILTRE(ubiS32 lMicro);
 void SND_fn_vSetRetMicroSound(const void *p_stRetMicroSound);
 
 /* 0x183260 — donne au module son les fonctions de position, vitesse, normale et tangente des micros ; vide la
- * liste des micros */
+ * liste des micros
+ * EN: gives the sound module the position, velocity, normal and tangent functions of the microphones; empties the
+ * microphone list */
 void fn_vInitMicrosFunction(void)
 {
     tdstAllRetMicroSound stRet;

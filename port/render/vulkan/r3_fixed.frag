@@ -1,6 +1,8 @@
 #version 450
 // port/render/vulkan/r3_fixed.frag — étape des points du pipeline fixe de Direct3D 8 : étages de texture
 // (D3DTOP_…, D3DTA_…), spéculaire, brouillard, test alpha.
+// EN: port/render/vulkan/r3_fixed.frag — pixel stage of the Direct3D 8 fixed pipeline: texture stages
+// (D3DTOP_…, D3DTA_…), specular, fog, alpha test.
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_control_flow_attributes : require
 #include "r3_fixed.glsl"
@@ -11,6 +13,12 @@
 // SC_Cn, SC_An : opération | argument 1 << 8 | argument 2 << 16 | argument 0 << 24 ;
 // SC_Tn : drapeaux de transformation | argument résultat << 8 | texture liée << 16 ;
 // SC_F : spéculaire 1, brouillard 2, brouillard de table 4, mode du brouillard << 8.
+// EN: Per-pipeline specialization (r3v_vFragSpec, r3_render_vulkan.c): with SC_SPEC non-zero, the stages, specular
+// and fog are constants, and the compiler only keeps the useful path; otherwise (SC_SPEC = 0,
+// R3_VK_NOSPEC=1), read from the constant block at each pixel as before.
+// SC_Cn, SC_An: operation | argument 1 << 8 | argument 2 << 16 | argument 0 << 24;
+// SC_Tn: transform flags | result argument << 8 | bound texture << 16;
+// SC_F: specular 1, fog 2, table fog 4, fog mode << 8.
 layout(constant_id = 0) const int SC_SPEC = 0;
 layout(constant_id = 1) const int SC_C0 = 0;
 layout(constant_id = 2) const int SC_C1 = 0;
@@ -58,14 +66,14 @@ ivec4 cfgAlpha(int s)
     return unpack4(s == 0 ? SC_A0 : s == 1 ? SC_A1 : s == 2 ? SC_A2 : SC_A3);
 }
 
-ivec4 cfgTex(int s)                            // .z drapeaux de transformation, .w argument résultat | texture << 8
+ivec4 cfgTex(int s)                            // .z drapeaux de transformation, .w argument résultat | texture << 8 | EN: .z transform flags, .w result argument | texture << 8
 {
     if (SC_SPEC == 0) return u.stageTex[s];
     int v = s == 0 ? SC_T0 : s == 1 ? SC_T1 : s == 2 ? SC_T2 : SC_T3;
     return ivec4(0, 0, v & 0xff, ((v >> 8) & 0xff) | (((v >> 16) & 1) << 8));
 }
 
-int cfgFlags()                                 // bits R3F_SPECULAR, R3F_FOG, R3F_TABLEFOG de u.flags.x
+int cfgFlags()                                 // bits R3F_SPECULAR, R3F_FOG, R3F_TABLEFOG de u.flags.x | EN: bits R3F_SPECULAR, R3F_FOG, R3F_TABLEFOG of u.flags.x
 {
     if (SC_SPEC == 0) return u.flags.x;
     return ((SC_F & 1) != 0 ? R3F_SPECULAR : 0) | ((SC_F & 2) != 0 ? R3F_FOG : 0) | ((SC_F & 4) != 0 ? R3F_TABLEFOG : 0);
@@ -80,7 +88,7 @@ vec2 coord(int s, vec4 tc)
 {
     int fl = cfgTex(s).z;
     int n = fl & 0x7f;
-    if ((fl & 0x80) != 0 && n > 1) {           // D3DTTFF_PROJECTED : division par la dernière coordonnée
+    if ((fl & 0x80) != 0 && n > 1) {           // D3DTTFF_PROJECTED : division par la dernière coordonnée | EN: D3DTTFF_PROJECTED: division by the last coordinate
         float q = n == 2 ? tc.y : n == 3 ? tc.z : tc.w;
         return tc.xy / (q != 0.0 ? q : 1.0);
     }
@@ -121,8 +129,9 @@ vec4 op(int o, vec4 a1, vec4 a2, vec4 a0, vec4 diff, vec4 cur, vec4 tex)
     case 24: return vec4(clamp(4.0 * dot(a1.rgb - 0.5, a2.rgb - 0.5), 0.0, 1.0));   // DOTPRODUCT3
     case 25: return a0 + a1 * a2;                              // MULTIPLYADD
     case 26: return mix(a2, a1, a0);                           // LERP
-    default: return a1;                                        // PREMODULATE, BUMPENVMAP… : jamais demandées
+    default: return a1;                                        // PREMODULATE, BUMPENVMAP… : jamais demandées | EN: PREMODULATE, BUMPENVMAP…: never requested
                                                                // (le jeu n'emploie que 1 à 5, 7 et 16)
+                                                               // EN: (the game only uses 1 to 5, 7 and 16)
     }
 }
 
@@ -137,12 +146,14 @@ bool alphaPass(float a)
     case 5: return v > r;
     case 6: return v != r;
     case 7: return v >= r;
-    default: return true;                      // ALWAYS (ou test inactif)
+    default: return true;                      // ALWAYS (ou test inactif) | EN: ALWAYS (or test inactive)
     }
 }
 
 // Filtres d'écran de la Xbox (opérations du portage 200 à 203 sur l'étage 0, r3_render.h) : les 4 étages lisent
 // la même image ; luminance 0,3 / 0,59 / 0,11, intermédiaires bornés à [-1, 1] comme les registres du ps.1.1
+// EN: Xbox screen filters (port operations 200 to 203 on stage 0, r3_render.h): the 4 stages read the same image;
+// luminance 0.3 / 0.59 / 0.11, intermediates clamped to [-1, 1] like the ps.1.1 registers
 float lum(vec4 c) { return dot(c.rgb, vec3(0.3, 0.59, 0.11)); }
 vec4 xboxFilter(int f)
 {
@@ -169,7 +180,7 @@ void main()
     }
     [[unroll]] for (int s = 0; s < 4; s++) {
         ivec4 c = cfgColor(s), a = cfgAlpha(s), t = cfgTex(s);
-        if (c.x <= 1)                          // D3DTOP_DISABLE : fin des étages
+        if (c.x <= 1)                          // D3DTOP_DISABLE : fin des étages | EN: D3DTOP_DISABLE: end of the stages
             break;
         vec4 tex = vec4(1.0);
         if ((t.w & 0x100) != 0) {
@@ -202,8 +213,8 @@ void main()
         cur.rgb = mix(u.fogColor.rgb, cur.rgb, clamp(f, 0.0, 1.0));
     }
 #ifndef R3_NO_DISCARD
-    if (!alphaPass(cur.a))                     // variante sans discard (R3_NO_DISCARD) : test alpha inactif ou
-        discard;                               // toujours vrai ; sur GPU à tuiles, garde l'élimination des surfaces cachées
+    if (!alphaPass(cur.a))                     // variante sans discard (R3_NO_DISCARD) : test alpha inactif ou | EN: variant without discard (R3_NO_DISCARD): alpha test inactive or
+        discard;                               // toujours vrai ; sur GPU à tuiles, garde l'élimination des surfaces cachées | EN: always true; on a tile-based GPU, keeps hidden surface removal
 #endif
     outColor = cur;
 }

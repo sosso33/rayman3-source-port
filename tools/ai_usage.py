@@ -7,6 +7,14 @@ profondeur, type), gros-boutiens, profondeurs cohérentes (la première à 1, ch
 bas que la précédente), types connus, identifiants dans les tables, et terminées par un nœud « fin d'arbre »
 (paramètre 0, profondeur 0, type 8). Les correspondances d'identifiant à fonction viennent de build/ai_idmap.json (tables de l'IA du
 fragment). Heuristique : une suite courte peut être fortuite, d'où une longueur minimale.
+
+EN: ai_usage.py [--json OUTPUT]: which levels use which AI procedures, functions, conditions, meta-actions
+and keywords? Scans the .lvl files of the Mac data (GAMEDATABIN) for behavior trees: sequences of 8-byte
+tdstNodeInterpret nodes (32-bit parameter, uwNodeToSkip null on disk, depth, type), big-endian,
+consistent depths (the first at 1, each following one at most one level deeper than the previous), known
+types, identifiers within the tables, and terminated by an "end of tree" node (parameter 0, depth 0, type
+8). The identifier-to-function mappings come from build/ai_idmap.json (AI tables of the fragment).
+Heuristic: a short sequence may be fortuitous, hence a minimum length.
 """
 import argparse
 import glob
@@ -23,12 +31,13 @@ MIN_NODES = 4
 
 
 def scan(buf, idmap, fmt=">iHBB"):
-    """-> {(genre, identifiant): nombre}"""
+    """-> {(genre, identifiant): nombre} | EN: -> {(kind, identifier): count}"""
     found = defaultdict(int)
     n = len(buf) // 4
     i = 0
     while i + 2 <= n:
         # une fin d'arbre (paramètre 0, profondeur 0, type 8) ; on remonte pour trouver le début de l'arbre
+        # EN: an end of tree (parameter 0, depth 0, type 8); walk back up to find the start of the tree
         if buf[4 * i + 7] != 8 or buf[4 * i:4 * i + 7] != b"\0" * 7:
             i += 1
             continue
@@ -46,6 +55,7 @@ def scan(buf, idmap, fmt=">iHBB"):
             pos -= 8
         nodes.reverse()
         # cohérence des profondeurs, à partir du premier nœud de profondeur 1
+        # EN: depth consistency, from the first node of depth 1
         start = next((k for k, nd in enumerate(nodes) if nd[1] == 1), None)
         if start is not None:
             tree = nodes[start:]
@@ -68,7 +78,7 @@ def main():
     idmap = json.load(open(os.path.join(ROOT, "build/ai_idmap.json")))
     files = sorted(glob.glob(os.path.join(o.data, "*.lvl")) + glob.glob(os.path.join(o.data, "*", "*.lvl")))
     fmt = "<iHBB" if o.le else ">iHBB"
-    usage = defaultdict(dict)          # "genre:id" -> {niveau: nombre}
+    usage = defaultdict(dict)          # "genre:id" -> {niveau: nombre} | EN: "kind:id" -> {level: count}
     for f in files:
         level = os.path.relpath(f, o.data)
         found = scan(open(f, "rb").read(), idmap, fmt)

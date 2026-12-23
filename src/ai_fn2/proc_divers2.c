@@ -1,26 +1,30 @@
 /*
  * proc_divers2.c — procédures de l'IA diverses (suite) : vidéos, tri d'un tableau de variables de conception.
+ * EN: proc_divers2.c — miscellaneous AI procedures (continued): videos, sorting a design variable array.
  */
 #include "ai_fn2.h"
 #include "../platform/r3_port.h"
 
-/* ---- Vidéos ---- */
+/* ---- Vidéos ---- | EN: ---- Videos ---- */
 
-#define AI_C_eProcVideoNextAfterLevel 701     /* vidéo (nom, deux octets) jouée après le niveau */
+#define AI_C_eProcVideoNextAfterLevel 701     /* vidéo (nom, deux octets) jouée après le niveau
+                                               * EN: video (name, two bytes) played after the level */
 #define AI_C_eProcVideoPlayNow 702
 #define AI_C_eProcVideoPlayAfterLevel 703
 #define AI_C_eProcVideoQuality 704
-#define AI_C_ucVideoQualityParam 32           /* premier argument de VID_fn_vSetVideoQuality (supposé) */
+#define AI_C_ucVideoQualityParam 32           /* premier argument de VID_fn_vSetVideoQuality (supposé)
+                                               * EN: first argument of VID_fn_vSetVideoQuality (assumed) */
 
 void VID_fn_vNextVideoToPlay(char *szName, ubiU8 ucA, ubiU8 ucB);
 void VID_fn_vPlayVideoAfterLevel(void);
 void VID_fn_vPlayVideoNow(void);
 void VID_fn_vSetVideoQuality(ubiU8 ucParam, ubiU8 ucQuality);
 
-/* 0x4fbe0 — procédures des vidéos */
+/* 0x4fbe0 — procédures des vidéos | EN: video procedures */
 tdstNodeInterpret *fn_p_stVideoProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
-    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx)
+                                           * EN: uninitialized in the original (see fn_p_stCode4LitCentreZDx) */
     char *szName;
     ubiS8 cA;
 
@@ -48,9 +52,10 @@ tdstNodeInterpret *fn_p_stVideoProcedure(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode;
 }
 
-/* ---- Tri d'un tableau ---- */
+/* ---- Tri d'un tableau ---- | EN: ---- Sorting an array ---- */
 
-#define AI_C_eArrayElementInteger 5           /* types d'éléments triés (supposés : entier, réel) */
+#define AI_C_eArrayElementInteger 5           /* types d'éléments triés (supposés : entier, réel)
+                                               * EN: sorted element types (assumed: integer, float) */
 #define AI_C_eArrayElementReal 7
 
 int fni_CompareIntegerLess(const void *p_vA, const void *p_vB);
@@ -60,7 +65,9 @@ int fni_CompareFloatGreater(const void *p_vA, const void *p_vB);
 
 /* 0x58820 — trie les n premiers éléments (argument 2, au plus la taille) du tableau de variables de conception
  * nommé par le premier nœud, en ordre décroissant si l'argument 3 est non nul ; tableaux d'entiers et de réels
- * seulement */
+ * seulement
+ * EN: sorts the first n elements (argument 2, at most the size) of the design variable array named by the
+ * first node, in descending order if argument 3 is non-zero; integer and float arrays only */
 tdstNodeInterpret *fn_p_stSortArray(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstDsgMem *p_stDsgMem = AI_fn_p_stGetDsgMem(hSO);
@@ -68,7 +75,8 @@ tdstNodeInterpret *fn_p_stSortArray(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
                                                      (*p_stDsgMem->p_p_stDsgVar)
                                                          ->p_stDsgVarInfo[(ubiU8)p_stNode->lParam]
                                                          .ulOffsetInDsgMem);
-    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx)
+                                           * EN: uninitialized in the original (see fn_p_stCode4LitCentreZDx) */
     ubiS32 lCount;
     int (*p_fnCompare)(const void *, const void *);
 
@@ -91,20 +99,24 @@ tdstNodeInterpret *fn_p_stSortArray(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
     return p_stNode;
 }
 
-/* ---- Procédures diverses (n° 96 à 105, 332, 334, 412) ---- */
+/* ---- Procédures diverses (n° 96 à 105, 332, 334, 412) ----
+ * EN: ---- Miscellaneous procedures (no. 96 to 105, 332, 334, 412) ---- */
 
 #define AI_C_eProcSetMainCharacter 96
 #define AI_C_eProcForceActive 97
 #define AI_C_eProcDesactive 98
-#define AI_C_eProcChangeLevel 99              /* 99 : changement de niveau avec mode 1 ; 100, 101 : mode 0 */
+#define AI_C_eProcChangeLevel 99              /* 99 : changement de niveau avec mode 1 ; 100, 101 : mode 0
+                                               * EN: 99: level change with mode 1; 100, 101: mode 0 */
 #define AI_C_eProcChangeLevelLast 101
 #define AI_C_eProcSetActionResultFlags 102
 #define AI_C_eProcInvalidateHierarchy 105
 #define AI_C_eProcSetPlatformType 332
 #define AI_C_eProcFreezeEngineClock 334
 #define AI_C_eProcGlobalAccelerationFactor 412
-#define AI_C_lIdCardTypeBase 1                /* carte d'identité de mécanique « de base » (supposé) */
-#define AI_C_ucSaveInitScore 1                /* AI_g_ucR3Value854 : sauvegarde des scores au changement de niveau */
+#define AI_C_lIdCardTypeBase 1                /* carte d'identité de mécanique « de base » (supposé)
+                                               * EN: "basic" mechanics identity card (assumed) */
+#define AI_C_ucSaveInitScore 1                /* AI_g_ucR3Value854 : sauvegarde des scores au changement de niveau
+                                               * EN: AI_g_ucR3Value854: saving of the scores on level change */
 
 extern char GAM_g_szSaveLevelName[];
 extern char M2D_g_szPlayerGameName[];
@@ -127,7 +139,9 @@ void fn_vRequestSaveAllOnDisk(char *szGameName);
 void fn_v3dDataSetGlobalAccelerationFactor(MTH_tdxReal xFactor);
 
 /* Change le type de plate-forme du perso : ses fils acteurs quittent leur lien de plate-forme (mécanique de base)
- * et retournent dans le monde, puis le perso est réinséré sous son père */
+ * et retournent dans le monde, puis le perso est réinséré sous son père
+ * EN: Changes the character's platform type: its actor children leave their platform link (basic mechanics)
+ * and go back into the world, then the character is reinserted under its parent */
 static void AI_fn_vSetPlatformType(HIE_tdstSuperObject *hSO, ubiU8 ucType)
 {
     tdstStandardGame *p_stStdGame = M_hStdGame(hSO);
@@ -160,11 +174,16 @@ static void AI_fn_vSetPlatformType(HIE_tdstSuperObject *hSO, ubiU8 ucType)
 /* 0x68790 — procédures diverses : perso principal (96), activation forcée (97) ou désactivation (98) d'un perso,
  * changement de niveau (99 à 101 : « menumap » revient au menu, « staff » mène à « endgame »), drapeaux du
  * résultat de l'action (102), hiérarchie à recalculer (105), type de plate-forme (332), horloge du moteur gelée
- * (334), facteur d'accélération global des animations (412) */
+ * (334), facteur d'accélération global des animations (412)
+ * EN: miscellaneous procedures: main character (96), forced activation (97) or deactivation (98) of a
+ * character, level change (99 to 101: "menumap" returns to the menu, "staff" leads to "endgame"), action
+ * result flags (102), hierarchy to recompute (105), platform type (332), engine clock frozen (334), global
+ * animation speed-up factor (412) */
 tdstNodeInterpret *fn_p_stMiscProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = p_stNode[-1].lParam;
-    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx)
+                                           * EN: uninitialized in the original (see fn_p_stCode4LitCentreZDx) */
     tdstEngineObject *p_stPerso;
     char *szLevel;
     ubiU8 ucValue;
@@ -229,10 +248,11 @@ tdstNodeInterpret *fn_p_stMiscProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterp
     return p_stNode;
 }
 
-/* ---- Lecture d'une démo ---- */
+/* ---- Lecture d'une démo ---- | EN: ---- Playing a demo ---- */
 
-#define AI_C_cCurrentMarker '*'               /* « * » : niveau ou sous-carte courants */
-#define AI_C_cSubMapSeparator '$'             /* « niveau$nn » : sous-carte nn */
+#define AI_C_cCurrentMarker '*'               /* « * » : niveau ou sous-carte courants
+                                               * EN: "*": current level or submap */
+#define AI_C_cSubMapSeparator '$'             /* « niveau$nn » : sous-carte nn | EN: "level$nn": submap nn */
 #define AI_C_lDemoNameSize 40
 #define AI_C_lDemoReadMode 2
 
@@ -242,10 +262,14 @@ void DEMO_fn_vLoadFromFile(char *szFile);
 
 /* 0x58110 — joue une démo : niveau de la démo (argument 1, « * » : niveau courant, « $nn » : sous-carte), nom du
  * fichier (argument 2), test des entrées pendant la démo (argument 3), niveau à charger à la fin (argument 4) ;
- * change de niveau si besoin et prépare la lecture de « Demos\niveau[\nn]\nom » */
+ * change de niveau si besoin et prépare la lecture de « Demos\niveau[\nn]\nom »
+ * EN: plays a demo: level of the demo (argument 1, "*": current level, "$nn": submap), file name (argument 2),
+ * input test during the demo (argument 3), level to load at the end (argument 4); changes level if needed
+ * and prepares the reading of "Demos\level[\nn]\name" */
 tdstNodeInterpret *fn_p_stPlayDemo(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
-    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx)
+                                           * EN: uninitialized in the original (see fn_p_stCode4LitCentreZDx) */
     char a_cLevel[AI_C_lDemoNameSize];
     char a_cAfter[AI_C_lDemoNameSize];
     char a_cFile[AI_C_lDemoNameSize];
@@ -319,16 +343,17 @@ tdstNodeInterpret *fn_p_stPlayDemo(HIE_tdstSuperObject *hSO, tdstNodeInterpret *
     return p_stNode;
 }
 
-/* ---- Brouillard imposé ---- */
+/* ---- Brouillard imposé ---- | EN: ---- Forced fog ---- */
 
-#define AI_C_eProcFogForced 44                /* brouillard imposé partout (booléen) */
+#define AI_C_eProcFogForced 44                /* brouillard imposé partout (booléen)
+                                               * EN: fog forced everywhere (boolean) */
 #define AI_C_eProcFogColor 45
-#define AI_C_eProcFogDistances 46             /* proche, lointain, infini */
-#define AI_C_eProcFogBlends 47                /* fondus proche et lointain */
-#define AI_C_eProcFogRestore 48               /* reprend les paramètres sauvés */
+#define AI_C_eProcFogDistances 46             /* proche, lointain, infini | EN: near, far, infinite */
+#define AI_C_eProcFogBlends 47                /* fondus proche et lointain | EN: near and far blends */
+#define AI_C_eProcFogRestore 48               /* reprend les paramètres sauvés | EN: restores the saved parameters */
 #define AI_C_eProcFogSave 49
 
-/* Paramètres sauvés par la procédure 49 */
+/* Paramètres sauvés par la procédure 49 | EN: Parameters saved by procedure 49 */
 typedef struct AI_tdstSavedFog {
     MTH_tdxReal xNear;                    /* +0x00 */
     MTH_tdxReal xFar;                     /* +0x04 */
@@ -350,10 +375,13 @@ extern AI_tdstSavedFog AI_g_stSavedFog;
 extern ubiS8 AI_g_cSavedFogForced;
 
 /* 0x667a0 — brouillard imposé par l'IA : marche/arrêt (44), couleur (45), distances (46, 47), restauration (48) et
- * sauvegarde (49) des paramètres */
+ * sauvegarde (49) des paramètres
+ * EN: fog forced by the AI: on/off (44), color (45), distances (46, 47), restore (48) and save (49) of the
+ * parameters */
 tdstNodeInterpret *fn_p_stFogProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
-    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx) */
+    tdstGetSetParam stArg = {0};          /* non initialisé dans l'original (voir fn_p_stCode4LitCentreZDx)
+                                           * EN: uninitialized in the original (see fn_p_stCode4LitCentreZDx) */
     GEO_tdstColor stColor;
     AI_tdstSavedFog stFog;
     ubiS8 cForced;

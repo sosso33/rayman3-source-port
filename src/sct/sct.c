@@ -1,6 +1,8 @@
 /*
  * sct.c — module SCT : envoi des secteurs au viewport, portails, miroirs, changement de secteur.
  * Globales : src/sct/globals.tsv (GLI_g_ucDynShadowState : src/gli/globals.tsv).
+ * EN: sct.c — SCT module: sending sectors to the viewport, portals, mirrors, sector change.
+ * Globals: src/sct/globals.tsv (GLI_g_ucDynShadowState: src/gli/globals.tsv).
  */
 #include "sct.h"
 #include "../platform/r3_port.h"
@@ -10,32 +12,37 @@ extern ubiU8 SCT_g_bOnlySpecialCharacters;
 extern ubiS32 SCT_g_bInitMaterialForGoThrough;
 extern ubiU8 SCT_g_ucErrorModuleId;
 
-/* Écart (somme des valeurs absolues) en dessous duquel deux boîtes sont confondues */
+/* Écart (somme des valeurs absolues) en dessous duquel deux boîtes sont confondues
+ * EN: Difference (sum of absolute values) below which two boxes are considered identical */
 #define SCT_C_xSameBoxEpsilon 0.01f
-/* Nombre maximal de miroirs */
+/* Nombre maximal de miroirs | EN: Maximum number of mirrors */
 #define SCT_C_wMaxMirrors 6
-/* Identifiant de module d'erreur pas encore attribué */
+/* Identifiant de module d'erreur pas encore attribué | EN: Error module identifier not yet assigned */
 #define SCT_C_ucNoErrorModule 255
 
-/* Valeur absolue par effacement du bit de signe (l'original passe par la mémoire) */
+/* Valeur absolue par effacement du bit de signe (l'original passe par la mémoire)
+ * EN: Absolute value by clearing the sign bit (the original goes through memory) */
 static MTH_tdxReal SCT_fn_xAbs(MTH_tdxReal x)
 {
     return R3_BitsFloat(R3_FloatBits(x) & 0x7FFFFFFFu);
 }
 
-/* lIfNegative si x < 0, sinon -lIfNegative (NaN : -lIfNegative) */
+/* lIfNegative si x < 0, sinon -lIfNegative (NaN : -lIfNegative)
+ * EN: lIfNegative if x < 0, otherwise -lIfNegative (NaN: -lIfNegative) */
 static ubiS32 SCT_fn_lSign(MTH_tdxReal x, ubiS32 lIfNegative)
 {
     return x < 0.0f ? lIfNegative : -lIfNegative;
 }
 
-/* COL_fn_pGetMinPointOfParallelBox (0x967d0, réduite à « blr » et absente de l'index : écrite ici) */
+/* COL_fn_pGetMinPointOfParallelBox (0x967d0, réduite à « blr » et absente de l'index : écrite ici)
+ * EN: COL_fn_pGetMinPointOfParallelBox (0x967d0, reduced to "blr" and absent from the index: written here) */
 static MTH3D_tdstVector *SCT_fn_pGetMinPointOfParallelBox(COL_tdstParallelBox *p_stBox)
 {
     return (MTH3D_tdstVector *)p_stBox;
 }
 
-/* Point dans les bornes d'un secteur (bornes copiées comme l'original, comparaisons fcmpo : NaN = dedans) */
+/* Point dans les bornes d'un secteur (bornes copiées comme l'original, comparaisons fcmpo : NaN = dedans)
+ * EN: Point within the bounds of a sector (bounds copied like the original, fcmpo comparisons: NaN = inside) */
 static ACP_tdxBool SCT_fn_bIsInSectorBox(MTH3D_tdstVector *p_stPoint, SECT_tdstSector *p_stSector)
 {
     MTH_tdxReal a_xBox[6];
@@ -56,7 +63,8 @@ static ACP_tdxBool SCT_fn_bIsInSectorBox(MTH3D_tdstVector *p_stPoint, SECT_tdstS
 }
 
 /* 0x166050 : envoie au viewport la partie dynamique d'un secteur (lumières statiques, brouillard, personnages
- * et leurs ombres) */
+ * et leurs ombres)
+ * EN: sends to the viewport the dynamic part of a sector (static lights, fog, characters and their shadows) */
 void SCT_fn_vSendSectorToViewportDynamic(MTH3D_tdstVector *p_stCameraPos, GLD_tdstViewportAttributes *p_stVpt,
                                          HIE_tdstSuperObject *hSector, ubiS32 lDrawMask, ubiS32 lParam)
 {
@@ -85,7 +93,8 @@ void SCT_fn_vSendSectorToViewportDynamic(MTH3D_tdstVector *p_stCameraPos, GLD_td
                 GLI_vAddLightToViewport(p_stVpt, p_stLight);
                 lNbAdded++;
             }
-            /* (ucLighted & SCT_C_ucLightIsCartoon) : GLI_vAddCartoonLight(p_stLight), fonction vide (0x1f84e0) */
+            /* (ucLighted & SCT_C_ucLightIsCartoon) : GLI_vAddCartoonLight(p_stLight), fonction vide (0x1f84e0)
+             * EN: (ucLighted & SCT_C_ucLightIsCartoon): GLI_vAddCartoonLight(p_stLight), empty function (0x1f84e0) */
         }
         ulNbLights = lNbAdded;
     }
@@ -116,7 +125,9 @@ void SCT_fn_vSendSectorToViewportDynamic(MTH3D_tdstVector *p_stCameraPos, GLD_td
 }
 
 /* 0x166270 : envoie au viewport la partie statique d'un secteur ; renvoie le résultat du test de visibilité
- * de sa boîte (boîte visuelle, ou bornes du secteur quand elles diffèrent) */
+ * de sa boîte (boîte visuelle, ou bornes du secteur quand elles diffèrent)
+ * EN: sends to the viewport the static part of a sector; returns the result of the visibility test of its box
+ * (visual box, or bounds of the sector when they differ) */
 ubiS32 SCT_fn_lSendSectorToViewportStatic(MTH3D_tdstVector *p_stCameraPos, GLD_tdstViewportAttributes *p_stVpt,
                                           HIE_tdstSuperObject *hSector, ubiS32 lDrawMask)
 {
@@ -144,13 +155,15 @@ ubiS32 SCT_fn_lSendSectorToViewportStatic(MTH3D_tdstVector *p_stCameraPos, GLD_t
     stDMax.xY = p_stMax->xY - p_stBoxMax->xY;
     stDMax.xZ = p_stMax->xZ - p_stBoxMax->xZ;
 
-    /* boîte visuelle et bornes confondues : le test de la boîte suffit */
+    /* boîte visuelle et bornes confondues : le test de la boîte suffit
+     * EN: visual box and bounds identical: the box test is enough */
     if (SCT_fn_xAbs(SCT_fn_xAbs(stDMin.xZ) + (SCT_fn_xAbs(stDMin.xX) + SCT_fn_xAbs(stDMin.xY))) < SCT_C_xSameBoxEpsilon
         && SCT_fn_xAbs(SCT_fn_xAbs(stDMax.xZ) + (SCT_fn_xAbs(stDMax.xX) + SCT_fn_xAbs(stDMax.xY)))
                < SCT_C_xSameBoxEpsilon) {
-        /* rien */
+        /* rien | EN: nothing */
     } else {
-        /* +3 / -3 : les bornes du secteur sont toutes en deçà (ou au-delà) du minimum de la boîte */
+        /* +3 / -3 : les bornes du secteur sont toutes en deçà (ou au-delà) du minimum de la boîte
+         * EN: +3 / -3: the sector bounds are all short of (or beyond) the box minimum */
         lMinSigns = SCT_fn_lSign(stDMin.xZ, 1) + (SCT_fn_lSign(stDMin.xX, 1) + SCT_fn_lSign(stDMin.xY, 1));
         if (lMinSigns == -3 || lMinSigns == 3)
             lMaxSigns = SCT_fn_lSign(stDMax.xZ, -1) + (SCT_fn_lSign(stDMax.xX, -1) + SCT_fn_lSign(stDMax.xY, -1));
@@ -174,7 +187,8 @@ void SCT_fn_vInitMaterialForGoThrough(void)
     SCT_g_bInitMaterialForGoThrough = 1;
 }
 
-/* 0x166e70 : pré-découpage de tous les portails de la hiérarchie (l'original déroule 8 niveaux de récursion) */
+/* 0x166e70 : pré-découpage de tous les portails de la hiérarchie (l'original déroule 8 niveaux de récursion)
+ * EN: pre-clipping of all the portals of the hierarchy (the original unrolls 8 levels of recursion) */
 void SCT_fn_vDoPreClippingForPortal(HIE_tdstSuperObject *hSO)
 {
     HIE_tdstSuperObject *hChild;
@@ -187,7 +201,8 @@ void SCT_fn_vDoPreClippingForPortal(HIE_tdstSuperObject *hSO)
     }
 }
 
-/* 0x166dc0 : marque les secteurs qui contiennent un miroir et prépare leurs portails */
+/* 0x166dc0 : marque les secteurs qui contiennent un miroir et prépare leurs portails
+ * EN: marks the sectors that contain a mirror and prepares their portals */
 void SCT_fn_vInitMirrorFlagForAllSectors(HIE_tdstSuperObject *hFatherSector)
 {
     HIE_tdstSuperObject *hSector;
@@ -201,7 +216,9 @@ void SCT_fn_vInitMirrorFlagForAllSectors(HIE_tdstSuperObject *hFatherSector)
 }
 
 /* 0x168310 : miroirs du secteur visible et des secteurs en interaction graphique ; a_hMirrorSector reçoit le
- * secteur de chaque miroir trouvé */
+ * secteur de chaque miroir trouvé
+ * EN: mirrors of the visible sector and of the sectors in graphic interaction; a_hMirrorSector receives the
+ * sector of each mirror found */
 void SCT_fn_vFindAllMirrorsInVisibleSector(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSuperObject *hSector,
                                            HIE_tdstSuperObject **a_hMirrorSO, void **a_hMirrorGeo,
                                            HIE_tdstSuperObject **a_hMirrorSector, ubiS16 *p_wNbMirrors)
@@ -238,7 +255,9 @@ void SCT_fn_vFirstInit(void)
 }
 
 /* 0x1797f0 : met à jour le secteur courant (*p_hSector) d'un point qui a bougé, en essayant d'abord les secteurs
- * voisins (collision) avant une recherche complète */
+ * voisins (collision) avant une recherche complète
+ * EN: updates the current sector (*p_hSector) of a point that has moved, trying the neighboring (collision)
+ * sectors first before a full search */
 void SCT_fn_vTestChangeSectorWithHistory(MTH3D_tdstVector *p_stOldPos, MTH3D_tdstVector *p_stNewPos,
                                          HIE_tdstSuperObject **p_hSector)
 {
@@ -249,7 +268,8 @@ void SCT_fn_vTestChangeSectorWithHistory(MTH3D_tdstVector *p_stOldPos, MTH3D_tds
 
     (void)p_stOldPos;
     if (SCT_fn_bIsInSectorBox(p_stNewPos, p_stSector) && p_stSector->xVirtual == 0) {
-        /* toujours dans le secteur : un voisin plus prioritaire qui contient le point l'emporte */
+        /* toujours dans le secteur : un voisin plus prioritaire qui contient le point l'emporte
+         * EN: still in the sector: a higher-priority neighbor that contains the point wins */
         lCount = ((SCT_tdstSectorInteractions *)hSector->hLinkedObject)->lNbCollision;
         p_stNode = ((SCT_tdstSectorInteractions *)hSector->hLinkedObject)->hFirstCollision;
         if (lCount <= 0)
@@ -284,15 +304,19 @@ void SCT_fn_vTestChangeSectorWithHistory(MTH3D_tdstVector *p_stOldPos, MTH3D_tds
     *p_hSector = SECT_fn_hResearchInWhatSectorIAm(hSector->hFather, p_stNewPos);
 }
 
-/* ---- vague 6 ---- */
+/* ---- vague 6 ---- | EN: ---- wave 6 ---- */
 
-#define SCT_C_Type_IPO 0x20         /* ulTypeOfLinkedObject : objet physique instancié (supposé) */
-#define SCT_C_xVisualSetLOD 0       /* jeu visuel à niveaux de détail */
+#define SCT_C_Type_IPO 0x20         /* ulTypeOfLinkedObject : objet physique instancié (supposé)
+                                     * EN: ulTypeOfLinkedObject: instantiated physical object (assumed) */
+#define SCT_C_xVisualSetLOD 0       /* jeu visuel à niveaux de détail | EN: visual set with levels of detail */
 #define SCT_C_xElementIndexedTriangles 1
 
 /* 0x1670d0 : pré-découpage d'un portail : dans le secteur de sa caméra, chaque élément « triangles » des objets
  * du secteur est marqué visible dans le portail s'il a une face dont le premier sommet est devant la caméra
- * (dans le sens de son axe J). S'arrête au premier objet dont le jeu visuel n'est pas à niveaux de détail. */
+ * (dans le sens de son axe J). S'arrête au premier objet dont le jeu visuel n'est pas à niveaux de détail.
+ * EN: pre-clipping of a portal: in the sector of its camera, each "triangles" element of the sector's objects
+ * is marked visible in the portal if it has a face whose first vertex is in front of the camera (in the
+ * direction of its J axis). Stops at the first object whose visual set does not have levels of detail. */
 void SCT_fn_vPreClippingForOnePortal(HIE_tdstSuperObject *hPortal)
 {
     HIE_tdstSuperObject *hCamera, *hChild;
@@ -344,7 +368,8 @@ void SCT_fn_vPreClippingForOnePortal(HIE_tdstSuperObject *hPortal)
 #define SCT_C_xTwo 2.0f
 #define SCT_C_xOne 1.0f
 
-/* 1 - 2 a² (fnmsubs de l'original : -(2 a² - 1) en une seule opération) */
+/* 1 - 2 a² (fnmsubs de l'original : -(2 a² - 1) en une seule opération)
+ * EN: 1 - 2 a² (the original's fnmsubs: -(2 a² - 1) in a single operation) */
 static MTH_tdxReal SCT_fn_xOneMinusTwoSquare(MTH_tdxReal xA)
 {
     return -R3_FMS(SCT_C_xTwo, xA * xA, SCT_C_xOne);
@@ -352,7 +377,10 @@ static MTH_tdxReal SCT_fn_xOneMinusTwoSquare(MTH_tdxReal xA)
 
 /* 0x1684f0 : matrice de la caméra vue dans le miroir de plan (p_stNormal, p_stPlanePoint) : p_stMatrix est la
  * matrice de la caméra (repère monde -> caméra, supposé), p_stResult la matrice symétrique, p_stPosition la
- * position symétrique de la caméra. */
+ * position symétrique de la caméra.
+ * EN: camera matrix seen in the mirror of plane (p_stNormal, p_stPlanePoint): p_stMatrix is the camera matrix
+ * (world space -> camera, assumed), p_stResult the mirrored matrix, p_stPosition the mirrored position of
+ * the camera. */
 void SCT_fn_vGetSymMatrixOfCameraInMirror(MAT_tdstTransformation *p_stMatrix, MAT_tdstTransformation *p_stResult,
                                           MTH3D_tdstVector *p_stPosition, MTH3D_tdstVector *p_stNormal,
                                           MTH3D_tdstVector *p_stPlanePoint)
@@ -364,7 +392,7 @@ void SCT_fn_vGetSymMatrixOfCameraInMirror(MAT_tdstTransformation *p_stMatrix, MA
     MAT_fn_vSetIdentity(&stCamera);
     MAT_fn_vInvert(&stCamera, p_stMatrix);
 
-    /* symétrie par rapport au plan : I - 2 N tN */
+    /* symétrie par rapport au plan : I - 2 N tN | EN: reflection about the plane: I - 2 N tN */
     MAT_fn_vSetIdentity(&stSymmetry);
     xNY = p_stNormal->xY;
     xNZ = p_stNormal->xZ;
@@ -383,7 +411,7 @@ void SCT_fn_vGetSymMatrixOfCameraInMirror(MAT_tdstTransformation *p_stMatrix, MA
     stK.xZ = SCT_fn_xOneMinusTwoSquare(xNZ);
     MAT_fn_vSetRotationVectors(&stSymmetry, &stI, &stJ, &stK);
 
-    /* position symétrique de la caméra */
+    /* position symétrique de la caméra | EN: mirrored position of the camera */
     stPos.xX = stCamera.stTransformMatrix.stCol_3.xX;
     stPos.xY = stCamera.stTransformMatrix.stCol_3.xY;
     stPos.xZ = stCamera.stTransformMatrix.stCol_3.xZ;

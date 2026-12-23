@@ -1,24 +1,30 @@
 /*
  * maths_v7.c — outils géométriques de l'IA : rotation d'un vecteur autour d'un axe, déplacement d'un point vers
  * un autre avec accélération et freinage.
+ * EN: maths_v7.c — AI geometry tools: rotation of a vector around an axis, moving a point toward
+ * another with acceleration and braking.
  */
 #include "ai_fn1.h"
 #include "../platform/r3_port.h"
 #include "../mat/mat.h"
 
-#define AI_C_ucActionParamStartTime 5         /* paramètre d'action : heure de départ du déplacement (supposé) */
+#define AI_C_ucActionParamStartTime 5         /* paramètre d'action : heure de départ du déplacement (supposé)
+                                               * EN: action parameter: start time of the move (assumed) */
 
 ubiS32 fn_lGetActionParamlValue(ubiU8 ucIndex, HIE_tdstSuperObject *hSO);
 ubiU32 fn_ulDetermineUsefulDT(void);
 
-/* Norme d'un vecteur (sqrt de la MSL, somme z² + (x² + y²) en simple précision) */
+/* Norme d'un vecteur (sqrt de la MSL, somme z² + (x² + y²) en simple précision)
+ * EN: Norm of a vector (MSL sqrt, sum z² + (x² + y²) in single precision) */
 static double fn_dNorm(MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xZ)
 {
     return sqrt(xZ * xZ + (xX * xX + xY * xY));
 }
 
 /* 0x72740 — tourne le vecteur d'un angle xAngle (radians) autour de l'axe p_stAxis (quaternion d'angle -xAngle/2,
- * axe supposé normé) ; rien pour un angle nul */
+ * axe supposé normé) ; rien pour un angle nul
+ * EN: rotates the vector by angle xAngle (radians) around axis p_stAxis (quaternion of angle -xAngle/2,
+ * axis assumed normalized); nothing for a zero angle */
 void fn_RotateVectorByAngle(MTH3D_tdstVector *p_stVector, MTH_tdxReal xAngle, MTH3D_tdstVector *p_stAxis)
 {
     MTH3D_tdstVector stQuat;
@@ -38,7 +44,9 @@ void fn_RotateVectorByAngle(MTH3D_tdstVector *p_stVector, MTH_tdxReal xAngle, MT
     stQuat.xZ = stQuat.xZ * (MTH_tdxReal)sin(xHalf);
     MAT_fn_vQuatToMatrix(&stMatrix, stQuat.xX, stQuat.xY, stQuat.xZ, (MTH_tdxReal)cos(xHalf));
     /* produit matrice × vecteur (l'original recopie d'abord le vecteur s'il est le quaternion local, ce qui
-     * n'arrive jamais) */
+     * n'arrive jamais)
+     * EN: matrix × vector product (the original first copies the vector if it is the local quaternion, which
+     * never happens) */
     xX = p_stVector->xX;
     xY = p_stVector->xY;
     xZ = p_stVector->xZ;
@@ -52,7 +60,10 @@ void fn_RotateVectorByAngle(MTH3D_tdstVector *p_stVector, MTH_tdxReal xAngle, MT
 
 /* 0x7a1b0 — déplacement accéléré puis freiné (rôles des points supposés) : vitesse moyenne |B - A| / lTime,
  * accélération pendant les lAccel premières ms et freinage pendant les lAccel dernières (heure de départ : paramètre
- * d'action 5) ; B devient C + direction(B - A) × vitesse × durée de la trame */
+ * d'action 5) ; B devient C + direction(B - A) × vitesse × durée de la trame
+ * EN: accelerated then braked move (roles of the points assumed): average speed |B - A| / lTime,
+ * acceleration during the first lAccel ms and braking during the last lAccel (start time: action
+ * parameter 5); B becomes C + direction(B - A) × speed × frame duration */
 void fnv_MoveAToB(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB,
                   MTH3D_tdstVector *p_stC, ubiS32 lTime, ubiS32 lAccel)
 {
@@ -64,7 +75,9 @@ void fnv_MoveAToB(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stA, MTH3D_tdstV
     ubiS32 lElapsed;
 
     /* longueur de C - A calculée puis ignorée (variable inutilisée dans la source, sans doute ; l'appel à sqrt
-     * reste) */
+     * reste)
+     * EN: length of C - A computed then ignored (probably an unused variable in the source; the call to sqrt
+     * remains) */
     fn_dNorm(p_stC->xX - p_stA->xX, p_stC->xY - p_stA->xY, p_stC->xZ - p_stA->xZ);
     xSpeed = xDistance / (MTH_tdxReal)lTime;
     lElapsed = (ubiS32)GAM_g_stEngineStructure.ulCurrentTimerCount

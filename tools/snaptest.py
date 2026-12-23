@@ -4,7 +4,7 @@ snaptest.py — banc différentiel sur des états de jeu réels, capturés dans 
 
   snaptest.py [--snap DIR] [--src mod,…] [--build DIR] [--json FICHIER] [MOTIF…]
 
-Capture (rppc, option locale RPPC_SNAPSHOT_PC, voir README) : à l'entrée d'une fonction du jeu, registres du thread
+Capture (rppc, option locale RPPC_SNAPSHOT_PC, voir docs/decompilation.md) : à l'entrée d'une fonction du jeu, registres du thread
 et toute la mémoire lisible du processus (pages partagées entre instantanés). DIR/<adresse>_<n>/regs.txt,
 pages.txt ; DIR/pages/<empreinte>.
 
@@ -19,9 +19,31 @@ Rejeu, pour chaque instantané d'une fonction recompilée :
     paramètres de l'appelant exclues), puis r3 / f1 selon le type de retour (règles de difftest.py).
 Appel système (sc) ou instruction inconnue : faute. Une fonction est identique si tous ses instantanés le sont et
 qu'au moins un s'exécute sans faute dans l'original.
+
+EN: snaptest.py — differential test bench on real game states, captured in rosetta-ppc (rppc).
+
+  snaptest.py [--snap DIR] [--src mod,…] [--build DIR] [--json FILE] [PATTERN…]
+
+Capture (rppc, local option RPPC_SNAPSHOT_PC, see docs/decompilation.md): on entry to a game function, thread registers and
+all readable memory of the process (pages shared between snapshots). DIR/<adresse>_<n>/regs.txt, pages.txt;
+DIR/pages/<empreinte>.
+
+Replay, for each snapshot of a rewritten function:
+  - memory is reloaded into Unicorn (Unicorn faithful to the G4) at the same addresses and with the same
+    permissions;
+  - the original is run with the captured registers (CFM ABI), up to the return;
+  - memory is restored, then the rewritten version is run (SysV ABI: arguments realigned from the decorated
+    name); its globals are linked to the real addresses of the data, its calls to functions not rewritten go
+    to the original code (SysV -> CFM glue), its library calls (memmove, strlen…) to the real library code
+    present in the snapshot, through its transition vector;
+  - comparison: all memory writes outside the stack (below r1 and the caller's linkage and parameter area
+    excluded), then r3 / f1 according to the return type (rules of difftest.py).
+System call (sc) or unknown instruction: fault. A function is identical if all its snapshots are and at least
+one runs without fault in the original.
 """
 import argparse
 # mise au point : R3_TRACE_ADDR=adresse ou début:fin (hexadécimal) : écritures qui touchent cette zone
+# EN: debugging: R3_TRACE_ADDR=address or start:end (hexadecimal): writes that touch this area
 _TR = __import__("os").environ.get("R3_TRACE_ADDR", "")
 _TRACE = (int(_TR.split(":")[0], 16), int(_TR.split(":")[-1], 16) + 1) if _TR else None
 import glob
@@ -45,8 +67,9 @@ from unicorn import (Uc, UC_ARCH_PPC, UC_MODE_PPC32, UC_MODE_BIG_ENDIAN, UC_PROT
                      UC_MEM_READ_UNMAPPED, UC_MEM_WRITE_UNMAPPED, UC_MEM_FETCH_UNMAPPED)
 from unicorn import ppc_const as P  # noqa: E402
 
-CODE_BASE = 0x0100E4C0          # adresse de la section de code du fragment principal dans rppc (conteneur chargé
+CODE_BASE = 0x0100E4C0          # adresse de la section de code du fragment principal dans rppc (conteneur chargé | EN: address of the code section of the main fragment in rppc (container loaded
                                 # à 0x0100e000, section de code 0x4c0 plus loin ; retrouvée dans un instantané)
+                                # EN: at 0x0100e000, code section 0x4c0 further; found in a snapshot)
 PAGE = 4096
 COMMPAGE = "/Volumes/r3env/guest-root/commpage-10.4.11.bin"
 GL_DISPATCH = "/Volumes/r3env/rosetta-ppc/thunks/gl_dispatch.inc"
@@ -54,7 +77,8 @@ GL_NATIVE_DISPATCH, GL_NATIVE_END = 0x10000, 0x21000
 
 
 def load_gl_signatures():
-    """Entrée i de la table de dispatch OpenGL de rppc -> (nom, suite des arguments : i / f / d / p)."""
+    """Entrée i de la table de dispatch OpenGL de rppc -> (nom, suite des arguments : i / f / d / p).
+    EN: Entry i of rppc's OpenGL dispatch table -> (name, sequence of the arguments: i / f / d / p)."""
     sigs, cur = {}, None
     if not os.path.exists(GL_DISPATCH):
         return sigs
@@ -72,12 +96,14 @@ def load_gl_signatures():
 GL_SIGS = load_gl_signatures()
 
 # nombre d'éléments lus par OpenGL dans un tableau passé par pointeur (le reste du tampon est sans objet)
-_PNAME4 = {0x1200, 0x1201, 0x1202, 0x1203, 0x1600, 0x0B66, 0x2201, 0x0B53, 0x2100}   # couleurs, position…
-_PNAME3 = {0x1204}                                                                    # direction du spot
+# EN: number of elements read by OpenGL in an array passed by pointer (the rest of the buffer is irrelevant)
+_PNAME4 = {0x1200, 0x1201, 0x1202, 0x1203, 0x1600, 0x0B66, 0x2201, 0x0B53, 0x2100}   # couleurs, position… | EN: colors, position…
+_PNAME3 = {0x1204}                                                                    # direction du spot | EN: spot direction
 
 
 def gl_array_bytes(name, args_so_far):
-    """Taille utile, en octets, du tableau passé à la fonction OpenGL `name` (None : 64 octets par défaut)."""
+    """Taille utile, en octets, du tableau passé à la fonction OpenGL `name` (None : 64 octets par défaut).
+    EN: Useful size, in bytes, of the array passed to the OpenGL function `name` (None: 64 bytes by default)."""
     m = re.match(r"gl\w*?(\d)?(f|d|i|s|ub|b|us|ui)v$", name)
     el = {"f": 4, "d": 8, "i": 4, "s": 2, "ub": 1, "b": 1, "us": 2, "ui": 4}
     if re.match(r"gl(Load|Mult)(Transpose)?Matrix", name):
@@ -100,7 +126,7 @@ class Snapshot:
             self.regs[k] = int(v, 16) if k != "thread" else int(v)
         self.pages = []
         txt, binf = os.path.join(d, "pages.txt"), os.path.join(d, "pages.bin")
-        if os.path.exists(binf):            # format binaire : adresse (4), empreinte (8), droits (1)
+        if os.path.exists(binf):            # format binaire : adresse (4), empreinte (8), droits (1) | EN: binary format: address (4), fingerprint (8), permissions (1)
             raw = open(binf, "rb").read()
             for i in range(0, len(raw) - 12, 13):
                 a, h, prot = struct.unpack(">IQB", raw[i:i + 13])
@@ -128,7 +154,8 @@ def free_range(pages, size, start=0x60000000):
 
 
 class Machine:
-    """Unicorn chargé avec un instantané ; restauration des pages écrites."""
+    """Unicorn chargé avec un instantané ; restauration des pages écrites.
+    EN: Unicorn loaded with a snapshot; restoration of the written pages."""
 
     def __init__(self, snap):
         self.snap = snap
@@ -136,6 +163,9 @@ class Machine:
         # Pages chargées à la demande (premier accès, crochet des accès invalides) : un instantané compte ~73 000
         # pages (~300 Mo) dont une fonction n'en touche que quelques centaines ; tout charger coûtait l'essentiel
         # du temps du rejeu.
+        # EN: Pages loaded on demand (first access, invalid access hook): a snapshot has ~73,000 pages (~300 MB) of
+        # which a
+        # function touches only a few hundred; loading everything cost most of the replay time.
         self.index = {a: (h, prot) for a, h, prot in snap.pages}
         self.content = {}
         self.mapped = set()
@@ -149,6 +179,7 @@ class Machine:
         mu.hook_add(UC_HOOK_INTR, self._on_intr)
         mu.hook_add(UC_HOOK_MEM_INVALID, self._on_invalid)
         # page de retour et de gestionnaires Python
+        # EN: return page and Python handlers page
         self.aux = free_range(snap.pages, 0x10000, 0xF0000000 - 0x100000)
         mu.mem_map(self.aux, 0x10000, UC_PROT_READ | UC_PROT_EXEC)
         self.stop = self.aux
@@ -159,8 +190,9 @@ class Machine:
         self._next_stub = self.aux + 0x100
         mu.hook_add(UC_HOOK_CODE, self._on_code, begin=self.aux + 0x100, end=self.aux + 0xFFFF)
         # appels indirects du code recompilé (voir icall_asm) ; vecteurs de transition créés pour le banc
-        self.kinds_of = lambda code: None       # adresse de code d'origine -> paramètres (fixé par main)
-        self.extra = None                       # (début, fin) du code recompilé
+        # EN: indirect calls of the rewritten code (see icall_asm); transition vectors created for the bench
+        self.kinds_of = lambda code: None       # adresse de code d'origine -> paramètres (fixé par main) | EN: original code address -> parameters (set by main)
+        self.extra = None                       # (début, fin) du code recompilé | EN: (start, end) of the rewritten code
         self.icalls = icall.IndirectCalls(lambda code: self.kinds_of(code),
                                           lambda a: self.extra is not None and self.extra[0] <= a < self.extra[1])
         self.icalls.install(self)
@@ -183,6 +215,7 @@ class Machine:
         return a
 
     # adaptateur minimal pour les gestionnaires de platform_handlers
+    # EN: minimal adapter for the platform_handlers handlers
     def reg(self, r):
         return self.mu.reg_read(r)
 
@@ -205,6 +238,7 @@ class Machine:
     def _on_write(self, mu, access, addr, size, value, user):
         if _TRACE and addr < _TRACE[1] and _TRACE[0] < addr + size:
             # mise au point (R3_TRACE_ADDR=adresse) : chaque écriture qui touche cette adresse
+            # EN: debugging (R3_TRACE_ADDR=address): each write that touches this address
             print(f"    écriture {addr:#x} ({size} o) = {value & ((1 << (8 * size)) - 1):#x} à pc="
                   f"{mu.reg_read(P.UC_PPC_REG_PC):#x} lr={mu.reg_read(P.UC_PPC_REG_LR):#x}", flush=True)
         self.dirty.add(addr & ~(PAGE - 1))
@@ -215,17 +249,20 @@ class Machine:
     def _on_intr(self, mu, intno, user):
         pc = mu.reg_read(P.UC_PPC_REG_PC)
         r0 = mu.reg_read(P.UC_PPC_REG_0)
-        if intno == 8 and r0 == 0x7FF2:                # trappe rapide : cthread_self (pthread_self)
+        if intno == 8 and r0 == 0x7FF2:                # trappe rapide : cthread_self (pthread_self) | EN: fast trap: cthread_self (pthread_self)
             mu.reg_write(P.UC_PPC_REG_3, self.cthread)
             return
-        if intno == 8 and r0 == 0x7FF1:                # trappe rapide : fixe cthread_self
+        if intno == 8 and r0 == 0x7FF1:                # trappe rapide : fixe cthread_self | EN: fast trap: sets cthread_self
             self.cthread = mu.reg_read(P.UC_PPC_REG_3)
             return
         # Unicorn appelle ce crochet avec le PC déjà avancé d'une instruction : la passerelle est à pc - 4
+        # EN: Unicorn calls this hook with the PC already advanced by one instruction: the gateway is at pc - 4
         insn = struct.unpack(">I", self.read(pc - 4, 4))[0] if intno == 96 else 0
         if intno == 96 and insn >> 26 == 1:
             # passerelle native de rppc (OpenGL…) : l'appel est enregistré (code, arguments) pour comparaison,
             # renvoie 0 et revient à l'appelant
+            # EN: native gateway of rppc (OpenGL…): the call is recorded (code, arguments) for comparison, returns 0 and
+            # goes back to the caller
             self.native_calls.append(self._native_args(insn & 0x03FFFFFF))
             mu.reg_write(P.UC_PPC_REG_3, 0)
             mu.reg_write(P.UC_PPC_REG_PC, mu.reg_read(P.UC_PPC_REG_LR))
@@ -234,13 +271,15 @@ class Machine:
         mu.emu_stop()
 
     def page_bytes(self, pa):
-        """Contenu capturé de la page pa (chargé et gardé au premier besoin), None si hors instantané."""
+        """Contenu capturé de la page pa (chargé et gardé au premier besoin), None si hors instantané.
+        EN: Captured content of page pa (loaded and kept at first need), None if outside the snapshot."""
         if pa not in self.content:
             if pa not in self.index:
                 return None
             b = self.snap.page(self.index[pa][0])
             if 0xFFFF8000 <= pa < 0xFFFF8000 + len(self.commpage):
                 # commpage d'origine (vidage de l'iBook) : rppc y pose des passerelles natives (bzero, bcopy…)
+                # EN: original commpage (iBook dump): rppc puts native gateways there (bzero, bcopy…)
                 b = self.commpage[pa - 0xFFFF8000:pa - 0xFFFF8000 + PAGE]
             self.content[pa] = b
         return self.content[pa]
@@ -256,7 +295,8 @@ class Machine:
         return True
 
     def ensure(self, a, n):
-        """Pages [a, a + n) installées (lectures et écritures faites depuis Python)."""
+        """Pages [a, a + n) installées (lectures et écritures faites depuis Python).
+        EN: Pages [a, a + n) installed (reads and writes made from Python)."""
         for pa in range(a & ~(PAGE - 1), a + max(n, 1), PAGE):
             if pa not in self.mapped and pa in self.index:
                 self._map_page(pa)
@@ -274,7 +314,10 @@ class Machine:
 
     def _native_args(self, code):
         """Arguments réels d'un appel natif (règles CFM de rppc : contexte dans r3, puis r4… ; un flottant occupe
-        aussi un mot) ; pour un pointeur, les 64 octets pointés. Code hors table : r3 à r10 bruts."""
+        aussi un mot) ; pour un pointeur, les 64 octets pointés. Code hors table : r3 à r10 bruts.
+
+        EN: Actual arguments of a native call (rppc's CFM rules: context in r3, then r4…; a float also occupies a word);
+        for a pointer, the 64 bytes pointed to. Code outside the table: raw r3 to r10."""
         mu = self.mu
         sig = GL_SIGS.get(code - GL_NATIVE_DISPATCH) if GL_NATIVE_DISPATCH <= code < GL_NATIVE_END else None
         if sig is None:
@@ -283,6 +326,8 @@ class Machine:
         slot, fpr, out = 4, 1, [mu.reg_read(P.UC_PPC_REG_3)]
         # fonctions qui écrivent un résultat par pointeur : contenu d'entrée sans objet ; le tampon est rempli de
         # zéros (64 octets), identiquement pour les deux versions, puisque l'appel n'est pas réellement exécuté
+        # EN: functions that write a result through a pointer: input content irrelevant; the buffer is filled with zeros
+        # (64 bytes), identically for both versions, since the call is not actually executed
         output = re.match(r"gl(Get|Gen|Read|AreTexturesResident|SelectBuffer|FeedbackBuffer)", sig[0]) is not None
 
         def word(sl):
@@ -317,6 +362,12 @@ class Machine:
         # appeler UC_HOOK_MEM_WRITE (OSAtomicAdd32 des compteurs de références de la bibliothèque son), et les
         # écritures faites depuis Python (tampons de sortie de glGet*) n'y passent pas non plus. Sans cela, le
         # second rejeu (recompilé) partait d'un état modifié par le premier (original).
+        # EN: All installed, writable pages are compared with the snapshot, not only those seen by the write hook:
+        # Unicorn
+        # (QEMU) executes stwcx. by a compare-and-swap directly in memory, without calling UC_HOOK_MEM_WRITE
+        # (OSAtomicAdd32 of the reference counters of the sound library), and writes made from Python (output buffers
+        # of glGet*) do not go through it either. Without this, the second replay (rewritten) started from a state
+        # modified by the first (original).
         for pa in self.mapped:
             if pa in self.dirty or self.index[pa][1] & 2:
                 if pa in self.dirty or bytes(self.mu.mem_read(pa, PAGE)) != self.content[pa]:
@@ -351,6 +402,7 @@ class Machine:
         if self.fault is None and self.mu.reg_read(P.UC_PPC_REG_PC) != self.stop:
             self.fault = "limite d'instructions atteinte"
         # valeurs finales des adresses écrites (une écriture de la valeur déjà présente ne compte pas)
+        # EN: final values of the written addresses (a write of the value already present does not count)
         final = {}
         for a in self.writes:
             try:
@@ -358,6 +410,7 @@ class Machine:
             except UcError:
                 pass
         # écritures que le crochet ne voit pas (stwcx., voir restore) : octets changés des pages modifiables
+        # EN: writes that the hook does not see (stwcx., see restore): changed bytes of the writable pages
         for pa in self.mapped:
             if self.index[pa][1] & 2:
                 now, before = bytes(self.mu.mem_read(pa, PAGE)), self.content[pa]
@@ -371,7 +424,10 @@ class Machine:
 
 def sysv_regs_from_cfm(m, kinds, current=False):
     """Recale les arguments CFM (registres capturés, ou registres courants de la machine si current : arguments
-    posés par graft.py) vers l'ABI SysV du code recompilé."""
+    posés par graft.py) vers l'ABI SysV du code recompilé.
+
+    EN: Realigns the CFM arguments (captured registers, or current registers of the machine if current: arguments set
+    by graft.py) to the SysV ABI of the rewritten code."""
     if current:
         sp = m.mu.reg_read(P.UC_PPC_REG_1)
         gpr = [m.mu.reg_read(getattr(P, f"UC_PPC_REG_{3 + i}")) for i in range(8)]
@@ -398,7 +454,8 @@ def sysv_regs_from_cfm(m, kinds, current=False):
 
 
 def import_tv_slots(pef):
-    """Nom d'import -> décalage, dans la section de données, du mot qui contient son vecteur de transition."""
+    """Nom d'import -> décalage, dans la section de données, du mot qui contient son vecteur de transition.
+    EN: Import name -> offset, in the data section, of the word that contains its transition vector."""
     out = {}
     for off, (kind, val) in pef.relocs.items():
         if kind == "import":
@@ -407,7 +464,8 @@ def import_tv_slots(pef):
 
 
 def variadic_handler(name, code, toc):
-    """Gestionnaire d'un appel du code recompilé à une fonction à nombre variable d'arguments de la bibliothèque."""
+    """Gestionnaire d'un appel du code recompilé à une fonction à nombre variable d'arguments de la bibliothèque.
+    EN: Handler of a call from the rewritten code to a library function with a variable number of arguments."""
     def h(emu):
         def read_str(i):
             a = emu.mu.reg_read(getattr(P, f"UC_PPC_REG_{3 + i}"))
@@ -427,6 +485,7 @@ def build(m, pef, idx_by_base, data_base, extra_base):
     objs = []
     globs = d2.load_globals()
     # pointeurs de fonction : voir icall.py
+    # EN: function pointers: see icall.py
     objs = icall.assemble(dt, icall.compile_sources(dt), set(idx_by_base) - set(globs))
     tvs = icall.original_tvs(pef)
     slots = import_tv_slots(pef)
@@ -438,6 +497,7 @@ def build(m, pef, idx_by_base, data_base, extra_base):
             continue
         if sym.startswith("__tv_"):
             # adresse d'une fonction (pointeur de fonction) : vecteur de transition de la fonction d'origine
+            # EN: address of a function (function pointer): transition vector of the original function
             fn = sym[5:]
             if fn not in idx_by_base:
                 raise SystemExit(f"pointeur vers une fonction sans original : {fn}")
@@ -451,18 +511,22 @@ def build(m, pef, idx_by_base, data_base, extra_base):
         lib = next((n for n in imports.import_names(sym) if n in slots), None)
         if lib is not None:
             try:
-                tv = m.r32(data_base + slots[lib])     # la page de l'emplacement peut manquer à l'instantané
+                tv = m.r32(data_base + slots[lib])     # la page de l'emplacement peut manquer à l'instantané | EN: the slot's page may be missing from the snapshot
                 m.r32(tv), m.r32(tv + 4)
             except UcError:
                 # import non résolu dans cet instantané (bibliothèque absente, import faible) : l'original ferait
                 # une faute en l'appelant ; le code recompilé aussi (au lieu d'arrêter tout le rejeu)
+                # EN: import unresolved in this snapshot (library absent, weak import): the original would fault when
+                # calling it;
+                # the rewritten code too (instead of stopping the whole replay)
                 thunks.append(f".globl {sym}\n{sym}:\n  trap\n")
                 continue
             if lib in imports.VARIADIC:
                 # nombre variable d'arguments : recalés d'après la chaîne de format (doubles en mots entiers)
+                # EN: variable number of arguments: realigned from the format string (doubles as integer words)
                 defsyms[sym] = m.new_stub(variadic_handler(lib, m.r32(tv), m.r32(tv + 4)))
             else:
-                thunks.append(d2.thunk_asm(sym, m.r32(tv), m.r32(tv + 4), []))   # bibliothèque : mêmes registres
+                thunks.append(d2.thunk_asm(sym, m.r32(tv), m.r32(tv + 4), []))   # bibliothèque : mêmes registres | EN: library: same registers
             continue
         if sym in d2.PLATFORM:
             defsyms[sym] = m.new_stub(d2.PLATFORM[sym])
@@ -472,7 +536,7 @@ def build(m, pef, idx_by_base, data_base, extra_base):
         off, mangled = idx_by_base[sym]
         kinds = dt.arg_kinds(mangled)
         if kinds is None and "__F" not in mangled:
-            kinds = dt.c_param_kinds(sym)       # nom non décoré (« extern "C" ») : types du prototype C
+            kinds = dt.c_param_kinds(sym)       # nom non décoré (« extern "C" ») : types du prototype C | EN: undecorated name ("extern "C""): types from the C prototype
         try:
             if kinds is None:
                 raise ValueError("signature non gérée")
@@ -502,7 +566,11 @@ def build(m, pef, idx_by_base, data_base, extra_base):
 def compare(m, a, b, ret, sp, nwords):
     """a, b : (valeurs finales des adresses écrites, r3, f1, faute, appels natifs). Pile exclue : au-dessous de r1
     (cadres appelés) et zone de liaison et de paramètres de l'appelant. Une adresse écrite d'un seul côté garde,
-    de l'autre, sa valeur de l'instantané."""
+    de l'autre, sa valeur de l'instantané.
+
+    EN: a, b: (final values of the written addresses, r3, f1, fault, native calls). Stack excluded: below r1 (called
+    frames) and the caller's linkage and parameter area. An address written on only one side keeps, on the other,
+    its value from the snapshot."""
     lo, hi = sp - 0x100000, sp + 24 + 4 * max(8, nwords) + 32
     if a[3] or b[3]:
         if a[3] and b[3]:
@@ -516,6 +584,9 @@ def compare(m, a, b, ret, sp, nwords):
     def is_stack(v):
         # adresse de la pile courante : les cadres SysV et CFM n'ont pas la même taille, une adresse de pile
         # recopiée en mémoire (par une bibliothèque système, ou passée à OpenGL) diffère sans écart de logique
+        # EN: current stack address: SysV and CFM frames do not have the same size, a stack address copied into memory
+        # (by
+        # a system library, or passed to OpenGL) differs without a logic difference
         return v is not None and sp - 0x100000 <= v < sp + 0x10000
 
     def word(d, w):
@@ -533,6 +604,7 @@ def compare(m, a, b, ret, sp, nwords):
 
     def nbytes(b):
         # contenu pointé : un mot qui contient une adresse de la pile courante est remplacé (restes de pile)
+        # EN: pointed content: a word that contains a current stack address is replaced (stack leftovers)
         if b is None or b == b"sortie":
             return b
         ws = [int.from_bytes(b[i:i + 4], "big") for i in range(0, len(b) - 3, 4)]
@@ -562,7 +634,8 @@ def compare(m, a, b, ret, sp, nwords):
 
 
 def prepare(m, snap, pef, by_base, idx, image_cache):
-    """Charge le code recompilé dans la machine m (instantané snap) et raccorde ses appels. -> symboles."""
+    """Charge le code recompilé dans la machine m (instantané snap) et raccorde ses appels. -> symboles.
+    EN: Loads the rewritten code into machine m (snapshot snap) and connects its calls. -> symbols."""
     data_base = snap.regs["r2"] - 0x8000
     extra = free_range(snap.pages, 0x200000)
     key = (data_base, extra, m.aux)
@@ -572,6 +645,8 @@ def prepare(m, snap, pef, by_base, idx, image_cache):
     else:
         # codes et vecteurs créés par build pour la première machine : recréés à l'identique (mêmes
         # adresses, même ordre de création)
+        # EN: codes and vectors created by build for the first machine: recreated identically (same addresses, same
+        # creation order)
         for fn in image_cache[key][2]:
             m.new_stub(fn)
         for code, toc in image_cache[key][3]:
@@ -666,7 +741,7 @@ def main():
             print(f"OK    {tag} ({ok_runs}/{len(snaps[off])} instantanés exécutés)")
         results[f"{off:#x}"] = dict(name=cname, ok=status is None and ok_runs > 0, snapshots=len(snaps[off]),
                                     runs=ok_runs, fail=status == "diff", detail=detail)
-    if not os.path.exists(o.json) or os.path.isfile(o.json):     # --json /dev/null : rien à écrire
+    if not os.path.exists(o.json) or os.path.isfile(o.json):     # --json /dev/null : rien à écrire | EN: --json /dev/null: nothing to write
         try:
             old = json.load(open(o.json)) if os.path.exists(o.json) and os.path.getsize(o.json) else {}
         except ValueError:

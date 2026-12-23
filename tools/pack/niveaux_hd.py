@@ -17,6 +17,25 @@ d'arêtes absentes), procédures de succès de la HD vides, 64 textures propres 
 (menus, galerie d'art, 4 textures de niveaux).
 
   niveaux_hd.py HD_GAMEDATABIN SORTIE [--niveaux=a,b] [--jobs=N] [--verifier]
+
+EN: niveaux_hd.py: complete level set of Rayman 3 HD (Xbox 360) converted to Mac layout, for the packs.
+
+An HD level points into the HD fix: the level set is taken as a whole (fix included), never mixed with the Mac
+levels. For each level:
+  1. typed HD traversal (tools/loader/walk.py --hd) of the level and its transition (the fix only once);
+  2. conversion to big-endian Mac layout (tools/loader/hd_to_mac.py: layouts, fix directory, AI identifiers,
+     octree counts, sound offsets; docs/plan_ameliorations.md §4.5);
+  3. optional check: rereading by translate.py (0 errors expected).
+The result (GAMEDATABIN folder with Mac layout) then goes through tools/pack/niveaux.py like the Mac levels,
+for the desired byte order.
+
+Measurements of December 14, 2026 (59 levels): all converted and reread without error; 7 levels tried in game
+(Intro_10, Snipe_00, Fact_22, Knaar_60, Tower_40, Sk8_00, Moor_19): 40 s without crash, correct rendering.
+Limits: menu and level texts unreadable (fonts and text handles of the HD fix), no cast shadow for persos
+(edge lists absent), HD achievement procedures empty, 64 HD-specific textures absent from the Mac archives
+(menus, art gallery, 4 level textures).
+
+  niveaux_hd.py HD_GAMEDATABIN OUTPUT [--niveaux=a,b] [--jobs=N] [--verifier]
 """
 import concurrent.futures as cf, os, shutil, subprocess, sys
 
@@ -49,6 +68,7 @@ def un_niveau(hd, n, sortie, verifier):
     if os.path.exists(tmp): shutil.rmtree(tmp)
     _run([sys.executable, H2M, n, tmp], env, None)
     # niveau et transition à leur place ; le fixe (identique d'un niveau à l'autre) écrit une fois
+    # EN: level and transition in their place; the fix (identical from one level to another) written once
     os.makedirs(os.path.join(sortie, n), exist_ok=True)
     for f in os.listdir(os.path.join(tmp, n)):
         shutil.move(os.path.join(tmp, n, f), os.path.join(sortie, n, f))
@@ -64,13 +84,15 @@ def un_niveau(hd, n, sortie, verifier):
 
 
 def convertir(hd, sortie, liste=None, jobs=4, verifier=False, rapport=print):
-    """Convertit le jeu de niveaux HD (fixe + liste) dans sortie (GAMEDATABIN de disposition Mac). Rend {niveau: état}."""
+    """Convertit le jeu de niveaux HD (fixe + liste) dans sortie (GAMEDATABIN de disposition Mac). Rend {niveau: état}.
+    EN: Converts the HD level set (fix + list) into sortie (GAMEDATABIN with Mac layout). Returns {level: status}."""
     os.makedirs(sortie, exist_ok=True)
     env = dict(os.environ, R3_HD_DATA=hd)
-    _run([sys.executable, WALK, 'fix', '--hd'], env, None)        # parcours du fixe d'abord (cache partagé)
+    _run([sys.executable, WALK, 'fix', '--hd'], env, None)        # parcours du fixe d'abord (cache partagé) | EN: traversal of the fix first (shared cache)
     liste = liste or niveaux(hd)
     res = {}
     # le premier niveau seul (il écrit le fixe), les autres en parallèle
+    # EN: the first level alone (it writes the fix), the others in parallel
     res[liste[0]] = un_niveau(hd, liste[0], sortie, verifier); rapport(f'  HD {liste[0]} : {res[liste[0]]}')
     with cf.ProcessPoolExecutor(max_workers=jobs) as ex:
         fut = {ex.submit(un_niveau, hd, n, sortie, verifier): n for n in liste[1:]}

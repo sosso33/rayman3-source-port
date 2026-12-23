@@ -3,6 +3,10 @@
 # son (pilote vita : sceAudioOut). Sert au dorsal de son sdl3, commun au Mac et à la Vita. Sources : publication
 # officielle libsdl-org, version R3_SDL3_VERSION. Résultat : PRÉFIXE/lib/libSDL3.a, PRÉFIXE/include/SDL3.
 # Rien n'est installé dans le vitasdk.
+# EN: build_sdl3_vita.sh [PREFIX]: SDL3 for the PS Vita (vitasdk only provides SDL2), static, reduced to sound
+# (vita driver: sceAudioOut). Used by the sdl3 sound backend, common to Mac and Vita. Sources: official
+# libsdl-org release, version R3_SDL3_VERSION. Result: PREFIX/lib/libSDL3.a, PREFIX/include/SDL3.
+# Nothing is installed in vitasdk.
 set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 P=${1:-$ROOT/build/vita-deps/sdl3}

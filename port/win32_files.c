@@ -5,6 +5,13 @@
  * R3_NATIVE), de sorte que la bibliothèque C de l'hôte reste intacte pour libpng et les autres. Tous les chemins
  * passent par port/r3_path.c (chemins à la Windows, dossier courant virtuel, casse) et toutes les entrées-sorties
  * par la couche système (port/sys/r3_sys.h).
+ *
+ * EN: port/win32_files.c — files, search and folders seen by the game (MSL C library, MacDoze, Win32).
+ *
+ * The game code (src/) calls fopen, fread…; natively, src/platform/r3_port.h renames them R3_fopen… (R3_NATIVE
+ * section), so that the host C library stays intact for libpng and others. All paths
+ * go through port/r3_path.c (Windows-style paths, virtual current folder, case) and all I/O
+ * through the system layer (port/sys/r3_sys.h).
  */
 #include <ctype.h>
 #include <stdarg.h>
@@ -18,11 +25,13 @@
 #include "sys/r3_sys.h"
 #include "r3_prof.h"
 
-typedef R3SYS_File R3_FILE;     /* le FILE du jeu est opaque (src/platform/r3_port.h) */
+typedef R3SYS_File R3_FILE;     /* le FILE du jeu est opaque (src/platform/r3_port.h)
+                                 * EN: the game's FILE is opaque (src/platform/r3_port.h) */
 R3SYS_File *R3_p_stOpenSplitConcatFile(const char *szHost);   /* port/r3_cnt.c */
 
-/* ---- Flux (fopen…) ---- */
-/* R3_TRACE_FILES=1 : chaque ouverture (chemin du jeu → chemin de l'hôte, réussite) sur la sortie d'erreur */
+/* ---- Flux (fopen…) ---- | EN: ---- Streams (fopen…) ---- */
+/* R3_TRACE_FILES=1 : chaque ouverture (chemin du jeu → chemin de l'hôte, réussite) sur la sortie d'erreur
+ * EN: R3_TRACE_FILES=1: each open (game path → host path, success) on standard error */
 static void r3_vTraceOpen(const char *szWhat, const char *szGame, const char *szHost, int bOk)
 {
     static int iTrace = -1;
@@ -35,7 +44,11 @@ static void r3_vTraceOpen(const char *szWhat, const char *szGame, const char *sz
 /* Crée les dossiers qui mènent à szHost s'il est dans le dossier de l'utilisateur (jamais dans les données). Le jeu
  * prépare ses dossiers d'écriture par FIL_fn_bValidatePath (chdir, sinon mkdir, niveau par niveau), mais le dossier
  * courant est virtuel (chdir réussit toujours) et un niveau intermédiaire peut correspondre aux données
- * (« GAMEDATA\SaveGame » : GAMEDATA est dans les données, SaveGame dans le dossier de l'utilisateur). */
+ * (« GAMEDATA\SaveGame » : GAMEDATA est dans les données, SaveGame dans le dossier de l'utilisateur).
+ * EN: Creates the folders leading to szHost if it is in the user folder (never in the data). The game
+ * prepares its write folders with FIL_fn_bValidatePath (chdir, else mkdir, level by level), but the current
+ * folder is virtual (chdir always succeeds) and an intermediate level may correspond to the data
+ * ("GAMEDATA\SaveGame": GAMEDATA is in the data, SaveGame in the user folder). */
 static void r3_vMakeUserParents(const char *szHost)
 {
     const char *szUser = R3SYS_UserDir();
@@ -64,7 +77,8 @@ R3_FILE *R3_fopen(const char *szName, const char *szMode)
         f = R3SYS_FileOpen(szHost, szMode);
     }
     if (f == NULL && strchr(szMode, 'r') && !strchr(szMode, '+'))
-        f = R3_p_stOpenSplitConcatFile(szHost);   /* données PC : X.cnt absent, X_1.cnt et X_2.cnt fusionnés */
+        f = R3_p_stOpenSplitConcatFile(szHost);   /* données PC : X.cnt absent, X_1.cnt et X_2.cnt fusionnés
+                                                   * EN: PC data: X.cnt absent, X_1.cnt and X_2.cnt merged */
     r3_vTraceOpen("fopen", szName, szHost, f != NULL);
     return f;
 }
@@ -75,7 +89,8 @@ int R3_fclose(R3_FILE *p_stFile)
 {
     if (p_stFile == NULL)
         return -1;
-    r3_vForgetFd(p_stFile);     /* descripteur donné par fileno : libéré avec le flux */
+    r3_vForgetFd(p_stFile);     /* descripteur donné par fileno : libéré avec le flux
+                                 * EN: descriptor given by fileno: freed with the stream */
     return R3SYS_FileClose(p_stFile);
 }
 
@@ -102,7 +117,9 @@ long R3_ftell(R3_FILE *p_stFile) { return (long)R3SYS_FileTell(p_stFile); }
 void R3_rewind(R3_FILE *p_stFile) { R3SYS_FileSeek(p_stFile, 0, 0); }
 
 /* fileno / fstat : le jeu ne s'en sert que pour connaître la taille d'un fichier ouvert (contenu de la struct stat
- * de la MSL non lu). fileno rend un descripteur de la table ci-dessous. */
+ * de la MSL non lu). fileno rend un descripteur de la table ci-dessous.
+ * EN: fileno / fstat: the game only uses them to know the size of an open file (contents of the MSL struct stat
+ * not read). fileno returns a descriptor of the table below. */
 #define R3_C_lMaxFiles 64
 static R3SYS_File *r3_a_p_stFiles[R3_C_lMaxFiles];
 static R3SYS_Mutex *r3_p_stFilesLock;
@@ -111,7 +128,8 @@ static int r3_lNewFd(R3SYS_File *p_stFile)
 {
     int fd = -1;
     if (r3_p_stFilesLock == NULL)
-        r3_p_stFilesLock = R3SYS_MutexCreate(0);   /* premier appel : fil principal, au démarrage */
+        r3_p_stFilesLock = R3SYS_MutexCreate(0);   /* premier appel : fil principal, au démarrage
+                                                    * EN: first call: main thread, at startup */
     R3SYS_MutexLock(r3_p_stFilesLock);
     for (int i = 3; i < R3_C_lMaxFiles; i++)
         if (r3_a_p_stFiles[i] == NULL) {
@@ -147,7 +165,11 @@ int R3_fileno(R3_FILE *p_stFile)
 /* struct stat de la MSL : seule la date (st_mtime, mot de 32 bits à +0x24 : vue M2D_tdstFileStat de
  * src/m2d/m2d_init.c) est lue, par la page de chargement (date affichée avec ctime, tri des sauvegardes) ; le reste
  * n'est pas touché (taille de la structure du jeu inconnue au-delà). Le temps est celui de l'hôte (depuis 1970),
- * cohérent avec ctime et difftime de l'hôte. */
+ * cohérent avec ctime et difftime de l'hôte.
+ * EN: MSL struct stat: only the date (st_mtime, 32-bit word at +0x24: M2D_tdstFileStat view of
+ * src/m2d/m2d_init.c) is read, by the load page (date shown with ctime, sorting of saves); the rest
+ * is not touched (size of the game's structure unknown beyond). The time is the host's (since 1970),
+ * consistent with the host's ctime and difftime. */
 #define R3_C_ulMslStatMTime 0x24
 int R3_fstat(int iFile, void *p_stStat)
 {
@@ -163,7 +185,7 @@ int R3_fstat(int iFile, void *p_stStat)
     return 0;
 }
 
-/* ---- Descripteurs (_open, _read…) ---- */
+/* ---- Descripteurs (_open, _read…) ---- | EN: ---- Descriptors (_open, _read…) ---- */
 #define R3_O_WRONLY 0x0001
 #define R3_O_RDWR 0x0002
 #define R3_O_CREAT 0x0100
@@ -182,7 +204,9 @@ int32_t _open(const char *szName, int32_t lMode, ...)
         return -1;
     f = R3SYS_FileOpen(szHost, szFMode);
     /* données sur un support en lecture seule (CD, installation protégée) : le jeu ouvre ses niveaux en lecture et
-     * écriture (MNC, 0x8002) mais ne fait que les lire ; repli en lecture seule pour un fichier existant */
+     * écriture (MNC, 0x8002) mais ne fait que les lire ; repli en lecture seule pour un fichier existant
+     * EN: data on a read-only medium (CD, protected installation): the game opens its levels for reading and
+     * writing (MNC, 0x8002) but only reads them; read-only fallback for an existing file */
     if (f == NULL && (lMode & R3_O_RDWR) && !(lMode & (R3_O_CREAT | R3_O_TRUNC)))
         f = R3SYS_FileOpen(szHost, "rb");
     if (f == NULL && (lMode & R3_O_CREAT))
@@ -225,7 +249,7 @@ int32_t _filelength(int32_t hFile)
 
 int32_t __msl_filelength(int32_t hFile) { return _filelength(hFile); }
 
-/* ---- Chemins ---- */
+/* ---- Chemins ---- | EN: ---- Paths ---- */
 int R3_access(const char *szPath, int iMode)
 {
     char szHost[R3_C_ulMaxPath];
@@ -270,12 +294,14 @@ int32_t SetCurrentDirectoryA(const char *szPath)
 uint32_t GetModuleFileNameA(void *hModule, char *szFileName, uint32_t ulSize)
 {
     (void)hModule;
-    /* chemin Mac : le jeu (fn_v_EngMain_GlobalInitBeforeCreateFrame) prend le dossier jusqu'au dernier « : » */
+    /* chemin Mac : le jeu (fn_v_EngMain_GlobalInitBeforeCreateFrame) prend le dossier jusqu'au dernier « : »
+     * EN: Mac path: the game (fn_v_EngMain_GlobalInitBeforeCreateFrame) takes the folder up to the last ":" */
     int n = snprintf(szFileName, ulSize, "%s:Rayman 3", R3_C_szVolume);
     return (uint32_t)(n < 0 ? 0 : n);
 }
 
-/* Dossiers Windows : virtuels, hors du dossier du jeu (donc dans le dossier de l'utilisateur, voir r3_path.c) */
+/* Dossiers Windows : virtuels, hors du dossier du jeu (donc dans le dossier de l'utilisateur, voir r3_path.c)
+ * EN: Windows folders: virtual, outside the game folder (so in the user folder, see r3_path.c) */
 uint32_t GetTempPathA(uint32_t ulSize, char *szBuffer) { return (uint32_t)snprintf(szBuffer, ulSize, "C:\\Temp\\"); }
 uint32_t GetWindowsDirectoryA(char *szBuffer, uint32_t ulSize) { return (uint32_t)snprintf(szBuffer, ulSize, "C:\\Windows"); }
 
@@ -297,7 +323,8 @@ int32_t GetVolumeInformationA(const char *szRootPath, char *szVolumeName, uint32
     return 1;
 }
 
-/* ---- Recherche de fichiers (FindFirstFileA, MacDoze::_findfirst) ---- */
+/* ---- Recherche de fichiers (FindFirstFileA, MacDoze::_findfirst) ----
+ * EN: ---- File search (FindFirstFileA, MacDoze::_findfirst) ---- */
 static int r3_bWildMatch(const char *p, const char *s)
 {
     for (; *p; p++, s++) {
@@ -324,7 +351,8 @@ typedef struct r3_tdstFind {
     char szPattern[256];
 } r3_tdstFind;
 
-/* Ouvre le dossier du motif ; rend la recherche, ou NULL. */
+/* Ouvre le dossier du motif ; rend la recherche, ou NULL.
+ * EN: Opens the pattern's folder; returns the search, or NULL. */
 static r3_tdstFind *r3_p_stFindOpen(const char *szPattern)
 {
     char szDirGame[R3_C_ulMaxPath], szHost[R3_C_ulMaxPath];
@@ -368,7 +396,8 @@ static void r3_vFindClose(r3_tdstFind *f)
 #define R3_FILE_ATTRIBUTE_DIRECTORY 0x10u
 #define R3_FILE_ATTRIBUTE_NORMAL 0x80u
 
-typedef struct R3_WIN32_FIND_DATAA {   /* même disposition que src/platform/r3_port.h */
+typedef struct R3_WIN32_FIND_DATAA {   /* même disposition que src/platform/r3_port.h
+                                        * EN: same layout as src/platform/r3_port.h */
     uint32_t ulFileAttributes;
     uint8_t aUnknown04[0x2c - 0x04];
     char szFileName[260];
@@ -417,7 +446,8 @@ int32_t FindClose(void *hFind)
     return 1;
 }
 
-/* MacDoze : poignées entières ; _finddata_t du jeu (src/fil/fil.h) : attributs +0x00, nom +0x14 */
+/* MacDoze : poignées entières ; _finddata_t du jeu (src/fil/fil.h) : attributs +0x00, nom +0x14
+ * EN: MacDoze: integer handles; the game's _finddata_t (src/fil/fil.h): attributes +0x00, name +0x14 */
 typedef struct r3_tdstFindData {
     uint32_t ulAttributes;
     uint8_t aUnknown04[0x14 - 0x04];

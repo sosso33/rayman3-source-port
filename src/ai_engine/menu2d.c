@@ -4,27 +4,34 @@
  *
  * Une page affiche ulNbLines lignes de ses ulNbEntries lignes à partir de ulFirstEntry ; M2D_g_ulCurrentGrad est
  * l'indice de la ligne sélectionnée parmi les lignes affichées. Une ligne grisée est sautée (appel récursif).
+ *
+ * EN: menu2d.c — Rayman 3 2D menu: moving the selection in a page (with scrolling), grayed lines,
+ * value of the current line (axis inversion, vibrations, stereo), leaving the menu, validating the options.
+ *
+ * A page displays ulNbLines of its ulNbEntries lines starting at ulFirstEntry; M2D_g_ulCurrentGrad is
+ * the index of the selected line among the displayed lines. A grayed line is skipped (recursive call).
  */
 #include "ai_engine.h"
 #include "../platform/r3_port.h"
 
-/* Sons du menu (fn_vPlaySoundInGameMenu2D) */
-#define C_ulMenuSoundMove 2                   /* déplacement de la sélection */
-#define C_ulMenuSoundChange 3                 /* changement de valeur */
-#define C_ulMenuSoundBlocked 10               /* déplacement impossible (supposé) */
+/* Sons du menu (fn_vPlaySoundInGameMenu2D) | EN: Menu sounds (fn_vPlaySoundInGameMenu2D) */
+#define C_ulMenuSoundMove 2                   /* déplacement de la sélection | EN: moving the selection */
+#define C_ulMenuSoundChange 3                 /* changement de valeur | EN: value change */
+#define C_ulMenuSoundBlocked 10               /* déplacement impossible (supposé) | EN: move impossible (assumed) */
 
-/* Types de page (tdstMenuPage.lPageType) */
-#define C_lMenuPageControls 6                 /* manette : inversion des axes, vibrations (supposé) */
+/* Types de page (tdstMenuPage.lPageType) | EN: Page types (tdstMenuPage.lPageType) */
+#define C_lMenuPageControls 6                 /* manette : inversion des axes, vibrations (supposé)
+                                               * EN: gamepad: axis inversion, vibrations (assumed) */
 #define C_lMenuPageAudio 8
 
-/* Lignes de la page des commandes */
+/* Lignes de la page des commandes | EN: Lines of the controls page */
 #define C_ulLineInvertAxis0 0
 #define C_ulLineInvertAxis1 1
 #define C_ulLineVibrations 2
 
-/* Contextes du menu (M2D_g_lMenuContext, supposés) */
+/* Contextes du menu (M2D_g_lMenuContext, supposés) | EN: Menu contexts (M2D_g_lMenuContext, assumed) */
 #define C_lMenuContextA 1
-#define C_lMenuContextPicture 2               /* une image de fond est chargée */
+#define C_lMenuContextPicture 2               /* une image de fond est chargée | EN: a background image is loaded */
 #define C_lMenuContextB 3
 
 #define C_lNoFFBEffect (-1)
@@ -60,7 +67,8 @@ extern ubiS32 GAM_g_lSoundLineMusic;
 extern ubiS32 GAM_g_lSoundLineAmbiance;
 extern ubiS32 GAM_g_lSoundLineMenu;
 
-/* Options du jeu (GAM_g_stOptions ; même vue que src/gam/gam_options.c) */
+/* Options du jeu (GAM_g_stOptions ; même vue que src/gam/gam_options.c)
+ * EN: Game options (GAM_g_stOptions; same view as src/gam/gam_options.c) */
 typedef struct GAM_tdstOptions {
     ubiU8 aUnknown00[0x10];
     ubiS32 lSoundVolume;                      /* +0x10 */
@@ -94,7 +102,8 @@ void fn_vSetStereoGameMenu2D(ubiU32 ulStereo);
 
 #define M_stCurrentPage() (M2D_g_a_stPages[M2D_g_lCurrentPage])
 
-/* 0x1c0a40 — ligne précédente (en boucle : de la première ligne à la dernière, avec défilement) */
+/* 0x1c0a40 — ligne précédente (en boucle : de la première ligne à la dernière, avec défilement)
+ * EN: previous line (looping: from the first line to the last, with scrolling) */
 void fn_vPreviousSelection(void)
 {
     tdstMenuPage *p_stPage;
@@ -118,7 +127,7 @@ void fn_vPreviousSelection(void)
         fn_vPreviousSelection();
 }
 
-/* 0x1c0b70 — ligne suivante (en boucle) */
+/* 0x1c0b70 — ligne suivante (en boucle) | EN: next line (looping) */
 void fn_vNextSelection(void)
 {
     tdstMenuPage *p_stPage = &M_stCurrentPage();
@@ -142,7 +151,8 @@ void fn_vNextSelection(void)
         fn_vNextSelection();
 }
 
-/* 0x1c0c90 — ligne précédente sans boucler (son de blocage en haut de la page) */
+/* 0x1c0c90 — ligne précédente sans boucler (son de blocage en haut de la page)
+ * EN: previous line without looping (blocked sound at the top of the page) */
 void fn_vPreviousSelectionNoWrap(void)
 {
     tdstMenuPage *p_stPage;
@@ -164,7 +174,7 @@ void fn_vPreviousSelectionNoWrap(void)
         fn_vPreviousSelectionNoWrap();
 }
 
-/* 0x1c0fe0 — ligne suivante sans boucler */
+/* 0x1c0fe0 — ligne suivante sans boucler | EN: next line without looping */
 void fn_vNextSelectionNoWrap(void)
 {
     tdstMenuPage *p_stPage;
@@ -188,14 +198,17 @@ void fn_vNextSelectionNoWrap(void)
 }
 
 /* 0x1c12d0 — recalcule les lignes grisées de la page lPage et des pages qui dépendent de l'état du jeu
- * (sauvegardes existantes, fin du jeu…) */
+ * (sauvegardes existantes, fin du jeu…)
+ * EN: recomputes the grayed lines of page lPage and of the pages that depend on the game state
+ * (existing saves, end of the game…) */
 void fn_vReinitGrayedEntries(int iPage)
 {
     tdstMenuPage *p_stPage = &M2D_g_a_stPages[iPage];
     ubiS32 i;
 
     for (i = M2D_C_lNbEntriesMax - 1; i >= 0; i--)
-        ((volatile signed char *)p_stPage->a_cGrayed)[i] = 0; /* volatile : pas d'appel à memset */
+        ((volatile signed char *)p_stPage->a_cGrayed)[i] = 0; /* volatile : pas d'appel à memset
+                                                               * EN: volatile: no call to memset */
     if (M2D_g_lMenuContext == C_lMenuContextB || M2D_g_lMenuContext == C_lMenuContextA)
         M2D_g_a_stPages[M2D_g_lPageMain].a_cGrayed[2] = 1;
     SAV2_fn_bActualizeExistingSave();
@@ -211,7 +224,8 @@ void fn_vReinitGrayedEntries(int iPage)
     M2D_g_a_stPages[M2D_g_lPageLockedEntry].a_cValues[2] = 0;
 }
 
-/* 0x1c0250 — change la valeur de la ligne courante et l'applique (inversion des axes, vibrations, stéréo) */
+/* 0x1c0250 — change la valeur de la ligne courante et l'applique (inversion des axes, vibrations, stéréo)
+ * EN: changes the value of the current line and applies it (axis inversion, vibrations, stereo) */
 void fn_vChangeCurrentValue(signed char cValue)
 {
     ubiS32 lPage = M2D_g_lCurrentPage;
@@ -256,11 +270,13 @@ void fn_vChangeCurrentValue(signed char cValue)
     }
 }
 
-/* Volume (0 à 127) d'une graduation (0 à 10) */
+/* Volume (0 à 127) d'une graduation (0 à 10) | EN: Volume (0 to 127) of a graduation (0 to 10) */
 #define M_lGradToVolume(ucGrad) ((ubiS32)(ucGrad) * C_lVolumeMax / C_lGradMax)
 
 /* 0x1c2300 — sortie du menu : sons, image de fond, volumes (rétablis d'après les graduations hors de la page
- * des options audio), album, horloge du moteur, vibrations */
+ * des options audio), album, horloge du moteur, vibrations
+ * EN: leaving the menu: sounds, background image, volumes (restored from the graduations outside the
+ * audio options page), album, engine clock, vibrations */
 void DesinitGameMenu2D(void)
 {
     ubiS32 lContext = M2D_g_lMenuContext;
@@ -300,14 +316,15 @@ void fn_vSetStereoGameMenu2D(ubiU32 ulStereo)
     SND_fn_vSetStereoSound(ulStereo == 1);
 }
 
-/* 0x1c2e90 — le nom de la partie choisie devient le nom du joueur */
+/* 0x1c2e90 — le nom de la partie choisie devient le nom du joueur
+ * EN: the name of the chosen game becomes the player's name */
 void fn_vUpdatePlayerGameName(void)
 {
     strcpy(M2D_g_szPlayerGameName,
            GAM_g_a_stSnapShotNames[M2D_g_ulCurrentGrad + M_stCurrentPage().ulFirstEntry].szShortName);
 }
 
-/* Volume borné à 0..127 */
+/* Volume borné à 0..127 | EN: Volume clamped to 0..127 */
 static ubiS32 fn_lClampVolume(ubiS32 lVolume)
 {
     ubiS32 lMax = lVolume > C_lVolumeMax ? C_lVolumeMax : lVolume;
@@ -317,7 +334,8 @@ static ubiS32 fn_lClampVolume(ubiS32 lVolume)
     return lVolume > C_lVolumeMax ? C_lVolumeMax : lVolume;
 }
 
-/* 0x19e170 — applique toutes les options de volume (bornées) aux lignes de son et à la vidéo */
+/* 0x19e170 — applique toutes les options de volume (bornées) aux lignes de son et à la vidéo
+ * EN: applies all the volume options (clamped) to the sound lines and to the video */
 void fn_vValidateAllOption(void)
 {
     GAM_g_stOptions.lSoundVolume = fn_lClampVolume(GAM_g_stOptions.lSoundVolume);
@@ -331,16 +349,17 @@ void fn_vValidateAllOption(void)
     SND_fn_vSetVolumeLineSound(GAM_g_lSoundLineMenu, GAM_g_stOptions.lMenuVolume);
 }
 
-/* 0x1af660 — inverse la position de la manette simulée */
+/* 0x1af660 — inverse la position de la manette simulée | EN: inverts the position of the simulated gamepad */
 void fnInvertPad(void)
 {
     GAM_g_lRandomPadY = -GAM_g_lRandomPadY;
     GAM_g_lRandomPadX = -GAM_g_lRandomPadX;
 }
 
-/* ---- Saisie du nom du joueur (clavier à l'écran) ---- */
+/* ---- Saisie du nom du joueur (clavier à l'écran) ---- | EN: ---- Player name entry (on-screen keyboard) ---- */
 
-#define C_lTextKeyboardChars 39               /* M2D_g_a_lTextHandles : caractères du clavier (le dernier efface) */
+#define C_lTextKeyboardChars 39               /* M2D_g_a_lTextHandles : caractères du clavier (le dernier efface)
+                                               * EN: M2D_g_a_lTextHandles: keyboard characters (the last one erases) */
 
 extern ubiS32 M2D_g_a_lTextHandles[];
 extern ubiS32 M2D_g_lNameCursor;
@@ -355,7 +374,10 @@ char *FON_fn_szGetTextPointerForHandle(ubiS32 hText);
 
 /* 0x1c8530 — valide la touche sélectionnée du clavier : la dernière touche efface le dernier caractère, les
  * autres ajoutent leur caractère (le nom plein, la sélection passe sur la dernière ligne). La colonne est d'abord
- * ramenée sur la dernière touche si elle dépasse. */
+ * ramenée sur la dernière touche si elle dépasse.
+ * EN: validates the selected key of the keyboard: the last key erases the last character, the
+ * others add their character (name full, the selection moves to the last line). The column is first
+ * brought back to the last key if it goes past. */
 void fn_vChangeCurrentSelectedChar(void)
 {
     char *szChars = FON_fn_szGetTextPointerForHandle(M2D_g_a_lTextHandles[C_lTextKeyboardChars]);
@@ -368,7 +390,8 @@ void fn_vChangeCurrentSelectedChar(void)
     }
     ulIndex = (ubiU32)M2D_g_lKeyboardColumn + ulRowStart;
     if (ulIndex == strlen(szChars) - 1) {
-        /* effacement : le dernier caractère du nom plein reste sous le curseur */
+        /* effacement : le dernier caractère du nom plein reste sous le curseur
+         * EN: erasing: the last character of the full name stays under the cursor */
         if (M2D_g_lNameCursor > 0 &&
             (M2D_g_lNameCursor != M2D_g_ucNameMaxLength - 1 || M2D_g_szNameInput[M2D_g_lNameCursor] == 0))
             M2D_g_lNameCursor--;
@@ -382,13 +405,14 @@ void fn_vChangeCurrentSelectedChar(void)
         M2D_g_lKeyboardRow = M2D_g_lKeyboardNbRows - 1;
 }
 
-/* ---- Ouverture du menu ---- */
+/* ---- Ouverture du menu ---- | EN: ---- Opening the menu ---- */
 
 #define C_lMenuContextNone 0
 #define C_lMenuContextStart 1
 #define C_lMenuContextBonus 3
 #define C_lPageAnimBegin 3
-#define C_ulLineLoad 1                        /* ligne « charger » du menu de démarrage (supposé) */
+#define C_ulLineLoad 1                        /* ligne « charger » du menu de démarrage (supposé)
+                                               * EN: "load" line of the start menu (assumed) */
 #define C_ulLineInGame2 2
 #define C_xPageTargetPosOnOpen 39.0f
 #define C_lRandMax 32767
@@ -412,7 +436,9 @@ extern MTH_tdxReal M2D_g_xPageTargetPos;
 void IPT_fn_vReadInput(ubiU32 ulTime);
 
 /* Début commun des ouvertures du menu : horloge du moteur mise de côté, animation d'entrée, deux lectures des
- * entrées (pour vider les touches), sélection remise à zéro, fond tiré au hasard */
+ * entrées (pour vider les touches), sélection remise à zéro, fond tiré au hasard
+ * EN: Common start of the menu openings: engine clock set aside, entry animation, two reads of the
+ * inputs (to clear the keys), selection reset, background drawn at random */
 static void fn_vOpenMenuCommon(void)
 {
     if (GAM_g_stEngineStructure.bEngineFrozen == 0) {
@@ -438,7 +464,8 @@ static void fn_vSetStartFlags(ubiS32 lValue)
     M2D_g_bStartFlag280 = lValue;
 }
 
-/* 0x1c24e0 — ouvre le menu en jeu, sur la page de l'environnement courant */
+/* 0x1c24e0 — ouvre le menu en jeu, sur la page de l'environnement courant
+ * EN: opens the in-game menu, on the page of the current environment */
 void ActivateInGameMenu2D(void)
 {
     ubiS32 lRandom;
@@ -454,7 +481,8 @@ void ActivateInGameMenu2D(void)
     M2D_g_xPageTargetPos = C_xPageTargetPosOnOpen;
 }
 
-/* 0x1c2660 — ouvre le menu de démarrage ; sans sauvegarde, la ligne « charger » est grisée */
+/* 0x1c2660 — ouvre le menu de démarrage ; sans sauvegarde, la ligne « charger » est grisée
+ * EN: opens the start menu; without a save, the "load" line is grayed */
 void ActivateInGameMenu2DStart(void)
 {
     fn_vSetStartFlags(1);
@@ -474,7 +502,8 @@ void ActivateInGameMenu2DStart(void)
     }
 }
 
-/* 0x1c2bd0 — ouvre le menu des bonus (iBonusType nul : sortie interdite) */
+/* 0x1c2bd0 — ouvre le menu des bonus (iBonusType nul : sortie interdite)
+ * EN: opens the bonus menu (zero iBonusType: leaving forbidden) */
 void ActivateInGameMenu2DBonus(int iBonusType)
 {
     fn_vSetStartFlags(0);
@@ -492,10 +521,11 @@ void ActivateInGameMenu2DBonus(int iBonusType)
     M2D_g_bForbidExitFromMenu = iBonusType == 0;
 }
 
-/* ---- Retour d'un sous-menu ---- */
+/* ---- Retour d'un sous-menu ---- | EN: ---- Return from a submenu ---- */
 
 #define C_ulMenuSoundBack 4
-#define C_lPageAnimBack 2                     /* animation de sortie vers la page précédente (supposé) */
+#define C_lPageAnimBack 2                     /* animation de sortie vers la page précédente (supposé)
+                                               * EN: exit animation toward the previous page (assumed) */
 #define C_lBonusTypeExitAllowed 1
 
 extern ubiS32 M2D_g_a_lSubMenuStack[];
@@ -515,7 +545,8 @@ void VID_fn_vNextVideoToPlay(char *szName, ubiU8 ucParam1, ubiU8 ucParam2);
 void VID_fn_vPlayVideoAfterLevel(void);
 void GAM_fn_vAskToChangeLevel(char *szLevel, ubiU8 ucParam);
 
-/* Ferme le menu : horloge du moteur rendue, vibrations reprises selon l'option */
+/* Ferme le menu : horloge du moteur rendue, vibrations reprises selon l'option
+ * EN: Closes the menu: engine clock given back, vibrations resumed according to the option */
 static void fn_vCloseMenu2D(void)
 {
     ubiS32 bVibrations;
@@ -532,12 +563,15 @@ static void fn_vCloseMenu2D(void)
         IPT_fn_vPauseAllConstantFFBEffectForAllDevices(GAM_g_stEngineStructure.ulCurrentTimerCount);
 }
 
-/* Volume réglé par une graduation (0 à 10) */
+/* Volume réglé par une graduation (0 à 10) | EN: Volume set by a graduation (0 to 10) */
 #define M_lGradToVolume(ucGrad) ((ubiS32)(ucGrad) * C_lVolumeMax / C_lGradMax)
 
 /* 0x1c0400 — retour à la page d'où l'on était entré dans le sous-menu courant (animation de sortie) ; à la page de
  * départ, ferme le menu si la sortie est permise. Quitter les options audio rétablit les volumes ; quitter la page
- * de fin de jeu (contexte 1) lance la vidéo de fin et change de niveau. */
+ * de fin de jeu (contexte 1) lance la vidéo de fin et change de niveau.
+ * EN: return to the page from which the current submenu was entered (exit animation); on the start
+ * page, closes the menu if leaving is allowed. Leaving the audio options restores the volumes; leaving the end
+ * of game page (context 1) starts the ending video and changes level. */
 void ReturnFromSubMenu(void)
 {
     ubiS32 lPage;
@@ -587,23 +621,30 @@ void ReturnFromSubMenu(void)
         M2D_g_bSpecialPageOpen = 1;
 }
 
-/* ---- Traitements particuliers de la boucle du menu ---- */
+/* ---- Traitements particuliers de la boucle du menu ---- | EN: ---- Special handling in the menu loop ---- */
 
 #include "../sav2/sav2.h"
 
-#define C_lPageAnimFixed1 1                   /* M2D_g_lPageAnimState (supposé : page affichée, sans animation) */
+#define C_lPageAnimFixed1 1                   /* M2D_g_lPageAnimState (supposé : page affichée, sans animation)
+                                               * EN: M2D_g_lPageAnimState (assumed: page displayed, without
+                                               * animation) */
 #define C_ulSavedScoreWords 20                /* scores des environnements dans l'en-tête de la sauvegarde ;
-                                                 SAV2_tdstFixedData +0xc0 : nom du niveau (supposé) */
+                                                 SAV2_tdstFixedData +0xc0 : nom du niveau (supposé)
+                                                 EN: scores of the environments in the save header;
+                                                 SAV2_tdstFixedData +0xc0: level name (assumed) */
 
 extern ubiS32 M2D_g_lPageLoad;
 extern ubiS32 M2D_g_bLoadRequested;
-extern ubiU32 M2D_g_a_stEnvScore[];          /* tdstR3EnvScore[10] (src/ai_engine/r3score.c), vu en mots */
+extern ubiU32 M2D_g_a_stEnvScore[];          /* tdstR3EnvScore[10] (src/ai_engine/r3score.c), vu en mots
+                                              * EN: tdstR3EnvScore[10] (src/ai_engine/r3score.c), seen as words */
 extern SAV2_tdstList SAV2_g_stList;
 
 void fn_vR3StoreInitScore(void);
 
 /* 0x1c3ab0 — page de fin de jeu affichée : retour ; partie choisie sur la page de chargement : scores repris de
- * la sauvegarde, menu fermé et niveau de la sauvegarde chargé. (L'original rend toujours 1 dans r3.) */
+ * la sauvegarde, menu fermé et niveau de la sauvegarde chargé. (L'original rend toujours 1 dans r3.)
+ * EN: end of game page displayed: return; game chosen on the load page: scores taken from
+ * the save, menu closed and level of the save loaded. (The original always returns 1 in r3.) */
 void fn_vSpecificManageMenu2D(void)
 {
     ubiS32 lPage = M2D_g_lCurrentPage;

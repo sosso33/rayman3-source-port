@@ -7,10 +7,10 @@ secondes sans fenêtre ni son, en sachant lire les trois lignes qu'il écrit.
 
 ## Lire
 
-* `README.md` du dépôt (dans `recomp/`), sections « Environnement » et « Outils » seulement. Le reste te
+* `README.fr.md` du dépôt, puis `docs/decompilation.md`, sections « Environnement » et « Outils » seulement. Le reste te
   servira aux leçons 2 et 3.
 * `tools/native/build.sh` : les vingt premières lignes (ce que le script compile, et avec quelles options) et
-  les cinq dernières (la « seconde passe »).
+  les dernières (l'édition de liens et les alias).
 * `tools/native/run.sh` en entier : quinze lignes.
 
 Rien d'autre pour l'instant. `docs/portage_natif.md` fait plus de 100 Ko : on n'y entre jamais en entier, on y
@@ -20,10 +20,10 @@ cherche une section par `grep -n '^## ' docs/portage_natif.md` puis on lit la tr
 
 ### 1. Ce qu'il faut
 
-Le dépôt de travail est `recomp/`. Toutes les commandes du cours partent de là :
+Toutes les commandes du cours partent de la racine du dépôt :
 
 ```
-cd /Volumes/Crucial_X8/decomp/rayman3/recomp
+cd rayman3-source-port
 T=/tmp/r3tuto
 mkdir -p $T
 ```
@@ -68,38 +68,32 @@ python3 -c "import unicorn, capstone; print(unicorn.__version__, capstone.__vers
 ### 2. Compiler
 
 ```
-R3_SOUND=sdl3 R3_BUILD_PASS=2 tools/native/build.sh $T/build
+tools/native/build.sh $T/build
 ```
 
 ```
-compilation : 0 échec(s) ; tailles 32 bits figées : 0
-39 alias
-édition de liens réussie
-0 symboles non définis : {}
+compiled 318 files, 0 failure(s)
+linked: /tmp/r3tuto/build/r3 (arm64; render vulkan, sound sdl3, video ffmpeg)
 ```
 
-Compter une quarantaine de secondes. Ce que fait le script, dans l'ordre :
+Compter une dizaine de secondes (compilation parallèle). Ce que fait le script, dans l'ordre :
 
-1. il **vide** `$T/build` (`rm -rf`) : n'y range rien à garder, tes captures et ton dossier utilisateur vont à
-   côté, dans `$T` ;
+1. il efface l'exécutable et les objets précédents de `$T/build` ;
 2. il compile tout `src/` (le code du jeu, 279 fichiers) pour arm64 avec `-DR3_NATIVE`, puis `port/glue/`
    (la colle, compilée comme le jeu), puis les couches du portage (`port/`, avec les avertissements) ;
-3. il choisit un **dorsal** par couche : système `posix`, hôte `sdl3`, rendu `vulkan`, son `null` sauf si tu
-   donnes `R3_SOUND=sdl3`, vidéo `ffmpeg` si ses en-têtes sont là ;
-4. il lie, deux fois : la première liste les symboles manquants, d'où il tire des **alias** (fonctions de même
-   code), la seconde produit `$T/build/r3`.
+3. il choisit un **dorsal** par couche : système `posix`, hôte `sdl3`, rendu `vulkan`, son `sdl3`,
+   vidéo `ffmpeg` si ses en-têtes sont là ;
+4. il lie `$T/build/r3`, avec les **alias** de `tools/native/aliases.txt` (fonctions de même code).
 
-Les deux variables comptent :
+Deux variables à connaître :
 
-* `R3_SOUND=sdl3` : le vrai son. Sans elle, le dorsal `null` tient l'état des voix sans rien mixer ;
-* `R3_BUILD_PASS=2` : **toujours**. Sans elle, si l'édition de liens trouve une globale manquante, le script
-  lance `tools/native/gen_globals.py --apply` **sur l'arbre partagé** et récrit les blocs de globales de dizaines
-  de fichiers de `src/`. Avec plusieurs personnes ou agents dans le même dépôt, c'est l'arbre des autres que tu
-  modifies (leçon 10).
+* `R3_SOUND=null` : silence ; le dorsal `null` tient l'état des voix sans rien mixer. Par défaut, le vrai son (`sdl3`) ;
+* `R3_REGEN=1` : **à éviter pendant le cours**. Elle régénère les alias et, si une globale manque, lance
+  `tools/native/gen_globals.py --apply`, qui récrit les blocs de globales de dizaines de fichiers de `src/`
+  (leçon 10).
 
-La première ligne de sortie est celle à regarder : `0 échec(s)`. S'il y en a, le détail est dans
-`$T/build/compile.log` ; l'édition de liens échoue ensuite avec des « symboles non définis », qui ne sont qu'une
-conséquence.
+La première ligne de sortie est celle à regarder : `0 failure(s)`. S'il y en a, le détail est dans
+`$T/build/compile.log`, et le script s'arrête avant l'édition de liens.
 
 ### 3. Lancer, 40 secondes
 

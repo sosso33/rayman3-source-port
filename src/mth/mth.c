@@ -5,12 +5,21 @@
  * entre source et destination donnent donc le même résultat), et les fusions fmadds de CodeWarrior.
  * Décalage dans la section de code du fragment Mac indiqué pour chaque fonction ; vérifié par
  * tools/difftest.py (comparaison au bit près avec l'original sous Unicorn).
+ *
+ * EN: mth.c — MTH module: non-inlined functions of the Mac 1.0.2 binary.
+ *
+ * Each function follows the order of reads and writes of the original code (cases of overlap between
+ * source and destination therefore give the same result), and CodeWarrior's fmadds fusions.
+ * Offset in the code section of the Mac fragment given for each function; verified by
+ * tools/difftest.py (bit-exact comparison with the original under Unicorn).
  */
 #include "mth.h"
 #include "../platform/r3_port.h"
 
 /* Constantes lues par le TOC (code+0x2957a8 : 0.0, 1.0, … ; code+0x29b348 : 1.0, 0.0, … ;
- * code+0x29cc70 : 1.0, …). */
+ * code+0x29cc70 : 1.0, …).
+ * EN: Constants read through the TOC (code+0x2957a8: 0.0, 1.0, …; code+0x29b348: 1.0, 0.0, …;
+ * code+0x29cc70: 1.0, …). */
 #define MTH_C_ZERO 0.0f
 #define MTH_C_ONE 1.0f
 
@@ -32,7 +41,7 @@ MTH_tdxReal MTH_M_xAbs(MTH_tdxReal x)
     return R3_BitsFloat(R3_FloatBits(x) & 0x7FFFFFFFu);
 }
 
-/* 0x85d00 : y*y, puis + x*x, puis + z*z (deux fmadds) */
+/* 0x85d00 : y*y, puis + x*x, puis + z*z (deux fmadds) | EN: y*y, then + x*x, then + z*z (two fmadds) */
 MTH_tdxReal MTH3D_M_xDotProductVectorORG(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
 {
     MTH_tdxReal xDot = p_stA->xY * p_stB->xY;
@@ -40,7 +49,8 @@ MTH_tdxReal MTH3D_M_xDotProductVectorORG(MTH3D_tdstVector *p_stA, MTH3D_tdstVect
     return R3_FMA(p_stA->xZ, p_stB->xZ, xDot);
 }
 
-/* 0x4e00 : trois premières colonnes seulement ; W de ces colonnes mis à 1. La colonne 3 n'est pas touchée. */
+/* 0x4e00 : trois premières colonnes seulement ; W de ces colonnes mis à 1. La colonne 3 n'est pas touchée.
+ * EN: first three columns only; W of these columns set to 1. Column 3 is not touched. */
 void MTH4D_fn_vMulScalarMatrix(MTH4D_tdstMatrix *p_stDst, MTH_tdxReal xScalar, MTH4D_tdstMatrix *p_stSrc)
 {
     p_stDst->stCol_0.xX = xScalar * p_stSrc->stCol_0.xX;
@@ -57,7 +67,8 @@ void MTH4D_fn_vMulScalarMatrix(MTH4D_tdstMatrix *p_stDst, MTH_tdxReal xScalar, M
     p_stDst->stCol_2.xW = MTH_C_ONE;
 }
 
-/* 0x6c00 0x143cc0 : quatre BlockMoveData de 16 octets, colonne par colonne */
+/* 0x6c00 0x143cc0 : quatre BlockMoveData de 16 octets, colonne par colonne
+ * EN: four 16-byte BlockMoveData, column by column */
 void MTH4D_fn_vCopyMatrix(MTH4D_tdstMatrix *p_stDst, const MTH4D_tdstMatrix *p_stSrc)
 {
     R3_MemMove(&p_stDst->stCol_0, &p_stSrc->stCol_0, sizeof(MTH4D_tdstVector));
@@ -66,12 +77,15 @@ void MTH4D_fn_vCopyMatrix(MTH4D_tdstMatrix *p_stDst, const MTH4D_tdstMatrix *p_s
     R3_MemMove(&p_stDst->stCol_3, &p_stSrc->stCol_3, sizeof(MTH4D_tdstVector));
 }
 
-/* Élément (ligne i) de A * colonne de B : A.c1[i]*b.y, puis + A.c0[i]*b.x, puis + A.c2[i]*b.z */
+/* Élément (ligne i) de A * colonne de B : A.c1[i]*b.y, puis + A.c0[i]*b.x, puis + A.c2[i]*b.z
+ * EN: Element (row i) of A * column of B: A.c1[i]*b.y, then + A.c0[i]*b.x, then + A.c2[i]*b.z */
 #define MTH4D_M_ROW(A, i, B) \
     R3_FMA((&(A)->stCol_2.xX)[i], (B)->xZ, R3_FMA((&(A)->stCol_0.xX)[i], (B)->xX, (&(A)->stCol_1.xX)[i] * (B)->xY))
 
 /* 0x6ce0 0x143da0 : produit de matrices affines (partie 3×3 multipliée, translation de A ajoutée). Pas de tampon :
- * chaque élément est relu après l'écriture du précédent, comme dans l'original. */
+ * chaque élément est relu après l'écriture du précédent, comme dans l'original.
+ * EN: product of affine matrices (3×3 part multiplied, translation of A added). No buffer: each element is
+ * reread after the previous one is written, as in the original. */
 void MTH4D_fn_vSpecializedMulMatrixMatrixWithoutBuffer(MTH4D_tdstMatrix *p_stDst, MTH4D_tdstMatrix *p_stA,
                                                        MTH4D_tdstMatrix *p_stB)
 {
@@ -100,7 +114,8 @@ void MTH4D_fn_vSpecializedMulMatrixMatrixWithoutBuffer(MTH4D_tdstMatrix *p_stDst
     p_stDst->stCol_3.xW = MTH_C_ONE;
 }
 
-/* 0x8460 : si la destination est le vecteur source, celui-ci est d'abord copié (BlockMoveData de 16 octets). */
+/* 0x8460 : si la destination est le vecteur source, celui-ci est d'abord copié (BlockMoveData de 16 octets).
+ * EN: if the destination is the source vector, the latter is copied first (16-byte BlockMoveData). */
 void MTH4D_fn_vMulMatrixVector(MTH4D_tdstVector *p_stDst, MTH4D_tdstMatrix *p_stM, MTH4D_tdstVector *p_stV)
 {
     MTH4D_tdstVector stCopy;
@@ -115,7 +130,8 @@ void MTH4D_fn_vMulMatrixVector(MTH4D_tdstVector *p_stDst, MTH4D_tdstMatrix *p_st
     p_stDst->xW = MTH_C_ONE;
 }
 
-/* 0x8630 : changement de signe par le bit de signe (pas de fneg) ; W mis à 1 */
+/* 0x8630 : changement de signe par le bit de signe (pas de fneg) ; W mis à 1
+ * EN: sign change through the sign bit (no fneg); W set to 1 */
 void MTH4D_fn_vNegVector(MTH4D_tdstVector *p_stDst, MTH4D_tdstVector *p_stSrc)
 {
     p_stDst->xX = R3_BitsFloat(R3_FloatBits(p_stSrc->xX) + 0x80000000u);
@@ -124,7 +140,8 @@ void MTH4D_fn_vNegVector(MTH4D_tdstVector *p_stDst, MTH4D_tdstVector *p_stSrc)
     p_stDst->xW = MTH_C_ONE;
 }
 
-/* 0x114a10 : tout est lu avant la première écriture (destination et source peuvent se recouvrir). */
+/* 0x114a10 : tout est lu avant la première écriture (destination et source peuvent se recouvrir).
+ * EN: everything is read before the first write (destination and source may overlap). */
 void MTH4D_fn_vMul4DMatrix3DVertexWithoutBuffer(MTH3D_tdstVector *p_stDst, MTH4D_tdstMatrix *p_stM,
                                                 MTH3D_tdstVector *p_stV)
 {
@@ -141,7 +158,8 @@ void MTH4D_fn_vMul4DMatrix3DVertexWithoutBuffer(MTH3D_tdstVector *p_stDst, MTH4D
     p_stDst->xZ = xRZ;
 }
 
-/* 0x19b240 : copie des trois composantes (en entiers), W mis à 1 */
+/* 0x19b240 : copie des trois composantes (en entiers), W mis à 1
+ * EN: copy of the three components (as integers), W set to 1 */
 void MTH4D_fn_vCopy3DTo4DVector(MTH4D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc)
 {
     const ubiU32 *a_uSrc = (const ubiU32 *)p_stSrc;
@@ -155,7 +173,10 @@ void MTH4D_fn_vCopy3DTo4DVector(MTH4D_tdstVector *p_stDst, MTH3D_tdstVector *p_s
 
 /* 0x14b3d0 : projette p_stVector sur le plan de normale p_stNormal, le long de p_stDirection :
  * dst = vector - (vector·normal / direction·normal) * direction. Rien n'est écrit si direction·normal = ±0.
- * Si direction == normal (même adresse), le dénominateur vaut 1. */
+ * Si direction == normal (même adresse), le dénominateur vaut 1.
+ * EN: projects p_stVector onto the plane with normal p_stNormal, along p_stDirection:
+ * dst = vector - (vector·normal / direction·normal) * direction. Nothing is written if direction·normal =
+ * ±0. If direction == normal (same address), the denominator is 1. */
 void MTH_fn_vVectorPlaneProjection(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stVector,
                                    MTH3D_tdstVector *p_stNormal, MTH3D_tdstVector *p_stDirection)
 {
@@ -190,14 +211,16 @@ void MTH_fn_vVectorPlaneProjection(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *
     p_stDst->xZ = p_stDst->xZ + stDir.xZ;
 }
 
-/* ---- Rotations (vague 4) ---- */
+/* ---- Rotations (vague 4) ---- | EN: ---- Rotations (wave 4) ---- */
 
 #define MTH_C_xPi 3.1415927410125732f
 #define MTH_C_xMinusOne (-1.0f)
 #define MTH_C_xRotationEpsilon 9.999999747378752e-06f
 
 /* 0x14ae60 : *p_stDst := rotation de *p_stSrc (formule de Rodrigues : cos·v + (1 - cos)(a·v)a + sin·(a ∧ v)) ;
- * renvoie p_stDst. La source et la destination peuvent être le même vecteur. */
+ * renvoie p_stDst. La source et la destination peuvent être le même vecteur.
+ * EN: *p_stDst := rotation of *p_stSrc (Rodrigues' formula: cos·v + (1 - cos)(a·v)a + sin·(a ∧ v));
+ * returns p_stDst. Source and destination may be the same vector. */
 MTH3D_tdstVector *MTH_p_stRotationMulVector(MTH_stRotation *p_stRot, MTH3D_tdstVector *p_stSrc,
                                             MTH3D_tdstVector *p_stDst)
 {
@@ -208,14 +231,14 @@ MTH3D_tdstVector *MTH_p_stRotationMulVector(MTH_stRotation *p_stRot, MTH3D_tdstV
     MTH_tdxReal xSin = (MTH_tdxReal)sin((double)xAngle);
     MTH_tdxReal xOneMinusCos, xK, xX, xY, xZ;
 
-    /* sin · (axe ∧ v) */
+    /* sin · (axe ∧ v) | EN: sin · (axis ∧ v) */
     stCross.xX = R3_FMS(p_stAxis->xY, p_stSrc->xZ, p_stAxis->xZ * p_stSrc->xY);
     stCross.xY = R3_FMS(p_stAxis->xZ, p_stSrc->xX, p_stAxis->xX * p_stSrc->xZ);
     stCross.xZ = R3_FMS(p_stAxis->xX, p_stSrc->xY, p_stAxis->xY * p_stSrc->xX);
     stCross.xY = xSin * stCross.xY;
     stCross.xX = stCross.xX * xSin;
     stCross.xZ = xSin * stCross.xZ;
-    /* (1 - cos)(axe · v) axe */
+    /* (1 - cos)(axe · v) axe | EN: (1 - cos)(axis · v) axis */
     xOneMinusCos = MTH_C_ONE - xCos;
     xK = xOneMinusCos * R3_FMA(p_stAxis->xZ, p_stSrc->xZ,
                                R3_FMA(p_stAxis->xX, p_stSrc->xX, p_stAxis->xY * p_stSrc->xY));
@@ -244,7 +267,10 @@ MTH3D_tdstVector *MTH_p_stRotationMulVector(MTH_stRotation *p_stRot, MTH3D_tdstV
 
 /* 0x14b100 : rotation qui amène la direction (normée) de *p_stA sur celle de *p_stB : axe A ∧ B normé, angle
  * acos(A · B). Vecteurs colinéaires : rotation nulle s'ils sont égaux, sinon angle π (axe laissé quasi nul) ;
- * produit scalaire hors de ]-1, 1[ : π ou rotation nulle. Renvoie p_stRot. */
+ * produit scalaire hors de ]-1, 1[ : π ou rotation nulle. Renvoie p_stRot.
+ * EN: rotation that brings the (normalized) direction of *p_stA onto that of *p_stB: axis A ∧ B normalized,
+ * angle acos(A · B). Collinear vectors: null rotation if they are equal, otherwise angle π (axis left
+ * nearly null); dot product outside ]-1, 1[: π or null rotation. Returns p_stRot. */
 MTH_stRotation *MTH_p_stRotationComputeRotationWith2Vectors(MTH_stRotation *p_stRot, MTH3D_tdstVector *p_stA,
                                                             MTH3D_tdstVector *p_stB)
 {
@@ -293,11 +319,13 @@ MTH_stRotation *MTH_p_stRotationComputeRotationWith2Vectors(MTH_stRotation *p_st
     return p_stRot;
 }
 
-/* ---- vague 6 : tables des racines et inverses rapides ---- */
+/* ---- vague 6 : tables des racines et inverses rapides ----
+ * EN: ---- wave 6: tables for fast roots and inverses ---- */
 
 #define MTH_C_lTableSize 1024
 #define MTH_C_ulMantissaMask 0x007FFFFFu
-#define MTH_C_ulOneMantissaExponent 0x00800000u /* +1 à l'exposant (ou mantisse « 1.0 » de la case 0) */
+#define MTH_C_ulOneMantissaExponent 0x00800000u /* +1 à l'exposant (ou mantisse « 1.0 » de la case 0)
+                                                 * EN: +1 to the exponent (or "1.0" mantissa of slot 0) */
 #define MTH_C_dTwo 2.0
 #define MTH_C_dMagicExponent 51.0
 #define MTH_C_dMagicFactor 3.0
@@ -309,20 +337,22 @@ extern ubiU32 MTH_g_a_ulSqrtTable[2 * MTH_C_lTableSize];
 extern double MTH_g_dFloatToIntMagic;
 extern ubiU8 MTH_g_bTablesInitialized;
 
-/* Mantisse d'un réel simple précision */
+/* Mantisse d'un réel simple précision | EN: Mantissa of a single-precision float */
 static ubiU32 MTH_fn_ulMantissa(double dValue)
 {
     return R3_FloatBits((MTH_tdxReal)dValue) & MTH_C_ulMantissaMask;
 }
 
-/* 1 + i/1024, en double (le pas est calculé en simple précision) */
+/* 1 + i/1024, en double (le pas est calculé en simple précision)
+ * EN: 1 + i/1024, as double (the step is computed in single precision) */
 static double MTH_fn_dTableAbscissa(ubiS32 i)
 {
     return 1.0 + (double)((MTH_tdxReal)i * MTH_C_xStep);
 }
 
 /* 0x15fd90 : constante 3 × 2^51, puis (une seule fois) tables des mantisses de sqrt, 1/x et 1/sqrt pour
- * x = 1 + i/1024 */
+ * x = 1 + i/1024
+ * EN: constant 3 × 2^51, then (only once) mantissa tables of sqrt, 1/x and 1/sqrt for x = 1 + i/1024 */
 void MTH_fn_vInit(void)
 {
     ubiS32 i;
@@ -352,17 +382,24 @@ void MTH_fn_vInit(void)
 
 /* ======================================================================================================
  * Vague 7 : angles entre vecteurs (code+0x72990…, au milieu du module IA)
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * Wave 7: angles between vectors (code+0x72990…, in the middle of the AI module)
  * ====================================================================================================== */
 
 #define MTH_C_HALF 0.5f
 #define MTH_C_MINUS_ONE -1.0f
 
-/* Axe vertical (0, 0, 1) (globale des caméras shooter, zone du TOC) */
+/* Axe vertical (0, 0, 1) (globale des caméras shooter, zone du TOC)
+ * EN: Vertical axis (0, 0, 1) (global of the shooter cameras, TOC area) */
 extern MTH3D_tdstVector CSH_g_stUpAxis;
 
 /* Facteur de normalisation en ligne de CodeWarrior : 1/racine(x) par estimation (frsqrte) et deux itérations de
  * Newton, sauf pour 0 et 1 où le facteur vaut x lui-même. L'estimation du 7447A n'est pas reproduite : le banc
- * (Unicorn) rend 1/racine exacte (voir mat.c). */
+ * (Unicorn) rend 1/racine exacte (voir mat.c).
+ * EN: CodeWarrior's inline normalization factor: 1/sqrt(x) by estimate (frsqrte) and two Newton iterations,
+ * except for 0 and 1 where the factor is x itself. The 7447A estimate is not reproduced: the test bench
+ * (Unicorn) returns the exact 1/sqrt (see mat.c). */
 static MTH_tdxReal MTH_fn_xInvNormFactor(MTH_tdxReal xSq)
 {
     MTH_tdxReal xEst, xT, xHalfEst;
@@ -380,7 +417,8 @@ static MTH_tdxReal MTH_fn_xInvNormFactor(MTH_tdxReal xSq)
     return R3_FMA(xHalfEst, xT, xEst);
 }
 
-/* Normalise un vecteur sur place (facteur de MTH_fn_xInvNormFactor) */
+/* Normalise un vecteur sur place (facteur de MTH_fn_xInvNormFactor)
+ * EN: Normalizes a vector in place (factor from MTH_fn_xInvNormFactor) */
 static void MTH_fn_vNormalizeInline(MTH3D_tdstVector *p_stV)
 {
     MTH_tdxReal xInv = MTH_fn_xInvNormFactor(p_stV->xZ * p_stV->xZ
@@ -391,7 +429,8 @@ static void MTH_fn_vNormalizeInline(MTH3D_tdstVector *p_stV)
     p_stV->xZ = p_stV->xZ * xInv;
 }
 
-/* Arc cosinus d'un cosinus ramené dans [-1, 1] (NaN inchangé) */
+/* Arc cosinus d'un cosinus ramené dans [-1, 1] (NaN inchangé)
+ * EN: Arc cosine of a cosine clamped to [-1, 1] (NaN unchanged) */
 static MTH_tdxReal MTH_fn_xClampedAcos(MTH_tdxReal xCos)
 {
     if (xCos > MTH_C_ONE)
@@ -401,7 +440,7 @@ static MTH_tdxReal MTH_fn_xClampedAcos(MTH_tdxReal xCos)
     return (MTH_tdxReal)acos((double)xCos);
 }
 
-/* -x par le bit de signe */
+/* -x par le bit de signe | EN: -x by the sign bit */
 static inline MTH_tdxReal MTH_fn_xNegBits(MTH_tdxReal x)
 {
     return R3_BitsFloat(R3_FloatBits(x) ^ 0x80000000u);
@@ -409,7 +448,10 @@ static inline MTH_tdxReal MTH_fn_xNegBits(MTH_tdxReal x)
 
 /* 0x72990 : angle entre deux vecteurs mesuré dans le plan vertical qui contient le premier (le premier qui
  * n'est pas vertical ; 0 si les deux le sont) : le second est projeté sur ce plan (normale : premier ^ axe
- * vertical) avant le calcul de l'angle. Négatif si p_stA est plus bas que p_stB. */
+ * vertical) avant le calcul de l'angle. Négatif si p_stA est plus bas que p_stB.
+ * EN: angle between two vectors measured in the vertical plane that contains the first one (the first one that
+ * is not vertical; 0 if both are): the second is projected onto this plane (normal: first ^ vertical axis)
+ * before computing the angle. Negative if p_stA is lower than p_stB. */
 MTH_tdxReal fn_xAngleVectorVertical(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
 {
     MTH3D_tdstVector stRef, stOther, stNormal, stProj;
@@ -435,12 +477,12 @@ MTH_tdxReal fn_xAngleVectorVertical(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p
     MTH_fn_vNormalizeInline(&stRef);
     MTH_fn_vNormalizeInline(&stOther);
 
-    /* normale du plan vertical : stRef ^ axe vertical */
+    /* normale du plan vertical : stRef ^ axe vertical | EN: normal of the vertical plane: stRef ^ vertical axis */
     stNormal.xX = R3_FMS(stRef.xY, CSH_g_stUpAxis.xZ, stRef.xZ * CSH_g_stUpAxis.xY);
     stNormal.xY = R3_FMS(stRef.xZ, CSH_g_stUpAxis.xX, stRef.xX * CSH_g_stUpAxis.xZ);
     stNormal.xZ = R3_FMS(stRef.xX, CSH_g_stUpAxis.xY, stRef.xY * CSH_g_stUpAxis.xX);
 
-    /* projection de stOther sur le plan, normalisée */
+    /* projection de stOther sur le plan, normalisée | EN: projection of stOther onto the plane, normalized */
     xDot = R3_FMA(stOther.xZ, stNormal.xZ, R3_FMA(stOther.xX, stNormal.xX, stOther.xY * stNormal.xY));
     stProj.xX = stOther.xX - xDot * stNormal.xX;
     stProj.xY = stOther.xY - xDot * stNormal.xY;
@@ -458,7 +500,10 @@ MTH_tdxReal fn_xAngleVectorVertical(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p
 
 /* 0x72db0 : angle signé entre les projections horizontales (X, Y) de deux vecteurs ; 0 si l'une est nulle.
  * Positif dans le sens trigonométrique (de p_stA vers p_stB). Les vecteurs sont traités comme des vecteurs 3D
- * de Z nul (d'où les termes en 0 conservés). */
+ * de Z nul (d'où les termes en 0 conservés).
+ * EN: signed angle between the horizontal (X, Y) projections of two vectors; 0 if either is null.
+ * Positive counterclockwise (from p_stA toward p_stB). The vectors are treated as 3D vectors with zero Z
+ * (hence the 0 terms kept). */
 MTH_tdxReal fn_xAngleVectorXOY(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
 {
     MTH_tdxReal xAX = p_stA->xX, xAY = p_stA->xY, xBX = p_stB->xX, xBY = p_stB->xY;
@@ -486,6 +531,9 @@ MTH_tdxReal fn_xAngleVectorXOY(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
 
 /* ======================================================================================================
  * Vague 7 : coefficients d'interpolation (fonction C isolée au milieu de DX8_WaterFx2.cpp, code+0x124520)
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * Wave 7: interpolation coefficients (C function isolated in the middle of DX8_WaterFx2.cpp, code+0x124520)
  * ====================================================================================================== */
 
 #define JR_C_xEpsilon 9.999999974752427e-07f /* 1e-6 */
@@ -498,7 +546,9 @@ static inline ACP_tdxBool JR_M_bNearZero(MTH_tdxReal x)
 }
 
 /* « Norme » des écarts utilisée par JR_GetABCForInterpolation : racine de x² + y² + 2z (sic : z est ajouté deux
- * fois au lieu de z², sans doute une macro mal écrite ; voulu : x² + y² + z²) */
+ * fois au lieu de z², sans doute une macro mal écrite ; voulu : x² + y² + z²)
+ * EN: "Norm" of the differences used by JR_GetABCForInterpolation: square root of x² + y² + 2z (sic: z is added
+ * twice instead of z², probably a badly written macro; intended: x² + y² + z²) */
 static MTH_tdxReal JR_fn_xBuggyNorm(const MTH_tdxReal *a3_xV)
 {
     MTH_tdxReal xSum = a3_xV[2] + R3_FMA(a3_xV[0], a3_xV[0], a3_xV[1] * a3_xV[1]);
@@ -507,7 +557,9 @@ static MTH_tdxReal JR_fn_xBuggyNorm(const MTH_tdxReal *a3_xV)
 }
 
 /* Résout D - A = b (B - A) + c (C - A) sur deux composantes : p (où A - B n'est pas nul) et q (où C - A ne l'est
- * pas). Faux si le déterminant est presque nul ; sinon écrit (1 - b - c, b, c) dans a3_xABC. */
+ * pas). Faux si le déterminant est presque nul ; sinon écrit (1 - b - c, b, c) dans a3_xABC.
+ * EN: Solves D - A = b (B - A) + c (C - A) on two components: p (where A - B is nonzero) and q (where C - A is
+ * not zero). False if the determinant is nearly zero; otherwise writes (1 - b - c, b, c) into a3_xABC. */
 static ACP_tdxBool JR_fn_bSolve(MTH_tdxReal *a3_xABC, const MTH_tdxReal *a3_xAB, const MTH_tdxReal *a3_xCA,
                                 const MTH_tdxReal *a3_xAD, ubiS32 p, ubiS32 q)
 {
@@ -528,12 +580,19 @@ static ACP_tdxBool JR_fn_bSolve(MTH_tdxReal *a3_xABC, const MTH_tdxReal *a3_xAB,
  * valeur définie aux trois sommets A, B, C. A, B et C tous distincts : résolution sur deux composantes (en
  * cherchant d'abord une composante non nulle de A - B, puis de C - A ; à défaut (1, 0, 0)). Tous confondus :
  * (1/3, 1/3, 1/3). Deux points confondus sur trois : rapport des distances à A (avec la « norme » fautive de
- * JR_fn_xBuggyNorm). Une seule paire distincte (cas impossible) : a3_xABC inchangé. */
+ * JR_fn_xBuggyNorm). Une seule paire distincte (cas impossible) : a3_xABC inchangé.
+ *
+ * EN: coefficients (a, b, c) such that D = a A + b B + c C (3D points A, B, C, D), to interpolate a value
+ * defined at the three vertices A, B, C. A, B and C all distinct: solved on two components (looking first
+ * for a nonzero component of A - B, then of C - A; failing that (1, 0, 0)). All coincident:
+ * (1/3, 1/3, 1/3). Two points coincident out of three: ratio of the distances to A (with the faulty "norm"
+ * of JR_fn_xBuggyNorm). A single distinct pair (impossible case): a3_xABC unchanged. */
 void JR_GetABCForInterpolation(MTH_tdxReal *a3_xA, MTH_tdxReal *a3_xB, MTH_tdxReal *a3_xC, MTH_tdxReal *a3_xD,
                                MTH_tdxReal *a3_xABC)
 {
     MTH_tdxReal a3_xCA[3], a3_xAD[3], a3_xAB[3];
-    ubiS32 bAB = 0, bAC = 0, bCB = 0; /* les points diffèrent-ils (sur au moins une composante) ? */
+    ubiS32 bAB = 0, bAC = 0, bCB = 0; /* les points diffèrent-ils (sur au moins une composante) ?
+                                       * EN: do the points differ (on at least one component)? */
     ubiS32 i, j, lNbDistinct;
     MTH_tdxReal xDist;
 
@@ -551,19 +610,23 @@ void JR_GetABCForInterpolation(MTH_tdxReal *a3_xA, MTH_tdxReal *a3_xB, MTH_tdxRe
 
     lNbDistinct = bAC + (bCB + bAB);
     if (lNbDistinct == 3) {
-        /* composante p où A - B n'est pas nul, puis q (≠ p) où C - A ne l'est pas */
+        /* composante p où A - B n'est pas nul, puis q (≠ p) où C - A ne l'est pas
+         * EN: component p where A - B is nonzero, then q (≠ p) where C - A is nonzero */
         for (i = 0; i < 3 && JR_M_bNearZero(a3_xAB[i]); i++)
             ;
         if (i != 3) {
             for (j = 0; j < 3 && (JR_M_bNearZero(a3_xCA[j]) || j == i); j++)
                 ;
             /* second essai avec la composante suivante (sans tester qu'elle diffère de i ni qu'elle soit non
-             * nulle) */
+             * nulle)
+             * EN: second attempt with the next component (without testing that it differs from i or that it is
+             * nonzero) */
             if (j != 3 && (JR_fn_bSolve(a3_xABC, a3_xAB, a3_xCA, a3_xAD, i, j)
                            || (j + 1 != 3 && JR_fn_bSolve(a3_xABC, a3_xAB, a3_xCA, a3_xAD, i, j + 1))))
                 return;
         }
-        /* rôles inversés : composante q où C - A n'est pas nul, puis p (≠ q) où A - B ne l'est pas */
+        /* rôles inversés : composante q où C - A n'est pas nul, puis p (≠ q) où A - B ne l'est pas
+         * EN: roles swapped: component q where C - A is nonzero, then p (≠ q) where A - B is nonzero */
         for (i = 0; i < 3 && JR_M_bNearZero(a3_xCA[i]); i++)
             ;
         if (i != 3) {
@@ -582,14 +645,14 @@ void JR_GetABCForInterpolation(MTH_tdxReal *a3_xA, MTH_tdxReal *a3_xB, MTH_tdxRe
         a3_xABC[0] = JR_C_xOneThird;
     } else if (lNbDistinct == 2) {
         if (bAB) {
-            /* C confondu avec A ou B : D sur la droite (A, B) */
+            /* C confondu avec A ou B : D sur la droite (A, B) | EN: C coincides with A or B: D on line (A, B) */
             xDist = JR_fn_xBuggyNorm(a3_xAD);
             xDist = xDist / JR_fn_xBuggyNorm(a3_xAB);
             a3_xABC[0] = xDist;
             a3_xABC[1] = MTH_C_ONE - xDist;
             a3_xABC[2] = MTH_C_ZERO;
         } else if (bAC) {
-            /* A et B confondus : D sur la droite (A, C) */
+            /* A et B confondus : D sur la droite (A, C) | EN: A and B coincide: D on line (A, C) */
             xDist = JR_fn_xBuggyNorm(a3_xAD);
             xDist = xDist / JR_fn_xBuggyNorm(a3_xCA);
             a3_xABC[0] = xDist;

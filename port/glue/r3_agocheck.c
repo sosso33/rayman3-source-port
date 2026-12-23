@@ -10,6 +10,18 @@
  *
  * Construction ASan (CC=…cc_asan*.sh) : en plus, le tas est empoisonné hors des données des blocs (en-têtes, reste
  * d'arrondi, zones libres) ; un débordement d'objet dans le tas est alors signalé par ASan à l'écriture.
+ *
+ * EN: r3_agocheck.c: debugging (native only) of the AGO2_MEM heap (handle blocks of AGO2 particles and AGO3
+ * objects, src/ago/ago2.c). Nothing changes in the game's behavior.
+ *
+ * R3_AGO_CHECK=1: at each pass of AGO_vProcessAllParts (before and after each AGO2/AGO3 step), checks the
+ * AGO2_g_a_stMemBlocks table: number of blocks, blocks within the heap, aligned, without overlap, headers
+ * (handle, size) intact; free areas within the heap; handles of AGO3_g_a_ulPartHandles all found. At the first
+ * inconsistency: the step, the frame, the faulty block and the block preceding it in memory (AGO3 class from
+ * its method table, or AGO2 particle), then nothing more (only once).
+ *
+ * ASan build (CC=…cc_asan*.sh): in addition, the heap is poisoned outside block data (headers, rounding
+ * remainder, free areas); an object overflow within the heap is then reported by ASan at the write.
  */
 #include "../../src/ago/ago.h"
 #include "r3_dladdr.h"
@@ -38,13 +50,15 @@ extern void *AGO3_g_p_vTurningFistSmoke;
 #define R3N_AGO_ASAN 1
 #endif
 
-/* ---- tailles demandées (par poignée, pour l'empoisonnement ASan) ---- */
+/* ---- tailles demandées (par poignée, pour l'empoisonnement ASan) ----
+ * EN: ---- requested sizes (per handle, for ASan poisoning) ---- */
 #define R3N_C_ulNbSizes 65536u
 static struct {
     ubiU32 ulHandle, ulSize;
 } R3N_g_a_stAgoSizes[R3N_C_ulNbSizes];
 
-/* appelé par AGO2_MEM_Alloc (natif) : taille demandée du bloc de la poignée */
+/* appelé par AGO2_MEM_Alloc (natif) : taille demandée du bloc de la poignée
+ * EN: called by AGO2_MEM_Alloc (native): requested size of the handle's block */
 void R3N_fn_vAgoMemNoteAlloc(ubiU32 ulHandle, ubiU32 ulSize)
 {
     R3N_g_a_stAgoSizes[ulHandle % R3N_C_ulNbSizes].ulHandle = ulHandle;
@@ -55,13 +69,15 @@ void R3N_fn_vAgoMemNoteAlloc(ubiU32 ulHandle, ubiU32 ulSize)
 void __asan_poison_memory_region(void const volatile *addr, size_t size);
 void __asan_unpoison_memory_region(void const volatile *addr, size_t size);
 
-/* tout le tas accessible (avant une recopie de blocs ou un memset de l'allocateur) */
+/* tout le tas accessible (avant une recopie de blocs ou un memset de l'allocateur)
+ * EN: whole heap accessible (before a block copy or a memset by the allocator) */
 void R3N_fn_vAgoMemUnpoison(void)
 {
     __asan_unpoison_memory_region(AGO2_g_a_ucMemHeap, AGO2_C_ulMemHeapSize);
 }
 
-/* seules les données demandées des blocs restent accessibles */
+/* seules les données demandées des blocs restent accessibles
+ * EN: only the requested data of the blocks remains accessible */
 void R3N_fn_vAgoMemRepoison(void)
 {
     ubiU32 i;
@@ -85,12 +101,13 @@ void R3N_fn_vAgoMemUnpoison(void) {}
 void R3N_fn_vAgoMemRepoison(void) {}
 #endif
 
-/* ---- vérification de la table des blocs ---- */
+/* ---- vérification de la table des blocs ---- | EN: ---- checking the block table ---- */
 
-static int R3N_g_lAgoCheck = -1;   /* -1 : R3_AGO_CHECK pas encore lu */
+static int R3N_g_lAgoCheck = -1;   /* -1 : R3_AGO_CHECK pas encore lu | EN: -1: R3_AGO_CHECK not yet read */
 static unsigned long R3N_g_ulNbShrinks;
 
-/* appelé à la fin d'AGO2_MEM_Shrink (natif) : les blocs ont pu bouger, tout pointeur gardé sur eux est périmé */
+/* appelé à la fin d'AGO2_MEM_Shrink (natif) : les blocs ont pu bouger, tout pointeur gardé sur eux est périmé
+ * EN: called at the end of AGO2_MEM_Shrink (native): blocks may have moved, any saved pointer to them is stale */
 void R3N_fn_vAgoMemNoteShrink(void)
 {
     R3N_g_ulNbShrinks++;
@@ -103,7 +120,8 @@ static unsigned long R3N_g_ulAgoPasses;
 
 #define R3N_NOASAN __attribute__((no_sanitize("address")))
 
-/* table de méthodes connue (symbole AGO3_g_stVtbl…) ; cache des adresses déjà vues */
+/* table de méthodes connue (symbole AGO3_g_stVtbl…) ; cache des adresses déjà vues
+ * EN: known method table (symbol AGO3_g_stVtbl…); cache of addresses already seen */
 static const void *R3N_g_a_p_vGoodVtbl[64];
 static int R3N_g_lNbGoodVtbl;
 static int R3N_fn_bIsAgo3VTable(const void *p_vVTable)
@@ -122,13 +140,15 @@ static int R3N_fn_bIsAgo3VTable(const void *p_vVTable)
     return 1;
 }
 
-/* dernière table de méthodes valide vue pour chaque emplacement AGO3 (poignée, table) */
+/* dernière table de méthodes valide vue pour chaque emplacement AGO3 (poignée, table)
+ * EN: last valid method table seen for each AGO3 slot (handle, table) */
 static struct {
     ubiU32 ulHandle;
     const void *p_vVTable;
 } R3N_g_a_stLastGood[AGO3_C_ulMaxParts];
 
-/* description d'un bloc : objet AGO3 (classe d'après sa table) ou particules d'un groupe AGO2 */
+/* description d'un bloc : objet AGO3 (classe d'après sa table) ou particules d'un groupe AGO2
+ * EN: description of a block: AGO3 object (class from its table) or particles of an AGO2 group */
 R3N_NOASAN static void R3N_fn_vDescribeBlock(char *szOut, size_t ulLen, ubiU32 ulHandle, ubiU8 *p_ucData)
 {
     ubiU32 i;
@@ -195,7 +215,10 @@ R3N_NOASAN static void R3N_fn_vReport(const char *szWhere, const char *szWhat, A
 }
 
 /* appelé au début d'AGO2_MEM_FreeFromHandle (natif) : libération du bloc d'un objet AGO3 encore inscrit et vivant
- * (pas marqué mort), hors AGO3_vInit : poignée périmée gardée ailleurs (signalé avec l'appelant, R3_AGO_CHECK=1) */
+ * (pas marqué mort), hors AGO3_vInit : poignée périmée gardée ailleurs (signalé avec l'appelant, R3_AGO_CHECK=1)
+ * EN: called at the start of AGO2_MEM_FreeFromHandle (native): freeing the block of an AGO3 object still registered
+ * and alive (not marked dead), outside AGO3_vInit: stale handle kept elsewhere (reported with the caller,
+ * R3_AGO_CHECK=1) */
 R3N_NOASAN void R3N_fn_vAgoMemNoteFree(ubiU32 ulHandle, void *p_vCaller)
 {
     ubiU32 i, j;
@@ -215,7 +238,7 @@ R3N_NOASAN void R3N_fn_vAgoMemNoteFree(ubiU32 ulHandle, void *p_vCaller)
         if (p_stObject->bDead != 0)
             return;
         if (dladdr(p_vCaller, &stCaller) && stCaller.dli_sname != NULL && strcmp(stCaller.dli_sname, "AGO3_vInit") == 0)
-            return;   /* remise à zéro du module (changement de niveau) */
+            return;   /* remise à zéro du module (changement de niveau) | EN: module reset (level change) */
         printf("[agocheck] libération du bloc de l'objet AGO3 vivant %s (poignée %u, emplacement %u), trame %u, "
                "par %s+0x%lx\n",
                dladdr(p_stObject->p_stVTable, &stClass) && stClass.dli_sname ? stClass.dli_sname : "?", ulHandle, i,
@@ -231,7 +254,14 @@ R3N_NOASAN void R3N_fn_vAgoMemNoteFree(ubiU32 ulHandle, void *p_vCaller)
  * de 80 AGO3_ScoreDisplay (type 27, délai de 30 s) placées juste derrière elle dans le tas ; puis un sprite de fumée
  * par trame pendant 70 trames (l'objet ne meurt pas tant qu'il a des sprites) : les sprites 50 à 63 du côté 1 sont
  * écrits hors de l'objet (bogue de l'original, indices modulo 64), sur les ScoreDisplay voisins ; le parcours de
- * Process (modulo 50) part ensuite au-delà. Corrigé en natif (indices modulo 50) : rien ne doit être signalé. */
+ * Process (modulo 50) part ensuite au-delà. Corrigé en natif (indices modulo 50) : rien ne doit être signalé.
+ *
+ * EN: ---- R3_AGO_TEST=fist: trial of the fist smoke overflow ----
+ * As soon as a particle material is available: an AGO3_FistSmoke (type 16) of side 1 (negative size), followed
+ * by 80 AGO3_ScoreDisplay (type 27, 30 s delay) placed right behind it in the heap; then one smoke sprite per
+ * frame for 70 frames (the object does not die as long as it has sprites): sprites 50 to 63 of side 1 are
+ * written outside the object (bug of the original, indices modulo 64), onto the neighboring ScoreDisplays; the
+ * Process loop (modulo 50) then goes beyond. Fixed in native (indices modulo 50): nothing should be reported. */
 extern AGO_tdstPart AGO_g_a_stParts[];
 extern ubiU32 AGO_g_ulNbParts;
 extern MTH3D_tdstVector AGO_g_stMainCharPosition;
@@ -246,7 +276,8 @@ static void R3N_fn_vAgoTestFist(void)
     MTH3D_tdstVector stPos, stDir = {1.0f, 0.0f, 0.0f}, stFade = {1.0f, 30.0f, 1.0f};
     ubiU32 i;
 
-    static int iWanted = -1;                   /* R3_AGO_TEST lu une fois (appelé à chaque trame) */
+    static int iWanted = -1;                   /* R3_AGO_TEST lu une fois (appelé à chaque trame)
+                                                * EN: R3_AGO_TEST read once (called every frame) */
     if (iWanted < 0) {
         const char *s = getenv("R3_AGO_TEST");
         iWanted = s != NULL && strcmp(s, "fist") == 0;
@@ -277,7 +308,8 @@ static void R3N_fn_vAgoTestFist(void)
         printf("[agotest] 70 sprites de fumée ajoutés, trame %u\n", GAM_g_stEngineStructure.ulTrameNumber);
 }
 
-/* appelé par AGO_vProcessAllParts (natif) avant et après chaque étape */
+/* appelé par AGO_vProcessAllParts (natif) avant et après chaque étape
+ * EN: called by AGO_vProcessAllParts (native) before and after each step */
 R3N_NOASAN void R3N_fn_vAgoMemCheck(const char *szWhere)
 {
     static AGO2_tdstMemBlock *a_p_stSorted[AGO2_C_ulMaxMemBlocks];
@@ -291,7 +323,8 @@ R3N_NOASAN void R3N_fn_vAgoMemCheck(const char *szWhere)
         if (R3N_g_lAgoCheck)
             printf("[agocheck] vérification du tas AGO2_MEM à chaque étape d'AGO_vProcessAllParts\n");
     }
-    if (szWhere[0] == 'a' && szWhere[1] == 'v')   /* « avant AGO2_vProcessAllParts » : une fois par trame */
+    if (szWhere[0] == 'a' && szWhere[1] == 'v')   /* « avant AGO2_vProcessAllParts » : une fois par trame
+                                                   * EN: "before AGO2_vProcessAllParts": once per frame */
         R3N_fn_vAgoTestFist();
     if (!R3N_g_lAgoCheck || R3N_g_bAgoReported)
         return;
@@ -343,7 +376,8 @@ R3N_NOASAN void R3N_fn_vAgoMemCheck(const char *szWhere)
             return;
         }
     }
-    if (AGO3_g_p_vTurningFistSmoke != NULL) {   /* pointeur (et non poignée) gardé d'une trame à l'autre */
+    if (AGO3_g_p_vTurningFistSmoke != NULL) {   /* pointeur (et non poignée) gardé d'une trame à l'autre
+                                                 * EN: pointer (not handle) kept from one frame to the next */
         for (j = 0; j < ulNb && AGO2_g_a_stMemBlocks[j].p_ucBlock + AGO2_C_ulMemBlockHeaderSize
                                     != (ubiU8 *)AGO3_g_p_vTurningFistSmoke; j++)
             ;
@@ -376,7 +410,7 @@ R3N_NOASAN void R3N_fn_vAgoMemCheck(const char *szWhere)
                 AGO2_tdstMemBlock *p_stPrev = NULL;
                 ubiU32 k;
 
-                for (k = 0; k < ulNb; k++)   /* bloc qui précède en mémoire */
+                for (k = 0; k < ulNb; k++)   /* bloc qui précède en mémoire | EN: block preceding in memory */
                     if (a_p_stSorted[k] == p_stBlock && k > 0)
                         p_stPrev = a_p_stSorted[k - 1];
                 snprintf(szWhat, sizeof(szWhat), "table de méthodes AGO3 fausse (%p) emplacement %u ; avant : %s",
@@ -396,7 +430,8 @@ R3N_NOASAN void R3N_fn_vAgoMemCheck(const char *szWhere)
             R3N_g_a_stLastGood[i].p_vVTable = p_stObject->p_stVTable;
         }
     }
-    if (R3N_g_ulAgoPasses % 3000 == 0) {   /* bilan périodique : objets AGO3 vivants par classe, blocs */
+    if (R3N_g_ulAgoPasses % 3000 == 0) {   /* bilan périodique : objets AGO3 vivants par classe, blocs
+                                            * EN: periodic summary: live AGO3 objects per class, blocks */
         int a_lCount[64] = {0}, k;
 
         for (i = 0; i < AGO3_C_ulMaxParts; i++)

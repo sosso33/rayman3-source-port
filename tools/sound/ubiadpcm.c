@@ -8,6 +8,17 @@
  * Bloc « data » : en-tête de 48 octets, puis des trames de N sous-trames (N = subframes_per_frame) ; chaque trame
  * commence par un en-tête de 52 octets par canal (état du codeur) ; chaque sous-trame contient
  * codes × 4 / 8 + 1 octets. Tout est petit-boutiste.
+ *
+ * EN: ubiadpcm.c — reference decoder of Ubisoft's 4-bit ADPCM (usnd's TAdpcm class, Rayman 3, Data.hst).
+ *
+ * Ported from my_g721_dec_mac_nonASM (0x210370), unpack_input_mac (0x210220), Decoder (0x20f900) and
+ * GetDataSample (0x20e680) of the Mac 1.0.2 fragment; tables read in its data (0x1b278…0x1b538).
+ * Format: docs/son_banques.md. This file serves tools/sound/hxread.py (ctypes) and as a base for the SDL3
+ * backend.
+ *
+ * "data" block: 48-byte header, then frames of N subframes (N = subframes_per_frame); each frame starts with a
+ * 52-byte header per channel (encoder state); each subframe contains codes × 4 / 8 + 1 bytes. Everything is
+ * little-endian.
  */
 #include <stdint.h>
 #include <string.h>
@@ -37,7 +48,8 @@ static void LoadState(UBIADPCM_tdstState *s, const uint8_t *h)
     for (i = 0; i < 5; i++) s->a_wDq[i] = s16le(h + 40 + 2 * i);
 }
 
-/* même état que l'en-tête (le 5e dq n'est pas toujours écrit par le codeur : il n'est pas comparé) */
+/* même état que l'en-tête (le 5e dq n'est pas toujours écrit par le codeur : il n'est pas comparé)
+ * EN: same state as the header (the 5th dq is not always written by the encoder: it is not compared) */
 static int SameState(const UBIADPCM_tdstState *a, const UBIADPCM_tdstState *b)
 {
     return a->lStep == b->lStep && a->lSez1 == b->lSez1 && a->lSez2 == b->lSez2 && a->wA1 == b->wA1 &&
@@ -45,7 +57,8 @@ static int SameState(const UBIADPCM_tdstState *a, const UBIADPCM_tdstState *b)
            a->wSr2 == b->wSr2 && !memcmp(a->a_wDq, b->a_wDq, 4 * sizeof(int16_t));
 }
 
-/* un code de 4 bits → un échantillon (valeur entière ; l'appelant la tronque à 16 bits) */
+/* un code de 4 bits → un échantillon (valeur entière ; l'appelant la tronque à 16 bits)
+ * EN: a 4-bit code → a sample (integer value; the caller truncates it to 16 bits) */
 static int32_t DecodeCode(int iCode, UBIADPCM_tdstState *s)
 {
     int d = iCode - 7, ad = d < 0 ? -d : d, k;
@@ -74,7 +87,8 @@ static int32_t DecodeCode(int iCode, UBIADPCM_tdstState *s)
         s->wA1 = (int16_t)((255 * s->wA1) >> 8); s->wA2 = (int16_t)((254 * s->wA2) >> 8);
     }
     if (s->wA2 > 768) s->wA2 = 768; else if (s->wA2 < -768) s->wA2 = -768;
-    if (s->wA1 > 960 - s->wA2) s->wA1 = (int16_t)(960 - s->wA2);   /* borne basse de l'original : sans effet */
+    if (s->wA1 > 960 - s->wA2) s->wA1 = (int16_t)(960 - s->wA2);   /* borne basse de l'original : sans effet
+                                                                    * EN: low bound of the original: no effect */
     s->lSez2 = s->lSez1; s->lSez1 = sez;
     for (k = 0; k < 4; k++) {
         int32_t v = 255 * s->a_wB[k] + (sgn(s->a_wDq[0]) << 11) * sgn(s->a_wDq[k + 1]);
@@ -86,7 +100,10 @@ static int32_t DecodeCode(int iCode, UBIADPCM_tdstState *s)
 
 /* codes d'une sous-trame : mots de 32 bits petit-boutistes lus depuis le bit de poids fort ; un mot final de r
  * octets est pris dans les r octets de poids fort du mot de 4 octets qui commence là (lecture permise par l'octet
- * de réserve), puis les octets suivants tels quels ; lAvail : octets de la sous-trame (au-delà : zéros). */
+ * de réserve), puis les octets suivants tels quels ; lAvail : octets de la sous-trame (au-delà : zéros).
+ * EN: codes of a subframe: little-endian 32-bit words read from the most significant bit; a final word of r bytes
+ * is taken from the r most significant bytes of the 4-byte word starting there (read allowed by the spare
+ * byte), then the following bytes as is; lAvail: bytes of the subframe (beyond: zeros). */
 static void Unpack(const uint8_t *pIn, long lAvail, int nCodes, uint8_t *a_ucCodes)
 {
     long nb = (long)nCodes * 4 >> 3, full = nb & ~3L, i, p = 0;
@@ -99,13 +116,16 @@ static void Unpack(const uint8_t *pIn, long lAvail, int nCodes, uint8_t *a_ucCod
         for (j = 0; j < 4; j++) w[j] = (full + j < lAvail) ? pIn[full + j] : 0;
         for (j = 0; j < nb - full; j++) stream[p++] = w[3 - j];
     }
-    /* au-delà : octets bruts (dernier code d'un nombre impair de codes) */
+    /* au-delà : octets bruts (dernier code d'un nombre impair de codes)
+     * EN: beyond: raw bytes (last code of an odd number of codes) */
     for (j = 0; j < 4; j++) stream[p++] = (nb + j < lAvail) ? pIn[nb + j] : 0;
     for (i = 0; i < nCodes; i++) a_ucCodes[i] = (i & 1) ? (stream[i >> 1] & 15) : (stream[i >> 1] >> 4);
 }
 
 /* Décode un bloc entier. Rend le nombre d'int16 écrits (échantillons × canaux) ou < 0 ; *p_lMismatch : nombre
- * d'en-têtes de trame (après le premier) différents de l'état du décodeur. */
+ * d'en-têtes de trame (après le premier) différents de l'état du décodeur.
+ * EN: Decodes a whole block. Returns the number of int16 written (samples × channels) or < 0; *p_lMismatch: number
+ * of frame headers (after the first) differing from the decoder state. */
 long UBIADPCM_lDecode(const uint8_t *pData, long lSize, int16_t *pOut, long lCap, long *p_lMismatch)
 {
     uint32_t ulSig, ulSamples, ulSub, ulLast, ulCps, ulSpf, ulMidSide, ulBits, ulMode, ulCh, i, c, n;
@@ -138,7 +158,9 @@ long UBIADPCM_lDecode(const uint8_t *pData, long lSize, int16_t *pOut, long lCap
         n = i < ulSub - 1 ? ulCps : ulLast;
         nb = ((long)n * 4 >> 3) + 1;
         if (p + nb - 1 > lSize) return -4;
-        Unpack(pData + p, nb, (int)n, a_ucCodes);   /* au-delà de la sous-trame : zéros (l original lit un reste de tampon) */
+        Unpack(pData + p, nb, (int)n, a_ucCodes);   /* au-delà de la sous-trame : zéros (l original lit un reste de tampon)
+                                                     * EN: beyond the subframe: zeros (the original reads a buffer
+                                                     * leftover) */
         p += nb;
         if (lOut + (long)n > lCap) return -5;
         if (ulCh == 1) {
@@ -159,7 +181,10 @@ long UBIADPCM_lDecode(const uint8_t *pData, long lSize, int16_t *pOut, long lCap
 
 /* Contrôles de vraisemblance (hxread.py mesure) : a_dOut = {saturés (±32767/-32768), crête, efficace,
  * rapport d'énergie de la différence première sur l'énergie du signal (≈ 2 pour un bruit blanc, bien plus petit
- * pour un son réel échantillonné largement)}, canal par canal puis cumulé. */
+ * pour un son réel échantillonné largement)}, canal par canal puis cumulé.
+ * EN: Plausibility checks (hxread.py mesure): a_dOut = {saturated (±32767/-32768), peak, RMS, ratio of the energy
+ * of the first difference to the energy of the signal (≈ 2 for white noise, much smaller for a real,
+ * oversampled sound)}, channel by channel then cumulated. */
 void UBIADPCM_vStats(const int16_t *pS, long lN, int iCh, double *a_dOut)
 {
     double e = 0, ed = 0;

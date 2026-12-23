@@ -1,6 +1,8 @@
 /*
  * sav2.c — module SAV2 : liste des sauvegardes existantes, déclaration de valeurs à sauvegarder.
  * Globales : src/sav2/globals.tsv.
+ * EN: sav2.c — SAV2 module: list of existing saves, declaration of values to save.
+ * Globals: src/sav2/globals.tsv.
  */
 #include "sav2.h"
 
@@ -10,7 +12,8 @@ extern FIL_tdstFileNameList_ *SAV2_g_p_stExistingSaveFiles;
 extern ubiU8 SAV2_g_ucLastError;
 extern tdstBlockInfoPriv *MMG_g_a_p_stBlockInfoPriv[];
 
-/* 0x19e640 : relance ou suspend les effets de retour de force selon l'option */
+/* 0x19e640 : relance ou suspend les effets de retour de force selon l'option
+ * EN: restarts or suspends the force feedback effects depending on the option */
 void SAV2_fn_vUpdateVibrations(void)
 {
     if (SAV2_g_bVibrationsEnabled != 0)
@@ -19,13 +22,14 @@ void SAV2_fn_vUpdateVibrations(void)
         IPT_fn_vPauseAllConstantFFBEffectForAllDevices(GAM_g_stEngineStructure.ulCurrentTimerCount);
 }
 
-/* 0x19e6b0 : vrai si la dernière lecture, écriture ou suppression de sauvegarde a échoué (SAV2_g_ucLastError à 0) */
+/* 0x19e6b0 : vrai si la dernière lecture, écriture ou suppression de sauvegarde a échoué (SAV2_g_ucLastError à 0)
+ * EN: true if the last read, write or deletion of a save failed (SAV2_g_ucLastError at 0) */
 ACP_tdxBool SAV2_LastError(void)
 {
     return SAV2_g_ucLastError == 0;
 }
 
-/* Nombre de sauvegardes trouvées (sur 8 bits) */
+/* Nombre de sauvegardes trouvées (sur 8 bits) | EN: Number of saves found (on 8 bits) */
 static ubiU8 SAV2_fn_ucCountSaves(void)
 {
     if (SAV2_g_p_stExistingSaveFiles == NULL)
@@ -33,7 +37,8 @@ static ubiU8 SAV2_fn_ucCountSaves(void)
     return (ubiU8)FIL_M_ulGetNumberOfFiles(SAV2_g_p_stExistingSaveFiles);   /* FIL_fn_ulGetNumberOfFiles */
 }
 
-/* 0x19e6f0 : nom du fichier de la sauvegarde de rang ucSave (NULL au-delà) */
+/* 0x19e6f0 : nom du fichier de la sauvegarde de rang ucSave (NULL au-delà)
+ * EN: file name of the save of rank ucSave (NULL beyond) */
 char *SAV2_fn_p_szGetSaveNameOfSaveNumber(ubiU8 ucSave)
 {
     FIL_tdstFileNameListElement_ *p_stFile;
@@ -57,18 +62,22 @@ ubiU8 SAV2_fn_ucGetNumberOfExistingSave(void)
 void SAV2_fn_vClearExistingSaveFileList(void)
 {
     if (SAV2_g_p_stExistingSaveFiles != NULL)
-        FIL_M_vDestroySearchedFile(SAV2_g_p_stExistingSaveFiles);   /* corps de FIL_fn_vDestroySearchedFile (voir fil_list.h) */
+        FIL_M_vDestroySearchedFile(SAV2_g_p_stExistingSaveFiles);   /* corps de FIL_fn_vDestroySearchedFile (voir fil_list.h)
+                                                                     * EN: body of FIL_fn_vDestroySearchedFile (see
+                                                                     * fil_list.h) */
     SAV2_g_p_stExistingSaveFiles = NULL;
 }
 
-/* 0x1a0f50 : la place n'est pas vérifiée sur Mac : vrai dès qu'un chemin est donné */
+/* 0x1a0f50 : la place n'est pas vérifiée sur Mac : vrai dès qu'un chemin est donné
+ * EN: space is not checked on Mac: true as soon as a path is given */
 ACP_tdxBool SAV2_fn_bEnoughDiskSpaceForSaveGame(char *p_szPath, ubiU32 ulSize)
 {
     (void)ulSize;
     return p_szPath != NULL;
 }
 
-/* 0x1a2280 : type de donnée de sauvegarde correspondant à un type de variable d'IA */
+/* 0x1a2280 : type de donnée de sauvegarde correspondant à un type de variable d'IA
+ * EN: save data type corresponding to an AI variable type */
 ubiS32 SAV2_fn_eGiveElementTypeFromAIType(ubiS32 eAIType)
 {
     switch (eAIType) {
@@ -94,21 +103,23 @@ ubiS32 SAV2_fn_eGiveElementTypeFromAIType(ubiS32 eAIType)
     }
 }
 
-/* 0x1a0fa0 : déclare un champ sauvegardé (persistant) et lui donne la valeur */
+/* 0x1a0fa0 : déclare un champ sauvegardé (persistant) et lui donne la valeur
+ * EN: declares a saved (persistent) field and gives it the value */
 void SAV2_fn_vSetValueForSave(char *p_szName, SAV2_tdstAIValue *p_stValue)
 {
     SAV2_fn_vDeclareAField(p_szName, SAV2_fn_eGiveElementTypeFromAIType(p_stValue->eType), 1, 1, 1);
     SAV2_fn_vSetAValueAtIndex(p_szName, 0, p_stValue);
 }
 
-/* 0x1a1040 : idem, champ non persistant (supposé) */
+/* 0x1a1040 : idem, champ non persistant (supposé) | EN: likewise, non-persistent field (assumed) */
 void SAV2_fn_vSetValueInPipeline(char *p_szName, SAV2_tdstAIValue *p_stValue)
 {
     SAV2_fn_vDeclareAField(p_szName, SAV2_fn_eGiveElementTypeFromAIType(p_stValue->eType), 1, 1, 0);
     SAV2_fn_vSetAValueAtIndex(p_szName, 0, p_stValue);
 }
 
-/* 0x1a10e0 — rien d'utile dans r3 (reste de SAV2_fn_xGetAValueAtIndex) */
+/* 0x1a10e0 — rien d'utile dans r3 (reste de SAV2_fn_xGetAValueAtIndex)
+ * EN: nothing useful in r3 (leftover of SAV2_fn_xGetAValueAtIndex) */
 void SAV2_fn_xGetASingleValue(char *p_szName, void *p_vValue)
 {
     SAV2_fn_xGetAValueAtIndex(p_szName, 0, p_vValue);
@@ -120,7 +131,7 @@ void SAV2_fn_vSetASingleValue(char *p_szName, void *p_vValue)
     SAV2_fn_vSetAValueAtIndex(p_szName, 0, p_vValue);
 }
 
-/* 0x1a2670 : libère le bloc mémoire du module */
+/* 0x1a2670 : libère le bloc mémoire du module | EN: frees the module's memory block */
 void SAV2_fn_vDesInit(void)
 {
     Mmg_fn_vDeleteBlock(0, SAV2_g_ucModuleId, MMG_g_a_p_stBlockInfoPriv[SAV2_g_ucModuleId]);
@@ -128,15 +139,20 @@ void SAV2_fn_vDesInit(void)
 
 /* ===================================================================================================== *
  * Liste des champs sauvegardés, lecture d'une valeur, fichiers de sauvegarde (lot jeu)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * List of saved fields, reading a value, save files (batch jeu)
  * ===================================================================================================== */
 
 extern SAV2_tdstList SAV2_g_stList;
 
-/* Types de tdstGetSetParam rendus pour chaque type de champ (valeurs de tdstGetSetParam.eType) */
-#define SAV2_C_eGetSetTypeUnsignedByte 3      /* (AI_C_eGetSetTypeFrequency dans ai.h, supposé) */
+/* Types de tdstGetSetParam rendus pour chaque type de champ (valeurs de tdstGetSetParam.eType)
+ * EN: tdstGetSetParam types returned for each field type (values of tdstGetSetParam.eType) */
+#define SAV2_C_eGetSetTypeUnsignedByte 3      /* (AI_C_eGetSetTypeFrequency dans ai.h, supposé)
+                                               * EN: (AI_C_eGetSetTypeFrequency in ai.h, assumed) */
 #define SAV2_C_eGetSetTypeUnsignedShort 5     /* (supposé) */
 
-/* Champ de nom szName (sans casse), NULL si absent */
+/* Champ de nom szName (sans casse), NULL si absent | EN: Field named szName (case-insensitive), NULL if absent */
 static SAV2_tdstElement *SAV2_fn_p_stFindElement(char *szName)
 {
     SAV2_tdstElement *p_stElement;
@@ -147,7 +163,8 @@ static SAV2_tdstElement *SAV2_fn_p_stFindElement(char *szName)
     return NULL;
 }
 
-/* 0x1a1970 — vide l'en-tête de la liste puis libère tous les champs */
+/* 0x1a1970 — vide l'en-tête de la liste puis libère tous les champs
+ * EN: empties the list header then frees all the fields */
 void SAV2_fn_vDeleteAllList(void)
 {
     SAV2_tdstElement *p_stElement;
@@ -163,7 +180,8 @@ void SAV2_fn_vDeleteAllList(void)
     }
 }
 
-/* 0x1a1a20 — libère le champ s'il n'est pas persistant (en attente) */
+/* 0x1a1a20 — libère le champ s'il n'est pas persistant (en attente)
+ * EN: frees the field if it is not persistent (pending) */
 void SAV2_fn_vDeletePipelineElement(char *szName)
 {
     SAV2_tdstElement *p_stElement = SAV2_fn_p_stFindElement(szName);
@@ -172,7 +190,8 @@ void SAV2_fn_vDeletePipelineElement(char *szName)
         SAV2_fn_vFreeAnElement(p_stElement);
 }
 
-/* 0x1a1af0 — libère tous les champs non persistants (chacun cherché à nouveau par son nom) */
+/* 0x1a1af0 — libère tous les champs non persistants (chacun cherché à nouveau par son nom)
+ * EN: frees all non-persistent fields (each searched again by its name) */
 void SAV2_fn_vDeleteAllPipeline(void)
 {
     SAV2_tdstElement *p_stCurrent;
@@ -206,7 +225,9 @@ ACP_tdxBool SAV2_fn_bIsExist(char *szName)
 }
 
 /* 0x1a11a0 — valeur ulIndex du champ dans *p_stValue (avec son type) ; rien si le champ manque ou si l'indice
- * dépasse. Une chaîne n'est recopiée que dans un paramètre texte. r3 sans signification. */
+ * dépasse. Une chaîne n'est recopiée que dans un paramètre texte. r3 sans signification.
+ * EN: value ulIndex of the field into *p_stValue (with its type); nothing if the field is missing or if the
+ * index is out of range. A string is only copied into a text parameter. r3 without meaning. */
 void SAV2_fn_xGetAValueAtIndex(char *p_szName, ubiU32 ulIndex, tdstGetSetParam *p_stValue)
 {
     SAV2_tdstElement *p_stElement = SAV2_fn_p_stFindElement(p_szName);
@@ -278,7 +299,8 @@ void SAV2_fn_xGetAValueAtIndex(char *p_szName, ubiU32 ulIndex, tdstGetSetParam *
 }
 
 /* 0x19e870 — refait la liste des sauvegardes présentes (« *.sav » du répertoire des sauvegardes), noms sans
- * extension */
+ * extension
+ * EN: rebuilds the list of existing saves ("*.sav" in the save directory), names without extension */
 ACP_tdxBool SAV2_fn_bActualizeExistingSave(void)
 {
     char szPattern[1024];
@@ -294,7 +316,9 @@ ACP_tdxBool SAV2_fn_bActualizeExistingSave(void)
 }
 
 /* 0x1a2360 — type et options d'un champ d'après les lettres de sa description (sans casse) : S/D sauvegardé
- * ou non, O/N persistant ou non, C/W/L/F/V/T octet, mot, long, réel, vecteur, texte (octet par défaut) */
+ * ou non, O/N persistant ou non, C/W/L/F/V/T octet, mot, long, réel, vecteur, texte (octet par défaut)
+ * EN: type and options of a field from the letters of its description (case-insensitive): S/D saved or not,
+ * O/N persistent or not, C/W/L/F/V/T byte, word, long, float, vector, text (byte by default) */
 void SAV2_fn_vFindGoodTypeAndOptionsFromString(char *szString, ubiS32 *p_eDataType, ubiU8 *p_ucSave,
                                                ubiU8 *p_ucPersistent)
 {
@@ -325,11 +349,17 @@ void SAV2_fn_vFindGoodTypeAndOptionsFromString(char *szString, ubiS32 *p_eDataTy
 
 /* ======================================================================================================
  * Champs : déclaration, libération ; initialisation (lot systeme)
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * Fields: declaration, freeing; initialization (batch systeme)
  * ====================================================================================================== */
 
 /* taille d'un champ : 24 octets sur la cible d'origine ; en natif, la structure (4 pointeurs et l'union) en fait
  * 48. Avec 24 codé en dur, le nom alloué juste derrière était écrasé par les drapeaux et la valeur du champ (noms
- * et types corrompus dans le fichier .sav). */
+ * et types corrompus dans le fichier .sav).
+ * EN: size of a field: 24 bytes on the original target; in native, the structure (4 pointers and the union) is
+ * 48. With 24 hardcoded, the name allocated right after was overwritten by the field's flags and value
+ * (names and types corrupted in the .sav file). */
 #define SAV2_C_ulElementSize sizeof(SAV2_tdstElement)
 #define SAV2_C_ucNbMmgBlocks 1
 #define SAV2_C_ulMmgUnused 100000
@@ -343,14 +373,15 @@ void *fn_p_vGenAlloc(ubiU32 ulSize, ubiU8 ucChannel);
 void fn_vGenFree(void *p_vBlock, ubiU8 ucChannel);
 ubiU8 Erm_fn_ucInitErrMsg(void);
 
-/* Libère un bloc du bloc Mmg 0 du module */
+/* Libère un bloc du bloc Mmg 0 du module | EN: Frees a block of the module's Mmg block 0 */
 static void SAV2_fn_vFreeBlock(void *p_vBlock)
 {
     Mmg_fn_v_SetModeAlloc(SAV2_g_ucModuleId, 0, 0);
     fn_vGenFree(p_vBlock, 0);
 }
 
-/* Alloue ulSize octets dans le bloc Mmg 0 du module, remis à zéro */
+/* Alloue ulSize octets dans le bloc Mmg 0 du module, remis à zéro
+ * EN: Allocates ulSize bytes in the module's Mmg block 0, zeroed */
 static void *SAV2_fn_p_vAllocBlock(ubiU32 ulSize)
 {
     void *p_vBlock;
@@ -362,7 +393,7 @@ static void *SAV2_fn_p_vAllocBlock(ubiU32 ulSize)
     return p_vBlock;
 }
 
-/* Retire le champ de sa liste */
+/* Retire le champ de sa liste | EN: Removes the field from its list */
 static void SAV2_fn_vUnlinkElement(SAV2_tdstElement *p_stElement)
 {
     if (p_stElement->p_stNext != NULL)
@@ -379,7 +410,9 @@ static void SAV2_fn_vUnlinkElement(SAV2_tdstElement *p_stElement)
 }
 
 /* 0x1a1ff0 — retire le champ de sa liste et libère ses valeurs (une par une pour les vecteurs et les chaînes),
- * son nom et lui-même */
+ * son nom et lui-même
+ * EN: removes the field from its list and frees its values (one by one for vectors and strings), its name and
+ * itself */
 void SAV2_fn_vFreeAnElement(SAV2_tdstElement *p_stElement)
 {
     ubiS32 eType;
@@ -413,7 +446,8 @@ void SAV2_fn_vFreeAnElement(SAV2_tdstElement *p_stElement)
 }
 
 /* 0x1a1cb0 — (re)déclare le champ szName : ulNumber valeurs de type eDataType, drapeaux de sauvegarde ; ajouté
- * en fin de liste */
+ * en fin de liste
+ * EN: (re)declares field szName: ulNumber values of type eDataType, save flags; appended at the end of the list */
 void SAV2_fn_vDeclareAField(char *p_szName, ubiS32 eDataType, ubiU32 ulNumber, ubiU8 ucSave, ubiU8 ucPersistent)
 {
     SAV2_tdstAnchor *p_stAnchor = (SAV2_tdstAnchor *)(void *)&SAV2_g_stList.p_stFirstElement;
@@ -449,7 +483,8 @@ void SAV2_fn_vDeclareAField(char *p_szName, ubiS32 eDataType, ubiU32 ulNumber, u
     p_stAnchor->ulNbElements = ulNb + 1;
 }
 
-/* 0x1a26d0 — inscription auprès d'Erm et de Mmg (un bloc de 128 Ko), liste vide, taille de chaque type */
+/* 0x1a26d0 — inscription auprès d'Erm et de Mmg (un bloc de 128 Ko), liste vide, taille de chaque type
+ * EN: registration with Erm and Mmg (a 128 KB block), empty list, size of each type */
 void SAV2_fn_vFirstInit(void)
 {
     if (SAV2_g_ucModuleId == 255)
@@ -465,16 +500,21 @@ void SAV2_fn_vFirstInit(void)
     SAV2_g_a_ucTypeSize[SAV2_C_eTypeShort] = 2;
     SAV2_g_a_ucTypeSize[SAV2_C_eTypeLong] = 4;
     SAV2_g_a_ucTypeSize[SAV2_C_eTypeReal] = 4;
-    /* tableaux de pointeurs (d_p_stVectors, d_szStrings) : taille d'un pointeur (4 sur la cible d'origine) */
+    /* tableaux de pointeurs (d_p_stVectors, d_szStrings) : taille d'un pointeur (4 sur la cible d'origine)
+     * EN: pointer arrays (d_p_stVectors, d_szStrings): size of a pointer (4 on the original target) */
     SAV2_g_a_ucTypeSize[SAV2_C_eTypeVector] = sizeof(void *);
     SAV2_g_a_ucTypeSize[SAV2_C_eTypePointer] = sizeof(void *);
 }
 
 /* ======================================================================================================
  * Lot affsys
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * Batch affsys
  * ====================================================================================================== */
 
-/* Noms de champs dont la chaîne est coupée au premier « \ » (noms de sauvegarde, sans chemin) */
+/* Noms de champs dont la chaîne est coupée au premier « \ » (noms de sauvegarde, sans chemin)
+ * EN: Field names whose string is cut at the first "\" (save names, without path) */
 static ACP_tdxBool SAV2_fn_bIsNameField(char *p_szName)
 {
     return strstr(p_szName, "sg_names") != NULL || strstr(p_szName, "currentgamename") != NULL;
@@ -483,7 +523,10 @@ static ACP_tdxBool SAV2_fn_bIsNameField(char *p_szName)
 /* 0x1a1470 — donne la valeur d'indice ulIndex du champ p_szName (tdstGetSetParam) si le champ existe, si son type
  * correspond au type de la valeur et si l'indice est valide ; vecteurs et chaînes recopiés dans un bloc neuf
  * (l'ancien libéré ; écrit même si l'allocation a échoué, sic) ; chaînes des noms de sauvegarde coupées au premier
- * « \ » */
+ * « \ »
+ * EN: gives the value of index ulIndex to field p_szName (tdstGetSetParam) if the field exists, if its type
+ * matches the type of the value and if the index is valid; vectors and strings copied into a new block (the
+ * old one freed; written even if the allocation failed, sic); strings of save names cut at the first "\" */
 void SAV2_fn_vSetAValueAtIndex(char *p_szName, ubiU32 ulIndex, void *p_vValue)
 {
     tdstGetSetParam *p_stValue = (tdstGetSetParam *)p_vValue;
@@ -579,7 +622,8 @@ void SAV2_fn_vSetAValueAtIndex(char *p_szName, ubiU32 ulIndex, void *p_vValue)
     }
 }
 
-/* Options de jeu (GAM_g_stOptions, données+0x24c480 ; vue partielle : volumes) */
+/* Options de jeu (GAM_g_stOptions, données+0x24c480 ; vue partielle : volumes)
+ * EN: Game options (GAM_g_stOptions, data+0x24c480; partial view: volumes) */
 typedef struct SAV2_tdstGameOptionsView {
     ubiU32 ulDetails;                         /* +0x00 GAM_g_ulDetailsValue */
     ubiU8 aUnknown04[0x10 - 0x04];
@@ -594,12 +638,19 @@ typedef struct SAV2_tdstGameOptionsView {
  * src/ai_engine/engine.c) et GAM_g_stOptions (36 octets, src/gam/gam_options.c : volumes). L'original copie les
  * 36 octets des options depuis GAM_g_ulDetailsValue : en natif, les volumes écrits venaient d'autres globales, et
  * le chargement écrasait 32 octets derrière GAM_g_ulDetailsValue. Les options passent donc par GAM_g_stOptions et
- * le niveau de détail par GAM_g_ulDetailsValue. */
+ * le niveau de détail par GAM_g_ulDetailsValue.
+ *
+ * EN: The two names of data+0x24c480 are two distinct globals in native: GAM_g_ulDetailsValue (4 bytes,
+ * src/ai_engine/engine.c) and GAM_g_stOptions (36 bytes, src/gam/gam_options.c: volumes). The original
+ * copies the 36 bytes of the options from GAM_g_ulDetailsValue: in native, the volumes written came from
+ * other globals, and loading overwrote 32 bytes after GAM_g_ulDetailsValue. The options therefore go
+ * through GAM_g_stOptions and the level of detail through GAM_g_ulDetailsValue. */
 extern SAV2_tdstGameOptionsView GAM_g_stOptions;
 extern ubiU32 GAM_g_ulDetailsValue;
 #define SAV2_M_stGameOptions GAM_g_stOptions
 #else
-extern SAV2_tdstGameOptionsView GAM_g_ulDetailsValue;   /* nom du registre : premier champ des options */
+extern SAV2_tdstGameOptionsView GAM_g_ulDetailsValue;   /* nom du registre : premier champ des options
+                                                         * EN: registry name: first field of the options */
 #define SAV2_M_stGameOptions GAM_g_ulDetailsValue
 #endif
 extern ubiS32 IPT_g_lPadInvertAxis0;
@@ -630,7 +681,9 @@ void fn_vR3StoreInitScore(void);
 
 /* 0x19e3c0 — après le chargement d'une sauvegarde : touches et boutons redéfinis, vibrations et inversion des
  * axes, volumes, nom du joueur, scores et progression repris des données fixes, retour de force relancé ou
- * suspendu */
+ * suspendu
+ * EN: after loading a save: redefined keys and buttons, vibrations and axis inversion, volumes, player name,
+ * scores and progress taken from the fixed data, force feedback restarted or suspended */
 void SAV2_fn_vActualizeMenuOptionsAfterLoad(void)
 {
     SAV2_tdstFixedData *p_stFixed = &SAV2_g_stList.stFixed;
@@ -660,7 +713,8 @@ void SAV2_fn_vActualizeMenuOptionsAfterLoad(void)
         M2D_g_a_stEnvScore[i] = p_stFixed->a20_ulEnvScore[i];
     fn_vR3StoreInitScore();
     {
-        /* tout est lu avant d'être écrit, comme l'original */
+        /* tout est lu avant d'être écrit, comme l'original
+         * EN: everything is read before being written, like the original */
         ubiU32 a4_ulEndCode[4], ulEndOfGame, ulRevisitScore, ulTotalScore, ulUnknownBc;
         ubiS32 lMaxEnv, lCurrentEnv, bRevisit;
 
@@ -706,16 +760,34 @@ void SAV2_fn_vActualizeMenuOptionsAfterLoad(void)
  *     premier ; sinon l'en-tête est le nombre d'octets nuls à insérer (plages de 127 au plus) ;
  *   - chaque octet écrit (en-tête compris) est combiné par ou exclusif avec l'octet faible de la clé, tournée de
  *     29 bits à gauche avant chaque octet.
+ * ======================================================================================================
+ *
+ * EN: ======================================================================================================
+ * Save files on disk (batch sav): reading, writing, erasing.
+ *
+ * Format (docs/format_sauvegarde.md): the content (SAV2_tdstHeader header, game options, declared fields)
+ * is first serialized into a buffer (SAV2_g_p_ucBuffer), in LITTLE-ENDIAN as on PC (the Mac port swaps the
+ * bytes through CByteSwap), then written compressed and encrypted:
+ *   - 4 bytes: key ^ 0xA55AA55A (little-endian); key = rand() | 0x80018001;
+ *   - packets: one header byte, then, if its bit 7 is set, (header & 0x7f) bytes of the buffer, from LAST
+ *   to
+ *     first; otherwise the header is the number of null bytes to insert (runs of 127 at most);
+ *   - each byte written (header included) is XORed with the low byte of the key, rotated left by 29 bits
+ *     before each byte.
  * ====================================================================================================== */
 
-#define SAV2_C_ulBufferStep 1024                /* taille initiale du tampon, et pas d'agrandissement */
-#define SAV2_C_ulKeyMask 0xA55AA55Au            /* masque de la clé écrite en tête du fichier */
-#define SAV2_C_ulKeyForcedBits 0x80018001u      /* bits toujours posés dans la clé */
-#define SAV2_C_ucPacketLiteral 0x80             /* en-tête de paquet : octets recopiés (sinon : octets nuls) */
+#define SAV2_C_ulBufferStep 1024                /* taille initiale du tampon, et pas d'agrandissement
+                                                 * EN: initial size of the buffer, and growth step */
+#define SAV2_C_ulKeyMask 0xA55AA55Au            /* masque de la clé écrite en tête du fichier
+                                                 * EN: mask of the key written at the head of the file */
+#define SAV2_C_ulKeyForcedBits 0x80018001u      /* bits toujours posés dans la clé | EN: bits always set in the key */
+#define SAV2_C_ucPacketLiteral 0x80             /* en-tête de paquet : octets recopiés (sinon : octets nuls)
+                                                 * EN: packet header: copied bytes (otherwise: null bytes) */
 #define SAV2_C_ucPacketMaxCount 127
 #define SAV2_C_ulGameOptionsSize 36             /* tdstGameOptions (GAM_g_stOptions) */
 #define SAV2_C_ulVectorSize 12
-#define SAV2_C_lMaxSaveNameLength 10            /* nom de sauvegarde : 9 caractères au plus */
+#define SAV2_C_lMaxSaveNameLength 10            /* nom de sauvegarde : 9 caractères au plus
+                                                 * EN: save name: 9 characters at most */
 #define SAV2_C_ulPathSize 1024
 
 extern ubiU32 SAV2_g_ulBufferPos;
@@ -733,13 +805,14 @@ ubiS16 fn_swGetRedefPadValue(int iRedef);
 ubiU8 FIL_fn_bValidatePath(char *p_szPath, char *p_szName);
 void fn_vMyFinishWrite(R3_FILE *p_stFile);
 
-/* Clé suivante : tournée de 29 bits à gauche (3 à droite) */
+/* Clé suivante : tournée de 29 bits à gauche (3 à droite) | EN: Next key: rotated left by 29 bits (right by 3) */
 static ubiU32 SAV2_fn_ulNextKey(ubiU32 ulKey)
 {
     return (ulKey << 29) | (ulKey >> 3);
 }
 
-/* memcpy de CodeWarrior : tailles 1, 2, 4 et 8 copiées directement, les autres par BlockMoveData */
+/* memcpy de CodeWarrior : tailles 1, 2, 4 et 8 copiées directement, les autres par BlockMoveData
+ * EN: CodeWarrior memcpy: sizes 1, 2, 4 and 8 copied directly, the others through BlockMoveData */
 static void SAV2_fn_vCopyBytes(void *p_vDst, const void *p_vSrc, ubiS32 lSize)
 {
     switch (lSize) {
@@ -763,14 +836,18 @@ static void SAV2_fn_vCopyBytes(void *p_vDst, const void *p_vSrc, ubiS32 lSize)
 
 /* Retourne une valeur de lSize octets si c'est une taille de scalaire (1, 2 ou 4). Appliqué aussi aux noms et aux
  * chaînes (sic) : un nom de 1 ou 3 caractères (2 ou 4 octets avec le zéro final) est écrit à l'envers dans le
- * fichier sur Mac, et relu à l'endroit ; les fichiers du PC ne sont pas retournés. */
+ * fichier sur Mac, et relu à l'endroit ; les fichiers du PC ne sont pas retournés.
+ * EN: Byte-swaps a value of lSize bytes if it is a scalar size (1, 2 or 4). Also applied to names and strings
+ * (sic): a name of 1 or 3 characters (2 or 4 bytes with the terminating zero) is written backwards in the
+ * file on Mac, and read back the right way round; PC files are not swapped. */
 static void SAV2_fn_vSwapValue(void *p_vValue, ubiS32 lSize)
 {
     if ((ubiU32)(lSize - 1) <= 1 || lSize == 4)
         R3_ByteSwapDataBlock(p_vValue, lSize, 1);
 }
 
-/* Lecture : la clé, au premier paquet (petit-boutiste, démasquée) */
+/* Lecture : la clé, au premier paquet (petit-boutiste, démasquée)
+ * EN: Reading: the key, on the first packet (little-endian, unmasked) */
 static void SAV2_fn_vReadKeyIfNeeded(R3_FILE *p_stFile)
 {
     if (SAV2_g_bKeyReady != 0)
@@ -781,7 +858,9 @@ static void SAV2_fn_vReadKeyIfNeeded(R3_FILE *p_stFile)
 }
 
 /* Lecture de lCount octets déchiffrés, rangés du dernier (p_ucDst[lCount - 1]) au premier ; rend le résultat du
- * dernier fread (1 : octet lu) */
+ * dernier fread (1 : octet lu)
+ * EN: Reading lCount decrypted bytes, stored from last (p_ucDst[lCount - 1]) to first; returns the result of
+ * the last fread (1: byte read) */
 static R3_size_t SAV2_fn_ulReadPacket(ubiU8 *p_ucDst, ubiS32 lCount, R3_FILE *p_stFile)
 {
     R3_size_t ulRead = 0;
@@ -800,7 +879,10 @@ static R3_size_t SAV2_fn_ulReadPacket(ubiU8 *p_ucDst, ubiS32 lCount, R3_FILE *p_
 
 /* Lit tout le fichier dans un tampon neuf (SAV2_g_p_ucBuffer, position 0). Le tampon fait 1024 octets et n'est
  * jamais agrandi pendant la lecture (sic : un fichier qui se décode en plus de 1024 octets déborde ; ceux du jeu
- * en font 510) */
+ * en font 510)
+ * EN: Reads the whole file into a new buffer (SAV2_g_p_ucBuffer, position 0). The buffer is 1024 bytes and is
+ * never grown during reading (sic: a file that decodes to more than 1024 bytes overflows; those of the game
+ * are 510) */
 static void SAV2_fn_vDecodeFile(R3_FILE *p_stFile)
 {
     ubiU32 ulDecoded = 0;
@@ -821,7 +903,7 @@ static void SAV2_fn_vDecodeFile(R3_FILE *p_stFile)
     }
 }
 
-/* Libère le tampon */
+/* Libère le tampon | EN: Frees the buffer */
 static void SAV2_fn_vFreeBuffer(void)
 {
     if (SAV2_g_p_ucBuffer == NULL)
@@ -832,7 +914,8 @@ static void SAV2_fn_vFreeBuffer(void)
     SAV2_g_ulBufferPos = 0;
 }
 
-/* Octet suivant du tampon (retourné comme une valeur d'un octet : sans effet) */
+/* Octet suivant du tampon (retourné comme une valeur d'un octet : sans effet)
+ * EN: Next byte of the buffer (swapped like a one-byte value: no effect) */
 static ubiU8 SAV2_fn_ucReadByte(void)
 {
     ubiU8 ucValue = SAV2_g_p_ucBuffer[SAV2_g_ulBufferPos];
@@ -842,7 +925,8 @@ static ubiU8 SAV2_fn_ucReadByte(void)
     return ucValue;
 }
 
-/* Valeur de lSize octets du tampon (nom ou chaîne : copiée, puis retournée si 1, 2 ou 4 octets) */
+/* Valeur de lSize octets du tampon (nom ou chaîne : copiée, puis retournée si 1, 2 ou 4 octets)
+ * EN: Value of lSize bytes of the buffer (name or string: copied, then swapped if 1, 2 or 4 bytes) */
 static void SAV2_fn_vReadValue(void *p_vDst, ubiS32 lSize)
 {
     SAV2_fn_vCopyBytes(p_vDst, SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, lSize);
@@ -850,7 +934,8 @@ static void SAV2_fn_vReadValue(void *p_vDst, ubiS32 lSize)
     SAV2_g_ulBufferPos += lSize;
 }
 
-/* Tableau de lCount valeurs de lElementSize octets, retournées une à une */
+/* Tableau de lCount valeurs de lElementSize octets, retournées une à une
+ * EN: Array of lCount values of lElementSize bytes, swapped one by one */
 static void SAV2_fn_vReadArray(void *p_vDst, ubiS32 lElementSize, ubiS32 lCount)
 {
     ubiS32 lSize = lElementSize * lCount;
@@ -860,7 +945,8 @@ static void SAV2_fn_vReadArray(void *p_vDst, ubiS32 lElementSize, ubiS32 lCount)
     SAV2_g_ulBufferPos += lSize;
 }
 
-/* Lecture des valeurs d'un champ (déjà déclaré) depuis le tampon */
+/* Lecture des valeurs d'un champ (déjà déclaré) depuis le tampon
+ * EN: Reading the values of an (already declared) field from the buffer */
 static void SAV2_fn_vReadElementValues(SAV2_tdstElement *p_stElement)
 {
     ubiU8 ucNumber = p_stElement->ucNumber;
@@ -887,7 +973,10 @@ static void SAV2_fn_vReadElementValues(SAV2_tdstElement *p_stElement)
             break;
         case SAV2_C_eTypeVector:
             /* trois réels copiés tels quels, SANS retournement (sic : les vecteurs d'un fichier Mac sont
-             * gros-boutistes, ceux d'un fichier PC petit-boutistes) */
+             * gros-boutistes, ceux d'un fichier PC petit-boutistes)
+             * EN: three floats copied as is, WITHOUT swapping (sic: the vectors of a Mac file are big-endian, those
+             * of a PC
+             * file little-endian) */
             p_vBlock = SAV2_fn_p_vAllocBlock(SAV2_C_ulVectorSize);
             p_stElement->uValue.p_stVector = (MTH3D_tdstVector *)p_vBlock;
             R3_MemMove(p_vBlock, SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, SAV2_C_ulVectorSize);
@@ -917,7 +1006,10 @@ static void SAV2_fn_vReadElementValues(SAV2_tdstElement *p_stElement)
         break;
     case SAV2_C_eTypeVector:
         /* sic : pour CHAQUE vecteur, ucNumber * 12 octets sont recopiés dans son bloc de 12 octets (débordement)
-         * et sautés dans le tampon ; voulu : 12. L'écriture fait de même : un fichier écrit par le jeu se relit. */
+         * et sautés dans le tampon ; voulu : 12. L'écriture fait de même : un fichier écrit par le jeu se relit.
+         * EN: sic: for EACH vector, ucNumber * 12 bytes are copied into its 12-byte block (overflow) and skipped in
+         * the
+         * buffer; intended: 12. Writing does the same: a file written by the game can be read back. */
         for (ucI = 0; ucI < p_stElement->ucNumber; ucI++) {
             ubiS32 lSize;
 
@@ -943,7 +1035,11 @@ static void SAV2_fn_vReadElementValues(SAV2_tdstElement *p_stElement)
 /* 0x19ea80 — charge la sauvegarde p_szName : champs écrits sur disque (SAV2_C_ucFlagOnDisk) libérés (les autres
  * signalés par printf), en-tête dans SAV2_g_stList, options du jeu, puis chaque champ du fichier redéclaré
  * (sauvegardé, persistant) avec ses valeurs ; options du menu et progression appliquées. Faux si le fichier ne
- * s'ouvre pas. SAV2_g_ucLastError : 1 si réussi, 0 sinon. */
+ * s'ouvre pas. SAV2_g_ucLastError : 1 si réussi, 0 sinon.
+ * EN: loads save p_szName: fields written to disk (SAV2_C_ucFlagOnDisk) freed (the others reported by printf),
+ * header into SAV2_g_stList, game options, then each field of the file redeclared (saved, persistent) with
+ * its values; menu options and progress applied. False if the file does not open. SAV2_g_ucLastError: 1 on
+ * success, 0 otherwise. */
 ACP_tdxBool SAV2_fn_bReadAllFromDisk(char *p_szName)
 {
     char szPath[SAV2_C_ulPathSize];
@@ -984,7 +1080,8 @@ ACP_tdxBool SAV2_fn_bReadAllFromDisk(char *p_szName)
 #endif
     SAV2_fn_vActualizeMenuOptionsAfterLoad();
 
-    /* champs : taille du nom (0 : fin), nom, drapeaux, nombre de valeurs, valeurs */
+    /* champs : taille du nom (0 : fin), nom, drapeaux, nombre de valeurs, valeurs
+     * EN: fields: size of the name (0: end), name, flags, number of values, values */
     while (ucNameSize != 0) {
         SAV2_fn_vReadValue(szFieldName, ucNameSize);
         ucFlags = SAV2_fn_ucReadByte();
@@ -1001,7 +1098,9 @@ ACP_tdxBool SAV2_fn_bReadAllFromDisk(char *p_szName)
 }
 
 /* 0x19f7d0 — lit seulement l'en-tête de la sauvegarde p_szName (le fichier entier est décodé) dans *p_stHeader, et
- * l'état du fichier (fstat) dans p_vStat s'il est donné. SAV2_g_ucLastError n'est pas touché. */
+ * l'état du fichier (fstat) dans p_vStat s'il est donné. SAV2_g_ucLastError n'est pas touché.
+ * EN: reads only the header of save p_szName (the whole file is decoded) into *p_stHeader, and the file status
+ * (fstat) into p_vStat if it is given. SAV2_g_ucLastError is not touched. */
 ACP_tdxBool SAV2_fn_bReadHeaderFromDisk(char *p_szName, SAV2_tdstHeader *p_stHeader, void *p_vStat)
 {
     char szPath[SAV2_C_ulPathSize];
@@ -1023,7 +1122,9 @@ ACP_tdxBool SAV2_fn_bReadHeaderFromDisk(char *p_szName, SAV2_tdstHeader *p_stHea
 }
 
 /* Écriture : agrandit le tampon de 1024 octets s'il ne peut recevoir ulSize octets de plus (une seule fois : sic,
- * un ajout de plus de 1024 octets déborderait ; seul un tableau de plus de 85 vecteurs y arrive) */
+ * un ajout de plus de 1024 octets déborderait ; seul un tableau de plus de 85 vecteurs y arrive)
+ * EN: Writing: grows the buffer by 1024 bytes if it cannot take ulSize more bytes (only once: sic, an addition
+ * of more than 1024 bytes would overflow; only an array of more than 85 vectors gets there) */
 static void SAV2_fn_vReserve(ubiU32 ulSize)
 {
     if (SAV2_g_ulBufferSize < SAV2_g_ulBufferPos + ulSize) {
@@ -1032,7 +1133,7 @@ static void SAV2_fn_vReserve(ubiU32 ulSize)
     }
 }
 
-/* Écriture d'un octet dans le tampon */
+/* Écriture d'un octet dans le tampon | EN: Writing a byte into the buffer */
 static void SAV2_fn_vWriteByte(ubiU8 ucValue)
 {
     SAV2_fn_vReserve(1);
@@ -1042,7 +1143,9 @@ static void SAV2_fn_vWriteByte(ubiU8 ucValue)
 }
 
 /* Écriture d'un nom ou d'une chaîne : taille (zéro final compris, sur un octet), puis les octets (retournés si 1,
- * 2 ou 4 octets, sic) */
+ * 2 ou 4 octets, sic)
+ * EN: Writing a name or a string: size (terminating zero included, on one byte), then the bytes (swapped if 1,
+ * 2 or 4 bytes, sic) */
 static void SAV2_fn_vWriteString(char *const *p_p_szString)
 {
     ubiU8 ucSize = (ubiU8)(strlen(*p_p_szString) + 1);
@@ -1056,7 +1159,8 @@ static void SAV2_fn_vWriteString(char *const *p_p_szString)
     SAV2_g_ulBufferPos += ucSize;
 }
 
-/* Écriture d'une valeur scalaire de lSize octets (2 ou 4), retournée dans le tampon */
+/* Écriture d'une valeur scalaire de lSize octets (2 ou 4), retournée dans le tampon
+ * EN: Writing a scalar value of lSize bytes (2 or 4), swapped in the buffer */
 static void SAV2_fn_vWriteScalar(const void *p_vValue, ubiS32 lSize)
 {
     SAV2_fn_vReserve(lSize);
@@ -1068,7 +1172,8 @@ static void SAV2_fn_vWriteScalar(const void *p_vValue, ubiS32 lSize)
     SAV2_g_ulBufferPos += lSize;
 }
 
-/* Écriture d'un tableau de lCount valeurs de lElementSize octets, retournées une à une */
+/* Écriture d'un tableau de lCount valeurs de lElementSize octets, retournées une à une
+ * EN: Writing an array of lCount values of lElementSize bytes, swapped one by one */
 static void SAV2_fn_vWriteArray(const void *p_vValues, ubiS32 lElementSize, ubiS32 lCount)
 {
     ubiS32 lSize = lElementSize * lCount;
@@ -1079,7 +1184,8 @@ static void SAV2_fn_vWriteArray(const void *p_vValues, ubiS32 lElementSize, ubiS
     SAV2_g_ulBufferPos += lSize;
 }
 
-/* Écriture d'un champ : nom, drapeaux, nombre de valeurs, valeurs */
+/* Écriture d'un champ : nom, drapeaux, nombre de valeurs, valeurs
+ * EN: Writing a field: name, flags, number of values, values */
 static void SAV2_fn_vWriteElement(SAV2_tdstElement *p_stElement)
 {
     ubiU8 ucNumber, ucI;
@@ -1103,7 +1209,7 @@ static void SAV2_fn_vWriteElement(SAV2_tdstElement *p_stElement)
         case SAV2_C_eTypeVector: {
             MTH3D_tdstVector *p_stVector = p_stElement->uValue.p_stVector;
 
-            /* tel quel, sans retournement (voir la lecture) */
+            /* tel quel, sans retournement (voir la lecture) | EN: as is, without swapping (see reading) */
             SAV2_fn_vReserve(SAV2_C_ulVectorSize);
             R3_MemMove(SAV2_g_p_ucBuffer + SAV2_g_ulBufferPos, p_stVector, SAV2_C_ulVectorSize);
             SAV2_g_ulBufferPos += SAV2_C_ulVectorSize;
@@ -1129,7 +1235,8 @@ static void SAV2_fn_vWriteElement(SAV2_tdstElement *p_stElement)
         SAV2_fn_vWriteArray(p_stElement->uValue.d_ulValues, 4, ucNumber);
         break;
     case SAV2_C_eTypeVector:
-        /* sic : ucNumber * 12 octets écrits pour chaque vecteur (voir la lecture) */
+        /* sic : ucNumber * 12 octets écrits pour chaque vecteur (voir la lecture)
+         * EN: sic: ucNumber * 12 bytes written for each vector (see reading) */
         for (ucI = 0; ucI < p_stElement->ucNumber; ucI++) {
             ubiS32 lSize = p_stElement->ucNumber * SAV2_C_ulVectorSize;
             MTH3D_tdstVector *p_stVector = p_stElement->uValue.d_p_stVectors[ucI];
@@ -1153,7 +1260,14 @@ static void SAV2_fn_vWriteElement(SAV2_tdstElement *p_stElement)
  * champs SAV2_C_ucFlagOnDisk, octet nul final ; puis compression et chiffrement (fn_vMyFinishWrite).
  * SAV2_g_ucLastError : 1 si réussi, 0 sinon. Le tampon n'est pas libéré quand le nom est trop long ou le fichier
  * impossible à créer. L'heure lue (GetLocalTime) n'est pas utilisée. Après l'écriture, l'en-tête de
- * SAV2_g_stList reste au format du fichier (retourné sur Mac). */
+ * SAV2_g_stList reste au format du fichier (retourné sur Mac).
+ *
+ * EN: writes save p_szName ("ODI" if the name is empty: copied into p_szName; 9 characters at most): header
+ * filled from the game state (keys, options, scores, progress, level), game options,
+ * SAV2_C_ucFlagOnDisk fields, final null byte; then compression and encryption (fn_vMyFinishWrite).
+ * SAV2_g_ucLastError: 1 on success, 0 otherwise. The buffer is not freed when the name is too long or the
+ * file cannot be created. The time read (GetLocalTime) is not used. After writing, the header of
+ * SAV2_g_stList stays in the file format (swapped on Mac). */
 ACP_tdxBool SAV2_fn_bSaveAllOnDisk(char *p_szName)
 {
     char szPath[SAV2_C_ulPathSize];
@@ -1184,7 +1298,7 @@ ACP_tdxBool SAV2_fn_bSaveAllOnDisk(char *p_szName)
         return 0;
     }
 
-    /* en-tête */
+    /* en-tête | EN: header */
     for (i = 0; i < SAV2_C_lNbRedefKeys; i++) {
         p_stHeader->a13_swRedefKey[i] = fn_swGetRedefKeyValue(i);
         p_stHeader->a13_swRedefPad[i] = fn_swGetRedefPadValue(i);
@@ -1237,7 +1351,9 @@ ACP_tdxBool SAV2_fn_bSaveAllOnDisk(char *p_szName)
 }
 
 /* Écriture : la clé, au premier paquet (démasquée par 0xA55AA55A, écrite en petit-boutiste octet par octet ;
- * l'original retourne le mot à la main avant fwrite) */
+ * l'original retourne le mot à la main avant fwrite)
+ * EN: Writing: the key, on the first packet (unmasked by 0xA55AA55A, written in little-endian byte by byte; the
+ * original swaps the word by hand before fwrite) */
 static void SAV2_fn_vWriteKeyIfNeeded(R3_FILE *p_stFile)
 {
     ubiU32 ulMasked;
@@ -1254,7 +1370,8 @@ static void SAV2_fn_vWriteKeyIfNeeded(R3_FILE *p_stFile)
     SAV2_g_bKeyReady = 1;
 }
 
-/* Écriture de lCount octets chiffrés, du dernier (p_ucSrc[lCount - 1]) au premier */
+/* Écriture de lCount octets chiffrés, du dernier (p_ucSrc[lCount - 1]) au premier
+ * EN: Writing lCount encrypted bytes, from last (p_ucSrc[lCount - 1]) to first */
 static void SAV2_fn_vWritePacket(const ubiU8 *p_ucSrc, ubiS32 lCount, R3_FILE *p_stFile)
 {
     const ubiU8 *p_ucByte = p_ucSrc + lCount - 1;
@@ -1272,7 +1389,10 @@ static void SAV2_fn_vWritePacket(const ubiU8 *p_ucSrc, ubiS32 lCount, R3_FILE *p
 
 /* 0x1a0be0 — compresse et chiffre le tampon (SAV2_g_ulBufferPos octets) dans le fichier, puis le libère : plages
  * d'octets nuls et plages d'octets non nuls alternées, 127 au plus par paquet (une plage plus longue continue
- * dans un paquet du même genre ; une plage vide donne un paquet vide) */
+ * dans un paquet du même genre ; une plage vide donne un paquet vide)
+ * EN: compresses and encrypts the buffer (SAV2_g_ulBufferPos bytes) into the file, then frees it: alternating
+ * runs of null bytes and runs of non-null bytes, 127 at most per packet (a longer run continues in a packet
+ * of the same kind; an empty run gives an empty packet) */
 void fn_vMyFinishWrite(R3_FILE *p_stFile)
 {
     ubiU32 ulPos = 0;
@@ -1283,7 +1403,8 @@ void fn_vMyFinishWrite(R3_FILE *p_stFile)
     if (SAV2_g_p_ucBuffer == NULL)
         return;
     while (ulPos < SAV2_g_ulBufferPos) {
-        do {                                            /* octets nuls : l'en-tête seul */
+        do {                                            /* octets nuls : l'en-tête seul
+                                                         * EN: null bytes: the header alone */
             ucCount = 0;
             ulEnd = SAV2_g_ulBufferPos;
             p_ucData = SAV2_g_p_ucBuffer + ulPos;
@@ -1292,7 +1413,8 @@ void fn_vMyFinishWrite(R3_FILE *p_stFile)
             SAV2_fn_vWritePacket(&ucCount, 1, p_stFile);
             ulPos += ucCount;
         } while (ucCount == SAV2_C_ucPacketMaxCount);
-        do {                                            /* octets non nuls : en-tête, puis les octets */
+        do {                                            /* octets non nuls : en-tête, puis les octets
+                                                         * EN: non-null bytes: header, then the bytes */
             ubiU8 ucHeader;
 
             ucCount = 0;
@@ -1312,7 +1434,8 @@ void fn_vMyFinishWrite(R3_FILE *p_stFile)
     SAV2_g_ulBufferSize = 0;
 }
 
-/* 0x19e9c0 — efface le fichier de la sauvegarde p_szName ; SAV2_g_ucLastError : 1 si réussi, 0 sinon */
+/* 0x19e9c0 — efface le fichier de la sauvegarde p_szName ; SAV2_g_ucLastError : 1 si réussi, 0 sinon
+ * EN: erases the file of save p_szName; SAV2_g_ucLastError: 1 on success, 0 otherwise */
 ACP_tdxBool SAV2_fn_bRemoveSaveFromDisk(char *p_szName)
 {
     char szPath[SAV2_C_ulPathSize];

@@ -1,16 +1,20 @@
 /*
  * dnm.h — module DNM (dynamique des acteurs : cartes d'identité, mécanique de base).
  * Structures (DNM_stDynamics, compte rendu, obstacles) : dnm_types.h.
+ * EN: dnm.h — DNM module (actor dynamics: identity cards, base mechanics).
+ * Structures (DNM_stDynamics, report, obstacles): dnm_types.h.
  */
 #ifndef R3_DNM_H
 #define R3_DNM_H
 
 #include "../mec/mec.h"
 
-/* Types de carte d'identité (premier mot de la carte) — nom supposé */
+/* Types de carte d'identité (premier mot de la carte) — nom supposé
+ * EN: Identity card types (first word of the card) — assumed name */
 #define DNM_C_lIdCardBase 1
 
-/* m_ulCurrSurfaceState : contact avec un personnage (nom supposé) */
+/* m_ulCurrSurfaceState : contact avec un personnage (nom supposé)
+ * EN: m_ulCurrSurfaceState: contact with a character (assumed name) */
 #define DNM_C_ulSurfaceStateCharacter 0x00000080u
 
 ubiS32 DNM_fn_eIdentityCardGetType(void *p_stIdCard);
@@ -27,7 +31,7 @@ void DNM_fn_vInitDynamic(DNM_stDynamics *p_stDyn, void *p_vIdCard);
 void DNM_fn_vDynamicsTakeCareOfLastMove(MTH3D_tdstVector *p_stMove, MTH3D_tdstVector *p_stLastMove,
                                         MTH_tdxReal xRatio);
 
-/* Vague 5 : mécanique des caméras */
+/* Vague 5 : mécanique des caméras | EN: Wave 5: camera mechanics */
 void DNM_fn_vDynamicsCameraPositionParsing(MTH_tdxReal xSpeed, MTH_tdxReal xIncreaseSpeed, MTH_tdxReal xDecreaseSpeed,
                                            MTH_tdxReal xLastSpeed, ubiS8 cNoParsing, ubiS8 cNoInertia,
                                            MTH3D_tdstVector *p_stCurrent, MTH3D_tdstVector *p_stMove,

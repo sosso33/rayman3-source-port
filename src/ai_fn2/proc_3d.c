@@ -2,6 +2,10 @@
  * proc_3d.c — procédure de l'IA qui déplace, tourne, oriente ou met à l'échelle un perso, ou l'un de ses canaux
  * d'animation (171 à 253 : chaque procédure « canal » reprend une procédure « perso » avec un numéro de canal
  * en premier argument).
+ *
+ * EN: proc_3d.c — AI procedure that moves, rotates, orients or scales a character, or one of its animation
+ * channels (171 to 253: each "channel" procedure repeats a "perso" procedure with a channel number as first
+ * argument).
  */
 #include "ai_fn2.h"
 #include "../platform/r3_port.h"
@@ -9,25 +13,31 @@
 
 void MEC_vImposeTranslation(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stTranslation);
 
-/* Identifiants (rôles déduits des calculs ; noms supposés) */
-#define AI_C_e3DSetPosition 171               /* position (et dynamique) */
-#define AI_C_e3DCopyChannelMatrix 172         /* recopie de la matrice d'un canal */
+/* Identifiants (rôles déduits des calculs ; noms supposés)
+ * EN: Identifiers (roles deduced from the computations; assumed names) */
+#define AI_C_e3DSetPosition 171               /* position (et dynamique) | EN: position (and dynamics) */
+#define AI_C_e3DCopyChannelMatrix 172         /* recopie de la matrice d'un canal | EN: copy of a channel's matrix */
 #define AI_C_e3DNop173 173
-#define AI_C_e3DTranslate 174                 /* translation dans le repère du perso (ou absolu) */
-#define AI_C_e3DSight 175                     /* -J vers une direction */
-#define AI_C_e3DSightPivot 176                /* idem, autour d'un point */
-#define AI_C_e3DRotateX 177                   /* 177 à 179 : rotation autour de X, Y, Z (degrés) */
+#define AI_C_e3DTranslate 174                 /* translation dans le repère du perso (ou absolu)
+                                               * EN: translation in the character's frame (or absolute) */
+#define AI_C_e3DSight 175                     /* -J vers une direction | EN: -J toward a direction */
+#define AI_C_e3DSightPivot 176                /* idem, autour d'un point | EN: same, around a point */
+#define AI_C_e3DRotateX 177                   /* 177 à 179 : rotation autour de X, Y, Z (degrés)
+                                               * EN: 177 to 179: rotation around X, Y, Z (degrees) */
 #define AI_C_e3DRotateZ 179
-#define AI_C_e3DRotateAxis 180                /* rotation autour d'un axe */
-#define AI_C_e3DRotateAxisPivot 181           /* idem, autour d'un point */
-#define AI_C_e3DRotateXPivot 182              /* 182 à 184 : rotation autour de X, Y, Z, autour d'un point */
+#define AI_C_e3DRotateAxis 180                /* rotation autour d'un axe | EN: rotation around an axis */
+#define AI_C_e3DRotateAxisPivot 181           /* idem, autour d'un point | EN: same, around a point */
+#define AI_C_e3DRotateXPivot 182              /* 182 à 184 : rotation autour de X, Y, Z, autour d'un point
+                                               * EN: 182 to 184: rotation around X, Y, Z, around a point */
 #define AI_C_e3DRotateZPivot 184
-#define AI_C_e3DScale 187                     /* échelle (et dynamique) */
-#define AI_C_e3DChannelSight 239              /* 239 à 242 : canal, position/direction, repère */
+#define AI_C_e3DScale 187                     /* échelle (et dynamique) | EN: scale (and dynamics) */
+#define AI_C_e3DChannelSight 239              /* 239 à 242 : canal, position/direction, repère
+                                               * EN: 239 to 242: channel, position/direction, frame */
 #define AI_C_e3DChannelSetPosition 240
 #define AI_C_e3DChannelTranslate 241
 #define AI_C_e3DChannelSightPivot 242
-#define AI_C_e3DChannelRotateX 243            /* 243 à 245 : canal, rotation autour de X, Y, Z */
+#define AI_C_e3DChannelRotateX 243            /* 243 à 245 : canal, rotation autour de X, Y, Z
+                                               * EN: 243 to 245: channel, rotation around X, Y, Z */
 #define AI_C_e3DChannelRotateZ 245
 #define AI_C_e3DChannelRotateAxis 246
 #define AI_C_e3DChannelRotateAxisPivot 247
@@ -37,30 +47,43 @@ void MEC_vImposeTranslation(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stTrans
 
 #define AI_C_ucNoChannel 255
 #define AI_C_xDegToRad 0.01745329238474369f
-#define AI_C_xMinChannelAngle 1.0f            /* rotation d'un canal ignorée en deçà d'un degré */
+#define AI_C_xMinChannelAngle 1.0f            /* rotation d'un canal ignorée en deçà d'un degré
+                                               * EN: rotation of a channel ignored below one degree */
 #define AI_C_xSightVerticalLimit 0.0010000000474974513f
 #define AI_C_xSightUpOffset 2.0f
-#define AI_C_ulSOFlagNoScale 0x00000004u      /* ulFlags du super-objet : pas d'échelle (supposé) */
-#define AI_C_ulSOFlagUniformScale 0x00000008u /* ulFlags : échelle uniforme (x) (supposé) */
-#define AI_C_ulDNMEndFlagScale 0x00001000u    /* ulEndFlags de la dynamique : échelle imposée (supposé) */
+#define AI_C_ulSOFlagNoScale 0x00000004u      /* ulFlags du super-objet : pas d'échelle (supposé)
+                                               * EN: ulFlags of the superobject: no scale (assumed) */
+#define AI_C_ulSOFlagUniformScale 0x00000008u /* ulFlags : échelle uniforme (x) (supposé)
+                                               * EN: ulFlags: uniform scale (x) (assumed) */
+#define AI_C_ulDNMEndFlagScale 0x00001000u    /* ulEndFlags de la dynamique : échelle imposée (supposé)
+                                               * EN: ulEndFlags of the dynamics: scale imposed (assumed) */
 
-/* Arguments lus et état de la procédure */
+/* Arguments lus et état de la procédure | EN: Arguments read and state of the procedure */
 typedef struct AI_tdst3DProc {
     ubiS32 eProcId;
-    HIE_tdstSuperObject *hPerso;              /* perso de l'ultra-opérateur */
-    tdstDynam *p_stDynam;                     /* son bloc dynamique */
-    HIE_tdstSuperObject *hTarget;             /* perso ou super-objet du canal traité */
+    HIE_tdstSuperObject *hPerso;              /* perso de l'ultra-opérateur | EN: character of the ultra-operator */
+    tdstDynam *p_stDynam;                     /* son bloc dynamique | EN: its dynamics block */
+    HIE_tdstSuperObject *hTarget;             /* perso ou super-objet du canal traité
+                                               * EN: character or superobject of the processed channel */
     HIE_tdstSuperObject *hChannelSO;
-    ubiU8 ucChannel;                          /* AI_C_ucNoChannel : le perso lui-même */
+    ubiU8 ucChannel;                          /* AI_C_ucNoChannel : le perso lui-même
+                                               * EN: AI_C_ucNoChannel: the character itself */
     ubiU8 bAbsolute;                          /* vecteurs absolus ; à 0, exprimés dans le repère d'avant la
-                                               * procédure (clrlwi. puis bf eq : repère appliqué si NUL) */
-    ubiU8 bPivot;                             /* autour d'un point (position recalculée) */
-    ubiU8 bScaleDynamics;                     /* échelle recopiée dans la dynamique */
+                                               * procédure (clrlwi. puis bf eq : repère appliqué si NUL)
+                                               * EN: absolute vectors; when 0, expressed in the frame from before the
+                                               * procedure (clrlwi. then bf eq: frame
+                                               * applied if ZERO) */
+    ubiU8 bPivot;                             /* autour d'un point (position recalculée)
+                                               * EN: around a point (position recomputed) */
+    ubiU8 bScaleDynamics;                     /* échelle recopiée dans la dynamique
+                                               * EN: scale copied into the dynamics */
     MTH_tdxReal xAngle;
-    MTH3D_tdstVector stVector;                /* position, translation, axe, direction ou échelle */
+    MTH3D_tdstVector stVector;                /* position, translation, axe, direction ou échelle
+                                               * EN: position, translation, axis, direction or scale */
     MTH3D_tdstVector stPivot;
     MTH3D_tdstVector stPivotWorld;
-    tdstGetSetParam stParam;                  /* dernier argument évalué (son vecteur sert de point) */
+    tdstGetSetParam stParam;                  /* dernier argument évalué (son vecteur sert de point)
+                                               * EN: last evaluated argument (its vector is used as the point) */
     MAT_tdstTransformation stOldMatrix;
 } AI_tdst3DProc;
 
@@ -107,7 +130,7 @@ static ubiU8 fn_bIsNullBits(MTH_tdxReal xValue)
     return (R3_FloatBits(xValue) & 0x7FFFFFFFu) == 0;
 }
 
-/* Signe par les bits : ±1, ou 0 pour ±0 */
+/* Signe par les bits : ±1, ou 0 pour ±0 | EN: Sign by the bits: ±1, or 0 for ±0 */
 static MTH_tdxReal fn_xSignBits(MTH_tdxReal xValue)
 {
     ubiU32 ulBits = R3_FloatBits(xValue);
@@ -117,7 +140,7 @@ static MTH_tdxReal fn_xSignBits(MTH_tdxReal xValue)
     return R3_BitsFloat((ulBits & 0x80000000u) | 0x3F800000u);
 }
 
-/* 1 / norme (racine en double, comme l'original) */
+/* 1 / norme (racine en double, comme l'original) | EN: 1 / norm (square root in double, like the original) */
 static MTH_tdxReal fn_xInvNorm(const MTH3D_tdstVector *p_stV)
 {
     return 1.0f / (MTH_tdxReal)sqrt((double)(p_stV->xZ * p_stV->xZ + (p_stV->xX * p_stV->xX + p_stV->xY * p_stV->xY)));
@@ -144,7 +167,8 @@ static void fn_vSub(MTH3D_tdstVector *p_stDst, const MTH3D_tdstVector *p_stA, co
     p_stDst->xX = xX;
 }
 
-/* Super-objet du canal ucChannel du perso (NULL sans table de canaux) */
+/* Super-objet du canal ucChannel du perso (NULL sans table de canaux)
+ * EN: Superobject of channel ucChannel of the character (NULL without a channel table) */
 static HIE_tdstSuperObject *fn_hGetChannelSO(HIE_tdstSuperObject *hPerso, ubiU8 ucChannel)
 {
     tdstAChannel *a_stChannels = M_hEngineObject(hPerso)->h_3dData->hArrayOfChannels;
@@ -153,7 +177,9 @@ static HIE_tdstSuperObject *fn_hGetChannelSO(HIE_tdstSuperObject *hPerso, ubiU8 
 }
 
 /* Premier argument d'une procédure « canal » : numéro de canal ; rend 0 (arguments restants sautés) s'il vaut
- * 255, sinon évalue l'argument suivant */
+ * 255, sinon évalue l'argument suivant
+ * EN: First argument of a "channel" procedure: channel number; returns 0 (remaining arguments skipped) if it is
+ * 255, otherwise evaluates the next argument */
 static ubiU8 fn_bReadChannel(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p_p_stNode, AI_tdst3DProc *p_st3D)
 {
     p_st3D->ucChannel = (ubiU8)p_st3D->stParam.uParam.lValue;
@@ -167,7 +193,9 @@ static ubiU8 fn_bReadChannel(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p_p_s
 }
 
 /* Lecture des arguments (le premier est déjà évalué) ; rend 0 si la procédure s'arrête là (*p_p_stNode : nœud
- * à rendre) */
+ * à rendre)
+ * EN: Reading of the arguments (the first is already evaluated); returns 0 if the procedure stops there
+ * (*p_p_stNode: node to return) */
 static ubiU8 fn_bRead3DArguments(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p_p_stNode, AI_tdst3DProc *p_st3D)
 {
     tdstGetSetParam *p_stParam = &p_st3D->stParam;
@@ -179,7 +207,7 @@ static ubiU8 fn_bRead3DArguments(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p
     case AI_C_e3DChannelRotateAxisPivot:
         if (!fn_bReadChannel(hSO, p_p_stNode, p_st3D))
             return 0;
-        /* puis comme 181 */
+        /* puis comme 181 | EN: then like 181 */
     case AI_C_e3DRotateAxisPivot:
         fn_vCopy(&p_st3D->stVector, &p_stParam->uParam.stVector);
         *p_p_stNode = fn_p_stEvalTree(hSO, *p_p_stNode, p_stParam);
@@ -192,7 +220,7 @@ static ubiU8 fn_bRead3DArguments(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p
     case AI_C_e3DChannelRotateAxis:
         if (!fn_bReadChannel(hSO, p_p_stNode, p_st3D))
             return 0;
-        /* puis comme 180 */
+        /* puis comme 180 | EN: then like 180 */
     case AI_C_e3DRotateAxis:
         fn_vCopy(&p_st3D->stVector, &p_stParam->uParam.stVector);
         *p_p_stNode = fn_p_stEvalTree(hSO, *p_p_stNode, p_stParam);
@@ -203,7 +231,9 @@ static ubiU8 fn_bRead3DArguments(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p
     case AI_C_e3DCopyChannelMatrix:
         hTarget = fn_h_StandardGameGetSuperObject(((tdstEngineObject *)p_stParam->uParam.pValue)->h_StandardGame);
         /* le perso lui-même : rien (cmplw puis bf eq : la suite n'est faite que si le perso désigné est un AUTRE
-         * perso) ; le numéro de canal est évalué dans le contexte de ce perso */
+         * perso) ; le numéro de canal est évalué dans le contexte de ce perso
+         * EN: the character itself: nothing (cmplw then bf eq: the rest is done only if the designated character is
+         * ANOTHER character); the channel number is evaluated in that character's context */
         if (hTarget == p_st3D->hPerso) {
             *p_p_stNode = fn_p_stSwapNextParameter(*p_p_stNode);
             return 0;
@@ -215,7 +245,10 @@ static ubiU8 fn_bRead3DArguments(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p
         }
         p_st3D->hChannelSO = fn_hGetChannelSO(hTarget, (ubiU8)p_stParam->uParam.lValue);
         /* sans super-objet pour ce canal : paramètre suivant, rien d'autre (bf eq après cmplwi 0 : la suite n'est
-         * faite que si le super-objet est NON nul) */
+         * faite que si le super-objet est NON nul)
+         * EN: without a superobject for this channel: next parameter, nothing else (bf eq after cmplwi 0: the rest
+         * is
+         * done only if the superobject is NOT null) */
         if (p_st3D->hChannelSO == NULL) {
             *p_p_stNode = fn_p_stSwapNextParameter(*p_p_stNode);
             return 0;
@@ -227,7 +260,7 @@ static ubiU8 fn_bRead3DArguments(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p
     case AI_C_e3DChannelScale:
         if (!fn_bReadChannel(hSO, p_p_stNode, p_st3D))
             return 0;
-        /* puis comme 187 */
+        /* puis comme 187 | EN: then like 187 */
     case AI_C_e3DScale:
         p_st3D->bAbsolute = 1;
         fn_vCopy(&p_st3D->stVector, &p_stParam->uParam.stVector);
@@ -237,7 +270,7 @@ static ubiU8 fn_bRead3DArguments(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p
     case AI_C_e3DChannelRotateZPivot:
         if (!fn_bReadChannel(hSO, p_p_stNode, p_st3D))
             return 0;
-        /* puis comme 182 à 184 */
+        /* puis comme 182 à 184 | EN: then like 182 to 184 */
     case AI_C_e3DRotateXPivot:
     case AI_C_e3DRotateXPivot + 1:
     case AI_C_e3DRotateZPivot:
@@ -252,7 +285,7 @@ static ubiU8 fn_bRead3DArguments(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p
     case AI_C_e3DChannelRotateZ:
         if (!fn_bReadChannel(hSO, p_p_stNode, p_st3D))
             return 0;
-        /* puis comme 177 à 179 */
+        /* puis comme 177 à 179 | EN: then like 177 to 179 */
     case AI_C_e3DRotateX:
     case AI_C_e3DRotateX + 1:
     case AI_C_e3DRotateZ:
@@ -304,7 +337,9 @@ static ubiU8 fn_bRead3DArguments(HIE_tdstSuperObject *hSO, tdstNodeInterpret **p
 }
 
 /* Matrice de rotation élémentaire autour de X (0), Y (1) ou Z (2), exprimée dans le repère de la matrice puis
- * imposée à la matrice */
+ * imposée à la matrice
+ * EN: Elementary rotation matrix around X (0), Y (1) or Z (2), expressed in the matrix's frame then imposed on
+ * the matrix */
 static void fn_vRotateAroundBaseAxis(MAT_tdstTransformation *p_stMatrix, ubiS32 lAxis, MTH_tdxReal xAngle)
 {
     MTH3D_tdstVector stI = {0}, stJ = {0}, stK = {0};
@@ -335,7 +370,9 @@ static void fn_vRotateAroundBaseAxis(MAT_tdstTransformation *p_stMatrix, ubiS32 
 }
 
 /* Oriente -J (J = vecteur D) vers la direction donnée (nulle : J actuel), I horizontal autant que possible ;
- * K garde le côté de l'ancien K */
+ * K garde le côté de l'ancien K
+ * EN: Orients -J (J = vector D) toward the given direction (null: current J), I as horizontal as possible; K
+ * keeps the side of the old K */
 static void fn_vSightMatrix(MAT_tdstTransformation *p_stMatrix, MTH3D_tdstVector *p_stDir, ubiU8 bAbsolute,
                             MAT_tdstTransformation *p_stOldMatrix)
 {
@@ -355,7 +392,8 @@ static void fn_vSightMatrix(MAT_tdstTransformation *p_stMatrix, MTH3D_tdstVector
         stD.xY = xInv * p_stDir->xY;
         stD.xZ = xInv * p_stDir->xZ;
     }
-    /* vecteur de référence (dans J) : au-dessus de la direction, ou ancien J, ou ancien K si vertical */
+    /* vecteur de référence (dans J) : au-dessus de la direction, ou ancien J, ou ancien K si vertical
+     * EN: reference vector (in J): above the direction, or old J, or old K if vertical */
     if (fn_xAbsBits(stD.xX) < AI_C_xSightVerticalLimit && fn_xAbsBits(stD.xY) < AI_C_xSightVerticalLimit) {
         if (fn_xAbsBits(stJ.xX) < AI_C_xSightVerticalLimit && fn_xAbsBits(stJ.xY) < AI_C_xSightVerticalLimit)
             fn_vCopy(&stJ, &stK);
@@ -365,7 +403,8 @@ static void fn_vSightMatrix(MAT_tdstTransformation *p_stMatrix, MTH3D_tdstVector
         stJ.xZ = AI_C_xSightUpOffset + stD.xZ;
     }
     bOldKUp = !(fn_xSignBits(stK.xZ) < xZero);
-    /* I = J ^ D (sans sa composante z, posée à 0), K = I ^ D */
+    /* I = J ^ D (sans sa composante z, posée à 0), K = I ^ D
+     * EN: I = J ^ D (without its z component, set to 0), K = I ^ D */
     stI.xX = R3_FMS(stJ.xY, stD.xZ, stJ.xZ * stD.xY);
     stI.xY = R3_FMS(stJ.xZ, stD.xX, stJ.xX * stD.xZ);
     stI.xZ = xZero;
@@ -375,7 +414,7 @@ static void fn_vSightMatrix(MAT_tdstTransformation *p_stMatrix, MTH3D_tdstVector
     bNewKUp = !(fn_xSignBits(stK.xZ) < xZero);
     if (bOldKUp != bNewKUp)
         fn_vNegateWords(&stK);
-    /* I = D ^ K, puis I et K normés */
+    /* I = D ^ K, puis I et K normés | EN: I = D ^ K, then I and K normalized */
     stI.xX = R3_FMS(stD.xY, stK.xZ, stD.xZ * stK.xY);
     stI.xY = R3_FMS(stD.xZ, stK.xX, stD.xX * stK.xZ);
     stI.xZ = R3_FMS(stD.xX, stK.xY, stD.xY * stK.xX);
@@ -384,7 +423,8 @@ static void fn_vSightMatrix(MAT_tdstTransformation *p_stMatrix, MTH3D_tdstVector
     MAT_fn_vSetRotationVectors(p_stMatrix, &stI, &stD, &stK);
 }
 
-/* Position finale (171, 174, 240…) : translation de la matrice, et de la dynamique pour 171 et 174 */
+/* Position finale (171, 174, 240…) : translation de la matrice, et de la dynamique pour 171 et 174
+ * EN: Final position (171, 174, 240…): translation of the matrix, and of the dynamics for 171 and 174 */
 static void fn_vSetTranslation(AI_tdst3DProc *p_st3D, MAT_tdstTransformation *p_stMatrix)
 {
     DNM_stDynamics *p_stDynamics;
@@ -402,7 +442,8 @@ static void fn_vSetTranslation(AI_tdst3DProc *p_st3D, MAT_tdstTransformation *p_
     }
 }
 
-/* Translation relative (174, 241, et après une rotation autour d'un point) : ajoutée à la position */
+/* Translation relative (174, 241, et après une rotation autour d'un point) : ajoutée à la position
+ * EN: Relative translation (174, 241, and after a rotation around a point): added to the position */
 static void fn_vAddTranslation(AI_tdst3DProc *p_st3D, MAT_tdstTransformation *p_stMatrix)
 {
     MTH3D_tdstVector stPos;
@@ -416,7 +457,8 @@ static void fn_vAddTranslation(AI_tdst3DProc *p_st3D, MAT_tdstTransformation *p_
     fn_vSetTranslation(p_st3D, p_stMatrix);
 }
 
-/* Après une rotation autour d'un point : déplacement qui garde le point fixe (point repéré avant - après) */
+/* Après une rotation autour d'un point : déplacement qui garde le point fixe (point repéré avant - après)
+ * EN: After a rotation around a point: displacement that keeps the point fixed (point as located before - after) */
 static void fn_vKeepPivot(AI_tdst3DProc *p_st3D, MAT_tdstTransformation *p_stMatrix, MTH3D_tdstVector *p_stPivot)
 {
     MAT_fn_vApplyOnVector(&p_st3D->stVector, p_stMatrix, p_stPivot);
@@ -425,7 +467,9 @@ static void fn_vKeepPivot(AI_tdst3DProc *p_st3D, MAT_tdstTransformation *p_stMat
 }
 
 /* Application à la matrice ; rend 0 si rien n'est à recalculer ensuite (identifiants sans effet), 2 pour un
- * arrêt immédiat (super-objet sans échelle) */
+ * arrêt immédiat (super-objet sans échelle)
+ * EN: Application to the matrix; returns 0 if nothing needs recomputing afterwards (identifiers with no effect),
+ * 2 for an immediate stop (superobject without scale) */
 static ubiU8 fn_ucApply3D(AI_tdst3DProc *p_st3D, MAT_tdstTransformation *p_stMatrix)
 {
     MTH3D_tdstVector stScale;
@@ -436,7 +480,7 @@ static ubiU8 fn_ucApply3D(AI_tdst3DProc *p_st3D, MAT_tdstTransformation *p_stMat
     case AI_C_e3DRotateAxisPivot:
     case AI_C_e3DChannelRotateAxisPivot:
         MAT_fn_vApplyOnVector(&p_st3D->stPivotWorld, p_stMatrix, &p_st3D->stPivot);
-        /* puis comme 180 */
+        /* puis comme 180 | EN: then like 180 */
     case AI_C_e3DRotateAxis:
     case AI_C_e3DChannelRotateAxis:
         fn_vNormalize(&p_st3D->stVector);
@@ -470,14 +514,14 @@ static ubiU8 fn_ucApply3D(AI_tdst3DProc *p_st3D, MAT_tdstTransformation *p_stMat
     case AI_C_e3DChannelRotateXPivot + 1:
     case AI_C_e3DChannelRotateZPivot:
         MAT_fn_vApplyOnVector(&p_st3D->stPivotWorld, p_stMatrix, &p_st3D->stVector);
-        /* puis comme 177 à 179 */
+        /* puis comme 177 à 179 | EN: then like 177 to 179 */
     case AI_C_e3DRotateX:
     case AI_C_e3DRotateX + 1:
     case AI_C_e3DRotateZ:
     case AI_C_e3DChannelRotateX:
     case AI_C_e3DChannelRotateX + 1:
     case AI_C_e3DChannelRotateZ:
-        /* axe : rang dans la série de trois (X, Y, Z) */
+        /* axe : rang dans la série de trois (X, Y, Z) | EN: axis: rank in the series of three (X, Y, Z) */
         if (eProcId >= AI_C_e3DChannelRotateXPivot)
             fn_vRotateAroundBaseAxis(p_stMatrix, eProcId - AI_C_e3DChannelRotateXPivot, p_st3D->xAngle);
         else if (eProcId >= AI_C_e3DChannelRotateX)
@@ -492,7 +536,7 @@ static ubiU8 fn_ucApply3D(AI_tdst3DProc *p_st3D, MAT_tdstTransformation *p_stMat
     case AI_C_e3DSightPivot:
     case AI_C_e3DChannelSightPivot:
         MAT_fn_vApplyOnVector(&p_st3D->stParam.uParam.stVector, p_stMatrix, &p_st3D->stPivot);
-        /* puis comme 175 */
+        /* puis comme 175 | EN: then like 175 */
     case AI_C_e3DSight:
     case AI_C_e3DChannelSight:
         fn_vSightMatrix(p_stMatrix, &p_st3D->stVector, p_st3D->bAbsolute, &p_st3D->stOldMatrix);
@@ -526,7 +570,14 @@ static ubiU8 fn_ucApply3D(AI_tdst3DProc *p_st3D, MAT_tdstTransformation *p_stMat
  * les données 3D reçoivent le drapeau de matrice d'animation changée. (Correction de la décompilation : le test du
  * canal était inversé ; l'original, 0x62df4 : « clrlwi r0, r30, 24 ; cmplwi r0, 255 ; bf eq » saute la dynamique
  * quand il y a un canal. Sans elle, la mécanique remettait l'ancienne rotation et le perso de l'écran-titre ne
- * tournait plus.) */
+ * tournait plus.)
+ *
+ * EN: transformations of a character or one of its channels (171 to 253, see the identifiers): the arguments
+ * are read, the global matrix modified, then the local matrix recomputed and the hierarchy invalidated; for the
+ * character itself (without a channel), its dynamics receives the rotation (and the scale); for a channel, the
+ * 3D data receives the changed animation matrix flag. (Decompilation fix: the channel test was reversed; the
+ * original, 0x62df4: "clrlwi r0, r30, 24 ; cmplwi r0, 255 ; bf eq" skips the dynamics when there is a channel.
+ * Without it, the mechanics restored the old rotation and the title screen character no longer turned.) */
 tdstNodeInterpret *fn_p_st3DProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     AI_tdst3DProc st3D;
@@ -536,7 +587,9 @@ tdstNodeInterpret *fn_p_st3DProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_
     ubiU8 ucApplied;
 
     /* champs lus sans être écrits selon l'identifiant : à zéro (l'original met à zéro le vecteur, l'angle et
-     * les drapeaux ; le reste suit la pile à zéro du banc) */
+     * les drapeaux ; le reste suit la pile à zéro du banc)
+     * EN: fields read without being written depending on the identifier: zeroed (the original zeroes the vector, the
+     * angle and the flags; the rest follows the test bench's zeroed stack) */
     st3D.hChannelSO = NULL;
     st3D.bAbsolute = 0;
     st3D.bPivot = 0;

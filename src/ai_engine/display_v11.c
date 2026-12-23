@@ -2,6 +2,10 @@
  * display_v11.c — affichage d'une trame dans la fenêtre d'un joueur (fn_vDisplayAll, boucle d'affichage du
  * moteur : GAM_g_p_fnDisplayLoop), avec l'ouverture et la fermeture progressives du format cinémascope.
  * Vague 11 (lot mec_menus).
+ *
+ * EN: display_v11.c — display of a frame in a player's window (fn_vDisplayAll, engine display loop:
+ * GAM_g_p_fnDisplayLoop), with the gradual opening and closing of the cinemascope format.
+ * Wave 11 (mec_menus batch).
  */
 #include "ai_engine.h"
 #include "../platform/r3_port.h"
@@ -25,12 +29,16 @@ ACP_tdxBool CAM_fn_bCineInfoGetIsDebugCamera(tdstInternalStructurCineinfo *p_stI
 void GLI_ClearZBufferRegion(ubiS32 lLeft, ubiS32 lTop, ubiS32 lRight, ubiS32 lBottom);
 
 #define C_ulInfinite 0xFFFFFFFFu
-#define C_ulCinemascopeFull 100u              /* taille de la fenêtre (%) sans bandes */
-#define C_lCinemascopeClosing (-1)            /* format cinémascope en fermeture */
-#define C_dCinemascopeSpeed 0.1               /* % par milliseconde de trame (double) */
+#define C_ulCinemascopeFull 100u              /* taille de la fenêtre (%) sans bandes
+                                               * EN: window size (%) without bars */
+#define C_lCinemascopeClosing (-1)            /* format cinémascope en fermeture | EN: cinemascope format closing */
+#define C_dCinemascopeSpeed 0.1               /* % par milliseconde de trame (double)
+                                               * EN: % per millisecond of frame (double) */
 
 /* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
- * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature (même code que AGO_fn_ulFloatToU32, src/ago) */
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature (même code que AGO_fn_ulFloatToU32, src/ago)
+ * EN: Float -> unsigned integer conversion of the CodeWarrior library (__cvt_fp2unsigned, sub_28FD20):
+ * negative -> 0, >= 2^32 or NaN -> 0xFFFFFFFF, otherwise truncation (same code as AGO_fn_ulFloatToU32, src/ago) */
 static ubiU32 fn_ulDoubleToU32(double dValue)
 {
     if (dValue < 0.0)
@@ -43,7 +51,9 @@ static ubiU32 fn_ulDoubleToU32(double dValue)
 }
 
 /* Avance du format cinémascope : la hauteur de la fenêtre (en %) va vers GAM_g_ulCinemascopeRatio (ouverture,
- * état 1) ou vers 100 (fermeture, état -1 : remis à 0 une fois la fenêtre pleine), à 0,1 % par milliseconde */
+ * état 1) ou vers 100 (fermeture, état -1 : remis à 0 une fois la fenêtre pleine), à 0,1 % par milliseconde
+ * EN: Advance of the cinemascope format: the window height (in %) goes toward GAM_g_ulCinemascopeRatio (opening,
+ * state 1) or toward 100 (closing, state -1: reset to 0 once the window is full), at 0.1% per millisecond */
 static void fn_vUpdateCinemascope(tdstEngineStructure *p_stEngine)
 {
     ubiU32 *a2_ulSize = (ubiU32 *)GAM_g_a_lCinemascopeSize;
@@ -51,7 +61,8 @@ static void fn_vUpdateCinemascope(tdstEngineStructure *p_stEngine)
     ubiU32 ulRatio, ulMinOffset;
     double dStep;
 
-    /* taille - 0,1 × durée de trame × état, en double (fnmsub : un seul arrondi) */
+    /* taille - 0,1 × durée de trame × état, en double (fnmsub : un seul arrondi)
+     * EN: size - 0.1 × frame duration × state, in double (fnmsub: a single rounding) */
     dStep = C_dCinemascopeSpeed * (double)p_stEngine->ulUsefulDeltaTime;
     a2_ulSize[1] = fn_ulDoubleToU32(-__builtin_fma(dStep, (double)GAM_g_lCinemascopeState, -(double)a2_ulSize[1]));
     ulRatio = GAM_g_ulCinemascopeRatio;
@@ -69,7 +80,9 @@ static void fn_vUpdateCinemascope(tdstEngineStructure *p_stEngine)
 }
 
 /* 0x19d880 — affiche la trame dans la fenêtre ucViewport : format cinémascope, effets, caméra, objets, puis fin
- * d'écriture, sous le sémaphore de dessin. Menu 2D en jeu ouvert : fin d'écriture seule. */
+ * d'écriture, sous le sémaphore de dessin. Menu 2D en jeu ouvert : fin d'écriture seule.
+ * EN: displays the frame in window ucViewport: cinemascope format, effects, camera, objects, then end of
+ * writing, under the drawing semaphore. In-game 2D menu open: end of writing only. */
 void fn_vDisplayAll(ubiU8 ucViewport)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -81,7 +94,9 @@ void fn_vDisplayAll(ubiU8 ucViewport)
         fn_vUpdateCinemascope(p_stEngine);
     WaitForSingleObject(p_stEngine->hDrawSemaphore, C_ulInfinite);
     /* sic : même joueur dans toutes les fenêtres, hors caméra de mise au point : rien à afficher dans les
-     * autres fenêtres, mais le sémaphore de dessin n'est pas rendu */
+     * autres fenêtres, mais le sémaphore de dessin n'est pas rendu
+     * EN: sic: same player in all windows, except the debug camera: nothing to display in the
+     * other windows, but the drawing semaphore is not released */
     if (p_stEngine->bSamePlayerInAllViewports != 0 && GAM_g_bDebugCameraActive == 0 && ucViewport != 0)
         return;
     if (M2D_g_bInGameMenuActive != 0) {
@@ -97,7 +112,8 @@ void fn_vDisplayAll(ubiU8 ucViewport)
     R3_PROF_END(MONDE);
     GAM_MultiVP_fn_vDisplayAllInOneViewPort(ucViewport);
     if (GAM_g_bDebugCameraActive != 0 && ucViewport == 0) {
-        /* reste d'un code de mise au point : les caméras de mise au point sont comptées, sans effet */
+        /* reste d'un code de mise au point : les caméras de mise au point sont comptées, sans effet
+         * EN: leftover of debug code: the debug cameras are counted, with no effect */
         lNbDebug = 0;
         for (p_stNode = p_stEngine->stCameraList.hFirstElement; p_stNode != NULL; p_stNode = p_stNode->hNextBrother) {
             p_stCineinfo = M_hEngineObject(p_stNode->hCamera)->h_Cineinfo;

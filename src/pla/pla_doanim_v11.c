@@ -3,6 +3,11 @@
  * (PLA_fn_bDoAnimPlayerForCharacter) : fin d'animation (répétition, état suivant, animation intermédiaire
  * libérée), animations secondaires, calcul de l'image et événements.
  * Comme pla_anim.c, inclut ai_engine.h (tdstA3dGeneral) et non pla.h ; prototypes de PLA repris ci-dessous.
+ *
+ * EN: pla_doanim_v11.c — PLA module, wave 11: advancing an actor's animation by one frame
+ * (PLA_fn_bDoAnimPlayerForCharacter): end of animation (repeat, next state, intermediate animation freed),
+ * secondary animations, frame computation and events.
+ * Like pla_anim.c, includes ai_engine.h (tdstA3dGeneral) and not pla.h; PLA prototypes repeated below.
  */
 #include "../ai_engine/ai_engine.h"
 #include "../cine/cine.h"
@@ -32,19 +37,25 @@ ACP_tdxBool GAM_fn_bIsEngineInTransitionMode(void);
 void MOR_fn_vRemoveMorph2(HIE_tdstSuperObject *hCharacter);
 tdstEvent *fn_p_GetEventsAddress(tdstAnim3d *p_stAnim, ubiU32 ulFrame, tdstObjectsTablesList *p_stTable);
 
-#define PLA_C_ulMorphDataSize 38           /* taille d'une entrée de A3D_g_p_vTable384 (données de morphing) */
+#define PLA_C_ulMorphDataSize 38           /* taille d'une entrée de A3D_g_p_vTable384 (données de morphing)
+                                            * EN: size of an entry of A3D_g_p_vTable384 (morph data) */
 #define PLA_C_xMilliseconds 1000.0f
 #define PLA_C_xMsToSeconds 0.0010000000474974513f /* 0.001 */
 #define PLA_C_xNoLastFrame -1.0f
-#define PLA_C_ucEventTypeNormal 0          /* GAM_fn_ucGetTypeOfEvent : événement ordinaire (supposé) */
-#define PLA_C_ucHmuBlockAnims 1            /* bloc mémoire des animations secondaires en cours (supposé) */
-/* Mode mémoire à rétablir après une libération faite en mode « fixe » */
+#define PLA_C_ucEventTypeNormal 0          /* GAM_fn_ucGetTypeOfEvent : événement ordinaire (supposé)
+                                            * EN: GAM_fn_ucGetTypeOfEvent: ordinary event (assumed) */
+#define PLA_C_ucHmuBlockAnims 1            /* bloc mémoire des animations secondaires en cours (supposé)
+                                            * EN: memory block of the running secondary animations (assumed) */
+/* Mode mémoire à rétablir après une libération faite en mode « fixe »
+ * EN: Memory mode to restore after a free done in "fix" mode */
 #define PLA_C_ucRestoreNone 0
 #define PLA_C_ucRestoreLevel 1
 #define PLA_C_ucRestoreTransition 2
 
 /* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
- * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature (même code que AGO_fn_ulFloatToU32, src/ago) */
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature (même code que AGO_fn_ulFloatToU32, src/ago)
+ * EN: Float -> unsigned integer conversion of the CodeWarrior library (__cvt_fp2unsigned, sub_28FD20):
+ * negative -> 0, >= 2^32 or NaN -> 0xFFFFFFFF, otherwise truncation (same code as AGO_fn_ulFloatToU32, src/ago) */
 static ubiU32 PLA_fn_ulFloatToU32(double dValue)
 {
     if (dValue < 0.0)
@@ -56,14 +67,17 @@ static ubiU32 PLA_fn_ulFloatToU32(double dValue)
     return (ubiU32)R3_FloatToS32(dValue - 2147483648.0) + 0x80000000u;
 }
 
-/* Objet moteur de l'acteur si le super-objet en est un, sinon NULL (argument de fn_bIsInFix) */
+/* Objet moteur de l'acteur si le super-objet en est un, sinon NULL (argument de fn_bIsInFix)
+ * EN: Engine object of the actor if the superobject is one, otherwise NULL (argument of fn_bIsInFix) */
 static tdstEngineObject *PLA_fn_p_stActorObject(HIE_tdstSuperObject *hSO)
 {
     return hSO->ulTypeOfLinkedObject == HIE_C_ulActor ? M_hEngineObject(hSO) : NULL;
 }
 
 /* Passe en mode mémoire « fixe » si l'acteur appartient au fixe et que le moteur n'y est pas ; rend 1 s'il a
- * fallu le faire */
+ * fallu le faire
+ * EN: Switches to "fix" memory mode if the actor belongs to the fix and the engine is not in it; returns 1 if
+ * it had to */
 static ubiU8 PLA_fn_bEnterFixModeIfNeeded(HIE_tdstSuperObject *hSO)
 {
     if (fn_bIsInFix(PLA_fn_p_stActorObject(hSO)) && !GAM_fn_bIsEngineInFixMode()) {
@@ -73,7 +87,8 @@ static ubiU8 PLA_fn_bEnterFixModeIfNeeded(HIE_tdstSuperObject *hSO)
     return 0;
 }
 
-/* Retire l'animation secondaire *p_hSub de sa liste (liens relus par le pointeur, comme l'original) */
+/* Retire l'animation secondaire *p_hSub de sa liste (liens relus par le pointeur, comme l'original)
+ * EN: Removes secondary animation *p_hSub from its list (links reread through the pointer, like the original) */
 static void PLA_fn_vUnlinkSubAnim(tdstSubAnimInUse **p_hSub)
 {
     if ((*p_hSub)->hNextBrother != NULL)
@@ -93,7 +108,9 @@ static void PLA_fn_vUnlinkSubAnim(tdstSubAnimInUse **p_hSub)
 }
 
 /* Image xFrame ramenée dans [0, uwNbFrames) en gardant sa partie fractionnaire (le dépassement est pris
- * modulo le nombre d'images, sur la partie entière non signée) */
+ * modulo le nombre d'images, sur la partie entière non signée)
+ * EN: Frame xFrame brought back into [0, uwNbFrames) keeping its fractional part (the overshoot is taken
+ * modulo the number of frames, on the unsigned integer part) */
 static MTH_tdxReal PLA_fn_xWrapFrame(MTH_tdxReal xFrame, ubiU16 uwNbFrames)
 {
     ubiU32 ulFrame = PLA_fn_ulFloatToU32(xFrame);
@@ -102,7 +119,8 @@ static MTH_tdxReal PLA_fn_xWrapFrame(MTH_tdxReal xFrame, ubiU16 uwNbFrames)
     return ((MTH_tdxReal)ulWrapped + xFrame) - (MTH_tdxReal)ulFrame;
 }
 
-/* Durée (ms) d'un tour de l'animation secondaire, à sa cadence et au facteur global d'accélération */
+/* Durée (ms) d'un tour de l'animation secondaire, à sa cadence et au facteur global d'accélération
+ * EN: Duration (ms) of one cycle of the secondary animation, at its rate and the global speed-up factor */
 static ubiS32 PLA_fn_lSubAnimLoopDuration(tdstAnim3d *p_stAnim)
 {
     return R3_FloatToS32(PLA_C_xMilliseconds * ((MTH_tdxReal)p_stAnim->uwNumberOfFrames /
@@ -110,7 +128,9 @@ static ubiS32 PLA_fn_lSubAnimLoopDuration(tdstAnim3d *p_stAnim)
 }
 
 /* Avance des animations secondaires en cours : image d'après leur heure de départ ; en fin d'animation, la
- * répétition reprend au début (heure de départ avancée d'autant de tours), le dernier tour la retire */
+ * répétition reprend au début (heure de départ avancée d'autant de tours), le dernier tour la retire
+ * EN: Advance of the running secondary animations: frame based on their start time; at the end of animation,
+ * the repeat restarts at the beginning (start time advanced by as many cycles), the last cycle removes it */
 static void PLA_fn_vUpdateSubAnims(HIE_tdstSuperObject *hSO, tdst3dData *h3dData)
 {
     tdstSubAnimInUse *p_stSub = h3dData->stSubAnimInUse.hFirstElement;
@@ -130,7 +150,8 @@ static void PLA_fn_vUpdateSubAnims(HIE_tdstSuperObject *hSO, tdst3dData *h3dData
             p_stSub->ulStopAtEnd--;
             fn_vPlayLastSubEventsBeforeRestart(hSO, p_stSub);
             if (p_stSub->ulStopAtEnd == 0) {
-                /* dernier tour : retirée et libérée (en mode fixe si l'acteur en fait partie) */
+                /* dernier tour : retirée et libérée (en mode fixe si l'acteur en fait partie)
+                 * EN: last cycle: removed and freed (in fix mode if the actor is part of it) */
                 PLA_fn_vUnlinkSubAnim(&p_stSub);
                 ucRestore = PLA_C_ucRestoreNone;
                 if (fn_bIsInFix(PLA_fn_p_stActorObject(hSO)) && !GAM_fn_bIsEngineInFixMode()) {
@@ -156,7 +177,11 @@ static void PLA_fn_vUpdateSubAnims(HIE_tdstSuperObject *hSO, tdst3dData *h3dData
 /* Changement d'état : libère les animations secondaires qui se jouent (si l'état a été imposé), refait le
  * tableau d'éléments 3D si le nombre de canaux change, libère l'animation intermédiaire quittée, entre dans
  * le nouvel état (événements, cadence). Rend la cadence (vitesse de l'état) ; *p_xNextFrame reçoit l'image
- * d'arrivée d'une animation intermédiaire quittée. */
+ * d'arrivée d'une animation intermédiaire quittée.
+ * EN: State change: frees the playing secondary animations (if the state was forced), rebuilds the 3D element
+ * array if the number of channels changes, frees the intermediate animation being left, enters the new
+ * state (events, rate). Returns the rate (state speed); *p_xNextFrame receives the arrival frame of an
+ * intermediate animation being left. */
 static ubiU8 PLA_fn_ucEnterNewState(HIE_tdstSuperObject *hSO, tdst3dData *h3dData, tdstState *hOldState,
                                     tdstState *hNewState, ubiU8 ucNoEvent, MTH_tdxReal *p_xNextFrame)
 {
@@ -176,7 +201,8 @@ static ubiU8 PLA_fn_ucEnterNewState(HIE_tdstSuperObject *hSO, tdst3dData *h3dDat
     }
     h3dData->p_stFrameAnim = NULL;
     if (hOldState->p_stAnim->bIsInterAnim == 1 && hNewState != hOldState) {
-        /* fin d'une animation intermédiaire : image d'arrivée gardée, animation et état temporaires libérés */
+        /* fin d'une animation intermédiaire : image d'arrivée gardée, animation et état temporaires libérés
+         * EN: end of an intermediate animation: arrival frame kept, temporary animation and state freed */
         bForcedFix = PLA_fn_bEnterFixModeIfNeeded(hSO);
         *p_xNextFrame = (MTH_tdxReal)(ubiU32)fn_uwGetFrameInNextAnimForIntermAnim(hOldState->p_stAnim);
         fn_vDeleteIntermediateAnimation(hOldState->p_stAnim);
@@ -191,7 +217,8 @@ static ubiU8 PLA_fn_ucEnterNewState(HIE_tdstSuperObject *hSO, tdst3dData *h3dDat
     p_stAnim = hState->p_stAnim;
     ucSpeed = (ubiU8)fn_scGetSpeedInState(hState);
     if (ucNoEvent != 0) {
-        /* événements ordinaires jusqu'à l'image imposée : compteurs à leur premier appel (1 au moins) */
+        /* événements ordinaires jusqu'à l'image imposée : compteurs à leur premier appel (1 au moins)
+         * EN: ordinary events up to the forced frame: counters on their first call (at least 1) */
         fn_vInitAllEvents(hSO, 0);
         p_stEvent = fn_p_GetEventsAddress(p_stAnim, 0, h3dData->h_CurrentObjectsTable);
         if (p_stEvent != NULL) {
@@ -210,7 +237,8 @@ static ubiU8 PLA_fn_ucEnterNewState(HIE_tdstSuperObject *hSO, tdst3dData *h3dDat
     return ucSpeed;
 }
 
-/* Fin de l'animation courante (ou état modifié) : répétition, ou passage à l'état voulu */
+/* Fin de l'animation courante (ou état modifié) : répétition, ou passage à l'état voulu
+ * EN: End of the current animation (or modified state): repeat, or move to the wanted state */
 static void PLA_fn_vEndOfAnim(HIE_tdstSuperObject *hSO, tdst3dData *h3dData, tdstState **p_hState,
                               tdstAnim3d **p_stAnim, ubiU8 ucNoEvent)
 {
@@ -227,7 +255,8 @@ static void PLA_fn_vEndOfAnim(HIE_tdstSuperObject *hSO, tdst3dData *h3dData, tds
         fn_vDesInitAllEvents(hSO, h3dData->h_WantedState, 1);
 
     if (h3dData->ucRepeatAnimation != 0 && h3dData->ucFlagModifState == 0) {
-        /* répétition : l'animation reprend au début, à l'avance gardée dans le tour */
+        /* répétition : l'animation reprend au début, à l'avance gardée dans le tour
+         * EN: repeat: the animation restarts at the beginning, at the lead kept within the cycle */
         if (PLA_g_lFrameByFrame != 0)
             xNextFrame = 1.0f + h3dData->xCurrentFrame;
         else
@@ -252,7 +281,8 @@ static void PLA_fn_vEndOfAnim(HIE_tdstSuperObject *hSO, tdst3dData *h3dData, tds
     if (GAM_g_stEngineStructure.p_stCineList != NULL && GAM_g_stEngineStructure.p_stCineList->hUnknown60 == hSO)
         GAM_g_stEngineStructure.p_stCineList->hUnknown60 = NULL;
     if (h3dData->ucFlagModifState != 0) {
-        /* état imposé : les animations secondaires qui se jouent sont arrêtées et libérées */
+        /* état imposé : les animations secondaires qui se jouent sont arrêtées et libérées
+         * EN: forced state: the playing secondary animations are stopped and freed */
         p_stSub = h3dData->stSubAnimInUse.hFirstElement;
         p_stNext = p_stSub != NULL ? p_stSub->hNextBrother : NULL;
         while (p_stSub != NULL) {
@@ -275,7 +305,8 @@ static void PLA_fn_vEndOfAnim(HIE_tdstSuperObject *hSO, tdst3dData *h3dData, tds
         ucFrameRate = h3dData->ucFrameRate;
     }
 
-    /* image de départ dans l'animation (avance gardée), bornée à la dernière image */
+    /* image de départ dans l'animation (avance gardée), bornée à la dernière image
+     * EN: start frame in the animation (lead kept), clamped to the last frame */
     if (PLA_g_lFrameByFrame != 0)
         xFrame = 1.0f + h3dData->xCurrentFrame;
     else
@@ -307,7 +338,10 @@ static void PLA_fn_vEndOfAnim(HIE_tdstSuperObject *hSO, tdst3dData *h3dData, tds
 
 /* 0x192590 : une trame de l'animation de l'acteur : fin d'animation (répétition ou état suivant), animations
  * secondaires, image calculée (sauf ucNoFrame) et événements joués (sauf ucNoEvent), vitesses transmises à la
- * dynamique. 0 si l'acteur n'a pas d'état courant. */
+ * dynamique. 0 si l'acteur n'a pas d'état courant.
+ * EN: one frame of the actor's animation: end of animation (repeat or next state), secondary animations,
+ * computed frame (unless ucNoFrame) and played events (unless ucNoEvent), speeds passed to the dynamics.
+ * 0 if the actor has no current state. */
 ACP_tdxBool PLA_fn_bDoAnimPlayerForCharacter(HIE_tdstSuperObject *hSO, ubiU8 ucNoFrame, ubiU8 ucNoEvent)
 {
     tdst3dData *h3dData = M_hEngineObject(hSO)->h_3dData;
@@ -321,7 +355,8 @@ ACP_tdxBool PLA_fn_bDoAnimPlayerForCharacter(HIE_tdstSuperObject *hSO, ubiU8 ucN
     fn_vChangeStorageBank(h3dData->h_Family->ucStorageBank);
     p_stAnim = hState->p_stAnim;
     if (p_stAnim == NULL) {
-        /* état sans animation : l'état voulu devient courant */
+        /* état sans animation : l'état voulu devient courant
+         * EN: state without animation: the wanted state becomes current */
         PLA_fn_vComputeNextFrame(hSO);
         if (h3dData->h_CurrentState != h3dData->h_WantedState) {
             h3dData->h_CurrentState = h3dData->h_WantedState;

@@ -11,6 +11,21 @@ Sources (docs/xbox_2003.md, docs/hd_xbox360.md, docs/plan_ameliorations.md §4.1
   - hd         : Rayman 3 HD, DDS de la PS3 (USRDIR/Gamedata/World/Graphics/TexturesDDS ; niveau 0 identique aux
                  .btf de la Xbox 360) ;
   - br3hd      : pack Better Rayman 3 HD (files/added_files/Gamedatabin/tex32_1.cnt/ et tex32_2.cnt/ : dossiers de .gf).
+
+EN: sources.py: inventory of the textures and movies of the user's copies (read-only).
+
+Texture key: "folder\\name" in lowercase, without extension (e.g. "mountain\\mo_sapin01"), as in the game's .cnt
+archives. Each source returns {key: Texture} with width, height and a reading function (RGBA).
+
+Sources (docs/xbox_2003.md, docs/hd_xbox360.md, docs/plan_ameliorations.md §4.1):
+  - mac / pc   : tex32.cnt archives (Mac) or tex32_1/_2.cnt (PC), GF images;
+  - xbox       : Xbox 2003, gamedatabin/*/<zone>.bhf/.btf (Xbox D3D resources, DXT1/5, one level); names taken
+                 from the pointer table of the .lvl to the GLI_tdstTexture (aligned on the end of the .bhf;
+                 checked by the dimensions);
+  - hd         : Rayman 3 HD, PS3 DDS (USRDIR/Gamedata/World/Graphics/TexturesDDS; level 0 identical to the
+                 Xbox 360 .btf);
+  - br3hd      : Better Rayman 3 HD pack (files/added_files/Gamedatabin/tex32_1.cnt/ and tex32_2.cnt/: folders
+                 of .gf).
 """
 import glob, io, os, re, struct, sys
 
@@ -44,6 +59,8 @@ class Texture:
 
 
 # ---- archives .cnt (Mac, PC) ---------------------------------------------------------------------------------------
+# EN: ---- .cnt archives (Mac, PC)
+# ---------------------------------------------------------------------------------------
 def _cnt_entree(path, e):
     f = open(path, 'rb'); f.seek(e['pos']); b = bytearray(f.read(16)); k = bytes.fromhex(e['xor'])
     if k != b'\0\0\0\0':
@@ -55,7 +72,7 @@ def archives(nom, chemins):
     res = {}
     for p in chemins:
         if not p or not os.path.exists(p): continue
-        if os.path.isdir(p):                                   # pack Better Rayman 3 HD : dossier de .gf
+        if os.path.isdir(p):                                   # pack Better Rayman 3 HD : dossier de .gf | EN: Better Rayman 3 HD pack: folder of .gf
             for q in glob.glob(os.path.join(p, '**', '*.gf'), recursive=True):
                 if os.path.basename(q).startswith('._'): continue
                 b = open(q, 'rb').read(16)
@@ -111,7 +128,8 @@ def _dds(w, h, four, data):
 
 
 def _xbox_zone(base):
-    """→ [(nom, entrée)] d'une zone Xbox (base sans extension), entrées contrôlées par les dimensions."""
+    """→ [(nom, entrée)] d'une zone Xbox (base sans extension), entrées contrôlées par les dimensions.
+    EN: → [(name, entry)] of an Xbox area (base without extension), entries checked by the dimensions."""
     d = open(base + '.bhf', 'rb').read(); n = struct.unpack_from('<I', d, 0)[0]
     E = []
     for i in range(n):
@@ -123,7 +141,7 @@ def _xbox_zone(base):
     ints = {o for t, o in struct.iter_unpack('<II', pt[4:4 + 8 * m])}
     starts = {}
     for mm in _NOM.finditer(lv):
-        b = mm.start() - 0x4a - 4                                  # GLI_tdstTexture : nom à +0x4a
+        b = mm.start() - 0x4a - 4                                  # GLI_tdstTexture : nom à +0x4a | EN: GLI_tdstTexture: name at +0x4a
         if b >= 0:
             h, w = struct.unpack_from('<HH', area, b + 0x18)
             if 0 < w <= 4096 and 0 < h <= 4096: starts[b] = (mm.group(0)[:-1].decode('latin1'), w, h)
@@ -164,8 +182,11 @@ def xbox(extracted):
 
 
 # ---- films ---------------------------------------------------------------------------------------------------------
+# EN: ---- movies
+# --------------------------------------------------------------------------------------------------------
 def films(dossier, extensions):
-    """{nom en minuscules: chemin} des films d'un dossier (extensions données, casse ignorée)."""
+    """{nom en minuscules: chemin} des films d'un dossier (extensions données, casse ignorée).
+    EN: {lowercase name: path} of the movies of a folder (given extensions, case ignored)."""
     res = {}
     if not dossier or not os.path.isdir(dossier): return res
     for e in os.listdir(dossier):

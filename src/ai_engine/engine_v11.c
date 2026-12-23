@@ -1,35 +1,42 @@
 /*
  * engine_v11.c — moteur (vague 11) : fil de la trame de transition, durée utile de la trame, fonctions vides
  * appelées à l'initialisation. Globales : src/ai_engine/globals.tsv.
+ * EN: engine_v11.c — engine (wave 11): transition frame thread, useful frame duration, empty functions
+ * called at initialization. Globals: src/ai_engine/globals.tsv.
  */
 #include "ai_engine.h"
 #include <stdint.h>
 
-/* 0x1a8160 — initialisation de la boîte noire (outil de mise au point) : vide dans cette version */
+/* 0x1a8160 — initialisation de la boîte noire (outil de mise au point) : vide dans cette version
+ * EN: initialization of the black box (debug tool): empty in this version */
 void fn_vBbInit(void)
 {
 }
 
-/* 0x1aac50 — réinitialisation de l'horloge du moteur : vide dans cette version */
+/* 0x1aac50 — réinitialisation de l'horloge du moteur : vide dans cette version
+ * EN: reinitialization of the engine clock: empty in this version */
 void fn_vReinitEngineClock(void)
 {
 }
 
-/* 0x1ab980 — initialisation de l'effet de traînées d'eau : vide dans cette version */
+/* 0x1ab980 — initialisation de l'effet de traînées d'eau : vide dans cette version
+ * EN: initialization of the water trails effect: empty in this version */
 void fn_vInitWaterStreakEffect(void)
 {
 }
 
-/* 0x1b3df0 — initialisation des objets au début d'une nouvelle partie : vide dans cette version */
+/* 0x1b3df0 — initialisation des objets au début d'une nouvelle partie : vide dans cette version
+ * EN: initialization of the objects at the start of a new game: empty in this version */
 void fn_vInitAllObjectsWhenNewGameStart(void)
 {
 }
 
-/* ---- Durée utile de la trame ---- */
+/* ---- Durée utile de la trame ---- | EN: ---- Useful frame duration ---- */
 
 #define C_lUsefulDTHistorySize 5
 #define C_xMilliSecondsPerSecond 1000.0f
-#define C_xMaxFrameFactor 8.0f                /* durée prise au plus : 8 trames nominales */
+#define C_xMaxFrameFactor 8.0f                /* durée prise au plus : 8 trames nominales
+                                               * EN: duration taken at most: 8 nominal frames */
 #define C_xSecondsPerMilliSecond 0.001f
 #define C_xUsefulDTHistorySize 5.0f
 #define C_ulHashMultiplier 0x0127c3d1u         /* fn_uiGetSomeBytes */
@@ -43,7 +50,9 @@ extern ubiU32 GAM_g_ulUsefulDTCount;
 extern ubiU32 GAM_g_ulClockMix;
 
 /* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
- * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature. */
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature.
+ * EN: Float -> unsigned integer conversion of the CodeWarrior library (__cvt_fp2unsigned, sub_28FD20):
+ * negative -> 0, >= 2^32 or NaN -> 0xFFFFFFFF, otherwise truncation. */
 static ubiU32 fn_ulFloatToU32(double dValue)
 {
     if (dValue < 0.0)
@@ -56,7 +65,9 @@ static ubiU32 fn_ulFloatToU32(double dValue)
 }
 
 /* 0x1aa9e0 — durée utile de la trame en ms : écart d'horloge borné à [1, 8] trames nominales, moyenné sur les
- * 5 dernières trames */
+ * 5 dernières trames
+ * EN: useful frame duration in ms: clock difference bounded to [1, 8] nominal frames, averaged over the
+ * last 5 frames */
 ubiU32 fn_ulDetermineUsefulDT(void)
 {
     ubiS32 lDelta = (ubiS32)GAM_g_stEngineStructure.ulDeltaTimerCount;
@@ -75,7 +86,8 @@ ubiU32 fn_ulDetermineUsefulDT(void)
         if (lDelta > lMaxDelta)
             lDelta = lMaxDelta;
     }
-    /* durée en trames arrondie au-dessus : résultat inutilisé (sic, reste d'une version précédente) */
+    /* durée en trames arrondie au-dessus : résultat inutilisé (sic, reste d'une version précédente)
+     * EN: duration in frames rounded up: result unused (sic, leftover of a previous version) */
     ceil((double)((C_xSecondsPerMilliSecond * (MTH_tdxReal)lDelta) / xFrameLength));
 
     ulIndex = GAM_g_ulUsefulDTIndex;
@@ -94,18 +106,23 @@ ubiU32 fn_ulDetermineUsefulDT(void)
         return fn_ulFloatToU32(xSum / C_xUsefulDTHistorySize);
     }
     /* sic : ulCount + 1 cases moyennées, dont la prochaine à remplir (0 au démarrage) : la moyenne des premières
-     * trames est sous-estimée ; sans doute voulu : les ulCount cases remplies */
+     * trames est sous-estimée ; sans doute voulu : les ulCount cases remplies
+     * EN: sic: ulCount + 1 slots averaged, including the next one to fill (0 at startup): the average of the first
+     * frames is underestimated; probably intended: the ulCount filled slots */
     xSum = 0.0f;
     for (i = 0; i <= ulCount; i++)
         xSum += GAM_g_a_xUsefulDTHistory[i];
     return fn_ulFloatToU32(xSum / (MTH_tdxReal)(ulCount + 1));
 }
 
-/* ---- Octets pseudo-aléatoires ---- */
+/* ---- Octets pseudo-aléatoires ---- | EN: ---- Pseudo-random bytes ---- */
 
 /* 0x1cd590 — remplit p_ulBuffer de ulSize mots pseudo-aléatoires (code de fin du menu), d'après l'adresse du
  * tampon, ulOffset, la position de la caméra de mise au point, l'horloge et la trame ; rend le dernier mot écrit
- * (sic : pour ulSize nul, le mot qui précède le tampon) */
+ * (sic : pour ulSize nul, le mot qui précède le tampon)
+ * EN: fills p_ulBuffer with ulSize pseudo-random words (menu ending code), from the address of the
+ * buffer, ulOffset, the position of the debug camera, the clock and the frame; returns the last word written
+ * (sic: for zero ulSize, the word preceding the buffer) */
 ubiU32 fn_uiGetSomeBytes(ubiU32 *p_ulBuffer, ubiU32 ulSize, ubiU32 ulOffset)
 {
     MAT_tdstTransformation *p_stMatrix =
@@ -113,7 +130,8 @@ ubiU32 fn_uiGetSomeBytes(ubiU32 *p_ulBuffer, ubiU32 ulSize, ubiU32 ulOffset)
     ubiU32 ulLastCount = GAM_g_stEngineStructure.stLastCount.ulLowPart;
     ubiU32 ulMix = GAM_g_ulClockMix;
     ubiU32 ulTrame = GAM_g_stEngineStructure.ulTrameNumber;
-    /* registre à décalage de cinq mots ; le premier vient de l'adresse du tampon (fidélité : tronquée en 64 bits) */
+    /* registre à décalage de cinq mots ; le premier vient de l'adresse du tampon (fidélité : tronquée en 64 bits)
+     * EN: five-word shift register; the first comes from the buffer address (fidelity: truncated on 64 bits) */
     ubiU32 ulA = (ubiU32)(uintptr_t)p_ulBuffer;
     ubiU32 ulB = ulOffset;
     ubiU32 ulC = fn_ulFloatToU32(C_xCameraHashFactor * p_stMatrix->stTransformMatrix.stCol_3.xY);
@@ -139,7 +157,7 @@ ubiU32 fn_uiGetSomeBytes(ubiU32 *p_ulBuffer, ubiU32 ulSize, ubiU32 ulOffset)
     return p_ulBuffer[(ubiS32)i - 1];
 }
 
-/* ---- Fil de la trame de transition ---- */
+/* ---- Fil de la trame de transition ---- | EN: ---- Transition frame thread ---- */
 
 #define C_lThreadPriorityNormal 0
 #define C_lThreadPriorityAboveNormal 1
@@ -172,7 +190,8 @@ void *fn_hGetMainThreadHandle(void);
 void fn_vOneTrame(void);
 ubiU8 SAV2_fn_bSaveAllOnDisk(char *szName);
 
-/* Rend la main au fil principal s'il a été suspendu par le fil de transition */
+/* Rend la main au fil principal s'il a été suspendu par le fil de transition
+ * EN: Yields back to the main thread if it was suspended by the transition thread */
 static void fn_vResumeMainThreadIfSuspended(void)
 {
     if (GAM_g_bMainThreadSuspended == 1) {
@@ -183,7 +202,10 @@ static void fn_vResumeMainThreadIfSuspended(void)
 
 /* 0x1a6540 — fil de la transition (ne rend jamais la main) : pendant un chargement, suspend le fil principal et
  * joue les trames du moteur (le perso principal garde sa matrice imposée), en cédant la main 3 ms entre deux ;
- * sinon écrit la sauvegarde demandée ; au repos, relance le fil principal et signale la transition chargée */
+ * sinon écrit la sauvegarde demandée ; au repos, relance le fil principal et signale la transition chargée
+ * EN: transition thread (never returns): during a load, suspends the main thread and
+ * plays the engine frames (the main character keeps its forced matrix), yielding 3 ms between two;
+ * otherwise writes the requested save; when idle, resumes the main thread and signals the transition loaded */
 void fn_vOneTrameThread(void *p_vParameter)
 {
     (void)p_vParameter;

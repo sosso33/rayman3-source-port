@@ -7,7 +7,7 @@ nom que le jeu appelle, et lire le bilan d'une édition de liens qui échoue.
 
 ## Lire
 
-* `README.md`, section « Code recompilé (`src/`) et banc différentiel », jusqu'à « Bancs » non compris : la
+* `docs/decompilation.md`, section « Code recompilé (`src/`) et banc différentiel », jusqu'à « Bancs » non compris : la
   règle du commentaire d'adresse, les règles de compilation, la lisibilité.
 * `docs/portage_natif.md`, section « Couche du portage » (`grep -n '^## Couche' docs/portage_natif.md`, puis
   `sed -n` sur une centaine de lignes) : ce que contient `port/`, couche par couche.
@@ -41,7 +41,7 @@ natif, traces) est sous `#ifdef R3_NATIVE` : le banc compile sans, le jeu natif 
 prouver qu'une modification native ne touche pas la version du banc.
 
 Les noms de fichiers en `_v7`, `_v11`, `_v16`, `_v22`… (74 fichiers) disent dans quelle **vague** de travail le
-code a été écrit (`README.md`, section « État ») : `src/main/main_v16.c` contient `WinMain`, écrit à la vague 16.
+code a été écrit (`docs/decompilation.md`, section « État ») : `src/main/main_v16.c` contient `WinMain`, écrit à la vague 16.
 Ce n'est pas une version du fichier : `main.c` et `main_v16.c` vivent ensemble, avec des fonctions différentes.
 
 ### `port/`, couche par couche
@@ -97,14 +97,15 @@ Casse ce lien exprès : dans `port/r3_services.c`, renomme la définition de `R3
 ```
 sed -i '' 's/^void R3_MemMove(void \*p_vDst/void R3_MemMove_essai(void *p_vDst/' port/r3_services.c
 git diff --stat
-R3_SOUND=sdl3 R3_BUILD_PASS=2 tools/native/build.sh $T/build
+tools/native/build.sh $T/build
 ```
 
 ```
  port/r3_services.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
-compilation : 0 échec(s) ; tailles 32 bits figées : 0
-39 alias
+compiled 318 files, 0 failure(s)
+link failed: /tmp/r3tuto/build/link.log
+  "_R3_MemMove", referenced from:
 1 symboles non définis : {'portage': 1}
 
 fonction (0) : 
@@ -122,7 +123,7 @@ fonctions du jeu non écrites, par famille :
 
 Trois choses à lire dans ce bilan :
 
-* `compilation : 0 échec(s)` : chaque fichier compile seul. Le défaut n'apparaît qu'à l'édition de liens ;
+* `0 failure(s)` : chaque fichier compile seul. Le défaut n'apparaît qu'à l'édition de liens ;
 * `portage (1) : R3_MemMove` : `tools/native/inventory.py` a **classé** le symbole manquant. Les catégories
   disent quoi faire : `globale` (une variable de l'original à définir), `fonction` (une fonction du jeu pas
   encore écrite en C), `système` (un import des bibliothèques du Mac que le portage doit fournir), `portage`
@@ -141,7 +142,7 @@ Le détail de l'éditeur de liens est dans `$T/build/link.log` : `"_R3_MemMove",
 fichiers objets qui l'appellent. Quand une modification fait apparaître une liste plus longue, commence par la
 catégorie, pas par le premier nom.
 
-C'est ici que `R3_BUILD_PASS=2` te protège : sans elle, une ligne `globale` dans ce bilan aurait déclenché la
+Avec `R3_REGEN=1`, une ligne `globale` dans ce bilan aurait déclenché la
 régénération des globales **dans l'arbre partagé**, puis une seconde construction.
 
 ## Défaire
@@ -149,14 +150,12 @@ régénération des globales **dans l'arbre partagé**, puis une seconde constru
 ```
 git checkout -- port/r3_services.c
 git status --short
-R3_SOUND=sdl3 R3_BUILD_PASS=2 tools/native/build.sh $T/build
+tools/native/build.sh $T/build
 ```
 
 ```
-compilation : 0 échec(s) ; tailles 32 bits figées : 0
-39 alias
-édition de liens réussie
-0 symboles non définis : {}
+compiled 318 files, 0 failure(s)
+linked: /tmp/r3tuto/build/r3 (arm64; render vulkan, sound sdl3, video ffmpeg)
 ```
 
 `git checkout -- fichier` ne convient que si le fichier ne contient rien d'autre de toi ; sinon, remets la ligne

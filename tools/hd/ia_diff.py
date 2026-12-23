@@ -11,6 +11,21 @@ leurs arguments) ou « autre retouche » (écart montré, noms des fonctions C d
 
   ia_diff.py                → build/hd/ia_diff.json et résumé (toutes les zones communes)
   ia_diff.py intro_10/intro_10
+
+EN: ia_diff.py: nature of the AI touch-ups of Rayman 3 HD compared with the Mac (measure 3 of the plan, §4.5).
+
+Behaviors (rules, reflexes, scheduler) matched by tools/hd/noms.py (models in offset order, HD names of the
+behaviors). Each tree is compared node by node, VALUES included:
+  - identifiers (keyword, condition, operator, function, procedure, meta-action, field): HD procedures ≥ 98
+    mapped back to the Mac numbering (−1); HD procedures 97, 877, 878 and HD function 451 marked "HD";
+  - integer and float constants, masks, colors, buttons, design variables: value kept;
+  - references (perso, action, behavior, text, sound…): addresses specific to each version, compared by kind.
+Classification of a differing behavior: "achievements only" (identical once the HD 877/878/97 calls and their
+arguments are removed) or "other touch-up" (difference shown, names of the game's C functions from the tables
+of src/ai/ai.c).
+
+  ia_diff.py                → build/hd/ia_diff.json and summary (all common areas)
+  ia_diff.py intro_10/intro_10
 """
 import collections, difflib, json, os, re, struct, sys
 
@@ -19,7 +34,8 @@ import noms  # noqa: E402
 import dbg  # noqa: E402
 
 # copie Xbox 360 (fichiers intacts ; la copie PS3 a la fin de chaque fichier abîmée)
-dbg.HD = os.environ.get('R3_HD_DATA', '/Volumes/Crucial_X8/decomp/rayman3/RaymanXBLA_Extracted/GAMEDATABIN')
+# EN: Xbox 360 copy (intact files; the PS3 copy has the end of each file damaged)
+dbg.HD = os.environ.get('R3_HD_DATA', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../RaymanXBLA_Extracted/GAMEDATABIN')))
 
 ROOT = noms.ROOT
 GENRE = {0: 'K', 1: 'C', 2: 'O', 3: 'F', 4: 'P', 5: 'M', 9: 'fld'}
@@ -32,7 +48,8 @@ PROC_HD = {97, 877, 878}
 
 
 def tables_ai():
-    """{genre: [nom de la fonction C par identifiant]} d'après les tables de src/ai/ai.c."""
+    """{genre: [nom de la fonction C par identifiant]} d'après les tables de src/ai/ai.c.
+    EN: {kind: [C function name per identifier]} from the tables of src/ai/ai.c."""
     src = open(os.path.join(ROOT, 'src', 'ai', 'ai.c')).read()
     out = {}
     for g, nom in (('C', 'Condition'), ('F', 'Function'), ('P', 'Procedure')):
@@ -45,7 +62,8 @@ TAB = tables_ai()
 
 
 def noeuds(z, tree):
-    """Nœuds (param, profondeur, type) de l'arbre pointé en tree (tdstTreeInterpret : tableau de nœuds en +0)."""
+    """Nœuds (param, profondeur, type) de l'arbre pointé en tree (tdstTreeInterpret : tableau de nœuds en +0).
+    EN: Nodes (param, depth, type) of the tree pointed to in tree (tdstTreeInterpret: node array at +0)."""
     if tree is None: return None
     n = z.p(tree)
     if n is None: return ('ext',)
@@ -78,7 +96,8 @@ def norm(nds, hd):
 
 
 def sans_succes(js):
-    """Retire les appels HD (procédures 97/877/878) et leurs arguments (nœuds plus profonds qui suivent)."""
+    """Retire les appels HD (procédures 97/877/878) et leurs arguments (nœuds plus profonds qui suivent).
+    EN: Removes the HD calls (procedures 97/877/878) and their arguments (deeper nodes that follow)."""
     out = []; skip = None
     for d, s in js:
         if skip is not None:
@@ -96,7 +115,8 @@ def lisible(s):
 
 
 def comports(z, m, taille, dec):
-    """[(décalage, ordonnanceur, [règles])] des comportements d'un modèle (règles puis réflexes)."""
+    """[(décalage, ordonnanceur, [règles])] des comportements d'un modèle (règles puis réflexes).
+    EN: [(offset, scheduler, [rules])] of the behaviors of a model (rules then reflexes)."""
     out = []
     for k in (0, 4):
         for c in noms.script_comports(z, z.p(m + k), taille):
@@ -123,7 +143,7 @@ def zone(rel):
             res['comportements'] += 1
             a = [norm(s1, True)] + [norm(x, True) for x in r1]
             b = [norm(s2, False)] + [norm(x, False) for x in r2]
-            for k, t in enumerate(a):           # appels de succès : arguments
+            for k, t in enumerate(a):           # appels de succès : arguments | EN: achievement calls: arguments
                 if not isinstance(t, list): continue
                 for j, (d, s) in enumerate(t):
                     if s.startswith('P:HD'):

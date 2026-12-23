@@ -1,14 +1,17 @@
 /*
  * ai_gli.c — fonctions de l'IA qui lisent l'état de l'affichage (GLI) : effets spéciaux demandés et disponibles,
  * propriétés d'un matériau visuel.
+ * EN: ai_gli.c — AI functions that read the display state (GLI): requested and available special effects,
+ * properties of a visual material.
  */
 #include "ai_interp.h"
 #include "../gli/gli.h"
 
-#define GLI_C_ulSFXLightReflection 0x1u       /* bits de ulSFXOptions / ulSFXCaps (supposés) */
+#define GLI_C_ulSFXLightReflection 0x1u       /* bits de ulSFXOptions / ulSFXCaps (supposés)
+                                               * EN: bits of ulSFXOptions / ulSFXCaps (assumed) */
 #define GLI_C_ulSFXWaterCircles 0x2u
 
-/* 0x38ee0 — ronds dans l'eau demandés et disponibles */
+/* 0x38ee0 — ronds dans l'eau demandés et disponibles | EN: ripples in water requested and available */
 tdstNodeInterpret *fn_p_st_SFX_GetWaterCirclesStatus(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                      tdstGetSetParam *p_stParam)
 {
@@ -24,7 +27,7 @@ tdstNodeInterpret *fn_p_st_SFX_GetWaterCirclesStatus(HIE_tdstSuperObject *hSO, t
     return p_stNode;
 }
 
-/* 0x38fb0 — reflets de lumière demandés et disponibles */
+/* 0x38fb0 — reflets de lumière demandés et disponibles | EN: light reflections requested and available */
 tdstNodeInterpret *fn_p_st_SFX_GetLightReflectionStatus(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                         tdstGetSetParam *p_stParam)
 {
@@ -40,7 +43,7 @@ tdstNodeInterpret *fn_p_st_SFX_GetLightReflectionStatus(HIE_tdstSuperObject *hSO
     return p_stNode;
 }
 
-/* ---- Matériau visuel ---- */
+/* ---- Matériau visuel ---- | EN: ---- Visual material ---- */
 
 #define AI_C_eFuncMatColor 98
 #define AI_C_eFuncMatSpecularColor 99
@@ -53,17 +56,22 @@ tdstNodeInterpret *fn_p_st_SFX_GetLightReflectionStatus(HIE_tdstSuperObject *hSO
 #define AI_C_eFuncMatNbAnimatedTextures 106
 
 void fn_vConvertColorToParam(GEO_tdstColor *p_stColor, tdstGetSetParam *p_stParam);
-/* vide dans cette version (blr seul) : la couleur et l'exposant ne sont pas écrits */
+/* vide dans cette version (blr seul) : la couleur et l'exposant ne sont pas écrits
+ * EN: empty in this version (blr only): the color and exponent are not written */
 void GLI_xGetMaterialSpecularCoef(GLI_tdstMaterial *p_stMat, ubiS32 *p_lExponent, GEO_tdstColor *p_stColor);
 
 /* 0x3ac80 — propriété du matériau visuel donné en argument (couleurs, défilement de la texture, textures animées) ;
- * 0 pour un matériau nul ou un identifiant inconnu */
+ * 0 pour un matériau nul ou un identifiant inconnu
+ * EN: property of the visual material given as argument (colors, texture scrolling, animated textures); 0 for a
+ * null material or an unknown identifier */
 tdstNodeInterpret *fn_p_stVisualMaterialFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                  tdstGetSetParam *p_stParam)
 {
     ubiS32 eFuncId = p_stNode[-1].lParam;
     GLI_tdstMaterial *hMaterial;
-    /* non initialisés dans l'original : GLI_xGetMaterialSpecularCoef ne les écrit pas (pile à zéro du banc) */
+    /* non initialisés dans l'original : GLI_xGetMaterialSpecularCoef ne les écrit pas (pile à zéro du banc)
+     * EN: uninitialized in the original: GLI_xGetMaterialSpecularCoef does not write them (test bench's zeroed
+     * stack) */
     GEO_tdstColor stColor = {0};
     ubiS32 lExponent = 0, lMode = 0;
     MTH_tdxReal xU = 0.0f, xV = 0.0f;

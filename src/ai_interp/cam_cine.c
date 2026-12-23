@@ -2,6 +2,10 @@
  * cam_cine.c — méta-actions de caméra « cinématique » de l'IA (CamCine…) : chaque image, la caméra se place, vise
  * ou tourne d'après les paramètres de l'action en cours, jusqu'à la fin de sa durée.
  * Paramètres de l'action : vecteurs 0 à 2, réel 2, entiers 3 (début) à 5 (durée).
+ *
+ * EN: cam_cine.c — AI "cinematic" camera meta-actions (CamCine…): each frame, the camera places itself, aims or
+ * rotates according to the parameters of the current action, until the end of its duration.
+ * Action parameters: vectors 0 to 2, float 2, integers 3 (start) to 5 (duration).
  */
 #include "ai_interp.h"
 #include "../cam/cam.h"
@@ -14,7 +18,7 @@ void fnv_TurnAWithB(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stA, MTH3D_tds
                     MTH3D_tdstVector *p_stAxis, MTH3D_tdstVector *p_stC, MTH_tdxReal xAngle, int lStart,
                     int lDuration);
 
-/* Rotation (angle, axe) : MTH_stRotation, src/mth/mth.h */
+/* Rotation (angle, axe) : MTH_stRotation, src/mth/mth.h | EN: Rotation (angle, axis): MTH_stRotation, src/mth/mth.h */
 
 MTH_tdxReal CAM_fn_xComputeRotation(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, MTH3D_tdstVector *p_stAxis);
 ubiU32 fn_ulDetermineUsefulDT(void);
@@ -23,14 +27,15 @@ MTH3D_tdstVector *MTH_p_stRotationMulVector(MTH_stRotation *p_stRotation, MTH3D_
 void fnv_MoveAToB(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB,
                   MTH3D_tdstVector *p_stCurrent, int lStart, int lDuration);
 
-/* Résultats d'une méta-action */
+/* Résultats d'une méta-action | EN: Results of a meta-action */
 #define AI_C_ucMetaActionContinue 1
 #define AI_C_ucMetaActionEnd 4
 
-/* Bits de tdstStandardGame.ulCustomBits */
-#define AI_C_ulCustomBitCineCamera 0x8000u   /* caméra pilotée par une action cinématique (supposé) */
+/* Bits de tdstStandardGame.ulCustomBits | EN: Bits of tdstStandardGame.ulCustomBits */
+#define AI_C_ulCustomBitCineCamera 0x8000u   /* caméra pilotée par une action cinématique (supposé)
+                                              * EN: camera driven by a cinematic action (assumed) */
 
-/* Indices des paramètres de l'action */
+/* Indices des paramètres de l'action | EN: Indices of the action's parameters */
 #define CINE_C_ucParamVertex0 0
 #define CINE_C_ucParamVertex1 1
 #define CINE_C_ucParamVertex2 2
@@ -39,7 +44,8 @@ void fnv_MoveAToB(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stA, MTH3D_tdstV
 #define CINE_C_ucParamDuration4 4
 #define CINE_C_ucParamDuration5 5
 
-/* La durée de l'action (lValue(ucStart) + lValue(ucDuration)) est-elle écoulée ? */
+/* La durée de l'action (lValue(ucStart) + lValue(ucDuration)) est-elle écoulée ?
+ * EN: Has the duration of the action (lValue(ucStart) + lValue(ucDuration)) elapsed? */
 static ubiU8 fn_bCineActionEnded(HIE_tdstSuperObject *hSO, ubiU8 ucStart, ubiU8 ucDuration)
 {
     ubiS32 lStart = fn_lGetActionParamlValue(ucStart, hSO);
@@ -48,7 +54,7 @@ static ubiU8 fn_bCineActionEnded(HIE_tdstSuperObject *hSO, ubiU8 ucStart, ubiU8 
     return !(GAM_g_stEngineStructure.ulCurrentTimerCount < (ubiU32)lEnd);
 }
 
-/* Fin de l'action : la caméra n'est plus pilotée */
+/* Fin de l'action : la caméra n'est plus pilotée | EN: End of the action: the camera is no longer driven */
 static ubiU8 fn_ucEndCineAction(HIE_tdstSuperObject *hSO)
 {
     M_hEngineObject(hSO)->h_StandardGame->ulCustomBits &=
@@ -70,7 +76,8 @@ static void fn_vCopyVector(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc)
     R3_CopyWord(&p_stDst->xZ, &p_stSrc->xZ);
 }
 
-/* Paramètre vecteur recopié composante par composante (le paramètre est recherché pour chacune) */
+/* Paramètre vecteur recopié composante par composante (le paramètre est recherché pour chacune)
+ * EN: Vector parameter copied component by component (the parameter is looked up for each one) */
 static void fn_vGetVertexParam(MTH3D_tdstVector *p_stDst, ubiU8 ucParam, HIE_tdstSuperObject *hSO)
 {
     R3_CopyWord(&p_stDst->xX, &fn_p_stGetActionParamp_stVertex(ucParam, hSO)->xX);
@@ -78,13 +85,15 @@ static void fn_vGetVertexParam(MTH3D_tdstVector *p_stDst, ubiU8 ucParam, HIE_tds
     R3_CopyWord(&p_stDst->xZ, &fn_p_stGetActionParamp_stVertex(ucParam, hSO)->xZ);
 }
 
-/* Position de la caméra (translation de sa matrice globale) */
+/* Position de la caméra (translation de sa matrice globale) | EN: Camera position (translation of its global matrix) */
 static MTH3D_tdstVector *fn_p_stCameraPosition(HIE_tdstSuperObject *hSO)
 {
     return (MTH3D_tdstVector *)&((MAT_tdstTransformation *)hSO->hGlobalMatrix)->stTransformMatrix.stCol_3;
 }
 
-/* 0x793d0 — caméra en A visant B : rien à faire jusqu'à la fin de la durée (début : entier 2, durée : entier 3) */
+/* 0x793d0 — caméra en A visant B : rien à faire jusqu'à la fin de la durée (début : entier 2, durée : entier 3)
+ * EN: camera at A aiming at B: nothing to do until the end of the duration (start: integer 2, duration:
+ * integer 3) */
 ubiU8 fn_ucCamCinePosATgtB(HIE_tdstSuperObject *hSO)
 {
     if (!fn_bCineActionEnded(hSO, 2, 3))
@@ -93,7 +102,9 @@ ubiU8 fn_ucCamCinePosATgtB(HIE_tdstSuperObject *hSO)
 }
 
 /* Rotation de la cible autour de la position (TgtV / TgtH) ; bVertical : axe de rotation = premier axe de la
- * caméra (sinon le troisième) */
+ * caméra (sinon le troisième)
+ * EN: Rotation of the target around the position (TgtV / TgtH); bVertical: rotation axis = first axis of the
+ * camera (otherwise the third) */
 static ubiU8 fn_ucTurnTarget(HIE_tdstSuperObject *hSO, ubiU8 bVertical)
 {
     MTH3D_tdstVector stPos, stTarget, stAxis, stUp;
@@ -119,7 +130,8 @@ static ubiU8 fn_ucTurnTarget(HIE_tdstSuperObject *hSO, ubiU8 bVertical)
     return AI_C_ucMetaActionContinue;
 }
 
-/* Rotation de la position autour de la cible (PosV / PosH) */
+/* Rotation de la position autour de la cible (PosV / PosH)
+ * EN: Rotation of the position around the target (PosV / PosH) */
 static ubiU8 fn_ucTurnPosition(HIE_tdstSuperObject *hSO, ubiU8 bVertical)
 {
     MTH3D_tdstVector stPos, stCamera, stAxis;
@@ -145,31 +157,36 @@ static ubiU8 fn_ucTurnPosition(HIE_tdstSuperObject *hSO, ubiU8 bVertical)
     return AI_C_ucMetaActionContinue;
 }
 
-/* 0x78a10 — la cible tourne autour de la caméra, verticalement */
+/* 0x78a10 — la cible tourne autour de la caméra, verticalement
+ * EN: the target rotates around the camera, vertically */
 ubiU8 fn_ucCamCinePosATgtBTurnTgtV(HIE_tdstSuperObject *hSO)
 {
     return fn_ucTurnTarget(hSO, 1);
 }
 
-/* 0x78c00 — la cible tourne autour de la caméra, horizontalement */
+/* 0x78c00 — la cible tourne autour de la caméra, horizontalement
+ * EN: the target rotates around the camera, horizontally */
 ubiU8 fn_ucCamCinePosATgtBTurnTgtH(HIE_tdstSuperObject *hSO)
 {
     return fn_ucTurnTarget(hSO, 0);
 }
 
-/* 0x78df0 — la caméra tourne autour de la cible, verticalement */
+/* 0x78df0 — la caméra tourne autour de la cible, verticalement
+ * EN: the camera rotates around the target, vertically */
 ubiU8 fn_ucCamCinePosATgtBTurnPosV(HIE_tdstSuperObject *hSO)
 {
     return fn_ucTurnPosition(hSO, 1);
 }
 
-/* 0x78fe0 — la caméra tourne autour de la cible, horizontalement */
+/* 0x78fe0 — la caméra tourne autour de la cible, horizontalement
+ * EN: the camera rotates around the target, horizontally */
 ubiU8 fn_ucCamCinePosATgtBTurnPosH(HIE_tdstSuperObject *hSO)
 {
     return fn_ucTurnPosition(hSO, 0);
 }
 
-/* 0x791d0 — caméra fixe en A, cible qui se déplace de B (vecteur 1) vers C (vecteur 2) */
+/* 0x791d0 — caméra fixe en A, cible qui se déplace de B (vecteur 1) vers C (vecteur 2)
+ * EN: camera fixed at A, target moving from B (vector 1) to C (vector 2) */
 ubiU8 fn_ucCamCinePosAMoveTgtBToC(HIE_tdstSuperObject *hSO)
 {
     MTH3D_tdstVector stTarget, stCurrent, stUp;
@@ -192,7 +209,8 @@ ubiU8 fn_ucCamCinePosAMoveTgtBToC(HIE_tdstSuperObject *hSO)
     return AI_C_ucMetaActionContinue;
 }
 
-/* 0x797e0 — caméra qui se déplace de A (vecteur 0) vers B (vecteur 1) en visant C (vecteur 2) */
+/* 0x797e0 — caméra qui se déplace de A (vecteur 0) vers B (vecteur 1) en visant C (vecteur 2)
+ * EN: camera moving from A (vector 0) to B (vector 1) while aiming at C (vector 2) */
 ubiU8 fn_ucCamCineMoveAToBTgtC(HIE_tdstSuperObject *hSO)
 {
     MTH3D_tdstVector stPos, stCamera;
@@ -216,7 +234,8 @@ ubiU8 fn_ucCamCineMoveAToBTgtC(HIE_tdstSuperObject *hSO)
     return AI_C_ucMetaActionContinue;
 }
 
-/* p_stDst = p_stA - p_stB (composantes calculées y, z, x comme l'original) */
+/* p_stDst = p_stA - p_stB (composantes calculées y, z, x comme l'original)
+ * EN: p_stDst = p_stA - p_stB (components computed y, z, x like the original) */
 static void fn_vSubVector(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
 {
     MTH_tdxReal xY = p_stA->xY - p_stB->xY;
@@ -230,7 +249,10 @@ static void fn_vSubVector(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stA, MT
 
 /* 0x79e90 — fait tourner A autour de B (axe p_stAxis) pendant l'action : l'angle total xAngle est réparti sur
  * lStart ms, avec rampes d'accélération et de décélération de lDuration ms, et multiplié par la durée de
- * l'image ; C donne la direction de référence (le résultat de CAM_fn_xComputeRotation n'est pas utilisé) */
+ * l'image ; C donne la direction de référence (le résultat de CAM_fn_xComputeRotation n'est pas utilisé)
+ * EN: rotates A around B (axis p_stAxis) during the action: the total angle xAngle is spread over lStart ms,
+ * with acceleration and deceleration ramps of lDuration ms, and multiplied by the frame duration; C gives
+ * the reference direction (the result of CAM_fn_xComputeRotation is not used) */
 void fnv_TurnAWithB(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB,
                     MTH3D_tdstVector *p_stAxis, MTH3D_tdstVector *p_stC, MTH_tdxReal xAngle, int lStart,
                     int lDuration)
@@ -266,22 +288,31 @@ void fnv_TurnAWithB(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stA, MTH3D_tds
     }
 }
 
-/* ---- Procédures d'initialisation des méta-actions de caméra cinématique ---- */
+/* ---- Procédures d'initialisation des méta-actions de caméra cinématique ----
+ * EN: ---- Initialization procedures of the cinematic camera meta-actions ---- */
 
 void fn_vSetActionParamlValue(ubiU8 ucParam, HIE_tdstSuperObject *hSO, ubiS32 lValue);
 void fn_vSetActionParamxValue(ubiU8 ucParam, HIE_tdstSuperObject *hSO, MTH_tdxReal xValue);
 
-/* Identifiants des procédures CamCine… (correspondance avec les méta-actions supposée d'après les paramètres) */
-#define CINE_C_eProcMove_5 5                 /* 5, 6 : déplacement de A vers B en visant C (MoveAToBTgtC) */
+/* Identifiants des procédures CamCine… (correspondance avec les méta-actions supposée d'après les paramètres)
+ * EN: Identifiers of the CamCine… procedures (mapping to the meta-actions assumed from the parameters) */
+#define CINE_C_eProcMove_5 5                 /* 5, 6 : déplacement de A vers B en visant C (MoveAToBTgtC)
+                                              * EN: 5, 6: movement from A to B while aiming at C (MoveAToBTgtC) */
 #define CINE_C_eProcMove_6 6
-#define CINE_C_eProcPosATgtB 7               /* position A, cible B, durée (PosATgtB) */
-#define CINE_C_eProcMoveTgt 8                /* cible qui va de B vers C (PosAMoveTgtBToC) : B recopiée en vecteur 0 */
-#define CINE_C_eProcTurn_9 9                 /* 9 à 12 : rotations (angle en réel 2) */
-#define CINE_C_eProcTurnTgt_10 10            /* 10, 12 : rotation de la cible, recopiée en vecteur 0 */
+#define CINE_C_eProcPosATgtB 7               /* position A, cible B, durée (PosATgtB)
+                                              * EN: position A, target B, duration (PosATgtB) */
+#define CINE_C_eProcMoveTgt 8                /* cible qui va de B vers C (PosAMoveTgtBToC) : B recopiée en vecteur 0
+                                              * EN: target going from B to C (PosAMoveTgtBToC): B copied into vector
+                                              * 0 */
+#define CINE_C_eProcTurn_9 9                 /* 9 à 12 : rotations (angle en réel 2)
+                                              * EN: 9 to 12: rotations (angle in float 2) */
+#define CINE_C_eProcTurnTgt_10 10            /* 10, 12 : rotation de la cible, recopiée en vecteur 0
+                                              * EN: 10, 12: rotation of the target, copied into vector 0 */
 #define CINE_C_eProcTurn_11 11
 #define CINE_C_eProcTurnTgt_12 12
 
-/* Argument évalué, converti en entier s'il est réel (troncature, fctiwz) */
+/* Argument évalué, converti en entier s'il est réel (troncature, fctiwz)
+ * EN: Evaluated argument, converted to integer if it is a float (truncation, fctiwz) */
 static ubiS32 fn_lParamToLong(tdstGetSetParam *p_stParam)
 {
     if (p_stParam->eType == AI_C_eGetSetTypeReal)
@@ -289,7 +320,8 @@ static ubiS32 fn_lParamToLong(tdstGetSetParam *p_stParam)
     return p_stParam->uParam.lValue;
 }
 
-/* Évalue le prochain argument et le range comme vecteur ucParam de l'action */
+/* Évalue le prochain argument et le range comme vecteur ucParam de l'action
+ * EN: Evaluates the next argument and stores it as vector ucParam of the action */
 static tdstNodeInterpret *fn_p_stEvalVertexParam(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                  tdstGetSetParam *p_stParam, ubiU8 ucParam)
 {
@@ -298,7 +330,8 @@ static tdstNodeInterpret *fn_p_stEvalVertexParam(HIE_tdstSuperObject *hSO, tdstN
     return p_stNode;
 }
 
-/* Évalue le prochain argument et le range comme entier ucParam de l'action */
+/* Évalue le prochain argument et le range comme entier ucParam de l'action
+ * EN: Evaluates the next argument and stores it as integer ucParam of the action */
 static tdstNodeInterpret *fn_p_stEvalLongParam(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                tdstGetSetParam *p_stParam, ubiU8 ucParam)
 {
@@ -309,7 +342,10 @@ static tdstNodeInterpret *fn_p_stEvalLongParam(HIE_tdstSuperObject *hSO, tdstNod
 
 /* 0x799e0 — initialise une méta-action de caméra cinématique : la caméra passe sous le contrôle de l'action,
  * les arguments sont rangés dans les paramètres de l'action (heure de début en dernier), puis la caméra est
- * placée sur sa position et sa cible de départ */
+ * placée sur sa position et sa cible de départ
+ * EN: initializes a cinematic camera meta-action: the camera comes under the control of the action, the
+ * arguments are stored in the action's parameters (start time last), then the camera is placed at its
+ * starting position and target */
 tdstNodeInterpret *fn_p_stCamCineInit(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     MTH3D_tdstVector stUp;

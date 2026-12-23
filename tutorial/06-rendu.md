@@ -81,7 +81,7 @@ au lieu de `return a1 * a2 * 2.0;`. Les nuanceurs sont compilés par `glslc` pen
 (`port/render/vulkan/build.sh`, sortie dans `$T/build/gen/`) : reconstruis.
 
 ```
-R3_SOUND=sdl3 R3_BUILD_PASS=2 tools/native/build.sh $T/build
+tools/native/build.sh $T/build
 ```
 
 ## Vérifier
@@ -145,7 +145,7 @@ Pour une comparaison au pixel près, il faut une scène fixe : un menu 2D (leço
 ```
 git checkout -- port/render/vulkan/r3_fixed.frag
 git status --short
-R3_SOUND=sdl3 R3_BUILD_PASS=2 tools/native/build.sh $T/build
+tools/native/build.sh $T/build
 mkdir -p $T/cap_ref
 R3_NATIVE_OUT=$T/build R3_USER_DIR=$T/user tools/native/run.sh 40 $T/l06r.log \
     R3_NO_VIDEO=1 R3_RENDER_CAPTURE=600 R3_RENDER_CAPTURE_DIR=$T/cap_ref

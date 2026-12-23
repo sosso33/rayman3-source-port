@@ -1,28 +1,35 @@
 /*
  * m2d_display.c — module M2D (menu 2D) : dessin de la page courante selon son type (DrawCurrentPage).
  * Pages particulières : m2d_pages.c ; page « classique », choix marche / arrêt et oui / non : m2d_menu.c.
+ * EN: m2d_display.c — M2D module (2D menu): drawing of the current page according to its type
+ * (DrawCurrentPage).
+ * Special pages: m2d_pages.c; "classic" page, on / off and yes / no choices: m2d_menu.c.
  */
 #include "../platform/r3_port.h"
 #include "m2d_pages.h"
 
-/* Types de page (tdstMenuPage.lPageType, rôles supposés d'après le dessin) */
-#define M2D_C_lPageTypeSave 0                 /* saisie du nom de la sauvegarde */
-#define M2D_C_lPageTypeLoad 1                 /* liste des sauvegardes */
+/* Types de page (tdstMenuPage.lPageType, rôles supposés d'après le dessin)
+ * EN: Page types (tdstMenuPage.lPageType, roles assumed from the drawing) */
+#define M2D_C_lPageTypeSave 0                 /* saisie du nom de la sauvegarde | EN: entry of the save name */
+#define M2D_C_lPageTypeLoad 1                 /* liste des sauvegardes | EN: list of saves */
 #define M2D_C_lPageTypeLevel 2
 #define M2D_C_lPageTypeKeys 5
-#define M2D_C_lPageTypeOnOff 6                /* page classique avec un choix marche / arrêt par ligne */
+#define M2D_C_lPageTypeOnOff 6                /* page classique avec un choix marche / arrêt par ligne
+                                               * EN: classic page with an on / off choice per line */
 #define M2D_C_lPageTypeAudio 8
 #define M2D_C_lPageTypeVideo 9
-#define M2D_C_lPageTypeList 10                /* liste défilante de lignes de texte */
+#define M2D_C_lPageTypeList 10                /* liste défilante de lignes de texte
+                                               * EN: scrolling list of text lines */
 #define M2D_C_lPageTypeArcade 12
 #define M2D_C_lPageTypeCinematics 13
 #define M2D_C_lPageTypeBonus 14
 #define M2D_C_lPageTypeAlbum 15
-#define M2D_C_lPageTypeEndCode 16             /* code de fin de partie */
-#define M2D_C_lPageTypeMessage 18             /* message seul (première ligne de la page) */
+#define M2D_C_lPageTypeEndCode 16             /* code de fin de partie | EN: end-of-game code */
+#define M2D_C_lPageTypeMessage 18             /* message seul (première ligne de la page)
+                                               * EN: message only (first line of the page) */
 #define M2D_C_lPageTypeMessage2 19
 #define M2D_C_lPageTypeMessage3 20
-#define M2D_C_lPageTypeQuestion 21            /* message et choix oui / non */
+#define M2D_C_lPageTypeQuestion 21            /* message et choix oui / non | EN: message and yes / no choice */
 #define M2D_C_lPageTypeMessage4 22
 #define M2D_C_lPageTypeMessage5 23
 #define M2D_C_lPageTypeQuestion2 24
@@ -52,23 +59,27 @@ void fn_vDrawCinematicPage(void);
 void fn_vDrawXTraPage(void);
 void fn_vDrawAlbumPage(void);
 
-/* ---- Liste des sauvegardes ------------------------------------------------------------------------------ */
+/* ---- Liste des sauvegardes ------------------------------------------------------------------------------
+ * EN: ---- List of saves ------------------------------------------------------------------------------------ */
 
 #define M2D_C_lTextSaveScore 59
 #define M2D_C_lTextSaveCages 60
 #define M2D_C_xSaveSelectionAlpha 128.0f
 #define M2D_C_ulSaveSelectionColor 0x8000AA88u
-#define M2D_C_xSaveSelectionLeft 25.0f         /* pour cent, de part et d'autre de M2D_g_xPagePos */
+#define M2D_C_xSaveSelectionLeft 25.0f         /* pour cent, de part et d'autre de M2D_g_xPagePos
+                                                * EN: percent, on either side of M2D_g_xPagePos */
 #define M2D_C_xSaveSelectionRight 23.0f
-#define M2D_C_ulSaveFirstTop 31                /* pour cent */
+#define M2D_C_ulSaveFirstTop 31                /* pour cent | EN: percent */
 #define M2D_C_ulSaveHeight 11
 #define M2D_C_ulSaveStep 18
-#define M2D_C_ulSaveFirstLineY 360             /* millièmes */
+#define M2D_C_ulSaveFirstLineY 360             /* millièmes | EN: thousandths */
 #define M2D_C_ulSaveSecondLineGap 50
 #define M2D_C_ulSaveLineStep 180
 
 /* Sauvegardes affichées (GAM_g_a_stSnapShotNames, fn_vInitLoadPage) : nom et date, puis score et cages ; la
- * sélectionnée sur un rectangle semi-transparent ; défilement */
+ * sélectionnée sur un rectangle semi-transparent ; défilement
+ * EN: Displayed saves (GAM_g_a_stSnapShotNames, fn_vInitLoadPage): name and date, then score and cages; the
+ * selected one on a semi-transparent rectangle; scrolling */
 static void M2D_fn_vDrawLoadPage(void)
 {
     ubiU32 ulEntry = M2D_g_a_stPages[M2D_g_lCurrentPage].ulFirstEntry;
@@ -107,22 +118,27 @@ static void M2D_fn_vDrawLoadPage(void)
     M2D_fn_vDrawScrollArrows();
 }
 
-/* ---- Code de fin de partie ------------------------------------------------------------------------------ */
+/* ---- Code de fin de partie ------------------------------------------------------------------------------
+ * EN: ---- End-of-game code --------------------------------------------------------------------------------- */
 
 #define M2D_C_lTextEndCode 50
-#define M2D_C_xEndCodeX 400.0f                 /* millièmes */
+#define M2D_C_xEndCodeX 400.0f                 /* millièmes | EN: thousandths */
 #define M2D_C_xEndCodeY 650.0f
 #define M2D_C_xEndCodeAlpha 187.0f
 #define M2D_C_ulEndCodeBackground 0xBB000000u
 
 /* Code de fin de partie (calculé d'après le score total et les cages ; les « - » remplacés par « | ») sur un
- * rectangle semi-transparent, sous son titre */
+ * rectangle semi-transparent, sous son titre
+ * EN: End-of-game code (computed from the total score and the cages; "-" replaced by "|") on a
+ * semi-transparent rectangle, under its title */
 static void M2D_fn_vDrawEndCodePage(void)
 {
     ubiU32 ulNbCages = fn_ulR3GetEnvNbCage(0);
     ubiU32 ulScore = fn_ulR3GetEnvScore(0);
     GLD_tdstViewportAttributes *p_stVpt;
-    char szCode[40];                          /* 20 octets dans l'original : un code de plus de 16 caractères y déborde */
+    char szCode[40];                          /* 20 octets dans l'original : un code de plus de 16 caractères y déborde
+                                               * EN: 20 bytes in the original: a code of more than 16 characters
+                                               * overflows it */
     ubiU32 i;
 
     fn_vEncodeKey((ubiU8 *)M2D_g_szEndCode, ulScore, ulNbCages, M2D_g_a4_ulEndCodeInfo[3]);
@@ -145,14 +161,17 @@ static void M2D_fn_vDrawEndCodePage(void)
                                  M2D_C_ulColorText);
 }
 
-/* ---- Autres pages -------------------------------------------------------------------------------------- */
+/* ---- Autres pages --------------------------------------------------------------------------------------
+ * EN: ---- Other pages --------------------------------------------------------------------------------------- */
 
-#define M2D_C_xOnOffX 230.0f                   /* millièmes, à partir de 10 × M2D_g_xPagePos */
-#define M2D_C_xFirstLineYTitle 400.0f          /* comme fn_vDrawClassicPage */
+#define M2D_C_xOnOffX 230.0f                   /* millièmes, à partir de 10 × M2D_g_xPagePos
+                                                * EN: thousandths, from 10 × M2D_g_xPagePos */
+#define M2D_C_xFirstLineYTitle 400.0f          /* comme fn_vDrawClassicPage | EN: like fn_vDrawClassicPage */
 #define M2D_C_xLineSpacing 110.0f
 #define M2D_C_xDoubleLineSpacing 140.0f
 
-/* Page classique, et en face de chaque ligne le choix marche / arrêt de sa valeur */
+/* Page classique, et en face de chaque ligne le choix marche / arrêt de sa valeur
+ * EN: Classic page, and facing each line the on / off choice of its value */
 static void M2D_fn_vDrawOnOffPage(void)
 {
     MTH_tdxReal xY = M2D_C_xFirstLineYTitle;
@@ -169,7 +188,7 @@ static void M2D_fn_vDrawOnOffPage(void)
     }
 }
 
-/* Message : la première ligne de la page, centrée */
+/* Message : la première ligne de la page, centrée | EN: Message: the first line of the page, centered */
 static void M2D_fn_vDrawMessage(void)
 {
     char szLine[512];
@@ -179,11 +198,13 @@ static void M2D_fn_vDrawMessage(void)
                                  M2D_C_xMessageY, 0.0f, M2D_C_ulColorText);
 }
 
-#define M2D_C_ulListFirstLineY 400             /* millièmes */
+#define M2D_C_ulListFirstLineY 400             /* millièmes | EN: thousandths */
 #define M2D_C_ulListLineSpacing 110
 
 /* Liste défilante : les lignes affichées de la page, la sélectionnée sur son fond ; abscisse arrondie à
- * l'entier */
+ * l'entier
+ * EN: Scrolling list: the displayed lines of the page, the selected one on its background; abscissa rounded to
+ * an integer */
 static void M2D_fn_vDrawListPage(void)
 {
     tdstMenuPage *p_stPage = &M2D_g_a_stPages[M2D_g_lCurrentPage];
@@ -208,7 +229,8 @@ static void M2D_fn_vDrawListPage(void)
     M2D_fn_vDrawScrollArrows();
 }
 
-/* 0x1c5390 — dessine la page courante selon son type (page classique par défaut) */
+/* 0x1c5390 — dessine la page courante selon son type (page classique par défaut)
+ * EN: draws the current page according to its type (classic page by default) */
 void DrawCurrentPage(void)
 {
     switch ((ubiU32)M2D_g_a_stPages[M2D_g_lCurrentPage].lPageType) {
@@ -267,36 +289,42 @@ void DrawCurrentPage(void)
     case M2D_C_lPageTypeRecap:
         fn_vDrawRecapPage();
         break;
-    default:                                  /* 3, 4, 7, 11, 17 et au-delà de 25 */
+    default:                                  /* 3, 4, 7, 11, 17 et au-delà de 25 | EN: 3, 4, 7, 11, 17 and above 25 */
         fn_vDrawClassicPage();
         break;
     }
 }
 
-/* ---- Titre de la page ---------------------------------------------------------------------------------- */
+/* ---- Titre de la page ----------------------------------------------------------------------------------
+ * EN: ---- Page title ---------------------------------------------------------------------------------------- */
 
 #define M2D_C_ulColorTitle 0xFFF8E0ACu
-#define M2D_C_xTitleBorder 3.0f                /* pour cent */
-#define M2D_C_xTitleTextY 100.0f               /* millièmes, à partir de 10 × M2D_g_xTitlePos */
+#define M2D_C_xTitleBorder 3.0f                /* pour cent | EN: percent */
+#define M2D_C_xTitleTextY 100.0f               /* millièmes, à partir de 10 × M2D_g_xTitlePos
+                                                * EN: thousandths, from 10 × M2D_g_xTitlePos */
 #define M2D_C_xTitleLine2Y 160.0f
-#define M2D_C_lTitleBoxX 35                    /* pour cent ; titre de deux lignes */
+#define M2D_C_lTitleBoxX 35                    /* pour cent ; titre de deux lignes | EN: percent; two-line title */
 #define M2D_C_lTitleBoxLine2X 40
-#define M2D_C_lTitleBoxX1Line 37               /* titre d'une ligne */
+#define M2D_C_lTitleBoxX1Line 37               /* titre d'une ligne | EN: one-line title */
 #define M2D_C_xTitleBoxY 10.0f
 #define M2D_C_xTitleBoxLine2Y 16.0f
-#define M2D_C_lTitleMargin 13                  /* largeur ajoutée avant la moitié */
-#define M2D_C_lTitleFrameCenterLeft 35         /* le cadre va de 35 - moitié à 43 + moitié */
+#define M2D_C_lTitleMargin 13                  /* largeur ajoutée avant la moitié | EN: width added before halving */
+#define M2D_C_lTitleFrameCenterLeft 35         /* le cadre va de 35 - moitié à 43 + moitié
+                                                * EN: the frame goes from 35 - half to 43 + half */
 #define M2D_C_lTitleFrameCenterRight 43
 #define M2D_C_lTitleBottomMargin 4
-#define M2D_C_lTitleTextX 390                  /* millièmes, moins dix fois la moitié */
+#define M2D_C_lTitleTextX 390                  /* millièmes, moins dix fois la moitié
+                                                * EN: thousandths, minus ten times the half */
 #define M2D_C_lTitleLine2X 490
-#define M2D_C_lTitleIconLeft 29                /* icône : de 29 + moitié à 39 + moitié */
+#define M2D_C_lTitleIconLeft 29                /* icône : de 29 + moitié à 39 + moitié
+                                                * EN: icon: from 29 + half to 39 + half */
 #define M2D_C_lTitleIconRight 39
 #define M2D_C_xTitleIconHeight 13.0f
 
 extern MTH_tdxReal M2D_g_xTitlePos;
 
-/* Cadre du titre : de 35 - lHalfWidth à 43 + lHalfWidth, du haut M2D_g_xTitlePos au bas lBottom + 4 */
+/* Cadre du titre : de 35 - lHalfWidth à 43 + lHalfWidth, du haut M2D_g_xTitlePos au bas lBottom + 4
+ * EN: Title frame: from 35 - lHalfWidth to 43 + lHalfWidth, from top M2D_g_xTitlePos to bottom lBottom + 4 */
 static void M2D_fn_vDrawTitleFrame(ubiS32 lHalfWidth, ubiS32 lBottom)
 {
     MTH_tdxReal xTop = M2D_g_xTitlePos;
@@ -309,7 +337,9 @@ static void M2D_fn_vDrawTitleFrame(ubiS32 lHalfWidth, ubiS32 lBottom)
 }
 
 /* 0x1c4a00 — titre de la page courante (une ligne, ou deux séparées par « \l ») dans un cadre ajusté à sa
- * largeur, et l'icône de la page à sa droite */
+ * largeur, et l'icône de la page à sa droite
+ * EN: title of the current page (one line, or two separated by "\l") in a frame fitted to its
+ * width, and the page icon to its right */
 void DrawTitle(void)
 {
     char szLine1[52], szLine2[52];
@@ -336,9 +366,10 @@ void DrawTitle(void)
         else
             lHalfWidth = (lRight2 - lLeft2 + M2D_C_lTitleMargin) / 2;
         if (lLeft1 > lLeft2)
-            lLeft1 = lLeft2;                  /* sans effet (sic) */
+            lLeft1 = lLeft2;                  /* sans effet (sic) | EN: no effect (sic) */
         M2D_fn_vDrawTitleFrame(lHalfWidth, lBottom2);
-        szLine1[2] = 'l';                     /* « \jc » devient « \jl » : aligné à gauche */
+        szLine1[2] = 'l';                     /* « \jc » devient « \jl » : aligné à gauche
+                                               * EN: "\jc" becomes "\jl": left-aligned */
         szLine2[2] = 'l';
         TXT_vAfficheSimpleWithShadow(TXT_g_p_stCurrentViewport, szLine1,
                                      (MTH_tdxReal)(M2D_C_lTitleTextX - lHalfWidth * 10),
@@ -366,26 +397,33 @@ void DrawTitle(void)
                                            M2D_C_xTitleIconHeight + M2D_g_xTitlePos, 0.0f, 1.0f, 0.0f, 1.0f, p_stIcon);
 }
 
-/* ---- Affichage du menu (chaque trame) -------------------------------------------------------------------- */
+/* ---- Affichage du menu (chaque trame) --------------------------------------------------------------------
+ * EN: ---- Menu display (every frame) ------------------------------------------------------------------------ */
 
-/* États de l'animation des pages (M2D_g_lPageAnimState) */
+/* États de l'animation des pages (M2D_g_lPageAnimState) | EN: States of the page animation (M2D_g_lPageAnimState) */
 #define M2D_C_lPageAnimNone 0
-#define M2D_C_lPageAnimEnd 2                   /* sortie de la page (fn_vAnimeEndPage) */
-#define M2D_C_lPageAnimBegin 3                 /* entrée de la page (fn_vAnimeBeginPage) */
-#define M2D_C_lPageAnimZoom 4                  /* agrandissement de la médaille (supposé) */
-#define M2D_C_lPageAnimShake 5                 /* tremblement de l'écran */
-#define M2D_C_lPageAnimQuit 6                  /* confirmation de la sortie (texte anglais en dur) */
+#define M2D_C_lPageAnimEnd 2                   /* sortie de la page (fn_vAnimeEndPage)
+                                                * EN: page exit (fn_vAnimeEndPage) */
+#define M2D_C_lPageAnimBegin 3                 /* entrée de la page (fn_vAnimeBeginPage)
+                                                * EN: page entry (fn_vAnimeBeginPage) */
+#define M2D_C_lPageAnimZoom 4                  /* agrandissement de la médaille (supposé)
+                                                * EN: medal enlargement (assumed) */
+#define M2D_C_lPageAnimShake 5                 /* tremblement de l'écran | EN: screen shake */
+#define M2D_C_lPageAnimQuit 6                  /* confirmation de la sortie (texte anglais en dur)
+                                                * EN: exit confirmation (hard-coded English text) */
 #define M2D_C_lPageAnimAreYouSure 7
-#define M2D_C_lPageAnimMessage 8               /* message et « valider » */
+#define M2D_C_lPageAnimMessage 8               /* message et « valider » | EN: message and "confirm" */
 
 #define M2D_C_lTextOk 58
-#define M2D_C_lTextScrollFirst 119             /* textes défilants, un par fond tiré au hasard */
+#define M2D_C_lTextScrollFirst 119             /* textes défilants, un par fond tiré au hasard
+                                                * EN: scrolling texts, one per randomly drawn background */
 #define M2D_C_ulColorBlack 0xFF000000u
 #define M2D_C_lZoomSteps 5
 #define M2D_C_xShakeAmplitudeStart 5.0f
 #define M2D_C_xShakeAmplitudeMin 0.5f
 #define M2D_C_xShakeDamping 0.5f
-#define M2D_C_lTextureOpBackground 2           /* GLI_Material_fn_lSetTextureOp (supposé) */
+#define M2D_C_lTextureOpBackground 2           /* GLI_Material_fn_lSetTextureOp (supposé)
+                                                * EN: GLI_Material_fn_lSetTextureOp (assumed) */
 #define M2D_C_lTextureOpForeground 3
 
 extern struct GLI_tdstMaterial_ *M2D_g_p_stBackgroundMaterial;
@@ -420,7 +458,9 @@ void GLI_vDraw2DSpriteAndRotateWithPercentAndUVs(GLD_tdstViewportAttributes *p_s
                                                  float xAngle, struct GLI_tdstMaterial_ *p_stMaterial);
 
 /* Sprite d'une page de niveau, de demi-taille 6 × M2D_g_a3_xAlbumAnim[2] autour de (M2D_g_a3_xAlbumAnim[0], [1]) :
- * médaille si le score de l'environnement dépasse son seuil, sinon son emplacement vide (supposé) */
+ * médaille si le score de l'environnement dépasse son seuil, sinon son emplacement vide (supposé)
+ * EN: Sprite of a level page, of half-size 6 × M2D_g_a3_xAlbumAnim[2] around (M2D_g_a3_xAlbumAnim[0], [1]):
+ * medal if the environment's score exceeds its threshold, otherwise its empty slot (assumed) */
 static void M2D_fn_vDrawLevelMedal(void)
 {
     MTH_tdxReal xHalf;
@@ -440,7 +480,7 @@ static void M2D_fn_vDrawLevelMedal(void)
     }
 }
 
-/* Fond (ou premier plan) plein écran du menu */
+/* Fond (ou premier plan) plein écran du menu | EN: Full-screen background (or foreground) of the menu */
 static void M2D_fn_vDrawBackground(ubiS32 lTextureOp)
 {
     GLI_Material_fn_lSetTextureOp(M2D_g_p_stBackgroundMaterial, 0, lTextureOp);
@@ -450,7 +490,9 @@ static void M2D_fn_vDrawBackground(ubiS32 lTextureOp)
 }
 
 /* Animation de la page : entrée, sortie, agrandissement de la médaille puis tremblement de l'écran (décalage de la
- * fenêtre de rendu, amplitude divisée par deux et sens inversé à chaque trame) */
+ * fenêtre de rendu, amplitude divisée par deux et sens inversé à chaque trame)
+ * EN: Page animation: entry, exit, medal enlargement then screen shake (offset of the
+ * render window, amplitude halved and direction reversed every frame) */
 static void M2D_fn_vAnimatePage(void)
 {
     switch (M2D_g_lPageAnimState) {
@@ -496,7 +538,10 @@ static void M2D_fn_vAnimatePage(void)
 }
 
 /* Message (M2D_g_szMessageText) sur un fond semi-transparent ajusté, et « valider » sélectionné ; même mise en page
- * que fn_vDrawAreYouSurePage */
+ * que fn_vDrawAreYouSurePage
+ * EN: Message (M2D_g_szMessageText) on a fitted semi-transparent background, and "confirm" selected; same
+ * layout
+ * as fn_vDrawAreYouSurePage */
 static void M2D_fn_vDrawMessageBox(void)
 {
     MTH_tdxReal xWidth, xHeight, xHalfWidth, xRight, xLeft, xBottom, xY;
@@ -526,7 +571,7 @@ static void M2D_fn_vDrawMessageBox(void)
     M2D_fn_vDrawSelectedText(szLine, 400.0f, xY);
 }
 
-/* Voyants du menu (sprites du fond de sélection) */
+/* Voyants du menu (sprites du fond de sélection) | EN: Menu indicator lights (sprites of the selection background) */
 static void M2D_fn_vDrawIndicator(MTH_tdxReal xX1, MTH_tdxReal xY1, MTH_tdxReal xX2, MTH_tdxReal xY2, MTH_tdxReal xU1,
                                   MTH_tdxReal xU2, MTH_tdxReal xV1, MTH_tdxReal xV2)
 {
@@ -537,7 +582,12 @@ static void M2D_fn_vDrawIndicator(MTH_tdxReal xX1, MTH_tdxReal xY1, MTH_tdxReal 
 /* 0x1c3ea0 — une trame du menu 2D dans la fenêtre p_stVpt : entrées (fn_vManageMenu2D), fond, animation, page
  * courante, boîtes de confirmation ou de message, médaille d'une page de niveau, titre, texte défilant, premier
  * plan, voyants, informations générales et décors tournants ; la page du récapitulatif est sur fond noir, sans le
- * reste */
+ * reste
+ * EN: one frame of the 2D menu in window p_stVpt: inputs (fn_vManageMenu2D), background, animation, current
+ * page, confirmation or message boxes, medal of a level page, title, scrolling text, foreground,
+ * indicator lights, general information and rotating decorations; the summary page is on a black
+ * background,
+ * without the rest */
 void fn_vDisplayInGameMenu2D(GLD_tdstViewportAttributes *p_stVpt)
 {
     TXT_g_p_stCurrentViewport = p_stVpt;

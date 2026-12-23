@@ -1,6 +1,8 @@
 /*
  * ago.c — module AGO : particules, triangles du monde et éléments 2D (images, icônes, jauges).
  * Globales : src/ago/globals.tsv. Structures : ago.h.
+ * EN: ago.c — AGO module: particles, world triangles and 2D elements (images, icons, gauges).
+ * Globals: src/ago/globals.tsv. Structures: ago.h.
  */
 #include "ago.h"
 #include <stdint.h>
@@ -13,7 +15,8 @@ extern AGO_tdstBitmap AGO_g_a_stBitmaps[];
 extern AGO_tdstGauge AGO_g_a_stGauges[];
 extern AGO_tdstIcon AGO_g_a_stIcons[];
 extern ubiS8 AGO_g_bUseCustomIconUVs;
-extern MTH_tdxReal AGO_g_a2_xIconUV1[3];   /* (le 3e réel n'est écrit que par AGO_vAddParticle, type 50) */
+extern MTH_tdxReal AGO_g_a2_xIconUV1[3];   /* (le 3e réel n'est écrit que par AGO_vAddParticle, type 50)
+                                            * EN: (the 3rd float is only written by AGO_vAddParticle, type 50) */
 extern MTH_tdxReal AGO_g_a2_xIconUV2[3];
 extern ubiU8 AGO_g_ucCurrentViewportId;
 extern ubiU32 AGO_g_bDisplaying2D;
@@ -35,16 +38,18 @@ extern ubiU32 AGO_g_ulUnknown21604;
 extern ubiU8 AGO_g_bKeepBitmapSurfaces;
 extern ubiU32 AGO_g_bUnknownae38;
 
-/* Numéro de fenêtre rangé dans un élément 2D : 0 (toutes ?) devient 255, sinon numéro - 1 */
+/* Numéro de fenêtre rangé dans un élément 2D : 0 (toutes ?) devient 255, sinon numéro - 1
+ * EN: Window number stored in a 2D element: 0 (all?) becomes 255, otherwise number - 1 */
 static ubiU8 AGO_fn_ucViewportCode(int iViewport)
 {
     return iViewport != 0 ? (ubiU8)(iViewport - 1) : AGO_C_ucAllViewports;
 }
 
-extern MTH_tdxReal AGO_g_xType21Phase;   /* zone du TOC */
+extern MTH_tdxReal AGO_g_xType21Phase;   /* zone du TOC | EN: TOC area */
 extern MTH_tdxReal AGO_g_xNextType28Time;
 
-/* 0x180a0 : retire les particules marquées mortes en tassant le tableau (ordre conservé) */
+/* 0x180a0 : retire les particules marquées mortes en tassant le tableau (ordre conservé)
+ * EN: removes particles marked dead by compacting the array (order preserved) */
 void AGO_vDestroyAllParts(void)
 {
     ubiU32 ulNbParts = AGO_g_ulNbParts;
@@ -63,7 +68,8 @@ void AGO_vDestroyAllParts(void)
             continue;
         }
         if (p_stSrc != p_stDst) {
-            /* copie mot à mot (l'original copie par lwz/lfs/lfd, sans interprétation des valeurs) */
+            /* copie mot à mot (l'original copie par lwz/lfs/lfd, sans interprétation des valeurs)
+             * EN: word-by-word copy (the original copies with lwz/lfs/lfd, without interpreting the values) */
             for (w = 0; w < sizeof(AGO_tdstPart) / 4; w++)
                 R3_CopyWord((ubiU32 *)p_stDst + w, (ubiU32 *)p_stSrc + w);
         }
@@ -72,7 +78,8 @@ void AGO_vDestroyAllParts(void)
     AGO_g_ulNbParts -= ulNbRemoved;
 }
 
-/* 0xae90 : pour les démos, tue les particules de type 17 puis les retire */
+/* 0xae90 : pour les démos, tue les particules de type 17 puis les retire
+ * EN: for demos, kills type 17 particles then removes them */
 void AGO_vClearUnwanted110AGOsForDemos(void)
 {
     AGO_tdstPart *p_stPart = AGO_g_a_stParts;
@@ -87,13 +94,15 @@ void AGO_vClearUnwanted110AGOsForDemos(void)
     AGO_vDestroyAllParts();
 }
 
-/* Coordonnée en pixels : pourcentage de la taille de la fenêtre + origine */
+/* Coordonnée en pixels : pourcentage de la taille de la fenêtre + origine
+ * EN: Coordinate in pixels: percentage of the window size + origin */
 static ubiU32 AGO_fn_ulPercentToPixel(float xSize, float xPercent, float xOrigin)
 {
     return (ubiU32)R3_FloatToS32(R3_FMA(xSize, xPercent / AGO_C_xPercentScale, xOrigin));
 }
 
-/* 0x176a0 : copie dans le tampon arrière les images de la fenêtre courante (de la 20e à la 1re) */
+/* 0x176a0 : copie dans le tampon arrière les images de la fenêtre courante (de la 20e à la 1re)
+ * EN: copies into the back buffer the images of the current window (from the 20th to the 1st) */
 void AGO_fn_vDisplayBitmaps(GLD_tdstViewportAttributes *p_stVpt)
 {
     GLD_tdstViewportAttributes *p_stView = p_stVpt;
@@ -119,7 +128,8 @@ void AGO_fn_vDisplayBitmaps(GLD_tdstViewportAttributes *p_stVpt)
     }
 }
 
-/* 0x17880 : affiche icônes, jauges (partie pleine puis partie vide) et textes */
+/* 0x17880 : affiche icônes, jauges (partie pleine puis partie vide) et textes
+ * EN: displays icons, gauges (full part then empty part) and texts */
 void AGO_vDisplayGAUGES(GLD_tdstViewportAttributes *p_stVpt)
 {
     AGO_g_bDisplaying2D = 1;
@@ -139,7 +149,7 @@ void AGO_vDisplayGAUGES(GLD_tdstViewportAttributes *p_stVpt)
             xY2 = p_stGauge->xY2;
             xY1 = p_stGauge->xY1;
             if (xX2 - xX1 > xY2 - xY1) {
-                /* jauge horizontale : remplie de gauche à droite */
+                /* jauge horizontale : remplie de gauche à droite | EN: horizontal gauge: filled from left to right */
                 xLimit = xX1 + ((xX2 - xX1) * p_stGauge->xPercent) / AGO_C_xPercentScale;
                 GLI_vSetGlobalAlpha((float)p_stGauge->lAlpha);
                 GLI_vDraw2DSpriteWithPercent(p_stVpt, p_stGauge->xX1, p_stGauge->xY1, xLimit, p_stGauge->xY2,
@@ -148,7 +158,7 @@ void AGO_vDisplayGAUGES(GLD_tdstViewportAttributes *p_stVpt)
                     GLI_vDraw2DSpriteWithPercent(p_stVpt, xLimit, p_stGauge->xY1, p_stGauge->xX2, p_stGauge->xY2,
                                                  p_stGauge->p_stEmptyMaterial);
             } else {
-                /* jauge verticale : remplie de bas en haut */
+                /* jauge verticale : remplie de bas en haut | EN: vertical gauge: filled from bottom to top */
                 xLimit = xY2 - ((xY2 - xY1) * p_stGauge->xPercent) / AGO_C_xPercentScale;
                 GLI_vSetGlobalAlpha((float)p_stGauge->lAlpha);
                 GLI_vDraw2DSpriteWithPercent(p_stVpt, p_stGauge->xX1, xLimit, p_stGauge->xX2, p_stGauge->xY2,
@@ -163,7 +173,7 @@ void AGO_vDisplayGAUGES(GLD_tdstViewportAttributes *p_stVpt)
     AGO_g_bDisplaying2D = 0;
 }
 
-/* 0x17c10 : définit une image (l'ancienne surface est libérée) */
+/* 0x17c10 : définit une image (l'ancienne surface est libérée) | EN: defines an image (the old surface is freed) */
 void AGO_fn_vSetBitmap(int iViewport, int iIndex, float *p_xPosition, float *p_xSize, void *p_vSurface,
                        ubiU32 ulParam1, ubiU32 ulParam2)
 {
@@ -181,7 +191,8 @@ void AGO_fn_vSetBitmap(int iViewport, int iIndex, float *p_xPosition, float *p_x
     p_stBmp->ucViewport = AGO_fn_ucViewportCode(iViewport);
 }
 
-/* 0x17ed0 : définit une icône (UV imposées une fois par AGO_g_bUseCustomIconUVs, sinon toute la texture) */
+/* 0x17ed0 : définit une icône (UV imposées une fois par AGO_g_bUseCustomIconUVs, sinon toute la texture)
+ * EN: defines an icon (UVs imposed once by AGO_g_bUseCustomIconUVs, otherwise the whole texture) */
 void AGO_vSetIcon(int iViewport, int iIndex, float *p_xPos1, float *p_xPos2, float xAlpha, void *p_vMaterial)
 {
     AGO_tdstIcon *p_stIcon = &AGO_g_a_stIcons[iIndex];
@@ -214,7 +225,7 @@ void AGO_vSetIcon(int iViewport, int iIndex, float *p_xPos1, float *p_xPos2, flo
     p_stIcon->ucViewport = AGO_fn_ucViewportCode(iViewport);
 }
 
-/* 0x18000 : définit une jauge */
+/* 0x18000 : définit une jauge | EN: defines a gauge */
 void AGO_vSetGauge(ubiS32 lViewport, ubiS32 lIndex, float *p_xPos1, float *p_xPos2, float xPercent, float xAlpha,
                    void *p_vEmptyMaterial, void *p_vFullMaterial)
 {
@@ -233,7 +244,10 @@ void AGO_vSetGauge(ubiS32 lViewport, ubiS32 lIndex, float *p_xPos1, float *p_xPo
 
 /* 0x189e0 : particule à recycler (la plus ancienne), ou -1.
  * Fidélité : dans la seconde boucle, l'index courant j est comparé aux champs de l'élément j - 1 (le pointeur
- * n'avance qu'en fin de tour) ; une particule morte en j - 1 fait renvoyer j. */
+ * n'avance qu'en fin de tour) ; une particule morte en j - 1 fait renvoyer j.
+ * EN: particle to recycle (the oldest), or -1.
+ * Fidelity: in the second loop, the current index j is compared to the fields of element j - 1 (the pointer
+ * only advances at the end of the iteration); a dead particle at j - 1 makes it return j. */
 ubiU32 AGO_ulGetElderOne(void)
 {
     AGO_tdstPart *p_stPart = AGO_g_a_stParts;
@@ -264,7 +278,8 @@ ubiU32 AGO_ulGetElderOne(void)
     return ulBest;
 }
 
-/* 0x18ac0 : remise à zéro de tout le module (particules, éléments 2D, AGO2, AGO3) */
+/* 0x18ac0 : remise à zéro de tout le module (particules, éléments 2D, AGO2, AGO3)
+ * EN: reset of the whole module (particles, 2D elements, AGO2, AGO3) */
 void AGO_vInit(void)
 {
     int i;
@@ -308,7 +323,10 @@ void AGO_vInit(void)
 }
 
 /* 0x18d20 : position (translation de la matrice globale) du premier personnage principal.
- * Fonction sans résultat dans l'original, mais elle laisse la matrice dans r3, que le banc compare : on la rend. */
+ * Fonction sans résultat dans l'original, mais elle laisse la matrice dans r3, que le banc compare : on la rend.
+ * EN: position (translation of the global matrix) of the first main character.
+ * Function with no result in the original, but it leaves the matrix in r3, which the test bench compares: it is
+ * returned. */
 MAT_tdstTransformation *AGO_GetMainCharacterPosition(MTH3D_tdstVector *p_stPosition)
 {
     HIE_tdstSuperObject *hChar = MC_fn_hGetCharacterInMainCharacterNode(MC_fn_hGetFirstMainCharNode());
@@ -322,6 +340,9 @@ MAT_tdstTransformation *AGO_GetMainCharacterPosition(MTH3D_tdstVector *p_stPosit
 
 /* ===================================================================================================== *
  * Repères orthonormés autour d'un vecteur (lot jeu)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Orthonormal bases around a vector (game batch)
  * ===================================================================================================== */
 #include "../platform/r3_port.h"
 
@@ -330,7 +351,9 @@ void AGO_Define_OrthogonalVectorsV1Flat(MTH3D_tdstVector *p_stV1, MTH3D_tdstVect
 void AGO_Define_OrthogonalVectors(MTH3D_tdstVector *p_stV1, MTH3D_tdstVector *p_stV2, MTH3D_tdstVector *p_stV3);
 
 /* V2 = (xA, xB, xC) normé (norme au carré xNorm2), V3 = V1 ^ V2 (V1 relu à chaque composante, comme
- * l'original : V3 peut être V1) */
+ * l'original : V3 peut être V1)
+ * EN: V2 = (xA, xB, xC) normalized (squared norm xNorm2), V3 = V1 ^ V2 (V1 reread at each component, like
+ * the original: V3 may be V1) */
 static void AGO_fn_vFinishOrthogonalVectors(MTH3D_tdstVector *p_stV1, MTH3D_tdstVector *p_stV2,
                                             MTH3D_tdstVector *p_stV3, MTH_tdxReal xA, MTH_tdxReal xB,
                                             MTH_tdxReal xC, MTH_tdxReal xNorm2)
@@ -348,7 +371,8 @@ static void AGO_fn_vFinishOrthogonalVectors(MTH3D_tdstVector *p_stV1, MTH3D_tdst
     p_stV2->xZ = xC;
 }
 
-/* 0xb390 — V2 horizontal (perpendiculaire à V1 dans le plan XY), V3 = V1 ^ V2 */
+/* 0xb390 — V2 horizontal (perpendiculaire à V1 dans le plan XY), V3 = V1 ^ V2
+ * EN: horizontal V2 (perpendicular to V1 in the XY plane), V3 = V1 ^ V2 */
 void AGO_Define_OrthogonalVectorsV1Flat(MTH3D_tdstVector *p_stV1, MTH3D_tdstVector *p_stV2,
                                         MTH3D_tdstVector *p_stV3)
 {
@@ -359,7 +383,8 @@ void AGO_Define_OrthogonalVectorsV1Flat(MTH3D_tdstVector *p_stV1, MTH3D_tdstVect
                                     0.0f + R3_FMA(xMinusY, xMinusY, xX * xX));
 }
 
-/* 0xb4f0 — V2 perpendiculaire à V1, choisi parmi (-y, x, 0), (0, -z, y), (-z, 0, x) : le plus long */
+/* 0xb4f0 — V2 perpendiculaire à V1, choisi parmi (-y, x, 0), (0, -z, y), (-z, 0, x) : le plus long
+ * EN: V2 perpendicular to V1, chosen among (-y, x, 0), (0, -z, y), (-z, 0, x): the longest */
 void AGO_Define_OrthogonalVectors(MTH3D_tdstVector *p_stV1, MTH3D_tdstVector *p_stV2, MTH3D_tdstVector *p_stV3)
 {
     MTH_tdxReal xX = p_stV1->xX;
@@ -391,6 +416,9 @@ void AGO_Define_OrthogonalVectors(MTH3D_tdstVector *p_stV1, MTH3D_tdstVector *p_
 
 /* ===================================================================================================== *
  * Vague 5 : icônes posées par le code (hors IA) et leur affichage
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Wave 5: icons set by code (outside AI) and their display
  * ===================================================================================================== */
 
 #define AGO_C_ulLastIcon (AGO_C_ulNbIcons - 1)
@@ -410,7 +438,8 @@ void GAM_fn_vClipFixObject(GLD_tdstViewportAttributes *p_stVpt);
 void GAM_fn_vResetClipFixObject(GLD_tdstViewportAttributes *p_stVpt);
 void AGO3_DisplayDigitalScore(GLD_tdstViewportAttributes *p_stVpt);
 
-/* Partie commune d'AddIcone et AddIconeWithUVs : position, matériau, opacité, toutes fenêtres ; éteinte si y2 < 0 */
+/* Partie commune d'AddIcone et AddIconeWithUVs : position, matériau, opacité, toutes fenêtres ; éteinte si y2 < 0
+ * EN: Common part of AddIcone and AddIconeWithUVs: position, material, opacity, all windows; off if y2 < 0 */
 static AGO_tdstIcon *AGO_fn_p_stPlaceIcon(float *p_xPos1, float *p_xPos2, float xIndex, void *p_vMaterial)
 {
     AGO_tdstIcon *p_stIcon = &AGO_g_a_stIcons[R3_FloatToS32(xIndex)];
@@ -432,7 +461,9 @@ static void AGO_fn_vFinishIcon(AGO_tdstIcon *p_stIcon, float *p_xPos2, void *p_v
 }
 
 /* 0x17df0 : icône d'indice xIndex, toute la texture ; opacité dans p_xPos2[2], profondeur dans p_xPos1[2] (1 si
- * nulle) */
+ * nulle)
+ * EN: icon of index xIndex, whole texture; opacity in p_xPos2[2], depth in p_xPos1[2] (1 if
+ * zero) */
 void AddIcone(float *p_xPos1, float *p_xPos2, float xIndex, void *p_vMaterial)
 {
     AGO_tdstIcon *p_stIcon = AGO_fn_p_stPlaceIcon(p_xPos1, p_xPos2, xIndex, p_vMaterial);
@@ -448,7 +479,8 @@ void AddIcone(float *p_xPos1, float *p_xPos2, float xIndex, void *p_vMaterial)
     AGO_fn_vFinishIcon(p_stIcon, p_xPos2, p_vMaterial);
 }
 
-/* 0x17cf0 : même chose avec les coordonnées de texture des deux coins */
+/* 0x17cf0 : même chose avec les coordonnées de texture des deux coins
+ * EN: same with the texture coordinates of the two corners */
 void AddIconeWithUVs(float *p_xPos1, float *p_xPos2, float xIndex, void *p_vMaterial, float *p_xUV1, float *p_xUV2)
 {
     AGO_tdstIcon *p_stIcon = AGO_fn_p_stPlaceIcon(p_xPos1, p_xPos2, xIndex, p_vMaterial);
@@ -465,7 +497,9 @@ void AddIconeWithUVs(float *p_xPos1, float *p_xPos2, float xIndex, void *p_vMate
 }
 
 /* 0x17ab0 : icônes de la fenêtre courante (de la 200e à la 1re ; découpe de la partie fixe autour de l'icône
- * GAM_g_lFixClippingParam), puis barres de vie et score */
+ * GAM_g_lFixClippingParam), puis barres de vie et score
+ * EN: icons of the current window (from the 200th to the 1st; clipping of the fixed part around icon
+ * GAM_g_lFixClippingParam), then health bars and score */
 void AGO_vDisplayIcones(GLD_tdstViewportAttributes *p_stVpt)
 {
     ubiS32 i;
@@ -495,10 +529,15 @@ void AGO_vDisplayIcones(GLD_tdstViewportAttributes *p_stVpt)
 
 /* ===================================================================================================== *
  * Vague 5 : triangles du monde
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Wave 5: world triangles
  * ===================================================================================================== */
 
-#define AGO_C_ulTriangleFlagFade 2u           /* le triangle s'éteint au fil de sa durée de vie */
-#define AGO_C_ulTriangleFlagDead 0x80000000u  /* durée de vie écoulée : retiré après l'affichage */
+#define AGO_C_ulTriangleFlagFade 2u           /* le triangle s'éteint au fil de sa durée de vie
+                                               * EN: the triangle fades out over its lifetime */
+#define AGO_C_ulTriangleFlagDead 0x80000000u  /* durée de vie écoulée : retiré après l'affichage
+                                               * EN: lifetime elapsed: removed after display */
 
 extern AGO_tdstTriangle AGO_g_a_stTriangles[AGO_C_ulMaxTriangles];
 extern ubiU32 AGO_g_ulTriangleTimeStamp;
@@ -506,7 +545,9 @@ void GLI_vDisplayWorldTriangle(GLD_tdstViewportAttributes *p_stVpt, float (*p_a3
                                float (*p_a2_xParams)[2], void *p_vMaterial);
 
 /* 0xaf40 : avance la date, affiche chaque triangle (opacité décroissante s'il s'éteint ; ulParam7 = durée de vie),
- * puis retire ceux dont la durée de vie est écoulée */
+ * puis retire ceux dont la durée de vie est écoulée
+ * EN: advances the date, displays each triangle (opacity decreasing if it fades; ulParam7 = lifetime),
+ * then removes those whose lifetime has elapsed */
 void AGO_vDisplayTriangles(GLD_tdstViewportAttributes *p_stVpt)
 {
     ubiU32 i, j;
@@ -540,6 +581,9 @@ void AGO_vDisplayTriangles(GLD_tdstViewportAttributes *p_stVpt)
 
 /* ===================================================================================================== *
  * Vague 5 : créateurs de particules par type (CreateTypeNNAGO : position, deuxième vecteur, matériau, taille)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Wave 5: particle creators by type (CreateTypeNNAGO: position, second vector, material, size)
  * ===================================================================================================== */
 
 #define AGO_C_xRandMax 32767.0f
@@ -547,7 +591,7 @@ void AGO_vDisplayTriangles(GLD_tdstViewportAttributes *p_stVpt)
 AGO_tdstPart *AGO_vCreatePart(ubiU32 ulType, float *p_xPos1, float *p_xPos2, float xParam68, float xSize1,
                               float xSize2, void *p_vMaterial);
 
-/* Base + amplitude × hasard */
+/* Base + amplitude × hasard | EN: Base + amplitude × random */
 static MTH_tdxReal AGO_fn_xRandomIn(MTH_tdxReal xBase, MTH_tdxReal xRange)
 {
     MTH_tdxReal xRandom = (MTH_tdxReal)rand();
@@ -555,7 +599,7 @@ static MTH_tdxReal AGO_fn_xRandomIn(MTH_tdxReal xBase, MTH_tdxReal xRange)
     return xBase + xRange * xRandom / AGO_C_xRandMax;
 }
 
-/* Copie mot à mot d'un vecteur */
+/* Copie mot à mot d'un vecteur | EN: Word-by-word copy of a vector */
 static void AGO_fn_vCopyVector(MTH3D_tdstVector *p_stDst, const MTH3D_tdstVector *p_stSrc)
 {
     R3_CopyWord(&p_stDst->xX, &p_stSrc->xX);
@@ -563,7 +607,7 @@ static void AGO_fn_vCopyVector(MTH3D_tdstVector *p_stDst, const MTH3D_tdstVector
     R3_CopyWord(&p_stDst->xZ, &p_stSrc->xZ);
 }
 
-/* 0x13380 : type 12, vers le haut, taille 0,1 à 0,15 */
+/* 0x13380 : type 12, vers le haut, taille 0,1 à 0,15 | EN: type 12, upward, size 0.1 to 0.15 */
 void CreateType65AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH3D_tdstVector stPos, stUp;
@@ -578,14 +622,16 @@ void CreateType65AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
     AGO_vCreatePart(12, &stPos.xX, &stUp.xX, 3.0f * xSize, xRand, xRand, p_vMaterial);
 }
 
-/* 0x11550 : particule 0x3000c703 (type 3) ; p_stVec->xZ et les UV d'icône personnalisées règlent son extinction */
+/* 0x11550 : particule 0x3000c703 (type 3) ; p_stVec->xZ et les UV d'icône personnalisées règlent son extinction
+ * EN: particle 0x3000c703 (type 3); p_stVec->xZ and the custom icon UVs control its extinction */
 void CreateType13AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH3D_tdstVector stPos, stVec;
     MTH_tdxReal xV1, xVecZ;
     AGO_tdstPart *p_stPart;
 
-    /* sans UV personnalisées, UV1 = (1, p_stVec->xZ) sert de réglage */
+    /* sans UV personnalisées, UV1 = (1, p_stVec->xZ) sert de réglage
+     * EN: without custom UVs, UV1 = (1, p_stVec->xZ) serves as a setting */
     if (AGO_g_bUseCustomIconUVs == 0) {
         AGO_g_a2_xIconUV1[0] = 1.0f;
         R3_CopyWord(&AGO_g_a2_xIconUV1[1], &p_stVec->xZ);
@@ -608,7 +654,8 @@ void CreateType13AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
     }
 }
 
-/* 0x134b0 : xSize particules 0x6000 réparties sur le segment, décalées d'une phase qui avance avec le temps */
+/* 0x134b0 : xSize particules 0x6000 réparties sur le segment, décalées d'une phase qui avance avec le temps
+ * EN: xSize 0x6000 particles spread along the segment, shifted by a phase that advances with time */
 void CreateType21AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stEnd, void *p_vMaterial, float xSize)
 {
     MTH3D_tdstVector stStep, stPos;
@@ -637,7 +684,8 @@ void CreateType21AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stEnd, void 
     AGO_g_xType21Phase = xPhase;
 }
 
-/* 0x14160 : trois particules 0x5400 tirées sur le segment (de 5 à 95 %), vers p_stEnd, taille 0,2 à 1 */
+/* 0x14160 : trois particules 0x5400 tirées sur le segment (de 5 à 95 %), vers p_stEnd, taille 0,2 à 1
+ * EN: three 0x5400 particles drawn on the segment (from 5 to 95%), toward p_stEnd, size 0.2 to 1 */
 void CreateType72AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stEnd, void *p_vMaterial, float xSize)
 {
     MTH3D_tdstVector stPos, stEnd;
@@ -657,7 +705,9 @@ void CreateType72AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stEnd, void 
 }
 
 /* 0x142f0 : deux particules 0x30005100 de part et d'autre de la direction horizontale de p_stVec (écart de -0,9 à 0)
- * relevées de 0,2 ; rien si cette direction est presque nulle */
+ * relevées de 0,2 ; rien si cette direction est presque nulle
+ * EN: two 0x30005100 particles on either side of the horizontal direction of p_stVec (spread from -0.9 to 0)
+ * raised by 0.2; nothing if this direction is almost zero */
 void CreateType8AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH3D_tdstVector stLeft, stVec, stRight;
@@ -669,7 +719,7 @@ void CreateType8AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *
     stLeft.xZ = p_stPos->xZ + 0.200000003f;
     stRight = stLeft;
     AGO_fn_vCopyVector(&stVec, p_stVec);
-    /* (xPerpY, -xPerpX) : perpendiculaire horizontale */
+    /* (xPerpY, -xPerpX) : perpendiculaire horizontale | EN: (xPerpY, -xPerpX): horizontal perpendicular */
     xPerpY = p_stVec->xX;
     xPerpX = -p_stVec->xY;
     xLength = (MTH_tdxReal)sqrt(R3_FMA(xPerpX, xPerpX, xPerpY * xPerpY));
@@ -687,7 +737,8 @@ void CreateType8AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *
     AGO_vCreatePart(0x30005100u, &stRight.xX, &stVec.xX, 200.0f, 0.200000003f, 0.800000012f, p_vMaterial);
 }
 
-/* 0x13670 : huit particules 0x3009 projetées le long de p_stVec (durée d'animation tirée à chaque fois) */
+/* 0x13670 : huit particules 0x3009 projetées le long de p_stVec (durée d'animation tirée à chaque fois)
+ * EN: eight 0x3009 particles thrown along p_stVec (animation duration drawn each time) */
 void CreateType15AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH3D_tdstVector stPos, stSpeed;
@@ -710,7 +761,8 @@ void CreateType15AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
     }
 }
 
-/* 0x12650 : dix particules 0x10001 en éventail horizontal aléatoire, taille 1 à 3 */
+/* 0x12650 : dix particules 0x10001 en éventail horizontal aléatoire, taille 1 à 3
+ * EN: ten 0x10001 particles in a random horizontal fan, size 1 to 3 */
 void CreateType104AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH3D_tdstVector stPos, stDir;
@@ -731,7 +783,9 @@ void CreateType104AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void
 }
 
 /* 0x13d70 : dix éclats 0x21001 projetés au hasard (vers le haut), sauf si AGO_g_ucUnknown28c94 est posé ;
- * leur première taille est la hauteur du point de départ (sic) */
+ * leur première taille est la hauteur du point de départ (sic)
+ * EN: ten 0x21001 shards thrown at random (upward), unless AGO_g_ucUnknown28c94 is set;
+ * their first size is the height of the starting point (sic) */
 void CreateType60AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH3D_tdstVector stPos, stSpeed;
@@ -754,13 +808,16 @@ void CreateType60AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
 }
 
 /* 0x13f60 : une particule 0x90003 : position = p_stPos + 4 × p_stVec + 0,3 × décalage + bruit ±4, vitesse =
- * décalage + bruit de -0,2 à 0,2 ; le décalage est le vecteur rangé en AGO_g_a2_xIconUV1 (trois réels lus) */
+ * décalage + bruit de -0,2 à 0,2 ; le décalage est le vecteur rangé en AGO_g_a2_xIconUV1 (trois réels lus)
+ * EN: one 0x90003 particle: position = p_stPos + 4 × p_stVec + 0.3 × offset + noise ±4, velocity =
+ * offset + noise from -0.2 to 0.2; the offset is the vector stored in AGO_g_a2_xIconUV1 (three floats read) */
 void CreateType52AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH3D_tdstVector stPos, stSpeed;
     MTH_tdxReal *p_xPos = &stPos.xX, *p_xSpeed = &stSpeed.xX;
     MTH_tdxReal *p_xSrc = &p_stPos->xX, *p_xVec = &p_stVec->xX;
-    MTH_tdxReal *p_xOffset = AGO_g_a2_xIconUV1;  /* vecteur de trois réels (supposé) */
+    MTH_tdxReal *p_xOffset = AGO_g_a2_xIconUV1;  /* vecteur de trois réels (supposé)
+                                                  * EN: vector of three floats (assumed) */
     MTH_tdxReal xSize2;
     ubiS32 k;
 
@@ -779,7 +836,9 @@ void CreateType52AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
 }
 
 /* 0x13b20 : dix particules 0x10003 en éventail horizontal aléatoire (plus petites si AGO_g_ucUnknown28c94 est
- * posé) */
+ * posé)
+ * EN: ten 0x10003 particles in a random horizontal fan (smaller if AGO_g_ucUnknown28c94 is
+ * set) */
 void CreateType62AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH3D_tdstVector stPos, stDir;
@@ -804,12 +863,16 @@ void CreateType62AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
 }
 
 /* 0x11040 : couronne de (int)xSize particules 0xc703 (rayon p_stVec->xX) ; réglages pris dans les vecteurs
- * AGO_g_a2_xIconUV1/2 (trois réels chacun ; valeurs par défaut posées sans UV personnalisées) */
+ * AGO_g_a2_xIconUV1/2 (trois réels chacun ; valeurs par défaut posées sans UV personnalisées)
+ * EN: ring of (int)xSize 0xc703 particles (radius p_stVec->xX); settings taken from the vectors
+ * AGO_g_a2_xIconUV1/2 (three floats each; default values set without custom UVs) */
 void CreateType18AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     extern MTH_tdxReal AGO_g_xUnknown28cb4;
-    MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;  /* durée d'animation, écart, échelle de vitesse (supposé) */
-    MTH_tdxReal *p_xSet2 = AGO_g_a2_xIconUV2;  /* 255 / extinction, paramètre 0x70, vitesse verticale */
+    MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;  /* durée d'animation, écart, échelle de vitesse (supposé)
+                                                * EN: animation duration, spread, velocity scale (assumed) */
+    MTH_tdxReal *p_xSet2 = AGO_g_a2_xIconUV2;  /* 255 / extinction, paramètre 0x70, vitesse verticale
+                                                * EN: 255 / extinction, parameter 0x70, vertical velocity */
     MTH3D_tdstVector stPos, stSpeed;
     MTH_tdxReal xRadius;
     ubiS32 i, lNb;
@@ -856,7 +919,9 @@ void CreateType18AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
 }
 
 /* 0x13890 : une particule 0x4000000a partie de p_stEnd, lancée dans une direction tirée au hasard sur le cercle
- * perpendiculaire à (p_stPos - p_stEnd), à la vitesse xSize ; arrivée p_stPos */
+ * perpendiculaire à (p_stPos - p_stEnd), à la vitesse xSize ; arrivée p_stPos
+ * EN: one 0x4000000a particle starting from p_stEnd, launched in a direction drawn at random on the circle
+ * perpendicular to (p_stPos - p_stEnd), at speed xSize; destination p_stPos */
 void CreateType35AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stEnd, void *p_vMaterial, float xSize)
 {
     extern ubiU32 AGO_g_ulUnknown28cdc;
@@ -889,7 +954,8 @@ void CreateType35AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stEnd, void 
     AGO_vCreatePart(0x4000000au, &stStart.xX, &stTarget.xX, 2.0f, 0.899999976f, 0.899999976f, p_vMaterial);
 }
 
-/* 0x12360 : deux particules 23 autour de la position (±20 en X et Y, 2,2 à 6,6 au-dessus) */
+/* 0x12360 : deux particules 23 autour de la position (±20 en X et Y, 2,2 à 6,6 au-dessus)
+ * EN: two type 23 particles around the position (±20 in X and Y, 2.2 to 6.6 above) */
 void CreateType1202AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     extern void *AGO_g_p_vCustomIconMaterial;
@@ -927,7 +993,9 @@ void CreateType1202AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, voi
 }
 
 /* 0x12050 : une particule 0x4016 près de la position, qui est elle-même déplacée au hasard (X : -8 à 2,
- * Y : -2 à 8) */
+ * Y : -2 à 8)
+ * EN: one 0x4016 particle near the position, which is itself moved at random (X: -8 to 2,
+ * Y: -2 to 8) */
 void CreateType1203AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH3D_tdstVector stPos, stSpeed;
@@ -954,7 +1022,7 @@ void CreateType1203AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, voi
     }
 }
 
-/* ---- créateurs à cadence limitée ---- */
+/* ---- créateurs à cadence limitée ---- | EN: ---- rate-limited creators ---- */
 
 extern ubiU32 AGO_g_ulTimerCurrent;
 extern ubiU32 AGO_g_ulTimerPrevious;
@@ -966,7 +1034,9 @@ extern MTH_tdxReal GLI_g_xCurrentTime;
 extern ubiU32 HIE_g_ulFakeInstanceCondition;
 
 /* Heure courante en secondes (rangée dans GLI_g_xCurrentTime). Pendant l'affichage des fausses instances, l'heure
- * est gardée pour être reprise telle quelle au calcul suivant. */
+ * est gardée pour être reprise telle quelle au calcul suivant.
+ * EN: Current time in seconds (stored in GLI_g_xCurrentTime). While fake instances are displayed, the time
+ * is kept so as to be reused as is in the next computation. */
 static MTH_tdxReal AGO_fn_xUpdateCurrentTime(void)
 {
     MTH_tdxReal xTime;
@@ -996,7 +1066,9 @@ static MTH_tdxReal AGO_fn_xUpdateCurrentTime(void)
 }
 
 /* Cadence : vrai (et prochaine heure = maintenant + xPeriod) si l'heure *p_xNext est atteinte ; *p_xNext est
- * remise à l'heure courante si elle est nulle ou si AGO_g_bUnknownae38 est posé */
+ * remise à l'heure courante si elle est nulle ou si AGO_g_bUnknownae38 est posé
+ * EN: Rate: true (and next time = now + xPeriod) if the time *p_xNext is reached; *p_xNext is
+ * reset to the current time if it is zero or if AGO_g_bUnknownae38 is set */
 static ACP_tdxBool AGO_fn_bTimeGate(MTH_tdxReal *p_xNext, MTH_tdxReal xTime, MTH_tdxReal xPeriod)
 {
     if (AGO_g_bUnknownae38 != 0 || *p_xNext == 0.0f)
@@ -1007,7 +1079,8 @@ static ACP_tdxBool AGO_fn_bTimeGate(MTH_tdxReal *p_xNext, MTH_tdxReal xTime, MTH
     return 1;
 }
 
-/* ---- création d'une particule et créateurs à réglages d'icône (vague 11) ---- */
+/* ---- création d'une particule et créateurs à réglages d'icône (vague 11) ----
+ * EN: ---- creation of a particle and creators with icon settings (wave 11) ---- */
 
 extern MTH_tdxReal AGO_g_xUnknown28cd4;
 extern MTH_tdxReal AGO_g_xUnknown28cb4;
@@ -1015,7 +1088,9 @@ extern void *AGO_g_p_vCustomIconMaterial;
 extern MTH_tdxReal GLI_g_xCyclingTexturesTime;
 
 /* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
- * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature (même code que GLI_fn_ulFloatToU32, src/gli) */
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature (même code que GLI_fn_ulFloatToU32, src/gli)
+ * EN: Float -> unsigned integer conversion of the CodeWarrior library (__cvt_fp2unsigned, sub_28FD20):
+ * negative -> 0, >= 2^32 or NaN -> 0xFFFFFFFF, otherwise truncation (same code as GLI_fn_ulFloatToU32, src/gli) */
 static ubiU32 AGO_fn_ulFloatToU32(double dValue)
 {
     if (dValue < 0.0)
@@ -1027,7 +1102,8 @@ static ubiU32 AGO_fn_ulFloatToU32(double dValue)
     return (ubiU32)R3_FloatToS32(dValue - 2147483648.0) + 0x80000000u;
 }
 
-/* Amplitude × hasard, sans base (pas de « 0 + » : -0 doit rester -0) */
+/* Amplitude × hasard, sans base (pas de « 0 + » : -0 doit rester -0)
+ * EN: Amplitude × random, without base (no "0 + ": -0 must remain -0) */
 static MTH_tdxReal AGO_fn_xRandomScaled(MTH_tdxReal xRange)
 {
     MTH_tdxReal xRandom = (MTH_tdxReal)rand();
@@ -1035,19 +1111,23 @@ static MTH_tdxReal AGO_fn_xRandomScaled(MTH_tdxReal xRange)
     return xRange * xRandom / AGO_C_xRandMax;
 }
 
-/* Hasard dans [-xSpread, xSpread] */
+/* Hasard dans [-xSpread, xSpread] | EN: Random in [-xSpread, xSpread] */
 static MTH_tdxReal AGO_fn_xRandomSpread(MTH_tdxReal xSpread)
 {
     return AGO_fn_xRandomIn(-xSpread, xSpread + xSpread);
 }
 
-/* Champ ulType de AGO_vCreatePart : octet bas = type ; quartet haut = construction du repère */
+/* Champ ulType de AGO_vCreatePart : octet bas = type ; quartet haut = construction du repère
+ * EN: ulType field of AGO_vCreatePart: low byte = type; high nibble = construction of the basis */
 #define AGO_C_ulFlagsHighMask 0xF0000000u
-#define AGO_C_ulFlagsOrthoFromSpeed 0x20000000u   /* stPosition et stParam3c : repère orthonormé autour de stSpeed */
-#define AGO_C_ulFlagsRotatedFrame 0x90000000u     /* même repère tourné de l'angle xParam68, puis quartet → 0x2 */
+#define AGO_C_ulFlagsOrthoFromSpeed 0x20000000u   /* stPosition et stParam3c : repère orthonormé autour de stSpeed
+                                                   * EN: stPosition and stParam3c: orthonormal basis around stSpeed */
+#define AGO_C_ulFlagsRotatedFrame 0x90000000u     /* même repère tourné de l'angle xParam68, puis quartet → 0x2
+                                                   * EN: same basis rotated by angle xParam68, then nibble → 0x2 */
 #define AGO_C_ulFlagsFade7Mask 0x0000F000u
-#define AGO_C_ulFlagsFade7 0x00007000u            /* xParam70 = 5 au lieu de 255 */
-#define AGO_C_ulTypeParam70FromSpeed 0x10003300u  /* xParam70 = premier réel de p_xPos2 */
+#define AGO_C_ulFlagsFade7 0x00007000u            /* xParam70 = 5 au lieu de 255 | EN: xParam70 = 5 instead of 255 */
+#define AGO_C_ulTypeParam70FromSpeed 0x10003300u  /* xParam70 = premier réel de p_xPos2
+                                                   * EN: xParam70 = first float of p_xPos2 */
 #define AGO_C_xInitialParam70 255.0f
 #define AGO_C_xMsToSeconds 0.00100000005f
 #define AGO_C_xQuarterTurn 1.57079625f
@@ -1055,7 +1135,10 @@ static MTH_tdxReal AGO_fn_xRandomSpread(MTH_tdxReal xSpread)
 /* 0x18200 : prend une particule (nouvelle, ou la plus ancienne quand le tableau est plein ; NULL si aucune, ou si
  * elle est « limitée » et que les 35 limitées sont déjà en vie), la place en p_xPos1 avec la vitesse p_xPos2
  * (facultative), la date et l'initialise selon son type. xParam68 : rangé en +0x68 (rayon du type 12, angle des
- * types 0x9…). */
+ * types 0x9…).
+ * EN: takes a particle (new, or the oldest when the array is full; NULL if none, or if it is "limited" and the
+ * 35 limited ones are already alive), places it at p_xPos1 with velocity p_xPos2 (optional) and the date, and
+ * initializes it according to its type. xParam68: stored at +0x68 (radius of type 12, angle of types 0x9…). */
 AGO_tdstPart *AGO_vCreatePart(ubiU32 ulType, float *p_xPos1, float *p_xPos2, float xParam68, float xSize1,
                               float xSize2, void *p_vMaterial)
 {
@@ -1101,7 +1184,9 @@ AGO_tdstPart *AGO_vCreatePart(ubiU32 ulType, float *p_xPos1, float *p_xPos2, flo
     p_stPart->xUnknown68 = xParam68;
     p_stPart->p_stMaterial = (AGO_tdstMaterial_ *)p_vMaterial;
     /* image de départ (supposé) : temps des textures cycliques tronqué + AGO_g_xUnknown28cd4 (somme en simple
-     * précision d'un entier exact en double) */
+     * précision d'un entier exact en double)
+     * EN: starting frame (assumed): truncated time of cyclic textures + AGO_g_xUnknown28cd4 (single-precision sum
+     * of an integer exact in double) */
     xFrame = (MTH_tdxReal)((double)R3_FloatToS32(GLI_g_xCyclingTexturesTime) + (double)AGO_g_xUnknown28cd4);
     p_stPart->ulUnknown04 = AGO_fn_ulFloatToU32(xFrame);
     R3_CopyWord(&p_stPart->xParam58, &GLI_g_xFrameLengthScale);
@@ -1113,13 +1198,13 @@ AGO_tdstPart *AGO_vCreatePart(ubiU32 ulType, float *p_xPos1, float *p_xPos2, flo
 
     ulPartType = AGO_M_ulType(ulType);
     if (ulPartType == 6) {
-        /* décalage tiré dans le cube ±3,5 */
+        /* décalage tiré dans le cube ±3,5 | EN: offset drawn in the ±3.5 cube */
         p_stPart->stPosition.xX = AGO_fn_xRandomIn(-3.5f, 7.0f);
         p_stPart->stPosition.xY = AGO_fn_xRandomIn(-3.5f, 7.0f);
         p_stPart->stPosition.xZ = AGO_fn_xRandomIn(-3.5f, 7.0f);
     }
     if (ulPartType == 7 || ulPartType == 11) {
-        /* X et Z seulement */
+        /* X et Z seulement | EN: X and Z only */
         if (ulLimited != 0) {
             p_stPart->stPosition.xX = AGO_fn_xRandomIn(-1.5f, 3.0f);
             p_stPart->stPosition.xZ = AGO_fn_xRandomIn(1.0f, 3.0f);
@@ -1135,14 +1220,16 @@ AGO_tdstPart *AGO_vCreatePart(ubiU32 ulType, float *p_xPos1, float *p_xPos2, flo
         p_stPart->xParam70 = 200.0f;
     }
     if (ulPartType == 18) {
-        /* un neuvième du trajet de la position initiale vers la « vitesse » (point d'arrivée) */
+        /* un neuvième du trajet de la position initiale vers la « vitesse » (point d'arrivée)
+         * EN: one ninth of the path from the initial position to the "velocity" (destination point) */
         p_stPart->xUnknown68 = 0.0f;
         p_stPart->stPosition.xX = (p_stPart->stSpeed.xX - p_stPart->stInitialPosition.xX) / 9.0f;
         p_stPart->stPosition.xY = (p_stPart->stSpeed.xY - p_stPart->stInitialPosition.xY) / 9.0f;
         p_stPart->stPosition.xZ = (p_stPart->stSpeed.xZ - p_stPart->stInitialPosition.xZ) / 9.0f;
     }
     if (ulPartType == 12) {
-        /* position initiale tirée sur le cercle de rayon xParam68 autour de p_xPos1, dans le plan normal à p_xPos2 */
+        /* position initiale tirée sur le cercle de rayon xParam68 autour de p_xPos1, dans le plan normal à p_xPos2
+         * EN: initial position drawn on the circle of radius xParam68 around p_xPos1, in the plane normal to p_xPos2 */
         MTH3D_tdstVector stOrtho1, stOrtho2;
         MTH_tdxReal xAngle, xSin, xCos;
 
@@ -1185,11 +1272,15 @@ AGO_tdstPart *AGO_vCreatePart(ubiU32 ulType, float *p_xPos1, float *p_xPos2, flo
 }
 
 /* 0x10800 : (int)xSize particules 0xc014 au-dessus de la position (Z ± UV1[1]), lancées vers le haut ; réglages
- * dans AGO_g_a2_xIconUV1/2 (valeurs par défaut posées sans UV personnalisées, matériau secondaire compris) */
+ * dans AGO_g_a2_xIconUV1/2 (valeurs par défaut posées sans UV personnalisées, matériau secondaire compris)
+ * EN: (int)xSize 0xc014 particles above the position (Z ± UV1[1]), launched upward; settings
+ * in AGO_g_a2_xIconUV1/2 (default values set without custom UVs, secondary material included) */
 void CreateType25AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
-    MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;  /* largeur, écart vertical, vitesse horizontale (supposé) */
-    MTH_tdxReal *p_xSet2 = AGO_g_a2_xIconUV2;  /* 255 / extinction, paramètre 0x70, paramètre 0x5c */
+    MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;  /* largeur, écart vertical, vitesse horizontale (supposé)
+                                                * EN: width, vertical spread, horizontal velocity (assumed) */
+    MTH_tdxReal *p_xSet2 = AGO_g_a2_xIconUV2;  /* 255 / extinction, paramètre 0x70, paramètre 0x5c
+                                                * EN: 255 / extinction, parameter 0x70, parameter 0x5c */
     MTH3D_tdstVector stPos, stSpeed;
     ubiU32 ulNb;
 
@@ -1231,7 +1322,9 @@ void CreateType25AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
 }
 
 /* 0x10af0 : (int)xSize particules 0xb718 autour de la position (± UV1[2] sur chaque axe), de vitesse p_stVec ;
- * taille UV1[0] ± UV1[1] */
+ * taille UV1[0] ± UV1[1]
+ * EN: (int)xSize 0xb718 particles around the position (± UV1[2] on each axis), with velocity p_stVec;
+ * size UV1[0] ± UV1[1] */
 void CreateType24AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;
@@ -1269,7 +1362,9 @@ void CreateType24AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
 }
 
 /* 0x10d90 : (int)xSize particules 0x401c010 près de la position (± UV1[2] en X et Y), vitesse horizontale
- * ± UV1[0], verticale de UV1[1] à p_stVec->xZ ; tailles p_stVec->xX et ->xY */
+ * ± UV1[0], verticale de UV1[1] à p_stVec->xZ ; tailles p_stVec->xX et ->xY
+ * EN: (int)xSize 0x401c010 particles near the position (± UV1[2] in X and Y), horizontal velocity
+ * ± UV1[0], vertical from UV1[1] to p_stVec->xZ; sizes p_stVec->xX and ->xY */
 void CreateType22AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;
@@ -1305,7 +1400,9 @@ void CreateType22AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
 }
 
 /* 0x112e0 : (int)xSize particules 0xc703 réparties en travers de la direction horizontale de p_stVec (± UV1[0]),
- * montant à 2 × AGO_g_xUnknown28cb4 */
+ * montant à 2 × AGO_g_xUnknown28cb4
+ * EN: (int)xSize 0xc703 particles spread across the horizontal direction of p_stVec (± UV1[0]),
+ * rising at 2 × AGO_g_xUnknown28cb4 */
 void CreateType17AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;
@@ -1354,11 +1451,15 @@ void CreateType17AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
 
 /* 0x116a0 : (int)xSize particules 0xb018 tirées dans la boule de rayon UV1[2] autour de la position (tirage
  * répété tant qu'il en sort), de vitesse p_stVec ; la taille décroît avec la distance à la droite (position,
+ * p_stVec)
+ * EN: (int)xSize 0xb018 particles drawn in the ball of radius UV1[2] around the position (draw
+ * repeated while it falls outside), with velocity p_stVec; size decreases with distance to the line (position,
  * p_stVec) */
 void CreateType6AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
-    MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;  /* taille, taille secondaire, rayon */
-    MTH_tdxReal *p_xSet2 = AGO_g_a2_xIconUV2;  /* écart de taille, atténuation, paramètre 0x3c */
+    MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;  /* taille, taille secondaire, rayon | EN: size, secondary size, radius */
+    MTH_tdxReal *p_xSet2 = AGO_g_a2_xIconUV2;  /* écart de taille, atténuation, paramètre 0x3c
+                                                * EN: size spread, attenuation, parameter 0x3c */
     MTH3D_tdstVector stPos, stSpeed, stProj;
     MTH_tdxReal xT;
     ubiU32 ulNb;
@@ -1398,11 +1499,16 @@ void CreateType6AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *
 
 /* 0x119a0 : (int)xSize particules 0x4100001 près de la position (± p_stVec->xY en X et Y), qui montent de 0 à
  * p_stVec->xZ ; avec un matériau secondaire (AGO_g_p_vCustomIconMaterial), une particule 0x100705 de plus,
- * immobile, au même endroit */
+ * immobile, au même endroit
+ * EN: (int)xSize 0x4100001 particles near the position (± p_stVec->xY in X and Y), which rise from 0 to
+ * p_stVec->xZ; with a secondary material (AGO_g_p_vCustomIconMaterial), one more 0x100705 particle,
+ * motionless, at the same place */
 void CreateType3AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
-    MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;  /* taille, écart de taille, écart de AGO_g_xUnknown28cd4 */
-    MTH_tdxReal *p_xSet2 = AGO_g_a2_xIconUV2;  /* GLI_g_xFrameLengthScale ± écart, échelle du halo */
+    MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;  /* taille, écart de taille, écart de AGO_g_xUnknown28cd4
+                                                * EN: size, size spread, spread of AGO_g_xUnknown28cd4 */
+    MTH_tdxReal *p_xSet2 = AGO_g_a2_xIconUV2;  /* GLI_g_xFrameLengthScale ± écart, échelle du halo
+                                                * EN: GLI_g_xFrameLengthScale ± spread, halo scale */
     MTH3D_tdstVector stPos, stSpeed;
     ubiU32 ulNb;
 
@@ -1426,7 +1532,8 @@ void CreateType3AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *
         stPos.xY = stPos.xY + AGO_fn_xRandomSpread(p_stVec->xY);
         stSpeed.xZ = AGO_fn_xRandomScaled(p_stVec->xZ);
         xSize1 = p_xSet1[0] + AGO_fn_xRandomSpread(p_xSet1[1]);
-        /* sic ? : hasard dans [-UV1[2], 0] seulement (l'amplitude n'est pas doublée, contrairement aux autres) */
+        /* sic ? : hasard dans [-UV1[2], 0] seulement (l'amplitude n'est pas doublée, contrairement aux autres)
+         * EN: sic?: random in [-UV1[2], 0] only (the amplitude is not doubled, unlike the others) */
         AGO_g_xUnknown28cd4 = 60.0f * AGO_fn_xRandomIn(-p_xSet1[2], p_xSet1[2]);
         GLI_g_xFrameLengthScale = p_xSet2[0] + AGO_fn_xRandomSpread(p_xSet2[1]);
         AGO_vCreatePart(0x4100001, &stPos.xX, &stSpeed.xX, p_stVec->xX, xSize1, xSize1, p_vMaterial);
@@ -1454,7 +1561,9 @@ void CreateType3AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *
 }
 
 /* 0x11d20 : toutes les 0,5 s, une particule 0x3014 en X, Y de la position, mais à un Z absolu tiré entre 0 et
- * 0,3 (sic : le Z de la position est remplacé, pas décalé) */
+ * 0,3 (sic : le Z de la position est remplacé, pas décalé)
+ * EN: every 0.5 s, a 0x3014 particle at the position's X, Y, but at an absolute Z drawn between 0 and
+ * 0.3 (sic: the position's Z is replaced, not offset) */
 void CreateType1204AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     extern void *AGO_g_p_vCustomIconMaterial;
@@ -1481,7 +1590,8 @@ void CreateType1204AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, voi
     }
 }
 
-/* 0x12800 : toutes les 0,05 s, une particule 0x87007 près de p_stPos + 5 × p_stVec (4 plus bas) */
+/* 0x12800 : toutes les 0,05 s, une particule 0x87007 près de p_stPos + 5 × p_stVec (4 plus bas)
+ * EN: every 0.05 s, a 0x87007 particle near p_stPos + 5 × p_stVec (4 lower) */
 void CreateType83AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH3D_tdstVector stPos, stSpeed;
@@ -1504,7 +1614,8 @@ void CreateType83AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
     AGO_vCreatePart(0x87007, &stPos.xX, &stSpeed.xX, 0.5f, xSize2, xSize2, p_vMaterial);
 }
 
-/* 0x12bb0 : toutes les 0,05 s, une particule 0xa700b près de p_stPos + 8 × p_stVec (de -10 à -8 plus bas) */
+/* 0x12bb0 : toutes les 0,05 s, une particule 0xa700b près de p_stPos + 8 × p_stVec (de -10 à -8 plus bas)
+ * EN: every 0.05 s, a 0xa700b particle near p_stPos + 8 × p_stVec (from -10 to -8 lower) */
 void CreateType67AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     extern MTH_tdxReal AGO_g_xNextType67Time;
@@ -1528,7 +1639,8 @@ void CreateType67AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
     AGO_vCreatePart(0xa700b, &stPos.xX, &stSpeed.xX, 0.5f, xSize2, xSize2, p_vMaterial);
 }
 
-/* 0x12fa0 : toutes les 0,05 s, une particule 0x8700b près de p_stPos + 8 × p_stVec (de -5 à -4 plus bas) */
+/* 0x12fa0 : toutes les 0,05 s, une particule 0x8700b près de p_stPos + 8 × p_stVec (de -5 à -4 plus bas)
+ * EN: every 0.05 s, a 0x8700b particle near p_stPos + 8 × p_stVec (from -5 to -4 lower) */
 void CreateType28AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH3D_tdstVector stPos, stSpeed;
@@ -1556,7 +1668,8 @@ void CreateType28AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
     AGO_vCreatePart(0x8700b, &stPos.xX, &stSpeed.xX, 0.5f, xSize2, xSize2, p_vMaterial);
 }
 
-/* Une particule 0x1103 de CreateType5AGO : durée d'animation de 0,7 à 2, position et direction données */
+/* Une particule 0x1103 de CreateType5AGO : durée d'animation de 0,7 à 2, position et direction données
+ * EN: A 0x1103 particle of CreateType5AGO: animation duration from 0.7 to 2, position and direction given */
 static void AGO_fn_vType5Part(MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xZ, MTH_tdxReal xDX, MTH_tdxReal xDY,
                               MTH_tdxReal xDZ, MTH_tdxReal xSize, MTH_tdxReal xSize2, MTH_tdxReal xSize3,
                               void *p_vMaterial)
@@ -1572,7 +1685,8 @@ static void AGO_fn_vType5Part(MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xZ, MT
     AGO_vCreatePart(0x1103, &stPos.xX, &stDir.xX, xSize, xSize2, xSize3, p_vMaterial);
 }
 
-/* 0x14520 : quatre particules 0x1103 en gerbe autour de la position (relevée de 0,6 : p_stPos est modifié) */
+/* 0x14520 : quatre particules 0x1103 en gerbe autour de la position (relevée de 0,6 : p_stPos est modifié)
+ * EN: four 0x1103 particles in a burst around the position (raised by 0.6: p_stPos is modified) */
 void CreateType5AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     (void)p_stVec;
@@ -1591,13 +1705,17 @@ void CreateType5AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *
                       1.0f, 1.0f, p_vMaterial);
 }
 
-/* ==== Vague 7 (lot fx) ================================================================================== */
+/* ==== Vague 7 (lot fx) ==================================================================================
+ * EN: ==== Wave 7 (fx batch) ================================================================================== */
 
 extern AGO_tdstFootStep AGO_g_a_stFootSteps[AGO_C_ulMaxFootSteps];
 
 /* 0xaa70 : nouvelle trace de pas en p_xPosition, sur un sol de normale p_xNormal, dans la direction stDirection.
  * Tableau plein : la trace la plus effacée est remplacée (le compte n'est comparé qu'à 100 exactement).
- * Côté = normale ^ direction ; la normale rangée devient côté ^ direction, orientée du côté de la normale. */
+ * Côté = normale ^ direction ; la normale rangée devient côté ^ direction, orientée du côté de la normale.
+ * EN: new footprint at p_xPosition, on ground with normal p_xNormal, in direction stDirection.
+ * Array full: the most faded print is replaced (the count is compared only to exactly 100).
+ * Side = normal ^ direction; the stored normal becomes side ^ direction, oriented on the normal's side. */
 void AGO_vCreateFootStep(float *p_xPosition, float *p_xNormal, MTH4D_tdstVector stDirection, void *p_vMaterial)
 {
     AGO_tdstFootStep *p_stStep;
@@ -1651,14 +1769,16 @@ extern ubiU32 AGO_g_ulUnknown28c98;
 extern ubiU8 GLI_g_bWorldSpriteFlag;
 extern ubiU32 HIE_g_ulFakeInstanceCondition;
 extern ubiS8 LUM_g_a_cLightActive[];
-extern MTH4D_tdstVector LUM_g_a_stLightPositions[];   /* LUM_tdstLightPosition (16 octets : position) */
+extern MTH4D_tdstVector LUM_g_a_stLightPositions[];   /* LUM_tdstLightPosition (16 octets : position)
+                                                       * EN: LUM_tdstLightPosition (16 bytes: position) */
 extern ubiS32 AGO_g_lIconTextureState;
 
 void GLI_vRemoveLights(void);
 ubiU8 EngineIsFrozen(void);
 float GLI_vGetGlobalAlpha(void);
 void GLI_vEndWorldSprites(void);
-/* laisse dans r3 un octet (résultat du tracé) que AGO_vDisplayPart teste : déclaré avec un résultat entier */
+/* laisse dans r3 un octet (résultat du tracé) que AGO_vDisplayPart teste : déclaré avec un résultat entier
+ * EN: leaves a byte in r3 (result of the draw) that AGO_vDisplayPart tests: declared with an integer result */
 ubiU8 GLI_vDrawWorldOrthoPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
                                        GLD_tdstViewportAttributes *p_stVpt, ubiU32 ulParam,
                                        MTH3D_tdstVector *p_stAxis1, MTH3D_tdstVector *p_stAxis2);
@@ -1673,7 +1793,7 @@ void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt);
 #define AGO_C_xMaxAlpha 255.0f
 #define AGO_C_ulNoGroup 0xffffffffu
 
-/* ---- affichage d'une particule (vague 11) ---- */
+/* ---- affichage d'une particule (vague 11) ---- | EN: ---- display of a particle (wave 11) ---- */
 
 extern ubiU8 SCT_g_bOnlySpecialCharacters;
 extern ubiU32 AGO_g_ulUnknown28cdc;
@@ -1682,7 +1802,9 @@ extern MTH3D_tdstVector AGO_g_stUnknownae2c;
 extern ubiU8 GLI_g_bDrawingWorldSprite;
 
 /* Les tracés suivants laissent dans r3 un octet que l'original teste (non nul : la particule meurt) : ils sont
- * déclarés avec un résultat entier (voir GLI_vDrawWorldSprite dans ago.h) */
+ * déclarés avec un résultat entier (voir GLI_vDrawWorldSprite dans ago.h)
+ * EN: The following draws leave in r3 a byte that the original tests (non-zero: the particle dies): they are
+ * declared with an integer result (see GLI_vDrawWorldSprite in ago.h) */
 ubiU8 GLI_vDrawWorldSpriteWithUVAnimation(void *p_vMaterial, MTH3D_tdstVector *p_stPoint, float fSizeX,
                                            float fSizeY, float xStartTime);
 ubiU8 GLI_vDrawWorldPlanarSprite(float *p_fPoint, void *p_vMaterial, float fSizeX, float fSizeY,
@@ -1694,34 +1816,49 @@ void GLI_vDrawWorldSemiLookatSprite(float *p_fStart, float *p_fEnd, void *p_vMat
                                     GLD_tdstViewportAttributes *p_stVpt, float fParam, ubiS32 lParam, float fStartSize,
                                     float fEndSize);
 
-/* Types (octet bas de ulFlags) traités à part par AGO_vDisplayPart */
-#define AGO_C_ulTypeWobbleXZ1 7               /* oscillation (stPosition : amplitude, -, pulsation) */
+/* Types (octet bas de ulFlags) traités à part par AGO_vDisplayPart
+ * EN: Types (low byte of ulFlags) handled separately by AGO_vDisplayPart */
+#define AGO_C_ulTypeWobbleXZ1 7               /* oscillation (stPosition : amplitude, -, pulsation)
+                                               * EN: oscillation (stPosition: amplitude, -, angular frequency) */
 #define AGO_C_ulTypeWobbleXZ2 11
-#define AGO_C_ulTypeWobble3D 8                /* oscillation sur trois axes (stPosition, phase dans stSpeed.xZ) */
-#define AGO_C_ulTypeFrame 17                  /* cadre 2D, affiché une fois (sauf fausses instances) */
-#define AGO_C_ulTypeTrail 32                  /* traînée de 10 sprites entre la position et stSpeed */
-#define AGO_C_ulTypeChain 25                  /* chaîne de 5 sprites « semi-lookat » entre la position et stSpeed */
-#define AGO_C_ulTypeSpiral 20                 /* ruban en spirale autour du perso principal (supposé) */
-#define AGO_C_ulTypeSpiralCurrent 22          /* ruban en spirale qui dérive (vent : AGO_g_stUnknownae2c) */
-#define AGO_C_ulTypeRibbon 23                 /* quadrilatère orienté par stSpeed */
-#define AGO_C_ulTypeAlphaFromSpeed 33         /* opacité = 255 × stSpeed.xX */
+#define AGO_C_ulTypeWobble3D 8                /* oscillation sur trois axes (stPosition, phase dans stSpeed.xZ)
+                                               * EN: oscillation on three axes (stPosition, phase in stSpeed.xZ) */
+#define AGO_C_ulTypeFrame 17                  /* cadre 2D, affiché une fois (sauf fausses instances)
+                                               * EN: 2D frame, displayed once (except fake instances) */
+#define AGO_C_ulTypeTrail 32                  /* traînée de 10 sprites entre la position et stSpeed
+                                               * EN: trail of 10 sprites between the position and stSpeed */
+#define AGO_C_ulTypeChain 25                  /* chaîne de 5 sprites « semi-lookat » entre la position et stSpeed
+                                               * EN: chain of 5 "semi-lookat" sprites between the position and
+                                               * stSpeed */
+#define AGO_C_ulTypeSpiral 20                 /* ruban en spirale autour du perso principal (supposé)
+                                               * EN: spiral ribbon around the main character (assumed) */
+#define AGO_C_ulTypeSpiralCurrent 22          /* ruban en spirale qui dérive (vent : AGO_g_stUnknownae2c)
+                                               * EN: drifting spiral ribbon (wind: AGO_g_stUnknownae2c) */
+#define AGO_C_ulTypeRibbon 23                 /* quadrilatère orienté par stSpeed
+                                               * EN: quadrilateral oriented by stSpeed */
+#define AGO_C_ulTypeAlphaFromSpeed 33         /* opacité = 255 × stSpeed.xX | EN: opacity = 255 × stSpeed.xX */
 #define AGO_C_ulTypeNoAnimScale 12            /* GLI_g_xFrameLengthScale = 1 */
 
-/* Quartet haut de ulFlags (mode de tracé) */
-#define AGO_C_ulDrawOrthoFromSpeed 0x30000000u   /* sprite plan, orienté par la vitesse horizontale */
-#define AGO_C_ulDrawSegmentWide 0x40000000u      /* sprite plan sur le segment stPosition → position */
-#define AGO_C_ulDrawSegmentCross 0x50000000u     /* idem, deux plans croisés */
-#define AGO_C_ulDrawSegmentFlat 0x60000000u      /* idem, segment horizontal */
+/* Quartet haut de ulFlags (mode de tracé) | EN: High nibble of ulFlags (draw mode) */
+#define AGO_C_ulDrawOrthoFromSpeed 0x30000000u   /* sprite plan, orienté par la vitesse horizontale
+                                                  * EN: planar sprite, oriented by the horizontal velocity */
+#define AGO_C_ulDrawSegmentWide 0x40000000u      /* sprite plan sur le segment stPosition → position
+                                                  * EN: planar sprite on the segment stPosition → position */
+#define AGO_C_ulDrawSegmentCross 0x50000000u     /* idem, deux plans croisés | EN: same, two crossed planes */
+#define AGO_C_ulDrawSegmentFlat 0x60000000u      /* idem, segment horizontal | EN: same, horizontal segment */
 #define AGO_C_ulDrawSemiLookat 0x70000000u
 #define AGO_C_ulDrawUVAnimation 0x80000000u
 #define AGO_C_ulDrawPlanar 0x10000000u
-#define AGO_C_ulFlagNoDrawingSprite 0x04000000u  /* GLI_g_bDrawingWorldSprite = 0 pendant le tracé */
-#define AGO_C_ulFlagLiftBySize 0x08000000u       /* sprite relevé de xSize2 le temps du tracé */
+#define AGO_C_ulFlagNoDrawingSprite 0x04000000u  /* GLI_g_bDrawingWorldSprite = 0 pendant le tracé
+                                                  * EN: GLI_g_bDrawingWorldSprite = 0 during the draw */
+#define AGO_C_ulFlagLiftBySize 0x08000000u       /* sprite relevé de xSize2 le temps du tracé
+                                                  * EN: sprite raised by xSize2 for the duration of the draw */
 #define AGO_C_xMaxAlpha 255.0f
 #define AGO_C_xMinOrthoSpeed 0.00999999978f
 #define AGO_C_xMinSegmentLength2 0.0500000007f
 
-/* Vecteur des huit premiers réels d'une suite de copies de pile (pour les quadrilatères) */
+/* Vecteur des huit premiers réels d'une suite de copies de pile (pour les quadrilatères)
+ * EN: Vector of the first eight floats of a series of stack copies (for the quadrilaterals) */
 static void AGO_fn_vSet(MTH3D_tdstVector *p_stV, MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xZ)
 {
     p_stV->xX = xX;
@@ -1730,7 +1867,10 @@ static void AGO_fn_vSet(MTH3D_tdstVector *p_stV, MTH_tdxReal xX, MTH_tdxReal xY,
 }
 
 /* Type 32 : 10 sprites plans le long de stSpeed - position (pas = 1/10), décalés d'une phase qui avance de 50 par
- * seconde ; opacité de 0 à 120 puis de 150 à 30 ; taille de xSize1 à 1,8 × xSize1 puis de 2 × xSize1 à 1,2 × xSize1 */
+ * seconde ; opacité de 0 à 120 puis de 150 à 30 ; taille de xSize1 à 1,8 × xSize1 puis de 2 × xSize1 à 1,2 × xSize1
+ * EN: Type 32: 10 planar sprites along stSpeed - position (step = 1/10), shifted by a phase that advances by 50 per
+ * second; opacity from 0 to 120 then from 150 to 30; size from xSize1 to 1.8 × xSize1 then from 2 × xSize1 to
+ * 1.2 × xSize1 */
 static void AGO_fn_vDisplayTrail(AGO_tdstPart *p_stPart, GLD_tdstViewportAttributes *p_stVpt)
 {
     MTH3D_tdstVector stDir, stOrtho1, stOrtho2, stPos, stDraw;
@@ -1752,7 +1892,7 @@ static void AGO_fn_vDisplayTrail(AGO_tdstPart *p_stPart, GLD_tdstViewportAttribu
     stPos.xX = R3_FMA(xDX, xFrac, stPos.xX);
     stPos.xY = R3_FMA(xDY, xFrac, stPos.xY);
     stPos.xZ = R3_FMA(xDZ, xFrac, stPos.xZ);
-    (void)rand();                             /* tirage sans effet (sic) */
+    (void)rand();                             /* tirage sans effet (sic) | EN: draw with no effect (sic) */
     for (i = 0; i < 10; i++) {
         MTH_tdxReal xSize = p_stPart->xSize1, xAlpha;
 
@@ -1778,7 +1918,9 @@ static void AGO_fn_vDisplayTrail(AGO_tdstPart *p_stPart, GLD_tdstViewportAttribu
 }
 
 /* Type 25 : chaîne de 5 sprites « semi-lookat » le long de stSpeed - position, maillons décalés au hasard (± 1/5 de
- * la longueur) sauf le dernier ; épaisseur tirée entre 20 et 200, nulle aux deux bouts */
+ * la longueur) sauf le dernier ; épaisseur tirée entre 20 et 200, nulle aux deux bouts
+ * EN: Type 25: chain of 5 "semi-lookat" sprites along stSpeed - position, links offset at random (± 1/5 of
+ * the length) except the last; thickness drawn between 20 and 200, zero at both ends */
 static void AGO_fn_vDisplayChain(AGO_tdstPart *p_stPart, GLD_tdstViewportAttributes *p_stVpt)
 {
     MTH3D_tdstVector stDir, stOrtho1, stOrtho2, stPrev, stNext, stLink;
@@ -1826,7 +1968,10 @@ static void AGO_fn_vDisplayChain(AGO_tdstPart *p_stPart, GLD_tdstViewportAttribu
 }
 
 /* Types à quartet 0x4, 0x5, 0x6 : sprite(s) plan(s) au milieu du segment stPosition → position, de longueur
- * xSize1 = moitié du segment (rangée dans la particule) ; rien si le segment est presque vertical */
+ * xSize1 = moitié du segment (rangée dans la particule) ; rien si le segment est presque vertical
+ * EN: Types with nibble 0x4, 0x5, 0x6: planar sprite(s) in the middle of the segment stPosition → position, of
+ * length
+ * xSize1 = half the segment (stored in the particle); nothing if the segment is nearly vertical */
 static void AGO_fn_vDisplaySegment(AGO_tdstPart *p_stPart, GLD_tdstViewportAttributes *p_stVpt)
 {
     MTH3D_tdstVector stDir, stSide, stCross, stMiddle;
@@ -1843,7 +1988,9 @@ static void AGO_fn_vDisplaySegment(AGO_tdstPart *p_stPart, GLD_tdstViewportAttri
     stMiddle.xY = R3_FMA(0.5f, stDir.xY, p_stPart->stPosition.xY);
     stMiddle.xZ = R3_FMA(0.5f, stDir.xZ, p_stPart->stPosition.xZ);
     /* côté : (-dy, dx, 0) pour le segment horizontal, mais (-dy, dz, 0) sinon (sic ? pas perpendiculaire en
-     * général ; (-dy, dx, 0) était sans doute voulu) */
+     * général ; (-dy, dx, 0) était sans doute voulu)
+     * EN: side: (-dy, dx, 0) for the horizontal segment, but (-dy, dz, 0) otherwise (sic? not perpendicular in
+     * general; (-dy, dx, 0) was probably intended) */
     stSide.xX = -stDir.xY;
     stSide.xY = stDir.xZ;
     stSide.xZ = 0.0f;
@@ -1880,7 +2027,7 @@ static void AGO_fn_vDisplaySegment(AGO_tdstPart *p_stPart, GLD_tdstViewportAttri
             return;
         }
     }
-    /* second plan : direction ^ côté */
+    /* second plan : direction ^ côté | EN: second plane: direction ^ side */
     stCross.xX = R3_FMS(stDir.xY, stSide.xZ, stDir.xZ * stSide.xY);
     stCross.xY = R3_FMS(stDir.xZ, stSide.xX, stDir.xX * stSide.xZ);
     stCross.xZ = R3_FMS(stDir.xX, stSide.xY, stDir.xY * stSide.xX);
@@ -1891,7 +2038,13 @@ static void AGO_fn_vDisplaySegment(AGO_tdstPart *p_stPart, GLD_tdstViewportAttri
 /* Types 20 et 22 : ruban en spirale descendante, quadrilatères de hauteur xSize2 tracés tant que l'angle (parti de
  * stSpeed.xX, pas de 2π/10 ou 2π/12) n'est pas descendu sous xParam3c, xParam40 au plus ; opacité de xParam70 vers 0
  * en xParam40 pas. Type 20 : autour du perso principal (copie de sa position, Z relevé de stInitialPosition.xZ),
- * rayon xSize1 ; type 22 : autour de stInitialPosition (relue à chaque pas), le rayon croît de 0,2 par pas. */
+ * rayon xSize1 ; type 22 : autour de stInitialPosition (relue à chaque pas), le rayon croît de 0,2 par pas.
+ * EN: Types 20 and 22: descending spiral ribbon, quadrilaterals of height xSize2 drawn as long as the angle
+ * (starting
+ * from stSpeed.xX, step of 2π/10 or 2π/12) has not gone below xParam3c, xParam40 at most; opacity from xParam70
+ * to 0 in xParam40 steps. Type 20: around the main character (copy of its position, Z raised by
+ * stInitialPosition.xZ), radius xSize1; type 22: around stInitialPosition (reread at each step), the radius grows
+ * by 0.2 per step. */
 static void AGO_fn_vDisplaySpiral(AGO_tdstPart *p_stPart, GLD_tdstViewportAttributes *p_stVpt, ACP_tdxBool bType22)
 {
     MTH3D_tdstVector stMainChar, stA, stB, stC, stD;
@@ -1942,7 +2095,10 @@ static void AGO_fn_vDisplaySpiral(AGO_tdstPart *p_stPart, GLD_tdstViewportAttrib
 
 /* 0x15790 : affiche la particule ulIndex selon son type et son mode de tracé (quartet haut). Les types 7, 11 et 8
  * oscillent : le décalage est ajouté à stInitialPosition le temps du tracé puis retiré (sic : pas retiré quand la
- * particule n'a pas de matériau). La particule est marquée morte quand le tracé le demande. */
+ * particule n'a pas de matériau). La particule est marquée morte quand le tracé le demande.
+ * EN: displays particle ulIndex according to its type and draw mode (high nibble). Types 7, 11 and 8
+ * oscillate: the offset is added to stInitialPosition for the duration of the draw then removed (sic: not removed
+ * when the particle has no material). The particle is marked dead when the draw asks for it. */
 void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
 {
     AGO_tdstPart *p_stPart = &AGO_g_a_stParts[ulIndex];
@@ -1991,7 +2147,8 @@ void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
             if (HIE_g_ulFakeInstanceCondition == 0)
                 p_stPart->ulFlags |= AGO_C_ulFlagDead;
         } else if (ulHigh == AGO_C_ulDrawOrthoFromSpeed) {
-            /* plan vertical face à la vitesse horizontale ; trop lente : la particule meurt */
+            /* plan vertical face à la vitesse horizontale ; trop lente : la particule meurt
+             * EN: vertical plane facing the horizontal velocity; too slow: the particle dies */
             MTH3D_tdstVector stAxis1, stAxis2;
             MTH_tdxReal xLength, xInv;
 
@@ -2055,7 +2212,8 @@ void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
             p_stPart->stInitialPosition.xZ = R3_FMA(xFrame, p_stPart->xParam58 * xWindZ,
                                                     p_stPart->stInitialPosition.xZ);
         } else if (ulType == AGO_C_ulTypeRibbon) {
-            /* quadrilatère : position, + xSize1 × vitesse, puis + xSize2 × (-vy, vx, 0) */
+            /* quadrilatère : position, + xSize1 × vitesse, puis + xSize2 × (-vy, vx, 0)
+             * EN: quadrilateral: position, + xSize1 × velocity, then + xSize2 × (-vy, vx, 0) */
             MTH3D_tdstVector stA, stB, stC, stD;
             MTH_tdxReal xVX = p_stPart->stSpeed.xX, xVY = p_stPart->stSpeed.xY, xVZ = p_stPart->stSpeed.xZ;
             MTH_tdxReal xL = p_stPart->xSize1, xW = p_stPart->xSize2, xFrame, xAlpha;
@@ -2072,7 +2230,7 @@ void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
             p_stPart->stInitialPosition.xY = R3_FMA(p_stPart->xParam3c, p_stPart->stSpeed.xY * xFrame,
                                                     p_stPart->stInitialPosition.xY);
             if (p_stPart->xParam40 == 1.0f) {
-                /* apparition jusqu'à xParam44, puis extinction */
+                /* apparition jusqu'à xParam44, puis extinction | EN: fade-in until xParam44, then fade-out */
                 xAlpha = R3_FMA(700.0f, xFrame, p_stPart->xParam70);
                 p_stPart->xParam70 = xAlpha;
                 if (!(xAlpha < p_stPart->xParam44)) {
@@ -2110,7 +2268,7 @@ void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
         }
     }
 
-    /* retrait du décalage d'oscillation */
+    /* retrait du décalage d'oscillation | EN: removal of the oscillation offset */
     ulType = AGO_M_ulType(p_stPart->ulFlags);
     if (ulType == AGO_C_ulTypeWobbleXZ1 || ulType == AGO_C_ulTypeWobbleXZ2) {
         p_stPart->stInitialPosition.xX = p_stPart->stInitialPosition.xX - xOffX;
@@ -2126,6 +2284,9 @@ void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
 
 /* 0x16b00 : réaffiche tout sans rien faire avancer : traces de pas, AGO2, AGO3, « tobies », sprites des lumières,
  * puis les particules groupe par groupe (dans l'ordre de la première particule non affichée de chaque groupe), et les
+ * triangles.
+ * EN: redisplays everything without advancing anything: footprints, AGO2, AGO3, "tobies", light sprites,
+ * then the particles group by group (in the order of the first undisplayed particle of each group), and the
  * triangles. */
 void AGO_vReDisplayAllParts(GLD_tdstViewportAttributes *p_stVpt)
 {
@@ -2230,25 +2391,33 @@ void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector
                       float xSize);
 
 
-#define AGO_C_xMaxFrameLength 0.0833333358f   /* durée de trame au-delà de laquelle on prend 1/60 s */
+#define AGO_C_xMaxFrameLength 0.0833333358f   /* durée de trame au-delà de laquelle on prend 1/60 s
+                                               * EN: frame duration beyond which 1/60 s is used */
 #define AGO_C_xDefaultFrameLength 0.0166666675f
 #define AGO_C_xFootStepFadeSpeed 0.00999999978f
 #define AGO_C_ucRandomFogPeriod 10
-#define AGO_C_ulFlagLifeTime 0x00010000u      /* tuée quand l'âge dépasse xUnknown68 */
-#define AGO_C_ulFlagCountDown 0x00200000u     /* xUnknown68 décrémenté de 1 à chaque trame, tuée sous 0 */
-#define AGO_C_ulFlagKillAboveZ 0x00040000u    /* tuée quand Z initial > xUnknown68 (supposé) */
-#define AGO_C_ulFlagKillBelowZ 0x00100000u    /* tuée quand Z initial < xUnknown68 (supposé) */
+#define AGO_C_ulFlagLifeTime 0x00010000u      /* tuée quand l'âge dépasse xUnknown68
+                                               * EN: killed when the age exceeds xUnknown68 */
+#define AGO_C_ulFlagCountDown 0x00200000u     /* xUnknown68 décrémenté de 1 à chaque trame, tuée sous 0
+                                               * EN: xUnknown68 decremented by 1 each frame, killed below 0 */
+#define AGO_C_ulFlagKillAboveZ 0x00040000u    /* tuée quand Z initial > xUnknown68 (supposé)
+                                               * EN: killed when initial Z > xUnknown68 (assumed) */
+#define AGO_C_ulFlagKillBelowZ 0x00100000u    /* tuée quand Z initial < xUnknown68 (supposé)
+                                               * EN: killed when initial Z < xUnknown68 (assumed) */
 #define AGO_C_ulFlagNoDrawingWorldSprite 0x04000000u
 #define AGO_C_ulFlagNoWorldSpriteFlag 0x00400000u
-#define AGO_C_ulFlagSpawnOnDeath1 0x00020000u /* les deux : une particule 68 peut naître à la mort (supposé) */
+#define AGO_C_ulFlagSpawnOnDeath1 0x00020000u /* les deux : une particule 68 peut naître à la mort (supposé)
+                                               * EN: both: a particle 68 may be born at death (assumed) */
 #define AGO_C_ulFlagSpawnOnDeath2 0x00080000u
 #define AGO_C_ulTypeFixedFrameScale 12
 #define AGO_C_ulTypeSpawnedOnDeath 68
-#define AGO_C_xSpawnChanceMin (-6.0f)         /* -6 + 7 × hasard : une chance sur 7 d'être positif */
+#define AGO_C_xSpawnChanceMin (-6.0f)         /* -6 + 7 × hasard : une chance sur 7 d'être positif
+                                               * EN: -6 + 7 × random: one chance in 7 of being positive */
 #define AGO_C_xSpawnChanceRange 7.0f
 #define AGO_C_xRandMax 32767.0f
 
-/* Position (translation de la matrice globale) du premier perso principal */
+/* Position (translation de la matrice globale) du premier perso principal
+ * EN: Position (translation of the global matrix) of the first main character */
 static void AGO_fn_vGetMainCharacterPosition(MTH3D_tdstVector *p_stPos)
 {
     HIE_tdstSuperObject *hSO = MC_fn_hGetCharacterInMainCharacterNode(MC_fn_hGetFirstMainCharNode());
@@ -2262,6 +2431,10 @@ static void AGO_fn_vGetMainCharacterPosition(MTH3D_tdstVector *p_stPos)
 /* 0x16e60 : fait avancer et affiche tous les effets de la trame : position du perso principal, heure et durée de
  * trame, traces de pas (qui s'effacent), AGO2, AGO3, « tobies », sprites des lumières, puis les particules (mort
  * selon leurs drapeaux, éventuellement remplacées par une particule 68) traitées groupe par groupe, et les
+ * triangles
+ * EN: advances and displays all the frame's effects: main character position, time and frame
+ * duration, footprints (which fade), AGO2, AGO3, "tobies", light sprites, then the particles (death
+ * according to their flags, possibly replaced by a particle 68) processed group by group, and the
  * triangles */
 void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
 {
@@ -2289,7 +2462,7 @@ void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
     if (HIE_g_ulFakeInstanceCondition == 0 && fn_bIsEngineInPause() == 0 && EngineIsFrozen() == 0)
         GLI_vRemoveLights();
 
-    /* heure et durée de trame (nulle en pause, bornée) */
+    /* heure et durée de trame (nulle en pause, bornée) | EN: time and frame duration (zero when paused, clamped) */
     xTime = AGO_fn_xUpdateCurrentTime();
     if (AGO_g_xUnknown28c8c == 0.0f) {
         AGO_g_xFrameParam = 0.0f;
@@ -2308,7 +2481,8 @@ void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
     if (AGO_g_xFrameParam < 0.0f)
         AGO_g_xFrameParam = 0.0f;
 
-    /* passage au mode « seulement les persos spéciaux » (ou retour) : toutes les particules disparaissent */
+    /* passage au mode « seulement les persos spéciaux » (ou retour) : toutes les particules disparaissent
+     * EN: switch to "special characters only" mode (or back): all particles disappear */
     ucOnlySpecial = SCT_g_bOnlySpecialCharacters;
     if (ucOnlySpecial != 0 && AGO_g_bSpecialCharactersMode == 0 && AGO_g_ucUnknown28ca0 == 0) {
         AGO_g_bSpecialCharactersMode = 1;
@@ -2325,7 +2499,7 @@ void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
             GLI_g_bRandomFog = 0;
     }
 
-    /* traces de pas */
+    /* traces de pas | EN: footprints */
     xFade = AGO_C_xFootStepFadeSpeed * AGO_g_xFrameParam;
     for (i = 0; i < AGO_g_ulNbFootSteps; i++)
         if (AGO_g_a_stFootSteps[i].xAlpha > 0.0f)
@@ -2382,7 +2556,7 @@ void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
         return;
     }
 
-    /* mort des particules */
+    /* mort des particules | EN: death of particles */
     AGO_g_ulUnknown28cdc = AGO_g_ulUnknown28cdc == 0;
     xSavedAlpha = GLI_vGetGlobalAlpha();
     GLI_g_bWorldSpriteFlag = 1;
@@ -2436,7 +2610,7 @@ void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
     }
     AGO_vDestroyAllParts();
 
-    /* traitement et affichage groupe par groupe */
+    /* traitement et affichage groupe par groupe | EN: processing and display group by group */
     AGO_g_bDisplaying2D = 1;
     AGO_g_ulUnknown28c98 = 0;
     if (AGO_g_ulNbParts != 0) {
@@ -2472,7 +2646,8 @@ void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
     AGO_g_bUnknownae38 = 0;
 }
 
-/* ==== Vague 9 : AGO_vAddParticle ======================================================================== */
+/* ==== Vague 9 : AGO_vAddParticle ========================================================================
+ * EN: ==== Wave 9: AGO_vAddParticle ======================================================================== */
 
 extern ubiU32 AGO_g_bAGO2TypesRegistered;
 extern MTH_tdxReal AGO_g_xUnknown28cd4;
@@ -2496,23 +2671,27 @@ void CreateType22AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
 void CreateType24AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize);
 void CreateType25AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize);
 
-#define AGO_C_ulAGO3TypeOffset 10000          /* types AGO3 : ulType - 10000 */
-#define AGO_C_ulTypeCustomUVs 50              /* range les UV (et la taille) de la prochaine icône */
-#define AGO_C_ulLastSwitchType 67             /* au-delà : AGO_vAddParticleContd */
-#define AGO_C_xMaxSpeedX 300.0f               /* types 7 et 32 : premier réel ramené à 250 au-delà */
+#define AGO_C_ulAGO3TypeOffset 10000          /* types AGO3 : ulType - 10000 | EN: AGO3 types: ulType - 10000 */
+#define AGO_C_ulTypeCustomUVs 50              /* range les UV (et la taille) de la prochaine icône
+                                               * EN: stores the UVs (and size) of the next icon */
+#define AGO_C_ulLastSwitchType 67             /* au-delà : AGO_vAddParticleContd | EN: beyond: AGO_vAddParticleContd */
+#define AGO_C_xMaxSpeedX 300.0f               /* types 7 et 32 : premier réel ramené à 250 au-delà
+                                               * EN: types 7 and 32: first float brought down to 250 if above */
 #define AGO_C_xClampedSpeedX 250.0f
 #define AGO_C_xType27MaxSize 7.0f
 #define AGO_C_xType48SizeLimit 9.0f
 #define AGO_C_xMinSquaredLength 0.0010000000474974513f
 
-/* Types créés même moteur figé ou en pause */
+/* Types créés même moteur figé ou en pause | EN: Types created even with the engine frozen or paused */
 static ACP_tdxBool AGO_fn_bAlwaysCreated(ubiU32 ulType)
 {
     return ulType == 110 || ulType == 125 || ulType == 120 || ulType == 50 || ulType == 4600 || ulType == 4601;
 }
 
 /* Type 7 : toutes les 0,2 s (sans AGO_g_bUnknownae38), une particule 0x10003100 (ou 0x10003300) le long de stVec.
- * Rend 0 si la cadence n'est pas atteinte. */
+ * Rend 0 si la cadence n'est pas atteinte.
+ * EN: Type 7: every 0.2 s (without AGO_g_bUnknownae38), a 0x10003100 (or 0x10003300) particle along stVec.
+ * Returns 0 if the rate is not reached. */
 static ACP_tdxBool AGO_fn_bAddType7(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial)
 {
     MTH_tdxReal xTime;
@@ -2531,7 +2710,8 @@ static ACP_tdxBool AGO_fn_bAddType7(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector 
     return 1;
 }
 
-/* Type 9 : une particule 0x4500 puis huit 0x3001 projetées vers le haut */
+/* Type 9 : une particule 0x4500 puis huit 0x3001 projetées vers le haut
+ * EN: Type 9: a 0x4500 particle then eight 0x3001 thrown upward */
 static void AGO_fn_vAddType9(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH_tdxReal xSize2 = AGO_fn_xRandomIn(0.5f, 0.300000012f);
@@ -2547,7 +2727,8 @@ static void AGO_fn_vAddType9(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVe
     }
 }
 
-/* Type 11 : (int) p_stVec->xY particules 0x3303 en cercle de rayon p_stVec->xX autour de p_stPos */
+/* Type 11 : (int) p_stVec->xY particules 0x3303 en cercle de rayon p_stVec->xX autour de p_stPos
+ * EN: Type 11: (int) p_stVec->xY 0x3303 particles in a circle of radius p_stVec->xX around p_stPos */
 static void AGO_fn_vAddType11(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial,
                               MTH3D_tdstVector *p_stPart, MTH3D_tdstVector *p_stSpeed, float xSize)
 {
@@ -2574,7 +2755,8 @@ static void AGO_fn_vAddType11(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stV
     }
 }
 
-/* Types 19 et 20 : p_stVec normé (en place) si sa norme dépasse 0,03 ; une particule ulPartType le long de lui */
+/* Types 19 et 20 : p_stVec normé (en place) si sa norme dépasse 0,03 ; une particule ulPartType le long de lui
+ * EN: Types 19 and 20: p_stVec normalized (in place) if its norm exceeds 0.03; a ulPartType particle along it */
 static ACP_tdxBool AGO_fn_bAddNormalized(ubiU32 ulPartType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec,
                                          MTH3D_tdstVector *p_stSpeed, void *p_vMaterial, float xSize)
 {
@@ -2595,7 +2777,9 @@ static ACP_tdxBool AGO_fn_bAddNormalized(ubiU32 ulPartType, MTH3D_tdstVector *p_
 }
 
 /* Type 23 : une particule 14 autour de la position d'origine (sic : la position décalée le long de stVec, calculée
- * d'abord, est aussitôt remplacée par la position d'origine tirée au hasard ; stVec devient cette position) */
+ * d'abord, est aussitôt remplacée par la position d'origine tirée au hasard ; stVec devient cette position)
+ * EN: Type 23: a particle 14 around the original position (sic: the position offset along stVec, computed
+ * first, is immediately replaced by the original position drawn at random; stVec becomes this position) */
 static void AGO_fn_vAddType23(MTH3D_tdstVector *p_stOrigin, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec,
                               void *p_vMaterial, float xSize)
 {
@@ -2614,7 +2798,9 @@ static void AGO_fn_vAddType23(MTH3D_tdstVector *p_stOrigin, MTH3D_tdstVector *p_
 }
 
 /* Cadence à période tirée (types 26 et 27) : rend 0 si l'heure *p_xNext n'est pas atteinte ; sinon prochaine heure
- * = maintenant + 0 à 0,5 s */
+ * = maintenant + 0 à 0,5 s
+ * EN: Rate with a drawn period (types 26 and 27): returns 0 if the time *p_xNext is not reached; otherwise next time
+ * = now + 0 to 0.5 s */
 static ACP_tdxBool AGO_fn_bRandomTimeGate(MTH_tdxReal *p_xNext)
 {
     MTH_tdxReal xTime = AGO_fn_xUpdateCurrentTime();
@@ -2627,7 +2813,8 @@ static ACP_tdxBool AGO_fn_bRandomTimeGate(MTH_tdxReal *p_xNext)
     return 1;
 }
 
-/* Types 26 et 27 : trois particules ulPartType en colonne (taille 0,02 à 0,1) ; bLimited : seulement sous Z = xSize */
+/* Types 26 et 27 : trois particules ulPartType en colonne (taille 0,02 à 0,1) ; bLimited : seulement sous Z = xSize
+ * EN: Types 26 and 27: three ulPartType particles in a column (size 0.02 to 0.1); bLimited: only below Z = xSize */
 static void AGO_fn_vAddColumn(ubiU32 ulPartType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec,
                               void *p_vMaterial, float xSize, MTH_tdxReal xZBase, MTH_tdxReal xZRange,
                               ACP_tdxBool bLimited)
@@ -2648,7 +2835,8 @@ static void AGO_fn_vAddColumn(ubiU32 ulPartType, MTH3D_tdstVector *p_stPos, MTH3
         AGO_vCreatePart(ulPartType, &p_stPos->xX, &p_stVec->xX, xSize, xSize2, xSize2, p_vMaterial);
 }
 
-/* Type 29 : une particule 0x87007 près de p_stPos + 8 × p_stVec */
+/* Type 29 : une particule 0x87007 près de p_stPos + 8 × p_stVec
+ * EN: Type 29: a 0x87007 particle near p_stPos + 8 × p_stVec */
 static void AGO_fn_vAddType29(MTH3D_tdstVector *p_stOrigin, MTH3D_tdstVector *p_stDir, MTH3D_tdstVector *p_stPos,
                               MTH3D_tdstVector *p_stVec, void *p_vMaterial)
 {
@@ -2666,7 +2854,8 @@ static void AGO_fn_vAddType29(MTH3D_tdstVector *p_stOrigin, MTH3D_tdstVector *p_
     AGO_vCreatePart(0x87007, &p_stPos->xX, &p_stVec->xX, 0.5f, xSize2, xSize2, p_vMaterial);
 }
 
-/* Type 30 : une particule 0x4500 puis (int) xSize particules 0x3001 */
+/* Type 30 : une particule 0x4500 puis (int) xSize particules 0x3001
+ * EN: Type 30: a 0x4500 particle then (int) xSize 0x3001 particles */
 static void AGO_fn_vAddType30(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH_tdxReal xSize2 = AGO_fn_xRandomIn(0.5f, 0.300000012f);
@@ -2682,7 +2871,8 @@ static void AGO_fn_vAddType30(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stV
     }
 }
 
-/* Type 42 : une particule 0x103 tirée autour de la position */
+/* Type 42 : une particule 0x103 tirée autour de la position
+ * EN: Type 42: a 0x103 particle drawn around the position */
 static void AGO_fn_vAddType42(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial)
 {
     MTH_tdxReal xSize2;
@@ -2697,7 +2887,8 @@ static void AGO_fn_vAddType42(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stV
     AGO_vCreatePart(0x103, &p_stPos->xX, &p_stVec->xX, 0.00999999978f, xSize2, xSize2, p_vMaterial);
 }
 
-/* Type 45 : neuf particules 0x2501 projetées (amplitudes proportionnelles à xSize) */
+/* Type 45 : neuf particules 0x2501 projetées (amplitudes proportionnelles à xSize)
+ * EN: Type 45: nine thrown 0x2501 particles (amplitudes proportional to xSize) */
 static void AGO_fn_vAddType45(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH_tdxReal xBaseXY = -2.0f * xSize;
@@ -2719,7 +2910,8 @@ static void AGO_fn_vAddType45(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stV
     }
 }
 
-/* Type 46 : deux particules 0x100 (la seconde déplacée au hasard en X puis en Y) */
+/* Type 46 : deux particules 0x100 (la seconde déplacée au hasard en X puis en Y)
+ * EN: Type 46: two 0x100 particles (the second moved at random in X then Y) */
 static void AGO_fn_vAddType46(MTH3D_tdstVector *p_stPos, void *p_vMaterial, float xSize)
 {
     MTH_tdxReal xSize2 = 0.5f * xSize;
@@ -2736,7 +2928,8 @@ static void AGO_fn_vAddType46(MTH3D_tdstVector *p_stPos, void *p_vMaterial, floa
     AGO_vCreatePart(0x100, &p_stPos->xX, NULL, 0.00999999978f, xSize2, xSize2, p_vMaterial);
 }
 
-/* Type 55 : (int) p_stVec->xY + 1 particules 0x3003 de direction tirée (taille p_stVec->xX) */
+/* Type 55 : (int) p_stVec->xY + 1 particules 0x3003 de direction tirée (taille p_stVec->xX)
+ * EN: Type 55: (int) p_stVec->xY + 1 0x3003 particles of drawn direction (size p_stVec->xX) */
 static void AGO_fn_vAddType55(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH_tdxReal xRange = xSize + xSize;
@@ -2752,7 +2945,8 @@ static void AGO_fn_vAddType55(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stV
     }
 }
 
-/* ---- AGO_vAddParticleContd (vague 11) : types de AGO_vAddParticle au-delà de 67 ---- */
+/* ---- AGO_vAddParticleContd (vague 11) : types de AGO_vAddParticle au-delà de 67 ----
+ * EN: ---- AGO_vAddParticleContd (wave 11): AGO_vAddParticle types beyond 67 ---- */
 
 extern void *AGO_g_p_vUnknown28ca8;
 extern void *AGO_g_p_vUnknown429e8;
@@ -2797,10 +2991,12 @@ void WaterFx_Perturb(float *p_xPoint, float xForce);
 void WaterFx_SetPerturbationMode(float *p_xPoint, ubiS32 lMode, float xParam);
 void WaterFx_SetPosition(float *p_xPoint, float *p_xOffset);
 
-#define AGO_C_ulMaxLights 150                 /* lumières AGO (type 4001) */
+#define AGO_C_ulMaxLights 150                 /* lumières AGO (type 4001) | EN: AGO lights (type 4001) */
 
 /* Particule AGO2 sans position propre : les quatre vecteurs de travail sont pris sur la pile de l'original, non
- * initialisés ; ils sont mis à zéro ici (même contenu que la pile remise à zéro du banc ; supposé sans effet) */
+ * initialisés ; ils sont mis à zéro ici (même contenu que la pile remise à zéro du banc ; supposé sans effet)
+ * EN: AGO2 particle without a position of its own: the four work vectors are taken from the original's stack,
+ * uninitialized; they are zeroed here (same content as the zeroed stack of the test bench; assumed harmless) */
 static AGO2_tdstPart *AGO_fn_p_stCreateAGO2(ubiU32 ulType, AGO_V4D *p_stV1, AGO_V4D *p_stV2, void *p_vMaterial,
                                             void *p_vMaterial2, float xParam1, float xParam2, float xParam3,
                                             float xParam4, ubiU32 ulParam)
@@ -2811,7 +3007,7 @@ static AGO2_tdstPart *AGO_fn_p_stCreateAGO2(ubiU32 ulType, AGO_V4D *p_stV1, AGO_
                             p_vMaterial, p_vMaterial2, xParam1, xParam2, xParam3, xParam4, NULL, ulParam);
 }
 
-/* Vecteur à quatre composantes (W donné) */
+/* Vecteur à quatre composantes (W donné) | EN: Four-component vector (W given) */
 static void AGO_fn_vSetV4D(AGO_V4D *p_stV, const MTH3D_tdstVector *p_stSrc, MTH_tdxReal xW)
 {
     p_stV->xX = p_stSrc->xX;
@@ -2821,7 +3017,9 @@ static void AGO_fn_vSetV4D(AGO_V4D *p_stV, const MTH3D_tdstVector *p_stSrc, MTH_
 }
 
 /* Types 69 et 71 : point devant la direction p_stVec : 0,13 × vec + 0,3 × (vec.y, -vec.x) horizontalement, et
- * 0,2 + 0,1 × vec.z au-dessus */
+ * 0,2 + 0,1 × vec.z au-dessus
+ * EN: Types 69 and 71: point ahead in direction p_stVec: 0.13 × vec + 0.3 × (vec.y, -vec.x) horizontally, and
+ * 0.2 + 0.1 × vec.z above */
 static void AGO_fn_vMuzzlePoint(MTH3D_tdstVector *p_stOut, const MTH3D_tdstVector *p_stPos,
                                 const MTH3D_tdstVector *p_stVec)
 {
@@ -2834,7 +3032,8 @@ static void AGO_fn_vMuzzlePoint(MTH3D_tdstVector *p_stOut, const MTH3D_tdstVecto
     p_stOut->xY = R3_FMA(0.300000012f, -p_stVec->xX, xY);
 }
 
-/* Type 68 : gerbe de particules 0x3005 (6 à un joueur, 3 à deux, 1 sinon) */
+/* Type 68 : gerbe de particules 0x3005 (6 à un joueur, 3 à deux, 1 sinon)
+ * EN: Type 68: burst of 0x3005 particles (6 with one player, 3 with two, 1 otherwise) */
 static void AGO_fn_vAddType68(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stSpeed, void *p_vMaterial,
                               float xSize)
 {
@@ -2852,7 +3051,8 @@ static void AGO_fn_vAddType68(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stS
     }
 }
 
-/* Type 69 : trois particules 0x50006000 au point de sortie, la seconde extrémité (stPosition) tirée à ± 1,5 */
+/* Type 69 : trois particules 0x50006000 au point de sortie, la seconde extrémité (stPosition) tirée à ± 1,5
+ * EN: Type 69: three 0x50006000 particles at the exit point, the second end (stPosition) drawn at ± 1.5 */
 static void AGO_fn_vAddType69(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stEnd, const MTH3D_tdstVector *p_stVec,
                               void *p_vMaterial)
 {
@@ -2874,7 +3074,8 @@ static void AGO_fn_vAddType69(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stE
     }
 }
 
-/* Types 99 : éclat 0x4500 puis (int)(4 × xSize + 4) particules 0x3001 projetées au hasard */
+/* Types 99 : éclat 0x4500 puis (int)(4 × xSize + 4) particules 0x3001 projetées au hasard
+ * EN: Types 99: 0x4500 flash then (int)(4 × xSize + 4) 0x3001 particles thrown at random */
 static void AGO_fn_vAddType99(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stSpeed, void *p_vMaterial,
                               float xSize)
 {
@@ -2891,7 +3092,8 @@ static void AGO_fn_vAddType99(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stS
     }
 }
 
-/* Types 105 et 155 : (int)vec.y + 1 particules de vitesse tirée dans le cube ± xSize, taille vec.x */
+/* Types 105 et 155 : (int)vec.y + 1 particules de vitesse tirée dans le cube ± xSize, taille vec.x
+ * EN: Types 105 and 155: (int)vec.y + 1 particles with velocity drawn in the ± xSize cube, size vec.x */
 static void AGO_fn_vAddRandomCube(ubiU32 ulPartType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stSpeed,
                                   MTH_tdxReal xVecX, MTH_tdxReal xVecY, void *p_vMaterial, float xSize)
 {
@@ -2907,7 +3109,9 @@ static void AGO_fn_vAddRandomCube(ubiU32 ulPartType, MTH3D_tdstVector *p_stPos, 
 }
 
 /* Type 132 : deux particules 0x20004000 de directions opposées (X et Z échangés) tirées par trois angles qui
- * tournent (AGO_g_a3_xType132Angles, 6,9 / 3,16 / 1 tour par seconde environ), la seconde décalée de p_stVec */
+ * tournent (AGO_g_a3_xType132Angles, 6,9 / 3,16 / 1 tour par seconde environ), la seconde décalée de p_stVec
+ * EN: Type 132: two 0x20004000 particles of opposite directions (X and Z swapped) drawn from three rotating
+ * angles (AGO_g_a3_xType132Angles, about 6.9 / 3.16 / 1 turn per second), the second offset by p_stVec */
 static void AGO_fn_vAddType132(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stDir, MTH3D_tdstVector *p_stVec,
                                void *p_vMaterial, float xSize)
 {
@@ -2947,7 +3151,9 @@ static void AGO_fn_vAddType132(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_st
 }
 
 /* Type 158 : huit particules 0x2103 projetées le long de p_stVec (vitesse 4 à 6,5 fois, ± 1,5 fois en écart),
- * parties à 0 à 0,3 × p_stVec de la position */
+ * parties à 0 à 0,3 × p_stVec de la position
+ * EN: Type 158: eight 0x2103 particles thrown along p_stVec (speed 4 to 6.5 times, ± 1.5 times spread),
+ * starting at 0 to 0.3 × p_stVec from the position */
 static void AGO_fn_vAddType158(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH3D_tdstVector stStart, stSpeed;
@@ -2972,7 +3178,10 @@ static void AGO_fn_vAddType158(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_st
 
 /* Type 163 : segment 0x60000000 de la position à p_stVec, sauf s'il existe déjà (dans un sens ou dans l'autre).
  * L'extrémité est écrite dans la particule d'indice AGO_g_ulNbParts lu avant la création (sic : quand le tableau
- * est plein, AGO_vCreatePart recycle une autre particule et l'écriture tombe juste après le tableau) */
+ * est plein, AGO_vCreatePart recycle une autre particule et l'écriture tombe juste après le tableau)
+ * EN: Type 163: 0x60000000 segment from the position to p_stVec, unless it already exists (in either direction).
+ * The end is written into the particle of index AGO_g_ulNbParts read before creation (sic: when the array
+ * is full, AGO_vCreatePart recycles another particle and the write lands just after the array) */
 static void AGO_fn_vAddType163(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stEnd, void *p_vMaterial)
 {
     ubiU32 ulNb = AGO_g_ulNbParts, i;
@@ -2999,7 +3208,9 @@ static void AGO_fn_vAddType163(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_st
 }
 
 /* Type 175 : 12 particules 18 tirées sur un disque perpendiculaire à (vec - pos), de rayon xSize / 2 autour de
- * p_stVec, qui vont vers la position */
+ * p_stVec, qui vont vers la position
+ * EN: Type 175: 12 type 18 particles drawn on a disc perpendicular to (vec - pos), of radius xSize / 2 around
+ * p_stVec, moving toward the position */
 static void AGO_fn_vAddType175(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stDir, const MTH3D_tdstVector *p_stVec,
                                void *p_vMaterial, float xSize)
 {
@@ -3046,7 +3257,8 @@ static void AGO_fn_vAddType175(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_st
     }
 }
 
-/* Type 176 : cinq particules 0x6000 autour de la position, qui tournent (angles fonction du temps) */
+/* Type 176 : cinq particules 0x6000 autour de la position, qui tournent (angles fonction du temps)
+ * EN: Type 176: five 0x6000 particles around the position, rotating (angles as a function of time) */
 static void AGO_fn_vAddType176(MTH3D_tdstVector *p_stPos, void *p_vMaterial, float xSize)
 {
     MTH3D_tdstVector stPoint;
@@ -3095,7 +3307,9 @@ static void AGO_fn_vAddType176(MTH3D_tdstVector *p_stPos, void *p_vMaterial, flo
 }
 
 /* Types 2023 et 2028 : nuée AGO2 (15 ou 16) du canal (int)vec.x, qui remplace celle du même canal ; p_stVec est
- * récrit (500, 1, 10) et les réglages UV1 (0,4, 1) */
+ * récrit (500, 1, 10) et les réglages UV1 (0,4, 1)
+ * EN: Types 2023 and 2028: AGO2 swarm (15 or 16) of channel (int)vec.x, which replaces that of the same channel;
+ * p_stVec is rewritten (500, 1, 10) and the UV1 settings (0.4, 1) */
 static void AGO_fn_vAddSwarm(ubiU32 ulAGO2Type, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec,
                              void *p_vMaterial, float xSize)
 {
@@ -3105,7 +3319,7 @@ static void AGO_fn_vAddSwarm(ubiU32 ulAGO2Type, MTH3D_tdstVector *p_stPos, MTH3D
     p_stVec->xX = 500.0f;
     p_stVec->xY = 1.0f;
     p_stVec->xZ = 10.0f;
-    (void)rand();                             /* tirage sans effet (sic) */
+    (void)rand();                             /* tirage sans effet (sic) | EN: draw with no effect (sic) */
     AGO_g_a2_xIconUV1[0] = 0.400000006f;
     AGO_g_a2_xIconUV1[1] = 1.0f;
     AGO2_vClearParticlesOfThatTypeWithChannel(ulAGO2Type, ulChannel);
@@ -3117,7 +3331,9 @@ static void AGO_fn_vAddSwarm(ubiU32 ulAGO2Type, MTH3D_tdstVector *p_stPos, MTH3D
 }
 
 /* Type 2029 : une particule 0x85003 décalée au hasard dans le repère de p_stVec, lancée le long de p_stVec à 200 à
- * 1 000 fois sa longueur */
+ * 1 000 fois sa longueur
+ * EN: Type 2029: a 0x85003 particle offset at random in the basis of p_stVec, launched along p_stVec at 200 to
+ * 1 000 times its length */
 static void AGO_fn_vAddType2029(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH3D_tdstVector stOrtho1, stOrtho2;
@@ -3138,7 +3354,8 @@ static void AGO_fn_vAddType2029(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_s
     AGO_vCreatePart(0x85003, &p_stPos->xX, &p_stVec->xX, 1.0f, xSize2, xSize2, p_vMaterial);
 }
 
-/* Type 2031 : couronne de 12 particules 0x80003803 (vitesse 2 dans le plan horizontal) puis une 0x80003800 */
+/* Type 2031 : couronne de 12 particules 0x80003803 (vitesse 2 dans le plan horizontal) puis une 0x80003800
+ * EN: Type 2031: ring of 12 0x80003803 particles (velocity 2 in the horizontal plane) then one 0x80003800 */
 static void AGO_fn_vAddType2031(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stSpeed, void *p_vMaterial)
 {
     ubiU32 i;
@@ -3159,7 +3376,9 @@ static void AGO_fn_vAddType2031(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_s
 }
 
 /* Types 3031 et 3252 : p_stVec est normé (rien si sa norme au carré ne dépasse pas 0,001), copié en vitesse.
- * Rend 0 si rien n'est à créer. */
+ * Rend 0 si rien n'est à créer.
+ * EN: Types 3031 and 3252: p_stVec is normalized (nothing if its squared norm does not exceed 0.001), copied as
+ * velocity. Returns 0 if nothing is to be created. */
 static ACP_tdxBool AGO_fn_bNormalizeVec(MTH3D_tdstVector *p_stVec, MTH3D_tdstVector *p_stSpeed,
                                         const MTH3D_tdstVector *p_stVecCopy)
 {
@@ -3179,7 +3398,8 @@ static ACP_tdxBool AGO_fn_bNormalizeVec(MTH3D_tdstVector *p_stVec, MTH3D_tdstVec
     return 1;
 }
 
-/* Type 4604 : comme le type 7 de AGO_vAddParticle, toutes les 0,2 s (cadence AGO_g_xUnknown28c80) */
+/* Type 4604 : comme le type 7 de AGO_vAddParticle, toutes les 0,2 s (cadence AGO_g_xUnknown28c80)
+ * EN: Type 4604: like type 7 of AGO_vAddParticle, every 0.2 s (rate AGO_g_xUnknown28c80) */
 static void AGO_fn_vAddType4604(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stSpeed, void *p_vMaterial)
 {
     MTH_tdxReal xTime;
@@ -3200,10 +3420,16 @@ static void AGO_fn_vAddType4604(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_s
 /* 0xb6a0 : suite de AGO_vAddParticle (types au-delà de 67) : particules AGO (AGO_vCreatePart et créateurs
  * CreateType…AGO), particules AGO2, lumières, jauges, icônes, triangles, fondus, effets d'eau. La position et le
  * vecteur sont copiés au départ (certains types récrivent pourtant les vecteurs de l'appelant). Type inconnu :
- * une particule 0x4010000. */
+ * une particule 0x4010000.
+ * EN: continuation of AGO_vAddParticle (types beyond 67): AGO particles (AGO_vCreatePart and CreateType…AGO
+ * creators), AGO2 particles, lights, gauges, icons, triangles, fades, water effects. The position and
+ * vector are copied at the start (some types nevertheless rewrite the caller's vectors). Unknown type:
+ * a 0x4010000 particle. */
 #ifdef R3_NATIVE
 /* Portage : types d'effets sans effet sur Mac, qui sont des effets d'écran sur Xbox (filtres, flou : port/glue/d3d8.c,
- * docs/xbox_rendu.md §4.3) ; sans le réglage XboxScreenFx, rien ne change */
+ * docs/xbox_rendu.md §4.3) ; sans le réglage XboxScreenFx, rien ne change
+ * EN: Port: effect types with no effect on Mac, which are screen effects on Xbox (filters, blur: port/glue/d3d8.c,
+ * docs/xbox_rendu.md §4.3); without the XboxScreenFx setting, nothing changes */
 void R3D_vXboxEffect(ubiU32 ulType, const float *p_xPos, const float *p_xVec, float xSize);
 #define AGO_M_vXboxEffect(ulType, p_stPos, p_stVec, xSize) R3D_vXboxEffect((ulType), &(p_stPos)->xX, &(p_stVec)->xX, (xSize))
 #else
@@ -3228,7 +3454,8 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
         AGO_fn_vAddType69(&stPos, &stVec, &stVecCopy, p_vMaterial);
         break;
     case 71: {
-        /* une particule 0x6000 au point de sortie (sic : hasard d'amplitude 0,3 × xSize - 0,3 × xSize, donc nulle) */
+        /* une particule 0x6000 au point de sortie (sic : hasard d'amplitude 0,3 × xSize - 0,3 × xSize, donc nulle)
+         * EN: a 0x6000 particle at the exit point (sic: random of amplitude 0.3 × xSize - 0.3 × xSize, hence zero) */
         MTH_tdxReal xSize2 = 0.300000012f * xSize;
 
         AGO_fn_vMuzzlePoint(&stPos, &stPos, &stVecCopy);
@@ -3254,7 +3481,8 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
         AGO_fn_vAddRandomCube(0x3e10, &stPos, &stVec, stVecCopy.xX, stVecCopy.xY, p_vMaterial, xSize);
         break;
     case 110: {
-        /* particule 17 d'opacité xSize (ramenée à 0..255 ; au-delà de 249 : 255) */
+        /* particule 17 d'opacité xSize (ramenée à 0..255 ; au-delà de 249 : 255)
+         * EN: particle 17 of opacity xSize (clamped to 0..255; above 249: 255) */
         if (xSize < 0.0f)
             xSize = 0.0f;
         if (xSize > 249.0f)
@@ -3265,7 +3493,8 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
         break;
     }
     case 120: {
-        /* jauge d'indice xSize : coin (pos.x, pos.y), coin (vec.x, vec.y), remplissage pos.z, opacité vec.z */
+        /* jauge d'indice xSize : coin (pos.x, pos.y), coin (vec.x, vec.y), remplissage pos.z, opacité vec.z
+         * EN: gauge of index xSize: corner (pos.x, pos.y), corner (vec.x, vec.y), fill pos.z, opacity vec.z */
         AGO_tdstGauge *p_stGauge = &AGO_g_a_stGauges[R3_FloatToS32(xSize)];
         ubiS32 lAlpha = R3_FloatToS32(stVecCopy.xZ);
 
@@ -3348,7 +3577,8 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
         GLI_vDoCompleteFade(stPos.xX != 0.0f, &p_stVec->xX, xSize);
         break;
     case 500: {
-        /* triangle(s) : sommets UV1, UV2 et la position (et vec, UV1, position si (int)xSize est impair) */
+        /* triangle(s) : sommets UV1, UV2 et la position (et vec, UV1, position si (int)xSize est impair)
+         * EN: triangle(s): vertices UV1, UV2 and the position (and vec, UV1, position if (int)xSize is odd) */
         ubiU32 ulParam = (ubiU32)R3_FloatToS32(xSize);
 
         AGO_vCreateTriangle(AGO_g_a2_xIconUV1, AGO_g_a2_xIconUV2, &stPos.xX, AGO_g_p_vCustomIconMaterial, 0.0f, 0.0f,
@@ -3384,7 +3614,9 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
     }
     case 2022: {
         /* particule 0x4010000 marquée de l'identifiant (int)vec.x ; les particules de même identifiant sont
-         * ramenées à la position */
+         * ramenées à la position
+         * EN: 0x4010000 particle marked with identifier (int)vec.x; particles with the same identifier are
+         * brought to the position */
         ubiU32 ulId = AGO_fn_ulFloatToU32(stVecCopy.xX), i;
         MTH_tdxReal xRange, xSize1, xSize2;
 
@@ -3420,7 +3652,8 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
         AGO_fn_vAddType2029(&stPos, &stVec, p_vMaterial, xSize);
         break;
     case 2030: {
-        /* particule 0x30003000 orientée à l'opposé de la direction horizontale de p_stVec */
+        /* particule 0x30003000 orientée à l'opposé de la direction horizontale de p_stVec
+         * EN: 0x30003000 particle oriented opposite to the horizontal direction of p_stVec */
         MTH_tdxReal xNorm2 = R3_FMA(stVecCopy.xX, stVecCopy.xX, stVecCopy.xY * stVecCopy.xY), xInv;
 
         if (!(xNorm2 > 0.0f))
@@ -3448,7 +3681,8 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
     case 3006:
     case 3007:
     case 3301: {
-        /* particule AGO2 (2, 6, 7, 19) ; xSize nul : celles du type sont retirées */
+        /* particule AGO2 (2, 6, 7, 19) ; xSize nul : celles du type sont retirées
+         * EN: AGO2 particle (2, 6, 7, 19); zero xSize: those of the type are removed */
         ubiU32 ulAGO2Type = ulType == 3001 ? 2 : ulType == 3006 ? 6 : ulType == 3007 ? 7 : 19;
 
         if (ulType == 3001 || ulType == 3301) {
@@ -3471,7 +3705,8 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
         AGO_g_p_vType7Material = p_vMaterial;
         break;
     case 3003:
-        /* brouillard (supposé) : position et direction gardées dans AGO_g_stFogPosition / AGO_g_stFogDirection */
+        /* brouillard (supposé) : position et direction gardées dans AGO_g_stFogPosition / AGO_g_stFogDirection
+         * EN: fog (assumed): position and direction kept in AGO_g_stFogPosition / AGO_g_stFogDirection */
         GLI_g_bRandomFog = 1;
         AGO_g_stFogPosition.xX = p_stPos->xX;
         AGO_g_stFogPosition.xY = p_stPos->xY;
@@ -3497,7 +3732,8 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
     case 3017:
     case 3018:
     case 3019: {
-        /* lumière AGO : couleur p_stVec (3014, rayon xSize) ou couleur fixe (rayon 500) */
+        /* lumière AGO : couleur p_stVec (3014, rayon xSize) ou couleur fixe (rayon 500)
+         * EN: AGO light: color p_stVec (3014, radius xSize) or fixed color (radius 500) */
         AGO_V4D stColor;
         MTH_tdxReal xRadius = 500.0f;
 
@@ -3541,7 +3777,8 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
                               (AGO_V4D *)p_stPos, (AGO_V4D *)p_stVec, p_vMaterial, NULL, xSize, 0.0f, 0.0f, 0.0f, 1);
         break;
     case 3102:
-        /* nuée 15 unique, réglages imposés (p_stPos et p_stVec de l'appelant récrits) */
+        /* nuée 15 unique, réglages imposés (p_stPos et p_stVec de l'appelant récrits)
+         * EN: single swarm 15, imposed settings (caller's p_stPos and p_stVec rewritten) */
         if (AGO_g_bUseCustomIconUVs == 0)
             break;
         p_stPos->xZ = stPos.xZ + 3.0f;
@@ -3593,14 +3830,15 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
                               AGO_fn_ulFloatToU32(p_stVec->xX));
         break;
     case 4000:
-        /* remise à zéro des lumières AGO */
+        /* remise à zéro des lumières AGO | EN: reset of the AGO lights */
         AGO_g_ulUnknown21604 = 0;
         AGO_g_ulUnknown21600 = 0;
         AGO_g_p_vLightSpriteMaterial = NULL;
         AGO_g_xUnknown215fc = 4.0f;
         break;
     case 4001: {
-        /* nouvelle lumière AGO à la position (150 au plus) ; xSize : rayon */
+        /* nouvelle lumière AGO à la position (150 au plus) ; xSize : rayon
+         * EN: new AGO light at the position (150 at most); xSize: radius */
         ubiU32 ulLight = AGO_g_ulUnknown21600;
         ubiU32 ulNbActive;
 
@@ -3658,7 +3896,8 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
                          xSize);
         break;
     case 4607: {
-        /* cinq particules 0x10005100 tirées sur le segment position → p_stVec (en X et Y) */
+        /* cinq particules 0x10005100 tirées sur le segment position → p_stVec (en X et Y)
+         * EN: five 0x10005100 particles drawn on the segment position → p_stVec (in X and Y) */
         MTH3D_tdstVector stPoint;
         ubiU32 i;
 
@@ -3708,7 +3947,7 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
         AGO_vCreatePart(0xf021, &stPos.xX, &stVec.xX, 1.0f, xSize1, xSize2, p_vMaterial);
         break;
     }
-    /* types sans effet */
+    /* types sans effet | EN: types with no effect */
     case 100: case 101: case 102: case 103: case 170: case 171: case 261: case 300: case 1242: case 2024: case 2027:
     case 2032: case 2033: case 2034: case 2901: case 2902: case 3008: case 3010: case 3020: case 3030: case 3251:
     case 3299: case 4500: case 4600: case 4601: case 4603: case 5000: case 5001: case 5002: case 5003: case 5004:
@@ -3724,7 +3963,10 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
 
 /* 0xe860 : crée une particule (ou un groupe) du type ulType en p_stPos, de vecteur p_stVec. Types ≥ 10000 : AGO3 ;
  * au-delà de 67 : AGO_vAddParticleContd. Moteur figé ou en pause, seuls quelques types sont créés. Le type 50 range
- * les UV et la taille de la prochaine icône ; tout autre type (sauf cadence non atteinte) efface ce réglage. */
+ * les UV et la taille de la prochaine icône ; tout autre type (sauf cadence non atteinte) efface ce réglage.
+ * EN: creates a particle (or a group) of type ulType at p_stPos, with vector p_stVec. Types ≥ 10000: AGO3;
+ * beyond 67: AGO_vAddParticleContd. With the engine frozen or paused, only some types are created. Type 50 stores
+ * the UVs and size of the next icon; any other type (unless the rate is not reached) clears this setting. */
 void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial,
                       float xSize)
 {
@@ -3940,7 +4182,8 @@ void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector
             p_stPart->xParam70 = 300.0f;
         break;
     case 50:
-        /* UV de la prochaine icône (trois réels chacune) : position et vecteur ; taille et matériau */
+        /* UV de la prochaine icône (trois réels chacune) : position et vecteur ; taille et matériau
+         * EN: UVs of the next icon (three floats each): position and vector; size and material */
         ((MTH3D_tdstVector *)AGO_g_a2_xIconUV1)->xX = stPos.xX;
         ((MTH3D_tdstVector *)AGO_g_a2_xIconUV1)->xY = stPos.xY;
         ((MTH3D_tdstVector *)AGO_g_a2_xIconUV1)->xZ = stPos.xZ;
@@ -3987,14 +4230,20 @@ void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector
         AGO_g_bUseCustomIconUVs = 0;
 }
 
-/* ==== Vague 9 : AGO_vProcessPart ======================================================================== */
+/* ==== Vague 9 : AGO_vProcessPart ========================================================================
+ * EN: ==== Wave 9: AGO_vProcessPart ======================================================================== */
 
 /* Dans AGO_vProcessPart, stInitialPosition sert de position courante (affichée) ; stSpeed de vitesse (ou, types 10
- * et 14, de position visée) ; stPosition d'origine (types 6 et 12) ou de déplacement par trame (type 18) */
-#define AGO_C_ulFlagMaskSize 0x00000F00u      /* évolution des tailles xSize1 et xSize2 */
-#define AGO_C_ulFlagMaskAlpha 0x0000F000u     /* évolution de xParam70 (opacité, supposé) */
-#define AGO_C_ulAlphaFadeIn 0x7000u           /* jusqu'à 255, puis 0x8000 */
-#define AGO_C_ulAlphaHold 0x8000u             /* jusqu'à ce que l'âge dépasse xUnknown68, puis 0x3000 */
+ * et 14, de position visée) ; stPosition d'origine (types 6 et 12) ou de déplacement par trame (type 18)
+ * EN: In AGO_vProcessPart, stInitialPosition serves as the current (displayed) position; stSpeed as velocity (or,
+ * types 10 and 14, as target position); stPosition as origin (types 6 and 12) or per-frame displacement (type 18) */
+#define AGO_C_ulFlagMaskSize 0x00000F00u      /* évolution des tailles xSize1 et xSize2
+                                               * EN: evolution of sizes xSize1 and xSize2 */
+#define AGO_C_ulFlagMaskAlpha 0x0000F000u     /* évolution de xParam70 (opacité, supposé)
+                                               * EN: evolution of xParam70 (opacity, assumed) */
+#define AGO_C_ulAlphaFadeIn 0x7000u           /* jusqu'à 255, puis 0x8000 | EN: up to 255, then 0x8000 */
+#define AGO_C_ulAlphaHold 0x8000u             /* jusqu'à ce que l'âge dépasse xUnknown68, puis 0x3000
+                                               * EN: until the age exceeds xUnknown68, then 0x3000 */
 #define AGO_C_xGravity (-9.81000042f)
 #define AGO_C_xMinSize 0.00999999978f
 void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt);
@@ -4004,7 +4253,7 @@ static void AGO_fn_vKill(AGO_tdstPart *p_stPart)
     p_stPart->ulFlags = p_stPart->ulFlags | AGO_C_ulFlagDead;
 }
 
-/* Position += vitesse × durée de trame */
+/* Position += vitesse × durée de trame | EN: Position += velocity × frame duration */
 static void AGO_fn_vIntegrate(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
 {
     p_stPart->stInitialPosition.xX = R3_FMA(p_stPart->stSpeed.xX, xFrame, p_stPart->stInitialPosition.xX);
@@ -4013,7 +4262,10 @@ static void AGO_fn_vIntegrate(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
 }
 
 /* Chute : vitesse verticale += xAccel × durée, puis position += vitesse × durée (la vitesse verticale n'est pas
- * relue) */
+ * relue)
+ * EN: Fall: vertical velocity += xAccel × duration, then position += velocity × duration (the vertical velocity is
+ * not
+ * reread) */
 static void AGO_fn_vFall(AGO_tdstPart *p_stPart, MTH_tdxReal xAccel, MTH_tdxReal xFrame)
 {
     MTH_tdxReal xSpeedZ = R3_FMA(xAccel, xFrame, p_stPart->stSpeed.xZ);
@@ -4025,7 +4277,9 @@ static void AGO_fn_vFall(AGO_tdstPart *p_stPart, MTH_tdxReal xAccel, MTH_tdxReal
 }
 
 /* Types 10 et 14 : chaque coordonnée rejoint stSpeed (position visée) à xRate × écart par seconde ; stPosition
- * garde la position précédente ; tuée dès qu'une coordonnée est arrivée (à 0,1 près) */
+ * garde la position précédente ; tuée dès qu'une coordonnée est arrivée (à 0,1 près)
+ * EN: Types 10 and 14: each coordinate approaches stSpeed (target position) at xRate × difference per second;
+ * stPosition keeps the previous position; killed as soon as one coordinate has arrived (within 0.1) */
 static void AGO_fn_vMoveToTarget(AGO_tdstPart *p_stPart, MTH_tdxReal xRate, MTH_tdxReal *p_xFrame)
 {
     MTH_tdxReal *a_xTarget = &p_stPart->stSpeed.xX, *a_xPos = &p_stPart->stInitialPosition.xX;
@@ -4054,7 +4308,8 @@ static void AGO_fn_vMoveToTarget(AGO_tdstPart *p_stPart, MTH_tdxReal xRate, MTH_
         AGO_fn_vKill(p_stPart);
 }
 
-/* Type 19 : position tirée autour d'elle-même ; tailles et opacité décroissantes */
+/* Type 19 : position tirée autour d'elle-même ; tailles et opacité décroissantes
+ * EN: Type 19: position drawn around itself; decreasing sizes and opacity */
 static void AGO_fn_vProcessType19(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
 {
     MTH_tdxReal xShrink, xFade, xSize1;
@@ -4076,7 +4331,8 @@ static void AGO_fn_vProcessType19(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
     AGO_fn_vKill(p_stPart);
 }
 
-/* Type 8 : stPosition.xX grandit (vite sous 0,25, moins sous 0,5) puis rétrécit, stPosition.xY de même */
+/* Type 8 : stPosition.xX grandit (vite sous 0,25, moins sous 0,5) puis rétrécit, stPosition.xY de même
+ * EN: Type 8: stPosition.xX grows (fast below 0.25, slower below 0.5) then shrinks, stPosition.xY likewise */
 static void AGO_fn_vProcessType8(AGO_tdstPart *p_stPart)
 {
     MTH3D_tdstVector *p_stV = &p_stPart->stPosition;
@@ -4095,7 +4351,9 @@ static void AGO_fn_vProcessType8(AGO_tdstPart *p_stPart)
 }
 
 /* Type 12 : rotation autour de stSpeed (angle xParam58, vitesse xUnknown04 qui augmente), rayon xUnknown68 qui
- * diminue ; tuée sous 0,01 */
+ * diminue ; tuée sous 0,01
+ * EN: Type 12: rotation around stSpeed (angle xParam58, increasing speed xUnknown04), radius xUnknown68 that
+ * decreases; killed below 0.01 */
 static void AGO_fn_vProcessType12(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
 {
     MTH3D_tdstVector stV2, stV3;
@@ -4117,7 +4375,9 @@ static void AGO_fn_vProcessType12(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
 }
 
 /* Type 6 : position = stSpeed + xUnknown68 × (rotation d'angles stPosition × heure appliquée à un vecteur fixe,
- * calcul déplié de l'original) ; xUnknown68 diminue de 4,5 par seconde, tuée sous 0,01 */
+ * calcul déplié de l'original) ; xUnknown68 diminue de 4,5 par seconde, tuée sous 0,01
+ * EN: Type 6: position = stSpeed + xUnknown68 × (rotation of angles stPosition × time applied to a fixed vector,
+ * unrolled computation of the original); xUnknown68 decreases by 4.5 per second, killed below 0.01 */
 static void AGO_fn_vProcessType6(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
 {
     const MTH_tdxReal xHalf = 0.5f, xK = 0.707000017f;
@@ -4149,12 +4409,12 @@ static void AGO_fn_vProcessType6(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
         AGO_fn_vKill(p_stPart);
 }
 
-/* Mouvement propre au type */
+/* Mouvement propre au type | EN: Type-specific movement */
 static void AGO_fn_vProcessMove(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
 {
     switch (AGO_M_ulType(p_stPart->ulFlags)) {
     case 16: {
-        /* chute quatre fois plus rapide */
+        /* chute quatre fois plus rapide | EN: fall four times faster */
         MTH_tdxReal xSpeedZ = R3_FMA(4.0f, AGO_C_xGravity * xFrame, p_stPart->stSpeed.xZ);
 
         p_stPart->stSpeed.xZ = xSpeedZ;
@@ -4228,7 +4488,10 @@ static void AGO_fn_vProcessMove(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
 
 /* Évolution des tailles (champ AGO_C_ulFlagMaskSize) : vitesses fixes, ou enchaînements 0x900 / 0xA00 → 0xB00 →
  * 0xD00 (tuée), 0x700 (vitesses xParam5c et xParam60) ; 0xE00 et 0xF00 : tailles tirées. Tuée si une taille
- * devient négative ou nulle. */
+ * devient négative ou nulle.
+ * EN: Evolution of sizes (AGO_C_ulFlagMaskSize field): fixed speeds, or sequences 0x900 / 0xA00 → 0xB00 →
+ * 0xD00 (killed), 0x700 (speeds xParam5c and xParam60); 0xE00 and 0xF00: drawn sizes. Killed if a size
+ * becomes negative or zero. */
 static void AGO_fn_vProcessSize(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
 {
     MTH_tdxReal xRate = 0.0f;
@@ -4327,7 +4590,11 @@ static void AGO_fn_vProcessSize(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
 /* Évolution de l'opacité xParam70 (champ AGO_C_ulFlagMaskAlpha) : apparition (0x7000) puis tenue (0x8000) puis
  * extinction (0x3000) ; extinctions à vitesse fixe ou xFadeSpeed (0xC000), scintillement (0x9000), montée
  * (0xA000), décroissance avec l'âge (0xB000) ; 0xF000 : tuée dès que la trame change. Tuée sous 0 (sauf en
- * apparition). */
+ * apparition).
+ * EN: Evolution of opacity xParam70 (AGO_C_ulFlagMaskAlpha field): fade-in (0x7000) then hold (0x8000) then
+ * fade-out (0x3000); fade-outs at fixed speed or xFadeSpeed (0xC000), twinkling (0x9000), rise
+ * (0xA000), decrease with age (0xB000); 0xF000: killed as soon as the frame changes. Killed below 0 (except
+ * during fade-in). */
 static void AGO_fn_vProcessAlpha(AGO_tdstPart *p_stPart, MTH_tdxReal *p_xFrame)
 {
     ubiU32 ulFlags = p_stPart->ulFlags;
@@ -4396,7 +4663,10 @@ static void AGO_fn_vProcessAlpha(AGO_tdstPart *p_stPart, MTH_tdxReal *p_xFrame)
 
 /* 0x14850 : fait avancer la particule ulIndex d'une trame (mouvement selon son type, éclaboussure au sol pour
  * les particules marquées AGO_C_ulFlagSpawnOnDeath1 quand un matériau de type 7 est connu, tailles, opacité) et
- * l'affiche si elle n'est pas morte */
+ * l'affiche si elle n'est pas morte
+ * EN: advances particle ulIndex by one frame (movement according to its type, splash on the ground for
+ * particles marked AGO_C_ulFlagSpawnOnDeath1 when a type 7 material is known, sizes, opacity) and
+ * displays it if it is not dead */
 void AGO_vProcessPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
 {
     AGO_tdstPart *p_stPart = &AGO_g_a_stParts[ulIndex];
@@ -4405,7 +4675,8 @@ void AGO_vProcessPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
     if (AGO_M_ulType(p_stPart->ulFlags) <= 24)
         AGO_fn_vProcessMove(p_stPart, AGO_g_xFrameParam);
 
-    /* éclaboussure : la particule descendue sous Z = xUnknown68 devient une particule 0x10003100 */
+    /* éclaboussure : la particule descendue sous Z = xUnknown68 devient une particule 0x10003100
+     * EN: splash: the particle that has gone below Z = xUnknown68 becomes a 0x10003100 particle */
     ulFlags = p_stPart->ulFlags;
     if ((ulFlags & AGO_C_ulFlagSpawnOnDeath1) && AGO_g_p_vType7Material != NULL
         && !(ulFlags & AGO_C_ulFlagSpawnOnDeath2) && !(p_stPart->stInitialPosition.xZ > p_stPart->xUnknown68)) {

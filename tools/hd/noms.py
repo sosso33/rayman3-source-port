@@ -18,6 +18,27 @@ de la zone. Chaque appariement est vérifié ; ce qui n'est pas apparié est com
 
   noms.py intro_10/intro_10        → build/hd/noms_intro_10_intro_10.json (+ résumé)
   noms.py --tout                   → toutes les zones présentes sur les deux versions ; build/hd/noms_resume.json
+
+EN: Names of the HD version (PS3) carried over to the Mac data: behaviors (rules and reflexes) per AI model,
+states and families, animations, sectors, cinematics. See docs/format_dbg_hd.md.
+
+The HD .lvl (big-endian, 32 bits) are a "debug" version of the same data: same structures as the Mac, plus
+name buffers in a few types (tdstState +0 char[80], tdstComport +0 char[256], tdstAnim3d +0 char[80],
+SECT_tdstSector +133 char[255] in place of aAlign85, CINE_tdstCine_ +32 char[256]). The HD .dbg
+(tools/hd/dbg.py) gives the type and size of each HD allocation, hence the instances of these types.
+
+HD → Mac mapping (offsets differ: different allocation order and sizes):
+  - AI models: signature = trees of each behavior (schedule and rules: (depth, type) sequence of the nodes),
+    rules and reflexes; exact, unique matching;
+  - families: sequence of states (number of transitions, frames and channels of the animation); states matched
+    in list order, animations via the state;
+  - sectors: bounding box (stMinPoint, stMaxPoint);
+  - cinematics: name (already present on Mac, szName[32]) and number of actors.
+On the Mac side, instances come from build/loader_claims_<zone>.json (walk.py): typed targets of the relocated
+pointers of the area. Each match is checked; what is not matched is counted, never guessed.
+
+  noms.py intro_10/intro_10        → build/hd/noms_intro_10_intro_10.json (+ summary)
+  noms.py --tout                   → all areas present in both versions; build/hd/noms_resume.json
 """
 import sys, os, json, struct, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -39,7 +60,8 @@ def cstr(b):
 
 
 class Zone:
-    """Zone .lvl (sans le premier mot) et table des pointeurs internes {décalage: zone cible}."""
+    """Zone .lvl (sans le premier mot) et table des pointeurs internes {décalage: zone cible}.
+    EN: .lvl area (without the first word) and table of internal pointers {offset: target area}."""
     def __init__(self, base, rel):
         lv = open(os.path.join(base, rel + '.lvl'), 'rb').read()
         self.a = lv[4:]
@@ -59,13 +81,15 @@ class Zone:
         return struct.unpack_from('>H', self.a, o)[0]
 
     def p(self, o):
-        """Pointeur interne de la zone à o, sinon None (nul, autre zone)."""
+        """Pointeur interne de la zone à o, sinon None (nul, autre zone).
+        EN: Internal pointer of the area at o, else None (null, other area)."""
         v = self.w(o)
         return v if v and self.ptr.get(o) == self.id and v < len(self.a) else None
 
 
 def tree_sig(z, tree):
-    """Suite (profondeur, type) des nœuds d'un tdstTreeInterpret (pointeur sur le tableau de nœuds en +0)."""
+    """Suite (profondeur, type) des nœuds d'un tdstTreeInterpret (pointeur sur le tableau de nœuds en +0).
+    EN: (depth, type) sequence of the nodes of a tdstTreeInterpret (pointer to the node array at +0)."""
     if tree is None:
         return None
     n = z.p(tree)
@@ -82,13 +106,14 @@ def tree_sig(z, tree):
 
 
 def comport_sig(z, c, dec):
-    """dec = décalage des champs Mac dans la structure (HD : 256)."""
+    """dec = décalage des champs Mac dans la structure (HD : 256).
+    EN: dec = offset of the Mac fields within the structure (HD: 256)."""
     rules, sched, nb = z.p(c + dec), z.p(c + dec + 4), z.a[c + dec + 8]
     return (tree_sig(z, sched), tuple(tree_sig(z, rules + 4 * i) if rules is not None else None for i in range(nb)))
 
 
 def script_comports(z, s, taille):
-    """tdstScriptAI s → [(décalage du comportement)]."""
+    """tdstScriptAI s → [(décalage du comportement)]. | EN: tdstScriptAI s → [(behavior offset)]."""
     if s is None:
         return []
     d, n = z.p(s), z.w(s + 4)
@@ -166,7 +191,11 @@ def cote_mac(rel):
 def apparier(hd, mac, grossiere, fine):
     """Appariement dans l'ORDRE DES DÉCALAGES (conservé entre HD et Mac pour les modèles, familles, secteurs,
     cinématiques : vérifié) : alignement des suites de clés grossières (difflib), puis contrôle de la clé fine.
-    → [(h, m, identique)], HD seuls, Mac seuls."""
+    → [(h, m, identique)], HD seuls, Mac seuls.
+
+    EN: Matching in OFFSET ORDER (preserved between HD and Mac for models, families, sectors, cinematics: verified):
+    alignment of the sequences of coarse keys (difflib), then check of the fine key.
+    → [(h, m, identical)], HD only, Mac only."""
     from difflib import SequenceMatcher
     kh, km = [grossiere(h) for h in hd], [grossiere(m) for m in mac]
     sm = SequenceMatcher(None, kh, km, autojunk=False)
@@ -181,7 +210,8 @@ def apparier(hd, mac, grossiere, fine):
 
 
 def nom_modele(md):
-    """Nom du modèle d'après le chemin du .rul (« Famille\\Modèle\\Modèle.rul^… »)."""
+    """Nom du modèle d'après le chemin du .rul (« Famille\\Modèle\\Modèle.rul^… »).
+    EN: Model name from the path of the .rul ("Family\\Model\\Model.rul^…")."""
     for nom, _ in md['regles'] + md['reflexes']:
         if '\\' in nom:
             return nom.split('^')[0].rsplit('\\', 2)[-2] if nom.count('\\') >= 2 else nom.split('\\')[0]
@@ -189,11 +219,12 @@ def nom_modele(md):
 
 
 def court(nom):
-    """« Fam\\Mod\\Mod.rul^CreateIntelligence^CreateComport:X » → (X, extension du fichier : rul ou rfx)."""
+    """« Fam\\Mod\\Mod.rul^CreateIntelligence^CreateComport:X » → (X, extension du fichier : rul ou rfx).
+    EN: "Fam\\Mod\\Mod.rul^CreateIntelligence^CreateComport:X" → (X, file extension: rul or rfx)."""
     if '^' not in nom:
         return nom, None
     parts = nom.split('^')
-    return parts[-1].partition(':')[2] or parts[-1], parts[0].rsplit('.', 1)[-1]     # genre : rul ou rfx
+    return parts[-1].partition(':')[2] or parts[-1], parts[0].rsplit('.', 1)[-1]     # genre : rul ou rfx | EN: kind: rul or rfx
 
 
 def boite_proche(a, b):
@@ -246,6 +277,8 @@ def traiter(rel):
     p, nh, nm = apparier(hd['secteurs'], mac['secteurs'], lambda s: 0, lambda s: s['boite'])
     # même nombre : appariement dans l'ordre (vérifié : boîtes égales ou proches pour presque tous) ; sinon, seuls
     # les secteurs aux boîtes proches
+    # EN: same number: matching in order (verified: boxes equal or close for almost all); otherwise, only the sectors
+    # with close boxes
     if len(hd['secteurs']) != len(mac['secteurs']):
         p = [(h, m, i) for h, m, i in p if boite_proche(h['boite'], m['boite'])]
     st['secteurs'] = dict(hd=len(hd['secteurs']), mac=len(mac['secteurs']), apparies=len(p),

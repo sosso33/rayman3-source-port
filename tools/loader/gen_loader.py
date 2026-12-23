@@ -15,7 +15,26 @@ mises en table ; les autres (fonctions Python du schéma) correspondent à des f
 port/loader/r3_loader_rules.c, appelées par indice (R3L_FN_*). Chaque fonction Python est reconnue par son
 empreinte (source) : si le schéma change, la génération s'arrête et désigne la règle C à revoir (--empreintes
 affiche les empreintes courantes). Les racines (lecture au curseur de PLD) sont écrites à la main dans
-r3_loader_rules.c (miroir de fix_roots, level_roots, transit_roots de walk.py)."""
+r3_loader_rules.c (miroir de fix_roots, level_roots, transit_roots de walk.py).
+
+EN: Generates the C tables of the native loader (port/loader/) from the schema (walk.py + schema/(*.py)), the
+32-bit layout of the files (build/loader_layouts.json, layouts.py) and a native 64-bit layout
+(build/loader_layouts_<cible>.json, native_layouts.py):
+
+  port/loader/r3_loader_tables.h          identifiers (types, fields, rules), target-independent;
+  port/loader/r3_loader_tables_<cible>.c  tables: types (32-bit and native sizes, alignment), records,
+                                          fields (offset 32, native offset, kind, annotation), schema
+                                          annotations, schema constants (parameters of the AI nodes, design
+                                          variables, geometric elements, animation banks, SAI), sentinels.
+
+  python3 tools/loader/gen_loader.py [--cible=arm64] [--empreintes]
+
+Simple annotations (float type, array of fixed length or read from one or two fields of the instance) are put
+in tables; the others (Python functions of the schema) correspond to C functions written by hand in
+port/loader/r3_loader_rules.c, called by index (R3L_FN_*). Each Python function is recognized by its
+fingerprint (source): if the schema changes, generation stops and points out the C rule to review
+(--empreintes prints the current fingerprints). The roots (read at the PLD cursor) are written by hand in
+r3_loader_rules.c (mirror of fix_roots, level_roots, transit_roots of walk.py)."""
 import sys, os, io, re, json, runpy, contextlib, hashlib, inspect, collections
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,10 +42,12 @@ ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 BUILD = os.path.join(ROOT, 'build')
 OUT = os.path.join(ROOT, 'port', 'loader')
 CIBLE = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--cible=')), 'arm64')
-ZONE_VIDE = 'ballmap/transit'      # zone vide : walk.py s'importe sans parcours (schéma et dispositions seulement)
+ZONE_VIDE = 'ballmap/transit'      # zone vide : walk.py s'importe sans parcours (schéma et dispositions seulement) | EN: empty area: walk.py is imported without traversal (schema and layouts only)
 
 # ---- fonctions du schéma → fonctions C (r3_loader_rules.c) -------------------------------------------------------
 # Fonctions nommées : nom Python → nom C. Lambdas : clé d'annotation → spécification.
+# EN: ---- schema functions → C functions (r3_loader_rules.c) --------------------------------------------------------
+# Named functions: Python name → C name. Lambdas: annotation key → specification.
 FN_C = {
     'linked_object': 'linked_object', 'objects_table_target': 'objects_table_target',
     'visualset_lods': 'visualset_lods', 'cine_actor_union': 'cine_actor_union',
@@ -35,11 +56,15 @@ FN_C = {
     'ipt_keywords': 'ipt_keywords', 'sai_data': 'sai_data', 'sai_value': 'sai_value',
     '_octree_faces': 'octree_faces', '_octree_bases': 'octree_bases',
 }
-CNT_C = {'nb_nodes': 'nb_nodes'}           # longueurs calculées par une fonction
+CNT_C = {'nb_nodes': 'nb_nodes'}           # longueurs calculées par une fonction | EN: lengths computed by a function
 # lambdas (clé → spécification) :
 #   ('fn', nom C[, param])                      fonction C ;
 #   ('arr', type, [champs], signe, facteur)     (type, somme des champs) ;
 #   ('cnt', [champs|décalage], taille, signe)   longueur d'un tuple (type, lambda)
+# EN: lambdas (key → specification):
+# ('fn', C name[, param])                     C function;
+# ('arr', type, [fields], sign, factor)       (type, sum of the fields);
+# ('cnt', [fields|offset], size, sign)        length of a tuple (type, lambda)
 LAMBDA = {
     'FON_tdstGeneral.d_stLanguages': ('arr', 'struct FON_tdstLanguageTexts', ['uwNbLanguages']),
     'FON_tdstLanguageTexts.d_szTexts': ('arr', 'char *', ['uwNbTexts']),
@@ -64,6 +89,7 @@ LAMBDA = {
     'tdstState.h_LinkedMechanicsIdCard': ('fn', 'idcard_state'),
     'DNM_stDynamics.m_pCurrentIdCard': ('fn', 'idcard_dnm'),
     # longueurs (tuple (type, lambda)) :
+    # EN: lengths (tuple (type, lambda)):
     'tdstAnim3d.p_stEvents': ('cnt', 0x0e, 1, 0),
     'tdstComport.d_stRules': ('cnt', ['ucNbRules'], 0, 0),
     'tdstScriptAI.d_stComport': ('cnt', ['ulNbComport'], 0, 0),
@@ -76,10 +102,13 @@ LAMBDA = {
 }
 # Empreintes (source normalisée) des fonctions et lambdas du schéma reprises en C : à mettre à jour (--empreintes)
 # APRÈS avoir relu la règle C correspondante.
+# EN: Fingerprints (normalized source) of the schema functions and lambdas ported to C: to be updated
+# (--empreintes) AFTER rereading the corresponding C rule.
 EMPREINTES = json.load(open(os.path.join(HERE, 'gen_loader_empreintes.json'))) \
     if os.path.exists(os.path.join(HERE, 'gen_loader_empreintes.json')) else {}
 
 # Types et champs nommés dans le code C écrit à la main (règles, racines) : macros R3LT_*, R3LF_*.
+# EN: Types and fields named in the hand-written C code (rules, roots): R3LT_*, R3LF_* macros.
 RULE_TYPES = [
     'struct tdstEngineObject *', 'struct PO_tdstPhysicalObject *', 'struct IPO_tdstInstanciatedPhysicalObject *',
     'struct SECT_tdstSector *', 'struct GEO_tdstGeometricObject *', 'struct tdstEventDescription *',
@@ -91,6 +120,7 @@ RULE_TYPES = [
     'struct IPT_tdstKeyWordElement', 'unsigned char *', 'unsigned short *', 'unsigned int', 'void *',
     'unsigned char', 'unsigned short', 'struct DNM_tdstMecBaseIdCard *',
     # racines
+    # EN: roots
     'struct MAT_tdstTransformation *', 'char', 'struct FON_tdstGeneral', 'struct GAM_tdstLanguage',
     'struct GLI_tdstTexture_ *', 'struct IPT_tdstInput', 'struct IPT_tdstKeyName', 'struct RND_tdstRandomStructure',
     'struct TXT_tdstFont', 'struct VID_tdstVideoList', 'struct AI_tdstMusicMarkerSlot', 'int',
@@ -147,6 +177,7 @@ def main():
     ia = sys.modules.get('schema_ia')
     mods = {os.path.basename(f)[:-3]: f for f in G['SCHEMA_FILES']}
     # modules du schéma tels que walk.py les a chargés (fonctions de OVR)
+    # EN: schema modules as walk.py loaded them (OVR functions)
     def modof(fn): return fn.__globals__.get('__name__', '')
     some = {modof(v).replace('schema_', ''): v.__globals__ for v in OVR.values() if callable(v)}
     G_ia = some['ia']; G_geo = some['geometrie']
@@ -159,7 +190,7 @@ def main():
     def fn_id(name):
         if name not in fnidx: fnidx[name] = len(fns); fns.append(name)
         return fnidx[name]
-    anns = []          # (genre, type, fn, param, compte)
+    anns = []          # (genre, type, fn, param, compte) | EN: (kind, type, fn, param, count)
     erreurs = []; emp_cour = {}
     def chk_emp(cle, f):
         e = empreinte(f); emp_cour[cle] = e
@@ -211,6 +242,7 @@ def main():
             else: erreurs.append(f'{key} : spécification {spec[0]} inattendue')
         else: erreurs.append(f'{key} : annotation non reconnue ({q}, module {m}) : ajouter une règle C')
     # fonctions de règles nommées dans les fonctions Python appelées (nb_nodes) et sans annotation directe
+    # EN: rule functions named in the called Python functions (nb_nodes) and without a direct annotation
     for f in ['nb_nodes']: fn_id(f)
     if '--empreintes' in sys.argv:
         json.dump(emp_cour, open(os.path.join(HERE, 'gen_loader_empreintes.json'), 'w'), indent=1, sort_keys=True)
@@ -219,11 +251,13 @@ def main():
         print('ERREURS :'); [print('  ' + e) for e in erreurs]; sys.exit(1)
 
     # ---- univers des types ---------------------------------------------------------------------------------
+    # EN: ---- universe of types ---------------------------------------------------------------------------------
     rule_types = list(RULE_TYPES) + [eng] + list(NODE_PARAM.values()) + list(DSG_PTR.values()) + list(SAI_ARRAY.values()) \
         + ['struct ' + v + ' *' for v in GEO_ELT.values()] + [t for t in A3D] + [t + ' *' for t in A3D] \
         + [t[:-2] for t in SAI_ARRAY.values()] + [t for d in SENT for t in []]
     seeds = set(rule_types) | extra_types | {a['t'] for a in anns if a.get('t')}
     # types des champs : seulement les enregistrements atteignables
+    # EN: field types: only the reachable records
     todo = list(seeds); types = set(); recs = set()
     while todo:
         t = todo.pop()
@@ -240,13 +274,15 @@ def main():
                 for fo, ft, fn in N[T.nk(r)][1]:
                     if ft != 'bitfield': todo.append(ft)
     types.add('void')
-    tnames = [''] + sorted(types)                          # 0 : aucun type ; ordre des noms (départage des unités)
+    tnames = [''] + sorted(types)                          # 0 : aucun type ; ordre des noms (départage des unités) | EN: 0: no type; name order (tie-break of the units)
     tid = {t: i for i, t in enumerate(tnames)}
     rnames = sorted(recs); rid = {r: i for i, r in enumerate(rnames)}
 
     # ---- chaînes -------------------------------------------------------------------------------------------
+    # EN: ---- strings -------------------------------------------------------------------------------------------
     pool = bytearray(); soff = {}
     def S(s):
+        s = re.sub(r' at /[^ )]*/src/', ' at src/', s)     # types anonymes : pas de chemin de la machine | EN: anonymous types: no machine path
         if s not in soff: soff[s] = len(pool); pool.extend(s.encode() + b'\0')
         return soff[s]
     S('')
@@ -278,6 +314,7 @@ def main():
         trows.append((S(t), k, '|'.join(fl) or '0', ref, cnt, size(t), T.sizeN(t), T.alignN(t)))
 
     # ---- enregistrements et champs -------------------------------------------------------------------------
+    # EN: ---- records and fields --------------------------------------------------------------------------------
     UNK = translate.UNKNOWN_NAMES
     countfield = G['countfield']
     annidx = {a['key']: i for i, a in enumerate(anns)}
@@ -327,6 +364,7 @@ def main():
     if sans_champ: print('  annotations sans champ dans les dispositions (ignorées par walk.py) :', sans_champ[:10])
 
     # ---- sortie --------------------------------------------------------------------------------------------
+    # EN: ---- output --------------------------------------------------------------------------------------------
     os.makedirs(OUT, exist_ok=True)
     gen = f'généré par tools/loader/gen_loader.py (schéma : walk.py + schema/(*.py) ; dispositions : loader_layouts.json et loader_layouts_{CIBLE}.json) : ne pas modifier'
     h = [f'/* r3_loader_tables.h — {gen.replace(f"loader_layouts_{CIBLE}.json", "loader_layouts_<cible>.json")}.',
@@ -358,6 +396,7 @@ def main():
     for i in range(0, len(s), chunk):
         part = s[i:i + chunk].replace('\\', '\\\\').replace('"', '\\"').replace('\0', '\\0')
         # \0 suivi d'un chiffre : séparer la chaîne pour éviter une séquence octale
+        # EN: \0 followed by a digit: split the string to avoid an octal sequence
         part = re.sub(r'\\0(?=[0-7])', r'\\0""', part)
         c.append(f'    "{part}"')
     c[-1] += ';'

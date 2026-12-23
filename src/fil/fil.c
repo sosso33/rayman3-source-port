@@ -2,6 +2,9 @@
  * fil.c — module FIL : images (chargement avec retournement, inversion rouge/bleu, taille des données),
  * listes de fichiers trouvés.
  * Globales : src/fil/globals.tsv.
+ *
+ * EN: fil.c — FIL module: images (loading with flipping, red/blue inversion, data size), lists of found files.
+ * Globals: src/fil/globals.tsv.
  */
 #include "fil.h"
 #include "fil_list.h"
@@ -9,9 +12,10 @@
 extern ubiU8 FIL_g_ucModuleId;
 extern ubiU8 FIL_g_ucState275150;
 
-#define FIL_C_ucMemoryChannel 1     /* canal mémoire de HMU (supposé) */
+#define FIL_C_ucMemoryChannel 1     /* canal mémoire de HMU (supposé) | EN: HMU memory channel (assumed) */
 
-/* 0xa0af0 : charge un BMP et le retourne (si le chargement a réussi) */
+/* 0xa0af0 : charge un BMP et le retourne (si le chargement a réussi)
+ * EN: loads a BMP and flips it (if loading succeeded) */
 void FIL_fn_vLoadBMPFromFileWithInvertPicture(char *p_szPath, char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
 {
     FIL_fn_vLoadBMPFromFileWithoutInvertPicture(p_szPath, p_szName, p_stPicture);
@@ -44,7 +48,8 @@ void FIL_fn_vLoadTGAFromFileWithInvertPicture(char *p_szPath, char *p_szName, FI
         FIL_fn_vInvertPicture(p_stPicture);
 }
 
-/* 0xa4bd0 : échange les octets 0 et 2 de chaque pixel d'une image à 3 octets par pixel */
+/* 0xa4bd0 : échange les octets 0 et 2 de chaque pixel d'une image à 3 octets par pixel
+ * EN: swaps bytes 0 and 2 of each pixel of an image with 3 bytes per pixel */
 void FIL_fn_vInvertRedAndBlue(FIL_tdstPictureDesc_ *p_stPicture)
 {
     ubiU32 i;
@@ -60,7 +65,8 @@ void FIL_fn_vInvertRedAndBlue(FIL_tdstPictureDesc_ *p_stPicture)
     }
 }
 
-/* 0xa4f30 : libère les pixels et remet la description à zéro */
+/* 0xa4f30 : libère les pixels et remet la description à zéro
+ * EN: frees the pixels and resets the description to zero */
 void FIL_fn_vFreePicture(FIL_tdstPictureDesc_ *p_stPicture)
 {
     if (p_stPicture->p_ucData != NULL)
@@ -73,17 +79,19 @@ void FIL_fn_vFreePicture(FIL_tdstPictureDesc_ *p_stPicture)
     p_stPicture->ulWidth = 0;
 }
 
-/* 0xa3570 : réduit une image de moitié dans les deux sens (par une image intermédiaire) */
+/* 0xa3570 : réduit une image de moitié dans les deux sens (par une image intermédiaire)
+ * EN: reduces an image by half in both directions (through an intermediate image) */
 void FIL_vDivideBitmapSurfaceBy2(FIL_tdstPictureDesc_ *p_stDst, FIL_tdstPictureDesc_ *p_stSrc, ubiU32 ulMode)
 {
-    FIL_tdstPictureDesc_ stHalfX;   /* remplie par FIL_vDivideBitmapBy2InX */
+    FIL_tdstPictureDesc_ stHalfX;   /* remplie par FIL_vDivideBitmapBy2InX | EN: filled by FIL_vDivideBitmapBy2InX */
 
     FIL_vDivideBitmapBy2InX(&stHalfX, p_stSrc, ulMode);
     FIL_vDivideBitmapBy2InY(p_stDst, &stHalfX, ulMode);
     FIL_fn_vFreePicture(&stHalfX);
 }
 
-/* 0xa4fd0 : taille des pixels, niveaux de réduction compris (chaque dimension divisée par 2 jusqu'à 1) */
+/* 0xa4fd0 : taille des pixels, niveaux de réduction compris (chaque dimension divisée par 2 jusqu'à 1)
+ * EN: size of the pixels, mipmap levels included (each dimension divided by 2 down to 1) */
 ubiU32 FIL_fn_ulComputeSizeOfData(FIL_tdstPictureDesc_ *p_stPicture)
 {
     ubiU32 ulWidth = p_stPicture->ulWidth;
@@ -108,7 +116,7 @@ ubiU32 FIL_fn_ulComputeSizeOfData(FIL_tdstPictureDesc_ *p_stPicture)
     return ulSize;
 }
 
-/* 0xa5770 : lecture pour libpng, depuis le fichier associé */
+/* 0xa5770 : lecture pour libpng, depuis le fichier associé | EN: read callback for libpng, from the associated file */
 void FIL_fn_vPngReadFunction(png_struct_def *p_stPng, ubiU8 *p_ucBuffer, ubiU32 ulSize)
 {
     FIL_fn_xReadFile(p_ucBuffer, 1, ulSize, png_get_io_ptr(p_stPng));
@@ -120,19 +128,20 @@ ubiU32 FIL_fn_ulGetNumberOfFiles(FIL_tdstFileNameList_ *p_stList)
     return FIL_M_ulGetNumberOfFiles(p_stList);
 }
 
-/* 0xa6440 : retire un élément de sa liste et le libère (nom compris) */
+/* 0xa6440 : retire un élément de sa liste et le libère (nom compris)
+ * EN: removes an element from its list and frees it (name included) */
 void FIL_fn_vDestroyOnElementInFileNameList(FIL_tdstFileNameListElement_ *p_stElement)
 {
     FIL_M_vDestroyOnElementInFileNameList(p_stElement);
 }
 
-/* 0xa6580 : détruit la liste et tous ses éléments */
+/* 0xa6580 : détruit la liste et tous ses éléments | EN: destroys the list and all its elements */
 void FIL_fn_vDestroySearchedFile(FIL_tdstFileNameList_ *p_stList)
 {
     FIL_M_vDestroySearchedFile(p_stList);
 }
 
-/* 0xa6640 : nouvelle liste des fichiers correspondant au motif */
+/* 0xa6640 : nouvelle liste des fichiers correspondant au motif | EN: new list of the files matching the pattern */
 FIL_tdstFileNameList_ *FIL_fn_hSearchFile(char *p_szPattern, ubiU32 ulFlags)
 {
     FIL_tdstFileNameList_ *p_stList = HMU_fn_p_vMalloc(sizeof(FIL_tdstFileNameList_), FIL_C_ucMemoryChannel);
@@ -153,7 +162,8 @@ void FIL_fn_vFirstInit(void)
 }
 
 
-/* 0xa3300 : enregistre une image RVB en JPEG (les composantes sont inversées le temps de l'écriture) */
+/* 0xa3300 : enregistre une image RVB en JPEG (les composantes sont inversées le temps de l'écriture)
+ * EN: saves an RGB image as JPEG (the components are swapped for the duration of the write) */
 void FIL_fn_vSaveJPGInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
 {
     FIL_tdstFileFormat_ stFile;
@@ -189,13 +199,19 @@ void FIL_fn_vSaveJPGInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
 
 /* ===================================================================================================== *
  * Fichiers (bibliothèque C ou tampon en mémoire), fichiers concaténés, listes (lot jeu)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Files (C library or memory buffer), concatenated files, lists (game batch)
  * ===================================================================================================== */
 
-#define FIL_C_lOpenMode 0x8002              /* mode de _open : binaire, lecture et écriture */
-#define FIL_C_lOpenRights 2048              /* droits passés à _open (supposé) */
+#define FIL_C_lOpenMode 0x8002              /* mode de _open : binaire, lecture et écriture
+                                             * EN: _open mode: binary, read and write */
+#define FIL_C_lOpenRights 2048              /* droits passés à _open (supposé)
+                                             * EN: permissions passed to _open (assumed) */
 #define FIL_C_ulErrConcatFileReadIncomplete 5
 
-/* Copie à la façon de CodeWarrior : tailles 1, 2, 4 et 8 en une lecture, les autres par BlockMoveData */
+/* Copie à la façon de CodeWarrior : tailles 1, 2, 4 et 8 en une lecture, les autres par BlockMoveData
+ * EN: CodeWarrior-style copy: sizes 1, 2, 4 and 8 in a single read, the others through BlockMoveData */
 static void FIL_fn_vCopyBlock(void *p_vDst, const void *p_vSrc, ubiS32 lSize)
 {
     switch (lSize) {
@@ -210,7 +226,8 @@ static void FIL_fn_vCopyBlock(void *p_vDst, const void *p_vSrc, ubiS32 lSize)
     }
 }
 
-/* 0xa5bd0 — ouvre un fichier (fopen), ou prend szName comme tampon en mémoire */
+/* 0xa5bd0 — ouvre un fichier (fopen), ou prend szName comme tampon en mémoire
+ * EN: opens a file (fopen), or takes szName as a memory buffer */
 void FIL_fn_vOpenFile(FIL_tdstFileFormat_ *p_stFile, char *p_szName, char *p_szMode, ubiU8 bInMemory)
 {
     if (bInMemory == 0) {
@@ -224,7 +241,8 @@ void FIL_fn_vOpenFile(FIL_tdstFileFormat_ *p_stFile, char *p_szName, char *p_szM
     }
 }
 
-/* 0xa5a30 — lit ulCount éléments de ulSize octets ; rend le nombre d'éléments (fichier) ou d'octets (tampon) */
+/* 0xa5a30 — lit ulCount éléments de ulSize octets ; rend le nombre d'éléments (fichier) ou d'octets (tampon)
+ * EN: reads ulCount elements of ulSize bytes; returns the number of elements (file) or of bytes (buffer) */
 ubiU32 FIL_fn_xReadFile(void *p_vBuffer, ubiU32 ulSize, ubiU32 ulCount, FIL_tdstFileFormat_ *p_stFile)
 {
     ubiU32 ulRead;
@@ -237,7 +255,8 @@ ubiU32 FIL_fn_xReadFile(void *p_vBuffer, ubiU32 ulSize, ubiU32 ulCount, FIL_tdst
     return ulRead;
 }
 
-/* 0xa5910 — écrit ulCount éléments de ulSize octets (même convention que FIL_fn_xReadFile) */
+/* 0xa5910 — écrit ulCount éléments de ulSize octets (même convention que FIL_fn_xReadFile)
+ * EN: writes ulCount elements of ulSize bytes (same convention as FIL_fn_xReadFile) */
 ubiU32 FIL_fn_xWriteFile(void *p_vBuffer, ubiU32 ulSize, ubiU32 ulCount, FIL_tdstFileFormat_ *p_stFile)
 {
     ubiU32 ulWritten;
@@ -257,7 +276,7 @@ void FIL_fn_vCloseFile(FIL_tdstFileFormat_ *p_stFile)
         fclose((R3_FILE *)p_stFile->p_vHandle);
 }
 
-/* 0xa5880 — position absolue */
+/* 0xa5880 — position absolue | EN: absolute position */
 void FIL_fn_vSeekSet(FIL_tdstFileFormat_ *p_stFile, ubiU32 ulPosition)
 {
     if (p_stFile->bInMemory == 0)
@@ -266,7 +285,7 @@ void FIL_fn_vSeekSet(FIL_tdstFileFormat_ *p_stFile, ubiU32 ulPosition)
         p_stFile->p_vHandle = p_stFile->p_ucBegin + ulPosition;
 }
 
-/* 0xa6030 — taille du fichier (0 s'il ne s'ouvre pas) */
+/* 0xa6030 — taille du fichier (0 s'il ne s'ouvre pas) | EN: file size (0 if it does not open) */
 ubiU32 FIL_fn_ulGetFileSize(char *szName)
 {
     ubiU32 ulSize = 0;
@@ -294,14 +313,16 @@ ACP_tdxBool FIL_fn_bIsFileExist(char *szName)
     return bExist;
 }
 
-/* 0xa56d0 — écriture pour libpng, dans le fichier associé */
+/* 0xa56d0 — écriture pour libpng, dans le fichier associé | EN: write callback for libpng, into the associated file */
 void FIL_fn_vPngWriteFunction(png_struct_def *p_stPng, ubiU8 *p_ucBuffer, ubiU32 ulSize)
 {
     fwrite(p_ucBuffer, 1, ulSize, (R3_FILE *)png_get_io_ptr(p_stPng));
 }
 
 /* 0xa5d80 — ajoute en fin de liste le fichier trouvé (« chemin\nom », ou le nom seul sans chemin) s'il a tous
- * les attributs demandés et n'est ni « . » ni « .. » */
+ * les attributs demandés et n'est ni « . » ni « .. »
+ * EN: appends the found file to the end of the list ("path\name", or the name alone without path) if it has all
+ * the requested attributes and is neither "." nor ".." */
 void FIL_TryToInsertFileNameInList(FIL_tdstFileNameList_ *p_stList, char *szPath, _finddata_t *p_stFound,
                                    ubiU32 ulAttributes)
 {
@@ -326,7 +347,8 @@ void FIL_TryToInsertFileNameInList(FIL_tdstFileNameList_ *p_stList, char *szPath
         p_stElement->p_szFileName = HMU_fn_p_vMalloc((ubiU32)(strlen(p_stFound->szName) + 1), FIL_C_ucMemoryChannel);
         sprintf(p_stElement->p_szFileName, "%s", p_stFound->szName);
     }
-    /* retrait d'une liste éventuelle (macro de liste : sans effet sur un élément neuf) */
+    /* retrait d'une liste éventuelle (macro de liste : sans effet sur un élément neuf)
+     * EN: removal from a possible list (list macro: no effect on a new element) */
     if (p_stElement->p_stNext != NULL)
         p_stElement->p_stNext->p_stPrev = p_stElement->p_stPrev;
     if (p_stElement->p_stPrev != NULL)
@@ -341,7 +363,7 @@ void FIL_TryToInsertFileNameInList(FIL_tdstFileNameList_ *p_stList, char *szPath
     p_stElement->p_stPrev = NULL;
     p_stElement->p_stFather = NULL;
     p_stElement->p_stNext = NULL;
-    /* ajout en fin */
+    /* ajout en fin | EN: append at the end */
     p_stElement->p_stPrev = p_stList->p_stLast;
     p_stElement->p_stFather = p_stList;
     if (p_stList->p_stFirst == NULL)
@@ -363,7 +385,9 @@ void FIL_fn_vCloseConcatFile(FIL_tdstConcatFile_ **p_p_stFile)
 }
 
 /* 0xa10a0 — ferme un fichier lu dans un fichier concaténé (erreur signalée si la lecture n'est pas allée au
- * bout, supposé) et libère son tampon */
+ * bout, supposé) et libère son tampon
+ * EN: closes a file read from a concatenated file (error reported if reading did not reach the end, assumed)
+ * and frees its buffer */
 void FIL_fn_vCloseFileInConcatFile(FIL_tdstFileInConcatFile_ **p_p_stFile)
 {
     FIL_tdstFileInConcatFile_ *p_stFile = *p_p_stFile;
@@ -385,9 +409,13 @@ void FIL_fn_vCloseFileInConcatFile(FIL_tdstFileInConcatFile_ **p_p_stFile)
 
 /* ======================================================================================================
  * Lecture dans un fichier concaténé (lot systeme)
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * Reading in a concatenated file (systeme batch)
  * ====================================================================================================== */
 
-/* Copie de ulSize octets ; 1, 2, 4 et 8 octets par une seule lecture (8 : lfd / stfd, copie des bits) */
+/* Copie de ulSize octets ; 1, 2, 4 et 8 octets par une seule lecture (8 : lfd / stfd, copie des bits)
+ * EN: Copy of ulSize bytes; 1, 2, 4 and 8 bytes by a single read (8: lfd / stfd, bit copy) */
 static void FIL_fn_vCopyBytes(void *p_vDst, void *p_vSrc, ubiS32 lSize)
 {
     switch (lSize) {
@@ -411,7 +439,10 @@ static void FIL_fn_vCopyBytes(void *p_vDst, void *p_vSrc, ubiS32 lSize)
 
 /* 0xa11d0 — remplit le tampon depuis la position courante ramenée à un multiple de 4 depuis le début du fichier ;
  * déchiffre les mots (clé ulXorKey) et cumule la somme de contrôle (mots lus en petit-boutiste). Rend le nombre
- * d'octets lus */
+ * d'octets lus
+ * EN: fills the buffer from the current position rounded to a multiple of 4 from the start of the file;
+ * decrypts the words (key ulXorKey) and accumulates the checksum (words read as little-endian). Returns the
+ * number of bytes read */
 ubiU32 FIL_fn_ulReadFromFileToCacheInConcatFile(FIL_tdstFileInConcatFile_ *p_stFile)
 {
     ubiU32 ulMisalignment = 0;
@@ -450,7 +481,10 @@ ubiU32 FIL_fn_ulReadFromFileToCacheInConcatFile(FIL_tdstFileInConcatFile_ *p_stF
 
 /* 0xa0e30 — lit lCount éléments de lSize octets (au plus ce qui reste du fichier) par le tampon ; rend le nombre
  * d'éléments lus. ulCurrentPos avance mal quand la lecture déborde du tampon (comme l'original : il reçoit ce
- * qui reste à lire, pas ce qui a été lu) */
+ * qui reste à lire, pas ce qui a été lu)
+ * EN: reads lCount elements of lSize bytes (at most what remains of the file) through the buffer; returns the
+ * number of elements read. ulCurrentPos advances wrongly when the read overflows the buffer (like the
+ * original: it receives what remains to be read, not what was read) */
 ubiS32 FIL_fn_lReadFileInConcatFile(void *p_vDst, ubiS32 lSize, ubiS32 lCount, FIL_tdstFileInConcatFile_ *p_stFile)
 {
     ubiS32 lNbRead = 0;
@@ -493,10 +527,15 @@ ubiS32 FIL_fn_lReadFileInConcatFile(void *p_vDst, ubiS32 lSize, ubiS32 lCount, F
 
 /* ======================================================================================================
  * Lot affsys : chemins, retournement d'image, fichiers dans un fichier concaténé, images GF et PNG
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * affsys batch: paths, image flipping, files in a concatenated file, GF and PNG images
  * ====================================================================================================== */
 
-#define FIL_C_ulPaletteSize 1024            /* palette (256 couleurs RVBA) devant les pixels à 1 octet */
-#define FIL_C_ulConcatCacheSize 0x40000     /* tampon de lecture d'un fichier dans un fichier concaténé */
+#define FIL_C_ulPaletteSize 1024            /* palette (256 couleurs RVBA) devant les pixels à 1 octet
+                                             * EN: palette (256 RGBA colors) in front of the 1-byte pixels */
+#define FIL_C_ulConcatCacheSize 0x40000     /* tampon de lecture d'un fichier dans un fichier concaténé
+                                             * EN: read buffer of a file in a concatenated file */
 #define FIL_C_ulPathSize 1024
 #define FIL_C_ulGFHeaderSize 15
 #define FIL_C_lPngSigSize 8
@@ -506,17 +545,20 @@ ubiS32 FIL_fn_lReadFileInConcatFile(void *p_vDst, ubiS32 lSize, ubiS32 lCount, F
 #define FIL_C_ulPngInfoTRNS 0x10            /* PNG_INFO_tRNS */
 #define FIL_C_dPngScreenGamma 2.2
 
-/* En-tête d'une image GF (15 octets dans le fichier) */
+/* En-tête d'une image GF (15 octets dans le fichier) | EN: Header of a GF image (15 bytes in the file) */
 typedef struct FIL_tdstGFHeader_ {
-    ubiU32 ulFormat;                          /* +0x00 888, 8888, 565, 1555, 4444, 88 ou 1888 */
+    ubiU32 ulFormat;                          /* +0x00 888, 8888, 565, 1555, 4444, 88 ou 1888
+                                               * EN: +0x00 888, 8888, 565, 1555, 4444, 88 or 1888 */
     ubiU32 ulWidth;                           /* +0x04 */
     ubiU32 ulHeight;                          /* +0x08 */
     ubiU8 ucBytesPerPixel;                    /* +0x0c */
     ubiU8 ucNbLevels;                         /* +0x0d */
-    ubiU8 ucRepeatMarker;                     /* +0x0e octet qui annonce une répétition (valeur, nombre) */
+    ubiU8 ucRepeatMarker;                     /* +0x0e octet qui annonce une répétition (valeur, nombre)
+                                               * EN: +0x0e byte that announces a repetition (value, count) */
 } FIL_tdstGFHeader_;
 
-/* Taille de la palette qui précède les pixels : 1024 octets pour une image à 1 octet par pixel */
+/* Taille de la palette qui précède les pixels : 1024 octets pour une image à 1 octet par pixel
+ * EN: Size of the palette preceding the pixels: 1024 bytes for an image with 1 byte per pixel */
 static ubiU32 FIL_fn_ulPaletteSize(ubiU8 ucBytesPerPixel)
 {
     return ucBytesPerPixel == 1 ? FIL_C_ulPaletteSize : 0;
@@ -524,7 +566,10 @@ static ubiU32 FIL_fn_ulPaletteSize(ubiU8 ucBytesPerPixel)
 
 /* 0xa6120 : remplace « / » par « \ » dans le chemin et le nom ; si le répertoire de « chemin\nom » n'existe pas,
  * le crée niveau par niveau (chdir, sinon mkdir), puis revient au répertoire courant. Rend 0 si un niveau n'a pas
- * pu être atteint */
+ * pu être atteint
+ * EN: replaces "/" with "\" in the path and name; if the directory of "path\name" does not exist, creates it
+ * level by level (chdir, otherwise mkdir), then returns to the current directory. Returns 0 if a level could
+ * not be reached */
 ubiU8 FIL_fn_bValidatePath(char *p_szPath, char *p_szName)
 {
     char szFullName[FIL_C_ulPathSize];
@@ -533,7 +578,8 @@ ubiU8 FIL_fn_bValidatePath(char *p_szPath, char *p_szName)
     char *p_cSeparator;
     char *p_cLevel;
 
-    while (strchr(p_szPath, '/') != NULL)       /* strchr appelé deux fois par caractère, comme l'original */
+    while (strchr(p_szPath, '/') != NULL)       /* strchr appelé deux fois par caractère, comme l'original
+                                                 * EN: strchr called twice per character, like the original */
         *strchr(p_szPath, '/') = '\\';
     while (strchr(p_szName, '/') != NULL)
         *strchr(p_szName, '/') = '\\';
@@ -551,7 +597,7 @@ ubiU8 FIL_fn_bValidatePath(char *p_szPath, char *p_szName)
     p_cLevel = szFullName;
     getcwd(szCurrentDir, FIL_C_ulPathSize);
     if (szFullName[0] != 0 && szFullName[1] == ':') {
-        /* lecteur : « X:\ » */
+        /* lecteur : « X:\ » | EN: drive: "X:\" */
         char cSaved2 = szFullName[2];
         char cSaved3 = szFullName[3];
 
@@ -576,7 +622,12 @@ ubiU8 FIL_fn_bValidatePath(char *p_szPath, char *p_szName)
         } else {
             /* niveau vide (chemin qui commence par « \ ») : racine. Le séparateur n'est pas rétabli ni le niveau
              * avancé : la recherche suivante part d'une chaîne vide et la boucle s'arrête (sic : les niveaux
-             * suivants ne sont ni visités ni créés) */
+             * suivants ne sont ni visités ni créés)
+             * EN: empty level (path starting with "\"): root. The separator is not restored nor the level advanced:
+             * the next
+             * search starts from an empty string and the loop stops (sic: the following levels are neither visited
+             * nor
+             * created) */
             chdir("\\");
         }
     }
@@ -585,7 +636,8 @@ ubiU8 FIL_fn_bValidatePath(char *p_szPath, char *p_szName)
     return bOk;
 }
 
-/* 0xa4c80 : retourne l'image de haut en bas, chaque niveau de réduction séparément (palette sautée) */
+/* 0xa4c80 : retourne l'image de haut en bas, chaque niveau de réduction séparément (palette sautée)
+ * EN: flips the image top to bottom, each mipmap level separately (palette skipped) */
 void FIL_fn_vInvertPicture(FIL_tdstPictureDesc_ *p_stPicture)
 {
     ubiU32 ulWidth = p_stPicture->ulWidth;
@@ -619,7 +671,8 @@ void FIL_fn_vInvertPicture(FIL_tdstPictureDesc_ *p_stPicture)
     HMU_fn_vFree(&p_vLine, FIL_C_ucMemoryChannel);
 }
 
-/* Tampon de lecture d'un fichier ouvert dans un fichier concaténé : au plus 256 Ko, vide au départ */
+/* Tampon de lecture d'un fichier ouvert dans un fichier concaténé : au plus 256 Ko, vide au départ
+ * EN: Read buffer of a file opened in a concatenated file: at most 256 KB, empty at start */
 static void FIL_fn_vAllocConcatCache(FIL_tdstFileInConcatFile_ *p_stFile, ubiU32 ulSize)
 {
     if (ulSize > FIL_C_ulConcatCacheSize) {
@@ -633,7 +686,9 @@ static void FIL_fn_vAllocConcatCache(FIL_tdstFileInConcatFile_ *p_stFile, ubiU32
 }
 
 /* 0xa1380 : ouvre « chemin\nom » : dans le fichier concaténé si un de ses fichiers porte ce nom (chemin compris,
- * sans casse), sinon sur le disque. NULL si le fichier n'est trouvé nulle part */
+ * sans casse), sinon sur le disque. NULL si le fichier n'est trouvé nulle part
+ * EN: opens "path\name": in the concatenated file if one of its files bears this name (path included, case
+ * ignored), otherwise on disk. NULL if the file is found nowhere */
 FIL_tdstFileInConcatFile_ *FIL_fn_hOpenFileInConcatFile(FIL_tdstConcatFile_ *p_stConcatFile, char *p_szPath,
                                                         char *p_szName)
 {
@@ -711,7 +766,8 @@ FIL_tdstFileInConcatFile_ *FIL_fn_hOpenFileInConcatFile(FIL_tdstConcatFile_ *p_s
     return p_stFile;
 }
 
-/* Ouvre « chemin\nom » (« nom » sans chemin) en lecture ; sans nom, p_szPath est l'image en mémoire */
+/* Ouvre « chemin\nom » (« nom » sans chemin) en lecture ; sans nom, p_szPath est l'image en mémoire
+ * EN: Opens "path\name" ("name" without path) for reading; without name, p_szPath is the in-memory image */
 static void FIL_fn_vOpenPictureFile(FIL_tdstFileFormat_ *p_stFile, char *p_szPath, char *p_szName,
                                     char *szFullName)
 {
@@ -738,13 +794,16 @@ static void FIL_fn_vClearPicture(FIL_tdstPictureDesc_ *p_stPicture)
 
 /* 0xa25d0 : charge une image GF (en-tête, palette éventuelle, puis chaque composante compressée par répétitions :
  * l'octet marqueur est suivi de la valeur et du nombre) ; image vide si le fichier manque ou si le format est
- * inconnu */
+ * inconnu
+ * EN: loads a GF image (header, optional palette, then each component compressed by repetitions: the marker
+ * byte is followed by the value and the count); empty image if the file is missing or the format is unknown */
 void FIL_fn_vLoadGFFromFileWithoutInvertPicture(char *p_szPath, char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
 {
     FIL_tdstFileFormat_ stFile;
     FIL_tdstGFHeader_ stHeader;
     char szFullName[FIL_C_ulPathSize];
-    ubiU8 a3_ucRead[3];                       /* octet lu, valeur répétée, nombre */
+    ubiU8 a3_ucRead[3];                       /* octet lu, valeur répétée, nombre
+                                               * EN: byte read, repeated value, count */
     ubiU32 ulSize, ulPalette, ulComponent, ulPixel, k;
     ubiU8 *p_ucData;
 
@@ -790,11 +849,14 @@ void FIL_fn_vLoadGFFromFileWithoutInvertPicture(char *p_szPath, char *p_szName, 
     FIL_fn_vCloseFile(&stFile);
 }
 
-/* ---- JPEG (lot mec_divers, vague 12) ---- */
+/* ---- JPEG (lot mec_divers, vague 12) ---- | EN: ---- JPEG (mec_divers batch, wave 12) ---- */
 
 /* setjmp / longjmp : en natif, ceux de l'hôte ; au banc, ceux de la MSL liés dans le fragment sans nom
  * (sub_290030 = __setjmp, sub_2900B0 = longjmp ; tampon de 248 octets : LR, CR, r1, r2, r13-r31, f14-f31, FPSCR).
- * Le retour par longjmp (erreur de la libjpeg) n'est vérifiable qu'en natif. */
+ * Le retour par longjmp (erreur de la libjpeg) n'est vérifiable qu'en natif.
+ * EN: setjmp / longjmp: in the native port, the host's; on the test bench, those of the MSL linked into the
+ * unnamed fragment (sub_290030 = __setjmp, sub_2900B0 = longjmp; 248-byte buffer: LR, CR, r1, r2, r13-r31,
+ * f14-f31, FPSCR). The longjmp return (libjpeg error) can only be verified in the native port. */
 #ifdef R3_NATIVE
 #include <setjmp.h>
 #else
@@ -805,23 +867,29 @@ void sub_2900B0(jmp_buf a_ulEnv, int iValue);
 #define longjmp sub_2900B0
 #endif
 
-#define FIL_C_lJpegPoolImage 1              /* JPOOL_IMAGE : mémoire libérée avec l'image */
-#define FIL_C_ulFormat888 888               /* ulUnknown10 : format des pixels (voir FIL_fn_vLoadGFFromFile…) */
+#define FIL_C_lJpegPoolImage 1              /* JPOOL_IMAGE : mémoire libérée avec l'image
+                                             * EN: JPOOL_IMAGE: memory freed with the image */
+#define FIL_C_ulFormat888 888               /* ulUnknown10 : format des pixels (voir FIL_fn_vLoadGFFromFile…)
+                                             * EN: ulUnknown10: pixel format (see FIL_fn_vLoadGFFromFile…) */
 
-/* Gestionnaire d'erreur passé à la libjpeg : sa structure, suivie du point de reprise */
+/* Gestionnaire d'erreur passé à la libjpeg : sa structure, suivie du point de reprise
+ * EN: Error manager passed to libjpeg: its structure, followed by the recovery point */
 typedef struct FIL_tdstJpegErrorManager {
     jpeg_error_mgr stPub;                     /* +0x00 */
     jmp_buf a_ulSetJmpBuffer;                 /* +0x84 */
 } FIL_tdstJpegErrorManager;
 
-/* 0xa3480 : sortie sur erreur de la libjpeg : reprise au point posé par FIL_fn_vLoadJPGFromFileWithoutInvertPicture */
+/* 0xa3480 : sortie sur erreur de la libjpeg : reprise au point posé par FIL_fn_vLoadJPGFromFileWithoutInvertPicture
+ * EN: libjpeg error exit: resumes at the point set by FIL_fn_vLoadJPGFromFileWithoutInvertPicture */
 void FIL_fn_vJpegErrorExit(jpeg_common_struct *p_stInfo)
 {
     longjmp(((FIL_tdstJpegErrorManager *)p_stInfo->err)->a_ulSetJmpBuffer, 1);
 }
 
 /* Copie d'une ligne : l'original (memcpy en ligne de CodeWarrior) copie 1, 2, 4 ou 8 octets d'un coup, et appelle
- * BlockMoveData pour les autres tailles */
+ * BlockMoveData pour les autres tailles
+ * EN: Copy of a line: the original (CodeWarrior inline memcpy) copies 1, 2, 4 or 8 bytes at once, and calls
+ * BlockMoveData for other sizes */
 static void FIL_fn_vCopyLine(ubiU8 *p_ucDst, ubiU8 *p_ucSrc, ubiS32 lSize)
 {
     switch (lSize) {
@@ -846,14 +914,18 @@ static void FIL_fn_vCopyLine(ubiU8 *p_ucDst, ubiU8 *p_ucSrc, ubiS32 lSize)
 /* 0xa2fd0 : charge une image JPEG (« chemin\nom », ou en mémoire sans nom) sans la retourner ; rouge et bleu sont
  * inversés. Image vide si le fichier manque, si l'en-tête est illisible ou si la libjpeg a signalé un
  * avertissement. Après une erreur de la libjpeg (reprise par longjmp), le décompresseur n'est pas détruit et les
- * pixels déjà lus sont gardés (sic : la libjpeg conseille jpeg_destroy_decompress dans ce cas). */
+ * pixels déjà lus sont gardés (sic : la libjpeg conseille jpeg_destroy_decompress dans ce cas).
+ * EN: loads a JPEG image ("path\name", or in memory without name) without flipping it; red and blue are swapped.
+ * Empty image if the file is missing, if the header is unreadable or if libjpeg reported a warning. After a
+ * libjpeg error (recovery by longjmp), the decompressor is not destroyed and the pixels already read are
+ * kept (sic: libjpeg advises jpeg_destroy_decompress in this case). */
 void FIL_fn_vLoadJPGFromFileWithoutInvertPicture(char *p_szPath, char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
 {
     FIL_tdstFileFormat_ stFile;
     FIL_tdstJpegErrorManager stErr;
     jpeg_decompress_struct stInfo;
     char szFullName[FIL_C_ulPathSize];
-    ubiU8 *volatile p_ucData;                 /* relu après un longjmp */
+    ubiU8 *volatile p_ucData;                 /* relu après un longjmp | EN: reread after a longjmp */
     ubiU8 **p_p_ucBuffer;
     ubiS32 lStride;
 
@@ -898,7 +970,8 @@ void FIL_fn_vLoadJPGFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
         FIL_fn_vInvertRedAndBlue(p_stPicture);
 }
 
-/* Écrit une répétition : marqueur, octet de la composante, nombre */
+/* Écrit une répétition : marqueur, octet de la composante, nombre
+ * EN: Writes a repetition: marker, component byte, count */
 static void FIL_fn_vWriteGFRepeat(ubiU8 *p_ucMarker, ubiU8 *p_ucValue, ubiU8 *p_ucCount, R3_FILE *p_stFile)
 {
     fwrite(p_ucMarker, 1, 1, p_stFile);
@@ -908,7 +981,10 @@ static void FIL_fn_vWriteGFRepeat(ubiU8 *p_ucMarker, ubiU8 *p_ucValue, ubiU8 *p_
 
 /* 0xa2970 : enregistre l'image en GF : copie retournée, marqueur de répétition = octet le moins fréquent, chaque
  * composante compressée (répétitions de 256 au plus ; une suite d'au moins 4 octets égaux, ou tout octet égal au
- * marqueur, est écrite en répétition) */
+ * marqueur, est écrite en répétition)
+ * EN: saves the image as GF: flipped copy, repetition marker = least frequent byte, each component compressed
+ * (repetitions of 256 at most; a run of at least 4 equal bytes, or any byte equal to the marker, is written
+ * as a repetition) */
 void FIL_fn_vSaveGFInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
 {
     FIL_tdstGFHeader_ stHeader;
@@ -934,7 +1010,8 @@ void FIL_fn_vSaveGFInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
     p_stPicture->p_ucData = p_ucData;
     FIL_fn_vInvertPicture(p_stPicture);
 
-    /* marqueur : l'octet le moins fréquent (le premier en cas d'égalité) */
+    /* marqueur : l'octet le moins fréquent (le premier en cas d'égalité)
+     * EN: marker: the least frequent byte (the first in case of a tie) */
     memset(a256_ulHistogram, 0, sizeof(a256_ulHistogram));
     for (i = ulPalette; i < ulPalette + ulSize * p_stPicture->ucBytesPerPixel; i++)
         a256_ulHistogram[p_ucData[i]]++;
@@ -958,14 +1035,16 @@ void FIL_fn_vSaveGFInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
                 ubiU8 ucValue = p_ucComp[ulPixel * ulBpp];
 
                 if (stHeader.ucRepeatMarker == ucValue) {
-                    /* octet égal au marqueur : toujours écrit en répétition */
+                    /* octet égal au marqueur : toujours écrit en répétition
+                     * EN: byte equal to the marker: always written as a repetition */
                     if (ulPixel < ulSize - 1) {
                         ulRun = 1;
                         while (ulRun < 256 && ulPixel + ulRun < ulSize
                                && p_ucComp[ulBpp * (ulPixel + ulRun)] == p_ucComp[ulBpp * (ulPixel + ulRun - 1)])
                             ulRun++;
                         if (ulRun == 256 || ulPixel + ulRun == ulSize)
-                            ulRun--;      /* sic : la dernière suite de l'image perd un octet */
+                            ulRun--;      /* sic : la dernière suite de l'image perd un octet
+                                           * EN: sic: the last run of the image loses one byte */
                         ucCount = (ubiU8)ulRun;
                     } else {
                         ucCount = 1;
@@ -977,7 +1056,7 @@ void FIL_fn_vSaveGFInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
                 } else if (ulPixel < ulSize - 4 && ucValue == p_ucComp[(ulPixel + 1) * ulBpp]
                            && ucValue == p_ucComp[(ulPixel + 2) * ulBpp]
                            && ucValue == p_ucComp[(ulPixel + 3) * ulBpp]) {
-                    /* au moins 4 octets égaux : répétition */
+                    /* au moins 4 octets égaux : répétition | EN: at least 4 equal bytes: repetition */
                     ulRun = 1;
                     while (p_ucComp[ulBpp * (ulPixel + ulRun)] == p_ucComp[ulBpp * (ulPixel + ulRun - 1)]
                            && ulRun < 256 && ulPixel + ulRun < ulSize)
@@ -985,7 +1064,7 @@ void FIL_fn_vSaveGFInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
                     if (ulRun == 256)
                         ulRun--;
                     if (ulSize == ulPixel + ulRun)
-                        ulRun--;          /* sic, comme plus haut */
+                        ulRun--;          /* sic, comme plus haut | EN: sic, as above */
                     ucCount = (ubiU8)ulRun;
                     FIL_fn_vWriteGFRepeat(&stHeader.ucRepeatMarker,
                                           p_ucData + lComponent + ulPixel * p_stPicture->ucBytesPerPixel, &ucCount,
@@ -1006,7 +1085,9 @@ void FIL_fn_vSaveGFInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
 }
 
 /* 0xa5120 : charge une image PNG (16 bits ramenés à 8, palette et niveaux de gris développés, gamma de l'écran
- * 2,2) en RVB ou RVBA, rouge et bleu échangés ; image vide si le fichier manque ou n'est pas un PNG */
+ * 2,2) en RVB ou RVBA, rouge et bleu échangés ; image vide si le fichier manque ou n'est pas un PNG
+ * EN: loads a PNG image (16 bits reduced to 8, palette and grayscale expanded, screen gamma 2.2) as RGB or RGBA,
+ * red and blue swapped; empty image if the file is missing or is not a PNG */
 void FIL_fn_vLoadPNGFromFileWithoutInvertPicture(char *p_szPath, char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
 {
     FIL_tdstFileFormat_ stFile;
@@ -1064,7 +1145,8 @@ void FIL_fn_vLoadPNGFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
     FIL_fn_vCloseFile(&stFile);
 }
 
-/* 0xa54c0 : enregistre l'image (3 ou 4 octets par pixel) en PNG ; rouge et bleu échangés le temps de l'écriture */
+/* 0xa54c0 : enregistre l'image (3 ou 4 octets par pixel) en PNG ; rouge et bleu échangés le temps de l'écriture
+ * EN: saves the image (3 or 4 bytes per pixel) as PNG; red and blue swapped for the duration of the write */
 void FIL_fn_vSavePNGInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
 {
     R3_FILE *p_stFile;
@@ -1102,7 +1184,7 @@ void FIL_fn_vSavePNGInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
     FIL_fn_vInvertRedAndBlue(p_stPicture);
 }
 
-/* ---- Vague 7 : GF dans un fichier concaténé, BMP ---- */
+/* ---- Vague 7 : GF dans un fichier concaténé, BMP ---- | EN: ---- Wave 7: GF in a concatenated file, BMP ---- */
 
 extern const ubiS32 *FIL_g_p_lGFHeaderTemplate;
 extern const ubiS32 *FIL_g_p_lBMPFileHeaderTemplate;
@@ -1114,20 +1196,22 @@ void GLI_fn_vCloseBigFileTextures(void);
 void GLI_fn_vOpenBigFileTextures(char *szName);
 char *GAM_fn_p_szGetFullPathTexturesCntNameUsed(void);
 
-#define FIL_C_uwBMPType 0x4D42                /* « BM » */
+#define FIL_C_uwBMPType 0x4D42                /* « BM » | EN: "BM" */
 #define FIL_C_ulBMPFileHeaderSize 14
 #define FIL_C_ulBMPInfoHeaderSize 40
-#define FIL_C_ulFormat8 8                     /* ulUnknown10 d'une image à palette */
+#define FIL_C_ulFormat8 8                     /* ulUnknown10 d'une image à palette
+                                               * EN: ulUnknown10 of a paletted image */
 #define FIL_C_ulFormat888 888
 
-/* En-têtes d'un BMP, tels qu'ils sont dans le fichier (champs non alignés) */
+/* En-têtes d'un BMP, tels qu'ils sont dans le fichier (champs non alignés)
+ * EN: Headers of a BMP, as they are in the file (unaligned fields) */
 typedef struct __attribute__((packed)) FIL_tdstBMPHeaders_ {
-    /* BITMAPFILEHEADER (14 octets) */
-    ubiU16 uwType;                            /* +0x00 « BM » */
+    /* BITMAPFILEHEADER (14 octets) | EN: BITMAPFILEHEADER (14 bytes) */
+    ubiU16 uwType;                            /* +0x00 « BM » | EN: +0x00 "BM" */
     ubiU32 ulFileSize;                        /* +0x02 */
     ubiU16 a_uwReserved[2];                   /* +0x06 */
     ubiU32 ulOffBits;                         /* +0x0a */
-    /* BITMAPINFOHEADER (40 octets) */
+    /* BITMAPINFOHEADER (40 octets) | EN: BITMAPINFOHEADER (40 bytes) */
     ubiU32 ulInfoSize;                        /* +0x0e */
     ubiU32 ulWidth;                           /* +0x12 */
     ubiU32 ulHeight;                          /* +0x16 */
@@ -1139,13 +1223,16 @@ typedef struct __attribute__((packed)) FIL_tdstBMPHeaders_ {
 _Static_assert(sizeof(FIL_tdstBMPHeaders_) == FIL_C_ulBMPFileHeaderSize + FIL_C_ulBMPInfoHeaderSize, "BMP");
 
 /* 0xa2240 : charge une image GF depuis un fichier concaténé (composantes de la dernière à la première) ; si elle
- * n'y est pas, rouvre une fois le fichier concaténé des textures et recommence dedans */
+ * n'y est pas, rouvre une fois le fichier concaténé des textures et recommence dedans
+ * EN: loads a GF image from a concatenated file (components from last to first); if it is not there, reopens the
+ * textures concatenated file once and retries in it */
 void FIL_fn_vLoadGFFromConcatFileWithoutInvertPicture(FIL_tdstConcatFile_ *p_stConcatFile, char *p_szPath,
                                                       char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
 {
     FIL_tdstFileInConcatFile_ *hFile;
     FIL_tdstGFHeader_ stHeader;
-    ubiU8 a3_ucRead[3];                       /* octet lu, valeur répétée, nombre */
+    ubiU8 a3_ucRead[3];                       /* octet lu, valeur répétée, nombre
+                                               * EN: byte read, repeated value, count */
     ubiU8 *p_ucData;
     ubiU32 ulSize, ulPalette, ulComponent, ulPixel, k;
 
@@ -1194,7 +1281,9 @@ void FIL_fn_vLoadGFFromConcatFileWithoutInvertPicture(FIL_tdstConcatFile_ *p_stC
 }
 
 /* 0xa0860 : charge un BMP non compressé à 8 (palette de 1024 octets en tête) ou 24 bits par pixel, lignes dans
- * l'ordre du fichier ; image vide si le fichier manque ou si le format n'est pas pris en charge */
+ * l'ordre du fichier ; image vide si le fichier manque ou si le format n'est pas pris en charge
+ * EN: loads an uncompressed BMP at 8 (1024-byte palette at the head) or 24 bits per pixel, lines in file order;
+ * empty image if the file is missing or the format is not supported */
 void FIL_fn_vLoadBMPFromFileWithoutInvertPicture(char *p_szPath, char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
 {
     FIL_tdstFileFormat_ stFile;
@@ -1234,14 +1323,18 @@ void FIL_fn_vLoadBMPFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
     FIL_fn_vCloseFile(&stFile);
 }
 
-/* ---- Vague 11 : écriture d'un BMP, recherche de fichiers ---- */
+/* ---- Vague 11 : écriture d'un BMP, recherche de fichiers ---- | EN: ---- Wave 11: writing a BMP, file search ---- */
 
-#define FIL_C_ulMacTypeUnknown 0x3f3f3f3fu      /* « ???? » : type et créateur Mac des fichiers créés */
+#define FIL_C_ulMacTypeUnknown 0x3f3f3f3fu      /* « ???? » : type et créateur Mac des fichiers créés
+                                                 * EN: "????": Mac type and creator of the created files */
 #define FIL_C_ulBMPHeadersSize (FIL_C_ulBMPFileHeaderSize + FIL_C_ulBMPInfoHeaderSize)
 
 /* 0xa0b90 : écrit l'image en BMP non compressé (lignes de la dernière à la première) ; les composantes 0 et 2 de
  * chaque pixel sont échangées dans l'image elle-même avant d'être écrites (sic : l'image de l'appelant reste
- * inversée) ; le type et le créateur Mac du fichier sont « ???? » le temps de sa création */
+ * inversée) ; le type et le créateur Mac du fichier sont « ???? » le temps de sa création
+ * EN: writes the image as an uncompressed BMP (lines from last to first); components 0 and 2 of each pixel are
+ * swapped in the image itself before being written (sic: the caller's image stays swapped); the Mac type and
+ * creator of the file are "????" for the duration of its creation */
 void FIL_fn_vSaveBMPInFile(char *szFileName, FIL_tdstPictureDesc_ *p_stPicture)
 {
     FIL_tdstBMPHeaders_ stHeaders;
@@ -1299,7 +1392,8 @@ void FIL_fn_vSaveBMPInFile(char *szFileName, FIL_tdstPictureDesc_ *p_stPicture)
     *R3_g_p_ulFileType = ulSavedType;
 }
 
-/* 0xa5c80 : ajoute à la liste les fichiers qui correspondent au motif et ont les attributs ulFlags */
+/* 0xa5c80 : ajoute à la liste les fichiers qui correspondent au motif et ont les attributs ulFlags
+ * EN: adds to the list the files that match the pattern and have the ulFlags attributes */
 void FIL_fn_vSearchInFile(FIL_tdstFileNameList_ *p_stList, char *p_szPattern, ubiU32 ulFlags)
 {
     _finddata_t stFound;
@@ -1313,16 +1407,19 @@ void FIL_fn_vSearchInFile(FIL_tdstFileNameList_ *p_stList, char *p_szPattern, ub
     R3_FindClose(lHandle);
 }
 
-#define FIL_C_ulErrConcatPathsChecksum 4      /* somme de contrôle des chemins fausse (supposé) */
+#define FIL_C_ulErrConcatPathsChecksum 4      /* somme de contrôle des chemins fausse (supposé)
+                                               * EN: wrong path checksum (assumed) */
 #define FIL_C_uwErmCallerFil 6
 
 #ifndef R3_NATIVE
 R3_FILE *fn_p_stExtendedFopenForCNTinAVI(char *szName, ubiS32 *p_lOffset);
 #else
-R3_FILE *fn_p_stExtendedFopenForCNTinAVI(char *szName, long *p_lOffset);   /* src/aviaux : long, 8 octets en natif */
+R3_FILE *fn_p_stExtendedFopenForCNTinAVI(char *szName, long *p_lOffset);   /* src/aviaux : long, 8 octets en natif
+                                                                            * EN: src/aviaux: long, 8 bytes in the native port */
 #endif
 
-/* Nom lu dans le fichier concaténé : longueur, puis octets (terminés ici par un zéro) */
+/* Nom lu dans le fichier concaténé : longueur, puis octets (terminés ici par un zéro)
+ * EN: Name read from the concatenated file: length, then bytes (terminated here by a zero) */
 static ubiU32 FIL_fn_ulReadConcatName(char *szBuffer, R3_FILE *p_stFile)
 {
     ubiU32 ulLength;
@@ -1333,7 +1430,7 @@ static ubiU32 FIL_fn_ulReadConcatName(char *szBuffer, R3_FILE *p_stFile)
     return ulLength;
 }
 
-/* Copie allouée d'une chaîne */
+/* Copie allouée d'une chaîne | EN: Allocated copy of a string */
 static char *FIL_fn_szDuplicate(char *szString)
 {
     char *szCopy = HMU_fn_p_vMalloc((ubiU32)(strlen(szString) + 1), FIL_C_ucMemoryChannel);
@@ -1344,13 +1441,17 @@ static char *FIL_fn_szDuplicate(char *szString)
 
 /* 0xa17a0 : ouvre un fichier concaténé (.cnt, éventuellement dans un AVI) et lit sa table : chemins (chiffrés par
  * un octet et contrôlés par une somme), puis fichiers (chemin, nom, clé, somme, position, taille) ; NULL si le
- * fichier ne s'ouvre pas */
+ * fichier ne s'ouvre pas
+ * EN: opens a concatenated file (.cnt, possibly inside an AVI) and reads its table: paths (encrypted with one
+ * byte and checked by a checksum), then files (path, name, key, checksum, position, size); NULL if the file
+ * does not open */
 FIL_tdstConcatFile_ *FIL_fn_vOpenConcatFile(char *szName)
 {
 #ifndef R3_NATIVE
     ubiS32 lOffset = 0;
 #else
-    long lOffset = 0;                          /* rempli par fn_p_stExtendedFopenForCNTinAVI (long *) */
+    long lOffset = 0;                          /* rempli par fn_p_stExtendedFopenForCNTinAVI (long *)
+                                                * EN: filled by fn_p_stExtendedFopenForCNTinAVI (long *) */
 #endif
     R3_FILE *p_stFile = fn_p_stExtendedFopenForCNTinAVI(szName, &lOffset);
     FIL_tdstConcatFile_ *p_stConcat;
@@ -1384,7 +1485,7 @@ FIL_tdstConcatFile_ *FIL_fn_vOpenConcatFile(char *szName)
                     ucChecksum = (ubiU8)(ucChecksum + (ubiU8)*p_cChar);
             }
         }
-        if (ulI < p_stConcat->ulNbPaths)      /* toujours vrai */
+        if (ulI < p_stConcat->ulNbPaths)      /* toujours vrai | EN: always true */
             p_stConcat->d_szPaths[ulI] = FIL_fn_szDuplicate(szBuffer);
     }
     fread(&p_stConcat->ucChecksum, 1, 1, p_stFile);
@@ -1400,9 +1501,10 @@ FIL_tdstConcatFile_ *FIL_fn_vOpenConcatFile(char *szName)
         if (p_stConcat->bXorEncoded)
             for (ulK = 0; ulK < ulLength; ulK++)
                 szBuffer[ulK] ^= p_stConcat->ucXorKey;
-        if (ulI < p_stConcat->ulNbEntries)    /* toujours vrai */
+        if (ulI < p_stConcat->ulNbEntries)    /* toujours vrai | EN: always true */
             p_stConcat->d_stEntries[ulI].szName = FIL_fn_szDuplicate(szBuffer);
-        /* la clé est lue telle quelle (sans retournement des octets), le reste retourné */
+        /* la clé est lue telle quelle (sans retournement des octets), le reste retourné
+         * EN: the key is read as is (without byte swapping), the rest swapped */
         fread(&p_stConcat->d_stEntries[ulI].ulXorKey, 4, 1, p_stFile);
         R3_ByteSwapFread(&p_stConcat->d_stEntries[ulI].ulChecksum, 4, 1, p_stFile);
         R3_ByteSwapFread(&p_stConcat->d_stEntries[ulI].ulBeginPos, 4, 1, p_stFile);
@@ -1412,7 +1514,7 @@ FIL_tdstConcatFile_ *FIL_fn_vOpenConcatFile(char *szName)
     return p_stConcat;
 }
 
-/* ---- Vague 7 : TGA ---- */
+/* ---- Vague 7 : TGA ---- | EN: ---- Wave 7: TGA ---- */
 
 extern const ubiS32 *FIL_g_p_lTGAHeaderTemplate;
 
@@ -1423,16 +1525,18 @@ extern const ubiS32 *FIL_g_p_lTGAHeaderTemplate;
 #define FIL_C_ucTGATrueColorRLE 10
 #define FIL_C_ucTGARLEPacket 0x80
 #define FIL_C_ulFormat8888 8888
-#define FIL_C_ulErrTGAPalette 9               /* palette non prise en charge (supposé) */
+#define FIL_C_ulErrTGAPalette 9               /* palette non prise en charge (supposé)
+                                               * EN: unsupported palette (assumed) */
 
-/* En-tête d'un TGA, tel qu'il est dans le fichier (18 octets, champs non alignés) */
+/* En-tête d'un TGA, tel qu'il est dans le fichier (18 octets, champs non alignés)
+ * EN: Header of a TGA, as it is in the file (18 bytes, unaligned fields) */
 typedef struct __attribute__((packed)) FIL_tdstTGAHeader_ {
     ubiU8 ucIdLength;                         /* +0x00 */
     ubiU8 ucColorMapType;                     /* +0x01 */
     ubiU8 ucImageType;                        /* +0x02 */
     ubiU16 uwColorMapFirst;                   /* +0x03 */
     ubiU16 uwColorMapLength;                  /* +0x05 */
-    ubiU8 ucColorMapEntrySize;                /* +0x07 bits par entrée */
+    ubiU8 ucColorMapEntrySize;                /* +0x07 bits par entrée | EN: +0x07 bits per entry */
     ubiU16 uwXOrigin;                         /* +0x08 */
     ubiU16 uwYOrigin;                         /* +0x0a */
     ubiU16 uwWidth;                           /* +0x0c */
@@ -1443,7 +1547,9 @@ typedef struct __attribute__((packed)) FIL_tdstTGAHeader_ {
 _Static_assert(sizeof(FIL_tdstTGAHeader_) == FIL_C_ulTGAHeaderSize, "TGA");
 
 /* 0xa67d0 : charge un TGA (palette 8 bits sur 24, couleurs vraies 24 ou 32 bits, gris, couleurs vraies
- * compressées par répétitions), lignes dans l'ordre du fichier, rouge et bleu échangés */
+ * compressées par répétitions), lignes dans l'ordre du fichier, rouge et bleu échangés
+ * EN: loads a TGA (8-bit palette over 24, true color 24 or 32 bits, grayscale, run-length compressed true
+ * color), lines in file order, red and blue swapped */
 void FIL_fn_vLoadTGAFromFileWithoutInvertPicture(char *p_szPath, char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
 {
     FIL_tdstFileFormat_ stFile;
@@ -1452,7 +1558,8 @@ void FIL_fn_vLoadTGAFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
     ubiU8 *p_ucData = NULL;
     ubiU8 *p_ucColorMap;
     ubiU8 *p_ucPixel;
-    ubiU8 a8_ucPixel[8];                      /* pixel lu (4 octets au plus pour un TGA) */
+    ubiU8 a8_ucPixel[8];                      /* pixel lu (4 octets au plus pour un TGA)
+                                               * EN: pixel read (4 bytes at most for a TGA) */
     ubiU8 ucPacket;
     ubiU8 ucTemp;
     ubiU32 ulI, ulJ, ulPixel, ulK;
@@ -1466,7 +1573,8 @@ void FIL_fn_vLoadTGAFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
     R3_ByteSwapApplyTemplate(&stHeader, FIL_g_p_lTGAHeaderTemplate, 1, 0);
     ucBits = stHeader.ucBitsPerPixel;
     ucDescriptor = stHeader.ucDescriptor;
-    /* sic : en cas de format refusé, le fichier n'est pas refermé */
+    /* sic : en cas de format refusé, le fichier n'est pas refermé
+     * EN: sic: if the format is rejected, the file is not closed */
     if (!((ucBits == 24 && ucDescriptor == 0) || (ucBits == 32 && (ucDescriptor == 0 || ucDescriptor == 8)) ||
           (ucBits == 8 && (ucDescriptor == 0 || ucDescriptor == 8))))
         return;
@@ -1485,14 +1593,16 @@ void FIL_fn_vLoadTGAFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
 
     if (stHeader.ucImageType == FIL_C_ucTGAColorMapped) {
         if (stHeader.ucBitsPerPixel != 8 || stHeader.ucColorMapEntrySize != 24) {
-            /* sic : pour une image en mémoire, le nom passé au message n'a jamais été écrit */
+            /* sic : pour une image en mémoire, le nom passé au message n'a jamais été écrit
+             * EN: sic: for an in-memory image, the name passed to the message was never written */
             Erm_fn_v_UpdateLastError(FIL_C_uwErmCallerFil, FIL_g_ucModuleId, 0, FIL_C_ulErrTGAPalette, -1,
                                      FIL_g_ucState275150, 0, szFullName);
             Erm_fn_ClearLastError(0);
             FIL_fn_vClearPicture(p_stPicture);
             p_ucData = NULL;
         } else {
-            /* palette développée en RVB0 (1024 octets) devant les index */
+            /* palette développée en RVB0 (1024 octets) devant les index
+             * EN: palette expanded to RGB0 (1024 bytes) in front of the indices */
             p_ucData = HMU_fn_p_vMalloc(stHeader.uwColorMapLength * 4 +
                                             p_stPicture->ucBytesPerPixel * (p_stPicture->ulWidth * p_stPicture->ulHeight),
                                         FIL_C_ucMemoryChannel);
@@ -1513,12 +1623,13 @@ void FIL_fn_vLoadTGAFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
     } else if (stHeader.ucImageType == FIL_C_ucTGATrueColor) {
         p_ucData = HMU_fn_p_vMalloc(p_stPicture->ucBytesPerPixel * (p_stPicture->ulWidth * p_stPicture->ulHeight),
                                     FIL_C_ucMemoryChannel);
-        /* sic : la longueur de la palette est comptée en entrées et non en octets (sans effet sans palette) */
+        /* sic : la longueur de la palette est comptée en entrées et non en octets (sans effet sans palette)
+         * EN: sic: the palette length is counted in entries and not in bytes (no effect without a palette) */
         FIL_fn_vSeekSet(&stFile, stHeader.ucIdLength + stHeader.uwColorMapLength + FIL_C_ulTGAHeaderSize);
         FIL_fn_xReadFile(p_ucData, p_stPicture->ucBytesPerPixel, p_stPicture->ulWidth * p_stPicture->ulHeight,
                          &stFile);
         if (p_stPicture->ulUnknown10 == FIL_C_ulFormat8888) {
-            /* BGRA → ARGB : octets de chaque pixel retournés */
+            /* BGRA → ARGB : octets de chaque pixel retournés | EN: BGRA → ARGB: bytes of each pixel reversed */
             for (ulI = 0, p_ucPixel = p_ucData; ulI < p_stPicture->ulWidth * p_stPicture->ulHeight;
                  ulI++, p_ucPixel += 4) {
                 ucTemp = p_ucPixel[0];
@@ -1536,7 +1647,7 @@ void FIL_fn_vLoadTGAFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
             }
         }
     } else if (stHeader.ucImageType == FIL_C_ucTGAGrey) {
-        /* niveaux de gris développés sur 3 octets */
+        /* niveaux de gris développés sur 3 octets | EN: grayscale expanded to 3 bytes */
         p_stPicture->ucBytesPerPixel = 3;
         p_ucData = HMU_fn_p_vMalloc(3 * (p_stPicture->ulWidth * p_stPicture->ulHeight), FIL_C_ucMemoryChannel);
         FIL_fn_vSeekSet(&stFile, stHeader.ucIdLength + stHeader.uwColorMapLength + FIL_C_ulTGAHeaderSize);
@@ -1552,14 +1663,14 @@ void FIL_fn_vLoadTGAFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
         while (ulPixel < p_stPicture->ulWidth * p_stPicture->ulHeight) {
             FIL_fn_xReadFile(&ucPacket, 1, 1, &stFile);
             if (ucPacket & FIL_C_ucTGARLEPacket) {
-                /* répétition : un pixel, (n & 0x7f) + 1 fois */
+                /* répétition : un pixel, (n & 0x7f) + 1 fois | EN: repetition: one pixel, (n & 0x7f) + 1 times */
                 ucPacket = (ubiU8)((ucPacket & 0x7f) + 1);
                 FIL_fn_xReadFile(a8_ucPixel, 1, p_stPicture->ucBytesPerPixel, &stFile);
                 for (ulK = 0; ulK < ucPacket; ulK++, ulPixel++)
                     FIL_fn_vCopyBlock(p_ucData + ulPixel * p_stPicture->ucBytesPerPixel, a8_ucPixel,
                                       p_stPicture->ucBytesPerPixel);
             } else {
-                /* suite de (n & 0x7f) + 1 pixels */
+                /* suite de (n & 0x7f) + 1 pixels | EN: run of (n & 0x7f) + 1 pixels */
                 ucPacket = (ubiU8)((ucPacket & 0x7f) + 1);
                 for (ulK = 0; ulK < ucPacket; ulK++, ulPixel++) {
                     FIL_fn_xReadFile(a8_ucPixel, 1, p_stPicture->ucBytesPerPixel, &stFile);
@@ -1573,15 +1684,18 @@ void FIL_fn_vLoadTGAFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
     p_stPicture->p_ucData = p_ucData;
 }
 
-/* ---- Vague 11 : réduction de moitié d'une image (niveaux de réduction des textures) ---- */
+/* ---- Vague 11 : réduction de moitié d'une image (niveaux de réduction des textures) ----
+ * EN: ---- Wave 11: halving an image (mipmap levels of textures) ---- */
 
 #define FIL_C_ulFormat8888 8888
 #define FIL_C_ulFormat565 565
 #define FIL_C_ulFormat4444 4444
 #define FIL_C_ulFormat1555 1555
-#define FIL_C_ulMode1555 1555                 /* ulMode : alpha d'un bit (pixel 8888 opaque ou transparent) */
-#define FIL_C_ulMask888 0x00fefefeu           /* bits conservés avant la moitié : couleurs d'un pixel 8888 */
-#define FIL_C_ulMask8888 0xfefefefeu          /* ... couleurs et alpha */
+#define FIL_C_ulMode1555 1555                 /* ulMode : alpha d'un bit (pixel 8888 opaque ou transparent)
+                                               * EN: ulMode: 1-bit alpha (8888 pixel opaque or transparent) */
+#define FIL_C_ulMask888 0x00fefefeu           /* bits conservés avant la moitié : couleurs d'un pixel 8888
+                                               * EN: bits kept before halving: colors of an 8888 pixel */
+#define FIL_C_ulMask8888 0xfefefefeu          /* ... couleurs et alpha | EN: ... colors and alpha */
 #define FIL_C_ulAlphaOpaque 0xff000000u
 #define FIL_C_uwMask565 0xf7de
 #define FIL_C_uwMask4444 0xeeee
@@ -1589,7 +1703,9 @@ void FIL_fn_vLoadTGAFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
 #define FIL_C_uwAlpha1555 0x8000
 
 /* Moyenne de deux pixels 8888 : les quatre composantes ; en mode FIL_C_ulMode1555 (alpha d'un bit), les couleurs,
- * et un alpha opaque seulement si les deux pixels le sont (transparent sinon) */
+ * et un alpha opaque seulement si les deux pixels le sont (transparent sinon)
+ * EN: Average of two 8888 pixels: the four components; in mode FIL_C_ulMode1555 (1-bit alpha), the colors, and
+ * an opaque alpha only if both pixels are (transparent otherwise) */
 static ubiU32 FIL_fn_ulAverage8888(ubiU32 ulA, ubiU32 ulB, ubiU32 ulMode)
 {
     ubiU32 ulAlpha;
@@ -1601,13 +1717,15 @@ static ubiU32 FIL_fn_ulAverage8888(ubiU32 ulA, ubiU32 ulB, ubiU32 ulMode)
     return (((ulA & FIL_C_ulMask888) >> 1) + ((ulB & FIL_C_ulMask888) >> 1)) | ulAlpha;
 }
 
-/* Moyenne de deux pixels de 16 bits (565 ou 4444 : uwMask garde les bits de chaque canal sauf le plus faible) */
+/* Moyenne de deux pixels de 16 bits (565 ou 4444 : uwMask garde les bits de chaque canal sauf le plus faible)
+ * EN: Average of two 16-bit pixels (565 or 4444: uwMask keeps the bits of each channel except the lowest) */
 static ubiU16 FIL_fn_uwAverage16(ubiU16 uwA, ubiU16 uwB, ubiU16 uwMask)
 {
     return (ubiU16)(((uwA & uwMask) >> 1) + ((uwB & uwMask) >> 1));
 }
 
-/* Moyenne de deux pixels 1555 : couleurs moyennées, alpha seulement si les deux pixels l'ont */
+/* Moyenne de deux pixels 1555 : couleurs moyennées, alpha seulement si les deux pixels l'ont
+ * EN: Average of two 1555 pixels: colors averaged, alpha only if both pixels have it */
 static ubiU16 FIL_fn_uwAverage1555(ubiU16 uwA, ubiU16 uwB)
 {
     return (ubiU16)((((uwA & FIL_C_uwMask1555) >> 1) + ((uwB & FIL_C_uwMask1555) >> 1)) |
@@ -1615,13 +1733,15 @@ static ubiU16 FIL_fn_uwAverage1555(ubiU16 uwA, ubiU16 uwB)
 }
 
 /* Moyenne de deux composantes de 8 bits. L'original passe par un accumulateur générique (entier ou réel) : somme
- * entière, multipliée par 0,5 en flottant puis tronquée ; même résultat que la division entière par 2. */
+ * entière, multipliée par 0,5 en flottant puis tronquée ; même résultat que la division entière par 2.
+ * EN: Average of two 8-bit components. The original goes through a generic accumulator (integer or float):
+ * integer sum, multiplied by 0.5 in floating point then truncated; same result as integer division by 2. */
 static ubiU8 FIL_fn_ucAverage8(ubiU8 ucA, ubiU8 ucB)
 {
     return (ubiU8)(((ubiU32)ucA + ucB) >> 1);
 }
 
-/* Image d'une seule ligne ou colonne : copie conforme */
+/* Image d'une seule ligne ou colonne : copie conforme | EN: Image of a single line or column: exact copy */
 static void FIL_fn_vCopyPicture(FIL_tdstPictureDesc_ *p_stDst, FIL_tdstPictureDesc_ *p_stSrc)
 {
     p_stDst->ucBytesPerPixel = p_stSrc->ucBytesPerPixel;
@@ -1635,7 +1755,9 @@ static void FIL_fn_vCopyPicture(FIL_tdstPictureDesc_ *p_stDst, FIL_tdstPictureDe
 }
 
 /* 0xa3660 : image de hauteur moitié (moyenne de chaque paire de lignes) dans une nouvelle image p_stDst ; formats
- * 888, 8888, 565, 4444 et 1555 (autres : pixels non remplis) ; une image d'une ligne est copiée */
+ * 888, 8888, 565, 4444 et 1555 (autres : pixels non remplis) ; une image d'une ligne est copiée
+ * EN: half-height image (average of each pair of lines) into a new image p_stDst; formats 888, 8888, 565, 4444
+ * and 1555 (others: pixels not filled); a one-line image is copied */
 void FIL_vDivideBitmapBy2InY(FIL_tdstPictureDesc_ *p_stDst, FIL_tdstPictureDesc_ *p_stSrc, ubiU32 ulMode)
 {
     ubiU32 ulHeight = p_stSrc->ulHeight;
@@ -1659,7 +1781,8 @@ void FIL_vDivideBitmapBy2InY(FIL_tdstPictureDesc_ *p_stDst, FIL_tdstPictureDesc_
     p_ucDst = p_stDst->p_ucData;
     p_ucSrc = p_stSrc->p_ucData;
     ulFormat = p_stSrc->ulUnknown10;
-    /* chaque pixel est moyenné avec celui de la ligne suivante (largeur relue), puis la ligne suivante est sautée */
+    /* chaque pixel est moyenné avec celui de la ligne suivante (largeur relue), puis la ligne suivante est sautée
+     * EN: each pixel is averaged with that of the next line (width reread), then the next line is skipped */
     if (ulFormat == FIL_C_ulFormat888) {
         for (lLine = 0; lLine < lNbLines; lLine++) {
             for (lColumn = 0; lColumn < lWidth; lColumn++) {
@@ -1704,7 +1827,9 @@ void FIL_vDivideBitmapBy2InY(FIL_tdstPictureDesc_ *p_stDst, FIL_tdstPictureDesc_
 }
 
 /* 0xa41f0 : image de largeur moitié (moyenne de chaque paire de pixels voisins) dans une nouvelle image p_stDst ;
- * mêmes formats ; une image d'une colonne est copiée */
+ * mêmes formats ; une image d'une colonne est copiée
+ * EN: half-width image (average of each pair of neighboring pixels) into a new image p_stDst; same formats; a
+ * one-column image is copied */
 void FIL_vDivideBitmapBy2InX(FIL_tdstPictureDesc_ *p_stDst, FIL_tdstPictureDesc_ *p_stSrc, ubiU32 ulMode)
 {
     ubiU32 ulWidth = p_stSrc->ulWidth;

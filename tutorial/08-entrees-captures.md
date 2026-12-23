@@ -13,7 +13,7 @@ même endroit selon le contenu du dossier utilisateur.
 * `port/host/sdl3/r3_host_sdl3.c` : `r3h_vScriptLoad` (la lecture du script) et `r3h_vScriptStep` (son
   application, une fois par pompage des événements).
 * `port/glue/d3d8.c` : `r3d_vCapture`.
-* `README.md`, « Banc sur états de jeu réels », le paragraphe « Touches (page Options > Keyboard du jeu) » :
+* `docs/decompilation.md`, « Banc sur états de jeu réels », le paragraphe « Touches (page Options > Keyboard du jeu) » :
   les touches du jeu (saut C, frappe Espace, menu Échap).
 
 ## La syntaxe

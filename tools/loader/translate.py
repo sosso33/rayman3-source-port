@@ -22,32 +22,63 @@ mots listés). Option --snap DOSSIER : compare la zone relogée par le .ptr à l
   python3 tools/loader/translate.py intro_15/intro_15 [--snap /Volumes/r3env/snap/01012a90_0]
 
 Entrées : walk.py (importé tel quel par runpy, sys.argv réglé ; schéma compris), build/loader_layouts.json (i386) et
-build/loader_layouts_arm64.json (native_layouts.py). Sortie : build/loader_translate_<zone>.json (mesures)."""
+build/loader_layouts_arm64.json (native_layouts.py). Sortie : build/loader_translate_<zone>.json (mesures).
+
+EN: REFERENCE translator of an area (.lvl/.ptr, 32 bits, big-endian Mac or little-endian PC with --pc; byte order
+detected by walk.py on the file, walk.E / walk.BO) to the little-endian 64-bit native layout (arm64), hybrid
+strategy (b) of the study (docs/portage_natif.md, « Chargeur natif : étude »):
+
+- the area buffer stays: the bulk data (vertices, indices, keys…) keeps its offset there and is swapped there
+  according to the type of its elements when walk.py knows it (otherwise by words of 4, counted);
+- each instance typed by walk.py whose native layout differs from the 32-bit layout (all those that have a
+  pointer), and each isolated pointer word (T** arrays), is copied in native layout into an arena that follows
+  the buffer; its bytes in the buffer are zeroed;
+- mapping table file offset → native address: in a copied unit, field-by-field translation (native offset of
+  the same field); elsewhere, area base + offset. All relocated pointers are retargeted, to the fix (and the
+  transition) for a level.
+
+Simulated space: area z at address (z + 1) << 36; arena of the area just after its buffer (aligned on 16).
+
+Self-check: rereading of each native field (scalar = file value; pointer = native address of the translation
+of its target) and retranslation of the native image to 32 bits in file order (= the area, except listed
+words). Option --snap DIR: compares the area relocated by the .ptr with the memory of the rppc snapshot.
+
+  python3 tools/loader/translate.py fix
+  python3 tools/loader/translate.py --pc intro_15/intro_15      (PC data: no swapping)
+  python3 tools/loader/translate.py intro_15/intro_15 [--snap /Volumes/r3env/snap/01012a90_0]
+
+Inputs: walk.py (imported as is by runpy, sys.argv set; schema included), build/loader_layouts.json (i386) and
+build/loader_layouts_arm64.json (native_layouts.py). Output: build/loader_translate_<zone>.json
+(measurements)."""
 import sys, os, io, json, struct, runpy, bisect, collections, re, types, contextlib, time
 
 HERE = os.path.dirname(os.path.abspath(__file__)); BUILD = os.path.normpath(os.path.join(HERE, '..', '..', 'build'))
 WALK = os.path.join(HERE, 'walk.py')
 # cible native : arm64 (défaut), x86_64, armv7 (Vita, pointeurs de 4 octets) ; même règle que r3_loader.c
+# EN: native target: arm64 (default), x86_64, armv7 (Vita, 4-byte pointers); same rule as r3_loader.c
 CIBLE = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--cible=')), 'arm64')
-P = 4 if CIBLE == 'armv7' else 8                 # sizeof(void *) de la cible
-PF = '<I' if P == 4 else '<Q'                  # format d'un pointeur natif
+P = 4 if CIBLE == 'armv7' else 8                 # sizeof(void *) de la cible | EN: sizeof(void *) of the target
+PF = '<I' if P == 4 else '<Q'                  # format d'un pointeur natif | EN: format of a native pointer
 N = json.load(open(os.path.join(BUILD, f'loader_layouts_{CIBLE}.json')))   # native_layouts.py
 SCN = {'char': 1, 'signed char': 1, 'unsigned char': 1, '_Bool': 1, 'short': 2, 'unsigned short': 2, 'int': 4,
        'unsigned int': 4, 'long': P, 'unsigned long': P, 'float': 4, 'double': 8, 'long long': 8,
        'unsigned long long': 8}
 SIGNED = {'char', 'signed char', 'short', 'int', 'long', 'long long'}
 UNKNOWN_NAMES = re.compile(r'^(a?Unknown|aPad|a_?ucUnknown|aUnk|pad|a_?cPad)', re.I)
-ZBASE = lambda z: (z + 1) << (27 if P == 4 else 36)   # adresses simulées : 32 bits sur armv7
+ZBASE = lambda z: (z + 1) << (27 if P == 4 else 36)   # adresses simulées : 32 bits sur armv7 | EN: simulated addresses: 32 bits on armv7
 VERB = '-v' in sys.argv
-PC = '--pc' in sys.argv          # données PC (walk.py --pc) ; l'ordre des octets vient du fichier, pas de l'option
+PC = '--pc' in sys.argv          # données PC (walk.py --pc) ; l'ordre des octets vient du fichier, pas de l'option | EN: PC data (walk.py --pc); the byte order comes from the file, not from the option
 HD = '--hd' in sys.argv          # Rayman 3 HD Xbox 360 (walk.py --hd), prototype
-DATA = next((a for a in sys.argv[1:] if a.startswith('--data=')), None)   # autre dossier GAMEDATABIN (walk.py)
-VARIANTE = next((a for a in sys.argv[1:] if a.startswith('--variante=')), None)   # variante imposée (walk.py)
+DATA = next((a for a in sys.argv[1:] if a.startswith('--data=')), None)   # autre dossier GAMEDATABIN (walk.py) | EN: other GAMEDATABIN folder (walk.py)
+VARIANTE = next((a for a in sys.argv[1:] if a.startswith('--variante=')), None)   # variante imposée (walk.py) | EN: forced variant (walk.py)
 
 
 # ---- walk.py ----------------------------------------------------------------------------------------------------
 class _Main(types.ModuleType):
     """Module __main__ de substitution pour le second parcours : les fonctions du schéma (ia.py) lisent
+    __main__.field, PTR, AREA_ID, M.
+
+    EN: Substitute __main__ module for the second traversal: the schema functions (ia.py) read
     __main__.field, PTR, AREA_ID, M."""
     def __init__(s, G): super().__init__('__main__'); s._G = G
     def __getattr__(s, k):
@@ -57,7 +88,10 @@ class _Main(types.ModuleType):
 
 def run_walk(rel):
     """walk.py ZONE (sans le modifier), puis second parcours avec field() enveloppé pour relever le type de chaque
-    scalaire et de chaque mot pointeur rencontré (walk ne garde que les débuts d'instances de structures)."""
+    scalaire et de chaque mot pointeur rencontré (walk ne garde que les débuts d'instances de structures).
+
+    EN: walk.py ZONE (without modifying it), then a second traversal with field() wrapped to record the type of each
+    scalar and each pointer word met (walk only keeps the starts of structure instances)."""
     old = sys.argv; sys.argv = ['walk.py', rel] + (['--pc'] if PC else []) + (['--hd'] if HD else []) + ([DATA] if DATA else []) + ([VARIANTE] if VARIANTE else [])
     out = io.StringIO()
     try:
@@ -65,10 +99,10 @@ def run_walk(rel):
     finally: sys.argv = old
     G = ns['field'].__globals__
     parse = G['parse']; area = G['area']; orig = G['field']; n = len(area)
-    SC = {}        # décalage → taille de l'élément scalaire (0 : octet d'un champ inconnu)
+    SC = {}        # décalage → taille de l'élément scalaire (0 : octet d'un champ inconnu) | EN: offset → size of the scalar element (0: byte of an unknown field)
     SCconf = collections.Counter()
-    PW = {}        # décalage d'un mot pointeur → (type, contexte)
-    UN = {}        # instance d'union → type
+    PW = {}        # décalage d'un mot pointeur → (type, contexte) | EN: offset of a pointer word → (type, context)
+    UN = {}        # instance d'union → type | EN: union instance → type
 
     def wfield(off, t, ctx, fields=None, base=None):
         p = parse(t)
@@ -81,6 +115,9 @@ def run_walk(rel):
             elif p[0] == 'arr' and parse(p[1])[0] == 'sc':
                 # éléments d'un tableau scalaire (vague 20, intégration) : sinon retournés par mots de 4 comme des
                 # octets inconnus (chaînes, tableaux de 16 bits du vrac)
+                # EN: elements of a scalar array (wave 20, integration): otherwise swapped by words of 4 like unknown
+                # bytes
+                # (strings, 16-bit arrays of the bulk data)
                 s = parse(p[1])[1]
                 if s == 1 and UNKNOWN_NAMES.match(ctx.split('.')[-1]): s = 0
                 for i in range(p[2] if s else 0):
@@ -92,6 +129,9 @@ def run_walk(rel):
                 PW.setdefault(off, (t, ctx))
                 # chaîne désignée par un char * (vague 20, intégration) : octets typés jusqu'au NUL compris, sinon
                 # retournés par mots de 4 comme des octets inconnus (textes, noms de niveaux des scripts)
+                # EN: string designated by a char * (wave 20, integration): bytes typed up to and including the NUL,
+                # otherwise
+                # swapped by words of 4 like unknown bytes (texts, level names of the scripts)
                 if p[0] == 'ptr' and p[1] == 'char' and G['PTR'].get(off) == G['AREA_ID']:
                     v = G['w'](off)
                     for i in range(4096):
@@ -107,6 +147,8 @@ def run_walk(rel):
     finally: sys.modules['__main__'] = oldmain; G['field'] = orig
     # tableaux scalaires lus au curseur (walk._arr ne pose pas de racine pour un type scalaire) : tables des
     # banques d'animations (même boucle que walk.py) et décalages d'événements sonores du fixe (compte juste avant)
+    # EN: scalar arrays read at the cursor (walk._arr puts no root for a scalar type): animation bank tables (same
+    # loop as walk.py) and sound event offsets of the fix (count just before)
     w = G['w']; PTR = G['PTR']; AID = G['AREA_ID']; size = G['size']; bi = G['bi']
     extra = collections.Counter()
     def addarr(v, et, cnt, why):
@@ -133,12 +175,17 @@ def run_walk(rel):
 
 
 # ---- types : 32 bits (walk) et natif -----------------------------------------------------------------------------
+# EN: ---- types: 32-bit (walk) and native
+# -------------------------------------------------------------------------------
 class Types:
     def __init__(s, G):
         s._parse = G['parse']; s.L = G['L']; s._sn = {}; s._s32 = {}; s._need = {}; s._pc = {}; s._alias = None; s.mismatch = set()
     def parse(s, t):
         """parse() de walk, nom d'enregistrement normalisé : les types de champs disent « (anonymous at …) », les
-        dispositions « (unnamed at …) » (walk ne visite donc pas ces unions anonymes)."""
+        dispositions « (unnamed at …) » (walk ne visite donc pas ces unions anonymes).
+
+        EN: parse() of walk, normalized record name: field types say "(anonymous at …)", layouts "(unnamed at …)" (walk
+        therefore does not visit these anonymous unions)."""
         r = s._pc.get(t)
         if r is None:
             r = s._parse(t)
@@ -154,7 +201,12 @@ class Types:
     def nk(s, k):
         """Clé native d'un enregistrement nommé par la disposition 32 bits : les unions et structures anonymes sont
         nommées par leur ligne dans l'en-tête, qui peut avoir bougé entre layouts.json et le natif (en-têtes
-        modifiés depuis) ; elles sont appariées par position dans l'enregistrement parent."""
+        modifiés depuis) ; elles sont appariées par position dans l'enregistrement parent.
+
+        EN: Native key of a record named by the 32-bit layout: anonymous unions and structures are named by their line
+        in
+        the header, which may have moved between layouts.json and the native one (headers modified since); they are
+        matched by position in the parent record."""
         if s._alias is None:
             s._alias = {}; norm = lambda t: t.replace('(anonymous at', '(unnamed at')
             for _ in range(4):
@@ -186,14 +238,20 @@ class Types:
         """À recopier : disposition native différente de la disposition 32 bits (taille ou décalages) ; sur une
         cible 32 bits, aussi toute structure qui contient un pointeur. Sans cela, une telle structure restait dans le
         tampon de la zone avec les mots pointeurs du fichier (le jeu la lit en place : textes, listes des familles
-        sur la Vita) ; recopiée, ses pointeurs sont traduits comme en 64 bits, chemin validé par le jeu."""
+        sur la Vita) ; recopiée, ses pointeurs sont traduits comme en 64 bits, chemin validé par le jeu.
+
+        EN: To copy: native layout different from the 32-bit layout (size or offsets); on a 32-bit target, also any
+        structure that contains a pointer. Without this, such a structure stayed in the area buffer with the pointer
+        words of the file (the game reads it in place: texts, family lists on the Vita); copied, its pointers are
+        translated as in 64 bits, a path validated by the game."""
         if rec not in s._need:
             r2 = s.parse(rec)[1]; a = s.L.get(r2); b = N.get(s.nk(r2))
             s._need[rec] = bool(a and b) and (a[0] != b[0] or [f[0] for f in a[1]] != [f[0] for f in b[1]]
                                                or (P == 4 and s.has_ptr(rec)))
         return s._need[rec]
     def has_ptr(s, t, seen=None):
-        """Le type t contient-il un pointeur (champ, tableau, structure incluse) ?"""
+        """Le type t contient-il un pointeur (champ, tableau, structure incluse) ?
+        EN: Does type t contain a pointer (field, array, included structure)?"""
         seen = set() if seen is None else seen
         p = s.parse(t)
         if p[0] in ('ptr', 'fn'): return True
@@ -205,7 +263,8 @@ class Types:
             return any(s.has_ptr(f[1], seen) for f in s.L[r2][1])
         return False
     def fields(s, rec):
-        """Champs appariés (décalage 32, type 32, décalage natif, type natif, nom)."""
+        """Champs appariés (décalage 32, type 32, décalage natif, type natif, nom).
+        EN: Matched fields (offset 32, type 32, native offset, native type, name)."""
         a = s.L[rec][1]; b = N[s.nk(rec)][1]
         if [x[2] for x in a] != [y[2] for y in b]: s.mismatch.add(rec)
         return [(x[0], x[1], y[0], y[1], x[2]) for x, y in zip(a, b)]
@@ -214,11 +273,12 @@ class Types:
 def T_isptr(T, t): return T.parse(t)[0] in ('ptr', 'fn')
 
 
-SANS_DSG = '--sans-dsg' in sys.argv     # sans réagencement des tampons de variables de conception (comparaison)
+SANS_DSG = '--sans-dsg' in sys.argv     # sans réagencement des tampons de variables de conception (comparaison) | EN: without rearrangement of the design variable buffers (comparison)
 
 
 def DSG_SIZEN(tid, nel, T):
-    """fn_ulSizeOfDsgVar en natif (src/ai_interp/dsgvar.c) : pointeurs, tdstList et mots de tableaux sur 8 octets."""
+    """fn_ulSizeOfDsgVar en natif (src/ai_interp/dsgvar.c) : pointeurs, tdstList et mots de tableaux sur 8 octets.
+    EN: fn_ulSizeOfDsgVar in native (src/ai_interp/dsgvar.c): pointers, tdstList and array words on 8 bytes."""
     if tid in (0, 1, 2): return 1
     if tid in (3, 4): return 2
     if tid == 8: return 12
@@ -231,12 +291,13 @@ def DSG_SIZEN(tid, nel, T):
 
 
 # ---- traduction d'une zone ---------------------------------------------------------------------------------------
+# EN: ---- translation of an area --------------------------------------------------------------------------------------
 class Zone:
     def __init__(s, rel, zones):
         t0 = time.time()
         d = run_walk(rel)
         s.__dict__.update(d); s.zones = zones; zones[s.id] = s
-        s.E = s.G['E']; s.bo = s.G['BO']; s.swap = s.bo == 'big'   # ordre du fichier ; natif petit-boutiste
+        s.E = s.G['E']; s.bo = s.G['BO']; s.swap = s.bo == 'big'   # ordre du fichier ; natif petit-boutiste | EN: file order; native little-endian
         s.T = Types(s.G); s.n = len(s.area); s.base = ZBASE(s.id)
         s.arena_base = s.base + ((s.n + 15) & ~15)
         s.cnt = collections.Counter(); s.ex = collections.defaultdict(list)
@@ -250,19 +311,20 @@ class Zone:
     def w(s, o): return struct.unpack_from(s.E + 'I', s.area, o)[0]
 
     # -- unités recopiées --
+    # EN: -- copied units --
     def build_units(s):
         T = s.T; cand = []
         s.dsg_prepare()
-        for k, (buf, L) in enumerate(s.dsgunits):        # tampons de variables de conception (réagencés)
+        for k, (buf, L) in enumerate(s.dsgunits):        # tampons de variables de conception (réagencés) | EN: design variable buffers (rearranged)
             cand.append((buf, buf + L['size32'], ('dsg', k)))
         for off, ts in s.G['inst'].items():
-            for t in sorted(ts):          # ordre des noms : départage déterministe (le C fait de même)
+            for t in sorted(ts):          # ordre des noms : départage déterministe (le C fait de même) | EN: name order: deterministic tie-break (the C does the same)
                 if T.need(t): cand.append((off, off + s.size32_inst(t, off), t))
         for off, t in s.UN.items():
             if T.need(t): cand.append((off, off + T.size32(t), t))
         s.dirptr = []
         for off, (t, ctx) in s.PW.items():
-            if off < s.dirend and ctx == 'racine': continue      # pointeur du répertoire : lu au curseur
+            if off < s.dirend and ctx == 'racine': continue      # pointeur du répertoire : lu au curseur | EN: directory pointer: read at the cursor
             cand.append((off, off + 4, t))
         cand.sort(key=lambda c: (c[0], -(c[1] - c[0])))
         units = []; nested = collections.Counter(); s.partial = []; s.nestx = collections.Counter()
@@ -285,12 +347,16 @@ class Zone:
                     continue
                 # recouvrement partiel : l'unité précédente est tronquée au début de la suivante (DNM_stDynamics,
                 # de taille variable selon ulEndFlags) ; ses champs au-delà restent à zéro dans la copie native
+                # EN: partial overlap: the previous unit is truncated at the start of the next (DNM_stDynamics, of
+                # variable size
+                # according to ulEndFlags); its fields beyond stay zero in the native copy
                 s.partial.append((c, u)); s.note('unité tronquée (recouvrement partiel)', (u[2], hex(u[0]), c[2], hex(c[0])))
                 units[-1] = (u[0], c[0], u[2])
             units.append(c)
         s.units = units; s.nested = nested
         s.ustart = [u[0] for u in units]
         # arène : ordre du fichier, alignements natifs
+        # EN: arena: file order, native alignments
         cur = 0; s.unat = []
         for st, en, t in units:
             a = 8 if isinstance(t, tuple) else T.alignN(t)
@@ -307,6 +373,13 @@ class Zone:
     # d'éléments d'un tableau est l'écart au décalage suivant (ou à ulSize). Le tampon devient une unité recopiée ;
     # après la recopie, tdstDsgVarInfo.ulOffsetInDsgMem et tdstDsgVar.ulSize des descriptions de la zone reçoivent
     # les valeurs natives (dsg_fix_descs).
+    # EN: -- design variable buffers: native layout (C loader: r3_loader.c, same logic) --
+    # Each variable of a buffer (tdstDsgVar.p_cDsgMemDefaultInit, tdstDsgMem.p_cDsgMemBuffer(Init)) takes its
+    # native size (fn_ulSizeOfDsgVar in native, src/ai_interp/dsgvar.c: pointers, tdstList and words of
+    # AI_tdxDsgVarWord arrays on 8 bytes) at an offset aligned on 8, in the order of the 32-bit offsets; the number
+    # of elements of an array is the gap to the next offset (or to ulSize). The buffer becomes a copied unit; after
+    # the copy, tdstDsgVarInfo.ulOffsetInDsgMem and tdstDsgVar.ulSize of the area's descriptions receive the native
+    # values (dsg_fix_descs).
     def _dsg_ptr(s):
         return s.G['OVR']['tdstDsgVar.p_cDsgMemDefaultInit'].__globals__['DSG_PTR']
 
@@ -373,11 +446,15 @@ class Zone:
     def dsg_word_offN(tid, k):
         """Décalage natif du mot k des éléments d'un tableau (après l'en-tête) : 8 octets par mot ; pour un tableau de
         vecteurs (26), les 3 réels d'un élément restent contigus au début de ses 3 mots (fn_p_vDsgVarArrayElement,
-        fn_ucGetDsgVarVector)."""
+        fn_ucGetDsgVarVector).
+
+        EN: Native offset of word k of the elements of an array (after the header): 8 bytes per word; for an array of
+        vectors (26), the 3 floats of an element stay contiguous at the start of its 3 words
+        (fn_p_vDsgVarArrayElement, fn_ucGetDsgVarVector)."""
         return (k // 3) * 3 * P + (k % 3) * 4 if tid == 26 else k * P
 
     def dsg_mapN(s, L, r):
-        """→ (décalage natif, mot pointeur natif ?)"""
+        """→ (décalage natif, mot pointeur natif ?) | EN: → (native offset, native pointer word?)"""
         D = s._dsg_ptr()
         for v in L['vars']:
             if r < v['off32'] or r >= v['off32'] + max(1, v['size32']): continue
@@ -424,7 +501,8 @@ class Zone:
         s.lim = lim
 
     def chk_dsg(s, L, st, no, chk, out, checked, bad):
-        """Vérification d'un tampon réagencé : relecture et retraduction vers le fichier (comme chk)."""
+        """Vérification d'un tampon réagencé : relecture et retraduction vers le fichier (comme chk).
+        EN: Check of a rearranged buffer: rereading and retranslation to the file (like chk)."""
         D = s._dsg_ptr(); A = s.arena
         def ptr(fo, oN):
             a = struct.unpack_from(PF, A, oN)[0]; v = s.w(fo); checked['pointeurs'] += 1
@@ -476,7 +554,8 @@ class Zone:
                     if v['off32'] == o32: struct.pack_into('<I', b, io + 16 * j, v['offN']); break
 
     def slot_size(s, off):
-        """Taille du champ natif à off (8 : pointeur, union, variable pointeur ; 4 sinon) : même règle que le C."""
+        """Taille du champ natif à off (8 : pointeur, union, variable pointeur ; 4 sinon) : même règle que le C.
+        EN: Size of the native field at off (8: pointer, union, pointer variable; 4 otherwise): same rule as the C."""
         i = s.unit_of(off)
         if i is None: return 4
         st, en, t = s.units[i]
@@ -487,7 +566,11 @@ class Zone:
     def size32_inst(s, t, off):
         """Taille d'une instance dans le fichier : DNM_stDynamics n'a que les blocs annoncés par ulEndFlags
         (DNM_fn_ulDynamicsSize, src/dnm/dnm.c ; même règle que schema/ia.py) ; la copie native garde la taille
-        native complète (champs absents à zéro)."""
+        native complète (champs absents à zéro).
+
+        EN: Size of an instance in the file: DNM_stDynamics only has the blocks announced by ulEndFlags
+        (DNM_fn_ulDynamicsSize, src/dnm/dnm.c; same rule as schema/ia.py); the native copy keeps the full native
+        size (absent fields zero)."""
         if t == 'struct DNM_stDynamics':
             fo = next(f[0] for f in s.T.L[t][1] if f[2] == 'ulEndFlags')
             fl = s.w(off + fo) if off + fo + 4 <= s.n else 0
@@ -500,9 +583,13 @@ class Zone:
         return None
 
     # -- correspondance d'un décalage intérieur (32 → natif) --
+    # EN: -- mapping of an inner offset (32 → native) --
     def mapN(s, t, r, want=False, path=None):
         """→ (décalage natif, début de champ ?, type du champ visé si want). path (liste) reçoit les types
-        (normalisés) qui commencent exactement à r, du plus extérieur au plus intérieur."""
+        (normalisés) qui commencent exactement à r, du plus extérieur au plus intérieur.
+
+        EN: → (native offset, start of a field?, type of the targeted field if want). path (list) receives the
+        (normalized) types that start exactly at r, from the outermost to the innermost."""
         T = s.T; p = T.parse(t)
         if path is not None and (r == 0 or p[0] == 'rec' and p[1].startswith('union ')):
             path.append(p[1] if p[0] == 'rec' else t)
@@ -531,7 +618,7 @@ class Zone:
         return r, r == 0, t
 
     def mapI(s, t, rN):
-        """Inverse : décalage natif → décalage 32 bits."""
+        """Inverse : décalage natif → décalage 32 bits. | EN: Inverse: native offset → 32-bit offset."""
         T = s.T; p = T.parse(t)
         if p[0] == 'arr':
             es = T.sizeN(p[1])
@@ -557,7 +644,8 @@ class Zone:
         return rN
 
     def addr(s, off, count=True):
-        """Adresse native de la traduction du décalage off de cette zone."""
+        """Adresse native de la traduction du décalage off de cette zone.
+        EN: Native address of the translation of offset off of this area."""
         i = s.unit_of(off)
         if i is None: return s.base + off
         st, en, t = s.units[i]
@@ -570,7 +658,7 @@ class Zone:
         return s.arena_base + s.unat[i] + rN
 
     def inv_addr(s, a):
-        """Adresse native → (zone, décalage du fichier)."""
+        """Adresse native → (zone, décalage du fichier). | EN: Native address → (area, file offset)."""
         z = (a >> 36) - 1; Z = s.zones.get(z)
         if Z is None: return None
         if a < Z.arena_base: return z, a - Z.base
@@ -581,6 +669,7 @@ class Zone:
         return z, st + Z.mapI(t, r - Z.unat[i])
 
     # -- valeur d'un pointeur --
+    # EN: -- value of a pointer --
     def ptrval(s, fo, ctx):
         v = s.w(fo)
         if fo in s.PTR:
@@ -592,6 +681,7 @@ class Zone:
         s.note('pointeur non relogé non nul (copié, étendu par zéros)', (ctx, hex(v))); return v
 
     # -- recopie d'une valeur 32 bits (ordre du fichier) en natif petit-boutiste --
+    # EN: -- copy of a 32-bit value (file order) to native little-endian --
     def tr(s, t32, tN, fo, buf, no, ctx):
         T = s.T; p = T.parse(t32)
         if p[0] == 'arr':
@@ -614,6 +704,9 @@ class Zone:
                     # GEO_tdstElementIndexedTriangles.aPad1c : octets dans geo.h, mais son premier mot est un pointeur
                     # (d_xListOfFacesEdges, vue GLI_tdstIndexedTrianglesView ; cible typée par l'annotation du schéma) :
                     # pointeur natif sur les 8 octets du champ (le second mot est nul) ; r3_loader.c fait de même
+                    # EN: GEO_tdstElementIndexedTriangles.aPad1c: bytes in geo.h, but its first word is a pointer
+                    # (d_xListOfFacesEdges, GLI_tdstIndexedTrianglesView view; target typed by the schema annotation):
+                    # native pointer on the 8 bytes of the field (the second word is null); r3_loader.c does the same
                     if rn + '.' + fn == 'GEO_tdstElementIndexedTriangles.aPad1c' and T.sizeN(ftN) >= P \
                             and f + 4 <= s.n and (f in s.PTR or s.w(f) == 0):
                         struct.pack_into(PF, buf, no + oN, s.ptrval(f, rn + '.' + fn)); s.note('pointeurs traduits (aPad1c)')
@@ -637,7 +730,10 @@ class Zone:
 
     def tr_unknown(s, f, n, buf, no, ctx):
         """Champ inconnu (aUnknown/aPad, octets) : copié tel quel puis retourné par mot de 4 aligné (fichier
-        gros-boutiste seulement)."""
+        gros-boutiste seulement).
+
+        EN: Unknown field (aUnknown/aPad, bytes): copied as is then swapped by aligned words of 4 (big-endian file
+        only)."""
         raw = bytearray(s.area[f:f + n])
         if not s.swap:
             if any((f + k) in s.PTR for k in range(0, n) if (f + k) % 4 == 0 and k + 4 <= n):
@@ -652,7 +748,8 @@ class Zone:
         buf[no:no + n] = raw
 
     def union_member(s, rec, fo):
-        """Membre retenu pour traduire une union : celui qui a un pointeur à chaque mot relogé, sinon le premier."""
+        """Membre retenu pour traduire une union : celui qui a un pointeur à chaque mot relogé, sinon le premier.
+        EN: Member retained to translate a union: the one that has a pointer at each relocated word, else the first."""
         T = s.T; fl = T.fields(rec); n = T.L[rec][0]
         reloc = [k for k in range(0, n, 4) if (fo + k) in s.PTR]
         if reloc:
@@ -666,7 +763,12 @@ class Zone:
     def union_pref(s, rec):
         """Membre préféré d'une union sans mot relogé : tableau de pointeurs frère du premier membre quand celui-ci
         est un tableau de scalaires de 4 octets de même longueur (identifiants d'événements sonores remplacés par des
-        adresses : CINE_tdstCineActor_.a_lBeginSoundEvent / a_hBeginSoundEvent) ; pas natif des pointeurs."""
+        adresses : CINE_tdstCineActor_.a_lBeginSoundEvent / a_hBeginSoundEvent) ; pas natif des pointeurs.
+
+        EN: Preferred member of a union without a relocated word: array of pointers that is a sibling of the first
+        member
+        when the latter is an array of 4-byte scalars of the same length (sound event identifiers replaced by
+        addresses: CINE_tdstCineActor_.a_lBeginSoundEvent / a_hBeginSoundEvent); native step of the pointers."""
         T = s.T; fl = T.fields(rec); a = T.parse(fl[0][1])
         if a[0] != 'arr' or a[2] < 2 or T.parse(a[1])[0] != 'sc' or T.size32(a[1]) != 4: return None
         for f in fl[1:]:
@@ -679,18 +781,19 @@ class Zone:
         s.note('unions traduites (membre ' + f[4] + ')')
         n32 = s.T.L[rec][0]; m32 = s.T.size32(f[1])
         s.tr(f[1], f[3], fo, buf, no + f[2], ctx + '.' + f[4])
-        if m32 < n32:   # octets de l'union au-delà du membre retenu : mots retournés
+        if m32 < n32:   # octets de l'union au-delà du membre retenu : mots retournés | EN: bytes of the union beyond the retained member: words swapped
             s.tr_unknown(fo + m32, n32 - m32, buf, no + f[2] + s.T.sizeN(f[3]), ctx)
 
     # -- vrac (tampon de la zone) --
+    # EN: -- bulk data (area buffer) --
     def build_bulk(s):
         nat = bytearray(s.area); n = s.n; inu = s.inunit
-        cov = bytearray(n)              # octets du vrac typés
-        swaps = []                      # (décalage, taille) retournés
+        cov = bytearray(n)              # octets du vrac typés | EN: typed bytes of the bulk data
+        swaps = []                      # (décalage, taille) retournés | EN: (offset, size) swapped
         conf = 0
         for off, sz in sorted(s.SC.items()):
             if inu[off]: continue
-            if sz == 0: continue        # inconnu : traité avec le reste
+            if sz == 0: continue        # inconnu : traité avec le reste | EN: unknown: handled with the rest
             if off + sz > n: continue
             if any(cov[off:off + sz]): conf += sz; continue
             cov[off:off + sz] = b'\1' * sz
@@ -698,15 +801,16 @@ class Zone:
         unk_words = 0; unk_rest = 0
         o = 0
         # octets du vrac sans type : mot de 4 aligné entièrement non typé → retourné
+        # EN: untyped bytes of the bulk data: aligned word of 4 entirely untyped → swapped
         for o in range(0, n - 3, 4):
             if not (cov[o] or cov[o + 1] or cov[o + 2] or cov[o + 3] or inu[o] or inu[o + 1] or inu[o + 2] or inu[o + 3]):
                 swaps.append((o, 4)); unk_words += 1
                 cov[o:o + 4] = b'\2\2\2\2'
         for o in range(n):
             if not cov[o] and not inu[o]: unk_rest += 1
-        if not s.swap: swaps = []        # fichier petit-boutiste (PC) : vrac laissé tel quel
+        if not s.swap: swaps = []        # fichier petit-boutiste (PC) : vrac laissé tel quel | EN: little-endian file (PC): bulk data left as is
         for off, sz in swaps: nat[off:off + sz] = nat[off:off + sz][::-1]
-        for (st, en, t) in s.units: nat[st:min(en, n)] = bytes(min(en, n) - st)   # recopiés : morts dans le tampon
+        for (st, en, t) in s.units: nat[st:min(en, n)] = bytes(min(en, n) - st)   # recopiés : morts dans le tampon | EN: copied: dead in the buffer
         s.native = nat; s.swaps = swaps
         s.bulk = dict(vrac=n - sum(1 for b in inu if b), types=sum(1 for b in cov if b == 1),
                       inconnus_par_mot=4 * unk_words, inconnus_restants=unk_rest, conflits_de_taille=conf)
@@ -718,6 +822,7 @@ class Zone:
             if isinstance(t, tuple): s.tr_dsg(s.dsgunits[t[1]][1], st, s.unat[i]); continue
             s.tr(t, t, st, s.arena, s.unat[i], s.PW[st][1] if st in s.PW and T_isptr(s.T, t) else t)
         # pointeurs du répertoire et mots relogés hors unité
+        # EN: directory pointers and relocated words outside units
         s.dirtab = {}; s.orphans = []
         for o in sorted(s.PTR):
             if s.inunit[o]: continue
@@ -726,10 +831,16 @@ class Zone:
             else: s.orphans.append(o)
 
     # -- cible 32 bits : mots relogés réécrits en place (miroir de la fin de bulk, port/loader/r3_loader.c) --
+    # EN: -- 32-bit target: relocated words rewritten in place (mirror of the end of bulk, port/loader/r3_loader.c) --
     def inplace_ptrs(s):
         """Chaque mot relogé (.ptr) hors des unités, ou qui est à lui seul une unité de 4 octets, reçoit dans le
         tampon son adresse native (valeur de l'arène, ou traduction du décalage) : le jeu lit en place les blocs dont
-        la disposition 32 bits est la native."""
+        la disposition 32 bits est la native.
+
+        EN: Each relocated word (.ptr) outside the units, or that is by itself a 4-byte unit, receives its native
+        address
+        in the buffer (arena value, or translation of the offset): the game reads in place the blocks whose 32-bit
+        layout is the native one."""
         s.inplace = 0
         if P != 4: return
         for o in sorted(s.PTR):
@@ -745,8 +856,10 @@ class Zone:
             s.inplace += 1
 
     # -- auto-vérification --
+    # EN: -- self-check --
     def verify(s):
-        """1) relecture champ par champ de chaque unité ; 2) retraduction native → 32 bits dans l'ordre du fichier."""
+        """1) relecture champ par champ de chaque unité ; 2) retraduction native → 32 bits dans l'ordre du fichier.
+        EN: 1) field-by-field rereading of each unit; 2) retranslation native → 32 bits in file order."""
         T = s.T; bad = collections.Counter(); exb = []
         out = bytearray(s.native)
         for off, sz in s.swaps: out[off:off + sz] = out[off:off + sz][::-1]
@@ -807,7 +920,7 @@ class Zone:
             lim[0] = min(en, s.n)
             if isinstance(t, tuple): s.chk_dsg(s.dsgunits[t[1]][1], st, s.unat[i], chk, out, checked, bad); continue
             chk(t, t, st, s.unat[i], t)
-        for o, a in s.dirtab.items():   # répertoire : retraduit par la table
+        for o, a in s.dirtab.items():   # répertoire : retraduit par la table | EN: directory: retranslated through the table
             if o in s.PTR and s.PTR[o] in s.zones:
                 back = s.inv_addr(a) if a else None
                 if back == (s.PTR[o], s.w(o)): struct.pack_into(s.E + 'I', out, o, back[1])
@@ -825,11 +938,17 @@ class Zone:
                                          exemples=[hex(o) for o in diff if s.w(o) != 0xcdcdcdcd][:10]))
 
     # -- décalages d'événements sonores (identifiants u32, remplacés après chargement des banques) --
+    # EN: -- sound event offsets (u32 identifiers, replaced after loading the banks) --
     def sound_events(s):
         """PLD_g_d_ulFixSoundEventOffsets (fixe) ; PLD_tdstLevelMisc.d_ulSoundEventOffsets (niveau : les
         ulNbTransitionSoundEvents premiers visent la zone de transition). Chaque décalage du fichier est traduit en
         adresse native du champ (identifiant gardé tel quel) ; taille du champ natif : 8 (pointeur, union, variable
-        de conception pointeur) ou 4 (vrac ou champ de 4 octets : pas de place pour une adresse 64 bits)."""
+        de conception pointeur) ou 4 (vrac ou champ de 4 octets : pas de place pour une adresse 64 bits).
+
+        EN: PLD_g_d_ulFixSoundEventOffsets (fix); PLD_tdstLevelMisc.d_ulSoundEventOffsets (level: the first
+        ulNbTransitionSoundEvents point into the transition area). Each offset of the file is translated into the
+        native address of the field (identifier kept as is); size of the native field: 8 (pointer, union, pointer
+        design variable) or 4 (bulk data or 4-byte field: no room for a 64-bit address)."""
         G = s.G; w = s.w; out = []
         if s.id == 0:
             c = [o for o, v in G['claim'].items() if v == ('typé', 'racine', 'unsigned int[]')]
@@ -851,6 +970,7 @@ class Zone:
         s.snd = dict(total=len(out), classement=dict(res), exemples=dict(ex))
 
     # -- image native pour la comparaison avec le chargeur C (tools/loader/ldrtest, même format) --
+    # EN: -- native image for the comparison with the C loader (tools/loader/ldrtest, same format) --
     def dump_zone(s, f):
         f.write(struct.pack('<III', s.id, s.n, s.arena_size)); f.write(s.native); f.write(s.arena)
         f.write(struct.pack('<I', len(s.units)))
@@ -864,6 +984,7 @@ class Zone:
         for z, off, ident, sz, a in sl: f.write(struct.pack('<IIIIQ', z, off, ident, sz, a))
 
     # -- mesures --
+    # EN: -- measurements --
     def report(s):
         T = s.T; byt = collections.Counter(); nb = collections.Counter()
         for st, en, t in s.units:
@@ -892,7 +1013,8 @@ class Zone:
 
 
 def compare_snapshot(rel, snap, zi):
-    """Zone relogée par le .ptr (relog.py de l'étude) = mémoire du jeu, sauf les mots que le jeu réécrit."""
+    """Zone relogée par le .ptr (relog.py de l'étude) = mémoire du jeu, sauf les mots que le jeu réécrit.
+    EN: Area relocated by the .ptr (relog.py of the study) = game memory, except the words the game rewrites."""
     sys.path.insert(0, HERE); cwd = os.getcwd(); os.chdir(HERE)
     try:
         import relog
@@ -911,7 +1033,12 @@ def compare_snapshot(rel, snap, zi):
 def dump(path, Z, zones):
     """--dump FICHIER : image native de toutes les zones traduites (tampon, arène, unités, répertoire, événements
     sonores) et pointeurs externes du niveau (mot, taille du champ natif, cible), au format de tools/loader/ldrtest.c,
-    pour la comparaison octet par octet avec le chargeur C (adresses : zone z à (z + 1) << 36)."""
+    pour la comparaison octet par octet avec le chargeur C (adresses : zone z à (z + 1) << 36).
+
+    EN: --dump FILE: native image of all translated areas (buffer, arena, units, directory, sound events) and
+    external pointers of the level (word, size of the native field, target), in the format of
+    tools/loader/ldrtest.c, for the byte-by-byte comparison with the C loader (addresses: area z at
+    (z + 1) << 36)."""
     with open(path, 'wb') as f:
         f.write(b'R3LD' + struct.pack('<I', len(Z)))
         for z in Z: z.dump_zone(f)
@@ -933,12 +1060,12 @@ def main():
     order = ['fix'] if rel == 'fix' else ['fix', os.path.join(os.path.dirname(rel), 'transit'), rel] \
         if os.path.basename(rel) != 'transit' else ['fix', rel]
     M = "/Volumes/r3env/pc/Gamedatabin" if PC else \
-        "/Volumes/Crucial_X8/decomp/rayman3/RaymanXBLA_Extracted/GAMEDATABIN" if HD else \
+        os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../RaymanXBLA_Extracted/GAMEDATABIN')) if HD else \
         DATA.split('=', 1)[1] if DATA else "/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
     if PC and snap: sys.exit('--snap : instantanés rppc du jeu Mac seulement')
     order = [r for r in order if os.path.exists(os.path.join(M, r + '.lvl')) and os.path.getsize(os.path.join(M, r + '.lvl')) > 4]
     Z = []
-    for r in order:                       # unités et arènes de toutes les zones d'abord (tables croisées)
+    for r in order:                       # unités et arènes de toutes les zones d'abord (tables croisées) | EN: units and arenas of all areas first (cross tables)
         t0 = time.time(); Z.append(Zone(r, zones)); print(f'  {r} : walk + unités {time.time() - t0:.1f} s', file=sys.stderr)
     for z in Z:
         t0 = time.time(); z.build_bulk(); z.build_arena(); z.verify(); z.inplace_ptrs(); z.dsg_fix_descs(); z.sound_events()

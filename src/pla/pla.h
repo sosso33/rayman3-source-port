@@ -2,6 +2,10 @@
  * pla.h — module PLA (animation des acteurs : états, actions, canaux).
  *
  * Types de l'objet moteur (données 3D, états, familles, canaux, animations) : src/gam/gam_object.h.
+ *
+ * EN: pla.h — PLA module (actor animation: states, actions, channels).
+ *
+ * Engine object types (3D data, states, families, channels, animations): src/gam/gam_object.h.
  */
 #ifndef R3_PLA_H
 #define R3_PLA_H
@@ -12,13 +16,17 @@
 #include "../gam/gam_object.h"
 #include "../gam/gam_engine_struct.h"
 
-/* ucTransitionStatusFlag : l'état ne peut être quitté que par ses transitions (supposé) */
+/* ucTransitionStatusFlag : l'état ne peut être quitté que par ses transitions (supposé)
+ * EN: ucTransitionStatusFlag: the state can only be left through its transitions (assumed) */
 #define PLA_C_ucTransitionStatusMandatory 1
 
-/* Bit de ulFlags du super-objet : transparence gérée à part (non propagée aux modules) — nom supposé */
+/* Bit de ulFlags du super-objet : transparence gérée à part (non propagée aux modules) — nom supposé
+ * EN: Bit of the superobject's ulFlags: transparency managed separately (not propagated to modules) — assumed
+ * name */
 #define HIE_C_Flag_NotAffectedByActorTransparency 0x00010000u
-/* Bit de lDrawModeMask : objet dessiné transparent */
-#define HIE_C_lDrawMask_Transparent 0x00000008 /* nom supposé (bit 3 du masque d'affichage) */
+/* Bit de lDrawModeMask : objet dessiné transparent | EN: Bit of lDrawModeMask: object drawn transparent */
+#define HIE_C_lDrawMask_Transparent 0x00000008 /* nom supposé (bit 3 du masque d'affichage)
+                                                * EN: assumed name (bit 3 of the display mask) */
 
 ACP_tdxBool PLA_fn_bTestCurrentAction(HIE_tdstSuperObject *hSO, tdstState *hAction);
 ACP_tdxBool PLA_fn_bTestIfActorIsInSmoothAnim(HIE_tdstSuperObject *hSO);
@@ -27,7 +35,8 @@ ACP_tdxBool PLA_fn_bTestIfEndOfAnim(HIE_tdstSuperObject *hSO);
 ubiU16 PLA_fn_uwGetNbFrameInCurrAnim(HIE_tdstSuperObject *hSO);
 void PLA_fn_vUpdateTransparencyForModules(HIE_tdstSuperObject *hSO);
 
-/* Tas de super-objets et de matrices des modules d'acteurs (1 024 entrées + une de secours) */
+/* Tas de super-objets et de matrices des modules d'acteurs (1 024 entrées + une de secours)
+ * EN: Heap of superobjects and matrices of actor modules (1,024 entries + one spare) */
 #define PLA_C_ulNbSupObjInHeap 1024
 #define PLA_C_ulNbMatricesInHeap (PLA_C_ulNbSupObjInHeap + 1)
 
@@ -44,7 +53,8 @@ void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
 extern ubiS32 PLA_g_lFrameByFrame;
 extern MTH3D_tdstVector PLA_g_stLinearSpeedVector;
 
-/* Détache le super-objet de ses frères et de son père (HIE_fn_vIsolate en ligne) */
+/* Détache le super-objet de ses frères et de son père (HIE_fn_vIsolate en ligne)
+ * EN: Detaches the superobject from its siblings and its parent (HIE_fn_vIsolate inline) */
 static inline void PLA_fn_vIsolate(HIE_tdstSuperObject *hSO)
 {
     if (hSO->hNextBrother != NULL)
@@ -60,7 +70,8 @@ static inline void PLA_fn_vIsolate(HIE_tdstSuperObject *hSO)
     }
 }
 
-/* Rend au tas le super-objet d'un canal (détaché, marqué libre) et vide le lien du canal */
+/* Rend au tas le super-objet d'un canal (détaché, marqué libre) et vide le lien du canal
+ * EN: Returns a channel's superobject to the heap (detached, marked free) and empties the channel link */
 static inline void PLA_fn_vFreeChannelSupObj(HIE_tdstSuperObject **p_hSO)
 {
     PLA_fn_vIsolate(*p_hSO);
@@ -95,7 +106,9 @@ MTH3D_tdstVector *PLA_fn_stGetLinearSpeedVector(HIE_tdstSuperObject *hSO, MTH_td
 void PLA_fn_vDesInitAllChildOfCharacter(HIE_tdstSuperObject *hSO, tdstEngineObject *p_stEngineObject);
 
 /* Fonctions d'autres modules pas encore recompilées (retours courts déclarés sur 32 bits : l'original
- * les tronque lui-même) */
+ * les tronque lui-même)
+ * EN: Functions of other modules not yet rewritten (short returns declared as 32-bit: the original truncates
+ * them itself) */
 ACP_tdxBool PLA_fn_bDoAnimPlayerForCharacter(HIE_tdstSuperObject *hSO, ubiU8 ucForce, ubiU8 ucNoEvent);
 ubiU32 fn_ulStandardGameGetCustomBitsSO(HIE_tdstSuperObject *hSO);
 void MAT_fn_vCompose(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stA,

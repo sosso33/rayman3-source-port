@@ -1,10 +1,13 @@
 /*
  * pcs.c — module PCS : objets géométriques d'un ensemble de collision physique.
  * Les accesseurs par type ont aussi une copie dans le fichier de MC (deuxième décalage).
+ * EN: pcs.c — PCS module: geometric objects of a physical collision set.
+ * The per-type accessors also have a copy in the MC file (second offset).
  */
 #include "pcs.h"
 
-/* 0x1601a0 : objet géométrique des zones d'un type (NULL pour un type inconnu) */
+/* 0x1601a0 : objet géométrique des zones d'un type (NULL pour un type inconnu)
+ * EN: geometric object of the zones of a type (NULL for an unknown type) */
 GEO_tdstGeometricObject *PCS_fn_hGetGeoObjOfPhysicalCollSet(ubiU8 ucType, tdstPhysicalCollSet *p_stPCS)
 {
     switch (ucType) {

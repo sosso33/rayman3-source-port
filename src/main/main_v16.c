@@ -3,22 +3,32 @@
  * WinMain, qui prépare les textes de la fenêtre, s'assure d'être la seule instance, crée la fenêtre et l'affichage,
  * lance la boucle principale puis libère le tout.
  * Globales : src/main/globals.tsv (WinMain_g_hMainWindow : src/erm/erm.c).
+ *
+ * EN: main_v16.c — MAIN module (EngMain): entry points of the game (wave 16). The Mac port (CMacGame) calls
+ * WinMain, which prepares the window texts, makes sure it is the only instance, creates the window and
+ * display,
+ * runs the main loop then frees everything.
+ * Globals: src/main/globals.tsv (WinMain_g_hMainWindow: src/erm/erm.c).
  */
 #include "main.h"
 
 #define MAIN_C_ulCurrentDirectorySize 256
 #define MAIN_C_ulClassStyle 0x3003            /* CS_VREDRAW | CS_HREDRAW | CS_BYTEALIGNCLIENT | CS_BYTEALIGNWINDOW */
-#define MAIN_C_ulIconId 101                   /* icône de l'application (ressource n° 101) */
+#define MAIN_C_ulIconId 101                   /* icône de l'application (ressource n° 101)
+                                               * EN: application icon (resource no. 101) */
 #define MAIN_C_ulIdcArrow 32512               /* IDC_ARROW */
-#define MAIN_C_ulBackgroundBrush 6            /* COLOR_WINDOWFRAME (HBRUSH = couleur système + 1 ; supposé) */
+#define MAIN_C_ulBackgroundBrush 6            /* COLOR_WINDOWFRAME (HBRUSH = couleur système + 1 ; supposé)
+                                               * EN: COLOR_WINDOWFRAME (HBRUSH = system color + 1; assumed) */
 #define MAIN_C_ulExStyleTopMost 0x00000008    /* WS_EX_TOPMOST */
 #define MAIN_C_ulOverlappedWindow 0x00cf0000  /* WS_OVERLAPPEDWINDOW */
 #define MAIN_C_lUseDefault ((ubiS32)0x80000000) /* CW_USEDEFAULT */
-#define MAIN_C_ulErrorAlreadyExists 183       /* ERROR_ALREADY_EXISTS : une autre instance tourne */
+#define MAIN_C_ulErrorAlreadyExists 183       /* ERROR_ALREADY_EXISTS : une autre instance tourne
+                                               * EN: ERROR_ALREADY_EXISTS: another instance is running */
 #define MAIN_C_ulSemFailCriticalErrors 1      /* SEM_FAILCRITICALERRORS */
 #define MAIN_C_ulSpiGetScreenSaveActive 16    /* SPI_GETSCREENSAVEACTIVE */
 #define MAIN_C_ulSpiSetScreenSaveActive 17    /* SPI_SETSCREENSAVEACTIVE */
-#define MAIN_C_ulSpiScreenSaverRunning 97     /* SPI_SCREENSAVERRUNNING (bloque les touches du système) */
+#define MAIN_C_ulSpiScreenSaverRunning 97     /* SPI_SCREENSAVERRUNNING (bloque les touches du système)
+                                               * EN: SPI_SCREENSAVERRUNNING (blocks the system keys) */
 #define MAIN_C_szApplicationName "Rayman III"
 #define MAIN_C_szMutexName "Rayman3"
 
@@ -50,7 +60,7 @@ ubiS32 fn_b_WinMain_CreateMainWindow(void *hInstance, ubiS32 lCmdShow, ubiS32 bT
 void fn_v_EngMain_MainInit(void);
 ubiS32 WinMain(void *hInstance, void *hPrevInstance, char *szCmdLine, ubiS32 lCmdShow);
 
-/* 0x17a8c0 — initialisation principale : vide dans cette version */
+/* 0x17a8c0 — initialisation principale : vide dans cette version | EN: main initialization: empty in this version */
 void fn_v_EngMain_MainInit(void)
 {
 }
@@ -58,7 +68,13 @@ void fn_v_EngMain_MainInit(void)
 /* 0x17bb00 — fn_b_WinMain_CreateMainWindow__FPQ27MacDoze11HINSTANCE__ii : inscrit la classe de fenêtre (nommée
  * d'après le titre), crée la fenêtre à la taille des options vidéo du portage (au premier plan si bTopMost) et la
  * donne au portage, puis crée la vue du moteur (fn_b_WinMain_CreateEngineView). lCmdShow n'est pas lu. Rend 0 en
- * cas d'échec. */
+ * cas d'échec.
+ * EN: fn_b_WinMain_CreateMainWindow__FPQ27MacDoze11HINSTANCE__ii: registers the window class (named
+ * after the title), creates the window at the size of the port's video options (in the foreground if
+ * bTopMost)
+ * and gives it to the port, then creates the engine view (fn_b_WinMain_CreateEngineView). lCmdShow is not
+ * read.
+ * Returns 0 on failure. */
 ubiS32 fn_b_WinMain_CreateMainWindow(void *hInstance, ubiS32 lCmdShow, ubiS32 bTopMost)
 {
     EngMain_tdstMainInfo *p_stInfo = &EngMain_g_stMainInfo;
@@ -95,7 +111,9 @@ ubiS32 fn_b_WinMain_CreateMainWindow(void *hInstance, ubiS32 lCmdShow, ubiS32 bT
     p_stInfo->bAppliActive = 1;
     Erm_fn_vSetWndHdl4Request(hWnd);
     /* sic : remet à NULL l'image « restauration des données » seulement si elle l'est déjà (sans effet) ; sans
-     * doute voulu : la libérer si elle existe, puis la remettre à NULL */
+     * doute voulu : la libérer si elle existe, puis la remettre à NULL
+     * EN: sic: resets the "restoring data" image to NULL only if it already is (no effect); probably
+     * meant: free it if it exists, then reset it to NULL */
     if (MAIN_g_hRestoringDataBitmap == NULL)
         MAIN_g_hRestoringDataBitmap = NULL;
     p_stInfo->lUnknown004 = 1;
@@ -103,7 +121,9 @@ ubiS32 fn_b_WinMain_CreateMainWindow(void *hInstance, ubiS32 lCmdShow, ubiS32 bT
 }
 
 /* Textes de la fenêtre et des messages pour une langue : titre pendant la restauration des données (format),
- * lignes 2 et 3 des boîtes de message d'Erm, titre en pause (format), texte localisé n° 1 */
+ * lignes 2 et 3 des boîtes de message d'Erm, titre en pause (format), texte localisé n° 1
+ * EN: Window and message texts for one language: title during data restoration (format),
+ * lines 2 and 3 of the Erm message boxes, title when paused (format), localized text no. 1 */
 static void MAIN_fn_vSetLanguageTexts(EngMain_tdstMainInfo *p_stInfo, const char *szRestoringFormat,
                                       const char *szLine2, const char *szLine3, const char *szPausedFormat,
                                       const char *szRestoring)
@@ -119,7 +139,13 @@ static void MAIN_fn_vSetLanguageTexts(EngMain_tdstMainInfo *p_stInfo, const char
  * Textes de la fenêtre selon la langue (fixée à « English » dans cette version : les autres branches sont mortes),
  * sémaphore de dessin, instance unique (hPrevInstance ou mutex existant : -1), option « -cc » (quitte : 0), puis
  * initialisations, fenêtre, boucle principale et libérations ; économiseur d'écran coupé et curseur caché pendant
- * le jeu. Rend 0, ou -1 en cas d'échec. */
+ * le jeu. Rend 0, ou -1 en cas d'échec.
+ *
+ * EN: WinMain__FPQ27MacDoze11HINSTANCE__PQ27MacDoze11HINSTANCE__Pci: entry point called by the port.
+ * Window texts according to the language (fixed to "English" in this version: the other branches are dead),
+ * drawing semaphore, single instance (hPrevInstance or existing mutex: -1), "-cc" option (quits: 0), then
+ * initializations, window, main loop and releases; screen saver turned off and cursor hidden during
+ * the game. Returns 0, or -1 on failure. */
 ubiS32 WinMain(void *hInstance, void *hPrevInstance, char *szCmdLine, ubiS32 lCmdShow)
 {
     EngMain_tdstMainInfo *p_stInfo = &EngMain_g_stMainInfo;
@@ -129,12 +155,13 @@ ubiS32 WinMain(void *hInstance, void *hPrevInstance, char *szCmdLine, ubiS32 lCm
     ubiS32 lScreenSaveActive;
     ubiS32 lOldValue;
 
-    GetCurrentDirectoryA(MAIN_C_ulCurrentDirectorySize, szCurrentDirectory); /* résultat non utilisé */
+    GetCurrentDirectoryA(MAIN_C_ulCurrentDirectorySize, szCurrentDirectory); /* résultat non utilisé
+                                                                              * EN: result not used */
     WinMain_g_lUnknown24b230 = 1;
     strcpy(szLanguage, "English");
     sprintf(p_stInfo->szMutexName, "%s", MAIN_C_szMutexName);
     sprintf(p_stInfo->szWindowTitle, "%s", MAIN_C_szApplicationName);
-    /* textes dans le codage de la version PC (ISO 8859-1) */
+    /* textes dans le codage de la version PC (ISO 8859-1) | EN: texts in the encoding of the PC version (ISO 8859-1) */
     if (stricmp(szLanguage, "French") == 0)
         MAIN_fn_vSetLanguageTexts(p_stInfo, "%s - Restauration des donn\xe9" "es...",
                                   "ou appuyez sur Echap pour quitter Rayman 3.", "QUITTER", "%s - Pause",
@@ -171,7 +198,7 @@ ubiS32 WinMain(void *hInstance, void *hPrevInstance, char *szCmdLine, ubiS32 lCm
     fn_vCreateTransitionThread();
     fn_v_EngMain_MainInit();
     GLI_xInitGli();
-    R3_CDisplayManager_GetCurrentResolution(&stResolution); /* résultat non utilisé */
+    R3_CDisplayManager_GetCurrentResolution(&stResolution); /* résultat non utilisé | EN: result not used */
     fn_v_EngMain_GlobalInitAfterCreateFrame();
     SystemParametersInfoA(MAIN_C_ulSpiGetScreenSaveActive, 0, &lScreenSaveActive, 0);
     SystemParametersInfoA(MAIN_C_ulSpiSetScreenSaveActive, 0, NULL, 0);

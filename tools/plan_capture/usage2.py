@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Comme tools/ai_usage.py, mais compte aussi, par niveau : types de nœuds, opérateurs (type 2), méta-actions
-(type 5), champs (type 9). Écrit usage2.json : {"type:N" | "operator:N" | "metaaction:N" | "field:N" : {niveau: nb}}"""
+(type 5), champs (type 9). Écrit usage2.json : {"type:N" | "operator:N" | "metaaction:N" | "field:N" : {niveau: nb}}
+
+EN: Like tools/ai_usage.py, but also counts, per level: node types, operators (type 2), meta-actions (type 5),
+fields (type 9). Writes usage2.json: {"type:N" | "operator:N" | "metaaction:N" | "field:N" : {level: count}}"""
 import glob, json, os, struct
 from collections import defaultdict
-ROOT = '/Volumes/Crucial_X8/decomp/rayman3/recomp'
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))
 DATA = "/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
 KIND_OF_TYPE = {0: "keyword", 1: "condition", 3: "function", 4: "procedure"}
 idmap = json.load(open(ROOT + '/build/ai_idmap.json'))

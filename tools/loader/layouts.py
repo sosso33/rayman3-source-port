@@ -1,12 +1,19 @@
 """Dispositions i386 (= disposition 32 bits de l'original) de toutes les structures de src/, par clang
-(-fdump-record-layouts-complete, canonique), compilées .c par .c ; fusion dans layouts.json (champs directs)."""
+(-fdump-record-layouts-complete, canonique), compilées .c par .c ; fusion dans layouts.json (champs directs).
+
+EN: i386 layouts (= 32-bit layout of the original) of all the structures of src/, via clang
+(-fdump-record-layouts-complete, canonical), compiled .c by .c; merged into layouts.json (direct fields)."""
 import subprocess, re, json, glob, sys, os
 from concurrent.futures import ThreadPoolExecutor
-CL="/opt/homebrew/opt/llvm/bin/clang"; S="/Volumes/Crucial_X8/decomp/rayman3/recomp/src"
+CL="/opt/homebrew/opt/llvm/bin/clang"; S=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src'))
 def norm(t):
     """clang écrit « (anonymous at CHEMIN:l:c) » dans le type d'un champ et « (unnamed at …) » dans l'en-tête de la
     disposition : un seul nom, « (unnamed at …) », pour que walk.py visite ces structures et unions. Le chemin
-    (qui dépend du .c compilé) est gardé tel quel : mêmes noms que native_layouts.py (lot traducteur)."""
+    (qui dépend du .c compilé) est gardé tel quel : mêmes noms que native_layouts.py (lot traducteur).
+
+    EN: clang writes "(anonymous at PATH:l:c)" in the type of a field and "(unnamed at …)" in the header of the
+    layout: a single name, "(unnamed at …)", so that walk.py visits these structures and unions. The path (which
+    depends on the compiled .c) is kept as is: same names as native_layouts.py (translator batch)."""
     return t.replace("(anonymous at ", "(unnamed at ")
 def parse(text):
     recs={}

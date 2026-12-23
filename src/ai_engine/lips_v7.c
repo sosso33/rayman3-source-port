@@ -1,11 +1,14 @@
 /*
  * lips_v7.c — synchronisation labiale : échelle du canal de la bouche d'après le dernier marqueur de la voix
  * (phonème), avec un passage en trois trames depuis le phonème précédent.
+ * EN: lips_v7.c — lip sync: scale of the mouth channel from the last marker of the voice
+ * (phoneme), with a three-frame transition from the previous phoneme.
  */
 #include "ai_engine.h"
 
-#define C_cMarkerNone '1'                     /* marqueur « rien de neuf » (supposé) */
-#define C_cPhonemNone '*'                     /* pas de phonème (bouche au repos) */
+#define C_cMarkerNone '1'                     /* marqueur « rien de neuf » (supposé)
+                                               * EN: "nothing new" marker (assumed) */
+#define C_cPhonemNone '*'                     /* pas de phonème (bouche au repos) | EN: no phoneme (mouth at rest) */
 #define C_xLipsStep1 0.33000001311302185f
 #define C_xLipsStep2 0.6600000262260437f
 
@@ -17,7 +20,8 @@ ubiS32 SND_fn_s32GetLastMarker(void);
 ACP_tdxBool fn_bGetVectorFromPhonem(MTH3D_tdstVector *p_stVector, ubiS8 cPhonem, tdstFamilyList *hFamily);
 void MAT_fn_vSetScale(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stScale);
 
-/* Interpolation de l'échelle du phonème précédent vers la nouvelle */
+/* Interpolation de l'échelle du phonème précédent vers la nouvelle
+ * EN: Interpolation of the scale from the previous phoneme to the new one */
 static void fn_vLipsInterpolate(MTH3D_tdstVector *p_stScale, MTH_tdxReal xFactor)
 {
     MTH3D_tdstVector *p_stLast = &GAM_g_stLastPhonemScale;
@@ -28,7 +32,9 @@ static void fn_vLipsInterpolate(MTH3D_tdstVector *p_stScale, MTH_tdxReal xFactor
 }
 
 /* 0x1af7f0 — applique au canal le phonème du dernier marqueur de la voix ; sans phonème connu, le canal n'est plus
- * piloté et son échelle est retirée */
+ * piloté et son échelle est retirée
+ * EN: applies to the channel the phoneme of the last voice marker; without a known phoneme, the channel is no
+ * longer driven and its scale is removed */
 void fn_vPlayNewLipsSynchro(tdstAChannel *p_stChannel, tdstFamilyList *hFamily)
 {
     MTH3D_tdstVector stScale;

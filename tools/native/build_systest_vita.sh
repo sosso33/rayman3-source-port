@@ -2,6 +2,9 @@
 # Construit le banc de la couche système pour la Vita : build/systest_vita/systest.vpk (titre R3ST00001), avec
 # vitasdk. Exécution dans Vita3K : tools/native/vita3k_systest.sh ; sur la console : installer le .vpk et lancer,
 # le journal est ux0:data/r3/systest.log.
+# EN: Builds the test bench of the system layer for the Vita: build/systest_vita/systest.vpk (title R3ST00001),
+# with vitasdk. Running in Vita3K: tools/native/vita3k_systest.sh; on the console: install the .vpk and launch,
+# the log is ux0:data/r3/systest.log.
 set -e
 R=$(cd "$(dirname "$0")/../.." && pwd)
 VITASDK=${VITASDK:-$HOME/vitasdk}

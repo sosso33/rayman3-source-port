@@ -1,28 +1,34 @@
 /*
  * menu2d_anim.c — menu 2D : animations mesurées au chronomètre (entrée et sortie des pages, pulsation du texte et
  * des sprites sélectionnés) et page récapitulative (code de fin de partie).
+ * EN: menu2d_anim.c — 2D menu: animations measured with the timer (page entry and exit, pulsing of the selected
+ * text and sprites) and summary page (end of game code).
  */
 #include "ai_engine.h"
 #include "../gld/gld.h"
 #include "../platform/r3_port.h"
 
-/* Types de page (tdstMenuPage.lPageType) */
+/* Types de page (tdstMenuPage.lPageType) | EN: Page types (tdstMenuPage.lPageType) */
 #define C_lMenuPageType0 0
-#define C_lMenuPageType2 2                    /* album (supposé) */
+#define C_lMenuPageType2 2                    /* album (supposé) | EN: album (assumed) */
 #define C_lMenuPageControls 6
 #define C_lMenuPageAudio 8
-#define C_lMenuPageType10 10                  /* garde la ligne sélectionnée à l'entrée (supposé) */
+#define C_lMenuPageType10 10                  /* garde la ligne sélectionnée à l'entrée (supposé)
+                                               * EN: keeps the selected line on entry (assumed) */
 
-/* États de M2D_g_lPageAnimState */
+/* États de M2D_g_lPageAnimState | EN: States of M2D_g_lPageAnimState */
 #define C_lPageAnimNone 0
 #define C_lPageAnimBegin 3
 #define C_lPageAnimType2Ready 4
-#define C_lPageAnimState7 7                   /* (rôle inconnu) */
-#define C_lPageAnimState8 8                   /* (rôle inconnu) */
+#define C_lPageAnimState7 7                   /* (rôle inconnu) | EN: (role unknown) */
+#define C_lPageAnimState8 8                   /* (rôle inconnu) | EN: (role unknown) */
 
-#define C_xMenuSpeed 4.0f                     /* vitesse des positions animées des pages */
-#define C_dPageTimeFactor 40.0                /* unités de temps par seconde (entrée et sortie des pages) */
-#define C_dTextTimeFactor 100.0               /* unités de temps par seconde (texte sélectionné) */
+#define C_xMenuSpeed 4.0f                     /* vitesse des positions animées des pages
+                                               * EN: speed of the animated positions of the pages */
+#define C_dPageTimeFactor 40.0                /* unités de temps par seconde (entrée et sortie des pages)
+                                               * EN: time units per second (page entry and exit) */
+#define C_dTextTimeFactor 100.0               /* unités de temps par seconde (texte sélectionné)
+                                               * EN: time units per second (selected text) */
 #define C_dMicroseconds 1000000.0
 #define C_lTextSizeMax 290
 #define C_lTextSizeMin 210
@@ -69,7 +75,9 @@ void TXT_vAfficheSimpleWithShadow(GLD_tdstViewportAttributes *p_stVpt, char *p_s
 char *FON_fn_szGetTextPointerForHandle(ubiS32 hText);
 
 /* Temps écoulé depuis la lecture précédente du chronomètre *p_wTimer, en unités de dFactor par seconde, borné à
- * 1 ; le chronomètre est créé au premier appel (temps nul) */
+ * 1 ; le chronomètre est créé au premier appel (temps nul)
+ * EN: Time elapsed since the previous reading of timer *p_wTimer, in units of dFactor per second, capped at
+ * 1; the timer is created on the first call (zero time) */
 static MTH_tdxReal fn_xMenuElapsedTime(ubiS16 *p_wTimer, _stTimerCount *p_stLast, double dFactor)
 {
     _stTimerCount stCount;
@@ -90,7 +98,9 @@ static MTH_tdxReal fn_xMenuElapsedTime(ubiS16 *p_wTimer, _stTimerCount *p_stLast
 }
 
 /* 0x1cbfe0 — animation d'entrée d'une page : titre, lignes et cadre glissent vers leur place ; une fois arrivés,
- * l'animation s'arrête (état particulier pour une page de type 2) ; le fond défile */
+ * l'animation s'arrête (état particulier pour une page de type 2) ; le fond défile
+ * EN: entry animation of a page: title, lines and frame slide into place; once they have arrived,
+ * the animation stops (special state for a page of type 2); the background scrolls */
 void fn_vAnimeBeginPage(void)
 {
     MTH_tdxReal xDt = fn_xMenuElapsedTime(&M2D_g_wBeginPageTimer, &M2D_g_stBeginPageLastCount, C_dPageTimeFactor);
@@ -119,7 +129,7 @@ void fn_vAnimeBeginPage(void)
     if (!(M2D_g_xTitlePos < 12.0f) &&
         (bFromRight != 0 ? !(M2D_g_xPagePos < xTarget) : !(M2D_g_xPagePos > xTarget)) &&
         !(M2D_g_xFramePos > 80.0f)) {
-        /* arrivée */
+        /* arrivée | EN: arrival */
         M2D_g_xPagePos = xTarget;
         if (M2D_g_a_stPages[M2D_g_lCurrentPage].lPageType == C_lMenuPageType2) {
             M2D_g_lPageAnimState = C_lPageAnimType2Ready;
@@ -138,7 +148,9 @@ void fn_vAnimeBeginPage(void)
 }
 
 /* 0x1cbd40 — animation de sortie d'une page : titre, lignes et cadre s'en vont ; une fois sortis, la page suivante
- * (M2D_g_lNextPage) commence son entrée ; le fond défile à l'envers */
+ * (M2D_g_lNextPage) commence son entrée ; le fond défile à l'envers
+ * EN: exit animation of a page: title, lines and frame move away; once out, the next page
+ * (M2D_g_lNextPage) starts its entry; the background scrolls backward */
 void fn_vAnimeEndPage(void)
 {
     MTH_tdxReal xDt = fn_xMenuElapsedTime(&M2D_g_wEndPageTimer, &M2D_g_stEndPageLastCount, C_dPageTimeFactor);
@@ -159,7 +171,7 @@ void fn_vAnimeEndPage(void)
         M2D_g_xFramePos = R3_FMA(C_xMenuSpeed, xDt, M2D_g_xFramePos);
 
     if (M2D_g_xTitlePos < -20.0f && (M2D_g_xPagePos > 75.0f || M2D_g_xPagePos < 0.0f)) {
-        /* sortie finie : entrée de la page suivante */
+        /* sortie finie : entrée de la page suivante | EN: exit finished: entry of the next page */
         ubiS32 lPage = M2D_g_lNextPage;
 
         if (M2D_g_a_stPages[lPage].lPageType != C_lMenuPageType10)
@@ -187,7 +199,8 @@ void fn_vAnimeEndPage(void)
     M2D_g_xBackgroundScrollV = xV;
 }
 
-/* 0x1cc400 — pulsation de la taille du texte sélectionné (entre 210 et 290), sauf pendant les états 7 et 8 */
+/* 0x1cc400 — pulsation de la taille du texte sélectionné (entre 210 et 290), sauf pendant les états 7 et 8
+ * EN: pulsing of the size of the selected text (between 210 and 290), except during states 7 and 8 */
 void fn_vUpdateSelectedTextSize(void)
 {
     MTH_tdxReal xDt = fn_xMenuElapsedTime(&M2D_g_wTextSizeTimer, &M2D_g_stTextSizeLastCount, C_dTextTimeFactor);
@@ -209,7 +222,9 @@ void fn_vUpdateSelectedTextSize(void)
 }
 
 /* 0x1cc270 — sprite sélectionné : dessiné à l'échelle M2D_g_xSpriteScale autour de son centre ; l'échelle pulse
- * entre 0,7 et 1 */
+ * entre 0,7 et 1
+ * EN: selected sprite: drawn at scale M2D_g_xSpriteScale around its center; the scale pulses
+ * between 0.7 and 1 */
 void fn_vDraw2DSelectedSpriteWithPercentAndUVs(GLD_tdstViewportAttributes *p_stVpt, MTH_tdxReal xX1,
                                                MTH_tdxReal xY1, MTH_tdxReal xX2, MTH_tdxReal xY2,
                                                MTH_tdxReal xU1, MTH_tdxReal xU2, MTH_tdxReal xV1,
@@ -238,12 +253,14 @@ void fn_vDraw2DSelectedSpriteWithPercentAndUVs(GLD_tdstViewportAttributes *p_stV
     }
 }
 
-#define C_lTextRecapBefore 102                /* M2D_g_a_lTextHandles : textes autour du code (supposés) */
+#define C_lTextRecapBefore 102                /* M2D_g_a_lTextHandles : textes autour du code (supposés)
+                                               * EN: M2D_g_a_lTextHandles: texts around the code (assumed) */
 #define C_lTextRecapAfter 103
 #define C_ulRecapColor 0xfff5e9cfu
 #define C_lRecapTextSize 2080
 
-/* 0x1c6820 — page récapitulative : code de fin de partie (« - » remplacés par « | ») entre deux textes */
+/* 0x1c6820 — page récapitulative : code de fin de partie (« - » remplacés par « | ») entre deux textes
+ * EN: summary page: end of game code ("-" replaced by "|") between two texts */
 void fn_vDrawRecapPage(void)
 {
     char szText[C_lRecapTextSize];

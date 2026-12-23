@@ -1,6 +1,9 @@
 /*
  * port/video/null/r3_video_null.c — dorsal sans décodage de la couche vidéo (port/video/r3_video.h) : aucun film ne
  * s'ouvre, le lecteur les tient pour joués.
+ * EN: port/video/null/r3_video_null.c — backend without decoding of the video layer (port/video/r3_video.h): no
+ * movie
+ * opens, the player treats them as played.
  */
 #include "../r3_video.h"
 
@@ -27,5 +30,6 @@ void R3VID_Close(R3VID_Movie *p_stMovie) { (void)p_stMovie; }
 int R3VID_NextFrameNative(R3VID_Movie *p_stMovie, const void **pp_vData, double *p_dTime)
 {
     (void)p_stMovie; (void)pp_vData; (void)p_dTime;
-    return 0;                               /* images converties seulement (R3VID_NextFrame) */
+    return 0;                               /* images converties seulement (R3VID_NextFrame)
+                                             * EN: converted frames only (R3VID_NextFrame) */
 }

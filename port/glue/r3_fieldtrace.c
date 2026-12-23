@@ -6,6 +6,14 @@
  * Ligne : trame, opération, numéro du champ, résultat, valeur (entier/réel/vecteur, type), perso qui exécute le
  * script et perso visé, modèle d'IA (clé de build/hd/noms_<zone>.json), comportements en cours (règle, réflexe),
  * nœud du script (décalage Mac). Rien ne change dans le code PowerPC.
+ *
+ * EN: port/glue/r3_fieldtrace.c — debugging of the engine fields written or read by the AI ("character.field = …")
+ * and of Erm errors. Called by src/ai_fn2/operateurs.c (native only):
+ * - always, just before the "field" error of fn_p_stAffectOperator (fatal: the game closes);
+ * - for each field read or write if R3_TRACE_FIELD=1.
+ * Line: frame, operation, field number, result, value (integer/float/vector, type), character running the
+ * script and targeted character, AI model (key of build/hd/noms_<zone>.json), current behaviors (rule, reflex),
+ * script node (Mac offset). Nothing changes in the PowerPC code.
  */
 #include "../../src/platform/r3_base.h"
 #include "../../src/platform/r3_port.h"

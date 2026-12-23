@@ -7,7 +7,7 @@ sous Unicorn, au bit près.
 
 Découverte : dans src/**/*.c, un commentaire `/* 0xDÉCALAGE [0xDÉCALAGE…] …` placé juste avant une définition
 de fonction relie cette fonction C à une ou plusieurs fonctions d'origine (copies identiques émises par
-CodeWarrior dans plusieurs fichiers). Les types des paramètres viennent du nom décoré (ida/cw_demangle.py),
+CodeWarrior dans plusieurs fichiers). Les types des paramètres viennent du nom décoré (tools/cw_demangle.py),
 le type de retour de la notation hongroise (fn_v : rien ; fn_x / fn_f / M_x : flottant ; sinon r3, comparé sur
 la largeur du type : uc/b/c 8 bits, w/s 16 bits).
 
@@ -18,12 +18,32 @@ fait une faute mémoire, la version recompilée doit en faire une aussi.
 
 Code recompilé : clang --target=powerpc-unknown-linux-gnu -mcpu=7450, lié à EXTRA. Imports de l'original
 et appels de plate-forme du code recompilé : gestionnaires Python communs (pefemu.py).
-Tolérance : charge utile et signe des NaN (voir README).
+Tolérance : charge utile et signe des NaN (voir docs/decompilation.md).
+
+EN: difftest.py — differential test: original functions (Mac 1.0.2 fragment) against rewritten functions,
+under Unicorn, bit-exact.
+
+  difftest.py [-n CASES] [--seed N] [-v] [PATTERN…]
+
+Discovery: in src/**/*.c, a comment `/* 0xOFFSET [0xOFFSET…] …` placed right before a function definition
+links that C function to one or more original functions (identical copies emitted by CodeWarrior in
+several files). Parameter types come from the decorated name (tools/cw_demangle.py), the return type from
+the Hungarian notation (fn_v: nothing; fn_x / fn_f / M_x: float; otherwise r3, compared over the width of
+the type: uc/b/c 8 bits, w/s 16 bits).
+
+Inputs: 4 KB test area drawn at random (pointers to the area, small integers, floats with edge cases,
+arbitrary words); pointer arguments to the area (sometimes identical, offset or null), random integers
+and floats. Both versions start from the same state; the area, r3 and f1 are compared. If the original
+takes a memory fault, the rewritten version must take one too.
+
+Rewritten code: clang --target=powerpc-unknown-linux-gnu -mcpu=7450, linked at EXTRA. Imports of the
+original and platform calls of the rewritten code: common Python handlers (pefemu.py).
+Tolerance: payload and sign of NaNs (see docs/decompilation.md).
 """
 import os as _os
 _G4 = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "build/unicorn-g4")
 if _os.path.exists(_os.path.join(_G4, "libunicorn.2.dylib")):
-    _os.environ.setdefault("LIBUNICORN_PATH", _G4)   # Unicorn fidèle au G4 (tools/build_unicorn_g4.sh)
+    _os.environ.setdefault("LIBUNICORN_PATH", _G4)   # Unicorn fidèle au G4 (tools/build_unicorn_g4.sh) | EN: Unicorn faithful to the G4 (tools/build_unicorn_g4.sh)
 import argparse
 import glob
 import json
@@ -37,7 +57,6 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
-sys.path.insert(0, os.path.join(ROOT, "../ida"))
 import cw_demangle  # noqa: E402
 from unicorn.ppc_const import (UC_PPC_REG_3, UC_PPC_REG_4, UC_PPC_REG_5, UC_PPC_REG_6, UC_PPC_REG_7,  # noqa: E402
                                UC_PPC_REG_8, UC_PPC_REG_9, UC_PPC_REG_10, UC_PPC_REG_MSR)
@@ -64,6 +83,7 @@ INT_BITS = {"char": (8, True), "signed char": (8, True), "unsigned char": (8, Fa
 
 
 # --- découverte ----------------------------------------------------------------------------------
+# EN: --- discovery -----------------------------------------------------------------------------------
 def load_index():
     idx = {}
     for line in open(os.path.join(ROOT, "build/functions.tsv")):
@@ -72,7 +92,7 @@ def load_index():
     return idx
 
 
-SRC_DIRS = None   # None : tout src/ ; sinon liste de sous-dossiers (--src)
+SRC_DIRS = None   # None : tout src/ ; sinon liste de sous-dossiers (--src) | EN: None: all of src/; otherwise list of subfolders (--src)
 
 
 def src_files():
@@ -85,7 +105,7 @@ def src_files():
 
 
 def discover():
-    """-> [(fichier, nom C, [décalages])]"""
+    """-> [(fichier, nom C, [décalages])] | EN: -> [(file, C name, [offsets])]"""
     out = []
     pat = re.compile(r"/\*\s*((?:0x[0-9a-f]+[ ,]*)+)[^*]*(?:\*(?!/)[^*]*)*\*/\s*\n"
                      r"(?:static\s+)?[A-Za-z_][\w \*]*?\b([A-Za-z_]\w*)\s*\([^;{]*\)\s*\{", re.S)
@@ -103,8 +123,9 @@ def base_name(mangled):
 
 
 def arg_kinds(mangled):
-    """Types des paramètres -> liste de ('p',) / ('f', double?) / ('i', bits, signé)."""
-    m = re.sub(r"_\d+$", "", mangled)            # copies IDA : suffixe _0, _1…
+    """Types des paramètres -> liste de ('p',) / ('f', double?) / ('i', bits, signé).
+    EN: Parameter types -> list of ('p',) / ('f', double?) / ('i', bits, signed)."""
+    m = re.sub(r"_\d+$", "", mangled)            # copies IDA : suffixe _0, _1… | EN: IDA copies: suffix _0, _1…
     sig = cw_demangle.parse(m)
     if sig is None:
         return None
@@ -129,7 +150,7 @@ def arg_kinds(mangled):
                     return None
                 kinds.append(("i", bits, sgn))
         elif isinstance(t, cw_demangle.ClassName):
-            kinds.append(("i", 32, False))        # énumérations (structures par valeur : rares, à éviter)
+            kinds.append(("i", 32, False))        # énumérations (structures par valeur : rares, à éviter) | EN: enumerations (structures by value: rare, to be avoided)
         else:
             return None
     return kinds
@@ -139,7 +160,7 @@ off_hint = [None]
 
 
 def c_declares_void(fname, cname):
-    """La définition C de cname dans fname rend-elle void ?"""
+    """La définition C de cname dans fname rend-elle void ? | EN: Does the C definition of cname in fname return void?"""
     txt = open(fname).read()
     return re.search(r"^(?:static\s+)?(?:inline\s+)?void\s+" + re.escape(cname) + r"\s*\(", txt, re.M) is not None
 
@@ -148,12 +169,17 @@ def return_kind(name, writes_f1=None, c_void=False):
     """Type de retour d'après la notation hongroise. Préfixe « x » ambigu (réel ou index 16 bits) : tranché
     par writes_f1 (l'original écrit-il f1 ?) quand on le connaît. Sans préfixe hongrois, r3 n'est comparé que si
     l'original semble y écrire un résultat (original_writes_r3) et que le C ne déclare pas la fonction void
-    (c_void) : l'heuristique prend parfois pour un résultat un registre de travail (« li r3,-1 ; stb r3 »)."""
+    (c_void) : l'heuristique prend parfois pour un résultat un registre de travail (« li r3,-1 ; stb r3 »).
+
+    EN: Return type from the Hungarian notation. "x" prefix ambiguous (float or 16-bit index): decided by
+    writes_f1 (does the original write f1?) when known. Without a Hungarian prefix, r3 is only compared if
+    the original seems to write a result there (original_writes_r3) and the C does not declare the function
+    void (c_void): the heuristic sometimes takes a working register for a result ("li r3,-1 ; stb r3")."""
     b = base_name(name)
     m = (re.search(r"(?:^|_)(?:fn|M)_(p_|d_|a_)?([a-z]+)", b)
          or re.match(r"[A-Z][A-Z0-9]*_(?:[A-Z0-9]+_)?(p_|d_|a_)?([a-z]+)", b))
     pre = (m.group(2) if m else "")
-    if pre.startswith("fn"):                      # WP_fnb_…, WP_fnv_… : « fn » n'est pas le type
+    if pre.startswith("fn"):                      # WP_fnb_…, WP_fnv_… : « fn » n'est pas le type | EN: WP_fnb_…, WP_fnv_…: "fn" is not the type
         pre = pre[2:]
     if (m and m.group(1)) or pre.startswith("h") or pre.startswith("p"):
         return ("r3", 32)
@@ -167,6 +193,7 @@ def return_kind(name, writes_f1=None, c_void=False):
             return k
     if not pre:
         # pas de préfixe hongrois (« MOD_SendList… ») : r3 n'est comparé que si l'original y écrit un résultat
+        # EN: no Hungarian prefix ("MOD_SendList…"): r3 is only compared if the original writes a result there
         return ("r3", 32) if original_writes_r3(off_hint[0]) and not c_void else None
     return ("r3", 32)
 
@@ -176,7 +203,10 @@ _C_TYPES = {}
 
 def _c_return_types(fname):
     """{nom de fonction : type de retour désucré} des fonctions déclarées dans fname (vidage de l'AST de clang ;
-    les typedef sont résolus d'après les TypedefDecl du même vidage)."""
+    les typedef sont résolus d'après les TypedefDecl du même vidage).
+
+    EN: {function name: desugared return type} of the functions declared in fname (clang AST dump; typedefs are
+    resolved from the TypedefDecls of the same dump)."""
     r = subprocess.run([f"{LLVM}/clang", "--target=powerpc-unknown-linux-gnu", "-ffreestanding", "-fno-builtin",
                         "-I", os.path.join(ROOT, "src"), "-fsyntax-only", "-Xclang", "-ast-dump", fname],
                        capture_output=True, text=True)
@@ -206,7 +236,8 @@ _C_PARAMS = {}
 
 
 def _c_param_types(fname):
-    """{nom de fonction : [types des paramètres, désucrés]} des fonctions déclarées dans fname (même vidage)."""
+    """{nom de fonction : [types des paramètres, désucrés]} des fonctions déclarées dans fname (même vidage).
+    EN: {function name: [parameter types, desugared]} of the functions declared in fname (same dump)."""
     r = subprocess.run([f"{LLVM}/clang", "--target=powerpc-unknown-linux-gnu", "-ffreestanding", "-fno-builtin",
                         "-I", os.path.join(ROOT, "src"), "-fsyntax-only", "-Xclang", "-ast-dump", fname],
                        capture_output=True, text=True)
@@ -248,13 +279,16 @@ def _c_param_types(fname):
 
 def c_param_kinds(cname):
     """Types des paramètres d'une fonction d'après son prototype C (pour les fonctions de l'original déclarées sans
-    nom décoré, « extern "C" ») : même forme que arg_kinds, ou None (structure par valeur, « ... », introuvable)."""
+    nom décoré, « extern "C" ») : même forme que arg_kinds, ou None (structure par valeur, « ... », introuvable).
+
+    EN: Parameter types of a function from its C prototype (for original functions declared without a decorated
+    name, "extern "C""): same form as arg_kinds, or None (structure by value, "...", not found)."""
     for f in sorted(glob.glob(os.path.join(ROOT, "src", "**", "*.[ch]"), recursive=True)):
         txt = open(f, errors="replace").read()
         if not re.search(r"\b" + re.escape(cname) + r"\s*\(", txt):
             continue
         src = f if f.endswith(".c") else None
-        if src is None:                             # en-tête : un .c qui l'inclut donnera le prototype
+        if src is None:                             # en-tête : un .c qui l'inclut donnera le prototype | EN: header: a .c that includes it will give the prototype
             continue
         if src not in _C_PARAMS:
             _C_PARAMS[src] = _c_param_types(src)
@@ -280,7 +314,8 @@ def c_param_kinds(cname):
 
 
 def c_return_kind(fname, cname):
-    """Registre du résultat d'après la définition C : « void », « f1 », ("r3", bits), ou None (inconnu)."""
+    """Registre du résultat d'après la définition C : « void », « f1 », ("r3", bits), ou None (inconnu).
+    EN: Result register from the C definition: "void", "f1", ("r3", bits), or None (unknown)."""
     if fname not in _C_TYPES:
         _C_TYPES[fname] = _c_return_types(fname)
     t = _C_TYPES[fname].get(cname)
@@ -305,13 +340,19 @@ def result_kind(mangled, off, fname, cname):
     """Registre comparé au retour : notation hongroise (return_kind), sauf quand la définition C la contredit
     sur la nature du résultat (flottant dans f1 / entier ou pointeur dans r3) : le C, écrit d'après le code
     machine, l'emporte alors (« int2dB » rend un réel sans préfixe, « INT_fn_xTrinomeResolution » un nombre de
-    racines malgré son « x »)."""
+    racines malgré son « x »).
+
+    EN: Register compared on return: Hungarian notation (return_kind), except when the C definition contradicts
+    it on the nature of the result (float in f1 / integer or pointer in r3): the C, written from the machine
+    code, then wins ("int2dB" returns a float without a prefix, "INT_fn_xTrinomeResolution" a number of roots
+    despite its "x")."""
     ck = c_return_kind(fname, cname)
     off_hint[0] = off
     hk = return_kind(mangled, original_writes_f1(off), ck == "void" or c_declares_void(fname, cname))
     if ck == "void" and hk == "f1" and re.search(r"(?:^|_)(?:fn|M)_x|^[A-Z][A-Z0-9]*_(?:[A-Z0-9]+_)?x[A-Z]",
                                                  base_name(mangled)):
         # préfixe « x » ambigu (réel ou statut) et C « void » : rien n'est rendu, f1 n'est qu'un reste
+        # EN: ambiguous "x" prefix (float or status) and C "void": nothing is returned, f1 is only a leftover
         return None
     if ck == "f1" and hk != "f1":
         return "f1"
@@ -325,15 +366,18 @@ _LISTING = None
 
 def original_writes_r3(off):
     """L'original écrit-il r3 (premier opérande d'une instruction qui n'est ni une écriture mémoire, ni une
-    comparaison, ni un saut) ? Sinon la valeur « renvoyée » n'est que ce que l'appelant y avait laissé."""
+    comparaison, ni un saut) ? Sinon la valeur « renvoyée » n'est que ce que l'appelant y avait laissé.
+
+    EN: Does the original write r3 (first operand of an instruction that is neither a memory write, nor a
+    comparison, nor a jump)? Otherwise the "returned" value is only what the caller had left there."""
     if off is None:
         return True
     last_write, used_as_address = None, False
     for _a, mn, ops in _body(off):
         if "(r3)" in ops and last_write is not None:
-            used_as_address = True          # r3 sert d'adresse après sa dernière écriture : pas un résultat
+            used_as_address = True          # r3 sert d'adresse après sa dernière écriture : pas un résultat | EN: r3 serves as an address after its last write: not a result
         if mn == "bl" and last_write is not None:
-            used_as_address = True          # r3 passé en argument à un appel : pas un résultat
+            used_as_address = True          # r3 passé en argument à un appel : pas un résultat | EN: r3 passed as argument to a call: not a result
         if mn.startswith(("st", "cmp", "b", "mt", "tw", "dcb", "icb")):
             continue
         if ops.split(",")[0].strip() == "r3":
@@ -342,7 +386,8 @@ def original_writes_r3(off):
 
 
 def _body(off):
-    """Instructions de la fonction d'origine, sans la table de traceback qui la suit."""
+    """Instructions de la fonction d'origine, sans la table de traceback qui la suit.
+    EN: Instructions of the original function, without the traceback table that follows it."""
     import ppcdis
     from pefreloc import Pef
     if not hasattr(_body, "pef"):
@@ -354,7 +399,8 @@ def _body(off):
 
 
 def original_writes_f1(off):
-    """L'original écrit-il f1 (premier opérande d'une instruction flottante) ?"""
+    """L'original écrit-il f1 (premier opérande d'une instruction flottante) ?
+    EN: Does the original write f1 (first operand of a floating-point instruction)?"""
     for _a, mn, ops in _body(off):
         if mn.startswith(("f", "lf")) and not mn.startswith("fcmp"):
             if ops.split(",")[0].strip() == "f1":
@@ -363,6 +409,7 @@ def original_writes_f1(off):
 
 
 # --- construction ----------------------------------------------------------------------------------
+# EN: --- build -----------------------------------------------------------------------------------------
 def build(emu):
     os.makedirs(BUILD, exist_ok=True)
     objs = []
@@ -387,6 +434,7 @@ def build(emu):
 
 
 # --- entrées ------------------------------------------------------------------------------------------
+# EN: --- inputs -------------------------------------------------------------------------------------------
 SPECIAL = [0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000001, 0x80000001, 0x007FFFFF, 0x00800000,
            0x7F800000, 0xFF800000, 0x7FC00000, 0x7F800001, 0xFFC00001, 0x7F7FFFFF, 0x34000000, 0x4B000000]
 
@@ -419,7 +467,7 @@ def rand_int(rng, bits, sgn):
     v &= (1 << bits) - 1
     if sgn and v >> (bits - 1):
         v -= 1 << bits
-    return v & 0xFFFFFFFF                          # étendu à 32 bits par l'appelant, comme CodeWarrior
+    return v & 0xFFFFFFFF                          # étendu à 32 bits par l'appelant, comme CodeWarrior | EN: extended to 32 bits by the caller, like CodeWarrior
 
 
 def rand_float(rng):
@@ -437,7 +485,11 @@ _POOL = []
 
 def word_pool():
     """Réserve de 4 Mo de mots tirés selon rand_word, d'une graine fixe, générée une fois par processus (avant le
-    fork des processus de test) : tirer 1024 mots un par un coûtait 1,7 ms par cas, l'essentiel du temps du banc."""
+    fork des processus de test) : tirer 1024 mots un par un coûtait 1,7 ms par cas, l'essentiel du temps du banc.
+
+    EN: 4 MB reserve of words drawn according to rand_word, from a fixed seed, generated once per process (before
+    the fork of the test processes): drawing 1024 words one by one cost 1.7 ms per case, most of the bench
+    time."""
     if not _POOL:
         r = random.Random("r3-reserve-de-mots")
         _POOL.append(b"".join(struct.pack(">I", rand_word(r)) for _ in range(POOL_WORDS)))
@@ -445,7 +497,8 @@ def word_pool():
 
 
 def rand_bytes(rng, n):
-    """n octets aléatoires (mots alignés) : une tranche de la réserve à une position tirée par rng."""
+    """n octets aléatoires (mots alignés) : une tranche de la réserve à une position tirée par rng.
+    EN: n random bytes (aligned words): a slice of the reserve at a position drawn by rng."""
     pool = word_pool()
     i = 4 * rng.randrange(POOL_WORDS - (n + 3) // 4)
     return pool[i:i + n]
@@ -478,24 +531,35 @@ _ZERO_STACK = bytes(0x100000)
 _ALL_REGS = ([getattr(_ppc, f"UC_PPC_REG_{i}") for i in range(32)] + [getattr(_ppc, f"UC_PPC_REG_FPR{i}") for i in range(32)]
              + [_ppc.UC_PPC_REG_CR, _ppc.UC_PPC_REG_CTR, _ppc.UC_PPC_REG_XER, _ppc.UC_PPC_REG_FPSCR])
 # limite d'une exécution : ("instructions", n) ou ("temps", microsecondes) ; R3_BENCH_LIMIT=instructions:2000000
+# EN: limit of one execution: ("instructions", n) or ("time", microseconds);
+# R3_BENCH_LIMIT=instructions:2000000
 _l = os.environ.get("R3_BENCH_LIMIT", "instructions:2000000").split(":")
 LIMIT = (_l[0], int(_l[1]))
 
 
 def run_one(emu, addr, vals, zone, cfm):
-    """cfm : ABI CFM (type AIX) — un argument flottant réserve aussi un registre entier ; sinon SysV (clang)."""
-    emu.write(SCRATCH, zone + bytes(pefemu.SCRATCH_SIZE - len(zone)))   # toute la mémoire de test
+    """cfm : ABI CFM (type AIX) — un argument flottant réserve aussi un registre entier ; sinon SysV (clang).
+    EN: cfm: CFM ABI (AIX type) — a float argument also reserves an integer register; otherwise SysV (clang)."""
+    emu.write(SCRATCH, zone + bytes(pefemu.SCRATCH_SIZE - len(zone)))   # toute la mémoire de test | EN: all the test memory
     # pile remise à zéro, en entier : une lecture de pile non initialisée (dans l'original comme dans la
     # recompilation, ou par un pointeur tiré au hasard qui tombe dans la pile) donne toujours le même résultat, au
     # lieu de dépendre des cas précédents (une récursion profonde salit aussi le bas de la pile)
+    # EN: stack zeroed, entirely: a read of uninitialized stack (in the original as in the rewrite, or through a
+    # randomly drawn pointer that falls into the stack) always gives the same result, instead of depending on
+    # previous cases (a deep recursion also dirties the bottom of the stack)
     emu.mu.mem_write(pefemu.STACK, _ZERO_STACK)
     # tous les registres remis à zéro (sauf MSR) : après une faute en plein milieu d'une fonction, r11-r31, les
     # flottants, CR, CTR, XER et FPSCR gardaient les valeurs du tirage précédent, que le code suivant pouvait lire
+    # EN: all registers zeroed (except MSR): after a fault right in the middle of a function, r11-r31, the floats,
+    # CR, CTR, XER and FPSCR kept the values of the previous draw, which the following code could read
     for r in _ALL_REGS:
         emu.mu.reg_write(r, 0)
     # au-delà de 8 mots, les arguments entiers passent par la pile de l'appelant : CFM, à r1 + 24 + 4 × (rang du
     # mot) (zone de liaison de 24 octets, puis un mot réservé par argument) ; SysV, à r1 + 8 + 4 × (rang parmi
     # les entiers en surnombre). Les flottants restent dans f1… (13 au plus).
+    # EN: beyond 8 words, integer arguments go through the caller's stack: CFM, at r1 + 24 + 4 × (rank of the word)
+    # (24-byte linkage area, then one reserved word per argument); SysV, at r1 + 8 + 4 × (rank among the excess
+    # integers). Floats stay in f1… (13 at most).
     sp = pefemu.STACK + 0xF0000
     gi = fi = extra = 0
     for kind, v in vals:
@@ -535,7 +599,12 @@ def is_stack_addr(x):
 def zone_diff(a, b):
     """-> (seulement des NaN ?, description du premier écart). Un mot qui contient, des deux côtés, une adresse de
     la pile n'est pas un écart : les cadres SysV et CFM (et ceux des raccords) n'ont pas la même taille, une adresse
-    de pile recopiée en mémoire (par une fonction d'origine appelée) diffère sans écart de logique."""
+    de pile recopiée en mémoire (par une fonction d'origine appelée) diffère sans écart de logique.
+
+    EN: -> (only NaNs?, description of the first difference). A word that contains, on both sides, a stack
+    address is not a difference: the SysV and CFM frames (and those of the hookups) do not have the same
+    size, a stack address copied into memory (by a called original function) differs without any difference
+    in logic."""
     only_nan, first = True, None
     for i in range(0, len(a), 4):
         if a[i:i + 4] != b[i:i + 4]:
@@ -554,6 +623,8 @@ def compare(a, b, ret):
     if loop_a or loop_b:
         # une seule version sur la limite : les deux codes n'ont pas le même nombre d'instructions par tour de
         # boucle, l'autre a pu terminer juste avant — cas indécidable, pas un écart
+        # EN: only one version on the limit: the two codes do not have the same number of instructions per loop
+        # iteration, the other may have finished just before — undecidable case, not a difference
         return None, ("boucle sans fin des deux" if loop_a and loop_b else "limite d'instructions (indécidable)")
     if a[3]:
         if b[3]:
@@ -562,10 +633,16 @@ def compare(a, b, ret):
         if m and int(m.group(1), 16) < 0x10000:
             # l'original lit la page 0 (lecture avancée avant un test de pointeur nul, sans risque sous
             # Mac OS classique) : la recompilation fait le test d'abord ; pas un écart de comportement
+            # EN: the original reads page 0 (read moved ahead of a null pointer test, harmless under classic Mac OS):
+            # the
+            # rewrite does the test first; not a behavior difference
             return None, "page 0 lue par l'original seulement"
         # l'original fait une faute sur cette entrée (pointeur aléatoire lu, souvent par une lecture sans effet que
         # clang supprime ou retarde) : entrée invalide pour lui, rien à comparer ; le cas ne compte pas parmi les
         # cas utiles, le verdict repose sur les tirages où l'original s'exécute sans faute
+        # EN: the original faults on this input (random pointer read, often by a read with no effect that clang removes
+        # or delays): invalid input for it, nothing to compare; the case does not count among the useful cases, the
+        # verdict rests on the draws where the original runs without a fault
         return None, f"faute de l'original seulement ({a[3]})"
     if b[3]:
         return "diff", f"faute du recompilé seulement ({b[3]})"

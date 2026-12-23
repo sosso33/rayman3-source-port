@@ -1,4 +1,6 @@
-"""Simule le curseur de PLD_fn_vLoadFix sur fix.lvl (zone relogée de l'instantané) : taille du répertoire lu au curseur."""
+"""Simule le curseur de PLD_fn_vLoadFix sur fix.lvl (zone relogée de l'instantané) : taille du répertoire lu au curseur.
+EN: Simulates the cursor of PLD_fn_vLoadFix on fix.lvl (relocated area of the snapshot): size of the directory
+read at the cursor."""
 import sys, struct
 sys.path.insert(0,'.')
 from snapmem import Mem

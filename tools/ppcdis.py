@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """ppcdis.py — désassemblage PowerPC 32 bits big-endian par llvm-mc (capstone ignore fcmpo et d'autres).
 disasm(octets, adresse) -> [(adresse, mnémonique, opérandes, octets)] ; les branches sont rendues en
-adresses absolues."""
+adresses absolues.
+
+EN: ppcdis.py — 32-bit big-endian PowerPC disassembly via llvm-mc (capstone ignores fcmpo and others).
+disasm(bytes, address) -> [(address, mnemonic, operands, bytes)]; branches are given as absolute addresses."""
 import re, subprocess
 LLVM_MC = "/opt/homebrew/opt/llvm/bin/llvm-mc"
 def disasm(code, addr):
@@ -21,6 +24,7 @@ def disasm(code, addr):
         parts = l.split(None, 1)
         mn, ops = parts[0], (parts[1] if len(parts) > 1 else "")
         # branches relatives : llvm-mc affiche un déplacement ; on le rend absolu
+        # EN: relative branches: llvm-mc prints a displacement; it is made absolute
         if re.match(r"^b[a-z]*$", mn) and not mn.endswith(("lr", "ctr", "lrl", "ctrl")) and not mn.endswith("a"):
             m = re.search(r"\.([+-])(0x[0-9a-f]+|\d+)$", ops)
             if m:
@@ -34,7 +38,8 @@ _CACHE = {}
 
 
 def code_listing(pef, cache_path):
-    """Désassemblage complet de la section de code (mis en cache) -> {adresse : (mnémonique, opérandes)}."""
+    """Désassemblage complet de la section de code (mis en cache) -> {adresse : (mnémonique, opérandes)}.
+    EN: Full disassembly of the code section (cached) -> {address: (mnemonic, operands)}."""
     import os, pickle
     if cache_path in _CACHE:
         return _CACHE[cache_path]
@@ -53,7 +58,10 @@ def code_listing(pef, cache_path):
 
 def func_body(listing, code, off, size):
     """Instructions d'une fonction [(adresse, mnémonique, opérandes)], jusqu'à la table de traceback
-    (mot nul après un saut inconditionnel ou un retour)."""
+    (mot nul après un saut inconditionnel ou un retour).
+
+    EN: Instructions of a function [(address, mnemonic, operands)], up to the traceback table
+    (null word after an unconditional jump or a return)."""
     out = []
     for a in range(off, off + size, 4):
         if code[a:a + 4] == b"\0\0\0\0" and out and out[-1][1] in ("blr", "b", "bctr"):
@@ -71,7 +79,8 @@ class Insn:
 
 
 def insns(pef, listing, off, size):
-    """Comme capstone.disasm : instructions de [off, off+size) (mots invalides omis)."""
+    """Comme capstone.disasm : instructions de [off, off+size) (mots invalides omis).
+    EN: Like capstone.disasm: instructions of [off, off+size) (invalid words omitted)."""
     for a in range(off, off + size, 4):
         if a in listing:
             mn, ops = listing[a]

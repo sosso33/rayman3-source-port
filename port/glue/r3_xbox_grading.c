@@ -16,8 +16,31 @@
  *   XboxDataDir=DOSSIER  (R3_XBOX_DATA_DIR)  extraction de la version Xbox : le dossier qui contient « gamedatabin »,
  *                                            ou ce dossier lui-même ; les .spc y sont lus, jamais copiés ; vide :
  *                                            les données du jeu (pack qui contient les .spc)
- * R3_XBOX_GRADING_TRACE=1 : niveau, fichier trouvé et valeurs, sur la sortie d'erreur. */
-/* sans les en-têtes du jeu : r3_port.h redirige fopen vers ses archives, ici on lit un fichier de l'hôte */
+ * R3_XBOX_GRADING_TRACE=1 : niveau, fichier trouvé et valeurs, sur la sortie d'erreur.
+ *
+ * EN: port/glue/r3_xbox_grading.c — "restored" (native only): grading of the baked lighting of the 2003 Xbox
+ * version (docs/shaders_hd.md § 6).
+ *
+ * The Xbox (and Rayman 3 HD, same constants) adjusts the baked vertex colors (RLI) when it builds the geometry:
+ * conversion to hue, saturation, lightness (HSL), lightness brought to 0.85 · L + 10/255, saturation × 1.4
+ * (clamped to 1), then a per-channel curve, 255 · (i/255)^(1/g), with the three values g of the [Gamma] section
+ * of the level's <level>.spc file. Without a file, the curve is neutral and only the HSL adjustment remains
+ * (case of the HD version). The PC and the Mac have neither.
+ *
+ * Here the adjustment applies to the colors already converted by the Mac code (ISI_ColISIToRGB and neighbors), at
+ * the same moment (creation of the vertex buffers, gli_v7.c and gli_v12.c). The Xbox started from a slightly
+ * different conversion (components squared × attenuation): this is not reproduced, the Mac rendering remains
+ * the basis.
+ *
+ * Settings (Rayman3Port.ini, [Rayman3] section, or environment variables):
+ *   XboxGrading=0|1      (R3_XBOX_GRADING)   0 by default: nothing changes
+ *   XboxDataDir=DIR      (R3_XBOX_DATA_DIR)  extraction of the Xbox version: the directory that contains
+ *   "gamedatabin",
+ *                                            or that directory itself; the .spc are read there, never copied; empty:
+ *                                            the game data (pack that contains the .spc)
+ * R3_XBOX_GRADING_TRACE=1: level, file found and values, on standard error. */
+/* sans les en-têtes du jeu : r3_port.h redirige fopen vers ses archives, ici on lit un fichier de l'hôte
+ * EN: without the game headers: r3_port.h redirects fopen to its archives, here we read a host file */
 #include "../sys/r3_sys.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -35,10 +58,11 @@ uint32_t GetPrivateProfileStringA(const char *szSection, const char *szKey, cons
                                   uint32_t ulSize, const char *szFileName);
 char *fn_p_szGetLevelName(void);
 
-static int r3xg_iEnabled = -1;              /* -1 : réglages pas encore lus */
+static int r3xg_iEnabled = -1;              /* -1 : réglages pas encore lus | EN: -1: settings not yet read */
 static int r3xg_bTrace;
 static char r3xg_szDataDir[R3XG_C_lPath];
-static char r3xg_szLevel[64] = "\1";        /* niveau des tables en place (valeur impossible au départ) */
+static char r3xg_szLevel[64] = "\1";        /* niveau des tables en place (valeur impossible au départ)
+                                             * EN: level of the tables in place (impossible value at the start) */
 static unsigned char r3xg_a3_256_ucCurve[3][256];
 
 static void r3xg_vSetting(const char *szEnv, const char *szKey, char *szOut, uint32_t ulSize)
@@ -51,7 +75,8 @@ static void r3xg_vSetting(const char *szEnv, const char *szKey, char *szOut, uin
         GetPrivateProfileStringA("Rayman3", szKey, "", szOut, ulSize, R3XG_C_szPrefs);
 }
 
-/* Dossier des .spc : XboxDataDir, sinon les données du jeu (un pack y range les .spc, GAMEDATABIN/<niveau>/) */
+/* Dossier des .spc : XboxDataDir, sinon les données du jeu (un pack y range les .spc, GAMEDATABIN/<niveau>/)
+ * EN: .spc directory: XboxDataDir, otherwise the game data (a pack puts the .spc there, GAMEDATABIN/<level>/) */
 static void r3xg_vDataDir(void)
 {
     r3xg_vSetting("R3_XBOX_DATA_DIR", "XboxDataDir", r3xg_szDataDir, sizeof r3xg_szDataDir);
@@ -59,7 +84,9 @@ static void r3xg_vDataDir(void)
         snprintf(r3xg_szDataDir, sizeof r3xg_szDataDir, "%s", R3SYS_DataDir());
 }
 
-/* Entrée szName de szDir, casse ignorée (fichier ou dossier selon bWantDir) ; 1 et le chemin dans szOut si trouvée */
+/* Entrée szName de szDir, casse ignorée (fichier ou dossier selon bWantDir) ; 1 et le chemin dans szOut si trouvée
+ * EN: Entry szName of szDir, case ignored (file or directory depending on bWantDir); 1 and the path in szOut if
+ * found */
 static int r3xg_bFindNoCase(const char *szDir, const char *szName, int bWantDir, char *szOut)
 {
     R3SYS_Dir *p_stDir = szDir[0] ? R3SYS_DirOpen(szDir) : NULL;
@@ -76,7 +103,8 @@ static int r3xg_bFindNoCase(const char *szDir, const char *szName, int bWantDir,
     return bFound;
 }
 
-/* Chemin du .spc de szLevel : <dir>/[gamedatabin/]<niveau>/<niveau>.spc, casse ignorée partout */
+/* Chemin du .spc de szLevel : <dir>/[gamedatabin/]<niveau>/<niveau>.spc, casse ignorée partout
+ * EN: Path of the .spc of szLevel: <dir>/[gamedatabin/]<level>/<level>.spc, case ignored everywhere */
 static int r3xg_bFindSpc(const char *szLevel, char *szOut)
 {
     char szBin[R3XG_C_lPath], szLevelDir[R3XG_C_lPath], szFile[96];
@@ -85,7 +113,8 @@ static int r3xg_bFindSpc(const char *szLevel, char *szOut)
     return r3xg_bFindNoCase(szRoot, szLevel, 1, szLevelDir) && r3xg_bFindNoCase(szLevelDir, szFile, 0, szOut);
 }
 
-/* Section [Gamma] d'un .spc (« SPC v2 », puis « [Gamma] » et trois réels) ; 1 si lue */
+/* Section [Gamma] d'un .spc (« SPC v2 », puis « [Gamma] » et trois réels) ; 1 si lue
+ * EN: [Gamma] section of a .spc ("SPC v2", then "[Gamma]" and three floats); 1 if read */
 static int r3xg_bReadGamma(const char *szPath, float a3_xGamma[3])
 {
     FILE *p_stFile = fopen(szPath, "rb");
@@ -104,7 +133,9 @@ static int r3xg_bReadGamma(const char *szPath, float a3_xGamma[3])
 }
 
 /* Courbes du niveau en cours : 255 · (i/255)^(1/g) par canal, tronquées comme l'original ; neutres sans .spc ou
- * avec g = 1 partout */
+ * avec g = 1 partout
+ * EN: Curves of the current level: 255 · (i/255)^(1/g) per channel, truncated like the original; neutral without a
+ * .spc or with g = 1 everywhere */
 static void r3xg_vLoadLevel(const char *szLevel)
 {
     char szPath[R3XG_C_lPath];
@@ -122,7 +153,7 @@ static void r3xg_vLoadLevel(const char *szLevel)
                 bFound ? szPath : "pas de .spc (retouche TSL seule)", a3_xGamma[0], a3_xGamma[1], a3_xGamma[2]);
 }
 
-/* Composante d'une couleur TSL (m1, m2, teinte en degrés) */
+/* Composante d'une couleur TSL (m1, m2, teinte en degrés) | EN: Component of an HSL color (m1, m2, hue in degrees) */
 static float r3xg_xHueToComponent(float xM1, float xM2, float xHue)
 {
     if (xHue > 360.0f)
@@ -138,7 +169,8 @@ static float r3xg_xHueToComponent(float xM1, float xM2, float xHue)
     return xM1;
 }
 
-/* Retouche TSL de la Xbox sur (r, g, b) dans [0, 1] : L' = borne(0,85 L + 10/255), S' = min(1,4 S, 1) */
+/* Retouche TSL de la Xbox sur (r, g, b) dans [0, 1] : L' = borne(0,85 L + 10/255), S' = min(1,4 S, 1)
+ * EN: Xbox HSL adjustment on (r, g, b) in [0, 1]: L' = clamp(0.85 L + 10/255), S' = min(1.4 S, 1) */
 static void r3xg_vAdjustHSL(float *p_xR, float *p_xG, float *p_xB)
 {
     float xR = *p_xR, xG = *p_xG, xB = *p_xB;
@@ -177,7 +209,8 @@ static int r3xg_lComponent(float x)
     return l < 0 ? 0 : (l > 255 ? 255 : l);
 }
 
-/* Couleurs ARGB 32 bits (A<<24 | R<<16 | G<<8 | B) des RLI d'un élément, retouchées sur place ; alpha inchangé */
+/* Couleurs ARGB 32 bits (A<<24 | R<<16 | G<<8 | B) des RLI d'un élément, retouchées sur place ; alpha inchangé
+ * EN: 32-bit ARGB colors (A<<24 | R<<16 | G<<8 | B) of an element's RLI, adjusted in place; alpha unchanged */
 void R3N_fn_vXboxGradeRLI(ubiU32 *d_ulColors, ubiU32 ulNb)
 {
     const char *szLevel;
@@ -219,7 +252,13 @@ void R3N_fn_vXboxGradeRLI(ubiU32 *d_ulColors, ubiU32 ulNb)
  * Réglage XboxGlow=0|1 (R3_XBOX_GLOW), avec XboxDataDir : section [Glow] du .spc du niveau (intensité, amplitude du
  * scintillement ; 0 0 coupe l'effet), puis un nombre et autant de noms de textures (« dossier\nom.tga ») qui
  * brillent ; une ligne qui commence par « ; » est ignorée (comme la Xbox). Sans .spc : 0,3 et 0,12 (défauts de la
- * Xbox), sans texture. Le niveau est relu à son changement ; R3XG_ulGlowGeneration change alors. */
+ * Xbox), sans texture. Le niveau est relu à son changement ; R3XG_ulGlowGeneration change alors.
+ *
+ * EN: ==== Xbox glow (docs/xbox_rendu.md §3) ==========================================================
+ * Setting XboxGlow=0|1 (R3_XBOX_GLOW), with XboxDataDir: [Glow] section of the level's .spc (intensity,
+ * flicker amplitude; 0 0 turns the effect off), then a count and as many names of textures ("folder\name.tga")
+ * that glow; a line starting with ";" is ignored (like the Xbox). Without a .spc: 0.3 and 0.12 (Xbox
+ * defaults), without textures. The level is reread when it changes; R3XG_ulGlowGeneration then changes. */
 #define R3XG_C_lMaxGlowTextures 128
 static int r3xg_iGlow = -1;
 static char r3xg_szGlowLevel[64] = "\1";
@@ -232,7 +271,8 @@ static void r3xg_vLoadGlow(const char *szLevel)
 {
     char szPath[R3XG_C_lPath], szLine[256];
     FILE *p_stFile = NULL;
-    int iStep = 0;                            /* 0 avant [Glow], 1 valeurs, 2 nombre, 3 noms */
+    int iStep = 0;                            /* 0 avant [Glow], 1 valeurs, 2 nombre, 3 noms
+                                               * EN: 0 before [Glow], 1 values, 2 count, 3 names */
     long lLeft = 0;
 
     r3xg_xGlowA = 0.3f;
@@ -267,7 +307,8 @@ static void r3xg_vLoadGlow(const char *szLevel)
                 p_stFile ? szPath : "pas de .spc (défauts)", r3xg_xGlowA, r3xg_xGlowB, r3xg_lNbGlowTex);
 }
 
-/* 1 si le glow est réglé ; *p_xA, *p_xB : intensité et amplitude du niveau en cours (relu s'il a changé) */
+/* 1 si le glow est réglé ; *p_xA, *p_xB : intensité et amplitude du niveau en cours (relu s'il a changé)
+ * EN: 1 if glow is enabled; *p_xA, *p_xB: intensity and amplitude of the current level (reread if it changed) */
 int R3XG_bGlowParams(float *p_xA, float *p_xB, ubiU32 *p_ulGen)
 {
     const char *szLevel;
@@ -291,10 +332,12 @@ int R3XG_bGlowParams(float *p_xA, float *p_xB, ubiU32 *p_ulGen)
     return 1;
 }
 
-/* La texture szName (« dossier\nom.tga », casse ignorée) brille-t-elle dans le niveau en cours ? */
+/* La texture szName (« dossier\nom.tga », casse ignorée) brille-t-elle dans le niveau en cours ?
+ * EN: Does texture szName ("folder\name.tga", case ignored) glow in the current level? */
 int R3XG_bIsGlowTexture(const char *szName)
 {
-    const char *szForce = getenv("R3_XBOX_GLOW_FORCE");   /* mise au point : textures dont le nom contient ce texte */
+    const char *szForce = getenv("R3_XBOX_GLOW_FORCE");   /* mise au point : textures dont le nom contient ce texte
+                                                           * EN: debugging: textures whose name contains this text */
     if (szForce != NULL && szForce[0] != '\0') {
         size_t n = strlen(szForce);
         for (const char *p = szName; *p; p++)
@@ -307,7 +350,8 @@ int R3XG_bIsGlowTexture(const char *szName)
     return 0;
 }
 
-/* Reflets flous de la Xbox : XboxMirrorBlur=0|1 (R3_XBOX_MIRROR) ; sans fichier de la Xbox */
+/* Reflets flous de la Xbox : XboxMirrorBlur=0|1 (R3_XBOX_MIRROR) ; sans fichier de la Xbox
+ * EN: Xbox blurred reflections: XboxMirrorBlur=0|1 (R3_XBOX_MIRROR); without any Xbox file */
 int R3XG_bMirrorBlur(void)
 {
     static int iMirror = -1;
@@ -319,7 +363,8 @@ int R3XG_bMirrorBlur(void)
     return iMirror;
 }
 
-/* Gouttes sur l'objectif de la Xbox : XboxLensDrops=0|1 (R3_XBOX_DROPS) ; sans fichier de la Xbox */
+/* Gouttes sur l'objectif de la Xbox : XboxLensDrops=0|1 (R3_XBOX_DROPS) ; sans fichier de la Xbox
+ * EN: Xbox lens drops: XboxLensDrops=0|1 (R3_XBOX_DROPS); without any Xbox file */
 int R3XG_bLensDrops(void)
 {
     static int iDrops = -1;
@@ -331,7 +376,8 @@ int R3XG_bLensDrops(void)
     return iDrops;
 }
 
-/* Effets d'écran de la Xbox lancés par les scripts (filtres) : XboxScreenFx=0|1 (R3_XBOX_SCREENFX) */
+/* Effets d'écran de la Xbox lancés par les scripts (filtres) : XboxScreenFx=0|1 (R3_XBOX_SCREENFX)
+ * EN: Xbox screen effects triggered by scripts (filters): XboxScreenFx=0|1 (R3_XBOX_SCREENFX) */
 int R3XG_bScreenFx(void)
 {
     static int iFx = -1;

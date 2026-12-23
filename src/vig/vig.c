@@ -1,6 +1,8 @@
 /*
  * vig.c — module VIG : vignette de chargement (surface de blit) et barre de progression dessinée dedans.
  * Globales : src/vig/globals.tsv.
+ * EN: vig.c — VIG module: loading picture (blit surface) and progress bar drawn in it.
+ * Globals: src/vig/globals.tsv.
  */
 #include "vig.h"
 #include "../platform/r3_port.h"
@@ -16,7 +18,9 @@ extern VIG_tdstCallback VIG_g_stBarCallback;
 #define VIG_C_ulDefaultBarMaxValue 100
 
 /* Décalages du PowerPC (slw, sraw) : seuls les 6 bits faibles du nombre de bits comptent, et un décalage de 32
- * ou plus donne 0 (ou le signe) au lieu d'un comportement indéfini en C. */
+ * ou plus donne 0 (ou le signe) au lieu d'un comportement indéfini en C.
+ * EN: PowerPC shifts (slw, sraw): only the low 6 bits of the bit count matter, and a shift of 32 or more gives
+ * 0 (or the sign) instead of undefined behavior in C. */
 static ubiU32 VIG_fn_ulShiftLeft(ubiU32 ulValue, ubiS32 lBits)
 {
     lBits &= 63;
@@ -43,14 +47,16 @@ void VIG_fn_vFreeVignette(void)
         GLI_fn_vFreeSurfaceForBlit(&p_stVig->p_vSurface);
 }
 
-/* 0x171f50 : libère la vignette courante (même code que VIG_fn_vFreeVignette) puis charge la nouvelle */
+/* 0x171f50 : libère la vignette courante (même code que VIG_fn_vFreeVignette) puis charge la nouvelle
+ * EN: frees the current loading picture (same code as VIG_fn_vFreeVignette) then loads the new one */
 void VIG_fn_vLoadVignetteInStructure(char *p_szName)
 {
     VIG_fn_vFreeVignette();
     VIG_fn_vLoadBMPVignette(p_szName);
 }
 
-/* Pixel 32 bits (x, y) de la vignette, l'adresse relue à chaque accès comme dans l'original */
+/* Pixel 32 bits (x, y) de la vignette, l'adresse relue à chaque accès comme dans l'original
+ * EN: 32-bit pixel (x, y) of the picture, the address reread at each access as in the original */
 static ubiU8 *VIG_fn_p_ucPixel32(ubiS32 lX, ubiS32 lY)
 {
     VIG_tdstVignetteStructure *p_stVig = &VIG_g_stVignetteStructure;
@@ -60,7 +66,9 @@ static ubiU8 *VIG_fn_p_ucPixel32(ubiS32 lX, ubiS32 lY)
 }
 
 /* Mélange d'une composante 32 bits (octet 0..255) avec la couleur : alpha * octet / 255 + couleur * (1 - alpha),
- * en double précision comme le fmadd d'origine */
+ * en double précision comme le fmadd d'origine
+ * EN: Blend of a 32-bit component (byte 0..255) with the color: alpha * byte / 255 + color * (1 - alpha), in
+ * double precision like the original fmadd */
 static ubiS32 VIG_fn_lBlend32(ubiU8 ucPixel, MTH_tdxReal xColor, MTH_tdxReal xAlpha, MTH_tdxReal xOneMinusAlpha)
 {
     MTH_tdxReal xValue = (MTH_tdxReal)__builtin_fma((double)xAlpha, (double)ucPixel / 255.0,
@@ -69,7 +77,7 @@ static ubiS32 VIG_fn_lBlend32(ubiU8 ucPixel, MTH_tdxReal xColor, MTH_tdxReal xAl
     return R3_FloatToS32(255.0f * xValue);
 }
 
-/* Composante 16 bits ramenée sur 8 bits */
+/* Composante 16 bits ramenée sur 8 bits | EN: 16-bit component brought to 8 bits */
 static ubiU32 VIG_fn_ulExtract16(ubiU32 uwPixel, GLD_tdstPixelComponent *p_stComp)
 {
     ubiU32 ulValue = (ubiU32)VIG_fn_lShiftRight((ubiS32)(uwPixel & (p_stComp->ulMask & 0xffff)), p_stComp->lShift);
@@ -77,7 +85,8 @@ static ubiU32 VIG_fn_ulExtract16(ubiU32 uwPixel, GLD_tdstPixelComponent *p_stCom
     return VIG_fn_ulShiftLeft(ulValue & 0xffff, 8 - p_stComp->lNbBits) & 0xffff;
 }
 
-/* Mélange d'une composante 16 bits : octet * alpha + 255 * couleur * (1 - alpha) */
+/* Mélange d'une composante 16 bits : octet * alpha + 255 * couleur * (1 - alpha)
+ * EN: Blend of a 16-bit component: byte * alpha + 255 * color * (1 - alpha) */
 static ubiS32 VIG_fn_lBlend16(ubiU32 ulPixel8, MTH_tdxReal xColor, MTH_tdxReal xAlpha)
 {
     MTH_tdxReal xValue = (MTH_tdxReal)__builtin_fma(255.0 * (double)xColor, 1.0 - (double)xAlpha,
@@ -86,7 +95,7 @@ static ubiS32 VIG_fn_lBlend16(ubiU32 ulPixel8, MTH_tdxReal xColor, MTH_tdxReal x
     return R3_FloatToS32(xValue);
 }
 
-/* Composante 8 bits remise au format 16 bits */
+/* Composante 8 bits remise au format 16 bits | EN: 8-bit component put back in 16-bit format */
 static ubiU32 VIG_fn_ulPack16(ubiS32 lValue, GLD_tdstPixelComponent *p_stComp)
 {
     ubiU32 ulValue = (ubiU32)VIG_fn_lShiftRight(lValue & 0xff, 8 - p_stComp->lNbBits) & 0xffff;
@@ -94,7 +103,8 @@ static ubiU32 VIG_fn_ulPack16(ubiS32 lValue, GLD_tdstPixelComponent *p_stComp)
     return VIG_fn_ulShiftLeft(ulValue, p_stComp->lShift);
 }
 
-/* 0x172e60 : mélange la couleur (selon son alpha) dans le pixel (x, y) de la vignette verrouillée */
+/* 0x172e60 : mélange la couleur (selon son alpha) dans le pixel (x, y) de la vignette verrouillée
+ * EN: blends the color (according to its alpha) into pixel (x, y) of the locked picture */
 void VIG_fn_vSetPointToMemoryBuffer(ubiS32 lX, ubiS32 lY, GEO_tdstColor *p_stColor)
 {
     VIG_tdstVignetteStructure *p_stVig = &VIG_g_stVignetteStructure;
@@ -111,7 +121,8 @@ void VIG_fn_vSetPointToMemoryBuffer(ubiS32 lX, ubiS32 lY, GEO_tdstColor *p_stCol
         ubiS32 lGreen = VIG_fn_lBlend32(uc1, p_stColor->xG, xAlpha, xOneMinusAlpha);
         ubiS32 lBlue = VIG_fn_lBlend32(uc2, p_stColor->xB, xAlpha, xOneMinusAlpha);
 
-        /* l'original lit les octets 0 à 2 et écrit les octets 3 à 1 */
+        /* l'original lit les octets 0 à 2 et écrit les octets 3 à 1
+         * EN: the original reads bytes 0 to 2 and writes bytes 3 to 1 */
         p_ucPixel[3] = (ubiU8)lRed;
         VIG_fn_p_ucPixel32(lX, lY)[2] = (ubiU8)lGreen;
         VIG_fn_p_ucPixel32(lX, lY)[1] = (ubiU8)lBlue;
@@ -137,7 +148,8 @@ void VIG_fn_vSetPointToMemoryBuffer(ubiS32 lX, ubiS32 lY, GEO_tdstColor *p_stCol
     }
 }
 
-/* Composante interpolée entre les quatre coins : somme des couleur * poids / poids total */
+/* Composante interpolée entre les quatre coins : somme des couleur * poids / poids total
+ * EN: Component interpolated between the four corners: sum of the color * weight / total weight */
 static MTH_tdxReal VIG_fn_xBilinear(MTH_tdxReal *p_xC0, MTH_tdxReal *p_xC1, MTH_tdxReal *p_xC2, MTH_tdxReal *p_xC3,
                                     ubiU32 ulW0, ubiU32 ulW1, ubiU32 ulW2, ubiU32 ulW3, ubiU32 ulTotal)
 {
@@ -150,7 +162,8 @@ static MTH_tdxReal VIG_fn_xBilinear(MTH_tdxReal *p_xC0, MTH_tdxReal *p_xC1, MTH_
     return ((xT0 + xT1) + xT2) + xT3;
 }
 
-/* 0x172880 : redessine l'intérieur de la barre (dégradé des quatre coins) entre les abscisses ulStart et ulEnd */
+/* 0x172880 : redessine l'intérieur de la barre (dégradé des quatre coins) entre les abscisses ulStart et ulEnd
+ * EN: redraws the inside of the bar (gradient of the four corners) between abscissas ulStart and ulEnd */
 void VIG_fn_vRefreshBarToVignette(ubiU32 ulStart, ubiU32 ulEnd)
 {
     VIG_tdstVignetteStructure *p_stVig = &VIG_g_stVignetteStructure;
@@ -165,8 +178,10 @@ void VIG_fn_vRefreshBarToVignette(ubiU32 ulStart, ubiU32 ulEnd)
     ulTotal = ulWidth * ulHeight;
 
     for (ulY = p_stVig->ulBarTop + 2; ulY <= p_stVig->ulBarBottom - 2; ulY++) {
-        ubiU32 ulFromBottom = ulHeight - (p_stVig->ulBarBottom - ulY);   /* poids des coins du bas */
-        ubiU32 ulFromTop = ulHeight - (ulY - p_stVig->ulBarTop);         /* poids des coins du haut */
+        ubiU32 ulFromBottom = ulHeight - (p_stVig->ulBarBottom - ulY);   /* poids des coins du bas
+                                                                          * EN: weights of the bottom corners */
+        ubiU32 ulFromTop = ulHeight - (ulY - p_stVig->ulBarTop);         /* poids des coins du haut
+                                                                          * EN: weights of the top corners */
 
         for (ulX = p_stVig->ulBarLeft + (ulStart + 2); ulX <= ulEnd + p_stVig->ulBarLeft + 1; ulX++) {
             ubiU32 ulRight = p_stVig->ulBarRight;
@@ -193,7 +208,8 @@ void VIG_fn_vRefreshBarToVignette(ubiU32 ulStart, ubiU32 ulEnd)
     GLI_fn_vUnLockSurfaceForBlit(p_stVig->p_vSurface, &p_stVig->p_vBuffer);
 }
 
-/* 0x172ce0 : dessine la barre vide (fond et contour), puis sa partie remplie */
+/* 0x172ce0 : dessine la barre vide (fond et contour), puis sa partie remplie
+ * EN: draws the empty bar (background and outline), then its filled part */
 void VIG_fn_vAddBarToVignette(void)
 {
     VIG_tdstVignetteStructure *p_stVig = &VIG_g_stVignetteStructure;
@@ -220,11 +236,13 @@ void VIG_fn_vAddBarToVignette(void)
         VIG_g_stBarCallback.p_fnCallback();
 }
 
-/* 0x1731c0 : copie la vignette dans la fenêtre de rendu choisie du tampon arrière */
+/* 0x1731c0 : copie la vignette dans la fenêtre de rendu choisie du tampon arrière
+ * EN: copies the picture into the chosen rendering window of the back buffer */
 void VIG_fn_vCopyVignetteToBackBuffer(void)
 {
     VIG_tdstVignetteStructure *p_stVig = &VIG_g_stVignetteStructure;
-    GLD_tdstViewportAttributes stViewport;   /* rempli par GLD_bGetViewportAttributes */
+    GLD_tdstViewportAttributes stViewport;   /* rempli par GLD_bGetViewportAttributes
+                                              * EN: filled in by GLD_bGetViewportAttributes */
 
     GLD_bGetViewportAttributes(VIG_g_hDevice, VIG_g_hViewport, &stViewport);
     GLI_fn_vBlitSurfaceForBlitInBackBuffer(p_stVig->p_vSurface, (ubiU32)p_stVig->lWidth, (ubiU32)p_stVig->lHeight,
@@ -253,12 +271,15 @@ void VIG_fn_vFirstInit(void)
         VIG_g_ucModuleId = Erm_fn_ucInitErrMsg();
 }
 
-/* ==== Vague 4 (lot affichage) ============================================================================ */
+/* ==== Vague 4 (lot affichage) ============================================================================
+ * EN: ==== Wave 4 (affichage batch) ============================================================================= */
 
-#define VIG_C_ulInfinite 0xFFFFFFFFu            /* attente sans limite (INFINITE) */
+#define VIG_C_ulInfinite 0xFFFFFFFFu            /* attente sans limite (INFINITE) | EN: unlimited wait (INFINITE) */
 
 /* 0x173690 : lit les attributs de la fenêtre de la vignette, sous la protection du sémaphore du périphérique
- * (les attributs lus ne servent pas) */
+ * (les attributs lus ne servent pas)
+ * EN: reads the attributes of the picture's window, under the protection of the device semaphore (the
+ * attributes read are not used) */
 void VIG_fn_vInitVignette(void)
 {
     GLD_tdstViewportAttributes stViewport;
@@ -268,13 +289,16 @@ void VIG_fn_vInitVignette(void)
     ReleaseSemaphore(VIG_g_p_vDeviceParam, 1, NULL);
 }
 
-#define VIG_C_ulInsertCDStyle 0x40035u          /* boîte « réessayer / annuler », au premier plan */
+#define VIG_C_ulInsertCDStyle 0x40035u          /* boîte « réessayer / annuler », au premier plan
+                                                 * EN: "retry / cancel" box, in the foreground */
 #define VIG_C_lMessageBoxCancel 2               /* IDCANCEL */
 #define VIG_C_eSynchroDefault 255
 
-extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé) */
+extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé)
+                                        * EN: root directory of the game or CD (string; assumed) */
 
-/* Recopie la vignette dans la fenêtre de rendu et échange les tampons, sous la protection du sémaphore */
+/* Recopie la vignette dans la fenêtre de rendu et échange les tampons, sous la protection du sémaphore
+ * EN: Copies the picture into the rendering window and swaps the buffers, under the protection of the semaphore */
 static void VIG_fn_vBlitAndFlip(VIG_tdstVignetteStructure *p_stVig)
 {
     GLD_tdstViewportAttributes stViewport;
@@ -291,6 +315,8 @@ static void VIG_fn_vBlitAndFlip(VIG_tdstVignetteStructure *p_stVig)
 }
 
 /* 0x1733a0 : recopie la vignette à l'écran et échange les tampons (si la vignette est chargée et l'application
+ * active)
+ * EN: copies the picture to the screen and swaps the buffers (if the picture is loaded and the application
  * active) */
 void VIG_fn_vRefreshActualVignette(void)
 {
@@ -305,7 +331,8 @@ void VIG_fn_vRefreshActualVignette(void)
     VIG_fn_vBlitAndFlip(p_stVig);
 }
 
-/* 0x173260 : affiche la vignette, avec un fondu (bFade) ou par simple échange des tampons */
+/* 0x173260 : affiche la vignette, avec un fondu (bFade) ou par simple échange des tampons
+ * EN: displays the picture, with a fade (bFade) or by a simple buffer swap */
 void VIG_fn_vDisplayVignette(ubiU8 bFade)
 {
     VIG_tdstVignetteStructure *p_stVig = &VIG_g_stVignetteStructure;
@@ -331,7 +358,9 @@ void VIG_fn_vDisplayVignette(ubiU8 bFade)
 }
 
 /* Avance la barre de progression de ulAdd (sur ulBarMaxValue) ; si elle gagne au moins un pixel, la redessine
- * et l'affiche (messages de fenêtre traités quand elle gagne plus d'un cinquantième de sa largeur) */
+ * et l'affiche (messages de fenêtre traités quand elle gagne plus d'un cinquantième de sa largeur)
+ * EN: Advances the progress bar by ulAdd (out of ulBarMaxValue); if it gains at least one pixel, redraws it and
+ * displays it (window messages processed when it gains more than a fiftieth of its width) */
 static void VIG_fn_vAdvanceProgressBar(VIG_tdstVignetteStructure *p_stVig, ubiU32 ulAdd)
 {
     ubiU32 ulWidth = p_stVig->ulBarRight - p_stVig->ulBarLeft - 3;
@@ -365,7 +394,7 @@ void VIG_fn_vAddToProgressBar(ubiU32 ulAdd)
     VIG_fn_vAdvanceProgressBar(&VIG_g_stVignetteStructure, ulAdd);
 }
 
-/* 0x1726b0 : amène la barre de progression au bout */
+/* 0x1726b0 : amène la barre de progression au bout | EN: brings the progress bar to the end */
 void VIG_fn_vCompleteProgressBar(void)
 {
     VIG_tdstVignetteStructure *p_stVig = &VIG_g_stVignetteStructure;
@@ -375,7 +404,9 @@ void VIG_fn_vCompleteProgressBar(void)
 }
 
 /* 0x173570 : ouvre le fichier concaténé des vignettes ; à défaut, le cherche sur le CD (« <CD>\<nom> ») et
- * réclame le CD jusqu'à l'obtenir (annuler : fin du programme). szName est modifié puis rétabli. */
+ * réclame le CD jusqu'à l'obtenir (annuler : fin du programme). szName est modifié puis rétabli.
+ * EN: opens the concatenated file of loading pictures; failing that, looks for it on the CD ("<CD>\<name>") and
+ * asks for the CD until it gets it (cancel: end of program). szName is modified then restored. */
 void VIG_fn_vOpenBigFileVignette(char *szName)
 {
     char szSavedName[280];
@@ -397,7 +428,8 @@ void VIG_fn_vOpenBigFileVignette(char *szName)
     GAM_fn_vLeaveTransitionCriticalSection();
 }
 
-/* ==== Vague 7 (lot fx) ================================================================================== */
+/* ==== Vague 7 (lot fx) ==================================================================================
+ * EN: ==== Wave 7 (fx batch) ================================================================================== */
 #include "../fil/fil.h"
 
 extern VIG_tdstCallback VIG_g_stLoadCallback;
@@ -415,11 +447,15 @@ void GLD_vSetDefinedPixelFormat(GLD_stPixelFormat *p_stFormat, ubiS16 wIndex);
 
 #define VIG_C_ulNameSize 1024
 #define VIG_C_uwErmChannel 10
-#define VIG_C_uwErrNoPicture 4                /* aucune image trouvée sous ce nom */
-#define VIG_C_uwErrBadFormat 5                /* conversion impossible vers le format de la surface */
-#define VIG_C_wPixelFormat565 12              /* format défini des pixels 16 bits convertis (supposé) */
+#define VIG_C_uwErrNoPicture 4                /* aucune image trouvée sous ce nom
+                                               * EN: no image found under this name */
+#define VIG_C_uwErrBadFormat 5                /* conversion impossible vers le format de la surface
+                                               * EN: conversion to the surface format impossible */
+#define VIG_C_wPixelFormat565 12              /* format défini des pixels 16 bits convertis (supposé)
+                                               * EN: defined format of the converted 16-bit pixels (assumed) */
 
-/* Copie de lSize octets : 1, 2, 4 et 8 octets copiés directement (comme l'original), sinon BlockMoveData */
+/* Copie de lSize octets : 1, 2, 4 et 8 octets copiés directement (comme l'original), sinon BlockMoveData
+ * EN: Copy of lSize bytes: 1, 2, 4 and 8 bytes copied directly (like the original), otherwise BlockMoveData */
 static void VIG_fn_vCopyPixels(void *p_vDst, void *p_vSrc, ubiS32 lSize)
 {
     switch (lSize) {
@@ -442,7 +478,8 @@ static void VIG_fn_vCopyPixels(void *p_vDst, void *p_vSrc, ubiS32 lSize)
     }
 }
 
-/* Remplace l'extension du nom (à partir du dernier point) */
+/* Remplace l'extension du nom (à partir du dernier point)
+ * EN: Replaces the extension of the name (from the last dot) */
 static void VIG_fn_vSetExtension(char *szName, const char *szExtension)
 {
     strcpy(strrchr(szName, '.'), szExtension);
@@ -450,7 +487,10 @@ static void VIG_fn_vSetExtension(char *szName, const char *szExtension)
 
 /* 0x171fe0 — charge l'image de la vignette (« Random<nom,min,max> » : nom suivi d'un numéro tiré entre min et max)
  * dans une surface de blit : GF du fichier concaténé, sinon TGA, JPG, PNG, BMP ; pixels convertis si la surface
- * n'a pas la profondeur de l'image. */
+ * n'a pas la profondeur de l'image.
+ * EN: loads the loading picture's image ("Random<name,min,max>": name followed by a number drawn between min
+ * and max) into a blit surface: GF from the concatenated file, otherwise TGA, JPG, PNG, BMP; pixels
+ * converted if the surface does not have the depth of the image. */
 void VIG_fn_vLoadBMPVignette(char *p_szName)
 {
     char szName[VIG_C_ulNameSize];

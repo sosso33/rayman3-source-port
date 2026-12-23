@@ -67,7 +67,7 @@ commit, les noms rarement. Pour aller à une fonction : `grep -n 'NomDeFonction'
    cours. Exécutable, journaux, captures, dossier utilisateur du jeu, construction du banc.
 3. **Le jeu ne se lance que par `tools/native/run.sh`**, borné en secondes, sans fenêtre et sans son par défaut,
    avec `R3_NATIVE_OUT=$T/build` et `R3_USER_DIR=$T/user`. Un lancement à la fois.
-4. **Défaire, c'est restaurer le fichier ET reconstruire.** `git -C …/recomp diff` doit être vide à la fin de
+4. **Défaire, c'est restaurer le fichier ET reconstruire.** `git diff` doit être vide à la fin de
    chaque leçon, et l'exécutable de `$T/build` doit de nouveau correspondre à l'arbre : un binaire construit
    avant le retour en arrière garde ta modification (leçon 10).
 

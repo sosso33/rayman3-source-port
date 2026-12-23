@@ -3,7 +3,13 @@
  * paramètres (tdstInternalStructurCineinfo) et données de travail (tdstCineinfo).
  * Seulement des types : inclus par les modules qui lisent les informations de caméra sans les fonctions de CAM.
  * Dispositions : templates struct_tdstCineinfo_ et struct_tdstInternalStructurCineinfo_ (énumérations sur
- * 4 octets, voir README), confirmées par le code.
+ * 4 octets, voir docs/decompilation.md), confirmées par le code.
+ *
+ * EN: cam_types.h — CAM module: camera information of an engine object (block tdstEngineObject.h_Cineinfo):
+ * parameters (tdstInternalStructurCineinfo) and working data (tdstCineinfo).
+ * Types only: included by modules that read camera information without the CAM functions.
+ * Layouts: templates struct_tdstCineinfo_ and struct_tdstInternalStructurCineinfo_ (4-byte enumerations,
+ * see docs/decompilation.md), confirmed by the code.
  */
 #ifndef R3_CAM_TYPES_H
 #define R3_CAM_TYPES_H
@@ -12,10 +18,13 @@
 #include "../mth/mth.h"
 #include "../hie/hie.h"
 
-/* ---- Paramètres de caméra (template struct_tdstInternalStructurCineinfo_, confirmé par le code) ---- */
+/* ---- Paramètres de caméra (template struct_tdstInternalStructurCineinfo_, confirmé par le code) ----
+ * EN: ---- Camera parameters (template struct_tdstInternalStructurCineinfo_, confirmed by the code) ---- */
 
 /* uwIAFlags (noms supposés : d'après les drapeaux d'IA des caméras de Rayman 2,
- * sauf 0x1000 … 0x4000, nommés d'après CAM_fn_p_stSetForce) */
+ * sauf 0x1000 … 0x4000, nommés d'après CAM_fn_p_stSetForce)
+ * EN: uwIAFlags (assumed names: after the AI flags of the Rayman 2 cameras,
+ * except 0x1000 … 0x4000, named after CAM_fn_p_stSetForce) */
 #define CAM_C_uwIAFlag_NoDynamicTarget 0x0001u
 #define CAM_C_uwIAFlag_NoAverageMoveTgtPerso 0x0002u
 #define CAM_C_uwIAFlag_NoParseCutAngle 0x0004u
@@ -28,9 +37,12 @@
 #define CAM_C_uwIAFlag_NoLinearInertia 0x0200u
 #define CAM_C_uwIAFlag_NoAngularParsing 0x0400u
 #define CAM_C_uwIAFlag_NoAngularInertia 0x0800u
-#define CAM_C_uwIAFlag_ForceTarget 0x1000u   /* cible imposée (stForceTarget) : posé par CAM_fn_p_stSetForce */
-#define CAM_C_uwIAFlag_ForcePosition 0x2000u /* position imposée (stForcePosition) */
-#define CAM_C_uwIAFlag_ForceAxis 0x4000u     /* axes imposés (stForceRefAxisY/Z) */
+#define CAM_C_uwIAFlag_ForceTarget 0x1000u   /* cible imposée (stForceTarget) : posé par CAM_fn_p_stSetForce
+                                              * EN: forced target (stForceTarget): set by CAM_fn_p_stSetForce */
+#define CAM_C_uwIAFlag_ForcePosition 0x2000u /* position imposée (stForcePosition)
+                                              * EN: forced position (stForcePosition) */
+#define CAM_C_uwIAFlag_ForceAxis 0x4000u     /* axes imposés (stForceRefAxisY/Z)
+                                              * EN: forced axes (stForceRefAxisY/Z) */
 #define CAM_C_uwIAFlag_FixedOrientation 0x8000u
 
 typedef struct tdstInternalStructurCineinfo {
@@ -61,7 +73,7 @@ typedef struct tdstInternalStructurCineinfo {
     ubiU16 uwDNMFlags;                  /* +0x70 */
     ubiU16 uwIAFlags;                   /* +0x72 CAM_C_uwIAFlag… */
     ubiS32 eTypeOfViewport;             /* +0x74 */
-    char cChannel;                      /* +0x78 (comparé à 255 non signé) */
+    char cChannel;                      /* +0x78 (comparé à 255 non signé) | EN: +0x78 (compared unsigned to 255) */
     ubiU8 bIsActive;                    /* +0x79 */
     ubiU8 bDebugCamera;                 /* +0x7a */
 } tdstInternalStructurCineinfo;
@@ -71,11 +83,14 @@ R3_CHECK_OFFSET(tdstInternalStructurCineinfo, eTypeOfViewport, 0x74);
 R3_CHECK_OFFSET(tdstInternalStructurCineinfo, cChannel, 0x78);
 R3_CHECK_OFFSET(tdstInternalStructurCineinfo, bDebugCamera, 0x7a);
 
-#define CAM_C_lTypeOfViewportInvalid (-1)   /* eTypeOfViewport d'une caméra activée sans viewport */
+#define CAM_C_lTypeOfViewportInvalid (-1)   /* eTypeOfViewport d'une caméra activée sans viewport
+                                             * EN: eTypeOfViewport of a camera activated without a viewport */
 
-/* ---- Données de travail de la caméra (template struct_tdstCineinfo_, confirmé par le code) ---- */
+/* ---- Données de travail de la caméra (template struct_tdstCineinfo_, confirmé par le code) ----
+ * EN: ---- Camera working data (template struct_tdstCineinfo_, confirmed by the code) ---- */
 
-/* Objet masquant la caméra, rendu transparent (état d'origine à restaurer) */
+/* Objet masquant la caméra, rendu transparent (état d'origine à restaurer)
+ * EN: Object hiding the camera, made transparent (original state to restore) */
 typedef struct tdstTransparentSuperObjectForCamera {
     HIE_tdstSuperObject *hSuperObject;  /* +0x00 */
     ubiS32 lInitialDrawMask;            /* +0x04 */
@@ -104,17 +119,23 @@ typedef struct tdstSightAxisSystem {
 
 /* eState */
 #define CAM_C_lStateNormal 0
-#define CAM_C_lStateNewIdealPos 1           /* nouvelle position idéale retenue (supposé) */
-#define CAM_C_lStateVisFailure 2            /* position idéale imposée après un échec de visibilité (supposé) */
+#define CAM_C_lStateNewIdealPos 1           /* nouvelle position idéale retenue (supposé)
+                                             * EN: new ideal position kept (assumed) */
+#define CAM_C_lStateVisFailure 2            /* position idéale imposée après un échec de visibilité (supposé)
+                                             * EN: ideal position forced after a visibility failure (assumed) */
 
-/* ucVolIAFlags (bits volatils) */
-#define CAM_C_ucVolIAFlag_Work 0x01         /* les paramètres de travail (hWork) priment sur hCurrent (supposé) */
+/* ucVolIAFlags (bits volatils) | EN: ucVolIAFlags (volatile bits) */
+#define CAM_C_ucVolIAFlag_Work 0x01         /* les paramètres de travail (hWork) priment sur hCurrent (supposé)
+                                             * EN: the working parameters (hWork) take precedence over hCurrent
+                                             * (assumed) */
 #define CAM_C_ucVolIAFlag_02 0x02
-/* ucPerIAFlags (bits permanents) */
+/* ucPerIAFlags (bits permanents) | EN: ucPerIAFlags (permanent bits) */
 #define CAM_C_ucPerIAFlag_ShowInfo 0x01
-#define CAM_C_ucPerIAFlag_Visibility 0x02   /* hVisibility en vigueur (supposé) */
-#define CAM_C_ucPerIAFlag_NewIdealPos 0x04  /* position idéale imposée (supposé) */
-#define CAM_C_ucPerIAFlag_VisFailure 0x08   /* contrainte de déplacement après échec de visibilité (supposé) */
+#define CAM_C_ucPerIAFlag_Visibility 0x02   /* hVisibility en vigueur (supposé) | EN: hVisibility in effect (assumed) */
+#define CAM_C_ucPerIAFlag_NewIdealPos 0x04  /* position idéale imposée (supposé)
+                                             * EN: ideal position forced (assumed) */
+#define CAM_C_ucPerIAFlag_VisFailure 0x08   /* contrainte de déplacement après échec de visibilité (supposé)
+                                             * EN: movement constraint after visibility failure (assumed) */
 
 /* cLastCutAngleSens */
 #define CAM_C_cCutAngleNone 0

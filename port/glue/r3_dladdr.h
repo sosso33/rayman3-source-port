@@ -2,6 +2,10 @@
  * port/glue/r3_dladdr.h — dladdr (nom du symbole qui contient une adresse) pour les diagnostics de la colle
  * (r3_ago3.c, r3_agocheck.c). Plates-formes sans table des symboles à l'exécution (PS Vita) : dladdr répond « inconnu »
  * et les diagnostics donnent les adresses brutes.
+ *
+ * EN: port/glue/r3_dladdr.h — dladdr (name of the symbol containing an address) for the glue diagnostics
+ * (r3_ago3.c, r3_agocheck.c). Platforms without a symbol table at run time (PS Vita): dladdr answers "unknown"
+ * and the diagnostics give raw addresses.
  */
 #ifndef R3_DLADDR_H
 #define R3_DLADDR_H

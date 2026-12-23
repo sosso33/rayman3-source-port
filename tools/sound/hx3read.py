@@ -22,17 +22,44 @@ Décodage : ffmpeg (décodeur « atrac3 ») doit être dans le PATH. Les WAV von
 
 Défauts des fichiers : les fichiers déchiffrés de la copie de travail ont leurs derniers octets abîmés (fin de l'index
 des .HX3, fin de SoundBin.log) ; le lecteur tolère une dernière entrée d'index tronquée.
+
+EN: hx3read.py — reader of the Rayman 3 HD sound banks (PS3, "Export project for PS3" of Hxaudio).
+
+Format: docs/son_hd.md. Same container as the Mac/PC .hxc (docs/son_banques.md), but **big-endian**, and PS3
+classes for the data: CPS3WavResData (= CPCWavResData), CPS3StaticAC3WaveFileIdObj (STATIC.HSX, memory) and
+CPS3StreamAC3WaveFileIdObj (STREAM.H00 / STREAM.H01, stream). "AC3" = Sony's **ATRAC3** (not Dolby AC-3): each
+object carries a 0x40-byte MSF ("MSFC") header, codec 5 = ATRAC3 "105 kbit/s" (152 bytes per channel and per
+frame of 1,024 samples), 48,000 Hz.
+
+Usage:
+  hx3read.py liste BANK [--tout]                index and objects (BANK: name, "FIXE", or path of a .HX3)
+  hx3read.py extraire BANK DIR [--filtre PATTERN] [--max N] [--brut] [--langue fr,en] [--comme-mac]
+                                                16-bit 48 kHz WAV decoded by ffmpeg, encoder delay (1,162
+                                                samples) removed; --comme-mac: polarity put back the Mac way;
+                                                --brut: ATRAC3 stream as is, wrapped in RIFF WAVE 0x0270
+  hx3read.py mesure [--trames] [--mac]          classes, formats, coverage of the data files;
+                                                --trames: check of the header of each ATRAC3 unit (reads
+                                                325 MB); --mac: matching by name with the Mac banks (durations
+                                                compared)
+
+Data: $R3_SON_HD (WORLD/SOUND folder of the HD version); by default the decrypted copy of the trial.
+Decoding: ffmpeg ("atrac3" decoder) must be in the PATH. The WAV go into the given folder, not into the repo.
+
+File defects: the decrypted files of the working copy have their last bytes damaged (end of the index of the
+.HX3, end of SoundBin.log); the reader tolerates a truncated last index entry.
 """
 import os, re, struct, sys, glob, collections, subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_HD = ('/Volumes/Crucial_X8/decomp/rayman3/Rayman 3 HD (Trial)/NPUB30714_dec/USRDIR/GamedataBIN/WORLD/SOUND')
+DEFAULT_HD = (os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../Rayman 3 HD (Trial)/NPUB30714_dec/USRDIR/GamedataBIN/WORLD/SOUND')))
 HD_DIR = os.environ.get('R3_SON_HD', DEFAULT_HD)
 
-ATRAC3_FRAME = 1024                          # échantillons par trame et par canal
-MSF_BLOCK = {4: 0x60, 5: 0x98, 6: 0xC0}      # octets par canal et par trame (66 / 105 / 132 kbit/s à 44,1 kHz)
+ATRAC3_FRAME = 1024                          # échantillons par trame et par canal | EN: samples per frame and per channel
+MSF_BLOCK = {4: 0x60, 5: 0x98, 6: 0xC0}      # octets par canal et par trame (66 / 105 / 132 kbit/s à 44,1 kHz) | EN: bytes per channel and per frame (66 / 105 / 132 kbit/s at 44.1 kHz)
 # Retard du codeur ATRAC3 (échantillons en tête de flux décodé, absents de l'original). Valeur de vgmstream
 # (1024 + 69 × 2) ; vérifiée ici par corrélation avec les sons Mac (voir docs/son_hd.md).
+# EN: ATRAC3 encoder delay (samples at the head of the decoded stream, absent from the original). vgmstream's value
+# (1024 + 69 × 2); verified here by correlation with the Mac sounds (see docs/son_hd.md).
 ATRAC3_DELAY = 1024 + 69 * 2
 
 _dircache = {}
@@ -60,6 +87,9 @@ def all_banks():
 # ------------------------------------------------------------------------------------------------------------
 # Conteneur (gros-boutiste)
 # ------------------------------------------------------------------------------------------------------------
+# EN: ------------------------------------------------------------------------------------------------------------
+# Container (big-endian)
+# ------------------------------------------------------------------------------------------------------------
 class R:
     def __init__(s, b, p=0): s.b, s.p = b, p
     def u8(s): v = s.b[s.p]; s.p += 1; return v
@@ -68,7 +98,7 @@ class R:
     def uuid(s): v = struct.unpack_from('>II', s.b, s.p); s.p += 8; return v
     def str(s):
         n = s.u32(); v = s.b[s.p:s.p + n].decode('latin1'); s.p += n; return v
-    def fourcc(s): v = s.b[s.p:s.p + 4].decode('latin1').strip(); s.p += 4; return v   # pas retourné ici
+    def fourcc(s): v = s.b[s.p:s.p + 4].decode('latin1').strip(); s.p += 4; return v   # pas retourné ici | EN: not swapped here
     def left(s): return len(s.b) - s.p
 
 def fmt_id(u):
@@ -78,7 +108,8 @@ class Entry:
     __slots__ = ('cls', 'id', 'off', 'size', 'reserved', 'links', 'langs', 'obj', 'bank', 'truncated')
 
 def read_index(data):
-    """Index : u32 (début) → « XDNI » (INDX écrit comme un u32 gros-boutiste), version 2, nombre, entrées."""
+    """Index : u32 (début) → « XDNI » (INDX écrit comme un u32 gros-boutiste), version 2, nombre, entrées.
+    EN: Index: u32 (start) → "XDNI" (INDX written as a big-endian u32), version 2, count, entries."""
     io, = struct.unpack_from('>I', data, 0)
     if data[io:io + 4] != b'XDNI':
         raise ValueError('pas de signature XDNI à %#x' % io)
@@ -101,9 +132,9 @@ def read_index(data):
         except (ValueError, struct.error):
             if i != n - 1:
                 raise
-            e.links, e.langs, e.truncated = [], {}, True     # fin de fichier abîmée (copie déchiffrée)
+            e.links, e.langs, e.truncated = [], {}, True     # fin de fichier abîmée (copie déchiffrée) | EN: damaged end of file (decrypted copy)
         if e.truncated or e.off + e.size > io:
-            e.size = io - e.off                              # dernier objet : il s'arrête à l'index
+            e.size = io - e.off                              # dernier objet : il s'arrête à l'index | EN: last object: it stops at the index
         out.append(e)
     return io, out
 
@@ -115,11 +146,11 @@ def parse_event(r):
     return o
 
 def parse_wavres(r):
-    o = {'version': r.u32()}             # 1 ici (3 sur Mac), et pourtant le nom est toujours présent
+    o = {'version': r.u32()}             # 1 ici (3 sur Mac), et pourtant le nom est toujours présent | EN: 1 here (3 on Mac), and yet the name is always present
     o['name'] = r.str()
     o['vol_db'] = r.f32(); o['f38'] = r.f32(); o['f1c'] = r.f32()
     o['flags'] = r.u8(); o['langs'] = {}
-    if o['flags'] & 2:                   # multilingue : la table seule, sans son par défaut (≠ Mac)
+    if o['flags'] & 2:                   # multilingue : la table seule, sans son par défaut (≠ Mac) | EN: multilingual: the table alone, without a default sound (≠ Mac)
         for _ in range(r.u32()):
             tag = r.fourcc(); o['langs'][tag] = r.uuid()
         o['wave'] = o['langs'].get('en') or next(iter(o['langs'].values()))
@@ -143,7 +174,8 @@ def parse_program(r):
             'strings': [s.decode('latin1') for s in re.findall(rb'([A-Za-z_][A-Za-z0-9_]{2,})\x00', b)]}
 
 def parse_msf(b):
-    """En-tête MSF de Sony (0x40 octets, gros-boutiste) : « MSF » + version, codec, canaux, taille, fréquence…"""
+    """En-tête MSF de Sony (0x40 octets, gros-boutiste) : « MSF » + version, codec, canaux, taille, fréquence…
+    EN: Sony MSF header (0x40 bytes, big-endian): "MSF" + version, codec, channels, size, frequency…"""
     if b[:3] != b'MSF':
         raise ValueError('MSF attendu')
     codec, ch, size, rate, flags, loop_start, loop_len = struct.unpack_from('>IIIIIii', b, 4)
@@ -153,7 +185,11 @@ def parse_msf(b):
 def parse_wavefile(r):
     """CPS3{Static,Stream}AC3WaveFileIdObj : u32 décalage, u32 taille dans le fichier externe ; u32 version (1) ;
     f32 atténuation en dB (positive ; ≈ 0 écrit 0x80ffffff) ; u8 drapeaux (1 externe, 2 flux, 4 ?) ;
-    MSF 0x40 ; u32 repères présents, [u32 n, {u32 position, str étiquette} × n] ; str fichier."""
+    MSF 0x40 ; u32 repères présents, [u32 n, {u32 position, str étiquette} × n] ; str fichier.
+
+    EN: CPS3{Static,Stream}AC3WaveFileIdObj: u32 offset, u32 size in the external file; u32 version (1); f32
+    attenuation in dB (positive; ≈ 0 written 0x80ffffff); u8 flags (1 external, 2 stream, 4?); MSF 0x40; u32
+    markers present, [u32 n, {u32 position, str label} × n]; str file."""
     o = {'ext_off': r.u32(), 'ext_size': r.u32(), 'version': r.u32(), 'vol_db': r.f32(), 'flags': r.u8()}
     o.update(parse_msf(r.b[r.p:r.p + 0x40])); r.p += 0x40
     o['markers'] = []
@@ -189,6 +225,7 @@ class Bank:
                     raise ValueError('%d octets non lus' % r.left())
             except (ValueError, struct.error, IndexError) as ex:
                 # seul cas connu : objet qui chevauche la fin abîmée du fichier
+                # EN: only known case: object that overlaps the damaged end of the file
                 e.obj = None; s.bad.append((e, str(ex))); continue
             s.by_id[e.id] = e
 
@@ -208,6 +245,9 @@ def bank_arg(a):
 
 # ------------------------------------------------------------------------------------------------------------
 # Données ATRAC3
+# ------------------------------------------------------------------------------------------------------------
+# EN: ------------------------------------------------------------------------------------------------------------
+# ATRAC3 data
 # ------------------------------------------------------------------------------------------------------------
 _ext = {}
 def ext_file(bank_dir, name):
@@ -233,11 +273,13 @@ def frames(o):
     return o['ext_size'] // block_align(o)
 
 def duration(o):
-    """Durée utile en secondes (trames × 1 024 − retard du codeur)."""
+    """Durée utile en secondes (trames × 1 024 − retard du codeur).
+    EN: Useful duration in seconds (frames × 1,024 − encoder delay)."""
     return max(0, frames(o) * ATRAC3_FRAME - ATRAC3_DELAY) / o['rate']
 
 def riff_atrac3(o, data):
-    """Emballe le flux dans un RIFF WAVE « ATRAC3 » (0x0270, extradata de 14 octets) que ffmpeg sait lire."""
+    """Emballe le flux dans un RIFF WAVE « ATRAC3 » (0x0270, extradata de 14 octets) que ffmpeg sait lire.
+    EN: Wraps the stream in an "ATRAC3" RIFF WAVE (0x0270, 14-byte extradata) that ffmpeg can read."""
     ch, rate, ba = o['channels'], o['rate'], block_align(o)
     joint = 1 if o['codec'] == 4 else 0
     ext = struct.pack('<HIHHHH', 1, 0x1000, joint, joint, 1, 0)
@@ -246,7 +288,8 @@ def riff_atrac3(o, data):
     return b'RIFF' + struct.pack('<I', len(body)) + body
 
 def decode_wave(e, trim=True, invert=False):
-    """Rend (octets PCM s16le entrelacés, canaux, fréquence), décodés par ffmpeg ; retard du codeur retiré."""
+    """Rend (octets PCM s16le entrelacés, canaux, fréquence), décodés par ffmpeg ; retard du codeur retiré.
+    EN: Returns (interleaved s16le PCM bytes, channels, frequency), decoded by ffmpeg; encoder delay removed."""
     o = e.obj
     riff = riff_atrac3(o, wave_bytes(e))
     p = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'wav', '-i', 'pipe:0', '-f', 's16le', '-acodec', 'pcm_s16le',
@@ -256,6 +299,7 @@ def decode_wave(e, trim=True, invert=False):
         pcm = pcm[ATRAC3_DELAY * 2 * o['channels']:]
     if invert:
         # polarité : le signal HD est l'opposé de celui du Mac (151 sons sur 151 mesurés)
+        # EN: polarity: the HD signal is the opposite of the Mac one (151 sounds out of 151 measured)
         import array
         a = array.array('h'); a.frombytes(pcm)
         if sys.byteorder != 'little':
@@ -274,6 +318,9 @@ def write_wav_bytes(path, pcm, ch, rate):
 
 # ------------------------------------------------------------------------------------------------------------
 # Commandes
+# ------------------------------------------------------------------------------------------------------------
+# EN: ------------------------------------------------------------------------------------------------------------
+# Commands
 # ------------------------------------------------------------------------------------------------------------
 def wave_desc(o):
     return '%s %s %d Hz %d can. @%#x+%#x %d trames %.2f s att. %.2f dB drap. %#x%s%s' % (
@@ -359,6 +406,7 @@ def cmd_mesure(argv):
     for k, n in sorted(fmts.items()):
         print('  %s codec %d, %d can., %d Hz, drapeaux MSF %#x : %d' % (k + (n,)))
     # couverture des fichiers externes
+    # EN: coverage of the external files
     for fname in sorted({k[0] for k in waves}):
         items = sorted((e.obj['ext_off'], e.obj['ext_size'], e) for k, e in waves.items() if k[0] == fname)
         path = find_nocase(HD_DIR, fname); size = os.path.getsize(path)
@@ -380,7 +428,7 @@ def cmd_mesure(argv):
             for off, sz, e in items:
                 f.seek(off); d = f.read(sz); bs = MSF_BLOCK[e.obj['codec']]
                 for p in range(0, sz - bs + 1, bs):
-                    if d[p] >> 2 == 0x28:      # unité ATRAC3 : 6 bits d'en-tête 0x28
+                    if d[p] >> 2 == 0x28:      # unité ATRAC3 : 6 bits d'en-tête 0x28 | EN: ATRAC3 unit: 6 header bits 0x28
                         okf += 1
                     else:
                         badf += 1
@@ -414,6 +462,9 @@ def cmd_mesure(argv):
             rates[(mo['rate'], mo['channels'], we.obj['channels'])] += 1
             # flux ATRAC3 = retard du codeur + son + bourrage jusqu'à la trame (mesuré : 886 à 2 012 échantillons
             # à 48 kHz au-delà du retard, soit +18 à +42 ms) ; au-delà de [0, 50 ms], le son n'a pas la même longueur
+            # EN: ATRAC3 stream = encoder delay + sound + padding up to the frame (measured: 886 to 2,012 samples at 48
+            # kHz
+            # beyond the delay, i.e. +18 to +42 ms); beyond [0, 50 ms], the sound does not have the same length
             d = frames(we.obj) * ATRAC3_FRAME / we.obj['rate'] - ATRAC3_DELAY / we.obj['rate'] - n / mo['rate']
             ok = 0.0 <= d < 0.05
             dd[(lg or '-', ok)] += 1

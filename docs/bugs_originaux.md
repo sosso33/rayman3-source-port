@@ -9,7 +9,7 @@ Dans le code, ces endroits portent un commentaire `sic` ou une explication. Les 
 section de code du fragment Mac (`/* 0x… */` avant chaque fonction).
 
 À ne pas confondre avec les erreurs **de la recompilation** (conditions inversées, champs décalés…) : celles-là sont
-corrigées dans `src/` et listées dans l'État du README.
+corrigées dans `src/` et listées dans l'État de `decompilation.md`.
 
 ## 1. Erreurs de logique (effet réel ou intention manquée)
 

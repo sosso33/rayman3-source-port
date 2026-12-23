@@ -12,6 +12,22 @@
  *  - R3_DEBUG_WHERE=perso,… : position des persos nommés, une ligne toutes les 100 trames ;
  *  - R3_DEBUG_NOFN=id : vide l'entrée id de la table des fonctions de l'IA (comme une fonction non écrite : arguments
  *    sautés), pour rejouer l'état d'une version antérieure.
+ *
+ * EN: port/glue/r3_hudtrace.c — debugging of the interface during cinematics (call before each frame, at message
+ * pumping; nothing changes in src/):
+ *  - R3_TRACE_HUD=1: one line at each change of the cinemascope format state (GAM_g_lCinemascopeState, size,
+ *    ratio) and of the visibility of the digit counter (AGO3_g_bDigitalScoreVisible, row 1);
+ *  - R3_DEBUG_BIT=character:bit@frame[;character:bit@frame…]: sets to 1, once per step, the custom bit "bit" (AI
+ *    numbering, 1 to 64;
+ *    33 and up: ulAICustomBits) of the named character, at the given frame of the current level (0: as soon as
+ *    possible). Used to trigger a cinematic without playing up to it (Intro_15, end door:
+ *    FRG_SwitchSwap_01:33);
+ *  - R3_DEBUG_TP=character:x,y,z@frame[;x,y,z@frame…]: teleports the named character (MEC_vInitTranslation,
+ *    like the AI procedure FixePositionPerso) at the given frames of the current level, one step after the other
+ *    (Intro_15, in front of the switch of the end door: Rayman:358,75.5,6.5);
+ *  - R3_DEBUG_WHERE=character,…: position of the named characters, one line every 100 frames;
+ *  - R3_DEBUG_NOFN=id: empties entry id of the AI function table (like an unwritten function: arguments
+ *    skipped), to replay the state of an earlier version.
  */
 #include "../../src/platform/r3_base.h"
 #include "../../src/platform/r3_port.h"
@@ -74,7 +90,7 @@ static void r3ht_vDebugBit(void)
     if (!bInit) {
         const char *sz = getenv("R3_DEBUG_BIT");
         bInit = 1;
-        /* étapes « perso:bit@trame » séparées par « ; » */
+        /* étapes « perso:bit@trame » séparées par « ; » | EN: "character:bit@frame" steps separated by ";" */
         while (sz && *sz && n < 16) {
             const char *c = strchr(sz, ':'), *a = strchr(sz, '@'), *f = strchr(sz, ';');
             if (c == NULL || (f && c > f) || (size_t)(c - sz) >= sizeof(a_szPerso[0]))
@@ -142,7 +158,7 @@ static void r3ht_vTeleport(void)
         if (sz == NULL || (c = strchr(sz, ':')) == NULL || (size_t)(c - sz) >= sizeof(szPerso))
             return;
         memcpy(szPerso, sz, (size_t)(c - sz));
-        /* étapes « x,y,z@trame » séparées par « ; » */
+        /* étapes « x,y,z@trame » séparées par « ; » | EN: "x,y,z@frame" steps separated by ";" */
         while (c && n < 64) {
             const char *e = c + 1, *a = strchr(e, '@'), *f = strchr(e, ';');
             a_stPos[n].xX = (float)atof(e);

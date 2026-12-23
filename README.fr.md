@@ -1,0 +1,131 @@
+# rayman3-source-port
+
+*[English version](README.md)*
+
+Un **source port** (portage à partir du code source) de *Rayman 3: Hoodlum Havoc* (Ubisoft, 2003), fondé sur une
+**décompilation fonctionnelle** du moteur du jeu : du C lisible, vérifié fonction par fonction contre
+l'exécutable Mac d'origine, puis porté sur des systèmes modernes. Il tourne sur macOS (Apple Silicon) et PS Vita.
+
+> **Ce n'est pas une recompilation statique.** Aucun code machine n'est traduit automatiquement et rien n'est émulé : le
+> jeu est réécrit en C, avec des fonctions nommées, des structures typées et des commentaires, et compilé comme n'importe
+> quel programme. Ce n'est pas non plus une décompilation *matching* : le but est un comportement identique, pas un
+> binaire identique.
+
+> **Usage de l'IA.** Ce projet a été réalisé avec un recours important à l'IA générative. Le C décompilé, le portage, les
+> outils, la documentation et la traduction anglaise des commentaires ont été en grande partie écrits par Claude
+> (Anthropic), sous la direction de l'auteur du projet ; tous les commits jusqu'à la première version publique sont
+> cosignés par Claude. C'est pourquoi la comparaison automatique avec le programme d'origine tient une si grande place. Ce
+> que ces essais ne couvrent pas (le portage lui-même, les rôles de fonctions marqués « supposé », les explications de la
+> documentation) peut contenir des erreurs : à vérifier avant de s'y fier.
+
+**Aucune donnée du jeu n'est fournie.** Il faut votre propre copie du jeu (version PC ou Mac).
+
+## État
+
+| | |
+|---|---|
+| Code du jeu | environ 3 700 des 6 800 fonctions du binaire principal d'origine sont écrites en C ; le reste est surtout fait de bibliothèques, de code mort et de couches système remplacées par le portage |
+| Vérifié contre l'original | environ 2 950 fonctions donnent un résultat identique au bit près sur le banc d'essai |
+| macOS (arm64) | jouable : 3D, son, musique, films, sauvegardes, 60 images/s |
+| PS Vita | jouable : rendu GXM natif, films décodés par le matériel |
+| Pas encore essayé | les boss, les niveaux bonus, l'album photo et les mondes après les premiers n'ont pas été joués en entier |
+
+Les documents distinguent ce qui est prouvé de ce qui est seulement supposé : voir [`docs/`](docs/).
+
+## Démarrage rapide (macOS)
+
+Il faut un Mac Apple Silicon, [Homebrew](https://brew.sh) et les données de votre copie du jeu.
+
+```sh
+./build.sh deps --install          # llvm, SDL3, Vulkan (MoltenVK), FFmpeg, libpng, jpeg-turbo, shaderc
+./build.sh                         # une dizaine de secondes -> build/macos/r3
+./run.sh "/chemin/vers/Rayman 3"   # dossier qui contient GAMEDATABIN
+```
+
+**Quel dossier ?**
+
+- version PC : le dossier d'installation, celui qui contient `Gamedatabin` et `videos` ;
+- version Mac : le dossier `Data` de l'installation, celui qui contient `GAMEDATABIN` et `Videos`.
+
+Les fichiers sont seulement lus, jamais modifiés ni convertis. L'ordre des octets (PC ou Mac) est détecté
+automatiquement.
+
+## PS Vita
+
+Il faut [vitasdk](https://vitasdk.org) avec zlib, libpng et libjpeg-turbo (`vdpm`), CMake et Ninja. SDL3 est téléchargée et
+construite par le script.
+
+```sh
+./build.sh vita                    # -> build/vita/rayman3.vpk
+```
+
+1. Installer `rayman3.vpk` sur la console.
+2. Copier les données du jeu dans `ux0:data/rayman3` (`ux0:data/rayman3/GAMEDATABIN` doit exister).
+3. Le compilateur de nuanceurs `libshacccg.suprx`, extrait de votre console, doit être dans `ur0:data/`.
+4. Les films doivent être convertis : `tools/video/convert_films.sh`. Le profil `vita` de `tools/pack/r3pack.py` prépare
+   un dossier de données complet ([`docs/pack_vita.md`](docs/pack_vita.md)).
+
+## Réglages
+
+`./run.sh --help` donne toutes les options. Les réglages sont dans `Rayman3Port.ini`, créé au premier lancement dans
+`~/Library/Application Support/Rayman3/Preferences/` ; les sauvegardes sont dans le même dossier `Rayman3`. Pour un seul
+lancement :
+
+```sh
+./run.sh "/chemin/vers/Rayman 3" --set FullScreen=1 --set Width=1920 --set Height=1080
+```
+
+| Réglage | Effet |
+|---|---|
+| `Width`, `Height`, `FullScreen` | résolution et plein écran (aussi Option+Entrée en jeu) |
+| `MaxFPS` | limite d'images par seconde (60) |
+| `Stretch2D` | 0 : menus et compteurs gardés en 4:3 sur écran large ; 1 : étirés comme à l'origine |
+| `LanguageCode` | langue des textes (00 anglais, 01 français…) ; voix : variable d'environnement `R3_SOUND_LANG` |
+| `XboxGrading`, `XboxGlow`, `XboxScreenFx`, `XboxLensDrops`, `XboxMirrorBlur` | effets facultatifs de la version Xbox de 2003 |
+| `TexturePack` | textures remplaçantes d'un pack de données ([`docs/packs.md`](docs/packs.md)) |
+
+Touches par défaut : flèches pour se déplacer, C pour sauter (maintenu en l'air : vol plané), Espace pour frapper, Ctrl
+pour viser, X pour observer, W pour la roulade, Échap pour le menu. Elles se changent dans les options du jeu.
+
+## Comment ça marche
+
+La version Mac (PowerPC, 2003) sert de référence parce que son exécutable garde des milliers de noms de fonctions avec le
+type de leurs paramètres, et décrit ses structures de données champ par champ.
+
+1. Chaque fonction est lue dans l'original et réécrite en C dans `src/`.
+2. Le banc d'essai exécute la fonction d'origine et la fonction réécrite dans un processeur PowerPC émulé, sur des entrées
+   aléatoires et sur des instantanés de mémoire pris en jeu, et compare les résultats au bit près.
+3. Le même C, compilé pour un système moderne, est relié à `port/`, qui remplace Windows, DirectX et la bibliothèque de son
+   de l'époque.
+
+| Dossier | Contenu |
+|---|---|
+| `src/` | le jeu : un dossier par module du moteur (IA, caméra, collisions, affichage…) |
+| `port/` | le portage : fenêtre et entrées, rendus (Vulkan, GXM), son, films, chargeur de niveaux |
+| `include/` | structures relevées dans l'exécutable d'origine (généré) |
+| `tools/` | scripts de compilation, banc d'essai, analyse des données, packs de données |
+| `docs/` | constats : formats de fichiers, bugs de l'original, comparaison des versions, journal du portage |
+| `manual/`, `book/`, `tutorial/` | manuel de référence, livre à lire dans l'ordre, cours pratique |
+
+**Les commentaires du code sont dans les deux langues** : le français d'abord, puis l'anglais après `EN:`.
+
+## Contribuer
+
+Compiler et lancer le jeu ne demande rien d'autre que ce dépôt. Le banc d'essai demande aussi l'exécutable Mac d'origine et
+un environnement particulier qui ne peut pas être distribué : voir [`docs/decompilation.md`](docs/decompilation.md).
+
+- `src/` reste fidèle à l'original, bugs compris ([liste](docs/bugs_originaux.md)) ; ce qui est propre au portage va sous
+  `#ifdef R3_NATIVE` ou dans `port/`.
+- Le commentaire avant chaque fonction commence par son adresse dans l'original (`/* 0x7fa00 : …`) : les outils s'en
+  servent.
+- Écrire les commentaires en français et en anglais, l'anglais après `EN:`.
+- Ne jamais ajouter au dépôt de données du jeu, de code d'origine ni de désassemblage.
+
+## Mentions légales
+
+Projet de fan, non officiel, sans lien avec Ubisoft et sans son approbation. *Rayman* et *Rayman 3: Hoodlum Havoc* sont des
+marques d'Ubisoft Entertainment. Le jeu, ses données et le code d'origine appartiennent à leurs ayants droit ; le code de
+`src/` en est dérivé.
+
+**Aucune licence n'est encore choisie pour ce dépôt** : d'ici là, tous les droits sont réservés sur le portage, les outils
+et la documentation. `port/third_party/stb_vorbis.c` est de Sean Barrett (domaine public ou MIT).

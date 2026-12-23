@@ -2,13 +2,18 @@
  * transition_v7.c — fin d'une transition entre niveaux : le niveau chargé en arrière-plan (mondes, racine,
  * graphes, fenêtres, cinématiques) devient le niveau courant, les persos du niveau quitté passent dans le monde
  * dynamique de transition.
+ *
+ * EN: transition_v7.c — end of a transition between levels: the level loaded in the background (worlds, root,
+ * graphs, windows, cinematics) becomes the current level, the characters of the level left go into the transition
+ * dynamic world.
  */
 #include "ai_engine.h"
 #include "../platform/r3_port.h"
 
 #define C_ucNbMainCharOldSectors 4
 #define C_lThreadPriorityAboveNormal 1
-#define C_eObjectInitDesinitTransition 1      /* tdeObjectTreeInit passé à fn_vDesinitOneObject (supposé) */
+#define C_eObjectInitDesinitTransition 1      /* tdeObjectTreeInit passé à fn_vDesinitOneObject (supposé)
+                                               * EN: tdeObjectTreeInit passed to fn_vDesinitOneObject (assumed) */
 
 struct CINE_tdstCineList_;
 
@@ -40,7 +45,9 @@ void MOR_fn_vRemoveAllMorphedObjects(void);
 void fn_vLastDeinitMorphTaskList(void);
 
 /* 0x1a5c70 — attend la fin du chargement de la transition, suspend son fil, désinitialise les persos du monde
- * dynamique (déplacés dans le monde dynamique de transition) et installe le niveau chargé */
+ * dynamique (déplacés dans le monde dynamique de transition) et installe le niveau chargé
+ * EN: waits for the end of the transition loading, suspends its thread, deinitializes the characters of the dynamic
+ * world (moved into the transition dynamic world) and installs the loaded level */
 void fn_vEndTransition(void)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -75,14 +82,16 @@ void fn_vEndTransition(void)
         if (hChild->ulTypeOfLinkedObject == HIE_C_ulActor) {
             HIE_tdstSuperObject *hWorld;
 
-            /* maillon de la liste des persos du secteur oublié (le secteur va disparaître) */
+            /* maillon de la liste des persos du secteur oublié (le secteur va disparaître)
+             * EN: link of the character list of the forgotten sector (the sector is going to disappear) */
             M_hEngineObject(hChild)->h_SectInfo->hNodeInSector->hPrevBrother = NULL;
             M_hEngineObject(hChild)->h_SectInfo->hNodeInSector->hNextBrother = NULL;
             M_hEngineObject(hChild)->h_SectInfo->hNodeInSector->hFather = NULL;
             fn_vDesinitOneObject(hChild->ulTypeOfLinkedObject == HIE_C_ulActor
                                      ? (tdstEngineObject *)hChild->hLinkedObject : NULL,
                                  C_eObjectInitDesinitTransition);
-            /* déplacé en queue du monde dynamique de transition (macros LST2 en ligne) */
+            /* déplacé en queue du monde dynamique de transition (macros LST2 en ligne)
+             * EN: moved to the tail of the transition dynamic world (inline LST2 macros) */
             hWorld = *p_hTransitionWorld;
             if (hChild->hNextBrother != NULL)
                 hChild->hNextBrother->hPrevBrother = hChild->hPrevBrother;
@@ -111,7 +120,8 @@ void fn_vEndTransition(void)
         hNext = HIE_fn_hForceGetSuperObjectNextBrother(hNext);
     }
 
-    /* mondes et racine du niveau chargé (lus avant d'être écrits) */
+    /* mondes et racine du niveau chargé (lus avant d'être écrits)
+     * EN: worlds and root of the loaded level (read before being written) */
     hDynamicWorld = *p_hTransitionWorld;
     hRoot = GAM_g_hTransitionRootSuperObject;
     hInactiveWorld = GAM_g_hTransitionInactiveDynamicWorld;
@@ -121,7 +131,8 @@ void fn_vEndTransition(void)
     GAM_g_hInactiveDynamicWorld = hInactiveWorld;
     GAM_g_hSectorWorld = hSectorWorld;
 
-    /* graphes du niveau de transition détachés de la liste du moteur */
+    /* graphes du niveau de transition détachés de la liste du moteur
+     * EN: graphs of the transition level detached from the engine's list */
     p_stTransitionGraphs = GAM_g_hTransitionListOfGraphs;
     for (p_stGraphs = p_stEngine->hListOfGraphs; p_stGraphs != NULL; p_stGraphs = p_stGraphs->hNext) {
         if (p_stGraphs->hNext == p_stTransitionGraphs) {

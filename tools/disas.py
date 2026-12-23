@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """disas.py MOTIF [...] : désassemble (llvm-mc) les fonctions du fragment Mac principal dont le nom contient
-MOTIF ; annote les chargements par le TOC (r2) avec la cible relogée et, pour les constantes, leur valeur."""
+MOTIF ; annote les chargements par le TOC (r2) avec la cible relogée et, pour les constantes, leur valeur.
+
+EN: disas.py PATTERN [...]: disassembles (llvm-mc) the functions of the main Mac fragment whose name contains
+PATTERN; annotates loads through the TOC (r2) with the relocated target and, for constants, their value."""
 import os, re, struct, sys
 sys.path.insert(0, os.path.dirname(__file__))
 import ppcdis

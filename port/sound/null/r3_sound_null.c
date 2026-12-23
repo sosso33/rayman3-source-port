@@ -10,6 +10,18 @@
  *
  * Les événements sont tous déclarés « jouer », sans sémaphore, ressource = identifiant de l'événement : le jeu
  * reçoit des événements bien formés et toute la mécanique de la colle (poignées, canaux, sémaphores, jingles) sert.
+ *
+ * EN: port/sound/null/r3_sound_null.c — "null" sound backend: nothing is heard, but voice state is maintained.
+ *
+ * Choice (docs/son_usnd.md, "Dorsal null"): a requested voice is "playing" until the next update
+ * (R3SND_Update, called by SND_fn_vSynchroSound at the start of the next frame), then finished. So the game sees
+ * the sound playing during the frame where it requested it (a test made right after the request succeeds, as with
+ * usnd where playback is deferred), and finished afterwards: nothing waits forever for the end of a sound (AI,
+ * cinematics, semaphores, jingles). A paused voice does not advance. R3_SOUND_NULL_MS=n gives each voice a
+ * duration of n ms (game time excluding pause) to exercise the waits; R3_SOUND_STATS=1 prints counts at shutdown.
+ *
+ * Events are all declared "play", with no semaphore, resource = event identifier: the game
+ * receives well-formed events and all the glue machinery (handles, channels, semaphores, jingles) is used.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,13 +29,14 @@
 #include "../r3_sound.h"
 #include "../../sys/r3_sys.h"
 
-#define R3SN_C_lNbVoices 1024u                   /* voix simultanées au plus (au-delà : requête refusée) */
+#define R3SN_C_lNbVoices 1024u                   /* voix simultanées au plus (au-delà : requête refusée)
+                                                  * EN: max simultaneous voices (beyond: request refused) */
 
 typedef struct r3sn_tdstVoice {
     uint32_t ulGeneration;
     uint8_t ucState;                             /* R3SND_VOICE_… */
-    uint64_t ullElapsedUs;                       /* temps joué (hors pause) */
-    uint64_t ullLastUs;                          /* dernier instant compté */
+    uint64_t ullElapsedUs;                       /* temps joué (hors pause) | EN: time played (excluding pause) */
+    uint64_t ullLastUs;                          /* dernier instant compté | EN: last instant counted */
 } r3sn_tdstVoice;
 
 static r3sn_tdstVoice r3sn_a_stVoices[R3SN_C_lNbVoices];
@@ -39,7 +52,7 @@ int R3SND_Init(const R3SND_InitParams *p_stParams)
 
     (void)p_stParams;
     r3sn_ullDurationUs = szMs != NULL ? (uint64_t)strtoul(szMs, NULL, 10) * 1000u : 0;
-    return 0;                                    /* silence, sans erreur */
+    return 0;                                    /* silence, sans erreur | EN: silence, no error */
 }
 
 void R3SND_Shutdown(void)
@@ -83,7 +96,8 @@ int R3SND_GetEventInfo(uint32_t ulEventId, R3SND_EventInfo *p_stInfo)
 
 void R3SND_SetBusVolume(int32_t lBus, float xDecibel) { (void)lBus; (void)xDecibel; }
 
-/* Poignée : numéro d'emplacement + 1 sur 10 bits, génération au-dessus (une poignée périmée ne désigne rien) */
+/* Poignée : numéro d'emplacement + 1 sur 10 bits, génération au-dessus (une poignée périmée ne désigne rien)
+ * EN: Handle: slot number + 1 on 10 bits, generation above (a stale handle designates nothing) */
 static r3sn_tdstVoice *r3sn_p_stFind(R3SND_Voice hVoice)
 {
     uint32_t ulSlot = (hVoice & 0x3FFu) - 1u;
@@ -134,7 +148,8 @@ void R3SND_StopVoice(R3SND_Voice hVoice)
 
 void R3SND_StopVoiceMode(R3SND_Voice hVoice, int32_t lMode)
 {
-    (void)lMode;                                 /* doux ou immédiat : même chose en silence */
+    (void)lMode;                                 /* doux ou immédiat : même chose en silence
+                                                  * EN: soft or immediate: same thing in silence */
     R3SND_StopVoice(hVoice);
 }
 
@@ -178,7 +193,8 @@ void R3SND_SetListenerCount(int32_t lCount) { (void)lCount; }
 void R3SND_SetListener(int32_t lIndex, const R3SND_Listener *p_stListener) { (void)lIndex; (void)p_stListener; }
 void R3SND_SetPan(int bPanOn) { (void)bPanOn; }
 
-/* Les voix en cours finissent : tout de suite (durée nulle), ou au bout de R3_SOUND_NULL_MS de temps joué */
+/* Les voix en cours finissent : tout de suite (durée nulle), ou au bout de R3_SOUND_NULL_MS de temps joué
+ * EN: Playing voices finish: right away (zero duration), or after R3_SOUND_NULL_MS of time played */
 void R3SND_Update(void)
 {
     uint64_t ullNow = R3SYS_TimeMonotonicUs();
@@ -203,7 +219,8 @@ int R3SND_PollMarker(R3SND_Marker *p_stMarker)
     return 0;
 }
 
-/* ---- Flux PCM : pas de sortie (l'appelant suit l'horloge du système) ---- */
+/* ---- Flux PCM : pas de sortie (l'appelant suit l'horloge du système) ----
+ * EN: ---- PCM streams: no output (the caller follows the system clock) ---- */
 R3SND_Stream R3SND_StreamOpen(uint32_t ulSampleRate, uint32_t ulChannels) { (void)ulSampleRate; (void)ulChannels; return 0; }
 int R3SND_StreamPush(R3SND_Stream hStream, const int16_t *a_wSamples, uint32_t ulFrames)
 {

@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-"""Inventaire des dépendances ordre des octets / taille des pointeurs / ABI dans recomp/src (lecture seule).
-Usage : scan.py SRC [CATEGORIE] -> comptes par module, ou lignes d'une catégorie."""
+"""Inventaire des dépendances ordre des octets / taille des pointeurs / ABI dans src (lecture seule).
+Usage : scan.py SRC [CATEGORIE] -> comptes par module, ou lignes d'une catégorie.
+
+EN: Inventory of the byte order / pointer size / ABI dependencies in src (read-only).
+Usage: scan.py SRC [CATEGORY] -> counts per module, or lines of one category."""
 import os, re, sys, collections
 
 SRC = sys.argv[1]
@@ -9,6 +12,7 @@ ONLY = sys.argv[2] if len(sys.argv) > 2 else None
 T = r'(?:const\s+)?(?:ubiU32|ubiS32|ubiU16|ubiS16|ubiU8|ubiS8|char|unsigned char|signed char|short|int|long|unsigned long|float|MTH_tdxReal|void\s*\*)'
 PATS = {
     # 1. ordre des octets
+    # EN: 1. byte order
     'shift_byte': r'(<<|>>)\s*(8|16|24)\b',
     'mask_byte': r'&\s*0x(?:ff|FF|ff00|FF00|ff0000|FF0000|ff000000|FF000000|ffff0000|FFFF0000|0000ffff|0000FFFF|ffff|FFFF)u?\b',
     'cast_narrow_ptr': r'\(\s*(?:const\s+)?(?:ubiU8|ubiS8|char|unsigned char|signed char|ubiU16|ubiS16|short)\s*\*\s*\)\s*&',
@@ -17,8 +21,10 @@ PATS = {
     'multichar': r"'[^'\\]{2,4}'",
     'byteswap': r'R3_ByteSwap\w*|ByteSwap|SWAP|Swap\w*|bswap',
     # 2. champs de bits
+    # EN: 2. bit fields
     'bitfield': r'^\s*(?:unsigned|signed|ubiU\d+|ubiS\d+|int|char|short|long)[\w\s]*\b\w+\s*:\s*\d+\s*[;,]',
     # 3. pointeurs
+    # EN: 3. pointers
     'ptr_to_u32': r'\(\s*(?:ubiU32|ubiS32|unsigned int|int|long|unsigned long)\s*\)\s*(?:&|\(\s*\w+\s*\*|p_|h_?[A-Z]|d_|a_)',
     'raw_offset': r'\(\s*(?:const\s+)?(?:ubiU8|ubiS8|char|unsigned char)\s*\*\s*\)[^;]{0,80}?\+\s*(?:0x[0-9a-fA-F]+|\d+)\b',
     'sizeof_const': r'\b(?:4|8)\s*\*\s*\w*(?:Nb|Count|lIndex|i\b)|\bsizeof\s*\(\s*(?:void\s*\*|\w+\s*\*)\s*\)',

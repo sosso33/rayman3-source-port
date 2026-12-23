@@ -1,28 +1,36 @@
 /*
  * gam_firstinit.c — module GAM (vague 7) : première initialisation du moteur (fn_vFirstInitEngine).
  * Globales : src/gam/globals.tsv.
+ * EN: gam_firstinit.c — GAM module (wave 7): first initialization of the engine (fn_vFirstInitEngine).
+ * Globals: src/gam/globals.tsv.
  */
 #include "gam.h"
 #include "../platform/r3_port.h"
 #include "../mat/mat.h"
 
-#define GAM_C_lNbBlockChecks 6                /* mots attendus 1 à 6 après la table des blocs (contrôle) */
+#define GAM_C_lNbBlockChecks 6                /* mots attendus 1 à 6 après la table des blocs (contrôle)
+                                               * EN: expected words 1 to 6 after the block table (check) */
 #define GAM_C_uwErmBadBlockTable 21           /* (supposé) */
 #define GAM_C_uwErmCallerEngine 48
 #define GAM_C_ucShowRegistration 1            /* GAM_g_stRegistration.ucShowBanner */
-#define GAM_C_ucRegistrationXorKey 0xE1       /* chiffrement des textes de l'enregistrement */
+#define GAM_C_ucRegistrationXorKey 0xE1       /* chiffrement des textes de l'enregistrement
+                                               * EN: encryption of the registration texts */
 #define GAM_C_lRegistrationTextSize 64
-#define GAM_C_ulBannerColor 255               /* rouge (COLORREF) */
+#define GAM_C_ulBannerColor 255               /* rouge (COLORREF) | EN: red (COLORREF) */
 #define GAM_C_ulDrawTextCenter 1              /* DT_CENTER */
-#define GAM_C_lVideoParam 16384               /* paramètre de VID_fn_vPlayVideoDirect (supposé) */
+#define GAM_C_lVideoParam 16384               /* paramètre de VID_fn_vPlayVideoDirect (supposé)
+                                               * EN: parameter of VID_fn_vPlayVideoDirect (assumed) */
 #define GAM_C_lNbAnimStacks 13
-#define GAM_C_ulFontMaterialType 0x4DDC47F6u  /* type du matériau des polices (bits GLI) */
+#define GAM_C_ulFontMaterialType 0x4DDC47F6u  /* type du matériau des polices (bits GLI)
+                                               * EN: type of the font material (GLI bits) */
 #define GAM_C_ulFadeOutFrames 4
 
-/* Enregistrement de la copie (utilisateur, société, date ; textes chiffrés), affiché en surimpression */
+/* Enregistrement de la copie (utilisateur, société, date ; textes chiffrés), affiché en surimpression
+ * EN: Registration of the copy (user, company, date; encrypted texts), displayed as an overlay */
 typedef struct GAM_tdstRegistration {
     ubiU8 aUnknown00[7];
-    ubiU8 ucShowBanner;                       /* +0x07 1 : texte affiché au démarrage */
+    ubiU8 ucShowBanner;                       /* +0x07 1 : texte affiché au démarrage
+                                               * EN: +0x07 1: text displayed at startup */
     ubiU8 a_ucUserName[GAM_C_lRegistrationTextSize]; /* +0x08 */
     ubiU8 a_ucCompany[GAM_C_lRegistrationTextSize];  /* +0x48 */
     ubiU8 a_ucDate[GAM_C_lRegistrationTextSize];     /* +0x88 */
@@ -30,7 +38,7 @@ typedef struct GAM_tdstRegistration {
 
 
 extern tdstEngineStructure GAM_g_stEngineStructure;
-extern R3_SYSTEMTIME GAM_g_stStartTime;          /* suivie de GAM_g_stLocalTime */
+extern R3_SYSTEMTIME GAM_g_stStartTime;          /* suivie de GAM_g_stLocalTime | EN: followed by GAM_g_stLocalTime */
 extern ubiU32 GAM_g_ulNbLevelsLoaded;
 extern GAM_tdstRegistration GAM_g_stRegistration;
 extern ubiU32 GAM_g_a_ulBlockTableCheck[GAM_C_lNbBlockChecks];
@@ -101,12 +109,14 @@ void GLI_fn_vDoCompleteFadeOut(ubiU32 ulFrames);
 
 #define M_stEngine GAM_g_stEngineStructure
 
-/* Tailles des piles d'animation (fn_vSetStackSize, banque 0) */
+/* Tailles des piles d'animation (fn_vSetStackSize, banque 0)
+ * EN: Sizes of the animation stacks (fn_vSetStackSize, bank 0) */
 static const ubiU32 GAM_c_a_ulAnimStackSizes[GAM_C_lNbAnimStacks] = {
     1500, 65534, 60000, 5000, 40000, 30000, 30000, 52000, 230000, 70000, 10000, 30000, 3000,
 };
 
-/* Recopie szText en p_cDst (sans le zéro final) ; rend la fin */
+/* Recopie szText en p_cDst (sans le zéro final) ; rend la fin
+ * EN: Copies szText into p_cDst (without the final zero); returns the end */
 static char *GAM_fn_p_cAppendText(char *p_cDst, const char *szText)
 {
     while (*szText != 0)
@@ -115,7 +125,9 @@ static char *GAM_fn_p_cAppendText(char *p_cDst, const char *szText)
 }
 
 /* Déchiffre un texte de l'enregistrement en p_cDst (64 caractères au plus) ; rend la position du zéro final
- * (écrit), ou la fin s'il n'y en a pas */
+ * (écrit), ou la fin s'il n'y en a pas
+ * EN: Decrypts a registration text into p_cDst (64 characters at most); returns the position of the final zero
+ * (written), or the end if there is none */
 static char *GAM_fn_p_cAppendDecoded(char *p_cDst, const ubiU8 *p_ucSrc)
 {
     ubiS32 lI;
@@ -131,7 +143,9 @@ static char *GAM_fn_p_cAppendDecoded(char *p_cDst, const ubiU8 *p_ucSrc)
 
 /* 0x1a33f0 — première initialisation : horloge, structure moteur, fenêtres, vidéos d'introduction, texte de
  * l'enregistrement, piles d'animation, son, premier niveau imposé par « -level: », partie fixe, entrées,
- * textures, tas, matériau des polices */
+ * textures, tas, matériau des polices
+ * EN: first initialization: clock, engine structure, viewports, intro videos, registration text, animation
+ * stacks, sound, first level forced by "-level:", fix, inputs, textures, heaps, font material */
 void fn_vFirstInitEngine(void)
 {
     char szBanner[512];
@@ -139,7 +153,8 @@ void fn_vFirstInitEngine(void)
 #ifndef R3_NATIVE
     ubiU8 a_ucSoundInit[16];
 #else
-    void *a_ucSoundInit[4];   /* natif : AI_tdstSoundInitStruct (misc.c) a deux pointeurs de 8 octets (24 octets) */
+    void *a_ucSoundInit[4];   /* natif : AI_tdstSoundInitStruct (misc.c) a deux pointeurs de 8 octets (24 octets)
+                               * EN: native: AI_tdstSoundInitStruct (misc.c) has two 8-byte pointers (24 bytes) */
 #endif
     R3_RECT stRect;
     void *hWnd;
@@ -158,7 +173,8 @@ void fn_vFirstInitEngine(void)
     MTH_fn_vInit();
     COL_g_bNoCollisionForCameras = 0;
     fn_vFirstInitEngineClock();
-    /* contrôle de la table qui suit celle des blocs de l'objet moteur */
+    /* contrôle de la table qui suit celle des blocs de l'objet moteur
+     * EN: check of the table that follows that of the engine object blocks */
     for (lI = 0; lI < GAM_C_lNbBlockChecks; lI++) {
         if (GAM_g_a_ulBlockTableCheck[lI] != (ubiU32)(lI + 1)) {
             Erm_fn_ClearLastError(0);
@@ -185,7 +201,8 @@ void fn_vFirstInitEngine(void)
     VIG_fn_vLoadVignetteInStructure("UbiSoft.bmp");
     VIG_fn_vDisplayVignette(1);
 
-    /* texte de l'enregistrement (utilisateur, société, date) en rouge sur la fenêtre */
+    /* texte de l'enregistrement (utilisateur, société, date) en rouge sur la fenêtre
+     * EN: registration text (user, company, date) in red on the window */
     hWnd = fn_hGetBaseFrameWnd();
     hDC = GetDC(hWnd);
     stRect.lLeft = 0;
@@ -198,7 +215,8 @@ void fn_vFirstInitEngine(void)
         p_cText = GAM_fn_p_cAppendText(p_cText, "\nUser Company : ");
         p_cText = GAM_fn_p_cAppendDecoded(p_cText, GAM_g_stRegistration.a_ucCompany);
         p_cText = GAM_fn_p_cAppendText(p_cText, "\nDate : ");
-        /* sic : sans zéro dans les 64 caractères de la date, le texte n'est pas terminé */
+        /* sic : sans zéro dans les 64 caractères de la date, le texte n'est pas terminé
+         * EN: sic: without a zero in the 64 characters of the date, the text is not terminated */
         GAM_fn_p_cAppendDecoded(p_cText, GAM_g_stRegistration.a_ucDate);
         SetTextColor(hDC, GAM_C_ulBannerColor);
         DrawTextA(hDC, szBanner, -1, &stRect, GAM_C_ulDrawTextCenter);
@@ -217,7 +235,7 @@ void fn_vFirstInitEngine(void)
     SND_fn_vSetDopplerFactorSound(0);
     SND_fn_bInitDataLoadSnd("Rayman3");
     if (strstr(fn_szGetExeCommandLine(), "-level:") != NULL) {
-        /* tampon initialisé à « " " » puis des zéros */
+        /* tampon initialisé à « " " » puis des zéros | EN: buffer initialized to " " then zeros */
         for (lI = 0; lI < (ubiS32)sizeof(szLevelName); lI++)
             szLevelName[lI] = 0;
         szLevelName[0] = ' ';

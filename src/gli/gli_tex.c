@@ -2,6 +2,10 @@
  * gli_tex.c — module GLI, vague 7 (lot gli) : chargement des textures (images GF du grand fichier des textures),
  * réductions (mipmaps), table de la carte d'éclairage des faces transparentes.
  * Globales : src/gli/globals.tsv.
+ *
+ * EN: gli_tex.c — GLI module, wave 7 (gli batch): texture loading (GF images from the big textures file),
+ * reductions (mipmaps), lightmap table of transparent faces.
+ * Globals: src/gli/globals.tsv.
  */
 #include "gli.h"
 #include "../fil/fil.h"
@@ -12,24 +16,33 @@ extern float GLI_g_a512_xOverLightCoef[];
 
 void TEX_vSetDepthQualityLevel(GLI_tdstTexture *p_stTexture, char cQuality);
 
-/* Bits de lTextureCaps lus ici (noms supposés) */
+/* Bits de lTextureCaps lus ici (noms supposés) | EN: lTextureCaps bits read here (assumed names) */
 #define GLI_C_ulTexCapsAlpha1Bit 0x00000100u    /* alpha sur 1 bit (formats 1555, 1888 ; réduction en 1555) ; même
-                                                   bit que TEX_C_ulCapsNoMultiTexture */
+                                                   bit que TEX_C_ulCapsNoMultiTexture
+                                                   EN: 1-bit alpha (formats 1555, 1888; reduction in 1555); same
+                                                   bit as TEX_C_ulCapsNoMultiTexture */
 #define GLI_C_ulTexCapsLookup2D 0x00020000u     /* image d'une ligne étendue en carré : ligne 0 + colonne, sans
-                                                   réductions */
+                                                   réductions
+                                                   EN: one-line image extended to a square: line 0 + column, without
+                                                   reductions */
 
-/* Formats d'image (FIL_tdstPictureDesc_.ulUnknown10, codés en décimal) */
+/* Formats d'image (FIL_tdstPictureDesc_.ulUnknown10, codés en décimal)
+ * EN: Image formats (FIL_tdstPictureDesc_.ulUnknown10, coded in decimal) */
 #define GLI_C_ulFormat888 888
 #define GLI_C_ulFormat8888 8888
 #define GLI_C_ulFormat1888 1888
 #define GLI_C_ulFormat1555 1555
 #define GLI_C_ulFormat4444 4444
-#define GLI_C_ulDivideKeepFormat 0              /* mode de FIL_vDivideBitmapSurfaceBy2 */
+#define GLI_C_ulDivideKeepFormat 0              /* mode de FIL_vDivideBitmapSurfaceBy2
+                                                 * EN: FIL_vDivideBitmapSurfaceBy2 mode */
 #define GLI_C_lMaxFileNameLength 1024
 
 /* 0x12af30 : charge l'image GF de la texture (nom du fichier avec l'extension « .gf ») depuis le grand fichier des
  * textures dans p_lTexelField, puis ses réductions successives si la texture en demande ; règle les tailles et les
- * drapeaux de transparence d'après le format. Rend le format (0 si l'image est absente). */
+ * drapeaux de transparence d'après le format. Rend le format (0 si l'image est absente).
+ * EN: load the texture's GF image (file name with the ".gf" extension) from the big textures
+ * file into p_lTexelField, then its successive reductions if the texture requests them; set the sizes and
+ * transparency flags according to the format. Returns the format (0 if the image is absent). */
 ubiU32 GLI_ulLoadTextureTGA(GLI_tdstTexture *p_stTexture, char *szFileName, ubiS32 *p_lTexelField)
 {
     char szName[GLI_C_lMaxFileNameLength];
@@ -42,7 +55,8 @@ ubiU32 GLI_ulLoadTextureTGA(GLI_tdstTexture *p_stTexture, char *szFileName, ubiS
         p_stTexture->lRealHeight = 1;
     }
     strcpy(szName, szFileName);
-    strcpy(strrchr(szName, '.'), ".gf");    /* sic : pas de test d'un nom sans point */
+    strcpy(strrchr(szName, '.'), ".gf");    /* sic : pas de test d'un nom sans point
+                                             * EN: sic: no test for a name without a dot */
     FIL_fn_vLoadGFFromConcatFileWithoutInvertPicture((FIL_tdstConcatFile_ *)GLI_g_p_stBigFileTextures,
                                                      GLI_fn_szGetPathOfTexture(), szName, &stPicture);
     if (stPicture.ucBytesPerPixel == 0)
@@ -91,7 +105,9 @@ ubiU32 GLI_ulLoadTextureTGA(GLI_tdstTexture *p_stTexture, char *szFileName, ubiS
         p_stTexture->lHeight = p_stTexture->lWidth;
         if (stPicture.ulUnknown10 == GLI_C_ulFormat888 || stPicture.ulUnknown10 == GLI_C_ulFormat8888) {
             /* texel (ligne j, colonne k) = gris de (ligne 0 [k] + ligne 0 [j] - ligne 0 [0]), borné à 255 (octet de
-             * poids faible de chaque mot) */
+             * poids faible de chaque mot)
+             * EN: texel (line j, column k) = gray of (line 0 [k] + line 0 [j] - line 0 [0]), clamped to 255 (low
+             * byte of each word) */
             ubiU32 ulSize = p_stTexture->lRealWidth;
             ubiU32 *p_ulRow0 = (ubiU32 *)p_lTexelField;
             ubiU32 *p_ulOut = p_ulRow0 + ulSize;
@@ -127,16 +143,21 @@ ubiU32 GLI_ulLoadTextureTGA(GLI_tdstTexture *p_stTexture, char *szFileName, ubiS
     return ulFormat;
 }
 
-/* ==== Carte d'éclairage des faces transparentes ========================================================== */
+/* ==== Carte d'éclairage des faces transparentes ==========================================================
+ * EN: ==== Lightmap of transparent faces ===================================================================== */
 
-#define GLI_C_lOverLightTableSize 512           /* entrées de la table (hauteur par défaut) */
+#define GLI_C_lOverLightTableSize 512           /* entrées de la table (hauteur par défaut)
+                                                 * EN: table entries (default height) */
 #define GLI_C_xOverLightScale 2.0f
 #define GLI_C_xColorMax 255.0f
-#define GLI_C_xOverLightRampStep 0.001953125f   /* 1 / 512 : rampe linéaire sans texture */
+#define GLI_C_xOverLightRampStep 0.001953125f   /* 1 / 512 : rampe linéaire sans texture
+                                                 * EN: 1 / 512: linear ramp without texture */
 #define GLI_C_ucOverLightChannel 1
 
 /* 0x46e0 : table d'intensité de la carte d'éclairage des faces transparentes : premier octet de chaque ligne de la
- * texture (2 × valeur / 255), ou rampe de 0 à 2 sur 512 entrées sans texture chargée */
+ * texture (2 × valeur / 255), ou rampe de 0 à 2 sur 512 entrées sans texture chargée
+ * EN: intensity table of the lightmap of transparent faces: first byte of each line of the
+ * texture (2 × value / 255), or ramp from 0 to 2 over 512 entries without a loaded texture */
 void GLI_vUpdateInfoForLMOnTransparentFaces(GLI_tdstTexture *p_stTexture)
 {
     ubiU8 *p_ucTexels = NULL;
@@ -166,15 +187,19 @@ void GLI_vUpdateInfoForLMOnTransparentFaces(GLI_tdstTexture *p_stTexture)
     TEX_vSetDepthQualityLevel(p_stTexture, 1);
 }
 
-/* ==== Envoi des textures au pilote ======================================================================== */
+/* ==== Envoi des textures au pilote ========================================================================
+ * EN: ==== Sending textures to the driver ====================================================================== */
 
 #define D3DFMT_DXT1 0x31545844u                 /* MAKEFOURCC('D','X','T','1') */
 #define D3DFMT_DXT5 0x35545844u
 #define D3DPOOL_MANAGED 1
 #define GLI_C_ulFormat565 565
-#define GLI_C_lProgressSteps 10                 /* GLI_g_ulTextReadUnknown / 10 : pas de l'avancement (sans effet) */
-#define GLI_C_lCopyBitmapFailed 5               /* code affiché avec « Copy bitmap failed » */
-#define GLI_C_ucDX8BufferCreating 0x02          /* *p_ucBufferFlags : création de tampon en cours */
+#define GLI_C_lProgressSteps 10                 /* GLI_g_ulTextReadUnknown / 10 : pas de l'avancement (sans effet)
+                                                 * EN: GLI_g_ulTextReadUnknown / 10: progress step (no effect) */
+#define GLI_C_lCopyBitmapFailed 5               /* code affiché avec « Copy bitmap failed »
+                                                 * EN: code displayed with "Copy bitmap failed" */
+#define GLI_C_ucDX8BufferCreating 0x02          /* *p_ucBufferFlags : création de tampon en cours
+                                                 * EN: *p_ucBufferFlags: buffer creation in progress */
 
 extern IDirect3DDevice8 *GLI_DX8_g_p_stDevice;
 extern ubiU32 GLI_g_ulNbVisualMaterials;
@@ -187,11 +212,14 @@ void GLI_DRV_fn_vDX8Error(ubiS32 hResult);
 void GAM_fn_vEnterTransitionCriticalSection(void);
 void GAM_fn_vLeaveTransitionCriticalSection(void);
 
-/* Texture Direct3D associée à une texture du moteur (champ p_stSpecParam) */
+/* Texture Direct3D associée à une texture du moteur (champ p_stSpecParam)
+ * EN: Direct3D texture associated with an engine texture (p_stSpecParam field) */
 #define GLI_M_p_stDX8Texture(p_stTexture) (*(IDirect3DTexture8 **)&(p_stTexture)->p_stSpecParam)
 
 /* Format Direct3D d'une image chargée (format codé en décimal) : compressé (DXT5 avec alpha, DXT1 sans) si demandé
- * et disponible, sinon le plus proche disponible. Format inconnu : message, *p_eFormat inchangé. */
+ * et disponible, sinon le plus proche disponible. Format inconnu : message, *p_eFormat inchangé.
+ * EN: Direct3D format of a loaded image (format coded in decimal): compressed (DXT5 with alpha, DXT1 without) if
+ * requested and available, otherwise the closest available. Unknown format: message, *p_eFormat unchanged. */
 static void GLI_fn_vGetPixelFormat(ubiU32 ulFormat, ubiU32 *p_eFormat)
 {
     char szMessage[128];
@@ -233,7 +261,8 @@ static void GLI_fn_vGetPixelFormat(ubiU32 ulFormat, ubiU32 *p_eFormat)
 }
 
 #ifdef R3_NATIVE
-/* Format Direct3D d'une image d'un pack : celui du jeu (GLI_fn_vGetPixelFormat), 0 si inconnu */
+/* Format Direct3D d'une image d'un pack : celui du jeu (GLI_fn_vGetPixelFormat), 0 si inconnu
+ * EN: Direct3D format of a pack image: that of the game (GLI_fn_vGetPixelFormat), 0 if unknown */
 static void GLI_fn_ulGetPixelFormatForPack(ubiU32 ulFormat, ubiU32 *p_eFormat)
 {
     if (ulFormat == GLI_C_ulFormat8888 || ulFormat == GLI_C_ulFormat1888 || ulFormat == GLI_C_ulFormat888
@@ -243,7 +272,9 @@ static void GLI_fn_ulGetPixelFormatForPack(ubiU32 ulFormat, ubiU32 *p_eFormat)
 #endif
 
 /* Prépare une texture avant son envoi : une seule réduction sans correction de perspective (ou si elle n'en a
- * pas), taille réelle, image chargée dans le champ de texels ; rend le format de l'image */
+ * pas), taille réelle, image chargée dans le champ de texels ; rend le format de l'image
+ * EN: Prepare a texture before sending it: a single reduction without perspective correction (or if it has
+ * none), real size, image loaded into the texel field; returns the image format */
 static ubiU32 GLI_fn_ulPrepareTextureForDownload(GLI_tdstTexture **p_p_stSlot, ubiS32 lParam)
 {
     GLI_tdstTexture *p_stTexture = *p_p_stSlot;
@@ -259,7 +290,9 @@ static ubiU32 GLI_fn_ulPrepareTextureForDownload(GLI_tdstTexture **p_p_stSlot, u
 }
 
 /* Copie le niveau ulLevel de l'image dans la texture Direct3D ; en cas de succès, avance *p_pcBits au niveau suivant
- * et divise la taille courante par 2 */
+ * et divise la taille courante par 2
+ * EN: Copy level ulLevel of the image into the Direct3D texture; on success, advance *p_pcBits to the next level
+ * and divide the current size by 2 */
 static void GLI_fn_vCopyTextureLevel(GLI_tdstTexture *p_stTexture, IDirect3DTexture8 *p_stD3DTexture, ubiU32 ulFormat,
                                      ubiU32 ulLevel, char **p_pcBits, ubiU32 *p_ulWidth, ubiU32 *p_ulHeight)
 {
@@ -291,14 +324,20 @@ static void GLI_fn_vCopyTextureLevel(GLI_tdstTexture *p_stTexture, IDirect3DText
 /* Portage : texture remplaçante d'un pack (docs/packs.md). Après l'envoi de l'image d'origine, si le dossier des
  * données contient « remplacements\tex32\<chemin de la texture>.gf », cette image (même dessin, plus grande, avec
  * ses réductions) remplace la texture Direct3D. Les dimensions gardées par le moteur (lWidth, lRealWidth…) restent
- * celles d'origine : seule l'image échantillonnée change. Réglage et bilan : port/glue/r3_texpack.c. */
+ * celles d'origine : seule l'image échantillonnée change. Réglage et bilan : port/glue/r3_texpack.c.
+ * EN: Port: replacement texture from a pack (docs/packs.md). After the original image is sent, if the data
+ * folder contains "remplacements\tex32\<chemin de la texture>.gf", this image (same drawing, larger, with
+ * its reductions) replaces the Direct3D texture. The dimensions kept by the engine (lWidth, lRealWidth…) stay
+ * the original ones: only the sampled image changes. Setting and summary: port/glue/r3_texpack.c. */
 int R3TEX_bPackEnabled(void);
 void R3TEX_vCount(const char *szName, ubiU32 ulOldW, ubiU32 ulOldH, ubiU32 ulNewW, ubiU32 ulNewH, ubiU32 ulBytes,
                   const char *szSkipped);
 static void GLI_fn_ulGetPixelFormatForPack(ubiU32 ulFormat, ubiU32 *p_eFormat);
 
 /* Texture Direct3D faite d'une image GF (points dans l'ordre du grand fichier des textures), ulLevels niveaux ;
- * rend les octets copiés, 0 si échec (*p_szFailed : « format » ou « copie ») */
+ * rend les octets copiés, 0 si échec (*p_szFailed : « format » ou « copie »)
+ * EN: Direct3D texture made from a GF image (points in the order of the big textures file), ulLevels levels;
+ * returns the bytes copied, 0 if failure (*p_szFailed: "format" or "copie") */
 static ubiU32 GLI_fn_ulTextureFromPicture(FIL_tdstPictureDesc_ *p_stPicture, ubiU32 ulLevels,
                                           IDirect3DTexture8 **p_p_stNew, const char **p_szFailed)
 {
@@ -335,7 +374,11 @@ static ubiU32 GLI_fn_ulTextureFromPicture(FIL_tdstPictureDesc_ *p_stPicture, ubi
 /* Portage, TexturesAlpha32 (port/glue/r3_texpack.c) : en 16 bits, une texture A4R4G4B4 dont l'image 32 bits a un
  * dégradé de transparence (au moins 10 % de points ni transparents ni opaques : brumes, fumées, ombres) est lue dans
  * tex32.cnt ; ses 16 niveaux d'alpha marquaient ses bords (sprites de brume qui suivent la caméra). Même taille,
- * mêmes réductions que l'original. */
+ * mêmes réductions que l'original.
+ * EN: Port, TexturesAlpha32 (port/glue/r3_texpack.c): in 16 bits, an A4R4G4B4 texture whose 32-bit image has a
+ * transparency gradient (at least 10% of points neither transparent nor opaque: mists, smoke, shadows) is read
+ * from tex32.cnt; its 16 alpha levels marked its edges (mist sprites that follow the camera). Same size,
+ * same reductions as the original. */
 int R3TEX_bAlpha32Enabled(void);
 void R3TEX_vCountAlpha32(const char *szName, ubiU32 ulW, ubiU32 ulH, ubiU32 ulBytes);
 extern ubiU8 GAM_g_ucTexturesBitDepth;
@@ -360,7 +403,7 @@ static void GLI_fn_vAlpha32(GLI_tdstTexture *p_stTexture, IDirect3DTexture8 **p_
     IDirect3DTexture8_GetLevelDesc(*p_p_stD3DTexture, 0, &stDesc);
     if (stDesc.eFormat != D3DFMT_A4R4G4B4)
         return;
-    if (!bOpened) {   /* « …BIN\tex16.cnt » → « …BIN\tex32.cnt » */
+    if (!bOpened) {   /* « …BIN\tex16.cnt » → « …BIN\tex32.cnt » | EN: "…BIN\tex16.cnt" → "…BIN\tex32.cnt" */
         char szPath[1100], *p_cTex;
         bOpened = 1;
         snprintf(szPath, sizeof szPath, "%s", GAM_fn_p_szGetFullPathTexturesCntNameUsed());
@@ -384,7 +427,8 @@ static void GLI_fn_vAlpha32(GLI_tdstTexture *p_stTexture, IDirect3DTexture8 **p_
         FIL_fn_vFreePicture(&stPicture);
         return;
     }
-    /* alpha : premier octet du point dans l'ordre du grand fichier (A, R, G, B) */
+    /* alpha : premier octet du point dans l'ordre du grand fichier (A, R, G, B)
+     * EN: alpha: first byte of the point in the big file's order (A, R, G, B) */
     ulNb = stPicture.ulWidth * stPicture.ulHeight;
     for (ulP = 0; ulP < ulNb; ulP++) {
         ubiU8 ucA = stPicture.p_ucData[4 * ulP];
@@ -429,7 +473,9 @@ static void GLI_fn_vReplaceFromPack(GLI_tdstTexture *p_stTexture, IDirect3DTextu
     if (stPicture.ucBytesPerPixel == 0)
         return;
     /* le lecteur de fichiers range les plans du GF du premier octet au dernier, celui du grand fichier des textures
-     * (FIL_fn_vLoadGFFromConcatFileWithoutInvertPicture) du dernier au premier : ordre de ce dernier rétabli */
+     * (FIL_fn_vLoadGFFromConcatFileWithoutInvertPicture) du dernier au premier : ordre de ce dernier rétabli
+     * EN: the file reader stores the GF planes from the first byte to the last, that of the big textures file
+     * (FIL_fn_vLoadGFFromConcatFileWithoutInvertPicture) from the last to the first: order of the latter restored */
     if (stPicture.ucBytesPerPixel >= 2 && stPicture.ucBytesPerPixel <= 4) {
         ubiU32 ulNb = FIL_fn_ulComputeSizeOfData(&stPicture), ulBpp2 = stPicture.ucBytesPerPixel, ulP;
         ubiU8 *p_ucPixel = stPicture.p_ucData;
@@ -446,12 +492,13 @@ static void GLI_fn_vReplaceFromPack(GLI_tdstTexture *p_stTexture, IDirect3DTextu
             }
         }
     }
-    /* même taille : rien à gagner (textures que le pack ajoute aux archives, déjà chargées telles quelles) */
+    /* même taille : rien à gagner (textures que le pack ajoute aux archives, déjà chargées telles quelles)
+     * EN: same size: nothing to gain (textures the pack adds to the archives, already loaded as is) */
     if (stPicture.ulWidth == (ubiU32)p_stTexture->lRealWidth && stPicture.ulHeight == (ubiU32)p_stTexture->lRealHeight) {
         FIL_fn_vFreePicture(&stPicture);
         return;
     }
-    /* même proportion, plus grande */
+    /* même proportion, plus grande | EN: same proportion, larger */
     if (stPicture.ulWidth * (ubiU32)p_stTexture->lRealHeight != stPicture.ulHeight * (ubiU32)p_stTexture->lRealWidth
         || stPicture.ulWidth < (ubiU32)p_stTexture->lRealWidth) {
         R3TEX_vCount(p_stTexture->a128_cFileName, p_stTexture->lRealWidth, p_stTexture->lRealHeight,
@@ -459,7 +506,8 @@ static void GLI_fn_vReplaceFromPack(GLI_tdstTexture *p_stTexture, IDirect3DTextu
         FIL_fn_vFreePicture(&stPicture);
         return;
     }
-    /* réductions : aucune si l'original n'en a pas (même filtrage), sinon celles de l'image du pack */
+    /* réductions : aucune si l'original n'en a pas (même filtrage), sinon celles de l'image du pack
+     * EN: reductions: none if the original has none (same filtering), otherwise those of the pack image */
     ulLevels = p_stTexture->lNumberOfLod <= 1 ? 1 : (stPicture.ucNbLevels != 0 ? stPicture.ucNbLevels : 1);
     ulBytes = GLI_fn_ulTextureFromPicture(&stPicture, ulLevels, &p_stNew, &szFailed);
     if (ulBytes == 0) {
@@ -473,7 +521,8 @@ static void GLI_fn_vReplaceFromPack(GLI_tdstTexture *p_stTexture, IDirect3DTextu
     }
     FIL_fn_vFreePicture(&stPicture);
 }
-void R3D_vTagTexture(void *p_vTexture, const char *szName);   /* port/glue/d3d8.c : nom pour les effets (glow) */
+void R3D_vTagTexture(void *p_vTexture, const char *szName);   /* port/glue/d3d8.c : nom pour les effets (glow)
+                                                               * EN: port/glue/d3d8.c: name for the effects (glow) */
 #define GLI_M_vReplaceFromPack(p_stTexture)                                                                        \
     (GLI_fn_vAlpha32((p_stTexture), &GLI_M_p_stDX8Texture(p_stTexture)),                                          \
      GLI_fn_vReplaceFromPack((p_stTexture), &GLI_M_p_stDX8Texture(p_stTexture)),                                  \
@@ -486,7 +535,9 @@ void R3TEX_vReport(void);
 #endif
 
 /* 0xfd4c0 : envoie au pilote les textures du canal ucChannel : image chargée, texture Direct3D créée (format choisi
- * d'après l'image), niveaux copiés ; drapeau « création de tampon » de *p_ucBufferFlags effacé après chaque case */
+ * d'après l'image), niveaux copiés ; drapeau « création de tampon » de *p_ucBufferFlags effacé après chaque case
+ * EN: send the textures of channel ucChannel to the driver: image loaded, Direct3D texture created (format chosen
+ * according to the image), levels copied; "buffer creation" flag of *p_ucBufferFlags cleared after each slot */
 void GLI_DRV_vDownLoadTexturesInChannel(ubiU8 ucChannel, ubiS32 lUnused1, ubiS32 lUnused2, ubiS32 lParam,
                                         ubiU8 *p_ucBufferFlags)
 {
@@ -533,7 +584,10 @@ void GLI_DRV_vDownLoadTexturesInChannel(ubiU8 ucChannel, ubiS32 lUnused1, ubiS32
 
 /* 0xfd8e0 : envoie au pilote toutes les textures chargées (comme GLI_DRV_vDownLoadTexturesInChannel, sans section
  * critique), puis passe à l'opérateur 8 le premier étage des matériaux visuels à un étage au plus dont la texture a
- * un alpha sur 1 bit (opérateur 3) */
+ * un alpha sur 1 bit (opérateur 3)
+ * EN: send all loaded textures to the driver (like GLI_DRV_vDownLoadTexturesInChannel, without critical
+ * section), then switch to operator 8 the first stage of visual materials with at most one stage whose texture
+ * has a 1-bit alpha (operator 3) */
 void GLI_DRV_vDownLoadTextures(ubiS32 lUnused1, ubiS32 lUnused2, ubiS32 lParam)
 {
     ubiS32 lNextStep = (ubiS32)GLI_g_ulTextReadUnknown / GLI_C_lProgressSteps;

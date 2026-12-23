@@ -1,6 +1,9 @@
 /*
  * closest_v7.c — recherche du perso le plus proche selon un critère, dans un secteur (fn_hGetClosestPersoInSector,
  * code+0x48820 ; appelée par fn_p_stCode4PersoLePlusProche, functions8.c). Vague 7, lot mec_geo.
+ * EN: closest_v7.c — search for the closest character according to a criterion, in a sector
+ * (fn_hGetClosestPersoInSector, code+0x48820; called by fn_p_stCode4PersoLePlusProche, functions8.c). Wave 7,
+ * mec_geo batch.
  */
 #include "ai_fn1.h"
 #include "../platform/r3_port.h"
@@ -11,26 +14,34 @@ extern HIE_tdstSuperObject *AI_g_hCharacterMaskedForResearch;
 
 void MAT_fn_vApplyOnVertex(MTH3D_tdstVector *p_stDst, MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stSrc);
 
-#define AI_C_xClosestEpsilon 9.999999717180685e-10f /* borne nulle à 1e-9 près : pas de borne */
-#define AI_C_xClosestMinCos 0.5f                    /* cône de 60° autour de la direction (158 à 165) */
+#define AI_C_xClosestEpsilon 9.999999717180685e-10f /* borne nulle à 1e-9 près : pas de borne
+                                                     * EN: bound zero to within 1e-9: no bound */
+#define AI_C_xClosestMinCos 0.5f                    /* cône de 60° autour de la direction (158 à 165)
+                                                     * EN: 60° cone around the direction (158 to 165) */
 #define AI_C_xClosestOne 1.0f
 #define AI_C_xClosestZero 0.0f
-#define AI_C_ucMiscFlagNotSearchable 0x01           /* ucMiscFlags bit 0 : perso exclu des recherches (supposé) */
+#define AI_C_ucMiscFlagNotSearchable 0x01           /* ucMiscFlags bit 0 : perso exclu des recherches (supposé)
+                                                     * EN: ucMiscFlags bit 0: character excluded from searches
+                                                     * (assumed) */
 
-/* Critères (eFuncId) */
-#define AI_C_eClosestDistanceFirst 154              /* 154, 155 : distance seule */
+/* Critères (eFuncId) | EN: Criteria (eFuncId) */
+#define AI_C_eClosestDistanceFirst 154              /* 154, 155 : distance seule | EN: 154, 155: distance only */
 #define AI_C_eClosestDistanceLast 155
-#define AI_C_eClosestConeFirst 158                  /* 158 à 165 : dans un cône autour de la direction */
+#define AI_C_eClosestConeFirst 158                  /* 158 à 165 : dans un cône autour de la direction
+                                                     * EN: 158 to 165: in a cone around the direction */
 #define AI_C_eClosestConeLast 165
-#define AI_C_eClosestBitsTableFirst 155             /* table des critères qui testent les bits 32 à 63 */
+#define AI_C_eClosestBitsTableFirst 155             /* table des critères qui testent les bits 32 à 63
+                                                     * EN: table of the criteria that test bits 32 to 63 */
 #define AI_C_lClosestBitsTableSize 16
 
-/* Critères qui testent ulAICustomBits plutôt que ulCustomBits (table de saut de l'original, 155 à 170) */
+/* Critères qui testent ulAICustomBits plutôt que ulCustomBits (table de saut de l'original, 155 à 170)
+ * EN: Criteria that test ulAICustomBits rather than ulCustomBits (original's jump table, 155 to 170) */
 static const ubiU8 AI_a_ucClosestUsesAIBits[AI_C_lClosestBitsTableSize] = {
     1, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, /* 155, 159, 161, 163, 165, 168, 170 */
 };
 
-/* Distance acceptée par les bornes AI_g_xDistanceActMin/Max (borne presque nulle : absente) */
+/* Distance acceptée par les bornes AI_g_xDistanceActMin/Max (borne presque nulle : absente)
+ * EN: Distance accepted by the bounds AI_g_xDistanceActMin/Max (bound nearly zero: absent) */
 static ACP_tdxBool AI_fn_bInDistanceRange(MTH_tdxReal xDistance)
 {
     MTH_tdxReal xMin = AI_g_xDistanceActMin, xMax;
@@ -43,7 +54,7 @@ static ACP_tdxBool AI_fn_bInDistanceRange(MTH_tdxReal xDistance)
     return 1;
 }
 
-/* Inverse avec plancher : x / max(v, 1) (v < 1 : 1) */
+/* Inverse avec plancher : x / max(v, 1) (v < 1 : 1) | EN: Inverse with floor: x / max(v, 1) (v < 1: 1) */
 static MTH_tdxReal AI_fn_xDivAtLeastOne(MTH_tdxReal x, MTH_tdxReal v)
 {
     if (v < AI_C_xClosestOne)
@@ -57,7 +68,15 @@ static MTH_tdxReal AI_fn_xDivAtLeastOne(MTH_tdxReal x, MTH_tdxReal v)
  * autres : dans les cônes horizontal (xCosA) et vertical (xCosB) devant le perso (repère p_stInvRotation), le plus
  * grand score xA/|x| + xB/|xy| + xC/|xyz| (dénominateurs au moins 1). Distances bornées par AI_g_xDistanceActMin/Max.
  * *p_xBestValue (distance) ou *p_xBestValue2 (score) est mis à jour ; rend le meilleur (hBest s'il n'y en a pas de
- * nouveau). uwUseCone n'est pas lu. */
+ * nouveau). uwUseCone n'est pas lu.
+ *
+ * EN: among the characters of sector hSector (except hPerso and the hidden character; of family p_stFamilyList if
+ * given; not excluded from searches; having all the bits of ulParam), keeps the best according to eFuncId:
+ * 154, 155: the closest to p_stPosition; 158 to 165: the closest in the 60° cone around p_stSight;
+ * others: in the horizontal (xCosA) and vertical (xCosB) cones in front of the character (frame p_stInvRotation),
+ * the highest score xA/|x| + xB/|xy| + xC/|xyz| (denominators at least 1). Distances bounded by
+ * AI_g_xDistanceActMin/Max. *p_xBestValue (distance) or *p_xBestValue2 (score) is updated; returns the best
+ * (hBest if there is no new one). uwUseCone is not read. */
 HIE_tdstSuperObject *fn_hGetClosestPersoInSector(HIE_tdstSuperObject *hBest, MTH_tdxReal *p_xBestValue,
                                                  MTH_tdxReal *p_xBestValue2, HIE_tdstSuperObject *hPerso,
                                                  MTH3D_tdstVector *p_stPosition, MTH3D_tdstVector *p_stSight,
@@ -113,7 +132,8 @@ HIE_tdstSuperObject *fn_hGetClosestPersoInSector(HIE_tdstSuperObject *hBest, MTH
             *p_xBestValue = xDistance;
             hBest = hCharacter;
         } else if (bCone) {
-            /* direction normée vers le perso, dans le cône de 60° autour de p_stSight */
+            /* direction normée vers le perso, dans le cône de 60° autour de p_stSight
+             * EN: normalized direction toward the character, in the 60° cone around p_stSight */
             xDY = p_stPosition->xY - stPos.xY;
             xDX = p_stPosition->xX - stPos.xX;
             xDZ = p_stPosition->xZ - stPos.xZ;
@@ -124,7 +144,9 @@ HIE_tdstSuperObject *fn_hGetClosestPersoInSector(HIE_tdstSuperObject *hBest, MTH
             if (!(R3_FMA(p_stSight->xZ, stPos.xZ, R3_FMA(p_stSight->xX, stPos.xX, p_stSight->xY * stPos.xY))
                   > AI_C_xClosestMinCos))
                 continue;
-            /* sic : distance entre la direction normée et la position (et non entre les deux persos) */
+            /* sic : distance entre la direction normée et la position (et non entre les deux persos)
+             * EN: sic: distance between the normalized direction and the position (and not between the two
+             * characters) */
             xDY = stPos.xY - p_stPosition->xY;
             xDX = stPos.xX - p_stPosition->xX;
             xDZ = stPos.xZ - p_stPosition->xZ;
@@ -134,7 +156,8 @@ HIE_tdstSuperObject *fn_hGetClosestPersoInSector(HIE_tdstSuperObject *hBest, MTH
             *p_xBestValue = xDistance;
             hBest = hCharacter;
         } else {
-            /* position dans le repère du perso : devant lui selon -Y */
+            /* position dans le repère du perso : devant lui selon -Y
+             * EN: position in the frame of the character: in front of it along -Y */
             MAT_fn_vApplyOnVertex(&stLocal, p_stInvRotation, &stPos);
             xHoriz = (MTH_tdxReal)sqrt(
                 (double)(AI_C_xClosestZero * AI_C_xClosestZero + (stLocal.xX * stLocal.xX + stLocal.xY * stLocal.xY)));

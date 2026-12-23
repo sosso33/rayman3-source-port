@@ -1,10 +1,13 @@
 /*
  * game_loop.c — boucles du jeu : initialisation d'une partie (niveau de départ ou suivant).
+ * EN: game_loop.c — game loops: initialization of a game (start level or next one).
  */
 #include "ai_engine.h"
 
-#define C_uwInitWhenNewGame 1                 /* SAI_fn_bInitAllWhen : nouvelle partie (supposé) */
-#define C_ucEngineModeInitLevel 5             /* mode pendant l'initialisation du niveau (supposé) */
+#define C_uwInitWhenNewGame 1                 /* SAI_fn_bInitAllWhen : nouvelle partie (supposé)
+                                               * EN: SAI_fn_bInitAllWhen: new game (assumed) */
+#define C_ucEngineModeInitLevel 5             /* mode pendant l'initialisation du niveau (supposé)
+                                               * EN: mode during level initialization (assumed) */
 
 void fn_vReinitEngineClock(void);
 void GAM_fn_vSetEngineInLevelMode(void);
@@ -18,7 +21,9 @@ void TFMT_vInitTextAfficheStructure(void);
 void GAM_MultiVP_fn_vInitMultiPlayerMode(void);
 
 /* 0x1a4c20 — début de partie : moteur en mode niveau, horloge remise à zéro, niveau suivant (ou premier niveau),
- * objets et sauvegarde initialisés, niveau initialisé (mode du moteur rétabli ensuite) */
+ * objets et sauvegarde initialisés, niveau initialisé (mode du moteur rétabli ensuite)
+ * EN: start of a game: engine in level mode, clock reset, next level (or first level),
+ * objects and save initialized, level initialized (engine mode restored afterwards) */
 void fn_vInitGameLoop(void)
 {
     ubiU8 eMode = GAM_g_stEngineStructure.eEngineMode;
@@ -42,20 +47,24 @@ void fn_vInitGameLoop(void)
     GAM_MultiVP_fn_vInitMultiPlayerMode();
 }
 
-/* ---- Nom du niveau ---- */
+/* ---- Nom du niveau ---- | EN: ---- Level name ---- */
 
 #include "../platform/r3_port.h"
 
-#define C_cSubMapSeparator '$'                /* « niveau$carte$sous-carte » (supposé) */
+#define C_cSubMapSeparator '$'                /* « niveau$carte$sous-carte » (supposé)
+                                               * EN: "level$map$submap" (assumed) */
 #define C_uwErmErrorBadSubMapNumber 24        /* (supposé) */
 
 extern char GAM_g_szSaveLevelName[];
 
 /* Nombre écrit après un « $ ». sic : le contrôle du caractère (chiffre, « + » ou « - » attendus) ne peut jamais
- * signaler d'erreur dans l'original (comparaisons inversées : « < '0' et > '9' ») ; il est reproduit tel quel. */
+ * signaler d'erreur dans l'original (comparaisons inversées : « < '0' et > '9' ») ; il est reproduit tel quel.
+ * EN: Number written after a "$". sic: the character check (digit, "+" or "-" expected) can never
+ * report an error in the original (inverted comparisons: "< '0' and > '9'"); it is reproduced as is. */
 static ubiU32 fn_ulReadSubMapNumber(char *szNumber)
 {
-    volatile signed char cFirst = (signed char)*szNumber; /* volatile : le test, toujours faux, reste écrit */
+    volatile signed char cFirst = (signed char)*szNumber; /* volatile : le test, toujours faux, reste écrit
+                                                           * EN: volatile: the test, always false, stays written */
 
     if (cFirst < '0' && cFirst > '9' && cFirst != '+' && cFirst != '-') {
         Erm_fn_ClearLastError(0);
@@ -67,7 +76,10 @@ static ubiU32 fn_ulReadSubMapNumber(char *szNumber)
 
 /* 0x197c60 — nom du niveau courant ; « niveau$a$b » donne lSubMapNumber = (a << 16) + (b & 0xffff) (a n'est lu
  * que si lSubMapNumber était déjà non nul), sans « $ » lSubMapNumber = 0. Le nom est aussi mémorisé pour la
- * sauvegarde. */
+ * sauvegarde.
+ * EN: name of the current level; "level$a$b" gives lSubMapNumber = (a << 16) + (b & 0xffff) (a is only
+ * read if lSubMapNumber was already nonzero), without "$" lSubMapNumber = 0. The name is also remembered for the
+ * save. */
 void fn_vSetLevelName(char *szName)
 {
     char *p_cSeparator;

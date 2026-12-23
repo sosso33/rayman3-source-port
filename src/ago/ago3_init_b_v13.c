@@ -9,13 +9,25 @@
  * une adresse de fonction par le nom de base de l'original. Ils rendent this comme l'original.
  *
  * Toutes les méthodes Init commencent par poser les champs de la base AGO3_Part (AGO3_fn_vInitBase).
+ *
+ * EN: ago3_init_b_v13.c — AGO3, wave 13 (batch ago3_b): Init methods of the AGO3 C++ classes (called by
+ * AGO3_vAddPart after the inline construction of the object), constructors and destructor of array elements, and
+ * SetSizes of the digit counter. Globals: src/ago/globals.tsv.
+ *
+ * C names: Init and SetSizes methods under a readable name (AGO3_<Class>_vInit, this: void * as first parameter,
+ * like batch ago3_a; prototypes in ago.h, called under this name by AGO3_vAddPart, ago_v12.c). The constructors
+ * and destructor keep the mangled name: AGO3_vAddPart passes their address to __construct_array, and the bench
+ * links a function address by the original's base name. They return this like the original.
+ *
+ * All Init methods start by setting the fields of the AGO3_Part base (AGO3_fn_vInitBase).
  */
 #include "ago.h"
 #include "../platform/r3_port.h"
 
-/* ---- fonctions d'autres modules ---- */
+/* ---- fonctions d'autres modules ---- | EN: ---- functions of other modules ---- */
 ubiS16 GLI_xGetMaterialTextureScrollingCoef(AGO_tdstMaterial_ *p_stMat, ubiS32 lStage, ubiS32 *p_lMode,
-                                            MTH_tdxReal *p_xU, MTH_tdxReal *p_xV); /* gli.h (non inclus : conflits) */
+                                            MTH_tdxReal *p_xU, MTH_tdxReal *p_xV); /* gli.h (non inclus : conflits)
+                                                                                    * EN: gli.h (not included: conflicts) */
 void GLI_fn_vApplyAddColorToMaterial(AGO_tdstMaterial_ *p_stMat);
 void AGO_Define_OrthogonalVectors(MTH3D_tdstVector *p_stAxis, MTH3D_tdstVector *p_stOrtho1,
                                   MTH3D_tdstVector *p_stOrtho2);
@@ -29,7 +41,9 @@ extern MTH_tdxReal AGO_g_a2_xIconUV2[3];
 extern MTH_tdxReal AGO_g_xFrameParam;
 
 /* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
- * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature. */
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature.
+ * EN: Float -> unsigned integer conversion of the CodeWarrior library (__cvt_fp2unsigned, sub_28FD20):
+ * negative -> 0, >= 2^32 or NaN -> 0xFFFFFFFF, otherwise truncation. */
 static ubiU32 AGO3_fn_ulFloatToU32(double dValue)
 {
     if (dValue < 0.0)
@@ -41,7 +55,8 @@ static ubiU32 AGO3_fn_ulFloatToU32(double dValue)
     return (ubiU32)R3_FloatToS32(dValue - 2147483648.0) + 0x80000000u;
 }
 
-/* Champs de la base AGO3_Part posés au début de chaque Init */
+/* Champs de la base AGO3_Part posés au début de chaque Init
+ * EN: Fields of the AGO3_Part base set at the start of each Init */
 static void AGO3_fn_vInitBase(AGO3_tdstObject *p_stObject, MTH3D_tdstVector *p_stPos, AGO_tdstMaterial_ *p_stMaterial)
 {
     p_stObject->bDead = 0;
@@ -53,30 +68,35 @@ static void AGO3_fn_vInitBase(AGO3_tdstObject *p_stObject, MTH3D_tdstVector *p_s
     p_stObject->xBirthTime = GLI_g_xCurrentTime;
 }
 
-/* Réel tiré au hasard : xMin + xRange × rand() / 32767 */
+/* Réel tiré au hasard : xMin + xRange × rand() / 32767 | EN: Float drawn at random: xMin + xRange × rand() / 32767 */
 #define AGO3_C_xRandMax 32767.0f
 static MTH_tdxReal AGO3_fn_xRandom(MTH_tdxReal xMin, MTH_tdxReal xRange)
 {
     return xMin + xRange * (MTH_tdxReal)rand() / AGO3_C_xRandMax;
 }
 
-/* Longueur d'un vecteur (ordre des opérations de l'original : z² + (x² + y²)) */
+/* Longueur d'un vecteur (ordre des opérations de l'original : z² + (x² + y²))
+ * EN: Length of a vector (order of operations of the original: z² + (x² + y²)) */
 static MTH_tdxReal AGO3_fn_xNorm(MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xZ)
 {
     return (MTH_tdxReal)sqrt(R3_FMA(xZ, xZ, R3_FMA(xX, xX, xY * xY)));
 }
 
-/* ==== Éléments des tableaux construits par __construct_array ============================================ */
+/* ==== Éléments des tableaux construits par __construct_array ============================================
+ * EN: ==== Elements of the arrays built by __construct_array ================================================== */
 
-#define AGO3_C_ulNbSpriteSides 2              /* deux C_Vector par sprite de fumée */
+#define AGO3_C_ulNbSpriteSides 2              /* deux C_Vector par sprite de fumée
+                                               * EN: two C_Vector per smoke sprite */
 
-/* 0x24270 __ct__23AGO3Smoke_InternalData_Fv : constructeur (vide) des éléments d'AGO3_Smoke. Rend this. */
+/* 0x24270 __ct__23AGO3Smoke_InternalData_Fv : constructeur (vide) des éléments d'AGO3_Smoke. Rend this.
+ * EN: __ct__23AGO3Smoke_InternalData_Fv: (empty) constructor of AGO3_Smoke's elements. Returns this. */
 void *__ct__23AGO3Smoke_InternalData_Fv(void *p_vThis)
 {
     return p_vThis;
 }
 
-/* 0x24350 __ct__18AGO3_FS_SpriteDataFv : construit les deux C_Vector du sprite. Rend this. */
+/* 0x24350 __ct__18AGO3_FS_SpriteDataFv : construit les deux C_Vector du sprite. Rend this.
+ * EN: __ct__18AGO3_FS_SpriteDataFv: constructs the two C_Vector of the sprite. Returns this. */
 void *__ct__18AGO3_FS_SpriteDataFv(void *p_vThis)
 {
     AGO3_tdstFSSpriteData *p_stThis = (AGO3_tdstFSSpriteData *)p_vThis;
@@ -86,7 +106,8 @@ void *__ct__18AGO3_FS_SpriteDataFv(void *p_vThis)
     return p_stThis;
 }
 
-/* 0x244a0 __ct__19AGO3_TFS_SpriteDataFv : construit les deux C_Vector du sprite. Rend this. */
+/* 0x244a0 __ct__19AGO3_TFS_SpriteDataFv : construit les deux C_Vector du sprite. Rend this.
+ * EN: __ct__19AGO3_TFS_SpriteDataFv: constructs the two C_Vector of the sprite. Returns this. */
 void *__ct__19AGO3_TFS_SpriteDataFv(void *p_vThis)
 {
     AGO3_tdstTFSSpriteData *p_stThis = (AGO3_tdstTFSSpriteData *)p_vThis;
@@ -96,7 +117,8 @@ void *__ct__19AGO3_TFS_SpriteDataFv(void *p_vThis)
     return p_stThis;
 }
 
-/* 0x24400 __dt__19AGO3_TFS_SpriteDataFv : détruit les deux C_Vector ; libère le sprite si wFlags > 0. Rend this. */
+/* 0x24400 __dt__19AGO3_TFS_SpriteDataFv : détruit les deux C_Vector ; libère le sprite si wFlags > 0. Rend this.
+ * EN: __dt__19AGO3_TFS_SpriteDataFv: destroys the two C_Vector; frees the sprite if wFlags > 0. Returns this. */
 void *__dt__19AGO3_TFS_SpriteDataFv(void *p_vThis, ubiS16 wFlags)
 {
     AGO3_tdstTFSSpriteData *p_stThis = (AGO3_tdstTFSSpriteData *)p_vThis;
@@ -110,17 +132,20 @@ void *__dt__19AGO3_TFS_SpriteDataFv(void *p_vThis, ubiS16 wFlags)
     return p_stThis;
 }
 
-/* ==== Effets simples ===================================================================================== */
+/* ==== Effets simples =====================================================================================
+ * EN: ==== Simple effects ===================================================================================== */
 
 #define AGO3_C_xDegToRad 0.0174532924f        /* π / 180 */
 #define AGO3_C_xAlphaMax 255.0f
 
-/* AGO3_OrientedTarget (100 octets) */
+/* AGO3_OrientedTarget (100 octets) | EN: AGO3_OrientedTarget (100 bytes) */
 typedef struct AGO3_tdstOrientedTarget {
     AGO3_tdstObject stPart;
-    MTH3D_tdstVector stDirection;             /* +0x20 second vecteur reçu */
+    MTH3D_tdstVector stDirection;             /* +0x20 second vecteur reçu | EN: +0x20 second vector received */
     MTH_tdxReal xAngle;                       /* +0x2c 30° à la construction ; AGO_g_xUnknown28cb4 degrés si les
-                                                 UV d'icône sont imposées */
+                                                 UV d'icône sont imposées
+                                                 EN: +0x2c 30° at construction; AGO_g_xUnknown28cb4 degrees if the
+                                                 icon UVs are imposed */
     MTH_tdxReal xSize;                        /* +0x30 */
     ubiU8 aUnknown34[0x64 - 0x34];
 } AGO3_tdstOrientedTarget;
@@ -140,13 +165,13 @@ void AGO3_OrientedTarget_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_
         p_stThis->xAngle = AGO3_C_xDegToRad * AGO_g_xUnknown28cb4;
 }
 
-/* AGO3_SpriteZoom (56 octets) */
+/* AGO3_SpriteZoom (56 octets) | EN: AGO3_SpriteZoom (56 bytes) */
 typedef struct AGO3_tdstSpriteZoom {
     AGO3_tdstObject stPart;
-    MTH3D_tdstVector stParam;                 /* +0x20 second vecteur reçu */
+    MTH3D_tdstVector stParam;                 /* +0x20 second vecteur reçu | EN: +0x20 second vector received */
     MTH_tdxReal xUnknown2c;                   /* +0x2c 0 */
     MTH_tdxReal xUnknown30;                   /* +0x30 1 */
-    MTH_tdxReal xUnknown34;                   /* +0x34 X du second vecteur */
+    MTH_tdxReal xUnknown34;                   /* +0x34 X du second vecteur | EN: +0x34 X of the second vector */
 } AGO3_tdstSpriteZoom;
 
 /* 0x2c610 Init__15AGO3_SpriteZoomFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f */
@@ -168,19 +193,24 @@ void AGO3_SpriteZoom_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdst
     p_stThis->xUnknown30 = 1.0f;
 }
 
-/* AGO3_SpriteDurationFade (72 octets) */
+/* AGO3_SpriteDurationFade (72 octets) | EN: AGO3_SpriteDurationFade (72 bytes) */
 typedef struct AGO3_tdstSpriteDurationFade {
     AGO3_tdstObject stPart;
-    MTH_tdxReal xParamX;                      /* +0x20 X du second vecteur */
-    MTH_tdxReal xEndTime;                     /* +0x24 Y du second vecteur + durée (supposé) */
-    MTH_tdxReal xDuration;                    /* +0x28 taille reçue (supposé : durée) */
-    MTH_tdxReal xFadeDuration;                /* +0x2c Z du second vecteur (supposé) */
+    MTH_tdxReal xParamX;                      /* +0x20 X du second vecteur | EN: +0x20 X of the second vector */
+    MTH_tdxReal xEndTime;                     /* +0x24 Y du second vecteur + durée (supposé)
+                                               * EN: +0x24 Y of the second vector + duration (assumed) */
+    MTH_tdxReal xDuration;                    /* +0x28 taille reçue (supposé : durée)
+                                               * EN: +0x28 size received (assumed: duration) */
+    MTH_tdxReal xFadeDuration;                /* +0x2c Z du second vecteur (supposé)
+                                               * EN: +0x2c Z of the second vector (assumed) */
     MTH_tdxReal xUnknown30;                   /* +0x30 0 */
     MTH_tdxReal xAlpha;                       /* +0x34 255 */
     ubiU8 aUnknown38[0x3c - 0x38];
     MTH_tdxReal xUnknown3c;                   /* +0x3c 0 */
-    MTH_tdxReal xAlphaPerSecond;              /* +0x40 255 / durée (non posé si la durée est nulle) */
-    MTH_tdxReal xFadePerSecond;               /* +0x44 255 / xFadeDuration (non posé si nulle) */
+    MTH_tdxReal xAlphaPerSecond;              /* +0x40 255 / durée (non posé si la durée est nulle)
+                                               * EN: +0x40 255 / duration (not set if the duration is zero) */
+    MTH_tdxReal xFadePerSecond;               /* +0x44 255 / xFadeDuration (non posé si nulle)
+                                               * EN: +0x44 255 / xFadeDuration (not set if zero) */
 } AGO3_tdstSpriteDurationFade;
 
 /* 0x2c860 Init__23AGO3_SpriteDurationFadeFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f */
@@ -203,15 +233,17 @@ void AGO3_SpriteDurationFade_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MT
     p_stThis->xAlpha = AGO3_C_xAlphaMax;
 }
 
-/* AGO3_Target (40 octets) */
+/* AGO3_Target (40 octets) | EN: AGO3_Target (40 bytes) */
 typedef struct AGO3_tdstTarget {
     AGO3_tdstObject stPart;
-    MTH_tdxReal xRadius;                      /* +0x20 taille × (k + 0,25 cos(3 t)) : pulsation (supposé) */
-    MTH_tdxReal xParamX;                      /* +0x24 X du second vecteur */
+    MTH_tdxReal xRadius;                      /* +0x20 taille × (k + 0,25 cos(3 t)) : pulsation (supposé)
+                                               * EN: +0x20 size × (k + 0.25 cos(3 t)): pulsation (assumed) */
+    MTH_tdxReal xParamX;                      /* +0x24 X du second vecteur | EN: +0x24 X of the second vector */
 } AGO3_tdstTarget;
 
-#define AGO3_C_xTargetDefaultFactor 0.75f     /* facteur sans Y du second vecteur */
-#define AGO3_C_xTargetFactorScale 0.01f       /* sinon Y en centièmes */
+#define AGO3_C_xTargetDefaultFactor 0.75f     /* facteur sans Y du second vecteur
+                                               * EN: factor without Y of the second vector */
+#define AGO3_C_xTargetFactorScale 0.01f       /* sinon Y en centièmes | EN: otherwise Y in hundredths */
 #define AGO3_C_xTargetPulseFreq 3.0f
 #define AGO3_C_xTargetPulseAmp 0.25f
 
@@ -233,17 +265,19 @@ void AGO3_Target_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVect
     p_stThis->xParamX = p_stPos2->xX;
 }
 
-/* AGO3_ScoreDisplay (60 octets) */
+/* AGO3_ScoreDisplay (60 octets) | EN: AGO3_ScoreDisplay (60 bytes) */
 typedef struct AGO3_tdstScoreDisplay {
     AGO3_tdstObject stPart;
-    MTH3D_tdstVector stParam;                 /* +0x20 second vecteur reçu */
+    MTH3D_tdstVector stParam;                 /* +0x20 second vecteur reçu | EN: +0x20 second vector received */
     MTH_tdxReal xUnknown2c;                   /* +0x2c 0 */
     MTH_tdxReal xAlpha;                       /* +0x30 255 */
     MTH_tdxReal xUnknown34;                   /* +0x34 0 */
-    ubiU32 ulValueIndex;                      /* +0x38 rang de la taille dans AGO3_a12_lScoreValues (0 si absente) */
+    ubiU32 ulValueIndex;                      /* +0x38 rang de la taille dans AGO3_a12_lScoreValues (0 si absente)
+                                               * EN: +0x38 rank of the size in AGO3_a12_lScoreValues (0 if absent) */
 } AGO3_tdstScoreDisplay;
 
-/* Valeurs affichables (code+0x295f48) : la taille reçue, convertie en entier, y est cherchée */
+/* Valeurs affichables (code+0x295f48) : la taille reçue, convertie en entier, y est cherchée
+ * EN: Displayable values (code+0x295f48): the received size, converted to integer, is searched for there */
 #define AGO3_C_ulNbScoreValues 12
 static const ubiS32 AGO3_a12_lScoreValues[AGO3_C_ulNbScoreValues] = {
     -1, 10, 30, 100, 250, 1500, -2, 20, 60, 200, 500, 3000,
@@ -278,20 +312,30 @@ void AGO3_ScoreDisplay_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_td
 
 typedef struct AGO3_tdstSnowEffect {
     AGO3_tdstObject stPart;
-    MTH3D_tdstVector stOrient;                /* +0x20 mode 4 : X, Y du point, Z du point en degrés -> radians */
-    AGO_tdstMaterial_ *p_stCustomMaterial;    /* +0x2c AGO_g_p_vCustomIconMaterial si les UV sont imposées */
-    MTH3D_tdstVector stDirection;             /* +0x30 second vecteur normé */
-    MTH3D_tdstVector stMove;                  /* +0x3c déplacement depuis le point précédent */
-    ubiU32 ulMode;                            /* +0x48 4, 0 (taille dans [-1, 1]) ou taille convertie */
+    MTH3D_tdstVector stOrient;                /* +0x20 mode 4 : X, Y du point, Z du point en degrés -> radians
+                                               * EN: +0x20 mode 4: X, Y of the point, Z of the point in degrees ->
+                                               * radians */
+    AGO_tdstMaterial_ *p_stCustomMaterial;    /* +0x2c AGO_g_p_vCustomIconMaterial si les UV sont imposées
+                                               * EN: +0x2c AGO_g_p_vCustomIconMaterial if the UVs are imposed */
+    MTH3D_tdstVector stDirection;             /* +0x30 second vecteur normé | EN: +0x30 second vector normalized */
+    MTH3D_tdstVector stMove;                  /* +0x3c déplacement depuis le point précédent
+                                               * EN: +0x3c displacement since the previous point */
+    ubiU32 ulMode;                            /* +0x48 4, 0 (taille dans [-1, 1]) ou taille convertie
+                                               * EN: +0x48 4, 0 (size in [-1, 1]) or converted size */
     ubiU8 aUnknown4c[0x50 - 0x4c];
-    MTH_tdxReal xUnknown50;                   /* +0x50 (-stOrient.xZ) × (-taille) en mode 0 */
+    MTH_tdxReal xUnknown50;                   /* +0x50 (-stOrient.xZ) × (-taille) en mode 0
+                                               * EN: +0x50 (-stOrient.xZ) × (-size) in mode 0 */
     ubiU8 aUnknown54[0x964 - 0x54];
-    MTH_tdxReal xSize;                        /* +0x964 taille reçue, puis son opposée en mode 0 */
-    MTH_tdxReal xSign;                        /* +0x968 mode 0 : -1 si -taille < 1, sinon 1 */
+    MTH_tdxReal xSize;                        /* +0x964 taille reçue, puis son opposée en mode 0
+                                               * EN: +0x964 size received, then its opposite in mode 0 */
+    MTH_tdxReal xSign;                        /* +0x968 mode 0 : -1 si -taille < 1, sinon 1
+                                               * EN: +0x968 mode 0: -1 if -size < 1, otherwise 1 */
     MTH3D_tdstVector stLastPosition;          /* +0x96c */
-    ubiU32 bFirstInit;                        /* +0x978 1 à la construction : pas de déplacement au premier Init */
+    ubiU32 bFirstInit;                        /* +0x978 1 à la construction : pas de déplacement au premier Init
+                                               * EN: +0x978 1 at construction: no displacement at the first Init */
     MTH_tdxReal xMoveLength;                  /* +0x97c */
-    MTH_tdxReal xPhase1;                      /* +0x980 } phases ramenées dans ]-1, 1] (supposé) */
+    MTH_tdxReal xPhase1;                      /* +0x980 } phases ramenées dans ]-1, 1] (supposé)
+                                               * EN: +0x980 } phases brought into ]-1, 1] (assumed) */
     MTH_tdxReal xPhase2;                      /* +0x984 } */
 } AGO3_tdstSnowEffect;
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
@@ -306,7 +350,8 @@ R3_CHECK_OFFSET(AGO3_tdstSnowEffect, xPhase2, 0x984);
 #define AGO3_C_x2Pi 6.28318548f
 #define AGO3_C_xDegrees 360.0f
 
-/* Phase ramenée sous 1 : retire sa partie entière quand elle dépasse 1 */
+/* Phase ramenée sous 1 : retire sa partie entière quand elle dépasse 1
+ * EN: Phase brought below 1: removes its integer part when it exceeds 1 */
 static void AGO3_fn_vWrapPhase(MTH_tdxReal *p_xPhase, MTH_tdxReal xValue)
 {
     if (xValue > 1.0f)
@@ -315,7 +360,10 @@ static void AGO3_fn_vWrapPhase(MTH_tdxReal *p_xPhase, MTH_tdxReal xValue)
 
 /* 0x27030 Init__25AGO3_Snowboard_SnowEffectFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f :
  * déplacement depuis le point précédent (sauf au premier Init), phases avancées selon la distance, direction
- * normée ; mode d'après la taille (4 : orientation donnée par le point ; [-1, 1] : mode 0 ; sinon taille entière). */
+ * normée ; mode d'après la taille (4 : orientation donnée par le point ; [-1, 1] : mode 0 ; sinon taille entière).
+ * EN: Init__25AGO3_Snowboard_SnowEffectFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f:
+ * displacement since the previous point (except at the first Init), phases advanced by the distance, direction
+ * normalized; mode from the size (4: orientation given by the point; [-1, 1]: mode 0; otherwise integer size). */
 void AGO3_SnowboardSnowEffect_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *p_stPos2,
                                     void *p_vMaterial, MTH_tdxReal xSize)
 {
@@ -386,35 +434,47 @@ void AGO3_SnowboardSnowEffect_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, M
 #define AGO3_C_ulScoreNbRows 2
 #define AGO3_C_ulScoreMaxDigits 5
 #define AGO3_C_ulScoreDigitBase 10
-#define AGO3_C_ulScoreRow1 1                  /* rangée à icône, qui apparaît et disparaît */
+#define AGO3_C_ulScoreRow1 1                  /* rangée à icône, qui apparaît et disparaît
+                                               * EN: row with icon, which appears and disappears */
 
-/* Objet C++ AGO3_DigitalScoreDisplay (92 octets ; voir aussi ago3_v11.c et la vue d'AGO3_vAddPart) */
+/* Objet C++ AGO3_DigitalScoreDisplay (92 octets ; voir aussi ago3_v11.c et la vue d'AGO3_vAddPart)
+ * EN: C++ object AGO3_DigitalScoreDisplay (92 bytes; see also ago3_v11.c and the view of AGO3_vAddPart) */
 typedef struct AGO3_tdstDigitalScore {
     AGO3_tdstObject stPart;
-    ubiU32 bReset;                            /* +0x20 1 à la construction : chiffres remis à zéro au premier Init */
+    ubiU32 bReset;                            /* +0x20 1 à la construction : chiffres remis à zéro au premier Init
+                                               * EN: +0x20 1 at construction: digits reset to zero at the first Init */
     ubiU32 ulUnknown24;                       /* +0x24 */
     MTH_tdxReal xUnknown28;                   /* +0x28 */
-    ubiU32 a5_ulAddDigits[AGO3_C_ulScoreMaxDigits]; /* +0x2c chiffres de la valeur ajoutée (unités d'abord) */
+    ubiU32 a5_ulAddDigits[AGO3_C_ulScoreMaxDigits]; /* +0x2c chiffres de la valeur ajoutée (unités d'abord)
+                                                     * EN: +0x2c digits of the added value (units first) */
     ubiU32 ulUnknown40;                       /* +0x40 */
     ubiU32 ulUnknown44;                       /* +0x44 */
     ubiU32 ulNbDigits;                        /* +0x48 (ago3_v11.c : fond dessiné à partir de 3) ; l'Init y range
-                                                 Z du second vecteur puis l'écrase (voir l'Init) */
+                                                 Z du second vecteur puis l'écrase (voir l'Init)
+                                                 EN: +0x48 (ago3_v11.c: background drawn from 3 up); the Init stores
+                                                 Z of the second vector there then overwrites it (see the Init) */
     MTH_tdxReal xRollFactor;                  /* +0x4c */
     MTH_tdxReal xRollHalfStep;                /* +0x50 */
-    MTH_tdxReal xRow1Direction;               /* +0x54 1 : la rangée 1 apparaît, -1 : elle disparaît (supposé) */
-    ubiU32 ulScoreIndex;                      /* +0x58 0 ou 1 : case de AGO3_g_stDigitalScore */
+    MTH_tdxReal xRow1Direction;               /* +0x54 1 : la rangée 1 apparaît, -1 : elle disparaît (supposé)
+                                               * EN: +0x54 1: row 1 appears, -1: it disappears (assumed) */
+    ubiU32 ulScoreIndex;                      /* +0x58 0 ou 1 : case de AGO3_g_stDigitalScore
+                                               * EN: +0x58 0 or 1: slot of AGO3_g_stDigitalScore */
 } AGO3_tdstDigitalScore;
 R3_CHECK_OFFSET(AGO3_tdstDigitalScore, ulNbDigits, 0x48);
 R3_CHECK_OFFSET(AGO3_tdstDigitalScore, ulScoreIndex, 0x58);
 
-/* Commandes passées dans X du second vecteur */
-#define AGO3_C_xScoreCmdReset 1.0f            /* chiffres remis à zéro */
-#define AGO3_C_xScoreCmdShow 0.0f             /* montrer (rangée 1 : apparition) */
-#define AGO3_C_xScoreCmdHide 2.0f             /* cacher */
-#define AGO3_C_xScoreCmdToggle 3.0f           /* bascule AGO3_g_ulScoreUnknown1694a0 */
-#define AGO3_C_xScoreCmdClear4 4.0f           /* AGO3_g_ulScoreUnknown1694a0 à 0 */
-#define AGO3_C_xScoreCmdNoAdd 5.0f            /* chiffres fixes remis à zéro au lieu d'ajouter (supposé) */
-#define AGO3_C_xScoreInstant -1.0f            /* AGO3_g_xScoreUnknown1693fc : changement immédiat de la rangée 1 */
+/* Commandes passées dans X du second vecteur | EN: Commands passed in X of the second vector */
+#define AGO3_C_xScoreCmdReset 1.0f            /* chiffres remis à zéro | EN: digits reset to zero */
+#define AGO3_C_xScoreCmdShow 0.0f             /* montrer (rangée 1 : apparition) | EN: show (row 1: appearance) */
+#define AGO3_C_xScoreCmdHide 2.0f             /* cacher | EN: hide */
+#define AGO3_C_xScoreCmdToggle 3.0f           /* bascule AGO3_g_ulScoreUnknown1694a0
+                                               * EN: toggles AGO3_g_ulScoreUnknown1694a0 */
+#define AGO3_C_xScoreCmdClear4 4.0f           /* AGO3_g_ulScoreUnknown1694a0 à 0
+                                               * EN: AGO3_g_ulScoreUnknown1694a0 to 0 */
+#define AGO3_C_xScoreCmdNoAdd 5.0f            /* chiffres fixes remis à zéro au lieu d'ajouter (supposé)
+                                               * EN: fixed digits reset to zero instead of adding (assumed) */
+#define AGO3_C_xScoreInstant -1.0f            /* AGO3_g_xScoreUnknown1693fc : changement immédiat de la rangée 1
+                                               * EN: AGO3_g_xScoreUnknown1693fc: immediate change of row 1 */
 
 #define AGO3_C_ulRow1Hidden 0
 #define AGO3_C_ulRow1Appearing 1
@@ -448,11 +508,14 @@ extern MTH_tdxReal AGO3_g_a4_xScoreIconSize[4];
 extern MTH_tdxReal AGO3_g_a2_a5_stScoreDigitPos[AGO3_C_ulScoreNbRows][AGO3_C_ulScoreMaxDigits][2];
 extern MTH_tdxReal AGO3_g_a2_stScoreDigitSize[AGO3_C_ulScoreNbRows][2];
 
-/* Pas de défilement selon que la rangée défile (code+0x296068) */
+/* Pas de défilement selon que la rangée défile (code+0x296068)
+ * EN: Scroll step depending on whether the row is scrolling (code+0x296068) */
 static const MTH_tdxReal AGO3_a2_xScoreRollStep[2] = { 0.0f, 0.0666666701f };
 
 /* Chiffres fixes, réels et AGO3_g_a2_a5_xScoreUnknown1693d0 de la rangée de l'objet remis à zéro (l'original relit
- * ulScoreIndex avant chaque écriture) */
+ * ulScoreIndex avant chaque écriture)
+ * EN: Fixed digits, floats and AGO3_g_a2_a5_xScoreUnknown1693d0 of the object's row reset to zero (the original
+ * rereads ulScoreIndex before each write) */
 static void AGO3_fn_vResetScoreRow(AGO3_tdstDigitalScore *p_stThis)
 {
     ubiU32 i;
@@ -464,7 +527,8 @@ static void AGO3_fn_vResetScoreRow(AGO3_tdstDigitalScore *p_stThis)
     }
 }
 
-/* Rangée 1 montrée (xDirection = 1, décalage de l'icône [3]) ou cachée (-1, décalage [1]) tout de suite */
+/* Rangée 1 montrée (xDirection = 1, décalage de l'icône [3]) ou cachée (-1, décalage [1]) tout de suite
+ * EN: Row 1 shown (xDirection = 1, icon offset [3]) or hidden (-1, offset [1]) right away */
 static void AGO3_fn_vSetRow1(AGO3_tdstDigitalScore *p_stThis, ubiU32 bVisible, ubiU32 ulState,
                              MTH_tdxReal xIconOffset, MTH_tdxReal xDirection)
 {
@@ -475,7 +539,7 @@ static void AGO3_fn_vSetRow1(AGO3_tdstDigitalScore *p_stThis, ubiU32 bVisible, u
     p_stThis->xRow1Direction = xDirection;
 }
 
-/* Chiffres de ulValue (unités d'abord) */
+/* Chiffres de ulValue (unités d'abord) | EN: Digits of ulValue (units first) */
 static void AGO3_fn_vSplitDigits(AGO3_tdstDigitalScore *p_stThis, ubiU32 ulValue)
 {
     ubiU32 i;
@@ -489,7 +553,11 @@ static void AGO3_fn_vSplitDigits(AGO3_tdstDigitalScore *p_stThis, ubiU32 ulValue
 /* 0x27fd0 Init__24AGO3_DigitalScoreDisplayFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f :
  * Z du point : taille des chiffres (SetSizes si elle change) ; Y du second vecteur : durée d'apparition de la
  * rangée 1 ; X : commande (AGO3_C_xScoreCmd…) ; la taille est la valeur ajoutée (ou retirée si négative) aux
- * chiffres fixes de la rangée de l'objet, avec retenue. */
+ * chiffres fixes de la rangée de l'objet, avec retenue.
+ * EN: Init__24AGO3_DigitalScoreDisplayFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f:
+ * Z of the point: digit size (SetSizes if it changes); Y of the second vector: appearance duration of
+ * row 1; X: command (AGO3_C_xScoreCmd…); the size is the value added (or removed if negative) to the
+ * fixed digits of the object's row, with carry. */
 void AGO3_DigitalScoreDisplay_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *p_stPos2,
                                     void *p_vMaterial, MTH_tdxReal xSize)
 {
@@ -513,7 +581,7 @@ void AGO3_DigitalScoreDisplay_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, M
         AGO3_g_a2_xScoreRowY[p_stThis->ulScoreIndex] = 0.0f;
     }
 
-    /* taille des chiffres */
+    /* taille des chiffres | EN: digit size */
     xValue = p_stPos1->xZ;
     if (xValue != 0.0f && xValue != AGO3_g_xScoreSizeReference)
         AGO3_DigitalScoreDisplay_vSetSizes(p_stThis, xValue);
@@ -523,20 +591,22 @@ void AGO3_DigitalScoreDisplay_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, M
         AGO3_g_xScoreUnknown1693f8 = 1.0f / xValue;
     }
 
-    /* commande */
+    /* commande | EN: command */
     xCommand = p_stPos2->xX;
     if (xCommand == AGO3_C_xScoreCmdReset) {
         p_stThis->ulUnknown24 = 0;
         AGO3_fn_vResetScoreRow(p_stThis);
     } else if (xCommand == AGO3_C_xScoreCmdShow) {
         if (p_stThis->ulScoreIndex != AGO3_C_ulScoreRow1) {
-            /* l'original écrit dans (&AGO3_g_bDigitalScoreVisible)[ulScoreIndex], ici la rangée 0 */
+            /* l'original écrit dans (&AGO3_g_bDigitalScoreVisible)[ulScoreIndex], ici la rangée 0
+             * EN: the original writes into (&AGO3_g_bDigitalScoreVisible)[ulScoreIndex], here row 0 */
             AGO3_g_bDigitalScoreVisible = 1;
         } else if (AGO3_g_ulScoreRow1State == AGO3_C_ulRow1Disappearing) {
             if (AGO3_C_xScoreInstant == AGO3_g_xScoreUnknown1693fc) {
                 AGO3_fn_vSetRow1(p_stThis, 1, AGO3_C_ulRow1Shown, AGO3_g_a6_xScoreIconOffset[3], 1.0f);
             } else {
-                /* demi-tour : le reste de la disparition devient la durée de l'apparition */
+                /* demi-tour : le reste de la disparition devient la durée de l'apparition
+                 * EN: U-turn: the rest of the disappearance becomes the duration of the appearance */
                 AGO3_g_ulScoreRow1State = AGO3_C_ulRow1Appearing;
                 AGO3_g_xScoreRow1Timer = AGO3_g_xScoreUnknown1693fc - AGO3_g_xScoreRow1Timer;
             }
@@ -548,7 +618,7 @@ void AGO3_DigitalScoreDisplay_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, M
         }
     } else if (xCommand == AGO3_C_xScoreCmdHide) {
         if (p_stThis->ulScoreIndex != AGO3_C_ulScoreRow1) {
-            AGO3_g_bDigitalScoreVisible = 0;     /* idem */
+            AGO3_g_bDigitalScoreVisible = 0;     /* idem | EN: same */
         } else if (AGO3_g_ulScoreRow1State == AGO3_C_ulRow1Appearing) {
             if (AGO3_C_xScoreInstant == AGO3_g_xScoreUnknown1693fc) {
                 AGO3_fn_vSetRow1(p_stThis, 0, AGO3_C_ulRow1Hidden, AGO3_g_a6_xScoreIconOffset[1], -1.0f);
@@ -568,7 +638,7 @@ void AGO3_DigitalScoreDisplay_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, M
         AGO3_g_ulScoreUnknown1694a0 = 0;
     }
 
-    /* défilement */
+    /* défilement | EN: scrolling */
     if (AGO3_C_xScoreCmdNoAdd == p_stPos2->xX) {
         for (i = 0; i < AGO3_C_ulScoreMaxDigits; i++)
             AGO3_g_a2_a5_ulScoreDigits[p_stThis->ulScoreIndex][i] = 0;
@@ -583,7 +653,8 @@ void AGO3_DigitalScoreDisplay_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, M
             AGO3_g_a2_xScoreRollTotal[p_stThis->ulScoreIndex] / AGO3_g_a2_xScoreRollSpeed[p_stThis->ulScoreIndex];
     }
 
-    /* valeur ajoutée (taille > 0) ou retirée (taille < 0) aux chiffres fixes, avec retenue */
+    /* valeur ajoutée (taille > 0) ou retirée (taille < 0) aux chiffres fixes, avec retenue
+     * EN: value added (size > 0) or removed (size < 0) from the fixed digits, with carry */
     if (xSize > 0.0f) {
         AGO3_fn_vSplitDigits(p_stThis, AGO3_fn_ulFloatToU32(xSize));
         ulCarry = 0;
@@ -621,7 +692,11 @@ void AGO3_DigitalScoreDisplay_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, M
 
     /* sic : Z du second vecteur (nombre de chiffres, d'après DisplayScore qui dessine le fond à partir de 3) est
      * rangé dans ulNbDigits puis aussitôt écrasé par l'indicateur « la rangée défile » (0 ou 1) : le fond du
-     * compteur n'est donc jamais dessiné après un Init. Sans doute deux champs distincts voulus. */
+     * compteur n'est donc jamais dessiné après un Init. Sans doute deux champs distincts voulus.
+     * EN: sic: Z of the second vector (number of digits, according to DisplayScore which draws the background from 3
+     * up)
+     * is stored in ulNbDigits then immediately overwritten by the "row is scrolling" indicator (0 or 1): so the
+     * counter background is never drawn after an Init. Probably two distinct fields were intended. */
     p_stThis->ulNbDigits = AGO3_fn_ulFloatToU32(p_stPos2->xZ);
     ulRolling = (ubiU8)(AGO3_g_a2_xScoreRowRolling[p_stThis->ulScoreIndex] != 0.0f);
     p_stThis->ulNbDigits = ulRolling;
@@ -632,28 +707,34 @@ void AGO3_DigitalScoreDisplay_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, M
     p_stThis->xRollHalfStep = (MTH_tdxReal)(0.5 * (double)AGO3_a2_xScoreRollStep[p_stThis->ulNbDigits]);
 }
 
-/* Planche du compteur (code+0x295fc8) : étiquette (U1, V1, U2, V2), puis icône de la rangée 1 */
+/* Planche du compteur (code+0x295fc8) : étiquette (U1, V1, U2, V2), puis icône de la rangée 1
+ * EN: Counter sheet (code+0x295fc8): label (U1, V1, U2, V2), then icon of row 1 */
 static const MTH_tdxReal AGO3_a8_xScoreLabelUV[8] = {
     0.0f, 0.0f, 0.890625f, 0.3203125f, 0.0f, 0.3359375f, 0.875f, 0.4921875f,
 };
-/* Position de chaque chiffre sur la planche, en unités de l'étiquette (code+0x295ff8) */
+/* Position de chaque chiffre sur la planche, en unités de l'étiquette (code+0x295ff8)
+ * EN: Position of each digit on the sheet, in units of the label (code+0x295ff8) */
 static const MTH_tdxReal AGO3_a2_a5_a2_xScoreDigitPos[AGO3_C_ulScoreNbRows][AGO3_C_ulScoreMaxDigits][2] = {
     { { 0.625f, 0.0703125f }, { 0.484375f, 0.0703125f }, { 0.3515625f, 0.0703125f }, { 0.2109375f, 0.0703125f },
       { 0.0703125f, 0.0703125f } },
     { { 0.7109375f, 0.0234375f }, { 0.6015625f, 0.0234375f }, { 0.5f, 0.0234375f }, { 0.390625f, 0.0234375f },
       { 0.0f, 0.0f } },
 };
-/* Taille d'un chiffre de chaque rangée (code+0x296050) */
+/* Taille d'un chiffre de chaque rangée (code+0x296050) | EN: Size of a digit of each row (code+0x296050) */
 static const MTH_tdxReal AGO3_a2_a2_xScoreDigitSize[AGO3_C_ulScoreNbRows][2] = {
     { 0.140625f, 0.171875f },
     { 0.1015625f, 0.1171875f },
 };
-#define AGO3_C_xScoreIconShownY 0.21875f      /* décalage V de l'icône montrée (supposé) */
+#define AGO3_C_xScoreIconShownY 0.21875f      /* décalage V de l'icône montrée (supposé)
+                                               * EN: V offset of the icon shown (assumed) */
 #define AGO3_C_xScoreIconHiddenY 0.0625f
 
 /* 0x289c0 SetSizes__24AGO3_DigitalScoreDisplayFf : tailles et positions du compteur pour une étiquette de
  * largeur xSize (pourcentage de l'écran), hauteurs corrigées par le rapport hauteur / largeur de l'affichage.
- * N'utilise pas this. */
+ * N'utilise pas this.
+ * EN: SetSizes__24AGO3_DigitalScoreDisplayFf: sizes and positions of the counter for a label of
+ * width xSize (percentage of the screen), heights corrected by the height / width ratio of the display.
+ * Does not use this. */
 void AGO3_DigitalScoreDisplay_vSetSizes(void *p_vThis, MTH_tdxReal xSize)
 {
     GLD_tdstDeviceAttributes stAttributes;
@@ -701,7 +782,10 @@ extern AGO3_tdstDigitalScoreSlot AGO3_g_stDigitalScore;
 
 /* 0x288f0 DesInit__24AGO3_DigitalScoreDisplayFv : la poignée de la rangée de l'objet est oubliée (case ulScoreIndex
  * de AGO3_g_stDigitalScore), le compteur redevient visible, la rangée 1 cachée et immobile, les valeurs de
- * défilement de la rangée remises à zéro */
+ * défilement de la rangée remises à zéro
+ * EN: DesInit__24AGO3_DigitalScoreDisplayFv: the handle of the object's row is forgotten (slot ulScoreIndex
+ * of AGO3_g_stDigitalScore), the counter becomes visible again, row 1 hidden and motionless, the scroll
+ * values of the row reset to zero */
 void AGO3_DigitalScoreDisplay_vDesInit(void *p_vThis)
 {
     AGO3_tdstDigitalScore *p_stThis = (AGO3_tdstDigitalScore *)p_vThis;
@@ -718,7 +802,7 @@ void AGO3_DigitalScoreDisplay_vDesInit(void *p_vThis)
     AGO3_g_a2_xScoreRollRatio[p_stThis->ulScoreIndex] = 0.0f;
 }
 
-/* ---- Vague 22 : Process du compteur à chiffres ---- */
+/* ---- Vague 22 : Process du compteur à chiffres ---- | EN: ---- Wave 22: Process of the digit counter ---- */
 
 extern MTH_tdxReal AGO_g_xFrameParam;
 extern MTH_tdxReal *AGO3_g_p_xCosTable;
@@ -729,23 +813,31 @@ extern MTH_tdxReal AGO3_g_xScoreIconTimer;
 extern MTH_tdxReal AGO3_g_xScoreRollTime;
 
 /* Mode de défilement (champ +0x48) : 0 immobile, 1 défilement, 2 et 3 au-delà des seuils AGO3_g_a2_xScoreUnknownafe0
- * de AGO3_g_xScoreRollTime ; pas de défilement et amplitude de chaque mode (code+0x296068, AGO3_g_a4_xScoreUnknownafd0) */
+ * de AGO3_g_xScoreRollTime ; pas de défilement et amplitude de chaque mode (code+0x296068, AGO3_g_a4_xScoreUnknownafd0)
+ * EN: Scroll mode (field +0x48): 0 still, 1 scrolling, 2 and 3 beyond the thresholds AGO3_g_a2_xScoreUnknownafe0
+ * of AGO3_g_xScoreRollTime; scroll step and amplitude of each mode (code+0x296068,
+ * AGO3_g_a4_xScoreUnknownafd0) */
 static const MTH_tdxReal AGO3_a4_xScoreModeStep[4] = { 0.0f, 0.0666666701f, 0.0666666701f, 0.0666666701f };
 #define AGO3_C_ulScoreModeFast 2
 #define AGO3_C_ulScoreModeFastest 3
 #define AGO3_C_xScoreDigitMax 9.0f
 #define AGO3_C_xScoreTenth 0.1f
-#define AGO3_C_xScoreIconPeriod 0.1f          /* l'icône de la rangée 1 change toutes les 0,1 s en mode 3 */
-#define AGO3_C_ulScoreIconToggle 3u           /* icônes 1 et 2 alternées */
+#define AGO3_C_xScoreIconPeriod 0.1f          /* l'icône de la rangée 1 change toutes les 0,1 s en mode 3
+                                               * EN: the icon of row 1 changes every 0.1 s in mode 3 */
+#define AGO3_C_ulScoreIconToggle 3u           /* icônes 1 et 2 alternées | EN: icons 1 and 2 alternated */
 #define AGO3_C_xScoreIconSpeed 2.0f
 #define AGO3_C_xScoreIconFreq 10.0f
-#define AGO3_C_xScoreIconShake 7.0f           /* tremblement du fond, en pourcentage de l'écran */
-#define AGO3_C_dScoreRow1Damping 0.75         /* rebond de la rangée 1 : direction × -0,75 à chaque trame */
-#define AGO3_C_xCosTableScale 81.4873275756836f /* 512 / 2π : radians -> indice de AGO3_g_p_xCosTable */
+#define AGO3_C_xScoreIconShake 7.0f           /* tremblement du fond, en pourcentage de l'écran
+                                               * EN: background jitter, as a percentage of the screen */
+#define AGO3_C_dScoreRow1Damping 0.75         /* rebond de la rangée 1 : direction × -0,75 à chaque trame
+                                               * EN: bounce of row 1: direction × -0.75 at each frame */
+#define AGO3_C_xCosTableScale 81.4873275756836f /* 512 / 2π : radians -> indice de AGO3_g_p_xCosTable
+                                                 * EN: 512 / 2π: radians -> index of AGO3_g_p_xCosTable */
 #define AGO3_C_lCosQuarterTurn 128
 #define AGO3_C_ulCosTableMask 511u
 
-/* Cosinus par la table de 512 sinus (quart de tour décalé) */
+/* Cosinus par la table de 512 sinus (quart de tour décalé)
+ * EN: Cosine through the 512-sine table (quarter turn offset) */
 static MTH_tdxReal AGO3_fn_xTableCos(MTH_tdxReal xRadians)
 {
     ubiS32 lIndex = R3_FloatToS32(AGO3_C_xCosTableScale * xRadians);
@@ -753,7 +845,8 @@ static MTH_tdxReal AGO3_fn_xTableCos(MTH_tdxReal xRadians)
     return AGO3_g_p_xCosTable[(ubiU32)(lIndex + AGO3_C_lCosQuarterTurn) & AGO3_C_ulCosTableMask];
 }
 
-/* Valeur d'icône de la rangée 1 interpolée entre xFrom (début) et xTo (fin) selon le temps écoulé */
+/* Valeur d'icône de la rangée 1 interpolée entre xFrom (début) et xTo (fin) selon le temps écoulé
+ * EN: Icon value of row 1 interpolated between xFrom (start) and xTo (end) according to elapsed time */
 static void AGO3_fn_vScoreRow1Slide(MTH_tdxReal xFrom, MTH_tdxReal xTo)
 {
     MTH_tdxReal xRatio = AGO3_g_xScoreRow1Timer * AGO3_g_xScoreUnknown1693f8;
@@ -765,7 +858,13 @@ static void AGO3_fn_vScoreRow1Slide(MTH_tdxReal xFrom, MTH_tdxReal xTo)
  * apparition ou disparition de la rangée 1 ; défilement des chiffres de la rangée de l'objet vers leurs valeurs
  * fixes (la valeur ajoutée par l'Init s'écoule à la vitesse AGO3_g_a2_xScoreRollRatio, chiffre par chiffre avec
  * retenue) ; ondulation verticale de la rangée ; en mode 3 sur la rangée 1, icône alternée et fond qui tremble ;
- * rebond amorti de la rangée 1. */
+ * rebond amorti de la rangée 1.
+ *
+ * EN: Process__24AGO3_DigitalScoreDisplayFv: one frame of the counter (nothing if AGO3_g_ulScoreUnknown1694a0):
+ * appearance or disappearance of row 1; scrolling of the digits of the object's row toward their fixed
+ * values (the value added by the Init flows at speed AGO3_g_a2_xScoreRollRatio, digit by digit with
+ * carry); vertical undulation of the row; in mode 3 on row 1, alternated icon and shaking background;
+ * damped bounce of row 1. */
 void AGO3_DigitalScoreDisplay_vProcess(void *p_vThis)
 {
     AGO3_tdstDigitalScore *p_stThis = (AGO3_tdstDigitalScore *)p_vThis;
@@ -775,7 +874,8 @@ void AGO3_DigitalScoreDisplay_vProcess(void *p_vThis)
     if (AGO3_g_ulScoreUnknown1694a0 != 0)
         return;
 
-    /* apparition (état 1) ou disparition (état 3) de la rangée 1 */
+    /* apparition (état 1) ou disparition (état 3) de la rangée 1
+     * EN: appearance (state 1) or disappearance (state 3) of row 1 */
     if (p_stThis->ulScoreIndex == AGO3_C_ulScoreRow1) {
         if (AGO3_g_ulScoreRow1State == AGO3_C_ulRow1Appearing) {
             xValue = AGO3_g_xScoreRow1Timer + AGO_g_xFrameParam;
@@ -800,7 +900,7 @@ void AGO3_DigitalScoreDisplay_vProcess(void *p_vThis)
     }
 
     if (0.0f == AGO3_g_a2_xScoreRowRolling[p_stThis->ulScoreIndex]) {
-        /* rangée immobile */
+        /* rangée immobile | EN: row still */
         p_stThis->ulNbDigits = 0;
         AGO3_g_a2_xScoreRowY[p_stThis->ulScoreIndex] = 0.0f;
         if (0.0f == AGO3_g_a2_xScoreRowRolling[p_stThis->ulScoreIndex ^ 1])
@@ -814,7 +914,8 @@ void AGO3_DigitalScoreDisplay_vProcess(void *p_vThis)
         AGO3_g_a2_xScoreRowRolling[p_stThis->ulScoreIndex] =
             AGO3_g_a2_xScoreRowRolling[p_stThis->ulScoreIndex] - xFrame;
         if (!(AGO3_g_a2_xScoreRowRolling[p_stThis->ulScoreIndex] > 0.0f)) {
-            /* fin du défilement : chiffres déroulants posés sur les chiffres fixes */
+            /* fin du défilement : chiffres déroulants posés sur les chiffres fixes
+             * EN: end of scrolling: rolling digits set onto the fixed digits */
             AGO3_g_a2_xScoreRowRolling[p_stThis->ulScoreIndex] = 0.0f;
             AGO3_g_a2_xScoreRollTotal[p_stThis->ulScoreIndex] = 0.0f;
             AGO3_g_a2_xScoreRollRatio[p_stThis->ulScoreIndex] = 0.0f;
@@ -825,7 +926,8 @@ void AGO3_DigitalScoreDisplay_vProcess(void *p_vThis)
             }
             AGO3_g_a2_xScoreRowY[p_stThis->ulScoreIndex] = 0.0f;
         } else {
-            /* part de la valeur ajoutée qui s'écoule pendant cette trame */
+            /* part de la valeur ajoutée qui s'écoule pendant cette trame
+             * EN: part of the added value that flows during this frame */
             xStep = xFrame * AGO3_g_a2_xScoreRollRatio[p_stThis->ulScoreIndex];
             xCarry = 0.0f;
             AGO3_g_a2_xScoreRollTotal[p_stThis->ulScoreIndex] =
@@ -835,7 +937,9 @@ void AGO3_DigitalScoreDisplay_vProcess(void *p_vThis)
             bChanged = 0;
             if (xStep > xCarry) {
                 /* montée : un chiffre qui passe 9 retombe et reporte la retenue sur le suivant (seulement si la
-                 * partie entière écoulée a changé depuis le dernier report) */
+                 * partie entière écoulée a changé depuis le dernier report)
+                 * EN: rising: a digit that passes 9 wraps and carries to the next one (only if the elapsed
+                 * integer part has changed since the last carry) */
                 bCarried = p_stThis->ulUnknown24 != p_stThis->ulUnknown40;
                 for (i = 0; i < AGO3_C_ulScoreMaxDigits; i++) {
                     MTH_tdxReal *p_xRest = &AGO3_g_a2_a5_xScoreUnknown1693d0[p_stThis->ulScoreIndex][i];
@@ -863,7 +967,8 @@ void AGO3_DigitalScoreDisplay_vProcess(void *p_vThis)
                 if (bChanged)
                     p_stThis->ulUnknown40 = p_stThis->ulUnknown24;
             } else if (xStep < xCarry) {
-                /* descente : un chiffre qui passe sous 0 remonte et emprunte au suivant */
+                /* descente : un chiffre qui passe sous 0 remonte et emprunte au suivant
+                 * EN: falling: a digit that goes below 0 wraps up and borrows from the next one */
                 bCarried = p_stThis->ulUnknown24 != p_stThis->ulUnknown44;
                 for (i = 0; i < AGO3_C_ulScoreMaxDigits; i++) {
                     MTH_tdxReal *p_xRest = &AGO3_g_a2_a5_xScoreUnknown1693d0[p_stThis->ulScoreIndex][i];
@@ -893,7 +998,8 @@ void AGO3_DigitalScoreDisplay_vProcess(void *p_vThis)
             }
         }
 
-        /* mode selon la durée du défilement, ondulation verticale de la rangée */
+        /* mode selon la durée du défilement, ondulation verticale de la rangée
+         * EN: mode according to the scroll duration, vertical undulation of the row */
         if (AGO3_g_xScoreRollTime > AGO3_g_a2_xScoreUnknownafe0[0])
             p_stThis->ulNbDigits = AGO3_C_ulScoreModeFast;
         if (AGO3_g_xScoreRollTime > AGO3_g_a2_xScoreUnknownafe0[1])
@@ -911,7 +1017,8 @@ void AGO3_DigitalScoreDisplay_vProcess(void *p_vThis)
             AGO3_g_a2_xScoreRowY[ulIndex] = AGO3_fn_xTableCos(xValue) * AGO3_g_a4_xScoreUnknownafd0[ulMode];
         }
 
-        /* mode 3 sur la rangée 1 : icône alternée, fond du compteur qui tremble */
+        /* mode 3 sur la rangée 1 : icône alternée, fond du compteur qui tremble
+         * EN: mode 3 on row 1: alternated icon, shaking counter background */
         if (p_stThis->ulScoreIndex == AGO3_C_ulScoreRow1 && p_stThis->ulNbDigits >= AGO3_C_ulScoreModeFastest) {
             MTH_tdxReal xPhase, xShake, xX, xY;
 
@@ -937,7 +1044,7 @@ void AGO3_DigitalScoreDisplay_vProcess(void *p_vThis)
         }
     }
 
-    /* rebond amorti de la rangée 1 */
+    /* rebond amorti de la rangée 1 | EN: damped bounce of row 1 */
     if (p_stThis->ulScoreIndex == AGO3_C_ulScoreRow1) {
         AGO3_g_a2_xScoreRowY[AGO3_C_ulScoreRow1] = AGO3_g_a2_xScoreRowY[AGO3_C_ulScoreRow1] + p_stThis->xRow1Direction;
         p_stThis->xRow1Direction = (MTH_tdxReal)(AGO3_C_dScoreRow1Damping * (double)-p_stThis->xRow1Direction);
@@ -946,17 +1053,21 @@ void AGO3_DigitalScoreDisplay_vProcess(void *p_vThis)
 
 /* ==== AGO3_HurricaneUpper ================================================================================ */
 
-#define AGO3_C_xHurricaneBaseDrop 1.5f        /* base 1,5 sous le point reçu */
+#define AGO3_C_xHurricaneBaseDrop 1.5f        /* base 1,5 sous le point reçu | EN: base 1.5 below the point received */
 #define AGO3_C_xHurricaneAngleOffset 2.3561945f /* 3π/4 */
-#define AGO3_C_xHurricaneDefaultCosSin 0.707106769f /* √2/2 : direction nulle */
-#define AGO3_C_xHurricaneTilt 0.342020154f    /* sin 20° : pente de l'axe du premier étage */
+#define AGO3_C_xHurricaneDefaultCosSin 0.707106769f /* √2/2 : direction nulle | EN: √2/2: zero direction */
+#define AGO3_C_xHurricaneTilt 0.342020154f    /* sin 20° : pente de l'axe du premier étage
+                                               * EN: sin 20°: slope of the first tier's axis */
 #define AGO3_C_xHurricaneTiltStep 0.00658249343f
 #define AGO3_C_xHurricaneLevelHeight 0.12f
 #define AGO3_C_xHurricaneSpin 5.0f
 
 /* 0x2b800 Init__19AGO3_HurricaneUpperFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f : au premier
  * Init, étages posés selon la direction horizontale du second vecteur (son Z est mis à 0 et son X, Y normés : le
- * vecteur de l'appelant est modifié) ; puis rotation de l'ensemble. */
+ * vecteur de l'appelant est modifié) ; puis rotation de l'ensemble.
+ * EN: Init__19AGO3_HurricaneUpperFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f: at the first
+ * Init, tiers laid according to the horizontal direction of the second vector (its Z is set to 0 and its X, Y
+ * normalized: the caller's vector is modified); then rotation of the whole. */
 void AGO3_HurricaneUpper_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *p_stPos2,
                                void *p_vMaterial, MTH_tdxReal xSize)
 {
@@ -1003,7 +1114,7 @@ void AGO3_HurricaneUpper_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_
             AGO3_tdstHurricaneLevel *p_stLevel = &p_stThis->a25_stLevels[i];
             MTH_tdxReal xInv;
 
-            /* l'axe garde le Z normé de l'étage précédent */
+            /* l'axe garde le Z normé de l'étage précédent | EN: the axis keeps the normalized Z of the previous tier */
             stAxis.xY = xSin * xTilt;
             stAxis.xX = xCos * xTilt;
             xInv = 1.0f / AGO3_fn_xNorm(stAxis.xX, stAxis.xY, stAxis.xZ);
@@ -1028,16 +1139,22 @@ void AGO3_HurricaneUpper_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_
 
 typedef struct AGO3_tdstChain {
     AGO3_tdstObject stPart;
-    MTH3D_tdstVector stMiddle;                /* +0x20 milieu des deux points */
+    MTH3D_tdstVector stMiddle;                /* +0x20 milieu des deux points | EN: +0x20 midpoint of the two points */
     MTH3D_tdstVector stNormal;                /* +0x2c (-dir.y, dir.x, 0) */
-    MTH3D_tdstVector stPrevNormal;            /* +0x38 (-prev.z, 0, prev.x) si la taille est non nulle */
-    MTH3D_tdstVector stDirection;             /* +0x44 du point 1 vers le point 2, normée */
-    MTH3D_tdstVector stPrevDirection;         /* +0x50 du dernier point reçu vers le point 2, normée */
-    MTH_tdxReal xHalfLength;                  /* +0x5c (y passe d'abord la longueur au carré, puis la longueur) */
+    MTH3D_tdstVector stPrevNormal;            /* +0x38 (-prev.z, 0, prev.x) si la taille est non nulle
+                                               * EN: +0x38 (-prev.z, 0, prev.x) if the size is non-zero */
+    MTH3D_tdstVector stDirection;             /* +0x44 du point 1 vers le point 2, normée
+                                               * EN: +0x44 from point 1 to point 2, normalized */
+    MTH3D_tdstVector stPrevDirection;         /* +0x50 du dernier point reçu vers le point 2, normée
+                                               * EN: +0x50 from the last point received to point 2, normalized */
+    MTH_tdxReal xHalfLength;                  /* +0x5c (y passe d'abord la longueur au carré, puis la longueur)
+                                               * EN: +0x5c (the squared length goes there first, then the length) */
     MTH_tdxReal xHalfLength2;                 /* +0x60 */
     MTH_tdxReal xSize;                        /* +0x64 */
     MTH_tdxReal xWidth;                       /* +0x68 0,2 (× AGO_g_xUnknown28cb4 s'il est non nul et que les UV
-                                                 d'icône sont imposées) */
+                                                 d'icône sont imposées)
+                                                 EN: +0x68 0.2 (× AGO_g_xUnknown28cb4 if it is non-zero and the icon
+                                                 UVs are imposed) */
 } AGO3_tdstChain;
 R3_CHECK_OFFSET(AGO3_tdstChain, xWidth, 0x68);
 
@@ -1045,7 +1162,8 @@ R3_CHECK_OFFSET(AGO3_tdstChain, xWidth, 0x68);
 
 extern MTH3D_tdstVector AGO3_g_stChainLastPoint;
 
-/* Vecteur normé sur place (rien si sa longueur est nulle) ; rend la longueur */
+/* Vecteur normé sur place (rien si sa longueur est nulle) ; rend la longueur
+ * EN: Vector normalized in place (nothing if its length is zero); returns the length */
 static MTH_tdxReal AGO3_fn_xNormalizeInPlace(MTH3D_tdstVector *p_stVector, MTH_tdxReal xLength)
 {
     if (xLength != 0.0f) {
@@ -1059,7 +1177,9 @@ static MTH_tdxReal AGO3_fn_xNormalizeInPlace(MTH3D_tdstVector *p_stVector, MTH_t
 }
 
 /* 0x2bd20 Init__10AGO3_ChainFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f : maillon entre les
- * deux points ; si la taille est non nulle, normale tirée du dernier point reçu (AGO3_g_stChainLastPoint). */
+ * deux points ; si la taille est non nulle, normale tirée du dernier point reçu (AGO3_g_stChainLastPoint).
+ * EN: Init__10AGO3_ChainFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f: link between the
+ * two points; if the size is non-zero, normal drawn from the last point received (AGO3_g_stChainLastPoint). */
 void AGO3_Chain_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *p_stPos2,
                       void *p_vMaterial, MTH_tdxReal xSize)
 {
@@ -1116,17 +1236,23 @@ void AGO3_Chain_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVecto
 typedef struct AGO3_tdstScrollMatUV {
     AGO3_tdstObject stPart;
     MTH_tdxReal xElapsed;                     /* +0x20 0 */
-    MTH_tdxReal xDuration;                    /* +0x24 taille reçue */
-    MTH_tdxReal xInvDuration;                 /* +0x28 1 / durée (1 si nulle ; l'objet meurt alors) */
-    MTH_tdxReal xScrollU;                     /* +0x2c } coefficients de défilement du matériau (étage 0) */
-    MTH_tdxReal xStartU;                      /* +0x30 X, Y du point */
+    MTH_tdxReal xDuration;                    /* +0x24 taille reçue | EN: +0x24 size received */
+    MTH_tdxReal xInvDuration;                 /* +0x28 1 / durée (1 si nulle ; l'objet meurt alors)
+                                               * EN: +0x28 1 / duration (1 if zero; the object then dies) */
+    MTH_tdxReal xScrollU;                     /* +0x2c } coefficients de défilement du matériau (étage 0)
+                                               * EN: +0x2c } scroll coefficients of the material (stage 0) */
+    MTH_tdxReal xStartU;                      /* +0x30 X, Y du point | EN: +0x30 X, Y of the point */
     MTH_tdxReal xStartV;                      /* +0x34 */
-    MTH_tdxReal xCustomCurve1;                /* +0x38 Z du point - 1 (courbe 3) */
-    ubiU32 ulCurve1;                          /* +0x3c d'après Z : 0 -> 0, 0,5 -> 1, 1 -> 2, autre -> 3 (supposé) */
+    MTH_tdxReal xCustomCurve1;                /* +0x38 Z du point - 1 (courbe 3)
+                                               * EN: +0x38 Z of the point - 1 (curve 3) */
+    ubiU32 ulCurve1;                          /* +0x3c d'après Z : 0 -> 0, 0,5 -> 1, 1 -> 2, autre -> 3 (supposé)
+                                               * EN: +0x3c according to Z: 0 -> 0, 0.5 -> 1, 1 -> 2, other -> 3
+                                               * (assumed) */
     MTH_tdxReal xScrollV;                     /* +0x40 } */
-    MTH_tdxReal xEndU;                        /* +0x44 X, Y du second vecteur */
+    MTH_tdxReal xEndU;                        /* +0x44 X, Y du second vecteur | EN: +0x44 X, Y of the second vector */
     MTH_tdxReal xEndV;                        /* +0x48 */
-    MTH_tdxReal xCustomCurve2;                /* +0x4c Z du second vecteur - 1 (courbe 3) */
+    MTH_tdxReal xCustomCurve2;                /* +0x4c Z du second vecteur - 1 (courbe 3)
+                                               * EN: +0x4c Z of the second vector - 1 (curve 3) */
     ubiU32 ulCurve2;                          /* +0x50 */
 } AGO3_tdstScrollMatUV;
 R3_CHECK_OFFSET(AGO3_tdstScrollMatUV, ulCurve1, 0x3c);
@@ -1137,7 +1263,7 @@ R3_CHECK_OFFSET(AGO3_tdstScrollMatUV, ulCurve2, 0x50);
 #define AGO3_C_ulScrollCurveOne 2
 #define AGO3_C_ulScrollCurveCustom 3
 
-/* Courbe tirée d'un Z reçu */
+/* Courbe tirée d'un Z reçu | EN: Curve drawn from a received Z */
 static void AGO3_fn_vSetScrollCurve(ubiU32 *p_ulCurve, MTH_tdxReal *p_xCustom, MTH_tdxReal xZ)
 {
     if (0.0f == xZ) {
@@ -1153,7 +1279,9 @@ static void AGO3_fn_vSetScrollCurve(ubiU32 *p_ulCurve, MTH_tdxReal *p_xCustom, M
 }
 
 /* 0x2c280 Init__16AGO3_ScrollMatUVFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f : défilement
- * des UV du matériau d'un point (X, Y) à l'autre pendant la durée reçue ; courbes d'après les Z. */
+ * des UV du matériau d'un point (X, Y) à l'autre pendant la durée reçue ; courbes d'après les Z.
+ * EN: Init__16AGO3_ScrollMatUVFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f: scrolling
+ * of the material UVs from one point (X, Y) to the other during the received duration; curves according to the Z. */
 void AGO3_ScrollMatUV_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *p_stPos2,
                             void *p_vMaterial, MTH_tdxReal xSize)
 {
@@ -1180,16 +1308,24 @@ void AGO3_ScrollMatUV_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tds
     AGO3_fn_vSetScrollCurve(&p_stThis->ulCurve2, &p_stThis->xCustomCurve2, p_stPos2->xZ);
 }
 
-/* ==== Fumées des poings ================================================================================== */
+/* ==== Fumées des poings ==================================================================================
+ * EN: ==== Fist smoke ========================================================================================= */
 
 /* En-tête commun d'AGO3_FistSmoke et d'AGO3_TurningFistSmoke : deux côtés (taille reçue positive : 0, négative :
- * 1), 50 sprites chacun */
+ * 1), 50 sprites chacun
+ * EN: Common header of AGO3_FistSmoke and AGO3_TurningFistSmoke: two sides (received size positive: 0, negative:
+ * 1), 50 sprites each */
 #define AGO3_C_ulFistNbSides 2
-#define AGO3_C_ulFistNbSprites 50             /* sprites de chaque côté */
-#define AGO3_C_ulFistSpriteMask 63            /* sic : indices pris modulo 64 (voir AGO3_FistSmoke) */
+#define AGO3_C_ulFistNbSprites 50             /* sprites de chaque côté | EN: sprites of each side */
+#define AGO3_C_ulFistSpriteMask 63            /* sic : indices pris modulo 64 (voir AGO3_FistSmoke)
+                                               * EN: sic: indices taken modulo 64 (see AGO3_FistSmoke) */
 /* Indice précédent / suivant d'un sprite. Original : modulo 64 (les sprites 50 à 63 du côté 1 débordent de l'objet,
  * et le parcours de Process, modulo 50, part alors au-delà). En natif, modulo 50 partout : ce débordement écrasait
- * les objets voisins du tas AGO2_MEM (table de méthodes, plantage dans AGO3_vBurryDiedParts). Même code PowerPC. */
+ * les objets voisins du tas AGO2_MEM (table de méthodes, plantage dans AGO3_vBurryDiedParts). Même code PowerPC.
+ * EN: Previous / next index of a sprite. Original: modulo 64 (sprites 50 to 63 of side 1 overflow the object,
+ * and Process's traversal, modulo 50, then goes beyond). Natively, modulo 50 everywhere: this overflow
+ * overwrote neighboring objects of the AGO2_MEM heap (method table, crash in AGO3_vBurryDiedParts). Same PowerPC
+ * code. */
 #ifdef R3_NATIVE
 #define AGO3_C_ulFistLastIndex (AGO3_C_ulFistNbSprites - 1)
 #define AGO3_M_FistPrev(i) ((i) == 0 ? AGO3_C_ulFistNbSprites - 1 : (i) - 1)
@@ -1201,28 +1337,33 @@ void AGO3_ScrollMatUV_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tds
 #endif
 #define AGO3_C_ulFistMaxSteps 5
 #define AGO3_C_xFistSpriteUnknown04 300.0f
-#define AGO3_C_xFistSideOffset 0.02f          /* décalage latéral des anneaux, et Z de base des côtés */
+#define AGO3_C_xFistSideOffset 0.02f          /* décalage latéral des anneaux, et Z de base des côtés
+                                               * EN: lateral offset of the rings, and base Z of the sides */
 #define AGO3_C_xFistSideZRange 0.08f
-#define AGO3_C_xFistSpreadMin 0.01f           /* (AGO3_FistSmoke) écart des C_Vector */
+#define AGO3_C_xFistSpreadMin 0.01f           /* (AGO3_FistSmoke) écart des C_Vector
+                                               * EN: (AGO3_FistSmoke) spread of the C_Vector */
 #define AGO3_C_xFistSpreadZRange 0.04f
 #define AGO3_C_xFistTurningSpread 0.1f        /* (AGO3_TurningFistSmoke) */
-#define AGO3_C_xFistRingMin -1.1f             /* rayon d'un point d'anneau : -1,1 à 1,1 */
+#define AGO3_C_xFistRingMin -1.1f             /* rayon d'un point d'anneau : -1,1 à 1,1
+                                               * EN: radius of a ring point: -1.1 to 1.1 */
 #define AGO3_C_xFistRingRange 2.2f
-#define AGO3_C_xFistTurningRingMin -0.5f      /* (AGO3_TurningFistSmoke) -0,5 à 0,5 */
+#define AGO3_C_xFistTurningRingMin -0.5f      /* (AGO3_TurningFistSmoke) -0,5 à 0,5
+                                               * EN: (AGO3_TurningFistSmoke) -0.5 to 0.5 */
 
 typedef struct AGO3_tdstFistSmoke {
     AGO3_tdstObject stPart;
-    MTH_tdxReal xSpeed;                       /* +0x20 (supposé) */
+    MTH_tdxReal xSpeed;                       /* +0x20 (supposé) | EN: +0x20 (assumed) */
     ubiU8 aUnknown24[0x28 - 0x24];
-    ubiU32 a2_ulCount[AGO3_C_ulFistNbSides];  /* +0x28 points reçus de chaque côté */
-    ubiU32 a2_ulCurrent[AGO3_C_ulFistNbSides]; /* +0x30 prochain sprite */
+    ubiU32 a2_ulCount[AGO3_C_ulFistNbSides];  /* +0x28 points reçus de chaque côté
+                                               * EN: +0x28 points received on each side */
+    ubiU32 a2_ulCurrent[AGO3_C_ulFistNbSides]; /* +0x30 prochain sprite | EN: +0x30 next sprite */
     ubiU8 aUnknown38[0x40 - 0x38];
     AGO3_tdstFSSpriteData a2_a50_stSprites[AGO3_C_ulFistNbSides][AGO3_C_ulFistNbSprites]; /* +0x40 */
 } AGO3_tdstFistSmoke;
 
 typedef struct AGO3_tdstTurningFistSmoke {
     AGO3_tdstObject stPart;
-    MTH_tdxReal xSpeed;                       /* +0x20 (supposé) */
+    MTH_tdxReal xSpeed;                       /* +0x20 (supposé) | EN: +0x20 (assumed) */
     ubiU8 aUnknown24[0x28 - 0x24];
     ubiU32 a2_ulCount[AGO3_C_ulFistNbSides];  /* +0x28 */
     ubiU32 a2_ulCurrent[AGO3_C_ulFistNbSides]; /* +0x30 */
@@ -1239,7 +1380,9 @@ extern AGO3_tdstCVector AGO3_g_a2_stTurningFistDir[AGO3_C_ulFistNbSides];
 extern ubiU32 AGO3_g_a2_ulTurningFistStarted[AGO3_C_ulFistNbSides];
 
 /* Nombre de pas intermédiaires d'après la durée de trame : arrondi de 0,5 + AGO_g_xFrameParam / durée moteur, moins
- * 1, borné à 5 (comparaison non signée : un résultat négatif donne aussi 5) */
+ * 1, borné à 5 (comparaison non signée : un résultat négatif donne aussi 5)
+ * EN: Number of intermediate steps from the frame duration: rounding of 0.5 + AGO_g_xFrameParam / engine duration,
+ * minus 1, capped at 5 (unsigned comparison: a negative result also gives 5) */
 static ubiU32 AGO3_fn_ulFistNbSteps(void)
 {
     ubiU32 ulNb = (ubiU32)R3_FloatToS32(0.5f + AGO_g_xFrameParam / GAM_g_stEngineStructure.xFrameLength) - 1;
@@ -1249,7 +1392,10 @@ static ubiU32 AGO3_fn_ulFistNbSteps(void)
 
 /* 0x2d090 Init__14AGO3_FistSmokeFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f : nouveau sprite
  * du côté choisi par le signe de la taille : anneau 0 autour du point, anneaux intermédiaires depuis le point du
- * sprite précédent, anneaux de 6 points tirés au hasard autour de la direction reçue. */
+ * sprite précédent, anneaux de 6 points tirés au hasard autour de la direction reçue.
+ * EN: Init__14AGO3_FistSmokeFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f: new sprite
+ * on the side chosen by the sign of the size: ring 0 around the point, intermediate rings from the point of the
+ * previous sprite, rings of 6 points drawn at random around the received direction. */
 void AGO3_FistSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *p_stPos2,
                           void *p_vMaterial, MTH_tdxReal xSize)
 {
@@ -1265,7 +1411,9 @@ void AGO3_FistSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstV
         AGO3_fn_vInitBase(&p_stThis->stPart, p_stPos1, p_stMaterial);
 
     /* sic : l'indice des sprites tourne modulo 64 alors que chaque côté n'en a que 50 : les sprites 50 à 63 du côté
-     * 0 sont ceux du côté 1, et ceux du côté 1 débordent de l'objet (51 264 octets alloués). Sans doute 50 voulu. */
+     * 0 sont ceux du côté 1, et ceux du côté 1 débordent de l'objet (51 264 octets alloués). Sans doute 50 voulu.
+     * EN: sic: the sprite index wraps modulo 64 although each side only has 50: sprites 50 to 63 of side
+     * 0 are those of side 1, and those of side 1 overflow the object (51 264 bytes allocated). 50 probably intended. */
     ulIndex = p_stThis->a2_ulCurrent[ulSide];
     p_stSprite = &p_stThis->a2_a50_stSprites[ulSide][0] + ulIndex;
     p_stSprite->xSpeed = p_stThis->xSpeed;
@@ -1307,7 +1455,8 @@ void AGO3_FistSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstV
         p_stSprite->ulNbRings = 0;
     }
 
-    /* direction normée (W = 1) et décalages latéraux des anneaux pairs (A) et impairs (B) */
+    /* direction normée (W = 1) et décalages latéraux des anneaux pairs (A) et impairs (B)
+     * EN: normalized direction (W = 1) and lateral offsets of the even (A) and odd (B) rings */
     stDir.xX = p_stPos2->xX;
     stDir.xY = p_stPos2->xY;
     stDir.xZ = p_stPos2->xZ;
@@ -1333,7 +1482,8 @@ void AGO3_FistSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstV
     p_stSprite->a2_stSides[1].xY = xSideX;
     p_stSprite->a2_stSides[1].xZ = p_stSprite->a2_stSides[0].xZ;
 
-    /* points des anneaux : direction × rayon au hasard + décalage alterné */
+    /* points des anneaux : direction × rayon au hasard + décalage alterné
+     * EN: ring points: direction × random radius + alternating offset */
     bOther = 0;
     for (ulRing = 0; ulRing < p_stSprite->ulNbRings + 1; ulRing++) {
         for (j = 0; j < AGO3_C_ulFistNbRingPoints; j++) {
@@ -1364,7 +1514,10 @@ void AGO3_FistSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstV
 
 /* 0x2deb0 Init__21AGO3_TurningFistSmokeFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f : comme
  * AGO3_FistSmoke, mais le point et la direction du premier Init de chaque côté sont gardés et imposés aux suivants
- * (les vecteurs de l'appelant sont réécrits) ; un seul anneau, points intermédiaires dans a5_stSteps. */
+ * (les vecteurs de l'appelant sont réécrits) ; un seul anneau, points intermédiaires dans a5_stSteps.
+ * EN: Init__21AGO3_TurningFistSmokeFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f: like
+ * AGO3_FistSmoke, but the point and direction of the first Init of each side are kept and imposed on the following
+ * ones (the caller's vectors are rewritten); a single ring, intermediate points in a5_stSteps. */
 void AGO3_TurningFistSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *p_stPos2,
                                  void *p_vMaterial, MTH_tdxReal xSize)
 {
@@ -1395,7 +1548,8 @@ void AGO3_TurningFistSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3
         p_stPos2->xZ = AGO3_g_a2_stTurningFistDir[ulSide].xZ;
     }
 
-    /* sic : indices modulo 64 pour 50 sprites par côté, comme AGO3_FistSmoke */
+    /* sic : indices modulo 64 pour 50 sprites par côté, comme AGO3_FistSmoke
+     * EN: sic: indices modulo 64 for 50 sprites per side, like AGO3_FistSmoke */
     ulIndex = p_stThis->a2_ulCurrent[ulSide];
     p_stSprite = &p_stThis->a2_a50_stSprites[ulSide][0] + ulIndex;
     p_stSprite->xSpeed = p_stThis->xSpeed;
@@ -1477,7 +1631,8 @@ void AGO3_TurningFistSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3
 
 /* ==== AGO3_WaveEnvelopedFist ============================================================================= */
 
-#define AGO3_C_lWaveFistColorBase 150         /* chaque composante : 150 - (valeur selon la taille) */
+#define AGO3_C_lWaveFistColorBase 150         /* chaque composante : 150 - (valeur selon la taille)
+                                               * EN: each component: 150 - (value according to size) */
 #define AGO3_C_ulWaveFistAlpha 0xFF000000u
 #define AGO3_C_xWaveFistBlueScale 92.5f
 #define AGO3_C_xWaveFistRedScale 21.5f
@@ -1486,7 +1641,10 @@ void AGO3_TurningFistSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3
 
 /* 0x2f780 Init__22AGO3_WaveEnvelopedFistFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f : nouvelle
  * entrée du côté choisi par le signe de la taille (|taille| : teinte entre deux couleurs) ; au premier point du
- * côté, base posée et couleur additive appliquée au matériau. */
+ * côté, base posée et couleur additive appliquée au matériau.
+ * EN: Init__22AGO3_WaveEnvelopedFistFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f: new
+ * entry on the side chosen by the sign of the size (|size|: hue between two colors); at the first point of the
+ * side, base set and additive color applied to the material. */
 void AGO3_WaveEnvelopedFist_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *p_stPos2,
                                   void *p_vMaterial, MTH_tdxReal xSize)
 {
@@ -1503,7 +1661,8 @@ void AGO3_WaveEnvelopedFist_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH
     } else {
         ulSide = 0;
     }
-    /* copie composante par composante, dans l'ordre de l'original (le point peut recouvrir l'objet) */
+    /* copie composante par composante, dans l'ordre de l'original (le point peut recouvrir l'objet)
+     * EN: component-by-component copy, in the original's order (the point may overlap the object) */
     p_stThis->a2_stLastPosition[ulSide].xX = p_stPos1->xX;
     p_stThis->a2_stLastPosition[ulSide].xY = p_stPos1->xY;
     p_stThis->a2_stLastPosition[ulSide].xZ = p_stPos1->xZ;

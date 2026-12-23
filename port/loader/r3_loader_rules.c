@@ -3,6 +3,11 @@
  * Python de tools/loader/schema/(*.py), une fonction C chacune, appelée par indice R3L_FN_*) et racines (lectures
  * au curseur de PLD : fix_roots, level_roots, transit_roots de tools/loader/walk.py). Chaque fonction cite celle
  * qu'elle reproduit ; tools/loader/gen_loader.py vérifie par empreinte que le schéma n'a pas changé depuis.
+ *
+ * EN: r3_loader_rules.c — hand-written rules of the native loader: computed annotations of the schema (Python
+ * functions of tools/loader/schema/(*.py), one C function each, called by index R3L_FN_*) and roots (PLD cursor
+ * reads: fix_roots, level_roots, transit_roots of tools/loader/walk.py). Each function cites the one it
+ * reproduces; tools/loader/gen_loader.py checks by hash that the schema has not changed since.
  */
 #include <stdlib.h>
 #include <string.h>
@@ -63,7 +68,8 @@ static uint32_t ptrs_jusqua_cible(r3l_zone *z, uint32_t o, uint32_t nmax)    /* 
 }
 static void vertex_transparency(const r3l_rctx *c, r3l_res *r)
 {
-    uint32_t n = ptrs_jusqua_cible(c->z, c->base + 8, 8);   /* 8 listes dans les données (4 lues) */
+    uint32_t n = ptrs_jusqua_cible(c->z, c->base + 8, 8);   /* 8 listes dans les données (4 lues)
+                                                             * EN: 8 lists in the data (4 read) */
     if (n) RES_ARR(r, R3LT_float_P, n);
 }
 static void radiosity_tables(const r3l_rctx *c, r3l_res *r)
@@ -121,7 +127,8 @@ static void octree_faces(const r3l_rctx *c, r3l_res *r)
 {
     if (r3l_inptr(c->z, c->base + 0x1c)) RES_ARR(r, R3LT_unsigned_char, octree_list_len(c->z, r3l_w(c->z, c->base + 0x1c)));
 }
-static void octree_bases(const r3l_rctx *c, r3l_res *r)    /* _octree_bases : parcours des nœuds depuis la racine */
+static void octree_bases(const r3l_rctx *c, r3l_res *r)    /* _octree_bases : parcours des nœuds depuis la racine
+                                                            * EN: _octree_bases: walk of the nodes from the root */
 {
     uint32_t *pile, *vus, np = 0, nv = 0, cap = 1024, i, j;
     int32_t m = -1;
@@ -151,13 +158,16 @@ static void octree_bases(const r3l_rctx *c, r3l_res *r)    /* _octree_bases : pa
     free(pile); free(vus);
     if (m >= 0) RES_ARR(r, R3LT_unsigned_short, (int64_t)m + 1);
 }
-static void union_secteur(const r3l_rctx *c, r3l_res *r)   /* _union_secteur : union anonyme selon son décalage */
+static void union_secteur(const r3l_rctx *c, r3l_res *r)   /* _union_secteur : union anonyme selon son décalage
+                                                            * EN: _union_secteur: anonymous union according to its
+                                                            * offset */
 {
     switch (c->fo) {
     case 0x30: case 0x3c: RES_TYPE(r, R3LT_SECT_tdstAnchorOfSectorInteractions); break;
     case 0x48: RES_TYPE(r, R3LT_SECT_tdstAnchorOfSoundInteractions); break;
     case 0x54: RES_TYPE(r, R3LT_SECT_tdstAnchorOfSoundEvents); break;
-    }                                     /* +0xa0 (lMusicEvent / hMusicEvent) : aucune annotation */
+    }                                     /* +0xa0 (lMusicEvent / hMusicEvent) : aucune annotation
+                                           * EN: +0xa0 (lMusicEvent / hMusicEvent): no annotation */
 }
 
 /* ---- schema/ia.py --------------------------------------------------------------------------------------------- */
@@ -183,7 +193,8 @@ static int dv_cmp(const void *a, const void *b)
     if (x->off != y->off) return x->off < y->off ? -1 : 1;
     return x->tid < y->tid ? -1 : x->tid > y->tid;
 }
-/* _champs_dsg puis _sous_champs : variables pointeurs d'un tampon (zone courante) d'après le tdstDsgVar (zone zd) */
+/* _champs_dsg puis _sous_champs : variables pointeurs d'un tampon (zone courante) d'après le tdstDsgVar (zone zd)
+ * EN: _champs_dsg then _sous_champs: pointer variables of a buffer (current zone) from the tdstDsgVar (zone zd) */
 static void champs_dsg(r3l_zone *z, uint32_t buf, const r3l_view *zd, uint32_t dsgvar, uint32_t label)
 {
     uint32_t info = r3l_vw(zd, dsgvar + 4), n = r3l_vb(zd, dsgvar + 12), i, nv = 0, nc = 0, k;
@@ -222,7 +233,8 @@ static void dsg_default(const r3l_rctx *c, r3l_res *r)
     }
     RES_TYPE(r, R3LT_char_P);
 }
-static void dsgmem_buf(const r3l_rctx *c, r3l_res *r)      /* param 1 : p_cDsgMemBuffer, 0 : p_cDsgMemBufferInit */
+static void dsgmem_buf(const r3l_rctx *c, r3l_res *r)      /* param 1 : p_cDsgMemBuffer, 0 : p_cDsgMemBufferInit
+                                                            * EN: param 1: p_cDsgMemBuffer, 0: p_cDsgMemBufferInit */
 {
     r3l_zone *z = c->z; uint32_t o = c->base + (c->param ? 8 : 4); r3l_view z1, z2;
     RES_TYPE(r, R3LT_char_P);
@@ -252,9 +264,12 @@ static void ipt_keywords(const r3l_rctx *c, r3l_res *r)
     RES_ARR(r, R3LT_IPT_tdstKeyWordElement, n);
 }
 /* _ipt_keywords appelle _sous_champs après avoir parcouru tous les mots-clés : même ordre ci-dessus (un champ
- * après l'autre, dans l'ordre des mots-clés). */
+ * après l'autre, dans l'ordre des mots-clés).
+ * EN: _ipt_keywords calls _sous_champs after walking all the keywords: same order above (one field after the other,
+ * in keyword order). */
 
-static int64_t dsgvar_at(r3l_zone *z, uint32_t o)        /* _dsgvar_at : -1 si inconnu */
+static int64_t dsgvar_at(r3l_zone *z, uint32_t o)        /* _dsgvar_at : -1 si inconnu
+                                                          * EN: _dsgvar_at: -1 if unknown */
 {
     int tz = r3l_ptrzone(z, o), have; uint32_t v; r3l_view zv; const r3l_vec *bufs; size_t b; uint32_t i;
     if (tz < 0) return -1;
@@ -334,8 +349,11 @@ const r3l_rule_fn r3l_rules[R3L_NFNS] = {
 };
 const r3l_count_fn r3l_count_rules[R3L_NFNS] = { [R3L_FN_nb_nodes] = nb_nodes };
 
-/* ---- racines : lectures au curseur (walk.py) ------------------------------------------------------------------ */
-/* tailles de PLD_g_stBinaryInfo (valeurs Mac, relevées dans l'instantané ; identiques sur PC d'après walk.py) */
+/* ---- racines : lectures au curseur (walk.py) ------------------------------------------------------------------
+ * EN: ---- roots: cursor reads (walk.py)
+ * ---------------------------------------------------------------------------- */
+/* tailles de PLD_g_stBinaryInfo (valeurs Mac, relevées dans l'instantané ; identiques sur PC d'après walk.py)
+ * EN: sizes of PLD_g_stBinaryInfo (Mac values, read in the snapshot; identical on PC according to walk.py) */
 #define BI_FON 20
 #define BI_IPT 6876
 #define BI_DEBUG 256
@@ -354,7 +372,8 @@ static void root(r3l_zone *z, uint32_t off, uint16_t t, int64_t count)
 {
     r3l_root *r = r3l_vec_push(&z->roots); r->off = off; r->type = t; r->count = count;
 }
-static uint32_t sc_(r3l_zone *z, uint32_t c, uint16_t t, int64_t n)      /* walk._sc ; n < -1 : sans compte */
+static uint32_t sc_(r3l_zone *z, uint32_t c, uint16_t t, int64_t n)      /* walk._sc ; n < -1 : sans compte
+                                                                          * EN: walk._sc; n < -1: without a count */
 {
     if (n == -1) { root(z, c, t, -1); return r3l_types[t].size32; }
     if (n <= 0) return 0;
@@ -408,7 +427,8 @@ void r3l_roots_fix(r3l_zone *z)
     for (i = 0; i < nt; i++) { root(z, c, R3LT_GLI_tdstTexture__P, -1); c += 4; }
     c += sc_(z, c, R3LT_unsigned_int, nt);
     root(z, c, R3LT_IPT_tdstInput, -1); c += BI_IPT;
-    if (r3l_ptrzone(z, c) == z->id)                      /* IPT_g_d_stKeyNames : fin uwKey = 0xFFFF, comprise */
+    if (r3l_ptrzone(z, c) == z->id)                      /* IPT_g_d_stKeyNames : fin uwKey = 0xFFFF, comprise
+                                                          * EN: IPT_g_d_stKeyNames: end uwKey = 0xFFFF, included */
         while (r3l_u16(z, r3l_w(z, c) + 12 * nk) != 0xFFFF && r3l_w(z, c) + 12 * nk < z->n) nk++;
     arr_(z, c, R3LT_IPT_tdstKeyName, nk + 1); c += 4;
     for (i = 0; i < BI_DEBUG / 4; i++) { root(z, c, R3LT_IPT_tdstEntryElement_P, -1); c += 4; }
@@ -498,7 +518,10 @@ void r3l_roots_transit(r3l_zone *z, const r3l_zone *level, const r3l_zone *fix)
 
 /* walk.fix_slot_roots : racines de la zone `target` données par les pointeurs externes du niveau écrits dans le
  * FIXE ; type de la cible = type du champ pointeur du fixe qui reçoit le mot (relevés pendant le parcours du fixe),
- * dans l'ordre des couples (contexte, type) triés comme des chaînes. */
+ * dans l'ordre des couples (contexte, type) triés comme des chaînes.
+ * EN: walk.fix_slot_roots: roots of zone `target` given by the level's external pointers written into the FIX; type
+ * of the target = type of the pointer field of the fix that receives the word (recorded during the walk of the
+ * fix), in the order of the (context, type) pairs sorted as strings. */
 typedef struct sr { char k[256]; const char *t; uint16_t ty; r3l_ctx ctx; } sr;
 static int sr_cmp(const void *a, const void *b)
 {
@@ -525,7 +548,7 @@ void r3l_fix_slot_roots(r3l_zone *z, const r3l_zone *src, const r3l_zone *fix, i
         qsort(l, m, sizeof *l, sr_cmp);
         for (j = 0; j < m; j++) {
             r3l_xroot *x;
-            if (j && !sr_cmp(&l[j], &l[j - 1])) continue;        /* ensemble */
+            if (j && !sr_cmp(&l[j], &l[j - 1])) continue;        /* ensemble | EN: set */
             x = r3l_vec_push(&z->xroots);
             x->off = to; x->type = r3l_types[l[j].ty].ref; x->ctx = l[j].ctx; x->ctx.pre |= R3L_PRE_FIXEXT;
         }

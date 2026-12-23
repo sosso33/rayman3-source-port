@@ -15,6 +15,23 @@
  * Journal : la sortie standard et la sortie d'erreur vont dans R3SYS_UserDir()/r3.log.
  * Mémoire : tas de newlib de 192 Mo (budget mesuré : 124 Mo au plus haut, docs/portage_natif.md), pile du fil
  * principal de 4 Mo (le jeu garde 426 Ko sur la pile dans GLI_vSendEITToSpriteGenerator).
+ *
+ * EN: port/host/vita/r3_host_vita.c — PS Vita host backend (port/host/r3_host.h): screen, controls, log.
+ *
+ * Screen: 960 × 544, always "full screen"; the display itself is done by the GXM render backend
+ * (port/render/gxm/), which needs no window (R3HOST_WindowNative returns a mere token).
+ *
+ * Controls, presented to the game as a DirectInput gamepad in the order of its default settings (read with
+ * R3_DUMP_CONTROLS=1: Pad_Camera_Look button 0, Pad_Affiche_Jauge 1, Pad_Sauter 2, Pad_Tirer 3, Pad_Baisser 4,
+ * Pad_Strafe 5, Pad_Help 8, Pad_Start 11):
+ *   △ 0 free look      ○ 1 grimace      ✕ 2 jump      □ 3 shoot     L 4 roll         R 5 strafe
+ *   SELECT 8 help      START 11 menu; left stick axes X, Y; right stick axes Z, Rz (camera: Action_Pad0_AxeZ,
+ *   Action_Pad0_AxeV of the game); d-pad: hat (POV).
+ * The game's menus are also driven by keyboard: the d-pad also gives the arrows, ✕ the Enter key.
+ *
+ * Log: standard output and standard error go to R3SYS_UserDir()/r3.log.
+ * Memory: 192 MB newlib heap (measured budget: 124 MB at peak, docs/portage_natif.md), 4 MB main thread stack
+ * (the game keeps 426 KB on the stack in GLI_vSendEITToSpriteGenerator).
  */
 #include "../r3_host.h"
 #include "../../sys/r3_sys.h"
@@ -32,7 +49,10 @@
 
 /* tas : pointe mesurée à 113-124 Mo en 64 bits pendant les chargements (docs/portage_natif.md) ; la mémoire étendue
  * (ATTRIBUTE2=12 dans param.sfo, build_vita.sh) laisse la place au tampon de paramètres de GXM et aux réserves du
- * rendu. Sans elle, 192 Mo de tas faisaient échouer sceGxmInitialize sur la console (Vita3K ne borne pas la mémoire). */
+ * rendu. Sans elle, 192 Mo de tas faisaient échouer sceGxmInitialize sur la console (Vita3K ne borne pas la mémoire).
+ * EN: heap: peak measured at 113-124 MB in 64-bit during loading (docs/portage_natif.md); extended memory
+ * (ATTRIBUTE2=12 in param.sfo, build_vita.sh) leaves room for the GXM parameter buffer and the render pools.
+ * Without it, 192 MB of heap made sceGxmInitialize fail on the console (Vita3K does not limit memory). */
 int _newlib_heap_size_user = 192 * 1024 * 1024;
 unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
 
@@ -42,7 +62,7 @@ unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
 static SceCtrlData r3hv_stPad;
 static uint8_t r3hv_a256_ucKeys[256];
 
-/* Bouton DirectInput n → bouton de la Vita */
+/* Bouton DirectInput n → bouton de la Vita | EN: DirectInput button n → Vita button */
 static const unsigned r3hv_a12_ulButton[12] = {
     SCE_CTRL_TRIANGLE, SCE_CTRL_CIRCLE, SCE_CTRL_CROSS, SCE_CTRL_SQUARE, SCE_CTRL_LTRIGGER, SCE_CTRL_RTRIGGER,
     0, 0, SCE_CTRL_SELECT, 0, 0, SCE_CTRL_START};
@@ -54,7 +74,16 @@ static const unsigned r3hv_a12_ulButton[12] = {
  * en mémoire ; un fil à part les écrit sur la carte toutes les 100 ms. Écrire directement coûtait jusqu'à une seconde
  * par ligne sur la console (gels du jeu à chaque ligne de R3_RENDER_STATS, relevés par le profileur), et les lignes
  * de plusieurs fils s'entremêlaient. Un arrêt brutal perd au plus les 100 dernières ms ; tampon plein : le texte en
- * trop est compté et perdu, le jeu n'attend jamais. */
+ * trop est compté et perdu, le jeu n'attend jamais.
+ *
+ * EN: Log. With the vitasdk C library, printf writes to the stdout of the calling thread's context (__getreent),
+ * and these standard streams lead nowhere (stdout on descriptor 0, stderr closed). Main thread: its streams
+ * become the log file, unbuffered. All writes to descriptors 0 to 2 and to that of the log are intercepted
+ * (_write_r, linker: --wrap=_write_r, tools/native/build_vita.sh) and stored in memory; a separate thread writes
+ * them to the card every 100 ms. Writing directly cost up to a second per line on the console (game freezes at
+ * each line of R3_RENDER_STATS, found by the profiler), and lines from several threads got interleaved. An
+ * abrupt stop loses at most the last 100 ms; buffer full: the excess text is counted and lost, the game never
+ * waits. */
 #define R3HV_C_ulLogBuffer (256u << 10)
 struct _reent *__getreent(void);
 static FILE *r3hv_p_stLog;
@@ -115,7 +144,8 @@ static void r3hv_vLogThread(void *p_vUnused)
     r3hv_bLogStopped = 1;
 }
 
-/* Sortie : le fil écrit ce qui reste, puis les écritures repassent en direct */
+/* Sortie : le fil écrit ce qui reste, puis les écritures repassent en direct
+ * EN: Exit: the thread writes what remains, then writes go direct again */
 static void r3hv_vLogFlushAtExit(void)
 {
     r3hv_bLogStop = 1;
@@ -145,7 +175,7 @@ int R3HOST_Init(void)
                 atexit(r3hv_vLogFlushAtExit);
             } else {
                 free(r3hv_p_cLogBuf);
-                r3hv_p_cLogBuf = NULL;           /* écritures directes */
+                r3hv_p_cLogBuf = NULL;           /* écritures directes | EN: direct writes */
             }
         } else {
             free(r3hv_p_cLogBuf);
@@ -162,7 +192,9 @@ int R3HOST_Init(void)
                     _newlib_heap_size_user >> 20);
     }
     /* variables d'environnement de mise au point (pas d'environnement sur la console) : lignes « CLÉ=VALEUR » de
-     * R3SYS_UserDir()/env.txt (« # » : commentaire) */
+     * R3SYS_UserDir()/env.txt (« # » : commentaire)
+     * EN: debugging environment variables (no environment on the console): "KEY=VALUE" lines of
+     * R3SYS_UserDir()/env.txt ("#": comment) */
     {
         char szEnv[600], szLine[512];
         FILE *e;
@@ -181,7 +213,8 @@ int R3HOST_Init(void)
         if (e != NULL)
             fclose(e);
     }
-    /* processeur à 444 MHz, GPU à 222 MHz (les valeurs hautes permises aux applications) */
+    /* processeur à 444 MHz, GPU à 222 MHz (les valeurs hautes permises aux applications)
+     * EN: CPU at 444 MHz, GPU at 222 MHz (the high values allowed to applications) */
     scePowerSetArmClockFrequency(444);
     scePowerSetBusClockFrequency(222);
     scePowerSetGpuClockFrequency(222);
@@ -193,7 +226,7 @@ int R3HOST_Init(void)
 
 void R3HOST_Quit(void) { fflush(stdout); }
 
-/* ---- Écran ---- */
+/* ---- Écran ---- | EN: ---- Screen ---- */
 int R3HOST_WindowCreate(const char *szTitle, int iWidth, int iHeight, int bFullScreen)
 {
     (void)szTitle;
@@ -213,7 +246,9 @@ int R3HOST_WindowIsFullScreen(void) { return 1; }
 void R3HOST_WindowSetFullScreen(int bFullScreen) { (void)bFullScreen; }
 int R3HOST_WindowTakeFullScreenToggle(void) { return 0; }
 /* Jeton non nul : la fenêtre Win32 émulée (port/win32_window.c) en fait sa poignée, et une poignée nulle est un échec
- * pour le jeu. Le rendu GXM ne s'en sert pas. */
+ * pour le jeu. Le rendu GXM ne s'en sert pas.
+ * EN: Non-null token: the emulated Win32 window (port/win32_window.c) uses it as its handle, and a null handle is a
+ * failure for the game. The GXM renderer does not use it. */
 static char r3hv_cWindow;
 void *R3HOST_WindowNative(void) { return &r3hv_cWindow; }
 void R3HOST_WindowRaise(void) {}
@@ -248,11 +283,12 @@ int R3HOST_DisplayMode(int iIndex, int *p_iWidth, int *p_iHeight, int *p_iRefres
 }
 int R3HOST_DesktopMode(int *p_iWidth, int *p_iHeight, int *p_iRefreshHz) { return R3HOST_DisplayMode(0, p_iWidth, p_iHeight, p_iRefreshHz); }
 
-/* ---- Événements ---- */
+/* ---- Événements ---- | EN: ---- Events ---- */
 void R3HOST_PumpEvents(void)
 {
     unsigned b;
-    sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DISABLE_AUTO_SUSPEND);   /* pas de mise en veille pendant le jeu */
+    sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DISABLE_AUTO_SUSPEND);   /* pas de mise en veille pendant le jeu
+                                                                       * EN: no sleep mode during the game */
     if (sceCtrlPeekBufferPositive(0, &r3hv_stPad, 1) < 0)
         memset(&r3hv_stPad, 0, sizeof r3hv_stPad);
     b = r3hv_stPad.buttons;
@@ -263,10 +299,11 @@ void R3HOST_PumpEvents(void)
     r3hv_a256_ucKeys[0xcd] = (b & SCE_CTRL_RIGHT) ? 0x80 : 0;   /* DIK_RIGHT */
     r3hv_a256_ucKeys[0x1c] = (b & SCE_CTRL_CROSS) ? 0x80 : 0;   /* DIK_RETURN */
 }
-int R3HOST_IsQuitRequested(void) { return 0; }   /* on quitte par le bouton PS de la console */
+int R3HOST_IsQuitRequested(void) { return 0; }   /* on quitte par le bouton PS de la console
+                                                  * EN: you quit with the console's PS button */
 int R3HOST_HasFocus(void) { return 1; }
 
-/* ---- Clavier ---- */
+/* ---- Clavier ---- | EN: ---- Keyboard ---- */
 int R3HOST_KeyIsDown(uint8_t ucDik) { return r3hv_a256_ucKeys[ucDik] != 0; }
 void R3HOST_KeyboardState(uint8_t a256_ucKeys[256]) { memcpy(a256_ucKeys, r3hv_a256_ucKeys, 256); }
 int R3HOST_KeyToChar(uint8_t ucDik, int bShift, char *p_cChar)
@@ -278,7 +315,7 @@ int R3HOST_KeyToChar(uint8_t ucDik, int bShift, char *p_cChar)
 }
 void R3HOST_LockState(int *p_bCapsLock, int *p_bNumLock) { *p_bCapsLock = *p_bNumLock = 0; }
 
-/* ---- Souris : aucune ---- */
+/* ---- Souris : aucune ---- | EN: ---- Mouse: none ---- */
 void R3HOST_MouseRelative(int32_t *p_lDx, int32_t *p_lDy, int32_t *p_lWheel) { *p_lDx = *p_lDy = *p_lWheel = 0; }
 uint32_t R3HOST_MouseButtons(void) { return 0; }
 void R3HOST_MousePosition(int32_t *p_lX, int32_t *p_lY) { *p_lX = *p_lY = 0; }
@@ -289,7 +326,7 @@ void R3HOST_MouseWarp(int32_t lX, int32_t lY)
 }
 void R3HOST_MouseSetCaptured(int bCaptured) { (void)bCaptured; }
 
-/* ---- Manette : les commandes de la console ---- */
+/* ---- Manette : les commandes de la console ---- | EN: ---- Gamepad: the console's controls ---- */
 int R3HOST_PadCount(void) { return 1; }
 const char *R3HOST_PadName(int iPad) { return iPad == 0 ? "PS Vita" : ""; }
 void R3HOST_PadGuid(int iPad, uint8_t a16_ucGuid[16])
@@ -324,7 +361,7 @@ void R3HOST_PadGetState(int iPad, R3HOST_PadState *p_stState)
     for (int i = 0; i < 12; i++)
         if (r3hv_a12_ulButton[i] && (b & r3hv_a12_ulButton[i]))
             p_stState->ulButtons |= 1u << i;
-    /* croix : centièmes de degré, 0 en haut, sens horaire */
+    /* croix : centièmes de degré, 0 en haut, sens horaire | EN: hat: hundredths of a degree, 0 at the top, clockwise */
     if (bUp || bDown || bLeft || bRight) {
         int x = bRight - bLeft, y = bDown - bUp;
         static const int32_t a3_3_lPov[3][3] = {{31500, 27000, 22500}, {0, -1, 18000}, {4500, 9000, 13500}};

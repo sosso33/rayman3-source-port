@@ -6,6 +6,14 @@
  *
  * Objets du jeu : R3_CFile (80 octets) et R3_CMacFilePath (16 octets) ne contiennent ici qu'un pointeur vers le
  * chemin (chaîne allouée), suffisant pour les méthodes que le jeu appelle.
+ *
+ * EN: port/cpp_files.c — more of the Mac port's classes in C (wave 14: videos, display, cursor):
+ * CFile and CMacFilePath (paths), CString::Format, std::wstring (constructors, concatenation, assign),
+ * CQuickTimeUtilities::PlayMovie, static methods of CMacGame, MacDoze, Mac (Toolbox) and Win32 cursor
+ * services. Specification: src/platform/r3_port.h, section "lot derniers, vague 14".
+ *
+ * Game objects: R3_CFile (80 bytes) and R3_CMacFilePath (16 bytes) here only contain a pointer to the path
+ * (allocated string), enough for the methods the game calls.
  */
 #include <stdarg.h>
 #include <stdint.h>
@@ -21,7 +29,8 @@
 void *R3_New(size_t ulSize);
 void R3_Delete(void *p_vBlock);
 
-/* CString et sa représentation std::wstring (port/cpp_classes.c) */
+/* CString et sa représentation std::wstring (port/cpp_classes.c)
+ * EN: CString and its std::wstring representation (port/cpp_classes.c) */
 typedef struct r3_tdstWStringRep {
     uint32_t ulSize, ulUnknown04, ulRefCount;
     const uint16_t *p_wData;
@@ -35,7 +44,8 @@ void R3_vCStringSetText(r3_tdstCString *p_stThis, const char *szText, int32_t lL
 const char *R3_CString_GetNarrow(const r3_tdstCString *p_stThis, uint32_t ulEncoding);
 extern const void *const R3_g_stCStringVTable[2];
 
-/* ---- std::wstring : représentation propre (le jeu la libère par R3_Delete, voir src/main/cstring_v11.h) ---- */
+/* ---- std::wstring : représentation propre (le jeu la libère par R3_Delete, voir src/main/cstring_v11.h) ----
+ * EN: ---- std::wstring: own representation (the game frees it with R3_Delete, see src/main/cstring_v11.h) ---- */
 static void r3_vWSet(r3_tdstCString *p_stThis, const uint16_t *p_wText, uint32_t n)
 {
     r3_tdstWStringRep *p_stRep = R3_New(sizeof *p_stRep);
@@ -71,7 +81,8 @@ void R3_WString_Concat(r3_tdstCString *p_stResult, const r3_tdstCString *p_stLef
     r3_vWSet(p_stResult, p_wTmp, a + b);
     free(p_wTmp);
 }
-/* assign(chaîne, pos, n) : remplace le contenu (l'ancienne représentation est rendue) */
+/* assign(chaîne, pos, n) : remplace le contenu (l'ancienne représentation est rendue)
+ * EN: assign(string, pos, n): replaces the contents (the old representation is released) */
 void R3_WString_Assign(r3_tdstCString *p_stThis, const r3_tdstCString *p_stOther, uint32_t ulPos, uint32_t ulCount)
 {
     r3_tdstWStringRep *p_stOld = p_stThis->p_stRep;
@@ -88,7 +99,8 @@ void R3_WString_Assign(r3_tdstCString *p_stThis, const r3_tdstCString *p_stOther
         p_stOld->ulRefCount--;
 }
 
-/* CString::Format : remplace le texte (formatage C ordinaire) */
+/* CString::Format : remplace le texte (formatage C ordinaire)
+ * EN: CString::Format: replaces the text (ordinary C formatting) */
 void R3_CString_Format(r3_tdstCString *p_stThis, const char *szFormat, ...)
 {
     char sz[1024];
@@ -104,7 +116,7 @@ void R3_CString_Format(r3_tdstCString *p_stThis, const char *szFormat, ...)
     R3_vCStringSetText(p_stThis, sz, -1);
 }
 
-/* ---- CFile : un chemin du jeu (à la Windows) ---- */
+/* ---- CFile : un chemin du jeu (à la Windows) ---- | EN: ---- CFile: a game path (Windows style) ---- */
 typedef struct r3_tdstCFile {
     char *szPath;
 } r3_tdstCFile;
@@ -164,7 +176,9 @@ void R3_CFile_SetExtension(r3_tdstCFile *f, const r3_tdstCString *p_stExt)
 }
 
 /* Le fichier devient son dossier ; comme un chemin HFS de dossier (« …:Videos: »), le chemin garde son séparateur
- * final : le jeu y colle directement un nom (VIDSPE_fn_vMakeSmilFile) */
+ * final : le jeu y colle directement un nom (VIDSPE_fn_vMakeSmilFile)
+ * EN: The file becomes its directory; like an HFS directory path ("…:Videos:"), the path keeps its trailing
+ * separator: the game appends a name directly to it (VIDSPE_fn_vMakeSmilFile) */
 void R3_CFile_SpecifyAsParent(r3_tdstCFile *f)
 {
     char *sep = r3_szLastSep(f->szPath);
@@ -192,7 +206,8 @@ uint8_t R3_CFile_FileExists(const r3_tdstCFile *f)
 {
     char szHost[R3_C_ulMaxPath];
     R3SYS_Stat st;
-    /* chemin déjà traduit pour l'hôte (les CFile des vidéos viennent de CMacFilePath::GetMacPath) */
+    /* chemin déjà traduit pour l'hôte (les CFile des vidéos viennent de CMacFilePath::GetMacPath)
+     * EN: path already translated for the host (the video CFiles come from CMacFilePath::GetMacPath) */
     if (R3SYS_PathIsAbsolute(f->szPath)) {
         R3SYS_PathStat(f->szPath, &st);
         if (st.bExists)
@@ -204,11 +219,14 @@ uint8_t R3_CFile_FileExists(const r3_tdstCFile *f)
     if (st.bExists)
         return !st.bIsDir;
     /* film Mac absent (données PC) : le .bik de même nom en tient lieu (VIDSPE_fn_vPlayVideoNow cherche .smil, .mov,
-     * .mp4 avant d'appeler PlayMovie) */
+     * .mp4 avant d'appeler PlayMovie)
+     * EN: Mac movie missing (PC data): the .bik of the same name stands in for it (VIDSPE_fn_vPlayVideoNow looks for
+     * .smil, .mov, .mp4 before calling PlayMovie) */
     return R3MOV_bPcStandIn(R3SYS_PathIsAbsolute(f->szPath) ? f->szPath : szHost) != 0;
 }
 
-/* ---- CMacFilePath : chemin du jeu → chemin « Mac » (ici : chemin de l'hôte) ---- */
+/* ---- CMacFilePath : chemin du jeu → chemin « Mac » (ici : chemin de l'hôte) ----
+ * EN: ---- CMacFilePath: game path → "Mac" path (here: host path) ---- */
 typedef struct r3_tdstCMacFilePath {
     char *szHostPath;
 } r3_tdstCMacFilePath;
@@ -230,7 +248,11 @@ const char *R3_CMacFilePath_GetMacPath(const r3_tdstCMacFilePath *p) { return p-
 /* ---- Vidéos : lecteur du portage (port/video/r3_video.h) ; un film illisible est tenu pour joué ----
  * Le booléen (vrai pour zonic.mov seul au démarrage, faux pour Ubi et feral) n'a pas de rôle connu : PlayMovie est
  * dans ZonicLib, hors de l'exécutable. Le jeu passe toujours p_fnStop et, dans l'original, tous les films se passent
- * d'une touche ou d'un clic : le portage fait de même et n'en tient pas compte. */
+ * d'une touche ou d'un clic : le portage fait de même et n'en tient pas compte.
+ * EN: ---- Videos: the port's player (port/video/r3_video.h); an unreadable movie is considered played ----
+ * The boolean (true for zonic.mov alone at startup, false for Ubi and feral) has no known role: PlayMovie is
+ * in ZonicLib, outside the executable. The game always passes p_fnStop and, in the original, every movie can be
+ * skipped with a key or a click: the port does the same and ignores it. */
 uint8_t R3_CQuickTimeUtilities_PlayMovie(const r3_tdstCFile *p_stMovie, void *p_stWindow, const void *p_stRect,
                                          uint8_t bUnknown, uint8_t (*p_fnStop)(void))
 {
@@ -240,7 +262,8 @@ uint8_t R3_CQuickTimeUtilities_PlayMovie(const r3_tdstCFile *p_stMovie, void *p_
         fprintf(stderr, "[vidéo] demandée : %s\n", p_stMovie->szPath);
     if (getenv("R3_NO_VIDEO") != NULL)
         return 1;
-    {   /* mise au point : R3_VIDEO_OVERRIDE=<chemin de l'hôte> joue ce film à la place du premier demandé */
+    {   /* mise au point : R3_VIDEO_OVERRIDE=<chemin de l'hôte> joue ce film à la place du premier demandé
+         * EN: debugging: R3_VIDEO_OVERRIDE=<host path> plays this movie instead of the first one requested */
         static int bOverridden;
         const char *szOverride = getenv("R3_VIDEO_OVERRIDE");
         if (szOverride != NULL && !bOverridden) {
@@ -263,7 +286,8 @@ uint8_t R3_CQuickTimeUtilities_StopMovieOnMouseOrKeyboard(void)
     return R3HOST_MouseButtons() != 0;
 }
 
-/* ---- CMacGame (méthodes statiques et non virtuelles) ---- */
+/* ---- CMacGame (méthodes statiques et non virtuelles) ----
+ * EN: ---- CMacGame (static and non-virtual methods) ---- */
 uint8_t R3_CMacGame_GetFullScreen(void *p_stThis)
 {
     uint32_t GetPrivateProfileIntA(const char *, const char *, int32_t, const char *);
@@ -280,7 +304,7 @@ void R3_CMacGame_DoErrorDialog(void *p_stThis, uint32_t ulCode, const r3_tdstCSt
 }
 void *R3_CMacGame_GetGameWindow(void) { return R3HOST_WindowNative(); }
 
-/* ---- MacDoze (HWND = fenêtre de l'hôte) ---- */
+/* ---- MacDoze (HWND = fenêtre de l'hôte) ---- | EN: ---- MacDoze (HWND = host window) ---- */
 int32_t R3_MacDoze_ShowWindow(void *hWnd, int32_t lCmdShow) { (void)hWnd; (void)lCmdShow; return 1; }
 void *R3_MacDoze_GetWindowRef(void *hWnd) { return hWnd; }
 static void *r3_p_vCursor;
@@ -293,7 +317,7 @@ void *R3_MacDoze_SetCursor(void *hCursor)
 static int32_t r3_lCursorCount;
 int32_t R3_MacDoze_ShowCursor(int32_t bShow) { return bShow ? ++r3_lCursorCount : --r3_lCursorCount; }
 
-/* ---- Toolbox Mac ---- */
+/* ---- Toolbox Mac ---- | EN: ---- Mac Toolbox ---- */
 void SelectWindow(void *p_stWindow) { (void)p_stWindow; R3HOST_WindowRaise(); }
 void ExitToShell(void)
 {
@@ -301,7 +325,7 @@ void ExitToShell(void)
     exit(0);
 }
 void *GetWindowPort(void *p_stWindow) { return p_stWindow; }
-/* Rect Mac : haut, gauche, bas, droite (16 bits) */
+/* Rect Mac : haut, gauche, bas, droite (16 bits) | EN: Mac Rect: top, left, bottom, right (16 bits) */
 void *GetPortBounds(void *p_stPort, void *p_stRect)
 {
     int16_t *r = p_stRect;
@@ -315,7 +339,7 @@ void *GetPortBounds(void *p_stPort, void *p_stRect)
     return p_stRect;
 }
 
-/* ---- Win32 : curseur, focus, réglages ---- */
+/* ---- Win32 : curseur, focus, réglages ---- | EN: ---- Win32: cursor, focus, settings ---- */
 typedef struct r3_tdstRect {
     int32_t lLeft, lTop, lRight, lBottom;
 } r3_tdstRect;
@@ -340,10 +364,12 @@ int32_t SystemParametersInfoA(uint32_t ulAction, uint32_t ulParam, void *p_vPara
     return 1;
 }
 
-/* CMacGame::SetGameWindow (statique) : fenêtre Mac du jeu ; la fenêtre de l'hôte est déjà connue */
+/* CMacGame::SetGameWindow (statique) : fenêtre Mac du jeu ; la fenêtre de l'hôte est déjà connue
+ * EN: CMacGame::SetGameWindow (static): the game's Mac window; the host window is already known */
 void R3_CMacGame_SetGameWindow(void *p_stWindow, uint8_t bUnknown) { (void)p_stWindow; (void)bUnknown; }
 
-/* CDisplayManager::GetCurrentResolution : résolution courante (ResInfo : +0x04 hauteur, +0x08 largeur) */
+/* CDisplayManager::GetCurrentResolution : résolution courante (ResInfo : +0x04 hauteur, +0x08 largeur)
+ * EN: CDisplayManager::GetCurrentResolution: current resolution (ResInfo: +0x04 height, +0x08 width) */
 void R3_CDisplayManager_GetCurrentResolution(void *p_stResInfo)
 {
     uint32_t *a_ul = p_stResInfo;

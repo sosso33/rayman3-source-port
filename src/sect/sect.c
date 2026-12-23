@@ -5,18 +5,30 @@
  * le nœud peut recouvrir le super-objet ou le secteur.
  * Vague 2 : liste des secteurs actifs (chaînée par les secteurs eux-mêmes : h_PreviousSectorInList /
  * h_NextSectorInList), activité voulue, brouillard. Globales : src/sect/globals.tsv.
+ *
+ * EN: sect.c — SECT module: bounds, activity and lists (characters, dynamic lights) of sectors.
+ * The lists are doubly linked LST2 lists whose every node points to its anchor (hFather).
+ * The sector is always reread from the superobject (hLinkedObject) after a write, like the original: the
+ * node may overlap the superobject or the sector.
+ * Wave 2: list of active sectors (chained through the sectors themselves: h_PreviousSectorInList /
+ * h_NextSectorInList), wanted activity, fog. Globals: src/sect/globals.tsv.
  */
 #include "sect.h"
 #include "../platform/r3_port.h"
 
-/* États d'activité d'un secteur (cCurrentActivity, cWantedActivity) */
+/* États d'activité d'un secteur (cCurrentActivity, cWantedActivity)
+ * EN: Activity states of a sector (cCurrentActivity, cWantedActivity) */
 #define SECT_C_cInactive 0
 #define SECT_C_cActive 1
-#define SECT_C_cNoWish (-1) /* aucune activité demandée / pas encore résolue */
+#define SECT_C_cNoWish (-1) /* aucune activité demandée / pas encore résolue
+                             * EN: no activity requested / not yet resolved */
 
 /* Retire un nœud de sa liste : chaînage des voisins, ancre (nombre, premier, dernier). Écrit comme une
  * macro parce que les deux types de nœuds ont la même disposition et que l'ordre de remise à zéro des
- * liens diffère d'une fonction à l'autre (il est donné par l'appelant). */
+ * liens diffère d'une fonction à l'autre (il est donné par l'appelant).
+ * EN: Removes a node from its list: chaining of the neighbors, anchor (count, first, last). Written as a macro
+ * because the two node types have the same layout and the order in which the links are reset differs from
+ * one function to another (it is given by the caller). */
 #define SECT_M_UnlinkNode(hNode)                                              \
     do {                                                                      \
         if ((hNode)->hNextBrother != NULL)                                    \
@@ -33,7 +45,9 @@
     } while (0)
 
 /* Copie un vecteur mot à mot, en entiers et dans l'ordre X, Y, Z (comme l'original : lwz/stw alternés,
- * ce qui fixe le résultat quand source et destination se recouvrent) */
+ * ce qui fixe le résultat quand source et destination se recouvrent)
+ * EN: Copies a vector word by word, as integers and in X, Y, Z order (like the original: alternating lwz/stw,
+ * which fixes the result when source and destination overlap) */
 static inline void SECT_M_CopyVectorWords(MTH3D_tdstVector *p_stDst, const MTH3D_tdstVector *p_stSrc)
 {
     R3_CopyWord(&p_stDst->xX, &p_stSrc->xX);
@@ -42,7 +56,8 @@ static inline void SECT_M_CopyVectorWords(MTH3D_tdstVector *p_stDst, const MTH3D
 }
 
 /* 0x179dd0 : le point est-il dans la boîte des bornes du secteur (bornes comprises) ? Un NaN compte
- * comme dedans. */
+ * comme dedans.
+ * EN: is the point in the box of the sector bounds (bounds included)? A NaN counts as inside. */
 ACP_tdxBool SECT_fn_bIsInBorderBox(MTH3D_tdstVector *p_stPoint, SECT_tdstSector *p_stSector)
 {
     MTH3D_tdstVector stMin = p_stSector->stMinPoint;
@@ -57,7 +72,8 @@ ACP_tdxBool SECT_fn_bIsInBorderBox(MTH3D_tdstVector *p_stPoint, SECT_tdstSector 
     return 1;
 }
 
-/* 0x179060 : le secteur vient-il d'être demandé actif (voulu actif, pas encore actif) ? */
+/* 0x179060 : le secteur vient-il d'être demandé actif (voulu actif, pas encore actif) ?
+ * EN: has the sector just been requested active (wanted active, not yet active)? */
 ACP_tdxBool SECT_fn_bIsSectorNewlyActive(HIE_tdstSuperObject *hSO)
 {
     SECT_tdstSector *p_stSector = SECT_M_Sector(hSO);
@@ -68,7 +84,8 @@ ACP_tdxBool SECT_fn_bIsSectorNewlyActive(HIE_tdstSuperObject *hSO)
     return bResult;
 }
 
-/* 0x178fe0 : le secteur vient-il d'être demandé inactif (voulu inactif, encore actif) ? */
+/* 0x178fe0 : le secteur vient-il d'être demandé inactif (voulu inactif, encore actif) ?
+ * EN: has the sector just been requested inactive (wanted inactive, still active)? */
 ACP_tdxBool SECT_fn_bIsSectorNewlyInactive(HIE_tdstSuperObject *hSO)
 {
     SECT_tdstSector *p_stSector = SECT_M_Sector(hSO);
@@ -79,31 +96,32 @@ ACP_tdxBool SECT_fn_bIsSectorNewlyInactive(HIE_tdstSuperObject *hSO)
     return bResult;
 }
 
-/* 0x179210 : secteur virtuel (sans géométrie propre) ? */
+/* 0x179210 : secteur virtuel (sans géométrie propre) ? | EN: virtual sector (without geometry of its own)? */
 ACP_tdxBool SECT_fn_bIsThisSectorVirtual(HIE_tdstSuperObject *hSO)
 {
     return SECT_M_Sector(hSO)->xVirtual;
 }
 
-/* 0x166a00 : secteur suivant dans la liste des secteurs actifs */
+/* 0x166a00 : secteur suivant dans la liste des secteurs actifs | EN: next sector in the list of active sectors */
 HIE_tdstSuperObject *SECT_fn_hGetActiveSectorListNext(HIE_tdstSuperObject *hSO)
 {
     return SECT_M_Sector(hSO)->h_NextSectorInList;
 }
 
-/* 0x178d20 : coin maximal de la boîte des bornes */
+/* 0x178d20 : coin maximal de la boîte des bornes | EN: maximum corner of the bounds box */
 MTH3D_tdstVector *SECT_fn_p_stGetMaxPointInBorder(SECT_tdstSector *p_stSector)
 {
     return &p_stSector->stMaxPoint;
 }
 
-/* 0x178d70 : coin minimal de la boîte des bornes */
+/* 0x178d70 : coin minimal de la boîte des bornes | EN: minimum corner of the bounds box */
 MTH3D_tdstVector *SECT_fn_p_stGetMinPointInBorder(SECT_tdstSector *p_stSector)
 {
     return &p_stSector->stMinPoint;
 }
 
-/* 0x166c20 : rend le secteur actif (écrit seulement s'il ne l'est pas déjà) */
+/* 0x166c20 : rend le secteur actif (écrit seulement s'il ne l'est pas déjà)
+ * EN: makes the sector active (written only if it is not already) */
 void SECT_fn_vActivateSector(HIE_tdstSuperObject *hSO)
 {
     SECT_tdstSector *p_stSector = SECT_M_Sector(hSO);
@@ -112,7 +130,8 @@ void SECT_fn_vActivateSector(HIE_tdstSuperObject *hSO)
         p_stSector->cCurrentActivity = SECT_C_cActive;
 }
 
-/* 0x166ab0 : rend le secteur inactif (écrit seulement s'il ne l'est pas déjà) */
+/* 0x166ab0 : rend le secteur inactif (écrit seulement s'il ne l'est pas déjà)
+ * EN: makes the sector inactive (written only if it is not already) */
 void SECT_fn_vDesactivateSector(HIE_tdstSuperObject *hSO)
 {
     SECT_tdstSector *p_stSector = SECT_M_Sector(hSO);
@@ -121,7 +140,8 @@ void SECT_fn_vDesactivateSector(HIE_tdstSuperObject *hSO)
         p_stSector->cCurrentActivity = SECT_C_cInactive;
 }
 
-/* 0x179490 : retire le nœud de sa liste et l'insère en tête de la liste des personnages du secteur */
+/* 0x179490 : retire le nœud de sa liste et l'insère en tête de la liste des personnages du secteur
+ * EN: removes the node from its list and inserts it at the head of the sector's character list */
 void SECT_fn_vAddHeadCharListNode(HIE_tdstSuperObject *hSO, SECT_tdstListOfSOCharacters *hNode)
 {
     SECT_M_UnlinkNode(hNode);
@@ -139,7 +159,8 @@ void SECT_fn_vAddHeadCharListNode(HIE_tdstSuperObject *hSO, SECT_tdstListOfSOCha
     SECT_M_Sector(hSO)->stListOfCharacters.lNumberOfElements++;
 }
 
-/* 0x1795d0 : retire le nœud de sa liste et l'ajoute en queue de la liste des personnages du secteur */
+/* 0x1795d0 : retire le nœud de sa liste et l'ajoute en queue de la liste des personnages du secteur
+ * EN: removes the node from its list and appends it at the tail of the sector's character list */
 void SECT_fn_vAddTailCharListNode(HIE_tdstSuperObject *hSO, SECT_tdstListOfSOCharacters *hNode)
 {
     SECT_M_UnlinkNode(hNode);
@@ -157,7 +178,8 @@ void SECT_fn_vAddTailCharListNode(HIE_tdstSuperObject *hSO, SECT_tdstListOfSOCha
     SECT_M_Sector(hSO)->stListOfCharacters.lNumberOfElements++;
 }
 
-/* 0x179270 : retire le nœud de sa liste et l'ajoute en queue de la liste des lumières dynamiques du secteur */
+/* 0x179270 : retire le nœud de sa liste et l'ajoute en queue de la liste des lumières dynamiques du secteur
+ * EN: removes the node from its list and appends it at the tail of the sector's dynamic light list */
 void SECT_fn_vAddTailDNMLightsListNode(HIE_tdstSuperObject *hSO, SECT_tdstListOfDNMLights *hNode)
 {
     SECT_M_UnlinkNode(hNode);
@@ -176,7 +198,9 @@ void SECT_fn_vAddTailDNMLightsListNode(HIE_tdstSuperObject *hSO, SECT_tdstListOf
 }
 
 /* 0x1793b0 0x179710 : retire le nœud de sa liste et remet ses liens à zéro (la seconde copie sert à la
- * liste des personnages, de même disposition) */
+ * liste des personnages, de même disposition)
+ * EN: removes the node from its list and resets its links (the second copy serves the character list, which has
+ * the same layout) */
 void SECT_fn_vIsolateDNMLightsListNode(SECT_tdstListOfDNMLights *hNode)
 {
     SECT_M_UnlinkNode(hNode);
@@ -185,13 +209,14 @@ void SECT_fn_vIsolateDNMLightsListNode(SECT_tdstListOfDNMLights *hNode)
     hNode->hFather = NULL;
 }
 
-/* 0x179ed0 0x179fd0 : lumière portée par le nœud */
+/* 0x179ed0 0x179fd0 : lumière portée par le nœud | EN: light carried by the node */
 void SECT_fn_vSetHandleOfLightsInDNMLightsList(SECT_tdstListOfDNMLights *hNode, GLI_tdstLight *hLight)
 {
     hNode->hDNMLights = hLight;
 }
 
-/* 0x17a0d0 : centre de la boîte des bornes ; les six bornes sont lues avant d'écrire le résultat */
+/* 0x17a0d0 : centre de la boîte des bornes ; les six bornes sont lues avant d'écrire le résultat
+ * EN: center of the bounds box; the six bounds are read before writing the result */
 void SECT_fn_vGetCenterOfBorder(SECT_tdstSector *p_stSector, MTH3D_tdstVector *p_stCenter)
 {
     MTH_tdxReal xX = (p_stSector->stMinPoint.xX + p_stSector->stMaxPoint.xX) * 0.5f;
@@ -203,29 +228,29 @@ void SECT_fn_vGetCenterOfBorder(SECT_tdstSector *p_stSector, MTH3D_tdstVector *p
     p_stCenter->xZ = xZ;
 }
 
-/* 0x17a170 : copie du coin maximal */
+/* 0x17a170 : copie du coin maximal | EN: copy of the maximum corner */
 void SECT_fn_vGetMaxPointInBorder(SECT_tdstSector *p_stSector, MTH3D_tdstVector *p_stPoint)
 {
     SECT_M_CopyVectorWords(p_stPoint, &p_stSector->stMaxPoint);
 }
 
-/* 0x17a1f0 : copie du coin minimal */
+/* 0x17a1f0 : copie du coin minimal | EN: copy of the minimum corner */
 void SECT_fn_vGetMinPointInBorder(SECT_tdstSector *p_stSector, MTH3D_tdstVector *p_stPoint)
 {
     SECT_M_CopyVectorWords(p_stPoint, &p_stSector->stMinPoint);
 }
 
-/* ==== Liste des secteurs actifs et activité voulue ==== */
+/* ==== Liste des secteurs actifs et activité voulue ==== | EN: ==== List of active sectors and wanted activity ==== */
 
-/* Type de lumière « brouillard » (GLI_lGetLightType) */
+/* Type de lumière « brouillard » (GLI_lGetLightType) | EN: "Fog" light type (GLI_lGetLightType) */
 #define SECT_C_uwFogLight 6
 
 extern ubiU16 SECT_g_uwNbSectorsInActiveList;
 extern HIE_tdstSuperObject *SECT_g_hLastActiveSector;
 extern HIE_tdstSuperObject *SECT_g_hFirstActiveSector;
-extern ubiS8 SECT_g_cFogForced; /* supposé : brouillard imposé partout */
+extern ubiS8 SECT_g_cFogForced; /* supposé : brouillard imposé partout | EN: assumed: fog imposed everywhere */
 
-/* 0x1669b0 : liste des secteurs actifs vide */
+/* 0x1669b0 : liste des secteurs actifs vide | EN: list of active sectors empty */
 void SECT_fnvInitGlobalsForActivity(void)
 {
     SECT_g_hLastActiveSector = NULL;
@@ -238,7 +263,8 @@ HIE_tdstSuperObject *SECT_fn_hGetActiveSectorListHead(void)
     return SECT_g_hFirstActiveSector;
 }
 
-/* 0x166b20 : retire le secteur de la liste des secteurs actifs (s'il y est) */
+/* 0x166b20 : retire le secteur de la liste des secteurs actifs (s'il y est)
+ * EN: removes the sector from the list of active sectors (if it is in it) */
 void SECT_fn_vRemoveSectorFromList(HIE_tdstSuperObject *hSO)
 {
     SECT_tdstSector *p_stSector = SECT_M_Sector(hSO);
@@ -268,7 +294,8 @@ void SECT_fn_vRemoveSectorFromList(HIE_tdstSuperObject *hSO)
     SECT_g_uwNbSectorsInActiveList--;
 }
 
-/* 0x166c80 : ajoute le secteur en queue de la liste des secteurs actifs (s'il n'y est pas) */
+/* 0x166c80 : ajoute le secteur en queue de la liste des secteurs actifs (s'il n'y est pas)
+ * EN: appends the sector at the tail of the list of active sectors (if it is not in it) */
 void SECT_fn_vAddSectorInList(HIE_tdstSuperObject *hSO)
 {
     SECT_tdstSector *p_stSector = SECT_M_Sector(hSO);
@@ -289,7 +316,8 @@ void SECT_fn_vAddSectorInList(HIE_tdstSuperObject *hSO)
     SECT_g_uwNbSectorsInActiveList++;
 }
 
-/* 0x178e10 : remet à zéro l'activité de tous les secteurs (fils du super-objet père des secteurs) */
+/* 0x178e10 : remet à zéro l'activité de tous les secteurs (fils du super-objet père des secteurs)
+ * EN: resets the activity of all sectors (children of the father superobject of sectors) */
 void SECT_fn_vInitActivationSector(HIE_tdstSuperObject *hFatherSector)
 {
     HIE_tdstSuperObject *hChild;
@@ -306,7 +334,9 @@ void SECT_fn_vInitActivationSector(HIE_tdstSuperObject *hFatherSector)
 }
 
 /* 0x178eb0 : applique l'activité voulue d'un secteur de la liste ; renvoie le secteur suivant (lu avant
- * un éventuel retrait), NULL si le secteur n'est pas dans la liste */
+ * un éventuel retrait), NULL si le secteur n'est pas dans la liste
+ * EN: applies the wanted activity of a sector of the list; returns the next sector (read before a possible
+ * removal), NULL if the sector is not in the list */
 HIE_tdstSuperObject *SECT_fn_hResolveSectorNextActivity(HIE_tdstSuperObject *hSO)
 {
     SECT_tdstSector *p_stSector = SECT_M_Sector(hSO);
@@ -327,7 +357,9 @@ HIE_tdstSuperObject *SECT_fn_hResolveSectorNextActivity(HIE_tdstSuperObject *hSO
 }
 
 /* 0x1790e0 : demande une activité (refusée si -1 ou déjà demandée). Une demande en attente n'est remplacée
- * que si elle vaut -1, ou 0 par une demande « actif ». Une demande « actif » met le secteur dans la liste. */
+ * que si elle vaut -1, ou 0 par une demande « actif ». Une demande « actif » met le secteur dans la liste.
+ * EN: requests an activity (refused if -1 or already requested). A pending request is replaced only if it is
+ * -1, or 0 by an "active" request. An "active" request puts the sector in the list. */
 ubiS8 SECT_fn_cSetWantedActivity(HIE_tdstSuperObject *hSO, ubiS8 cActivity)
 {
     SECT_tdstSector *p_stSector = SECT_M_Sector(hSO);
@@ -345,7 +377,8 @@ ubiS8 SECT_fn_cSetWantedActivity(HIE_tdstSuperObject *hSO, ubiS8 cActivity)
     return 1;
 }
 
-/* 0x179f50 0x17a050 : nouveau nœud de liste de lumières dynamiques (lumière non initialisée) */
+/* 0x179f50 0x17a050 : nouveau nœud de liste de lumières dynamiques (lumière non initialisée)
+ * EN: new node of a dynamic light list (light not initialized) */
 SECT_tdstListOfDNMLights *SECT_fn_hCreateElementLstDNMLights(void)
 {
     SECT_tdstListOfDNMLights *hNode = (SECT_tdstListOfDNMLights *)HMU_fn_p_vMalloc(sizeof(*hNode), 0);
@@ -357,7 +390,8 @@ SECT_tdstListOfDNMLights *SECT_fn_hCreateElementLstDNMLights(void)
 }
 
 /* 0x1665f0 : brouillard du secteur : la première lumière statique de type brouillard est envoyée ; sans
- * brouillard, il est coupé (sauf s'il est imposé) */
+ * brouillard, il est coupé (sauf s'il est imposé)
+ * EN: sector fog: the first static light of fog type is sent; with no fog, it is turned off (unless imposed) */
 void SECT_fn_vSendFogToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSuperObject *hSO)
 {
     SECT_tdstStaticLightNode *hNode;
@@ -389,12 +423,14 @@ void SECT_fn_vSendFogToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSup
     GLI_vFogOff();
 }
 
-/* ---- vague 6 ---- */
+/* ---- vague 6 ---- | EN: ---- wave 6 ---- */
 
-#define SECT_C_ucLightLightsObjects 0x02 /* bits de GLI_ucGetObjectLighted (supposés) */
+#define SECT_C_ucLightLightsObjects 0x02 /* bits de GLI_ucGetObjectLighted (supposés)
+                                          * EN: bits of GLI_ucGetObjectLighted (assumed) */
 #define SECT_C_ucLightIsCartoon 0x04
 
-/* Envoie au viewport les lumières dynamiques du secteur (une liste qui boucle sur elle-même s'arrête) */
+/* Envoie au viewport les lumières dynamiques du secteur (une liste qui boucle sur elle-même s'arrête)
+ * EN: Sends the sector's dynamic lights to the viewport (a list that loops on itself stops) */
 static void SECT_fn_vSendDNMLightsOfSector(GLD_tdstViewportAttributes *p_stVpt, SECT_tdstSector *p_stSector)
 {
     SECT_tdstListOfDNMLights *hNode, *hPrevious = NULL;
@@ -411,7 +447,9 @@ static void SECT_fn_vSendDNMLightsOfSector(GLD_tdstViewportAttributes *p_stVpt, 
 }
 
 /* 0x166740 : lumières dynamiques du secteur hSO, puis (hors transition) celles des secteurs en interaction
- * graphique et les lumières des AGO */
+ * graphique et les lumières des AGO
+ * EN: dynamic lights of sector hSO, then (outside transition) those of the sectors in graphic interaction and
+ * the lights of the AGOs */
 void SECT_fn_vSendDynamicLightsFromWhereIAmToViewport(GLD_tdstViewportAttributes *p_stVpt,
                                                       HIE_tdstSuperObject *hSO)
 {
@@ -428,7 +466,8 @@ void SECT_fn_vSendDynamicLightsFromWhereIAmToViewport(GLD_tdstViewportAttributes
 
 #define SECT_C_xInfiniteDistance 3.4028220466166163e+38f
 
-/* Point dans la boîte du secteur (bornes comprises ; NaN : dedans) */
+/* Point dans la boîte du secteur (bornes comprises ; NaN : dedans)
+ * EN: Point in the sector box (bounds included; NaN: inside) */
 static ACP_tdxBool SECT_fn_bPointInBox(MTH3D_tdstVector *p_stPoint, MTH3D_tdstVector *p_stMin,
                                        MTH3D_tdstVector *p_stMax)
 {
@@ -443,7 +482,11 @@ static ACP_tdxBool SECT_fn_bPointInBox(MTH3D_tdstVector *p_stPoint, MTH3D_tdstVe
 
 /* 0x179b50 : secteur fils de hFatherSector qui contient le point : parmi les secteurs réels qui le contiennent,
  * celui de plus forte priorité (à priorité égale, celui dont le centre est le plus proche) ; à défaut un secteur
- * virtuel choisi de même ; à défaut le dernier fils (NULL s'il n'y en a pas). Priorités comptées à partir de 0. */
+ * virtuel choisi de même ; à défaut le dernier fils (NULL s'il n'y en a pas). Priorités comptées à partir de 0.
+ * EN: child sector of hFatherSector that contains the point: among the real sectors that contain it, the one
+ * with the highest priority (at equal priority, the one whose center is closest); failing that a virtual
+ * sector chosen the same way; failing that the last child (NULL if there is none). Priorities counted from
+ * 0. */
 HIE_tdstSuperObject *SECT_fn_hResearchInWhatSectorIAm(HIE_tdstSuperObject *hFatherSector, MTH3D_tdstVector *p_stPoint)
 {
     HIE_tdstSuperObject *hChild, *hLast = NULL, *hBestReal = NULL, *hBestVirtual = NULL;

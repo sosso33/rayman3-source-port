@@ -1,5 +1,6 @@
 /*
  * functions5.c — fonctions de l'IA (suite) : distances, angles, positions des persos et des points de passage.
+ * EN: functions5.c — AI functions (continued): distances, angles, positions of characters and waypoints.
  */
 #include "ai_fn1.h"
 
@@ -11,7 +12,8 @@
 
 #define AI_C_xRadToDeg 57.295780181884766f
 #define AI_C_x2Pi 6.2831854820251465f
-#define AI_C_xMaxDistance 3.4028220466166163e+38f   /* 0x7f7ffff8 : distance rendue pour un perso nul */
+#define AI_C_xMaxDistance 3.4028220466166163e+38f   /* 0x7f7ffff8 : distance rendue pour un perso nul
+                                                     * EN: distance returned for a null character */
 
 extern double sqrt(double x);
 
@@ -22,7 +24,9 @@ static void fn_vSetReal(tdstGetSetParam *p_stParam, MTH_tdxReal xValue)
 }
 
 /* Inverse de la racine carrée : estimation (frsqrte, rendue exacte par le banc ; voir ai_fn2) puis deux
- * itérations de Newton, comme l'original */
+ * itérations de Newton, comme l'original
+ * EN: Inverse square root: estimate (frsqrte, made exact by the test bench; see ai_fn2) then two
+ * Newton iterations, like the original */
 static MTH_tdxReal fn_xInvSqrt(MTH_tdxReal xSq)
 {
     MTH_tdxReal xEst = (MTH_tdxReal)(1.0 / sqrt((double)xSq));
@@ -38,7 +42,8 @@ static MTH_tdxReal fn_xInvSqrt(MTH_tdxReal xSq)
     return R3_FMA(xHalfEst, xT, xEst);
 }
 
-/* Racine carrée en ligne de l'original : 0 et 1 rendus tels quels */
+/* Racine carrée en ligne de l'original : 0 et 1 rendus tels quels
+ * EN: Original's inline square root: 0 and 1 returned as is */
 static MTH_tdxReal fn_xSqrt(MTH_tdxReal xSq)
 {
     if (0.0f == xSq || 1.0f == xSq)
@@ -46,7 +51,7 @@ static MTH_tdxReal fn_xSqrt(MTH_tdxReal xSq)
     return xSq * fn_xInvSqrt(xSq);
 }
 
-/* Distance entre deux points (dz² ajouté en dernier) */
+/* Distance entre deux points (dz² ajouté en dernier) | EN: Distance between two points (dz² added last) */
 static MTH_tdxReal fn_xDistance(MTH3D_tdstVector *p_stTo, MTH3D_tdstVector *p_stFrom)
 {
     MTH_tdxReal xDX = p_stTo->xX - p_stFrom->xX;
@@ -58,7 +63,10 @@ static MTH_tdxReal fn_xDistance(MTH3D_tdstVector *p_stTo, MTH3D_tdstVector *p_st
 
 /* 0x3d3d0 — position du perso (0) ; écart d'angle (en degrés) entre la direction -Y du perso et la direction du
  * perso donné (2) ; distance au point de passage donné (20) ; distances étendues au perso donné (4 à 16, mode
- * selon l'identifiant) */
+ * selon l'identifiant)
+ * EN: position of the character (0); angle difference (in degrees) between the -Y direction of the character and the
+ * direction of the given character (2); distance to the given waypoint (20); extended distances to the given
+ * character (4 to 16, mode according to the identifier) */
 tdstNodeInterpret *fn_p_stDistanceFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                            tdstGetSetParam *p_stParam)
 {
@@ -112,7 +120,9 @@ tdstNodeInterpret *fn_p_stDistanceFunction(HIE_tdstSuperObject *hSO, tdstNodeInt
 }
 
 /* 0x3d700 — position absolue d'un point de passage (calculée s'il est attaché à un super-objet ; nulle si pas
- * de point de passage) */
+ * de point de passage)
+ * EN: absolute position of a waypoint (computed if it is attached to a superobject; zero if no
+ * waypoint) */
 tdstNodeInterpret *fn_p_stGetWpAbsolutePosition(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                 tdstGetSetParam *p_stParam)
 {
@@ -144,7 +154,8 @@ tdstNodeInterpret *fn_p_stGetRadiusWP(HIE_tdstSuperObject *hSO, tdstNodeInterpre
     return p_stNode;
 }
 
-/* 0x3e930 — position absolue du perso (translation de sa matrice globale) */
+/* 0x3e930 — position absolue du perso (translation de sa matrice globale)
+ * EN: absolute position of the character (translation of its global matrix) */
 tdstNodeInterpret *fn_p_stGetPersoAbsolutePosition(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                    tdstGetSetParam *p_stParam)
 {
@@ -158,7 +169,8 @@ tdstNodeInterpret *fn_p_stGetPersoAbsolutePosition(HIE_tdstSuperObject *hSO, tds
     return p_stNode;
 }
 
-/* 0x3ea40 — distance entre le perso et le perso donné (perso nul, lu comme réel nul : distance maximale) */
+/* 0x3ea40 — distance entre le perso et le perso donné (perso nul, lu comme réel nul : distance maximale)
+ * EN: distance between the character and the given character (null character, read as null float: maximum distance) */
 tdstNodeInterpret *fn_p_stDistanceToPerso(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                           tdstGetSetParam *p_stParam)
 {
@@ -176,7 +188,8 @@ tdstNodeInterpret *fn_p_stDistanceToPerso(HIE_tdstSuperObject *hSO, tdstNodeInte
     return p_stNode;
 }
 
-/* 0x3ec00 — distance entre les centres des volumes de collision des deux persos (à défaut, leurs positions) */
+/* 0x3ec00 — distance entre les centres des volumes de collision des deux persos (à défaut, leurs positions)
+ * EN: distance between the centers of the collision volumes of the two characters (failing that, their positions) */
 tdstNodeInterpret *fn_p_stDistanceToPersoCenter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                 tdstGetSetParam *p_stParam)
 {
@@ -209,7 +222,9 @@ tdstNodeInterpret *fn_p_stDistanceToPersoCenter(HIE_tdstSuperObject *hSO, tdstNo
 }
 
 /* 0x3ede0 — valeurs propres à Rayman 3 : score avec revisite (438), nombre de cages (439) de l'environnement
- * donné */
+ * donné
+ * EN: values specific to Rayman 3: score with revisit (438), number of cages (439) of the given
+ * environment */
 tdstNodeInterpret *fn_p_stR3GetValue(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                      tdstGetSetParam *p_stParam)
 {

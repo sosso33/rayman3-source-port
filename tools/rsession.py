@@ -9,6 +9,17 @@ rsession.py — pilote une session rppc (serveur CGS hors écran + ATSServer) po
   rsession.py stop                  arrête tous les processus de la session
 
 État dans /Volumes/r3env/run. Domaine de courtier propre : r3-session.
+
+EN: rsession.py — drives an rppc session (offscreen CGS server + ATSServer) for Rayman 3.
+
+  rsession.py start [--visible]     display server (snapshots, or visible window to play) + ATSServer
+  rsession.py launch GUEST_PATH [VAR=val|--opt…]  launches a CFM application with LaunchCFMApp
+                                    (log run/app.log)
+  rsession.py snap [OUTPUT.png]     screen snapshot (PNG) + list of windows on standard output
+  rsession.py input 'line\\nline'    replays an input script (click X Y, key CODE CAR, text …, wait MS…)
+  rsession.py stop                  stops all processes of the session
+
+State in /Volumes/r3env/run. Own broker domain: r3-session.
 """
 import os
 import signal
@@ -68,7 +79,8 @@ def start(visible=False):
 
 
 def launch(path, extra_args):
-    """extra_args : VAR=valeur (environnement) ou --option (passée à rppc, ex. --trace)."""
+    """extra_args : VAR=valeur (environnement) ou --option (passée à rppc, ex. --trace).
+    EN: extra_args: VAR=value (environment) or --option (passed to rppc, e.g. --trace)."""
     extra = dict(kv.split("=", 1) for kv in extra_args if not kv.startswith("--"))
     opts = [a for a in extra_args if a.startswith("--")]
     pid = spawn([RPPC, *opts, "--log", os.path.join(RUN, "app.log"), "--root", ROOT, LAUNCH, path], "app.out",

@@ -1,6 +1,8 @@
 /*
  * gam_engine_loop.c — module GAM (vague 7) : trame du moteur (fn_vEngine), touches spéciales de mise au point.
  * Globales : src/gam/globals.tsv.
+ * EN: gam_engine_loop.c — GAM module (wave 7): engine frame (fn_vEngine), special debug keys.
+ * Globals: src/gam/globals.tsv.
  */
 #include "gam.h"
 #include "../platform/r3_port.h"
@@ -9,20 +11,32 @@
 #include "../dnm/dnm_types.h"
 #include "../cine/cine.h"
 
-#define GAM_C_uwEngineModeDemo 2              /* CAM_g_uwEngineMode : démo (caméras non traitées) */
+#define GAM_C_uwEngineModeDemo 2              /* CAM_g_uwEngineMode : démo (caméras non traitées)
+                                               * EN: CAM_g_uwEngineMode: demo (cameras not processed) */
 #define GAM_C_ulFlagSectorTest 0x20           /* ulFlags du super-objet : posé, pas de test de changement de secteur
-                                                 (supposé) */
+                                                 (supposé)
+                                                 EN: ulFlags of the superobject: set, no sector change test (assumed) */
 #define GAM_C_uwDNMFlagNoSectorTest 0x40      /* uwDNMFlags (+0x70) de la caméra de travail : elle prend le secteur
-                                               * de l'acteur visé (lhz 112 en 0x1ad33c) */
-#define GAM_C_ulDynamicsFlag2 0x02            /* bit testé à +0x08 et +0x0c de la mécanique (supposé) */
-#define GAM_C_ucCameraModeFollow 1            /* ucCameraMode (supposé) */
+                                               * de l'acteur visé (lhz 112 en 0x1ad33c)
+                                               * EN: uwDNMFlags (+0x70) of the working camera: it takes the sector of
+                                               * the aimed actor (lhz 112 at 0x1ad33c) */
+#define GAM_C_ulDynamicsFlag2 0x02            /* bit testé à +0x08 et +0x0c de la mécanique (supposé)
+                                               * EN: bit tested at +0x08 and +0x0c of the mechanics (assumed) */
+#define GAM_C_ucCameraModeFollow 1            /* ucCameraMode (supposé) | EN: ucCameraMode (assumed) */
 
 /* Liste des cinématiques et mécanique : les vraies structures (src/cine/cine.h, src/dnm/dnm_types.h). Les vues
  * partielles d'avant (bourrage de 0x0c octets, puis 0x08 et 0x1c4) n'avaient les bons décalages qu'en 32 bits : en natif,
  * la matrice de caméra et le super-objet de la cinématique étaient lus 8 octets trop tôt (caméra toujours « imposée »,
  * figée à l'écran-titre). Matrice imposée à la caméra active : stChannelMatrix ; une échelle X négative demande un
  * miroir. hUnknown60 non nul : cinématique en cours (caméra imposée). Mécanique : bit 2 de ulFlags et ulEndFlags,
- * m_cCollideCounter nul : changement de secteur testé (supposé). */
+ * m_cCollideCounter nul : changement de secteur testé (supposé).
+ *
+ * EN: Cinematic list and mechanics: the real structures (src/cine/cine.h, src/dnm/dnm_types.h). The earlier
+ * partial views (padding of 0x0c bytes, then 0x08 and 0x1c4) only had the right offsets in 32-bit: in the
+ * native port, the camera matrix and the superobject of the cinematic were read 8 bytes too early (camera
+ * always "forced", frozen on the title screen). Matrix forced on the active camera: stChannelMatrix; a
+ * negative X scale requests a mirror. hUnknown60 non-null: cinematic in progress (camera forced). Mechanics:
+ * bit 2 of ulFlags and ulEndFlags, m_cCollideCounter zero: sector change tested (assumed). */
 
 extern tdstEngineStructure GAM_g_stEngineStructure;
 extern HIE_tdstSuperObject *GAM_g_hDynamicWorld;
@@ -32,7 +46,7 @@ extern ubiS8 GAM_g_cMapNumberToShow;
 extern ubiU8 GAM_g_ucNbBinarizedLevels;
 extern char GAM_g_a_szBinarizedLevelNames[][C_lLevelNameLength];
 extern ubiU8 GAM_g_bDebugCameraActive;
-/* globales nommées par ce fichier */
+/* globales nommées par ce fichier | EN: globals named by this file */
 extern ubiU8 GAM_g_bDebugCameraSwapped;
 extern char GAM_g_szTypedKeys[256];
 extern void *GAM_g_a_hDebugInputEntries[64];
@@ -86,14 +100,16 @@ void CAM_fn_vAssignCameraToAViewport(ubiS32 lViewport, HIE_tdstSuperObject *hCam
 
 #define M_stEngine GAM_g_stEngineStructure
 
-/* Miroir : rotation d'un demi-tour autour de Z (type 5, échelle 1) */
+/* Miroir : rotation d'un demi-tour autour de Z (type 5, échelle 1)
+ * EN: Mirror: half-turn rotation around Z (type 5, scale 1) */
 static const MAT_tdstTransformation GAM_c_stMirrorMatrix = {
     5,
     {{-1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, -1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}},
     {1.0f, 1.0f, 1.0f, 0.0f},
 };
 
-/* Cinématique en cours qui impose sa matrice à la caméra active ? */
+/* Cinématique en cours qui impose sa matrice à la caméra active ?
+ * EN: Cinematic in progress that forces its matrix on the active camera? */
 static ubiU8 GAM_fn_bCineCameraImposed(void)
 {
     CINE_tdstCineList_ *p_stCineList = M_stEngine.p_stCineList;
@@ -102,7 +118,9 @@ static ubiU8 GAM_fn_bCineCameraImposed(void)
 }
 
 /* Caméra hCamera placée par la cinématique ; une échelle X négative est prise pour une focale (en valeur
- * absolue) et remise à 1 */
+ * absolue) et remise à 1
+ * EN: Camera hCamera placed by the cinematic; a negative X scale is taken as a focal length (in absolute value)
+ * and reset to 1 */
 static void GAM_fn_vImposeCineCamera(HIE_tdstSuperObject *hCamera)
 {
     MAT_tdstTransformation stMirror;
@@ -110,7 +128,8 @@ static void GAM_fn_vImposeCineCamera(HIE_tdstSuperObject *hCamera)
     tdstCineinfo *p_stCineinfo = M_hEngineObject(hCamera)->h_Cineinfo;
     ubiS32 lI;
 
-    /* copie mot à mot de la matrice constante (pas d'appel à memcpy : l'original copie en ligne) */
+    /* copie mot à mot de la matrice constante (pas d'appel à memcpy : l'original copie en ligne)
+     * EN: word-for-word copy of the constant matrix (no call to memcpy: the original copies inline) */
     for (lI = 0; lI < (ubiS32)(sizeof(MAT_tdstTransformation) / sizeof(ubiU32)); lI++)
         ((ubiU32 *)&stMirror)[lI] = ((const ubiU32 *)&GAM_c_stMirrorMatrix)[lI];
     if (xScale < 0.0f) {
@@ -123,7 +142,8 @@ static void GAM_fn_vImposeCineCamera(HIE_tdstSuperObject *hCamera)
                     &M_stEngine.p_stCineList->stChannelMatrix, &stMirror);
 }
 
-/* La caméra doit-elle tester son changement de secteur (pas de mécanique, ou mécanique qui le permet) ? */
+/* La caméra doit-elle tester son changement de secteur (pas de mécanique, ou mécanique qui le permet) ?
+ * EN: Must the camera test its sector change (no mechanics, or mechanics that allows it)? */
 static ubiU8 GAM_fn_bCameraTestsSector(HIE_tdstSuperObject *hCamera)
 {
     DNM_stDynamics *p_stDynamics;
@@ -139,7 +159,9 @@ static ubiU8 GAM_fn_bCameraTestsSector(HIE_tdstSuperObject *hCamera)
 }
 
 /* 0x1ad110 — une trame du moteur : personnage principal, hiérarchie dynamique, caméras, textures animées ; en pause,
- * seule la caméra imposée par une cinématique est replacée */
+ * seule la caméra imposée par une cinématique est replacée
+ * EN: one engine frame: main character, dynamic hierarchy, cameras, animated textures; when paused, only the
+ * camera forced by a cinematic is repositioned */
 void fn_vEngine(ubiU8 ucParam)
 {
     HIE_tdstSuperObject *hCamera;
@@ -189,7 +211,8 @@ void fn_vEngine(ubiU8 ucParam)
         if (hCamera != NULL && GAM_fn_bCineCameraImposed()) {
             GAM_fn_vImposeCineCamera(hCamera);
             if (COL_g_bNoCollisionForCameras != 0 && CAM_fn_bSuperObjectIsACamera(hCamera)) {
-                /* caméra sans collision : elle prend le secteur du personnage principal */
+                /* caméra sans collision : elle prend le secteur du personnage principal
+                 * EN: camera without collision: it takes the sector of the main character */
                 hMainChar = MC_fn_hGetCharacterInMainCharacterNode(MC_fn_hGetFirstMainCharNode());
                 p_stCamObject = M_hEngineObject(hCamera);
                 fn_vSectInfoSetCurrentSector(p_stCamObject->h_SectInfo,
@@ -214,7 +237,8 @@ void fn_vEngine(ubiU8 ucParam)
     GLI_vRefreshAllCyclingTextures((MTH_tdxReal)M_stEngine.ulDeltaTimerCount);
 }
 
-/* Entrées de mise au point (indices dans GAM_g_a_hDebugInputEntries ; rôles d'après le code) */
+/* Entrées de mise au point (indices dans GAM_g_a_hDebugInputEntries ; rôles d'après le code)
+ * EN: Debug inputs (indices in GAM_g_a_hDebugInputEntries; roles from the code) */
 #define GAM_C_lEntryScreenShot 0
 #define GAM_C_lEntryMapMenu 15
 #define GAM_C_lEntryMapNext 16
@@ -229,7 +253,9 @@ static ubiU8 GAM_fn_bEntryJustValidated(ubiS32 lEntry)
 }
 
 /* 0x1af120 — touches spéciales : « reverse » tapé au clavier inverse le miroir de toutes les caméras ; capture
- * d'écran ; menu de choix de carte ; caméras de mise au point */
+ * d'écran ; menu de choix de carte ; caméras de mise au point
+ * EN: special keys: "reverse" typed on the keyboard inverts the mirror of all cameras; screen capture; map
+ * selection menu; debug cameras */
 void fn_vAnalyse3DOSSpecialInputActions(void)
 {
     ubiS8 cKey = (ubiS8)IPT_fn_ucScanForAnASCIIKey();
@@ -239,7 +265,8 @@ void fn_vAnalyse3DOSSpecialInputActions(void)
     ubiU8 ucNext;
 
     if (cKey != 0) {
-        /* dernières touches, la plus récente en tête : « reverse » se lit à l'envers */
+        /* dernières touches, la plus récente en tête : « reverse » se lit à l'envers
+         * EN: last keys, most recent first: "reverse" reads backwards */
         R3_MemMove(GAM_g_szTypedKeys + 1, GAM_g_szTypedKeys, 255);
         GAM_g_szTypedKeys[0] = cKey;
         if (strncmp(GAM_g_szTypedKeys, "esrever", 7) == 0) {
@@ -288,7 +315,8 @@ void fn_vAnalyse3DOSSpecialInputActions(void)
             GAM_g_bDebugCameraSwapped = 1;
             return;
         }
-        /* caméra de mise au point suivante, puis retour à la caméra principale */
+        /* caméra de mise au point suivante, puis retour à la caméra principale
+         * EN: next debug camera, then return to the main camera */
         ucNext = (ubiU8)(GAM_g_bDebugCameraActive + 1);
         GAM_g_bDebugCameraActive = ucNext;
         if ((ubiS32)ucNext < M_stEngine.stCameraList.lNumberOfElements) {
@@ -312,9 +340,10 @@ void fn_vAnalyse3DOSSpecialInputActions(void)
     }
 }
 
-/* ---- Changement de niveau ou de sous-carte demandé ---- */
+/* ---- Changement de niveau ou de sous-carte demandé ---- | EN: ---- Requested level or submap change ---- */
 
-#define GAM_C_ucEngineModeEndLevel 6          /* changement de niveau (supposé, comme src/ai_fn1) */
+#define GAM_C_ucEngineModeEndLevel 6          /* changement de niveau (supposé, comme src/ai_fn1)
+                                               * EN: level change (assumed, like src/ai_fn1) */
 #define GAM_C_uwErmBadSubMapNumber 24         /* (supposé) */
 #define GAM_C_uwErmCallerEngine 48
 #define GAM_C_ulObjectInitLoadSavedGame 3
@@ -345,7 +374,9 @@ void fn_vInitObjectsWhenPlayerChangeSector(HIE_tdstSuperObject *hSO, HIE_tdstSup
 void fn_vSetLevelName(char *szName);
 
 /* sic : le contrôle du numéro ne peut jamais échouer (« inférieur à '0' ET supérieur à '9' » ; il fallait sans
- * doute OU) : l'erreur n'est jamais signalée */
+ * doute OU) : l'erreur n'est jamais signalée
+ * EN: sic: the number check can never fail ("less than '0' AND greater than '9'"; OR was probably needed): the
+ * error is never reported */
 static void GAM_fn_vCheckSubMapNumber(char cFirst)
 {
     if (cFirst < '0' && cFirst > '9' && cFirst != '+' && cFirst != '-') {
@@ -355,7 +386,8 @@ static void GAM_fn_vCheckSubMapNumber(char cFirst)
     }
 }
 
-/* Détache hSO et l'insère en tête (bHead) ou en queue des fils de hFather */
+/* Détache hSO et l'insère en tête (bHead) ou en queue des fils de hFather
+ * EN: Detaches hSO and inserts it at the head (bHead) or tail of the children of hFather */
 static void GAM_fn_vMoveUnderFather(HIE_tdstSuperObject *hFather, HIE_tdstSuperObject *hSO, ubiU8 bHead)
 {
     if (hSO->hNextBrother != NULL)
@@ -393,7 +425,9 @@ static void GAM_fn_vMoveUnderFather(HIE_tdstSuperObject *hFather, HIE_tdstSuperO
 }
 
 /* 0x1973c0 — demande d'aller au niveau szLevelName ; « niveau$sous-carte[$position] » dans le niveau courant
- * déplace seulement le personnage principal (et les caméras) à la position de la sous-carte */
+ * déplace seulement le personnage principal (et les caméras) à la position de la sous-carte
+ * EN: request to go to level szLevelName; "level$submap[$position]" within the current level only moves the main
+ * character (and the cameras) to the submap position */
 void GAM_fn_vAskToChangeLevel(char *szLevelName, ubiU8 bSaveGame)
 {
     char szName[120];
@@ -446,7 +480,8 @@ void GAM_fn_vAskToChangeLevel(char *szLevelName, ubiU8 bSaveGame)
     if (p_ulPosition == NULL)
         return;
 
-    /* le personnage principal prend la matrice de la position */
+    /* le personnage principal prend la matrice de la position
+     * EN: the main character takes the matrix of the position */
     p_stMatrix = (MAT_tdstTransformation *)hMainChar->hGlobalMatrix;
     hOldSector = M_hEngineObject(hMainChar)->h_SectInfo->hCurrentSector;
     for (lI = 0; lI < (ubiS32)(sizeof(MAT_tdstTransformation) / sizeof(ubiU32)); lI++)
@@ -459,7 +494,7 @@ void GAM_fn_vAskToChangeLevel(char *szLevelName, ubiU8 bSaveGame)
     fn_vInitOneObject(M_hEngineObject(hMainChar), GAM_C_ulObjectInitLoadSavedGame);
     HIE_fn_vComputeNewRelativeMatrix(hMainChar);
     MEC_fn_vImposeActorMatrix(hMainChar);
-    /* caméras des joueurs replacées derrière le personnage */
+    /* caméras des joueurs replacées derrière le personnage | EN: player cameras repositioned behind the character */
     for (ucViewport = 0; ucViewport < M_stEngine.ucNumberOfPlayers; ucViewport++) {
         hCamera = CAM_fn_hGetActiveCamera(ucViewport);
         CAM_fn_vUpdateTargetPosition(M_hEngineObject(hCamera)->h_Cineinfo);

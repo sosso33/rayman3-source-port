@@ -13,6 +13,21 @@
  * Les méthodes sont appelées par pointeur (vecteurs de transition CFM de la bibliothèque IndirectX) ; macros
  * d'appel au style de l'interface C de d3d8.h : IDirect3DDevice8_SetRenderState(p, …).
  * Les types des paramètres sont ceux de d3d8.h (DWORD/UINT : ubiU32, HRESULT : ubiS32, float : float).
+ *
+ * EN: gli_dx8.h — Direct3D 8 interfaces as imitated by IndirectX (DirectX 8 layer of Zonic's Mac port),
+ * as seen by the engine. Types-only header (no prototype of a game function): GLI, HEA, WAT, SHW, VIG…
+ * include it.
+ *
+ * IndirectX objects are C++ objects (CodeWarrior): first word = virtual method table. Table layout
+ * measured on the code's calls (offset = 8 + 4 × (D3D8 rank + 1 if rank ≥ 3)):
+ *  - 2 header words (CodeWarrior: type information and offset);
+ *  - QueryInterface, AddRef, Release (ranks 0 to 2 of IUnknown);
+ *  - one more word (virtual destructor, assumed);
+ *  - then the methods in d3d8.h order (e.g. IDirect3DDevice8::Clear, rank 36: +156; SetRenderState,
+ *    rank 50: +212; SetTextureStageState, rank 63: +264; IDirect3D8::CheckDeviceFormat, rank 10: +52).
+ * The methods are called by pointer (CFM transition vectors of the IndirectX library); call macros
+ * in the style of the C interface of d3d8.h: IDirect3DDevice8_SetRenderState(p, …).
+ * The parameter types are those of d3d8.h (DWORD/UINT: ubiU32, HRESULT: ubiS32, float: float).
  */
 #ifndef R3_GLI_DX8_H
 #define R3_GLI_DX8_H
@@ -29,11 +44,12 @@ typedef struct IDirect3DVertexBuffer8_ IDirect3DVertexBuffer8;
 typedef struct IDirect3DIndexBuffer8_ IDirect3DIndexBuffer8;
 
 #define DX8_M_IUnknownMethods(tdstThis)                                                                   \
-    void *a2_pvHeader[2];                       /* en-tête de la table (CodeWarrior) */                   \
+    void *a2_pvHeader[2];                       /* en-tête de la table (CodeWarrior) | EN: table header (CodeWarrior) */                   \
     DX8_HRESULT (*QueryInterface)(tdstThis *p_stThis, const void *p_stIID, void **p_pvObject);           \
     ubiU32 (*AddRef)(tdstThis *p_stThis);                                                                \
     ubiU32 (*Release)(tdstThis *p_stThis);                                                               \
-    void *p_vDestructor;                        /* méthode virtuelle propre à IndirectX (supposé) */
+    void *p_vDestructor;                        /* méthode virtuelle propre à IndirectX (supposé)
+                                                 * EN: virtual method specific to IndirectX (assumed) */
 
 /* ---- IDirect3D8 ----------------------------------------------------------------------------------- */
 typedef struct IDirect3D8Vtbl {
@@ -218,7 +234,8 @@ struct IDirect3DDevice8_ { const IDirect3DDevice8Vtbl *lpVtbl; };
 #define IDirect3DDevice8_SetStreamSource(p, a, b, c) (p)->lpVtbl->SetStreamSource(p, a, b, c)
 #define IDirect3DDevice8_SetIndices(p, a, b) (p)->lpVtbl->SetIndices(p, a, b)
 
-/* ---- Ressources : textures, surfaces, tampons ------------------------------------------------------ */
+/* ---- Ressources : textures, surfaces, tampons ------------------------------------------------------
+ * EN: ---- Resources: textures, surfaces, buffers -------------------------------------------------------- */
 #define DX8_M_ResourceMethods(tdstThis)                                                                   \
     DX8_M_IUnknownMethods(tdstThis)                                                                       \
     DX8_HRESULT (*GetDevice)(tdstThis *p_stThis, IDirect3DDevice8 **p_p_stDevice);                        \
@@ -295,7 +312,7 @@ struct IDirect3DIndexBuffer8_ { const IDirect3DIndexBuffer8Vtbl *lpVtbl; };
 #define IDirect3DIndexBuffer8_Lock(p, a, b, c, d) (p)->lpVtbl->Lock(p, a, b, c, d)
 #define IDirect3DIndexBuffer8_Unlock(p) (p)->lpVtbl->Unlock(p)
 
-/* Décalages vérifiés par les appels du code d'origine */
+/* Décalages vérifiés par les appels du code d'origine | EN: Offsets verified by the calls of the original code */
 R3_CHECK_OFFSET(IDirect3D8Vtbl, CheckDeviceFormat, 52);
 R3_CHECK_OFFSET(IDirect3DDevice8Vtbl, Release, 16);
 R3_CHECK_OFFSET(IDirect3DDevice8Vtbl, Clear, 156);
@@ -314,7 +331,7 @@ typedef struct DX8_tdstViewport {
     float fMaxZ;
 } DX8_tdstViewport;
 
-/* D3DCAPS8 (212 octets) */
+/* D3DCAPS8 (212 octets) | EN: D3DCAPS8 (212 bytes) */
 typedef struct DX8_tdstCaps {
     ubiU32 eDeviceType;                      /* +0x00 */
     ubiU32 ulAdapterOrdinal;
@@ -401,11 +418,12 @@ typedef struct DX8_tdstVertexBufferDesc {
     ubiU32 eType;
     ubiU32 ulUsage;
     ubiU32 ePool;
-    ubiU32 ulSize;                           /* +0x10 taille en octets */
-    ubiU32 ulFVF;                            /* +0x14 format des sommets */
+    ubiU32 ulSize;                           /* +0x10 taille en octets | EN: +0x10 size in bytes */
+    ubiU32 ulFVF;                            /* +0x14 format des sommets | EN: +0x14 vertex format */
 } DX8_tdstVertexBufferDesc;
 
-/* ---- Constantes de d3d8types.h utilisées par le moteur -------------------------------------------- */
+/* ---- Constantes de d3d8types.h utilisées par le moteur --------------------------------------------
+ * EN: ---- Constants of d3d8types.h used by the engine -------------------------------------------------- */
 #define D3D_OK 0
 #define D3DDEVTYPE_HAL 1
 #define D3DRTYPE_TEXTURE 3
@@ -422,7 +440,7 @@ typedef struct DX8_tdstVertexBufferDesc {
 #define D3DCLEAR_ZBUFFER 0x00000002u
 #define D3DCLEAR_STENCIL 0x00000004u
 
-/* États de rendu (D3DRENDERSTATETYPE) */
+/* États de rendu (D3DRENDERSTATETYPE) | EN: Render states (D3DRENDERSTATETYPE) */
 #define D3DRS_ZENABLE 7
 #define D3DRS_FILLMODE 8
 #define D3DRS_SHADEMODE 9
@@ -459,7 +477,7 @@ typedef struct DX8_tdstVertexBufferDesc {
 #define D3DRS_EMISSIVEMATERIALSOURCE 148
 #define D3DRS_COLORWRITEENABLE 168
 
-/* États des étages de texture (D3DTEXTURESTAGESTATETYPE) */
+/* États des étages de texture (D3DTEXTURESTAGESTATETYPE) | EN: Texture stage states (D3DTEXTURESTAGESTATETYPE) */
 #define D3DTSS_COLOROP 1
 #define D3DTSS_COLORARG1 2
 #define D3DTSS_COLORARG2 3
@@ -490,11 +508,13 @@ typedef struct DX8_tdstVertexBufferDesc {
 #define D3DTS_PROJECTION 3
 #define D3DTS_WORLD 256
 
-/* ---- États de rendu mémorisés par le pilote (76 octets ; seuls les champs lus ici sont nommés) ---- */
+/* ---- États de rendu mémorisés par le pilote (76 octets ; seuls les champs lus ici sont nommés) ----
+ * EN: ---- Render states cached by the driver (76 bytes; only the fields read here are named) ---- */
 typedef struct GLI_tdstDX8RenderStates_ {
     ubiU32 ulSrcBlend;                       /* +0x00 D3DRS_SRCBLEND */
     ubiU32 ulDestBlend;                      /* +0x04 D3DRS_DESTBLEND */
-    float xCullMode;                         /* +0x08 D3DRS_CULLMODE, rangé en flottant */
+    float xCullMode;                         /* +0x08 D3DRS_CULLMODE, rangé en flottant
+                                              * EN: +0x08 D3DRS_CULLMODE, stored as float */
     ubiU32 ulAmbient;                        /* +0x0c D3DRS_AMBIENT */
     float xFogStart;                         /* +0x10 D3DRS_FOGSTART */
     float xFogEnd;                           /* +0x14 D3DRS_FOGEND */
@@ -517,21 +537,26 @@ R3_CHECK_OFFSET(GLI_tdstDX8RenderStates, ulFogEnable, 0x2c);
 _Static_assert(sizeof(GLI_tdstDX8RenderStates) == 0x4c, "GLI_tdstDX8RenderStates");
 extern GLI_tdstDX8RenderStates GLI_DX8_g_stRenderStates;
 
-/* ---- Informations sur le pilote (112 octets ; seuls les champs lus ici sont nommés) ---- */
+/* ---- Informations sur le pilote (112 octets ; seuls les champs lus ici sont nommés) ----
+ * EN: ---- Driver information (112 bytes; only the fields read here are named) ---- */
 typedef struct GLI_tdstDX8DriverInfo_ {
     ubiU32 ulUnknown00;                      /* +0x00 */
     ubiU32 ulFlags;                          /* +0x04 GLI_C_ulDriverFlag… */
     ubiU32 ulCapsFlags;                      /* +0x08 GLI_C_ulDriverCaps… */
     ubiU8 aUnknown0c[0x14 - 0x0c];
-    ubiU32 ulMaxTextureSize;                 /* +0x14 côté maximal d'une texture (supposé) */
+    ubiU32 ulMaxTextureSize;                 /* +0x14 côté maximal d'une texture (supposé)
+                                              * EN: +0x14 maximum side of a texture (assumed) */
     ubiU8 aUnknown18[0x24 - 0x18];
-    ubiS32 lFixTextureMemory;                /* +0x24 mémoire de textures permise : canal fixe (supposé) */
-    ubiS32 lLevelTextureMemory;              /* +0x28 canal du niveau */
-    ubiS32 lTransitionTextureMemory;         /* +0x2c canal de la transition 1 */
-    ubiS32 lOtherTextureMemory;              /* +0x30 autres canaux */
+    ubiS32 lFixTextureMemory;                /* +0x24 mémoire de textures permise : canal fixe (supposé)
+                                              * EN: +0x24 allowed texture memory: fixed channel (assumed) */
+    ubiS32 lLevelTextureMemory;              /* +0x28 canal du niveau | EN: +0x28 level channel */
+    ubiS32 lTransitionTextureMemory;         /* +0x2c canal de la transition 1 | EN: +0x2c channel of transition 1 */
+    ubiS32 lOtherTextureMemory;              /* +0x30 autres canaux | EN: +0x30 other channels */
     ubiU8 aUnknown34[0x38 - 0x34];
     float xRefreshRate;                      /* +0x38 fréquence de l'affichage en Hz (60 si hors de 40..210) : fixe la
-                                                durée d'une trame ; multiplie la durée des textures animées */
+                                                durée d'une trame ; multiplie la durée des textures animées
+                                                EN: +0x38 display frequency in Hz (60 if outside 40..210): sets the
+                                                duration of a frame; multiplies the duration of animated textures */
     ubiU32 ulMaxStreams;                     /* +0x3c D3DCAPS8.MaxStreams */
     ubiU8 aUnknown40[0x70 - 0x40];
 } GLI_tdstDX8DriverInfo;
@@ -540,9 +565,12 @@ R3_CHECK_OFFSET(GLI_tdstDX8DriverInfo, lOtherTextureMemory, 0x30);
 _Static_assert(sizeof(GLI_tdstDX8DriverInfo) == 0x70, "GLI_tdstDX8DriverInfo");
 extern GLI_tdstDX8DriverInfo GLI_DX8_g_stDriverInfo;
 #define GLI_C_ulDriverCapsPerspective 0x00000004u /* ulCapsFlags : correction de perspective des textures (sans
-                                                     elle, une seule réduction par texture) */
+                                                     elle, une seule réduction par texture)
+                                                     EN: ulCapsFlags: perspective correction of textures (without
+                                                     it, a single reduction per texture) */
 
-/* ---- États des étages de texture mémorisés par le pilote (8 étages de 44 octets) ---- */
+/* ---- États des étages de texture mémorisés par le pilote (8 étages de 44 octets) ----
+ * EN: ---- Texture stage states cached by the driver (8 stages of 44 bytes) ---- */
 typedef struct GLI_tdstDX8StageState_ {
     ubiU32 ulColorOp;                        /* +0x00 D3DTSS_COLOROP */
     ubiU32 ulColorArg1;                      /* +0x04 */
@@ -552,9 +580,12 @@ typedef struct GLI_tdstDX8StageState_ {
     ubiU32 ulAlphaArg2;                      /* +0x14 */
     ubiU32 ulAddressU;                       /* +0x18 D3DTSS_ADDRESSU (WAT_vRenderTextures) */
     ubiU32 ulAddressV;                       /* +0x1c D3DTSS_ADDRESSV */
-    float xTextureTransformFlags;            /* +0x20 D3DTSS_TEXTURETRANSFORMFLAGS, rangé en flottant */
-    float xTexCoordIndex;                    /* +0x24 D3DTSS_TEXCOORDINDEX, rangé en flottant */
-    void *p_stTexture;                       /* +0x28 texture posée sur l'étage (NULL : aucune) */
+    float xTextureTransformFlags;            /* +0x20 D3DTSS_TEXTURETRANSFORMFLAGS, rangé en flottant
+                                              * EN: +0x20 D3DTSS_TEXTURETRANSFORMFLAGS, stored as float */
+    float xTexCoordIndex;                    /* +0x24 D3DTSS_TEXCOORDINDEX, rangé en flottant
+                                              * EN: +0x24 D3DTSS_TEXCOORDINDEX, stored as float */
+    void *p_stTexture;                       /* +0x28 texture posée sur l'étage (NULL : aucune)
+                                              * EN: +0x28 texture set on the stage (NULL: none) */
 } GLI_tdstDX8StageState;
 #define GLI_C_lDX8NbStages 8
 typedef struct GLI_tdstDX8TextureStages_ {
@@ -566,7 +597,8 @@ _Static_assert(sizeof(GLI_tdstDX8TextureStages) == 0x160, "GLI_tdstDX8TextureSta
 #endif
 extern GLI_tdstDX8TextureStages GLI_DX8_g_stTextureStages;
 
-/* Valeurs de d3d8types.h utilisées par le dessin 2D (mêmes textes que dans gli_dx8.c : redéfinition permise) */
+/* Valeurs de d3d8types.h utilisées par le dessin 2D (mêmes textes que dans gli_dx8.c : redéfinition permise)
+ * EN: Values of d3d8types.h used by 2D drawing (same texts as in gli_dx8.c: redefinition allowed) */
 #define D3DTOP_SELECTARG2 3
 #define D3DTA_DIFFUSE 0
 #define D3DTA_TEXTURE 2
@@ -580,33 +612,47 @@ extern GLI_tdstDX8TextureStages GLI_DX8_g_stTextureStages;
 #define D3DLOCK_NOOVERWRITE 0x1000u
 #define D3DLOCK_DISCARD 0x2000u
 
-/* ---- Tampons Direct3D d'un élément de triangles indexés (vue partielle) ---- */
+/* ---- Tampons Direct3D d'un élément de triangles indexés (vue partielle) ----
+ * EN: ---- Direct3D buffers of an indexed triangles element (partial view) ---- */
 #define GLI_C_lNbExtraBuffers 5
 typedef struct GLI_tdstDX8ElementData_ {
-    ubiU32 ulUnknown00;                      /* +0x00 (recopié à la duplication) */
+    ubiU32 ulUnknown00;                      /* +0x00 (recopié à la duplication) | EN: +0x00 (copied on duplication) */
     ubiU32 ulLightMapUVSet;                  /* +0x04 jeu de coordonnées de la carte d'éclairage (0xFFFFFFFF : aucun ;
-                                                recopié à la duplication ; supposé) */
+                                                recopié à la duplication ; supposé)
+                                                EN: +0x04 lightmap coordinate set (0xFFFFFFFF: none;
+                                                copied on duplication; assumed) */
     IDirect3DVertexBuffer8 *p_stVertexBuffer; /* +0x08 */
-    void *p_vSharedData;                     /* +0x0c données partagées entre objets (supposé) */
-    IDirect3DVertexBuffer8 *a5_p_stExtraBuffers[GLI_C_lNbExtraBuffers]; /* +0x10 (supposé) */
+    void *p_vSharedData;                     /* +0x0c données partagées entre objets (supposé)
+                                              * EN: +0x0c data shared between objects (assumed) */
+    IDirect3DVertexBuffer8 *a5_p_stExtraBuffers[GLI_C_lNbExtraBuffers]; /* +0x10 (supposé) | EN: +0x10 (assumed) */
     ubiU32 ulNbVertices;                     /* +0x24 */
-    ubiU32 ulVertexStride;                   /* +0x28 taille d'un sommet en octets */
+    ubiU32 ulVertexStride;                   /* +0x28 taille d'un sommet en octets
+                                              * EN: +0x28 size of a vertex in bytes */
     ubiU32 ulVertexFormat;                   /* +0x2c GLI_C_ulDX8Vertex… */
-    IDirect3DIndexBuffer8 *p_stIndexBuffer;  /* +0x30 (supposé) */
+    IDirect3DIndexBuffer8 *p_stIndexBuffer;  /* +0x30 (supposé) | EN: +0x30 (assumed) */
     ubiU32 ulFirstVertex;                    /* +0x34 premier sommet dans un tampon partagé (non nul : tampon de
-                                                sommets à ne pas libérer) */
+                                                sommets à ne pas libérer)
+                                                EN: +0x34 first vertex in a shared buffer (nonzero: vertex
+                                                buffer not to be freed) */
     ubiU32 ulUnknown38;                      /* +0x38 premier sommet de l'élément dans la copie en mémoire
-                                                p_vSharedData (supposé ; 0 à la création) */
-    ubiU32 ulUnknown3c;                      /* +0x3c (mis à 0 à la création) */
+                                                p_vSharedData (supposé ; 0 à la création)
+                                                EN: +0x38 first vertex of the element in the in-memory copy
+                                                p_vSharedData (assumed; 0 at creation) */
+    ubiU32 ulUnknown3c;                      /* +0x3c (mis à 0 à la création) | EN: +0x3c (set to 0 at creation) */
     ubiS16 a_xVertexIndices[1];              /* +0x40 par sommet : n° du point, puis un index par jeu de
-                                                coordonnées de texture */
+                                                coordonnées de texture
+                                                EN: +0x40 per vertex: point number, then one index per texture
+                                                coordinate set */
 } GLI_tdstDX8ElementData;
 R3_CHECK_OFFSET(GLI_tdstDX8ElementData, a_xVertexIndices, 0x40);
 
-/* Bits de ulVertexFormat (D3DFVF) : composantes de chaque sommet (mots de 4 octets ; 6 de base = position et normale) */
-#define GLI_C_ulDX8VertexColor 0x00000040u      /* + 1 mot : couleur */
-#define GLI_C_ulDX8VertexNormal 0x00000010u     /* normale présente (D3DFVF_NORMAL) ; absente : 3 mots de moins */
-#define GLI_C_ulDX8VertexTexCountMask 0x00000F00u /* nombre de jeux de coordonnées (1 à 4) << 8, 2 mots chacun */
+/* Bits de ulVertexFormat (D3DFVF) : composantes de chaque sommet (mots de 4 octets ; 6 de base = position et normale)
+ * EN: Bits of ulVertexFormat (D3DFVF): components of each vertex (4-byte words; base 6 = position and normal) */
+#define GLI_C_ulDX8VertexColor 0x00000040u      /* + 1 mot : couleur | EN: + 1 word: color */
+#define GLI_C_ulDX8VertexNormal 0x00000010u     /* normale présente (D3DFVF_NORMAL) ; absente : 3 mots de moins
+                                                 * EN: normal present (D3DFVF_NORMAL); absent: 3 words fewer */
+#define GLI_C_ulDX8VertexTexCountMask 0x00000F00u /* nombre de jeux de coordonnées (1 à 4) << 8, 2 mots chacun
+                                                   * EN: number of coordinate sets (1 to 4) << 8, 2 words each */
 R3_CHECK_OFFSET(GLI_tdstDX8ElementData, p_stIndexBuffer, 0x30);
 
 #endif

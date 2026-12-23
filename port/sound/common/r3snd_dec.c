@@ -3,6 +3,12 @@
  *
  * Partie ADPCM reprise de tools/sound/ubiadpcm.c : my_g721_dec_mac_nonASM (0x210370), unpack_input_mac (0x210220),
  * Decoder (0x20f900) et GetDataSample (0x20e680) du fragment Mac 1.0.2.
+ *
+ * EN: port/sound/common/r3snd_dec.c — streaming PCM and Ubi ADPCM decoders (see r3snd_dec.h,
+ * docs/son_banques.md §3).
+ *
+ * ADPCM part taken from tools/sound/ubiadpcm.c: my_g721_dec_mac_nonASM (0x210370), unpack_input_mac (0x210220),
+ * Decoder (0x20f900) and GetDataSample (0x20e680) of the Mac 1.0.2 fragment.
  */
 #include <string.h>
 
@@ -30,7 +36,8 @@ static int r3sd_iSign(int32_t x)
     return x < 0 ? -1 : 1;
 }
 
-/* état d'un canal : copie de l'en-tête de canal de 52 octets */
+/* état d'un canal : copie de l'en-tête de canal de 52 octets
+ * EN: state of a channel: copy of the 52-byte channel header */
 static void r3sd_vLoadState(R3SD_AdpcmState *s, const uint8_t *h)
 {
     int i;
@@ -48,7 +55,8 @@ static void r3sd_vLoadState(R3SD_AdpcmState *s, const uint8_t *h)
         s->a_wDq[i] = r3sd_wLe16(h + 40 + 2 * i);
 }
 
-/* un code de 4 bits → un échantillon (valeur entière ; l'appelant la tronque à 16 bits) */
+/* un code de 4 bits → un échantillon (valeur entière ; l'appelant la tronque à 16 bits)
+ * EN: a 4-bit code → a sample (integer value; the caller truncates it to 16 bits) */
 static int32_t r3sd_lDecodeCode(int iCode, R3SD_AdpcmState *s)
 {
     int d = iCode - 7, ad = d < 0 ? -d : d, k;
@@ -88,7 +96,8 @@ static int32_t r3sd_lDecodeCode(int iCode, R3SD_AdpcmState *s)
     else if (s->wA2 < -768)
         s->wA2 = -768;
     if (s->wA1 > 960 - s->wA2)
-        s->wA1 = (int16_t)(960 - s->wA2);   /* borne basse de l'original : sans effet */
+        s->wA1 = (int16_t)(960 - s->wA2);   /* borne basse de l'original : sans effet
+                                             * EN: low bound of the original: no effect */
     s->lSez2 = s->lSez1;
     s->lSez1 = sez;
     for (k = 0; k < 4; k++) {
@@ -102,7 +111,10 @@ static int32_t r3sd_lDecodeCode(int iCode, R3SD_AdpcmState *s)
 
 /* codes d'une sous-trame (unpack_input_mac) : mots de 32 bits petit-boutistes lus depuis le bit de poids fort ;
  * mot final incomplet pris dans les octets de poids fort du mot de 4 octets qui commence là, puis octets bruts ;
- * lAvail : octets lisibles (au-delà : zéros ; l'original lit un reste de tampon) */
+ * lAvail : octets lisibles (au-delà : zéros ; l'original lit un reste de tampon)
+ * EN: codes of a subframe (unpack_input_mac): little-endian 32-bit words read from the most significant bit;
+ * incomplete final word taken from the high-order bytes of the 4-byte word that starts there, then raw bytes;
+ * lAvail: readable bytes (beyond: zeros; the original reads a buffer leftover) */
 static void r3sd_vUnpack(const uint8_t *pIn, long lAvail, int nCodes, uint8_t *a_ucCodes)
 {
     long nb = (long)nCodes * 4 >> 3, full = nb & ~3L, i, p = 0;
@@ -125,7 +137,7 @@ static void r3sd_vUnpack(const uint8_t *pIn, long lAvail, int nCodes, uint8_t *a
         a_ucCodes[i] = (uint8_t)((i & 1) ? (stream[i >> 1] & 15) : (stream[i >> 1] >> 4));
 }
 
-/* sous-trame suivante → a_wBuf ; 0 à la fin ou en erreur */
+/* sous-trame suivante → a_wBuf ; 0 à la fin ou en erreur | EN: next subframe → a_wBuf; 0 at the end or on error */
 static int r3sd_bNextSubframe(R3SD_Decoder *d)
 {
     uint8_t a_ucCodes[R3SD_C_ulMaxCodes];
@@ -136,7 +148,8 @@ static int r3sd_bNextSubframe(R3SD_Decoder *d)
     if (d->lError || i >= d->ulNbSub)
         return 0;
     if (i % d->ulSubPerFrame == 0) {
-        /* en-tête de trame : état du codeur ; chargé seulement pour la première (les suivants : points de reprise) */
+        /* en-tête de trame : état du codeur ; chargé seulement pour la première (les suivants : points de reprise)
+         * EN: frame header: codec state; loaded only for the first (the following ones: restart points) */
         if ((uint64_t)d->ulBytePos + 52u * d->ulChannels > d->ulSize) {
             d->lError = -3;
             return 0;
@@ -174,7 +187,8 @@ static int r3sd_bNextSubframe(R3SD_Decoder *d)
             d->a_wBuf[d->ulBufLen++] = (int16_t)(r > 32767 ? 32767 : (r < -32768 ? -32768 : r));
         }
     }
-    /* GetDataSample : 1er échantillon de chaque canal remplacé par le mot +8 du premier en-tête */
+    /* GetDataSample : 1er échantillon de chaque canal remplacé par le mot +8 du premier en-tête
+     * EN: GetDataSample: 1st sample of each channel replaced by word +8 of the first header */
     if (i == 0)
         for (c = 0; c < d->ulChannels && c < d->ulBufLen; c++)
             d->a_wBuf[c] = d->a_wFirst[c];
@@ -206,7 +220,9 @@ int R3SD_bOpen(R3SD_Decoder *d, int32_t lCodec, uint32_t ulChannels, const uint8
     if (lCodec != R3SB_CODEC_UBIADPCM || ulSize < 48)
         return 0;
     /* en-tête de 48 octets : signature 8, valeurs, sous-trames, codes de la dernière, codes par sous-trame,
-     * sous-trames par trame, …, M/S (+0x1c), …, bits (+0x24), mode (+0x28), canaux (+0x2c) */
+     * sous-trames par trame, …, M/S (+0x1c), …, bits (+0x24), mode (+0x28), canaux (+0x2c)
+     * EN: 48-byte header: signature 8, values, subframes, codes of the last one, codes per subframe, subframes per
+     * frame, …, M/S (+0x1c), …, bits (+0x24), mode (+0x28), channels (+0x2c) */
     if (r3sd_ulLe32(p_ucData) != 8 || r3sd_ulLe32(p_ucData + 36) != 4 || r3sd_ulLe32(p_ucData + 40) != 1
         || r3sd_ulLe32(p_ucData + 44) != ulChannels)
         return 0;
@@ -259,7 +275,7 @@ long R3SD_lRead(R3SD_Decoder *d, int16_t *p_wOut, long lFrames)
 long R3SD_lDecodeAll(int32_t lCodec, uint32_t ulChannels, const uint8_t *p_ucData, uint32_t ulSize, int16_t *p_wOut,
                      long lCap)
 {
-    static R3SD_Decoder s_stDec;          /* gros tampon : pas sur la pile */
+    static R3SD_Decoder s_stDec;          /* gros tampon : pas sur la pile | EN: large buffer: not on the stack */
     long lTotal = 0, n;
 
     if (!R3SD_bOpen(&s_stDec, lCodec, ulChannels, p_ucData, ulSize))

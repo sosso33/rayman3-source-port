@@ -9,6 +9,17 @@
  * Poignées (« HANDLE ») : un objet `r3_tdstHandle`, de type fil ou sémaphore. WaitForSingleObject attend la fin
  * d'un fil ou prend un sémaphore. Le sémaphore de dessin (EngMain_g_stMainInfo.hDrawSemaphore) est créé par le
  * démarrage du portage (R3_hCreateSemaphore), comme le faisait CMacGame.
+ *
+ * EN: port/win32_sync.c — Win32 threads, synchronization, time and strings imitated by the Mac port (MacDoze).
+ * Game-side declarations: src/platform/r3_port.h.
+ *
+ * This file depends on NO platform API: threads, locks, waiting and clock go through the system layer
+ * port/sys/r3_sys.h, for which each platform provides a backend (POSIX today; Windows or PS Vita, where threads
+ * are created through a proprietary API, later).
+ *
+ * Handles ("HANDLE"): an `r3_tdstHandle` object, of thread or semaphore type. WaitForSingleObject waits for the
+ * end of a thread or takes a semaphore. The draw semaphore (EngMain_g_stMainInfo.hDrawSemaphore) is created by
+ * the port's startup (R3_hCreateSemaphore), as CMacGame did.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -26,7 +37,10 @@
 
 /* ---- Sections critiques : la structure du jeu (src/platform/r3_port.h, R3_NATIVE) ne contient qu'un pointeur
  * vers le verrou, créé au premier usage (les globales du jeu sont à zéro au départ). Création sans verrou global :
- * le premier fil qui pose son verrou par comparaison-échange gagne, les autres détruisent le leur. ---- */
+ * le premier fil qui pose son verrou par comparaison-échange gagne, les autres détruisent le leur. ----
+ * EN: ---- Critical sections: the game's structure (src/platform/r3_port.h, R3_NATIVE) only contains a pointer
+ * to the lock, created on first use (the game's globals are zero at start). Creation without a global lock:
+ * the first thread that sets its lock by compare-and-swap wins, the others destroy theirs. ---- */
 struct R3_CRITICAL_SECTION_ {
     void *p_vImpl;
 };
@@ -35,7 +49,8 @@ static R3SYS_Mutex *r3_p_stCsMutex(struct R3_CRITICAL_SECTION_ *p_stSection)
 {
     R3SYS_Mutex *p_stMutex = __atomic_load_n((R3SYS_Mutex **)&p_stSection->p_vImpl, __ATOMIC_ACQUIRE);
     if (p_stMutex == NULL) {
-        R3SYS_Mutex *p_stNew = R3SYS_MutexCreate(1);    /* réentrant, comme sous Win32 */
+        R3SYS_Mutex *p_stNew = R3SYS_MutexCreate(1);    /* réentrant, comme sous Win32
+                                                         * EN: reentrant, as under Win32 */
         R3SYS_Mutex *p_stExpected = NULL;
         if (__atomic_compare_exchange_n((R3SYS_Mutex **)&p_stSection->p_vImpl, &p_stExpected, p_stNew, 0,
                                         __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
@@ -52,20 +67,20 @@ void InitializeCriticalSection(struct R3_CRITICAL_SECTION_ *p_stSection) { (void
 void EnterCriticalSection(struct R3_CRITICAL_SECTION_ *p_stSection) { R3SYS_MutexLock(r3_p_stCsMutex(p_stSection)); }
 void LeaveCriticalSection(struct R3_CRITICAL_SECTION_ *p_stSection) { R3SYS_MutexUnlock(r3_p_stCsMutex(p_stSection)); }
 
-/* ---- Poignées : fils et sémaphores ---- */
+/* ---- Poignées : fils et sémaphores ---- | EN: ---- Handles: threads and semaphores ---- */
 typedef enum { R3_eHandleThread = 1, R3_eHandleSemaphore = 2 } r3_tdeHandleKind;
 
 typedef struct r3_tdstHandle {
     r3_tdeHandleKind eKind;
     R3SYS_Mutex *p_stLock;
     R3SYS_Cond *p_stCond;
-    /* fil */
+    /* fil | EN: thread */
     R3SYS_Thread *p_stThread;
     void (*p_fnStart)(void *);
     void *p_vParameter;
     int bFinished, lSuspendCount;
     uint32_t ulId;
-    /* sémaphore */
+    /* sémaphore | EN: semaphore */
     int32_t lCount, lMax;
 } r3_tdstHandle;
 
@@ -82,7 +97,8 @@ static void r3_vThreadMain(void *p_vHandle)
 {
     r3_tdstHandle *h = p_vHandle;
     R3SYS_MutexLock(h->p_stLock);
-    while (h->lSuspendCount > 0)                 /* créé suspendu : attend ResumeThread */
+    while (h->lSuspendCount > 0)                 /* créé suspendu : attend ResumeThread
+                                                  * EN: created suspended: waits for ResumeThread */
         R3SYS_CondWaitMs(h->p_stCond, h->p_stLock, R3SYS_INFINITE);
     R3SYS_MutexUnlock(h->p_stLock);
     h->p_fnStart(h->p_vParameter);
@@ -92,7 +108,7 @@ static void r3_vThreadMain(void *p_vHandle)
     R3SYS_MutexUnlock(h->p_stLock);
 }
 
-static uint32_t r3_ulNextThreadId = 2;          /* 1 : fil principal */
+static uint32_t r3_ulNextThreadId = 2;          /* 1 : fil principal | EN: 1: main thread */
 
 void *CreateThread(void *p_stAttributes, uint32_t ulStackSize, void (*p_fnStart)(void *), void *p_vParameter,
                    uint32_t ulFlags, uint32_t *p_ulThreadId)
@@ -105,14 +121,17 @@ void *CreateThread(void *p_stAttributes, uint32_t ulStackSize, void (*p_fnStart)
     h->ulId = __atomic_fetch_add(&r3_ulNextThreadId, 1, __ATOMIC_SEQ_CST);
     h->p_stThread = R3SYS_ThreadCreate(r3_vThreadMain, h, ulStackSize);
     if (h->p_stThread == NULL)
-        return NULL;                             /* la poignée est perdue, comme un échec de CreateThread */
+        return NULL;                             /* la poignée est perdue, comme un échec de CreateThread
+                                                  * EN: the handle is lost, like a CreateThread failure */
     if (p_ulThreadId)
         *p_ulThreadId = h->ulId;
     return h;
 }
 
 /* Un fil ne peut pas être suspendu de l'extérieur sur toutes les plates-formes. Le jeu ne suspend que le fil de
- * transition qu'il a créé suspendu (src/ai_engine/game.c) : le compteur n'agit qu'avant le premier ResumeThread. */
+ * transition qu'il a créé suspendu (src/ai_engine/game.c) : le compteur n'agit qu'avant le premier ResumeThread.
+ * EN: A thread cannot be suspended from outside on all platforms. The game only suspends the transition thread
+ * that it created suspended (src/ai_engine/game.c): the counter only acts before the first ResumeThread. */
 uint32_t SuspendThread(void *hThread)
 {
     r3_tdstHandle *h = hThread;
@@ -151,7 +170,9 @@ int32_t ReleaseSemaphore(void *hSemaphore, int32_t lReleaseCount, int32_t *p_lPr
     r3_tdstHandle *h = hSemaphore;
     int32_t bOk = 1;
     /* poignée nulle (le jeu remet le sémaphore de dessin à NULL à la fermeture, puis le relâche encore une fois) :
-     * échec, comme sous Windows */
+     * échec, comme sous Windows
+     * EN: null handle (the game resets the draw semaphore to NULL at shutdown, then releases it once more):
+     * failure, as under Windows */
     if (h == NULL)
         return 0;
     R3SYS_MutexLock(h->p_stLock);
@@ -205,7 +226,8 @@ int32_t CloseHandle(void *hObject)
         return 0;
     if (h->eKind == R3_eHandleThread && h->p_stThread)
         R3SYS_ThreadDetach(h->p_stThread);
-    /* l'objet est gardé : un fil détaché peut encore y écrire sa fin */
+    /* l'objet est gardé : un fil détaché peut encore y écrire sa fin
+     * EN: the object is kept: a detached thread may still write its end into it */
     return 1;
 }
 
@@ -217,16 +239,24 @@ void Sleep(uint32_t ulMilliseconds)
     R3PROF_End(R3PROF_SOMMEIL_JEU);
 }
 
-/* ---- Temps ---- */
+/* ---- Temps ---- | EN: ---- Time ---- */
 uint32_t timeGetTime(void) { return (uint32_t)(R3SYS_TimeMonotonicUs() / 1000u); }
 
 /* Le portage Mac range le compteur de 64 bits mot fort d'abord (_stTimerCount : ulHighPart, ulLowPart ;
- * src/tmr/tmr.h) : on garde cet ordre de mots quel que soit l'hôte. Fréquence : la microseconde. */
+ * src/tmr/tmr.h) : on garde cet ordre de mots quel que soit l'hôte. Fréquence : la microseconde.
+ * EN: The Mac port stores the 64-bit counter high word first (_stTimerCount: ulHighPart, ulLowPart;
+ * src/tmr/tmr.h): this word order is kept whatever the host. Frequency: the microsecond. */
 /* Attente passive : le jeu attend en relisant ce compteur en boucle (GLI_DRV_vFlipDeviceWithSyncro, src/gli/gli_v8.c,
  * jusqu'à la durée d'image visée), ce qui occupait un cœur à 100 %. Une série de lectures rapprochées (moins de
  * R3_C_ulPollGapUs entre deux, R3_C_ulPollStreak d'affilée, sur le même fil) est une telle attente : chaque lecture
  * suivante dort d'abord R3_C_ulPollSleepUs. L'attente dépasse son terme d'au plus ~0,3 ms ; une lecture isolée
- * n'est jamais retardée. R3_BUSY_WAIT=1 rend l'attente active de l'original. */
+ * n'est jamais retardée. R3_BUSY_WAIT=1 rend l'attente active de l'original.
+ *
+ * EN: Passive wait: the game waits by rereading this counter in a loop (GLI_DRV_vFlipDeviceWithSyncro,
+ * src/gli/gli_v8.c, until the targeted frame duration), which kept a core at 100%. A series of closely spaced
+ * reads (less than R3_C_ulPollGapUs between two, R3_C_ulPollStreak in a row, on the same thread) is such a wait:
+ * each following read first sleeps R3_C_ulPollSleepUs. The wait overruns its term by at most ~0.3 ms; an
+ * isolated read is never delayed. R3_BUSY_WAIT=1 restores the original's busy wait. */
 #define R3_C_ulPollGapUs 50u
 #define R3_C_ulPollStreak 16u
 #define R3_C_ulPollSleepUs 250u
@@ -287,7 +317,7 @@ void GetLocalTime(R3_SYSTEMTIME *p_stTime)
     p_stTime->wMilliseconds = st.uwMilliseconds;
 }
 
-/* ---- Chaînes ---- */
+/* ---- Chaînes ---- | EN: ---- Strings ---- */
 char *lstrcatA(char *szDst, const char *szSrc) { return strcat(szDst, szSrc); }
 char *lstrcpyA(char *szDst, const char *szSrc) { return strcpy(szDst, szSrc); }
 int32_t lstrlenA(const char *szString) { return szString ? (int32_t)strlen(szString) : 0; }
@@ -326,11 +356,13 @@ char *itoa(int iValue, char *szDst, int iRadix)
 
 void OutputDebugStringA(const char *szMessage) { fputs(szMessage, stderr); }
 
-/* GlobalAlloc : bloc mémoire (le jeu ne s'en sert que pour des tampons ; GMEM_ZEROINIT 0x40 respecté) */
+/* GlobalAlloc : bloc mémoire (le jeu ne s'en sert que pour des tampons ; GMEM_ZEROINIT 0x40 respecté)
+ * EN: GlobalAlloc: memory block (the game only uses it for buffers; GMEM_ZEROINIT 0x40 honored) */
 void *GlobalAlloc(uint32_t ulFlags, uint32_t ulBytes)
 {
     void *p = (ulFlags & 0x40) ? calloc(1, ulBytes ? ulBytes : 1) : malloc(ulBytes ? ulBytes : 1);
-    R3PROF_TrackAlloc(p, ulBytes);          /* blocs du jeu, pour le profileur (port/r3_prof.c) */
+    R3PROF_TrackAlloc(p, ulBytes);          /* blocs du jeu, pour le profileur (port/r3_prof.c)
+                                             * EN: game blocks, for the profiler (port/r3_prof.c) */
     return p;
 }
 void *GlobalFree(void *hMem)
@@ -340,7 +372,8 @@ void *GlobalFree(void *hMem)
     return NULL;
 }
 
-/* ---- Objets nommés (WinMain) : sémaphore de dessin, mutex d'instance unique ---- */
+/* ---- Objets nommés (WinMain) : sémaphore de dessin, mutex d'instance unique ----
+ * EN: ---- Named objects (WinMain): draw semaphore, single-instance mutex ---- */
 static uint32_t r3_ulLastError;
 #define R3_ERROR_ALREADY_EXISTS 183u
 
@@ -351,7 +384,8 @@ void *CreateSemaphoreA(void *p_stAttributes, int32_t lInitialCount, int32_t lMax
     return R3_hCreateSemaphore(lInitialCount, lMaximumCount);
 }
 
-/* Mutex nommé : une seule instance du jeu par processus (l'exclusion entre processus n'est pas reprise) */
+/* Mutex nommé : une seule instance du jeu par processus (l'exclusion entre processus n'est pas reprise)
+ * EN: Named mutex: only one instance of the game per process (exclusion between processes is not reproduced) */
 void *CreateMutexA(void *p_stAttributes, int32_t bInitialOwner, const char *szName)
 {
     static char a8_64_szNames[8][64];

@@ -12,6 +12,20 @@
  * Coordonnées : une chaîne numérotée est placée en millièmes de la fenêtre ; les tailles des caractères sont en
  * pixels d'une fenêtre de 640 × 480 (0,0015625 = 1/640, 0,0020833 = 1/480), corrigées par TXT_g_xRatioX/Y.
  * Globales : src/txt/globals.tsv.
+ *
+ * EN: txt_draw.c — TXT module: drawing texts with the bitmap fonts (characters, lines, numbered strings),
+ * measuring a text, formatting commands.
+ *
+ * A text may contain "\x…" commands:
+ *   \l          end of line                          \jl \jc \jr  alignment (at the start of a line)
+ *   \fN:        font N                           \cR:V:B:     color (0 to 255; 0:0:0: that of the string)
+ *   \wN: \hN:   horizontal / vertical scale (N / 204)             \zN:  both
+ *   \sX:        advance factor (float)               \b           color blinking
+ * The parameter ends at the separator TXT_g_cFieldSeparator (':'); failing that, at the next "\". Any other
+ * letter after "\" is drawn as is, backslash included.
+ * Coordinates: a numbered string is placed in thousandths of the window; character sizes are in pixels of a
+ * 640 × 480 window (0.0015625 = 1/640, 0.0020833 = 1/480), corrected by TXT_g_xRatioX/Y.
+ * Globals: src/txt/globals.tsv.
  */
 #include "txt.h"
 #include "../gli/gli.h"
@@ -19,7 +33,8 @@
 #include "../platform/r3_port.h"
 #include <stdint.h>
 
-/* fonctions d'autres modules (gli.h ne les déclare pas) */
+/* fonctions d'autres modules (gli.h ne les déclare pas)
+ * EN: functions of other modules (gli.h does not declare them) */
 void GLI_vDraw2DSpriteWithUV(GLD_tdstViewportAttributes *p_stVpt, float xX1, float xX2, float xY1, float xY2,
                              float xU1, float xU2, float xV1, float xV2, GLI_tdstMaterial *p_stMaterial);
 void GLI_DRV_fn_vSetMipMapOff(void);
@@ -56,47 +71,61 @@ extern char TXT_g_szWorkaroundText[1000];
 extern ubiU8 TXT_g_ucFrameState;
 extern ubiU8 AGO_g_ucCurrentViewportId;
 
-/* Boîte englobante (TXT_g_a4_xBoundingBox) */
+/* Boîte englobante (TXT_g_a4_xBoundingBox) | EN: Bounding box (TXT_g_a4_xBoundingBox) */
 #define TXT_C_lBoxLeft 0
 #define TXT_C_lBoxTop 1
 #define TXT_C_lBoxRight 2
 #define TXT_C_lBoxBottom 3
 
-/* Alignement d'une ligne (\jl, \jr, \jc) */
+/* Alignement d'une ligne (\jl, \jr, \jc) | EN: Alignment of a line (\jl, \jr, \jc) */
 #define TXT_C_ucAlignLeft 1
 #define TXT_C_ucAlignRight 2
 #define TXT_C_ucAlignCenter 3
 
-#define TXT_C_ucModeJitter 0x80               /* _JFFTXT.ucMode : lettres qui tremblent */
-#define TXT_C_ucModeNoFrameFlag 0x40          /* _JFFTXT.ucMode : voir TXT_g_ucFrameState (rôle inconnu) */
+#define TXT_C_ucModeJitter 0x80               /* _JFFTXT.ucMode : lettres qui tremblent
+                                               * EN: _JFFTXT.ucMode: trembling letters */
+#define TXT_C_ucModeNoFrameFlag 0x40          /* _JFFTXT.ucMode : voir TXT_g_ucFrameState (rôle inconnu)
+                                               * EN: _JFFTXT.ucMode: see TXT_g_ucFrameState (role unknown) */
 
-#define TXT_C_xPixelX (1.0f / 640.0f)         /* 0,0015625 : pixel de police en largeur de fenêtre */
-#define TXT_C_xPixelY 0.0020832999143749475f  /* ≈ 1/480 : pixel de police en hauteur de fenêtre */
+#define TXT_C_xPixelX (1.0f / 640.0f)         /* 0,0015625 : pixel de police en largeur de fenêtre
+                                               * EN: 0.0015625: font pixel in window widths */
+#define TXT_C_xPixelY 0.0020832999143749475f  /* ≈ 1/480 : pixel de police en hauteur de fenêtre
+                                               * EN: ≈ 1/480: font pixel in window heights */
 #define TXT_C_xReferenceAspect 0.75f
-#define TXT_C_xScaleUnit 0.0049019609577953815f /* 1/204 : unité des commandes \w, \h, \z */
+#define TXT_C_xScaleUnit 0.0049019609577953815f /* 1/204 : unité des commandes \w, \h, \z
+                                                 * EN: 1/204: unit of the \w, \h, \z commands */
 #define TXT_C_xColorUnit 0.003921568859368563f  /* 1/255 */
 #define TXT_C_xMissingCharWidth 16.0f
 #define TXT_C_xMissingCharHeight 66.0f
 #define TXT_C_xLineSpacing 4.0f
 #define TXT_C_xPerThousand 1000.0f
 #define TXT_C_xBlinkStep 0.016f
-#define TXT_C_xJitter 0.7f                    /* amplitude du tremblement (fraction de la taille du caractère) */
+#define TXT_C_xJitter 0.7f                    /* amplitude du tremblement (fraction de la taille du caractère)
+                                               * EN: amplitude of the trembling (fraction of the character size) */
 #define TXT_C_xRandMax 32767.0f
 #define TXT_C_xFieldBufferSize 608            /* tampon d'un paramètre de commande (pile de l'original) ; dans
                                                 * ComputePixelWidthAndHeightOfString, l'original n'a que 8 octets avant
                                                 * le temporaire de conversion entier → réel : un paramètre de \w, \h ou
-                                                * \z de 8 caractères ou plus y est écrasé (non reproduit) */
+                                                * \z de 8 caractères ou plus y est écrasé (non reproduit)
+                                                * EN: buffer for a command parameter (stack of the original); in
+                                                * ComputePixelWidthAndHeightOfString, the original has only 8 bytes
+                                                * before
+                                                * the integer → float conversion temporary: a parameter of \w, \h or
+                                                * \z of 8 characters or more is overwritten there (not reproduced) */
 
 static const char TXT_C_szLineBreak[] = "\\l";
 
-/* fsel du PowerPC : a si xTest >= 0 (y compris -0), sinon b (NaN compris) */
+/* fsel du PowerPC : a si xTest >= 0 (y compris -0), sinon b (NaN compris)
+ * EN: PowerPC fsel: a if xTest >= 0 (including -0), otherwise b (NaN included) */
 static MTH_tdxReal TXT_fn_xSelect(MTH_tdxReal xTest, MTH_tdxReal xA, MTH_tdxReal xB)
 {
     return (xTest >= 0.0f) ? xA : xB;
 }
 
 /* Premier caractère c de p_szText, NULL si la chaîne finit avant (boucle de l'original : pas strchr, qui
- * trouverait le zéro final si c est nul) */
+ * trouverait le zéro final si c est nul)
+ * EN: First character c of p_szText, NULL if the string ends before (the original's loop: not strchr, which
+ * would find the terminating zero if c is null) */
 static char *TXT_fn_pszFindChar(char *p_szText, char c)
 {
     while (*p_szText != 0 && *p_szText != c)
@@ -104,13 +133,15 @@ static char *TXT_fn_pszFindChar(char *p_szText, char c)
     return (*p_szText != 0) ? p_szText : NULL;
 }
 
-/* Longueur p_szEnd - p_szStart sur 32 bits, comme l'original même si p_szEnd est NULL (paramètre sans fin) */
+/* Longueur p_szEnd - p_szStart sur 32 bits, comme l'original même si p_szEnd est NULL (paramètre sans fin)
+ * EN: Length p_szEnd - p_szStart on 32 bits, like the original even if p_szEnd is NULL (parameter without end) */
 static ubiU32 TXT_fn_ulSpan(const char *p_szStart, const char *p_szEnd)
 {
     return (ubiU32)((uintptr_t)p_szEnd - (uintptr_t)p_szStart);
 }
 
-/* Recopie le paramètre [p_szStart, p_szEnd[ dans a_cField, terminé par un zéro */
+/* Recopie le paramètre [p_szStart, p_szEnd[ dans a_cField, terminé par un zéro
+ * EN: Copies parameter [p_szStart, p_szEnd[ into a_cField, zero-terminated */
 static void TXT_fn_vCopyField(char *a_cField, char *p_szStart, char *p_szEnd)
 {
     ubiU32 ulLength = TXT_fn_ulSpan(p_szStart, p_szEnd);
@@ -120,7 +151,8 @@ static void TXT_fn_vCopyField(char *a_cField, char *p_szStart, char *p_szEnd)
     a_cField[ulLength] = 0;
 }
 
-/* Entier décimal d'un paramètre (atoi sans signe ni contrôle des chiffres, comme l'original) */
+/* Entier décimal d'un paramètre (atoi sans signe ni contrôle des chiffres, comme l'original)
+ * EN: Decimal integer of a parameter (atoi without sign or digit checking, like the original) */
 static ubiS32 TXT_fn_lFieldValue(const char *p_szField)
 {
     ubiS32 lValue = 0;
@@ -130,7 +162,7 @@ static ubiS32 TXT_fn_lFieldValue(const char *p_szField)
     return lValue;
 }
 
-/* Longueur du paramètre recopié, plus son séparateur */
+/* Longueur du paramètre recopié, plus son séparateur | EN: Length of the copied parameter, plus its separator */
 static ubiU32 TXT_fn_ulFieldSkip(const char *a_cField)
 {
     ubiU32 ulLength = 0;
@@ -140,7 +172,7 @@ static ubiU32 TXT_fn_ulFieldSkip(const char *a_cField)
     return ulLength + 1;
 }
 
-/* Longueur d'une chaîne sur 16 bits */
+/* Longueur d'une chaîne sur 16 bits | EN: Length of a string on 16 bits */
 static ubiU16 TXT_fn_uwLength(const ubiU8 *p_szText)
 {
     ubiU32 ulLength = 0;
@@ -150,7 +182,8 @@ static ubiU16 TXT_fn_uwLength(const ubiU8 *p_szText)
     return (ubiU16)ulLength;
 }
 
-/* Largeur à l'écran d'un caractère pour la mesure (16 s'il manque) */
+/* Largeur à l'écran d'un caractère pour la mesure (16 s'il manque)
+ * EN: On-screen width of a character for measuring (16 if it is missing) */
 static MTH_tdxReal TXT_fn_xMeasureCharWidth(const TXT_tdstFontChar *p_stChar, MTH_tdxReal xScaleX)
 {
     if (!p_stChar->bDefined)
@@ -160,7 +193,9 @@ static MTH_tdxReal TXT_fn_xMeasureCharWidth(const TXT_tdstFontChar *p_stChar, MT
 }
 
 /* 0x16a760 — largeur (la plus longue ligne) et hauteur à l'écran d'un texte avec ses commandes, sans le dessiner ;
- * renvoie (reste de f1) l'échelle horizontale atteinte à la fin du texte */
+ * renvoie (reste de f1) l'échelle horizontale atteinte à la fin du texte
+ * EN: on-screen width (the longest line) and height of a text with its commands, without drawing it; returns
+ * (leftover of f1) the horizontal scale reached at the end of the text */
 MTH_tdxReal ComputePixelWidthAndHeightOfString(ubiU8 *p_szText, MTH_tdxReal *p_xWidth, MTH_tdxReal *p_xHeight)
 {
     MTH_tdxReal xScaleX = TXT_g_xScaleX;
@@ -186,14 +221,16 @@ MTH_tdxReal ComputePixelWidthAndHeightOfString(ubiU8 *p_szText, MTH_tdxReal *p_x
                 break;
             case 'l':
                 xMaxWidth = TXT_fn_xSelect(xMaxWidth - xLineWidth, xMaxWidth, xLineWidth);
-                xHeight = xHeight + (TXT_C_xLineSpacing + xLineHeight); /* xLineHeight non remise à 0 */
+                xHeight = xHeight + (TXT_C_xLineSpacing + xLineHeight); /* xLineHeight non remise à 0
+                                                                         * EN: xLineHeight not reset to 0 */
                 xLineWidth = 0.0f;
                 break;
             case 'j':
                 i++;
                 break;
             case 'c':
-                /* trois composantes : deux finies par ':', la dernière par le séparateur ou « \ » */
+                /* trois composantes : deux finies par ':', la dernière par le séparateur ou « \ »
+                 * EN: three components: two ended by ':', the last by the separator or "\" */
                 p_szEnd = TXT_fn_pszFindChar(p_szStart, ':');
                 i = (ubiU16)(i + TXT_fn_ulSpan(p_szStart, p_szEnd) + 1);
                 p_szStart = p_szEnd + 1;
@@ -232,7 +269,8 @@ MTH_tdxReal ComputePixelWidthAndHeightOfString(ubiU8 *p_szText, MTH_tdxReal *p_x
                 i = (ubiU16)(i + TXT_fn_ulFieldSkip(a_cField));
                 break;
             default:
-                /* commande inconnue : la barre oblique et la lettre sont mesurées */
+                /* commande inconnue : la barre oblique et la lettre sont mesurées
+                 * EN: unknown command: the backslash and the letter are measured */
                 p_stFont = &TXT_g_a_stFonts[ucFont];
                 xLineWidth = xLineWidth + TXT_fn_xMeasureCharWidth(&p_stFont->a_stChars[p_szText[i - 1]], xScaleX);
                 xLineWidth = xLineWidth + TXT_fn_xMeasureCharWidth(&p_stFont->a_stChars[(ubiU8)*p_szCommand],
@@ -262,7 +300,8 @@ MTH_tdxReal ComputePixelWidthAndHeightOfString(ubiU8 *p_szText, MTH_tdxReal *p_x
     return xScaleX;
 }
 
-/* Pose la texture de police ucTexture sur le matériau des polices (si ce n'est déjà fait) */
+/* Pose la texture de police ucTexture sur le matériau des polices (si ce n'est déjà fait)
+ * EN: Sets font texture ucTexture on the font material (if not already done) */
 static void TXT_fn_vSelectFontTexture(ubiU8 ucTexture)
 {
     if (ucTexture == TXT_g_ucCurrentTexture)
@@ -276,7 +315,8 @@ static void TXT_fn_vSelectFontTexture(ubiU8 ucTexture)
     TXT_g_xInvTextureHeight = 1.0f / (MTH_tdxReal)TEX_fn_lGetTextureRealHeight(TXT_g_p_stCurrentTexture);
 }
 
-/* Crénage (en pixels de police mis à l'échelle de la largeur) de ucChar après ucPrevious ; 0 sans paire */
+/* Crénage (en pixels de police mis à l'échelle de la largeur) de ucChar après ucPrevious ; 0 sans paire
+ * EN: Kerning (in font pixels scaled to the width) of ucChar after ucPrevious; 0 without a pair */
 static MTH_tdxReal TXT_fn_xKerning(const TXT_tdstFont *p_stFont, const TXT_tdstFontChar *p_stChar,
                                    ubiU8 ucPrevious, ubiU8 ucChar)
 {
@@ -295,14 +335,16 @@ static MTH_tdxReal TXT_fn_xKerning(const TXT_tdstFont *p_stFont, const TXT_tdstF
     return 0.0f;
 }
 
-/* Écart aléatoire entre xBase et 0 (tremblement) */
+/* Écart aléatoire entre xBase et 0 (tremblement) | EN: Random deviation between xBase and 0 (trembling) */
 static MTH_tdxReal TXT_fn_xJitterFrom(MTH_tdxReal xBase)
 {
     return xBase + (-xBase * (MTH_tdxReal)rand()) / TXT_C_xRandMax;
 }
 
 /* 0x16c4d0 — dessine un caractère de la police courante en (xX, xY) (ou l'ajoute à la boîte englobante si
- * TXT_g_bMeasureOnly) ; renvoie l'avance jusqu'au caractère suivant (16 si le caractère manque) */
+ * TXT_g_bMeasureOnly) ; renvoie l'avance jusqu'au caractère suivant (16 si le caractère manque)
+ * EN: draws a character of the current font at (xX, xY) (or adds it to the bounding box if
+ * TXT_g_bMeasureOnly); returns the advance to the next character (16 if the character is missing) */
 MTH_tdxReal fn_fDrawAChar(MTH_tdxReal xX, MTH_tdxReal xY, ubiU8 ucChar)
 {
     TXT_tdstFont *p_stFont = &TXT_g_a_stFonts[TXT_g_ucCurrentFont];
@@ -371,7 +413,9 @@ MTH_tdxReal fn_fDrawAChar(MTH_tdxReal xX, MTH_tdxReal xY, ubiU8 ucChar)
 }
 
 /* Fin du paramètre d'une commande (séparateur, sinon « \ ») ; sans séparateur, signale une seule fois le texte
- * fautif (numéro de la chaîne) */
+ * fautif (numéro de la chaîne)
+ * EN: End of a command parameter (separator, otherwise "\"); without separator, reports the faulty text only
+ * once (string number) */
 static char *TXT_fn_pszFieldEndOrWarn(char *p_szStart, ubiS32 lStringIndex, _JFFTXT *p_stString)
 {
     char *p_szEnd = TXT_fn_pszFindChar(p_szStart, TXT_g_cFieldSeparator);
@@ -389,7 +433,8 @@ static char *TXT_fn_pszFieldEndOrWarn(char *p_szStart, ubiS32 lStringIndex, _JFF
     return p_szEnd;
 }
 
-/* Couleur du matériau des polices d'après une couleur 0x00RRGGBB */
+/* Couleur du matériau des polices d'après une couleur 0x00RRGGBB
+ * EN: Color of the font material from a 0x00RRGGBB color */
 static void TXT_fn_vSetTextColorFromRGB(ubiU32 ulColor)
 {
     TXT_g_stTextColor.xR = (MTH_tdxReal)((ulColor >> 16) & 0xff) * TXT_C_xColorUnit;
@@ -397,7 +442,8 @@ static void TXT_fn_vSetTextColorFromRGB(ubiU32 ulColor)
     TXT_g_stTextColor.xB = (MTH_tdxReal)(ulColor & 0xff) * TXT_C_xColorUnit;
 }
 
-/* 0x16b3d0 — dessine une ligne de texte à partir de (xX, xY) en appliquant ses commandes */
+/* 0x16b3d0 — dessine une ligne de texte à partir de (xX, xY) en appliquant ses commandes
+ * EN: draws a line of text from (xX, xY) applying its commands */
 void TXT_vDrawAStringOnLine(MTH_tdxReal xX, MTH_tdxReal xY, ubiU8 *p_szText, _JFFTXT *p_stString)
 {
     ubiS32 lStringIndex;
@@ -407,7 +453,8 @@ void TXT_vDrawAStringOnLine(MTH_tdxReal xX, MTH_tdxReal xY, ubiU8 *p_szText, _JF
     if (p_stString->ucMode & TXT_C_ucModeJitter)
         TXT_g_bJitter = 1;
     uwLength = TXT_fn_uwLength(p_szText);
-    /* numéro de la chaîne (division signée de la différence d'adresses, comme l'original) */
+    /* numéro de la chaîne (division signée de la différence d'adresses, comme l'original)
+     * EN: string number (signed division of the address difference, like the original) */
     lStringIndex = (ubiS32)((ubiS32)((uintptr_t)p_stString - (uintptr_t)TXT_g_a_stStrings) / (ubiS32)sizeof(_JFFTXT));
 
     for (i = 0; i < uwLength; i++) {
@@ -446,7 +493,8 @@ void TXT_vDrawAStringOnLine(MTH_tdxReal xX, MTH_tdxReal xY, ubiU8 *p_szText, _JF
                 i = (ubiU16)(i + TXT_fn_ulFieldSkip(a_cField));
                 break;
             case 'b': {
-                /* clignotement : rouge de 0,3 à 1, vert et bleu de 0 à 0,4 */
+                /* clignotement : rouge de 0,3 à 1, vert et bleu de 0 à 0,4
+                 * EN: blinking: red from 0.3 to 1, green and blue from 0 to 0.4 */
                 MTH_tdxReal xSin = (MTH_tdxReal)sin(5.0f * TXT_g_xBlinkTime);
                 MTH_tdxReal xGreenBlue = 0.2f + 0.2f * xSin;
 
@@ -457,7 +505,8 @@ void TXT_vDrawAStringOnLine(MTH_tdxReal xX, MTH_tdxReal xY, ubiU8 *p_szText, _JF
                 break;
             }
             case 'c':
-                /* rouge et vert finis par ':', bleu par le séparateur (ou « \ ») */
+                /* rouge et vert finis par ':', bleu par le séparateur (ou « \ »)
+                 * EN: red and green ended by ':', blue by the separator (or "\") */
                 p_szEnd = TXT_fn_pszFindChar(p_szStart, ':');
                 TXT_fn_vCopyField(a_cField, p_szStart, p_szEnd);
                 TXT_g_stTextColor.xR = TXT_C_xColorUnit * (MTH_tdxReal)TXT_fn_lFieldValue(a_cField);
@@ -477,7 +526,8 @@ void TXT_vDrawAStringOnLine(MTH_tdxReal xX, MTH_tdxReal xY, ubiU8 *p_szText, _JF
                 GLI_xSetMaterialAmbientCoef(TXT_g_p_stFontMaterial, &TXT_g_stTextColor);
                 break;
             default:
-                /* commande inconnue : la barre oblique et la lettre sont dessinées */
+                /* commande inconnue : la barre oblique et la lettre sont dessinées
+                 * EN: unknown command: the backslash and the letter are drawn */
                 xX = xX + fn_fDrawAChar(xX, xY, p_szText[i - 1]);
                 xX = xX + fn_fDrawAChar(xX, xY, (ubiU8)*p_szCommand);
                 break;
@@ -495,7 +545,8 @@ void TXT_vDrawAStringOnLine(MTH_tdxReal xX, MTH_tdxReal xY, ubiU8 *p_szText, _JF
     TXT_g_bJitter = 0;
 }
 
-/* 0x16a2a0 — dessine une chaîne (plusieurs lignes séparées par « \l », alignées par « \jl », « \jc », « \jr ») */
+/* 0x16a2a0 — dessine une chaîne (plusieurs lignes séparées par « \l », alignées par « \jl », « \jc », « \jr »)
+ * EN: draws a string (several lines separated by "\l", aligned by "\jl", "\jc", "\jr") */
 void TXT_vDrawString(GLD_tdstViewportAttributes *p_stVpt, _JFFTXT *p_stString)
 {
     MTH_tdxReal xAspect, xX, xY;
@@ -546,7 +597,8 @@ void TXT_vDrawString(GLD_tdstViewportAttributes *p_stVpt, _JFFTXT *p_stString)
         } else {
             uwLineLength = TXT_fn_uwLength((ubiU8 *)p_szText);
         }
-        /* recopie sans contrôle de longueur (tampon de 300 octets), comme l'original */
+        /* recopie sans contrôle de longueur (tampon de 300 octets), comme l'original
+         * EN: copies without length check (300-byte buffer), like the original */
         if (uwLineLength != 0)
             memcpy(TXT_g_szLineBuffer, p_szText, uwLineLength);
         TXT_g_szLineBuffer[uwLineLength] = 0;
@@ -577,7 +629,8 @@ void TXT_vDrawString(GLD_tdstViewportAttributes *p_stVpt, _JFFTXT *p_stString)
         }
         TXT_vDrawAStringOnLine(xX, xY, (ubiU8 *)p_szLine, p_stString);
 
-        /* ligne suivante : la plus grande des hauteurs du « a » et de la ligne, plus 4 */
+        /* ligne suivante : la plus grande des hauteurs du « a » et de la ligne, plus 4
+         * EN: next line: the greater of the heights of "a" and of the line, plus 4 */
         xFromChars = TXT_C_xLineSpacing + TXT_g_xLineHeight;
         xLetterHeight = TXT_C_xLineSpacing
                         + TXT_g_xScaleY * (MTH_tdxReal)TXT_g_a_stFonts[TXT_g_ucCurrentFont].a_stChars['a'].uwHeight;
@@ -589,13 +642,16 @@ end:
 }
 
 /* Texte des chaînes à la position particulière (3,50390625 ; 4,26171875) : centré (« \jc »), espaces de début
- * de ligne retirés */
+ * de ligne retirés
+ * EN: Text of strings at the particular position (3.50390625; 4.26171875): centered ("\jc"), leading spaces of
+ * lines removed */
 #define TXT_C_xWorkaroundX 3.50390625
 #define TXT_C_xWorkaroundY 4.26171875
 #define TXT_C_xWorkaroundDrawX 500.0f
 #define TXT_C_xWorkaroundAfterX 130.0f
 
-/* 0x16d200 — dessine les chaînes numérotées de la fenêtre de rendu courante : fondus, cadre, texte */
+/* 0x16d200 — dessine les chaînes numérotées de la fenêtre de rendu courante : fondus, cadre, texte
+ * EN: draws the numbered strings of the current rendering window: fades, frame, text */
 void TXT_vAffiche(GLD_tdstViewportAttributes *p_stVpt, MTH_tdxReal xDeltaTime)
 {
     ubiS32 lStep, lString;
@@ -614,7 +670,7 @@ void TXT_vAffiche(GLD_tdstViewportAttributes *p_stVpt, MTH_tdxReal xDeltaTime)
         if (bDraw == 0)
             continue;
 
-        /* fondus */
+        /* fondus | EN: fades */
         if (p_stString->ucMode & TXT_C_ucModeFadeIn) {
             ubiS32 lValue = p_stString->ucTransparence + lStep;
 
@@ -633,7 +689,8 @@ void TXT_vAffiche(GLD_tdstViewportAttributes *p_stVpt, MTH_tdxReal xDeltaTime)
             p_stString->ucTransparence = (ubiU8)lValue;
         }
 
-        /* cadre : mesure de la chaîne, puis cadre autour (coordonnées de -1 à 1) */
+        /* cadre : mesure de la chaîne, puis cadre autour (coordonnées de -1 à 1)
+         * EN: frame: measure of the string, then frame around it (coordinates from -1 to 1) */
         if (p_stString->ucMode & TXT_C_ucModeFrame) {
             MTH_tdxReal a2_xTopLeft[2], a2_xBottomRight[2], xX0, xY0;
 
@@ -692,7 +749,10 @@ void TXT_vAffiche(GLD_tdstViewportAttributes *p_stVpt, MTH_tdxReal xDeltaTime)
             p_stString->xX = TXT_C_xWorkaroundDrawX;
             TXT_vDrawString(p_stVpt, p_stString);
             p_stString->xX = TXT_C_xWorkaroundAfterX;   /* position d'origine non rétablie : le texte d'origine sera
-                                                           * dessiné en x = 130 aux images suivantes */
+                                                           * dessiné en x = 130 aux images suivantes
+                                                           * EN: original position not restored: the original text
+                                                           * will be
+                                                           * drawn at x = 130 in the following frames */
             p_stString->p_szText = p_szSaved;
         } else {
             TXT_vDrawString(p_stVpt, p_stString);
@@ -702,7 +762,8 @@ void TXT_vAffiche(GLD_tdstViewportAttributes *p_stVpt, MTH_tdxReal xDeltaTime)
     TXT_g_ucDrawState = 0;
 }
 
-/* Valeur d'un chiffre hexadécimal (0 pour tout autre caractère) */
+/* Valeur d'un chiffre hexadécimal (0 pour tout autre caractère)
+ * EN: Value of a hexadecimal digit (0 for any other character) */
 static ubiU8 fn_ucHexDigit(ubiU8 ucChar)
 {
     if (ucChar >= '0' && ucChar <= '9')
@@ -715,7 +776,9 @@ static ubiU8 fn_ucHexDigit(ubiU8 ucChar)
 }
 
 /* 0x1dfac0 — entier des 8 premiers chiffres hexadécimaux d'une chaîne (zone de la bibliothèque de son ; rangée
- * ici avec les fonctions de chaînes) */
+ * ici avec les fonctions de chaînes)
+ * EN: integer of the first 8 hexadecimal digits of a string (area of the sound library; placed here with the
+ * string functions) */
 ubiS32 fn_s32StringHexa2Int(const char *p_szHexa)
 {
     const ubiU8 *p_ucHexa = (const ubiU8 *)p_szHexa;

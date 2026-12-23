@@ -2,10 +2,15 @@
  * gam_options.c — module GAM : options du jeu (volumes, Ubi.ini), découpe des objets fixes, démos aléatoires,
  * caméra de mise au point, acteur suivi par le micro.
  * Globales : src/gam/globals.tsv.
+ *
+ * EN: gam_options.c — GAM module: game options (volumes, Ubi.ini), clipping of fixed objects, random demos,
+ * debug camera, actor followed by the microphone.
+ * Globals: src/gam/globals.tsv.
  */
 #include "gam.h"
 
-/* Volumes sonores des options (vue partielle de la structure d'options, supposée) */
+/* Volumes sonores des options (vue partielle de la structure d'options, supposée)
+ * EN: Sound volumes of the options (partial view of the options structure, assumed) */
 typedef struct GAM_tdstOptions {
     ubiU8 aUnknown00[0x10];
     ubiS32 lSoundVolume;                      /* +0x10 */
@@ -16,10 +21,11 @@ typedef struct GAM_tdstOptions {
 } GAM_tdstOptions;
 R3_CHECK_OFFSET(GAM_tdstOptions, lMenuVolume, 0x20);
 
-/* Informations du micro (vue partielle, supposée) */
+/* Informations du micro (vue partielle, supposée) | EN: Microphone information (partial view, assumed) */
 typedef struct GAM_tdstMicroInfo {
     ubiU8 aUnknown00[0x10];
-    void *hCharacterObject;                   /* +0x10 objet moteur de l'acteur suivi */
+    void *hCharacterObject;                   /* +0x10 objet moteur de l'acteur suivi
+                                               * EN: +0x10 engine object of the followed actor */
 } GAM_tdstMicroInfo;
 
 extern GAM_tdstOptions GAM_g_stOptions;
@@ -59,7 +65,7 @@ void GLI_fn_vSetTriLinearWanted(ubiU8 bWanted);
 void GLI_vSetTextureMode(char *p_szMode);
 void fn_vSetGameDataPath(char *p_szPath);
 
-/* Volume ramené entre 0 et 127 */
+/* Volume ramené entre 0 et 127 | EN: Volume clamped between 0 and 127 */
 static ubiS32 GAM_fn_lClampVolume(ubiS32 lVolume)
 {
     if (lVolume < 0)
@@ -88,7 +94,8 @@ void GAM_fn_vSetVolumeVoice(ubiS32 lVolume)
     SND_fn_vSetVolumeLineSound(GAM_g_lSoundLineVoice, GAM_g_stOptions.lVoiceVolume);
 }
 
-/* 0x19e000 : le volume des bruitages vaut aussi pour le son des vidéos */
+/* 0x19e000 : le volume des bruitages vaut aussi pour le son des vidéos
+ * EN: the sound effects volume also applies to the video sound */
 void GAM_fn_vSetVolumeSound(ubiS32 lVolume)
 {
     GAM_g_stOptions.lSoundVolume = GAM_fn_lClampVolume(lVolume);
@@ -103,13 +110,14 @@ void GAM_fn_vSetVolumeMusic(ubiS32 lVolume)
     SND_fn_vSetVolumeLineSound(GAM_g_lSoundLineMusic, GAM_g_stOptions.lMusicVolume);
 }
 
-/* 0x183200 : le micro suit désormais cet acteur */
+/* 0x183200 : le micro suit désormais cet acteur | EN: the microphone now follows this actor */
 void GAM_fn_vChangeCharacterForMicro(HIE_tdstSuperObject *hCharacter)
 {
     GAM_g_p_stMicroInfo->hCharacterObject = hCharacter->hLinkedObject;
 }
 
-/* 0x19db30 : remplace la caméra par celle de mise au point quand elle est active */
+/* 0x19db30 : remplace la caméra par celle de mise au point quand elle est active
+ * EN: replaces the camera with the debug one when it is active */
 void GAM_fn_vCheckIfDebugCamera(HIE_tdstSuperObject **p_hCamera)
 {
     if (GAM_g_bDebugCameraActive == 0)
@@ -118,7 +126,9 @@ void GAM_fn_vCheckIfDebugCamera(HIE_tdstSuperObject **p_hCamera)
 }
 
 /* 0x19cfd0 : rétablit la découpe sauvegardée par GAM_fn_vClipFixObject. L'original appelle ensuite une
- * fonction vide (0x115a70 : blr seul), omise ici. */
+ * fonction vide (0x115a70 : blr seul), omise ici.
+ * EN: restores the clipping saved by GAM_fn_vClipFixObject. The original then calls an empty function
+ * (0x115a70: blr only), omitted here. */
 void GAM_fn_vResetClipFixObject(GLD_tdstViewportAttributes *p_stVpt)
 {
     p_stVpt->ulClipLeftInPix = GAM_g_ulFixClipSavedLeft;
@@ -127,7 +137,8 @@ void GAM_fn_vResetClipFixObject(GLD_tdstViewportAttributes *p_stVpt)
     p_stVpt->ulClipBottomInPix = GAM_g_ulFixClipSavedBottom;
 }
 
-/* 0x19d070 : sauvegarde la découpe de la fenêtre et impose celle des objets fixes */
+/* 0x19d070 : sauvegarde la découpe de la fenêtre et impose celle des objets fixes
+ * EN: saves the clipping of the window and imposes that of the fixed objects */
 void GAM_fn_vClipFixObject(GLD_tdstViewportAttributes *p_stVpt)
 {
     GAM_g_ulFixClipSavedLeft = p_stVpt->ulClipLeftInPix;
@@ -150,7 +161,8 @@ void GAM_fn_vSetFixClippingCoordinates(ubiU32 ulLeft, ubiU32 ulRight, ubiU32 ulT
     GAM_g_ulFixClipBottom = ulBottom;
 }
 
-/* 0x196620 : tire une démo au hasard (noms NULL s'il n'y en a pas) */
+/* 0x196620 : tire une démo au hasard (noms NULL s'il n'y en a pas)
+ * EN: picks a demo at random (NULL names if there is none) */
 void GAM_fn_vGetRandomMapAndDemoName(char **p_szMapName, char **p_szDemoName)
 {
     ubiS32 lDemo;
@@ -165,7 +177,9 @@ void GAM_fn_vGetRandomMapAndDemoName(char **p_szMapName, char **p_szDemoName)
 }
 
 /* 0x196840 : réglages qui viendraient d'Ubi.ini, imposés sur Mac. Les deux fonctions vides appelées par
- * l'original (0x129250 et 0x129210 : blr seul) sont omises. */
+ * l'original (0x129250 et 0x129210 : blr seul) sont omises.
+ * EN: settings that would come from Ubi.ini, forced on Mac. The two empty functions called by the original
+ * (0x129250 and 0x129210: blr only) are omitted. */
 void GAM_fn_vReadUbiIniFileForGame(void)
 {
     GLI_fnv_SetModeByString("");

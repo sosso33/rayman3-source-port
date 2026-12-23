@@ -1,6 +1,8 @@
 #!/bin/sh
 # Construit et lance le banc de rendu (tools/native/rentest.c) sur macOS avec le dorsal Vulkan, hors écran :
 # build/rentest/rentest.png (image de référence du dorsal GXM). Nuanceurs : port/render/vulkan/build.sh.
+# EN: Builds and runs the render test bench (tools/native/rentest.c) on macOS with the Vulkan backend, offscreen:
+# build/rentest/rentest.png (reference image of the GXM backend). Shaders: port/render/vulkan/build.sh.
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 O=$ROOT/build/rentest

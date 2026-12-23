@@ -27,7 +27,7 @@ les cinématiques de la plus grande partie du jeu n'ont pas encore été joués 
 
 **Dans le code.** Le signe du type `char` sous CodeWarrior, pour les cas que le banc ne couvre pas. Les écarts au
 dernier bit entre la bibliothèque mathématique de l'hôte et celle de CodeWarrior (une centaine d'appels à `sin`,
-`cos`, `atan2`, `pow`…) : le `README.md` note dès le 4 décembre qu'il faudra décider de la bibliothèque
+`cos`, `atan2`, `pow`…) : le `docs/decompilation.md` note dès le 4 décembre qu'il faudra décider de la bibliothèque
 mathématique pour rester exact d'une plate-forme à l'autre.
 
 **Dans les données.** Le rôle exact de plusieurs champs des banques de sons (des drapeaux, des réels de valeur fixe) ;

@@ -1,11 +1,14 @@
 /*
  * engine.c — état général du moteur : mode, pause, horloge, noms de niveau, indicateurs de chargement et de
  * transition, affichage (drapeaux, vignette, format cinémascope), désinitialisations.
+ * EN: engine.c — general state of the engine: mode, pause, clock, level names, loading and transition
+ * indicators, display (flags, vignette, cinemascope format), deinitializations.
  */
 #include "ai_engine.h"
 
 #define C_ucEngineModeMax 12
-#define C_ucEngineModePlayerDead 8          /* (supposé) */                  /* modes valides : 1 à 11 */
+#define C_ucEngineModePlayerDead 8          /* (supposé) */                  /* modes valides : 1 à 11
+                                                                              * EN: valid modes: 1 to 11 */
 #define C_uwErmCallerEngine 48
 #define C_uwErmErrorEngineModeNotInit 49      /* (supposé) */
 #define C_uwErmErrorBadEngineMode 19          /* (supposé) */
@@ -13,7 +16,7 @@
 #define C_lCinemascopeOn 1
 #define C_lCinemascopeOff (-1)
 
-/* Drapeaux d'affichage GLI (fn_vSetGLIDisplayFlag) */
+/* Drapeaux d'affichage GLI (fn_vSetGLIDisplayFlag) | EN: GLI display flags (fn_vSetGLIDisplayFlag) */
 #define C_ulDisplayFlagAll 0xFFFFFFFFu
 #define C_ulDisplayFlag2 0x00000001u
 #define C_ulDisplayFlag1 0x00000002u
@@ -34,7 +37,8 @@ extern ubiS32 GAM_g_lCinemascopeState;
 extern ubiS32 GAM_g_a_lCinemascopeSize[2];
 extern ubiS32 GAM_g_a_lCinemascopeOffset[2];
 extern ubiU8 GAM_g_bDisplayVignette;
-extern ubiU32 GAM_g_ulDetailsValue;           /* premier champ de GAM_g_stOptions */
+extern ubiU32 GAM_g_ulDetailsValue;           /* premier champ de GAM_g_stOptions
+                                               * EN: first field of GAM_g_stOptions */
 extern ubiS32 HIE_g_lGlobalMatrixFrameCounter;
 extern ubiS32 GAM_g_lPausedGlobalMatrixFrameCounter;
 extern _stTimerCount GAM_g_stClockCount;
@@ -61,7 +65,7 @@ ubiU32 fn_ulDetermineUsefulDT(void);
 typedef struct GLI_tdstCamera_ GLI_tdstCamera;
 ubiS16 GLI_xSetViewportCamera(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera *p_stCam);
 
-/* ---- Mode du moteur, pause ---- */
+/* ---- Mode du moteur, pause ---- | EN: ---- Engine mode, pause ---- */
 
 /* 0x1967c0 */
 ubiU8 fn_eGetEngineMode(void)
@@ -69,7 +73,8 @@ ubiU8 fn_eGetEngineMode(void)
     return GAM_g_stEngineStructure.eEngineMode;
 }
 
-/* 0x197f40 — change le mode du moteur ; erreurs si le moteur n'avait pas de mode ou si le mode est invalide */
+/* 0x197f40 — change le mode du moteur ; erreurs si le moteur n'avait pas de mode ou si le mode est invalide
+ * EN: changes the engine mode; errors if the engine had no mode or if the mode is invalid */
 void fn_vChangeEngineMode(ubiU8 eMode)
 {
     if (GAM_g_stEngineStructure.eEngineMode == 0)
@@ -95,7 +100,8 @@ ubiU8 EngineIsFrozen(void)
     return GAM_g_stEngineStructure.bEngineFrozen;
 }
 
-/* 0x196750 — met le moteur en pause : compteur de trames des matrices, horloge et sons mis de côté */
+/* 0x196750 — met le moteur en pause : compteur de trames des matrices, horloge et sons mis de côté
+ * EN: pauses the engine: matrix frame counter, clock and sounds set aside */
 void fn_vSetEngineInPaused(void)
 {
     GAM_g_stEngineStructure.bEngineIsInPaused = 1;
@@ -104,7 +110,7 @@ void fn_vSetEngineInPaused(void)
     SND_fn_vPauseSound();
 }
 
-/* 0x1966e0 — sort de la pause */
+/* 0x1966e0 — sort de la pause | EN: leaves the pause */
 void fn_vResetEngineFromPaused(void)
 {
     GAM_g_stEngineStructure.bEngineIsInPaused = 0;
@@ -114,7 +120,9 @@ void fn_vResetEngineFromPaused(void)
 }
 
 /* 0x1b3980 — mort du joueur : matrices de la structure moteur remises à l'identité, sons des objets coupés,
- * passage au mode moteur 8 (rechargement, supposé) */
+ * passage au mode moteur 8 (rechargement, supposé)
+ * EN: player death: matrices of the engine structure reset to identity, object sounds cut,
+ * switch to engine mode 8 (reload, assumed) */
 void fn_vSnifThePlayerIsDead(void)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -130,7 +138,9 @@ ubiS16 fn_hGetGLDDevice(ubiU32 ulIndex);
 void *fn_hGetDrawSemaphore(void);
 
 /* 0x1a3b50 — première initialisation de la structure moteur : périphérique d'affichage, listes vides, un seul
- * joueur */
+ * joueur
+ * EN: first initialization of the engine structure: display device, empty lists, a single
+ * player */
 void fn_vInitEngineStruct(void)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -159,9 +169,10 @@ void fn_vInitEngineStruct(void)
         p_stEngine->a_hMainPlayer[lI] = NULL;
 }
 
-/* ---- Horloge du moteur ---- */
+/* ---- Horloge du moteur ---- | EN: ---- Engine clock ---- */
 
-/* 0x1aad10 — crée le chronomètre du moteur et calcule le nombre de tops par milliseconde */
+/* 0x1aad10 — crée le chronomètre du moteur et calcule le nombre de tops par milliseconde
+ * EN: creates the engine timer and computes the number of ticks per millisecond */
 void fn_vFirstInitEngineClock(void)
 {
     TMR_fn_wInitLibrary();
@@ -169,7 +180,7 @@ void fn_vFirstInitEngineClock(void)
     GAM_g_stEngineStructure.ulTicksPerMilliSecond = fn_ulTimerTickPerSecond(1) / 1000;
 }
 
-/* 0x1aac80 — durée d'une trame en secondes (supposé) */
+/* 0x1aac80 — durée d'une trame en secondes (supposé) | EN: duration of a frame in seconds (assumed) */
 void fn_vInitFrameLenght(void)
 {
     ubiU32 ulTicksPerSecond = fn_ulTimerTickPerSecond(1);
@@ -183,7 +194,8 @@ void fn_vStopEngineClock(void)
     TMR_fn_wStopTimer(GAM_g_stEngineStructure.wEngineTimer);
 }
 
-/* 0x1aa8f0 — remet l'horloge à zéro et la démarre ; compteurs de trames remis à zéro */
+/* 0x1aa8f0 — remet l'horloge à zéro et la démarre ; compteurs de trames remis à zéro
+ * EN: resets the clock and starts it; frame counters reset */
 void fn_vStartEngineClock(void)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -202,7 +214,7 @@ void fn_vStartEngineClock(void)
         p_stEngine->a_ulClockCounters[lI] = 0;
 }
 
-/* 0x1aa540 — met de côté l'heure du moteur (avant une pause) */
+/* 0x1aa540 — met de côté l'heure du moteur (avant une pause) | EN: sets aside the engine time (before a pause) */
 void fn_vSaveEngineClock(void)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -210,14 +222,16 @@ void fn_vSaveEngineClock(void)
     ubiU32 ulElapsed;
 
     TMR_fn_wReadTimer(p_stEngine->wEngineTimer, &stCount);
-    /* les deux branches de l'original (mot fort égal ou non) calculent la même chose */
+    /* les deux branches de l'original (mot fort égal ou non) calculent la même chose
+     * EN: both branches of the original (high word equal or not) compute the same thing */
     ulElapsed = stCount.ulLowPart - p_stEngine->stLastCount.ulLowPart;
     p_stEngine->stSavedCount = stCount;
     GAM_g_stSavedClockCount = GAM_g_stClockCount;
     p_stEngine->ulPauseTime = p_stEngine->ulCurrentTimerCount + ulElapsed / p_stEngine->ulTicksPerMilliSecond;
 }
 
-/* 0x1aa4c0 — reprend l'heure mise de côté et redémarre le chronomètre */
+/* 0x1aa4c0 — reprend l'heure mise de côté et redémarre le chronomètre
+ * EN: restores the time set aside and restarts the timer */
 void fn_vLoadEngineClock(void)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -229,7 +243,8 @@ void fn_vLoadEngineClock(void)
     TMR_fn_wStartTimer(p_stEngine->wEngineTimer);
 }
 
-/* 0x1af0b0 — lecture des entrées (sauf si l'octet +0x5b de la structure moteur est posé) */
+/* 0x1af0b0 — lecture des entrées (sauf si l'octet +0x5b de la structure moteur est posé)
+ * EN: reading of the inputs (unless byte +0x5b of the engine structure is set) */
 void fn_vEngineReadInput(void)
 {
     if (GAM_g_stEngineStructure.bNoInputRead != 0)
@@ -239,7 +254,9 @@ void fn_vEngineReadInput(void)
 }
 
 /* 0x1af4b0 — recule le compteur de référence de l'horloge du temps écoulé depuis (mot faible ; retenue sur le
- * mot fort quand le mot faible est plus petit que l'écart) */
+ * mot fort quand le mot faible est plus petit que l'écart)
+ * EN: moves the clock reference counter back by the time elapsed since (low word; borrow from the
+ * high word when the low word is smaller than the difference) */
 void fnIncDeltaTime(void)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -248,7 +265,8 @@ void fnIncDeltaTime(void)
     ubiU32 ulDelta;
 
     TMR_fn_wReadTimer(p_stEngine->wEngineTimer, &stCount);
-    /* les deux branches de l'original (mot fort égal ou non) calculent la même chose */
+    /* les deux branches de l'original (mot fort égal ou non) calculent la même chose
+     * EN: both branches of the original (high word equal or not) compute the same thing */
     ulLow = p_stEngine->stLastCount.ulLowPart;
     ulDelta = stCount.ulLowPart - ulLow;
     if (ulLow < ulDelta) {
@@ -262,7 +280,9 @@ void fnIncDeltaTime(void)
 ACP_tdxBool CAM_fn_bCineInfoGetIsDebugCamera(tdstInternalStructurCineinfo *p_stInternal);
 
 /* 0x1ba620 — caméra de la liste au rang où l'on a compté iNb caméras de mise au point (le comptage est testé
- * après chaque caméra, de mise au point ou non) */
+ * après chaque caméra, de mise au point ou non)
+ * EN: camera of the list at the rank where iNb debug cameras have been counted (the count is tested
+ * after each camera, debug or not) */
 HIE_tdstSuperObject *fn_hGetDebugCamera(int iNb)
 {
     tdstNodeCamera *hNode;
@@ -277,7 +297,7 @@ HIE_tdstSuperObject *fn_hGetDebugCamera(int iNb)
     return NULL;
 }
 
-/* ---- Noms de niveau ---- */
+/* ---- Noms de niveau ---- | EN: ---- Level names ---- */
 
 /* 0x197c20 */
 char *fn_p_szGetLevelName(void)
@@ -315,7 +335,7 @@ ubiS32 fn_lGetSubMapNumber(void)
     return GAM_g_stEngineStructure.lSubMapNumber;
 }
 
-/* ---- Chargement et transitions ---- */
+/* ---- Chargement et transitions ---- | EN: ---- Loading and transitions ---- */
 
 /* 0x1a6900 */
 ubiU8 fn_bIsLoadInProgress(void)
@@ -395,16 +415,19 @@ ubiS32 fn_lGetTransitionBloc(void)
     return GAM_g_lTransitionBloc;
 }
 
-/* 0x1a6750 0x17d2a0 0x1e21f0 — les désallocations des scripts de transition sont toujours permises */
+/* 0x1a6750 0x17d2a0 0x1e21f0 — les désallocations des scripts de transition sont toujours permises
+ * EN: deallocations by the transition scripts are always allowed */
 ubiU8 fn_bScriptTransitionDeallocationCondition(void)
 {
     return 1;
 }
 
-/* ---- Affichage ---- */
+/* ---- Affichage ---- | EN: ---- Display ---- */
 
 /* 0x197910 — pose ou retire un drapeau d'affichage de *p_ulFlags ; ulWhich 0 : tous les bits. Les drapeaux 3, 5
- * et 6 sont inversés : posés quand bSet est nul (drapeaux « sans … », supposé) */
+ * et 6 sont inversés : posés quand bSet est nul (drapeaux « sans … », supposé)
+ * EN: sets or clears a display flag of *p_ulFlags; ulWhich 0: all bits. Flags 3, 5
+ * and 6 are inverted: set when bSet is zero ("without …" flags, assumed) */
 void fn_vSetGLIDisplayFlag(ubiU32 *p_ulFlags, ubiU32 ulWhich, ubiU8 bSet)
 {
     switch (ulWhich) {
@@ -459,7 +482,8 @@ void fn_vSetDisplayFlag(ubiU32 ulWhich, ubiU8 bSet)
     fn_vSetGLIDisplayFlag(&GAM_g_stEngineStructure.ulDisplayFlags, ulWhich, bSet);
 }
 
-/* 0x1b1cb0 — réattache la caméra de chaque joueur à sa fenêtre de rendu */
+/* 0x1b1cb0 — réattache la caméra de chaque joueur à sa fenêtre de rendu
+ * EN: reattaches the camera of each player to its render window */
 void fn_vReputGameViewportCamera(void)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -476,7 +500,8 @@ void fn_vChangeDetailsValue(ubiU32 ulValue)
     GAM_g_ulDetailsValue = ulValue;
 }
 
-/* 0x19d1a0 — affiche la vignette nommée (ou l'enlève si le nom est nul) */
+/* 0x19d1a0 — affiche la vignette nommée (ou l'enlève si le nom est nul)
+ * EN: displays the named vignette (or removes it if the name is null) */
 void fn_vAskToDisplayVignette(char *p_szName)
 {
     if (p_szName != NULL) {
@@ -488,7 +513,8 @@ void fn_vAskToDisplayVignette(char *p_szName)
     }
 }
 
-/* 0x19dba0 — rapport du format cinémascope, de 1 à 100 (autres valeurs ignorées) */
+/* 0x19dba0 — rapport du format cinémascope, de 1 à 100 (autres valeurs ignorées)
+ * EN: ratio of the cinemascope format, from 1 to 100 (other values ignored) */
 void fn_vSetCinemascopeRatio(ubiU32 ulRatio)
 {
     if (ulRatio == 0 || ulRatio > C_ulCinemascopeRatioMax)
@@ -496,7 +522,7 @@ void fn_vSetCinemascopeRatio(ubiU32 ulRatio)
     GAM_g_ulCinemascopeRatio = ulRatio;
 }
 
-/* 0x19dbf0 — bascule le format cinémascope */
+/* 0x19dbf0 — bascule le format cinémascope | EN: toggles the cinemascope format */
 void fn_vToggleCinemascope(int iOn)
 {
     if (iOn != 0 && GAM_g_lCinemascopeState != C_lCinemascopeOn) {
@@ -511,7 +537,7 @@ void fn_vToggleCinemascope(int iOn)
         GAM_g_lCinemascopeState = C_lCinemascopeOff;
 }
 
-/* ---- Initialisations et désinitialisations ---- */
+/* ---- Initialisations et désinitialisations ---- | EN: ---- Initializations and deinitializations ---- */
 
 /* 0x197ee0 */
 void fn_vInitAndRegisterAllScriptSections(void)
@@ -541,7 +567,8 @@ void fn_vLastDesinitEngine(void)
     SAV2_fn_vDesInit();
 }
 
-/* 0x1a8110 — surveillance de variables (outil de mise au point absent de cette version) */
+/* 0x1a8110 — surveillance de variables (outil de mise au point absent de cette version)
+ * EN: variable watching (debug tool absent from this version) */
 ubiS16 fn_wBbDeclareVariable2Monitor(void *p_vVariable, ubiU32 ulSize, char *p_szName, ubiU8 ucType)
 {
     return -1;

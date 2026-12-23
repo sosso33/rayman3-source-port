@@ -2,6 +2,10 @@
  * shw.c — module SHW : compteur d'ombres de la trame, dessin et envoi à l'affichage des ombres des personnages.
  * Globales : src/shw/globals.tsv.
  * Non recompilée : SHW_fn_vInitShadow (appelle une fonction sans nom, 0x178520, de GLI : matériau).
+ *
+ * EN: shw.c — SHW module: frame shadow counter, drawing and sending character shadows to the display.
+ * Globals: src/shw/globals.tsv.
+ * Not rewritten: SHW_fn_vInitShadow (calls an unnamed function, 0x178520, of GLI: material).
  */
 #include "shw.h"
 #include "../sect/sect.h"
@@ -13,13 +17,15 @@ extern ubiS16 SHW_g_a_xShadowElements[SHW_C_lMaxShadows];
 extern GEO_tdstGeometricObject *SHW_g_a_p_stShadowObjects[SHW_C_lMaxShadows];
 extern GLI_tdstMaterial *SHW_g_p_stShadowMaterial;
 
-/* 0x1694b0 0x1694f0 (SHW_fn_vGlobalInitShadowCounter, même code) : aucune ombre dans la trame */
+/* 0x1694b0 0x1694f0 (SHW_fn_vGlobalInitShadowCounter, même code) : aucune ombre dans la trame
+ * EN: (SHW_fn_vGlobalInitShadowCounter, same code): no shadow in the frame */
 void SHW_fn_vInitShadowCounter(void)
 {
     SHW_g_wNbShadows = 0;
 }
 
-/* 0x169240 : le personnage figure-t-il parmi les ombres de la trame précédente ? */
+/* 0x169240 : le personnage figure-t-il parmi les ombres de la trame précédente ?
+ * EN: is the character among the shadows of the previous frame? */
 ACP_tdxBool SHW_bDidCharacterHaveAShadowLastFrame(HIE_tdstSuperObject *p_stSO)
 {
     ubiS32 lNb = SHW_g_wNbShadows, i;
@@ -30,7 +36,7 @@ ACP_tdxBool SHW_bDidCharacterHaveAShadowLastFrame(HIE_tdstSuperObject *p_stSO)
     return 0;
 }
 
-/* 0x169540 : libère les tampons de sommets des objets d'ombre */
+/* 0x169540 : libère les tampons de sommets des objets d'ombre | EN: frees the vertex buffers of the shadow objects */
 void SHW_fn_vDesInitShadow(ubiS16 hDevice)
 {
     ubiS16 i;
@@ -43,7 +49,9 @@ void SHW_fn_vDesInitShadow(ubiS16 hDevice)
 }
 
 /* 0x169110 : ombre d'un personnage qui en a une, hors transition. Avec le tampon stencil, les ombres de qualité
- * supérieure à 2 (volumes) ne passent pas par ici ; la qualité 3 est dessinée comme la 2. */
+ * supérieure à 2 (volumes) ne passent pas par ici ; la qualité 3 est dessinée comme la 2.
+ * EN: shadow of a character that has one, outside transition. With the stencil buffer, shadows of quality above
+ * 2 (volumes) do not go through here; quality 3 is drawn like 2. */
 void SHW_fn_vDrawShadow(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSuperObject *p_stSO,
                         HIE_tdstSuperObject *p_stFather, ubiS32 lDrawMask)
 {
@@ -65,7 +73,9 @@ void SHW_fn_vDrawShadow(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSuperObject
 }
 
 /* 0x1692e0 : envoie l'objet d'ombre de la trame à l'affichage, avec le matériau d'ombre du personnage et un alpha
- * global adapté (plan lointain, transparence du super-objet ou opaque) */
+ * global adapté (plan lointain, transparence du super-objet ou opaque)
+ * EN: sends the frame's shadow object to the display, with the character's shadow material and an adapted
+ * global alpha (far plane, superobject transparency or opaque) */
 void SHW_fn_vSentToViewPort(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSuperObject *p_stSO,
                             HIE_tdstSuperObject *p_stFather, ubiS32 lDrawMask, GEO_tdstGeometricObject *p_stObject)
 {
@@ -100,7 +110,8 @@ void SHW_fn_vSentToViewPort(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSuperOb
     HIE_fn_bPopMatrix();
 }
 
-/* ==== Lot affsys ===================================================================================== */
+/* ==== Lot affsys =====================================================================================
+ * EN: ==== affsys batch ================================================================================== */
 
 extern GLI_tdstMaterial *SHW_g_p_stSavedShadowMaterial;
 extern GLD_tdstDeviceAttributes SHW_g_stDeviceAttributes;
@@ -116,14 +127,17 @@ void GEO_vCreateGeometricObject(GEO_tdstGeometricObject **p_hObj, ubiS16 xNbPoin
 void GEO_vCreateElementIndexedTriangles(GEO_tdstGeometricObject *p_stObj, ubiS16 *p_xElem, ubiS16 xNbFaces,
                                         ubiS16 xNbElementUV, ubiS16 xNbUVSets);
 
-#define SHW_C_xNbShadowPoints 100             /* points d'un objet d'ombre */
-#define SHW_C_xNbShadowFaces 48               /* faces de l'élément d'ombre */
+#define SHW_C_xNbShadowPoints 100             /* points d'un objet d'ombre | EN: points of a shadow object */
+#define SHW_C_xNbShadowFaces 48               /* faces de l'élément d'ombre | EN: faces of the shadow element */
 #define SHW_C_lShadowSpecularExponent 2
 #define SHW_C_ulShadowMaterialType 0xFFFFFFFFu
 
 /* 0x1695d0 : matériau d'ombre (créé une fois, noir, texture des ombres) et objets d'ombre (créés avec bCreate,
  * en mémoire fixe), tampons de sommets recalculés à chaque trame. Sans bCreate, seulement si le matériau existe
- * déjà (réinitialisation) */
+ * déjà (réinitialisation)
+ * EN: shadow material (created once, black, shadow texture) and shadow objects (created with bCreate, in fix
+ * memory), vertex buffers recomputed every frame. Without bCreate, only if the material already exists
+ * (reinitialization) */
 void SHW_fn_vInitShadow(ubiS16 hDevice, ubiS32 bCreate)
 {
     GEO_tdstColor stBlack;
@@ -165,24 +179,37 @@ void SHW_fn_vInitShadow(ubiS16 hDevice, ubiS32 bCreate)
     HMU_fn_vSetActualTempMemoryBlock(ucTempBlock);
 }
 
-/* ==== Vague 9 : ombre plate sous un personnage ======================================================== */
+/* ==== Vague 9 : ombre plate sous un personnage ========================================================
+ * EN: ==== Wave 9: flat shadow under a character ========================================================= */
 
 extern ubiU32 HIE_g_ulPickIgnoredFlags;
 extern ubiU8 HIE_g_ucPickNotPickable;
 
 #define SHW_C_xRayStartHeight 0.3f            /* départ du rayon au-dessus du personnage ; aussi l'écart minimal
-                                                 de l'ombre sous lui, et le coefficient de rétrécissement */
-#define SHW_C_xRayLength -30.0f               /* rayon vertical vers le bas */
-#define SHW_C_xMinGroundNormalZ 0.5f          /* sol : composante verticale de la normale au-delà */
-#define SHW_C_xMinAxisComponent 0.1f          /* axe X du personnage presque vertical : remplacé */
-#define SHW_C_xDefaultAxisComponent 0.70710677f /* … par la diagonale (1/√2, 1/√2) */
-#define SHW_C_xShadowAboveGround 0.06f        /* ombre décollée du sol */
-#define SHW_C_ulCustomBitShadowReceiver 0x00000200u /* bits personnalisés : reçoit les ombres (supposé) */
-#define SHW_C_ucMiscFlagShadowReceiver 0x04   /* ucMiscFlags (C_ucMiscFlag_ZdeInClashTest dans src/ai_engine) */
-#define SHW_C_ulFlagNoShadow 0x00000020u      /* HIE_tdstSuperObject.ulFlags : pas d'ombre (supposé) */
-#define SHW_C_ulTypeActor 0x00000002u        /* ulTypeOfLinkedObject du père : personnage (l'ombre tombe sur lui) */
-#define SHW_C_ulPickIgnoreCharacters 0x80u    /* HIE_g_ulPickIgnoredFlags pendant les tests contre le décor */
-#define SHW_C_lDrawModeSinusEffect ((ubiS32)0x80000000) /* lDrawModeMask : touché par l'effet sinusoïdal (supposé) */
+                                                 de l'ombre sous lui, et le coefficient de rétrécissement
+                                                 EN: start of the ray above the character; also the minimum gap
+                                                 of the shadow under it, and the shrinking coefficient */
+#define SHW_C_xRayLength -30.0f               /* rayon vertical vers le bas | EN: vertical ray downward */
+#define SHW_C_xMinGroundNormalZ 0.5f          /* sol : composante verticale de la normale au-delà
+                                               * EN: ground: vertical component of the normal above */
+#define SHW_C_xMinAxisComponent 0.1f          /* axe X du personnage presque vertical : remplacé
+                                               * EN: X axis of the character nearly vertical: replaced */
+#define SHW_C_xDefaultAxisComponent 0.70710677f /* … par la diagonale (1/√2, 1/√2)
+                                                 * EN: … by the diagonal (1/√2, 1/√2) */
+#define SHW_C_xShadowAboveGround 0.06f        /* ombre décollée du sol | EN: shadow lifted off the ground */
+#define SHW_C_ulCustomBitShadowReceiver 0x00000200u /* bits personnalisés : reçoit les ombres (supposé)
+                                                     * EN: custom bits: receives shadows (assumed) */
+#define SHW_C_ucMiscFlagShadowReceiver 0x04   /* ucMiscFlags (C_ucMiscFlag_ZdeInClashTest dans src/ai_engine)
+                                               * EN: ucMiscFlags (C_ucMiscFlag_ZdeInClashTest in src/ai_engine) */
+#define SHW_C_ulFlagNoShadow 0x00000020u      /* HIE_tdstSuperObject.ulFlags : pas d'ombre (supposé)
+                                               * EN: HIE_tdstSuperObject.ulFlags: no shadow (assumed) */
+#define SHW_C_ulTypeActor 0x00000002u        /* ulTypeOfLinkedObject du père : personnage (l'ombre tombe sur lui)
+                                              * EN: ulTypeOfLinkedObject of the parent: character (the shadow falls
+                                              * on it) */
+#define SHW_C_ulPickIgnoreCharacters 0x80u    /* HIE_g_ulPickIgnoredFlags pendant les tests contre le décor
+                                               * EN: HIE_g_ulPickIgnoredFlags during the tests against the scenery */
+#define SHW_C_lDrawModeSinusEffect ((ubiS32)0x80000000) /* lDrawModeMask : touché par l'effet sinusoïdal (supposé)
+                                                         * EN: lDrawModeMask: affected by the sine effect (assumed) */
 #define SHW_C_xNoShadowQuality 0
 #define SHW_C_lNbShadowQuadPoints 4
 #define SHW_C_xNbShadowQuadFaces 2
@@ -192,16 +219,17 @@ static MTH_tdxReal SHW_fn_xAbs(MTH_tdxReal x)
     return R3_BitsFloat(R3_FloatBits(x) & 0x7FFFFFFFu);
 }
 
-/* Rayon lancé sous le personnage et son résultat */
+/* Rayon lancé sous le personnage et son résultat | EN: Ray cast under the character and its result */
 typedef struct SHW_tdstShadowRay {
-    MTH3D_tdstVector stNormal;                /* normale au point touché */
+    MTH3D_tdstVector stNormal;                /* normale au point touché | EN: normal at the hit point */
     MTH3D_tdstVector stStart;
     MTH3D_tdstVector stVector;
-    MTH3D_tdstVector stHit;                   /* point touché */
-    HIE_tdstSuperObject *hHitSO;              /* super-objet touché */
+    MTH3D_tdstVector stHit;                   /* point touché | EN: hit point */
+    HIE_tdstSuperObject *hHitSO;              /* super-objet touché | EN: superobject hit */
 } SHW_tdstShadowRay;
 
-/* Le rayon touche-t-il hTarget sur un sol (normale assez verticale) ? */
+/* Le rayon touche-t-il hTarget sur un sol (normale assez verticale) ?
+ * EN: Does the ray hit hTarget on a ground (fairly vertical normal)? */
 static ubiS32 SHW_fn_bRayHitsGround(SHW_tdstShadowRay *p_stRay, HIE_tdstSuperObject *hTarget)
 {
     if (!HIE_bIntersectSegmentWithFirstSuperObject(&p_stRay->stStart, &p_stRay->stVector, hTarget, &p_stRay->stHit,
@@ -210,7 +238,8 @@ static ubiS32 SHW_fn_bRayHitsGround(SHW_tdstShadowRay *p_stRay, HIE_tdstSuperObj
     return p_stRay->stNormal.xZ > SHW_C_xMinGroundNormalZ;
 }
 
-/* Le personnage hCharacter reçoit-il les ombres, et le rayon touche-t-il son sol ? */
+/* Le personnage hCharacter reçoit-il les ombres, et le rayon touche-t-il son sol ?
+ * EN: Does character hCharacter receive shadows, and does the ray hit its ground? */
 static ubiS32 SHW_fn_bRayHitsCharacter(SHW_tdstShadowRay *p_stRay, HIE_tdstSuperObject *hCharacter)
 {
     if (!(fn_ulStandardGameGetCustomBitsSO(hCharacter) & SHW_C_ulCustomBitShadowReceiver))
@@ -220,7 +249,8 @@ static ubiS32 SHW_fn_bRayHitsCharacter(SHW_tdstShadowRay *p_stRay, HIE_tdstSuper
     return SHW_fn_bRayHitsGround(p_stRay, hCharacter);
 }
 
-/* Rayon contre les personnages du secteur hSector (sauf hExcept si bExcept) */
+/* Rayon contre les personnages du secteur hSector (sauf hExcept si bExcept)
+ * EN: Ray against the characters of sector hSector (except hExcept if bExcept) */
 static ubiS32 SHW_fn_bRayHitsSectorCharacters(SHW_tdstShadowRay *p_stRay, HIE_tdstSuperObject *hSector,
                                               ubiS32 bExcept, HIE_tdstSuperObject *hExcept)
 {
@@ -238,7 +268,10 @@ static ubiS32 SHW_fn_bRayHitsSectorCharacters(SHW_tdstShadowRay *p_stRay, HIE_td
 }
 
 /* Rayon contre le monde autour du personnage : personnages du secteur, décor du secteur, personnages des secteurs
- * en interaction d'activité dont la boîte est traversée, décor des secteurs en interaction de collision */
+ * en interaction d'activité dont la boîte est traversée, décor des secteurs en interaction de collision
+ * EN: Ray against the world around the character: characters of the sector, scenery of the sector, characters
+ * of the sectors in activity interaction whose box is crossed, scenery of the sectors in collision
+ * interaction */
 static ubiS32 SHW_fn_bRayHitsWorld(SHW_tdstShadowRay *p_stRay, HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hSector)
 {
     SECT_tdstSectorInteractionNode *p_stNode;
@@ -259,7 +292,8 @@ static ubiS32 SHW_fn_bRayHitsWorld(SHW_tdstShadowRay *p_stRay, HIE_tdstSuperObje
         if (INT_fn_bDetectIntersectSegmentWithBox(&p_stRay->stStart, &p_stRay->stVector, &stMin, &stMax, NULL))
             bHit |= SHW_fn_bRayHitsSectorCharacters(p_stRay, p_stNode->hSector, 0, NULL);
     }
-    HIE_g_ulPickIgnoredFlags = SHW_C_ulPickIgnoreCharacters;   /* (laissé ainsi au retour) */
+    HIE_g_ulPickIgnoredFlags = SHW_C_ulPickIgnoreCharacters;   /* (laissé ainsi au retour)
+                                                                * EN: (left this way on return) */
     lCount = SECT_M_Sector(hSector)->stCollisionInteractions.lNumberOfElements;
     p_stNode = SECT_M_Sector(hSector)->stCollisionInteractions.hFirstElement;
     for (; lCount > 0; p_stNode = p_stNode->hNextBrother, lCount--)
@@ -268,7 +302,9 @@ static ubiS32 SHW_fn_bRayHitsWorld(SHW_tdstShadowRay *p_stRay, HIE_tdstSuperObje
 }
 
 /* Hauteur de l'ombre avec l'effet sinusoïdal (eau) : selon l'état de l'effet et l'objet touché, relevée de
- * l'amplitude, sans dépasser le départ du rayon moins l'écart minimal */
+ * l'amplitude, sans dépasser le départ du rayon moins l'écart minimal
+ * EN: Height of the shadow with the sine effect (water): depending on the state of the effect and the object
+ * hit, raised by the amplitude, without exceeding the start of the ray minus the minimum gap */
 static void SHW_fn_vApplySinusEffect(SHW_tdstShadowRay *p_stRay)
 {
     ubiU8 ucState = GLI_g_ucSinusEffectState;
@@ -284,7 +320,8 @@ static void SHW_fn_vApplySinusEffect(SHW_tdstShadowRay *p_stRay)
         p_stRay->stHit.xZ = p_stRay->stStart.xZ - SHW_C_xRayStartHeight;
 }
 
-/* Point du quadrilatère d'ombre décalé de (xDX, xDY) du point touché, posé sur le plan du sol */
+/* Point du quadrilatère d'ombre décalé de (xDX, xDY) du point touché, posé sur le plan du sol
+ * EN: Point of the shadow quad offset by (xDX, xDY) from the hit point, laid on the ground plane */
 static void SHW_fn_vGroundPoint(SHW_tdstShadowRay *p_stRay, MTH3D_tdstVector *p_stPoint, MTH_tdxReal xDX,
                                 MTH_tdxReal xDY, MTH_tdxReal xInvNormalZ)
 {
@@ -299,7 +336,7 @@ static void SHW_fn_vGroundPoint(SHW_tdstShadowRay *p_stRay, MTH3D_tdstVector *p_
                             p_stRay->stHit.xZ);
 }
 
-/* Point opposé (symétrique par rapport au point touché) */
+/* Point opposé (symétrique par rapport au point touché) | EN: Opposite point (symmetric about the hit point) */
 static void SHW_fn_vOppositePoint(MTH3D_tdstVector *p_stPoint, MTH3D_tdstVector *p_stDoubleHit)
 {
     p_stPoint->xX = p_stDoubleHit->xX - p_stPoint->xX;
@@ -319,7 +356,11 @@ static void SHW_fn_vSetUV(GEO_tdstGeometricObject *p_stObj, ubiS16 xIndex, MTH_t
 /* 0x1687f0 : ombre plate d'un personnage : s'il en a déjà une dans la trame, elle est renvoyée telle quelle ; sinon
  * (au plus 10, et selon ses drapeaux et sa qualité d'ombre), un rayon vertical cherche le sol sous lui (père,
  * ou personnages et décor de son secteur et des secteurs voisins) et un quadrilatère texturé est posé sur le plan
- * du sol, orienté selon son axe X et rétréci avec la hauteur, puis envoyé à l'affichage. */
+ * du sol, orienté selon son axe X et rétréci avec la hauteur, puis envoyé à l'affichage.
+ * EN: flat shadow of a character: if it already has one in the frame, it is returned as is; otherwise (at most
+ * 10, and depending on its flags and shadow quality), a vertical ray looks for the ground under it (parent,
+ * or characters and scenery of its sector and neighboring sectors) and a textured quad is laid on the
+ * ground plane, oriented along its X axis and shrunk with height, then sent to the display. */
 void shw_fn_vInternalDrawShadow(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSuperObject *p_stSO,
                                 HIE_tdstSuperObject *p_stFather, ubiS32 lDrawMask)
 {
@@ -336,7 +377,7 @@ void shw_fn_vInternalDrawShadow(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSup
     stRay.hHitSO = NULL;
     if (p_st3dData->p_stShadowVisualMaterial == NULL)
         return;
-    /* déjà une ombre dans la trame : la même */
+    /* déjà une ombre dans la trame : la même | EN: already a shadow in the frame: the same one */
     lNb = SHW_g_wNbShadows;
     for (i = 0; i < lNb; i++) {
         if (SHW_g_a_p_stShadowCharacters[i] == p_stSO) {
@@ -377,7 +418,7 @@ void shw_fn_vInternalDrawShadow(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSup
         stRay.stVector.xZ = SHW_C_xRayLength;
         HIE_g_ulPickIgnoredFlags = 0;
 
-        /* sol sous le personnage */
+        /* sol sous le personnage | EN: ground under the character */
         hFather = p_stSO->hFather;
         if (hFather->ulTypeOfLinkedObject & SHW_C_ulTypeActor)
             bHit = SHW_fn_bRayHitsCharacter(&stRay, hFather);
@@ -386,7 +427,8 @@ void shw_fn_vInternalDrawShadow(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSup
 
         if (bHit != 0 && stRay.stNormal.xZ > SHW_C_xMinGroundNormalZ) {
             xInvNormalZ = 1.0f / stRay.stNormal.xZ;
-            /* axe X du personnage dans le plan horizontal, normé */
+            /* axe X du personnage dans le plan horizontal, normé
+             * EN: X axis of the character in the horizontal plane, normalized */
             MAT_fn_vGetRotationVectors(p_stMatrix, &stAxis, &stPoint, &stPoint);
             stAxis.xZ = 0.0f;
             if (SHW_fn_xAbs(stAxis.xX) < SHW_C_xMinAxisComponent && SHW_fn_xAbs(stAxis.xY) < SHW_C_xMinAxisComponent) {
@@ -406,7 +448,8 @@ void shw_fn_vInternalDrawShadow(GLD_tdstViewportAttributes *p_stVpt, HIE_tdstSup
             xYY = xScaleY * stAxis.xY;
             SHW_fn_vApplySinusEffect(&stRay);
 
-            /* quadrilatère : points 0 et 2, puis 1 et 3, opposés deux à deux autour du point touché */
+            /* quadrilatère : points 0 et 2, puis 1 et 3, opposés deux à deux autour du point touché
+             * EN: quad: points 0 and 2, then 1 and 3, opposite in pairs around the hit point */
             stRay.stHit.xZ = stRay.stHit.xZ + SHW_C_xShadowAboveGround;
             SHW_fn_vGroundPoint(&stRay, &stPoint, xXX - xYY, xXY + xYX, xInvNormalZ);
             GEO_vSetPointOfObject(p_stObj, &stPoint, 0);

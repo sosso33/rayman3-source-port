@@ -5,45 +5,71 @@
  * (MEC_fn_vCollideBaseMechanic).
  *
  * Noms des bits : ceux de mec.h quand ils existent, sinon ci-dessous (supposés d'après l'usage).
+ *
+ * EN: mec_mechanics_v8.c — MEC module, basic mechanics of an actor for one frame (wave 8):
+ * MEC_p_stDynamicsBaseMechanics (speeds, movement, obstacle handling according to mode, platform, report),
+ * ground handling; wave 12: swimming (MEC_fn_vSwimObstacleManagement) and basic collision response
+ * (MEC_fn_vCollideBaseMechanic).
+ *
+ * Bit names: those of mec.h when they exist, otherwise below (assumed from usage).
  */
 #include "mec.h"
 #include "../platform/r3_port.h"
 #include "../gam/gam_engine_struct.h"
 
 /* ulFlags */
-#define MEC_C_ulFlagSetFrameTranslation 0x00000001u /* déplacement de l'animation appliqué tel quel */
-#define MEC_C_ulFlagBaseCollision 0x00000002u       /* collision « de base » (MEC_fn_vBaseObstacleManagement) */
+#define MEC_C_ulFlagSetFrameTranslation 0x00000001u /* déplacement de l'animation appliqué tel quel
+                                                     * EN: animation movement applied as is */
+#define MEC_C_ulFlagBaseCollision 0x00000002u       /* collision « de base » (MEC_fn_vBaseObstacleManagement)
+                                                     * EN: "basic" collision (MEC_fn_vBaseObstacleManagement) */
 #define MEC_C_ulFlagGravity 0x00000004u
-#define MEC_C_ulFlagTilt 0x00000008u                /* inclinaison (MEC_fn_vAddTiltSpeed) */
-#define MEC_C_ulFlagGroundCollision 0x00000020u     /* collision au sol (MEC_fn_vGroundObstacleManagement) */
+#define MEC_C_ulFlagTilt 0x00000008u                /* inclinaison (MEC_fn_vAddTiltSpeed)
+                                                     * EN: tilt (MEC_fn_vAddTiltSpeed) */
+#define MEC_C_ulFlagGroundCollision 0x00000020u     /* collision au sol (MEC_fn_vGroundObstacleManagement)
+                                                     * EN: ground collision (MEC_fn_vGroundObstacleManagement) */
 #define MEC_C_ulFlagSpeedLimit 0x00000200u
-#define MEC_C_ulFlagStream 0x00000800u              /* courant (m_xStreamPriority 0 : avant l'inertie, 1 : après) */
+#define MEC_C_ulFlagStream 0x00000800u              /* courant (m_xStreamPriority 0 : avant l'inertie, 1 : après)
+                                                     * EN: current (m_xStreamPriority 0: before inertia, 1: after) */
 #define MEC_C_ulFlagAdjustScale 0x00002000u
 #define MEC_C_ulFlagsImpose (DNM_C_ulFlagImposeX | DNM_C_ulFlagImposeY | DNM_C_ulFlagImposeZ)
 #define MEC_C_ulFlagsPropose (DNM_C_ulFlagProposeX | DNM_C_ulFlagProposeY | DNM_C_ulFlagProposeZ)
 #define MEC_C_ulFlagsAdd (DNM_C_ulFlagAddX | DNM_C_ulFlagAddY | DNM_C_ulFlagAddZ)
-#define MEC_C_ulFlagsClearedAfterFrame 0x03FFC000u  /* demandes de vitesse de l'image (bits 14 à 25) */
-#define MEC_C_ulFlagGiCollision 0x00000010u         /* collision plafond « Gi » (DNM_C_ulFlagCollideGi de mec.c) */
-#define MEC_C_ulFlagClimbCollision 0x00000040u      /* escalade (DNM_C_ulFlagCollideClimb de mec.c) */
+#define MEC_C_ulFlagsClearedAfterFrame 0x03FFC000u  /* demandes de vitesse de l'image (bits 14 à 25)
+                                                     * EN: speed requests of the frame (bits 14 to 25) */
+#define MEC_C_ulFlagGiCollision 0x00000010u         /* collision plafond « Gi » (DNM_C_ulFlagCollideGi de mec.c)
+                                                     * EN: "Gi" ceiling collision (DNM_C_ulFlagCollideGi of mec.c) */
+#define MEC_C_ulFlagClimbCollision 0x00000040u      /* escalade (DNM_C_ulFlagCollideClimb de mec.c)
+                                                     * EN: climbing (DNM_C_ulFlagCollideClimb of mec.c) */
 /* ulEndFlags */
-#define MEC_C_ulEndFlagCollide 0x00000002u          /* collision active (compteur m_cCollideCounter) */
-#define MEC_C_ulEndFlagPlatform 0x00000004u         /* matrices de plate-forme tenues (m_stComplexMatrix1/2) */
+#define MEC_C_ulEndFlagCollide 0x00000002u          /* collision active (compteur m_cCollideCounter)
+                                                     * EN: collision active (counter m_cCollideCounter) */
+#define MEC_C_ulEndFlagPlatform 0x00000004u         /* matrices de plate-forme tenues (m_stComplexMatrix1/2)
+                                                     * EN: platform matrices maintained (m_stComplexMatrix1/2) */
 #define MEC_C_ulEndFlagCancelTilt 0x00000010u
 #define MEC_C_ulEndFlagsClearedBeforeMove 0x00000060u
-#define MEC_C_ulEndFlagReset 0x00000080u            /* matrices reprises de l'acteur (première image, supposé) */
-#define MEC_C_ulEndFlagOnlyBaseCollision 0x00000200u /* mécanique réduite : vitesse précédente et collision de base */
+#define MEC_C_ulEndFlagReset 0x00000080u            /* matrices reprises de l'acteur (première image, supposé)
+                                                     * EN: matrices taken from the actor (first frame, assumed) */
+#define MEC_C_ulEndFlagOnlyBaseCollision 0x00000200u /* mécanique réduite : vitesse précédente et collision de base
+                                                      * EN: reduced mechanics: previous speed and basic collision */
 #define MEC_C_ulEndFlagKeepScale 0x00001000u
-#define MEC_C_ulEndFlagBit13 0x00002000u            /* posé à chaque image (rôle inconnu) */
+#define MEC_C_ulEndFlagBit13 0x00002000u            /* posé à chaque image (rôle inconnu)
+                                                     * EN: set on every frame (unknown role) */
 #define MEC_C_ulEndFlagSwim 0x00100000u
-#define MEC_C_ulEndFlagSlide 0x00020000u            /* le sol fait glisser (MEC_fn_xGetSlide non nul) */
-#define MEC_C_ulEndFlagMatrixChanged 0x01000000u    /* matrice de l'acteur réécrite cette image */
+#define MEC_C_ulEndFlagSlide 0x00020000u            /* le sol fait glisser (MEC_fn_xGetSlide non nul)
+                                                     * EN: the ground causes sliding (MEC_fn_xGetSlide non-zero) */
+#define MEC_C_ulEndFlagMatrixChanged 0x01000000u    /* matrice de l'acteur réécrite cette image
+                                                     * EN: actor's matrix rewritten this frame */
 #define MEC_C_ulEndFlagBit27 0x08000000u
-/* compte rendu */
+/* compte rendu | EN: report */
 #define MEC_C_ulSurfaceStateCharacter 0x00000080u
-#define MEC_C_ulSurfaceStateWasCharacter 0x00010000u /* état courant d'une image où l'acteur touchait un perso */
+#define MEC_C_ulSurfaceStateWasCharacter 0x00010000u /* état courant d'une image où l'acteur touchait un perso
+                                                      * EN: current state of a frame in which the actor was touching
+                                                      * a character */
 #define MEC_C_ulCustomBitRefreshHierarchy 0x00000002u
 #define MEC_C_ulCollideStateGroundBit 0x00000001u
-#define MEC_C_lImposeRotationFromFlags (-1)         /* MEC_fn_vPlatformUpdate : lire ulFlags au moment du choix */
+#define MEC_C_lImposeRotationFromFlags (-1)         /* MEC_fn_vPlatformUpdate : lire ulFlags au moment du choix
+                                                     * EN: MEC_fn_vPlatformUpdate: read ulFlags at the moment of the
+                                                     * choice */
 #define MEC_C_lBackFaceCounterMax 10
 #define MEC_C_ucFrequencyEveryFrame 1
 
@@ -65,13 +91,13 @@ void MEC_fn_vSwimObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject
 
 #define MEC_M_Translation(p_stT) ((p_stT)->stTransformMatrix.stCol_3)
 
-/* |x| par le bit de signe */
+/* |x| par le bit de signe | EN: |x| via the sign bit */
 static inline MTH_tdxReal MEC_M_xAbsBits(MTH_tdxReal x)
 {
     return R3_BitsFloat(R3_FloatBits(x) & 0x7FFFFFFFu);
 }
 
-/* Copie mot à mot d'un vecteur */
+/* Copie mot à mot d'un vecteur | EN: Word-by-word copy of a vector */
 static void MEC_fn_vCopyWords(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc)
 {
     R3_CopyWord(&p_stDst->xX, &p_stSrc->xX);
@@ -79,7 +105,8 @@ static void MEC_fn_vCopyWords(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stS
     R3_CopyWord(&p_stDst->xZ, &p_stSrc->xZ);
 }
 
-/* Collision de base, en lNb sous-pas (MEC_fn_vSlowMode … MEC_fn_vNormalMode) */
+/* Collision de base, en lNb sous-pas (MEC_fn_vSlowMode … MEC_fn_vNormalMode)
+ * EN: Basic collision, in lNb substeps (MEC_fn_vSlowMode … MEC_fn_vNormalMode) */
 static void MEC_fn_vBaseCollisionSteps(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT)
 {
     ubiS32 lNb, i;
@@ -94,7 +121,9 @@ static void MEC_fn_vBaseCollisionSteps(DNM_stDynamics *p_stDyn, HIE_tdstSuperObj
     MEC_fn_vNormalMode(p_stDyn, lNb);
 }
 
-/* Si la collision est calculée moins d'une image sur deux, la translation de collision est la position courante */
+/* Si la collision est calculée moins d'une image sur deux, la translation de collision est la position courante
+ * EN: If collision is computed less than one frame out of two, the collision translation is the current
+ * position */
 static void MEC_fn_vKeepCollisionTranslation(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO)
 {
     if (fn_ucCollSetGetCollComputeFrequencySO(hSO) > MEC_C_ucFrequencyEveryFrame)
@@ -103,7 +132,9 @@ static void MEC_fn_vKeepCollisionTranslation(DNM_stDynamics *p_stDyn, HIE_tdstSu
 }
 
 /* Gestion des obstacles selon le mode : plafond « Gi », escalade (arrêt sous la vitesse limite), sol (sous-pas),
- * nage, collision de base */
+ * nage, collision de base
+ * EN: Obstacle handling according to mode: "Gi" ceiling, climbing (stop below the limit speed), ground
+ * (substeps), swimming, basic collision */
 static void MEC_fn_vObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT)
 {
     ubiU32 ulFlags = p_stDyn->ulFlags;
@@ -118,7 +149,7 @@ static void MEC_fn_vObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObj
         if ((MTH_tdxReal)sqrt(p_stSpeed->xZ * p_stSpeed->xZ + (p_stSpeed->xX * p_stSpeed->xX
                                                                 + p_stSpeed->xY * p_stSpeed->xY))
             < MEC_g_xClimbSpeedLimit) {
-            /* trop lent : l'acteur reste sur place */
+            /* trop lent : l'acteur reste sur place | EN: too slow: the actor stays in place */
             if (p_stCur->eType == MAT_C_ucIdentityMatrix)
                 p_stCur->eType = MAT_C_ucTranslation;
             MEC_fn_vCopyWords((MTH3D_tdstVector *)&MEC_M_Translation(p_stCur),
@@ -150,7 +181,12 @@ static void MEC_fn_vObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObj
 /* Matrice de l'acteur déplacée : hiérarchie rafraîchie ; une plate-forme met à jour les acteurs qu'elle porte
  * (avec l'inverse de la matrice de départ si la rotation est imposée — lImposeRotation, ou ulFlags lu après le
  * rafraîchissement —, sinon l'inverse de la matrice de
- * référence, calculé au besoin) ; un objet au bit personnalisé 0x2 rafraîchit seulement sa hiérarchie */
+ * référence, calculé au besoin) ; un objet au bit personnalisé 0x2 rafraîchit seulement sa hiérarchie
+ * EN: Actor's matrix moved: hierarchy refreshed; a platform updates the actors it carries
+ * (with the inverse of the starting matrix if the rotation is imposed — lImposeRotation, or ulFlags read
+ * after
+ * the refresh —, otherwise the inverse of the reference matrix, computed if needed); an object with custom
+ * bit 0x2 only refreshes its hierarchy */
 static void MEC_fn_vPlatformUpdate(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, ubiS32 lImposeRotation,
                                    MAT_tdstTransformation *p_stStart, MAT_tdstTransformation *p_stRef,
                                    MAT_tdstTransformation *p_stInvRef)
@@ -182,7 +218,9 @@ static void MEC_fn_vPlatformUpdate(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject 
 }
 
 /* Vitesses de l'image (passe unique) : déplacement de l'animation, vitesses proposées, courant, inertie,
- * gravité, vitesses imposées et ajoutées, rotation imposée, limite de vitesse ; puis translation d'inertie */
+ * gravité, vitesses imposées et ajoutées, rotation imposée, limite de vitesse ; puis translation d'inertie
+ * EN: Speeds of the frame (single pass): animation movement, proposed speeds, current, inertia,
+ * gravity, imposed and added speeds, imposed rotation, speed limit; then inertia translation */
 static void MEC_fn_vComputeFrameSpeeds(DNM_stDynamics *p_stDyn, MTH_tdxReal xDT, MAT_tdstTransformation *p_stRef,
                                        MAT_tdstTransformation *p_stInvRef, MAT_tdstTransformation *p_stComplex2)
 {
@@ -207,7 +245,7 @@ static void MEC_fn_vComputeFrameSpeeds(DNM_stDynamics *p_stDyn, MTH_tdxReal xDT,
             if (p_stDyn->ulFlags & MEC_C_ulFlagGravity)
                 MEC_fn_vGravitySpeed(p_stDyn, xDT);
         } else if ((p_stDyn->ulFlags & MEC_C_ulFlagGravity) && !(p_stDyn->ulEndFlags & DNM_C_ulEndFlagNoGravity)) {
-            /* chute appliquée directement à la position */
+            /* chute appliquée directement à la position | EN: fall applied directly to the position */
             MTH_tdxReal xZ = MEC_M_Translation(&p_stDyn->m_stPreviousMatrix).xZ
                              + p_stDyn->m_stPreviousSpeed.xZ * xDT;
 
@@ -218,7 +256,7 @@ static void MEC_fn_vComputeFrameSpeeds(DNM_stDynamics *p_stDyn, MTH_tdxReal xDT,
         if (p_stDyn->ulFlags & MEC_C_ulFlagsImpose) {
             MEC_fn_vImposeSpeed(p_stDyn, xDT, p_stRef, p_stInvRef);
             if (MEC_g_bGravityAfterSpeeds != 0 && lPass != 0 && !(p_stDyn->ulEndFlags & DNM_C_ulEndFlagNoGravity)) {
-                /* jamais exécuté : une seule passe */
+                /* jamais exécuté : une seule passe | EN: never executed: a single pass */
                 MTH_tdxReal xZ = MEC_M_Translation(&p_stDyn->m_stPreviousMatrix).xZ
                                  + p_stDyn->m_stPreviousSpeed.xZ * xDT;
 
@@ -258,7 +296,9 @@ static void MEC_fn_vComputeFrameSpeeds(DNM_stDynamics *p_stDyn, MTH_tdxReal xDT,
 }
 
 /* Mécanique réduite (ulEndFlags 0x200) : déplacement = vitesse précédente, vitesses et rotation imposées,
- * collision de base ; matrice de l'acteur et plate-forme mises à jour */
+ * collision de base ; matrice de l'acteur et plate-forme mises à jour
+ * EN: Reduced mechanics (ulEndFlags 0x200): movement = previous speed, imposed speeds and rotation,
+ * basic collision; actor's matrix and platform updated */
 static void MEC_fn_vOnlyBaseMechanics(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT,
                                       MAT_tdstTransformation *p_stGlobal, MAT_tdstTransformation *p_stStart,
                                       MAT_tdstTransformation *p_stRef, MAT_tdstTransformation *p_stInvRef)
@@ -301,7 +341,8 @@ static void MEC_fn_vOnlyBaseMechanics(DNM_stDynamics *p_stDyn, HIE_tdstSuperObje
     MEC_fn_vFillCollisionReport(p_stDyn);
 }
 
-/* Début de l'image : matrices reprises de l'acteur (courante, précédente, de plate-forme), échelle, vitesse nulle */
+/* Début de l'image : matrices reprises de l'acteur (courante, précédente, de plate-forme), échelle, vitesse nulle
+ * EN: Start of frame: matrices taken from the actor (current, previous, platform), scale, zero speed */
 static void MEC_fn_vResetFromActor(DNM_stDynamics *p_stDyn, MAT_tdstTransformation *p_stGlobal,
                                    MAT_tdstTransformation *p_stComplex2, MAT_tdstTransformation *p_stComplex1)
 {
@@ -331,7 +372,11 @@ static void MEC_fn_vResetFromActor(DNM_stDynamics *p_stDyn, MAT_tdstTransformati
 /* 0x14c500 — mécanique de base de l'acteur hSO pour une image de durée xDT. Rend p_stDyn.
  * Hors mécanique réduite : vitesses de l'image, déplacement, gestion des obstacles (si la collision est due cette
  * image, ou si l'acteur bouge, est sur une plate-forme ou force la collision), limite de position, plate-forme,
- * matrice de l'acteur, compte rendu (vitesse et position absolues), remise à zéro des demandes de l'image */
+ * matrice de l'acteur, compte rendu (vitesse et position absolues), remise à zéro des demandes de l'image
+ * EN: basic mechanics of actor hSO for a frame of duration xDT. Returns p_stDyn.
+ * Outside reduced mechanics: speeds of the frame, movement, obstacle handling (if collision is due this
+ * frame, or if the actor moves, is on a platform or forces collision), position limit, platform,
+ * actor's matrix, report (absolute speed and position), reset of the frame's requests */
 DNM_stDynamics *MEC_p_stDynamicsBaseMechanics(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO,
                                               DNM_tdstParsingDatas *p_stParsing, void *p_vUnused, MTH_tdxReal xDT)
 {
@@ -340,10 +385,13 @@ DNM_stDynamics *MEC_p_stDynamicsBaseMechanics(DNM_stDynamics *p_stDyn, HIE_tdstS
     MAT_tdstTransformation *p_stComplex2 = NULL;
     MAT_tdstTransformation *p_stComplex1 = NULL;
     MAT_tdstTransformation *p_stGlobal;
-    MAT_tdstTransformation stStart;            /* matrice précédente au début de l'image */
+    MAT_tdstTransformation stStart;            /* matrice précédente au début de l'image
+                                                * EN: previous matrix at the start of the frame */
     MAT_tdstTransformation stSavedComplex2;
-    MAT_tdstTransformation stRef;              /* repère des vitesses locales (précédente, rotation imposée) */
-    MAT_tdstTransformation stInvRef;           /* son inverse, calculé à la demande */
+    MAT_tdstTransformation stRef;              /* repère des vitesses locales (précédente, rotation imposée)
+                                                * EN: frame of the local speeds (previous, imposed rotation) */
+    MAT_tdstTransformation stInvRef;           /* son inverse, calculé à la demande
+                                                * EN: its inverse, computed on demand */
     DNM_tdstReport *p_stReport = NULL;
     MTH3D_tdstVector stLimitPosition;
     MTH3D_tdstVector stTranslation;
@@ -427,7 +475,7 @@ DNM_stDynamics *MEC_p_stDynamicsBaseMechanics(DNM_stDynamics *p_stDyn, HIE_tdstS
     if (p_stDyn->ulFlags & MEC_C_ulFlagTilt)
         MEC_fn_vAddTiltSpeed(p_stDyn, xDT);
 
-    /* gestion des obstacles */
+    /* gestion des obstacles | EN: obstacle handling */
     bNeedCollide = MEC_fn_bDynamicsNeedCollide(p_stDyn);
     if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform)
         bOnPlatform = (p_stDyn->m_hPlatform != NULL) ? 1 : 0;
@@ -488,9 +536,11 @@ DNM_stDynamics *MEC_p_stDynamicsBaseMechanics(DNM_stDynamics *p_stDyn, HIE_tdstS
     MEC_fn_vFillCollisionReport(p_stDyn);
     if (p_stDyn->ulEndFlags & DNM_C_ulEndFlagReportCharacter)
         p_stReport->m_ulPrevSurfaceState = p_stReport->m_ulCurrSurfaceState; /* p_stReport du début (sic : NULL si
-                                                                                 le bit a été posé entre-temps) */
+                                                                                 le bit a été posé entre-temps)
+                                                                                 EN: p_stReport from the start (sic: NULL if
+                                                                                 the bit was set in the meantime) */
 
-    /* demandes de l'image remises à zéro */
+    /* demandes de l'image remises à zéro | EN: requests of the frame reset */
     p_stDyn->m_ucNbFrame = 1;
     p_stDyn->m_stImposeSpeed.xX = MEC_C_xZero;
     p_stDyn->m_stImposeSpeed.xY = MEC_C_xZero;
@@ -533,28 +583,41 @@ DNM_stDynamics *MEC_p_stDynamicsBaseMechanics(DNM_stDynamics *p_stDyn, HIE_tdstS
     return p_stDyn;
 }
 
-/* ==== Gestion des obstacles au sol (MEC_fn_vGroundObstacleManagement) ==================================== */
+/* ==== Gestion des obstacles au sol (MEC_fn_vGroundObstacleManagement) ====================================
+ * EN: ==== Ground obstacle handling (MEC_fn_vGroundObstacleManagement) ======================================= */
 
-#define MEC_C_ulEndFlagCollisionPending 0x00000010u /* gestion de base en cours (voir mec.c) */
+#define MEC_C_ulEndFlagCollisionPending 0x00000010u /* gestion de base en cours (voir mec.c)
+                                                     * EN: basic handling in progress (see mec.c) */
 #define MEC_C_ulEndFlagCollideObstacle 0x00010000u
-#define MEC_C_ulEndFlagFallOnEdge 0x00000040u       /* (DNM_C_ulEndFlagFalling de mec.c) */
-#define MEC_C_ulEndFlagKeepHorizontalMove 0x00200000u /* sans sol ni mur : le déplacement projeté est gardé */
-#define MEC_C_ulEndFlagLanding 0x00800000u          /* l'acteur vient de prendre pied (supposé) */
-#define MEC_C_ulEndFlagGroundCollided 0x02000000u   /* collision traitée par la gestion au sol (supposé) */
-#define MEC_C_ulSurfaceStateOnGround 0x00000004u    /* m_ulPrevSurfaceState : déjà au sol (supposé) */
+#define MEC_C_ulEndFlagFallOnEdge 0x00000040u       /* (DNM_C_ulEndFlagFalling de mec.c)
+                                                     * EN: (DNM_C_ulEndFlagFalling of mec.c) */
+#define MEC_C_ulEndFlagKeepHorizontalMove 0x00200000u /* sans sol ni mur : le déplacement projeté est gardé
+                                                       * EN: without ground or wall: the projected movement is kept */
+#define MEC_C_ulEndFlagLanding 0x00800000u          /* l'acteur vient de prendre pied (supposé)
+                                                     * EN: the actor has just landed on its feet (assumed) */
+#define MEC_C_ulEndFlagGroundCollided 0x02000000u   /* collision traitée par la gestion au sol (supposé)
+                                                     * EN: collision processed by the ground handling (assumed) */
+#define MEC_C_ulSurfaceStateOnGround 0x00000004u    /* m_ulPrevSurfaceState : déjà au sol (supposé)
+                                                     * EN: m_ulPrevSurfaceState: already on the ground (assumed) */
 #define MEC_C_ulObsFlagActor 0x00000002u
-#define MEC_C_ulCustomBitCarryActor 0x04000000u     /* père porteur : un plafond acteur est ignoré (supposé) */
-#define MEC_C_lMaxGroundRecursion 3                 /* au-delà, la position de départ est gardée */
-#define MEC_C_lMaxObstacles 75                      /* taille de la table des obstacles */
+#define MEC_C_ulCustomBitCarryActor 0x04000000u     /* père porteur : un plafond acteur est ignoré (supposé)
+                                                     * EN: carrying parent: an actor ceiling is ignored (assumed) */
+#define MEC_C_lMaxGroundRecursion 3                 /* au-delà, la position de départ est gardée
+                                                     * EN: beyond this, the starting position is kept */
+#define MEC_C_lMaxObstacles 75                      /* taille de la table des obstacles
+                                                     * EN: size of the obstacle array */
 #define MEC_C_xGroundEpsilon 0.0010000000474974513f
-#define MEC_C_xBigMove 0.699999988079071f           /* déplacement « important » (0,7) */
+#define MEC_C_xBigMove 0.699999988079071f           /* déplacement « important » (0,7)
+                                                     * EN: "significant" movement (0.7) */
 #define MEC_C_xTinyMove 1.000000013351432e-10f
-#define MEC_C_xGroundMinStep 0.3499999940395355f    /* écart minimal au sol (0,35) */
-#define MEC_C_xFarDistance 3.4028220466166163e+38f  /* distance de départ pour le mur le plus proche */
+#define MEC_C_xGroundMinStep 0.3499999940395355f    /* écart minimal au sol (0,35)
+                                                     * EN: minimum distance to the ground (0.35) */
+#define MEC_C_xFarDistance 3.4028220466166163e+38f  /* distance de départ pour le mur le plus proche
+                                                     * EN: initial distance for the closest wall */
 
 extern DNM_stMecObstacle *CAM_g_d_stCollisionObstacles;
 
-/* |v| < ε sur les trois composantes (par le bit de signe) */
+/* |v| < ε sur les trois composantes (par le bit de signe) | EN: |v| < ε on the three components (by the sign bit) */
 static ACP_tdxBool MEC_fn_bNearlyNullVector(MTH3D_tdstVector *p_stV)
 {
     ubiU8 bXY = 0, bXYZ = 0;
@@ -566,7 +629,8 @@ static ACP_tdxBool MEC_fn_bNearlyNullVector(MTH3D_tdstVector *p_stV)
     return bXYZ;
 }
 
-/* Identité devenue translation, translation = p_stV (mots), W = 1 */
+/* Identité devenue translation, translation = p_stV (mots), W = 1
+ * EN: Identity turned into translation, translation = p_stV (words), W = 1 */
 static void MEC_fn_vSetTranslationWords(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stV)
 {
     if (p_stT->eType == MAT_C_ucIdentityMatrix)
@@ -575,7 +639,7 @@ static void MEC_fn_vSetTranslationWords(MAT_tdstTransformation *p_stT, MTH3D_tds
     MEC_M_Translation(p_stT).xW = MEC_C_xOne;
 }
 
-/* p_stOut = translation de p_stT + p_stV */
+/* p_stOut = translation de p_stT + p_stV | EN: p_stOut = translation of p_stT + p_stV */
 static void MEC_fn_vTranslationPlus(MTH3D_tdstVector *p_stOut, MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stV)
 {
     p_stOut->xY = MEC_M_Translation(p_stT).xY + p_stV->xY;
@@ -583,7 +647,10 @@ static void MEC_fn_vTranslationPlus(MTH3D_tdstVector *p_stOut, MAT_tdstTransform
     p_stOut->xX = MEC_M_Translation(p_stT).xX + p_stV->xX;
 }
 
-/* Collision entre p_stA et p_stB, faces arrière et obstacles sans translation écartés ; rend vrai s'il y en a */
+/* Collision entre p_stA et p_stB, faces arrière et obstacles sans translation écartés ; rend vrai s'il y en a
+ * EN: Collision between p_stA and p_stB, back faces and obstacles without translation discarded; returns true
+ * if
+ * there are any */
 static ACP_tdxBool MEC_fn_bGroundCollide(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MAT_tdstTransformation *p_stA,
                                          MAT_tdstTransformation *p_stB, ubiS32 *p_lNbObs)
 {
@@ -594,7 +661,8 @@ static ACP_tdxBool MEC_fn_bGroundCollide(DNM_stDynamics *p_stDyn, HIE_tdstSuperO
     return 1;
 }
 
-/* Sur place : collision du point de départ avec lui-même ; s'il y a des obstacles, le départ est dégagé */
+/* Sur place : collision du point de départ avec lui-même ; s'il y a des obstacles, le départ est dégagé
+ * EN: In place: collision of the start point with itself; if there are obstacles, the start is cleared out */
 static void MEC_fn_vGroundFreeStart(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MAT_tdstTransformation *p_stFrom,
                                     MTH3D_tdstVector *p_stAdjust)
 {
@@ -606,7 +674,8 @@ static void MEC_fn_vGroundFreeStart(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject
     }
 }
 
-/* Obstacle acteur dont le père (non principal) porte le bit 0x04000000 */
+/* Obstacle acteur dont le père (non principal) porte le bit 0x04000000
+ * EN: Actor obstacle whose parent (non-main) carries bit 0x04000000 */
 static ACP_tdxBool MEC_fn_bCarriedActorObstacle(DNM_stMecObstacle *p_stObs, DNM_stMecObstacle *p_stCharGround)
 {
     HIE_tdstSuperObject *hActor;
@@ -621,7 +690,10 @@ static ACP_tdxBool MEC_fn_bCarriedActorObstacle(DNM_stMecObstacle *p_stObs, DNM_
 }
 
 /* Ni sol ni mur : l'acteur tombe. Grand déplacement vers le bas selon la normale : la cible pressée contre le sol
- * est gardée ; déplacement projeté gardé si demandé ; au-delà du premier appel, la position de départ */
+ * est gardée ; déplacement projeté gardé si demandé ; au-delà du premier appel, la position de départ
+ * EN: Neither ground nor wall: the actor falls. Large downward movement along the normal: the target pressed
+ * against the ground is kept; projected movement kept if asked; beyond the first call, the starting
+ * position */
 static void MEC_fn_vGroundNoSupport(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stNormalPart,
                                     MAT_tdstTransformation *p_stTarget, MAT_tdstTransformation *p_stFrom,
                                     MTH3D_tdstVector *p_stProj, MTH_tdxReal xDT)
@@ -651,7 +723,9 @@ static void MEC_fn_vGroundNoSupport(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p
 }
 
 /* Après le glissement le long d'un mur : s'il reste un déplacement, on recommence ; sinon la position courante
- * reprend p_stPos */
+ * reprend p_stPos
+ * EN: After sliding along a wall: if some movement remains, start over; otherwise the current position
+ * takes back p_stPos */
 static void MEC_fn_vGroundAfterWall(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stOut,
                                     MTH3D_tdstVector *p_stPos, MTH_tdxReal xDT)
 {
@@ -662,7 +736,12 @@ static void MEC_fn_vGroundAfterWall(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject
 }
 
 /* Sol et acteur porté par le sol (premier appel) : l'acteur suit la translation de l'obstacle acteur (moins sa
- * composante selon la normale du sol, à 1 mm près), dégagé des obstacles ; puis on recommence s'il bougeait */
+ * composante selon la normale du sol, à 1 mm près), dégagé des obstacles ; puis on recommence s'il bougeait
+ * EN: Ground and actor carried by the ground (first call): the actor follows the translation of the actor
+ * obstacle
+ * (minus its component along the ground normal, within 1 mm), cleared of the obstacles; then start over if
+ * it
+ * was moving */
 static void MEC_fn_vGroundOnActor(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MAT_tdstTransformation *p_stFrom,
                                   DNM_stMecObstacle *p_stGround, MTH3D_tdstVector *p_stMove, MTH3D_tdstVector *p_stAdjust,
                                   MTH_tdxReal xDT)
@@ -709,7 +788,9 @@ static void MEC_fn_vGroundOnActor(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *
 }
 
 /* Sol et mur : glissement le long du mur à partir du point de départ ; sur une plate-forme, dégagement des
- * obstacles (plafonds acteurs portés écartés) */
+ * obstacles (plafonds acteurs portés écartés)
+ * EN: Ground and wall: slide along the wall from the start point; on a platform, clearing of the
+ * obstacles (carried actor ceilings discarded) */
 static void MEC_fn_vGroundAndWall(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MAT_tdstTransformation *p_stFrom,
                                   DNM_stMecObstacle *p_stGround, DNM_stMecObstacle *p_stWall,
                                   DNM_stMecObstacle *p_stCharGround, MTH3D_tdstVector *p_stMove,
@@ -747,7 +828,10 @@ static void MEC_fn_vGroundAndWall(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *
 }
 
 /* Mur sans sol : ajustements sur les obstacles de la descente et sur ceux du déplacement horizontal (ce dernier
- * retiré du premier s'il le contient en partie), puis glissement le long du mur */
+ * retiré du premier s'il le contient en partie), puis glissement le long du mur
+ * EN: Wall without ground: adjustments on the obstacles of the descent and on those of the horizontal movement
+ * (the
+ * latter removed from the former if it contains part of it), then slide along the wall */
 static void MEC_fn_vWallWithoutGround(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MAT_tdstTransformation *p_stFrom,
                                       MAT_tdstTransformation *p_stTarget, DNM_stMecObstacle *p_stWall,
                                       MTH3D_tdstVector *p_stNormal, MTH3D_tdstVector *p_stMove,
@@ -801,7 +885,10 @@ static void MEC_fn_vWallWithoutGround(DNM_stDynamics *p_stDyn, HIE_tdstSuperObje
 }
 
 /* Sol seul : l'acteur suit le sol (cible pressée + translation du sol) ; le départ en est déduit (moins le
- * déplacement projeté). Premier appel, compte rendu, l'acteur n'était pas au sol : il prend pied */
+ * déplacement projeté). Premier appel, compte rendu, l'acteur n'était pas au sol : il prend pied
+ * EN: Ground only: the actor follows the ground (pressed target + ground translation); the start is deduced
+ * from it
+ * (minus the projected movement). First call, report, the actor was not on the ground: it lands on its feet */
 static void MEC_fn_vFollowGround(DNM_stDynamics *p_stDyn, MAT_tdstTransformation *p_stFrom,
                                  MAT_tdstTransformation *p_stTarget, DNM_stMecObstacle *p_stGround,
                                  MTH3D_tdstVector *p_stProj, MTH_tdxReal xDT)
@@ -828,14 +915,25 @@ static void MEC_fn_vFollowGround(DNM_stDynamics *p_stDyn, MAT_tdstTransformation
  * projeté sur le plan du sol (normale du sol du compte rendu, à défaut Z) ; deux collisions : déplacement projeté
  * horizontal (seuls les murs gardés), puis descente d'une position relevée (pente × déplacement, au moins 0,35)
  * vers une position pressée contre le sol. Selon le sol retenu (MEC_fn_pSelectGround) et le mur le plus proche :
- * suivre le sol, glisser le long du mur, suivre un acteur porteur, ou tomber */
+ * suivre le sol, glisser le long du mur, suivre un acteur porteur, ou tomber
+ *
+ * EN: obstacle handling of an actor on the ground (recursive call as long as some movement remains; beyond
+ * 3 calls, counter MEC_g_lWallSlideMode, the starting position is kept). The frame's movement is
+ * projected onto the ground plane (ground normal of the report, failing that Z); two collisions: horizontal
+ * projected movement (only walls kept), then descent from a raised position (slope × movement, at least
+ * 0.35)
+ * to a position pressed against the ground. According to the retained ground (MEC_fn_pSelectGround) and the
+ * closest wall: follow the ground, slide along the wall, follow a carrying actor, or fall */
 void MEC_fn_vGroundObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT)
 {
     MAT_tdstTransformation *p_stCur = &p_stDyn->m_stCurrentMatrix;
     MAT_tdstTransformation *p_stFrom;
-    MAT_tdstTransformation stFromCollision;     /* départ à la translation de collision */
-    MAT_tdstTransformation stTarget;            /* cible : départ + déplacement projeté, pressée contre le sol */
-    MAT_tdstTransformation stRaised;            /* départ + déplacement projeté, relevé */
+    MAT_tdstTransformation stFromCollision;     /* départ à la translation de collision
+                                                 * EN: start at the collision translation */
+    MAT_tdstTransformation stTarget;            /* cible : départ + déplacement projeté, pressée contre le sol
+                                                 * EN: target: start + projected movement, pressed against the ground */
+    MAT_tdstTransformation stRaised;            /* départ + déplacement projeté, relevé
+                                                 * EN: start + projected movement, raised */
     MTH3D_tdstVector stUp = { MEC_C_xZero, MEC_C_xZero, MEC_C_xOne };
     MTH3D_tdstVector stAdjust = { MEC_C_xZero, MEC_C_xZero, MEC_C_xZero };
     MTH3D_tdstVector stMove, stProj, stNormalPart, stDirection, stPos, stV;
@@ -878,7 +976,8 @@ void MEC_fn_vGroundObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObje
         return;
     }
 
-    /* normale du sol du compte rendu (sauf pendant une gestion de base, ou si elle est nulle), à défaut Z */
+    /* normale du sol du compte rendu (sauf pendant une gestion de base, ou si elle est nulle), à défaut Z
+     * EN: ground normal of the report (except during a basic handling, or if it is zero), failing that Z */
     p_stNormal = &stUp;
     if (p_stReportGround != NULL && !(p_stDyn->ulEndFlags & MEC_C_ulEndFlagCollisionPending)) {
         p_stNormal = &p_stReportGround->m_stNorm;
@@ -905,7 +1004,8 @@ void MEC_fn_vGroundObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObje
         MEC_g_ucUnknown1ef1b8 = 1;
     }
 
-    /* direction du déplacement pour les marches : relative à la plate-forme si l'acteur en a une */
+    /* direction du déplacement pour les marches : relative à la plate-forme si l'acteur en a une
+     * EN: movement direction for steps: relative to the platform if the actor has one */
     if ((p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform) && p_stDyn->m_hPlatform != NULL) {
         MAT_tdstTransformation *p_stPlat = &p_stDyn->m_stComplexMatrix1;
         MTH_tdxReal xDot2;
@@ -925,7 +1025,8 @@ void MEC_fn_vGroundObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObje
         MEC_fn_vCopyWords(&stDirection, &stProj);
     }
 
-    /* déplacement projeté négligeable mais composante selon la normale : gestion de base */
+    /* déplacement projeté négligeable mais composante selon la normale : gestion de base
+     * EN: projected movement negligible but component along the normal: basic handling */
     if (xLen < MEC_C_xTinyMove
         && (MTH_tdxReal)sqrt(stNormalPart.xZ * stNormalPart.xZ
                              + (stNormalPart.xX * stNormalPart.xX + stNormalPart.xY * stNormalPart.xY))
@@ -941,7 +1042,9 @@ void MEC_fn_vGroundObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObje
     }
 
     /* cible pressée contre le sol : départ + déplacement projeté, descendu de pente × longueur (au moins 0,35 ;
-     * pendant une gestion de base, au plus la chute de l'image) */
+     * pendant une gestion de base, au plus la chute de l'image)
+     * EN: target pressed against the ground: start + projected movement, lowered by slope × length (at least 0.35;
+     * during a basic handling, at most the frame's fall) */
     xDown = xMinusSlope * xLen;
     if (xDown > -MEC_C_xGroundMinStep)
         xDown = -MEC_C_xGroundMinStep;
@@ -960,7 +1063,8 @@ void MEC_fn_vGroundObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObje
     stV.xZ = xDown * p_stNormal->xZ;
     MAT_fn_vTranslate(&stTarget, &stV);
 
-    /* déplacement projeté horizontal : seuls les murs comptent */
+    /* déplacement projeté horizontal : seuls les murs comptent
+     * EN: horizontal projected movement: only the walls count */
     lNbHoriz = 0;
     MEC_fn_vTranslationPlus(&stPos, p_stFrom, &stProj);
     MAT_fn_vSetTranslation(&stRaised, &stPos);
@@ -973,7 +1077,8 @@ void MEC_fn_vGroundObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObje
         MEC_fn_vReportCollision(p_stDyn, hSO, lNbHoriz, CAM_g_d_stCollisionObstacles, lNbHoriz);
     }
 
-    /* descente de la position relevée vers la cible (obstacles rangés après ceux du déplacement horizontal) */
+    /* descente de la position relevée vers la cible (obstacles rangés après ceux du déplacement horizontal)
+     * EN: descent from the raised position to the target (obstacles stored after those of the horizontal movement) */
     xStep = xSlope * xLen;
     if (xStep < MEC_C_xGroundMinStep)
         xStep = MEC_C_xGroundMinStep;
@@ -992,7 +1097,7 @@ void MEC_fn_vGroundObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObje
         return;
     }
 
-    /* sol retenu, marche, arêtes, obstacles écartés */
+    /* sol retenu, marche, arêtes, obstacles écartés | EN: retained ground, step, edges, discarded obstacles */
     p_stGround = MEC_fn_pSelectGround(p_stDyn, lNbObs - lNbHoriz, &CAM_g_d_stCollisionObstacles[lNbHoriz], &stProj,
                                       &bFirst);
     if (p_stGround != NULL)
@@ -1012,11 +1117,14 @@ void MEC_fn_vGroundObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObje
         for (i = 0; i < lNbHoriz; i++) {
             p_stObs = &CAM_g_d_stCollisionObstacles[i];
             if (p_stObs->m_xType != DNM_C_xObsDeleted && p_stObs->m_xRate < MEC_C_xZero)
-                MEC_fn_bGroundNormal(p_stDyn, &p_stObs->m_stNorm); /* résultat non utilisé */
+                MEC_fn_bGroundNormal(p_stDyn, &p_stObs->m_stNorm); /* résultat non utilisé | EN: result not used */
         }
     }
     /* mur le plus proche (distance horizontale du contact au départ ; à défaut, premier obstacle ni sol ni mur) ;
-     * acteur porté (plafond acteur écarté au premier appel) */
+     * acteur porté (plafond acteur écarté au premier appel)
+     * EN: closest wall (horizontal distance from the contact to the start; failing that, first obstacle neither
+     * ground
+     * nor wall); carried actor (actor ceiling discarded on the first call) */
     for (j = 0; j < lNbObs; j++) {
         p_stObs = &CAM_g_d_stCollisionObstacles[j];
         if (p_stObs->m_xType == DNM_C_xObsDeleted)
@@ -1081,22 +1189,39 @@ void MEC_fn_vGroundObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObje
  * Vague 12 : nage (MEC_fn_vSwimObstacleManagement) et réponse de la collision de base
  * (MEC_fn_vCollideBaseMechanic). Les deux partagent la même réponse : vitesse = glissement × composante
  * tangentielle + rebond × déplacement réfléchi, sur la normale de l'obstacle (ou la moyenne des normales).
+ * =====================================================================================================
+ *
+ * EN: ===================================================================================================== *
+ * Wave 12: swimming (MEC_fn_vSwimObstacleManagement) and basic collision response
+ * (MEC_fn_vCollideBaseMechanic). Both share the same response: speed = slide × tangential
+ * component + rebound × reflected movement, on the obstacle's normal (or the average of the normals).
  * ===================================================================================================== */
 
-#define MEC_C_xSwimDepth 1.2000000476837158f        /* sous la surface de l'eau (MEC_g_xBackFaceHeight - 1,2) */
-#define MEC_C_xSwimFrontalCos -0.8659999966621399f  /* nage droit dans l'obstacle (cos 150°) : arrêt */
-#define MEC_C_xSwimBackCos -0.41999998688697815f    /* obstacle franchement opposé au déplacement (supposé) */
+#define MEC_C_xSwimDepth 1.2000000476837158f        /* sous la surface de l'eau (MEC_g_xBackFaceHeight - 1,2)
+                                                     * EN: below the water surface (MEC_g_xBackFaceHeight - 1.2) */
+#define MEC_C_xSwimFrontalCos -0.8659999966621399f  /* nage droit dans l'obstacle (cos 150°) : arrêt
+                                                     * EN: swims straight into the obstacle (cos 150°): stop */
+#define MEC_C_xSwimBackCos -0.41999998688697815f    /* obstacle franchement opposé au déplacement (supposé)
+                                                     * EN: obstacle clearly opposed to the movement (assumed) */
 #define MEC_C_xMinusOne -1.0f
-#define MEC_C_ulCollideStateWater 0x00000040u       /* MEC_g_stCollideState : l'acteur touche une eau */
-#define MEC_C_ulEndFlagKeepEdges 0x00400000u        /* transmis à MEC_fn_bCollision (DNM_C_ulEndFlagKeepEdges) */
+#define MEC_C_ulCollideStateWater 0x00000040u       /* MEC_g_stCollideState : l'acteur touche une eau
+                                                     * EN: MEC_g_stCollideState: the actor touches a water */
+#define MEC_C_ulEndFlagKeepEdges 0x00400000u        /* transmis à MEC_fn_bCollision (DNM_C_ulEndFlagKeepEdges)
+                                                     * EN: passed to MEC_fn_bCollision (DNM_C_ulEndFlagKeepEdges) */
 #define MEC_C_ulFlagWallKeepFall 0x00000100u        /* ulFlags : contre un mur, la vitesse garde la chute de
-                                                       l'image (supposé) */
+                                                       l'image (supposé)
+                                                       EN: ulFlags: against a wall, the speed keeps the fall of
+                                                       the frame (assumed) */
 #define GMT_C_xIdWater 0x4000                       /* même bit que GMT_C_xIdBackFaceKept de mec.c : surface
-                                                       d'eau quand les deux matériaux le portent (supposé) */
+                                                       d'eau quand les deux matériaux le portent (supposé)
+                                                       EN: same bit as GMT_C_xIdBackFaceKept of mec.c: water
+                                                       surface when both materials carry it (assumed) */
 
 extern ubiS32 MEC_g_bWallSpeedAnyRatio;
 
-/* Le matériau de jeu a-t-il un matériau de collision portant le bit d'eau ? (faux si le matériau est invalide) */
+/* Le matériau de jeu a-t-il un matériau de collision portant le bit d'eau ? (faux si le matériau est invalide)
+ * EN: Does the game material have a collision material carrying the water bit? (false if the material is
+ * invalid) */
 static inline ACP_tdxBool MEC_M_bWaterMaterial(GMT_tdstGameMaterial *hGameMat)
 {
     GMT_tdstCollideMaterial *hCollideMat = hGameMat->hCollideMaterial;
@@ -1104,25 +1229,28 @@ static inline ACP_tdxBool MEC_M_bWaterMaterial(GMT_tdstGameMaterial *hGameMat)
     return hCollideMat != GMT_C_InvalidCollideMaterial && (hCollideMat->xIdentifier & GMT_C_xIdWater) == GMT_C_xIdWater;
 }
 
-/* Surface d'eau : matériau touché puis matériau de l'acteur portent le bit d'eau */
+/* Surface d'eau : matériau touché puis matériau de l'acteur portent le bit d'eau
+ * EN: Water surface: touched material then actor's material carry the water bit */
 static inline ACP_tdxBool MEC_M_bWaterObstacle(DNM_stMecObstacle *p_stObs)
 {
     return MEC_M_bWaterMaterial(p_stObs->m_hCollidedMaterial) && MEC_M_bWaterMaterial(p_stObs->m_hMyMaterial);
 }
 
-/* x vaut-il ±0 ? (test sur les bits) */
+/* x vaut-il ±0 ? (test sur les bits) | EN: is x ±0? (test on the bits) */
 static inline ACP_tdxBool MEC_M_bIsZeroBits(MTH_tdxReal x)
 {
     return (R3_FloatBits(x) & 0x7FFFFFFFu) == 0;
 }
 
-/* Obstacle de type 7 ou 8 (test sur 16 bits non signés, comme l'original) */
+/* Obstacle de type 7 ou 8 (test sur 16 bits non signés, comme l'original)
+ * EN: Obstacle of type 7 or 8 (test on unsigned 16 bits, like the original) */
 static inline ACP_tdxBool MEC_M_bIsType7Or8(ubiS16 xType)
 {
     return (ubiU16)(xType - DNM_C_xObsType7) <= 1;
 }
 
-/* Normale moyenne (normée) des obstacles gardés ; NULL si elle est nulle */
+/* Normale moyenne (normée) des obstacles gardés ; NULL si elle est nulle
+ * EN: Average normal (normalized) of the kept obstacles; NULL if it is zero */
 static MTH3D_tdstVector *MEC_fn_pAverageNormal(MTH3D_tdstVector *p_stAverage, ubiS32 *p_lNbObs,
                                                DNM_stMecObstacle *a_stObs)
 {
@@ -1148,7 +1276,11 @@ static MTH3D_tdstVector *MEC_fn_pAverageNormal(MTH3D_tdstVector *p_stAverage, ub
 
 /* Réponse à l'obstacle de normale p_stNormal : déplacement de l'image (*p_stMove, de longueur *p_xLen, direction
  * normée *p_stDir si elle n'est pas nulle) et vitesse *p_stSpeed = glissement × partie tangentielle + rebond ×
- * déplacement réfléchi */
+ * déplacement réfléchi
+ * EN: Response to the obstacle of normal p_stNormal: movement of the frame (*p_stMove, of length *p_xLen,
+ * normalized direction *p_stDir if it is not zero) and speed *p_stSpeed = slide × tangential part + rebound
+ * ×
+ * reflected movement */
 static void MEC_fn_vBounceSpeed(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stNormal, MTH_tdxReal xSlide,
                                 MTH_tdxReal xRebound, MTH3D_tdstVector *p_stMove, MTH_tdxReal *p_xLen,
                                 MTH3D_tdstVector *p_stDir, MTH3D_tdstVector *p_stSpeed)
@@ -1172,7 +1304,8 @@ static void MEC_fn_vBounceSpeed(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stN
     p_stSpeed->xX = xSlide * stTangent.xX + xRebound * stReflected.xX;
     p_stSpeed->xY = xSlide * stTangent.xY + xRebound * stReflected.xY;
     p_stSpeed->xZ = xSlide * stTangent.xZ + xRebound * stReflected.xZ;
-    /* l'original teste ici si la vitesse est presque nulle sans utiliser le résultat : seule la racine reste */
+    /* l'original teste ici si la vitesse est presque nulle sans utiliser le résultat : seule la racine reste
+     * EN: here the original tests whether the speed is nearly zero without using the result: only the root remains */
     sqrt(p_stSpeed->xZ * p_stSpeed->xZ + (p_stSpeed->xX * p_stSpeed->xX + p_stSpeed->xY * p_stSpeed->xY));
     if (!MEC_fn_bNearlyNullVector(p_stMove)) {
         xInv = MEC_C_xOne / *p_xLen;
@@ -1182,7 +1315,8 @@ static void MEC_fn_vBounceSpeed(DNM_stDynamics *p_stDyn, MTH3D_tdstVector *p_stN
     }
 }
 
-/* Vitesse rendue horizontale, de même longueur (près de la surface de l'eau) */
+/* Vitesse rendue horizontale, de même longueur (près de la surface de l'eau)
+ * EN: Speed made horizontal, of the same length (near the water surface) */
 static void MEC_fn_vHorizontalSpeed(MTH3D_tdstVector *p_stV)
 {
     MTH_tdxReal xLen, xInv;
@@ -1198,7 +1332,9 @@ static void MEC_fn_vHorizontalSpeed(MTH3D_tdstVector *p_stV)
 }
 
 /* Matrice précédente remplacée (si la collision n'est pas calculée à chaque image) par une copie dont la
- * translation est celle de collision */
+ * translation est celle de collision
+ * EN: Previous matrix replaced (if collision is not computed every frame) by a copy whose
+ * translation is the collision one */
 static MAT_tdstTransformation *MEC_fn_pCollisionFrom(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO,
                                                      MAT_tdstTransformation *p_stCopy)
 {
@@ -1211,7 +1347,10 @@ static MAT_tdstTransformation *MEC_fn_pCollisionFrom(DNM_stDynamics *p_stDyn, HI
 }
 
 /* Index de l'obstacle du compte rendu (et du calcul du dégagement) : le dernier du premier obstacle gardé, du sol
- * (s'il existe) et de la première eau (0 s'il n'y en a pas) */
+ * (s'il existe) et de la première eau (0 s'il n'y en a pas)
+ * EN: Index of the obstacle of the report (and of the clearing computation): the last of the first kept
+ * obstacle,
+ * the ground (if any) and the first water (0 if there is none) */
 static ubiS32 MEC_fn_lReportIndex(ubiS32 lFirst, DNM_stMecObstacle *p_stGround, ubiS32 lGround, ubiS32 lWater)
 {
     if (p_stGround != NULL && lGround > lFirst)
@@ -1228,7 +1367,18 @@ static ubiS32 MEC_fn_lReportIndex(ubiS32 lFirst, DNM_stMecObstacle *p_stGround, 
  * - sinon réponse glissement/rebond sur la normale du premier obstacle (moyenne des normales si tous sont de
  *   type 7 ou 8, et alors arrêt si l'acteur nage droit dessus) ; près de la surface, la position est ramenée
  *   sous celle-ci et la vitesse rendue horizontale. S'il n'y a aucun obstacle de type 7 ou 8, une seconde
- *   collision qui rencontre un obstacle (autre que l'eau) de normale différente annule le déplacement. */
+ *   collision qui rencontre un obstacle (autre que l'eau) de normale différente annule le déplacement.
+ *
+ * EN: obstacle handling of a swimming actor. Collision between the previous position and the current one:
+ * - none: under the surface of a recently seen water (MEC_g_lBackFaceCounter < 10), the actor is held
+ *   1.2 below the surface;
+ * - a ground out of the water: ground handling;
+ * - otherwise slide/rebound response on the normal of the first obstacle (average of the normals if all are
+ * of
+ *   type 7 or 8, and then stop if the actor swims straight at it); near the surface, the position is
+ * brought
+ *   back below it and the speed made horizontal. If there is no obstacle of type 7 or 8, a second
+ *   collision that meets an obstacle (other than water) with a different normal cancels the movement. */
 void MEC_fn_vSwimObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH_tdxReal xDT)
 {
     MAT_tdstTransformation *p_stCur = &p_stDyn->m_stCurrentMatrix;
@@ -1247,7 +1397,8 @@ void MEC_fn_vSwimObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject
     p_stPrev = MEC_fn_pCollisionFrom(p_stDyn, hSO, &stFromCollision);
     if (!MEC_fn_bCollision(&lNbObs, CAM_g_d_stCollisionObstacles, p_stDyn, hSO, p_stPrev, p_stCur,
                            (p_stDyn->ulEndFlags & MEC_C_ulEndFlagKeepEdges) ? 1 : 0)) {
-        /* aucun obstacle : maintenu sous la surface d'une eau vue récemment */
+        /* aucun obstacle : maintenu sous la surface d'une eau vue récemment
+         * EN: no obstacle: held below the surface of a recently seen water */
         p_stDyn->ulEndFlags &= ~MEC_C_ulEndFlagCollideObstacle;
         if (MEC_g_lBackFaceCounter < MEC_C_lBackFaceCounterMax) {
             xHeight = MEC_g_xBackFaceHeight - MEC_C_xSwimDepth;
@@ -1264,7 +1415,7 @@ void MEC_fn_vSwimObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject
     if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform)
         p_stPlatform = &p_stDyn->m_stComplexMatrix1;
 
-    /* un sol hors de l'eau : gestion au sol */
+    /* un sol hors de l'eau : gestion au sol | EN: a ground out of the water: ground handling */
     for (i = 0; i < lNbObs && p_stGround == NULL; i++) {
         p_stObs = &CAM_g_d_stCollisionObstacles[i];
         if (p_stObs->m_xType != DNM_C_xObsDeleted && MEC_fn_bGroundNormal(p_stDyn, &p_stObs->m_stNorm)) {
@@ -1278,7 +1429,7 @@ void MEC_fn_vSwimObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject
         return;
     }
 
-    /* premier obstacle gardé ; eau, types 7 et 8 */
+    /* premier obstacle gardé ; eau, types 7 et 8 | EN: first kept obstacle; water, types 7 and 8 */
     a_stObs = CAM_g_d_stCollisionObstacles;
     for (i = 0; i < lNbObs && p_stFirst == NULL; i++) {
         if (a_stObs[i].m_xType != DNM_C_xObsDeleted) {
@@ -1289,7 +1440,7 @@ void MEC_fn_vSwimObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject
     for (i = 0; i < lNbObs; i++) {
         p_stObs = &a_stObs[i];
         if (MEC_M_bWaterMaterial(p_stObs->m_hCollidedMaterial))
-            bWaterMaterial = 1;                 /* même pour un obstacle écarté */
+            bWaterMaterial = 1;                 /* même pour un obstacle écarté | EN: even for a discarded obstacle */
         if (p_stObs->m_xType == DNM_C_xObsDeleted)
             continue;
         if (MEC_M_bWaterObstacle(p_stObs) && lWaterIndex == 0)
@@ -1311,7 +1462,8 @@ void MEC_fn_vSwimObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject
     xRebound = MEC_fn_xGetRebound(p_stDyn, p_stFirst);
     MEC_fn_vBounceSpeed(p_stDyn, p_stNormal, xSlide, xRebound, &stMove, &xLen, &stDir, &stSpeed);
 
-    /* nage droit dans la paroi : la position précédente est gardée, la vitesse annulée */
+    /* nage droit dans la paroi : la position précédente est gardée, la vitesse annulée
+     * EN: swims straight into the side: the previous position is kept, the speed cancelled */
     if (bAllType78
         && R3_FMA(p_stNormal->xZ, stDir.xZ, R3_FMA(p_stNormal->xX, stDir.xX, p_stNormal->xY * stDir.xY))
                < MEC_C_xSwimFrontalCos) {
@@ -1323,7 +1475,9 @@ void MEC_fn_vSwimObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject
     }
 
     /* position dégagée des obstacles ; au-dessus de la surface d'une eau vue récemment, ramenée sous celle-ci
-     * (le long de l'obstacle s'il n'est pas l'eau) */
+     * (le long de l'obstacle s'il n'est pas l'eau)
+     * EN: position cleared of the obstacles; above the surface of a recently seen water, brought back below it
+     * (along the obstacle if it is not the water) */
     xRate = p_stFirst->m_xRate;
     MEC_fn_vComputeAdjustVector(&stAdjust, p_stDyn, lNbObs, CAM_g_d_stCollisionObstacles, lFirstIndex);
     stPos.xY = MEC_M_Translation(p_stCur).xY + stAdjust.xY;
@@ -1337,7 +1491,8 @@ void MEC_fn_vSwimObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject
             stV.xY = MEC_C_xZero;
             stV.xZ = xHeight - stPos.xZ;
             if (!MEC_M_bWaterObstacle(p_stFirst)) {
-                /* Z projeté sur le plan de l'obstacle, mis à l'échelle de la hauteur à rattraper */
+                /* Z projeté sur le plan de l'obstacle, mis à l'échelle de la hauteur à rattraper
+                 * EN: Z projected onto the obstacle plane, scaled to the height to make up */
                 MTH3D_tdstVector *p_stN = &p_stFirst->m_stNorm;
                 MTH3D_tdstVector stUp = { MEC_C_xZero, MEC_C_xZero, MEC_C_xOne };
                 MTH_tdxReal xDot, xNorm, xInv;
@@ -1367,7 +1522,8 @@ void MEC_fn_vSwimObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject
         }
     }
 
-    /* vitesse de la fin de l'image (après l'instant du choc), horizontale près de l'eau */
+    /* vitesse de la fin de l'image (après l'instant du choc), horizontale près de l'eau
+     * EN: speed of the end of the frame (after the impact instant), horizontal near the water */
     xFactor = (xRate < MEC_C_xZero) ? MEC_C_xZero : MEC_C_xOne - xRate;
     stV.xX = xFactor * stSpeed.xX;
     stV.xY = xFactor * stSpeed.xY;
@@ -1377,13 +1533,16 @@ void MEC_fn_vSwimObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject
     stNewPos.xX = stPos.xX + stV.xX;
     stNewPos.xY = stPos.xY + stV.xY;
     stNewPos.xZ = stPos.xZ + stV.xZ;
-    MEC_fn_vCopyWords(&stPos, (MTH3D_tdstVector *)&MEC_M_Translation(p_stPrev));   /* position précédente */
+    MEC_fn_vCopyWords(&stPos, (MTH3D_tdstVector *)&MEC_M_Translation(p_stPrev));   /* position précédente
+                                                                                    * EN: previous position */
     MEC_fn_vSetTranslationWords(p_stCur, &stNewPos);
     if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagPlatform)
         MEC_fn_vSetTranslationWords(p_stPlatform, (MTH3D_tdstVector *)&MEC_M_Translation(p_stPrev));
 
     /* aucun obstacle de type 7 ou 8 : un obstacle (autre que l'eau) de normale différente sur le nouveau trajet
-     * annule le déplacement */
+     * annule le déplacement
+     * EN: no obstacle of type 7 or 8: an obstacle (other than water) with a different normal on the new path
+     * cancels the movement */
     MEC_fn_vCopyWords(&stFirstNormal, &p_stFirst->m_stNorm);
     if (!bSomeType78 && MEC_fn_bCollision(&lNbObs, CAM_g_d_stCollisionObstacles, p_stDyn, hSO, p_stPrev, p_stCur, 0)) {
         for (i = 0; i < lNbObs; i++) {
@@ -1405,7 +1564,13 @@ void MEC_fn_vSwimObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject
 /* Premier appel de la collision de base : si l'acteur est porté par un acteur (obstacle acteur dont le père
  * porte le bit 0x04000000) et touche un obstacle acteur sur place, il suit la translation de cet obstacle
  * (dégagé des obstacles) en gardant son déplacement, puis la gestion de base recommence. Rend vrai si c'est le
- * cas (*p_lNbObs est réécrit par la collision, même sans obstacle) */
+ * cas (*p_lNbObs est réécrit par la collision, même sans obstacle)
+ * EN: First call of the basic collision: if the actor is carried by an actor (actor obstacle whose parent
+ * carries bit 0x04000000) and touches an actor obstacle in place, it follows the translation of this
+ * obstacle
+ * (cleared of the obstacles) while keeping its movement, then the basic handling starts over. Returns true
+ * if
+ * this is the case (*p_lNbObs is rewritten by the collision, even without an obstacle) */
 static ACP_tdxBool MEC_fn_bBaseFollowCarrier(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, ubiS32 *p_lNbObs,
                                              DNM_stMecObstacle *a_stObs, MTH_tdxReal xDT)
 {
@@ -1458,13 +1623,17 @@ static ACP_tdxBool MEC_fn_bBaseFollowCarrier(DNM_stDynamics *p_stDyn, HIE_tdstSu
             MEC_M_Translation(p_stPrev).xZ = MEC_M_Translation(p_stCur).xZ - stMove.xZ;
         }
     }
-    MEC_fn_vBaseObstacleManagement(p_stDyn, hSO, xDT);      /* en ligne dans l'original */
+    MEC_fn_vBaseObstacleManagement(p_stDyn, hSO, xDT);      /* en ligne dans l'original | EN: inline in the original */
     return 1;
 }
 
 /* Contre une paroi (ni sol ni plafond), vitesse ajustée pour garder la chute de l'image : mise à l'échelle si
  * le rapport est au plus 1 ; sinon, dans le repère (normale A, horizontale B = Z × A, C = A × B), la composante
- * selon C est choisie pour que la vitesse ait la composante Z du déplacement */
+ * selon C est choisie pour que la vitesse ait la composante Z du déplacement
+ * EN: Against a side (neither ground nor ceiling), speed adjusted to keep the fall of the frame: scaled if
+ * the ratio is at most 1; otherwise, in the frame (normal A, horizontal B = Z × A, C = A × B), the
+ * component
+ * along C is chosen so that the speed has the Z component of the movement */
 static void MEC_fn_vWallKeepFall(MTH3D_tdstVector *p_stSpeed, MTH3D_tdstVector *p_stNormal, MTH3D_tdstVector *p_stUp,
                                  MTH_tdxReal xMoveZ)
 {
@@ -1502,7 +1671,18 @@ static void MEC_fn_vWallKeepFall(MTH3D_tdstVector *p_stSpeed, MTH3D_tdstVector *
  * si tous sont de type 7 ou 8, moyenne des normales, et sur un sol l'obstacle le plus en face de son contact),
  * vitesse glissement/rebond, position dégagée (gardée pendant la nage contre un obstacle de type 7 ou 8 opposé
  * au déplacement), au plus le rayon de la zone par image, maintenue sous la surface de l'eau pendant la nage ;
- * la matrice précédente est la courante moins la vitesse. */
+ * la matrice précédente est la courante moins la vitesse.
+ *
+ * EN: response of the basic mechanics to the lNbObs obstacles a_stObs (recursive call by
+ * MEC_fn_vBaseObstacleManagement; depth counted by MEC_g_lWallSlideMode). On the first call, a carried
+ * actor follows its carrier. At the edge of a fall, the grounds are discarded; a ground (not water) touched
+ * while swimming outside the "water" state hands over to the ground handling. Otherwise: response normal
+ * (first obstacle; if all are of type 7 or 8, average of the normals, and on a ground the obstacle most
+ * facing
+ * its contact), slide/rebound speed, cleared position (kept while swimming against an obstacle of type 7 or
+ * 8
+ * opposed to the movement), at most the zone radius per frame, held below the water surface while swimming;
+ * the previous matrix is the current one minus the speed. */
 void MEC_fn_vCollideBaseMechanic(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, ubiS32 lNbObs,
                                  DNM_stMecObstacle *a_stObs, MTH_tdxReal xDT)
 {
@@ -1524,7 +1704,8 @@ void MEC_fn_vCollideBaseMechanic(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *h
     if (++MEC_g_lWallSlideMode == 1 && MEC_fn_bBaseFollowCarrier(p_stDyn, hSO, &lNbObs, a_stObs, xDT))
         return;
 
-    /* au bord d'une chute, les sols sont écartés ; sinon premier sol qui n'est pas de l'eau */
+    /* au bord d'une chute, les sols sont écartés ; sinon premier sol qui n'est pas de l'eau
+     * EN: at the edge of a fall, the grounds are discarded; otherwise first ground that is not water */
     if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagFallOnEdge) {
         for (i = 0, p_stObs = a_stObs; i < lNbObs; i++, p_stObs++) {
             if (p_stObs->m_xType != DNM_C_xObsDeleted && MEC_fn_bGroundNormal(p_stDyn, &p_stObs->m_stNorm))
@@ -1546,7 +1727,7 @@ void MEC_fn_vCollideBaseMechanic(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *h
         return;
     }
 
-    /* premier obstacle gardé, première eau, types 7 et 8 */
+    /* premier obstacle gardé, première eau, types 7 et 8 | EN: first kept obstacle, first water, types 7 and 8 */
     for (i = 0; i < lNbObs && p_stFirst == NULL; i++) {
         if (a_stObs[i].m_xType != DNM_C_xObsDeleted) {
             p_stFirst = &a_stObs[i];
@@ -1568,7 +1749,9 @@ void MEC_fn_vCollideBaseMechanic(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *h
     MEC_fn_vReportCollision(p_stDyn, hSO, lNbObs, a_stObs, lFirstIndex);
 
     /* normale de réponse ; moyenne de sol (et sol touché de type 7 ou 8, s'il y en a un) : l'obstacle le plus en
-     * face de son contact (centre de la zone de collision au départ → contact, plus le déplacement de la zone) */
+     * face de son contact (centre de la zone de collision au départ → contact, plus le déplacement de la zone)
+     * EN: response normal; ground average (and touched ground of type 7 or 8, if there is one): the obstacle most
+     * facing its contact (collision zone center at start → contact, plus the zone's movement) */
     p_stNormal = &p_stFirst->m_stNorm;
     if (bAllType78 && !(p_stDyn->ulEndFlags & MEC_C_ulEndFlagFallOnEdge)) {
         if (MEC_fn_pAverageNormal(&stAverage, &lNbObs, a_stObs) != NULL)
@@ -1601,7 +1784,8 @@ void MEC_fn_vCollideBaseMechanic(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *h
         }
     }
 
-    /* vitesse glissement/rebond ; contre une paroi, garde la chute de l'image */
+    /* vitesse glissement/rebond ; contre une paroi, garde la chute de l'image
+     * EN: slide/rebound speed; against a side, keeps the fall of the frame */
     xSlide = MEC_fn_xGetSlide(p_stDyn, p_stFirst);
     xRebound = MEC_fn_xGetRebound(p_stDyn, p_stFirst);
     xDotUp = R3_FMA(p_stNormal->xZ, stUp.xZ, R3_FMA(p_stNormal->xX, stUp.xX, p_stNormal->xY * stUp.xY));
@@ -1613,7 +1797,9 @@ void MEC_fn_vCollideBaseMechanic(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *h
         MEC_fn_vWallKeepFall(&stSpeed, p_stNormal, &stUp, stMove.xZ);
 
     /* position dégagée des obstacles (sans relèvement si demandé) ; pendant la nage, gardée contre un obstacle
-     * de type 7 ou 8 opposé au déplacement, et maintenue sous la surface de l'eau */
+     * de type 7 ou 8 opposé au déplacement, et maintenue sous la surface de l'eau
+     * EN: position cleared of the obstacles (without raising if asked); while swimming, kept against an obstacle
+     * of type 7 or 8 opposed to the movement, and held below the water surface */
     xRate = p_stFirst->m_xRate;
     MEC_fn_vComputeAdjustVector(&stAdjust, p_stDyn, lNbObs, a_stObs, lFirstIndex);
     if (p_stDyn->ulEndFlags & MEC_C_ulEndFlagKeepEdges)
@@ -1633,7 +1819,8 @@ void MEC_fn_vCollideBaseMechanic(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *h
         stPos.xZ = MEC_M_Translation(p_stPrev).xZ;
     }
 
-    /* vitesse de la fin de l'image, au plus le rayon de la zone de collision ; horizontale sous la surface */
+    /* vitesse de la fin de l'image, au plus le rayon de la zone de collision ; horizontale sous la surface
+     * EN: speed of the end of the frame, at most the collision zone radius; horizontal below the surface */
     xFactor = (xRate < MEC_C_xZero) ? MEC_C_xZero : MEC_C_xOne - xRate;
     stV.xX = xFactor * stSpeed.xX;
     stV.xY = xFactor * stSpeed.xY;
@@ -1653,7 +1840,10 @@ void MEC_fn_vCollideBaseMechanic(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *h
     stNewPos.xZ = stPos.xZ + stV.xZ;
 
     /* rebond sur un sol en s'en éloignant, ou un sol touché alors que le premier obstacle n'en est pas un :
-     * position dégagée sans la vitesse (sauf au bord d'une chute) ; sinon position dégagée plus la vitesse */
+     * position dégagée sans la vitesse (sauf au bord d'une chute) ; sinon position dégagée plus la vitesse
+     * EN: rebound on a ground while moving away from it, or a ground touched when the first obstacle is not one:
+     * position cleared without the speed (except at the edge of a fall); otherwise cleared position plus the
+     * speed */
     if (((R3_FMA(p_stNormal->xZ, stNewPos.xZ - MEC_M_Translation(p_stPrev).xZ,
                  R3_FMA(p_stNormal->xX, stNewPos.xX - MEC_M_Translation(p_stPrev).xX,
                         p_stNormal->xY * (stNewPos.xY - MEC_M_Translation(p_stPrev).xY)))
@@ -1665,7 +1855,8 @@ void MEC_fn_vCollideBaseMechanic(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *h
     else
         MEC_fn_vSetTranslationWords(p_stCur, &stNewPos);
 
-    /* la matrice précédente est la courante moins la vitesse */
+    /* la matrice précédente est la courante moins la vitesse
+     * EN: the previous matrix is the current one minus the speed */
     stV.xY = MEC_M_Translation(p_stCur).xY - stSpeed.xY;
     stV.xZ = MEC_M_Translation(p_stCur).xZ - stSpeed.xZ;
     stV.xX = MEC_M_Translation(p_stCur).xX - stSpeed.xX;

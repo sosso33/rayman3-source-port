@@ -1,6 +1,8 @@
 /*
  * ipt_read.c — module IPT (lot systeme) : lecture des périphériques, compteurs des touches et boutons, séquences,
  * état des actions ; initialisation des périphériques. Globales : src/ipt/globals.tsv.
+ * EN: ipt_read.c — IPT module (systeme batch): device reading, key and button counters, sequences,
+ * action states; device initialization. Globals: src/ipt/globals.tsv.
  */
 #include "ipt.h"
 #include "../ino/ino.h"
@@ -8,11 +10,13 @@
 
 #define IPT_C_swEndOfKeysToTest (-1)
 #define IPT_C_ucCounterMax 255
-#define IPT_C_lFirstButtonCode 12            /* boutons des manettes : codes 12 à 74 dans IPT_fn_vActualizeHistoric */
+#define IPT_C_lFirstButtonCode 12            /* boutons des manettes : codes 12 à 74 dans IPT_fn_vActualizeHistoric
+                                              * EN: gamepad buttons: codes 12 to 74 in IPT_fn_vActualizeHistoric */
 #define IPT_C_lEndButtonCode 75
 #define IPT_C_lLastPadSlot 17
-#define IPT_C_uwTypeKeyboard 19              /* type INO du clavier */
-#define IPT_C_swHistoricSize 2               /* taille de l'historique des périphériques créés ici */
+#define IPT_C_uwTypeKeyboard 19              /* type INO du clavier | EN: INO type of the keyboard */
+#define IPT_C_swHistoricSize 2               /* taille de l'historique des périphériques créés ici
+                                              * EN: history size of the devices created here */
 
 extern IPT_tdstEntryElement *IPT_g_hCurrentEntry;
 
@@ -21,7 +25,7 @@ ubiU8 IPT_fn_bIsEntryActionValid(IPT_tdstEntryElement *hEntry);
 void IPT_fn_vForceFeedBackRunTime(ubiU32 ulTime);
 ubiS16 INO_fn_wInit(void *hInstance, void *hWnd);
 
-/* Compteur plus un, plafonné à 255 */
+/* Compteur plus un, plafonné à 255 | EN: Counter plus one, capped at 255 */
 static void IPT_fn_vIncrementCounter(ubiU8 *p_ucCounter)
 {
     ubiS32 lCounter = *p_ucCounter + 1;
@@ -29,7 +33,7 @@ static void IPT_fn_vIncrementCounter(ubiU8 *p_ucCounter)
     *p_ucCounter = (ubiU8)(lCounter > IPT_C_ucCounterMax ? IPT_C_ucCounterMax : lCounter);
 }
 
-/* Nouvel événement de séquence (enfoncé) */
+/* Nouvel événement de séquence (enfoncé) | EN: New sequence event (pressed) */
 static void IPT_fn_vNewSequenceEvent(IPT_tdstSequenceEvent *p_stEvent, ubiU8 ucSlot, ubiS16 swKey)
 {
     p_stEvent->ucState = IPT_C_ucSequenceHeld;
@@ -38,7 +42,8 @@ static void IPT_fn_vNewSequenceEvent(IPT_tdstSequenceEvent *p_stEvent, ubiU8 ucS
     p_stEvent->ucCounter = 0;
 }
 
-/* Le bouton ou la direction de code swKey de la manette est-il enfoncé ? */
+/* Le bouton ou la direction de code swKey de la manette est-il enfoncé ?
+ * EN: Is the button or direction of code swKey of the gamepad pressed? */
 static ubiU8 IPT_fn_bPadKeyDown(stDevice *p_stDevice, ubiS16 swKey)
 {
     ubiU32 ulMask;
@@ -57,7 +62,7 @@ static ubiU8 IPT_fn_bPadKeyDown(stDevice *p_stDevice, ubiS16 swKey)
     return ulMask == (ulMask & p_stDevice->p_stState->ulButtons);
 }
 
-/* Événement enfoncé -> relâché -> ancien */
+/* Événement enfoncé -> relâché -> ancien | EN: Event pressed -> released -> old */
 static void IPT_fn_vAgeSequenceEvent(IPT_tdstSequenceEvent *p_stEvent, ubiU8 ucState)
 {
     if (ucState == IPT_C_ucSequenceHeld)
@@ -69,11 +74,17 @@ static void IPT_fn_vAgeSequenceEvent(IPT_tdstSequenceEvent *p_stEvent, ubiU8 ucS
 /* 0x13a400 — après une lecture : compteurs des touches (IPT_g_a_stKeysToTest), puis, sans nouvelle touche, des
  * directions et boutons des manettes (remis à 0 à l'appui et au relâchement, plus un à chaque lecture). La
  * première touche ou le premier bouton enfoncé à cette lecture devient le nouvel événement de tête des séquences.
- * Enfin, les événements des séquences encore enfoncés voient leur compteur augmenter, les autres vieillissent */
+ * Enfin, les événements des séquences encore enfoncés voient leur compteur augmenter, les autres vieillissent
+ * EN: after a read: counters of the keys (IPT_g_a_stKeysToTest), then, without a new key, of the gamepad
+ * directions and buttons (reset to 0 on press and release, plus one on each read). The
+ * first key or button pressed on this read becomes the new head event of the sequences.
+ * Finally, the counters of sequence events still pressed increase, the others age */
 void IPT_fn_vActualizeHistoric(void)
 {
     IPT_tdstSequenceEvent stEvent = { 0 }; /* l'octet de bourrage est recopié tel quel par l'original (non
-                                            * initialisé ; nul au banc) */
+                                            * initialisé ; nul au banc)
+                                            * EN: the padding byte is copied as is by the original (not
+                                            * initialized; zero on the test bench) */
     ubiU8 bNewEvent = 0;
     stDevice *p_stKeyboard;
     IPT_tdstKeyToTest *p_stKey;
@@ -158,7 +169,9 @@ void IPT_fn_vActualizeHistoric(void)
             IPT_fn_vIncrementCounter(&a_ucCounter[IPT_C_swJoyDirRight]);
 
             /* sic : boutons 12 à 74, masque d'indice code - 12 : lus au-delà des 32 masques de la table (comme
-             * l'original) ; la table des codes a 76 entrées (codes 0 à 75), sa lecture reste dans les bornes */
+             * l'original) ; la table des codes a 76 entrées (codes 0 à 75), sa lecture reste dans les bornes
+             * EN: sic: buttons 12 to 74, mask at index code - 12: read beyond the 32 masks of the table (like
+             * the original); the code table has 76 entries (codes 0 to 75), reading it stays within bounds */
             p_ulMask = IPT_g_a_ulJoyButtonMask;
             p_stCode = &IPT_g_a_stJoyButtonCodes[IPT_C_lFirstButtonCode];
             for (lIndex = IPT_C_lFirstButtonCode; bNewEvent == 0 && lIndex < IPT_C_lEndButtonCode;
@@ -217,7 +230,10 @@ void IPT_fn_vActualizeHistoric(void)
 
 /* 0x13a140 — lit les manettes, le clavier et la souris actifs ; si une lecture a eu lieu et que les entrées sont
  * autorisées, met à jour l'historique et l'état de chaque action activée (1 : vient d'être validée, plus un tant
- * qu'elle l'est ; -1 : vient d'être invalidée, moins un ensuite). Puis le retour de force */
+ * qu'elle l'est ; -1 : vient d'être invalidée, moins un ensuite). Puis le retour de force
+ * EN: reads the active gamepads, keyboard and mouse; if a read took place and inputs are
+ * allowed, updates the history and the state of each activated action (1: has just been validated, plus one
+ * while it stays so; -1: has just been invalidated, minus one afterward). Then force feedback */
 void IPT_fn_vReadInput(ubiU32 ulTime)
 {
     ubiU8 bRead = 0;
@@ -263,7 +279,9 @@ void IPT_fn_vReadInput(ubiU32 ulTime)
 }
 
 /* 0x1400a0 — initialise INO, crée le clavier (emplacement 1), connecte les manettes, puis la souris
- * (emplacement 18, associée au périphérique d'affichage swGLDDevice) */
+ * (emplacement 18, associée au périphérique d'affichage swGLDDevice)
+ * EN: initializes INO, creates the keyboard (slot 1), connects the gamepads, then the mouse
+ * (slot 18, associated with display device swGLDDevice) */
 void IPT_fn_vInitDevices(void *hInstance, void *hWnd, ubiS16 swGLDDevice)
 {
     stDevice *p_stDevice;
@@ -280,7 +298,8 @@ void IPT_fn_vInitDevices(void *hInstance, void *hWnd, ubiS16 swGLDDevice)
             ((INO_tdstKeyboardCaps *)(void *)p_stDevice->p_stCaps)->swLayout != 0 ? 1 : 2;
     }
     IPT_g_stInput.ucJoystickState = 1;
-    /* l'original vide aussi l'octet d'un 20e emplacement, qui est le premier compteur de touche */
+    /* l'original vide aussi l'octet d'un 20e emplacement, qui est le premier compteur de touche
+     * EN: the original also clears the byte of a 20th slot, which is the first key counter */
     IPT_g_stInput.a_ucKeyCounter[0] = 0;
     for (lSlot = IPT_C_lExtraSlot; lSlot >= IPT_C_lFirstPadSlot; lSlot--)
         IPT_g_stInput.a_stSlot[lSlot].ucState = IPT_C_ucSlotEmpty;

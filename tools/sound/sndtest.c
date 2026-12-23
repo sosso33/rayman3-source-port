@@ -18,6 +18,26 @@
  *     audible (étiquettes, rythme) ;
  *   - mixage d'une liste d'événements avec 3D : pas de saturation.
  * Code de sortie : nombre d'échecs.
+ *
+ * EN: tools/sound/sndtest.c — standalone test of the SDL3 sound backend (port/sound/sdl3/) and of the common part
+ * (port/sound/common/), without the game and without a speaker.
+ *
+ * Build and launch: tools/sound/sndtest.sh OUTPUT [SOUND_DIR] (see that script).
+ * Usage: sndtest SOUND_DIR REFERENCES OUTPUT [--pc]        offline mix (R3_SOUND_SDL3_OFFLINE=1)
+ *        sndtest SOUND_DIR - - --dummy                     SDL "dummy" device (SDL_AUDIO_DRIVER=dummy)
+ *   SOUND_DIR  : …/GAMEDATABIN/World/Sound (Mac) or …/Gamedatabin/World/Sound (PC);
+ *   REFERENCES : WAV written by "hxread.py extraire" (reference decoding);
+ *   OUTPUT     : WAV of the mix and of the isolated sounds.
+ *
+ * Checks, through the r3_sound.h interface:
+ *   - loading of the banks (fix, transition, level; names without a file ignored; case) and events;
+ *   - isolated sounds (11 and 22 kHz PCM, mono and stereo; mono and M/S stereo ADPCM; fr/en multilingual): the
+ *     samples rendered at integer positions equal the hxread.py reference up to the gain;
+ *   - durations (voice end to the sample), gapless loop, pause, stop, markers (phonemes);
+ *   - random draw and switch; theme (parts chained by the program); music markers of the audible theme (labels,
+ *     rhythm);
+ *   - mix of a list of events with 3D: no saturation.
+ * Exit code: number of failures.
  */
 #include <math.h>
 #include <stdarg.h>
@@ -37,7 +57,8 @@
 static int g_iFails, g_iChecks;
 static const char *g_szRefDir, *g_szOutDir;
 
-/* le dorsal traduit les chemins du jeu par port/r3_path.c ; ici les chemins sont déjà ceux de l'hôte */
+/* le dorsal traduit les chemins du jeu par port/r3_path.c ; ici les chemins sont déjà ceux de l'hôte
+ * EN: the backend translates the game paths with port/r3_path.c; here the paths are already the host's */
 int R3_bHostPath(const char *szGamePath, char *szHost, size_t ulHost)
 {
     (void)szGamePath; (void)szHost; (void)ulHost;
@@ -118,7 +139,8 @@ static void put16(FILE *f, uint16_t v)
     fwrite(b, 1, 2, f);
 }
 
-/* mixage flottant → WAV 16 bits ; rend le nombre d'échantillons écrêtés */
+/* mixage flottant → WAV 16 bits ; rend le nombre d'échantillons écrêtés
+ * EN: float mix → 16-bit WAV; returns the number of clipped samples */
 static long write_mix(const char *szName, const float *p_x, long lFrames)
 {
     char szPath[1024];
@@ -153,7 +175,7 @@ static long write_mix(const char *szName, const float *p_x, long lFrames)
     return lClip;
 }
 
-/* ---- aides ---- */
+/* ---- aides ---- | EN: ---- helpers ---- */
 static R3SND_Voice play(uint32_t ulEvent, int32_t lBus, int32_t lSwitch)
 {
     R3SND_EventInfo stInfo;
@@ -171,7 +193,8 @@ static R3SND_Voice play(uint32_t ulEvent, int32_t lBus, int32_t lSwitch)
     return R3SND_Play(&d);
 }
 
-/* rend jusqu'à la fin de la voix (au plus lMax images) ; *p_lEnd : images rendues quand elle finit */
+/* rend jusqu'à la fin de la voix (au plus lMax images) ; *p_lEnd : images rendues quand elle finit
+ * EN: renders until the end of the voice (at most lMax frames); *p_lEnd: frames rendered when it ends */
 static float *render_until_end(R3SND_Voice h, long lMax, long *p_lEnd)
 {
     float *p_x = calloc((size_t)lMax * 2u, sizeof(float));
@@ -189,7 +212,8 @@ static float *render_until_end(R3SND_Voice h, long lMax, long *p_lEnd)
     return p_x;
 }
 
-/* compare le rendu aux échantillons de référence (pas = 44100 / fréquence, entier), gain en dB */
+/* compare le rendu aux échantillons de référence (pas = 44100 / fréquence, entier), gain en dB
+ * EN: compares the render with the reference samples (step = 44100 / frequency, integer), gain in dB */
 static void compare_isolated(const char *szLabel, uint32_t ulEvent, const char *szRef, float xGainDb, long lExtraFrames)
 {
     int iCh = 0, iRate = 0;
@@ -201,7 +225,8 @@ static void compare_isolated(const char *szLabel, uint32_t ulEvent, const char *
     R3SND_Voice h;
     R3SR_Sound stSnd;
 
-    /* gain attendu : son + données (dB) lus dans la banque ; xGainDb : valeur relevée par hxread.py (contrôle) */
+    /* gain attendu : son + données (dB) lus dans la banque ; xGainDb : valeur relevée par hxread.py (contrôle)
+     * EN: expected gain: sound + data (dB) read in the bank; xGainDb: value read by hxread.py (check) */
     if (R3SR_bResolveEvent(ulEvent, 0, &stSnd) && fabsf(stSnd.xGainDb - xGainDb) > 0.005f)
         printf("  (gain de la banque %.3f dB, attendu %.3f dB)\n", stSnd.xGainDb, xGainDb);
     xGainDb = stSnd.xGainDb;
@@ -315,7 +340,8 @@ static void test_loop_pause_stop(void)
     check(lBad == 0 && R3SND_VoiceState(h) == R3SND_VOICE_PLAYING,
           "3 tours et plus (%ld images source, %ld par tour) : sans trou ni écart (%ld écarts), toujours en cours",
           n / 2, lFrames, lBad);
-    /* pause : rien n'avance, rien n'est rendu ; reprise au même échantillon */
+    /* pause : rien n'avance, rien n'est rendu ; reprise au même échantillon
+     * EN: pause: nothing advances, nothing is rendered; resumption at the same sample */
     R3SND_PauseVoice(h, 1);
     memset(p_x, 0, (size_t)n * 2u * sizeof(float));
     R3SND_SDL3_lRender(p_x, 1000);
@@ -325,14 +351,15 @@ static void test_loop_pause_stop(void)
     check(lBad == 0 && R3SND_VoiceState(h) == R3SND_VOICE_PAUSED, "pause : silence, état « en pause »");
     R3SND_PauseVoice(h, 0);
     R3SND_SDL3_lRender(p_x, 2);
-    k = n / 2;                               /* position source attendue après la reprise */
+    k = n / 2;                               /* position source attendue après la reprise
+                                              * EN: source position expected after the resumption */
     check(fabs((double)p_x[0] * 32768.0 - p_wRef[k % lFrames]) < 0.01, "reprise au même échantillon");
     R3SND_StopVoice(h);
     check(R3SND_VoiceState(h) == R3SND_VOICE_ENDED, "arrêt : fini pour le jeu tout de suite");
     R3SND_SDL3_lRender(p_x, 300);
     R3SND_Update();
     check(R3SND_SDL3_iActiveVoices() == 0, "fondu d'arrêt fini en moins de 300 images");
-    /* arrêt doux : en cours pendant le fondu (0,5 s) */
+    /* arrêt doux : en cours pendant le fondu (0,5 s) | EN: soft stop: ongoing during the fade (0.5 s) */
     h = play(0x000b0000, 0, 0);
     R3SND_StopVoiceMode(h, R3SND_STOP_SOFT);
     R3SND_SDL3_lRender(p_x, RATE / 4);
@@ -433,7 +460,8 @@ static void render_frames(float *p_x, long n)
 {
     long k;
 
-    for (k = 0; k < n; k += 735) {           /* une image de jeu (60 i/s) : la partie suivante est préparée */
+    for (k = 0; k < n; k += 735) {           /* une image de jeu (60 i/s) : la partie suivante est préparée
+                                              * EN: one game frame (60 fps): the next part is prepared */
         R3SND_SDL3_lRender(p_x + 2 * k, n - k < 735 ? n - k : 735);
         R3SND_Update();
     }
@@ -449,7 +477,8 @@ static void test_theme(void)
 
     printf("Thèmes (programme GetNextPart exécuté, parties enchaînées)\n");
     check(R3SND_GetEventInfo(0x003b002f, &stInfo) && stInfo.bIsTheme && !stInfo.bLoop, "événement de thème (bIsTheme)");
-    /* BALLMAP Play_MVt_Rm_01SnipeA : modèle à une partie et compteur (1) : jouée une fois, 8,6 s */
+    /* BALLMAP Play_MVt_Rm_01SnipeA : modèle à une partie et compteur (1) : jouée une fois, 8,6 s
+     * EN: BALLMAP Play_MVt_Rm_01SnipeA: model with one part and counter (1): played once, 8.6 s */
     h = play(0x003b002f, 2, 0);
     p_x = calloc((size_t)RATE * 20u * 2u, sizeof(float));
     render_frames(p_x, RATE * 12);
@@ -458,13 +487,15 @@ static void test_theme(void)
     check(e > 0.0 && R3SND_VoiceState(h) == R3SND_VOICE_ENDED,
           "MVt_Rm_01SnipeA (une partie, compteur 1) : audible à 4 s, fini à 12 s (partie de 8,6 s jouée une fois)");
     R3SND_StopVoice(h);
-    /* MENUMAP Play_MIt_Mur_01Flight : introduction de 1,16 s puis 26 parties (états 2 à 27, retour à 2) */
+    /* MENUMAP Play_MIt_Mur_01Flight : introduction de 1,16 s puis 26 parties (états 2 à 27, retour à 2)
+     * EN: MENUMAP Play_MIt_Mur_01Flight: 1.16 s intro then 26 parts (states 2 to 27, back to 2) */
     R3SND_LoadBank("menumap");
     R3SND_FinishLoad("THEMETEST");
     h = play(0x005b0000, 2, 0);
     render_frames(p_x, RATE * 20);
     for (k = RATE / 10; k < RATE / 10 + RATE; k++) {
-        double a = p_x[2 * k], b = p_x[2 * (k + 51195)];   /* 1,16 s plus loin (25 471 images à 22 050 Hz) */
+        double a = p_x[2 * k], b = p_x[2 * (k + 51195)];   /* 1,16 s plus loin (25 471 images à 22 050 Hz)
+                                                            * EN: 1.16 s further (25,471 frames at 22,050 Hz) */
 
         xAB += a * b;
         xAA += a * a;
@@ -482,7 +513,10 @@ static void test_theme(void)
     R3SND_Update();
     /* gestionnaire de thème : un seul thème audible. Le même thème demandé deux fois (début d'Intro_10 : boucle
      * d'initialisation du niveau puis IA) : le second attend le fondu du premier (GetFadeLength 10 : 11 pas de
-     * 100 ms), puis part ; arrêter le thème audible abandonne aussi celui qui attend (OnStop). */
+     * 100 ms), puis part ; arrêter le thème audible abandonne aussi celui qui attend (OnStop).
+     * EN: theme manager: a single audible theme. The same theme requested twice (start of Intro_10: level
+     * initialization loop then AI): the second waits for the fade of the first (GetFadeLength 10: 11 steps of
+     * 100 ms), then starts; stopping the audible theme also drops the waiting one (OnStop). */
     {
         R3SND_Voice h1 = play(0x005b0000, 2, 0), h2 = play(0x005b0000, 2, 0), h3;
 
@@ -509,18 +543,21 @@ static void test_theme(void)
 
 /* Partie de sortie (GetOutroPart) : SWAMP_60, événement 0x000a0024 → thème 0x000a0104 (17 parties, sortie
  * 0x000a0165). À l'arrêt : fini pour le jeu, la partie en cours va à son terme puis la sortie joue, puis plus rien ;
- * un thème demandé pendant la sortie attend sa fin (OnEndOutro). */
+ * un thème demandé pendant la sortie attend sa fin (OnEndOutro).
+ * EN: Outro part (GetOutroPart): SWAMP_60, event 0x000a0024 → theme 0x000a0104 (17 parts, outro 0x000a0165). At
+ * stop: finished for the game, the current part runs to its end then the outro plays, then nothing more; a theme
+ * requested during the outro waits for its end (OnEndOutro). */
 static void test_theme_outro(void)
 {
     R3SND_Voice h, h2;
-    float *p_x = calloc((size_t)RATE * 2u * 2u, sizeof(float));   /* 2 s stéréo */
+    float *p_x = calloc((size_t)RATE * 2u * 2u, sizeof(float));   /* 2 s stéréo | EN: 2 s stereo */
     double e = 0;
     long k, lTenths;
 
     printf("Thème : partie de sortie (GetOutroPart)\n");
     R3SND_LoadBank("swamp_60");
     R3SND_FinishLoad("OUTROTEST");
-    /* 1. sortie seule : durée jusqu'au silence */
+    /* 1. sortie seule : durée jusqu'au silence | EN: 1. outro alone: duration until silence */
     h = play(0x000a0024, 2, 0);
     check(h != 0, "Swamp_60 0x000a0024 : thème lancé");
     render_frames(p_x, RATE * 2);
@@ -535,7 +572,8 @@ static void test_theme_outro(void)
         render_frames(p_x, RATE / 10);
     check(lTenths < 1200, "partie en cours puis sortie jouées, puis silence : %.1f s après l'arrêt",
           (double)lTenths / 10.0);
-    /* 2. thème demandé pendant la sortie : il attend sa fin */
+    /* 2. thème demandé pendant la sortie : il attend sa fin
+     * EN: 2. theme requested during the outro: it waits for its end */
     h = play(0x000a0024, 2, 0);
     render_frames(p_x, RATE * 2);
     R3SND_StopVoice(h);
@@ -560,7 +598,10 @@ static void test_theme_outro(void)
 
 /* Marqueurs musicaux : MENU_00 Play_MG_Skate (0x0065000f, parties MG_Skate_0?Ska* de 0,92 s, repères « MbackNNN »
  * en 0 et vers le milieu) : rendus comme sMarker, étiquette comprise, au rythme de la lecture ; un thème en attente
- * n'en rend aucun avant son départ. */
+ * n'en rend aucun avant son départ.
+ * EN: Music markers: MENU_00 Play_MG_Skate (0x0065000f, parts MG_Skate_0?Ska* of 0.92 s, markers "MbackNNN" at 0
+ * and around the middle): rendered as sMarker, label included, at playback pace; a waiting theme renders none
+ * before it starts. */
 static void test_theme_markers(void)
 {
     R3SND_Marker m;
@@ -602,7 +643,8 @@ static void test_theme_markers(void)
 
         check(x > 0.40 && x < 0.50, "intervalle moyen %.3f s (attendu ≈ 0,46 s)", x);
     }
-    /* thème demandé pendant le premier : en attente (fin de partie ou fondu), muet ; ses repères viennent après */
+    /* thème demandé pendant le premier : en attente (fin de partie ou fondu), muet ; ses repères viennent après
+     * EN: theme requested during the first: waiting (end of part or fade), silent; its markers come after */
     h2 = play(0x0065000f, 2, 0);
     for (k = 0; k < RATE * 3; k += 735) {
         R3SND_SDL3_lRender(p_x, 735);
@@ -624,7 +666,9 @@ static void test_theme_markers(void)
     free(p_x);
 }
 
-/* 3D seule : hélice à 6 m à droite (balance), puis à 36 m (atténuation à mi-chemin de 8 → 64 m), puis inaudible */
+/* 3D seule : hélice à 6 m à droite (balance), puis à 36 m (atténuation à mi-chemin de 8 → 64 m), puis inaudible
+ * EN: 3D alone: propeller at 6 m to the right (pan), then at 36 m (attenuation halfway from 8 → 64 m), then
+ * inaudible */
 static double energy(const float *p_x, long n, int c)
 {
     double e = 0;
@@ -672,7 +716,8 @@ static void test_3d(void)
     eR = energy(p_x + RATE / 4 * 2, RATE / 4, 1);
     check(fabs(eL - eR) < 1e-6 * eR, "panoramique coupé (R3SND_SetPan(0)) : G = D");
     R3SND_SetPan(1);
-    /* mesures sur des départs identiques (le son n'est pas stationnaire) : 2 m puis 36 m devant */
+    /* mesures sur des départs identiques (le son n'est pas stationnaire) : 2 m puis 36 m devant
+     * EN: measurements on identical starts (the sound is not stationary): 2 m then 36 m ahead */
     R3SND_StopVoice(h);
     R3SND_SDL3_lRender(p_x, 512);
     d.st3D.stPosition.xX = 0.0f;
@@ -692,7 +737,8 @@ static void test_3d(void)
     R3SND_SDL3_lRender(p_x, RATE / 2);
     check(energy(p_x + RATE / 4 * 2, RATE / 4, 1) == 0.0 && R3SND_VoiceState(h) == R3SND_VOICE_PLAYING,
           "hors de portée (bAudible = 0) : muet mais toujours en cours");
-    /* plancher de l'objet (int2dB de ucRollOffFlag) : gain 0,5 au-delà de la distance de fond */
+    /* plancher de l'objet (int2dB de ucRollOffFlag) : gain 0,5 au-delà de la distance de fond
+     * EN: floor of the object (int2dB of ucRollOffFlag): gain 0.5 beyond the far distance */
     d.st3D.bAudible = 1;
     d.st3D.stPosition.xY = 100.0f;
     d.st3D.xRollOffMinGain = 0.5f;
@@ -705,7 +751,8 @@ static void test_3d(void)
     d.st3D.xRollOffMinGain = 0.0f;
     R3SND_StopVoice(h);
     R3SND_SDL3_lRender(p_x, 512);
-    /* son sans drapeau 8 (RSb_Helico01, 0x15) : ni atténuation par la distance (CWavResObj::f_vSet2DParams) */
+    /* son sans drapeau 8 (RSb_Helico01, 0x15) : ni atténuation par la distance (CWavResObj::f_vSet2DParams)
+     * EN: sound without flag 8 (RSb_Helico01, 0x15): no distance attenuation (CWavResObj::f_vSet2DParams) */
     R3SND_GetEventInfo(0x000b0000, &stInfo);
     d.ulEventId = 0x000b0000;
     d.ulResId = stInfo.ulResId;
@@ -834,7 +881,8 @@ static int test_dummy(const char *szDir)
     R3SND_LoadBank("fixe");
     R3SND_FinishLoad("fixe");
     t0 = SDL_GetTicksNS();
-    h = play(0x00550000, 0, 0);                /* OI_PickUp01 : 26 284 images à 22 050 Hz = 1,192 s */
+    h = play(0x00550000, 0, 0);                /* OI_PickUp01 : 26 284 images à 22 050 Hz = 1,192 s
+                                                * EN: OI_PickUp01: 26,284 frames at 22,050 Hz = 1.192 s */
     while (R3SND_VoiceState(h) != R3SND_VOICE_ENDED && SDL_GetTicksNS() - t0 < 5000000000ull) {
         R3SND_Update();
         SDL_Delay(5);

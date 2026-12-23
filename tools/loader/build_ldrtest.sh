@@ -1,6 +1,8 @@
 #!/bin/sh
 # Construit le banc du chargeur natif (tools/loader/ldrtest.c + port/loader) ; ASAN=0 : sans AddressSanitizer.
 # Tables régénérées si le schéma ou les dispositions ont changé : python3 tools/loader/gen_loader.py
+# EN: Builds the test bench of the native loader (tools/loader/ldrtest.c + port/loader); ASAN=0: without
+# AddressSanitizer. Tables regenerated if the schema or layouts have changed: python3 tools/loader/gen_loader.py
 set -e
 R=$(cd "$(dirname "$0")/../.." && pwd)
 OUT=${OUT:-$R/build/ldrtest}

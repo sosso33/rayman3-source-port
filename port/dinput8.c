@@ -8,6 +8,17 @@
  * Appareils : un clavier, une souris, et une manette par manette de l'hôte (DI8DEVTYPE_GAMEPAD), avec retour de
  * force si elle sait vibrer (force constante → vibration de l'hôte). Formats de données : seuls c_dfDIKeyboard,
  * c_dfDIMouse et c_dfDIJoystick (états de 256, 16 et 80 octets), reconnus à leur adresse.
+ *
+ * EN: port/dinput8.c — DirectInput 8 as seen by the game (src/ino), served by the host interface
+ * (port/host/r3_host.h).
+ *
+ * The game talks to COM objects of the Mac port (IndirectX): first word = method table, at the slots described
+ * by src/ino/ino.h (two-word header specific to CodeWarrior, then QueryInterface, AddRef, Release…). The tables
+ * below keep these slots (index = 32-bit offset / 4) with native pointers.
+ *
+ * Devices: a keyboard, a mouse, and one gamepad per host gamepad (DI8DEVTYPE_GAMEPAD), with force feedback if
+ * it can rumble (constant force → host rumble). Data formats: only c_dfDIKeyboard, c_dfDIMouse and
+ * c_dfDIJoystick (states of 256, 16 and 80 bytes), recognized by their address.
  */
 #include <stdint.h>
 #include <stdlib.h>
@@ -33,7 +44,8 @@
 #define R3_DISFFC_PAUSE 0x04
 #define R3_DISFFC_CONTINUE 0x08
 
-/* ---- Données importées (GUID, formats) : lues par le jeu par leur entrée du TOC (R3_IMP_…) ---- */
+/* ---- Données importées (GUID, formats) : lues par le jeu par leur entrée du TOC (R3_IMP_…) ----
+ * EN: ---- Imported data (GUIDs, formats): read by the game through their TOC entry (R3_IMP_…) ---- */
 const uint8_t R3_IMP_IID_IDirectInput8A[16] = {0x30, 0x80, 0x79, 0xBF, 0x3A, 0x48, 0xA2, 0x4D,
                                                0xAA, 0x99, 0x5D, 0x64, 0xED, 0x36, 0x97, 0x00};
 const uint8_t R3_IMP_GUID_ConstantForce[16] = {0x40, 0xDC, 0x23, 0x13, 0x7A, 0x30, 0xCF, 0x11,
@@ -47,7 +59,7 @@ static const uint8_t r3_a16_ucGuidKeyboard[16] = {0x80, 0xE8, 0x6F, 0x6F, 0xB6, 
 static const uint8_t r3_a16_ucGuidMouse[16] = {0xE0, 0xA4, 0x2E, 0x6F, 0xB6, 0xD9, 0xCF, 0x11,
                                                0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00};
 
-/* ---- Effet de force constante ---- */
+/* ---- Effet de force constante ---- | EN: ---- Constant force effect ---- */
 typedef struct r3_tdstDIEffect {     /* = INO_tdstDIEffectObject */
     void **p_pvVtbl;
     int iPad;
@@ -55,7 +67,8 @@ typedef struct r3_tdstDIEffect {     /* = INO_tdstDIEffectObject */
     uint32_t ulDurationMs;
 } r3_tdstDIEffect;
 
-/* DIEFFECT et DICONSTANTFORCE (src/ino/ino.h, INO_tdstDIEffect ; pointeurs natifs) */
+/* DIEFFECT et DICONSTANTFORCE (src/ino/ino.h, INO_tdstDIEffect ; pointeurs natifs)
+ * EN: DIEFFECT and DICONSTANTFORCE (src/ino/ino.h, INO_tdstDIEffect; native pointers) */
 typedef struct r3_tdstDIEFFECT {
     uint32_t ulSize, ulFlags, ulDuration, ulSamplePeriod, ulGain, ulTriggerButton, ulTriggerRepeatInterval, ulNbAxes;
     uint32_t *a_ulAxes;
@@ -85,15 +98,16 @@ static uint32_t r3_ulEffectRelease(r3_tdstDIEffect *e)
 }
 static void *r3_a15_pvEffectVtbl[15];
 
-/* ---- Appareils ---- */
+/* ---- Appareils ---- | EN: ---- Devices ---- */
 typedef enum { R3_eDevKeyboard, R3_eDevMouse, R3_eDevPad } r3_tdeDevKind;
 
 typedef struct r3_tdstDIDevice {     /* = INO_tdstDIDeviceObject */
     void **p_pvVtbl;
     r3_tdeDevKind eKind;
     int iPad;
-    int32_t lRangeMin, lRangeMax;    /* DIPROP_RANGE des axes (défaut DirectInput : 0 à 65535) */
-    uint32_t ulDeadZone;             /* DIPROP_DEADZONE, sur 10000 */
+    int32_t lRangeMin, lRangeMax;    /* DIPROP_RANGE des axes (défaut DirectInput : 0 à 65535)
+                                      * EN: DIPROP_RANGE of the axes (DirectInput default: 0 to 65535) */
+    uint32_t ulDeadZone;             /* DIPROP_DEADZONE, sur 10000 | EN: DIPROP_DEADZONE, out of 10000 */
     int bAcquired;
 } r3_tdstDIDevice;
 
@@ -123,7 +137,7 @@ static int32_t r3_lDevGetCapabilities(r3_tdstDIDevice *d, r3_tdstDIDEVCAPS *p_st
         break;
     case R3_eDevPad:
         if (d->iPad >= R3HOST_PadCount())
-            st.ulFlags = 0;                           /* débranchée */
+            st.ulFlags = 0;                           /* débranchée | EN: unplugged */
         st.ulDevType = R3_DI8DEVTYPE_GAMEPAD;
         st.ulAxes = (uint32_t)R3HOST_PadNbAxes(d->iPad);
         st.ulButtons = (uint32_t)R3HOST_PadNbButtons(d->iPad);
@@ -136,7 +150,8 @@ static int32_t r3_lDevGetCapabilities(r3_tdstDIDevice *d, r3_tdstDIDEVCAPS *p_st
     return R3_DI_OK;
 }
 
-/* DIPROPHEADER (taille, taille de l'en-tête, objet, manière), puis DIPROPRANGE (min, max) ou DIPROPDWORD */
+/* DIPROPHEADER (taille, taille de l'en-tête, objet, manière), puis DIPROPRANGE (min, max) ou DIPROPDWORD
+ * EN: DIPROPHEADER (size, header size, object, how), then DIPROPRANGE (min, max) or DIPROPDWORD */
 static int32_t r3_lDevGetProperty(r3_tdstDIDevice *d, uint32_t ulProperty, uint32_t *p_ulHeader)
 {
     if (ulProperty == R3_DIPROP_RANGE) {
@@ -162,7 +177,8 @@ static int32_t r3_lDevSetProperty(r3_tdstDIDevice *d, uint32_t ulProperty, const
         d->ulDeadZone = p_ulHeader[4];
         return R3_DI_OK;
     }
-    return R3_DI_OK;                                  /* propriétés sans effet ici */
+    return R3_DI_OK;                                  /* propriétés sans effet ici
+                                                       * EN: properties with no effect here */
 }
 
 static int32_t r3_lDevAcquire(r3_tdstDIDevice *d)
@@ -181,7 +197,8 @@ static int32_t r3_lDevUnacquire(r3_tdstDIDevice *d)
     return R3_DI_OK;
 }
 
-/* Axe de l'hôte (-32768 à 32767) → plage DirectInput de l'appareil, zone morte comprise */
+/* Axe de l'hôte (-32768 à 32767) → plage DirectInput de l'appareil, zone morte comprise
+ * EN: Host axis (-32768 to 32767) → the device's DirectInput range, dead zone included */
 static int32_t r3_lAxis(const r3_tdstDIDevice *d, int32_t lRaw)
 {
     int64_t llSpan = (int64_t)d->lRangeMax - d->lRangeMin;
@@ -266,7 +283,8 @@ static int32_t r3_lDevCreateEffect(r3_tdstDIDevice *d, const void *p_stGUID, r3_
     e->p_pvVtbl = r3_a15_pvEffectVtbl;
     e->iPad = d->iPad;
     if (p_stEffect) {
-        /* DICONSTANTFORCE : lMagnitude ; DIEFFECT.dwGain sur 10000 ; durée en µs (INFINITE : jusqu'à l'arrêt) */
+        /* DICONSTANTFORCE : lMagnitude ; DIEFFECT.dwGain sur 10000 ; durée en µs (INFINITE : jusqu'à l'arrêt)
+         * EN: DICONSTANTFORCE: lMagnitude; DIEFFECT.dwGain out of 10000; duration in µs (INFINITE: until stopped) */
         int32_t lMag = p_stEffect->p_vTypeSpecificParams ? *(const int32_t *)p_stEffect->p_vTypeSpecificParams : 0;
         e->lMagnitude = (int32_t)((int64_t)lMag * (p_stEffect->ulGain ? p_stEffect->ulGain : 10000) / 10000);
         e->ulDurationMs = p_stEffect->ulDuration == 0xFFFFFFFFu ? 0 : p_stEffect->ulDuration / 1000u;
@@ -328,7 +346,8 @@ typedef struct r3_tdstDirectInput {
     void **p_pvVtbl;
 } r3_tdstDirectInput;
 
-typedef struct r3_tdstDIDEVICEINSTANCEA {   /* src/ino/ino_ffb.c, INO_tdstDIDeviceInstance (580 octets) */
+typedef struct r3_tdstDIDEVICEINSTANCEA {   /* src/ino/ino_ffb.c, INO_tdstDIDeviceInstance (580 octets)
+                                             * EN: src/ino/ino_ffb.c, INO_tdstDIDeviceInstance (580 bytes) */
     uint32_t ulSize;
     uint8_t a16_ucGuidInstance[16], a16_ucGuidProduct[16];
     uint32_t ulDevType;
@@ -399,13 +418,15 @@ static void r3_vInitVtables(void)
 {
     if (r3_a8_pvDIVtbl[4])
         return;
-    /* IDirectInput8 : 2 QueryInterface, 3 AddRef, 4 Release, 6 CreateDevice, 7 EnumDevices */
+    /* IDirectInput8 : 2 QueryInterface, 3 AddRef, 4 Release, 6 CreateDevice, 7 EnumDevices
+     * EN: IDirectInput8: 2 QueryInterface, 3 AddRef, 4 Release, 6 CreateDevice, 7 EnumDevices */
     r3_a8_pvDIVtbl[2] = (void *)r3_lNotImplemented;
     r3_a8_pvDIVtbl[3] = (void *)r3_ulAddRef;
     r3_a8_pvDIVtbl[4] = (void *)r3_ulDIRelease;
     r3_a8_pvDIVtbl[6] = (void *)r3_lCreateDevice;
     r3_a8_pvDIVtbl[7] = (void *)r3_lEnumDevices;
-    /* IDirectInputDevice8 (rangs = décalages de src/ino/ino.h / 4) */
+    /* IDirectInputDevice8 (rangs = décalages de src/ino/ino.h / 4)
+     * EN: IDirectInputDevice8 (indices = offsets of src/ino/ino.h / 4) */
     for (int i = 0; i < 29; i++)
         r3_a29_pvDeviceVtbl[i] = (void *)r3_lNotImplemented;
     r3_a29_pvDeviceVtbl[3] = (void *)r3_ulAddRef;
@@ -422,7 +443,7 @@ static void r3_vInitVtables(void)
     r3_a29_pvDeviceVtbl[22] = (void *)r3_lDevEnumEffects;
     r3_a29_pvDeviceVtbl[25] = (void *)r3_lDevSendForceFeedbackCommand;
     r3_a29_pvDeviceVtbl[28] = (void *)r3_lDevPoll;
-    /* IDirectInputEffect : 10 Start, 11 Stop, 14 Release */
+    /* IDirectInputEffect : 10 Start, 11 Stop, 14 Release | EN: IDirectInputEffect: 10 Start, 11 Stop, 14 Release */
     for (int i = 0; i < 15; i++)
         r3_a15_pvEffectVtbl[i] = (void *)r3_lNotImplemented;
     r3_a15_pvEffectVtbl[10] = (void *)r3_lEffectStart;

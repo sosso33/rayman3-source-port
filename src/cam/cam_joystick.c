@@ -3,6 +3,11 @@
  * direction) d'une manette, ramenée au repère de la caméra du perso de l'ultra-opérateur, et rangée dans les
  * sorties de la manette (IPT_fn_vSetAllOutputValueForPadNumber).
  * Globales : src/cam/globals.tsv.
+ *
+ * EN: cam_joystick.c — AI procedure "ReadAnalogJoystickMario": reads the stick (or direction keys) of a
+ * gamepad, brought into the frame of the camera of the ultra-operator's character, and stored in the
+ * gamepad outputs (IPT_fn_vSetAllOutputValueForPadNumber).
+ * Globals: src/cam/globals.tsv.
  */
 #include "cam.h"
 #include "../ipt/ipt.h"
@@ -43,14 +48,16 @@ extern ubiS32 GAM_g_lRandomPadY;
 extern MTH_tdxReal AI_g_a_xKeyboardPadX[];
 extern MTH_tdxReal AI_g_a_xKeyboardPadY[];
 
-#define AI_C_lCheatRandomPad 3            /* AI_g_a_p_fnCheatFunctions[3] : fnRandomPad */
+#define AI_C_lCheatRandomPad 3            /* AI_g_a_p_fnCheatFunctions[3] : fnRandomPad
+                                           * EN: AI_g_a_p_fnCheatFunctions[3]: fnRandomPad */
 #define JOY_C_ucMaxPad 15
-#define JOY_C_xKeyboardAxis 100.0f         /* valeur d'une touche de direction */
-#define JOY_C_xWalkFactor 0.5f             /* touche « marcher » : moitié de la course */
+#define JOY_C_xKeyboardAxis 100.0f         /* valeur d'une touche de direction | EN: value of a direction key */
+#define JOY_C_xWalkFactor 0.5f             /* touche « marcher » : moitié de la course
+                                            * EN: "walk" key: half of the range */
 #define JOY_C_xInertiaWalk 0.949999988079071f
 #define JOY_C_xInertiaRun 0.6000000238418579f
 #define JOY_C_xDiagonal 0.7071067690849304f
-#define JOY_C_xMaxSquareNorm 8100.0f       /* course maximale : 90 au carré */
+#define JOY_C_xMaxSquareNorm 8100.0f       /* course maximale : 90 au carré | EN: maximum range: 90 squared */
 #define JOY_C_xDegToRad 0.01745329238474369f
 #define JOY_C_xRadToDeg 57.295780181884766f
 #define JOY_C_xVerticalCos 0.800000011920929f
@@ -58,9 +65,10 @@ extern MTH_tdxReal AI_g_a_xKeyboardPadY[];
 #define JOY_C_xAlignFactor 1.5f
 #define JOY_C_xTurnPerMs 9.999999747378752e-05f
 #define JOY_C_lModeOff 0
-#define JOY_C_lModeVertical 2              /* axes de la caméra (vertical) ; sinon déplacement au sol */
+#define JOY_C_lModeVertical 2              /* axes de la caméra (vertical) ; sinon déplacement au sol
+                                            * EN: camera axes (vertical); otherwise movement on the ground */
 
-/* Directions rendues dans lSector */
+/* Directions rendues dans lSector | EN: Directions returned in lSector */
 #define JOY_C_lSectorNone 0
 #define JOY_C_lSectorUp 1
 #define JOY_C_lSectorRight 2
@@ -89,7 +97,7 @@ static MTH_tdxReal JOY_fn_xNorm(const MTH3D_tdstVector *p_stV)
     return (MTH_tdxReal)sqrt(p_stV->xZ * p_stV->xZ + (p_stV->xX * p_stV->xX + p_stV->xY * p_stV->xY));
 }
 
-/* Normalise (sans test de nullité) */
+/* Normalise (sans test de nullité) | EN: Normalizes (without a zero test) */
 static void JOY_fn_vNormalize(MTH3D_tdstVector *p_stV)
 {
     MTH_tdxReal xInv = 1.0f / JOY_fn_xNorm(p_stV);
@@ -99,7 +107,8 @@ static void JOY_fn_vNormalize(MTH3D_tdstVector *p_stV)
     p_stV->xZ = xInv * p_stV->xZ;
 }
 
-/* Facteur d'inertie élevé au nombre de trames écoulées (1 à 3 ; au-delà, ou 0 et moins : puissance 4) */
+/* Facteur d'inertie élevé au nombre de trames écoulées (1 à 3 ; au-delà, ou 0 et moins : puissance 4)
+ * EN: Inertia factor raised to the number of elapsed frames (1 to 3; beyond, or 0 and below: power 4) */
 static MTH_tdxReal JOY_fn_xPowFrames(MTH_tdxReal x, ubiS32 lNbFrames)
 {
     switch (lNbFrames) {
@@ -114,7 +123,7 @@ static MTH_tdxReal JOY_fn_xPowFrames(MTH_tdxReal x, ubiS32 lNbFrames)
     }
 }
 
-/* Signe de x (±1, 0 si x est ±0) */
+/* Signe de x (±1, 0 si x est ±0) | EN: Sign of x (±1, 0 if x is ±0) */
 static MTH_tdxReal JOY_fn_xSign(MTH_tdxReal x)
 {
     if (!JOY_fn_bIsNull(x))
@@ -122,7 +131,8 @@ static MTH_tdxReal JOY_fn_xSign(MTH_tdxReal x)
     return 0.0f;
 }
 
-/* min(1, 1.5 · |xCos|^0.3) (la puissance est recalculée quand elle sert) */
+/* min(1, 1.5 · |xCos|^0.3) (la puissance est recalculée quand elle sert)
+ * EN: min(1, 1.5 · |xCos|^0.3) (the power is recomputed when it is used) */
 static MTH_tdxReal JOY_fn_xAlignFactor(MTH_tdxReal xCos)
 {
     if (1.0f < JOY_C_xAlignFactor * (MTH_tdxReal)pow(__builtin_fabsf(xCos), JOY_C_xAlignExponent))
@@ -130,7 +140,8 @@ static MTH_tdxReal JOY_fn_xAlignFactor(MTH_tdxReal xCos)
     return JOY_C_xAlignFactor * (MTH_tdxReal)pow(__builtin_fabsf(xCos), JOY_C_xAlignExponent);
 }
 
-/* Passe le vecteur (x avant, y : composante sur l'axe Q, z : sur up) dans le repère (Q, Q × up, up) */
+/* Passe le vecteur (x avant, y : composante sur l'axe Q, z : sur up) dans le repère (Q, Q × up, up)
+ * EN: Brings the vector (x forward, y: component on the Q axis, z: on up) into the (Q, Q × up, up) frame */
 static void JOY_fn_vToGroundFrame(MTH3D_tdstVector *p_stVec, MTH3D_tdstVector *p_stQ, MTH3D_tdstVector *p_stUp)
 {
     MTH3D_tdstVector stR, stV;
@@ -149,11 +160,18 @@ static void JOY_fn_vToGroundFrame(MTH3D_tdstVector *p_stVec, MTH3D_tdstVector *p
  * enfoncée, le clavier (avec inertie et touche « marcher ») ; arguments suivants : seuil, angle maximal de
  * rotation (degrés), vitesse de rotation, inertie, mode (0 : rien, 2 : repère de la caméra, sinon au sol, le perso
  * tourne vers la direction), rotation autorisée, calcul de la direction (secteur). Le vecteur obtenu, les axes, les
- * forces et l'angle sont rangés dans les sorties de la manette. */
+ * forces et l'angle sont rangés dans les sorties de la manette.
+ *
+ * EN: procedure: reads the analog stick of the gamepad (argument 1) or, if a direction key is pressed, the
+ * keyboard (with inertia and "walk" key); following arguments: threshold, maximum rotation angle (degrees),
+ * rotation speed, inertia, mode (0: nothing, 2: camera frame, otherwise on the ground, the character turns
+ * toward the direction), rotation allowed, computation of the direction (sector). The resulting vector, the
+ * axes, the forces and the angle are stored in the gamepad outputs. */
 tdstNodeInterpret *fn_p_stReadAnalogJoystickMario(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
-    HIE_tdstSuperObject *hPerso = NULL;   /* pile à zéro du banc si l'ultra-opérateur ne l'écrit pas */
+    HIE_tdstSuperObject *hPerso = NULL;   /* pile à zéro du banc si l'ultra-opérateur ne l'écrit pas
+                                           * EN: test bench's zeroed stack if the ultra-operator does not write it */
     tdstCineinfo *p_stCineInfo;
     tdstGetSetParam stParam;
     IPT_tdstEntryElement *hAxeX, *hAxeY, *hUp, *hDown, *hLeft, *hRight, *hWalk;
@@ -213,7 +231,7 @@ tdstNodeInterpret *fn_p_stReadAnalogJoystickMario(HIE_tdstSuperObject *hSO, tdst
     lDeltaTime = (ubiS32)p_stEngine->ulUsefulDeltaTime;
     lNbFrames = R3_FloatToS32(0.5f + (MTH_tdxReal)lDeltaTime / (1000.0f * p_stEngine->xFrameLength));
 
-    /* touches de direction */
+    /* touches de direction | EN: direction keys */
     if (hUp != NULL && IPT_fn_bIsValidated(hUp)) {
         bKeyboard = 1;
         xKeyY = xKeyY + -JOY_C_xKeyboardAxis;
@@ -267,7 +285,8 @@ tdstNodeInterpret *fn_p_stReadAnalogJoystickMario(HIE_tdstSuperObject *hSO, tdst
 
     if (!bKeyboard) {
         /* étalonnage du joystick : bornes élargies aux valeurs lues, puis valeurs ramenées à ±100 autour du
-         * centre */
+         * centre
+         * EN: stick calibration: bounds widened to the values read, then values brought to ±100 around the center */
         if ((ubiS16)lV > scMaxY)
             scMaxY = (ubiS8)lV;
         else if ((ubiS16)lV < scMinY)
@@ -291,7 +310,10 @@ tdstNodeInterpret *fn_p_stReadAnalogJoystickMario(HIE_tdstSuperObject *hSO, tdst
         GAM_g_lRandomPadX = lH;
         GAM_g_lRandomPadY = lV;
         /* sic : les deux codes de triche appellent fnRandomPad ([3]) ; le second (+0x08) devait sans doute
-         * appeler fnInvertPad ([2]) */
+         * appeler fnInvertPad ([2])
+         * EN: sic: both cheat codes call fnRandomPad ([3]); the second (+0x08) was probably meant to call
+         * fnInvertPad
+         * ([2]) */
         if (AI_g_stCheatCodes.bCheat678 != 0)
             AI_g_a_p_fnCheatFunctions[AI_C_lCheatRandomPad]();
         if (AI_g_stCheatCodes.bCheat677 != 0)
@@ -352,7 +374,8 @@ tdstNodeInterpret *fn_p_stReadAnalogJoystickMario(HIE_tdstSuperObject *hSO, tdst
     }
 
     if (lMode == JOY_C_lModeVertical) {
-        /* repère de la caméra : chaque axe pondéré par son alignement avec celui du perso */
+        /* repère de la caméra : chaque axe pondéré par son alignement avec celui du perso
+         * EN: camera frame: each axis weighted by its alignment with the character's */
         MTH3D_tdstVector stI, stJ, stK, stCamI, stCamJ, stCamK;
         MTH_tdxReal xCos, xFactorX, xFactorZ, xX, xZ;
 
@@ -379,7 +402,8 @@ tdstNodeInterpret *fn_p_stReadAnalogJoystickMario(HIE_tdstSuperObject *hSO, tdst
         stVec.xZ = stI.xZ * xX + stK.xZ * xZ;
         stVec.xX = stI.xX * xX + stK.xX * xZ;
     } else {
-        /* au sol : direction horizontale vers le perso suivi par la caméra (ou axe de la caméra) */
+        /* au sol : direction horizontale vers le perso suivi par la caméra (ou axe de la caméra)
+         * EN: on the ground: horizontal direction toward the character followed by the camera (or camera axis) */
         MTH3D_tdstVector stUp = { 0.0f, 0.0f, 1.0f };
         MTH3D_tdstVector stQ, stJ, stN;
         MAT_tdstTransformation *p_stCamMatrix = hPerso->hGlobalMatrix;
@@ -397,7 +421,8 @@ tdstNodeInterpret *fn_p_stReadAnalogJoystickMario(HIE_tdstSuperObject *hSO, tdst
             JOY_fn_vNormalize(&stQ);
         }
         if (bNull || lV < 0 || __builtin_fabsf(stQ.xZ) > JOY_C_xVerticalCos) {
-            /* axe J de la caméra (K s'il est vertical), à plat */
+            /* axe J de la caméra (K s'il est vertical), à plat
+             * EN: J axis of the camera (K if it is vertical), flattened */
             MAT_fn_vGetRotationVectorBaseJ(hPerso->hGlobalMatrix, &stQ);
             stQ.xZ = 0.0f;
             if (JOY_fn_bIsNullVector(&stQ)) {
@@ -405,7 +430,7 @@ tdstNodeInterpret *fn_p_stReadAnalogJoystickMario(HIE_tdstSuperObject *hSO, tdst
                 stQ.xZ = 0.0f;
             }
         } else {
-            /* direction du perso vers la caméra, à plat */
+            /* direction du perso vers la caméra, à plat | EN: direction from the character to the camera, flattened */
             stQ.xZ = 0.0f;
             if (JOY_fn_bIsNullVector(&stQ)) {
                 MAT_fn_vGetRotationVectorBaseK(hPerso->hGlobalMatrix, &stQ);
@@ -424,7 +449,8 @@ tdstNodeInterpret *fn_p_stReadAnalogJoystickMario(HIE_tdstSuperObject *hSO, tdst
             stVec.xY = xInv * stVec.xY;
             stVec.xZ = xInv * stVec.xZ;
         }
-        /* angle entre la direction voulue et l'avant du perso (-J, à plat) */
+        /* angle entre la direction voulue et l'avant du perso (-J, à plat)
+         * EN: angle between the wanted direction and the front of the character (-J, flattened) */
         MAT_fn_vGetRotationVectorBaseJ(hSO->hGlobalMatrix, &stJ);
         stN.xX = -stJ.xX;
         stN.xY = -stJ.xY;
@@ -451,7 +477,8 @@ tdstNodeInterpret *fn_p_stReadAnalogJoystickMario(HIE_tdstSuperObject *hSO, tdst
         stVec.xY = xForce * stVec.xY;
         stVec.xZ = xForce * stVec.xZ;
         if (lRotate != 0 && !JOY_fn_bIsNull(xTurnSpeed)) {
-            /* le perso tourne vers la direction, d'un angle borné par la vitesse de rotation */
+            /* le perso tourne vers la direction, d'un angle borné par la vitesse de rotation
+             * EN: the character turns toward the direction, by an angle bounded by the rotation speed */
             MTH_tdxReal xTurn = (JOY_C_xTurnPerMs * (MTH_tdxReal)lDeltaTime) * (xTurnSpeed * (xAngle * xForce));
 
             xTurn = (__builtin_fabsf(xAngle) - __builtin_fabsf(xTurn) >= 0.0f) ? xTurn : xAngle;
@@ -473,7 +500,7 @@ tdstNodeInterpret *fn_p_stReadAnalogJoystickMario(HIE_tdstSuperObject *hSO, tdst
         xAngle = xAngle * JOY_C_xRadToDeg;
     }
 
-    /* direction principale (secteur) */
+    /* direction principale (secteur) | EN: main direction (sector) */
     if (lSector != 0) {
         if (lMode == JOY_C_lModeVertical) {
             if (lH > lV)

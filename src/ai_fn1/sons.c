@@ -1,14 +1,19 @@
 /*
  * sons.c — procédures de l'IA sur la musique : emplacements de marqueurs de musique.
+ * EN: sons.c — AI procedures on music: music marker slots.
  */
 #include "ai_fn1.h"
 #include "../platform/r3_port.h"
 
-#define AI_C_eProcMusicMarkerSlotClear 812    /* vide le tampon d'un emplacement de marqueur */
-#define AI_C_uwErmBadProcedureId 40           /* identifiant de procédure inattendu (supposé) */
+#define AI_C_eProcMusicMarkerSlotClear 812    /* vide le tampon d'un emplacement de marqueur
+                                               * EN: empties the buffer of a marker slot */
+#define AI_C_uwErmBadProcedureId 40           /* identifiant de procédure inattendu (supposé)
+                                               * EN: unexpected procedure identifier (assumed) */
 
 /* 0x4c160 — procédure 812 : vide le tampon (dernier marqueur reçu) de l'emplacement de marqueur de musique n (de 1
- * au nombre d'emplacements) ; un autre identifiant est une erreur de l'IA */
+ * au nombre d'emplacements) ; un autre identifiant est une erreur de l'IA
+ * EN: procedure 812: empties the buffer (last marker received) of music marker slot n (from 1
+ * to the number of slots); another identifier is an AI error */
 tdstNodeInterpret *fn_p_stMusicMarkerSlotControlProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam;
@@ -25,7 +30,7 @@ tdstNodeInterpret *fn_p_stMusicMarkerSlotControlProcedure(HIE_tdstSuperObject *h
     return p_stNode;
 }
 
-/* ---- Requêtes et volumes des sons ---- */
+/* ---- Requêtes et volumes des sons ---- | EN: ---- Sound requests and volumes ---- */
 
 extern ubiS32 SND_g_lObjectTypeVoice;
 extern ubiS32 SND_g_lObjectTypeSound;
@@ -34,7 +39,10 @@ extern ubiS32 SND_g_lObjectTypeMusic;
 extern ubiS32 SND_g_lObjectTypeMenu;
 extern ubiS32 GAM_g_lSoundLineMusic;
 extern ubiU8 AI_g_ucSoundRequestKind;         /* genre de la requête sonore en cours (supposé : 1 avec canal des
-                                                 lèvres, 2 ambiance 759), remis à 0 après la requête */
+                                                 lèvres, 2 ambiance 759), remis à 0 après la requête
+                                                 EN: kind of the sound request in progress (assumed: 1 with lip
+                                                 channel,
+                                                 2 ambience 759), reset to 0 after the request */
 
 void SND_fn_vResetLastMarker(void);
 void fn_vTakeControlOfLipChannel(tdstEngineObject *p_stObject, ubiU16 uwChannel);
@@ -42,22 +50,25 @@ void SND_fn_vChangeVolumeSound(R3_intptr_t lObject, ubiS32 lEvent, ubiS32 lType,
 ubiS32 SND_fn_s32SendRequestJingle(R3_intptr_t lObject, R3_intptr_t lChannel, ubiS32 lType, void *uRefEvt, ubiS32 lA,
                                    void (*p_fnCallback)(ubiS32), ubiS32 lLine);
 
-/* Procédures de requêtes sonores (identifiants) */
+/* Procédures de requêtes sonores (identifiants) | EN: Sound request procedures (identifiers) */
 #define AI_C_eProcSoundVoice 754
 #define AI_C_eProcSoundSound 755
-#define AI_C_eProcSoundLipsChannel 756        /* canal des lèvres donné en argument */
-#define AI_C_eProcSoundLipsFamily 757         /* canal des lèvres de la famille */
+#define AI_C_eProcSoundLipsChannel 756        /* canal des lèvres donné en argument
+                                               * EN: lip channel given as argument */
+#define AI_C_eProcSoundLipsFamily 757         /* canal des lèvres de la famille | EN: lip channel of the family */
 #define AI_C_eProcSoundAmbiance 758
 #define AI_C_eProcSoundAmbianceKind2 759
 #define AI_C_eProcSoundMusic 760
 #define AI_C_eProcSoundMenu 761
-#define AI_C_eProcSoundVoiceSemaphore 762     /* 762 à 767 : mêmes requêtes avec un sémaphore en argument */
+#define AI_C_eProcSoundVoiceSemaphore 762     /* 762 à 767 : mêmes requêtes avec un sémaphore en argument
+                                               * EN: 762 to 767: same requests with a semaphore as argument */
 #define AI_C_eProcSoundSoundSemaphore 763
-#define AI_C_eProcSoundLipsSemaphore 764      /* sans argument de sémaphore */
+#define AI_C_eProcSoundLipsSemaphore 764      /* sans argument de sémaphore | EN: without semaphore argument */
 #define AI_C_eProcSoundAmbianceSemaphore 765
 #define AI_C_eProcSoundMusicSemaphore 766
 #define AI_C_eProcSoundMenuSemaphore 767
-#define AI_C_eProcSoundJingle 815             /* musique jouée comme jingle sur la ligne de la musique */
+#define AI_C_eProcSoundJingle 815             /* musique jouée comme jingle sur la ligne de la musique
+                                               * EN: music played as a jingle on the music line */
 
 #define AI_C_eProcVolumeMusic 768
 #define AI_C_eProcVolumeSound 769
@@ -66,7 +77,9 @@ ubiS32 SND_fn_s32SendRequestJingle(R3_intptr_t lObject, R3_intptr_t lChannel, ub
 #define AI_C_lNoSemaphore -3
 #define AI_C_lNoSoundObject -1
 
-/* Objet sonore du canal des lèvres uwChannel du perso (premier mot du canal ; -1 s'il est nul ou sans canaux) */
+/* Objet sonore du canal des lèvres uwChannel du perso (premier mot du canal ; -1 s'il est nul ou sans canaux)
+ * EN: Sound object of lip channel uwChannel of the character (first word of the channel; -1 if null or without
+ * channels) */
 static R3_intptr_t AI_fn_lGetLipsSoundObject(HIE_tdstSuperObject *hPerso, ubiU16 uwChannel)
 {
     tdstAChannel *a_stChannels = M_hEngineObject(hPerso)->h_3dData->hArrayOfChannels;
@@ -76,12 +89,15 @@ static R3_intptr_t AI_fn_lGetLipsSoundObject(HIE_tdstSuperObject *hPerso, ubiU16
 }
 
 /* 0x4d240 — requête sonore : événement (argument 1) joué pour le perso (voix, bruitages, canal des lèvres) ou
- * sans objet (ambiance, musique, menus) ; 762 à 767 prennent un sémaphore en argument 2, 815 joue un jingle */
+ * sans objet (ambiance, musique, menus) ; 762 à 767 prennent un sémaphore en argument 2, 815 joue un jingle
+ * EN: sound request: event (argument 1) played for the character (voice, sound effects, lip channel) or
+ * without object (ambience, music, menus); 762 to 767 take a semaphore as argument 2, 815 plays a jingle */
 tdstNodeInterpret *fn_p_stSoundProcedureSendRequest(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = p_stNode[-1].lParam;
-    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso) */
-    tdstGetSetParam stArg = {0};          /* voir fn_p_stSetPrevMusicFadeOut */
+    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso)
+                                           * EN: uninitialized in the original (see AI_fn_hGetProcedurePerso) */
+    tdstGetSetParam stArg = {0};          /* voir fn_p_stSetPrevMusicFadeOut | EN: see fn_p_stSetPrevMusicFadeOut */
     tdstGetSetParam stChannel = {0};
     void *uRefEvt;
     ubiS32 lSemaphore = AI_C_lNoSemaphore;
@@ -166,12 +182,15 @@ tdstNodeInterpret *fn_p_stSoundProcedureSendRequest(HIE_tdstSuperObject *hSO, td
 }
 
 /* 0x4d0f0 — change le volume d'un événement sonore (argument 1, volume en argument 2) : bruitage du perso (769),
- * musique (768) ou ambiance (770) */
+ * musique (768) ou ambiance (770)
+ * EN: changes the volume of a sound event (argument 1, volume as argument 2): sound effect of the character (769),
+ * music (768) or ambience (770) */
 tdstNodeInterpret *fn_p_stSoundProcedureChangeVolumeId(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = p_stNode[-1].lParam;
-    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso) */
-    tdstGetSetParam stArg = {0};          /* voir fn_p_stSetPrevMusicFadeOut */
+    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso)
+                                           * EN: uninitialized in the original (see AI_fn_hGetProcedurePerso) */
+    tdstGetSetParam stArg = {0};          /* voir fn_p_stSetPrevMusicFadeOut | EN: see fn_p_stSetPrevMusicFadeOut */
     R3_intptr_t lObject;
     ubiS32 lEvent, lVolume, lType;
 

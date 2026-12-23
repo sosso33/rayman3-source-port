@@ -1,6 +1,8 @@
 /*
  * port/sys/posix/r3_sys_posix.c — dorsal POSIX de la couche système (port/sys/r3_sys.h) : pthreads, clock_gettime.
  * macOS, Linux, BSD.
+ * EN: port/sys/posix/r3_sys_posix.c — POSIX backend of the system layer (port/sys/r3_sys.h): pthreads,
+ * clock_gettime. macOS, Linux, BSD.
  */
 #include "../r3_sys.h"
 
@@ -72,7 +74,8 @@ uint32_t R3SYS_ThreadCurrentId(void)
 }
 
 void R3SYS_ThreadYield(void) { sched_yield(); }
-void R3SYS_ThreadSetCore(R3SYS_Thread *p_stThread, int iCore) { (void)p_stThread; (void)iCore; }   /* indicatif */
+void R3SYS_ThreadSetCore(R3SYS_Thread *p_stThread, int iCore) { (void)p_stThread; (void)iCore; }   /* indicatif
+                                                                                                    * EN: indicative */
 void R3SYS_ThreadSetCurrentCore(int iCore) { (void)iCore; }
 
 R3SYS_Mutex *R3SYS_MutexCreate(int bRecursive)
@@ -173,7 +176,7 @@ void R3SYS_LocalTime(R3SYS_DateTime *p_stDateTime)
     p_stDateTime->uwMilliseconds = (uint16_t)(st.tv_nsec / 1000000L);
 }
 
-/* ---- Fichiers ---- */
+/* ---- Fichiers ---- | EN: ---- Files ---- */
 #include <dirent.h>
 #include <limits.h>
 #include <stdio.h>
@@ -185,15 +188,17 @@ void R3SYS_LocalTime(R3SYS_DateTime *p_stDateTime)
 #include <mach-o/dyld.h>
 #endif
 
-/* Morceau d'un fichier virtuel (R3SYS_FileOpenParts) : fichier de l'hôte ouvert ou octets en mémoire */
+/* Morceau d'un fichier virtuel (R3SYS_FileOpenParts) : fichier de l'hôte ouvert ou octets en mémoire
+ * EN: Piece of a virtual file (R3SYS_FileOpenParts): open host file or bytes in memory */
 typedef struct r3sys_tdstPart {
-    FILE *p_stFile;                            /* NULL : p_ucData */
+    FILE *p_stFile;                            /* NULL : p_ucData | EN: NULL: p_ucData */
     unsigned char *p_ucData;
-    int64_t llOffset, llSize, llStart;         /* llStart : position du morceau dans le fichier virtuel */
+    int64_t llOffset, llSize, llStart;         /* llStart : position du morceau dans le fichier virtuel
+                                                * EN: llStart: position of the piece in the virtual file */
 } r3sys_tdstPart;
 
 struct R3SYS_File {
-    FILE *p_stFile;                            /* NULL pour un fichier virtuel */
+    FILE *p_stFile;                            /* NULL pour un fichier virtuel | EN: NULL for a virtual file */
     r3sys_tdstPart *a_stParts;
     int lNbParts;
     int64_t llPos, llSize;
@@ -291,7 +296,7 @@ size_t R3SYS_FileRead(R3SYS_File *p_stFile, void *p_vDst, size_t ulBytes)
 size_t R3SYS_FileWrite(R3SYS_File *p_stFile, const void *p_vSrc, size_t ulBytes)
 {
     if (p_stFile->p_stFile == NULL)
-        return 0;                              /* fichier virtuel : lecture seule */
+        return 0;                              /* fichier virtuel : lecture seule | EN: virtual file: read-only */
     return fwrite(p_vSrc, 1, ulBytes, p_stFile->p_stFile);
 }
 int R3SYS_FileSeek(R3SYS_File *p_stFile, int64_t llOffset, int iOrigin)
@@ -322,7 +327,8 @@ int64_t R3SYS_FileModTime(R3SYS_File *p_stFile)
     struct stat st;
     FILE *f = p_stFile->p_stFile;
     for (int i = 0; f == NULL && i < p_stFile->lNbParts; i++)
-        f = p_stFile->a_stParts[i].p_stFile;   /* fichier virtuel : date du premier fichier de l'hôte */
+        f = p_stFile->a_stParts[i].p_stFile;   /* fichier virtuel : date du premier fichier de l'hôte
+                                                * EN: virtual file: date of the first host file */
     return f != NULL && fstat(fileno(f), &st) == 0 ? (int64_t)st.st_mtime : -1;
 }
 
@@ -390,7 +396,8 @@ int R3SYS_PathMakeDir(const char *szHostPath)
     struct stat st;
     if (mkdir(szHostPath, 0755) == 0)
         return 0;
-    /* « déjà là » : un dossier, pas un fichier du même nom */
+    /* « déjà là » : un dossier, pas un fichier du même nom
+     * EN: "already there": a directory, not a file of the same name */
     return errno == EEXIST && stat(szHostPath, &st) == 0 && S_ISDIR(st.st_mode) ? 0 : -1;
 }
 
@@ -444,7 +451,7 @@ const char *R3SYS_UserDir(void)
         else
             snprintf(szDir, sizeof szDir, "%s/.local/share/rayman3", h ? h : ".");
 #endif
-        /* création des dossiers intermédiaires */
+        /* création des dossiers intermédiaires | EN: creation of intermediate directories */
         for (char *p = szDir + 1; *p; p++)
             if (*p == '/') {
                 *p = '\0';
@@ -465,7 +472,7 @@ const char *R3SYS_TempDir(void)
 char R3SYS_PathSeparator(void) { return '/'; }
 int R3SYS_PathIsAbsolute(const char *szPath) { return szPath != NULL && szPath[0] == '/'; }
 
-/* ---- Navigateur ---- */
+/* ---- Navigateur ---- | EN: ---- Browser ---- */
 #include <spawn.h>
 extern char **environ;
 
@@ -481,7 +488,7 @@ int R3SYS_OpenUrl(const char *szUrl)
 #endif
 }
 
-/* ---- Diagnostic de fin de programme ---- */
+/* ---- Diagnostic de fin de programme ---- | EN: ---- End-of-program diagnostics ---- */
 #include <execinfo.h>
 #include <signal.h>
 #include <string.h>
@@ -499,7 +506,8 @@ static void r3s_vDumpStack(const char *szWhy)
 
 static void r3s_vAtExit(void) { r3s_vDumpStack("exit"); }
 
-/* Signal : adresse fautive (si_addr) et registres pc, lr, fp du contexte interrompu (arm64, x86_64) */
+/* Signal : adresse fautive (si_addr) et registres pc, lr, fp du contexte interrompu (arm64, x86_64)
+ * EN: Signal: faulting address (si_addr) and pc, lr, fp registers of the interrupted context (arm64, x86_64) */
 static void r3s_vOnSignal(int iSig, siginfo_t *p_stInfo, void *p_vContext)
 {
     char sz[160];
@@ -550,7 +558,7 @@ void R3SYS_InstallExitTrace(void)
     }
 }
 
-/* ---- Mémoire du processus ---- */
+/* ---- Mémoire du processus ---- | EN: ---- Process memory ---- */
 #if defined(__APPLE__)
 #include <mach/mach.h>
 #include <malloc/malloc.h>
@@ -587,7 +595,7 @@ void R3SYS_ProcessMemory(uint64_t *p_ullFootprint, uint64_t *p_ullHeapInUse)
 #endif
 }
 
-/* ---- Cadence du fil principal ---- */
+/* ---- Cadence du fil principal ---- | EN: ---- Main thread pacing ---- */
 #if defined(__APPLE__)
 #include <mach/mach_time.h>
 #include <mach/thread_policy.h>
@@ -603,7 +611,8 @@ int R3SYS_ThreadSetFramePacing(uint32_t ulPeriodUs)
         return 0;
     dTicksPerUs = 1000.0 * (double)stBase.denom / (double)stBase.numer;
     stPolicy.period = (uint32_t)(ulPeriodUs * dTicksPerUs);
-    stPolicy.computation = (uint32_t)((ulPeriodUs / 3) * dTicksPerUs);   /* travail attendu : bien moins d'une image */
+    stPolicy.computation = (uint32_t)((ulPeriodUs / 3) * dTicksPerUs);   /* travail attendu : bien moins d'une image
+                                                                          * EN: expected work: much less than one frame */
     stPolicy.constraint = (uint32_t)(ulPeriodUs * dTicksPerUs);
     stPolicy.preemptible = 1;
     return thread_policy_set(mach_thread_self(), THREAD_TIME_CONSTRAINT_POLICY, (thread_policy_t)&stPolicy,

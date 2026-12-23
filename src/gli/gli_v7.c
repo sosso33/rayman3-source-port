@@ -3,11 +3,18 @@
  * Comportement Direct3D 8 exact (macros IDirect3DDevice8_… de gli_dx8.h) : la future couche d'abstraction du rendu
  * reprendra ces appels.
  * Globales : src/gli/globals.tsv.
+ *
+ * EN: gli_v7.c — GLI module, wave 7 (gli batch): Direct3D buffers of elements, Toby ribbons, textures, drawing.
+ * Exact Direct3D 8 behavior (IDirect3DDevice8_… macros of gli_dx8.h): the future rendering abstraction layer
+ * will take over these calls.
+ * Globals: src/gli/globals.tsv.
  */
 #include "gli.h"
 #include "gli_dx8.h"
 /* ai_fn1.h (rubans Toby) redéclare GLI_DX8_fn_bLightReflectionTestCaps avec un autre type de retour : nom écarté le
- * temps de l'inclusion */
+ * temps de l'inclusion
+ * EN: ai_fn1.h (Toby ribbons) redeclares GLI_DX8_fn_bLightReflectionTestCaps with another return type: name kept
+ * away during the include */
 #define GLI_DX8_fn_bLightReflectionTestCaps AI_FN1_GLI_DX8_fn_bLightReflectionTestCaps
 #include "../ai_fn1/ai_fn1.h"
 #undef GLI_DX8_fn_bLightReflectionTestCaps
@@ -26,7 +33,7 @@ void DrawToby(AI_tdstTobySegment *p_stSegment);
 void GAM_fn_vPushAllocMode(ubiS32 eMode);
 void GAM_fn_vPopAllocMode(void);
 
-/* Usages et réserves Direct3D */
+/* Usages et réserves Direct3D | EN: Direct3D usages and pools */
 #define D3DUSAGE_WRITEONLY 0x200u
 #define D3DUSAGE_SOFTWAREPROCESSING 0x10u
 #define D3DPOOL_DEFAULT 0
@@ -36,19 +43,27 @@ void GAM_fn_vPopAllocMode(void);
 #define D3DFVF_NORMAL 0x010u
 #define D3DFVF_TEXCOUNT_SHIFT 8
 
-/* Premier octet de GLI_g_a_ucDownloadBuffer : drapeaux d'accès aux tampons Direct3D partagés (supposé) */
+/* Premier octet de GLI_g_a_ucDownloadBuffer : drapeaux d'accès aux tampons Direct3D partagés (supposé)
+ * EN: First byte of GLI_g_a_ucDownloadBuffer: access flags of the shared Direct3D buffers (assumed) */
 #define GLI_M_ucDX8BufferFlags (GLI_g_a_ucDownloadBuffer[0])
-#define GLI_C_ucDX8BufferBusy 0x01              /* tampon occupé ailleurs : attendre */
-#define GLI_C_ucDX8BufferCreating 0x02          /* création de tampon en cours */
+#define GLI_C_ucDX8BufferBusy 0x01              /* tampon occupé ailleurs : attendre
+                                                 * EN: buffer busy elsewhere: wait */
+#define GLI_C_ucDX8BufferCreating 0x02          /* création de tampon en cours | EN: buffer creation in progress */
 
-#define GLI_C_ucDX8ElementDataChannel 1        /* canal mémoire des blocs GLI_tdstDX8ElementData */
-#define GLI_C_lMaxUVSetsInFVF 5                 /* au-delà, le format ne déclare pas de coordonnées de texture */
+#define GLI_C_ucDX8ElementDataChannel 1        /* canal mémoire des blocs GLI_tdstDX8ElementData
+                                                * EN: memory channel of the GLI_tdstDX8ElementData blocks */
+#define GLI_C_lMaxUVSetsInFVF 5                 /* au-delà, le format ne déclare pas de coordonnées de texture
+                                                 * EN: beyond this, the format does not declare texture coordinates */
 
-#define GLI_C_ulDrawMaskToby 0xFFFFFBFFu        /* -1025 : masque de dessin des rubans Toby */
-#define GLI_C_ulRenderFlagTransparent 0x8000u   /* BIG->ulRenderFlags : rendu transparent */
+#define GLI_C_ulDrawMaskToby 0xFFFFFBFFu        /* -1025 : masque de dessin des rubans Toby
+                                                 * EN: -1025: draw mask of Toby ribbons */
+#define GLI_C_ulRenderFlagTransparent 0x8000u   /* BIG->ulRenderFlags : rendu transparent
+                                                 * EN: BIG->ulRenderFlags: transparent rendering */
 
 /* Attente de la fin d'un usage concurrent des tampons partagés. Sic : l'original ne lit les drapeaux qu'une fois ;
- * si le bit « occupé » est posé, il boucle sans fin au lieu d'attendre qu'il retombe. */
+ * si le bit « occupé » est posé, il boucle sans fin au lieu d'attendre qu'il retombe.
+ * EN: Wait for the end of a concurrent use of the shared buffers. Sic: the original reads the flags only once;
+ * if the "busy" bit is set, it loops forever instead of waiting for it to clear. */
 static void GLI_fn_vWaitDX8BufferNotBusy(void)
 {
     ubiU8 ucFlags = GLI_M_ucDX8BufferFlags;
@@ -58,11 +73,15 @@ static void GLI_fn_vWaitDX8BufferNotBusy(void)
         }
 }
 
-/* ==== Tampons Direct3D des éléments de triangles indexés ================================================ */
+/* ==== Tampons Direct3D des éléments de triangles indexés ================================================
+ * EN: ==== Direct3D buffers of indexed triangles elements ==================================================== */
 
 /* 0x11c9b0 : prépare un tampon de sommets commun à tous les éléments (triangles indexés) de p_stObj, à remplir
  * par copie : tous doivent avoir déjà leurs tampons, avec la même taille de sommet. Tampon créé de la taille
- * cumulée (format du dernier élément) puis verrouillé (*p_p_ulData). Faux si impossible. */
+ * cumulée (format du dernier élément) puis verrouillé (*p_p_ulData). Faux si impossible.
+ * EN: prepare a vertex buffer common to all elements (indexed triangles) of p_stObj, to be filled
+ * by copy: all must already have their buffers, with the same vertex size. Buffer created with the cumulative
+ * size (format of the last element) then locked (*p_p_ulData). False if impossible. */
 ubiU8 GLI_DX8_bPrepareDuplicateVertexBufferForIndexedTriangleElement(GEO_tdstGeometricObject *p_stObj,
                                                                      IDirect3DVertexBuffer8 **p_p_stVertexBuffer,
                                                                      ubiU32 **p_p_ulData)
@@ -122,14 +141,17 @@ ubiU8 GLI_DX8_bPrepareDuplicateVertexBufferForIndexedTriangleElement(GEO_tdstGeo
 
 /* 0x11c140 : tampons Direct3D d'un élément (triangles indexés) recalculé à chaque trame : sommets (position,
  * normale, un couple de coordonnées par jeu de texture) pour tous les points de l'objet, index 16 bits des faces,
- * et bloc de description. Faux en cas d'échec. */
+ * et bloc de description. Faux en cas d'échec.
+ * EN: Direct3D buffers of an element (indexed triangles) recomputed at each frame: vertices (position,
+ * normal, one coordinate pair per texture set) for all the object's points, 16-bit face indices,
+ * and description block. False on failure. */
 ubiU8 GLI_DX8_bCreateVertexBuffersForRealTimeComputedEIT(GEO_tdstGeometricObject *p_stObj, ubiS16 xElement)
 {
     GEO_tdstElementIndexedTriangles *p_stElement =
         (GEO_tdstElementIndexedTriangles *)p_stObj->d_stListOfElements[xElement];
     ubiU32 ulUsage = D3DUSAGE_WRITEONLY;
     ubiU32 ulFormat = D3DFVF_XYZ | D3DFVF_NORMAL;
-    ubiU32 ulNbWords = 6;                       /* position et normale */
+    ubiU32 ulNbWords = 6;                       /* position et normale | EN: position and normal */
     ubiS16 xNbUVSets, i;
     IDirect3DVertexBuffer8 *p_stVertexBuffer;
     IDirect3DIndexBuffer8 *p_stIndexBuffer;
@@ -156,12 +178,14 @@ ubiU8 GLI_DX8_bCreateVertexBuffersForRealTimeComputedEIT(GEO_tdstGeometricObject
         GLI_DRV_fn_vDX8Error(hResult);
         return 0;
     }
-    /* bloc de description suivi d'un index par sommet et par jeu (n° du point compris) */
+    /* bloc de description suivi d'un index par sommet et par jeu (n° du point compris)
+     * EN: description block followed by one index per vertex and per set (point number included) */
     p_stData = (GLI_tdstDX8ElementData *)HMU_fn_p_vMalloc(
         sizeof(GLI_tdstDX8ElementData) + (ubiU32)(p_stObj->xNbPoints * (p_stElement->xNbUVSets + 1)) * 2,
         GLI_C_ucDX8ElementDataChannel);
     if (p_stData == NULL) {
-        IDirect3DVertexBuffer8_Release(p_stVertexBuffer);   /* sic : le tampon d'index n'est pas libéré */
+        IDirect3DVertexBuffer8_Release(p_stVertexBuffer);   /* sic : le tampon d'index n'est pas libéré
+                                                             * EN: sic: the index buffer is not freed */
         return 0;
     }
     p_stData->ulNbVertices = (ubiU32)p_stObj->xNbPoints;
@@ -179,20 +203,32 @@ ubiU8 GLI_DX8_bCreateVertexBuffersForRealTimeComputedEIT(GEO_tdstGeometricObject
     return 1;
 }
 
-/* ---- 0x11cc70 : tampons d'un élément de triangles indexés ---------------------------------------------- */
+/* ---- 0x11cc70 : tampons d'un élément de triangles indexés ----------------------------------------------
+ * EN: ---- 0x11cc70: buffers of an indexed triangles element ------------------------------------------------ */
 
 #define D3DFVF_DIFFUSE 0x040u
-#define GLI_C_ulDX8VertexColorAlpha 0xFF000000u /* couleur précalculée rendue opaque */
-#define GLI_C_ulMatColorOpaque 0x04000000u      /* xMaterialType : couleurs des sommets opaques (supposé) */
-#define GLI_C_ucStageFlagSkip 0x40              /* c_Flags : étage sauté (supposé) */
-#define GLI_C_ulMultiTextureTypeDual 2          /* ulMultiTextureType : deux textures, coordonnées communes (supposé) */
-#define GLI_C_ucTexOpOverLight 3                /* c_Operator de l'étage 0 : surbrillance par la table de 512 */
-#define GLI_C_ucTexOpWater 10                   /* c_Operator posé sur l'étage 0 de l'eau (supposé) */
-#define GLI_C_ulTexPropWater 0x200u             /* ulTextureProperties de l'étage « watereffect » (supposé) */
-#define GLI_C_ulSFXWaterV7 0x00000002u          /* ulSFXOptions / ulSFXCaps : eau */
-#define GLI_C_ulSFXHeatV7 0x00000004u           /* ulSFXOptions / ulSFXCaps : chaleur */
-#define GLI_C_lTransitionBlocFirst 2            /* fn_lGetTransitionBloc : bloc qui choisit le mode 1 */
-#define GLI_C_xDefaultLightMapU 0.5f            /* coordonnée fixe des jeux sans valeur */
+#define GLI_C_ulDX8VertexColorAlpha 0xFF000000u /* couleur précalculée rendue opaque
+                                                 * EN: precomputed color made opaque */
+#define GLI_C_ulMatColorOpaque 0x04000000u      /* xMaterialType : couleurs des sommets opaques (supposé)
+                                                 * EN: xMaterialType: opaque vertex colors (assumed) */
+#define GLI_C_ucStageFlagSkip 0x40              /* c_Flags : étage sauté (supposé)
+                                                 * EN: c_Flags: stage skipped (assumed) */
+#define GLI_C_ulMultiTextureTypeDual 2          /* ulMultiTextureType : deux textures, coordonnées communes (supposé)
+                                                 * EN: ulMultiTextureType: two textures, shared coordinates (assumed) */
+#define GLI_C_ucTexOpOverLight 3                /* c_Operator de l'étage 0 : surbrillance par la table de 512
+                                                 * EN: c_Operator of stage 0: highlight through the 512 table */
+#define GLI_C_ucTexOpWater 10                   /* c_Operator posé sur l'étage 0 de l'eau (supposé)
+                                                 * EN: c_Operator set on the water's stage 0 (assumed) */
+#define GLI_C_ulTexPropWater 0x200u             /* ulTextureProperties de l'étage « watereffect » (supposé)
+                                                 * EN: ulTextureProperties of the "watereffect" stage (assumed) */
+#define GLI_C_ulSFXWaterV7 0x00000002u          /* ulSFXOptions / ulSFXCaps : eau
+                                                 * EN: ulSFXOptions / ulSFXCaps: water */
+#define GLI_C_ulSFXHeatV7 0x00000004u           /* ulSFXOptions / ulSFXCaps : chaleur
+                                                 * EN: ulSFXOptions / ulSFXCaps: heat */
+#define GLI_C_lTransitionBlocFirst 2            /* fn_lGetTransitionBloc : bloc qui choisit le mode 1
+                                                 * EN: fn_lGetTransitionBloc: block that chooses mode 1 */
+#define GLI_C_xDefaultLightMapU 0.5f            /* coordonnée fixe des jeux sans valeur
+                                                 * EN: fixed coordinate of sets without a value */
 
 ubiS16 ISI_fn_xGetNbVertexRLI(void *hISI);
 ISI_tdstColor_GLI *ISI_fn_dGetVertexRLI(void *hISI);
@@ -217,7 +253,8 @@ void R3N_fn_vXboxGradeRLI(ubiU32 *d_ulColors, ubiU32 ulNb);
 extern ubiU32 WAT_g_ulWaterTextureStage;
 extern ubiU32 HEA_g_ulHeatTextureStage;
 
-/* Abandon de la création : drapeau « création en cours » retombé, échec rendu */
+/* Abandon de la création : drapeau « création en cours » retombé, échec rendu
+ * EN: Creation abort: "creation in progress" flag cleared, failure returned */
 static ubiU8 GLI_fn_bEndCreation(ubiU8 bResult)
 {
     GLI_M_ucDX8BufferFlags &= (ubiU8)~GLI_C_ucDX8BufferCreating;
@@ -225,7 +262,9 @@ static ubiU8 GLI_fn_bEndCreation(ubiU8 bResult)
 }
 
 /* Couleurs précalculées (RLI) des points de l'élément, en ARGB : surbrillance (étage 0 en surbrillance ou
- * transparence des sommets venue de l'objet), sinon brutes, ou pour une carte d'éclairage sans texture */
+ * transparence des sommets venue de l'objet), sinon brutes, ou pour une carte d'éclairage sans texture
+ * EN: Precomputed colors (RLI) of the element's points, in ARGB: highlight (highlighted stage 0 or
+ * vertex transparency coming from the object), otherwise raw, or for a lightmap without texture */
 static void GLI_fn_vConvertRLIColors(GEO_tdstGeometricObject *p_stObj, GEO_tdstElementIndexedTriangles *p_stElement,
                                      void *hISI, ubiU32 *d_ulColors, ISI_tdstColor_GLI *d_stRLI,
                                      float *d_xLightMapU, ubiU8 bLightMap)
@@ -242,13 +281,16 @@ static void GLI_fn_vConvertRLIColors(GEO_tdstGeometricObject *p_stObj, GEO_tdstE
         ISI_ColISIToRGBForLightmapWithoutTexture(d_ulColors, d_stRLI, (ubiU32)ISI_fn_xGetNbVertexRLI(hISI),
                                                  d_xLightMapU);
 #ifdef R3_NATIVE
-    /* « restauré » : étalonnage de la version Xbox (port/glue/r3_xbox_grading.c ; sans effet par défaut) */
+    /* « restauré » : étalonnage de la version Xbox (port/glue/r3_xbox_grading.c ; sans effet par défaut)
+     * EN: "restauré": color grading of the Xbox version (port/glue/r3_xbox_grading.c; no effect by default) */
     R3N_fn_vXboxGradeRLI(d_ulColors, (ubiU32)ISI_fn_xGetNbVertexRLI(hISI));
 #endif
 }
 
 /* Cherche parmi les xNbDone sommets déjà écrits celui du même point avec les mêmes index de texture (jeux espacés de
- * xNbFaces * 3 index) ; s'il existe, son numéro est écrit dans *p_uwIndex. Vrai si trouvé. */
+ * xNbFaces * 3 index) ; s'il existe, son numéro est écrit dans *p_uwIndex. Vrai si trouvé.
+ * EN: Look among the xNbDone vertices already written for that of the same point with the same texture indices
+ * (sets spaced xNbFaces * 3 indices apart); if it exists, its number is written to *p_uwIndex. True if found. */
 static ubiS32 GLI_fn_bFindSameVertex(GEO_tdstElementIndexedTriangles *p_stElement, GLI_tdstDX8ElementData *p_stData,
                                      ubiS16 xNbDone, ubiS16 *p_xFace, ubiS16 *p_xUV, ubiU16 *p_uwIndex)
 {
@@ -276,7 +318,10 @@ static ubiS32 GLI_fn_bFindSameVertex(GEO_tdstElementIndexedTriangles *p_stElemen
 
 /* Écrit le sommet n° xVertex (point *p_xFace, index de texture p_xUV[jeu * xNbFaces * 3]), et son numéro dans
  * *p_uwIndex, à *p_p_ucVertex :
- * position, normale, couleur précalculée, coordonnées de chaque jeu, puis coordonnées de la carte d'éclairage */
+ * position, normale, couleur précalculée, coordonnées de chaque jeu, puis coordonnées de la carte d'éclairage
+ * EN: Write vertex #xVertex (point *p_xFace, texture indices p_xUV[jeu * xNbFaces * 3]), and its number to
+ * *p_uwIndex, at *p_p_ucVertex:
+ * position, normal, precomputed color, coordinates of each set, then lightmap coordinates */
 static void GLI_fn_vWriteNewVertex(GEO_tdstGeometricObject *p_stObj, GEO_tdstElementIndexedTriangles *p_stElement,
                                    GLI_tdstDX8ElementData *p_stData, ubiS16 xVertex, ubiS16 *p_xFace, ubiS16 *p_xUV,
                                    ubiU16 *p_uwIndex, void *hISI, ubiU8 bLightMap, ubiU32 *d_ulColors, float *d_xLightMapU,
@@ -320,7 +365,8 @@ static void GLI_fn_vWriteNewVertex(GEO_tdstGeometricObject *p_stObj, GEO_tdstEle
         *p_p_ucVertex += sizeof(ACP_tdst2DUVValues);
 }
 
-/* Effets eau et chaleur du matériau de l'élément (si activés et disponibles) */
+/* Effets eau et chaleur du matériau de l'élément (si activés et disponibles)
+ * EN: Water and heat effects of the element material (if enabled and available) */
 static void GLI_fn_vInitElementSFX(GEO_tdstElementIndexedTriangles *p_stElement, ubiU32 ulFormat,
                                    ubiU8 *p_ucVertices, ubiU32 ulNbVertices, IDirect3DIndexBuffer8 *p_stIndexBuffer)
 {
@@ -351,7 +397,11 @@ static void GLI_fn_vInitElementSFX(GEO_tdstElementIndexedTriangles *p_stElement,
 /* 0x11cc70 : tampons Direct3D de l'élément xElement (triangles indexés) de p_stObj : sommets distincts (point et index
  * de texture), avec la couleur précalculée de hISI s'il y en a une et les coordonnées de la carte d'éclairage si
  * bLightMap ; index 16 bits des faces ; bloc de description. Rien à faire (vrai) si l'élément a déjà ses tampons ou
- * génère des sprites. ulNbPoints n'est pas lu. Faux en cas d'échec. */
+ * génère des sprites. ulNbPoints n'est pas lu. Faux en cas d'échec.
+ * EN: Direct3D buffers of element xElement (indexed triangles) of p_stObj: distinct vertices (point and texture
+ * indices), with the precomputed color of hISI if there is one and the lightmap coordinates if
+ * bLightMap; 16-bit face indices; description block. Nothing to do (true) if the element already has its buffers
+ * or generates sprites. ulNbPoints is not read. False on failure. */
 ACP_tdxBool GLI_DX8_bCreateVertexBufferForIndexedTriangleElement(GEO_tdstGeometricObject *p_stObj, void *hISI,
                                                                  ubiS16 xElement, ubiU32 ulNbPoints, ubiU8 bLightMap)
 {
@@ -383,17 +433,21 @@ ACP_tdxBool GLI_DX8_bCreateVertexBufferForIndexedTriangleElement(GEO_tdstGeometr
         ulUsage |= D3DUSAGE_SOFTWAREPROCESSING;
     if (hISI != NULL) {
         ulFormat = D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_DIFFUSE;
-        ulNbWords = 7;                          /* position, normale, couleur */
+        ulNbWords = 7;                          /* position, normale, couleur | EN: position, normal, color */
     } else {
         ulFormat = D3DFVF_XYZ | D3DFVF_NORMAL;
         ulNbWords = 6;
     }
     /* Reste d'un décompte des étages sautés, au résultat inutilisé (lecture gardée : elle ne s'arrête qu'au premier
-     * étage sans le drapeau) */
+     * étage sans le drapeau)
+     * EN: Remnant of a count of skipped stages, with an unused result (read kept: it only stops at the first
+     * stage without the flag) */
     p_ucStageFlags = &p_stElement->hMaterial->a_stMultiMaterial[0].c_Flags;
     while (*p_ucStageFlags & GLI_C_ucStageFlagSkip)
         p_ucStageFlags += sizeof(GLI_tdstMultiTextureMaterial);
     /* jeux de coordonnées du format : un de plus pour la carte d'éclairage, ou sans éclairage précalculé un jeu fixe
+     * (0.5, 0.5)
+     * EN: coordinate sets of the format: one more for the lightmap, or without precomputed lighting a fixed set
      * (0.5, 0.5) */
     if (hISI != NULL && bLightMap != 0)
         p_stElement->xNbUVSets++;
@@ -435,12 +489,14 @@ ACP_tdxBool GLI_DX8_bCreateVertexBufferForIndexedTriangleElement(GEO_tdstGeometr
     d_ulColors = NULL;
     d_xLightMapU = NULL;
     if (IDirect3DVertexBuffer8_Lock(p_stVertexBuffer, 0, 0, &p_ucVertex, D3DLOCK_DISCARD) < 0) {
-        IDirect3DVertexBuffer8_Release(p_stVertexBuffer);   /* sic : le tampon d'index n'est pas libéré */
+        IDirect3DVertexBuffer8_Release(p_stVertexBuffer);   /* sic : le tampon d'index n'est pas libéré
+                                                             * EN: sic: the index buffer is not freed */
         return GLI_fn_bEndCreation(0);
     }
     p_ucVertices = p_ucVertex;
 
-    /* bloc de description, dans la mémoire du niveau ou de la transition */
+    /* bloc de description, dans la mémoire du niveau ou de la transition
+     * EN: description block, in level or transition memory */
     if ((ubiU8)fn_bLevelHasTransitionMemory()) {
         if (fn_lGetTransitionBloc() == GLI_C_lTransitionBlocFirst)
             HMU_fn_vSetMemoriesInTransition1Mode();
@@ -469,13 +525,14 @@ ACP_tdxBool GLI_DX8_bCreateVertexBufferForIndexedTriangleElement(GEO_tdstGeometr
     for (i = 0; i < GLI_C_lNbExtraBuffers; i++)
         p_stData->a5_p_stExtraBuffers[i] = NULL;
     if (IDirect3DIndexBuffer8_Lock(p_stIndexBuffer, 0, 0, (ubiU8 **)&p_uwIndex, D3DLOCK_DISCARD) < 0) {
-        IDirect3DIndexBuffer8_Release(p_stIndexBuffer);     /* sic : ni le tampon de sommets ni le bloc libérés */
+        IDirect3DIndexBuffer8_Release(p_stIndexBuffer);     /* sic : ni le tampon de sommets ni le bloc libérés
+                                                             * EN: sic: neither the vertex buffer nor the block freed */
         return GLI_fn_bEndCreation(0);
     }
     p_xFace = &p_stElement->d_stListOfFacesTripled[0].a3_xIndex[0];
     p_xUV = &p_stElement->d_stListOfFacesTripledIndexOfUV[0].a3_xIndex[0];
 
-    /* couleurs précalculées des points */
+    /* couleurs précalculées des points | EN: precomputed point colors */
     if (hISI != NULL) {
         d_ulColors = (ubiU32 *)HMU_fn_p_vMalloc((ubiU32)ISI_fn_xGetNbVertexRLI(hISI) * 4, 1);
         d_stRLI = ISI_fn_dGetVertexRLI(hISI);
@@ -485,7 +542,8 @@ ACP_tdxBool GLI_DX8_bCreateVertexBufferForIndexedTriangleElement(GEO_tdstGeometr
     }
     p_stData->ulNbVertices = (ubiU32)xNbVertices;
 
-    /* un sommet par couple (point, index de texture) distinct ; chaque coin de face pointe sur le sien */
+    /* un sommet par couple (point, index de texture) distinct ; chaque coin de face pointe sur le sien
+     * EN: one vertex per distinct (point, texture index) pair; each face corner points to its own */
     xNbDone = 0;
     for (xFace = 0; xFace < p_stElement->xNbFaces * 3; xFace++, p_uwIndex++, p_xFace++, p_xUV++) {
         if (GLI_fn_bFindSameVertex(p_stElement, p_stData, xNbDone, p_xFace, p_xUV, p_uwIndex))
@@ -518,13 +576,15 @@ ACP_tdxBool GLI_DX8_bCreateVertexBufferForIndexedTriangleElement(GEO_tdstGeometr
     return 1;
 }
 
-/* ---- 0x11f350 : préparation des tableaux de géométrie ----------------------------------------------- */
+/* ---- 0x11f350 : préparation des tableaux de géométrie -----------------------------------------------
+ * EN: ---- 0x11f350: preparation of the geometry arrays --------------------------------------------------- */
 
-#define GEO_C_xElementIndexedTrianglesBis 13    /* type d'élément accepté avec les triangles indexés (supposé) */
-#define GLI_C_lMaxVerticesPerArray 65535        /* index 16 bits */
+#define GEO_C_xElementIndexedTrianglesBis 13    /* type d'élément accepté avec les triangles indexés (supposé)
+                                                 * EN: element type accepted along with indexed triangles (assumed) */
+#define GLI_C_lMaxVerticesPerArray 65535        /* index 16 bits | EN: 16-bit index */
 #define GLI_C_lNbGeometricArrays 2
 #define GLI_C_lMaxColorStreams 5
-/* Jetons de déclaration de nuanceur de sommets (D3DVSD_…) */
+/* Jetons de déclaration de nuanceur de sommets (D3DVSD_…) | EN: Vertex shader declaration tokens (D3DVSD_…) */
 #define D3DVSD_STREAM(n) (0x20000000u | (ubiU32)(n))
 #define D3DVSD_REG(lReg, lType) (0x40000000u | ((ubiU32)(lType) << 16) | (ubiU32)(lReg))
 #define D3DVSD_END 0xFFFFFFFFu
@@ -557,7 +617,9 @@ ACP_tdxBool GAM_fn_bIsEngineInFixMode(void);
 void GAM_fn_vSetEngineInFixMode(void);
 
 /* L'objet entre-t-il dans ce passage ? Avec bDeformable, seulement les objets déformables (sinus de transparence ou
- * déformation), sinon seulement les autres */
+ * déformation), sinon seulement les autres
+ * EN: Does the object enter this pass? With bDeformable, only deformable objects (transparency sine or
+ * deformation), otherwise only the others */
 static ubiS32 GLI_fn_bObjectInArrayPass(GEO_tdstGeometricObject *p_stObj, ubiS32 bDeformable)
 {
     if (bDeformable != 0 && p_stObj->bVT_Used_As_Sinus_Percent == 0 && p_stObj->bDeformable == 0)
@@ -567,7 +629,8 @@ static ubiS32 GLI_fn_bObjectInArrayPass(GEO_tdstGeometricObject *p_stObj, ubiS32
     return 1;
 }
 
-/* Tous les éléments de l'objet sont-ils des triangles indexés (types 1 ou 13) ? */
+/* Tous les éléments de l'objet sont-ils des triangles indexés (types 1 ou 13) ?
+ * EN: Are all the object's elements indexed triangles (types 1 or 13)? */
 static ubiS32 GLI_fn_bOnlyTriangleElements(GEO_tdstGeometricObject *p_stObj)
 {
     ubiS32 lNb = p_stObj->xNbElements;
@@ -580,7 +643,9 @@ static ubiS32 GLI_fn_bOnlyTriangleElements(GEO_tdstGeometricObject *p_stObj)
 }
 
 /* Premier passage, pour un objet : multitexture optimisée de chaque élément (avec éclairage précalculé, d'après la
- * transparence des sommets ; sinon comme un personnage), jeux de coordonnées et étages de texture maximaux */
+ * transparence des sommets ; sinon comme un personnage), jeux de coordonnées et étages de texture maximaux
+ * EN: First pass, for one object: optimized multitexture of each element (with precomputed lighting, according
+ * to the vertex transparency; otherwise like a character), maximum coordinate sets and texture stages */
 static void GLI_fn_vScanObjectForArray(GEO_tdstGeometricObject *p_stObj, void *hISI, ubiS32 *p_lMaxUVSets,
                                        ubiS32 *p_lNbUVSets, ubiS32 *p_lMaxStages)
 {
@@ -602,7 +667,8 @@ static void GLI_fn_vScanObjectForArray(GEO_tdstGeometricObject *p_stObj, void *h
         else
             GLI_fn_vOptimizeMultiTextureForCharacters(p_stElement);
         p_stMat = p_stElement->hMaterial;
-        /* reste d'un décompte des étages sautés, au résultat inutilisé (voir 0x11cc70) */
+        /* reste d'un décompte des étages sautés, au résultat inutilisé (voir 0x11cc70)
+         * EN: remnant of a count of skipped stages, with an unused result (see 0x11cc70) */
         p_ucStageFlags = &p_stMat->a_stMultiMaterial[0].c_Flags;
         while (*p_ucStageFlags & GLI_C_ucStageFlagSkip)
             p_ucStageFlags += sizeof(GLI_tdstMultiTextureMaterial);
@@ -621,7 +687,9 @@ static void GLI_fn_vScanObjectForArray(GEO_tdstGeometricObject *p_stObj, void *h
 }
 
 /* Second passage, pour un objet : sommets de chaque élément comptés dans le tableau courant *p_p_lNbVertices ; un
- * élément qui le ferait dépasser 65535 sommets passe au tableau suivant (*p_lNbArrays + 1) */
+ * élément qui le ferait dépasser 65535 sommets passe au tableau suivant (*p_lNbArrays + 1)
+ * EN: Second pass, for one object: vertices of each element counted in the current array *p_p_lNbVertices; an
+ * element that would push it past 65535 vertices moves to the next array (*p_lNbArrays + 1) */
 static void GLI_fn_vCountObjectVertices(GEO_tdstGeometricObject *p_stObj, ubiS32 **p_p_lNbVertices,
                                         ubiS32 *p_lNbArrays)
 {
@@ -653,7 +721,9 @@ static void GLI_fn_vCountObjectVertices(GEO_tdstGeometricObject *p_stObj, ubiS32
 }
 
 /* Troisième passage : tampon de sommets (et sa copie en mémoire pour les familles) du tableau lArrayNo, et avec des
- * flux de couleurs, un tampon de couleurs par étage. Faux si une création échoue. */
+ * flux de couleurs, un tampon de couleurs par étage. Faux si une création échoue.
+ * EN: Third pass: vertex buffer (and its in-memory copy for families) of array lArrayNo, and with
+ * color streams, one color buffer per stage. False if a creation fails. */
 static ubiS32 GLI_fn_bCreateGeometricArray(ubiS32 lArrayNo, ubiS32 lSize, ubiU32 ulUsage, ubiU32 ulFVF,
                                            ubiU32 ulColorUsage, ubiU32 ulColorSize, ubiS32 lInTransition)
 {
@@ -669,7 +739,8 @@ static ubiS32 GLI_fn_bCreateGeometricArray(ubiS32 lArrayNo, ubiS32 lSize, ubiU32
         GLI_DRV_fn_vDX8Error(hResult);
         return 0;
     }
-    /* le drapeau « création en cours » reste posé après une création réussie */
+    /* le drapeau « création en cours » reste posé après une création réussie
+     * EN: the "creation in progress" flag stays set after a successful creation */
     if (GAM_g_bGeometricsOfFamilies != 0) {
         if (lInTransition != 0) {
             bRestoreLevelMode = 0;
@@ -705,7 +776,9 @@ static ubiS32 GLI_fn_bCreateGeometricArray(ubiS32 lArrayNo, ubiS32 lSize, ubiU32
 }
 
 /* Nuanceur de sommets des flux séparés (recréé) : flux 0 = position, normale et coordonnées de texture
- * (a_ulTokens), flux 1 = couleur */
+ * (a_ulTokens), flux 1 = couleur
+ * EN: Vertex shader of the separate streams (recreated): stream 0 = position, normal and texture coordinates
+ * (a_ulTokens), stream 1 = color */
 static void GLI_fn_vCreateGeometricArrayShader(const ubiU32 *a_ulTokens, ubiS32 lNbTokens)
 {
     ubiU32 a_ulDeclaration[1 + 2 + GLI_C_lMaxUVSetsInDeclaration + 3];
@@ -734,13 +807,21 @@ static void GLI_fn_vCreateGeometricArrayShader(const ubiU32 *a_ulTokens, ubiS32 
  * lArray (d_lArrayIndex[i] == lArray ; avec bDeformable, les objets déformables) : format des sommets (position,
  * normale, couleur si éclairage précalculé, jeux de coordonnées), sommets comptés et répartis en tableaux de 65535
  * au plus, tampons créés ; avec des objets à transparence des sommets, couleurs en flux séparés et nuanceur de
- * sommets. Rien sans flux multiples (ulMaxStreams nul). */
+ * sommets. Rien sans flux multiples (ulMaxStreams nul).
+ *
+ * EN: prepare the geometry arrays (common vertex buffers) of objects d_p_stObjects[i] of array
+ * lArray (d_lArrayIndex[i] == lArray; with bDeformable, the deformable objects): vertex format (position,
+ * normal, color if precomputed lighting, coordinate sets), vertices counted and split into arrays of 65535
+ * at most, buffers created; with objects having vertex transparency, colors in separate streams and vertex
+ * shader. Nothing without multiple streams (ulMaxStreams zero). */
 void GLI_fn_vPrepareInitArrayOfGeometrics(GEO_tdstGeometricObject **d_p_stObjects, void **d_hISI,
                                           ubiS32 *d_lArrayIndex, ubiS32 lNbObjects, ubiS32 lArray,
                                           ubiS32 bDeformable)
 {
     /* Sic (latent) : nombres de sommets des tableaux et jetons de la déclaration se suivent ; au-delà de deux
-     * tableaux (plus de 2 × 65535 sommets), l'original écrit et lit les compteurs dans les jetons, comme ici. */
+     * tableaux (plus de 2 × 65535 sommets), l'original écrit et lit les compteurs dans les jetons, comme ici.
+     * EN: Sic (latent): the arrays' vertex counts and the declaration tokens are contiguous; beyond two
+     * arrays (more than 2 × 65535 vertices), the original writes and reads the counters in the tokens, as here. */
     ubiS32 a_lWork[GLI_C_lNbGeometricArrays + 2 + GLI_C_lMaxUVSetsInDeclaration + 2];
     ubiS32 *a2_lNbVertices = a_lWork;
     ubiU32 *a_ulTokens = (ubiU32 *)&a_lWork[GLI_C_lNbGeometricArrays];
@@ -762,9 +843,10 @@ void GLI_fn_vPrepareInitArrayOfGeometrics(GEO_tdstGeometricObject **d_p_stObject
     if (!GLIDX8_fnc_IsTnLHardware())
         ulColorUsage |= D3DUSAGE_SOFTWAREPROCESSING;
     ulFVF = D3DFVF_XYZ | D3DFVF_NORMAL;
-    GLI_g_lGeometricArrayVertexSize += 6;      /* position, normale */
+    GLI_g_lGeometricArrayVertexSize += 6;      /* position, normale | EN: position, normal */
 
-    /* flux de couleurs séparés si un objet a une transparence des sommets (jamais pour les familles) */
+    /* flux de couleurs séparés si un objet a une transparence des sommets (jamais pour les familles)
+     * EN: separate color stream if an object has vertex transparency (never for families) */
     if (GAM_g_bGeometricsOfFamilies != 0) {
         GLI_g_bGeometricArrayColorStreams = 0;
     } else {
@@ -785,7 +867,8 @@ void GLI_fn_vPrepareInitArrayOfGeometrics(GEO_tdstGeometricObject **d_p_stObject
         a_ulTokens[lNbTokens++] = D3DVSD_REG(GLI_C_lVSRegNormal, D3DVSDT_FLOAT3);
     }
 
-    /* premier passage : multitexture, jeux de coordonnées et étages */
+    /* premier passage : multitexture, jeux de coordonnées et étages
+     * EN: first pass: multitexture, coordinate sets and stages */
     for (i = 0; i < lNbObjects; i++) {
         if (d_hISI[i] != NULL && bHasRLI == 0)
             bHasRLI = 1;
@@ -798,7 +881,8 @@ void GLI_fn_vPrepareInitArrayOfGeometrics(GEO_tdstGeometricObject **d_p_stObject
     }
     GLI_g_lGeometricArrayNbStages = lMaxStages;
 
-    /* jeux de coordonnées : fixés par la carte ; transition et objets déformables ne peuvent pas en avoir plus */
+    /* jeux de coordonnées : fixés par la carte ; transition et objets déformables ne peuvent pas en avoir plus
+     * EN: coordinate sets: fixed by the card; transition and deformable objects cannot have more */
     if (lArray != 0 || bDeformable != 0) {
         if (lNbUVSets <= GLI_g_lGeometricArrayNbUVSets)
             lNbUVSets = GLI_g_lGeometricArrayNbUVSets;
@@ -828,7 +912,7 @@ void GLI_fn_vPrepareInitArrayOfGeometrics(GEO_tdstGeometricObject **d_p_stObject
         GLI_g_lGeometricArrayVertexSize += lUVWords;
     }
 
-    /* second passage : sommets comptés, répartis en tableaux */
+    /* second passage : sommets comptés, répartis en tableaux | EN: second pass: vertices counted, split into arrays */
     p_lNbVertices = a2_lNbVertices;
     for (i = 0; i < lNbObjects; i++) {
         p_stObj = d_p_stObjects[i];
@@ -839,7 +923,7 @@ void GLI_fn_vPrepareInitArrayOfGeometrics(GEO_tdstGeometricObject **d_p_stObject
         GLI_fn_vCountObjectVertices(p_stObj, &p_lNbVertices, &lNbArrays);
     }
 
-    /* tampons */
+    /* tampons | EN: buffers */
     for (k = 0; k < lNbArrays; k++) {
         lSize = (ubiS32)((ubiU32)(GLI_g_lGeometricArrayVertexSize * a2_lNbVertices[k]) << 2);
         if (lSize == 0)
@@ -859,9 +943,11 @@ void GLI_fn_vPrepareInitArrayOfGeometrics(GEO_tdstGeometricObject **d_p_stObject
         GLI_fn_vCreateGeometricArrayShader(a_ulTokens, lNbTokens);
 }
 
-/* ==== Rubans Toby ======================================================================================== */
+/* ==== Rubans Toby ========================================================================================
+ * EN: ==== Toby ribbons ======================================================================================= */
 
-/* 0xedab0 : dessine les rubans Toby (matériau commun, alpha propre à chaque ruban), dans le repère monde */
+/* 0xedab0 : dessine les rubans Toby (matériau commun, alpha propre à chaque ruban), dans le repère monde
+ * EN: draw the Toby ribbons (common material, alpha specific to each ribbon), in the world frame */
 void GLI_v_DisplayTobies(GLD_tdstViewportAttributes *p_stVpt)
 {
     MAT_tdstTransformation *p_stInv = &GLI_g_stInvertedCameraMatrix;
@@ -903,14 +989,18 @@ void GLI_v_DisplayTobies(GLD_tdstViewportAttributes *p_stVpt)
     }
 }
 
-/* ==== Mise à jour des sommets des éléments =============================================================== */
+/* ==== Mise à jour des sommets des éléments ===============================================================
+ * EN: ==== Updating element vertices ========================================================================== */
 
 /* Bit de uiFlags des matériaux : élément ni dessiné (0x1198f0) ni mis à jour (0x11af80) (rôle supposé ; gli.c le lit
- * aussi comme « élément prioritaire » pour les ombres) */
+ * aussi comme « élément prioritaire » pour les ombres)
+ * EN: uiFlags bit of materials: element neither drawn (0x1198f0) nor updated (0x11af80) (assumed role; gli.c also
+ * reads it as "priority element" for shadows) */
 #define GLI_C_uwMatSkipElement 0x0020
-#define GLI_C_ulNbBaseWords 6                   /* position et normale */
+#define GLI_C_ulNbBaseWords 6                   /* position et normale | EN: position and normal */
 
-/* Élément de triangles indexés de p_stObj dont les sommets sont à mettre à jour (sans GLI_C_uwMatSkipElement) */
+/* Élément de triangles indexés de p_stObj dont les sommets sont à mettre à jour (sans GLI_C_uwMatSkipElement)
+ * EN: Indexed triangles element of p_stObj whose vertices are to be updated (without GLI_C_uwMatSkipElement) */
 static GEO_tdstElementIndexedTriangles *GLI_fn_p_stGetUpdatedElement(GEO_tdstGeometricObject *p_stObj, ubiS16 xElem)
 {
     GEO_tdstElementIndexedTriangles *p_stElement;
@@ -925,7 +1015,10 @@ static GEO_tdstElementIndexedTriangles *GLI_fn_p_stGetUpdatedElement(GEO_tdstGeo
 
 /* 0x11af80 : recopie les positions (et les normales si bNormals) des points de p_stObj dans les sommets des
  * éléments à mettre à jour. Si tous partagent un même tampon de sommets avec une copie en mémoire, la copie est
- * mise à jour puis envoyée en entier dans le tampon (une fois par élément) ; sinon chaque élément est traité seul. */
+ * mise à jour puis envoyée en entier dans le tampon (une fois par élément) ; sinon chaque élément est traité seul.
+ * EN: copy the positions (and normals if bNormals) of the points of p_stObj into the vertices of the
+ * elements to update. If all share the same vertex buffer with an in-memory copy, the copy is
+ * updated then sent whole into the buffer (once per element); otherwise each element is handled alone. */
 void GLI_DX8_vApplyChangesToVerticesOfObject(GEO_tdstGeometricObject *p_stObj, ubiU8 bNormals)
 {
     IDirect3DVertexBuffer8 *p_stCommonBuffer = NULL;
@@ -984,12 +1077,14 @@ void GLI_DX8_vApplyChangesToVerticesOfObject(GEO_tdstGeometricObject *p_stObj, u
         }
         if (!(ulFormat & GLI_C_ulDX8VertexNormal))
             ucNbWords -= 3;
-        /* copie en mémoire du tampon commun, à partir du premier sommet de l'élément */
+        /* copie en mémoire du tampon commun, à partir du premier sommet de l'élément
+         * EN: in-memory copy of the common buffer, from the element's first vertex */
         p_ucVertex = (ubiU8 *)p_stData->p_vSharedData + ucNbWords * p_stData->ulUnknown38 * 4;
         xNb = (ubiS16)p_stData->ulNbVertices;
         ulVertexSize = ((ubiU32)ucNbWords << 2) & 0x3FCu;
         ulIndexStep = (ubiU32)(p_stElement->xNbUVSets + 1);
-        /* sic : boucles « faire tant que » : un sommet est écrit même si l'élément n'en a pas */
+        /* sic : boucles « faire tant que » : un sommet est écrit même si l'élément n'en a pas
+         * EN: sic: "do while" loops: one vertex is written even if the element has none */
         if (bNormals) {
             do {
                 R3_MemMove(p_ucVertex, &d_stPoints[*p_xIndex], sizeof(MTH3D_tdstVector));
@@ -1015,7 +1110,9 @@ void GLI_DX8_vApplyChangesToVerticesOfObject(GEO_tdstGeometricObject *p_stObj, u
 }
 
 /* 0x11b5c0 : recopie positions, normales et coordonnées de texture de tous les points de l'objet dans le tampon de
- * sommets de l'élément xElement, et ses faces dans son tampon d'index (élément recalculé à chaque trame) */
+ * sommets de l'élément xElement, et ses faces dans son tampon d'index (élément recalculé à chaque trame)
+ * EN: copy positions, normals and texture coordinates of all the object's points into the vertex
+ * buffer of element xElement, and its faces into its index buffer (element recomputed at each frame) */
 void GLI_DX8_fn_vApplyChangesToVerticesAndUvsOfElementIndexedTrianglesOfObject(ubiS16 xElement,
                                                                              GEO_tdstGeometricObject *p_stObj)
 {
@@ -1056,7 +1153,8 @@ void GLI_DX8_fn_vApplyChangesToVerticesAndUvsOfElementIndexedTrianglesOfObject(u
     for (xPoint = 0; xPoint < p_stObj->xNbPoints; xPoint++) {
         R3_MemMove(p_ucVertex, p_stPoint, sizeof(MTH3D_tdstVector));
         R3_MemMove(p_ucVertex + sizeof(MTH3D_tdstVector), p_stNormal, sizeof(MTH3D_tdstVector));
-        /* coordonnées de texture prises à la suite dans la liste de l'élément (lfd/stfd : bits conservés) */
+        /* coordonnées de texture prises à la suite dans la liste de l'élément (lfd/stfd : bits conservés)
+         * EN: texture coordinates taken in sequence from the element's list (lfd/stfd: bits preserved) */
         for (xSet = 0; xSet < p_stElement->xNbUVSets; xSet++) {
             *(unsigned long long *)(p_ucVertex + 2 * sizeof(MTH3D_tdstVector) + xSet * sizeof(ACP_tdst2DUVValues)) =
                 *(unsigned long long *)p_stUV;
@@ -1071,7 +1169,8 @@ void GLI_DX8_fn_vApplyChangesToVerticesAndUvsOfElementIndexedTrianglesOfObject(u
     IDirect3DIndexBuffer8_Unlock(p_stIndexBuffer);
 }
 
-/* 0x11a460 : copie ulNbVertices positions dans le tampon de sommets des volumes d'ombre (vidé à l'occasion) */
+/* 0x11a460 : copie ulNbVertices positions dans le tampon de sommets des volumes d'ombre (vidé à l'occasion)
+ * EN: copy ulNbVertices positions into the shadow volume vertex buffer (discarded on occasion) */
 void GLI_vUpdateVertexBufferForShadowVol(IDirect3DVertexBuffer8 *p_stVertexBuffer, MTH3D_tdstVector *d_stVertices,
                                          ubiU32 ulNbVertices)
 {
@@ -1092,14 +1191,18 @@ void GLI_vUpdateVertexBufferForShadowVol(IDirect3DVertexBuffer8 *p_stVertexBuffe
     IDirect3DVertexBuffer8_Unlock(p_stVertexBuffer);
 }
 
-/* ==== Arêtes des objets (ombres dynamiques) ============================================================= */
+/* ==== Arêtes des objets (ombres dynamiques) =============================================================
+ * EN: ==== Object edges (dynamic shadows) ==================================================================== */
 
 #define GLI_C_ucSendingCharacterInTransition 2  /* GLI_GetSendingACharacter : personnage en cours de transition
-                                                   (supposé) : allocation dans le mode « niveau » */
+                                                   (supposé) : allocation dans le mode « niveau »
+                                                   EN: GLI_GetSendingACharacter: character in transition
+                                                   (assumed): allocation in "level" mode */
 #define GLI_C_lAllocModeLevel 0
 #define GLI_C_ucEdgesChannel 1
 
-/* N° de l'arête (xA, xB) dans la table en cours, dans un sens ou dans l'autre ; ajoutée à la fin si absente */
+/* N° de l'arête (xA, xB) dans la table en cours, dans un sens ou dans l'autre ; ajoutée à la fin si absente
+ * EN: Number of edge (xA, xB) in the current table, in either direction; appended at the end if absent */
 static ubiS16 GLI_fn_xFindOrAddEdge(GLI_tdstEdge *a_stEdges, ubiU32 *p_ulNbEdges, ubiS16 xA, ubiS16 xB)
 {
     GLI_tdstEdge *p_stEdge = a_stEdges;
@@ -1115,7 +1218,9 @@ static ubiS16 GLI_fn_xFindOrAddEdge(GLI_tdstEdge *a_stEdges, ubiU32 *p_ulNbEdges
 }
 
 /* 0x126e70 : arêtes de l'objet courant : table des arêtes distinctes (rangée dans l'objet) et, pour chaque face
- * des éléments de triangles, le n° de ses trois arêtes */
+ * des éléments de triangles, le n° de ses trois arêtes
+ * EN: edges of the current object: table of distinct edges (stored in the object) and, for each face
+ * of the triangle elements, the numbers of its three edges */
 void GLI_vComputeEdges(void)
 {
     GLI_tdstEdge *a_stEdges = GLI_BIG_GLOBALS->a_stTmpEdges;
@@ -1161,12 +1266,17 @@ void GLI_vComputeEdges(void)
     GLI_M_OutlineView(GLI_BIG_GLOBALS->p_stCurrentObject)->xNbOutlineEdges = (ubiS16)ulNbEdges;
 }
 
-/* ==== Effet sinusoïdal sur les sommets =================================================================== */
+/* ==== Effet sinusoïdal sur les sommets ===================================================================
+ * EN: ==== Sine effect on vertices ============================================================================ */
 
-#define GLI_C_ulSFXSinus 0x10u                  /* ulSFXOptions / ulSFXCaps : effet sinusoïdal (supposé) */
+#define GLI_C_ulSFXSinus 0x10u                  /* ulSFXOptions / ulSFXCaps : effet sinusoïdal (supposé)
+                                                 * EN: ulSFXOptions / ulSFXCaps: sine effect (assumed) */
 #define GLI_C_ucUVSourceEnvironment 4           /* c_UVSource : coordonnées calculées depuis les normales
-                                                   (supposé) */
-#define GLI_C_ucStageFollows 0x40               /* c_Flags : un autre étage suit (supposé) */
+                                                   (supposé)
+                                                   EN: c_UVSource: coordinates computed from the normals
+                                                   (assumed) */
+#define GLI_C_ucStageFollows 0x40               /* c_Flags : un autre étage suit (supposé)
+                                                 * EN: c_Flags: another stage follows (assumed) */
 
 void GLI_vSinusEffetOn3DVertexDstSrcNormal(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc,
                                            MTH3D_tdstVector *p_stNormal);
@@ -1174,7 +1284,10 @@ void GLI_vSinusEffectOnNormals(MTH3D_tdstVector *p_stPoint, MTH3D_tdstVector *p_
 
 /* 0x11a930 : applique l'effet sinusoïdal aux sommets de tous les éléments de l'objet, dans le tampon de sommets du
  * premier élément (atténué par la transparence des sommets si l'objet courant l'utilise ainsi ; normales
- * recalculées pour les matériaux à coordonnées d'environnement) */
+ * recalculées pour les matériaux à coordonnées d'environnement)
+ * EN: apply the sine effect to the vertices of all the object's elements, in the vertex buffer of the
+ * first element (attenuated by vertex transparency if the current object uses it that way; normals
+ * recomputed for materials with environment coordinates) */
 void GLI_vApplySinusToObject(GEO_tdstGeometricObject *p_stObj)
 {
     MTH3D_tdstVector *d_stPoints = p_stObj->d_stListOfPoints;
@@ -1219,7 +1332,8 @@ void GLI_vApplySinusToObject(GEO_tdstGeometricObject *p_stObj)
         GEO_tdstGeometricObject *p_stCurrent;
         ubiS16 i;
 
-        /* sic : parcours des étages sans limite, jusqu'au premier sans le bit « étage suivant » */
+        /* sic : parcours des étages sans limite, jusqu'au premier sans le bit « étage suivant »
+         * EN: sic: walk of the stages without limit, up to the first without the "next stage" bit */
         do {
             if (p_stStage->c_UVSource == GLI_C_ucUVSourceEnvironment)
                 bEnvironment = 1;
@@ -1262,15 +1376,20 @@ void GLI_vApplySinusToObject(GEO_tdstGeometricObject *p_stObj)
     IDirect3DVertexBuffer8_Unlock(p_stVertexBuffer);
 }
 
-/* ==== Initialisation de GLI ============================================================================== */
+/* ==== Initialisation de GLI ==============================================================================
+ * EN: ==== GLI initialization ================================================================================= */
 
-#define GLI_C_lGliInitInProgress 2              /* GLI_g_lIsGliInit pendant l'initialisation */
+#define GLI_C_lGliInitInProgress 2              /* GLI_g_lIsGliInit pendant l'initialisation
+                                                 * EN: GLI_g_lIsGliInit during initialization */
 #define GLI_C_ucBigGlobalsChannel 1
-#define GLI_C_xMinRefreshRate 40.0f             /* fréquence d'affichage acceptée : [40, 210[ Hz */
+#define GLI_C_xMinRefreshRate 40.0f             /* fréquence d'affichage acceptée : [40, 210[ Hz
+                                                 * EN: accepted display frequency: [40, 210[ Hz */
 #define GLI_C_xMaxRefreshRate 210.0f
 #define GLI_C_xDefaultRefreshRate 60.0f
-#define GLI_C_ulDriverFlagDefaultRefreshRate 0x40u /* ulFlags : fréquence remplacée par la valeur par défaut */
-#define GLI_C_sTimerHighResolution 1            /* horloge passée à fn_ulTimerTickPerSecond (supposé) */
+#define GLI_C_ulDriverFlagDefaultRefreshRate 0x40u /* ulFlags : fréquence remplacée par la valeur par défaut
+                                                    * EN: ulFlags: frequency replaced by the default value */
+#define GLI_C_sTimerHighResolution 1            /* horloge passée à fn_ulTimerTickPerSecond (supposé)
+                                                 * EN: clock passed to fn_ulTimerTickPerSecond (assumed) */
 
 extern ubiS32 GLI_g_bFirstGliInit;
 extern GLI_tdstTexture *GLI_g_p_stLightMapTexture;
@@ -1286,7 +1405,10 @@ void fn_vInitFrameLenght(void);
 
 /* 0x4a80 : initialise GLI une fois : à la première fois, grosses globales, matériau par défaut, textes, plans d'eau,
  * pile de matrices et options d'effets ; puis pilote d'affichage (mode demandé), durée d'une trame d'après la
- * fréquence d'affichage, texture de copie */
+ * fréquence d'affichage, texture de copie
+ * EN: initialize GLI once: the first time, big globals, default material, texts, water surfaces,
+ * matrix stack and effect options; then display driver (requested mode), duration of a frame according to the
+ * display frequency, copy texture */
 void GLI_xInitGli(void)
 {
     if (GLI_g_lIsGliInit != 0)
@@ -1339,25 +1461,34 @@ void GLI_xInitGli(void)
     GLI_fn_vCreateTextureForBlit();
 }
 
-/* ==== Envoi des éléments d'un objet ====================================================================== */
+/* ==== Envoi des éléments d'un objet ======================================================================
+ * EN: ==== Sending the elements of an object ================================================================== */
 
-#define GLI_C_ulMatTypeNoSort 0x00000400u       /* bit du masque de dessin retiré pendant les sprites */
-#define GLI_C_lZListTypeSprites 3               /* type d'élément mis en attente : élément « sprites » */
+#define GLI_C_ulMatTypeNoSort 0x00000400u       /* bit du masque de dessin retiré pendant les sprites
+                                                 * EN: draw mask bit removed during sprites */
+#define GLI_C_lZListTypeSprites 3               /* type d'élément mis en attente : élément « sprites »
+                                                 * EN: type of queued element: "sprites" element */
 
 extern GLD_tdstViewportAttributes *GLI_g_p_stElementViewport;
 
 void GLI_fn_vSendElementIndexedTriangleToViewportWithLights(ubiS16 xElement);
 void GLI_DX8_vRegisterD3DWorldMatrix(GLI_tdstD3DMatrix *p_stMatrix);
 
-/* Bits de ulDrawMask, ulReflectionType et des options d'effets lus à l'envoi d'un élément (noms supposés) */
-#define GLI_C_ulDrawMaskIgnorePortals 0x01000000u /* ulDrawMask : éléments dessinés même hors des portails visibles */
-#define GLI_C_ulReflectionMirror 0x00000020u    /* ulReflectionType : objet miroir (liste 3) */
-#define GLI_C_ulReflectionLight 0x00000010u     /* ulReflectionType : reflet de lumière (liste 2), après le dessin */
-#define GLI_C_ulReflectionHeat 0x00000008u      /* ulReflectionType : effet de chaleur (listes 2 et 3) */
+/* Bits de ulDrawMask, ulReflectionType et des options d'effets lus à l'envoi d'un élément (noms supposés)
+ * EN: Bits of ulDrawMask, ulReflectionType and effect options read when sending an element (assumed names) */
+#define GLI_C_ulDrawMaskIgnorePortals 0x01000000u /* ulDrawMask : éléments dessinés même hors des portails visibles
+                                                   * EN: ulDrawMask: elements drawn even outside the visible portals */
+#define GLI_C_ulReflectionMirror 0x00000020u    /* ulReflectionType : objet miroir (liste 3)
+                                                 * EN: ulReflectionType: mirror object (list 3) */
+#define GLI_C_ulReflectionLight 0x00000010u     /* ulReflectionType : reflet de lumière (liste 2), après le dessin
+                                                 * EN: ulReflectionType: light reflection (list 2), after drawing */
+#define GLI_C_ulReflectionHeat 0x00000008u      /* ulReflectionType : effet de chaleur (listes 2 et 3)
+                                                 * EN: ulReflectionType: heat effect (lists 2 and 3) */
 #define GLI_C_ulSFXReflection 0x00000001u       /* ulSFXOptions / ulSFXCaps */
 #define GLI_C_ulSFXHeat 0x00000004u
-#define GLI_C_lReflectionBPP 32                 /* effets seulement en 32 bits */
-#define GLI_C_ulNodeZElement 1                  /* valeur passée en ulZ pour les éléments mis en attente */
+#define GLI_C_lReflectionBPP 32                 /* effets seulement en 32 bits | EN: effects only in 32 bits */
+#define GLI_C_ulNodeZElement 1                  /* valeur passée en ulZ pour les éléments mis en attente
+                                                 * EN: value passed in ulZ for queued elements */
 #define D3DTOP_MODULATE2X 5
 #define D3DTOP_SELECTARG1 2
 
@@ -1370,7 +1501,8 @@ void GEO_vGetVisualMaterialOfIndexedTriangles(GEO_tdstGeometricObject *p_stObj, 
                                               GLI_tdstMaterial **p_hMaterial);
 void GLI_vSendEITToSpriteGenerator(GEO_tdstElementIndexedTriangles *p_stElement);
 
-/* Règle un état de l'étage 0 s'il diffère de la valeur mémorisée */
+/* Règle un état de l'étage 0 s'il diffère de la valeur mémorisée
+ * EN: Set a stage 0 state if it differs from the cached value */
 static void GLI_fn_vSetStage0State(ubiU32 *p_ulCached, ubiU32 eType, ubiU32 ulValue)
 {
     if (*p_ulCached != ulValue) {
@@ -1379,7 +1511,8 @@ static void GLI_fn_vSetStage0State(ubiU32 *p_ulCached, ubiU32 eType, ubiU32 ulVa
     }
 }
 
-/* Effet de reflet (bit d'option et de capacité ucBit), plein écran en 32 bits */
+/* Effet de reflet (bit d'option et de capacité ucBit), plein écran en 32 bits
+ * EN: Reflection effect (option and capability bit ucBit), full screen in 32 bits */
 static ACP_tdxBool GLI_fn_bReflectionAllowed(void)
 {
     return GLI_DX8_g_bFullScreen != 0 && GLI_DX8_g_lBitsPerPixel == GLI_C_lReflectionBPP
@@ -1389,7 +1522,10 @@ static ACP_tdxBool GLI_fn_bReflectionAllowed(void)
 
 /* 0x1198f0 : envoie l'élément xElement (triangles indexés) de l'objet courant : modificateur, générateur de
  * sprites, ou dessin avec son matériau (étage 0 forcé pour les personnages) ; miroirs, chaleur et éléments
- * transparents mis en attente dans les listes de tri, reflets de lumière en plus après le dessin */
+ * transparents mis en attente dans les listes de tri, reflets de lumière en plus après le dessin
+ * EN: send element xElement (indexed triangles) of the current object: modifier, sprite
+ * generator, or drawing with its material (stage 0 forced for characters); mirrors, heat and transparent
+ * elements queued in the sort lists, light reflections additionally after drawing */
 void GLI_fn_vSendElementIndexedTriangleToViewportWithLights(ubiS16 xElement)
 {
     GLI_tdstDX8StageState *p_stStage0 = &GLI_DX8_g_stTextureStages.a_stStages[0];
@@ -1429,7 +1565,8 @@ void GLI_fn_vSendElementIndexedTriangleToViewportWithLights(ubiS16 xElement)
             GLI_vDoMaterialSelection();
     }
     if (GLI_g_bSendingACharacter) {
-        /* personnage : texture × couleur × 2, alpha de la texture */
+        /* personnage : texture × couleur × 2, alpha de la texture
+         * EN: character: texture × color × 2, texture alpha */
         GLI_fn_vSetStage0State(&p_stStage0->ulColorOp, D3DTSS_COLOROP, D3DTOP_MODULATE2X);
         GLI_fn_vSetStage0State(&p_stStage0->ulColorArg1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
         GLI_fn_vSetStage0State(&p_stStage0->ulColorArg2, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
@@ -1466,11 +1603,15 @@ void GLI_fn_vSendElementIndexedTriangleToViewportWithLights(ubiS16 xElement)
 
 /* 0x1194e0 : envoie les éléments de l'objet courant : triangles indexés dessinés avec les lumières, sprites
  * transparents mis en attente (liste de tri, une fois par élément) et sprites opaques dessinés tout de suite, orientés
- * comme la caméra (matrice calculée au premier sprite opaque) */
+ * comme la caméra (matrice calculée au premier sprite opaque)
+ * EN: send the elements of the current object: indexed triangles drawn with the lights, transparent
+ * sprites queued (sort list, once per element) and opaque sprites drawn immediately, oriented
+ * like the camera (matrix computed at the first opaque sprite) */
 void GLI_xSendObjectElement(ubiU8 ucUnused, GLD_tdstViewportAttributes *p_stVpt)
 {
     GEO_tdstGeometricObject *p_stSavedObject = GLI_BIG_GLOBALS->p_stCurrentObject;
-    GLI_tdstD3DMatrix stMatrix;     /* m[3][0..2] : écrits par GLI_vDrawIndexedSprite */
+    GLI_tdstD3DMatrix stMatrix;     /* m[3][0..2] : écrits par GLI_vDrawIndexedSprite
+                                     * EN: m[3][0..2]: written by GLI_vDrawIndexedSprite */
     ubiS16 xElem;
 
     (void)ucUnused;
@@ -1502,7 +1643,8 @@ void GLI_xSendObjectElement(ubiU8 ucUnused, GLD_tdstViewportAttributes *p_stVpt)
             GLI_tdstMaterial *p_stMat = *p_stSprite->p_stSprite->p_hVisualMaterial;
 
             GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = p_stMat;
-            GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = p_stMat; /* écrit deux fois par l'original */
+            GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial = p_stMat; /* écrit deux fois par l'original
+                                                                     * EN: written twice by the original */
             GLI_vDoMaterialSelection();
             if (GLI_BIG_GLOBALS->ulRenderFlags & GLI_C_ulRenderFlagTransparent) {
                 if (bFirstTransparent) {
@@ -1527,7 +1669,8 @@ void GLI_xSendObjectElement(ubiU8 ucUnused, GLD_tdstViewportAttributes *p_stVpt)
                 if (MAT_fn_bHasScale(GLI_g_p_stCurrentStackMatrix)) {
                     float fScale = MAT_fn_xGetXScale(GLI_g_p_stCurrentStackMatrix);
 
-                    /* sic (supposé) : avec échelle, la ligne 1 (composantes Z de la caméra) est mise à 0 */
+                    /* sic (supposé) : avec échelle, la ligne 1 (composantes Z de la caméra) est mise à 0
+                     * EN: sic (assumed): with scale, row 1 (Z components of the camera) is set to 0 */
                     stMatrix.m[0][0] = p_stCam->stCol_0.xX * fScale;
                     stMatrix.m[0][1] = p_stCam->stCol_1.xX * fScale;
                     stMatrix.m[0][2] = p_stCam->stCol_2.xX * fScale;
@@ -1562,24 +1705,28 @@ void GLI_xSendObjectElement(ubiU8 ucUnused, GLD_tdstViewportAttributes *p_stVpt)
     }
 }
 
-/* ==== Particules : feuilles ============================================================================== */
+/* ==== Particules : feuilles ==============================================================================
+ * EN: ==== Particles: leaves ================================================================================== */
 
-/* Feuille (particule AGO2, 144 octets ; vue partielle, noms supposés) */
+/* Feuille (particule AGO2, 144 octets ; vue partielle, noms supposés)
+ * EN: Leaf (AGO2 particle, 144 bytes; partial view, assumed names) */
 typedef struct GLI_tdstLeafParticleView {
     MTH3D_tdstVector stPosition;             /* +0x00 */
     ubiU8 aUnknown0c[0x50 - 0x0c];
-    MTH3D_tdstVector stHalfAxis1;            /* +0x50 demi-côté de la feuille */
+    MTH3D_tdstVector stHalfAxis1;            /* +0x50 demi-côté de la feuille | EN: +0x50 half-side of the leaf */
     ubiU8 aUnknown5c[0x60 - 0x5c];
-    MTH3D_tdstVector stHalfAxis2;            /* +0x60 autre demi-côté */
+    MTH3D_tdstVector stHalfAxis2;            /* +0x60 autre demi-côté | EN: +0x60 other half-side */
     ubiU8 aUnknown6c[0x80 - 0x6c];
-    float xAlpha;                            /* +0x80 opacité, de 0 à 255 */
-    ubiU32 ulHidden;                         /* +0x84 non nul : feuille non dessinée */
+    float xAlpha;                            /* +0x80 opacité, de 0 à 255 | EN: +0x80 opacity, from 0 to 255 */
+    ubiU32 ulHidden;                         /* +0x84 non nul : feuille non dessinée
+                                              * EN: +0x84 nonzero: leaf not drawn */
     ubiU8 aUnknown88[0x90 - 0x88];
 } GLI_tdstLeafParticleView;
 R3_CHECK_OFFSET(GLI_tdstLeafParticleView, ulHidden, 0x84);
 _Static_assert(sizeof(GLI_tdstLeafParticleView) == 0x90, "GLI_tdstLeafParticleView");
 
-#define GLI_C_ulRainQuadVertices 1996           /* tampon de la pluie : dessiné et vidé au-delà */
+#define GLI_C_ulRainQuadVertices 1996           /* tampon de la pluie : dessiné et vidé au-delà
+                                                 * EN: rain buffer: drawn and emptied beyond this */
 #define GLI_C_ulRainVertexStride 24             /* GLI_tdstVertex3D */
 #define GLI_C_ulRainVertexFVF 0x142u            /* D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1 */
 
@@ -1591,7 +1738,7 @@ extern ubiU8 *GLI_g_p_ucRainCurrentVertex;
 
 void GLI_vDoTransparentTextureSelectionForSpritegen(void);
 
-/* Dessine les quads en attente dans le tampon de la pluie */
+/* Dessine les quads en attente dans le tampon de la pluie | EN: Draw the pending quads in the rain buffer */
 static void GLI_fn_vDrawRainQuads(void)
 {
     IDirect3DVertexBuffer8_Unlock(GLI_g_p_stRainVertexBuffer);
@@ -1604,7 +1751,10 @@ static void GLI_fn_vDrawRainQuads(void)
 
 /* 0x110470 : feuilles (quads de deux demi-côtés autour de leur position, blancs avec leur opacité) écrites dans le
  * tampon de la pluie, dessinées par paquets ; le tampon est rendu à la fin. Les positions sont écrites par
- * GLI_g_p_ucRainCurrentVertex, les couleurs par GLI_g_p_ucRainVertices (les deux avancent ensemble). */
+ * GLI_g_p_ucRainCurrentVertex, les couleurs par GLI_g_p_ucRainVertices (les deux avancent ensemble).
+ * EN: leaves (quads of two half-sides around their position, white with their opacity) written into the
+ * rain buffer, drawn in batches; the buffer is returned at the end. Positions are written through
+ * GLI_g_p_ucRainCurrentVertex, colors through GLI_g_p_ucRainVertices (both advance together). */
 void GLI_vDisplaySerialLeaves(GLD_tdstViewportAttributes *p_stVpt, GLI_tdstLeafParticleView *d_stLeaves, ubiS32 lNb,
                               void *p_vMaterial, float fUnused1, float fUnused2)
 {
@@ -1620,11 +1770,14 @@ void GLI_vDisplaySerialLeaves(GLD_tdstViewportAttributes *p_stVpt, GLI_tdstLeafP
             float xPX = p_stLeaf->stPosition.xX, xPY = p_stLeaf->stPosition.xY, xPZ = p_stLeaf->stPosition.xZ;
             float xAX = p_stLeaf->stHalfAxis1.xX, xAY = p_stLeaf->stHalfAxis1.xY, xAZ = p_stLeaf->stHalfAxis1.xZ;
             float xBX = p_stLeaf->stHalfAxis2.xX, xBY = p_stLeaf->stHalfAxis2.xY, xBZ = p_stLeaf->stHalfAxis2.xZ;
-            float xMX = xPX - xAX, xMY = xPY - xAY, xMZ = xPZ - xAZ;     /* position - demi-côté 1 */
-            float xQX = xPX + xAX, xQY = xPY + xAY, xQZ = xPZ + xAZ;     /* position + demi-côté 1 */
+            float xMX = xPX - xAX, xMY = xPY - xAY, xMZ = xPZ - xAZ;     /* position - demi-côté 1
+                                                                          * EN: position - half-side 1 */
+            float xQX = xPX + xAX, xQY = xPY + xAY, xQZ = xPZ + xAZ;     /* position + demi-côté 1
+                                                                          * EN: position + half-side 1 */
             ubiU32 ulColor = ((ubiU32)R3_FloatToS32(p_stLeaf->xAlpha) << 24) | 0x00FFFFFFu;
 
-            /* pointeurs relus à chaque écriture, comme l'original */
+            /* pointeurs relus à chaque écriture, comme l'original
+             * EN: pointers reread at each write, like the original */
             ((GLI_tdstVertex3D *)GLI_g_p_ucRainCurrentVertex)[0].fX = xMX - xBX;
             ((GLI_tdstVertex3D *)GLI_g_p_ucRainCurrentVertex)[0].fY = xMY - xBY;
             ((GLI_tdstVertex3D *)GLI_g_p_ucRainCurrentVertex)[0].fZ = xMZ - xBZ;
@@ -1676,11 +1829,15 @@ void GLI_vDisplaySerialLeaves(GLD_tdstViewportAttributes *p_stVpt, GLI_tdstLeafP
     }
 }
 
-/* ==== Envoi d'un objet avec les lumières ================================================================= */
+/* ==== Envoi d'un objet avec les lumières =================================================================
+ * EN: ==== Sending an object with the lights ================================================================== */
 
-#define GLI_C_lMaxPointsPerObject 5000          /* objets plus grands non dessinés */
-#define GLI_C_ulDrawMaskSinusAlt 0x80000000u    /* ulDrawMask : choisit l'effet sinusoïdal de l'état 2 (sinon état 1) */
-#define GLI_C_ulDrawMaskDynShadow 0x01000000u   /* lDrawMask : l'objet reçoit l'ombre dynamique (supposé) */
+#define GLI_C_lMaxPointsPerObject 5000          /* objets plus grands non dessinés | EN: larger objects not drawn */
+#define GLI_C_ulDrawMaskSinusAlt 0x80000000u    /* ulDrawMask : choisit l'effet sinusoïdal de l'état 2 (sinon état 1)
+                                                 * EN: ulDrawMask: chooses the sine effect of state 2 (otherwise
+                                                 * state 1) */
+#define GLI_C_ulDrawMaskDynShadow 0x01000000u   /* lDrawMask : l'objet reçoit l'ombre dynamique (supposé)
+                                                 * EN: lDrawMask: the object receives the dynamic shadow (assumed) */
 #define GLI_C_ucSinusStateNoAlt 1               /* GLI_g_ucSinusEffectState */
 #define GLI_C_ucSinusStateAlt 2
 #define GLI_C_ucSinusStateAll 3
@@ -1700,7 +1857,10 @@ void GLI_fn_vResetStencil(void);
 
 /* 0x118ee0 : dessine un objet géométrique dans le viewport : grosses globales préparées (objet, masque, matrices,
  * caméra), matrice orientée vers la caméra le temps du dessin pour les objets « look at », lumières appliquées à
- * l'objet (puis remises : type, couleur, axe, bIsPainting), effet sinusoïdal, éléments, contour, ombre dynamique */
+ * l'objet (puis remises : type, couleur, axe, bIsPainting), effet sinusoïdal, éléments, contour, ombre dynamique
+ * EN: draw a geometric object in the viewport: big globals prepared (object, mask, matrices,
+ * camera), matrix turned toward the camera while drawing for "look at" objects, lights applied to
+ * the object (then put back: type, color, axis, bIsPainting), sine effect, elements, outline, dynamic shadow */
 void GLI_xSendObjectToViewportWithLights(GLD_tdstViewportAttributes *p_stVpt, GEO_tdstGeometricObject *p_stObj,
                                          ubiS32 lDrawMask)
 {
@@ -1709,7 +1869,8 @@ void GLI_xSendObjectToViewportWithLights(GLD_tdstViewportAttributes *p_stVpt, GE
     ubiS32 i, lNbLights;
     ubiU8 ucSinusState;
 
-    /* matrice sauvée mise à zéro d'abord (84 octets), comme l'original */
+    /* matrice sauvée mise à zéro d'abord (84 octets), comme l'original
+     * EN: saved matrix zeroed first (84 bytes), like the original */
     {
         ubiU32 *p_ulWord = (ubiU32 *)&stSavedMatrix;
 
@@ -1788,16 +1949,19 @@ void GLI_xSendObjectToViewportWithLights(GLD_tdstViewportAttributes *p_stVpt, GE
     R3_PROF_END(OBJETS);
 }
 
-/* ==== Volumes d'ombre des éléments ======================================================================= */
+/* ==== Volumes d'ombre des éléments =======================================================================
+ * EN: ==== Element shadow volumes ============================================================================= */
 
-#define GLI_C_xNoShadowVertex -1                /* a_xShadowPointRemap : sommet pas encore créé */
+#define GLI_C_xNoShadowVertex -1                /* a_xShadowPointRemap : sommet pas encore créé
+                                                 * EN: a_xShadowPointRemap: vertex not yet created */
 
 extern MTH3D_tdstVector GLI_g_a_stShadowVertexPool[];
 extern GEO_tdstTripledIndex GLI_g_a_stShadowTrianglePool[];
 extern ubiU32 GLI_g_ulNbModifiers;
 extern ubiU8 GLI_g_ucDynShadowParam;
 
-/* Nouveau modificateur (volume d'ombre) de l'objet courant, sommets et triangles pris à la suite des réserves */
+/* Nouveau modificateur (volume d'ombre) de l'objet courant, sommets et triangles pris à la suite des réserves
+ * EN: New modifier (shadow volume) of the current object, vertices and triangles taken next from the pools */
 static GLI_tdstModifier *GLI_fn_p_stNewShadowModifier(void)
 {
     GLI_tdstModifier *p_stModifier = &GLI_g_a_stModifiers[GLI_g_ulNbModifiers];
@@ -1814,7 +1978,9 @@ static GLI_tdstModifier *GLI_fn_p_stNewShadowModifier(void)
 }
 
 /* Sommets d'ombre du point xPoint (s'il n'en a pas encore) : point + direction locale, point + extrusion ; le
- * point reçoit 2 × n° du premier */
+ * point reçoit 2 × n° du premier
+ * EN: Shadow vertices of point xPoint (if it has none yet): point + local direction, point + extrusion; the
+ * point receives 2 × number of the first */
 static void GLI_fn_vAddShadowPoint(GLI_tdstModifier *p_stModifier, ubiS16 xPoint, ubiS16 *p_xNbNew)
 {
     ubiS16 *a_xRemap = GLI_BIG_GLOBALS->a_xShadowPointRemap;
@@ -1839,7 +2005,7 @@ static void GLI_fn_vAddShadowPoint(GLI_tdstModifier *p_stModifier, ubiS16 xPoint
     p_stVertex[1].xZ = p_stPoint->xZ + GLI_g_stLocalShadowExtrusion.xZ;
 }
 
-/* Ajoute un triangle à la suite (*p_p_xOut avance) */
+/* Ajoute un triangle à la suite (*p_p_xOut avance) | EN: Append a triangle (*p_p_xOut advances) */
 static void GLI_fn_vPutShadowTriangle(ubiS16 **p_p_xOut, ubiS16 xA, ubiS16 xB, ubiS16 xC)
 {
     (*p_p_xOut)[0] = xA;
@@ -1848,7 +2014,8 @@ static void GLI_fn_vPutShadowTriangle(ubiS16 **p_p_xOut, ubiS16 xA, ubiS16 xB, u
     *p_p_xOut += 3;
 }
 
-/* Côté du volume le long de l'arête (xA, xB) : deux triangles entre les sommets proches et extrudés */
+/* Côté du volume le long de l'arête (xA, xB) : deux triangles entre les sommets proches et extrudés
+ * EN: Side of the volume along edge (xA, xB): two triangles between the near and extruded vertices */
 static void GLI_fn_vPutShadowSide(GLI_tdstModifier *p_stModifier, ubiS16 **p_p_xOut, ubiS16 xA, ubiS16 xB)
 {
     GLI_fn_vPutShadowTriangle(p_p_xOut, xA, (ubiS16)(xA + 1), (ubiS16)(xB + 1));
@@ -1857,7 +2024,8 @@ static void GLI_fn_vPutShadowSide(GLI_tdstModifier *p_stModifier, ubiS16 **p_p_x
     p_stModifier->ulNbTriangles += 2;
 }
 
-/* Fin d'un volume : faces (et leur copie extrudée si GLI_g_ucDynShadowParam) et sommets comptés */
+/* Fin d'un volume : faces (et leur copie extrudée si GLI_g_ucDynShadowParam) et sommets comptés
+ * EN: End of a volume: faces (and their extruded copy if GLI_g_ucDynShadowParam) and vertices counted */
 static void GLI_fn_vCountShadowFaces(GLI_tdstModifier *p_stModifier, ubiS16 xNbFaces, ubiU8 bCaps, ubiS16 xNbNew)
 {
     ubiU32 ulCounter = GLI_g_ulDynShadowCounter4 + (ubiU32)(ubiS32)xNbFaces;
@@ -1873,7 +2041,9 @@ static void GLI_fn_vCountShadowFaces(GLI_tdstModifier *p_stModifier, ubiS16 xNbF
 }
 
 /* 0x1271a0 : volume d'ombre d'un élément d'objet transparent : toutes les faces (dans leur sens, retournées si elles
- * ne font pas face à la lumière), côtés le long de toutes leurs arêtes */
+ * ne font pas face à la lumière), côtés le long de toutes leurs arêtes
+ * EN: shadow volume of an element of a transparent object: all the faces (in their winding, flipped if they
+ * do not face the light), sides along all their edges */
 void GLI_vDrawDynamicShadowElem_OnlyLonelyEdges_ForTransparentObject(GEO_tdstElementIndexedTriangles *p_stElement,
                                                                      ubiS16 *p_xUnused)
 {
@@ -1889,7 +2059,9 @@ void GLI_vDrawDynamicShadowElem_OnlyLonelyEdges_ForTransparentObject(GEO_tdstEle
         return;
 #ifdef R3_NATIVE
     /* données de Rayman 3 HD converties (tools/loader/hd_to_mac.py) : pas de liste d'arêtes par face (la HD fait
-     * ses ombres par carte d'ombre) ; jamais nulle dans les données Mac ou PC */
+     * ses ombres par carte d'ombre) ; jamais nulle dans les données Mac ou PC
+     * EN: converted Rayman 3 HD data (tools/loader/hd_to_mac.py): no edge list per face (the HD does
+     * its shadows with a shadow map); never null in the Mac or PC data */
     if (((GLI_tdstIndexedTrianglesView *)p_stElement)->d_xListOfFacesEdges == NULL)
         return;
 #endif
@@ -1954,7 +2126,9 @@ void GLI_vDrawDynamicShadowElem_OnlyLonelyEdges_ForTransparentObject(GEO_tdstEle
 }
 
 /* 0x1278c0 : volume d'ombre d'un élément d'objet opaque : faces tournées vers la lumière, côtés le long des seules
- * arêtes bordées par un nombre impair de ces faces (arêtes de la silhouette) */
+ * arêtes bordées par un nombre impair de ces faces (arêtes de la silhouette)
+ * EN: shadow volume of an element of an opaque object: faces turned toward the light, sides only along the
+ * edges bordered by an odd number of these faces (silhouette edges) */
 void GLI_vDrawDynamicShadowElem_OnlyLonelyEdges_ForOpaqueObject(GEO_tdstElementIndexedTriangles *p_stElement,
                                                                 ubiS16 *p_xUnused)
 {
@@ -1970,7 +2144,9 @@ void GLI_vDrawDynamicShadowElem_OnlyLonelyEdges_ForOpaqueObject(GEO_tdstElementI
         return;
 #ifdef R3_NATIVE
     /* données de Rayman 3 HD converties (tools/loader/hd_to_mac.py) : pas de liste d'arêtes par face (la HD fait
-     * ses ombres par carte d'ombre) ; jamais nulle dans les données Mac ou PC */
+     * ses ombres par carte d'ombre) ; jamais nulle dans les données Mac ou PC
+     * EN: converted Rayman 3 HD data (tools/loader/hd_to_mac.py): no edge list per face (the HD does
+     * its shadows with a shadow map); never null in the Mac or PC data */
     if (((GLI_tdstIndexedTrianglesView *)p_stElement)->d_xListOfFacesEdges == NULL)
         return;
 #endif
@@ -2011,7 +2187,8 @@ void GLI_vDrawDynamicShadowElem_OnlyLonelyEdges_ForOpaqueObject(GEO_tdstElementI
         GLI_fn_vPutShadowTriangle(&p_xOut, xI0, xI1, xI2);
         if (GLI_g_ucDynShadowParam)
             GLI_fn_vPutShadowTriangle(&p_xOut, (ubiS16)(xI0 + 1), (ubiS16)(xI2 + 1), (ubiS16)(xI1 + 1));
-        /* arête au bord de la silhouette : nombre impair de faces ; compte rendu pair une fois le côté posé */
+        /* arête au bord de la silhouette : nombre impair de faces ; compte rendu pair une fois le côté posé
+         * EN: edge at the border of the silhouette: odd number of faces; count made even once the side is placed */
         if (a_ucUse[xE0] & 1) {
             GLI_fn_vPutShadowTriangle(&p_xOut, xI0, (ubiS16)(xI0 + 1), (ubiS16)(xI1 + 1));
             GLI_fn_vPutShadowTriangle(&p_xOut, xI0, (ubiS16)(xI1 + 1), xI1);
@@ -2037,11 +2214,13 @@ void GLI_vDrawDynamicShadowElem_OnlyLonelyEdges_ForOpaqueObject(GEO_tdstElementI
     GLI_fn_vCountShadowFaces(p_stModifier, xNbFaces, GLI_g_ucDynShadowParam, xNbNew);
 }
 
-/* ==== Duplication des tampons d'un élément =============================================================== */
+/* ==== Duplication des tampons d'un élément ===============================================================
+ * EN: ==== Duplicating the buffers of an element ============================================================== */
 
 #define D3DLOCK_READONLY 0x10u
 
-/* Abandon d'une duplication : tampon d'index et bloc de description libérés */
+/* Abandon d'une duplication : tampon d'index et bloc de description libérés
+ * EN: Abort of a duplication: index buffer and description block freed */
 static ubiU8 GLI_fn_bCancelDuplicate(IDirect3DIndexBuffer8 *p_stIndexBuffer, GLI_tdstDX8ElementData **p_p_stData)
 {
     IDirect3DIndexBuffer8_Release(p_stIndexBuffer);
@@ -2051,7 +2230,10 @@ static ubiU8 GLI_fn_bCancelDuplicate(IDirect3DIndexBuffer8 *p_stIndexBuffer, GLI
 
 /* 0x11c3c0 : tampons de l'élément xElement de p_stDst copiés de ceux de p_stSrc : sommets recopiés à la suite
  * (*p_ulOffset sommets déjà copiés) dans le tampon commun p_stVertexBuffer verrouillé en p_ulData, tampon d'index
- * propre, bloc de description recopié. Faux en cas d'échec (rien n'est laissé alloué). */
+ * propre, bloc de description recopié. Faux en cas d'échec (rien n'est laissé alloué).
+ * EN: buffers of element xElement of p_stDst copied from those of p_stSrc: vertices copied in sequence
+ * (*p_ulOffset vertices already copied) into the common buffer p_stVertexBuffer locked at p_ulData, own index
+ * buffer, description block copied. False on failure (nothing is left allocated). */
 ubiU8 GLI_DX8_bDuplicateVertexBufferForIndexedTriangleElement(GEO_tdstGeometricObject *p_stDst,
                                                               GEO_tdstGeometricObject *p_stSrc, ubiS16 xElement,
                                                               IDirect3DVertexBuffer8 *p_stVertexBuffer,
@@ -2121,17 +2303,25 @@ ubiU8 GLI_DX8_bDuplicateVertexBufferForIndexedTriangleElement(GEO_tdstGeometricO
     return 1;
 }
 
-/* ==== Choix des textures : multitexture ================================================================== */
+/* ==== Choix des textures : multitexture ==================================================================
+ * EN: ==== Texture selection: multitexture ==================================================================== */
 
-#define GLI_C_ulDrawMaskNoTransparency 0x00000008u /* ulCurrentDrawMask : alpha global ignoré */
-#define GLI_C_ulDrawMaskCulling 0x00000400u     /* ulCurrentDrawMask : faces arrière cachées */
-#define GLI_C_ulDrawMaskBackSide 0x00080000u    /* ulCurrentDrawMask : sens des faces inversé (supposé) */
-#define GLI_C_ulDrawMaskFlipSide 0x02000000u    /* ulDrawMask : choix du sens des faces inversé (supposé) */
-#define GLI_C_xOpaqueAlpha 0.98f                /* alpha global en dessous duquel le rendu est transparent */
-#define GLI_C_ucTexOpTrans 3                    /* opérateurs qui imposent le rendu transparent */
+#define GLI_C_ulDrawMaskNoTransparency 0x00000008u /* ulCurrentDrawMask : alpha global ignoré
+                                                    * EN: ulCurrentDrawMask: global alpha ignored */
+#define GLI_C_ulDrawMaskCulling 0x00000400u     /* ulCurrentDrawMask : faces arrière cachées
+                                                 * EN: ulCurrentDrawMask: back faces culled */
+#define GLI_C_ulDrawMaskBackSide 0x00080000u    /* ulCurrentDrawMask : sens des faces inversé (supposé)
+                                                 * EN: ulCurrentDrawMask: face winding inverted (assumed) */
+#define GLI_C_ulDrawMaskFlipSide 0x02000000u    /* ulDrawMask : choix du sens des faces inversé (supposé)
+                                                 * EN: ulDrawMask: choice of the face winding inverted (assumed) */
+#define GLI_C_xOpaqueAlpha 0.98f                /* alpha global en dessous duquel le rendu est transparent
+                                                 * EN: global alpha below which rendering is transparent */
+#define GLI_C_ucTexOpTrans 3                    /* opérateurs qui imposent le rendu transparent
+                                                 * EN: operators that force transparent rendering */
 #define GLI_C_ucTexOpAdd 5
 #define D3DRS_FOGENABLE_ON 1
-#define GLI_C_ulMultiTextureTrans 3             /* modes de GLI_DRV_vDoMultiTextureSelection1 (noms supposés) */
+#define GLI_C_ulMultiTextureTrans 3             /* modes de GLI_DRV_vDoMultiTextureSelection1 (noms supposés)
+                                                 * EN: modes of GLI_DRV_vDoMultiTextureSelection1 (assumed names) */
 #define GLI_C_ulMultiTextureMul 4
 #define GLI_C_ulMultiTextureAdd 5
 #define GLI_C_ulMultiTextureLM 6
@@ -2144,7 +2334,8 @@ void GLI_DRV_vDoCopyMul0(void);
 void GLI_DRV_vDoCopyLM0(void);
 void GLI_DRV_vDoCopyOverlight(void);
 
-/* Rendu transparent : texture à alpha si elle n'a pas de couleur de transparence */
+/* Rendu transparent : texture à alpha si elle n'a pas de couleur de transparence
+ * EN: Transparent rendering: texture with alpha if it has no transparency color */
 static void GLI_fn_vSetTransparentRendering(ubiU8 bTextured)
 {
     GLI_BIG_GLOBALS->ulRenderFlags |= GLI_C_ulRenderFlagTransparent;
@@ -2157,7 +2348,10 @@ static void GLI_fn_vSetTransparentRendering(ubiU8 bTextured)
 
 /* Brouillard du rendu opaque : paramètres transmis, état de rendu mémorisé. Sic : l'original teste « appliqués !=
  * demandés || demandés != NULL », toujours vrai ici : les paramètres sont retransmis à chaque fois (corrigé en vague
- * 8 : le C testait « == NULL » et sautait l'envoi quand ils n'avaient pas changé). */
+ * 8 : le C testait « == NULL » et sautait l'envoi quand ils n'avaient pas changé).
+ * EN: Fog of opaque rendering: parameters sent, cached render state. Sic: the original tests "applied !=
+ * requested || requested != NULL", always true here: the parameters are resent every time (fixed in wave
+ * 8: the C tested "== NULL" and skipped the send when they had not changed). */
 static void GLI_fn_vApplyFogForOpaque(void)
 {
     tdstFogParams *p_stFog;
@@ -2182,7 +2376,7 @@ static void GLI_fn_vApplyFogForOpaque(void)
     }
 }
 
-/* Mode de culling mémorisé (rangé en flottant) */
+/* Mode de culling mémorisé (rangé en flottant) | EN: Cached culling mode (stored as float) */
 static void GLI_fn_vSetCullMode(ubiU32 ulCull)
 {
     if ((float)ulCull != GLI_DX8_g_stRenderStates.xCullMode) {
@@ -2191,7 +2385,8 @@ static void GLI_fn_vSetCullMode(ubiU32 ulCull)
     }
 }
 
-/* Faces cachées d'après le masque de dessin, sens inversé pour une caméra miroir */
+/* Faces cachées d'après le masque de dessin, sens inversé pour une caméra miroir
+ * EN: Faces culled according to the draw mask, winding inverted for a mirror camera */
 static void GLI_fn_vApplyCulling(void)
 {
     GLI_tdstCamera *p_stCam = GLI_BIG_GLOBALS->p_stCurrentCamera;
@@ -2213,7 +2408,9 @@ static void GLI_fn_vApplyCulling(void)
 }
 
 /* 0xf1a20 : états de rendu d'un élément multitexture : rendu transparent (opérateur, alpha global, transparence des
- * sommets) ou opaque (lumières, brouillard, faces cachées), puis copie des étages selon le mode */
+ * sommets) ou opaque (lumières, brouillard, faces cachées), puis copie des étages selon le mode
+ * EN: render states of a multitexture element: transparent rendering (operator, global alpha, vertex
+ * transparency) or opaque (lights, fog, culled faces), then stage copy according to the mode */
 void GLI_DRV_vDoMultiTextureSelection1(ubiU32 ulMode)
 {
     GEO_tdstGeometricObject *p_stObj;
@@ -2241,7 +2438,8 @@ void GLI_DRV_vDoMultiTextureSelection1(ubiU32 ulMode)
         GLI_fn_vSetTransparentRendering(bTextured);
         return;
     }
-    /* transparence par sommet (premier élément de l'objet en triangles) */
+    /* transparence par sommet (premier élément de l'objet en triangles)
+     * EN: per-vertex transparency (first triangles element of the object) */
     p_stObj = GLI_BIG_GLOBALS->p_stCurrentObject;
     if (p_stObj != NULL && p_stObj->d_dfVertexTransparency != NULL && p_stObj->bVT_Used_As_Sinus_Percent == 0
         && ((void **)p_stObj->d_dfVertexTransparency)[GLI_g_p_stCurrentMultiMaterial->ulVTSource] != NULL
@@ -2263,21 +2461,24 @@ void GLI_DRV_vDoMultiTextureSelection1(ubiU32 ulMode)
     }
 }
 
-/* ==== Copie d'étages : surbrillance ====================================================================== */
+/* ==== Copie d'étages : surbrillance ======================================================================
+ * EN: ==== Stage copy: highlight ============================================================================== */
 
 #define D3DTSS_TCI_CAMERASPACENORMAL 0x10000u
 #define D3DTTFF_COUNT2 2
 #define D3DTS_TEXTURE0 16
 #define D3DTADDRESS_WRAP 1
 #define D3DTADDRESS_CLAMP 3
-#define GLI_C_ulTexPropTileU 0x00000001u        /* ulTextureProperties : répétition en U, en V */
+#define GLI_C_ulTexPropTileU 0x00000001u        /* ulTextureProperties : répétition en U, en V
+                                                 * EN: ulTextureProperties: repeat in U, in V */
 #define GLI_C_ulTexPropTileV 0x00000002u
-#define GLI_C_ucUVSourceMaxIndex 4              /* c_UVSource : 0..3 jeu de coordonnées, 4 environnement */
+#define GLI_C_ucUVSourceMaxIndex 4              /* c_UVSource : 0..3 jeu de coordonnées, 4 environnement
+                                                 * EN: c_UVSource: 0..3 coordinate set, 4 environment */
 #define GLI_C_xEnvMapScale 0.5f
 
 extern GLI_tdstD3DMatrix GLI_DX8_g_stTextureMatrix;
 
-/* État mémorisé de l'étage ulStage, rangé en entier */
+/* État mémorisé de l'étage ulStage, rangé en entier | EN: Cached state of stage ulStage, stored as integer */
 static void GLI_fn_vSetStage(ubiU32 ulStage, ubiU32 *p_ulCached, ubiU32 eType, ubiU32 ulValue)
 {
     if (*p_ulCached != ulValue) {
@@ -2286,7 +2487,7 @@ static void GLI_fn_vSetStage(ubiU32 ulStage, ubiU32 *p_ulCached, ubiU32 eType, u
     }
 }
 
-/* État mémorisé de l'étage ulStage, rangé en flottant */
+/* État mémorisé de l'étage ulStage, rangé en flottant | EN: Cached state of stage ulStage, stored as float */
 static void GLI_fn_vSetStageFloat(ubiU32 ulStage, float *p_xCached, ubiU32 eType, ubiU32 ulValue)
 {
     if ((float)ulValue != *p_xCached) {
@@ -2295,7 +2496,8 @@ static void GLI_fn_vSetStageFloat(ubiU32 ulStage, float *p_xCached, ubiU32 eType
     }
 }
 
-/* Répétition de la texture de l'étage du matériau courant (GLI_g_p_stCurrentMultiMaterial) sur l'étage ulStage */
+/* Répétition de la texture de l'étage du matériau courant (GLI_g_p_stCurrentMultiMaterial) sur l'étage ulStage
+ * EN: Repeat of the stage texture of the current material (GLI_g_p_stCurrentMultiMaterial) on stage ulStage */
 static void GLI_fn_vSetStageAddressing(ubiU32 ulStage)
 {
     GLI_tdstDX8StageState *p_stStage = &GLI_DX8_g_stTextureStages.a_stStages[ulStage];
@@ -2308,7 +2510,8 @@ static void GLI_fn_vSetStageAddressing(ubiU32 ulStage)
                      (ulTiling & GLI_C_ulTexPropTileV) ? D3DTADDRESS_WRAP : D3DTADDRESS_CLAMP);
 }
 
-/* Opérateurs et arguments de couleur et d'alpha de l'étage ulStage */
+/* Opérateurs et arguments de couleur et d'alpha de l'étage ulStage
+ * EN: Color and alpha operators and arguments of stage ulStage */
 static void GLI_fn_vSetStageOps(ubiU32 ulStage, ubiU32 ulColorOp, ubiU32 ulColorArg1, ubiU32 ulColorArg2,
                                 ubiU32 ulAlphaOp, ubiU32 ulAlphaArg1, ubiU32 ulAlphaArg2)
 {
@@ -2323,7 +2526,9 @@ static void GLI_fn_vSetStageOps(ubiU32 ulStage, ubiU32 ulColorOp, ubiU32 ulColor
 }
 
 /* Texture de l'étage ulStage : celle de l'étage du matériau courant, et sa matrice de texture (environnement : de
- * la normale vers [0, 1] ; sinon défilement, rotation et échelle de l'étage) */
+ * la normale vers [0, 1] ; sinon défilement, rotation et échelle de l'étage)
+ * EN: Texture of stage ulStage: that of the current material's stage, and its texture matrix (environment: from
+ * the normal to [0, 1]; otherwise scrolling, rotation and scale of the stage) */
 static void GLI_fn_vSetStageTextureAndMatrix(ubiU32 ulStage)
 {
     GLI_tdstDX8StageState *p_stStage = &GLI_DX8_g_stTextureStages.a_stStages[ulStage];
@@ -2373,7 +2578,9 @@ static void GLI_fn_vSetStageTextureAndMatrix(ubiU32 ulStage)
 }
 
 /* 0xf1f00 : étage 0 de la surbrillance : sans test alpha ni mélange, profondeur écrite, répétition de la texture,
- * texture × couleur × 2 (alpha de la texture), coordonnées et matrice de texture */
+ * texture × couleur × 2 (alpha de la texture), coordonnées et matrice de texture
+ * EN: highlight stage 0: without alpha test or blending, depth written, texture repeat,
+ * texture × color × 2 (texture alpha), texture coordinates and matrix */
 void GLI_DRV_vDoCopyOverlight(void)
 {
     if (GLI_DX8_g_stRenderStates.ulAlphaTestEnable != 0) {
@@ -2394,7 +2601,8 @@ void GLI_DRV_vDoCopyOverlight(void)
     GLI_fn_vSetStageTextureAndMatrix(0);
 }
 
-/* ==== Copie d'étages : deux textures ===================================================================== */
+/* ==== Copie d'étages : deux textures =====================================================================
+ * EN: ==== Stage copy: two textures =========================================================================== */
 
 #define D3DTOP_MODULATE 4
 #define D3DTOP_ADD 7
@@ -2402,7 +2610,9 @@ void GLI_DRV_vDoCopyOverlight(void)
 #define D3DTA_CURRENT 1
 
 /* Étages 0 et 1 du matériau multitexture courant (GLI_g_p_stCurrentMultiMaterial avance au second étage) : sans
- * mélange ni test alpha (désactivé s'il valait 1), profondeur écrite ; opérateurs donnés pour chaque étage */
+ * mélange ni test alpha (désactivé s'il valait 1), profondeur écrite ; opérateurs donnés pour chaque étage
+ * EN: Stages 0 and 1 of the current multitexture material (GLI_g_p_stCurrentMultiMaterial advances to the second
+ * stage): without blending or alpha test (disabled if it was 1), depth written; operators given for each stage */
 static void GLI_fn_vDoCopy2Stages(const ubiU32 *a6_ulStage0, const ubiU32 *a6_ulStage1)
 {
     if (GLI_DX8_g_stRenderStates.ulAlphaTestEnable == 1) {
@@ -2428,7 +2638,8 @@ static void GLI_fn_vDoCopy2Stages(const ubiU32 *a6_ulStage0, const ubiU32 *a6_ul
     GLI_fn_vSetStageTextureAndMatrix(1);
 }
 
-/* 0xf48f0 : deux textures, la seconde mélangée par son alpha à la première */
+/* 0xf48f0 : deux textures, la seconde mélangée par son alpha à la première
+ * EN: two textures, the second blended by its alpha onto the first */
 void GLI_DRV_vDoCopyTrans0(void)
 {
     static const ubiU32 a6_ulStage0[6] = { D3DTOP_SELECTARG1, D3DTA_TEXTURE, D3DTA_DIFFUSE,
@@ -2439,7 +2650,7 @@ void GLI_DRV_vDoCopyTrans0(void)
     GLI_fn_vDoCopy2Stages(a6_ulStage0, a6_ulStage1);
 }
 
-/* 0xf3d80 : deux textures ajoutées (première × couleur des sommets) */
+/* 0xf3d80 : deux textures ajoutées (première × couleur des sommets) | EN: two textures added (first × vertex color) */
 void GLI_DRV_vDoCopyAdd0(void)
 {
     static const ubiU32 a6_ulStage0[6] = { D3DTOP_MODULATE, D3DTA_TEXTURE, D3DTA_DIFFUSE,
@@ -2450,7 +2661,7 @@ void GLI_DRV_vDoCopyAdd0(void)
     GLI_fn_vDoCopy2Stages(a6_ulStage0, a6_ulStage1);
 }
 
-/* 0xf3210 : deux textures multipliées */
+/* 0xf3210 : deux textures multipliées | EN: two textures multiplied */
 void GLI_DRV_vDoCopyMul0(void)
 {
     static const ubiU32 a6_ulStage0[6] = { D3DTOP_SELECTARG1, D3DTA_TEXTURE, D3DTA_DIFFUSE,
@@ -2461,7 +2672,8 @@ void GLI_DRV_vDoCopyMul0(void)
     GLI_fn_vDoCopy2Stages(a6_ulStage0, a6_ulStage1);
 }
 
-/* ==== Copie du tampon avant ============================================================================== */
+/* ==== Copie du tampon avant ==============================================================================
+ * EN: ==== Front buffer copy ================================================================================== */
 
 #define GLI_C_lDX8ErrorStringSize 512
 
@@ -2477,7 +2689,8 @@ extern IDirect3D8 *GLI_DX8_g_p_stD3D;
 extern char GLI_DX8_g_szErrorString[];
 extern void *GLI_DX8_g_hWnd;
 
-/* Copie ulNb pixels 32 bits en 24 bits (les trois premiers octets de chaque pixel) ; rend la destination suivante */
+/* Copie ulNb pixels 32 bits en 24 bits (les trois premiers octets de chaque pixel) ; rend la destination suivante
+ * EN: Copy ulNb 32-bit pixels as 24 bits (the first three bytes of each pixel); returns the next destination */
 static ubiU8 *GLI_fn_p_ucCopyPixelsTo24Bits(ubiU8 *p_ucDst, const ubiU8 *p_ucSrc, ubiU32 ulNb)
 {
     ubiU32 i;
@@ -2494,7 +2707,10 @@ static ubiU8 *GLI_fn_p_ucCopyPixelsTo24Bits(ubiU8 *p_ucDst, const ubiU8 *p_ucSrc
 
 /* 0xff7f0 : copie du tampon avant (ulWidth × ulHeight, 24 bits) dans p_ucBuffer : en plein écran, tout le tampon ;
  * en fenêtre, le rectangle de la fenêtre dans un tampon de la taille de l'écran. Faux si la copie ne peut se faire
- * (la surface n'est alors pas toujours libérée, comme l'original). */
+ * (la surface n'est alors pas toujours libérée, comme l'original).
+ * EN: copy of the front buffer (ulWidth × ulHeight, 24 bits) into p_ucBuffer: in full screen, the whole buffer;
+ * windowed, the window rectangle in a buffer of the screen size. False if the copy cannot be done
+ * (the surface is then not always freed, like the original). */
 ubiU8 GLI_DRV_bGetFrontBufferIn24BppFormat(ubiU32 ulWidth, ubiU32 ulHeight, ubiU8 *p_ucBuffer)
 {
     IDirect3DSurface8 *p_stSurface;
@@ -2567,7 +2783,9 @@ ubiU32 GLI_g_ulNbModifiers;   /* données+0x4498 */
 
 #ifdef R3_NATIVE
 /* Objet de chaque élément « sprites » (voir gli.h) : table à adressage ouvert, clé = adresse de l'élément ; les
- * éléments durent le temps du niveau (une adresse réutilisée reprend la case) */
+ * éléments durent le temps du niveau (une adresse réutilisée reprend la case)
+ * EN: Object of each "sprites" element (see gli.h): open-addressing table, key = element address; the
+ * elements last as long as the level (a reused address takes back the slot) */
 #define GLI_C_lNbSpriteElementSlots 4096
 static struct {
     GLI_tdstElementSpriteView *p_stElement;
@@ -2582,7 +2800,8 @@ static ubiU32 GLI_fn_ulSpriteElementSlot(GLI_tdstElementSpriteView *p_stElement)
         if (GLI_g_a_stSpriteElementObjects[ulSlot].p_stElement == p_stElement ||
             GLI_g_a_stSpriteElementObjects[ulSlot].p_stElement == NULL)
             return ulSlot;
-    return ulSlot;                              /* table pleine : la case de départ est reprise */
+    return ulSlot;                              /* table pleine : la case de départ est reprise
+                                                 * EN: table full: the starting slot is taken back */
 }
 
 void GLI_fn_vSetSpriteElementObject(GLI_tdstElementSpriteView *p_stElement, GEO_tdstGeometricObject *p_stObj)

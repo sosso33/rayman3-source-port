@@ -9,6 +9,17 @@
  *   - événements sonores : champs traduits par le chargeur (r3l_sound_events), adresse écrite après les banques.
  *
  * Variables : R3_LOADER_VERBOSE=1 (mesures de chaque zone), R3_LOADER_CHECK=1 (contrôles après le fixe).
+ *
+ * EN: port/glue/r3_zones.c — glue between MNC / PLD (src/mnc, src/pld, under R3_NATIVE) and the native zone loader
+ * (port/loader/r3_loader.h). Compiled with the game headers.
+ *
+ *   - a single world (r3l_world): byte order detected on fix.lvl / fix.ptr, level header path derived from it
+ *     (1024 bytes Mac, 260 PC);
+ *   - loader zones: 0 fix, 1 level, 2 transition (zones 2 and 3 of MNC);
+ *   - PLD cursor readers: the cursor is an address in a zone's buffer (file offset);
+ *   - sound events: fields translated by the loader (r3l_sound_events), address written after the banks.
+ *
+ * Variables: R3_LOADER_VERBOSE=1 (measurements of each zone), R3_LOADER_CHECK=1 (checks after the fix).
  */
 #include "../../src/platform/r3_base.h"
 #include "../../src/platform/r3_port.h"
@@ -20,12 +31,14 @@ char *getenv(const char *szName);
 void *SND_fn_pstGetBlockEventFromId(ubiU32 ulId);
 
 static r3l_world *r3n_g_pWorld;
-/* Monde du chargeur (mise au point : port/glue/r3_objdiag.c) */
+/* Monde du chargeur (mise au point : port/glue/r3_objdiag.c) | EN: Loader world (debugging: port/glue/r3_objdiag.c) */
 r3l_world *R3N_fn_pWorld(void) { return r3n_g_pWorld; }
 static int r3n_g_bBigEndian = -1;
 
 /* Ordre des octets des données chargées (1 : gros-boutistes, Mac) : pour les octets que le chargeur laisse tels quels
- * (ex. tête des listes de faces des octrees, src/col/col.h) */
+ * (ex. tête des listes de faces des octrees, src/col/col.h)
+ * EN: Byte order of the loaded data (1: big-endian, Mac): for the bytes the loader leaves as is (e.g. head of the
+ * octree face lists, src/col/col.h) */
 int R3GLUE_bDataBigEndian(void) { return r3n_g_bBigEndian == 1; }
 static ubiU32 r3n_g_a_ulChecksum[R3L_NZONES];
 
@@ -42,7 +55,9 @@ static uint32_t r3n_ulWord(const uint8_t *p, int bBig)
 }
 
 /* Ordre des octets d'après le .ptr : nombre n de pointeurs internes en tête, 4 + 8 n <= taille ; à défaut, la
- * classe de données de l'en-tête du fixe (zone + 0x0c = 2) */
+ * classe de données de l'en-tête du fixe (zone + 0x0c = 2)
+ * EN: Byte order from the .ptr: number n of internal pointers at the head, 4 + 8 n <= size; failing that, the data
+ * class of the fix header (zone + 0x0c = 2) */
 static int r3n_bDetectBigEndian(const uint8_t *p_ucLvl, uint32_t ulLvl, const uint8_t *p_ucPtr, uint32_t ulPtr)
 {
     if (p_ucPtr != NULL && ulPtr >= 4) {
@@ -56,7 +71,8 @@ static int r3n_bDetectBigEndian(const uint8_t *p_ucLvl, uint32_t ulLvl, const ui
     return 1;
 }
 
-/* Somme de contrôle de MNC : mots dans l'ordre du fichier, puis octets restants */
+/* Somme de contrôle de MNC : mots dans l'ordre du fichier, puis octets restants
+ * EN: MNC checksum: words in file order, then remaining bytes */
 static uint32_t r3n_ulChecksum(const uint8_t *p, uint32_t n, int bBig)
 {
     uint32_t s = 0, i;
@@ -168,7 +184,8 @@ void R3N_fn_vUnLoadLevelAreas(void)
         r3l_unload_level(r3n_g_pWorld);
 }
 
-/* Le fixe reste en mémoire jusqu'au prochain r3l_load_fix (qui le remplace) : le jeu le recharge aussitôt */
+/* Le fixe reste en mémoire jusqu'au prochain r3l_load_fix (qui le remplace) : le jeu le recharge aussitôt
+ * EN: The fix stays in memory until the next r3l_load_fix (which replaces it): the game reloads it right away */
 void R3N_fn_vUnLoadFixArea(void)
 {
     if (r3n_g_pWorld != NULL)
@@ -180,7 +197,8 @@ ubiU32 R3N_fn_ulLevelPathSize(void)
     return r3n_g_bBigEndian == 0 ? 260 : 1024;
 }
 
-/* Zone dont le tampon contient p (curseur de PLD) ; *p_ulOff : décalage dans le fichier */
+/* Zone dont le tampon contient p (curseur de PLD) ; *p_ulOff : décalage dans le fichier
+ * EN: Zone whose buffer contains p (PLD cursor); *p_ulOff: offset in the file */
 static r3l_zone *r3n_pFindZone(const char *p, uint32_t *p_ulOff)
 {
     int i;
@@ -224,7 +242,9 @@ void *R3N_fn_pvAddrAt(const char *p_cCursor)
 void R3N_fn_vCheckFixReads(void);
 
 /* Mise au point (R3_DUMP_TABLES=1) : tables lues en place dans les zones, à comparer entre cibles (arm64, ARMv7) :
- * textes (FON_g_stGeneral) après le fixe, listes des types d'objets (GAM_g_stObjectTypes) après le niveau */
+ * textes (FON_g_stGeneral) après le fixe, listes des types d'objets (GAM_g_stObjectTypes) après le niveau
+ * EN: Debugging (R3_DUMP_TABLES=1): tables read in place in the zones, to compare between targets (arm64, ARMv7):
+ * texts (FON_g_stGeneral) after the fix, object type lists (GAM_g_stObjectTypes) after the level */
 #include "../../src/fon/fon.h"
 #include "../../src/gam/gam_engine_struct.h"
 extern FON_tdstGeneral FON_g_stGeneral;
@@ -242,12 +262,14 @@ void R3N_fn_vDumpTables(ubiU32 ulArea)
         const FON_tdstGeneral *g = &FON_g_stGeneral;
         printf("[textes] %u langues, table %p, divers %p, langue courante %u\n", (unsigned)g->uwNbLanguages,
                (void *)g->d_stLanguages, (void *)g->p_stMiscTexts, (unsigned)GAM_g_stEngineStructure.ucCurrentLanguage);
-        {   /* objets du fixe (PLD_g_stLevelObjectList : fn_bIsInFix) */
+        {   /* objets du fixe (PLD_g_stLevelObjectList : fn_bIsInFix)
+             * EN: objects of the fix (PLD_g_stLevelObjectList: fn_bIsInFix) */
             extern struct { ubiU32 ulNumber; void *a_hObject[20]; } PLD_g_stLevelObjectList;
             printf("[fixe] %u objets :", (unsigned)PLD_g_stLevelObjectList.ulNumber);
             for (unsigned i = 0; i < PLD_g_stLevelObjectList.ulNumber && i < 20; i++) {
                 void **p = PLD_g_stLevelObjectList.a_hObject[i];
-                ubiS32 *p_l = p ? (ubiS32 *)p[1] : NULL;   /* h_StandardGame (+4 en 32 bits, +8 en 64) */
+                ubiS32 *p_l = p ? (ubiS32 *)p[1] : NULL;   /* h_StandardGame (+4 en 32 bits, +8 en 64)
+                                                            * EN: h_StandardGame (+4 in 32-bit, +8 in 64) */
                 p_l = p ? *(ubiS32 **)((char *)p + sizeof(void *)) : NULL;
                 printf(" %p(perso %d)", (void *)p, p_l ? (int)p_l[2] : -9);
             }
@@ -276,7 +298,8 @@ void R3N_fn_vDumpTables(ubiU32 ulArea)
     }
 }
 
-/* Événements sonores d'une zone de MNC (0 : fixe ; 1 : niveau, transition comprise) */
+/* Événements sonores d'une zone de MNC (0 : fixe ; 1 : niveau, transition comprise)
+ * EN: Sound events of an MNC zone (0: fix; 1: level, transition included) */
 void R3N_fn_vResolveSoundEvents(ubiU32 ulArea)
 {
     const r3l_sound_event *e;
@@ -293,7 +316,8 @@ void R3N_fn_vResolveSoundEvents(ubiU32 ulArea)
         if (e[i].slot_size >= sizeof(void *)) {
             memcpy(e[i].slot, &p_vEvent, sizeof p_vEvent);
         } else {
-            /* mot du vrac : pas de place pour une adresse native ; l'identifiant reste (non résolu) */
+            /* mot du vrac : pas de place pour une adresse native ; l'identifiant reste (non résolu)
+             * EN: bulk word: no room for a native address; the identifier stays (unresolved) */
             nVrac++;
         }
     }
@@ -306,7 +330,8 @@ void R3N_fn_vResolveSoundEvents(ubiU32 ulArea)
                ulArea == 0 ? "fixe" : "niveau", (unsigned long)n, (unsigned long)nNull, (unsigned long)nVrac);
 }
 
-/* Contrôles après le chargement du fixe (R3_LOADER_CHECK=1) : quelques valeurs lues au curseur */
+/* Contrôles après le chargement du fixe (R3_LOADER_CHECK=1) : quelques valeurs lues au curseur
+ * EN: Checks after loading the fix (R3_LOADER_CHECK=1): a few values read at the cursor */
 void R3N_fn_vCheckFix(void)
 {
     r3l_zone *z = r3l_zone_get(r3n_g_pWorld, R3L_ZONE_FIX);
@@ -316,7 +341,8 @@ void R3N_fn_vCheckFix(void)
            (unsigned)r3n_ulWord(b + 0x0c, 1), (const char *)b + 0x10, (const void *)b, (unsigned long)n);
 }
 
-/* Contrôles des lectures au curseur du fixe (R3_LOADER_CHECK=1), appelés après les sons du fixe */
+/* Contrôles des lectures au curseur du fixe (R3_LOADER_CHECK=1), appelés après les sons du fixe
+ * EN: Checks of cursor reads of the fix (R3_LOADER_CHECK=1), called after the fix sounds */
 extern void *GLI_g_a_p_stTextures[];
 extern ubiU32 GLI_g_a_ulTextureChannel[];
 void R3N_fn_vCheckFixReads(void)
@@ -343,10 +369,12 @@ void R3N_fn_vCheckFixReads(void)
     }
 }
 
-/* Entrée nulle d'une table de l'IA (fonction du jeu non écrite) : signalée une fois par (genre, identifiant) */
+/* Entrée nulle d'une table de l'IA (fonction du jeu non écrite) : signalée une fois par (genre, identifiant)
+ * EN: Null entry of an AI table (game function not written): reported once per (kind, identifier) */
 void *R3N_fn_pvMissingAIEntry(const char *szKind, ubiS32 lId)
 {
-    static uint32_t a_ulSeen[6][64];   /* identifiants 0..2047 (les emplacements AGO3 vont jusqu'à 2047) */
+    static uint32_t a_ulSeen[6][64];   /* identifiants 0..2047 (les emplacements AGO3 vont jusqu'à 2047)
+                                        * EN: identifiers 0..2047 (AGO3 slots go up to 2047) */
     int k = szKind[0] == 'c' ? 0 : szKind[0] == 'o' ? (szKind[1] == 'b' ? 5 : 1) : szKind[0] == 'f' ? 2 : szKind[0] == 'p' ? 3 : 4;
     if (lId >= 0 && lId < 2048) {
         if (a_ulSeen[k][lId >> 5] & (1u << (lId & 31)))
@@ -359,7 +387,10 @@ void *R3N_fn_pvMissingAIEntry(const char *szKind, ubiS32 lId)
 
 /* Mise au point (port/glue/r3_camtrace.c) : zone et décalage Mac (repère de walk.py et de build/hd/noms_<zone>.json)
  * de l'adresse native p, d'après l'unité recopiée qui la contient (exact au début d'une unité). Rend 0 si p n'est
- * dans aucune unité. */
+ * dans aucune unité.
+ * EN: Debugging (port/glue/r3_camtrace.c): zone and Mac offset (reference of walk.py and build/hd/noms_<zone>.json)
+ * of native address p, from the copied unit that contains it (exact at the start of a unit). Returns 0 if p is
+ * in no unit. */
 int R3N_fn_bMacOffsetOf(const void *p, int *p_iZone, uint32_t *p_ulOff)
 {
     int iZone;

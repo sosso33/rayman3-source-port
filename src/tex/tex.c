@@ -1,6 +1,8 @@
 /*
  * tex.c — module TEX : accesseurs des textures (feuilles).
  * Commentaire avant chaque fonction : décalages des copies d'origine dans la section de code du fragment Mac.
+ * EN: tex.c — TEX module: texture accessors (leaves).
+ * Comment before each function: offsets of the original copies in the code section of the Mac fragment.
  */
 #include "tex.h"
 
@@ -52,7 +54,8 @@ void TEX_vSetTextureCyclingMode(GLI_tdstTexture *p_stTexture, ubiU8 ucMode)
     p_stTexture->ucCyclingMode = ucMode;
 }
 
-/* 0x17a430 : choisit la répétition en U et en V ; les autres bits du mode sont conservés */
+/* 0x17a430 : choisit la répétition en U et en V ; les autres bits du mode sont conservés
+ * EN: chooses the tiling in U and V; the other bits of the mode are kept */
 void TEX_vSetTextureTilingMode(GLI_tdstTexture *p_stTexture, int bTileU, int bTileV)
 {
     p_stTexture->ucCyclingMode &= (ubiU8)~TEX_C_ucTilingMask;

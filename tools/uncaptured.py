@@ -12,6 +12,19 @@ appelée :
   - « inatteignable » : aucun chemin connu (code mort, ou appel par un pointeur non repéré).
 Les méta-actions et mots-clés sont comptés comme communs (le repérage des méta-actions dans les données n'est pas
 fiable). Écrit build/uncaptured.json et affiche le bilan.
+
+EN: uncaptured.py [--json OUTPUT]: why do some written functions still have no in-game capture? For each rewritten
+original copy (src/) without a snapshot in /Volumes/r3env/snap*, looks for the paths by which it can be
+called:
+  - "moteur": reached from the program roots (pointers to code in the data, outside the AI tables) by direct
+    calls (bl): code of the engine, menus, loading…;
+  - "IA commune" / "IA de niveau": reached only from functions of the AI tables (procedures, functions,
+    conditions, meta-actions, keywords: build/ai_idmap.json) that the behavior trees use in fix.lvl (the whole
+    game) or only in some levels (build/ai_usage.json, tools/ai_usage.py);
+  - "IA absente des données": reached only by AI functions that no level uses;
+  - "inatteignable": no known path (dead code, or call through a pointer not spotted).
+Meta-actions and keywords are counted as common (spotting the meta-actions in the data is not reliable).
+Writes build/uncaptured.json and prints the report.
 """
 import argparse
 import bisect
@@ -58,7 +71,7 @@ def main():
 
     idmap = json.load(open(os.path.join(ROOT, "build/ai_idmap.json")))
     usage = json.load(open(os.path.join(ROOT, "build/ai_usage.json")))
-    ai_levels = defaultdict(set)          # fonction des tables -> niveaux qui l'utilisent ({"fix"} : tout le jeu)
+    ai_levels = defaultdict(set)          # fonction des tables -> niveaux qui l'utilisent ({"fix"} : tout le jeu) | EN: function of the tables -> levels that use it ({"fix"}: the whole game)
     for kind, ids in idmap.items():
         for i, off in ids.items():
             lv = set(usage.get(f"{kind}:{i}", {}))

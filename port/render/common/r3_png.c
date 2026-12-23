@@ -1,4 +1,5 @@
-/* port/render/common/r3_png.c — écriture d'une image en PNG (captures de rendu), avec zlib seulement. */
+/* port/render/common/r3_png.c — écriture d'une image en PNG (captures de rendu), avec zlib seulement.
+ * EN: port/render/common/r3_png.c — writing an image as PNG (render captures), with zlib only. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -37,7 +38,7 @@ int R3REN_WritePNG(const char *szPath, const void *p_vPixels, uint32_t ulWidth, 
     for (uint32_t y = 0; y < ulHeight; y++) {
         const uint8_t *s = (const uint8_t *)p_vPixels + (size_t)y * ulPitch;
         uint8_t *d = p_ucRaw + (size_t)y * (1 + (size_t)ulWidth * 4);
-        *d++ = 0;                                   /* filtre : aucun */
+        *d++ = 0;                                   /* filtre : aucun | EN: filter: none */
         for (uint32_t x = 0; x < ulWidth; x++, s += 4, d += 4) {
             d[0] = s[2]; d[1] = s[1]; d[2] = s[0]; d[3] = s[3];
         }
@@ -62,5 +63,6 @@ end:
     return bOk;
 }
 
-/* Sans fil de rendu (r3_render_mt.c), tout appel est déjà exécuté au retour */
+/* Sans fil de rendu (r3_render_mt.c), tout appel est déjà exécuté au retour
+ * EN: Without a render thread (r3_render_mt.c), every call is already executed on return */
 __attribute__((weak)) void R3REN_Finish(void) {}

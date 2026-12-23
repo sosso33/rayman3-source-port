@@ -2,7 +2,13 @@
 pour i386 (mêmes noms de structures, même format : nom -> [taille, [[décalage, type, nom], ...]]), plus l'alignement :
 build/loader_layouts_arm64.json = {nom: [taille, champs, alignement]}.
   python3 tools/loader/native_layouts.py [--target=x86_64-apple-macos11 | --target=armv7a-none-eabi (Vita)]
-Utilisé par translate.py (traducteur de référence des zones vers la disposition native)."""
+Utilisé par translate.py (traducteur de référence des zones vers la disposition native).
+
+EN: Native layouts (arm64 macOS, -DR3_NATIVE) of all the structures of src/, via clang, as layouts.py does for
+i386 (same structure names, same format: name -> [size, [[offset, type, name], ...]]), plus the alignment:
+build/loader_layouts_arm64.json = {name: [size, fields, alignment]}.
+  python3 tools/loader/native_layouts.py [--target=x86_64-apple-macos11 | --target=armv7a-none-eabi (Vita)]
+Used by translate.py (reference translator of the areas to the native layout)."""
 import subprocess, re, json, glob, sys, os
 from concurrent.futures import ThreadPoolExecutor
 CL = "/opt/homebrew/opt/llvm/bin/clang"
@@ -12,6 +18,7 @@ SDK = "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk"
 TARGET = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--target=')), 'arm64-apple-macos11')
 ARCH = TARGET.split('-')[0]
 # Vita (ARMv7, 32 bits) : --target=armv7a-none-eabi, en-têtes de vitasdk (newlib) au lieu du SDK de macOS
+# EN: Vita (ARMv7, 32 bits): --target=armv7a-none-eabi, vitasdk headers (newlib) instead of the macOS SDK
 if ARCH.startswith('armv7'):
     ARCH = 'armv7'
     SDK = os.path.expanduser(os.environ.get('VITASDK', '~/vitasdk')) + '/arm-vita-eabi'

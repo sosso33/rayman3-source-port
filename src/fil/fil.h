@@ -1,6 +1,8 @@
 /*
  * fil.h — module FIL (fichiers : images, listes de fichiers trouvés).
  * Dispositions d'après les accès du code.
+ * EN: fil.h — FIL module (files: images, lists of found files).
+ * Layouts from the code's accesses.
  */
 #ifndef R3_FIL_H
 #define R3_FIL_H
@@ -8,10 +10,11 @@
 #include "../platform/r3_base.h"
 #include "../platform/r3_port.h"
 
-/* Image en mémoire */
+/* Image en mémoire | EN: In-memory image */
 typedef struct FIL_tdstPictureDesc_ {
     ubiU8 *p_ucData;                          /* +0x00 pixels */
-    ubiU8 ucNbLevels;                         /* +0x04 nombre de niveaux de réduction (mipmaps) */
+    ubiU8 ucNbLevels;                         /* +0x04 nombre de niveaux de réduction (mipmaps)
+                                               * EN: +0x04 number of mipmap levels */
     ubiU8 ucBytesPerPixel;                    /* +0x05 */
     ubiU8 aUnknown06[2];
     ubiU32 ulWidth;                           /* +0x08 */
@@ -20,7 +23,8 @@ typedef struct FIL_tdstPictureDesc_ {
 } FIL_tdstPictureDesc_;
 R3_CHECK_OFFSET(FIL_tdstPictureDesc_, ulHeight, 0x0c);
 
-/* Liste de fichiers trouvés (liste doublement chaînée avec père) */
+/* Liste de fichiers trouvés (liste doublement chaînée avec père)
+ * EN: List of found files (doubly linked list with father) */
 typedef struct FIL_tdstFileNameListElement_ {
     struct FIL_tdstFileNameListElement_ *p_stNext;  /* +0x00 */
     struct FIL_tdstFileNameListElement_ *p_stPrev;  /* +0x04 */
@@ -39,64 +43,86 @@ typedef struct FIL_tdstFileFormat_ FIL_tdstFileFormat_;
 typedef struct png_struct_def png_struct_def;
 
 /* Fichier ouvert (FIL_tdstFileFormat, 12 octets) : fichier de la bibliothèque C, ou tampon en mémoire lu ou
- * écrit comme un fichier */
+ * écrit comme un fichier
+ * EN: Open file (FIL_tdstFileFormat, 12 bytes): C library file, or memory buffer read or written like a file */
 struct FIL_tdstFileFormat_ {
-    ubiU8 bInMemory;                          /* +0x00 non nul : p_vHandle est la position dans un tampon */
+    ubiU8 bInMemory;                          /* +0x00 non nul : p_vHandle est la position dans un tampon
+                                               * EN: +0x00 nonzero: p_vHandle is the position in a buffer */
     ubiU8 aUnknown01[3];
-    void *p_vHandle;                          /* +0x04 FILE* (nul si l'ouverture a échoué), ou position courante */
-    ubiU8 *p_ucBegin;                         /* +0x08 début du tampon (nul pour un fichier) */
+    void *p_vHandle;                          /* +0x04 FILE* (nul si l'ouverture a échoué), ou position courante
+                                               * EN: +0x04 FILE* (null if opening failed), or current position */
+    ubiU8 *p_ucBegin;                         /* +0x08 début du tampon (nul pour un fichier)
+                                               * EN: +0x08 start of the buffer (null for a file) */
 };
 R3_CHECK_OFFSET(FIL_tdstFileFormat_, p_ucBegin, 0x08);
 
-/* Fichier contenu dans un fichier concaténé (24 octets, lu par FIL_fn_vOpenConcatFile) */
+/* Fichier contenu dans un fichier concaténé (24 octets, lu par FIL_fn_vOpenConcatFile)
+ * EN: File contained in a concatenated file (24 bytes, read by FIL_fn_vOpenConcatFile) */
 typedef struct FIL_tdstConcatFileEntry_ {
-    char *szName;                             /* +0x00 nom du fichier */
-    ubiS32 lPathIndex;                        /* +0x04 rang du chemin dans d_szPaths (-1 : aucun) */
-    ubiU32 ulBeginPos;                        /* +0x08 position dans le fichier concaténé */
+    char *szName;                             /* +0x00 nom du fichier | EN: +0x00 file name */
+    ubiS32 lPathIndex;                        /* +0x04 rang du chemin dans d_szPaths (-1 : aucun)
+                                               * EN: +0x04 rank of the path in d_szPaths (-1: none) */
+    ubiU32 ulBeginPos;                        /* +0x08 position dans le fichier concaténé
+                                               * EN: +0x08 position in the concatenated file */
     ubiU32 ulSize;                            /* +0x0c */
-    ubiU32 ulXorKey;                          /* +0x10 clé de chiffrement des mots */
-    ubiU32 ulChecksum;                        /* +0x14 somme de contrôle attendue */
+    ubiU32 ulXorKey;                          /* +0x10 clé de chiffrement des mots | EN: +0x10 word encryption key */
+    ubiU32 ulChecksum;                        /* +0x14 somme de contrôle attendue | EN: +0x14 expected checksum */
 } FIL_tdstConcatFileEntry_;
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(FIL_tdstConcatFileEntry_) == 24, "FIL_tdstConcatFileEntry_");
 #endif
 
-/* Fichier concaténé (vue partielle ; src/ai_interp/misc.c en a une vue locale) */
+/* Fichier concaténé (vue partielle ; src/ai_interp/misc.c en a une vue locale)
+ * EN: Concatenated file (partial view; src/ai_interp/misc.c has a local view of it) */
 struct FIL_tdstConcatFile_ {
-    void *p_stFile;                           /* +0x00 FILE* du fichier concaténé */
+    void *p_stFile;                           /* +0x00 FILE* du fichier concaténé
+                                               * EN: +0x00 FILE* of the concatenated file */
     ubiU32 ulNbPaths;                         /* +0x04 */
     ubiU32 ulNbEntries;                       /* +0x08 */
-    ubiU8 bXorEncoded;                        /* +0x0c noms et fichiers chiffrés (supposé) */
-    ubiU8 bChecksum;                          /* +0x0d sommes de contrôle présentes (supposé) */
-    ubiU8 ucXorKey;                           /* +0x0e clé de chiffrement des noms */
-    ubiU8 ucChecksum;                         /* +0x0f somme de contrôle des chemins */
+    ubiU8 bXorEncoded;                        /* +0x0c noms et fichiers chiffrés (supposé)
+                                               * EN: +0x0c names and files encrypted (assumed) */
+    ubiU8 bChecksum;                          /* +0x0d sommes de contrôle présentes (supposé)
+                                               * EN: +0x0d checksums present (assumed) */
+    ubiU8 ucXorKey;                           /* +0x0e clé de chiffrement des noms | EN: +0x0e name encryption key */
+    ubiU8 ucChecksum;                         /* +0x0f somme de contrôle des chemins | EN: +0x0f path checksum */
     char **d_szPaths;                         /* +0x10 */
     FIL_tdstConcatFileEntry_ *d_stEntries;    /* +0x14 */
 };
 R3_CHECK_OFFSET(FIL_tdstConcatFile_, d_stEntries, 0x14);
 
-/* Fichier ouvert dans un fichier concaténé (positions en octets dans le fichier concaténé) */
+/* Fichier ouvert dans un fichier concaténé (positions en octets dans le fichier concaténé)
+ * EN: File opened in a concatenated file (positions in bytes in the concatenated file) */
 typedef struct FIL_tdstFileInConcatFile_ {
-    ubiU8 bInMemory;                          /* +0x00 comme FIL_tdstFileFormat_ */
-    ubiU8 ucUnknown01;                        /* +0x01 non nul : contrôle de fin de lecture (supposé) */
-    ubiU8 bCacheToFill;                       /* +0x02 non nul : tampon à remplir avant de lire (supposé) */
+    ubiU8 bInMemory;                          /* +0x00 comme FIL_tdstFileFormat_ | EN: +0x00 like FIL_tdstFileFormat_ */
+    ubiU8 ucUnknown01;                        /* +0x01 non nul : contrôle de fin de lecture (supposé)
+                                               * EN: +0x01 nonzero: end-of-read check (assumed) */
+    ubiU8 bCacheToFill;                       /* +0x02 non nul : tampon à remplir avant de lire (supposé)
+                                               * EN: +0x02 nonzero: buffer to fill before reading (assumed) */
     ubiU8 ucUnknown03;
-    void *p_vHandle;                          /* +0x04 FILE* (supposé) */
-    ubiU32 ulSize;                            /* +0x08 taille du fichier (non écrite hors fichier concaténé) */
-    ubiU32 ulBeginPos;                        /* +0x0c début du fichier */
-    ubiU32 ulCurrentPos;                      /* +0x10 position de lecture (relative ; voir FIL_fn_lReadFileInConcatFile) */
-    ubiU32 ulUnknown14;                       /* +0x14 position de la prochaine lecture vers le tampon */
-    ubiU32 ulUnknown18;                       /* +0x18 fin du fichier */
-    ubiU32 ulXorKey;                          /* +0x1c clé de chiffrement des mots (0 : aucune) */
-    ubiU32 ulUnknown20;                       /* +0x20 somme de contrôle attendue (0 : pas de contrôle) */
-    ubiU32 ulCachePos;                        /* +0x24 position de lecture dans le tampon */
-    ubiU32 ulCacheSize;                       /* +0x28 octets valides dans le tampon (taille du tampon avant) */
-    ubiU32 ulUnknown2c;                       /* +0x2c somme de contrôle des mots lus */
-    void *p_vCache;                           /* +0x30 tampon de lecture */
+    void *p_vHandle;                          /* +0x04 FILE* (supposé) | EN: +0x04 FILE* (assumed) */
+    ubiU32 ulSize;                            /* +0x08 taille du fichier (non écrite hors fichier concaténé)
+                                               * EN: +0x08 file size (not written outside a concatenated file) */
+    ubiU32 ulBeginPos;                        /* +0x0c début du fichier | EN: +0x0c start of the file */
+    ubiU32 ulCurrentPos;                      /* +0x10 position de lecture (relative ; voir FIL_fn_lReadFileInConcatFile)
+                                               * EN: +0x10 read position (relative; see FIL_fn_lReadFileInConcatFile) */
+    ubiU32 ulUnknown14;                       /* +0x14 position de la prochaine lecture vers le tampon
+                                               * EN: +0x14 position of the next read into the buffer */
+    ubiU32 ulUnknown18;                       /* +0x18 fin du fichier | EN: +0x18 end of the file */
+    ubiU32 ulXorKey;                          /* +0x1c clé de chiffrement des mots (0 : aucune)
+                                               * EN: +0x1c word encryption key (0: none) */
+    ubiU32 ulUnknown20;                       /* +0x20 somme de contrôle attendue (0 : pas de contrôle)
+                                               * EN: +0x20 expected checksum (0: no check) */
+    ubiU32 ulCachePos;                        /* +0x24 position de lecture dans le tampon
+                                               * EN: +0x24 read position in the buffer */
+    ubiU32 ulCacheSize;                       /* +0x28 octets valides dans le tampon (taille du tampon avant)
+                                               * EN: +0x28 valid bytes in the buffer (buffer size before) */
+    ubiU32 ulUnknown2c;                       /* +0x2c somme de contrôle des mots lus
+                                               * EN: +0x2c checksum of the words read */
+    void *p_vCache;                           /* +0x30 tampon de lecture | EN: +0x30 read buffer */
 } FIL_tdstFileInConcatFile_;
 R3_CHECK_OFFSET(FIL_tdstFileInConcatFile_, p_vCache, 0x30);
 
-/* Fichier trouvé (_finddata_t, vue partielle) */
+/* Fichier trouvé (_finddata_t, vue partielle) | EN: Found file (_finddata_t, partial view) */
 typedef struct _finddata_t {
     ubiU32 ulAttributes;                      /* +0x00 */
     ubiU8 aUnknown04[0x14 - 0x04];
@@ -105,7 +131,10 @@ typedef struct _finddata_t {
 
 /* Structures de la libjpeg 6b de l'original (vues partielles ; « boolean » sur un octet). En natif : celles de la
  * libjpeg de l'hôte (<jpeglib.h>, mêmes noms de champs) ; jpeg_stdio_src / jpeg_stdio_dest de l'original prennent un
- * fichier du jeu (FIL_tdstFileFormat_), ils deviennent R3_jpeg_file_src / R3_jpeg_file_dest (port/glue/jpeg.c). */
+ * fichier du jeu (FIL_tdstFileFormat_), ils deviennent R3_jpeg_file_src / R3_jpeg_file_dest (port/glue/jpeg.c).
+ * EN: Structures of the original's libjpeg 6b (partial views; "boolean" on one byte). In the native port: those
+ * of the host's libjpeg (<jpeglib.h>, same field names); the original's jpeg_stdio_src / jpeg_stdio_dest take
+ * a game file (FIL_tdstFileFormat_), they become R3_jpeg_file_src / R3_jpeg_file_dest (port/glue/jpeg.c). */
 #ifdef R3_NATIVE
 #include <stdio.h>
 #include <jpeglib.h>
@@ -123,9 +152,10 @@ void R3_jpeg_file_dest(jpeg_compress_struct *p_stInfo, FIL_tdstFileFormat_ *p_st
 #else
 struct jpeg_common_struct;
 typedef struct jpeg_error_mgr {
-    void (*error_exit)(struct jpeg_common_struct *p_stInfo); /* +0x00 sortie sur erreur */
+    void (*error_exit)(struct jpeg_common_struct *p_stInfo); /* +0x00 sortie sur erreur | EN: +0x00 error exit */
     ubiU8 aUnknown04[0x6c - 0x04];
-    ubiS32 num_warnings;                      /* +0x6c avertissements (données corrompues) */
+    ubiS32 num_warnings;                      /* +0x6c avertissements (données corrompues)
+                                               * EN: +0x6c warnings (corrupt data) */
     ubiU8 aUnknown70[0x84 - 0x70];
 } jpeg_error_mgr;
 R3_CHECK_OFFSET(jpeg_error_mgr, num_warnings, 0x6c);
@@ -133,17 +163,18 @@ R3_CHECK_OFFSET(jpeg_error_mgr, num_warnings, 0x6c);
 _Static_assert(sizeof(jpeg_error_mgr) == 0x84, "jpeg_error_mgr");
 #endif
 
-/* Début commun des structures de compression et de décompression */
+/* Début commun des structures de compression et de décompression
+ * EN: Common start of the compression and decompression structures */
 typedef struct jpeg_common_struct {
     jpeg_error_mgr *err;                      /* +0x00 */
 } jpeg_common_struct;
 
-/* Gestionnaire de mémoire de la libjpeg (vue partielle) */
+/* Gestionnaire de mémoire de la libjpeg (vue partielle) | EN: libjpeg memory manager (partial view) */
 typedef struct jpeg_memory_mgr {
     void *p_fnAllocSmall;                     /* +0x00 */
     void *p_fnAllocLarge;                     /* +0x04 */
     ubiU8 **(*alloc_sarray)(jpeg_common_struct *p_stInfo, ubiS32 lPoolId, ubiU32 ulSamplesPerRow,
-                            ubiU32 ulNbRows); /* +0x08 tableau de lignes */
+                            ubiU32 ulNbRows); /* +0x08 tableau de lignes | EN: +0x08 array of lines */
 } jpeg_memory_mgr;
 
 typedef struct jpeg_decompress_struct {
@@ -156,9 +187,9 @@ typedef struct jpeg_decompress_struct {
     ubiU32 output_width;                      /* +0x5c */
     ubiU32 output_height;                     /* +0x60 */
     ubiS32 out_color_components;              /* +0x64 */
-    ubiS32 output_components;                 /* +0x68 octets par pixel en sortie */
+    ubiS32 output_components;                 /* +0x68 octets par pixel en sortie | EN: +0x68 bytes per output pixel */
     ubiU8 aUnknown6c[0x78 - 0x6c];
-    ubiU32 output_scanline;                   /* +0x78 lignes déjà lues */
+    ubiU32 output_scanline;                   /* +0x78 lignes déjà lues | EN: +0x78 lines already read */
     ubiU8 aUnknown7c[0x1ac - 0x7c];
 } jpeg_decompress_struct;
 R3_CHECK_OFFSET(jpeg_decompress_struct, output_width, 0x5c);
@@ -207,7 +238,7 @@ void FIL_fn_vSaveJPGInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture);
 void FIL_fn_vLoadJPGFromFileWithoutInvertPicture(char *p_szPath, char *p_szName, FIL_tdstPictureDesc_ *p_stPicture);
 void FIL_fn_vJpegErrorExit(jpeg_common_struct *p_stInfo);
 
-/* Fonctions du module pas encore recompilées */
+/* Fonctions du module pas encore recompilées | EN: Functions of the module not yet rewritten */
 void FIL_fn_vLoadBMPFromFileWithoutInvertPicture(char *p_szPath, char *p_szName, FIL_tdstPictureDesc_ *p_stPicture);
 void FIL_fn_vLoadGFFromConcatFileWithoutInvertPicture(FIL_tdstConcatFile_ *p_stFile, char *p_szPath, char *p_szName,
                                                       FIL_tdstPictureDesc_ *p_stPicture);
@@ -235,14 +266,15 @@ void Erm_fn_ClearLastError(ubiU32 ulChannel);
 void Erm_fn_v_UpdateLastError(ubiU16 uwModuleId, ubiU8 ucChannel, ubiU32 ulErrorNumber, ubiU16 uwSeverity,
                               ubiS32 lDebugLevel, ubiU8 ucTypeOfError, ubiU8 ucMode, char *szMessage);
 
-/* Lot affsys : fichiers dans un fichier concaténé, images GF et PNG */
+/* Lot affsys : fichiers dans un fichier concaténé, images GF et PNG
+ * EN: affsys batch: files in a concatenated file, GF and PNG images */
 FIL_tdstFileInConcatFile_ *FIL_fn_hOpenFileInConcatFile(FIL_tdstConcatFile_ *p_stConcatFile, char *p_szPath,
                                                         char *p_szName);
 void FIL_fn_vLoadPNGFromFileWithoutInvertPicture(char *p_szPath, char *p_szName, FIL_tdstPictureDesc_ *p_stPicture);
 void FIL_fn_vSavePNGInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture);
 void FIL_fn_vSaveGFInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture);
 
-/* libpng 1.0.9 (liée au jeu, noms décorés en C++) */
+/* libpng 1.0.9 (liée au jeu, noms décorés en C++) | EN: libpng 1.0.9 (linked into the game, C++ mangled names) */
 typedef struct png_info_struct png_info_struct;
 typedef void (*FIL_tdfnPngError)(png_struct_def *p_stPng, const char *szMessage);
 typedef void (*FIL_tdfnPngRW)(png_struct_def *p_stPng, ubiU8 *p_ucBuffer, ubiU32 ulSize);
@@ -279,12 +311,13 @@ void png_write_image(png_struct_def *p_stPng, ubiU8 **p_p_ucRows);
 void png_write_end(png_struct_def *p_stPng, png_info_struct *p_stInfo);
 void png_destroy_write_struct(png_struct_def **p_p_stPng, png_info_struct **p_p_stInfo);
 
-/* Fonctions d'autres modules pas encore recompilées */
+/* Fonctions d'autres modules pas encore recompilées | EN: Functions of other modules not yet rewritten */
 void HMU_fn_vFree(void **p_p_vBlock, ubiU8 ucChannel);
 void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
 FIL_tdstFileFormat_ *png_get_io_ptr(png_struct_def *p_stPng);
 ubiU8 Erm_fn_ucInitErrMsg(void);
-#ifndef R3_NATIVE   /* libjpeg de l'original (en natif : <jpeglib.h>) */
+#ifndef R3_NATIVE   /* libjpeg de l'original (en natif : <jpeglib.h>)
+                     * EN: the original's libjpeg (in the native port: <jpeglib.h>) */
 jpeg_error_mgr *jpeg_std_error(jpeg_error_mgr *p_stErr);
 void jpeg_CreateCompress(jpeg_compress_struct *p_stInfo, ubiS32 lVersion, ubiU32 ulSize);
 void jpeg_stdio_dest(jpeg_compress_struct *p_stInfo, FIL_tdstFileFormat_ *p_stFile);

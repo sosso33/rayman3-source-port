@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """leafdump.py MODULE [MODULE…] : feuilles pures du module (sans appel ni donnée globale, d'après
 build/survey.tsv), regroupées par code machine identique, avec signature démêlée et désassemblage annoté.
-Les fonctions déjà écrites dans src/ sont omises."""
+Les fonctions déjà écrites dans src/ sont omises.
+
+EN: leafdump.py MODULE [MODULE…]: pure leaf functions of the module (no call nor global data, from
+build/survey.tsv), grouped by identical machine code, with demangled signature and annotated disassembly.
+Functions already written in src/ are omitted."""
 import os, re, struct, sys
 sys.path.insert(0, os.path.dirname(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, '../ida'))
 import ppcdis, cw_demangle
 from pefreloc import Pef
 import glob

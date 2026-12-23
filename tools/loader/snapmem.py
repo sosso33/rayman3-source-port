@@ -1,4 +1,5 @@
-"""Lecture de la mémoire d'un instantané rppc (pages partagées), sans Unicorn."""
+"""Lecture de la mémoire d'un instantané rppc (pages partagées), sans Unicorn.
+EN: Reading of the memory of an rppc snapshot (shared pages), without Unicorn."""
 import os, struct, bisect
 PAGE = 0x1000
 class Mem:

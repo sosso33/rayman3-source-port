@@ -10,6 +10,17 @@ Module importable :
 
 En ligne de commande : résumé des relocations.
 Format : « Mac OS Runtime Architectures », chapitre 8 (PEF).
+
+EN: pefreloc.py — reads a PEF container: sections (pidata decompressed) and relocations of the data section.
+
+Importable module:
+  pef = Pef(path)
+  pef.sections[i]   -> dict(kind, data (decompressed bytes), size)
+  pef.relocs        -> {offset in the data section: ('code'|'data'|'import'|'sec<n>', value)}
+  pef.cstr_code(off) -> C string read in the code section
+
+On the command line: summary of the relocations.
+Format: "Mac OS Runtime Architectures", chapter 8 (PEF).
 """
 import struct
 import sys
@@ -95,7 +106,7 @@ class Pef:
         self._exports(loader)
 
     def _exports(self, L):
-        """self.exports : {nom : (section, décalage)}."""
+        """self.exports : {nom : (section, décalage)}. | EN: self.exports: {name: (section, offset)}."""
         (_ms, _mo, _is, _io, _ts, _to, nlib, nimp, nrel, rel_off, str_off, hash_off, hpow, nexp) = struct.unpack(
             ">14I", L[:56])
         keys = hash_off + 4 * (1 << hpow)
@@ -110,7 +121,7 @@ class Pef:
     def _relocate(self, L):
         (ms, mo, is_, io, _ts, _to, nlib, nimp, nrel, rel_off, str_off, _h, _hp, _ne) = struct.unpack(
             ">14I", L[:56])
-        self.main_tv = mo if ms != 0xFFFFFFFF else None   # décalage du vecteur de transition dans la section
+        self.main_tv = mo if ms != 0xFFFFFFFF else None   # décalage du vecteur de transition dans la section | EN: offset of the transition vector in the section
         self.init_tv = io if is_ != 0xFFFFFFFF else None
         hdr = 56 + 24 * nlib + 4 * nimp
         self.imports = []

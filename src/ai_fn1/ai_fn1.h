@@ -5,6 +5,13 @@
  * Conventions des scripts : une condition, une fonction ou une procédure reçoit le nœud qui suit le sien
  * (p_stNode) ; son identifiant est donc p_stNode[-1].lParam. Les arguments sont évalués par fn_p_stEvalTree,
  * qui rend le nœud suivant. Un « perso » dans une valeur de l'IA est un objet moteur (tdstEngineObject *).
+ *
+ * EN: ai_fn1.h — AI batch no. 1: AI keywords, conditions, functions and procedures (character scripts) and
+ * their helpers (Toby, character search, meta-actions…). Globals: src/ai_fn1/globals.tsv.
+ *
+ * Script conventions: a condition, a function or a procedure receives the node that follows its own
+ * (p_stNode); its identifier is therefore p_stNode[-1].lParam. The arguments are evaluated by fn_p_stEvalTree,
+ * which returns the next node. A "character" in an AI value is an engine object (tdstEngineObject *).
  */
 #ifndef R3_AI_FN1_H
 #define R3_AI_FN1_H
@@ -20,89 +27,107 @@
 
 /* ---------------------------------------------------------------------------------------------------------
  * Types propres à ce lot (les types partagés sont dans src/ai/ai.h, src/gam, src/dnm, src/wp…)
+ * ---------------------------------------------------------------------------------------------------------
+ * EN: ---------------------------------------------------------------------------------------------------------
+ * Types specific to this batch (shared types are in src/ai/ai.h, src/gam, src/dnm, src/wp…)
  * --------------------------------------------------------------------------------------------------------- */
 
-/* Mots-clés (lParam d'un nœud de type AI_C_ucNodeTypeKeyWord) */
+/* Mots-clés (lParam d'un nœud de type AI_C_ucNodeTypeKeyWord)
+ * EN: Keywords (lParam of a node of type AI_C_ucNodeTypeKeyWord) */
 #define AI_C_lKeyWordIf 0
 #define AI_C_lKeyWordIfNot 1
 #define AI_C_lKeyWordIfDebug 14
 #define AI_C_lKeyWordIfNotU64 15
-#define AI_C_lKeyWordThen 17               /* supposé : sauté derrière un « si » faux */
+#define AI_C_lKeyWordThen 17               /* supposé : sauté derrière un « si » faux
+                                            * EN: assumed: skipped behind a false "if" */
 #define AI_C_lKeyWordWhile 34
 #define AI_C_lKeyWordEndWhile 36
 
-/* Erreur signalée pour un identifiant inattendu (supposé) */
+/* Erreur signalée pour un identifiant inattendu (supposé)
+ * EN: Error reported for an unexpected identifier (assumed) */
 #define AI_C_uwErrorUnknownId 43
 #define AI_C_uwErrorUnknownFunctionId 39
 #define AI_C_uwErrorUnknownProcedureId 40
 
-#define AI_C_ulCustomBitsTooFarMask 0x004c0000u    /* bits des données standard qui autorisent le test « trop loin » */
+#define AI_C_ulCustomBitsTooFarMask 0x004c0000u    /* bits des données standard qui autorisent le test « trop loin »
+                                                    * EN: bits of the standard data that allow the "too far" test */
 #define AI_C_ucMiscFlagTooFar 0x80u
 
 
-/* ulCurrSurfaceState (noms supposés) */
+/* ulCurrSurfaceState (noms supposés) | EN: ulCurrSurfaceState (assumed names) */
 #define AI_C_ulSurfaceGround 0x00000001u
 #define AI_C_ulSurfaceWall 0x00000004u
 #define AI_C_ulSurfaceCeiling 0x00000010u
 #define AI_C_ulSurfaceWater 0x00000040u
 #define AI_C_ulSurfaceCharacter 0x00010000u
 
-/* Valeur absolue par les bits (l'original efface le bit de signe en mémoire) */
+/* Valeur absolue par les bits (l'original efface le bit de signe en mémoire)
+ * EN: Absolute value through the bits (the original clears the sign bit in memory) */
 #define M_Abs(x) R3_BitsFloat(R3_FloatBits(x) & 0x7FFFFFFFu)
 #define AI_C_xNullEpsilon 9.999999747378752e-06f
 
 /* Emplacement de marqueur de musique (40 octets ; 48 en natif). Rempli par CMusicMarkerNotifTarget::fv_vVarChanged
- * (0x1e6ab0) quand le gestionnaire de thème change sMarker : nom = préfixe des marqueurs reçus (strnicmp) */
+ * (0x1e6ab0) quand le gestionnaire de thème change sMarker : nom = préfixe des marqueurs reçus (strnicmp)
+ * EN: Music marker slot (40 bytes; 48 on native). Filled by CMusicMarkerNotifTarget::fv_vVarChanged
+ * (0x1e6ab0) when the theme manager changes sMarker: name = prefix of the received markers (strnicmp) */
 typedef struct AI_tdstMusicMarkerSlot {
-    char szName[0x20];                             /* +0x00 nom de l'emplacement (préfixe des marqueurs) */
-    char *szMarker;                                /* +0x20 tampon : dernier marqueur reçu */
-    ubiS32 lSize;                                  /* +0x24 taille du tampon */
+    char szName[0x20];                             /* +0x00 nom de l'emplacement (préfixe des marqueurs)
+                                                    * EN: +0x00 slot name (marker prefix) */
+    char *szMarker;                                /* +0x20 tampon : dernier marqueur reçu
+                                                    * EN: +0x20 buffer: last marker received */
+    ubiS32 lSize;                                  /* +0x24 taille du tampon | EN: +0x24 buffer size */
 } AI_tdstMusicMarkerSlot;
 R3_CHECK_OFFSET(AI_tdstMusicMarkerSlot, szMarker, 0x20);
 R3_CHECK_OFFSET(AI_tdstMusicMarkerSlot, lSize, 0x24);
 
-/* Objet de collision (COL_tdstCollideObject, vue partielle) */
+/* Objet de collision (COL_tdstCollideObject, vue partielle)
+ * EN: Collision object (COL_tdstCollideObject, partial view) */
 typedef struct AI_tdstCollideObject {
     ubiU8 aUnknown00[8];
     MTH3D_tdstVector *d_stListOfPoints;            /* +0x08 */
     ubiS16 *d_xListOfElementsTypes;                /* +0x0c */
 } AI_tdstCollideObject;
 
-/* Cinématique (vue partielle) */
+/* Cinématique (vue partielle) | EN: Cinematic (partial view) */
 typedef struct AI_tdstCine {
 #ifndef R3_NATIVE
     ubiU8 aUnknown00[0x1c];
 #else
     /* natif : même début que CINE_tdstCine_ (src/cine/cine.h : ancre des acteurs, maillon de liste, lancée) ; avec
-     * 0x1c octets, l'événement tombait dans la moitié haute de p_stNext, que la remise à 0 tronquait */
+     * 0x1c octets, l'événement tombait dans la moitié haute de p_stNext, que la remise à 0 tronquait
+     * EN: native: same start as CINE_tdstCine_ (src/cine/cine.h: actor anchor, list link, started); with
+     * 0x1c bytes, the event fell into the high half of p_stNext, which the reset to 0 truncated */
     void *a2_pvUnknown00[2];
     ubiS32 lUnknown08;
     void *a3_pvUnknown0c[3];
     ubiU8 a4_ucUnknown18[4];
 #endif
-    ubiS32 lGeneratedEvent;                        /* +0x1c événement généré (supposé) = CINE_tdstCine_.ulUnknown1c */
+    ubiS32 lGeneratedEvent;                        /* +0x1c événement généré (supposé) = CINE_tdstCine_.ulUnknown1c
+                                                    * EN: +0x1c generated event (assumed) =
+                                                    * CINE_tdstCine_.ulUnknown1c */
 } AI_tdstCine;
 
-/* Méta-action (20 octets) */
+/* Méta-action (20 octets) | EN: Meta-action (20 bytes) */
 typedef struct AI_tdstMetaActionEntry {
     void *p_fnInit;                                /* +0x00 */
     void *p_fnFunction;                            /* +0x04 */
     char szTypeInParam[12];                        /* +0x08 */
 } AI_tdstMetaActionEntry;
 
-/* Distances d'atténuation d'un son (virgule fixe 16.16) */
+/* Distances d'atténuation d'un son (virgule fixe 16.16) | EN: Attenuation distances of a sound (16.16 fixed point) */
 typedef struct AI_tdstRollOffParam {
     ubiS32 lSaturationDistance;
     ubiS32 lBackGroundDistance;
 } AI_tdstRollOffParam;
 
-/* Gestionnaire de chargement (tdstLoaderHandler, contenu inconnu : 64 octets réservés comme dans l'original) */
+/* Gestionnaire de chargement (tdstLoaderHandler, contenu inconnu : 64 octets réservés comme dans l'original)
+ * EN: Load manager (tdstLoaderHandler, content unknown: 64 bytes reserved as in the original) */
 typedef struct AI_tdstLoaderHandler {
     ubiU8 aUnknown[64];
 } AI_tdstLoaderHandler;
 
 
-/* Secteur (SECT_tdstSector, vue partielle) — voir sect.h */
+/* Secteur (SECT_tdstSector, vue partielle) — voir sect.h | EN: Sector (SECT_tdstSector, partial view) — see sect.h */
 typedef struct AI_tdstSectorListNode {
     ubiU8 aUnknown00[4];
     HIE_tdstSuperObject *hSector;                  /* +0x04 */
@@ -113,7 +138,9 @@ typedef struct AI_tdstCharacterListNode {
     struct AI_tdstCharacterListNode *p_stNext;     /* +0x04 */
 } AI_tdstCharacterListNode;
 /* Ancre LST2 (premier, dernier, nombre) des listes du secteur que ces fonctions ne parcourent pas : typée pour que
- * la disposition native suive celle de SECT_tdstSector (pointeurs de 8 octets) */
+ * la disposition native suive celle de SECT_tdstSector (pointeurs de 8 octets)
+ * EN: LST2 anchor (first, last, count) of the sector lists that these functions do not traverse: typed so that
+ * the native layout follows that of SECT_tdstSector (8-byte pointers) */
 typedef struct AI_tdstSectorAnchor {
     void *p_vFirst;
     void *p_vLast;
@@ -121,7 +148,10 @@ typedef struct AI_tdstSectorAnchor {
 } AI_tdstSectorAnchor;
 /* Champs typés comme SECT_tdstSector (src/sect/sect.h) : une vue aux octets inconnus (ancien aUnknown04[0x20],
  * aUnknown30[]) gardait les décalages 32 bits en natif, où le nombre de voisins graphiques et leur liste étaient lus
- * dans l'ancre des lumières statiques */
+ * dans l'ancre des lumières statiques
+ * EN: Fields typed like SECT_tdstSector (src/sect/sect.h): a view with unknown bytes (old aUnknown04[0x20],
+ * aUnknown30[]) kept the 32-bit offsets on native, where the number of graphic neighbors and their list were read
+ * in the anchor of the static lights */
 typedef struct AI_tdstSector {
     AI_tdstCharacterListNode *p_stFirstCharacter;  /* +0x00 stListOfCharacters */
     void *p_vLastCharacter;                        /* +0x04 */
@@ -131,7 +161,8 @@ typedef struct AI_tdstSector {
     AI_tdstSectorListNode *p_stFirstGraphicNeighbour; /* +0x24 stListOfSectorsInGraphicInteraction */
     AI_tdstSectorListNode *p_stLastGraphicNeighbour;  /* +0x28 */
     ubiS32 lNbGraphicNeighbours;                      /* +0x2c */
-    AI_tdstSectorAnchor a_stInteractions[4];       /* +0x30 collision, activité, son, événements sonores */
+    AI_tdstSectorAnchor a_stInteractions[4];       /* +0x30 collision, activité, son, événements sonores
+                                                    * EN: +0x30 collision, activity, sound, sound events */
     MTH3D_tdstVector stMinPoint;                   /* +0x60 */
     MTH3D_tdstVector stMaxPoint;                   /* +0x6c */
     MTH_tdxReal xZFar;                             /* +0x78 */
@@ -140,15 +171,16 @@ typedef struct AI_tdstSector {
     ubiU8 aUnknown84[4];                           /* +0x84 */
     HIE_tdstSuperObject *h_PreviousSectorInList;   /* +0x88 */
     HIE_tdstSuperObject *h_NextSectorInList;       /* +0x8c */
-    ubiU8 aUnknown90[0x9c - 0x90];                 /* +0x90 (entiers et octets) */
-    ubiS32 lTransitionSectorId;                    /* +0x9c (supposé) */
+    ubiU8 aUnknown90[0x9c - 0x90];                 /* +0x90 (entiers et octets) | EN: +0x90 (integers and bytes) */
+    ubiS32 lTransitionSectorId;                    /* +0x9c (supposé) | EN: +0x9c (assumed) */
 } AI_tdstSector;
 R3_CHECK_OFFSET(AI_tdstSector, lNbGraphicNeighbours, 0x2c);
 R3_CHECK_OFFSET(AI_tdstSector, lTransitionSectorId, 0x9c);
 R3_CHECK_OFFSET(AI_tdstSector, lTransitionSectorId, 0x9c);
 
 
-/* Toby : rubans de segments (5 au plus), tracés avec un matériau commun */
+/* Toby : rubans de segments (5 au plus), tracés avec un matériau commun
+ * EN: Toby: segment ribbons (5 at most), drawn with a common material */
 typedef struct AI_tdstTobySegment {
     MTH4D_tdstVector stA;                          /* +0x00 (w = 1) */
     MTH4D_tdstVector stB;                          /* +0x10 (w = 1) */
@@ -161,15 +193,18 @@ typedef struct AI_tdstToby {
 } AI_tdstToby;
 #define AI_C_ulNbToby 5
 
-/* Pile des boucles « tant que » (12 octets par niveau) */
+/* Pile des boucles « tant que » (12 octets par niveau) | EN: Stack of the "while" loops (12 bytes per level) */
 typedef struct AI_tdstWhileLoop {
-    tdstNodeInterpret *p_stBody;                   /* +0x00 premier nœud du corps */
-    tdstNodeInterpret *p_stWhile;                  /* +0x04 nœud du mot-clé */
+    tdstNodeInterpret *p_stBody;                   /* +0x00 premier nœud du corps | EN: +0x00 first node of the body */
+    tdstNodeInterpret *p_stWhile;                  /* +0x04 nœud du mot-clé | EN: +0x04 node of the keyword */
     tdstNodeInterpret *p_stCondition;              /* +0x08 */
 } AI_tdstWhileLoop;
 
 /* ---------------------------------------------------------------------------------------------------------
  * Fonctions appelées (autres modules ; l'original est appelé si elles ne sont pas recompilées ici)
+ * ---------------------------------------------------------------------------------------------------------
+ * EN: ---------------------------------------------------------------------------------------------------------
+ * Called functions (other modules; the original is called if they are not rewritten here)
  * --------------------------------------------------------------------------------------------------------- */
 void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
 void HMU_fn_vFree(void **p_p_vBlock, ubiU8 ucChannel);
@@ -191,7 +226,8 @@ ACP_tdxBool GAM_fn_bIsCharacterActive(HIE_tdstSuperObject *hSO);
 ubiU32 fn_ulGetCapabilities(tdstEngineObject *p_stEngineObject);
 DNM_stDynamics *fn_p_stDynamGetDynamics(tdstDynam *p_stDynam);
 
-/* Le résultat de ces fonctions est rangé tel quel (mot entier) par l'original : rendu ici sur 32 bits */
+/* Le résultat de ces fonctions est rangé tel quel (mot entier) par l'original : rendu ici sur 32 bits
+ * EN: The result of these functions is stored as is (whole word) by the original: returned here on 32 bits */
 ubiU32 SND_fn_bIsTypePlayingSound(ubiS32 lTypeId);
 ubiU32 SND_fn_bGetStereoSound(void);
 ubiU32 SAV2_LastError(void);
@@ -247,7 +283,8 @@ ubiU8 IPT_fn_bIsJustValidatedPadButton(ubiU8 ucPad, ubiU8 ucButton);
 ubiU8 IPT_fn_bIsJustInvalidatedPadButton(ubiU8 ucPad, ubiU8 ucButton);
 ubiS32 SND_fn_iGetNbMusicMarkerSlots(void);
 AI_tdstMusicMarkerSlot *SND_fn_p_stGetMusicMarkerSlots(void);
-ubiU8 SND_fn_bIsSoundPlaying(R3_uintptr_t lRefEvt);   /* SND_tduRefEvt : pointeur en natif */
+ubiU8 SND_fn_bIsSoundPlaying(R3_uintptr_t lRefEvt);   /* SND_tduRefEvt : pointeur en natif
+                                                       * EN: SND_tduRefEvt: pointer on native */
 ubiS32 SND_fn_s32GetVolumeLineSound(ubiS32 lLine);
 ubiS32 SND_fn_s32GetSoundHandleState(R3_intptr_t lIndice, ubiS32 lType, ubiS32 lHandle);
 ubiS32 SND_fn_hGetCurrentSoundHandle(void);
@@ -281,7 +318,8 @@ HIE_tdstSuperObject *fn_p_stAllocateAlways(ubiS32 lModelType, HIE_tdstSuperObjec
                                            HIE_tdstSuperObject *hGenerator, ubiU16 uwAction,
                                            MAT_tdstTransformation *p_stMatrix);
 ubiU32 IPT_fn_ulGetUniqueValueForHandle(void *p_stEntry);
-/* numéro de manette : ubiU8 dans l'original, qui passe le mot entier issu de fctiwz */
+/* numéro de manette : ubiU8 dans l'original, qui passe le mot entier issu de fctiwz
+ * EN: gamepad number: ubiU8 in the original, which passes the whole word coming from fctiwz */
 void IPT_fn_vGetJoystickAxesForPadNumber2(ubiS32 lPad, void **p_p_stAxisH, void **p_p_stAxisV);
 void IPT_fn_vGetJoystickAxesForPadNumber(ubiS32 lPad, void **p_p_stAxisH, void **p_p_stAxisV);
 MTH_tdxReal IPT_fn_xGetAnalogicValue(void *p_stEntry);
@@ -331,7 +369,8 @@ void fn_vLooseControlOfLipChannel(tdstEngineObject *p_stPerso, ubiU16 uwChannel)
 void *SND_fn_pstGetLastEventForObjectTypeSound(ubiS32 lType);
 void GAM_fn_vSaveBlockEventSlotMemory(void *p_stBlockEvent, ubiS32 lSlot);
 void *GAM_p_stGetBlockEventSlotMemory(ubiS32 lSlot);
-/* uRefEvt : union de 4 octets passée par valeur (dans un registre) */
+/* uRefEvt : union de 4 octets passée par valeur (dans un registre)
+ * EN: uRefEvt: 4-byte union passed by value (in a register) */
 ubiS32 SND_fn_s32SendRequestSemaphoreSound(ubiS32 lIndice, R3_intptr_t lA, R3_intptr_t lB, ubiS32 lType, void *uRefEvt,
                                            ubiS32 lC, void (*p_fnCallback)(ubiS32));
 void fn_vMSSoundSetSaturationDistance(void *p_stMSSound, ubiS32 lDistance);
@@ -412,7 +451,8 @@ void fn_vGetScrollSpeedMatCollided(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p
 HIE_tdstSuperObject *fn_hSuperObjectGetLastCollidedCharacter(HIE_tdstSuperObject *hSO);
 ubiU8 fn_ucAtLeastOnePersoInZde(HIE_tdstSuperObject *hSO, ubiU8 ucType, ubiS16 wZde, ubiU16 uwMask);
 
-/* Rendus sur 8 bits (l'original ne garde que l'octet bas) */
+/* Rendus sur 8 bits (l'original ne garde que l'octet bas)
+ * EN: Returned on 8 bits (the original keeps only the low byte) */
 ubiU8 fn_bIsLoadInProgress(void);
 ubiU8 IPT_fn_bAButtonPadJustPressed(void);
 ubiU8 IPT_fn_bAKeyJustPressed(void);
@@ -423,13 +463,15 @@ ubiU8 fn_bCollSetGetCharacterNoCollisionWithSecondaryCharacter(void *p_stCollSet
 ubiU8 fn_bCollSetGetCharacterNoCollisionWithMainCharacter(void *p_stCollSet);
 ubiU8 fn_bCollSetGetCharacterNoCollisionWithOtherSectors(void *p_stCollSet);
 
-/* Distance en nœuds entre deux nœuds (division tronquée, comme srawi/addze de l'original) */
+/* Distance en nœuds entre deux nœuds (division tronquée, comme srawi/addze de l'original)
+ * EN: Distance in nodes between two nodes (truncated division, like the original's srawi/addze) */
 static inline ubiS32 fn_lNodeDistance(tdstNodeInterpret *p_stTo, tdstNodeInterpret *p_stFrom)
 {
     return (ubiS32)((char *)p_stTo - (char *)p_stFrom) / (ubiS32)sizeof(tdstNodeInterpret);
 }
 
-/* Nœud qui suit l'argument p_stArgument de p_stOwner (mot-clé ou nœud) ; le saut est mémorisé dans p_stOwner */
+/* Nœud qui suit l'argument p_stArgument de p_stOwner (mot-clé ou nœud) ; le saut est mémorisé dans p_stOwner
+ * EN: Node that follows argument p_stArgument of p_stOwner (keyword or node); the skip is memorized in p_stOwner */
 static inline tdstNodeInterpret *fn_p_stSkipArgumentCached(tdstNodeInterpret *p_stOwner, tdstNodeInterpret *p_stArgument)
 {
     tdstNodeInterpret *p_stNext;
@@ -444,6 +486,9 @@ static inline tdstNodeInterpret *fn_p_stSkipArgumentCached(tdstNodeInterpret *p_
 
 /* ---------------------------------------------------------------------------------------------------------
  * Fonctions de ce lot
+ * ---------------------------------------------------------------------------------------------------------
+ * EN: ---------------------------------------------------------------------------------------------------------
+ * Functions of this batch
  * --------------------------------------------------------------------------------------------------------- */
 void Toby_AddSegment(ubiU32 ulToby, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB);
 void Toby_Allocate(ubiU32 ulToby, ubiU32 ulNbSegments);

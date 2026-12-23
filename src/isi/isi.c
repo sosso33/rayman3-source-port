@@ -4,15 +4,22 @@
  * Conversions flottant → entier : cast C (fctiwz). Pour une valeur hors de l'intervalle des entiers 32 bits ou
  * NaN, le PowerPC sature (0x7fffffff / 0x80000000) ; d'autres processeurs peuvent donner autre chose.
  * Les « xIndex » de LOD sont des index (entiers 16 bits) malgré la notation x : résultat dans r3, pas dans f1.
+ *
+ * EN: isi.c — ISI module: access to vertex colors by level of detail and color conversions.
+ * Comment before each function: offsets of the original copies in the code section of the Mac fragment.
+ * Float → integer conversions: C cast (fctiwz). For a value outside the 32-bit integer range or
+ * NaN, the PowerPC saturates (0x7fffffff / 0x80000000); other processors may give something else.
+ * The LOD "xIndex" are indices (16-bit integers) despite the x notation: result in r3, not in f1.
  */
 #include "isi.h"
 
-#define ISI_C_xToISIScale 256.0f                 /* flottant → ISI (ColGEOToISI) */
-#define ISI_C_xFromISIScale 0.003921568859368563f /* 1/255 : ISI → flottant */
+#define ISI_C_xToISIScale 256.0f                 /* flottant → ISI (ColGEOToISI) | EN: float → ISI (ColGEOToISI) */
+#define ISI_C_xFromISIScale 0.003921568859368563f /* 1/255 : ISI → flottant | EN: 1/255: ISI → float */
 #define ISI_C_xLightmapScale 0.00390625f         /* 1/256 */
 #define ISI_C_xLightmapRange 256.0f
 #define ISI_C_xLuminanceThreshold 0.5f
-#define ISI_C_xFactorTableScale 255.0f           /* luminance [0, 0.5] → index de la table de facteurs */
+#define ISI_C_xFactorTableScale 255.0f           /* luminance [0, 0.5] → index de la table de facteurs
+                                                  * EN: luminance [0, 0.5] → index into the factor table */
 #define ISI_C_lMinS16 (-32768)
 #define ISI_C_lMaxS16 32767
 #define ISI_C_lMaxComponent 255
@@ -20,7 +27,12 @@
 
 /* Conversions sans vectorisation : les opérations flottantes AltiVec ne suivent pas IEEE (dénormaux mis à zéro,
  * fusions), et une boucle vectorisée lirait plusieurs éléments source avant d'écrire, alors que source et
- * destination peuvent se recouvrir. */
+ * destination peuvent se recouvrir.
+ * EN: Conversions without vectorization: AltiVec floating-point operations do not follow IEEE (denormals
+ * flushed
+ * to zero, fusions), and a vectorized loop would read several source elements before writing, while source
+ * and
+ * destination may overlap. */
 #define ISI_M_NoVectorize _Pragma("clang loop vectorize(disable) interleave(disable)")
 #if defined(__ALTIVEC__)
 #define ISI_M_NoAltivec __attribute__((target("no-altivec")))
@@ -34,7 +46,9 @@ static ISI_tdstLOD *ISI_fn_p_stGetLOD(void *hISI, ubiS16 xLOD)
 }
 
 /* Nombre de tours des boucles de conversion vers RGB et vers GEO : l'original compare les adresses courante et
- * de fin sur 32 bits (fin = début + ulNb éléments, modulo 2^32). Pour un nombre plausible, c'est ulNb. */
+ * de fin sur 32 bits (fin = début + ulNb éléments, modulo 2^32). Pour un nombre plausible, c'est ulNb.
+ * EN: Iteration count of the conversion loops to RGB and to GEO: the original compares the current and
+ * end addresses on 32 bits (end = start + ulNb elements, modulo 2^32). For a plausible number, it is ulNb. */
 static ubiU32 ISI_fn_ulNbIterations(const void *p_vStart, ubiU32 ulNb, ubiU32 ulElementSize)
 {
     ubiU32 ulBytes = ulNb * ulElementSize;
@@ -54,7 +68,8 @@ static ubiS32 ISI_fn_lClampS16(ubiS32 lValue)
     return lValue;
 }
 
-/* Bornage dans [0, 255] (le test haut d'abord, comme l'original) */
+/* Bornage dans [0, 255] (le test haut d'abord, comme l'original)
+ * EN: Clamping to [0, 255] (the upper test first, like the original) */
 static ubiS32 ISI_fn_lClampComponent(ubiS32 lValue)
 {
     if (lValue > ISI_C_lMaxComponent)
@@ -64,7 +79,8 @@ static ubiS32 ISI_fn_lClampComponent(ubiS32 lValue)
     return lValue;
 }
 
-/* Couleur 32 bits ARGB à partir de composantes entières bornées dans [0, 255] */
+/* Couleur 32 bits ARGB à partir de composantes entières bornées dans [0, 255]
+ * EN: 32-bit ARGB color from integer components clamped to [0, 255] */
 static ubiU32 ISI_fn_ulPackARGB(ubiS32 lR, ubiS32 lG, ubiS32 lB, ubiS32 lA)
 {
     lR = ISI_fn_lClampComponent(lR);
@@ -74,14 +90,17 @@ static ubiU32 ISI_fn_ulPackARGB(ubiS32 lR, ubiS32 lG, ubiS32 lB, ubiS32 lA)
     return (ubiU32)lA << 24 | (ubiU32)lR << 16 | (ubiU32)lG << 8 | (ubiU32)lB;
 }
 
-/* fsel du PowerPC : xTest >= 0 (NaN exclu) ? xIfPositive : xOtherwise */
+/* fsel du PowerPC : xTest >= 0 (NaN exclu) ? xIfPositive : xOtherwise
+ * EN: PowerPC fsel: xTest >= 0 (NaN excluded) ? xIfPositive : xOtherwise */
 static float ISI_fn_xSelect(float xTest, float xIfPositive, float xOtherwise)
 {
     return xTest >= 0.0f ? xIfPositive : xOtherwise;
 }
 
 /* 0x1428a0 : couleurs flottantes → ISI (×256, bornées aux 16 bits signés). Chaque couleur source est lue en
- * entier avant l'écriture de la destination. */
+ * entier avant l'écriture de la destination.
+ * EN: float colors → ISI (×256, clamped to signed 16 bits). Each source color is read in
+ * full before the destination is written. */
 ISI_M_NoAltivec ISI_tdstColor *ISI_ColGEOToISI(ISI_tdstColor *d_stDst, GEO_tdstColor *d_stSrc, ubiU32 ulNb)
 {
     ubiU32 i;
@@ -103,7 +122,8 @@ ISI_M_NoAltivec ISI_tdstColor *ISI_ColGEOToISI(ISI_tdstColor *d_stDst, GEO_tdstC
     return d_stDst;
 }
 
-/* 0x1429e0 : couleurs ISI → flottantes (/255), composante par composante (lecture puis écriture) */
+/* 0x1429e0 : couleurs ISI → flottantes (/255), composante par composante (lecture puis écriture)
+ * EN: ISI colors → float (/255), component by component (read then write) */
 ISI_M_NoAltivec GEO_tdstColor *ISI_ColISIToGEO(GEO_tdstColor *d_stDst, ISI_tdstColor *d_stSrc, ubiU32 ulNb)
 {
     ubiU32 ulCount = ISI_fn_ulNbIterations(d_stDst, ulNb, sizeof(GEO_tdstColor));
@@ -122,7 +142,10 @@ ISI_M_NoAltivec GEO_tdstColor *ISI_ColISIToGEO(GEO_tdstColor *d_stDst, ISI_tdstC
 
 /* 0x141f90 : couleurs ISI → ARGB 32 bits. Sans table de facteurs : composantes bornées telles quelles. Avec : pour
  * une couleur sombre (luminance (max + min) / 4 au plus 0,5), chaque composante c devient
- * facteur[255 × luminance] × c × (c / 255) ; sinon elle reste telle quelle. L'alpha n'est que borné. */
+ * facteur[255 × luminance] × c × (c / 255) ; sinon elle reste telle quelle. L'alpha n'est que borné.
+ * EN: ISI colors → 32-bit ARGB. Without a factor table: components clamped as is. With one: for
+ * a dark color (luminance (max + min) / 4 at most 0.5), each component c becomes
+ * factor[255 × luminance] × c × (c / 255); otherwise it stays as is. Alpha is only clamped. */
 ISI_M_NoAltivec ubiU32 *ISI_ColISIToRGB(ubiU32 *d_ulDst, ISI_tdstColor *d_stSrc, ubiU32 ulNb, float *d_xFactors)
 {
     ubiU32 ulCount = ISI_fn_ulNbIterations(d_ulDst, ulNb, sizeof(ubiU32));
@@ -143,7 +166,8 @@ ISI_M_NoAltivec ubiU32 *ISI_ColISIToRGB(ubiU32 *d_ulDst, ISI_tdstColor *d_stSrc,
         float xB = ISI_C_xFromISIScale * (float)lB;
         float xMax, xMin, xLuminance, xFactor;
 
-        /* composantes négatives (bit de signe, -0 compris, testé en mémoire par l'original) ramenées à 0 */
+        /* composantes négatives (bit de signe, -0 compris, testé en mémoire par l'original) ramenées à 0
+         * EN: negative components (sign bit, -0 included, tested in memory by the original) brought back to 0 */
         if (R3_FloatBits(xR) & ISI_C_ulSignBit)
             xR = 0.0f;
         if (R3_FloatBits(xG) & ISI_C_ulSignBit)
@@ -171,7 +195,7 @@ ISI_M_NoAltivec ubiU32 *ISI_ColISIToRGB(ubiU32 *d_ulDst, ISI_tdstColor *d_stSrc,
     return d_ulDst;
 }
 
-/* Composante de lightmap : (c / 256)² × 256 × atténuation */
+/* Composante de lightmap : (c / 256)² × 256 × atténuation | EN: Lightmap component: (c / 256)² × 256 × attenuation */
 static ubiS32 ISI_fn_lLightmapComponent(ubiS16 xComponent, float xAttenuation)
 {
     float xScaled = (float)xComponent * ISI_C_xLightmapScale;
@@ -187,7 +211,9 @@ static ubiS32 ISI_fn_lLightmapComponentNoAttenuation(ubiS16 xComponent)
 }
 
 /* 0x142300 : couleurs ISI → ARGB 32 bits pour une lightmap sans texture : chaque composante (alpha compris) est
- * élevée au carré dans [0, 1] puis, avec une table d'atténuations, multipliée par min(atténuation, 1). */
+ * élevée au carré dans [0, 1] puis, avec une table d'atténuations, multipliée par min(atténuation, 1).
+ * EN: ISI colors → 32-bit ARGB for a lightmap without texture: each component (alpha included) is
+ * squared in [0, 1] then, with an attenuation table, multiplied by min(attenuation, 1). */
 ISI_M_NoAltivec ubiU32 *ISI_ColISIToRGBForLightmapWithoutTextureMultiTex(ubiU32 *d_ulDst, ISI_tdstColor *d_stSrc, ubiU32 ulNb,
                                                          float *d_xFactors)
 {
@@ -234,7 +260,7 @@ ISI_tdstColor *ISI_fn_dGetVertexRLILOD(void *hISI, ubiS16 xLOD)
     return ISI_fn_p_stGetLOD(hISI, xLOD)->d_stVertexRLI;
 }
 
-/* 0x1418b0 : couleurs du premier niveau de détail */
+/* 0x1418b0 : couleurs du premier niveau de détail | EN: colors of the first level of detail */
 ISI_tdstColor *ISI_fn_dGetVertexRLI(void *hISI)
 {
     return ISI_fn_p_stGetLOD(hISI, 0)->d_stVertexRLI;
@@ -252,17 +278,18 @@ ubiS16 ISI_fn_xGetNbVertexRLILOD(void *hISI, ubiS16 xLOD)
     return ISI_fn_p_stGetLOD(hISI, xLOD)->xNbVertex;
 }
 
-/* 0x1418f0 : nombre de sommets du premier niveau de détail */
+/* 0x1418f0 : nombre de sommets du premier niveau de détail | EN: number of vertices of the first level of detail */
 ubiS16 ISI_fn_xGetNbVertexRLI(void *hISI)
 {
     return ISI_fn_p_stGetLOD(hISI, 0)->xNbVertex;
 }
 
-/* ---- lot jeu ---- */
+/* ---- lot jeu ---- | EN: ---- game batch ---- */
 void HMU_fn_vFree(void **p_p_vBlock, ubiU8 ucChannel);
 void ISI_fn_vFreeISI(void *hISI);
 
-/* 0x141a60 — libère les couleurs de chaque niveau de détail, la table des niveaux, puis l'ISI */
+/* 0x141a60 — libère les couleurs de chaque niveau de détail, la table des niveaux, puis l'ISI
+ * EN: frees the colors of each level of detail, the table of levels, then the ISI */
 void ISI_fn_vFreeISI(void *hISI)
 {
     ISI_tdstISI *p_stISI = (ISI_tdstISI *)hISI;
@@ -280,15 +307,20 @@ void ISI_fn_vFreeISI(void *hISI)
 
 /* ===================================================================================================== *
  * Vague 5 : création des ISI, lightmaps sans texture
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Wave 5: ISI creation, lightmaps without texture
  * ===================================================================================================== */
 #include "../platform/r3_port.h"
 
 #define ISI_C_xDefaultLightMapU 0.5f
-#define ISI_C_xDefaultIntensity 32000            /* couleur grise initiale des sommets */
+#define ISI_C_xDefaultIntensity 32000            /* couleur grise initiale des sommets
+                                                  * EN: initial gray color of the vertices */
 
 void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
 
-/* 0x142d10 : coordonnées de lightmap du niveau de détail xLOD (xNb sommets, toutes à 0,5) */
+/* 0x142d10 : coordonnées de lightmap du niveau de détail xLOD (xNb sommets, toutes à 0,5)
+ * EN: lightmap coordinates of level of detail xLOD (xNb vertices, all at 0.5) */
 void *ISI_fn_pCreateISILODLightMapU(void *hISI, ubiS16 xLOD, ubiS16 xNb)
 {
     float *d_xU = (float *)HMU_fn_p_vMalloc((ubiU32)(xNb * (ubiS32)sizeof(float)), 0);
@@ -300,7 +332,8 @@ void *ISI_fn_pCreateISILODLightMapU(void *hISI, ubiS16 xLOD, ubiS16 xNb)
     return d_xU;
 }
 
-/* 0x142e50 : couleurs du niveau de détail xLOD (xNb sommets, gris 32000, alpha nul) */
+/* 0x142e50 : couleurs du niveau de détail xLOD (xNb sommets, gris 32000, alpha nul)
+ * EN: colors of level of detail xLOD (xNb vertices, gray 32000, zero alpha) */
 ISI_tdstColor *ISI_fn_hCreateISILOD(void *hISI, ubiS16 xLOD, ubiS16 xNb)
 {
     ISI_tdstColor *d_stColors;
@@ -318,7 +351,7 @@ ISI_tdstColor *ISI_fn_hCreateISILOD(void *hISI, ubiS16 xLOD, ubiS16 xNb)
     return d_stColors;
 }
 
-/* 0x142af0 : ISI de xNbLOD niveaux de détail vides */
+/* 0x142af0 : ISI de xNbLOD niveaux de détail vides | EN: ISI of xNbLOD empty levels of detail */
 ISI_tdstISI *ISI_fn_hCreateISI(ubiS16 xNbLOD)
 {
     ISI_tdstISI *p_stISI = (ISI_tdstISI *)HMU_fn_p_vMalloc(sizeof(ISI_tdstISI), 0);
@@ -335,7 +368,9 @@ ISI_tdstISI *ISI_fn_hCreateISI(ubiS16 xNbLOD)
 }
 
 /* 0x1426a0 : couleurs ISI → ARGB 32 bits pour une lightmap sans texture : chaque composante multipliée par la racine
- * de min(facteur, 1), bornée dans [0, 255] */
+ * de min(facteur, 1), bornée dans [0, 255]
+ * EN: ISI colors → 32-bit ARGB for a lightmap without texture: each component multiplied by the square root
+ * of min(factor, 1), clamped to [0, 255] */
 ISI_M_NoAltivec void ISI_ColISIToRGBForLightmapWithoutTexture(ubiU32 *d_ulDst, ISI_tdstColor *d_stSrc, ubiU32 ulNb,
                                                               float *d_xFactors)
 {
@@ -356,18 +391,22 @@ ISI_M_NoAltivec void ISI_ColISIToRGBForLightmapWithoutTexture(ubiU32 *d_ulDst, I
     }
 }
 
-/* ==== Lot affsys ===================================================================================== */
+/* ==== Lot affsys =====================================================================================
+ * EN: ==== affsys batch ================================================================================== */
 
 void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 bTemporary);
 
-/* Composante mélangée (1 - xFactor) × A + xFactor × B, tronquée */
+/* Composante mélangée (1 - xFactor) × A + xFactor × B, tronquée
+ * EN: Blended component (1 - xFactor) × A + xFactor × B, truncated */
 static ubiS16 ISI_fn_xBlendComponent(ubiS16 xA, ubiS16 xB, MTH_tdxReal xOneMinus, MTH_tdxReal xFactor)
 {
     return (ubiS16)R3_FloatToS32(R3_FMA(xOneMinus, (MTH_tdxReal)xA, xFactor * (MTH_tdxReal)xB));
 }
 
 /* 0x141b40 : nouvel éclairage précalculé avec autant de niveaux de détail que hISIA (tous vides) sauf le niveau
- * xLOD : couleurs et coordonnées de lightmap de hISIA et hISIB mélangées, (1 - xFactor) × A + xFactor × B */
+ * xLOD : couleurs et coordonnées de lightmap de hISIA et hISIB mélangées, (1 - xFactor) × A + xFactor × B
+ * EN: new precomputed lighting with as many levels of detail as hISIA (all empty) except level
+ * xLOD: colors and lightmap coordinates of hISIA and hISIB blended, (1 - xFactor) × A + xFactor × B */
 void *ISI_hComputeBlendRLI(void *hISIA, void *hISIB, ubiS16 xLOD, MTH_tdxReal xFactor)
 {
     ISI_tdstISI *p_stA = (ISI_tdstISI *)hISIA;

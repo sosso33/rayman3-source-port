@@ -90,7 +90,7 @@ Trois choix dans ces huit lignes :
 deuxième niveau du jeu, `Intro_15` :
 
 ```
-R3_SOUND=sdl3 R3_BUILD_PASS=2 tools/native/build.sh $T/build
+tools/native/build.sh $T/build
 R3_NATIVE_OUT=$T/build R3_USER_DIR=$T/user tools/native/run.sh 60 $T/l04.log \
     R3_NO_VIDEO=1 R3_TUTO_TRAME=1 R3_LEVEL=Intro_15 R3_DEBUG_WHERE=Rayman
 head -16 $T/l04.log
@@ -140,7 +140,7 @@ le début d'`Intro_15` est une cinématique qui le déplace. Pour le piloter, il
 ```
 git checkout -- port/glue/r3_glue.c
 git status --short
-R3_SOUND=sdl3 R3_BUILD_PASS=2 tools/native/build.sh $T/build
+tools/native/build.sh $T/build
 ```
 
 La reconstruction n'est pas facultative. Sans elle, `$T/build/r3` garde ta trace, et la prochaine leçon qui

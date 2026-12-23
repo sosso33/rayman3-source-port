@@ -1,6 +1,8 @@
 /*
  * cine.c — module CINE : liste des cinématiques, sons de début et de fin des acteurs, fin de lecture.
  * Globales : src/cine/globals.tsv.
+ * EN: cine.c — CINE module: list of cinematics, start and end sounds of the actors, end of playback.
+ * Globals: src/cine/globals.tsv.
  */
 #include "cine.h"
 #include "../platform/r3_port.h"
@@ -11,11 +13,12 @@ extern ubiS32 SND_g_lObjectTypeSound;
 extern ubiS32 SND_g_lObjectTypeAmbiance;
 extern ubiS32 SND_g_lObjectTypeMusic;
 
-#define CINE_C_lNoObject (-1)       /* son sans objet émetteur */
+#define CINE_C_lNoObject (-1)       /* son sans objet émetteur | EN: sound with no emitting object */
 #define CINE_C_lPanBegin 0
 #define CINE_C_lPanEnd 1
 
-/* 0x1a93e0 : cinématique de rang lIndex (rang <= 0 : la première) */
+/* 0x1a93e0 : cinématique de rang lIndex (rang <= 0 : la première)
+ * EN: cinematic of rank lIndex (rank <= 0: the first) */
 CINE_tdstCine_ *CINE_fn_hGetCineAtIndex(ubiS32 lIndex)
 {
     CINE_tdstCine_ *p_stCine = GAM_g_stEngineStructure.p_stCineList->p_stFirst;
@@ -28,7 +31,10 @@ CINE_tdstCine_ *CINE_fn_hGetCineAtIndex(ubiS32 lIndex)
 
 /* Envoie les sons d'un acteur (début ou fin) : les canaux 0 et 2 sont émis par l'acteur, 1 et 3 sans objet.
  * Renvoie le r3 laissé par le dernier envoi (lValue s'il n'y en a pas) : ces fonctions sans préfixe de type
- * sont comparées sur r3 par le banc. */
+ * sont comparées sur r3 par le banc.
+ * EN: Sends an actor's sounds (start or end): channels 0 and 2 are emitted by the actor, 1 and 3 with no object.
+ * Returns the r3 left by the last send (lValue if there is none): these functions without a type prefix
+ * are compared on r3 by the test bench. */
 static ubiS32 CINE_fn_lSendSounds(HIE_tdstSuperObject *hActor, ubiU8 *a_bSound, void **a_hEvent, ubiS32 lValue)
 {
     if (a_bSound[0] != 0 && a_hEvent[0] != NULL)
@@ -64,7 +70,8 @@ ubiS32 CINE_SendRequestsEndSounds(CINE_tdstCineActor_ *p_stActor)
     return CINE_fn_lSendSounds(hActor, p_stActor->a_bEndSound, p_stActor->a_hEndSoundEvent, lValue);
 }
 
-/* 0x1aa160 : vide la liste ; l'original renvoie (sans le vouloir) l'adresse de la structure moteur dans r3 */
+/* 0x1aa160 : vide la liste ; l'original renvoie (sans le vouloir) l'adresse de la structure moteur dans r3
+ * EN: empties the list; the original returns (unintentionally) the address of the engine structure in r3 */
 void *CINE_fn_pResetCineList(void)
 {
     GAM_g_stEngineStructure.p_stCineList = NULL;
@@ -75,7 +82,13 @@ void *CINE_fn_pResetCineList(void)
  * Après CINE_CheckEndCineActor sur chaque acteur, la cinématique est finie s'il reste un acteur dont l'octet
  * +0x12c est nul et que tous les acteurs dont cet octet est non nul sont au bout de leur animation (ceux-là sont
  * alors marqués « fin d'animation » et repassés par CINE_CheckEndCineActor). Le parcours s'arrête au premier
- * acteur encore en cours. Image courante : même calcul que le lecteur d'animations (PLA). */
+ * acteur encore en cours. Image courante : même calcul que le lecteur d'animations (PLA).
+ *
+ * EN: updates the actors of the cinematic and tells whether it is still running (0: finished).
+ * After CINE_CheckEndCineActor on each actor, the cinematic is over if there remains an actor whose byte
+ * +0x12c is zero and all actors with this byte nonzero are at the end of their animation (those are then
+ * marked "animation end" and passed through CINE_CheckEndCineActor again). The traversal stops at the first
+ * actor still running. Current frame: same computation as the animation player (PLA). */
 ACP_tdxBool CINE_fn_bIsCinePlaying(CINE_tdstCine_ *p_stCine)
 {
     CINE_tdstCineActor_ *p_stActor;
@@ -101,7 +114,8 @@ ACP_tdxBool CINE_fn_bIsCinePlaying(CINE_tdstCine_ *p_stCine)
         hSO = fn_h_StandardGameGetSuperObject(p_stActor->p_stEngineObject->h_StandardGame);
         h3dData = M_hEngineObject(hSO)->h_3dData;
         if (GAM_g_stEngineStructure.ulCurrentTimerCount == h3dData->ulTimePreviousFrame)
-            continue;                       /* animation déjà calculée à cette trame */
+            continue;                       /* animation déjà calculée à cette trame
+                                             * EN: animation already computed this frame */
         p_stAnim = h3dData->h_CurrentState->p_stAnim;
         if (PLA_g_lFrameByFrame != 0)
             xFrame = 1.0f + h3dData->xCurrentFrame;
@@ -109,7 +123,8 @@ ACP_tdxBool CINE_fn_bIsCinePlaying(CINE_tdstCine_ *p_stCine)
             xFrame = (MTH_tdxReal)h3dData->ucFrameRate *
                      (MTH_tdxReal)(GAM_g_stEngineStructure.ulCurrentTimerCount - h3dData->ulStartTime) / 1000.0f;
         if (xFrame < (MTH_tdxReal)p_stAnim->uwNumberOfFrames) {
-            bFinished = 0;                  /* acteur encore en cours : la cinématique continue */
+            bFinished = 0;                  /* acteur encore en cours : la cinématique continue
+                                             * EN: actor still running: the cinematic continues */
         } else {
             h3dData->ucFlagEndOfAnim = 1;
             CINE_CheckEndCineActor(p_stActor);
@@ -119,7 +134,8 @@ ACP_tdxBool CINE_fn_bIsCinePlaying(CINE_tdstCine_ *p_stCine)
 }
 
 /* 0x1aa1a0 : cinématique du niveau de ce nom (sans distinction de casse) ; NULL si aucune, ou sans liste ni
- * nom */
+ * nom
+ * EN: level cinematic with this name (case-insensitive); NULL if none, or without list or name */
 CINE_tdstCine_ *CINE_fn_pFindCine(char *szName)
 {
     CINE_tdstCineList_ *p_stList = GAM_g_stEngineStructure.p_stCineList;
@@ -134,17 +150,24 @@ CINE_tdstCine_ *CINE_fn_pFindCine(char *szName)
     return NULL;
 }
 
-/* ==== Vague 7 (lot fx) ================================================================================== */
+/* ==== Vague 7 (lot fx) ==================================================================================
+ * EN: ==== Wave 7 (fx batch) ================================================================================== */
 
 #define CINE_C_ulCustomBit16 0x00010000u
 #define CINE_C_ulCustomBit15 0x00008000u
-#define CINE_C_ulAICustomBitInCine 0x00400000u  /* bit de ulAICustomBits effacé en fin de cinématique (supposé) */
+#define CINE_C_ulAICustomBitInCine 0x00400000u  /* bit de ulAICustomBits effacé en fin de cinématique (supposé)
+                                                 * EN: ulAICustomBits bit cleared at the end of the cinematic
+                                                 * (assumed) */
 #define CINE_C_ulMatrixSize 0x54                /* sizeof(MAT_tdstTransformation) */
 
 /* 0x1a9e60 : fin de l'acteur de cinématique en cours du perso de p_stActor. Animation secondaire : finie quand
  * elle n'est plus dans la liste des animations secondaires en cours du perso. Sinon : finie au bout d'une
  * animation non répétée ; le perso perd alors ses bits de cinématique, peut être recalé sur un canal, reçoit l'état
- * et les comportements de fin. Dans les deux cas : sons de fin, et bloc de fin remis à zéro. */
+ * et les comportements de fin. Dans les deux cas : sons de fin, et bloc de fin remis à zéro.
+ * EN: end of the current cinematic actor of p_stActor's character. Secondary animation: finished when it is no
+ * longer in the character's list of running secondary animations. Otherwise: finished at the end of a
+ * non-repeated animation; the character then loses its cinematic bits, may be snapped back onto a channel,
+ * receives the end state and behaviors. In both cases: end sounds, and end block reset to zero. */
 void CINE_CheckEndCineActor(CINE_tdstCineActor_ *p_stActor)
 {
     HIE_tdstSuperObject *hSO;
@@ -219,7 +242,9 @@ void CINE_CheckEndCineActor(CINE_tdstCineActor_ *p_stActor)
         }
         p_stCur = p_st3dData->h_CurrentCineActor;
         /* sic : le test porte sur le comportement de réflexe du lancement (+0x138) et non sur celui de fin
-         * (p_stReflexComport, +0x148), à la différence de l'intelligence */
+         * (p_stReflexComport, +0x148), à la différence de l'intelligence
+         * EN: sic: the test is on the launch reflex behavior (+0x138) and not on the end one
+         * (p_stReflexComport, +0x148), unlike the intelligence */
         if (p_stCur->bChangeReflexComport != 0 && p_stCur->p_stReflexBegin != NULL) {
             tdstIntelligence *p_stReflex;
 
@@ -236,15 +261,20 @@ void CINE_CheckEndCineActor(CINE_tdstCineActor_ *p_stActor)
     }
 }
 
-/* Mode de l'animation secondaire d'un acteur de cinématique (tdstSubAnimInUse.ucMode, supposé) */
+/* Mode de l'animation secondaire d'un acteur de cinématique (tdstSubAnimInUse.ucMode, supposé)
+ * EN: Mode of a cinematic actor's secondary animation (tdstSubAnimInUse.ucMode, assumed) */
 #define CINE_C_ucSubAnimModeCine 1
 
-/* Animation secondaire de l'acteur (champ non typé : src/ai_engine/cine_v7.c en passe l'adresse à HMU_fn_vFree) */
+/* Animation secondaire de l'acteur (champ non typé : src/ai_engine/cine_v7.c en passe l'adresse à HMU_fn_vFree)
+ * EN: Actor's secondary animation (untyped field: src/ai_engine/cine_v7.c passes its address to HMU_fn_vFree) */
 #define CINE_M_hSubAnim(p_stActor) ((tdstSubAnimInUse *)(p_stActor)->hSubAnimInUse)
 
 /* Accroche l'animation secondaire de l'acteur en fin de liste des animations secondaires du perso (après
  * l'avoir détachée : sans effet ici, ses liens venant d'être vidés). Le lien de l'acteur est relu à chaque
- * accès, comme l'original. */
+ * accès, comme l'original.
+ * EN: Hooks the actor's secondary animation at the end of the character's list of secondary animations (after
+ * detaching it: no effect here, its links having just been cleared). The actor's link is reread on each
+ * access, like the original. */
 static void CINE_fn_vAddSubAnimInUse(CINE_tdstCineActor_ *p_stActor, tdstSubAnimInUseList *p_stList)
 {
     CINE_M_hSubAnim(p_stActor)->hNextBrother = NULL;
@@ -279,7 +309,12 @@ static void CINE_fn_vAddSubAnimInUse(CINE_tdstCineActor_ *p_stActor, tdstSubAnim
  * en cours (heure de départ, matrices à recalculer), est placé au besoin sur un super-objet, puis joue
  * l'animation de l'acteur, soit en animation secondaire (allouée ici), soit par l'état de cinématique
  * (animation, état suivant, répétitions, vitesse) avec les comportements de lancement ; bits de cinématique
- * posés, sons de début envoyés */
+ * posés, sons de début envoyés
+ *
+ * EN: launches the cinematic if it is not running: for each actor, the character becomes the current actor
+ * (start time, matrices to recompute), is placed on a superobject if needed, then plays the actor's
+ * animation, either as a secondary animation (allocated here) or through the cinematic state (animation,
+ * next state, repetitions, speed) with the launch behaviors; cinematic bits set, start sounds sent */
 void fn_vLaunchEngineCinematics(CINE_tdstCine_ *p_stCine)
 {
     CINE_tdstCineActor_ *p_stActor;
@@ -316,7 +351,8 @@ void fn_vLaunchEngineCinematics(CINE_tdstCine_ *p_stCine)
         p_stActor->bPlaying = 1;
 
         if (p_stActor->bSubAnimMode != 0) {
-            /* L'acteur sert lui-même d'animation secondaire (tdstSubAnim : suivant, animation) */
+            /* L'acteur sert lui-même d'animation secondaire (tdstSubAnim : suivant, animation)
+             * EN: The actor itself serves as the secondary animation (tdstSubAnim: next, animation) */
             p_stActor->hSubAnimInUse = HMU_fn_p_vMalloc(sizeof(tdstSubAnimInUse), 1);
             CINE_M_hSubAnim(p_stActor)->hSubAnim = (tdstSubAnim *)p_stActor;
             CINE_M_hSubAnim(p_stActor)->ulCustomBits = 0;
@@ -346,7 +382,9 @@ void fn_vLaunchEngineCinematics(CINE_tdstCine_ *p_stCine)
         }
 
         /* sic : l'octet garde l'octet bas du bit masqué (0x10000 ou 0x8000), toujours nul ; voulu sans doute
-         * « le bit était déjà posé » (CINE_CheckEndCineActor ne l'efface alors jamais) */
+         * « le bit était déjà posé » (CINE_CheckEndCineActor ne l'efface alors jamais)
+         * EN: sic: the byte keeps the low byte of the masked bit (0x10000 or 0x8000), always zero; probably meant
+         * "the bit was already set" (so CINE_CheckEndCineActor never clears it) */
         ulCustomBits = p_stStdGame->ulCustomBits;
         p_stActor->bKeepCustomBit16 = (ubiU8)(ulCustomBits & CINE_C_ulCustomBit16);
         p_stActor->bKeepCustomBit15 = (ubiU8)(ulCustomBits & CINE_C_ulCustomBit15);

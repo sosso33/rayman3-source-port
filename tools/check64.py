@@ -15,6 +15,23 @@ liste de référence survive aux modifications du reste du fichier.
 
   python3 tools/check64.py            # vérifie ; code de sortie 1 s'il y a du nouveau
   python3 tools/check64.py --update   # récrit la liste de référence (après avoir corrigé ou accepté)
+
+EN: check64.py — verification of the 64-bit native port (see docs/portage_natif.md).
+
+Compiles all of src/ (without linking, -fsyntax-only) for two families of targets:
+
+* 64-bit (x86_64 and arm64 macOS): reports pointer ↔ integer conversions, 64 → 32-bit truncations and
+  failed `_Static_assert`s. The code is not yet portable: known problems are kept in a reference list
+  (tools/check64_base.txt) and only NEW ones are failures; those that disappear are reported so that the
+  list can be updated (--update).
+* 32-bit little-endian (i386): the R3_CHECK_OFFSET are active there; no failure allowed. Guarantees that
+  only the pointer size changes the layout of structures (not the byte order or the alignment).
+
+A problem is identified by (target, file, message, line text) and not by line number, so that the
+reference list survives changes to the rest of the file.
+
+  python3 tools/check64.py            # checks; exit code 1 if there is anything new
+  python3 tools/check64.py --update   # rewrites the reference list (after fixing or accepting)
 """
 import argparse, concurrent.futures as cf, glob, os, re, subprocess, sys
 

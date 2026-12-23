@@ -21,6 +21,29 @@
  * dont un sommet tombe près du point), R3_PROBE_PIXEL=x,y (triangles qui couvrent le point, profondeur),
  * R3_PROBE_WORLD=x,y,z,r (dessins dont un sommet est près du point du monde), R3_PROBE_MIRROR=1 (dessins vus d'une
  * caméra symétrique) ; R3_TELEPORT, R3_DRIVERINFO : port/glue/r3_teleport.c.
+ *
+ * EN: port/glue/d3d8.c — emulation of Direct3D 8 (and of the few D3DX functions) as seen by the game.
+ *
+ * Compiled on the game side (src/ headers, R3_NATIVE): the method tables are those of src/gli/gli_dx8.h, so at
+ * the exact place where the reference code calls them. Resources (textures, surfaces, vertex and index
+ * buffers) live in ordinary memory: Lock returns a real pointer. Draws are passed to the render layer
+ * (port/render/r3_render.h), which alone talks to a graphics API (backends: vulkan, the default, and null).
+ *
+ * Advertised capabilities: those of a card with hardware transform and lighting, 4 texture stages, 16- and
+ * 32-bit formats: the game's ordinary render path.
+ *
+ * Translation: textures (modified levels converted to B8G8R8A8 and sent at the first draw that binds them),
+ * compact state (R3REN_State) built at each draw from the render and stage states, transforms, viewport,
+ * lights and material passed on when they change, vertex layout taken from the FVF or the shader declaration
+ * (two streams), viewport clear, texture render targets.
+ * Variables: R3_D3D_STATS=1 (tally of calls, states, formats, primitives, on standard error),
+ * R3_RENDER_CAPTURE=n1,n2,… and R3_RENDER_CAPTURE_DIR (PNGs of frames n), R3_D3D_TEXDUMP=directory (PNGs of
+ * the textures sent, each level), R3_TEX_NATIVE_WORDS=1 (source images in host words, see
+ * r3d_bSourceWordsBigEndian), R3_CAPS_PC=1 (capabilities of a PC Direct3D instead of those of IndirectX:
+ * texture mipmaps, ripples in water, light reflections). Debugging on the captured frame: R3_DRAW_PROBE=x,y,r
+ * (draws with a vertex falling near the point), R3_PROBE_PIXEL=x,y (triangles covering the point, depth),
+ * R3_PROBE_WORLD=x,y,z,r (draws with a vertex near the world point), R3_PROBE_MIRROR=1 (draws seen from a
+ * mirrored camera); R3_TELEPORT, R3_DRIVERINFO: port/glue/r3_teleport.c.
  */
 #include "../../src/gli/gli_dx8.h"
 #include "../../src/platform/r3_port.h"
@@ -32,17 +55,21 @@
 void *R3HOST_WindowNative(void);
 void R3HOST_WindowSetTitleSuffix(const char *szSuffix);
 
-/* <stdio.h> vient de src/platform/r3_port.h (snprintf) */
+/* <stdio.h> vient de src/platform/r3_port.h (snprintf) | EN: <stdio.h> comes from src/platform/r3_port.h (snprintf) */
 void *calloc(R3_size_t ulCount, R3_size_t ulSize);
 typedef long long r3d_tdllS64;
 
 
 /* ---- Relevé des appels (R3_D3D_STATS=1) : méthodes, états et valeurs, formats, primitives ; écrit sur la sortie
- * d'erreur aux images 60, 600, 3000 puis toutes les 3000, et à la libération du périphérique. ---- */
+ * d'erreur aux images 60, 600, 3000 puis toutes les 3000, et à la libération du périphérique. ----
+ * EN: ---- Call tally (R3_D3D_STATS=1): methods, states and values, formats, primitives; written to standard error
+ * at frames 60, 600, 3000 then every 3000, and when the device is released. ---- */
 char *getenv(const char *szName);
 /* Variable d'environnement lue une fois par endroit d'appel (l'environnement ne change plus après le démarrage) :
  * les outils de mise au point ci-dessous sont consultés à chaque dessin, et getenv parcourt l'environnement sous
- * verrou */
+ * verrou
+ * EN: Environment variable read once per call site (the environment no longer changes after startup): the debugging
+ * tools below are consulted at each draw, and getenv walks the environment under a lock */
 #define R3D_ENV(szName) ({ static int s_bRead; static const char *s_szValue; \
                            if (!s_bRead) { s_szValue = getenv(szName); s_bRead = 1; } s_szValue; })
 typedef struct r3d_tdstStat { const char *szTag; ubiU32 a, b, c; ubiU32 ulCount; } r3d_tdstStat;
@@ -100,7 +127,8 @@ static void r3d_vStatDump(ubiU32 ulFrame)
 #define R3D_E_NOTAVAILABLE ((DX8_HRESULT)0x8876086A)   /* D3DERR_NOTAVAILABLE */
 #define R3D_E_INVALIDCALL ((DX8_HRESULT)0x8876086C)    /* D3DERR_INVALIDCALL */
 
-/* Octets par point d'un format D3DFMT_… (0 : format compressé ou inconnu) */
+/* Octets par point d'un format D3DFMT_… (0 : format compressé ou inconnu)
+ * EN: Bytes per pixel of a D3DFMT_… format (0: compressed or unknown format) */
 static ubiU32 r3d_ulBpp(ubiU32 eFormat)
 {
     switch (eFormat) {
@@ -119,10 +147,14 @@ typedef struct r3d_tdstSurface {
     ubiU32 eFormat, ulWidth, ulHeight, ulPitch;
     ubiU8 *p_ucBits;
     ubiU8 bOwnsBits;
-    ubiU8 bDirty;                          /* écrit par le jeu depuis le dernier envoi à la couche de rendu */
-    ubiU8 bEvicted;                        /* copie libérée après envoi (r3d_vSyncTexture) : p_ucBits est NULL */
-    ubiU32 ulLevel;                        /* niveau dans la texture propriétaire */
-    void *p_vContainer;                    /* texture propriétaire (niveau), ou NULL */
+    ubiU8 bDirty;                          /* écrit par le jeu depuis le dernier envoi à la couche de rendu
+                                            * EN: written by the game since the last upload to the render layer */
+    ubiU8 bEvicted;                        /* copie libérée après envoi (r3d_vSyncTexture) : p_ucBits est NULL
+                                            * EN: copy freed after upload (r3d_vSyncTexture): p_ucBits is NULL */
+    ubiU32 ulLevel;                        /* niveau dans la texture propriétaire
+                                            * EN: level within the owning texture */
+    void *p_vContainer;                    /* texture propriétaire (niveau), ou NULL
+                                            * EN: owning texture (level), or NULL */
 } r3d_tdstSurface;
 
 static const IDirect3DSurface8Vtbl r3d_stSurfaceVtbl;
@@ -149,7 +181,11 @@ static r3d_tdstSurface *r3d_p_stNewSurface(ubiU32 ulWidth, ubiU32 ulHeight, ubiU
 /* Les niveaux de texture envoyés à la couche de rendu ne gardent pas leur copie en mémoire centrale (le jeu ne relit
  * jamais une texture : il la réécrit entière par D3DXLoadSurfaceFromMemory ou GLI_fn_vUnLockSurfaceForBlit). Un accès
  * ultérieur recrée une copie vide ; bNeedOld : l'appelant relit l'image ou n'en réécrit qu'une partie, ce qui n'arrive
- * pas avec ce jeu (signalé une fois). R3_D3D_KEEPTEX=1 garde les copies. */
+ * pas avec ce jeu (signalé une fois). R3_D3D_KEEPTEX=1 garde les copies.
+ * EN: Texture levels sent to the render layer do not keep their copy in main memory (the game never reads a texture
+ * back: it rewrites it entirely with D3DXLoadSurfaceFromMemory or GLI_fn_vUnLockSurfaceForBlit). A later access
+ * recreates an empty copy; bNeedOld: the caller reads the image back or only rewrites part of it, which does not
+ * happen with this game (reported once). R3_D3D_KEEPTEX=1 keeps the copies. */
 static int r3d_bKeepTextureCopies(void)
 {
     static int iKeep = -1;
@@ -247,18 +283,22 @@ static const IDirect3DSurface8Vtbl r3d_stSurfaceVtbl = {
     .UnlockRect = r3d_lSurfUnlock,
 };
 
-/* ---- Textures (niveaux de détail : surfaces enfants) ---- */
+/* ---- Textures (niveaux de détail : surfaces enfants) ---- | EN: ---- Textures (mip levels: child surfaces) ---- */
 #define R3D_C_lMaxLevels 16
 typedef struct r3d_tdstTexture {
     IDirect3DTexture8 stCom;
     ubiU32 ulRef;
     ubiU32 eFormat, ulUsage, ePool, ulLevels;
     r3d_tdstSurface *a_p_stLevel[R3D_C_lMaxLevels];
-    R3REN_Texture hRen;                    /* texture de la couche de rendu */
-    ubiU32 eRenFormat;                     /* R3REN_FMT_… des points envoyés (B8G8R8A8 : convertis) */
-    char *szName;                          /* nom de la texture du jeu (R3D_vTagTexture), NULL si inconnu */
-    ubiU32 ulGlowGen;                      /* génération des réglages du glow pour laquelle bGlow est calculé */
-    ubiU8 bGlow;                           /* brille dans le niveau en cours (.spc de la Xbox) */
+    R3REN_Texture hRen;                    /* texture de la couche de rendu | EN: render layer texture */
+    ubiU32 eRenFormat;                     /* R3REN_FMT_… des points envoyés (B8G8R8A8 : convertis)
+                                            * EN: R3REN_FMT_… of the pixels sent (B8G8R8A8: converted) */
+    char *szName;                          /* nom de la texture du jeu (R3D_vTagTexture), NULL si inconnu
+                                            * EN: name of the game texture (R3D_vTagTexture), NULL if unknown */
+    ubiU32 ulGlowGen;                      /* génération des réglages du glow pour laquelle bGlow est calculé
+                                            * EN: generation of the glow settings for which bGlow is computed */
+    ubiU8 bGlow;                           /* brille dans le niveau en cours (.spc de la Xbox)
+                                            * EN: glows in the current level (Xbox .spc) */
 } r3d_tdstTexture;
 
 static const IDirect3DTexture8Vtbl r3d_stTextureVtbl;
@@ -352,7 +392,8 @@ static r3d_tdstTexture *r3d_p_stNewTexture(ubiU32 ulWidth, ubiU32 ulHeight, ubiU
     t->eFormat = eFormat;
     t->ulUsage = ulUsage;
     t->ePool = ePool;
-    for (;;) {                             /* 0 niveau demandé : chaîne complète jusqu'à 1×1 */
+    for (;;) {                             /* 0 niveau demandé : chaîne complète jusqu'à 1×1
+                                            * EN: 0 levels requested: full chain down to 1×1 */
         t->a_p_stLevel[n] = r3d_p_stNewSurface(w, h, eFormat, NULL);
         t->a_p_stLevel[n]->p_vContainer = t;
         t->a_p_stLevel[n]->ulLevel = n;
@@ -365,7 +406,9 @@ static r3d_tdstTexture *r3d_p_stNewTexture(ubiU32 ulWidth, ubiU32 ulHeight, ubiU
     }
     t->ulLevels = n;
     /* formats 16 bits gardés tels quels si la couche de rendu les accepte (D3DFMT_R5G6B5 23, X1R5G5B5 24,
-     * A1R5G5B5 25, A4R4G4B4 26) */
+     * A1R5G5B5 25, A4R4G4B4 26)
+     * EN: 16-bit formats kept as is if the render layer accepts them (D3DFMT_R5G6B5 23, X1R5G5B5 24, A1R5G5B5 25,
+     * A4R4G4B4 26) */
     if (!(ulUsage & 1u) && eFormat >= 23 && eFormat <= 26 &&
         R3REN_TextureFormatSupported(R3REN_FMT_R5G6B5 + (eFormat - 23)))
         t->eRenFormat = R3REN_FMT_R5G6B5 + (eFormat - 23);
@@ -375,7 +418,7 @@ static r3d_tdstTexture *r3d_p_stNewTexture(ubiU32 ulWidth, ubiU32 ulHeight, ubiU
     return t;
 }
 
-/* ---- Tampons de sommets et d'index ---- */
+/* ---- Tampons de sommets et d'index ---- | EN: ---- Vertex and index buffers ---- */
 typedef struct r3d_tdstBuffer {
     union {
         IDirect3DVertexBuffer8 stVB;
@@ -383,7 +426,8 @@ typedef struct r3d_tdstBuffer {
     } u;
     ubiU32 ulRef;
     ubiU32 ulLength, ulUsage, ulFVFOrFormat, ePool, bIndex;
-    ubiU32 ulId, ulVersion;                /* identité et version (chaque verrou en écriture) pour la couche de rendu */
+    ubiU32 ulId, ulVersion;                /* identité et version (chaque verrou en écriture) pour la couche de rendu
+                                            * EN: identity and version (each write lock) for the render layer */
     ubiU8 *p_ucData;
 } r3d_tdstBuffer;
 
@@ -396,7 +440,8 @@ static ubiU32 r3d_ulBufRelease(void *p)
     r3d_tdstBuffer *b = p;
     if (--b->ulRef)
         return b->ulRef;
-    R3REN_Finish();                        /* fil de rendu : un dessin enregistré peut encore lire ces sommets */
+    R3REN_Finish();                        /* fil de rendu : un dessin enregistré peut encore lire ces sommets
+                                            * EN: render thread: a recorded draw may still read these vertices */
     free(b->p_ucData);
     free(b);
     return 0;
@@ -482,7 +527,7 @@ static r3d_tdstBuffer *r3d_p_stNewBuffer(int bIndex, ubiU32 ulLength, ubiU32 ulU
     return b;
 }
 
-/* ---- Périphérique ---- */
+/* ---- Périphérique ---- | EN: ---- Device ---- */
 #define R3D_C_lMaxStages 8
 #define R3D_C_lMaxLights 32
 #define R3D_C_lMaxShaders 64
@@ -501,10 +546,12 @@ typedef struct r3d_tdstDevice {
     ubiU8 a32_bLightOn[R3D_C_lMaxLights];
     r3d_tdstBuffer *a2_p_stStream[2], *p_stIndices;
     ubiU32 a2_ulStreamStride[2], ulBaseVertex, ulVertexShader, ulNextShader, ulPalette;
-    R3REN_VertexLayout a_stShaderLayout[R3D_C_lMaxShaders];   /* déclarations des nuanceurs (sans fonction) */
-    R3REN_VertexLayout stFVFLayout;        /* dernier FVF traduit */
+    R3REN_VertexLayout a_stShaderLayout[R3D_C_lMaxShaders];   /* déclarations des nuanceurs (sans fonction)
+                                                               * EN: shader declarations (no function) */
+    R3REN_VertexLayout stFVFLayout;        /* dernier FVF traduit | EN: last FVF translated */
     ubiU32 ulFVFLayoutKey;
-    r3d_tdstSurface *p_stTargetOfTexture;  /* surface cible quand elle appartient à une texture */
+    r3d_tdstSurface *p_stTargetOfTexture;  /* surface cible quand elle appartient à une texture
+                                            * EN: target surface when it belongs to a texture */
     ubiU32 ulFrame;
 } r3d_tdstDevice;
 
@@ -534,7 +581,10 @@ static DX8_HRESULT r3d_lDevGetCaps(IDirect3DDevice8 *p, void *p_vCaps) { (void)p
 
 /* D3DDISPLAYMODE : largeur, hauteur, fréquence, format. La fréquence règle la synchronisation adaptative du jeu
  * (GLI_DRV_vFlipDeviceWithSyncro) : 60 Hz, ou R3_REFRESH_HZ (banc de performances : une valeur haute, avec
- * R3_MAX_FPS=0 et FrameRateLimit=0, laisse le jeu tourner aussi vite qu'il peut). */
+ * R3_MAX_FPS=0 et FrameRateLimit=0, laisse le jeu tourner aussi vite qu'il peut).
+ * EN: D3DDISPLAYMODE: width, height, refresh rate, format. The refresh rate drives the game's adaptive sync
+ * (GLI_DRV_vFlipDeviceWithSyncro): 60 Hz, or R3_REFRESH_HZ (performance bench: a high value, with
+ * R3_MAX_FPS=0 and FrameRateLimit=0, lets the game run as fast as it can). */
 static DX8_HRESULT r3d_lGetDisplayMode(IDirect3DDevice8 *p, void *p_vMode)
 {
     ubiU32 *m = p_vMode;
@@ -545,12 +595,13 @@ static DX8_HRESULT r3d_lGetDisplayMode(IDirect3DDevice8 *p, void *p_vMode)
     m[3] = R3D_M_DEV(p)->eBackFormat;
     return D3D_OK;
 }
-/* ---- Traduction vers la couche de rendu ---- */
+/* ---- Traduction vers la couche de rendu ---- | EN: ---- Translation to the render layer ---- */
 static ubiU32 r3d_ulReadPixel(const ubiU8 *p, ubiU32 f);
 static void r3d_vWritePixel(ubiU8 *p, ubiU32 f, ubiU32 v);
 static ubiU32 r3d_ulVertexCount(ubiU32 ePrim, ubiU32 n);
 
-/* Envoie à la couche de rendu les niveaux modifiés d'une texture (convertis en B8G8R8A8) */
+/* Envoie à la couche de rendu les niveaux modifiés d'une texture (convertis en B8G8R8A8)
+ * EN: Sends the modified levels of a texture to the render layer (converted to B8G8R8A8) */
 static void r3d_vSyncTexture2(r3d_tdstTexture *t);
 static void r3d_vSyncTexture(r3d_tdstTexture *t)
 {
@@ -562,7 +613,8 @@ static void r3d_vSyncTexture2(r3d_tdstTexture *t)
 {
     static ubiU32 *a_ulTmp;
     static R3_size_t ulTmpSize;
-    if (t == NULL || (t->ulUsage & 1u))    /* cible de rendu : son contenu est sur le processeur graphique */
+    if (t == NULL || (t->ulUsage & 1u))    /* cible de rendu : son contenu est sur le processeur graphique
+                                            * EN: render target: its contents are on the GPU */
         return;
     for (ubiU32 l = 0; l < t->ulLevels; l++) {
         r3d_tdstSurface *s = t->a_p_stLevel[l];
@@ -571,16 +623,19 @@ static void r3d_vSyncTexture2(r3d_tdstTexture *t)
         if (!s->bDirty)
             continue;
         s->bDirty = 0;
-        if (s->p_ucBits == NULL)           /* marquée modifiée sans avoir été écrite */
+        if (s->p_ucBits == NULL)           /* marquée modifiée sans avoir été écrite
+                                            * EN: marked modified without having been written */
             r3d_p_ucSurfBits(s, 0);
-        if (R3D_ENV("R3_D3D_TEXDUMP")) {   /* mise au point : chaque niveau de chaque texture envoyée */
+        if (R3D_ENV("R3_D3D_TEXDUMP")) {   /* mise au point : chaque niveau de chaque texture envoyée
+                                            * EN: debugging: each level of each texture sent */
             static ubiU32 ulDumped;
             char szPath[1024];
             snprintf(szPath, sizeof szPath, "%s/tex_%04u_%p_f%u_%ux%u_n%u.png", R3D_ENV("R3_D3D_TEXDUMP"), (unsigned)(l ? ulDumped - 1 : ulDumped++),
                      (void *)t, (unsigned)s->eFormat, (unsigned)s->ulWidth, (unsigned)s->ulHeight, (unsigned)l);
             if (s->eFormat == 21)
                 R3REN_WritePNG(szPath, s->p_ucBits, s->ulWidth, s->ulHeight, s->ulPitch);
-            else if (n <= 1024 * 1024) {    /* autres formats : convertis point par point */
+            else if (n <= 1024 * 1024) {    /* autres formats : convertis point par point
+                                             * EN: other formats: converted pixel by pixel */
                 static ubiU32 a_ulDump[1024 * 1024];
                 for (ubiU32 y = 0; y < s->ulHeight; y++)
                     for (ubiU32 x = 0; x < s->ulWidth; x++)
@@ -589,7 +644,8 @@ static void r3d_vSyncTexture2(r3d_tdstTexture *t)
                 R3REN_WritePNG(szPath, a_ulDump, s->ulWidth, s->ulHeight, s->ulWidth * 4);
             }
         }
-        if (s->eFormat == 21 || t->eRenFormat != R3REN_FMT_B8G8R8A8)   /* A8R8G8B8 (B, G, R, A) ou 16 bits gardés */
+        if (s->eFormat == 21 || t->eRenFormat != R3REN_FMT_B8G8R8A8)   /* A8R8G8B8 (B, G, R, A) ou 16 bits gardés
+                                                                        * EN: A8R8G8B8 (B, G, R, A) or kept 16-bit */
             R3REN_TextureUpdate(t->hRen, l, 0, 0, s->ulWidth, s->ulHeight, s->p_ucBits, s->ulPitch);
         else {
             if (n > ulTmpSize) {
@@ -604,7 +660,8 @@ static void r3d_vSyncTexture2(r3d_tdstTexture *t)
             }
             R3REN_TextureUpdate(t->hRen, l, 0, 0, s->ulWidth, s->ulHeight, a_ulTmp, s->ulWidth * 4);
         }
-        if (s->bOwnsBits && !r3d_bKeepTextureCopies()) {   /* la couche de rendu a recopié l'image */
+        if (s->bOwnsBits && !r3d_bKeepTextureCopies()) {   /* la couche de rendu a recopié l'image
+                                                            * EN: the render layer has copied the image */
             free(s->p_ucBits);
             s->p_ucBits = NULL;
             s->bEvicted = 1;
@@ -613,14 +670,17 @@ static void r3d_vSyncTexture2(r3d_tdstTexture *t)
 }
 
 /* Niveau de texture que le jeu vient de finir d'écrire (déverrouillage, D3DXLoadSurface…) : envoyé tout de suite à la
- * couche de rendu, ce qui libère sa copie sans attendre que la texture serve à un dessin */
+ * couche de rendu, ce qui libère sa copie sans attendre que la texture serve à un dessin
+ * EN: Texture level the game has just finished writing (unlock, D3DXLoadSurface…): sent right away to the render
+ * layer, which frees its copy without waiting for the texture to be used by a draw */
 static void r3d_vSyncWrittenTexture(r3d_tdstSurface *s)
 {
     if (s->p_vContainer && s->bDirty && !r3d_bKeepTextureCopies())
         r3d_vSyncTexture(s->p_vContainer);
 }
 
-/* Disposition des sommets d'un FVF de Direct3D 8 (flux 0, pas ulStride) ; rend la taille d'un sommet */
+/* Disposition des sommets d'un FVF de Direct3D 8 (flux 0, pas ulStride) ; rend la taille d'un sommet
+ * EN: Vertex layout of a Direct3D 8 FVF (stream 0, stride ulStride); returns the size of a vertex */
 static ubiU32 r3d_ulLayoutFromFVF(R3REN_VertexLayout *l, ubiU32 ulFVF, ubiU32 ulStride)
 {
     ubiU32 ulOff = 0, ulPos = ulFVF & 0xEu, ulNbTex = (ulFVF >> 8) & 0xFu;
@@ -631,7 +691,8 @@ static ubiU32 r3d_ulLayoutFromFVF(R3REN_VertexLayout *l, ubiU32 ulFVF, ubiU32 ul
         l->a_stAttrib[R3REN_ATTR_POSITION].eType = R3REN_TYPE_FLOAT4;
         l->bPreTransformed = 1;
         ulOff = 16;
-    } else if (ulPos) {                    /* XYZ, puis 0 à 5 poids de mélange (ignorés) */
+    } else if (ulPos) {                    /* XYZ, puis 0 à 5 poids de mélange (ignorés)
+                                            * EN: XYZ, then 0 to 5 blend weights (ignored) */
         l->a_stAttrib[R3REN_ATTR_POSITION].eType = R3REN_TYPE_FLOAT3;
         ulOff = 12 + (ulPos >= 6u ? ((ulPos - 4u) / 2u) * 4u : 0u);
     }
@@ -665,7 +726,9 @@ static ubiU32 r3d_ulLayoutFromFVF(R3REN_VertexLayout *l, ubiU32 ulFVF, ubiU32 ul
 }
 
 /* Disposition des sommets d'une déclaration de nuanceur de Direct3D 8 (registres du pipeline fixe : v0 position,
- * v3 normale, v5 diffuse, v6 spéculaire, v7… coordonnées de texture) */
+ * v3 normale, v5 diffuse, v6 spéculaire, v7… coordonnées de texture)
+ * EN: Vertex layout of a Direct3D 8 shader declaration (fixed pipeline registers: v0 position, v3 normal,
+ * v5 diffuse, v6 specular, v7… texture coordinates) */
 static void r3d_vLayoutFromDeclaration(R3REN_VertexLayout *l, const ubiU32 *a_ulTokens)
 {
     static const ubiU8 a8_ucSize[8] = {4, 8, 12, 16, 4, 4, 4, 8};
@@ -680,7 +743,7 @@ static void r3d_vLayoutFromDeclaration(R3REN_VertexLayout *l, const ubiU32 *a_ul
             ulOff = 0;
             if (ulStream < 2 && ulStream + 1 > l->ucNbStreams)
                 l->ucNbStreams = (ubiU8)(ulStream + 1);
-        } else if (eKind == 2) {           /* D3DVSD_REG ou D3DVSD_SKIP */
+        } else if (eKind == 2) {           /* D3DVSD_REG ou D3DVSD_SKIP | EN: D3DVSD_REG or D3DVSD_SKIP */
             if (t & 0x10000000u) {
                 ulOff += 4 * ((t >> 16) & 0xFu);
                 continue;
@@ -698,7 +761,8 @@ static void r3d_vLayoutFromDeclaration(R3REN_VertexLayout *l, const ubiU32 *a_ul
     }
 }
 
-/* Disposition courante (FVF ou nuanceur), avec les pas des flux */
+/* Disposition courante (FVF ou nuanceur), avec les pas des flux
+ * EN: Current layout (FVF or shader), with the stream strides */
 static const R3REN_VertexLayout *r3d_p_stLayout(r3d_tdstDevice *d, ubiU32 ulStrideUP)
 {
     ubiU32 h = d->ulVertexShader;
@@ -731,7 +795,15 @@ static float r3d_fBits(ubiU32 v)
  * 2D, les abscisses d'écran sont ramenées vers le centre d'un facteur (4/3) / (largeur / hauteur) dans le nuanceur
  * de sommets (R3REN_State.fScreenXScale) : 2D et objets superposés gardent ensemble leur composition 4:3, centrée.
  * Exception : un aplat sans texture qui couvre (presque) toute la largeur (fondu, bandes de cinéma) reste pleine
- * largeur. Réglage « Stretch2D » de Rayman3Port.ini : 1 rend l'étirement d'origine. */
+ * largeur. Réglage « Stretch2D » de Rayman3Port.ini : 1 rend l'étirement d'origine.
+ *
+ * EN: 2D on widescreen. The game places its 2D (counters, menus, text) and its overlaid objects in proportion to
+ * the screen: on a screen wider than 4:3, they were stretched (the 3D, for its part, widens its field of view).
+ * During the overlaid objects pass (fn_vDisplayFix, src/main/main.c: R3_vFix2DBegin/End in native), which draws
+ * almost all of the 2D, screen abscissas are brought toward the center by a factor of (4/3) / (width / height)
+ * in the vertex shader (R3REN_State.fScreenXScale): 2D and overlaid objects together keep their 4:3
+ * composition, centered. Exception: an untextured flat fill that covers (almost) the whole width (fade,
+ * cinematic bars) stays full width. "Stretch2D" setting of Rayman3Port.ini: 1 restores the original stretching. */
 static int r3d_bInFix2D;
 static float r3d_fFix2DScale = 1.0f, r3d_fDrawXScale = 1.0f;
 
@@ -740,7 +812,8 @@ void R3_vFix2DBegin(void)
 {
     static int iStretch = -1;
     const r3d_tdstDevice *d = r3d_p_stDevice ? R3D_M_DEV(r3d_p_stDevice) : NULL;
-    /* effets d'écran de la Xbox (filtres, gouttes, glow) : après la 3D, avant la 2D et l'interface, comme sur Xbox */
+    /* effets d'écran de la Xbox (filtres, gouttes, glow) : après la 3D, avant la 2D et l'interface, comme sur Xbox
+     * EN: Xbox screen effects (filters, drops, glow): after the 3D, before the 2D and the interface, as on Xbox */
     if (d != NULL)
         r3d_vGlowCompose((r3d_tdstDevice *)d);
     if (iStretch < 0)
@@ -757,7 +830,8 @@ void R3_vFix2DEnd(void)
     r3d_bInFix2D = 0;
 }
 
-/* Facteur d'un dessin de la passe des objets superposés : 1 pour un aplat sans texture de toute la largeur */
+/* Facteur d'un dessin de la passe des objets superposés : 1 pour un aplat sans texture de toute la largeur
+ * EN: Factor of a draw in the overlaid objects pass: 1 for a full-width untextured flat fill */
 static float r3d_fXScaleOfDraw(const r3d_tdstDevice *d, const R3REN_Draw *st)
 {
     const R3REN_VertexLayout *l = st->p_stLayout;
@@ -780,7 +854,9 @@ static float r3d_fXScaleOfDraw(const r3d_tdstDevice *d, const R3REN_Draw *st)
 }
 
 /* 2D recadrée : un fond opaque de toute la largeur (menus) laisserait voir, sur les côtés, la couleur d'effacement
- * de la 3D absente ; les bandes sont alors noires, une fois par image */
+ * de la 3D absente ; les bandes sont alors noires, une fois par image
+ * EN: reframed 2D: an opaque full-width background (menus) would show, on the sides, the clear color of the absent
+ * 3D; the bars are then black, once per frame */
 static void r3d_vFix2DBands(const r3d_tdstDevice *d, const R3REN_Draw *st)
 {
     static ubiU32 ulDoneFrame = ~0u;
@@ -810,9 +886,12 @@ static void r3d_vFix2DBands(const r3d_tdstDevice *d, const R3REN_Draw *st)
     R3REN_Clear(1, 0xFF000000u, 1.0f, 0, 2, a8_lRect);
 }
 
-/* État compact (états de rendu et d'étages de texture du périphérique), textures liées envoyées si modifiées */
-int R3GLUE_bSkipSameState = -1;              /* état identique non renvoyé (R3_STATE_SKIP=0 : toujours ; banc) */
-static R3REN_State r3d_stLastState;          /* dernier état envoyé par r3d_vSendState */
+/* État compact (états de rendu et d'étages de texture du périphérique), textures liées envoyées si modifiées
+ * EN: Compact state (the device's render and texture stage states), bound textures sent if modified */
+int R3GLUE_bSkipSameState = -1;              /* état identique non renvoyé (R3_STATE_SKIP=0 : toujours ; banc)
+                                              * EN: identical state not resent (R3_STATE_SKIP=0: always; bench) */
+static R3REN_State r3d_stLastState;          /* dernier état envoyé par r3d_vSendState
+                                              * EN: last state sent by r3d_vSendState */
 static int r3d_bLastStateValid;
 
 static void r3d_vSendState(r3d_tdstDevice *d)
@@ -861,7 +940,8 @@ static void r3d_vSendState(r3d_tdstDevice *d)
     st.eEmissiveSource = (ubiU8)rs[148];
     st.ulAmbient = rs[139];
     st.ulTextureFactor = rs[60];
-    st.fScreenXScale = r3d_fDrawXScale;   /* 2D sur écran large (R3_vFix2DBegin) */
+    st.fScreenXScale = r3d_fDrawXScale;   /* 2D sur écran large (R3_vFix2DBegin)
+                                           * EN: 2D on widescreen (R3_vFix2DBegin) */
     for (int i = 0; i < R3REN_C_lMaxStages; i++) {
         const ubiU32 *t = d->a8_32_ulTSS[i];
         R3REN_Stage *g = &st.a_stStage[i];
@@ -887,11 +967,15 @@ static void r3d_vSendState(r3d_tdstDevice *d)
             r3d_vSyncTexture(p_stTex);
             g->hTexture = p_stTex->hRen;
         }
-        if (g->eColorOp == 1)              /* D3DTOP_DISABLE : les étages suivants sont ignorés */
+        if (g->eColorOp == 1)              /* D3DTOP_DISABLE : les étages suivants sont ignorés
+                                            * EN: D3DTOP_DISABLE: the following stages are ignored */
             break;
     }
     /* état identique au dernier envoyé : rien à renvoyer (le dorsal le garde) ; oublié quand un autre appelant pose
-     * son propre état (films : R3D_vBeginExternalDisplay) */
+     * son propre état (films : R3D_vBeginExternalDisplay)
+     * EN: state identical to the last one sent: nothing to resend (the backend keeps it); forgotten when another
+     * caller
+     * sets its own state (movies: R3D_vBeginExternalDisplay) */
     if (R3GLUE_bSkipSameState < 0)
         R3GLUE_bSkipSameState = R3D_ENV("R3_STATE_SKIP") == NULL || R3D_ENV("R3_STATE_SKIP")[0] != '0';
     if (R3GLUE_bSkipSameState && r3d_bLastStateValid && memcmp(&st, &r3d_stLastState, sizeof st) == 0)
@@ -903,7 +987,10 @@ static void r3d_vSendState(r3d_tdstDevice *d)
 
 /* Mise au point (R3_DRAW_PROBE=x,y,r : point de l'image en pixels, rayon) : à l'image qui sera capturée
  * (R3_RENDER_CAPTURE), écrit chaque dessin dont un sommet tombe à moins de r pixels du point (texture, matrice du
- * monde, premier sommet dans le monde). R3OBJ_g_pvCurrentSO : super-objet en cours d'affichage (r3_objdiag.c). */
+ * monde, premier sommet dans le monde). R3OBJ_g_pvCurrentSO : super-objet en cours d'affichage (r3_objdiag.c).
+ * EN: Debugging (R3_DRAW_PROBE=x,y,r: image point in pixels, radius): on the frame that will be captured
+ * (R3_RENDER_CAPTURE), writes each draw with a vertex falling within r pixels of the point (texture, world
+ * matrix, first vertex in the world). R3OBJ_g_pvCurrentSO: superobject being displayed (r3_objdiag.c). */
 extern void *R3OBJ_g_pvCurrentSO;
 int R3TP_iMirrorMode(void);
 #define R3D_M_MirrorMode() R3TP_iMirrorMode()
@@ -928,7 +1015,8 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
         bOn = s != NULL && sscanf(s, "%f,%f,%f", &fX, &fY, &fR) == 3;
     }
     if (r3d_bCaptureFrame(d->ulFrame + 1) && R3D_ENV("R3_PROBE_MIRROR") != NULL) {
-        /* dessins de l'image capturée vus d'une caméra symétrique (miroir) : déterminant négatif de la vue */
+        /* dessins de l'image capturée vus d'une caméra symétrique (miroir) : déterminant négatif de la vue
+         * EN: draws of the captured frame seen from a mirrored camera (mirror): negative view determinant */
         float fDet = V[0] * (V[5] * V[10] - V[6] * V[9]) - V[1] * (V[4] * V[10] - V[6] * V[8]) + V[2] * (V[4] * V[9] - V[5] * V[8]);
         static ubiU32 ulLastFrame, ulNeg, ulAll;
         if (ulLastFrame != d->ulFrame + 1) {
@@ -946,7 +1034,8 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
                    (unsigned)d->a256_ulRenderState[23], (unsigned)d->a256_ulRenderState[7], (unsigned)d->a256_ulRenderState[27],
                    (unsigned)d->a256_ulRenderState[52], (unsigned)d->a256_ulRenderState[152]);
         if (R3D_M_MirrorMode() == 3 && l != NULL) {
-            /* objet du miroir (surface de l'eau) : GLI_fn_vDrawMirror(1) en cours */
+            /* objet du miroir (surface de l'eau) : GLI_fn_vDrawMirror(1) en cours
+             * EN: mirror object (water surface): GLI_fn_vDrawMirror(1) in progress */
             const R3REN_Attrib *pa = &l->a_stAttrib[R3REN_ATTR_POSITION];
             const float *v0 = st->a2_pvStream[pa->ucStream] ? (const float *)((const ubiU8 *)st->a2_pvStream[pa->ucStream] + (R3_size_t)st->ulFirstVertex * l->a2_uwStride[pa->ucStream] + pa->uwOffset) : NULL;
             const ubiU32 *rs = d->a256_ulRenderState, *t0 = d->a8_32_ulTSS[0];
@@ -961,7 +1050,8 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
         }
     }
     {
-        /* R3_PROBE_WORLD=x,y,z,r : dessins de l'image capturée dont la matrice du monde est à moins de r du point */
+        /* R3_PROBE_WORLD=x,y,z,r : dessins de l'image capturée dont la matrice du monde est à moins de r du point
+         * EN: R3_PROBE_WORLD=x,y,z,r: draws of the captured frame whose world matrix is within r of the point */
         static int bWInit, bWOn;
         static float fWX, fWY, fWZ, fWR;
         if (!bWInit) {
@@ -1000,7 +1090,8 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
         }
     }
     {
-        /* R3_PROBE_PIXEL=x,y : triangles de l'image capturée qui couvrent ce point (profondeur z/w au point) */
+        /* R3_PROBE_PIXEL=x,y : triangles de l'image capturée qui couvrent ce point (profondeur z/w au point)
+         * EN: R3_PROBE_PIXEL=x,y: triangles of the captured frame that cover this point (z/w depth at the point) */
         static int bPInit, bPOn;
         static float fPX, fPY;
         if (!bPInit) {
@@ -1063,7 +1154,8 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
     if (R3D_ENV("R3_PROBE_ALPHA") != NULL && r3d_bCaptureFrame(d->ulFrame + 1) && d->a8_p_vTexture[0] != NULL
         && ((r3d_tdstTexture *)d->a8_p_vTexture[0])->eFormat == 21 && d->a256_ulRenderState[27] == 0
         && d->a256_ulRenderState[15] == 0 && d->a8_32_ulTSS[0][1] != 1) {
-        /* texture à alpha dessinée sans mélange ni test alpha (carrés opaques possibles) */
+        /* texture à alpha dessinée sans mélange ni test alpha (carrés opaques possibles)
+         * EN: texture with alpha drawn without blending or alpha test (opaque squares possible) */
         printf("[probe] alpha image %u prim=%u nb=%u fvf=%x pretr=%u tex=%p W.t=(%.2f %.2f %.2f) op=%u/%u/%u aop=%u/%u/%u\n",
                (unsigned)d->ulFrame + 1, (unsigned)st->ePrimitive, (unsigned)st->ulVertexCount, (unsigned)d->ulVertexShader,
                l ? (unsigned)l->bPreTransformed : 9u, d->a8_p_vTexture[0], W[12], W[13], W[14], (unsigned)d->a8_32_ulTSS[0][1],
@@ -1110,7 +1202,8 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
                (unsigned)d->a256_ulRenderState[7], (unsigned)d->a256_ulRenderState[14], (unsigned)d->a256_ulRenderState[27],
                (unsigned)d->a256_ulRenderState[19], (unsigned)d->a256_ulRenderState[20], sqrtf(fBest));
         {
-            /* éclairage, matériau, lumières, étages, couleur du sommet le plus proche */
+            /* éclairage, matériau, lumières, étages, couleur du sommet le plus proche
+             * EN: lighting, material, lights, stages, color of the nearest vertex */
             const ubiU32 *rs = d->a256_ulRenderState, *t0 = d->a8_32_ulTSS[0], *t1 = d->a8_32_ulTSS[1];
             const float *m = (const float *)d->a68_ucMaterial;
             const R3REN_Attrib *c = &l->a_stAttrib[R3REN_ATTR_DIFFUSE];
@@ -1143,8 +1236,11 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
 }
 
 /* Mise au point (R3_TRACE_2D=N) : dessins aux sommets transformés (2D) de l'image N, quatre premiers sommets ; sert
- * à comparer deux plateformes au niveau de la colle, commune aux dorsals de rendu */
-static ubiU32 r3d_ulScreenFilterFrames;       /* images depuis l'allumage du filtre d'écran (R3D_vXboxEffect) */
+ * à comparer deux plateformes au niveau de la colle, commune aux dorsals de rendu
+ * EN: Debugging (R3_TRACE_2D=N): draws with transformed (2D) vertices of frame N, first four vertices; used to
+ * compare two platforms at the level of the glue, common to the render backends */
+static ubiU32 r3d_ulScreenFilterFrames;       /* images depuis l'allumage du filtre d'écran (R3D_vXboxEffect)
+                                               * EN: frames since the screen filter was turned on (R3D_vXboxEffect) */
 static void r3d_vTrace2D(r3d_tdstDevice *d, const R3REN_Draw *st)
 {
     static long lFrame = -2;
@@ -1153,7 +1249,8 @@ static void r3d_vTrace2D(r3d_tdstDevice *d, const R3REN_Draw *st)
     r3d_tdstTexture *t = d->a8_p_vTexture[0];
     if (lFrame == -2)
         lFrame = R3D_ENV("R3_TRACE_2D") ? atol(R3D_ENV("R3_TRACE_2D")) : -1;
-    /* R3_XBOX_SCREENFX_TRACE : aussi la 2D de la 30e image d'un filtre d'écran de la Xbox */
+    /* R3_XBOX_SCREENFX_TRACE : aussi la 2D de la 30e image d'un filtre d'écran de la Xbox
+     * EN: R3_XBOX_SCREENFX_TRACE: also the 2D of the 30th frame of an Xbox screen filter */
     if (!(r3d_ulScreenFilterFrames == 30 && R3D_ENV("R3_XBOX_SCREENFX_TRACE")) &&
         (lFrame < 0 || d->ulFrame + 1 != (ubiU32)lFrame))
         return;
@@ -1187,14 +1284,16 @@ static void r3d_vTrace2D(r3d_tdstDevice *d, const R3REN_Draw *st)
     }
 }
 
-/* Envoi d'un dessin : flux, disposition, état */
-/* ---- Glow de la Xbox (XboxGlow, port/glue/r3_xbox_grading.c ; passes : port/render/common/r3_fx.c) ---- */
+/* Envoi d'un dessin : flux, disposition, état | EN: Submitting a draw: streams, layout, state */
+/* ---- Glow de la Xbox (XboxGlow, port/glue/r3_xbox_grading.c ; passes : port/render/common/r3_fx.c) ----
+ * EN: ---- Xbox glow (XboxGlow, port/glue/r3_xbox_grading.c; passes: port/render/common/r3_fx.c) ---- */
 int R3XG_bGlowParams(float *p_xA, float *p_xB, ubiU32 *p_ulGen);
 int R3XG_bIsGlowTexture(const char *szName);
 ubiU8 fn_bIsEngineInPause(void);           /* src/ai_engine/engine.c */
 
 static ubiU32 r3d_ulGlowDraws, r3d_ulTagged, r3d_ulDrawsNamed;
-/* Nom de la texture du jeu d'une texture Direct3D (src/gli/gli_tex.c, sous R3_NATIVE) */
+/* Nom de la texture du jeu d'une texture Direct3D (src/gli/gli_tex.c, sous R3_NATIVE)
+ * EN: Game texture name of a Direct3D texture (src/gli/gli_tex.c, under R3_NATIVE) */
 void R3D_vTagTexture(void *p_vTexture, const char *szName)
 {
     r3d_tdstTexture *t = p_vTexture;
@@ -1209,19 +1308,29 @@ void R3D_vTagTexture(void *p_vTexture, const char *szName)
 }
 
 /* Le dessin qui vient d'être fait sur le tampon arrière a-t-il une texture qui brille ? Alors il est redessiné dans
- * le tampon du glow, additif (srcA, 1), profondeur testée sans écriture, sans brouillard (sources de la Xbox). */
-static int r3d_bInMirror;                    /* secteur vu dans un miroir dessiné dans l'image à part (r3_fx.c) */
-static ubiU32 r3d_ulLastClearColor;           /* couleur du dernier effacement de l'image (début du reflet) */
+ * le tampon du glow, additif (srcA, 1), profondeur testée sans écriture, sans brouillard (sources de la Xbox).
+ * EN: Does the draw just made on the back buffer have a glowing texture? Then it is redrawn into the glow buffer,
+ * additive (srcA, 1), depth tested without writing, without fog (Xbox sources). */
+static int r3d_bInMirror;                    /* secteur vu dans un miroir dessiné dans l'image à part (r3_fx.c)
+                                              * EN: sector seen in a mirror drawn into the separate image (r3_fx.c) */
+static ubiU32 r3d_ulLastClearColor;           /* couleur du dernier effacement de l'image (début du reflet)
+                                               * EN: color of the last clear of the frame (start of the reflection) */
 
 /* Sources regroupées : chaque source est enregistrée (état, matrices, fenêtre, matériau, lumières, sommets et index
  * recopiés) et toutes sont dessinées ensemble avant la composition (r3d_vGlowFlush), dans une seule passe sur le
  * tampon du glow au lieu d'un aller-retour de cible par source (PS Vita : une scène GXM par changement de cible ;
- * Wood_10 : ~32 scènes par image au lieu de 5). La profondeur testée est alors celle de toute la scène 3D. */
+ * Wood_10 : ~32 scènes par image au lieu de 5). La profondeur testée est alors celle de toute la scène 3D.
+ * EN: Grouped sources: each source is recorded (state, matrices, viewport, material, lights, vertices and indices
+ * copied) and all are drawn together before compositing (r3d_vGlowFlush), in a single pass on the glow buffer
+ * instead of a target round trip per source (PS Vita: one GXM scene per target change; Wood_10: ~32 scenes per
+ * frame instead of 5). The depth tested is then that of the whole 3D scene. */
 typedef struct r3d_tdstGlowRec {
     R3REN_State stState;
-    R3REN_Draw stDraw;                     /* pointeurs : décalages dans r3d_g_p_ucGlowData, corrigés au dessin */
+    R3REN_Draw stDraw;                     /* pointeurs : décalages dans r3d_g_p_ucGlowData, corrigés au dessin
+                                            * EN: pointers: offsets into r3d_g_p_ucGlowData, fixed up at draw time */
     R3REN_VertexLayout stLayout;
-    float a7_16_fXform[7][16];             /* monde, vue, projection, textures 0 à 3 */
+    float a7_16_fXform[7][16];             /* monde, vue, projection, textures 0 à 3
+                                            * EN: world, view, projection, textures 0 to 3 */
     DX8_tdstViewport stViewport;
     ubiU8 a68_ucMaterial[68];
     ubiU8 a8_104_ucLight[R3REN_C_lMaxLights][104], a8_bLightOn[R3REN_C_lMaxLights];
@@ -1276,7 +1385,10 @@ static void r3d_vGlowRecord(const r3d_tdstDevice *d, const R3REN_State *p_stStat
         memcpy(r->a8_104_ucLight[i], d->a32_104_ucLight[i], 104);
         r->a8_bLightOn[i] = d->a32_bLightOn[i];
     }
-    /* sommets lus (ulFirstVertex à + ulVertexCount − 1) et index recopiés : les tampons du jeu changent dans l'image */
+    /* sommets lus (ulFirstVertex à + ulVertexCount − 1) et index recopiés : les tampons du jeu changent dans l'image
+     * EN: vertices read (ulFirstVertex to + ulVertexCount − 1) and indices copied: the game's buffers change within
+     * the
+     * frame */
     for (int i = 0; i < 2; i++) {
         R3_size_t ulStride = r->stLayout.a2_uwStride[i];
         r->a2_ulStreamOff[i] = (R3_size_t)-1;
@@ -1302,7 +1414,9 @@ static void r3d_vGlowDiscard(void)
 }
 
 /* Dessine les sources enregistrées dans le tampon du glow, puis rend au jeu sa cible, ses matrices, sa fenêtre, son
- * matériau et ses lumières */
+ * matériau et ses lumières
+ * EN: Draws the recorded sources into the glow buffer, then gives the game back its target, matrices, viewport,
+ * material and lights */
 static void r3d_vGlowFlush(r3d_tdstDevice *d)
 {
     if (r3d_g_ulGlowRecs == 0)
@@ -1367,12 +1481,14 @@ static void r3d_vGlowSource(r3d_tdstDevice *d, const R3REN_Draw *p_stDraw)
     st.eBlendOp = 1;
     st.bZWrite = 0;
     st.bFog = 0;
-    if (st.eZFunc == 2)                    /* D3DCMP_LESS : l'objet est déjà à cette profondeur → LESSEQUAL */
+    if (st.eZFunc == 2)                    /* D3DCMP_LESS : l'objet est déjà à cette profondeur → LESSEQUAL
+                                            * EN: D3DCMP_LESS: the object is already at this depth → LESSEQUAL */
         st.eZFunc = 4;
     r3d_vGlowRecord(d, &st, p_stDraw);
 }
 
-/* ---- Reflets flous (XboxMirrorBlur ; accroches dans src/sct/sct_mirror.c, sous R3_NATIVE) ---- */
+/* ---- Reflets flous (XboxMirrorBlur ; accroches dans src/sct/sct_mirror.c, sous R3_NATIVE) ----
+ * EN: ---- Blurred reflections (XboxMirrorBlur; hooks in src/sct/sct_mirror.c, under R3_NATIVE) ---- */
 int R3XG_bMirrorBlur(void);
 static ubiU32 r3d_ulMirrorCalls, r3d_ulMirrorDone;
 void R3D_vMirrorBegin(void)
@@ -1406,11 +1522,16 @@ void R3D_vMirrorEnd(void)
 
 /* ---- Effets d'écran de la Xbox lancés par les scripts (XboxScreenFx ; accroche dans AGO_vAddParticleContd, types
  * sans effet sur Mac). 5013 : contours (Edge2) allumés si la taille et x de la position sont non nuls, sinon éteints
- * (filtre 0x2000 de la Xbox, aiguillage vers 0xa780e). Éteints aussi au changement de niveau. ---- */
+ * (filtre 0x2000 de la Xbox, aiguillage vers 0xa780e). Éteints aussi au changement de niveau. ----
+ * EN: ---- Xbox screen effects triggered by scripts (XboxScreenFx; hook in AGO_vAddParticleContd, types with no
+ * effect on Mac). 5013: outlines (Edge2) turned on if the size and x of the position are non-zero, otherwise
+ * turned off (Xbox filter 0x2000, branch to 0xa780e). Also turned off on level change. ---- */
 int R3XG_bScreenFx(void);
-static ubiU8 r3d_ucScreenFilter;               /* R3REN_TOP_XBOX_… en cours, 0 : aucun */
+static ubiU8 r3d_ucScreenFilter;               /* R3REN_TOP_XBOX_… en cours, 0 : aucun
+                                                * EN: R3REN_TOP_XBOX_… in progress, 0: none */
 char *fn_p_szGetLevelName(void);
-void R3D_vXboxEffect(ubiU32 ulType, const float *p_stPos, const float *p_stVec, float xSize)   /* vecteurs x, y, z */
+void R3D_vXboxEffect(ubiU32 ulType, const float *p_stPos, const float *p_stVec, float xSize)   /* vecteurs x, y, z
+                                                                                                * EN: x, y, z vectors */
 {
     (void)p_stVec;
     if (R3D_ENV("R3_XBOX_SCREENFX_TRACE"))
@@ -1422,13 +1543,16 @@ void R3D_vXboxEffect(ubiU32 ulType, const float *p_stPos, const float *p_stVec, 
         r3d_ucScreenFilter = (xSize != 0.0f && p_stPos != NULL && p_stPos[0] != 0.0f) ? R3REN_TOP_XBOX_EDGE2 : 0;
 }
 
-/* ---- Gouttes sur l'objectif (XboxLensDrops ; pluie comptée dans GLI_v_StopDrawingRain, sous R3_NATIVE) ---- */
+/* ---- Gouttes sur l'objectif (XboxLensDrops ; pluie comptée dans GLI_v_StopDrawingRain, sous R3_NATIVE) ----
+ * EN: ---- Drops on the lens (XboxLensDrops; rain counted in GLI_v_StopDrawingRain, under R3_NATIVE) ---- */
 int R3XG_bLensDrops(void);
 static ubiU32 r3d_ulRainDrops;
 void R3D_vRainDrawn(ubiU32 ulNbDrops) { r3d_ulRainDrops += ulNbDrops; }
 
 /* Avant la présentation : glow (flou et ajout) et gouttes sur l'objectif, sur le tampon arrière, puis cible, fenêtre
- * et état du jeu remis */
+ * et état du jeu remis
+ * EN: Before presentation: glow (blur and add) and lens drops, on the back buffer, then the game's target, viewport
+ * and state restored */
 static void r3d_vGlowCompose(r3d_tdstDevice *d)
 {
     float xA, xB;
@@ -1442,11 +1566,14 @@ static void r3d_vGlowCompose(r3d_tdstDevice *d)
     if (R3XG_bScreenFx()) {
         static char a64_cLevel[64];
         const char *szLevel = fn_p_szGetLevelName();
-        if (szLevel != NULL && strcmp(szLevel, a64_cLevel) != 0) {   /* changement de niveau : filtres éteints */
+        if (szLevel != NULL && strcmp(szLevel, a64_cLevel) != 0) {   /* changement de niveau : filtres éteints
+                                                                      * EN: level change: filters turned off */
             snprintf(a64_cLevel, sizeof a64_cLevel, "%s", szLevel);
             r3d_ucScreenFilter = 0;
         }
-        if (R3D_ENV("R3_XBOX_SCREENFX_FORCE"))  /* mise au point : 200 contours, 201 gris, 202 noir et blanc, 203 négatif */
+        if (R3D_ENV("R3_XBOX_SCREENFX_FORCE"))  /* mise au point : 200 contours, 201 gris, 202 noir et blanc, 203 négatif
+                                                 * EN: debugging: 200 outlines, 201 grayscale, 202 black and white,
+                                                 * 203 negative */
             r3d_ucScreenFilter = (ubiU8)atoi(R3D_ENV("R3_XBOX_SCREENFX_FORCE"));
         r3d_ulScreenFilterFrames = r3d_ucScreenFilter != 0 ? r3d_ulScreenFilterFrames + 1 : 0;
         if (r3d_ucScreenFilter != 0) {
@@ -1486,7 +1613,11 @@ static void r3d_vGlowCompose(r3d_tdstDevice *d)
 /* XboxScreenFx : la version Xbox n'a pas le calque bleu additif plein écran de la libération des cages
  * (sfx\freeze_back.tga, absent de son fix.lvl) ; elle filtre l'image (contours, R3D_vXboxEffect). Le calque n'est
  * donc pas dessiné, si le dorsal sait faire les filtres (copie de l'image et opérations Xbox) ; sinon il reste,
- * comme à l'origine, pour ne pas perdre l'effet. */
+ * comme à l'origine, pour ne pas perdre l'effet.
+ * EN: XboxScreenFx: the Xbox version does not have the full-screen additive blue layer of cage freeing
+ * (sfx\freeze_back.tga, absent from its fix.lvl); it filters the image (outlines, R3D_vXboxEffect). The layer
+ * is therefore not drawn, if the backend can do the filters (image copy and Xbox operations); otherwise it
+ * stays, as originally, so as not to lose the effect. */
 static int r3d_bXboxSkipsDraw(const r3d_tdstDevice *d)
 {
     static int iFilters = -1;
@@ -1504,7 +1635,10 @@ static void r3d_vSubmit(r3d_tdstDevice *d, ubiU32 ePrim, ubiU32 ulPrims, const v
     R3REN_Draw st;
     if (p_vUP && ulStrideUP == 0 && !(d->ulVertexShader & 1u)) {
         /* pas nul : l'enveloppe Direct3D du Mac (IndirectX) prend la taille du format de sommets courant, ce dont
-         * dépend le code de référence (gli_2d.c, quad de copie) */
+         * dépend le code de référence (gli_2d.c, quad de copie)
+         * EN: zero stride: the Mac's Direct3D wrapper (IndirectX) takes the size of the current vertex format, which
+         * the
+         * reference code depends on (gli_2d.c, copy quad) */
         R3REN_VertexLayout stTmp;
         ulStrideUP = r3d_ulLayoutFromFVF(&stTmp, d->ulVertexShader, 0);
     }
@@ -1561,14 +1695,17 @@ static void r3d_vSubmit(r3d_tdstDevice *d, ubiU32 ePrim, ubiU32 ulPrims, const v
 void R3OBJ_vDump(ubiU32 ulFrame);
 void R3OBJ_vEachFrame(void);
 /* Mise au point (r3_objdiag.c) : point du monde → pixel, avec les dernières vue et projection reçues. Rend 0
- * derrière la caméra ou sans périphérique. */
+ * derrière la caméra ou sans périphérique.
+ * EN: Debugging (r3_objdiag.c): world point → pixel, with the last view and projection received. Returns 0 behind
+ * the camera or without a device. */
 static float r3d_a16_fDebugView[16], r3d_a16_fDebugProj[16];
 static int r3d_bDebugViewTaken, r3d_bDebugViewValid;
 static void r3d_vDebugTakeView(r3d_tdstDevice *d, const R3REN_VertexLayout *l)
 {
     if (r3d_bDebugViewTaken || l == NULL || l->bPreTransformed)
         return;
-    memcpy(r3d_a16_fDebugView, d->a512_16_fTransform[2], 64);   /* vue et projection du premier dessin 3D */
+    memcpy(r3d_a16_fDebugView, d->a512_16_fTransform[2], 64);   /* vue et projection du premier dessin 3D
+                                                                 * EN: view and projection of the first 3D draw */
     memcpy(r3d_a16_fDebugProj, d->a512_16_fTransform[3], 64);
     r3d_bDebugViewTaken = r3d_bDebugViewValid = 1;
 }
@@ -1592,7 +1729,8 @@ int R3D_bDebugProject(float x, float y, float z, float *p_fX, float *p_fY)
     return 1;
 }
 
-/* Vrai si l'image ulFrame est à capturer (R3_RENDER_CAPTURE) */
+/* Vrai si l'image ulFrame est à capturer (R3_RENDER_CAPTURE)
+ * EN: True if frame ulFrame is to be captured (R3_RENDER_CAPTURE) */
 static int r3d_bCaptureFrame(ubiU32 ulFrame)
 {
     const char *szList = R3D_ENV("R3_RENDER_CAPTURE");
@@ -1611,7 +1749,8 @@ static int r3d_bCaptureFrame(ubiU32 ulFrame)
         }
     }
 }
-/* Captures d'images (R3_RENDER_CAPTURE=n1,n2,… ; dossier R3_RENDER_CAPTURE_DIR) : PNG du tampon arrière */
+/* Captures d'images (R3_RENDER_CAPTURE=n1,n2,… ; dossier R3_RENDER_CAPTURE_DIR) : PNG du tampon arrière
+ * EN: Frame captures (R3_RENDER_CAPTURE=n1,n2,…; directory R3_RENDER_CAPTURE_DIR): PNG of the back buffer */
 static void r3d_vCapture(r3d_tdstDevice *d)
 {
     const char *szList = R3D_ENV("R3_RENDER_CAPTURE"), *szDir = R3D_ENV("R3_RENDER_CAPTURE_DIR");
@@ -1633,7 +1772,8 @@ static void r3d_vCapture(r3d_tdstDevice *d)
     }
     if (!bWanted)
         return;
-    R3OBJ_vDump(d->ulFrame);   /* liste des persos (R3_OBJ_DUMP=1, port/glue/r3_objdiag.c) */
+    R3OBJ_vDump(d->ulFrame);   /* liste des persos (R3_OBJ_DUMP=1, port/glue/r3_objdiag.c)
+                                * EN: list of characters (R3_OBJ_DUMP=1, port/glue/r3_objdiag.c) */
     {
         ubiU8 *p_ucPixels = malloc((R3_size_t)d->ulWidth * d->ulHeight * 4);
         if (p_ucPixels && R3REN_ReadBackbuffer(p_ucPixels, d->ulWidth * 4, d->ulWidth, d->ulHeight)) {
@@ -1645,7 +1785,8 @@ static void r3d_vCapture(r3d_tdstDevice *d)
     }
 }
 
-/* D3DTS_… → transformation de la couche de rendu (-1 : non transmise) */
+/* D3DTS_… → transformation de la couche de rendu (-1 : non transmise)
+ * EN: D3DTS_… → render layer transform (-1: not passed on) */
 static int r3d_iXform(ubiU32 e)
 {
     if (e == 256) return R3REN_XF_WORLD;
@@ -1665,7 +1806,11 @@ static void r3d_vSendLight(r3d_tdstDevice *d, ubiU32 i)
 /* Limite d'images par seconde, appliquée à la fin de chaque image (Present). Réglage « MaxFPS » de
  * \Preferences\Rayman3Port.ini (section Rayman3), remplacé par la variable d'environnement R3_MAX_FPS ; 60 par
  * défaut, 0 : pas de limite (la synchronisation verticale du dorsal reste active, R3_VK_NOVSYNC pour l'ôter). Le
- * jeu d'origine tourne à 60 images par seconde au plus ; sur un écran à 120 Hz, sans limite, il en ferait 120. */
+ * jeu d'origine tourne à 60 images par seconde au plus ; sur un écran à 120 Hz, sans limite, il en ferait 120.
+ * EN: Frames-per-second limit, applied at the end of each frame (Present). "MaxFPS" setting of
+ * \Preferences\Rayman3Port.ini (section Rayman3), overridden by the environment variable R3_MAX_FPS; 60 by
+ * default, 0: no limit (the backend's vertical sync stays on, R3_VK_NOVSYNC to remove it). The original game
+ * runs at 60 frames per second at most; on a 120 Hz screen, without a limit, it would do 120. */
 uint32_t GetPrivateProfileIntA(const char *, const char *, int32_t, const char *);
 static void r3d_vLimitFrameRate(void)
 {
@@ -1682,10 +1827,13 @@ static void r3d_vLimitFrameRate(void)
         return;
     ullPeriod = 1000000u / (uint32_t)lMaxFps;
     ullNow = R3SYS_TimeMonotonicUs();
-    if (ullNext == 0 || ullNow > ullNext + ullPeriod)   /* premier appel, ou image très en retard : on repart */
+    if (ullNext == 0 || ullNow > ullNext + ullPeriod)   /* premier appel, ou image très en retard : on repart
+                                                         * EN: first call, or frame very late: start over */
         ullNext = ullNow;
     /* attente passive jusqu'à 0,3 ms de l'échéance, puis fine : le fil du jeu se réveille à l'heure
-     * (R3SYS_ThreadSetFramePacing, port/glue/r3_glue.c ; sans elle, ~2 ms de retard sous macOS) */
+     * (R3SYS_ThreadSetFramePacing, port/glue/r3_glue.c ; sans elle, ~2 ms de retard sous macOS)
+     * EN: passive wait until 0.3 ms before the deadline, then fine-grained: the game thread wakes on time
+     * (R3SYS_ThreadSetFramePacing, port/glue/r3_glue.c; without it, ~2 ms of delay on macOS) */
     while (ullNow + 300 < ullNext) {
         R3SYS_SleepUs((uint32_t)(ullNext - ullNow - 200));
         ullNow = R3SYS_TimeMonotonicUs();
@@ -1699,7 +1847,10 @@ static void r3d_vLimitFrameRate(void)
 
 /* Synchronisation adaptative du jeu (GLI_DRV_vFlipDeviceWithSyncro, src/gli/gli_v8.c) : réglage « AdaptiveSync » de
  * Rayman3Port.ini, 0 par défaut (attente du jeu sautée, cadence tenue par MaxFPS et la synchronisation verticale) ;
- * 1 : comportement d'origine (une image sous 50 images/s bride le jeu à 36 images/s pendant 59 images). */
+ * 1 : comportement d'origine (une image sous 50 images/s bride le jeu à 36 images/s pendant 59 images).
+ * EN: The game's adaptive sync (GLI_DRV_vFlipDeviceWithSyncro, src/gli/gli_v8.c): "AdaptiveSync" setting of
+ * Rayman3Port.ini, 0 by default (the game's wait is skipped, pace held by MaxFPS and vertical sync); 1:
+ * original behavior (one frame below 50 frames/s throttles the game to 36 frames/s for 59 frames). */
 int R3_bAdaptiveSync(void)
 {
     static int iOn = -1;
@@ -1709,7 +1860,9 @@ int R3_bAdaptiveSync(void)
 }
 
 /* Compteur d'images dans le titre de la fenêtre (réglage « ShowFPS » de Rayman3Port.ini, 0 par défaut ; aussi
- * r3 --set ShowFPS=1) : images présentées par seconde et durée moyenne, mis à jour deux fois par seconde. */
+ * r3 --set ShowFPS=1) : images présentées par seconde et durée moyenne, mis à jour deux fois par seconde.
+ * EN: Frame counter in the window title ("ShowFPS" setting of Rayman3Port.ini, 0 by default; also
+ * r3 --set ShowFPS=1): frames presented per second and average duration, updated twice a second. */
 void R3GLUE_vDumpControls(ubiU32 ulFrame);
 static void r3d_vShowFrameRate(void)
 {
@@ -1740,7 +1893,11 @@ static void r3d_vShowFrameRate(void)
 /* Mise au point (R3_FRAME_SPIKES=ms, 25 par défaut si la valeur est vide ou 1) : chaque image plus longue que le
  * seuil, sur la sortie d'erreur, avec sa répartition (jeu : de la fin de la présentation précédente au début de
  * celle-ci ; présentation : R3REN_Present ; attente : limiteur MaxFPS) et ce qui s'est passé pendant l'image
- * (pipelines créées et leur durée, textures envoyées). */
+ * (pipelines créées et leur durée, textures envoyées).
+ * EN: Debugging (R3_FRAME_SPIKES=ms, 25 by default if the value is empty or 1): each frame longer than the
+ * threshold, on standard error, with its breakdown (game: from the end of the previous presentation to the
+ * start of this one; presentation: R3REN_Present; wait: MaxFPS limiter) and what happened during the frame
+ * (pipelines created and their duration, textures sent). */
 static double r3d_dSpikeMs(void)
 {
     static double dMs = -1.0;
@@ -1759,7 +1916,8 @@ static DX8_HRESULT r3d_lPresent(IDirect3DDevice8 *p, const void *a, const void *
     uint64_t ullT0 = R3SYS_TimeMonotonicUs(), ullT1, ullT2;
     (void)a; (void)b; (void)c; (void)dd;
     R3D_M_STAT("Present");
-    r3d_vGlowDiscard();                        /* sources non composées (image sans passe 2D) : oubliées */
+    r3d_vGlowDiscard();                        /* sources non composées (image sans passe 2D) : oubliées
+                                                * EN: sources not composited (frame without a 2D pass): forgotten */
     R3PROF_Begin(R3PROF_PRESENTATION);
     R3REN_Present();
     R3PROF_End(R3PROF_PRESENTATION);
@@ -1806,7 +1964,8 @@ static DX8_HRESULT r3d_lGetBackBuffer(IDirect3DDevice8 *p, ubiU32 i, ubiU32 t, I
 static DX8_HRESULT r3d_lGetRasterStatus(IDirect3DDevice8 *p, void *s)
 {
     (void)p;
-    memset(s, 0, 8);                       /* D3DRASTER_STATUS : InVBlank, ScanLine */
+    memset(s, 0, 8);                       /* D3DRASTER_STATUS : InVBlank, ScanLine
+                                            * EN: D3DRASTER_STATUS: InVBlank, ScanLine */
     return D3D_OK;
 }
 static void r3d_vGamma(IDirect3DDevice8 *p, ubiU32 f, const void *r) { (void)p; (void)f; (void)r; }
@@ -1849,7 +2008,9 @@ static DX8_HRESULT r3d_lCreateImage(IDirect3DDevice8 *p, ubiU32 w, ubiU32 h, ubi
 }
 
 /* CopyRects : copie entre surfaces de même format (rectangles source, points de destination ; NULL : toute la
- * surface à l'origine) */
+ * surface à l'origine)
+ * EN: CopyRects: copy between surfaces of the same format (source rectangles, destination points; NULL: the whole
+ * surface at the origin) */
 static DX8_HRESULT r3d_lCopyRects(IDirect3DDevice8 *p, IDirect3DSurface8 *p_stSrc, const void *p_vRects, ubiU32 n,
                                   IDirect3DSurface8 *p_stDst, const void *p_vPoints)
 {
@@ -1901,7 +2062,9 @@ static DX8_HRESULT r3d_lGetFrontBuffer(IDirect3DDevice8 *p, IDirect3DSurface8 *p
     return D3D_OK;
 }
 /* Affichage hors du jeu (lecteur de films, port/video/r3_video.h) : tampon arrière entier, puis état du jeu remis
- * (l'état du pipeline est renvoyé à chaque dessin ; restent la cible et la fenêtre de dessin) */
+ * (l'état du pipeline est renvoyé à chaque dessin ; restent la cible et la fenêtre de dessin)
+ * EN: Display outside the game (movie player, port/video/r3_video.h): whole back buffer, then the game's state
+ * restored (pipeline state is resent at each draw; the target and the viewport remain) */
 void R3D_vBeginExternalDisplay(ubiU32 *p_ulWidth, ubiU32 *p_ulHeight)
 {
     r3d_tdstDevice *d = r3d_p_stDevice ? R3D_M_DEV(r3d_p_stDevice) : NULL;
@@ -1912,7 +2075,8 @@ void R3D_vBeginExternalDisplay(ubiU32 *p_ulWidth, ubiU32 *p_ulHeight)
     }
     stFull.ulWidth = *p_ulWidth = d->ulWidth;
     stFull.ulHeight = *p_ulHeight = d->ulHeight;
-    r3d_bLastStateValid = 0;               /* le lecteur de films pose son propre état */
+    r3d_bLastStateValid = 0;               /* le lecteur de films pose son propre état
+                                            * EN: the movie player sets its own state */
     R3REN_SetRenderTarget(0);
     R3REN_SetViewport(&stFull);
 }
@@ -1937,7 +2101,8 @@ static DX8_HRESULT r3d_lSetRenderTarget(IDirect3DDevice8 *p, IDirect3DSurface8 *
         r3d_tdstTexture *t = s->p_vContainer;
         d->p_stRenderTarget = s;
         R3REN_SetRenderTarget(t ? t->hRen : 0);
-        /* Direct3D 8 : la fenêtre d'affichage devient toute la nouvelle cible */
+        /* Direct3D 8 : la fenêtre d'affichage devient toute la nouvelle cible
+         * EN: Direct3D 8: the viewport becomes the whole new target */
         d->stViewport.ulX = d->stViewport.ulY = 0;
         d->stViewport.ulWidth = s->ulWidth;
         d->stViewport.ulHeight = s->ulHeight;
@@ -1981,7 +2146,8 @@ static DX8_HRESULT r3d_lClear(IDirect3DDevice8 *p, ubiU32 n, const void *r, ubiU
         r3d_ulLastClearColor = c;
     if (r && n)
         R3REN_Clear(f, c, z, s, n, (const int32_t *)r);
-    else {                                 /* sans rectangle : la fenêtre d'affichage */
+    else {                                 /* sans rectangle : la fenêtre d'affichage
+                                            * EN: without a rectangle: the viewport */
         int32_t a4_lRect[4] = {(int32_t)d->stViewport.ulX, (int32_t)d->stViewport.ulY,
                                (int32_t)(d->stViewport.ulX + d->stViewport.ulWidth),
                                (int32_t)(d->stViewport.ulY + d->stViewport.ulHeight)};
@@ -2028,7 +2194,8 @@ static DX8_HRESULT r3d_lSetViewport(IDirect3DDevice8 *p, const void *v)
 {
     R3D_M_STAT("SetViewport");
     memcpy(&R3D_M_DEV(p)->stViewport, v, sizeof(DX8_tdstViewport));
-    R3REN_SetViewport((const R3REN_Viewport *)v);   /* même disposition que D3DVIEWPORT8 */
+    R3REN_SetViewport((const R3REN_Viewport *)v);   /* même disposition que D3DVIEWPORT8
+                                                     * EN: same layout as D3DVIEWPORT8 */
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lGetViewport(IDirect3DDevice8 *p, void *v) {
@@ -2037,7 +2204,8 @@ static DX8_HRESULT r3d_lSetMaterial(IDirect3DDevice8 *p, const void *m)
 {
     R3D_M_STAT("SetMaterial");
     memcpy(R3D_M_DEV(p)->a68_ucMaterial, m, 68);
-    R3REN_SetMaterial((const R3REN_Material *)m);   /* même disposition que D3DMATERIAL8 */
+    R3REN_SetMaterial((const R3REN_Material *)m);   /* même disposition que D3DMATERIAL8
+                                                     * EN: same layout as D3DMATERIAL8 */
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lGetMaterial(IDirect3DDevice8 *p, void *m) { memcpy(m, R3D_M_DEV(p)->a68_ucMaterial, 68); return D3D_OK; }
@@ -2102,7 +2270,10 @@ static DX8_HRESULT r3d_lSetTexture(IDirect3DDevice8 *p, ubiU32 s, void *t)
     if (s < R3D_C_lMaxStages) {
         /* comme Direct3D 8 : l'étage tient une référence sur sa texture (le jeu peut relâcher une texture encore
          * posée, ex. GLI_DRV_vUnLoadTexturesInChannel ; elle reste valide jusqu'à ce qu'un autre SetTexture la
-         * remplace) */
+         * remplace)
+         * EN: like Direct3D 8: the stage holds a reference on its texture (the game may release a texture still
+         * bound,
+         * e.g. GLI_DRV_vUnLoadTexturesInChannel; it stays valid until another SetTexture replaces it) */
         void *pOld = R3D_M_DEV(p)->a8_p_vTexture[s];
         if (t != NULL)
             r3d_ulTexAddRef((IDirect3DTexture8 *)t);
@@ -2132,15 +2303,15 @@ static DX8_HRESULT r3d_lSetCurPalette(IDirect3DDevice8 *p, ubiU32 i) {
     R3D_M_STAT("SetCurrentTexturePalette"); R3D_M_DEV(p)->ulPalette = i; return D3D_OK; }
 static DX8_HRESULT r3d_lGetCurPalette(IDirect3DDevice8 *p, ubiU32 *i) { *i = R3D_M_DEV(p)->ulPalette; return D3D_OK; }
 
-/* Nombre de sommets d'une primitive D3DPT_… */
+/* Nombre de sommets d'une primitive D3DPT_… | EN: Number of vertices of a D3DPT_… primitive */
 static ubiU32 r3d_ulVertexCount(ubiU32 ePrim, ubiU32 n)
 {
     switch (ePrim) {
     case 1: return n;                      /* points */
-    case 2: return 2 * n;                  /* liste de segments */
-    case 3: return n + 1;                  /* bande de segments */
-    case 4: return 3 * n;                  /* liste de triangles */
-    default: return n + 2;                 /* bande, éventail */
+    case 2: return 2 * n;                  /* liste de segments | EN: line list */
+    case 3: return n + 1;                  /* bande de segments | EN: line strip */
+    case 4: return 3 * n;                  /* liste de triangles | EN: triangle list */
+    default: return n + 2;                 /* bande, éventail | EN: strip, fan */
     }
 }
 
@@ -2175,7 +2346,7 @@ static DX8_HRESULT r3d_lDrawIndexedPrimitiveUP(IDirect3DDevice8 *p, ubiU32 e, ub
 {
     R3D_M_STAT("DrawIndexedPrimitiveUP");
     r3d_vStat("draw:DIPUP", e, R3D_M_DEV(p)->ulVertexShader, ulStride);
-    if (eIdx != 101)                       /* D3DFMT_INDEX16 seulement */
+    if (eIdx != 101)                       /* D3DFMT_INDEX16 seulement | EN: D3DFMT_INDEX16 only */
         return R3D_E_INVALIDCALL;
     r3d_vSubmit(R3D_M_DEV(p), e, n, pv, ulStride, ulMin, ulNum, pi, r3d_ulVertexCount(e, n), NULL);
     return D3D_OK;
@@ -2190,9 +2361,11 @@ static DX8_HRESULT r3d_lCreateVS(IDirect3DDevice8 *p, const ubiU32 *a, const ubi
         if (a[k] == 0xFFFFFFFFu)
             break;
     }
-    if (b != NULL)                         /* nuanceur programmable : non émulé */
+    if (b != NULL)                         /* nuanceur programmable : non émulé
+                                            * EN: programmable shader: not emulated */
         r3d_vStat("vsfunction", 0, 0, 0);
-    /* poignées de nuanceurs : au-delà des FVF (bit 0 mis, comme Direct3D 8) */
+    /* poignées de nuanceurs : au-delà des FVF (bit 0 mis, comme Direct3D 8)
+     * EN: shader handles: beyond FVFs (bit 0 set, like Direct3D 8) */
     *h = ((++d->ulNextShader) << 1) | 1u;
     r3d_vLayoutFromDeclaration(&d->a_stShaderLayout[d->ulNextShader % R3D_C_lMaxShaders], a);
     return D3D_OK;
@@ -2220,7 +2393,7 @@ static DX8_HRESULT r3d_lSetIndices(IDirect3DDevice8 *p, IDirect3DIndexBuffer8 *i
     return D3D_OK;
 }
 
-/* méthodes sans effet : relevées par leur nom */
+/* méthodes sans effet : relevées par leur nom | EN: methods with no effect: tallied by name */
 static DX8_HRESULT r3d_lStub_ResourceManagerDiscardBytes(void) { R3D_M_STAT("ResourceManagerDiscardBytes"); return D3D_OK; }
 static DX8_HRESULT r3d_lStub_GetCreationParameters(void) { R3D_M_STAT("GetCreationParameters"); return R3D_E_FAIL; }
 static DX8_HRESULT r3d_lStub_SetCursorProperties(void) { R3D_M_STAT("SetCursorProperties"); return D3D_OK; }
@@ -2364,7 +2537,8 @@ static ubiU32 r3d_ulD3DAddRef(IDirect3D8 *p) { (void)p; return ++r3d_ulD3DRef; }
 static ubiU32 r3d_ulD3DRelease(IDirect3D8 *p) { (void)p; return r3d_ulD3DRef > 1 ? --r3d_ulD3DRef : 0; }
 static ubiU32 r3d_ulAdapterCount(IDirect3D8 *p) { (void)p; return 1; }
 
-/* D3DADAPTER_IDENTIFIER8 : pilote (512), description (512), version, identifiants… */
+/* D3DADAPTER_IDENTIFIER8 : pilote (512), description (512), version, identifiants…
+ * EN: D3DADAPTER_IDENTIFIER8: driver (512), description (512), version, identifiers… */
 static DX8_HRESULT r3d_lAdapterIdentifier(IDirect3D8 *p, ubiU32 a, ubiU32 f, void *p_vId)
 {
     (void)p; (void)a; (void)f;
@@ -2373,7 +2547,8 @@ static DX8_HRESULT r3d_lAdapterIdentifier(IDirect3D8 *p, ubiU32 a, ubiU32 f, voi
     strcpy((char *)p_vId + 512, "Rayman 3 native port");
     return D3D_OK;
 }
-/* Modes : ceux de l'écran principal (hôte), sinon une liste par défaut ; chacun en X8R8G8B8 (22) puis R5G6B5 (23) */
+/* Modes : ceux de l'écran principal (hôte), sinon une liste par défaut ; chacun en X8R8G8B8 (22) puis R5G6B5 (23)
+ * EN: Modes: those of the main screen (host), otherwise a default list; each in X8R8G8B8 (22) then R5G6B5 (23) */
 int R3HOST_DisplayModeCount(void);
 int R3HOST_DisplayMode(int iIndex, int *p_iWidth, int *p_iHeight, int *p_iRefreshHz);
 int R3HOST_DesktopMode(int *p_iWidth, int *p_iHeight, int *p_iRefreshHz);
@@ -2404,7 +2579,7 @@ static DX8_HRESULT r3d_lEnumModes(IDirect3D8 *p, ubiU32 a, ubiU32 i, void *p_vMo
     if (i >= 2 * n)
         return R3D_E_INVALIDCALL;
     r3d_vSize(i % n, &m[0], &m[1], &m[2]);
-    m[3] = i < n ? 22u : 23u;              /* X8R8G8B8, puis R5G6B5 */
+    m[3] = i < n ? 22u : 23u;              /* X8R8G8B8, puis R5G6B5 | EN: X8R8G8B8, then R5G6B5 */
     return D3D_OK;
 }
 static DX8_HRESULT r3d_lAdapterDisplayMode(IDirect3D8 *p, ubiU32 a, void *p_vMode)
@@ -2436,7 +2611,9 @@ static DX8_HRESULT r3d_lCheckFormat(IDirect3D8 *p, ubiU32 a, ubiU32 t, ubiU32 af
     case 20: case 21: case 22: case 23: case 24: case 25: case 26: case 28: case 50: case 75: case 77: case 80:
         return D3D_OK;
     default:
-        return R3D_E_NOTAVAILABLE;         /* formats compressés et palettisés : le jeu prend un format 16/32 bits */
+        return R3D_E_NOTAVAILABLE;         /* formats compressés et palettisés : le jeu prend un format 16/32 bits
+                                            * EN: compressed and palettized formats: the game takes a 16/32-bit
+                                            * format */
     }
 }
 static DX8_HRESULT r3d_lCheckMS(IDirect3D8 *p, ubiU32 a, ubiU32 t, ubiU32 f, ubiS32 w, ubiU32 m)
@@ -2467,8 +2644,12 @@ static void r3d_vFillCaps(DX8_tdstCaps *c)
     /* IndirectX (Mac) ne déclarait pas D3DPTEXTURECAPS_PERSPECTIVE : le GLI ne garde alors qu'un niveau par texture
      * (GLI_fn_ulPrepareTextureForDownload ; ulCapsFlags = 0 dans les instantanés de l'original). Les réductions des
      * données Mac (points prélevés, dernier niveau vide) donnaient des carrés sombres dans les feuillages testés en
-     * alpha. R3_CAPS_PC=1 : capacités d'un Direct3D de PC (réductions, toutes les opérations de texture). */
-    c->ulTextureCaps = 0x4 | 0x2 | 0x4000;   /* alpha, carrées, mipmaps */
+     * alpha. R3_CAPS_PC=1 : capacités d'un Direct3D de PC (réductions, toutes les opérations de texture).
+     * EN: IndirectX (Mac) did not declare D3DPTEXTURECAPS_PERSPECTIVE: the GLI then keeps only one level per texture
+     * (GLI_fn_ulPrepareTextureForDownload; ulCapsFlags = 0 in the snapshots of the original). The mipmaps of the
+     * Mac data (point-sampled, last level empty) gave dark squares in alpha-tested foliage. R3_CAPS_PC=1:
+     * capabilities of a PC Direct3D (mipmaps, all texture operations). */
+    c->ulTextureCaps = 0x4 | 0x2 | 0x4000;   /* alpha, carrées, mipmaps | EN: alpha, square, mipmaps */
     if (bPC)
         c->ulTextureCaps |= D3DPTEXTURECAPS_PERSPECTIVE;
     c->ulTextureFilterCaps = 0x03030300u;
@@ -2480,10 +2661,13 @@ static void r3d_vFillCaps(DX8_tdstCaps *c)
     c->ulMaxAnisotropy = 1;
     c->fMaxVertexW = 1.0e10f;
     c->ulStencilCaps = 0xFF;
-    c->ulFVFCaps = 8;                      /* 8 jeux de coordonnées de texture */
+    c->ulFVFCaps = 8;                      /* 8 jeux de coordonnées de texture | EN: 8 sets of texture coordinates */
     /* IndirectX : ni D3DTEXOPCAPS_DISABLE ni ADDSIGNED et SUBTRACT ensemble (instantanés de l'original : HEA_g_bCapsOk
      * = WAT_g_bCapsOk = 0, options d'effets 0xfffffffc) ; le jeu coupe alors les ronds dans l'eau et les reflets de
-     * lumière (GLI_DX8_fn_hGetDriverCaps). */
+     * lumière (GLI_DX8_fn_hGetDriverCaps).
+     * EN: IndirectX: neither D3DTEXOPCAPS_DISABLE nor ADDSIGNED and SUBTRACT together (snapshots of the original:
+     * HEA_g_bCapsOk = WAT_g_bCapsOk = 0, effect options 0xfffffffc); the game then turns off ripples in water and
+     * light reflections (GLI_DX8_fn_hGetDriverCaps). */
     c->ulTextureOpCaps = 0xFFFFFFFFu & ~(0x1u | 0x80u | 0x200u);   /* DISABLE, ADDSIGNED, SUBTRACT */
     if (bPC)
         c->ulTextureOpCaps = 0xFFFFFFFFu;
@@ -2495,7 +2679,8 @@ static void r3d_vFillCaps(DX8_tdstCaps *c)
     c->fMaxPointSize = 64.0f;
     c->ulMaxPrimitiveCount = 0xFFFFF;
     c->ulMaxVertexIndex = 0xFFFFF;
-    c->ulMaxStreams = 8;                   /* valeur d'IndirectX (instantanés de l'original) */
+    c->ulMaxStreams = 8;                   /* valeur d'IndirectX (instantanés de l'original)
+                                            * EN: IndirectX value (snapshots of the original) */
     c->ulMaxStreamStride = 255;
     c->ulVertexShaderVersion = 0xFFFE0101u;
     c->ulMaxVertexShaderConst = 96;
@@ -2508,13 +2693,14 @@ static DX8_HRESULT r3d_lD3DGetCaps(IDirect3D8 *p, ubiU32 a, ubiU32 t, void *p_vC
     return D3D_OK;
 }
 
-/* États par défaut de Direct3D 8 */
+/* États par défaut de Direct3D 8 | EN: Direct3D 8 default states */
 static void r3d_vDefaultStates(r3d_tdstDevice *d)
 {
     ubiU32 *rs = d->a256_ulRenderState;
     float f1 = 1.0f;
-    rs[7] = 1;                             /* ZENABLE (tampon de profondeur automatique) */
-    rs[8] = 3;                             /* FILLMODE solide */
+    rs[7] = 1;                             /* ZENABLE (tampon de profondeur automatique)
+                                            * EN: ZENABLE (automatic depth buffer) */
+    rs[8] = 3;                             /* FILLMODE solide | EN: FILLMODE solid */
     rs[9] = 2;                             /* SHADEMODE Gouraud */
     rs[14] = 1;                            /* ZWRITEENABLE */
     rs[19] = 2;                            /* SRCBLEND ONE */
@@ -2527,7 +2713,7 @@ static void r3d_vDefaultStates(r3d_tdstDevice *d)
     memcpy(&rs[38], &f1, 4);               /* FOGDENSITY 1 */
     rs[53] = rs[54] = rs[55] = 1;          /* STENCILFAIL, ZFAIL, PASS : KEEP */
     rs[56] = 8;                            /* STENCILFUNC ALWAYS */
-    rs[58] = rs[59] = 0xFFFFFFFFu;         /* masques */
+    rs[58] = rs[59] = 0xFFFFFFFFu;         /* masques | EN: masks */
     rs[60] = 0xFFFFFFFFu;                  /* TEXTUREFACTOR */
     rs[136] = 1;                           /* CLIPPING */
     rs[137] = 1;                           /* LIGHTING */
@@ -2539,10 +2725,11 @@ static void r3d_vDefaultStates(r3d_tdstDevice *d)
     rs[171] = 1;                           /* BLENDOP ADD */
     for (ubiU32 i = 0; i < R3D_C_lMaxStages; i++) {
         ubiU32 *t = d->a8_32_ulTSS[i];
-        t[1] = i == 0 ? 4u : 1u;           /* COLOROP : MODULATE, puis DISABLE */
+        t[1] = i == 0 ? 4u : 1u;           /* COLOROP : MODULATE, puis DISABLE | EN: COLOROP: MODULATE, then DISABLE */
         t[2] = 2;                          /* COLORARG1 TEXTURE */
         t[3] = 1;                          /* COLORARG2 CURRENT */
-        t[4] = i == 0 ? 2u : 1u;           /* ALPHAOP : SELECTARG1, puis DISABLE */
+        t[4] = i == 0 ? 2u : 1u;           /* ALPHAOP : SELECTARG1, puis DISABLE
+                                            * EN: ALPHAOP: SELECTARG1, then DISABLE */
         t[5] = 2;
         t[6] = 1;
         t[11] = i;                         /* TEXCOORDINDEX */
@@ -2552,7 +2739,8 @@ static void r3d_vDefaultStates(r3d_tdstDevice *d)
     }
 }
 
-/* D3DPRESENT_PARAMETERS : largeur, hauteur, format du tampon arrière (+0x00, +0x04, +0x08) */
+/* D3DPRESENT_PARAMETERS : largeur, hauteur, format du tampon arrière (+0x00, +0x04, +0x08)
+ * EN: D3DPRESENT_PARAMETERS: back buffer width, height, format (+0x00, +0x04, +0x08) */
 static DX8_HRESULT r3d_lCreateDevice(IDirect3D8 *p, ubiU32 a, ubiU32 t, void *hWnd, ubiU32 ulFlags, void *p_vParams,
                                      IDirect3DDevice8 **pp)
 {
@@ -2567,7 +2755,9 @@ static DX8_HRESULT r3d_lCreateDevice(IDirect3D8 *p, ubiU32 a, ubiU32 t, void *hW
     d->p_stBackBuffer = r3d_p_stNewSurface(d->ulWidth, d->ulHeight, d->eBackFormat, NULL);
     d->p_stDepth = r3d_p_stNewSurface(d->ulWidth, d->ulHeight, 80, NULL);
     /* image et profondeur : rendues par le GPU, leur copie en mémoire centrale n'est créée qu'au premier verrouillage
-     * (r3d_p_ucSurfBits) : 34 Mo de moins en 3024×1964 (profileur, 2026-12-13) */
+     * (r3d_p_ucSurfBits) : 34 Mo de moins en 3024×1964 (profileur, 2026-12-13)
+     * EN: image and depth: rendered by the GPU, their copy in main memory is only created at the first lock
+     * (r3d_p_ucSurfBits): 34 MB less at 3024×1964 (profiler, 2026-12-13) */
     for (int i = 0; i < 2; i++) {
         r3d_tdstSurface *s = i ? d->p_stDepth : d->p_stBackBuffer;
         free(s->p_ucBits);
@@ -2623,7 +2813,8 @@ static DX8_HRESULT r3d_lGetDirect3D(IDirect3DDevice8 *p, IDirect3D8 **pp)
     return D3D_OK;
 }
 
-void *Direct3DCreate8(ubiU32 ulSdkVersion)   /* déclaré par le jeu (src/platform/r3_port.h) : IDirect3D8* */
+void *Direct3DCreate8(ubiU32 ulSdkVersion)   /* déclaré par le jeu (src/platform/r3_port.h) : IDirect3D8*
+                                              * EN: declared by the game (src/platform/r3_port.h): IDirect3D8* */
 {
     (void)ulSdkVersion;
     return &r3d_stD3D;
@@ -2638,7 +2829,8 @@ ubiS32 D3DXCreateTexture(void *p_stDevice, ubiU32 ulWidth, ubiU32 ulHeight, ubiU
                               (IDirect3DTexture8 **)p_p_stTexture);
 }
 
-/* À FAIRE avec le rendu réel : décoder l'image (le jeu ne s'en sert que pour des fichiers de son dossier). */
+/* À FAIRE avec le rendu réel : décoder l'image (le jeu ne s'en sert que pour des fichiers de son dossier).
+ * EN: TODO with real rendering: decode the image (the game only uses it for files in its directory). */
 ubiS32 D3DXCreateTextureFromFileA(void *p_stDevice, const char *szFileName, void *p_p_stTexture)
 {
     (void)p_stDevice; (void)szFileName;
@@ -2653,7 +2845,8 @@ ubiS32 D3DXGetErrorStringA(ubiS32 hResult, char *szBuffer, ubiU32 ulSize)
     return D3D_OK;
 }
 
-/* Lecture d'un point de format f en A8R8G8B8, écriture d'un point A8R8G8B8 en format f */
+/* Lecture d'un point de format f en A8R8G8B8, écriture d'un point A8R8G8B8 en format f
+ * EN: Reading a pixel of format f into A8R8G8B8, writing an A8R8G8B8 pixel in format f */
 static ubiU32 r3d_ulReadPixel(const ubiU8 *p, ubiU32 f)
 {
     ubiU32 v;
@@ -2696,7 +2889,15 @@ static void r3d_vWritePixel(ubiU8 *p, ubiU32 f, ubiU32 v)
  * les plans du fichier (B, V, R[, A]) à rebours dans chaque point : A, R, V, B en 32 bits, R, V, B en 24 bits.
  * Lire le 24 bits en B, V, R échangeait rouge et bleu sur toutes les textures 888 (lums rouges bleus, forêt
  * violette). Données PC : même lecture (les GF des archives sont les mêmes octets ; couleurs identiques au Mac,
- * vérifié le 2026-12-12). R3_TEX_NATIVE_WORDS=1 : mots de l'hôte (mise au point). */
+ * vérifié le 2026-12-12). R3_TEX_NATIVE_WORDS=1 : mots de l'hôte (mise au point).
+ *
+ * EN: Byte order of the source images of D3DXLoadSurfaceFromMemory: the reference code is the Mac's, whose Direct3D
+ * wrapper read 16-, 24- and 32-bit formats as PowerPC words (big-endian: A, R, G, B for A8R8G8B8, R, G, B for
+ * R8G8B8). The Mac GF loader (FIL_fn_vLoadGFFromConcatFileWithoutInvertPicture) stores the file's planes
+ * (B, G, R[, A]) backwards in each pixel: A, R, G, B in 32-bit, R, G, B in 24-bit. Reading 24-bit as B, G, R
+ * swapped red and blue on all 888 textures (red lums blue, forest purple). PC data: same reading (the GFs of
+ * the archives are the same bytes; colors identical to the Mac, verified on 2026-12-12).
+ * R3_TEX_NATIVE_WORDS=1: host words (debugging). */
 static int r3d_bSourceWordsBigEndian(void)
 {
     static int iBig = -1;
@@ -2706,7 +2907,9 @@ static int r3d_bSourceWordsBigEndian(void)
 }
 
 /* Copie d'une image en mémoire vers une surface, avec conversion de format et mise à l'échelle au plus proche
- * (rectangles : gauche, haut, droite, bas ; NULL : toute l'image) */
+ * (rectangles : gauche, haut, droite, bas ; NULL : toute l'image)
+ * EN: Copy of an image in memory to a surface, with format conversion and nearest-neighbor scaling (rectangles:
+ * left, top, right, bottom; NULL: whole image) */
 static ubiS32 r3d_lLoadSurface(int bBigWords, void *p_stDstSurface, const void *p_stDstPalette, const void *p_stDstRect,
                                  const void *p_vSrcMemory, ubiU32 eSrcFormat, ubiU32 ulSrcPitch,
                                  const void *p_stSrcPalette, const void *p_stSrcRect, ubiU32 ulFilter,
@@ -2719,7 +2922,8 @@ static ubiS32 r3d_lLoadSurface(int bBigWords, void *p_stDstSurface, const void *
     ubiS32 dx0 = rd ? rd[0] : 0, dy0 = rd ? rd[1] : 0, dx1 = rd ? rd[2] : (ubiS32)d->ulWidth, dy1 = rd ? rd[3] : (ubiS32)d->ulHeight;
     ubiS32 sx0 = rs ? rs[0] : 0, sy0 = rs ? rs[1] : 0, sx1 = rs ? rs[2] : dx1 - dx0, sy1 = rs ? rs[3] : dy1 - dy0;
     ubiU32 ulSrcBpp = r3d_ulBpp(eSrcFormat), ulDstBpp = r3d_ulBpp(d->eFormat);
-    int bSwap = (ulSrcBpp == 2 || ulSrcBpp == 3 || ulSrcBpp == 4) && bBigWords;   /* mots gros-boutistes, 24 bits compris */
+    int bSwap = (ulSrcBpp == 2 || ulSrcBpp == 3 || ulSrcBpp == 4) && bBigWords;   /* mots gros-boutistes, 24 bits compris
+                                                                                   * EN: big-endian words, 24-bit included */
     (void)p_stDstPalette; (void)p_stSrcPalette; (void)ulFilter;
     if (dx1 <= dx0 || dy1 <= dy0 || sx1 <= sx0 || sy1 <= sy0)
         return D3D_OK;
@@ -2771,7 +2975,14 @@ ubiS32 D3DXLoadSurfaceFromSurface(void *p_stDstSurface, const void *p_stDstPalet
  * octet par octet en mots du PowerPC (GLD_vBitmapConvert24bTo32bPixelFormat : x, R, V, B) dans le verrou d'une
  * texture A8R8G8B8, qu'IndirectX lisait en mots gros-boutistes. Ici la texture est en mots de l'hôte : chaque point
  * de 4 octets est retourné (sauf R3_TEX_NATIVE_WORDS=1), sans quoi le bleu tombe dans l'octet x jamais écrit et
- * l'image vire au jaune. */
+ * l'image vire au jaune.
+ *
+ * EN: ---- OpenGL leftovers of the Mac port: image scaling (GL_RGBA/GL_UNSIGNED_BYTE, nearest) ----
+ * Only caller: GLI_fn_vUnLockSurfaceForBlit (thumbnails, Ubisoft logo, AGO images), which copies an image
+ * written byte by byte as PowerPC words (GLD_vBitmapConvert24bTo32bPixelFormat: x, R, G, B) into the lock of an
+ * A8R8G8B8 texture, which IndirectX read as big-endian words. Here the texture is in host words: each 4-byte
+ * pixel is reversed (except R3_TEX_NATIVE_WORDS=1), otherwise blue falls into the never-written x byte and the
+ * image turns yellow. */
 void glPixelStorei(ubiU32 ePName, ubiS32 lParam) { (void)ePName; (void)lParam; }
 
 ubiS32 gluScaleImage(ubiU32 eFormat, ubiS32 lWidthIn, ubiS32 lHeightIn, ubiU32 eTypeIn, const void *p_vDataIn,

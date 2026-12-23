@@ -2,23 +2,30 @@
  * think.c — moteur côté personnages (lot jeu) : réflexion d'un perso (réflexes puis intelligence), persos
  * inactifs, réinitialisation des acteurs d'un secteur qui devient actif.
  * Globales : src/ai_engine/globals.tsv.
+ *
+ * EN: think.c — engine on the character side (game batch): thinking of a character (reflexes then intelligence),
+ * inactive characters, reinitialization of the actors of a sector that becomes active.
+ * Globals: src/ai_engine/globals.tsv.
  */
 #include "ai_engine.h"
 
-/* Maillon de la liste des persos d'un secteur (vue partielle) */
+/* Maillon de la liste des persos d'un secteur (vue partielle)
+ * EN: Link of the character list of a sector (partial view) */
 typedef struct tdstSectorCharNode {
     HIE_tdstSuperObject *hCharacter;          /* +0x00 */
     struct tdstSectorCharNode *p_stNext;      /* +0x04 */
 } tdstSectorCharNode;
 
-/* Persos d'un secteur (début de l'objet lié au super-objet secteur, vue partielle) */
+/* Persos d'un secteur (début de l'objet lié au super-objet secteur, vue partielle)
+ * EN: Characters of a sector (start of the object linked to the sector superobject, partial view) */
 typedef struct tdstSectorCharList {
     tdstSectorCharNode *p_stFirst;            /* +0x00 */
     tdstSectorCharNode *p_stLast;             /* +0x04 */
     ubiS32 lNumber;                           /* +0x08 */
 } tdstSectorCharList;
 
-#define C_ucMiscFlag_Bit0 0x01                /* ucMiscFlags bit 0 (rôle inconnu) */
+#define C_ucMiscFlag_Bit0 0x01                /* ucMiscFlags bit 0 (rôle inconnu)
+                                               * EN: ucMiscFlags bit 0 (role unknown) */
 #define C_ucMiscFlag_DesinitWhenInactive 0x04 /* (supposé) */
 #define C_ucObjectInitWhenSectorActive 4
 #define C_uwDemoModeRead 2
@@ -42,7 +49,9 @@ void fn_vDesinitInactivePerso(void);
 void fn_vReInitActorsWhenSectorBecomesActive(HIE_tdstSuperObject *hSector);
 
 /* 0x1ae840 — compteur du cerveau ; si le cerveau doit calculer (et pas pendant une transition, sauf s'il y est
- * autorisé) : réflexes, puis intelligence si aucun réflexe n'a agi */
+ * autorisé) : réflexes, puis intelligence si aucun réflexe n'a agi
+ * EN: brain counter; if the brain must compute (and not during a transition, unless it is
+ * allowed to then): reflexes, then intelligence if no reflex acted */
 void fn_vMakeCharacterThink(HIE_tdstSuperObject *hSO)
 {
     tdst3dData *p_st3dData;
@@ -71,7 +80,8 @@ void fn_vMakeCharacterThink(HIE_tdstSuperObject *hSO)
         fn_bDoIntelligencePerso(hSO);
 }
 
-/* Désinitialise les enfants d'un perso et coupe ses voix */
+/* Désinitialise les enfants d'un perso et coupe ses voix
+ * EN: Deinitializes the children of a character and cuts its voices */
 static void fn_vDesinitOnePerso(HIE_tdstSuperObject *hSO)
 {
     PLA_fn_vDesInitAllChildOfCharacter(hSO, M_hEngineObject(hSO));
@@ -79,7 +89,8 @@ static void fn_vDesinitOnePerso(HIE_tdstSuperObject *hSO)
     SND_fn_vKillObjectSound2((R3_intptr_t)hSO, SND_g_lObjectTypeVoice);
 }
 
-/* 0x1ac830 — persos inactifs marqués : désinitialisés (et leurs persos fils pour une plate-forme) */
+/* 0x1ac830 — persos inactifs marqués : désinitialisés (et leurs persos fils pour une plate-forme)
+ * EN: marked inactive characters: deinitialized (and their child characters for a platform) */
 void fn_vDesinitInactivePerso(void)
 {
     HIE_tdstSuperObject *hSO;
@@ -92,7 +103,7 @@ void fn_vDesinitInactivePerso(void)
             continue;
         if (p_stStdGame->ucPlatFormType != 0) {
             for (hChild = hSO->hFirstElement; hChild != NULL; hChild = hChild->hNextBrother)
-                if (hChild->ulTypeOfLinkedObject == 2)   /* perso */
+                if (hChild->ulTypeOfLinkedObject == 2)   /* perso | EN: character */
                     fn_vDesinitOnePerso(hChild);
         }
         fn_vDesinitOnePerso(hSO);
@@ -100,7 +111,9 @@ void fn_vDesinitInactivePerso(void)
 }
 
 /* 0x1b3c10 — réinitialise les acteurs (non « always ») du secteur qui doivent l'être quand il redevient actif
- * (sauf pendant la lecture d'une démo) */
+ * (sauf pendant la lecture d'une démo)
+ * EN: reinitializes the (non-"always") actors of the sector that must be when it becomes active again
+ * (except while a demo is playing) */
 void fn_vReInitActorsWhenSectorBecomesActive(HIE_tdstSuperObject *hSector)
 {
     tdstSectorCharList *p_stList = (tdstSectorCharList *)hSector->hLinkedObject;

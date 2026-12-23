@@ -3,17 +3,28 @@
  * positions des canaux interpolées entre deux clés (fn_v_InterpolBetweenKeys), mélange de deux positions et
  * matrice locale du canal (fn_v_MergePositions), animations secondaires (fondu sur 4 trames) et animations
  * intermédiaires (transition lissée d'une trame d'une animation vers une trame d'une autre).
+ *
+ * EN: interpol.c — computation of animation frames: objects and velocities of the current frame (fn_vUpdateFrame…),
+ * channel positions interpolated between two keys (fn_v_InterpolBetweenKeys), blend of two positions and
+ * local matrix of the channel (fn_v_MergePositions), secondary animations (fade over 4 frames) and intermediate
+ * animations (smoothed transition from a frame of one animation to a frame of another).
  */
 #include "ai_engine.h"
 #include "../platform/r3_port.h"
 
 #define C_uwA3dNoIndex 0xFFFFu
-#define C_xA3dEpsilon 0.005f                  /* tolérance des tests d'échelle et de quaternion identité */
-#define C_xA3dCurveScale 0x1p-13f             /* tdstA3dKeyFrame.wCurve : courbure en 1/8192 */
+#define C_xA3dEpsilon 0.005f                  /* tolérance des tests d'échelle et de quaternion identité
+                                               * EN: tolerance of the identity scale and quaternion tests */
+#define C_xA3dCurveScale 0x1p-13f             /* tdstA3dKeyFrame.wCurve : courbure en 1/8192
+                                               * EN: tdstA3dKeyFrame.wCurve: curvature in 1/8192 */
 #define C_uwA3dKeyInterAnimFlags 0x0380       /* drapeaux des copies de clés d'une animation intermédiaire
-                                                 (dernière clé, bouclage, 0x100 : supposé) */
-#define C_lInterAnimMaxMorphs 64              /* tâches de morphing d'une animation intermédiaire */
-#define C_ucNoObjectType 2                    /* tdstElement3d.ucObjectType d'un canal sans objet */
+                                                 (dernière clé, bouclage, 0x100 : supposé)
+                                                 EN: flags of the key copies of an intermediate animation
+                                                 (last key, looping, 0x100: assumed) */
+#define C_lInterAnimMaxMorphs 64              /* tâches de morphing d'une animation intermédiaire
+                                               * EN: morphing tasks of an intermediate animation */
+#define C_ucNoObjectType 2                    /* tdstElement3d.ucObjectType d'un canal sans objet
+                                               * EN: tdstElement3d.ucObjectType of a channel without an object */
 #define C_ucNoObjectParam 255
 
 extern MTH_tdxReal A3D_g_a4_xIdentityQuaternion[4];
@@ -27,12 +38,15 @@ void GAM_fn_vSetEngineInLevelMode(void);
 void GAM_fn_vPopAllocMode(void);
 tdstState *fn_h_TmpStateAlloc(void);
 
-/* Matrice locale du super-objet animé par le canal */
+/* Matrice locale du super-objet animé par le canal | EN: Local matrix of the superobject animated by the channel */
 #define M_p_stChannelMatrix(p_stAChannel) ((MAT_tdstTransformation *)(p_stAChannel)->hSuperObject->hLocalMatrix)
 
 /* Drapeau passé à fn_v_MergePositions / fn_v_InterpolBetweenKeys d'après l'objet du canal.
  * sic : (ubiU8)(uwFlags & 0x800) vaut toujours 0 (le bit 0x800 n'est pas dans l'octet bas) ; sans doute voulu
- * « (uwFlags & 0x800) != 0 ». fn_v_MergePositions retire donc toujours la translation de base du canal. */
+ * « (uwFlags & 0x800) != 0 ». fn_v_MergePositions retire donc toujours la translation de base du canal.
+ * EN: Flag passed to fn_v_MergePositions / fn_v_InterpolBetweenKeys according to the channel's object.
+ * sic: (ubiU8)(uwFlags & 0x800) is always 0 (bit 0x800 is not in the low byte); probably intended
+ * "(uwFlags & 0x800) != 0". fn_v_MergePositions therefore always removes the channel's base translation. */
 static ubiU8 fn_ucNTTOFlag(ubiU16 uwNTTO)
 {
     ubiU16 uwFlags = A3D_g_p_stNTTO[uwNTTO].uwFlags;
@@ -41,7 +55,9 @@ static ubiU8 fn_ucNTTOFlag(ubiU16 uwNTTO)
 }
 
 /* Clé en vigueur du canal à la trame uwFrame ; la dernière clé d'un canal qui boucle est remplacée par la
- * première */
+ * première
+ * EN: Key of the channel in effect at frame uwFrame; the last key of a looping channel is replaced by the
+ * first */
 static tdstA3dKeyFrame *fn_p_stGetKeyOrFirstIfLoop(tdstA3dChannel *p_stChannel, ubiU16 uwFrame)
 {
     tdstA3dKeyFrame *p_stKey = &A3D_g_p_stKeyFrames[A3D_g_p_ulChannelKeyFrames[p_stChannel->ulFirstKeyFrame + uwFrame]];
@@ -52,7 +68,9 @@ static tdstA3dKeyFrame *fn_p_stGetKeyOrFirstIfLoop(tdstA3dChannel *p_stChannel, 
 }
 
 /* Clé en vigueur à la trame uwFrame (*p_p_stKey), clé suivante (*p_p_stNext) et avancement de xFrame entre les
- * deux, corrigé par la courbure (commun à fn_vUpdateFrameMatrix et fn_vUpdateFrameMatrixForSubAnim) */
+ * deux, corrigé par la courbure (commun à fn_vUpdateFrameMatrix et fn_vUpdateFrameMatrixForSubAnim)
+ * EN: Key in effect at frame uwFrame (*p_p_stKey), next key (*p_p_stNext) and progress of xFrame between the
+ * two, corrected by the curvature (common to fn_vUpdateFrameMatrix and fn_vUpdateFrameMatrixForSubAnim) */
 static MTH_tdxReal fn_xGetKeysAndRatio(tdstA3dChannel *p_stChannel, tdstA3dGeneral *p_stGeneral, ubiU16 uwFrame,
                                        MTH_tdxReal xFrame, tdstA3dKeyFrame **p_p_stKey, tdstA3dKeyFrame **p_p_stNext)
 {
@@ -63,7 +81,8 @@ static MTH_tdxReal fn_xGetKeysAndRatio(tdstA3dChannel *p_stChannel, tdstA3dGener
 
     if (p_stKey->uwFlags & C_uwA3dKeyLast) {
         if (p_stKey->uwFlags & C_uwA3dKeyLoop) {
-            /* dernière clé d'un canal qui boucle : vers la première, un tour plus loin */
+            /* dernière clé d'un canal qui boucle : vers la première, un tour plus loin
+             * EN: last key of a looping channel: toward the first, one cycle further */
             p_stNext = &A3D_g_p_stKeyFrames[A3D_g_p_ulChannelKeyFrames[p_stChannel->ulFirstKeyFrame]];
             xT = (xFrame - (MTH_tdxReal)p_stKey->uwFrame) /
                  (MTH_tdxReal)(ubiS32)(p_stGeneral->uwNbFramesInLoop + p_stNext->uwFrame - p_stKey->uwFrame);
@@ -79,7 +98,8 @@ static MTH_tdxReal fn_xGetKeysAndRatio(tdstA3dChannel *p_stChannel, tdstA3dGener
         else
             xT = 0.0f;
     }
-    /* courbure : celle de la clé suivante, appliquée si la clé courante en a une */
+    /* courbure : celle de la clé suivante, appliquée si la clé courante en a une
+     * EN: curvature: that of the next key, applied if the current key has one */
     if (p_stKey->wCurve != 0 && xT != 0.0f) {
         MTH_tdxReal xCurve = C_xA3dCurveScale * (MTH_tdxReal)p_stNext->wCurve;
 
@@ -92,7 +112,8 @@ static MTH_tdxReal fn_xGetKeysAndRatio(tdstA3dChannel *p_stChannel, tdstA3dGener
 
 /* ---- Interpolation ---- */
 
-/* 0x18a600 — interpolation sphérique de deux quaternions (linéaire quand ils sont presque confondus) */
+/* 0x18a600 — interpolation sphérique de deux quaternions (linéaire quand ils sont presque confondus)
+ * EN: spherical interpolation of two quaternions (linear when they almost coincide) */
 void fn_v_QuatSlerp(MTH_tdxReal *p_xDst, MTH_tdxReal *p_xQ1, MTH_tdxReal *p_xQ2, MTH_tdxReal xT)
 {
     MTH_tdxReal xCos = R3_FMA(p_xQ1[3], p_xQ2[3],
@@ -131,7 +152,9 @@ void fn_v_QuatSlerp(MTH_tdxReal *p_xDst, MTH_tdxReal *p_xQ1, MTH_tdxReal *p_xQ2,
 }
 
 /* 0x18d970 — position du canal à l'avancement xT entre la clé p_stKey et la clé p_stNext : orientation, échelle
- * et son repère, translation (plus la translation de base du canal). uwUnused n'est pas lu. */
+ * et son repère, translation (plus la translation de base du canal). uwUnused n'est pas lu.
+ * EN: position of the channel at progress xT between key p_stKey and key p_stNext: orientation, scale
+ * and its frame, translation (plus the channel's base translation). uwUnused is not read. */
 void fn_v_InterpolBetweenKeys(tdstA3dKeyFrame *p_stKey, tdstA3dKeyFrame *p_stNext, tdstA3dChannel *p_stChannel,
                               tdstInterpolatedPosition *p_stPos, ubiU16 uwUnused, MTH_tdxReal xT)
 {
@@ -151,10 +174,12 @@ void fn_v_InterpolBetweenKeys(tdstA3dKeyFrame *p_stKey, tdstA3dKeyFrame *p_stNex
         fn_v_QuatSlerp(p_stPos->a4_xQuaternion, a4_xQuat1, a4_xQuat2, xT);
     }
 
-    /* échelle et son repère */
+    /* échelle et son repère | EN: scale and its frame */
     if (xT == 0.0f && (p_stKey->uwFlags & C_uwA3dKeyScaleOnly) && (p_stKey->uwFlags & C_uwA3dKeyNoInterpol)) {
         /* l'original reteste C_uwA3dKeyScaleOnly ici (toujours vrai) : sa branche « repère de la clé » est
-         * morte */
+         * morte
+         * EN: the original retests C_uwA3dKeyScaleOnly here (always true): its "key frame" branch is
+         * dead */
         R3_MemMove(p_stPos->a4_xScaleQuaternion, A3D_g_a4_xIdentityQuaternion, sizeof(a4_xQuat1));
         R3_MemMove(&p_stPos->stScale, &A3D_g_p_stVectors[p_stKey->uwScale], sizeof(MTH3D_tdstVector));
     } else {
@@ -179,7 +204,7 @@ void fn_v_InterpolBetweenKeys(tdstA3dKeyFrame *p_stKey, tdstA3dKeyFrame *p_stNex
         }
     }
 
-    /* translation, plus la translation de base du canal */
+    /* translation, plus la translation de base du canal | EN: translation, plus the channel's base translation */
     if (xT == 0.0f || p_stKey->uwTranslation == p_stNext->uwTranslation ||
         (p_stKey->uwFlags & C_uwA3dKeyNoInterpol)) {
         R3_MemMove(&p_stPos->stTranslation, &A3D_g_p_stVectors[p_stKey->uwTranslation], sizeof(MTH3D_tdstVector));
@@ -206,7 +231,7 @@ void fn_v_InterpolBetweenKeys(tdstA3dKeyFrame *p_stKey, tdstA3dKeyFrame *p_stNex
     }
 }
 
-/* ---- Matrice locale d'un canal ---- */
+/* ---- Matrice locale d'un canal ---- | EN: ---- Local matrix of a channel ---- */
 
 static ACP_tdxBool fn_bIsNear(MTH_tdxReal xValue, MTH_tdxReal xRef)
 {
@@ -225,7 +250,9 @@ static ACP_tdxBool fn_bIsIdentityQuat(MTH_tdxReal *a4_xQuat)
 }
 
 /* Applique l'échelle d'une seule position : rien si elle vaut 1, zoom si elle est uniforme, échelle simple si
- * son repère est l'identité, sinon composition avec une échelle quelconque */
+ * son repère est l'identité, sinon composition avec une échelle quelconque
+ * EN: Applies the scale of a single position: nothing if it is 1, zoom if it is uniform, simple scale if
+ * its frame is the identity, otherwise composition with an arbitrary scale */
 static void fn_vApplyOneScale(tdstAChannel *p_stAChannel, MTH3D_tdstVector *p_stScale, MTH_tdxReal *a4_xScaleQuat)
 {
     MAT_tdstTransformation stScale;
@@ -245,7 +272,9 @@ static void fn_vApplyOneScale(tdstAChannel *p_stAChannel, MTH3D_tdstVector *p_st
 }
 
 /* 0x18af40 — matrice locale du canal d'après ses positions interpolées (une seule, ou deux mélangées selon leurs
- * poids) ; sauf avec ucKeepBase, la translation de base de l'animation (tournée) est retirée */
+ * poids) ; sauf avec ucKeepBase, la translation de base de l'animation (tournée) est retirée
+ * EN: local matrix of the channel from its interpolated positions (a single one, or two blended according to their
+ * weights); except with ucKeepBase, the base translation of the animation (rotated) is removed */
 void fn_v_MergePositions(tdstA3dChannel *p_stChannel, tdstAChannel *p_stAChannel, ubiU8 ucKeepBase)
 {
     tdstInterpolatedPosition *a_stPos = M_a_stInterpolatedPositions(p_stAChannel);
@@ -265,7 +294,7 @@ void fn_v_MergePositions(tdstA3dChannel *p_stChannel, tdstAChannel *p_stAChannel
         MAT_fn_vInitTransformationWithNormQuaternion(M_p_stChannelMatrix(p_stAChannel), a4_xQuat);
     }
 
-    /* échelle */
+    /* échelle | EN: scale */
     if (p_stAChannel->ucNbInterpolatedPositions == 1) {
         fn_vApplyOneScale(p_stAChannel, &a_stPos[0].stScale, a_stPos[0].a4_xScaleQuaternion);
     } else if (a_stPos[0].xWeight == 0.0f) {
@@ -291,7 +320,8 @@ void fn_v_MergePositions(tdstA3dChannel *p_stChannel, tdstAChannel *p_stAChannel
         }
     }
 
-    /* translation : somme des translations pondérées (poids positifs) */
+    /* translation : somme des translations pondérées (poids positifs)
+     * EN: translation: sum of the weighted translations (positive weights) */
     memset(&stVector, 0, sizeof(stVector));
     for (ucI = 0; ucI < p_stAChannel->ucNbInterpolatedPositions; ucI++) {
         MTH_tdxReal xWeight = a_stPos[ucI].xWeight;
@@ -319,7 +349,8 @@ void fn_v_MergePositions(tdstA3dChannel *p_stChannel, tdstAChannel *p_stAChannel
     p_stMatrix->stTransformMatrix.stCol_3.xW = 1.0f;
 }
 
-/* Matrices locales des canaux de la trame uwFrame de la table A3D p_stGeneral (canaux libres seulement) */
+/* Matrices locales des canaux de la trame uwFrame de la table A3D p_stGeneral (canaux libres seulement)
+ * EN: Local matrices of the channels of frame uwFrame of A3D table p_stGeneral (free channels only) */
 static void fn_vMergeAllChannels(HIE_tdstSuperObject *hSO, tdstA3dGeneral *p_stGeneral, ubiU16 uwFrame)
 {
     tdstAChannel *a_stAChannels = M_hEngineObject(hSO)->h_3dData->hArrayOfChannels;
@@ -341,7 +372,9 @@ static void fn_vMergeAllChannels(HIE_tdstSuperObject *hSO, tdstA3dGeneral *p_stG
 }
 
 /* 0x18abf0 — matrices locales des canaux pendant une animation intermédiaire (trame de départ ; xFrame n'est pas
- * lu) */
+ * lu)
+ * EN: local matrices of the channels during an intermediate animation (start frame; xFrame is not
+ * read) */
 void fn_vComputeFinalFrameMatrixForInterAnim(HIE_tdstSuperObject *hSO, tdstAnim3d *p_stAnim, MTH_tdxReal xFrame)
 {
     tdstA3dTransition *p_stTransition;
@@ -350,11 +383,12 @@ void fn_vComputeFinalFrameMatrixForInterAnim(HIE_tdstSuperObject *hSO, tdstAnim3
     (void)xFrame;
     p_stTransition = fn_p_GetA3dGENERALForTransitions(p_stAnim->uwA3dIndex);
     p_stGeneral = fn_p_GetA3dGENERAL(p_stTransition->uwA3dIndexFrom, p_stTransition->uwFrameInPrevAnim);
-    fn_p_GetA3dGENERAL(p_stTransition->uwA3dIndexTo, p_stTransition->uwFrameInNextAnim); /* résultat non lu */
+    fn_p_GetA3dGENERAL(p_stTransition->uwA3dIndexTo, p_stTransition->uwFrameInNextAnim); /* résultat non lu
+                                                                                          * EN: result not read */
     fn_vMergeAllChannels(hSO, p_stGeneral, p_stTransition->uwFrameInPrevAnim);
 }
 
-/* 0x18ad90 — matrices locales des canaux à la trame xFrame */
+/* 0x18ad90 — matrices locales des canaux à la trame xFrame | EN: local matrices of the channels at frame xFrame */
 void fn_vComputeFinalFrameMatrix(HIE_tdstSuperObject *hSO, tdstAnim3d *p_stAnim, MTH_tdxReal xFrame)
 {
     ubiU16 uwFrame = (ubiU16)R3_FloatToS32(xFrame);
@@ -368,9 +402,11 @@ void fn_vComputeFinalFrameMatrix(HIE_tdstSuperObject *hSO, tdstAnim3d *p_stAnim,
     fn_vMergeAllChannels(hSO, fn_p_GetA3dGENERAL(p_stAnim->uwA3dIndex, 0), uwFrame);
 }
 
-/* ---- Trame courante (objets, vitesses, hiérarchie) ---- */
+/* ---- Trame courante (objets, vitesses, hiérarchie) ----
+ * EN: ---- Current frame (objects, velocities, hierarchy) ---- */
 
-/* Élément 3D du canal p_stChannel : objet de la trame (décalage uwOffset), type et paramètre */
+/* Élément 3D du canal p_stChannel : objet de la trame (décalage uwOffset), type et paramètre
+ * EN: 3D element of channel p_stChannel: object of the frame (offset uwOffset), type and parameter */
 static void fn_vSetElement3d(tdstElement3d *p_stElt, tdstA3dChannel *p_stChannel, ubiU16 uwOffset, ubiU8 ucParam)
 {
     ubiU16 *p_uwNTTO = &A3D_g_p_uwChannelNTTO[p_stChannel->uwFirstNTTO + uwOffset];
@@ -394,7 +430,9 @@ static void fn_vSetElement3d(tdstElement3d *p_stElt, tdstA3dChannel *p_stChannel
 }
 
 /* Vitesse linéaire, hiérarchie, déformations et éléments 3D de la trame p_stFrame (fin commune de fn_vUpdateFrame
- * et fn_vUpdateFrameForInterAnim) */
+ * et fn_vUpdateFrameForInterAnim)
+ * EN: Linear velocity, hierarchy, deformations and 3D elements of frame p_stFrame (common end of fn_vUpdateFrame
+ * and fn_vUpdateFrameForInterAnim) */
 static void fn_vSetFrameData(tdstFrame3d *p_stFrame3d, tdstA3dFrame *p_stFrame, tdstA3dGeneral *p_stGeneral,
                              ubiU16 uwNoSpeed)
 {
@@ -423,7 +461,8 @@ static void fn_vSetFrameData(tdstFrame3d *p_stFrame3d, tdstA3dFrame *p_stFrame, 
         fn_vSetElement3d(p_stElt, p_stChannel, uwOffset, 0);
 }
 
-/* Matrice de vitesse angulaire de la trame (allouée à la demande, libérée si la trame n'en a pas) */
+/* Matrice de vitesse angulaire de la trame (allouée à la demande, libérée si la trame n'en a pas)
+ * EN: Angular velocity matrix of the frame (allocated on demand, freed if the frame has none) */
 static void fn_vSetAngularSpeed(tdstFrame3d *p_stFrame3d, tdstA3dFrame *p_stFrame, ubiU16 uwNoSpeed)
 {
     MTH_tdxReal a4_xQuat[4];
@@ -440,7 +479,8 @@ static void fn_vSetAngularSpeed(tdstFrame3d *p_stFrame3d, tdstA3dFrame *p_stFram
     }
 }
 
-/* 0x18caf0 — trame courante d'une animation intermédiaire : celle de départ de la transition */
+/* 0x18caf0 — trame courante d'une animation intermédiaire : celle de départ de la transition
+ * EN: current frame of an intermediate animation: the start one of the transition */
 void fn_vUpdateFrameForInterAnim(void *hSO, tdstFrame3d *p_stFrame3d, tdstAnim3d *p_stAnim, ubiU16 uwFrame)
 {
     tdstA3dTransition *p_stTransition;
@@ -462,7 +502,8 @@ void fn_vUpdateFrameForInterAnim(void *hSO, tdstFrame3d *p_stFrame3d, tdstAnim3d
     fn_vSetFrameData(p_stFrame3d, p_stFrame, p_stGeneral, p_stTransition->uwNoSpeed);
 }
 
-/* 0x18d5e0 — trame courante uwFrame de l'animation : vitesses, hiérarchie, déformations, objets des canaux */
+/* 0x18d5e0 — trame courante uwFrame de l'animation : vitesses, hiérarchie, déformations, objets des canaux
+ * EN: current frame uwFrame of the animation: velocities, hierarchy, deformations, channel objects */
 void fn_vUpdateFrame(void *hSO, tdstFrame3d *p_stFrame3d, tdstAnim3d *p_stAnim, ubiU16 uwFrame)
 {
     tdstA3dGeneral *p_stGeneral;
@@ -488,7 +529,9 @@ void fn_vUpdateFrame(void *hSO, tdstFrame3d *p_stFrame3d, tdstAnim3d *p_stAnim, 
 }
 
 /* 0x18bd00 — objets des canaux d'une animation secondaire : chaque canal de la trame met à jour l'élément 3D du
- * perso qui porte le même numéro de canal (paramètre ucParam) */
+ * perso qui porte le même numéro de canal (paramètre ucParam)
+ * EN: channel objects of a secondary animation: each channel of the frame updates the 3D element of the
+ * character that has the same channel number (parameter ucParam) */
 void fn_vUpdateFrameForSubAnim(void *hSO, tdstFrame3d *p_stFrame3d, tdstAnim3d *p_stAnim, ubiU16 uwFrame,
                                ubiU8 ucParam)
 {
@@ -511,10 +554,12 @@ void fn_vUpdateFrameForSubAnim(void *hSO, tdstFrame3d *p_stFrame3d, tdstAnim3d *
     }
 }
 
-/* ---- Positions interpolées des canaux ---- */
+/* ---- Positions interpolées des canaux ---- | EN: ---- Interpolated channel positions ---- */
 
 /* 0x18d260 — positions des canaux libres à la trame xFrame, interpolées entre les clés (sans interpolation si le
- * perso est loin des caméras) ; une seule position par canal */
+ * perso est loin des caméras) ; une seule position par canal
+ * EN: positions of the free channels at frame xFrame, interpolated between the keys (without interpolation if the
+ * character is far from the cameras); a single position per channel */
 void fn_vUpdateFrameMatrix(void *hSO, tdstFrame3d *p_stFrame3d, tdstAnim3d *p_stAnim, MTH_tdxReal xFrame,
                            ubiU8 ucForce, tdstAChannel *a_stAChannels)
 {
@@ -559,14 +604,16 @@ void fn_vUpdateFrameMatrix(void *hSO, tdstFrame3d *p_stFrame3d, tdstAnim3d *p_st
     }
 }
 
-/* Poids des deux positions pendant un fondu : (poids de l'animation principale, poids de l'animation secondaire) */
+/* Poids des deux positions pendant un fondu : (poids de l'animation principale, poids de l'animation secondaire)
+ * EN: Weights of the two positions during a fade: (weight of the main animation, weight of the secondary animation) */
 static void fn_vSetSubAnimWeights(tdstAChannel *p_stAChannel, MTH_tdxReal xWeight0, MTH_tdxReal xWeight1)
 {
     M_a_stInterpolatedPositions(p_stAChannel)[0].xWeight = xWeight0;
     M_a_stInterpolatedPositions(p_stAChannel)[1].xWeight = xWeight1;
 }
 
-/* Poids du fondu à n trames du bord (0 à 3 : 0,8/0,2 … 0,2/0,8 ; au-delà : 0/1) */
+/* Poids du fondu à n trames du bord (0 à 3 : 0,8/0,2 … 0,2/0,8 ; au-delà : 0/1)
+ * EN: Fade weights at n frames from the edge (0 to 3: 0.8/0.2 … 0.2/0.8; beyond: 0/1) */
 static void fn_vSetFadeWeights(tdstAChannel *p_stAChannel, ubiS32 lStep)
 {
     switch (lStep) {
@@ -588,11 +635,13 @@ static void fn_vSetFadeWeights(tdstAChannel *p_stAChannel, ubiS32 lStep)
     }
 }
 
-#define C_ucSubAnimFadeIn 0x01                /* fondu sur les 4 premières trames */
-#define C_ucSubAnimFadeOut 0x02               /* fondu sur les 4 dernières trames */
+#define C_ucSubAnimFadeIn 0x01                /* fondu sur les 4 premières trames | EN: fade over the first 4 frames */
+#define C_ucSubAnimFadeOut 0x02               /* fondu sur les 4 dernières trames | EN: fade over the last 4 frames */
 
 /* 0x18b750 — seconde position des canaux libres pour une animation secondaire à la trame xFrame, mélangée à la
- * première avec un fondu d'entrée et/ou de sortie (ucFade) ; ucUnused n'est pas lu */
+ * première avec un fondu d'entrée et/ou de sortie (ucFade) ; ucUnused n'est pas lu
+ * EN: second position of the free channels for a secondary animation at frame xFrame, blended with the
+ * first with a fade in and/or fade out (ucFade); ucUnused is not read */
 void fn_vUpdateFrameMatrixForSubAnim(void *hSO, tdstFrame3d *p_stFrame3d, tdstAnim3d *p_stAnim, MTH_tdxReal xFrame,
                                      tdstAChannel *a_stAChannels, ubiU8 ucUnused, ubiU8 ucFade)
 {
@@ -634,7 +683,9 @@ void fn_vUpdateFrameMatrixForSubAnim(void *hSO, tdstFrame3d *p_stFrame3d, tdstAn
 }
 
 /* 0x18c780 — position des canaux libres pendant une animation intermédiaire : interpolation de la clé de départ
- * vers la clé d'arrivée, à l'avancement xFrame / nombre de trames (corrigé par la courbure de la transition) */
+ * vers la clé d'arrivée, à l'avancement xFrame / nombre de trames (corrigé par la courbure de la transition)
+ * EN: position of the free channels during an intermediate animation: interpolation from the start key
+ * to the end key, at progress xFrame / number of frames (corrected by the curvature of the transition) */
 void fn_vUpdateFrameMatrixForInterAnim(void *hSO, tdstFrame3d *p_stFrame3d, tdstAnim3d *p_stAnim,
                                        MTH_tdxReal xFrame, ubiU8 ucForce, tdstAChannel *a_stAChannels)
 {
@@ -686,7 +737,10 @@ void fn_vUpdateFrameMatrixForInterAnim(void *hSO, tdstFrame3d *p_stFrame3d, tdst
 
 /* 0x18ce20 — vitesse linéaire d'une animation intermédiaire à la trame uwFrame : interpolée de la vitesse de la
  * trame de départ vers celle de la première trame de l'animation d'arrivée (nulle sans vitesse) ; rendue dans une
- * variable globale (nul au-delà de la dernière trame) */
+ * variable globale (nul au-delà de la dernière trame)
+ * EN: linear velocity of an intermediate animation at frame uwFrame: interpolated from the velocity of the
+ * start frame to that of the first frame of the end animation (zero without velocity); returned in a
+ * global variable (null beyond the last frame) */
 MTH3D_tdstVector *fn_p_stGetLinearSpeedVectorForInterAnim(tdstAnim3d *p_stAnim, ubiU16 uwFrame)
 {
     tdstA3dTransition *p_stTransition;
@@ -719,10 +773,12 @@ MTH3D_tdstVector *fn_p_stGetLinearSpeedVectorForInterAnim(tdstAnim3d *p_stAnim, 
     return &A3D_g_stInterAnimLinearSpeed;
 }
 
-/* ---- Animations intermédiaires ---- */
+/* ---- Animations intermédiaires ---- | EN: ---- Intermediate animations ---- */
 
 /* 0x18bf00 — les deux animations ont-elles la même position (translation, orientation, échelle et repère de
- * chaque canal) à leurs trames uwFrame1 et uwFrame2 ? */
+ * chaque canal) à leurs trames uwFrame1 et uwFrame2 ?
+ * EN: do the two animations have the same position (translation, orientation, scale and frame of
+ * each channel) at their frames uwFrame1 and uwFrame2? */
 ubiU8 fn_bTestSamePosition(tdstAnim3d *p_stAnim1, tdstAnim3d *p_stAnim2, ubiU16 uwFrame1, ubiU16 uwFrame2)
 {
     tdstA3dKeyFrame *a_p_stKeys1[256], *a_p_stKeys2[256];
@@ -761,12 +817,17 @@ ubiU8 fn_bTestSamePosition(tdstAnim3d *p_stAnim1, tdstAnim3d *p_stAnim2, ubiU16 
 
 /* 0x18c340 — crée l'animation intermédiaire (ulNbFrames trames) de la trame uwFrame1 de p_stAnim1 vers la trame
  * uwFrame2 de p_stAnim2, avec une tâche de morphing par trame pour chaque canal dont l'objet change ; nul si
- * p_stAnim1 est déjà intermédiaire ou si la mémoire ou la table des transitions manque */
+ * p_stAnim1 est déjà intermédiaire ou si la mémoire ou la table des transitions manque
+ * EN: creates the intermediate animation (ulNbFrames frames) from frame uwFrame1 of p_stAnim1 to frame
+ * uwFrame2 of p_stAnim2, with one morphing task per frame for each channel whose object changes; null if
+ * p_stAnim1 is already intermediate or if memory or the transition table runs out */
 tdstAnim3d *fn_p_stCreateIntermediateAnimation(tdstAnim3d *p_stAnim1, tdstAnim3d *p_stAnim2, ubiU16 uwFrame1,
                                                ubiU16 uwFrame2, ubiU32 ulNbFrames, MTH_tdxReal xCurve)
 {
     /* sic : tableau laissé non initialisé ; les octets des tâches que la boucle n'écrit pas sont recopiés tels
-     * quels (contenu de la pile) */
+     * quels (contenu de la pile)
+     * EN: sic: array left uninitialized; the bytes of the tasks that the loop does not write are copied as
+     * is (stack content) */
     tdstInterAnimMorph a_stMorphs[C_lInterAnimMaxMorphs];
     tdstA3dGeneral *p_stGeneral1, *p_stGeneral2;
     tdstA3dChannel *p_stChannel1, *p_stChannel2;
@@ -799,7 +860,8 @@ tdstAnim3d *fn_p_stCreateIntermediateAnimation(tdstAnim3d *p_stAnim1, tdstAnim3d
         tdstA3dNTTO *p_stNTTO1 = &A3D_g_p_stNTTO[A3D_g_p_uwChannelNTTO[p_stChannel1->uwFirstNTTO + uwOffset1]];
         tdstA3dNTTO *p_stNTTO2;
 
-        /* objets de type 0 (octet bas des drapeaux) seulement, et différents d'une trame à l'autre */
+        /* objets de type 0 (octet bas des drapeaux) seulement, et différents d'une trame à l'autre
+         * EN: objects of type 0 (low byte of the flags) only, and different from one frame to the other */
         if ((ubiU8)p_stNTTO1->uwFlags != 0)
             continue;
         p_stNTTO2 = &A3D_g_p_stNTTO[*p_uwNTTO2];
@@ -822,14 +884,16 @@ tdstAnim3d *fn_p_stCreateIntermediateAnimation(tdstAnim3d *p_stAnim1, tdstAnim3d
         ubiU32 ulSize = (ubiU32)lNbMorphs * sizeof(tdstInterAnimMorph);
 
         p_stNew->p_stMorphData = HMU_fn_p_vMalloc(ulSize, 1);
-        /* (l'original traite à part les tailles 1, 2, 4 et 8, impossibles ici) */
+        /* (l'original traite à part les tailles 1, 2, 4 et 8, impossibles ici)
+         * EN: (the original handles sizes 1, 2, 4 and 8 separately, impossible here) */
         if (p_stNew->p_stMorphData != NULL)
             R3_MemMove(p_stNew->p_stMorphData, a_stMorphs, ulSize);
     }
     p_stNew->bIsInterAnim = 1;
     p_stTransition = fn_p_stFindFreeMergeA3dGeneral(&p_stNew->uwA3dIndex);
     if (p_stTransition == NULL)
-        return NULL; /* sic : l'animation allouée (et ses tâches de morphing) n'est pas libérée */
+        return NULL; /* sic : l'animation allouée (et ses tâches de morphing) n'est pas libérée
+                      * EN: sic: the allocated animation (and its morphing tasks) is not freed */
     p_stTransition->uwA3dIndexFrom = p_stAnim1->uwA3dIndex;
     p_stTransition->uwA3dIndexTo = p_stAnim2->uwA3dIndex;
     p_stTransition->uwFrameInPrevAnim = uwFrame1;
@@ -840,7 +904,8 @@ tdstAnim3d *fn_p_stCreateIntermediateAnimation(tdstAnim3d *p_stAnim1, tdstAnim3d
     return p_stNew;
 }
 
-/* Passe le moteur en mode « fixe » si l'objet du super-objet est dans le fixe ; rend 1 s'il a fallu le faire */
+/* Passe le moteur en mode « fixe » si l'objet du super-objet est dans le fixe ; rend 1 s'il a fallu le faire
+ * EN: Switches the engine to "fix" mode if the superobject's object is in the fix; returns 1 if it had to be done */
 static ubiU8 fn_ucEnterFixModeIfNeeded(HIE_tdstSuperObject *hSO)
 {
     tdstEngineObject *p_stObject = hSO->ulTypeOfLinkedObject == HIE_C_ulActor ? M_hEngineObject(hSO) : NULL;
@@ -854,7 +919,10 @@ static ubiU8 fn_ucEnterFixModeIfNeeded(HIE_tdstSuperObject *hSO)
 
 /* 0x18e670 — état temporaire jouant l'animation intermédiaire de la trame uwFrame de p_stAnim vers la trame
  * uwFrame2 de l'animation de l'état p_stState (qui le suit) ; nul si les deux animations ne sont pas compatibles
- * (canaux, hiérarchie), si les positions sont déjà les mêmes, ou si la création échoue */
+ * (canaux, hiérarchie), si les positions sont déjà les mêmes, ou si la création échoue
+ * EN: temporary state playing the intermediate animation from frame uwFrame of p_stAnim to frame
+ * uwFrame2 of the animation of state p_stState (which follows it); null if the two animations are not compatible
+ * (channels, hierarchy), if the positions are already the same, or if the creation fails */
 tdstState *fn_hMergeAnimForInterpolation(tdstAnim3d *p_stAnim, ubiU16 uwFrame, tdstState *p_stState, ubiU16 uwFrame2,
                                          HIE_tdstSuperObject *hSO, ubiU32 ulNbFrames, MTH_tdxReal xCurve)
 {

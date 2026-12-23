@@ -1,6 +1,8 @@
 /*
  * reinit_v7.c — réinitialisation de la carte (après la mort du joueur ou le rechargement du niveau) : sons, micros,
  * objets, hiérarchie statique, matrices des objets dynamiques, graphes, fenêtres, horloge, caméras.
+ * EN: reinit_v7.c — reinitialization of the map (after the player's death or a level reload): sounds, microphones,
+ * objects, static hierarchy, matrices of the dynamic objects, graphs, windows, clock, cameras.
  */
 #include "ai_engine.h"
 #include "../platform/r3_port.h"
@@ -8,12 +10,17 @@
 #define C_lNbDynSpoMatrices 300
 #define C_ucNbGameViewports 4
 #define C_uwSaiInitWhenReinitMap 16           /* SAI_fn_bInitAllWhen : valeurs à restaurer quand la carte est
-                                                 réinitialisée (supposé) */
-#define C_lFadeInFrames 4                     /* GLI_fn_vInitInstantFadeIn (supposé) */
+                                                 réinitialisée (supposé)
+                                                 EN: SAI_fn_bInitAllWhen: values to restore when the map is
+                                                 reinitialized (assumed) */
+#define C_lFadeInFrames 4                     /* GLI_fn_vInitInstantFadeIn (supposé)
+                                               * EN: GLI_fn_vInitInstantFadeIn (assumed) */
 #define C_ucNbMainCharOldSectors 4
 
 /* Matrice locale d'un objet dynamique mise de côté (même disposition que GAM_tdstDynSpoMatrix de src/mat/mat.c,
- * privée à ce fichier-là : à réunir) */
+ * privée à ce fichier-là : à réunir)
+ * EN: Local matrix of a dynamic object set aside (same layout as GAM_tdstDynSpoMatrix of src/mat/mat.c,
+ * private to that file: to be merged) */
 typedef struct GAM_tdstDynSpoMatrixV7 {
     HIE_tdstSuperObject *hSuperObject;        /* +0x00 */
     MAT_tdstTransformation stMatrix;          /* +0x04 */
@@ -64,7 +71,8 @@ void fn_vReInitAllDynamicAlwaysActiveState(void);
 void IPO_fn_vLevelReInitRLI(void);
 void GLI_fn_vInitInstantFadeIn(ubiU32 ulFrames);
 
-/* 0x1a41c0 — remet la carte dans son état initial (mort du joueur, nouveau départ du niveau) */
+/* 0x1a41c0 — remet la carte dans son état initial (mort du joueur, nouveau départ du niveau)
+ * EN: puts the map back in its initial state (player death, new start of the level) */
 void fn_vReinitTheMap(void)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -85,7 +93,8 @@ void fn_vReinitTheMap(void)
     fn_vForceReinitAllObjects();
     fn_vReinitTheStaticHierarchie(GAM_g_hSectorWorld);
 
-    /* matrices locales des objets dynamiques remises à leur valeur mise de côté, puis matrices globales */
+    /* matrices locales des objets dynamiques remises à leur valeur mise de côté, puis matrices globales
+     * EN: local matrices of the dynamic objects reset to their set-aside value, then global matrices */
     for (lI = 0; lI < C_lNbDynSpoMatrices; lI++)
         if (GAM_g_a_ucDynSpoMatrices[lI].hSuperObject != NULL)
             R3_MemMove(GAM_g_a_ucDynSpoMatrices[lI].hSuperObject->hLocalMatrix, &GAM_g_a_ucDynSpoMatrices[lI].stMatrix,

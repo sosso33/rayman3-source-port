@@ -15,6 +15,23 @@
  *   des données, u32 somme, u32 position, u32 taille.
  * La table fusionnée prend les chemins des deux archives (une fois chacun, sans tenir compte de la casse), tous les
  * fichiers de la première, puis ceux de la seconde qui n'y sont pas (même chemin et même nom, casse ignorée).
+ *
+ * EN: port/r3_cnt.c — split texture archives of the PC data, seen as a single one.
+ *
+ * The Mac game opens "tex16.cnt" or "tex32.cnt" (GLI_DRV_vOpenBigFileTextures, src/gli/gli_dx8.c); the PC
+ * version puts its textures in one archive per CD, "tex16_1.cnt" and "tex16_2.cnt" (same in 32-bit), which
+ * overlap (630 duplicate files, identical: docs/donnees_jeu.md). When an archive "X.cnt" is missing for a read
+ * and "X_1.cnt" and "X_2.cnt" exist beside it, R3_fopen (port/win32_files.c) returns instead a virtual file
+ * (R3SYS_FileOpenParts): a merged table built here, followed by the two archives as is; the positions of the
+ * table's files point into one or the other. Nothing is copied to disk.
+ *
+ * Format (tools/donnees/cnt.py, read by FIL_fn_vOpenConcatFile, src/fil/fil.c), all little-endian:
+ *   u32 number of paths, u32 number of files, u8 encrypted names, u8 checksum, u8 key;
+ *   paths: u32 length, bytes (each XOR the key if encrypted); u8 sum of the plaintext bytes of the paths;
+ *   files: i32 path index (-1: none), u32 length, name (encrypted like the paths), 4 bytes of data key, u32 sum,
+ *   u32 position, u32 size.
+ * The merged table takes the paths of both archives (each once, case-insensitively), all the files of the first,
+ * then those of the second that are not in it (same path and same name, case ignored).
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -27,11 +44,13 @@
 #define R3CNT_C_lMaxName 1024
 
 typedef struct r3cnt_tdstEntry {
-    int32_t lPath;                             /* indice dans la table fusionnée, -1 : aucun */
+    int32_t lPath;                             /* indice dans la table fusionnée, -1 : aucun
+                                                * EN: index in the merged table, -1: none */
     char szName[R3CNT_C_lMaxName];
     uint8_t a4_ucKey[4];
     uint32_t ulChecksum, ulPos, ulSize;
-    int iArchive;                              /* archive d'origine (0 : « _1 », 1 : « _2 ») */
+    int iArchive;                              /* archive d'origine (0 : « _1 », 1 : « _2 »)
+                                                * EN: source archive (0: "_1", 1: "_2") */
 } r3cnt_tdstEntry;
 
 typedef struct r3cnt_tdstArchive {
@@ -51,7 +70,7 @@ static int r3cnt_bReadU32(R3SYS_File *f, uint32_t *p_ulValue)
     return 1;
 }
 
-/* Nom chiffré : longueur, octets ; rendu en clair */
+/* Nom chiffré : longueur, octets ; rendu en clair | EN: Encrypted name: length, bytes; returned in plaintext */
 static int r3cnt_bReadName(R3SYS_File *f, const r3cnt_tdstArchive *a, char *szName)
 {
     uint32_t ulLength;
@@ -72,7 +91,8 @@ static void r3cnt_vFree(r3cnt_tdstArchive *a)
     memset(a, 0, sizeof *a);
 }
 
-/* Lit la table d'une archive (chemins et fichiers, indices de chemin encore locaux) */
+/* Lit la table d'une archive (chemins et fichiers, indices de chemin encore locaux)
+ * EN: Reads the table of an archive (paths and files, path indices still local) */
 static int r3cnt_bReadArchive(const char *szHost, r3cnt_tdstArchive *a)
 {
     R3SYS_File *f = R3SYS_FileOpen(szHost, "rb");
@@ -115,7 +135,7 @@ fin:
     return bOk;
 }
 
-/* ---- Écriture de la table fusionnée ---- */
+/* ---- Écriture de la table fusionnée ---- | EN: ---- Writing the merged table ---- */
 typedef struct r3cnt_tdstOut {
     uint8_t *p_ucData;
     size_t ulSize, ulCapacity;
@@ -151,7 +171,7 @@ static void r3cnt_vPutName(r3cnt_tdstOut *o, const char *szName, uint8_t bXor, u
     }
 }
 
-/* Chemin fusionné de chemin local : ajouté s'il manque */
+/* Chemin fusionné de chemin local : ajouté s'il manque | EN: Merged path of a local path: added if missing */
 static int32_t r3cnt_lMergedPath(char (*a_szPaths)[R3CNT_C_lMaxName], uint32_t *p_ulNb, const char *szPath)
 {
     for (uint32_t i = 0; i < *p_ulNb; i++)
@@ -161,7 +181,7 @@ static int32_t r3cnt_lMergedPath(char (*a_szPaths)[R3CNT_C_lMaxName], uint32_t *
     return (int32_t)(*p_ulNb)++;
 }
 
-/* « …\X.cnt » (chemin de l'hôte) → « …\X_k.cnt » */
+/* « …\X.cnt » (chemin de l'hôte) → « …\X_k.cnt » | EN: "…\X.cnt" (host path) → "…\X_k.cnt" */
 static int r3cnt_bPartPath(const char *szHost, int k, char *szOut, size_t ulOut)
 {
     size_t n = strlen(szHost);
@@ -196,7 +216,8 @@ R3SYS_File *R3_p_stOpenSplitConcatFile(const char *szHost)
     a_szPaths = calloc(a2_stArchive[0].ulNbPaths + a2_stArchive[1].ulNbPaths + 1, sizeof *a_szPaths);
     a_stMerged = calloc(a2_stArchive[0].ulNbEntries + a2_stArchive[1].ulNbEntries + 1, sizeof *a_stMerged);
 
-    /* fichiers : tous ceux de la première archive, puis ceux de la seconde absents de la première */
+    /* fichiers : tous ceux de la première archive, puis ceux de la seconde absents de la première
+     * EN: files: all those of the first archive, then those of the second absent from the first */
     for (int k = 0; k < 2; k++) {
         const r3cnt_tdstArchive *a = &a2_stArchive[k];
         for (uint32_t i = 0; i < a->ulNbEntries; i++) {
@@ -213,7 +234,8 @@ R3SYS_File *R3_p_stOpenSplitConcatFile(const char *szHost)
         }
     }
 
-    /* table fusionnée (avec les réglages de chiffrement de la première archive), puis les deux archives entières */
+    /* table fusionnée (avec les réglages de chiffrement de la première archive), puis les deux archives entières
+     * EN: merged table (with the encryption settings of the first archive), then the two whole archives */
     r3cnt_vPutU32(&stOut, ulNbPaths);
     r3cnt_vPutU32(&stOut, ulNbMerged);
     a3_uc[0] = a2_stArchive[0].bXor;
@@ -229,7 +251,7 @@ R3SYS_File *R3_p_stOpenSplitConcatFile(const char *szHost)
     a2_llBase[0] = llHeader;
     a2_llBase[1] = llHeader + a2_stArchive[0].llSize;
     if (a2_llBase[1] + a2_stArchive[1].llSize > (int64_t)UINT32_MAX)
-        goto fin;                              /* positions sur 32 bits */
+        goto fin;                              /* positions sur 32 bits | EN: 32-bit positions */
     for (uint32_t i = 0; i < ulNbMerged; i++) {
         const r3cnt_tdstEntry *e = &a_stMerged[i];
         int k = e->iArchive;

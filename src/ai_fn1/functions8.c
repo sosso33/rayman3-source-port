@@ -1,6 +1,8 @@
 /*
  * functions8.c — fonctions de l'IA (suite) : visée, produit scalaire, recherche du perso le plus proche, centres
  * des zones de collision, défilement, capacités, réseaux de points de passage.
+ * EN: functions8.c — AI functions (continued): aiming, dot product, search for the closest character, centers
+ * of the collision zones, scrolling, abilities, waypoint networks.
  */
 #include "ai_fn1.h"
 
@@ -11,15 +13,16 @@
 
 #define AI_C_xMaxSquareDistance 3.4028220466166163e+38f
 #define AI_C_xDistanceActEpsilon 0.0010000000474974513f
-/* Types d'élément de collision (premier mot court de l'élément) */
+/* Types d'élément de collision (premier mot court de l'élément)
+ * EN: Collision element types (first short word of the element) */
 #define AI_C_wCollideElementSpheres 7
 #define AI_C_wCollideElementAlignedBoxes 8
-/* Types de zone (ucZdxType) */
+/* Types de zone (ucZdxType) | EN: Zone types (ucZdxType) */
 #define AI_C_ucZdd 0
 #define AI_C_ucZdm 1
 #define AI_C_ucZde 2
 #define AI_C_ucZdr 3
-/* Types de matrice qui portent une échelle : 3, 4, 6, 7, 8 */
+/* Types de matrice qui portent une échelle : 3, 4, 6, 7, 8 | EN: Matrix types that carry a scale: 3, 4, 6, 7, 8 */
 #define AI_C_ulScaledMatrixTypes 0x3Bu
 
 extern MTH_tdxReal AI_g_xDistanceActMax;
@@ -40,7 +43,8 @@ static void fn_vSetVectorWords(tdstGetSetParam *p_stParam, MTH3D_tdstVector *p_s
     p_stParam->eType = AI_C_eGetSetTypeVector;
 }
 
-/* Opposé d'un réel par son bit de signe (l'original inverse le bit en mémoire) */
+/* Opposé d'un réel par son bit de signe (l'original inverse le bit en mémoire)
+ * EN: Opposite of a float through its sign bit (the original flips the bit in memory) */
 static void fn_vNegateWord(MTH_tdxReal *p_xDst, const MTH_tdxReal *p_xSrc)
 {
     ubiU32 ulBits;
@@ -50,7 +54,8 @@ static void fn_vNegateWord(MTH_tdxReal *p_xDst, const MTH_tdxReal *p_xSrc)
     R3_CopyWord(p_xDst, &ulBits);
 }
 
-/* 0x43c80 — direction de visée du perso : opposé de l'axe J de sa matrice globale */
+/* 0x43c80 — direction de visée du perso : opposé de l'axe J de sa matrice globale
+ * EN: aiming direction of the character: opposite of the J axis of its global matrix */
 tdstNodeInterpret *fn_p_stGetPersoSighting(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                            tdstGetSetParam *p_stParam)
 {
@@ -65,7 +70,8 @@ tdstNodeInterpret *fn_p_stGetPersoSighting(HIE_tdstSuperObject *hSO, tdstNodeInt
     return p_stNode;
 }
 
-/* 0x45220 — produit scalaire de deux vecteurs (fusions de l'original : z.z' + (x.x' + y.y')) */
+/* 0x45220 — produit scalaire de deux vecteurs (fusions de l'original : z.z' + (x.x' + y.y'))
+ * EN: dot product of two vectors (fused operations of the original: z.z' + (x.x' + y.y')) */
 tdstNodeInterpret *fn_p_stDotProduct(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                      tdstGetSetParam *p_stParam)
 {
@@ -82,13 +88,14 @@ tdstNodeInterpret *fn_p_stDotProduct(HIE_tdstSuperObject *hSO, tdstNodeInterpret
     return p_stNode;
 }
 
-/* Le carré de distance passe-t-il la borne : au-delà du minimum (ou minimum nul à 0,001 près) */
+/* Le carré de distance passe-t-il la borne : au-delà du minimum (ou minimum nul à 0,001 près)
+ * EN: Does the squared distance pass the bound: beyond the minimum (or minimum zero to within 0.001) */
 static ubiU8 fn_bAboveMin(MTH_tdxReal xSqDistance, MTH_tdxReal xMin)
 {
     return xSqDistance > xMin || M_Abs(xMin) < AI_C_xDistanceActEpsilon;
 }
 
-/* … en deçà du maximum (ou maximum nul à 0,001 près) */
+/* … en deçà du maximum (ou maximum nul à 0,001 près) | EN: … below the maximum (or maximum zero to within 0.001) */
 static ubiU8 fn_bBelowMax(MTH_tdxReal xSqDistance, MTH_tdxReal xMax)
 {
     return xSqDistance < xMax || M_Abs(xMax) < AI_C_xDistanceActEpsilon;
@@ -96,7 +103,10 @@ static ubiU8 fn_bBelowMax(MTH_tdxReal xSqDistance, MTH_tdxReal xMax)
 
 /* 0x454a0 — perso du secteur le plus proche de hSO (carré de la distance, comparé aux bornes
  * AI_g_xDistanceActMin/Max) dont les bits personnalisés (157 : bits 32 à 63) ont un bit commun avec ulMask ;
- * hSO et le perso masqué pour la recherche sont exclus */
+ * hSO et le perso masqué pour la recherche sont exclus
+ * EN: character of the sector closest to hSO (squared distance, compared to the bounds
+ * AI_g_xDistanceActMin/Max) whose custom bits (157: bits 32 to 63) have a common bit with ulMask;
+ * hSO and the character hidden for the search are excluded */
 HIE_tdstSuperObject *fn_hGetNearestActorInSectorWithAnyCustombit(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hSector,
                                                                 ubiU32 ulMask, ubiS32 eFuncId)
 {
@@ -104,7 +114,8 @@ HIE_tdstSuperObject *fn_hGetNearestActorInSectorWithAnyCustombit(HIE_tdstSuperOb
     HIE_tdstSuperObject *hCharacter;
     AI_tdstCharacterListNode *p_stNode;
     tdstStandardGame *p_stStdGame;
-    volatile MTH3D_tdstVector stOrigin;   /* lue avant la boucle, comme l'original (même faute éventuelle) */
+    volatile MTH3D_tdstVector stOrigin;   /* lue avant la boucle, comme l'original (même faute éventuelle)
+                                           * EN: read before the loop, like the original (same possible fault) */
     MTH3D_tdstVector stPosition;
     MTH_tdxReal xBest = AI_C_xMaxSquareDistance;
     MTH_tdxReal xDX, xDY, xDZ, xSqDistance;
@@ -141,7 +152,8 @@ HIE_tdstSuperObject *fn_hGetNearestActorInSectorWithAnyCustombit(HIE_tdstSuperOb
     return hNearest;
 }
 
-/* 0x45320 — perso le plus proche dans le secteur courant du perso, ayant un des bits donnés (156, 157) */
+/* 0x45320 — perso le plus proche dans le secteur courant du perso, ayant un des bits donnés (156, 157)
+ * EN: closest character in the current sector of the character, having one of the given bits (156, 157) */
 tdstNodeInterpret *fn_p_stGetNearestActorInCurrentSector(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                          tdstGetSetParam *p_stParam)
 {
@@ -165,7 +177,9 @@ tdstNodeInterpret *fn_p_stGetNearestActorInCurrentSector(HIE_tdstSuperObject *hS
 }
 
 /* 0x491c0 — centre de la zone de collision (sphère, ou milieu de la première boîte alignée) ; faux pour les
- * autres types d'élément */
+ * autres types d'élément
+ * EN: center of the collision zone (sphere, or middle of the first aligned box); false for the
+ * other element types */
 ubiU8 fn_vGetZoneCenter(void *p_stCollideObject, MTH3D_tdstVector *p_stCenter)
 {
     ubiS16 wType = ((AI_tdstCollideObject *)p_stCollideObject)->d_xListOfElementsTypes[0];
@@ -189,7 +203,8 @@ ubiU8 fn_vGetZoneCenter(void *p_stCollideObject, MTH3D_tdstVector *p_stCenter)
     return 0;
 }
 
-/* Zone de collision d'un type donné du jeu de collision d'un objet physique */
+/* Zone de collision d'un type donné du jeu de collision d'un objet physique
+ * EN: Collision zone of a given type of the collision set of a physical object */
 static void *fn_p_stGetPhysicalZone(void *p_stCollSet, ubiU8 ucZdxType)
 {
     switch (ucZdxType) {
@@ -203,7 +218,10 @@ static void *fn_p_stGetPhysicalZone(void *p_stCollSet, ubiU8 ucZdxType)
 
 /* 0x48ef0 — centre de la première zone active du perso (de type ucZdxType, portant le type uwType) : dans le
  * repère global si ucGlobal, sinon dans le repère du perso (échelle de sa matrice appliquée). À défaut, zones des
- * objets physiques du perso (visibles), centre ramené dans le repère du perso si !ucGlobal. */
+ * objets physiques du perso (visibles), centre ramené dans le repère du perso si !ucGlobal.
+ * EN: center of the first active zone of the character (of type ucZdxType, having type uwType): in the
+ * global frame if ucGlobal, otherwise in the frame of the character (scale of its matrix applied). Failing that,
+ * zones of the character's (visible) physical objects, center brought into the character frame if !ucGlobal. */
 void fn_vInternGetZDxCenter(HIE_tdstSuperObject *hSO, ubiU16 uwType, ubiU8 ucZdxType, ubiU8 ucGlobal,
                             MTH3D_tdstVector *p_stCenter)
 {
@@ -266,7 +284,9 @@ void fn_vInternGetZDxCenter(HIE_tdstSuperObject *hSO, ubiU16 uwType, ubiU8 ucZdx
 }
 
 /* 0x45690 — centre (repère du perso) d'une zone du perso donné portant le type donné : ZDE (227), ZDM (228),
- * ZDR (229), ZDD (230) ; vecteur nul à défaut */
+ * ZDR (229), ZDD (230) ; vecteur nul à défaut
+ * EN: center (character frame) of a zone of the given character having the given type: ZDE (227), ZDM (228),
+ * ZDR (229), ZDD (230); zero vector failing that */
 tdstNodeInterpret *fn_p_stGetZDxCenter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                        tdstGetSetParam *p_stParam)
 {
@@ -294,7 +314,8 @@ tdstNodeInterpret *fn_p_stGetZDxCenter(HIE_tdstSuperObject *hSO, tdstNodeInterpr
     return p_stNode;
 }
 
-/* 0x457e0 — facteur de traction du perso (226 ; octet +0x1c de ses données standard) */
+/* 0x457e0 — facteur de traction du perso (226 ; octet +0x1c de ses données standard)
+ * EN: traction factor of the character (226; byte +0x1c of its standard data) */
 tdstNodeInterpret *fn_p_stTractionFactorFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                  tdstGetSetParam *p_stParam)
 {
@@ -312,7 +333,8 @@ tdstNodeInterpret *fn_p_stTractionFactorFunction(HIE_tdstSuperObject *hSO, tdstN
     return p_stNode;
 }
 
-/* 0x458f0 — événement généré par la cinématique nommée (239), lu puis remis à zéro */
+/* 0x458f0 — événement généré par la cinématique nommée (239), lu puis remis à zéro
+ * EN: event generated by the named cinematic (239), read then reset to zero */
 tdstNodeInterpret *fn_p_stCINEGetGenerateEvent(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                tdstGetSetParam *p_stParam)
 {
@@ -336,7 +358,7 @@ tdstNodeInterpret *fn_p_stCINEGetGenerateEvent(HIE_tdstSuperObject *hSO, tdstNod
     return p_stNode;
 }
 
-/* 0x45a00 — nombre de persos actifs (166) */
+/* 0x45a00 — nombre de persos actifs (166) | EN: number of active characters (166) */
 tdstNodeInterpret *fn_p_stGetNbActivePerso(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                            tdstGetSetParam *p_stParam)
 {
@@ -349,7 +371,9 @@ tdstNodeInterpret *fn_p_stGetNbActivePerso(HIE_tdstSuperObject *hSO, tdstNodeInt
 }
 
 /* 0x45ae0 — repère local du super-objet donné : position (222), -J (223), I (224), K (225) ; vecteur nul sans
- * super-objet */
+ * super-objet
+ * EN: local frame of the given superobject: position (222), -J (223), I (224), K (225); zero vector without a
+ * superobject */
 tdstNodeInterpret *fn_p_stGetSPOCoordinates(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                             tdstGetSetParam *p_stParam)
 {
@@ -365,7 +389,8 @@ tdstNodeInterpret *fn_p_stGetSPOCoordinates(HIE_tdstSuperObject *hSO, tdstNodeIn
     stVector.xY = 0.0f;
     stVector.xZ = 0.0f;
     if (hSPO != NULL) {
-        /* la matrice n'est lue que pour un identifiant reconnu, comme dans l'original */
+        /* la matrice n'est lue que pour un identifiant reconnu, comme dans l'original
+         * EN: the matrix is read only for a recognized identifier, as in the original */
 #define M_LocalMatrix() (p_stMatrix = (MAT_tdstTransformation *)hSPO->hLocalMatrix)
         switch (eFuncId) {
         case 222:
@@ -402,7 +427,8 @@ tdstNodeInterpret *fn_p_stGetSPOCoordinates(HIE_tdstSuperObject *hSO, tdstNodeIn
     return p_stNode;
 }
 
-/* 0x45ea0 — nombre de trames de l'animation courante du perso (218) */
+/* 0x45ea0 — nombre de trames de l'animation courante du perso (218)
+ * EN: number of frames of the current animation of the character (218) */
 tdstNodeInterpret *fn_p_stGetNbFrame(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                      tdstGetSetParam *p_stParam)
 {
@@ -417,7 +443,8 @@ tdstNodeInterpret *fn_p_stGetNbFrame(HIE_tdstSuperObject *hSO, tdstNodeInterpret
     return p_stNode;
 }
 
-/* 0x45fa0 — vitesse de défilement du matériau heurté par soi-même (217), pour les deux valeurs données */
+/* 0x45fa0 — vitesse de défilement du matériau heurté par soi-même (217), pour les deux valeurs données
+ * EN: scroll speed of the material hit by oneself (217), for the two given values */
 tdstNodeInterpret *fn_p_stMTGetScrollSpeed(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                            tdstGetSetParam *p_stParam)
 {
@@ -437,7 +464,8 @@ tdstNodeInterpret *fn_p_stMTGetScrollSpeed(HIE_tdstSuperObject *hSO, tdstNodeInt
     return p_stNode;
 }
 
-/* 0x460e0 — vitesse de défilement du matériau heurté par le perso (216) */
+/* 0x460e0 — vitesse de défilement du matériau heurté par le perso (216)
+ * EN: scroll speed of the material hit by the character (216) */
 tdstNodeInterpret *fn_p_stGetScrollSpeed(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                          tdstGetSetParam *p_stParam)
 {
@@ -457,7 +485,8 @@ tdstNodeInterpret *fn_p_stGetScrollSpeed(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode;
 }
 
-/* 0x46220 — masque de la capacité n (décalage comme slw : 32 à 63 donnent 0) */
+/* 0x46220 — masque de la capacité n (décalage comme slw : 32 à 63 donnent 0)
+ * EN: mask of ability n (shift like slw: 32 to 63 give 0) */
 tdstNodeInterpret *fn_p_stCapabilityFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                              tdstGetSetParam *p_stParam)
 {
@@ -470,7 +499,7 @@ tdstNodeInterpret *fn_p_stCapabilityFunction(HIE_tdstSuperObject *hSO, tdstNodeI
     return p_stNode;
 }
 
-/* 0x462e0 — capacités du perso */
+/* 0x462e0 — capacités du perso | EN: abilities of the character */
 tdstNodeInterpret *fn_p_stPersoCapabilityFunction(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                   tdstGetSetParam *p_stParam)
 {
@@ -485,7 +514,10 @@ tdstNodeInterpret *fn_p_stPersoCapabilityFunction(HIE_tdstSuperObject *hSO, tdst
 
 /* 0x46650 — type du point de passage (argument 2) dans le graphe (argument 1) : m_lTypeOfWP de son nœud (0 si le
  * point n'est pas dans le graphe). Les arguments sont un graphe et un point (variables de l'IA), et non une liste
- * chaînée de types : l'original parcourt les nœuds du graphe (suivant en +0, point en +0x0c, type en +0x10). */
+ * chaînée de types : l'original parcourt les nœuds du graphe (suivant en +0, point en +0x0c, type en +0x10).
+ * EN: type of the waypoint (argument 2) in the graph (argument 1): m_lTypeOfWP of its node (0 if the
+ * point is not in the graph). The arguments are a graph and a point (AI variables), and not a linked
+ * list of types: the original walks the graph nodes (next at +0, point at +0x0c, type at +0x10). */
 tdstNodeInterpret *fn_p_stMiscFuncOnTypeOfWP(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                              tdstGetSetParam *p_stParam)
 {
@@ -509,7 +541,7 @@ tdstNodeInterpret *fn_p_stMiscFuncOnTypeOfWP(HIE_tdstSuperObject *hSO, tdstNodeI
     return p_stNode;
 }
 
-/* 0x475f0 — graphe le plus proche de la position donnée (171) */
+/* 0x475f0 — graphe le plus proche de la position donnée (171) | EN: graph closest to the given position (171) */
 tdstNodeInterpret *fn_p_stGetCloserNetwork(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                            tdstGetSetParam *p_stParam)
 {
@@ -529,7 +561,7 @@ tdstNodeInterpret *fn_p_stGetCloserNetwork(HIE_tdstSuperObject *hSO, tdstNodeInt
     return p_stNode;
 }
 
-/* 0x48e50 — perso exclu de la recherche du plus proche */
+/* 0x48e50 — perso exclu de la recherche du plus proche | EN: character excluded from the closest search */
 void fn_vSetCharacterMaskedForResearch(HIE_tdstSuperObject *hSO)
 {
     AI_g_hCharacterMaskedForResearch = hSO;
@@ -561,7 +593,9 @@ void fn_vInitDistanceAct(void)
 }
 
 /* 0x4a210 — vitesse horizontale du perso (242, 243) : toujours 0 dans cette version, si le perso a un compte
- * rendu de collision */
+ * rendu de collision
+ * EN: horizontal speed of the character (242, 243): always 0 in this version, if the character has a
+ * collision report */
 tdstNodeInterpret *fn_p_stCode4VitesseHorizontaleDuPerso(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                          tdstGetSetParam *p_stParam)
 {
@@ -580,7 +614,7 @@ tdstNodeInterpret *fn_p_stCode4VitesseHorizontaleDuPerso(HIE_tdstSuperObject *hS
     return p_stNode;
 }
 
-/* 0x42c20 — dernier perso heurté par le perso donné (297) */
+/* 0x42c20 — dernier perso heurté par le perso donné (297) | EN: last character hit by the given character (297) */
 tdstNodeInterpret *fn_p_stGetLastCollisionActor(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                 tdstGetSetParam *p_stParam)
 {
@@ -602,7 +636,9 @@ tdstNodeInterpret *fn_p_stGetLastCollisionActor(HIE_tdstSuperObject *hSO, tdstNo
 }
 
 /* 0x42180 — vecteur de rebond (298) : k (V - 2 (V.N) N), V vecteur incident (argument 1), N normale (argument 2),
- * k coefficient (argument 3, réel ou entier converti) ; les arguments sont évalués directement dans le résultat */
+ * k coefficient (argument 3, réel ou entier converti) ; les arguments sont évalués directement dans le résultat
+ * EN: bounce vector (298): k (V - 2 (V.N) N), V incident vector (argument 1), N normal (argument 2),
+ * k coefficient (argument 3, float or converted integer); the arguments are evaluated directly into the result */
 tdstNodeInterpret *fn_p_stComputeRebondVector(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                               tdstGetSetParam *p_stParam)
 {
@@ -631,7 +667,9 @@ tdstNodeInterpret *fn_p_stComputeRebondVector(HIE_tdstSuperObject *hSO, tdstNode
 }
 
 /* 0x4a350 — position de la zone n (n à partir de 1) du perso : ZDM (248), ZDE (249), ZDD (250) ; premier point
- * pour des sphères, coin minimal de la première boîte pour des boîtes alignées ; rien sinon */
+ * pour des sphères, coin minimal de la première boîte pour des boîtes alignées ; rien sinon
+ * EN: position of zone n (n starting at 1) of the character: ZDM (248), ZDE (249), ZDD (250); first point
+ * for spheres, minimum corner of the first box for aligned boxes; nothing otherwise */
 tdstNodeInterpret *fn_p_stCode4LitPositionZDx(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                               tdstGetSetParam *p_stParam)
 {
@@ -673,7 +711,8 @@ tdstNodeInterpret *fn_p_stCode4LitPositionZDx(HIE_tdstSuperObject *hSO, tdstNode
     return p_stNode;
 }
 
-/* ---- Recherche du perso le plus proche selon un critère (154 à 170) ---- */
+/* ---- Recherche du perso le plus proche selon un critère (154 à 170) ----
+ * EN: ---- Search for the closest character according to a criterion (154 to 170) ---- */
 
 #include "../platform/r3_port.h"
 
@@ -693,7 +732,8 @@ void MAT_fn_vSetRotationVectors(MAT_tdstTransformation *p_stT, MTH3D_tdstVector 
                                 MTH3D_tdstVector *p_stK);
 void MAT_fn_vInvertRotation(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stSrc);
 
-#define AI_C_eFuncClosestFirst 154            /* identifiants traités : 154 à 170 (sauf 156, 157 et 166) */
+#define AI_C_eFuncClosestFirst 154            /* identifiants traités : 154 à 170 (sauf 156, 157 et 166)
+                                               * EN: identifiers handled: 154 to 170 (except 156, 157 and 166) */
 #define AI_C_lClosestNbFuncs 17
 #define AI_C_xClosestInitBest 3.4028220466166163e+38f
 #define AI_C_xClosestInitBest2 -1.7014110233083082e+38f
@@ -701,13 +741,18 @@ void MAT_fn_vInvertRotation(MAT_tdstTransformation *p_stDst, MAT_tdstTransformat
 #define AI_C_xDegToRad 0.01745329238474369f
 #define AI_C_xSightAlignedLimit 0.0020000000949949026f
 
-/* Catégories d'identifiants (d'après la table de sauts de l'original ; noms supposés) */
+/* Catégories d'identifiants (d'après la table de sauts de l'original ; noms supposés)
+ * EN: Identifier categories (according to the original's jump table; names assumed) */
 enum {
-    AI_C_eClosestError,                       /* 156, 157, 166 : erreur 39 */
-    AI_C_eClosestFromPosition,                /* 154, 155 : depuis la position du perso */
-    AI_C_eClosestFromSight,                   /* 158, 159, 162, 163 : position et direction de visée */
-    AI_C_eClosestFamilyFromSight,             /* 160, 161, 164, 165 : idem, liste de familles en argument */
-    AI_C_eClosestInCone                       /* 167 à 170 : dans un repère orienté (cône pour 169, 170) */
+    AI_C_eClosestError,                       /* 156, 157, 166 : erreur 39 | EN: 156, 157, 166: error 39 */
+    AI_C_eClosestFromPosition,                /* 154, 155 : depuis la position du perso
+                                               * EN: 154, 155: from the position of the character */
+    AI_C_eClosestFromSight,                   /* 158, 159, 162, 163 : position et direction de visée
+                                               * EN: 158, 159, 162, 163: position and aiming direction */
+    AI_C_eClosestFamilyFromSight,             /* 160, 161, 164, 165 : idem, liste de familles en argument
+                                               * EN: 160, 161, 164, 165: same, family list as argument */
+    AI_C_eClosestInCone                       /* 167 à 170 : dans un repère orienté (cône pour 169, 170)
+                                               * EN: 167 to 170: in an oriented frame (cone for 169, 170) */
 };
 static const ubiU8 AI_g_a_ucClosestCategory[AI_C_lClosestNbFuncs] = {
     AI_C_eClosestFromPosition, AI_C_eClosestFromPosition, AI_C_eClosestError, AI_C_eClosestError,
@@ -716,7 +761,7 @@ static const ubiU8 AI_g_a_ucClosestCategory[AI_C_lClosestNbFuncs] = {
     AI_C_eClosestError, AI_C_eClosestInCone, AI_C_eClosestInCone, AI_C_eClosestInCone, AI_C_eClosestInCone
 };
 
-/* Argument réel (un entier est converti) */
+/* Argument réel (un entier est converti) | EN: Float argument (an integer is converted) */
 static MTH_tdxReal fn_xParamToReal(tdstGetSetParam *p_stParam)
 {
     if (p_stParam->eType == AI_C_eGetSetTypeReal)
@@ -724,7 +769,7 @@ static MTH_tdxReal fn_xParamToReal(tdstGetSetParam *p_stParam)
     return (MTH_tdxReal)p_stParam->uParam.lValue;
 }
 
-/* Argument entier (un réel est tronqué) */
+/* Argument entier (un réel est tronqué) | EN: Integer argument (a float is truncated) */
 static ubiS32 fn_lParamToLong(tdstGetSetParam *p_stParam)
 {
     if (p_stParam->eType == AI_C_eGetSetTypeReal)
@@ -738,7 +783,9 @@ static ubiU8 fn_bIsNullBits(const MTH_tdxReal *p_xValue)
 }
 
 /* Repère orienté selon la direction : J = -direction normée ; I et K recalculés par produits vectoriels
- * (K = I ^ J d'abord si J est presque l'ancien K, sinon I = J ^ K d'abord) */
+ * (K = I ^ J d'abord si J est presque l'ancien K, sinon I = J ^ K d'abord)
+ * EN: Frame oriented along the direction: J = -normalized direction; I and K recomputed by cross products
+ * (K = I ^ J first if J is almost the old K, otherwise I = J ^ K first) */
 static void fn_vOrientMatrix(MAT_tdstTransformation *p_stMatrix, MTH3D_tdstVector *p_stDir)
 {
     MTH3D_tdstVector stI, stJ, stK;
@@ -782,7 +829,11 @@ static void fn_vOrientMatrix(MAT_tdstTransformation *p_stMatrix, MTH3D_tdstVecto
 /* 0x48110 — perso le plus proche selon un critère (154 à 170) : recherche dans le secteur courant du perso puis
  * dans ses voisins graphiques, par fn_hGetClosestPersoInSector ; rend l'objet moteur trouvé (ou 0). Premier
  * argument : paramètre entier du critère ; selon l'identifiant, position décalée (162 à 165), liste de familles
- * (160, 161, 164, 165), ou trois bornes, une direction et deux angles de cône (167 à 170) */
+ * (160, 161, 164, 165), ou trois bornes, une direction et deux angles de cône (167 à 170)
+ * EN: closest character according to a criterion (154 to 170): search in the current sector of the character then
+ * in its graphic neighbors, through fn_hGetClosestPersoInSector; returns the engine object found (or 0). First
+ * argument: integer parameter of the criterion; according to the identifier, offset position (162 to 165), family
+ * list (160, 161, 164, 165), or three bounds, a direction and two cone angles (167 to 170) */
 tdstNodeInterpret *fn_p_stCode4PersoLePlusProche(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                  tdstGetSetParam *p_stParam)
 {
@@ -796,7 +847,9 @@ tdstNodeInterpret *fn_p_stCode4PersoLePlusProche(HIE_tdstSuperObject *hSO, tdstN
     void *p_stFamilyList = NULL;
     ubiU32 ulParam;
     /* position, visée et repère inverse : selon l'identifiant, certains restent non initialisés dans
-     * l'original (et sont passés quand même) : à zéro comme la pile du banc */
+     * l'original (et sont passés quand même) : à zéro comme la pile du banc
+     * EN: position, aim and inverse frame: according to the identifier, some remain uninitialized in
+     * the original (and are passed anyway): zeroed like the test bench stack */
     MTH3D_tdstVector stPosition = {0}, stSight = {0}, stDir, stOffset;
     MAT_tdstTransformation stInvRotation = {0}, stMatrix;
     MAT_tdstTransformation *p_stMatrix;
@@ -818,7 +871,7 @@ tdstNodeInterpret *fn_p_stCode4PersoLePlusProche(HIE_tdstSuperObject *hSO, tdstN
     case AI_C_eClosestFamilyFromSight:
         p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
         p_stFamilyList = stParam.uParam.pValue;
-        /* puis comme ci-dessous */
+        /* puis comme ci-dessous | EN: then as below */
     case AI_C_eClosestFromSight:
         p_stMatrix = M_GlobalMatrix(hPerso);
         R3_CopyWord(&stPosition.xX, &p_stMatrix->stTransformMatrix.stCol_3.xX);
@@ -826,7 +879,8 @@ tdstNodeInterpret *fn_p_stCode4PersoLePlusProche(HIE_tdstSuperObject *hSO, tdstN
         R3_CopyWord(&stPosition.xZ, &p_stMatrix->stTransformMatrix.stCol_3.xZ);
         MAT_fn_vGetRotationVectorBaseJ(p_stMatrix, &stSight);
         if (eFuncId == 164 || eFuncId == 165 || eFuncId == 162 || eFuncId == 163) {
-            /* position décalée d'un vecteur exprimé dans le repère du perso */
+            /* position décalée d'un vecteur exprimé dans le repère du perso
+             * EN: position offset by a vector expressed in the frame of the character */
             p_stNode = fn_p_stEvalTree(hSO, p_stNode, &stParam);
             stOffset.xX = stParam.uParam.stVector.xX;
             stOffset.xY = stParam.uParam.stVector.xY;
@@ -864,7 +918,7 @@ tdstNodeInterpret *fn_p_stCode4PersoLePlusProche(HIE_tdstSuperObject *hSO, tdstN
         fn_vOnAIErm_M_UpdateLastError(AI_C_uwErrorUnknownFunctionId, NULL);
         return p_stNode;
     }
-    /* secteur courant, puis ses voisins graphiques */
+    /* secteur courant, puis ses voisins graphiques | EN: current sector, then its graphic neighbors */
     hSector = fn_h_SectInfoGetCurrentSector(M_hEngineObject(hPerso)->h_SectInfo);
     hBest = fn_hGetClosestPersoInSector(NULL, &xBestValue, &xBestValue2, hPerso, &stPosition, &stSight,
                                         &stInvRotation, hSector, ulParam, xA, xB, xC, uwUseCone, xCosA, xCosB,

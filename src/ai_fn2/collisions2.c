@@ -1,32 +1,41 @@
 /*
  * collisions2.c — fonctions de l'IA sur le compte rendu de collision de la mécanique d'un perso : points de
  * contact, taux, matériaux de collision touchés (identifiants, direction, coefficient, type pour l'IA).
+ * EN: collisions2.c — AI functions on the collision report of a character's mechanics: contact points, rates,
+ * touched collision materials (identifiers, direction, coefficient, type for the AI).
  */
 #include "ai_fn2.h"
 #include "../gmt/gmt.h"
 
-#define AI_C_eFuncObstacleContact 275         /* point de contact de l'obstacle */
-#define AI_C_eFuncContactOfType 276           /* point de contact d'un type d'obstacle (argument 1) */
-#define AI_C_eFuncGroundContactIfBit2 277     /* point de contact du sol si son matériau a l'identifiant 2 */
+#define AI_C_eFuncObstacleContact 275         /* point de contact de l'obstacle | EN: contact point of the obstacle */
+#define AI_C_eFuncContactOfType 276           /* point de contact d'un type d'obstacle (argument 1)
+                                               * EN: contact point of an obstacle type (argument 1) */
+#define AI_C_eFuncGroundContactIfBit2 277     /* point de contact du sol si son matériau a l'identifiant 2
+                                               * EN: contact point of the ground if its material has identifier 2 */
 #define AI_C_eFuncObstacleRate 278
 #define AI_C_eFuncRateOfType 279
-#define AI_C_eFuncTouchedMaterials 280        /* identifiants réunis des matériaux des surfaces touchées */
+#define AI_C_eFuncTouchedMaterials 280        /* identifiants réunis des matériaux des surfaces touchées
+                                               * EN: combined identifiers of the materials of the touched surfaces */
 #define AI_C_eFuncMaterialOfType 281
 #define AI_C_eFuncObstacleMaterialDirection 282
 #define AI_C_eFuncObstacleMaterialCoeff 283
 #define AI_C_eFuncObstacleMaterialAiType 284
-#define AI_C_lNoObstacleType 0xFFFF           /* type pendant une transition : aucun */
+#define AI_C_lNoObstacleType 0xFFFF           /* type pendant une transition : aucun
+                                               * EN: type during a transition: none */
 #define AI_C_uwCollideIdentifierBit2 2
-#define AI_C_ulSurfaceGround 0x00000001u      /* bits de m_ulCurrSurfaceState (noms supposés) */
+#define AI_C_ulSurfaceGround 0x00000001u      /* bits de m_ulCurrSurfaceState (noms supposés)
+                                               * EN: bits of m_ulCurrSurfaceState (assumed names) */
 #define AI_C_ulSurfaceWall 0x00000004u
 #define AI_C_ulSurfaceCeiling 0x00000010u
 #define AI_C_ulSurfaceWater 0x00000040u
 #define AI_C_ulSurfaceCharacter 0x00010000u
-#define AI_C_uwErmBadFunctionId 39            /* erreur de l'IA : identifiant de fonction inattendu (supposé) */
+#define AI_C_uwErmBadFunctionId 39            /* erreur de l'IA : identifiant de fonction inattendu (supposé)
+                                               * EN: AI error: unexpected function identifier (assumed) */
 
 ubiU8 fn_bIsTransitionInProgress(void);
 
-/* Obstacle du compte rendu par type (0 obstacle, 1 sol, 2 mur, 3 perso, 4 eau, 5 plafond), NULL sinon */
+/* Obstacle du compte rendu par type (0 obstacle, 1 sol, 2 mur, 3 perso, 4 eau, 5 plafond), NULL sinon
+ * EN: Obstacle of the report by type (0 obstacle, 1 ground, 2 wall, 3 character, 4 water, 5 ceiling), else NULL */
 static DNM_tdstObstacle *AI_fn_p_stObstacleOfType(DNM_tdstReport *p_stReport, ubiS32 lType)
 {
     switch (lType) {
@@ -47,13 +56,14 @@ static DNM_tdstObstacle *AI_fn_p_stObstacleOfType(DNM_tdstReport *p_stReport, ub
     }
 }
 
-/* Matériau de collision valide (ni nul, ni invalide) */
+/* Matériau de collision valide (ni nul, ni invalide) | EN: Valid collision material (neither null nor invalid) */
 static inline ubiS32 AI_fn_bIsCollideMaterial(GMT_tdstCollideMaterial *hCollideMat)
 {
     return hCollideMat != NULL && hCollideMat != GMT_C_InvalidCollideMaterial;
 }
 
-/* Identifiant du matériau de collision touché par l'obstacle (0 sans matériau valide) */
+/* Identifiant du matériau de collision touché par l'obstacle (0 sans matériau valide)
+ * EN: Identifier of the collision material touched by the obstacle (0 without a valid material) */
 static ubiU32 AI_fn_ulObstacleMaterialId(DNM_tdstObstacle *p_stObstacle)
 {
     GMT_tdstGameMaterial *hGameMat;
@@ -78,7 +88,8 @@ static inline void AI_fn_vSetVectorWords(tdstGetSetParam *p_stParam, const MTH3D
     p_stParam->eType = AI_C_eGetSetTypeVector;
 }
 
-/* Type d'obstacle de l'argument (aucun pendant une transition) */
+/* Type d'obstacle de l'argument (aucun pendant une transition)
+ * EN: Obstacle type of the argument (none during a transition) */
 static ubiS32 AI_fn_lObstacleTypeArg(tdstGetSetParam *p_stParam)
 {
     ubiS32 lType = p_stParam->uParam.lValue;
@@ -88,12 +99,14 @@ static ubiS32 AI_fn_lObstacleTypeArg(tdstGetSetParam *p_stParam)
     return lType;
 }
 
-/* 0x42d40 — fonctions 275 à 284 sur le compte rendu de collision du perso de l'ultra-opérateur */
+/* 0x42d40 — fonctions 275 à 284 sur le compte rendu de collision du perso de l'ultra-opérateur
+ * EN: functions 275 to 284 on the collision report of the ultra-operator's character */
 tdstNodeInterpret *fn_p_stGetCollidePoint(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                           tdstGetSetParam *p_stParam)
 {
     ubiS32 eFuncId = p_stNode[-1].lParam;
-    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso) */
+    HIE_tdstSuperObject *hPerso = NULL;   /* non initialisé dans l'original (voir AI_fn_hGetProcedurePerso)
+                                           * EN: uninitialized in the original (see AI_fn_hGetProcedurePerso) */
     DNM_tdstReport *p_stReport;
     DNM_tdstObstacle *p_stObstacle;
     GMT_tdstCollideMaterial *hCollideMat;

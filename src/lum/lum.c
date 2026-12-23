@@ -1,27 +1,35 @@
 /*
  * lum.c — module LUM (lumières ponctuelles des particules AGO, supposé) : extinction de la plus proche.
  * Globales : src/lum/globals.tsv (celles d'AGO : src/ago/globals.tsv).
+ * EN: lum.c — LUM module (point lights of the AGO particles, assumed): switching off the closest one.
+ * Globals: src/lum/globals.tsv (AGO's: src/ago/globals.tsv).
  */
 #include "../platform/r3_base.h"
 #include "../mth/mth.h"
 
-#define LUM_C_lMaxLights 150                     /* aussi l'index rendu quand aucune lumière n'est active */
-#define LUM_C_xNoDistance 1000000000.0f          /* distance (au carré) de départ de la recherche */
+#define LUM_C_lMaxLights 150                     /* aussi l'index rendu quand aucune lumière n'est active
+                                                  * EN: also the index returned when no light is active */
+#define LUM_C_xNoDistance 1000000000.0f          /* distance (au carré) de départ de la recherche
+                                                  * EN: starting (squared) distance of the search */
 
-/* Lumière : position (16 octets, la quatrième composante n'est pas lue) */
+/* Lumière : position (16 octets, la quatrième composante n'est pas lue)
+ * EN: Light: position (16 bytes, the fourth component is not read) */
 typedef struct LUM_tdstLightPosition {
     MTH3D_tdstVector stPosition;                 /* +0x00 */
     MTH_tdxReal xUnused;                         /* +0x0c */
 } LUM_tdstLightPosition;
 
-extern ubiU32 AGO_g_ulUnknown21600;              /* nombre de lumières */
-extern ubiU32 AGO_g_ulUnknown21604;              /* nombre de lumières actives */
-extern MTH_tdxReal AGO_g_xUnknown215fc;          /* distance (au carré) d'extinction */
+extern ubiU32 AGO_g_ulUnknown21600;              /* nombre de lumières | EN: number of lights */
+extern ubiU32 AGO_g_ulUnknown21604;              /* nombre de lumières actives | EN: number of active lights */
+extern MTH_tdxReal AGO_g_xUnknown215fc;          /* distance (au carré) d'extinction
+                                                  * EN: (squared) switch-off distance */
 extern ubiS8 LUM_g_a_cLightActive[];
 extern LUM_tdstLightPosition LUM_g_a_stLightPositions[];
 
 /* 0xada0 : éteint la lumière active la plus proche du point si elle est à moins de la distance d'extinction
- * (au carré) ; rend le nombre de lumières actives */
+ * (au carré) ; rend le nombre de lumières actives
+ * EN: switches off the active light closest to the point if it is within the switch-off distance
+ * (squared); returns the number of active lights */
 ubiU32 LUM_TestPosition(MTH_tdxReal *p_xPoint)
 {
     MTH_tdxReal xMinDist = LUM_C_xNoDistance;

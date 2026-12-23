@@ -1,15 +1,17 @@
 /*
  * toby.c — « Toby » : rubans de segments 3D tracés par les scripts (5 rubans, un matériau commun).
+ * EN: toby.c — "Toby": ribbons of 3D segments drawn by the scripts (5 ribbons, one common material).
  */
 #include "ai_fn1.h"
 
 #define AI_C_ucTobyMemoryChannel 1
 
-extern AI_tdstToby *AI_g_a_stToby;        /* tableau de AI_C_ulNbToby rubans, alloué au premier usage */
+extern AI_tdstToby *AI_g_a_stToby;        /* tableau de AI_C_ulNbToby rubans, alloué au premier usage
+                                           * EN: array of AI_C_ulNbToby ribbons, allocated on first use */
 extern void *AI_g_hTobyMaterial;
 extern ubiU8 AI_g_bTobyAllocated;
 
-/* Remet un ruban à vide (sans libérer ses segments) */
+/* Remet un ruban à vide (sans libérer ses segments) | EN: Resets a ribbon to empty (without freeing its segments) */
 static void fn_vResetToby(ubiU32 ulToby, MTH_tdxReal xTransparency)
 {
     AI_g_a_stToby[ulToby].ulNbAllocated = 0;
@@ -18,7 +20,8 @@ static void fn_vResetToby(ubiU32 ulToby, MTH_tdxReal xTransparency)
     AI_g_a_stToby[ulToby].d_stSegments = NULL;
 }
 
-/* 0x318f0 — ajoute le segment [A, B] au ruban s'il reste de la place */
+/* 0x318f0 — ajoute le segment [A, B] au ruban s'il reste de la place
+ * EN: adds segment [A, B] to the ribbon if there is room left */
 void Toby_AddSegment(ubiU32 ulToby, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB)
 {
     AI_tdstToby *p_stToby = &AI_g_a_stToby[ulToby];
@@ -39,7 +42,8 @@ void Toby_AddSegment(ubiU32 ulToby, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p
     p_stSegment->stB.xW = 1.0f;
 }
 
-/* 0x319c0 — (ré)alloue ulNbSegments segments au ruban ; crée le tableau des rubans au premier appel */
+/* 0x319c0 — (ré)alloue ulNbSegments segments au ruban ; crée le tableau des rubans au premier appel
+ * EN: (re)allocates ulNbSegments segments to the ribbon; creates the ribbon array on the first call */
 void Toby_Allocate(ubiU32 ulToby, ubiU32 ulNbSegments)
 {
     ubiU32 i;
@@ -62,7 +66,8 @@ void Toby_Allocate(ubiU32 ulToby, ubiU32 ulNbSegments)
     AI_g_a_stToby[ulToby].xTransparency = 1.0f;
 }
 
-/* 0x31b90 — transparence du ruban, ramenée dans [0, 1] (un NaN est gardé) */
+/* 0x31b90 — transparence du ruban, ramenée dans [0, 1] (un NaN est gardé)
+ * EN: transparency of the ribbon, brought into [0, 1] (a NaN is kept) */
 void Toby_SetTransparency(ubiU32 ulToby, MTH_tdxReal xTransparency)
 {
     if (xTransparency < 0.0f)
@@ -72,14 +77,14 @@ void Toby_SetTransparency(ubiU32 ulToby, MTH_tdxReal xTransparency)
     AI_g_a_stToby[ulToby].xTransparency = xTransparency;
 }
 
-/* 0x31c00 — matériau commun à tous les rubans (ulToby ignoré) */
+/* 0x31c00 — matériau commun à tous les rubans (ulToby ignoré) | EN: material common to all ribbons (ulToby ignored) */
 void Toby_SetMaterial(ubiU32 ulToby, void *hMaterial)
 {
     (void)ulToby;
     AI_g_hTobyMaterial = hMaterial;
 }
 
-/* 0x31c50 — libère les segments du ruban */
+/* 0x31c50 — libère les segments du ruban | EN: frees the segments of the ribbon */
 void Toby_Destroy(ubiU32 ulToby)
 {
     if (AI_g_a_stToby[ulToby].d_stSegments == NULL)
@@ -88,7 +93,7 @@ void Toby_Destroy(ubiU32 ulToby)
     fn_vResetToby(ulToby, 0.0f);
 }
 
-/* 0x31d10 — libère tous les rubans et leur tableau */
+/* 0x31d10 — libère tous les rubans et leur tableau | EN: frees all ribbons and their array */
 void Toby_DestroyAll(void)
 {
     ubiU32 i;

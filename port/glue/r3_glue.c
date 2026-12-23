@@ -9,6 +9,17 @@
  *   3. fn_b_WinMain_CreateEngineView : périphérique d'affichage et fenêtre de rendu ;
  *   4. fn_v_EngMain_MainLoop, jusqu'à la sortie.
  * À FAIRE : comparer cet ordre avec le code C++ du portage Mac (CMacGame::Run), non décompilé.
+ *
+ * EN: port/glue/r3_glue.c — game-side glue: compiled with the game headers (src/, R3_NATIVE), it does what the C++
+ * layer of the Mac port (CMacGame) did around the engine: startup, window, EngMain_g_stMainInfo structure,
+ * focus and closing. It only calls the host through its interface (port/host/r3_host.h).
+ *
+ * Startup (order of the game's entry points, src/main/main.c):
+ *   1. host window, drawing semaphore, fields of EngMain_g_stMainInfo;
+ *   2. fn_v_EngMain_GlobalInitBeforeCreateFrame: modules, current directory, engine;
+ *   3. fn_b_WinMain_CreateEngineView: display device and render window;
+ *   4. fn_v_EngMain_MainLoop, until exit.
+ * TODO: compare this order with the C++ code of the Mac port (CMacGame::Run), not decompiled.
  */
 #include "../../src/main/main.h"
 #include "../../src/gam/gam_engine_struct.h"
@@ -29,7 +40,11 @@ void fn_v_EngMain_MainLoop(void);
 /* Mise au point (R3_LEVEL=<niveau>) : chargement direct d'un niveau. La ligne de commande « -level: » est sans effet
  * en natif (le portage Mac ne la remplit pas) ; ici, une fois le premier niveau (menumap) lancé depuis 200 trames,
  * le changement de niveau est demandé comme le ferait un script (GAM_fn_vAskToChangeLevel), une seule fois.
- * Appelé avant chaque trame (pompage des messages, fn_v_EngMain_MainLoop) : hors de la trame du moteur. */
+ * Appelé avant chaque trame (pompage des messages, fn_v_EngMain_MainLoop) : hors de la trame du moteur.
+ * EN: Debugging (R3_LEVEL=<level>): direct loading of a level. The "-level:" command line has no effect in native
+ * (the Mac port does not fill it in); here, once the first level (menumap) has been running for 200 frames, the
+ * level change is requested as a script would (GAM_fn_vAskToChangeLevel), only once. Called before each frame
+ * (message pumping, fn_v_EngMain_MainLoop): outside the engine frame. */
 #define R3GLUE_C_ucEngineModePlaying 9
 #define R3GLUE_C_ulLevelTrame 200
 char *getenv(const char *szName);
@@ -62,7 +77,11 @@ static void r3glue_vDebugLevel(void)
 /* Mise au point (R3_VIDEO_NOW=<film>, R3_VIDEO_NOW_TRAME=<n>, 600 par défaut) : en partie, à la trame n, fait ce
  * que fait la procédure d'IA « VideoNextAfterLevel » (ai_fn2/proc_divers2.c) puis demande de recharger le niveau en
  * cours : le film passe à la sortie du niveau (VID_fn_vPlayVideoIfAskedAfterLevel), seul chemin des films en jeu
- * (« VideoPlayNow » est vide dans cette version). Vérifie la lecture pendant que le son du jeu tourne. Une fois. */
+ * (« VideoPlayNow » est vide dans cette version). Vérifie la lecture pendant que le son du jeu tourne. Une fois.
+ * EN: Debugging (R3_VIDEO_NOW=<movie>, R3_VIDEO_NOW_TRAME=<n>, 600 by default): in game, at frame n, does what the
+ * AI procedure "VideoNextAfterLevel" (ai_fn2/proc_divers2.c) does, then asks to reload the current level: the
+ * movie plays when leaving the level (VID_fn_vPlayVideoIfAskedAfterLevel), the only path of in-game movies
+ * ("VideoPlayNow" is empty in this version). Checks playback while the game sound is running. Once. */
 extern VID_tdstVideoList VID_g_stVideoList;
 int atoi(const char *sz);
 static void r3glue_vDebugVideoNow(void)
@@ -89,7 +108,9 @@ static void r3glue_vDebugVideoNow(void)
     bDone = 1;
     for (i = 0; i < VID_g_stVideoList.ulNbVideos && stricmp(VID_g_stVideoList.d_stVideos[i].szName, szEnv); i++)
         ;
-    if (i == VID_g_stVideoList.ulNbVideos) {   /* nom inconnu : VID_fn_vNextVideoToPlay garderait l'ancien choix */
+    if (i == VID_g_stVideoList.ulNbVideos) {   /* nom inconnu : VID_fn_vNextVideoToPlay garderait l'ancien choix
+                                                * EN: unknown name: VID_fn_vNextVideoToPlay would keep the previous
+                                                * choice */
         printf("[R3_VIDEO_NOW] %s inconnu ; films de la liste :", szEnv);
         for (i = 0; i < VID_g_stVideoList.ulNbVideos; i++)
             printf(" %s", VID_g_stVideoList.d_stVideos[i].szName);
@@ -103,7 +124,8 @@ static void r3glue_vDebugVideoNow(void)
     GAM_fn_vAskToChangeLevel(GAM_g_stEngineStructure.szLevelName, 0);
 }
 
-/* Appelée par PeekMessageA après chaque pompage des événements de l'hôte */
+/* Appelée par PeekMessageA après chaque pompage des événements de l'hôte
+ * EN: Called by PeekMessageA after each pumping of the host events */
 void R3GLUE_vTraceCamera(void);
 void R3GLUE_vTracePos(void);
 void R3GLUE_vDebugHud(void);
@@ -121,7 +143,8 @@ ubiS32 WinMain(void *hInstance, void *hPrevInstance, char *szCmdLine, ubiS32 lCm
 int R3_bIniOverride(const char *szSpec);      /* port/win32_config.c */
 void R3_vIniCreateDefaults(void);
 
-/* --help (ou -h) : aide du portage, écrite avant toute initialisation ; le jeu ne démarre pas */
+/* --help (ou -h) : aide du portage, écrite avant toute initialisation ; le jeu ne démarre pas
+ * EN: --help (or -h): port help, written before any initialization; the game does not start */
 static const char r3glue_c_szHelp[] =
     "Rayman 3 - portage natif (décompilation fonctionnelle de la version Mac 1.0.2)\n"
     "\n"
@@ -193,7 +216,10 @@ static const char r3glue_c_szHelp[] =
 
 /* Point d'entrée natif : ce que faisait CMacGame avant d'appeler WinMain (le vrai démarrage du jeu, src/main/
  * main_v16.c : fenêtre, sémaphore de dessin, initialisations, Direct3D, boucle principale, libérations). La ligne
- * de commande reprend les arguments (ex. « -level:<niveau> »). */
+ * de commande reprend les arguments (ex. « -level:<niveau> »).
+ * EN: Native entry point: what CMacGame did before calling WinMain (the game's real startup, src/main/
+ * main_v16.c: window, drawing semaphore, initializations, Direct3D, main loop, releases). The command line
+ * carries over the arguments (e.g. "-level:<level>"). */
 static ubiU8 r3glue_ucInstance;
 
 int main(int argc, char **argv)
@@ -203,7 +229,8 @@ int main(int argc, char **argv)
     R3_size_t n = 0;
     int i;
 
-    /* sortie par ligne : le journal reste lisible même si le processus est arrêté de force (tools/native/run.sh) */
+    /* sortie par ligne : le journal reste lisible même si le processus est arrêté de force (tools/native/run.sh)
+     * EN: line-buffered output: the log stays readable even if the process is killed (tools/native/run.sh) */
     for (i = 1; i < argc; i++)
         if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
             printf("%s", r3glue_c_szHelp);
@@ -213,7 +240,8 @@ int main(int argc, char **argv)
     R3SYS_InstallExitTrace();
     for (i = 1; i < argc && n + 2 < sizeof szCmdLine; i++) {
         R3_size_t k;
-        /* --set Clé=Valeur ou --set=Clé=Valeur : réglage du portage remplacé pour ce lancement */
+        /* --set Clé=Valeur ou --set=Clé=Valeur : réglage du portage remplacé pour ce lancement
+         * EN: --set Key=Value or --set=Key=Value: port setting overridden for this launch */
         if (strcmp(argv[i], "--set") == 0 || strncmp(argv[i], "--set=", 6) == 0) {
             const char *szSpec = argv[i][5] == '=' ? argv[i] + 6 : (i + 1 < argc ? argv[++i] : "");
             if (!R3_bIniOverride(szSpec)) {
@@ -230,27 +258,35 @@ int main(int argc, char **argv)
         strcpy(szCmdLine + n, argv[i]);
         n += k;
     }
-    R3_vIniCreateDefaults();                   /* après la ligne de commande : une erreur ne crée rien */
-    /* réveils à l'heure pour le fil du jeu (limiteurs FrameRateLimit et MaxFPS) ; R3_NO_FRAME_PACING=1 : sans */
+    R3_vIniCreateDefaults();                   /* après la ligne de commande : une erreur ne crée rien
+                                                * EN: after the command line: an error creates nothing */
+    /* réveils à l'heure pour le fil du jeu (limiteurs FrameRateLimit et MaxFPS) ; R3_NO_FRAME_PACING=1 : sans
+     * EN: on-time wakeups for the game thread (FrameRateLimit and MaxFPS limiters); R3_NO_FRAME_PACING=1: without */
     if (getenv("R3_NO_FRAME_PACING") == NULL && !R3SYS_ThreadSetFramePacing(1000000u / 60u))
         printf("[cadence] politique de réveil précis non appliquée\n");
     if (!R3HOST_Init())
         return 1;
-    lResult = WinMain(&r3glue_ucInstance, NULL, szCmdLine, 1);   /* HINSTANCE : poignée quelconque non nulle */
+    lResult = WinMain(&r3glue_ucInstance, NULL, szCmdLine, 1);   /* HINSTANCE : poignée quelconque non nulle
+                                                                  * EN: HINSTANCE: any non-null handle */
     R3HOST_Quit();
     return (int)lResult;
 }
 
 /* 0x1997a0 — DEMO_fn_vReadAndTreatAllExtendedFlag : lecture des drapeaux étendus d'une démo enregistrée. Code mort
  * dans la version Mac (aucun dossier Demos, docs/couverture_captures.md) ; non décompilé (assembleur nettoyé :
- * bloc-notes de la vague 12). En natif, rien. */
+ * bloc-notes de la vague 12). En natif, rien.
+ * EN: DEMO_fn_vReadAndTreatAllExtendedFlag: reading the extended flags of a recorded demo. Dead code in the Mac
+ * version (no Demos directory, docs/couverture_captures.md); not decompiled (cleaned assembly: scratchpad of
+ * wave 12). In native, nothing. */
 void DEMO_fn_vReadAndTreatAllExtendedFlag(ubiU16 uwFlags)
 {
     (void)uwFlags;
 }
 
 /* Profileur (port/r3_prof.c) : blocs du gestionnaire de mémoire du jeu (Mmg), taille réservée et plus haut utilisé
- * (p_cMaxMem, tenu par l'allocateur du jeu) ; module HMU : fixe, niveau, transitions, binaire */
+ * (p_cMaxMem, tenu par l'allocateur du jeu) ; module HMU : fixe, niveau, transitions, binaire
+ * EN: Profiler (port/r3_prof.c): blocks of the game's memory manager (Mmg), reserved size and high-water mark
+ * (p_cMaxMem, kept by the game's allocator); HMU module: fix, level, transitions, binary */
 extern tdstBlockInfoPriv *MMG_g_a_p_stBlockInfoPriv[];
 extern ubiU8 Mmg_g_a_ucNbBlocksOfModule[];
 extern ubiU8 HMU_g_ucModuleId;
@@ -282,13 +318,19 @@ void R3GLUE_vMmgReport(FILE *f)
 
 /* Mise au point (R3_DUMP_CONTROLS=1) : commandes redéfinissables du jeu (nom, action du clavier et de la manette,
  * valeurs courantes : codes DIK et numéros de bouton), écrites une fois à l'image 200, menu chargé. Sert à choisir
- * les touches et boutons que donne un hôte sans clavier (PS Vita). */
+ * les touches et boutons que donne un hôte sans clavier (PS Vita).
+ * EN: Debugging (R3_DUMP_CONTROLS=1): the game's remappable controls (name, keyboard and gamepad action, current
+ * values: DIK codes and button numbers), written once at frame 200, menu loaded. Used to choose the keys and
+ * buttons given by a host without a keyboard (PS Vita). */
 #include "../../src/m2d/m2d_pages.h"
 #include "../../src/ipt/ipt.h"
 
 /* Mise au point (R3_DUMP_IPT=1, image 200) : actions d'entrée du jeu et suite brute de leurs mots-clés (code, puis
  * paramètres). Codes de IPT_g_a_fnKeyWordValid : 16 JoystickAxeValue, 17 JoystickAngularValue, 18 TrueNorm,
- * 19 CorrectedNorm, 28 MouseAxeValue, 29 MouseAxePosition ; axes de manette : 4 + numéro d'axe. */
+ * 19 CorrectedNorm, 28 MouseAxeValue, 29 MouseAxePosition ; axes de manette : 4 + numéro d'axe.
+ * EN: Debugging (R3_DUMP_IPT=1, frame 200): the game's input actions and the raw sequence of their keywords (code,
+ * then parameters). Codes of IPT_g_a_fnKeyWordValid: 16 JoystickAxeValue, 17 JoystickAngularValue, 18 TrueNorm,
+ * 19 CorrectedNorm, 28 MouseAxeValue, 29 MouseAxePosition; gamepad axes: 4 + axis number. */
 static void r3g_vDumpIpt(void)
 {
     for (ubiU32 i = 0; i < IPT_g_stInput.ulNumberOfEntryElement; i++) {
@@ -308,7 +350,8 @@ void R3GLUE_vDumpControls(ubiU32 ulFrame)
     static int iOn = -1;
     void R3N_fn_vDumpTables(ubiU32 ulArea);   /* port/glue/r3_zones.c */
     {
-        void R3PROF_vBenchFrame(unsigned long ulFrame);   /* port/r3_prof.c : banc d'essai (R3_BENCH) */
+        void R3PROF_vBenchFrame(unsigned long ulFrame);   /* port/r3_prof.c : banc d'essai (R3_BENCH)
+                                                           * EN: port/r3_prof.c: benchmark (R3_BENCH) */
         R3PROF_vBenchFrame(ulFrame);
     }
     if (ulFrame == 200 && getenv("R3_DUMP_TABLES") != NULL)

@@ -2,22 +2,30 @@
  * gam_objinit.c — module GAM (vague 7) : initialisation des blocs « données 3D » et « cerveau » d'un objet moteur,
  * initialisation de l'arbre des objets, destruction d'une hiérarchie de super-objets.
  * Globales : src/gam/globals.tsv (GAM_g_ucModuleId) ; table des blocs : src/ai_engine/globals.tsv.
+ *
+ * EN: gam_objinit.c — GAM module (wave 7): initialization of the "3D data" and "brain" blocks of an engine
+ * object, initialization of the object tree, destruction of a superobject hierarchy.
+ * Globals: src/gam/globals.tsv (GAM_g_ucModuleId); block table: src/ai_engine/globals.tsv.
  */
 #include "gam.h"
 #include "../platform/r3_port.h"
 #include "../mat/mat.h"
 #include <stdint.h>
 
-/* Types d'initialisation de l'arbre des objets (tdeObjectTreeInit ; noms supposés, comme src/ai_interp) */
+/* Types d'initialisation de l'arbre des objets (tdeObjectTreeInit ; noms supposés, comme src/ai_interp)
+ * EN: Initialization types of the object tree (tdeObjectTreeInit; assumed names, like src/ai_interp) */
 #define GAM_C_eOTI_WhenGameStart 0
 #define GAM_C_eOTI_MapLoaded 1
 #define GAM_C_eOTI_ReinitTheMap 2
 #define GAM_C_eOTI_LoadSavedGame 3
 #define GAM_C_eOTI_PlayerDead 4
-#define GAM_C_eOTI_AlwaysCreated 5       /* objet « always » créé (fn_p_stAllocateAlways, src/ai_engine/always.c) */
+#define GAM_C_eOTI_AlwaysCreated 5       /* objet « always » créé (fn_p_stAllocateAlways, src/ai_engine/always.c)
+                                          * EN: "always" object created (fn_p_stAllocateAlways,
+                                          * src/ai_engine/always.c) */
 #define GAM_C_eOTI_Count 6
 
-/* Erm : appelant « objet moteur » et messages (noms supposés) */
+/* Erm : appelant « objet moteur » et messages (noms supposés)
+ * EN: Erm: "engine object" caller and messages (assumed names) */
 #define GAM_C_uwErmCallerEngineObject 48
 #define GAM_C_uwErmNoLinkedObject 10
 #define GAM_C_uwErmBadTreeInit 11
@@ -25,21 +33,27 @@
 #define GAM_C_uwErmNoBlock 15
 #define GAM_C_uwErmNotAnActor 57
 
-/* Types de super-objet qui peuvent n'avoir aucun objet lié (monde, secteur… ; supposé) */
+/* Types de super-objet qui peuvent n'avoir aucun objet lié (monde, secteur… ; supposé)
+ * EN: Superobject types that may have no linked object (world, sector…; assumed) */
 #define GAM_C_ulTypesWithoutObject 0x101
 
-/* eInitFlagWhenDeadOrTaken (valeurs supposées d'après Rayman 2) */
+/* eInitFlagWhenDeadOrTaken (valeurs supposées d'après Rayman 2)
+ * EN: eInitFlagWhenDeadOrTaken (values assumed after Rayman 2) */
 #define GAM_C_ucInitFlag_NeverBackWhenTaken 2
 #define GAM_C_ucInitFlag_WhenDead 3
 #define GAM_C_ucInitFlag_WhenSavedGame 4
 #define GAM_C_ucInitFlag_Always 5
 
-#define GAM_C_ucMiscFlag_Dead 0x01            /* ucMiscFlags bit 0 (supposé : perso mort ou pris) */
-/* posé à la première initialisation (cf. fn_vInitOneObject) ; absent : 2e passe de l'intelligence */
+#define GAM_C_ucMiscFlag_Dead 0x01            /* ucMiscFlags bit 0 (supposé : perso mort ou pris)
+                                               * EN: ucMiscFlags bit 0 (assumed: character dead or taken) */
+/* posé à la première initialisation (cf. fn_vInitOneObject) ; absent : 2e passe de l'intelligence
+ * EN: set at the first initialization (cf. fn_vInitOneObject); absent: 2nd pass of the intelligence */
 #define GAM_C_ucMiscFlag_InitDone 0x08
 
-#define GAM_C_uwSaiWhenMatrix 50              /* bits « quand » SAI de la matrice des données 3D (supposé) */
-#define GAM_C_ulBrainMaterialUnset 0xCDCDCDCDu /* motif « non initialisé » du débogueur de Visual C++ */
+#define GAM_C_uwSaiWhenMatrix 50              /* bits « quand » SAI de la matrice des données 3D (supposé)
+                                               * EN: SAI "when" bits of the 3D data matrix (assumed) */
+#define GAM_C_ulBrainMaterialUnset 0xCDCDCDCDu /* motif « non initialisé » du débogueur de Visual C++
+                                                * EN: "uninitialized" pattern of the Visual C++ debugger */
 #define GAM_C_uwAllChannels 0xFFFF
 
 extern ubiU8 GAM_g_ucModuleId;
@@ -91,14 +105,17 @@ static void GAM_fn_vClearAndEngineObjectError(ubiU16 uwMessage)
     GAM_fn_vEngineObjectError(uwMessage);
 }
 
-/* Objet moteur d'un super-objet perso, NULL pour un autre type */
+/* Objet moteur d'un super-objet perso, NULL pour un autre type
+ * EN: Engine object of a character superobject, NULL for another type */
 static tdstEngineObject *GAM_fn_p_stActorObject(HIE_tdstSuperObject *hSO)
 {
     return hSO->ulTypeOfLinkedObject == HIE_C_ulActor ? M_hEngineObject(hSO) : NULL;
 }
 
 /* 0x17e620 — initialisation du bloc « cerveau » (intelligence) ; le personnage principal garde son
- * intelligence d'un niveau à l'autre quand le niveau avait une mémoire de transition */
+ * intelligence d'un niveau à l'autre quand le niveau avait une mémoire de transition
+ * EN: initialization of the "brain" block (intelligence); the main character keeps its intelligence from one
+ * level to the next when the level had a transition memory */
 void fn_vBrainInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
 {
     void *p_stMind;
@@ -116,9 +133,10 @@ void fn_vBrainInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
     switch ((ubiS32)eObjectInit) {
     case GAM_C_eOTI_WhenGameStart:
         p_stObject->h_Brain->bActiveDuringTransition = 0;
-        /* puis comme après le chargement d'une carte */
+        /* puis comme après le chargement d'une carte | EN: then as after loading a map */
     case GAM_C_eOTI_MapLoaded:
-        /* drapeau absent (première initialisation) : deuxième passe du chargement de l'intelligence */
+        /* drapeau absent (première initialisation) : deuxième passe du chargement de l'intelligence
+         * EN: flag absent (first initialization): second pass of the intelligence loading */
         if (!(p_stObject->h_StandardGame->ucMiscFlags & GAM_C_ucMiscFlag_InitDone)) {
             p_stMind = p_stObject->h_Brain->p_stMind;
             fn_vSecondPassOfMindLoading(p_stMind, fn_bIsInFix(p_stObject), eObjectInit);
@@ -137,7 +155,8 @@ void fn_vBrainInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
     }
 }
 
-/* 0x17daf0 — initialisation du bloc « données 3D » : matrice, canaux, état initial, animations secondaires */
+/* 0x17daf0 — initialisation du bloc « données 3D » : matrice, canaux, état initial, animations secondaires
+ * EN: initialization of the "3D data" block: matrix, channels, initial state, secondary animations */
 void fn_v3dDataInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
 {
     HIE_tdstSuperObject *hSO;
@@ -156,7 +175,7 @@ void fn_v3dDataInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
         GAM_fn_vClearAndEngineObjectError(GAM_C_uwErmNoBlock);
 
     if ((ubiS32)eObjectInit == GAM_C_eOTI_LoadSavedGame || (ubiS32)eObjectInit == GAM_C_eOTI_PlayerDead) {
-        /* matrice enregistrée au chargement de la carte */
+        /* matrice enregistrée au chargement de la carte | EN: matrix recorded at map loading */
         p_vSaved = SAI_fn_p_vGetTableValuePointerOf(&p_stObject->h_3dData->stGLIObjectMatrix, GAM_C_uwSaiWhenMatrix);
         R3_MemMove(&p_stObject->h_3dData->stGLIObjectMatrix, p_vSaved, sizeof(MAT_tdstTransformation));
         hSO = fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame);
@@ -176,7 +195,7 @@ void fn_v3dDataInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
                                    GAM_C_uwSaiWhenMatrix);
         p_stObject->h_3dData->hArrayOfChannels = NULL;
         p_stObject->h_3dData->ulNumberOfChannels = p_stObject->h_3dData->h_Family->ulNumberOfChannels;
-        /* puis comme une réinitialisation */
+        /* puis comme une réinitialisation | EN: then like a reinitialization */
     case GAM_C_eOTI_ReinitTheMap:
     case GAM_C_eOTI_LoadSavedGame:
     case GAM_C_eOTI_PlayerDead:
@@ -187,7 +206,8 @@ void fn_v3dDataInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
         p_stObject->h_3dData->ulTimePreviousFrame = 0;
         PLA_fn_vDesInitAllChildOfCharacter(fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame), p_stObject);
         PLA_fn_vCleanMorphTargets(p_stObject);
-        /* stFrame3d (tableau d'éléments 3D … p_stAnim, numéro d'image, drapeaux) */
+        /* stFrame3d (tableau d'éléments 3D … p_stAnim, numéro d'image, drapeaux)
+         * EN: stFrame3d (3D element array … p_stAnim, frame number, flags) */
         memset(&p_stObject->h_3dData->p_stArrayOfElts3d, 0, 0x24);
         p_stObject->h_3dData->p_stCurrentHieCouples = NULL;
         p_stObject->h_3dData->wCurrentHieNbCouples = 0;
@@ -195,7 +215,9 @@ void fn_v3dDataInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
         p_stObject->h_3dData->lLastComputeFrame = 0;
         p_stObject->h_3dData->bStateJustModified = 0;
         /* 0 × facteur d'accélération : vaut toujours 0 (facteur infini ou NaN : fctiwz rend 0x80000000, dont l'octet
-         * bas est 0 aussi) */
+         * bas est 0 aussi)
+         * EN: 0 × acceleration factor: always equals 0 (infinite or NaN factor: fctiwz returns 0x80000000, whose low
+         * byte is 0 too) */
         p_stObject->h_3dData->ucFrameRate = (ubiU8)R3_FloatToS32(0.0f * AI_g_xGlobalAccelerationFactor);
         p_stObject->h_3dData->h_CurrentState = NULL;
         p_stObject->h_3dData->p_stArrayOfElts3d = NULL;
@@ -204,7 +226,7 @@ void fn_v3dDataInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
         p_stObject->h_3dData->cBrainCounter = -1;
         p_stObject->h_3dData->bSkipCurrentFrame = 0;
         p_stObject->h_3dData->cLightCounter = -1;
-        /* puis comme un objet « always » créé */
+        /* puis comme un objet « always » créé | EN: then like a created "always" object */
     case GAM_C_eOTI_AlwaysCreated:
         fn_vInitMorphList(&p_stObject->h_3dData->hMorphChannelList);
         p_stTable = p_stObject->h_3dData->h_InitialObjectsTable;
@@ -226,7 +248,8 @@ void fn_v3dDataInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
         fn_h_StandardGameGetSuperObject(p_stObject->h_StandardGame)->lDrawModeMask = lDrawMask;
     }
 
-    /* toutes les animations secondaires en cours sont retirées de la liste et libérées */
+    /* toutes les animations secondaires en cours sont retirées de la liste et libérées
+     * EN: all running secondary animations are removed from the list and freed */
     p_stSubAnim = p_stObject->h_3dData->stSubAnimInUse.hFirstElement;
     p_stNextSubAnim = p_stSubAnim != NULL ? p_stSubAnim->hNextBrother : NULL;
     while (p_stSubAnim != NULL) {
@@ -254,7 +277,9 @@ void fn_v3dDataInit(tdstEngineObject *p_stObject, ubiU32 eObjectInit)
 }
 
 /* 0x1b3440 — initialise (ou désinitialise, selon eInitFlagWhenDeadOrTaken) tous les persos de l'arbre hSO, avec
- * leurs matrices globales recalculées ; les fils d'abord */
+ * leurs matrices globales recalculées ; les fils d'abord
+ * EN: initializes (or deinitializes, according to eInitFlagWhenDeadOrTaken) all characters of tree hSO, with
+ * their global matrices recomputed; children first */
 void fn_vInitAllObjectTree(ubiU32 eObjectInit, HIE_tdstSuperObject *hSO)
 {
     HIE_tdstSuperObject *hChild;
@@ -293,7 +318,7 @@ void fn_vInitAllObjectTree(ubiU32 eObjectInit, HIE_tdstSuperObject *hSO)
             fn_vInitOneObject(p_stObject, GAM_C_eOTI_ReinitTheMap);
         else
             fn_vInitOneObject(p_stObject, eObjectInit);
-        /* volumes englobants de la famille */
+        /* volumes englobants de la famille | EN: bounding volumes of the family */
         p_stFamily = M_hEngineObject(hSO)->h_3dData->h_Family;
         hSO->hVisualBoundingVolume = p_stFamily->hBoundingVolume;
         hSO->hCollideBoundingVolume = p_stFamily->hBoundingVolume;
@@ -327,11 +352,14 @@ void fn_vInitAllObjectTree(ubiU32 eObjectInit, HIE_tdstSuperObject *hSO)
 }
 
 /* Fin de vie d'un perso détaché : un objet « always » est gardé ; un perso de la partie fixe est seulement
- * désinitialisé ; sinon, bLevel3 : super-objet et objet libérés, sinon objet moteur seul */
+ * désinitialisé ; sinon, bLevel3 : super-objet et objet libérés, sinon objet moteur seul
+ * EN: End of life of a detached character: an "always" object is kept; a character of the fix is only
+ * deinitialized; otherwise, bLevel3: superobject and object freed, else engine object only */
 static void GAM_fn_vDestroyOneActor(HIE_tdstSuperObject *hSO, ubiU8 bDeepest)
 {
     if (bDeepest) {
-        /* niveau le plus profond : accès par les fonctions de HIE */
+        /* niveau le plus profond : accès par les fonctions de HIE
+         * EN: deepest level: access through the HIE functions */
         if ((ubiS32)HIE_fn_ulGetSuperObjectType(hSO) != HIE_C_ulActor)
             return;
         if ((ubiU8)fn_ucIsAnAlwaysObject(HIE_fn_ulGetSuperObjectType(hSO) == HIE_C_ulActor ?
@@ -358,7 +386,8 @@ static void GAM_fn_vDestroyOneActor(HIE_tdstSuperObject *hSO, ubiU8 bDeepest)
         GAM_fn_vEngineObjectError(GAM_C_uwErmNotAnActor);
 }
 
-/* 0x1b4e10 — détruit la hiérarchie sous hRoot puis hRoot (trois niveaux déroulés, récursion au-delà) */
+/* 0x1b4e10 — détruit la hiérarchie sous hRoot puis hRoot (trois niveaux déroulés, récursion au-delà)
+ * EN: destroys the hierarchy under hRoot then hRoot (three levels unrolled, recursion beyond) */
 void fn_vDestroyAllHierarchy(HIE_tdstSuperObject *hRoot)
 {
     HIE_tdstSuperObject *h1, *hNext1, *h2, *hNext2, *h3, *hNext3, *hChild, *hNextChild;

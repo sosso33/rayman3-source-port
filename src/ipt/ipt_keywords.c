@@ -7,6 +7,15 @@
  * que si son compteur (a_ucCounter, a_ucKeyCounter) est entre les bornes ucMin/ucMaxCounterInput du dernier
  * paramètre. Les fonctions qui calculent une valeur analogique la rangent dans l'action en cours
  * (IPT_g_hCurrentEntry->xAnalogicValue). Globales : src/ipt/globals.tsv.
+ *
+ * EN: ipt_keywords.c — IPT module (systeme batch): evaluation of elementary keywords (keys, sequences, mouse,
+ * gamepads: buttons, directions, axes, norm, angle).
+ *
+ * Each function receives the keyword (code); its parameters are the following keywords.
+ * IPT_g_p_stCurrentKeyWord advances on each parameter read, then by one more step on exit (next keyword). A
+ * button is valid only if its counter (a_ucCounter, a_ucKeyCounter) is between the bounds
+ * ucMin/ucMaxCounterInput of the last parameter. Functions that compute an analog value store it in the
+ * current action (IPT_g_hCurrentEntry->xAnalogicValue). Globals: src/ipt/globals.tsv.
  */
 #include "ipt.h"
 #include "../ino/ino.h"
@@ -15,42 +24,49 @@
 #define IPT_M_xAbs(x) __builtin_fabsf(x)
 
 #define IPT_C_xZero 0.0f
-#define IPT_C_xMouseRange 1023.0f            /* amplitude d'un déplacement brut de la souris */
+#define IPT_C_xMouseRange 1023.0f            /* amplitude d'un déplacement brut de la souris
+                                              * EN: amplitude of a raw mouse movement */
 #define IPT_C_xPercent 100.0f
 #define IPT_C_xTen 10.0f
 #define IPT_C_xQuarterPi 0.7853981852531433f
 #define IPT_C_xRadToDeg 57.295780181884766f
 #define IPT_C_xAngleEpsilon 0.0010000000474974513f
-#define IPT_C_xAxeDeadZone 35.0f             /* zone morte des axes (en %) de IPT_fn_bIsKeyWordValid_JoystickAxeValue */
-#define IPT_C_xAxeScale 1.5399999618530273f  /* 100 / (100 - 35) arrondi */
+#define IPT_C_xAxeDeadZone 35.0f             /* zone morte des axes (en %) de IPT_fn_bIsKeyWordValid_JoystickAxeValue
+                                              * EN: axis dead zone (in %) of IPT_fn_bIsKeyWordValid_JoystickAxeValue */
+#define IPT_C_xAxeScale 1.5399999618530273f  /* 100 / (100 - 35) arrondi | EN: 100 / (100 - 35) rounded */
 
-/* Codes de bouton de la souris (paramètre des mots-clés souris) */
+/* Codes de bouton de la souris (paramètre des mots-clés souris)
+ * EN: Mouse button codes (parameter of the mouse keywords) */
 #define IPT_C_swMouseButton1 3
 #define IPT_C_swMouseButton2 4
 #define IPT_C_swMouseButton3 6
 #define IPT_C_swMouseButton1Or2 7
 #define IPT_C_swMouseButton1And2 8
 
-/* Axes des mots-clés de manette : codes 4 à 11 (axe 0 à 7) ; les axes 2 et 5 passent par les réglages */
+/* Axes des mots-clés de manette : codes 4 à 11 (axe 0 à 7) ; les axes 2 et 5 passent par les réglages
+ * EN: Axes of the gamepad keywords: codes 4 to 11 (axis 0 to 7); axes 2 and 5 go through the settings */
 #define IPT_C_swFirstAxisCode 4
 
 extern IPT_tdstEntryElement *IPT_g_hCurrentEntry;
 extern ubiU32 IPT_g_ulSequenceCounter;
 extern MTH_tdxReal IPT_g_a46_xDiagonalCorrection[46];
-extern ubiS32 GAM_g_lIniOption10ba4;         /* axe réel de l'axe 2 (-1 : aucun) */
-extern ubiS32 GAM_g_lIniOption10ba8;         /* axe réel de l'axe 5 (-1 : aucun) */
+extern ubiS32 GAM_g_lIniOption10ba4;         /* axe réel de l'axe 2 (-1 : aucun)
+                                              * EN: actual axis of axis 2 (-1: none) */
+extern ubiS32 GAM_g_lIniOption10ba8;         /* axe réel de l'axe 5 (-1 : aucun)
+                                              * EN: actual axis of axis 5 (-1: none) */
 
 #define IPT_C_lMouseSlot IPT_C_lExtraSlot
 
-/* Le compteur est-il entre les bornes du mot-clé ? */
+/* Le compteur est-il entre les bornes du mot-clé ? | EN: Is the counter between the keyword's bounds? */
 static ubiU8 IPT_fn_bCounterInRange(ubiU8 ucCounter, IPT_tdstKeyWordElement *p_stKeyWord)
 {
     return ucCounter >= p_stKeyWord->ucMinCounterInput && ucCounter <= p_stKeyWord->ucMaxCounterInput;
 }
 
-/* ---- Clavier ---- */
+/* ---- Clavier ---- | EN: ---- Keyboard ---- */
 
-/* Touche swKey enfoncée à la lecture courante (bCurrent) ou précédente */
+/* Touche swKey enfoncée à la lecture courante (bCurrent) ou précédente
+ * EN: Key swKey pressed on the current (bCurrent) or previous read */
 static ubiU8 IPT_fn_ucKeyState(ubiS16 swKey, ubiU8 bCurrent)
 {
     INO_tdstKeyboardState *p_stState =
@@ -62,7 +78,7 @@ static ubiU8 IPT_fn_ucKeyState(ubiS16 swKey, ubiU8 bCurrent)
     return p_stState->a2_256_ucKeys[swBuffer][swKey];
 }
 
-/* 0x13de90 — touche enfoncée */
+/* 0x13de90 — touche enfoncée | EN: key pressed */
 ubiU8 IPT_fn_bIsKeyWordValid_KeyPressed(IPT_tdstKeyWordElement *p_stKeyWord)
 {
     IPT_tdstKeyWordElement *p_stParam = p_stKeyWord + 1;
@@ -77,7 +93,7 @@ ubiU8 IPT_fn_bIsKeyWordValid_KeyPressed(IPT_tdstKeyWordElement *p_stKeyWord)
     return bResult;
 }
 
-/* 0x13ddb0 — touche relâchée */
+/* 0x13ddb0 — touche relâchée | EN: key released */
 ubiU8 IPT_fn_bIsKeyWordValid_KeyReleased(IPT_tdstKeyWordElement *p_stKeyWord)
 {
     IPT_tdstKeyWordElement *p_stParam = p_stKeyWord + 1;
@@ -92,7 +108,8 @@ ubiU8 IPT_fn_bIsKeyWordValid_KeyReleased(IPT_tdstKeyWordElement *p_stKeyWord)
     return bResult;
 }
 
-/* 0x13e040 — touche enfoncée à cette lecture et pas à la précédente */
+/* 0x13e040 — touche enfoncée à cette lecture et pas à la précédente
+ * EN: key pressed on this read and not on the previous one */
 ubiU8 IPT_fn_bIsKeyWordValid_KeyJustPressed(IPT_tdstKeyWordElement *p_stKeyWord)
 {
     IPT_tdstKeyWordElement *p_stParam = p_stKeyWord + 1;
@@ -107,7 +124,7 @@ ubiU8 IPT_fn_bIsKeyWordValid_KeyJustPressed(IPT_tdstKeyWordElement *p_stKeyWord)
     return bResult;
 }
 
-/* 0x13df70 — touche relâchée à cette lecture */
+/* 0x13df70 — touche relâchée à cette lecture | EN: key released on this read */
 ubiU8 IPT_fn_bIsKeyWordValid_KeyJustReleased(IPT_tdstKeyWordElement *p_stKeyWord)
 {
     IPT_tdstKeyWordElement *p_stParam = p_stKeyWord + 1;
@@ -122,9 +139,11 @@ ubiU8 IPT_fn_bIsKeyWordValid_KeyJustReleased(IPT_tdstKeyWordElement *p_stKeyWord
     return bResult;
 }
 
-/* ---- Séquences : l'événement courant de la séquence doit venir du bon périphérique, avec la bonne touche ---- */
+/* ---- Séquences : l'événement courant de la séquence doit venir du bon périphérique, avec la bonne touche ----
+ * EN: ---- Sequences: the current event of the sequence must come from the right device, with the right key ---- */
 
-/* Événement courant de la séquence conforme ? (p_stParam : touche et bornes du compteur) */
+/* Événement courant de la séquence conforme ? (p_stParam : touche et bornes du compteur)
+ * EN: Does the current sequence event match? (p_stParam: key and counter bounds) */
 static ubiU8 IPT_fn_bSequenceEventValid(IPT_tdstSequenceEvent *p_stEvent, ubiS32 lSlot, ubiU8 ucState)
 {
     ubiU8 bResult = 0;
@@ -137,7 +156,7 @@ static ubiU8 IPT_fn_bSequenceEventValid(IPT_tdstSequenceEvent *p_stEvent, ubiS32
     return bResult;
 }
 
-/* Séquence au clavier : paramètre 1 = touche */
+/* Séquence au clavier : paramètre 1 = touche | EN: Keyboard sequence: parameter 1 = key */
 static ubiU8 IPT_fn_bSequenceKey(IPT_tdstKeyWordElement *p_stKeyWord, ubiU8 ucState)
 {
     IPT_tdstSequenceEvent *p_stEvent;
@@ -151,7 +170,8 @@ static ubiU8 IPT_fn_bSequenceKey(IPT_tdstKeyWordElement *p_stKeyWord, ubiU8 ucSt
     return bResult;
 }
 
-/* Séquence à la manette : paramètre 1 = manette, paramètre 2 = bouton */
+/* Séquence à la manette : paramètre 1 = manette, paramètre 2 = bouton
+ * EN: Gamepad sequence: parameter 1 = gamepad, parameter 2 = button */
 static ubiU8 IPT_fn_bSequencePad(IPT_tdstKeyWordElement *p_stKeyWord, ubiU8 ucState)
 {
     IPT_tdstKeyWordElement *p_stParam = p_stKeyWord + 1;
@@ -193,9 +213,11 @@ ubiU8 IPT_fn_bIsKeyWordValid_SequencePadEnd(IPT_tdstKeyWordElement *p_stKeyWord)
     return IPT_fn_bSequencePad(p_stKeyWord, IPT_C_ucSequenceJustReleased);
 }
 
-/* ---- Souris (emplacement IPT_C_lMouseSlot ; faux si INO_g_lMouseAvailable est nul) ---- */
+/* ---- Souris (emplacement IPT_C_lMouseSlot ; faux si INO_g_lMouseAvailable est nul) ----
+ * EN: ---- Mouse (slot IPT_C_lMouseSlot; false if INO_g_lMouseAvailable is zero) ---- */
 
-/* Boutons de la souris à la lecture précédente (historique circulaire) */
+/* Boutons de la souris à la lecture précédente (historique circulaire)
+ * EN: Mouse buttons on the previous read (circular history) */
 static ubiU32 IPT_fn_ulMousePreviousButtons(stDevice *p_stDevice)
 {
     ubiS32 lIndex = p_stDevice->swHistoricIndex + p_stDevice->swHistoricSize - 1;
@@ -204,7 +226,7 @@ static ubiU32 IPT_fn_ulMousePreviousButtons(stDevice *p_stDevice)
     return d_stHistoric[lIndex % p_stDevice->swHistoricSize].ulButtons;
 }
 
-/* Bouton de masque ulMask relâché à cette lecture */
+/* Bouton de masque ulMask relâché à cette lecture | EN: Button of mask ulMask released on this read */
 static ubiU8 IPT_fn_bMouseJustReleased(stDevice *p_stDevice, ubiU32 ulButtons, ubiU32 ulMask)
 {
     ubiU8 bResult = 0;
@@ -214,7 +236,7 @@ static ubiU8 IPT_fn_bMouseJustReleased(stDevice *p_stDevice, ubiU32 ulButtons, u
     return bResult;
 }
 
-/* 0x13ab10 — bouton de la souris enfoncé */
+/* 0x13ab10 — bouton de la souris enfoncé | EN: mouse button pressed */
 ubiU8 IPT_fn_bIsKeyWordValid_MousePressed(IPT_tdstKeyWordElement *p_stKeyWord)
 {
     IPT_tdstKeyWordElement *p_stParam;
@@ -265,7 +287,7 @@ ubiU8 IPT_fn_bIsKeyWordValid_MousePressed(IPT_tdstKeyWordElement *p_stKeyWord)
     return bResult == 1;
 }
 
-/* 0x13acc0 — bouton de la souris relâché à cette lecture */
+/* 0x13acc0 — bouton de la souris relâché à cette lecture | EN: mouse button released on this read */
 ubiU8 IPT_fn_bIsKeyWordValid_MouseJustReleased(IPT_tdstKeyWordElement *p_stKeyWord)
 {
     IPT_tdstKeyWordElement *p_stParam;
@@ -317,7 +339,9 @@ ubiU8 IPT_fn_bIsKeyWordValid_MouseJustReleased(IPT_tdstKeyWordElement *p_stKeyWo
 }
 
 /* 0x13aff0 — jamais vrai ; souris indisponible : saute les paramètres (souris disponible :
- * IPT_g_p_stCurrentKeyWord ne bouge pas, comme dans l'original) */
+ * IPT_g_p_stCurrentKeyWord ne bouge pas, comme dans l'original)
+ * EN: never true; mouse unavailable: skips the parameters (mouse available:
+ * IPT_g_p_stCurrentKeyWord does not move, as in the original) */
 ubiU8 IPT_fn_bIsKeyWordValid_MouseJustPressed(IPT_tdstKeyWordElement *p_stKeyWord)
 {
     if (INO_g_lMouseAvailable == 0)
@@ -325,14 +349,17 @@ ubiU8 IPT_fn_bIsKeyWordValid_MouseJustPressed(IPT_tdstKeyWordElement *p_stKeyWor
     return 0;
 }
 
-/* Déplacement brut de la souris sur l'axe lAxis, ramené à [-1, 1] */
+/* Déplacement brut de la souris sur l'axe lAxis, ramené à [-1, 1]
+ * EN: Raw mouse movement on axis lAxis, brought to [-1, 1] */
 static MTH_tdxReal IPT_fn_xMouseAxis(stDevice *p_stDevice, ubiS32 lAxis)
 {
     return (MTH_tdxReal)INO_M_p_stMouseState(p_stDevice)->a_lAxis[lAxis] / IPT_C_xMouseRange;
 }
 
 /* 0x13b080 — la souris a bougé sur l'axe (paramètre 1 : 0 = X, 1 = Y) ; valeur analogique : 100 × la position
- * du pointeur sur cet axe (0 si rien) */
+ * du pointeur sur cet axe (0 si rien)
+ * EN: the mouse moved on the axis (parameter 1: 0 = X, 1 = Y); analog value: 100 × the position
+ * of the pointer on this axis (0 if nothing) */
 ubiU8 IPT_fn_bIsKeyWordValid_MouseAxePosition(IPT_tdstKeyWordElement *p_stKeyWord)
 {
     IPT_tdstKeyWordElement *p_stParam;
@@ -371,7 +398,9 @@ ubiU8 IPT_fn_bIsKeyWordValid_MouseAxePosition(IPT_tdstKeyWordElement *p_stKeyWor
 }
 
 /* 0x13b200 — déplacement de la souris sur l'axe (paramètre 1 : 0 à 2), en %, entre les paramètres 2 et 3 ;
- * valeur analogique : 10 × ce pourcentage */
+ * valeur analogique : 10 × ce pourcentage
+ * EN: mouse movement on the axis (parameter 1: 0 to 2), in %, between parameters 2 and 3;
+ * analog value: 10 × this percentage */
 ubiU8 IPT_fn_bIsKeyWordValid_MouseAxeValue(IPT_tdstKeyWordElement *p_stKeyWord)
 {
     IPT_tdstKeyWordElement *p_stParam;
@@ -407,10 +436,14 @@ ubiU8 IPT_fn_bIsKeyWordValid_MouseAxeValue(IPT_tdstKeyWordElement *p_stKeyWord)
     return bResult;
 }
 
-/* ---- Manettes (paramètre 1 : manette n, emplacement n + 2) ---- */
+/* ---- Manettes (paramètre 1 : manette n, emplacement n + 2) ----
+ * EN: ---- Gamepads (parameter 1: gamepad n, slot n + 2) ---- */
 
 /* Direction (codes 0 à 3) ou boutons (codes 12 à 43) enfoncés (bPressed) ou relâchés ? Le compteur est celui de
- * l'emplacement swPad. bReadStateFirst : l'état de la manette est lu avant le choix du code (mots-clés « Pad ») */
+ * l'emplacement swPad. bReadStateFirst : l'état de la manette est lu avant le choix du code (mots-clés « Pad »)
+ * EN: Direction (codes 0 to 3) or buttons (codes 12 to 43) pressed (bPressed) or released? The counter is that
+ * of
+ * slot swPad. bReadStateFirst: the gamepad state is read before the code is chosen ("Pad" keywords) */
 static ubiU8 IPT_fn_bPadButton(ubiS16 swPad, stDevice *p_stDevice, IPT_tdstKeyWordElement *p_stParam,
                                ubiU8 bPressed, ubiU8 bReadStateFirst)
 {
@@ -456,7 +489,8 @@ static ubiU8 IPT_fn_bPadButton(ubiS16 swPad, stDevice *p_stDevice, IPT_tdstKeyWo
     return IPT_fn_bCounterInRange(IPT_g_stInput.a_stSlot[swPad].a_ucCounter[swButton], p_stParam);
 }
 
-/* Mots-clés « bouton de manette » : paramètre 2 = direction ou bouton */
+/* Mots-clés « bouton de manette » : paramètre 2 = direction ou bouton
+ * EN: "Gamepad button" keywords: parameter 2 = direction or button */
 static ubiU8 IPT_fn_bJoyButtonKeyWord(IPT_tdstKeyWordElement *p_stKeyWord, ubiU8 bPressed, ubiU8 bReadStateFirst)
 {
     IPT_tdstKeyWordElement *p_stParam = p_stKeyWord + 1;
@@ -498,7 +532,7 @@ ubiU8 IPT_fn_bIsKeyWordValid_PadReleased(IPT_tdstKeyWordElement *p_stKeyWord)
     return IPT_fn_bJoyButtonKeyWord(p_stKeyWord, 0, 1);
 }
 
-/* Mots-clés « bouton de manette » seuls : boutons 44 à 75 */
+/* Mots-clés « bouton de manette » seuls : boutons 44 à 75 | EN: "Gamepad button" only keywords: buttons 44 to 75 */
 static ubiU8 IPT_fn_bJoyOnlyButtonKeyWord(IPT_tdstKeyWordElement *p_stKeyWord, ubiU8 bPressed)
 {
     IPT_tdstKeyWordElement *p_stParam = p_stKeyWord + 1;
@@ -537,7 +571,8 @@ ubiU8 IPT_fn_bIsKeyWordValid_JoystickReleased(IPT_tdstKeyWordElement *p_stKeyWor
     return IPT_fn_bJoyOnlyButtonKeyWord(p_stKeyWord, 0);
 }
 
-/* Position de l'axe de code swCode (4 à 11 : axe 0 à 7, les axes 2 et 5 d'après les réglages) ; 0 sinon */
+/* Position de l'axe de code swCode (4 à 11 : axe 0 à 7, les axes 2 et 5 d'après les réglages) ; 0 sinon
+ * EN: Position of the axis of code swCode (4 to 11: axis 0 to 7, axes 2 and 5 from the settings); 0 otherwise */
 static MTH_tdxReal IPT_fn_xGetJoyAxis(stDevice *p_stDevice, ubiS16 swCode)
 {
     ubiS32 lAxis;
@@ -569,7 +604,8 @@ static MTH_tdxReal IPT_fn_xGetJoyAxis(stDevice *p_stDevice, ubiS16 swCode)
     return IPT_C_xZero;
 }
 
-/* Paramètres d'un mot-clé de valeur à deux axes : manette, axe X, axe Y, bornes min et max */
+/* Paramètres d'un mot-clé de valeur à deux axes : manette, axe X, axe Y, bornes min et max
+ * EN: Parameters of a two-axis value keyword: gamepad, X axis, Y axis, min and max bounds */
 typedef struct IPT_tdstTwoAxesParams {
     stDevice *p_stDevice;
     ubiU8 bActive;
@@ -595,7 +631,7 @@ static void IPT_fn_vReadTwoAxesParams(IPT_tdstKeyWordElement *p_stKeyWord, IPT_t
     p_stParams->swMax = p_stParam[4].uParam.swValue;
 }
 
-/* Valeur dans les bornes : rangée dans l'action en cours */
+/* Valeur dans les bornes : rangée dans l'action en cours | EN: Value within the bounds: stored in the current action */
 static ubiU8 IPT_fn_bStoreIfInRange(MTH_tdxReal xValue, ubiS16 swMin, ubiS16 swMax)
 {
     ubiS32 lValue = R3_FloatToS32(xValue);
@@ -608,7 +644,7 @@ static ubiU8 IPT_fn_bStoreIfInRange(MTH_tdxReal xValue, ubiS16 swMin, ubiS16 swM
     return bResult;
 }
 
-/* 0x13cd40 — norme du vecteur des deux axes, en % */
+/* 0x13cd40 — norme du vecteur des deux axes, en % | EN: norm of the vector of the two axes, in % */
 ubiU8 IPT_fn_bIsKeyWordValid_JoystickTrueNormValue(IPT_tdstKeyWordElement *p_stKeyWord)
 {
     IPT_tdstTwoAxesParams stParams;
@@ -627,7 +663,9 @@ ubiU8 IPT_fn_bIsKeyWordValid_JoystickTrueNormValue(IPT_tdstKeyWordElement *p_stK
 }
 
 /* 0x13c980 — norme corrigée : divisée par 1 / cos de l'écart à la diagonale (le carré des axes des manettes
- * devient un disque), bornée à [0, 100] */
+ * devient un disque), bornée à [0, 100]
+ * EN: corrected norm: divided by 1 / cos of the angle to the diagonal (the square of the gamepad axes
+ * becomes a disc), clamped to [0, 100] */
 ubiU8 IPT_fn_bIsKeyWordValid_JoystickCorrectedNormValue(IPT_tdstKeyWordElement *p_stKeyWord)
 {
     IPT_tdstTwoAxesParams stParams;
@@ -650,7 +688,8 @@ ubiU8 IPT_fn_bIsKeyWordValid_JoystickCorrectedNormValue(IPT_tdstKeyWordElement *
     return bResult;
 }
 
-/* 0x13d060 — angle du vecteur des deux axes, en degrés (0 au centre) */
+/* 0x13d060 — angle du vecteur des deux axes, en degrés (0 au centre)
+ * EN: angle of the vector of the two axes, in degrees (0 at the center) */
 ubiU8 IPT_fn_bIsKeyWordValid_JoystickAngularValue(IPT_tdstKeyWordElement *p_stKeyWord)
 {
     IPT_tdstTwoAxesParams stParams;
@@ -673,6 +712,8 @@ ubiU8 IPT_fn_bIsKeyWordValid_JoystickAngularValue(IPT_tdstKeyWordElement *p_stKe
 }
 
 /* 0x13d3b0 — position d'un axe en %, entre les bornes ; valeur analogique sans la zone morte de 35 %, ramenée à
+ * [-100, 100]
+ * EN: position of an axis in %, between the bounds; analog value without the 35% dead zone, brought back to
  * [-100, 100] */
 ubiU8 IPT_fn_bIsKeyWordValid_JoystickAxeValue(IPT_tdstKeyWordElement *p_stKeyWord)
 {

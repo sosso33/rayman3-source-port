@@ -8,6 +8,16 @@
  * méthodes écrites en vague 13 (C_WaterFx::Process, ::Perturb…, C_FireFx::Process, C_GrassFx::NextLayer :
  * src/fx/fx_v13.c).
  * Globales : src/fx/globals.tsv.
+ *
+ * EN: fx_v12.c — surface effects, wave 12 (ago_fx batch): C++ methods of the game written in C (C_FxList effect
+ * list, C_WaterFx water object: construction, destruction, initialization of the grid and Direct3D buffers),
+ * and the functions that go through the water, fire and grass objects to animate and draw them.
+ *
+ * Method convention: readable name FX_<Classe>_<préfixe><Méthode>, this as first parameter, mangled name in
+ * the comment of the definition. The rewritten callers (fx.c) call the readable name, as here the methods
+ * written in wave 13 (C_WaterFx::Process, ::Perturb…, C_FireFx::Process, C_GrassFx::NextLayer:
+ * src/fx/fx_v13.c).
+ * Globals: src/fx/globals.tsv.
  */
 #include "fx.h"
 #include "../isi/isi.h"
@@ -28,9 +38,11 @@ ubiS8 GLIDX8_fnc_IsTnLHardware(void);
 void GLI_vEndWorldSprites(void);
 
 
-/* ==== Liste d'effets C_FxList ============================================================================= */
+/* ==== Liste d'effets C_FxList =============================================================================
+ * EN: ==== C_FxList effect list ================================================================================ */
 
-/* 0xfc3e0 SearchElement__8C_FxListFPv : effet de la liste dont l'élément est p_vElement, NULL sinon */
+/* 0xfc3e0 SearchElement__8C_FxListFPv : effet de la liste dont l'élément est p_vElement, NULL sinon
+ * EN: SearchElement__8C_FxListFPv: effect of the list whose element is p_vElement, NULL otherwise */
 FX_tdstBaseFx *FX_FxList_p_stSearchElement(FX_tdstFxList *p_stThis, void *p_vElement)
 {
     FX_tdstFxNode *hNode = p_stThis->hFirst;
@@ -42,7 +54,8 @@ FX_tdstBaseFx *FX_FxList_p_stSearchElement(FX_tdstFxList *p_stThis, void *p_vEle
     return NULL;
 }
 
-/* 0xfc460 vAddElement__8C_FxListFP8C_BaseFx : ajoute l'effet en fin de liste (maillon HMU non testé) */
+/* 0xfc460 vAddElement__8C_FxListFP8C_BaseFx : ajoute l'effet en fin de liste (maillon HMU non testé)
+ * EN: vAddElement__8C_FxListFP8C_BaseFx: appends the effect to the list (HMU link not tested) */
 void FX_FxList_vAddElement(FX_tdstFxList *p_stThis, void *p_vFx)
 {
     FX_tdstFxNode *hNode = (FX_tdstFxNode *)HMU_fn_p_vMalloc(sizeof(FX_tdstFxNode), 1);
@@ -59,7 +72,8 @@ void FX_FxList_vAddElement(FX_tdstFxList *p_stThis, void *p_vFx)
     hLast->hNext = hNode;
 }
 
-/* 0xfc520 DeleteAll__8C_FxListFv : détruit chaque effet (destructeur virtuel, objet libéré) et libère les maillons */
+/* 0xfc520 DeleteAll__8C_FxListFv : détruit chaque effet (destructeur virtuel, objet libéré) et libère les maillons
+ * EN: DeleteAll__8C_FxListFv: destroys each effect (virtual destructor, object freed) and frees the links */
 void FX_FxList_vDeleteAll(FX_tdstFxList *p_stThis)
 {
     FX_tdstFxNode *hNode = p_stThis->hFirst;
@@ -76,17 +90,22 @@ void FX_FxList_vDeleteAll(FX_tdstFxList *p_stThis)
     p_stThis->hFirst = NULL;
 }
 
-/* ==== Objet d'eau C_WaterFx =============================================================================== */
+/* ==== Objet d'eau C_WaterFx ===============================================================================
+ * EN: ==== C_WaterFx water object ============================================================================== */
 
-#define FX_C_xWaterCellsPerUnit 1.53846157f   /* cases de la grille par unité de longueur (1 / 0,65) */
-#define FX_C_ulWaterCellsAlign 16u            /* nombre de cases en X arrondi au multiple de 16 supérieur */
-#define FX_C_ulWaterMinVertices 3u            /* sommets par ligne et par colonne, au moins */
+#define FX_C_xWaterCellsPerUnit 1.53846157f   /* cases de la grille par unité de longueur (1 / 0,65)
+                                               * EN: grid cells per unit of length (1 / 0.65) */
+#define FX_C_ulWaterCellsAlign 16u            /* nombre de cases en X arrondi au multiple de 16 supérieur
+                                               * EN: number of cells in X rounded up to the next multiple of 16 */
+#define FX_C_ulWaterMinVertices 3u            /* sommets par ligne et par colonne, au moins
+                                               * EN: vertices per row and per column, at least */
 #define FX_C_xWaterDefaultForce 10.0f
 #define FX_C_xWaterDefaultTimeStep 0.0333333351f   /* 1/30 */
 
 /* Direct3D 8 */
 #define FX_C_ulUsageWriteOnly 0x8u            /* D3DUSAGE_WRITEONLY */
-#define FX_C_ulUsageSoftware 0x10u            /* D3DUSAGE_SOFTWAREPROCESSING (sans T&L matériel) */
+#define FX_C_ulUsageSoftware 0x10u            /* D3DUSAGE_SOFTWAREPROCESSING (sans T&L matériel)
+                                               * EN: D3DUSAGE_SOFTWAREPROCESSING (without hardware T&L) */
 #define FX_C_ulUsageDynamic 0x200u            /* D3DUSAGE_DYNAMIC */
 #define FX_C_ulFVFPositionColor 0x42u         /* D3DFVF_XYZ | D3DFVF_DIFFUSE */
 #define FX_C_ulFVFTex1 0x100u                 /* D3DFVF_TEX1 */
@@ -94,9 +113,11 @@ void FX_FxList_vDeleteAll(FX_tdstFxList *p_stThis)
 #define FX_C_ulPoolDefault 0u                 /* D3DPOOL_DEFAULT */
 #define FX_C_ulTransformWorld 256u            /* D3DTS_WORLD */
 #define FX_C_ulPrimTriangleStrip 5u           /* D3DPT_TRIANGLESTRIP */
-#define FX_C_ulUVStride 8u                    /* octets d'un sommet du second flux (U, V) */
+#define FX_C_ulUVStride 8u                    /* octets d'un sommet du second flux (U, V)
+                                               * EN: bytes of a vertex of the second stream (U, V) */
 
-/* 0x124c40 __ct__9C_WaterFxFv : constructeur (pointeurs et compteurs nuls, matrice identité) ; rend this */
+/* 0x124c40 __ct__9C_WaterFxFv : constructeur (pointeurs et compteurs nuls, matrice identité) ; rend this
+ * EN: __ct__9C_WaterFxFv: constructor (null pointers and zero counts, identity matrix); returns this */
 FX_tdstWaterFx *FX_WaterFx_p_stConstruct(FX_tdstWaterFx *p_stThis)
 {
     ubiU32 i;
@@ -126,7 +147,9 @@ FX_tdstWaterFx *FX_WaterFx_p_stConstruct(FX_tdstWaterFx *p_stThis)
 }
 
 /* 0x124af0 __dt__9C_WaterFxFv : destructeur : grilles de hauteurs, tampons Direct3D et nuanceur de sommets (commun à
- * tous les objets d'eau) libérés ; objet libéré si wFlags > 0. Rend this. */
+ * tous les objets d'eau) libérés ; objet libéré si wFlags > 0. Rend this.
+ * EN: __dt__9C_WaterFxFv: destructor: height grids, Direct3D buffers and vertex shader (shared by all water
+ * objects) freed; object freed if wFlags > 0. Returns this. */
 FX_tdstWaterFx *FX_WaterFx_p_stDestroy(FX_tdstWaterFx *p_stThis, ubiS16 wFlags)
 {
     if (p_stThis == NULL)
@@ -156,7 +179,8 @@ FX_tdstWaterFx *FX_WaterFx_p_stDestroy(FX_tdstWaterFx *p_stThis, ubiS16 wFlags)
     return p_stThis;
 }
 
-/* Usage des tampons de sommets : dynamique, écriture seule, traitement logiciel sans T&L matériel */
+/* Usage des tampons de sommets : dynamique, écriture seule, traitement logiciel sans T&L matériel
+ * EN: Vertex buffer usage: dynamic, write only, software processing without hardware T&L */
 static ubiU32 FX_fn_ulWaterVertexUsage(void)
 {
     return (GLIDX8_fnc_IsTnLHardware() == 0 ? FX_C_ulUsageSoftware : 0) | FX_C_ulUsageDynamic | FX_C_ulUsageWriteOnly;
@@ -165,7 +189,11 @@ static ubiU32 FX_fn_ulWaterVertexUsage(void)
 /* 0x1235a0 Init__9C_WaterFxFv : boîte de l'objet (X et Y extrêmes des points ; Z du premier point), grille de
  * sommets (cases d'environ 0,65 de côté), grilles de hauteurs, tampons Direct3D (créés s'ils n'existent pas),
  * bande de triangles (écrite seulement quand le tampon des positions vient d'être créé), positions et couleurs des
- * sommets, hauteurs remises à zéro. Arrêt sans rien libérer au premier échec Direct3D. */
+ * sommets, hauteurs remises à zéro. Arrêt sans rien libérer au premier échec Direct3D.
+ * EN: Init__9C_WaterFxFv: box of the object (extreme X and Y of the points; Z of the first point), vertex grid
+ * (cells about 0.65 wide), height grids, Direct3D buffers (created if they do not exist), triangle strip
+ * (written only when the position buffer has just been created), positions and colors of the vertices,
+ * heights reset to zero. Stops without freeing anything at the first Direct3D failure. */
 void FX_WaterFx_vInit(FX_tdstWaterFx *p_stThis)
 {
     GEO_tdstGeometricObject *p_stObj;
@@ -181,9 +209,10 @@ void FX_WaterFx_vInit(FX_tdstWaterFx *p_stThis)
     d_stPoints = p_stObj->d_stListOfPoints;
     lNbPoints = p_stObj->xNbPoints;
 
-    /* boîte : X et Y extrêmes, Z du premier point */
+    /* boîte : X et Y extrêmes, Z du premier point | EN: box: extreme X and Y, Z of the first point */
     {
-        MTH_tdxReal xValue = d_stPoints[0].xX;   /* chaque coordonnée lue une fois pour les deux bornes */
+        MTH_tdxReal xValue = d_stPoints[0].xX;   /* chaque coordonnée lue une fois pour les deux bornes
+                                                  * EN: each coordinate read once for both bounds */
 
         p_stThis->stMin.stV.xX = xValue;
         p_stThis->stMax.stV.xX = xValue;
@@ -214,7 +243,7 @@ void FX_WaterFx_vInit(FX_tdstWaterFx *p_stThis)
     p_stThis->stBaseMax.stV.xY = p_stThis->stMax.stV.xY;
     p_stThis->stBaseMax.stV.xZ = p_stThis->stMax.stV.xZ;
 
-    /* grille */
+    /* grille | EN: grid */
     p_stThis->ulNbCellsX =
         FX_fn_ulFloatToU32(FX_C_xWaterCellsPerUnit * (p_stThis->stMax.stV.xX - p_stThis->stMin.stV.xX));
     p_stThis->ulNbCellsY =
@@ -227,7 +256,8 @@ void FX_WaterFx_vInit(FX_tdstWaterFx *p_stThis)
     p_stThis->xCellSizeX = (p_stThis->stMax.stV.xX - p_stThis->stMin.stV.xX) / (MTH_tdxReal)p_stThis->ulNbCellsX;
     p_stThis->xCellSizeY = (p_stThis->stMax.stV.xY - p_stThis->stMin.stV.xY) / (MTH_tdxReal)p_stThis->ulNbCellsY;
 
-    /* deux grilles de hauteurs (16 bits), alignées sur 8 octets dans leur bloc */
+    /* deux grilles de hauteurs (16 bits), alignées sur 8 octets dans leur bloc
+     * EN: two height grids (16 bits), aligned on 8 bytes in their block */
     p_stThis->p_vHeightBlock0 = HMU_fn_p_vMalloc(p_stThis->ulNbColumns * p_stThis->ulNbRows * 2 + 4, 1);
     p_stThis->p_vHeightBlock1 = HMU_fn_p_vMalloc(p_stThis->ulNbColumns * p_stThis->ulNbRows * 2 + 4, 1);
     p_wBlock = (ubiS16 *)(((uintptr_t)p_stThis->p_vHeightBlock1 + 4) & ~(uintptr_t)7);
@@ -237,7 +267,7 @@ void FX_WaterFx_vInit(FX_tdstWaterFx *p_stThis)
     i = p_stThis->ulNbColumns;
     p_stThis->ulNbPrimitives = (p_stThis->ulNbRows - 3) * (i * 2 + 4) + i * 4;
 
-    /* tampons Direct3D */
+    /* tampons Direct3D | EN: Direct3D buffers */
     if (p_stThis->p_stVertexBuffer == NULL) {
         ubiU32 ulUsage = FX_fn_ulWaterVertexUsage();
 
@@ -256,7 +286,8 @@ void FX_WaterFx_vInit(FX_tdstWaterFx *p_stThis)
                                                 &p_stThis->p_stUVBuffer) < 0)
             return;
     }
-    /* taille du tampon d'index, en index de 16 bits (calcul de l'original, plus grand que la bande écrite) */
+    /* taille du tampon d'index, en index de 16 bits (calcul de l'original, plus grand que la bande écrite)
+     * EN: size of the index buffer, in 16-bit indices (original's computation, larger than the written strip) */
     ulNbRows = p_stThis->ulNbRows;
     ulIndexCount = (ulNbRows - 2) * 2 + p_stThis->ulNbColumns * (ulNbRows - 1) * 4;
     if (p_stThis->p_stIndexBuffer == NULL &&
@@ -269,7 +300,8 @@ void FX_WaterFx_vInit(FX_tdstWaterFx *p_stThis)
         return;
     }
 
-    /* bande de triangles : deux lignes de sommets à la fois, quatre index dégénérés entre deux bandes */
+    /* bande de triangles : deux lignes de sommets à la fois, quatre index dégénérés entre deux bandes
+     * EN: triangle strip: two rows of vertices at a time, four degenerate indices between two strips */
     if (!bBuffersExisted) {
         ubiU16 uwUpper, uwLower, uwLastRow;
         ubiU32 ulRow, ulColumn;
@@ -297,7 +329,8 @@ void FX_WaterFx_vInit(FX_tdstWaterFx *p_stThis)
         IDirect3DIndexBuffer8_Unlock(p_stThis->p_stIndexBuffer);
     }
 
-    /* positions (grille posée sur le Z du premier point) et couleurs interpolées des sommets */
+    /* positions (grille posée sur le Z du premier point) et couleurs interpolées des sommets
+     * EN: positions (grid laid on the Z of the first point) and interpolated vertex colors */
     if (IDirect3DVertexBuffer8_Lock(p_stThis->p_stVertexBuffer, 0, p_stThis->ulNbVertices * sizeof(FX_tdstWaterVertex),
                                     &p_stThis->p_ucLockedVertices, 0) < 0)
         return;
@@ -336,9 +369,11 @@ void FX_WaterFx_vInit(FX_tdstWaterFx *p_stThis)
     }
 }
 
-/* ==== Eau : fonctions du module ============================================================================ */
+/* ==== Eau : fonctions du module ============================================================================
+ * EN: ==== Water: module functions ============================================================================== */
 
-/* 0x1222b0 : mode de perturbation donné aux objets d'eau dans l'ordre de la liste, jusqu'au premier qui l'accepte */
+/* 0x1222b0 : mode de perturbation donné aux objets d'eau dans l'ordre de la liste, jusqu'au premier qui l'accepte
+ * EN: perturbation mode given to the water objects in list order, up to the first that accepts it */
 void WaterFx_SetPerturbationMode(float *p_xPoint, ubiS32 lMode, float xParam)
 {
     FX_tdstWaterFxNode *hNode;
@@ -348,7 +383,8 @@ void WaterFx_SetPerturbationMode(float *p_xPoint, ubiS32 lMode, float xParam)
             break;
 }
 
-/* 0x122370 : perturbation (onde) au point donné, transmise à tous les objets d'eau */
+/* 0x122370 : perturbation (onde) au point donné, transmise à tous les objets d'eau
+ * EN: perturbation (wave) at the given point, passed to all water objects */
 void WaterFx_Perturb(float *p_xPoint, float xForce)
 {
     FX_tdstWaterFxNode *hNode;
@@ -358,7 +394,9 @@ void WaterFx_Perturb(float *p_xPoint, float xForce)
 }
 
 /* Déclaration du nuanceur de sommets de l'eau (D3DVSD) : flux 0 = position (registre 0, 3 réels) et couleur
- * (registre 5, D3DCOLOR) ; flux 1 = coordonnées de texture (registre 7, 2 réels) */
+ * (registre 5, D3DCOLOR) ; flux 1 = coordonnées de texture (registre 7, 2 réels)
+ * EN: Declaration of the water vertex shader (D3DVSD): stream 0 = position (register 0, 3 floats) and color
+ * (register 5, D3DCOLOR); stream 1 = texture coordinates (register 7, 2 floats) */
 #define FX_C_ulVsdStream0 0x20000000u
 #define FX_C_ulVsdPosition 0x40020000u
 #define FX_C_ulVsdColor 0x40040005u
@@ -368,7 +406,10 @@ void WaterFx_Perturb(float *p_xPoint, float xForce)
 
 /* 0x1226c0 : anime l'objet d'eau de l'élément (C_WaterFx::Process), place sa matrice (translation de la matrice
  * donnée + déplacement de l'objet) et dessine la bande de triangles avec le nuanceur de l'eau (créé une fois) ;
- * puis alterne la grille de hauteurs courante */
+ * puis alterne la grille de hauteurs courante
+ * EN: animates the water object of the element (C_WaterFx::Process), places its matrix (translation of the given
+ * matrix + displacement of the object) and draws the triangle strip with the water shader (created once);
+ * then alternates the current height grid */
 void WaterFx_vProcessAndDisplayElement(GEO_tdstElementIndexedTriangles *p_stElement, GLI_tdstD3DMatrix *p_stMatrix)
 {
     FX_tdstWaterFx *p_stWater = FX_fn_p_stFindWaterByElement(p_stElement);
@@ -395,9 +436,11 @@ void WaterFx_vProcessAndDisplayElement(GEO_tdstElementIndexedTriangles *p_stElem
     p_stWater->ulCurrentHeights ^= 1;
 }
 
-/* ==== Feu =================================================================================================== */
+/* ==== Feu ===================================================================================================
+ * EN: ==== Fire =================================================================================================== */
 
-#define FX_C_ulFireWarmUpSteps 100            /* pas d'animation joués à la première apparition */
+#define FX_C_ulFireWarmUpSteps 100            /* pas d'animation joués à la première apparition
+                                               * EN: animation steps played at the first appearance */
 #define FX_C_xFireWarmUpStep 0.0160000008f
 #define FX_C_xMsToSeconds 0.00100000005f
 #define FX_C_xFireGlobalAlpha 0.899999976f
@@ -406,7 +449,10 @@ void WaterFx_vProcessAndDisplayElement(GEO_tdstElementIndexedTriangles *p_stElem
 
 /* 0xfb960 : feu de l'élément : à sa première apparition, place le feu au point donné, arrête le défilement de la
  * texture, tire les particules au hasard autour du feu et joue 100 pas d'animation ; puis anime le feu du temps
- * écoulé depuis la trame précédente et dessine chaque particule en sprite du monde. */
+ * écoulé depuis la trame précédente et dessine chaque particule en sprite du monde.
+ * EN: fire of the element: at its first appearance, places the fire at the given point, stops the texture
+ * scrolling, draws the particles at random around the fire and plays 100 animation steps; then animates the
+ * fire by the time elapsed since the previous frame and draws each particle as a world sprite. */
 void FireFx_vProcessAndDisplayElement(GLD_tdstViewportAttributes *p_stVpt, MTH3D_tdstVector *p_stPosition,
                                       GEO_tdstElementIndexedTriangles *p_stElement, GLI_tdstMaterial *p_stMaterial)
 {
@@ -437,7 +483,8 @@ void FireFx_vProcessAndDisplayElement(GLD_tdstViewportAttributes *p_stVpt, MTH3D
             p_stParticle->a4_xPosition[1] = p_stFire->a4_xPosition[1];
             p_stParticle->a4_xPosition[2] = p_stFire->a4_xPosition[2];
             p_stParticle->a4_xPosition[3] = p_stFire->a4_xPosition[3];
-            xSpread = FX_fn_xRandom(FX_C_xFireSpreadMin, FX_C_xFireSpreadRange);   /* tirage avant la relecture */
+            xSpread = FX_fn_xRandom(FX_C_xFireSpreadMin, FX_C_xFireSpreadRange);   /* tirage avant la relecture
+                                                                                    * EN: draw before rereading */
             p_stParticle->a4_xPosition[0] = p_stParticle->a4_xPosition[0] + xSpread;
             xSpread = FX_fn_xRandom(FX_C_xFireSpreadMin, FX_C_xFireSpreadRange);
             p_stParticle->a4_xPosition[1] = p_stParticle->a4_xPosition[1] + xSpread;
@@ -463,9 +510,11 @@ void FireFx_vProcessAndDisplayElement(GLD_tdstViewportAttributes *p_stVpt, MTH3D
     p_stFire->xLastTime = (MTH_tdxReal)GAM_g_stEngineStructure.ulCurrentTimerCount;
 }
 
-/* ==== Herbe ================================================================================================= */
+/* ==== Herbe =================================================================================================
+ * EN: ==== Grass ================================================================================================== */
 
-/* 0xfca50 : couche d'herbe suivante de l'herbe courante ; plus de couche : fin signalée (GrassFx_g_bLayersDone) */
+/* 0xfca50 : couche d'herbe suivante de l'herbe courante ; plus de couche : fin signalée (GrassFx_g_bLayersDone)
+ * EN: next grass layer of the current grass; no more layers: end signaled (GrassFx_g_bLayersDone) */
 ubiS32 GrassFX_bNextLayer(void)
 {
     if (GrassFx_g_hCurrentGrass == NULL)

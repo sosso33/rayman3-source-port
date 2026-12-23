@@ -297,7 +297,7 @@ S'y ajoutent :
 
 Étude sans modification du code. Mesures faites sur les données Mac (`fix`, `intro_15`, `wood_11`, `menumap`) et sur
 deux instantanés rppc : `snap/01012a90_0` (Intro_15) et `snap_v9d/01028eb0_0` (Wood_11). Scripts dans le bloc-notes
-de la session (`/private/tmp/claude-501/s/422019268153/scratchpad/chargeur/`, temporaire : à reprendre dans `tools/`
+de la session (dossier temporaire : à reprendre dans `tools/`
 si l'étude est suivie) :
 - `snapmem.py` lit la mémoire d'un instantané ; `zones.py` donne les zones chargées (`MNC_g_a_pvAreaBegin/End`) ;
 - `relog.py` reloge un .lvl comme MNC et le compare à la mémoire de l'instantané ;
@@ -769,6 +769,7 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
 - **Outil** : `build.sh` lance `gen_globals.py --apply` sur l'arbre partagé quand l'édition de liens échoue ; si un
   fichier en cours d'écriture ne compile pas, les blocs de globales générées de dizaines de fichiers sont vidés ou
   régénérés autrement. Avec plusieurs agents, construire dans une copie isolée ou avec `R3_BUILD_PASS=2`.
+  Depuis le 2026-12-23, cette régénération est désactivée par défaut (`R3_REGEN=1` pour la demander).
 - **Cinématique d'ouverture d'Intro_15 muette, puis caméra figée sur Murfy** : la séquence enchaîne
   `cine_intro15_01a` à `01d` (lancées par `NIN_ODA_MultiCineTextLcher`) ; 01d (42 à 70 s) n'a pas de canal caméra,
   la caméra y est forcée par l'IA (ODA_Director et Murfy, SetForce 620/621). Trois écarts natifs corrigés

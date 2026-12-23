@@ -3,6 +3,11 @@
  * acteurs inactifs) : insertion d'un acteur, vidage, parcours des plates-formes et des acteurs pour le calcul des
  * matrices et le traitement des personnages par secteur.
  * Globales : src/gam/globals.tsv (mondes dynamiques), structure moteur (src/gam/gam_engine_struct.h).
+ *
+ * EN: hie_dyn_v7.c — dynamic hierarchy (children of GAM_g_hDynamicWorld: active actors; GAM_g_hInactiveDynamicWorld:
+ * inactive actors): insertion of an actor, emptying, walk of the platforms and actors for computing the
+ * matrices and processing characters per sector.
+ * Globals: src/gam/globals.tsv (dynamic worlds), engine structure (src/gam/gam_engine_struct.h).
  */
 #include "hie.h"
 #include "../gam/gam_object.h"
@@ -10,27 +15,33 @@
 #include "../cam/cam_types.h"
 #include "../sect/sect.h"
 
-/* tdstStandardGame.ucMiscFlags (mêmes valeurs que src/gam/gam_dynhie.c ; noms supposés) */
+/* tdstStandardGame.ucMiscFlags (mêmes valeurs que src/gam/gam_dynhie.c ; noms supposés)
+ * EN: tdstStandardGame.ucMiscFlags (same values as src/gam/gam_dynhie.c; assumed names) */
 #define HIE_C_ucMiscFlagDesactivated 0x01
 #define HIE_C_ucMiscFlagActive 0x02
 #define HIE_C_ucMiscFlagInActiveWorld 0x04
 #define HIE_C_ucMiscFlagTooFar 0x80
 
 /* tdstStandardGame.eInitFlagWhenDeadOrTaken : à partir de cette valeur, un acteur désactivé n'est pas réinséré
- * (supposé) */
+ * (supposé)
+ * EN: tdstStandardGame.eInitFlagWhenDeadOrTaken: from this value on, a deactivated actor is not reinserted
+ * (assumed) */
 #define HIE_C_ucInitFlagReinsertMax 2
 
-/* tdstStandardGame.ulCustomBits (noms supposés) */
-#define HIE_C_ulCustomBitTreatWhenFrozen 0x00100000u /* traité même moteur figé (supposé) */
-#define HIE_C_ulCustomBitsTooFarTest 0x004c0000u     /* l'un de ces bits : drapeau « trop loin » recalculé */
+/* tdstStandardGame.ulCustomBits (noms supposés) | EN: tdstStandardGame.ulCustomBits (assumed names) */
+#define HIE_C_ulCustomBitTreatWhenFrozen 0x00100000u /* traité même moteur figé (supposé)
+                                                      * EN: processed even with the engine frozen (assumed) */
+#define HIE_C_ulCustomBitsTooFarTest 0x004c0000u     /* l'un de ces bits : drapeau « trop loin » recalculé
+                                                      * EN: one of these bits: "too far" flag recomputed */
 
-/* Nœud de la liste des secteurs en interaction d'activité (SECT_tdstSector.stListOfSectorsInActivityInteraction) */
+/* Nœud de la liste des secteurs en interaction d'activité (SECT_tdstSector.stListOfSectorsInActivityInteraction)
+ * EN: Node of the list of sectors in activity interaction (SECT_tdstSector.stListOfSectorsInActivityInteraction) */
 typedef struct HIE_tdstActivitySectorNode {
     HIE_tdstSuperObject *hSector;                    /* +0x00 */
     struct HIE_tdstActivitySectorNode *p_stNext;     /* +0x04 */
 } HIE_tdstActivitySectorNode;
 
-/* Ancre de cette liste (premier, dernier, nombre) */
+/* Ancre de cette liste (premier, dernier, nombre) | EN: Anchor of this list (first, last, count) */
 typedef struct HIE_tdstActivitySectorAnchor {
     HIE_tdstActivitySectorNode *hFirst;              /* +0x00 */
     HIE_tdstActivitySectorNode *hLast;               /* +0x04 */
@@ -51,9 +62,10 @@ void fn_vTreatCharactersInSector(HIE_tdstSuperObject *hSO);
 
 void fn_vTreatDynamicHierarchy(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hTargeted, MTH3D_tdstVector *p_stPos);
 
-/* ---- Listes de fils (recopies en ligne de HIE_fn_vIsolate et des ajouts en tête / en queue dans l'original) ---- */
+/* ---- Listes de fils (recopies en ligne de HIE_fn_vIsolate et des ajouts en tête / en queue dans l'original) ----
+ * EN: ---- Child lists (inline copies of HIE_fn_vIsolate and of head / tail additions in the original) ---- */
 
-/* Détache un super-objet de son père */
+/* Détache un super-objet de son père | EN: Detach a superobject from its parent */
 static void HIE_fn_vDynIsolate(HIE_tdstSuperObject *hSO)
 {
     if (hSO->hNextBrother != NULL)
@@ -69,7 +81,8 @@ static void HIE_fn_vDynIsolate(HIE_tdstSuperObject *hSO)
     }
 }
 
-/* Ajoute hSO en tête des fils de hFather (hSO déjà détaché) */
+/* Ajoute hSO en tête des fils de hFather (hSO déjà détaché)
+ * EN: Add hSO at the head of hFather's children (hSO already detached) */
 static void HIE_fn_vDynAddHead(HIE_tdstSuperObject *hFather, HIE_tdstSuperObject *hSO)
 {
     hSO->hNextBrother = NULL;
@@ -86,7 +99,9 @@ static void HIE_fn_vDynAddHead(HIE_tdstSuperObject *hFather, HIE_tdstSuperObject
 }
 
 /* Ajoute hSO en queue des fils de hFather (hSO déjà détaché ; remises à zéro dans un autre ordre, comme
- * l'original) */
+ * l'original)
+ * EN: Add hSO at the tail of hFather's children (hSO already detached; resets in another order, like the
+ * original) */
 static void HIE_fn_vDynAddTail(HIE_tdstSuperObject *hFather, HIE_tdstSuperObject *hSO)
 {
     hSO->hPrevBrother = NULL;
@@ -103,7 +118,9 @@ static void HIE_fn_vDynAddTail(HIE_tdstSuperObject *hFather, HIE_tdstSuperObject
 }
 
 /* Déplace hSO sous hFather : en tête pour une plate-forme (elles sont traitées d'abord), en queue sinon.
- * hFather est lu par l'appelant avant le détachement, comme dans l'original. */
+ * hFather est lu par l'appelant avant le détachement, comme dans l'original.
+ * EN: Move hSO under hFather: at the head for a platform (they are processed first), at the tail otherwise.
+ * hFather is read by the caller before detaching, as in the original. */
 static void HIE_fn_vDynMoveTo(HIE_tdstSuperObject *hFather, HIE_tdstSuperObject *hSO, ubiU8 ucPlatFormType)
 {
     HIE_fn_vDynIsolate(hSO);
@@ -115,7 +132,10 @@ static void HIE_fn_vDynMoveTo(HIE_tdstSuperObject *hFather, HIE_tdstSuperObject 
 
 /* 0x1ac5d0 — fait passer un acteur actif du monde dynamique inactif au monde dynamique (en tête si c'est une
  * plate-forme) ; bActive non nul : un acteur désactivé est aussi repris si son drapeau de réinitialisation à la
- * mort est inférieur à 2 */
+ * mort est inférieur à 2
+ * EN: move an active actor from the inactive dynamic world to the dynamic world (at the head if it is a
+ * platform); bActive nonzero: a deactivated actor is also taken back if its reinitialization-on-death flag
+ * is less than 2 */
 void fn_vInsertActorInDynamicHierarchy(HIE_tdstSuperObject *hSO, ubiU8 bActive)
 {
     tdstEngineObject *p_stObject = M_hEngineObject(hSO);
@@ -141,7 +161,10 @@ void fn_vInsertActorInDynamicHierarchy(HIE_tdstSuperObject *hSO, ubiU8 bActive)
 
 /* 0x1ac950 — renvoie dans le monde dynamique inactif tous les acteurs du monde dynamique (sauf les caméras) ; si
  * hSector est donné, son compteur et celui des secteurs de sa liste d'interaction d'activité reçoivent l'octet de
- * poids faible du numéro de trame */
+ * poids faible du numéro de trame
+ * EN: send back into the inactive dynamic world all actors of the dynamic world (except cameras); if
+ * hSector is given, its counter and that of the sectors of its activity interaction list receive the low byte
+ * of the frame number */
 void fn_vClearDynamicHierarchy(HIE_tdstSuperObject *hSector)
 {
     HIE_tdstSuperObject **p_hInactiveWorld = &GAM_g_hInactiveDynamicWorld;
@@ -174,7 +197,8 @@ void fn_vClearDynamicHierarchy(HIE_tdstSuperObject *hSector)
     }
 }
 
-/* Partie commune : recalcul du drapeau « trop loin » d'un acteur (effacé pour l'acteur visé par la caméra) */
+/* Partie commune : recalcul du drapeau « trop loin » d'un acteur (effacé pour l'acteur visé par la caméra)
+ * EN: Common part: recomputation of an actor's "too far" flag (cleared for the actor targeted by the camera) */
 static void HIE_fn_vDynUpdateTooFar(HIE_tdstSuperObject *hSO, tdstStandardGame *p_stStdGame,
                                     HIE_tdstSuperObject *hTargeted)
 {
@@ -185,7 +209,9 @@ static void HIE_fn_vDynUpdateTooFar(HIE_tdstSuperObject *hSO, tdstStandardGame *
 }
 
 /* 0x1ad660 — traite les plates-formes (en tête des fils de hDynamicWorld) : drapeau « trop loin », matrices et
- * personnages de leur secteur ; s'arrête au premier acteur qui n'est pas une plate-forme */
+ * personnages de leur secteur ; s'arrête au premier acteur qui n'est pas une plate-forme
+ * EN: process the platforms (at the head of hDynamicWorld's children): "too far" flag, matrices and
+ * characters of their sector; stops at the first actor that is not a platform */
 void fn_vTreatDynamicHierarchyOfPlatForms(HIE_tdstSuperObject *hDynamicWorld)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -210,7 +236,9 @@ void fn_vTreatDynamicHierarchyOfPlatForms(HIE_tdstSuperObject *hDynamicWorld)
         if (((p_stStdGame->ucMiscFlags >> 2) & 1) != 1)
             goto next;
         /* sic : égalité stricte avec le bit, alors que fn_vTreatDynamicHierarchy teste le bit seul (sans doute
-         * « ulCustomBits & HIE_C_ulCustomBitTreatWhenFrozen » voulu) */
+         * « ulCustomBits & HIE_C_ulCustomBitTreatWhenFrozen » voulu)
+         * EN: sic: strict equality with the bit, whereas fn_vTreatDynamicHierarchy tests the bit alone (probably
+         * "ulCustomBits & HIE_C_ulCustomBitTreatWhenFrozen" intended) */
         if (p_stEngine->bEngineFrozen != 0 && p_stStdGame->ulCustomBits != HIE_C_ulCustomBitTreatWhenFrozen)
             goto next;
         if (p_stStdGame->ucPlatFormType == 0)
@@ -230,7 +258,10 @@ void fn_vTreatDynamicHierarchyOfPlatForms(HIE_tdstSuperObject *hDynamicWorld)
 
 /* 0x1ad800 — parcours récursif de la hiérarchie dynamique : pour un acteur, drapeau « trop loin », matrice et
  * personnages de son secteur, puis ses fils (dans l'ordre pour le personnage principal, à rebours pour une
- * plate-forme) ; pour un autre super-objet, ses fils acteurs qui ne sont pas des caméras */
+ * plate-forme) ; pour un autre super-objet, ses fils acteurs qui ne sont pas des caméras
+ * EN: recursive walk of the dynamic hierarchy: for an actor, "too far" flag, matrix and
+ * characters of its sector, then its children (in order for the main character, in reverse for a
+ * platform); for another superobject, its actor children that are not cameras */
 void fn_vTreatDynamicHierarchy(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hTargeted, MTH3D_tdstVector *p_stPos)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
@@ -254,7 +285,9 @@ void fn_vTreatDynamicHierarchy(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hT
             hNext = HIE_fn_hForceGetSuperObjectPrevBrother(hChild);
             while (hChild != NULL) {
                 /* sic : la caméra testée est hSO et non le fils (sans doute hChild voulu, comme dans les deux
-                 * autres boucles) */
+                 * autres boucles)
+                 * EN: sic: the camera tested is hSO and not the child (probably hChild intended, as in the other two
+                 * loops) */
                 if (hChild->ulTypeOfLinkedObject == HIE_C_ulActor && !CAM_fn_bSuperObjectIsACamera(hSO))
                     fn_vTreatDynamicHierarchy(hChild, hTargeted, p_stPos);
                 hChild = hNext;

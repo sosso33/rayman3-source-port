@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """status.py : avancement par module — fonctions du fragment Mac (build/functions.tsv), fonctions écrites dans
-src/ (commentaire « /* 0xDÉCALAGE » avant la définition), vérifiées par difftest (build/difftest.json)."""
+src/ (commentaire « /* 0xDÉCALAGE » avant la définition), vérifiées par difftest (build/difftest.json).
+
+EN: status.py: progress per module — functions of the Mac fragment (build/functions.tsv), functions written in
+src/ (comment "/* 0xOFFSET" before the definition), verified by difftest (build/difftest.json)."""
 import glob, json, os, re
 from collections import Counter
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

@@ -1,17 +1,22 @@
 /*
  * pld.c — module PLD : déchargement d'un niveau, effacement de banques d'animations.
  * Globales : src/pld/globals.tsv.
+ * EN: pld.c — PLD module: unloading a level, clearing animation banks.
+ * Globals: src/pld/globals.tsv.
  */
 #include "pld.h"
 
 extern PLD_tdstLevelObjectList PLD_g_stLevelObjectList;
-extern void *PLD_g_a_ulAnimBankSlotData[];   /* [13][100], parcouru à plat (index de banque non borné) */
+extern void *PLD_g_a_ulAnimBankSlotData[];   /* [13][100], parcouru à plat (index de banque non borné)
+                                              * EN: [13][100], traversed flat (bank index not bounded) */
 extern PLD_tdstAnimBank PLD_g_a_stAnimBank[];
 
 #define PLD_C_ulLevelArea 1
 
 /* 0x1609d0 : décharge la banque de sons du jeu, la mémoire et la zone du niveau, puis remet à zéro les objets
- * de la liste (couples de hiérarchie courants effacés) */
+ * de la liste (couples de hiérarchie courants effacés)
+ * EN: unloads the game's sound bank, the memory and the level area, then resets the objects of the list
+ * (current hierarchy pairs cleared) */
 void PLD_fn_vUnLoadLevel(void)
 {
     ubiU32 i;
@@ -25,7 +30,7 @@ void PLD_fn_vUnLoadLevel(void)
     }
 }
 
-/* 0x1624b0 : vide lCount banques à partir de lFirst */
+/* 0x1624b0 : vide lCount banques à partir de lFirst | EN: empties lCount banks starting from lFirst */
 void PLD_fn_vClearAnimationsBanks(ubiS32 lFirst, ubiS32 lCount)
 {
     ubiU32 ulBank = (ubiU32)lFirst;
@@ -45,6 +50,9 @@ void PLD_fn_vClearAnimationsBanks(ubiS32 lFirst, ubiS32 lCount)
 
 /* ===================================================================================================== *
  * Persos du fixe, déchargements du fixe, des transitions et des familles du niveau
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * Fix characters, unloading of the fix, of transitions and of level families
  * ===================================================================================================== */
 
 extern tdstEngineStructure GAM_g_stEngineStructure;
@@ -65,13 +73,20 @@ extern ubiU8 PLD_g_bUseDataPaths;
 extern char DPT_g_a_cDataPaths[];
 
 #define PLD_C_ucFamilyPropertyLoaded 1      /* propriété de famille testée avant de décharger ses animations
-                                               (supposé) */
+                                               (supposé)
+                                               EN: family property tested before unloading its animations
+                                               (assumed) */
 #define PLD_C_ucOptionalHasSoundBank 0x02   /* tdstStandardGame.ucOptional : le perso a sa banque de sons
-                                               (supposé) */
-#define PLD_C_ulTextureTableSize 4096       /* GLI_g_a_p_stTextures et GLI_g_a_ulTextureChannel : 1024 mots */
-#define PLD_C_ulLoadingLevelMultiPlayer 2   /* masque de GAM_fn_vGetLoadingLevel : niveau multijoueur (supposé) */
+                                               (supposé)
+                                               EN: tdstStandardGame.ucOptional: the character has its sound bank
+                                               (assumed) */
+#define PLD_C_ulTextureTableSize 4096       /* GLI_g_a_p_stTextures et GLI_g_a_ulTextureChannel : 1024 mots
+                                             * EN: GLI_g_a_p_stTextures and GLI_g_a_ulTextureChannel: 1024 words */
+#define PLD_C_ulLoadingLevelMultiPlayer 2   /* masque de GAM_fn_vGetLoadingLevel : niveau multijoueur (supposé)
+                                             * EN: mask of GAM_fn_vGetLoadingLevel: multiplayer level (assumed) */
 
-/* 0x1606c0 — remet chaque perso du fixe à sa matrice initiale (matrice de l'objet et matrice globale) */
+/* 0x1606c0 — remet chaque perso du fixe à sa matrice initiale (matrice de l'objet et matrice globale)
+ * EN: puts each fix character back to its initial matrix (object matrix and global matrix) */
 void PLD_fn_vReinitPositionOfFixCharacters(void)
 {
     PLD_tdstFixCharacterPosition *p_stEntry = PLD_g_a_stFixCharacterPosition;
@@ -85,7 +100,8 @@ void PLD_fn_vReinitPositionOfFixCharacters(void)
     }
 }
 
-/* 0x160790 — décharge le fixe : zone de mémoire, ombres, banque de sons ; le niveau suivant devient courant */
+/* 0x160790 — décharge le fixe : zone de mémoire, ombres, banque de sons ; le niveau suivant devient courant
+ * EN: unloads the fix: memory area, shadows, sound bank; the next level becomes current */
 void PLD_fn_vUnLoadFix(void)
 {
     MNC_fn_pcUnLoadArea(PLD_C_ulFixArea);
@@ -97,7 +113,9 @@ void PLD_fn_vUnLoadFix(void)
 }
 
 /* 0x160830 — décharge la transition courante (mémoire, textures, banque de sons « transit1/2 », zone). Pendant
- * une transition, les tables de textures sont échangées avec la copie de la transition le temps du nettoyage. */
+ * une transition, les tables de textures sont échangées avec la copie de la transition le temps du nettoyage.
+ * EN: unloads the current transition (memory, textures, "transit1/2" sound bank, area). During a transition,
+ * the texture tables are swapped with the transition's copy for the time of the cleanup. */
 void PLD_fn_vUnLoadTransition(void)
 {
     char szBank[9] = "transit ";
@@ -114,7 +132,7 @@ void PLD_fn_vUnLoadTransition(void)
         R3_MemMove(GLI_g_a_ulTextureChannel, PLD_g_a_ulSavedTextureChannel, PLD_C_ulTextureTableSize);
     }
     if (fn_bDoTransition())
-        lBloc = (lBloc == 1) + 1;           /* l'autre bloc */
+        lBloc = (lBloc == 1) + 1;           /* l'autre bloc | EN: the other block */
     ulArea = (lBloc == 2) ? PLD_C_ulTransition1Area : PLD_C_ulTransition2Area;
     if (lBloc == 2) {
         GLI_TEX_vKillMemoryChannel(HMU_fn_ucGetTransition1NormalMemoryBlock());
@@ -133,7 +151,9 @@ void PLD_fn_vUnLoadTransition(void)
 }
 
 /* 0x160a80 — décharge les banques de sons des acteurs chargés du niveau, puis les banques d'animations des
- * familles chargées */
+ * familles chargées
+ * EN: unloads the sound banks of the loaded actors of the level, then the animation banks of the loaded
+ * families */
 void PLD_fn_vUnLoadLevelFamilies(void)
 {
     HIE_tdstSuperObject *hChild;
@@ -143,7 +163,7 @@ void PLD_fn_vUnLoadLevelFamilies(void)
     ubiU8 ucBank;
 
     for (hChild = GAM_g_hDynamicWorld->hFirstElement; hChild != NULL; hChild = hChild->hNextBrother) {
-        if (hChild->ulTypeOfLinkedObject != 2)    /* perso */
+        if (hChild->ulTypeOfLinkedObject != 2)    /* perso | EN: character */
             continue;
         p_stStdGame = M_hStdGame(hChild);
         if (!(p_stStdGame->ucOptional & PLD_C_ucOptionalHasSoundBank))
@@ -158,7 +178,7 @@ void PLD_fn_vUnLoadLevelFamilies(void)
         if (!fn_bGetFamilyProperty(hFamily, PLD_C_ucFamilyPropertyLoaded))
             continue;
         ucBank = hFamily->ucStorageBank;
-        /* première donnée parallèle de la banque (emplacement 0) */
+        /* première donnée parallèle de la banque (emplacement 0) | EN: first parallel data item of the bank (slot 0) */
         if (PLD_g_a_ulAnimBankSlotData[(PLD_C_lNbBankSlots - 1) * PLD_C_lMaxAnimBanks + ucBank] != 0) {
             PLD_fn_vClearAnimationsBanks(ucBank, 1);
             MNC_fn_pcUnLoadArea(ucBank + PLD_C_ulFirstFamilyArea);
@@ -167,7 +187,9 @@ void PLD_fn_vUnLoadLevelFamilies(void)
 }
 
 /* 0x162630 — lit lCount banques d'animations à partir de lFirst dans le tampon *p_pcBuffer (avancé) : les
- * emplacements, puis un mot par emplacement occupé (données parallèles) */
+ * emplacements, puis un mot par emplacement occupé (données parallèles)
+ * EN: reads lCount animation banks starting from lFirst into buffer *p_pcBuffer (advanced): the slots, then one
+ * word per occupied slot (parallel data) */
 void PLD_fn_vReadAnimationsBanks(char **p_pcBuffer, ubiS32 lFirst, ubiS32 lCount)
 {
     PLD_tdstAnimBank *p_stBank = &PLD_g_a_stAnimBank[lFirst];
@@ -184,14 +206,17 @@ void PLD_fn_vReadAnimationsBanks(char **p_pcBuffer, ubiS32 lFirst, ubiS32 lCount
         for (lSlot = 0; lSlot < PLD_C_lNbBankSlots; lSlot++) {
             if (p_stBank->a_stSlot[lSlot].ulStackSize != 0) {
                 /* les 13 tableaux parallèles sont rangés en ordre inverse des emplacements (pointeur de 32 bits
-                 * du fichier : à traduire par le chargeur natif) */
+                 * du fichier : à traduire par le chargeur natif)
+                 * EN: the 13 parallel arrays are stored in reverse order of the slots (32-bit pointer of the file:
+                 * to be
+                 * translated by the native loader) */
 #ifndef R3_NATIVE
                 PLD_g_a_ulAnimBankSlotData[(PLD_C_lNbBankSlots - 1 - lSlot) * PLD_C_lMaxAnimBanks + lBank] =
                     *(void **)*p_pcBuffer;
                 *p_pcBuffer += 4;
 #else
                 PLD_g_a_ulAnimBankSlotData[(PLD_C_lNbBankSlots - 1 - lSlot) * PLD_C_lMaxAnimBanks + lBank] =
-                    PLD_fn_pvReadPointer(p_pcBuffer);   /* avance de 4 */
+                    PLD_fn_pvReadPointer(p_pcBuffer);   /* avance de 4 | EN: advances by 4 */
 #endif
             }
         }
@@ -200,10 +225,14 @@ void PLD_fn_vReadAnimationsBanks(char **p_pcBuffer, ubiS32 lFirst, ubiS32 lCount
 
 /* ===================================================================================================== *
  * Noms de fichiers du chargement (tampon commun PLD_g_szFileName)
+ * =====================================================================================================
+ * EN: ===================================================================================================== *
+ * File names of the loading (common buffer PLD_g_szFileName)
  * ===================================================================================================== */
 
 /* 0x163fa0 — chemin complet du fichier de la zone eArea : « <données>BIN\<nom> » (« MP » ajouté au nom en
- * multijoueur) */
+ * multijoueur)
+ * EN: full path of the file of area eArea: "<data>BIN\<name>" ("MP" appended to the name in multiplayer) */
 char *PLD_szLocationFromAreaId(ubiS32 eArea, char *szName)
 {
     char szLocalName[256];

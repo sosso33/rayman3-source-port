@@ -6,13 +6,22 @@
  * en données (GLI_tdstLifeBarUV, noms supposés d'après leur place à l'écran).
  * Comportement Direct3D 8 exact (macros IDirect3DDevice8_… de gli_dx8.h).
  * Globales : src/gli/globals.tsv.
+ *
+ * EN: lifebars_v12.c — GLI module, wave 12 (menus_barres batch): health bars drawn as 2D sprites (player bars
+ * and boss bar), according to the parameters set by the AI (GLI_vAddLifeBars, GLI_vAddBigBossLifeBars,
+ * called by procedures 4606 and 5606 of src/ago/ago.c); drawn by AGO (src/ago/ago.c).
+ * The elements are taken from a single texture (material of the parameters): texture coordinate rectangles
+ * as data (GLI_tdstLifeBarUV, names assumed from their place on screen).
+ * Exact Direct3D 8 behavior (IDirect3DDevice8_… macros of gli_dx8.h).
+ * Globals: src/gli/globals.tsv.
  */
 #include "gli.h"
 #include "gli_dx8.h"
 #include "../platform/r3_port.h"
 #include "../gam/gam_engine_struct.h"
 
-/* Rectangle d'une texture : coins (xU1, xV1) et (xU2, xV2) ; sert aussi de position relative dans le cadre */
+/* Rectangle d'une texture : coins (xU1, xV1) et (xU2, xV2) ; sert aussi de position relative dans le cadre
+ * EN: Rectangle of a texture: corners (xU1, xV1) and (xU2, xV2); also used as relative position in the frame */
 typedef struct GLI_tdstLifeBarUV_ {
     float xU1, xV1, xU2, xV2;
 } GLI_tdstLifeBarUV;
@@ -28,7 +37,7 @@ extern ubiU32 GLI_g_bTextureTransformUsed;
 
 void GLI_fn_vSetRenderParametersBeforeTransparencyFace(void);
 
-/* Barre de boss */
+/* Barre de boss | EN: Boss bar */
 extern const GLI_tdstLifeBarUV GLI_g_stBossBarIconUV;        /* données+0x10228 */
 extern const GLI_tdstLifeBarUV GLI_g_stBossBarCapUV;         /* données+0x10238 */
 extern const GLI_tdstLifeBarUV GLI_g_stBossBarFrameUV;       /* données+0x10248 */
@@ -39,7 +48,8 @@ extern const GLI_tdstLifeBarUV GLI_g_stBossBarGaugePos;      /* données+0x10288
 extern const GLI_tdstLifeBarUV GLI_g_stBossBarSegmentStart;  /* données+0x10298 (xU1 seul lu) */
 extern const GLI_tdstLifeBarUV GLI_g_a5_stBossBarCounterUV[5]; /* données+0x102a8 */
 extern const GLI_tdstLifeBarUV GLI_g_stBossBarCounterPos;    /* données+0x102f8 */
-/* Barres du joueur (le cadre sert aussi de référence des proportions à la barre de boss) */
+/* Barres du joueur (le cadre sert aussi de référence des proportions à la barre de boss)
+ * EN: Player bars (the frame also serves as proportion reference for the boss bar) */
 extern const GLI_tdstLifeBarUV GLI_g_stLifeBarCapUV;         /* données+0x10160 */
 extern const GLI_tdstLifeBarUV GLI_g_stLifeBarExtensionUV;   /* données+0x10170 */
 extern const GLI_tdstLifeBarUV GLI_g_stLifeBarFrameUV;       /* données+0x10180 */
@@ -54,30 +64,34 @@ extern const GLI_tdstLifeBarUV GLI_g_stLifeBarGaugePosLeft;  /* données+0x10200
 extern const GLI_tdstLifeBarUV GLI_g_stLifeBarDialPos;       /* données+0x10210 */
 extern const float GLI_g_a2_xLifeBarDialCentreUV[2];       /* données+0x10220 (u, v) */
 
-#define GLI_C_xLifeBarPercent 0.01f          /* pourcentage -> fraction */
-#define GLI_C_xLifeBarHeight 20.0f           /* hauteur des barres (pourcentage de l'écran, supposé) */
+#define GLI_C_xLifeBarPercent 0.01f          /* pourcentage -> fraction | EN: percentage -> fraction */
+#define GLI_C_xLifeBarHeight 20.0f           /* hauteur des barres (pourcentage de l'écran, supposé)
+                                              * EN: height of the bars (percentage of the screen, assumed) */
 #define GLI_C_xLifeBarFull 100.0f
 #define GLI_C_xAlphaToByte 255.0f
 #define GLI_C_xSpriteZ 0.0f
 #define GLI_C_xSpriteRHW 0.99999f
 #define GLI_C_ulDrawMaskLifeBars 0xFFFFFBFFu  /* -1025 */
 #define GLI_C_ulOpaqueRGB 0x00FFFFFFu
-#define GLI_C_xLifeBarExtensionWidth 0.8f  /* largeur ajoutée pour un maximum de 120 (supposé) */
+#define GLI_C_xLifeBarExtensionWidth 0.8f  /* largeur ajoutée pour un maximum de 120 (supposé)
+                                            * EN: width added for a maximum of 120 (assumed) */
 #define GLI_C_xLifeBarExtensionScale 0.00833333377f  /* 1 / 120 */
 #define GLI_C_xDialStartAngle 1.96349549f    /* 5 pi / 8 */
-#define GLI_C_xDialSweep 5.89048624f         /* 15 pi / 8 pour 100 % */
+#define GLI_C_xDialSweep 5.89048624f         /* 15 pi / 8 pour 100 % | EN: 15 pi / 8 for 100% */
 #define GLI_C_xDialStep 0.490873843f         /* 5 pi / 32 */
 #define GLI_C_ulDialMaxSteps 12
 #define GLI_C_ulTriangleFan 6u            /* D3DPT_TRIANGLEFAN */
 #define GLI_C_xHalf 0.5f
 #define GLI_C_xOne 1.0f
-#define GLI_C_ulBossCounterMax 5             /* compteur de la barre de boss : 1 à 5 */
+#define GLI_C_ulBossCounterMax 5             /* compteur de la barre de boss : 1 à 5 | EN: boss bar counter: 1 to 5 */
 
-/* fnmsubs : -(a × b - c) en une seule opération */
+/* fnmsubs : -(a × b - c) en une seule opération | EN: fnmsubs: -(a × b - c) in a single operation */
 #define GLI_M_xFNMS(a, b, c) (-R3_FMS((a), (b), (c)))
 
 /* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
- * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature. */
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature.
+ * EN: Float -> unsigned integer conversion of the CodeWarrior library (__cvt_fp2unsigned, sub_28FD20):
+ * negative -> 0, >= 2^32 or NaN -> 0xFFFFFFFF, otherwise truncation. */
 static ubiU32 GLI_fn_ulLifeBarFloatToU32(double dValue)
 {
     if (dValue < 0.0)
@@ -89,9 +103,11 @@ static ubiU32 GLI_fn_ulLifeBarFloatToU32(double dValue)
     return (ubiU32)R3_FloatToS32(dValue - 2147483648.0) + 0x80000000u;
 }
 
-/* ==== Paramètres posés par l'IA ========================================================================= */
+/* ==== Paramètres posés par l'IA =========================================================================
+ * EN: ==== Parameters set by the AI ========================================================================== */
 
-/* 0x107730 — barres de vie du joueur : six paramètres, matériau, opacité (0..1, mise sur l'octet de poids fort) */
+/* 0x107730 — barres de vie du joueur : six paramètres, matériau, opacité (0..1, mise sur l'octet de poids fort)
+ * EN: player health bars: six parameters, material, opacity (0..1, put in the high byte) */
 void GLI_vAddLifeBars(float xParam0, float xParam1, float xParam2, float xParam3, float xParam4, float xParam5,
                       GLI_tdstMaterial *p_stMaterial, float xAlpha)
 {
@@ -105,7 +121,8 @@ void GLI_vAddLifeBars(float xParam0, float xParam1, float xParam2, float xParam3
     GLI_g_ulLifeBarsAlpha = GLI_fn_ulLifeBarFloatToU32(GLI_C_xAlphaToByte * xAlpha) << 24;
 }
 
-/* 0x107650 — barre de vie de boss : position (x, y), valeur et maximum, compteur (1 à 5), matériau, opacité */
+/* 0x107650 — barre de vie de boss : position (x, y), valeur et maximum, compteur (1 à 5), matériau, opacité
+ * EN: boss health bar: position (x, y), value and maximum, counter (1 to 5), material, opacity */
 void GLI_vAddBigBossLifeBars(float xParam0, float xParam1, float xParam2, float xParam3, float xParam4,
                              GLI_tdstMaterial *p_stMaterial, float xAlpha)
 {
@@ -118,11 +135,15 @@ void GLI_vAddBigBossLifeBars(float xParam0, float xParam1, float xParam2, float 
     GLI_g_ulBigBossLifeBarsAlpha = GLI_fn_ulLifeBarFloatToU32(GLI_C_xAlphaToByte * xAlpha) << 24;
 }
 
-/* ==== Outils communs ==================================================================================== */
+/* ==== Outils communs ====================================================================================
+ * EN: ==== Common tools ====================================================================================== */
 
 /* Verrouille le tampon des sprites pour ulNb sommets de plus : à la suite (D3DLOCK_NOOVERWRITE) s'il reste de la
  * place, sinon tampon vidé (D3DLOCK_DISCARD), profondeur des 1000 sommets remise et compte remis à 0. Faux
- * (sommets à NULL) si le verrouillage échoue */
+ * (sommets à NULL) si le verrouillage échoue
+ * EN: Lock the sprite buffer for ulNb more vertices: appending (D3DLOCK_NOOVERWRITE) if there is room left,
+ * otherwise buffer discarded (D3DLOCK_DISCARD), depth of the 1000 vertices set again and count reset to 0. False
+ * (vertices NULL) if the lock fails */
 static ACP_tdxBool GLI_fn_bLockLifeBarVertices(ubiU32 ulNb)
 {
     ubiU32 i;
@@ -148,7 +169,8 @@ static ACP_tdxBool GLI_fn_bLockLifeBarVertices(ubiU32 ulNb)
     return 1;
 }
 
-/* Coupe la transformation des coordonnées de texture de l'étage 0 si elle a été posée */
+/* Coupe la transformation des coordonnées de texture de l'étage 0 si elle a été posée
+ * EN: Turn off the stage 0 texture coordinate transform if it has been set */
 static void GLI_fn_vLifeBarResetTextureTransform(void)
 {
     GLI_tdstDX8StageState *p_stStage0;
@@ -163,7 +185,7 @@ static void GLI_fn_vLifeBarResetTextureTransform(void)
     }
 }
 
-/* Couleur des ulNb sommets suivants du tampon des sprites */
+/* Couleur des ulNb sommets suivants du tampon des sprites | EN: Color of the next ulNb vertices of the sprite buffer */
 static void GLI_fn_vLifeBarSetColors(ubiU32 ulNb, ubiU32 ulColor)
 {
     GLI_tdstSpriteVertex *p_stVertex = &GLI_g_p_vSpriteVertices[GLI_g_ulNbSpriteVertices];
@@ -174,7 +196,9 @@ static void GLI_fn_vLifeBarSetColors(ubiU32 ulNb, ubiU32 ulColor)
 }
 
 /* Quad écrit en p_stVertex : sommets (xX1, xY1) (xX1, xY2) (xX2, xY2) (xX2, xY1), coordonnées de texture prises
- * dans p_stUV (xU1 relu pour les deux premiers sommets, xU2 pour les deux derniers, comme l'original) */
+ * dans p_stUV (xU1 relu pour les deux premiers sommets, xU2 pour les deux derniers, comme l'original)
+ * EN: Quad written at p_stVertex: vertices (xX1, xY1) (xX1, xY2) (xX2, xY2) (xX2, xY1), texture coordinates taken
+ * from p_stUV (xU1 reread for the first two vertices, xU2 for the last two, like the original) */
 static void GLI_fn_vLifeBarQuad(GLI_tdstSpriteVertex *p_stVertex, float xX1, float xY1, float xX2, float xY2,
                                 float xU1, const GLI_tdstLifeBarUV *p_stUV)
 {
@@ -196,7 +220,8 @@ static void GLI_fn_vLifeBarQuad(GLI_tdstSpriteVertex *p_stVertex, float xX1, flo
     p_stVertex[3].fV = p_stUV->xV1;
 }
 
-/* Dessine ulNb sommets (ulNb / 2 triangles) du tampon des sprites à partir du compte courant */
+/* Dessine ulNb sommets (ulNb / 2 triangles) du tampon des sprites à partir du compte courant
+ * EN: Draw ulNb vertices (ulNb / 2 triangles) of the sprite buffer from the current count */
 static void GLI_fn_vLifeBarDraw(ubiU32 ulNb)
 {
     IDirect3DDevice8_SetIndices(GLI_DX8_g_p_stDevice, GLI_g_p_stQuadIndexBuffer, GLI_g_ulNbSpriteVertices);
@@ -207,7 +232,9 @@ static void GLI_fn_vLifeBarDraw(ubiU32 ulNb)
 }
 
 /* Début commun : brouillard coupé, matériau des barres choisi (masque de dessin -1025), test alpha coupé,
- * paramètres de transparence */
+ * paramètres de transparence
+ * EN: Common start: fog off, bar material selected (draw mask -1025), alpha test off,
+ * transparency parameters */
 static void GLI_fn_vLifeBarBeginMaterial(GLI_tdstMaterial *p_stMaterial)
 {
     GLI_vFogOff();
@@ -225,12 +252,17 @@ static void GLI_fn_vLifeBarBeginMaterial(GLI_tdstMaterial *p_stMaterial)
     GLI_vDoTransparentTextureSelection();
 }
 
-/* ==== Barre de boss ===================================================================================== */
+/* ==== Barre de boss =====================================================================================
+ * EN: ==== Boss bar ========================================================================================== */
 
 /* 0x1058e0 — barre de vie de boss (si son opacité n'est pas nulle) : cadre, embout et pictogramme à gauche,
  * compteur (1 à 5, paramètre 4) dans le cadre, puis les parties vides des trois segments de la jauge à droite de
  * la valeur (paramètre 2 sur le maximum, paramètre 3). Position : paramètres 0 et 1 en pourcentage de l'écran.
- * Un échec du verrouillage du tampon quitte sans rétablir le brouillard, comme l'original. */
+ * Un échec du verrouillage du tampon quitte sans rétablir le brouillard, comme l'original.
+ * EN: boss health bar (if its opacity is not zero): frame, end piece and pictogram on the left,
+ * counter (1 to 5, parameter 4) in the frame, then the empty parts of the three gauge segments to the right of
+ * the value (parameter 2 over the maximum, parameter 3). Position: parameters 0 and 1 as screen percentage.
+ * A buffer lock failure exits without restoring the fog, like the original. */
 void GLI_vDisplayBigBossLifeBars(void)
 {
     GLI_tdstDeviceAttributesView stDev;
@@ -241,14 +273,16 @@ void GLI_vDisplayBigBossLifeBars(void)
     float xScreenX, xScreenY, xToScreenX, xToScreenY, xRatio, xUVToX, xUVToY, xFrameW, xFrameH;
     float xRight, xBottom, xLeft, xTop, xAnchorX, xIconSpan, xCapLeft, xIconLeft, xCapY;
     float xValueX, xGaugeStart, xSeg1End, xSeg2End, xGaugeEnd, xGaugeTop, xGaugeBottom;
-    /* bornes gauches des parties vides : posées seulement avec leur drapeau, lues de même */
+    /* bornes gauches des parties vides : posées seulement avec leur drapeau, lues de même
+     * EN: left bounds of the empty parts: set only with their flag, read likewise */
     float xQuad1X = 0.0f, xQuad1U = 0.0f, xQuad2X = 0.0f, xQuad2U = 0.0f, xQuad3X = 0.0f, xQuad3U = 0.0f;
 
     if (GLI_g_ulBigBossLifeBarsAlpha == 0)
         return;
     ulColor = GLI_g_ulBigBossLifeBarsAlpha | GLI_C_ulOpaqueRGB;
     GLD_bGetDeviceAttributes(GAM_g_stEngineStructure.swDisplayDevice, &stDev);
-    /* le champ +0x04 sert d'abscisse et +0x00 d'ordonnée (noms de GLD_tdstDeviceAttributes peut-être inversés) */
+    /* le champ +0x04 sert d'abscisse et +0x00 d'ordonnée (noms de GLD_tdstDeviceAttributes peut-être inversés)
+     * EN: field +0x04 serves as x and +0x00 as y (names of GLD_tdstDeviceAttributes possibly swapped) */
     xScreenX = (float)stDev.ulHeight;
     xScreenY = (float)stDev.ulWidth;
     xToScreenX = GLI_C_xLifeBarPercent * xScreenX;
@@ -257,17 +291,20 @@ void GLI_vDisplayBigBossLifeBars(void)
     GLI_fn_vLifeBarBeginMaterial(GLI_g_stBigBossLifeBars.p_stMaterial);
 
     /* échelles : la hauteur du cadre de la barre du joueur vaut 20 % de l'écran ; sa largeur suit ses
-     * proportions corrigées du rapport de l'écran (xRatio) */
+     * proportions corrigées du rapport de l'écran (xRatio)
+     * EN: scales: the height of the player bar frame is 20% of the screen; its width follows its
+     * proportions corrected by the screen ratio (xRatio) */
     xRight = GLI_g_stBigBossLifeBars.a5_fParams[0] * xToScreenX;
     xBottom = GLI_g_stBigBossLifeBars.a5_fParams[1] * xToScreenY;
     xFrameW = GLI_g_stLifeBarFrameUV.xU2 - GLI_g_stLifeBarFrameUV.xU1;
     xFrameH = GLI_g_stLifeBarFrameUV.xV1 - GLI_g_stLifeBarFrameUV.xV2;
     xRatio = GLI_C_xLifeBarHeight / (xScreenX / xScreenY) * xFrameW / xFrameH;
-    /* bord droit de la barre du joueur (son paramètre 0) */
+    /* bord droit de la barre du joueur (son paramètre 0) | EN: right edge of the player bar (its parameter 0) */
     xAnchorX = (GLI_C_xLifeBarFull - GLI_g_stLifeBars.a6_fParams[0]) * xToScreenX;
     xUVToY = xToScreenY * (GLI_C_xLifeBarHeight / xFrameH);
     xUVToX = xToScreenX * (xRatio / xFrameW);
-    /* cadre (bas droit en paramètres 0 et 1), puis jauge : début, fins des segments 1 et 2, fin */
+    /* cadre (bas droit en paramètres 0 et 1), puis jauge : début, fins des segments 1 et 2, fin
+     * EN: frame (bottom right in parameters 0 and 1), then gauge: start, ends of segments 1 and 2, end */
     xLeft = GLI_M_xFNMS(xUVToX, GLI_g_stBossBarFrameUV.xU2 - GLI_g_stBossBarFrameUV.xU1, xRight);
     xTop = GLI_M_xFNMS(xUVToY, GLI_g_stBossBarFrameUV.xV1 - GLI_g_stBossBarFrameUV.xV2, xBottom);
     xGaugeStart = R3_FMA(xUVToX, GLI_g_stBossBarSegmentStart.xU1 - GLI_g_stBossBarIconUV.xU1, xAnchorX);
@@ -277,14 +314,16 @@ void GLI_vDisplayBigBossLifeBars(void)
     xGaugeBottom = R3_FMA(xUVToY, GLI_g_stBossBarFrameUV.xV1 - GLI_g_stBossBarGaugePos.xV2, xTop);
     xSeg1End = R3_FMA(xUVToX, GLI_g_stBossBarSegment1UV.xU2 - GLI_g_stBossBarSegment1UV.xU1, xGaugeStart);
 
-    /* compteur 1 à 5 : quatre quads (le quatrième est le chiffre), sinon trois */
+    /* compteur 1 à 5 : quatre quads (le quatrième est le chiffre), sinon trois
+     * EN: counter 1 to 5: four quads (the fourth is the digit), otherwise three */
     ulCounter = GLI_fn_ulLifeBarFloatToU32(GLI_g_stBigBossLifeBars.a5_fParams[4]);
     ulNbFrameVertices = 16;
     if (ulCounter > GLI_C_ulBossCounterMax || ulCounter == 0)
         ulNbFrameVertices = 12;
     else
         ulCounter--;
-    /* valeur : paramètre 2 sur le maximum (paramètre 3), comptée depuis la fin de la jauge */
+    /* valeur : paramètre 2 sur le maximum (paramètre 3), comptée depuis la fin de la jauge
+     * EN: value: parameter 2 over the maximum (parameter 3), counted from the end of the gauge */
     xValueX = GLI_M_xFNMS(GLI_g_stBigBossLifeBars.a5_fParams[2] / GLI_g_stBigBossLifeBars.a5_fParams[3],
                           xGaugeEnd - xGaugeStart, xGaugeEnd);
     xIconSpan = GLI_M_xFNMS(xUVToX, GLI_g_stBossBarIconUV.xU2 - GLI_g_stBossBarIconUV.xU1, xLeft - xAnchorX);
@@ -294,7 +333,7 @@ void GLI_vDisplayBigBossLifeBars(void)
     GLI_fn_vLifeBarResetTextureTransform();
     GLI_fn_vLifeBarSetColors(ulNbFrameVertices, ulColor);
 
-    /* cadre, embout, pictogramme */
+    /* cadre, embout, pictogramme | EN: frame, end piece, pictogram */
     p_stVertex = &GLI_g_p_vSpriteVertices[GLI_g_ulNbSpriteVertices];
     xCapLeft = xLeft - xIconSpan;
     GLI_fn_vLifeBarQuad(&p_stVertex[0], xLeft, xTop, xRight, xBottom, GLI_g_stBossBarFrameUV.xU1,
@@ -311,7 +350,8 @@ void GLI_vDisplayBigBossLifeBars(void)
                             xCapLeft);
     GLI_fn_vLifeBarQuad(&p_stVertex[8], xIconLeft, xCapY, xCapLeft, xBottom, GLI_g_stBossBarIconUV.xU1,
                         &GLI_g_stBossBarIconUV);
-    /* sic : un compteur nul (12 sommets dessinés) écrit quand même le quatrième quad, avec le chiffre 1 */
+    /* sic : un compteur nul (12 sommets dessinés) écrit quand même le quatrième quad, avec le chiffre 1
+     * EN: sic: a zero counter (12 vertices drawn) still writes the fourth quad, with the digit 1 */
     if (ulCounter < GLI_C_ulBossCounterMax) {
         float xX1 = R3_FMA(xUVToX, GLI_g_stBossBarCounterPos.xU1 - GLI_g_stBossBarFrameUV.xU1, xLeft);
         float xY1 = R3_FMA(xUVToY, GLI_g_stBossBarFrameUV.xV1 - GLI_g_stBossBarCounterPos.xV1, xTop);
@@ -325,7 +365,8 @@ void GLI_vDisplayBigBossLifeBars(void)
     GLI_fn_vLifeBarDraw(ulNbFrameVertices);
     GLI_g_ulNbSpriteVertices += ulNbFrameVertices;
 
-    /* parties vides de la jauge, de la valeur vers la droite : segment 3 (le plus à droite), 2, puis 1 */
+    /* parties vides de la jauge, de la valeur vers la droite : segment 3 (le plus à droite), 2, puis 1
+     * EN: empty parts of the gauge, from the value to the right: segment 3 (rightmost), 2, then 1 */
     bSegment3 = bSegment2 = bSegment1 = 0;
     ulNbGaugeVertices = 0;
     if (xValueX < xGaugeEnd) {
@@ -381,9 +422,11 @@ void GLI_vDisplayBigBossLifeBars(void)
         GLI_vFogOn();
 }
 
-/* ==== Barres du joueur ================================================================================== */
+/* ==== Barres du joueur ==================================================================================
+ * EN: ==== Player bars ======================================================================================= */
 
-/* Sommet du cadran (éventail de triangles) : position (xX, xY), coordonnées de texture */
+/* Sommet du cadran (éventail de triangles) : position (xX, xY), coordonnées de texture
+ * EN: Vertex of the dial (triangle fan): position (xX, xY), texture coordinates */
 static void GLI_fn_vLifeBarDialVertex(GLI_tdstSpriteVertex *p_stVertex, float xX, float xY, ubiU32 ulColor, float xU,
                                       float xV)
 {
@@ -400,7 +443,13 @@ static void GLI_fn_vLifeBarDialVertex(GLI_tdstSpriteVertex *p_stVertex, float xX
  * second tampon des sprites, éventail de triangles), cadre, rallonge (d'autant plus longue que le maximum,
  * paramètre 4, est grand), embout, élément facultatif (paramètre 5 non nul), puis les parties vides des trois
  * segments de la jauge à droite de la valeur (paramètre 3 sur le maximum). Position : bas droit du cadre en
- * paramètres 0 et 1, en pourcentage de l'écran. Un échec du verrouillage quitte sans rétablir le brouillard. */
+ * paramètres 0 et 1, en pourcentage de l'écran. Un échec du verrouillage quitte sans rétablir le brouillard.
+ *
+ * EN: player health bars (if their opacity is not zero): round dial (parameter 2 as percentage,
+ * second sprite buffer, triangle fan), frame, extension (longer the larger the maximum,
+ * parameter 4), end piece, optional element (parameter 5 nonzero), then the empty parts of the three
+ * gauge segments to the right of the value (parameter 3 over the maximum). Position: bottom right of the frame in
+ * parameters 0 and 1, as screen percentage. A lock failure exits without restoring the fog. */
 void GLI_vDisplayLifeBars(void)
 {
     GLI_tdstDeviceAttributesView stDev;
@@ -412,7 +461,8 @@ void GLI_vDisplayLifeBars(void)
     float xLeft, xRight, xTop, xBottom, xExtension, xExtensionShift, xCapRight, xCapTop, xCapLeft;
     float xValueX, xGaugeStart, xSeg1End, xSeg2End, xGaugeEnd, xGaugeTop, xGaugeBottom;
     float xValue, xMax;
-    /* bornes gauches des parties vides : posées seulement avec leur drapeau, lues de même */
+    /* bornes gauches des parties vides : posées seulement avec leur drapeau, lues de même
+     * EN: left bounds of the empty parts: set only with their flag, read likewise */
     float xQuad1X = 0.0f, xQuad1U = 0.0f, xQuad2X = 0.0f, xQuad2U = 0.0f, xQuad3X = 0.0f, xQuad3U = 0.0f;
 
     if (GLI_g_ulLifeBarsAlpha == 0)
@@ -421,7 +471,8 @@ void GLI_vDisplayLifeBars(void)
     xValue = GLI_g_stLifeBars.a6_fParams[3];
     ulColor = GLI_g_ulLifeBarsAlpha | GLI_C_ulOpaqueRGB;
     GLD_bGetDeviceAttributes(GAM_g_stEngineStructure.swDisplayDevice, &stDev);
-    /* le champ +0x04 sert d'abscisse et +0x00 d'ordonnée (comme pour la barre de boss) */
+    /* le champ +0x04 sert d'abscisse et +0x00 d'ordonnée (comme pour la barre de boss)
+     * EN: field +0x04 serves as x and +0x00 as y (as for the boss bar) */
     xScreenX = (float)stDev.ulHeight;
     xScreenY = (float)stDev.ulWidth;
     xToScreenX = GLI_C_xLifeBarPercent * xScreenX;
@@ -430,7 +481,8 @@ void GLI_vDisplayLifeBars(void)
     bFog = GLI_BIG_GLOBALS->bFogIsOn;
     GLI_fn_vLifeBarBeginMaterial(GLI_g_stLifeBars.p_stMaterial);
 
-    /* échelles (comme la barre de boss) et cadre : bas droit en paramètres 0 et 1, hauteur 20 % */
+    /* échelles (comme la barre de boss) et cadre : bas droit en paramètres 0 et 1, hauteur 20 %
+     * EN: scales (like the boss bar) and frame: bottom right in parameters 0 and 1, height 20% */
     xFrameH = GLI_g_stLifeBarFrameUV.xV1 - GLI_g_stLifeBarFrameUV.xV2;
     xFrameW = GLI_g_stLifeBarFrameUV.xU2 - GLI_g_stLifeBarFrameUV.xU1;
     xRatio = GLI_C_xLifeBarHeight / (xScreenX / xScreenY) * xFrameW / xFrameH;
@@ -438,7 +490,8 @@ void GLI_vDisplayLifeBars(void)
     xUVToX = xToScreenX * (xRatio / xFrameW);
     xUVToY = xToScreenY * (GLI_C_xLifeBarHeight / xFrameH);
     xLeft = (GLI_g_stLifeBars.a6_fParams[0] - xRatio) * xToScreenX;
-    /* rallonge : proportionnelle au maximum, moins la place déjà prise à droite de la jauge */
+    /* rallonge : proportionnelle au maximum, moins la place déjà prise à droite de la jauge
+     * EN: extension: proportional to the maximum, minus the room already taken to the right of the gauge */
     xExtension = (GLI_C_xLifeBarExtensionWidth * xScreenX
                   - R3_FMA(xUVToX, GLI_g_stLifeBarFrameUV.xU2 - GLI_g_stLifeBarGaugePosRight.xU2,
                            xUVToX * (GLI_g_stLifeBarGaugePosLeft.xU1 - GLI_g_stLifeBarCapUV.xU1)))
@@ -448,7 +501,8 @@ void GLI_vDisplayLifeBars(void)
     xExtension = GLI_C_xLifeBarExtensionScale * xExtension;
     xSeg1End = R3_FMA(xUVToX, GLI_g_stLifeBarGaugePosLeft.xU2 - GLI_g_stLifeBarFrameUV.xU1, xLeft);
     xRight = GLI_g_stLifeBars.a6_fParams[0] * xToScreenX;
-    /* sic : longueur en abscisse corrigée par l'échelle des ordonnées */
+    /* sic : longueur en abscisse corrigée par l'échelle des ordonnées
+     * EN: sic: horizontal length corrected by the vertical scale */
     xExtension = GLI_M_xFNMS(xUVToY, GLI_g_stLifeBarGaugePosRight.xU2 - GLI_g_stLifeBarFrameUV.xU1, xExtension);
     xBottom = GLI_g_stLifeBars.a6_fParams[1] * xToScreenY;
     xGaugeTop = R3_FMA(xUVToY, GLI_g_stLifeBarFrameUV.xV1 - GLI_g_stLifeBarGaugePosRight.xV1, xTop);
@@ -456,7 +510,8 @@ void GLI_vDisplayLifeBars(void)
     xGaugeStart = R3_FMA(xUVToX, GLI_g_stLifeBarGaugePosLeft.xU1 - GLI_g_stLifeBarFrameUV.xU1, xLeft);
     xExtensionShift = 0.0f;
     if (xExtension > 0.0f) {
-        /* rallonge visible : début de la jauge et fin du segment 1 décalés à gauche */
+        /* rallonge visible : début de la jauge et fin du segment 1 décalés à gauche
+         * EN: extension visible: gauge start and end of segment 1 shifted left */
         xExtensionShift = GLI_M_xFNMS(xUVToX, GLI_g_stLifeBarCapUV.xU2 - GLI_g_stLifeBarGaugePosLeft.xU2,
                                       xExtension);
         xGaugeStart = xGaugeStart - xExtensionShift;
@@ -470,7 +525,9 @@ void GLI_vDisplayLifeBars(void)
     xValueX = GLI_M_xFNMS(xValue / xMax, xGaugeEnd - xGaugeStart, xGaugeEnd);
 
     /* cadran : éventail autour du centre, de 5 pi / 8 à 5 pi / 8 + 15 pi / 8 × paramètre 2 / 100, par pas de
-     * 5 pi / 32 (douze au plus) ; sommets écrits à l'adresse lue AVANT le verrouillage, comme l'original */
+     * 5 pi / 32 (douze au plus) ; sommets écrits à l'adresse lue AVANT le verrouillage, comme l'original
+     * EN: dial: fan around the center, from 5 pi / 8 to 5 pi / 8 + 15 pi / 8 × parameter 2 / 100, in steps of
+     * 5 pi / 32 (twelve at most); vertices written at the address read BEFORE the lock, like the original */
     if (GLI_g_stLifeBars.a6_fParams[2] > 0.0f) {
         float xDialYV2 = R3_FMA(xUVToY, GLI_g_stLifeBarFrameUV.xV1 - GLI_g_stLifeBarDialPos.xV2, xTop);
         float xDialYV1 = R3_FMA(xUVToY, GLI_g_stLifeBarFrameUV.xV1 - GLI_g_stLifeBarDialPos.xV1, xTop);
@@ -509,7 +566,7 @@ void GLI_vDisplayLifeBars(void)
             xUsed = xAngle;
             bLast = 0;
             if (!(xEndAngle > xAngle)) {
-                /* dernier pas : arrêté sur l'angle final */
+                /* dernier pas : arrêté sur l'angle final | EN: last step: stopped at the final angle */
                 xUsed = xEndAngle;
                 bLast = 1;
             }
@@ -531,7 +588,7 @@ void GLI_vDisplayLifeBars(void)
         IDirect3DDevice8_DrawPrimitive(GLI_DX8_g_p_stDevice, GLI_C_ulTriangleFan, 0, ulNbDialTriangles);
     }
 
-    /* cadre, rallonge, embout, élément facultatif */
+    /* cadre, rallonge, embout, élément facultatif | EN: frame, extension, end piece, optional element */
     if (!GLI_fn_bLockLifeBarVertices(ulNbFrameVertices))
         return;
     GLI_fn_vLifeBarResetTextureTransform();
@@ -568,10 +625,12 @@ void GLI_vDisplayLifeBars(void)
     }
     IDirect3DVertexBuffer8_Unlock(GLI_g_p_stSpriteVertexBuffer);
     GLI_fn_vLifeBarDraw(ulNbFrameVertices);
-    /* sic : 16 sommets comptés quel que soit le nombre dessiné (8 à 16) ; place perdue sans autre effet */
+    /* sic : 16 sommets comptés quel que soit le nombre dessiné (8 à 16) ; place perdue sans autre effet
+     * EN: sic: 16 vertices counted whatever the number drawn (8 to 16); wasted space with no other effect */
     GLI_g_ulNbSpriteVertices += 16;
 
-    /* parties vides de la jauge, de la valeur vers la droite : segment 3 (le plus à droite), 2, puis 1 */
+    /* parties vides de la jauge, de la valeur vers la droite : segment 3 (le plus à droite), 2, puis 1
+     * EN: empty parts of the gauge, from the value to the right: segment 3 (rightmost), 2, then 1 */
     bSegment3 = bSegment2 = bSegment1 = 0;
     ulNbGaugeVertices = 0;
     if (xValueX < xGaugeEnd) {

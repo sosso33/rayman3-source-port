@@ -1,6 +1,8 @@
 /*
  * port/sound/common/r3snd_bank.c — lecteur des banques .hxc (voir r3snd_bank.h, docs/son_banques.md §2).
  * Bibliothèque C standard seulement.
+ * EN: port/sound/common/r3snd_bank.c — reader of the .hxc banks (see r3snd_bank.h, docs/son_banques.md §2).
+ * Standard C library only.
  */
 #include <ctype.h>
 #include <stdio.h>
@@ -19,16 +21,20 @@
 
 /* ---------------------------------------------------------------------------------------------------------- *
  * Mémoire d'une banque : allocations par blocs, libérées d'un coup
+ * ----------------------------------------------------------------------------------------------------------
+ * EN: ---------------------------------------------------------------------------------------------------------- *
+ * Memory of a bank: block allocations, freed all at once
  * ---------------------------------------------------------------------------------------------------------- */
 typedef struct r3sb_tdstChunk {
     struct r3sb_tdstChunk *p_stNext;
     size_t ulUsed, ulSize;
-    /* données à la suite */
+    /* données à la suite | EN: data follows */
 } r3sb_tdstChunk;
 
 typedef struct R3SB_Bank {
-    char szPath[R3SB_C_ulPath];          /* chemin de l'hôte (identité) */
-    char szDir[R3SB_C_ulPath];           /* son dossier (fichiers externes relatifs) */
+    char szPath[R3SB_C_ulPath];          /* chemin de l'hôte (identité) | EN: host path (identity) */
+    char szDir[R3SB_C_ulPath];           /* son dossier (fichiers externes relatifs)
+                                          * EN: its directory (relative external files) */
     uint8_t *p_ucData;
     size_t ulSize;
     R3SB_Object *a_stObjects;
@@ -36,7 +42,7 @@ typedef struct R3SB_Bank {
     r3sb_tdstChunk *p_stArena;
     char a_szGroups[R3SB_C_ulNbGroups][R3SB_C_ulGroupName];
     uint32_t ulNbGroups;
-    uint8_t bPending;                    /* en attente du prochain FinishLoad */
+    uint8_t bPending;                    /* en attente du prochain FinishLoad | EN: waiting for the next FinishLoad */
     struct R3SB_Bank *p_stNext;
 } R3SB_Bank;
 
@@ -65,6 +71,9 @@ static void *r3sb_p_vAlloc(R3SB_Bank *p_stBank, size_t ulSize)
 
 /* ---------------------------------------------------------------------------------------------------------- *
  * État global
+ * ----------------------------------------------------------------------------------------------------------
+ * EN: ---------------------------------------------------------------------------------------------------------- *
+ * Global state
  * ---------------------------------------------------------------------------------------------------------- */
 static R3SB_Bank *r3sb_p_stFirstBank;
 static R3SB_Object *r3sb_a_p_stBuckets[R3SB_C_ulNbBuckets];
@@ -81,6 +90,9 @@ static uint32_t r3sb_ulNbFiles;
 
 /* ---------------------------------------------------------------------------------------------------------- *
  * Chemins sans casse
+ * ----------------------------------------------------------------------------------------------------------
+ * EN: ---------------------------------------------------------------------------------------------------------- *
+ * Case-insensitive paths
  * ---------------------------------------------------------------------------------------------------------- */
 void R3SB_vSetResolver(R3SB_tdfnResolve p_fnResolve)
 {
@@ -97,7 +109,8 @@ static int r3sb_bFileExists(const char *szPath)
     return 1;
 }
 
-/* Variante de casse k d'un composant : 0 tel quel, 1 majuscules, 2 minuscules, 3 initiale majuscule */
+/* Variante de casse k d'un composant : 0 tel quel, 1 majuscules, 2 minuscules, 3 initiale majuscule
+ * EN: Case variant k of a component: 0 as is, 1 uppercase, 2 lowercase, 3 capitalized */
 static void r3sb_vCase(const char *szIn, char *szOut, size_t ulOut, int k)
 {
     size_t i;
@@ -114,7 +127,8 @@ static void r3sb_vCase(const char *szIn, char *szOut, size_t ulOut, int k)
     szOut[i] = '\0';
 }
 
-/* Repli en C standard : essais des 4 casses composant par composant (au plus 4 composants) */
+/* Repli en C standard : essais des 4 casses composant par composant (au plus 4 composants)
+ * EN: Standard C fallback: trials of the 4 cases component by component (at most 4 components) */
 static int r3sb_bTryCases(const char *szBase, char a_szParts[][256], int iNbParts, int iPart, char *szOut,
                           size_t ulOut)
 {
@@ -209,6 +223,9 @@ int R3SB_bDirectory(uint32_t ulIndex, char *szOut, size_t ulOut)
 
 /* ---------------------------------------------------------------------------------------------------------- *
  * Table des objets
+ * ----------------------------------------------------------------------------------------------------------
+ * EN: ---------------------------------------------------------------------------------------------------------- *
+ * Object table
  * ---------------------------------------------------------------------------------------------------------- */
 static uint32_t r3sb_ulHash(uint32_t ulHi, uint32_t ulLo)
 {
@@ -240,6 +257,9 @@ const R3SB_Object *R3SB_p_stFind(uint32_t ulHi, uint32_t ulLo)
 
 /* ---------------------------------------------------------------------------------------------------------- *
  * Lecture petit-boutiste bornée
+ * ----------------------------------------------------------------------------------------------------------
+ * EN: ---------------------------------------------------------------------------------------------------------- *
+ * Bounded little-endian reading
  * ---------------------------------------------------------------------------------------------------------- */
 typedef struct r3sb_tdstCursor {
     const uint8_t *p_ucData;
@@ -295,7 +315,8 @@ static R3SB_UUID r3sb_stUuid(r3sb_tdstCursor *c)
     return u;
 }
 
-/* chaîne : u32 longueur + octets (sans zéro) → copie terminée dans la mémoire de la banque */
+/* chaîne : u32 longueur + octets (sans zéro) → copie terminée dans la mémoire de la banque
+ * EN: string: u32 length + bytes (no zero) → terminated copy in the bank's memory */
 static const char *r3sb_szStr(r3sb_tdstCursor *c, R3SB_Bank *p_stBank)
 {
     uint32_t n = r3sb_ulU32(c);
@@ -314,7 +335,8 @@ static const char *r3sb_szStr(r3sb_tdstCursor *c, R3SB_Bank *p_stBank)
     return s;
 }
 
-/* langue : 4 octets retournés (« \0\0rf » → « fr »), espaces et zéros ôtés */
+/* langue : 4 octets retournés (« \0\0rf » → « fr »), espaces et zéros ôtés
+ * EN: language: 4 bytes reversed ("\0\0rf" → "fr"), spaces and zeros removed */
 static void r3sb_vFourCC(r3sb_tdstCursor *c, char *szOut)
 {
     int i, k = 0;
@@ -335,6 +357,9 @@ static void r3sb_vFourCC(r3sb_tdstCursor *c, char *szOut)
 
 /* ---------------------------------------------------------------------------------------------------------- *
  * Fichiers externes (Data.hos, Data.hst)
+ * ----------------------------------------------------------------------------------------------------------
+ * EN: ---------------------------------------------------------------------------------------------------------- *
+ * External files (Data.hos, Data.hst)
  * ---------------------------------------------------------------------------------------------------------- */
 static int32_t r3sb_lExternalFile(const R3SB_Bank *p_stBank, const char *szName)
 {
@@ -343,7 +368,8 @@ static int32_t r3sb_lExternalFile(const R3SB_Bank *p_stBank, const char *szName)
     uint32_t i;
     int bFound = R3SB_bResolve(p_stBank->szDir, szName, szPath, sizeof szPath);
 
-    /* repli : dernier composant dans les dossiers de recherche */
+    /* repli : dernier composant dans les dossiers de recherche
+     * EN: fallback: last component in the search directories */
     szLast = szName + strlen(szName);
     while (szLast > szName && szLast[-1] != '\\' && szLast[-1] != '/')
         szLast--;
@@ -363,6 +389,9 @@ static int32_t r3sb_lExternalFile(const R3SB_Bank *p_stBank, const char *szName)
 
 /* ---------------------------------------------------------------------------------------------------------- *
  * Objets
+ * ----------------------------------------------------------------------------------------------------------
+ * EN: ---------------------------------------------------------------------------------------------------------- *
+ * Objects
  * ---------------------------------------------------------------------------------------------------------- */
 static void r3sb_vParseEvent(r3sb_tdstCursor *c, R3SB_Bank *b, R3SB_Event *o)
 {
@@ -445,7 +474,8 @@ static void r3sb_vParseSwitch(r3sb_tdstCursor *c, R3SB_Bank *b, R3SB_Switch *o)
         o->ulNbItems = 0;
 }
 
-/* Repères : « cue » (id, position, …, décalage en échantillons) et étiquettes « labl » de LIST/adtl */
+/* Repères : « cue » (id, position, …, décalage en échantillons) et étiquettes « labl » de LIST/adtl
+ * EN: Markers: "cue" (id, position, …, offset in samples) and "labl" labels of LIST/adtl */
 static void r3sb_vParseMarkers(R3SB_Bank *b, R3SB_WaveFile *o, const uint8_t *p_ucCue, uint32_t ulCue,
                                const uint8_t *p_ucList, uint32_t ulList)
 {
@@ -487,7 +517,7 @@ static void r3sb_vParseMarkers(R3SB_Bank *b, R3SB_WaveFile *o, const uint8_t *p_
             }
         }
     }
-    /* ordre croissant des positions (pour la lecture) */
+    /* ordre croissant des positions (pour la lecture) | EN: increasing order of positions (for playback) */
     for (i = 1; i < n; i++) {
         R3SB_Marker t = o->a_stMarkers[i];
         uint32_t j = i;
@@ -552,7 +582,8 @@ static void r3sb_vParseWaveFile(r3sb_tdstCursor *c, R3SB_Bank *b, R3SB_WaveFile 
         }
         q += 8 + cl + (cl & 1u);
     }
-    c->ulPos = c->ulSize;                /* le RIFF va jusqu'à la fin de l'objet */
+    c->ulPos = c->ulSize;                /* le RIFF va jusqu'à la fin de l'objet
+                                          * EN: the RIFF runs to the end of the object */
     if (!bHaveFmt) {
         c->bError = 1;
         return;
@@ -567,7 +598,7 @@ static void r3sb_vParseWaveFile(r3sb_tdstCursor *c, R3SB_Bank *b, R3SB_WaveFile 
 static void r3sb_vParseProgram(r3sb_tdstCursor *c, R3SB_Program *o)
 {
     static const char a_cTheme[] = "OnIsTheme";
-    size_t i, n = sizeof a_cTheme;      /* avec le zéro final */
+    size_t i, n = sizeof a_cTheme;      /* avec le zéro final | EN: with the final zero */
 
     o->p_ucCode = c->p_ucData + c->ulPos;
     o->ulSize = (uint32_t)(c->ulSize - c->ulPos);
@@ -600,6 +631,9 @@ static int32_t r3sb_lClass(const char *szClass)
 
 /* ---------------------------------------------------------------------------------------------------------- *
  * Banques
+ * ----------------------------------------------------------------------------------------------------------
+ * EN: ---------------------------------------------------------------------------------------------------------- *
+ * Banks
  * ---------------------------------------------------------------------------------------------------------- */
 static void r3sb_vFreeBank(R3SB_Bank *p_stBank)
 {
@@ -614,7 +648,7 @@ static void r3sb_vFreeBank(R3SB_Bank *p_stBank)
     free(p_stBank);
 }
 
-/* index en fin de fichier, puis objets ; 0 si mal formé */
+/* index en fin de fichier, puis objets ; 0 si mal formé | EN: index at end of file, then objects; 0 if malformed */
 static int r3sb_bParseBank(R3SB_Bank *b)
 {
     r3sb_tdstCursor c;
@@ -645,7 +679,7 @@ static int r3sb_bParseBank(R3SB_Bank *b)
         o->stId = r3sb_stUuid(&c);
         ulOff = r3sb_ulU32(&c);
         ulSize = r3sb_ulU32(&c);
-        (void)r3sb_ulU32(&c);            /* réservé */
+        (void)r3sb_ulU32(&c);            /* réservé | EN: reserved */
         o->ulNbLinks = r3sb_ulU32(&c);
         if (o->ulNbLinks > 100000u || !r3sb_bNeed(&c, (size_t)o->ulNbLinks * 8u))
             return 0;
@@ -662,12 +696,14 @@ static int r3sb_bParseBank(R3SB_Bank *b)
             k = r3sb_ulU32(&c);
             if (!r3sb_bNeed(&c, (size_t)k * 8u))
                 return 0;
-            c.ulPos += (size_t)k * 8u;   /* liens par langue : déjà dans l'objet son */
+            c.ulPos += (size_t)k * 8u;   /* liens par langue : déjà dans l'objet son
+                                          * EN: links by language: already in the sound object */
         }
         o->lClass = r3sb_lClass(szClass);
         if ((size_t)ulOff + ulSize > ulIndex || ulOff < 4)
             return 0;
-        /* objet : « str classe », uuid (répètent l'index), puis les champs de la classe */
+        /* objet : « str classe », uuid (répètent l'index), puis les champs de la classe
+         * EN: object: "str class", uuid (they repeat the index), then the fields of the class */
         memset(&oc, 0, sizeof oc);
         oc.p_ucData = b->p_ucData;
         oc.ulPos = ulOff;
@@ -691,7 +727,7 @@ static int r3sb_bParseBank(R3SB_Bank *b)
         case R3SB_CLS_SWITCH: r3sb_vParseSwitch(&oc, b, &o->u.stSwitch); break;
         case R3SB_CLS_WAVEFILE: r3sb_vParseWaveFile(&oc, b, &o->u.stWave); break;
         case R3SB_CLS_PROGRAM: r3sb_vParseProgram(&oc, &o->u.stProgram); break;
-        default: break;                  /* acteur, inconnu : découpé seulement */
+        default: break;                  /* acteur, inconnu : découpé seulement | EN: actor, unknown: only split out */
         }
         if (oc.bError)
             return 0;
@@ -718,7 +754,7 @@ int R3SB_lLoadBankFile(const char *szHostPath)
     char *s;
 
     if (b != NULL) {
-        b->bPending = 1;                 /* rangée aussi dans le prochain groupe */
+        b->bPending = 1;                 /* rangée aussi dans le prochain groupe | EN: also stored in the next group */
         return 1;
     }
     p_stFile = fopen(szHostPath, "rb");
@@ -778,7 +814,8 @@ int R3SB_lLoadBank(const char *szName)
     for (i = 0; i < r3sb_ulNbDirs; i++)
         if (R3SB_bResolve(r3sb_a_szDirs[i], szRel, szPath, sizeof szPath))
             return R3SB_lLoadBankFile(szPath);
-    return 0;                            /* « Can't find the bank » : sans effet */
+    return 0;                            /* « Can't find the bank » : sans effet
+                                          * EN: "Can't find the bank": no effect */
 }
 
 void R3SB_vFinishLoad(const char *szGroup)
@@ -847,6 +884,9 @@ int R3SB_bUnloadGroup(const char *szGroup)
 
 /* ---------------------------------------------------------------------------------------------------------- *
  * Cache des données de sons
+ * ----------------------------------------------------------------------------------------------------------
+ * EN: ---------------------------------------------------------------------------------------------------------- *
+ * Sound data cache
  * ---------------------------------------------------------------------------------------------------------- */
 typedef struct r3sb_tdstCache {
     int32_t lFile;
@@ -866,7 +906,8 @@ void R3SB_vSetCacheLimit(size_t ulBytes)
     r3sb_ulCacheLimit = ulBytes;
 }
 
-/* libère les données inutilisées les plus anciennes au-delà de la limite (ou toutes si bAll) */
+/* libère les données inutilisées les plus anciennes au-delà de la limite (ou toutes si bAll)
+ * EN: frees the oldest unused data beyond the limit (or all of it if bAll) */
 static void r3sb_vTrimCache(int bAll)
 {
     for (;;) {
@@ -900,7 +941,8 @@ const uint8_t *R3SB_p_ucAcquireWave(const R3SB_Object *p_stObj, uint32_t *p_ulSi
         return NULL;
     w = &p_stObj->u.stWave;
     if (w->lFile < 0) {
-        /* données dans la banque (aucun cas dans le jeu) : valables tant que la banque est chargée */
+        /* données dans la banque (aucun cas dans le jeu) : valables tant que la banque est chargée
+         * EN: data inside the bank (no case in the game): valid as long as the bank is loaded */
         if (!(w->ucFlags & 1) && w->ulSize != 0 && (size_t)w->ulOffset + w->ulSize <= p_stObj->p_stBank->ulSize) {
             *p_ulSize = w->ulSize;
             return p_stObj->p_stBank->p_ucData + w->ulOffset;

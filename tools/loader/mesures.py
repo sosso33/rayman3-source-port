@@ -1,4 +1,5 @@
-"""Mesures sans types : part des pointeurs, cibles, zones sans pointeurs (données brutes), somme de contrôle."""
+"""Mesures sans types : part des pointeurs, cibles, zones sans pointeurs (données brutes), somme de contrôle.
+EN: Measurements without types: share of pointers, targets, areas without pointers (raw data), checksum."""
 import sys, struct, os
 M="/Volumes/r3env/guest-root/Applications/Rayman 3/Data/GAMEDATABIN"
 def go(rel):
@@ -9,6 +10,7 @@ def go(rel):
     tg=sorted(set(struct.unpack_from('>I',a,o)[0] for t,o in ents if t==(0 if rel=='fix' else 1)))
     mis=sum(1 for x in tg if x&3)
     # régions sans pointeur ni cible (≥ 256 octets)
+    # EN: regions with neither pointer nor target (≥ 256 bytes)
     marks=sorted(set(offs)|set(tg))
     big=0; prev=0
     for m in marks+[len(a)]:

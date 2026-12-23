@@ -2,12 +2,17 @@
  * link.c — liens entre deux persos (« Link », module LNK) appelés par l'IA : affichage, collision du lien droit,
  * suppression des boucles, changements d'état (LNK_tdstLinkActor : src/lnk/lnk.h).
  * Globales : src/ai_interp/globals.tsv.
+ *
+ * EN: link.c — links between two characters ("Link", LNK module) called by the AI: display, collision of the
+ * straight link, removal of loops, state changes (LNK_tdstLinkActor: src/lnk/lnk.h).
+ * Globals: src/ai_interp/globals.tsv.
  */
 #include "ai_interp.h"
 #include "../lnk/lnk.h"
 #include "../platform/r3_port.h"
 
-/* Point de coupure vu comme trois vecteurs (+0 position, +0x0c vitesse, +0x18 direction ; noms supposés) */
+/* Point de coupure vu comme trois vecteurs (+0 position, +0x0c vitesse, +0x18 direction ; noms supposés)
+ * EN: Cut point seen as three vectors (+0 position, +0x0c speed, +0x18 direction; assumed names) */
 typedef struct LNK_tdstCutPointView {
     MTH3D_tdstVector stPosition;           /* +0x00 */
     MTH3D_tdstVector stSpeed;              /* +0x0c */
@@ -15,18 +20,19 @@ typedef struct LNK_tdstCutPointView {
 } LNK_tdstCutPointView;
 #define LNK_M_p_stCut(p_stActor, i) ((LNK_tdstCutPointView *)&(p_stActor)->a_stCutPoints[i])
 
-/* Résultat de fn_stSegmentDistance */
+/* Résultat de fn_stSegmentDistance | EN: Result of fn_stSegmentDistance */
 typedef struct LNK_tdstSegmentDistance {
     MTH_tdxReal xDistance;                 /* +0x00 */
-    MTH3D_tdstVector stPoint;              /* +0x04 point le plus proche (supposé) */
+    MTH3D_tdstVector stPoint;              /* +0x04 point le plus proche (supposé)
+                                            * EN: +0x04 nearest point (assumed) */
 } LNK_tdstSegmentDistance;
 
-/* Modes d'affichage (LinkDisplayMode) */
+/* Modes d'affichage (LinkDisplayMode) | EN: Display modes (LinkDisplayMode) */
 #define LNK_C_eDisplayFirstSegment 0
 #define LNK_C_eDisplayAllFirst 1
 #define LNK_C_eDisplayAllLast 3
 
-/* États (lState) */
+/* États (lState) | EN: States (lState) */
 #define LNK_C_lStateInit 0
 #define LNK_C_lStateLaunch 1
 #define LNK_C_lStateWait 2
@@ -43,7 +49,7 @@ extern void *LNK_g_a_lInitParams[];
 extern MTH3D_tdstVector LNK_g_stDefaultCutPoint;
 extern MTH3D_tdstVector LNK_g_stLoopDirA;
 extern MTH3D_tdstVector LNK_g_stLoopDirB;
-/* Lancer de rayon (voir perso.c) */
+/* Lancer de rayon (voir perso.c) | EN: Ray cast (see perso.c) */
 extern MTH3D_tdstVector AI_g_stCollideRayOrigin;
 extern MTH3D_tdstVector AI_g_stCollideRayDirection;
 extern ubiU32 AI_g_ulCollideRayFlags;
@@ -73,7 +79,8 @@ static void fn_vAddLinkParticle(LNK_tdstLinkActor *p_stActor, MTH3D_tdstVector *
                      LNK_C_xParticleSize);
 }
 
-/* 0x8f400 — affiche le lien : premier segment seulement (mode 0) ou tous les segments (modes 1 à 3) */
+/* 0x8f400 — affiche le lien : premier segment seulement (mode 0) ou tous les segments (modes 1 à 3)
+ * EN: displays the link: first segment only (mode 0) or all segments (modes 1 to 3) */
 void fn_DisplayLink(LNK_tdstLinkActor *p_stActor, ubiU32 eMode)
 {
     ubiS32 lLast = p_stActor->ucNbCutPoints - 1;
@@ -87,7 +94,7 @@ void fn_DisplayLink(LNK_tdstLinkActor *p_stActor, ubiU32 eMode)
     }
 }
 
-/* 0x92130 — entrée dans l'état courant du lien */
+/* 0x92130 — entrée dans l'état courant du lien | EN: entry into the current state of the link */
 void fn_StateConstructor(LNK_tdstLinkActor *p_stActor)
 {
     ubiU8 i, ucHalf;
@@ -106,7 +113,7 @@ void fn_StateConstructor(LNK_tdstLinkActor *p_stActor)
         p_stActor->ulTime149c = GAM_g_stEngineStructure.ulCurrentTimerCount;
         break;
     case LNK_C_lStateReverse:
-        /* les points de coupure sont pris dans l'ordre inverse */
+        /* les points de coupure sont pris dans l'ordre inverse | EN: the cut points are taken in reverse order */
         p_stActor->ulTime149c = GAM_g_stEngineStructure.ulCurrentTimerCount;
         ucHalf = p_stActor->ucNbCutPoints >> 1;
         for (i = 0; i < ucHalf; i++) {
@@ -132,7 +139,9 @@ void fn_StateConstructor(LNK_tdstLinkActor *p_stActor)
 }
 
 /* 0x91eb0 — rayon du premier point de coupure vers le second : en cas d'obstacle, particule et passage à l'état
- * « retour » */
+ * « retour »
+ * EN: ray from the first cut point to the second: in case of obstacle, particle and switch to the "return"
+ * state */
 void fn_CheckStraightCollision(LNK_tdstLinkActor *p_stActor)
 {
     LNK_tdstCutPointView *p_stCut0 = LNK_M_p_stCut(p_stActor, 0), *p_stCut1 = LNK_M_p_stCut(p_stActor, 1);
@@ -158,7 +167,9 @@ void fn_CheckStraightCollision(LNK_tdstLinkActor *p_stActor)
 }
 
 /* 0x90520 — cherche deux segments non voisins assez proches (boucle du lien) ; s'il y en a, la boucle est
- * supprimée (points de coupure retirés, vitesses moyennées) ; rend 1 dans ce cas */
+ * supprimée (points de coupure retirés, vitesses moyennées) ; rend 1 dans ce cas
+ * EN: looks for two non-adjacent segments close enough (loop of the link); if there are any, the loop is removed
+ * (cut points removed, speeds averaged); returns 1 in that case */
 ubiS32 fn_DeleteLoops(LNK_tdstLinkActor *p_stActor)
 {
     ubiS32 bFound = 0;
@@ -222,16 +233,18 @@ ubiS32 fn_DeleteLoops(LNK_tdstLinkActor *p_stActor)
     return bFound;
 }
 
-/* ---- Événements réseau ---- */
+/* ---- Événements réseau ---- | EN: ---- Network events ---- */
 
-/* File des événements (LNK_tdstNetEvent, types LNK_C_eNetEvent…) : src/lnk/lnk.h */
+/* File des événements (LNK_tdstNetEvent, types LNK_C_eNetEvent…) : src/lnk/lnk.h
+ * EN: Event queue (LNK_tdstNetEvent, types LNK_C_eNetEvent…): src/lnk/lnk.h */
 
 extern LNK_tdstNetEvent LNK_g_a_stNetEvents[LNK_C_uwNbNetEvents];
 extern ubiU16 LNK_g_uwNetEventIndex;
 extern ubiS32 LNK_g_bNetEventSent;
 extern ubiS32 LNK_g_bNetEventAllowed;
 
-/* Nouvel événement à la position courante de la file ; rend-le (la position n'avance pas) */
+/* Nouvel événement à la position courante de la file ; rend-le (la position n'avance pas)
+ * EN: New event at the current position of the queue; returns it (the position does not advance) */
 static LNK_tdstNetEvent *fn_p_stNewNetEvent(LNK_tdstLinkActor *p_stActor, ubiS32 eType, ubiU8 ucParam)
 {
     LNK_tdstNetEvent *p_stEvent = &LNK_g_a_stNetEvents[LNK_g_uwNetEventIndex];
@@ -249,7 +262,9 @@ static void fn_vNextNetEvent(void)
 }
 
 /* 0x8f6b0 — met un événement dans la file réseau (si le lien n'a pas de partenaire local) ; l'événement « lien
- * complet » envoie aussi tous les points de coupure intermédiaires (position, direction, vitesse) */
+ * complet » envoie aussi tous les points de coupure intermédiaires (position, direction, vitesse)
+ * EN: puts an event into the network queue (if the link has no local partner); the "complete link" event also
+ * sends all the intermediate cut points (position, direction, speed) */
 void fn_NetSendEvent(LNK_tdstLinkActor *p_stActor, ubiU32 eEvent, ubiU8 ucParam, MTH3D_tdstVector *p_stPos,
                      MTH_tdxReal xValue)
 {
@@ -299,9 +314,11 @@ void fn_NetSendEvent(LNK_tdstLinkActor *p_stActor, ubiU32 eEvent, ubiU8 ucParam,
 extern ubiU16 LNK_g_uwNetEventCount;
 void fn_MoveCutPoint(LNK_tdstLinkActor *p_stActor, ubiU16 uwIndex);
 
-#define LNK_C_uwNoUnreadEvent LNK_C_uwNbNetEvents  /* aucun événement d'un autre acteur laissé en file */
+#define LNK_C_uwNoUnreadEvent LNK_C_uwNbNetEvents  /* aucun événement d'un autre acteur laissé en file
+                                                    * EN: no event of another actor left in the queue */
 
-/* Copie mot à mot du vecteur d'un événement (lwz/stw dans l'original) */
+/* Copie mot à mot du vecteur d'un événement (lwz/stw dans l'original)
+ * EN: Word-by-word copy of an event's vector (lwz/stw in the original) */
 static void fn_vCopyEventVector(MTH3D_tdstVector *p_stDst, LNK_tdstNetEvent *p_stEvent)
 {
     R3_CopyWord(&p_stDst->xX, &p_stEvent->uData.stVector.xX);
@@ -309,7 +326,7 @@ static void fn_vCopyEventVector(MTH3D_tdstVector *p_stDst, LNK_tdstNetEvent *p_s
     R3_CopyWord(&p_stDst->xZ, &p_stEvent->uData.stVector.xZ);
 }
 
-/* Applique à l'acteur un événement qui lui est destiné */
+/* Applique à l'acteur un événement qui lui est destiné | EN: Applies to the actor an event intended for it */
 static void fn_vApplyNetEvent(LNK_tdstLinkActor *p_stActor, LNK_tdstNetEvent *p_stEvent)
 {
     ubiU8 ucIndex;
@@ -325,7 +342,8 @@ static void fn_vApplyNetEvent(LNK_tdstLinkActor *p_stActor, LNK_tdstNetEvent *p_
             for (i = p_stActor->ucNbCutPoints - 1; i >= ucIndex; i--)
                 R3_MemMove(&p_stActor->a_stCutPoints[i + 1], &p_stActor->a_stCutPoints[i], sizeof(LNK_tdstCutPoint));
         }
-        /* l'événement est relu à la position courante de la file (le même) */
+        /* l'événement est relu à la position courante de la file (le même)
+         * EN: the event is re-read at the current position of the queue (the same one) */
         p_stCurrent = &LNK_g_a_stNetEvents[LNK_g_uwNetEventCount];
         R3_CopyWord(&ulX, &p_stCurrent->uData.stVector.xX);
         R3_CopyWord(&p_stActor->a_stCutPoints[ucIndex].stPosition.xX, &ulX);
@@ -375,7 +393,11 @@ static void fn_vApplyNetEvent(LNK_tdstLinkActor *p_stActor, LNK_tdstNetEvent *p_
 /* 0x8f9e0 — une trame de réception : avance la trame de réception, déplace les points de coupure (et renvoie le
  * lien complet si l'envoi est autorisé) ; puis, sauf si ucFlag1484 est posé, traite dans l'ordre les événements de
  * la file dont la trame est atteinte : ceux de l'acteur sont appliqués et marqués lus ; la position de lecture
- * revient ensuite au premier événement non lu d'un autre acteur, s'il y en a un */
+ * revient ensuite au premier événement non lu d'un autre acteur, s'il y en a un
+ * EN: one reception frame: advances the reception frame, moves the cut points (and sends the complete link again
+ * if sending is allowed); then, unless ucFlag1484 is set, processes in order the queue's events whose frame
+ * is reached: the actor's are applied and marked as read; the read position then returns to the first unread
+ * event of another actor, if there is one */
 void fn_NetReceiveEvents(LNK_tdstLinkActor *p_stActor)
 {
     ubiU16 uwFirstUnread = LNK_C_uwNoUnreadEvent;
@@ -415,7 +437,8 @@ void fn_NetReceiveEvents(LNK_tdstLinkActor *p_stActor)
         LNK_g_uwNetEventCount = uwFirstUnread;
 }
 
-/* 0x92030 — longueur du lien entre les points de coupure ucFrom et ucTo (somme des segments) */
+/* 0x92030 — longueur du lien entre les points de coupure ucFrom et ucTo (somme des segments)
+ * EN: length of the link between cut points ucFrom and ucTo (sum of the segments) */
 MTH_tdxReal fn_xLinkLength(LNK_tdstLinkActor *p_stActor, ubiU8 ucFrom, ubiU8 ucTo)
 {
     MTH_tdxReal xLength = 0.0f;

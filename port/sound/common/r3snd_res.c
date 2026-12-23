@@ -6,6 +6,14 @@
  * facteur de lecture (hauteur : incertain, voir docs/son_banques.md §8). Tirage pondéré d'un aléatoire avec sa part
  * de silence. Volume : son (CPCWavResData) + données (CPCWaveFileIdObj) + premier flottant de l'aléatoire (−3,04 dB
  * sur 83 objets ; sens supposé).
+ *
+ * EN: port/sound/common/r3snd_res.c — event resolution (see r3snd_res.h).
+ *
+ * Takes up CEventResData::mfn_bPlay (0x1e4aa0) as far as it has been read: switch resolved by its value
+ * (otherwise the default value), random spread drawn as 1 + spread × (2·rand() − 32767) / 32767 (at least 1e-7)
+ * and applied as playback factor (pitch: uncertain, see docs/son_banques.md §8). Weighted draw of a random one
+ * with its share of silence. Volume: sound (CPCWavResData) + data (CPCWaveFileIdObj) + first float of the
+ * random one (−3.04 dB on 83 objects; meaning assumed).
  */
 #include <string.h>
 
@@ -35,7 +43,7 @@ void R3SR_vSeed(uint32_t ulSeed)
     r3sr_ulRand = ulSeed ? ulSeed : 1u;
 }
 
-/* 0..32767, comme rand() de la bibliothèque de l'original */
+/* 0..32767, comme rand() de la bibliothèque de l'original | EN: 0..32767, like rand() of the original's library */
 static int32_t r3sr_lRand(void)
 {
     r3sr_ulRand = r3sr_ulRand * 1103515245u + 12345u;
@@ -67,7 +75,8 @@ static int r3sr_bLoops(const R3SB_Object *o, int iDepth)
                 return 1;
         return 0;
     default:
-        return 0;                         /* thème : sa fin n'arrive que par un arrêt */
+        return 0;                         /* thème : sa fin n'arrive que par un arrêt
+                                           * EN: theme: it only ends by a stop */
     }
 }
 
@@ -126,7 +135,7 @@ static int r3sr_bResolveObj(const R3SB_Object *o, int32_t lSwitch, R3SR_Sound *p
         xPick = (float)r3sr_lRand() / 32768.0f * xTotal;
         if (r->xNone > 0.0f) {
             if (xPick < r->xNone)
-                return 1;                 /* tirage « rien » */
+                return 1;                 /* tirage « rien » | EN: "nothing" draw */
             xPick -= r->xNone;
         }
         for (i = 0; i < r->ulNbItems; i++) {
@@ -155,7 +164,10 @@ static int r3sr_bResolveObj(const R3SB_Object *o, int32_t lSwitch, R3SR_Sound *p
     }
     case R3SB_CLS_PROGRAM:
         /* Repli : la première partie (premier lien de l'index) en boucle, jusqu'à l'arrêt ; sans partie : silence.
-         * Le dorsal qui sait exécuter le programme (r3snd_theme) part de p_stProgram et enchaîne les parties. */
+         * Le dorsal qui sait exécuter le programme (r3snd_theme) part de p_stProgram et enchaîne les parties.
+         * EN: Fallback: the first part (first link of the index) looping, until stopped; without a part: silence. A
+         * backend
+         * that can execute the program (r3snd_theme) starts from p_stProgram and chains the parts. */
         p_stOut->bTheme = 1;
         if (p_stOut->p_stProgram == NULL)
             p_stOut->p_stProgram = o;

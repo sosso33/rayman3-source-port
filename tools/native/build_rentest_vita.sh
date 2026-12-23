@@ -2,6 +2,10 @@
 # Construit le banc de rendu pour la Vita avec le dorsal GXM : build/rentest_vita/rentest.vpk (titre R3RT00001).
 # Exécution : tools/native/vita3k_rentest.sh, ou installer le .vpk sur la console ; image ux0:data/r3/rentest.png
 # à comparer à build/rentest/rentest.png (tools/native/build_rentest.sh, macOS). Il faut ur0:data/libshacccg.suprx.
+# EN: Builds the render test bench for the Vita with the GXM backend: build/rentest_vita/rentest.vpk (title
+# R3RT00001). Running: tools/native/vita3k_rentest.sh, or install the .vpk on the console; image
+# ux0:data/r3/rentest.png to compare with build/rentest/rentest.png (tools/native/build_rentest.sh, macOS).
+# ur0:data/libshacccg.suprx is required.
 set -e
 R=$(cd "$(dirname "$0")/../.." && pwd)
 VITASDK=${VITASDK:-$HOME/vitasdk}

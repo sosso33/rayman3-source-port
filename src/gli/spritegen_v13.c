@@ -9,6 +9,17 @@
  * avec une texture fixe ou animée (planche de ulNbColumns × ulNbRows images, nombres rangés dans les octets du bleu
  * diffus du matériau ; ulNbFrames images jouées à 20 images par seconde).
  * Globales : src/gli/globals.tsv.
+ *
+ * EN: spritegen_v13.c — wave 13 (fx_sprites batch): drawing of the sprites sown on the faces of an element (sprite
+ * generator, called by GLI_vSendEITToSpriteGenerator, src/gli/gli_v12.c). Each sprite becomes a quad of four
+ * GLI_tdstVertex3D vertices written into the rain buffer (positions through GLI_g_p_ucRainCurrentVertex, colors
+ * through GLI_g_p_ucRainVertices, which advance together), drawn in batches of 1996 vertices, then at the end.
+ *
+ * Four variants: camera-facing sprites (axes GLI_g_stSpriteGenSide/Up already computed) or "3D" (axes
+ * recomputed from the face normal, at the first sprite and after each first sprite of a face), each
+ * with a fixed or animated texture (sheet of ulNbColumns × ulNbRows images, numbers stored in the bytes of the
+ * material's diffuse blue; ulNbFrames images played at 20 images per second).
+ * Globals: src/gli/globals.tsv.
  */
 #include "gli.h"
 #include "gli_dx8.h"
@@ -32,21 +43,26 @@ void GLI_vStartDrawWorldSpriteList(void *p_vUnused, float xSizeX, float xSizeY, 
 void GLI_v_CalculateVectorsFor3DSpriteGen(MAT_tdstTransformation *p_stMatrix, J_ParticleSprite *p_stSprite,
                                           float xSizeX, float xSizeY);
 
-#define GLI_C_ulSpriteGenFlushVertices 1996u  /* tampon dessiné et vidé au-delà */
+#define GLI_C_ulSpriteGenFlushVertices 1996u  /* tampon dessiné et vidé au-delà
+                                               * EN: buffer drawn and emptied beyond this */
 #define GLI_C_ulSpriteGenVertexStride 24u     /* GLI_tdstVertex3D */
 #define GLI_C_ulSpriteGenVertexFVF 0x142u     /* D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1 */
-#define GLI_C_xSpriteGenSizeScale 10.0f       /* tailles = 10 × (rouge, vert) de l'ambiante du matériau */
+#define GLI_C_xSpriteGenSizeScale 10.0f       /* tailles = 10 × (rouge, vert) de l'ambiante du matériau
+                                               * EN: sizes = 10 × (red, green) of the material ambient */
 #define GLI_C_xSpriteGenMinSize 0.00999999978f
 #define GLI_C_xSpriteGenMaxColor 255.0f
-#define GLI_C_xSpriteGenNearDepth2 9.0f       /* profondeur² sous laquelle le sprite n'est pas dessiné ... */
-#define GLI_C_xSpriteGenFadeDepth2 25.0f      /* ... et sous laquelle il s'efface (de 9 à 25) */
+#define GLI_C_xSpriteGenNearDepth2 9.0f       /* profondeur² sous laquelle le sprite n'est pas dessiné ...
+                                               * EN: depth² under which the sprite is not drawn ... */
+#define GLI_C_xSpriteGenFadeDepth2 25.0f      /* ... et sous laquelle il s'efface (de 9 à 25)
+                                               * EN: ... and under which it fades out (from 9 to 25) */
 #define GLI_C_xSpriteGenFadeScale 0.0625f     /* 1 / (25 - 9) */
-#define GLI_C_xSpriteGenFramesPerTime 25.0f   /* image de l'animation : 0,8 × 25 × GLI_g_xCurrentTime */
+#define GLI_C_xSpriteGenFramesPerTime 25.0f   /* image de l'animation : 0,8 × 25 × GLI_g_xCurrentTime
+                                               * EN: animation image: 0.8 × 25 × GLI_g_xCurrentTime */
 #define GLI_C_xSpriteGenFrameScale 0.800000012f
 
-/* ---- tampon des quads ---- */
+/* ---- tampon des quads ---- | EN: ---- quad buffer ---- */
 
-/* Dessine les quads en attente */
+/* Dessine les quads en attente | EN: Draw the pending quads */
 static void GLI_fn_vDrawSpriteGenQuads(void)
 {
     IDirect3DVertexBuffer8_Unlock(GLI_g_p_stRainVertexBuffer);
@@ -58,7 +74,7 @@ static void GLI_fn_vDrawSpriteGenQuads(void)
                                           GLI_g_ulNbRainVertices >> 1);
 }
 
-/* Tampon plein : dessiné, puis reverrouillé (vidé) */
+/* Tampon plein : dessiné, puis reverrouillé (vidé) | EN: Buffer full: drawn, then relocked (discarded) */
 static void GLI_fn_vFlushFullSpriteGenQuads(void)
 {
     if (GLI_g_ulNbRainVertices < GLI_C_ulSpriteGenFlushVertices)
@@ -70,7 +86,7 @@ static void GLI_fn_vFlushFullSpriteGenQuads(void)
     GLI_g_p_ucRainCurrentVertex = GLI_g_p_ucRainVertices;
 }
 
-/* Un quad de plus écrit ; tampon plein : vidé */
+/* Un quad de plus écrit ; tampon plein : vidé | EN: One more quad written; buffer full: emptied */
 static void GLI_fn_vNextSpriteGenQuad(void)
 {
     ubiU32 ulNb = GLI_g_ulNbRainVertices + 4;
@@ -83,7 +99,8 @@ static void GLI_fn_vNextSpriteGenQuad(void)
     GLI_fn_vFlushFullSpriteGenQuads();
 }
 
-/* Fin de liste : quads en attente dessinés, sinon tampon simplement déverrouillé */
+/* Fin de liste : quads en attente dessinés, sinon tampon simplement déverrouillé
+ * EN: End of list: pending quads drawn, otherwise buffer simply unlocked */
 static void GLI_fn_vEndSpriteGenQuads(void)
 {
     if (GLI_g_ulNbRainVertices != 0) {
@@ -94,7 +111,8 @@ static void GLI_fn_vEndSpriteGenQuads(void)
     }
 }
 
-/* Couleur ARGB du sprite (composantes 0..1 × 255, décalages sans masque comme l'original) */
+/* Couleur ARGB du sprite (composantes 0..1 × 255, décalages sans masque comme l'original)
+ * EN: ARGB color of the sprite (components 0..1 × 255, shifts without mask like the original) */
 static ubiU32 GLI_fn_ulSpriteGenColor(J_ParticleSprite *p_stSprite, MTH_tdxReal xAlpha)
 {
     ubiU32 ulRed = FX_fn_ulFloatToU32(GLI_C_xSpriteGenMaxColor * p_stSprite->a4_xColor[0]);
@@ -105,7 +123,8 @@ static ubiU32 GLI_fn_ulSpriteGenColor(J_ParticleSprite *p_stSprite, MTH_tdxReal 
     return (ulAlpha << 24) | (ulRed << 16) | (ulGreen << 8) | ulBlue;
 }
 
-/* Sommet ulIndex du quad en cours (pointeurs du tampon relus à chaque écriture, comme l'original) */
+/* Sommet ulIndex du quad en cours (pointeurs du tampon relus à chaque écriture, comme l'original)
+ * EN: Vertex ulIndex of the current quad (buffer pointers reread at each write, like the original) */
 static void GLI_fn_vSetSpriteGenVertex(ubiU32 ulIndex, MTH_tdxReal xX, MTH_tdxReal xY, MTH_tdxReal xZ, ubiU32 ulColor,
                                        MTH_tdxReal xU, MTH_tdxReal xV)
 {
@@ -117,7 +136,8 @@ static void GLI_fn_vSetSpriteGenVertex(ubiU32 ulIndex, MTH_tdxReal xX, MTH_tdxRe
     ((GLI_tdstVertex3D *)GLI_g_p_ucRainCurrentVertex)[ulIndex].fV = xV;
 }
 
-/* Tailles des sprites d'après le matériau (au moins 0,01) */
+/* Tailles des sprites d'après le matériau (au moins 0,01)
+ * EN: Sprite sizes according to the material (at least 0.01) */
 static void GLI_fn_vSpriteGenSizes(GLI_tdstMaterial *p_stMat, MTH_tdxReal *p_xSizeX, MTH_tdxReal *p_xSizeY)
 {
     MTH_tdxReal xSizeX = GLI_C_xSpriteGenSizeScale * p_stMat->stAmbient.xR;
@@ -131,7 +151,8 @@ static void GLI_fn_vSpriteGenSizes(GLI_tdstMaterial *p_stMat, MTH_tdxReal *p_xSi
     *p_xSizeY = xSizeY;
 }
 
-/* Caméra de la fenêtre de l'élément gardée dans GLI_g_p_stSpriteGenCamera ; son inverse dans p_stInverse */
+/* Caméra de la fenêtre de l'élément gardée dans GLI_g_p_stSpriteGenCamera ; son inverse dans p_stInverse
+ * EN: Camera of the element's window kept in GLI_g_p_stSpriteGenCamera; its inverse in p_stInverse */
 static void GLI_fn_vSpriteGenCamera(MAT_tdstTransformation *p_stInverse)
 {
     GLI_tdstCamera *p_stCam = (GLI_tdstCamera *)GLI_g_p_stElementViewport->p_vSpecificToXD->p_stCam;
@@ -141,12 +162,15 @@ static void GLI_fn_vSpriteGenCamera(MAT_tdstTransformation *p_stInverse)
 }
 
 /* Planche d'animation : colonnes, lignes et images rangées dans les octets 0, 1 et 2 du bleu diffus du matériau
- * (0 compte pour 1) */
+ * (0 compte pour 1)
+ * EN: Animation sheet: columns, rows and images stored in bytes 0, 1 and 2 of the material's diffuse blue
+ * (0 counts as 1) */
 typedef struct GLI_tdstSpriteGenAnim {
     ubiU32 ulNbColumns;
     ubiU32 ulNbFrames;
-    MTH_tdxReal xCellU;                       /* largeur d'une image dans la planche (1 / colonnes) */
-    MTH_tdxReal xCellV;                       /* hauteur d'une image (1 / lignes) */
+    MTH_tdxReal xCellU;                       /* largeur d'une image dans la planche (1 / colonnes)
+                                               * EN: width of an image in the sheet (1 / columns) */
+    MTH_tdxReal xCellV;                       /* hauteur d'une image (1 / lignes) | EN: height of an image (1 / rows) */
 } GLI_tdstSpriteGenAnim;
 
 static void GLI_fn_vSpriteGenAnim(GLI_tdstMaterial *p_stMat, GLI_tdstSpriteGenAnim *p_stAnim)
@@ -170,7 +194,9 @@ static void GLI_fn_vSpriteGenAnim(GLI_tdstMaterial *p_stMat, GLI_tdstSpriteGenAn
 }
 
 /* Quad animé : image ulFrame de la planche (V de la ligne comptée depuis le haut), sommets
- * p - (côté + haut), p + (côté - haut), p + (côté + haut), p - (côté - haut) */
+ * p - (côté + haut), p + (côté - haut), p + (côté + haut), p - (côté - haut)
+ * EN: Animated quad: image ulFrame of the sheet (V of the row counted from the top), vertices
+ * p - (side + up), p + (side - up), p + (side + up), p - (side - up) */
 static void GLI_fn_vAnimatedSpriteGenQuad(J_ParticleSprite *p_stSprite, GLI_tdstSpriteGenAnim *p_stAnim, ubiU32 ulFrame,
                                           MTH_tdxReal *a3_xSum, MTH_tdxReal *a3_xDiff)
 {
@@ -190,7 +216,7 @@ static void GLI_fn_vAnimatedSpriteGenQuad(J_ParticleSprite *p_stSprite, GLI_tdst
     GLI_fn_vNextSpriteGenQuad();
 }
 
-/* Côté + haut et côté - haut (axes courants) */
+/* Côté + haut et côté - haut (axes courants) | EN: Side + up and side - up (current axes) */
 static void GLI_fn_vSpriteGenAxes(MTH_tdxReal *a3_xSum, MTH_tdxReal *a3_xDiff)
 {
     MTH_tdxReal xUpX = GLI_g_stSpriteGenUp.xX, xSideX = GLI_g_stSpriteGenSide.xX;
@@ -206,7 +232,9 @@ static void GLI_fn_vSpriteGenAxes(MTH_tdxReal *a3_xSum, MTH_tdxReal *a3_xDiff)
 }
 
 /* Sprites 3D : un des sprites suivants (jusqu'au prochain de la passe compris) commence une face : axes à
- * recalculer */
+ * recalculer
+ * EN: 3D sprites: one of the following sprites (up to and including the next of the pass) starts a face: axes to
+ * recompute */
 static ACP_tdxBool GLI_fn_bNextFaceStarts(J_ParticleSprite *d_stSprites, ubiU32 ulIndex, ubiU32 ulStride,
                                          ACP_tdxBool bRecompute)
 {
@@ -220,10 +248,13 @@ static ACP_tdxBool GLI_fn_bNextFaceStarts(J_ParticleSprite *d_stSprites, ubiU32 
     return bRecompute;
 }
 
-/* ==== Les quatre variantes ================================================================================== */
+/* ==== Les quatre variantes ==================================================================================
+ * EN: ==== The four variants ===================================================================================== */
 
 /* 0x1144d0 : sprites face à la caméra, texture fixe : un sprite trop près (profondeur² ≤ 9) n'est pas dessiné, il
- * s'efface de 25 à 9 ; quad (p - côté) - haut, (p + côté) - haut, haut + (p + côté), haut + (p - côté) */
+ * s'efface de 25 à 9 ; quad (p - côté) - haut, (p + côté) - haut, haut + (p + côté), haut + (p - côté)
+ * EN: camera-facing sprites, fixed texture: a sprite too close (depth² ≤ 9) is not drawn, it
+ * fades out from 25 to 9; quad (p - side) - up, (p + side) - up, up + (p + side), up + (p - side) */
 void J_DrawSpriteGenList(GLI_tdstMaterial *p_stMat, J_ParticleSprite *d_stSprites, ubiU32 ulNb)
 {
     J_ParticleSprite *p_stSprite = d_stSprites;
@@ -248,7 +279,8 @@ void J_DrawSpriteGenList(GLI_tdstMaterial *p_stMat, J_ParticleSprite *d_stSprite
         if (GLI_g_p_ucRainVertices != NULL) {
             ubiU32 ulColor = GLI_fn_ulSpriteGenColor(p_stSprite, xAlpha);
 
-            /* position, côté et haut relus pour chaque coordonnée, comme l'original */
+            /* position, côté et haut relus pour chaque coordonnée, comme l'original
+             * EN: position, side and up reread for each coordinate, like the original */
 #define GLI_M_SET_XYZ(k, OP1, OP2)                                                                                \
     ((GLI_tdstVertex3D *)GLI_g_p_ucRainCurrentVertex)[k].fX = OP2(OP1(p_stSprite->stPosition.xX, GLI_g_stSpriteGenSide.xX), GLI_g_stSpriteGenUp.xX); \
     ((GLI_tdstVertex3D *)GLI_g_p_ucRainCurrentVertex)[k].fY = OP2(OP1(p_stSprite->stPosition.xY, GLI_g_stSpriteGenSide.xY), GLI_g_stSpriteGenUp.xY); \
@@ -275,7 +307,8 @@ void J_DrawSpriteGenList(GLI_tdstMaterial *p_stMat, J_ParticleSprite *d_stSprite
 #undef GLI_M_SET_COLOR_UV
             GLI_fn_vNextSpriteGenQuad();
         } else {
-            GLI_fn_vFlushFullSpriteGenQuads();        /* tampon non verrouillé : test du vidage quand même */
+            GLI_fn_vFlushFullSpriteGenQuads();        /* tampon non verrouillé : test du vidage quand même
+                                                       * EN: buffer not locked: flush test anyway */
         }
     }
     GLI_fn_vEndSpriteGenQuads();
@@ -283,7 +316,10 @@ void J_DrawSpriteGenList(GLI_tdstMaterial *p_stMat, J_ParticleSprite *d_stSprite
 
 /* 0x113840 : sprites 3D (posés sur leur face), texture fixe ; sprites redondants sautés ; un pas de
  * GLI_g_ulSpriteGenNbPasses sprites ; rien si le tampon n'est pas verrouillé. Aucun sprite : rien, tampon laissé
- * verrouillé. Quad p - (côté + haut), p + (côté + haut), p + (côté - haut), p - (côté - haut). */
+ * verrouillé. Quad p - (côté + haut), p + (côté + haut), p + (côté - haut), p - (côté - haut).
+ * EN: 3D sprites (laid on their face), fixed texture; redundant sprites skipped; a step of
+ * GLI_g_ulSpriteGenNbPasses sprites; nothing if the buffer is not locked. No sprite: nothing, buffer left
+ * locked. Quad p - (side + up), p + (side + up), p + (side - up), p - (side - up). */
 void J_Draw3DSpriteGenList(GLI_tdstMaterial *p_stMat, J_ParticleSprite *d_stSprites, ubiU32 ulNb)
 {
     MAT_tdstTransformation stInverse;
@@ -327,7 +363,9 @@ void J_Draw3DSpriteGenList(GLI_tdstMaterial *p_stMat, J_ParticleSprite *d_stSpri
 }
 
 /* 0x113d70 : sprites face à la caméra, texture animée (image suivante à chaque sprite dessiné, à partir de celle
- * de l'heure courante) ; un pas de GLI_g_ulSpriteGenNbPasses sprites. Aucun sprite : rien. */
+ * de l'heure courante) ; un pas de GLI_g_ulSpriteGenNbPasses sprites. Aucun sprite : rien.
+ * EN: camera-facing sprites, animated texture (next image at each sprite drawn, starting from that
+ * of the current time); a step of GLI_g_ulSpriteGenNbPasses sprites. No sprite: nothing. */
 void J_DrawSpriteGenListAnimated(GLI_tdstMaterial *p_stMat, J_ParticleSprite *d_stSprites, ubiU32 ulNb)
 {
     GLI_tdstSpriteGenAnim stAnim;
@@ -342,7 +380,7 @@ void J_DrawSpriteGenListAnimated(GLI_tdstMaterial *p_stMat, J_ParticleSprite *d_
     ulFrame = FX_fn_ulFloatToU32(GLI_C_xSpriteGenFrameScale * (GLI_C_xSpriteGenFramesPerTime * GLI_g_xCurrentTime))
               % stAnim.ulNbFrames;
     GLI_fn_vSpriteGenSizes(p_stMat, &xSizeX, &xSizeY);
-    GLI_fn_vSpriteGenCamera(&stInverse);                 /* inverse non utilisé ici */
+    GLI_fn_vSpriteGenCamera(&stInverse);                 /* inverse non utilisé ici | EN: inverse not used here */
     GLI_vStartDrawWorldSpriteList(p_stMat, xSizeX, xSizeY, GLI_g_p_stElementViewport, 1);
     ulStride = GLI_g_ulSpriteGenNbPasses;
     GLI_fn_vSpriteGenAxes(a3_xSum, a3_xDiff);
@@ -358,7 +396,9 @@ void J_DrawSpriteGenListAnimated(GLI_tdstMaterial *p_stMat, J_ParticleSprite *d_
 }
 
 /* 0x113200 : sprites 3D, texture animée (axes recalculés comme J_Draw3DSpriteGenList, images comme
- * J_DrawSpriteGenListAnimated). Aucun sprite : rien. */
+ * J_DrawSpriteGenListAnimated). Aucun sprite : rien.
+ * EN: 3D sprites, animated texture (axes recomputed like J_Draw3DSpriteGenList, images like
+ * J_DrawSpriteGenListAnimated). No sprite: nothing. */
 void J_Draw3DSpriteGenListAnimated(GLI_tdstMaterial *p_stMat, J_ParticleSprite *d_stSprites, ubiU32 ulNb)
 {
     GLI_tdstSpriteGenAnim stAnim;

@@ -14,6 +14,22 @@
  *
  * Variables : R3_GXM_NOMIPS=1 (textures sans niveaux réduits), R3_GXM_CULL_SWAP=1 (sens des faces inversé),
  * R3_GXM_NOVSYNC=1, R3_RENDER_STATS=1 (bilan toutes les 300 images).
+ *
+ * EN: port/render/gxm/r3_render_gxm.c — PS Vita render backend (libgxm) of port/render/r3_render.h.
+ *
+ * GPU memory: a pool in video memory (CDRAM) for textures, targets and their depths; a pool in uncached main
+ * memory for the vertex and index rings (one segment per frame in flight, three frames) and the textures that no
+ * longer fit in video memory. Each pool is carved up through a list of holes (first fit, merging of neighbors);
+ * a free waits until the GPU has finished the frames that may have used it.
+ * Display: three 960 × 544 buffers (A8B8G8R8), libgxm display queue, wait for vertical sync.
+ * Scenes: one per target; changing target closes the scene. Depth is loaded and stored at each scene (force
+ * load/store): a target resumed in the same frame, or a scene cut when a ring overflows, finds it again.
+ * Shaders: written according to the state and compiled on the console (r3_gxm_shaders.c); programs "patched" by
+ * the shader patcher according to the vertex layout (vertices) and blending (pixels), kept in tables.
+ * Clears: quadrilaterals drawn with a clear shader (libgxm has no clear command).
+ *
+ * Variables: R3_GXM_NOMIPS=1 (textures without mipmaps), R3_GXM_CULL_SWAP=1 (face winding reversed),
+ * R3_GXM_NOVSYNC=1, R3_RENDER_STATS=1 (summary every 300 frames).
  */
 #include <math.h>
 #include <stdio.h>
@@ -33,15 +49,18 @@
 #define R3G_C_lDisplayW 960
 #define R3G_C_lDisplayH 544
 #define R3G_C_lDisplayStride 960
-#define R3G_C_lBuffers 3                       /* tampons d'affichage, et images en vol */
-#define R3G_C_ulVertexSeg (6u << 20)           /* anneau de sommets : un segment par image en vol */
+#define R3G_C_lBuffers 3                       /* tampons d'affichage, et images en vol
+                                                * EN: display buffers, and frames in flight */
+#define R3G_C_ulVertexSeg (6u << 20)           /* anneau de sommets : un segment par image en vol
+                                                * EN: vertex ring: one segment per frame in flight */
 #define R3G_C_ulIndexSeg (1u << 20)
 #define R3G_C_ulCdramPool (64u << 20)
 #define R3G_C_ulMainPool (16u << 20)
-#define R3G_C_lMaxSeqIndex 64000               /* index 16 bits : valeurs inférieures à 64000 */
+#define R3G_C_lMaxSeqIndex 64000               /* index 16 bits : valeurs inférieures à 64000
+                                                * EN: 16-bit indices: values below 64000 */
 #define R3G_ALIGN(x, a) (((x) + ((a) - 1)) & ~((a) - 1))
 
-/* ---- Bassins de mémoire du GPU ---- */
+/* ---- Bassins de mémoire du GPU ---- | EN: ---- GPU memory pools ---- */
 typedef struct r3g_tdstHole { uint32_t ulOff, ulSize; } r3g_tdstHole;
 typedef struct r3g_tdstPool {
     SceUID uid;
@@ -52,7 +71,7 @@ typedef struct r3g_tdstPool {
 } r3g_tdstPool;
 enum { R3G_POOL_CDRAM, R3G_POOL_MAIN, R3G_NB_POOLS };
 
-/* Bloc d'un bassin */
+/* Bloc d'un bassin | EN: Block of a pool */
 typedef struct r3g_tdstBlock { int8_t iPool; uint32_t ulOff, ulSize; } r3g_tdstBlock;
 
 static void *r3g_p_vMemBlock(SceKernelMemBlockType eType, uint32_t ulSize, int iGpuAttr, SceUID *p_uid)
@@ -96,14 +115,16 @@ static uint32_t r3g_ulPoolAlloc(r3g_tdstPool *p, uint32_t ulSize, uint32_t ulAli
         uint32_t ulStart = R3G_ALIGN(h->ulOff, ulAlign), ulPad = ulStart - h->ulOff;
         if (h->ulSize < ulPad + ulSize)
             continue;
-        if (ulPad == 0) {                      /* le trou raccourcit par le début */
+        if (ulPad == 0) {                      /* le trou raccourcit par le début
+                                                * EN: the hole shrinks from the start */
             h->ulOff += ulSize;
             h->ulSize -= ulSize;
             if (h->ulSize == 0) {
                 memmove(h, h + 1, (p->ulNbHoles - i - 1) * sizeof *h);
                 p->ulNbHoles--;
             }
-        } else {                               /* le trou se coupe en deux : avant l'alignement, après le bloc */
+        } else {                               /* le trou se coupe en deux : avant l'alignement, après le bloc
+                                                * EN: the hole splits in two: before the alignment, after the block */
             uint32_t ulAfter = h->ulSize - ulPad - ulSize;
             h->ulSize = ulPad;
             if (ulAfter) {
@@ -132,7 +153,7 @@ static void r3g_vPoolFree(r3g_tdstPool *p, uint32_t ulOff, uint32_t ulSize)
     while (i < p->ulNbHoles && p->a_stHole[i].ulOff < ulOff)
         i++;
     p->ulUsed -= ulSize;
-    /* fusion avec le trou d'avant et celui d'après */
+    /* fusion avec le trou d'avant et celui d'après | EN: merge with the hole before and the one after */
     if (i > 0 && p->a_stHole[i - 1].ulOff + p->a_stHole[i - 1].ulSize == ulOff) {
         p->a_stHole[i - 1].ulSize += ulSize;
         if (i < p->ulNbHoles && ulOff + ulSize == p->a_stHole[i].ulOff) {
@@ -157,12 +178,14 @@ static void r3g_vPoolFree(r3g_tdstPool *p, uint32_t ulOff, uint32_t ulSize)
     p->ulNbHoles++;
 }
 
-/* ---- Tables (clé d'octets → valeur) ---- */
+/* ---- Tables (clé d'octets → valeur) ---- | EN: ---- Tables (byte key → value) ---- */
 typedef struct r3g_tdstSlot { uint64_t ullHash; void *p_vKey; uint32_t ulLen; void *p_vVal; } r3g_tdstSlot;
 typedef struct r3g_tdstMap { r3g_tdstSlot *a_stSlot; uint32_t ulCap, ulCount; } r3g_tdstMap;
 
 /* Hachage par mots de 32 bits (une multiplication 32 bits par mot : le processeur de la Vita est 32 bits ; l'ancien
- * FNV-1a 64 bits octet par octet coûtait des microsecondes par dessin pour les quatre clés) */
+ * FNV-1a 64 bits octet par octet coûtait des microsecondes par dessin pour les quatre clés)
+ * EN: Hashing by 32-bit words (one 32-bit multiply per word: the Vita CPU is 32-bit; the old byte-by-byte 64-bit
+ * FNV-1a cost microseconds per draw for the four keys) */
 static uint64_t r3g_ullHashBytes(const void *p, uint32_t n)
 {
     uint32_t h1 = 0x811c9dc5u, h2 = 0x9e3779b9u, w;
@@ -180,7 +203,8 @@ static uint64_t r3g_ullHashBytes(const void *p, uint32_t n)
     return ((uint64_t)h2 << 32 | h1) | 1;
 }
 
-/* Dernière clé cherchée dans une table, et sa valeur : des dessins consécutifs partagent souvent leur état */
+/* Dernière clé cherchée dans une table, et sa valeur : des dessins consécutifs partagent souvent leur état
+ * EN: Last key looked up in a table, and its value: consecutive draws often share their state */
 typedef struct r3g_tdstMemo { uint8_t a64_ucKey[64]; uint32_t ulLen; void *p_vVal; const void *p_vMap; } r3g_tdstMemo;
 static r3g_tdstMemo r3g_a4_stMemo[4];
 
@@ -203,7 +227,7 @@ static void *r3g_p_vMapGet(const r3g_tdstMap *m, const void *p_vKey, uint32_t ul
         if (s->ullHash == 0)
             return NULL;
         if (s->ullHash == h && s->ulLen == ulLen && memcmp(s->p_vKey, p_vKey, ulLen) == 0) {
-            if (ulLen <= 64) {                 /* retenue pour l'appel suivant */
+            if (ulLen <= 64) {                 /* retenue pour l'appel suivant | EN: remembered for the next call */
                 if (o == NULL)
                     for (int k = 0; k < 4 && o == NULL; k++)
                         if (r3g_a4_stMemo[k].p_vMap == NULL)
@@ -249,7 +273,7 @@ static void r3g_vMapPut(r3g_tdstMap *m, const void *p_vKey, uint32_t ulLen, void
     }
 }
 
-/* ---- Nuanceurs ---- */
+/* ---- Nuanceurs ---- | EN: ---- Shaders ---- */
 typedef struct r3g_tdstVs {
     SceGxmShaderPatcherId id;
     const SceGxmProgram *p_stProgram;
@@ -277,14 +301,16 @@ typedef struct r3g_tdstFpKey {
 /* ---- Textures ---- */
 typedef struct r3g_tdstRenderTarget { uint32_t w, h; SceGxmRenderTarget *p_stRt; } r3g_tdstRenderTarget;
 typedef struct r3g_tdstTexture {
-    uint8_t bUsed, eFormat, bTarget, ucLevels, bExternal;   /* bExternal : NV12 sur la mémoire du décodeur */
-    uint8_t bSharedDepth;                    /* cible : profondeur du tampon arrière (R3REN_TEX_SHAREDEPTH) */
+    uint8_t bUsed, eFormat, bTarget, ucLevels, bExternal;   /* bExternal : NV12 sur la mémoire du décodeur
+                                                             * EN: bExternal: NV12 on the decoder's memory */
+    uint8_t bSharedDepth;                    /* cible : profondeur du tampon arrière (R3REN_TEX_SHAREDEPTH)
+                                              * EN: target: back buffer depth (R3REN_TEX_SHAREDEPTH) */
     uint32_t ulWidth, ulHeight, ulBpp;
     r3g_tdstBlock stData;
     uint8_t *p_ucData;
     uint32_t a16_ulLevelOff[16], a16_ulStride[16];
     SceGxmTexture stTex;
-    /* cible */
+    /* cible | EN: target */
     SceGxmColorSurface stColor;
     SceGxmDepthStencilSurface stDepth;
     r3g_tdstBlock stDepthData;
@@ -294,7 +320,8 @@ typedef struct r3g_tdstTexture {
 typedef struct r3g_tdstGarbage { uint64_t ullFrame; r3g_tdstBlock stBlock; } r3g_tdstGarbage;
 typedef struct r3g_tdstDisplayData { void *p_vAddr; } r3g_tdstDisplayData;
 
-/* État appliqué au contexte (évite les commandes redondantes) */
+/* État appliqué au contexte (évite les commandes redondantes)
+ * EN: State applied to the context (avoids redundant commands) */
 typedef struct r3g_tdstApplied {
     uint32_t a4_ulViewport[4];
     float fMinZ, fMaxZ, fXScale;
@@ -305,11 +332,12 @@ typedef struct r3g_tdstApplied {
 
 static struct {
     int bReady, bVsync, bNoMips, bCullSwap, bStatsOn;
-    uint32_t ulWidth, ulHeight;                /* tampon arrière (au plus 960 × 544) */
+    uint32_t ulWidth, ulHeight;                /* tampon arrière (au plus 960 × 544)
+                                                * EN: back buffer (at most 960 × 544) */
     SceGxmContext *p_stContext;
     SceGxmShaderPatcher *p_stPatcher;
     SceGxmRenderTarget *p_stMainRt;
-    /* affichage */
+    /* affichage | EN: display */
     SceUID a3_uidDisplay[R3G_C_lBuffers];
     void *a3_p_vDisplay[R3G_C_lBuffers];
     SceGxmColorSurface a3_stDisplaySurface[R3G_C_lBuffers];
@@ -317,7 +345,7 @@ static struct {
     uint32_t ulBack, ulFront;
     SceGxmDepthStencilSurface stDepth;
     r3g_tdstBlock stDepthData;
-    /* bassins et anneaux */
+    /* bassins et anneaux | EN: pools and rings */
     r3g_tdstPool a_stPool[R3G_NB_POOLS];
     r3g_tdstBlock stVertexRing, stIndexRing, stSeqIndex;
     uint32_t ulVertexUsed, ulIndexUsed, ulVertexPeak, ulIndexPeak;
@@ -325,7 +353,7 @@ static struct {
     uint64_t ullFrame;
     r3g_tdstGarbage *a_stGarbage;
     uint32_t ulNbGarbage, ulCapGarbage;
-    /* cibles */
+    /* cibles | EN: targets */
     r3g_tdstRenderTarget a8_stRt[8];
     uint32_t ulNbRt;
     R3REN_Texture hTarget;
@@ -334,7 +362,7 @@ static struct {
     r3g_tdstTexture *a_stTex;
     uint32_t ulNbTex, ulCapTex;
     R3REN_Texture hWhite;
-    /* nuanceurs */
+    /* nuanceurs | EN: shaders */
     r3g_tdstMap stVsMap, stFsMap, stVpMap, stFpMap;
     r3g_tdstVs *p_stClearVs;
     r3g_tdstFs *p_stClearFs;
@@ -342,7 +370,7 @@ static struct {
     SceGxmFragmentProgram *a2_p_stClearFp[2];
     const SceGxmVertexProgram *p_stBoundVp;
     const SceGxmFragmentProgram *p_stBoundFp;
-    /* état du jeu */
+    /* état du jeu | EN: game state */
     R3REN_State stState;
     float a_16_fXform[R3REN_XF_COUNT][16];
     R3REN_Viewport stViewport;
@@ -350,18 +378,20 @@ static struct {
     int a_bLightOn[R3REN_C_lMaxLights];
     R3REN_Material stMaterial;
     r3g_tdstApplied stApplied;
-    /* statistiques */
+    /* statistiques | EN: statistics */
     R3REN_Stats stStats;
     uint64_t ullTexBytes;
     uint32_t ulScenes, ulOverflows, ulGxmErrors;
-    uint64_t ullCopiedBytes, ullCachedBytes;   /* sommets et index : recopiés dans les anneaux, lus dans le cache */
+    uint64_t ullCopiedBytes, ullCachedBytes;   /* sommets et index : recopiés dans les anneaux, lus dans le cache
+                                                * EN: vertices and indices: copied into the rings, read from the
+                                                * cache */
     double dLastStatTime;
     uint64_t ullLastStatFrames;
 } g;
 
 static void r3g_vEndScene(const SceGxmNotification *p_stNotify);
 
-/* ---- Blocs : allocation et libération différée ---- */
+/* ---- Blocs : allocation et libération différée ---- | EN: ---- Blocks: allocation and deferred freeing ---- */
 static int r3g_bAlloc(r3g_tdstBlock *b, uint32_t ulSize, uint32_t ulAlign, int bPreferCdram)
 {
     for (int i = bPreferCdram ? 0 : 1; i < R3G_NB_POOLS; i++) {
@@ -379,7 +409,8 @@ static int r3g_bAlloc(r3g_tdstBlock *b, uint32_t ulSize, uint32_t ulAlign, int b
 
 static uint8_t *r3g_p_ucBlock(const r3g_tdstBlock *b) { return g.a_stPool[b->iPool].p_ucBase + b->ulOff; }
 
-/* Appels de libgxm en échec : comptés, les 32 premiers au journal (code, image) */
+/* Appels de libgxm en échec : comptés, les 32 premiers au journal (code, image)
+ * EN: Failing libgxm calls: counted, the first 32 logged (code, frame) */
 static int r3g_lCheck(int lErr, const char *szWhat)
 {
     static uint32_t ulLogged;
@@ -393,7 +424,7 @@ static int r3g_lCheck(int lErr, const char *szWhat)
     return lErr;
 }
 
-/* Libéré quand le GPU a fini l'image en cours */
+/* Libéré quand le GPU a fini l'image en cours | EN: Freed when the GPU has finished the current frame */
 static void r3g_vFreeLater(r3g_tdstBlock *b)
 {
     if (b->iPool < 0)
@@ -408,7 +439,8 @@ static void r3g_vFreeLater(r3g_tdstBlock *b)
     b->iPool = -1;
 }
 
-/* Images terminées par le GPU : toutes celles d'avant ullDone */
+/* Images terminées par le GPU : toutes celles d'avant ullDone
+ * EN: Frames completed by the GPU: all those before ullDone */
 static void r3g_vCollect(uint64_t ullDone)
 {
     uint32_t j = 0;
@@ -428,16 +460,26 @@ static void r3g_vCollect(uint64_t ullDone)
  * garde une copie en mémoire du GPU, de la partie déjà lue par les dessins ; elle est élargie si un dessin lit
  * au-delà, refaite si la version change (verrou en écriture du jeu), et rendue (après les images en vol) quand la
  * place manque, en commençant par les copies les moins récemment servies. Recopier tout dans les anneaux à chaque
- * image coûtait ~2,8 Mo d'écriture en mémoire non cachée par image. */
-#define R3G_C_ulCacheSlots 8192u                 /* puissance de 2 */
-#define R3G_C_ulCacheMaxBuffer (4u << 20)        /* au-delà : anneau */
+ * image coûtait ~2,8 Mo d'écriture en mémoire non cachée par image.
+ *
+ * EN: ---- Game buffer cache ----
+ * The game's vertex and index buffers mostly do not change from one frame to the next (Wood_10: 93% of a frame's
+ * vertex bytes come from a buffer of an already seen version). Each buffer (identity from R3REN_Draw) keeps a
+ * copy in GPU memory of the part already read by draws; it is widened if a draw reads beyond, redone if the
+ * version changes (write lock by the game), and released (after the frames in flight) when room runs out,
+ * starting with the least recently used copies. Copying everything into the rings at each frame cost ~2.8 MB of
+ * writes to uncached memory per frame. */
+#define R3G_C_ulCacheSlots 8192u                 /* puissance de 2 | EN: power of 2 */
+#define R3G_C_ulCacheMaxBuffer (4u << 20)        /* au-delà : anneau | EN: beyond: ring */
 typedef struct r3g_tdstCached {
     uint32_t ulId, ulVersion;
-    const uint8_t *p_ucLo, *p_ucHi;              /* octets du jeu copiés */
+    const uint8_t *p_ucLo, *p_ucHi;              /* octets du jeu copiés | EN: game bytes copied */
     r3g_tdstBlock stBlk;
     uint64_t ullLastUse;
-    uint64_t ullVersionFrame;                    /* image du dernier changement de version */
-    uint8_t bDynamic;                            /* réécrit d'image en image : laissé aux anneaux */
+    uint64_t ullVersionFrame;                    /* image du dernier changement de version
+                                                  * EN: frame of the last version change */
+    uint8_t bDynamic;                            /* réécrit d'image en image : laissé aux anneaux
+                                                  * EN: rewritten frame after frame: left to the rings */
 } r3g_tdstCached;
 static r3g_tdstCached *r3g_a_stCache;
 static uint32_t r3g_ulCacheUsed;
@@ -449,7 +491,8 @@ static void r3g_vCacheDrop(r3g_tdstCached *c)
     c->p_ucLo = c->p_ucHi = NULL;
 }
 
-/* Rend de la place : copies non servies depuis 2 images, les plus anciennes d'abord (au plus la moitié) */
+/* Rend de la place : copies non servies depuis 2 images, les plus anciennes d'abord (au plus la moitié)
+ * EN: Makes room: copies not used for 2 frames, oldest first (at most half) */
 static int r3g_bCacheEvict(void)
 {
     uint32_t n = 0;
@@ -465,7 +508,9 @@ static int r3g_bCacheEvict(void)
 }
 
 /* Adresse dans le GPU des octets [p_ucLo, p_ucHi) du tampon ulId (version ulVersion) ; NULL : à recopier dans un
- * anneau (tampon trop grand, plus de place) */
+ * anneau (tampon trop grand, plus de place)
+ * EN: GPU address of the bytes [p_ucLo, p_ucHi) of buffer ulId (version ulVersion); NULL: to be copied into a ring
+ * (buffer too large, no more room) */
 static const uint8_t *r3g_p_ucCached(uint32_t ulId, uint32_t ulVersion, const uint8_t *p_ucLo, const uint8_t *p_ucHi)
 {
     r3g_tdstCached *c = NULL;
@@ -487,7 +532,8 @@ static const uint8_t *r3g_p_ucCached(uint32_t ulId, uint32_t ulVersion, const ui
             break;
     }
     if (c->ulId == 0) {
-        if (4 * (r3g_ulCacheUsed + 1) > 3 * R3G_C_ulCacheSlots) {   /* table pleine : tout est rendu */
+        if (4 * (r3g_ulCacheUsed + 1) > 3 * R3G_C_ulCacheSlots) {   /* table pleine : tout est rendu
+                                                                     * EN: table full: everything is released */
             for (i = 0; i < R3G_C_ulCacheSlots; i++) {
                 r3g_vCacheDrop(&r3g_a_stCache[i]);
                 memset(&r3g_a_stCache[i], 0, sizeof r3g_a_stCache[i]);
@@ -503,7 +549,10 @@ static const uint8_t *r3g_p_ucCached(uint32_t ulId, uint32_t ulVersion, const ui
     c->ullLastUse = g.ullFrame;
     /* tampon réécrit d'image en image (version changée moins de 4 images après la précédente) : chaque dessin en
      * copie sa seule partie dans un anneau ; une copie élargie à chaque morceau dessiné coûtait le carré du nombre
-     * de morceaux. Redevient candidat après 120 images sans changement. */
+     * de morceaux. Redevient candidat après 120 images sans changement.
+     * EN: buffer rewritten frame after frame (version changed less than 4 frames after the previous one): each draw
+     * copies only its own part into a ring; a copy widened at each drawn chunk cost the square of the number of
+     * chunks. Becomes a candidate again after 120 frames without change. */
     if (c->ulVersion != ulVersion || c->p_ucLo == NULL) {
         if (c->p_ucLo != NULL || c->bDynamic) {
             if (g.ullFrame - c->ullVersionFrame < 4)
@@ -529,7 +578,8 @@ static const uint8_t *r3g_p_ucCached(uint32_t ulId, uint32_t ulVersion, const ui
     }
     p_ucNewLo = p_ucLo;
     p_ucNewHi = p_ucHi;
-    if (c->p_ucLo != NULL && c->ulVersion == ulVersion) {   /* même version : la copie est élargie */
+    if (c->p_ucLo != NULL && c->ulVersion == ulVersion) {   /* même version : la copie est élargie
+                                                             * EN: same version: the copy is widened */
         if (c->p_ucLo < p_ucNewLo)
             p_ucNewLo = c->p_ucLo;
         if (c->p_ucHi > p_ucNewHi)
@@ -550,7 +600,7 @@ static const uint8_t *r3g_p_ucCached(uint32_t ulId, uint32_t ulVersion, const ui
     return r3g_p_ucBlock(&stNew) + (p_ucLo - p_ucNewLo);
 }
 
-/* ---- Anneaux de l'image en cours ---- */
+/* ---- Anneaux de l'image en cours ---- | EN: ---- Rings of the current frame ---- */
 static uint8_t *r3g_p_ucRing(int bIndex, uint32_t ulSize, uint32_t ulAlign)
 {
     uint32_t ulSeg = bIndex ? R3G_C_ulIndexSeg : R3G_C_ulVertexSeg;
@@ -561,7 +611,10 @@ static uint8_t *r3g_p_ucRing(int bIndex, uint32_t ulSize, uint32_t ulAlign)
         return NULL;
     if (ulStart + ulSize > ulSeg) {
         /* segment plein : la scène est rendue et attendue, puis le segment repart de zéro (la profondeur est
-         * rangée ; les couleurs sont rechargées au début de la scène suivante) */
+         * rangée ; les couleurs sont rechargées au début de la scène suivante)
+         * EN: segment full: the scene is rendered and waited for, then the segment restarts from zero (depth is
+         * stored;
+         * colors are reloaded at the start of the next scene) */
         if (g.bInScene)
             r3g_vEndScene(NULL);
         sceGxmFinish(g.p_stContext);
@@ -583,7 +636,8 @@ static r3g_tdstTexture *r3g_p_stTex(R3REN_Texture h)
     return (h != 0 && h <= g.ulNbTex && g.a_stTex[h - 1].bUsed) ? &g.a_stTex[h - 1] : NULL;
 }
 
-/* capacités facultatives : aucune pour l'instant (cibles à profondeur propre) */
+/* capacités facultatives : aucune pour l'instant (cibles à profondeur propre)
+ * EN: optional capabilities: none for now (targets with their own depth) */
 int R3REN_Supports(uint32_t eCap)
 {
     return eCap == R3REN_CAP_SHAREDEPTH || eCap == R3REN_CAP_COPYBACKBUFFER || eCap == R3REN_CAP_XBOXFILTERS;
@@ -594,12 +648,14 @@ static void r3g_vEndScene(const SceGxmNotification *p_stNotify);
 static int r3g_bRegister(const char *szSource, size_t n, int bFragment, SceGxmShaderPatcherId *p_id,
                          const SceGxmProgram **p_p_stProgram);
 
-/* Programmes de recopie de l'image (créés au premier usage) : sommet de 4 flottants (position, texture) */
+/* Programmes de recopie de l'image (créés au premier usage) : sommet de 4 flottants (position, texture)
+ * EN: Image copy programs (created at first use): vertex of 4 floats (position, texture) */
 static SceGxmVertexProgram *r3g_p_stCopyVp;
 static SceGxmFragmentProgram *r3g_p_stCopyFp;
 static int r3g_bInitCopy(void)
 {
-    static int iState;                         /* 0 à faire, 1 prêt, -1 impossible */
+    static int iState;                         /* 0 à faire, 1 prêt, -1 impossible
+                                                * EN: 0 to do, 1 ready, -1 impossible */
     SceGxmShaderPatcherId idV, idF;
     const SceGxmProgram *p_stV, *p_stF;
     SceGxmVertexAttribute a2_stAttr[2];
@@ -636,7 +692,10 @@ static int r3g_bInitCopy(void)
 
 /* Recopie du tampon arrière : scène à part qui dessine l'image affichée (lue comme texture A8B8G8R8) dans la
  * texture, au point près. Un dessin plutôt qu'un transfert de libgxm : Vita3K suit le rendu vers une texture, pas
- * la mémoire lue par un transfert (image noire). */
+ * la mémoire lue par un transfert (image noire).
+ * EN: Copy of the back buffer: a separate scene that draws the displayed image (read as an A8B8G8R8 texture) into
+ * the texture, pixel-exact. A draw rather than a libgxm transfer: Vita3K tracks rendering to a texture, not the
+ * memory read by a transfer (black image). */
 void R3REN_CopyBackbuffer(R3REN_Texture hDst)
 {
     r3g_tdstTexture *t = r3g_p_stTex(hDst);
@@ -654,7 +713,8 @@ void R3REN_CopyBackbuffer(R3REN_Texture hDst)
     p_stRt = r3g_p_stRenderTarget(t->ulWidth, t->ulHeight);
     if (p_stRt == NULL)
         return;
-    r3g_vEndScene(NULL);                       /* la scène de l'image en cours, avant d'être lue */
+    r3g_vEndScene(NULL);                       /* la scène de l'image en cours, avant d'être lue
+                                                * EN: the scene of the current frame, before being read */
     sceGxmColorSurfaceInit(&stColor, SCE_GXM_COLOR_FORMAT_A8R8G8B8, SCE_GXM_COLOR_SURFACE_LINEAR,
                            SCE_GXM_COLOR_SURFACE_SCALE_NONE, SCE_GXM_OUTPUT_REGISTER_SIZE_32BIT, t->ulWidth, t->ulHeight,
                            t->a16_ulStride[0] / 4, t->p_ucData);
@@ -682,7 +742,8 @@ void R3REN_CopyBackbuffer(R3REN_Texture hDst)
     sceGxmSetFragmentTexture(g.p_stContext, 0, &stTex);
     p = (float *)r3g_p_ucRing(0, 64, 16);
     if (p != NULL) {
-        /* le rectangle copié (w × h) en haut à gauche de la texture */
+        /* le rectangle copié (w × h) en haut à gauche de la texture
+         * EN: the copied rectangle (w × h) at the top left of the texture */
         float x1 = 2.0f * (float)w / (float)t->ulWidth - 1.0f, y1 = 1.0f - 2.0f * (float)h / (float)t->ulHeight;
         u1 = (float)w / (float)R3G_C_lDisplayW;
         v1 = (float)h / (float)R3G_C_lDisplayH;
@@ -699,7 +760,8 @@ void R3REN_CopyBackbuffer(R3REN_Texture hDst)
 
 int R3REN_TextureFormatSupported(uint32_t eFormat)
 {
-    static int iTex32 = -1;                    /* R3_GXM_TEX32=1 : formats 16 bits convertis en 32 (mise au point) */
+    static int iTex32 = -1;                    /* R3_GXM_TEX32=1 : formats 16 bits convertis en 32 (mise au point)
+                                                * EN: R3_GXM_TEX32=1: 16-bit formats converted to 32 (debugging) */
     if (iTex32 < 0)
         iTex32 = getenv("R3_GXM_TEX32") != NULL && getenv("R3_GXM_TEX32")[0] == '1';
     return eFormat == R3REN_FMT_NV12 || (iTex32 ? eFormat == R3REN_FMT_B8G8R8A8 : eFormat <= R3REN_FMT_A4R4G4B4);
@@ -715,10 +777,15 @@ static SceGxmTextureFormat r3g_eTexFormat(uint32_t e)
     case R3REN_FMT_NV12:
         /* plan Y, puis U et V entrelacés (NV12, U d'abord en mémoire) : YVU420P2 pour libgxm, qui nomme les composantes
          * du poids fort au poids faible (comme ARGB) ; YUV420P2 échangeait rouge et bleu sur la console.
-         * R3_GXM_YUV_SWAP=1 : l'autre ordre (mise au point). */
+         * R3_GXM_YUV_SWAP=1 : l'autre ordre (mise au point).
+         * EN: Y plane, then interleaved U and V (NV12, U first in memory): YVU420P2 for libgxm, which names
+         * components from
+         * the most significant to the least significant (like ARGB); YUV420P2 swapped red and blue on the console.
+         * R3_GXM_YUV_SWAP=1: the other order (debugging). */
         return getenv("R3_GXM_YUV_SWAP") != NULL && getenv("R3_GXM_YUV_SWAP")[0] == '1'
                    ? SCE_GXM_TEXTURE_FORMAT_YUV420P2_CSC0 : SCE_GXM_TEXTURE_FORMAT_YVU420P2_CSC0;
-    default: return SCE_GXM_TEXTURE_FORMAT_U8U8U8U8_ARGB;   /* mot 0xAARRGGBB : octets B, G, R, A */
+    default: return SCE_GXM_TEXTURE_FORMAT_U8U8U8U8_ARGB;   /* mot 0xAARRGGBB : octets B, G, R, A
+                                                             * EN: word 0xAARRGGBB: bytes B, G, R, A */
     }
 }
 
@@ -746,7 +813,8 @@ static SceGxmRenderTarget *r3g_p_stRenderTarget(uint32_t w, uint32_t h)
     return p;
 }
 
-/* Profondeur et gabarit d'une cible de w × h (S8D24, tuiles) */
+/* Profondeur et gabarit d'une cible de w × h (S8D24, tuiles)
+ * EN: Depth and stencil of a w × h target (S8D24, tiles) */
 static int r3g_bDepthSurface(SceGxmDepthStencilSurface *p_stDs, r3g_tdstBlock *b, uint32_t w, uint32_t h)
 {
     uint32_t aw = R3G_ALIGN(w, SCE_GXM_TILE_SIZEX), ah = R3G_ALIGN(h, SCE_GXM_TILE_SIZEY);
@@ -781,7 +849,8 @@ R3REN_Texture R3REN_TextureCreate(uint32_t ulWidth, uint32_t ulHeight, uint32_t 
         h = g.ulNbTex;
     }
     memset(t, 0, sizeof *t);
-    if (ulFmt == R3REN_FMT_NV12 && !bTarget) {   /* externe : aucun point gardé (R3REN_TextureSetExternal) */
+    if (ulFmt == R3REN_FMT_NV12 && !bTarget) {   /* externe : aucun point gardé (R3REN_TextureSetExternal)
+                                                  * EN: external: no pixel kept (R3REN_TextureSetExternal) */
         t->eFormat = R3REN_FMT_NV12;
         t->bExternal = 1;
         t->ulWidth = ulWidth;
@@ -799,7 +868,10 @@ R3REN_Texture R3REN_TextureCreate(uint32_t ulWidth, uint32_t ulHeight, uint32_t 
     t->ulWidth = ulWidth;
     t->ulHeight = ulHeight;
     /* niveaux réduits : textures de côtés en puissances de 2 seulement (disposition linéaire de libgxm : chaque
-     * niveau à la suite du précédent, lignes de largeur alignée sur 8 points) */
+     * niveau à la suite du précédent, lignes de largeur alignée sur 8 points)
+     * EN: mipmaps: only for textures with power-of-2 sides (libgxm linear layout: each level following the previous
+     * one,
+     * lines of width aligned to 8 pixels) */
     if (ulLevels == 0 || bTarget || g.bNoMips || (ulWidth & (ulWidth - 1)) || (ulHeight & (ulHeight - 1)))
         ulLevels = 1;
     if (ulLevels > 13)
@@ -828,7 +900,10 @@ R3REN_Texture R3REN_TextureCreate(uint32_t ulWidth, uint32_t ulHeight, uint32_t 
                                SCE_GXM_COLOR_SURFACE_SCALE_NONE, SCE_GXM_OUTPUT_REGISTER_SIZE_32BIT, ulWidth, ulHeight,
                                R3G_ALIGN(ulWidth, 8), t->p_ucData);
         /* R3REN_TEX_SHAREDEPTH à la taille de l'image : la surface de profondeur du tampon arrière (chargée et rangée
-         * à chaque scène, r3g_bDepthSurface), donc les dessins y sont cachés par la scène déjà dessinée */
+         * à chaque scène, r3g_bDepthSurface), donc les dessins y sont cachés par la scène déjà dessinée
+         * EN: R3REN_TEX_SHAREDEPTH at the image size: the depth surface of the back buffer (loaded and stored at
+         * each scene,
+         * r3g_bDepthSurface), so draws there are hidden by the scene already drawn */
         if ((ulFlags & R3REN_TEX_SHAREDEPTH) && ulWidth == g.ulWidth && ulHeight == g.ulHeight) {
             t->stDepth = g.stDepth;
             t->bSharedDepth = 1;
@@ -893,7 +968,7 @@ void R3REN_TextureDestroy(R3REN_Texture hTex)
     t->bUsed = 0;
 }
 
-/* ---- Scènes et cibles ---- */
+/* ---- Scènes et cibles ---- | EN: ---- Scenes and targets ---- */
 static void r3g_vTargetSize(uint32_t *w, uint32_t *h)
 {
     r3g_tdstTexture *t = r3g_p_stTex(g.hTarget);
@@ -902,10 +977,13 @@ static void r3g_vTargetSize(uint32_t *w, uint32_t *h)
 }
 
 /* Dernière texture liée à chaque unité, et ses réglages : un étage inchangé n'est pas relié (oubliées au début de
- * chaque scène) */
+ * chaque scène)
+ * EN: Last texture bound to each unit, and its settings: an unchanged stage is not rebound (forgotten at the start
+ * of each scene) */
 typedef struct r3g_tdstBound {
     const void *p_vTex, *p_vData;
-    SceGxmTexture stDesc;                      /* descripteur de la texture (une place réutilisée change) */
+    SceGxmTexture stDesc;                      /* descripteur de la texture (une place réutilisée change)
+                                                * EN: texture descriptor (a reused slot changes) */
     uint8_t a6_uc[6];
 } r3g_tdstBound;
 static r3g_tdstBound r3g_a4_stBound[4];
@@ -952,10 +1030,12 @@ void R3REN_SetRenderTarget(R3REN_Texture hTex)
     g.hTarget = hTex;
 }
 
-/* ---- État ---- */
+/* ---- État ---- | EN: ---- State ---- */
 void R3REN_SetState(const R3REN_State *p_stState) { g.stState = *p_stState; }
 /* Matrices dérivées (monde × vue, × projection, normales) : recalculées seulement si monde, vue ou projection ont
- * changé depuis (r3g_bXformDirty) ; le jeu repose ses matrices bien plus souvent qu'il ne les change */
+ * changé depuis (r3g_bXformDirty) ; le jeu repose ses matrices bien plus souvent qu'il ne les change
+ * EN: Derived matrices (world × view, × projection, normals): recomputed only if world, view or projection have
+ * changed since (r3g_bXformDirty); the game sets its matrices again far more often than it changes them */
 static int r3g_bXformDirty = 1;
 static float r3g_a16_fWV[16], r3g_a16_fWVP[16], r3g_a12_fNrm[12];
 
@@ -978,7 +1058,7 @@ void R3REN_SetLight(uint32_t ulIndex, const R3REN_Light *p_stLight)
 }
 void R3REN_SetMaterial(const R3REN_Material *p_stMaterial) { g.stMaterial = *p_stMaterial; }
 
-/* Fenêtre d'affichage du jeu, bornée à la cible */
+/* Fenêtre d'affichage du jeu, bornée à la cible | EN: Game viewport, clamped to the target */
 static void r3g_vViewportRect(uint32_t a4_ul[4])
 {
     uint32_t tw, th;
@@ -996,7 +1076,8 @@ static void r3g_vApplyViewport(const uint32_t a4_ul[4], float fMinZ, float fMaxZ
         g.stApplied.fMaxZ == fMaxZ)
         return;
     r3g_vTargetSize(&tw, &th);
-    /* Direct3D : y vers le haut en coordonnées normalisées, origine des points en haut à gauche */
+    /* Direct3D : y vers le haut en coordonnées normalisées, origine des points en haut à gauche
+     * EN: Direct3D: y upward in normalized coordinates, pixel origin at the top left */
     sceGxmSetViewport(g.p_stContext, (float)a4_ul[0] + 0.5f * (float)a4_ul[2], 0.5f * (float)a4_ul[2],
                       (float)a4_ul[1] + 0.5f * (float)a4_ul[3], -0.5f * (float)a4_ul[3], fMinZ,
                       fMaxZ > fMinZ ? fMaxZ - fMinZ : 1e-6f);
@@ -1035,7 +1116,8 @@ static SceGxmStencilOp r3g_eStencilOp(uint32_t e)
     return a9_e[e <= 8 ? e : 0];
 }
 
-/* Profondeur, gabarit, faces, remplissage : valeurs Direct3D déjà résolues */
+/* Profondeur, gabarit, faces, remplissage : valeurs Direct3D déjà résolues
+ * EN: Depth, stencil, faces, fill: Direct3D values already resolved */
 static void r3g_vApplyFixed(uint8_t eDepthFunc, uint8_t bDepthWrite, uint8_t eCull, uint8_t ePolygon, uint8_t eSFunc,
                             uint8_t eSFail, uint8_t eSZFail, uint8_t eSPass, uint8_t ucMask, uint8_t ucWrite,
                             uint8_t ucRef)
@@ -1077,7 +1159,7 @@ static void r3g_vApplyFixed(uint8_t eDepthFunc, uint8_t bDepthWrite, uint8_t eCu
     a->ucStencilRef = ucRef;
 }
 
-/* ---- Programmes ---- */
+/* ---- Programmes ---- | EN: ---- Programs ---- */
 static int r3g_bRegister(const char *szSource, size_t n, int bFragment, SceGxmShaderPatcherId *p_id,
                          const SceGxmProgram **p_p_stProgram)
 {
@@ -1090,11 +1172,13 @@ static int r3g_bRegister(const char *szSource, size_t n, int bFragment, SceGxmSh
     if (p_vData == NULL)
         return 0;
     if (sceGxmProgramCheck(p_vData) < 0 || sceGxmShaderPatcherRegisterProgram(g.p_stPatcher, p_vData, p_id) < 0) {
-        free(p_vData);   /* programme invalide : un fichier du cache abîmé ; supprimé pour être refait */
+        free(p_vData);   /* programme invalide : un fichier du cache abîmé ; supprimé pour être refait
+                          * EN: invalid program: a damaged cache file; deleted to be rebuilt */
         fprintf(stderr, "[gxm] programme rejeté par libgxm\n");
         return 0;
     }
-    *p_p_stProgram = sceGxmShaderPatcherGetProgramFromId(*p_id);   /* p_vData reste à libgxm */
+    *p_p_stProgram = sceGxmShaderPatcherGetProgramFromId(*p_id);   /* p_vData reste à libgxm
+                                                                    * EN: p_vData stays with libgxm */
     return 1;
 }
 
@@ -1126,7 +1210,8 @@ static r3g_tdstVs *r3g_p_stVs(const R3G_VsKey *k)
             v->a4_pTM[s] = sceGxmProgramFindParameterByName(p, szTM);
         }
     }
-    r3g_vMapPut(&g.stVsMap, k, sizeof *k, v);   /* un échec est gardé aussi : pas de nouvelle tentative */
+    r3g_vMapPut(&g.stVsMap, k, sizeof *k, v);   /* un échec est gardé aussi : pas de nouvelle tentative
+                                                 * EN: a failure is kept too: no new attempt */
     return v->p_stProgram ? v : NULL;
 }
 
@@ -1241,7 +1326,7 @@ static void r3g_vBind(const SceGxmVertexProgram *p_stVp, const SceGxmFragmentPro
     }
 }
 
-/* ---- Clés selon l'état ---- */
+/* ---- Clés selon l'état ---- | EN: ---- Keys from the state ---- */
 static int r3g_bStageOn(const R3REN_State *s, int i)
 {
     for (int j = 0; j <= i; j++)
@@ -1280,7 +1365,7 @@ static void r3g_vKeys(const R3REN_VertexLayout *l, R3G_VsKey *vk, R3G_FsKey *fk)
     }
     if (s->bNormalizeNormals && !bPre)
         vk->ucFlags |= R3G_VS_NORMALIZE;
-    /* brouillard (r3_fixed.vert, r3_fixed.frag) */
+    /* brouillard (r3_fixed.vert, r3_fixed.frag) | EN: fog (r3_fixed.vert, r3_fixed.frag) */
     bFog = s->bFog && (s->eFogTableMode || s->eFogVertexMode || bPre);
     bTable = bFog && s->eFogTableMode;
     if (bFog) {
@@ -1298,14 +1383,16 @@ static void r3g_vKeys(const R3REN_VertexLayout *l, R3G_VsKey *vk, R3G_FsKey *fk)
     }
     fk->bSpecular = s->bSpecular ? 1 : 0;
     fk->eAlphaFunc = (s->bAlphaTest && s->eAlphaFunc != 8) ? s->eAlphaFunc : 0;
-    fk->bClipX = s->fScreenXScale > 0.0f && s->fScreenXScale < 1.0f;   /* 2D recadrée : découpe à la bande 4:3 */
+    fk->bClipX = s->fScreenXScale > 0.0f && s->fScreenXScale < 1.0f;   /* 2D recadrée : découpe à la bande 4:3
+                                                                        * EN: reframed 2D: clipping to the 4:3 band */
     for (int i = 0; i < 4; i++) {
         const R3REN_Stage *t = &s->a_stStage[i];
         int n;
         if (!r3g_bStageOn(s, i))
             break;
         fk->ucNbStages = (uint8_t)(i + 1);
-        memcpy(fk->a4_4_ucColor[i], &t->eColorOp, 4);   /* opération, arguments 1, 2, 0 */
+        memcpy(fk->a4_4_ucColor[i], &t->eColorOp, 4);   /* opération, arguments 1, 2, 0
+                                                         * EN: operation, arguments 1, 2, 0 */
         memcpy(fk->a4_4_ucAlpha[i], &t->eAlphaOp, 4);
         fk->a4_ucResult[i] = t->eResultArg == 5 ? 5 : 1;
         if (t->hTexture == 0)
@@ -1323,7 +1410,7 @@ static void r3g_vKeys(const R3REN_VertexLayout *l, R3G_VsKey *vk, R3G_FsKey *fk)
     vk->ucTexOut = fk->ucTexOut;
 }
 
-/* ---- Uniformes ---- */
+/* ---- Uniformes ---- | EN: ---- Uniforms ---- */
 static void r3g_vMul(float r[16], const float a[16], const float b[16])
 {
     float t[16];
@@ -1344,9 +1431,14 @@ static void r3g_vColor(float a4[4], uint32_t c)
 /* Écriture d'un uniforme : directe (mot de 32 bits à l'indice de ressource du paramètre) une fois vérifiée. Au
  * premier usage d'un paramètre, sceGxmSetUniformDataF écrit, puis les mots à cet indice sont comparés à la source :
  * identiques, le paramètre passe en écriture directe ; sinon (demi-flottants…) il garde l'appel de la bibliothèque.
- * Une dizaine d'appels de bibliothèque par dessin coûtaient ~3,6 µs sur la console. */
+ * Une dizaine d'appels de bibliothèque par dessin coûtaient ~3,6 µs sur la console.
+ * EN: Writing a uniform: direct (32-bit word at the parameter's resource index) once verified. At the first use of
+ * a parameter, sceGxmSetUniformDataF writes, then the words at that index are compared with the source: if
+ * identical, the parameter switches to direct writing; otherwise (half floats…) it keeps the library call. A
+ * dozen library calls per draw cost ~3.6 µs on the console. */
 #define R3G_C_ulUniSlots 1024u
-typedef struct r3g_tdstUniSlot { const SceGxmProgramParameter *p; int32_t lWord; } r3g_tdstUniSlot;   /* -1 : bibliothèque */
+typedef struct r3g_tdstUniSlot { const SceGxmProgramParameter *p; int32_t lWord; } r3g_tdstUniSlot;   /* -1 : bibliothèque
+                                                                                                       * EN: -1: library */
 static r3g_tdstUniSlot r3g_a_stUni[R3G_C_ulUniSlots];
 
 static void r3g_vSetU(void *p_vBuf, const SceGxmProgramParameter *p, const float *a_f, unsigned n)
@@ -1391,7 +1483,11 @@ static void r3g_vVertexUniforms(const r3g_tdstVs *v, const R3G_VsKey *k)
     r3g_vSetU(p_vBuf, v->pPix, a4_f, 4);
     /* matrices de texture et brouillard : aussi pour les sommets transformés (la 2D du jeu garde parfois une
      * transformation de texture posée plus tôt) ; non écrites, le nuanceur lisait les restes d'un autre dessin dans
-     * l'anneau des uniformes : textes, menus et barre de vie en morceaux qui clignotaient */
+     * l'anneau des uniformes : textes, menus et barre de vie en morceaux qui clignotaient
+     * EN: texture matrices and fog: also for transformed vertices (the game's 2D sometimes keeps a texture transform
+     * set
+     * earlier); unwritten, the shader read the leftovers of another draw in the uniform ring: text, menus and health
+     * bar in flickering pieces */
     for (int i = 0; i < 4; i++)
         r3g_vSetU(p_vBuf, v->a4_pTM[i], g.a_16_fXform[R3REN_XF_TEXTURE0 + i], 16);
     if (v->pFog != NULL) {
@@ -1402,7 +1498,10 @@ static void r3g_vVertexUniforms(const r3g_tdstVs *v, const R3G_VsKey *k)
         return;
     if (r3g_bXformDirty) {
         /* monde × vue, × projection ; normales : lignes de l'inverse transposée de la partie 3 × 3 de monde × vue
-         * (vecteur ligne) */
+         * (vecteur ligne)
+         * EN: world × view, × projection; normals: rows of the inverse transpose of the 3 × 3 part of world × view
+         * (row
+         * vector) */
         const float *m = r3g_a16_fWV;
         float c00, c01, c02, c10, c11, c12, c20, c21, c22, det, r;
         r3g_vMul(r3g_a16_fWV, g.a_16_fXform[R3REN_XF_WORLD], g.a_16_fXform[R3REN_XF_VIEW]);
@@ -1413,7 +1512,8 @@ static void r3g_vVertexUniforms(const r3g_tdstVs *v, const R3G_VsKey *k)
         det = m[0] * c00 + m[1] * c01 + m[2] * c02;
         r = det != 0.0f ? 1.0f / det : 0.0f;
         {
-            /* inverse(M)[i][j] = cofacteur[j][i] / det ; transposée : cofacteur[i][j] / det */
+            /* inverse(M)[i][j] = cofacteur[j][i] / det ; transposée : cofacteur[i][j] / det
+             * EN: inverse(M)[i][j] = cofactor[j][i] / det; transpose: cofactor[i][j] / det */
             float a9[9] = {c00 * r, c01 * r, c02 * r, c10 * r, c11 * r, c12 * r, c20 * r, c21 * r, c22 * r};
             for (int i = 0; i < 3; i++) {
                 r3g_a12_fNrm[4 * i] = a9[3 * i];
@@ -1447,7 +1547,8 @@ static void r3g_vVertexUniforms(const r3g_tdstVs *v, const R3G_VsKey *k)
                 memcpy(d, &L->stDiffuse, 16);
                 memcpy(d + 4, &L->stSpecular, 16);
                 memcpy(d + 8, &L->stAmbient, 16);
-                for (int j = 0; j < 3; j++)    /* position dans l'espace caméra : (p, 1) × vue */
+                for (int j = 0; j < 3; j++)    /* position dans l'espace caméra : (p, 1) × vue
+                                                * EN: position in camera space: (p, 1) × view */
                     d[12 + j] = L->a3_fPosition[0] * V[j] + L->a3_fPosition[1] * V[4 + j] + L->a3_fPosition[2] * V[8 + j] + V[12 + j];
                 d[15] = 1.0f;
                 x = L->a3_fDirection[0] * V[0] + L->a3_fDirection[1] * V[4] + L->a3_fDirection[2] * V[8];
@@ -1455,7 +1556,8 @@ static void r3g_vVertexUniforms(const r3g_tdstVs *v, const R3G_VsKey *k)
                 z = L->a3_fDirection[0] * V[2] + L->a3_fDirection[1] * V[6] + L->a3_fDirection[2] * V[10];
                 len = sqrtf(x * x + y * y + z * z);
                 len = len > 1e-12f ? 1.0f / len : 0.0f;
-                if (L->eType == 3)             /* directionnelle : vers la lumière */
+                if (L->eType == 3)             /* directionnelle : vers la lumière
+                                                * EN: directional: toward the light */
                     len = -len;
                 d[16] = x * len;
                 d[17] = y * len;
@@ -1494,7 +1596,8 @@ static void r3g_vFragmentUniforms(const r3g_tdstFs *f)
     a4_f[2] = s->fFogDensity;
     a4_f[3] = (float)s->ucAlphaRef;
     r3g_vSetU(p_vBuf, f->pFogP, a4_f, 4);
-    if (f->pClip != NULL) {   /* bande centrale gardée, comme le bord de l'écran 4:3 (dorsal Vulkan : découpe) */
+    if (f->pClip != NULL) {   /* bande centrale gardée, comme le bord de l'écran 4:3 (dorsal Vulkan : découpe)
+                               * EN: central band kept, like the edge of the 4:3 screen (Vulkan backend: clipping) */
         uint32_t tw, th;
         r3g_vTargetSize(&tw, &th);
         a4_f[0] = (float)(uint32_t)((float)tw * (1.0f - s->fScreenXScale) * 0.5f + 0.5f);
@@ -1505,7 +1608,8 @@ static void r3g_vFragmentUniforms(const r3g_tdstFs *f)
 }
 
 
-/* Texture de l'étage s, avec le filtrage et l'adressage de l'état */
+/* Texture de l'étage s, avec le filtrage et l'adressage de l'état
+ * EN: Texture of stage s, with the filtering and addressing of the state */
 static void r3g_vBindTexture(int s)
 {
     const R3REN_Stage *st = &g.stState.a_stStage[s];
@@ -1514,7 +1618,8 @@ static void r3g_vBindTexture(int s)
     SceGxmTextureAddrMode a2_e[2];
     r3g_tdstBound stNow;
     if (t == NULL || (t->bTarget && st->hTexture == g.hTarget) || (t->bExternal && t->p_ucData == NULL))
-        t = r3g_p_stTex(g.hWhite);   /* cible en cours, ou image externe pas encore donnée : non lisible */
+        t = r3g_p_stTex(g.hWhite);   /* cible en cours, ou image externe pas encore donnée : non lisible
+                                      * EN: current target, or external image not yet given: not readable */
     memset(&stNow, 0, sizeof stNow);
     stNow.p_vTex = t;
     stNow.p_vData = t->p_ucData;
@@ -1532,7 +1637,11 @@ static void r3g_vBindTexture(int s)
     if (t->ucLevels > 1 && st->eMipFilter == 0)
         /* D3DTEXF_NONE : niveau 0 seulement (le jeu ne remplit parfois que lui : textes en 2D). Le nombre de niveaux
          * de libgxm compte le niveau 0 : sceGxmTextureSetMipmapCount(0) ne le bornait pas, et une lettre un peu
-         * réduite (960 × 544) lisait le niveau 1, vide ; même descripteur que les textures à un niveau. */
+         * réduite (960 × 544) lisait le niveau 1, vide ; même descripteur que les textures à un niveau.
+         * EN: D3DTEXF_NONE: level 0 only (the game sometimes fills only that one: 2D text). libgxm's level count
+         * includes
+         * level 0: sceGxmTextureSetMipmapCount(0) did not limit it, and a slightly reduced letter (960 × 544) read
+         * level 1, empty; same descriptor as single-level textures. */
         sceGxmTextureInitLinear(&stTex, t->p_ucData, r3g_eTexFormat(t->eFormat), t->ulWidth, t->ulHeight, 0);
     for (int i = 0; i < 2; i++) {
         uint8_t e = i ? st->eAddressV : st->eAddressU;
@@ -1549,11 +1658,12 @@ static void r3g_vBindTexture(int s)
     r3g_lCheck(sceGxmSetFragmentTexture(g.p_stContext, (unsigned)s, &stTex), "texture");
 }
 
-/* ---- Dessin ---- */
+/* ---- Dessin ---- | EN: ---- Drawing ---- */
 static SceGxmPrimitiveType r3g_ePrim(uint32_t e)
 {
     switch (e) {
-    case 2: case 3: return SCE_GXM_PRIMITIVE_LINES;   /* bandes de lignes : converties en listes */
+    case 2: case 3: return SCE_GXM_PRIMITIVE_LINES;   /* bandes de lignes : converties en listes
+                                                       * EN: line strips: converted to lists */
     case 5: return SCE_GXM_PRIMITIVE_TRIANGLE_STRIP;
     case 6: return SCE_GXM_PRIMITIVE_TRIANGLE_FAN;
     default: return SCE_GXM_PRIMITIVE_TRIANGLES;
@@ -1571,7 +1681,9 @@ static uint32_t r3g_ulIndicesOfPrim(uint32_t ePrim, uint32_t n)
 }
 
 /* Chronométrage des étapes d'un dessin (R3_GXM_TIMING=1, un dessin sur quatre ; microsecondes de
- * sceKernelGetProcessTimeLow, moyennées sur les dessins mesurés et rendues par la ligne de R3_RENDER_STATS) */
+ * sceKernelGetProcessTimeLow, moyennées sur les dessins mesurés et rendues par la ligne de R3_RENDER_STATS)
+ * EN: Timing of the steps of a draw (R3_GXM_TIMING=1, one draw in four; microseconds from
+ * sceKernelGetProcessTimeLow, averaged over the measured draws and reported by the R3_RENDER_STATS line) */
 enum { R3G_T_CLES, R3G_T_NUANCEURS, R3G_T_PROGRAMMES, R3G_T_SOMMETS, R3G_T_INDEX, R3G_T_ETAT, R3G_T_UNIFS_S, R3G_T_UNIFS_P, R3G_T_TEXTURES,
        R3G_T_DESSIN, R3G_T_NB };
 static int r3g_iTiming = -1, r3g_bTimeThis;
@@ -1614,7 +1726,8 @@ static void r3g_vSubmitDraw(const R3REN_Draw *d)
     uint32_t ulNbStreams, ulNbIdx, a4_ulVp[4];
     const uint16_t *p_uwIdx;
     if (!g.bReady || d->ulPrimitiveCount == 0 || d->ulVertexCount == 0 || d->ePrimitive < 2 || d->ePrimitive > 6)
-        return;                                /* points : taille non émulée (comme le dorsal Vulkan) */
+        return;                                /* points : taille non émulée (comme le dorsal Vulkan)
+                                                * EN: points: size not emulated (like the Vulkan backend) */
     ulNbStreams = l->ucNbStreams ? l->ucNbStreams : 1;
     for (uint32_t i = 0; i < ulNbStreams; i++)
         if (l->a2_uwStride[i] == 0 || d->a2_pvStream[i] == NULL)
@@ -1623,7 +1736,7 @@ static void r3g_vSubmitDraw(const R3REN_Draw *d)
         return;
     r3g_vBeginScene();
 
-    /* programmes */
+    /* programmes | EN: programs */
     r3g_vKeys(l, &vk, &fk);
     R3G_TICK(R3G_T_CLES);
     v = r3g_p_stVs(&vk);
@@ -1655,12 +1768,16 @@ static void r3g_vSubmitDraw(const R3REN_Draw *d)
     R3G_TICK(R3G_T_PROGRAMMES);
 
     /* sommets : ceux de ulFirstVertex à ulFirstVertex + ulVertexCount − 1, recopiés ; le flux pointe sur la place
-     * qu'aurait le sommet 0, les index restent ceux du jeu */
+     * qu'aurait le sommet 0, les index restent ceux du jeu
+     * EN: vertices: those from ulFirstVertex to ulFirstVertex + ulVertexCount − 1, copied; the stream points to
+     * where
+     * vertex 0 would be, the indices remain those of the game */
     for (uint32_t i = 0; i < ulNbStreams; i++) {
         uint32_t ulStride = l->a2_uwStride[i], ulBytes = d->ulVertexCount * ulStride;
         const uint8_t *p_ucSrc = (const uint8_t *)d->a2_pvStream[i] + (size_t)d->ulFirstVertex * ulStride;
         const uint8_t *p = r3g_p_ucCached(d->a2_ulBufferId[i], d->a2_ulBufferVersion[i], p_ucSrc, p_ucSrc + ulBytes);
-        if (p == NULL) {                       /* données passagères (ou hors cache) : anneau de l'image */
+        if (p == NULL) {                       /* données passagères (ou hors cache) : anneau de l'image
+                                                * EN: transient data (or outside the cache): frame ring */
             uint8_t *w = r3g_p_ucRing(0, ulBytes, 16);
             if (w == NULL)
                 return;
@@ -1670,15 +1787,16 @@ static void r3g_vSubmitDraw(const R3REN_Draw *d)
         }
         r3g_lCheck(sceGxmSetVertexStream(g.p_stContext, i, p - (size_t)d->ulFirstVertex * ulStride), "flux de sommets");
     }
-    if (!g.bInScene) {                         /* un anneau a débordé : nouvelle scène, flux à reposer */
+    if (!g.bInScene) {                         /* un anneau a débordé : nouvelle scène, flux à reposer
+                                                * EN: a ring overflowed: new scene, streams to set again */
         r3g_vSubmitDraw(d);
         return;
     }
     R3G_TICK(R3G_T_SOMMETS);
 
-    /* index */
+    /* index | EN: indices */
     ulNbIdx = d->p_uwIndices ? d->ulIndexCount : r3g_ulIndicesOfPrim(d->ePrimitive, d->ulPrimitiveCount);
-    if (d->ePrimitive == 3) {                  /* bande de lignes → liste */
+    if (d->ePrimitive == 3) {                  /* bande de lignes → liste | EN: line strip → list */
         uint16_t *w = (uint16_t *)r3g_p_ucRing(1, 4 * d->ulPrimitiveCount, 4);
         if (w == NULL)
             return;
@@ -1708,7 +1826,7 @@ static void r3g_vSubmitDraw(const R3REN_Draw *d)
     }
     R3G_TICK(R3G_T_INDEX);
 
-    /* état fixe */
+    /* état fixe | EN: fixed state */
     r3g_vViewportRect(a4_ulVp);
     r3g_vApplyViewport(a4_ulVp, g.stViewport.fMinZ, g.stViewport.fMaxZ);
     r3g_vApplyFixed(s->bZTest ? s->eZFunc : 8, s->bZTest && s->bZWrite, s->eCullMode, s->eFillMode == 1 ? 1 : s->eFillMode == 2 ? 2 : 0,
@@ -1768,7 +1886,8 @@ void R3REN_Clear(uint32_t ulFlags, uint32_t ulColor, float fZ, uint32_t ulStenci
         p = (float *)r3g_p_ucRing(0, 32, 16);
         if (p == NULL || !g.bInScene)
             return;
-        /* coordonnées normalisées (y vers le haut) des coins du rectangle */
+        /* coordonnées normalisées (y vers le haut) des coins du rectangle
+         * EN: normalized coordinates (y upward) of the rectangle corners */
         p[0] = 2.0f * x0 / tw - 1.0f; p[1] = 1.0f - 2.0f * y0 / th;
         p[2] = 2.0f * x1 / tw - 1.0f; p[3] = p[1];
         p[4] = p[0];                  p[5] = 1.0f - 2.0f * y1 / th;
@@ -1788,7 +1907,7 @@ void R3REN_Clear(uint32_t ulFlags, uint32_t ulColor, float fZ, uint32_t ulStenci
     g.stStats.ullClears++;
 }
 
-/* ---- Images ---- */
+/* ---- Images ---- | EN: ---- Frames ---- */
 static void r3g_vDisplayCallback(const void *p_vData)
 {
     const r3g_tdstDisplayData *p = p_vData;
@@ -1855,7 +1974,8 @@ void R3REN_Present(void)
     R3PROF_Begin(R3PROF_PRESENTATION);
     if (g.hTarget != 0)
         R3REN_SetRenderTarget(0);
-    r3g_vBeginScene();                         /* une image sans dessin s'affiche aussi */
+    r3g_vBeginScene();                         /* une image sans dessin s'affiche aussi
+                                                * EN: a frame without draws is displayed too */
     ulSlot = (uint32_t)(g.ullFrame % R3G_C_lBuffers);
     stNotify.address = &g.p_ulNotify[ulSlot];
     stNotify.value = (unsigned)(g.ullFrame + 1);
@@ -1867,7 +1987,9 @@ void R3REN_Present(void)
     g.ulBack = (g.ulBack + 1) % R3G_C_lBuffers;
     g.ullFrame++;
     g.stStats.ullFrames++;
-    /* le segment des anneaux de l'image qui commence a servi trois images plus tôt : attendre que le GPU l'ait fini */
+    /* le segment des anneaux de l'image qui commence a servi trois images plus tôt : attendre que le GPU l'ait fini
+     * EN: the ring segment of the frame that begins was used three frames earlier: wait for the GPU to be done with
+     * it */
     if (g.ullFrame >= R3G_C_lBuffers) {
         SceGxmNotification stWait;
         ulSlot = (uint32_t)(g.ullFrame % R3G_C_lBuffers);
@@ -1910,7 +2032,7 @@ void R3REN_GetStats(R3REN_Stats *p_stStats)
     p_stStats->ullBufferBytes = g.stVertexRing.ulSize + g.stIndexRing.ulSize + g.stSeqIndex.ulSize;
 }
 
-/* ---- Démarrage ---- */
+/* ---- Démarrage ---- | EN: ---- Startup ---- */
 static void *r3g_p_vPatcherHostAlloc(void *p_vUser, SceSize ulSize)
 {
     (void)p_vUser;
@@ -1998,7 +2120,8 @@ static int r3g_bInitPatcher(void)
     return sceGxmShaderPatcherCreate(&stParams, &g.p_stPatcher) >= 0;
 }
 
-/* Nuanceurs d'effacement : un sommet de 2 flottants, couleur écrite ou non */
+/* Nuanceurs d'effacement : un sommet de 2 flottants, couleur écrite ou non
+ * EN: Clear shaders: a vertex of 2 floats, color written or not */
 static int r3g_bInitClear(void)
 {
     SceGxmVertexAttribute stAttr;
@@ -2056,14 +2179,15 @@ int R3REN_Init(void *p_vHostWindow, uint32_t ulWidth, uint32_t ulHeight, int bFu
         fprintf(stderr, "[gxm] mémoire du GPU insuffisante\n");
         return 0;
     }
-    /* anneaux (mémoire principale) et index 0, 1, 2… pour les dessins sans index */
+    /* anneaux (mémoire principale) et index 0, 1, 2… pour les dessins sans index
+     * EN: rings (main memory) and indices 0, 1, 2… for draws without indices */
     if (!r3g_bAlloc(&g.stVertexRing, R3G_C_lBuffers * R3G_C_ulVertexSeg, 256, 0) ||
         !r3g_bAlloc(&g.stIndexRing, R3G_C_lBuffers * R3G_C_ulIndexSeg, 256, 0) ||
         !r3g_bAlloc(&g.stSeqIndex, 2 * R3G_C_lMaxSeqIndex, 256, 0))
         return 0;
     for (uint32_t i = 0; i < R3G_C_lMaxSeqIndex; i++)
         ((uint16_t *)r3g_p_ucBlock(&g.stSeqIndex))[i] = (uint16_t)i;
-    /* affichage */
+    /* affichage | EN: display */
     g.p_stMainRt = r3g_p_stRenderTarget(g.ulWidth, g.ulHeight);
     for (int i = 0; i < R3G_C_lBuffers; i++) {
         g.a3_p_vDisplay[i] = r3g_p_vMemBlock(SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW,
@@ -2104,5 +2228,6 @@ void R3REN_Shutdown(void)
     sceGxmFinish(g.p_stContext);
     sceGxmDisplayQueueFinish();
     g.bReady = 0;
-    /* le reste (mémoire, contexte) est rendu au système à la fin du processus */
+    /* le reste (mémoire, contexte) est rendu au système à la fin du processus
+     * EN: the rest (memory, context) is returned to the system at the end of the process */
 }

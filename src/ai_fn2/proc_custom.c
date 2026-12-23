@@ -1,6 +1,8 @@
 /*
  * proc_custom.c — procédures de l'IA : communication de collision (« collider »), couleur des textes, valeurs
  * et bits personnalisés d'un acteur, rotation autour de l'axe Z.
+ * EN: proc_custom.c — AI procedures: collision communication ("collider"), text color, custom values and bits
+ * of an actor, rotation around the Z axis.
  */
 #include "ai_fn2.h"
 
@@ -13,16 +15,20 @@
 #define AI_C_eProcCustomFloat 191
 #define AI_C_eProcCustomLong 192
 #define AI_C_eProcCustomVector 193
-#define AI_C_eProcCustomBit 188               /* bit n° (à partir de 1) des custom bits puis des AI custom bits */
-#define AI_C_eProcCustomBitsMask 189          /* bits masqués des custom bits */
-#define AI_C_eProcAICustomBitsMask 190        /* bits masqués des AI custom bits */
-#define AI_C_eProcTurnPerSecond 145           /* angle en degrés par seconde (multiplié par la durée de la trame) */
-#define AI_C_eProcTurn 146                    /* angle en degrés */
+#define AI_C_eProcCustomBit 188               /* bit n° (à partir de 1) des custom bits puis des AI custom bits
+                                               * EN: bit no. (from 1) of the custom bits then of the AI custom bits */
+#define AI_C_eProcCustomBitsMask 189          /* bits masqués des custom bits | EN: masked bits of the custom bits */
+#define AI_C_eProcAICustomBitsMask 190        /* bits masqués des AI custom bits
+                                               * EN: masked bits of the AI custom bits */
+#define AI_C_eProcTurnPerSecond 145           /* angle en degrés par seconde (multiplié par la durée de la trame)
+                                               * EN: angle in degrees per second (multiplied by the frame duration) */
+#define AI_C_eProcTurn 146                    /* angle en degrés | EN: angle in degrees */
 #define AI_C_xDegToRad 0.01745329238474369f
 #define AI_C_xMilli 0.0010000000474974513f
 
 /* 0x64970 — remet à zéro la communication de collision du personnage (type, priorité, acteurs, vecteurs,
- * réels) */
+ * réels)
+ * EN: resets the character's collision communication to zero (type, priority, actors, vectors, floats) */
 tdstNodeInterpret *fn_p_stCollideReinitCommunicationProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     HIE_tdstSuperObject *hPerso = hSO;
@@ -48,7 +54,9 @@ tdstNodeInterpret *fn_p_stCollideReinitCommunicationProc(HIE_tdstSuperObject *hS
 }
 
 /* 0x64af0 — communication de collision (arguments : priorité, puis type (254) ou n° et acteur, vecteur ou
- * réel (255..257)) ; ignorée si la priorité est inférieure à la priorité courante */
+ * réel (255..257)) ; ignorée si la priorité est inférieure à la priorité courante
+ * EN: collision communication (arguments: priority, then type (254) or no. and actor, vector or float
+ * (255..257)); ignored if the priority is lower than the current priority */
 tdstNodeInterpret *fn_p_stCollideCommunicationProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -92,7 +100,8 @@ tdstNodeInterpret *fn_p_stCollideCommunicationProc(HIE_tdstSuperObject *hSO, tds
     return p_stNode;
 }
 
-/* 0x65410 — couleur par défaut des textes (trois entiers de 0 à 255) */
+/* 0x65410 — couleur par défaut des textes (trois entiers de 0 à 255)
+ * EN: default text color (three integers from 0 to 255) */
 tdstNodeInterpret *fn_p_stChangeTextDefaultColor(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -107,7 +116,8 @@ tdstNodeInterpret *fn_p_stChangeTextDefaultColor(HIE_tdstSuperObject *hSO, tdstN
     return p_stNode;
 }
 
-/* 0x65580 — valeur personnalisée n° (premier argument) d'un acteur : réel (191), entier (192), vecteur (193) */
+/* 0x65580 — valeur personnalisée n° (premier argument) d'un acteur : réel (191), entier (192), vecteur (193)
+ * EN: custom value no. (first argument) of an actor: float (191), integer (192), vector (193) */
 tdstNodeInterpret *fn_p_stCustomValuesProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -139,7 +149,9 @@ tdstNodeInterpret *fn_p_stCustomValuesProc(HIE_tdstSuperObject *hSO, tdstNodeInt
 }
 
 /* 0x65740 — bits personnalisés : un bit (188 ; n° 1 à 32 : custom bits, au-delà : AI custom bits) ou les bits
- * d'un masque (189 : custom bits, 190 : AI custom bits) */
+ * d'un masque (189 : custom bits, 190 : AI custom bits)
+ * EN: custom bits: one bit (188; no. 1 to 32: custom bits, above: AI custom bits) or the bits of a mask (189:
+ * custom bits, 190: AI custom bits) */
 tdstNodeInterpret *fn_p_stCustomBitsProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -173,7 +185,8 @@ tdstNodeInterpret *fn_p_stCustomBitsProc(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode;
 }
 
-/* 0x658f0 — rotation du personnage autour de l'axe Z (degrés ; 145 : par seconde) */
+/* 0x658f0 — rotation du personnage autour de l'axe Z (degrés ; 145 : par seconde)
+ * EN: rotation of the character around the Z axis (degrees; 145: per second) */
 tdstNodeInterpret *fn_p_stTurnProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};

@@ -2,15 +2,22 @@
  * proc_manette.c — procédures de l'IA pour la manette et le clavier (axes, bornes, centre, boutons), et
  * quelques réglages d'affichage (luminosité, résolution, format des caractères, ombres, textes superposés),
  * tableau de booléens dans une variable du concepteur.
+ *
+ * EN: proc_manette.c — AI procedures for the gamepad and keyboard (axes, bounds, center, buttons), and a few
+ * display settings (brightness, resolution, character format, shadows, overlaid texts), boolean array in a
+ * designer variable.
  */
 #include "ai_fn2.h"
 
-#define AI_C_uwErmProcedureNotFound 39        /* erreur de l'IA : identifiant de procédure inattendu (supposé) */
+#define AI_C_uwErmProcedureNotFound 39        /* erreur de l'IA : identifiant de procédure inattendu (supposé)
+                                               * EN: AI error: unexpected procedure identifier (assumed) */
 #define AI_C_uwErmProcedureNotFound2 40
 
-#define AI_C_ucMaxPadNumber 15                /* numéro de manette au-delà duquel on prend 0 */
+#define AI_C_ucMaxPadNumber 15                /* numéro de manette au-delà duquel on prend 0
+                                               * EN: gamepad number beyond which 0 is used */
 #define AI_C_ucMaxPadButton 16
-#define AI_C_eProcShadowMode1 407             /* 407..409 : 1 à 3 arguments évalués, sans effet */
+#define AI_C_eProcShadowMode1 407             /* 407..409 : 1 à 3 arguments évalués, sans effet
+                                               * EN: 407..409: 1 to 3 arguments evaluated, no effect */
 #define AI_C_eProcShadowMode3 409
 #define AI_C_eProcSetBooleanInArray 384
 #define AI_C_eProcPad2First 399               /* 399..405 */
@@ -19,16 +26,18 @@
 #define AI_C_eProcSaveAxesToDsgVars 379
 #define AI_C_eProcSetCenterAndBounds 380
 #define AI_C_eProcCancelInertia 381
-#define AI_C_cDefaultAxisMin (-50)            /* bornes des axes par défaut */
+#define AI_C_cDefaultAxisMin (-50)            /* bornes des axes par défaut | EN: default axis bounds */
 #define AI_C_cDefaultAxisMax 50
 
-/* Fonction vide de l'original, sans nom dans l'index (build/functions.tsv) : appel reproduit ici */
+/* Fonction vide de l'original, sans nom dans l'index (build/functions.tsv) : appel reproduit ici
+ * EN: Empty function of the original, without a name in the index (build/functions.tsv): call reproduced here */
 static void GLI_fn_vSetBrightness(ubiS32 lBrightness)
 {
     (void)lBrightness;
 }
 
-/* Numéro de manette : paramètre converti en réel puis tronqué ; au-delà de 15 : 0 */
+/* Numéro de manette : paramètre converti en réel puis tronqué ; au-delà de 15 : 0
+ * EN: Gamepad number: parameter converted to float then truncated; above 15: 0 */
 static ubiU8 fn_ucGetPadNumber(tdstGetSetParam *p_stParam, ubiU8 ucMax)
 {
     ubiS32 lPad = R3_FloatToS32(AI_fn_xGetRealParam(p_stParam));
@@ -38,13 +47,15 @@ static ubiU8 fn_ucGetPadNumber(tdstGetSetParam *p_stParam, ubiU8 ucMax)
     return (ubiU8)lPad;
 }
 
-/* Bornes et centre des axes d'une manette (octets signés : min X, max X, min Y, max Y, centre X, centre Y) */
+/* Bornes et centre des axes d'une manette (octets signés : min X, max X, min Y, max Y, centre X, centre Y)
+ * EN: Bounds and center of a gamepad's axes (signed bytes: min X, max X, min Y, max Y, center X, center Y) */
 typedef struct AI_tdstPadAxes_ {
     ubiS8 cMinX, cMaxX, cMinY, cMaxY;
     ubiS8 cCenterX, cCenterY;
 } AI_tdstPadAxes_;
 
-/* Valeur entière d'un axe analogique (0 s'il n'y en a pas) */
+/* Valeur entière d'un axe analogique (0 s'il n'y en a pas)
+ * EN: Integer value of an analog axis (0 if there is none) */
 static ubiS32 fn_lGetAxisValue(IPT_tdstEntryElement_ *p_stAxis)
 {
     if (p_stAxis == NULL)
@@ -52,7 +63,7 @@ static ubiS32 fn_lGetAxisValue(IPT_tdstEntryElement_ *p_stAxis)
     return R3_FloatToS32(IPT_fn_xGetAnalogicValue(p_stAxis));
 }
 
-/* 0x5b340 — superposition des textes (octet) */
+/* 0x5b340 — superposition des textes (octet) | EN: text overlay (byte) */
 tdstNodeInterpret *fn_p_stTextSuperImposed(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -62,7 +73,8 @@ tdstNodeInterpret *fn_p_stTextSuperImposed(HIE_tdstSuperObject *hSO, tdstNodeInt
     return p_stNode;
 }
 
-/* 0x5b460 — axes de la manette n° (premier argument) pour la seconde configuration (quatre entrées) */
+/* 0x5b460 — axes de la manette n° (premier argument) pour la seconde configuration (quatre entrées)
+ * EN: axes of gamepad no. (first argument) for the second configuration (four entries) */
 tdstNodeInterpret *fn_p_stSetAnalogJoystickAxes2(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -83,7 +95,8 @@ tdstNodeInterpret *fn_p_stSetAnalogJoystickAxes2(HIE_tdstSuperObject *hSO, tdstN
     return p_stNode;
 }
 
-/* 0x5b5b0 — mode des ombres (407..409 : 1 à 3 arguments évalués, sans effet dans cette version) */
+/* 0x5b5b0 — mode des ombres (407..409 : 1 à 3 arguments évalués, sans effet dans cette version)
+ * EN: shadow mode (407..409: 1 to 3 arguments evaluated, no effect in this version) */
 tdstNodeInterpret *fn_p_stSHWSetShadowMode(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -99,7 +112,7 @@ tdstNodeInterpret *fn_p_stSHWSetShadowMode(HIE_tdstSuperObject *hSO, tdstNodeInt
     return p_stNode;
 }
 
-/* 0x5bda0 — luminosité (fonction vide dans cette version) */
+/* 0x5bda0 — luminosité (fonction vide dans cette version) | EN: brightness (empty function in this version) */
 tdstNodeInterpret *fn_p_stChangeBrightness(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -109,7 +122,7 @@ tdstNodeInterpret *fn_p_stChangeBrightness(HIE_tdstSuperObject *hSO, tdstNodeInt
     return p_stNode;
 }
 
-/* 0x5be40 — demande un changement de mode d'affichage */
+/* 0x5be40 — demande un changement de mode d'affichage | EN: requests a display mode change */
 tdstNodeInterpret *fn_p_stSelectResolution(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -119,7 +132,8 @@ tdstNodeInterpret *fn_p_stSelectResolution(HIE_tdstSuperObject *hSO, tdstNodeInt
     return p_stNode;
 }
 
-/* 0x5bf60 — valeurs par défaut du format des caractères (trois réels) */
+/* 0x5bf60 — valeurs par défaut du format des caractères (trois réels)
+ * EN: default values of the character format (three floats) */
 tdstNodeInterpret *fn_p_stSetDefaultFormatCharacter(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -135,7 +149,9 @@ tdstNodeInterpret *fn_p_stSetDefaultFormatCharacter(HIE_tdstSuperObject *hSO, td
 }
 
 /* 0x5c050 — pose ou efface le bit n° (à partir de 1) d'un tableau de mots rangé dans une variable du concepteur
- * (arguments : variable, numéro, valeur) */
+ * (arguments : variable, numéro, valeur)
+ * EN: sets or clears bit no. (from 1) of a word array stored in a designer variable (arguments: variable,
+ * number, value) */
 tdstNodeInterpret *fn_p_stSetBooleanInArray(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -166,7 +182,9 @@ tdstNodeInterpret *fn_p_stSetBooleanInArray(HIE_tdstSuperObject *hSO, tdstNodeIn
 }
 
 /* 0x5c1f0 — réglages de la manette n° (399..405) ; le même argument donne le numéro (octet, 0 au-delà de 15)
- * et la valeur : vecteur global, axe horizontal, vertical, force analogique, force réelle, angle, secteur */
+ * et la valeur : vecteur global, axe horizontal, vertical, force analogique, force réelle, angle, secteur
+ * EN: settings of gamepad no. (399..405); the same argument gives the number (byte, 0 above 15) and the value:
+ * global vector, horizontal axis, vertical, analog force, real force, angle, sector */
 tdstNodeInterpret *fn_p_st_PAD2_Procedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -207,7 +225,8 @@ tdstNodeInterpret *fn_p_st_PAD2_Procedure(HIE_tdstSuperObject *hSO, tdstNodeInte
     return p_stNode;
 }
 
-/* 0x5c3c0 — valeur unique d'une entrée (406 ; arguments : entrée, valeur) */
+/* 0x5c3c0 — valeur unique d'une entrée (406 ; arguments : entrée, valeur)
+ * EN: single value of an entry (406; arguments: entry, value) */
 tdstNodeInterpret *fn_p_st_InputProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -222,7 +241,8 @@ tdstNodeInterpret *fn_p_st_InputProcedure(HIE_tdstSuperObject *hSO, tdstNodeInte
     return p_stNode;
 }
 
-/* Lit les bornes et la position courante des deux axes analogiques d'une manette */
+/* Lit les bornes et la position courante des deux axes analogiques d'une manette
+ * EN: Reads the bounds and current position of a gamepad's two analog axes */
 static void fn_vGetPadAxes(ubiU8 ucPad, AI_tdstPadAxes_ *p_stAxes, ubiS32 *p_lX, ubiS32 *p_lY)
 {
     IPT_tdstEntryElement_ *p_stAxisX = NULL, *p_stAxisY = NULL;
@@ -234,7 +254,8 @@ static void fn_vGetPadAxes(ubiU8 ucPad, AI_tdstPadAxes_ *p_stAxes, ubiS32 *p_lX,
     *p_lY = fn_lGetAxisValue(p_stAxisY);
 }
 
-/* 0x5c4a0 — étend les bornes des axes de la manette n° à la position courante des axes */
+/* 0x5c4a0 — étend les bornes des axes de la manette n° à la position courante des axes
+ * EN: extends the axis bounds of gamepad no. to the current axis position */
 tdstNodeInterpret *fn_p_stSetMaximalValues(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -258,7 +279,8 @@ tdstNodeInterpret *fn_p_stSetMaximalValues(HIE_tdstSuperObject *hSO, tdstNodeInt
     return p_stNode;
 }
 
-/* 0x5c690 — centre des axes de la manette n° à leur position courante (bornes repoussées d'une unité au-delà) */
+/* 0x5c690 — centre des axes de la manette n° à leur position courante (bornes repoussées d'une unité au-delà)
+ * EN: axis center of gamepad no. at its current position (bounds pushed one unit beyond) */
 tdstNodeInterpret *fn_p_stSetCenterPosition(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -286,7 +308,8 @@ tdstNodeInterpret *fn_p_stSetCenterPosition(HIE_tdstSuperObject *hSO, tdstNodeIn
     return p_stNode;
 }
 
-/* 0x5c890 — touche et bouton de manette n° (arguments : manette, bouton, entrée clavier, entrée manette) */
+/* 0x5c890 — touche et bouton de manette n° (arguments : manette, bouton, entrée clavier, entrée manette)
+ * EN: key and button of gamepad no. (arguments: gamepad, button, keyboard entry, gamepad entry) */
 tdstNodeInterpret *fn_p_stInitKeyBoardPadButton(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -305,7 +328,8 @@ tdstNodeInterpret *fn_p_stInitKeyBoardPadButton(HIE_tdstSuperObject *hSO, tdstNo
 }
 
 /* 0x5ca30 — touches de direction du clavier pour la manette n° (cinq entrées, passées dans l'ordre 3, 4, 1,
- * 2, 5) */
+ * 2, 5)
+ * EN: keyboard direction keys for gamepad no. (five entries, passed in the order 3, 4, 1, 2, 5) */
 tdstNodeInterpret *fn_p_stInitKeyBoardDirections(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -325,7 +349,8 @@ tdstNodeInterpret *fn_p_stInitKeyBoardDirections(HIE_tdstSuperObject *hSO, tdstN
     return p_stNode;
 }
 
-/* Variable du concepteur (octet de poids faible de la référence) : valeur entière lValue, élément 0 */
+/* Variable du concepteur (octet de poids faible de la référence) : valeur entière lValue, élément 0
+ * EN: Designer variable (low byte of the reference): integer value lValue, element 0 */
 static tdstNodeInterpret *fn_p_stSetIntegerDsgVar(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                   ubiS32 lValue)
 {
@@ -342,7 +367,9 @@ static tdstNodeInterpret *fn_p_stSetIntegerDsgVar(HIE_tdstSuperObject *hSO, tdst
 }
 
 /* 0x5cba0 — axes analogiques de la manette n° : entrées (378), sauvegarde du centre et des bornes dans deux
- * variables (379), centre et bornes donnés (380 ; bornes nulles : ±50), annulation de l'inertie (381) */
+ * variables (379), centre et bornes donnés (380 ; bornes nulles : ±50), annulation de l'inertie (381)
+ * EN: analog axes of gamepad no.: entries (378), save of center and bounds into two variables (379), given
+ * center and bounds (380; zero bounds: ±50), inertia cancellation (381) */
 tdstNodeInterpret *fn_p_stSetAnalogJoystickAxes(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -364,7 +391,8 @@ tdstNodeInterpret *fn_p_stSetAnalogJoystickAxes(HIE_tdstSuperObject *hSO, tdstNo
         IPT_fn_vGetMinMaxAxeYForPadNumber(ucPad, &stAxes.cMinY, &stAxes.cMaxY);
         IPT_fn_vGetCenterForPadNumber(ucPad, &stAxes.cCenterX, &stAxes.cCenterY);
         /* centre : X + (Y << 8) sur 16 bits ; bornes : min X, max X, min Y, max Y (octet de poids fort non
-         * signé) */
+         * signé)
+         * EN: center: X + (Y << 8) on 16 bits; bounds: min X, max X, min Y, max Y (high byte unsigned) */
         p_stNode = fn_p_stSetIntegerDsgVar(hSO, p_stNode,
                                            (ubiU16)((ubiU32)(ubiS32)stAxes.cCenterX +
                                                     ((ubiU32)(ubiS32)stAxes.cCenterY << 8)));
@@ -393,7 +421,7 @@ tdstNodeInterpret *fn_p_stSetAnalogJoystickAxes(HIE_tdstSuperObject *hSO, tdstNo
         stAxes.cMaxY = (ubiS8)(ulValue >> 24);
         if (stAxes.cMaxY == 0)
             stAxes.cMaxY = AI_C_cDefaultAxisMax;
-        /* centre ramené strictement entre les bornes */
+        /* centre ramené strictement entre les bornes | EN: center brought strictly inside the bounds */
         if (!(stAxes.cCenterX > stAxes.cMinX))
             stAxes.cCenterX = (ubiS8)(stAxes.cMinX + 1);
         if (!(stAxes.cCenterX < stAxes.cMaxX))
@@ -418,7 +446,8 @@ tdstNodeInterpret *fn_p_stSetAnalogJoystickAxes(HIE_tdstSuperObject *hSO, tdstNo
     return p_stNode;
 }
 
-/* 0x5e620 — commande de la mécanique par l'IA (bit 0x40000000 des drapeaux de la mécanique, supposé) */
+/* 0x5e620 — commande de la mécanique par l'IA (bit 0x40000000 des drapeaux de la mécanique, supposé)
+ * EN: mechanics controlled by the AI (bit 0x40000000 of the mechanics flags, assumed) */
 tdstNodeInterpret *fn_p_LinkControl(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -435,7 +464,8 @@ tdstNodeInterpret *fn_p_LinkControl(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
     p_stDynamics = fn_p_stDynamGetDynamics(p_stDynam);
     if (p_stDynamics == NULL)
         return p_stNode;
-    /* drapeaux (+0x08 en 32 bits) : par le champ, le décalage change en natif */
+    /* drapeaux (+0x08 en 32 bits) : par le champ, le décalage change en natif
+     * EN: flags (+0x08 in 32-bit): by field, the offset changes in native */
     if (bOn != 0)
         p_stDynamics->ulFlags |= AI_C_ulDynamicsFlagLinkControl;
     else
@@ -443,13 +473,16 @@ tdstNodeInterpret *fn_p_LinkControl(HIE_tdstSuperObject *hSO, tdstNodeInterpret 
     return p_stNode;
 }
 
-/* ---- Vitesse d'après la manette analogique ---- */
+/* ---- Vitesse d'après la manette analogique ---- | EN: ---- Speed from the analog gamepad ---- */
 
 #define AI_C_eFuncAnalogPadSpeed 77
-#define AI_C_xAnalogPadRange 100.0f           /* amplitude des axes de la manette (supposé) */
+#define AI_C_xAnalogPadRange 100.0f           /* amplitude des axes de la manette (supposé)
+                                               * EN: amplitude of the gamepad axes (assumed) */
 
 /* 0x4b220 — fonction 77 : vecteur horizontal (X, 0, Z) de norme n (argument 3) dans la direction des axes
- * (arguments 1 et 2, rapportés à 100 et changés de signe) ; un autre identifiant ne rend rien */
+ * (arguments 1 et 2, rapportés à 100 et changés de signe) ; un autre identifiant ne rend rien
+ * EN: function 77: horizontal vector (X, 0, Z) of magnitude n (argument 3) in the direction of the axes
+ * (arguments 1 and 2, relative to 100 and sign-flipped); another identifier returns nothing */
 tdstNodeInterpret *fn_p_stCode4VitessePadAnalogique(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode,
                                                     tdstGetSetParam *p_stParam)
 {

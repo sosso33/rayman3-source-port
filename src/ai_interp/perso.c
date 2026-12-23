@@ -1,10 +1,13 @@
 /*
  * perso.c — aides de l'IA sur un perso : lancer de rayon de collision, contact avec le sol, axes du perso.
  * Globales : src/ai_interp/globals.tsv.
+ * EN: perso.c — AI helpers on a character: collision ray cast, ground contact, axes of the character.
+ * Globals: src/ai_interp/globals.tsv.
  */
 #include "ai_interp.h"
 
-/* Paramètres du lancer de rayon lus par fn_vComputeCollideResult */
+/* Paramètres du lancer de rayon lus par fn_vComputeCollideResult
+ * EN: Parameters of the ray cast read by fn_vComputeCollideResult */
 extern MTH3D_tdstVector AI_g_stCollideRayOrigin;
 extern MTH3D_tdstVector AI_g_stCollideRayDirection;
 extern ubiU32 AI_g_ulCollideRayFlags;
@@ -17,12 +20,13 @@ DNM_tdstReport *fn_pstGetDNMReport(HIE_tdstSuperObject *hSO);
 DNM_stDynamics *fn_p_stDynamGetDynamics(tdstDynam *p_stDynam);
 
 /* DNM_stDynamics.ulFlags */
-#define AI_C_ulDynamicsBanking 0x8           /* inclinaison dans les virages (supposé) */
+#define AI_C_ulDynamicsBanking 0x8           /* inclinaison dans les virages (supposé) | EN: lean in turns (assumed) */
 
 /* DNM_tdstReport.m_ulCurrSurfaceState */
 #define AI_C_ulSurfaceStateGround 0x1
 
-/* 0x72640 — lance un rayon depuis p_stOrigin dans la direction p_stDirection pour le perso */
+/* 0x72640 — lance un rayon depuis p_stOrigin dans la direction p_stDirection pour le perso
+ * EN: casts a ray from p_stOrigin in direction p_stDirection for the character */
 void fn_CollisionRayCast(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stOrigin, MTH3D_tdstVector *p_stDirection,
                          ubiU32 ulFlags)
 {
@@ -41,7 +45,8 @@ void fn_CollisionRayCast(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stOrigin,
     fn_vComputeCollideResult(hSO);
 }
 
-/* 0x72ff0 — le perso touche-t-il le sol (d'après sa mécanique) ? */
+/* 0x72ff0 — le perso touche-t-il le sol (d'après sa mécanique) ?
+ * EN: is the character touching the ground (according to its mechanics)? */
 ubiU8 fn_bCollideWithGround(HIE_tdstSuperObject *hSO)
 {
     DNM_tdstReport *p_stReport = fn_pstGetDNMReport(hSO);
@@ -52,7 +57,9 @@ ubiU8 fn_bCollideWithGround(HIE_tdstSuperObject *hSO)
 }
 
 /* 0x73080 — axe vertical du perso (troisième axe de sa matrice globale) ; le vecteur reçoit d'abord (0, 0, 1) ou
- * (0, 0, 0) selon l'inclinaison de la mécanique */
+ * (0, 0, 0) selon l'inclinaison de la mécanique
+ * EN: vertical axis of the character (third axis of its global matrix); the vector first receives (0, 0, 1) or
+ * (0, 0, 0) depending on the lean of the mechanics */
 void fn_GetPersoBanking(MTH3D_tdstVector *p_stBanking, HIE_tdstSuperObject *hSO)
 {
     MAT_tdstTransformation *p_stGlobal;
@@ -77,20 +84,23 @@ void fn_GetPersoBanking(MTH3D_tdstVector *p_stBanking, HIE_tdstSuperObject *hSO)
     MAT_fn_vGetRotationVectors(p_stGlobal, &stI, &stJ, p_stBanking);
 }
 
-/* 0x73190 — axe de côté du perso (premier axe de sa matrice globale mise à jour) */
+/* 0x73190 — axe de côté du perso (premier axe de sa matrice globale mise à jour)
+ * EN: side axis of the character (first axis of its updated global matrix) */
 void fn_GetPersoHorizon(MTH3D_tdstVector *p_stHorizon, HIE_tdstSuperObject *hSO)
 {
     HIE_fn_vUpdateGlobalMatrix(hSO);
     MAT_fn_vGetRotationVectorBaseI(hSO->hGlobalMatrix, p_stHorizon);
 }
 
-/* 0x73230 — second axe de la matrice globale (vers l'arrière du perso) */
+/* 0x73230 — second axe de la matrice globale (vers l'arrière du perso)
+ * EN: second axis of the global matrix (toward the back of the character) */
 void fn_GetPersoNegativeSighting(MTH3D_tdstVector *p_stSighting, HIE_tdstSuperObject *hSO)
 {
     MAT_fn_vGetRotationVectorBaseJ(hSO->hGlobalMatrix, p_stSighting);
 }
 
-/* 0x732c0 — direction du regard du perso : opposé du second axe (signe inversé bit à bit) */
+/* 0x732c0 — direction du regard du perso : opposé du second axe (signe inversé bit à bit)
+ * EN: look direction of the character: opposite of the second axis (sign inverted bit by bit) */
 void fn_GetPersoSighting(MTH3D_tdstVector *p_stSighting, HIE_tdstSuperObject *hSO)
 {
     ubiU32 *p_ulWord = (ubiU32 *)p_stSighting;

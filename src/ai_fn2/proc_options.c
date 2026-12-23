@@ -1,16 +1,21 @@
 /*
  * proc_options.c — procédures de l'IA du menu des options : touches (texte d'une entrée, attente d'une nouvelle
  * touche, échange, valeur par défaut) et niveau de détail.
+ * EN: proc_options.c — AI procedures of the options menu: keys (text of an entry, waiting for a new key, swap,
+ * default value) and level of detail.
  */
 #include "ai_fn2.h"
 #include "../platform/r3_port.h"
 
-#define AI_C_eProcOptionDetails 162           /* niveau de détail */
-#define AI_C_eProcOptionNextValue 163         /* valeur suivante de l'entrée */
-#define AI_C_eProcOptionSwapActions 164       /* échange les touches de deux entrées */
-#define AI_C_eProcOptionKeyName 165           /* nom de la touche d'une entrée, copié dans un texte */
-#define AI_C_eProcOptionWaitKey 166           /* attend une nouvelle touche pour l'entrée */
-#define AI_C_eProcOptionDefault 167           /* touche par défaut */
+#define AI_C_eProcOptionDetails 162           /* niveau de détail | EN: level of detail */
+#define AI_C_eProcOptionNextValue 163         /* valeur suivante de l'entrée | EN: next value of the entry */
+#define AI_C_eProcOptionSwapActions 164       /* échange les touches de deux entrées
+                                               * EN: swaps the keys of two entries */
+#define AI_C_eProcOptionKeyName 165           /* nom de la touche d'une entrée, copié dans un texte
+                                               * EN: name of an entry's key, copied into a text */
+#define AI_C_eProcOptionWaitKey 166           /* attend une nouvelle touche pour l'entrée
+                                               * EN: waits for a new key for the entry */
+#define AI_C_eProcOptionDefault 167           /* touche par défaut | EN: default key */
 
 char *IPT_fn_szGetStringOf(void *p_stEntry);
 void IPT_fn_vResetIPTValueToDefault(void *p_stEntry);
@@ -19,7 +24,7 @@ ubiU8 IPT_fn_bChangeIPTValue(void *p_stEntry, ubiU8 ucMode);
 ubiU8 IPT_fn_bModifyIPTAction(void *p_stEntry, void *p_stNewAction);
 void fn_vChangeDetailsValue(ubiU32 ulValue);
 
-/* 0x61a20 — procédures 162 à 167 des options */
+/* 0x61a20 — procédures 162 à 167 des options | EN: options procedures 162 to 167 */
 tdstNodeInterpret *fn_p_stOptionChangerProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     ubiS32 eProcId = p_stNode[-1].lParam;

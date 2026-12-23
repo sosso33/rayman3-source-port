@@ -3,6 +3,11 @@
  * Globales : src/hea/globals.tsv.
  * Vague 4 : HEA_vSetTexture, HEA_bIsHeatMaterial, HEA_SpreadHeat, HEA_vClose (interfaces Direct3D :
  * src/gli/gli_dx8.h).
+ *
+ * EN: hea.c — HEA module: capabilities and size of the heat texture.
+ * Globals: src/hea/globals.tsv.
+ * Wave 4: HEA_vSetTexture, HEA_bIsHeatMaterial, HEA_SpreadHeat, HEA_vClose (Direct3D interfaces:
+ * src/gli/gli_dx8.h).
  */
 #include "hea.h"
 #include "../gli/gli.h"
@@ -12,9 +17,10 @@
 
 extern ubiS32 HEA_g_bCapsTested;
 extern ubiU32 HEA_g_bCapsOk;
-extern ubiU32 HEA_g_ulTextureSizeDiv4;        /* taille de la texture / 4 */
+extern ubiU32 HEA_g_ulTextureSizeDiv4;        /* taille de la texture / 4 | EN: texture size / 4 */
 
-/* 0xfef30 : capacités du périphérique (testées une seule fois, si p_stCaps n'est pas nul) */
+/* 0xfef30 : capacités du périphérique (testées une seule fois, si p_stCaps n'est pas nul)
+ * EN: device capabilities (tested only once, if p_stCaps is not null) */
 ACP_tdxBool HEA_bTestCaps(void *p_vCaps)
 {
     if (HEA_g_bCapsTested == 0 && p_vCaps != NULL) {
@@ -32,11 +38,15 @@ void HEA_vSetTextureSize(ubiU32 ulSize)
     HEA_g_ulTextureSizeDiv4 = ulSize >> 2;
 }
 
-/* ==== Vague 4 (lot affichage) ============================================================================ */
+/* ==== Vague 4 (lot affichage) ============================================================================
+ * EN: ==== Wave 4 (affichage batch) ============================================================================= */
 
-#define HEA_C_lNbTextureStages 4                /* étages de texture d'un matériau examinés */
-#define HEA_C_lBounceFactor 10                  /* un texel qui atteint 10 fois sa vitesse repart en sens inverse */
-#define HEA_C_ulHeatPalette 2                   /* palette de la texture de chaleur */
+#define HEA_C_lNbTextureStages 4                /* étages de texture d'un matériau examinés
+                                                 * EN: texture stages of a material examined */
+#define HEA_C_lBounceFactor 10                  /* un texel qui atteint 10 fois sa vitesse repart en sens inverse
+                                                 * EN: a texel that reaches 10 times its speed goes back in the
+                                                 * opposite direction */
+#define HEA_C_ulHeatPalette 2                   /* palette de la texture de chaleur | EN: palette of the heat texture */
 
 extern IDirect3DDevice8 *GLI_DX8_g_p_stDevice;
 extern tdstEngineStructure GAM_g_stEngineStructure;
@@ -51,14 +61,15 @@ extern ubiU32 HEA_g_ulSpreadCounter;
 extern ubiU32 HEA_g_bInitDone;
 extern ubiU32 HEA_g_ulUnknown18af00;
 
-/* 0xfe0d0 : texture de chaleur (palettisée) sur l'étage 0 */
+/* 0xfe0d0 : texture de chaleur (palettisée) sur l'étage 0 | EN: heat texture (palettized) on stage 0 */
 void HEA_vSetTexture(void)
 {
     IDirect3DDevice8_SetCurrentTexturePalette(GLI_DX8_g_p_stDevice, HEA_C_ulHeatPalette);
     IDirect3DDevice8_SetTexture(GLI_DX8_g_p_stDevice, 0, HEA_g_p_stHeatTexture);
 }
 
-/* 0xfe160 : un étage de texture du matériau porte-t-il « _heatfx » (ou « _HEATFX ») ? Mémorise l'étage. */
+/* 0xfe160 : un étage de texture du matériau porte-t-il « _heatfx » (ou « _HEATFX ») ? Mémorise l'étage.
+ * EN: does a texture stage of the material carry "_heatfx" (or "_HEATFX")? Stores the stage. */
 ACP_tdxBool HEA_bIsHeatMaterial(GEO_tdstElementIndexedTriangles *p_stElement)
 {
     GLI_tdstMaterial *p_stMaterial = (GLI_tdstMaterial *)p_stElement->hMaterial;
@@ -82,7 +93,9 @@ ACP_tdxBool HEA_bIsHeatMaterial(GEO_tdstElementIndexedTriangles *p_stElement)
 }
 
 /* 0xfe270 : anime la texture de chaleur : chaque texel avance de sa vitesse, une fois par période écoulée depuis
- * le dernier appel ; arrivé à 10 fois sa vitesse, il repart en sens inverse */
+ * le dernier appel ; arrivé à 10 fois sa vitesse, il repart en sens inverse
+ * EN: animate the heat texture: each texel advances by its speed, once per period elapsed since
+ * the last call; on reaching 10 times its speed, it goes back in the opposite direction */
 void HEA_SpreadHeat(void)
 {
     DX8_tdstLockedRect stLocked;
@@ -120,7 +133,7 @@ void HEA_SpreadHeat(void)
     HEA_g_p_ucLockedBits = NULL;
 }
 
-/* 0xfe400 : libère les tampons et la texture de chaleur */
+/* 0xfe400 : libère les tampons et la texture de chaleur | EN: free the buffers and the heat texture */
 void HEA_vClose(void)
 {
     if (HEA_g_d_cHeatSpeeds != NULL) {
@@ -140,11 +153,13 @@ void HEA_vClose(void)
     HEA_g_ulNextSpreadTime = 0;
 }
 
-/* ==== Vague 7 ============================================================================================ */
+/* ==== Vague 7 ============================================================================================
+ * EN: ==== Wave 7 ============================================================================================= */
 
 #define HEA_C_xRandMax 32767.0f
 
-/* Valeur tirée dans [xMin, xMin + xRange] : xMin + xRange * rand() / 32767 */
+/* Valeur tirée dans [xMin, xMin + xRange] : xMin + xRange * rand() / 32767
+ * EN: Value drawn in [xMin, xMin + xRange]: xMin + xRange * rand() / 32767 */
 static MTH_tdxReal HEA_fn_xRandom(MTH_tdxReal xMin, MTH_tdxReal xRange)
 {
     MTH_tdxReal xRand = (MTH_tdxReal)rand();
@@ -153,7 +168,9 @@ static MTH_tdxReal HEA_fn_xRandom(MTH_tdxReal xMin, MTH_tdxReal xRange)
 }
 
 /* 0xfe4f0 : texels de la texture de chaleur tirés entre -10 et 10, vitesse de chaque texel tirée (+1 ou -1) ;
- * tout est libéré si la texture ne se verrouille ou ne se déverrouille pas */
+ * tout est libéré si la texture ne se verrouille ou ne se déverrouille pas
+ * EN: heat texture texels drawn between -10 and 10, speed of each texel drawn (+1 or -1);
+ * everything is freed if the texture does not lock or unlock */
 void HEA_vGenerateTexture(void)
 {
     DX8_tdstLockedRect stLocked;
@@ -175,21 +192,27 @@ void HEA_vGenerateTexture(void)
         HEA_g_d_cHeatSpeeds[ulI] = HEA_fn_xRandom(-1.0f, 2.0f) > 0.0f ? 1 : -1;
 }
 
-/* ==== Vague 11 (lot effets) ============================================================================== */
+/* ==== Vague 11 (lot effets) ==============================================================================
+ * EN: ==== Wave 11 (effects batch) ========================================================================== */
 
 #define HEA_C_xMilliSecondsPerSecond 1000.0f
-#define HEA_C_ulSpreadFramesPerPeriod 3       /* l'animation avance toutes les 3 images */
+#define HEA_C_ulSpreadFramesPerPeriod 3       /* l'animation avance toutes les 3 images
+                                               * EN: the animation advances every 3 frames */
 #define HEA_C_ulD3DFmtP8 41                   /* D3DFMT_P8 */
 #define HEA_C_ulD3DPoolManaged 1
-#define HEA_C_ulPaletteSize 1024              /* 256 entrées PALETTEENTRY (R, G, B, drapeaux) */
-#define HEA_C_ulPaletteHalf 127               /* entrées 0..126 croissantes, 127..255 décroissantes */
+#define HEA_C_ulPaletteSize 1024              /* 256 entrées PALETTEENTRY (R, G, B, drapeaux)
+                                               * EN: 256 PALETTEENTRY entries (R, G, B, flags) */
+#define HEA_C_ulPaletteHalf 127               /* entrées 0..126 croissantes, 127..255 décroissantes
+                                               * EN: entries 0..126 increasing, 127..255 decreasing */
 
 extern GLI_tdstMaterial *HEA_g_p_stMaterial;
 extern ubiU32 HEA_g_bInitDone;
 void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
 
 /* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
- * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature. */
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature.
+ * EN: Float -> unsigned integer conversion of the CodeWarrior library (__cvt_fp2unsigned, sub_28FD20):
+ * negative -> 0, >= 2^32 or NaN -> 0xFFFFFFFF, otherwise truncation. */
 static ubiU32 HEA_fn_ulFloatToU32(double dValue)
 {
     if (dValue < 0.0)
@@ -203,7 +226,10 @@ static ubiU32 HEA_fn_ulFloatToU32(double dValue)
 
 /* 0xfe7a0 : une seule fois : période de l'animation (3 images), texture de chaleur palettisée (côté : taille / 4),
  * vitesses des texels, texture tirée au hasard, palette 2 en dents de scie (gris = alpha = 2 × i puis
- * 2 × (255 − i)). Résultat 0 si la texture ne se crée pas ou si la palette est refusée (tout est libéré). */
+ * 2 × (255 − i)). Résultat 0 si la texture ne se crée pas ou si la palette est refusée (tout est libéré).
+ * EN: only once: animation period (3 frames), palettized heat texture (side: size / 4),
+ * texel speeds, texture drawn at random, sawtooth palette 2 (gray = alpha = 2 × i then
+ * 2 × (255 − i)). Result 0 if the texture is not created or if the palette is refused (everything is freed). */
 ubiU8 HEA_bInit(GLI_tdstMaterial *p_stMat)
 {
     ubiU32 i;
@@ -238,7 +264,7 @@ ubiU8 HEA_bInit(GLI_tdstMaterial *p_stMat)
     }
     if (GLI_DX8_g_p_stDevice->lpVtbl->SetPaletteEntries(GLI_DX8_g_p_stDevice, HEA_C_ulHeatPalette,
                                                          HEA_g_p_vHeatBuffer) < 0) {
-        HEA_vClose();                         /* en ligne dans l'original */
+        HEA_vClose();                         /* en ligne dans l'original | EN: inline in the original */
         return 0;
     }
     HEA_g_ulHeatTextureStage = 0;

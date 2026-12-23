@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """snapindex.py : index des instantanés pris en jeu (/Volumes/r3env/snap*) : jeu, instantané, fonction capturée,
 niveau en cours (g_stEngineStructure.szLevelName). Écrit build/snapindex.tsv ; sert à choisir un état réel pour
-graft.py (un instantané du bon niveau)."""
+graft.py (un instantané du bon niveau).
+
+EN: snapindex.py: index of the snapshots taken in game (/Volumes/r3env/snap*): game, snapshot, captured function,
+current level (g_stEngineStructure.szLevelName). Writes build/snapindex.tsv; used to choose a real state for
+graft.py (a snapshot of the right level)."""
 import glob, os, re, struct, sys, bisect
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)

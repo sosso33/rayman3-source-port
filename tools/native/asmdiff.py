@@ -5,6 +5,12 @@ identique pour le banc : on compile tout src/ pour la cible du banc (PowerPC 32 
 garde, par fonction, son assembleur normalisé (sans commentaires, numéros de lignes de débogage ni étiquettes locales
 numérotées). « snap » enregistre build/asmsnap/NOM.json ; « diff » liste les fonctions dont l'assembleur a changé,
 apparu ou disparu.
+
+EN: asmdiff.py snap NAME | diff A B [PATH…]: safeguard of the porting passes (64 bits…). The reference code must
+stay identical for the test bench: all of src/ is compiled for the bench target (32-bit PowerPC, options of
+difftest.CFLAGS) and, per function, its normalized assembly is kept (without comments, debug line numbers or
+numbered local labels). "snap" saves build/asmsnap/NAME.json; "diff" lists the functions whose assembly has
+changed, appeared or disappeared.
 """
 import concurrent.futures as cf, glob, json, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -62,10 +68,11 @@ def snap(name):
 def diff(a, b, prefixes=()):
     A = json.load(open(os.path.join(OUT, a + ".json")))
     B = json.load(open(os.path.join(OUT, b + ".json")))
-    if prefixes:                          # seulement les fichiers sous ces chemins (ex. src/mmg src/hmu)
+    if prefixes:                          # seulement les fichiers sous ces chemins (ex. src/mmg src/hmu) | EN: only the files under these paths (e.g. src/mmg src/hmu)
         keep = lambda d: {k: v for k, v in d.items() if k.startswith(tuple(prefixes))}
         A, B = keep(A), keep(B)
     # une fonction déplacée d'un fichier à l'autre garde son nom : comparaison par nom de fonction
+    # EN: a function moved from one file to another keeps its name: comparison by function name
     byname = lambda d: {k.split(":", 1)[1]: v for k, v in d.items()}
     An, Bn = byname(A), byname(B)
     changed = sorted(k for k in An if k in Bn and An[k] != Bn[k])

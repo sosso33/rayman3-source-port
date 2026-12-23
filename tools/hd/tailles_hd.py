@@ -11,6 +11,18 @@ leurs nombres d'éléments dans chaque zone, puis tailles comparées.
   ≤ 5 % sur toutes les zones) ; sans nom, vecteur des nombres identique et unique (« nombres », peu fiable : des
   ancres de même nombre que les secteurs s'y apparient à tort).
 Limite : une même taille ne prouve pas une même disposition ; deux types de mêmes nombres peuvent être confondus.
+
+EN: tailles_hd.py [--json OUTPUT]: eST_* types of the Rayman 3 HD (Xbox 360) .dbg matched to the Mac C structures
+by their element counts in each area, then sizes compared.
+
+- HD: for each area and each eST_* type, sum of the elements of the .dbg entries (one entry per allocation).
+- Mac: for each area, typed targets of walk.py (build/loader_claims_<zone>.json): "struct X" counts 1,
+  "struct X[]" counts the number of array elements (arrays); structure sizes in build/loader_layouts.json
+  (32 bits).
+- Matching: by name (eST_Foo ↔ tdstFoo, X_tdstFoo_), checked by the counts ("nom+nombres": deviation ≤ 5%
+  over all areas); without a name, identical and unique vector of counts ("nombres", unreliable: anchors with
+  the same count as the sectors get wrongly matched to them).
+Limit: a same size does not prove a same layout; two types with the same counts may be confused.
 """
 import argparse, collections, json, os, re, sys
 
@@ -78,6 +90,7 @@ def main():
         cands, how = [], ""
         if nom:
             # par le nom ; nombres Mac comme contrôle (0 si le type n'est jamais une cible typée de walk.py)
+            # EN: by name; Mac counts as a check (0 if the type is never a typed target of walk.py)
             cands = nom
             how = "nom" + ("+nombres" if any(c in mac and ecart(v, mac[c]) <= 0.05 for c in nom) else "")
         else:

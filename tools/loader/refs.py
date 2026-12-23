@@ -1,4 +1,5 @@
-"""Mots de la mémoire hors des zones qui désignent une zone chargée (le code garde des pointeurs vers la zone)."""
+"""Mots de la mémoire hors des zones qui désignent une zone chargée (le code garde des pointeurs vers la zone).
+EN: Words of memory outside the areas that point to a loaded area (the code keeps pointers to the area)."""
 import sys, struct, bisect, collections
 sys.path.insert(0,'.')
 from snapmem import Mem, PAGE
@@ -11,6 +12,7 @@ def zone_of(v):
         if b<=v<e: return z,v-b
     return None
 # régions : données du fragment (taille approx 0x300000), le reste = tas/pile
+# EN: regions: fragment data (approx size 0x300000), the rest = heap/stack
 cnt=collections.Counter(); targets=collections.defaultdict(set); where=collections.Counter()
 for a in sorted(m.pages):
     if any(b<=a<e for b,e,z in Z): continue

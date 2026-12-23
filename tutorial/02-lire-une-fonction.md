@@ -8,9 +8,9 @@ alors qu'une retouche de l'ordre des calculs le change.
 
 ## Lire
 
-* `README.md`, « Pourquoi la version Mac PowerPC plutôt que Windows » : pourquoi la référence est le Mac
+* `docs/decompilation.md`, « Pourquoi la version Mac PowerPC plutôt que Windows » : pourquoi la référence est le Mac
   (noms décorés avec les types, structures décrites champ par champ, exécution fonction par fonction).
-* `README.md`, la règle « Avant chaque fonction, un commentaire qui commence par les décalages… » et le
+* `docs/decompilation.md`, la règle « Avant chaque fonction, un commentaire qui commence par les décalages… » et le
   paragraphe « Lisibilité ».
 * `src/mth/mth.c` : l'en-tête du fichier et les quatre premières fonctions. C'est le module le plus simple du
   moteur (mathématiques), et le premier qui a été prouvé.
@@ -55,7 +55,7 @@ Décalage, taille, **nom décoré**. La décoration de CodeWarrior porte les typ
 C'est de là que viennent les signatures du C, et c'est ce que le banc lit pour savoir quoi mettre dans quels
 registres. L'exécutable Windows du même jeu n'a qu'environ 200 noms, sans types ; le Mac en a près de 6 800.
 
-Les correspondances d'adresses (`README.md`, paragraphe « Correspondance d'adresses », juste avant la section
+Les correspondances d'adresses (`docs/decompilation.md`, paragraphe « Correspondance d'adresses », juste avant la section
 « État ») :
 section de code = décalage tel quel ; données = décalage + `0x2c5350` dans les outils d'IDA ; le TOC (registre
 r2) pointe à données + `0x8000`. Les globales ont leur registre par module : `src/*/globals.tsv`, nom, décalage

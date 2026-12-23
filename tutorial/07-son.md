@@ -34,7 +34,7 @@ toujours, plus celle du niveau) jusqu'à des données PCM ou ADPCM.
 
 ### 1. Les requêtes du jeu
 
-Le jeu compilé avec `R3_SOUND=sdl3` (comme depuis la leçon 0), deux relevés :
+Le jeu compilé avec le dorsal de son `sdl3` (celui par défaut), deux relevés :
 
 ```
 R3_NATIVE_OUT=$T/build R3_USER_DIR=$T/user tools/native/run.sh 40 $T/l07.log \

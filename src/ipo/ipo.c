@@ -1,16 +1,21 @@
 /*
  * ipo.c — module IPO : couleurs précalculées (RLI) des objets physiques instanciés et transitions entre tables.
  * Globales : src/ipo/globals.tsv. Commentaire avant chaque fonction : décalages des copies d'origine.
+ * EN: ipo.c — IPO module: precomputed colors (RLI) of instantiated physical objects and transitions between
+ * tables. Globals: src/ipo/globals.tsv. Comment before each function: offsets of the original copies.
  */
 #include "ipo.h"
 #include "../platform/r3_port.h"
 
-#define IPO_C_ulTypeIPO 0x20                  /* type de super-objet : objet physique instancié */
-#define IPO_C_xMinSpeed 1e-9f                 /* vitesse minimale d'une transition (jamais nulle) */
-#define IPO_C_xNoLightMapCoord 0.5f           /* coordonnée de lightmap des sommets sans source */
+#define IPO_C_ulTypeIPO 0x20                  /* type de super-objet : objet physique instancié
+                                               * EN: superobject type: instantiated physical object */
+#define IPO_C_xMinSpeed 1e-9f                 /* vitesse minimale d'une transition (jamais nulle)
+                                               * EN: minimum speed of a transition (never zero) */
+#define IPO_C_xNoLightMapCoord 0.5f           /* coordonnée de lightmap des sommets sans source
+                                               * EN: lightmap coordinate of vertices without a source */
 #define IPO_C_ulNeverComputed 0xFFFFFFFFu
 
-/* ---- Accesseurs */
+/* ---- Accesseurs | EN: ---- Accessors */
 
 /* 0x176b70 */
 void IPO_fn_vSetRadiosity(IPO_tdstInstanciatedPhysicalObject *hIPO, void *hRadiosity)
@@ -42,9 +47,10 @@ ubiS8 IPO_fn_bRLITransitionInProgress(void)
     return IPO_g_cTransitionInProgress;
 }
 
-/* ---- Calcul des couleurs d'une IPO */
+/* ---- Calcul des couleurs d'une IPO | EN: ---- Computing the colors of an IPO */
 
-/* 0x138320 : rapport déjà ajouté à l'IPO pendant l'ajout en cours (0 si elle n'a pas encore été calculée) */
+/* 0x138320 : rapport déjà ajouté à l'IPO pendant l'ajout en cours (0 si elle n'a pas encore été calculée)
+ * EN: ratio already added to the IPO during the addition in progress (0 if it has not been computed yet) */
 MTH_tdxReal IPO_fn_fGetPreviousRatioForIPO(IPO_tdstInstanciatedPhysicalObject *hIPO)
 {
     if ((ubiU8)IPO_g_cTransitionType != IPO_C_cAddTable)
@@ -54,7 +60,8 @@ MTH_tdxReal IPO_fn_fGetPreviousRatioForIPO(IPO_tdstInstanciatedPhysicalObject *h
     return hIPO->xLastRatio;
 }
 
-/* 0x1383c0 : l'IPO a été calculée pour la transition et le rapport de la trame précédente */
+/* 0x1383c0 : l'IPO a été calculée pour la transition et le rapport de la trame précédente
+ * EN: the IPO was computed for the transition and ratio of the previous frame */
 ubiS8 IPO_fn_bIPOIsUpToDate(IPO_tdstInstanciatedPhysicalObject *hIPO)
 {
     if (hIPO->ulLastChange != IPO_g_ulChangeCounter)
@@ -62,14 +69,17 @@ ubiS8 IPO_fn_bIPOIsUpToDate(IPO_tdstInstanciatedPhysicalObject *hIPO)
     return hIPO->xLastRatio == IPO_g_xLastRatio;
 }
 
-/* Composante entière multipliée par un rapport, tronquée */
+/* Composante entière multipliée par un rapport, tronquée | EN: Integer component multiplied by a ratio, truncated */
 static ubiS32 IPO_fn_lScale(MTH_tdxReal xRatio, ubiS16 swValue)
 {
     return R3_FloatToS32(xRatio * (MTH_tdxReal)swValue);
 }
 
 /* 0x138450 : ajoute la table IPO_g_ucAddTable aux couleurs courantes : on retire la part déjà ajoutée
- * (xPreviousRatio) puis on ajoute la nouvelle (xRatio). Chaque composante est relue entre les deux étapes. */
+ * (xPreviousRatio) puis on ajoute la nouvelle (xRatio). Chaque composante est relue entre les deux étapes.
+ * EN: adds table IPO_g_ucAddTable to the current colors: the part already added
+ * (xPreviousRatio) is removed then the new one (xRatio) is added. Each component is reread between the two
+ * steps. */
 void IPO_fn_vInternalComputeRLI_Add(IPO_tdstInstanciatedPhysicalObject *hIPO, MTH_tdxReal xRatio,
                                     MTH_tdxReal xPreviousRatio)
 {
@@ -95,7 +105,7 @@ void IPO_fn_vInternalComputeRLI_Add(IPO_tdstInstanciatedPhysicalObject *hIPO, MT
     }
 }
 
-/* Interpolation (1 - r) × a + r × b, tronquée */
+/* Interpolation (1 - r) × a + r × b, tronquée | EN: Interpolation (1 - r) × a + r × b, truncated */
 static ubiS16 IPO_fn_swBlend(MTH_tdxReal xOneMinusRatio, MTH_tdxReal xRatio, ubiS16 swFrom, ubiS16 swTo)
 {
     MTH_tdxReal xTo = xRatio * (MTH_tdxReal)swTo;
@@ -103,7 +113,7 @@ static ubiS16 IPO_fn_swBlend(MTH_tdxReal xOneMinusRatio, MTH_tdxReal xRatio, ubi
     return (ubiS16)R3_FloatToS32(R3_FMA(xOneMinusRatio, (MTH_tdxReal)swFrom, xTo));
 }
 
-/* ISI d'une table (NULL s'il n'y en a pas) */
+/* ISI d'une table (NULL s'il n'y en a pas) | EN: ISI of a table (NULL if there is none) */
 static void *IPO_fn_hTable(IPO_tdstInstanciatedPhysicalObject *hIPO, ubiU8 ucTable)
 {
     return hIPO->d_hRadiosityTables[ucTable];
@@ -111,7 +121,10 @@ static void *IPO_fn_hTable(IPO_tdstInstanciatedPhysicalObject *hIPO, ubiU8 ucTab
 
 /* 0x138760 : couleurs courantes = interpolation de la table IPO_g_ucCurrentTable vers IPO_g_ucNextTable (une
  * table absente compte pour IPO_g_stNullRLIColor) ; idem pour les coordonnées de lightmap. Les sommets en trop
- * de l'IPO sont mis à zéro. */
+ * de l'IPO sont mis à zéro.
+ * EN: current colors = interpolation from table IPO_g_ucCurrentTable to IPO_g_ucNextTable (a
+ * missing table counts as IPO_g_stNullRLIColor); same for the lightmap coordinates. The IPO's extra
+ * vertices are zeroed. */
 void IPO_fn_vInternalComputeRLI_Normal(IPO_tdstInstanciatedPhysicalObject *hIPO, MTH_tdxReal xRatio)
 {
     MTH_tdxReal xOneMinusRatio = 1.0f - xRatio;
@@ -158,7 +171,8 @@ void IPO_fn_vInternalComputeRLI_Normal(IPO_tdstInstanciatedPhysicalObject *hIPO,
     }
 }
 
-/* Après un calcul : l'IPO est à jour pour la transition et le rapport courants */
+/* Après un calcul : l'IPO est à jour pour la transition et le rapport courants
+ * EN: After a computation: the IPO is up to date for the current transition and ratio */
 static void IPO_fn_vMarkComputed(IPO_tdstInstanciatedPhysicalObject *hIPO)
 {
     R3_CopyWord(&hIPO->xLastRatio, &IPO_g_xCurrentRatio);
@@ -166,7 +180,8 @@ static void IPO_fn_vMarkComputed(IPO_tdstInstanciatedPhysicalObject *hIPO)
     GLI_vApplyChangesToObjectRLI(hIPO);
 }
 
-/* 0x138b50 : calcule les couleurs d'une IPO selon le type de transition en cours */
+/* 0x138b50 : calcule les couleurs d'une IPO selon le type de transition en cours
+ * EN: computes the colors of an IPO according to the type of transition in progress */
 void IPO_fn_vInternalComputeRLI(IPO_tdstInstanciatedPhysicalObject *hIPO, MTH_tdxReal xRatio)
 {
     ubiS8 cType = IPO_g_cTransitionType;
@@ -180,7 +195,8 @@ void IPO_fn_vInternalComputeRLI(IPO_tdstInstanciatedPhysicalObject *hIPO, MTH_td
     }
 }
 
-/* 0x138c70 : couleurs d'une IPO au rapport courant, si une transition est en cours */
+/* 0x138c70 : couleurs d'une IPO au rapport courant, si une transition est en cours
+ * EN: colors of an IPO at the current ratio, if a transition is in progress */
 void IPO_fn_vComputeRadiosity(IPO_tdstInstanciatedPhysicalObject *hIPO)
 {
     if (IPO_g_cTransitionInProgress == 0)
@@ -188,7 +204,8 @@ void IPO_fn_vComputeRadiosity(IPO_tdstInstanciatedPhysicalObject *hIPO)
     IPO_fn_vInternalComputeRLI(hIPO, IPO_g_xCurrentRatio);
 }
 
-/* 0x138da0 : met à jour, fils d'abord, les IPO de l'arbre qui ne sont pas à jour */
+/* 0x138da0 : met à jour, fils d'abord, les IPO de l'arbre qui ne sont pas à jour
+ * EN: updates, children first, the IPOs of the tree that are not up to date */
 void IPO_fn_vUpdateAllIPOAfterTransition(HIE_tdstSuperObject *hSO)
 {
     HIE_tdstSuperObject *hChild;
@@ -203,7 +220,8 @@ void IPO_fn_vUpdateAllIPOAfterTransition(HIE_tdstSuperObject *hSO)
         IPO_fn_vInternalComputeRLI(hIPO, IPO_g_xCurrentRatio);
 }
 
-/* 0x139970 : remet les IPO de l'arbre (fils d'abord) sur la table 0 */
+/* 0x139970 : remet les IPO de l'arbre (fils d'abord) sur la table 0
+ * EN: puts the IPOs of the tree (children first) back on table 0 */
 void IPO_fn_vReInitIPO(HIE_tdstSuperObject *hSO)
 {
     HIE_tdstSuperObject *hChild;
@@ -224,7 +242,8 @@ void IPO_fn_vReInitIPO(HIE_tdstSuperObject *hSO)
 
 /* ---- Transitions */
 
-/* Fin de transition : mise à jour des IPO restantes et remise à zéro */
+/* Fin de transition : mise à jour des IPO restantes et remise à zéro
+ * EN: End of transition: update of the remaining IPOs and reset */
 static void IPO_fn_vEndTransition(void)
 {
     R3_CopyWord(&IPO_g_xLastRatio, &IPO_g_xCurrentRatio);
@@ -235,7 +254,8 @@ static void IPO_fn_vEndTransition(void)
     IPO_g_xCurrentRatio = 0.0f;
 }
 
-/* 0x1391d0 : fin de trame : passage à la table suivante, ou fin de la transition */
+/* 0x1391d0 : fin de trame : passage à la table suivante, ou fin de la transition
+ * EN: end of frame: move to the next table, or end of the transition */
 void IPO_fn_vFrameEndForRLITables(void)
 {
     ubiS8 cType;
@@ -251,7 +271,8 @@ void IPO_fn_vFrameEndForRLITables(void)
             if (ucReached == IPO_g_ucTargetTable) {
                 bEnd = 1;
             } else {
-                /* table intermédiaire atteinte : on repart vers la suivante */
+                /* table intermédiaire atteinte : on repart vers la suivante
+                 * EN: intermediate table reached: set off again toward the next one */
                 ubiU8 ucNb = IPO_g_ucNbRLITables;
                 IPO_g_xCurrentRatio = 0.0f;
                 IPO_g_xRatioStep = 0.0f;
@@ -271,7 +292,8 @@ void IPO_fn_vFrameEndForRLITables(void)
         IPO_fn_vEndTransition();
 }
 
-/* 0x139380 : début de trame : avance du rapport d'après le temps écoulé, borné par la cible */
+/* 0x139380 : début de trame : avance du rapport d'après le temps écoulé, borné par la cible
+ * EN: start of frame: advance of the ratio from the elapsed time, clamped to the target */
 void IPO_fn_vFrameInitForRLITables(void)
 {
     ubiU32 ulNow;
@@ -305,7 +327,7 @@ void IPO_fn_vFrameInitForRLITables(void)
     IPO_g_ulLastFrameTime = ulNow;
 }
 
-/* Une transition peut-elle commencer vers la table cTable ? */
+/* Une transition peut-elle commencer vers la table cTable ? | EN: Can a transition start toward table cTable? */
 static ubiU8 IPO_fn_bCanStartTransition(ubiS8 cTable)
 {
     ubiU8 ucNb = IPO_g_ucNbRLITables;
@@ -315,7 +337,8 @@ static ubiU8 IPO_fn_bCanStartTransition(ubiS8 cTable)
     return IPO_g_cTransitionBlocked == 0 || IPO_g_cTransitionInProgress == 0;
 }
 
-/* Transition lancée : nouvelle date de calcul pour les IPO */
+/* Transition lancée : nouvelle date de calcul pour les IPO
+ * EN: Transition started: new computation date for the IPOs */
 static void IPO_fn_vStartTransition(ubiS8 cType)
 {
     IPO_g_cTransitionInProgress = 1;
@@ -323,7 +346,7 @@ static void IPO_fn_vStartTransition(ubiS8 cType)
     IPO_g_ulChangeCounter = IPO_g_ulChangeCounter + 1;
 }
 
-/* Vitesse d'une transition (jamais nulle) */
+/* Vitesse d'une transition (jamais nulle) | EN: Speed of a transition (never zero) */
 static void IPO_fn_vSetSpeed(MTH_tdxReal xSpeed)
 {
     IPO_g_xSpeed = xSpeed;
@@ -331,7 +354,8 @@ static void IPO_fn_vSetSpeed(MTH_tdxReal xSpeed)
         IPO_g_xSpeed = IPO_C_xMinSpeed;
 }
 
-/* 0x1394a0 : ajoute la table cTable jusqu'au rapport xTarget, en ulDuration ms (immédiatement si 0) */
+/* 0x1394a0 : ajoute la table cTable jusqu'au rapport xTarget, en ulDuration ms (immédiatement si 0)
+ * EN: adds table cTable up to ratio xTarget, in ulDuration ms (immediately if 0) */
 void IPO_fn_vSetAddRLITable(ubiS8 cTable, ubiU32 ulDuration, MTH_tdxReal xTarget)
 {
     if (!IPO_fn_bCanStartTransition(cTable) || 0.0f == xTarget)
@@ -353,7 +377,9 @@ void IPO_fn_vSetAddRLITable(ubiS8 cTable, ubiU32 ulDuration, MTH_tdxReal xTarget
 }
 
 /* 0x1395e0 : passe à la table cTable (relative à la table courante si cAbsolute est nul), en ulDuration ms par table
- * traversée (immédiatement si 0) */
+ * traversée (immédiatement si 0)
+ * EN: switches to table cTable (relative to the current table if cAbsolute is zero), in ulDuration ms per table
+ * crossed (immediately if 0) */
 void IPO_fn_vSetChangeOfRLITable(ubiS8 cTable, ubiU32 ulDuration, ubiS8 cAbsolute)
 {
     ubiU8 ucNb = IPO_g_ucNbRLITables;
@@ -380,7 +406,7 @@ void IPO_fn_vSetChangeOfRLITable(ubiS8 cTable, ubiU32 ulDuration, ubiS8 cAbsolut
         IPO_g_ulLastFrameTime = ulNow - 1;
         IPO_g_xCurrentRatio = 0.0f;
         IPO_g_ucNextTable = (ubiU8)((ubiS32)(ucCurrent + 1) % (ubiS32)ucNb);
-        /* nombre de tables à traverser, en tournant */
+        /* nombre de tables à traverser, en tournant | EN: number of tables to cross, wrapping around */
         if (ucTarget > ucCurrent)
             lNbSteps = ucTarget - ucCurrent;
         else
@@ -390,7 +416,8 @@ void IPO_fn_vSetChangeOfRLITable(ubiS8 cTable, ubiU32 ulDuration, ubiS8 cAbsolut
     IPO_fn_vStartTransition(IPO_C_cChangeTable);
 }
 
-/* 0x139bf0 : remise à zéro des transitions au chargement du niveau, puis des IPO */
+/* 0x139bf0 : remise à zéro des transitions au chargement du niveau, puis des IPO
+ * EN: reset of transitions at level load, then of the IPOs */
 void IPO_fn_vLevelReInitRLI(void)
 {
     IPO_g_cTransitionBlocked = 1;
@@ -411,11 +438,12 @@ void IPO_fn_vLevelReInitRLI(void)
     IPO_fn_vReInitIPO(IPO_g_hRootSuperObject);
 }
 
-/* ---- vague 4 ---- */
+/* ---- vague 4 ---- | EN: ---- wave 4 ---- */
 
 #define IPO_C_ucNoRLITable 255
 
-/* 0x1398a0 : indice de la table RLI de ce nom (sans distinction de casse), 255 si aucune */
+/* 0x1398a0 : indice de la table RLI de ce nom (sans distinction de casse), 255 si aucune
+ * EN: index of the RLI table with this name (case-insensitive), 255 if none */
 ubiU8 IPO_fn_ucGetRLITableIndex(char *szName)
 {
     ubiS32 i;
@@ -427,12 +455,14 @@ ubiU8 IPO_fn_ucGetRLITableIndex(char *szName)
     return IPO_C_ucNoRLITable;
 }
 
-/* ---- vague 6 ---- */
+/* ---- vague 6 ---- | EN: ---- wave 6 ---- */
 
-#define IPO_C_xNoLightMapU 0.5f /* coordonnée U de carte de lumière d'un sommet sans couleur de table (supposé) */
+#define IPO_C_xNoLightMapU 0.5f /* coordonnée U de carte de lumière d'un sommet sans couleur de table (supposé)
+                                 * EN: lightmap U coordinate of a vertex without a table color (assumed) */
 #define IPO_C_ucMemoryChannelTables 0
 
-/* Copie mémoire en ligne de CodeWarrior (tailles 1, 2, 4 et 8 copiées directement, sinon BlockMoveData) */
+/* Copie mémoire en ligne de CodeWarrior (tailles 1, 2, 4 et 8 copiées directement, sinon BlockMoveData)
+ * EN: CodeWarrior's inline memory copy (sizes 1, 2, 4 and 8 copied directly, otherwise BlockMoveData) */
 static void IPO_fn_vCopyBlock(void *p_vDst, void *p_vSrc, ubiS32 lSize)
 {
     switch (lSize) {
@@ -455,7 +485,8 @@ static void IPO_fn_vCopyBlock(void *p_vDst, void *p_vSrc, ubiS32 lSize)
     }
 }
 
-/* Sommets [xFirst, xEnd) sans couleur : couleur nulle, U = 0.5 */
+/* Sommets [xFirst, xEnd) sans couleur : couleur nulle, U = 0.5
+ * EN: Vertices [xFirst, xEnd) without color: null color, U = 0.5 */
 static void IPO_fn_vClearVertices(ISI_tdstColor *d_stColors, MTH_tdxReal *d_xU, ubiS16 xFirst, ubiS16 xEnd)
 {
     ubiS16 i;
@@ -470,7 +501,9 @@ static void IPO_fn_vClearVertices(ISI_tdstColor *d_stColors, MTH_tdxReal *d_xU, 
 }
 
 /* 0x137df0 : couleurs courantes de l'IPO = celles de sa table RLI cIndex (niveau de détail 0) ; les sommets
- * en trop sont mis à zéro. Sans table cIndex, tout est mis à zéro. */
+ * en trop sont mis à zéro. Sans table cIndex, tout est mis à zéro.
+ * EN: current colors of the IPO = those of its RLI table cIndex (level of detail 0); extra vertices
+ * are zeroed. Without table cIndex, everything is zeroed. */
 void IPO_fn_vSetRadiosityFromIndex(IPO_tdstInstanciatedPhysicalObject *hIPO, ubiS8 cIndex)
 {
     ubiS16 xNbCurrent, xNbTable;
@@ -511,7 +544,10 @@ void IPO_fn_vSetRadiosityFromIndex(IPO_tdstInstanciatedPhysicalObject *hIPO, ubi
 
 /* 0x1768c0 : range les couleurs courantes de l'IPO (niveau de détail 0) dans sa table RLI cIndex, créée si besoin
  * (le nombre de tables du niveau suit). Seule la table 0 est acceptée (liste de tables d'une entrée allouée à la
- * demande) : renvoie 1, et 0 sans rien faire pour une autre table, malgré le préfixe v. */
+ * demande) : renvoie 1, et 0 sans rien faire pour une autre table, malgré le préfixe v.
+ * EN: stores the current colors of the IPO (level of detail 0) into its RLI table cIndex, created if needed
+ * (the level's table count follows). Only table 0 is accepted (one-entry table list allocated on
+ * demand): returns 1, and 0 without doing anything for another table, despite the v prefix. */
 ubiS32 IPO_fn_vSetRadiosityToArray(IPO_tdstInstanciatedPhysicalObject *hIPO, ubiS8 cIndex)
 {
     ISI_tdstColor *d_stSrc;
@@ -526,7 +562,8 @@ ubiS32 IPO_fn_vSetRadiosityToArray(IPO_tdstInstanciatedPhysicalObject *hIPO, ubi
 #else
         hIPO->d_hRadiosityTables = (void **)HMU_fn_p_vMalloc(sizeof(void *), IPO_C_ucMemoryChannelTables);
 #endif
-    /* liste relue après l'écriture, comme l'original (lecture volatile : clang reprendrait la valeur écrite) */
+    /* liste relue après l'écriture, comme l'original (lecture volatile : clang reprendrait la valeur écrite)
+     * EN: list reread after the write, like the original (volatile read: clang would reuse the written value) */
     if ((*(void **volatile *)&hIPO->d_hRadiosityTables)[cIndex] == NULL) {
         void *hNew = ISI_fn_hCreateISI(1);
 

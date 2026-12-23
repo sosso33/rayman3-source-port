@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Écrit docs/plan_capture.md à partir de plan.json et ago_types.json."""
+"""Écrit docs/plan_capture.md à partir de plan.json et ago_types.json.
+EN: Writes docs/plan_capture.md from plan.json and ago_types.json."""
 import json, os
 from collections import defaultdict, Counter
 HERE = os.path.dirname(os.path.abspath(__file__))
 J = json.load(open(HERE + '/plan.json'))
 P, STEPS, INAT, INAT_ST = J['plan'], J['steps'], J['inat'], J['inat_st']
 AGO = json.load(open(HERE + '/ago_types.json'))
-LV = json.load(open('/Volumes/Crucial_X8/decomp/rayman3/recomp/build/levels_for_capture.json'))
-OUT = '/Volumes/Crucial_X8/decomp/rayman3/recomp/docs/plan_capture.md'
+LV = json.load(open(os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../build/levels_for_capture.json'))))
+OUT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../docs/plan_capture.md'))
 ST = {'E': 'établi', 'S': 'supposé'}
 
 by = defaultdict(list)
@@ -68,6 +69,7 @@ w('- Scripts (non conservés dans le projet) : `graph.py` (graphe), `usage2.py` 
 w('')
 
 # ------------------------------------------------------------ tableau de synthèse
+# EN: ------------------------------------------------------------ summary table
 w('## Synthèse')
 w('')
 w('| Étape | Fonctions | Statut |')
@@ -88,6 +90,7 @@ w(f'| **Inatteignables** (détail plus bas) | **{n_inat}** | |')
 w('')
 
 # ------------------------------------------------------------ plan ordonné
+# EN: ------------------------------------------------------------ ordered plan
 w('## Plan de capture, par rendement')
 w('')
 w('Ordre : par nombre de fonctions couvertes (le statut de chaque étape est indiqué ; à rendement voisin, commencer par les étapes établies). Chaque étape donne '
@@ -168,6 +171,7 @@ for code in order:
         w('')
 
 # ------------------------------------------------------------ inatteignables
+# EN: ------------------------------------------------------------ unreachable
 w('## Inatteignables en jeu')
 w('')
 w('Ces fonctions ne seront vérifiables qu\'au banc aléatoire ou sur états construits.')

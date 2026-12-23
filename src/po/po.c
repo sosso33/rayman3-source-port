@@ -1,5 +1,6 @@
 /*
  * po.c — module PO : accès aux champs d'un objet physique.
+ * EN: po.c — PO module: access to the fields of a physical object.
  */
 #include "po.h"
 

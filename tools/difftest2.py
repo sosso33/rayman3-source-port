@@ -12,11 +12,24 @@ Appels : tout symbole non défini du code recompilé qui n'est ni une globale ni
   est une fonction d'origine (nom avant « __F », première copie de build/functions.tsv). Un raccord est
   généré : ABI SysV (clang) -> ABI CFM (registre entier réservé par chaque flottant, TOC dans r2, zone de
   liaison de 24 octets + 32 octets de paramètres), puis appel de l'original. Huit mots d'arguments au plus.
+
+EN: difftest2.py — extended differential test bench: global variables and calls to functions not rewritten.
+Same options as difftest.py (whose discovery, inputs and comparison it reuses).
+
+Globals: src/platform/r3_globals.tsv (name, offset in the data section, size in bytes); a "code:0x…"
+  offset designates a constant of the code section (string…), linked but never drawn at random.
+  The rewritten code declares them `extern`; they are linked to the original's address (--defsym). Before
+  each case, the globals read by the original function (TOC entries to the data) and those of the
+  registry are drawn at random; afterwards, they are compared along with the test area.
+Calls: any undefined symbol of the rewritten code that is neither a global nor a platform function is an
+  original function (name before "__F", first copy of build/functions.tsv). A hookup is generated: SysV
+  ABI (clang) -> CFM ABI (integer register reserved by each float, TOC in r2, 24-byte linkage area + 32
+  bytes of parameters), then call of the original. Eight argument words at most.
 """
 import os as _os
 _G4 = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "build/unicorn-g4")
 if _os.path.exists(_os.path.join(_G4, "libunicorn.2.dylib")):
-    _os.environ.setdefault("LIBUNICORN_PATH", _G4)   # Unicorn fidèle au G4 (tools/build_unicorn_g4.sh)
+    _os.environ.setdefault("LIBUNICORN_PATH", _G4)   # Unicorn fidèle au G4 (tools/build_unicorn_g4.sh) | EN: Unicorn faithful to the G4 (tools/build_unicorn_g4.sh)
 import bisect
 from unicorn import UC_HOOK_BLOCK  # noqa: E402
 import os
@@ -38,16 +51,19 @@ import icall  # noqa: E402
 import imports  # noqa: E402
 
 PLATFORM = {"R3_MemMove": pefemu.R3_MEMMOVE, **platform_handlers.HANDLERS}
-MEMORY_LIMIT = 2 << 30         # octets (ru_maxrss est en octets sous macOS)
+MEMORY_LIMIT = 2 << 30         # octets (ru_maxrss est en octets sous macOS) | EN: bytes (ru_maxrss is in bytes under macOS)
 IMPORT_LOG_MAX = 20000
-LOOP_PROBE = 50                # tirages : si l'original atteint la limite sur tous, la fonction est abandonnée
-FUNCTION_BUDGET = 120          # secondes par copie, au plus (cas déjà obtenus gardés)         # entrées du journal des appels de bibliothèque par exécution, au plus
-GLOBAL_WINDOW = 64            # octets tirés au hasard autour d'une globale de taille inconnue
+LOOP_PROBE = 50                # tirages : si l'original atteint la limite sur tous, la fonction est abandonnée | EN: draws: if the original hits the limit on all of them, the function is abandoned
+FUNCTION_BUDGET = 120          # secondes par copie, au plus (cas déjà obtenus gardés)         # entrées du journal des appels de bibliothèque par exécution, au plus | EN: seconds per copy, at most (cases already obtained kept) # entries of the library call log per execution, at most
+GLOBAL_WINDOW = 64            # octets tirés au hasard autour d'une globale de taille inconnue | EN: bytes drawn at random around a global of unknown size
 
 
 def load_globals():
     """Registres de globales : src/platform/r3_globals.tsv et src/<module>/globals.tsv (même format).
-    Un même nom à deux adresses différentes est une erreur ; deux noms pour une adresse sont permis (alias)."""
+    Un même nom à deux adresses différentes est une erreur ; deux noms pour une adresse sont permis (alias).
+
+    EN: Global registries: src/platform/r3_globals.tsv and src/<module>/globals.tsv (same format).
+    One same name at two different addresses is an error; two names for one address are allowed (alias)."""
     import glob as _glob
     g = {}
     files = [os.path.join(dt.ROOT, "src/platform/r3_globals.tsv")] + sorted(
@@ -71,7 +87,8 @@ def load_globals():
 
 
 def undefined_symbols(objs):
-    """Symboles non définis de l'ensemble des objets (un symbole défini par un autre objet n'en fait pas partie)."""
+    """Symboles non définis de l'ensemble des objets (un symbole défini par un autre objet n'en fait pas partie).
+    EN: Undefined symbols of the set of objects (a symbol defined by another object is not part of it)."""
     undef, defined = set(), set()
     for o in objs:
         r = subprocess.run([f"{dt.LLVM}/llvm-nm", "--undefined-only", o], capture_output=True, text=True)
@@ -86,16 +103,25 @@ def thunk_asm(name, target, toc, kinds):
     Arguments entiers : SysV r3…r10 puis pile de l'appelant (8 + 4j) ; CFM : mot k dans r(3+k) si k < 8, sinon
     dans la zone de paramètres (24 + 4k) du cadre du raccord. Un flottant réserve un mot (deux pour un double)
     sous CFM. Les flottants restent dans f1…f8 ; au-delà, SysV les met dans la zone de débordement (partagée avec
-    les entiers) et le raccord les charge dans f9…f13."""
+    les entiers) et le raccord les charge dans f9…f13.
+
+    EN: SysV -> CFM hookup for an original function with parameters `kinds` (cf. difftest.arg_kinds).
+    Integer arguments: SysV r3…r10 then the caller's stack (8 + 4j); CFM: word k in r(3+k) if k < 8,
+    otherwise in the parameter area (24 + 4k) of the hookup's frame. A float reserves one word (two for a
+    double) under CFM. Floats stay in f1…f8; beyond, SysV puts them in the overflow area (shared with the
+    integers) and the hookup loads them into f9…f13."""
     FRAME = 256
-    moves, stack_in, gs, gc = [], [], 0, 0      # gs : rang entier SysV ; gc : mot CFM
-    fs, over, fl_loads = 0, 8, []               # fs : rang flottant ; over : curseur de la zone de débordement SysV
+    moves, stack_in, gs, gc = [], [], 0, 0      # gs : rang entier SysV ; gc : mot CFM | EN: gs: SysV integer rank; gc: CFM word
+    fs, over, fl_loads = 0, 8, []               # fs : rang flottant ; over : curseur de la zone de débordement SysV | EN: fs: float rank; over: cursor of the SysV overflow area
     for k in kinds:
         if k[0] == "f":
             dbl = k[1]
             if fs >= 8:
                 # au-delà de f8, SysV passe le flottant dans la zone de débordement de l'appelant (float : 4 octets,
                 # double : 8 octets alignés sur 8), partagée avec les entiers au-delà de r10 ; CFM l'attend dans f9…f13
+                # EN: beyond f8, SysV passes the float in the caller's overflow area (float: 4 bytes, double: 8 bytes
+                # aligned
+                # on 8), shared with the integers beyond r10; CFM expects it in f9…f13
                 if dbl:
                     over = (over + 7) & ~7
                 if fs >= 13:
@@ -103,7 +129,7 @@ def thunk_asm(name, target, toc, kinds):
                 fl_loads.append((fs + 1, over, dbl))
                 over += 8 if dbl else 4
             fs += 1
-            gc += 2 if dbl else 1                    # CFM : un flottant réserve ses mots dans les registres entiers
+            gc += 2 if dbl else 1                    # CFM : un flottant réserve ses mots dans les registres entiers | EN: CFM: a float reserves its words in the integer registers
             continue
         if gs >= 8:
             src = ("s", over)
@@ -120,12 +146,13 @@ def thunk_asm(name, target, toc, kinds):
     lines = [f".globl {name}", f"{name}:", f"  stwu 1, -{FRAME}(1)", "  mflr 0", f"  stw 0, {FRAME + 4}(1)",
              f"  stw 2, {FRAME - 12}(1)"]
     # d'abord les arguments qui vont sur la pile (leur source peut être un registre qu'on va écraser)
+    # EN: first the arguments that go on the stack (their source may be a register that is about to be overwritten)
     for src, dst in stack_in:
         if src[0] == "r":
             lines.append(f"  stw {src[1]}, {dst[1]}(1)")
         else:
             lines += [f"  lwz 0, {FRAME + src[1]}(1)", f"  stw 0, {dst[1]}(1)"]
-    for src, dst in sorted(moves, key=lambda m: -m[1][1]):   # du dernier au premier : pas d'écrasement
+    for src, dst in sorted(moves, key=lambda m: -m[1][1]):   # du dernier au premier : pas d'écrasement | EN: from last to first: no overwriting
         if src[0] == "r":
             lines.append(f"  mr {dst[1]}, {src[1]}")
         else:
@@ -143,7 +170,12 @@ def log_imports(emu):
     """Chaque appel d'un import sans effet visible au banc (sans gestionnaire : li r3,0 ; blr, ou gestionnaire
     vide) est noté dans emu.import_log avec ses arguments connus (imports.ARGS) : sans cela, un appel oublié ou en
     trop passerait inaperçu. Les autres (memset, strcpy, sqrt…) ont un effet en mémoire ou un résultat déjà
-    comparés."""
+    comparés.
+
+    EN: Each call to an import with no visible effect on the test bench (no handler: li r3,0 ; blr, or empty
+    handler) is noted in emu.import_log with its known arguments (imports.ARGS): without that, a forgotten or
+    extra call would go unnoticed. The others (memset, strcpy, sqrt…) have an effect in memory or a result
+    already compared."""
     emu.import_log = []
     for name, code in emu.import_code.items():
         h = emu.handlers.get(code)
@@ -162,20 +194,25 @@ def log_imports(emu):
                 e.import_log.append((name, tuple(_logged_arg(e, x) for x in args)))
             else:
                 # boucle qui appelle sans fin : au-delà, seul le nombre d'appels est compté (mémoire bornée)
+                # EN: loop that calls endlessly: beyond, only the number of calls is counted (bounded memory)
                 if not isinstance(e.import_log[-1], int):
                     e.import_log.append(0)
                 e.import_log[-1] += 1
             if h:
                 h(e)
             else:
-                e.set_reg(dt.GPR[0], 0)     # comme le « li r3,0 » du code d'import, que pefemu saute après un gestionnaire
+                e.set_reg(dt.GPR[0], 0)     # comme le « li r3,0 » du code d'import, que pefemu saute après un gestionnaire | EN: like the "li r3,0" of the import code, which pefemu skips after a handler
         emu.handlers[code] = logged
 
 
 def _logged_arg(e, x):
     """Argument d'un appel journalisé. Adresse de pile : « PILE » (cadres de tailles différentes). Adresse d'une
     constante (section de code de l'original ou image recompilée, en lecture seule) : son texte jusqu'au zéro, car
-    une chaîne littérale du C n'est pas à l'adresse de celle du jeu (format de sprintf, message de débogage…)."""
+    une chaîne littérale du C n'est pas à l'adresse de celle du jeu (format de sprintf, message de débogage…).
+
+    EN: Argument of a logged call. Stack address: "PILE" (frames of different sizes). Address of a constant
+    (original's code section or rewritten image, read-only): its text up to the zero, since a C string
+    literal is not at the address of the game's one (sprintf format, debug message…)."""
     if not isinstance(x, int):
         return x
     if dt.is_stack_addr(x):
@@ -188,7 +225,8 @@ def _logged_arg(e, x):
 
 
 def new_tv(emu, code):
-    """Vecteur de transition créé pour le banc (fonction dont l'original n'a pas de vecteur)."""
+    """Vecteur de transition créé pour le banc (fonction dont l'original n'a pas de vecteur).
+    EN: Transition vector created for the test bench (function whose original has no vector)."""
     from unicorn import UC_PROT_READ, UC_PROT_EXEC
     a = emu.new_stub(lambda e: None)
     emu.mu.mem_protect(pefemu.STUB, 0x100000, UC_PROT_READ | UC_PROT_EXEC | 2)
@@ -201,6 +239,7 @@ def build(emu, idx_by_base):
     os.makedirs(dt.BUILD, exist_ok=True)
     globs = load_globals()
     # pointeurs de fonction : voir icall.py
+    # EN: function pointers: see icall.py
     asms = icall.compile_sources(dt)
     objs = icall.assemble(dt, asms, set(idx_by_base) - set(globs))
     emu.asms = asms
@@ -221,6 +260,7 @@ def build(emu, idx_by_base):
         imp = next((n for n in imports.import_names(sym) if n in emu.import_code), None)
         if imp is not None:
             # import du fragment : même code que l'original (gestionnaire Python s'il en a un), appel journalisé
+            # EN: fragment import: same code as the original (Python handler if it has one), call logged
             defsyms[sym] = emu.import_code[imp]
             continue
         if sym in PLATFORM:
@@ -238,7 +278,7 @@ def build(emu, idx_by_base):
         off, mangled = idx_by_base[sym]
         kinds = dt.arg_kinds(mangled)
         if kinds is None and "__F" not in mangled:
-            kinds = dt.c_param_kinds(sym)       # nom non décoré (« extern "C" ») : types du prototype C
+            kinds = dt.c_param_kinds(sym)       # nom non décoré (« extern "C" ») : types du prototype C | EN: undecorated name ("extern "C""): types from the C prototype
         try:
             if kinds is None:
                 raise ValueError(f"signature non gérée ({mangled})")
@@ -246,6 +286,7 @@ def build(emu, idx_by_base):
             called[sym] = off
         except ValueError as e:
             # raccord impossible : l'appel s'arrête sur « trap » (faute du seul code recompilé, visible au banc)
+            # EN: hookup impossible: the call stops on "trap" (fault of the rewritten code alone, visible on the bench)
             print(f"RACCORD IMPOSSIBLE vers {sym} : {e}")
             thunks.append(f".globl {sym}\n{sym}:\n  trap\n")
     if thunks:
@@ -267,6 +308,7 @@ def build(emu, idx_by_base):
     emu.recomp_image = open(binf, "rb").read()
     emu.write(EXTRA, emu.recomp_image)
     # code recompilé en lecture seule (il n'a pas de données propres : les globales sont celles de l'original)
+    # EN: rewritten code read-only (it has no data of its own: the globals are those of the original)
     from unicorn import UC_PROT_READ, UC_PROT_EXEC
     emu.mu.mem_protect(EXTRA, pefemu.EXTRA_SIZE, UC_PROT_READ | UC_PROT_EXEC)
     nm = subprocess.run([f"{dt.LLVM}/llvm-nm", "--defined-only", elf], capture_output=True, text=True, check=True)
@@ -276,7 +318,8 @@ def build(emu, idx_by_base):
 
 
 def function_globals(emu, off, size):
-    """Décalages (section de données) des globales lues par le TOC dans la fonction d'origine."""
+    """Décalages (section de données) des globales lues par le TOC dans la fonction d'origine.
+    EN: Offsets (data section) of the globals read through the TOC in the original function."""
     import re
     lst = dt_listing(emu)
     out = set()
@@ -291,10 +334,13 @@ def function_globals(emu, off, size):
             if r and r[0] == "data":
                 # table de sauts d'un switch, ou table de pointeurs de code : constante du programme, pas tirée
                 # au hasard (l'original sauterait n'importe où)
+                # EN: jump table of a switch, or table of code pointers: program constant, not drawn at random (the
+                # original
+                # would jump anywhere)
                 if emu.pef.relocs.get(r[1], ("",))[0] != "code":
                     out.add(r[1])
             elif r is None and ins[0].startswith(("lwz", "lhz", "lha", "lbz", "lfs", "stw", "sth", "stb", "stfs")):
-                out.add(slot)            # variable rangée dans la zone du TOC elle-même (pas de relocation)
+                out.add(slot)            # variable rangée dans la zone du TOC elle-même (pas de relocation) | EN: variable stored in the TOC area itself (no relocation)
     return out
 
 
@@ -313,7 +359,8 @@ _DIRTY = set()
 
 
 def track_writes(emu):
-    """Pages de la section de données écrites depuis la dernière restauration (crochet d'écriture)."""
+    """Pages de la section de données écrites depuis la dernière restauration (crochet d'écriture).
+    EN: Pages of the data section written since the last restore (write hook)."""
     from unicorn import UC_HOOK_MEM_WRITE
 
     def hook(mu, access, addr, size, value, user):
@@ -322,6 +369,7 @@ def track_writes(emu):
             _DIRTY.add((addr + size - 1 - DATA) >> 12)
     emu.mu.hook_add(UC_HOOK_MEM_WRITE, hook, begin=DATA, end=DATA + len(emu.pef.data) - 1)
     # écritures faites par les gestionnaires Python (memmove, memset…) : elles ne passent pas par le crochet
+    # EN: writes made by the Python handlers (memmove, memset…): they do not go through the hook
     raw_write = emu.write
 
     def write(addr, b):
@@ -333,7 +381,8 @@ def track_writes(emu):
 
 
 def restore_dirty(emu, pristine):
-    """Remet la section de données dans son état d'origine, page modifiée par page modifiée."""
+    """Remet la section de données dans son état d'origine, page modifiée par page modifiée.
+    EN: Puts the data section back in its original state, modified page by modified page."""
     for pg in list(_DIRTY):
         a = pg << 12
         emu.mu.mem_write(DATA + a, pristine[a:a + 4096])
@@ -347,7 +396,12 @@ def keep_code_words(g, b, c):
     """Dans une zone tirée au hasard, rétablit les mots relogés vers le code (tables de sauts des switch, pointeurs
     de fonction, tables de méthodes) : ce sont des constantes du programme. Tirés au hasard, ils font sauter
     l'original n'importe où et les cas du switch ne sont jamais comparés (les fenêtres de 64 octets autour des
-    globales voisines recouvrent souvent une table)."""
+    globales voisines recouvrent souvent une table).
+
+    EN: In an area drawn at random, restores the words relocated to the code (switch jump tables, function
+    pointers, method tables): they are program constants. Drawn at random, they make the original jump
+    anywhere and the switch cases are never compared (the 64-byte windows around neighboring globals often
+    overlap a table)."""
     words = c["code_words"]
     lo, hi = g, g + len(b)
     i = bisect.bisect_left(words, lo)
@@ -364,7 +418,8 @@ def keep_code_words(g, b, c):
 
 
 def function_instructions(emu, off, size):
-    """Instructions de la fonction d'origine : jusqu'à la table de traçage (premier mot nul) ou à la fin."""
+    """Instructions de la fonction d'origine : jusqu'à la table de traçage (premier mot nul) ou à la fin.
+    EN: Instructions of the original function: up to the traceback table (first null word) or to the end."""
     words = emu.read(pefemu.CODE + off, size) if size else b""
     for i in range(0, len(words) - 3, 4):
         if words[i:i + 4] == b"\0\0\0\0":
@@ -373,13 +428,15 @@ def function_instructions(emu, off, size):
 
 
 def test_one(job):
-    """Teste une copie d'origine (off) de la fonction recompilée cname. -> (décalage, résultat, ligne à afficher)"""
+    """Teste une copie d'origine (off) de la fonction recompilée cname. -> (décalage, résultat, ligne à afficher)
+    EN: Tests one original copy (off) of the rewritten function cname. -> (offset, result, line to print)"""
     import time
     c = _CTX
     emu, o, syms, regions_of = c["emu"], c["o"], c["syms"], c["regions_of"]
     fname, cname, off, mangled, kinds, ret = job
     t0 = time.time()
     # repère de la fonction en cours (BUILD/en_cours/<pid>) : on voit ce qui tourne longtemps
+    # EN: marker of the current function (BUILD/en_cours/<pid>): one can see what runs for a long time
     mark = os.path.join(dt.BUILD, "en_cours", str(os.getpid()))
     os.makedirs(os.path.dirname(mark), exist_ok=True)
     open(mark, "w").write(f"{cname} @ {off:#x} depuis {time.strftime('%H:%M:%S')}\n")
@@ -398,13 +455,16 @@ def _test_one(c, emu, o, syms, regions_of, fname, cname, off, mangled, kinds, re
     regions = regions_of(off)
     rng = random.Random(f"{o.seed}:{off}")
     fails, nans, faults, orig_faults, first = 0, 0, 0, 0, None
-    limits, t_limit = 0, 0.0          # exécutions arrêtées par la limite d'instructions, et leur durée
+    limits, t_limit = 0, 0.0          # exécutions arrêtées par la limite d'instructions, et leur durée | EN: executions stopped by the instruction limit, and their duration
     useful, k = 0, -1
     # on tire jusqu'à n cas où l'original s'exécute sans faute (au plus 20 n tirages) : les fonctions
     # qui suivent plusieurs pointeurs aléatoires tombent sinon presque toujours sur une faute
+    # EN: draw until there are up to n cases where the original runs without a fault (at most 20 n draws):
+    # functions that follow several random pointers otherwise almost always hit a fault
     mem_error = False
     stop = None
     # --cov : instructions de l'original exécutées sur les tirages menés à terme sans faute (couverture)
+    # EN: --cov: instructions of the original executed over the draws completed without a fault (coverage)
     cov_all, cov_run, cov_hook = set(), set(), None
     if o.cov:
         n_instr = function_instructions(emu, off, c["sizes"].get(off, 0))
@@ -416,13 +476,13 @@ def _test_one(c, emu, o, syms, regions_of, fname, cname, off, mangled, kinds, re
     while useful < o.n and k < 20 * o.n:
         k += 1
         if k == LOOP_PROBE and useful == 0 and limits >= LOOP_PROBE:
-            stop = "boucle"                   # l'original boucle sur tous les premiers tirages : inutile d'insister
+            stop = "boucle"                   # l'original boucle sur tous les premiers tirages : inutile d'insister | EN: the original loops on all the first draws: no point insisting
             break
         if time.time() - t0 > FUNCTION_BUDGET:
             stop = "budget"
             break
         if k % 16 == 0 and resource.getrusage(resource.RUSAGE_SELF).ru_maxrss > MEMORY_LIMIT:
-            mem_error = True                  # garde-fou : un cas imprévu ne doit pas remplir la mémoire d'échange
+            mem_error = True                  # garde-fou : un cas imprévu ne doit pas remplir la mémoire d'échange | EN: safeguard: an unforeseen case must not fill the swap space
             break
         zone, vals = dt.make_case(rng, kinds)
         gvals = [(g, keep_code_words(g, dt.rand_bytes(rng, sz), c)) for g, sz in regions]
@@ -444,7 +504,7 @@ def _test_one(c, emu, o, syms, regions_of, fname, cname, off, mangled, kinds, re
                 limits += 1
                 t_limit += time.time() - t1
             if cfm and r[3] is not None:
-                break           # faute ou limite dans l'original : tirage indécidable, la recompilée n'est pas jouée
+                break           # faute ou limite dans l'original : tirage indécidable, la recompilée n'est pas jouée | EN: fault or limit in the original: undecidable draw, the rewritten one is not run
         if len(outs) == 1:
             faults += 1
             if "limite" not in outs[0][3]:
@@ -471,6 +531,7 @@ def _test_one(c, emu, o, syms, regions_of, fname, cname, off, mangled, kinds, re
         line = f"ÉCHEC {tag} : {fails}/{o.n} ; cas {k1} {vals} : {d}"
     elif useful == 0:
         # aucun cas où l'original s'exécute sans faute : rien n'a été comparé
+        # EN: no case where the original runs without a fault: nothing was compared
         why = {"boucle": f"l'original boucle sur les {LOOP_PROBE} premiers tirages",
                "budget": f"budget de {FUNCTION_BUDGET} s épuisé"}.get(stop, "état global à fournir")
         line = f"NON VÉRIFIÉE {tag} : aucun cas sans faute sur {k + 1} tirés ({why})"
@@ -482,7 +543,7 @@ def _test_one(c, emu, o, syms, regions_of, fname, cname, off, mangled, kinds, re
                limits=limits, secs_limits=round(t_limit, 2), secs=round(time.time() - t0, 2),
                n=o.n, stop=stop)
     if o.cov:
-        res["cov"] = round(len(cov_all) / max(1, n_instr), 3)    # budget ou boucle : ne pas rejouer à chaque passage pour la même raison
+        res["cov"] = round(len(cov_all) / max(1, n_instr), 3)    # budget ou boucle : ne pas rejouer à chaque passage pour la même raison | EN: budget or loop: do not replay on every run for the same reason
     return off, res, line
 
 
@@ -532,6 +593,7 @@ def main():
 
     def regions_of(off):
         # globales tirées au hasard : celles que lit la fonction d'origine (taille du registre si connue)
+        # EN: globals drawn at random: those read by the original function (registry size if known)
         return sorted({(g, max(GLOBAL_WINDOW, sizes_by_off.get(g, 0)) if sizes_by_off.get(g, 0) <= 4096
                         else GLOBAL_WINDOW) for g in function_globals(emu, off, sizes[off])})
 
@@ -566,6 +628,7 @@ def main():
                 continue
             ret = dt.result_kind(mangled, off, fname, cname)
             # le nombre de cas n'entre pas dans la clé : un résultat obtenu avec au moins o.n cas est repris
+            # EN: the number of cases is not part of the key: a result obtained with at least o.n cases is reused
             k = benchcache.key(version, o.seed, off, mangled, kinds, ret, regions_of(off), fpk)
             e = cache.get(k)
             if e is not None and e["result"].get("n", 0) >= o.n and (not o.cov or "cov" in e["result"]):
@@ -574,7 +637,7 @@ def main():
                 keys[off] = k
                 jobs.append((fname, cname, off, mangled, kinds, ret))
 
-    dt.word_pool()                  # générée avant le fork : partagée par les processus de test
+    dt.word_pool()                  # générée avant le fork : partagée par les processus de test | EN: generated before the fork: shared by the test processes
     _CTX.update(emu=emu, o=o, syms=syms, sizes=sizes, regions_of=regions_of, pristine=emu.read(DATA, len(emu.pef.data)),
                 code_words=sorted(a for a, (k, _) in emu.pef.relocs.items() if k == "code"))
     track_writes(emu)
@@ -597,6 +660,7 @@ def main():
     for off, res, line in cached:
         record(off, res, line, True)
     # les plus longues d'abord (durée du dernier passage connu, sinon taille de l'original) : meilleur équilibrage
+    # EN: longest first (duration of the last known run, else size of the original): better balancing
     prev = {}
     for e in cache.entries.values():
         prev[e["result"].get("name")] = max(prev.get(e["result"].get("name"), 0), e["result"].get("secs", 0))
@@ -607,6 +671,7 @@ def main():
     else:
         ctx = multiprocessing.get_context("fork")
         # un processus neuf par fonction (fork, peu coûteux) : le pic de mémoire mesuré est celui de la fonction
+        # EN: a new process per function (fork, cheap): the measured memory peak is that of the function
         with ctx.Pool(o.j, maxtasksperchild=1) as pool:
             for r in pool.imap_unordered(test_one, jobs, chunksize=1):
                 record(*r, False)
@@ -615,7 +680,7 @@ def main():
           f"{', '.join(sorted(called)) or 'aucun'}")
     print(f"durée : {time.time() - t_start:.0f} s ({len(jobs)} testée(s), {len(cached)} du cache)")
     path = os.path.abspath(o.json) if o.json else os.path.join(dt.ROOT, "build/difftest.json")
-    if not os.path.exists(path) or os.path.isfile(path):     # --json /dev/null : rien à écrire
+    if not os.path.exists(path) or os.path.isfile(path):     # --json /dev/null : rien à écrire | EN: --json /dev/null: nothing to write
         try:
             old = json.load(open(path)) if os.path.exists(path) and os.path.getsize(path) else {}
         except ValueError:

@@ -2,10 +2,15 @@
 """Graphe d'appels du fragment Mac : appels directs (bl/b), adresses de fonctions prises par le TOC
 (lwz rX,d(r2) -> vecteur de transition), tables de pointeurs de fonctions dans les données (entrées situées
 entre une adresse chargée par le TOC et la suivante). Les fonctions des tables de l'IA ne reçoivent pas d'arêtes
-par pointeur (elles sont des déclencheurs). Écrit graph.pkl."""
+par pointeur (elles sont des déclencheurs). Écrit graph.pkl.
+
+EN: Call graph of the Mac fragment: direct calls (bl/b), function addresses taken through the TOC
+(lwz rX,d(r2) -> transition vector), function pointer tables in the data (entries located between an address
+loaded through the TOC and the next). The functions of the AI tables receive no pointer edges (they are
+triggers). Writes graph.pkl."""
 import bisect, json, os, pickle, re, sys
 from collections import defaultdict
-ROOT = '/Volumes/Crucial_X8/decomp/rayman3/recomp'
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))
 sys.path.insert(0, ROOT + '/tools')
 import ppcdis
 from pefreloc import Pef
@@ -29,10 +34,10 @@ tv = {a: v for a, (k, v) in R.items() if k == 'code' and R.get(a + 4) == ('data'
 
 # IA
 idmap = json.load(open(ROOT + '/build/ai_idmap.json'))
-ai_ids = defaultdict(set)      # fonction -> {"kind:id"}
+ai_ids = defaultdict(set)      # fonction -> {"kind:id"} | EN: function -> {"kind:id"}
 for kind, ids in idmap.items():
     if kind == 'metaaction':
-        continue                      # table de l'idmap fausse (pas de 20 octets) : relue ci-dessous
+        continue                      # table de l'idmap fausse (pas de 20 octets) : relue ci-dessous | EN: idmap table wrong (step of 20 bytes): reread below
     for i, off in ids.items():
         o = owner(off)
         ai_ids[o].add(f'{kind}:{i}')
@@ -57,7 +62,7 @@ for kind, base, stride, n, subs in EXTRA:
 ai_funcs = set(ai_ids)
 
 direct = defaultdict(set)
-tocload = defaultdict(set)        # f -> adresses de données chargées par le TOC
+tocload = defaultdict(set)        # f -> adresses de données chargées par le TOC | EN: f -> data addresses loaded through the TOC
 toc_targets = set()
 for f in starts:
     for ins in ppcdis.insns(p, lst, f, size[f]):
@@ -74,9 +79,9 @@ for f in starts:
                 toc_targets.add(r[1])
 tt_sorted = sorted(toc_targets | set(tv))
 
-fptr = defaultdict(set)      # f -> fonctions dont f prend l'adresse (vecteur direct)
-table = defaultdict(set)     # f -> fonctions rangées dans une table chargée par f
-table_of = {}                # (adresse de table) -> fonctions
+fptr = defaultdict(set)      # f -> fonctions dont f prend l'adresse (vecteur direct) | EN: f -> functions whose address f takes (direct vector)
+table = defaultdict(set)     # f -> fonctions rangées dans une table chargée par f | EN: f -> functions stored in a table loaded by f
+table_of = {}                # (adresse de table) -> fonctions | EN: (table address) -> functions
 tvptr_slots = sorted(a for a, (k, v) in R.items() if k == 'data' and v in tv and v != 0x8000)
 
 
@@ -107,6 +112,7 @@ for f, addrs in tocload.items():
                     table[f].add(t)
 
 # racines : vecteurs principal/initialisation, exports ; vecteurs jamais pris par code ni table
+# EN: roots: main/init vectors, exports; vectors never taken by code nor table
 roots = set()
 for v in (p.main_tv, p.init_tv):
     if v is not None and v in tv:
@@ -116,6 +122,7 @@ for d in (fptr, table):
     for s in d.values():
         taken |= s
 # vecteurs pointés par des données non attribuées à un chargeur TOC : racines « données »
+# EN: vectors pointed to by data not attributed to a TOC load: "data" roots
 covered = set()
 for base, fs in table_of.items():
     covered |= fs

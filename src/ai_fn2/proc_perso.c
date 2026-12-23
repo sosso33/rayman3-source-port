@@ -1,21 +1,29 @@
 /*
  * proc_perso.c — procédures de l'IA sur un personnage : changement d'action, orientation, éclairage interne,
  * sous-routines, vitesse discrète, ombres, contour, sous-animations, cinémascope.
+ * EN: proc_perso.c — AI procedures on a character: action change, orientation, internal lighting, subroutines,
+ * discrete speed, shadows, outline, sub-animations, cinemascope.
  */
 #include "ai_fn2.h"
 
-#define AI_C_uwErmProcedureNotFound 39        /* erreur de l'IA : identifiant de procédure inattendu (supposé) */
-#define AI_C_ucProcedureReturnStateRefused 2  /* changement d'état refusé (supposé) */
+#define AI_C_uwErmProcedureNotFound 39        /* erreur de l'IA : identifiant de procédure inattendu (supposé)
+                                               * EN: AI error: unexpected procedure identifier (assumed) */
+#define AI_C_ucProcedureReturnStateRefused 2  /* changement d'état refusé (supposé)
+                                               * EN: state change refused (assumed) */
 
-#define AI_C_eProcChangeActionWithTransition 78 /* 78 : transition demandée (supposé) */
-#define AI_C_eProcChangeActionWithParam 80    /* 80 : un argument octet de plus */
-#define AI_C_eProcChangeActionFrameFirst 81   /* 81..84 : un entier de plus */
-#define AI_C_eProcChangeActionFrameReal 85    /* 85..88 : un entier et un réel de plus */
-#define AI_C_eProcChangeAction867 867         /* un entier, mode 1 */
-#define AI_C_eProcChangeAction868 868         /* un entier, mode 2 */
-#define AI_C_eProcChangeAction869 869         /* un entier, drapeau AI_g_bChangeActionFlag pendant l'appel */
-#define AI_C_eProcTurnToPoint 147             /* vers un point exprimé dans le repère d'un acteur */
-#define AI_C_eProcTurnToPerso 148             /* vers un acteur */
+#define AI_C_eProcChangeActionWithTransition 78 /* 78 : transition demandée (supposé)
+                                                 * EN: 78: transition requested (assumed) */
+#define AI_C_eProcChangeActionWithParam 80    /* 80 : un argument octet de plus | EN: 80: one more byte argument */
+#define AI_C_eProcChangeActionFrameFirst 81   /* 81..84 : un entier de plus | EN: 81..84: one more integer */
+#define AI_C_eProcChangeActionFrameReal 85    /* 85..88 : un entier et un réel de plus
+                                               * EN: 85..88: one more integer and one more float */
+#define AI_C_eProcChangeAction867 867         /* un entier, mode 1 | EN: one integer, mode 1 */
+#define AI_C_eProcChangeAction868 868         /* un entier, mode 2 | EN: one integer, mode 2 */
+#define AI_C_eProcChangeAction869 869         /* un entier, drapeau AI_g_bChangeActionFlag pendant l'appel
+                                               * EN: one integer, flag AI_g_bChangeActionFlag during the call */
+#define AI_C_eProcTurnToPoint 147             /* vers un point exprimé dans le repère d'un acteur
+                                               * EN: toward a point expressed in an actor's frame */
+#define AI_C_eProcTurnToPerso 148             /* vers un acteur | EN: toward an actor */
 #define AI_C_eProcToggleCinemascopeOn 565
 #define AI_C_eProcToggleCinemascopeOff 566
 #define AI_C_eProcSetCinemascopeRatio 567
@@ -36,10 +44,13 @@
 #define AI_C_eProcSubAnimCustomBit 555
 #define AI_C_eProcSubAnimStopAtEnd 556
 
-#define AI_C_ulDsgVarTypeComport 10           /* variable de type comportement / macro (supposé) */
-#define AI_C_ulDrawMaskDynShadow 0x200u       /* bit de lDrawModeMask : ombre dynamique (supposé) */
+#define AI_C_ulDsgVarTypeComport 10           /* variable de type comportement / macro (supposé)
+                                               * EN: variable of behavior / macro type (assumed) */
+#define AI_C_ulDrawMaskDynShadow 0x200u       /* bit de lDrawModeMask : ombre dynamique (supposé)
+                                               * EN: bit of lDrawModeMask: dynamic shadow (assumed) */
 
-/* Changement de mécanique après un changement d'état réussi : carte d'identité de l'état, si elle diffère */
+/* Changement de mécanique après un changement d'état réussi : carte d'identité de l'état, si elle diffère
+ * EN: Change of mechanics after a successful state change: identity card of the state, if it differs */
 static void fn_vUpdateMechanicsIdCard(HIE_tdstSuperObject *hPerso, tdstState *p_stState)
 {
     void *p_stDynam = M_hEngineObject(hPerso)->h_Dynam;
@@ -52,11 +63,13 @@ static void fn_vUpdateMechanicsIdCard(HIE_tdstSuperObject *hPerso, tdstState *p_
     if (p_stDynamics == NULL)
         return;
     p_stIdCard = fn_hGetStateMechanicsIdCard(p_stState);
-    if (p_stIdCard != p_stDynamics->m_pCurrentIdCard)   /* +0x04 : carte d'identité courante */
+    if (p_stIdCard != p_stDynamics->m_pCurrentIdCard)   /* +0x04 : carte d'identité courante
+                                                         * EN: +0x04: current identity card */
         DNM_fn_vChangeIdCard(p_stDynamics, p_stIdCard);
 }
 
-/* 0x53530 — passe à un état choisi au hasard parmi ceux de l'action ; échec : la procédure le signale */
+/* 0x53530 — passe à un état choisi au hasard parmi ceux de l'action ; échec : la procédure le signale
+ * EN: switches to a state chosen at random among those of the action; failure: the procedure signals it */
 tdstNodeInterpret *fn_p_stChangeActionRandomProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -71,7 +84,8 @@ tdstNodeInterpret *fn_p_stChangeActionRandomProcedure(HIE_tdstSuperObject *hSO, 
     return p_stNode;
 }
 
-/* 0x53640 — change l'état (action) du personnage de l'ultra-opérateur, avec arguments selon la variante */
+/* 0x53640 — change l'état (action) du personnage de l'ultra-opérateur, avec arguments selon la variante
+ * EN: changes the state (action) of the ultra-operator's character, with arguments according to the variant */
 tdstNodeInterpret *fn_p_stChangeActionProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -120,7 +134,8 @@ tdstNodeInterpret *fn_p_stChangeActionProcedure(HIE_tdstSuperObject *hSO, tdstNo
     return p_stNode;
 }
 
-/* 0x538a0 — tourne le personnage vers un acteur (148) ou vers un point du repère d'un acteur (147) */
+/* 0x538a0 — tourne le personnage vers un acteur (148) ou vers un point du repère d'un acteur (147)
+ * EN: turns the character toward an actor (148) or toward a point of an actor's frame (147) */
 tdstNodeInterpret *fn_p_stTurnPersoProcedure(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -168,7 +183,8 @@ tdstNodeInterpret *fn_p_stTurnPersoProcedure(HIE_tdstSuperObject *hSO, tdstNodeI
     return p_stNode;
 }
 
-/* 0x55060 — rapport du cinémascope (567) ; l'erreur « procédure inattendue » est toujours signalée */
+/* 0x55060 — rapport du cinémascope (567) ; l'erreur « procédure inattendue » est toujours signalée
+ * EN: cinemascope ratio (567); the "unexpected procedure" error is always reported */
 tdstNodeInterpret *fn_p_stSetCinemascopeRatio(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -181,7 +197,7 @@ tdstNodeInterpret *fn_p_stSetCinemascopeRatio(HIE_tdstSuperObject *hSO, tdstNode
     return p_stNode;
 }
 
-/* 0x55120 — cinémascope actif (565) ou non (566) */
+/* 0x55120 — cinémascope actif (565) ou non (566) | EN: cinemascope active (565) or not (566) */
 tdstNodeInterpret *fn_p_stToggleCinemascope(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     (void)hSO;
@@ -199,7 +215,8 @@ tdstNodeInterpret *fn_p_stToggleCinemascope(HIE_tdstSuperObject *hSO, tdstNodeIn
     return p_stNode;
 }
 
-/* Copie d'un vecteur composante par composante (lfs / stfs) */
+/* Copie d'un vecteur composante par composante (lfs / stfs)
+ * EN: Component-by-component copy of a vector (lfs / stfs) */
 static void fn_vCopyVector(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc)
 {
     p_stDst->xX = p_stSrc->xX;
@@ -208,7 +225,9 @@ static void fn_vCopyVector(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc)
 }
 
 /* 0x551f0 — éclairage interne du personnage : état (563) ou couleurs ambiante, direction et couleur de la
- * lumière parallèle (564) */
+ * lumière parallèle (564)
+ * EN: internal lighting of the character: state (563) or ambient colors, direction and color of the parallel
+ * light (564) */
 tdstNodeInterpret *fn_p_stCode4InternalLights(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -236,7 +255,9 @@ tdstNodeInterpret *fn_p_stCode4InternalLights(HIE_tdstSuperObject *hSO, tdstNode
 }
 
 /* 0x553a0 — appelle la macro rangée dans une variable du concepteur de type comportement, si elle fait
- * partie des macros du modèle ; sinon saute la référence */
+ * partie des macros du modèle ; sinon saute la référence
+ * EN: calls the macro stored in a designer variable of behavior type, if it is one of the model's macros;
+ * otherwise skips the reference */
 tdstNodeInterpret *fn_p_stCallSubRoutine(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -251,7 +272,8 @@ tdstNodeInterpret *fn_p_stCallSubRoutine(HIE_tdstSuperObject *hSO, tdstNodeInter
 
     if (ucType != AI_C_ucNodeTypeDsgVarRef)
         return p_stNode + 1;
-    /* (la forme « perso.variable », type 2, est prévue par le code mais exclue par le test précédent) */
+    /* (la forme « perso.variable », type 2, est prévue par le code mais exclue par le test précédent)
+     * EN: (the "perso.variable" form, type 2, is provided for by the code but excluded by the preceding test) */
     hPerso = hSO;
     p_stMind = M_hEngineObject(hPerso)->h_Brain->p_stMind;
     p_stInfo = AI_fn_p_stGetDsgVarInfo(p_stMind->p_stDsgMem, p_stNode->lParam);
@@ -269,7 +291,7 @@ tdstNodeInterpret *fn_p_stCallSubRoutine(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode + 2;
 }
 
-/* 0x55540 — vitesse discrète (458) */
+/* 0x55540 — vitesse discrète (458) | EN: discrete speed (458) */
 tdstNodeInterpret *fn_p_stSetDiscreetSpeed(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -285,7 +307,8 @@ tdstNodeInterpret *fn_p_stSetDiscreetSpeed(HIE_tdstSuperObject *hSO, tdstNodeInt
     return p_stNode;
 }
 
-/* 0x55640 — langue (version PS2) : argument évalué, sans effet */
+/* 0x55640 — langue (version PS2) : argument évalué, sans effet
+ * EN: language (PS2 version): argument evaluated, no effect */
 tdstNodeInterpret *fn_p_stPS2SetLanguageProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -296,7 +319,8 @@ tdstNodeInterpret *fn_p_stPS2SetLanguageProc(HIE_tdstSuperObject *hSO, tdstNodeI
     return p_stNode;
 }
 
-/* 0x556f0 — ombre : niveau de récursion (557, au moins 1), fermeture (558), ombre dynamique (559) */
+/* 0x556f0 — ombre : niveau de récursion (557, au moins 1), fermeture (558), ombre dynamique (559)
+ * EN: shadow: recursion level (557, at least 1), closing (558), dynamic shadow (559) */
 tdstNodeInterpret *fn_p_stSHWSetDynShadow(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -330,7 +354,9 @@ tdstNodeInterpret *fn_p_stSHWSetDynShadow(HIE_tdstSuperObject *hSO, tdstNodeInte
 }
 
 /* 0x55890 — contour d'un personnage (465 : ultra-opérateur ; 466 : super-objet en argument) : mode, puis
- * couleur rouge, vert, bleu */
+ * couleur rouge, vert, bleu
+ * EN: outline of a character (465: ultra-operator; 466: superobject as argument): mode, then red, green, blue
+ * color */
 tdstNodeInterpret *fn_p_stSetOutlineMode(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -359,7 +385,7 @@ tdstNodeInterpret *fn_p_stSetOutlineMode(HIE_tdstSuperObject *hSO, tdstNodeInter
     return p_stNode;
 }
 
-/* 0x55a10 — exclut un acteur des recherches (supposé) */
+/* 0x55a10 — exclut un acteur des recherches (supposé) | EN: excludes an actor from searches (assumed) */
 tdstNodeInterpret *fn_p_stSetCharacterMaskedForResearch(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};
@@ -369,7 +395,8 @@ tdstNodeInterpret *fn_p_stSetCharacterMaskedForResearch(HIE_tdstSuperObject *hSO
     return p_stNode;
 }
 
-/* 0x55dc0 — sous-animations du personnage (premier argument : numéro de la sous-animation) */
+/* 0x55dc0 — sous-animations du personnage (premier argument : numéro de la sous-animation)
+ * EN: sub-animations of the character (first argument: sub-animation number) */
 tdstNodeInterpret *fn_p_stSubAnimProc(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode)
 {
     tdstGetSetParam stParam = {{0}, 0};

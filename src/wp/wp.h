@@ -1,6 +1,8 @@
 /*
  * wp.h — modules WP (points de passage), WPG (graphes de points de passage) et WPARCLST (listes d'arcs).
  * Types (points de passage, graphes, arcs) : wp_types.h.
+ * EN: wp.h — WP (waypoints), WPG (waypoint graphs) and WPARCLST (arc lists) modules.
+ * Types (waypoints, graphs, arcs): wp_types.h.
  */
 #ifndef R3_WP_H
 #define R3_WP_H
@@ -35,7 +37,7 @@ WP_tdstWayPoint *WPG_fn_hGetWaypointOfGraph(WP_tdstGraph *hGraph, ubiS32 iIndex,
 ubiS32 WPG_fn_lNumberOfWaypointOfGraph(WP_tdstGraph *hGraph);
 void WPG_fn_vReinitGraph(WP_tdstGraph *hGraph);
 
-/* ---- WPG (vague 2) ---- */
+/* ---- WPG (vague 2) ---- | EN: ---- WPG (wave 2) ---- */
 
 
 
@@ -59,7 +61,8 @@ void WPG_fn_vDestroy(WP_tdstGraph *hGraph);
 void WPG_fn_vClearAllocMode(void);
 void WPG_fn_vSetAllocMode(void);
 
-/* ---- Fonctions d'autres modules (ou de WP) pas encore recompilées ---- */
+/* ---- Fonctions d'autres modules (ou de WP) pas encore recompilées ----
+ * EN: ---- Functions of other modules (or of WP) not yet rewritten ---- */
 WP_tdstGraph *WPG_fn_lBuildOrderedPath(WP_tdstGraph *hGraph, WP_tdstWayPoint *hWP, ubiS32 bCircular, ubiS32 bRandom);
 WP_tdstGraph *WPG_fn_lShortestPath(WP_tdstGraph *hGraph, WP_tdstWayPoint *hFrom, WP_tdstWayPoint *hTo,
                                    ubiU32 ulCapabilities);

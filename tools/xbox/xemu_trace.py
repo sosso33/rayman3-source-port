@@ -6,6 +6,14 @@
 
 Active nv2a_pgraph_method et nv2a_pgraph_surface_target / render_to_texture pendant SECONDES (0,15 par défaut,
 environ une image et demie), écrit dans FICHIER, puis les coupe. Le jeu continue.
+
+EN: xemu_trace.py — record of the graphics commands of a game running in xemu, through its QEMU monitor
+(launch xemu with -monitor tcp:127.0.0.1:PORT,server,nowait).
+
+    xemu_trace.py FILE [SECONDS] [PORT]
+
+Enables nv2a_pgraph_method and nv2a_pgraph_surface_target / render_to_texture for SECONDS (0.15 by default,
+about a frame and a half), writes to FILE, then turns them off. The game keeps running.
 """
 import socket
 import sys

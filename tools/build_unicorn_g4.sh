@@ -1,6 +1,8 @@
 #!/bin/sh
 # Construit build/unicorn-g4/libunicorn.2.dylib : l'Unicorn de rosetta-ppc (correctifs de fidélité au PPC 7447A :
 # FPU, AltiVec, XER…), en bibliothèque partagée pour le module Python. Seule la cible PowerPC 32 bits est liée.
+# EN: Builds build/unicorn-g4/libunicorn.2.dylib: the Unicorn of rosetta-ppc (fidelity fixes for the PPC 7447A:
+# FPU, AltiVec, XER…), as a shared library for the Python module. Only the 32-bit PowerPC target is linked.
 set -e
 U=/Volumes/r3env/rosetta-ppc/build/third_party/unicorn
 D="$(cd "$(dirname "$0")/.." && pwd)/build/unicorn-g4"

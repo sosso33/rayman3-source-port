@@ -5,6 +5,14 @@
  * et comportement en cours en décalages de zone (Z:0x…, à nommer avec build/hd/noms_<zone>.json).
  * R3_OBJ_HIDE=nom1,nom2 : n'affiche plus les persos dont le nom personnel (modèle pour un « always ») commence par l un de ces préfixes
  * (masque d'affichage mis à 0 à chaque image ; pour identifier un objet à l'écran).
+ *
+ * EN: port/glue/r3_objdiag.c — debugging: list of the characters and superobjects of the dynamic world
+ * (R3_OBJ_DUMP=1), written at each captured frame (R3_RENDER_CAPTURE, port/glue/d3d8.c). One line per
+ * superobject: depth, type, names (instance, model, family), global position, flags, display mask, current state
+ * and current behavior as zone offsets (Z:0x…, to be named with build/hd/noms_<zone>.json).
+ * R3_OBJ_HIDE=name1,name2: no longer displays the characters whose instance name (model for an "always") starts with
+ * one of these prefixes
+ * (display mask set to 0 at each frame; to identify an object on screen).
  */
 #include "../../src/platform/r3_base.h"
 #include "../../src/platform/r3_port.h"
@@ -17,7 +25,8 @@ char *getenv(const char *szName);
 
 extern HIE_tdstSuperObject *GAM_g_hDynamicWorld;
 extern HIE_tdstSuperObject *GAM_g_hInactiveDynamicWorld;
-void *R3OBJ_g_pvCurrentSO;   /* super-objet en cours d'affichage (mise au point, R3_DRAW_PROBE) */
+void *R3OBJ_g_pvCurrentSO;   /* super-objet en cours d'affichage (mise au point, R3_DRAW_PROBE)
+                              * EN: superobject being displayed (debugging, R3_DRAW_PROBE) */
 char *fn_szFindPersonalTypeNameOfPersonalType(ubiS32 lPersonalType);
 r3l_world *R3N_fn_pWorld(void);
 int R3D_bDebugProject(float x, float y, float z, float *p_fX, float *p_fY);
@@ -50,7 +59,8 @@ static const char *r3od_szName(r3od_tdstTypeList *p_stList, ubiS32 lIndex)
     return h != NULL && h->szName != NULL ? h->szName : "?";
 }
 
-/* Décalage de zone (fichier) d'une adresse native ; "-" si hors des zones */
+/* Décalage de zone (fichier) d'une adresse native ; "-" si hors des zones
+ * EN: Zone offset (file) of a native address; "-" if outside the zones */
 static const char *r3od_szOff(const void *p, char *sz)
 {
     r3l_world *w = R3N_fn_pWorld();
@@ -149,7 +159,7 @@ static void r3od_vDumpSO(HIE_tdstSuperObject *hSO, int iDepth, int bHide, const 
     }
 }
 
-/* Appelée à chaque image capturée */
+/* Appelée à chaque image capturée | EN: Called at each captured frame */
 void R3OBJ_vDump(ubiU32 ulFrame)
 {
     const char *s = getenv("R3_OBJ_DUMP");
@@ -163,7 +173,8 @@ void R3OBJ_vDump(ubiU32 ulFrame)
     }
 }
 
-/* Appelée à chaque image : masque des persos R3_OBJ_HIDE */
+/* Appelée à chaque image : masque des persos R3_OBJ_HIDE
+ * EN: Called at each frame: mask of the R3_OBJ_HIDE characters */
 static void r3od_vHide(HIE_tdstSuperObject *hSO, const char *szHide)
 {
     for (; hSO != NULL; hSO = hSO->hNextBrother) {
@@ -189,7 +200,8 @@ static void r3od_vHide(HIE_tdstSuperObject *hSO, const char *szHide)
 
 void R3OBJ_vEachFrame(void)
 {
-    static int bRead;                          /* R3_OBJ_HIDE lu une fois (appelé à chaque trame) */
+    static int bRead;                          /* R3_OBJ_HIDE lu une fois (appelé à chaque trame)
+                                                * EN: R3_OBJ_HIDE read once (called every frame) */
     static const char *s;
     if (!bRead) {
         s = getenv("R3_OBJ_HIDE");

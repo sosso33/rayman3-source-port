@@ -1,6 +1,8 @@
 /*
  * ino_ffb.c — module INO (lot systeme) : effets de retour de force (DirectInput du portage). Globales :
  * src/ino/globals.tsv.
+ * EN: ino_ffb.c — INO module (systeme batch): force-feedback effects (DirectInput of the port). Globals:
+ * src/ino/globals.tsv.
  */
 #include "ino.h"
 #include "../platform/r3_port.h"
@@ -13,7 +15,8 @@
 extern ubiU32 INO_g_a2_ulFFBAxes[2];
 extern ubiS32 INO_g_a2_lFFBDirection[2];
 
-/* Indice de la description du périphérique (INO_C_lMaxDevices si absent) */
+/* Indice de la description du périphérique (INO_C_lMaxDevices si absent)
+ * EN: Index of the device description (INO_C_lMaxDevices if absent) */
 static ubiS16 INO_fn_swFindDeviceDesc(stDevice *p_stDevice)
 {
     ubiS16 swIndex;
@@ -23,13 +26,14 @@ static ubiS16 INO_fn_swFindDeviceDesc(stDevice *p_stDevice)
     return swIndex;
 }
 
-/* Périphérique présent et doté du retour de force ? */
+/* Périphérique présent et doté du retour de force ? | EN: Device present and equipped with force feedback? */
 static ubiU8 INO_fn_bHasForceFeedback(stDevice *p_stDevice)
 {
     return p_stDevice != NULL && p_stDevice->p_stCaps->bForceFeedback != 0;
 }
 
-/* 0x130ed0 — libère les effets du périphérique arrivés à leur fin avant ulTime */
+/* 0x130ed0 — libère les effets du périphérique arrivés à leur fin avant ulTime
+ * EN: frees the device effects that reached their end before ulTime */
 void INO_fn_vForceFeedBackRunTime(ubiU32 ulTime, stDevice *p_stDevice)
 {
     INO_tdstFFBEffect *p_stEffect;
@@ -50,7 +54,9 @@ void INO_fn_vForceFeedBackRunTime(ubiU32 ulTime, stDevice *p_stDevice)
 }
 
 /* Envoie la commande ulCommand à chaque périphérique à retour de force, jusqu'au premier échec ; rend le code
- * du dernier envoi (0 : tous réussis) */
+ * du dernier envoi (0 : tous réussis)
+ * EN: Sends command ulCommand to each force-feedback device, until the first failure; returns the code of
+ * the last send (0: all succeeded) */
 static ubiS32 INO_fn_lSendCommandToAllDevices(ubiU32 ulCommand)
 {
     ubiS32 lResult = 0;
@@ -72,7 +78,8 @@ void INO_fn_vResumeAllFFBEffectForAllDevice(ubiU32 ulTime)
     INO_fn_lSendCommandToAllDevices(INO_C_ulDISFFC_CONTINUE);
 }
 
-/* 0x1310d0 — met en pause ; en cas d'échec, arrête plutôt les effets de tous les périphériques */
+/* 0x1310d0 — met en pause ; en cas d'échec, arrête plutôt les effets de tous les périphériques
+ * EN: pauses; on failure, stops the effects of all devices instead */
 void INO_fn_vPauseAllFFBEffectForAllDevice(ubiU32 ulTime)
 {
     ubiS8 scIndex, scEffect;
@@ -89,7 +96,7 @@ void INO_fn_vPauseAllFFBEffectForAllDevice(ubiU32 ulTime)
     }
 }
 
-/* 0x131550 — arrête et libère l'effet scEffect (0 à 2) */
+/* 0x131550 — arrête et libère l'effet scEffect (0 à 2) | EN: stops and frees effect scEffect (0 to 2) */
 void INO_fn_vStopFFBEffect(ubiU32 ulTime, stDevice *p_stDevice, ubiS8 scEffect)
 {
     INO_tdstFFBEffect *p_stEffect;
@@ -111,7 +118,8 @@ void INO_fn_vStopFFBEffect(ubiU32 ulTime, stDevice *p_stDevice, ubiS8 scEffect)
     p_stEffect->p_stEffect = NULL;
 }
 
-/* Effet précréé scEffect (0 à 19) du périphérique, NULL si absent */
+/* Effet précréé scEffect (0 à 19) du périphérique, NULL si absent
+ * EN: Precreated effect scEffect (0 to 19) of the device, NULL if absent */
 static INO_tdstDIEffectObject *INO_fn_p_stGetPreCreatedEffect(stDevice *p_stDevice, ubiS8 scEffect)
 {
     ubiS16 swIndex;
@@ -133,7 +141,7 @@ void INO_fn_vStopPreCreatedFFBEffect(ubiU32 ulTime, stDevice *p_stDevice, ubiS8 
         p_stEffect->p_stVtbl->p_fnStop(p_stEffect);
 }
 
-/* 0x131ce0 — lance l'effet une fois */
+/* 0x131ce0 — lance l'effet une fois | EN: starts the effect once */
 void INO_fn_vStartPreCreatedFFBEffect(ubiU32 ulTime, stDevice *p_stDevice, ubiS8 scEffect)
 {
     INO_tdstDIEffectObject *p_stEffect = INO_fn_p_stGetPreCreatedEffect(p_stDevice, scEffect);
@@ -142,7 +150,9 @@ void INO_fn_vStartPreCreatedFFBEffect(ubiU32 ulTime, stDevice *p_stDevice, ubiS8
         p_stEffect->p_stVtbl->p_fnStart(p_stEffect, 1, 1);
 }
 
-/* Libère l'effet précréé et remet sa description à l'état initial (force constante, deux axes, polaire) */
+/* Libère l'effet précréé et remet sa description à l'état initial (force constante, deux axes, polaire)
+ * EN: Frees the precreated effect and resets its description to the initial state (constant force, two axes,
+ * polar) */
 static void INO_fn_vResetPreCreatedEffect(INO_tdstFFBEffect *p_stEffect)
 {
     if (p_stEffect->p_stEffect != NULL)
@@ -203,10 +213,16 @@ void INO_fn_vDeletePreCreatedConstantFFBEffect(stDevice *p_stDevice, ubiS8 scEff
 
 /* ======================================================================================================
  * Vague 11 : création des effets de force constante, initialisation de DirectInput
+ * ======================================================================================================
+ * EN: ======================================================================================================
+ * Wave 11: creation of constant force effects, DirectInput initialization
  * ====================================================================================================== */
 
 /* Données importées du portage IndirectX, lues par leur entrée du TOC (le banc ne relie pas les données
- * importées) : une version native les remplacera par les GUID eux-mêmes */
+ * importées) : une version native les remplacera par les GUID eux-mêmes
+ * EN: Data imported from the IndirectX port, read through their TOC entry (the test bench does not link
+ * imported
+ * data): a native version will replace them with the GUIDs themselves */
 extern const void *INO_g_p_vIIDDirectInput8;
 extern const void *INO_g_p_vGUIDConstantForce;
 extern ubiU16 INO_g_uwNbDeviceDesc;
@@ -224,10 +240,13 @@ ubiS16 INO_fn_wInitAllDevices(void *hInstance, void *hWnd);
 #define INO_C_ulDirectInputVersion 0x800
 #define INO_C_ulDI8DevClassAll 0           /* DI8DEVCLASS_ALL */
 #define INO_C_ulDIEDFL_AllDevices 0        /* DIEDFL_ALLDEVICES */
-#define INO_C_uwErrCreate 2                /* DirectInput8Create a échoué (supposé) */
+#define INO_C_uwErrCreate 2                /* DirectInput8Create a échoué (supposé)
+                                            * EN: DirectInput8Create failed (assumed) */
 
 /* Conversion flottant -> entier non signé de la bibliothèque CodeWarrior (__cvt_fp2unsigned, sub_28FD20) :
- * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature (même code que AGO_fn_ulFloatToU32, src/ago) */
+ * négatif -> 0, >= 2^32 ou NaN -> 0xFFFFFFFF, sinon troncature (même code que AGO_fn_ulFloatToU32, src/ago)
+ * EN: Float -> unsigned integer conversion of the CodeWarrior library (__cvt_fp2unsigned, sub_28FD20):
+ * negative -> 0, >= 2^32 or NaN -> 0xFFFFFFFF, otherwise truncation (same code as AGO_fn_ulFloatToU32, src/ago) */
 static ubiU32 INO_fn_ulFloatToU32(double dValue)
 {
     if (dValue < 0.0)
@@ -239,7 +258,8 @@ static ubiU32 INO_fn_ulFloatToU32(double dValue)
     return (ubiU32)R3_FloatToS32(dValue - 2147483648.0) + 0x80000000u;
 }
 
-/* Niveau ramené dans [0, 1] (en double) ; une valeur de 2 ou plus perd d'abord 2 */
+/* Niveau ramené dans [0, 1] (en double) ; une valeur de 2 ou plus perd d'abord 2
+ * EN: Level brought into [0, 1] (in double); a value of 2 or more first loses 2 */
 static MTH_tdxReal INO_fn_xClampLevel(MTH_tdxReal xLevel)
 {
     double dLevel = xLevel < 2.0f ? (double)xLevel : (double)xLevel - 2.0;
@@ -253,7 +273,10 @@ static MTH_tdxReal INO_fn_xClampLevel(MTH_tdxReal xLevel)
 
 /* Paramètres de l'effet de force constante : niveau d'attaque xAttack, force xMagnitude, durée xDuration
  * (secondes, négative : sans fin), niveau de fin xFade, montée et descente (secondes) ; l'effet précédent de
- * l'emplacement est libéré, puis l'effet est créé. Rend le résultat de CreateEffect. */
+ * l'emplacement est libéré, puis l'effet est créé. Rend le résultat de CreateEffect.
+ * EN: Parameters of the constant force effect: attack level xAttack, force xMagnitude, duration xDuration
+ * (seconds, negative: endless), end level xFade, rise and fall (seconds); the previous effect of the
+ * slot is freed, then the effect is created. Returns the result of CreateEffect. */
 static ubiS32 INO_fn_lCreateConstantEffect(INO_tdstDeviceDesc *p_stDesc, INO_tdstFFBEffect *p_stEffect,
                                            MTH_tdxReal xAttack, MTH_tdxReal xMagnitude, MTH_tdxReal xDuration,
                                            MTH_tdxReal xFade, MTH_tdxReal xFadeIn, MTH_tdxReal xFadeOut)
@@ -287,7 +310,9 @@ static ubiS32 INO_fn_lCreateConstantEffect(INO_tdstDeviceDesc *p_stDesc, INO_tds
 }
 
 /* 0x131690 — crée et lance un effet de force constante dans le premier des trois emplacements terminé à
- * ulTime ; rend l'emplacement, -1 en cas d'échec */
+ * ulTime ; rend l'emplacement, -1 en cas d'échec
+ * EN: creates and starts a constant force effect in the first of the three slots finished at
+ * ulTime; returns the slot, -1 on failure */
 char INO_fn_cCreateAndLaunchConstantFFBEffect(ubiU32 ulTime, stDevice *p_stDevice, MTH_tdxReal x1, MTH_tdxReal x2,
                                               MTH_tdxReal x3, MTH_tdxReal x4, MTH_tdxReal x5, MTH_tdxReal x6)
 {
@@ -330,7 +355,9 @@ char INO_fn_cCreateAndLaunchConstantFFBEffect(ubiU32 ulTime, stDevice *p_stDevic
 }
 
 /* 0x132240 — prépare (sans le lancer) un effet de force constante dans le premier des vingt emplacements
- * libres ; rend l'emplacement, -1 en cas d'échec */
+ * libres ; rend l'emplacement, -1 en cas d'échec
+ * EN: prepares (without starting it) a constant force effect in the first free one of the twenty
+ * slots; returns the slot, -1 on failure */
 char INO_fn_cPreCreateConstantFFBEffect(stDevice *p_stDevice, MTH_tdxReal x1, MTH_tdxReal x2, MTH_tdxReal x3,
                                         MTH_tdxReal x4, MTH_tdxReal x5, MTH_tdxReal x6)
 {
@@ -350,7 +377,7 @@ char INO_fn_cPreCreateConstantFFBEffect(stDevice *p_stDevice, MTH_tdxReal x1, MT
     if (swFree == -1)
         return -1;
     p_stEffect = &INO_g_a_stDeviceDesc[swIndex].a20_stPreCreatedEffect[swFree];
-    p_stEffect->ulEndTime = INO_C_ulInfinite;   /* emplacement pris */
+    p_stEffect->ulEndTime = INO_C_ulInfinite;   /* emplacement pris | EN: slot taken */
     xAttack = INO_fn_xClampLevel(x1);
     xFadeIn = 0.0f > x2 ? 0.0f : x2;
     xMagnitude = INO_fn_xClampLevel(x3);
@@ -364,12 +391,14 @@ char INO_fn_cPreCreateConstantFFBEffect(stDevice *p_stDevice, MTH_tdxReal x1, MT
     return (char)swFree;
 }
 
-/* Description d'un périphérique énuméré (DIDEVICEINSTANCEA, 580 octets : début de INO_tdstDeviceDesc) */
+/* Description d'un périphérique énuméré (DIDEVICEINSTANCEA, 580 octets : début de INO_tdstDeviceDesc)
+ * EN: Description of an enumerated device (DIDEVICEINSTANCEA, 580 bytes: beginning of INO_tdstDeviceDesc) */
 typedef struct INO_tdstDIDeviceInstance {
     ubiU32 ulSize;                    /* +0x000 */
     ubiU8 a16_ucGuidInstance[16];     /* +0x004 */
     ubiU8 a16_ucGuidProduct[16];      /* +0x014 */
-    ubiU32 ulDevType;                 /* +0x024 type (octet de poids faible) et sous-type */
+    ubiU32 ulDevType;                 /* +0x024 type (octet de poids faible) et sous-type
+                                       * EN: +0x024 type (low byte) and subtype */
     char szInstanceName[260];         /* +0x028 */
     char szProductName[260];          /* +0x12c */
     ubiU8 a16_ucGuidFFDriver[16];     /* +0x230 */
@@ -379,17 +408,20 @@ typedef struct INO_tdstDIDeviceInstance {
 _Static_assert(sizeof(INO_tdstDIDeviceInstance) == 580, "DIDEVICEINSTANCEA");
 R3_CHECK_OFFSET(INO_tdstDeviceDesc, p_stDIDevice, sizeof(INO_tdstDIDeviceInstance));
 
-/* Types DirectInput 8 de l'octet 0 de dwDevType (DI8DEVTYPE_…) */
+/* Types DirectInput 8 de l'octet 0 de dwDevType (DI8DEVTYPE_…)
+ * EN: DirectInput 8 types of byte 0 of dwDevType (DI8DEVTYPE_…) */
 #define INO_C_ucDI8DevTypeMouse 0x12
 #define INO_C_ucDI8DevTypeKeyboard 0x13
-#define INO_C_ucDI8DevTypeJoystick 0x14    /* 0x14 à 0x17 : manette, pavé, volant, manche à balai */
+#define INO_C_ucDI8DevTypeJoystick 0x14    /* 0x14 à 0x17 : manette, pavé, volant, manche à balai
+                                            * EN: to 0x17: gamepad, pad, wheel, joystick */
 #define INO_C_ucDI8DevTypeFlight 0x17
 #define INO_C_ulDISCL_NonExclusiveForeground 6 /* DISCL_NONEXCLUSIVE | DISCL_FOREGROUND */
 #define INO_C_ulDISCL_ExclusiveForeground 5    /* DISCL_EXCLUSIVE | DISCL_FOREGROUND */
 #define INO_C_lDIENUM_STOP 0
 #define INO_C_lDIENUM_CONTINUE 1
 
-/* Formats de données de DirectInput (c_dfDIMouse…), données importées lues par leur entrée du TOC */
+/* Formats de données de DirectInput (c_dfDIMouse…), données importées lues par leur entrée du TOC
+ * EN: DirectInput data formats (c_dfDIMouse…), imported data read through their TOC entry */
 extern const void *INO_g_p_vDataFormatMouse;
 extern const void *INO_g_p_vDataFormatKeyboard;
 extern const void *INO_g_p_vDataFormatJoystick;
@@ -398,7 +430,13 @@ extern const void *INO_g_p_vDataFormatJoystick;
  * manette), lui donne son format de données et son niveau de coopération avec la fenêtre du jeu, puis range sa
  * description et l'objet dans INO_g_a_stDeviceDesc. Rend 1 (continuer) si le périphérique est gardé, 0 (arrêter
  * l'énumération) sinon. Un périphérique d'un autre type est créé mais jamais libéré (sic : fuite, Release
- * oublié). */
+ * oublié).
+ *
+ * EN: device enumeration callback: creates the DirectInput device (mouse, keyboard or
+ * gamepad), gives it its data format and cooperative level with the game window, then stores its
+ * description and the object in INO_g_a_stDeviceDesc. Returns 1 (continue) if the device is kept, 0 (stop
+ * the enumeration) otherwise. A device of another type is created but never freed (sic: leak, Release
+ * forgotten). */
 ubiS32 fn_bEnumDeviceCallback(const void *p_stInstance, void *p_vRef)
 {
     const INO_tdstDIDeviceInstance *p_stInst = (const INO_tdstDIDeviceInstance *)p_stInstance;
@@ -440,7 +478,10 @@ ubiS32 fn_bEnumDeviceCallback(const void *p_stInstance, void *p_vRef)
 }
 
 /* 0x133140 — crée l'objet DirectInput 8 (s'il n'existe pas déjà) et énumère les périphériques ; 1 si tout a
- * réussi. Échec de la création : erreur 2, objet et version remis à 0. */
+ * réussi. Échec de la création : erreur 2, objet et version remis à 0.
+ * EN: creates the DirectInput 8 object (if it does not already exist) and enumerates the devices; 1 if
+ * everything
+ * succeeded. Creation failure: error 2, object and version reset to 0. */
 ubiS16 INO_fn_wInitAllDevices(void *hInstance, void *hWnd)
 {
     ubiS32 lResult;
@@ -452,7 +493,9 @@ ubiS16 INO_fn_wInitAllDevices(void *hInstance, void *hWnd)
                                  (void **)&INO_g_p_stDirectInput, NULL);
     INO_g_ulDirectInputVersion = INO_C_ulDirectInputVersion;
     /* l'original distingue DIERR_BETADIRECTINPUTVERSION, DIERR_OLDDIRECTINPUTVERSION, E_INVALIDARG… : tous des
-     * échecs ; seul DI_OK réussit */
+     * échecs ; seul DI_OK réussit
+     * EN: the original distinguishes DIERR_BETADIRECTINPUTVERSION, DIERR_OLDDIRECTINPUTVERSION, E_INVALIDARG…: all
+     * failures; only DI_OK succeeds */
     if (lResult != 0) {
         INO_g_p_stDirectInput = NULL;
         INO_g_ulDirectInputVersion = 0;
