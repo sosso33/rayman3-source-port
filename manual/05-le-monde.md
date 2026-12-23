@@ -132,8 +132,9 @@ par le code.
   par un segment, dans le décor et parmi les personnages.
 
 Un bug des **données PC** touche la collision : l'élément de `tower_30` dont la liste d'arêtes est trop courte fait
-lire au jeu PC des réels comme index d'arêtes, dans `COL_fn_vCollideStaticSphereWithFaceEdge`. Un chargeur natif
-des données PC doit borner ces index (`docs/bugs_originaux.md`, « Données du jeu »).
+lire au jeu PC des réels comme index d'arêtes, dans `COL_fn_vCollideStaticSphereWithFaceEdge`. Le portage fait de
+même : ces lectures restent dans la zone du niveau, donc sans plantage attendu, mais leur effet sur les collisions n'a pas
+été essayé en jeu (`docs/bugs_originaux.md`, « Données du jeu »).
 
 **La collision de la version HD** n'est pas « refaite partout », comme on l'avait d'abord cru : c'est l'octree, une
 structure d'accélération, qui est recalculé. La géométrie de collision ne change nettement que dans quelques

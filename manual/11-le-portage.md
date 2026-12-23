@@ -248,8 +248,8 @@ GPU est stable.
 
 **Deuxième passe** (2026-12-13, avec le profileur ; `docs/portage_natif.md`, « Mémoire, deuxième passe ») : 284 Mo en
 1024 × 768 et 331 à 335 Mo en 3024 × 1964, après réduction de moitié des anneaux du GPU et création à la demande des
-copies de l'image. Environ 52 Mo sont un coût fixe de MoltenVK et du pilote Metal. Pas de fuite sur deux minutes. Le
-document ne rapproche pas ces 284 Mo des 245 de la première passe.
+copies de l'image. Environ 52 Mo sont un coût fixe de MoltenVK et du pilote Metal. Pas de fuite sur deux minutes. Ces
+284 Mo ne se comparent pas aux 245 de la première passe : la mesure varie de 245 à 320 Mo selon l'instant.
 
 **Budget de la Vita**, mesuré sur macOS avec ses réglages, sur sept niveaux : au plus 124 Mo de tas pendant un
 chargement et 55 Mo côté GPU, pour environ 365 Mo de mémoire principale et 128 Mo de mémoire vidéo (« Budget mémoire
