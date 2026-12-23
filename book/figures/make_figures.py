@@ -4,16 +4,19 @@
 Chaque schéma illustre ce que le texte affirme, rien de plus. Aucun contenu du jeu : des boîtes, des flèches
 et des noms de fichiers ou de fonctions du projet.
 
-    python3 -I book/figures/make_figures.py
+    python3 -I book/figures/make_figures.py         # figures/*.svg
+    python3 -I book/figures/make_figures.py --en    # en/figures/*.svg, textes anglais
 
 EN: Draws the book's diagrams in SVG (standard library only).
 
 Each diagram illustrates what the text states, nothing more. No game content: boxes, arrows and names of
 files or functions of the project.
 
-    python3 -I book/figures/make_figures.py
+    python3 -I book/figures/make_figures.py         # figures/*.svg
+    python3 -I book/figures/make_figures.py --en    # en/figures/*.svg, English texts
 """
 import os
+import sys
 
 SORTIE = os.path.dirname(os.path.abspath(__file__))
 POLICE = "Helvetica, Arial, sans-serif"
@@ -30,7 +33,113 @@ TEINTE = {
 }
 
 
+# Version anglaise (--en) : mêmes dessins, textes remplacés par cette table ; un texte absent est une erreur
+# EN: English version (--en): same drawings, texts replaced through this table; a missing text is an error
+ANGLAIS = {
+    "Tirage d'un cas": "Drawing a case",
+    "zone de test de 4 Ko, arguments d'après le nom décoré,": "4 KB test area, arguments from the decorated name,",
+    "globales lues par la fonction": "globals read by the function",
+    "Un seul Unicorn, corrigé pour se comporter comme un G4 (PowerPC 7447A)":
+        "A single Unicorn, fixed to behave like a G4 (PowerPC 7447A)",
+    "Fonction d'origine": "Original function",
+    "fragment PEF du jeu Mac 1.0.2": "PEF fragment of the Mac game 1.0.2",
+    "(ABI CFM, TOC dans r2)": "(CFM ABI, TOC in r2)",
+    "Même fonction, réécrite en C": "Same function, rewritten in C",
+    "src/ compilé par clang pour PowerPC": "src/ compiled by clang for PowerPC",
+    "(ABI SysV, liée à part)": "(SysV ABI, linked separately)",
+    "Fonctions qu'elle appelle et qui ne sont pas encore en C": "Functions it calls that are not in C yet",
+    "exécutées dans l'original, par un raccord SysV → CFM": "run in the original, through a SysV → CFM stub",
+    "Comparaison au bit près": "Bit-exact comparison",
+    "zone de test, globales, r3 et f1,": "test area, globals, r3 and f1,",
+    "journal des appels de bibliothèque": "log of the library calls",
+    "Boucle du moteur (fn_vEngine)": "Engine loop (fn_vEngine)",
+    "son synchronisé, hiérarchie dynamique, caméras, textures animées":
+        "synchronized sound, dynamic hierarchy, cameras, animated textures",
+    "Ordres de l'IA traités par lot": "AI orders processed in a batch",
+    "AI_vBatchProccessOrder": "AI_vBatchProccessOrder",
+    "Échange des tampons": "Buffer swap",
+    "attente de la synchronisation, présentation de l'image précédente": "wait for sync, previous frame presented",
+    "Horloge du moteur": "Engine clock",
+    "durée de la trame, temps utile": "frame duration, useful time",
+    "Affichage de chaque fenêtre de joueur": "Display of each player viewport",
+    "caméra, secteurs visibles, objets, effets": "camera, visible sectors, objects, effects",
+    "Objets superposés": "Overlaid objects",
+    "fenêtre « fixe » : interface, textes": "\"fix\" viewport: interface, texts",
+    "Lecture des entrées": "Reading the inputs",
+    "clavier, souris, manettes": "keyboard, mouse, gamepads",
+    "Attente": "Wait",
+    "reste de la durée minimale d'une trame (FrameRateLimit)": "rest of the minimum frame duration (FrameRateLimit)",
+    "Pour chaque personnage actif": "For each active character",
+    "Animation": "Animation",
+    "image suivante des canaux": "next frame of the channels",
+    "Réflexion": "Thinking",
+    "réflexes, puis intelligence": "reflexes, then intelligence",
+    "Mécanique": "Mechanics",
+    "selon la carte d'identité": "according to the identity card",
+    "Lumière": "Light",
+    "Secteur": "Sector",
+    "a-t-il changé ?": "has it changed?",
+    "fichier .lvl": ".lvl file",
+    "vidage de la mémoire du moteur": "dump of the engine memory",
+    "(pointeurs sur 32 bits)": "(32-bit pointers)",
+    "fichier .ptr": ".ptr file",
+    "où sont les pointeurs,": "where the pointers are,",
+    "et vers quelle zone": "and to which zone",
+    "Jeu d'origine (Mac, 32 bits, gros-boutiste)": "Original game (Mac, 32-bit, big-endian)",
+    "Zone lue d'un bloc": "Zone read in one block",
+    "chaque pointeur relogé :": "each pointer relocated:",
+    "début de la zone + décalage": "start of the zone + offset",
+    "Le jeu suit les pointeurs": "The game follows the pointers",
+    "un petit répertoire lu au curseur,": "a small directory read by cursor,",
+    "tout le reste utilisé en place": "everything else used in place",
+    "Portage natif (64 bits, ordre des octets de l'hôte)": "Native port (64-bit, host byte order)",
+    "Schéma de types": "Type schema",
+    "175 zones décrites,": "175 zones described,",
+    "chaque mot du .ptr": "each word of the .ptr",
+    "réclamé par un": "claimed by a",
+    "champ pointeur": "pointer field",
+    "Tampon (vrac)": "Buffer (bulk)",
+    "sommets, index, clés :": "vertices, indices, keys:",
+    "en place, retournés": "in place, swapped",
+    "Arène": "Arena",
+    "structures à pointeurs": "structures with pointers",
+    "recopiées champ par champ": "copied field by field",
+    "Table": "Table",
+    "décalage du fichier": "file offset",
+    "→ adresse native": "→ native address",
+    "(recible tous": "(retargets all",
+    "les pointeurs)": "the pointers)",
+    "src/ : code de référence": "src/: reference code",
+    "le moteur réécrit en C, vérifié au banc ; ne connaît que Win32, Direct3D 8, DirectInput 8, usnd, QuickTime":
+        "the engine rewritten in C, checked on the bench; only knows Win32, Direct3D 8, DirectInput 8, usnd, QuickTime",
+    "Colle et émulations (port/glue, port/win32_*, lecteur de films) : ce que le jeu croit appeler":
+        "Glue and emulations (port/glue, port/win32_*, movie player): what the game thinks it calls",
+    "zones .lvl/.ptr": ".lvl/.ptr zones",
+    "Interfaces abstraites (une par service)": "Abstract interfaces (one per service)",
+    "Dorsaux, choisis à la construction (tools/native/build.sh)": "Backends, chosen at build time (tools/native/build.sh)",
+    "MoltenVK sur Mac": "MoltenVK on Mac",
+    "mixeur logiciel": "software mixer",
+    "C standard": "standard C",
+    "tables générées": "generated tables",
+    "fenêtre, entrées, fils": "window, inputs, threads",
+    "décodeurs": "decoders",
+}
+# noms de fichiers et d'API, identiques dans les deux langues | EN: file and API names, the same in both languages
+COMMUNS = {"", "d3d8.c", "Direct3D 8", "snd.c", "usnd", "r3_zones.c", "win32_*.c, dinput8.c", "Win32, DirectInput",
+           "r3_movie.c", "QuickTime", "r3_render.h", "r3_sound.h", "r3_loader.h", "r3_host.h · r3_sys.h", "r3_video.h",
+           "vulkan · null", "sdl3 · null", "sdl3 · posix", "ffmpeg · null"}
+EN = "--en" in sys.argv
+if EN:
+    SORTIE = os.path.join(os.path.dirname(SORTIE), "en", "figures")
+    os.makedirs(SORTIE, exist_ok=True)
+
+
+def _tr(t):
+    return t if not EN or t in COMMUNS else ANGLAIS[t]
+
+
 def _esc(t):
+    t = _tr(t)
     return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 

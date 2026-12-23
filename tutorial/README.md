@@ -1,5 +1,7 @@
 # Travailler à la main sur Rayman 3 — un cours
 
+*[English version](en/README.md)*
+
 Ce cours sert à **changer le projet soi-même** : trouver où vit un comportement, lire la fonction de l'original
 qui le porte, faire la modification, la voir dans le jeu natif, et la prouver au banc. Chaque leçon tient en une
 séance, et chaque exercice est une vraie modification que tu fais, compiles, observes, puis défais.

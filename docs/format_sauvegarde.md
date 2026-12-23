@@ -1,5 +1,7 @@
 # Format des sauvegardes de Rayman 3 (fichiers `.sav`, version Mac 1.0.2)
 
+*[English version](en/format_sauvegarde.md)*
+
 Établi d'après le code (`src/sav2/sav2.c` : `SAV2_fn_bSaveAllOnDisk`, `fn_vMyFinishWrite`, `SAV2_fn_bReadAllFromDisk`,
 `SAV2_fn_bReadHeaderFromDisk`), la bibliothèque du portage (ZonicLib : `CByteSwap`), les gabarits de byte-swap du
 portage (`include/r3_templates.json`) et les cinq sauvegardes du joueur. Outil : `tools/savetool.py` (`dump`,

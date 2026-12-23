@@ -1,5 +1,7 @@
 # Leçon 4 — La trame du moteur et les traces R3_*
 
+*[English version](en/04-la-trame.md)*
+
 ## Objectif
 
 Savoir ce qui se passe dans une trame du moteur et dans quel ordre, où la colle du portage peut observer le jeu

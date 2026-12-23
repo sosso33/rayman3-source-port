@@ -1,5 +1,7 @@
 # Portage natif 64 bits : ce que le code devra adapter
 
+*[English version](en/portage_natif.md)*
+
 > Dans cette documentation, « portage natif » désigne le code C de la décompilation fonctionnelle (`src/`), compilé pour
 > une machine actuelle avec les couches de `port/`. Ce n'est pas une recompilation statique : aucun code machine n'est
 > traduit automatiquement.

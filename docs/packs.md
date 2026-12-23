@@ -1,5 +1,7 @@
 # Packs de données (tools/pack)
 
+*[English version](en/packs.md)*
+
 Un pack est un dossier de données pour le portage (`R3_DATA_DIR`), assemblé par `tools/pack/r3pack.py` à partir des
 copies de l'utilisateur (Mac, PC, Xbox 2003, Rayman 3 HD, Better Rayman 3 HD). Il est écrit dans un dossier de
 l'utilisateur, jamais dans le dépôt : il contient des données d'Ubisoft et de tiers. Choix des sources par élément :

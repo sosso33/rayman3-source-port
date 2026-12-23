@@ -1,5 +1,7 @@
 # Leçon 10 — Les pièges
 
+*[English version](en/10-les-pieges.md)*
+
 ## Objectif
 
 Reconnaître par leur **symptôme** les erreurs qui ont déjà coûté du temps dans ce dépôt (et pendant la

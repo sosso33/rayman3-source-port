@@ -1,5 +1,7 @@
 # Leçon 0 — Installation et premier lancement
 
+*[English version](en/00-installation.md)*
+
 ## Objectif
 
 Vérifier que l'environnement est complet, compiler le jeu natif dans ton propre dossier, et le lancer 40

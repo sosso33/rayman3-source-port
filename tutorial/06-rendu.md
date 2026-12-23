@@ -1,5 +1,7 @@
 # Leçon 6 — Le rendu : la colle Direct3D 8 et le nuanceur de points
 
+*[English version](en/06-rendu.md)*
+
 ## Objectif
 
 Suivre un dessin du jeu depuis son appel Direct3D 8 jusqu'au nuanceur de points Vulkan, lire le relevé des

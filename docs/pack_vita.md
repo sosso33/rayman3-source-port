@@ -1,5 +1,7 @@
 # Pack de données pour la PS Vita (2026-12-16)
 
+*[English version](en/pack_vita.md)*
+
 Le profil `vita` de `tools/pack/r3pack.py` assemble un dossier de données pour la console, à copier tel quel dans
 `ux0:data/rayman3` (sans `--liens` : la carte mémoire ne suit pas les liens vers le Mac). Comme tout pack, il contient
 des données d'Ubisoft : il va dans un dossier de l'utilisateur, jamais dans le dépôt.

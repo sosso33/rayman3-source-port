@@ -1,5 +1,7 @@
 # Plan de capture des fonctions jamais capturées en jeu (2026-12-09)
 
+*[English version](en/plan_capture.md)*
+
 Point de départ : **728 fonctions écrites jamais capturées** après la v9. Pour chacune, le graphe d'appels inverse a été remonté jusqu'à un déclencheur (identifiant de l'IA utilisé par un niveau, action de menu, événement du jeu, type d'effet) ou jusqu'à une raison de ne jamais être appelée dans la version Mac.
 
 **Bilan : 493 atteignables en jeu (dont une partie seulement supposée), 235 inatteignables** (à vérifier au banc aléatoire ou sur cas construits). Statut : *établi* = code lu ou données relevées ; *supposé* = déduit du graphe et des noms, à confirmer par la capture. Parmi les atteignables, 38 relèvent d'étapes établies ; parmi les inatteignables, 90 sont établies (IA absente des données, démo, variable jamais armée), les autres supposées.

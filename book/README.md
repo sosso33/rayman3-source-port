@@ -1,5 +1,7 @@
 # Le moteur de Rayman 3, lu et reconstruit — le livre
 
+*[English version](en/README.md), dans `en/` : `build.py --en` l'assemble depuis `en/chapters/`.*
+
 Un livre pour développeurs, en français, sur le moteur de *Rayman 3* dans sa version Mac 1.0.2 (PowerPC), et sur
 le projet rayman3-source-port qui l'a décompilé fonction par fonction puis porté en natif. Il se lit **dans l'ordre**, de la
 première page à la dernière : chaque chapitre s'appuie sur les précédents, explique les mécanismes par des schémas

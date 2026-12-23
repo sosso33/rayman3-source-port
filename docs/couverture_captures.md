@@ -1,5 +1,7 @@
 # Fonctions sans capture en jeu : pourquoi, et comment les atteindre
 
+*[English version](en/couverture_captures.md)*
+
 Analyse du 2026-12-08 (`tools/uncaptured.py`, `tools/ai_usage.py`). Au moment de l'analyse : **3 154 copies
 d'origine recompilées, 1 906 capturées en jeu au moins une fois, 1 248 jamais capturées**. Pour chaque fonction
 sans capture, on cherche par quels chemins le jeu peut l'appeler.

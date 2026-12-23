@@ -27,6 +27,8 @@ n_inat = sum(len(v) for k, v in by.items() if k.startswith('I-'))
 n_reach = len(P) - n_inat
 w('# Plan de capture des fonctions jamais capturées en jeu (2026-12-09)')
 w('')
+w('*[English version](en/plan_capture.md)*')
+w('')
 w(f'Point de départ : **{len(P)} fonctions écrites jamais capturées** après la v9. Pour chacune, le graphe '
   'd\'appels inverse a été remonté jusqu\'à un déclencheur (identifiant de l\'IA utilisé par un niveau, action de '
   'menu, événement du jeu, type d\'effet) ou jusqu\'à une raison de ne jamais être appelée dans la version Mac.')

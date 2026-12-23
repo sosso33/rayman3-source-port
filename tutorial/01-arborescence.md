@@ -1,5 +1,7 @@
 # Leçon 1 — L'arborescence
 
+*[English version](en/01-arborescence.md)*
+
 ## Objectif
 
 Savoir ce que contient chacun des quatre dossiers du dépôt (`src/`, `port/`, `tools/`, `docs/`), d'où vient un

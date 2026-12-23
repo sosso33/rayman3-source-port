@@ -1,5 +1,7 @@
 # Données du jeu (GAMEDATABIN) : Mac et PC
 
+*[English version](en/donnees_jeu.md)*
+
 Relevé du 2026-12-08, sur les données Mac 1.0.2 (`Applications/Rayman 3/Data/GAMEDATABIN`) et PC
 (`$R3ENV/pc/Gamedatabin`).
 

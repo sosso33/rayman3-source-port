@@ -1,5 +1,7 @@
 # Nuanceurs de Rayman 3 HD (PS3) : ce qu'ils apprennent pour notre rendu
 
+*[English version](en/shaders_hd.md)*
+
 Étude (lecture seule) du dossier `USRDIR/psm/` de Rayman 3 HD (démo PS3, NPUB30714), comparé à notre rendu Vulkan
 (`port/render/vulkan/r3_fixed.*`, `port/glue/d3d8.c`) et à ce que le GLI du Mac envoie à Direct3D 8 (`src/gli/`).
 

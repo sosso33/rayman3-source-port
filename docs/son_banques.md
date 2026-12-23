@@ -1,5 +1,7 @@
 # Son : format des banques (usnd / Hxaudio), codecs, événements, thèmes (étude du 2026-12-10)
 
+*[English version](en/son_banques.md)*
+
 **But.** Décrire les données de son assez précisément pour écrire le dorsal audio prévu derrière
 `port/sound/r3_sound.h` (voir `docs/son_usnd.md` pour la couche vue par le jeu). Ce qui est écrit ici est prouvé
 par le lecteur de référence `tools/sound/hxread.py` sur **toutes** les banques, et, pour le codec, par la lecture

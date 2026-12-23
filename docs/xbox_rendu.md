@@ -1,5 +1,7 @@
 # Rendu de Rayman 3 Xbox (2003) : ce que la Xbox fait en plus du PC et du Mac (étude du 2026-12-14)
 
+*[English version](en/xbox_rendu.md)*
+
 But : comprendre les effets propres à la version Xbox avant de les reproduire (profil « restauré » de
 `plan_ameliorations.md`). Tout est décrit en nos mots ; rien de l'exécutable ni des données n'est copié dans le dépôt.
 

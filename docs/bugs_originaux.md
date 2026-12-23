@@ -1,5 +1,7 @@
 # Bugs et bizarreries du code original de Rayman 3 (Mac 1.0.2)
 
+*[English version](en/bugs_originaux.md)*
+
 Le code de référence de `src/` reproduit le jeu **au bit près**, y compris ses erreurs : une correction changerait
 le comportement et le banc différentiel la signalerait comme un écart. Ce document recense ce qui, dans le code
 **d'origine**, est une erreur, un comportement indéfini ou une incohérence, pour qu'un portage puisse décider, en
@@ -63,7 +65,6 @@ corrigées dans `src/` et listées dans l'État de `decompilation.md`.
 | `SAV2_fn_bReadAllFromDisk`, `SAV2_fn_bSaveAllOnDisk` (tableaux de vecteurs) | 0x19f4fc, 0x1a086c | `src/sav2/sav2.c` | pour chaque vecteur, N × 12 octets copiés au lieu de 12 (débordement ; symétrique, le jeu n'en utilise pas) | 12 octets par vecteur |
 | copie des valeurs (lecture et écriture) | — | `src/sav2/sav2.c` | les chaînes de 2 ou 4 octets sont retournées, les vecteurs jamais : sur Mac, noms de 1 ou 3 caractères à l'envers et vecteurs gros-boutiens, fichiers incompatibles avec le PC | même conversion que le PC |
 | `SAV2_fn_bSaveAllOnDisk` | 0x19fae0 | `src/sav2/sav2.c` | tampon perdu (fuite) si le nom fait 10 caractères ou plus ou si `fopen` échoue ; `Reserve` n'agrandit qu'une fois de 1 024 octets ; heure de `GetLocalTime` lue mais inutilisée ; en-tête en mémoire laissé retourné après l'écriture | libérer ; agrandir autant que nécessaire ; rétablir l'en-tête |
-
 | `fn_InsertCutPoint` | 0x91bb0 | `src/cam/lnk_cutpoint.c` | compteur de la boucle de décalage sur 8 bits : avec un rang 0, la boucle ne finit pas (les appelants passent toujours ≥ 1) | compteur entier |
 | `fn_p_stReadAnalogJoystickMario` | 0x5d0e0 | `src/cam/cam_joystick.c` | les deux codes de triche appellent `fnRandomPad` ([3]) ; `fnInvertPad` ([2]) n'est jamais appelé | appeler [2] pour le second |
 | `MAT_fn_vInitTransformationAndType` | 0x5520 | `src/mat/mat.c` | bases par défaut J = (0,0,1), K = (0,1,0) : repère indirect | J = (0,1,0), K = (0,0,1) |
@@ -114,6 +115,7 @@ corrigées dans `src/` et listées dans l'État de `decompilation.md`.
 | `fn_vComputeGeometricJobs` | 0x18e930 | `src/ai_engine/anim_deform.c` | si `MOR_fn_hGetMorphedObject` rend NULL, l'objet géométrique est lu à travers le pointeur nul | passer au canal suivant |
 | `fn_vComputeDeformation` | 0x18eeb0 | `src/ai_engine/anim_deform.c` | tableau de 5 000 octets sur la pile, `memset` sur le nombre de points sans borne | borner |
 | `fn_vComputeNewVerticesForNode` | 0x128250 | `src/gli/gli_shadowvol_v9.c` | tableau de 505 réels sur la pile, boucle sur le nombre de points sans borne | borner |
+
 Cas douteux, non marqués « sic » : `CAM_fn_vComputeSpeed` (un écart à la distance minimale > 1 divise la vitesse
 angulaire, < −1 la multiplie) ; `COL_fn_vCollideStaticSphereWithStaticAlignedBox` (0x97650 : le point de contact
 passe dans le repère monde par la seule translation) ; `fn_vAddSubdivisionToAll` (0x1d06e0 : le drapeau 0x400,

@@ -1,5 +1,7 @@
 # Leçon 5 — L'IA : une procédure de la table
 
+*[English version](en/05-ia-procedures.md)*
+
 ## Objectif
 
 Comprendre comment le jeu exécute ses comportements (des arbres de nœuds évalués par un interprète), relever

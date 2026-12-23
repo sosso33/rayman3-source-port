@@ -1,5 +1,7 @@
 # Leçon 7 — Le son : un événement, une banque, `sndtest`
 
+*[English version](en/07-son.md)*
+
 ## Objectif
 
 Suivre une requête de son du jeu jusqu'à son nom dans la banque, savoir où vit chaque étage (jeu, colle,

@@ -1,5 +1,7 @@
 # Son : les données de Rayman 3 HD (Xbox 360) comparées au Mac et à la PS3 (étude du 2026-12-11)
 
+*[English version](en/son_hd_xbox360.md)*
+
 **But.** Savoir si le son de la version HD Xbox 360 (XBLA, 2012) apporte quelque chose au « mode sons HD » envisagé
 dans `docs/son_hd.md` (étude PS3), et sinon pourquoi. Les formats Mac/PC sont décrits dans `docs/son_banques.md`.
 

@@ -1,5 +1,7 @@
 # Leçon 8 — Entrées scriptées et captures
 
+*[English version](en/08-entrees-captures.md)*
+
 ## Objectif
 
 Piloter le jeu sans clavier par un script d'entrées (`R3_INPUT_SCRIPT`), photographier des images précises

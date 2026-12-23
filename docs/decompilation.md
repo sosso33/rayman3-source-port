@@ -1,5 +1,7 @@
 # Décompilation fonctionnelle de Rayman 3 (Mac 1.0.2) : méthode, bancs et journal
 
+*[English version](en/decompilation.md)*
+
 (Ancien `README.md` du dépôt. Présentation, compilation et lancement : [`../README.fr.md`](../README.fr.md).)
 
 But : un code C au comportement équivalent à celui du jeu, vérifié contre l'exécutable Mac PowerPC d'origine

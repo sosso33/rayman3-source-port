@@ -29,7 +29,7 @@ engine: readable C, checked function by function against the original Mac execut
 | Windows (x64) | experimental: cross-compiled, runs under Wine (CrossOver); movies skipped, not tried on a real PC |
 | Not tested yet | bosses, bonus levels, photo album, and the worlds after the first few have not been played through |
 
-The sources describe what is proven and what is only assumed: see [`docs/`](docs/) (in French).
+The sources describe what is proven and what is only assumed: see [`docs/en/`](docs/en/README.md).
 
 ## Quick start (macOS)
 
@@ -75,7 +75,7 @@ and built by the script.
 2. Copy the game data to `ux0:data/rayman3` (so that `ux0:data/rayman3/GAMEDATABIN` exists).
 3. The shader compiler `libshacccg.suprx`, extracted from your console, must be in `ur0:data/`.
 4. Movies must be converted: `tools/video/convert_films.sh`. The `vita` profile of `tools/pack/r3pack.py` prepares a
-   complete data folder ([`docs/pack_vita.md`](docs/pack_vita.md)).
+   complete data folder ([`docs/en/pack_vita.md`](docs/en/pack_vita.md)).
 
 ## Windows (experimental)
 
@@ -156,7 +156,7 @@ For each texture, the tool takes the first source that is larger than the origin
 Rayman 3 HD*, then *Rayman 3 HD*, then Xbox). With all sources: about 2,200 textures, 2.1 GB, 15 minutes. `--liens` links
 unchanged files instead of copying them. The pack also enables the Xbox effects, unless your `Rayman3Port.ini` already
 sets them (it does once created: change them there or with `--set`). `--set TexturePack=0` shows the original textures
-again. Details: [`docs/packs.md`](docs/packs.md) (in French).
+again. Details: [`docs/en/packs.md`](docs/en/packs.md).
 
 ![Original and HD textures, close-ups of the same levels](docs/images/textures_hd.jpg)
 
@@ -177,17 +177,20 @@ their parameter types, and describes its data structures field by field.
 | `port/` | the port: window and input, renderers (Vulkan, GXM), sound, movies, level loader |
 | `include/` | structures read from the original executable (generated) |
 | `tools/` | build scripts, test bench, data analysis, data packs |
-| `docs/` | findings: file formats, bugs of the original, comparison of versions, port journal |
-| `manual/`, `book/`, `tutorial/` | reference manual, book to read in order, hands-on course |
+| [`docs/en/`](docs/en/README.md) | findings: file formats, bugs of the original, comparison of versions, port journal |
+| [`manual/en/`](manual/en/README.md) | reference manual |
+| [`book/en/`](book/en/README.md) | book to read in order |
+| [`tutorial/en/`](tutorial/en/README.md) | hands-on course |
 
-The documentation is in French. **Code comments are in both languages**: French first, then English after `EN:`.
+The documentation is translated from French: the original of each page is one folder up (`docs/`, `manual/`…), with the same
+file name, and code comments refer to those paths. **Code comments are in both languages**: French first, then English after `EN:`.
 
 ## Contributing
 
 Building and running the game needs nothing but this repository. The test bench also needs the original Mac executable
-and a specific environment that cannot be distributed: see [`docs/decompilation.md`](docs/decompilation.md).
+and a specific environment that cannot be distributed: see [`docs/en/decompilation.md`](docs/en/decompilation.md).
 
-- `src/` stays faithful to the original, bugs included ([list](docs/bugs_originaux.md)); native-only changes go under
+- `src/` stays faithful to the original, bugs included ([list](docs/en/bugs_originaux.md)); native-only changes go under
   `#ifdef R3_NATIVE` or in `port/`.
 - The comment before each function starts with its address in the original (`/* 0x7fa00 : …`): tools rely on it.
 - Write comments in French and English, with the English part after `EN:`.

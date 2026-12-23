@@ -1,5 +1,7 @@
 # Son : les données de Rayman 3 HD (PS3) comparées au Mac/PC (étude du 2026-12-11)
 
+*[English version](en/son_hd.md)*
+
 **But.** Savoir si le son de la version HD (PS3, 2012) peut servir à un « mode remaster » du portage, et comment.
 Les formats Mac/PC sont décrits dans `docs/son_banques.md` ; la couche vue par le jeu dans `docs/son_usnd.md`.
 

@@ -1,5 +1,7 @@
 # Son : la couche usnd vue par le jeu (catalogue, 2026-12-09)
 
+*[English version](en/son_usnd.md)*
+
 **Décision de l'utilisateur.** usnd, le moteur de son d'Ubisoft, est en C++ dans le portage Mac. Il n'est **pas
 décompilé** : on garde son interface, et une bibliothèque audio moderne viendra derrière. Avant cela, on a recensé
 deux choses :

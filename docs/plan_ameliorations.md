@@ -1,5 +1,7 @@
 # Plan : améliorations simples, restauré et mode remaster (2026-12-13, revu le 2026-12-14, états mis à jour le 2026-12-23)
 
+*[English version](en/plan_ameliorations.md)*
+
 **But.** Prévoir, sans rien activer par défaut, les options qui viendront une fois le jeu de base stable, sur le
 modèle d'OMK : le jeu exact par défaut, puis des **améliorations simples** (désactivées par défaut), puis un
 **mode remaster** à packs. Ce plan dit ce qu'on peut reprendre des autres versions, ce qu'on peut ajouter, et dans

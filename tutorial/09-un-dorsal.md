@@ -1,5 +1,7 @@
 # Leçon 9 — Ajouter un dorsal dans `port/`
 
+*[English version](en/09-un-dorsal.md)*
+
 ## Objectif
 
 Écrire un dorsal de rendu complet (petit), le choisir à la construction, le faire tourner sous le jeu, et

@@ -1,5 +1,7 @@
 # tools/loader — étude du chargeur natif (2026-12-09)
 
+*[English version](README.en.md)*
+
 Scripts de mesure de l'étude « Chargeur natif : étude » (docs/portage_natif.md). Ils lisent les instantanés rppc
 (`$R3ENV/snap*` ; `$R3ENV` : voir docs/decompilation.md, « Environnement ») et les fichiers .lvl/.ptr du jeu Mac.
 

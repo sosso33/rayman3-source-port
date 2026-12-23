@@ -1,5 +1,7 @@
 # Rayman 3 HD Xbox 360 (XBLA) : données comparées à la PS3 et au Mac (étude du 2026-12-11)
 
+*[English version](en/hd_xbox360.md)*
+
 **But.** Savoir ce que la copie Xbox 360 (`RaymanXBLA_Extracted`, extraite du paquet XBLA) apporte par rapport à
 la copie PS3 déjà étudiée (`docs/format_dbg_hd.md`, `docs/shaders_hd.md`, `docs/son_hd.md`). Lecture seule ; rien
 d'Ubisoft dans le dépôt.

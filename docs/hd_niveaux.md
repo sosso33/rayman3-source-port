@@ -1,5 +1,7 @@
 # Niveaux de Rayman 3 HD contre Mac : ce qu'ils changent au jeu (mesures du 14 décembre 2026)
 
+*[English version](en/hd_niveaux.md)*
+
 But : décider si le jeu de niveaux HD (`r3pack.py --jeu=hd`, `packs.md`) vaut son coût. Trois mesures, sur les
 données Xbox 360 (intactes) et Mac 1.0.2.
 

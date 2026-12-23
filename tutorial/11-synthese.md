@@ -1,5 +1,7 @@
 # Leçon 11 — Exercice de synthèse
 
+*[English version](en/11-synthese.md)*
+
 ## Objectif
 
 Répondre sans guide à une question sur le jeu avec tout ce que le cours a montré : **que fait l'IA du jeu quand on

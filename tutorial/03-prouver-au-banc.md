@@ -1,5 +1,7 @@
 # Leçon 3 — Prouver une fonction au banc
 
+*[English version](en/03-prouver-au-banc.md)*
+
 ## Objectif
 
 Faire passer une fonction au banc différentiel (`tools/difftest2.py`), savoir ce qu'il compare et avec quoi,

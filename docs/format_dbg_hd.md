@@ -1,5 +1,7 @@
 # Fichiers .dbg de Rayman 3 HD (PS3) et noms reportés sur les données Mac
 
+*[English version](en/format_dbg_hd.md)*
+
 Étude du 2026-12-10. Données lues, jamais écrites :
 `Rayman 3 HD (Trial)/NPUB30714_dec/USRDIR/GamedataBIN` (fix.dbg/.lvl/.ptr et, pour chacun des 61 niveaux,
 `NIVEAU.dbg/.lvl/.ptr` et `transit.dbg/.lvl/.ptr`, soit 115 .dbg). La démo contient bien tous les niveaux.

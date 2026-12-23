@@ -1,5 +1,7 @@
 # Leçon 2 — Lire une fonction de l'original et sa version C
 
+*[English version](en/02-lire-une-fonction.md)*
+
 ## Objectif
 
 Aller d'une fonction de l'exécutable Mac à sa version C et retour, savoir ce que promet le commentaire

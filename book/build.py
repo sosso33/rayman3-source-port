@@ -14,6 +14,7 @@ un accès au réseau à la lecture).
     python3 -I book/build.py              # livre.md + livre.html
     python3 -I book/build.py --mermaid    # idem, avec le script de Mermaid dans la page
     python3 -I book/build.py --pdf        # idem, puis livre.pdf (Chrome ou Chromium sans interface)
+    python3 -I book/build.py --en         # version anglaise : en/chapters/*.md -> en/book.md + en/book.html
 
 PDF : livre.html imprimé par Chrome sans interface (--headless, profil jetable dans un dossier temporaire),
 avec la mise en page d'impression de la feuille de style (A4, un chapitre par page). Voir README.md.
@@ -33,6 +34,7 @@ needed when reading).
     python3 -I book/build.py              # livre.md + livre.html
     python3 -I book/build.py --mermaid    # same, with the Mermaid script in the page
     python3 -I book/build.py --pdf        # same, then livre.pdf (headless Chrome or Chromium)
+    python3 -I book/build.py --en         # English version: en/chapters/*.md -> en/book.md + en/book.html
 
 PDF: livre.html printed by headless Chrome (--headless, throwaway profile in a temporary directory),
 with the style sheet's print layout (A4, one chapter per page). See README.md.
@@ -47,8 +49,14 @@ import tempfile
 import unicodedata
 
 ICI = os.path.dirname(os.path.abspath(__file__))
+# --en : version anglaise, chapitres et sorties dans en/ | EN: --en: English version, chapters and outputs in en/
+EN = "--en" in sys.argv
+if EN:
+    ICI = os.path.join(ICI, "en")
 CHAPITRES = os.path.join(ICI, "chapters")
-TITRE = "Le moteur de Rayman 3, lu et reconstruit"
+TITRE = "The Rayman 3 engine, read and rebuilt" if EN else "Le moteur de Rayman 3, lu et reconstruit"
+TDM = "Table of contents" if EN else "Table des matières"
+NOM = "book" if EN else "livre"
 MERMAID_CDN = ("<script type=\"module\">import mermaid from "
                "'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';"
                "mermaid.initialize({startOnLoad: true});</script>")
@@ -289,11 +297,11 @@ def main():
     mermaid = "--mermaid" in sys.argv
     chapitres = lire_chapitres()
     md = "\n".join(t for _, t in chapitres)
-    entrees = [e for e in titres_un(md) if e[1] not in (TITRE, "Table des matières")]
+    entrees = [e for e in titres_un(md) if e[1] not in (TITRE, TDM)]
 
     # livre.md : table des matières en Markdown (liens vers les ancres des titres)
     # EN: livre.md: table of contents in Markdown (links to the heading anchors)
-    tdm_md = ["# Table des matières", ""]
+    tdm_md = ["# " + TDM, ""]
     dans_partie = False
     for niveau, texte, ident in entrees:
         if niveau == 0:
@@ -313,24 +321,24 @@ def main():
             lignes.append("")
         lignes.append(ln)
     livre_md = "\n".join(lignes).replace("<!-- TDM -->", "\n".join(tdm_md), 1)
-    with open(os.path.join(ICI, "livre.md"), "w", encoding="utf-8") as f:
+    with open(os.path.join(ICI, NOM + ".md"), "w", encoding="utf-8") as f:
         f.write(livre_md)
-    print("écrit livre.md")
+    print("écrit %s.md" % NOM)
 
     # livre.html : la table des matières est refaite en HTML
     # EN: livre.html: the table of contents is rebuilt in HTML
     corps, _ = md_vers_html(md)
-    tdm = ['<div class="tdm"><h1 id="table-des-matieres">Table des matières</h1><ul>']
+    tdm = ['<div class="tdm"><h1 id="%s">%s</h1><ul>' % (ancre(TDM), TDM)]
     for niveau, texte, ident in entrees:
         cls = "partie" if niveau == 0 else "chap"
         tdm.append('<li class="%s"><a href="#%s">%s</a></li>' % (cls, ident, en_ligne(esc(texte))))
     tdm.append("</ul></div>")
     corps = corps.replace("<!-- TDM -->", "\n".join(tdm), 1)
-    page = ("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>%s</title><style>%s</style>%s"
-            "</head><body>%s</body></html>\n" % (TITRE, CSS, MERMAID_CDN if mermaid else "", corps))
-    with open(os.path.join(ICI, "livre.html"), "w", encoding="utf-8") as f:
+    page = ("<!doctype html><html lang=\"%s\"><head><meta charset=\"utf-8\"><title>%s</title><style>%s</style>%s"
+            "</head><body>%s</body></html>\n" % ("en" if EN else "fr", TITRE, CSS, MERMAID_CDN if mermaid else "", corps))
+    with open(os.path.join(ICI, NOM + ".html"), "w", encoding="utf-8") as f:
         f.write(page)
-    print("écrit livre.html" + (" (avec Mermaid)" if mermaid else ""))
+    print("écrit %s.html" % NOM + (" (avec Mermaid)" if mermaid else ""))
 
     if "--pdf" in sys.argv:
         faire_pdf()
@@ -357,13 +365,13 @@ def faire_pdf():
     exe = next((n for n in NAVIGATEURS if os.path.exists(n) or shutil.which(n)), None)
     if exe is None:
         sys.exit("pas de Chrome ni de Chromium : imprimer livre.html depuis un navigateur (voir README.md)")
-    sortie = os.path.join(ICI, "livre.pdf")
+    sortie = os.path.join(ICI, NOM + ".pdf")
     with tempfile.TemporaryDirectory() as profil:
         subprocess.run([exe, "--headless=new", "--disable-gpu", "--no-first-run", "--user-data-dir=" + profil,
                         "--no-pdf-header-footer", "--print-to-pdf=" + sortie,
-                        "file://" + os.path.join(ICI, "livre.html")],
+                        "file://" + os.path.join(ICI, NOM + ".html")],
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
-    print("écrit livre.pdf (%d Ko)" % (os.path.getsize(sortie) // 1024))
+    print("écrit %s.pdf (%d Ko)" % (NOM, os.path.getsize(sortie) // 1024))
 
 
 if __name__ == "__main__":

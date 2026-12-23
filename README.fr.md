@@ -33,7 +33,7 @@ les versions Mac Intel et Windows sont expérimentales.
 | Windows (x64) | expérimental : compilé depuis macOS, tourne sous Wine (CrossOver) ; films sautés, pas essayé sur un vrai PC |
 | Pas encore essayé | les boss, les niveaux bonus, l'album photo et les mondes après les premiers n'ont pas été joués en entier |
 
-Les documents distinguent ce qui est prouvé de ce qui est seulement supposé : voir [`docs/`](docs/).
+Les documents distinguent ce qui est prouvé de ce qui est seulement supposé : voir [`docs/`](docs/README.md).
 
 ## Démarrage rapide (macOS)
 
@@ -186,10 +186,13 @@ type de leurs paramètres, et décrit ses structures de données champ par champ
 | `port/` | le portage : fenêtre et entrées, rendus (Vulkan, GXM), son, films, chargeur de niveaux |
 | `include/` | structures relevées dans l'exécutable d'origine (généré) |
 | `tools/` | scripts de compilation, banc d'essai, analyse des données, packs de données |
-| `docs/` | constats : formats de fichiers, bugs de l'original, comparaison des versions, journal du portage |
-| `manual/`, `book/`, `tutorial/` | manuel de référence, livre à lire dans l'ordre, cours pratique |
+| [`docs/`](docs/README.md) | constats : formats de fichiers, bugs de l'original, comparaison des versions, journal du portage |
+| [`manual/`](manual/README.md) | manuel de référence |
+| [`book/`](book/README.md) | livre à lire dans l'ordre |
+| [`tutorial/`](tutorial/README.md) | cours pratique |
 
-**Les commentaires du code sont dans les deux langues** : le français d'abord, puis l'anglais après `EN:`.
+La documentation existe aussi en anglais, dans le sous-dossier `en/` de chacun de ces dossiers. En cas de désaccord, la
+version française fait foi. **Les commentaires du code sont dans les deux langues** : le français d'abord, puis l'anglais après `EN:`.
 
 ## Contribuer
 
