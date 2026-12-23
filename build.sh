@@ -10,6 +10,7 @@ usage() {
     cat <<'U'
 usage: ./build.sh [COMMAND]
   macos          build the macOS game -> build/macos/r3 (default on a Mac)
+  macos-intel    build the game for Intel Macs (experimental) -> build/macos-intel/r3 (needs cmake, ninja)
   vita           build the PS Vita package -> build/vita/rayman3.vpk (needs vitasdk)
   windows        cross-build the Windows x64 game with mingw-w64 -> build/windows/r3.exe (needs mingw-w64, cmake, ninja)
   deps           check the macOS dependencies; "deps --install" installs the missing ones with Homebrew
@@ -41,6 +42,10 @@ case "${1:-macos}" in
         [ "$(uname -s)" = Darwin ] || { echo "The desktop build only supports macOS for now (see README, Platforms)."; exit 1; }
         deps
         exec tools/native/build.sh "$PWD/build/macos" ;;
+    macos-intel)
+        [ "$(uname -s)" = Darwin ] || { echo "The macOS builds need a Mac."; exit 1; }
+        [ -f "${R3_INTEL_DEPS:-build/macos-intel-deps/inst}/opt/jpeg-turbo/lib/libjpeg.a" ] || tools/native/macos_intel_deps.sh
+        exec tools/native/build_macos_intel.sh "$PWD/build/macos-intel" ;;
     vita)
         [ -x "$VITASDK/bin/arm-vita-eabi-gcc" ] || { echo "vitasdk not found in $VITASDK (set VITASDK; https://vitasdk.org)"; exit 1; }
         exec tools/native/build_vita.sh "$PWD/build/vita" ;;

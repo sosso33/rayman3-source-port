@@ -3,7 +3,8 @@
 # Compile src/ et port/ en parallèle, puis lie. Rien d'autre que le dépôt et les paquets Homebrew n'est nécessaire.
 #   JOBS=N           compilations en parallèle (défaut : nombre de cœurs)
 #   R3_OPT=-O0       optimisation (défaut -O2)
-#   R3_ARCH=…        arm64 ou x86_64 (défaut : la machine ; x86_64 n'est pas essayé)
+#   R3_ARCH=…        arm64 ou x86_64 (défaut : la machine). Mac Intel : tools/native/build_macos_intel.sh
+#   R3_LDFLAGS=…     options ajoutées à l'édition de liens
 #   R3_SYS, R3_HOST, R3_RENDER, R3_SOUND, R3_VIDEO : dorsal de chaque couche (dossiers de port/<couche>/)
 #   R3_REGEN=1       mainteneurs : régénère alias et globales manquantes d'après l'exécutable d'origine. MODIFIE src/.
 #   R3_SIZES=1       écrit SORTIE/static_sizes.txt (dispositions 32 bits figées, neutralisées en 64 bits)
@@ -11,7 +12,8 @@
 # Compiles src/ and port/ in parallel, then links. Needs nothing but the repository and Homebrew packages.
 #   JOBS=N           parallel compilations (default: number of cores)
 #   R3_OPT=-O0       optimization (default -O2)
-#   R3_ARCH=…        arm64 or x86_64 (default: this machine; x86_64 is untested)
+#   R3_ARCH=…        arm64 or x86_64 (default: this machine). Intel Mac: tools/native/build_macos_intel.sh
+#   R3_LDFLAGS=…     options added to the link
 #   R3_SYS, R3_HOST, R3_RENDER, R3_SOUND, R3_VIDEO: backend of each layer (folders of port/<layer>/)
 #   R3_REGEN=1       maintainers: regenerates aliases and missing globals from the original executable. MODIFIES src/.
 #   R3_SIZES=1       writes OUTPUT/static_sizes.txt (frozen 32-bit layouts, neutralized in 64-bit)
@@ -118,7 +120,7 @@ if [ -n "${R3_REGEN:-}" ]; then
 fi
 ALIASES=$(awk '!/^#/ {printf " -Wl,-alias,_%s,_%s", $2, $1}' tools/native/aliases.txt)
 # shellcheck disable=SC2086
-if $CC $TARGET "$O"/obj/*.o $ALIASES $LIBS -o "$O/r3" 2> "$O/link.log"; then
+if $CC $TARGET "$O"/obj/*.o $ALIASES ${R3_LDFLAGS:-} $LIBS -o "$O/r3" 2> "$O/link.log"; then
     echo "linked: $O/r3 ($R3_ARCH; render $R3_RENDER, sound $R3_SOUND, video $R3_VIDEO)"
     exit 0
 fi

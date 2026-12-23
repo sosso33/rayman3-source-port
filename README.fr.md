@@ -5,7 +5,7 @@
 Un **source port** (portage à partir du code source) de *Rayman 3: Hoodlum Havoc* (Ubisoft, 2003), fondé sur une
 **décompilation fonctionnelle** du moteur du jeu : du C lisible, vérifié fonction par fonction contre
 l'exécutable Mac d'origine, puis porté sur des systèmes modernes. Il tourne sur macOS (Apple Silicon) et PS Vita ;
-une version Windows est expérimentale.
+les versions Mac Intel et Windows sont expérimentales.
 
 > **Ce n'est pas une recompilation statique.** Aucun code machine n'est traduit automatiquement et rien n'est émulé : le
 > jeu est réécrit en C, avec des fonctions nommées, des structures typées et des commentaires, et compilé comme n'importe
@@ -28,6 +28,7 @@ une version Windows est expérimentale.
 | Code du jeu | environ 3 700 des 6 800 fonctions du binaire principal d'origine sont écrites en C ; le reste est surtout fait de bibliothèques, de code mort et de couches système remplacées par le portage |
 | Vérifié contre l'original | environ 2 950 fonctions donnent un résultat identique au bit près sur le banc d'essai |
 | macOS (arm64) | jouable : 3D, son, musique, films, sauvegardes, 60 images/s |
+| macOS (Intel) | expérimental : même comportement que la version arm64 dans deux niveaux, sous Rosetta ; films sautés par défaut, pas essayé sur un vrai Mac Intel |
 | PS Vita | jouable : rendu GXM natif, films décodés par le matériel |
 | Windows (x64) | expérimental : compilé depuis macOS, tourne sous Wine (CrossOver) ; films sautés, pas essayé sur un vrai PC |
 | Pas encore essayé | les boss, les niveaux bonus, l'album photo et les mondes après les premiers n'ont pas été joués en entier |
@@ -51,6 +52,20 @@ Il faut un Mac Apple Silicon, [Homebrew](https://brew.sh) et les données de vot
 
 Les fichiers sont seulement lus, jamais modifiés ni convertis. L'ordre des octets (PC ou Mac) est détecté
 automatiquement.
+
+## Mac Intel (expérimental)
+
+Se compile depuis un Mac Apple Silicon ou Intel, avec `brew install cmake ninja` en plus des dépendances ci-dessus. Le
+script télécharge SDL3 et MoltenVK et compile libpng et libjpeg-turbo la première fois.
+
+```sh
+./build.sh macos-intel             # -> build/macos-intel/r3, libSDL3.dylib et libMoltenVK.dylib
+R3_EXE=build/macos-intel/r3 ./run.sh "/chemin/vers/Rayman 3"
+```
+
+Les trois fichiers peuvent être copiés ensemble sur un autre Mac : il faut macOS 12 ou plus récent, et rien de Homebrew.
+Le programme n'est pas notarié : macOS peut le bloquer s'il a été téléchargé. Les films sont sautés, sauf construction
+avec un FFmpeg x86_64 (en-tête de `tools/native/build_macos_intel.sh`).
 
 ## PS Vita
 

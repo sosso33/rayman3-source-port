@@ -1893,3 +1893,18 @@ données PC, 50 à 60 images/s sans affichage. Avec une horloge à pas fixe (cop
 tir et roulade dans Wood_10 donnent sur macOS et Windows des traces de Rayman et de la caméra identiques (13 433 lignes).
 
 Non vérifié : un vrai PC sous Windows, le son et la manette, les films, les autres niveaux joués.
+
+## Mac Intel : construction x86_64 (2026-12-23)
+
+`./build.sh macos-intel` construit `build/macos-intel/r3` depuis un Mac Apple Silicon ou Intel, sans changement dans
+`src/` ni `port/` : `tools/native/build.sh` avec `R3_ARCH=x86_64`, les tables x86_64 du chargeur (les mêmes que pour Windows)
+et les bibliothèques de `tools/native/macos_intel_deps.sh`. MoltenVK est lié directement à la place du chargeur Vulkan ;
+SDL3 et MoltenVK sont cherchés à côté du jeu (`@executable_path`), rien ne dépend de Homebrew. Films sautés par défaut.
+MoltenVK 1.4.2 demande macOS 12. L'exécutable n'emploie pas les instructions FMA (`fmaf` de la bibliothèque du système,
+même arrondi) : tous les processeurs Intel conviennent.
+
+Vérifié sous Rosetta (Apple M3), sans affichage ni son, données PC : avec une horloge à pas fixe (copie de travail) et la
+même suite de touches, les traces de Rayman et de la caméra sont identiques à celles de la version arm64 dans Wood_10
+(13 433 lignes) et Intro_15 (13 262 lignes).
+
+Non vérifié : un vrai Mac Intel (pilote graphique, vitesse), le son, la manette, les films, les autres niveaux.
