@@ -44,7 +44,7 @@ Limites connues :
 « Rosetta 1 » sur un Mac Apple Silicon, c'est-à-dire qu'il lance une application Mac OS X 10.4/10.5 PowerPC comme une
 application native. Principe :
 - tout le processus PowerPC est émulé (l'application, le dyld PowerPC, libSystem, Carbon, AppKit, QuickTime…),
-  à partir d'une racine Mac OS X 10.4.11 copiée d'un iBook (`/Volumes/r3env/guest-root`) ;
+  à partir d'une racine Mac OS X 10.4.11 copiée d'un iBook (`$R3ENV/guest-root`) ;
 - le processeur est Unicorn (QEMU), corrigé pour se comporter comme le G4 (PowerPC 7447A) et vérifié par des tests
   différentiels contre un vrai iBook ;
 - les appels au noyau (appels système, messages Mach) ne sont pas émulés mais convertis vers le noyau macOS de
@@ -56,28 +56,30 @@ Ce projet s'en sert de trois façons :
 1. **faire tourner le jeu original** (`tools/rsession.py`), y jouer, et vérifier que tout fonctionne ;
 2. **prendre des instantanés** (registres et toute la mémoire) à l'entrée des fonctions recompilées pendant une
    partie, pour `tools/snaptest.py`. Cette capture est un ajout **local**, jamais poussé dans le dépôt de rppc :
-   clone dans `/Volumes/r3env/rosetta-ppc` (voir « Banc sur états de jeu réels ») ;
+   clone dans `$R3ENV/rosetta-ppc` (voir « Banc sur états de jeu réels ») ;
 3. **le processeur des bancs** : `tools/build_unicorn_g4.sh` construit l'Unicorn corrigé de rppc, que les deux bancs
    chargent à la place de l'Unicorn standard (`fctiw`, FPSCR, AltiVec…).
 
 ## Environnement
 
-Le disque `Crucial_X8` est en exFAT (ni liens symboliques ni permissions Unix) : la racine invitée et rppc
-vivent dans une image APFS, `r3env.sparsebundle` (40 Go au plus), montée sur `/Volumes/r3env` :
+La racine invitée et rppc demandent des liens symboliques et des permissions Unix, absents du disque de travail (exFAT) :
+ils vivent dans une image APFS, `r3env.sparsebundle` (40 Go au plus). Dans toute la documentation, `$R3ENV` désigne son
+point de montage. Les outils de `tools/` attendent `/Volumes/r3env` :
 
 ```sh
-hdiutil attach r3env.sparsebundle -nobrowse -mountpoint /Volumes/r3env
+R3ENV=/Volumes/r3env
+hdiutil attach r3env.sparsebundle -nobrowse -mountpoint $R3ENV
 ```
 
 | Chemin | Contenu |
 |---|---|
-| `/Volumes/r3env/guest-root/` | racine Mac OS X 10.4.11 PPC (copie de `~/Downloads/guest-root` + `commpage-10.4.11.bin`) |
-| `/Volumes/r3env/rosetta-ppc/` | clone de `sosso33/rosetta-ppc` (commit e4c329e), construit dans `build/` |
-| `/Volumes/r3env/install/` | installeur Vise du CD 1 (forks extraits), copie partielle CD 1, son du CD 2, vidéos du CD 3 |
-| `/Volumes/r3env/pc/` | version GOG extraite par innoextract : `Rayman3.exe` (SHA-256 `64deefd3…`, celui d'`ANALYSIS.md`), `Gamedatabin/`, `videos/` |
-| `/Volumes/r3env/run/` | journaux et instantanés de la session en cours |
+| `$R3ENV/guest-root/` | racine Mac OS X 10.4.11 PPC (copiée d'un iBook, avec `commpage-10.4.11.bin`) |
+| `$R3ENV/rosetta-ppc/` | clone de `sosso33/rosetta-ppc` (commit e4c329e), construit dans `build/` |
+| `$R3ENV/install/` | installeur Vise du CD 1 (forks extraits), copie partielle CD 1, son du CD 2, vidéos du CD 3 |
+| `$R3ENV/pc/` | version GOG extraite par innoextract : `Rayman3.exe` (SHA-256 `64deefd3…`, celui d'`ANALYSIS.md`), `Gamedatabin/`, `videos/` |
+| `$R3ENV/run/` | journaux et instantanés de la session en cours |
 
-Construire rppc : `cmake -S . -B build -G Ninja && ninja -C build` dans `/Volumes/r3env/rosetta-ppc`.
+Construire rppc : `cmake -S . -B build -G Ninja && ninja -C build` dans `$R3ENV/rosetta-ppc`.
 Outils installés par Homebrew : `hfsutils` (CD 1 et 3, HFS standard), `innoextract` (installeur GOG).
 Le CD 2 est en HFS+ : `hdiutil attach -readonly` suffit.
 
@@ -311,7 +313,7 @@ d'événements CGS (touches reçues par le serveur, plus traitées) ; cause non 
 partielle et plafond de 1080 octets par réponse ajoutés dans `cgs.c`, sans effet dans ce cas). Hors écran, les touches
 par script passent : captures pilotées par script (une touche à la fois, ~4 s d'attente : le jeu les traite en retard).
 Chaque instantané : registres (dont `cthread_self`) et toutes les pages lisibles, stockées par contenu
-(`/Volumes/r3env/snap/pages/`, une page identique n'est écrite qu'une fois).
+(`$R3ENV/snap/pages/`, une page identique n'est écrite qu'une fois).
 Rejeu : mémoire rechargée aux mêmes adresses et droits, page par page au premier accès (une fonction touche quelques
 centaines des ~73 000 pages) ; pages modifiables comparées à l'instantané après chaque exécution (les écritures de
 `stwcx.` échappent au crochet d'Unicorn) ; commpage d'origine de l'iBook à la place de celle de rppc
@@ -320,7 +322,7 @@ arguments (signatures de `thunks/gl_dispatch.inc` de rppc, règles CFM, 64 octet
 appels de bibliothèque du code recompilé vers la vraie bibliothèque de l'instantané. Comparaison : valeurs finales des
 adresses écrites hors pile, appels natifs, r3/f1. Équivalences : une adresse de la pile courante recopiée en mémoire ou
 passée à OpenGL (cadres SysV et CFM de tailles différentes).
-Sauvegarde de partie utilisée (niveau où Rayman se contrôle entièrement) : `/Volumes/r3env/install/sauvegardes/`.
+Sauvegarde de partie utilisée (niveau où Rayman se contrôle entièrement) : `$R3ENV/install/sauvegardes/`.
 Touches (page Options > Keyboard du jeu) : saut C (8 ; maintenu en l'air : vol plané), frappe Espace (49 ; maintenue :
 coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
 
@@ -502,7 +504,7 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   aléatoire) ; capturer les fonctions non encore appelées (son, cinématiques…) ; appels indirects
   (pointeurs de fonction CFM : vecteurs de transition) ; imports restants (sprintf…, Toolbox, IndirectX) ; fonctions
   sans nom (sub_…) appelées ; module son usnd (C++) ; fonctions sans préfixe (IA : `fn_p_st…`, ~2 900).
-- 2026-12-04, captures en jeu de toutes les fonctions recompilées (1 124 adresses ; `/Volumes/r3env/snap` : partie
+- 2026-12-04, captures en jeu de toutes les fonctions recompilées (1 124 adresses ; `$R3ENV/snap` : partie
   jouée, premier niveau et changement de niveau ; `snap_r2` : lancement ; `snap_r3` : menus, partie et sortie par
   script) : **768 fonctions capturées, 738 identiques sur état réel**, 5 écarts propres au banc (octets de pile
   jamais initialisés recopiés par l'original dans un objet : `SND_fn_lCreateMicroSound`, `SND_fn_vSetRetMicroSound`,

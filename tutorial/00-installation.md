@@ -25,6 +25,7 @@ Toutes les commandes du cours partent de la racine du dépôt :
 ```
 cd rayman3-source-port
 T=/tmp/r3tuto
+R3ENV=/Volumes/r3env        # point de montage attendu par les outils
 mkdir -p $T
 ```
 
@@ -32,14 +33,14 @@ Trois entrées ne sont pas dans le dépôt :
 
 | entrée | ce que c'est | sert à |
 |---|---|---|
-| `/Volumes/r3env` | image APFS : racine Mac OS X 10.4 PowerPC, jeu installé, données PC | les données du jeu natif (leçons 0 à 11), les sons (leçon 7) |
+| `$R3ENV` | image APFS : racine Mac OS X 10.4 PowerPC, jeu installé, données PC | les données du jeu natif (leçons 0 à 11), les sons (leçon 7) |
 | `../mac/fragments/00_Rayman_3.pef` | le fragment de code de l'exécutable Mac 1.0.2 | le banc (leçons 3 et 5), la lecture de l'original (leçon 2) |
 | `build/functions.tsv`, `build/unicorn-g4/` | l'index des fonctions et l'Unicorn corrigé du banc | les mêmes |
 
 L'image se monte **en lecture seule** :
 
 ```
-hdiutil attach r3env.sparsebundle -readonly -nobrowse -mountpoint /Volumes/r3env
+hdiutil attach r3env.sparsebundle -readonly -nobrowse -mountpoint $R3ENV
 mount | grep r3env
 ```
 
@@ -114,7 +115,7 @@ level checksum doesn't match with fix checksum !!!
 * `SDL_VIDEO_DRIVER=dummy` : pas de fenêtre. Vulkan rend alors **hors écran** (« offscreen » dans la
   première ligne) : les images existent, on peut les capturer (leçon 8), personne ne les voit ;
 * `SDL_AUDIO_DRIVER=dummy` : aucun son sur les haut-parleurs, même avec le dorsal SDL3 ;
-* `R3_DATA_DIR` : les données Mac de `/Volumes/r3env` ;
+* `R3_DATA_DIR` : les données Mac de `$R3ENV` ;
 * `R3_USER_DIR` : où le jeu range sauvegardes et options. Donne toujours le tien : par défaut ce serait
   `$R3_NATIVE_OUT/user`, que la prochaine compilation effacerait ;
 * le journal est coupé à 20 Mo, et le processus est **toujours tué** à la fin du délai (`kill -9`) : « arrêté

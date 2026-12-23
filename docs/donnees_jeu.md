@@ -1,7 +1,7 @@
 # Données du jeu (GAMEDATABIN) : Mac et PC
 
 Relevé du 2026-12-08, sur les données Mac 1.0.2 (`Applications/Rayman 3/Data/GAMEDATABIN`) et PC
-(`/Volumes/r3env/pc/Gamedatabin`).
+(`$R3ENV/pc/Gamedatabin`).
 
 ## Ordre des octets
 

@@ -134,7 +134,7 @@ Deux enseignements, qui valent pour tout le projet :
   souvent passé le banc aléatoire. Elles ont été trouvées par le banc sur **états de jeu réels** : des
   instantanés de la mémoire pris dans le jeu original sous rppc, rejoués fonction par fonction
   (`tools/snaptest.py`), et par la **greffe** (`tools/graft.py`), qui appelle n'importe quelle fonction sur la
-  mémoire d'un instantané. Ces deux bancs lisent `/Volumes/r3env/snap` ; ce cours ne les lance pas, mais
+  mémoire d'un instantané. Ces deux bancs lisent `$R3ENV/snap` ; ce cours ne les lance pas, mais
   `docs/decompilation.md`, « Banc sur états de jeu réels », et l'entrée « Greffe sur état réel » de la section « État »
   disent comment.
 

@@ -249,7 +249,7 @@ d'emplacements :
   MODULATE2X (étage 1, carte d'éclairage), coordonnées 0 à 2 et matrices de texture (COUNT2) ; brouillard linéaire
   par sommet ; une lumière directionnelle (un seul dessin éclairé, les autres en couleurs précalculées). Ni cible de
   rendu texture, ni palette, ni `CopyRects` dans le menu.
-- Vérifié contre les captures rppc (`/Volumes/r3env/run/shot4.png`, `menu0.png`, 1024 × 768) : écran-titre et menu
+- Vérifié contre les captures rppc (`$R3ENV/run/shot4.png`, `menu0.png`, 1024 × 768) : écran-titre et menu
   principal rendus correctement (écart moyen 4,8 et 2,6 sur 255). Reste : le fond 3D de l'écran-titre plus sombre
   que la référence (couleurs précalculées des sommets, à étudier côté données ; géométrie et textures conformes) ;
   selon les lancements, le jeu ne dessine pas ce fond (déroulement non déterministe, hors rendu).

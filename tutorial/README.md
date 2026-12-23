@@ -59,7 +59,7 @@ commit, les noms rarement. Pour aller à une fonction : `grep -n 'NomDeFonction'
 
 ## Quatre règles avant de commencer
 
-1. **Les données du jeu et l'environnement émulé sont en lecture seule.** `/Volumes/r3env` (racine Mac OS X,
+1. **Les données du jeu et l'environnement émulé sont en lecture seule.** `$R3ENV` (racine Mac OS X,
    jeu installé, version PC) se monte avec `-readonly` ; rien de ce cours n'y écrit. Les sauvegardes (`*.sav`)
    et les dossiers partagés `build/jeu`, `build/play_user`, `build/asmsnap` ne sont pas à toi : le cours
    ne les touche jamais.
