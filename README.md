@@ -134,6 +134,8 @@ version (the one that contains `gamedatabin`); it is only read:
     --set XboxLensDrops=1 --set XboxDataDir="/path/to/xbox/extracted"
 ```
 
+![Without and with the Xbox effects, in Intro_10, Intro_15 and Wood_10](docs/images/effets_xbox.jpg)
+
 **HD textures.** The port can replace textures with larger ones, for instance those of the *Better Rayman 3 HD* fan pack or
 of *Rayman 3 HD*. They must first be converted into a data pack (Python 3 with Pillow). The Mac version's `Data`
 folder is the base of the pack. Describe your copies in a `sources.json` file; all entries except `mac` are optional:
@@ -155,6 +157,8 @@ Rayman 3 HD*, then *Rayman 3 HD*, then Xbox). With all sources: about 2,200 text
 unchanged files instead of copying them. The pack also enables the Xbox effects, unless your `Rayman3Port.ini` already
 sets them (it does once created: change them there or with `--set`). `--set TexturePack=0` shows the original textures
 again. Details: [`docs/packs.md`](docs/packs.md) (in French).
+
+![Original and HD textures, close-ups of the same levels](docs/images/textures_hd.jpg)
 
 ## How it works
 
