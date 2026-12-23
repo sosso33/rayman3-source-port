@@ -1,5 +1,7 @@
 # 7. Menus 2D, cinématiques et vidéos
 
+*[English version](en/07-menus-cinematiques-videos.md)*
+
 ← [Sommaire](README.md) · précédent : [Les personnages](06-les-personnages.md) · suivant : [Le rendu](08-le-rendu.md)
 
 ---

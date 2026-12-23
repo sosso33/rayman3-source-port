@@ -1,5 +1,7 @@
 # Le manuel de rayman3-source-port
 
+*[English version](en/README.md)*
+
 **Comment fonctionne *Rayman 3: Hoodlum Havoc* (Ubisoft, 2003) dans sa version Mac 1.0.2 pour PowerPC, et comment
 le projet `rayman3-source-port` le décompile en C, puis porte ce C sur des systèmes modernes.**
 

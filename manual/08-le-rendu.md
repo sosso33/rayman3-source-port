@@ -1,5 +1,7 @@
 # 8. Le rendu
 
+*[English version](en/08-le-rendu.md)*
+
 ← [Sommaire](README.md) · précédent : [Menus 2D, cinématiques et vidéos](07-menus-cinematiques-videos.md) · suivant : [Le son](09-le-son.md)
 
 ---

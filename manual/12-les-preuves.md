@@ -1,5 +1,7 @@
 # 12. Les preuves
 
+*[English version](en/12-les-preuves.md)*
+
 ← [Sommaire](README.md) · précédent : [Le portage](11-le-portage.md) · suivant : [Questions ouvertes](13-questions-ouvertes.md)
 
 ---

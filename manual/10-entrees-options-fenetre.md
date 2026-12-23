@@ -1,5 +1,7 @@
 # 10. Entrées, options et fenêtre
 
+*[English version](en/10-entrees-options-fenetre.md)*
+
 ← [Sommaire](README.md) · précédent : [Le son](09-le-son.md) · suivant : [Le portage](11-le-portage.md)
 
 ---

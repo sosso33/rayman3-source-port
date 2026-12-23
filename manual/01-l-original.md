@@ -1,5 +1,7 @@
 # 1. L'original
 
+*[English version](en/01-l-original.md)*
+
 ← [Sommaire](README.md) · suivant : [Démarrage et boucle de trame](02-demarrage-et-trame.md)
 
 ---

@@ -1,5 +1,7 @@
 # 13. Questions ouvertes
 
+*[English version](en/13-questions-ouvertes.md)*
+
 ← [Sommaire](README.md) · précédent : [Les preuves](12-les-preuves.md)
 
 ---

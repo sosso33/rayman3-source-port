@@ -1,5 +1,7 @@
 # 11. Le portage
 
+*[English version](en/11-le-portage.md)*
+
 ← [Sommaire](README.md) · précédent : [Entrées, options et fenêtre](10-entrees-options-fenetre.md) · suivant : [Les preuves](12-les-preuves.md)
 
 ---

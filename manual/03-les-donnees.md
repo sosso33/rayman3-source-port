@@ -1,5 +1,7 @@
 # 3. Les données
 
+*[English version](en/03-les-donnees.md)*
+
 ← [Sommaire](README.md) · précédent : [Démarrage et boucle de trame](02-demarrage-et-trame.md) · suivant : [L'IA](04-l-ia.md)
 
 ---

@@ -1,5 +1,7 @@
 # 4. L'IA
 
+*[English version](en/04-l-ia.md)*
+
 ← [Sommaire](README.md) · précédent : [Les données](03-les-donnees.md) · suivant : [Le monde](05-le-monde.md)
 
 ---

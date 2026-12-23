@@ -1,5 +1,7 @@
 # 5. Le monde
 
+*[English version](en/05-le-monde.md)*
+
 ← [Sommaire](README.md) · précédent : [L'IA](04-l-ia.md) · suivant : [Les personnages](06-les-personnages.md)
 
 ---

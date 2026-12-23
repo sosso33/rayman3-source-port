@@ -1,5 +1,7 @@
 # 2. Démarrage et boucle de trame
 
+*[English version](en/02-demarrage-et-trame.md)*
+
 ← [Sommaire](README.md) · précédent : [L'original](01-l-original.md) · suivant : [Les données](03-les-donnees.md)
 
 ---

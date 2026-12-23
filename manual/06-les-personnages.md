@@ -1,5 +1,7 @@
 # 6. Les personnages
 
+*[English version](en/06-les-personnages.md)*
+
 ← [Sommaire](README.md) · précédent : [Le monde](05-le-monde.md) · suivant : [Menus 2D, cinématiques et vidéos](07-menus-cinematiques-videos.md)
 
 ---

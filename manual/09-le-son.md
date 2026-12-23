@@ -1,5 +1,7 @@
 # 9. Le son
 
+*[English version](en/09-le-son.md)*
+
 ← [Sommaire](README.md) · précédent : [Le rendu](08-le-rendu.md) · suivant : [Entrées, options et fenêtre](10-entrees-options-fenetre.md)
 
 ---
