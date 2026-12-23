@@ -20,8 +20,9 @@ simple compteur tenu par les scripts.
 
 **Les vidéos** sont de vrais films, joués hors du moteur : les logos au démarrage, l'introduction, et un film à la
 sortie de certains niveaux. Sur Mac, ils passaient par QuickTime ; certains sont faits d'une image sans son et d'un
-fichier de son par langue. Le portage les décode par FFmpeg, et préfère les films de la version PC quand ils sont
-présents, parce que leur image est meilleure.
+fichier de son par langue. Le portage les décode par FFmpeg sur Mac et par le décodeur de la console sur PS Vita.
+Il préfère au film du Mac une version de meilleure image quand le joueur en a une : film de la version HD ou de la
+Xbox rangé dans un pack, sinon film de la version PC.
 
 ## En détail
 
@@ -29,15 +30,16 @@ présents, parce que leur image est meilleure.
 
 Le module M2D et une partie de `src/ai_engine` portent le menu (`src/m2d/`, `src/ai_engine/menu2d.c`) :
 
-* `fn_vManageMenu2D` (0x1bf420, `src/m2d/m2d_manage.c`) est la boucle du menu, appelée à chaque trame tant qu'il est
-  ouvert : attente d'une touche à redéfinir, boîtes de confirmation et de message, saisie au clavier dans la grille des
-  caractères, retour, raccourcis vers les pages des bonus et de l'environnement, déplacements et validation selon le
-  type de la page courante. Elle a été écrite à la vague 9, vérifiée sur cas construits (`README.md`). Le fichier est
-  découpé en une aide par bloc logique de l'original, dans l'ordre des accès et des appels de l'original ;
+* `fn_vManageMenu2D` (0x1bf420, `src/m2d/m2d_manage.c`) est la boucle du menu, appelée à chaque trame tant qu'il
+  est ouvert : attente d'une touche à redéfinir, boîtes de confirmation et de message, saisie au clavier dans la
+  grille des caractères, retour, raccourcis vers les pages des bonus et de l'environnement, déplacements et
+  validation selon le type de la page courante. Elle a été écrite à la vague 9, vérifiée sur cas construits
+  (`docs/decompilation.md`). Le fichier est découpé en une aide par bloc logique de l'original, dans l'ordre des
+  accès et des appels de l'original ;
 * une page affiche un certain nombre de ses lignes à partir d'une première ; une ligne grisée est sautée
   (`src/ai_engine/menu2d.c`) ;
-* le menu a des **contextes** : image de fond chargée (photo), récapitulatif de fin de partie (« supposé ») ; un clavier
-  de saisie de 10 colonnes sur 5 lignes sert au nom de la photo (`src/m2d/m2d_menu.c`) ;
+* le menu a des **contextes** : image de fond chargée (photo), récapitulatif de fin de partie (« supposé ») ; un
+  clavier de saisie de 10 colonnes sur 5 lignes sert au nom de la photo (`src/m2d/m2d_menu.c`) ;
 * le mode **« revisite »** d'un environnement déjà fini a son numéro d'environnement (`src/m2d/m2d.c`, « supposé ») ;
 * le **nom de la partie** est saisi dans une grille de 5 cases, alors que le code de sauvegarde en accepte jusqu'à 9
   (`docs/format_sauvegarde.md`).
@@ -48,14 +50,21 @@ En natif, la table des pages, `M2D_g_a_stPages`, était une globale trop petite 
 **Le menu Mac et le menu PC ne sont pas les mêmes données** : menus en 512 × 384 sur Mac contre 320 × 240 sur PC
 (`docs/donnees_jeu.md`). Les textes propres à l'application Mac viennent de sa ressource `STR#` 1004, générée par
 `tools/native/gen_macstr.py`, au lieu de textes anglais supposés ; la profondeur de couleur s'affiche « Low » /
-« High » comme dans l'original (`git log`, commit `05406c3`). Les textes du jeu sont en Windows-1252 dans `fix.lvl` sur
-les deux versions, sans conversion (`docs/donnees_jeu.md`).
+« High » comme dans l'original (`git log`, commit `05406c3`). Les textes du jeu sont en Windows-1252 dans `fix.lvl`
+sur les deux versions, sans conversion (`docs/donnees_jeu.md`).
 
 **Ce que le menu dessine.** Un relevé de 600 images du menumap (`docs/portage_natif.md`, « Couche du portage »,
 Rendu) : environ 200 dessins 2D par image (sommets déjà transformés, diffuse, un jeu de coordonnées), des listes et
 bandes de triangles, une seule lumière directionnelle, un brouillard linéaire par sommet, et ni cible de rendu
 texture, ni palette. Comparé aux captures rppc en 1024 × 768 : écran-titre et menu principal rendus avec un écart
 moyen de 4,8 et 2,6 sur 255 (même section).
+
+**Sur écran large.** Le jeu élargit de lui-même la vue 3D, mais place la 2D et les objets superposés en proportion
+de l'écran : en 16:9, menus, logo et compteur étaient étirés de 33 %. Les menus mêlent 2D et objets 3D dans le même
+espace ; corriger la 2D seule les déréglait. Le portage resserre donc ensemble tout ce qui est dessiné pendant la
+passe des objets superposés : la composition 4:3 reste intacte au centre, avec des bandes noires derrière les
+menus, et les fondus comme les bandes de cinéma gardent toute la largeur. `Stretch2D=1` rend l'étirement d'origine
+(`docs/portage_natif.md`, « Écran large » et « Passes d'effets », 2D recadrée).
 
 **Le menu Menu_00** fait danser des Ptizêtres au tempo de la musique. La danse suit les **marqueurs musicaux** du
 thème ; sans eux, elle allait environ huit fois trop vite (1 634 °/s mesurés contre environ 195 attendus). Corrigé le
@@ -75,7 +84,8 @@ et d'une clé de l'en-tête de sauvegarde (`docs/format_sauvegarde.md`).
 
 Les modules TXT (chaînes numérotées et affichage direct), FON (polices et textes localisés) et TFMT (lecture du
 format des textes) sont dans `src/txt/`, `src/fon/`, `src/tfmt/`. L'audit des bugs de l'original a trouvé dans TFMT
-une condition inversée du C prise pour un bug (`TFMT_pszReadNextChar`, corrigée : `README.md`, 2026-12-08).
+une condition inversée du C prise pour un bug (`TFMT_pszReadNextChar`, corrigée : `docs/decompilation.md`,
+2026-12-08).
 
 ### Les cinématiques
 
@@ -83,7 +93,7 @@ Le module CINE (`src/cine/`) tient la liste des cinématiques, les sons de débu
 canaux, « supposés : voix, bruitage, ambiance, musique ») et la fin de lecture. `fn_vLaunchEngineCinematics` a été
 écrite à la vague 8 ; l'arrêt (`src/ai_engine/cine_v7.c`) remet chaque acteur dans son état de fin, avec
 comportements et sons de fin. `CINE_fn_bIsCinePlaying` avait été mal traduite (fin de fonction prise pour du code
-mort), corrigée sur captures (`README.md`, 2026-12-04).
+mort), corrigée sur captures (`docs/decompilation.md`, 2026-12-04).
 
 La version HD nomme les 91 cinématiques ; le Mac tronque leur nom à 31 caractères (`docs/format_dbg_hd.md`).
 
@@ -94,16 +104,17 @@ vue 32 bits, objet du canal des lèvres tronqué, moitié haute d'un pointeur ef
 types sonores de `fn_vPlayEvent` l'a laissée figée sur Murfy (chapitre 6).
 
 **Les bandes noires et le compteur** (même document, « Bandes noires et compteur pendant les cinématiques ») : les
-deux dépendent de la variable de conception 190 du perso `ODA_Director`. Chaque lanceur de cinématique y ajoute 1 au
-départ et retire 1 à la fin ; l'aide de Murfy, des démonstrations, les « super-animations » d'attente de Rayman et
-les effets de caméra du directeur font de même. Une macro du directeur, appelée dans ses règles 2 à 4, lance la
-procédure 565 et cache le compteur à chiffres tant que le compteur vaut plus que 0 ; au retour à 0, elle lance 566 et
-le remontre. Un cas signalé (une cinématique sans bandes et avec le compteur) **n'a pas été reproduit** sur l'arbre
-actuel : compteur équilibré et bandes présentes.
+deux dépendent de la variable de conception 190 du perso `ODA_Director`. Chaque lanceur de cinématique y ajoute 1
+au départ et retire 1 à la fin ; l'aide de Murfy, des démonstrations, les « super-animations » d'attente de Rayman
+et les effets de caméra du directeur font de même. Une macro du directeur, appelée dans ses règles 2 à 4, lance la
+procédure 565 et cache le compteur à chiffres tant que le compteur vaut plus que 0 ; au retour à 0, elle lance 566
+et le remontre. Un cas signalé (une cinématique sans bandes et avec le compteur) **n'a pas été reproduit** :
+compteur équilibré et bandes présentes. Les bandes et les voix de cinématique au loin sont confirmées en jouant le
+2026-12-13 (même document, « Parties jouées »).
 
 **Le son des cinématiques** : le panoramique est coupé et rétabli par les cinématiques (`docs/son_usnd.md`,
-« Comportements à préserver ») ; le seul micro est celui de la caméra, qui suit la caméra de cinématique. Les répliques
-de Murfy ne sont jamais atténuées par la distance, faute du drapeau de volume 3D (chapitre 9).
+« Comportements à préserver ») ; le seul micro est celui de la caméra, qui suit la caméra de cinématique. Les
+répliques de Murfy ne sont jamais atténuées par la distance, faute du drapeau de volume 3D (chapitre 9).
 
 ### Les vidéos : ce que demande le jeu
 
@@ -127,9 +138,13 @@ D'après `docs/portage_natif.md` (« Vidéos », 2026-12-11) et `src/vid/vid_pla
 | Mac `.mov`/`.mp4` | intro, trailer, ubi, petits films | MPEG-4 part 2 320×240 (zonic : Sorenson 1), feral.mov 1024×576 | AAC ou PCM dans le fichier |
 | Mac `.smil` | menu10/20/30, fact22, kna60, outro, swamp51 | `data/<nom>.mov` sans son | `data/<nom>_<langue + 1>.mp3` |
 | PC `.bik` | les 20 films sauf feral et zonic (propres au Mac) | Bink 320×400 : image 4:3 de 320×300 au centre, meilleure que le Mac | Bink audio : 1 piste, ou 5 pour les films parlés (une par langue ; `docs/donnees_jeu.md`) |
+| HD `.bik` | 11 des 20 films | Bink 1280×720 | 5 pistes, dans l'ordre du PC |
+| Xbox 2003 `.xmv` | les 20 films | WMV2 640×480 | PCM 16 bits 44,1 kHz, 5 pistes de langue pour 7 films |
 
-(`docs/portage_natif.md`, « Vidéos ».) La piste k d'un `.bik` est la langue k + 1 des `.smil` Mac, vérifié par
-corrélation des enveloppes sur kna60 : 0,997 sur la diagonale, au plus 0,86 ailleurs.
+(`docs/portage_natif.md`, « Vidéos » et « Le jeu sur Vita » ; `docs/xbox_2003.md` §4.) Les montages diffèrent :
+l'introduction dure 165,8 s sur PC et Mac, 158,4 s sur Xbox, 156,7 s en HD ; un film se prend donc entier, image et
+son, d'une seule source (`docs/packs.md`, « Films »). La piste k d'un `.bik` est la langue k + 1 des `.smil` Mac,
+vérifié par corrélation des enveloppes sur kna60 : 0,997 sur la diagonale, au plus 0,86 ailleurs.
 
 **État de la copie.** Dans la copie Mac de `r3env`, les mp3 de menu10, menu20 et menu30 (toutes langues) ont leurs
 256 premiers Ko illisibles ; intro.mov a un macrobloc abîmé, sans conséquence visible. « À vérifier sur le disque
@@ -144,11 +159,15 @@ Le portage suit sa règle (chapitre 11) : une interface et des dorsals (`port/vi
 
 * le **décodeur** ouvre un film et, facultativement, un fichier de son séparé (SMIL Mac) et choisit une piste (Bink
   PC) ; les images sortent en B8G8R8A8 datées, le son en 16 bits entrelacés ;
-* dorsals : `ffmpeg` (libavformat, libavcodec, libswscale, libswresample) et `null` (films sautés) ;
-* le **lecteur commun** (`port/video/common/r3_movie.c`) lit le `.smil`, préfère un `.bik` de même nom trouvé dans le
-  dossier des vidéos PC (`PCVideosDir` de `Rayman3Port.ini`, ou `R3_VIDEO_PC_DIR`), ou garde les films Mac sur
-  demande (`VideoSource=mac`). Il affiche au centre, à la forme du film, avec des bandes noires, et règle l'horloge sur
-  le son joué (images en retard sautées) ;
+* dorsals : `ffmpeg` (libavformat, libavcodec, libswscale, libswresample), `avplayer` (PS Vita) et `null` (films
+  sautés) ;
+* le **lecteur commun** (`port/video/common/r3_movie.c`) lit le `.smil`, puis cherche un film de même nom, dans cet
+  ordre : le dossier des films (`FilmsDir` de `Rayman3Port.ini`, `R3_VIDEO_FILMS_DIR`, ou `films` dans les données,
+  que remplit un pack), en `.mp4`, `.bik` puis `.xmv` ; un `.bik` du dossier des vidéos PC (`PCVideosDir`, ou
+  `R3_VIDEO_PC_DIR`) ; enfin le film du Mac. `VideoSource=mac` garde les films Mac. Avec une installation PC, où le
+  film Mac n'existe pas, le `.bik` de même nom en tient lieu, et Feral et Zonic, propres au Mac, sont sautés
+  (`docs/portage_natif.md`, « Données PC »). Il affiche au centre, à la forme du film, avec des bandes noires, et
+  règle l'horloge sur le son joué (images en retard sautées) ;
 * **tous les films s'interrompent**, comme dans l'original. Le booléen de `PlayMovie` (faux pour Ubi et feral, vrai
   pour zonic) n'a **pas de rôle connu** (ZonicLib, hors de l'exécutable) et n'est pas lu ; l'interruption n'est prise
   qu'après le relâchement de toutes les touches ;
@@ -164,8 +183,17 @@ Le portage suit sa règle (chapitre 11) : une interface et des dorsals (`port/vi
 (menu30.bik) : le jeu met lui-même son thème en pause puis l'arrête avant le film, le film s'interrompt au clavier
 (597 images en 24,4 s), le niveau se recharge et son thème repart.
 
-**Licence.** Le FFmpeg de Homebrew est construit en GPL ; pour une distribution, il faudrait un FFmpeg en LGPL avec les
-seuls décodeurs utiles (mpeg4, svq1, aac, mp3, pcm, bink, binkaudio) (même section).
+Le film d'introduction d'une nouvelle partie est confirmé en jouant le 2026-12-13 (même document, « Parties
+jouées »).
+
+**Sur PS Vita** (`docs/portage_natif.md`, « Le jeu sur Vita » ; `docs/pack_vita.md`), les films sont convertis
+d'avance par `tools/video/convert_films.sh` : H.264 Baseline, seule forme que le décodeur de la console accepte
+ici, et son Ogg Vorbis à part, un fichier par langue. Le GPU lit l'image du décodeur sur place, sans recopie : la
+conversion par le processeur causait des saccades. Le pack Vita réunit 22 films : 11 de la HD, 9 de la Xbox et les
+deux logos propres au Mac.
+
+**Licence.** Le FFmpeg de Homebrew est construit en GPL ; pour une distribution, il faudrait un FFmpeg en LGPL avec
+les seuls décodeurs utiles (mpeg4, svq1, aac, mp3, pcm, bink, binkaudio) (même section).
 
 ## Où ça vit
 
@@ -175,9 +203,11 @@ seuls décodeurs utiles (mpeg4, svq1, aac, mp3, pcm, bink, binkaudio) (même sec
 | les textes | `src/txt/`, `src/fon/`, `src/tfmt/` ; textes de l'application Mac : `port/mac_str1004.h`, `tools/native/gen_macstr.py` |
 | les cinématiques | `src/cine/`, `src/ai_engine/cine_v7.c`, `src/ai_interp/cam_cine.c` |
 | les vidéos côté jeu | `src/vid/` (`vid.c`, `vid_play_v14.c`) |
-| les vidéos côté portage | `port/video/r3_video.h`, `port/video/common/r3_movie.c`, `port/video/ffmpeg/`, `port/video/null/`, `port/cpp_files.c` (`CFile`, `PlayMovie`) |
+| les vidéos côté portage | `port/video/r3_video.h`, `port/video/common/r3_movie.c`, `port/video/ffmpeg/`, `port/video/avplayer/`, `port/video/null/`, `port/cpp_files.c` (`CFile`, `PlayMovie`) |
+| la conversion et les packs de films | `tools/video/convert_films.sh`, `tools/pack/r3pack.py` |
+| la 2D sur écran large | `port/glue/d3d8.c` (`R3_vFix2DBegin`), `src/main/main.c` |
 | les traces | `R3_TRACE_HUD`, `R3_DEBUG_BIT` (`port/glue/r3_hudtrace.c`) ; `R3_TRACE_VIDEO`, `R3_NO_VIDEO`, `R3_VIDEO_OVERRIDE`, `R3_VIDEO_CAPTURE`, `R3_VIDEO_NOW` |
-| les constats | `docs/portage_natif.md` (« Vidéos », « Premières parties jouées »), `docs/donnees_jeu.md`, `docs/couverture_captures.md` |
+| les constats | `docs/portage_natif.md` (« Vidéos », « Premières parties jouées », « Écran large », « Données PC », « Le jeu sur Vita »), `docs/xbox_2003.md` §4, `docs/packs.md`, `docs/donnees_jeu.md`, `docs/couverture_captures.md` |
 
 ## Ce qui n'est pas établi
 
@@ -185,8 +215,13 @@ seuls décodeurs utiles (mpeg4, svq1, aac, mp3, pcm, bink, binkaudio) (même sec
 * **Les mp3 abîmés** de menu10, menu20 et menu30 sont « à vérifier sur le disque d'origine ».
 * **Le thème mis en pause au passage au menu** est « à confirmer sur l'original » (`docs/portage_natif.md`, musique de
   l'écran-titre).
-* **Les bandes et le compteur** : un cas signalé n'a pas été reproduit ; rien ne dit s'il était dû à une version
-  antérieure aux corrections de l'IA.
+* **Les bandes et le compteur** : elles sont confirmées en jouant, mais rien ne dit si le cas signalé d'abord était
+  dû à une version antérieure aux corrections de l'IA.
+* **Pas encore essayés en natif** : l'album photo, et les films de fin de niveau dans leur enchaînement réel
+  (`docs/portage_natif.md`, « Parties jouées »).
+* **Les images de menu et de chargement des autres versions** (titre HD, écrans de chargement en 16:9, touches de
+  manette) : le jeu ne lit pas encore `remplacements/vignette`, et la découpe des images HD reste à vérifier
+  (`docs/pack_vita.md`, « Plus tard »).
 * **Les pages rares du menu** (photo et album, bonus, fin de partie, options de commandes et de qualité des textures,
   effacer et écraser une sauvegarde) n'ont été capturées que partiellement ou pas du tout (`docs/plan_capture.md`,
   étapes M05, M06, M07, M19) ; certaines sont « établi », d'autres « supposé ».

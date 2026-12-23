@@ -44,7 +44,7 @@ et un drapeau `bIsSPO`.
 
 Les matrices sont des `MAT_tdstTransformation`, de 0x54 octets : un type sur 4 octets, une matrice 4 × 4 et une
 échelle. Le template les donnait sur 0x50 ; toutes les structures qui en contenaient une étaient décalées de 4
-jusqu'au 2026-12-04 (`README.md`, « Structures » ; `src/gli/gli.h`).
+jusqu'au 2026-12-04 (`docs/decompilation.md`, « Structures » ; `src/gli/gli.h`).
 
 **Le masque de dessin.** `HIE_fn_bModuleIsDrawn` décide si un module est envoyé à l'affichage. L'original dessine un
 module en mode A (0x00800000) si le bit 0x02000000 est posé, et en mode B (0x01000000) s'il ne l'est pas ; le C
@@ -56,7 +56,7 @@ sur les cinq fonctions qui font ce test (`docs/portage_natif.md`, « Reflet de l
 
 Les deux premières erreurs de traduction trouvées sur état réel, le 2026-12-04, étaient aussi dans HIE : deux
 conditions inversées dans `HIE_fn_vSendCharacterToViewport` (ombre dynamique) et
-`HIE_fn_SendListOfFakeInstanceToViewport` (`README.md`, « État »).
+`HIE_fn_SendListOfFakeInstanceToViewport` (`docs/decompilation.md`, « État »).
 
 ### Les secteurs
 
@@ -87,19 +87,26 @@ partielles du secteur ont été vérifiées (col, gam_viewport, sct, think, ai_f
 
 **Le changement de secteur.** `fn_vInitObjectsWhenPlayerChangeSector` réinitialise les secteurs qui ne sont **pas**
 dans la liste d'activité du nouveau secteur ; une condition inversée faisait l'inverse, trouvée par une trace des
-écritures sur état réel (`README.md`, 2026-12-08).
+écritures sur état réel (`docs/decompilation.md`, 2026-12-08).
 
 ### L'affichage des secteurs, les miroirs et les portails
 
 `src/sct/sct_mirror.c` envoie le secteur courant à la fenêtre d'affichage avec ses **miroirs** (reflet par une
 caméra symétrique) et ses **portails à caméra** (vue d'une autre caméra, éventuellement rendue dans une texture).
-`SCT_fn_vSendSectorWhereIAmToViewportWithMirror` a été vérifiée sur cas construits à la vague 9 (`README.md`).
+`SCT_fn_vSendSectorWhereIAmToViewportWithMirror` a été vérifiée sur cas construits à la vague 9
+(`docs/decompilation.md`).
 
 L'eau d'Intro_15 est un miroir. Une aide de `GLI_vAdjustCameraToMirror` (0x173e90) testait si la boîte projetée du
 miroir est visible par une expression toujours fausse ; l'original rend vrai quand la boîte n'est pas vide. Le
 reflet et la surface de l'eau étaient coupés : eau noire. Corrigé (`GLI_fn_bProjectedBoxIsVisible`) : l'eau reflète
-le ciel (`docs/portage_natif.md`, « Eau noire autour des plateaux d'Intro_15 »). L'état de cette eau a été documenté
-avec une réserve : reflet limité aux objets marqués, « à confirmer sur l'original » (`git log`, commit `f6cff74`).
+le ciel (`docs/portage_natif.md`, « Eau noire autour des plateaux d'Intro_15 »). L'état de cette eau a été
+documenté avec une réserve : reflet limité aux objets marqués, « à confirmer sur l'original » (`git log`, commit
+`f6cff74`).
+
+La version Xbox de 2003 suit le même principe (caméra symétrique, secteur redessiné, profondeur effacée, puis scène
+normale), mais dessine le reflet à part et le recopie légèrement flou (`docs/xbox_rendu.md` §5). Le portage le
+propose en option (`XboxMirrorBlur`, 0 par défaut), par des accroches natives dans `src/sct/sct_mirror.c`
+(chapitre 8).
 
 ### Les collisions
 
@@ -114,7 +121,7 @@ par le code.
   75 éléments au plus, fin comparée à l'élément 76. Définie en natif avec un seul élément (taille inconnue du
   registre des globales), elle débordait sur le tampon des faces de l'octree (`docs/portage_natif.md`, « Plantage
   dans la collision de la caméra, suite »). `COL_fn_vAddInStaticCollisionTable` avait elle-même une condition
-  inversée, d'abord prise pour un bug de l'original puis corrigée (`README.md`, vague 6).
+  inversée, d'abord prise pour un bug de l'original puis corrigée (`docs/decompilation.md`, vague 6).
 * **Le matériau absent** vaut 0xFFFFFFFF dans les données. En natif, le mot non relogé est étendu par des zéros ; le
   comparer à `(pointeur)-1`, qui vaut 0xFFFFFFFFFFFFFFFF en 64 bits, faisait déréférencer 0xFFFFFFFF à la caméra.
   La comparaison passe par `GMT_C_InvalidCollideMaterial` (même document).
@@ -125,8 +132,13 @@ par le code.
   par un segment, dans le décor et parmi les personnages.
 
 Un bug des **données PC** touche la collision : l'élément de `tower_30` dont la liste d'arêtes est trop courte fait
-lire au jeu PC des réels comme index d'arêtes, dans `COL_fn_vCollideStaticSphereWithFaceEdge`. Un chargeur natif des
-données PC doit borner ces index (`docs/bugs_originaux.md`, « Données du jeu »).
+lire au jeu PC des réels comme index d'arêtes, dans `COL_fn_vCollideStaticSphereWithFaceEdge`. Un chargeur natif
+des données PC doit borner ces index (`docs/bugs_originaux.md`, « Données du jeu »).
+
+**La collision de la version HD** n'est pas « refaite partout », comme on l'avait d'abord cru : c'est l'octree, une
+structure d'accélération, qui est recalculé. La géométrie de collision ne change nettement que dans quelques
+niveaux (surtout fact_22, snipe_00, intro_15, intro_10 et menumap), sans différence visible nette aux endroits
+essayés (`docs/hd_niveaux.md` §2 et §3).
 
 ### La caméra
 
@@ -144,14 +156,20 @@ Plusieurs comportements se la partagent ; les traces natives (`R3_TRACE_CAM`) le
 * d'après les instantanés rppc, la caméra de l'original passe en `ODA_Mario` quand Rayman passe de son état
   d'initialisation à son état d'attente ; la touche d'observation la fait passer en `ODA_Look`.
 
+Le joueur ne pouvait pas la tourner au stick droit sur Mac, alors que ses scripts lisent ces axes : le portage les
+leur fournit (chapitre 4).
+
 C'est la condition 86, inversée, qui laissait le directeur imposer la caméra sans fin (chapitre 4). D'autres
 erreurs de CAM ont été trouvées sur captures (`CAM_fn_vConstraintMoveCutAngles`, `CAM_lHaveITakeSThgIntoTheMug`,
-`README.md`, 2026-12-04) ; la caméra a été la première victime du matériau absent en 64 bits (plus haut).
+`docs/decompilation.md`, 2026-12-04) ; la caméra a été la première victime du matériau absent en 64 bits (plus haut).
 
 La caméra de l'**écran-titre** restait figée dans la grotte, puis sa trajectoire s'enfonçait : il manquait des
-fonctions de graphe, une vue partielle de la liste des cinématiques donnait « cinématique en cours » toujours vrai en
-natif, et `fn_p_st3DProc` avait une condition inversée (chapitre 4). L'orientation de la caméra et les conventions
-Direct3D → Vulkan ont été vérifiées à cette occasion : aucun retournement (`docs/portage_natif.md`).
+fonctions de graphe, une vue partielle de la liste des cinématiques donnait « cinématique en cours » toujours vrai
+en natif, et `fn_p_st3DProc` avait une condition inversée (chapitre 4). L'orientation de la caméra et les
+conventions Direct3D → Vulkan ont été vérifiées à cette occasion : aucun retournement (`docs/portage_natif.md`).
+
+Sur PS Vita, la caméra du fixe était détruite au changement de niveau, à cause d'une taille de tableau que le
+compilateur prenait au mot (chapitre 6).
 
 Bugs de l'original relevés dans la caméra (`docs/bugs_originaux.md` §1) : `CAM_memcpy` (0x8c730) avance de 4 octets
 pour copier chaque octet restant ; `CAM_fn_vSendParametersToParsing` (0x8aa10) corrige l'accélération linéaire quand
@@ -166,9 +184,9 @@ c'est l'angulaire qui est nulle ; `CAM_fn_vComputeSpeed` (0x7b470) teste un bit 
 sont celles de la zone HD.
 
 Les grandes fonctions de mécanique (`MEC_p_stDynamicsBaseMechanics`, `MEC_fn_vGroundObstacleManagement`, escalade,
-plafond « Gi », nage, collision de base) ont été écrites aux vagues 7, 8 et 12, vérifiées sur cas construits puis par
-greffe ; les greffes ont corrigé plusieurs conditions inversées avant livraison (`README.md`). `MEC_fn_bCollision`
-écartait tout obstacle ordinaire avant d'être corrigée (vague 8).
+plafond « Gi », nage, collision de base) ont été écrites aux vagues 7, 8 et 12, vérifiées sur cas construits puis
+par greffe ; les greffes ont corrigé plusieurs conditions inversées avant livraison (`docs/decompilation.md`).
+`MEC_fn_bCollision` écartait tout obstacle ordinaire avant d'être corrigée (vague 8).
 
 **Le vol plané.** En hélicoptère, Rayman impose vz = −4 + (vz + 4) · 0,95ⁿ (`fix.lvl`, gravité 0), qui doit
 converger vers −4 m/s. En natif, une lecture de la vitesse au décalage 32 bits le faisait retomber à −0,20 m/s à 60
@@ -203,7 +221,7 @@ chacune retrouve l'acteur lié du perso visé par l'ultra-opérateur (`src/lnk/l
 | la dynamique et la mécanique | `src/dnm/`, `src/mec/`, `src/sol/` |
 | points de passage et liens | `src/wp/`, `src/lnk/` |
 | les traces natives | `port/glue/r3_camtrace.c` (`R3_TRACE_CAM`, `R3_TRACE_POS`), `port/glue/r3_teleport.c` (`R3_TELEPORT`), `port/glue/d3d8.c` (`R3_PROBE_MIRROR`) |
-| les constats | `docs/portage_natif.md` (« Premières parties jouées »), `docs/bugs_originaux.md`, `README.md` (« Structures ») |
+| les constats | `docs/portage_natif.md` (« Premières parties jouées »), `docs/bugs_originaux.md`, `docs/decompilation.md` (« Structures ») |
 
 ## Ce qui n'est pas établi
 
@@ -213,8 +231,9 @@ chacune retrouve l'acteur lié du perso visé par l'ultra-opérateur (`src/lnk/l
   drapeau de test de changement de secteur, bit de la mécanique, mode de suivi de la caméra).
 * **Les vues partielles restantes** : 25 en-têtes à vues partielles avec bourrage « à revoir », et plusieurs vues
   d'une même structure de secteur coexistent encore (`SECT_tdstSector` contre `GAM_tdstSectorView`, `AI_tdstSector`,
-  `RAY_tdstSector`…) (`docs/portage_natif.md`, « Vague 20 » ; `README.md`, « Structures »).
+  `RAY_tdstSector`…) (`docs/portage_natif.md`, « Vague 20 » ; `docs/decompilation.md`, « Structures »).
 * **Les collisions et la mécanique rares** n'ont jamais été capturées en jeu (`docs/plan_capture.md`, étape M16,
   « supposé ») ; elles ne sont vérifiées qu'au banc et par greffe.
-* **Le jeu réel au-delà des premiers niveaux** (ennemis, mécanismes) n'est pas couvert par le natif
-  (`docs/portage_natif.md`, « Risques »).
+* **Le jeu réel au-delà des premiers niveaux** (ennemis, mécanismes) n'est pas couvert par le natif : au
+  2026-12-13, les boss, les niveaux bonus et les mondes après Wood_11 n'ont pas été essayés
+  (`docs/portage_natif.md`, « Risques » et « Parties jouées »).

@@ -22,7 +22,7 @@ marqueurs de tempo. Le jeu écoute ces marqueurs : des personnages dansent dessu
 Le portage a écrit un dorsal **SDL3** : un mixeur logiciel, un décodeur identique au bit près à celui de l'original,
 la machine des thèmes, le son en 3D, les marqueurs. Il a dû retrouver des comportements que le jeu attend sans les
 dire : la logique de l'IA attend la fin de certains sons, et une réplique ou une cinématique peuvent rester bloquées si
-le son ne « finit » pas comme dans usnd.
+le son ne « finit » pas comme dans usnd. Le même dorsal sert sur la PS Vita.
 
 Les fichiers de son sont **identiques octet pour octet** sur Mac et sur PC. La version HD sur PS3 a les mêmes sons
 enregistrés à une meilleure définition ; ils pourraient servir plus tard, en option.
@@ -43,7 +43,7 @@ port/glue/snd.c         côté jeu : types d'acteurs, acteurs, canaux, poignées
 port/sound/r3_sound.h   couche de son abstraite : banques, événements, bus en dB, voix, 3D,
   │                     auditeurs, marqueurs
   ▼
-port/sound/<R3_SOUND>/  dorsal : null (silence, état tenu) ou sdl3
+port/sound/<R3_SOUND>/  dorsal : sdl3 (défaut de la construction) ou null (silence, état tenu)
 ```
 
 Hors d'un dorsal, aucun code n'appelle une API audio. Le contrat de `r3_sound.h` : toutes les fonctions sont appelées
@@ -165,10 +165,15 @@ suivent ce modèle, 97 une variante de 661 octets à une partie, et 42 sont écr
 `GetOutroPart` est vide dans 795 thèmes, et 8 (Ship_Map, Swamp_60) créent une sortie ; vérifié par `sndtest` sur
 Swamp_60 (silence 7,1 s après l'arrêt).
 
-Deux cas tirés du jeu (`docs/portage_natif.md`, « Premières parties jouées ») :
+Trois cas tirés du jeu (`docs/portage_natif.md`, « Premières parties jouées » et « Thème du début de niveau joué deux
+fois ») :
 
 * au début d'un niveau, le thème est demandé deux fois dans la même image ; sans gestionnaire, deux musiques se
   superposaient ;
+* au début d'Intro_10, le même thème est demandé par le moteur puis, 0,04 s plus tard, par l'IA : son ouverture
+  s'entendait deux fois. Le gestionnaire d'usnd n'a pas de cas « même thème », et « dans l'original, rien ne garantit
+  donc une seule ouverture ». Le portage s'en écarte exprès : un thème redemandé sur le même canal moins de 2 s après
+  son départ garde l'instance qui joue ; plus tard, il repart comme dans l'original ;
 * un programme d'Intro_20 contient une partie de 10 images. Le mixeur finissait le thème quand une partie se terminait
   avant que le fil du jeu ait préparé la suivante ; il rend maintenant du silence le temps d'une image. Sur les 799
   programmes de thème relevés alors (803 recomptés depuis), ce sont les deux seuls à partie aussi courte.
@@ -197,6 +202,12 @@ En-tête de `port/sound/sdl3/r3_sound_sdl3.c` et `docs/son_banques.md` §6.1 bis
 * partie commune (`port/sound/common/` : banques, décodeurs, résolution des événements, thèmes) en C standard
   seulement, réutilisable par un autre dorsal.
 
+**Sur la PS Vita**, c'est le même fichier : `tools/native/build_sdl3_vita.sh` construit la SDL3 officielle réduite au
+son, et les fichiers passent par la couche système du portage (`docs/portage_natif.md`, « Le jeu sur Vita »). Son coût y a
+été mesuré : 1,59 ms par image au banc Wood_10, surtout parce que le dorsal effaçait à chaque image jusqu'à 1 Mo de
+données de voix finies. Une fois cet effacement limité au nécessaire, le son coûte 0,37 ms, et le reste du moteur a
+gagné aussi, son cache n'étant plus vidé (même document, « Fil de rendu », test17 et test18).
+
 La **langue des voix** est réglée par la colle d'après le code de langue du portage Mac (01 fr, 02 de, 03 it, 06 es,
 sinon en) (`docs/portage_natif.md`, « Son SDL3 branché »).
 
@@ -211,6 +222,8 @@ au loin ») :
   le dorsal les coupait au-delà de 64 m ;
 * l'atténuation propre à l'objet (rappel 13) était ignorée ;
 * l'audibilité se teste sur tous les micros (rappel 12, 0x1e5b30).
+
+Les voix de cinématique au loin ont été **confirmées en jouant** le 2026-12-13 (même document, « Parties jouées »).
 
 Un seul micro en pratique, celui de la caméra (`docs/son_usnd.md`, « Micros »). Le drapeau 0x20 est la hauteur 3D
 (Doppler) sur Mac, appliquée sans condition sur PC (`docs/son_banques.md` §9).
@@ -241,6 +254,12 @@ distribuables : il ne s'agirait que d'un import depuis la copie de l'utilisateur
 
 La version Xbox 360 (`docs/son_hd_xbox360.md`) a les mêmes enregistrements en XMA2, mais aux fréquences du Mac : **aucun
 gain de bande**. La PS3 reste la source d'un mode « sons HD » ; la Xbox sert de référence intacte pour les métadonnées.
+La Xbox de 2003 n'apporte rien non plus : fréquences du Mac d'après la taille des fichiers (« estimation »), et sons
+compressés là où le Mac les a en clair (`docs/xbox_2003.md` §4).
+
+**Rien de cela n'est fait** : les packs de données gardent les sons du Mac dans tous leurs profils, « sons HD : à venir »
+(`docs/packs.md`). Ils sont écartés du pack Vita : 2 Mo de sons deviendraient 8 à 9 Mo, pour les haut-parleurs de la
+console (`docs/pack_vita.md`, « Écarté »).
 
 ## Où ça vit
 
@@ -250,7 +269,8 @@ gain de bande**. La PS3 reste la source d'un mode « sons HD » ; la Xbox sert d
 | la colle usnd | `port/glue/snd.c` |
 | la couche et les dorsals | `port/sound/r3_sound.h`, `port/sound/common/` (`r3snd_bank`, `r3snd_dec`, `r3snd_res`, `r3snd_theme`), `port/sound/sdl3/`, `port/sound/null/` |
 | les lecteurs et tests | `tools/sound/hxread.py`, `ubiadpcm.c`, `sndtest.c`, `sndtest.sh`, `hx3read.py`, `hxxread.py` |
-| les variables | `R3_SOUND`, `R3_SOUND_3D`, `R3_SOUND_NULL_MS`, `R3_SOUND_STATS`, `R3_SOUND_TRACE`, `R3_TRACE_MARKERS` |
+| les variables | `R3_SOUND` (à la construction), `R3_SOUND_LANG`, `R3_SOUND_3D`, `R3_SOUND_MIXBLOCK`, `R3_SOUND_NULL_MS`, `R3_SOUND_STATS`, `R3_SOUND_TRACE`, `R3_TRACE_MARKERS` |
+| le son sur Vita | `tools/native/build_sdl3_vita.sh` |
 | les constats | `docs/son_usnd.md`, `docs/son_banques.md`, `docs/son_hd.md`, `docs/son_hd_xbox360.md`, `docs/portage_natif.md` |
 
 ## Ce qui n'est pas établi
@@ -267,6 +287,5 @@ gain de bande**. La PS3 reste la source d'un mode « sons HD » ; la Xbox sert d
   incertitudes »).
 * **La sortie d'un thème pendant la pause générale** continue ; rien n'indique que l'original la mettait en pause,
   laissé tel quel (`docs/son_banques.md` §4.3).
-* **Les voix de cinématique au loin** : le cas signalé n'a pas été reproduit, « à confirmer en jouant ».
 * **Les sons HD** : écoute non faite ; drapeau 4 et bit 0x10 ajoutés des données HD de sens inconnu ; retard du décodeur
   XMA à remesurer si l'on change de décodeur (`docs/son_hd.md` §7, `docs/son_hd_xbox360.md` §7).

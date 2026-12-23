@@ -1,7 +1,7 @@
-# Le manuel de recomp
+# Le manuel de rayman3-source-port
 
 **Comment fonctionne *Rayman 3: Hoodlum Havoc* (Ubisoft, 2003) dans sa version Mac 1.0.2 pour PowerPC, et comment
-le projet `recomp` le décompile puis le fait tourner en natif.**
+le projet `rayman3-source-port` le décompile en C, puis porte ce C sur des systèmes modernes.**
 
 Deux registres, côte à côte, dans chaque chapitre :
 
@@ -40,12 +40,13 @@ Toute demande moins explicite n'est pas une demande de régénération.
 
 | | |
 |---|---|
-| **Généré le** | 2026-12-12 |
-| **Commit du dépôt** | `cd3b67b` (« Vulkan : nuanceur de points spécialisé par pipeline, effacement au chargement de la passe », 2026-12-12). Premier instantané : il n'y a pas d'édition précédente. Aucun fichier hors de `manual/` n'a été modifié pour l'écrire ; les contradictions trouvées entre documents ont été signalées puis tranchées dans `docs/` par un commit séparé (`98ae07e`), voir la ligne suivante |
-| **Sources lues à ce commit** | `README.md` (toutes ses sections : pourquoi le Mac, rppc, environnement, outils, données Mac et PC, structures, code recompilé et bancs, état) ; `docs/portage_natif.md` par sections (établi, chargement d'un niveau, squelette natif, couche du portage, chargeur natif et vagues 17 à 20, premières parties jouées, performances, mémoire, vidéos) ; `docs/son_usnd.md`, `docs/son_banques.md`, `docs/son_hd.md`, `docs/son_hd_xbox360.md` (résumés, recommandations, incertitudes) ; `docs/format_sauvegarde.md`, `docs/donnees_jeu.md` ; `docs/format_dbg_hd.md`, `docs/hd_xbox360.md`, `docs/shaders_hd.md` (sections utiles) ; `docs/bugs_originaux.md` ; `docs/plan_capture.md` et `docs/couverture_captures.md` (méthode, arrêt, synthèses) ; les en-têtes de fichiers et commentaires de `src/` (main, gam, ai, ai_interp, hie, sect, col, cam, dnm, mec, pla, ago, cine, m2d, ipt, ino, gli, gld) et de `port/` (interfaces `r3_render.h`, `r3_sound.h`, `r3_host.h`, `r3_sys.h`, `r3_video.h`, `r3_loader.h`, colle et dorsals) ; l'arborescence de `tools/` ; les sujets des 80 derniers commits (`git log --oneline`) |
-| **Régénération partielle** | le 2026-12-12 au commit `98ae07e`, après que les contradictions relevées par la première écriture eurent été tranchées dans `docs/` : chapitre 13 réécrit, chapitres 2, 3, 5, 7, 8, 9, 11 et 12 alignés là où ils les signalaient ; les chapitres 1, 4, 6 et 10, qui n'en portaient pas, restent à `cd3b67b` |
+| **Généré le** | 2026-12-12 ; mis à jour le 2026-12-23 |
+| **Commit du dépôt** | `cd70de7` (2026-12-23) pour la mise à jour ; première écriture à `cd3b67b`, reprise partielle à `98ae07e` (2026-12-12) |
+| **Sources de la première écriture** | `docs/decompilation.md`, alors `README.md` (toutes ses sections : pourquoi le Mac, rppc, environnement, outils, données Mac et PC, structures, code recompilé et bancs, état) ; `docs/portage_natif.md` par sections (établi, chargement d'un niveau, squelette natif, couche du portage, chargeur natif et vagues 17 à 20, premières parties jouées, performances, mémoire, vidéos) ; `docs/son_usnd.md`, `docs/son_banques.md`, `docs/son_hd.md`, `docs/son_hd_xbox360.md` (résumés, recommandations, incertitudes) ; `docs/format_sauvegarde.md`, `docs/donnees_jeu.md` ; `docs/format_dbg_hd.md`, `docs/hd_xbox360.md`, `docs/shaders_hd.md` (sections utiles) ; `docs/bugs_originaux.md` ; `docs/plan_capture.md` et `docs/couverture_captures.md` (méthode, arrêt, synthèses) ; les en-têtes de fichiers et commentaires de `src/` (main, gam, ai, ai_interp, hie, sect, col, cam, dnm, mec, pla, ago, cine, m2d, ipt, ino, gli, gld) et de `port/` (interfaces `r3_render.h`, `r3_sound.h`, `r3_host.h`, `r3_sys.h`, `r3_video.h`, `r3_loader.h`, colle et dorsals) ; l'arborescence de `tools/` ; les sujets des 80 derniers commits (`git log --oneline`) |
+| **Sources de la mise à jour** | les commits de `98ae07e` à `cd70de7` (`git log`) ; les sections de `docs/portage_natif.md` datées du 2026-12-13 et après ; `docs/plan_ameliorations.md`, `docs/packs.md`, `docs/pack_vita.md`, `docs/xbox_2003.md`, `docs/xbox_rendu.md`, `docs/hd_niveaux.md`, `docs/donnees_jeu.md`, `docs/bugs_originaux.md`, `docs/decompilation.md` ; `README.fr.md` ; les scripts de construction et la table des réglages (`port/win32_config.c`) |
+| **Méthode de la mise à jour** | des retouches ciblées des treize chapitres, et non une réécriture complète comme le veut « Comment régénérer » : une phrase périmée a pu échapper à la relecture. Les contradictions trouvées dans `docs/` n'ont pas été tranchées ici |
 | **Chapitres** | 13 |
-| **État du portage** | Un exécutable natif arm64 pour macOS, lié sans symbole manquant depuis le 2026-12-09 (`README.md`, « Exécutable natif »), charge les données Mac et PC par son propre chargeur (`port/loader/`), rend par Vulkan sous MoltenVK, joue le son par SDL3 et les films par FFmpeg (`docs/portage_natif.md`). Une partie scriptée va de la nouvelle partie à Intro_15 ; des corrections ont été faites en jouant dans Intro_10, Intro_15, Intro_17, Intro_20, Wood_10, Wood_11 et Menu_00 (même document, « Premières parties jouées »). Dix niveaux de la suite chargés directement ont tourné 35 s chacun sans plantage, Rayman immobile : **le jeu réel au-delà n'est pas couvert** (« Risques pour la suite du jeu », 2026-12-11). Banc différentiel : 2 929 copies d'origine identiques, 3 en échec, toutes expliquées (`README.md`, « Chargeur natif, 2026-12-09 et 10 ») |
+| **État du portage** | Construit et joué sur macOS arm64 et PS Vita ; Windows x64 expérimental, essayé sous Wine seulement (`docs/portage_natif.md`, « Windows x64 »). Confirmé en jouant le 2026-12-13 : sauvegarde et chargement, écran de score, cinématiques, fin d'Intro_10. **Pas encore essayés** : boss, niveaux bonus, album photo, mondes après Wood_11 (même document, « Parties jouées »). Dernière suite complète du banc : 2 929 fonctions d'origine identiques, 3 en échec, toutes expliquées (`docs/decompilation.md`, « Chargeur natif, 2026-12-09 et 10 ») |
 
 ## Les règles de ce document
 
@@ -59,7 +60,7 @@ prenne de l'autorité.
 
 ### 2. Le manuel est dérivé, jamais une source
 
-`docs/` porte les constats. `README.md` porte l'état du banc et l'historique des vagues. Le code (`src/`, `port/`)
+`docs/` porte les constats. `docs/decompilation.md` porte l'état du banc et l'historique des vagues. Le code (`src/`, `port/`)
 et ses commentaires portent les décisions. Ce manuel **ne porte rien de tout cela** : il le raconte.
 
 * Si le manuel et un document se contredisent, **le document a raison**.
@@ -110,7 +111,7 @@ affirmer une structure que le texte n'affirme pas.
 
 ### 7. Il explique ; il n'instruit pas
 
-Les instructions de construction et de lancement sont dans `README.md` et dans les documents de `docs/`. Le manuel
+Les instructions de construction et de lancement sont dans `README.fr.md` et dans les documents de `docs/`. Le manuel
 peut montrer une variable d'environnement ou une commande pour illustrer un mécanisme ; ce n'est pas un tutoriel,
 et il ne doit pas devenir l'endroit où l'on cherche comment construire.
 
@@ -126,10 +127,10 @@ les adresses sont des repères, pas du code.
 
 La procédure, pour que deux régénérations à un an d'écart produisent un document de même forme :
 
-1. **Lire les sources dans cet ordre** : `README.md` en entier ; `docs/portage_natif.md` section par section
+1. **Lire les sources dans cet ordre** : `README.fr.md` et `docs/decompilation.md` en entier ; `docs/portage_natif.md` section par section
    (`grep -n '^## '`, puis `sed -n`), jamais d'un bloc ; puis les autres documents de `docs/`, par sections ; enfin
    les en-têtes des fichiers de `src/` et de `port/`, sans lire les gros fichiers en entier.
-2. **Prendre l'état du banc dans `README.md`**, au dernier bilan daté, et non dans un résumé, y compris l'édition
+2. **Prendre l'état du banc dans `docs/decompilation.md`**, au dernier bilan daté, et non dans un résumé, y compris l'édition
    précédente de ce manuel. La dernière entrée de « État » renvoie au dernier bilan de suite ; le plus récent se
    juge par la date, pas par la place dans la page.
 3. **Prendre l'historique dans `git log --oneline`**, pas dans un document.

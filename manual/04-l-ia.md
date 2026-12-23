@@ -94,7 +94,7 @@ l'événement sonore (33), au graphe (45, « supposé ») ; plusieurs portent la
 
 Le premier module de l'IA (`src/ai`) a été écrit le 2026-12-04 : tables de conditions, fonctions, procédures,
 opérateurs, et répartition de l'interprète. La vague 3 (2026-12-07, quatre agents) en a ajouté environ 980 fonctions,
-un dossier chacun (`README.md`, « État ») :
+un dossier chacun (`docs/decompilation.md`, « État ») :
 
 | dossier | contenu |
 |---|---|
@@ -174,9 +174,10 @@ Le dernier cas n'est une erreur qu'en 64 bits : en 32 bits les deux lectures tom
 événements du vol de Murfy dans Intro_10 sont portés par les **types des nœuds d'un graphe** de 143 nœuds ; le bit 15
 (nœud 113) lance la cinématique de fin (même document).
 
-Le README liste d'autres conditions inversées trouvées avant le natif, par captures et greffes : douze à la vague 10
-(dont `LNK_fn_p_DoBehaviour`, `fn_p_stWorldMapProc`, `MEC_fn_vClimbObstacleManagement`), deux dans `fn_p_st3DProc`
-et `fn_p_st3DFunc` par la capture de moor_60 (`README.md`, « Banc sur états de jeu réels »).
+`docs/decompilation.md` liste d'autres conditions inversées trouvées avant le natif, par captures et greffes :
+douze à la vague 10 (dont `LNK_fn_p_DoBehaviour`, `fn_p_stWorldMapProc`, `MEC_fn_vClimbObstacleManagement`), deux
+dans `fn_p_st3DProc` et `fn_p_st3DFunc` par la capture de moor_60 (`docs/decompilation.md`, « Banc sur états de jeu
+réels »).
 
 ### Les fonctions qui manquaient
 
@@ -193,10 +194,25 @@ Certaines fonctions de l'IA n'avaient jamais été écrites ; l'interprète saut
 * **procédure 70**, signalée « non écrite », est `fn_p_stNoneProcedure` (0x661f0), qui rend le nœud tel quel
   (`git log`, commit `39a727e`).
 
-Les **champs** lus par l'IA ont eux aussi souffert des vues 32 bits : `fn_ucGetFieldSpeed` (0x6be80, champ 2) lisait
-la composante Z de la vitesse au décalage 32 bits, et prenait la vitesse X en natif ; le vol plané de Rayman
+Les **champs** lus par l'IA ont eux aussi souffert des vues 32 bits : `fn_ucGetFieldSpeed` (0x6be80, champ 2)
+lisait la composante Z de la vitesse au décalage 32 bits, et prenait la vitesse X en natif ; le vol plané de Rayman
 convergeait vers −0,20 m/s au lieu de −4 m/s. `fn_p_LinkControl` (0x5e620) écrivait un drapeau dans la moitié basse
 d'un pointeur. Mesuré après correction : convergence vers −4,0 m/s (même section).
+
+### Confirmé en jouant
+
+Plusieurs de ces corrections étaient notées « à confirmer en jouant ». Le 2026-12-13, sur la version Mac, sont
+confirmés : la fin d'Intro_10 avec Murfy piloté jusqu'à l'embranchement, le lum manqué repris au tour suivant,
+l'accroche aux rebords, et deux pouvoirs de Rayman (`docs/portage_natif.md`, « Parties jouées »).
+
+### Une entrée que l'IA lisait en vain : le stick droit
+
+L'IA de la caméra lit à chaque image deux actions, `Action_Pad0_AxeZ` et `Action_Pad0_AxeV` : le stick droit d'une
+manette. Mais dans la version Mac, `INO_fn_wRealReadJoystick` (0x134c30) ne range que les axes X et Y : ces deux
+valeurs restent nulles, et le stick droit ne tourne pas la caméra (`docs/bugs_originaux.md` §1). Sous `R3_NATIVE`,
+les axes Z, Rx, Ry et Rz sont rangés aussi, sans changer l'assembleur PowerPC (`docs/portage_natif.md`, « Le jeu
+sur Vita »). Les scripts, eux, n'ont pas été touchés : la caméra au stick droit était prévue par les données
+(chapitre 10).
 
 ### Les erreurs de l'IA
 
@@ -220,9 +236,22 @@ Quelques entrées de `docs/bugs_originaux.md` §1 :
 
 Les données Mac ne nomment ni les comportements ni les états. Les `.lvl` de mise au point de la version HD les
 nomment ; reportés sur les décalages Mac, ils couvrent 1 705 modèles d'IA sur 1 729 et 10 719 comportements
-(`docs/format_dbg_hd.md`, « En bref »). Les traces natives (`R3_TRACE_CAM`, `R3_OBJ_DUMP`) écrivent des décalages Mac
-que l'on nomme avec `build/hd/noms_<zone>.json`. Rien n'est nommé pour les variables de conception, les macros, les
-points de passage et les sons.
+(`docs/format_dbg_hd.md`, « En bref »). Les traces natives (`R3_TRACE_CAM`, `R3_OBJ_DUMP`) écrivent des décalages
+Mac que l'on nomme avec `build/hd/noms_<zone>.json`. Rien n'est nommé pour les variables de conception, les macros,
+les points de passage et les sons.
+
+### Ce que la version HD a changé dans l'IA
+
+Mesuré le 2026-12-14 (`docs/plan_ameliorations.md` §4.5 ; `docs/hd_niveaux.md` §1) :
+
+* **la numérotation est la même** pour les mots-clés, conditions, opérateurs, fonctions, méta-actions et champs,
+  sur plus de 350 000 nœuds comparés. Seules les procédures sont décalées : une procédure insérée à l'identifiant
+  97 pousse toutes les suivantes d'un rang ;
+* **trois procédures et une fonction sont propres à la HD** : 877 et 878 servent les succès et trophées ; 97 et la
+  fonction 451 ont un rôle « non établi ». Le convertisseur de niveaux HD les remplace par des entrées vides ;
+* sur 10 871 comportements appariés, 10 015 sont identiques (92 %) et 64 le sont une fois retirés les appels de
+  succès. Les 792 autres écarts servent surtout les succès, la manette et l'interface des consoles ; aucune
+  correction de bogue évidente n'a été repérée.
 
 ### Outils de mise au point
 
@@ -238,10 +267,11 @@ bit d'IA), `R3_DEBUG_NOFN=id`, `R3_TRACE_CAM=1` (changements de comportement de 
 | l'interprète | `src/ai_interp/` (`interp.c`, `dsgvar.c`, `lists.c`, `refs.c`, `table_actions.c`, `cam_shooter.c`) |
 | conditions, fonctions, procédures, opérateurs | `src/ai_fn1/`, `src/ai_fn2/` |
 | côté moteur | `src/ai_engine/` |
+| la comparaison avec la version HD | `tools/hd/ia_hd.py`, `tools/hd/ia_diff.py`, `docs/hd_niveaux.md` |
 | les identifiants utilisés | `tools/ai_usage.py` → `build/ai_usage.json`, `build/ai_idmap.json` ; `tools/uncaptured.py` |
 | les noms HD | `tools/hd/dbg.py`, `tools/hd/noms.py`, `build/hd/` |
 | les traces | `port/glue/r3_fieldtrace.c`, `r3_camtrace.c`, `r3_hudtrace.c`, `r3_objdiag.c` |
-| les constats | `docs/portage_natif.md` (« Premières parties jouées »), `docs/couverture_captures.md`, `docs/plan_capture.md`, `docs/bugs_originaux.md` |
+| les constats | `docs/portage_natif.md` (« Premières parties jouées », « Parties jouées »), `docs/couverture_captures.md`, `docs/plan_capture.md`, `docs/bugs_originaux.md` |
 
 ## Ce qui n'est pas établi
 
@@ -255,7 +285,8 @@ bit d'IA), `R3_DEBUG_NOFN=id`, `R3_TRACE_CAM=1` (changements de comportement de 
   seule la lecture du `case` dit quel identifiant mène où (`docs/plan_capture.md`, « Limites »).
 * **Des effets liés aux événements d'animation peuvent revenir** après la correction de la condition 43, qui sert
   dans la plupart des niveaux (`docs/portage_natif.md`) : non relevé.
-* **À confirmer en jouant** : l'accroche aux rebords, la fin d'Intro_10 (piloter Murfy à l'embranchement du nœud 24),
-  la reprise d'un lum manqué (`docs/portage_natif.md`).
+* **Pas encore essayés en natif** au 2026-12-13 : les boss, les mini-jeux et niveaux bonus, les mondes après
+  Wood_11 (`docs/portage_natif.md`, « Parties jouées ») ; leurs scripts n'ont donc pas été vus à l'œuvre.
+* **Le rôle de la procédure 97 et de la fonction 451** de la version HD (`docs/hd_niveaux.md` §1).
 * **Le banc ne voit pas tout** : il a laissé passer chacune des erreurs du tableau ci-dessus ; d'autres conditions
   inversées sur des valeurs rares restent possibles (chapitre 12).

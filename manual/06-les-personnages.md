@@ -66,15 +66,18 @@ animations secondaires sont décrits dans `src/gam/gam_object.h`.
   de famille commencent par 44 octets sautés (même document, vague 18 et relevé de `PLD_fn_vLoadLevel`).
 * **Le calcul des images.** L'animation 3D (`fn_vComputeGeometricJobs`, `fn_vComputeDeformation`,
   `fn_vComputeNewVerticesForNode`) a été écrite à la vague 9 et vérifiée sur cas construits ; l'interpolation des
-  animations à la vague 6 (`README.md`). Sur PC comme sur Mac, la déformation des personnages et le morphing sont
-  faits par le processeur (`docs/shaders_hd.md` §3.2).
+  animations à la vague 6 (`docs/decompilation.md`). Sur PC comme sur Mac, la déformation des personnages et le
+  morphing sont faits par le processeur (`docs/shaders_hd.md` §3.2). C'est une part sensible du temps sur PS Vita :
+  le déplacement des points par les os y a coûté 1,67 ms par image, puis 1,04 ms une fois la fusion
+  multiplication-addition calculée en ligne (`docs/portage_natif.md`, « Fil de rendu », tests 14 et 15).
 * **Les événements d'animation.** `src/pla/pla_events.c` gère les compteurs des événements quand un état ou une
   animation secondaire démarre, et joue les événements « de sortie » au changement d'état. `fn_vPlayEvent`
-  (0x195320) envoie les sons : l'original envoie le type 0 au type d'objet sonore que le jeu appelle « Voice » et le
-  type 2 à celui qu'il appelle « Sound », **noms croisés** (la globale « Voice » porte les bruitages). Le C les avait
-  inversés : la boucle des ailes de Murfy arrivait sur le type des voix, la condition « une voix joue-t-elle ? » restait
-  vraie, et la caméra restait figée sur Murfy dans Intro_15. La preuve vient des instantanés rppc ; le banc aléatoire
-  ne voyait pas la différence (`docs/portage_natif.md`, « Cinématique d'ouverture d'Intro_15 »).
+  (0x195320) envoie les sons : l'original envoie le type 0 au type d'objet sonore que le jeu appelle « Voice » et
+  le type 2 à celui qu'il appelle « Sound », **noms croisés** (la globale « Voice » porte les bruitages). Le C les
+  avait inversés : la boucle des ailes de Murfy arrivait sur le type des voix, la condition « une voix
+  joue-t-elle ? » restait vraie, et la caméra restait figée sur Murfy dans Intro_15. La preuve vient des
+  instantanés rppc ; le banc aléatoire ne voyait pas la différence (`docs/portage_natif.md`, « Cinématique
+  d'ouverture d'Intro_15 »).
 * **Le gel.** Le module ANI gèle et dégèle les animations d'un acteur ; trois niveaux seulement l'utilisent
   (`docs/couverture_captures.md`, « Les 27 fonctions propres à 1 à 3 niveaux »).
 * **Le morphing.** Le module MOR, et des procédures de l'IA (`fn_p_stPrepareMorphMT`, chapitre 4). Les contrôles de
@@ -101,16 +104,23 @@ Deux notions voisines, toutes deux dans `src/ai_engine/always.c` :
   un emplacement est libre quand son objet lié est nul).
 
 Deux constantes d'initialisation ont été nommées d'après l'usage à la vague 10 : 4 = mort du joueur, 5 = objet
-« always » créé (`README.md`).
+« always » créé (`docs/decompilation.md`).
 
-**La copie des blocs.** À la création d'un « always », le moteur recopie les blocs du modèle. `fn_vCollSetCopyClone`
-(0x181fc0) recopie l'ensemble de collision sur 68 octets, soit la position du premier pointeur en 32 bits ; en
-natif, ces 68 octets s'arrêtaient au milieu des pointeurs. Le poing de Rayman marque au retour sa zone ZDM
-« privilégiée désactivée » ; l'original l'efface au lancer suivant en recopiant le modèle, le natif la gardait. Effet :
-**seul le premier poing lancé après le chargement touchait le décor**. La copie utilise `offsetof` ; même défaut
-corrigé dans les copies du son, du jeu standard et des données 3D (16, 100 et 436 octets en dur → `sizeof`).
-Mesuré dans la galerie d'Intro_17 : les poings rebondissent sur les vitraux au lieu d'aller jusqu'à 18 m au-delà
-(`docs/portage_natif.md`, « Poings de Rayman qui traversent les murs »).
+**La copie des blocs.** À la création d'un « always », le moteur recopie les blocs du modèle.
+`fn_vCollSetCopyClone` (0x181fc0) recopie l'ensemble de collision sur 68 octets, soit la position du premier
+pointeur en 32 bits ; en natif, ces 68 octets s'arrêtaient au milieu des pointeurs. Le poing de Rayman marque au
+retour sa zone ZDM « privilégiée désactivée » ; l'original l'efface au lancer suivant en recopiant le modèle, le
+natif la gardait. Effet : **seul le premier poing lancé après le chargement touchait le décor**. La copie utilise
+`offsetof` ; même défaut corrigé dans les copies du son, du jeu standard et des données 3D (16, 100 et 436 octets
+en dur → `sizeof`). Mesuré dans la galerie d'Intro_17 : les poings rebondissent sur les vitraux au lieu d'aller
+jusqu'à 18 m au-delà (`docs/portage_natif.md`, « Poings de Rayman qui traversent les murs »).
+
+**Les persos du fixe au changement de niveau.** Un perso du fixe est seulement désinitialisé quand le niveau
+change ; les autres sont détruits. La liste qui dit lesquels appartiennent au fixe était déclarée avec un seul
+élément dans `src/ai_engine/engine_object.c`. Le compilateur de la PS Vita (GCC) en a déduit qu'il suffisait de
+regarder le premier : la caméra, au rang suivant, était détruite, puis réinitialisée sans dynamique. Clang, sur
+Mac, ne fait pas cette déduction. Corrigé par la taille réelle (20) en natif, et par une option de compilation pour
+les autres tableaux du même genre (`docs/portage_natif.md`, « Le jeu sur Vita », 2026-12-13).
 
 D'autres écarts de la fin d'Intro_10 tiennent au même mécanisme (même document) : `fn_vSectInfoCopyClone` (vide dans
 l'original, 0x188be0) manquait dans la table des blocs ; l'esprit d'un « always » était découpé dans la mémoire qui
@@ -123,16 +133,16 @@ blocs à poignées, `AGO2_MEM`) et AGO3 (des classes d'effets avec tables de mé
 ces structures : les dispositions sont déduites des accès du code.
 
 * **Les créateurs de particules** `CreateType…AGO` et les particules AGO2 ont été écrits aux vagues 5 et 8 ;
-  `AGO_vAddParticle` et `AGO_vProcessPart` à la vague 9 (`README.md`).
+  `AGO_vAddParticle` et `AGO_vProcessPart` à la vague 9 (`docs/decompilation.md`).
 * **Les classes AGO3.** Les 29 tables de méthodes AGO3 avaient 73 emplacements nuls (Process, Display, DesInit,
   Kill_Enabled). Sans Process, les **cibles** de visée, recréées à chaque trame par l'IA, ne mouraient jamais, et les
   2 048 places se remplissaient. La vague 22 a écrit les 73 méthodes et trois fonctions de dessin GLI, vérifiées par
   greffe sur état réel (100 % de couverture de l'original hors code inatteignable). Effets, cibles et « +10 »
   s'affichent (`docs/portage_natif.md`, « Effets, cibles et score »).
 * **Le compteur de score.** `AGO3_DigitalScoreDisplay_vDesInit` (0x288f0) a été écrite d'après l'assembleur et est
-  **non vérifiée au banc** (état global à fournir) ; l'écran de score de fin d'Intro_10 s'est affiché ensuite
-  (même document, « Optimisation de la construction native »). Le compteur à chiffres et l'écran de score de fin de
-  niveau restent « à confirmer en jouant ».
+  **non vérifiée au banc** (état global à fournir) ; l'écran de score de fin d'Intro_10 s'est affiché ensuite (même
+  document, « Optimisation de la construction native »). Le compteur à chiffres et l'écran de score de fin de
+  niveau, cages comprises, sont confirmés en jouant le 2026-12-13 (même document, « Parties jouées »).
 * **La fumée des poings.** Les Init d'`AGO3_FistSmoke` et `AGO3_TurningFistSmoke` prennent l'indice des sprites
   modulo 64 pour 50 sprites par côté : **bogue de l'original**. Les sprites 50 à 63 sortent de l'objet ; en natif, des
   booléens tombaient sur la table de méthodes du bloc voisin, d'où un plantage dans `AGO3_vBurryDiedParts`. En natif,
@@ -148,17 +158,31 @@ toujours la première zone assez grande au lieu de la meilleure ; `CreateType60A
 taille d'éclat la hauteur du point de départ ; `CreateType1204AGO` (0x11d20) remplace le Z de la particule par une
 valeur absolue tirée entre 0 et 0,3.
 
+**Des types d'effets muets sur Mac.** Les scripts des niveaux lancent aussi, par `AGO_vAddParticleContd`, des types
+que le Mac classe « sans effet » (5000 à 5013, 7001, 7002…). Sur la Xbox de 2003, plusieurs sont des effets
+d'écran : le type 5013 passe l'image en contours désaturés à la libération d'une cage. PC et Mac ajoutent à la
+place un calque bleu en 2D (`docs/xbox_rendu.md` §4.3). L'option `XboxScreenFx` du portage, à 0 par défaut,
+rétablit pour l'instant le seul type 5013 (`docs/portage_natif.md`, « Passes d'effets et glow de la Xbox » ;
+chapitre 8).
+
 ### Eau, feu, herbe
 
 Le dossier `src/fx` porte des méthodes C++ du jeu écrites en C : `C_WaterFx`, `C_FireFx`, `C_GrassFx`, et la liste
-`C_FxList` (`README.md`, vagues 12 et 13). En natif, la table de méthodes de `C_FireFx` générée n'avait qu'un mot nul :
-recharger une partie depuis un niveau avec du feu (Wood_10) appelait le destructeur hors du tableau. Les tables de
-`C_FireFx` et `C_BaseFx` et leurs destructeurs (0xfc250, 0xfb8a0) sont écrits en natif (`docs/portage_natif.md`,
-« Plantage en rechargeant une partie »).
+`C_FxList` (`docs/decompilation.md`, vagues 12 et 13). En natif, la table de méthodes de `C_FireFx` générée n'avait
+qu'un mot nul : recharger une partie depuis un niveau avec du feu (Wood_10) appelait le destructeur hors du
+tableau. Les tables de `C_FireFx` et `C_BaseFx` et leurs destructeurs (0xfc250, 0xfb8a0) sont écrits en natif
+(`docs/portage_natif.md`, « Plantage en rechargeant une partie »).
+
+**L'eau** est une vraie petite simulation, faite par le processeur, pour tout élément dont une texture porte
+`waterfx` dans son nom : une grille de hauteurs où une onde amortie se propage, agitée par le passage du personnage
+principal et par la pluie. Les hauteurs ne déplacent pas la surface : elles décalent la lecture de sa texture, ce
+qui dessine les rides. L'effet, étudié d'abord dans l'exécutable de la Xbox, est commun aux deux versions
+(`docs/xbox_rendu.md` §4.1).
 
 ### Jauges, ombres, persos « bon marché »
 
-* `GLI_vDisplayLifeBars`, `GLI_vDisplayBigBossLifeBars` et `DrawToby` ont été écrites à la vague 12 (`README.md`).
+* `GLI_vDisplayLifeBars`, `GLI_vDisplayBigBossLifeBars` et `DrawToby` ont été écrites à la vague 12
+  (`docs/decompilation.md`).
 * L'ombre d'un personnage passe par `shw_fn_vInternalDrawShadow` (vague 9) et, sur PC et Mac, par des **volumes
   d'ombre au gabarit** construits par le processeur (`docs/shaders_hd.md` §3.4 ; chapitre 8).
 * Les « cheap characters » (`src/hie/cheap_v7.c`, `tdstCheapCharacterList`) et les fausses instances
@@ -185,12 +209,13 @@ données Mac.
 | effets | `src/ago/` (AGO, AGO2, AGO3 et leurs méthodes de la vague 22), `src/fx/` |
 | jauges, ombres | `src/gli/lifebars_v12.c`, `src/gli/toby_v12.c`, `src/shw/`, `src/gli/gli_shadowvol_v9.c` |
 | les diagnostics natifs | `port/glue/r3_ago3.c` (méthodes nulles), `port/glue/r3_agocheck.c` (`R3_AGO_CHECK`), `port/glue/r3_objdiag.c` (`R3_OBJ_DUMP`, `R3_OBJ_HIDE`) |
-| les constats | `docs/portage_natif.md` (« Premières parties jouées »), `docs/bugs_originaux.md` |
+| les constats | `docs/portage_natif.md` (« Premières parties jouées », « Parties jouées », « Le jeu sur Vita »), `docs/bugs_originaux.md`, `docs/xbox_rendu.md` |
 
 ## Ce qui n'est pas établi
 
 * **`AGO3_DigitalScoreDisplay_vDesInit` n'est pas vérifiée au banc.**
-* **À confirmer en jouant** : le compteur à chiffres et l'écran de score de fin de niveau.
+* **Les autres effets d'écran de la Xbox** (types 2027, 5002, 5007, 5008, 5010 et 5011) sont relevés mais pas
+  reproduits par le portage ; une partie de leurs réglages reste à lire (`docs/xbox_rendu.md` §4.3 et §7).
 * **Les particules de types rares** n'ont jamais été capturées (`docs/plan_capture.md`, étape M14, « supposé ») ; la
   correspondance entre types de particules et fonctions AGO2 passe par `AGO_vAddParticleContd`, qui n'était pas
   décompilée quand le plan a été écrit (même document, « Limites »).

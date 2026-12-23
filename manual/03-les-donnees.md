@@ -22,19 +22,21 @@ Cette façon de faire pose deux problèmes au portage :
 
 Le projet a écrit un **chargeur natif** qui fait les deux à la fois, au chargement. Il laisse les grandes masses de
 données sans pointeur (sommets, animations…) là où elles sont, et ne recopie que les structures qui portent des
-pointeurs, dans leur forme 64 bits. Il sait si un pointeur a été oublié, parce que le second fichier les énumère tous.
-Il produit, octet pour octet, la même image mémoire qu'un traducteur de référence écrit en Python, sur toutes les
-données Mac et PC.
+pointeurs, dans leur forme 64 bits. Il sait si un pointeur a été oublié, parce que le second fichier les énumère
+tous. Il produit, octet pour octet, la même image mémoire qu'un traducteur de référence écrit en Python, sur toutes
+les données Mac et PC. La console PS Vita, elle, est restée en 32 bits : ses pointeurs ont la taille de ceux du
+fichier, mais le même chargeur y sert.
 
 Les données Mac et PC ont la même disposition, à une différence près. Le reste diffère par le contenu : les niveaux
-Mac ont été refabriqués quelques mois après ceux du PC. Les sons, eux, sont identiques. Les sauvegardes ont leur
-propre format, chiffré et compressé, que le projet sait lire et réécrire à l'octet près.
+Mac ont été refabriqués quelques mois après ceux du PC. Les sons, eux, sont identiques. Le portage se lance sur
+l'une ou l'autre installation, sans rien convertir. Les sauvegardes ont leur propre format, chiffré et compressé,
+que le projet sait lire et réécrire à l'octet près.
 
 ## En détail
 
 ### `.lvl` et `.ptr`
 
-D'après `docs/donnees_jeu.md` (« Format .lvl / .ptr ») et `README.md` (« Données Mac et PC ») :
+D'après `docs/donnees_jeu.md` (« Format .lvl / .ptr ») et `docs/decompilation.md` (« Données Mac et PC ») :
 
 * un `.lvl` commence par le nombre de pointeurs externes (mot de 32 bits), puis contient la **zone**, lue d'un bloc.
   Le chargeur la parcourt avec un curseur et les tailles de `PLD_g_stBinaryInfo` ;
@@ -54,7 +56,7 @@ d'un niveau au suivant (`docs/portage_natif.md`, « Chargeur natif »).
 
 Sur Mac, le chargeur de l'original **ne retourne rien** : `MNC_fn_pcLoadAreaWithAllocator` lit `.lvl` et `.ptr`
 tels quels, en gros-boutiste natif. Un essai de l'exécutable Mac avec des `.lvl/.ptr` PC a fait une faute pendant
-le chargement (`README.md`).
+le chargement (`docs/decompilation.md`).
 
 ### La zone est l'état vivant du jeu
 
@@ -104,8 +106,8 @@ D'après `docs/donnees_jeu.md` (« Différences de contenu », « Cause des éca
 * tout le reste est du **contenu** : menus en 512 × 384 sur Mac contre 320 × 240 sur PC ; champs de texture
   différents (5 à 9 contre 1, « sans doute des niveaux de réduction ») ; géométries refaites (un maillage de
   `tower_30` de 380 Ko contre 224 Ko) ; réels à 1 ou 2 ULP près ; textes de `fix.lvl` réécrits pour le Mac ;
-* sur les 59 `transit.lvl` de même taille, 94,4 % des mots sont égaux à l'ordre des octets près (`README.md`, chiffres
-  dits approximatifs par le document lui-même) ;
+* sur les 59 `transit.lvl` de même taille, 94,4 % des mots sont égaux à l'ordre des octets près
+  (`docs/decompilation.md`, chiffres dits approximatifs par le document lui-même) ;
 * **ne jamais mélanger** un fixe d'une version avec les niveaux de l'autre.
 
 Un bug de données est relevé dans chacune des deux versions (`docs/bugs_originaux.md`, « Données du jeu ») : la
@@ -120,7 +122,7 @@ refaites, n'ont pas.
 | Ressource | Mac / PC |
 |---|---|
 | archives `.cnt` | même format, petit-boutiste sur les deux |
-| textures | Mac `tex16.cnt`, `tex32.cnt` (2 451 entrées) ; PC une archive par CD, `tex*_1.cnt` et `tex*_2.cnt`, 630 doublons, 1 399 noms ; les 1 052 entrées en plus du Mac ne sont visées par aucun niveau (« relevé partiel ») |
+| textures | Mac `tex16.cnt`, `tex32.cnt` (2 451 entrées) ; PC une archive par CD, `tex*_1.cnt` et `tex*_2.cnt`, 630 doublons, 1 399 noms ; les 1 052 entrées en plus du Mac ne sont visées par aucun niveau (« relevé partiel »). Sur les 1 399 communes, 1 289 sont identiques ; 108 ne diffèrent que sous l'alpha nul, où le Mac a prolongé les couleurs du bord (`docs/xbox_2003.md` §3) |
 | images GF | même format ; tramage 32 → 16 bits refait (±1 à 2 niveaux) |
 | sons | identiques octet pour octet (chapitre 9) |
 | vidéos | PC Bink `.bik` 320×400 ; Mac MPEG-4/AAC, et 7 vidéos multilingues en image seule plus un `.mp3` par langue et un `.smil` (chapitre 7) |
@@ -152,7 +154,7 @@ telle quelle, à traduire par NULL (`docs/portage_natif.md` §2).
 
 ### Le schéma, puis le chargeur C
 
-Le typage a été construit en trois vagues (`docs/portage_natif.md`, vagues 17 à 19 ; `README.md`) :
+Le typage a été construit en trois vagues (`docs/portage_natif.md`, vagues 17 à 19 ; `docs/decompilation.md`) :
 
 * **vague 17** (2026-12-09) : schéma de types dans `tools/loader/schema/*.py`, mesuré par `walk.py`. Chaque
   annotation cite la fonction qui lit le champ. Fixe : 100 % de ses 18 563 pointeurs ; 114 zones lisibles : 99,54 % de
@@ -160,10 +162,10 @@ Le typage a été construit en trois vagues (`docs/portage_natif.md`, vagues 17 
 * **vague 18** (2026-12-10) : 175 zones (fixe, 61 niveaux, 53 transitions non vides, 8 vides), 99,996 % des
   1 821 796 pointeurs relogés atteints, aucune instance rejetée ; traducteur de référence `translate.py` (fixe et
   intro_15 vers arm64, auto-vérification sans erreur). Taille native : +29,5 % pour le fixe, +20 % pour intro_15 ;
-* **vague 19** (2026-12-10) : chargeur C dans `port/loader/`, bibliothèque C standard seulement, 21 règles écrites à
-  la main et tables générées par `tools/loader/gen_loader.py` (475 types, 1 453 champs, 177 annotations). **Image
-  identique octet pour octet** à celle de `translate.py` sur les 62 zones Mac et les 62 zones PC, sous
-  AddressSanitizer et UBSan. Temps : fixe ≈ 50 ms, intro_15 ≈ 90 ms.
+* **vague 19** (2026-12-10) : chargeur C dans `port/loader/`, bibliothèque C standard seulement, 21 règles en C et
+  tables générées par `tools/loader/gen_loader.py` (475 types, 1 453 champs, 177 annotations). **Image identique
+  octet pour octet** à celle de `translate.py` sur les 62 zones Mac et les 62 zones PC, sous AddressSanitizer et
+  UBSan. Temps : fixe ≈ 50 ms, intro_15 ≈ 90 ms.
 
 Le chargeur (`port/loader/r3_loader.h`) garde le tampon de la zone, recopie champ par champ dans une arène chaque
 instance dont la disposition native diffère, et recible tous les pointeurs relogés par la table. Une zone n'est
@@ -201,6 +203,56 @@ Plusieurs défauts ne sont apparus qu'en jouant (même document, « Premières p
 
 `ldrcompare` reste à 62/62 Mac et PC après ces corrections (`git log`, commits `4c4b935`, `3667985`, `8f2a8a6`).
 
+### Lancer le jeu sur une installation PC
+
+Depuis le 2026-12-12, il suffit de désigner le dossier d'une installation PC ; rien n'est recopié, et aucun fichier
+du Mac n'est nécessaire (`docs/portage_natif.md`, « Données PC ») :
+
+* le jeu Mac ouvre une seule archive de textures, le PC en a une par CD : quand `X.cnt` manque et que `X_1.cnt` et
+  `X_2.cnt` sont là, `port/r3_cnt.c` présente une **archive virtuelle fusionnée** (984 + 1 045 fichiers réunis en
+  1 399), dont la table est construite en mémoire et les données lues en place ;
+* la carte d'éclairage `lightmap\lm.gf`, d'abord notée introuvable, est dans ces archives ;
+* les images se lisent comme celles du Mac, sans retournement supplémentaire ;
+* un film Mac absent est remplacé par le `.bik` de même nom (chapitre 7) ;
+* `drivers\themeprog.hxc` manque sans effet, et `Mac Strings` est vide sur Mac aussi.
+
+Vérifié sur l'écran-titre, Intro_15, Wood_10, Knaar_70, Sea_10 et Swamp_60, 40 s chacun (même section).
+
+### Le chargeur sur PS Vita (32 bits)
+
+Les tables du chargeur existent aussi pour ARMv7 (`port/loader/r3_loader_tables_armv7.c`). Exécuté dans l'émulateur
+Vita3K, il rend les 62 zones Mac et les 62 zones PC identiques octet pour octet à la référence
+(`docs/portage_natif.md`, « Portage Vita : premiers pas », 2026-12-13).
+
+Deux trous sont pourtant apparus en lançant le jeu, **invisibles à ce banc parce que la référence avait les
+mêmes** : une structure de même disposition que le fichier n'était pas recopiée, et le jeu la lisait avec les mots
+pointeurs du fichier (textes nuls, liste des familles aberrante). Désormais toute structure qui contient un
+pointeur est recopiée et traduite comme en 64 bits, et chaque mot relogé resté dans le tampon y reçoit son adresse
+native. Vérifié : 62/62 zones Mac en ARMv7, arm64 inchangé (même document, « Le jeu sur Vita »).
+
+### Les packs de données
+
+`tools/pack/r3pack.py` assemble un dossier de données à partir des copies du joueur, selon un profil : fidèle,
+restauré (apports de la Xbox de 2003), remaster (textures et films HD) ou `vita` (`docs/packs.md`,
+`docs/pack_vita.md`). Trois mécanismes touchent les données :
+
+* **l'ordre des octets des niveaux** se choisit. Le convertisseur retourne exactement les intervalles que le
+  traducteur de référence retourne, plus les nombres de faces de l'octree, et ajuste les 764 octets de l'en-tête.
+  Trois contrôles : image native identique, aller-retour identique, relecture sans erreur ; justes sur les niveaux
+  essayés, puis sur les 59 niveaux du pack Vita ;
+* **les textures remplaçantes** (`remplacements/tex32/…`) sont prises à l'envoi au pilote, si elles sont plus
+  grandes et de même proportion ; le moteur garde les tailles d'origine dans ses structures
+  (`docs/portage_natif.md`, « Textures remplaçantes des packs » ; chapitre 8) ;
+* **les réglages du pack** (`reglages_pack.ini`) ne servent que pour les clés absentes du fichier du joueur, dont
+  les choix l'emportent toujours.
+
+**Les niveaux de la version HD** se prennent en entier, fixe compris, et se convertissent en disposition Mac
+(`--jeu=hd`, expérimental) : les 59 niveaux se convertissent et se relisent sans erreur, et 10 essais en jeu ont
+tourné sans plantage. Mais les textes y sont illisibles et l'ombre des personnages absente, pour un gain faible :
+92 % des comportements d'IA sont identiques et la collision ne change nettement que dans quelques niveaux. La
+recommandation est de ne pas y investir pour l'instant (`docs/plan_ameliorations.md` §4.5 ; `docs/hd_niveaux.md`,
+« Bilan »).
+
 ### Les sauvegardes
 
 Le format est établi d'après le code (`src/sav2/sav2.c`), la classe `CByteSwap` de ZonicLib, les gabarits du portage
@@ -224,20 +276,23 @@ et les cinq sauvegardes du joueur (`docs/format_sauvegarde.md`).
 `tools/savetool.py` lit, réécrit (sortie identique à l'octet près si rien n'est modifié) et convertit ces fichiers.
 Un essai en jeu d'une sauvegarde générée (niveau `Moor_00`, quatrième environnement) a été listé, chargé et lancé ;
 les bits d'état propres aux niveaux (pouvoirs, événements vus, « très probablement » ceux de `global save`) restent à
-identifier (`README.md`, 2026-12-08).
+identifier (`docs/decompilation.md`, 2026-12-08).
 
 En natif, trois écarts 64 bits corrompaient le fichier écrit (taille d'élément codée à 24 octets, type d'un
-paramètre d'IA lu au décalage 32 bits, options copiées depuis une globale de 4 octets distincte) ; ils sont corrigés,
-et `savetool.py check` redonne le fichier à l'octet près (`docs/portage_natif.md`, « Sauvegardes jamais écrites »).
+paramètre d'IA lu au décalage 32 bits, options copiées depuis une globale de 4 octets distincte) ; ils sont
+corrigés, et `savetool.py check` redonne le fichier à l'octet près (`docs/portage_natif.md`, « Sauvegardes jamais
+écrites »). Sauvegarde et chargement sont confirmés en jouant le 2026-12-13 (même document, « Parties jouées »).
 
 ## Où ça vit
 
 | | |
 |---|---|
-| les constats | `docs/donnees_jeu.md`, `docs/portage_natif.md` (« Chargement d'un niveau », « Chargeur natif » et vagues 17 à 20), `docs/format_sauvegarde.md`, `README.md` (« Données Mac et PC », « Structures ») |
+| les constats | `docs/donnees_jeu.md`, `docs/portage_natif.md` (« Chargement d'un niveau », « Chargeur natif » et vagues 17 à 20, « Données PC », « Le jeu sur Vita »), `docs/format_sauvegarde.md`, `docs/decompilation.md` (« Données Mac et PC », « Structures ») |
 | le chargement de l'original | `src/mnc/mnc.c`, `src/pld/` (`pld_load.c`, `pld_fix.c`), `src/fil/` (fichiers, `.cnt`, GF, JPEG) |
 | le chargeur natif | `port/loader/` (`r3_loader.c`, `r3_loader_rules.c`, `r3_loader_tables_*.c`) ; sa colle `port/glue/r3_zones.c` |
 | le schéma et la référence | `tools/loader/` (`schema/`, `walk.py`, `translate.py`, `gen_loader.py`, `ldrtest.c`, `ldrcompare.py`) |
+| les données PC | `port/r3_cnt.c` (archives fusionnées), `port/win32_files.c` |
+| les packs | `docs/packs.md`, `docs/pack_vita.md`, `docs/hd_niveaux.md`, `tools/pack/` (`r3pack.py`, `niveaux.py`, `carte_ordre.py`, `niveaux_hd.py`, `gfio.py`), `tools/loader/hd_to_mac.py` |
 | les outils de données | `tools/donnees/` (`lvl.py`, `lvl_align.py`, `cnt.py`, `gf.py`), `tools/cmp_data.py`, `tools/cmp_struct.py`, `tools/cmp_resync.py` |
 | les structures du portage Mac | `include/r3_templates.h`, `tools/templates.py` |
 | les sauvegardes | `src/sav2/`, `tools/savetool.py` |
@@ -245,14 +300,16 @@ et `savetool.py check` redonne le fichier à l'octet près (`docs/portage_natif.
 ## Ce qui n'est pas établi
 
 * **Les gros niveaux Mac et PC n'ont pas pu être réalignés** par `tools/cmp_resync.py` (« à reprendre »,
-  `README.md`).
+  `docs/decompilation.md`).
 * **`GLI_BIG_GLOBALS->ulUnknown5a594`** : pointeur ou valeur, « à établir » (`docs/portage_natif.md`, relevé de
   `PLD_fn_vLoadLevel`, point 3).
 * **Le chargeur natif n'a qu'une seule zone de transition à la fois**, et la restauration des pointeurs externes se
   fait sans le test de plage de l'original (« Vague 20 », problèmes ouverts).
-* **Les données PC dans le jeu natif** : `tex16.cnt`/`tex32.cnt` absents (à réunir à partir des archives par CD),
-  `drivers`, `Mac Strings` et `\lightmap\lm.gf` introuvables dans l'arborescence PC (même section). Le retournement
-  des images source en mots de l'hôte pour les données PC est « à vérifier » (`docs/portage_natif.md`, rendu).
+* **Le champ de texture « 5 à 9 contre 1 »** entre niveaux Mac et PC : `docs/donnees_jeu.md` y voit « sans doute
+  des niveaux de réduction », mais `docs/xbox_2003.md` §3 trouve les mêmes réductions dans les archives des deux
+  versions (2 exceptions). Le rôle du champ n'est donc pas établi.
+* **Les niveaux HD** : polices et poignées de textes, listes d'arêtes des ombres, procédures d'IA propres à la HD
+  et sons demandés restent à traiter (`docs/packs.md`, « Jeu de niveaux HD »).
 * **Le compte des pointeurs externes écrits dans le fixe** a été corrigé par le document lui-même : l'étude disait
   321 à 381, la vague 18 en compte 32 (`docs/portage_natif.md` §1).
 * **Les bits d'état des niveaux dans une sauvegarde** ne sont pas identifiés ; la frontière des niveaux entre
