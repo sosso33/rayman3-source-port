@@ -99,8 +99,8 @@ Windows 10 1903 ou plus récent, un pilote Vulkan et un processeur avec FMA (dep
 ## Réglages
 
 `./run.sh --help` donne toutes les options. L'aide et les messages pour le joueur sont en français si le système l'est, en
-anglais sinon (`R3_LANG=fr` ou `R3_LANG=en` impose le choix) ; les journaux sont en anglais. Les réglages sont dans `Rayman3Port.ini`, créé au premier lancement dans
-`~/Library/Application Support/Rayman3/Preferences/` ; les sauvegardes sont dans le même dossier `Rayman3`. Pour un seul
+anglais sinon (`R3_LANG=fr` ou `R3_LANG=en` impose le choix) ; les journaux sont en anglais. Les réglages sont dans
+`Rayman3Port.ini`, créé au premier lancement dans `~/Library/Application Support/Rayman3/Preferences/` ; les sauvegardes sont dans le même dossier `Rayman3`. Pour un seul
 lancement :
 
 ```sh
@@ -113,11 +113,57 @@ lancement :
 | `MaxFPS` | limite d'images par seconde (60) |
 | `Stretch2D` | 0 : menus et compteurs gardés en 4:3 sur écran large ; 1 : étirés comme à l'origine |
 | `LanguageCode` | langue des textes (00 anglais, 01 français…) ; voix : variable d'environnement `R3_SOUND_LANG` |
-| `XboxGrading`, `XboxGlow`, `XboxScreenFx`, `XboxLensDrops`, `XboxMirrorBlur` | effets facultatifs de la version Xbox de 2003 |
-| `TexturePack` | textures remplaçantes d'un pack de données ([`docs/packs.md`](docs/packs.md)) |
+| `XboxGrading`, `XboxGlow`, `XboxScreenFx`, `XboxLensDrops`, `XboxMirrorBlur` | effets facultatifs de la version Xbox de 2003, désactivés par défaut (voir plus bas) |
+| `TexturePack` | textures HD d'un pack de données (voir plus bas) |
 
 Touches par défaut : flèches pour se déplacer, C pour sauter (maintenu en l'air : vol plané), Espace pour frapper, Ctrl
 pour viser, X pour observer, W pour la roulade, Échap pour le menu. Elles se changent dans les options du jeu.
+
+## Effets Xbox et textures HD
+
+Les deux sont facultatifs et demandent des fichiers absents de ce dépôt : il faut utiliser ses propres copies.
+
+**Effets Xbox.** La version Xbox de 2003 avait des couleurs plus riches et des effets absents sur PC et Mac. Le portage les
+reproduit :
+
+| Réglage | Effet | Fichiers Xbox nécessaires |
+|---|---|---|
+| `XboxGrading` | éclairage plus saturé et plus contrasté | en partie : sans eux, pas de teinte propre à chaque niveau |
+| `XboxGlow` | halo autour des objets lumineux (lums, flammes) | **oui** : aucun effet sans eux |
+| `XboxScreenFx` | contours et désaturation à la libération des cages | non |
+| `XboxMirrorBlur` | reflets légèrement flous | non |
+| `XboxLensDrops` | gouttes sur l'objectif sous la pluie (coupées de la version Xbox vendue) | non |
+
+Les fichiers nécessaires sont les `.spc`, de petits fichiers de réglages, un par niveau. `XboxDataDir` indique le dossier
+d'une version Xbox extraite (celui qui contient `gamedatabin`) ; il est seulement lu :
+
+```sh
+./run.sh "/chemin/vers/Rayman 3" --set XboxGrading=1 --set XboxGlow=1 --set XboxScreenFx=1 --set XboxMirrorBlur=1 \
+    --set XboxLensDrops=1 --set XboxDataDir="/chemin/vers/xbox/extracted"
+```
+
+**Textures HD.** Le portage peut remplacer les textures par de plus grandes, par exemple celles du pack d'amateurs *Better
+Rayman 3 HD* ou de *Rayman 3 HD*. Il faut d'abord les convertir en pack de données (Python 3 avec Pillow). Le
+dossier `Data` de la version Mac sert de base au pack. Décrire ses copies dans un fichier `sources.json` ; toutes les
+entrées sauf `mac` sont facultatives :
+
+```json
+{"mac": "/chemin/vers/Rayman 3/Data",
+ "br3hd": "/chemin/vers/Better Rayman 3 HD/files/added_files",
+ "hd_textures": "/chemin/vers/USRDIR/Gamedata/World/Graphics/TexturesDDS",
+ "xbox": "/chemin/vers/xbox/extracted"}
+```
+
+```sh
+python3 tools/pack/r3pack.py --sources=sources.json --profil=remaster --sortie=/chemin/vers/pack --liens
+./run.sh /chemin/vers/pack
+```
+
+Pour chaque texture, l'outil prend la première source plus grande que l'original et de même dessin (*Better Rayman 3 HD*,
+puis *Rayman 3 HD*, puis Xbox). Avec toutes les sources : environ 2 200 textures, 2,1 Go, 15 minutes. `--liens` crée des
+liens vers les fichiers inchangés au lieu de les copier. Le pack active aussi les effets Xbox, sauf si `Rayman3Port.ini`
+les règle déjà (c'est le cas dès qu'il est créé : les changer là ou avec `--set`). `--set TexturePack=0` remet les textures
+d'origine. Détails : [`docs/packs.md`](docs/packs.md).
 
 ## Comment ça marche
 

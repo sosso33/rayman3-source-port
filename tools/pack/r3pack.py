@@ -155,6 +155,13 @@ def opts():
     return o
 
 
+def ecrire(chemin, texte):
+    """Écrit un fichier de la sortie, en retirant d'abord un lien éventuel : jamais à travers lui dans une source.
+    EN: Writes a file of the output, first removing any link: never through it into a source."""
+    if os.path.islink(chemin): os.remove(chemin)
+    with open(chemin, 'w', encoding='utf-8', newline='') as f: f.write(texte)
+
+
 class Pack:
     def __init__(s, sources, profil, sortie, ordre, liens, jeu='mac'):
         s.S, s.profil, s.out, s.ordre, s.liens, s.jeu = sources, profil, sortie, ordre, liens, jeu
@@ -183,6 +190,7 @@ class Pack:
                 parts = r.split(os.sep)
                 if niv_ecrits and parts[0].upper() == 'GAMEDATABIN' and f.lower().endswith(('.lvl', '.ptr')):
                     continue                                   # écrits par niveaux() | EN: written by niveaux()
+                if r in ('pack.json', 'reglages_pack.ini'): continue   # rapport et réglages d'un pack pris comme base : refaits ici | EN: report and settings of a pack used as base: made again here
                 if parts[0] == 'Mac Strings' or parts[0].startswith('Icon'): continue   # « Icon\r » : icône Mac | EN: "Icon\r": Mac icon
                 s.copier(os.path.join(racine, f), os.path.join(s.out, r)); n += 1
         s.rapport['elements']['base'] = dict(source='mac', fichiers=n, mode='liens' if s.liens else 'copie')
@@ -271,8 +279,11 @@ class Pack:
         cles = dict(XboxGrading=1, XboxGlow=1, XboxScreenFx=1, XboxLensDrops=1, XboxMirrorBlur=1)
         if s.profil == 'vita': cles['TexturesAlpha32'] = 1
         if 'reglages' not in s.rapport['elements']:
-            cles.pop('XboxGrading'); s.avert(tr('pas de .spc : XboxGrading non activé (XboxGlow garde ses défauts)',
-                                                'no .spc: XboxGrading not enabled (XboxGlow keeps its defaults)'))
+            # le halo tire du .spc la liste des textures qui brillent ; l'étalonnage garde sa retouche commune
+            # EN: the halo takes the list of glowing textures from the .spc; the grading keeps its common adjustment
+            cles.pop('XboxGlow')
+            s.avert(tr('pas de .spc : XboxGlow non activé (sans effet sans eux), XboxGrading sans la teinte de chaque niveau',
+                       'no .spc: XboxGlow not enabled (no effect without them), XboxGrading without the tint of each level'))
         texte = tr('; Réglages activés par le pack (profil %s) : le portage les lit quand le fichier de l\'utilisateur\r\n'
                    '; (Preferences/Rayman3Port.ini) ne donne pas la clé, et les reprend en le créant. XboxDataDir vide :\r\n'
                    '; les .spc du pack (GAMEDATABIN/<niveau>/).\r\n[Rayman3]\r\n',
@@ -280,7 +291,7 @@ class Pack:
                    '; (Preferences/Rayman3Port.ini) does not give the key, and copies them when creating it. Empty XboxDataDir:\r\n'
                    '; the .spc files of the pack (GAMEDATABIN/<level>/).\r\n[Rayman3]\r\n') % s.profil
         texte += ''.join(f'{k}={v}\r\n' for k, v in cles.items())
-        with open(os.path.join(s.out, 'reglages_pack.ini'), 'w', encoding='utf-8', newline='') as f: f.write(texte)
+        ecrire(os.path.join(s.out, 'reglages_pack.ini'), texte)
         s.rapport['elements']['ini'] = dict(fichier='reglages_pack.ini', cles=cles)
         print(tr('réglages du pack : ',
                  'pack settings: ') + ', '.join(cles))
@@ -313,6 +324,7 @@ class Pack:
             im = hd[k].image(); bpp = 4 if gfio.a_alpha(im) else 3
             if bpp == 4: im = gfio.remplir_transparent(im)
             p = os.path.join(dst, *k.split('\\')) + '.gf'; os.makedirs(os.path.dirname(p), exist_ok=True)
+            if os.path.islink(p): os.remove(p)
             open(p, 'wb').write(gfio.ecrire(im, bpp)); ok.append(k)
         s.rapport['elements']['textures_hd_propres'] = ok
         print(tr(f'textures propres à la HD : {len(ok)} / {len(manq)}',
@@ -374,6 +386,7 @@ class Pack:
                 s.avert(f'texture {k} ({choix.source}) : {x}'); continue
             p = os.path.join(dst, *k.split('\\')) + '.gf'
             os.makedirs(os.path.dirname(p), exist_ok=True)
+            if os.path.islink(p): os.remove(p)
             open(p, 'wb').write(data)
             prov[k] = dict(source=choix.source, taille=f'{im.width}x{im.height}', mac=f'{m.w}x{m.h}', retournee=flip,
                            ecart_moyen=round(ecart, 2))
@@ -525,7 +538,7 @@ def main():
     if o['profil'] == 'remaster': P.avert(tr('sons HD (PS3) pas encore importés : sons du Mac (docs/son_hd.md §6)',
                                              'HD sounds (PS3) not imported yet: Mac sounds (docs/son_hd.md §6)'))
     P.rapport['duree_s'] = round(time.time() - t0)
-    json.dump(P.rapport, open(os.path.join(sortie, 'pack.json'), 'w'), indent=1, ensure_ascii=False)
+    ecrire(os.path.join(sortie, 'pack.json'), json.dumps(P.rapport, indent=1, ensure_ascii=False))
     print(tr(f'pack {o["profil"]} écrit dans {sortie} ({P.rapport["duree_s"]} s) ; rapport : pack.json',
              f'{o["profil"]} pack written to {sortie} ({P.rapport["duree_s"]} s); report: pack.json'))
 

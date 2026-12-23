@@ -93,8 +93,8 @@ Movies are skipped unless you build with a Windows FFmpeg (header of `tools/nati
 ## Settings
 
 `./run.sh --help` lists every option. Help and player messages are in English, or in French on a French
-system (`R3_LANG=en` or `R3_LANG=fr` forces the choice); logs are in English. Settings are in `Rayman3Port.ini`, created on first launch in
-`~/Library/Application Support/Rayman3/Preferences/`; saves are in the same `Rayman3` folder. For a single run:
+system (`R3_LANG=en` or `R3_LANG=fr` forces the choice); logs are in English. Settings are in `Rayman3Port.ini`, created on
+first launch in `~/Library/Application Support/Rayman3/Preferences/`; saves are in the same `Rayman3` folder. For a single run:
 
 ```sh
 ./run.sh "/path/to/Rayman 3" --set FullScreen=1 --set Width=1920 --set Height=1080
@@ -106,11 +106,55 @@ system (`R3_LANG=en` or `R3_LANG=fr` forces the choice); logs are in English. Se
 | `MaxFPS` | frame rate limit (60) |
 | `Stretch2D` | 0: menus and HUD kept in 4:3 on a wide screen; 1: stretched as in the original |
 | `LanguageCode` | text language (00 English, 01 French…); voices: environment variable `R3_SOUND_LANG` |
-| `XboxGrading`, `XboxGlow`, `XboxScreenFx`, `XboxLensDrops`, `XboxMirrorBlur` | optional effects from the 2003 Xbox version |
-| `TexturePack` | replacement textures from a data pack ([`docs/packs.md`](docs/packs.md)) |
+| `XboxGrading`, `XboxGlow`, `XboxScreenFx`, `XboxLensDrops`, `XboxMirrorBlur` | optional effects from the 2003 Xbox version, off by default (see below) |
+| `TexturePack` | HD replacement textures from a data pack (see below) |
 
 Default keys: arrows to move, C to jump (hold in the air to glide), Space to punch, Ctrl to aim, X to look around, W to
 roll, Escape for the menu. They can be changed in the game's options.
+
+## Xbox effects and HD textures
+
+Both are optional and need files that are not in this repository: use your own copies.
+
+**Xbox effects.** The 2003 Xbox version had richer colors and effects missing on PC and Mac. The port reproduces them:
+
+| Setting | Effect | Xbox files needed |
+|---|---|---|
+| `XboxGrading` | more saturated and contrasted lighting | partly: without them, no tint specific to each level |
+| `XboxGlow` | halo around bright objects (lums, flames) | **yes**: no effect without them |
+| `XboxScreenFx` | outlines and desaturation when cages are freed | no |
+| `XboxMirrorBlur` | slightly blurred reflections | no |
+| `XboxLensDrops` | drops on the lens in the rain (cut from the released Xbox version) | no |
+
+The files needed are the small `.spc` settings files, one per level. Set `XboxDataDir` to the folder of an extracted Xbox
+version (the one that contains `gamedatabin`); it is only read:
+
+```sh
+./run.sh "/path/to/Rayman 3" --set XboxGrading=1 --set XboxGlow=1 --set XboxScreenFx=1 --set XboxMirrorBlur=1 \
+    --set XboxLensDrops=1 --set XboxDataDir="/path/to/xbox/extracted"
+```
+
+**HD textures.** The port can replace textures with larger ones, for instance those of the *Better Rayman 3 HD* fan pack or
+of *Rayman 3 HD*. They must first be converted into a data pack (Python 3 with Pillow). The Mac version's `Data`
+folder is the base of the pack. Describe your copies in a `sources.json` file; all entries except `mac` are optional:
+
+```json
+{"mac": "/path/to/Rayman 3/Data",
+ "br3hd": "/path/to/Better Rayman 3 HD/files/added_files",
+ "hd_textures": "/path/to/USRDIR/Gamedata/World/Graphics/TexturesDDS",
+ "xbox": "/path/to/xbox/extracted"}
+```
+
+```sh
+python3 tools/pack/r3pack.py --sources=sources.json --profil=remaster --sortie=/path/to/pack --liens
+./run.sh /path/to/pack
+```
+
+For each texture, the tool takes the first source that is larger than the original and shows the same drawing (*Better
+Rayman 3 HD*, then *Rayman 3 HD*, then Xbox). With all sources: about 2,200 textures, 2.1 GB, 15 minutes. `--liens` links
+unchanged files instead of copying them. The pack also enables the Xbox effects, unless your `Rayman3Port.ini` already
+sets them (it does once created: change them there or with `--set`). `--set TexturePack=0` shows the original textures
+again. Details: [`docs/packs.md`](docs/packs.md) (in French).
 
 ## How it works
 

@@ -118,14 +118,14 @@ static const r3_tdstSetting r3_a_stSettings[] = {
      "; \"films\" folder of the data, if it exists)"},
     {"VideoSource", "", "« mac » : garder les films du Mac même si des .bik sont là",
      "\"mac\": keep the Mac movies even if .bik files are there"},
-    {"XboxGrading", "0", "« restauré » : étalonnage de l'éclairage précalculé de la version Xbox de 2003 (1) ; avec\r\n"
-                         "; XboxDataDir, teinte propre à chaque niveau (fichiers .spc de la Xbox)",
-     "\"restored\": grading of the precomputed lighting of the 2003 Xbox version (1); with XboxDataDir,\r\n"
-     "; a tint for each level (.spc files of the Xbox)"},
-    {"XboxGlow", "0", "« restauré » : halo des objets lumineux de la version Xbox de 2003 (1) ; avec XboxDataDir\r\n"
-                      "; (textures et réglages lus dans le .spc de chaque niveau)",
-     "\"restored\": halo of bright objects of the 2003 Xbox version (1); with XboxDataDir\r\n"
-     "; (textures and settings read from the .spc of each level)"},
+    {"XboxGrading", "0", "« restauré » : étalonnage de l'éclairage précalculé de la version Xbox de 2003 (1) ;\r\n"
+                         "; avec les .spc de la Xbox (XboxDataDir ou pack), teinte propre à chaque niveau en plus",
+     "\"restored\": grading of the precomputed lighting of the 2003 Xbox version (1);\r\n"
+     "; with the Xbox .spc files (XboxDataDir or pack), also a tint for each level"},
+    {"XboxGlow", "0", "« restauré » : halo des objets lumineux de la version Xbox de 2003 (1) ; demande\r\n"
+                      "; les .spc de la Xbox (XboxDataDir ou pack), qui listent les textures : sans eux, aucun effet",
+     "\"restored\": halo of bright objects of the 2003 Xbox version (1); needs the\r\n"
+     "; Xbox .spc files (XboxDataDir or pack), which list the textures: no effect without them"},
     {"XboxScreenFx", "0", "« restauré » : effets d'écran lancés par les scripts de la version Xbox (contours à la\r\n"
                           "; libération des cages…) (1)",
      "\"restored\": screen effects started by the scripts of the Xbox version (outlines when cages are\r\n"

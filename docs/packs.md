@@ -82,6 +82,18 @@ grande et de même proportion ; le jeu garde les dimensions d'origine dans ses s
 `portage_natif.md`, « Textures remplaçantes des packs »). `remplacements/vignette` (écrans de chargement,
 `--ecrans=br3hd`) n'est pas encore lu : le jeu garde les écrans du Mac.
 
+## Effets Xbox du pack
+
+Sauf en fidèle, `reglages_pack.ini` active les effets Xbox. Trois n'ont besoin d'aucun fichier (`XboxScreenFx`,
+`XboxLensDrops`, `XboxMirrorBlur`). `XboxGrading` prend dans le `.spc` la teinte du niveau ; sans lui, seule la retouche
+commune reste. `XboxGlow` y prend la liste des textures qui brillent : sans `.spc`, aucun effet. Sans source `xbox`, le pack
+active donc les quatre premiers et laisse `XboxGlow` de côté (avant le 23 décembre 2026, il faisait l'inverse pour
+`XboxGrading` et `XboxGlow`).
+
+`r3pack.py` n'écrit jamais à travers un lien : `pack.json` et `reglages_pack.ini` d'un pack pris comme base ne sont pas
+repris, et un lien déjà présent dans la sortie est retiré avant l'écriture. Avant le 23 décembre 2026, `--liens` avec un
+pack comme source `mac` écrasait le `pack.json` de cette source.
+
 ## Films
 
 Copiés dans `films/` du pack, que le portage lit avant les films PC et Mac (`port/video/common/r3_movie.c` : `.mp4`,
