@@ -193,7 +193,9 @@ La table de `port/win32_config.c` :
 pour ce lancement seulement ; le fichier de l'utilisateur ; `reglages_pack.ini`, à la racine des données, écrit par
 l'outil des packs ; la valeur par défaut. Si le jeu écrit lui-même une clé en cours de partie, son écriture l'emporte
 sur `--set`. Une clé déjà écrite, même à 0, n'est donc jamais remplacée par celle d'un pack. `--help` résume dossiers,
-réglages et variables utiles, puis sort sans démarrer le jeu (`port/glue/r3_glue.c`).
+réglages et variables utiles, puis sort sans démarrer le jeu (`port/glue/r3_glue.c`). L'aide, les commentaires du fichier de
+réglages et les erreurs destinées au joueur suivent la langue du système (français ou anglais ; `R3_LANG` l'impose) ; les
+journaux sont en anglais (`docs/portage_natif.md`, « Langue des messages »).
 
 Au premier lancement, le dossier `Preferences` n'existait pas et la résolution choisie au menu était perdue sans
 erreur ; `WritePrivateProfileStringA` crée maintenant le dossier (`git log`, commit `c3dbee3`).

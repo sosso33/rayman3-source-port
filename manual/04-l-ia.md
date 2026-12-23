@@ -218,7 +218,7 @@ sur Vita »). Les scripts, eux, n'ont pas été touchés : la caméra au stick d
 
 Le module Erm reçoit les erreurs de l'IA ; les messages sont vides dans cette version. Une erreur de numéro inférieur
 à 67 appelle le rappel de sortie, puis `exit` : c'est ainsi que l'erreur 34 de `fn_p_stAffectOperator` fermait le jeu
-proprement, sans signal (`docs/portage_natif.md`). Le natif écrit `[erm] erreur N module M …` dans le journal.
+proprement, sans signal (`docs/portage_natif.md`). Le natif écrit `[erm] error N module M …` dans le journal.
 L'avertissement ERM 73 de Knaar_70 (« pas dans la liste des objets toujours actifs ») vient des données, pas du
 portage : la fonction le signale puis l'efface, sans autre effet, comme l'original (même document, « Risques »).
 
