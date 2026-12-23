@@ -24,7 +24,8 @@ Ce livre suit un jeu, *Rayman 3*, dans une version précise : celle que Zonic a 
 mise à jour en 1.0.2. Il raconte comment le projet rayman3-source-port a lu son exécutable PowerPC, l'a réécrit en C
 fonction par fonction en prouvant chaque fois que le C fait exactement la même chose, puis a sorti ce C de son
 cocon pour en faire un programme natif 64 bits, avec un rendu Vulkan, un son SDL3 et des films décodés par
-FFmpeg.
+FFmpeg. C'est ce programme que le livre appelle le **portage natif**. Ce n'est pas une recompilation statique :
+aucun code machine n'est traduit automatiquement, c'est le C réécrit qui est compilé.
 
 ## Ce que ce livre n'est pas
 

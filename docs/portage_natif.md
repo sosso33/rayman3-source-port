@@ -1,5 +1,9 @@
 # Portage natif 64 bits : ce que le code devra adapter
 
+> Dans cette documentation, « portage natif » désigne le code C de la décompilation fonctionnelle (`src/`), compilé pour
+> une machine actuelle avec les couches de `port/`. Ce n'est pas une recompilation statique : aucun code machine n'est
+> traduit automatiquement.
+
 Inventaire du 2026-12-08 sur src/ (95 000 lignes), par compilation clang pour x86_64, aarch64, i386 et armv7 avec les
 avertissements de conversion pointeur ↔ entier. Les données de jeu sont traduites au chargement
 (voir `donnees_jeu.md`) ; ce document couvre ce qui reste à adapter dans le code.
