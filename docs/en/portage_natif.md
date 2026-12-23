@@ -818,7 +818,8 @@ Feedback from the user on the playable version (Vulkan, SDL3 sound), and fixes:
 - **Level not found**: `MNC_fn_hOpenAreaFile` waits for the CD in an endless loop (`fn_TestTheCDLabel` only
   rereads Ubi.ini). In native: message (standard error and SDL box, except with the dummy driver) then exit
   (`R3_vFatalMissingDataFile`, `port/win32_window.c`). Case encountered: in-game menu, Load with an empty list, then
-  confirmation (see bugs_originaux.md): level with an empty name (`GAMEDATABIN\\transit.lvl`).
+  confirmation (see bugs_originaux.md): level with an empty name (`GAMEDATABIN\\transit.lvl`). Same handling for
+  missing loading pictures, textures and demos, where the "insert the CD" request repeated endlessly.
 - **Camera frozen sideways after the Intro_15 cinematic, black triangle at the bottom of the screen during the tutorial**:
   decompilation error in `fn_p_stCollisionWP` (condition 86, 0x34d20). The original returns 1 when the perso is
   **inside** the radius of the waypoint (`fcmpo d² − r², 0` then `bf gt` to 1); the C returned the opposite. The random

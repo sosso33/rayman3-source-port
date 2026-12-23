@@ -417,6 +417,11 @@ void VIG_fn_vOpenBigFileVignette(char *szName)
         strcpy(szSavedName, szName);
         sprintf(szName, "%s\\%s", GAM_g_szRootDirectory, szSavedName);
         VIG_g_p_stBigFileVignette = FIL_fn_vOpenConcatFile(szName);
+#ifdef R3_NATIVE
+        /* portage : pas de CD à réclamer ; message, puis fin | EN: port: no CD to ask for; message, then end */
+        if (VIG_g_p_stBigFileVignette == NULL)
+            R3_vFatalMissingDataFile(szName);
+#endif
         while (VIG_g_p_stBigFileVignette == NULL) {
             if (Erm_fn_iMessageBox((char *)"Please insert the CD", (char *)"Please insert the CD", VIG_C_ulInsertCDStyle) ==
                 VIG_C_lMessageBoxCancel)

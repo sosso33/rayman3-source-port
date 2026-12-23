@@ -178,6 +178,11 @@ void DEMO_fn_vLoadFromFile(char *szFileName)
         strcpy(szSave, szPath);
         sprintf(szPath, "%s\\%s", GAM_g_szRootDirectory, szSave);
         p_stFile = fopen(szPath, "rb");
+#ifdef R3_NATIVE
+        /* portage : pas de CD à réclamer ; message, puis fin | EN: port: no CD to ask for; message, then end */
+        if (p_stFile == NULL)
+            R3_vFatalMissingDataFile(szPath);
+#endif
         while (p_stFile == NULL) {
             if (Erm_fn_iMessageBox("Please insert the CD", "Please insert the CD", DEMO_C_ulMessageBoxStyle) ==
                 DEMO_C_iMessageBoxCancel)

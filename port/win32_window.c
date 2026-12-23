@@ -131,11 +131,11 @@ int32_t DefWindowProcA(void *hWnd, uint32_t uiMessage, uint32_t wParam, int32_t 
 void PostQuitMessage(int32_t lExitCode) { (void)lExitCode; r3_bQuitPosted = 1; }
 int R3_bQuitPosted(void) { return r3_bQuitPosted || R3HOST_IsQuitRequested(); }
 
-/* Fichier de données introuvable (appelé par le jeu en natif, src/mnc/mnc.c : MNC_fn_hOpenAreaFile). Sur PC, le jeu
- * attend le CD en boucle (fn_TestTheCDLabel) ; le portage Mac fait demander le CD par une fenêtre. Ici les données
+/* Fichier de données introuvable (appelé par le jeu en natif : niveaux, src/mnc/mnc.c ; vignettes, src/vig/vig.c ;
+ * textures, src/gli/gli_dx8.c ; démos, src/demo/demo.c). Sur PC, le jeu attend le CD en boucle ; le portage Mac fait demander le CD par une fenêtre. Ici les données
  * sont installées : il n'y a pas de CD à attendre ; message (sortie d'erreur et boîte) puis fin du programme.
- * EN: Data file not found (called by the game natively, src/mnc/mnc.c: MNC_fn_hOpenAreaFile). On PC, the game
- * waits for the CD in a loop (fn_TestTheCDLabel); the Mac port has a window ask for the CD. Here the data
+ * EN: Data file not found (called by the game natively: levels, src/mnc/mnc.c; loading pictures, src/vig/vig.c;
+ * textures, src/gli/gli_dx8.c; demos, src/demo/demo.c). On PC, the game waits for the CD in a loop; the Mac port has a window ask for the CD. Here the data
  * are installed: there is no CD to wait for; message (standard error and box) then program exit. */
 void R3_vFatalMissingDataFile(const char *szGameFile)
 {
@@ -144,11 +144,13 @@ void R3_vFatalMissingDataFile(const char *szGameFile)
         snprintf(szHost, sizeof szHost, "?");
     snprintf(szText, sizeof szText,
              R3_TR("Fichier de données introuvable :\n%s\n(%s)\n\nLe jeu ne peut pas continuer. Vérifiez le dossier "
-                   "des données (R3_DATA_DIR) ; un nom de niveau vide vient en général d'une sauvegarde absente ou "
-                   "illisible.",
-                   "Data file not found:\n%s\n(%s)\n\nThe game cannot continue. Check the data folder (R3_DATA_DIR); "
-                   "an empty level name usually comes from a missing or unreadable save."),
-             szGameFile, szHost);
+                   "des données (R3_DATA_DIR).%s",
+                   "Data file not found:\n%s\n(%s)\n\nThe game cannot continue. Check the data folder "
+                   "(R3_DATA_DIR).%s"),
+             szGameFile, szHost,
+             strstr(szGameFile, ".lvl") == NULL ? "" :
+             R3_TR(" Un nom de niveau vide vient en général d'une sauvegarde absente ou illisible.",
+                   " An empty level name usually comes from a missing or unreadable save."));
     fprintf(stderr, "[Rayman 3] %s\n", szText);
     R3HOST_ShowError("Rayman 3", szText);
     exit(1);

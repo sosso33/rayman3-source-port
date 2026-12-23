@@ -292,6 +292,10 @@ ubiS32 D3DXLoadSurfaceFromMemory(void *p_stDstSurface, const void *p_stDstPalett
 void *GlobalAlloc(ubiU32 ulFlags, ubiU32 ulBytes);
 void *GlobalFree(void *hMem);
 ubiS32 MessageBoxA(void *hWnd, const char *szText, const char *szCaption, ubiU32 ulType);
+#ifdef R3_NATIVE
+void R3_vFatalMissingDataFile(const char *szGameFile);   /* port/win32_window.c : message, puis fin du programme
+                                                          * EN: port/win32_window.c: message, then program exit */
+#endif
 ubiS16 GetAsyncKeyState(ubiS32 lVirtualKey);
 ubiS16 GetKeyState(ubiS32 lVirtualKey);
 ubiU32 MapVirtualKeyExA(ubiU32 ulCode, ubiU32 ulMapType, void *hKeyboardLayout);

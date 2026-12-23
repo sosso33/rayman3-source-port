@@ -818,7 +818,8 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
 - **Niveau introuvable** : `MNC_fn_hOpenAreaFile` attend le CD en boucle sans fin (`fn_TestTheCDLabel` ne fait que
   relire Ubi.ini). En natif : message (sortie d'erreur et boîte SDL, sauf pilote dummy) puis fin
   (`R3_vFatalMissingDataFile`, `port/win32_window.c`). Cas rencontré : menu en jeu, Charger avec une liste vide, puis
-  confirmation (voir bugs_originaux.md) : niveau au nom vide (`GAMEDATABIN\\transit.lvl`).
+  confirmation (voir bugs_originaux.md) : niveau au nom vide (`GAMEDATABIN\\transit.lvl`). Même traitement pour les
+  vignettes, les textures et les démos absentes, où la demande « insérer le CD » se répétait sans fin.
 - **Caméra figée de côté après la cinématique d'Intro_15, triangle noir en bas de l'écran pendant le tutoriel** :
   erreur de décompilation dans `fn_p_stCollisionWP` (condition 86, 0x34d20). L'original rend 1 quand le perso est
   **dans** le rayon du point de passage (`fcmpo d² − r², 0` puis `bf gt` vers 1) ; le C rendait l'inverse. Le banc

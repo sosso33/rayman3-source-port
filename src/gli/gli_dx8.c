@@ -543,6 +543,11 @@ void GLI_fn_vOpenBigFileTextures(char *szName)
         strcpy(szSavedName, szName);
         sprintf(szName, "%s\\%s", GAM_g_szRootDirectory, szSavedName);
         GLI_g_p_stBigFileTextures = FIL_fn_vOpenConcatFile(szName);
+#ifdef R3_NATIVE
+        /* portage : pas de CD à réclamer ; message, puis fin | EN: port: no CD to ask for; message, then end */
+        if (GLI_g_p_stBigFileTextures == NULL)
+            R3_vFatalMissingDataFile(szName);
+#endif
         while (GLI_g_p_stBigFileTextures == NULL) {
             if (Erm_fn_iMessageBox((char *)"Please insert the CD", (char *)"Please insert the CD", GLI_C_ulInsertCDStyle) ==
                 GLI_C_lMessageBoxCancel)

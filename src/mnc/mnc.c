@@ -86,10 +86,6 @@ void MNC_fn_pcUnLoadArea(ubiU32 ulArea)
     MNC_fn_vUnLoadAreaWithDeallocator(ulArea, MNC_fn_vDefaultDeallocator);
 }
 
-#ifdef R3_NATIVE
-void R3_vFatalMissingDataFile(const char *szGameFile);   /* port/win32_window.c */
-#endif
-
 /* Ouvre szFile, sinon le même nom dans le répertoire du CD, en insistant tant que le fichier manque :
  * bAskForCd : boîte « insérer le CD » (Annuler quitte le jeu), sinon nouveau contrôle du CD
  * EN: Opens szFile, otherwise the same name in the CD directory, insisting as long as the file is missing:
