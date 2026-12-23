@@ -83,7 +83,7 @@ seule pour les comparaisons (`docs/decompilation.md`, « Environnement »).
 * **La portabilité.** Le C produit n'a ni assembleur ni dépendance au PowerPC ; les règles de compilation
   (chapitre 12) le rendent exact aussi sur ARM64 et x86-64.
 
-Le plan d'origine, noté dans `../NOTES.md` le 2026-10-13 et cité par `docs/decompilation.md`, faisait du Mac un
+Le plan d'origine, noté dans `NOTES.md` (hors du dépôt) le 2026-10-13 et cité par `docs/decompilation.md`, faisait du Mac un
 simple dictionnaire de symboles et de Windows la référence ; le basculement complet vers le Mac date du 2026-12-04.
 
 ### Les limites assumées
@@ -183,7 +183,7 @@ les deux langues : le français d'abord, puis l'anglais après `EN:`.
 | | |
 |---|---|
 | la présentation du projet, l'usage de l'IA | `README.fr.md` |
-| le pourquoi du Mac, rppc, l'environnement, l'installation | `docs/decompilation.md` (sections du même nom) ; contexte plus ancien dans `../NOTES.md`, `../FAQ.md`, `../ANALYSIS.md` (hors du dépôt, non lus pour ce manuel) |
+| le pourquoi du Mac, rppc, l'environnement, l'installation | `docs/decompilation.md` (sections du même nom) ; contexte plus ancien dans `NOTES.md` (hors du dépôt), `../FAQ.md`, `../ANALYSIS.md` (hors du dépôt, non lus pour ce manuel) |
 | les structures extraites du portage Mac | `include/r3_templates.h`, `include/r3_templates.json`, `tools/templates.py` |
 | la table des fonctions et leurs noms | `build/functions.tsv`, `tools/tb_names.py`, `tools/funcindex.py`, `tools/cw_demangle.py` (noms décorés de CodeWarrior) |
 | les sessions de l'original | `tools/rsession.py`, `tools/build_unicorn_g4.sh` ; rppc lui-même hors du dépôt (`$R3ENV/rosetta-ppc`) |
